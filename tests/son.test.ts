@@ -147,3 +147,20 @@ test("voix : le nombre d'allumages suit l'architecture annoncée, et aucun véhi
     assert.ok(ecart > 0.025, `${a.nom} et ${b.nom} : même voix (${(ecart * 100).toFixed(1)} %)`);
   }
 });
+
+test("bruits de choc : coup franc, énergie grave, aucune note tenue (plus de clochettes)", async () => {
+  const { synthetiserImpact } = await import("../src/audio/impact.ts");
+  const sr = 24000;
+  for (const force of [0, 1, 2] as const) for (const graine of [1, 2, 3]) {
+    const t0 = performance.now(), x = synthetiserImpact(sr, force, graine + force * 10), ms = performance.now() - t0;
+    assert.ok(x.every(Number.isFinite) && ms < 400, `force ${force} : ${ms.toFixed(0)} ms`);
+    const energie = (a: number, b: number) => { let e = 0; for (let i = Math.floor(a * sr); i < Math.min(x.length, b * sr); i++) e += x[i] * x[i]; return e; };
+    assert.ok(energie(0, 0.12) > energie(0.12, 9), "l'essentiel de l'énergie est dans le coup");
+    if (force === 0) continue; // trop court : il ne reste rien à analyser après le coup
+    // Après le coup, un son pur concentrerait la puissance sur une raie : ici, aucune raie ne domine.
+    const N = 4096, d = Math.floor(0.1 * sr), p: number[] = [];
+    for (let f = 600; f < 9000; f += 12) { let a = 0, b = 0; for (let i = 0; i < N && d + i < x.length; i++) { const w = (2 * Math.PI * f * i) / sr; a += x[d + i] * Math.cos(w); b += x[d + i] * Math.sin(w); } p.push(a * a + b * b); }
+    const total = p.reduce((a, b) => a + b, 0);
+    assert.ok(Math.max(...p) / total < 0.06, `force ${force} : raie à ${((Math.max(...p) / total) * 100).toFixed(1)} %`);
+  }
+});

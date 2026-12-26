@@ -4,6 +4,7 @@
  * - Une voix par architecture (mono, twins, 3, 4, 5, 6, 8, 10, 12 et 16 cylindres, diesel, électrique), déclinée pour chaque modèle
  * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
  */
+import { synthetiserImpact, type ForceImpact } from "./audio/impact.ts";
 import { CODE_WORKLET, profilPourVehicule, type FicheSonore, type ProfilMoteur } from "./audio/moteurDsp.ts";
 import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
@@ -39,6 +40,7 @@ export class Son {
   private avertisseur!: GainNode;
   private pompeGain!: GainNode;
   private bruitBuf!: AudioBuffer;
+  private impacts: (AudioBuffer[] | undefined)[] = [];
 
   private vehiculeActif = "";
   private profilActif: ProfilMoteur | null = null;
@@ -208,29 +210,18 @@ export class Son {
     const now = performance.now();
     if (now - this.dernierChoc < 120) return;
     this.dernierChoc = now;
-    const c = this.ctx, t = c.currentTime, vol = borne(intensite / 14, 0.14, 0.95);
-    // 1. Impact grave lourd
-    const osc = c.createOscillator(); osc.type = "triangle";
-    osc.frequency.setValueAtTime(132, t); osc.frequency.exponentialRampToValueAtTime(36, t + 0.19);
-    const og = c.createGain(); og.gain.setValueAtTime(vol * 0.78, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    osc.connect(og).connect(this.sortie); osc.start(t); osc.stop(t + 0.24);
-    // 2. Froissement de tôle métallique
-    const s = c.createBufferSource(); s.buffer = this.bruitBuf;
-    const f = c.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.4;
-    f.frequency.setValueAtTime(520 + vol * 620, t); f.frequency.exponentialRampToValueAtTime(180, t + 0.28);
-    const g = c.createGain(); g.gain.setValueAtTime(vol * 0.85, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
-    s.connect(f).connect(g).connect(this.sortie); s.start(t); s.stop(t + 0.32);
-    // 3. Éclats de verre sur gros choc
-    if (intensite > 5.5) {
-      const nb = Math.min(5, Math.floor(intensite / 2.6));
-      for (let i = 0; i < nb; i++) {
-        const dt = 0.015 + Math.random() * 0.085;
-        const go = c.createOscillator(); go.type = "sine";
-        go.frequency.setValueAtTime(3200 + Math.random() * 3400, t + dt);
-        const gg = c.createGain(); gg.gain.setValueAtTime(0.08 * vol, t + dt); gg.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.07);
-        go.connect(gg).connect(this.sortie); go.start(t + dt); go.stop(t + dt + 0.08);
-      }
-    }
+    const c = this.ctx, force: ForceImpact = intensite > 9 ? 2 : intensite > 3.2 ? 1 : 0;
+    const variantes = (this.impacts[force] ??= [1, 2, 3].map((k) => {
+      const x = synthetiserImpact(c.sampleRate, force, k + force * 10), b = c.createBuffer(1, x.length, c.sampleRate);
+      b.copyToChannel(x, 0); return b;
+    }));
+    const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
+    s.buffer = variantes[Math.floor(Math.random() * variantes.length)];
+    // Plus c'est violent, plus c'est grave et plus ça claque.
+    s.playbackRate.value = (1.08 - borne(intensite / 40, 0, 0.2)) * (0.94 + Math.random() * 0.12);
+    f.type = "lowpass"; f.frequency.value = 2200 + borne(intensite / 14, 0, 1) * 12000;
+    g.gain.value = borne(0.22 + intensite / 13, 0.2, 1.25);
+    s.connect(f).connect(g).connect(this.sortie); s.start();
   }
 
   pompe(actif: boolean) {
