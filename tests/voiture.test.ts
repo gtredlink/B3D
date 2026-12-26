@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { NIVEAUX, type Aides } from "../src/physique/aides.ts";
+import { G } from "../src/physique/maths.ts";
+import { COMMANDES_NEUTRES, type Commandes } from "../src/physique/vehicule.ts";
+import { Voiture } from "../src/physique/voiture.ts";
+import { capPiste, lireSol, PISTE, projeter } from "../src/piste.ts";
+import { COUPE } from "../src/voitures.ts";
+
+function rouler(o: { v?: number; duree: number; mu?: number; niveau?: string; aides?: Partial<Aides>; cmd: (t: number, c: Voiture) => Partial<Commandes>; suivi?: (t: number, c: Voiture) => boolean | void }) {
+  const c = new Voiture(COUPE), sol = () => ({ hauteur: 0, mu: o.mu ?? 1, roulement: 0.015 }); c.placer(0, 0, 0, sol, o.v ?? 0); c.tempAv = c.tempAr = 70;
+  Object.assign(c.aides, NIVEAUX[o.niveau ?? "simulation"].aides, { adherence: 1, rattrapage: 0 }, o.aides);
+  for (let i = 0; i < o.duree * 1000; i++) { c.pas({ ...COMMANDES_NEUTRES, ...o.cmd(i / 1000, c) }, sol); if (o.suivi?.(i / 1000, c)) break; }
+  return c;
+}
+
+test("voiture : 0 à 100, vitesse maximale et arrêt plausibles pour 200 ch", () => {
+  let cent = 0; const c = rouler({ duree: 90, niveau: "route", cmd: () => ({ gaz: 1 }), suivi: (t, c) => { if (!cent && c.u > 100 / 3.6) cent = t; } });
+  assert.ok(cent > 5.4 && cent < 8, `${cent} s`); assert.ok(c.u * 3.6 > 205 && c.u * 3.6 < 245, `${c.u * 3.6} km/h`);
+  const a = rouler({ v: 100 / 3.6, duree: 6, niveau: "route", cmd: () => ({ freinAvant: 1 }), suivi: (_t, c) => c.u < 0.2 }); assert.ok(-a.z > 34 && -a.z < 43, `${-a.z} m`);
+});
+
+test("voiture : l'accélération en virage ne dépasse pas ce que donnent les pneus", () => {
+  let g = 0; rouler({ v: 22, duree: 8, niveau: "route", cmd: (_t, c) => ({ gaz: c.u < 22 ? 0.5 : 0, direction: 1 }), suivi: (t, c) => { if (t > 4) g = Math.max(g, (c.u * c.lacet) / G); } });
+  assert.ok(g > 0.85 && g < 1.12, `${g} g`);
+});
+
+test("voiture : charges égales au poids à l'arrêt, transfert conforme en freinage", () => {
+  const c = rouler({ duree: 2, cmd: () => ({}) }); assert.ok(Math.abs(c.chargeAv + c.chargeAr - c.masse * G) < 30);
+  const f = rouler({ v: 30, duree: 1.2, aides: { abs: true }, cmd: () => ({ freinAvant: 0.5, embrayage: 1 }) });
+  const theorie = (c.masse * -f.accelLong * COUPE.cgHauteur) / COUPE.empattement; assert.ok(Math.abs(f.chargeAv - c.chargeAv - theorie) < theorie * 0.12, `${f.chargeAv - c.chargeAv} contre ${theorie}`);
+});
+
+test("voiture : gaz à fond en virage, propulsion en tête-à-queue sans aide, tenue avec", () => {
+  const cmd = (t: number) => ({ gaz: 1, direction: t > 0.5 ? 0.45 : 0 }), pire = (niveau: string) => { let p = 0; rouler({ v: 14, duree: 6, niveau, cmd, suivi: (_t, c) => { p = Math.max(p, Math.abs(c.glissade)); } }); return p; };
+  assert.ok(pire("simulation") > 0.7); assert.ok(pire("route") < 0.3, `${pire("route")}`);
+});
+
+test("voiture : frein à main, burn et marche arrière", () => {
+  let g = 0; rouler({ v: 18, duree: 3, niveau: "route", cmd: (t) => ({ freinMain: t > 0.5 && t < 1.3 ? 1 : 0, direction: t > 0.3 ? 1 : 0 }), suivi: (_t, c) => { g = Math.max(g, Math.abs(c.glissade)); } }); assert.ok(g > 0.4);
+  const b = rouler({ duree: 3, niveau: "route", cmd: () => ({ gaz: 1, freinAvant: 1 }) }); assert.ok(b.roues[2].w * COUPE.rayonRoue > 10 && Math.abs(b.z) < 1);
+  const r = rouler({ duree: 4, niveau: "route", cmd: () => ({ freinAvant: 1 }) }); assert.ok(r.u < -3 && r.rapport === -1);
+});
+
+test("voiture : roue libre en virage, l'énergie ne fait que baisser", () => {
+  let e = Infinity; const E = (c: Voiture) => 0.5 * c.masse * c.vitesse ** 2 + 0.5 * COUPE.inertieLacet * c.lacet ** 2 + c.roues.reduce((t, r) => t + 0.5 * COUPE.inertieRoue * r.w ** 2, 0);
+  rouler({ v: 25, duree: 10, cmd: (t) => ({ embrayage: 1, direction: 0.12 * Math.sin(t * 2) }), suivi: (t, c) => { if (Math.round(t * 1000) % 500 === 0) { const n = E(c); assert.ok(n < e + 5, `${n} après ${e}`); e = n; } } });
+});
+
+test("voiture : un pilote automatique boucle la piste sans sortir", () => {
+  const c = new Voiture(COUPE), n = PISTE.length, q = PISTE[0]; c.placer(q.x, q.z, capPiste(0), lireSol); let fait = 0, prec = 0, pire = 0;
+  for (let i = 0, cmd = { ...COMMANDES_NEUTRES }; i < 240000 && fait < n; i++) {
+    if (i % 20 === 0) {
+      const p = projeter(c.x, c.z)!; let d = p.index - prec; if (d < -n / 2) d += n; else if (d > n / 2) d -= n; fait += d; prec = p.index; pire = Math.max(pire, Math.abs(p.d));
+      const v = PISTE[(p.index + Math.round((6 + c.u * 0.5) / 2)) % n], e = Math.atan2(v.x - c.x, -(v.z - c.z)) - c.cap, a = Math.atan2(Math.sin(e), Math.cos(e));
+      let vit = 45; for (let k = 0; k < 60; k++) vit = Math.min(vit, Math.sqrt(6 / Math.max(1e-4, Math.abs(PISTE[(p.index + k) % n].courbure)) + k * 2 * 9));
+      cmd = { ...COMMANDES_NEUTRES, direction: Math.max(-1, Math.min(1, a * 4)), gaz: c.u < vit ? 0.8 : 0, freinAvant: c.u > vit + 1 ? 0.5 : 0 };
+    }
+    c.pas(cmd, lireSol); assert.equal(c.chute, false);
+  }
+  assert.ok(fait >= n - 5); assert.ok(pire < 4.5, `écart ${pire} m`);
+});

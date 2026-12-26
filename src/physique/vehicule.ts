@@ -1,0 +1,73 @@
+/** Ce que le jeu attend d'un véhicule, à deux ou à quatre roues. */
+import type { Aides } from "./aides.ts";
+import type { Effort } from "./pneu.ts";
+
+export interface Sol {
+  hauteur: number;
+  /** Adhérence relative : 1 = bitume sec. */
+  mu: number;
+  /** Résistance au roulement. */
+  roulement: number;
+}
+export type LecteurSol = (x: number, z: number) => Sol;
+
+export interface Commandes {
+  gaz: number;           // 0 à 1
+  freinAvant: number;    // moto : levier ; voiture : pédale
+  freinArriere: number;
+  freinMain: number;     // voiture
+  embrayage: number;     // 1 = débrayé
+  direction: number;     // -1 à 1
+  poids: number;         // moto : -1 = vers l'arrière, 1 = vers l'avant
+}
+export const COMMANDES_NEUTRES: Commandes = { gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: 0, poids: 0 };
+export const PAS = 0.001;
+
+/** Point de contact d'une roue, pour la fumée et les traces. */
+export interface Contact { id: number; x: number; z: number; usage: number; sol: Sol; arriere: boolean }
+
+export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "boxer" | "l6" | "v8" | "v10" | "elec";
+export interface SpecTurbo { boost: number; tempsReponse: number; seuilRpm: number }
+
+export interface Vehicule {
+  readonly genre: "moto" | "voiture";
+  aides: Aides;
+  vent: { x: number; z: number };
+  altitudeBase: number;
+  x: number; y: number; z: number; cap: number;
+  u: number; v: number; lacet: number;
+  roulis: number; tangage: number; penteLong: number; devers: number;
+  rapport: number;                 // 0 = point mort, -1 = marche arrière
+  chute: boolean; raisonChute: string;
+  effortAv: Effort; effortAr: Effort;
+  tempAv: number; tempAr: number;
+  chargeAv: number; chargeAr: number;
+  accelLong: number; accelLat: number;
+  absActif: number; tcActif: number; frottement: number;
+  burn: boolean;
+  carburant: number;               // L ou kWh si électrique
+  readonly capaciteReservoir: number; // L ou kWh
+  consoInst: number;               // L/100 km ou kWh/100 km
+  consoFacteur: number;            // 0 = infini, 1 = réaliste
+  readonly panneSeche: boolean;
+  readonly pressionTurbo: number;  // 0 à 1
+  readonly electrique: boolean;
+  readonly tours: number;
+  readonly vitesse: number;
+  readonly masse: number;
+  masseCargaison: number;
+  readonly fiche: {
+    id: string; nom: string; categorie: string; architecture: string; description: string;
+    masse: number; cgHauteur: number; rupteur: number;
+    typeSon: TypeSonMoteur; electrique?: boolean; turbo?: SpecTurbo;
+  };
+  /** Encombrement au sol et inertie, pour les chocs. */
+  readonly gabarit: { demiLargeur: number; demiLongueur: number; inertie: number };
+  placer(x: number, z: number, cap: number, sol: LecteurSol, vitesse?: number): void;
+  pas(cmd: Commandes, sol: LecteurSol, dt?: number): void;
+  changerRapport(sens: 1 | -1): void;
+  tomber(raison: string): void;
+  remplir(litres: number): number;
+  subirChoc(du: number, dv: number, dw: number, intensite: number): void;
+  contacts(): Contact[];
+}

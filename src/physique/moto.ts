@@ -1,0 +1,499 @@
+/**
+ * Dynamique de la moto, calculée 1000 fois par seconde.
+ *
+ * Repère : avant = (sin cap, -cos cap) dans le plan (x, z), droite = (cos cap, sin cap).
+ * Roulis, lacet et guidon sont positifs vers la droite, tangage positif quand l'avant se lève.
+ *
+ * Rien n'oblige la moto à tourner : le guidon crée des forces de pneus, ces forces l'inclinent,
+ * et c'est l'inclinaison qui permet de tenir le virage.
+ */
+import type { FicheMoto } from "../motos.ts";
+import { NIVEAUX, type Aides } from "./aides.ts";
+import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
+import { Pilote, amortiDirection } from "./pilote.ts";
+import { effetGlissade, effetTemperature, forcePneu, type Effort } from "./pneu.ts";
+import { COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, type Sol, type Vehicule } from "./vehicule.ts";
+
+export { COMMANDES_NEUTRES, PAS, type Commandes, type LecteurSol, type Sol };
+
+const RPM = 60 / (2 * Math.PI);
+const EFFORT_NUL: Effort = { fx: 0, fy: 0, usage: 0, part: 0 };
+
+export class Moto implements Vehicule {
+  readonly genre = "moto";
+  fiche: FicheMoto;
+  aides: Aides = { ...NIVEAUX.route.aides };
+  vent = { x: 0, z: 0 };
+  altitudeBase = 0;
+  carburant: number;
+  consoInst = 0;
+  consoFacteur = 1;
+  masseCargaison = 0;
+
+  x = 0; z = 0; y = 0;          // y : hauteur du centre de gravité, moto droite
+  cap = 0;
+  vy = 0;
+  u = 0; v = 0;                 // vitesses vers l'avant et vers la droite
+  lacet = 0;                    // vitesse de lacet
+  roulis = 0; roulisV = 0;
+  tangage = 0; tangageV = 0;
+  guidon = 0; guidonV = 0;
+  roueAv = 0; roueAr = 0;       // vitesses de rotation
+  tourAv = 0; tourAr = 0;       // angles, pour l'affichage
+  moteur = 0;                   // rad/s
+  rapport = 1;                  // 0 = point mort
+  tempAv = 45; tempAr = 45;
+  chute = false;
+  raisonChute = "";
+  tempsChute = 0;
+
+  // Lus par l'affichage, le son et les tests.
+  chargeAv = 0; chargeAr = 0;
+  compAv = 0; compAr = 0;
+  effortAv: Effort = EFFORT_NUL;
+  effortAr: Effort = EFFORT_NUL;
+  accelLat = 0; accelLong = 0;
+  absActif = 0; tcActif = 0;
+  frottement = 0;               // repose-pieds au sol
+  coupleGuidon = 0;
+  sauvetage = 0;                // couple de rattrapage du pilote, N.m
+  angleVoulu = 0;
+  decalagePilote = 0;           // m, vers la droite
+  solAv: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };
+  solAr: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };
+  penteLong = 0; devers = 0;
+
+  private derAv = 0; private derAr = 0;
+  private glisAv = 0; private glisAr = 0;
+  private coupure = 0;
+  private attente = 0;
+  private modAbsAv = 1; private modAbsAr = 1; private modTc = 1;
+
+  burn = false;
+  private appuiAvant = 1;
+  private enAir = 0;            // secondes depuis que la roue avant a quitté le sol
+  private limite = 0.8;         // inclinaison que l'adhérence du moment permet de tenir
+  private pilote: Pilote;
+
+  constructor(fiche: FicheMoto) {
+    this.fiche = fiche;
+    this.pilote = new Pilote(fiche);
+    this.moteur = fiche.ralenti / RPM;
+    this.carburant = fiche.reservoir;
+  }
+
+  get tours() { return this.moteur * RPM; }
+  get vitesse() { return Math.hypot(this.u, this.v); }
+  get masse() { return (this.fiche.electrique ? this.fiche.masse + this.fiche.pilote : this.fiche.masse + this.fiche.pilote - (this.fiche.reservoir - this.carburant) * 0.74) + this.masseCargaison; }
+  get capaciteReservoir() { return this.fiche.reservoir; }
+  get panneSeche() { return this.consoFacteur > 0 && this.carburant <= 1e-4; }
+  get pressionTurbo() { return 0; }
+  get electrique() { return Boolean(this.fiche.electrique); }
+  get gabarit() { return { demiLargeur: 0.36, demiLongueur: 1.02, inertie: 1e6 }; } // un choc ne la fait pas pivoter : elle rebondit ou tombe
+
+  remplir(litres: number): number {
+    const ajout = Math.max(0, Math.min(litres, this.fiche.reservoir - this.carburant));
+    this.carburant += ajout;
+    return ajout;
+  }
+
+  subirChoc(du: number, dv: number, _dw: number, intensite: number) {
+    this.roulisV += borne(-dv * 0.3, -2.4, 2.4);
+    this.tangageV += borne(du * 0.22, -2.2, 2.2);
+    this.guidonV += borne(dv * 0.55, -4, 4);
+    if (intensite > 2) { this.derAv *= 0.5; this.derAr *= 0.5; }
+  }
+
+  contacts(): Contact[] {
+    const s = Math.sin(this.cap), c = Math.cos(this.cap), b = this.fiche.cgArriere, a = this.fiche.empattement - b;
+    const l: Contact[] = [];
+    if (this.chargeAv > 0) l.push({ id: 0, x: this.x + s * a, z: this.z - c * a, usage: this.effortAv.usage, sol: this.solAv, arriere: false });
+    if (this.chargeAr > 0) l.push({ id: 1, x: this.x - s * b, z: this.z + c * b, usage: this.effortAr.usage, sol: this.solAr, arriere: true });
+    return l;
+  }
+
+  placer(x: number, z: number, cap: number, sol: LecteurSol, vitesse = 0) {
+    const f = this.fiche;
+    this.x = x; this.z = z; this.cap = cap;
+    this.u = vitesse; this.v = this.vy = this.lacet = 0;
+    this.roulis = this.roulisV = this.tangageV = this.guidon = this.guidonV = 0;
+    const s = Math.sin(cap), c = Math.cos(cap), a = f.empattement - f.cgArriere;
+    const hAv = sol(x + s * a, z - c * a).hauteur;
+    const hAr = sol(x - s * f.cgArriere, z + c * f.cgArriere).hauteur;
+    this.tangage = Math.atan2(hAv - hAr, f.empattement);
+    this.y = hAr + (hAv - hAr) * (f.cgArriere / f.empattement) + f.cgHauteur;
+    this.roueAv = vitesse / f.rayonAvant; this.roueAr = vitesse / f.rayonArriere;
+    this.derAv = this.derAr = this.glisAv = this.glisAr = 0;
+    this.angleVoulu = this.decalagePilote = this.coupure = this.attente = 0;
+    this.modAbsAv = this.modAbsAr = this.modTc = 1;
+    this.pilote.oublier();
+    this.chute = false; this.raisonChute = ""; this.tempsChute = 0;
+    this.rapport = 1;
+    if (vitesse > 1) {
+      while (this.rapport < f.rapports.length && this.roueAr * this.demult(this.rapport) * RPM > f.rupteur * 0.57) this.rapport++;
+      this.moteur = Math.max(f.ralenti / RPM, this.roueAr * this.demult(this.rapport));
+    } else this.moteur = f.ralenti / RPM;
+  }
+
+  demult(r: number) {
+    return r === 0 ? 0 : this.fiche.primaire * this.fiche.rapports[r - 1] * this.fiche.finale;
+  }
+
+  changerRapport(sens: 1 | -1) {
+    if (this.coupure > 0 || this.chute) return;
+    const r = this.rapport + sens;
+    if (r < 1 || r > this.fiche.rapports.length) return;
+    if (sens < 0 && this.roueAr * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
+    this.rapport = r;
+    this.coupure = sens > 0 ? 0.09 : 0.14;
+  }
+
+  tomber(raison: string) {
+    if (this.chute) return;
+    this.chute = true; this.raisonChute = raison; this.tempsChute = 0;
+  }
+
+  pas(cmd: Commandes, sol: LecteurSol, dt = PAS) {
+    const f = this.fiche, m = this.masse;
+    const b = f.cgArriere, a = f.empattement - b, h = f.cgHauteur;
+    const sc = Math.sin(this.cap), cc = Math.cos(this.cap);
+    const cp = Math.cos(this.tangage), sp = Math.sin(this.tangage);
+    const cr = Math.cos(this.roulis), sr = Math.sin(this.roulis);
+
+    // --- Sol sous chaque roue, pente et dévers
+    const bras = { av: a * cp + h * sp, ar: b * cp - h * sp };
+    const xAv = this.x + sc * bras.av, zAv = this.z - cc * bras.av;
+    const xAr = this.x - sc * bras.ar, zAr = this.z + cc * bras.ar;
+    this.solAv = sol(xAv, zAv); this.solAr = sol(xAr, zAr);
+    this.penteLong = Math.atan2(this.solAv.hauteur - this.solAr.hauteur, bras.av + bras.ar);
+    const e = 0.35;
+    this.devers = Math.atan2(
+      sol(this.x + cc * e, this.z + sc * e).hauteur - sol(this.x - cc * e, this.z - sc * e).hauteur, 2 * e);
+
+    if (this.chute) return this.glisserAuSol(dt);
+
+    // --- Suspensions et charges
+    const basAv = this.y - h * cp + a * sp, basAr = this.y - h * cp - b * sp;
+    const vBasAv = this.vy + (h * sp + a * cp) * this.tangageV;
+    const vBasAr = this.vy + (h * sp - b * cp) * this.tangageV;
+    const pvAv = Math.tan(this.penteLong) * this.u, pvAr = pvAv;
+    const statAv = (m * G * b) / f.empattement, statAr = (m * G * a) / f.empattement;
+    this.compAv = this.solAv.hauteur - basAv; this.compAr = this.solAr.hauteur - basAr;
+    this.chargeAv = this.suspension(statAv, f.raideurAvant, f.amortAvant, this.compAv, pvAv - vBasAv);
+    this.chargeAr = this.suspension(statAr, f.raideurArriere, f.amortArriere, this.compAr, pvAr - vBasAr);
+    const nAv = this.chargeAv, nAr = this.chargeAr, n = nAv + nAr;
+
+    // --- Dérive et glissement, avec le temps d'établissement propre au pneu
+    const dir = Math.atan((Math.tan(this.guidon) * Math.cos(f.angleColonne)) / Math.max(cr, 0.3));
+    const cd = Math.cos(dir), sd = Math.sin(dir);
+    const vyAv = this.v + a * this.lacet, vyAr = this.v - b * this.lacet;
+    const uAv = this.u * cd + vyAv * sd, latAv = vyAv * cd - this.u * sd;
+    const glisse = (val: number, vit: number, roul: number, long: number) =>
+      borne(val + ((vit - Math.abs(roul) * val) / long) * dt, -3, 3);
+    this.derAv = nAv > 0 ? glisse(this.derAv, latAv, uAv, f.pneuAvant.relaxation) : 0;
+    this.derAr = nAr > 0 ? glisse(this.derAr, vyAr, this.u, f.pneuArriere.relaxation) : 0;
+    const gAv = this.roueAv * f.rayonAvant - uAv, gAr = this.roueAr * f.rayonArriere - this.u;
+    this.glisAv = nAv > 0 ? glisse(this.glisAv, gAv, uAv, 0.1) : 0;
+    this.glisAr = nAr > 0 ? glisse(this.glisAr, gAr, this.u, 0.1) : 0;
+
+    // À l'arrêt, la gomme se comporte comme un ressort : on l'amortit.
+    const lent = 1 - lisse(1, 5, Math.abs(this.u));
+    const amorti = 0.12 * lent;
+    const muTerre = (muSol: number) => (f.adherenceTerre && muSol < 0.85 ? melange(muSol, 0.92, f.adherenceTerre) : muSol);
+    this.effortAv = forcePneu(f.pneuAvant, nAv, this.glisAv + amorti * gAv, this.derAv + amorti * latAv,
+      this.roulis + this.devers + this.guidon * Math.sin(f.angleColonne), muTerre(this.solAv.mu) * this.aides.adherence * effetTemperature(this.tempAv) * effetGlissade(gAv));
+    this.effortAr = forcePneu(f.pneuArriere, nAr, this.glisAr + amorti * gAr, this.derAr + amorti * vyAr,
+      this.roulis + this.devers, muTerre(this.solAr.mu) * this.aides.adherence * effetTemperature(this.tempAr) * effetGlissade(gAr));
+    const { fx: fxAv, fy: fyAv } = this.effortAv, { fx: fxAr, fy: fyAr } = this.effortAr;
+
+    // --- Air et vent
+    const air = densiteAir(this.altitudeBase + this.y);
+    const vx = this.u - (this.vent.x * sc - this.vent.z * cc);
+    const vl = this.v - (this.vent.x * cc + this.vent.z * sc);
+    const va = Math.hypot(vx, vl);
+    const airLong = -0.5 * air * f.scx * va * vx;
+    const airLat = -0.5 * air * f.scx * 1.9 * va * vl;
+
+    // --- Bilan dans le plan du sol
+    const roulement = -Math.sign(this.u) * lisse(0, 0.3, Math.abs(this.u))
+      * (nAv * this.solAv.roulement + nAr * this.solAr.roulement);
+    let frot = 0;
+    const depasse = Math.abs(this.roulis + this.devers) - f.angleMax;
+    this.frottement = Math.max(0, depasse);
+    if (depasse > 0) frot = Math.min(depasse * 9000, 0.35 * m * G);
+    const sommeX = fxAv * cd - fyAv * sd + fxAr + airLong + roulement - m * G * Math.sin(this.penteLong)
+      - frot * 0.4 * Math.sign(this.u);
+    const pneusY = fxAv * sd + fyAv * cd + fyAr;
+    const sommeY = pneusY + airLat - m * G * Math.sin(this.devers);
+
+    // --- Roulis : le poids fait tomber, la force des pneus redresse
+    const k = h - f.arrondiPneu;
+    const sRoute = Math.sin(this.roulis + this.devers), cRoute = Math.cos(this.roulis + this.devers);
+    const lateral = k * sRoute + this.decalagePilote * cRoute;
+    const hz = k * cRoute + f.arrondiPneu;
+    const gyroAv = f.inertieRoueAvant * this.roueAv, gyro = gyroAv + f.inertieRoueArriere * this.roueAr;
+    let coupleRoulis = n * lateral - pneusY * hz - gyro * this.lacet * cr
+      - gyroAv * Math.cos(f.angleColonne) * this.guidonV - airLat * 0.05;
+    coupleRoulis -= Math.sign(this.roulis) * frot * 0.45;
+    // Pied au sol à l'arrêt. L'aide à l'équilibre le prolonge jusqu'à 16 km/h.
+    const pied = 1 - (this.aides.equilibre ? lisse(1.5, 4.5, Math.abs(this.u)) : lisse(0.5, 2, Math.abs(this.u)));
+    if (pied > 0) {
+      const cible = this.aides.equilibre ? this.angleVoulu * 0.6 : 0;
+      coupleRoulis += pied * borne(-3200 * (this.roulis - cible) - 520 * this.roulisV, -900, 900);
+    }
+    this.sauvetage = 0;
+    if (this.aides.rattrapage > 0 && Math.abs(this.u) > 1.5) {
+      const sens = Math.sign(this.roulis), trop = Math.abs(this.roulis) - borne(this.angleVoulu * sens, 0, this.limite) - 0.04;
+      const glisse = lisse(0.75, 1.3, Math.max(this.effortAv.usage, this.effortAr.usage));
+      if (trop > 0 && glisse > 0) this.sauvetage = glisse * this.aides.rattrapage * borne(2600 * trop + 260 * this.roulisV * sens, 0, 1100);
+      coupleRoulis -= sens * this.sauvetage;
+    }
+    const roulisA = coupleRoulis / f.inertieRoulis;
+
+    // --- Lacet : forces des pneus, plus le couple gyroscopique
+    const coupleLacet = a * (fyAv * cd + fxAv * sd) - b * fyAr
+      + (fxAv * cd + fxAr) * lateral + gyro * this.roulisV * cr;
+    const lacetA = coupleLacet / f.inertieLacet;
+
+    this.accelLong = sommeX / m;
+    this.accelLat = sommeY / m;
+    const uA = this.accelLong + (this.v + k * cr * this.roulisV) * this.lacet; // vitesse latérale du centre de gravité
+    const vA = this.accelLat - this.u * this.lacet - k * (cr * roulisA - sr * this.roulisV * this.roulisV);
+
+    // --- Hauteur et tangage : cabrage, appui aéro et roue arrière qui décolle en découlent
+    const appui = f.appuiAero ? 0.5 * air * f.appuiAero * this.u * Math.abs(this.u) : 0;
+    const hAv = this.y - this.solAv.hauteur, hAr = this.y - this.solAr.hauteur;
+    const poids = cmd.poids * f.pilote * 0.25 * G;
+    const coupleAppui = appui * (0.45 * bras.ar - 0.55 * bras.av);
+    const tangageA = (nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * hAv + fxAr * hAr) * cr - poids) / f.inertieTangage;
+    const yA = (n - appui) / m - G * Math.cos(this.penteLong);
+
+    // --- Guidon
+    const chasse = f.chasse;
+    // Le frein avant tire sur le point de contact, décalé vers l'intérieur : il braque et redresse la moto.
+    const rappel = -chasse * (fyAv * cRoute - nAv * sRoute) - fxAv * f.arrondiPneu * sRoute;
+    this.piloter(cmd, dt);
+    const guidonA = (this.coupleGuidon + rappel + gyroAv * Math.cos(f.angleColonne) * this.roulisV - amortiDirection(Math.abs(this.u)) * this.guidonV)
+      / f.inertieDirection;
+
+    this.transmission(cmd, fxAv, fxAr, air, dt);
+
+    // --- Intégration
+    this.u += uA * dt; this.v += vA * dt;
+    this.vy += yA * dt; this.y += this.vy * dt;
+    this.lacet += lacetA * dt; this.cap += this.lacet * dt;
+    this.roulisV += roulisA * dt; this.roulis += this.roulisV * dt;
+    this.tangageV += tangageA * dt; this.tangage += this.tangageV * dt;
+    this.guidonV += guidonA * dt; this.guidon += this.guidonV * dt;
+    if (Math.abs(this.guidon) > 0.6) { this.guidon = 0.6 * Math.sign(this.guidon); this.guidonV *= -0.2; }
+    this.x += (this.u * sc + this.v * cc) * dt;
+    this.z += (-this.u * cc + this.v * sc) * dt;
+    this.tourAv += this.roueAv * dt; this.tourAr += this.roueAr * dt;
+    this.chauffer(dt, gAv, latAv, gAr, vyAr);
+
+    const inclinaison = Math.abs(this.roulis + this.devers);
+    if (inclinaison > 1.2) {
+      const av = this.effortAv.usage, ar = this.effortAr.usage;
+      this.tomber(av > 1 && av > ar ? "perte de l'avant" : ar > 1 ? "perte de l'arrière" : "trop d'angle");
+    } else if (this.tangage - this.penteLong > 1.15) this.tomber("moto retournée en cabrage");
+    else if (this.tangage - this.penteLong < -0.95) this.tomber("passage par-dessus l'avant");
+    else if (Math.min(this.compAv, this.compAr) > 0.32 || Math.max(this.compAv, this.compAr) > 0.38) this.tomber("choc trop violent");
+  }
+
+  private suspension(stat: number, raideur: number, amort: number, comp: number, vComp: number) {
+    const detente = -0.012 - stat / raideur; // roue pendante, suspension détendue
+    if (comp < detente) return 0;
+    const butee = Math.max(0, comp - 0.085) * 90000;
+    return Math.max(0, stat + raideur * comp + butee + amort * (vComp > 0 ? 0.8 : 1.2) * vComp);
+  }
+
+  /** Couple au guidon : direct sans aide, ou calculé pour atteindre l'angle voulu avec l'aide. */
+  private piloter(cmd: Commandes, dt: number) {
+    const f = this.fiche, u = Math.max(Math.abs(this.u), 1);
+    const versAngle = borne(cmd.direction, -1, 1);
+    const cibleCorps = this.aides.equilibre
+      ? versAngle * 0.045 + borne((this.angleVoulu - this.roulis) * 0.05 - this.roulisV * 0.02, -0.03, 0.03)
+      : versAngle * 0.045 - borne(this.roulisV * 0.05, -0.03, 0.03); // le buste suit avec retard
+    this.enAir = this.chargeAv <= 0 ? this.enAir + dt : 0;
+    if (this.aides.equilibre && this.enAir > 0.12 && Math.abs(this.u) > 1) { // un simple rebond ne compte pas
+      // Roue avant levée : plus de guidon, le pilote ne tient l'équilibre qu'avec son corps.
+      const cible = borne((versAngle * 0.1 - this.roulis) * 0.7 - this.roulisV * 0.16, -0.1, 0.1);
+      this.decalagePilote += borne(cible - this.decalagePilote, -1.6 * dt, 1.6 * dt);
+      this.angleVoulu = this.roulis; this.coupleGuidon = -6 * this.guidonV - 20 * this.guidon;
+      return;
+    }
+    this.decalagePilote += borne(cibleCorps - this.decalagePilote, -0.6 * dt, 0.6 * dt);
+
+    if (!this.aides.equilibre) {
+      // Contre-braquage direct : pousser à droite tourne d'abord le guidon à gauche.
+      const force = 14 + 22 * lisse(5, 35, u);
+      const lance = lisse(1.5, 4, this.u);
+      this.coupleGuidon = versAngle * (12 * (1 - lance) - force * lance);
+      return;
+    }
+    const possible = Math.atan((u * u) / (G * 2.7));
+    const muTerre = (muSol: number) => (f.adherenceTerre && muSol < 0.85 ? melange(muSol, 0.92, f.adherenceTerre) : muSol);
+    const mu = Math.min(
+      muTerre(this.solAv.mu) * f.pneuAvant.mu * effetTemperature(this.tempAv),
+      muTerre(this.solAr.mu) * f.pneuArriere.mu * effetTemperature(this.tempAr),
+    ) * this.aides.adherence;
+    const limite = Math.min(f.angleMax - 0.02, possible, Math.atan(mu * 0.90)); // garde une marge d'adhérence
+    this.limite = limite;
+    const voulu = versAngle * limite;
+    // Roue avant délestée : elle ne peut plus inscrire la moto, le pilote attend qu'elle se repose.
+    this.appuiAvant = this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement);
+    const redresse = voulu * this.angleVoulu < 0 || Math.abs(voulu) < Math.abs(this.angleVoulu);
+    const allure = (2.45 - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite * dt;
+    this.angleVoulu += borne(voulu - this.angleVoulu, -allure, allure);
+
+    if (this.chargeAv <= 0) { this.coupleGuidon = -6 * this.guidonV - 20 * this.guidon; return; }
+    const etat = [this.v, this.lacet, this.roulis, this.roulisV, this.guidon, this.guidonV, this.derAv, this.derAr];
+    let couple = this.pilote.couple(etat, this.angleVoulu, this.u, dt);
+    // L'avant commence à glisser : le pilote relâche le guidon au lieu de braquer davantage.
+    if (this.effortAv.usage > 0.7) couple += 260 * borne(this.derAv, -0.25, 0.25) * Math.min(1.5, (this.effortAv.usage - 0.7) * 3);
+    const force = 110 * borne(this.appuiAvant / 0.3, 0.08, 1);
+    this.coupleGuidon = borne(couple, -force, force);
+  }
+
+  private transmission(cmd: Commandes, fxAv: number, fxAr: number, air: number, dt: number) {
+    const f = this.fiche;
+    if (this.coupure > 0) this.coupure -= dt;
+    if (this.attente > 0) this.attente -= dt;
+    const demult = this.demult(this.rapport);
+    const entree = this.roueAr * demult;
+
+    if (this.aides.boiteAuto && f.rapports.length > 1 && this.coupure <= 0 && this.attente <= 0) {
+      const t = entree * RPM, haut = cmd.poids < -0.3 ? f.rupteur - 250 : f.rupteur * (0.452 + 0.47 * cmd.gaz);
+      const bas = f.ralenti + f.rupteur * (0.14 + 0.26 * cmd.gaz);
+      const patine = this.roueAr * f.rayonArriere - this.u > 2.5;
+      if (t > haut && !patine && this.rapport < f.rapports.length) { this.changerRapport(1); this.attente = 0.5; }
+      else if (this.rapport > 1 && t < bas
+        && this.roueAr * this.demult(this.rapport - 1) * RPM < haut - 500) { this.changerRapport(-1); this.attente = 0.35; }
+    }
+
+    this.burn = Math.abs(this.u) < 3 && cmd.gaz > 0.3 && cmd.freinAvant > 0.3;
+    const figure = cmd.poids < -0.3 && this.aides.antipatinage;
+    // Antipatinage : agit si la roue arrière patine ou si l'avant se lève trop.
+    if (this.aides.antipatinage) {
+      const patin = this.glisAr > 0.1 && this.u > 1.5 ? (this.glisAr - 0.1) * 9 : 0;
+      const cabre = this.tangage - this.penteLong;
+      const leve = cabre > 0.06 ? (cabre - 0.06) * 5 + Math.max(0, this.tangageV) * 0.6 : 0;
+      const incl = Math.max(Math.abs(this.roulis), Math.abs(cmd.direction) * 0.3);
+      const allege = Math.max(0, 0.42 - this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement)) * 5 * lisse(0.04, 0.25, incl);
+      const angle = allege + Math.max(0, this.effortAr.usage - 0.45) * 2.2 + Math.max(0, this.effortAv.usage - 0.5) * 3 * lisse(0.3, 0.6, Math.abs(this.roulis));
+      let cible = borne(1 - patin - leve - angle, 0, 1);
+      if (this.burn) cible = 1;
+      else if (cmd.poids < -0.3) cible = borne(0.55 + 2.4 * (this.angleFigure(cmd) - cabre) - 0.8 * this.tangageV, 0, 1);
+      this.modTc += borne(cible - this.modTc, -25 * dt, 4 * dt);
+      this.tcActif = 1 - this.modTc;
+    } else { this.modTc = 1; this.tcActif = 0; }
+
+    // Sur l'angle, l'antipatinage bride la puissance, comme les centrales inertielles des motos récentes.
+    const bride = this.aides.antipatinage && !figure && !this.burn ? 1 - 0.72 * lisse(0.4, 0.85, Math.abs(this.roulis)) : 1;
+    let gaz = this.coupure > 0 ? 0 : Math.min(cmd.gaz, bride) * this.modTc;
+    const t = this.tours;
+    if (t > f.rupteur) gaz = 0;
+    const vide = this.panneSeche;
+    if (vide) gaz = 0;
+    else if (!f.electrique && t < f.ralenti) gaz = Math.max(gaz, borne((f.ralenti - t) / 350, 0, 0.5));
+    const facAlti = f.electrique ? 1 : (air / 1.2) ** 0.85;
+    const coefFm = f.freinMoteur ?? 1;
+    const freinMoteur = f.electrique
+      ? (gaz < 0.05 && this.u > 2 && !vide ? 12 * coefFm : 0)
+      : (5 + 0.0016 * t) * coefFm;
+    const coupleBrut = gaz * (table(f.couple, t) * facAlti + (f.electrique ? 0 : freinMoteur));
+    const coupleMoteur = coupleBrut - freinMoteur * (f.electrique ? lisse(1, 5, this.u) : lisse(0, 500, t));
+    // Consommation de carburant (L) ou d'énergie électrique (kWh)
+    if (!vide && this.consoFacteur > 0) {
+      let debitBase = 0;
+      if (f.electrique) {
+        const pMeca = Math.max(0, coupleBrut) * this.moteur;
+        const pRegen = gaz < 0.05 && this.u > 2 ? freinMoteur * this.moteur * 0.45 : 0;
+        debitBase = pMeca / (0.88 * 3_600_000) - pRegen / 3_600_000;
+        this.carburant = borne(this.carburant - debitBase * this.consoFacteur * dt, 0, f.reservoir);
+      } else {
+        const pMeca = Math.max(0, coupleBrut) * this.moteur;
+        debitBase = 0.00014 + (pMeca * f.consoSpecifique) / (3600 * 1000 * 740);
+        this.carburant = Math.max(0, this.carburant - debitBase * this.consoFacteur * dt);
+      }
+      const inst = this.vitesse > 1 ? borne((Math.max(0, debitBase) / this.vitesse) * 1e5, 0, f.electrique ? 60 : 45) : 0;
+      this.consoInst += (inst - this.consoInst) * Math.min(1, 3 * dt);
+    } else this.consoInst *= Math.exp(-3 * dt);
+
+    let prise = 1 - borne(cmd.embrayage, 0, 1);
+    if (this.aides.embrayageAuto && !f.electrique) {
+      const r0 = Math.max(800, f.ralenti), seuil = r0 * 1.77;
+      const depart = lisse(r0 * 0.96, r0 * 3.23, t) * 0.75;
+      prise = Math.min(prise, entree * RPM > seuil ? 1 : cmd.gaz > 0.02 ? depart : lisse(r0 * 0.85, seuil, entree * RPM));
+    }
+    if (this.coupure > 0 || this.rapport === 0) prise = 0;
+    const ecart = this.moteur - entree;
+    // Couple qui annule l'écart en deux pas : embrayage réellement collé, sans oscillation.
+    const colle = 0.5 / dt / (1 / f.inertieMoteur + (demult * demult) / f.inertieRoueArriere);
+    const embr = borne(ecart * colle, -f.coupleEmbrayage * prise, f.coupleEmbrayage * prise);
+    this.moteur = Math.max(0, this.moteur + ((coupleMoteur - embr) / f.inertieMoteur) * dt);
+
+    // Freins, avec antiblocage éventuel
+    let av = cmd.freinAvant * f.freinAvant, ar = cmd.freinArriere * f.freinArriere;
+    if (this.burn) ar = 0;
+    const cabrage = this.tangage - this.penteLong;
+    // Wheeling assisté : le frein arrière rattrape un cabrage trop haut, comme le fait un pilote.
+    if (figure && cabrage > 0.2) ar = Math.max(ar, f.freinArriere * borne((cabrage - this.angleFigure(cmd) - 0.06) * 3 + this.tangageV * 0.35, 0, 1));
+    if (this.aides.abs && this.u > 1.5) {
+      // Stoppie assisté (poids vers l'avant) : le frein avant est dosé pour tenir l'angle au lieu d'interdire le lever.
+      const leve = cmd.poids > 0.3 ? borne(0.35 - 2.6 * (cabrage + 0.4 * cmd.poids) - 0.9 * this.tangageV, 0, 1)
+        : borne((-cabrage - 0.075) * 7 - Math.max(-0.5, Math.min(0, this.tangageV + 0.1)) * 0.5, 0, 0.7);
+      const cAv = borne(1 - (Math.max(0, -this.glisAv - 0.08) * 12 + leve + Math.max(0, this.effortAv.usage - 0.85) * 2.5), 0, 1);
+      const cAr = borne(1 - (Math.max(0, -this.glisAr - 0.08) * 12 + Math.max(0, this.effortAr.usage - 0.85) * 2.5), 0, 1);
+      this.modAbsAv += borne(cAv - this.modAbsAv, -30 * dt, 7 * dt);
+      this.modAbsAr += borne(cAr - this.modAbsAr, -30 * dt, 7 * dt);
+      this.absActif = Math.max(cmd.freinAvant * (1 - this.modAbsAv), cmd.freinArriere * (1 - this.modAbsAr));
+      av *= this.modAbsAv; ar *= this.modAbsAr;
+    } else { this.absActif = 0; this.modAbsAv = this.modAbsAr = 1; }
+
+    this.roueAv = this.roue(this.roueAv, -fxAv * f.rayonAvant, av, f.inertieRoueAvant, dt);
+    this.roueAr = this.roue(this.roueAr, embr * demult * 0.94 - fxAr * f.rayonArriere, ar, f.inertieRoueArriere, dt);
+  }
+
+  /** Angle de cabrage tenu quand le pilote se met en arrière. */
+  private angleFigure(cmd: Commandes) { return 0.5 * -cmd.poids; }
+
+  private roue(w: number, couple: number, frein: number, inertie: number, dt: number) {
+    const libre = w + (couple / inertie) * dt, max = (frein / inertie) * dt;
+    return Math.abs(libre) <= max ? 0 : libre - Math.sign(libre) * max;
+  }
+
+  private chauffer(dt: number, gAv: number, lAv: number, gAr: number, lAr: number) {
+    const un = (t: number, e: Effort, g: number, l: number, charge: number) => {
+      const puissance = Math.abs(e.fx * g) + Math.abs(e.fy * l) + 0.006 * charge * this.vitesse;
+      return t + (puissance / 2600 - (t - 20) * (0.0035 + 0.00022 * this.vitesse)) * dt;
+    };
+    this.tempAv = Math.min(150, un(this.tempAv, this.effortAv, gAv, lAv, this.chargeAv));
+    this.tempAr = Math.min(150, un(this.tempAr, this.effortAr, gAr, lAr, this.chargeAr));
+  }
+
+  /** Après la chute : la moto glisse sur le flanc jusqu'à l'arrêt. */
+  private glisserAuSol(dt: number) {
+    this.tempsChute += dt;
+    const sc = Math.sin(this.cap), cc = Math.cos(this.cap);
+    const vit = this.vitesse;
+    const frein = Math.min(vit, (0.45 + this.solAr.roulement) * G * dt);
+    if (vit > 1e-6) { this.u -= (this.u / vit) * frein; this.v -= (this.v / vit) * frein; }
+    this.x += (this.u * sc + this.v * cc) * dt; this.z += (-this.u * cc + this.v * sc) * dt;
+    // Le cap tourne sans changer la trajectoire.
+    this.lacet *= Math.exp(-1.5 * dt);
+    const d = this.lacet * dt, u = this.u;
+    this.cap += d; this.u = u * Math.cos(d) + this.v * Math.sin(d); this.v = this.v * Math.cos(d) - u * Math.sin(d);
+    const flanc = 1.42 * (this.roulis >= 0 ? 1 : -1) - this.devers;
+    this.roulisV += ((flanc - this.roulis) * 60 - this.roulisV * 14) * dt; this.roulis += this.roulisV * dt;
+    this.tangage += (this.penteLong - this.tangage) * 6 * dt;
+    const sol = (this.solAv.hauteur + this.solAr.hauteur) / 2 + this.fiche.cgHauteur;
+    if (this.y > sol) { this.vy -= G * dt; this.y = Math.max(sol, this.y + this.vy * dt); }
+    else { this.y = sol; this.vy = 0; }
+    this.roueAv *= Math.exp(-0.7 * dt); this.roueAr *= Math.exp(-0.9 * dt);
+    this.moteur += (this.fiche.ralenti / RPM - this.moteur) * 2 * dt;
+    this.effortAv = this.effortAr = EFFORT_NUL;
+    this.absActif = this.tcActif = this.accelLat = 0; this.frottement = vit > 0.5 ? 0.2 : 0;
+    this.accelLong = 0;
+  }
+}

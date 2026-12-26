@@ -1,0 +1,119 @@
+/** Clavier, manette et mobile (accéléromètre + tactile), vers les commandes du véhicule. */
+import { ControleMobile } from "./mobile.ts";
+import { borne } from "./physique/maths.ts";
+import type { Commandes } from "./physique/vehicule.ts";
+
+export const ACTIONS = {
+  gaz: "Accélérer", frein: "Freiner (avant et arrière)", freinAr: "Frein arrière, ou frein à main", gauche: "Tourner à gauche", droite: "Tourner à droite",
+  monter: "Rapport supérieur", descendre: "Rapport inférieur", embrayage: "Embrayage", avance: "Poids vers l'avant (stoppie)", recule: "Poids vers l'arrière (wheeling)",
+  vehicule: "Moto ou voiture", camera: "Changer de vue", carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", pluie: "Pluie", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
+} as const;
+export type Action = keyof typeof ACTIONS;
+
+// Codes physiques : « KeyW » est la touche Z d'un clavier français.
+const DEFAUT: Record<Action, string[]> = {
+  gaz: ["ArrowUp", "KeyW"], frein: ["ArrowDown", "KeyS"], freinAr: ["Space"], gauche: ["ArrowLeft", "KeyA"], droite: ["ArrowRight", "KeyD"],
+  monter: ["KeyE"], descendre: ["KeyQ"], embrayage: ["ShiftLeft"], avance: ["KeyF", "KeyI"], recule: ["KeyR", "KeyK"],
+  vehicule: ["KeyV"], camera: ["KeyC"], carte: ["KeyM"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], pluie: ["KeyO"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
+};
+const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, menu: 9, pluie: 12, style: 13, vehicule: 14, mesures: 8 };
+const CLE = "balade3d.touches";
+
+export class Entrees {
+  touches: Record<Action, string[]>;
+  commandes: Commandes = { gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: 0, poids: 0 };
+  mobile = new ControleMobile();
+  manette = "";
+  /** Faux si le navigateur ne reconnaît pas la disposition des boutons. */
+  manetteStandard = true;
+  /** Quand elle est définie, reçoit la prochaine touche (changement de réglage). */
+  capture: ((code: string) => void) | null = null;
+  private bas = new Set<string>();
+  private file: Action[] = [];
+  private avant: boolean[] = [];
+  private vibre = 0;
+
+  constructor() {
+    this.touches = structuredClone(DEFAUT);
+    try { Object.assign(this.touches, JSON.parse(localStorage.getItem(CLE) ?? "{}")); } catch { /* réglage illisible : touches d'origine */ }
+    addEventListener("keydown", (e) => {
+      if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; f(e.code); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const a = this.action(e.code);
+      if (!a) return;
+      if (!(e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter"))) e.preventDefault();
+      if (!e.repeat) this.file.push(a);
+      this.bas.add(e.code);
+    });
+    addEventListener("keyup", (e) => this.bas.delete(e.code));
+    addEventListener("blur", () => this.bas.clear());
+  }
+
+  private action(code: string) { return (Object.keys(this.touches) as Action[]).find((a) => this.touches[a].includes(code)); }
+  changer(a: Action, code: string) {
+    for (const k of Object.keys(this.touches) as Action[]) this.touches[k] = this.touches[k].filter((c) => c !== code);
+    this.touches[a] = [code]; localStorage.setItem(CLE, JSON.stringify(this.touches));
+  }
+  origine() { this.touches = structuredClone(DEFAUT); localStorage.removeItem(CLE); }
+  appuis(): Action[] {
+    const f = this.file;
+    this.file = [];
+    for (const a of this.mobile.prendreActions()) if (a in ACTIONS) f.push(a as Action);
+    return f;
+  }
+  private tenu(a: Action) { return this.touches[a].some((c) => this.bas.has(c)) ? 1 : 0; }
+
+  private pad(): Gamepad | null {
+    for (const g of navigator.getGamepads?.() ?? [])
+      if (g?.connected && (g.mapping === "standard" || (g.axes.length >= 4 && g.buttons.length >= 8)) && !/mouse|keyboard/i.test(g.id)) return g;
+    return null;
+  }
+
+  lire(dt: number, voiture = false): Commandes {
+    const c = this.commandes, p = this.pad();
+    this.manette = p?.id ?? ""; this.manetteStandard = !p || p.mapping === "standard";
+    const b = (i: number) => p?.buttons[i]?.value ?? 0, zone = (v = 0, m = 0.1) => (Math.abs(v) < m ? 0 : (v - Math.sign(v) * m) / (1 - m));
+    if (p) {
+      for (const [a, i] of Object.entries(BOUTONS) as [Action, number][]) {
+        const on = p.buttons[i]?.pressed ?? false;
+        if (on && !this.avant[i]) this.file.push(a);
+        this.avant[i] = on;
+      }
+    }
+    // Une touche est tout ou rien : on imite le mouvement progressif de la main.
+    const vers = (v: number, cible: number, monte: number, baisse: number) => v + borne(cible - v, -baisse * dt, monte * dt);
+    const analog = (x: number, touche: number, val: number, m: number, d: number) => (x > 0.03 ? x : vers(val, touche, m, d));
+    const frein = this.tenu("frein"), fAr = this.tenu("freinAr");
+    const mGaz = this.mobile.actif ? this.mobile.gaz : 0;
+    const mFrein = this.mobile.actif ? this.mobile.frein : 0;
+    const mFreinAr = this.mobile.actif ? this.mobile.freinAr : 0;
+    c.gaz = analog(Math.max(b(7), mGaz), this.tenu("gaz"), c.gaz, 2.6, 7);
+    c.freinAvant = analog(Math.max(b(6), mFrein * 0.94), frein * 0.92, c.freinAvant, 2.8, 8);
+    c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, frein * 0.35, b(6) * 0.25, mFrein * 0.35), 3, 9);
+    c.freinMain = vers(c.freinMain, Math.max(fAr, b(0), mFreinAr), 6, 9);
+    c.embrayage = Math.max(b(1), this.tenu("embrayage")) > 0.5 ? 1 : vers(c.embrayage, 0, 1, 6);
+    const x = zone(p?.axes[0]), k = this.tenu("droite") - this.tenu("gauche");
+    if (x !== 0) c.direction = Math.sign(x) * Math.abs(x) ** 1.5;
+    else if (k !== 0) c.direction = voiture ? vers(c.direction, k, 3.4, 3.4) : this.clavier(k, c.direction, dt);
+    else if (this.mobile.utiliseAccelero) c.direction = this.mobile.directionAccelero(dt);
+    else if (this.mobile.actif && this.mobile.dirBouton !== 0) {
+      c.direction = voiture ? vers(c.direction, this.mobile.dirBouton, 3.4, 3.4) : this.clavier(this.mobile.dirBouton, c.direction, dt);
+    } else c.direction = voiture ? vers(c.direction, 0, 3.4, 3.4) : this.clavier(0, c.direction, dt);
+    const y = zone(p?.axes[3], 0.2);
+    c.poids = vers(c.poids, y !== 0 ? -y : this.tenu("avance") - this.tenu("recule"), 4, 4);
+    return c;
+  }
+
+  /** Appui bref : inclinaison franche et naturelle. Appui maintenu : va chercher tout l'angle rapidement. */
+  private clavier(k: number, d: number, dt: number) {
+    const allure = k === 0 || k * d < 0 ? 5.4 : Math.abs(d) < 0.78 ? 2.7 : 1.15;
+    return d + borne(k - d, -allure * dt, allure * dt);
+  }
+
+  vibrer(fort: number, faible: number, t: number) {
+    if (t - this.vibre < 0.09 || fort + faible < 0.05) return;
+    this.vibre = t;
+    const v = this.pad()?.vibrationActuator;
+    v?.playEffect?.("dual-rumble", { duration: 120, strongMagnitude: borne(fort, 0, 1), weakMagnitude: borne(faible, 0, 1) }).catch(() => {});
+  }
+}

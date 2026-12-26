@@ -1,0 +1,794 @@
+/** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
+import type { Carte } from "./carte/types.ts";
+import type { EtatDegats } from "./degats.ts";
+import { garageProche, RAYON_GARAGE } from "./garage.ts";
+import type { CapaciteEmport, MissionLivraison } from "./livraisons.ts";
+import { borne } from "./physique/maths.ts";
+import type { Vehicule } from "./physique/vehicule.ts";
+import { stationProche } from "./stations.ts";
+import type { Usager } from "./trafic.ts";
+
+const PAPIER = "#f3f5f8";
+const ENCRE = "rgba(18, 22, 32, 0.80)";
+const BORD = "rgba(255, 255, 255, 0.14)";
+const ROUGE = "#ef4d3d";
+const OR = "#f5b83d";
+const VERT = "#54c977";
+const CYAN = "#3bc6c9";
+const GRIS = "#8c96a8";
+const POLICE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+export interface ContexteHud {
+  carte: Carte;
+  usagers: readonly Usager[];
+  tactileActif: boolean;
+  enRavitaillement: boolean;
+  credits?: number;
+  degats?: EtatDegats;
+  livraisons?: readonly MissionLivraison[];
+  capacite?: CapaciteEmport;
+  slotsUtilises?: number;
+  poidsActuel?: number;
+}
+
+function couleurDegat(val: number): string {
+  if (val < 0.08) return VERT;
+  if (val < 0.35) return "#c7db45";
+  if (val < 0.65) return OR;
+  return ROUGE;
+}
+
+function rectArrondi(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rad: number) {
+  c.beginPath();
+  c.roundRect(x, y, w, h, rad);
+}
+
+export class Hud {
+  private c: CanvasRenderingContext2D;
+  private toile: HTMLCanvasElement;
+  zoneMinimap = { x: 0, y: 0, w: 0, h: 0 };
+
+  constructor(toile: HTMLCanvasElement) {
+    this.toile = toile;
+    this.c = toile.getContext("2d")!;
+  }
+
+  dessiner(m: Vehicule, gaz: number, frein: number, tour: string, interieur: boolean, ctx: ContexteHud) {
+    const dpr = devicePixelRatio || 1;
+    const W = Math.round(innerWidth * dpr);
+    const H = Math.round(innerHeight * dpr);
+    if (this.toile.width !== W || this.toile.height !== H) {
+      this.toile.width = W;
+      this.toile.height = H;
+    }
+    const c = this.c;
+    const s = dpr * (ctx.tactileActif ? 0.86 : 1.0);
+    c.clearRect(0, 0, W, H);
+
+    // --- Bloc compteur moderne en bas à droite (centré au-dessus des pédales sur tactile)
+    const l = 296 * s;
+    const h = 148 * s;
+    const x = ctx.tactileActif ? Math.round((W - l) / 2) : W - l - 16 * dpr;
+    const y = ctx.tactileActif ? Math.max(58 * dpr, H - h - 148 * dpr) : H - h - 16 * dpr;
+
+    c.save();
+    rectArrondi(c, x, y, l, h, 14 * s);
+    c.fillStyle = ENCRE;
+    c.fill();
+    c.lineWidth = Math.max(1, dpr);
+    c.strokeStyle = BORD;
+    c.stroke();
+
+    // Compte-tours en barres arrondies
+    const f = m.fiche;
+    const nb = 36;
+    const plage = f.rupteur + 500;
+    const plein = Math.round((m.tours / plage) * nb);
+    const rouge = Math.floor(((f.rupteur * 0.9) / plage) * nb);
+    for (let i = 0; i < nb; i++) {
+      const bw = 5.4 * s;
+      const bh = (8 + (i / nb) * 14) * s;
+      const bx = x + (14 + i * 7.5) * s;
+      const by = y + 32 * s - bh;
+      c.fillStyle = i < plein ? (i >= rouge ? ROUGE : PAPIER) : i >= rouge ? "rgba(239,77,61,0.22)" : "rgba(255,255,255,0.12)";
+      rectArrondi(c, bx, by, bw, bh, 1.8 * s);
+      c.fill();
+    }
+
+    // Vitesse & rapport
+    c.fillStyle = PAPIER;
+    c.font = `700 ${46 * s}px ${POLICE}`;
+    c.textAlign = "right";
+    c.textBaseline = "alphabetic";
+    c.fillText(String(Math.round(m.vitesse * 3.6)), x + 150 * s, y + 84 * s);
+
+    c.fillStyle = GRIS;
+    c.font = `600 ${13 * s}px ${POLICE}`;
+    c.textAlign = "left";
+    c.fillText("km/h", x + 156 * s, y + 84 * s);
+
+    const rapTxt = m.rapport > 0 ? String(m.rapport) : m.rapport ? "R" : "N";
+    c.fillStyle = m.tours > f.rupteur * 0.9 ? ROUGE : OR;
+    c.font = `700 ${42 * s}px ${POLICE}`;
+    c.textAlign = "center";
+    c.fillText(rapTxt, x + 236 * s, y + 84 * s);
+
+    // Pédales gaz / frein
+    const jaugeV = (jx: number, val: number, col: string) => {
+      c.fillStyle = "rgba(255,255,255,0.12)";
+      rectArrondi(c, jx, y + 42 * s, 6 * s, 44 * s, 3 * s);
+      c.fill();
+      if (val > 0.01) {
+        c.fillStyle = col;
+        const jh = 44 * s * borne(val, 0, 1);
+        rectArrondi(c, jx, y + 86 * s - jh, 6 * s, jh, 3 * s);
+        c.fill();
+      }
+    };
+    jaugeV(x + 269 * s, gaz, VERT);
+    jaugeV(x + 279 * s, frein, ROUGE);
+
+    // Turbo boost si présent
+    if (m.fiche.turbo && m.pressionTurbo > 0.06) {
+      jaugeV(x + 14 * s, m.pressionTurbo, m.pressionTurbo > 0.78 ? OR : "#5bb8f5");
+    }
+
+    // Adhérence AV / AR + ABS / TC
+    const barreGrip = (bx: number, nom: string, e: { usage: number; part: number }) => {
+      c.font = `600 ${11 * s}px ${POLICE}`;
+      c.fillStyle = GRIS;
+      c.textAlign = "left";
+      c.fillText(nom, bx, y + 107 * s);
+      c.fillStyle = "rgba(255,255,255,0.12)";
+      rectArrondi(c, bx + 22 * s, y + 99 * s, 68 * s, 7 * s, 3.5 * s);
+      c.fill();
+      const fill = borne(e.usage > 1 ? 1 : e.part, 0, 1);
+      c.fillStyle = e.usage > 1 ? ROUGE : e.part > 0.85 ? OR : VERT;
+      if (fill > 0.02) {
+        rectArrondi(c, bx + 22 * s, y + 99 * s, 68 * s * fill, 7 * s, 3.5 * s);
+        c.fill();
+      }
+    };
+    barreGrip(x + 14 * s, "AV", m.effortAv);
+    barreGrip(x + 114 * s, "AR", m.effortAr);
+
+    c.font = `700 ${10.5 * s}px ${POLICE}`;
+    c.textAlign = "right";
+    c.fillStyle = m.absActif > 0.05 ? OR : m.aides.abs ? GRIS : "rgba(255,255,255,0.2)";
+    c.fillText("ABS", x + 252 * s, y + 107 * s);
+    c.fillStyle = m.tcActif > 0.08 ? OR : m.aides.antipatinage ? GRIS : "rgba(255,255,255,0.2)";
+    c.fillText("TC", x + 283 * s, y + 107 * s);
+
+    // Carburant / Batterie
+    const ratio = m.consoFacteur === 0 ? 1 : borne(m.carburant / Math.max(0.1, m.capaciteReservoir), 0, 1);
+    const reserve = m.consoFacteur > 0 && ratio < 0.16;
+    const clignote = reserve && Math.floor(performance.now() / 320) % 2 === 0;
+    const coulCarb = ctx.enRavitaillement ? VERT : ratio < 0.16 ? ROUGE : ratio < 0.35 ? OR : (m.electrique ? CYAN : VERT);
+
+    c.font = `700 ${11 * s}px ${POLICE}`;
+    c.textAlign = "left";
+    c.fillStyle = clignote ? ROUGE : GRIS;
+    c.fillText(m.electrique ? "BAT" : "ESS", x + 14 * s, y + 131 * s);
+    c.fillStyle = "rgba(255,255,255,0.12)";
+    rectArrondi(c, x + 44 * s, y + 123 * s, 108 * s, 8 * s, 4 * s);
+    c.fill();
+    if (ratio > 0.01) {
+      c.fillStyle = coulCarb;
+      rectArrondi(c, x + 44 * s, y + 123 * s, 108 * s * ratio, 8 * s, 4 * s);
+      c.fill();
+    }
+    const infoCarb = m.consoFacteur === 0
+      ? "∞"
+      : m.panneSeche
+        ? "VIDE"
+        : m.electrique
+          ? `${Math.round(ratio * 100)} %`
+          : `${m.carburant.toFixed(1).replace(".", ",")} L`;
+    c.fillStyle = m.panneSeche || clignote ? ROUGE : PAPIER;
+    c.fillText(infoCarb, x + 160 * s, y + 131 * s);
+    if (m.consoFacteur > 0 && !m.panneSeche) {
+      c.fillStyle = GRIS;
+      c.textAlign = "right";
+      c.fillText(`${m.consoInst.toFixed(1).replace(".", ",")} ${m.electrique ? "kWh" : "L/100"}`, x + 283 * s, y + 131 * s);
+    }
+    c.restore();
+
+    // --- Schéma de dégâts (visible dès qu'il y a un choc > 5 %)
+    if (ctx.degats && ctx.degats.total > 0.05) {
+      this.dessinerDegats(ctx.degats, m.genre === "voiture", x - 94 * s, y + h - 114 * s, s);
+    }
+
+    // --- Inclinomètre / g-mètre
+    if (!ctx.tactileActif) {
+      const cx = interieur ? 92 * dpr : W / 2;
+      const cy = H - (interieur ? 42 : 28) * dpr;
+      const R = 58 * dpr;
+      const auto = m.genre === "voiture";
+      const g = m.accelLat / 9.81;
+      const ang = auto ? borne(g * 0.8, -1.05, 1.05) : m.roulis;
+      c.save();
+      c.lineWidth = 3 * dpr;
+      c.lineCap = "round";
+      c.strokeStyle = ENCRE;
+      c.beginPath();
+      c.arc(cx, cy, R, -Math.PI / 2 - 1.05, -Math.PI / 2 + 1.05);
+      c.stroke();
+      if (Math.abs(ang) > 0.01) {
+        c.strokeStyle = m.frottement > 0 ? ROUGE : PAPIER;
+        c.beginPath();
+        c.arc(cx, cy, R, -Math.PI / 2 + Math.min(0, ang), -Math.PI / 2 + Math.max(0, ang));
+        c.stroke();
+      }
+      const d = auto ? `${Math.abs(g).toFixed(1).replace(".", ",")} g` : `${Math.round(Math.abs(ang) * 57.3)}°`;
+      c.textAlign = "center";
+      c.font = `700 ${20 * dpr}px ${POLICE}`;
+      c.lineWidth = 4 * dpr;
+      c.strokeStyle = "rgba(18,22,32,0.8)";
+      c.lineJoin = "round";
+      c.strokeText(d, cx, cy - 28 * dpr);
+      c.fillStyle = PAPIER;
+      c.fillText(d, cx, cy - 28 * dpr);
+      if (tour) {
+        c.textAlign = "left";
+        c.font = `600 ${15 * dpr}px ${POLICE}`;
+        c.strokeText(tour, 16 * dpr, H - 18 * dpr);
+        c.fillText(tour, 16 * dpr, H - 18 * dpr);
+      }
+      c.restore();
+    }
+
+    // --- Minimap moderne en haut à gauche
+    this.dessinerMinimap(m, ctx, dpr);
+
+    // --- Crédits en haut à droite (à gauche du bouton menu)
+    if (ctx.credits !== undefined) {
+      const txtC = `${ctx.credits.toLocaleString("fr-FR")} €`;
+      c.save();
+      c.font = `700 ${14 * dpr}px ${POLICE}`;
+      const tw = c.measureText(txtC).width;
+      const bw = tw + 24 * dpr, bh = 30 * dpr;
+      const bx = W - bw - (ctx.tactileActif ? 14 : 62) * dpr;
+      const by = 14 * dpr;
+      rectArrondi(c, bx, by, bw, bh, 10 * dpr);
+      c.fillStyle = ENCRE;
+      c.fill();
+      c.strokeStyle = BORD;
+      c.lineWidth = Math.max(1, dpr);
+      c.stroke();
+      c.fillStyle = OR;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(txtC, bx + bw / 2, by + bh / 2 + 0.5 * dpr);
+      c.restore();
+
+      // Suivi compact des livraisons actives & emport sous les crédits
+      if (ctx.capacite) {
+        let ly = by + bh + 8 * dpr;
+        const capTxt = `Colis ${ctx.slotsUtilises ?? 0}/${ctx.capacite.emplacements} · ${Math.round(ctx.poidsActuel ?? 0)}/${ctx.capacite.poidsMaxKg} kg (${ctx.capacite.tailleMax})`;
+        c.save();
+        c.font = `600 ${11.5 * dpr}px ${POLICE}`;
+        const cw = c.measureText(capTxt).width + 20 * dpr;
+        const cxBox = W - cw - (ctx.tactileActif ? 14 : 14) * dpr;
+        rectArrondi(c, cxBox, ly, cw, 24 * dpr, 8 * dpr);
+        c.fillStyle = ENCRE;
+        c.fill();
+        c.strokeStyle = BORD;
+        c.lineWidth = Math.max(1, dpr);
+        c.stroke();
+        c.fillStyle = "#d5deea";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(capTxt, cxBox + cw / 2, ly + 12 * dpr);
+        ly += 30 * dpr;
+
+        if (ctx.livraisons && ctx.livraisons.length > 0) {
+          for (const liv of ctx.livraisons.slice(0, 3)) {
+            const estPrise = liv.statut === "a_recuperer";
+            const cible = estPrise ? liv.depart : liv.arrivee;
+            const dist = Math.hypot(cible.x - m.x, cible.z - m.z);
+            const distS = dist >= 1000 ? `${(dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(dist)} m`;
+            const intS = !estPrise && liv.fragile ? ` • ${liv.integrite}%` : "";
+            const line = `${estPrise ? "PRISE" : "LIVRER"} [${liv.taille}] ${cible.nom} — ${distS}${intS}`;
+            const lw = Math.min(310 * dpr, c.measureText(line).width + 22 * dpr);
+            const lx = W - lw - 14 * dpr;
+            rectArrondi(c, lx, ly, lw, 24 * dpr, 8 * dpr);
+            c.fillStyle = "rgba(18, 22, 32, 0.84)";
+            c.fill();
+            c.strokeStyle = estPrise ? CYAN : OR;
+            c.lineWidth = 1.5 * dpr;
+            c.stroke();
+            c.fillStyle = estPrise ? CYAN : OR;
+            c.textAlign = "right";
+            c.textBaseline = "middle";
+            c.fillText(line, W - 24 * dpr, ly + 12 * dpr);
+            ly += 29 * dpr;
+          }
+        }
+        c.restore();
+      }
+    }
+
+    // --- Invite d'ouverture de garage dans la baie
+    const gp = garageProche(m.x, m.z, ctx.carte.garages);
+    if (gp && gp.dist <= RAYON_GARAGE) {
+      const msg = `${gp.garage.nom} — Appuyez sur G pour entrer`;
+      c.save();
+      c.font = `700 ${14 * dpr}px ${POLICE}`;
+      const tw = c.measureText(msg).width;
+      const bw = tw + 28 * dpr, bh = 36 * dpr;
+      const bx = (W - bw) / 2, by = H - (ctx.tactileActif ? 228 : 112) * dpr;
+      rectArrondi(c, bx, by, bw, bh, 12 * dpr);
+      c.fillStyle = "rgba(22, 36, 54, 0.90)";
+      c.fill();
+      c.strokeStyle = "#f26419";
+      c.lineWidth = 2 * dpr;
+      c.stroke();
+      c.fillStyle = PAPIER;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(msg, W / 2, by + bh / 2 + 0.5 * dpr);
+      c.restore();
+    }
+  }
+
+  private dessinerDegats(d: EtatDegats, estVoiture: boolean, x: number, y: number, s: number) {
+    const c = this.c;
+    const w = 82 * s;
+    const h = 114 * s;
+    c.save();
+    rectArrondi(c, x, y, w, h, 12 * s);
+    c.fillStyle = ENCRE;
+    c.fill();
+    c.strokeStyle = d.moteurCasse ? ROUGE : BORD;
+    c.lineWidth = (d.moteurCasse ? 2 : 1) * s;
+    c.stroke();
+
+    const cx = x + w / 2;
+    const cy = y + 49 * s;
+    // Zones carrosserie
+    const z = (zx: number, zy: number, zw: number, zh: number, val: number) => {
+      c.fillStyle = couleurDegat(val);
+      rectArrondi(c, cx + zx * s, cy + zy * s, zw * s, zh * s, 3 * s);
+      c.fill();
+    };
+    if (estVoiture) {
+      z(-14, -30, 28, 16, d.avant);
+      z(-14, 14, 28, 16, d.arriere);
+      z(-17, -12, 9, 24, d.gauche);
+      z(8, -12, 9, 24, d.droite);
+      // 4 roues
+      z(-25, -24, 6, 13, d.roues[0]);
+      z(19, -24, 6, 13, d.roues[1]);
+      z(-25, 11, 6, 13, d.roues[2]);
+      z(19, 11, 6, 13, d.roues[3]);
+    } else {
+      z(-8, -28, 16, 20, d.avant);
+      z(-7, -6, 14, 16, Math.max(d.gauche, d.droite));
+      z(-8, 12, 16, 18, d.arriere);
+    }
+
+    c.textAlign = "center";
+    c.font = `700 ${11 * s}px ${POLICE}`;
+    c.fillStyle = d.moteurCasse ? ROUGE : PAPIER;
+    c.fillText(d.moteurCasse ? "CALÉ" : `${Math.round(d.total * 100)} %`, cx, y + 100 * s);
+    c.restore();
+  }
+
+  private dessinerMinimap(m: Vehicule, ctx: ContexteHud, dpr: number) {
+    const c = this.c;
+    const taille = (ctx.tactileActif ? 124 : 168) * dpr;
+    const mx = Math.round(14 * dpr);
+    const my = Math.round(14 * dpr);
+    this.zoneMinimap = { x: mx / dpr, y: my / dpr, w: taille / dpr, h: taille / dpr };
+
+    const rayon = ctx.carte.estPiste ? 280 : 580;
+    const echelle = taille / (2 * rayon);
+    const cx = mx + taille / 2;
+    const cy = my + taille / 2;
+
+    c.save();
+    rectArrondi(c, mx, my, taille, taille, 14 * dpr);
+    c.fillStyle = ctx.carte.estPiste ? ENCRE : "rgba(22, 48, 72, 0.84)";
+    c.fill();
+    c.save();
+    rectArrondi(c, mx + 2 * dpr, my + 2 * dpr, taille - 4 * dpr, taille - 4 * dpr, 12 * dpr);
+    c.clip();
+
+    // Routes locales (nord = haut)
+    for (const rt of ctx.carte.routes) {
+      const pts = rt.points;
+      if (pts.length < 2) continue;
+      c.strokeStyle = rt.niveau > 0 ? "#e6d8a2" : rt.surface === "bitume" ? "#cbd3de" : rt.surface === "paves" ? "#a6a29a" : "#c4a77d";
+      c.lineWidth = Math.max(2 * dpr, (rt.largeur / 3.4) * dpr);
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      let started = false;
+      c.beginPath();
+      const step = ctx.carte.estPiste ? 6 : 3;
+      for (let i = 0; i < pts.length; i += step) {
+        const p = pts[i];
+        const px = cx + (p.x - m.x) * echelle;
+        const py = cy + (p.z - m.z) * echelle;
+        if (Math.abs(px - cx) > taille && Math.abs(py - cy) > taille) { started = false; continue; }
+        if (!started) { c.moveTo(px, py); started = true; } else c.lineTo(px, py);
+      }
+      c.stroke();
+    }
+
+    // Trafic proche
+    c.fillStyle = "rgba(255,255,255,0.8)";
+    for (const o of ctx.usagers) {
+      const px = cx + (o.x - m.x) * echelle;
+      const py = cy + (o.z - m.z) * echelle;
+      if (Math.abs(px - cx) < taille / 2 && Math.abs(py - cy) < taille / 2) {
+        c.beginPath();
+        c.arc(px, py, 2.2 * dpr, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    // Stations-service
+    for (const s of ctx.carte.stations) {
+      const px = cx + borne((s.x - m.x) * echelle, -taille / 2 + 10 * dpr, taille / 2 - 10 * dpr);
+      const py = cy + borne((s.z - m.z) * echelle, -taille / 2 + 10 * dpr, taille / 2 - 10 * dpr);
+      c.fillStyle = VERT;
+      c.beginPath();
+      c.arc(px, py, 5 * dpr, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "#102016";
+      c.lineWidth = 1.5 * dpr;
+      c.stroke();
+    }
+
+    // Garages / ateliers de préparation (bleu/orange)
+    for (const g of ctx.carte.garages) {
+      const px = cx + borne((g.x - m.x) * echelle, -taille / 2 + 10 * dpr, taille / 2 - 10 * dpr);
+      const py = cy + borne((g.z - m.z) * echelle, -taille / 2 + 10 * dpr, taille / 2 - 10 * dpr);
+      c.fillStyle = "#245ca0";
+      rectArrondi(c, px - 5.5 * dpr, py - 5.5 * dpr, 11 * dpr, 11 * dpr, 3 * dpr);
+      c.fill();
+      c.strokeStyle = "#f26419";
+      c.lineWidth = 1.5 * dpr;
+      c.stroke();
+    }
+
+    // Objectifs de livraisons actives (P cyan pour prise, ★ or pour livraison)
+    if (ctx.livraisons) {
+      for (const liv of ctx.livraisons) {
+        const estPrise = liv.statut === "a_recuperer";
+        const cible = estPrise ? liv.depart : liv.arrivee;
+        const px = cx + borne((cible.x - m.x) * echelle, -taille / 2 + 11 * dpr, taille / 2 - 11 * dpr);
+        const py = cy + borne((cible.z - m.z) * echelle, -taille / 2 + 11 * dpr, taille / 2 - 11 * dpr);
+        c.fillStyle = estPrise ? CYAN : OR;
+        c.beginPath();
+        c.arc(px, py, 6.5 * dpr, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = "#101824";
+        c.lineWidth = 1.5 * dpr;
+        c.stroke();
+        c.fillStyle = "#101824";
+        c.font = `800 ${8.5 * dpr}px ${POLICE}`;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(estPrise ? "P" : "★", px, py + 0.5 * dpr);
+      }
+    }
+
+    // Flèche joueur
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(m.cap);
+    c.fillStyle = OR;
+    c.beginPath();
+    c.moveTo(0, -8 * dpr);
+    c.lineTo(5.5 * dpr, 6 * dpr);
+    c.lineTo(0, 3.5 * dpr);
+    c.lineTo(-5.5 * dpr, 6 * dpr);
+    c.closePath();
+    c.fill();
+    c.restore();
+
+    c.restore();
+    rectArrondi(c, mx, my, taille, taille, 14 * dpr);
+    c.strokeStyle = BORD;
+    c.lineWidth = Math.max(1, dpr);
+    c.stroke();
+
+    // Sous la minimap : nom de zone + altitude + station la plus proche
+    let pyInfo = my + taille + 18 * dpr;
+    c.font = `600 ${13 * dpr}px ${POLICE}`;
+    c.textAlign = "left";
+    c.lineWidth = 3.5 * dpr;
+    c.strokeStyle = "rgba(18,22,32,0.78)";
+    c.lineJoin = "round";
+
+    const zone = ctx.carte.zoneEn(m.x, m.z);
+    c.strokeText(zone, mx + 2 * dpr, pyInfo);
+    c.fillStyle = PAPIER;
+    c.fillText(zone, mx + 2 * dpr, pyInfo);
+    pyInfo += 17 * dpr;
+
+    if (!ctx.carte.estPiste) {
+      const alt = `${Math.round(ctx.carte.altitudeBase + m.y)} m`;
+      c.strokeText(alt, mx + 2 * dpr, pyInfo);
+      c.fillStyle = "#d5deea";
+      c.fillText(alt, mx + 2 * dpr, pyInfo);
+      pyInfo += 17 * dpr;
+    }
+
+    const st = stationProche(m.x, m.z, ctx.carte.stations);
+    if (st && (m.consoFacteur > 0 || st.dist < 180)) {
+      const sDist = `Essence ${st.dist >= 1000 ? `${(st.dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(st.dist)} m`}`;
+      c.strokeText(sDist, mx + 2 * dpr, pyInfo);
+      c.fillStyle = m.carburant / m.capaciteReservoir < 0.25 ? OR : VERT;
+      c.fillText(sDist, mx + 2 * dpr, pyInfo);
+      pyInfo += 17 * dpr;
+    }
+    const gp = garageProche(m.x, m.z, ctx.carte.garages);
+    if (gp && gp.dist < 450) {
+      const gDist = `Garage ${Math.round(gp.dist)} m`;
+      c.strokeText(gDist, mx + 2 * dpr, pyInfo);
+      c.fillStyle = "#68b0ff";
+      c.fillText(gDist, mx + 2 * dpr, pyInfo);
+    }
+    if (!ctx.tactileActif) {
+      c.fillStyle = "rgba(255,255,255,0.6)";
+      c.font = `600 ${10 * dpr}px ${POLICE}`;
+      c.textAlign = "right";
+      c.fillText("M : carte", mx + taille - 8 * dpr, my + taille - 7 * dpr);
+    }
+    c.restore();
+  }
+}
+
+let cacheFondCarte: { cle: string; canvas: HTMLCanvasElement } | null = null;
+
+/**
+ * Dessine la grande carte plein écran de l'île / piste et retourne un convertisseur
+ * clic (clientX, clientY) → coordonnées monde (x, z) pour téléportation instantanée.
+ */
+export function dessinerGrandeCarte(
+  canvas: HTMLCanvasElement,
+  carte: Carte,
+  v: Vehicule,
+  usagers: readonly Usager[],
+  trace?: readonly [number, number][],
+  livraisons?: readonly MissionLivraison[],
+): (clientX: number, clientY: number) => { x: number; z: number } {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = devicePixelRatio || 1;
+  const W = Math.max(300, Math.round(rect.width * dpr));
+  const H = Math.max(300, Math.round(rect.height * dpr));
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const c = canvas.getContext("2d")!;
+  const rayon = carte.estPiste ? 850 : carte.rayon * 0.94;
+  const scale = Math.min(W, H) / (2 * rayon);
+  const cx = W / 2;
+  const cy = H / 2;
+  const offX = carte.estPiste ? 360 : 0;
+  const offZ = carte.estPiste ? -180 : 0;
+  const toX = (wx: number) => cx + (wx - offX) * scale;
+  const toY = (wz: number) => cy + (wz - offZ) * scale;
+
+  // Fond mer / relief mis en cache hors-écran par ${carte.id}:${W}x${H} (ouverture instantanée)
+  const cleFond = `${carte.id}:${W}x${H}`;
+  if (!cacheFondCarte || cacheFondCarte.cle !== cleFond) {
+    const off = document.createElement("canvas");
+    off.width = W;
+    off.height = H;
+    const oc = off.getContext("2d")!;
+    oc.fillStyle = carte.estPiste ? "#3d5736" : "#184163";
+    oc.fillRect(0, 0, W, H);
+    if (!carte.estPiste && carte.lireBiome) {
+      const step = 5;
+      const cols: Record<string, string> = {
+        cote: "#dbc998",
+        plaine: "#6a9145",
+        foret: "#3c6936",
+        canyon: "#b56c46",
+        montagne: "#7b7872",
+        neige: "#e7edf4",
+      };
+      for (let py = 0; py < H; py += step) {
+        for (let px = 0; px < W; px += step) {
+          const wx = (px - cx) / scale + offX;
+          const wz = (py - cy) / scale + offZ;
+          const b = carte.lireBiome(wx, wz);
+          if (b === "mer") continue;
+          oc.fillStyle = cols[b] ?? "#6a9145";
+          oc.fillRect(px, py, step + 1, step + 1);
+        }
+      }
+    }
+    cacheFondCarte = { cle: cleFond, canvas: off };
+  }
+  c.drawImage(cacheFondCarte.canvas, 0, 0);
+
+  // Routes colorées par type (autoroute 4 voies, viaduc, ville pavée, bitume, gravier, terre)
+  for (const r of carte.routes) {
+    if (r.points.length < 2) continue;
+    c.beginPath();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    const estAutoroute = r.surface === "bitume" && r.voies >= 4;
+    c.lineWidth = Math.max(2 * dpr, (r.largeur / (estAutoroute ? 2.4 : 3.0)) * dpr);
+    c.strokeStyle = r.niveau > 0
+      ? "#ffe08a"
+      : r.niveau < 0
+        ? "#b8c0cc"
+        : estAutoroute
+          ? "#2c5a99"
+          : r.surface === "bitume"
+            ? "#262a33"
+            : r.surface === "paves"
+              ? "#827c73"
+              : r.surface === "gravier"
+                ? "#d4c3a3"
+                : "#9c6d3d";
+    r.points.forEach((p, i) => {
+      if (i === 0) c.moveTo(toX(p.x), toY(p.z));
+      else c.lineTo(toX(p.x), toY(p.z));
+    });
+    c.stroke();
+    if (r.niveau > 0 || r.surface === "bitume") {
+      c.lineWidth = Math.max(1 * dpr, (r.largeur / (estAutoroute ? 7.0 : 6.5)) * dpr);
+      c.strokeStyle = r.niveau > 0 ? "#ffffff" : estAutoroute ? "#f5d76e" : "rgba(245,245,248,0.65)";
+      c.stroke();
+    }
+  }
+
+  // Petits repères de carrefours
+  if (carte.noeuds) {
+    c.fillStyle = "rgba(255,255,255,0.55)";
+    for (const nd of carte.noeuds) {
+      c.beginPath();
+      c.arc(toX(nd.x), toY(nd.z), 2.8 * dpr, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+
+  // Fil d'Ariane parcouru (cliquable pour revenir en arrière)
+  if (trace && trace.length > 1) {
+    c.save();
+    c.beginPath();
+    c.setLineDash([5 * dpr, 4 * dpr]);
+    c.lineWidth = 2.2 * dpr;
+    c.strokeStyle = CYAN;
+    trace.forEach(([tx, tz], i) => {
+      if (i === 0) c.moveTo(toX(tx), toY(tz));
+      else c.lineTo(toX(tx), toY(tz));
+    });
+    c.stroke();
+    c.restore();
+  }
+
+  // Points de départ rapide
+  c.font = `700 ${12 * dpr}px ${POLICE}`;
+  c.textAlign = "center";
+  for (const d of carte.departs) {
+    const px = toX(d.x), py = toY(d.z);
+    c.fillStyle = "#2b6cb0";
+    c.beginPath();
+    c.arc(px, py, 6 * dpr, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#ffffff";
+    c.lineWidth = 2 * dpr;
+    c.stroke();
+    c.lineWidth = 3 * dpr;
+    c.strokeStyle = "rgba(18,22,32,0.85)";
+    c.strokeText(d.nom, px, py - 10 * dpr);
+    c.fillStyle = "#f4f6fa";
+    c.fillText(d.nom, px, py - 10 * dpr);
+  }
+
+  // Stations-service
+  for (const s of carte.stations) {
+    const px = toX(s.x), py = toY(s.z);
+    c.fillStyle = VERT;
+    c.beginPath();
+    c.arc(px, py, 6.5 * dpr, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#0e2014";
+    c.lineWidth = 2 * dpr;
+    c.stroke();
+    c.fillStyle = "#0e2014";
+    c.font = `700 ${9 * dpr}px ${POLICE}`;
+    c.fillText("E", px, py + 3.2 * dpr);
+  }
+
+  // Garages / ateliers tuning
+  for (const g of carte.garages) {
+    const px = toX(g.x), py = toY(g.z);
+    c.fillStyle = "#245ca0";
+    rectArrondi(c, px - 7 * dpr, py - 7 * dpr, 14 * dpr, 14 * dpr, 4 * dpr);
+    c.fill();
+    c.strokeStyle = "#f26419";
+    c.lineWidth = 2 * dpr;
+    c.stroke();
+    c.fillStyle = "#ffffff";
+    c.font = `800 ${9 * dpr}px ${POLICE}`;
+    c.fillText("G", px, py + 3.2 * dpr);
+  }
+
+  // Points relais colis (R)
+  for (const rl of carte.relais) {
+    const px = toX(rl.x), py = toY(rl.z);
+    c.fillStyle = "#143846";
+    c.beginPath();
+    c.arc(px, py, 5.5 * dpr, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = CYAN;
+    c.lineWidth = 1.6 * dpr;
+    c.stroke();
+    c.fillStyle = CYAN;
+    c.font = `700 ${8 * dpr}px ${POLICE}`;
+    c.fillText("R", px, py + 2.8 * dpr);
+  }
+
+  // Lignes pointillées & balises des livraisons actives
+  if (livraisons && livraisons.length > 0) {
+    for (const liv of livraisons) {
+      const estPrise = liv.statut === "a_recuperer";
+      const cible = estPrise ? liv.depart : liv.arrivee;
+      c.save();
+      c.beginPath();
+      c.setLineDash([6 * dpr, 5 * dpr]);
+      c.lineWidth = 2.6 * dpr;
+      c.strokeStyle = estPrise ? CYAN : OR;
+      c.moveTo(toX(v.x), toY(v.z));
+      c.lineTo(toX(cible.x), toY(cible.z));
+      c.stroke();
+      c.restore();
+
+      const px = toX(cible.x), py = toY(cible.z);
+      c.fillStyle = estPrise ? CYAN : OR;
+      c.beginPath();
+      c.arc(px, py, 8.5 * dpr, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "#101824";
+      c.lineWidth = 2 * dpr;
+      c.stroke();
+      c.fillStyle = "#101824";
+      c.font = `800 ${10 * dpr}px ${POLICE}`;
+      c.fillText(estPrise ? "P" : "★", px, py + 3.5 * dpr);
+    }
+  }
+
+  // Trafic
+  c.fillStyle = "rgba(255,255,255,0.65)";
+  for (const o of usagers) {
+    c.beginPath();
+    c.arc(toX(o.x), toY(o.z), 2.5 * dpr, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  // Joueur
+  c.save();
+  c.translate(toX(v.x), toY(v.z));
+  c.rotate(v.cap);
+  c.fillStyle = OR;
+  c.strokeStyle = "#111";
+  c.lineWidth = 2 * dpr;
+  c.beginPath();
+  c.moveTo(0, -10 * dpr);
+  c.lineTo(7 * dpr, 8 * dpr);
+  c.lineTo(0, 4 * dpr);
+  c.lineTo(-7 * dpr, 8 * dpr);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.restore();
+
+  return (clientX: number, clientY: number) => {
+    const r = canvas.getBoundingClientRect();
+    const lx = (clientX - r.left) * dpr;
+    const ly = (clientY - r.top) * dpr;
+    return {
+      x: (lx - cx) / scale + offX,
+      z: (ly - cy) / scale + offZ,
+    };
+  };
+}

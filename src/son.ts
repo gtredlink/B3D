@@ -1,0 +1,319 @@
+/**
+ * Moteur audio temps réel :
+ * - Synthèse physique de combustion 4 temps en AudioWorklet (vrais calages d'allumage, pot, rupteur, pétarades)
+ * - Formants d'échappement dédiés pour les 19 véhicules (10 motos + 9 voitures)
+ * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
+ */
+import { CODE_WORKLET, profilPourVehicule, type ProfilMoteur } from "./audio/moteurDsp.ts";
+import { borne } from "./physique/maths.ts";
+import type { Vehicule } from "./physique/vehicule.ts";
+
+export class Son {
+  muet = false;
+  volume = 0.75;
+
+  private ctx?: AudioContext;
+  private sortie!: GainNode;
+  private worklet?: AudioWorkletNode;
+  private workletPret = false;
+  private fallbackOscs: { o: OscillatorNode; g: GainNode; r: number }[] = [];
+
+  private moteurGain!: GainNode;
+  private filtreBody!: BiquadFilterNode;
+  private filtreBark!: BiquadFilterNode;
+  private filtreLP!: BiquadFilterNode;
+
+  private turboOsc!: OscillatorNode;
+  private turboGain!: GainNode;
+  private dernierTurbo = 0;
+
+  private vent!: GainNode;
+  private ventF!: BiquadFilterNode;
+  private roul!: GainNode;
+  private roulF!: BiquadFilterNode;
+  private gravier!: GainNode;
+  private pneu!: GainNode;
+  private pneuF1!: BiquadFilterNode;
+  private pneuF2!: BiquadFilterNode;
+  private autre!: GainNode;
+  private avertisseur!: GainNode;
+  private pompeGain!: GainNode;
+  private bruitBuf!: AudioBuffer;
+
+  private vehiculeActif = "";
+  private profilActif: ProfilMoteur | null = null;
+  private dernierRapport = 1;
+  private dernierTours = 0;
+  private dernierTemps = 0;
+  private dernierChoc = 0;
+
+  demarrer() {
+    if (this.ctx) { void this.ctx.resume(); return; }
+    const c = (this.ctx = new AudioContext());
+    this.sortie = c.createGain();
+    this.sortie.gain.value = 0;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 4;
+    this.sortie.connect(comp).connect(c.destination);
+
+    // Chaîne moteur : [worklet ou fallback] -> Body -> Bark -> LowPass -> Sat -> Gain -> Sortie
+    this.filtreBody = c.createBiquadFilter();
+    this.filtreBody.type = "peaking";
+    this.filtreBody.Q.value = 1.6;
+
+    this.filtreBark = c.createBiquadFilter();
+    this.filtreBark.type = "peaking";
+    this.filtreBark.Q.value = 1.9;
+
+    this.filtreLP = c.createBiquadFilter();
+    this.filtreLP.type = "lowpass";
+    this.filtreLP.Q.value = 1.1;
+
+    const sat = c.createWaveShaper();
+    sat.curve = Float32Array.from({ length: 257 }, (_, i) => {
+      const x = (i / 128 - 1) * 1.15;
+      return Math.tanh(x);
+    });
+
+    this.moteurGain = c.createGain();
+    this.moteurGain.gain.value = 0.65;
+    this.filtreBody.connect(this.filtreBark).connect(this.filtreLP).connect(sat).connect(this.moteurGain).connect(this.sortie);
+
+    // Chargement du processeur AudioWorklet via Blob URL autonome
+    if (c.audioWorklet) {
+      const blob = new Blob([CODE_WORKLET], { type: "application/javascript" });
+      const url = URL.createObjectURL(blob);
+      c.audioWorklet.addModule(url)
+        .then(() => {
+          URL.revokeObjectURL(url);
+          const node = new AudioWorkletNode(c, "balade-moteur", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+          node.connect(this.filtreBody);
+          this.worklet = node;
+          this.workletPret = true;
+          if (this.profilActif) node.port.postMessage({ type: "profil", profil: this.profilActif });
+        })
+        .catch(() => {
+          URL.revokeObjectURL(url);
+          this.creerFallback(c);
+        });
+    } else {
+      this.creerFallback(c);
+    }
+
+    // Sifflement de turbo
+    this.turboOsc = c.createOscillator();
+    this.turboOsc.type = "sine";
+    this.turboOsc.frequency.value = 2100;
+    this.turboGain = c.createGain();
+    this.turboGain.gain.value = 0;
+    this.turboOsc.connect(this.turboGain).connect(this.sortie);
+    this.turboOsc.start();
+
+    // Buffer de bruit réutilisé (vent, pneus, gravier, roulement, dump valve, chocs)
+    const b = (this.bruitBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate));
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const bruit = () => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
+
+    // Vent
+    this.vent = c.createGain(); this.vent.gain.value = 0;
+    this.ventF = c.createBiquadFilter(); this.ventF.type = "bandpass"; this.ventF.Q.value = 0.5;
+    bruit().connect(this.ventF).connect(this.vent).connect(this.sortie);
+
+    // Roulement bitume continu
+    this.roul = c.createGain(); this.roul.gain.value = 0;
+    this.roulF = c.createBiquadFilter(); this.roulF.type = "lowpass"; this.roulF.frequency.value = 180;
+    bruit().connect(this.roulF).connect(this.roul).connect(this.sortie);
+
+    // Gravier / herbe
+    this.gravier = c.createGain(); this.gravier.gain.value = 0;
+    const gf = c.createBiquadFilter(); gf.type = "bandpass"; gf.frequency.value = 620; gf.Q.value = 0.9;
+    bruit().connect(gf).connect(this.gravier).connect(this.sortie);
+
+    // Crissement de pneus double bande (son beaucoup plus organique)
+    this.pneu = c.createGain(); this.pneu.gain.value = 0;
+    this.pneuF1 = c.createBiquadFilter(); this.pneuF1.type = "bandpass"; this.pneuF1.frequency.value = 940; this.pneuF1.Q.value = 5.5;
+    this.pneuF2 = c.createBiquadFilter(); this.pneuF2.type = "bandpass"; this.pneuF2.frequency.value = 1620; this.pneuF2.Q.value = 7;
+    const pSrc = bruit();
+    pSrc.connect(this.pneuF1).connect(this.pneu);
+    pSrc.connect(this.pneuF2).connect(this.pneu);
+    this.pneu.connect(this.sortie);
+
+    // Circulation voisine + klaxon
+    this.autre = c.createGain(); this.autre.gain.value = 0;
+    const a = c.createBiquadFilter(); a.type = "lowpass"; a.frequency.value = 380;
+    bruit().connect(a).connect(this.autre).connect(this.sortie);
+
+    this.avertisseur = c.createGain(); this.avertisseur.gain.value = 0;
+    const k = c.createBiquadFilter(); k.type = "lowpass"; k.frequency.value = 1800;
+    k.connect(this.avertisseur).connect(this.sortie);
+    for (const hz of [415, 523]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz; o.connect(k); o.start(); }
+
+    // Pompe carburant
+    this.pompeGain = c.createGain(); this.pompeGain.gain.value = 0;
+    const pf = c.createBiquadFilter(); pf.type = "lowpass"; pf.frequency.value = 260;
+    const po = c.createOscillator(); po.type = "triangle"; po.frequency.value = 112;
+    po.connect(pf).connect(this.pompeGain).connect(this.sortie); po.start();
+
+    this.dernierTemps = c.currentTime;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && this.ctx) this.sortie.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+    });
+  }
+
+  private creerFallback(c: AudioContext) {
+    for (const [r, g] of [[0.5, 0.3], [1, 0.5], [2, 0.2]] as const) {
+      const o = c.createOscillator(), n = c.createGain();
+      o.type = "sawtooth"; n.gain.value = g;
+      o.connect(n).connect(this.filtreBody); o.start();
+      this.fallbackOscs.push({ o, g: n, r });
+    }
+  }
+
+  private dumpValve(intensite: number) {
+    if (!this.ctx || this.muet || intensite < 0.25) return;
+    const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource();
+    s.buffer = this.bruitBuf;
+    const f = c.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 2.6;
+    f.frequency.setValueAtTime(2500 + intensite * 900, t);
+    f.frequency.exponentialRampToValueAtTime(750, t + 0.22);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.11 * intensite, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    s.connect(f).connect(g).connect(this.sortie);
+    s.start(t); s.stop(t + 0.26);
+  }
+
+  choc(intensite: number) {
+    if (!this.ctx || this.muet || intensite < 0.5) return;
+    const now = performance.now();
+    if (now - this.dernierChoc < 120) return;
+    this.dernierChoc = now;
+    const c = this.ctx, t = c.currentTime, vol = borne(intensite / 14, 0.14, 0.95);
+    // 1. Impact grave lourd
+    const osc = c.createOscillator(); osc.type = "triangle";
+    osc.frequency.setValueAtTime(132, t); osc.frequency.exponentialRampToValueAtTime(36, t + 0.19);
+    const og = c.createGain(); og.gain.setValueAtTime(vol * 0.78, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    osc.connect(og).connect(this.sortie); osc.start(t); osc.stop(t + 0.24);
+    // 2. Froissement de tôle métallique
+    const s = c.createBufferSource(); s.buffer = this.bruitBuf;
+    const f = c.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.4;
+    f.frequency.setValueAtTime(520 + vol * 620, t); f.frequency.exponentialRampToValueAtTime(180, t + 0.28);
+    const g = c.createGain(); g.gain.setValueAtTime(vol * 0.85, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
+    s.connect(f).connect(g).connect(this.sortie); s.start(t); s.stop(t + 0.32);
+    // 3. Éclats de verre sur gros choc
+    if (intensite > 5.5) {
+      const nb = Math.min(5, Math.floor(intensite / 2.6));
+      for (let i = 0; i < nb; i++) {
+        const dt = 0.015 + Math.random() * 0.085;
+        const go = c.createOscillator(); go.type = "sine";
+        go.frequency.setValueAtTime(3200 + Math.random() * 3400, t + dt);
+        const gg = c.createGain(); gg.gain.setValueAtTime(0.08 * vol, t + dt); gg.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.07);
+        go.connect(gg).connect(this.sortie); go.start(t + dt); go.stop(t + dt + 0.08);
+      }
+    }
+  }
+
+  pompe(actif: boolean) {
+    if (!this.ctx) return;
+    this.pompeGain.gain.setTargetAtTime(actif && !this.muet ? 0.14 : 0, this.ctx.currentTime, 0.08);
+  }
+
+  suivre(m: Vehicule, gaz: number, pause: boolean, voisin = 0, klaxon = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const dt = Math.max(0.005, Math.min(0.1, t - this.dernierTemps));
+    this.dernierTemps = t;
+    const v = (param: AudioParam, x: number, k = 0.03) => param.setTargetAtTime(x, t, k);
+
+    v(this.sortie.gain, this.muet || pause || document.hidden ? 0 : 0.68 * borne(this.volume, 0, 1), 0.05);
+    v(this.autre.gain, voisin, 0.08);
+    v(this.avertisseur.gain, klaxon * 0.22, 0.01);
+
+    // Changement de véhicule -> mise à jour du profil DSP et des formants d'échappement
+    const cle = `${m.genre}:${m.fiche.id}`;
+    if (cle !== this.vehiculeActif) {
+      this.vehiculeActif = cle;
+      const profil = profilPourVehicule(m.fiche.id, m.fiche.typeSon, m.genre);
+      this.profilActif = profil;
+      this.dernierRapport = m.rapport;
+      this.dernierTours = m.tours;
+      this.dernierTurbo = m.pressionTurbo;
+      v(this.filtreBody.frequency, profil.bodyHz, 0.05);
+      v(this.filtreBody.gain, profil.bodyDb, 0.05);
+      v(this.filtreBark.frequency, profil.barkHz, 0.05);
+      v(this.filtreBark.gain, profil.barkDb, 0.05);
+      if (this.workletPret && this.worklet) {
+        this.worklet.port.postMessage({ type: "profil", profil });
+      }
+    }
+
+    const p = this.profilActif!;
+    const charge = m.chute || m.panneSeche ? 0 : borne(gaz, 0, 1);
+    const dRpm = (this.dernierTours - m.tours) / dt;
+    const decel = m.panneSeche ? 0 : borne(dRpm / 2200, 0, 1.5);
+    this.dernierTours = m.tours;
+
+    // Pop d'échappement au passage de rapport
+    if (m.rapport !== this.dernierRapport) {
+      if (!pause && !m.panneSeche && p.pop > 0.35 && m.tours > m.fiche.rupteur * 0.48) {
+        this.worklet?.port.postMessage({ type: "pop", force: 0.45 + p.pop * 0.4 });
+      }
+      if (m.fiche.turbo && this.dernierTurbo > 0.35 && !pause) this.dumpValve(this.dernierTurbo);
+      this.dernierRapport = m.rapport;
+    }
+
+    // Dump valve au lever de gaz sur moteur turbo
+    if (m.fiche.turbo && !pause) {
+      if (this.dernierTurbo > 0.42 && charge < 0.12 && m.pressionTurbo < this.dernierTurbo - 0.04) {
+        this.dumpValve(this.dernierTurbo);
+      }
+    }
+    this.dernierTurbo = m.pressionTurbo;
+
+    // Mise à jour du DSP moteur
+    if (this.workletPret && this.worklet) {
+      this.worklet.port.postMessage({
+        type: "etat",
+        rpm: m.panneSeche ? 0 : m.tours,
+        charge,
+        rupteur: m.fiche.rupteur,
+        vitesse: m.vitesse,
+        decel,
+      });
+    } else if (this.fallbackOscs.length) {
+      const f = Math.max(12, m.tours / 60);
+      for (const s of this.fallbackOscs) v(s.o.frequency, f * s.r, 0.02);
+    }
+
+    // Ouverture dynamique du filtre passe-bas selon régime et charge
+    const fracRpm = borne(m.tours / Math.max(1, m.fiche.rupteur), 0, 1.1);
+    const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm));
+    v(this.filtreLP.frequency, borne(cutoff, 280, 6500), 0.04);
+    v(this.moteurGain.gain, m.panneSeche ? 0 : 0.72, 0.05);
+
+    // Sifflement de turbine turbo
+    v(this.turboOsc.frequency, 1800 + m.pressionTurbo * 3400, 0.04);
+    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo * 0.042 : 0, 0.05);
+
+    // Vent, roulement bitume, gravier/herbe et crissement double-bande
+    v(this.vent.gain, borne((m.vitesse / 62) ** 2, 0, 1) * 0.44, 0.1);
+    v(this.ventF.frequency, 280 + m.vitesse * 14, 0.1);
+
+    const contacts = m.contacts();
+    const horsBitume = contacts.some((k) => k.sol.roulement > 0.045);
+    v(this.roul.gain, !horsBitume && m.vitesse > 1 ? borne(m.vitesse / 45, 0, 1) * 0.14 : 0, 0.08);
+    v(this.roulF.frequency, 130 + m.vitesse * 4.5, 0.08);
+    v(this.gravier.gain, horsBitume && m.vitesse > 1 ? borne(m.vitesse / 18, 0, 1) * 0.32 : 0, 0.06);
+
+    const g = Math.max(m.effortAv.usage, m.effortAr.usage);
+    v(this.pneuF1.frequency, 880 + borne(g - 0.6, 0, 1) * 240, 0.04);
+    v(this.pneuF2.frequency, 1520 + borne(g - 0.6, 0, 1) * 320, 0.04);
+    v(this.pneu.gain, m.chute ? (m.vitesse > 1 ? 0.22 : 0) : !horsBitume && m.vitesse > 2 ? borne((g - 0.68) * 0.85, 0, 0.36) : 0);
+  }
+}

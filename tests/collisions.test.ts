@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { chocs, type Obstacle } from "../src/chocs.ts";
+import { appliquerImpactDegats, creerDegats, reparerDegats } from "../src/degats.ts";
+import { contactBoiteFixe, contactBoites, contactSegment, corpsDe, heurter } from "../src/physique/collisions.ts";
+import { Moto } from "../src/physique/moto.ts";
+import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
+import { Voiture } from "../src/physique/voiture.ts";
+import { ROADSTER } from "../src/motos.ts";
+import { Trafic } from "../src/trafic.ts";
+import { COUPE } from "../src/voitures.ts";
+
+const plat = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+
+test("rail en segment : arrête et fait glisser la voiture sans traversée ni accrochage", () => {
+  const j = new Voiture(COUPE), t = new Trafic();
+  j.placer(-1.2, 10, 0.28, plat, 28); // arrive de biais vers le rail x = 0
+  const rail: Obstacle[] = [{ forme: "segment", x1: 0, z1: -60, x2: 0, z2: 60, r: 0.25, nom: "le rail" }];
+  let impacts = 0;
+  for (let i = 0; i < 4000; i++) {
+    j.pas(COMMANDES_NEUTRES, plat);
+    if (i % 2 === 0) {
+      const vn = chocs(j, t, () => rail, () => { impacts++; });
+      if (vn > 0.2) assert.ok(j.x < 0.05, `traversée du rail : x=${j.x}`);
+    }
+  }
+  assert.ok(impacts > 0, "au moins un impact contre le rail");
+  assert.ok(j.x < 0.0, `la voiture doit rester du côté gauche : x=${j.x}`);
+});
+
+test("boîte fixe orientée : stoppe une voiture en collision frontale", () => {
+  const j = new Voiture(COUPE);
+  j.placer(0, 12, 0, plat, 15);
+  const mur = contactBoiteFixe(corpsDe(j), 0, 10, 0, 4, 1);
+  assert.ok(mur !== null, "contact détecté avec le bâtiment");
+  const k = corpsDe(j);
+  const vn = heurter(k, null, mur);
+  assert.ok(vn > 14, `vn=${vn}`);
+  assert.ok(k.vz > 0, "rebond vers +z");
+});
+
+test("contactBoites T-bone : détecte les intersections arête-arête même sans coin dedans", () => {
+  const a = { x: 0, z: 0, cap: 0, vx: 0, vz: -10, w: 0, m: 1200, I: 1500, dl: 0.9, dL: 3.0 };
+  const b = { x: 0, z: 0, cap: Math.PI / 2, vx: 0, vz: 0, w: 0, m: 1200, I: 1500, dl: 0.9, dL: 3.0 };
+  const c = contactBoites(a, b);
+  assert.ok(c !== null, "croix détectée");
+  assert.ok(Math.hypot(c.px, c.pz) < 1.5, `point de contact centré : (${c.px}, ${c.pz})`);
+});
+
+test("subirChoc induit un roulis/tangage sur la moto sans altérer la vitesse", () => {
+  const m = new Moto(ROADSTER);
+  m.placer(0, 0, 0, plat, 15);
+  const u0 = m.u, v0 = m.v, w0 = m.lacet;
+  m.subirChoc(-4, 3, 0, 5);
+  assert.equal(m.u, u0);
+  assert.equal(m.v, v0);
+  assert.equal(m.lacet, w0);
+  assert.ok(Math.abs(m.roulisV) > 0.5, "impulsion de roulis");
+  assert.ok(Math.abs(m.tangageV) > 0.5, "impulsion de tangage");
+});
+
+test("trafic libre (accidenté) rebondit contre les obstacles du décor", () => {
+  const j = new Voiture(COUPE), t = new Trafic();
+  j.placer(0, 50, 0, plat, 0);
+  t.regler(1, 0);
+  const o = t.usagers[0];
+  Object.assign(o, { x: 0, z: 10, cap: 0, vx: 0, vz: -15, w: 0, libre: 0.1 });
+  const mur: Obstacle[] = [{ forme: "boite", x: 0, z: 6, cap: 0, dl: 5, dL: 1, nom: "un bâtiment" }];
+  for (let i = 0; i < 40; i++) {
+    o.x += o.vx * 0.01;
+    o.z += o.vz * 0.01;
+    chocs(j, t, () => mur);
+  }
+  assert.ok(o.z > 7, `l'usager accidenté ne traverse pas le mur : z=${o.z}`);
+});
+
+test("contactSegment : aucun contact si la boîte est loin du rail", () => {
+  const a = { x: -5, z: 0, cap: 0, vx: 0, vz: 0, w: 0, m: 1200, I: 1500, dl: 0.9, dL: 2.1 };
+  assert.equal(contactSegment(a, 0, -20, 0, 20, 0.25), null);
+});
+
+test("dégâts : courbe réaliste selon la vitesse (8, 22, 55, 110, 200 km/h) et réparation complète", () => {
+  // ~8 km/h (2.2 m/s) : absorbé par le pare-chocs, 0 % de dégâts
+  const d0 = creerDegats();
+  const r0 = appliquerImpactDegats(d0, 0, -1.9, 2.2, false);
+  assert.equal(r0.delta, 0);
+  assert.equal(d0.total, 0);
+
+  // ~22 km/h (6.1 m/s) : léger accrochage (< 10 %), aucune casse majeure
+  const d1 = creerDegats();
+  const r1 = appliquerImpactDegats(d1, -0.5, -1.9, 6.1, false);
+  assert.ok(r1.delta > 0 && d1.total < 0.10, `22 km/h trop destructeur : ${d1.total}`);
+  assert.equal(d1.capotPlie, false);
+  assert.equal(d1.moteurCasse, false);
+
+  // ~55 km/h (15.3 m/s) : gros choc, capot + pare-chocs + roue touchée
+  const d2 = creerDegats();
+  const r2 = appliquerImpactDegats(d2, -0.7, -1.9, 15.3, false);
+  assert.equal(r2.zone, "avant");
+  assert.ok(d2.avant > 0.3 && d2.capotPlie && d2.pareChocsAvPerdu);
+  assert.ok(d2.roues[0] > 0.2 && d2.tirage < 0, `tirage=${d2.tirage} roue0=${d2.roues[0]}`);
+  assert.ok(d2.total > d1.total * 4, "ratio énergétique réaliste 55 vs 22 km/h");
+
+  // ~110 km/h (30.5 m/s) : épave frontale, moteur HS en un coup
+  const d3 = creerDegats();
+  const r3 = appliquerImpactDegats(d3, 0.1, -2.0, 30.5, false);
+  assert.ok(d3.total >= 0.90 && r3.moteurCasse && d3.moteurCasse);
+
+  // ~200 km/h (55.5 m/s) : pulvérisation totale, 4 roues arrachées, toutes zones détruites
+  const d4 = creerDegats();
+  const r4 = appliquerImpactDegats(d4, 0, -2.0, 55.5, false);
+  assert.equal(r4.pulverise, true);
+  assert.equal(d4.total, 1.0);
+  assert.equal(d4.moteurCasse, true);
+  assert.ok(r4.rouesPerdues.length === 4, `roues perdues : ${r4.rouesPerdues.length}`);
+  assert.ok(d4.avant >= 0.85 && d4.arriere >= 0.85 && d4.gauche >= 0.85 && d4.droite >= 0.85);
+
+  const v = new Voiture(COUPE);
+  v.degats = d3;
+  v.placer(0, 0, 0, plat, 0);
+  for (let i = 0; i < 2000; i++) v.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, plat);
+  assert.ok(v.vitesse < 0.5, `la voiture avec moteur HS ne doit pas accélérer : v=${v.vitesse}`);
+
+  // Réparation complète
+  reparerDegats(d4);
+  assert.equal(d4.total, 0);
+  assert.equal(d4.tirage, 0);
+  assert.equal(d4.moteurCasse, false);
+  assert.equal(d4.aileronPerdu, false);
+  assert.deepEqual(d4.roues, [0, 0, 0, 0]);
+});
+
+test("collision plastique sur choc violent (faible rebond)", () => {
+  const j = new Voiture(COUPE);
+  j.placer(0, 12, 0, plat, 25);
+  const k = corpsDe(j);
+  const mur = contactBoiteFixe(k, 0, 10, 0, 4, 1);
+  assert.ok(mur !== null);
+  const vn = heurter(k, null, mur, 0.35);
+  assert.ok(vn > 24);
+  assert.ok(k.vz < 2.2, `rebond plastique attendu faible : vz=${k.vz.toFixed(2)}`);
+});

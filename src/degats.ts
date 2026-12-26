@@ -1,0 +1,221 @@
+/** Suivi des dégâts véhicule selon l'énergie d'impact. */
+import { borne } from "./physique/maths.ts";
+
+export interface EtatDegats {
+  total: number;                          // 0..1
+  avant: number;                          // 0..1
+  arriere: number;                        // 0..1
+  gauche: number;                         // 0..1
+  droite: number;                         // 0..1
+  roues: [number, number, number, number]; // [avG, avD, arG, arD] 0..1
+  tirage: number;                         // -1..1 biais de direction (volant tordu)
+  moteurCasse: boolean;
+  capotPlie: boolean;
+  pareChocsAvPerdu: boolean;
+  pareChocsArPerdu: boolean;
+  aileronPerdu: boolean;
+  phareCasse: boolean;
+}
+
+export type ZoneDegat = "avant" | "arriere" | "gauche" | "droite";
+
+export interface ResultatImpact {
+  delta: number;
+  zone: ZoneDegat;
+  roueTouchee: number;   // -1 sinon 0..3
+  rouePerdue: number;    // -1 sinon 0..3
+  rouesPerdues: number[]; // liste complète des roues arrachées sur ce choc
+  aileronArrache: boolean;
+  phareBrise: boolean;
+  pareChocsAvArrache: boolean;
+  pareChocsArArrache: boolean;
+  capotPlie: boolean;
+  moteurCasse: boolean;
+  pulverise: boolean;    // choc extrême (>= ~115 km/h) : épave totale
+}
+
+export const creerDegats = (): EtatDegats => ({
+  total: 0,
+  avant: 0,
+  arriere: 0,
+  gauche: 0,
+  droite: 0,
+  roues: [0, 0, 0, 0],
+  tirage: 0,
+  moteurCasse: false,
+  capotPlie: false,
+  pareChocsAvPerdu: false,
+  pareChocsArPerdu: false,
+  aileronPerdu: false,
+  phareCasse: false,
+});
+
+export function reparerDegats(e: EtatDegats) {
+  e.total = e.avant = e.arriere = e.gauche = e.droite = 0;
+  e.roues[0] = e.roues[1] = e.roues[2] = e.roues[3] = 0;
+  e.tirage = 0;
+  e.moteurCasse = false;
+  e.capotPlie = false;
+  e.pareChocsAvPerdu = false;
+  e.pareChocsArPerdu = false;
+  e.aileronPerdu = false;
+  e.phareCasse = false;
+}
+
+/**
+ * Applique un impact exprimé dans le repère local du véhicule :
+ * xLocal > 0 à droite, zLocal < 0 vers l'avant (convention Three.js du modèle).
+ * intensite = vitesse normale d'impact en m/s.
+ * Loi non linéaire d'énergie cinétique (~v^1.85) : quasi nul à basse vitesse, destruction totale > 95-115 km/h.
+ */
+export function appliquerImpactDegats(
+  e: EtatDegats,
+  xLocal: number,
+  zLocal: number,
+  intensite: number,
+  estMoto: boolean,
+): ResultatImpact {
+  const zone: ZoneDegat = Math.abs(zLocal) >= Math.abs(xLocal) * 1.1
+    ? (zLocal <= 0 ? "avant" : "arriere")
+    : (xLocal >= 0 ? "droite" : "gauche");
+
+  const vSeuil = estMoto ? 2.2 : 2.6; // ~8 km/h moto, ~9,4 km/h voiture (absorption pare-chocs)
+  if (intensite < vSeuil) {
+    return {
+      delta: 0,
+      zone,
+      roueTouchee: -1,
+      rouePerdue: -1,
+      rouesPerdues: [],
+      aileronArrache: false,
+      phareBrise: false,
+      pareChocsAvArrache: false,
+      pareChocsArArrache: false,
+      capotPlie: false,
+      moteurCasse: false,
+      pulverise: false,
+    };
+  }
+
+  const vRef = estMoto ? 21.0 : 26.5; // ~76 km/h moto, ~95 km/h voiture = 100 % dégâts
+  const norm = Math.max(0, (intensite - vSeuil) / (vRef - vSeuil));
+  const delta = borne(Math.pow(norm, 1.85), 0.015, 1.0);
+  e[zone] = borne(e[zone] + delta * 1.35, 0, 1);
+  e.total = borne(e.total + delta, 0, 1);
+
+  let roueTouchee = -1;
+  let rouePerdue = -1;
+  const rouesPerdues: number[] = [];
+  let phareBrise = false;
+  let aileronArrache = false;
+  let pareChocsAvArrache = false;
+  let pareChocsArArrache = false;
+  let capotPlie = false;
+  let moteurCasse = false;
+  let pulverise = false;
+
+  if (!estMoto) {
+    const cote = xLocal >= 0 ? 1 : 0; // 0 = gauche, 1 = droite
+    const avant = zLocal <= 0;
+    const idx = avant ? cote : 2 + cote;
+
+    if (intensite > 7.5) {
+      roueTouchee = idx;
+      const gain = borne(Math.pow((intensite - 7.0) / 15.0, 1.6), 0.06, 0.95);
+      e.roues[idx] = borne(e.roues[idx] + gain, 0, 1);
+      if (avant) {
+        const signe = cote === 0 ? -1 : 1;
+        e.tirage = borne(e.tirage + signe * gain * 0.65, -1, 1);
+      }
+      if (e.roues[idx] > 0.88 && intensite > 17.5) {
+        rouePerdue = idx;
+        rouesPerdues.push(idx);
+      }
+    }
+    if (zone === "avant") {
+      if (!e.phareCasse && (intensite > 8.5 || e.avant > 0.40)) {
+        e.phareCasse = true;
+        phareBrise = true;
+      }
+      if (!e.capotPlie && (intensite > 10.5 || e.avant > 0.38)) {
+        e.capotPlie = true;
+        capotPlie = true;
+      }
+      if (!e.pareChocsAvPerdu && (intensite > 13.5 || e.avant > 0.65)) {
+        e.pareChocsAvPerdu = true;
+        pareChocsAvArrache = true;
+      }
+      if (!e.moteurCasse && (intensite > 20.0 || e.avant > 0.88)) {
+        e.moteurCasse = true;
+        moteurCasse = true;
+      }
+    }
+    if (zone === "arriere" && !e.pareChocsArPerdu && (intensite > 12.5 || e.arriere > 0.58)) {
+      e.pareChocsArPerdu = true;
+      pareChocsArArrache = true;
+    }
+    if (!e.aileronPerdu && ((zone === "arriere" && intensite > 12.5) || e.arriere > 0.58 || e.total > 0.80)) {
+      e.aileronPerdu = true;
+      aileronArrache = true;
+    }
+
+    // Pulvérisation totale à haute vitesse (>= 32 m/s = ~115 km/h, et jusqu'à 200+ km/h)
+    if (intensite >= 32) {
+      pulverise = true;
+      e.total = 1.0;
+      e.avant = Math.max(e.avant, 0.96);
+      e.arriere = Math.max(e.arriere, 0.88);
+      e.gauche = Math.max(e.gauche, 0.90);
+      e.droite = Math.max(e.droite, 0.90);
+      if (intensite >= 44) {
+        e.avant = e.arriere = e.gauche = e.droite = 1.0;
+      }
+      for (let i = 0; i < 4; i++) e.roues[i] = Math.max(e.roues[i], 0.92);
+      const aArracher = intensite >= 44 ? [0, 1, 2, 3] : (avant ? [0, 1] : [2, 3]);
+      for (const rIdx of aArracher) {
+        e.roues[rIdx] = 1.0;
+        if (!rouesPerdues.includes(rIdx)) rouesPerdues.push(rIdx);
+      }
+      if (rouePerdue < 0 && rouesPerdues.length > 0) rouePerdue = rouesPerdues[0];
+      if (!e.moteurCasse) { e.moteurCasse = true; moteurCasse = true; }
+      if (!e.capotPlie) { e.capotPlie = true; capotPlie = true; }
+      if (!e.pareChocsAvPerdu) { e.pareChocsAvPerdu = true; pareChocsAvArrache = true; }
+      if (!e.pareChocsArPerdu) { e.pareChocsArPerdu = true; pareChocsArArrache = true; }
+      if (!e.aileronPerdu) { e.aileronPerdu = true; aileronArrache = true; }
+      if (!e.phareCasse) { e.phareCasse = true; phareBrise = true; }
+    }
+  } else {
+    if (intensite > 5.5) {
+      e.tirage = borne(e.tirage + (xLocal >= 0 ? 1 : -1) * delta * 0.55, -1, 1);
+    }
+    if (!e.phareCasse && (intensite > 7.5 || e.avant > 0.45)) {
+      e.phareCasse = true;
+      phareBrise = true;
+    }
+    if (!e.moteurCasse && (intensite > 22.0 || e.total > 0.92)) {
+      e.moteurCasse = true;
+      moteurCasse = true;
+    }
+    if (intensite >= 30) {
+      pulverise = true;
+      e.total = 1.0;
+      e.avant = e.arriere = e.gauche = e.droite = 1.0;
+      if (!e.moteurCasse) { e.moteurCasse = true; moteurCasse = true; }
+    }
+  }
+
+  return {
+    delta,
+    zone,
+    roueTouchee,
+    rouePerdue,
+    rouesPerdues,
+    aileronArrache,
+    phareBrise,
+    pareChocsAvArrache,
+    pareChocsArArrache,
+    capotPlie,
+    moteurCasse,
+    pulverise,
+  };
+}

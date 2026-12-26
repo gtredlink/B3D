@@ -1,0 +1,1440 @@
+import "./style.css";
+import * as THREE from "three";
+import { Camera } from "./camera.ts";
+import { MemoireMondes, type MondeMemo } from "./carte/memoire.ts";
+import { construireCarteMonde, genererMonde, MONDES_PRETS } from "./carte/mondeProcedural.ts";
+import { DecorProcedural } from "./carte/renduMonde.ts";
+import type { Carte, PointDepart } from "./carte/types.ts";
+import { chocs } from "./chocs.ts";
+import { SystemeDebris } from "./debris.ts";
+import { appliquerImpactDegats, creerDegats, reparerDegats } from "./degats.ts";
+import { ACTIONS, Entrees, type Action } from "./entrees.ts";
+import {
+  appliquerPreparationMoto,
+  appliquerPreparationVoiture,
+  CATEGORIES_PIECES,
+  COULEURS_ACCENT,
+  COULEURS_JANTES,
+  COULEURS_PEINTURE,
+  coutReparation,
+  garageProche,
+  GestionnaireGarage,
+  NOMS_NIVEAUX,
+  PRIX_ACCENT,
+  PRIX_AILERON,
+  PRIX_JANTES,
+  PRIX_PEINTURE,
+  RAYON_GARAGE,
+  type Garage,
+} from "./garage.ts";
+import { Figures } from "./figures.ts";
+import { dessinerGrandeCarte, Hud } from "./hud.ts";
+import { emportVehicule, GestionnaireLivraisons } from "./livraisons.ts";
+import type { ModeMobile } from "./mobile.ts";
+import { ModeleMoto } from "./modeleMoto.ts";
+import { BalisesLivraison } from "./modeleRelais.ts";
+import { ModeleUsager, ModeleVoiture } from "./modeleVoiture.ts";
+import { Effets, Monde } from "./monde.ts";
+import { motoParId, MOTOS } from "./motos.ts";
+import { OmbreContact } from "./ombres.ts";
+import { NIVEAUX, type Aides } from "./physique/aides.ts";
+import { borne } from "./physique/maths.ts";
+import { Moto } from "./physique/moto.ts";
+import { PAS, type Vehicule } from "./physique/vehicule.ts";
+import { Voiture } from "./physique/voiture.ts";
+import { creerCartePiste, LONGUEUR, mettrePluie, mouille, PISTE, projeter } from "./piste.ts";
+import { Rendu, type Qualite } from "./rendu.ts";
+import { Son } from "./son.ts";
+import { ravitailler } from "./stations.ts";
+import { Trafic, TraficReseau } from "./trafic.ts";
+import { voitureParId, VOITURES } from "./voitures.ts";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const rendu = new Rendu($("jeu"));
+const monde = new Monde();
+const figures = new Figures();
+const camera = new Camera();
+const entrees = new Entrees();
+const hud = new Hud($("hud"));
+const son = new Son();
+const effets = new Effets(monde.scene);
+const debris = new SystemeDebris(monde.scene);
+entrees.mobile.monter($("tactile"));
+
+if (entrees.mobile.supportTactile) ($("bloc-touches") as HTMLDetailsElement).open = false;
+
+// --- État de dégâts
+const degatsVoiture = creerDegats();
+const degatsMoto = creerDegats();
+const degatsActifs = () => (v === voiture ? degatsVoiture : degatsMoto);
+
+// --- Cartes, mémoire persistante, fil d'Ariane et circulation
+const memoire = new MemoireMondes();
+let traceMonde: [number, number][] = [];
+let timerMemo = 0;
+const cartePiste = creerCartePiste(monde.autour);
+let carteActive: Carte = cartePiste;
+const traficPiste = new Trafic();
+let traficActif: Trafic | TraficReseau = traficPiste;
+
+// --- Réglages persistants
+const CLE = "balade3d.reglages.5";
+const lus = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(CLE) ?? localStorage.getItem("balade3d.reglages.4") ?? "{}");
+  } catch { return {}; }
+})();
+const aides: Aides = { ...NIVEAUX.route.aides };
+for (const k of Object.keys(aides) as (keyof Aides)[]) if (typeof lus.aides?.[k] === typeof aides[k]) Object.assign(aides, { [k]: lus.aides[k] });
+const garageStore = new GestionnaireGarage();
+const livraisons = new GestionnaireLivraisons();
+const balises = new BalisesLivraison(monde.scene);
+let garageOuvert = false;
+let livraisonsOuvertes = false;
+let garageActif: Garage | null = null;
+const ficheMotoPrep = (id: string) => appliquerPreparationMoto(motoParId(id), garageStore.preparation("moto", id));
+const ficheVoiturePrep = (id: string) => appliquerPreparationVoiture(voitureParId(id), garageStore.preparation("voiture", id));
+const capaciteActuelle = () => {
+  const genre = v === moto ? "moto" : "voiture";
+  const prep = garageStore.preparation(genre, v.fiche.id);
+  return emportVehicule(genre, v.fiche.id, prep.pieces.emport ?? 0);
+};
+const syncCargaison = () => {
+  const retirees = livraisons.verifierCapacite(capaciteActuelle());
+  v.masseCargaison = livraisons.masseTotaleEnCours();
+  if (retirees.length > 0) dire(`${retirees.length} colis retiré${retirees.length > 1 ? "s" : ""} (emport insuffisant)`, 2.6);
+};
+
+let moto = new Moto(ficheMotoPrep(typeof lus.motoId === "string" ? lus.motoId : "roadster"));
+let voiture = new Voiture(ficheVoiturePrep(typeof lus.voitureId === "string" ? lus.voitureId : "coupe"));
+voiture.degats = degatsVoiture;
+let modeleMoto = new ModeleMoto(moto.fiche);
+let modeleVoiture = new ModeleVoiture(voiture);
+const ombreMoto = new OmbreContact("moto", 1.12, 2.35);
+const ombreVoiture = new OmbreContact("voiture", voiture.fiche.largeur * 1.14, voiture.fiche.longueur * 1.07);
+monde.scene.add(modeleMoto.racine, modeleVoiture.racine, ombreMoto.mesh, ombreVoiture.mesh);
+moto.aides = voiture.aides = aides;
+let style: Qualite = ["fluide", "hd", "ultra"].includes(lus.style) ? lus.style : "hd";
+const CIRCULATIONS: Record<string, [string, number]> = { aucune: ["Aucune", 0], legere: ["Légère", 10], normale: ["Normale", 18], dense: ["Dense", 28] };
+let circulation: string = CIRCULATIONS[lus.circulation] ? lus.circulation : "normale";
+const CONSOS: Record<string, [string, number]> = { infini: ["Infini", 0], realiste: ["Réaliste (×1)", 1], rapide: ["Rapide (×3)", 3], intense: ["Intense (×6)", 6] };
+let consoCle: string = CONSOS[lus.conso] ? lus.conso : "realiste";
+moto.consoFacteur = voiture.consoFacteur = CONSOS[consoCle][1];
+if (typeof lus.volume === "number" && Number.isFinite(lus.volume)) son.volume = borne(lus.volume, 0, 1);
+let v: Vehicule = lus.vehicule === "voiture" ? voiture : moto;
+rendu.regler(style);
+const garder = () => localStorage.setItem(CLE, JSON.stringify({
+  aides, style, circulation, vehicule: v.genre, conso: consoCle, motoId: moto.fiche.id, voitureId: voiture.fiche.id, volume: son.volume,
+}));
+
+function puissanceCh(couple: readonly (readonly [number, number])[]): number {
+  let max = 0;
+  for (const [rpm, nm] of couple) max = Math.max(max, (nm * rpm) / 7023.5);
+  return Math.round(max);
+}
+
+// --- Circulation à l'image
+let usagers: ModeleUsager[] = [];
+function reglerCirculation(c: string) {
+  circulation = c;
+  usagers.forEach((m) => monde.scene.remove(m.racine));
+  if (traficActif instanceof Trafic) {
+    traficActif.regler(CIRCULATIONS[c][1], projeter(v.x, v.z)?.s ?? 0);
+  } else {
+    traficActif.regler(CIRCULATIONS[c][1], v.x, v.z);
+  }
+  usagers = traficActif.usagers.map((o) => new ModeleUsager(o.type, o.teinte));
+  usagers.forEach((m) => monde.scene.add(m.racine));
+  garder();
+}
+function montrerCirculation() {
+  const hSol = carteActive.hauteurSol;
+  traficActif.usagers.forEach((o, i) => {
+    const m = usagers[i]; if (!m) return;
+    if (o.libre === 0 && m.endommage) m.reparer();
+    const g = m.racine, s = Math.sin(o.cap), c = Math.cos(o.cap);
+    g.visible = Math.hypot(o.x - v.x, o.z - v.z) < 900; if (!g.visible) return;
+    const h = (a: number, l: number) => hSol(o.x + s * a + c * l, o.z - c * a + s * l);
+    const av = h(-m.av, 0), ar = h(-m.ar, 0), e = m.ar - m.av;
+    g.position.set(o.x, ar + ((av - ar) * m.ar) / e, o.z);
+    g.rotation.set(Math.atan2(av - ar, e), -o.cap, Math.atan2(h(0, o.dl) - h(0, -o.dl), 2 * o.dl));
+    m.freiner(o.freine);
+    m.tourner(o.tour);
+  });
+}
+
+let choc = 0;
+let pause = true, carteOuverte = false, temps = 0, reste = 0;
+let chrono = 0, enTour = false, meilleur = 0, sPrec = 0, parcouru = 0, attenteRepart = 0;
+let ralentiFin = 0;
+let enRavitaillement = false, litresPlein = 0, coutPlein = 0, messagePanne = false;
+let teleporterDepuisCarte: ((cx: number, cy: number) => { x: number; z: number }) | null = null;
+
+function reparerVehicule(w: Vehicule, silencieux = false) {
+  if (w === voiture) {
+    reparerDegats(degatsVoiture);
+    modeleVoiture.reparer();
+  } else {
+    reparerDegats(degatsMoto);
+    modeleMoto.reparer();
+  }
+  if (!silencieux) dire("Véhicule réparé !", 1.6);
+}
+
+function placerPoint(x: number, z: number, cap: number, vitesse = 0) {
+  if (traficActif instanceof Trafic) traficActif.degager(projeter(x, z)?.s ?? 0);
+  else traficActif.degager(x, z);
+  v.altitudeBase = carteActive.altitudeBase;
+  v.placer(x, z, cap, carteActive.lireSol, vitesse);
+  camera.recaler();
+  sPrec = projeter(x, z)?.s ?? 0;
+  attenteRepart = 0;
+  messagePanne = false;
+  ralentiFin = 0;
+}
+
+function placerDepart(p?: PointDepart) {
+  const dep = p ?? carteActive.depart();
+  placerPoint(dep.x, dep.z, dep.cap, 0);
+}
+
+function placer(i: number, vitesse = 0) {
+  if (!carteActive.estPiste) {
+    const rec = carteActive.recaler(v.x, v.z);
+    placerPoint(rec.x, rec.z, rec.cap, vitesse);
+    return;
+  }
+  const idx = (i + PISTE.length) % PISTE.length;
+  const p = PISTE[idx];
+  placerPoint(p.x - p.tz * 2.25, p.z + p.tx * 2.25, Math.atan2(p.tx, -p.tz), vitesse);
+}
+
+function sauverPositionCourante() {
+  if (carteActive.estPiste) return;
+  memoire.sauverPosition(carteActive.id, {
+    x: v.x, z: v.z, cap: v.cap, zone: carteActive.zoneEn(v.x, v.z),
+  });
+}
+
+function noterTrace() {
+  const dern = traceMonde[traceMonde.length - 1];
+  if (!dern || Math.hypot(v.x - dern[0], v.z - dern[1]) >= 18) {
+    traceMonde.push([v.x, v.z]);
+    if (traceMonde.length > 600) traceMonde.shift();
+  }
+}
+
+function activerMonde(
+  graine: number,
+  id: string,
+  nom: string,
+  opts: { depuisHistorique?: boolean; reprendrePos?: boolean } = {},
+) {
+  const donnees = genererMonde(graine, id, nom);
+  const carte = construireCarteMonde(donnees, () => mouille);
+  const decor = new DecorProcedural(donnees, carte);
+  carteActive = carte;
+  monde.utiliserDecorProcedural(decor);
+  monde.mettrePluie(mouille);
+  effets.vider();
+  debris.vider();
+  traficActif = new TraficReseau(carte.routes);
+  livraisons.definirRelais(carte.relais);
+  v.masseCargaison = 0;
+
+  const existant = memoire.parGraine(graine);
+  const posMemoRaw = opts.reprendrePos ? existant?.dernierePos : undefined;
+  const posMemo = posMemoRaw && !carte.estDansEau?.(posMemoRaw.x, posMemoRaw.z) ? posMemoRaw : undefined;
+  if (posMemo) placerPoint(posMemo.x, posMemo.z, posMemo.cap, 0);
+  else placerDepart();
+
+  reglerCirculation(circulation);
+  v.remplir(v.capaciteReservoir);
+  reparerVehicule(v, true);
+  enTour = false;
+  traceMonde = [[v.x, v.z]];
+
+  memoire.enregistrer({
+    id,
+    graine,
+    nom,
+    longueurKm: Math.round((carte.longueurTotale / 1000) * 10) / 10,
+    nbRoutes: carte.routes.length,
+    nbCarrefours: carte.noeuds?.length ?? 0,
+    dernierePos: { x: v.x, z: v.z, cap: v.cap, zone: carte.zoneEn(v.x, v.z) },
+  }, Boolean(opts.depuisHistorique));
+
+  const suffixe = posMemo ? ` (repris : ${posMemo.zone})` : ` — ${(carte.longueurTotale / 1000).toFixed(1).replace(".", ",")} km de routes`;
+  dire(`${nom}${suffixe}`, 2.6);
+  menu();
+}
+
+function chargerMondeMemo(m: MondeMemo, depuisHistorique = false) {
+  activerMonde(m.graine, m.id, m.nom, { depuisHistorique, reprendrePos: true });
+}
+
+function activerPiste() {
+  sauverPositionCourante();
+  carteActive = cartePiste;
+  monde.utiliserPiste();
+  effets.vider();
+  debris.vider();
+  traficActif = traficPiste;
+  livraisons.definirRelais(cartePiste.relais);
+  v.masseCargaison = 0;
+  placerDepart();
+  reglerCirculation(circulation);
+  v.remplir(v.capaciteReservoir);
+  reparerVehicule(v, true);
+  enTour = false;
+  traceMonde = [[v.x, v.z]];
+  dire("Piste d'essai (3,1 km)");
+  menu();
+}
+
+// Initialisation du monde en fin de fichier.
+
+function changerVehicule(w: Vehicule) {
+  if (w === v) return;
+  const x = v.x, z = v.z;
+  v = w;
+  v.altitudeBase = carteActive.altitudeBase;
+  syncCargaison();
+  if (carteActive.estPiste) placer(projeter(x, z)?.index ?? 0);
+  else {
+    const rec = carteActive.recaler(x, z);
+    placerPoint(rec.x, rec.z, rec.cap, 0);
+  }
+  enTour = false; garder(); dire(`${v.fiche.nom} (${v.fiche.architecture})`);
+}
+
+function selectionnerMoto(id: string) {
+  const base = motoParId(id);
+  if (moto.fiche.id === base.id && v === moto) return;
+  const x = v.x, z = v.z;
+  monde.scene.remove(modeleMoto.racine);
+  moto = new Moto(ficheMotoPrep(base.id));
+  moto.aides = aides;
+  moto.consoFacteur = CONSOS[consoCle][1];
+  modeleMoto = new ModeleMoto(moto.fiche);
+  monde.scene.add(modeleMoto.racine);
+  reparerDegats(degatsMoto);
+  v = moto;
+  syncCargaison();
+  if (carteActive.estPiste) placer(projeter(x, z)?.index ?? 0);
+  else {
+    const rec = carteActive.recaler(x, z);
+    placerPoint(rec.x, rec.z, rec.cap, 0);
+  }
+  enTour = false; garder(); dire(`${base.nom} (${base.architecture})`);
+}
+
+function selectionnerVoiture(id: string) {
+  const base = voitureParId(id);
+  if (voiture.fiche.id === base.id && v === voiture) return;
+  const x = v.x, z = v.z;
+  monde.scene.remove(modeleVoiture.racine);
+  voiture = new Voiture(ficheVoiturePrep(base.id));
+  voiture.aides = aides;
+  voiture.consoFacteur = CONSOS[consoCle][1];
+  reparerDegats(degatsVoiture);
+  voiture.degats = degatsVoiture;
+  modeleVoiture = new ModeleVoiture(voiture);
+  ombreVoiture.reglerTaille(voiture.fiche.largeur * 1.14, voiture.fiche.longueur * 1.07);
+  monde.scene.add(modeleVoiture.racine);
+  v = voiture;
+  syncCargaison();
+  if (carteActive.estPiste) placer(projeter(x, z)?.index ?? 0);
+  else {
+    const rec = carteActive.recaler(x, z);
+    placerPoint(rec.x, rec.z, rec.cap, 0);
+  }
+  enTour = false; garder(); dire(`${base.nom} (${base.architecture})`);
+}
+
+/** Réapplique instantanément la préparation (pièces + peinture/jantes/aileron) sans déplacer le véhicule. */
+function reconstruireVehiculeActif() {
+  const x = v.x, z = v.z, cap = v.cap;
+  const ratioCarb = v.carburant / Math.max(0.1, v.capaciteReservoir);
+  if (v === moto) {
+    monde.scene.remove(modeleMoto.racine);
+    moto = new Moto(ficheMotoPrep(moto.fiche.id));
+    moto.aides = aides;
+    moto.consoFacteur = CONSOS[consoCle][1];
+    moto.altitudeBase = carteActive.altitudeBase;
+    moto.carburant = moto.capaciteReservoir * ratioCarb;
+    moto.placer(x, z, cap, carteActive.lireSol, 0);
+    modeleMoto = new ModeleMoto(moto.fiche);
+    monde.scene.add(modeleMoto.racine);
+    v = moto;
+  } else {
+    monde.scene.remove(modeleVoiture.racine);
+    voiture = new Voiture(ficheVoiturePrep(voiture.fiche.id));
+    voiture.aides = aides;
+    voiture.consoFacteur = CONSOS[consoCle][1];
+    voiture.degats = degatsVoiture;
+    voiture.altitudeBase = carteActive.altitudeBase;
+    voiture.carburant = voiture.capaciteReservoir * ratioCarb;
+    voiture.placer(x, z, cap, carteActive.lireSol, 0);
+    modeleVoiture = new ModeleVoiture(voiture);
+    monde.scene.add(modeleVoiture.racine);
+    v = voiture;
+  }
+  syncCargaison();
+}
+
+let finMessage = 0;
+function dire(t: string, duree = 1.8) {
+  const m = $("message");
+  m.textContent = t;
+  m.classList.add("vu");
+  finMessage = performance.now() + duree * 1000;
+}
+
+// --- Grande carte interactive
+function basculerGrandeCarte(ouvrir?: boolean) {
+  carteOuverte = ouvrir ?? !carteOuverte;
+  $("grande-carte").hidden = !carteOuverte;
+  if (carteOuverte) {
+    $("carte-titre").textContent = carteActive.nom;
+    const canvas = $("canvas-grande-carte") as HTMLCanvasElement;
+    teleporterDepuisCarte = dessinerGrandeCarte(canvas, carteActive, v, traficActif.usagers, traceMonde, livraisons.actives);
+  } else {
+    teleporterDepuisCarte = null;
+  }
+}
+
+$("fermer-carte").onclick = () => basculerGrandeCarte(false);
+($("canvas-grande-carte") as HTMLCanvasElement).onclick = (e) => {
+  if (!teleporterDepuisCarte) return;
+  const { x, z } = teleporterDepuisCarte(e.clientX, e.clientY);
+  const rec = carteActive.recaler(x, z);
+  placerPoint(rec.x, rec.z, rec.cap, 0);
+  reparerVehicule(v, true);
+  basculerGrandeCarte(false);
+  mettrePause(false);
+  dire(`Téléporté : ${carteActive.zoneEn(rec.x, rec.z)}`, 2.0);
+};
+$("hud"); // clic sur minimap géré via #jeu
+document.addEventListener("pointerdown", (e) => {
+  if (pause || carteOuverte || garageOuvert || livraisonsOuvertes) return;
+  const zm = hud.zoneMinimap;
+  if (e.clientX >= zm.x && e.clientX <= zm.x + zm.w && e.clientY >= zm.y && e.clientY <= zm.y + zm.h) {
+    e.stopPropagation();
+    basculerGrandeCarte(true);
+  }
+});
+
+// --- Livraisons & emport
+function basculerLivraisons(ouvrir?: boolean) {
+  const etat = ouvrir ?? !livraisonsOuvertes;
+  livraisonsOuvertes = etat;
+  $("livraisons").hidden = !etat;
+  if (etat) {
+    basculerGrandeCarte(false);
+    basculerGarage(false);
+    $("menu").hidden = true;
+    $("btn-livraisons").hidden = true;
+    rendreLivraisons();
+  } else {
+    if (!pause) {
+      $("btn-menu").hidden = entrees.mobile.actif;
+      $("btn-livraisons").hidden = false;
+    } else {
+      $("menu").hidden = false;
+      menu();
+    }
+  }
+}
+
+function rendreLivraisons() {
+  const cap = capaciteActuelle();
+  const slots = livraisons.emplacementsUtilises();
+  const poids = livraisons.poidsReserveTotal();
+  $("liv-credits").textContent = `${garageStore.credits.toLocaleString("fr-FR")} €`;
+  $("liv-capacite").textContent = `${v.fiche.nom} — Emport max : ${cap.tailleMax} • ${slots}/${cap.emplacements} places • ${poids}/${cap.poidsMaxKg} kg`;
+
+  const contActives = $("liv-actives");
+  if (livraisons.actives.length === 0) {
+    const p = document.createElement("p");
+    p.className = "liv-vide";
+    p.textContent = "Aucune livraison en cours. Choisissez un contrat ci-dessous !";
+    contActives.replaceChildren(p);
+  } else {
+    contActives.replaceChildren(...livraisons.actives.map((m) => {
+      const card = document.createElement("div");
+      card.className = "liv-carte active";
+      const head = document.createElement("div");
+      head.className = "liv-head";
+      const t = document.createElement("strong");
+      t.textContent = m.statut === "a_recuperer" ? `Prise : ${m.titre}` : `Livraison : ${m.titre}`;
+      const gain = document.createElement("span");
+      gain.className = "liv-gain";
+      gain.textContent = `${m.recompenseBase.toLocaleString("fr-FR")} €`;
+      head.append(t, gain);
+
+      const badges = document.createElement("div");
+      badges.className = "liv-badges";
+      const bT = document.createElement("span"); bT.className = `badge-taille taille-${m.taille}`; bT.textContent = m.taille;
+      const bP = document.createElement("span"); bP.className = "badge-info"; bP.textContent = `${m.poidsKg} kg • ${m.emplacements} pl.`;
+      const bInt = document.createElement("span"); bInt.className = "badge-info"; bInt.textContent = `État ${m.integrite} %`;
+      badges.append(bT, bP, bInt);
+      if (m.fragile) { const bf = document.createElement("span"); bf.className = "badge-fragile"; bf.textContent = "Fragile"; badges.append(bf); }
+
+      const tr = document.createElement("div");
+      tr.className = "liv-trajet";
+      tr.textContent = m.statut === "a_recuperer"
+        ? `Rendez-vous au ${m.depart.nom} (arrêtez-vous < 8 km/h), puis → ${m.arrivee.nom}`
+        : `Livrez au ${m.arrivee.nom} (${Math.round(Math.hypot(m.arrivee.x - v.x, m.arrivee.z - v.z))} m)`;
+
+      const ab = document.createElement("button");
+      ab.type = "button";
+      ab.textContent = "Abandonner";
+      ab.onclick = () => {
+        livraisons.abandonner(m.id);
+        v.masseCargaison = livraisons.masseTotaleEnCours();
+        rendreLivraisons();
+      };
+      card.append(head, badges, tr, ab);
+      return card;
+    }));
+  }
+
+  const contOffres = $("liv-offres");
+  contOffres.replaceChildren(...livraisons.offres.map((m) => {
+    const card = document.createElement("div");
+    card.className = "liv-carte";
+    const head = document.createElement("div");
+    head.className = "liv-head";
+    const t = document.createElement("strong");
+    t.textContent = m.titre;
+    const gain = document.createElement("span");
+    gain.className = "liv-gain";
+    gain.textContent = `${m.recompenseBase.toLocaleString("fr-FR")} €`;
+    head.append(t, gain);
+
+    const badges = document.createElement("div");
+    badges.className = "liv-badges";
+    const bT = document.createElement("span"); bT.className = `badge-taille taille-${m.taille}`; bT.textContent = m.taille;
+    const bP = document.createElement("span"); bP.className = "badge-info"; bP.textContent = `${m.poidsKg} kg • ${m.emplacements} pl.`;
+    const bD = document.createElement("span"); bD.className = "badge-info"; bD.textContent = `${(m.distanceM / 1000).toFixed(1).replace(".", ",")} km`;
+    badges.append(bT, bP, bD);
+    if (m.fragile) { const bf = document.createElement("span"); bf.className = "badge-fragile"; bf.textContent = "Fragile"; badges.append(bf); }
+
+    const tr = document.createElement("div");
+    tr.className = "liv-trajet";
+    tr.textContent = `${m.depart.nom} → ${m.arrivee.nom}`;
+
+    const check = livraisons.actives.reduce((acc, a) => acc, { ok: true } as { ok: boolean; raison?: string });
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const resTest = (() => {
+      const slotPris = livraisons.emplacementsUtilises();
+      const poidsPris = livraisons.poidsReserveTotal();
+      const ordre: Record<string, number> = { S: 0, M: 1, L: 2, XL: 3 };
+      if (ordre[m.taille] > ordre[cap.tailleMax]) return { ok: false, raison: `Colis ${m.taille} trop gros (max ${cap.tailleMax})` };
+      if (slotPris + m.emplacements > cap.emplacements) return { ok: false, raison: `Places insuffisantes (${slotPris + m.emplacements}/${cap.emplacements})` };
+      if (poidsPris + m.poidsKg > cap.poidsMaxKg) return { ok: false, raison: `Surcharge (${poidsPris + m.poidsKg}/${cap.poidsMaxKg} kg)` };
+      return check;
+    })();
+    btn.textContent = resTest.ok ? "Accepter la livraison" : "Emport insuffisant";
+    btn.disabled = !resTest.ok;
+    btn.onclick = () => {
+      const r = livraisons.accepter(m.id, cap);
+      if (!r.ok) { dire(r.raison ?? "Emport insuffisant", 2.2); return; }
+      v.masseCargaison = livraisons.masseTotaleEnCours();
+      dire(`Colis à récupérer : ${m.depart.nom}`, 2.4);
+      rendreLivraisons();
+    };
+
+    card.append(head, badges, tr);
+    if (!resTest.ok && resTest.raison) {
+      const warn = document.createElement("div");
+      warn.className = "liv-raison";
+      warn.textContent = resTest.raison;
+      card.append(warn);
+    }
+    card.append(btn);
+    return card;
+  }));
+}
+
+$("fermer-livraisons").onclick = () => basculerLivraisons(false);
+$("btn-livraisons").onclick = () => basculerLivraisons(true);
+$("ouvrir-livraisons-menu").onclick = () => basculerLivraisons(true);
+$("liv-rafraichir").onclick = () => { livraisons.rafraichirOffres(); rendreLivraisons(); };
+
+// --- Atelier / Garage interactif
+function basculerGarage(ouvrir?: boolean, g?: Garage | null) {
+  const etat = ouvrir ?? !garageOuvert;
+  garageOuvert = etat;
+  $("garage").hidden = !etat;
+  if (etat) {
+    basculerGrandeCarte(false);
+    $("menu").hidden = true;
+    $("btn-garage").hidden = true;
+    garageActif = g ?? garageProche(v.x, v.z, carteActive.garages)?.garage ?? null;
+    rendreGarage();
+  } else {
+    if (!pause) {
+      $("btn-menu").hidden = entrees.mobile.actif;
+    } else {
+      $("menu").hidden = false;
+      menu();
+    }
+  }
+}
+
+function hexCss(hex: number) {
+  return `#${hex.toString(16).padStart(6, "0")}`;
+}
+
+function rendreGarage() {
+  const genre = v === moto ? "moto" : "voiture";
+  const id = v.fiche.id;
+  const prep = garageStore.preparation(genre, id);
+  const baseMoto = genre === "moto" ? motoParId(id) : null;
+  const baseVoit = genre === "voiture" ? voitureParId(id) : null;
+
+  $("garage-titre").textContent = garageActif ? `${garageActif.nom}${garageActif.specialite ? ` — ${garageActif.specialite}` : ""}` : "Atelier de préparation";
+  $("garage-vehicule").textContent = `${v.fiche.nom} (${v.fiche.architecture})`;
+  $("garage-credits").textContent = `${garageStore.credits.toLocaleString("fr-FR")} €`;
+
+  const deg = degatsActifs();
+  const coutRep = coutReparation(deg.total, genre);
+  const bRep = $("garage-reparer") as HTMLButtonElement;
+  if (deg.total <= 0.05) {
+    bRep.textContent = "Véhicule intact";
+    bRep.disabled = true;
+  } else {
+    bRep.textContent = garageStore.credits >= coutRep
+      ? `Réparer (${coutRep.toLocaleString("fr-FR")} €)`
+      : `Réparer (offert)`;
+    bRep.disabled = false;
+  }
+
+  // Pièces performance
+  const contPieces = $("garage-pieces");
+  contPieces.replaceChildren(...CATEGORIES_PIECES.map((cat) => {
+    const carteEl = document.createElement("div");
+    carteEl.className = "piece-carte";
+    const head = document.createElement("div");
+    head.className = "piece-head";
+    const title = document.createElement("strong");
+    title.textContent = cat.nom;
+    const desc = document.createElement("span");
+    desc.textContent = cat.description;
+    head.append(title, desc);
+
+    const grille = document.createElement("div");
+    grille.className = "piece-niveaux";
+    for (let n = 0; n <= 3; n++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      const equipe = prep.pieces[cat.id] === n;
+      const debloque = n <= prep.debloque[cat.id];
+      const prix = garageStore.prixPiece(genre, id, cat.id, n);
+      b.setAttribute("aria-pressed", String(equipe));
+      if (debloque && !equipe) b.classList.add("debloque");
+      const l1 = document.createElement("span");
+      l1.textContent = NOMS_NIVEAUX[n];
+      const l2 = document.createElement("strong");
+      l2.textContent = equipe ? "Équipé" : debloque ? "Acquis" : `${prix.toLocaleString("fr-FR")} €`;
+      b.append(l1, l2);
+      b.onclick = () => {
+        const res = garageStore.acheterPiece(genre, id, cat.id, n);
+        if (!res.ok) { dire(res.raison ?? "Achat impossible", 2.0); return; }
+        reconstruireVehiculeActif();
+        rendreGarage();
+        dire(`${cat.nom} : ${NOMS_NIVEAUX[n]}`, 1.4);
+      };
+      grille.append(b);
+    }
+    carteEl.append(head, grille);
+    return carteEl;
+  }));
+
+  // Statistiques en direct
+  const f = v === moto ? moto.fiche : voiture.fiche;
+  const ch = puissanceCh(f.couple);
+  const fBase = baseMoto ?? baseVoit!;
+  const chBase = puissanceCh(fBase.couple);
+  const ratio = (f.masse / Math.max(1, ch)).toFixed(2).replace(".", ",");
+  const dCh = ch - chBase;
+  const capG = capaciteActuelle();
+  const stats: [string, string][] = [
+    ["Puissance", `${ch} ch${dCh > 0 ? ` (+${dCh})` : ""}`],
+    ["Masse", `${f.masse} kg${f.masse < fBase.masse ? ` (${f.masse - fBase.masse})` : ""}`],
+    ["Poids / ch", `${ratio} kg/ch`],
+    ["Grip pneu", `${f.pneuAvant.mu.toFixed(2).replace(".", ",")} µ`],
+    ["Freinage", `${Math.round(f.freinAvant)} N·m`],
+    ["Emport", `${capG.tailleMax} • ${capG.emplacements} pl. • ${capG.poidsMaxKg} kg`],
+  ];
+  $("garage-stats").replaceChildren(...stats.map(([lbl, val]) => {
+    const d = document.createElement("div");
+    d.className = "stat-boite";
+    const s1 = document.createElement("span"); s1.textContent = lbl;
+    const s2 = document.createElement("strong"); s2.textContent = val;
+    d.append(s1, s2);
+    return d;
+  }));
+
+  // Peinture carrosserie
+  const makeReset = (label: string, actif: boolean, fn: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pastille-texte"; b.textContent = label;
+    b.setAttribute("aria-pressed", String(actif)); b.onclick = fn;
+    return b;
+  };
+  const makeSwatch = (nom: string, hex: number, actif: boolean, acquis: boolean, prix: number, fn: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pastille"; b.style.background = hexCss(hex);
+    b.title = `${nom}${acquis ? " (acquis)" : ` (${prix} €)`}`;
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-pressed", String(actif));
+    b.onclick = fn;
+    return b;
+  };
+
+  $("garage-peinture").replaceChildren(
+    makeReset("Origine", prep.couleur == null, () => {
+      garageStore.acheterVisuel(genre, id, "couleur", null);
+      reconstruireVehiculeActif(); rendreGarage();
+    }),
+    ...COULEURS_PEINTURE.map((c) => makeSwatch(c.nom, c.hex, prep.couleur === c.hex, prep.couleursAchetees.includes(c.hex), PRIX_PEINTURE, () => {
+      const r = garageStore.acheterVisuel(genre, id, "couleur", c.hex);
+      if (!r.ok) { dire(r.raison ?? "Crédits insuffisants", 2); return; }
+      reconstruireVehiculeActif(); rendreGarage();
+    })),
+  );
+
+  $("garage-jantes").replaceChildren(
+    makeReset("Origine", prep.jantes == null, () => {
+      garageStore.acheterVisuel(genre, id, "jantes", null);
+      reconstruireVehiculeActif(); rendreGarage();
+    }),
+    ...COULEURS_JANTES.map((c) => makeSwatch(c.nom, c.hex, prep.jantes === c.hex, prep.jantesAchetees.includes(c.hex), PRIX_JANTES, () => {
+      const r = garageStore.acheterVisuel(genre, id, "jantes", c.hex);
+      if (!r.ok) { dire(r.raison ?? "Crédits insuffisants", 2); return; }
+      reconstruireVehiculeActif(); rendreGarage();
+    })),
+  );
+
+  $("garage-accent").replaceChildren(
+    makeReset("Origine", prep.accent == null, () => {
+      garageStore.acheterVisuel(genre, id, "accent", null);
+      reconstruireVehiculeActif(); rendreGarage();
+    }),
+    ...(genre === "voiture" ? [makeReset("Sans bandes", prep.accent === "aucun", () => {
+      garageStore.acheterVisuel(genre, id, "accent", "aucun");
+      reconstruireVehiculeActif(); rendreGarage();
+    })] : []),
+    ...COULEURS_ACCENT.map((c) => makeSwatch(c.nom, c.hex, prep.accent === c.hex, prep.accentsAchetes.includes(c.hex), PRIX_ACCENT, () => {
+      const r = garageStore.acheterVisuel(genre, id, "accent", c.hex);
+      if (!r.ok) { dire(r.raison ?? "Crédits insuffisants", 2); return; }
+      reconstruireVehiculeActif(); rendreGarage();
+    })),
+  );
+
+  const ailBloc = $("garage-aileron-bloc");
+  if (genre === "voiture") {
+    const h3 = document.createElement("h3"); h3.textContent = "Aérodynamique";
+    const row = document.createElement("div"); row.className = "palette";
+    const actuelAil = voiture.fiche.visuel.aileron ?? false;
+    const bOff = makeReset("Sans aileron", !actuelAil, () => {
+      garageStore.acheterVisuel("voiture", id, "aileron", false);
+      reconstruireVehiculeActif(); rendreGarage();
+    });
+    const bOn = makeReset(prep.aileronAchete ? "Aileron sport (acquis)" : `Aileron sport (${PRIX_AILERON} €)`, actuelAil, () => {
+      const r = garageStore.acheterVisuel("voiture", id, "aileron", true);
+      if (!r.ok) { dire(r.raison ?? "Crédits insuffisants", 2); return; }
+      reconstruireVehiculeActif(); rendreGarage();
+    });
+    row.append(bOff, bOn);
+    ailBloc.replaceChildren(h3, row);
+  } else {
+    ailBloc.replaceChildren();
+  }
+}
+
+$("fermer-garage").onclick = () => basculerGarage(false);
+$("btn-garage").onclick = () => basculerGarage(true);
+$("ouvrir-garage-menu").onclick = () => basculerGarage(true);
+$("garage-reparer").onclick = () => {
+  const genre = v === moto ? "moto" : "voiture";
+  const cout = coutReparation(degatsActifs().total, genre);
+  if (cout > 0 && garageStore.credits >= cout) garageStore.depenser(cout);
+  reparerVehicule(v, false);
+  rendreGarage();
+};
+$("garage-reset").onclick = () => {
+  garageStore.reinitialiserVehicule(v === moto ? "moto" : "voiture", v.fiche.id);
+  reconstruireVehiculeActif();
+  rendreGarage();
+  dire("Véhicule remis d'origine (pièces achetées conservées)", 2.0);
+};
+
+// --- Menu
+type Bascule = { [K in keyof Aides]: Aides[K] extends boolean ? K : never }[keyof Aides];
+type Curseur = Exclude<keyof Aides, Bascule>;
+const BASCULES: Record<Bascule, string> = {
+  equilibre: "Pilotage assisté (équilibre à moto, volant en voiture)",
+  abs: "ABS",
+  antipatinage: "Antipatinage et anticabrage",
+  stabilite: "Antidérapage (voiture)",
+  boiteAuto: "Boîte automatique",
+  embrayageAuto: "Embrayage automatique",
+};
+const pourcent = (x: number) => `${Math.round(x * 100)} %`;
+const CURSEURS: Record<Curseur, { nom: string; min: number; max: number; pas: number; dire: (x: number) => string }> = {
+  rattrapage: { nom: "Rattrapage des glissades", min: 0, max: 1.5, pas: 0.1, dire: (x) => (x ? pourcent(x) : "aucun") },
+  adherence: { nom: "Adhérence des pneus", min: 0.8, max: 1.5, pas: 0.01, dire: (x) => (Math.abs(x - 1) < 0.005 ? "réelle" : pourcent(x)) },
+  vivacite: { nom: "Vivacité de direction", min: 0.6, max: 1.6, pas: 0.05, dire: pourcent },
+  chocs: { nom: "Choc moto encaissé sans chute", min: 2, max: 25, pas: 0.5, dire: (x) => `${Math.round(x * 3.6)} km/h` },
+};
+const STYLES: Record<Qualite, string> = { fluide: "Fluide", hd: "HD", ultra: "Ultra" };
+const MODES_MOBILE: Record<ModeMobile, string> = { auto: "Auto", accelero: "Accéléromètre", tactile: "Boutons", off: "Désactivé" };
+const AZERTY: Record<string, string> = { KeyW: "Z", KeyA: "Q", KeyQ: "A", KeyZ: "W", Semicolon: "M" };
+const nomTouche = (c: string) => ({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Space: "Espace", ShiftLeft: "Maj gauche", Backspace: "Retour arrière", Escape: "Échap" } as Record<string, string>)[c]
+  ?? (disposition?.get(c) ?? (navigator.language.startsWith("fr") ? AZERTY[c] : undefined) ?? c.replace(/^Key|^Digit/, "")).toUpperCase();
+let disposition: Map<string, string> | undefined;
+const nav = navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } };
+nav.keyboard?.getLayoutMap?.().then((d) => { disposition = d; menu(); }).catch(() => {});
+
+function menu() {
+  const km = (carteActive.longueurTotale / 1000).toFixed(1).replace(".", ",");
+  $("moto").textContent = `${v.fiche.nom}, ${v.fiche.masse} kg • ${carteActive.nom} (${km} km de routes)`;
+  const bouton = (t: string, on: boolean, f: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = t; b.setAttribute("aria-pressed", String(on));
+    b.onclick = () => { f(); menu(); };
+    return b;
+  };
+  const pareil = (n: string) => (Object.keys(aides) as (keyof Aides)[]).every((k) => aides[k] === NIVEAUX[n].aides[k]);
+  const actuel = Object.keys(NIVEAUX).find(pareil);
+
+  $("vehicules").replaceChildren(
+    bouton(`Motos (${MOTOS.length})`, v === moto, () => changerVehicule(moto)),
+    bouton(`Voitures (${VOITURES.length})`, v === voiture, () => changerVehicule(voiture)),
+  );
+  const boutonModele = (nom: string, arch: string, on: boolean, f: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("aria-pressed", String(on));
+    const n = document.createElement("span"); n.className = "nom-modele"; n.textContent = nom;
+    const a = document.createElement("span"); a.className = "arch-modele"; a.textContent = arch;
+    b.append(n, a); b.onclick = () => { f(); menu(); };
+    return b;
+  };
+  if (v === moto) {
+    $("modeles").replaceChildren(...MOTOS.map((m) => boutonModele(m.nom, m.architecture, m.id === moto.fiche.id, () => selectionnerMoto(m.id))));
+  } else {
+    $("modeles").replaceChildren(...VOITURES.map((c) => boutonModele(c.nom, c.architecture, c.id === voiture.fiche.id, () => selectionnerVoiture(c.id))));
+  }
+  const f = v === moto ? moto.fiche : voiture.fiche;
+  const res = f.electrique ? `${f.reservoir} kWh` : `${f.reservoir} L`;
+  const capF = capaciteActuelle();
+  $("fiche-vehicule").textContent = `${f.categorie} • ${f.architecture} • ~${puissanceCh(f.couple)} ch • ${f.masse} kg • ${res} • Emport ${capF.tailleMax} (${capF.emplacements} pl., ${capF.poidsMaxKg} kg) — ${f.description}`;
+
+  const bPrec = document.createElement("button");
+  bPrec.type = "button";
+  bPrec.textContent = "← Précédent";
+  bPrec.disabled = !memoire.peutPrecedent();
+  bPrec.onclick = () => {
+    sauverPositionCourante();
+    const prev = memoire.precedent();
+    if (prev) chargerMondeMemo(prev, true);
+  };
+  const bSuiv = document.createElement("button");
+  bSuiv.type = "button";
+  bSuiv.textContent = "→";
+  bSuiv.setAttribute("aria-label", "Monde suivant");
+  bSuiv.disabled = !memoire.peutSuivant();
+  bSuiv.onclick = () => {
+    sauverPositionCourante();
+    const next = memoire.suivant();
+    if (next) chargerMondeMemo(next, true);
+  };
+
+  $("cartes").replaceChildren(
+    ...MONDES_PRETS.map((m) => bouton(m.nom, carteActive.id === m.id, () => { sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom, { reprendrePos: true }); })),
+    bouton("Nouvelle île", false, () => {
+      sauverPositionCourante();
+      const g = Math.floor(1000 + Math.random() * 8999);
+      activerMonde(g, `ile-${g}`, `Île #${g}`);
+    }),
+    bouton("Piste d'essai", carteActive.estPiste, () => activerPiste()),
+    bPrec,
+    bSuiv,
+  );
+  $("departs").replaceChildren(
+    ...(carteActive.estPiste
+      ? []
+      : carteActive.departs.map((d) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = `↗ ${d.nom}`;
+          b.onclick = () => { placerDepart(d); reparerVehicule(v, true); sauverPositionCourante(); mettrePause(false); dire(d.zone, 2.0); };
+          return b;
+        })),
+  );
+
+  // Liste des mondes mémorisés (reprise exacte par graine + dernière position)
+  const listeMemo = memoire.liste();
+  if (listeMemo.length > 0) {
+    const titreMemo = document.createElement("div");
+    titreMemo.className = "memo-titre";
+    titreMemo.textContent = `Mondes mémorisés (${listeMemo.length})`;
+    const lignes = listeMemo.slice(0, 8).map((mm) => {
+      const row = document.createElement("div");
+      row.className = "memo-ligne";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "memo-ouvrir";
+      btn.setAttribute("aria-pressed", String(carteActive.id === mm.id));
+      const nomEl = document.createElement("span");
+      nomEl.textContent = `${mm.nom} (#${mm.graine})`;
+      const metaEl = document.createElement("span");
+      metaEl.className = "memo-meta";
+      metaEl.textContent = mm.dernierePos ? `${mm.longueurKm} km • ${mm.dernierePos.zone}` : `${mm.longueurKm} km • ${mm.nbCarrefours} carrefours`;
+      btn.append(nomEl, metaEl);
+      btn.onclick = () => { sauverPositionCourante(); chargerMondeMemo(mm); };
+
+      const fav = document.createElement("button");
+      fav.type = "button";
+      fav.className = `memo-action${mm.favori ? " fav" : ""}`;
+      fav.textContent = mm.favori ? "★" : "☆";
+      fav.setAttribute("aria-label", mm.favori ? "Retirer des favoris" : "Ajouter aux favoris");
+      fav.onclick = () => { memoire.basculerFavori(mm.id); menu(); };
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "memo-action";
+      del.textContent = "×";
+      del.setAttribute("aria-label", `Oublier ${mm.nom}`);
+      del.onclick = () => { memoire.supprimer(mm.id); menu(); };
+
+      row.append(btn, fav, del);
+      return row;
+    });
+    $("mondes-memo").replaceChildren(titreMemo, ...lignes);
+  } else {
+    $("mondes-memo").replaceChildren();
+  }
+
+  $("carte-info").textContent = carteActive.estPiste
+    ? "1 station & 1 garage au paddock (à gauche et à droite après le départ)."
+    : `~${Math.round(((carteActive.rayon * 2) / 1000) ** 2)} km² • ${carteActive.routes.length} tronçons (${km} km) • ${carteActive.noeuds?.length ?? 0} carrefours • ${carteActive.stations.length} stations • ${carteActive.garages.length} garages • ${carteActive.relais.length} relais. Touches M (carte), G (garage), L (livraisons).`;
+
+  $("niveaux").replaceChildren(...Object.keys(NIVEAUX).map((n) => bouton(NIVEAUX[n].nom, n === actuel, () => { Object.assign(aides, NIVEAUX[n].aides); garder(); })));
+  $("niveau").textContent = actuel ? "Changez un réglage ci-dessous pour créer le vôtre." : "Réglage personnalisé, gardé pour la prochaine fois.";
+  $("aides").replaceChildren(...(Object.keys(BASCULES) as Bascule[]).map((a) => {
+    const l = document.createElement("label"), i = document.createElement("input");
+    i.type = "checkbox"; i.checked = aides[a];
+    i.onchange = () => { aides[a] = i.checked; garder(); menu(); };
+    l.append(i, BASCULES[a]); return l;
+  }), ...(Object.keys(CURSEURS) as Curseur[]).map((a) => {
+    const c = CURSEURS[a], l = document.createElement("label"), i = document.createElement("input"), o = document.createElement("output"), n = document.createElement("span");
+    l.className = "curseur"; i.type = "range"; i.min = String(c.min); i.max = String(c.max); i.step = String(c.pas); i.value = String(aides[a]);
+    n.textContent = c.nom; o.textContent = c.dire(aides[a]);
+    i.oninput = () => { aides[a] = Number(i.value); o.textContent = c.dire(aides[a]); };
+    i.onchange = () => { garder(); menu(); };
+    l.append(n, i, o); return l;
+  }));
+  $("carburant").replaceChildren(...Object.keys(CONSOS).map((k) => bouton(CONSOS[k][0], k === consoCle, () => {
+    consoCle = k; moto.consoFacteur = voiture.consoFacteur = CONSOS[k][1]; garder();
+  })));
+  $("circulation").replaceChildren(...Object.keys(CIRCULATIONS).map((c) => bouton(CIRCULATIONS[c][0], c === circulation, () => reglerCirculation(c))));
+  $("styles").replaceChildren(...(Object.keys(STYLES) as Qualite[]).map((s) => bouton(STYLES[s], s === style, () => changerStyle(s))));
+  $("route").replaceChildren(bouton("Sèche", !mouille, () => pluie(false)), bouton("Mouillée", mouille, () => pluie(true)));
+
+  const lVol = document.createElement("label"), iVol = document.createElement("input"), oVol = document.createElement("output"), nVol = document.createElement("span");
+  lVol.className = "curseur"; iVol.type = "range"; iVol.min = "0"; iVol.max = "1"; iVol.step = "0.05"; iVol.value = String(son.volume);
+  nVol.textContent = "Volume sonore"; oVol.textContent = `${Math.round(son.volume * 100)} %`;
+  iVol.oninput = () => { son.volume = Number(iVol.value); oVol.textContent = `${Math.round(son.volume * 100)} %`; };
+  iVol.onchange = () => garder();
+  lVol.append(nVol, iVol, oVol);
+
+  const mob = entrees.mobile;
+  $("mobile-modes").replaceChildren(...(Object.keys(MODES_MOBILE) as ModeMobile[]).map((md) => bouton(MODES_MOBILE[md], mob.mode === md, () => {
+    mob.mode = md; mob.sauvegarder(); mob.synchroniserUi(pause, aides.boiteAuto);
+  })));
+  const mobOpts: HTMLElement[] = [];
+  if (mob.mode === "accelero" || (mob.mode === "auto" && mob.supportTactile)) {
+    const bCap = document.createElement("button"); bCap.type = "button";
+    bCap.textContent = mob.capteurEtat === "actif" ? "Recalibrer le capteur" : "Activer l'accéléromètre";
+    bCap.onclick = async () => {
+      const res = await mob.activerCapteurs();
+      dire(res === "ok" ? "Accéléromètre calibré" : res === "refuse" ? "Permission capteur refusée" : "Capteur non disponible");
+      menu();
+    };
+    const lSens = document.createElement("label"), iSens = document.createElement("input"), oSens = document.createElement("output"), nSens = document.createElement("span");
+    lSens.className = "curseur"; iSens.type = "range"; iSens.min = "18"; iSens.max = "50"; iSens.step = "1"; iSens.value = String(mob.sensibilite);
+    nSens.textContent = "Angle max inclinaison"; oSens.textContent = `${mob.sensibilite}°`;
+    iSens.oninput = () => { mob.sensibilite = Number(iSens.value); oSens.textContent = `${mob.sensibilite}°`; };
+    iSens.onchange = () => mob.sauvegarder();
+    lSens.append(nSens, iSens, oSens);
+    const lInv = document.createElement("label"), iInv = document.createElement("input");
+    iInv.type = "checkbox"; iInv.checked = mob.inverser;
+    iInv.onchange = () => { mob.inverser = iInv.checked; mob.sauvegarder(); };
+    lInv.append(iInv, "Inverser l'inclinaison");
+    mobOpts.push(bCap, lSens, lInv);
+  }
+  $("mobile-options").replaceChildren(...mobOpts, lVol);
+
+  $("touches").replaceChildren(...(Object.keys(ACTIONS) as Action[]).flatMap((a) => {
+    const n = document.createElement("span"), b = document.createElement("button"); n.textContent = ACTIONS[a];
+    b.type = "button";
+    b.textContent = entrees.touches[a].map(nomTouche).join(" ou ") || "Aucune";
+    b.setAttribute("aria-label", `Changer la touche : ${ACTIONS[a]}`);
+    b.onclick = () => { b.textContent = "Appuyez…"; entrees.capture = (c) => { entrees.changer(a, c); menu(); }; };
+    return [n, b];
+  }));
+}
+
+function changerStyle(s: Qualite) { style = s; rendu.regler(s); garder(); }
+function pluie(val: boolean) { mettrePluie(val); monde.mettrePluie(val); }
+function mettrePause(val: boolean) {
+  pause = val;
+  if (val) {
+    sauverPositionCourante();
+    basculerGrandeCarte(false);
+  }
+  $("menu").hidden = !val;
+  $("btn-menu").hidden = val || entrees.mobile.actif;
+  $("btn-livraisons").hidden = val || livraisonsOuvertes || garageOuvert;
+  entrees.capture = null;
+  entrees.mobile.synchroniserUi(val, aides.boiteAuto);
+  void entrees.mobile.garderEcranAllume(!val);
+  if (val) menu(); else son.demarrer();
+}
+$("rouler").onclick = () => {
+  if (entrees.mobile.mode === "accelero" && entrees.mobile.capteurEtat !== "actif") void entrees.mobile.activerCapteurs();
+  mettrePause(false);
+  ($("rouler") as HTMLButtonElement).blur();
+};
+$("btn-menu").onclick = () => mettrePause(true);
+$("origine").onclick = () => { entrees.origine(); menu(); };
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !pause) mettrePause(true);
+});
+addEventListener("beforeunload", () => sauverPositionCourante());
+
+function agir(a: Action) {
+  if (a === "menu") {
+    if (livraisonsOuvertes) { basculerLivraisons(false); return; }
+    if (garageOuvert) { basculerGarage(false); return; }
+    if (carteOuverte) { basculerGrandeCarte(false); return; }
+    return mettrePause(!pause);
+  }
+  if (a === "livraisons") {
+    basculerLivraisons();
+    return;
+  }
+  if (a === "garage") {
+    if (garageOuvert) { basculerGarage(false); return; }
+    const gp = garageProche(v.x, v.z, carteActive.garages);
+    if (!pause && gp && gp.dist <= RAYON_GARAGE) basculerGarage(true, gp.garage);
+    else if (pause) basculerGarage(true);
+    else if (gp) dire(`Garage le plus proche : ${gp.garage.nom} (${Math.round(gp.dist)} m)`, 2.0);
+    return;
+  }
+  if (a === "carte" && !pause && !garageOuvert && !livraisonsOuvertes) { basculerGrandeCarte(); return; }
+  if (pause || carteOuverte || garageOuvert || livraisonsOuvertes) return;
+  if (a === "monter") v.changerRapport(1);
+  else if (a === "descendre") v.changerRapport(-1);
+  else if (a === "vehicule") changerVehicule(v === moto ? voiture : moto);
+  else if (a === "camera") dire(`Vue ${camera.suivante(v.genre)}`);
+  else if (a === "repartir") {
+    if (v.panneSeche) v.remplir(v.capaciteReservoir * 0.5);
+    reparerVehicule(v, true);
+    placer(projeter(v.x, v.z)?.index ?? 0);
+    enTour = false;
+    dire("Véhicule replacé et réparé", 1.4);
+  }
+  else if (a === "pluie") { pluie(!mouille); dire(mouille ? "Route mouillée" : "Route sèche"); }
+  else if (a === "style") { const l = Object.keys(STYLES) as Qualite[]; changerStyle(l[(l.indexOf(style) + 1) % l.length]); dire(STYLES[style]); }
+  else if (a === "son") { son.muet = !son.muet; dire(son.muet ? "Son coupé" : "Son rétabli"); }
+  else if (a === "mesures") $("mesures").hidden = !$("mesures").hidden;
+}
+
+const mmss = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
+function chronometrer(dt: number) {
+  if (!carteActive.estPiste) { enTour = false; return; }
+  const p = projeter(v.x, v.z);
+  if (enTour) chrono += dt;
+  if (!p) return;
+  let d = p.s - sPrec; if (d < -LONGUEUR / 2) d += LONGUEUR; else if (d > LONGUEUR / 2) d -= LONGUEUR;
+  const ligne = PISTE[8].s, passe = d > 0 && ((sPrec < ligne && p.s >= ligne) || (sPrec > p.s && p.s >= ligne));
+  parcouru += d; sPrec = p.s;
+  if (passe) {
+    if (enTour && parcouru > LONGUEUR * 0.9) {
+      const neuf = !meilleur || chrono < meilleur;
+      if (neuf) { meilleur = chrono; garageStore.ajouterCredits(500); }
+      dire(`Tour en ${mmss(chrono)}${neuf ? ", meilleur tour (+500 €)" : ""}`, 3);
+    }
+    enTour = true; chrono = 0; parcouru = 0;
+  }
+}
+
+const FUMEE = new THREE.Color(0xd9dde2);
+const FUMEE_NOIRE = new THREE.Color(0x282b33);
+const TERRE = new THREE.Color(0xa58a5c);
+const EAU = new THREE.Color(0xbccad8);
+const ETINCELLE = new THREE.Color(0xffc04a);
+
+function effetsRoues(dt: number) {
+  const s = Math.sin(v.cap), c = Math.cos(v.cap), h = Math.random;
+  v.contacts().forEach((k) => {
+    const glisse = k.usage > 1 && !(v.chute && v.genre === "moto");
+    const herbe = k.sol.roulement > 0.05;
+    const y = k.sol.hauteur + 0.1;
+    const vers: [number, number, number] = [s * v.u * 0.2 + h() - 0.5, 0.6 + h(), -c * v.u * 0.2 + h() - 0.5];
+    if (v.burn && k.arriere && glisse) {
+      for (let n = 0; n < 4; n++) {
+        effets.souffler(k.x + (h() - 0.5) * 0.3, y, k.z + (h() - 0.5) * 0.3, [-s * h() * 2.4 + (h() - 0.5) * 1.6, 0.5 + h() * 1.3, c * h() * 2.4 + (h() - 0.5) * 1.6], mouille ? EAU : FUMEE);
+      }
+    }
+    if (glisse && !herbe) {
+      effets.trace(k.x, k.sol.hauteur, k.z, v.cap, k.id);
+      if (h() < 0.5) effets.souffler(k.x, y, k.z, vers, mouille ? EAU : FUMEE);
+    } else if (herbe && v.vitesse > 4 && h() < 0.4) {
+      effets.souffler(k.x, y, k.z, vers, TERRE);
+    } else if (mouille && v.vitesse > 9 && k.arriere && h() < 0.6) {
+      effets.souffler(k.x, y, k.z, vers, EAU);
+    }
+  });
+  if (v.frottement > 0 && v.vitesse > 4) {
+    const q = 0.25 * Math.sign(v.roulis), x = v.x + c * q, z = v.z + s * q;
+    effets.souffler(x, carteActive.hauteurSol(x, z) + 0.05, z, [h() - 0.5, 0.6, h() - 0.5], ETINCELLE);
+  }
+  // Fumée de capot si l'avant est fortement endommagé
+  if (v === voiture && degatsVoiture.avant > 0.35 && h() < (degatsVoiture.moteurCasse ? 0.92 : 0.45)) {
+    const fx = v.x + s * 1.45 + (h() - 0.5) * 0.5;
+    const fz = v.z - c * 1.45 + (h() - 0.5) * 0.5;
+    effets.souffler(fx, v.y + 0.42, fz, [(h() - 0.5) * 0.7, 1.4 + h() * 1.3, (h() - 0.5) * 0.7], degatsVoiture.moteurCasse ? FUMEE_NOIRE : FUMEE);
+  }
+  effets.avancer(dt);
+  debris.avancer(dt, carteActive.hauteurSol);
+}
+
+let dernier = performance.now(), ips = 60, msPhys = 0;
+const pos = new THREE.Vector3(), vit = new THREE.Vector3();
+let telemetrie = 0;
+
+function avancer(dt: number) {
+  const cmd = entrees.lire(dt, v === voiture);
+  entrees.appuis().forEach(agir);
+  if (pause || carteOuverte || garageOuvert || livraisonsOuvertes) return;
+  entrees.mobile.synchroniserUi(pause, aides.boiteAuto);
+
+  // Bref ralenti sur choc violent
+  const echelleTemps = performance.now() < ralentiFin ? 0.35 : 1;
+  const dte = dt * echelleTemps;
+  temps += dte;
+  reste += dte;
+
+  const t0 = performance.now();
+  const avaitChute = attenteRepart > 0;
+  let fort = 0;
+  const hSol = carteActive.hauteurSol;
+  while (reste >= PAS) {
+    v.pas(cmd, carteActive.lireSol); reste -= PAS;
+    const pasChoc = v.vitesse > 50 ? 1 : v.vitesse > 25 ? 2 : 5;
+    if (++choc >= pasChoc) {
+      choc = 0;
+      traficActif.pas(pasChoc * PAS, v, (ua, ub, c, vn) => {
+        const y = hSol(c.px, c.pz) + 0.45;
+        const forceU = borne(Math.pow(Math.max(0, vn - 2.6) / 15.5, 1.6) * 1.25, 0.04, 2.0);
+        const abimer = (u: typeof ua, nSign: number) => {
+          const idx = traficActif.usagers.indexOf(u);
+          const mU = usagers[idx];
+          if (!mU) return;
+          const su = Math.sin(u.cap), cu = Math.cos(u.cap);
+          const udx = c.px - u.x, udz = c.pz - u.z;
+          const uxLoc = udx * cu + udz * su;
+          const uzLoc = -(udx * su - udz * cu);
+          const unx = (c.nx * cu + c.nz * su) * nSign;
+          const unz = (-(c.nx * su - c.nz * cu)) * nSign;
+          if (vn >= 32) mU.pulveriser(uxLoc, uzLoc, unx, unz, vn);
+          else mU.deformer(uxLoc, uzLoc, unx, unz, forceU);
+        };
+        abimer(ua, 1);
+        abimer(ub, -1);
+        if (vn > 3.0) {
+          const nb = Math.min(18, Math.ceil(vn * 0.9));
+          for (let n = 0; n < nb; n++) {
+            effets.souffler(c.px, y, c.pz, [(Math.random() - 0.5) * 8, 1.6 + Math.random() * 4, (Math.random() - 0.5) * 8], ETINCELLE);
+          }
+        }
+        if (vn >= 32) {
+          debris.pulveriser(c.px, y, c.pz, (ua.vx + ub.vx) * 0.5, (ua.vz + ub.vz) * 0.5, vn, 0x8d96a3, true);
+        } else if (vn > 4.5) {
+          debris.projeter(c.px, y, c.pz, (ua.vx + ub.vx) * 0.5, (ua.vz + ub.vz) * 0.5, vn, 0x8d96a3, true);
+        }
+        const dist = Math.hypot(c.px - v.x, c.pz - v.z);
+        if (dist < 80) son.choc(vn * Math.max(0, 1 - dist / 80));
+      });
+      const vn = chocs(v, traficActif, carteActive.autour, (info) => {
+        const y = hSol(info.px, info.pz) + 0.45;
+        if (info.vn > 3.0) {
+          const nb = Math.min(26, Math.ceil(info.vn * 1.1));
+          for (let n = 0; n < nb; n++) {
+            effets.souffler(info.px, y, info.pz, [(Math.random() - 0.5) * 9, 1.8 + Math.random() * 4.2, (Math.random() - 0.5) * 9], ETINCELLE);
+          }
+        }
+        // Conversion du point et de la normale dans le repère local véhicule (x droite, z arrière)
+        const s = Math.sin(v.cap), c = Math.cos(v.cap);
+        const dx = info.px - v.x, dz = info.pz - v.z;
+        const xLoc = dx * c + dz * s;
+        const zLoc = -(dx * s - dz * c);
+        const nxLoc = info.nx * c + info.nz * s;
+        const nzLoc = -(info.nx * s - info.nz * c);
+        const estMoto = v === moto;
+        const coulV = v === moto ? moto.fiche.visuel.couleur : voiture.fiche.visuel.couleur;
+        const res = appliquerImpactDegats(degatsActifs(), xLoc, zLoc, info.vn, estMoto);
+        const alertesColis = livraisons.subirChocCargaison(info.vn);
+        if (alertesColis.length > 0) dire(alertesColis[0], 2.0);
+        const vxM = v.u * s + v.v * c, vzM = -v.u * c + v.v * s;
+        const forceDef = borne(Math.pow(Math.max(0, info.vn - 2.6) / 15.5, 1.6) * 1.35, 0.04, 2.2);
+
+        if (info.vn > 5.0) {
+          camera.secouer(borne(info.vn / 9, 0.15, 1.8));
+          if (!res.pulverise) debris.projeter(info.px, y, info.pz, vxM, vzM, info.vn, coulV, !estMoto);
+        }
+
+        if (res.pulverise) {
+          if (!estMoto) {
+            modeleVoiture.pulveriser(xLoc, zLoc, nxLoc, nzLoc, info.vn);
+            for (const rIdx of res.rouesPerdues) modeleVoiture.detacherRoue(rIdx);
+          } else {
+            modeleMoto.appliquerDegats(1);
+          }
+          debris.pulveriser(info.px, y, info.pz, vxM, vzM, info.vn, coulV, !estMoto);
+          for (let n = 0; n < 24; n++) {
+            effets.souffler(info.px, y + 0.4, info.pz, [(Math.random() - 0.5) * 8, 2.5 + Math.random() * 5, (Math.random() - 0.5) * 8], FUMEE_NOIRE);
+          }
+          camera.secouer(1.8);
+          ralentiFin = performance.now() + 650;
+          dire(`Véhicule détruit (${Math.round(info.vn * 3.6)} km/h)`, 3.2);
+        } else if (!estMoto && res.delta > 0) {
+          modeleVoiture.deformer(xLoc, zLoc, nxLoc, nzLoc, forceDef);
+          if (res.aileronArrache) {
+            modeleVoiture.casserAileron();
+            debris.projeterAileron(v.x, v.y, v.z, vxM, vzM, coulV);
+          }
+          if (res.rouePerdue >= 0) {
+            modeleVoiture.detacherRoue(res.rouePerdue);
+            debris.projeterRoue(info.px, y, info.pz, vxM, vzM);
+          }
+          if (res.moteurCasse) dire("Moteur HS ! Station ou Repartir", 3.2);
+          else if (res.pareChocsAvArrache || res.pareChocsArArrache) dire("Pare-chocs arraché !", 1.8);
+          else if (info.vn > 15) dire(`Gros impact ! (${Math.round(info.vn * 3.6)} km/h)`, 2.0);
+          if (info.vn > 15) ralentiFin = performance.now() + 350;
+        } else if (estMoto && res.delta > 0) {
+          modeleMoto.appliquerDegats(degatsMoto.total);
+          if (info.vn > 15) ralentiFin = performance.now() + 350;
+        }
+
+        if (info.usager && info.vn > 3.0) {
+          const idxU = traficActif.usagers.indexOf(info.usager);
+          const mU = usagers[idxU];
+          if (mU) {
+            const su = Math.sin(info.usager.cap), cu = Math.cos(info.usager.cap);
+            const udx = info.px - info.usager.x, udz = info.pz - info.usager.z;
+            const uxLoc = udx * cu + udz * su;
+            const uzLoc = -(udx * su - udz * cu);
+            const unx = -info.nx * cu - info.nz * su;
+            const unz = -(-info.nx * su + info.nz * cu);
+            if (info.vn >= 32) {
+              mU.pulveriser(uxLoc, uzLoc, unx, unz, info.vn);
+              debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
+            } else {
+              mU.deformer(uxLoc, uzLoc, unx, unz, forceDef * 0.9);
+            }
+          }
+        }
+      });
+      if (vn > fort) fort = vn;
+    }
+  }
+  msPhys += (performance.now() - t0 - msPhys) * 0.05;
+  if (fort > 0.8) { son.choc(fort); entrees.vibrer(borne(fort / 12, 0.2, 1), 1, temps); }
+
+  // Chute moto ou tonneau voiture
+  if (v.chute) {
+    if (!avaitChute) { dire(`${v.genre === "moto" ? "Chute" : "Tonneau"} : ${v.raisonChute}`, 2.6); enTour = false; }
+    attenteRepart += dt;
+    if (attenteRepart > 3.2) { reparerVehicule(v, true); placer(projeter(v.x, v.z)?.index ?? 0); }
+  }
+
+  // Sortie dans la mer
+  if (carteActive.estDansEau?.(v.x, v.z) && v.y < 0.2) {
+    dire("Plouf ! Retour sur la route", 2.2);
+    reparerVehicule(v, true);
+    placer(0);
+  }
+
+  // Carburant / Batterie et réparation automatique aux stations
+  if (v.panneSeche && !messagePanne) {
+    messagePanne = true;
+    dire(v.electrique ? "Batterie vide ! Rejoignez une borne ou appuyez sur Repartir" : "Panne sèche ! Rejoignez une station ou appuyez sur Repartir", 3.5);
+  }
+  const rav = ravitailler(v, carteActive.stations, dt);
+  if (rav.enCours) {
+    if (!enRavitaillement) {
+      enRavitaillement = true; litresPlein = 0; coutPlein = 0;
+      if (degatsActifs().total > 0.05) {
+        const cRep = coutReparation(degatsActifs().total, v === moto ? "moto" : "voiture");
+        if (cRep > 0 && garageStore.credits > 0) garageStore.depenser(Math.min(garageStore.credits, cRep));
+        reparerVehicule(v, false);
+      }
+    }
+    litresPlein += rav.litresAjoutes;
+    coutPlein += rav.coutAjoute;
+    messagePanne = false;
+    son.pompe(true);
+    if (rav.pleinFait) {
+      if (coutPlein > 0 && garageStore.credits > 0) garageStore.depenser(Math.min(garageStore.credits, Math.round(coutPlein)));
+      const unite = v.electrique ? "kWh" : "L";
+      const label = v.electrique ? "Recharge terminée" : "Plein terminé";
+      dire(`${label} (${litresPlein.toFixed(1).replace(".", ",")} ${unite} — ${coutPlein.toFixed(2).replace(".", ",")} €)`, 3);
+      enRavitaillement = false;
+      son.pompe(false);
+    }
+  } else {
+    if (enRavitaillement) {
+      const unite = v.electrique ? "kWh" : "L";
+      if (litresPlein > 0.2) dire(`+${litresPlein.toFixed(1).replace(".", ",")} ${unite} (${coutPlein.toFixed(2).replace(".", ",")} €)`, 2.2);
+      enRavitaillement = false;
+    }
+    son.pompe(false);
+  }
+
+  // Détection de la baie de garage pour bouton tactile
+  const gpProche = garageProche(v.x, v.z, carteActive.garages);
+  $("btn-garage").hidden = !(gpProche && gpProche.dist <= RAYON_GARAGE && !pause && !carteOuverte && !garageOuvert && !livraisonsOuvertes);
+
+  // Mise à jour des missions de livraison (prise auto & livraison auto à basse vitesse)
+  v.masseCargaison = livraisons.masseTotaleEnCours();
+  const evsLiv = livraisons.mettreAJour(v.x, v.z, v.vitesse, dte);
+  for (const ev of evsLiv) {
+    if (ev.type === "prise") {
+      dire(`Colis chargé (${ev.mission.poidsKg} kg) → ${ev.mission.arrivee.nom}`, 2.8);
+      v.masseCargaison = livraisons.masseTotaleEnCours();
+    } else {
+      garageStore.ajouterCredits(ev.gain);
+      const bonusTxt = ev.bonusRapide > 0 ? ` (dont rapide +${ev.bonusRapide} €)` : "";
+      dire(`Livré : +${ev.gain.toLocaleString("fr-FR")} €${bonusTxt}`, 3.4);
+      v.masseCargaison = livraisons.masseTotaleEnCours();
+    }
+  }
+
+  // Primes bonus de figures (les livraisons restent la source principale de revenus)
+  const figure = figures.suivre(v, dt);
+  if (figure) {
+    const prime = /wheeling|stoppie/i.test(figure) ? 90 : /dérape|glisse|drift/i.test(figure) ? 70 : /burn/i.test(figure) ? 40 : 50;
+    garageStore.ajouterCredits(prime);
+    dire(`${figure} (+${prime} €)`, 2.0);
+  }
+  chronometrer(dt);
+  noterTrace();
+  if ((timerMemo += dt) >= 3) { timerMemo = 0; sauverPositionCourante(); }
+  effetsRoues(dte);
+  const pire = Math.max(v.effortAv.usage, v.effortAr.usage);
+  entrees.vibrer(borne((pire - 0.9) * 0.6, 0, 0.9) + v.absActif * 0.5, borne(v.tcActif * 0.5 + (v.vitesse > 3 && v.contacts().some((k) => k.sol.roulement > 0.05) ? 0.35 : 0), 0, 1), temps);
+}
+
+function image(t: number) {
+  const brut = (t - dernier) / 1000; dernier = t; ips += (1 / Math.max(brut, 1e-3) - ips) * 0.05;
+  const dt = Math.min(brut, 0.05), cmd = entrees.commandes;
+  avancer(dt);
+  const modele = v === moto ? modeleMoto : modeleVoiture;
+  const freine = Math.max(cmd.freinAvant, cmd.freinArriere) > 0.05;
+  modeleMoto.racine.visible = v === moto;
+  modeleVoiture.racine.visible = v === voiture;
+  if (v === moto) modeleMoto.suivre(moto, freine, camera.interieure);
+  else modeleVoiture.suivre(voiture, freine && voiture.rapport >= 0, camera.interieure);
+  ombreMoto.mesh.visible = v === moto;
+  ombreVoiture.mesh.visible = v === voiture;
+  const solYOmbre = carteActive.hauteurSol(v.x, v.z);
+  const degagOmbre = Math.max(0, (v.y - v.fiche.cgHauteur) - solYOmbre);
+  if (v === moto) ombreMoto.suivre(v.x, v.z, v.cap, solYOmbre, degagOmbre, v.penteLong, v.devers, v.roulis, mouille);
+  else ombreVoiture.suivre(v.x, v.z, v.cap, solYOmbre, degagOmbre, v.penteLong, v.devers, 0, mouille);
+  modele.racine.updateMatrixWorld(true);
+  camera.suivre(v, modele.repereCaisse, dt, carteActive.hauteurSol);
+  montrerCirculation();
+  pos.set(v.x, v.y, v.z);
+  vit.set(Math.sin(v.cap) * v.u, 0, -Math.cos(v.cap) * v.u);
+  monde.suivre(pos, camera.cam.position, vit, temps);
+  balises.suivre(livraisons.actives, carteActive.hauteurSol, temps);
+  rendu.dessiner(monde.scene, camera.cam, mouille);
+  hud.dessiner(
+    v, cmd.gaz, Math.max(cmd.freinAvant, cmd.freinArriere),
+    carteActive.estPiste ? (enTour ? `Tour ${mmss(chrono)}${meilleur ? `   Meilleur ${mmss(meilleur)}` : ""}` : meilleur ? `Meilleur ${mmss(meilleur)}` : "") : carteActive.nom,
+    camera.interieure,
+    {
+      carte: carteActive,
+      usagers: traficActif.usagers,
+      tactileActif: entrees.mobile.actif,
+      enRavitaillement,
+      credits: garageStore.credits,
+      degats: degatsActifs(),
+      livraisons: livraisons.actives,
+      capacite: capaciteActuelle(),
+      slotsUtilises: livraisons.emplacementsUtilises(),
+      poidsActuel: livraisons.poidsReserveTotal(),
+    },
+  );
+  let voisin = 0, klaxon = 0;
+  for (const o of traficActif.usagers) {
+    const d = Math.hypot(o.x - v.x, o.z - v.z), p = Math.max(0, 1 - d / 45);
+    voisin = Math.max(voisin, p * p * (0.08 + o.vit * 0.02));
+    if (o.klaxon > 0) klaxon = Math.max(klaxon, p);
+  }
+  son.suivre(v, v.rapport < 0 ? cmd.freinAvant : cmd.gaz, pause || carteOuverte || garageOuvert || livraisonsOuvertes, voisin, klaxon);
+  if (finMessage && t > finMessage) { $("message").classList.remove("vu"); finMessage = 0; }
+  if ((telemetrie += dt) > 0.1) {
+    telemetrie = 0;
+    $("manette").textContent = entrees.manette
+      ? `Manette reconnue : ${entrees.manette}${entrees.manetteStandard ? "" : ". Ce navigateur ne connaît pas ses boutons : utilisez Chrome si les gâchettes ne répondent pas."}`
+      : "Aucune manette. Branchez-la puis appuyez sur un de ses boutons.";
+    if (!$("mesures").hidden) $("mesures").textContent = [
+      `Images/s          ${ips.toFixed(0)}   (${rendu.largeur} × ${rendu.hauteur})`,
+      `Physique          ${msPhys.toFixed(2)} ms par image`,
+      `Objets, triangles ${rendu.gl.info.render.calls}, ${(rendu.gl.info.render.triangles / 1000).toFixed(0)} k`,
+      `Zone              ${carteActive.zoneEn(v.x, v.z)}`,
+      `Altitude          ${(carteActive.altitudeBase + v.y).toFixed(0)} m`,
+      `Dégâts            ${Math.round(degatsActifs().total * 100)} %${degatsVoiture.moteurCasse && v === voiture ? " (MOTEUR HS)" : ""}`,
+      `Carburant         ${v.carburant.toFixed(1)} / ${v.capaciteReservoir} ${v.electrique ? "kWh" : "L"} (${v.consoInst.toFixed(1)} ${v.electrique ? "kWh/100" : "L/100"})`,
+      `Régime            ${v.tours.toFixed(0)} tr/min`,
+      `Angle             ${(v.roulis * 57.3).toFixed(1)}°   tangage ${(v.tangage * 57.3).toFixed(1)}°`,
+      v === moto ? `Guidon            ${(moto.guidon * 57.3).toFixed(2)}°   couple ${moto.coupleGuidon.toFixed(0)} N.m` : `Roues avant       ${(voiture.braquage * 57.3).toFixed(1)}°   glissade ${(voiture.glissade * 57.3).toFixed(1)}°`,
+      `Charge av / ar    ${v.chargeAv.toFixed(0)} / ${v.chargeAr.toFixed(0)} N`,
+      `Glissement av/ar  ${(v.effortAv.usage * 100).toFixed(0)} / ${(v.effortAr.usage * 100).toFixed(0)} %`,
+      `Accélération      ${(v.accelLong / 9.81).toFixed(2)} g long, ${(v.accelLat / 9.81).toFixed(2)} g lat`,
+      `Pneus av / ar     ${v.tempAv.toFixed(0)} / ${v.tempAr.toFixed(0)} °C`,
+      `Pente, dévers     ${(v.penteLong * 57.3).toFixed(1)}°, ${(v.devers * 57.3).toFixed(1)}°`,
+    ].join("\n");
+  }
+}
+
+// Démarrage
+const mondeInitial = memoire.dernier();
+if (mondeInitial) chargerMondeMemo(mondeInitial, true);
+else activerMonde(MONDES_PRETS[0].graine, MONDES_PRETS[0].id, MONDES_PRETS[0].nom);
+rendu.gl.setAnimationLoop(image);
+if (import.meta.env.DEV) Object.assign(window, {
+  jeu: {
+    get moto() { return moto; },
+    get voiture() { return voiture; },
+    get trafic() { return traficActif; },
+    get carte() { return carteActive; },
+    aides, changerVehicule, selectionnerMoto, selectionnerVoiture, MOTOS, VOITURES,
+    reglerCirculation, activerMonde, chargerMondeMemo, activerPiste, basculerGrandeCarte, basculerLivraisons, basculerGarage, memoire, livraisons, garageStore,
+    get v() { return v; },
+    camera, entrees, monde, rendu, placer, mettrePause, pluie, changerStyle, PISTE, projeter,
+    lireSol: (x: number, z: number) => carteActive.lireSol(x, z),
+    etat: () => ({ ips, msPhys, chrono, meilleur, pause, degats: degatsActifs() }),
+  },
+});

@@ -1,0 +1,435 @@
+/**
+ * Gestion des garages : pièces performance, personnalisation visuelle,
+ * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
+ */
+import type { StockageSimple } from "./carte/memoire.ts";
+import type { Obstacle } from "./chocs.ts";
+import type { FicheMoto } from "./motos.ts";
+import type { FicheVoiture } from "./voitures.ts";
+
+export interface Garage {
+  id: string;
+  nom: string;
+  x: number;
+  z: number;
+  /** Cap (rad) de la baie : avant = (sin cap, -cos cap), droite = (cos cap, sin cap). */
+  cap: number;
+  specialite?: string;
+}
+
+export const RAYON_GARAGE = 6.5;
+
+export function garageProche(
+  x: number,
+  z: number,
+  garages: readonly Garage[],
+): { garage: Garage; dist: number; angle: number } | null {
+  if (!garages.length) return null;
+  let best = garages[0];
+  let bestD = Infinity;
+  for (const g of garages) {
+    const d = Math.hypot(g.x - x, g.z - z);
+    if (d < bestD) { bestD = d; best = g; }
+  }
+  return { garage: best, dist: bestD, angle: Math.atan2(best.x - x, -(best.z - z)) };
+}
+
+/**
+ * Obstacles solides du garage : atelier fermé à droite de la baie (la = +4.2),
+ * deux piliers d'auvent à gauche (la = -3.4) laissant une baie libre de ~5 m centrée sur (g.x, g.z).
+ */
+export function obstaclesGarage(g: Garage): Obstacle[] {
+  const sin = Math.sin(g.cap), cos = Math.cos(g.cap);
+  const vers = (lo: number, la: number) => ({ x: g.x + sin * lo + cos * la, z: g.z - cos * lo + sin * la });
+  const bloc = vers(0, 5.2);
+  const pAv = vers(4.8, -3.4);
+  const pAr = vers(-4.8, -3.4);
+  return [
+    { forme: "boite", x: bloc.x, z: bloc.z, cap: g.cap, dl: 1.9, dL: 5.2, nom: "l'atelier du garage" },
+    { forme: "boite", x: pAv.x, z: pAv.z, cap: g.cap, dl: 0.3, dL: 0.3, nom: "le pilier du garage" },
+    { forme: "boite", x: pAr.x, z: pAr.z, cap: g.cap, dl: 0.3, dL: 0.3, nom: "le pilier du garage" },
+  ];
+}
+
+export type CategoriePiece = "moteur" | "turbo" | "poids" | "pneus" | "freins" | "chassis" | "emport";
+export type GenreVehicule = "moto" | "voiture";
+
+export const NOMS_NIVEAUX = ["Origine", "Sport", "Compétition", "Course"] as const;
+
+export interface SpecCategorie {
+  id: CategoriePiece;
+  nom: string;
+  description: string;
+  prix: readonly [number, number, number, number];
+}
+
+export const CATEGORIES_PIECES: readonly SpecCategorie[] = [
+  { id: "moteur", nom: "Moteur / Carto", description: "Couple, puissance & rupteur", prix: [0, 1200, 3200, 7500] },
+  { id: "turbo", nom: "Turbo / Admission", description: "Suralimentation & réponse", prix: [0, 1500, 3800, 8500] },
+  { id: "poids", nom: "Allègement", description: "Carbone, titane & inerties", prix: [0, 900, 2400, 5500] },
+  { id: "pneus", nom: "Pneus", description: "Grip latéral & motricité", prix: [0, 750, 1900, 4200] },
+  { id: "freins", nom: "Freins", description: "Étriers & disques céramique", prix: [0, 700, 1800, 4000] },
+  { id: "chassis", nom: "Châssis & Aéro", description: "Suspensions, appui & angle", prix: [0, 850, 2200, 4800] },
+  { id: "emport", nom: "Emport / Bagagerie", description: "Sacoches, coffre+, galerie (taille & poids)", prix: [0, 550, 1500, 3400] },
+];
+
+export const FACTEUR_PRIX_MOTO = 0.70;
+export const PRIX_PEINTURE = 450;
+export const PRIX_JANTES = 300;
+export const PRIX_ACCENT = 200;
+export const PRIX_AILERON = 600;
+
+export function coutReparation(degatsTotal: number, genre: GenreVehicule): number {
+  if (degatsTotal < 0.05) return 0;
+  const max = genre === "moto" ? 450 : 750;
+  return Math.round((Math.max(0, Math.min(1, degatsTotal)) * max) / 10) * 10;
+}
+
+export const COULEURS_PEINTURE: readonly { nom: string; hex: number }[] = [
+  { nom: "Rouge Corsa", hex: 0xc92a2a },
+  { nom: "Bleu Alpine", hex: 0x1d5bbf },
+  { nom: "Vert Anglais", hex: 0x1f5c3e },
+  { nom: "Jaune Soleil", hex: 0xe6b422 },
+  { nom: "Orange Papaye", hex: 0xf26419 },
+  { nom: "Blanc Glacier", hex: 0xf0f4f8 },
+  { nom: "Noir Obsidienne", hex: 0x1c2028 },
+  { nom: "Gris Nardo", hex: 0x7b838e },
+  { nom: "Violet Nuit", hex: 0x583a8a },
+  { nom: "Turquoise", hex: 0x1a9fa6 },
+  { nom: "Bordeaux", hex: 0x6e1f2f },
+  { nom: "Or Champagne", hex: 0xb89c68 },
+];
+
+export const COULEURS_JANTES: readonly { nom: string; hex: number }[] = [
+  { nom: "Alu clair", hex: 0xc8ced6 },
+  { nom: "Anthracite", hex: 0x3b414c },
+  { nom: "Noir mat", hex: 0x1c1f26 },
+  { nom: "Or racing", hex: 0xd9a12b },
+  { nom: "Bronze", hex: 0x8f6b44 },
+  { nom: "Rouge", hex: 0xc9322c },
+];
+
+export const COULEURS_ACCENT: readonly { nom: string; hex: number }[] = [
+  { nom: "Blanc", hex: 0xf4efe2 },
+  { nom: "Noir", hex: 0x1c2028 },
+  { nom: "Or", hex: 0xf2b53c },
+  { nom: "Rouge", hex: 0xd8372f },
+  { nom: "Cyan", hex: 0x3ec4c4 },
+  { nom: "Bleu", hex: 0x2b6cb0 },
+];
+
+export interface PreparationVehicule {
+  pieces: Record<CategoriePiece, number>;
+  /** Niveau max acheté (0..3) par catégorie : redescendre et remonter reste gratuit. */
+  debloque: Record<CategoriePiece, number>;
+  couleur?: number | null; // null/undefined = origine
+  jantes?: number | null;
+  accent?: number | "aucun" | null; // "aucun" retire les bandes (voiture)
+  aileron?: boolean | null;
+  couleursAchetees: number[];
+  jantesAchetees: number[];
+  accentsAchetes: number[];
+  aileronAchete: boolean;
+}
+
+export function creerPreparationVide(): PreparationVehicule {
+  return {
+    pieces: { moteur: 0, turbo: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 },
+    debloque: { moteur: 0, turbo: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 },
+    couleur: null,
+    jantes: null,
+    accent: null,
+    aileron: null,
+    couleursAchetees: [],
+    jantesAchetees: [],
+    accentsAchetes: [],
+    aileronAchete: false,
+  };
+}
+
+const FAC_MOTEUR = [1, 1.08, 1.17, 1.28] as const;
+const FAC_MOTEUR_ELEC = [1, 1.10, 1.20, 1.32] as const;
+const ADD_RUPTEUR = [0, 300, 600, 1000] as const;
+const ADD_BOOST = [0, 0.25, 0.55, 0.90] as const;
+const FAC_ADMISSION = [1, 1.05, 1.11, 1.18] as const;
+const FAC_INERTIE_MOT = [1, 0.92, 0.85, 0.78] as const;
+const FAC_POIDS = [1, 0.94, 0.88, 0.82] as const;
+const FAC_MU = [1, 1.05, 1.11, 1.17] as const;
+const FAC_DERIVE = [1, 1.04, 1.08, 1.12] as const;
+const FAC_FREINS = [1, 1.10, 1.22, 1.35] as const;
+const FAC_CHASSIS = [1, 1.10, 1.22, 1.35] as const;
+const ADD_APPUI_MOTO = [0, 0.05, 0.12, 0.22] as const;
+const ADD_APPUI_VOITURE = [0, 0.25, 0.60, 1.05] as const;
+const ADD_ANGLE_MOTO = [0, 0.03, 0.05, 0.07] as const;
+
+const niv = (n: number | undefined) => Math.max(0, Math.min(3, Math.floor(n ?? 0)));
+
+/** Applique une préparation à une fiche moto SANS muter l'objet d'origine. */
+export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehicule): FicheMoto {
+  if (!prep) return base;
+  const p = prep.pieces;
+  const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids);
+  const nPne = niv(p.pneus), nFre = niv(p.freins), nCha = niv(p.chassis);
+
+  const mulCouple = (base.electrique ? FAC_MOTEUR_ELEC[nMot] : FAC_MOTEUR[nMot]) * FAC_ADMISSION[nTur];
+  const dRupt = base.electrique ? 0 : ADD_RUPTEUR[nMot];
+  const scaleRpm = base.rupteur > 0 ? (base.rupteur + dRupt) / base.rupteur : 1;
+  const couple = base.couple.map(([rpm, nm]) => [Math.round(rpm * scaleRpm), Math.round(nm * mulCouple * 10) / 10] as const);
+
+  const fm = FAC_POIDS[nPoi];
+  const fCh = FAC_CHASSIS[nCha];
+  const fFr = FAC_FREINS[nFre];
+  const fMu = FAC_MU[nPne];
+  const fDer = FAC_DERIVE[nPne];
+
+  return {
+    ...base,
+    visuel: {
+      ...base.visuel,
+      couleur: typeof prep.couleur === "number" ? prep.couleur : base.visuel.couleur,
+      jantes: typeof prep.jantes === "number" ? prep.jantes : base.visuel.jantes,
+      accent: typeof prep.accent === "number" ? prep.accent : base.visuel.accent,
+    },
+    masse: Math.round(base.masse * fm),
+    inertieRoulis: base.inertieRoulis * fm,
+    inertieTangage: base.inertieTangage * fm,
+    inertieLacet: base.inertieLacet * fm,
+    inertieMoteur: base.inertieMoteur * FAC_INERTIE_MOT[nTur],
+    rupteur: base.rupteur + dRupt,
+    couple,
+    coupleEmbrayage: base.coupleEmbrayage * Math.max(1, mulCouple * 1.05),
+    freinAvant: base.freinAvant * fFr,
+    freinArriere: base.freinArriere * fFr,
+    raideurAvant: base.raideurAvant * fCh,
+    raideurArriere: base.raideurArriere * fCh,
+    amortAvant: base.amortAvant * Math.sqrt(fCh),
+    amortArriere: base.amortArriere * Math.sqrt(fCh),
+    appuiAero: (base.appuiAero ?? 0) + ADD_APPUI_MOTO[nCha],
+    angleMax: Math.min(1.06, base.angleMax + ADD_ANGLE_MOTO[nCha]),
+    pneuAvant: { ...base.pneuAvant, mu: base.pneuAvant.mu * fMu, derive: base.pneuAvant.derive * fDer, glissement: base.pneuAvant.glissement * fDer },
+    pneuArriere: { ...base.pneuArriere, mu: base.pneuArriere.mu * fMu, derive: base.pneuArriere.derive * fDer, glissement: base.pneuArriere.glissement * fDer },
+  };
+}
+
+/** Applique une préparation à une fiche voiture SANS muter l'objet d'origine. */
+export function appliquerPreparationVoiture(base: FicheVoiture, prep?: PreparationVehicule): FicheVoiture {
+  if (!prep) return base;
+  const p = prep.pieces;
+  const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids);
+  const nPne = niv(p.pneus), nFre = niv(p.freins), nCha = niv(p.chassis);
+
+  const mulCouple = base.electrique ? FAC_MOTEUR_ELEC[nMot] * FAC_ADMISSION[nTur] : FAC_MOTEUR[nMot];
+  const dRupt = base.electrique ? 0 : ADD_RUPTEUR[nMot];
+  const scaleRpm = base.rupteur > 0 ? (base.rupteur + dRupt) / base.rupteur : 1;
+  const couple = base.couple.map(([rpm, nm]) => [Math.round(rpm * scaleRpm), Math.round(nm * mulCouple * 10) / 10] as const);
+
+  let turbo = base.turbo ? { ...base.turbo } : undefined;
+  if (!base.electrique && nTur > 0) {
+    if (turbo) {
+      turbo = {
+        boost: Math.min(2.2, turbo.boost + ADD_BOOST[nTur]),
+        tempsReponse: Math.max(0.16, turbo.tempsReponse * (1 - 0.14 * nTur)),
+        seuilRpm: Math.max(1800, turbo.seuilRpm - 150 * nTur),
+      };
+    } else {
+      turbo = {
+        boost: ADD_BOOST[nTur],
+        tempsReponse: 0.44 - 0.08 * nTur,
+        seuilRpm: 2800 - 200 * nTur,
+      };
+    }
+  }
+
+  const fm = FAC_POIDS[nPoi];
+  const fCh = FAC_CHASSIS[nCha];
+  const fFr = FAC_FREINS[nFre];
+  const fMu = FAC_MU[nPne];
+  const fDer = FAC_DERIVE[nPne];
+  const mulEmbr = Math.max(1, mulCouple * (turbo ? 1 + turbo.boost * 0.28 : 1));
+
+  return {
+    ...base,
+    turbo,
+    visuel: {
+      ...base.visuel,
+      couleur: typeof prep.couleur === "number" ? prep.couleur : base.visuel.couleur,
+      jantes: typeof prep.jantes === "number" ? prep.jantes : base.visuel.jantes,
+      bandes: prep.accent === "aucun" ? undefined : typeof prep.accent === "number" ? prep.accent : base.visuel.bandes,
+      aileron: typeof prep.aileron === "boolean" ? prep.aileron : base.visuel.aileron,
+    },
+    masse: Math.round(base.masse * fm),
+    inertieRoulis: base.inertieRoulis * fm,
+    inertieTangage: base.inertieTangage * fm,
+    inertieLacet: base.inertieLacet * fm,
+    inertieMoteur: base.inertieMoteur * FAC_INERTIE_MOT[nTur],
+    rupteur: base.rupteur + dRupt,
+    couple,
+    coupleEmbrayage: base.coupleEmbrayage * mulEmbr,
+    freinAvant: base.freinAvant * fFr,
+    freinArriere: base.freinArriere * fFr,
+    freinMain: base.freinMain * fFr,
+    raideurAvant: base.raideurAvant * fCh,
+    raideurArriere: base.raideurArriere * fCh,
+    amortAvant: base.amortAvant * Math.sqrt(fCh),
+    amortArriere: base.amortArriere * Math.sqrt(fCh),
+    barreAvant: base.barreAvant * fCh,
+    barreArriere: base.barreArriere * fCh,
+    appuiAero: (base.appuiAero ?? 0) + ADD_APPUI_VOITURE[nCha],
+    pneuAvant: { ...base.pneuAvant, mu: base.pneuAvant.mu * fMu, derive: base.pneuAvant.derive * fDer, glissement: base.pneuAvant.glissement * fDer },
+    pneuArriere: { ...base.pneuArriere, mu: base.pneuArriere.mu * fMu, derive: base.pneuArriere.derive * fDer, glissement: base.pneuArriere.glissement * fDer },
+  };
+}
+
+interface EtatGarageStocke {
+  credits: number;
+  preparations: Record<string, PreparationVehicule>;
+}
+
+export const CLE_GARAGE = "balade3d.garage.v1";
+export const CREDITS_DEPART = 1500;
+
+function stockageNavigateur(): StockageSimple | null {
+  try {
+    if (typeof localStorage !== "undefined") return localStorage;
+  } catch { /* environnement restreint */ }
+  return null;
+}
+
+export class GestionnaireGarage {
+  private storage: StockageSimple | null;
+  private cle: string;
+  private etat: EtatGarageStocke = { credits: CREDITS_DEPART, preparations: {} };
+
+  constructor(storage: StockageSimple | null = stockageNavigateur(), cle = CLE_GARAGE) {
+    this.storage = storage;
+    this.cle = cle;
+    this.charger();
+  }
+
+  private charger() {
+    if (!this.storage) return;
+    try {
+      const brut = this.storage.getItem(this.cle);
+      if (!brut) return;
+      const p = JSON.parse(brut) as Partial<EtatGarageStocke>;
+      if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.round(p.credits));
+      if (p.preparations && typeof p.preparations === "object") this.etat.preparations = p.preparations;
+    } catch { /* données invalides : valeurs par défaut */ }
+  }
+
+  private sauver() {
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(this.cle, JSON.stringify(this.etat));
+    } catch { /* quota plein */ }
+  }
+
+  private cleVeh(genre: GenreVehicule, id: string) {
+    return `${genre}:${id}`;
+  }
+
+  get credits(): number {
+    return this.etat.credits;
+  }
+
+  ajouterCredits(montant: number) {
+    if (!Number.isFinite(montant) || montant <= 0) return;
+    this.etat.credits = Math.round(this.etat.credits + montant);
+    this.sauver();
+  }
+
+  depenser(montant: number): boolean {
+    const cout = Math.max(0, Math.round(montant));
+    if (this.etat.credits < cout) return false;
+    this.etat.credits -= cout;
+    this.sauver();
+    return true;
+  }
+
+  preparation(genre: GenreVehicule, id: string): PreparationVehicule {
+    const cle = this.cleVeh(genre, id);
+    if (!this.etat.preparations[cle]) {
+      this.etat.preparations[cle] = creerPreparationVide();
+    } else {
+      const p = this.etat.preparations[cle];
+      if (p.pieces.emport === undefined) p.pieces.emport = 0;
+      if (p.debloque.emport === undefined) p.debloque.emport = 0;
+    }
+    return this.etat.preparations[cle];
+  }
+
+  prixPiece(genre: GenreVehicule, id: string, cat: CategoriePiece, niveau: number): number {
+    const prep = this.preparation(genre, id);
+    const n = niv(niveau);
+    if (n <= (prep.debloque[cat] ?? 0)) return 0;
+    const spec = CATEGORIES_PIECES.find((c) => c.id === cat);
+    if (!spec) return 0;
+    const brut = spec.prix[n];
+    return genre === "moto" ? Math.round((brut * FACTEUR_PRIX_MOTO) / 50) * 50 : brut;
+  }
+
+  acheterPiece(genre: GenreVehicule, id: string, cat: CategoriePiece, niveau: number): { ok: boolean; raison?: string } {
+    const prep = this.preparation(genre, id);
+    const n = niv(niveau);
+    const cout = this.prixPiece(genre, id, cat, n);
+    if (cout > 0 && !this.depenser(cout)) {
+      return { ok: false, raison: `Crédits insuffisants (${cout.toLocaleString("fr-FR")} € requis)` };
+    }
+    prep.pieces[cat] = n;
+    if (n > (prep.debloque[cat] ?? 0)) prep.debloque[cat] = n;
+    this.sauver();
+    return { ok: true };
+  }
+
+  acheterVisuel(
+    genre: GenreVehicule,
+    id: string,
+    champ: "couleur" | "jantes" | "accent" | "aileron",
+    valeur: number | boolean | "aucun" | null,
+  ): { ok: boolean; raison?: string } {
+    const prep = this.preparation(genre, id);
+    if (champ === "couleur") {
+      if (valeur === null) { prep.couleur = null; this.sauver(); return { ok: true }; }
+      if (typeof valeur !== "number") return { ok: false, raison: "Couleur invalide" };
+      if (!prep.couleursAchetees.includes(valeur)) {
+        if (!this.depenser(PRIX_PEINTURE)) return { ok: false, raison: `Crédits insuffisants (${PRIX_PEINTURE} €)` };
+        prep.couleursAchetees.push(valeur);
+      }
+      prep.couleur = valeur;
+    } else if (champ === "jantes") {
+      if (valeur === null) { prep.jantes = null; this.sauver(); return { ok: true }; }
+      if (typeof valeur !== "number") return { ok: false, raison: "Teinte invalide" };
+      if (!prep.jantesAchetees.includes(valeur)) {
+        if (!this.depenser(PRIX_JANTES)) return { ok: false, raison: `Crédits insuffisants (${PRIX_JANTES} €)` };
+        prep.jantesAchetees.push(valeur);
+      }
+      prep.jantes = valeur;
+    } else if (champ === "accent") {
+      if (valeur === null || valeur === "aucun") { prep.accent = valeur; this.sauver(); return { ok: true }; }
+      if (typeof valeur !== "number") return { ok: false, raison: "Teinte invalide" };
+      if (!prep.accentsAchetes.includes(valeur)) {
+        if (!this.depenser(PRIX_ACCENT)) return { ok: false, raison: `Crédits insuffisants (${PRIX_ACCENT} €)` };
+        prep.accentsAchetes.push(valeur);
+      }
+      prep.accent = valeur;
+    } else if (champ === "aileron") {
+      if (valeur === true && !prep.aileronAchete) {
+        if (!this.depenser(PRIX_AILERON)) return { ok: false, raison: `Crédits insuffisants (${PRIX_AILERON} €)` };
+        prep.aileronAchete = true;
+      }
+      prep.aileron = valeur === null ? null : Boolean(valeur);
+    }
+    this.sauver();
+    return { ok: true };
+  }
+
+  reinitialiserVehicule(genre: GenreVehicule, id: string) {
+    const prep = this.preparation(genre, id);
+    prep.pieces = { moteur: 0, turbo: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 };
+    prep.couleur = null;
+    prep.jantes = null;
+    prep.accent = null;
+    prep.aileron = null;
+    this.sauver();
+  }
+}
