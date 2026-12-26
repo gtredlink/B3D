@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CUSTOM, MONO125, MONO500, MOTO_ELEC, MOTOS, ROADSTER, SPORTIVE, SUPERMOTARD, TRAIL } from "../src/motos.ts";
+import { CUSTOM, MONO125, MONO500, MOTO_ELEC, MOTOS, PANIGALE_V4, R1_CP4, ROADSTER, SPORTIVE, SUPERMOTARD, SUPERSPORT600, TRAIL } from "../src/motos.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
@@ -9,8 +9,8 @@ import { CITADINE, COUPE, GT3_RS, MUSCLE_V8, RALLYE, SUPERCAR, VOITURE_ELEC, VOI
 
 const plat = (mu = 1) => () => ({ hauteur: 0, mu, roulement: 0.015 });
 
-test("catalogue motos : les 10 modèles sont stables (virage, slalom, freinage, zéro NaN)", () => {
-  assert.equal(MOTOS.length, 10);
+test("catalogue motos : les 13 modèles sont stables (virage, slalom, freinage, zéro NaN)", () => {
+  assert.equal(MOTOS.length, 13);
   for (const f of MOTOS) {
     const m = new Moto(f);
     m.placer(0, 0, 0, plat(), 16);
@@ -47,7 +47,20 @@ test("catalogue motos : vraies différences physiques entre architectures", () =
   const v500 = vitesseApres(MONO500);
   const vRoad = vitesseApres(ROADSTER);
   const vSport = vitesseApres(SPORTIVE);
+  const vR1 = vitesseApres(R1_CP4);
+  const vV4 = vitesseApres(PANIGALE_V4);
   assert.ok(vSport > vRoad && vRoad > v500 && v500 > v125, `125=${v125.toFixed(1)}, 500=${v500.toFixed(1)}, road=${vRoad.toFixed(1)}, sport=${vSport.toFixed(1)}`);
+  assert.ok(vR1 > vRoad && vV4 > vRoad, `r1=${vR1.toFixed(1)}, v4=${vV4.toFixed(1)}, road=${vRoad.toFixed(1)}`);
+
+  // Supersport 600 prend plus de 15 500 tr/min et Panigale V4 génère un vrai appui aéro
+  assert.ok(SUPERSPORT600.rupteur > 15500);
+  const v4 = new Moto(PANIGALE_V4);
+  v4.placer(0, 0, 0, plat(), 70);
+  for (let i = 0; i < 600; i++) v4.pas({ ...COMMANDES_NEUTRES, embrayage: 1 }, plat());
+  const road = new Moto(ROADSTER);
+  road.placer(0, 0, 0, plat(), 70);
+  for (let i = 0; i < 600; i++) road.pas({ ...COMMANDES_NEUTRES, embrayage: 1 }, plat());
+  assert.ok((v4.chargeAv + v4.chargeAr) - v4.masse * 9.81 > (road.chargeAv + road.chargeAr) - road.masse * 9.81 + 400);
 
   // Électrique : aucune perte de puissance à 2 800 m d'altitude
   const eMer = vitesseApres(MOTO_ELEC, 0);
@@ -143,7 +156,7 @@ test("catalogue voitures : différences d'architecture (puissance, intégrale pl
   assert.ok(eCol >= eMer * 0.99, `voiture élec alt : ${eCol.toFixed(2)} vs ${eMer.toFixed(2)}`);
 });
 
-test("cohérence zones rouges, courbes de couple et géométrie d'empattement des 20 véhicules", () => {
+test("cohérence zones rouges, courbes de couple et géométrie d'empattement des 23 véhicules", () => {
   for (const m of MOTOS) {
     assert.ok(m.zoneRouge !== undefined, `${m.nom} sans zoneRouge`);
     assert.ok(m.zoneRouge > m.ralenti && m.zoneRouge < m.rupteur, `${m.nom} zoneRouge incohérente`);

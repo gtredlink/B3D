@@ -31,6 +31,9 @@ export const VITESSE_ARRET_RELAIS = 2.2; // m/s (~8 km/h)
 
 const EMPORT_BASE_MOTO: Record<string, CapaciteEmport> = {
   sportive: { tailleMax: "S", emplacements: 1, poidsMaxKg: 10 },
+  supersport600: { tailleMax: "S", emplacements: 1, poidsMaxKg: 10 },
+  r1_cp4: { tailleMax: "S", emplacements: 1, poidsMaxKg: 10 },
+  panigale_v4: { tailleMax: "S", emplacements: 1, poidsMaxKg: 10 },
   trail: { tailleMax: "M", emplacements: 3, poidsMaxKg: 55 },
   gt: { tailleMax: "M", emplacements: 3, poidsMaxKg: 55 },
 };

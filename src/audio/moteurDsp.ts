@@ -71,6 +71,24 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     bodyHz: 145, bodyDb: 3.5, barkHz: 860, barkDb: 3.5,
     cutoffBase: 580, cutoffMax: 2800, pop: 0.30, gain: 0.74,
   },
+  cp4: {
+    // 4 en ligne crossplane 270°-180°-90°-180° (type R1)
+    angles: [0, 270, 450, 540], poids: [1.14, 0.88, 1.08, 0.92],
+    freqDebut: 158, freqPot: 86, decay: 26, h2: 0.30, h3: 0.14, pulseGain: 0.84,
+    ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.28, 0.46, 0.34, 0.18], harmoniqueGain: 0.36,
+    souffle: 0.08,
+    bodyHz: 108, bodyDb: 6.5, barkHz: 780, barkDb: 4.5,
+    cutoffBase: 480, cutoffMax: 3150, pop: 0.78, gain: 0.76,
+  },
+  v4: {
+    // V4 90° Twin-Pulse (type Panigale V4)
+    angles: [0, 90, 290, 380], poids: [1.10, 0.94, 1.08, 0.92],
+    freqDebut: 172, freqPot: 96, decay: 29, h2: 0.30, h3: 0.16, pulseGain: 0.78,
+    ordres: [1.0, 2.0, 3.0, 4.0], ordresGain: [0.24, 0.54, 0.28, 0.22], harmoniqueGain: 0.44,
+    souffle: 0.08,
+    bodyHz: 118, bodyDb: 5.5, barkHz: 940, barkDb: 5.0,
+    cutoffBase: 520, cutoffMax: 3500, pop: 0.84, gain: 0.74,
+  },
   boxer: {
     angles: [0, 165, 360, 525], poids: [1.18, 0.72, 1.12, 0.74],
     freqDebut: 135, freqPot: 72, decay: 24, h2: 0.28, h3: 0.11, pulseGain: 0.84,
@@ -165,6 +183,13 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
       case "triple":
         // 3 cylindres chantant 1.5× / 3×
         return { ...p, freqDebut: 185, freqPot: 108, ordresGain: [0.16, 0.52, 0.36, 0.16], harmoniqueGain: 0.38, barkHz: 840, cutoffMax: 2700, pop: 0.58 };
+      case "supersport600":
+        // 4 en ligne 600 cm³ hurlant jusqu'à 16 200 tr/min
+        return { ...p, freqDebut: 250, freqPot: 158, decay: 42, pulseGain: 0.38, ordresGain: [0.08, 0.48, 0.42, 0.28], harmoniqueGain: 0.52, bodyHz: 185, barkHz: 1420, barkDb: 5.0, cutoffBase: 700, cutoffMax: 3900, pop: 0.58, gain: 0.70 };
+      case "r1_cp4":
+        return p;
+      case "panigale_v4":
+        return p;
       case "sportive":
         // 4 en ligne hypersport qui hurle proprement à 14 500 tr/min
         return { ...p, freqDebut: 225, freqPot: 138, decay: 38, pulseGain: 0.44, ordresGain: [0.10, 0.50, 0.38, 0.22], harmoniqueGain: 0.48, bodyHz: 165, barkHz: 1180, barkDb: 4.5, cutoffBase: 640, cutoffMax: 3400, pop: 0.62, gain: 0.72 };

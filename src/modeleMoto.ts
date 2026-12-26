@@ -1,7 +1,9 @@
 import * as THREE from "three";
-import type { FicheMoto } from "./motos.ts";
+import type { FicheMoto, StyleMoto } from "./motos.ts";
 import type { Moto } from "./physique/moto.ts";
 import { Atelier, tendre, toon, type P3 } from "./formes.ts";
+
+const estSport = (st: StyleMoto) => st === "sportive" || st === "supersport" || st === "r1" || st === "v4";
 
 const NOIR = 0x1d2028, GOMME = 0x26262c, GRIS = 0x5b6270, ALU = 0xaeb6c2, CUIR = 0x33323c, PEAU = 0x15181f, DISQUE = 0x8d949f;
 
@@ -79,7 +81,7 @@ export class ModeleMoto {
     const st = f.visuel.style;
     this.zAr = f.cgArriere;
     this.zAv = f.cgArriere - f.empattement;
-    this.hPivot = st === "supermotard" || st === "trail" ? 0.94 : st === "sportive" ? 0.83 : st === "custom" ? 0.84 : 0.88;
+    this.hPivot = st === "supermotard" || st === "trail" ? 0.94 : estSport(st) ? 0.83 : st === "custom" ? 0.84 : 0.88;
     this.dPivot = (this.hPivot - f.rayonAvant) * Math.tan(f.angleColonne);
 
     this.racine.rotation.order = "YXZ";
@@ -100,11 +102,11 @@ export class ModeleMoto {
     this.fourche.add(this.construireFourche());
 
     const phare = new THREE.Mesh(
-      st === "sportive" ? new THREE.BoxGeometry(0.16, 0.055, 0.03) : new THREE.CircleGeometry(st === "custom" ? 0.088 : 0.076, 18),
+      estSport(st) ? new THREE.BoxGeometry(0.16, 0.055, 0.03) : new THREE.CircleGeometry(st === "custom" ? 0.088 : 0.076, 18),
       new THREE.MeshBasicMaterial({ color: 0xfff6d0 }),
     );
-    phare.position.set(0, st === "sportive" ? -0.02 : -0.045, st === "sportive" ? -0.22 : -0.20);
-    phare.rotation.set(-eps, st === "sportive" ? 0 : Math.PI, 0);
+    phare.position.set(0, estSport(st) ? -0.02 : -0.045, estSport(st) ? -0.22 : -0.20);
+    phare.rotation.set(-eps, estSport(st) ? 0 : Math.PI, 0);
     this.fourche.add(phare);
 
     // Écran du tableau de bord : 48 × 27 pixels
@@ -116,12 +118,12 @@ export class ModeleMoto {
     this.fourche.add(this.bas);
     this.bas.add(this.construireBasFourche());
     const largAv = st === "custom" ? 0.13 : st === "trail" ? 0.095 : st === "retro500" ? 0.105 : 0.12;
-    const largAr = st === "custom" ? 0.19 : st === "125" ? 0.13 : st === "retro500" ? 0.14 : st === "sportive" ? 0.20 : 0.18;
+    const largAr = st === "custom" ? 0.19 : st === "125" ? 0.13 : st === "retro500" ? 0.14 : st === "supersport" ? 0.19 : estSport(st) ? 0.20 : 0.18;
     this.rAv = roue(f.rayonAvant, largAv, true, f.visuel.jantes); this.bas.add(this.rAv);
     for (const c of [-1, 1]) {
       const p = new THREE.Object3D();
-      const yPoig = st === "sportive" ? 0.03 : st === "custom" ? 0.22 : 0.115;
-      const xPoig = st === "sportive" ? 0.28 : st === "supermotard" || st === "trail" ? 0.37 : st === "custom" ? 0.39 : 0.33;
+      const yPoig = estSport(st) ? 0.03 : st === "custom" ? 0.22 : 0.115;
+      const xPoig = estSport(st) ? 0.28 : st === "supermotard" || st === "trail" ? 0.37 : st === "custom" ? 0.39 : 0.33;
       const zPoig = st === "custom" ? 0.26 : 0.085;
       p.position.set(c * xPoig, yPoig, zPoig);
       this.fourche.add(p); this.poignees.push(p);
@@ -146,7 +148,7 @@ export class ModeleMoto {
       for (let i = 0; i < 6; i++) a.boite([0.33, 0.012, 0.38], [0, 0.32 + i * 0.045, -0.05], ALU);
       a.boite([0.315, 0.02, 0.42], [0, 0.50, -0.05], accent);
     } else {
-      const largBloc = st === "125" || st === "supermotard" || st === "retro500" ? 0.22 : st === "sportive" || st === "gt" ? 0.34 : 0.30;
+      const largBloc = st === "125" || st === "supermotard" || st === "retro500" ? 0.22 : estSport(st) || st === "gt" ? 0.34 : 0.30;
       a.boite([largBloc, 0.22, 0.40], [0, 0.37, -0.03], GRIS);
       a.boite([largBloc * 0.8, 0.08, 0.34], [0, 0.23, -0.02], NOIR);
       a.rouleau(0.105, largBloc + 0.06, [0, 0.38, -0.12], 0x4a505c, 16);
@@ -188,13 +190,25 @@ export class ModeleMoto {
         a.courbe([[0.09, 0.56 + dy * 0.4, -0.22 + dz], [0.15, 0.30 + dy, -0.18], [0.19, 0.24 + dy, 0.28]], 0.022, ALU);
         a.tube([0.19, 0.24 + dy, 0.28], [0.20, 0.24 + dy, 0.86], 0.038, 0xd8dce2, 0.036, 12);
       }
-    } else if (st === "sportive") {
+    } else if (st === "v4") {
+      // V4 Twin-Pulse : double sortie basse sous le sabot, roue arrière dégagée
+      for (const c of [-1, 1]) {
+        a.courbe([[c * 0.09, 0.56, -0.22], [c * 0.12, 0.36, -0.28], [c * 0.10, 0.21, -0.04], [c * 0.09, 0.21, 0.22]], 0.017, 0xb08d57, 12);
+        a.tube([c * 0.09, 0.21, 0.22], [c * 0.10, 0.22, 0.42], 0.034, NOIR, 0.030, 12);
+      }
+      a.boite([0.24, 0.12, 0.38], [0, 0.23, 0.06], NOIR);
+    } else if (st === "r1" || st === "supersport" || st === "sportive") {
       // 4 collecteurs + silencieux court titane
       for (const x of [-0.11, -0.04, 0.04, 0.11]) {
         a.courbe([[x, 0.58, -0.24], [x, 0.42, -0.34], [x * 0.6, 0.20, -0.14], [0.05, 0.18, 0.12]], 0.016, 0xb08d57, 12);
       }
-      a.tube([0.17, 0.30, 0.34], [0.20, 0.46, 0.68], 0.048, ALU, 0.044, 14);
-      a.tube([0.20, 0.46, 0.68], [0.205, 0.49, 0.74], 0.044, NOIR, 0.03, 12);
+      if (st === "supersport") {
+        a.tube([0.15, 0.28, 0.30], [0.18, 0.52, 0.66], 0.040, ALU, 0.038, 12);
+        a.tube([0.18, 0.52, 0.66], [0.185, 0.55, 0.72], 0.036, NOIR, 0.026, 10);
+      } else {
+        a.tube([0.17, 0.30, 0.34], [0.20, 0.46, 0.68], 0.048, ALU, 0.044, 14);
+        a.tube([0.20, 0.46, 0.68], [0.205, 0.49, 0.74], 0.044, NOIR, 0.03, 12);
+      }
     } else if (st === "triple") {
       for (const x of [-0.09, 0, 0.09]) {
         a.courbe([[x, 0.59, -0.24], [x, 0.45, -0.33], [x * 0.5, 0.21, -0.12], [0.05, 0.19, 0.10]], 0.018, 0xb08d57, 12);
@@ -248,13 +262,18 @@ export class ModeleMoto {
     a.carene([[-0.30, hRes + 0.095, 0.012, 0.014, 3], [-0.18, hRes + 0.113, 0.035, 0.012, 3], [-0.04, hRes + 0.104, 0.035, 0.012, 3]], accent);
     a.tube([0, hRes + 0.115, -0.17], [0, hRes + 0.13, -0.17], 0.035, ALU, 0.033, 14);
 
-    // Flancs carénage sportive / GT / trail / valises
-    if (st === "sportive" || st === "gt") {
+    // Flancs carénage sportive / GT
+    if (estSport(st) || st === "gt") {
       for (const c of [-1, 1]) {
-        a.boite([0.03, st === "gt" ? 0.56 : 0.48, st === "gt" ? 0.62 : 0.54], [c * (st === "gt" ? 0.23 : 0.19), 0.62, -0.22], couleur, [0.16, 0, 0]);
+        a.boite([0.03, st === "gt" ? 0.56 : 0.48, st === "gt" ? 0.62 : st === "supersport" ? 0.50 : 0.56], [c * (st === "gt" ? 0.23 : 0.19), 0.62, -0.22], couleur, [0.16, 0, 0]);
         a.boite([0.032, 0.08, 0.40], [c * (st === "gt" ? 0.235 : 0.195), 0.66, -0.22], accent, [0.16, 0, 0]);
-        if (st === "sportive") {
-          // Petits ailerons aéro
+        if (st === "v4") {
+          // Ailerons biplans carbone type MotoGP + ouïes latérales de requin
+          a.boite([0.16, 0.016, 0.17], [c * 0.265, 0.80, -0.35], NOIR, [0.20, 0, -c * 0.16]);
+          a.boite([0.14, 0.016, 0.15], [c * 0.255, 0.72, -0.31], NOIR, [0.20, 0, -c * 0.14]);
+          a.boite([0.014, 0.10, 0.14], [c * 0.34, 0.76, -0.33], NOIR);
+          for (let g = 0; g < 2; g++) a.boite([0.036, 0.16, 0.035], [c * 0.196, 0.58, -0.14 + g * 0.08], NOIR, [0.35, 0, 0]);
+        } else if (st === "r1" || st === "sportive") {
           a.boite([0.11, 0.018, 0.14], [c * 0.24, 0.78, -0.34], NOIR, [0.22, 0, -c * 0.18]);
         }
       }
@@ -306,8 +325,8 @@ export class ModeleMoto {
     const a = new Atelier();
     const { style: st, couleur, accent } = this.f.visuel;
     const tubeCoul = st === "custom" || st === "125" || st === "retro500" ? ALU : 0xd59a35;
-    const yPoig = st === "sportive" ? 0.03 : st === "custom" ? 0.22 : 0.115;
-    const xPoig = st === "sportive" ? 0.28 : st === "supermotard" || st === "trail" ? 0.37 : st === "custom" ? 0.39 : 0.33;
+    const yPoig = estSport(st) ? 0.03 : st === "custom" ? 0.22 : 0.115;
+    const xPoig = estSport(st) ? 0.28 : st === "supermotard" || st === "trail" ? 0.37 : st === "custom" ? 0.39 : 0.33;
     const zPoig = st === "custom" ? 0.26 : 0.095;
     for (const c of [-1, 1]) {
       a.tube([c * 0.105, 0.05, -0.03], [c * 0.105, -0.30, -0.03], 0.027, tubeCoul, 0.027, 10);
@@ -339,9 +358,16 @@ export class ModeleMoto {
     }
 
     // Tête de fourche et bulle selon le style
-    if (st === "sportive") {
-      a.boite([0.34, 0.24, 0.20], [0, 0.02, -0.14], couleur, [-0.35, 0, 0]);
+    if (estSport(st)) {
+      a.boite([st === "supersport" ? 0.30 : 0.34, 0.24, 0.20], [0, 0.02, -0.14], couleur, [-0.35, 0, 0]);
       a.boite([0.24, 0.22, 0.016], [0, 0.20, -0.14], 0x3b4d63, [-0.75, 0, 0]);
+      if (st === "r1") {
+        // Prise d'air centrale type M1 entre les deux optiques encastrées
+        a.boite([0.11, 0.10, 0.06], [0, -0.02, -0.22], NOIR, [-0.2, 0, 0]);
+      } else if (st === "v4") {
+        // Nez acéré avec double optique fine sombre
+        for (const c of [-1, 1]) a.boite([0.09, 0.035, 0.04], [c * 0.10, -0.01, -0.23], NOIR, [-0.2, c * -0.18, 0]);
+      }
     } else if (st === "gt") {
       a.boite([0.30, 0.20, 0.16], [0, 0.0, -0.13], couleur, [-0.25, 0, 0]);
       a.boite([0.26, 0.32, 0.016], [0, 0.24, -0.12], 0x7ba4c0, [-0.32, 0, 0]);
@@ -477,7 +503,7 @@ export class ModeleMoto {
       st === "custom" ? 0.34 : 0.33,
     );
     this.buste.position.copy(bassin);
-    const baseIncl = st === "sportive" ? 0.74 : st === "supermotard" || st === "trail" ? 0.35 : 0.50;
+    const baseIncl = estSport(st) ? 0.74 : st === "supermotard" || st === "trail" ? 0.35 : 0.50;
     const L = st === "custom" ? -0.07 + couche * 0.10 : baseIncl + couche * 0.42, sl = Math.sin(L), cl = Math.cos(L);
     this.buste.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V([-1, 0, 0]), V([0, sl, cl]), V([0, cl, -sl])));
     this.buste.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V([0, 0, -1]), cote * 0.12));

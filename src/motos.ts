@@ -1,7 +1,7 @@
 import type { FichePneu } from "./physique/pneu.ts";
 import type { TypeSonMoteur } from "./physique/vehicule.ts";
 
-export type StyleMoto = "125" | "supermotard" | "retro500" | "roadster" | "trail" | "custom" | "triple" | "sportive" | "gt" | "electrique";
+export type StyleMoto = "125" | "supermotard" | "retro500" | "roadster" | "trail" | "custom" | "triple" | "supersport" | "sportive" | "r1" | "v4" | "gt" | "electrique";
 
 export interface VisuelMoto {
   style: StyleMoto;
@@ -237,7 +237,32 @@ export const TRIPLE: FicheMoto = {
   pneuArriere: { mu: 1.25, derive: 24.5, carrossage: 1.0, glissement: 18.5, relaxation: 0.11, chargeRef: 1400 },
 };
 
-/** 8. Hypersportive 4 cylindres 1000 cm³ : 207 ch, 14 500 tr/min, appui aéro et freins puissants. */
+/** 8. Supersport 600 cm³ 4 cylindres : 122 ch, 16 200 tr/min, empattement court et poids plume. */
+export const SUPERSPORT600: FicheMoto = {
+  id: "supersport600", nom: "Frelon 600 RR", categorie: "Supersport", architecture: "4 cyl 600 · 16 200 tr",
+  description: "Quatre-cylindres 600 cm³ prenant 16 200 tr/min, empattement court et poids plume pour les enchaînements.",
+  typeSon: "i4", freinMoteur: 0.70, appuiAero: 0.06,
+  visuel: { style: "supersport", couleur: 0xf0f2f5, accent: 0xd62828, jantes: 0x1d2028, piloteCouleur: 0x262934 },
+  masse: 186, pilote: 80,
+  empattement: 1.375, cgHauteur: 0.58, cgArriere: 0.67,
+  inertieRoulis: 21, inertieTangage: 38, inertieLacet: 42,
+  angleColonne: 0.405, chasse: 0.094, inertieDirection: 0.33,
+  rayonAvant: 0.30, rayonArriere: 0.318,
+  inertieRoueAvant: 0.32, inertieRoueArriere: 0.45,
+  arrondiPneu: 0.073, angleMax: 1.00,
+  raideurAvant: 23500, raideurArriere: 28500,
+  amortAvant: 1800, amortArriere: 2200,
+  scx: 0.31,
+  couple: [[0, 22], [3000, 36], [6000, 48], [8500, 58], [10500, 65], [12500, 64], [14500, 59], [15800, 51], [16600, 32]],
+  ralenti: 1500, zoneRouge: 15500, rupteur: 16200, inertieMoteur: 0.013,
+  primaire: 1.95, rapports: [2.58, 2.00, 1.66, 1.44, 1.28, 1.15], finale: 2.82,
+  freinAvant: 1160, freinArriere: 390, coupleEmbrayage: 165,
+  reservoir: 17, consoSpecifique: 265,
+  pneuAvant: { mu: 1.30, derive: 18, carrossage: 0.97, glissement: 17, relaxation: 0.085, chargeRef: 1380 },
+  pneuArriere: { mu: 1.28, derive: 25, carrossage: 1.01, glissement: 18.5, relaxation: 0.10, chargeRef: 1420 },
+};
+
+/** 9. Hypersportive 4 cylindres 1000 cm³ : 207 ch, 14 500 tr/min, appui aéro et freins puissants. */
 export const SPORTIVE: FicheMoto = {
   id: "sportive", nom: "Fauvette 1000 RR", categorie: "Sportive", architecture: "4 cyl 1 000 cm³",
   description: "207 ch dans les tours, châssis acéré, ailerons et gommes hypersport. Exigeante à la limite.",
@@ -262,7 +287,57 @@ export const SPORTIVE: FicheMoto = {
   pneuArriere: { mu: 1.30, derive: 25, carrossage: 1.02, glissement: 19, relaxation: 0.10, chargeRef: 1500 },
 };
 
-/** 9. Grande Routière GT 4 cylindres 1300 cm³ : confort, protection, gros réservoir. */
+/** 10. Superbike 4 cylindres Crossplane 998 cm³ (type Yamaha R1). */
+export const R1_CP4: FicheMoto = {
+  id: "r1_cp4", nom: "Kaze R1 CP4", categorie: "Superbike", architecture: "4 cyl Crossplane 998",
+  description: "Quatre-cylindres calé en croix au grondement typé MotoGP, empattement court et motricité incisive.",
+  typeSon: "cp4", freinMoteur: 0.85, appuiAero: 0.14,
+  visuel: { style: "r1", couleur: 0x1b46a8, accent: 0xd8dce2, jantes: 0x1b46a8, piloteCouleur: 0x1b3a7a },
+  masse: 201, pilote: 80,
+  empattement: 1.405, cgHauteur: 0.59, cgArriere: 0.68,
+  inertieRoulis: 23, inertieTangage: 42, inertieLacet: 46,
+  angleColonne: 0.418, chasse: 0.102, inertieDirection: 0.35,
+  rayonAvant: 0.30, rayonArriere: 0.322,
+  inertieRoueAvant: 0.34, inertieRoueArriere: 0.49,
+  arrondiPneu: 0.075, angleMax: 1.00,
+  raideurAvant: 25500, raideurArriere: 31000,
+  amortAvant: 1950, amortArriere: 2350,
+  scx: 0.31,
+  couple: [[0, 38], [2500, 62], [5000, 82], [7500, 98], [9500, 108], [11500, 113], [13500, 104], [14300, 90], [15000, 58]],
+  ralenti: 1350, zoneRouge: 13800, rupteur: 14500, inertieMoteur: 0.017,
+  primaire: 1.63, rapports: [2.57, 1.94, 1.56, 1.32, 1.15, 1.04], finale: 2.80,
+  freinAvant: 1260, freinArriere: 420, coupleEmbrayage: 225,
+  reservoir: 17, consoSpecifique: 272,
+  pneuAvant: { mu: 1.33, derive: 18.2, carrossage: 0.98, glissement: 17.2, relaxation: 0.085, chargeRef: 1450 },
+  pneuArriere: { mu: 1.32, derive: 25.5, carrossage: 1.02, glissement: 19, relaxation: 0.10, chargeRef: 1500 },
+};
+
+/** 11. Superbike V4 1 103 cm³ Twin-Pulse (type Ducati Panigale V4 S). */
+export const PANIGALE_V4: FicheMoto = {
+  id: "panigale_v4", nom: "Corsa V4 S", categorie: "Superbike", architecture: "V4 1 103 cm³ · Desmo",
+  description: "V4 à 90° Twin-Pulse de 215 ch, ailerons biplans carbone, freinage puissant et partie-cycle affûtée.",
+  typeSon: "v4", freinMoteur: 0.90, appuiAero: 0.24,
+  visuel: { style: "v4", couleur: 0xc81c1c, accent: 0x1c1f26, jantes: 0xc99c38, piloteCouleur: 0xb81c1c },
+  masse: 195, pilote: 80,
+  empattement: 1.469, cgHauteur: 0.58, cgArriere: 0.71,
+  inertieRoulis: 23, inertieTangage: 43, inertieLacet: 47,
+  angleColonne: 0.422, chasse: 0.100, inertieDirection: 0.36,
+  rayonAvant: 0.30, rayonArriere: 0.324,
+  inertieRoueAvant: 0.33, inertieRoueArriere: 0.48,
+  arrondiPneu: 0.076, angleMax: 1.02,
+  raideurAvant: 26500, raideurArriere: 32000,
+  amortAvant: 2050, amortArriere: 2450,
+  scx: 0.305,
+  couple: [[0, 42], [2500, 68], [5000, 90], [7500, 108], [9500, 118], [11250, 124], [13500, 112], [14500, 96], [15200, 62]],
+  ralenti: 1450, zoneRouge: 14000, rupteur: 14800, inertieMoteur: 0.018,
+  primaire: 1.80, rapports: [2.53, 1.94, 1.59, 1.38, 1.24, 1.14], finale: 2.58,
+  freinAvant: 1320, freinArriere: 430, coupleEmbrayage: 245,
+  reservoir: 16, consoSpecifique: 278,
+  pneuAvant: { mu: 1.35, derive: 18.5, carrossage: 0.99, glissement: 17.5, relaxation: 0.082, chargeRef: 1450 },
+  pneuArriere: { mu: 1.34, derive: 26, carrossage: 1.03, glissement: 19.5, relaxation: 0.098, chargeRef: 1520 },
+};
+
+/** 12. Grande Routière GT 4 cylindres 1300 cm³ : confort, protection, gros réservoir. */
 export const GT: FicheMoto = {
   id: "gt", nom: "Albatros 1300 GT", categorie: "Routière", architecture: "4 cyl 1 300 cm³",
   description: "Très stable à haute vitesse sur les longs trajets avec 24 L d'autonomie.",
@@ -313,7 +388,7 @@ export const MOTO_ELEC: FicheMoto = {
 };
 
 export const MOTOS: readonly FicheMoto[] = [
-  MONO125, SUPERMOTARD, MONO500, ROADSTER, TRAIL, CUSTOM, TRIPLE, SPORTIVE, GT, MOTO_ELEC,
+  MONO125, SUPERMOTARD, MONO500, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, GT, MOTO_ELEC,
 ];
 
 export const motoParId = (id: string): FicheMoto => MOTOS.find((m) => m.id === id) ?? ROADSTER;

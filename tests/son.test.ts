@@ -49,12 +49,12 @@ function energieBande(buf: Float32Array, sr: number, fMin: number, fMax: number,
   return energie;
 }
 
-test("DSP moteur : tous les 20 véhicules produisent un signal fini, borné et sans offset DC", () => {
+test("DSP moteur : tous les 23 véhicules produisent un signal fini, borné et sans offset DC", () => {
   const tous = [
     ...MOTOS.map((m) => ({ f: m, genre: "moto" as const })),
     ...VOITURES.map((v) => ({ f: v, genre: "voiture" as const })),
   ];
-  assert.equal(tous.length, 20);
+  assert.equal(tous.length, 23);
   for (const { f, genre } of tous) {
     for (const [rpm, ch, vit, dec] of [
       [0, 0, 0, 0],
@@ -110,6 +110,11 @@ test("DSP moteur : caractères acoustiques distincts (500 vs 125, Scrambler 900 
   assert.deepEqual(profilPourVehicule("custom", "vtwin", "moto").angles, [0, 315]);
   assert.deepEqual(profilPourVehicule("roadster", "twin", "moto").angles, [0, 270]);
   assert.equal(profilPourVehicule("sportive", "i4", "moto").angles.length, 4);
+  assert.deepEqual(profilPourVehicule("panigale_v4", "v4", "moto").angles, [0, 90, 290, 380]);
+  assert.deepEqual(profilPourVehicule("r1_cp4", "cp4", "moto").angles, [0, 270, 450, 540]);
+  const b600 = generer("supersport600", "i4", "moto", 15600, 1, 16200, 55, 0, 12000);
+  const b1000 = generer("sportive", "i4", "moto", 13600, 1, 14500, 55, 0, 12000);
+  assert.ok(passagesZero(b600) > passagesZero(b1000), `z600=${passagesZero(b600)} vs z1000=${passagesZero(b1000)}`);
   assert.equal(profilPourVehicule("gt3rs", "flat6", "voiture").angles.length, 6);
   assert.ok(profilPourVehicule("gt3rs", "flat6", "voiture").cutoffMax > profilPourVehicule("berline_l6", "l6", "voiture").cutoffMax);
   assert.equal(profilPourVehicule("muscle", "v8", "voiture").angles.length, 8);

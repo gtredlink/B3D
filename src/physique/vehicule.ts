@@ -26,7 +26,7 @@ export const PAS = 0.001;
 /** Point de contact d'une roue, pour la fumée et les traces. */
 export interface Contact { id: number; x: number; z: number; usage: number; sol: Sol; arriere: boolean }
 
-export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "boxer" | "l6" | "flat6" | "v8" | "v10" | "elec";
+export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "cp4" | "v4" | "boxer" | "l6" | "flat6" | "v8" | "v10" | "elec";
 export interface SpecTurbo { boost: number; tempsReponse: number; seuilRpm: number }
 
 export interface Vehicule {
