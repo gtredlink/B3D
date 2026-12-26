@@ -7,7 +7,7 @@ import { construireGarage } from "../modeleGarage.ts";
 import { construireRelais } from "../modeleRelais.ts";
 import { construireStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
-import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, empriseVille, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
+import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
 import type { BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 
 const TAILLE_CHUNK = 240;
@@ -589,8 +589,8 @@ function construireBatiment(b: BatimentMonde, hSol: number): THREE.Group {
   a.boite([b.largeur, b.hauteur + fond, b.profondeur], [0, (b.hauteur - fond) / 2, 0], b.mur);
   const hw = b.largeur * 0.56, hp = b.profondeur * 0.56;
   const ht = b.style === "hangar" ? 1.6 : 2.8;
-  const toit = new THREE.CylinderGeometry(0.1, hw, hp * 2, 4).rotateX(Math.PI / 2).scale(1.42, ht / hw, 1);
-  a.ajouter(toit, b.toit, new THREE.Matrix4().makeTranslation(0, b.hauteur + ht * 0.42, 0));
+  const toit = new THREE.ConeGeometry(1, ht, 4).rotateY(Math.PI / 4).scale((b.largeur / 2 + 0.4) * Math.SQRT2, 1, (b.profondeur / 2 + 0.4) * Math.SQRT2);
+  a.ajouter(toit, b.toit, new THREE.Matrix4().makeTranslation(0, b.hauteur + ht / 2, 0));
   const nbF = Math.max(1, Math.floor(b.largeur / 3.4));
   for (let i = 0; i < nbF; i++) {
     const x = -b.largeur * 0.32 + (nbF > 1 ? (i / (nbF - 1)) * b.largeur * 0.64 : 0);
@@ -1374,10 +1374,11 @@ export class DecorProcedural {
       // Îlot central : bordure claire, pelouse bombée, trois arbustes
       // Couronne pavée basse (franchissable, même hauteur que la physique) puis massif central planté (obstacle)
       ouvrages.ajouter(new THREE.CylinderGeometry(rIlot, rIlot, HAUTEUR_TROTTOIR, 28), 0xcfccc3, new THREE.Matrix4().makeTranslation(nd.x, nd.y + HAUTEUR_TROTTOIR / 2, nd.z));
-      ouvrages.ajouter(new THREE.CylinderGeometry(rIlot - COURONNE_GIRATOIRE - 0.6, rIlot - COURONNE_GIRATOIRE, 0.62, 28), 0x5d8f49, new THREE.Matrix4().makeTranslation(nd.x, nd.y + 0.36, nd.z));
+      const rDome = rIlot - COURONNE_GIRATOIRE, profil = Array.from({ length: 11 }, (_, k) => new THREE.Vector2((rDome * (10 - k)) / 10, domeGiratoire(rIlot, (rDome * (10 - k)) / 10)));
+      ouvrages.ajouter(new THREE.LatheGeometry(profil, 28), 0x5d8f49, new THREE.Matrix4().makeTranslation(nd.x, nd.y + HAUTEUR_TROTTOIR + 0.01, nd.z));
       for (let k = 0; k < 3; k++) {
         const a = k * 2.1 + nd.id, d = rIlot * 0.38;
-        ouvrages.ajouter(new THREE.ConeGeometry(1.1, 3.4, 7), 0x2f5d38, new THREE.Matrix4().makeTranslation(nd.x + Math.cos(a) * d, nd.y + 2.3, nd.z + Math.sin(a) * d));
+        ouvrages.ajouter(new THREE.IcosahedronGeometry(0.42, 1), 0x2f5d38, new THREE.Matrix4().makeTranslation(nd.x + Math.cos(a) * d, nd.y + HAUTEUR_TROTTOIR + domeGiratoire(rIlot, d) + 0.12, nd.z + Math.sin(a) * d));
       }
       // Anneau blanc discontinu au bord de l'îlot et lignes « cédez le passage » à l'entrée de chaque bras
       for (let k = 0; k < 18; k++) {
@@ -1456,8 +1457,8 @@ export class DecorProcedural {
       return;
     }
     const ht = b.style === "hangar" ? 1.8 : 2.6, hw = b.largeur * 0.56, hpp = b.profondeur * 0.56;
-    const toit = new THREE.CylinderGeometry(0.1, hw, hpp * 2, 4).rotateX(Math.PI / 2).scale(1.42, ht / hw, 1);
-    toits.ajouter(toit, b.toit, new THREE.Matrix4().makeTranslation(b.x, haut + ht * 0.42, b.z));
+    const toit = new THREE.ConeGeometry(1, ht, 4).rotateY(Math.PI / 4).scale((b.largeur / 2 + 0.4) * Math.SQRT2, 1, (b.profondeur / 2 + 0.4) * Math.SQRT2);
+    toits.ajouter(toit, b.toit, new THREE.Matrix4().makeTranslation(b.x, haut + ht / 2, b.z));
   }
 
   private construireBatiments() {

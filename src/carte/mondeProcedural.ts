@@ -1273,6 +1273,11 @@ export const LARGEUR_TROTTOIR = 2.6;
 export const HAUTEUR_TROTTOIR = 0.13;
 /** Couronne franchissable (bordure basse) autour du massif central d'un giratoire. */
 export const COURONNE_GIRATOIRE = 1.3;
+/** Dôme gazonné au centre d'un giratoire, praticable : on le franchit secoué, ou on y décolle. `d` = distance au centre. */
+export function domeGiratoire(rIlot: number, d: number): number {
+  const r = rIlot - COURONNE_GIRATOIRE;
+  return d >= r ? 0 : r * 0.062 * (1 + Math.cos((Math.PI * d) / r));
+}
 const BANDE_CREUX = 14.5; // > diagonale d'une maille de terrain de 10 m
 const N_HORIZON = 97;
 const TAILLE_HORIZON = 13500;
@@ -1421,7 +1426,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const pl = plateauEn(x, z);
     if (pl) {
       out = melange(out, pl.nd.y, pl.poids);
-      if (pl.nd.giratoire && pl.dist <= pl.nd.giratoire.rIlot) out += HAUTEUR_TROTTOIR;
+      if (pl.nd.giratoire && pl.dist <= pl.nd.giratoire.rIlot) out += HAUTEUR_TROTTOIR + domeGiratoire(pl.nd.giratoire.rIlot, pl.dist);
     }
     return out + hauteurTrottoir(best);
   };
@@ -1469,6 +1474,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const pl = plateauEn(x, z);
     if (pl && pl.poids >= 1) {
       const sol: Sol = { hauteur: h, mu: pluie ? 0.65 : 1.0, roulement: 0.015 };
+      if (pl.nd.giratoire && pl.dist < pl.nd.giratoire.rIlot - COURONNE_GIRATOIRE) { sol.mu = pluie ? 0.4 : 0.6; sol.roulement = 0.1; }
       if (pl.nd.giratoire) {
         const dA = pl.dist - pl.nd.giratoire.rIlot;
         if (Math.abs(dA) < 0.6 && pl.dist > 0.01) sol.arete = { d: dA, h: HAUTEUR_TROTTOIR, nx: (pl.nd.x - x) / pl.dist, nz: (pl.nd.z - z) / pl.dist };
@@ -1808,9 +1814,6 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     // Palette, caisses et mât du point relais (modeleRelais : à droite de la zone de chargement)
     const sin = Math.sin(rl.cap), cos = Math.cos(rl.cap);
     obstacles.push({ forme: "boite", x: rl.x + sin * 0.3 + cos * 3.3, z: rl.z - cos * 0.3 + sin * 3.3, cap: rl.cap, dl: 0.95, dL: 1.7, nom: "les caisses du relais" });
-  }
-  for (const nd of donnees.noeuds) {
-    if (nd.giratoire) obstacles.push({ x: nd.x, z: nd.z, r: nd.giratoire.rIlot - COURONNE_GIRATOIRE, nom: "le massif du giratoire" });
   }
   for (const b of donnees.batiments) {
     obstacles.push({

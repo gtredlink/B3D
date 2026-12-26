@@ -204,7 +204,8 @@ test("carrefours : plateau commun plat (tracé, physique), bras écartés d'au m
         const sol = carte.lireSol(nd.x + nd.giratoire.rIlot + 0.3, nd.z);
         assert.ok(sol.arete && Math.abs(sol.arete.d - 0.3) < 0.02 && sol.arete.h === HAUTEUR_TROTTOIR, `${nom} N${nd.id} : arête de couronne absente`);
         assert.ok(Math.abs(carte.hauteurSol(nd.x + nd.giratoire.rIlot - 0.4, nd.z) - (nd.y + HAUTEUR_TROTTOIR)) < 0.01, "couronne du giratoire surélevée");
-        assert.ok(carte.autour(nd.x, nd.z).some((o) => o.nom === "le massif du giratoire"), "massif central solide");
+        const bosse = carte.hauteurSol(nd.x, nd.z) - nd.y;
+        assert.ok(bosse > 0.6 && bosse < 1.6 && !carte.autour(nd.x, nd.z).some((o) => o.nom === "le massif du giratoire"), `dôme franchissable : ${bosse.toFixed(2)} m`);
       }
     }
   }

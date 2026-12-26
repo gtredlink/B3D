@@ -237,6 +237,22 @@ function releverMobilier(partout = false) {
     decorActif?.relever?.(o); couches.splice(i, 1);
   }
 }
+/** Saut (dôme de giratoire, bosse) : vitesse de chute la plus forte en l'air, puis dégâts au contact selon elle. */
+let chuteLibre = 0;
+function surveillerSaut() {
+  const vy = v === moto ? moto.vy : voiture.vy;
+  const vol = v.y - v.fiche.cgHauteur - carteActive.hauteurSol(v.x, v.z);
+  if (vol > 0.3) { chuteLibre = Math.min(chuteLibre, vy); return; }
+  if (chuteLibre === 0 || (vy < chuteLibre * 0.5 && vol > -0.12)) return;
+  const force = -chuteLibre; chuteLibre = 0;
+  if (force < 3.2) return;
+  camera.secouer(borne(force / 9, 0.2, 1)); son.choc(Math.min(9, force));
+  const intensite = 2.6 + (force - 3.2) * 1.3, res = appliquerImpactDegats(degatsActifs(), 0, -v.gabarit.demiLongueur, intensite, v === moto);
+  if (res.delta <= 0) return;
+  if (v === moto) modeleMoto.appliquerDegats(degatsMoto.total);
+  else modeleVoiture.deformer(0, -v.gabarit.demiLongueur, 0, 1, borne((force - 3) * 0.06, 0.04, 0.4));
+  dire("Atterrissage brutal", 1.4);
+}
 function faucherMobilier(o: Obstacle, vx: number, vz: number, vitesse: number) {
   if (o.forme === "segment" || o.forme === "boite" || !o.casse) return;
   const objet = decorActif?.abattre?.(o) ?? null;
@@ -1596,6 +1612,7 @@ function avancer(dt: number) {
         }
       }, faucherMobilier);
       if (vn > fort) fort = vn;
+      surveillerSaut();
     }
   }
   msPhys += (performance.now() - t0 - msPhys) * 0.05;
