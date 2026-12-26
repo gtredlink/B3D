@@ -1,10 +1,4 @@
-/**
- * Moteur de rendu 3D HD chunké pour le grand monde ouvert procédural (~121 km²) :
- * terrain multi-biomes en tuiles LRU (pas 10 m, dépression -1,6 m garantie sous routes),
- * esplanade urbaine pavée continue (Port-Azur), trottoirs surélevés, passages piétons,
- * lampadaires, vibreurs d'Autodrome, accotements gravier + talus conformes, glissières 3 lisses,
- * chevrons bleu/blanc, bornes rouge/blanc, bâtiments, phare, mer animée et végétation streamée O(1).
- */
+/** Rendu 3D par tuiles pour la Grande Île d'Azur (terrain, routes, ville, décor et végétation). */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Atelier, place, toon } from "../formes.ts";

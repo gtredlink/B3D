@@ -13,7 +13,7 @@ import { obstaclesStation } from "./stations.ts";
 let graine = 7;
 const alea = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
 
-/** Texture procédurale lisse (HD). */
+/** Texture procédurale lisse. */
 function texture(t: number, peindre: (x: number, y: number) => number): THREE.DataTexture {
   const d = new Uint8Array(t * t * 4), c = new THREE.Color();
   for (let y = 0; y < t; y++) for (let x = 0; x < t; x++) {

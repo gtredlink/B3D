@@ -1,11 +1,7 @@
 /**
- * Synthèse physique zéro-moyenne de moteur 4 temps (module pur testable dans Node + code AudioWorklet autonome).
- *
- * Architecture en 3 couches organiques :
- * 1. Polyphonie de 4 résonateurs de chambre d'échappement excités aux vrais angles d'allumage (720°),
- *    avec chute de hauteur (pitch-drop) qui produit un vrai "POUM… POUM… POUM…" rond sur Mono 500 / V-Twin / V8.
- * 2. Ordres harmoniques sinusoïdaux propres (zéro sawtooth / zéro buzz) pour le chant en montée de régime.
- * 3. Souffle d'air grave très doux (< 340 Hz) + pétarades graves à la décélération + vrai rupteur + DC blocker.
+ * Synthèse moteur 4 temps (calcul DSP et AudioWorklet).
+ * Combine impulsions d'allumage aux angles réels (720°), ordres harmoniques,
+ * souffle d'échappement, pétarades à la décélération et rupteur.
  */
 import type { TypeSonMoteur } from "../physique/vehicule.ts";
 
@@ -324,7 +320,7 @@ export class SyntheMoteur {
     }
     harm *= (0.30 + 0.70 * charge) * (0.45 + 0.55 * fracRpm) * (coupe ? 0.16 : 1);
 
-    // Couche 3 : souffle grave ultra-doux (< 340 Hz) — texture d'air sans grésillement
+    // Couche 3 : souffle grave (< 340 Hz)
     this.bruitLp1 += (white - this.bruitLp1) * 0.045;
     this.bruitLp2 += (this.bruitLp1 - this.bruitLp2) * 0.045;
     const airGrave = this.bruitLp2 * p.souffle * (0.4 + 0.6 * charge) * 2.4 * (coupe ? 0.15 : 1);
@@ -344,9 +340,9 @@ export class SyntheMoteur {
   }
 }
 
-/** Code JavaScript autonome du processeur AudioWorklet (identique au DSP pur ci-dessus). */
+/** Code du processeur AudioWorklet. */
 export const CODE_WORKLET = `
-class BaladeMoteurProcessor extends AudioWorkletProcessor {
+class B3dMoteurProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.profil = {
@@ -501,5 +497,5 @@ class BaladeMoteurProcessor extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor("balade-moteur", BaladeMoteurProcessor);
+registerProcessor("b3d-moteur", B3dMoteurProcessor);
 `;

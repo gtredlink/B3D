@@ -17,7 +17,7 @@ const DEFAUT: Record<Action, string[]> = {
   vehicule: ["KeyV"], camera: ["KeyC"], carte: ["KeyM"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], pluie: ["KeyO"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
 };
 const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, menu: 9, pluie: 12, style: 13, vehicule: 14, mesures: 8 };
-const CLE = "balade3d.touches";
+const CLE = "b3d.touches";
 
 export class Entrees {
   touches: Record<Action, string[]>;

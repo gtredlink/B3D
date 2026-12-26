@@ -285,7 +285,7 @@ interface EtatGarageStocke {
   preparations: Record<string, PreparationVehicule>;
 }
 
-export const CLE_GARAGE = "balade3d.garage.v1";
+export const CLE_GARAGE = "b3d.garage.v1";
 export const CREDITS_DEPART = 1500;
 
 function stockageNavigateur(): StockageSimple | null {

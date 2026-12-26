@@ -9,7 +9,7 @@ interface ReglageMobile {
   inverser: boolean;
 }
 
-const CLE_MOBILE = "balade3d.mobile.1";
+const CLE_MOBILE = "b3d.mobile.1";
 
 interface WakeLockSentinelLike { release(): Promise<void> }
 interface OrientationEventPermission extends DeviceOrientationEvent {

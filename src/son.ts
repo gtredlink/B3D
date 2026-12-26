@@ -87,7 +87,7 @@ export class Son {
       c.audioWorklet.addModule(url)
         .then(() => {
           URL.revokeObjectURL(url);
-          const node = new AudioWorkletNode(c, "balade-moteur", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+          const node = new AudioWorkletNode(c, "b3d-moteur", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
           node.connect(this.filtreBody);
           this.worklet = node;
           this.workletPret = true;

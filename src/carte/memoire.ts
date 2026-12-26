@@ -33,7 +33,7 @@ interface EtatStocke {
   index: number;  // position courante dans `pile`
 }
 
-export const CLE_MEMOIRE_MONDES = "balade3d.mondes.v1";
+export const CLE_MEMOIRE_MONDES = "b3d.mondes.v1";
 const MAX_MONDES = 20;
 const MAX_PILE = 40;
 

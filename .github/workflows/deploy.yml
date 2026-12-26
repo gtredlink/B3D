@@ -17,11 +17,14 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      has_site_token: ${{ steps.token_check.outputs.present }}
+      pages_ok: ${{ steps.pages.outcome }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
@@ -31,18 +34,26 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Check site deploy token
+        id: token_check
+        env:
+          TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
       - name: Save dist artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: b3d-dist
           path: dist
       - name: Configure GitHub Pages
+        id: pages
         continue-on-error: true
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
         with:
           enablement: true
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outcome == 'success'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -52,24 +63,25 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
+    if: ${{ needs.build.outputs.pages_ok == 'success' }}
     continue-on-error: true
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   publish-to-gtredlink-io:
     runs-on: ubuntu-latest
     needs: build
-    if: ${{ secrets.SITE_DEPLOY_TOKEN != '' }}
+    if: ${{ needs.build.outputs.has_site_token == 'true' }}
     steps:
       - name: Download dist artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: b3d-dist
           path: b3d-dist
       - name: Checkout gtredlink.github.io
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: gtredlink/gtredlink.github.io
           token: ${{ secrets.SITE_DEPLOY_TOKEN }}

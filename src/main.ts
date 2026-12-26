@@ -78,10 +78,10 @@ const traficPiste = new Trafic();
 let traficActif: Trafic | TraficReseau = traficPiste;
 
 // --- Réglages persistants
-const CLE = "balade3d.reglages.5";
+const CLE = "b3d.reglages.1";
 const lus = (() => {
   try {
-    return JSON.parse(localStorage.getItem(CLE) ?? localStorage.getItem("balade3d.reglages.4") ?? "{}");
+    return JSON.parse(localStorage.getItem(CLE) ?? "{}");
   } catch { return {}; }
 })();
 const aides: Aides = { ...NIVEAUX.route.aides };
