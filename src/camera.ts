@@ -80,11 +80,11 @@ export class Camera {
       const casque = this.vue === 2;
       const p = auto
         ? casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(0, typeof caisse.userData.hauteur === "number" ? Math.max(1.12, caisse.userData.hauteur - 0.12) : 1.12, -0.55)
-        : new THREE.Vector3(0, casque ? 1.55 : 1.24, casque ? 0.10 : -0.02);
+        : casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(0, casque ? 1.55 : 1.24, casque ? 0.10 : -0.02);
       caisse.localToWorld(p); c.position.copy(p);
       const garde = auto ? 1 : casque ? 0.45 : 0.85, penche = m.roulis * garde * Math.cos(r.a);
       c.up.set(0, 1, 0); c.rotation.order = "YXZ";
-      c.rotation.set(m.tangage * (casque ? 0.6 : 1) - (auto ? 0.07 : casque ? 0.24 : 0.11) + r.b, -(m.cap + borne(m.lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45)) - this.regard.a - this.stick * 1.8, -penche);
+      c.rotation.set(m.tangage * (casque ? 0.6 : 1) - (auto ? 0.07 : casque ? 0.32 : 0.11) + r.b, -(m.cap + borne(m.lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45)) - this.regard.a - this.stick * 1.8, -penche);
       const baseFov = 68 + v * 0.16;
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.38), baseFov, 96) : baseFov;
     }

@@ -4,7 +4,6 @@ import type { StockageSimple } from "../src/carte/memoire.ts";
 import {
   appliquerPreparationMoto,
   appliquerPreparationVoiture,
-  coutReparation,
   CREDITS_DEPART,
   creerPreparationVide,
   FACTEUR_PRIX_MOTO,
@@ -107,7 +106,6 @@ test("GestionnaireGarage : crédits, tarifs moto/voiture, réparation, pièces a
   const store = stockageMemoire();
   const g = new GestionnaireGarage(store);
   assert.equal(g.credits, CREDITS_DEPART);
-  assert.equal(CREDITS_DEPART, 1500);
 
   // Tarifs moto cohérents avec FACTEUR_PRIX_MOTO (< voiture)
   const prixVoit = g.prixPiece("voiture", "coupe", "moteur", 1);
@@ -116,10 +114,11 @@ test("GestionnaireGarage : crédits, tarifs moto/voiture, réparation, pièces a
   assert.equal(prixMoto, Math.round((1200 * FACTEUR_PRIX_MOTO) / 50) * 50);
   assert.ok(prixMoto < prixVoit);
 
-  // Coût de réparation proportionnel aux dégâts
-  assert.equal(coutReparation(0.02, "voiture"), 0);
-  assert.ok(coutReparation(0.6, "moto") < coutReparation(0.6, "voiture"));
-  assert.equal(coutReparation(1.0, "voiture"), 750);
+  // Argent de départ réglable, borné et gardé
+  assert.equal(g.reglerDepart(-5), 0);
+  assert.equal(g.reglerDepart(Number.NaN), 0);
+  assert.equal(new GestionnaireGarage(store).depart, 0);
+  assert.equal(g.reglerDepart(1500), 1500);
 
   // On crédite suffisamment pour tester toute la séquence d'achats
   g.ajouterCredits(2500); // 4000 $

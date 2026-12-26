@@ -1,4 +1,5 @@
 /** Clavier, manette et mobile (accéléromètre + tactile), vers les commandes du véhicule. */
+import { ChoixManette, GestesMenu, type Geste, type Manette } from "./manette.ts";
 import { ControleMobile } from "./mobile.ts";
 import { borne } from "./physique/maths.ts";
 import type { Commandes } from "./physique/vehicule.ts";
@@ -6,7 +7,7 @@ import type { Commandes } from "./physique/vehicule.ts";
 export const ACTIONS = {
   gaz: "Accélérer", frein: "Freiner (avant et arrière)", freinAr: "Frein arrière, ou frein à main", gauche: "Tourner à gauche", droite: "Tourner à droite",
   monter: "Rapport supérieur", descendre: "Rapport inférieur", embrayage: "Embrayage", avance: "Poids vers l'avant (stoppie)", recule: "Poids vers l'arrière (wheeling)",
-  vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle", carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", pleinEcran: "Plein écran", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
+  vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle", carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", phares: "Pleins phares (la nuit)", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", pleinEcran: "Plein écran", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
 } as const;
 export type Action = keyof typeof ACTIONS;
 
@@ -14,9 +15,9 @@ export type Action = keyof typeof ACTIONS;
 const DEFAUT: Record<Action, string[]> = {
   gaz: ["ArrowUp", "KeyW"], frein: ["ArrowDown", "KeyS"], freinAr: ["Space"], gauche: ["ArrowLeft", "KeyA"], droite: ["ArrowRight", "KeyD"],
   monter: ["KeyE"], descendre: ["KeyQ"], embrayage: ["ShiftLeft"], avance: ["KeyF", "KeyI"], recule: ["KeyR", "KeyK"],
-  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], pluie: ["KeyO"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
+  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], pluie: ["KeyO"], phares: ["KeyX"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
 };
-const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, menu: 9, pluie: 12, style: 13, vehicule: 14, mesures: 8, boite: 11, recentrer: 15 };
+const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, carte: 8, menu: 9, boite: 10, recentrer: 11, livraisons: 12, garage: 13, vehicule: 14, phares: 15 };
 const CLE = "b3d.touches";
 
 export class Entrees {
@@ -26,6 +27,13 @@ export class Entrees {
   manette = "";
   /** Faux si le navigateur ne reconnaît pas la disposition des boutons. */
   manetteStandard = true;
+  /** Un menu est ouvert : la manette s'y déplace au lieu de conduire. */
+  enMenu = false;
+  /** Dernier geste de menu, à appliquer au panneau ouvert. */
+  geste: Geste | null = null;
+  /** Vrai si la manette est le dernier appareil utilisé. */
+  auPad = false;
+  private choix = new ChoixManette(); private gestes = new GestesMenu(); private etaitMenu = false;
   /** Quand elle est définie, reçoit la prochaine touche (changement de réglage). */
   capture: ((code: string) => void) | null = null;
   /** Stick droit horizontal : regard de côté. */
@@ -50,6 +58,8 @@ export class Entrees {
       this.bas.add(e.code);
     });
     addEventListener("keyup", (e) => this.bas.delete(e.code));
+    // Toucher l'écran ou le clavier rend la main à ces commandes.
+    addEventListener("pointerdown", (ev) => { if (ev.pointerType === "touch") this.auPad = false; }, true);
     addEventListener("blur", () => this.bas.clear());
   }
 
@@ -71,23 +81,26 @@ export class Entrees {
   }
   private tenu(a: Action) { return this.touches[a].some((c) => this.bas.has(c)) ? 1 : 0; }
 
-  private pad(): Gamepad | null {
-    for (const g of navigator.getGamepads?.() ?? [])
-      if (g?.connected && (g.mapping === "standard" || (g.axes.length >= 4 && g.buttons.length >= 8)) && !/mouse|keyboard/i.test(g.id)) return g;
-    return null;
+  private pad(): Manette | null {
+    try { return this.choix.lire(navigator.getGamepads?.() ?? []); } catch { return null; /* accès refusé par la page hôte */ }
   }
 
   lire(dt: number, voiture = false): Commandes {
     const c = this.commandes, p = this.pad();
-    this.manette = p?.id ?? ""; this.manetteStandard = !p || p.mapping === "standard";
-    const b = (i: number) => p?.buttons[i]?.value ?? 0, zone = (v = 0, m = 0.1) => (Math.abs(v) < m ? 0 : (v - Math.sign(v) * m) / (1 - m));
+    this.manette = p?.id ?? ""; this.manetteStandard = !p || p.reconnue;
+    const b = (i: number) => (this.enMenu ? 0 : p?.boutons[i] ?? 0), zone = (v = 0, m = 0.1) => (Math.abs(v) < m ? 0 : (v - Math.sign(v) * m) / (1 - m));
     if (p) {
       for (const [a, i] of Object.entries(BOUTONS) as [Action, number][]) {
-        const on = p.buttons[i]?.pressed ?? false;
-        if (on && !this.avant[i]) this.file.push(a);
+        const on = (p.boutons[i] ?? 0) > 0.5;
+        if (on && !this.avant[i] && (!this.enMenu || a === "menu")) this.file.push(a);
         this.avant[i] = on;
+        if (on) this.auPad = true;
       }
-    }
+      if (Math.abs(p.axes[0] ?? 0) > 0.4 || (p.boutons[7] ?? 0) > 0.3) this.auPad = true;
+    } else this.auPad = false;
+    if (p && this.enMenu && !this.etaitMenu) this.gestes.armer(p);
+    this.etaitMenu = this.enMenu;
+    this.geste = p && this.enMenu ? this.gestes.lire(p, dt) : null;
     // Une touche est tout ou rien : on imite le mouvement progressif de la main.
     const vers = (v: number, cible: number, monte: number, baisse: number) => v + borne(cible - v, -baisse * dt, monte * dt);
     const analog = (x: number, touche: number, val: number, m: number, d: number) => (x > 0.03 ? x : vers(val, touche, m, d));
@@ -127,7 +140,7 @@ export class Entrees {
   vibrer(fort: number, faible: number, t: number) {
     if (t - this.vibre < 0.09 || fort + faible < 0.05) return;
     this.vibre = t;
-    const v = this.pad()?.vibrationActuator;
+    const v = this.pad()?.source.vibrationActuator;
     v?.playEffect?.("dual-rumble", { duration: 120, strongMagnitude: borne(fort, 0, 1), weakMagnitude: borne(faible, 0, 1) }).catch(() => {});
   }
 }

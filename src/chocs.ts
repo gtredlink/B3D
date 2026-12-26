@@ -4,7 +4,12 @@ import type { Vehicule } from "./physique/vehicule.ts";
 import { TYPES, type Usager } from "./trafic.ts";
 
 export type Obstacle =
-  | { forme?: "rond"; x: number; z: number; r: number; nom: string; yMin?: number; yMax?: number }
+  | { forme?: "rond"; x: number; z: number; r: number; nom: string; yMin?: number; yMax?: number;
+    /** Mobilier qui cède : énergie absorbée (J), masse (kg) et hauteur (m). */
+    casse?: { energie: number; masse: number; hauteur: number };
+    mobilier?: { famille: "borne" | "lampadaire" | "panneau"; i: number };
+    /** Déjà couché : ne gêne plus personne. */
+    tombe?: boolean }
   | { forme: "segment"; x1: number; z1: number; x2: number; z2: number; r: number; nom: string; yMin?: number; yMax?: number }
   | { forme: "boite"; x: number; z: number; cap: number; dl: number; dL: number; nom: string; yMin?: number; yMax?: number };
 
@@ -41,12 +46,28 @@ export interface InfoImpact {
   usager?: Usager;
 }
 
+/**
+ * Un poteau qui cède freine le véhicule de l'énergie de sa rupture et de la masse qu'il emporte, sans l'arrêter.
+ * Rend la vitesse perdue (m/s), ou -1 s'il tient bon.
+ */
+export function faucher(k: Corps, o: Obstacle, c: Contact2D): number {
+  if (o.forme === "segment" || o.forme === "boite" || !o.casse) return -1;
+  const { energie, masse } = o.casse, s = k.vx * c.nx + k.vz * c.nz, vn = Math.abs(s);
+  if (0.5 * k.m * vn * vn < energie) return -1;
+  // Collision parfaitement inélastique avec le poteau, puis énergie de rupture.
+  const v1 = (vn * k.m) / (k.m + masse), v2 = Math.sqrt(Math.max(0, v1 * v1 - (2 * energie) / k.m)), perte = vn - v2;
+  k.vx -= Math.sign(s) * perte * c.nx; k.vz -= Math.sign(s) * perte * c.nz;
+  o.tombe = true;
+  return perte;
+}
+
 /** Rend la violence du choc le plus fort (m/s), 0 sans contact. */
 export function chocs(
   j: Vehicule,
   trafic: TraficChocable,
   autour: (x: number, z: number) => Obstacle[],
   onImpact?: (info: InfoImpact) => void,
+  onFauche?: (o: Obstacle, vx: number, vz: number, vitesse: number) => void,
 ): number {
   const k = corpsDe(j); let pire = 0, nom = "", touche = false, px = j.x, pz = j.z, nx = 0, nz = 1;
   let usager: Usager | undefined;
@@ -61,15 +82,29 @@ export function chocs(
     if (vn > 1) trafic.liberer(o);
   }
   for (const o of autour(k.x, k.z)) {
+    if ("tombe" in o && o.tombe) continue;
     const c = testerObstacle(k, o, j.y);
-    if (c) noter(heurter(k, null, c, o.forme === "segment" ? 0.12 : 0.2, o.forme === "segment" ? 0.18 : 0.35), o.nom, c);
+    if (!c) continue;
+    const vx = k.vx, vz = k.vz, perte = faucher(k, o, c);
+    if (perte >= 0) {
+      const v = Math.hypot(vx, vz), lourd = (o as { casse?: { masse: number } }).casse!.masse > 8;
+      // Une auto s'en tire avec une bosse. À moto un vrai mât fait tomber, pas une balise souple.
+      noter(lourd ? (j.genre === "moto" ? Math.min(v, 14) : Math.min(3.6, 2.6 + perte * 0.4)) : 0.5, o.nom, c);
+      onFauche?.(o, vx, vz, v);
+      continue;
+    }
+    noter(heurter(k, null, c, o.forme === "segment" ? 0.12 : 0.2, o.forme === "segment" ? 0.18 : 0.35), o.nom, c);
   }
   // Les véhicules du trafic déjà accidentés (libre > 0) rebondissent aussi contre le décor fixe.
   for (const o of trafic.usagers) {
     if (!o.libre) continue;
     for (const obs of autour(o.x, o.z)) {
+      if ("tombe" in obs && obs.tombe) continue;
       const c = testerObstacle(o, obs);
-      if (c) heurter(o, null, c, obs.forme === "segment" ? 0.12 : 0.2, obs.forme === "segment" ? 0.2 : 0.35);
+      if (!c) continue;
+      const vx = o.vx, vz = o.vz;
+      if (faucher(o, obs, c) >= 0) onFauche?.(obs, vx, vz, Math.hypot(vx, vz));
+      else heurter(o, null, c, obs.forme === "segment" ? 0.12 : 0.2, obs.forme === "segment" ? 0.2 : 0.35);
     }
   }
   if (!touche) return 0;

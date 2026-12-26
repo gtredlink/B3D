@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { creerDegats } from "../src/degats.ts";
 import { PrimesFigures } from "../src/figures.ts";
 import { ECART_FROLEMENT, Frolements } from "../src/frolements.ts";
-import { factureReparation } from "../src/garage.ts";
+import { aPrelever, factureReparation, prixVehicule } from "../src/valeur.ts";
+import { MOTOS } from "../src/motos.ts";
+import { VOITURES } from "../src/voitures.ts";
 import { emportVehicule, estTaxi, GestionnaireLivraisons, type PointRelais } from "../src/livraisons.ts";
 
 const RELAIS: PointRelais[] = [
@@ -56,16 +58,34 @@ test("missions : elles survivent à un rechargement, et une sauvegarde abîmée 
   }
 });
 
-test("facture : nulle si intact, croissante avec les dégâts, détaillée par organe", () => {
+test("facture : proportionnelle à la valeur du véhicule et à la gravité, avec franchise d'assurance", () => {
   const d = creerDegats();
-  assert.equal(factureReparation(d, "voiture").total, 0);
+  assert.equal(factureReparation(d, 20000).total, 0);
   let avant = 0;
-  for (const t of [0.1, 0.3, 0.6, 1]) { d.total = t; const f = factureReparation(d, "voiture").total; assert.ok(f > avant); avant = f; }
-  d.moteurCasse = true;
-  const f = factureReparation(d, "voiture");
-  assert.equal(f.total, avant + 900);
+  for (const g of [0.1, 0.3, 0.6, 1]) { d.total = g; const f = factureReparation(d, 20000).total; assert.ok(f > avant); avant = f; }
+  d.total = 0.3; d.moteurCasse = true;
+  const f = factureReparation(d, 20000), cher = factureReparation(d, 200000);
   assert.ok(f.lignes.some((l) => l.nom === "moteur"));
   assert.equal(f.total, f.lignes.reduce((s, l) => s + l.cout, 0));
+  assert.ok(Math.abs(cher.total / f.total - 10) < 0.1);
+  const assure = factureReparation(d, 20000, "franchise");
+  assert.ok(assure.aPayer < f.aPayer && assure.aPayer >= 220, `franchise ${assure.aPayer}`);
+  assert.equal(factureReparation(d, 20000, "gratuit").aPayer, 0);
+  // La difficulté adoucit la note, et un accident ne ruine jamais.
+  const note = (n: "facile" | "moyen" | "difficile", argent = 1e6) => aPrelever(assure, argent, n);
+  assert.ok(note("facile") < note("moyen") && note("moyen") < note("difficile"));
+  assert.ok(note("difficile", 1000) <= 450 && note("facile", 1000) <= 80 && note("facile", 0) === 0);
+  // Destruction complète : jamais plus cher que le véhicule.
+  Object.assign(d, { total: 1, roues: [1, 1, 1, 1], tirage: 1, pareChocsAvPerdu: true, pareChocsArPerdu: true, capotPlie: true });
+  const e = factureReparation(d, 20000);
+  assert.ok(e.epave && e.total <= 20000);
+});
+
+test("valeur : du simple au centuple, dans des ordres de grandeur réalistes", () => {
+  const prix = (id: string) => prixVehicule([...MOTOS, ...VOITURES].find((f) => f.id === id)!);
+  for (const [id, min, max] of [["mesange_mt", 6500, 9500], ["mono125", 3500, 6000], ["citadine", 14000, 24000], ["gti", 35000, 60000], ["taxi_diesel", 25000, 60000], ["taxi_elec", 30000, 65000]] as const)
+    assert.ok(prix(id) >= min && prix(id) <= max, `${id} : ${prix(id)} $`);
+  for (const f of [...MOTOS, ...VOITURES]) assert.ok(prixVehicule(f) > 3000 && prixVehicule(f) < 3_500_000, `${f.nom} : ${prixVehicule(f)} $`);
 });
 
 /** Le joueur croise une voiture à `ecart` mètres. */

@@ -187,6 +187,8 @@ export type MissionSauvee = Omit<MissionLivraison, "depart" | "arrivee"> & { dep
 export class GestionnaireLivraisons {
   offres: MissionLivraison[] = [];
   taxis: MissionLivraison[] = [];
+  /** Un vrai taxi facture ses courses plus cher. */
+  majorationTaxi = 1;
   actives: MissionLivraison[] = [];
   livrees = 0;
   private relais: readonly PointRelais[] = [];
@@ -259,7 +261,7 @@ export class GestionnaireLivraisons {
       titre: titres[Math.floor(this.alea() * titres.length)],
       emplacements: 0,
       poidsKg: passagers * MASSE_PASSAGER,
-      recompenseBase: Math.round(borne((90 + m.distanceM * 0.15) * diff * (1 + 0.18 * (passagers - 1)), 100, 2600) / 10) * 10,
+      recompenseBase: Math.round(borne((120 + m.distanceM * 0.2) * diff * (1 + 0.18 * (passagers - 1)), 120, 3400) / 10) * 10,
       // Les routes font environ 1,4 fois le vol d'oiseau.
       tempsCible: Math.round((m.distanceM * 1.4) / 21 + 25),
       fragile: false,
@@ -425,7 +427,7 @@ export class GestionnaireLivraisons {
           const bonusIntact = estTaxi(m)
             ? Math.round(m.recompenseBase * 0.25 * borne((m.integrite - 60) / 40, 0, 1))
             : m.fragile && m.integrite >= 98 ? Math.round(m.recompenseBase * 0.15) : 0;
-          const gain = Math.max(50, baseAjustee + bonusRapide + bonusIntact);
+          const gain = Math.round(Math.max(50, baseAjustee + bonusRapide + bonusIntact) * (estTaxi(m) ? this.majorationTaxi : 1));
           aRetirer.push(i);
           this.livrees++;
           evs.push({ type: "livree", mission: m, gain, bonusRapide, bonusIntact, penaliteCasse });

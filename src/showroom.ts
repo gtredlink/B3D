@@ -1,4 +1,5 @@
 /** Sous-menu de choix du véhicule : genre, catégories, recherche, tri et fiches comparables. */
+import { prixVehicule } from "./valeur.ts";
 import type { CapaciteEmport } from "./livraisons.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
@@ -65,6 +66,9 @@ function rendre() {
   const o = options;
   const tous: readonly (FicheMoto | FicheVoiture)[] = genre === "moto" ? o.motos : o.voitures;
   const cherche = simple(($("sr-recherche") as HTMLInputElement).value.trim()), tri = ($("sr-tri") as HTMLSelectElement).value as Tri;
+  // Rien dans cette famille mais un résultat dans l'autre : on y passe, plutôt que d'afficher une liste vide.
+  const trouve = (f: FicheMoto | FicheVoiture) => simple(`${f.nom} ${f.categorie} ${f.architecture} ${f.description}`).includes(cherche);
+  if (cherche && !tous.some(trouve) && (genre === "moto" ? o.voitures : o.motos).some(trouve)) { genre = genre === "moto" ? "voiture" : "moto"; categorie = ""; rendre(); return; }
   $("sr-genres").replaceChildren(
     bouton(`Voitures (${o.voitures.length})`, genre === "voiture", () => { genre = "voiture"; categorie = ""; }),
     bouton(`Motos (${o.motos.length})`, genre === "moto", () => { genre = "moto"; categorie = ""; }),
@@ -78,7 +82,7 @@ function rendre() {
 
   const ordre = [...comptes.keys()], emport = (f: FicheMoto | FicheVoiture) => o.emport(genre, f.id);
   const liste = tous
-    .filter((f) => (!categorie || f.categorie === categorie) && (!cherche || simple(`${f.nom} ${f.categorie} ${f.architecture} ${f.description}`).includes(cherche)))
+    .filter((f) => (!categorie || f.categorie === categorie) && (!cherche || trouve(f)))
     .sort((a, b) => tri === "puissance" ? puissance(b) - puissance(a)
       : tri === "masse" ? a.masse - b.masse
       : tri === "ratio" ? a.masse / puissance(a) - b.masse / puissance(b)
@@ -100,6 +104,8 @@ function rendre() {
       jauge("Poids/puissance", `${(f.masse / ch).toFixed(1).replace(".", ",")} kg/ch`, ref / (f.masse / ch) * 1.2),
       jauge("Emport", `${cap.tailleMax}, ${cap.poidsMaxKg} kg${genre === "voiture" && cap.passagers ? `, ${cap.passagers} pass.` : ""}`, Math.sqrt(cap.poidsMaxKg / (genre === "moto" ? 60 : 1300))),
     );
+    const prix = document.createElement("span"); prix.className = "sr-prix"; prix.textContent = `Valeur ${prixVehicule(f).toLocaleString("fr-FR")} $`;
+    b.append(prix);
     b.onclick = () => { o.choisir(genre, f.id); rendre(); };
     return b;
   }));

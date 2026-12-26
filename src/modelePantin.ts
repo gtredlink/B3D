@@ -1,6 +1,8 @@
 /** Corps 3D du motard éjecté, posé sur les points du pantin. */
 import * as THREE from "three";
 import { toon } from "./formes.ts";
+import { geometrieCasque } from "./motoCasque.ts";
+import { matiereMoto } from "./motoFormes.ts";
 import { POINTS, type Pantin, type PointPantin } from "./physique/pantin.ts";
 
 const HAUT = new THREE.Vector3(0, 1, 0);
@@ -27,10 +29,7 @@ export class ModelePantin {
       this.membres.push({ m: ajouter(new THREE.CapsuleGeometry(r, 1, 3, 8), quoi === "veste" ? this.veste : pantalon), a: POINTS.indexOf(a), b: POINTS.indexOf(b) });
     }
     this.buste = ajouter(new THREE.BoxGeometry(0.4, 0.52, 0.22), this.veste);
-    this.casque = ajouter(new THREE.SphereGeometry(0.142, 16, 12), toon({ color: 0xe4e8ee }));
-    const visiere = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8, 0, Math.PI, 0.9, 0.9), noir);
-    visiere.position.z = -0.022; visiere.rotation.y = Math.PI;
-    this.casque.add(visiere);
+    this.casque = ajouter(geometrieCasque("route", 0xe4e8ee, 0x2d4f7f, 0x24262c), matiereMoto());
     for (const n of ["mainG", "mainD", "piedG", "piedD"] as PointPantin[]) this.bouts.push({ m: ajouter(new THREE.SphereGeometry(n.startsWith("main") ? 0.055 : 0.08, 8, 6), noir), i: POINTS.indexOf(n) });
     this.racine.visible = false;
     scene.add(this.racine);

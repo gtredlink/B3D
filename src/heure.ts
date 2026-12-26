@@ -5,9 +5,9 @@ export type ModeHeure = "jour" | "soir" | "nuit" | "cycle";
 export const MODES_HEURE: Record<ModeHeure, { nom: string; heure: number }> = {
   jour: { nom: "Jour", heure: 10.5 }, soir: { nom: "Coucher de soleil", heure: 18.9 }, nuit: { nom: "Nuit", heure: 23 }, cycle: { nom: "Cycle jour-nuit", heure: 9 },
 };
-/** En cycle, une journée dure 24 minutes : une minute par heure. */
-export const SECONDES_PAR_HEURE = 60;
-export const avancerHeure = (h: number, dt: number) => (h + dt / SECONDES_PAR_HEURE) % 24;
+/** Durée d'une journée complète en mode cycle, en minutes réelles. */
+export const DUREES_CYCLE: readonly [minutes: number, nom: string][] = [[6, "Très rapide (6 min)"], [12, "Rapide (12 min)"], [24, "Normale (24 min)"], [60, "Lente (1 h)"], [180, "Très lente (3 h)"], [1440, "Temps réel (24 h)"]];
+export const avancerHeure = (h: number, dt: number, minutesParJour = 24) => (h + (dt * 24) / (minutesParJour * 60)) % 24;
 export const texteHeure = (h: number) => { const m = Math.floor(h * 60) % 1440; return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
 
 type C3 = [number, number, number];

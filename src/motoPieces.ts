@@ -1,0 +1,461 @@
+/** Partie cycle et mécanique des motos : roues, fourche, bras oscillant, moteur par architecture, échappement et cadre. */
+import * as THREE from "three";
+import { ACIER, ALU, CHROME, DISQUE, FONTE, Forge, GOMME, NOIRMAT, OR, PLASTIQUE, REFLECTEUR, anodise, lisser, matiere, place, type Matiere, type P3 } from "./motoFormes.ts";
+import type { Gabarit } from "./motoGabarit.ts";
+
+const TAU = Math.PI * 2;
+type P2 = [number, number];
+const miroir = (d: P2[]): P2[] => [...d, ...d.slice(0, -1).reverse().map(([x, y]) => [-x, y] as P2)];
+const pol = (x: number, r: number, a: number): P3 => [x, Math.cos(a) * r, Math.sin(a) * r];
+/** Demi-largeur du moyeu arrière : plan du disque à droite, de la couronne à gauche. */
+export const xMoyeu = (G: Gabarit) => Math.max(G.lAr / 2 + 0.012, 0.088);
+const classique = (G: Gabarit) => G.genre === "retro" || G.genre === "custom" || G.genre === "scrambler";
+
+export function roue(G: Gabarit, avant: boolean) {
+  const F = new Forge(), r = avant ? G.rAv : G.rAr, l = avant ? G.lAv : G.lAr, H = 0.045 + 0.32 * l, rj = r - H, rin = rj - 0.03, C = G.C;
+  // Pneu à profil rond, flancs galbés.
+  F.de(GOMME).tour(lisser(miroir([[-0.34 * l, rj - 0.004], [-0.46 * l, rj + 0.12 * H], [-0.5 * l, rj + 0.36 * H], [-0.47 * l, rj + 0.6 * H], [-0.36 * l, rj + 0.81 * H], [-0.19 * l, rj + 0.95 * H], [0, rj + H]]), 2), { seg: 36 });
+  if (G.crampons) for (let i = 0; i < 26; i++) for (const s of [-1, 0, 1]) {
+    const a = ((i + (s ? 0.5 : 0)) / 26) * TAU, R = r - (s ? 0.11 * H : 0) + 0.003;
+    F.boite([l * 0.24, 0.016, 0.03], pol(s * 0.3 * l, R, a), [a, 0, 0]);
+  }
+  // Jante : creux, rebords, liseré.
+  F.de(C.jante).tour(miroir([[-0.4 * l, rj + 0.012], [-0.385 * l, rj - 0.003], [-0.3 * l, rj - 0.013], [-0.14 * l, rj - 0.027], [0, rin]]), { seg: 36 });
+  const wh = avant ? l + 0.024 : 2 * xMoyeu(G) - 0.012, rm = G.rayons ? 0.04 : 0.036;
+  F.de(G.rayons ? (classique(G) ? CHROME : ALU) : C.jante).tour([[-wh / 2, 0.016], [-wh / 2, rm * 0.8], [-wh * 0.36, rm], [wh * 0.36, rm], [wh / 2, rm * 0.8], [wh / 2, 0.016]], { seg: 16, vif: true });
+  if (G.rayons) {
+    F.de(CHROME);
+    for (let i = 0; i < 36; i++) {
+      const s = i % 2 ? 1 : -1, a = (i / 36) * TAU, d = i % 4 < 2 ? 0.5 : -0.5;
+      F.barre(pol(s * wh * 0.36, rm * 0.95, a + d), pol(s * 0.012, rin + 0.003, a), 0.0026, 0.0026, 4);
+    }
+  } else {
+    const nb = G.branches, d = G.paires ? (Math.PI / nb) * 0.52 : 0;
+    F.de(C.jante);
+    for (let i = 0; i < nb; i++) for (const s of G.paires ? [-1, 1] : [0]) {
+      const a = (i / nb) * TAU;
+      F.tube([pol(0, rm * 0.7, a + s * d * 0.45), pol(0, rin * 0.55, a + s * d * 0.8 + (G.paires ? 0 : 0.07)), pol(0, rin + 0.006, a + s * d)], [0.012, 0.008, 0.0085], { n: 6, sub: 3, ex: 2.3, bouts: false });
+    }
+  }
+  const frette = G.genre === "sport" || G.variante === "italien" ? OR : classique(G) ? ALU : NOIRMAT, onde = G.genre === "sport" || G.genre === "sm" || G.f.visuel.style === "mt" || G.f.visuel.style === "triple";
+  const disque = (x: number, rd: number) => {
+    const ri = rd * 0.7, t = 0.0028;
+    F.de(DISQUE).tour([[x - t, ri], [x - t, rd], [x + t, rd], [x + t, ri], [x - t, ri]], { seg: 40, vif: true, onde: onde ? (a, rr) => rr * (1 + (rr > ri + 1e-6 ? 0.016 : -0.02) * Math.cos(a * 10)) : undefined });
+    F.de(frette);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; F.barre(pol(x, 0.03, a + 0.25), pol(x, ri + 0.004, a), 0.0075, 0.006, 4); }
+    F.tour([[x - 0.004, 0.024], [x - 0.004, 0.04], [x + 0.004, 0.04], [x + 0.004, 0.024]], { seg: 14, vif: true });
+  };
+  if (avant) for (const s of G.disques === 2 ? [-1, 1] : [-1]) disque(s * (l / 2 + 0.016), Math.min(G.rDisque, rin - 0.012));
+  else {
+    const xh = xMoyeu(G);
+    if (G.genre === "retro") F.de(ALU).tour([[xh - 0.07, 0.05], [xh - 0.065, 0.088], [xh - 0.02, 0.092], [xh - 0.012, 0.07], [xh - 0.008, 0.03]], { seg: 24, vif: true }); else disque(xh, G.genre === "custom" ? 0.13 : 0.115);
+    if (G.transmission !== "cardan") {
+      const rc = G.transmission === "courroie" ? 0.135 : 0.1, dents = G.transmission === "chaine";
+      F.de(G.transmission === "courroie" ? ALU : G.genre === "sport" ? OR : ACIER).tour([[-xh - 0.003, 0.045], [-xh - 0.003, rc], [-xh + 0.003, rc], [-xh + 0.003, 0.045]], { seg: 60, vif: true, onde: dents ? (a, rr) => rr > 0.06 ? rr + 0.004 * Math.sign(Math.cos(a * 30)) : rr : undefined });
+    }
+  }
+  return F.geometrie();
+}
+
+/** Partie haute de la direction, dans le repère de la fourche (y le long de la colonne). */
+export function fourcheHaut(F: Forge, G: Gabarit) {
+  const { xT, L, C, genre } = G, chr = classique(G), tes = chr ? ALU : NOIRMAT, [gx, gy, gz] = G.poignee;
+  F.de(tes).galet([2 * xT + 0.075, 0.028, 0.09], [0, 0.047, 0.012], [0, 0, 0], 0.012).galet([2 * xT + 0.072, 0.036, 0.085], [0, -0.165, 0.012], [0, 0, 0], 0.014);
+  F.de(ACIER).barre([0, -0.18, 0.035], [0, 0.07, 0.035], 0.016).de(chr ? CHROME : ALU).barre([0, 0.06, 0.035], [0, 0.072, 0.035], 0.02, 0.018, 8);
+  F.sym(() => {
+    if (G.inv) {
+      F.de(C.fourche).barre([xT, 0.068, 0], [xT, -L + 0.31, 0], 0.0275, 0.0275, 14).de(NOIRMAT).barre([xT, -L + 0.31, 0], [xT, -L + 0.292, 0], 0.029, 0.027, 14);
+      F.de(anodise(0x2a2c33)).barre([xT, 0.068, 0], [xT, 0.08, 0], 0.022, 0.018, 10);
+    } else {
+      F.de(CHROME).barre([xT, 0.062, 0], [xT, -L + 0.2, 0], 0.0205, 0.0205, 12).de(ALU).barre([xT, 0.062, 0], [xT, 0.072, 0], 0.022, 0.017, 10);
+      if (genre === "scrambler" || G.variante === "mono") {
+        // Soufflets de fourche.
+        const p: P2[] = []; for (let i = 0; i <= 12; i++) p.push([-0.185 - (i / 12) * (L - 0.5), i % 2 ? 0.031 : 0.024]);
+        F.de(GOMME).tour(p, { seg: 10, p: [xT, 0, 0], rot: [0, 0, Math.PI / 2] });
+      }
+    }
+  });
+
+  // Guidon : cintre tubulaire ou bracelets.
+  const bracelets = genre === "sport" || G.variante === "cafe", dir = new THREE.Vector3(), g = new THREE.Vector3(gx, gy, gz), noirGuidon = chr ? CHROME : anodise(0x1c1d22);
+  let pts: P3[];
+  if (bracelets) pts = [[xT, gy + 0.03, 0.0], [gx, gy, gz]];
+  else if (genre === "custom") pts = [[0, 0.085, 0.03], [0.1, 0.1, 0.03], [gx * 0.62, gy + 0.02, gz * 0.35], [gx * 0.92, gy + 0.005, gz * 0.8], [gx, gy, gz]];
+  else { const yb = Math.max(0.085, gy - (genre === "sm" || genre === "trail" ? 0.07 : genre === "retro" || genre === "scrambler" ? 0.075 : 0.045)), zb = 0.03; pts = [[0, yb, zb], [0.085, yb, zb], [gx * 0.52, gy - 0.012, gz * 0.42 + zb * 0.5], [gx * 0.8, gy, gz * 0.82], [gx, gy, gz]]; }
+  dir.set(...pts[pts.length - 1]).sub(new THREE.Vector3(...pts[pts.length - 2])).normalize();
+  const le = (k: number, d: P3 = [0, 0, 0]): P3 => [g.x + dir.x * k + d[0], g.y + dir.y * k + d[1], g.z + dir.z * k + d[2]];
+  F.sym(() => {
+    F.de(noirGuidon).tube(pts, 0.0115, { n: 8, sub: 4, bouts: false });
+    if (bracelets) F.de(ALU).barre([xT, gy + 0.045, 0], [xT, gy + 0.015, 0], 0.034, 0.034, 12);
+    else F.de(tes).barre([0.05, 0.05, 0.02], [0.05, pts[0][1] + 0.012, pts[0][2]], 0.016, 0.02, 8);
+    F.de(GOMME).barre(le(-0.118), le(0.004), 0.0172, 0.0172, 10).de(chr ? CHROME : ALU).barre(le(0.004), le(0.024), 0.016, 0.013, 10);
+    // Levier, cocotte, commodo.
+    F.de(chr ? CHROME : anodise(0x26272c)).tube([le(-0.15, [0, 0, -0.018]), le(-0.1, [0, -0.004, -0.05]), le(-0.005, [0, -0.008, -0.047])], [0.007, 0.005, 0.0042], { n: 6, sub: 3 });
+    F.de(PLASTIQUE).galet([0.04, 0.032, 0.042], le(-0.145), [0, 0, 0], 0.01, 2);
+    if (genre === "trail" || genre === "sm") {
+      // Protège-mains.
+      const c = genre === "sm" ? C.corps : PLASTIQUE;
+      F.de(c).voile([[le(-0.15, [0, 0.035, -0.035]), le(-0.07, [0, 0.04, -0.075]), le(0.02, [0, 0.03, -0.03])], [le(-0.15, [0, -0.005, -0.06]), le(-0.07, [0, -0.005, -0.095]), le(0.03, [0, -0.005, -0.035])], [le(-0.15, [0, -0.045, -0.035]), le(-0.07, [0, -0.05, -0.07]), le(0.02, [0, -0.04, -0.02])]], { sub: 3 });
+    }
+    if (genre !== "sport" && genre !== "gt" && G.variante !== "enduro") {
+      // Rétroviseur sur tige.
+      const b = le(-0.15, [0, 0.012, -0.012]), h = chr ? 0.13 : G.f.visuel.style === "mt" ? 0.06 : 0.095, t: P3 = [b[0] + 0.05, b[1] + h, b[2] - 0.005];
+      F.de(chr ? CHROME : NOIRMAT).tube([b, [b[0] + 0.012, b[1] + h * 0.55, b[2] - 0.015], t], 0.0048, { n: 6, sub: 3 });
+      if (chr) F.bille(0.052, [t[0] + 0.03, t[1] + 0.02, t[2]], [1, 1, 0.32]).de(REFLECTEUR).bille(0.046, [t[0] + 0.03, t[1] + 0.02, t[2] + 0.012], [1, 1, 0.12]);
+      else F.bille(0.06, [t[0] + 0.035, t[1] + 0.012, t[2]], [1, 0.56, 0.3], [0, 0, 0.12]).de(REFLECTEUR).bille(0.053, [t[0] + 0.035, t[1] + 0.012, t[2] + 0.014], [1, 0.52, 0.1], [0, 0, 0.12]);
+    }
+  });
+  if (!bracelets) F.de(matiere(0xd9d9cf, 0.45)).barre(le(-0.16, [0, 0.022, -0.022]), le(-0.16, [0, 0.052, -0.022]), 0.017, 0.017, 10);
+  if (genre === "sm" || genre === "trail" || genre === "scrambler") F.de(ALU).barre([-gx * 0.5, gy + 0.02, gz * 0.4 + 0.015], [gx * 0.5, gy + 0.02, gz * 0.4 + 0.015], 0.007);
+}
+
+/** Bloc compteur : coque autour de l'écran (posé en (0, 0.1225, -0.0795), incliné de 0,82 rad). */
+export function tableauDeBord(F: Forge, G: Gabarit) {
+  const chr = classique(G);
+  if (chr) {
+    // Deux compteurs ronds chromés : l'écran y est découpé en deux cadrans (voir `ecranRond` dans modeleMoto.ts).
+    F.dans(place([0, 0.1225, -0.0795], [-0.82, 0, 0]), () => {
+      for (const [cx, cy, r] of [[-0.045, 0, 0.04], [0.048, -0.004, 0.03]]) F.de(CHROME).tour([[-0.045, r * 0.5], [-0.03, r * 1.02], [-0.004, r * 1.13], [0.003, r * 1.13], [0.004, r * 1.02]], { seg: 20, p: [cx, cy, 0], rot: [0, -Math.PI / 2, 0] });
+    });
+    F.de(NOIRMAT).galet([0.1, 0.03, 0.05], [0, 0.075, -0.07], [-0.5, 0, 0], 0.01, 1);
+    return;
+  }
+  F.de(PLASTIQUE).galet([0.172, 0.104, 0.03], [0, 0.111, -0.092], [-0.82, 0, 0], 0.014);
+  F.de(NOIRMAT).galet([0.06, 0.05, 0.06], [0, 0.07, -0.06], [-0.5, 0, 0], 0.012);
+}
+
+/** Partie basse de fourche, suspendue : origine à l'axe de roue, y le long de la colonne. */
+export function fourcheBas(F: Forge, G: Gabarit) {
+  const { xT, L, rAv: r, lAv: l, C, genre } = G, chr = classique(G), st = G.f.visuel.style;
+  const fourreau = chr ? (G.variante === "bobber" ? NOIRMAT : ALU) : st === "mt" ? matiere(0x26282d, 0.42, 0.6) : matiere(0x3a3d44, 0.4, 0.7);
+  F.sym(() => {
+    if (G.inv) F.de(CHROME).barre([xT, 0.05, 0], [xT, L - 0.25, 0], 0.0215, 0.0215, 12).de(fourreau).galet([0.05, 0.1, 0.062], [xT, 0.02, 0], [0, 0, 0], 0.016);
+    else F.de(fourreau).barre([xT, -0.012, 0], [xT, 0.31, 0], 0.027, 0.03, 14).galet([0.045, 0.07, 0.06], [xT, 0.0, 0.004], [0, 0, 0], 0.016).de(GOMME).barre([xT, 0.31, 0], [xT, 0.325, 0], 0.031, 0.026, 12);
+  });
+  F.de(ACIER).barre([-xT - 0.028, 0, 0], [xT + 0.028, 0, 0], 0.011, 0.011, 10);
+  // Étriers.
+  const rd = Math.min(G.rDisque, r - 0.045 - 0.32 * l - 0.042), R = rd - 0.022, an = 0.42, coul = genre === "sport" || G.variante === "italien" ? OR : chr ? ALU : matiere(0x1a1b1f, 0.35, 0.5);
+  for (const s of G.disques === 2 ? [-1, 1] : [-1]) {
+    const x = s * (l / 2 + 0.018);
+    F.de(coul).galet([0.052, 0.092, 0.05], [x, R * Math.sin(an), R * Math.cos(an)], [-an, 0, 0], 0.014);
+    F.de(fourreau).galet([0.02, 0.05, 0.07], [s * (xT - 0.012), R * Math.sin(an) * 0.9, R * Math.cos(an) * 0.55], [-an, 0, 0], 0.008, 2);
+  }
+  if (genre === "sm") return;
+  // Garde-boue ajusté au pneu, dans des axes verticaux.
+  const coulGB = chr ? (genre === "custom" ? C.corps : CHROME) : genre === "trail" ? PLASTIQUE : C.corps, w = l / 2 + 0.016;
+  const [f0, f1] = genre === "retro" || genre === "custom" ? [-1.75, 1.05] : genre === "scrambler" ? [-1.2, 0.75] : [-1.3, 0.98], jupe = genre === "sport" || genre === "gt" || genre === "naked";
+  const lignes: P3[][] = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8, a = f0 + (f1 - f0) * t, fin = chr ? 1 : 0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.12)) ** 0.7, wi = w * fin;
+    const d = (jupe ? 0.075 * Math.exp(-(((a + G.eps) / 0.3) ** 2)) : 0) + (G.variante === "tourer" ? 0.05 : 0.012), Rt = r + 0.02, Rs = r - 0.012;
+    lignes.push([[-wi, Rs - d], [-wi * 0.96, Rs + 0.012], [-wi * 0.6, Rt - 0.004], [0, Rt], [wi * 0.6, Rt - 0.004], [wi * 0.96, Rs + 0.012], [wi, Rs - d]].map(([x, R2]) => [x, Math.cos(a) * R2, -Math.sin(a) * R2] as P3));
+  }
+  F.dans(new THREE.Matrix4().makeRotationX(-G.eps), () => {
+    F.de(coulGB).voile(lignes, { sub: 3, subV: 2 });
+    if (chr) F.de(CHROME).sym(() => { for (const a of [f0 + 0.12, f1 - 0.15]) F.barre([w + 0.006, 0.01, 0], [w + 0.004, Math.cos(a) * (r - 0.02), -Math.sin(a) * (r - 0.02)], 0.004, 0.004, 5); });
+  });
+}
+
+/** Bras oscillant, transmission et lèche-roue : origine au pivot, axe de roue en (0, yA, zA). */
+export function brasOscillant(F: Forge, G: Gabarit) {
+  const yA = G.rAr - 0.4, zA = G.zAr - 0.17, xh = xMoyeu(G), xa = xh + 0.036, chr = classique(G), sport = G.genre === "sport", st = G.f.visuel.style;
+  const coul = chr || G.cadre === "berceau" ? NOIRMAT : st === "mt" ? matiere(0x34363c, 0.45, 0.6) : sport || G.genre === "gt" || st === "triple" ? ALU : matiere(0x2c2e34, 0.45, 0.6);
+  const mono = G.variante === "gs";
+  if (mono) F.de(ALU).tube([[xa - 0.03, 0, -0.02], [xa - 0.01, yA * 0.5 + 0.01, zA * 0.5], [xa - 0.02, yA, zA - 0.05]], [0.05, 0.046, 0.05], { n: 14, sub: 3 }).tour([[0.07, 0.03], [0.06, 0.085], [0, 0.09], [-0.03, 0.07], [-0.035, 0.03]], { seg: 20, p: [xh - 0.02, yA, zA] });
+  else F.de(coul).sym(() => {
+    if (chr) F.tube([[xa - 0.02, 0, 0], [xa, yA * 0.5, zA * 0.5], [xa, yA, zA + 0.03]], 0.019, { n: 10, sub: 2 });
+    else F.coque([[-0.03, -0.04, 0.04, 0.02, 5, 1, 1, 0.5, xa - 0.03], [zA * 0.3, yA * 0.3 - 0.042, yA * 0.3 + (sport ? 0.085 : 0.05), 0.019, 5, 1, sport ? 0.7 : 1, 0.5, xa - 0.008], [zA * 0.72, yA * 0.72 - 0.036, yA * 0.72 + (sport ? 0.06 : 0.04), 0.017, 5, 1, 1, 0.5, xa], [zA + 0.055, yA - 0.03, yA + 0.03, 0.014, 5, 1, 1, 0.5, xa]], { n: 12, sub: 3 });
+    F.galet([0.012, 0.045, 0.07], [xa + 0.016, yA, zA + 0.01], [0, 0, 0], 0.005, 2);
+  });
+  F.galet([2 * xa - 0.04, 0.07, 0.07], [0, yA * 0.2 + 0.004, zA * 0.21], [0, 0, 0], 0.02);
+  F.de(ACIER).barre([-xa - 0.03, yA, zA], [xa + 0.03, yA, zA], 0.012, 0.012, 10);
+  if (mono) void 0;
+  else if (G.transmission === "cardan") {
+    F.de(coul).tube([[-xa + 0.01, 0, 0], [-xa, yA, zA - 0.06]], 0.04, { n: 14 }).de(ALU).tour([[-0.06, 0.03], [-0.05, 0.075], [0, 0.08], [0.035, 0.06], [0.04, 0.03]], { seg: 20, p: [-xh + 0.01, yA, zA] });
+  } else {
+    // Pignon de sortie et carter de chaîne ; la chaîne elle-même est un maillage à part (voir `chaine`).
+    const courroie = G.transmission === "courroie", rc = courroie ? 0.137 : 0.103, rp = courroie ? 0.045 : 0.036, zp = -0.075, x = -xh;
+    F.de(ACIER).tour([[x - 0.004, 0.012], [x - 0.004, rp - 0.006], [x + 0.004, rp - 0.006], [x + 0.004, 0.012]], { seg: 12, vif: true, p: [0, 0, zp] });
+    if (!chr) F.de(PLASTIQUE).voile([[[x - 0.022, 0.05, 0.02], [x - 0.022, yA * 0.5 + 0.105, zA * 0.5], [x - 0.02, yA + rc + 0.03, zA - 0.06]], [[x + 0.018, 0.058, 0.02], [x + 0.018, yA * 0.5 + 0.115, zA * 0.5], [x + 0.016, yA + rc + 0.04, zA - 0.06]]], { sub: 3, subV: 1 });
+  }
+  // Étrier arrière.
+  const rd = G.genre === "custom" ? 0.13 : 0.115;
+  if (G.genre !== "retro") F.de(sport ? OR : NOIRMAT).galet([0.045, 0.06, 0.045], [xh, yA + (rd - 0.018) * 0.42, zA - (rd - 0.018) * 0.9], [0.43, 0, 0], 0.012, 2);
+  // Lèche-roue.
+  if (!chr && G.genre !== "sm" && G.variante !== "rallye") {
+    const w = G.lAr / 2 + 0.012, R = G.rAr + 0.028, lignes: P3[][] = [];
+    for (let i = 0; i <= 5; i++) {
+      const a = 1.5 - i * 0.3, k = i === 5 ? 0.7 : 1;
+      lignes.push([[-w * k, R - 0.05], [-w * 0.8 * k, R - 0.004], [0, R + 0.004], [w * 0.8 * k, R - 0.004], [w * k, R - 0.05]].map(([xx, rr]) => [xx, yA + Math.cos(a) * rr, zA - Math.sin(a) * rr] as P3));
+    }
+    F.de(sport && st === "v4" ? matiere(0x202226, 0.35, 0.3, 1) : PLASTIQUE).voile(lignes, { sub: 3, subV: 2 });
+  }
+}
+
+/** Chaîne ou courroie, dans le repère du bras : ses UV suivent la longueur pour que la texture de maillons défile avec la roue. */
+export function chaine(G: Gabarit) {
+  if (G.transmission === "cardan") return null;
+  const yA = G.rAr - 0.4, zA = G.zAr - 0.17, x = -xMoyeu(G), courroie = G.transmission === "courroie", rc = courroie ? 0.137 : 0.103, rp = courroie ? 0.045 : 0.036, zp = -0.075, b: [number, number][] = [];
+  const al = Math.atan2(yA, zA - zp), be = Math.asin((rc - rp) / Math.hypot(yA, zA - zp));
+  for (let i = 0; i <= 10; i++) { const a = Math.PI / 2 + al + be - (i / 10) * (Math.PI - 2 * be); b.push([yA + Math.sin(a) * rc, zA + Math.cos(a) * rc]); }
+  for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + al - be - (i / 6) * (Math.PI + 2 * be); b.push([Math.sin(a) * rp, zp + Math.cos(a) * rp]); }
+  const hx = courroie ? 0.015 : 0.0085, hh = courroie ? 0.005 : 0.0105, pas = courroie ? 0.028 : 0.032, n = b.length, pos: number[] = [], nor: number[] = [], uv: number[] = [];
+  let s = 0;
+  const coin = (i: number, cx: number, ch: number): P3 => {
+    const a = b[(i + n - 1) % n], c = b[(i + 1) % n], ty = c[0] - a[0], tz = c[1] - a[1], l = Math.hypot(ty, tz) || 1;
+    return [x + cx * hx, b[i % n][0] - (tz / l) * ch * hh, b[i % n][1] + (ty / l) * ch * hh];
+  };
+  for (let i = 0; i < n; i++) {
+    const j = i + 1, d = Math.hypot(b[j % n][0] - b[i][0], b[j % n][1] - b[i][1]), u0 = s / pas, u1 = (s + d) / pas; s += d;
+    for (const [c0, c1, nx, nh] of [[[1, 1], [-1, 1], 0, 1], [[-1, -1], [1, -1], 0, -1], [[1, -1], [1, 1], 1, 0], [[-1, 1], [-1, -1], -1, 0]] as [[number, number], [number, number], number, number][]) {
+      const A = coin(i, c0[0], c0[1]), B = coin(i, c1[0], c1[1]), C = coin(j, c1[0], c1[1]), D = coin(j, c0[0], c0[1]), ty = b[j % n][0] - b[i][0], tz = b[j % n][1] - b[i][1], l = Math.hypot(ty, tz) || 1;
+      for (const [P, u, v] of [[A, u0, 0], [B, u0, 1], [C, u1, 1], [A, u0, 0], [C, u1, 1], [D, u1, 0]] as [P3, number, number][]) { pos.push(...P); nor.push(nx, (-tz / l) * nh, (ty / l) * nh); uv.push(u, v); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  return { geo: g, rayon: rc, pas, courroie };
+}
+
+/** Combiné ressort-amortisseur entre deux points. */
+function ressort(F: Forge, coul: Matiere, a: P3, b: P3, r: number, spires: number) {
+  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), d = vb.clone().sub(va), u = new THREE.Vector3(1, 0, 0), w = new THREE.Vector3().crossVectors(d, u).normalize(), pts: P3[] = [];
+  F.de(ACIER).barre(a, b, r * 0.45, r * 0.45, 8).de(NOIRMAT).barre(va.clone().addScaledVector(d, 0.55).toArray() as P3, b, r * 0.7, r * 0.7, 8);
+  const n = spires * 8;
+  for (let i = 0; i <= n; i++) { const t = i / n, an = t * spires * TAU; pts.push(va.clone().addScaledVector(d, 0.06 + t * 0.8).addScaledVector(u, Math.cos(an) * r).addScaledVector(w, Math.sin(an) * r).toArray() as P3); }
+  F.de(coul).tube(pts, r * 0.2, { n: 5, sub: 1 });
+}
+
+/** Paire d'amortisseurs arrière, modelée le long de y (ancrage haut en -l0/2) pour être tendue à chaque image entre le cadre et le bras. */
+export function amortisseurs(G: Gabarit) {
+  if (G.amortisseurs !== 2) return null;
+  const haut: P3 = [0, G.hs - 0.09, 0.4], bas: P3 = [0, G.rAr + 0.045 - 0.4, G.zAr - 0.1 - 0.17], l0 = Math.hypot(haut[1] - bas[1] - 0.4, haut[2] - bas[2] - 0.17), F = new Forge(), x = xMoyeu(G) + 0.072;
+  F.sym(() => ressort(F, G.C.ressort, [x, -l0 / 2, 0], [x, l0 / 2, 0], 0.028, 9));
+  return { geo: F.geometrie(), haut, bas, l0 };
+}
+
+/** Moteur selon l'architecture ; renvoie les sorties d'échappement. */
+export function moteur(F: Forge, G: Gabarit): P3[] {
+  const { yC, zC, arch, C } = G, ports: P3[] = [], chr = classique(G);
+  if (arch === "elec") {
+    // Batterie nervurée, moteur à carter rond, contrôleur.
+    const h = 0.3 + G.gros * 0.06, l = 0.4 + G.gros * 0.06, w = 0.25 + G.gros * 0.03, yb = 0.28 + h / 2, zb = zC + 0.0;
+    F.de(matiere(0x25272c, 0.5, 0.5)).galet([w, h, l], [0, yb, zb], [0.12, 0, 0], 0.03);
+    F.de(ALU).sym(() => { for (let i = 0; i < 7; i++) F.galet([0.014, h * 0.82, 0.022], [w / 2 + 0.003, yb, zb - l * 0.36 + i * l * 0.12], [0.12, 0, 0], 0.005, 1); });
+    F.de(C.accent).galet([w + 0.012, 0.028, l * 0.9], [0, yb + h * 0.38, zb - 0.045], [0.12, 0, 0], 0.01, 2);
+    F.de(ALU).tour(miroir([[-0.13, 0.05], [-0.12, 0.095], [-0.05, 0.105], [0, 0.105]]), { seg: 24, p: [0, 0.37, 0.115] }).de(C.accent).tour([[0.118, 0.085], [0.135, 0.07], [0.14, 0.03]], { seg: 20, p: [0, 0.37, 0.115] }).tour([[-0.118, 0.085], [-0.135, 0.07], [-0.14, 0.03]], { seg: 20, p: [0, 0.37, 0.115] });
+    return ports;
+  }
+  const larg = { mono: 0.2, twin: 0.27, vtwin: 0.24, ltwin: 0.23, triple: 0.31, quatre: 0.37, v4: 0.3, boxer: 0.2, flat6: 0.24, elec: 0 }[arch] * (0.9 + 0.1 * Math.min(1, G.cyl / 700));
+  const lc = arch === "boxer" || arch === "flat6" ? 1.15 : 1, k = 0.86 + 0.16 * Math.min(1.2, G.cyl / 800);
+  // Carters : silhouette moulée, couvercles ronds, carter d'huile.
+  const sil: P2[] = ([[-0.15, -0.03], [-0.15, 0.07], [-0.06, 0.115], [0.1, 0.125], [0.235, 0.1], [0.27, 0.02], [0.25, -0.075], [0.12, -0.125], [-0.02, -0.14], [-0.12, -0.11]] as P2[]).map(([z, y]) => [zC + z * k * lc, yC + y * k]);
+  F.de(C.moteur).plaque(sil, 0, larg, 0.014, true);
+  F.galet([larg * 0.72, 0.07, 0.22 * k], [0, yC - 0.15 * k, zC + 0.02], [0, 0, 0], 0.02, 2);
+  if (arch !== "boxer" && arch !== "flat6") {
+    F.de(C.carter).tour([[0, 0.1 * k], [0.022, 0.097 * k], [0.04, 0.07 * k], [0.046, 0.0]], { seg: 24, p: [larg / 2 - 0.004, yC + 0.005, zC + 0.135 * k] });
+    F.tour([[0, 0.082 * k], [-0.025, 0.078 * k], [-0.045, 0.05 * k], [-0.05, 0.0]], { seg: 24, p: [-larg / 2 + 0.004, yC, zC - 0.02] });
+    F.de(PLASTIQUE).galet([0.03, 0.1, 0.13], [-larg / 2 - 0.006, yC + 0.01, zC + 0.185 * k], [0.3, 0, 0], 0.014, 2);
+    F.de(ACIER).tour([[0, 0.034], [-0.07, 0.034], [-0.078, 0.026]], { seg: 12, p: [larg * 0.2, yC - 0.1 * k, zC - 0.15 * k], rot: [0, Math.PI / 2, 0] });
+  }
+  /** Un banc de cylindres : pied (y, z), inclinaison vers l'avant, largeur, nombre de sorties. */
+  const banc = (y: number, z: number, incl: number, w: number, n: number, sortieAvant: boolean, x0 = 0, ech = 1) => {
+    const m = place([x0, y, z], [-incl, 0, 0]), d = 0.15 * k * ech, hb = 0.125 * k * ech, hc = 0.085 * k * ech;
+    F.dans(m, () => {
+      if (G.air) {
+        F.de(C.moteur).galet([w - 0.02, hb + hc, d - 0.03], [0, (hb + hc) / 2, 0], [0, 0, 0], 0.012, 1);
+        F.de(chr && G.variante !== "bobber" ? ALU : C.moteur === ALU ? ALU : FONTE);
+        const na = Math.round((hb + hc) / 0.019);
+        for (let i = 0; i < na; i++) F.galet([w + 0.028, 0.007, d + (i > na * 0.62 ? 0.035 : 0.02)], [0, 0.012 + (i * (hb + hc - 0.015)) / (na - 1), 0], [0, 0, 0], 0.003, 1);
+        F.de(C.carter).galet([w - 0.005, 0.05 * k, d - 0.015], [0, hb + hc + 0.022 * k, 0], [0, 0, 0], 0.02, 2);
+      } else {
+        F.de(C.moteur).galet([w, hb, d], [0, hb / 2, 0], [0, 0, 0], 0.014, 2).galet([w + 0.012, hc, d + 0.022], [0, hb + hc / 2, 0], [0, 0, 0], 0.016, 2);
+        F.de(G.variante === "italien" || G.variante === "hyper" ? matiere(0x2a2b30, 0.4, 0.5) : C.carter).galet([w - 0.02, 0.045 * k, d - 0.03], [0, hb + hc + 0.018 * k, 0], [0, 0, 0], 0.018, 2);
+      }
+    });
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (n === 1 ? 0 : (i / (n - 1) - 0.5) * (w - 0.075));
+      ports.push(new THREE.Vector3(x, hb + hc * 0.45, (sortieAvant ? -1 : 1) * (d / 2 + 0.008)).applyMatrix4(m).toArray() as P3);
+    }
+  };
+  const yb = yC + 0.085 * k, zb = zC - 0.035 * k;
+  if (arch === "mono") banc(yb, zb, G.genre === "retro" ? 0.1 : G.genre === "sm" ? 0.12 : 0.26, 0.125 + 0.03 * Math.min(1, G.cyl / 500), 1, true, 0, 1 + 0.25 * Math.min(1, G.cyl / 600));
+  else if (arch === "twin") banc(yb, zb, G.genre === "retro" || G.genre === "scrambler" ? 0.12 : 0.36, larg - 0.03, 2, true);
+  else if (arch === "triple") banc(yb, zb, 0.34, larg - 0.02, 3, true);
+  else if (arch === "quatre") banc(yb, zb - 0.01, 0.52, larg - 0.01, 4, true);
+  else if (arch === "vtwin") {
+    // V à 45° refroidi par air : tiges de culbuteurs et filtre rond à droite.
+    banc(yC + 0.07 * k, zC - 0.03, 0.4, 0.15, 1, true, 0.012, 1.25); banc(yC + 0.07 * k, zC + 0.04, -0.4, 0.15, 1, false, -0.012, 1.25);
+    F.de(CHROME).tour([[0, 0.085], [0.03, 0.085], [0.045, 0.06], [0.048, 0]], { seg: 24, p: [larg / 2 + 0.03, yC + 0.2 * k, zC + 0.005] });
+    for (const s of [-1, 1]) F.barre([larg / 2 - 0.005, yC + 0.06, zC + 0.005 + s * 0.02], [larg / 2 - 0.03, yC + 0.3 * k, zC + 0.005 - s * 0.085 * k], 0.009, 0.009, 6);
+  } else if (arch === "ltwin") {
+    banc(yC + 0.03 * k, zC - 0.09 * k, 1.22, 0.14, 1, true, 0.01, 1.1); banc(yC + 0.085 * k, zC - 0.0, -0.2, 0.14, 1, false, -0.01, 1.1);
+    F.de(PLASTIQUE).plaque([[zC - 0.36 * k, yC + 0.1 * k], [zC - 0.3 * k, yC + 0.2 * k], [zC - 0.02, yC + 0.1 * k], [zC + 0.09 * k, yC + 0.4 * k], [zC + 0.16 * k, yC + 0.36 * k], [zC + 0.07, yC + 0.02], [zC - 0.05, yC - 0.02]], larg / 2 + 0.012, 0.03, 0.01, true);
+  } else if (arch === "v4") { banc(yC + 0.05 * k, zC - 0.07 * k, 0.85, larg - 0.04, 2, true); banc(yC + 0.085 * k, zC + 0.01, -0.35, larg - 0.04, 2, false); }
+  else if (arch === "boxer") {
+    // Cylindres à plat : ailettes de révolution et cache-culbuteurs en bout.
+    const p: P2[] = [[larg / 2 - 0.02, 0.075]]; for (let i = 0; i < 7; i++) p.push([larg / 2 + i * 0.02, 0.092], [larg / 2 + 0.01 + i * 0.02, 0.076]);
+    F.sym(() => {
+      F.de(ALU).tour(p, { seg: 16, p: [0, yC + 0.045, zC - 0.03] });
+      F.de(C.carter).galet([0.06, 0.19, 0.24], [larg / 2 + 0.165, yC + 0.045, zC - 0.03], [0, 0, 0], 0.028);
+      F.de(PLASTIQUE).galet([0.07, 0.03, 0.2], [larg / 2 + 0.165, yC - 0.06, zC - 0.03], [0, 0, 0], 0.01, 1);
+    });
+    ports.push([-larg / 2 - 0.09, yC - 0.04, zC - 0.1], [larg / 2 + 0.09, yC - 0.04, zC - 0.1]);
+    F.de(C.moteur).galet([0.2, 0.2, 0.3], [0, yC + 0.2, zC + 0.02], [0, 0, 0], 0.05);
+  } else if (arch === "flat6") {
+    F.sym(() => {
+      F.de(C.moteur).galet([0.17, 0.15, 0.44], [larg / 2 + 0.07, yC + 0.01, zC - 0.03], [0, 0, 0], 0.03, 2);
+      F.de(CHROME).galet([0.035, 0.12, 0.41], [larg / 2 + 0.165, yC + 0.01, zC - 0.03], [0, 0, 0], 0.015, 2);
+    });
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) ports.push([s * (larg / 2 + 0.08), yC - 0.07, zC - 0.17 + i * 0.14]);
+  }
+  // Radiateur ou refroidisseur d'huile.
+  if (!G.air) {
+    const wr = Math.min(0.36, larg + 0.07), hr = 0.2 + 0.05 * Math.min(1, G.cyl / 900), zr = Math.max(G.zAv + G.rAv + 0.06, zC - 0.32 * k), yr = yC + 0.26;
+    F.de(matiere(0x101114, 0.75, 0.3)).galet([wr, hr, 0.03], [0, yr, zr], [-0.22, 0, 0], 0.008, 1);
+    F.de(ALU).sym(() => F.galet([0.022, hr + 0.01, 0.04], [wr / 2 + 0.008, yr, zr], [-0.22, 0, 0], 0.008, 1));
+    F.de(GOMME).tube([[wr / 2 - 0.03, yr + hr / 2 - 0.02, zr + 0.02], [wr / 2 - 0.05, yr + 0.07, zr + 0.11], [0.06, yr + 0.02, zC - 0.12]], 0.013, { n: 6, sub: 3 });
+  }
+  return ports;
+}
+
+/** Collecteurs et silencieux. */
+export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
+  const { yC, zC, C, pot, genre } = G, st = G.f.visuel.style;
+  if (pot === "aucun" || !ports.length) return;
+  const rc = ports.length >= 3 ? 0.0165 : ports.length === 2 ? 0.02 : 0.023, yBas = 0.19;
+  const sil = (a: P3, b: P3, r0: number, r1: number, coul: Matiere, o: { ex?: number; bout?: Matiere; n?: number } = {}) => {
+    const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), l = d.length(), u = d.clone().normalize(), pt = (t: number): P3 => [a[0] + d.x * t, a[1] + d.y * t, a[2] + d.z * t];
+    F.de(coul).tube([pt(0), pt(0.1), pt(0.5), pt(0.93), pt(1)], [r0 * 0.6, r0, (r0 + r1) / 2 * 1.03, r1, r1 * 0.92], { n: o.n ?? 14, sub: 3, ex: o.ex });
+    F.de(o.bout ?? NOIRMAT).tube([pt(0.94), pt(1 + 0.012 / l)], [r1 * 1.02, r1 * 0.96], { n: o.n ?? 14, ex: o.ex });
+    F.de(matiere(0x050506, 0.9)).tube([[b[0] + u.x * 0.013, b[1] + u.y * 0.013, b[2] + u.z * 0.013], [b[0] + u.x * 0.014, b[1] + u.y * 0.014, b[2] + u.z * 0.014]], r1 * 0.62, { n: 10, ex: o.ex });
+  };
+  if (genre === "custom") {
+    // Deux longs tubes chromés décalés, coupés en biseau.
+    ports.forEach((p, i) => {
+      const y = 0.2 + i * 0.085, zf = G.zAr - 0.02 + i * 0.1;
+      F.de(CHROME).tube([p, [0.13, p[1] - 0.06, p[2] + (i ? 0.1 : -0.1)], [0.175, y + 0.05, zC - 0.02 + i * 0.16], [0.19, y, zC + 0.2 + i * 0.1], [0.2, y, zf - 0.3], [0.205, y + 0.005, zf]], [0.021, 0.022, 0.024, 0.03, 0.036, 0.036], { n: 12, sub: 4 });
+      F.de(matiere(0x050506, 0.9)).tube([[0.205, y + 0.005, zf + 0.001], [0.205, y + 0.005, zf + 0.002]], 0.028, { n: 10 });
+    });
+    return;
+  }
+  if (genre === "retro") {
+    ports.forEach((p, i) => {
+      const s = ports.length === 1 ? 1 : i ? 1 : -1, x = s * 0.19;
+      if (p[2] > zC) F.de(CHROME).tube([p, [s * 0.09, p[1] + 0.01, p[2] + 0.07], [x * 0.9, yC + 0.1, zC + 0.22], [x, 0.26, 0.3], [s * 0.2, 0.265, 0.42]], 0.021, { n: 10, sub: 4, bouts: false });
+      else F.de(CHROME).tube([p, [p[0] + s * 0.03, p[1] - 0.09, p[2] - 0.075], [x * 0.85, 0.3, zC - 0.2], [x, 0.235, zC - 0.02], [x, 0.24, 0.2], [s * 0.2, 0.265, 0.42]], 0.021, { n: 10, sub: 4, bouts: false });
+      sil([s * 0.2, 0.265, 0.4], [s * 0.21, 0.3, G.zAr + 0.2], 0.03, 0.052, CHROME, { bout: CHROME });
+    });
+    return;
+  }
+  if (pot === "haut" && (genre === "scrambler" || ports.length <= 2 && genre !== "trail")) {
+    // Sorties hautes à droite avec grilles pare-chaleur.
+    const deux = genre === "scrambler" && ports.length > 1, hy = genre === "sm" ? G.hs - 0.1 : 0.6;
+    ports.forEach((p, i) => {
+      if (!deux && i) return;
+      const dy = deux ? i * 0.085 : 0, zf = genre === "sm" ? G.zAr + 0.08 : G.zAr + 0.1;
+      F.de(C.collecteur).tube([p, [p[0] * 0.5 + 0.08, p[1] - 0.02, p[2] - 0.07], [0.17, p[1] + 0.02 + dy * 0.5, zC - 0.1], [0.185, hy + dy - 0.02, zC + 0.16], [0.19, hy + dy, 0.26]], rc + 0.002, { n: 10, sub: 4, bouts: false });
+      sil([0.19, hy + dy - 0.003, 0.2], [genre === "sm" ? 0.16 : 0.2, hy + dy + (genre === "sm" ? 0.12 : 0.04), zf], 0.03, genre === "sm" ? 0.05 : 0.04, genre === "sm" ? ALU : C.pot, { bout: genre === "sm" ? NOIRMAT : C.pot });
+      if (genre === "scrambler") F.de(NOIRMAT).voile([[[0.212, hy + dy + 0.03, zC + 0.02], [0.225, hy + dy + 0.035, 0.25], [0.228, hy + dy + 0.05, 0.5]], [[0.232, hy + dy - 0.005, zC + 0.02], [0.245, hy + dy, 0.25], [0.248, hy + dy + 0.015, 0.5]], [[0.212, hy + dy - 0.04, zC + 0.02], [0.225, hy + dy - 0.035, 0.25], [0.228, hy + dy - 0.02, 0.5]]], { sub: 2 });
+    });
+    return;
+  }
+  // Collecteurs qui plongent devant le moteur et se rejoignent dessous.
+  const zCol = zC + 0.06, xCol = pot === "double" ? 0 : 0.03;
+  ports.forEach((p) => {
+    if (G.arch === "boxer" || G.arch === "flat6") { F.de(C.collecteur).tube([p, [p[0] * 0.95, yBas + 0.05, p[2] + 0.02], [p[0] * 0.6, yBas, zC + 0.12], [Math.sign(p[0]) * 0.09, yBas, zC + 0.22]], rc, { n: 8, sub: 4, bouts: false }); return; }
+    const arriere = p[2] > zC;
+    if (arriere) F.de(C.collecteur).tube([p, [p[0] + 0.05, p[1] + 0.0, p[2] + 0.08], [0.11, yC + 0.12, zC + 0.2], [0.1, yBas + 0.06, zC + 0.24], [xCol + 0.04, yBas, zCol + 0.1]], rc, { n: 8, sub: 4, bouts: false });
+    else F.de(C.collecteur).tube([p, [p[0] * 1.05, p[1] - 0.075, p[2] - 0.085], [p[0] * 1.0, yC + 0.0, zC - 0.235], [p[0] * 0.75 + xCol * 0.3, yBas + 0.015, zC - 0.13], [p[0] * 0.3 + xCol, yBas, zCol]], rc, { n: 8, sub: 4, bouts: false });
+  });
+  const catal = () => F.de(matiere(0x1b1c20, 0.6, 0.5)).coque([[zCol - 0.04, yBas - 0.045, yBas + 0.04, 0.07, 3.2, 1, 1, 0.5, xCol], [zCol + 0.05, yBas - 0.055, yBas + 0.05, 0.105, 3.6, 1, 1, 0.5, xCol], [zCol + 0.2, yBas - 0.05, yBas + 0.055, 0.105, 3.6, 1, 1, 0.5, xCol], [zCol + 0.27, yBas - 0.03, yBas + 0.05, 0.07, 3, 1, 1, 0.5, xCol]], { n: 14, sub: 2 });
+  if (pot === "ventre") {
+    // Boîte sous le moteur, sortie courte à droite devant la roue.
+    catal();
+    if (st === "v4") { F.sym(() => sil([0.1, yBas + 0.0, zCol + 0.24], [0.115, yBas + 0.015, zCol + 0.36], 0.04, 0.036, NOIRMAT, { bout: ACIER })); return; }
+    F.de(matiere(0x1b1c20, 0.6, 0.5)).coque([[zCol + 0.2, yBas - 0.03, yBas + 0.06, 0.05, 3, 1, 1, 0.5, 0.12], [zCol + 0.3, yBas + 0.005, yBas + 0.115, 0.052, 3.4, 1, 1, 0.5, 0.155], [zCol + 0.42, yBas + 0.045, yBas + 0.15, 0.046, 3.4, 1, 1, 0.5, 0.17], [zCol + 0.455, yBas + 0.065, yBas + 0.14, 0.03, 3, 1, 1, 0.5, 0.172]], { n: 14, sub: 3 });
+    F.de(ACIER).tube([[0.172, yBas + 0.102, zCol + 0.45], [0.175, yBas + 0.112, zCol + 0.48]], 0.024, { n: 12 }).de(matiere(0x050506, 0.9)).tube([[0.175, yBas + 0.112, zCol + 0.481], [0.175, yBas + 0.112, zCol + 0.482]], 0.019, { n: 10 });
+    F.de(ALU).galet([0.012, 0.05, 0.13], [0.205, yBas + 0.075, zCol + 0.33], [-0.35, 0, 0], 0.005, 1);
+    return;
+  }
+  if (pot === "selle") {
+    // Ligne qui remonte sous la coque arrière.
+    F.de(C.collecteur).tube([[xCol, yBas, zCol - 0.02], [0.02, yBas + 0.01, zCol + 0.16], [0.03, 0.42, 0.3], [0.0, G.hs - 0.1, 0.5], [0, G.hQ - 0.1, G.zQ - 0.2]], 0.026, { n: 8, sub: 4, bouts: false });
+    if (G.variante === "hyper") F.sym(() => sil([0.07, G.hQ - 0.14, G.zQ - 0.3], [0.085, G.hQ - 0.07, G.zQ - 0.02], 0.035, 0.04, C.pot));
+    else sil([0, G.hQ - 0.13, G.zQ - 0.26], [0, G.hQ - 0.075, G.zQ + 0.0], 0.04, 0.05, C.pot, { ex: 1.5 });
+    return;
+  }
+  const gros = 0.85 + 0.2 * Math.min(1.2, G.cyl / 900);
+  if (genre === "trail") {
+    // Silencieux relevé, à gauche sur le flat-twin dont le cardan occupe la droite.
+    const s = G.variante === "gs" ? -1 : 1;
+    F.de(C.collecteur).tube([[xCol, yBas, zCol - 0.03], [s * 0.06 + xCol, yBas, zCol + 0.12], [s * 0.15, yBas + 0.035, 0.2], [s * 0.175, yBas + 0.09, 0.3]], 0.027, { n: 8, sub: 4, bouts: false });
+    sil([s * 0.175, yBas + 0.08, 0.27], [s * 0.215, G.hs - 0.24, G.zAr + 0.05], 0.04, 0.06, C.pot, { ex: 0.85 });
+    return;
+  }
+  const lien = (s: number) => F.de(C.collecteur).tube([[xCol, yBas, zCol - 0.03], [s * 0.06 + xCol, yBas, zCol + 0.12], [s * 0.15, yBas + 0.035, 0.2], [s * 0.175, yBas + 0.09, 0.3]], 0.027, { n: 8, sub: 4, bouts: false });
+  if (pot === "double") {
+    const long = G.variante === "hyper" ? 0.12 : 0;
+    F.sym(() => { lien(1); sil([0.175, yBas + 0.08, 0.27], [0.215, yBas + 0.21 - long * 0.5, G.zAr + 0.08 + long], 0.04, 0.05 * gros, G.variante === "hyper" ? CHROME : C.pot, { ex: 0.85 }); });
+    return;
+  }
+  lien(1);
+  if (pot === "court") sil([0.17, yBas + 0.075, 0.26], [0.195, yBas + 0.2, 0.53], 0.045, 0.058 * gros, C.pot, { ex: 0.8, bout: matiere(0x202226, 0.35, 0.3, 1) });
+  else sil([0.172, yBas + 0.08, 0.27], [0.205, st === "125" ? 0.42 : 0.5, G.zAr + 0.04], 0.036, 0.05 * gros, C.pot, { ex: 0.88 });
+  F.de(NOIRMAT).galet([0.01, 0.07, 0.03], [0.18, 0.44, 0.38], [-0.5, 0, 0], 0.004, 1);
+}
+
+/** Cadre, boucle arrière, platines, béquille et amortisseurs. */
+export function cadre(F: Forge, G: Gabarit) {
+  const { hPiv, zPiv, eps, hs, C, genre, zC, yC } = G, ax = (t: number, b = 0.035): P3 => [0, hPiv + t * Math.cos(eps) - b * Math.sin(eps), zPiv + t * Math.sin(eps) + b * Math.cos(eps)];
+  const chr = classique(G), hautCol = ax(0.03), basCol = ax(-0.14), P: P3 = [0.135, 0.4, 0.17];
+  F.de(C.cadre).barre(ax(-0.155), ax(0.035), 0.03, 0.03, 12);
+  const lier = (a: P3, b: P3, r = 0.0145) => F.barre(a, b, r, r, 8);
+  const cote = (p: P3, x: number): P3 => [x, p[1], p[2]];
+  if (G.cadre === "treillis") {
+    const mt = G.f.visuel.style === "mt";
+    F.sym(() => {
+      const u1: P3 = [0.14, hs - 0.02, zPiv + 0.26], u2: P3 = [0.15, hs - 0.1, 0.02], l1: P3 = [0.13, hs - 0.2, zPiv + 0.2], l2: P3 = [0.145, hs - 0.27, -0.02], a1 = cote(hautCol, 0.03), a2 = cote(basCol, 0.03);
+      const paires: [P3, P3][] = mt ? [[a1, u1], [u1, u2], [u2, P], [a2, l1], [l1, u2], [a2, u1], [l1, l2], [l2, P]] : [[a1, u1], [u1, u2], [u2, P], [a2, l1], [l1, l2], [l2, P], [a2, u1], [u1, l1], [l1, u2], [u2, l2]];
+      for (const [a, b] of paires) lier(a, b, mt ? 0.017 : 0.0145);
+      F.plaque([[0.1, 0.52], [0.2, 0.5], [0.225, 0.4], [0.205, 0.3], [0.13, 0.31], [0.11, 0.4]], 0.14, 0.022, 0.006, true);
+    });
+  } else if (G.cadre === "perimetrique") {
+    // Deux poutres de la colonne au pivot.
+    F.sym(() => {
+      F.tube([cote(ax(-0.05, 0.05), 0.045), [0.15, hs - 0.07, zPiv + 0.24], [0.175, hs - 0.17, -0.02], [0.155, 0.5, 0.13], [0.14, 0.36, 0.175]], [0.045, 0.05, 0.05, 0.05, 0.04], { n: 12, sub: 4, ex: 0.42 });
+      F.plaque([[0.11, 0.54], [0.21, 0.5], [0.225, 0.4], [0.2, 0.29], [0.13, 0.3]], 0.142, 0.024, 0.007, true);
+    });
+  } else {
+    // Berceau : poutre sous le réservoir, tubes devant et sous le moteur.
+    const xb = 0.1;
+    F.tube([ax(-0.02, 0.05), [0, hs + 0.02, zPiv + 0.25], [0, hs - 0.07, 0.08]], 0.021, { n: 8, sub: 3 });
+    F.sym(() => {
+      F.tube([cote(basCol, 0.03), [xb * 0.7, yC + 0.2, Math.min(zC - 0.2, zPiv + 0.14)], [xb, yC - 0.1, zC - 0.2], [xb + 0.02, yC - 0.19, zC - 0.08], [xb + 0.03, yC - 0.19, zC + 0.16], [0.13, 0.3, 0.2], [0.135, 0.42, 0.2], [0.13, hs - 0.09, 0.14]], 0.016, { n: 8, sub: 3 });
+      F.plaque([[0.14, 0.5], [0.21, 0.47], [0.215, 0.36], [0.19, 0.29], [0.14, 0.3]], 0.14, 0.014, 0.004, true);
+    });
+  }
+  // Boucle arrière et supports.
+  const zF = G.zQ - (genre === "sport" ? 0.2 : 0.12), yF = G.hQ - (genre === "sport" ? 0.1 : 0.08);
+  F.de(G.cadre === "treillis" ? C.cadre : NOIRMAT).sym(() => {
+    lier([0.125, hs - 0.085, 0.06], [0.1, hs - 0.07, 0.36], 0.013); lier([0.1, hs - 0.07, 0.36], [0.075, yF, zF], 0.013);
+    lier([0.135, 0.47, 0.19], [0.095, hs - 0.085, 0.42], 0.012);
+    if (genre !== "sport") lier([0.095, hs - 0.085, 0.42], [0.075, yF, zF], 0.011);
+  });
+  // Platines et repose-pieds, sélecteur et pédale de frein.
+  const [px, py, pz] = G.pied, platine = chr ? CHROME : genre === "sport" ? ALU : matiere(0x2a2c31, 0.4, 0.6);
+  F.sym(() => {
+    if (genre === "custom") F.de(CHROME).barre([0.12, py + 0.01, pz + 0.02], [px + 0.06, py, pz], 0.012, 0.012, 8);
+    else F.de(platine).plaque([[pz - 0.06, py + 0.07], [pz + 0.02, py + 0.09], [pz + 0.05, py + 0.0], [pz + 0.0, py - 0.03], [0.2, 0.4], [0.15, 0.44]], 0.15, 0.012, 0.004);
+    F.de(chr ? GOMME : ALU).barre([px - 0.055, py, pz], [px + 0.045, py, pz], 0.012, 0.012, 8);
+    F.de(platine).tube([[px - 0.05, py - 0.005, pz - 0.01], [px - 0.045, py - 0.03, pz - 0.14], [px - 0.01, py - 0.03, pz - 0.15]], 0.006, { n: 6, sub: 2 });
+    if (genre !== "custom" && genre !== "sm" && G.variante !== "bobber") {
+      // Repose-pieds passager.
+      const zp = pz + 0.27, yp = py + 0.07;
+      F.de(platine).tube([[0.1, G.hs - 0.08, zp - 0.07], [0.15, yp + 0.03, zp - 0.02], [0.17, yp, zp]], 0.009, { n: 6, sub: 2 }).de(ALU).barre([0.14, yp, zp], [0.215, yp, zp], 0.01, 0.01, 8);
+    }
+  });
+  F.de(NOIRMAT).tube([[-0.14, 0.3, 0.04], [-0.165, 0.24, 0.2], [-0.175, 0.2, 0.4]], 0.0095, { n: 6, sub: 2 });
+  // Amortisseurs.
+  if (G.amortisseurs === 1) ressort(F, C.ressort, [0.0, hs - 0.11, 0.17], [0.0, 0.4, 0.3], 0.034, 6);
+}

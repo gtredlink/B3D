@@ -30,6 +30,26 @@ function texture(t: number, peindre: (x: number, y: number) => number): THREE.Da
 const choix = (l: number[]) => l[Math.floor(alea() * l.length)];
 
 
+/** Demi-angle du cône des phares : large, le dessin projeté fait le reste. */
+const OUVERTURE_PHARE = 1.0;
+/**
+ * Dessin projeté par les phares. Croisement : nappe basse et large, coupée net sous l'horizon, relevée côté droit.
+ * Route : la même nappe, plus un pinceau central qui porte loin.
+ */
+function dessinerFaisceau(route: boolean): THREE.DataTexture {
+  const N = 128, d = new Uint8Array(N * N * 4), t = Math.tan(OUVERTURE_PHARE), pas = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const lat = Math.atan((((i + 0.5) / N) * 2 - 1) * t), haut = Math.atan((((j + 0.5) / N) * 2 - 1) * t);
+    const coupure = -0.045 + Math.max(0, Math.min(0.05, lat * 0.2));
+    const nappe = (1 - pas(coupure - 0.03, coupure + 0.03, haut)) * Math.exp(-((lat / 0.62) ** 2)) * (0.5 + 0.5 * Math.exp(-((haut / 0.16) ** 2)));
+    const pinceau = route ? Math.exp(-((lat / 0.24) ** 2) - ((haut - 0.02) / 0.13) ** 2) : 0;
+    const v = Math.round(255 * Math.min(1, nappe * (route ? 0.85 : 1) + pinceau * 0.8)), k = (j * N + i) * 4;
+    d[k] = d[k + 1] = d[k + 2] = v; d[k + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(d, N, N); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  return tex;
+}
+
 export class Monde {
   scene = new THREE.Scene();
   obstacles: Obstacle[] = [];
@@ -48,9 +68,14 @@ export class Monde {
   private sousPluie = false;
   private matLoin!: THREE.MeshBasicMaterial;
   /** Phares du joueur et lampadaires les plus proches. Présents seulement si la nuit peut tomber. */
-  private phare = new THREE.SpotLight(0xfff1d0, 0, 130, 0.40, 0.8, 0);
+  private faisceaux = [dessinerFaisceau(false), dessinerFaisceau(true)];
+  /** Feux de route : plus loin, plus large, plus haut. */
+  pleinPhare = false;
+  private phare = new THREE.SpotLight(0xfff1d0, 0, 130, OUVERTURE_PHARE, 0.25, 0);
   private reverberes = Array.from({ length: 3 }, () => new THREE.PointLight(0xffc27a, 0, 34, 1));
   private prochainTri = 0;
+  private pmrem: THREE.PMREMGenerator | null = null; private cibleEnv: THREE.WebGLRenderTarget | null = null; private cleEnv = "";
+  private voute: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> | null = null;
   private route!: THREE.MeshStandardMaterial;
 
   constructor() {
@@ -138,6 +163,35 @@ export class Monde {
     this.appliquerCiel();
   }
 
+  /** Reflets du ciel sur la peinture, les vitres et les chromes. À appeler une fois, avec le moteur de rendu. */
+  preparerReflets(gl: THREE.WebGLRenderer) {
+    this.pmrem = new THREE.PMREMGenerator(gl);
+    const g = new THREE.SphereGeometry(10, 32, 24);
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 3), 3));
+    this.voute = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false, fog: false }));
+    this.scene.environmentIntensity = 0.45;
+    this.majReflets();
+  }
+  private majReflets() {
+    if (!this.pmrem || !this.voute) return;
+    const e = this.etat, cle = `${e.nuit.toFixed(1)}|${e.astre.map((v) => v.toFixed(1))}|${this.sousPluie}`;
+    if (cle === this.cleEnv) return;
+    this.cleEnv = cle;
+    const p = this.voute.geometry.getAttribute("position"), c = this.voute.geometry.getAttribute("color") as THREE.BufferAttribute, gris = this.sousPluie ? 0.6 : 0, clair = 1 - e.nuit * 0.8;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) / 10, y = p.getY(i) / 10, z = p.getZ(i) / 10, t = Math.sqrt(Math.max(0, y));
+      // Halo de l'astre assez large pour laisser un reflet net sur un vernis.
+      const s = Math.max(0, x * e.astre[0] + y * e.astre[1] + z * e.astre[2]), halo = (s ** 40 * 5 + s ** 6 * 0.35) * (e.intensiteAstre / 2.9) * (1 - gris);
+      const val = [0, 1, 2].map((k) => (y < -0.02 ? e.couleurSol[k] * 0.42 * clair : (e.horizon[k] * (1 - t) + e.zenith[k] * t) * (1 - gris) + gris * 0.55 * clair) + halo * e.couleurAstre[k]);
+      c.setXYZ(i, val[0], val[1], val[2]);
+    }
+    c.needsUpdate = true;
+    const s = new THREE.Scene(); s.add(this.voute);
+    const neuve = this.pmrem.fromScene(s, 0.02, 0.1, 50);
+    this.scene.environment = neuve.texture;
+    this.cibleEnv?.dispose(); this.cibleEnv = neuve;
+  }
+
   get nuit() { return this.etat.nuit; }
   /** Prépare ou retire les lumières de nuit : leur nombre change les shaders, donc seulement au changement de réglage. */
   permettreNuit(oui: boolean) {
@@ -150,27 +204,31 @@ export class Monde {
     const e = this.etat, v = this.sousPluie, u = this.dome.material.uniforms, clair = 1 - e.nuit * 0.88;
     this.soleil.color.setRGB(...e.couleurAstre, THREE.SRGBColorSpace); this.soleil.intensity = e.intensiteAstre * (v ? 0.4 : 1);
     this.ciel.color.setRGB(...e.couleurCiel, THREE.SRGBColorSpace); this.ciel.groundColor.setRGB(...e.couleurSol, THREE.SRGBColorSpace);
-    this.ciel.intensity = e.ambiante * (v ? 1.47 : 1);
+    this.ciel.intensity = e.ambiante * (v ? 1.47 : 1) * (this.pmrem ? 0.78 : 1);
     const f = this.scene.fog as THREE.Fog;
     if (v) f.color.setHex(0x9aa8b4).multiplyScalar(clair); else f.color.setRGB(...e.horizon, THREE.SRGBColorSpace);
     u.pluie.value = v ? 1 : 0; u.nuit.value = e.nuit; u.lune.value = e.lune ? 1 : 0;
     u.zenith.value.set(...e.zenith); u.horizon.value.set(...e.horizon); u.astre.value.set(...e.astre);
     this.matLoin?.color.setScalar(clair);
     (this.decorProcedural as { mettreNuit?(nuit: number, astre: THREE.Vector3): void } | null)?.mettreNuit?.(e.nuit, u.astre.value);
+    this.majReflets();
   }
 
   /** Phares et lampadaires autour du joueur. `cap` et `x, y, z` sont ceux du véhicule. */
-  eclairer(x: number, y: number, z: number, cap: number, avance: number, lampes: readonly { x: number; y: number; z: number }[], t: number) {
+  eclairer(x: number, y: number, z: number, cap: number, avance: number, lampes: readonly { x: number; y: number; z: number; eteint?: boolean }[], t: number) {
     const n = this.etat.nuit, s = Math.sin(cap), c = Math.cos(cap);
-    this.phare.intensity = 15 * n;
-    this.phare.position.set(x + s * avance, y + 1.1, z - c * avance);
-    this.phare.target.position.set(x + s * (avance + 26), y - 1.3, z - c * (avance + 26));
+    const loin = this.pleinPhare;
+    this.phare.intensity = (loin ? 60 : 58) * n; this.phare.distance = loin ? 300 : 105;
+    this.phare.map = loin ? this.faisceaux[1] : this.faisceaux[0];
+    // Un peu plus haut que les vraies optiques, sinon la chaussée, prise de profil, resterait noire ; le dessin du faisceau coupe la lumière vers le haut.
+    this.phare.position.set(x + s * (avance - 0.3), y + 1.7, z - c * (avance - 0.3));
+    this.phare.target.position.set(x + s * (avance + 26), y + 1.7, z - c * (avance + 26));
     if (n <= 0) { for (const r of this.reverberes) r.intensity = 0; return; }
     if (t < this.prochainTri && t > this.prochainTri - 1) return;
     this.prochainTri = t + 0.2;
     // Les plus proches devant le joueur d'abord.
     const px = x + s * 9, pz = z - c * 9, proches: { l: { x: number; y: number; z: number }; d: number }[] = [];
-    for (const l of lampes) { const d = Math.hypot(l.x - px, l.z - pz); if (d < 46) proches.push({ l, d }); }
+    for (const l of lampes) { if (l.eteint) continue; const d = Math.hypot(l.x - px, l.z - pz); if (d < 46) proches.push({ l, d }); }
     proches.sort((a, b) => a.d - b.d);
     this.reverberes.forEach((r, i) => {
       const p = proches[i];
@@ -448,6 +506,16 @@ export class Monde {
   }
 }
 
+/** Poussière et fumée en grains ronds aux bords fondus, bornés en taille près de la caméra. */
+function fumee() {
+  const m = new THREE.PointsMaterial({ size: 0.3, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <logdepthbuf_vertex>", "gl_PointSize = min(gl_PointSize, 42.0);\n#include <logdepthbuf_vertex>");
+    s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5));");
+  };
+  return m;
+}
+
 /** Traces de gomme et fumée. */
 export class Effets {
   private traces: THREE.InstancedMesh; private iT = 0;
@@ -460,7 +528,7 @@ export class Effets {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.N * 3).fill(-999), 3));
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.N * 3), 3));
     this.vie = new Float32Array(this.N); this.vit = new Float32Array(this.N * 3);
-    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.2, vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false }));
+    this.points = new THREE.Points(g, fumee());
     this.points.frustumCulled = false; scene.add(this.points);
   }
   /** Une même roue ne remarque pas deux fois le même endroit. */

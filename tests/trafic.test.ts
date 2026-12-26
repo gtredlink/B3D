@@ -58,6 +58,8 @@ test("TraficReseau : collision frontale entre deux voitures du trafic sans trave
   tr.regler(2, dep.x, dep.z);
   const [a, b] = tr.usagers;
   // Garde B sur son segment réel (arrêtée) et place le joueur à proximité pour éviter le despawn
+  // Deux berlines, quel que soit le tirage des modèles
+  for (const o of [a, b]) Object.assign(o, { type: 1, m: 1480, I: 3020, dl: 0.91, dL: 2.3 });
   Object.assign(b, { vx: 0, vz: 0, w: 0, libre: 0, vit: 0 });
   const sx = Math.sin(b.cap), sz = -Math.cos(b.cap);
   const j = new Voiture(COUPE);

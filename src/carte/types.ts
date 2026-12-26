@@ -168,7 +168,7 @@ export interface Carte {
   /** Altitude d'un sommet du terrain rendu : sol physique, abaissé sous les chaussées et l'esplanade. */
   hauteurTerrainRendu?(x: number, z: number): number;
   /** Têtes lumineuses des lampadaires, pour l'éclairage de nuit. */
-  lampadaires?: readonly { x: number; y: number; z: number }[];
+  lampadaires?: readonly { x: number; y: number; z: number; /** Abattu : n'éclaire plus. */ eteint?: boolean }[];
   /** Grille carrée du relief lointain (n × n sommets sur `taille` mètres, centrée en 0), toujours sous les chaussées. */
   grilleHorizon?(): { n: number; taille: number; ys: Float32Array };
   /** Plante de la cellule (ix, iz) de 48 m, ou null : semis déterministe partagé par le rendu et les obstacles. */

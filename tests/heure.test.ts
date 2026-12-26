@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { avancerHeure, etatCiel, MODES_HEURE, texteHeure } from "../src/heure.ts";
+import { avancerHeure, DUREES_CYCLE, etatCiel, MODES_HEURE, texteHeure } from "../src/heure.ts";
 
 test("heure : le cycle fait un tour complet en 24 minutes et l'affichage suit", () => {
   let h = 9;
@@ -22,5 +22,12 @@ test("ciel : jour clair, nuit sombre mais jouable, aucune saute de lumière", ()
     if (e.lune !== av.lune) assert.ok(e.intensiteAstre < 0.05, "le soleil et la lune se relaient dans le noir");
     for (const c of [...e.zenith, ...e.horizon]) assert.ok(c >= 0 && c <= 1);
     av = e;
+  }
+});
+
+test("cycle : la durée d'une journée est réglable", () => {
+  for (const [minutes] of DUREES_CYCLE) {
+    const h = avancerHeure(6, (minutes * 60) / 4, minutes);
+    assert.ok(Math.abs(h - 12) < 1e-9, `${minutes} min : un quart de journée mène à ${h} h`);
   }
 });

@@ -2,6 +2,7 @@
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
+import { DIFFICULTES } from "./valeur.ts";
 import type { StockageSimple } from "./carte/memoire.ts";
 import type { Obstacle } from "./chocs.ts";
 import type { EtatDegats } from "./degats.ts";
@@ -80,30 +81,6 @@ export const PRIX_PEINTURE = 450;
 export const PRIX_JANTES = 300;
 export const PRIX_ACCENT = 200;
 export const PRIX_AILERON = 600;
-
-export function coutReparation(degatsTotal: number, genre: GenreVehicule): number {
-  if (degatsTotal < 0.05) return 0;
-  const max = genre === "moto" ? 450 : 750;
-  return Math.round((Math.max(0, Math.min(1, degatsTotal)) * max) / 10) * 10;
-}
-
-export interface Facture { total: number; lignes: { nom: string; cout: number }[] }
-
-/** Facture détaillée, proportionnelle aux dégâts relevés : carrosserie, puis chaque organe touché. */
-export function factureReparation(d: EtatDegats, genre: GenreVehicule): Facture {
-  const auto = genre === "voiture";
-  const lignes = [
-    { nom: "carrosserie", cout: coutReparation(d.total, genre) },
-    { nom: "roues", cout: d.roues.reduce((s, r) => s + (r > 0.05 ? r : 0), 0) * 180 },
-    { nom: "direction", cout: Math.abs(d.tirage) > 0.05 ? Math.abs(d.tirage) * (auto ? 220 : 160) : 0 },
-    { nom: "moteur", cout: d.moteurCasse ? (auto ? 900 : 650) : 0 },
-    { nom: "pare-chocs", cout: (Number(d.pareChocsAvPerdu) + Number(d.pareChocsArPerdu)) * 140 },
-    { nom: "capot", cout: d.capotPlie ? 160 : 0 },
-    { nom: "aileron", cout: d.aileronPerdu ? 200 : 0 },
-    { nom: "phare", cout: d.phareCasse ? 70 : 0 },
-  ].map((l) => ({ nom: l.nom, cout: Math.round(l.cout / 10) * 10 })).filter((l) => l.cout > 0);
-  return { total: lignes.reduce((s, l) => s + l.cout, 0), lignes };
-}
 
 export const COULEURS_PEINTURE: readonly { nom: string; hex: number }[] = [
   { nom: "Rouge Corsa", hex: 0xc92a2a },
@@ -304,11 +281,14 @@ export function appliquerPreparationVoiture(base: FicheVoiture, prep?: Preparati
 
 interface EtatGarageStocke {
   credits: number;
+  /** Argent de départ choisi par le joueur. */
+  depart?: number;
   preparations: Record<string, PreparationVehicule>;
 }
 
 export const CLE_GARAGE = "b3d.garage.v1";
-export const CREDITS_DEPART = 1500;
+export const CREDITS_DEPART: number = DIFFICULTES.moyen.somme;
+export const CREDITS_MAX = 100_000_000;
 
 function stockageNavigateur(): StockageSimple | null {
   try {
@@ -335,6 +315,7 @@ export class GestionnaireGarage {
       if (!brut) return;
       const p = JSON.parse(brut) as Partial<EtatGarageStocke>;
       if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.round(p.credits));
+      if (typeof p.depart === "number" && Number.isFinite(p.depart)) this.etat.depart = Math.max(0, Math.min(CREDITS_MAX, Math.round(p.depart)));
       if (p.preparations && typeof p.preparations === "object") this.etat.preparations = p.preparations;
     } catch { /* données invalides : valeurs par défaut */ }
   }
@@ -352,6 +333,15 @@ export class GestionnaireGarage {
 
   get credits(): number {
     return this.etat.credits;
+  }
+
+  get depart(): number { return this.etat.depart ?? CREDITS_DEPART; }
+  /** Fixe l'argent de départ et repart de cette somme. Rend la somme retenue. */
+  reglerDepart(montant: number): number {
+    const m = Number.isFinite(montant) ? Math.max(0, Math.min(CREDITS_MAX, Math.round(montant))) : this.depart;
+    this.etat.depart = m; this.etat.credits = m;
+    this.sauver();
+    return m;
   }
 
   ajouterCredits(montant: number) {

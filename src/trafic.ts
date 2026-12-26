@@ -7,15 +7,30 @@ import { G, borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 import { LONGUEUR, PISTE, projeter, surPiste } from "./piste.ts";
 
-export interface Gabarit { nom: string; L: number; l: number; h: number; m: number; vmax: number; accel: number }
+export interface Gabarit { nom: string; modele: string; part: number; lourd?: boolean; L: number; l: number; h: number; m: number; vmax: number; accel: number }
 export const TYPES: Gabarit[] = [
-  { nom: "une citadine", L: 3.8, l: 1.7, h: 1.5, m: 1080, vmax: 23, accel: 1.6 },
-  { nom: "une berline", L: 4.6, l: 1.82, h: 1.45, m: 1480, vmax: 25, accel: 1.9 },
-  { nom: "un utilitaire", L: 5.2, l: 1.98, h: 2.3, m: 2100, vmax: 22, accel: 1.2 },
-  { nom: "un camion", L: 7.6, l: 2.35, h: 3.1, m: 8500, vmax: 19, accel: 0.7 },
+  { nom: "une citadine", modele: "citadine", part: 15, L: 3.8, l: 1.7, h: 1.5, m: 1080, vmax: 23, accel: 1.6 },
+  { nom: "une berline", modele: "berline", part: 11, L: 4.6, l: 1.82, h: 1.45, m: 1480, vmax: 25, accel: 1.9 },
+  { nom: "un fourgon", modele: "fourgon", part: 7, L: 5.4, l: 1.98, h: 2.4, m: 2300, vmax: 22, accel: 1.2 },
+  { nom: "un camion", modele: "porteur", part: 4, L: 7.6, l: 2.35, h: 3.1, m: 8500, vmax: 19, accel: 0.7, lourd: true },
+  { nom: "une compacte", modele: "compacte", part: 14, L: 4.25, l: 1.79, h: 1.46, m: 1310, vmax: 25, accel: 1.8 },
+  { nom: "un SUV", modele: "suv", part: 15, L: 4.45, l: 1.85, h: 1.65, m: 1520, vmax: 25, accel: 1.7 },
+  { nom: "un monospace", modele: "monospace", part: 7, L: 4.65, l: 1.84, h: 1.66, m: 1590, vmax: 24, accel: 1.5 },
+  { nom: "un break", modele: "break", part: 7, L: 4.7, l: 1.83, h: 1.47, m: 1540, vmax: 25, accel: 1.8 },
+  { nom: "une fourgonnette", modele: "fourgonnette", part: 6, L: 4.4, l: 1.83, h: 1.83, m: 1450, vmax: 23, accel: 1.4 },
+  { nom: "un pick-up", modele: "pickup", part: 3, L: 5.3, l: 1.9, h: 1.8, m: 2050, vmax: 23, accel: 1.5 },
+  { nom: "un coupé", modele: "coupe", part: 3, L: 4.4, l: 1.84, h: 1.34, m: 1440, vmax: 27, accel: 2.6 },
+  { nom: "un bus", modele: "bus", part: 4, L: 10.6, l: 2.5, h: 3.05, m: 11500, vmax: 18, accel: 0.8, lourd: true },
+  { nom: "un camping-car", modele: "campingcar", part: 2, L: 6.6, l: 2.25, h: 2.9, m: 3400, vmax: 20, accel: 0.9 },
+  { nom: "un taxi", modele: "taxi", part: 2, L: 4.7, l: 1.83, h: 1.5, m: 1560, vmax: 25, accel: 1.8 },
 ];
-/** Vitesse de pointe hors piste, m/s : chacun suit la limite de la route, sauf le camion. */
-const VMAX_ROUTE = [36, 40, 34, 25];
+/** Vitesse de pointe hors piste, m/s : chacun suit la limite de la route, sauf les véhicules lourds. */
+const VMAX_ROUTE = TYPES.map((g) => (g.lourd ? 25 : g.modele === "campingcar" ? 30 : Math.min(40, g.vmax * 1.5)));
+/** Nombre de teintes proposées par modèle ; la palette est dans modeleVoiture.ts. */
+export const NB_TEINTES = 12;
+const CUMUL = (() => { let s = 0; return TYPES.map((g) => (s += g.part)); })();
+/** Tire un modèle selon sa présence dans la circulation. */
+const tirerType = (a: number) => { const x = a * CUMUL[CUMUL.length - 1], i = CUMUL.findIndex((c) => x < c); return i < 0 ? 0 : i; };
 const VOIE = 2.25;
 
 export interface Usager extends Corps {
@@ -58,7 +73,7 @@ const portee = (r: number, l: number, h: number) => Math.abs(Math.sin(r)) * l + 
 function volerUsager(o: Usager, dt: number) {
   const s = Math.sin(o.cap), c = Math.cos(o.cap), lat = o.vx * c + o.vz * s;
   if (!o.vol) {
-    if (o.libre > 0.02 || o.type === 3 || Math.abs(lat) < 7.5) return;
+    if (o.libre > 0.02 || TYPES[o.type].lourd || Math.abs(lat) < 7.5) return;
     o.vol = { roulis: 0, w: borne(lat * 0.5, -8, 8), y: 0, vy: Math.min(4, Math.abs(lat) * 0.2) };
   }
   const a = o.vol;
@@ -84,7 +99,11 @@ const VITESSES = ([1, -1] as const).map((sens) => {
   return v;
 });
 
+/** Klaxon : attente avant le premier coup, repos d'un même conducteur, et silence imposé à tous entre deux coups (s). */
+const PATIENCE_KLAXON = 7, REPOS_KLAXON = 30, SILENCE_KLAXON = 12;
+
 export class Trafic {
+  private silence = 0;
   usagers: Usager[] = [];
   private graine = 11;
   private alea() { this.graine = (this.graine * 16807) % 2147483647; return this.graine / 2147483647; }
@@ -92,8 +111,8 @@ export class Trafic {
   regler(nombre: number, sJoueur: number) {
     this.usagers = [];
     for (let i = 0; i < nombre; i++) {
-      const t = this.alea(), type = t < 0.42 ? 0 : t < 0.76 ? 1 : t < 0.92 ? 2 : 3, g = TYPES[type], sens = i % 2 ? -1 : 1;
-      const o: Usager = { type, teinte: Math.floor(this.alea() * 6), sens, s: 0, d: VOIE, vit: 0, freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0,
+      const type = tirerType(this.alea()), g = TYPES[type], sens = i % 2 ? -1 : 1;
+      const o: Usager = { type, teinte: Math.floor(this.alea() * NB_TEINTES), sens, s: 0, d: VOIE, vit: 0, freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0,
         x: 0, z: 0, cap: 0, vx: 0, vz: 0, w: 0, m: g.m, I: (g.m * (g.L ** 2 + g.l ** 2)) / 12, dl: g.l / 2, dL: g.L / 2 };
       this.usagers.push(o); this.poser(o, modulo(sJoueur + 90 + ((i + this.alea() * 0.4) / nombre) * (LONGUEUR - 180)), sJoueur);
     }
@@ -122,6 +141,7 @@ export class Trafic {
   }
 
   pas(dt: number, j: Vehicule, onChocUsagers?: CallbackChocUsagers) {
+    this.silence -= dt;
     const pj = projeter(j.x, j.z), cj = pj ? surPiste(pj.s, 0).cap : 0, vj = Math.cos(j.cap - cj) * j.u - Math.sin(j.cap - cj) * j.v;
     for (const o of this.usagers) {
       if (o.libre > 0) { this.glisser(o, dt, j, pj?.s ?? 0); continue; }
@@ -138,14 +158,14 @@ export class Trafic {
 
       // Suivi à distance de sécurité (modèle du conducteur intelligent), borné par le freinage possible
       const v0 = Math.max(2, Math.min(g.vmax, this.limite(o))), voulu = 3 + Math.max(0, o.vit * 1.4 + (o.vit * (o.vit - vLead)) / (2 * Math.sqrt(g.accel * 2.5)));
-      const acc = borne(g.accel * (1 - (o.vit / v0) ** 4 - (voulu / Math.max(0.5, ecart)) ** 2), o.type === 3 ? -5.5 : -7.5, g.accel);
+      const acc = borne(g.accel * (1 - (o.vit / v0) ** 4 - (voulu / Math.max(0.5, ecart)) ** 2), TYPES[o.type].lourd ? -5.5 : -7.5, g.accel);
       o.freine = acc < -0.7 || (o.vit < 0.3 && ecart < 8);
       o.vit = Math.max(0, o.vit + acc * dt);
 
       // Bloqué derrière un obstacle arrêté : coup de klaxon, puis contournement si la voie d'en face est vide
       o.bloque = immobile && ecart < 9 && o.vit < 1 ? o.bloque + dt : Math.max(0, o.bloque - dt * 0.5);
       if (o.klaxon > 0) o.klaxon -= dt;
-      if (joueurDevant && o.bloque > 2.5 && o.klaxon <= -4) o.klaxon = 0.7; else if (o.klaxon <= 0) o.klaxon = Math.max(-5, o.klaxon - dt);
+      if (joueurDevant && o.bloque > PATIENCE_KLAXON && o.klaxon <= -REPOS_KLAXON && this.silence <= 0) { o.klaxon = 0.45; this.silence = SILENCE_KLAXON; } else if (o.klaxon <= 0) o.klaxon = Math.max(-REPOS_KLAXON, o.klaxon - dt);
       if (!o.deport && o.bloque > 4.5) o.deport = this.voieVide(o, pj, j);
       if (o.deport) {
         const gene = (s: number, d: number) => { const a = devant(o.s, s, o.sens); return (a < 14 || a > LONGUEUR - 9) && d * o.sens > 0; };
@@ -241,6 +261,7 @@ const tourner = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  * freine avant les virages, cède le passage aux carrefours, double sur autoroute et contourne un obstacle arrêté.
  */
 export class TraficReseau {
+  private silence = 0;
   usagers: Usager[] = [];
   private etats: EtatReseau[] = [];
   private routes: Route[];
@@ -409,16 +430,16 @@ export class TraficReseau {
     this.usagers = []; this.etats = []; this.reserves.clear();
     if (!this.routes.length) return;
     for (let i = 0; i < nombre; i++) {
-      const t = this.alea(), type = t < 0.45 ? 0 : t < 0.8 ? 1 : t < 0.94 ? 2 : 3, g = TYPES[type];
+      const type = tirerType(this.alea()), g = TYPES[type];
       this.usagers.push({
-        type, teinte: Math.floor(this.alea() * 6), sens: 1, s: 0, d: 2, vit: 0,
+        type, teinte: Math.floor(this.alea() * NB_TEINTES), sens: 1, s: 0, d: 2, vit: 0,
         freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0,
         x: Infinity, z: Infinity, cap: 0, vx: 0, vz: 0, w: 0, m: g.m, I: (g.m * (g.L ** 2 + g.l ** 2)) / 12, dl: g.l / 2, dL: g.L / 2,
       });
       this.etats.push({
         route: 0, s: 0, passage: null, engage: false, sortie: null, autorise: false, quitte: -1, voie: 0, acc: 0, tic: this.alea() * DECISION, attente: 0, sommeil: 0, evite: 0, ignore: -2, ignoreT: 0, faute: null, fauteT: 0,
         // Du conducteur prudent au pressé ; les camions sont réguliers.
-        allure: type === 3 ? 0.9 + this.alea() * 0.08 : 0.84 + this.alea() * 0.28, intervalle: 1 + this.alea() * 1.1, douceur: 0.8 + this.alea() * 0.45,
+        allure: g.lourd ? 0.9 + this.alea() * 0.08 : 0.84 + this.alea() * 0.28, intervalle: 1 + this.alea() * 1.1, douceur: 0.8 + this.alea() * 0.45,
       });
     }
     for (let i = 0; i < nombre; i++) this.repositionner(i, xJ, zJ);
@@ -796,7 +817,7 @@ export class TraficReseau {
     if (arret < portee) frein = Math.max(frein, (Math.max(0, o.vit * 0.5 + (o.vit * o.vit) / (2 * Math.sqrt(amax * confort)) + 0.6) / Math.max(0.3, arret + 0.4)) ** 2);
     let acc = amax * (1 - (o.vit / Math.max(0.5, v0)) ** 4 - frein);
     if (o.vit > v0) acc = Math.max(acc, frein > 0.3 ? -8 : -2.4); // lever le pied n'est pas piler
-    st.acc = borne(acc, o.type === 3 ? -5.5 : -7.5, amax);
+    st.acc = borne(acc, TYPES[o.type].lourd ? -5.5 : -7.5, amax);
     o.freine = o.freine ? st.acc < -0.4 || o.vit < 0.2 : st.acc < -0.9;
 
     if (longe) st.acc = Math.min(st.acc, borne((1.4 - o.vit) * 3, -5, 1.2)); // au pas, le temps de se décaler
@@ -813,13 +834,13 @@ export class TraficReseau {
 
   private changerDeFile(i: number, chef: { ecart: number; v: number; qui: number } | null, v0: number, j: Vehicule) {
     const o = this.usagers[i], st = this.etats[i];
-    if (o.klaxon > 0) o.klaxon -= DECISION; else o.klaxon = Math.max(-5, o.klaxon - DECISION);
+    if (o.klaxon > 0) o.klaxon -= DECISION; else o.klaxon = Math.max(-REPOS_KLAXON, o.klaxon - DECISION);
     if (st.engage) return;
     const D = this.ligne(st.route, o.sens) - st.s, normal = this.decalage(st.route, st.voie);
     const obstacle = chef && Math.abs(chef.v) < 0.6 && chef.ecart < 14 && (chef.qui < 0 || this.usagers[chef.qui].libre > 0);
     o.bloque = obstacle && o.vit < 1.5 ? o.bloque + DECISION : Math.max(0, o.bloque - DECISION * 0.5);
     // Un joueur arrêté dans la file, ou à contresens, a droit au klaxon.
-    if (chef?.qui === -1 && o.klaxon <= -4 && (o.bloque > 2.5 || (chef.v < -4 && chef.ecart < 60))) o.klaxon = 0.7;
+    if (chef?.qui === -1 && o.klaxon <= -REPOS_KLAXON && this.silence <= 0 && (o.bloque > PATIENCE_KLAXON || (chef.v < -4 && chef.ecart < 60))) { o.klaxon = 0.45; this.silence = SILENCE_KLAXON; }
 
     if (this.files(st.route) > 1 && !st.autorise) {
       const lent = chef && chef.ecart < 25 + o.vit * 1.6 && chef.v < v0 * 0.88, place = D > 40 + o.vit * 3.5;
@@ -834,7 +855,7 @@ export class TraficReseau {
       else if (ro.r.niveau === 0 && o.bloque > 7) {
         // Route barrée : on se glisse par l'accotement, du bon côté d'abord.
         const bord = ro.r.largeur / 2 - o.dl + 1.1;
-        for (const d of [bord, -bord]) if (o.type !== 3 && (d > 0 || seul) && this.fileLibre(i, d, 6, d > 0 ? 24 : 34, j)) { o.deport = true; st.evite = d; break; }
+        for (const d of [bord, -bord]) if (!TYPES[o.type].lourd && (d > 0 || seul) && this.fileLibre(i, d, 6, d > 0 ? 24 : 34, j)) { o.deport = true; st.evite = d; break; }
       }
     }
     if (o.deport) {
@@ -889,6 +910,7 @@ export class TraficReseau {
   }
 
   pas(dt: number, j: Vehicule, onChocUsagers?: CallbackChocUsagers) {
+    this.silence -= dt;
     this.capJ = j.cap; this.temps += dt;
     for (let i = 0; i < this.usagers.length; i++) {
       const o = this.usagers[i], st = this.etats[i];

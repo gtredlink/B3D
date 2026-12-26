@@ -434,24 +434,17 @@ export class Hud {
     }
   }
 
-  private dessinerJaugeInclinaison(cx: number, y: number, w: number, h: number, tilt: number, dpr: number) {
-    const c = this.c;
+  /** Fil discret au ras du bord bas de l'écran : un trait part du centre vers le côté où l'on penche. */
+  private dessinerJaugeInclinaison(W: number, H: number, tilt: number, dpr: number) {
+    const c = this.c, w = Math.min(96 * dpr, W * 0.26), h = 2 * dpr, y = H - 4 * dpr, val = borne(tilt, -1, 1);
     c.save();
-    rectArrondi(c, cx - w / 2, y, w, h, h / 2);
-    c.fillStyle = "rgba(18, 22, 32, 0.72)";
-    c.fill();
-    c.strokeStyle = BORD;
-    c.lineWidth = Math.max(1, dpr * 0.8);
-    c.stroke();
-    // Repère central
-    c.fillStyle = "rgba(255,255,255,0.45)";
-    c.fillRect(cx - 1 * dpr, y, 2 * dpr, h);
-    const val = borne(tilt, -1, 1);
-    const xPos = cx + val * (w / 2 - h * 0.6);
-    c.fillStyle = Math.abs(val) > 0.72 ? OR : CYAN;
-    c.beginPath();
-    c.arc(xPos, y + h / 2, h * 0.65, 0, Math.PI * 2);
-    c.fill();
+    c.fillStyle = "rgba(255,255,255,0.20)";
+    c.fillRect(W / 2 - w / 2, y, w, h);
+    c.globalAlpha = 0.75;
+    c.fillStyle = Math.abs(val) > 0.9 ? OR : CYAN;
+    c.fillRect(W / 2 + Math.min(0, val) * w / 2, y, Math.abs(val) * w / 2, h);
+    c.fillStyle = PAPIER;
+    c.fillRect(W / 2 - 0.75 * dpr, y - 1.5 * dpr, 1.5 * dpr, h + 3 * dpr);
     c.restore();
   }
 
@@ -573,7 +566,7 @@ export class Hud {
     c.restore();
 
     if (ctx.acceleroActif) {
-      this.dessinerJaugeInclinaison(W / 2, cy - 11 * dpr, Math.min(130 * dpr, cw * 0.6), 5 * dpr, ctx.inclinaison ?? 0, dpr);
+      this.dessinerJaugeInclinaison(W, H, ctx.inclinaison ?? 0, dpr);
     }
 
     if (ctx.degats && ctx.degats.total > 0.05 && cx > 72 * dpr) {
@@ -675,7 +668,7 @@ export class Hud {
     }
 
     if (ctx.acceleroActif) {
-      this.dessinerJaugeInclinaison(W / 2, topY + taille + 26 * dpr, 124 * dpr, 5.5 * dpr, ctx.inclinaison ?? 0, dpr);
+      this.dessinerJaugeInclinaison(W, H, ctx.inclinaison ?? 0, dpr);
     }
 
     if (ctx.degats && ctx.degats.total > 0.05) {

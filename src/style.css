@@ -40,7 +40,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   padding: .35rem .7rem;
 }
 .diag-capteur { margin: 0; white-space: pre-wrap; font: .74rem/1.45 ui-monospace, monospace; background: #edf2f7; border-radius: 8px; padding: .5rem .6rem; }
-#btn-plein[hidden], #btn-plein-tactile[hidden], #plein-menu[hidden], #btn-menu[hidden], #btn-garage[hidden], #btn-livraisons[hidden] { display: none; }
+#btn-plein[hidden], #btn-plein-tactile[hidden], #plein-menu[hidden], #plein-paysage[hidden], #btn-menu[hidden], #btn-garage[hidden], #btn-livraisons[hidden] { display: none; }
 #btn-livraisons {
   position: fixed;
   top: max(12px, env(safe-area-inset-top, 0px));
@@ -544,3 +544,19 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 .tactile-droite .pedale-wheeling { position: absolute; right: 0; bottom: calc(100% + 8px); width: 74px; font-size: .68rem; font-weight: 700; line-height: 1.15; touch-action: none; user-select: none; -webkit-user-select: none; }
 .pedale-wheeling[hidden] { display: none; }
 #btn-plein svg, #btn-plein-tactile svg { display: block; }
+
+.argent-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: .4rem 0; }
+.argent-form input { width: 9.5rem; font: inherit; padding: .4rem .5rem; border: 1px solid #b8c4d2; border-radius: 8px; }
+.sr-prix { font-size: .78rem; font-weight: 700; color: #1f6b3b; }
+.argent-form[hidden] { display: none; }
+
+/* Portrait : les boutons d'écran passent sous la mini-carte, la barre du haut garde sa largeur */
+#tactile.orient-portrait .tactile-haut { gap: 4px; }
+#tactile.orient-portrait .tactile-haut button { padding: .25rem .2rem; font-size: .75rem; min-inline-size: 36px; flex: 1 1 auto; }
+#tactile.orient-portrait #btn-plein-tactile, #tactile.orient-portrait #btn-pivoter { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 172px); left: max(10px, env(safe-area-inset-left, 0px)); width: 42px; display: grid; place-items: center; }
+#tactile.orient-portrait #btn-pivoter { left: calc(max(10px, env(safe-area-inset-left, 0px)) + 50px); }
+#tactile.orient-portrait #btn-plein-tactile[hidden], #tactile.orient-portrait #btn-pivoter[hidden], #btn-pivoter[hidden] { display: none; }
+#tactile .tactile-droite .pedale-wheeling { width: 76px; padding: 0; }
+@media (max-width: 640px), (max-height: 480px) { .sr-categories { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; } .sr-categories button { flex: none; } }
+body.au-pad :focus { outline: 3px solid #f5b83d; outline-offset: 2px; }
+.tactile-haut #btn-phares[aria-pressed="true"] { background: #2456b8; border-color: #6ea0ff; }

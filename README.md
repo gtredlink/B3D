@@ -20,11 +20,14 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Accidents : tôle déformée, roues voilées, pièces perdues, tonneaux, motard éjecté par une vraie simulation de corps articulé. Arbres, rochers, mobilier et bâtiments sont solides.
 - Circulation : distances de sécurité, priorité à droite, cédez-le-passage aux giratoires, clignotants, feux de détresse, contournement d'un véhicule arrêté. De temps en temps, un conducteur se trompe, et cela peut finir en accident.
 - Son moteur synthétisé en temps réel (`AudioWorklet`) à partir des vrais angles d'allumage : du mono au W16, diesel et électrique compris, avec une voix propre à chaque modèle.
+- Difficulté : Facile, Moyen, Difficile ou Libre. Elle fixe l'argent de départ, les gains et la part des réparations à votre charge ; la facture dépend de la valeur du véhicule et des dégâts.
+- Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
+- Taxis thermique et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (88)
+## Véhicules (97)
 
 <details>
-<summary>Motos (37)</summary>
+<summary>Motos (40)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -49,6 +52,9 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
 | Buse 900 T | Classique | Twin parallèle 900 | 65 ch | 216 kg |
 | Kaze MT 07 | Roadster | Twin CP2 690 cm³ | 74 ch | 184 kg |
+| Guépard 765 RS | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
+| Isard 1200 GS | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |
+| Merle 1000 Café | Café racer | V-Twin 90° 1 012 cm³ | 95 ch | 206 kg |
 | Autour 937 S | Roadster | V-Twin 937 cm³ | 111 ch | 188 kg |
 | Épervier 800 XC | Trail | 3 cyl 800 cm³ | 95 ch | 206 kg |
 | Bourdon 1200 RS | Roadster+ | 3 cyl 1160 cm³ | 180 ch | 198 kg |
@@ -69,7 +75,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 </details>
 
 <details>
-<summary>Voitures (51)</summary>
+<summary>Voitures (57)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -96,6 +102,10 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Hachi 86 | Classique | 4 cyl 1.6 16S • Propulsion | 130 ch | 940 kg |
 | Quattra Groupe B | Classique | 5 cyl Turbo 480 ch • Intégrale | 480 ch | 1090 kg |
 | Brise RS Roadster | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 184 ch | 1030 kg |
+| Braise VII GTI 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
+| Fauve S16 | Citadine | 4 cyl 2.0 16S atmo • Traction | 137 ch | 1050 kg |
+| Martinet Sport 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 136 ch | 1040 kg |
+| Brise 1.6 Roadster | Cabriolet | 4 cyl 1.6 16S • Propulsion | 115 ch | 955 kg |
 | Riviera 4.0 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 503 ch | 1790 kg |
 | Criquet R500 | Cabriolet | 4 cyl 2.0 • Propulsion | 263 ch | 560 kg |
 | Onyx 86 GR | Coupé | Boxer 4 2.4 • Propulsion | 234 ch | 1275 kg |
@@ -107,6 +117,8 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Démon 6.2 S | Muscle | V8 6.2 compresseur • Propulsion | 717 ch | 1995 kg |
 | Raie Z06 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 670 ch | 1560 kg |
 | Ambassade 220 | Berline | 4 cyl Turbo • Propulsion | 197 ch | 1680 kg |
+| Escale 2.0 D Taxi | Taxi | 4 cyl 2.0 Turbo Diesel • Propulsion | 194 ch | 1690 kg |
+| Escale e-Taxi | Taxi | Électrique 204 ch • Propulsion | 204 ch | 1940 kg |
 | Quadrifoglio V6 | Berline | V6 2.9 biturbo • Propulsion | 510 ch | 1620 kg |
 | Foudre Triphase | Électrique | Trimoteur 1020 ch • Intégrale | 1020 ch | 2160 kg |
 | Boréal RS Break | Familiale | V8 4.0 biturbo • Intégrale | 600 ch | 2070 kg |
@@ -138,14 +150,22 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | `C` | Changer de caméra (dont vue intérieure et vue libre) |
 | Souris glissée, molette | Regarder autour, zoomer |
 | `H` | Recentrer la vue |
+| `U` | Plein écran (sur téléphone : bouton de rotation pour passer en paysage) |
 | `J` | Jour, soir, nuit, cycle |
+| `X` | Pleins phares, la nuit |
 | `M` | Grande carte (téléportation au clic) |
 | `G` / `L` | Garage / livraisons et taxi |
 | `V` | Basculer moto / voiture |
 | `R` | Replacer et réparer |
 | `Échap` | Menu / pause |
 
-Toutes les touches se modifient dans le menu ; les manettes sont reconnues.
+Toutes les touches se modifient dans le menu.
+
+### Manette et Steam Deck
+
+`RT` accélère, `LT` freine, stick gauche pour diriger, `A` frein arrière, `B` embrayage, `LB`/`RB` rapports, `X` repartir, `Y` vue, `Vue` carte, `Menu` réglages, croix : colis, garage, véhicule, pleins phares. Les menus se parcourent à la croix (`A` valide, `B` revient).
+
+Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis Steam et choisissez la disposition « Gamepad ». Sans cela, SteamOS transforme les boutons en clavier et souris. Si Chrome, installé en Flatpak, ne voit pas la manette : `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome`, puis relancez-le.
 
 ### Mobile
 

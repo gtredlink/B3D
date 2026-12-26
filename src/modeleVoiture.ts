@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import type { EtatDegats } from "./degats.ts";
 import { Atelier, toon, type P3 } from "./formes.ts";
+import { affiner, Froisseur, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
 import { creerOmbreUsager } from "./ombres.ts";
 import type { Voiture } from "./physique/voiture.ts";
 import { TYPES } from "./trafic.ts";
@@ -122,50 +123,6 @@ function ruban(a: Atelier, p: Peau, z0: number, z1: number, x: number, lg: numbe
   }
   g.computeVertexNormals();
   a.ajouter(g, couleur);
-}
-
-/** Déformation directionnelle (enfoncement + froissement + limite max). */
-function deformerMaillage(
-  mesh: THREE.Mesh,
-  origine: Float32Array,
-  xLocal: number,
-  zLocal: number,
-  nxLocal: number,
-  nzLocal: number,
-  force: number,
-  rayon = 1.25,
-  maxAbs = 0.55,
-) {
-  const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
-  const arr = pos.array as Float32Array;
-  const maxDent = Math.min(0.65, force * 0.32);
-  const ln = Math.hypot(nxLocal, nzLocal);
-  const baseNx = ln > 1e-4 ? nxLocal / ln : 0;
-  const baseNz = ln > 1e-4 ? nzLocal / ln : 0;
-  for (let i = 0; i < pos.count; i++) {
-    const ix = i * 3;
-    const x = arr[ix], y = arr[ix + 1], z = arr[ix + 2];
-    const ox = origine[ix], oy = origine[ix + 1], oz = origine[ix + 2];
-    const d = Math.hypot(x - xLocal, z - zLocal);
-    if (d > rayon) continue;
-    const w = (1 - d / rayon) ** 2;
-    const cX = -x, cZ = -z, cl = Math.hypot(cX, cZ) || 1;
-    const dirX = ln > 1e-4 ? baseNx * 0.72 + (cX / cl) * 0.28 : cX / cl;
-    const dirZ = ln > 1e-4 ? baseNz * 0.72 + (cZ / cl) * 0.28 : cZ / cl;
-    const froisse = Math.sin(i * 12.7 + ox * 7.3 + oz * 5.1) * 0.045 * w * force;
-    const nx = x + dirX * maxDent * w + froisse;
-    const ny = y + (Math.abs(froisse) * 0.85 + (y > 0.65 ? maxDent * w * 0.16 : 0));
-    const nz = z + dirZ * maxDent * w + froisse;
-    const dx = nx - ox, dy = ny - oy, dz = nz - oz, dist = Math.hypot(dx, dy, dz);
-    if (dist > maxAbs) {
-      const s = maxAbs / dist;
-      arr[ix] = ox + dx * s; arr[ix + 1] = oy + dy * s; arr[ix + 2] = oz + dz * s;
-    } else {
-      arr[ix] = nx; arr[ix + 1] = ny; arr[ix + 2] = nz;
-    }
-  }
-  pos.needsUpdate = true;
-  mesh.geometry.computeVertexNormals();
 }
 
 /** Passage de roue circulaire centré sur l'axe (z, r) et coupé proprement à y = bas. */
@@ -414,44 +371,30 @@ const formes = new Map<string, Forme>();
 const essieux = new Map<string, THREE.BufferGeometry>();
 const garder = <K, V>(m: Map<K, V>, k: K, f: () => V) => { let v = m.get(k); if (!v) m.set(k, (v = f())); return v; };
 
-function ecraserTotal(
-  mesh: THREE.Mesh,
-  origine: Float32Array,
-  xLocal: number,
-  zLocal: number,
-  nxLocal: number,
-  nzLocal: number,
-  intensite: number,
-) {
-  const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
-  const arr = pos.array as Float32Array;
-  const kForce = Math.min(1.8, Math.max(1.0, intensite / 32));
-  const ln = Math.hypot(nxLocal, nzLocal);
-  const bx = ln > 1e-4 ? nxLocal / ln : 0;
-  const bz = ln > 1e-4 ? nzLocal / ln : 0;
-  for (let i = 0; i < pos.count; i++) {
-    const ix = i * 3;
-    const ox = origine[ix], oy = origine[ix + 1], oz = origine[ix + 2];
-    const d = Math.hypot(ox - xLocal, oz - zLocal);
-    const w = Math.max(0.28, 1 - d / 3.4);
-    const cX = -ox, cZ = -oz, cl = Math.hypot(cX, cZ) || 1;
-    const dxDir = bx * 0.55 + (cX / cl) * 0.45;
-    const dzDir = bz * 0.55 + (cZ / cl) * 0.45;
-    const chaos = Math.sin(i * 19.3 + ox * 9.7 + oz * 6.3) * 0.14 * w * kForce;
-    let nx = ox + dxDir * 0.58 * w * kForce + chaos;
-    let ny = oy + (oy > 0.95 ? -0.30 * w : 0.14 * w) + Math.abs(chaos) * 0.65;
-    let nz = oz + dzDir * 0.62 * w * kForce + Math.cos(i * 14.1 + oz * 8.1) * 0.12 * w * kForce;
-    const dx = nx - ox, dy = ny - oy, dz = nz - oz, dist = Math.hypot(dx, dy, dz);
-    if (dist > 0.92) {
-      const s = 0.92 / dist;
-      nx = ox + dx * s; ny = oy + dy * s; nz = oz + dz * s;
-    }
-    arr[ix] = nx; arr[ix + 1] = Math.max(0.12, ny); arr[ix + 2] = nz;
-  }
-  pos.needsUpdate = true;
-  mesh.geometry.computeVertexNormals();
+/** Forme d'un usager aux cotes de son gabarit. Utilitaires et poids lourds partent de deux bases mises à l'échelle. */
+function formeUsager(modele: string, L: number, l: number, h: number, coul: number): Forme {
+  const D = L / 2;
+  const echelle = (f: Forme, L0: number, l0: number, h0: number): Forme => {
+    const kz = L / L0, kx = l / l0, ky = h / h0;
+    return { corps: f.corps.scale(kx, ky, kz), feux: f.feux.scale(kx, ky, kz), rayon: f.rayon * ky, voie: f.voie * kx, av: f.av * kz, ar: f.ar * kz };
+  };
+  if (modele === "fourgon" || modele === "campingcar") return echelle(fourgon(modele === "campingcar" ? 0xeceae4 : coul), 5.2, 1.98, 2.3);
+  if (modele === "porteur" || modele === "bus") return echelle(camion(coul), 7.6, 2.37, 3.125);
+  const emp = L * 0.58, av = -emp / 2 - 0.04, ar = emp / 2 - 0.04, r = h > 1.6 ? 0.36 : L < 4 ? 0.3 : 0.33;
+  const o: OptionsTourisme = modele === "citadine" ? { pareBrise: -0.92, toit: [-0.3, 1.32], custode: 1.56, capot: 0.9, coffre: 0.94, malle: D - 0.12 }
+    : modele === "compacte" ? { pareBrise: -0.88, toit: [-0.22, 1.25], custode: 1.66, capot: 0.88, coffre: 0.92, malle: D - 0.16, bas: 0.19 }
+    : modele === "suv" ? { pareBrise: -0.92, toit: [-0.3, D - 0.8], custode: D - 0.38, capot: 1.04, coffre: 1.08, malle: D - 0.14, bas: 0.3, taperVitre: 0.26 }
+    : modele === "monospace" ? { pareBrise: -D * 0.6, toit: [-D * 0.26, D - 0.38], custode: D - 0.24, capot: 0.98, coffre: 0.98, malle: D - 0.12, bas: 0.22, taperVitre: 0.18 }
+    : modele === "break" ? { pareBrise: -0.85, toit: [-0.15, D - 0.72], custode: D - 0.34, capot: 0.89, coffre: 0.98, malle: D - 0.14, taperVitre: 0.28 }
+    : modele === "fourgonnette" ? { pareBrise: -D * 0.62, toit: [-D * 0.34, D - 0.16], custode: D - 0.16, capot: 1.0, coffre: 1.06, malle: D - 0.1, bas: 0.26, taperVitre: 0.06, tole: true }
+    : modele === "pickup" ? { pareBrise: -0.98, toit: [-0.42, 0.72], custode: 0.98, capot: 1.14, coffre: 1.16, malle: D - 0.12, bas: 0.36, taperVitre: 0.18 }
+    : modele === "coupe" ? { pareBrise: -0.7, toit: [-0.1, 0.7], custode: 1.5, capot: 0.84, coffre: 0.9, malle: D - 0.15, bas: 0.18 }
+    : { pareBrise: -0.85, toit: [-0.15, 0.95], custode: 1.45, capot: 0.9, coffre: 0.98, malle: D - 0.25 };
+  o.custode = Math.min(o.custode, D - 0.14); o.toit[1] = Math.min(o.toit[1], o.custode - 0.14);
+  return tourisme(L, l, h, av, ar, r, modele === "taxi" ? 0x1c1d21 : coul, o);
 }
 
+const TMP1 = new THREE.Vector3(), TMP2 = new THREE.Vector3();
 const CLIGNOTANT = new THREE.MeshBasicMaterial({ color: 0xffa21a, side: THREE.DoubleSide });
 const clignotants = new Map<string, THREE.BufferGeometry>();
 
@@ -463,24 +406,26 @@ export class ModeleUsager {
   private feux: THREE.Mesh; private roues: THREE.Mesh[];
   private clignos: THREE.Mesh[];
   private corpsMesh: THREE.Mesh;
-  private corpsOrigine: Float32Array | null = null;
+  private tole: Froisseur | null = null; private demi = 0.7;
   constructor(type: number, teinte: number) {
     const coul = TEINTES[teinte % TEINTES.length], g = TYPES[type];
     this.couleur = coul;
-    const f = garder(formes, `${type}-${teinte}`, () => type === 0
-      ? tourisme(g.L, g.l, g.h, -1.2, 1.25, 0.3, coul, { pareBrise: -0.95, toit: [-0.3, 1.35], custode: 1.62, capot: 0.92, coffre: 0.94, malle: 1.8 })
-      : type === 1 ? tourisme(g.L, g.l, g.h, -1.4, 1.35, 0.33, coul, { pareBrise: -0.85, toit: [-0.15, 0.95], custode: 1.45, capot: 0.9, coffre: 0.98, malle: 1.75 })
-      : type === 2 ? fourgon(coul) : camion(coul));
+    const f = garder(formes, `${type}-${teinte}`, () => formeUsager(g.modele, g.L, g.l, g.h, coul));
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; this.racine.add(o); return o; };
     this.corpsMesh = maille(f.corps, CARROSSERIE); this.feux = maille(f.feux, FEU); this.av = f.av; this.ar = f.ar;
     const e = garder(essieux, `${f.rayon}-${f.voie}`, () => essieu(f.rayon, f.voie));
+    this.demi = f.voie / 2;
     this.roues = [f.av, f.ar].map((z) => { const o = maille(e, CORPS); o.position.set(0, f.rayon, z); return o; });
-    // Deux blocs par côté, à l'avant et à l'arrière, dans une seule géométrie.
+    // Clignotants plaqués sur la tôle : leur place est mesurée sur la caisse elle-même, à l'avant et à l'arrière.
     this.clignos = [-1, 1].map((cote) => {
       const o = new THREE.Mesh(garder(clignotants, `${type}${cote}`, () => {
-        const h = type >= 2 ? 0.95 : 0.72, pos: number[] = [];
-        for (const z of [-g.L / 2 - 0.02, g.L / 2 + 0.02]) {
-          const x0 = cote * (g.l / 2 - 0.3), x1 = cote * (g.l / 2 - 0.04), y0 = h - 0.07, y1 = h + 0.07;
+        const pos: number[] = [], p = f.corps.getAttribute("position"), haut = g.h > 2 ? 0.95 : 0.6;
+        for (const sens of [-1, 1]) {
+          // Face la plus avancée de la caisse dans la bande de hauteur des feux, du bon côté.
+          let zf = -Infinity, xf = 0;
+          for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i) * cote; if (Math.abs(y - haut) < 0.12 && x > g.l * 0.25) zf = Math.max(zf, p.getZ(i) * sens); }
+          for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - haut) < 0.12 && p.getZ(i) * sens > zf - 0.03) xf = Math.max(xf, p.getX(i) * cote);
+          const z = sens * (zf + 0.012), x0 = cote * (xf - 0.26), x1 = cote * (xf - 0.03), y0 = haut - 0.05, y1 = haut + 0.05;
           pos.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
         }
         return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -489,38 +434,31 @@ export class ModeleUsager {
       this.racine.add(o);
       return o;
     });
-    this.racine.add(new THREE.Mesh(garder(halos, String(type), () => lueurs(g.L, g.l, type >= 2 ? 0.86 : 0.68, type >= 2 ? 0.9 : 0.8, true)), LUEUR));
+    this.racine.add(new THREE.Mesh(garder(halos, String(type), () => lueurs(g.L, g.l, g.h > 2 ? 0.86 : 0.68, g.h > 2 ? 0.9 : 0.8, true)), LUEUR));
     this.racine.add(creerOmbreUsager(g.l * 1.15, g.L * 1.08));
     this.racine.rotation.order = "YXZ";
   }
-  deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number) {
-    if (!this.corpsOrigine) {
-      this.corpsMesh.geometry = this.corpsMesh.geometry.clone();
-      this.corpsOrigine = new Float32Array((this.corpsMesh.geometry.getAttribute("position") as THREE.BufferAttribute).array);
+  /** Tôle froissable : les géométries partagées ne sont copiées qu'au premier choc. */
+  private froisseur() {
+    if (!this.tole) {
+      const copie = (m: THREE.Mesh) => { const source = affiner(m.geometry); m.geometry = source.clone(); return { mesh: m, source }; };
+      this.tole = new Froisseur([copie(this.corpsMesh), copie(this.feux), ...this.clignos.map(copie)], { vitres: [VITRE] });
     }
     this.endommage = true;
-    const rayon = Math.min(1.85, 0.95 + force * 0.40);
-    deformerMaillage(this.corpsMesh, this.corpsOrigine, xLocal, zLocal, nxLocal, nzLocal, force, rayon, 0.58);
+    return this.tole;
+  }
+  deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number) {
+    this.froisseur().frapper(xLocal, zLocal, nxLocal, nzLocal, profondeurChoc(force), Math.min(1.5, 0.55 + force * 0.4));
   }
   pulveriser(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, intensite: number) {
-    if (!this.corpsOrigine) {
-      this.corpsMesh.geometry = this.corpsMesh.geometry.clone();
-      this.corpsOrigine = new Float32Array((this.corpsMesh.geometry.getAttribute("position") as THREE.BufferAttribute).array);
-    }
-    this.endommage = true;
-    ecraserTotal(this.corpsMesh, this.corpsOrigine, xLocal, zLocal, nxLocal, nzLocal, intensite);
-    if (intensite >= 44) this.roues.forEach((r) => { r.visible = false; });
-    else if (this.roues[0]) this.roues[0].visible = false;
+    this.froisseur().frapper(xLocal, zLocal, nxLocal, nzLocal, profondeurExtreme(intensite), 1.6, true);
+    // Seul l'essieu du côté du choc est arraché : l'épave reste posée sur l'autre.
+    if (intensite >= 44) this.roues[Math.abs(zLocal - this.av) < Math.abs(zLocal - this.ar) ? 0 : 1].visible = false;
   }
   reparer() {
     if (!this.endommage) return;
-    if (this.corpsOrigine) {
-      const pos = this.corpsMesh.geometry.getAttribute("position") as THREE.BufferAttribute;
-      (pos.array as Float32Array).set(this.corpsOrigine);
-      pos.needsUpdate = true;
-      this.corpsMesh.geometry.computeVertexNormals();
-    }
-    this.roues.forEach((r) => { r.visible = true; });
+    this.tole?.reparer();
+    this.roues.forEach((r, i) => { r.visible = true; r.position.set(0, r.position.y, i ? this.ar : this.av); r.rotation.y = 0; });
     this.endommage = false;
   }
   /** -1 gauche, 1 droite, 2 feux de détresse, 0 éteints. */
@@ -529,16 +467,32 @@ export class ModeleUsager {
     this.clignos[1].visible = v === 1 || v === 2;
   }
   freiner(v: boolean) { this.feux.material = v ? STOP : FEU; }
-  tourner(t: number) { for (const r of this.roues) r.rotation.x = -t; }
+  tourner(t: number) {
+    for (const r of this.roues) r.rotation.x = -t;
+    if (this.tole) { this.tole.rafraichir(); this.caler(); }
+  }
+  /** Les essieux reculent et se mettent de travers avec la tôle qui les porte. */
+  private caler() {
+    const v = this.demi;
+    this.roues.forEach((r, i) => {
+      const z = i ? this.ar : this.av, g = this.tole!.deplacement(-v, 0, z, TMP1), d = this.tole!.deplacement(v, 0, z, TMP2);
+      r.position.x = (g.x + d.x) * 0.5; r.position.z = z + (g.z + d.z) * 0.5; r.rotation.order = "YXZ"; r.rotation.y = Math.atan2(g.z - d.z, 2 * v + d.x - g.x);
+    });
+  }
 }
 
 /** Halos de phares et de feux, plus la tache de lumière devant. Une seule matière, additive, dosée par la nuit. */
 const LUEUR = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+/** Graduations, aiguilles et écrans allumés la nuit : même dessin que de jour, posé juste devant et insensible à la lumière. */
+const TABLEAU = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, fog: false, depthWrite: false });
+TABLEAU.visible = false;
 let nuitActuelle = 0;
 export function allumerFeux(nuit: number) {
   if (nuit === nuitActuelle) return;
   nuitActuelle = nuit;
   LUEUR.opacity = nuit; LUEUR.visible = nuit > 0.02;
+  // Rétroéclairage des compteurs, dès la pénombre.
+  TABLEAU.opacity = Math.min(1, nuit * 1.6); TABLEAU.visible = nuit > 0.05;
   FEU.color.setHex(0x8e1f22).lerp(new THREE.Color(0xd8231f), nuit);
 }
 LUEUR.visible = false;
@@ -556,7 +510,7 @@ function lueurs(L: number, l: number, hAv: number, hAr: number, tache: boolean) 
     disque([s * (l / 2 - 0.26), hAv, -L / 2 - 0.05], [0.34, 0, 0], [0, 0.34, 0], [1, 0.95, 0.78]);
     disque([s * (l / 2 - 0.22), hAr, L / 2 + 0.05], [0.26, 0, 0], [0, 0.2, 0], [0.75, 0.05, 0.03]);
   }
-  if (tache) disque([0, 0.07, -L / 2 - 6], [2.3, 0, 0], [0, 0, 6.2], [0.30, 0.28, 0.21]);
+  if (tache) disque([0, 0.07, -L / 2 - 4.6], [3.6, 0, 0], [0, 0, 5.4], [0.42, 0.39, 0.30]);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(coul, 3));
   return g;
@@ -572,7 +526,7 @@ export class ModeleVoiture {
   private roues: { pivot: THREE.Group; roue: THREE.Mesh }[] = [];
   private feux: THREE.Mesh; private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = []; private habitacle = new THREE.Group(); private dehors: THREE.Object3D[];
   private corpsMesh: THREE.Mesh;
-  private corpsOrigine: Float32Array;
+  private toleFaite: Froisseur | null = null; private toles: THREE.Mesh[] = []; private posRoues: [number, number][] = [];
   private aileronMesh: THREE.Mesh | null = null;
 
   constructor(v: Voiture) {
@@ -620,7 +574,6 @@ export class ModeleVoiture {
     const halo = new THREE.Mesh(lueurs(f.longueur, f.largeur, capotEff - 0.2, coffreEff - 0.14, false), LUEUR);
     halo.position.z = this.zMid; c.add(halo);
     this.corpsMesh = corps;
-    this.corpsOrigine = new Float32Array((forme.corps.getAttribute("position") as THREE.BufferAttribute).array);
 
     const plus = new Atelier();
     const deuxPortes = ["coupe", "muscle", "gt3rs", "supercar", "cabriolet", "fourgon", "classique"].includes(vis.carrosserie) || f.longueur < 3.7;
@@ -717,6 +670,7 @@ export class ModeleVoiture {
       for (const x of xs) plus.tube([x, bas + 0.07, D - 0.02], [x, bas + 0.07, D + 0.14], 0.045, ALU);
     }
     const ajouts = maille(plus.geometrie(), CORPS, this.corpsGroupe);
+    this.toles = [corps, this.feux, ajouts];
     this.dehors = this.aileronMesh ? [corps, ajouts, halo, this.aileronMesh] : [corps, ajouts, halo];
 
     // Roues placées à leurs vraies positions physiques (-r.a)
@@ -729,7 +683,7 @@ export class ModeleVoiture {
       const sportif = f.freinAvant > 2000 || Boolean(f.appuiAero), etrier = new Atelier();
       etrier.boite([0.05, f.rayonRoue * 0.5, 0.075], [cote * (largPneu / 2 - 0.012), f.rayonRoue * 0.05, f.rayonRoue * (r.avant ? 0.46 : -0.46)], sportif ? 0xd8372f : 0x6a7180);
       a.rouleau(f.rayonRoue * 0.52, 0.02, [cote * (largPneu / 2 - 0.004), 0, 0], 0x8a909c, 26);
-      pivot.position.set(r.l, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
+      pivot.position.set(r.l, f.rayonRoue, -r.a); this.posRoues.push([r.l, -r.a]); pivot.rotation.order = "YXZ"; c.add(pivot);
       maille(etrier.geometrie(), CORPS, pivot);
       this.roues.push({ pivot, roue: maille(a.geometrie(), CORPS, pivot) });
     }
@@ -764,14 +718,19 @@ export class ModeleVoiture {
     const yC = yPlanche + 0.115, zC = -0.385;
     h.courbe([[xC - 0.19, yPlanche + 0.045, -0.43], [xC - 0.17, yC + 0.055, -0.40], [xC, yC + 0.085, -0.385], [xC + 0.17, yC + 0.055, -0.40], [xC + 0.19, yPlanche + 0.045, -0.43]], 0.022, NOIR, 24);
     h.galet([0.36, 0.15, 0.10], [xC, yC - 0.005, zC - 0.065], 0x0b0d11, [-0.1, 0, 0], 0.04);
+    const lum = new Atelier();
     for (const c of [-1, 1]) {
       const x = xC + c * 0.085;
+      lum.ajouter(new THREE.RingGeometry(0.0605, 0.0625, 36).translate(x, yC, zC - 0.004), 0x3aa0d8);
+      for (let k = 0; k <= 8; k++) { const t = 3.93 - (k / 8) * 4.71; lum.boite([0.012, 0.0042, 0.001], [x + Math.cos(t) * 0.053, yC + Math.sin(t) * 0.053, zC - 0.004], c < 0 && k >= 7 ? 0xff3a28 : 0xdcecff, [0, 0, t]); }
       h.ajouter(new THREE.CylinderGeometry(0.066, 0.066, 0.008, 32).rotateX(Math.PI / 2).translate(x, yC, zC - 0.012), 0x14181f);
       h.ajouter(new THREE.TorusGeometry(0.066, 0.004, 6, 32).translate(x, yC, zC - 0.008), ALU);
       for (let k = 0; k <= 8; k++) { const t = 3.93 - (k / 8) * 4.71; h.boite([0.011, 0.0035, 0.002], [x + Math.cos(t) * 0.054, yC + Math.sin(t) * 0.054, zC - 0.006], c < 0 && k >= 7 ? 0xff4030 : 0xe8edf4, [0, 0, t]); }
       const aiguille = new THREE.Mesh(new Atelier().boite([0.05, 0.004, 0.003], [0.019, 0, 0], 0xff5a2c).bille(0.009, [0, 0, 0], NOIR, [1, 1, 0.5]).geometrie(), CORPS);
       aiguille.position.set(x, yC, zC - 0.001); this.habitacle.add(aiguille); this.aiguilles.push(aiguille);
+      aiguille.add(new THREE.Mesh(new Atelier().boite([0.05, 0.0045, 0.001], [0.019, 0, 0.003], 0xff6a30).geometrie(), TABLEAU));
     }
+    lum.boite([0.028, 0.043, 0.001], [xC, yC, zC - 0.004], 0x2b7fae);
     h.boite([0.03, 0.045, 0.004], [xC, yC, zC - 0.008], 0x2f5a78);
     // Écran central, molettes et aérateurs
     if (vis.carrosserie === "classique") h.galet([0.24, 0.07, 0.03], [0.02, yPlanche - 0.10, -0.42], 0x15171c, [0.1, 0, 0], 0.01);
@@ -780,6 +739,12 @@ export class ModeleVoiture {
       h.boite([0.28, 0.145, 0.004], [0.04, yPlanche + 0.117, -0.428], 0x1c3b52, [-0.16, 0, 0]);
       h.boite([0.10, 0.004, 0.003], [0.0, yPlanche + 0.10, -0.427], 0x6fd3ff, [-0.16, 0, 0.6]); h.boite([0.12, 0.004, 0.003], [0.085, yPlanche + 0.14, -0.421], 0xf5b83d, [-0.16, 0, -0.35]);
     }
+    if (vis.carrosserie !== "classique") {
+      lum.boite([0.27, 0.135, 0.001], [0.04, yPlanche + 0.1175, -0.4248], 0x12324a, [-0.16, 0, 0]);
+      lum.boite([0.10, 0.004, 0.001], [0.0, yPlanche + 0.10, -0.4235], 0x6fd3ff, [-0.16, 0, 0.6]); lum.boite([0.12, 0.004, 0.001], [0.085, yPlanche + 0.14, -0.4185], 0xf5b83d, [-0.16, 0, -0.35]);
+    }
+    for (const x of [-0.05, 0.04, 0.13]) lum.ajouter(new THREE.RingGeometry(0.0195, 0.0215, 20).translate(x, yPlanche - 0.115, -0.411), 0xff8a3c);
+    this.habitacle.add(new THREE.Mesh(lum.geometrie(), TABLEAU));
     for (const x of [-0.05, 0.04, 0.13]) h.ajouter(new THREE.CylinderGeometry(0.019, 0.021, 0.025, 18).rotateX(Math.PI / 2).translate(x, yPlanche - 0.115, -0.425), ALU);
     for (const x of [-li / 2 + 0.12, -0.13, 0.22, li / 2 - 0.12]) {
       const z = -0.40 + creux(0, x / (li / 2));
@@ -880,8 +845,16 @@ export class ModeleVoiture {
 
   /** Enfonce les sommets de carrosserie autour du point d'impact local. */
   deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number) {
-    const rayon = Math.min(1.85, 0.95 + force * 0.40);
-    deformerMaillage(this.corpsMesh, this.corpsOrigine, xLocal, zLocal - this.zMid, nxLocal, nzLocal, force, rayon, 0.65);
+    this.tole.frapper(xLocal, zLocal - this.zMid, nxLocal, nzLocal, profondeurChoc(force), Math.min(1.5, 0.55 + force * 0.4));
+  }
+
+  /** Tôle froissable, préparée au premier choc : les grandes facettes sont recoupées pour pouvoir se plisser. */
+  private get tole() {
+    if (!this.toleFaite) {
+      for (const m of this.toles) m.geometry = affiner(m.geometry);
+      this.toleFaite = new Froisseur(this.toles.map((mesh) => ({ mesh })), { vitres: [VITRE] });
+    }
+    return this.toleFaite;
   }
 
   detacherRoue(idx: number) {
@@ -889,7 +862,7 @@ export class ModeleVoiture {
   }
 
   pulveriser(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, intensite: number) {
-    ecraserTotal(this.corpsMesh, this.corpsOrigine, xLocal, zLocal - this.zMid, nxLocal, nzLocal, intensite);
+    this.tole.frapper(xLocal, zLocal - this.zMid, nxLocal, nzLocal, profondeurExtreme(intensite), 1.6, true);
     this.casserAileron();
   }
 
@@ -901,11 +874,8 @@ export class ModeleVoiture {
   }
 
   reparer() {
-    const pos = this.corpsMesh.geometry.getAttribute("position") as THREE.BufferAttribute;
-    (pos.array as Float32Array).set(this.corpsOrigine);
-    pos.needsUpdate = true;
-    this.corpsMesh.geometry.computeVertexNormals();
-    for (const r of this.roues) r.pivot.visible = true;
+    this.toleFaite?.reparer();
+    this.roues.forEach((m, i) => { m.pivot.visible = true; m.pivot.position.x = this.posRoues[i][0]; m.pivot.position.z = this.posRoues[i][1]; });
     if (this.aileronMesh) {
       this.aileronMesh.userData.casse = false;
       this.aileronMesh.visible = true;
@@ -936,6 +906,12 @@ export class ModeleVoiture {
       m.pivot.rotation.y = (r.avant ? -v.braquage : 0) + voile;
       m.pivot.rotation.z = carrossageDeg;
       m.roue.rotation.x = -r.tour;
+    });
+    const tole = this.toleFaite;
+    tole?.rafraichir();
+    if (tole && !tole.intact) this.roues.forEach((m, i) => {
+      const r = v.roues[i], d = tole.deplacement(r.l, 0, -r.a - this.zMid, TMP1);
+      m.pivot.position.x = r.l + d.x; m.pivot.position.z = -r.a + d.z;
     });
     this.feux.material = freine ? STOP : FEU;
     this.habitacle.visible = interieur;

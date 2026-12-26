@@ -10,11 +10,17 @@ export interface VisuelVoiture {
   couleur: number;
   bandes?: number;
   aileron?: boolean;
+  /** Silhouette et signature lumineuse particulières, dessinées par modeleVoiture.ts. */
+  signature?: "gti7" | "s16" | "mx" | "swift";
+  /** Lumineux de toit et filets de portière. */
+  taxi?: boolean;
   jantes: number;
   hauteur: number;
 }
 
 export interface FicheVoiture {
+  /** Prix neuf en dollars, s'il ne suit pas l'estimation de valeur.ts. */
+  prix?: number;
   id: string;
   nom: string;
   categorie: string;

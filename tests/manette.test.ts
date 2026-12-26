@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ChoixManette, GestesMenu, normaliser, voisine } from "../src/manette.ts";
+
+const pad = (o: { index?: number; mapping?: string; axes?: number[]; b?: Record<number, number>; n?: number; id?: string } = {}) => ({
+  id: o.id ?? "pad", index: o.index ?? 0, connected: true, mapping: o.mapping ?? "standard", axes: o.axes ?? [0, 0, 0, 0],
+  buttons: Array.from({ length: o.n ?? 17 }, (_, i) => ({ value: o.b?.[i] ?? 0, pressed: (o.b?.[i] ?? 0) > 0.5 })),
+}) as unknown as Gamepad;
+
+test("manette : la disposition brute de Linux est ramenée au standard, gâchettes au repos comprises", () => {
+  const vues = new Set<number>();
+  // Avant tout appui le pilote annonce 0 : ce n'est pas une gâchette à moitié enfoncée.
+  assert.equal(normaliser(pad({ mapping: "", n: 11, axes: [0, 0, 0, 0, 0, 0, 0, 0] }), vues).boutons[7], 0);
+  const m = normaliser(pad({ mapping: "", n: 11, axes: [0.5, 0, -1, 0.2, 0, 1, -1, 0], b: { 7: 1 } }), vues);
+  assert.equal(m.boutons[7], 1); assert.equal(m.boutons[6], 0); assert.equal(m.boutons[9], 1); assert.equal(m.boutons[14], 1); assert.equal(m.axes[2], 0.2);
+});
+
+test("manette : celle qu'on tient l'emporte sur une manette muette", () => {
+  const c = new ChoixManette();
+  assert.equal(c.lire([null, pad({ index: 1 }), pad({ index: 2, b: { 7: 1 } })])?.source.index, 2);
+  assert.equal(c.lire([null, pad({ index: 1 }), pad({ index: 2 })])?.source.index, 2);
+  assert.equal(c.lire([null]), null);
+  assert.equal(c.lire([pad({ id: "Virtual mouse" })]), null);
+});
+
+test("menus à la manette : un pas par appui, répétition si on maintient, A et B sur le front", () => {
+  const g = new GestesMenu(), bas = normaliser(pad({ b: { 13: 1, 0: 1 } }));
+  let pas = 0, ok = 0;
+  for (let i = 0; i < 60; i++) { const r = g.lire(bas, 1 / 60); pas += r.dy; ok += Number(r.valider); }
+  assert.equal(ok, 1);
+  assert.ok(pas >= 5 && pas <= 8, `${pas} pas en une seconde`);
+  const cases = [{ x: 120, y: 0, w: 100, h: 40 }, { x: 0, y: 50, w: 100, h: 40 }, { x: 0, y: 100, w: 100, h: 40 }];
+  const ici = { x: 0, y: 0, w: 100, h: 40 };
+  assert.equal(voisine(ici, cases, 1, 0), 0); assert.equal(voisine(ici, cases, 0, 1), 1); assert.equal(voisine(ici, cases, -1, 0), -1);
+});

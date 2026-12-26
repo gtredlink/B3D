@@ -1508,10 +1508,10 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     // Relief fin hors route (herbe, sable, neige, pierraille) : 1 à 2 cm, longueurs d'onde de 2 à 5 m, nul au bord des chaussées
     const fin = (best ? lisse(2.4, 7, best.distBord) : 1) * (pl ? 1 - pl.poids : 1);
     const micro = fin * (0.011 * Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 2.3 - x * 0.5) + 0.007 * Math.sin(x * 1.21 - z * 1.37));
-    if (biome === "neige") return { hauteur: h + micro, mu: 0.34, roulement: 0.09 };
-    if (biome === "cote") return { hauteur: h + micro, mu: 0.46, roulement: 0.11 };
-    if (biome === "canyon" || biome === "montagne") return { hauteur: h + micro * 1.4, mu: pluie ? 0.42 : 0.60, roulement: 0.065 };
-    return { hauteur: h + micro, mu: pluie ? 0.35 : 0.52, roulement: 0.075 };
+    if (biome === "neige") return { hauteur: h + micro, mu: 0.34, roulement: 0.14 };
+    if (biome === "cote") return { hauteur: h + micro, mu: 0.46, roulement: 0.17 };
+    if (biome === "canyon" || biome === "montagne") return { hauteur: h + micro * 1.4, mu: pluie ? 0.42 : 0.60, roulement: 0.105 };
+    return { hauteur: h + micro, mu: pluie ? 0.35 : 0.52, roulement: 0.125 };
   };
 
   const bordRoute = (x: number, z: number, saufRouteId?: string): number => {
@@ -1787,14 +1787,16 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       }
     }
   }
-  for (const b of decor.bornes) obstacles.push({ x: b.x, z: b.z, r: 0.09, nom: "une borne" });
-  for (const l of decor.lampadaires) obstacles.push({ x: l.x, z: l.z, r: 0.14, nom: "un lampadaire" });
-  for (const p of decor.panneaux) {
-    if (p.type !== "D") { obstacles.push({ x: p.x, z: p.z, r: p.type === "J5" ? 0.3 : 0.07, nom: p.type === "J5" ? "une balise" : "un panneau" }); continue; }
-    // Panneau de direction : deux mâts écartés de 1,5 m de part et d'autre du centre
+  // Mobilier cassable : il cède sous le choc (énergie en J, masse en kg, hauteur en m) et DecorProcedural sait l'abattre
+  decor.bornes.forEach((b, i) => obstacles.push({ x: b.x, z: b.z, r: 0.09, nom: "une borne", casse: { energie: 400, masse: 3, hauteur: 1.0 }, mobilier: { famille: "borne", i } }));
+  decor.lampadaires.forEach((l, i) => obstacles.push({ x: l.x, z: l.z, r: 0.14, nom: "un lampadaire", casse: { energie: 14000, masse: 120, hauteur: 6.2 }, mobilier: { famille: "lampadaire", i } }));
+  decor.panneaux.forEach((p, i) => {
+    if (p.type === "J5") { obstacles.push({ x: p.x, z: p.z, r: 0.3, nom: "une balise", casse: { energie: 1000, masse: 10, hauteur: 1.45 }, mobilier: { famille: "panneau", i } }); return; }
+    if (p.type !== "D") { obstacles.push({ x: p.x, z: p.z, r: 0.07, nom: "un panneau", casse: { energie: 6000, masse: 25, hauteur: 2.6 }, mobilier: { famille: "panneau", i } }); return; }
+    // Panneau de direction : deux mâts écartés de 1,5 m de part et d'autre du centre ; l'ensemble tombe d'un bloc
     const cx = Math.cos(p.cap) * 1.5, cz = Math.sin(p.cap) * 1.5;
-    obstacles.push({ x: p.x + cx, z: p.z + cz, r: 0.09, nom: "un panneau" }, { x: p.x - cx, z: p.z - cz, r: 0.09, nom: "un panneau" });
-  }
+    for (const k of [1, -1]) obstacles.push({ x: p.x + cx * k, z: p.z + cz * k, r: 0.09, nom: "un panneau", casse: { energie: 12000, masse: 60, hauteur: 4.2 }, mobilier: { famille: "panneau", i } });
+  });
   for (const g of decor.separateurs) obstacles.push({ forme: "segment", x1: g.x1, z1: g.z1, x2: g.x2, z2: g.z2, r: 0.32, nom: "le séparateur central" });
   for (const p of decor.piliers) obstacles.push({ x: p.x, z: p.z, r: 0.75, nom: "un pilier de la galerie" });
   for (const p of decor.piles) obstacles.push({ x: p.x, z: p.z, r: 1.4, nom: "une pile du viaduc", yMax: p.yHaut });
@@ -1998,7 +2000,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     grilleHorizon,
     plante: (ix, iz) => cellulePlante(ix, iz).p,
     decor,
-    lampadaires: decor.lampadaires.map((l) => ({ x: l.x + l.tz * 1.1 * l.c, y: l.y + 6.06, z: l.z - l.tx * 1.1 * l.c })),
+    lampadaires: decor.lampadaires.map((l): { x: number; y: number; z: number; eteint?: boolean } => ({ x: l.x + l.tz * 1.1 * l.c, y: l.y + 6.06, z: l.z - l.tx * 1.1 * l.c })),
   };
 }
 

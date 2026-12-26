@@ -140,3 +140,23 @@ test("collision plastique sur choc violent (faible rebond)", () => {
   assert.ok(vn > 24);
   assert.ok(k.vz < 2.2, `rebond plastique attendu faible : vz=${k.vz.toFixed(2)}`);
 });
+
+test("mobilier : un poteau cède et freine à peine, un arbre arrête, un choc lent ne casse rien", () => {
+  const essai = (v0: number, obs: Obstacle, moto = false) => {
+    const v = moto ? new Moto(ROADSTER) : new Voiture(COUPE);
+    const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+    v.placer(0, 0, 0, sol, v0);
+    let fauche = 0, pire = 0;
+    for (let i = 0; i < 1500; i++) { v.pas({ ...COMMANDES_NEUTRES, embrayage: 1 }, sol); chocs(v, { usagers: [], liberer() {} }, () => [obs], (k) => { pire = Math.max(pire, k.vn); }, () => { fauche++; }); }
+    return { fauche, pire, v: v.vitesse, chute: v.chute };
+  };
+  const mat = (casse?: { energie: number; masse: number; hauteur: number }): Obstacle => ({ x: 0, z: -12, r: 0.14, nom: "un lampadaire", casse });
+  const lampe = { energie: 25000, masse: 120, hauteur: 8 };
+  const p = essai(18, mat(lampe));
+  assert.equal(p.fauche, 1); assert.ok(p.v > 12 && p.pire < 4.5, `lampadaire : ${p.v.toFixed(1)} m/s, choc ${p.pire.toFixed(1)}`);
+  const a = essai(18, mat());
+  assert.equal(a.fauche, 0); assert.ok(a.v < 9 && a.pire > 12, `arbre : ${a.v.toFixed(1)} m/s, choc ${a.pire.toFixed(1)}`);
+  assert.equal(essai(3, mat(lampe)).fauche, 0);
+  const b = essai(18, mat({ energie: 400, masse: 3, hauteur: 1 }), true);
+  assert.equal(b.fauche, 1); assert.equal(b.chute, false);
+});

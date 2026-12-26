@@ -13,6 +13,8 @@ export interface VisuelMoto {
 }
 
 export interface FicheMoto {
+  /** Prix neuf en dollars, s'il ne suit pas l'estimation de valeur.ts. */
+  prix?: number;
   id: string;
   nom: string;
   categorie: string;

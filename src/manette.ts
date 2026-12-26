@@ -1,0 +1,122 @@
+/** Manettes : disposition ramenée au standard, choix de celle qu'on tient, et navigation dans les menus. */
+
+export interface Manette { id: string; standard: boolean; reconnue: boolean; axes: readonly number[]; boutons: readonly number[]; source: Gamepad }
+
+const appui = (b: GamepadButton | undefined) => (b ? Math.max(b.value, b.pressed ? 1 : 0) : 0);
+const gachette = (v: number | undefined) => ((v ?? -1) + 1) / 2;
+
+/**
+ * Ramène une manette à la disposition standard du Web : 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 vue, 9 menu, 10 L3, 11 R3, 12 à 15 croix.
+ * Sous Linux, dont SteamOS, un navigateur peut livrer la disposition brute du pilote « xpad » : gâchettes et croix y sont des axes.
+ * `vues` : axes de gâchette déjà actionnés ; avant cela le pilote annonce 0, qui voudrait dire « à moitié enfoncée ».
+ */
+export function normaliser(g: Gamepad, vues: Set<number> = new Set()): Manette {
+  const b = g.buttons.map(appui), a = g.axes;
+  if (g.mapping === "standard") return { id: g.id, standard: true, reconnue: true, axes: a, boutons: b, source: g };
+  if (a.length >= 8 && b.length >= 11) {
+    for (const i of [2, 5]) if (Math.abs(a[i]) > 0.01) vues.add(i);
+    const t = (i: number) => (vues.has(i) ? gachette(a[i]) : 0);
+    return {
+      id: g.id, standard: false, reconnue: true, axes: [a[0], a[1], a[3], a[4]], source: g,
+      boutons: [b[0], b[1], b[2], b[3], b[4], b[5], t(2), t(5), b[6], b[7], b[9], b[10], +(a[7] < -0.5), +(a[7] > 0.5), +(a[6] < -0.5), +(a[6] > 0.5)],
+    };
+  }
+  return { id: g.id, standard: false, reconnue: false, axes: a, boutons: b, source: g };
+}
+
+const active = (m: Manette) => m.boutons.some((v) => v > 0.4) || m.axes.slice(0, 4).some((v) => Math.abs(v) > 0.45);
+
+/** Garde la manette tenue en main : SteamOS en expose souvent plusieurs, dont une muette. */
+export class ChoixManette {
+  private index = -1;
+  private vues = new Map<number, Set<number>>();
+  lire(liste: readonly (Gamepad | null)[]): Manette | null {
+    const l: Manette[] = [];
+    for (const g of liste) {
+      if (!g?.connected || /mouse|keyboard/i.test(g.id) || g.buttons.length < 8 || g.axes.length < 2) continue;
+      let v = this.vues.get(g.index); if (!v) this.vues.set(g.index, (v = new Set()));
+      l.push(normaliser(g, v));
+    }
+    if (!l.length) { this.index = -1; return null; }
+    const tenue = l.find((m) => m.source.index === this.index);
+    if (tenue && active(tenue)) return tenue;
+    const autre = l.find((m) => active(m) && m.reconnue) ?? null;
+    const m = autre ?? tenue ?? l.find((x) => x.standard) ?? l.find((x) => x.reconnue) ?? l[0];
+    this.index = m.source.index;
+    return m;
+  }
+}
+
+export interface Geste { dx: number; dy: number; valider: boolean; retour: boolean; defile: number }
+
+/** Croix ou stick gauche pour se déplacer, avec répétition si on maintient ; A valide, B revient, stick droit défile. */
+export class GestesMenu {
+  private attente = 0; private sens = ""; private avant = [false, false];
+  lire(m: Manette, dt: number): Geste {
+    const x = m.axes[0] ?? 0, y = m.axes[1] ?? 0, b = m.boutons;
+    let dx = (b[15] > 0.5 ? 1 : 0) - (b[14] > 0.5 ? 1 : 0), dy = (b[13] > 0.5 ? 1 : 0) - (b[12] > 0.5 ? 1 : 0);
+    if (!dx && !dy && Math.hypot(x, y) > 0.55) { if (Math.abs(x) > Math.abs(y)) dx = Math.sign(x); else dy = Math.sign(y); }
+    const s = `${dx},${dy}`;
+    this.attente -= dt;
+    if (s === "0,0") { this.sens = ""; this.attente = 0; }
+    else if (s !== this.sens) { this.sens = s; this.attente = 0.38; }
+    else if (this.attente <= 0) this.attente = 0.11;
+    else dx = dy = 0;
+    const front = [0, 1].map((i) => { const on = b[i] > 0.5, f = on && !this.avant[i]; this.avant[i] = on; return f; });
+    const d = m.axes[3] ?? 0;
+    return { dx, dy, valider: front[0], retour: front[1], defile: Math.abs(d) > 0.2 ? d : 0 };
+  }
+  /** Un bouton encore enfoncé à l'ouverture du menu ne valide rien. */
+  armer(m: Manette) { this.avant = [m.boutons[0] > 0.5, m.boutons[1] > 0.5]; }
+}
+
+export interface Case { x: number; y: number; w: number; h: number }
+/** Indice de la case la plus proche dans la direction demandée, ou -1. */
+export function voisine(de: Case, cases: readonly Case[], dx: number, dy: number): number {
+  let mieux = -1, score = Infinity;
+  const cx = de.x + de.w / 2, cy = de.y + de.h / 2;
+  cases.forEach((c, i) => {
+    const ex = c.x + c.w / 2 - cx, ey = c.y + c.h / 2 - cy;
+    const avance = dx ? ex * dx : ey * dy;
+    // Entre deux lignes seul l'écart vertical compte d'abord ; sur une ligne il faut un recouvrement en hauteur.
+    if (avance < 3 || (dx && Math.abs(ey) > (de.h + c.h) / 2 - 4)) return;
+    const travers = dx ? Math.abs(ey) : Math.max(0, Math.abs(ex) - (de.w + c.w) / 2) + Math.abs(ex) * 0.15;
+    const s = avance + travers * (dx ? 2 : 1.1);
+    if (s < score) { score = s; mieux = i; }
+  });
+  return mieux;
+}
+
+const CIBLES = "button, input:not([type=hidden]), select, summary, a[href]";
+const rect = (e: Element): Case => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+let dernier: Case | null = null;
+
+/** Applique un geste au panneau ouvert. Les menus se redessinent après un choix : on retrouve alors la case par sa position. */
+export function naviguer(panneau: HTMLElement, g: Geste) {
+  const boite = panneau.querySelector<HTMLElement>(".sr-liste") ?? panneau.querySelector<HTMLElement>(".panneau") ?? panneau;
+  if (g.defile) boite.scrollTop += g.defile * 16;
+  if (!g.dx && !g.dy && !g.valider) return;
+  const cibles = [...panneau.querySelectorAll<HTMLElement>(CIBLES)].filter((e) => !(e as HTMLButtonElement).disabled && e.getClientRects().length > 0);
+  if (!cibles.length) return;
+  const viser = (e: HTMLElement) => { e.focus({ preventScroll: true }); e.scrollIntoView({ block: "nearest", inline: "nearest" }); dernier = rect(e); };
+  let ici = document.activeElement as HTMLElement | null;
+  if (!ici || !cibles.includes(ici)) {
+    const d = dernier;
+    ici = d ? cibles.reduce((m, e) => { const a = rect(e), b = rect(m), q = (r: Case) => Math.hypot(r.x + r.w / 2 - d.x - d.w / 2, r.y + r.h / 2 - d.y - d.h / 2); return q(a) < q(b) ? e : m; }) : cibles[0];
+    viser(ici);
+    if (!d || (!g.dx && !g.dy)) return;
+  }
+  if (g.dx && ici instanceof HTMLInputElement && (ici.type === "range" || ici.type === "number")) {
+    if (g.dx > 0) ici.stepUp(); else ici.stepDown();
+    ici.dispatchEvent(new Event("input", { bubbles: true })); ici.dispatchEvent(new Event("change", { bubbles: true }));
+    return;
+  }
+  if (g.dx || g.dy) {
+    const autres = cibles.filter((e) => e !== ici), i = voisine(rect(ici), autres.map(rect), g.dx, g.dy);
+    if (i >= 0) viser(autres[i]);
+    return;
+  }
+  dernier = rect(ici);
+  if (ici instanceof HTMLSelectElement) { ici.selectedIndex = (ici.selectedIndex + 1) % ici.options.length; ici.dispatchEvent(new Event("change", { bubbles: true })); ici.dispatchEvent(new Event("input", { bubbles: true })); }
+  else ici.click();
+}

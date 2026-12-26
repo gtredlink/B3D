@@ -490,6 +490,59 @@ test("échangeur dénivelé (option) : nœuds de pleine voie, A1 continue sur un
   }
 });
 
+test("mobilier cassable : chaque borne, panneau et lampadaire porte son énergie de rupture, s'abat en un objet autonome et se relève", async () => {
+  // Faux DOM minimal : les textures canvas restent vides, seule la géométrie compte ici
+  const ctx = new Proxy({}, { get: (_t, k) => (k === "canvas" ? {} : () => ({ addColorStop() {} })), set: () => true });
+  const g = globalThis as { document?: unknown };
+  const avant = g.document;
+  g.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, style: {} }) };
+  try {
+    const { DecorProcedural } = await import("../src/carte/renduMonde.ts");
+    const d = genererMonde(42, "azur", "Grande Île d'Azur");
+    const carte = construireCarteMonde(d, () => false);
+    const decor = new DecorProcedural(d, carte);
+    const dec = carte.decor!;
+    const trouver = (x: number, z: number, famille: string, i: number) => carte.autour(x, z).filter((o) => o.forme === undefined && o.mobilier?.famille === famille && o.mobilier.i === i);
+    const attendus: [string, number, number, number, number, number][] = [];
+    attendus.push(["borne", 5, dec.bornes[5].x, dec.bornes[5].z, 400, 3]);
+    attendus.push(["lampadaire", 3, dec.lampadaires[3].x, dec.lampadaires[3].z, 14000, 120]);
+    const iB14 = dec.panneaux.findIndex((p) => p.type === "B14"), iD = dec.panneaux.findIndex((p) => p.type === "D");
+    attendus.push(["panneau", iB14, dec.panneaux[iB14].x, dec.panneaux[iB14].z, 6000, 25]);
+    attendus.push(["panneau", iD, dec.panneaux[iD].x, dec.panneaux[iD].z, 12000, 60]);
+    const mesure = (m: { geometry: { getAttribute(n: string): { array: ArrayLike<number> } } }) => { let s = 0; const a = m.geometry.getAttribute("position").array; for (let k = 0; k < a.length; k++) s += a[k]; return s; };
+    const lots = decor as unknown as Record<string, { mesh: { geometry: { getAttribute(n: string): { array: ArrayLike<number> } } } } | null>;
+    for (const [famille, i, x, z, energie, masse] of attendus) {
+      const obs = trouver(x, z, famille, i);
+      assert.equal(obs.length, famille === "panneau" && i === iD ? 2 : 1, `${famille} ${i} : obstacles`);
+      const o = obs[0];
+      assert.ok(o.forme === undefined && o.casse && o.casse.energie === energie && o.casse.masse === masse && o.casse.hauteur >= 1, `${famille} : énergie de rupture`);
+      const lotNom = famille === "borne" ? "lotBornes" : famille === "lampadaire" ? "lotLampes" : "lotMats";
+      const s0 = mesure(lots[lotNom]!.mesh);
+      const objet = decor.abattre(o);
+      assert.ok(objet && objet.children.length >= (famille === "borne" ? 1 : 2), `${famille} : objet autonome complet`);
+      assert.ok(Math.abs(objet.position.x - (famille === "panneau" ? dec.panneaux[i].x : x)) < 1e-6, "origine au pied");
+      // Géométrie de l'objet autour de son pied : pas plus de 2 m de côté, pas sous le sol, hauteur de l'élément
+      let yMax = -Infinity, rMax = 0, yMin = Infinity;
+      objet.traverse((c) => {
+        const m = c as unknown as { isMesh?: boolean; position: { x: number; y: number; z: number }; geometry: { getAttribute(n: string): { array: ArrayLike<number> } } };
+        if (!m.isMesh) return;
+        const a = m.geometry.getAttribute("position").array;
+        for (let k = 0; k < a.length; k += 3) { yMax = Math.max(yMax, a[k + 1] + m.position.y); yMin = Math.min(yMin, a[k + 1] + m.position.y); rMax = Math.max(rMax, Math.hypot(a[k] + m.position.x, a[k + 2] + m.position.z)); }
+      });
+      assert.ok(yMin > -0.2 && yMax > 0.8 && yMax < 7 && rMax < 2.2, `${famille} : gabarit de l'objet (y ${yMin.toFixed(2)}…${yMax.toFixed(2)}, r ${rMax.toFixed(2)})`);
+      assert.notEqual(mesure(lots[lotNom]!.mesh), s0, `${famille} : masqué dans le maillage fusionné`);
+      assert.equal(decor.abattre(o), null, "déjà abattu");
+      if (famille === "lampadaire") assert.equal(carte.lampadaires![i].eteint, true, "lampadaire abattu éteint");
+      decor.relever(o);
+      assert.equal(mesure(lots[lotNom]!.mesh), s0, `${famille} : remis en place à l'identique`);
+      if (famille === "lampadaire") assert.equal(carte.lampadaires![i].eteint, false);
+    }
+    decor.dispose();
+  } finally {
+    g.document = avant;
+  }
+});
+
 test("recaler : toujours une vraie route, dans le sens de circulation, même loin de tout tracé", () => {
   const { d, carte } = mondesPrets()[0];
   for (const [x, z] of [[0, 0], [5200, 5200], [-4800, 300], [1500, -2600], [300, 4900]]) {
