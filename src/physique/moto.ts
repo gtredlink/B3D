@@ -296,7 +296,13 @@ export class Moto implements Vehicule {
     const hAv = this.y - this.solAv.hauteur, hAr = this.y - this.solAr.hauteur;
     const poids = cmd.poids * f.pilote * 0.25 * G;
     const coupleAppui = appui * (0.45 * bras.ar - 0.55 * bras.av);
-    const tangageA = (nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * hAv + fxAr * hAr) * cr - poids) / f.inertieTangage;
+    // Coup d'embrayage : aide à lever puis à tenir l'angle, de moins en moins efficace avec la vitesse.
+    let leve = 0;
+    if (cmd.leve && cmd.gaz > 0.3 && this.u > 1.5 && nAr > 0 && Math.abs(this.roulis) < 0.45) {
+      const cabre = this.tangage - this.penteLong, force = (f.masse + f.pilote) * G * f.cgArriere * 0.62 * melange(1, 0.35, lisse(18, 50, this.u));
+      leve = cmd.leve * force * borne((0.5 - cabre) * 4 - this.tangageV * 1.3, 0, 1);
+    }
+    const tangageA = (leve + nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * hAv + fxAr * hAr) * cr - poids) / f.inertieTangage;
     const yA = (n - appui) / m - G * Math.cos(this.penteLong);
 
     // --- Guidon

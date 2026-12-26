@@ -95,6 +95,13 @@ export function aideRefusCapteur(estIos: boolean): string {
     : "Le navigateur bloque les capteurs sans poser de question. Menu ⋮ > Paramètres > Paramètres des sites > Capteurs de mouvement : autorisez, puis rechargez la page.";
 }
 
+/** Dernières mesures d'une source : angle calculé, nombre d'événements, et moment du dernier changement réel. */
+interface Source { angle: number; n: number; vu: number; bouge: number; brut: string }
+type NomSource = "orientation" | "gravite" | "capteur";
+const sourceVide = (): Source => ({ angle: 0, n: 0, vu: -1e9, bouge: -1e9, brut: "" });
+/** Une main ne tient jamais un téléphone parfaitement immobile : une source qui répète la même valeur est figée. */
+const FIGEE = 1500;
+
 type ResultatCapteur = "ok" | "refuse" | "indispo" | "https";
 
 /** Position du doigt sur le curseur (-1 à 1) vers une consigne de direction : petite zone neutre, douce au centre, franche au bout. */
@@ -119,10 +126,13 @@ export class ControleMobile {
   angleNeutre = 0;
   directionCourante = 0; // -1..1 filtré (affiché dans le HUD / menu)
   private angleFiltre = 0;
-  private recuOrientation = false;
+  readonly sources: Record<NomSource, Source> = { orientation: sourceVide(), gravite: sourceVide(), capteur: sourceVide() };
+  sourceActive: NomSource | null = null;
+  private generique: { start(): void; stop(): void } | null = null;
   private recuCapteur = false;
   private ecoute = false;
   private ecouteRot = false;
+  private sourceAbsolue = false;
   private ignorerRotation = false;
   private wakeLock: WakeLockSentinelLike | null = null;
 
@@ -131,6 +141,7 @@ export class ControleMobile {
   frein = 0;
   freinAr = 0;
   dirBouton = 0;
+  wheeling = false;
   private actions: string[] = [];
 
   private elZone: HTMLElement | null = null;
@@ -153,6 +164,7 @@ export class ControleMobile {
   private ptrGaz = new Map<number, number>();
   private ptrFrein = new Map<number, number>();
   private ptrFreinAr = new Set<number>();
+  private ptrWheeling = new Set<number>();
   private ptrGauche = new Set<number>();
   private ptrDroite = new Set<number>();
 
@@ -255,22 +267,67 @@ export class ControleMobile {
     this.ignorerRotation = false;
   };
 
+  /**
+   * Plusieurs interfaces donnent l'inclinaison, et selon le téléphone l'une ou l'autre reste muette ou figée à zéro.
+   * On les écoute toutes et on suit la première qui bouge vraiment.
+   */
+  mesurer(nom: NomSource, angle: number, brut: string, t = performance.now()) {
+    if (!Number.isFinite(angle)) return;
+    const s = this.sources[nom];
+    if (s.brut !== brut) s.bouge = t;
+    s.angle = angle; s.brut = brut; s.vu = t; s.n++;
+    const vive = (n: NomSource) => t - this.sources[n].vu < FIGEE && t - this.sources[n].bouge < FIGEE;
+    const ordre: NomSource[] = ["orientation", "gravite", "capteur"];
+    const choix = ordre.find(vive) ?? this.sourceActive ?? nom;
+    if (choix !== this.sourceActive) this.sourceActive = choix;
+    if (choix !== nom) return;
+    this.recuCapteur = true;
+    this.capteurEtat = "actif";
+    this.angleBrut = angle;
+  }
+
   private surOrientation = (e: DeviceOrientationEvent) => {
     if (e.gamma === null || e.beta === null) return;
-    this.recuOrientation = true;
-    this.recuCapteur = true;
-    if (this.capteurEtat !== "actif") this.capteurEtat = "actif";
-    this.angleBrut = angleDepuisOrientation(e.beta, e.gamma, this.orientationAngle());
+    this.mesurer("orientation", angleDepuisOrientation(e.beta, e.gamma, this.orientationAngle()), `β ${e.beta.toFixed(1)}° γ ${e.gamma.toFixed(1)}°`);
   };
 
+  /** Gravité lissée sur 80 ms : l'accéléromètre seul mesure aussi les secousses de la main. */
+  private graviteLisse: [number, number, number] | null = null;
+  private tGravite = 0;
+  private surGravite(nom: NomSource, x: number, y: number, z: number, ios: boolean) {
+    if (Math.hypot(x, y, z) < 0.5) return;
+    const t = performance.now(), k = this.graviteLisse ? 1 - Math.exp(-(t - this.tGravite) / 80) : 1, g = this.graviteLisse ?? [x, y, z];
+    this.tGravite = t;
+    this.graviteLisse = [g[0] + (x - g[0]) * k, g[1] + (y - g[1]) * k, g[2] + (z - g[2]) * k];
+    this.mesurer(nom, angleDepuisAcceleration(...this.graviteLisse, this.orientationAngle(), ios), `x ${x.toFixed(2)} y ${y.toFixed(2)} z ${z.toFixed(2)}`, t);
+  }
   private surMotion = (e: DeviceMotionEvent) => {
-    if (this.recuOrientation) return;
     const acc = e.accelerationIncludingGravity;
     if (!acc || acc.x === null || acc.y === null) return;
-    this.recuCapteur = true;
-    if (this.capteurEtat !== "actif") this.capteurEtat = "actif";
-    this.angleBrut = angleDepuisAcceleration(acc.x, acc.y, acc.z ?? 0, this.orientationAngle(), this.estIos);
+    this.surGravite("gravite", acc.x, acc.y, acc.z ?? 0, this.estIos);
   };
+
+  /** Troisième voie (Chrome Android) : l'interface Accelerometer, si les événements classiques restent muets. */
+  private essayerGenerique() {
+    const C = (window as unknown as { Accelerometer?: new (o: { frequency: number }) => { x: number; y: number; z: number; start(): void; stop(): void; addEventListener(t: string, f: () => void): void } }).Accelerometer;
+    if (!C || this.generique) return;
+    try {
+      const s = new C({ frequency: 60 });
+      s.addEventListener("reading", () => { if (this.sources.gravite.n === 0) this.surGravite("capteur", s.x, s.y, s.z, false); });
+      s.addEventListener("error", () => { this.generique = null; });
+      s.start(); this.generique = s;
+    } catch { /* interface refusée ou absente */ }
+  }
+
+  /** Ce que le téléphone envoie réellement, pour comprendre une panne sans outil. */
+  diagnostic(): string {
+    const t = performance.now(), noms: Record<NomSource, string> = { orientation: "Orientation", gravite: "Mouvement", capteur: "Accelerometer" };
+    const l = (Object.keys(noms) as NomSource[]).map((n) => {
+      const s = this.sources[n];
+      return `${noms[n]} : ${s.n === 0 ? "aucune mesure" : `${s.brut}${t - s.vu > FIGEE ? " (arrêtée)" : t - s.bouge > FIGEE ? " (figée)" : ""}${n === this.sourceActive ? " ← utilisée" : ""}`}`;
+    });
+    return [`Inclinaison ${this.angleBrut.toFixed(0)}°, écran ${this.orientationAngle()}°, volant ${Math.round(this.inclinaisonInstant() * 100)} %`, ...l].join("\n");
+  }
 
   /** À appeler directement dans un clic : sans geste de l'utilisateur, iOS refuse sans afficher sa question. */
   async activerCapteurs(): Promise<ResultatCapteur> {
@@ -302,6 +359,8 @@ export class ControleMobile {
     if (!this.ecoute) {
       this.ecoute = true;
       if (hasOrient) window.addEventListener("deviceorientation", this.surOrientation, true);
+      // Certains Android n'alimentent que la variante absolue.
+      if ("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute" as "deviceorientation", (e) => { if (this.sources.orientation.n === 0 || this.sourceAbsolue) { this.sourceAbsolue = true; this.surOrientation(e); } }, true);
       if (hasMotion) window.addEventListener("devicemotion", this.surMotion, true);
     }
     if (!this.ecouteRot) {
@@ -324,7 +383,8 @@ export class ControleMobile {
       this.capteurEtat = "refuse";
       return "refuse";
     }
-    for (let i = 0; i < 20 && !this.recuCapteur; i++) await new Promise((fini) => setTimeout(fini, 100));
+    this.essayerGenerique();
+    for (let i = 0; i < 25 && !this.recuCapteur; i++) await new Promise((fini) => setTimeout(fini, 100));
     if (this.recuCapteur) return "ok";
     this.capteurEtat = "indispo";
     return "indispo";
@@ -374,6 +434,24 @@ export class ControleMobile {
     }
   }
 
+  /** Android n'exige aucun geste : on écoute dès l'ouverture, et l'état affiché dans le menu est le vrai. */
+  ecouterSansGeste() {
+    const besoin = [globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].some((c) => typeof (c as unknown as OrientationEventPermission | undefined)?.requestPermission === "function");
+    if (!besoin && this.actif && this.mode !== "tactile") void this.activerCapteurs();
+  }
+
+  get pleinEcranPossible() { return typeof document !== "undefined" && Boolean(document.fullscreenEnabled || (document as unknown as { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled); }
+  get pleinEcran() { return Boolean(document.fullscreenElement ?? (document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement); }
+  /** Bascule le plein écran, puis reverrouille l'orientation choisie (les navigateurs ne l'acceptent qu'en plein écran). */
+  async basculerPleinEcran() {
+    const d = document as Document & { webkitExitFullscreen?: () => void }, r = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+    try {
+      if (this.pleinEcran) await (d.exitFullscreen?.() ?? d.webkitExitFullscreen?.());
+      else { await (r.requestFullscreen?.({ navigationUI: "hide" }) ?? r.webkitRequestFullscreen?.()); await this.appliquerOrientation(); }
+      return true;
+    } catch { return false; }
+  }
+
   /** Branche l'overlay tactile multi-touch dans le DOM. */
   monter(conteneur: HTMLElement) {
     this.elZone = conteneur;
@@ -387,6 +465,7 @@ export class ControleMobile {
         <button type="button" data-act="livraisons" aria-label="Livraisons">Colis</button>
         <button type="button" data-act="calibrer" id="btn-calibrer" aria-label="Calibrer l'inclinaison" hidden>Calibrer</button>
         <button type="button" data-act="repartir" aria-label="Repartir">↺</button>
+        <button type="button" id="btn-plein-tactile" aria-label="Plein écran" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
       </div>
       <div class="tactile-gauche">
         <div class="tactile-dir" id="tactile-dir">
@@ -414,6 +493,7 @@ export class ControleMobile {
             <span class="libelle">FREIN</span>
           </button>
         </div>
+        <button type="button" class="pedale-mini pedale-wheeling" id="pedale-wheeling" aria-label="Wheeling : maintenir pour lever la roue avant" hidden>WHEEL<br>ING</button>
         <button type="button" class="pedale pedale-gaz" id="pedale-gaz" aria-label="Accélérer">
           <span class="jauge" id="jauge-gaz"></span>
           <span class="libelle">GAZ</span>
@@ -473,6 +553,7 @@ export class ControleMobile {
       this.gaz = this.ptrGaz.size ? Math.max(...this.ptrGaz.values()) : 0;
       this.frein = this.ptrFrein.size ? Math.max(...this.ptrFrein.values()) : 0;
       this.freinAr = this.ptrFreinAr.size ? 1 : 0;
+      this.wheeling = this.ptrWheeling.size > 0;
       this.dirBouton = (this.ptrDroite.size ? 1 : 0) - (this.ptrGauche.size ? 1 : 0);
       this.elGaz?.classList.toggle("actif", this.gaz > 0);
       this.elFreinG?.classList.toggle("actif", this.frein > 0);
@@ -524,6 +605,7 @@ export class ControleMobile {
       el.addEventListener("pointerup", fin);
       el.addEventListener("pointercancel", fin);
     };
+    lierBoutonTenu(conteneur.querySelector("#pedale-wheeling"), this.ptrWheeling);
     lierBoutonTenu(this.elFreinArG, this.ptrFreinAr);
     lierBoutonTenu(this.elFreinArD, this.ptrFreinAr);
     lierBoutonTenu(conteneur.querySelector('[data-dir="-1"]'), this.ptrGauche);
@@ -538,6 +620,10 @@ export class ControleMobile {
       });
     });
 
+    // `click` et non `pointerdown` : le plein écran exige un geste complet sur mobile.
+    const plein = conteneur.querySelector<HTMLElement>("#btn-plein-tactile")!;
+    plein.hidden = !this.pleinEcranPossible;
+    plein.addEventListener("click", () => void this.basculerPleinEcran());
     conteneur.querySelector("#btn-passer-portrait")?.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       this.orientationMode = "portrait";
@@ -553,12 +639,20 @@ export class ControleMobile {
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
-        this.ptrGaz.clear(); this.ptrFrein.clear(); this.ptrFreinAr.clear();
+        this.ptrGaz.clear(); this.ptrFrein.clear(); this.ptrFreinAr.clear(); this.ptrWheeling.clear();
         this.ptrGauche.clear(); this.ptrDroite.clear();
         majPedales();
         void this.garderEcranAllume(false);
       }
     });
+  }
+
+  /** Le wheeling n'existe qu'à moto. */
+  montrerWheeling(moto: boolean) {
+    const b = this.elZone?.querySelector<HTMLElement>("#pedale-wheeling");
+    if (!b || b.hidden === !moto) return;
+    b.hidden = !moto;
+    if (!moto) { this.ptrWheeling.clear(); this.wheeling = false; b.classList.remove("actif"); }
   }
 
   afficherBoite(lettre: string) { const b = this.elZone?.querySelector("#btn-boite"); if (b && b.textContent !== lettre) b.textContent = lettre; }

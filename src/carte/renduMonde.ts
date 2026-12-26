@@ -366,6 +366,44 @@ function texturePanneaux(): THREE.CanvasTexture {
   rond(0, 2, "#8d939b", "#8d939b");
   triangle(1, 2, "#8d939b", "#8d939b", false);
   triangle(2, 2, "#8d939b", "#8d939b", true);
+  // J5 : balise de tête d'îlot, carré bleu à flèche blanche oblique
+  ctx.fillStyle = "#1f4f9c"; ctx.fillRect(3 * T + 10, 2 * T + 10, T - 20, T - 20);
+  ctx.strokeStyle = "#f6f4ee"; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(3 * T + 36, 2 * T + 40); ctx.lineTo(3 * T + 90, 2 * T + 92); ctx.stroke();
+  ctx.fillStyle = "#f6f4ee"; ctx.beginPath(); ctx.moveTo(3 * T + 100, 2 * T + 102); ctx.lineTo(3 * T + 100, 2 * T + 66); ctx.lineTo(3 * T + 64, 2 * T + 102); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#8d939b"; ctx.fillRect(10, 3 * T + 10, T - 20, T - 20);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Atlas des panneaux de direction : une case par panneau (fond bleu autoroute, vert grands axes, blanc local). */
+const CASES_DIRECTION = 16; // 16 × 16 cases de 256 × 128 px... réduit à 8 colonnes × 16 lignes
+function textureDirection(panneaux: { lignes?: string[]; fond?: string }[]): THREE.CanvasTexture {
+  const L = 256, H = 128, COLS = 8;
+  const c = document.createElement("canvas");
+  c.width = L * COLS;
+  c.height = H * CASES_DIRECTION;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#8d939b";
+  ctx.fillRect(0, 0, c.width, c.height);
+  panneaux.slice(0, COLS * CASES_DIRECTION - 1).forEach((p, i) => {
+    const x = (i % COLS) * L, y = Math.floor(i / COLS) * H;
+    const bleu = p.fond === "bleu", vert = p.fond === "vert";
+    ctx.fillStyle = "#f6f4ee"; ctx.fillRect(x, y, L, H);
+    ctx.fillStyle = bleu ? "#1f4f9c" : vert ? "#1d6b45" : "#f6f4ee"; ctx.fillRect(x + 5, y + 5, L - 10, H - 10);
+    if (!bleu && !vert) { ctx.strokeStyle = "#15171c"; ctx.lineWidth = 3; ctx.strokeRect(x + 7, y + 7, L - 14, H - 14); }
+    ctx.fillStyle = bleu || vert ? "#f6f4ee" : "#15171c";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const lignes = p.lignes ?? [];
+    lignes.forEach((t, k) => {
+      const taille = lignes.length >= 3 ? 26 : 32;
+      ctx.font = `700 ${t.length > 16 ? taille - 8 : taille}px system-ui, -apple-system, sans-serif`;
+      ctx.fillText(t, x + L / 2, y + (H * (k + 1)) / (lignes.length + 1) + 1, L - 22);
+    });
+  });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter;
@@ -626,7 +664,7 @@ export class DecorProcedural {
     this.matFacade = new THREE.MeshStandardMaterial({ map: texF.jour, emissiveMap: texF.nuit, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.82, metalness: 0.02 });
     this.matRdc = new THREE.MeshStandardMaterial({ map: texR.jour, emissiveMap: texR.nuit, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.7, metalness: 0.05 });
     this.matTetes = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
-    this.matMarquage = toon({ color: 0xf2f1ea, roughness: 0.62, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    this.matMarquage = toon({ color: 0xf2f1ea, roughness: 0.62, metalness: 0.0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const texP = texturePanneaux();
     this.textures.push(texP);
     this.matPanneaux = new THREE.MeshStandardMaterial({ map: texP, alphaTest: 0.5, roughness: 0.55, metalness: 0.1 });
@@ -1071,6 +1109,23 @@ export class DecorProcedural {
 
     for (const r of this.donnees.routes) ajouterRuban(r);
 
+    // ===== Terre-plein central : bande stabilisée entre les deux chaussées, hors coupures et plateaux =====
+    for (const r of this.donnees.routes) {
+      const tp = r.terrePlein;
+      if (!tp) continue;
+      const nP = r.points.length, tot = r.points[nP - 1].s;
+      const sDeb = (noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 1, sFin = tot - (noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) - 1;
+      const liftTp = (r.niveau > 0 ? 0.04 : 0.018 + (5 - r.importance) * 0.003) + 0.006;
+      for (let i = 0; i < nP - 1; i += 2) {
+        const j = Math.min(nP - 1, i + 2), a = r.points[i], b = r.points[j];
+        if (a.s < sDeb || b.s > sFin || tp.coupures.some((c) => b.s > c.s0 && a.s < c.s1)) continue;
+        ajoutBloc("accotement", a.x, a.z, quadRuban(
+          a.x + a.tz * tp.demi, a.y - a.devers * tp.demi + liftTp, a.z - a.tx * tp.demi, a.x - a.tz * tp.demi, a.y + a.devers * tp.demi + liftTp, a.z + a.tx * tp.demi,
+          b.x + b.tz * tp.demi, b.y - b.devers * tp.demi + liftTp, b.z - b.tx * tp.demi, b.x - b.tz * tp.demi, b.y + b.devers * tp.demi + liftTp, b.z + b.tx * tp.demi,
+          a.s / 6, b.s / 6));
+      }
+    }
+
     // ===== Marquage horizontal : bandes de peinture en géométrie, fusionnées par bloc =====
     for (const r of this.donnees.routes) {
       const bandes = marquagesDeRoute(r, noeuds);
@@ -1093,12 +1148,18 @@ export class DecorProcedural {
       }
     }
 
+    // Zébras des divergents et convergents
+    for (const q of this.carte.decor?.zebras ?? []) {
+      ajoutBloc("marquage", q[0], q[2], quadRuban(q[0], q[1], q[2], q[3], q[4], q[5], q[9], q[10], q[11], q[6], q[7], q[8], 0, 1));
+    }
+
     // ===== Mobilier solide : listes de la carte, donc exactement les obstacles de la physique =====
     const decor = this.carte.decor;
     if (decor) {
       for (const b of decor.bornes) {
         mobilier.boite([0.14, 0.95, 0.08], [b.x, b.y + 0.42, b.z], 0xf0efe8, [0, -b.cap, 0]);
-        mobilier.boite([0.15, 0.16, 0.09], [b.x, b.y + 0.72, b.z], 0xd23b32, [0, -b.cap, 0]);
+        // Délinéateur J6 : tête blanche à bandeau noir
+        mobilier.boite([0.15, 0.16, 0.09], [b.x, b.y + 0.72, b.z], 0x1c1e24, [0, -b.cap, 0]);
       }
       for (const l of decor.lampadaires) {
         mobilier.boite([0.16, 6.2, 0.16], [l.x, l.y + 3.1, l.z], 0x3b424d);
@@ -1124,7 +1185,34 @@ export class DecorProcedural {
         // Faces des panneaux : un seul maillage, atlas partagé ; mâts dans le mobilier
         const f = new Facades();
         const tuile = (col: number, lig: number): [number, number, number, number] => [col / 4, (col + 1) / 4, 1 - (lig + 1) / 4, 1 - lig / 4];
+        const directions = decor.panneaux.filter((p) => p.type === "D");
+        if (directions.length > 0) {
+          // Panneaux de direction : 3,4 × 1,7 m sur deux mâts, un atlas et un maillage pour tout le monde
+          const texD = textureDirection(directions);
+          this.textures.push(texD);
+          const matD = new THREE.MeshStandardMaterial({ map: texD, roughness: 0.6, metalness: 0.05 });
+          this.materiauxDispose.push(matD);
+          const fd = new Facades();
+          directions.forEach((p, i) => {
+            const sx = Math.sin(p.cap), sz = -Math.cos(p.cap), dx = Math.cos(p.cap) * 1.5, dz = Math.sin(p.cap) * 1.5;
+            for (const k of [-1, 1]) mobilier.boite([0.14, 4.2, 0.14], [p.x + dx * k, p.y + 2.1, p.z + dz * k], 0x8d939b);
+            const u0 = (i % 8) / 8, v1 = 1 - Math.floor(i / 8) / CASES_DIRECTION;
+            fd.mur(p.x - sx * 0.09, p.z - sz * 0.09, -sx, -sz, 1.7, p.y + 2.5, p.y + 4.2, u0, u0 + 1 / 8, v1 - 1 / CASES_DIRECTION, v1, 0xffffff);
+            fd.mur(p.x + sx * 0.09, p.z + sz * 0.09, sx, sz, 1.7, p.y + 2.5, p.y + 4.2, 7.6 / 8, 7.9 / 8, 0.01, 0.03, 0xffffff);
+          });
+          const md = new THREE.Mesh(fd.geometrie(), matD);
+          md.castShadow = true;
+          this.groupe.add(md);
+        }
         for (const p of decor.panneaux) {
+          if (p.type === "D") continue;
+          if (p.type === "J5") {
+            const sx5 = Math.sin(p.cap), sz5 = -Math.cos(p.cap);
+            mobilier.boite([0.1, 1.0, 0.1], [p.x, p.y + 0.5, p.z], 0x8d939b);
+            f.mur(p.x - sx5 * 0.06, p.z - sz5 * 0.06, -sx5, -sz5, 0.35, p.y + 0.75, p.y + 1.45, 3 / 4, 1, 1 - 3 / 4, 1 - 2 / 4, 0xffffff);
+            f.mur(p.x + sx5 * 0.06, p.z + sz5 * 0.06, sx5, sz5, 0.35, p.y + 0.75, p.y + 1.45, 0, 1 / 4, 0, 1 / 4, 0xffffff);
+            continue;
+          }
           const sx = Math.sin(p.cap), sz = -Math.cos(p.cap); // sens de marche des usagers
           const yc = p.y + (p.type === "AB3a" ? 1.75 : 2.05), demiP = p.type === "B14" ? 0.5 : 0.58;
           mobilier.boite([0.08, yc + 0.4 - p.y, 0.08], [p.x, (p.y + yc + 0.4) / 2, p.z], 0x8d939b);
@@ -1137,6 +1225,12 @@ export class DecorProcedural {
         const mp = new THREE.Mesh(f.geometrie(), this.matPanneaux);
         mp.castShadow = true;
         this.groupe.add(mp);
+      }
+      // Séparateur central en béton : exactement les segments de la collision
+      for (const g of decor.separateurs) {
+        const lenG = Math.hypot(g.x2 - g.x1, g.z2 - g.z1) + 0.05, capG = Math.atan2(g.x2 - g.x1, -(g.z2 - g.z1)), inclG = Math.atan2(g.y2 - g.y1, lenG);
+        ouvrages.boite([0.6, 0.5, lenG], [(g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2 + 0.25, (g.z1 + g.z2) / 2], 0xb9bdc2, [inclG, -capG, 0]);
+        ouvrages.boite([0.26, 0.36, lenG], [(g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2 + 0.66, (g.z1 + g.z2) / 2], 0xc9cdd1, [inclG, -capG, 0]);
       }
       for (const p of decor.piliers) ouvrages.boite([1.2, 7.0, 1.4], [p.x, p.y + 3.0, p.z], 0x8a8f96, [0, -p.cap, 0]);
       for (const p of decor.piles) ouvrages.boite([2.0, p.yHaut - p.yBas, 2.4], [p.x, (p.yHaut + p.yBas) / 2, p.z], 0x9aa2aa, [0, -p.cap, 0]);

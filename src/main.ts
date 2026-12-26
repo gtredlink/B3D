@@ -1137,12 +1137,16 @@ function menu() {
 
   const mob = entrees.mobile;
   $("mobile-modes").replaceChildren(...(Object.keys(MODES_MOBILE) as ModeMobile[]).map((md) => bouton(MODES_MOBILE[md], mob.mode === md, () => {
-    mob.mode = md; mob.sauvegarder(); mob.synchroniserUi(pause, aides.boiteAuto);
+    mob.mode = md; mob.sauvegarder();
+    // Dans le clic même : iOS n'affiche sa demande qu'à cette condition, et la barre de test répond tout de suite.
+    if (mob.mode === "accelero" || (mob.mode === "auto" && mob.supportTactile)) void mob.activerCapteurs().then(() => { if (pause) menu(); });
+    mob.synchroniserUi(pause, aides.boiteAuto);
   })));
   $("mobile-direction").replaceChildren(...([[false, "Direction : flèches"], [true, "Direction : curseur"]] as const).map(([c, nom]) => bouton(nom, mob.curseur === c, () => {
     mob.curseur = c;
     // Le curseur remplace l'inclinaison : on quitte le mode automatique, qui la choisirait.
     if (c && mob.mode === "auto") mob.mode = "tactile";
+    else if (!c && mob.mode === "tactile") mob.mode = "auto";
     mob.sauvegarder(); mob.synchroniserUi(pause, aides.boiteAuto);
   })));
   $("mobile-orientations").replaceChildren(...(Object.keys(ORIENTATIONS_MOBILE) as OrientationMobile[]).map((or) => bouton(ORIENTATIONS_MOBILE[or], mob.orientationMode === or, () => {
@@ -1181,7 +1185,8 @@ function menu() {
     iInv.type = "checkbox"; iInv.checked = mob.inverser;
     iInv.onchange = () => { mob.inverser = iInv.checked; mob.sauvegarder(); };
     lInv.append(iInv, "Inverser l'inclinaison");
-    mobOpts.push(pEtat, bCap, lSens, lInv);
+    const diag = document.createElement("pre"); diag.className = "diag-capteur"; diag.id = "diag-capteur"; diag.textContent = mob.diagnostic();
+    mobOpts.push(pEtat, bCap, diag, lSens, lInv);
   }
   if (mob.supportTactile) ($("bloc-touches") as HTMLDetailsElement).open = false;
   $("mobile-options").replaceChildren(...mobOpts, lVol);
@@ -1206,13 +1211,24 @@ function mettrePause(val: boolean) {
   }
   $("menu").hidden = !val;
   $("btn-menu").hidden = val || entrees.mobile.actif;
+  $("btn-plein").hidden = $("btn-menu").hidden || !entrees.mobile.pleinEcranPossible;
   $("btn-livraisons").hidden = val || livraisonsOuvertes || garageOuvert || entrees.mobile.actif;
   entrees.capture = null;
   entrees.mobile.synchroniserUi(val, aides.boiteAuto);
   void entrees.mobile.garderEcranAllume(!val);
   if (val) menu(); else son.demarrer();
 }
-let aideMontree = false;
+let aideMontree = false, diagT = 0;
+{
+  const possible = entrees.mobile.pleinEcranPossible, basculer = () => void entrees.mobile.basculerPleinEcran();
+  $("btn-plein").onclick = basculer;
+  $("plein-menu").onclick = () => {
+    if (possible) basculer();
+    else dire("Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil ». Le jeu s'ouvre alors en plein écran.", 7);
+  };
+  document.addEventListener("fullscreenchange", () => { $("plein-menu").textContent = entrees.mobile.pleinEcran ? "Quitter le plein écran" : "Plein écran"; });
+  entrees.mobile.ecouterSansGeste();
+}
 $("rouler").onclick = () => {
   const mob = entrees.mobile;
   if ((mob.mode === "accelero" || (mob.mode === "auto" && mob.supportTactile)) && mob.capteurEtat !== "actif") {
@@ -1235,6 +1251,7 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("beforeunload", () => sauverPositionCourante());
 
 function agir(a: Action) {
+  if (a === "pleinEcran") { void entrees.mobile.basculerPleinEcran(); return; }
   if (a === "menu") {
     if (livraisonsOuvertes) { basculerLivraisons(false); return; }
     if (showroomOuvert()) { ouvrirShowroom(null); return; }
@@ -1659,6 +1676,7 @@ function image(t: number) {
   else ombreVoiture.suivre(v.x, v.z, v.cap, solYOmbre, degagOmbre, v.penteLong, v.devers, 0, mouille);
   modele.racine.updateMatrixWorld(true);
   camera.stick = pause ? 0 : entrees.regard;
+  entrees.mobile.montrerWheeling(v === moto);
   entrees.mobile.afficherBoite(aides.boiteAuto ? MODES_BOITE[aides.modeBoite].lettre : "M");
   camera.suivre(v, modele.repereCaisse, dt, carteActive.hauteurSol);
   montrerCirculation();
@@ -1704,6 +1722,13 @@ function image(t: number) {
   if (pause && !$("mobile-jauge-tilt").hidden) {
     const val = entrees.mobile.inclinaisonInstant();
     ($("tilt-curseur") as HTMLElement).style.left = `${50 + val * 46}%`;
+  }
+  if (pause && (diagT += dt) > 0.15) {
+    diagT = 0;
+    const d = document.getElementById("diag-capteur");
+    if (d) d.textContent = entrees.mobile.diagnostic();
+    // La première mesure peut arriver après l'ouverture du menu : la barre de test apparaît alors d'elle-même.
+    if (d && entrees.mobile.capteurEtat === "actif" && $("mobile-jauge-tilt").hidden) menu();
   }
   if (finMessage && t > finMessage) { $("message").classList.remove("vu"); finMessage = 0; }
   if ((telemetrie += dt) > 0.1) {

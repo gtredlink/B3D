@@ -42,6 +42,11 @@ export interface TronconRoute {
   /** Hauteur (m) du trottoir par point, à droite puis à gauche : 0 hors trottoir, fondu linéaire aux extrémités. Rendu et physique lisent ces tableaux. */
   trottoirD?: ArrayLike<number>;
   trottoirG?: ArrayLike<number>;
+  /**
+   * Terre-plein central d'une 2×2 voies : bande de demi-largeur `demi` autour de l'axe, portant un séparateur continu,
+   * interrompu sur les coupures [s0, s1] (bitumées, pour le demi-tour). Les voies sont décalées de `demi` de part et d'autre.
+   */
+  terrePlein?: { demi: number; coupures: { s0: number; s1: number }[] };
 }
 
 export interface PointDepart {
@@ -77,6 +82,12 @@ export interface NoeudMonde {
   rayon?: number;
   /** Giratoire : anneau roulable entre rIlot et rExt, centré sur le nœud, parcouru en sens antihoraire vu de dessus. */
   giratoire?: { rIlot: number; rExt: number };
+  /**
+   * Nœud de pleine voie d'une 2×2 voies, sans plateau, sans giratoire ni marquage d'arrêt : l'axe et le dévers le traversent sans cassure.
+   * « divergence » : une bretelle de sortie à sens unique s'en détache ; « insertion » : une bretelle d'entrée le rejoint ;
+   * « passage » : simple changement de tronçon (culée d'un pont d'échangeur), rien à décider pour le trafic.
+   */
+  voie?: "divergence" | "insertion" | "passage";
 }
 
 export interface DonneesMonde {
@@ -122,7 +133,11 @@ export interface DecorRoutier {
   /** Piles du viaduc, du fond (yBas) au dessous du tablier (yHaut). */
   piles: { x: number; z: number; yBas: number; yHaut: number; cap: number }[];
   /** Panneaux de police : B14 (limitation, valeur en km/h), AB25 (giratoire), AB3a (cédez le passage). `cap` = sens de marche des usagers qui le lisent. */
-  panneaux: { x: number; y: number; z: number; cap: number; type: "B14" | "AB25" | "AB3a"; valeur?: number }[];
+  panneaux: { x: number; y: number; z: number; cap: number; type: "B14" | "AB25" | "AB3a" | "J5" | "D"; valeur?: number; lignes?: string[]; fond?: "bleu" | "vert" | "blanc" }[];
+  /** Zébras des divergents et convergents : quadrilatères de peinture (4 sommets x, y, z à la suite). */
+  zebras: number[][];
+  /** Séparateur central en béton des 2×2 voies (segments le long de l'axe, hors coupures et carrefours). */
+  separateurs: { x1: number; z1: number; y1: number; x2: number; z2: number; y2: number }[];
   rails: { x1: number; z1: number; y1: number; x2: number; z2: number; y2: number; chevron: boolean; tx: number; tz: number; cote: number }[];
 }
 
@@ -139,8 +154,9 @@ export interface Carte {
   readonly routes: readonly TronconRoute[];
   readonly departs: readonly PointDepart[];
   readonly noeuds?: readonly NoeudMonde[];
-  hauteurSol(x: number, z: number): number;
-  lireSol(x: number, z: number): Sol;
+  /** `y` (facultatif) : altitude approximative de l'appelant, pour choisir entre un pont et la route qui passe dessous. Sans `y` : la surface la plus haute. */
+  hauteurSol(x: number, z: number, y?: number): number;
+  lireSol(x: number, z: number, y?: number): Sol;
   depart(): { x: number; z: number; cap: number };
   recaler(x: number, z: number): { x: number; z: number; cap: number };
   autour(x: number, z: number): Obstacle[];

@@ -11,7 +11,8 @@ export const MODES_BOITE: Record<ModeBoite, { nom: string; lettre: string }> = {
 
 /** Montée et rétrogradage, en part de la plage utile (ralenti → rupteur), pied levé puis pied au plancher. */
 const LOIS: Record<ModeBoite, { monte: [number, number]; baisse: [number, number]; lache: number; courbe: number }> = {
-  eco: { monte: [0.27, 0.90], baisse: [0.09, 0.40], lache: 1.4, courbe: 1.5 },
+  // Éco : passages très tôt, et même pied au plancher on reste sous 60 % de la plage (sauf en côte).
+  eco: { monte: [0.18, 0.58], baisse: [0.05, 0.26], lache: 0.9, courbe: 1.7 },
   route: { monte: [0.34, 0.955], baisse: [0.13, 0.52], lache: 2.4, courbe: 1.15 },
   sport: { monte: [0.60, 0.975], baisse: [0.34, 0.62], lache: 4, courbe: 0.8 },
 };
@@ -64,7 +65,8 @@ export class BoiteAuto {
     if (this.manuel > 0 && !surregime && t > part(0.10)) return 0;
 
     const cote = lisse(0.03, 0.12, pente), p = this.pied ** loi.courbe;
-    const haut = part(borne(melange(loi.monte[0], loi.monte[1], p) + cote * 0.14, 0, loi.monte[1]));
+    const plafondHaut = Math.max(loi.monte[1], melange(loi.monte[1], 0.9, cote));
+    const haut = part(borne(melange(loi.monte[0], loi.monte[1], p) + cote * (mode === "eco" ? 0.3 : 0.14), 0, plafondHaut));
     let bas = part(melange(loi.baisse[0], loi.baisse[1], p) + cote * 0.10);
     // Au freinage, on descend les rapports pour le frein moteur et la relance ; en descente aussi.
     if (e.frein > 0.15) bas = Math.max(bas, part({ eco: 0.16, route: 0.27, sport: 0.52 }[mode] * lisse(0.1, 0.7, e.frein)));
@@ -82,7 +84,7 @@ export class BoiteAuto {
       if (surregime || (t > haut && e.frein < 0.1 && !virage && !leve && !retient && (bout || apres > bas * 1.04) && !(this.dernier < 0 && this.depuis < 1.4 && t < part(0.93)))) return this.noter(1);
     }
     if (r > 1) {
-      const dessous = vers(r - 1), plafond = part(e.gaz > 0.6 ? 0.93 : 0.86);
+      const dessous = vers(r - 1), plafond = Math.min(part(e.gaz > 0.6 ? 0.93 : 0.86), mode === "eco" ? haut * 0.95 : Infinity);
       if (dessous < plafond && !(this.dernier > 0 && this.depuis < 0.9 && this.presse <= 0)) {
         if (t < bas) return this.noter(-1);
         // Demande franche : on descend tant que la roue y gagne nettement en couple.

@@ -148,3 +148,21 @@ test("curseur de direction : neutre au centre, progressif, franc au bout, symét
   assert.ok(doserCurseur(0.5) > 0.3 && doserCurseur(0.5) < 0.5);
   let av = 0; for (let x = 0; x <= 1; x += 0.01) { const y = doserCurseur(x); assert.ok(y >= av && Math.abs(y + doserCurseur(-x)) < 1e-12); av = y; }
 });
+
+test("capteurs : une source figée ou muette est remplacée par celle qui bouge vraiment", () => {
+  const m = new ControleMobile();
+  m.mode = "accelero"; m.sensibilite = 30;
+  // Téléphone sans gyroscope : l'orientation répète zéro, la gravité suit la main.
+  for (let i = 0; i < 200; i++) {
+    m.mesurer("orientation", 0, "0,0", 1000 + i * 16);
+    m.mesurer("gravite", 20 + Math.sin(i) * 0.2, `g${i}`, 1005 + i * 16);
+  }
+  assert.equal(m.sourceActive, "gravite");
+  assert.ok(m.utiliseAccelero && m.inclinaisonInstant() > 0.5, `direction ${m.inclinaisonInstant()}`);
+  // Capteurs complets : l'orientation, plus propre, reste prioritaire.
+  const c = new ControleMobile();
+  c.mode = "accelero";
+  for (let i = 0; i < 200; i++) { c.mesurer("gravite", 18, `g${i}`, 1000 + i * 16); c.mesurer("orientation", -12, `o${i}`, 1005 + i * 16); }
+  assert.equal(c.sourceActive, "orientation");
+  assert.equal(c.angleBrut, -12);
+});

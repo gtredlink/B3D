@@ -25,6 +25,7 @@ export interface Commandes {
   embrayage: number;     // 1 = débrayé
   direction: number;     // -1 à 1
   poids: number;         // moto : -1 = vers l'arrière, 1 = vers l'avant
+  leve?: number;         // moto : coup d'embrayage et traction sur le guidon pour lever la roue avant (0 à 1)
 }
 export const COMMANDES_NEUTRES: Commandes = { gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: 0, poids: 0 };
 export const PAS = 0.001;

@@ -102,7 +102,7 @@ export class ModeleMoto {
     this.fourche.add(this.construireFourche());
 
     const phare = new THREE.Mesh(
-      estSport(st) ? new THREE.BoxGeometry(0.16, 0.055, 0.03) : new THREE.CircleGeometry(st === "custom" ? 0.088 : 0.076, 18),
+      estSport(st) ? new THREE.BoxGeometry(0.16, 0.055, 0.03) : new THREE.CircleGeometry(st === "custom" ? 0.088 : st === "mt" ? 0.034 : 0.076, 18),
       new THREE.MeshBasicMaterial({ color: 0xfff6d0 }),
     );
     phare.position.set(0, estSport(st) ? -0.02 : -0.045, estSport(st) ? -0.22 : -0.20);
@@ -140,7 +140,7 @@ export class ModeleMoto {
   private construireCaisse() {
     const a = new Atelier();
     const { style: st, couleur, accent } = this.f.visuel;
-    const cadreCoul = st === "roadster" ? 0xc23a2c : st === "custom" ? 0x22242c : st === "triple" ? 0x2b2f3a : 0x3b414c;
+    const cadreCoul = st === "mt" ? 0x1a1c21 : st === "roadster" ? 0xc23a2c : st === "custom" ? 0x22242c : st === "triple" ? 0x2b2f3a : 0x3b414c;
 
     // Bloc moteur adapté à l'architecture
     if (st === "electrique") {
@@ -214,6 +214,13 @@ export class ModeleMoto {
         a.courbe([[x, 0.59, -0.24], [x, 0.45, -0.33], [x * 0.5, 0.21, -0.12], [0.05, 0.19, 0.10]], 0.018, 0xb08d57, 12);
       }
       a.tube([0.16, 0.24, 0.24], [0.18, 0.33, 0.52], 0.046, NOIR, 0.042, 12);
+    } else if (st === "mt") {
+      // Deux collecteurs, boîte sous le moteur et silencieux court à droite, bien avant la roue
+      for (const x of [-0.07, 0.07]) a.courbe([[x, 0.61, -0.23], [x * 1.1, 0.50, -0.34], [x, 0.28, -0.29], [0.03, 0.19, -0.08], [0.06, 0.185, 0.08]], 0.02, 0xa9a29a);
+      a.boite([0.20, 0.09, 0.26], [0.03, 0.19, 0.08], NOIR);
+      a.carene([[0.16, 0.24, 0.045, 0.05, 3], [0.30, 0.29, 0.05, 0.062, 3], [0.46, 0.34, 0.045, 0.055, 3], [0.50, 0.352, 0.03, 0.035, 3]], NOIR);
+      (a as unknown as { parts: THREE.BufferGeometry[] }).parts.at(-1)!.translate(0.165, 0, 0);
+      a.tube([0.165, 0.352, 0.49], [0.17, 0.36, 0.52], 0.022, ALU, 0.022, 12);
     } else if (st === "trail") {
       // Double échappement haut droit typé Scrambler 900 avec pare-chaleur sombre
       for (const [dy, dz] of [[0, 0], [0.10, -0.02]]) {
@@ -288,6 +295,14 @@ export class ModeleMoto {
       // Scrambler 900 : sabot moteur alu brossé, zéro valise ni bulle haute
       a.boite([0.27, 0.028, 0.42], [0, 0.22, -0.05], ALU);
       a.boite([0.27, 0.15, 0.028], [0, 0.28, -0.26], ALU, [-0.48, 0, 0]);
+    } else if (st === "mt") {
+      // Écopes de réservoir en deux pans, prises d'air noires et flancs étroits
+      for (const c of [-1, 1]) {
+        a.boite([0.035, 0.15, 0.25], [c * 0.175, 0.83, -0.29], couleur, [0.42, c * 0.2, c * 0.12]);
+        a.boite([0.028, 0.10, 0.17], [c * 0.182, 0.74, -0.33], NOIR, [0.5, c * 0.22, 0]);
+        a.boite([0.012, 0.025, 0.20], [c * 0.199, 0.815, -0.29], accent, [0.42, c * 0.2, c * 0.12]);
+        a.boite([0.014, 0.12, 0.20], [c * 0.128, 0.69, 0.17], NOIR, [-0.35, 0, 0]);
+      }
     } else if (st !== "custom") {
       for (const c of [-1, 1]) {
         a.boite([0.022, 0.13, 0.24], [c * 0.165, 0.80, -0.27], couleur, [0.35, c * 0.15, 0]);
@@ -324,7 +339,7 @@ export class ModeleMoto {
   private construireFourche() {
     const a = new Atelier();
     const { style: st, couleur, accent } = this.f.visuel;
-    const tubeCoul = st === "custom" || st === "125" || st === "retro500" ? ALU : 0xd59a35;
+    const tubeCoul = st === "mt" ? 0x8b919b : st === "custom" || st === "125" || st === "retro500" ? ALU : 0xd59a35;
     const yPoig = estSport(st) ? 0.03 : st === "custom" ? 0.22 : 0.115;
     const xPoig = estSport(st) ? 0.28 : st === "supermotard" || st === "trail" ? 0.37 : st === "custom" ? 0.39 : 0.33;
     const zPoig = st === "custom" ? 0.26 : 0.095;
@@ -374,6 +389,15 @@ export class ModeleMoto {
     } else if (st === "supermotard") {
       a.boite([0.22, 0.22, 0.06], [0, -0.02, -0.14], couleur, [-0.2, 0, 0]);
       a.boite([0.14, 0.028, 0.34], [0, -0.19, -0.22], couleur, [0.08, 0, 0]); // garde-boue haut
+    } else if (st === "mt") {
+      // Petit bloc optique anguleux : projecteur central encadré de deux veilleuses obliques, saute-vent court
+      const e = -this.f.angleColonne;
+      a.boite([0.17, 0.17, 0.09], [0, -0.03, -0.12], NOIR, [e, 0, 0]);
+      a.boite([0.19, 0.06, 0.10], [0, 0.065, -0.10], couleur, [e - 0.35, 0, 0]);
+      for (const c of [-1, 1]) {
+        a.boite([0.03, 0.13, 0.10], [c * 0.095, -0.02, -0.11], couleur, [e, 0, c * 0.22]);
+        a.boite([0.014, 0.085, 0.012], [c * 0.062, -0.035, -0.172], 0xf4fbff, [e, 0, c * 0.32]);
+      }
     } else {
       a.ajouter(new THREE.SphereGeometry(0.095, 16, 10).scale(1, 1, 0.75).translate(0, -0.045, -0.115), NOIR);
       a.ajouter(new THREE.TorusGeometry(0.078, 0.013, 8, 20).rotateX(-this.f.angleColonne).translate(0, -0.045, -0.188), st === "retro500" || st === "trail" ? ALU : accent);

@@ -2,7 +2,7 @@ import type { FichePneu } from "./physique/pneu.ts";
 import { motosDerivees } from "./motosPlus.ts";
 import type { TypeSonMoteur } from "./physique/vehicule.ts";
 
-export type StyleMoto = "125" | "supermotard" | "retro500" | "roadster" | "trail" | "custom" | "triple" | "supersport" | "sportive" | "r1" | "v4" | "gt" | "electrique";
+export type StyleMoto = "125" | "supermotard" | "retro500" | "roadster" | "mt" | "trail" | "custom" | "triple" | "supersport" | "sportive" | "r1" | "v4" | "gt" | "electrique";
 
 export interface VisuelMoto {
   style: StyleMoto;

@@ -48,7 +48,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Hyène 950 RVE | Supermotard | V-Twin 937 cm³ | 114 ch | 182 kg |
 | Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
 | Buse 900 T | Classique | Twin parallèle 900 | 65 ch | 216 kg |
-| Pie-grièche 700 | Roadster | Twin CP2 690 cm³ | 74 ch | 184 kg |
+| Kaze MT 07 | Roadster | Twin CP2 690 cm³ | 74 ch | 184 kg |
 | Autour 937 S | Roadster | V-Twin 937 cm³ | 111 ch | 188 kg |
 | Épervier 800 XC | Trail | 3 cyl 800 cm³ | 95 ch | 206 kg |
 | Bourdon 1200 RS | Roadster+ | 3 cyl 1160 cm³ | 180 ch | 198 kg |

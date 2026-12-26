@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MemoireMondes, type StockageSimple } from "../src/carte/memoire.ts";
-import { construireCarteMonde, genererMonde, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, MONDES_PRETS, penteMaxRoute } from "../src/carte/mondeProcedural.ts";
+import { construireCarteMonde, DEMI_TERRE_PLEIN, genererMonde, HAUTEUR_TROTTOIR, LONGUEUR_COUPURE, LARGEUR_TROTTOIR, marquagesDeRoute, MONDES_PRETS, penteMaxRoute } from "../src/carte/mondeProcedural.ts";
 import type { Carte } from "../src/carte/types.ts";
 import type { Obstacle } from "../src/chocs.ts";
 import { obstaclesGarage } from "../src/garage.ts";
@@ -341,7 +341,7 @@ test("décor solide : chaque plante affichée a son obstacle au même endroit, a
   assert.ok(plantes > 800 && rochers > 20, `plantes ${plantes}, rochers ${rochers}`);
 
   // Obstacles rencontrés le long de tout le réseau : jamais sur un revêtement (hors équipements d'aire et massif de giratoire)
-  const surAire = new Set(["la pompe à essence", "le pilier de la station", "le totem de la station", "l'atelier du garage", "le pilier du garage", "les caisses du relais", "le massif du giratoire", "le parapet du viaduc", "une pile du viaduc"]);
+  const surAire = new Set(["la pompe à essence", "le pilier de la station", "le totem de la station", "l'atelier du garage", "le pilier du garage", "les caisses du relais", "le massif du giratoire", "le parapet du viaduc", "une pile du viaduc", "le séparateur central"]);
   const vus = new Set<Obstacle>();
   for (const r of d.routes) for (let i = 0; i < r.points.length; i += 2) {
     const q = r.points[i], dm = r.largeur / 2;
@@ -388,11 +388,105 @@ test("marquages et panneaux : modulations françaises, rien dans les carrefours,
   assert.ok(a1.length > 50, "tirets T4 sur l'A1");
 
   const pan = carte.decor!.panneaux;
-  assert.ok(pan.filter((p) => p.type === "B14").length > 40 && pan.some((p) => p.type === "AB25") && pan.some((p) => p.type === "AB3a"), `panneaux : ${pan.length}`);
+  assert.ok(pan.filter((p) => p.type === "B14").length > 40 && pan.some((p) => p.type === "AB25") && pan.some((p) => p.type === "AB3a") && pan.filter((p) => p.type === "D").length > 40, `panneaux : ${pan.length}`);
   for (const p of pan) {
     assert.ok(carte.bordRoute!(p.x, p.z) > 0.8, `panneau ${p.type} sur un revêtement`);
-    assert.ok(carte.autour(p.x, p.z).some((o) => o.nom === "un panneau" && o.forme === undefined && Math.hypot(o.x - p.x, o.z - p.z) < 0.01), "panneau sans obstacle");
+    // Un mât au pied du panneau ; deux mâts à 1,5 m du centre pour un panneau de direction
+    assert.ok(carte.autour(p.x, p.z).some((o) => (o.nom === "un panneau" || o.nom === "une balise") && o.forme === undefined && Math.hypot(o.x - p.x, o.z - p.z) < (p.type === "D" ? 1.6 : 0.01)), "panneau sans obstacle");
+    if (p.type === "D") assert.ok(p.lignes!.length >= 1 && p.lignes!.every((l) => l.length > 2) && ["bleu", "vert", "blanc"].includes(p.fond!), "panneau de direction renseigné");
     if (p.type === "B14") assert.ok([50, 70, 80, 90, 110, 130].includes(p.valeur!), "valeur de limitation");
+  }
+});
+
+test("terre-plein central (option) : 2×2 voies élargies, séparateur continu hors coupures, coupures bitumées franchissables", () => {
+  const d = genererMonde(42, "azur", "Grande Île d'Azur", { terrePlein: true });
+  const carte = construireCarteMonde(d, () => false);
+  const base = genererMonde(42, "azur", "Grande Île d'Azur");
+  let coupures = 0;
+  for (const r of d.routes) {
+    const r0 = base.routes.find((q) => q.id === r.id)!;
+    if (r.voies < 4) { assert.equal(r.terrePlein, undefined); assert.equal(r.largeur, r0.largeur); continue; }
+    const tp = r.terrePlein!, total = r.points[r.points.length - 1].s;
+    assert.ok(tp && tp.demi === DEMI_TERRE_PLEIN && Math.abs(r.largeur - r0.largeur - 2.7) < 1e-9, `${r.id} : terre-plein et largeur`);
+    if (r.niveau === 0 && total > 1500) assert.ok(tp.coupures.length >= 3 && tp.coupures.length <= 4, `${r.id} : ${tp.coupures.length} coupures`);
+    const en = (s: number) => r.points.reduce((m, c) => (Math.abs(c.s - s) < Math.abs(m.s - s) ? c : m));
+    for (const c of tp.coupures) {
+      coupures++;
+      assert.ok(Math.abs(c.s1 - c.s0 - LONGUEUR_COUPURE) < 1e-9 && c.s0 > 300 && c.s1 < total - 300, `${r.id} : coupure mal placée`);
+      const p = en((c.s0 + c.s1) / 2);
+      assert.equal(carte.lireSol(p.x, p.z).mu, 1, "coupure bitumée");
+      assert.ok(!carte.autour(p.x, p.z).some((o) => o.nom === "le séparateur central" && o.forme === "segment"
+        && Math.hypot((o.x1 + o.x2) / 2 - p.x, (o.z1 + o.z2) / 2 - p.z) < Math.hypot(o.x2 - o.x1, o.z2 - o.z1) / 2 + 0.5 - 6), "coupure dégagée");
+    }
+    // En section courante : bande centrale non roulante avec son séparateur, et quatre voies bitumées à ±(demi+1,75) et ±(demi+5,25)
+    const p = en(total * 0.37);
+    if (r.niveau === 0 && !tp.coupures.some((c) => p.s > c.s0 - 12 && p.s < c.s1 + 12)) {
+      assert.ok(carte.lireSol(p.x, p.z).mu < 0.8, `${r.id} : terre-plein roulant`);
+      assert.ok(carte.autour(p.x, p.z).some((o) => o.nom === "le séparateur central"), `${r.id} : pas de séparateur`);
+      for (const lat of [tp.demi + 1.75, tp.demi + 5.25, -(tp.demi + 1.75), -(tp.demi + 5.25)]) {
+        const sol = carte.lireSol(p.x - p.tz * lat, p.z + p.tx * lat);
+        assert.ok(sol.mu === 1 && Math.abs(sol.hauteur - (p.y + p.devers * lat)) < 0.03, `${r.id} : voie à ${lat} m`);
+      }
+    }
+    const bandes = marquagesDeRoute(r, d.noeuds);
+    assert.ok(bandes.every((m) => Math.abs(m.lat) >= tp.demi), `${r.id} : peinture sur le terre-plein`);
+  }
+  assert.ok(coupures >= 20, `coupures : ${coupures}`);
+});
+
+test("échangeur dénivelé (option) : nœuds de pleine voie, A1 continue sur un pont, bretelles à sens unique, deux niveaux lus selon l'altitude", () => {
+  assert.equal(genererMonde(42).noeuds.length, 31, "sans l'option, le monde garde ses 31 carrefours");
+  for (const preset of MONDES_PRETS) {
+    const d = genererMonde(preset.graine, preset.id, preset.nom, { echangeurs: true });
+    const carte = construireCarteMonde(d, () => false), terrain = terrainRendu(carte);
+    const voies = d.noeuds.filter((n) => n.voie);
+    assert.deepEqual(voies.map((n) => n.voie), ["divergence", "insertion", "passage", "passage", "insertion", "divergence"], `${preset.nom} : nœuds de l'échangeur`);
+    for (const n of voies) assert.ok(n.rayon === 0 && !n.giratoire, "nœud de pleine voie sans plateau ni giratoire");
+    const n13 = d.noeuds[13];
+    assert.ok(n13.giratoire && !d.routes.some((r) => r.voies >= 4 && (r.noeudDepart === 13 || r.noeudArrivee === 13)), "N13 : giratoire de la voirie secondaire, l'A1 n'y passe plus");
+    const bretelles = d.routes.filter((r) => r.sensUnique);
+    assert.equal(bretelles.length, 4);
+    for (const r of bretelles) {
+      const a = d.noeuds[r.noeudDepart!], b = d.noeuds[r.noeudArrivee!];
+      assert.ok((a.voie === "divergence" && b.id === 13) || (a.id === 13 && b.voie === "insertion"), `${r.id} : sortie = divergence → giratoire, entrée = giratoire → insertion`);
+      assert.equal(r.voies, 1);
+    }
+    // Continuité de l'A1 à travers chaque nœud de pleine voie : cap, pente, largeur
+    for (const n of voies) {
+      const arr = d.routes.find((r) => r.voies >= 4 && r.noeudArrivee === n.id)!, dep = d.routes.find((r) => r.voies >= 4 && r.noeudDepart === n.id)!;
+      const pa = arr.points[arr.points.length - 1], pa3 = arr.points[arr.points.length - 4], pb = dep.points[0], pb3 = dep.points[3];
+      let cap = Math.abs(Math.atan2(pa.x - pa3.x, pa.z - pa3.z) - Math.atan2(pb3.x - pb.x, pb3.z - pb.z)) * 180 / Math.PI;
+      if (cap > 180) cap = 360 - cap;
+      assert.ok(cap < 4, `${preset.nom} N${n.id} : cassure de cap ${cap.toFixed(1)}°`);
+      assert.ok(Math.abs((pa.y - pa3.y) / (pa.s - pa3.s) - (pb3.y - pb.y) / (pb3.s - pb.s)) < 0.03, `N${n.id} : cassure de pente`);
+      assert.equal(arr.largeur, dep.largeur);
+    }
+    // Pentes (bretelles ≤ 7 %), physique = ruban à 2 cm près (lu à l'altitude de l'usager), terrain rendu sous les chaussées au sol
+    for (const r of d.routes) {
+      if (!/ech13|pont13/.test(r.id)) continue;
+      const p = r.points;
+      for (let i = 1; i < p.length; i++) {
+        const pente = Math.abs(p[i].y - p[i - 1].y) / (p[i].s - p[i - 1].s);
+        assert.ok(pente <= (r.sensUnique ? 0.07 : 0.08) + 0.002, `${r.id} : pente ${(pente * 100).toFixed(1)} %`);
+        if (Math.hypot(p[i].x - n13.x, p[i].z - n13.z) < n13.giratoire!.rIlot + 0.4) continue;
+        for (const f of [-1, 0, 1]) {
+          const dl = f * (r.largeur / 2 - 0.4), x = p[i].x - p[i].tz * dl, z = p[i].z + p[i].tx * dl, ruban = p[i].y + p[i].devers * dl;
+          const e = Math.abs(carte.hauteurSol(x, z, ruban + 0.5) - ruban);
+          assert.ok(e < (r.sensUnique || r.niveau > 0 ? 0.02 : 0.04), `${preset.nom} ${r.id} s=${p[i].s.toFixed(0)} : physique à ${e.toFixed(3)} m du ruban`);
+          if (r.niveau === 0) assert.ok(terrain(x, z) < ruban - 0.04, `${r.id} s=${p[i].s.toFixed(0)} : terrain rendu au-dessus du ruban`);
+        }
+      }
+    }
+    // Deux niveaux au droit du giratoire : le tablier pour qui roule dessus (ou sans altitude), le sol pour qui passe dessous
+    const pont = d.routes.find((r) => r.id === "a1-pont13")!, pm = pont.points[Math.floor(pont.points.length / 2)];
+    assert.ok(pont.niveau > 0 && pm.y - n13.y > 5.5, "tablier à plus de 5,5 m du giratoire");
+    assert.ok(Math.abs(carte.hauteurSol(pm.x, pm.z) - pm.y) < 0.05 && Math.abs(carte.hauteurSol(pm.x, pm.z, pm.y + 0.6) - pm.y) < 0.05, "sur le pont");
+    const xr = n13.x + n13.giratoire!.rIlot + 3, sousPont = carte.lireSol(xr, n13.z, n13.y + 0.6);
+    assert.ok(Math.abs(sousPont.hauteur - n13.y) < 0.03 && sousPont.mu === 1, `anneau du giratoire sous le pont : ${sousPont.hauteur.toFixed(2)} pour ${n13.y.toFixed(2)}`);
+    // Les obstacles du sol ne gênent pas le tablier, et les parapets ne gênent pas le sol
+    for (const o of carte.autour(pm.x, pm.z)) assert.ok(o.yMin !== undefined || o.yMax !== undefined, `${o.nom} sans plage d'altitude au droit du pont`);
+    assert.ok(carte.decor!.zebras.length >= 8 && carte.decor!.panneaux.filter((q) => q.type === "J5").length === 4, "zébras et balises de divergent");
+    assert.ok(carte.decor!.panneaux.some((q) => q.type === "D" && q.lignes![0] === "SORTIE"), "panneau de sortie");
   }
 });
 

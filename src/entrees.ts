@@ -6,7 +6,7 @@ import type { Commandes } from "./physique/vehicule.ts";
 export const ACTIONS = {
   gaz: "Accélérer", frein: "Freiner (avant et arrière)", freinAr: "Frein arrière, ou frein à main", gauche: "Tourner à gauche", droite: "Tourner à droite",
   monter: "Rapport supérieur", descendre: "Rapport inférieur", embrayage: "Embrayage", avance: "Poids vers l'avant (stoppie)", recule: "Poids vers l'arrière (wheeling)",
-  vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle", carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
+  vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle", carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", pleinEcran: "Plein écran", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
 } as const;
 export type Action = keyof typeof ACTIONS;
 
@@ -14,7 +14,7 @@ export type Action = keyof typeof ACTIONS;
 const DEFAUT: Record<Action, string[]> = {
   gaz: ["ArrowUp", "KeyW"], frein: ["ArrowDown", "KeyS"], freinAr: ["Space"], gauche: ["ArrowLeft", "KeyA"], droite: ["ArrowRight", "KeyD"],
   monter: ["KeyE"], descendre: ["KeyQ"], embrayage: ["ShiftLeft"], avance: ["KeyF", "KeyI"], recule: ["KeyR", "KeyK"],
-  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], pluie: ["KeyO"], heure: ["KeyJ"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
+  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], pluie: ["KeyO"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
 };
 const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, menu: 9, pluie: 12, style: 13, vehicule: 14, mesures: 8, boite: 11, recentrer: 15 };
 const CLE = "b3d.touches";
@@ -110,7 +110,11 @@ export class Entrees {
     } else c.direction = voiture ? vers(c.direction, 0, 3.4, 3.4) : this.clavier(0, c.direction, dt);
     this.regard = zone(p?.axes[2], 0.25);
     const y = zone(p?.axes[3], 0.2);
-    c.poids = vers(c.poids, y !== 0 ? -y : this.tenu("avance") - this.tenu("recule"), 4, 4);
+    const wheeling = this.mobile.actif && this.mobile.wheeling && !voiture;
+    c.poids = vers(c.poids, wheeling ? -1 : y !== 0 ? -y : this.tenu("avance") - this.tenu("recule"), 4, 4);
+    // Un seul doigt suffit : le bouton recule le pilote et ouvre les gaz, l'assistance tient l'angle.
+    c.leve = wheeling ? 1 : 0;
+    if (wheeling && c.freinAvant < 0.05) c.gaz = Math.max(c.gaz, 0.95);
     return c;
   }
 

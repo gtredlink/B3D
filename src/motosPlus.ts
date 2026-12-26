@@ -49,7 +49,15 @@ const MODELES: readonly Modele[] = [
   { ref: "SUPERMOTARD", id: "hyper950", nom: "Hyène 950 RVE", categorie: "Supermotard", architecture: "V-Twin 937 cm³", description: "Supermotard XXL de 114 ch : roue avant facultative.", ch: 114, masse: 182, regime: 0.98, finale: 0.72, visuel: { couleur: 0xc92a2a, accent: 0xf4efe2 }, plus: { reservoir: 14 } },
   { ref: "MONO500", id: "hirondelle", nom: "Hirondelle 350", categorie: "Classique", architecture: "Mono 350 cm³ longue course", description: "Vingt chevaux, un poum-poum paisible et tout le temps devant soi.", ch: 20, masse: 186, regime: 0.92, finale: 1.12, visuel: { couleur: 0x5c1f2a, accent: 0xd8b25a } },
   { ref: "MONO500", id: "bonneville", nom: "Buse 900 T", categorie: "Classique", architecture: "Twin parallèle 900", description: "Bicylindre néo-rétro : couple généreux et chromes assumés.", ch: 65, masse: 216, regime: 1.05, finale: 0.72, grip: 1.05, visuel: { couleur: 0x20435c, accent: 0xd8dce2 }, plus: { reservoir: 14 } },
-  { ref: "ROADSTER", id: "mesange_mt", nom: "Pie-grièche 700", categorie: "Roadster", architecture: "Twin CP2 690 cm³", description: "La reine des permis A2 : légère, coupleuse, joueuse.", ch: 74, masse: 184, regime: 0.92, visuel: { couleur: 0x3b4a5c, accent: 0x3ec4c4, jantes: 0x3ec4c4 } },
+  // Roadster CP2 : masse, empattement, colonne, chasse, réservoir, couple et étagement d'origine du modèle dont il s'inspire.
+  { ref: "ROADSTER", id: "mesange_mt", nom: "Kaze MT 07", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "Bicylindre calé à 270° : 67 N·m dès 6 500 tr/min, 184 kg, une roue avant joueuse et un grand sourire.", ch: 73.4, masse: 184,
+    visuel: { style: "mt", couleur: 0xaeb6bf, accent: 0x24c4d8, jantes: 0x24c4d8 },
+    plus: {
+      empattement: 1.40, angleColonne: 0.433, chasse: 0.09, reservoir: 14, scx: 0.38,
+      couple: [[0, 26], [1500, 44], [3000, 57], [4000, 62], [5000, 65], [6500, 67], [7500, 64.5], [8750, 58.9], [9500, 51], [10500, 34]],
+      ralenti: 1300, zoneRouge: 10000, rupteur: 10300, inertieMoteur: 0.02,
+      primaire: 1.925, rapports: [2.846, 2.125, 1.632, 1.3, 1.091, 0.964], finale: 2.688,
+    } },
   { ref: "ROADSTER", id: "autour", nom: "Autour 937 S", categorie: "Roadster", architecture: "V-Twin 937 cm³", description: "Roadster italien : bicylindre en V plein à mi-régime.", ch: 111, masse: 188, regime: 0.98, finale: 0.9, grip: 1.04, visuel: { couleur: 0xc92a2a, accent: 0x1c2028, jantes: 0x1c2028 }, plus: {} },
   { ref: "TRAIL", id: "epervier", nom: "Épervier 800 XC", categorie: "Trail", architecture: "3 cyl 800 cm³", description: "Trail trois-cylindres : souple sur route, sûr sur la piste, sonorité à part.", ch: 95, masse: 206, regime: 1.35, finale: 0.88, visuel: { couleur: 0x8d96a3, accent: 0xe6b422 } },
   { ref: "TRIPLE", id: "bourdon", nom: "Bourdon 1200 RS", categorie: "Roadster+", architecture: "3 cyl 1160 cm³", description: "180 ch sans carénage : le vent fait office d'antivol.", ch: 180, masse: 198, regime: 1.02, finale: 0.88, grip: 1.07, visuel: { couleur: 0x1c2028, accent: 0xc92a2a } },

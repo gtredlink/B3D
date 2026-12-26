@@ -27,7 +27,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   padding: .35rem .7rem;
   backdrop-filter: blur(8px);
 }
-#btn-menu[hidden], #btn-garage[hidden], #btn-livraisons[hidden] { display: none; }
+#btn-plein {
+  position: fixed;
+  top: max(90px, calc(env(safe-area-inset-top, 0px) + 78px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  z-index: 5;
+  background: rgba(18, 22, 32, 0.78);
+  color: var(--papier);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  font-size: 1.15rem;
+  padding: .35rem .7rem;
+}
+.diag-capteur { margin: 0; white-space: pre-wrap; font: .74rem/1.45 ui-monospace, monospace; background: #edf2f7; border-radius: 8px; padding: .5rem .6rem; }
+#btn-plein[hidden], #btn-plein-tactile[hidden], #plein-menu[hidden], #btn-menu[hidden], #btn-garage[hidden], #btn-livraisons[hidden] { display: none; }
 #btn-livraisons {
   position: fixed;
   top: max(12px, env(safe-area-inset-top, 0px));
@@ -526,3 +539,8 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 @media (max-height: 480px) { .sr-texte { display: none; } .showroom-boite { height: 96dvh; } }
 #jeu { cursor: grab; }
 #jeu:active { cursor: grabbing; }
+
+/* Wheeling : au-dessus de la pédale de gaz, sous le même pouce */
+.tactile-droite .pedale-wheeling { position: absolute; right: 0; bottom: calc(100% + 8px); width: 74px; font-size: .68rem; font-weight: 700; line-height: 1.15; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pedale-wheeling[hidden] { display: none; }
+#btn-plein svg, #btn-plein-tactile svg { display: block; }

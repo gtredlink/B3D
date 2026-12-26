@@ -135,3 +135,20 @@ test("moto : moteur cassé, elle n'avance plus", () => {
   for (let i = 0; i < 5000; i++) m.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol);
   assert.ok(m.u < 13, `${m.u.toFixed(1)} m/s`);
 });
+
+test("wheeling assisté : toute moto lève la roue, tient l'angle et repose sans chuter", async () => {
+  const { MOTOS } = await import("../src/motos.ts");
+  const plat = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+  for (const f of MOTOS) {
+    const m = new Moto(f); Object.assign(m.aides, NIVEAUX.route.aides); m.placer(0, 0, 0, plat, 8); m.tempAv = m.tempAr = 70;
+    let haut = 0;
+    for (let i = 0, p = 0; i < 4500 && !m.chute; i++) {
+      p = i < 2500 ? Math.max(-1, p - 0.004) : Math.min(0, p + 0.004);
+      m.pas({ ...COMMANDES_NEUTRES, gaz: i < 2500 ? 0.95 : 0, poids: p, leve: i < 2500 ? 1 : 0 }, plat);
+      haut = Math.max(haut, m.tangage);
+    }
+    assert.ok(!m.chute, `${f.nom} : ${m.raisonChute}`);
+    assert.ok(haut > 0.3 && haut < 0.75, `${f.nom} : ${(haut * 57).toFixed(0)}°`);
+    assert.ok(m.chargeAv > 0, `${f.nom} : roue avant non reposée`);
+  }
+});
