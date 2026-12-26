@@ -1,7 +1,7 @@
 /** Décors 3D des points relais colis et balises lumineuses animées des livraisons actives. */
 import * as THREE from "three";
 import { Atelier } from "./formes.ts";
-import { RAYON_RELAIS, type MissionLivraison, type PointRelais } from "./livraisons.ts";
+import { estTaxi, RAYON_RELAIS, type MissionLivraison, type PointRelais } from "./livraisons.ts";
 
 function texturePanneauRelais(nom: string): THREE.CanvasTexture {
   const c = document.createElement("canvas");
@@ -74,6 +74,7 @@ const MAX_BALISES = 10;
 /** Balises 3D lumineuses pour prises de colis (cyan/vert) et livraisons (or/ambre). */
 export class BalisesLivraison {
   private slots: SlotBalise[] = [];
+  private clients: THREE.Group[] = [];
 
   constructor(scene: THREE.Scene) {
     const geoAnneau = new THREE.RingGeometry(RAYON_RELAIS * 0.68, RAYON_RELAIS * 0.82, 32).rotateX(-Math.PI / 2);
@@ -95,6 +96,26 @@ export class BalisesLivraison {
       scene.add(groupe);
       this.slots.push({ groupe, anneau, colonne, fleche, matAnneau, matColonne, matFleche });
     }
+    for (let i = 0; i < 4; i++) {
+      const c = this.construireClient(i);
+      c.visible = false;
+      scene.add(c);
+      this.clients.push(c);
+    }
+  }
+
+  private construireClient(i: number): THREE.Group {
+    const a = new Atelier();
+    const [haut, bas] = [[0xc9322c, 0x2c3645], [0x245ca0, 0x5a4a3c], [0xf5b83d, 0x24262c], [0x3a8f5c, 0x3d4a63]][i];
+    for (const x of [-0.11, 0.11]) a.tube([x, 0.02, 0], [x, 0.86, 0], 0.085, bas);
+    a.tube([0, 0.84, 0], [0, 1.42, 0], 0.17, haut, 0.21);
+    a.tube([-0.25, 1.38, 0], [-0.3, 0.84, 0.05], 0.055, haut);
+    // Bras levé pour héler le véhicule
+    a.tube([0.25, 1.38, 0], [0.46, 1.86, -0.08], 0.055, haut);
+    a.bille(0.125, [0, 1.62, 0], 0xd9a47c);
+    const g = new THREE.Group();
+    g.add(a.maillage());
+    return g;
   }
 
   suivre(actives: readonly MissionLivraison[], hauteurSol: (x: number, z: number) => number, temps: number) {
@@ -115,6 +136,15 @@ export class BalisesLivraison {
       s.anneau.scale.setScalar(pulse);
       s.groupe.visible = true;
     }
+    const attente = actives.find((m) => estTaxi(m) && m.statut === "a_recuperer");
+    this.clients.forEach((c, i) => {
+      c.visible = !!attente && i < attente.passagers;
+      if (!attente || !c.visible) return;
+      const r = attente.depart, la = -2.6, lo = -1.2 + i * 0.8;
+      const x = r.x + Math.sin(r.cap) * lo + Math.cos(r.cap) * la, z = r.z - Math.cos(r.cap) * lo + Math.sin(r.cap) * la;
+      c.position.set(x, hauteurSol(x, z), z);
+      c.rotation.y = -r.cap + Math.PI / 2 + Math.sin(temps * 1.3 + i * 2) * 0.25;
+    });
     for (let i = idx; i < MAX_BALISES; i++) {
       this.slots[i].groupe.visible = false;
     }

@@ -9,7 +9,7 @@ import type { PointRelais } from "../livraisons.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import type { Sol } from "../physique/vehicule.ts";
 import { obstaclesStation, type Station } from "../stations.ts";
-import type { BatimentMonde, Biome, Carte, DonneesMonde, NoeudMonde, PointDepart, PointRoute, SurfaceRoute, TronconRoute } from "./types.ts";
+import type { BatimentMonde, Biome, Carte, DecorRoutier, DonneesMonde, NoeudMonde, PlanteMonde, PointDepart, PointRoute, SurfaceRoute, TronconRoute } from "./types.ts";
 
 export interface PresetMonde {
   id: string;
@@ -177,9 +177,74 @@ interface SpecRoute {
   importance: number;
   niveau?: number;
   hauteurViaduc?: number;
+  /** Points fantômes avant le départ et après l'arrivée : tangente commune avec le tronçon voisin d'un même axe. */
+  avant?: [number, number];
+  apres?: [number, number];
 }
 
-/** Rééchantillonne une polyline Catmull-Rom, verrouille strictement les extrémités et supprime toute marche. */
+/** Pente longitudinale maximale visée selon le type de voie. */
+export function penteMaxRoute(r: { id: string; voies: number; surface: SurfaceRoute; niveau?: number }): number {
+  if (r.id.startsWith("ville-")) return 0.001;
+  if (r.id.startsWith("circuit-")) return 0.06;
+  if ((r.niveau ?? 0) !== 0) return 0.085;
+  if (r.voies >= 4) return 0.08;
+  if (r.surface === "terre") return 0.14;
+  return 0.125;
+}
+
+/** Polyline Catmull-Rom fine passant par les nœuds et les points de contrôle. */
+function tracerPlan(spec: SpecRoute, nA: NoeudMonde, nB: NoeudMonde): [number, number][] {
+  const ptsCtrl: [number, number][] = [[nA.x, nA.z], ...spec.controle, [nB.x, nB.z]];
+  const fin: [number, number][] = [];
+  const kMax = ptsCtrl.length - 1;
+  for (let i = 0; i < kMax; i++) {
+    const p1 = ptsCtrl[i];
+    const p2 = ptsCtrl[i + 1];
+    const p0 = i === 0 ? (spec.avant ?? p1) : ptsCtrl[i - 1];
+    const p3 = i + 2 > kMax ? (spec.apres ?? p2) : ptsCtrl[i + 2];
+    const dist = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const sub = Math.max(8, Math.ceil(dist / 14));
+    // Tangentes de Catmull-Rom bornées à la longueur du segment : aucun rebroussement entre points de contrôle inégalement espacés
+    let m1x = (p2[0] - p0[0]) / 2, m1z = (p2[1] - p0[1]) / 2, m2x = (p3[0] - p1[0]) / 2, m2z = (p3[1] - p1[1]) / 2;
+    const l1 = Math.hypot(m1x, m1z), l2 = Math.hypot(m2x, m2z);
+    if (l1 > dist) { m1x *= dist / l1; m1z *= dist / l1; }
+    if (l2 > dist) { m2x *= dist / l2; m2z *= dist / l2; }
+    for (let j = 0; j < sub; j++) {
+      const t = j / sub, t2 = t * t, t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+      fin.push([h00 * p1[0] + h10 * m1x + h01 * p2[0] + h11 * m2x, h00 * p1[1] + h10 * m1z + h01 * p2[1] + h11 * m2z]);
+    }
+  }
+  fin.push([nB.x, nB.z]);
+  return fin;
+}
+
+function longueurPlan(fin: [number, number][]): number {
+  let l = 0;
+  for (let i = 1; i < fin.length; i++) l += Math.hypot(fin[i][0] - fin[i - 1][0], fin[i][1] - fin[i - 1][1]);
+  return l;
+}
+
+/** Lacets réguliers entre deux nœuds, d'amplitude nulle aux extrémités. */
+function lacetsEntre(a: NoeudMonde, b: NoeudMonde, nb: number, amp: number, gigue?: () => number): [number, number][] {
+  const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
+  const ux = dx / len, uz = dz / len, nx = -uz, nz = ux;
+  const pts: [number, number][] = [];
+  for (let i = 1; i <= nb; i++) {
+    const t = i / (nb + 1);
+    const cote = i % 2 === 0 ? 1 : -1;
+    const am = (amp + (gigue ? gigue() : 0)) * Math.sin(t * Math.PI) ** 0.7;
+    pts.push([a.x + ux * len * t + nx * cote * am, a.z + uz * len * t + nz * cote * am]);
+  }
+  return pts;
+}
+
+const RAYON_PLATEAU_DEFAUT = 12;
+
+/**
+ * Rééchantillonne le tracé en plan puis calcule le profil en long : palier horizontal sur le rayon de chaque
+ * carrefour, relief lissé le long de l'axe, pente plafonnée (raccordée progressivement après le palier).
+ */
 function construireTroncon(
   spec: SpecRoute,
   nA: NoeudMonde,
@@ -187,23 +252,7 @@ function construireTroncon(
   hauteurMnt: (x: number, z: number) => number,
   pas = 5.5,
 ): TronconRoute {
-  const ptsCtrl: [number, number][] = [[nA.x, nA.z], ...spec.controle, [nB.x, nB.z]];
-  const fin: [number, number][] = [];
-  const kMax = ptsCtrl.length - 1;
-  for (let i = 0; i < kMax; i++) {
-    const p0 = ptsCtrl[Math.max(0, i - 1)];
-    const p1 = ptsCtrl[i];
-    const p2 = ptsCtrl[i + 1];
-    const p3 = ptsCtrl[Math.min(kMax, i + 2)];
-    const dist = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
-    const sub = Math.max(8, Math.ceil(dist / 14));
-    for (let j = 0; j < sub; j++) {
-      const t = j / sub;
-      fin.push([catmull(p0[0], p1[0], p2[0], p3[0], t), catmull(p0[1], p1[1], p2[1], p3[1], t)]);
-    }
-  }
-  fin.push([nB.x, nB.z]);
-
+  const fin = tracerPlan(spec, nA, nB);
   const cumul = [0];
   for (let i = 1; i < fin.length; i++) {
     cumul.push(cumul[i - 1] + Math.hypot(fin[i][0] - fin[i - 1][0], fin[i][1] - fin[i - 1][1]));
@@ -227,6 +276,8 @@ function construireTroncon(
   const ys = new Float64Array(n);
   const niveau = spec.niveau ?? 0;
   const estVille = spec.id.startsWith("ville-");
+  const rpA = Math.min(nA.rayon ?? RAYON_PLATEAU_DEFAUT, total * 0.3);
+  const rpB = Math.min(nB.rayon ?? RAYON_PLATEAU_DEFAUT, total * 0.3);
 
   if (estVille) {
     ys.fill(ALTITUDE_VILLE);
@@ -234,54 +285,60 @@ function construireTroncon(
     const hMil = spec.hauteurViaduc ?? 30;
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);
-      const lin = melange(nA.y, nB.y, t);
-      ys[i] = lin + Math.sin(t * Math.PI) * Math.max(0, hMil - lin);
+      const lin = melange(nA.y, nB.y, lisse(rpA, total - rpB, pts[i].s));
+      ys[i] = lin + Math.sin(t * Math.PI) ** 2 * Math.max(0, hMil - lin);
     }
   } else if (niveau < 0) {
-    for (let i = 0; i < n; i++) ys[i] = melange(nA.y, nB.y, i / (n - 1));
+    for (let i = 0; i < n; i++) ys[i] = melange(nA.y, nB.y, lisse(rpA, total - rpB, pts[i].s));
   } else {
-    ys[0] = nA.y;
-    ys[n - 1] = nB.y;
-    const depVille = nA.id <= 8;
-    const arrVille = nB.id <= 8;
-    for (let i = 1; i < n - 1; i++) {
-      const mnt = Math.max(5.5, hauteurMnt(pts[i].x, pts[i].z));
-      const tA = depVille ? lisse(105, 220, pts[i].s) : lisse(16, 130, pts[i].s);
-      const tB = arrVille ? lisse(105, 220, total - pts[i].s) : lisse(16, 130, total - pts[i].s);
-      const lin = melange(nA.y, nB.y, i / (n - 1));
-      ys[i] = melange(lin, mnt, Math.min(tA, tB));
+    // Relief moyen le long de l'axe : la route suit le terrain sans en épouser chaque bosse
+    const brut = new Float64Array(n);
+    for (let i = 0; i < n; i++) brut[i] = Math.max(5.5, hauteurMnt(pts[i].x, pts[i].z));
+    const demiFen = Math.max(2, Math.round((spec.voies >= 4 ? 120 : 60) / step));
+    const tmp = new Float64Array(n);
+    let src = brut, dst = tmp;
+    for (let pass = 0; pass < 2; pass++) {
+      const cum = new Float64Array(n + 1);
+      for (let i = 0; i < n; i++) cum[i + 1] = cum[i] + src[i];
+      for (let i = 0; i < n; i++) {
+        const a = Math.max(0, i - demiFen), b = Math.min(n - 1, i + demiFen);
+        dst[i] = (cum[b + 1] - cum[a]) / (b - a + 1);
+      }
+      src = dst;
+      dst = new Float64Array(n);
     }
+    ys.set(src);
 
-    // Pente maximale garantie faisable entre nA et nB
-    const maxPente = Math.max(0.105, (Math.abs(nB.y - nA.y) / Math.max(1, total)) * 1.35);
-    const maxDy = step * maxPente;
-    for (let pass = 0; pass < 6; pass++) {
+    // Pente plafonnée : nulle sur les paliers de carrefour, raccordée sur ~35 m, puis limite du type de voie
+    const cap = penteMaxRoute(spec);
+    const maxDy = new Float64Array(n);
+    for (let i = 1; i < n; i++) {
+      const sm = (pts[i].s + pts[i - 1].s) / 2;
+      const fA = lisse(rpA - 1, rpA + 36, sm), fB = lisse(rpB - 1, rpB + 36, total - sm);
+      maxDy[i] = step * cap * Math.min(fA, fB);
+    }
+    const plafonner = () => {
       ys[0] = nA.y;
-      for (let i = 1; i < n - 1; i++) {
-        if (ys[i] > ys[i - 1] + maxDy) ys[i] = ys[i - 1] + maxDy;
-        if (ys[i] < ys[i - 1] - maxDy) ys[i] = ys[i - 1] - maxDy;
+      for (let i = 1; i < n; i++) {
+        if (ys[i] > ys[i - 1] + maxDy[i]) ys[i] = ys[i - 1] + maxDy[i];
+        if (ys[i] < ys[i - 1] - maxDy[i]) ys[i] = ys[i - 1] - maxDy[i];
       }
       ys[n - 1] = nB.y;
-      for (let i = n - 2; i >= 1; i--) {
-        if (ys[i] > ys[i + 1] + maxDy) ys[i] = ys[i + 1] + maxDy;
-        if (ys[i] < ys[i + 1] - maxDy) ys[i] = ys[i + 1] - maxDy;
+      for (let i = n - 2; i >= 0; i--) {
+        if (ys[i] > ys[i + 1] + maxDy[i + 1]) ys[i] = ys[i + 1] + maxDy[i + 1];
+        if (ys[i] < ys[i + 1] - maxDy[i + 1]) ys[i] = ys[i + 1] - maxDy[i + 1];
       }
-    }
-
-    const tmp = new Float64Array(n);
-    for (let pass = 0; pass < 10; pass++) {
-      tmp.set(ys);
+    };
+    for (let pass = 0; pass < 6; pass++) plafonner();
+    const liss = new Float64Array(n);
+    for (let pass = 0; pass < 8; pass++) {
+      liss.set(ys);
       for (let i = 1; i < n - 1; i++) {
-        const y0 = tmp[Math.max(0, i - 2)];
-        const y1 = tmp[i - 1];
-        const y2 = tmp[i];
-        const y3 = tmp[i + 1];
-        const y4 = tmp[Math.min(n - 1, i + 2)];
+        const y0 = liss[Math.max(0, i - 2)], y1 = liss[i - 1], y2 = liss[i], y3 = liss[i + 1], y4 = liss[Math.min(n - 1, i + 2)];
         ys[i] = (y0 + 4 * y1 + 6 * y2 + 4 * y3 + y4) / 16;
       }
-      ys[0] = nA.y;
-      ys[n - 1] = nB.y;
     }
+    for (let pass = 0; pass < 3; pass++) plafonner();
   }
 
   for (let i = 0; i < n; i++) {
@@ -297,9 +354,7 @@ function construireTroncon(
     pts[i].courbure = (a.tx * b.tz - a.tz * b.tx) / ds;
   }
 
-  if (estVille) {
-    for (let i = 0; i < n; i++) pts[i].devers = 0;
-  } else {
+  if (!estVille) {
     const brutDev = pts.map((p) => borne(-p.courbure * 2.2, -0.045, 0.045));
     for (let i = 0; i < n; i++) {
       let sum = 0, c = 0;
@@ -307,7 +362,7 @@ function construireTroncon(
         const idx = i + j;
         if (idx >= 0 && idx < n) { sum += brutDev[idx]; c++; }
       }
-      const fondu = Math.min(lisse(0, 48, pts[i].s), lisse(0, 48, total - pts[i].s));
+      const fondu = Math.min(lisse(rpA, rpA + 48, pts[i].s), lisse(rpB, rpB + 48, total - pts[i].s));
       pts[i].devers = (sum / c) * fondu;
     }
   }
@@ -329,16 +384,106 @@ function construireTroncon(
   };
 }
 
+/** Champ de terrassement : rapproche le relief de l'altitude des routes voisines (vallées et remblais larges). */
+const PAS_TERRASSE = 32;
+const DEMI_TERRASSE = 5792; // 181 cellules de part et d'autre
+const N_TERRASSE = Math.round((DEMI_TERRASSE * 2) / PAS_TERRASSE) + 1;
+const PORTEE_TERRASSE = 210;
+
+function creerTerrassement(routes: TronconRoute[], hauteurBrute: (x: number, z: number) => number) {
+  const N = N_TERRASSE;
+  const sommeK = new Float32Array(N * N), sommeKY = new Float32Array(N * N), poids = new Float32Array(N * N);
+  const plafond = new Float32Array(N * N).fill(Infinity);
+  const rayonCell = Math.ceil(PORTEE_TERRASSE / PAS_TERRASSE);
+  for (const r of routes) {
+    const demi = r.largeur / 2;
+    if (r.niveau > 0) {
+      // Sous un ouvrage, le sol ne doit jamais atteindre le tablier
+      for (const p of r.points) {
+        const cx = Math.round((p.x + DEMI_TERRASSE) / PAS_TERRASSE), cz = Math.round((p.z + DEMI_TERRASSE) / PAS_TERRASSE);
+        for (let a = cx - 2; a <= cx + 2; a++) for (let b = cz - 2; b <= cz + 2; b++) {
+          if (a < 0 || b < 0 || a >= N || b >= N) continue;
+          const k = b * N + a;
+          if (p.y - 3.2 < plafond[k]) plafond[k] = p.y - 3.2;
+        }
+      }
+      continue;
+    }
+    const plein = demi + 30;
+    for (let i = 0; i < r.points.length; i += 4) {
+      const p = r.points[i];
+      const cx = Math.round((p.x + DEMI_TERRASSE) / PAS_TERRASSE), cz = Math.round((p.z + DEMI_TERRASSE) / PAS_TERRASSE);
+      for (let b = cz - rayonCell; b <= cz + rayonCell; b++) {
+        if (b < 0 || b >= N) continue;
+        const dz = b * PAS_TERRASSE - DEMI_TERRASSE - p.z;
+        for (let a = cx - rayonCell; a <= cx + rayonCell; a++) {
+          if (a < 0 || a >= N) continue;
+          const dx = a * PAS_TERRASSE - DEMI_TERRASSE - p.x;
+          const d2 = dx * dx + dz * dz;
+          if (d2 >= PORTEE_TERRASSE * PORTEE_TERRASSE) continue;
+          const d = Math.sqrt(d2);
+          let w = 1;
+          if (d > plein) { const u = (d - plein) / (PORTEE_TERRASSE - plein); w = 1 - u * u * (3 - 2 * u); }
+          const kk = (w * w) / ((d + 6) * (d + 6));
+          const k = b * N + a;
+          sommeK[k] += kk;
+          sommeKY[k] += kk * p.y;
+          if (w > poids[k]) poids[k] = w;
+        }
+      }
+    }
+  }
+  const delta = new Float32Array(N * N);
+  for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+    const k = b * N + a;
+    if (poids[k] <= 0 && plafond[k] === Infinity) continue;
+    const h = hauteurBrute(a * PAS_TERRASSE - DEMI_TERRASSE, b * PAS_TERRASSE - DEMI_TERRASSE);
+    let cible = poids[k] > 0 ? h + (sommeKY[k] / sommeK[k] - h) * poids[k] : h;
+    if (cible > plafond[k]) cible = plafond[k];
+    delta[k] = cible - h;
+  }
+  return (x: number, z: number): number => {
+    const fx = (x + DEMI_TERRASSE) / PAS_TERRASSE, fz = (z + DEMI_TERRASSE) / PAS_TERRASSE;
+    const a = Math.floor(fx), b = Math.floor(fz);
+    if (a < 0 || b < 0 || a >= N - 1 || b >= N - 1) return 0;
+    const tx = fx - a, tz = fz - b, k = b * N + a;
+    return melange(melange(delta[k], delta[k + 1], tx), melange(delta[k + N], delta[k + N + 1], tx), tz);
+  };
+}
+
 /**
  * Génère une grande île ouverte cohérente (~121 km², ~100 km de routes, 31 carrefours planaires) :
- * Port-Azur (plateau urbain plat 3×3), Autodrome d'Azur (circuit permanent ~4,6 km),
- * couronne autoroute A1 2×2 voies (~29 km + ligne droite ~3 km), Grand Viaduc, galerie alpine,
- * Col des Cimes (10 lacets), Canyon Ocre, Spéciale Rallye gravier, Piste 4×4/Trail.
+ * Port-Azur (plateau urbain plat 3×3), Autodrome d'Azur (circuit permanent), couronne autoroute A1 2×2 voies
+ * posée sur le littoral, Grand Viaduc, galerie alpine, Col des Cimes en lacets, Canyon Ocre, spéciale gravier,
+ * piste 4×4. Les nœuds sont posés sur le relief, les pentes sont plafonnées et le terrain est terrassé le long des routes.
  */
 export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #${graine}`): DonneesMonde {
   const rng = mulberry32(graine + 101);
   const j = (amp: number) => (rng() - 0.5) * 2 * amp;
-  const { hauteurNaturelle, lireBiome } = creerRelief(graine);
+  const { hauteurNaturelle: hauteurBrute, lireBiome: biomeBrut } = creerRelief(graine);
+
+  /** Relief moyen dans un rayon de ~140 m : altitude d'assise d'un carrefour. */
+  const reliefLisse = (x: number, z: number): number => {
+    let s = hauteurBrute(x, z) * 2, c = 2;
+    for (const r of [70, 140]) for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + r;
+      s += hauteurBrute(x + Math.cos(a) * r, z + Math.sin(a) * r);
+      c++;
+    }
+    return s / c;
+  };
+  /** Glisse un point de l'A1 le long de son rayon jusqu'à la bande littorale basse (10..45 m). */
+  const versLittoral = (x: number, z: number): [number, number] => {
+    const r0 = Math.hypot(x, z) || 1, ux = x / r0, uz = z / r0;
+    let best: [number, number] = [x, z], bestE = Infinity;
+    for (let dr = -500; dr <= 500; dr += 50) {
+      const px = ux * (r0 + dr), pz = uz * (r0 + dr);
+      const h = (hauteurBrute(px, pz) * 2 + hauteurBrute(px + 90, pz) + hauteurBrute(px - 90, pz) + hauteurBrute(px, pz + 90) + hauteurBrute(px, pz - 90)) / 6;
+      const e = (h < 10 ? (10 - h) * 4 : h > 45 ? h - 45 : 0) + Math.abs(dr) * 0.02;
+      if (e < bestE) { bestE = e; best = [px, pz]; }
+    }
+    return best;
+  };
 
   const vx = j(35), vz = j(35);
 
@@ -355,7 +500,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     ["Boulevard Maritime", 0 + vx, 1740 + vz],          // N7
     ["Porte de l'Autodrome", 560 + vx, 1740 + vz],      // N8
 
-    // N9..N11 : Autodrome d'Azur (circuit permanent intégré ~4,6 km)
+    // N9..N11 : Autodrome d'Azur (circuit permanent intégré)
     ["Paddock Autodrome", 1550 + j(25), 2100 + j(25)],  // N9
     ["Virage Est (Autodrome)", 2750 + j(25), 2050 + j(25)], // N10
     ["Épingle Sud (Autodrome)", 2250 + j(25), 2950 + j(25)], // N11
@@ -383,36 +528,35 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     ["Sortie Galerie", 2800 + j(20), -900 + j(20)],     // N29
     ["Clairière de Val-Pin", 2950 + j(40), 150 + j(40)], // N30
   ];
+  // L'A1 longe réellement la côte : ses carrefours exposés (N14..N21) glissent vers la bande littorale basse
+  for (let i = 14; i <= 21; i++) {
+    const [px, pz] = versLittoral(rawNodes[i][1], rawNodes[i][2]);
+    rawNodes[i][1] = px;
+    rawNodes[i][2] = pz;
+  }
 
   const noeuds: NoeudMonde[] = rawNodes.map(([n, x, z], i) => {
-    let y = Math.max(7.0, hauteurNaturelle(x, z));
+    let y = Math.max(7.0, reliefLisse(x, z));
     if (i <= 8) y = ALTITUDE_VILLE;
-    else if (i >= 9 && i <= 11) y = melange(25, y, 0.45);
-    else if (i >= 12 && i <= 21) y = Math.max(10, Math.min(28, y));
     else if (i === 22 || i === 23) y = 24;
-    else if (i === 27) y = borne(y, 380, 465);
     return { id: i, x, z, y, nom: n };
   });
 
-  // Lissage cohérent des portails de la galerie alpine (N28 -> N29)
-  const yGal = noeuds[27].y * 0.58 + noeuds[30].y * 0.42;
-  noeuds[28].y = yGal + 18;
-  noeuds[29].y = yGal - 10;
+  // Galerie alpine (N28 -> N29) : pente moyenne limitée, les deux portails se rapprochent en altitude
+  {
+    const dGal = Math.hypot(noeuds[28].x - noeuds[29].x, noeuds[28].z - noeuds[29].z);
+    const dyMax = dGal * 0.05, dy = noeuds[28].y - noeuds[29].y;
+    if (Math.abs(dy) > dyMax) {
+      const mil = (noeuds[28].y + noeuds[29].y) / 2, s = Math.sign(dy);
+      noeuds[28].y = mil + (s * dyMax) / 2;
+      noeuds[29].y = mil - (s * dyMax) / 2;
+    }
+  }
 
   const N = noeuds;
 
-  const creerLacets = (a: NoeudMonde, b: NoeudMonde, nb: number, ampBase: number): [number, number][] => {
-    const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
-    const ux = dx / len, uz = dz / len, nx = -uz, nz = ux;
-    const pts: [number, number][] = [];
-    for (let i = 1; i <= nb; i++) {
-      const t = i / (nb + 1);
-      const cote = i % 2 === 0 ? 1 : -1;
-      const amp = (ampBase + j(24)) * Math.sin(t * Math.PI);
-      pts.push([a.x + ux * len * t + nx * cote * amp, a.z + uz * len * t + nz * cote * amp]);
-    }
-    return pts;
-  };
+  const creerLacets = (a: NoeudMonde, b: NoeudMonde, nb: number, ampBase: number): [number, number][] =>
+    lacetsEntre(a, b, nb, ampBase, () => j(24));
 
   // 10 lacets pour la grande montée du Col des Cimes (N26 -> N27)
   const lacetsCol = creerLacets(N[26], N[27], 10, 260);
@@ -425,7 +569,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     [1480 + j(25), 820 + j(25)],
     [1920 + j(25), 1320 + j(25)],
     [2320 + j(25), 760 + j(25)],
-    [2680 + j(20), 620 + j(20)],
+    [2520 + j(20), 470 + j(20)],
   ];
 
   // Piste terre 4×4/trail (N30 -> N27) : couloir dégagé à l'ouest de N28/N29
@@ -486,8 +630,8 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     { id: "bretelle-port", nom: "Voie Express du Port", zone: "Échangeur Port", noeudDepart: 6, noeudArrivee: 12, controle: [[-640, 2450]], largeur: 10.6, voies: 2, vmax: 100, surface: "bitume", importance: 1 },
     { id: "bretelle-sud", nom: "Avenue de l'Échangeur Sud", zone: "Échangeur Sud A1", noeudDepart: 7, noeudArrivee: 13, controle: [[220, 2600]], largeur: 10.6, voies: 2, vmax: 100, surface: "bitume", importance: 1 },
     { id: "acces-autodrome", nom: "Avenue de l'Autodrome", zone: "Accès Autodrome", noeudDepart: 8, noeudArrivee: 9, controle: [[1050, 1920]], largeur: 10.2, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
-    { id: "autodrome-sud", nom: "Route du Sud (Circuit)", zone: "Sud Autodrome", noeudDepart: 11, noeudArrivee: 13, controle: [[1350, 3260]], largeur: 9.2, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
-    { id: "autodrome-plage", nom: "Route de la Plage", zone: "Plage Sud-Est", noeudDepart: 11, noeudArrivee: 14, controle: [[2820, 3220]], largeur: 9.2, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
+    { id: "autodrome-sud", nom: "Route du Sud (Circuit)", zone: "Sud Autodrome", noeudDepart: 11, noeudArrivee: 13, controle: [[2050, 3250], [1150, 3050]], largeur: 9.2, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
+    { id: "autodrome-plage", nom: "Route de la Plage", zone: "Plage Sud-Est", noeudDepart: 11, noeudArrivee: 14, controle: [[2500, 3250], [3000, 3150]], largeur: 9.2, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
     { id: "autodrome-dunes", nom: "Route des Dunes", zone: "Cap des Dunes", noeudDepart: 10, noeudArrivee: 15, controle: [[3480, 1720]], largeur: 9.2, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
     { id: "valpin-autodrome", nom: "Nationale des Pins", zone: "Forêt des Pins", noeudDepart: 30, noeudArrivee: 10, controle: [[2880, 1120]], largeur: 9.4, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
 
@@ -498,13 +642,13 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     { id: "route-canyon-est", nom: "Route du Canyon", zone: "Canyon Ocre", noeudDepart: 24, noeudArrivee: 25, controle: [[-2280 + j(25), -150 + j(25)]], largeur: 8.8, voies: 2, vmax: 90, surface: "bitume", importance: 2 },
     { id: "canyon-ouest", nom: "Gorges de Roc-Rouge", zone: "Canyon Ocre", noeudDepart: 25, noeudArrivee: 20, controle: [[-3400, -1020 + j(25)]], largeur: 8.4, voies: 2, vmax: 85, surface: "bitume", importance: 3 },
     { id: "canyon-nord", nom: "Route du Plateau Ocre", zone: "Canyon Ocre", noeudDepart: 25, noeudArrivee: 19, controle: [[-2620 + j(25), -2480 + j(25)]], largeur: 8.8, voies: 2, vmax: 90, surface: "bitume", importance: 2 },
-    { id: "coteaux-no", nom: "Route des Coteaux", zone: "Coteaux Nord-Ouest", noeudDepart: 0, noeudArrivee: 25, controle: [[-1550 + j(25), -350 + j(25)]], largeur: 8.4, voies: 2, vmax: 90, surface: "bitume", importance: 3 },
+    { id: "coteaux-no", nom: "Route des Coteaux", zone: "Coteaux Nord-Ouest", noeudDepart: 0, noeudArrivee: 25, controle: [[-1500 + j(25), -550 + j(25)]], largeur: 8.4, voies: 2, vmax: 90, surface: "bitume", importance: 3 },
     { id: "liaison-canyon-col", nom: "Route des Crêtes Ouest", zone: "Canyon Ocre", noeudDepart: 25, noeudArrivee: 26, controle: [[-1520 + j(30), -1680 + j(25)]], largeur: 9.2, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
     { id: "vallee-no-a1", nom: "Route du Belvédère Ouest", zone: "Massif Nord-Ouest", noeudDepart: 26, noeudArrivee: 19, controle: [[-1380 + j(30), -2650 + j(25)]], largeur: 8.8, voies: 2, vmax: 90, surface: "bitume", importance: 3 },
 
     // ===== 6. NORD, GRAND COL ALPIN (10 LACETS) & GALERIE =====
     { id: "vallee-nord", nom: "Nationale du Nord", zone: "Vallée du Nord", noeudDepart: 1, noeudArrivee: 26, controle: [[-180 + j(25), -520]], largeur: 9.6, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
-    { id: "vallee-verte", nom: "Route de la Vallée Verte", zone: "Vallée Verte", noeudDepart: 2, noeudArrivee: 26, controle: [[400 + j(25), -450]], largeur: 8.8, voies: 2, vmax: 90, surface: "bitume", importance: 3 },
+    { id: "vallee-verte", nom: "Route de la Vallée Verte", zone: "Vallée Verte", noeudDepart: 2, noeudArrivee: 26, controle: [[400 + j(25), -450], [250, -1500]], largeur: 8.8, voies: 2, vmax: 90, surface: "bitume", importance: 3 },
     { id: "acces-belvedere", nom: "Route du Belvédère", zone: "Vallée du Nord", noeudDepart: 26, noeudArrivee: 18, controle: [[160 + j(25), -2780]], largeur: 9.2, voies: 2, vmax: 100, surface: "bitume", importance: 2 },
     { id: "col-alpin", nom: "Col des Cimes (10 Lacets)", zone: "Col des Cimes", noeudDepart: 26, noeudArrivee: 27, controle: lacetsCol, largeur: 8.4, voies: 2, vmax: 80, surface: "bitume", importance: 2 },
     { id: "crete-nord", nom: "Route des Sommets Nord", zone: "Massif Alpin", noeudDepart: 27, noeudArrivee: 18, controle: [[1380 + j(25), -3120 + j(25)]], largeur: 8.6, voies: 2, vmax: 85, surface: "bitume", importance: 3 },
@@ -521,41 +665,219 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     { id: "piste-terre", nom: "Piste des Crêtes 4×4", zone: "Piste Tout-Terrain (Terre)", noeudDepart: 30, noeudArrivee: 27, controle: lacetsTerre, largeur: 6.0, voies: 1, vmax: 65, surface: "terre", importance: 5 },
   ];
 
-  const routes = specs.map((sp) => construireTroncon(sp, N[sp.noeudDepart], N[sp.noeudArrivee], hauteurNaturelle));
-  const longueurTotale = routes.reduce((acc, r) => acc + r.points[r.points.length - 1].s, 0);
 
-  // Grille spatiale locale O(1) pour placer les bâtiments proprement sans jamais empiéter sur une route
-  const cellDist = 60;
-  const grilleDist = new Map<string, { x: number; z: number; demi: number }[]>();
-  for (const r of routes) {
-    const demi = r.largeur / 2;
-    for (let i = 0; i < r.points.length; i += 2) {
-      const p = r.points[i];
-      const k = `${Math.floor(p.x / cellDist)},${Math.floor(p.z / cellDist)}`;
-      const l = grilleDist.get(k);
-      if (l) l.push({ x: p.x, z: p.z, demi });
-      else grilleDist.set(k, [{ x: p.x, z: p.z, demi }]);
+  const specPar = new Map(specs.map((s) => [s.id, s]));
+  const pointApres = (sp: SpecRoute, nid: number): [number, number] => {
+    // Premier point du tracé en quittant le nœud nid
+    if (sp.noeudDepart === nid) return sp.controle[0] ?? [N[sp.noeudArrivee].x, N[sp.noeudArrivee].z];
+    return sp.controle[sp.controle.length - 1] ?? [N[sp.noeudDepart].x, N[sp.noeudDepart].z];
+  };
+
+  // A1 littorale : points de passage tous les ~650 m, chacun ramené sur la bande côtière basse
+  for (const idA of ["a1-est-sud", "a1-est", "a1-glaciers", "a1-nord-est", "a1-nord-ouest", "a1-canyon", "a1-phare"]) {
+    const sp = specPar.get(idA)!;
+    let poly: [number, number][] = [[N[sp.noeudDepart].x, N[sp.noeudDepart].z], ...sp.controle, [N[sp.noeudArrivee].x, N[sp.noeudArrivee].z]];
+    for (let pass = 0; pass < 3; pass++) {
+      const out: [number, number][] = [poly[0]];
+      for (let i = 1; i < poly.length; i++) {
+        const a = poly[i - 1], b = poly[i];
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 650) out.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+        out.push(b);
+      }
+      poly = out;
+    }
+    sp.controle = poly.slice(1, -1).map(([x, z]) => versLittoral(x, z));
+  }
+  // Tronçons rectilignes d'un axe continu : deux points d'appui pour garder la ligne droite entre deux raccords courbes
+  for (const idA of ["a1-droite", "a1-viaduc-o", "a1-viaduc-e"]) {
+    const sp = specPar.get(idA)!, a = N[sp.noeudDepart], b = N[sp.noeudArrivee];
+    sp.controle = [[melange(a.x, b.x, 0.2), melange(a.z, b.z, 0.2)], [melange(a.x, b.x, 0.8), melange(a.z, b.z, 0.8)]];
+  }
+  // Tracés trop courts pour leur dénivelé : lacets réguliers jusqu'à tenir la pente maximale du type de voie
+  for (const sp of specs) {
+    if ((sp.niveau ?? 0) !== 0 || sp.id.startsWith("ville-") || sp.id.startsWith("circuit-") || sp.voies >= 4) continue;
+    const a = N[sp.noeudDepart], b = N[sp.noeudArrivee];
+    const besoin = Math.abs(b.y - a.y) / (penteMaxRoute(sp) * 0.86) + 110;
+    if (longueurPlan(tracerPlan(sp, a, b)) >= besoin) continue;
+    const corde = Math.hypot(b.x - a.x, b.z - a.z);
+    const nbL = borne(Math.round(corde / 190), 3, 12);
+    let lo = 10, hi = 520;
+    for (let it = 0; it < 14; it++) {
+      const mid = (lo + hi) / 2;
+      sp.controle = lacetsEntre(a, b, nbL, mid);
+      if (longueurPlan(tracerPlan(sp, a, b)) < besoin) lo = mid; else hi = mid;
+    }
+    sp.controle = lacetsEntre(a, b, nbL, hi);
+  }
+
+  // Écart angulaire minimal entre bras voisins d'un même carrefour : les approches trop serrées sont déviées
+  // sur leurs ~95 derniers mètres par un point de passage (« porte ») placé sur un cap corrigé.
+  for (const nd of N) {
+    const bras = specs.filter((sp) => sp.noeudDepart === nd.id || sp.noeudArrivee === nd.id).map((sp) => {
+      const p = pointApres(sp, nd.id);
+      const cap = Math.atan2(p[0] - nd.x, p[1] - nd.z);
+      return { sp, cap, cap0: cap, fixe: sp.voies >= 4 || sp.id.startsWith("ville-") || sp.id.startsWith("circuit-") || (sp.niveau ?? 0) !== 0 };
+    });
+    if (bras.length < 3 || nd.id === 4) continue;
+    const ecartMin = (bras.length >= 4 || bras.some((b) => b.sp.voies >= 4) || nd.id <= 8 ? 41 : 34) * Math.PI / 180;
+    const norm = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    for (let it = 0; it < 80; it++) {
+      bras.sort((a, b) => a.cap - b.cap);
+      let bouge = false;
+      for (let a = 0; a < bras.length; a++) {
+        const u = bras[a], v = bras[(a + 1) % bras.length];
+        const ecart = (v.cap - u.cap + 2 * Math.PI) % (2 * Math.PI);
+        if (ecart >= ecartMin || (u.fixe && v.fixe)) continue;
+        const manque = (ecartMin - ecart) * 0.52;
+        if (u.fixe) v.cap = norm(v.cap + manque * 2);
+        else if (v.fixe) u.cap = norm(u.cap - manque * 2);
+        else { u.cap = norm(u.cap - manque); v.cap = norm(v.cap + manque); }
+        bouge = true;
+      }
+      if (!bouge) break;
+    }
+    for (const b of bras) {
+      if (Math.abs(norm(b.cap - b.cap0)) < 0.01) continue;
+      const porte: [number, number] = [nd.x + Math.sin(b.cap) * 95, nd.z + Math.cos(b.cap) * 95];
+      // Le point de contrôle voisin, s'il est plus près que la porte, serait rebroussé : on le retire
+      const voisin = pointApres(b.sp, nd.id);
+      const proche = b.sp.controle.length > 0 && Math.hypot(voisin[0] - nd.x, voisin[1] - nd.z) < 190;
+      if (b.sp.noeudDepart === nd.id) { if (proche) b.sp.controle.shift(); b.sp.controle.unshift(porte); }
+      else { if (proche) b.sp.controle.pop(); b.sp.controle.push(porte); }
     }
   }
+
+  // Tangente commune le long des axes continus (couronne A1 et circuit) : plus de cassure de cap aux carrefours
+  for (const axe of [
+    ["a1-port", "a1-droite", "a1-est-sud", "a1-est", "a1-glaciers", "a1-nord-est", "a1-nord-ouest", "a1-canyon", "a1-phare", "a1-viaduc-o", "grand-viaduc", "a1-viaduc-e"],
+    ["circuit-stands", "circuit-esses", "circuit-chicane"],
+  ]) {
+    for (let i = 0; i < axe.length; i++) {
+      const a = specPar.get(axe[i])!, b = specPar.get(axe[(i + 1) % axe.length])!;
+      const nid = a.noeudArrivee;
+      a.apres = pointApres(b, nid);
+      b.avant = pointApres(a, nid);
+    }
+  }
+
+  // Portail de la galerie (N28) : le Balcon des Cimes et la galerie partagent leur tangente
+  {
+    const a = specPar.get("col-est-haut")!, b = specPar.get("galerie-alps")!;
+    a.apres = pointApres(b, 28);
+    b.avant = pointApres(a, 28);
+  }
+
+  // Plateaux de carrefour et giratoires
+  for (const nd of N) {
+    const bras = specs.filter((sp) => sp.noeudDepart === nd.id || sp.noeudArrivee === nd.id).map((sp) => {
+      const p = pointApres(sp, nd.id);
+      return { sp, cap: Math.atan2(p[0] - nd.x, p[1] - nd.z) };
+    });
+    const demiMax = Math.max(...bras.map((b) => b.sp.largeur)) / 2;
+    // Deux bras à angle fermé se recouvrent plus loin : le plateau s'étend d'autant
+    let recouvrement = 0;
+    for (let a = 0; a < bras.length; a++) for (let b = a + 1; b < bras.length; b++) {
+      let ang = Math.abs(bras[a].cap - bras[b].cap);
+      if (ang > Math.PI) ang = 2 * Math.PI - ang;
+      const demiP = Math.max(bras[a].sp.largeur, bras[b].sp.largeur) / 2;
+      recouvrement = Math.max(recouvrement, demiP / Math.max(0.2, Math.sin(ang / 2)));
+    }
+    const surA1 = bras.some((b) => b.sp.voies >= 4);
+    const lateral = bras.some((b) => b.sp.voies < 4 && (b.sp.niveau ?? 0) === 0);
+    const enVille = nd.id <= 8;
+    const exclu = nd.id === 4 || (nd.id >= 9 && nd.id <= 11) || bras.some((b) => (b.sp.niveau ?? 0) !== 0);
+    const estGiratoire = !exclu && (bras.length >= 4 || (surA1 && lateral) || (enVille && bras.length >= 3));
+    if (estGiratoire) {
+      const rIlot = surA1 ? 11 : 7;
+      const rExt = rIlot + Math.max(7.5, demiMax * 1.2);
+      nd.giratoire = { rIlot, rExt };
+      nd.rayon = Math.min(rExt + 16, Math.max(rExt + 7, recouvrement + 3));
+    } else {
+      nd.rayon = Math.min(30, Math.max(Math.hypot(demiMax + 5, demiMax) + 2.5, recouvrement + 3));
+    }
+  }
+
+  const routes = specs.map((sp) => construireTroncon(sp, N[sp.noeudDepart], N[sp.noeudArrivee], hauteurBrute));
+  const longueurTotale = routes.reduce((acc, r) => acc + r.points[r.points.length - 1].s, 0);
+  const routePar = new Map(routes.map((r) => [r.id, r]));
+
+  // Relief terrassé le long des routes : c'est lui que voient la physique, le rendu, les biomes et le décor
+  const terrassement = creerTerrassement(routes, hauteurBrute);
+  const hauteurNaturelle = (x: number, z: number): number => hauteurBrute(x, z) + terrassement(x, z);
+  const lireBiome = (x: number, z: number, y = hauteurNaturelle(x, z)): Biome => biomeBrut(x, z, y);
+
+  // Aires de service : surlargeur revêtue d'un seul côté de la chaussée, avec biseaux d'entrée et de sortie
+  const occupe = new Map<string, Uint8Array>();
+  const reserverAire = (routeId: string, frac: number, cote: 1 | -1, profondeur: number, plat: number, biseau: number, stabilise = false) => {
+    const r = routePar.get(routeId) ?? routes[0];
+    const pts = r.points, n = pts.length, total = pts[n - 1].s, pasR = total / (n - 1);
+    const occ = occupe.get(r.id) ?? new Uint8Array(n);
+    occupe.set(r.id, occ);
+    const demiLong = Math.ceil((plat / 2 + biseau) / pasR);
+    const i0 = borne(Math.floor(n * frac), demiLong + 2, n - demiLong - 3);
+    const fen = Math.round(70 / pasR);
+    const rA = (N[r.noeudDepart ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 75, rB = (N[r.noeudArrivee ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 75;
+    let best = i0, bestScore = Infinity;
+    for (let i = i0 - fen; i <= i0 + fen; i++) {
+      if (i - demiLong < 1 || i + demiLong > n - 2) continue;
+      if (pts[i - demiLong].s < rA || total - pts[i + demiLong].s < rB) continue;
+      let libre = true, courb = 0;
+      for (let k = i - demiLong; k <= i + demiLong; k++) { if (occ[k]) libre = false; courb = Math.max(courb, Math.abs(pts[k].courbure)); }
+      if (!libre) continue;
+      const pente = Math.abs(pts[i + demiLong].y - pts[i - demiLong].y) / (pts[i + demiLong].s - pts[i - demiLong].s);
+      const score = pente * 60 + courb * 900 + Math.abs(i - i0) * 0.01;
+      if (score < bestScore) { bestScore = score; best = i; }
+    }
+    const tab = (cote > 0 ? r.surLargeurD : r.surLargeurG) as Float32Array | undefined ?? new Float32Array(n);
+    if (cote > 0) r.surLargeurD = tab; else r.surLargeurG = tab;
+    const stab = (r.surLargeurStabilisee as Uint8Array | undefined) ?? new Uint8Array(n);
+    r.surLargeurStabilisee = stab;
+    const sC = pts[best].s;
+    for (let k = Math.max(0, best - demiLong - 1); k <= Math.min(n - 1, best + demiLong + 1); k++) {
+      const e = profondeur * (1 - lisse(plat / 2, plat / 2 + biseau, Math.abs(pts[k].s - sC)));
+      if (e > tab[k]) tab[k] = e;
+      if (e > 0) { occ[k] = 1; stab[k] = stabilise ? 1 : 0; }
+    }
+    for (let k = Math.max(0, best - demiLong - 4); k <= Math.min(n - 1, best + demiLong + 4); k++) occ[k] = 1;
+    return { r, p: pts[best] };
+  };
+
+  // Grille spatiale locale O(1) pour placer les bâtiments proprement sans jamais empiéter sur une route ou une aire
+  const cellDist = 60;
+  const grilleDist = new Map<number, { x: number; z: number; demi: number }[]>();
+  const cleDist = (cx: number, cz: number) => (cx + 1024) * 4096 + (cz + 1024);
+  const indexerDistances = () => {
+    grilleDist.clear();
+    for (const r of routes) {
+      for (let i = 0; i < r.points.length; i += 2) {
+        const p = r.points[i];
+        const demi = r.largeur / 2 + Math.max(r.surLargeurD?.[i] ?? 0, r.surLargeurG?.[i] ?? 0);
+        const k = cleDist(Math.floor(p.x / cellDist), Math.floor(p.z / cellDist));
+        const l = grilleDist.get(k);
+        if (l) l.push({ x: p.x, z: p.z, demi });
+        else grilleDist.set(k, [{ x: p.x, z: p.z, demi }]);
+      }
+    }
+  };
   const distRouteMin = (x: number, z: number): number => {
     const cx = Math.floor(x / cellDist), cz = Math.floor(z / cellDist);
     let best = Infinity;
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-      const l = grilleDist.get(`${cx + dx},${cz + dz}`);
+      const l = grilleDist.get(cleDist(cx + dx, cz + dz));
       if (!l) continue;
       for (const p of l) {
-        const d = Math.hypot(x - p.x, z - p.z) - p.demi;
+        const ex = x - p.x, ez = z - p.z;
+        const d = Math.sqrt(ex * ex + ez * ez) - p.demi;
         if (d < best) best = d;
       }
     }
     return best;
   };
 
-  // 10 stations-service stratégiquement réparties partout sur l'île
+  // 10 stations-service : voie de ravitaillement posée sur une bretelle bitumée longeant la chaussée
   const placerStation = (idS: string, nomS: string, routeId: string, frac: number, prix: number, cote: 1 | -1 = 1): Station => {
-    const r = routes.find((rt) => rt.id === routeId) ?? routes[0];
-    const p = r.points[Math.floor(r.points.length * frac)];
-    const dec = r.largeur / 2 + 6.4;
+    const { r, p } = reserverAire(routeId, frac, cote, 12.5, 22, 18);
+    const dec = r.largeur / 2 + 7.5;
     return {
       id: idS, nom: nomS,
       x: p.x - p.tz * dec * cote,
@@ -579,37 +901,35 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerStation("st-foret", "Relais de Val-Pin", "valpin-autodrome", 0.35, 1.91, -1),
   ];
 
-  // 5 garages / ateliers de préparation
+  // 5 garages AD : baie d'accueil sur la bretelle, atelier toujours du côté opposé à la chaussée
   const placerGarage = (idG: string, nomG: string, routeId: string, frac: number, specialite: string, cote: 1 | -1 = -1): Garage => {
-    const r = routes.find((rt) => rt.id === routeId) ?? routes[0];
-    const p = r.points[Math.floor(r.points.length * frac)];
-    const dec = r.largeur / 2 + 6.8;
+    const { r, p } = reserverAire(routeId, frac, cote, 11.4, 20, 18);
+    const dec = r.largeur / 2 + 8.0;
     return {
       id: idG, nom: nomG, specialite,
       x: p.x - p.tz * dec * cote,
       z: p.z + p.tx * dec * cote,
-      cap: Math.atan2(p.tx, -p.tz),
+      cap: Math.atan2(p.tx, -p.tz) + (cote > 0 ? 0 : Math.PI),
     };
   };
 
   const garages: Garage[] = [
-    placerGarage("gar-ville", "Atelier Port-Azur", "ville-s1", 0.48, "Ville & Sport", -1),
-    placerGarage("gar-auto", "Box Prépa Autodrome", "circuit-stands", 0.25, "Circuit & Chrono", 1),
-    placerGarage("gar-port", "Garage du Port & A1", "bretelle-sud", 0.48, "Vitesse & Turbo", -1),
-    placerGarage("gar-canyon", "Atelier Roc-Rouge", "route-canyon-est", 0.55, "Raid & 4×4", 1),
-    placerGarage("gar-cimes", "Atelier des Cimes", "vallee-nord", 0.65, "Col & Rallye", -1),
+    placerGarage("gar-ville", "Garage AD Port-Azur", "ville-s1", 0.48, "Ville & Sport", -1),
+    placerGarage("gar-auto", "Garage AD Autodrome", "circuit-stands", 0.25, "Circuit & Chrono", 1),
+    placerGarage("gar-port", "Garage AD du Port", "bretelle-sud", 0.48, "Vitesse & Turbo", -1),
+    placerGarage("gar-canyon", "Garage AD Roc-Rouge", "route-canyon-est", 0.55, "Raid & 4×4", 1),
+    placerGarage("gar-cimes", "Garage AD des Cimes", "vallee-nord", 0.65, "Col & Rallye", -1),
   ];
 
-  // 12 points relais colis bien répartis
+  // 12 points relais colis, chacun sur une petite aire stabilisée
   const placerRelais = (idR: string, nomR: string, routeId: string, frac: number, difficulte: number, cote: 1 | -1 = 1): PointRelais => {
-    const r = routes.find((rt) => rt.id === routeId) ?? routes[0];
-    const p = r.points[Math.floor(r.points.length * frac)];
+    const { r, p } = reserverAire(routeId, frac, cote, 5.6, 12, 9, true);
     const dec = r.largeur / 2 + 3.4;
     return {
       id: idR, nom: nomR, zone: r.zone,
       x: p.x - p.tz * dec * cote,
       z: p.z + p.tx * dec * cote,
-      cap: Math.atan2(p.tx, -p.tz),
+      cap: Math.atan2(p.tx, -p.tz) + (cote > 0 ? 0 : Math.PI),
       difficulte,
     };
   };
@@ -628,59 +948,137 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerRelais("rel-col", "Refuge du Col", "col-alpin", 0.80, 1.45, -1),
     placerRelais("rel-glaciers", "Base des Glaciers", "a1-glaciers", 0.72, 1.4, 1),
   ];
+  indexerDistances();
 
-  // Bâtiments urbains ALIGNÉS strictement en front de rue + zones thématiques cohérentes
+  // ===== Bâtiments =====
   const batiments: BatimentMonde[] = [];
+  const arbres: { x: number; z: number; e: number }[] = [];
   const murMaison = [0xe9dcc2, 0xdccbb0, 0xd2d7da, 0xe8d5b8, 0xdfc4a8];
-  const murImm = [0xdde1e6, 0xcfd5dc, 0xe4ddd1, 0xc8cfd8, 0xdad0c5];
+  const murImm = [0xdde1e6, 0xcfd5dc, 0xe4ddd1, 0xc8cfd8, 0xdad0c5, 0xe6d3bd, 0xd8c7b4, 0xc9d3cf];
   const toitPalette = [0xb5533c, 0x9c4a38, 0x566474, 0x7a4e3b];
+  const choisir = (l: number[]) => l[Math.floor(rng() * l.length)];
 
+  const libreService = (x: number, z: number, demi: number) => {
+    if (stations.some((s) => Math.hypot(x - s.x, z - s.z) < demi + 17)) return false;
+    if (garages.some((g) => Math.hypot(x - g.x, z - g.z) < demi + 20)) return false;
+    if (relais.some((r) => Math.hypot(x - r.x, z - r.z) < demi + 13)) return false;
+    return true;
+  };
+  const libreCarrefour = (x: number, z: number, demi: number) =>
+    N.every((nd) => Math.hypot(x - nd.x, z - nd.z) > (nd.rayon ?? RAYON_PLATEAU_DEFAUT) + demi + 3);
   const libreBatiment = (x: number, z: number, demi: number, margeRoute = 7.5) => {
     if (distRouteMin(x, z) < demi + margeRoute) return false;
-    if (stations.some((s) => Math.hypot(x - s.x, z - s.z) < demi + 16)) return false;
-    if (garages.some((g) => Math.hypot(x - g.x, z - g.z) < demi + 18)) return false;
-    if (relais.some((r) => Math.hypot(x - r.x, z - r.z) < demi + 13)) return false;
+    if (!libreService(x, z, demi) || !libreCarrefour(x, z, demi)) return false;
     if (batiments.some((b) => Math.hypot(x - b.x, z - b.z) < demi + Math.hypot(b.largeur, b.profondeur) / 2 + 4.5)) return false;
     if (hauteurNaturelle(x, z) < 3.0) return false;
     return true;
   };
 
-  // Port-Azur : les 4 grands îlots intérieurs bordés d'immeubles et maisons strictement alignés
-  const ilots: [number, number][] = [
-    [(N[0].x + N[4].x) / 2, (N[0].z + N[4].z) / 2],
-    [(N[1].x + N[5].x) / 2, (N[1].z + N[5].z) / 2],
-    [(N[3].x + N[7].x) / 2, (N[3].z + N[7].z) / 2],
-    [(N[4].x + N[8].x) / 2, (N[4].z + N[8].z) / 2],
+  // ----- Port-Azur : fronts de rue continus, cœurs d'îlot bâtis, placettes arborées et repères -----
+  const RECUL_FACADE = 10.2; // axe de rue -> façade : demi-chaussée + trottoir 2,6 m + marge
+  /** Emprise rectangulaire libre : ni chaussée, ni trottoir, ni aire, ni plateau de carrefour. */
+  const emprisePossible = (x: number, z: number, l: number, p: number) => {
+    const hl = l / 2, hp = p / 2;
+    // Loin de toute rue (cœur d'îlot) : inutile d'examiner le contour
+    if (distRouteMin(x, z) > Math.hypot(hl, hp) + 12 && libreCarrefour(x, z, Math.hypot(hl, hp))) return libreService(x, z, Math.hypot(hl, hp));
+    for (const [ox, oz] of [[-hl, -hp], [hl, -hp], [-hl, hp], [hl, hp], [0, -hp], [0, hp], [-hl, 0], [hl, 0]]) {
+      if (distRouteMin(x + ox, z + oz) < 3.7) return false;
+      for (let ni = 0; ni <= 8; ni++) { const nd = N[ni]; if (Math.hypot(x + ox - nd.x, z + oz - nd.z) < (nd.rayon ?? RAYON_PLATEAU_DEFAUT) + 2.5) return false; }
+    }
+    return libreService(x, z, Math.hypot(hl, hp));
+  };
+  const batir = (x: number, z: number, l: number, p: number, ilot: number, immeuble: boolean, dCentre: number) => {
+    if (!emprisePossible(x, z, l, p)) return false;
+    batiments.push({
+      x, z, cap: 0, largeur: l, profondeur: p, ilot,
+      hauteur: immeuble ? 9.5 + rng() * 9 + Math.max(0, (520 - dCentre) / 520) * 12 : 5.6 + rng() * 3.2,
+      mur: immeuble ? choisir(murImm) : choisir(murMaison),
+      toit: immeuble ? 0x475261 : choisir(toitPalette),
+      style: immeuble ? "immeuble" : "maison",
+    });
+    return true;
+  };
+  const xsV = [N[0].x, N[1].x, N[2].x], zsV = [N[0].z, N[3].z, N[6].z];
+  const reperes: { style: BatimentMonde["style"]; l: number; p: number; h: number; mur: number; toit: number }[] = [
+    { style: "immeuble", l: 38, p: 22, h: 16, mur: 0xefe6d2, toit: 0x8a3b2e }, // mairie
+    { style: "maison", l: 16, p: 34, h: 11, mur: 0xe6dcc6, toit: 0x6a4a3a },    // nef de l'église
+    { style: "hangar", l: 40, p: 26, h: 8, mur: 0xcdbfa6, toit: 0x7a4e3b },     // halle du marché
+    { style: "immeuble", l: 30, p: 30, h: 22, mur: 0xd5dde4, toit: 0x3f4a58 },  // tour de bureaux
   ];
-  for (const [ix, iz] of ilots) {
-    // Couronne alignée (pas de 58 m) autour de chaque îlot carré (~460 × 440 m utilisables)
-    for (let dx = -200; dx <= 200; dx += 58) {
-      for (let dz = -190; dz <= 190; dz += 58) {
-        const estBord = Math.abs(dx) >= 170 || Math.abs(dz) >= 160;
-        const x = ix + dx, z = iz + dz;
-        const dCentre = Math.hypot(x - N[4].x, z - N[4].z);
-        const estImm = dCentre < 420 && (estBord || rng() < 0.72);
-        if (!estBord && rng() < 0.25) continue; // cours & places intérieures aérées
-        const l = estImm ? 24 + rng() * 10 : 14 + rng() * 6;
-        const p = estImm ? 18 + rng() * 8 : 13 + rng() * 5;
-        const cap = Math.abs(dx) >= 170 && Math.abs(dz) < 160 ? Math.PI / 2 : 0;
-        const demi = Math.hypot(l, p) / 2;
-        if (!libreBatiment(x, z, demi, 9.5)) continue;
-        batiments.push({
-          x, z, cap,
-          largeur: l, profondeur: p,
-          hauteur: estImm ? 13 + rng() * 18 : 5.2 + rng() * 3.8,
-          mur: estImm ? murImm[Math.floor(rng() * murImm.length)] : murMaison[Math.floor(rng() * murMaison.length)],
-          toit: estImm ? 0x475261 : toitPalette[Math.floor(rng() * toitPalette.length)],
-          style: estImm ? "immeuble" : "maison",
-        });
+  for (let bi = 0; bi < 2; bi++) for (let bj = 0; bj < 2; bj++) {
+    const ilot = bi * 2 + bj;
+    const x0 = xsV[bi] + RECUL_FACADE, x1 = xsV[bi + 1] - RECUL_FACADE;
+    const z0 = zsV[bj] + RECUL_FACADE, z1 = zsV[bj + 1] - RECUL_FACADE;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const dC = (x: number, z: number) => Math.hypot(x - N[4].x, z - N[4].z);
+    // Fronts nord et sud (immeubles mitoyens le long des rues est-ouest)
+    for (const [zF, sens] of [[z0, 1], [z1, -1]] as const) {
+      let x = x0;
+      while (x < x1 - 14) {
+        const l = Math.min(x1 - x, 17 + rng() * 13), p = 14 + rng() * 6;
+        if (rng() < 0.1) { x += 9; continue; } // passage vers le cœur d'îlot
+        batir(x + l / 2, zF + (sens * p) / 2, l, p, ilot, dC(x, zF) < 640 || rng() < 0.4, dC(x + l / 2, zF));
+        x += l;
       }
     }
+    // Fronts ouest et est, entre les deux fronts précédents
+    for (const [xF, sens] of [[x0, 1], [x1, -1]] as const) {
+      let z = z0 + 21.5;
+      while (z < z1 - 21.5 - 14) {
+        const l = Math.min(z1 - 21.5 - z, 17 + rng() * 13), p = 14 + rng() * 6;
+        if (rng() < 0.1) { z += 9; continue; }
+        batir(xF + (sens * p) / 2, z + l / 2, p, l, ilot, dC(xF, z) < 640 || rng() < 0.4, dC(xF, z + l / 2));
+        z += l;
+      }
+    }
+    // Cœur d'îlot : immeubles et maisons de ville en quinconce, placette centrale arborée avec son repère
+    for (let gx = x0 + 52; gx < x1 - 40; gx += 47) for (let gz = z0 + 50; gz < z1 - 40; gz += 45) {
+      const dPl = Math.hypot(gx - cx, gz - cz);
+      if (dPl < 78) continue;
+      if (rng() < 0.22) { arbres.push({ x: gx + j(6), z: gz + j(6), e: 0.9 + rng() * 0.5 }); continue; }
+      const l = 20 + rng() * 10, p = 15 + rng() * 8;
+      batir(gx + j(3), gz + j(3), l, p, ilot, dC(gx, gz) < 430 && rng() < 0.75, dC(gx, gz) + 160);
+    }
+    const rep = reperes[ilot];
+    batiments.push({ x: cx, z: cz, cap: 0, largeur: rep.l, profondeur: rep.p, hauteur: rep.h, mur: rep.mur, toit: rep.toit, style: rep.style, ilot });
+    if (ilot === 1) batiments.push({ x: cx + 14, z: cz - 22, cap: 0, largeur: 8, profondeur: 8, hauteur: 21, mur: 0xebe0ca, toit: 0x4b5868, style: "clocher" });
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
+      arbres.push({ x: cx + Math.cos(a) * 58, z: cz + Math.sin(a) * 58, e: 1.0 + rng() * 0.4 });
+    }
   }
-
-  // Clocher emblématique sur la Place de la Mairie
-  if (libreBatiment(N[1].x + 38, N[1].z - 38, 6, 8)) {
-    batiments.push({ x: N[1].x + 38, z: N[1].z - 38, cap: 0, largeur: 9, profondeur: 9, hauteur: 22, mur: 0xebe0ca, toit: 0x4b5868, style: "clocher" });
+  // Maisons de faubourg sur le pourtour extérieur de la grille
+  {
+    const ext = RECUL_FACADE + 3;
+    const rangee = (horizontal: boolean, fixe: number, de: number, a: number, sens: number) => {
+      let t = de + 30;
+      while (t < a - 44) {
+        const l = 11 + rng() * 6, p = 9.5 + rng() * 3;
+        const x = horizontal ? t + l / 2 : fixe + (sens * p) / 2, z = horizontal ? fixe + (sens * p) / 2 : t + l / 2;
+        if (hauteurNaturelle(x, z) > 3) batir(x, z, horizontal ? l : p, horizontal ? p : l, 4, false, 9999);
+        t += l + 5 + rng() * 7;
+      }
+    };
+    rangee(true, zsV[0] - ext, xsV[0], xsV[2], -1);
+    rangee(true, zsV[2] + ext, xsV[0], xsV[2], 1);
+    rangee(false, xsV[0] - ext, zsV[0], zsV[2], -1);
+    rangee(false, xsV[2] + ext, zsV[0], zsV[2], 1);
+  }
+  // Arbres d'alignement sur les trottoirs (entre deux lampadaires), hors carrefours et bretelles
+  for (const r of routes) {
+    if (!r.id.startsWith("ville-")) continue;
+    const demi = r.largeur / 2, total = r.points[r.points.length - 1].s;
+    const rA = (N[r.noeudDepart ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 6, rB = (N[r.noeudArrivee ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 6;
+    for (let i = 4; i < r.points.length - 4; i += 3) {
+      if (i % 9 === 0) continue;
+      const p = r.points[i];
+      if (p.s < rA || total - p.s < rB) continue;
+      for (const c of [-1, 1]) {
+        const sur = c > 0 ? r.surLargeurD : r.surLargeurG;
+        if (sur && (sur[i] > 0 || sur[Math.max(0, i - 3)] > 0 || sur[Math.min(r.points.length - 1, i + 3)] > 0)) continue;
+        arbres.push({ x: p.x - p.tz * (demi + 1.9) * c, z: p.z + p.tx * (demi + 1.9) * c, e: 0.62 + rng() * 0.2 });
+      }
+    }
   }
 
   const semerQuartier = (cx: number, cz: number, rayonQ: number, nb: number, style: BatimentMonde["style"], aligne = false) => {
@@ -709,15 +1107,20 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   semerQuartier(N[30].x, N[30].z, 260, 10, "maison", false); // Village Val-Pin
 
   // Phare iconique sur le Cap Ouest
-  batiments.push({ x: N[21].x - 105, z: N[21].z + 90, cap: 0, largeur: 6, profondeur: 6, hauteur: 28, mur: 0xf4efe2, toit: 0xd8372f, style: "phare" });
-  // Refuge alpin au sommet du Col des Cimes
-  if (libreBatiment(N[27].x - 42, N[27].z - 32, 9, 8)) {
-    batiments.push({ x: N[27].x - 42, z: N[27].z - 32, cap: 0.35, largeur: 14, profondeur: 10, hauteur: 5.8, mur: 0x9c7f5e, toit: 0x4b535e, style: "refuge" });
+  {
+    const d21 = Math.hypot(N[21].x, N[21].z) || 1;
+    batiments.push({ x: N[21].x + (N[21].x / d21) * 110 , z: N[21].z + (N[21].z / d21) * 110, cap: 0, largeur: 6, profondeur: 6, hauteur: 28, mur: 0xf4efe2, toit: 0xd8372f, style: "phare" });
+  }
+  // Refuge alpin au sommet du Col des Cimes : premier emplacement dégagé autour du carrefour
+  for (const [ox, oz] of [[-78, -62], [74, -70], [-84, 72], [88, 66], [-118, -14], [0, 122], [126, 8], [0, -128]]) {
+    if (!libreBatiment(N[27].x + ox, N[27].z + oz, 9, 8)) continue;
+    batiments.push({ x: N[27].x + ox, z: N[27].z + oz, cap: 0.35, largeur: 14, profondeur: 10, hauteur: 5.8, mur: 0x9c7f5e, toit: 0x4b535e, style: "refuge" });
+    break;
   }
 
   // 9 points de départ rapide variés
   const pointDepart = (idD: string, nomD: string, routeId: string, frac: number, zone: string): PointDepart => {
-    const r = routes.find((rt) => rt.id === routeId) ?? routes[0];
+    const r = routePar.get(routeId) ?? routes[0];
     const p = r.points[Math.floor(r.points.length * frac)];
     const dec = r.voies >= 4 ? 3.4 : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0;
     return {
@@ -742,7 +1145,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
 
   return {
     id, nom, graine, rayon: RAYON_MONDE, altitudeBase: 0,
-    routes, batiments, stations, garages, relais, departs, noeuds, longueurTotale,
+    routes, batiments, arbres, stations, garages, relais, departs, noeuds, longueurTotale,
     hauteurNaturelle, lireBiome,
   };
 }
@@ -755,6 +1158,17 @@ const ADHERENCE_SURFACE: Record<SurfaceRoute, { sec: number; pluie: number; roul
   gravier: { sec: 0.72, pluie: 0.50, roul: 0.036 },
   terre: { sec: 0.58, pluie: 0.38, roul: 0.052 },
 };
+
+/** Abaissement du terrain rendu sous les chaussées (le ruban, l'accotement et le talus le recouvrent). */
+export const CREUX_TERRAIN = 0.45;
+/** Trottoirs de Port-Azur : largeur et hauteur de bordure, identiques au rendu et à la physique. */
+export const LARGEUR_TROTTOIR = 2.6;
+export const HAUTEUR_TROTTOIR = 0.13;
+/** Couronne franchissable (bordure basse) autour du massif central d'un giratoire. */
+export const COURONNE_GIRATOIRE = 1.3;
+const BANDE_CREUX = 14.5; // > diagonale d'une maille de terrain de 10 m
+const N_HORIZON = 97;
+const TAILLE_HORIZON = 13500;
 
 export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => boolean = () => false): Carte {
   const cellRoute = 45;
@@ -771,36 +1185,388 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     }
   });
 
-  const obstacles: Obstacle[] = [];
-  for (const r of donnees.routes) {
-    const demi = r.largeur / 2;
-    if (r.niveau > 0) {
-      for (let i = 0; i < r.points.length - 1; i += 2) {
-        const a = r.points[i], b = r.points[Math.min(r.points.length - 1, i + 2)];
-        for (const c of [-1, 1]) {
-          obstacles.push({
-            forme: "segment",
-            x1: a.x - a.tz * (demi + 0.5) * c, z1: a.z + a.tx * (demi + 0.5) * c,
-            x2: b.x - b.tz * (demi + 0.5) * c, z2: b.z + b.tx * (demi + 0.5) * c,
-            r: 0.28, nom: "le parapet du viaduc",
-          });
+  // Plateaux de carrefour : index spatial (cellules de 64 m)
+  const cellNoeud = 64;
+  const grilleNoeuds = new Map<number, NoeudMonde[]>();
+  const cleNoeud = (cx: number, cz: number) => (cx + 512) * 2048 + (cz + 512);
+  const FONDU_PLATEAU = 8;
+  for (const nd of donnees.noeuds) {
+    const r = (nd.rayon ?? 0) + FONDU_PLATEAU;
+    if (r <= FONDU_PLATEAU) continue;
+    for (let cx = Math.floor((nd.x - r) / cellNoeud); cx <= Math.floor((nd.x + r) / cellNoeud); cx++) {
+      for (let cz = Math.floor((nd.z - r) / cellNoeud); cz <= Math.floor((nd.z + r) / cellNoeud); cz++) {
+        const k = cleNoeud(cx, cz);
+        const l = grilleNoeuds.get(k); if (l) l.push(nd); else grilleNoeuds.set(k, [nd]);
+      }
+    }
+  }
+  /** Plateau le plus influent en (x, z) : poids 1 dans le rayon, fondu sur 8 m au-delà. */
+  const plateauEn = (x: number, z: number): { nd: NoeudMonde; poids: number; dist: number } | null => {
+    const l = grilleNoeuds.get(cleNoeud(Math.floor(x / cellNoeud), Math.floor(z / cellNoeud)));
+    if (!l) return null;
+    let best: { nd: NoeudMonde; poids: number; dist: number } | null = null;
+    for (const nd of l) {
+      const dist = Math.hypot(x - nd.x, z - nd.z), r = nd.rayon ?? 0;
+      if (dist >= r + FONDU_PLATEAU) continue;
+      const poids = 1 - lisse(r, r + FONDU_PLATEAU, dist);
+      if (!best || poids > best.poids) best = { nd, poids, dist };
+    }
+    return best;
+  };
+
+  interface Hit { route: TronconRoute; d: number; dist: number; y: number; devers: number; tx: number; tz: number; distBord: number; demiG: number; demiD: number; stabilise: boolean; sIdx: number; t: number }
+
+  // Segments des 9 cellules autour d'un point, groupés par route : la physique relit la même cellule des milliers de fois.
+  const voisinages = new Map<number, { rIdx: number; segs: number[] }[]>();
+  const voisinage = (cx: number, cz: number) => {
+    const k = (cx + 4096) * 8192 + cz + 4096;
+    let v = voisinages.get(k);
+    if (v) return v;
+    const parRoute = new Map<number, Set<number>>();
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) for (const { rIdx, sIdx } of grilleRoutes.get(`${i},${j}`) ?? []) {
+      const s = parRoute.get(rIdx); if (s) s.add(sIdx); else parRoute.set(rIdx, new Set([sIdx]));
+    }
+    v = [...parRoute].map(([rIdx, s]) => ({ rIdx, segs: [...s] }));
+    if (voisinages.size > 4000) voisinages.clear();
+    voisinages.set(k, v);
+    return v;
+  };
+
+  const projeterTout = (x: number, z: number): { best: Hit | null; near: Hit[]; tous: Map<number, Hit> } => {
+    const bestParRoute = new Map<number, Hit>();
+    for (const { rIdx, segs } of voisinage(Math.floor(x / cellRoute), Math.floor(z / cellRoute))) {
+      const r = donnees.routes[rIdx], pts = r.points;
+      let sIdx = -1, min = Infinity, t = 0;
+      for (const s of segs) {
+        const a = pts[s], b = pts[s + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+        const u = borne(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1), ex = x - a.x - dx * u, ez = z - a.z - dz * u, q = ex * ex + ez * ez;
+        if (q < min) { min = q; sIdx = s; t = u; }
+      }
+      if (sIdx < 0) continue;
+      const a = pts[sIdx], b = pts[sIdx + 1], px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t;
+      const dist = Math.hypot(x - px, z - pz);
+      const tx = melange(a.tx, b.tx, t), tz = melange(a.tz, b.tz, t), len = Math.hypot(tx, tz) || 1;
+      const d = ((x - px) * -tz + (z - pz) * tx) / len;
+      const demi = r.largeur / 2, sD = r.surLargeurD, sG = r.surLargeurG;
+      const demiD = sD ? demi + melange(sD[sIdx], sD[sIdx + 1], t) : demi;
+      const demiG = sG ? demi + melange(sG[sIdx], sG[sIdx + 1], t) : demi;
+      bestParRoute.set(rIdx, {
+        route: r, d, dist, distBord: dist - (d >= 0 ? demiD : demiG), demiG, demiD, sIdx, t,
+        stabilise: Boolean(r.surLargeurStabilisee && r.surLargeurStabilisee[sIdx]),
+        y: melange(a.y, b.y, t),
+        devers: melange(a.devers, b.devers, t),
+        tx: tx / len, tz: tz / len,
+      });
+    }
+    const near: Hit[] = [];
+    let best: Hit | null = null;
+    for (const h of bestParRoute.values()) {
+      if (h.distBord < 24) near.push(h);
+      if (!best || h.distBord < best.distBord) best = h;
+    }
+    return { best, near, tous: bestParRoute };
+  };
+  /** Hauteur du trottoir sous la projection h (0 sur la chaussée et au-delà du trottoir). */
+  const hauteurTrottoir = (h: Hit): number => {
+    if (h.distBord <= 0 || h.distBord > LARGEUR_TROTTOIR) return 0;
+    const tab = h.d >= 0 ? h.route.trottoirD : h.route.trottoirG;
+    return tab ? melange(tab[h.sIdx], tab[h.sIdx + 1], h.t) : 0;
+  };
+  const surfaceDe = (h: Hit) => h.y + h.devers * borne(h.d, -h.demiG, h.demiD);
+
+  const zoneVille = empriseVille(donnees);
+  const dansVille = (x: number, z: number, marge = 0) =>
+    x >= zoneVille.xMin - marge && x <= zoneVille.xMax + marge && z >= zoneVille.zMin - marge && z <= zoneVille.zMax + marge;
+  const fonduVille = (x: number, z: number): number => {
+    const dx = Math.max(zoneVille.xMin - x, 0, x - zoneVille.xMax);
+    const dz = Math.max(zoneVille.zMin - z, 0, z - zoneVille.zMax);
+    return 1 - lisse(0, 30, Math.hypot(dx, dz));
+  };
+
+  /** Profil en travers unique (physique et rendu) : chaussée, plat jusqu'à 4 m du bord, puis raccord au relief à 24 m. */
+  const hauteurSol = (x: number, z: number, res = projeterTout(x, z)): number => {
+    const hNat = donnees.hauteurNaturelle(x, z);
+    const hNatVille = melange(hNat, ALTITUDE_VILLE, fonduVille(x, z));
+    const { best, near } = res;
+    if (!best) return hNatVille;
+
+    if (best.route.niveau > 0 && Math.abs(best.d) <= best.route.largeur / 2 + 1.4) return surfaceDe(best);
+
+    let out = hNatVille;
+    let sumW = 0, sumY = 0;
+    let minBord = Infinity;
+    for (const h of near) {
+      if (h.route.niveau > 0) continue;
+      if (h.distBord < minBord) minBord = h.distBord;
+      const w = 1 / Math.max(0.25, h.distBord + h.route.largeur / 2 + 0.5) ** 3;
+      sumW += w;
+      sumY += w * surfaceDe(h);
+    }
+    if (sumW > 0) {
+      const routeY = sumY / sumW;
+      out = minBord <= 4.0 ? routeY : melange(routeY, hNatVille, lisse(4.0, 24, minBord));
+    }
+    const pl = plateauEn(x, z);
+    if (pl) {
+      out = melange(out, pl.nd.y, pl.poids);
+      if (pl.nd.giratoire && pl.dist <= pl.nd.giratoire.rIlot) out += HAUTEUR_TROTTOIR;
+    }
+    return out + hauteurTrottoir(best);
+  };
+
+  const lireSol = (x: number, z: number): Sol => {
+    const res = projeterTout(x, z);
+    const pluie = estMouille();
+    const h = hauteurSol(x, z, res);
+    const best = res.best;
+
+    if (best && best.distBord <= 0) {
+      const horsChaussee = Math.abs(best.d) > best.route.largeur / 2;
+      const surface: SurfaceRoute = horsChaussee ? (best.stabilise ? "gravier" : "bitume") : best.route.surface;
+      const surf = ADHERENCE_SURFACE[surface];
+      const grain = surface === "bitume"
+        ? 0.001 * Math.sin(x * 1.9 + z * 1.3)
+        : surface === "paves"
+          ? 0.002 * Math.sin(x * 2.2) * Math.cos(z * 2.2)
+          : 0.009 * Math.sin(x * 2.4) * Math.cos(z * 2.1);
+      const sol: Sol = { hauteur: h + grain, mu: pluie ? surf.pluie : surf.sec, roulement: surf.roul };
+      if (best.distBord > -0.6 && !horsChaussee) {
+        // Bordure de trottoir toute proche : arête franche, côté bas sur la chaussée
+        const tab = best.d >= 0 ? best.route.trottoirD : best.route.trottoirG;
+        const ht = tab ? melange(tab[best.sIdx], tab[best.sIdx + 1], best.t) : 0;
+        if (ht > 0.02) { const c = best.d >= 0 ? 1 : -1; sol.arete = { d: -best.distBord, h: ht, nx: -best.tz * c, nz: best.tx * c }; }
+      }
+      if (best.route.id.startsWith("circuit-")) return sol;
+      const plR = plateauEn(x, z);
+      if (plR?.nd.giratoire) {
+        // Bordure basse de la couronne du giratoire
+        const dA = plR.dist - plR.nd.giratoire.rIlot;
+        if (Math.abs(dA) < 0.6 && plR.dist > 0.01) sol.arete = { d: dA, h: HAUTEUR_TROTTOIR, nx: (plR.nd.x - x) / plR.dist, nz: (plR.nd.z - z) / plR.dist };
+      }
+      return sol;
+    }
+    const pl = plateauEn(x, z);
+    if (pl && pl.poids >= 1) {
+      const sol: Sol = { hauteur: h, mu: pluie ? 0.65 : 1.0, roulement: 0.015 };
+      if (pl.nd.giratoire) {
+        const dA = pl.dist - pl.nd.giratoire.rIlot;
+        if (Math.abs(dA) < 0.6 && pl.dist > 0.01) sol.arete = { d: dA, h: HAUTEUR_TROTTOIR, nx: (pl.nd.x - x) / pl.dist, nz: (pl.nd.z - z) / pl.dist };
+      }
+      return sol;
+    }
+    if (best) {
+      const ht = hauteurTrottoir(best);
+      if (ht > 0) {
+        // Sur le trottoir : dalle, avec l'arête de bordure (côté rue) ou de rive (côté façades) si elle est proche
+        const sol: Sol = { hauteur: h, mu: pluie ? 0.60 : 0.88, roulement: 0.02 };
+        const c = best.d >= 0 ? 1 : -1;
+        if (ht > 0.02 && best.distBord < 0.6) sol.arete = { d: -best.distBord, h: ht, nx: -best.tz * c, nz: best.tx * c };
+        else if (ht > 0.02 && best.distBord > LARGEUR_TROTTOIR - 0.6) sol.arete = { d: best.distBord - LARGEUR_TROTTOIR, h: ht, nx: best.tz * c, nz: -best.tx * c };
+        return sol;
+      }
+      if (best.distBord > LARGEUR_TROTTOIR && best.distBord < LARGEUR_TROTTOIR + 0.6) {
+        const tab = best.d >= 0 ? best.route.trottoirD : best.route.trottoirG;
+        const hr = tab ? melange(tab[best.sIdx], tab[best.sIdx + 1], best.t) : 0;
+        if (hr > 0.02) {
+          const c = best.d >= 0 ? 1 : -1;
+          return { hauteur: h, mu: pluie ? 0.62 : 0.90, roulement: 0.019, arete: { d: best.distBord - LARGEUR_TROTTOIR, h: hr, nx: best.tz * c, nz: -best.tx * c } };
         }
       }
-    } else if (r.surface === "bitume" && !r.id.startsWith("ville-")) {
-      const seuil = r.id.startsWith("circuit-") ? 0.0065 : 0.011;
-      const dRail = r.id.startsWith("circuit-") ? demi + 4.2 : demi + 2.1;
-      for (let i = 0; i < r.points.length - 3; i += 3) {
-        const p = r.points[i], q = r.points[i + 3];
-        if (Math.abs(p.courbure) < seuil) continue;
-        const cote = p.courbure > 0 ? -1 : 1;
+      // Vibreurs de l'Autodrome : petites dents de ~2 cm au bord extérieur de la chaussée, en virage
+      if (best.route.id.startsWith("circuit-") && best.distBord <= 0.95 && Math.abs(best.route.points[best.sIdx].courbure) > 0.005 && !pl) {
+        return { hauteur: h + 0.02 * (0.5 + 0.5 * Math.sin((x + z) * 2.6)), mu: pluie ? 0.56 : 0.9, roulement: 0.02 };
+      }
+    }
+    if (dansVille(x, z)) {
+      return { hauteur: h, mu: pluie ? 0.62 : 0.90, roulement: 0.019 };
+    }
+    if (best && best.distBord <= 2.4 && best.route.niveau === 0) {
+      return { hauteur: h, mu: pluie ? 0.50 : 0.72, roulement: 0.032 };
+    }
+    const biome = donnees.lireBiome(x, z, h);
+    // Relief fin hors route (herbe, sable, neige, pierraille) : 1 à 2 cm, longueurs d'onde de 2 à 5 m, nul au bord des chaussées
+    const fin = (best ? lisse(2.4, 7, best.distBord) : 1) * (pl ? 1 - pl.poids : 1);
+    const micro = fin * (0.011 * Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 2.3 - x * 0.5) + 0.007 * Math.sin(x * 1.21 - z * 1.37));
+    if (biome === "neige") return { hauteur: h + micro, mu: 0.34, roulement: 0.09 };
+    if (biome === "cote") return { hauteur: h + micro, mu: 0.46, roulement: 0.11 };
+    if (biome === "canyon" || biome === "montagne") return { hauteur: h + micro * 1.4, mu: pluie ? 0.42 : 0.60, roulement: 0.065 };
+    return { hauteur: h + micro, mu: pluie ? 0.35 : 0.52, roulement: 0.075 };
+  };
+
+  const bordRoute = (x: number, z: number, saufRouteId?: string): number => {
+    let best = Infinity;
+    for (const h of projeterTout(x, z).tous.values()) {
+      if (h.route.niveau > 0 || h.route.id === saufRouteId) continue;
+      if (h.distBord < best) best = h.distBord;
+    }
+    return best;
+  };
+
+  // Trottoirs : une travée (2 points) porte un trottoir si elle est hors plateau, hors bretelle et loin de toute autre chaussée
+  for (const r of donnees.routes) {
+    if (!r.id.startsWith("ville-") || r.niveau !== 0) continue;
+    const n = r.points.length, total = r.points[n - 1].s, demi = r.largeur / 2;
+    const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
+    for (const c of [-1, 1]) {
+      const sur = c > 0 ? r.surLargeurD : r.surLargeurG;
+      const h = new Float32Array(n);
+      let debut = -1;
+      const clore = (fin: number) => {
+        // Travées debut..fin : pleine hauteur à l'intérieur, fondu linéaire sur la première et la dernière travée
+        for (let k = debut + 2; k <= fin - 2; k++) h[k] = HAUTEUR_TROTTOIR;
+        if (fin - debut >= 4) { h[debut + 1] = HAUTEUR_TROTTOIR / 2; h[fin - 1] = HAUTEUR_TROTTOIR / 2; }
+        debut = -1;
+      };
+      for (let i = 0; i < n - 1; i += 2) {
+        const j = Math.min(n - 1, i + 2), a = r.points[i], b = r.points[j];
+        const mx = (a.x + b.x) / 2 - a.tz * (demi + LARGEUR_TROTTOIR / 2) * c, mz = (a.z + b.z) / 2 + a.tx * (demi + LARGEUR_TROTTOIR / 2) * c;
+        const ok = a.s >= rA && total - b.s >= rB && !(sur && (sur[i] > 0 || sur[j] > 0)) && j === i + 2
+          && bordRoute(mx, mz, r.id) > 1.6;
+        if (ok && debut < 0) debut = i;
+        if (!ok && debut >= 0) clore(i);
+      }
+      if (debut >= 0) clore(n - 1 - ((n - 1) % 2));
+      if (c > 0) r.trottoirD = h; else r.trottoirG = h;
+    }
+  }
+
+  /** Sommet du terrain rendu : sol physique, abaissé partout où une maille peut passer sous une chaussée. */
+  const hauteurTerrainRendu = (x: number, z: number): number => {
+    const res = projeterTout(x, z);
+    const sol = hauteurSol(x, z, res);
+    let y = sol, plafond = Infinity;
+    for (const h of res.near) {
+      if (h.route.niveau > 0 || h.distBord >= BANDE_CREUX) continue;
+      const s = surfaceDe(h);
+      if (s < plafond) plafond = s;
+    }
+    const pl = plateauEn(x, z);
+    if (pl && pl.dist < (pl.nd.rayon ?? 0) + BANDE_CREUX && pl.nd.y < plafond) plafond = pl.nd.y;
+    if (plafond < Infinity) y = Math.min(y, plafond) - CREUX_TERRAIN;
+    if (dansVille(x, z, -2)) y = Math.min(y, sol - 0.65);
+    return y;
+  };
+
+  let horizon: { n: number; taille: number; ys: Float32Array } | null = null;
+  /** Relief lointain : 12 m sous le relief, et sous toute chaussée dans les mailles qu'elle traverse ou longe. */
+  const grilleHorizon = () => {
+    if (horizon) return horizon;
+    const n = N_HORIZON, pas = TAILLE_HORIZON / (n - 1), ys = new Float32Array(n * n);
+    for (let jz = 0; jz < n; jz++) for (let ix = 0; ix < n; ix++) {
+      const x = -TAILLE_HORIZON / 2 + ix * pas, z = -TAILLE_HORIZON / 2 + jz * pas;
+      ys[jz * n + ix] = Math.min(donnees.hauteurNaturelle(x, z), hauteurSol(x, z)) - 12;
+    }
+    // Là où l'interpolation à 140 m passerait à moins de 8 m sous une chaussée, on abaisse les 4 sommets de la seule
+    // maille concernée, et seulement de ce qui manque : le relief lointain reste en place partout ailleurs.
+    const sousRuban = (x: number, z: number, y: number) => {
+      const lx = (x + TAILLE_HORIZON / 2) / pas, lz = (z + TAILLE_HORIZON / 2) / pas;
+      const ix = Math.floor(lx), jz = Math.floor(lz);
+      if (ix < 0 || jz < 0 || ix >= n - 1 || jz >= n - 1) return;
+      const fx = lx - ix, fz = lz - jz, k = jz * n + ix;
+      const a = ys[k], b = ys[k + 1], c = ys[k + n], e = ys[k + n + 1];
+      const h = fx + fz <= 1 ? a + fx * (b - a) + fz * (c - a) : e + (1 - fx) * (c - e) + (1 - fz) * (b - e);
+      const trop = h - (y - 8);
+      if (trop > 0) { ys[k] -= trop; ys[k + 1] -= trop; ys[k + n] -= trop; ys[k + n + 1] -= trop; }
+    };
+    for (let passe = 0; passe < 3; passe++) {
+      for (const r of donnees.routes) {
+        const demi = r.largeur / 2;
+        for (let i = 0; i < r.points.length; i++) {
+          const p = r.points[i];
+          const lD = demi + (r.surLargeurD ? r.surLargeurD[i] : 0), lG = demi + (r.surLargeurG ? r.surLargeurG[i] : 0);
+          sousRuban(p.x, p.z, p.y);
+          sousRuban(p.x - p.tz * lD, p.z + p.tx * lD, p.y + p.devers * lD);
+          sousRuban(p.x + p.tz * lG, p.z - p.tx * lG, p.y - p.devers * lG);
+        }
+      }
+      for (const nd of donnees.noeuds) for (let q = 0; q < 8; q++) {
+        const a = (q / 8) * Math.PI * 2, rr = nd.rayon ?? 0;
+        sousRuban(nd.x + Math.cos(a) * rr, nd.z + Math.sin(a) * rr, nd.y);
+      }
+    }
+    horizon = { n, taille: TAILLE_HORIZON, ys };
+    return horizon;
+  };
+
+  // ===== Mobilier routier solide : une seule liste pour le rendu et pour les collisions =====
+  const dansPlateau = (x: number, z: number, marge: number) => {
+    const pl = plateauEn(x, z);
+    return pl !== null && pl.dist < (pl.nd.rayon ?? 0) + marge;
+  };
+  const decor: DecorRoutier = { bornes: [], lampadaires: [], piliers: [], piles: [], rails: [] };
+  for (const r of donnees.routes) {
+    const demi = r.largeur / 2, n = r.points.length, total = r.points[n - 1].s;
+    const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
+    const estVille = r.id.startsWith("ville-"), largAcc = r.id.startsWith("circuit-") ? 2.2 : r.surface === "bitume" ? 1.5 : 0.9;
+    for (let i = 0; i < n - 1; i += 2) {
+      const j = Math.min(n - 1, i + 2), a = r.points[i], b = r.points[j];
+      if (!(a.s >= rA && total - a.s >= rB && b.s >= rA && total - b.s >= rB)) continue;
+      const cap = Math.atan2(b.x - a.x, -(b.z - a.z));
+      const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, midY = (a.y + b.y) / 2;
+      const elargi = (c: number) => { const sur = c > 0 ? r.surLargeurD : r.surLargeurG; return sur ? Math.max(sur[i], sur[j]) > 0 : false; };
+      if (r.niveau > 0) {
+        if (i % 12 === 0) {
+          const yBas = Math.min(-12, donnees.hauteurNaturelle(mx, mz) - 4);
+          for (const c of [-1, 1]) decor.piles.push({ x: mx - a.tz * demi * 0.68 * c, z: mz + a.tx * demi * 0.68 * c, yBas, yHaut: midY - 1.2, cap });
+        }
+      } else if (r.niveau < 0) {
+        if (i % 4 === 0) for (const c of [-1, 1]) decor.piliers.push({ x: a.x - a.tz * (demi + 1.3) * c, y: a.y, z: a.z + a.tx * (demi + 1.3) * c, cap });
+      } else if (estVille) {
+        if (i > 4 && i < n - 5 && i % 9 === 0) for (const c of [-1, 1]) {
+          if (elargi(c)) continue;
+          const x = a.x - a.tz * (demi + 1.8) * c, z = a.z + a.tx * (demi + 1.8) * c;
+          if (bordRoute(x, z, r.id) < 1.0) continue;
+          decor.lampadaires.push({ x, y: hauteurSol(x, z), z, cap, c, tx: a.tx, tz: a.tz });
+        }
+      } else if (r.surface === "bitume" && i % 10 === 0) {
+        for (const c of [-1, 1]) {
+          if (elargi(c)) continue;
+          const x = a.x - a.tz * (demi + largAcc + 0.3) * c, z = a.z + a.tx * (demi + largAcc + 0.3) * c;
+          if (bordRoute(x, z) < 0.5) continue;
+          decor.bornes.push({ x, y: a.y, z, cap });
+        }
+      }
+    }
+    const barre = (x: number, z: number) => dansPlateau(x, z, 6) || bordRoute(x, z) < 1.2;
+    for (const seg of railsDeRoute(r)) {
+      if (barre(seg.x1, seg.z1) || barre(seg.x2, seg.z2) || barre((seg.x1 + seg.x2) / 2, (seg.z1 + seg.z2) / 2)) continue;
+      const p = r.points[seg.i];
+      decor.rails.push({ x1: seg.x1, z1: seg.z1, y1: seg.y1, x2: seg.x2, z2: seg.z2, y2: seg.y2, chevron: Math.abs(p.courbure) > 0.009 && seg.i % 9 === 0, tx: p.tx, tz: p.tz, cote: seg.cote });
+    }
+  }
+
+  // ===== Obstacles fixes =====
+  const obstacles: Obstacle[] = [];
+  for (const r of donnees.routes) {
+    if (r.niveau <= 0) continue;
+    const demi = r.largeur / 2;
+    for (let i = 0; i < r.points.length - 1; i += 2) {
+      const a = r.points[i], b = r.points[Math.min(r.points.length - 1, i + 2)];
+      for (const c of [-1, 1]) {
         obstacles.push({
           forme: "segment",
-          x1: p.x - p.tz * dRail * cote, z1: p.z + p.tx * dRail * cote,
-          x2: q.x - q.tz * dRail * cote, z2: q.z + q.tx * dRail * cote,
-          r: 0.22, nom: "le rail de sécurité",
+          x1: a.x - a.tz * (demi + 0.65) * c, z1: a.z + a.tx * (demi + 0.65) * c,
+          x2: b.x - b.tz * (demi + 0.65) * c, z2: b.z + b.tx * (demi + 0.65) * c,
+          r: 0.26, nom: "le parapet du viaduc",
         });
       }
     }
+  }
+  for (const b of decor.bornes) obstacles.push({ x: b.x, z: b.z, r: 0.09, nom: "une borne" });
+  for (const l of decor.lampadaires) obstacles.push({ x: l.x, z: l.z, r: 0.14, nom: "un lampadaire" });
+  for (const p of decor.piliers) obstacles.push({ x: p.x, z: p.z, r: 0.75, nom: "un pilier de la galerie" });
+  for (const p of decor.piles) obstacles.push({ x: p.x, z: p.z, r: 1.4, nom: "une pile du viaduc", yMax: p.yHaut });
+  for (const s of decor.rails) {
+    obstacles.push({ forme: "segment", x1: s.x1, z1: s.z1, x2: s.x2, z2: s.z2, r: 0.22, nom: "le rail de sécurité" });
+    if (s.chevron) obstacles.push({ x: (s.x1 + s.x2) / 2 - s.tz * s.cote * 0.7, z: (s.z1 + s.z2) / 2 + s.tx * s.cote * 0.7, r: 0.09, nom: "un panneau" });
+  }
+  for (const rl of donnees.relais) {
+    // Palette, caisses et mât du point relais (modeleRelais : à droite de la zone de chargement)
+    const sin = Math.sin(rl.cap), cos = Math.cos(rl.cap);
+    obstacles.push({ forme: "boite", x: rl.x + sin * 0.3 + cos * 3.3, z: rl.z - cos * 0.3 + sin * 3.3, cap: rl.cap, dl: 0.95, dL: 1.7, nom: "les caisses du relais" });
+  }
+  for (const nd of donnees.noeuds) {
+    if (nd.giratoire) obstacles.push({ x: nd.x, z: nd.z, r: nd.giratoire.rIlot - COURONNE_GIRATOIRE, nom: "le massif du giratoire" });
   }
   for (const b of donnees.batiments) {
     obstacles.push({
@@ -809,6 +1575,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       nom: b.style === "phare" ? "le phare" : b.style === "refuge" ? "le refuge" : b.style === "immeuble" ? "un immeuble" : "un bâtiment",
     });
   }
+  for (const a of donnees.arbres ?? []) obstacles.push({ x: a.x, z: a.z, r: 0.2, nom: "un arbre" });
   for (const s of donnees.stations) obstacles.push(...obstaclesStation(s));
   for (const g of donnees.garages) obstacles.push(...obstaclesGarage(g));
 
@@ -823,141 +1590,6 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       const l = grilleObs.get(k); if (l) l.push(o); else grilleObs.set(k, [o]);
     }
   }
-
-  interface Hit { route: TronconRoute; d: number; y: number; devers: number; tx: number; tz: number; distBord: number }
-
-  const projeterTout = (x: number, z: number): { best: Hit | null; near: Hit[] } => {
-    const cx = Math.floor(x / cellRoute), cz = Math.floor(z / cellRoute);
-    const bestParRoute = new Map<number, Hit>();
-    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
-      const l = grilleRoutes.get(`${i},${j}`);
-      if (!l) continue;
-      for (const { rIdx, sIdx } of l) {
-        const r = donnees.routes[rIdx], a = r.points[sIdx], b = r.points[sIdx + 1];
-        const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
-        const t = borne(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1);
-        const px = a.x + dx * t, pz = a.z + dz * t;
-        const dist = Math.hypot(x - px, z - pz);
-        const distBord = dist - r.largeur / 2;
-        const cur = bestParRoute.get(rIdx);
-        if (!cur || distBord < cur.distBord) {
-          const tx = melange(a.tx, b.tx, t), tz = melange(a.tz, b.tz, t), len = Math.hypot(tx, tz) || 1;
-          const d = ((x - px) * -tz + (z - pz) * tx) / len;
-          bestParRoute.set(rIdx, {
-            route: r, d, distBord,
-            y: melange(a.y, b.y, t),
-            devers: melange(a.devers, b.devers, t),
-            tx: tx / len, tz: tz / len,
-          });
-        }
-      }
-    }
-    const near: Hit[] = [];
-    let best: Hit | null = null;
-    for (const h of bestParRoute.values()) {
-      if (h.distBord < 24) near.push(h);
-      if (!best || h.distBord < best.distBord) best = h;
-    }
-    return { best, near };
-  };
-
-  const stationHit = (x: number, z: number): { s: Station; blend: number; y: number } | null => {
-    for (const s of donnees.stations) {
-      const d = Math.hypot(x - s.x, z - s.z);
-      if (d < 16) {
-        const y = projeterTout(s.x, s.z).best?.y ?? donnees.hauteurNaturelle(s.x, s.z);
-        return { s, blend: 1 - lisse(7.5, 16, d), y };
-      }
-    }
-    return null;
-  };
-
-  const garageHit = (x: number, z: number): { g: Garage; blend: number; y: number } | null => {
-    for (const g of donnees.garages) {
-      const d = Math.hypot(x - g.x, z - g.z);
-      if (d < 18) {
-        const y = projeterTout(g.x, g.z).best?.y ?? donnees.hauteurNaturelle(g.x, g.z);
-        return { g, blend: 1 - lisse(9.0, 18, d), y };
-      }
-    }
-    return null;
-  };
-
-  const zoneVille = empriseVille(donnees);
-  const dansVille = (x: number, z: number) =>
-    x >= zoneVille.xMin && x <= zoneVille.xMax && z >= zoneVille.zMin && z <= zoneVille.zMax;
-  const fonduVille = (x: number, z: number): number => {
-    const dx = Math.max(zoneVille.xMin - x, 0, x - zoneVille.xMax);
-    const dz = Math.max(zoneVille.zMin - z, 0, z - zoneVille.zMax);
-    return 1 - lisse(0, 30, Math.hypot(dx, dz));
-  };
-
-  const hauteurSol = (x: number, z: number, res = projeterTout(x, z)): number => {
-    const hNat = donnees.hauteurNaturelle(x, z);
-    const hNatVille = melange(hNat, ALTITUDE_VILLE, fonduVille(x, z));
-    const { best, near } = res;
-    if (!best) return hNatVille;
-
-    if (best.route.niveau > 0 && Math.abs(best.d) <= best.route.largeur / 2 + 1.4) {
-      return best.y + best.devers * borne(best.d, -best.route.largeur / 2, best.route.largeur / 2);
-    }
-
-    let sumW = 0, sumY = 0;
-    let minBord = Infinity;
-    for (const h of near) {
-      if (h.route.niveau > 0) continue;
-      if (h.distBord < minBord) minBord = h.distBord;
-      const w = 1 / Math.max(0.25, h.distBord + h.route.largeur / 2 + 0.5) ** 3;
-      const ry = h.y + h.devers * borne(h.d, -h.route.largeur / 2, h.route.largeur / 2);
-      sumW += w;
-      sumY += w * ry;
-    }
-    if (sumW === 0) return hNatVille;
-    const routeY = sumY / sumW;
-    let out = minBord <= 4.0 ? routeY : melange(routeY, hNatVille, lisse(4.0, 24, minBord));
-
-    const st = stationHit(x, z);
-    if (st) out = melange(out, st.y, st.blend * 0.88);
-    const gh = garageHit(x, z);
-    if (gh) out = melange(out, gh.y, gh.blend * 0.90);
-    return out;
-  };
-
-  const lireSol = (x: number, z: number): Sol => {
-    const res = projeterTout(x, z);
-    const pluie = estMouille();
-    const h = hauteurSol(x, z, res);
-    const best = res.best;
-
-    if (best && Math.abs(best.d) <= best.route.largeur / 2) {
-      const surf = ADHERENCE_SURFACE[best.route.surface];
-      const grain = best.route.surface === "bitume"
-        ? 0.001 * Math.sin(x * 1.9 + z * 1.3)
-        : best.route.surface === "paves"
-          ? 0.002 * Math.sin(x * 2.2) * Math.cos(z * 2.2)
-          : 0.009 * Math.sin(x * 2.4) * Math.cos(z * 2.1);
-      return { hauteur: h + grain, mu: pluie ? surf.pluie : surf.sec, roulement: surf.roul };
-    }
-    const st = stationHit(x, z);
-    if (st && Math.hypot(x - st.s.x, z - st.s.z) < 8.5) {
-      return { hauteur: h, mu: pluie ? 0.65 : 1.0, roulement: 0.015 };
-    }
-    const gh = garageHit(x, z);
-    if (gh && Math.hypot(x - gh.g.x, z - gh.g.z) < 9.8) {
-      return { hauteur: h, mu: pluie ? 0.65 : 1.0, roulement: 0.015 };
-    }
-    if (dansVille(x, z)) {
-      return { hauteur: h, mu: pluie ? 0.62 : 0.90, roulement: 0.019 };
-    }
-    if (best && best.distBord <= 2.4 && best.route.niveau === 0) {
-      return { hauteur: h, mu: pluie ? 0.50 : 0.72, roulement: 0.032 };
-    }
-    const biome = donnees.lireBiome(x, z, h);
-    if (biome === "neige") return { hauteur: h, mu: 0.34, roulement: 0.09 };
-    if (biome === "cote") return { hauteur: h, mu: 0.46, roulement: 0.11 };
-    if (biome === "canyon" || biome === "montagne") return { hauteur: h, mu: pluie ? 0.42 : 0.60, roulement: 0.065 };
-    return { hauteur: h, mu: pluie ? 0.35 : 0.52, roulement: 0.075 };
-  };
 
   const estDansEau = (x: number, z: number): boolean => {
     const res = projeterTout(x, z);
@@ -977,6 +1609,64 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     return noms[b];
   };
 
+  // ===== Végétation : semis déterministe par cellule de 48 m, partagé par le rendu et les collisions =====
+  const grilleObjets = new Map<string, { x: number; z: number; r: number }[]>();
+  const addObj = (x: number, z: number, r: number) => {
+    const k = `${Math.floor(x / 80)},${Math.floor(z / 80)}`;
+    const l = grilleObjets.get(k);
+    if (l) l.push({ x, z, r }); else grilleObjets.set(k, [{ x, z, r }]);
+  };
+  for (const s of donnees.stations) addObj(s.x, s.z, 20);
+  for (const g of donnees.garages) addObj(g.x, g.z, 22);
+  for (const r of donnees.relais) addObj(r.x, r.z, 15);
+  for (const b of donnees.batiments) addObj(b.x, b.z, Math.hypot(b.largeur, b.profondeur) / 2 + 8);
+  const procheObjet = (x: number, z: number): boolean => {
+    const cx = Math.floor(x / 80), cz = Math.floor(z / 80);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const l = grilleObjets.get(`${cx + dx},${cz + dz}`);
+      if (!l) continue;
+      for (const o of l) if (Math.hypot(x - o.x, z - o.z) < o.r) return true;
+    }
+    return false;
+  };
+  const hash2 = (x: number, z: number) => {
+    const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  };
+  const PAS_VEG = 48, MAX_PLANTES = 6000;
+  const cachePlantes = new Map<number, { p: PlanteMonde | null; o: Obstacle | null }>();
+  const cellulePlante = (ix: number, iz: number): { p: PlanteMonde | null; o: Obstacle | null } => {
+    const cle = (ix + 4096) * 8192 + (iz + 4096);
+    const c = cachePlantes.get(cle);
+    if (c) return c;
+    const semer = (): PlanteMonde | null => {
+      const bx = ix * PAS_VEG + 24, bz = iz * PAS_VEG + 24;
+      const x = bx + (hash2(bx, bz) - 0.5) * PAS_VEG * 0.8;
+      const z = bz + (hash2(bz + 17, bx - 13) - 0.5) * PAS_VEG * 0.8;
+      if (dansVille(x, z, 18)) return null;
+      const yNat = donnees.hauteurNaturelle(x, z);
+      if (yNat < 3.8) return null;
+      if (bordRoute(x, z) < 10.5 || dansPlateau(x, z, 5) || procheObjet(x, z)) return null;
+      const b = donnees.lireBiome(x, z, yNat);
+      const h = hash2(x * 0.71, z * 0.71);
+      let genre: PlanteMonde["genre"] | null = null;
+      if (b === "foret") genre = h > 0.25 ? "pin" : "arbre";
+      else if (b === "plaine") genre = h > 0.64 ? "arbre" : h > 0.46 ? "cypres" : null;
+      else if (b === "canyon" || b === "montagne") genre = h > 0.58 ? "roc" : b === "montagne" && yNat < 310 && h < 0.28 ? "pin" : null;
+      else if (b === "cote") genre = h > 0.78 ? "cypres" : null;
+      else if (b === "neige") genre = h > 0.74 ? "roc" : null;
+      if (!genre) return null;
+      const e = 0.78 + h * 0.78;
+      const r = genre === "roc" ? 2.0 * e : genre === "arbre" ? 0.3 * e : genre === "pin" ? 0.26 * e : 0.22 * e;
+      return { genre, x, z, y: hauteurSol(x, z) - 0.25, e, rot: h * Math.PI * 2, r };
+    };
+    const p = semer();
+    const ent = { p, o: p ? { x: p.x, z: p.z, r: p.r, nom: p.genre === "roc" ? "un rocher" : "un arbre" } as Obstacle : null };
+    if (cachePlantes.size >= MAX_PLANTES) cachePlantes.clear();
+    cachePlantes.set(cle, ent);
+    return ent;
+  };
+
   const around = (x: number, z: number): Obstacle[] => {
     const cx = Math.floor(x / cellObs), cz = Math.floor(z / cellObs);
     const vus = new Set<Obstacle>(), out: Obstacle[] = [];
@@ -990,7 +1680,25 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
         if (Math.hypot(ox - x, oz - z) < demi + 6) out.push(o);
       }
     }
+    // Plantes et rochers des cellules voisines (au plus 9 lectures de cache)
+    const px = Math.floor(x / PAS_VEG), pz = Math.floor(z / PAS_VEG);
+    for (let i = px - 1; i <= px + 1; i++) for (let j = pz - 1; j <= pz + 1; j++) {
+      const o = cellulePlante(i, j).o;
+      if (o && o.forme === undefined && Math.hypot(o.x - x, o.z - z) < o.r + 6) out.push(o);
+    }
     return out;
+  };
+
+  /** Route au sol la plus proche, où qu'on soit sur l'île (recherche exhaustive seulement loin de tout tracé). */
+  const routeLaPlusProche = (x: number, z: number): Hit | null => {
+    const local = projeterTout(x, z).best;
+    if (local) return local;
+    let bx = 0, bz = 0, bd = Infinity;
+    for (const r of donnees.routes) for (let i = 0; i < r.points.length; i += 3) {
+      const p = r.points[i], d2 = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+      if (d2 < bd) { bd = d2; bx = p.x; bz = p.z; }
+    }
+    return bd < Infinity ? projeterTout(bx, bz).best : null;
   };
 
   return {
@@ -1010,17 +1718,58 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     lireSol,
     depart: () => donnees.departs[0],
     recaler: (x, z) => {
-      const p = projeterTout(x, z).best;
+      const p = routeLaPlusProche(x, z);
       if (!p) return donnees.departs[0];
-      const dec = p.route.voies >= 4 ? 3.4 : p.route.voies > 1 ? Math.min(2.4, p.route.largeur * 0.24) : 0;
-      const d = p.d >= 0 ? dec : -dec;
-      const rx = x + (p.tx * 0 - p.tz * (d - p.d));
-      const rz = z + (p.tz * 0 + p.tx * (d - p.d));
-      return { x: rx, z: rz, cap: Math.atan2(p.tx, -p.tz) };
+      const r = p.route, a = r.points[p.sIdx], b = r.points[p.sIdx + 1];
+      // Point de l'axe le plus proche, puis voie de droite du sens de circulation du côté où l'on se trouvait
+      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+      const t = borne(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1);
+      let ax = a.x + dx * t, az = a.z + dz * t;
+      // Jamais au milieu d'un plateau de carrefour ou d'un giratoire : on recule sur le bras
+      const total = r.points[r.points.length - 1].s, sIci = melange(a.s, b.s, t);
+      const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 8, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 8;
+      const sCible = borne(sIci, Math.min(rA, total / 2), Math.max(total - rB, total / 2));
+      let q = a;
+      if (sCible !== sIci) {
+        q = r.points.reduce((m, c) => (Math.abs(c.s - sCible) < Math.abs(m.s - sCible) ? c : m));
+        ax = q.x; az = q.z;
+      }
+      const tx = sCible !== sIci ? q.tx : p.tx, tz = sCible !== sIci ? q.tz : p.tz;
+      const dec = r.voies >= 4 ? 3.4 : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0;
+      const sens = p.d >= 0 ? 1 : -1;
+      return { x: ax - tz * dec * sens, z: az + tx * dec * sens, cap: sens > 0 ? Math.atan2(tx, -tz) : Math.atan2(-tx, tz) };
     },
     autour: around,
     zoneEn,
     estDansEau,
     lireBiome: (x, z) => donnees.lireBiome(x, z),
+    bordRoute,
+    hauteurTerrainRendu,
+    grilleHorizon,
+    plante: (ix, iz) => cellulePlante(ix, iz).p,
+    decor,
+    lampadaires: decor.lampadaires.map((l) => ({ x: l.x + l.tz * 1.1 * l.c, y: l.y + 6.06, z: l.z - l.tx * 1.1 * l.c })),
   };
+}
+
+/** Glissières de sécurité d'un tronçon : même liste pour la collision et pour le rendu. */
+export function railsDeRoute(r: TronconRoute): { x1: number; z1: number; x2: number; z2: number; y1: number; y2: number; i: number; cote: number }[] {
+  const out: { x1: number; z1: number; x2: number; z2: number; y1: number; y2: number; i: number; cote: number }[] = [];
+  if (r.niveau !== 0 || r.surface !== "bitume" || r.id.startsWith("ville-")) return out;
+  const demi = r.largeur / 2, circuit = r.id.startsWith("circuit-");
+  const seuil = circuit ? 0.0065 : 0.011;
+  const dRail = circuit ? demi + 4.2 : demi + 2.1;
+  for (let i = 0; i < r.points.length - 3; i += 3) {
+    const p = r.points[i], q = r.points[i + 3];
+    if (Math.abs(p.courbure) < seuil) continue;
+    const cote = p.courbure > 0 ? -1 : 1;
+    const sur = cote > 0 ? r.surLargeurD : r.surLargeurG;
+    if (sur && (sur[i] > 0 || sur[i + 3] > 0)) continue;
+    out.push({
+      x1: p.x - p.tz * dRail * cote, z1: p.z + p.tx * dRail * cote,
+      x2: q.x - q.tz * dRail * cote, z2: q.z + q.tx * dRail * cote,
+      y1: p.y, y2: q.y, i, cote,
+    });
+  }
+  return out;
 }

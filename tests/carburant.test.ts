@@ -60,6 +60,6 @@ test("ravitaillement : remplit à l'arrêt dans la zone, ignore si le véhicule 
     if (r.pleinFait) break;
   }
   assert.ok(Math.abs(m.carburant - ROADSTER.reservoir) < 0.1, `carburant=${m.carburant}`);
-  assert.ok(cout > 18 && cout < 20, `coût ≈ 10 L × 1,90 € : ${cout}`);
+  assert.ok(cout > 18 && cout < 20, `coût ≈ 10 L × 1,90 $ : ${cout}`);
   assert.ok(obstaclesStation(station).length >= 3);
 });

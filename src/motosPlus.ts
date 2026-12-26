@@ -1,0 +1,71 @@
+/** Extension du catalogue motos : mêmes principes que voituresPlus.ts, à partir des 13 motos de référence. */
+import { voixDe } from "./audio/voix.ts";
+import type { FicheMoto, VisuelMoto } from "./motos.ts";
+
+type Reference = "MONO125" | "SUPERMOTARD" | "MONO500" | "ROADSTER" | "TRAIL" | "CUSTOM" | "TRIPLE" | "SUPERSPORT600" | "SPORTIVE" | "R1_CP4" | "PANIGALE_V4" | "GT" | "MOTO_ELEC";
+
+interface Modele {
+  ref: Reference;
+  id: string; nom: string; categorie: string; architecture: string; description: string;
+  ch: number; masse: number;
+  regime?: number; finale?: number; grip?: number;
+  visuel: Partial<VisuelMoto>;
+  plus?: Partial<FicheMoto>;
+}
+
+const puissance = (c: FicheMoto["couple"]) => c.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
+const arrondi = (x: number, n = 0) => Math.round(x * 10 ** n) / 10 ** n;
+
+function deriver(b: FicheMoto, m: Modele): FicheMoto {
+  // L'équipage compte pour un tiers de la masse roulante : les réglages suivent la masse totale.
+  const k = m.regime ?? 1, fc = m.ch / puissance(b.couple) / k, fm = (m.masse + b.pilote) / (b.masse + b.pilote), g = m.grip ?? 1;
+  const pneu = (p: FicheMoto["pneuAvant"]) => ({ ...p, mu: arrondi(p.mu * g, 3), chargeRef: Math.round(p.chargeRef * fm) });
+  const voix = voixDe(m.architecture, "moto");
+  return {
+    ...b,
+    id: m.id, nom: m.nom, categorie: m.categorie, architecture: m.architecture, description: m.description,
+    visuel: { ...b.visuel, ...m.visuel },
+    masse: m.masse,
+    inertieRoulis: arrondi(b.inertieRoulis * fm, 1), inertieTangage: arrondi(b.inertieTangage * fm, 1), inertieLacet: arrondi(b.inertieLacet * fm, 1),
+    raideurAvant: Math.round(b.raideurAvant * fm), raideurArriere: Math.round(b.raideurArriere * fm),
+    amortAvant: Math.round(b.amortAvant * fm), amortArriere: Math.round(b.amortArriere * fm),
+    couple: b.couple.map(([t, n]) => [Math.round(t * k), arrondi(n * fc, 1)] as const),
+    ralenti: Math.round(b.ralenti * Math.sqrt(k)), zoneRouge: Math.round((b.zoneRouge ?? b.rupteur * 0.94) * k), rupteur: Math.round(b.rupteur * k),
+    inertieMoteur: arrondi(b.inertieMoteur * Math.sqrt(fc), 4),
+    finale: arrondi(b.finale * k * (m.finale ?? 1), 3),
+    coupleEmbrayage: Math.round(b.coupleEmbrayage * Math.max(fc, 0.6)),
+    freinAvant: Math.round(b.freinAvant * fm * Math.max(1, g)), freinArriere: Math.round(b.freinArriere * fm),
+    pneuAvant: pneu(b.pneuAvant), pneuArriere: pneu(b.pneuArriere),
+    typeSon: voix.type,
+    ...m.plus,
+  };
+}
+
+const MODELES: readonly Modele[] = [
+  { ref: "MONO125", id: "moineau", nom: "Moineau 250 R", categorie: "Sportive A2", architecture: "Twin 249 cm³", description: "Petit bicylindre carréné qui grimpe à 13 000 tr/min : l'école du pilotage.", ch: 38, masse: 166, regime: 1.34, finale: 0.72, grip: 1.05, visuel: { couleur: 0x1c2028, accent: 0xc92a2a } },
+  { ref: "MONO125", id: "grillon", nom: "Grillon 300", categorie: "125", architecture: "Mono 300 cm³", description: "Le gabarit d'une 125, le double de couple. Parfaite en ville.", ch: 28, masse: 148, regime: 1.02, finale: 0.8, visuel: { couleur: 0xf26419, accent: 0x1d2028 } },
+  { ref: "SUPERMOTARD", id: "gerboise", nom: "Gerboise 250 E", categorie: "Tout-terrain", architecture: "Mono 250 cm³", description: "Enduro légère à crampons : le gravier et la terre sont son terrain.", ch: 42, masse: 110, regime: 1.1, grip: 0.92, visuel: { couleur: 0x2a7f4f, accent: 0xf4efe2 }, plus: { adherenceTerre: 0.8 } },
+  { ref: "SUPERMOTARD", id: "chacal", nom: "Chacal 690 SM", categorie: "Supermotard", architecture: "Mono 690 cm³", description: "Le gros mono qui lève à chaque vitesse. Terreur des épingles.", ch: 74, masse: 152, regime: 0.92, finale: 0.88, visuel: { couleur: 0x1d2028, accent: 0xf07a24 } },
+  { ref: "SUPERMOTARD", id: "hyper950", nom: "Hyène 950 RVE", categorie: "Supermotard", architecture: "V-Twin 937 cm³", description: "Supermotard XXL de 114 ch : roue avant facultative.", ch: 114, masse: 182, regime: 0.98, finale: 0.72, visuel: { couleur: 0xc92a2a, accent: 0xf4efe2 }, plus: { reservoir: 14 } },
+  { ref: "MONO500", id: "hirondelle", nom: "Hirondelle 350", categorie: "Classique", architecture: "Mono 350 cm³ longue course", description: "Vingt chevaux, un poum-poum paisible et tout le temps devant soi.", ch: 20, masse: 186, regime: 0.92, finale: 1.12, visuel: { couleur: 0x5c1f2a, accent: 0xd8b25a } },
+  { ref: "MONO500", id: "bonneville", nom: "Buse 900 T", categorie: "Classique", architecture: "Twin parallèle 900", description: "Bicylindre néo-rétro : couple généreux et chromes assumés.", ch: 65, masse: 216, regime: 1.05, finale: 0.72, grip: 1.05, visuel: { couleur: 0x20435c, accent: 0xd8dce2 }, plus: { reservoir: 14 } },
+  { ref: "ROADSTER", id: "mesange_mt", nom: "Pie-grièche 700", categorie: "Roadster", architecture: "Twin CP2 690 cm³", description: "La reine des permis A2 : légère, coupleuse, joueuse.", ch: 74, masse: 184, regime: 0.92, visuel: { couleur: 0x3b4a5c, accent: 0x3ec4c4, jantes: 0x3ec4c4 } },
+  { ref: "ROADSTER", id: "autour", nom: "Autour 937 S", categorie: "Roadster", architecture: "V-Twin 937 cm³", description: "Roadster italien : bicylindre en V plein à mi-régime.", ch: 111, masse: 188, regime: 0.98, finale: 0.9, grip: 1.04, visuel: { couleur: 0xc92a2a, accent: 0x1c2028, jantes: 0x1c2028 }, plus: {} },
+  { ref: "TRAIL", id: "epervier", nom: "Épervier 800 XC", categorie: "Trail", architecture: "3 cyl 800 cm³", description: "Trail trois-cylindres : souple sur route, sûr sur la piste, sonorité à part.", ch: 95, masse: 206, regime: 1.35, finale: 0.88, visuel: { couleur: 0x8d96a3, accent: 0xe6b422 } },
+  { ref: "TRIPLE", id: "bourdon", nom: "Bourdon 1200 RS", categorie: "Roadster+", architecture: "3 cyl 1160 cm³", description: "180 ch sans carénage : le vent fait office d'antivol.", ch: 180, masse: 198, regime: 1.02, finale: 0.88, grip: 1.07, visuel: { couleur: 0x1c2028, accent: 0xc92a2a } },
+  { ref: "TRAIL", id: "bouquetin", nom: "Bouquetin 700 Rallye", categorie: "Trail", architecture: "Twin 690 cm³", description: "Trail léger taillé pour la spéciale gravier et les pistes du canyon.", ch: 73, masse: 204, regime: 1.2, visuel: { couleur: 0x1d5bbf, accent: 0xf4efe2 }, plus: { adherenceTerre: 0.7, reservoir: 16 } },
+  { ref: "TRAIL", id: "mouflon", nom: "Mouflon 1250 GS", categorie: "Trail", architecture: "Boxer 1254 cm³", description: "Le tour du monde commence au Col des Cimes. Bagages compris.", ch: 136, masse: 249, regime: 1.12, finale: 0.8, grip: 1.05, visuel: { couleur: 0xe8edf2, accent: 0x1d5bbf }, plus: { reservoir: 20 } },
+  { ref: "CUSTOM", id: "coyote", nom: "Coyote 883", categorie: "Custom", architecture: "V-Twin 883 cm³", description: "Petit bobber dépouillé pour cruiser sur le front de mer.", ch: 52, masse: 247, finale: 1.08, visuel: { couleur: 0x1c2028, accent: 0xc99c38 } },
+  { ref: "CUSTOM", id: "mammouth", nom: "Mammouth 1900 T", categorie: "Custom", architecture: "V-Twin 1 923 cm³", description: "Un moteur de tracteur chromé : 170 N·m et des repose-pieds qui frottent.", ch: 105, masse: 330, regime: 0.92, finale: 0.85, visuel: { couleur: 0x6b1f2b, accent: 0xd8dce2 }, plus: { reservoir: 22, scx: 0.62 } },
+  { ref: "SUPERSPORT600", id: "libellule_400", nom: "Libellule 400 RR", categorie: "Supersport", architecture: "4 cyl 400 cm³", description: "Un quatre-cylindres miniature qui hurle, à la portée de tous.", ch: 78, masse: 188, regime: 0.98, finale: 1.12, visuel: { couleur: 0x2a7f4f, accent: 0x1c2028 } },
+  { ref: "SUPERSPORT600", id: "daytona", nom: "Sirocco 675 R", categorie: "Supersport", architecture: "3 cyl 675 cm³", description: "La plus agile des sportives de moyenne cylindrée.", ch: 128, masse: 184, regime: 0.92, visuel: { couleur: 0xeef1f5, accent: 0x1d5bbf }, plus: {} },
+  { ref: "PANIGALE_V4", id: "gerfaut", nom: "Gerfaut V4 Tourer", categorie: "GT", architecture: "V4 1 158 cm³", description: "V4 de grand tourisme : confort, valises et 170 ch pour avaler l'île.", ch: 170, masse: 238, regime: 0.8, finale: 0.95, visuel: { couleur: 0x1c2028, accent: 0xc92a2a, jantes: 0xc92a2a } },
+  { ref: "SPORTIVE", id: "ouragan", nom: "Ouragan H2 K", categorie: "Superbike", architecture: "4 cyl 998 compresseur", description: "Compresseur centrifuge et 231 ch : l'accélération devient abstraite.", ch: 231, masse: 238, regime: 0.94, finale: 0.88, visuel: { couleur: 0x2b2f3a, accent: 0x7fb23a, jantes: 0x1c2028 }, plus: { appuiAero: 0.2 } },
+  { ref: "SPORTIVE", id: "busard", nom: "Busard 1340 R", categorie: "Sport-GT", architecture: "4 cyl 1 340 cm³", description: "Hyper-routière : longue, stable, plus de 290 km/h sur l'A1.", ch: 190, masse: 264, regime: 0.78, finale: 1.0, visuel: { couleur: 0x1c2028, accent: 0xc99c38, jantes: 0xc99c38 }, plus: { reservoir: 20, scx: 0.30 } },
+  { ref: "GT", id: "cigogne", nom: "Cigogne 1800 Bagger", categorie: "Routière", architecture: "Flat-6 1 833 cm³", description: "Le salon roulant : six cylindres, valises et confort absolu.", ch: 126, masse: 367, regime: 0.65, finale: 0.98, visuel: { couleur: 0x5c1f2a, accent: 0xd8dce2 }, plus: { reservoir: 21, scx: 0.55 } },
+  { ref: "GT", id: "grue", nom: "Grue 1000 XR", categorie: "Routière", architecture: "4 cyl 999 cm³", description: "Crossover sportif : position haute, 165 ch, valises.", ch: 165, masse: 226, regime: 1.15, grip: 1.07, visuel: { couleur: 0xc92a2a, accent: 0xeef1f5 }, plus: { reservoir: 20 } },
+  { ref: "MOTO_ELEC", id: "etincelle", nom: "Étincelle 11 kW", categorie: "Électrique", architecture: "Électrique 11 kW", description: "L'équivalent 125 en électrique : silencieuse et vive jusqu'à 100 km/h.", ch: 24, masse: 142, finale: 1.5, visuel: { couleur: 0xf4efe2, accent: 0xe6b422 }, plus: { reservoir: 7 } },
+  { ref: "MOTO_ELEC", id: "energica", nom: "Éclipse SBK-E", categorie: "Électrique", architecture: "Électrique 171 ch", description: "Superbike électrique : 230 N·m dès le premier tour de roue.", ch: 171, masse: 258, finale: 0.85, grip: 1.05, visuel: { couleur: 0x1c2028, accent: 0x7fb23a }, plus: { reservoir: 22 } },
+];
+
+export const motosDerivees = (refs: Record<Reference, FicheMoto>): FicheMoto[] => MODELES.map((m) => deriver(refs[m.ref], m));

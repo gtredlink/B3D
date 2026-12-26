@@ -6,45 +6,126 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
 ## Monde et contenu
 
-- **Grande Île d'Azur** (~121 km², ~100 km de routes) : ville côtière plate (Port-Azur), circuit permanent (Autodrome d'Azur), autoroute A1 à 2×2 voies avec Grand Viaduc, col alpin en lacets (Col des Cimes), canyon ocre, spéciale gravier et pistes de terre.
+- **Grande Île d'Azur** (~121 km², ~105 km de routes, autres îles générées à la demande) : ville côtière dense (Port-Azur), circuit permanent, autoroute A1 et Grand Viaduc, col alpin en lacets, canyon, spéciale gravier et pistes de terre. 31 carrefours à plat, dont 23 giratoires.
 - **Piste d'essai** (3,1 km) accessible depuis le menu.
-- **Stations-service, garages et livraisons** : gestion du carburant/batterie, préparation mécanique (moteur, turbo, poids, pneus, freins, châssis, emport) et cosmétique (peinture, jantes, bandes, aileron), missions de colis `S` à `XL` selon la capacité du véhicule.
-- **Physique, circulation et son** : moteurs physiques moto/voiture maison, adhérence par surface, trafic interactif (y compris collisions entre véhicules du trafic), dégâts proportionnels à la vitesse d'impact et synthèse sonore moteur en temps réel (`AudioWorklet`) respectant les angles d'allumage réels.
+- **Économie en dollars** : livraisons `S` à `XL`, courses de taxi (confort du passager noté), primes de frôlement (plus on va vite, plus ça paie), de haute vitesse et de tonneau retombé sur ses roues, prime de découverte des routes. En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
+- **Stations-service et garages AD** reliés par de vraies bretelles ; préparation mécanique et cosmétique.
+- **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage.
+- **Heure** : jour, soir, nuit ou cycle complet de 24 minutes, avec phares, feux et éclairage public.
 
-## Véhicules (23)
+## Conduite
 
-### Motos (13)
+- Physique maison à 1 000 pas par seconde : pneus, suspensions, transferts de charge, bordures de trottoir, adhérence par surface. L'herbe freine et fait glisser une moto de route, bien moins un trail.
+- Boîte automatique en modes **Éco / Route / Sport** (rapports selon la pression et la rapidité d'appui sur l'accélérateur) ou boîte **manuelle**.
+- Accidents : tôle déformée, roues voilées, pièces perdues, tonneaux, motard éjecté par une vraie simulation de corps articulé. Arbres, rochers, mobilier et bâtiments sont solides.
+- Circulation : distances de sécurité, priorité à droite, cédez-le-passage aux giratoires, clignotants, feux de détresse, contournement d'un véhicule arrêté. De temps en temps, un conducteur se trompe, et cela peut finir en accident.
+- Son moteur synthétisé en temps réel (`AudioWorklet`) à partir des vrais angles d'allumage : du mono au W16, diesel et électrique compris, avec une voix propre à chaque modèle.
 
-| Modèle | Catégorie | Architecture | Puissance / Zone rouge |
-|---|---|---|---|
-| Mésange 125 | 125 | Mono 125 cm³ | 15 ch · 9 000 tr/min |
-| Faucon 450 SM | Supermotard | Mono 450 cm³ | 55 ch · 8 800 tr/min |
-| Alouette 500 | Classique | Mono 500 cm³ | 34 ch · 6 800 tr/min |
-| Vireo 750 R | Roadster | Twin 750 cm³ (270°) | 110 ch · 10 500 tr/min |
-| Scrambler 900 | Scrambler | Twin 900 cm³ (270°) | 65 ch · 7 100 tr/min |
-| Bison 1200 V | Custom | V-Twin 1 200 cm³ (45°) | 56 ch · 5 200 tr/min |
-| Guêpe 900 RS | Roadster+ | 3 cyl 900 cm³ | 131 ch · 11 000 tr/min |
-| Frelon 600 RR | Supersport | 4 cyl 600 cm³ | 122 ch · 15 500 tr/min |
-| Fauvette 1000 RR | Sportive | 4 cyl 1 000 cm³ | 207 ch · 13 500 tr/min |
-| Kaze R1 CP4 | Superbike | 4 cyl Crossplane 998 cm³ | 200 ch · 13 800 tr/min |
-| Corsa V4 S | Superbike | V4 1 103 cm³ Twin-Pulse | 216 ch · 14 000 tr/min |
-| Albatros 1300 GT | Routière | 4 cyl 1 300 cm³ | 148 ch · 9 400 tr/min |
-| Voltige E-R | Électrique | Prise directe | 103 ch · 12 500 tr/min |
+## Véhicules (88)
 
-### Voitures (10)
+<details>
+<summary>Motos (37)</summary>
 
-| Modèle | Catégorie | Architecture | Puissance / Zone rouge |
-|---|---|---|---|
-| Pivoine 1.0 T | Citadine | 3 cyl Turbo · Traction | 111 ch · 5 800 tr/min |
-| Braise 260 GTI | Compacte | 4 cyl Turbo · Traction DGL | 261 ch · 6 400 tr/min |
-| Solano 200 GT | Coupé | 4 cyl Atmo · Propulsion | 195 ch · 7 000 tr/min |
-| Valmont 340i | Berline | 6 cyl ligne · Propulsion | 342 ch · 6 700 tr/min |
-| Tonnerre V8 5.0 | Muscle | V8 5.0 Atmo · Propulsion | 450 ch · 6 800 tr/min |
-| Cimes RS4 | Rallye | Boxer 4 Turbo · Intégrale | 320 ch · 6 800 tr/min |
-| Apex GT3 RS | Piste | Flat-6 4.0 Atmo · Propulsion | 525 ch · 8 800 tr/min |
-| Vento V10 | Supercar | V10 5.2 · Propulsion | 606 ch · 8 500 tr/min |
-| Bivouac 4×4 V6 | 4×4 | V6 3.5 · Intégrale | 246 ch · 5 800 tr/min |
-| Éclair EV AWD | Électrique | Bimoteur · Intégrale | 468 ch · 13 500 tr/min |
+| Modèle | Catégorie | Architecture | Puissance | Masse |
+|---|---|---|---|---|
+| Mésange 125 | 125 | Mono 125 cm³ | 15 ch | 128 kg |
+| Faucon 450 SM | Supermotard | Mono 450 cm³ | 55 ch | 118 kg |
+| Alouette 500 | Classique | Mono 500 cm³ | 34 ch | 162 kg |
+| Vireo 750 R | Roadster | Twin 750 cm³ | 110 ch | 192 kg |
+| Scrambler 900 | Scrambler | Twin 900 · 270° | 65 ch | 223 kg |
+| Bison 1200 V | Custom | V-Twin 1 200 cm³ | 56 ch | 282 kg |
+| Guêpe 900 RS | Roadster+ | 3 cyl 900 cm³ | 131 ch | 184 kg |
+| Frelon 600 RR | Supersport | 4 cyl 600 · 16 200 tr | 122 ch | 186 kg |
+| Fauvette 1000 RR | Sportive | 4 cyl 1 000 cm³ | 207 ch | 198 kg |
+| Kaze R1 CP4 | Superbike | 4 cyl Crossplane 998 | 200 ch | 201 kg |
+| Corsa V4 S | Superbike | V4 1 103 cm³ · Desmo | 215 ch | 195 kg |
+| Albatros 1300 GT | Routière | 4 cyl 1 300 cm³ | 148 ch | 275 kg |
+| Voltige E-R | Électrique | Électrique direct | 103 ch | 212 kg |
+| Moineau 250 R | Sportive A2 | Twin 249 cm³ | 38 ch | 166 kg |
+| Grillon 300 | 125 | Mono 300 cm³ | 28 ch | 148 kg |
+| Gerboise 250 E | Tout-terrain | Mono 250 cm³ | 42 ch | 110 kg |
+| Chacal 690 SM | Supermotard | Mono 690 cm³ | 74 ch | 152 kg |
+| Hyène 950 RVE | Supermotard | V-Twin 937 cm³ | 114 ch | 182 kg |
+| Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
+| Buse 900 T | Classique | Twin parallèle 900 | 65 ch | 216 kg |
+| Pie-grièche 700 | Roadster | Twin CP2 690 cm³ | 74 ch | 184 kg |
+| Autour 937 S | Roadster | V-Twin 937 cm³ | 111 ch | 188 kg |
+| Épervier 800 XC | Trail | 3 cyl 800 cm³ | 95 ch | 206 kg |
+| Bourdon 1200 RS | Roadster+ | 3 cyl 1160 cm³ | 180 ch | 198 kg |
+| Bouquetin 700 Rallye | Trail | Twin 690 cm³ | 73 ch | 204 kg |
+| Mouflon 1250 GS | Trail | Boxer 1254 cm³ | 136 ch | 249 kg |
+| Coyote 883 | Custom | V-Twin 883 cm³ | 52 ch | 247 kg |
+| Mammouth 1900 T | Custom | V-Twin 1 923 cm³ | 105 ch | 330 kg |
+| Libellule 400 RR | Supersport | 4 cyl 400 cm³ | 78 ch | 188 kg |
+| Sirocco 675 R | Supersport | 3 cyl 675 cm³ | 128 ch | 184 kg |
+| Gerfaut V4 Tourer | GT | V4 1 158 cm³ | 170 ch | 238 kg |
+| Ouragan H2 K | Superbike | 4 cyl 998 compresseur | 231 ch | 238 kg |
+| Busard 1340 R | Sport-GT | 4 cyl 1 340 cm³ | 190 ch | 264 kg |
+| Cigogne 1800 Bagger | Routière | Flat-6 1 833 cm³ | 126 ch | 367 kg |
+| Grue 1000 XR | Routière | 4 cyl 999 cm³ | 165 ch | 226 kg |
+| Étincelle 11 kW | Électrique | Électrique 11 kW | 24 ch | 142 kg |
+| Éclipse SBK-E | Électrique | Électrique 171 ch | 171 ch | 258 kg |
+
+</details>
+
+<details>
+<summary>Voitures (51)</summary>
+
+| Modèle | Catégorie | Architecture | Puissance | Masse |
+|---|---|---|---|---|
+| Pivoine 1.0 T | Citadine | 3 cyl Turbo • Traction | 111 ch | 1010 kg |
+| Braise 260 GTI | Compacte | 4 cyl Turbo • Traction DGL | 261 ch | 1280 kg |
+| Solano 200 GT | Coupé | 4 cyl Atmo • Propulsion | 195 ch | 1240 kg |
+| Valmont 340i | Berline | 6 cyl ligne • Propulsion | 342 ch | 1560 kg |
+| Tonnerre V8 5.0 | Muscle | V8 5.0 Atmo • Propulsion | 450 ch | 1650 kg |
+| Cimes RS4 | Rallye | Boxer 4 Turbo • Intégrale | 320 ch | 1380 kg |
+| Apex GT3 RS | Piste | Flat-6 4.0 Atmo • Propulsion | 525 ch | 1450 kg |
+| Vento V10 | Supercar | V10 5.2 • Propulsion | 606 ch | 1370 kg |
+| Bivouac 4×4 V6 | 4×4 | V6 3.5 • Intégrale | 246 ch | 2050 kg |
+| Éclair EV AWD | Électrique | Électrique • Intégrale | 468 ch | 1880 kg |
+| Puce 660 | Citadine | 3 cyl 660 Turbo • Traction | 64 ch | 830 kg |
+| Luciole 1.2 | Citadine | 3 cyl 1.2 • Traction | 83 ch | 1045 kg |
+| Libellule e | Citadine | Électrique 136 ch • Traction | 136 ch | 1480 kg |
+| Colibri 500 S | Citadine | 4 cyl 1.4 Turbo • Traction | 165 ch | 1070 kg |
+| Mistral 1.5 | Compacte | 4 cyl Turbo • Traction | 150 ch | 1305 kg |
+| Zéphyr Type-X | Compacte | 4 cyl Turbo 330 ch • Traction | 330 ch | 1385 kg |
+| Altaïr 400 | Compacte | 5 cyl Turbo 400 ch • Intégrale | 400 ch | 1545 kg |
+| Chamois 1300 | Classique | 4 cyl 1.3 atmo • Traction | 78 ch | 690 kg |
+| Berlinette 1600 | Classique | 4 cyl 1.6 • Propulsion arrière | 138 ch | 715 kg |
+| Comète 68 Fastback | Classique | V8 6.4 • Propulsion | 325 ch | 1580 kg |
+| Hachi 86 | Classique | 4 cyl 1.6 16S • Propulsion | 130 ch | 940 kg |
+| Quattra Groupe B | Classique | 5 cyl Turbo 480 ch • Intégrale | 480 ch | 1090 kg |
+| Brise RS Roadster | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 184 ch | 1030 kg |
+| Riviera 4.0 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 503 ch | 1790 kg |
+| Criquet R500 | Cabriolet | 4 cyl 2.0 • Propulsion | 263 ch | 560 kg |
+| Onyx 86 GR | Coupé | Boxer 4 2.4 • Propulsion | 234 ch | 1275 kg |
+| Kitsune Z 400 | Coupé | V6 3.0 biturbo • Propulsion | 405 ch | 1570 kg |
+| Valmont M4 C | Coupé | 6 cyl ligne biturbo • Propulsion | 510 ch | 1650 kg |
+| Godaï R35 | Coupé | V6 3.8 biturbo • Intégrale | 570 ch | 1720 kg |
+| Aurélia GT V12 | GT | V12 6.5 atmo • Propulsion | 800 ch | 1630 kg |
+| Sterling V8 Vantage | GT | V8 4.0 biturbo • Propulsion | 535 ch | 1605 kg |
+| Démon 6.2 S | Muscle | V8 6.2 compresseur • Propulsion | 717 ch | 1995 kg |
+| Raie Z06 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 670 ch | 1560 kg |
+| Ambassade 220 | Berline | 4 cyl Turbo • Propulsion | 197 ch | 1680 kg |
+| Quadrifoglio V6 | Berline | V6 2.9 biturbo • Propulsion | 510 ch | 1620 kg |
+| Foudre Triphase | Électrique | Trimoteur 1020 ch • Intégrale | 1020 ch | 2160 kg |
+| Boréal RS Break | Familiale | V8 4.0 biturbo • Intégrale | 600 ch | 2070 kg |
+| Fjord 240 Break | Familiale | 4 cyl 2.3 • Propulsion | 131 ch | 1340 kg |
+| Tribu 7 | Familiale | 4 cyl Turbo • Traction | 160 ch | 1610 kg |
+| Massif 2.0 AWD | SUV | 4 cyl Turbo • Intégrale | 218 ch | 1690 kg |
+| Titan V8 S | SUV | V8 4.0 biturbo • Intégrale | 650 ch | 2200 kg |
+| Mulet 4×4 court | 4×4 | 4 cyl 1.5 • Intégrale | 102 ch | 1110 kg |
+| Baroudeur Pick-up | Utilitaire | 4 cyl biturbo diesel • Intégrale | 213 ch | 2130 kg |
+| Colosse V8 Raptor | Utilitaire | V8 compresseur 700 ch • Intégrale | 700 ch | 2650 kg |
+| Facteur Fourgonnette | Utilitaire | 4 cyl 1.5 diesel • Traction | 102 ch | 1390 kg |
+| Atelier Grand Fourgon | Utilitaire | 4 cyl 2.2 diesel • Propulsion | 170 ch | 2180 kg |
+| Corsaire V8 T | Supercar | V8 3.9 biturbo vilebrequin plat • Propulsion | 720 ch | 1435 kg |
+| Tempête V12 SV | Supercar | V12 6.5 atmo • Intégrale | 770 ch | 1600 kg |
+| Absolue Seize | Hypercar | W16 8.0 quadriturbo • Intégrale | 1500 ch | 1995 kg |
+| Néréide EV | Hypercar | 4 moteurs 1914 ch • Intégrale | 1914 ch | 2150 kg |
+| Mistral GT3 Course | Piste | Flat-6 4.2 • Propulsion | 565 ch | 1265 kg |
+
+</details>
 
 ## Commandes
 
@@ -52,29 +133,37 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 |---|---|
 | `Z` `Q` `S` `D` / Flèches | Accélérer, freiner, diriger |
 | `E` / `A` | Passer / rétrograder un rapport |
+| `B` | Mode de boîte : Éco, Route, Sport, Manuelle |
 | `Espace` | Frein arrière / frein à main |
+| `C` | Changer de caméra (dont vue intérieure et vue libre) |
+| Souris glissée, molette | Regarder autour, zoomer |
+| `H` | Recentrer la vue |
+| `J` | Jour, soir, nuit, cycle |
 | `M` | Grande carte (téléportation au clic) |
-| `G` | Garage |
-| `L` | Livraisons |
-| `C` | Changer de caméra |
+| `G` / `L` | Garage / livraisons et taxi |
 | `V` | Basculer moto / voiture |
 | `R` | Replacer et réparer |
 | `Échap` | Menu / pause |
 
+Toutes les touches se modifient dans le menu ; les manettes sont reconnues.
+
 ### Mobile
 
-- Modes de pilotage dans le menu : **Auto**, **Accéléromètre** (calcul sur le vecteur gravité sans saut à 90°, recalibration manuelle, sensibilité et inversion, HTTPS requis sur mobile), **Boutons**, **Désactivé**.
-- Choix d'orientation dans le menu : **Auto**, **Paysage** ou **Portrait**, avec HUD dédié (compteur compact en bas au centre en paysage, bande supérieure partagée et FOV élargi en portrait).
+- Pilotage au choix dans le menu : **Auto**, **Accéléromètre** (HTTPS requis, autorisation demandée sur iOS), **Boutons**, **Désactivé**.
+- Direction au doigt : **flèches** ou **curseur** horizontal progressif.
+- Orientation **Auto**, **Paysage** ou **Portrait**. Glisser un doigt sur l'image pour regarder autour, pincer pour zoomer.
 
 ## Structure
 
-- `src/physique/` : dynamique moto et voiture, pneus, aides, collisions.
-- `src/carte/` : génération de la Grande Île d'Azur, mémoire des mondes, rendu par tuiles.
-- `src/audio/` : synthèse moteur `AudioWorklet`.
-- `src/motos.ts`, `src/voitures.ts` : fiches techniques des 23 véhicules.
-- `src/modeleMoto.ts`, `src/modeleVoiture.ts` : géométries 3D et déformations.
-- `src/mobile.ts`, `src/hud.ts` : contrôles tactiles/accéléromètre et affichage.
-- `tests/` : suite de tests unitaires et physiques Node (`node --test`).
+- `src/physique/` : moto, voiture, pneus, boîte de vitesses, sol et bordures, collisions, corps articulé.
+- `src/carte/` : génération du monde, mémoire des mondes, rendu par tuiles.
+- `src/audio/` : voix moteur et synthèse `AudioWorklet`.
+- `src/trafic.ts`, `src/itineraire.ts` : circulation et GPS.
+- `src/motos.ts`, `src/motosPlus.ts`, `src/voitures.ts`, `src/voituresPlus.ts` : fiches techniques.
+- `src/modeleMoto.ts`, `src/modeleVoiture.ts` : carrosseries, habitacles et déformations.
+- `src/livraisons.ts`, `src/frolements.ts`, `src/garage.ts` : missions, primes, préparation.
+- `src/heure.ts`, `src/monde.ts`, `src/camera.ts`, `src/mobile.ts`, `src/hud.ts` : ciel, vues, commandes tactiles, affichage.
+- `tests/` : tests unitaires et physiques Node (`node --test`).
 
 ## Développement
 

@@ -1,5 +1,6 @@
 /** Petits outils de modélisation : tout est assemblé en un seul maillage à couleurs par sommet. */
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export const toon = (o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ roughness: 0.56, metalness: 0.14, ...o });
@@ -24,6 +25,10 @@ export class Atelier {
   }
   boite(t: P3, p: P3, couleur: number, r: P3 = [0, 0, 0]) {
     return this.ajouter(new THREE.BoxGeometry(...t), couleur, place(p, r));
+  }
+  /** Boîte aux arêtes arrondies : sellerie, garnitures. */
+  galet(t: P3, p: P3, couleur: number, r: P3 = [0, 0, 0], rayon = 0.03) {
+    return this.ajouter(new RoundedBoxGeometry(...t, 2, Math.min(rayon, Math.min(...t) * 0.48)), couleur, place(p, r));
   }
   bille(r: number, p: P3, couleur: number, e: P3 = [1, 1, 1], rot: P3 = [0, 0, 0]) {
     return this.ajouter(new THREE.SphereGeometry(r, 14, 10), couleur, place(p, rot, e));

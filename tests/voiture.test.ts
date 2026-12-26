@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { creerDegats } from "../src/degats.ts";
 import { NIVEAUX, type Aides } from "../src/physique/aides.ts";
 import { G } from "../src/physique/maths.ts";
 import { COMMANDES_NEUTRES, type Commandes } from "../src/physique/vehicule.ts";
@@ -59,4 +60,24 @@ test("voiture : un pilote automatique boucle la piste sans sortir", () => {
     c.pas(cmd, lireSol); assert.equal(c.chute, false);
   }
   assert.ok(fait >= n - 5); assert.ok(pire < 4.5, `écart ${pire} m`);
+});
+
+test("voiture : freiner jusqu'à l'arrêt ne part pas en marche arrière ; un second appui, si", () => {
+  const c = rouler({ v: 15, duree: 8, niveau: "route", cmd: () => ({ freinAvant: 1 }) });
+  assert.ok(Math.abs(c.u) < 0.3 && c.rapport > 0, `u ${c.u.toFixed(2)}, rapport ${c.rapport}`);
+  const r = rouler({ v: 15, duree: 10, niveau: "route", cmd: (t) => ({ freinAvant: t < 5 || t > 5.4 ? 1 : 0 }) });
+  assert.ok(r.u < -1 && r.rapport === -1, `u ${r.u.toFixed(2)}`);
+});
+
+test("voiture : le point mort n'immobilise pas une boîte automatique", () => {
+  const c = rouler({ duree: 3, niveau: "route", cmd: (t, c) => { if (t === 0) c.rapport = 0; return { gaz: 1 }; } });
+  assert.ok(c.u > 5, `u ${c.u.toFixed(1)}`);
+});
+
+test("voiture : une roue avant arrachée allonge le freinage", () => {
+  const arret = (abime: boolean) => {
+    const c = rouler({ v: 25, duree: 8, niveau: "route", cmd: (t, c) => { if (t === 0 && abime) { c.degats = creerDegats(); c.degats.roues[0] = 1; } return { freinAvant: 1 }; }, suivi: (_t, c) => c.u < 0.3 });
+    return Math.hypot(c.x, c.z);
+  };
+  assert.ok(arret(true) > arret(false) * 1.1);
 });

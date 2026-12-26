@@ -6,17 +6,17 @@ import type { Commandes } from "./physique/vehicule.ts";
 export const ACTIONS = {
   gaz: "Accélérer", frein: "Freiner (avant et arrière)", freinAr: "Frein arrière, ou frein à main", gauche: "Tourner à gauche", droite: "Tourner à droite",
   monter: "Rapport supérieur", descendre: "Rapport inférieur", embrayage: "Embrayage", avance: "Poids vers l'avant (stoppie)", recule: "Poids vers l'arrière (wheeling)",
-  vehicule: "Moto ou voiture", camera: "Changer de vue", carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", pluie: "Pluie", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
+  vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle", carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
 } as const;
 export type Action = keyof typeof ACTIONS;
 
-// Codes physiques : « KeyW » est la touche Z d'un clavier français.
+// Codes physiques : « KeyW » est la touche Z d'un clavier français, « Semicolon » sa touche M.
 const DEFAUT: Record<Action, string[]> = {
   gaz: ["ArrowUp", "KeyW"], frein: ["ArrowDown", "KeyS"], freinAr: ["Space"], gauche: ["ArrowLeft", "KeyA"], droite: ["ArrowRight", "KeyD"],
   monter: ["KeyE"], descendre: ["KeyQ"], embrayage: ["ShiftLeft"], avance: ["KeyF", "KeyI"], recule: ["KeyR", "KeyK"],
-  vehicule: ["KeyV"], camera: ["KeyC"], carte: ["KeyM"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], pluie: ["KeyO"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
+  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], pluie: ["KeyO"], heure: ["KeyJ"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
 };
-const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, menu: 9, pluie: 12, style: 13, vehicule: 14, mesures: 8 };
+const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, menu: 9, pluie: 12, style: 13, vehicule: 14, mesures: 8, boite: 11, recentrer: 15 };
 const CLE = "b3d.touches";
 
 export class Entrees {
@@ -28,6 +28,8 @@ export class Entrees {
   manetteStandard = true;
   /** Quand elle est définie, reçoit la prochaine touche (changement de réglage). */
   capture: ((code: string) => void) | null = null;
+  /** Stick droit horizontal : regard de côté. */
+  regard = 0;
   private bas = new Set<string>();
   private file: Action[] = [];
   private avant: boolean[] = [];
@@ -41,6 +43,8 @@ export class Entrees {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const a = this.action(e.code);
       if (!a) return;
+      // Curseurs et cases du menu gardent leurs touches ; seul Échap reste au jeu.
+      if ((e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) && a !== "menu") return;
       if (!(e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter"))) e.preventDefault();
       if (!e.repeat) this.file.push(a);
       this.bas.add(e.code);
@@ -52,9 +56,13 @@ export class Entrees {
   private action(code: string) { return (Object.keys(this.touches) as Action[]).find((a) => this.touches[a].includes(code)); }
   changer(a: Action, code: string) {
     for (const k of Object.keys(this.touches) as Action[]) this.touches[k] = this.touches[k].filter((c) => c !== code);
-    this.touches[a] = [code]; localStorage.setItem(CLE, JSON.stringify(this.touches));
+    this.touches[a] = [code];
+    try { localStorage.setItem(CLE, JSON.stringify(this.touches)); } catch { /* stockage refusé : réglage valable pour la partie */ }
   }
-  origine() { this.touches = structuredClone(DEFAUT); localStorage.removeItem(CLE); }
+  origine() { 
+    this.touches = structuredClone(DEFAUT);
+    try { localStorage.removeItem(CLE); } catch { /* stockage refusé */ }
+  }
   appuis(): Action[] {
     const f = this.file;
     this.file = [];
@@ -95,10 +103,12 @@ export class Entrees {
     const x = zone(p?.axes[0]), k = this.tenu("droite") - this.tenu("gauche");
     if (x !== 0) c.direction = Math.sign(x) * Math.abs(x) ** 1.5;
     else if (k !== 0) c.direction = voiture ? vers(c.direction, k, 3.4, 3.4) : this.clavier(k, c.direction, dt);
+    else if (this.mobile.actif && this.mobile.dirCurseur !== null) c.direction = vers(c.direction, this.mobile.dirCurseur, 7, 7);
     else if (this.mobile.utiliseAccelero) c.direction = this.mobile.directionAccelero(dt);
     else if (this.mobile.actif && this.mobile.dirBouton !== 0) {
       c.direction = voiture ? vers(c.direction, this.mobile.dirBouton, 3.4, 3.4) : this.clavier(this.mobile.dirBouton, c.direction, dt);
     } else c.direction = voiture ? vers(c.direction, 0, 3.4, 3.4) : this.clavier(0, c.direction, dt);
+    this.regard = zone(p?.axes[2], 0.25);
     const y = zone(p?.axes[3], 0.2);
     c.poids = vers(c.poids, y !== 0 ? -y : this.tenu("avance") - this.tenu("recule"), 4, 4);
     return c;

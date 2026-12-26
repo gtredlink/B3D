@@ -1,7 +1,10 @@
 /**
  * Système de livraisons : prise de colis, livraison, capacité d'emport
  * par véhicule, fragilité aux chocs et calcul des récompenses.
+ * Les courses de taxi suivent le même cycle, avec des passagers et leur confort.
  */
+import { MOTOS } from "./motos.ts";
+import { VOITURES } from "./voitures.ts";
 import { borne } from "./physique/maths.ts";
 
 export type TailleColis = "S" | "M" | "L" | "XL";
@@ -14,7 +17,11 @@ export interface CapaciteEmport {
   tailleMax: TailleColis;
   emplacements: number;
   poidsMaxKg: number;
+  /** Places assises en plus du conducteur. */
+  passagers: number;
 }
+
+type EmportBase = Omit<CapaciteEmport, "passagers">;
 
 export interface PointRelais {
   id: string;
@@ -29,7 +36,7 @@ export interface PointRelais {
 export const RAYON_RELAIS = 7.5;
 export const VITESSE_ARRET_RELAIS = 2.2; // m/s (~8 km/h)
 
-const EMPORT_BASE_MOTO: Record<string, CapaciteEmport> = {
+const EMPORT_BASE_MOTO: Record<string, EmportBase> = {
   sportive: { tailleMax: "S", emplacements: 1, poidsMaxKg: 10 },
   supersport600: { tailleMax: "S", emplacements: 1, poidsMaxKg: 10 },
   r1_cp4: { tailleMax: "S", emplacements: 1, poidsMaxKg: 10 },
@@ -38,7 +45,13 @@ const EMPORT_BASE_MOTO: Record<string, CapaciteEmport> = {
   gt: { tailleMax: "M", emplacements: 3, poidsMaxKg: 55 },
 };
 
-const EMPORT_BASE_VOITURE: Record<string, CapaciteEmport> = {
+/** Pour les motos sans règle propre : une sportive n'emporte presque rien, une routière a des valises. */
+const EMPORT_STYLE_MOTO: Record<string, EmportBase> = {
+  supersport: EMPORT_BASE_MOTO.sportive, sportive: EMPORT_BASE_MOTO.sportive, r1: EMPORT_BASE_MOTO.sportive, v4: EMPORT_BASE_MOTO.sportive,
+  trail: EMPORT_BASE_MOTO.trail, gt: EMPORT_BASE_MOTO.gt,
+};
+
+const EMPORT_BASE_VOITURE: Record<string, EmportBase> = {
   supercar: { tailleMax: "M", emplacements: 2, poidsMaxKg: 45 },
   gt3rs: { tailleMax: "S", emplacements: 1, poidsMaxKg: 25 },
   berline_l6: { tailleMax: "L", emplacements: 5, poidsMaxKg: 240 },
@@ -46,6 +59,9 @@ const EMPORT_BASE_VOITURE: Record<string, CapaciteEmport> = {
   electrique: { tailleMax: "L", emplacements: 5, poidsMaxKg: 240 },
   "4x4": { tailleMax: "XL", emplacements: 8, poidsMaxKg: 480 },
 };
+
+/** Places passagers des voitures à deux places ; les autres en ont quatre, une moto une seule. */
+const PASSAGERS_VOITURE: Record<string, number> = { supercar: 1, gt3rs: 1 };
 
 const MUL_POIDS_EMPORT = [1, 1.35, 1.75, 2.25] as const;
 
@@ -55,9 +71,10 @@ export function emportVehicule(
   niveauEmport = 0,
 ): CapaciteEmport {
   const niv = Math.max(0, Math.min(3, Math.floor(niveauEmport)));
-  const base: CapaciteEmport = genre === "moto"
-    ? (EMPORT_BASE_MOTO[id] ?? { tailleMax: "S", emplacements: 2, poidsMaxKg: 18 })
-    : (EMPORT_BASE_VOITURE[id] ?? { tailleMax: "L", emplacements: 4, poidsMaxKg: 165 });
+  const fiche = genre === "voiture" ? VOITURES.find((x) => x.id === id) : undefined;
+  const base: EmportBase = genre === "moto"
+    ? (EMPORT_BASE_MOTO[id] ?? EMPORT_STYLE_MOTO[MOTOS.find((x) => x.id === id)?.visuel.style ?? ""] ?? { tailleMax: "S", emplacements: 2, poidsMaxKg: 18 })
+    : (fiche?.emport ?? EMPORT_BASE_VOITURE[id] ?? { tailleMax: "L", emplacements: 4, poidsMaxKg: 165 });
 
   let ord = ORDRE_TAILLE[base.tailleMax];
   if (niv >= 2) ord = Math.min(3, ord + 1);
@@ -67,6 +84,7 @@ export function emportVehicule(
     tailleMax: TAILLE_PAR_ORDRE[ord],
     emplacements: base.emplacements + niv + bonusSlot,
     poidsMaxKg: Math.round(base.poidsMaxKg * MUL_POIDS_EMPORT[niv]),
+    passagers: genre === "moto" ? 1 : (fiche?.passagers ?? PASSAGERS_VOITURE[id] ?? 4),
   };
 }
 
@@ -85,9 +103,14 @@ export interface MissionLivraison {
   tempsCible: number;
   fragile: boolean;
   statut: StatutMission;
-  integrite: number; // 0..100
+  /** 0..100 : état du colis, ou confort ressenti par les passagers. */
+  integrite: number;
   tempsEcoule: number;
+  /** Nombre de personnes à bord : 0 pour un colis. */
+  passagers: number;
 }
+
+export const estTaxi = (m: Pick<MissionLivraison, "passagers">) => m.passagers > 0;
 
 export interface ResultatEmbarquement {
   ok: boolean;
@@ -95,10 +118,18 @@ export interface ResultatEmbarquement {
 }
 
 export function peutEmbarquer(
-  mission: Pick<MissionLivraison, "taille" | "emplacements" | "poidsKg">,
-  actives: readonly Pick<MissionLivraison, "emplacements" | "poidsKg">[],
+  mission: Pick<MissionLivraison, "taille" | "emplacements" | "poidsKg"> & { passagers?: number },
+  engagees: readonly (Pick<MissionLivraison, "emplacements" | "poidsKg"> & { passagers?: number })[],
   capacite: CapaciteEmport,
 ): ResultatEmbarquement {
+  if (mission.passagers) {
+    if (engagees.some((m) => m.passagers)) return { ok: false, raison: "Une course de taxi est déjà en cours" };
+    if (mission.passagers > capacite.passagers) {
+      return { ok: false, raison: `${mission.passagers} passagers pour ${capacite.passagers} place${capacite.passagers > 1 ? "s" : ""}` };
+    }
+    return { ok: true };
+  }
+  const actives = engagees.filter((m) => !m.passagers);
   if (ORDRE_TAILLE[mission.taille] > ORDRE_TAILLE[capacite.tailleMax]) {
     return { ok: false, raison: `Colis ${mission.taille} trop gros (max ${capacite.tailleMax})` };
   }
@@ -140,13 +171,31 @@ const CATALOGUE_COLIS: Record<TailleColis, { titres: string[]; poids: [number, n
   },
 };
 
+const CLIENTS_TAXI: Record<number, string[]> = {
+  1: ["Voyageur pressé", "Médecin de garde", "Touriste perdu", "Pilote sans volant", "Cliente du marché"],
+  2: ["Couple en week-end", "Deux randonneurs", "Deux collègues"],
+  3: ["Trois musiciens", "Famille avec enfant", "Trois surfeurs"],
+  4: ["Équipe de mécanos", "Bande d'amis", "Famille au complet"],
+};
+const MASSE_PASSAGER = 75;
+/** Accélération (m/s²) au-delà de laquelle les passagers se plaignent. */
+export const SEUIL_CONFORT = 4.5;
+
+/** Forme enregistrée d'une mission : les relais sont repris par identifiant. */
+export type MissionSauvee = Omit<MissionLivraison, "depart" | "arrivee"> & { depart: string; arrivee: string };
+
 export class GestionnaireLivraisons {
   offres: MissionLivraison[] = [];
+  taxis: MissionLivraison[] = [];
   actives: MissionLivraison[] = [];
   livrees = 0;
   private relais: readonly PointRelais[] = [];
   private seq = 1;
-  private graine = 1337;
+  private graine: number;
+
+  constructor(graine = 1337) {
+    this.graine = Math.max(1, Math.floor(Math.abs(graine)) % 2147483647);
+  }
 
   private alea(): number {
     this.graine = (this.graine * 16807) % 2147483647;
@@ -195,12 +244,44 @@ export class GestionnaireLivraisons {
       statut: "disponible",
       integrite: 100,
       tempsEcoule: 0,
+      passagers: 0,
     };
+  }
+
+  private creerTaxi(passagers: number): MissionLivraison | null {
+    const m = this.creerOffre("S");
+    if (!m) return null;
+    const titres = CLIENTS_TAXI[passagers];
+    const diff = (m.depart.difficulte + m.arrivee.difficulte) * 0.5;
+    return {
+      ...m,
+      id: `taxi-${this.seq++}`,
+      titre: titres[Math.floor(this.alea() * titres.length)],
+      emplacements: 0,
+      poidsKg: passagers * MASSE_PASSAGER,
+      recompenseBase: Math.round(borne((90 + m.distanceM * 0.15) * diff * (1 + 0.18 * (passagers - 1)), 100, 2600) / 10) * 10,
+      // Les routes font environ 1,4 fois le vol d'oiseau.
+      tempsCible: Math.round((m.distanceM * 1.4) / 21 + 25),
+      fragile: false,
+      passagers,
+    };
+  }
+
+  private completerTaxis() {
+    // Toujours au moins un client seul : la course reste possible à moto.
+    while (this.taxis.length < 3 && this.relais.length >= 2) {
+      const seul = !this.taxis.some((m) => m.passagers === 1);
+      const m = this.creerTaxi(seul ? 1 : 1 + Math.floor(this.alea() * 4));
+      if (!m) break;
+      this.taxis.push(m);
+    }
   }
 
   rafraichirOffres() {
     this.offres = [];
+    this.taxis = [];
     if (this.relais.length < 2) return;
+    this.completerTaxis();
     // Assure un éventail équilibré couvrant S, M, L et XL à chaque tirage
     const tailles: TailleColis[] = ["S", "S", "M", "M", "L", "XL"];
     for (const t of tailles) {
@@ -210,6 +291,7 @@ export class GestionnaireLivraisons {
   }
 
   private completerOffres() {
+    this.completerTaxis();
     while (this.offres.length < 6 && this.relais.length >= 2) {
       const m = this.creerOffre();
       if (!m) break;
@@ -218,12 +300,13 @@ export class GestionnaireLivraisons {
   }
 
   accepter(id: string, capacite: CapaciteEmport): ResultatEmbarquement {
-    const idx = this.offres.findIndex((m) => m.id === id);
+    const liste = this.taxis.some((m) => m.id === id) ? this.taxis : this.offres;
+    const idx = liste.findIndex((m) => m.id === id);
     if (idx < 0) return { ok: false, raison: "Contrat introuvable" };
-    const m = this.offres[idx];
+    const m = liste[idx];
     const check = peutEmbarquer(m, this.actives, capacite);
     if (!check.ok) return check;
-    this.offres.splice(idx, 1);
+    liste.splice(idx, 1);
     m.statut = "a_recuperer";
     m.integrite = 100;
     m.tempsEcoule = 0;
@@ -253,6 +336,34 @@ export class GestionnaireLivraisons {
     return retirees;
   }
 
+  /** Vrai si un colis ou un passager est à bord. */
+  get aBord(): boolean {
+    return this.actives.some((m) => m.statut === "en_cours");
+  }
+
+  exporter(): MissionSauvee[] {
+    return this.actives.map((m) => ({ ...m, depart: m.depart.id, arrivee: m.arrivee.id }));
+  }
+
+  /** Reprend les missions enregistrées ; celles qui ne sont plus lisibles sont ignorées. */
+  restaurer(sauvees: unknown) {
+    if (!Array.isArray(sauvees)) return;
+    const nombre = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
+    for (const s of sauvees as Partial<MissionSauvee>[]) {
+      if (!s || typeof s !== "object") continue;
+      const depart = this.relais.find((r) => r.id === s.depart), arrivee = this.relais.find((r) => r.id === s.arrivee);
+      if (!depart || !arrivee || !s.taille || !(s.taille in ORDRE_TAILLE) || typeof s.titre !== "string") continue;
+      if (s.statut !== "a_recuperer" && s.statut !== "en_cours") continue;
+      const { emplacements, poidsKg, distanceM, recompenseBase, tempsCible, integrite, tempsEcoule, passagers } = s;
+      if (!nombre(emplacements) || !nombre(poidsKg) || !nombre(distanceM) || !nombre(recompenseBase)
+        || !nombre(tempsCible) || !nombre(integrite) || !nombre(tempsEcoule) || !nombre(passagers)) continue;
+      this.actives.push({
+        id: `reprise-${this.seq++}`, titre: s.titre, taille: s.taille, statut: s.statut, fragile: s.fragile === true, depart, arrivee,
+        emplacements, poidsKg, distanceM, recompenseBase, tempsCible, integrite: Math.min(100, integrite), tempsEcoule, passagers,
+      });
+    }
+  }
+
   masseTotaleEnCours(): number {
     return this.actives.reduce((s, m) => s + (m.statut === "en_cours" ? m.poidsKg : 0), 0);
   }
@@ -262,7 +373,16 @@ export class GestionnaireLivraisons {
   }
 
   poidsReserveTotal(): number {
-    return this.actives.reduce((s, m) => s + m.poidsKg, 0);
+    return this.actives.reduce((s, m) => s + (estTaxi(m) ? 0 : m.poidsKg), 0);
+  }
+
+  /** Une conduite brusque (freinage, virage, relance) use le confort des passagers. */
+  ressentir(acceleration: number, dt: number) {
+    const exces = Math.min(acceleration, 14) - SEUIL_CONFORT;
+    if (!(exces > 0)) return;
+    for (const m of this.actives) {
+      if (estTaxi(m) && m.statut === "en_cours") m.integrite = Math.max(0, m.integrite - exces * 2.4 * dt);
+    }
   }
 
   subirChocCargaison(intensite: number): string[] {
@@ -270,10 +390,11 @@ export class GestionnaireLivraisons {
     const msgs: string[] = [];
     for (const m of this.actives) {
       if (m.statut !== "en_cours") continue;
-      const mult = m.fragile ? 2.2 : 1.0;
+      const mult = m.fragile || estTaxi(m) ? 2.2 : 1.0;
       const perte = borne((intensite - 3.0) * 3.8 * mult, 1, 55);
       m.integrite = Math.max(0, Math.round(m.integrite - perte));
-      if (m.fragile && perte >= 8) msgs.push(`Colis fragile abîmé (${m.integrite} %)`);
+      if (estTaxi(m)) msgs.push(`Passagers secoués (confort ${m.integrite} %)`);
+      else if (m.fragile && perte >= 8) msgs.push(`Colis fragile abîmé (${m.integrite} %)`);
     }
     return msgs;
   }
@@ -300,7 +421,10 @@ export class GestionnaireLivraisons {
           const baseAjustee = Math.round(m.recompenseBase * factInt);
           const penaliteCasse = m.recompenseBase - baseAjustee;
           const bonusRapide = m.tempsEcoule <= m.tempsCible ? Math.round(m.recompenseBase * 0.20) : 0;
-          const bonusIntact = m.fragile && m.integrite >= 98 ? Math.round(m.recompenseBase * 0.15) : 0;
+          // Colis fragile intact, ou pourboire des passagers bien conduits.
+          const bonusIntact = estTaxi(m)
+            ? Math.round(m.recompenseBase * 0.25 * borne((m.integrite - 60) / 40, 0, 1))
+            : m.fragile && m.integrite >= 98 ? Math.round(m.recompenseBase * 0.15) : 0;
           const gain = Math.max(50, baseAjustee + bonusRapide + bonusIntact);
           aRetirer.push(i);
           this.livrees++;

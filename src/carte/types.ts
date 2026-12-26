@@ -34,6 +34,14 @@ export interface TronconRoute {
   importance: number; // 1 (majeure) à 5 (piste)
   noeudDepart?: number;
   noeudArrivee?: number;
+  /** Surlargeur revêtue (m) par point, à droite puis à gauche du sens du tracé : bretelles et aires de service. */
+  surLargeurD?: ArrayLike<number>;
+  surLargeurG?: ArrayLike<number>;
+  /** Nature du revêtement de la surlargeur : bitume (station, garage) ou stabilisé (relais). */
+  surLargeurStabilisee?: ArrayLike<number>;
+  /** Hauteur (m) du trottoir par point, à droite puis à gauche : 0 hors trottoir, fondu linéaire aux extrémités. Rendu et physique lisent ces tableaux. */
+  trottoirD?: ArrayLike<number>;
+  trottoirG?: ArrayLike<number>;
 }
 
 export interface PointDepart {
@@ -55,6 +63,8 @@ export interface BatimentMonde {
   mur: number;
   toit: number;
   style: "maison" | "hangar" | "phare" | "refuge" | "clocher" | "immeuble";
+  /** Îlot urbain de Port-Azur (0..3, 4 = faubourg) : les bâtiments d'un même îlot sont fusionnés au rendu. */
+  ilot?: number;
 }
 
 export interface NoeudMonde {
@@ -63,6 +73,10 @@ export interface NoeudMonde {
   z: number;
   y: number;
   nom: string;
+  /** Rayon (m) du plateau horizontal commun à tous les bras : chaussée, physique et rendu y sont à l'altitude y. */
+  rayon?: number;
+  /** Giratoire : anneau roulable entre rIlot et rExt, centré sur le nœud, parcouru en sens antihoraire vu de dessus. */
+  giratoire?: { rIlot: number; rExt: number };
 }
 
 export interface DonneesMonde {
@@ -78,9 +92,36 @@ export interface DonneesMonde {
   relais: PointRelais[];
   departs: PointDepart[];
   noeuds: NoeudMonde[];
+  /** Arbres d'alignement et de placette de Port-Azur (e = échelle). */
+  arbres?: { x: number; z: number; e: number }[];
   longueurTotale: number;
   hauteurNaturelle: (x: number, z: number) => number;
   lireBiome: (x: number, z: number, y?: number) => Biome;
+}
+
+/** Plante ou rocher semé dans une cellule de 48 m : même objet pour le rendu et pour la collision. */
+export interface PlanteMonde {
+  genre: "pin" | "arbre" | "cypres" | "roc";
+  x: number;
+  z: number;
+  /** Altitude du pied (légèrement enfoncé dans le sol). */
+  y: number;
+  /** Échelle et rotation (rad) du modèle. */
+  e: number;
+  rot: number;
+  /** Rayon de l'obstacle : tronc, ou emprise du rocher. */
+  r: number;
+}
+
+/** Mobilier routier solide : une seule liste, lue par le rendu et par les collisions. */
+export interface DecorRoutier {
+  bornes: { x: number; y: number; z: number; cap: number }[];
+  lampadaires: { x: number; y: number; z: number; cap: number; c: number; tx: number; tz: number }[];
+  /** Poteaux de la galerie de montagne. */
+  piliers: { x: number; y: number; z: number; cap: number }[];
+  /** Piles du viaduc, du fond (yBas) au dessous du tablier (yHaut). */
+  piles: { x: number; z: number; yBas: number; yHaut: number; cap: number }[];
+  rails: { x1: number; z1: number; y1: number; x2: number; z2: number; y2: number; chevron: boolean; tx: number; tz: number; cote: number }[];
 }
 
 export interface Carte {
@@ -104,4 +145,15 @@ export interface Carte {
   zoneEn(x: number, z: number): string;
   estDansEau?(x: number, z: number): boolean;
   lireBiome?(x: number, z: number): Biome;
+  /** Distance (m) au bord revêtu de la route au sol la plus proche, négative sur la chaussée ; Infinity au-delà de ~45 m. */
+  bordRoute?(x: number, z: number, saufRouteId?: string): number;
+  /** Altitude d'un sommet du terrain rendu : sol physique, abaissé sous les chaussées et l'esplanade. */
+  hauteurTerrainRendu?(x: number, z: number): number;
+  /** Têtes lumineuses des lampadaires, pour l'éclairage de nuit. */
+  lampadaires?: readonly { x: number; y: number; z: number }[];
+  /** Grille carrée du relief lointain (n × n sommets sur `taille` mètres, centrée en 0), toujours sous les chaussées. */
+  grilleHorizon?(): { n: number; taille: number; ys: Float32Array };
+  /** Plante de la cellule (ix, iz) de 48 m, ou null : semis déterministe partagé par le rendu et les obstacles. */
+  plante?(ix: number, iz: number): PlanteMonde | null;
+  readonly decor?: DecorRoutier;
 }

@@ -1,10 +1,10 @@
 /**
  * Moteur audio temps réel :
  * - Synthèse physique de combustion 4 temps en AudioWorklet (vrais calages d'allumage, pot, rupteur, pétarades)
- * - Formants d'échappement dédiés pour les 19 véhicules (10 motos + 9 voitures)
+ * - Une voix par architecture (mono, twins, 3, 4, 5, 6, 8, 10, 12 et 16 cylindres, diesel, électrique), déclinée pour chaque modèle
  * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
  */
-import { CODE_WORKLET, profilPourVehicule, type ProfilMoteur } from "./audio/moteurDsp.ts";
+import { CODE_WORKLET, profilPourVehicule, type FicheSonore, type ProfilMoteur } from "./audio/moteurDsp.ts";
 import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 
@@ -183,10 +183,24 @@ export class Son {
     f.frequency.exponentialRampToValueAtTime(750, t + 0.22);
     const g = c.createGain();
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.11 * intensite, t + 0.02);
+    g.gain.linearRampToValueAtTime(0.035 * intensite, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     s.connect(f).connect(g).connect(this.sortie);
     s.start(t); s.stop(t + 0.26);
+  }
+
+  /** Boîte à double embrayage : le petit « brap » grave de la coupure d'allumage à la montée de rapport. */
+  private petDsg(charge: number) {
+    if (!this.ctx || this.muet) return;
+    const c = this.ctx, t = c.currentTime + 0.02, fin = t + 0.15, vol = 0.09 + 0.07 * charge;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.setValueAtTime(vol * 0.8, t + 0.06); g.gain.exponentialRampToValueAtTime(0.001, fin);
+    const corps = c.createBiquadFilter(); corps.type = "lowpass"; corps.frequency.setValueAtTime(620, t); corps.frequency.exponentialRampToValueAtTime(210, fin); corps.Q.value = 3;
+    const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(98, t); o.frequency.exponentialRampToValueAtTime(58, fin);
+    const s = c.createBufferSource(); s.buffer = this.bruitBuf; const sg = c.createGain(); sg.gain.value = 0.55;
+    o.connect(corps); s.connect(sg).connect(corps); corps.connect(g).connect(this.sortie);
+    o.start(t); o.stop(fin + 0.02); s.start(t, Math.random()); s.stop(fin + 0.02);
   }
 
   choc(intensite: number) {
@@ -239,7 +253,7 @@ export class Son {
     const cle = `${m.genre}:${m.fiche.id}`;
     if (cle !== this.vehiculeActif) {
       this.vehiculeActif = cle;
-      const profil = profilPourVehicule(m.fiche.id, m.fiche.typeSon, m.genre);
+      const profil = profilPourVehicule(m.fiche.id, m.fiche.typeSon, m.genre, m.fiche as unknown as FicheSonore);
       this.profilActif = profil;
       this.dernierRapport = m.rapport;
       this.dernierTours = m.tours;
@@ -261,6 +275,7 @@ export class Son {
 
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {
+      if (!pause && charge > 0.35 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && m.tours > m.fiche.rupteur * 0.4 && (m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage) this.petDsg(charge);
       if (!pause && !m.panneSeche && p.pop > 0.35 && m.tours > m.fiche.rupteur * 0.48) {
         this.worklet?.port.postMessage({ type: "pop", force: 0.45 + p.pop * 0.4 });
       }
@@ -298,11 +313,11 @@ export class Son {
     v(this.moteurGain.gain, m.panneSeche ? 0 : 0.72, 0.05);
 
     // Sifflement de turbine turbo
-    v(this.turboOsc.frequency, 1800 + m.pressionTurbo * 3400, 0.04);
-    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo * 0.042 : 0, 0.05);
+    v(this.turboOsc.frequency, 1500 + m.pressionTurbo * 1900, 0.12);
+    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * 0.006 : 0, 0.12);
 
     // Vent, roulement bitume, gravier/herbe et crissement double-bande
-    v(this.vent.gain, borne((m.vitesse / 62) ** 2, 0, 1) * 0.44, 0.1);
+    v(this.vent.gain, borne((m.vitesse / 62) ** 2, 0, 1) * 0.11, 0.1);
     v(this.ventF.frequency, 280 + m.vitesse * 14, 0.1);
 
     const contacts = m.contacts();

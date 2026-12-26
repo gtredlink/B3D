@@ -145,7 +145,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   transition: opacity .16s ease;
   max-width: 90vw;
   pointer-events: none;
-  z-index: 6;
+  z-index: 30;
   backdrop-filter: blur(8px);
 }
 #message.vu { opacity: 1; }
@@ -378,6 +378,17 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 }
 .tactile-dir { display: flex; gap: 10px; }
 .tactile-dir[hidden], .tactile-frein-gauche[hidden], .tactile-frein-droite[hidden] { display: none; }
+/* Direction progressive au pouce */
+.curseur-dir {
+  position: relative; width: min(30vw, 250px); height: 72px; pointer-events: auto; touch-action: none; user-select: none;
+  background: rgba(18, 22, 32, 0.72); border: 2px solid rgba(255, 255, 255, 0.45); border-radius: 36px;
+}
+.curseur-dir[hidden] { display: none; }
+.curseur-dir i { position: absolute; left: 50%; top: 14px; bottom: 14px; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, 0.4); }
+.curseur-dir span { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--papier); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+.curseur-dir.actif { border-color: #f5b83d; }
+.curseur-dir.actif span { background: #f5b83d; }
+#tactile.orient-portrait .curseur-dir { width: min(44vw, 200px); }
 .pedale-dir {
   width: 68px;
   height: 68px;
@@ -492,3 +503,26 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 .invite-paysage-boite p { font-size: .88rem; color: #4a5568; margin: .5rem 0 1rem; }
 .invite-paysage-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .invite-paysage-actions #btn-passer-portrait { background: var(--bleu); color: #fff; }
+
+/* Choix du véhicule */
+#showroom { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(14, 18, 28, 0.55); z-index: 14; padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
+#showroom[hidden] { display: none; }
+.showroom-boite { width: min(1080px, 100%); height: 92dvh; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.showroom-boite .garage-entete { margin-bottom: 0; }
+#sr-recherche, #sr-tri { font: inherit; font-size: .88rem; padding: .4rem .6rem; border-radius: 8px; border: 1px solid #cbd4de; background: #fff; color: var(--encre); min-width: 0; }
+#sr-recherche { width: 11rem; }
+.sr-categories { flex: none; }
+.sr-categories button { font-size: .78rem; padding: .26rem .6rem; }
+.sr-liste { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; align-content: start; grid-auto-rows: max-content; padding: 2px; }
+.sr-carte { height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; padding: .6rem .7rem; background: #edf2f7; color: var(--encre); border: 1px solid #d5dde7; border-top: 5px solid var(--teinte); border-radius: 10px; line-height: 1.25; }
+.sr-carte:hover { background: #e2eaf2; }
+.sr-carte[aria-pressed="true"] { background: #fff9ec; border-color: #f5b83d; border-top-color: var(--teinte); box-shadow: 0 0 0 2px #f5b83d; }
+.sr-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.sr-tete em { font-style: normal; font-size: .72rem; color: #526072; white-space: nowrap; }
+.sr-arch { font-size: .78rem; font-weight: 600; color: #334155; }
+.sr-texte { font-size: .78rem; font-weight: 400; color: #475569; flex: 1; }
+.sr-jauge { display: grid; grid-template-columns: 1fr auto; font-size: .74rem; font-weight: 400; column-gap: 6px; }
+.sr-jauge i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--bleu) var(--part), #cfd9e4 var(--part)); }
+@media (max-height: 480px) { .sr-texte { display: none; } .showroom-boite { height: 96dvh; } }
+#jeu { cursor: grab; }
+#jeu:active { cursor: grabbing; }

@@ -4,6 +4,7 @@
  * souffle d'échappement, pétarades à la décélération et rupteur.
  */
 import type { TypeSonMoteur } from "../physique/vehicule.ts";
+import { voixDe } from "./voix.ts";
 
 export interface ProfilMoteur {
   angles: number[];         // angles d'allumage en degrés [0..720)
@@ -122,6 +123,15 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     bodyHz: 82, bodyDb: 7.5, barkHz: 340, barkDb: 3.0,
     cutoffBase: 380, cutoffMax: 1650, pop: 0.80, gain: 0.76,
   },
+  v8plat: {
+    // Vilebrequin plat : deux 4 cylindres qui hurlent, allumage parfaitement régulier, sans glouglou
+    angles: [0, 90, 180, 270, 360, 450, 540, 630], poids: [1.06, 0.94, 1.05, 0.95, 1.06, 0.94, 1.05, 0.95],
+    freqDebut: 198, freqPot: 120, decay: 36, h2: 0.26, h3: 0.17, pulseGain: 0.52,
+    ordres: [2.0, 4.0, 6.0, 8.0], ordresGain: [0.34, 0.54, 0.28, 0.18], harmoniqueGain: 0.50,
+    souffle: 0.08,
+    bodyHz: 142, bodyDb: 4.0, barkHz: 1080, barkDb: 5.5,
+    cutoffBase: 620, cutoffMax: 3500, pop: 0.78, gain: 0.70,
+  },
   v10: {
     angles: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648],
     poids: [1.08, 0.90, 1.05, 0.92, 1.07, 0.91, 1.06, 0.93, 1.04, 0.92],
@@ -130,6 +140,69 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     souffle: 0.08,
     bodyHz: 155, bodyDb: 3.5, barkHz: 1220, barkDb: 4.5,
     cutoffBase: 680, cutoffMax: 3600, pop: 0.72, gain: 0.68,
+  },
+  v6: {
+    // Deux bancs de trois : allumage régulier à 120°, mais bancs inégaux, d'où un grain plus rauque que le 6 en ligne
+    angles: [0, 120, 240, 360, 480, 600], poids: [1.16, 0.80, 1.12, 0.84, 1.14, 0.80],
+    freqDebut: 152, freqPot: 88, decay: 27, h2: 0.30, h3: 0.14, pulseGain: 0.66,
+    ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.46, 0.42, 0.24, 0.10], harmoniqueGain: 0.36,
+    souffle: 0.08,
+    bodyHz: 108, bodyDb: 5.5, barkHz: 620, barkDb: 4.0,
+    cutoffBase: 470, cutoffMax: 2350, pop: 0.46, gain: 0.74,
+  },
+  l5: {
+    // 5 en ligne, un allumage tous les 144° : l'ordre 2,5 et son battement font la voix des groupe B
+    angles: [0, 144, 288, 432, 576], poids: [1.10, 0.92, 1.06, 0.88, 1.04],
+    freqDebut: 168, freqPot: 98, decay: 27, h2: 0.30, h3: 0.17, pulseGain: 0.70,
+    ordres: [0.5, 2.5, 5.0, 7.5], ordresGain: [0.20, 0.60, 0.30, 0.16], harmoniqueGain: 0.44,
+    souffle: 0.08,
+    bodyHz: 122, bodyDb: 5.0, barkHz: 700, barkDb: 5.5,
+    cutoffBase: 500, cutoffMax: 2700, pop: 0.86, gain: 0.72,
+  },
+  v12: {
+    angles: [0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660],
+    poids: [1.03, 0.98, 1.02, 0.97, 1.03, 0.98, 1.02, 0.98, 1.03, 0.97, 1.02, 0.98],
+    freqDebut: 238, freqPot: 152, decay: 44, h2: 0.18, h3: 0.10, pulseGain: 0.36,
+    ordres: [3.0, 6.0, 9.0, 12.0], ordresGain: [0.40, 0.56, 0.24, 0.14], harmoniqueGain: 0.56,
+    souffle: 0.06,
+    bodyHz: 172, bodyDb: 3.5, barkHz: 1420, barkDb: 5.0,
+    cutoffBase: 720, cutoffMax: 4200, pop: 0.56, gain: 0.66,
+  },
+  w16: {
+    // Seize cylindres et quatre turbos : grondement épais, étouffé, sans éclat
+    angles: Array.from({ length: 16 }, (_, i) => i * 45), poids: [1.12, 0.86, 1.0, 0.92, 1.1, 0.84, 1.02, 0.9, 1.12, 0.86, 1.0, 0.92, 1.1, 0.84, 1.02, 0.9],
+    freqDebut: 124, freqPot: 70, decay: 34, h2: 0.24, h3: 0.08, pulseGain: 0.56,
+    ordres: [1.0, 2.0, 4.0, 8.0], ordresGain: [0.26, 0.34, 0.50, 0.22], harmoniqueGain: 0.42,
+    souffle: 0.16,
+    bodyHz: 92, bodyDb: 6.5, barkHz: 460, barkDb: 2.5,
+    cutoffBase: 420, cutoffMax: 1900, pop: 0.40, gain: 0.72,
+  },
+  diesel: {
+    // Combustion brutale par auto-allumage : claquement sec et riche en harmoniques, régime bas, aucun retour de flamme
+    angles: [0, 180, 360, 540], poids: [1.10, 0.90, 1.05, 0.88],
+    freqDebut: 205, freqPot: 74, decay: 46, h2: 0.42, h3: 0.40, pulseGain: 0.86,
+    ordres: [1.0, 2.0, 4.0, 6.0], ordresGain: [0.22, 0.50, 0.20, 0.14], harmoniqueGain: 0.24,
+    souffle: 0.14,
+    bodyHz: 96, bodyDb: 5.0, barkHz: 980, barkDb: 4.0,
+    cutoffBase: 980, cutoffMax: 1750, pop: 0, gain: 0.70,
+  },
+  boxer2: {
+    // Flat-twin : un allumage par tour, très régulier, souffle sourd
+    angles: [0, 360], poids: [1.05, 0.95],
+    freqDebut: 128, freqPot: 70, decay: 23, h2: 0.24, h3: 0.09, pulseGain: 0.92,
+    ordres: [0.5, 1.0, 2.0, 3.0], ordresGain: [0.14, 0.56, 0.24, 0.10], harmoniqueGain: 0.22,
+    souffle: 0.10,
+    bodyHz: 94, bodyDb: 6.5, barkHz: 410, barkDb: 2.5,
+    cutoffBase: 390, cutoffMax: 1650, pop: 0.44, gain: 0.84,
+  },
+  ltwin: {
+    // V à 90° : allumages à 270° puis 450°, gros pistons et réponse sèche
+    angles: [0, 270], poids: [1.12, 0.96],
+    freqDebut: 136, freqPot: 74, decay: 27, h2: 0.34, h3: 0.17, pulseGain: 1.0,
+    ordres: [0.5, 1.0, 2.0, 3.0], ordresGain: [0.40, 0.42, 0.26, 0.14], harmoniqueGain: 0.26,
+    souffle: 0.08,
+    bodyHz: 98, bodyDb: 7.0, barkHz: 560, barkDb: 4.5,
+    cutoffBase: 430, cutoffMax: 2150, pop: 0.82, gain: 0.84,
   },
   elec: {
     angles: [], poids: [],
@@ -142,8 +215,38 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
   },
 };
 
-/** Retourne un profil acoustique réaliste et distinct pour chacun des 19 véhicules. */
-export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture"): ProfilMoteur {
+export interface FicheSonore { architecture: string; categorie: string; rupteur: number }
+
+/** Cylindrée unitaire de référence de chaque voix, cm³. */
+const UNITAIRE: Partial<Record<TypeSonMoteur, number>> = { mono: 400, twin: 400, vtwin: 700, ltwin: 470, boxer2: 620, triple: 320, i4: 420, cp4: 250, v4: 275, boxer: 550, l6: 500, flat6: 650, v6: 560, l5: 500, v8: 650, v8plat: 560, v10: 520, v12: 540, w16: 500, diesel: 480 };
+
+/**
+ * Décline une voix pour un modèle précis. Un gros cylindre sonne plus bas et plus long ; un turbo étouffe l'échappement ;
+ * une sportive a un pot libre et pétarade ; une routière est feutrée. Un léger écart propre au modèle évite les clones.
+ */
+function decliner(p: ProfilMoteur, id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", f: FicheSonore): ProfilMoteur {
+  let h = 7;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  const ecart = ((h % 101) / 100 - 0.5) * 0.15, ecart2 = (((h * 7) % 97) / 96 - 0.5) * 0.18, ecart3 = (((h * 13) % 89) / 88 - 0.5) * 0.2;
+  const nombre = /(\d+) ?(ch|kw)/i.exec(f.architecture), puissance = nombre ? Number(nombre[1]) * (nombre[2].toLowerCase() === "kw" ? 1.36 : 1) : 150;
+  if (p.electrique) return { ...p, elecFreq: Math.round((p.elecFreq ?? 180) * (150 / puissance) ** 0.14 * (1 + ecart * 0.4)), gain: p.gain * 0.92 };
+  const voix = voixDe(f.architecture, genre), ref = UNITAIRE[typeSon] ?? 450;
+  const unitaire = voix.cylindree ? voix.cylindree / Math.max(1, voix.cylindres) : ref, grave = Math.max(0.68, Math.min(1.5, (ref / unitaire) ** 0.36)) * (1 + ecart);
+  const c = f.categorie.toLowerCase();
+  const libre = /sport|piste|supercar|hypercar|rallye|muscle|roadster|compétition/.test(c) ? 1 : /gt|coupé|cabriolet|compacte|classique|custom|trail|tout-terrain/.test(c) ? 0.55 : 0.12;
+  const etouffe = voix.suralimente ? 0.82 : 1, franc = 0.78 + 0.34 * libre;
+  return {
+    ...p,
+    freqDebut: p.freqDebut * grave, freqPot: p.freqPot * grave, decay: p.decay * grave ** 0.8 * (1 + ecart2),
+    bodyHz: p.bodyHz * grave, barkHz: p.barkHz * (0.5 + 0.5 * grave) * (1 + ecart2) * etouffe, barkDb: p.barkDb * (0.6 + 0.55 * libre),
+    cutoffBase: p.cutoffBase * (0.9 + 0.2 * libre), cutoffMax: p.cutoffMax * franc * etouffe * (0.6 + 0.4 * grave) * (1 + ecart3),
+    souffle: p.souffle * (voix.suralimente ? 1.5 : 1), pop: typeSon === "diesel" ? 0 : Math.min(1, p.pop * (0.25 + libre)),
+    ordresGain: p.ordresGain.map((x, i) => x * (1 + ecart2 * (i % 2 ? 1.6 : -1.6))),
+  };
+}
+
+/** Profil acoustique d'un véhicule : réglé à la main pour les modèles de référence, décliné de son architecture pour les autres. */
+export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
   const base = PROFILS_BASE[typeSon];
   const p: ProfilMoteur = {
     ...base,
@@ -199,7 +302,7 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
       case "electrique":
         return { ...p, elecFreq: 210, gain: 0.38 };
       default:
-        return p;
+        return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
     }
   }
 
@@ -234,7 +337,7 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
     case "electrique":
       return { ...p, elecFreq: 165, gain: 0.36 };
     default:
-      return p;
+      return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
   }
 }
 

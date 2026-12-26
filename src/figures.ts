@@ -24,3 +24,17 @@ export class Figures {
     return texte;
   }
 }
+
+/** Primes de figures : chaque type ne rapporte qu'une fois par période, pour qu'elles ne remplacent pas les missions. */
+export class PrimesFigures {
+  static readonly DELAI = 30;
+  private derniere = new Map<string, number>();
+
+  prime(figure: string, temps: number): number {
+    const nom = figure.split(" : ")[0];
+    const montant = ({ Wheeling: 90, Stoppie: 90, "Dérapage": 70, Burn: 40 } as Record<string, number>)[nom] ?? 0;
+    if (temps - (this.derniere.get(nom) ?? -Infinity) < PrimesFigures.DELAI) return 0;
+    this.derniere.set(nom, temps);
+    return montant;
+  }
+}

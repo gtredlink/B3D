@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { Atelier, place, toon, type P3 } from "./formes.ts";
 import type { DecorProcedural } from "./carte/renduMonde.ts";
+import { etatCiel, type EtatCiel } from "./heure.ts";
 import { centreObstacle, type Obstacle } from "./chocs.ts";
 import { obstaclesGarage } from "./garage.ts";
 import { construireGarage } from "./modeleGarage.ts";
@@ -43,6 +44,13 @@ export class Monde {
   private loin = new THREE.Group();
   private montagnesLoin = new THREE.Group();
   private pluie: THREE.LineSegments;
+  private etat: EtatCiel = etatCiel(10.5);
+  private sousPluie = false;
+  private matLoin!: THREE.MeshBasicMaterial;
+  /** Phares du joueur et lampadaires les plus proches. Présents seulement si la nuit peut tomber. */
+  private phare = new THREE.SpotLight(0xfff1d0, 0, 130, 0.40, 0.8, 0);
+  private reverberes = Array.from({ length: 3 }, () => new THREE.PointLight(0xffc27a, 0, 34, 1));
+  private prochainTri = 0;
   private route!: THREE.MeshStandardMaterial;
 
   constructor() {
@@ -120,20 +128,61 @@ export class Monde {
 
   mettrePluie(v: boolean) {
     this.pluie.visible = v;
-    this.soleil.intensity = v ? 1.15 : 2.9; this.ciel.intensity = v ? 1.65 : 1.12;
+    this.sousPluie = v;
     const f = this.scene.fog as THREE.Fog;
-    f.color.set(v ? 0x9aa8b4 : 0xc4d9e6);
     if (this.decorProcedural) { f.near = v ? 220 : 450; f.far = v ? 1200 : 3600; }
     else { f.near = v ? 120 : 220; f.far = v ? 700 : 1500; }
     this.dome.material.uniforms.pluie.value = v ? 1 : 0;
     this.route.color.set(v ? 0x8a909c : 0xffffff);
     this.decorProcedural?.mettrePluie(v ? 1 : 0);
+    this.appliquerCiel();
+  }
+
+  get nuit() { return this.etat.nuit; }
+  /** Prépare ou retire les lumières de nuit : leur nombre change les shaders, donc seulement au changement de réglage. */
+  permettreNuit(oui: boolean) {
+    const l = [this.phare, this.phare.target, ...this.reverberes];
+    if (oui) this.scene.add(...l); else this.scene.remove(...l);
+  }
+  reglerHeure(h: number) { this.etat = etatCiel(h); this.appliquerCiel(); }
+
+  private appliquerCiel() {
+    const e = this.etat, v = this.sousPluie, u = this.dome.material.uniforms, clair = 1 - e.nuit * 0.88;
+    this.soleil.color.setRGB(...e.couleurAstre, THREE.SRGBColorSpace); this.soleil.intensity = e.intensiteAstre * (v ? 0.4 : 1);
+    this.ciel.color.setRGB(...e.couleurCiel, THREE.SRGBColorSpace); this.ciel.groundColor.setRGB(...e.couleurSol, THREE.SRGBColorSpace);
+    this.ciel.intensity = e.ambiante * (v ? 1.47 : 1);
+    const f = this.scene.fog as THREE.Fog;
+    if (v) f.color.setHex(0x9aa8b4).multiplyScalar(clair); else f.color.setRGB(...e.horizon, THREE.SRGBColorSpace);
+    u.pluie.value = v ? 1 : 0; u.nuit.value = e.nuit; u.lune.value = e.lune ? 1 : 0;
+    u.zenith.value.set(...e.zenith); u.horizon.value.set(...e.horizon); u.astre.value.set(...e.astre);
+    this.matLoin?.color.setScalar(clair);
+    (this.decorProcedural as { mettreNuit?(nuit: number, astre: THREE.Vector3): void } | null)?.mettreNuit?.(e.nuit, u.astre.value);
+  }
+
+  /** Phares et lampadaires autour du joueur. `cap` et `x, y, z` sont ceux du véhicule. */
+  eclairer(x: number, y: number, z: number, cap: number, avance: number, lampes: readonly { x: number; y: number; z: number }[], t: number) {
+    const n = this.etat.nuit, s = Math.sin(cap), c = Math.cos(cap);
+    this.phare.intensity = 15 * n;
+    this.phare.position.set(x + s * avance, y + 1.1, z - c * avance);
+    this.phare.target.position.set(x + s * (avance + 26), y - 1.3, z - c * (avance + 26));
+    if (n <= 0) { for (const r of this.reverberes) r.intensity = 0; return; }
+    if (t < this.prochainTri && t > this.prochainTri - 1) return;
+    this.prochainTri = t + 0.2;
+    // Les plus proches devant le joueur d'abord.
+    const px = x + s * 9, pz = z - c * 9, proches: { l: { x: number; y: number; z: number }; d: number }[] = [];
+    for (const l of lampes) { const d = Math.hypot(l.x - px, l.z - pz); if (d < 46) proches.push({ l, d }); }
+    proches.sort((a, b) => a.d - b.d);
+    this.reverberes.forEach((r, i) => {
+      const p = proches[i];
+      r.intensity = p ? 17 * n * Math.min(1, (46 - p.d) / 14) : 0;
+      if (p) r.position.set(p.l.x, p.l.y, p.l.z);
+    });
   }
 
   suivre(p: THREE.Vector3, cam: THREE.Vector3, vitesse: THREE.Vector3, t: number) {
     // L'ombre avance au pas exact d'un texel (28 m / 2048 = 1,36 cm) pour zéro scintillement ni décollement.
     const q = 28 / 2048, x = Math.round(p.x / q) * q, z = Math.round(p.z / q) * q, y = Math.round(p.y / q) * q;
-    this.soleil.target.position.set(x, y, z); this.soleil.position.set(x - 38, y + 62, z + 30);
+    this.soleil.target.position.set(x, y, z); const a = this.etat.astre; this.soleil.position.set(x + a[0] * 78, y + a[1] * 78, z + a[2] * 78);
     this.loin.position.set(cam.x, 0, cam.z);
     this.decorProcedural?.suivre(p, t);
     if (this.pluie.visible) {
@@ -143,20 +192,22 @@ export class Monde {
 
   private construireCiel() {
     const m = new THREE.Mesh(new THREE.SphereGeometry(6200, 32, 20), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { pluie: { value: 0 } },
+      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { pluie: { value: 0 }, nuit: { value: 0 }, lune: { value: 0 }, zenith: { value: new THREE.Vector3(.14, .38, .72) }, horizon: { value: new THREE.Vector3(.68, .81, .92) }, astre: { value: new THREE.Vector3(-.48, .79, .38) } },
       vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `varying vec3 vP; uniform float pluie;
+      fragmentShader: `varying vec3 vP; uniform float pluie, nuit, lune; uniform vec3 zenith, horizon, astre;
         float h(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*43758.5); }
         float b(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
         void main(){ vec3 d = normalize(vP); float y = max(d.y, 0.);
-          vec3 c = mix(vec3(.68,.81,.92), vec3(.14,.38,.72), pow(sqrt(y), .88));
+          vec3 c = mix(horizon, zenith, pow(sqrt(y), .88));
           vec2 q = d.xz/(y+.18); float n = b(q*1.2)*.52 + b(q*2.7)*.31 + b(q*6.2)*.17;
           float a = smoothstep(.03,.20,y);
           float nuage = smoothstep(.52, .74, n) * a;
-          c = mix(c, vec3(.96,.97,.99), nuage * 0.85);
-          float s = max(dot(d, normalize(vec3(-38.,62.,30.))), 0.0);
-          c += vec3(1.,.94,.78) * (pow(s, 320.0) * 1.4 + pow(s, 18.0) * 0.16) * (1.0 - pluie * 0.9);
-          c = mix(c, vec3(.36,.41,.47)*(0.82+n*.35), pluie*.94);
+          vec2 g = d.xz/(y+.35)*90.; float et = step(.992, h(floor(g))) * smoothstep(.42,.05,length(fract(g)-.5));
+          c += vec3(.85,.9,1.) * et * nuit * a * (1.-nuage) * (1.-pluie);
+          c = mix(c, mix(mix(vec3(.96,.97,.99), horizon*1.15, .35), vec3(.07,.09,.15), nuit), nuage * 0.85);
+          float s = max(dot(d, astre), 0.0);
+          c += mix(vec3(1.,.94,.78) * (pow(s, 320.0) * 1.4 + pow(s, 18.0) * 0.16), vec3(.85,.9,1.) * (smoothstep(.99955,.9997,s) + pow(s, 160.) * .10), lune) * (1.0 - pluie * 0.9);
+          c = mix(c, vec3(.36,.41,.47)*(0.82+n*.35)*(1.-nuit*.88), pluie*.94);
           gl_FragColor = vec4(c,1.); }`,
     }));
     m.frustumCulled = false; m.renderOrder = -2;
@@ -184,7 +235,7 @@ export class Monde {
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+      const m = new THREE.Mesh(g, this.matLoin ??= new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
       m.frustumCulled = false; this.montagnesLoin.add(m);
     };
     couche(2300, 760, 0x9db6cf, 0xf2f6fa, 64); couche(1750, 330, 0x7d9fb0, 0x8fb0bd, 74);

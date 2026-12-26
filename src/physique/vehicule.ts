@@ -8,6 +8,12 @@ export interface Sol {
   mu: number;
   /** Résistance au roulement. */
   roulement: number;
+  /**
+   * Arête franche la plus proche (bordure de trottoir, îlot). `d` : distance signée, positive côté bas ;
+   * `h` : hauteur de la marche ; (nx, nz) : direction unitaire vers le côté haut.
+   * `hauteur` compte déjà la marche quand on est du côté haut (d <= 0).
+   */
+  arete?: { d: number; h: number; nx: number; nz: number };
 }
 export type LecteurSol = (x: number, z: number) => Sol;
 
@@ -26,13 +32,14 @@ export const PAS = 0.001;
 /** Point de contact d'une roue, pour la fumée et les traces. */
 export interface Contact { id: number; x: number; z: number; usage: number; sol: Sol; arriere: boolean }
 
-export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "cp4" | "v4" | "boxer" | "l6" | "flat6" | "v8" | "v10" | "elec";
+export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "cp4" | "v4" | "boxer" | "l6" | "flat6" | "v8" | "v10" | "elec" | "v6" | "l5" | "v12" | "w16" | "diesel" | "boxer2" | "ltwin" | "v8plat";
 export interface SpecTurbo { boost: number; tempsReponse: number; seuilRpm: number }
 
 export interface Vehicule {
   readonly genre: "moto" | "voiture";
   aides: Aides;
   vent: { x: number; z: number };
+  chocSol: number;                 // m/s, montée la plus forte contre une bordure ; à remettre à zéro après lecture
   altitudeBase: number;
   x: number; y: number; z: number; cap: number;
   u: number; v: number; lacet: number;

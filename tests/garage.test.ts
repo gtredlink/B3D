@@ -122,7 +122,7 @@ test("GestionnaireGarage : crédits, tarifs moto/voiture, réparation, pièces a
   assert.equal(coutReparation(1.0, "voiture"), 750);
 
   // On crédite suffisamment pour tester toute la séquence d'achats
-  g.ajouterCredits(2500); // 4000 €
+  g.ajouterCredits(2500); // 4000 $
   assert.equal(g.acheterPiece("voiture", "coupe", "moteur", 1).ok, true);
   assert.equal(g.credits, 4000 - 1200);
   assert.equal(g.acheterPiece("voiture", "coupe", "moteur", 0).ok, true);
@@ -130,7 +130,7 @@ test("GestionnaireGarage : crédits, tarifs moto/voiture, réparation, pièces a
   assert.equal(g.acheterPiece("voiture", "coupe", "moteur", 1).ok, true);
   assert.equal(g.credits, 4000 - 1200);
 
-  // Achats visuels (peinture + aileron) + emport niveau 1 (550 €)
+  // Achats visuels (peinture + aileron) + emport niveau 1 (550 $)
   assert.equal(g.acheterVisuel("voiture", "coupe", "couleur", 0xc92a2a).ok, true);
   assert.equal(g.acheterVisuel("voiture", "coupe", "aileron", true).ok, true);
   assert.equal(g.acheterPiece("voiture", "coupe", "emport", 1).ok, true);

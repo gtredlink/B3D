@@ -7,6 +7,9 @@
  * Rien n'oblige la moto à tourner : le guidon crée des forces de pneus, ces forces l'inclinent,
  * et c'est l'inclinaison qui permet de tenir le virage.
  */
+import { monterArete } from "./sol.ts";
+import { BoiteAuto } from "./boite.ts";
+import type { EtatDegats } from "../degats.ts";
 import type { FicheMoto } from "../motos.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
@@ -67,13 +70,20 @@ export class Moto implements Vehicule {
   private glisAv = 0; private glisAr = 0;
   private coupure = 0;
   private attente = 0;
+  private mou = 0; private motte = 0; // terrain meuble sous les roues (0 à 1), distance parcourue dessus
   private modAbsAv = 1; private modAbsAr = 1; private modTc = 1;
 
   burn = false;
+  /** Dégâts partagés avec le jeu : moteur cassé, puissance réduite, guidon tordu. */
+  degats: EtatDegats | null = null;
   private appuiAvant = 1;
   private enAir = 0;            // secondes depuis que la roue avant a quitté le sol
   private limite = 0.8;         // inclinaison que l'adhérence du moment permet de tenir
   private pilote: Pilote;
+  /** Vitesse de montée (m/s) la plus forte contre une bordure depuis la dernière lecture. */
+  chocSol = 0;
+  private boite = new BoiteAuto();
+  private dtBoite = 0;
 
   constructor(fiche: FicheMoto) {
     this.fiche = fiche;
@@ -127,6 +137,7 @@ export class Moto implements Vehicule {
     this.angleVoulu = this.decalagePilote = this.coupure = this.attente = 0;
     this.modAbsAv = this.modAbsAr = this.modTc = 1;
     this.pilote.oublier();
+    this.boite.oublier(); this.dtBoite = 0;
     this.chute = false; this.raisonChute = ""; this.tempsChute = 0;
     this.rapport = 1;
     if (vitesse > 1) {
@@ -139,7 +150,10 @@ export class Moto implements Vehicule {
     return r === 0 ? 0 : this.fiche.primaire * this.fiche.rapports[r - 1] * this.fiche.finale;
   }
 
-  changerRapport(sens: 1 | -1) {
+  /** Passage demandé par le pilote. En automatique, la boîte le respecte quelques secondes. */
+  changerRapport(sens: 1 | -1) { const r = this.rapport; this.passer(sens); if (this.rapport !== r) this.boite.tenir(); }
+
+  private passer(sens: 1 | -1) {
     if (this.coupure > 0 || this.chute) return;
     const r = this.rapport + sens;
     if (r < 1 || r > this.fiche.rapports.length) return;
@@ -154,6 +168,8 @@ export class Moto implements Vehicule {
   }
 
   pas(cmd: Commandes, sol: LecteurSol, dt = PAS) {
+    // À l'arrêt, le pilote garde le pied sur le frein : la moto ne repart pas toute seule dans la pente.
+    if (this.aides.equilibre && cmd.gaz < 0.02 && Math.abs(this.u) < 0.7 && cmd.freinArriere < 0.6) cmd = { ...cmd, freinArriere: 0.6, freinAvant: Math.max(cmd.freinAvant, 0.25) };
     const f = this.fiche, m = this.masse;
     const b = f.cgArriere, a = f.empattement - b, h = f.cgHauteur;
     const sc = Math.sin(this.cap), cc = Math.cos(this.cap);
@@ -165,6 +181,10 @@ export class Moto implements Vehicule {
     const xAv = this.x + sc * bras.av, zAv = this.z - cc * bras.av;
     const xAr = this.x - sc * bras.ar, zAr = this.z + cc * bras.ar;
     this.solAv = sol(xAv, zAv); this.solAr = sol(xAr, zAr);
+    const arAv = monterArete(this.solAv, f.rayonAvant, sc, cc), arAr = monterArete(this.solAr, f.rayonArriere, sc, cc);
+    if (arAv.hauteur > 0) this.solAv = { ...this.solAv, hauteur: this.solAv.hauteur + arAv.hauteur };
+    if (arAr.hauteur > 0) this.solAr = { ...this.solAr, hauteur: this.solAr.hauteur + arAr.hauteur };
+    this.chocSol = Math.max(this.chocSol, this.u * arAv.long + this.v * arAv.lat, this.u * arAr.long + this.v * arAr.lat);
     this.penteLong = Math.atan2(this.solAv.hauteur - this.solAr.hauteur, bras.av + bras.ar);
     const e = 0.35;
     this.devers = Math.atan2(
@@ -215,15 +235,20 @@ export class Moto implements Vehicule {
     const airLat = -0.5 * air * f.scx * 1.9 * va * vl;
 
     // --- Bilan dans le plan du sol
+    // Terrain meuble (herbe, sable, neige) : le pneu s'enfonce et la moto se freine, bien moins avec des crampons.
+    const mou = this.mou = Math.max(lisse(0.045, 0.075, this.solAv.roulement), lisse(0.045, 0.075, this.solAr.roulement)) * (1 - 0.85 * (f.adherenceTerre ?? 0));
+    const enfonce = mou * (0.07 + 0.05 * lisse(4, 18, Math.abs(this.u)));
     const roulement = -Math.sign(this.u) * lisse(0, 0.3, Math.abs(this.u))
-      * (nAv * this.solAv.roulement + nAr * this.solAr.roulement);
+      * (nAv * (this.solAv.roulement + enfonce) + nAr * (this.solAr.roulement + enfonce));
     let frot = 0;
     const depasse = Math.abs(this.roulis + this.devers) - f.angleMax;
     this.frottement = Math.max(0, depasse);
     if (depasse > 0) frot = Math.min(depasse * 9000, 0.35 * m * G);
+    const pAv = Math.min(nAv, 1.8 * statAv), pAr = Math.min(nAr, 1.8 * statAr), bordLong = pAv * arAv.long + pAr * arAr.long;
     const sommeX = fxAv * cd - fyAv * sd + fxAr + airLong + roulement - m * G * Math.sin(this.penteLong)
-      - frot * 0.4 * Math.sign(this.u);
-    const pneusY = fxAv * sd + fyAv * cd + fyAr;
+      - frot * 0.4 * Math.sign(this.u) - bordLong;
+    const bordAv = -pAv * arAv.lat, bordAr = -pAr * arAr.lat;
+    const pneusY = fxAv * sd + fyAv * cd + fyAr + bordAv + bordAr;
     const sommeY = pneusY + airLat - m * G * Math.sin(this.devers);
 
     // --- Roulis : le poids fait tomber, la force des pneus redresse
@@ -234,6 +259,12 @@ export class Moto implements Vehicule {
     const gyroAv = f.inertieRoueAvant * this.roueAv, gyro = gyroAv + f.inertieRoueArriere * this.roueAr;
     let coupleRoulis = n * lateral - pneusY * hz - gyro * this.lacet * cr
       - gyroAv * Math.cos(f.angleColonne) * this.guidonV - airLat * 0.05;
+    // Mottes et ornières : la roue avant se dérobe, d'autant plus qu'on va vite.
+    if (mou > 0) {
+      this.motte += Math.abs(this.u) * dt;
+      const d = this.motte;
+      coupleRoulis += mou * lisse(4, 22, Math.abs(this.u)) * m * 1.5 * (Math.sin(d * 0.42) + 0.7 * Math.sin(d * 0.97 + 1.3)) * (0.35 + 0.65 * lisse(0.05, 0.4, Math.abs(this.roulis)) + 0.5 * cmd.freinAvant);
+    }
     coupleRoulis -= Math.sign(this.roulis) * frot * 0.45;
     // Pied au sol à l'arrêt. L'aide à l'équilibre le prolonge jusqu'à 16 km/h.
     const pied = 1 - (this.aides.equilibre ? lisse(1.5, 4.5, Math.abs(this.u)) : lisse(0.5, 2, Math.abs(this.u)));
@@ -245,13 +276,13 @@ export class Moto implements Vehicule {
     if (this.aides.rattrapage > 0 && Math.abs(this.u) > 1.5) {
       const sens = Math.sign(this.roulis), trop = Math.abs(this.roulis) - borne(this.angleVoulu * sens, 0, this.limite) - 0.04;
       const glisse = lisse(0.75, 1.3, Math.max(this.effortAv.usage, this.effortAr.usage));
-      if (trop > 0 && glisse > 0) this.sauvetage = glisse * this.aides.rattrapage * borne(2600 * trop + 260 * this.roulisV * sens, 0, 1100);
+      if (trop > 0 && glisse > 0) this.sauvetage = glisse * this.aides.rattrapage * (1 - 0.85 * mou) * borne(2600 * trop + 260 * this.roulisV * sens, 0, 1100);
       coupleRoulis -= sens * this.sauvetage;
     }
     const roulisA = coupleRoulis / f.inertieRoulis;
 
     // --- Lacet : forces des pneus, plus le couple gyroscopique
-    const coupleLacet = a * (fyAv * cd + fxAv * sd) - b * fyAr
+    const coupleLacet = a * (fyAv * cd + fxAv * sd + bordAv) - b * (fyAr + bordAr)
       + (fxAv * cd + fxAr) * lateral + gyro * this.roulisV * cr;
     const lacetA = coupleLacet / f.inertieLacet;
 
@@ -337,9 +368,9 @@ export class Moto implements Vehicule {
       muTerre(this.solAv.mu) * f.pneuAvant.mu * effetTemperature(this.tempAv),
       muTerre(this.solAr.mu) * f.pneuArriere.mu * effetTemperature(this.tempAr),
     ) * this.aides.adherence;
-    const limite = Math.min(f.angleMax - 0.02, possible, Math.atan(mu * 0.90)); // garde une marge d'adhérence
+    const limite = Math.min(f.angleMax - 0.02, possible, Math.atan(mu * (0.90 + 0.22 * this.mou * lisse(5, 14, u)))); // garde une marge d'adhérence, sauf sur l'herbe où l'on se fait surprendre
     this.limite = limite;
-    const voulu = versAngle * limite;
+    const voulu = borne(versAngle + (this.degats ? this.degats.tirage * 0.1 : 0), -1, 1) * limite; // guidon tordu : elle tire d'un côté
     // Roue avant délestée : elle ne peut plus inscrire la moto, le pilote attend qu'elle se repose.
     this.appuiAvant = this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement);
     const redresse = voulu * this.angleVoulu < 0 || Math.abs(voulu) < Math.abs(this.angleVoulu);
@@ -363,13 +394,14 @@ export class Moto implements Vehicule {
     const entree = this.roueAr * demult;
 
     if (this.aides.boiteAuto && f.rapports.length > 1 && this.coupure <= 0 && this.attente <= 0) {
-      const t = entree * RPM, haut = cmd.poids < -0.3 ? f.rupteur - 250 : f.rupteur * (0.452 + 0.47 * cmd.gaz);
-      const bas = f.ralenti + f.rupteur * (0.14 + 0.26 * cmd.gaz);
-      const patine = this.roueAr * f.rayonArriere - this.u > 2.5;
-      if (t > haut && !patine && this.rapport < f.rapports.length) { this.changerRapport(1); this.attente = 0.5; }
-      else if (this.rapport > 1 && t < bas
-        && this.roueAr * this.demult(this.rapport - 1) * RPM < haut - 500) { this.changerRapport(-1); this.attente = 0.35; }
-    }
+      const sens = this.boite.choisir({
+        // En wheeling, on tient le rapport : passer la vitesse ferait retomber la roue.
+        regime: entree * RPM, rapport: this.rapport, demult: (r) => this.demult(r), gaz: cmd.poids < -0.3 ? 1 : cmd.gaz, frein: cmd.freinAvant,
+        accelLat: this.u * this.lacet, pente: this.penteLong, accel: this.accelLong, patine: this.roueAr * f.rayonArriere - this.u > Math.max(2.5, 0.06 * Math.abs(this.u)),
+      }, f, this.aides.modeBoite, dt + this.dtBoite);
+      this.dtBoite = 0;
+      if (sens) { this.passer(sens); this.attente = this.aides.modeBoite === "sport" ? 0.22 : sens > 0 ? 0.42 : 0.3; }
+    } else this.dtBoite += dt;
 
     this.burn = Math.abs(this.u) < 3 && cmd.gaz > 0.3 && cmd.freinAvant > 0.3;
     const figure = cmd.poids < -0.3 && this.aides.antipatinage;
@@ -390,18 +422,24 @@ export class Moto implements Vehicule {
 
     // Sur l'angle, l'antipatinage bride la puissance, comme les centrales inertielles des motos récentes.
     const bride = this.aides.antipatinage && !figure && !this.burn ? 1 - 0.72 * lisse(0.4, 0.85, Math.abs(this.roulis)) : 1;
-    let gaz = this.coupure > 0 ? 0 : Math.min(cmd.gaz, bride) * this.modTc;
+    let gaz = this.coupure > 0 ? 0 : Math.min((this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz), bride) * this.modTc;
     const t = this.tours;
     if (t > f.rupteur) gaz = 0;
-    const vide = this.panneSeche;
+    const vide = this.panneSeche || Boolean(this.degats?.moteurCasse);
     if (vide) gaz = 0;
     else if (!f.electrique && t < f.ralenti) gaz = Math.max(gaz, borne((f.ralenti - t) / 350, 0, 0.5));
+    const facDegats = this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1;
     const facAlti = f.electrique ? 1 : (air / 1.2) ** 0.85;
     const coefFm = f.freinMoteur ?? 1;
     const freinMoteur = f.electrique
       ? (gaz < 0.05 && this.u > 2 && !vide ? 12 * coefFm : 0)
       : (5 + 0.0016 * t) * coefFm;
-    const coupleBrut = gaz * (table(f.couple, t) * facAlti + (f.electrique ? 0 : freinMoteur));
+    // Un filet de gaz au ralenti s'ajoute à ce qui tient déjà le moteur : même une 125 démarre sur un appui léger.
+    if (!f.electrique && gaz > 0.01 && t < 2.4 * f.ralenti && !this.panneSeche) {
+      const tenue = freinMoteur / (freinMoteur + Math.max(1, table(f.couple, t)));
+      gaz = melange(gaz, tenue + (1 - tenue) * gaz, 1 - lisse(1.3, 2.4, t / f.ralenti));
+    }
+    const coupleBrut = gaz * (table(f.couple, t) * facAlti * facDegats + (f.electrique ? 0 : freinMoteur));
     const coupleMoteur = coupleBrut - freinMoteur * (f.electrique ? lisse(1, 5, this.u) : lisse(0, 500, t));
     // Consommation de carburant (L) ou d'énergie électrique (kWh)
     if (!vide && this.consoFacteur > 0) {

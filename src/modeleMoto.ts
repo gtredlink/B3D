@@ -450,6 +450,9 @@ export class ModeleMoto {
 
   get repereCaisse() { return this.caisse; }
 
+  /** Cache le motard quand le pantin éjecté le remplace. */
+  montrerPilote(v: boolean) { this.pilote.visible = v; }
+
   appliquerDegats(total: number) {
     this.torsionDegat = Math.min(0.18, total * 0.16);
   }

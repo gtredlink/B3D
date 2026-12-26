@@ -3,9 +3,11 @@ import { borne } from "./physique/maths.ts";
 
 export type ModeMobile = "auto" | "accelero" | "tactile" | "off";
 export type OrientationMobile = "auto" | "paysage" | "portrait";
-export type EtatCapteur = "inactif" | "actif" | "refuse" | "indispo" | "https";
+export type EtatCapteur = "inactif" | "attente" | "actif" | "refuse" | "indispo" | "https";
 
 interface ReglageMobile {
+  /** Direction au doigt : flèches, ou curseur horizontal progressif. */
+  curseur: boolean;
   mode: ModeMobile;
   orientationMode: OrientationMobile;
   sensibilite: number; // angle (degrés) pour braquage maximal
@@ -83,7 +85,28 @@ export function angleDepuisAcceleration(
   return projeterGravite((ax / len) * s, (ay / len) * s, (az / len) * s, ecranAngle);
 }
 
+/**
+ * Marche à suivre quand le navigateur refuse les capteurs sans rien demander : Chrome et Brave ne font
+ * qu'appliquer leur réglage « Capteurs de mouvement », Safari rejoue la réponse déjà donnée.
+ */
+export function aideRefusCapteur(estIos: boolean): string {
+  return estIos
+    ? "Le navigateur a gardé un refus et ne repose plus la question. Fermez-le complètement, rouvrez le jeu, touchez « Rouler » puis « Autoriser »."
+    : "Le navigateur bloque les capteurs sans poser de question. Menu ⋮ > Paramètres > Paramètres des sites > Capteurs de mouvement : autorisez, puis rechargez la page.";
+}
+
+type ResultatCapteur = "ok" | "refuse" | "indispo" | "https";
+
+/** Position du doigt sur le curseur (-1 à 1) vers une consigne de direction : petite zone neutre, douce au centre, franche au bout. */
+export function doserCurseur(x: number): number {
+  const a = Math.min(1, Math.abs(x)), morte = 0.05;
+  return a < morte ? 0 : Math.sign(x) * ((a - morte) / (1 - morte)) ** 1.35;
+}
+
 export class ControleMobile {
+  curseur = false;
+  /** Consigne du curseur de direction, ou null quand personne ne le tient. */
+  dirCurseur: number | null = null;
   mode: ModeMobile = "auto";
   orientationMode: OrientationMobile = "auto";
   sensibilite = 30;
@@ -101,7 +124,6 @@ export class ControleMobile {
   private ecoute = false;
   private ecouteRot = false;
   private ignorerRotation = false;
-  private timerFallback?: number;
   private wakeLock: WakeLockSentinelLike | null = null;
 
   // États tactiles courants
@@ -118,6 +140,7 @@ export class ControleMobile {
   private elFreinArG: HTMLElement | null = null;
   private elFreinArD: HTMLElement | null = null;
   private elDir: HTMLElement | null = null;
+  private elCurseur: HTMLElement | null = null;
   private elFreinBlocG: HTMLElement | null = null;
   private elFreinBlocD: HTMLElement | null = null;
   private elCalibrer: HTMLButtonElement | null = null;
@@ -146,6 +169,7 @@ export class ControleMobile {
       if (lu.mode && ["auto", "accelero", "tactile", "off"].includes(lu.mode)) this.mode = lu.mode;
       if (lu.orientationMode && ["auto", "paysage", "portrait"].includes(lu.orientationMode)) this.orientationMode = lu.orientationMode;
       if (typeof lu.sensibilite === "number" && Number.isFinite(lu.sensibilite)) this.sensibilite = borne(lu.sensibilite, 16, 50);
+      if (typeof lu.curseur === "boolean") this.curseur = lu.curseur;
       if (typeof lu.inverser === "boolean") this.inverser = lu.inverser;
     } catch { /* ignoré */ }
   }
@@ -159,6 +183,7 @@ export class ControleMobile {
           orientationMode: this.orientationMode,
           sensibilite: this.sensibilite,
           inverser: this.inverser,
+          curseur: this.curseur,
         }),
       );
     } catch { /* ignoré */ }
@@ -247,7 +272,8 @@ export class ControleMobile {
     this.angleBrut = angleDepuisAcceleration(acc.x, acc.y, acc.z ?? 0, this.orientationAngle(), this.estIos);
   };
 
-  async activerCapteurs(): Promise<"ok" | "refuse" | "indispo" | "https"> {
+  /** À appeler directement dans un clic : sans geste de l'utilisateur, iOS refuse sans afficher sa question. */
+  async activerCapteurs(): Promise<ResultatCapteur> {
     if (typeof window === "undefined") {
       this.capteurEtat = "indispo";
       return "indispo";
@@ -263,30 +289,16 @@ export class ControleMobile {
       return "indispo";
     }
 
-    if (hasOrient) {
-      const ctorO = DeviceOrientationEvent as unknown as OrientationEventPermission;
-      if (typeof ctorO.requestPermission === "function") {
-        try {
-          const res = await ctorO.requestPermission();
-          if (res !== "granted") {
-            this.capteurEtat = "refuse";
-            return "refuse";
-          }
-        } catch {
-          this.capteurEtat = "refuse";
-          return "refuse";
-        }
-      }
-    }
-    if (hasMotion) {
-      const ctorM = DeviceMotionEvent as unknown as MotionEventPermission;
-      if (typeof ctorM.requestPermission === "function") {
-        try {
-          await ctorM.requestPermission();
-        } catch { /* fallback silencieux si seule l'orientation est autorisée */ }
-      }
-    }
+    // Les deux demandes partent avant tout `await` : après, le geste de l'utilisateur ne compte plus.
+    const demandes: Promise<boolean>[] = [];
+    const demander = (ctor: OrientationEventPermission | MotionEventPermission) => {
+      if (typeof ctor.requestPermission !== "function") return;
+      demandes.push(ctor.requestPermission().then((res) => res === "granted", () => false));
+    };
+    if (hasOrient) demander(DeviceOrientationEvent as unknown as OrientationEventPermission);
+    if (hasMotion) demander(DeviceMotionEvent as unknown as MotionEventPermission);
 
+    // Écoute posée même en cas de refus : si les mesures arrivent malgré tout, elles activent le capteur.
     if (!this.ecoute) {
       this.ecoute = true;
       if (hasOrient) window.addEventListener("deviceorientation", this.surOrientation, true);
@@ -303,13 +315,19 @@ export class ControleMobile {
     this.angleNeutre = 0;
     this.angleFiltre = 0;
     this.directionCourante = 0;
-    this.capteurEtat = "actif";
+    // « actif » seulement à la première mesure reçue : d'ici là, les flèches tactiles restent affichées.
+    if (!this.recuCapteur) this.capteurEtat = "attente";
 
-    if (this.timerFallback) clearTimeout(this.timerFallback);
-    this.timerFallback = window.setTimeout(() => {
-      if (!this.recuCapteur) this.capteurEtat = "indispo";
-    }, 2000);
-    return "ok";
+    const reponses = await Promise.all(demandes);
+    if (this.recuCapteur) return "ok";
+    if (reponses.length && !reponses.includes(true)) {
+      this.capteurEtat = "refuse";
+      return "refuse";
+    }
+    for (let i = 0; i < 20 && !this.recuCapteur; i++) await new Promise((fini) => setTimeout(fini, 100));
+    if (this.recuCapteur) return "ok";
+    this.capteurEtat = "indispo";
+    return "indispo";
   }
 
   calibrer() {
@@ -363,6 +381,8 @@ export class ControleMobile {
       <div class="tactile-haut">
         <button type="button" data-act="menu" aria-label="Menu">Menu</button>
         <button type="button" data-act="camera" aria-label="Changer de vue">Vue</button>
+        <button type="button" data-act="recentrer" aria-label="Recentrer la vue">◎</button>
+        <button type="button" data-act="boite" id="btn-boite" aria-label="Mode de boîte">D</button>
         <button type="button" data-act="carte" aria-label="Carte">Carte</button>
         <button type="button" data-act="livraisons" aria-label="Livraisons">Colis</button>
         <button type="button" data-act="calibrer" id="btn-calibrer" aria-label="Calibrer l'inclinaison" hidden>Calibrer</button>
@@ -373,6 +393,7 @@ export class ControleMobile {
           <button type="button" class="pedale-dir" data-dir="-1" aria-label="Tourner à gauche">◀</button>
           <button type="button" class="pedale-dir" data-dir="1" aria-label="Tourner à droite">▶</button>
         </div>
+        <div class="curseur-dir" id="curseur-dir" role="slider" aria-label="Direction" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" hidden><i></i><span></span></div>
         <div class="tactile-frein-gauche" id="tactile-frein-g" hidden>
           <button type="button" class="pedale pedale-frein" id="pedale-frein-g" aria-label="Freiner">
             <span class="jauge" id="jauge-frein-g"></span>
@@ -416,6 +437,24 @@ export class ControleMobile {
     this.elFreinArG = conteneur.querySelector("#pedale-ar-g");
     this.elFreinArD = conteneur.querySelector("#pedale-ar-d");
     this.elDir = conteneur.querySelector("#tactile-dir");
+    this.elCurseur = conteneur.querySelector("#curseur-dir");
+    {
+      const el = this.elCurseur!, bouton = el.querySelector("span")!;
+      let doigt = -1;
+      const placer = (x: number) => { bouton.style.transform = `translateX(${x}px)`; };
+      const lire = (e: PointerEvent) => {
+        const r = el.getBoundingClientRect(), demi = r.width / 2 - 30, x = borne(e.clientX - r.left - r.width / 2, -demi, demi);
+        this.dirCurseur = doserCurseur(x / demi);
+        el.setAttribute("aria-valuenow", String(Math.round(this.dirCurseur * 100)));
+        placer(x);
+      };
+      el.addEventListener("pointerdown", (e) => { e.preventDefault(); if (doigt >= 0) return; doigt = e.pointerId; el.setPointerCapture(doigt); el.classList.add("actif"); lire(e); });
+      el.addEventListener("pointermove", (e) => { if (e.pointerId === doigt) lire(e); });
+      const fin = (e: PointerEvent) => { if (e.pointerId === doigt) lacher(); };
+      const lacher = () => { doigt = -1; this.dirCurseur = null; el.classList.remove("actif"); el.setAttribute("aria-valuenow", "0"); placer(0); };
+      el.addEventListener("pointerup", fin); el.addEventListener("pointercancel", fin); el.addEventListener("lostpointercapture", fin);
+      document.addEventListener("visibilitychange", () => { if (document.hidden) lacher(); });
+    }
     this.elFreinBlocG = conteneur.querySelector("#tactile-frein-g");
     this.elFreinBlocD = conteneur.querySelector("#tactile-frein-d");
     this.elCalibrer = conteneur.querySelector("#btn-calibrer");
@@ -522,6 +561,8 @@ export class ControleMobile {
     });
   }
 
+  afficherBoite(lettre: string) { const b = this.elZone?.querySelector("#btn-boite"); if (b && b.textContent !== lettre) b.textContent = lettre; }
+
   synchroniserUi(pause: boolean, boiteAuto: boolean) {
     if (!this.elZone) return;
     const visible = this.actif && !pause;
@@ -537,7 +578,9 @@ export class ControleMobile {
     this.elZone.classList.toggle("mode-accelero", accel);
     this.elZone.classList.toggle("mode-boutons", !accel);
 
-    if (this.elDir) this.elDir.hidden = accel;
+    if (this.elDir) this.elDir.hidden = accel || this.curseur;
+    if (this.elCurseur) this.elCurseur.hidden = accel || !this.curseur;
+    if (accel || !this.curseur) this.dirCurseur = null;
     if (this.elFreinBlocG) this.elFreinBlocG.hidden = !accel;
     if (this.elFreinBlocD) this.elFreinBlocD.hidden = accel;
     if (this.elCalibrer) this.elCalibrer.hidden = !accel;

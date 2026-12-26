@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ROADSTER } from "../src/motos.ts";
+import { creerDegats } from "../src/degats.ts";
+import { MOTOS, ROADSTER } from "../src/motos.ts";
+import { NIVEAUX } from "../src/physique/aides.ts";
 import { COMMANDES_NEUTRES, Moto, type Commandes, type Sol } from "../src/physique/moto.ts";
 import type { Aides } from "../src/physique/aides.ts";
 import { G } from "../src/physique/maths.ts";
@@ -116,4 +118,20 @@ test("moto à 45 km/h : tourne dans un rayon serré réaliste (< 18 m) sans tomb
   assert.equal(m.chute, false, `tombée : ${m.raisonChute}`);
   const rayon = Math.abs(m.u / Math.max(0.01, Math.abs(m.lacet)));
   assert.ok(rayon < 18, `rayon trop large à 45 km/h : ${rayon.toFixed(1)} m (lacet=${m.lacet.toFixed(3)})`);
+});
+
+test("boîte automatique : la sportive passe tous ses rapports", () => {
+  const f = MOTOS.find((m) => m.rapports.length === 6 && /1000|rr|v4/i.test(m.id + m.nom))!;
+  const m = new Moto(f), sol = plat(); m.placer(0, 0, 0, sol, 20); m.tempAv = m.tempAr = 78;
+  Object.assign(m.aides, NIVEAUX.route.aides);
+  for (let i = 0; i < 40000 && !m.chute; i++) m.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol);
+  assert.equal(m.chute, false);
+  assert.equal(m.rapport, 6, `${f.nom} bloquée en ${m.rapport}e à ${(m.u * 3.6).toFixed(0)} km/h`);
+});
+
+test("moto : moteur cassé, elle n'avance plus", () => {
+  const m = new Moto(ROADSTER), sol = plat(); m.placer(0, 0, 0, sol, 15);
+  m.degats = creerDegats(); m.degats.moteurCasse = true; Object.assign(m.aides, NIVEAUX.route.aides);
+  for (let i = 0; i < 5000; i++) m.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol);
+  assert.ok(m.u < 13, `${m.u.toFixed(1)} m/s`);
 });

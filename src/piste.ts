@@ -110,7 +110,7 @@ export const STATION_PISTE: Station = {
 
 export const GARAGE_PISTE: Garage = {
   id: "garage-paddock",
-  nom: "Atelier du Paddock",
+  nom: "Garage AD du Paddock",
   x: 13.5,
   z: -28,
   cap: 0,

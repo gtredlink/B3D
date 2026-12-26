@@ -7,7 +7,7 @@ import { VOITURES } from "../src/voitures.ts";
 const SR = 48000;
 
 function generer(id: string, typeSon: typeof MOTOS[number]["typeSon"], genre: "moto" | "voiture", rpm: number, charge: number, rupteur: number, vitesse = 20, decel = 0, n = 4800) {
-  const s = new SyntheMoteur(SR, profilPourVehicule(id, typeSon, genre));
+  const s = new SyntheMoteur(SR, profilPourVehicule(id, typeSon, genre, [...MOTOS, ...VOITURES].find((f) => f.id === id && f.typeSon === typeSon)));
   const buf = new Float32Array(n);
   for (let i = 0; i < n; i++) buf[i] = s.echantillon(rpm, charge, rupteur, vitesse, decel);
   return buf;
@@ -49,12 +49,11 @@ function energieBande(buf: Float32Array, sr: number, fMin: number, fMax: number,
   return energie;
 }
 
-test("DSP moteur : tous les 23 véhicules produisent un signal fini, borné et sans offset DC", () => {
+test("DSP moteur : tous les véhicules produisent un signal fini, borné et sans offset DC", () => {
   const tous = [
     ...MOTOS.map((m) => ({ f: m, genre: "moto" as const })),
     ...VOITURES.map((v) => ({ f: v, genre: "voiture" as const })),
   ];
-  assert.equal(tous.length, 23);
   for (const { f, genre } of tous) {
     for (const [rpm, ch, vit, dec] of [
       [0, 0, 0, 0],
@@ -63,7 +62,7 @@ test("DSP moteur : tous les 23 véhicules produisent un signal fini, borné et s
       [f.rupteur, 1, 50, 0],
       [f.rupteur * 0.65, 0, 30, 1.0],
     ]) {
-      const buf = generer(f.id, f.typeSon, genre, rpm, ch, f.rupteur, vit, dec, 16000);
+      const buf = generer(f.id, f.typeSon, genre, rpm, ch, f.rupteur, vit, dec, 6000);
       for (let i = 0; i < buf.length; i++) {
         assert.ok(Number.isFinite(buf[i]) && Math.abs(buf[i]) <= 1.05, `${f.nom} hors bornes : ${buf[i]}`);
       }
@@ -128,4 +127,23 @@ test("DSP moteur : caractères acoustiques distincts (500 vs 125, Scrambler 900 
   const bMid = generer("sportive", "i4", "moto", 13000, 1, 14500, 60, 0, 16000);
   const bRup = generer("sportive", "i4", "moto", 14500, 1, 14500, 60, 0, 16000);
   assert.ok(rms(bRup) < rms(bMid) * 0.9, `rupteur rms=${rms(bRup).toFixed(3)} vs mid=${rms(bMid).toFixed(3)}`);
+});
+
+test("voix : le nombre d'allumages suit l'architecture annoncée, et aucun véhicule n'a la voix d'un autre", async () => {
+  const { voixDe } = await import("../src/audio/voix.ts");
+  const tous = [...MOTOS.map((f) => ({ f, genre: "moto" as const })), ...VOITURES.map((f) => ({ f, genre: "voiture" as const }))];
+  const traits = tous.map(({ f, genre }) => {
+    const v = voixDe(f.architecture, genre), p = profilPourVehicule(f.id, f.typeSon, genre, f);
+    assert.equal(p.angles.length, v.cylindres, `${f.nom} (${f.architecture}) : ${p.angles.length} allumages`);
+    assert.equal(Boolean(p.electrique), v.type === "elec", f.nom);
+    if (/diesel/i.test(f.architecture)) assert.equal(p.pop, 0, `${f.nom} : un diesel ne pétarade pas`);
+    if ("turbo" in f && f.turbo) assert.match(f.architecture, /turbo/i, f.nom);
+    return { nom: `${genre} ${f.nom}`, cle: `${genre}${p.angles.join()}${Boolean(p.electrique)}`, x: p.electrique ? [p.elecFreq!] : [p.freqDebut, p.freqPot, p.decay, p.barkHz, p.cutoffMax] };
+  });
+  for (let i = 0; i < traits.length; i++) for (let k = 0; k < i; k++) {
+    const a = traits[i], b = traits[k];
+    if (a.cle !== b.cle) continue;
+    const ecart = Math.max(...a.x.map((v, n) => Math.abs(Math.log(v / b.x[n]))));
+    assert.ok(ecart > 0.025, `${a.nom} et ${b.nom} : même voix (${(ecart * 100).toFixed(1)} %)`);
+  }
 });

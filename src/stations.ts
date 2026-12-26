@@ -58,6 +58,7 @@ export function obstaclesStation(s: Station): Obstacle[] {
     { forme: "boite", x: pAr.x, z: pAr.z, cap: s.cap, dl: 0.25, dL: 0.25, nom: "le pilier de la station" },
     { forme: "boite", x: pExtAv.x, z: pExtAv.z, cap: s.cap, dl: 0.25, dL: 0.25, nom: "le pilier de la station" },
     { forme: "boite", x: pExtAr.x, z: pExtAr.z, cap: s.cap, dl: 0.25, dL: 0.25, nom: "le pilier de la station" },
+    { forme: "boite", x: vers(-5.2, 3.5).x, z: vers(-5.2, 3.5).z, cap: s.cap, dl: 0.66, dL: 0.34, nom: "le totem de la station" },
   ];
 }
 

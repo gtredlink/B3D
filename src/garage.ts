@@ -4,6 +4,7 @@
  */
 import type { StockageSimple } from "./carte/memoire.ts";
 import type { Obstacle } from "./chocs.ts";
+import type { EtatDegats } from "./degats.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
@@ -41,11 +42,12 @@ export function garageProche(
 export function obstaclesGarage(g: Garage): Obstacle[] {
   const sin = Math.sin(g.cap), cos = Math.cos(g.cap);
   const vers = (lo: number, la: number) => ({ x: g.x + sin * lo + cos * la, z: g.z - cos * lo + sin * la });
-  const bloc = vers(0, 5.2);
+  // Atelier, établi, pile de pneus et colonnes de pont adossés à sa façade
+  const bloc = vers(0, 4.75);
   const pAv = vers(4.8, -3.4);
   const pAr = vers(-4.8, -3.4);
   return [
-    { forme: "boite", x: bloc.x, z: bloc.z, cap: g.cap, dl: 1.9, dL: 5.2, nom: "l'atelier du garage" },
+    { forme: "boite", x: bloc.x, z: bloc.z, cap: g.cap, dl: 2.35, dL: 5.6, nom: "l'atelier du garage" },
     { forme: "boite", x: pAv.x, z: pAv.z, cap: g.cap, dl: 0.3, dL: 0.3, nom: "le pilier du garage" },
     { forme: "boite", x: pAr.x, z: pAr.z, cap: g.cap, dl: 0.3, dL: 0.3, nom: "le pilier du garage" },
   ];
@@ -83,6 +85,24 @@ export function coutReparation(degatsTotal: number, genre: GenreVehicule): numbe
   if (degatsTotal < 0.05) return 0;
   const max = genre === "moto" ? 450 : 750;
   return Math.round((Math.max(0, Math.min(1, degatsTotal)) * max) / 10) * 10;
+}
+
+export interface Facture { total: number; lignes: { nom: string; cout: number }[] }
+
+/** Facture détaillée, proportionnelle aux dégâts relevés : carrosserie, puis chaque organe touché. */
+export function factureReparation(d: EtatDegats, genre: GenreVehicule): Facture {
+  const auto = genre === "voiture";
+  const lignes = [
+    { nom: "carrosserie", cout: coutReparation(d.total, genre) },
+    { nom: "roues", cout: d.roues.reduce((s, r) => s + (r > 0.05 ? r : 0), 0) * 180 },
+    { nom: "direction", cout: Math.abs(d.tirage) > 0.05 ? Math.abs(d.tirage) * (auto ? 220 : 160) : 0 },
+    { nom: "moteur", cout: d.moteurCasse ? (auto ? 900 : 650) : 0 },
+    { nom: "pare-chocs", cout: (Number(d.pareChocsAvPerdu) + Number(d.pareChocsArPerdu)) * 140 },
+    { nom: "capot", cout: d.capotPlie ? 160 : 0 },
+    { nom: "aileron", cout: d.aileronPerdu ? 200 : 0 },
+    { nom: "phare", cout: d.phareCasse ? 70 : 0 },
+  ].map((l) => ({ nom: l.nom, cout: Math.round(l.cout / 10) * 10 })).filter((l) => l.cout > 0);
+  return { total: lignes.reduce((s, l) => s + l.cout, 0), lignes };
 }
 
 export const COULEURS_PEINTURE: readonly { nom: string; hex: number }[] = [
@@ -375,7 +395,7 @@ export class GestionnaireGarage {
     const n = niv(niveau);
     const cout = this.prixPiece(genre, id, cat, n);
     if (cout > 0 && !this.depenser(cout)) {
-      return { ok: false, raison: `Crédits insuffisants (${cout.toLocaleString("fr-FR")} € requis)` };
+      return { ok: false, raison: `Crédits insuffisants (${cout.toLocaleString("fr-FR")} $ requis)` };
     }
     prep.pieces[cat] = n;
     if (n > (prep.debloque[cat] ?? 0)) prep.debloque[cat] = n;
@@ -394,7 +414,7 @@ export class GestionnaireGarage {
       if (valeur === null) { prep.couleur = null; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Couleur invalide" };
       if (!prep.couleursAchetees.includes(valeur)) {
-        if (!this.depenser(PRIX_PEINTURE)) return { ok: false, raison: `Crédits insuffisants (${PRIX_PEINTURE} €)` };
+        if (!this.depenser(PRIX_PEINTURE)) return { ok: false, raison: `Crédits insuffisants (${PRIX_PEINTURE} $)` };
         prep.couleursAchetees.push(valeur);
       }
       prep.couleur = valeur;
@@ -402,7 +422,7 @@ export class GestionnaireGarage {
       if (valeur === null) { prep.jantes = null; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Teinte invalide" };
       if (!prep.jantesAchetees.includes(valeur)) {
-        if (!this.depenser(PRIX_JANTES)) return { ok: false, raison: `Crédits insuffisants (${PRIX_JANTES} €)` };
+        if (!this.depenser(PRIX_JANTES)) return { ok: false, raison: `Crédits insuffisants (${PRIX_JANTES} $)` };
         prep.jantesAchetees.push(valeur);
       }
       prep.jantes = valeur;
@@ -410,13 +430,13 @@ export class GestionnaireGarage {
       if (valeur === null || valeur === "aucun") { prep.accent = valeur; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Teinte invalide" };
       if (!prep.accentsAchetes.includes(valeur)) {
-        if (!this.depenser(PRIX_ACCENT)) return { ok: false, raison: `Crédits insuffisants (${PRIX_ACCENT} €)` };
+        if (!this.depenser(PRIX_ACCENT)) return { ok: false, raison: `Crédits insuffisants (${PRIX_ACCENT} $)` };
         prep.accentsAchetes.push(valeur);
       }
       prep.accent = valeur;
     } else if (champ === "aileron") {
       if (valeur === true && !prep.aileronAchete) {
-        if (!this.depenser(PRIX_AILERON)) return { ok: false, raison: `Crédits insuffisants (${PRIX_AILERON} €)` };
+        if (!this.depenser(PRIX_AILERON)) return { ok: false, raison: `Crédits insuffisants (${PRIX_AILERON} $)` };
         prep.aileronAchete = true;
       }
       prep.aileron = valeur === null ? null : Boolean(valeur);

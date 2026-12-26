@@ -1,0 +1,96 @@
+/**
+ * Boîte automatique commune aux motos et aux voitures. Elle regarde l'appui sur l'accélérateur et sa rapidité,
+ * le freinage, la pente et le virage, comme le calculateur d'une boîte moderne.
+ */
+import { borne, lisse, melange, table } from "./maths.ts";
+
+export type ModeBoite = "eco" | "route" | "sport";
+export const MODES_BOITE: Record<ModeBoite, { nom: string; lettre: string }> = {
+  eco: { nom: "Éco", lettre: "E" }, route: { nom: "Route", lettre: "D" }, sport: { nom: "Sport", lettre: "S" },
+};
+
+/** Montée et rétrogradage, en part de la plage utile (ralenti → rupteur), pied levé puis pied au plancher. */
+const LOIS: Record<ModeBoite, { monte: [number, number]; baisse: [number, number]; lache: number; courbe: number }> = {
+  eco: { monte: [0.27, 0.90], baisse: [0.09, 0.40], lache: 1.4, courbe: 1.5 },
+  route: { monte: [0.34, 0.955], baisse: [0.13, 0.52], lache: 2.4, courbe: 1.15 },
+  sport: { monte: [0.60, 0.975], baisse: [0.34, 0.62], lache: 4, courbe: 0.8 },
+};
+
+export interface EtatBoite {
+  regime: number;         // tr/min côté roues, embrayage collé
+  rapport: number;
+  demult: (r: number) => number;
+  gaz: number; frein: number;
+  accelLat: number;       // m/s²
+  pente: number;          // rad, positive en montée
+  accel: number;          // m/s²
+  patine: boolean;
+}
+interface Moteur { ralenti: number; rupteur: number; zoneRouge?: number; couple: readonly (readonly [number, number])[]; rapports: readonly number[] }
+
+export class BoiteAuto {
+  private pied = 0;       // appui filtré : monte vite, redescend lentement
+  private lent = 0;       // pédale filtrée sur 0,12 s : mesure la rapidité d'appui, quelle que soit la cadence des commandes
+  private fond = 9;       // s depuis le dernier appui à fond
+  private pente = 0;
+  private presse = 0;     // s restantes d'une demande franche (kick-down)
+  private manuel = 0;     // s restantes de reprise en main par les palettes
+  private depuis = 9;     // s depuis le dernier passage
+  private dernier = 0;
+
+  oublier() { this.pied = this.lent = this.pente = this.presse = this.manuel = this.dernier = 0; this.depuis = this.fond = 9; }
+  /** Le conducteur a passé un rapport lui-même : la boîte le respecte quelques secondes. */
+  tenir(duree = 5) { this.manuel = duree; }
+
+  /** Réponse de la pédale : douce en éco, vive en sport, pleine puissance au plancher dans tous les cas. */
+  static pedale(gaz: number, mode: ModeBoite) { return mode === "eco" ? gaz ** 1.35 : mode === "sport" ? gaz ** 0.75 : gaz; }
+
+  choisir(e: EtatBoite, m: Moteur, mode: ModeBoite, dt: number): -1 | 0 | 1 {
+    const loi = LOIS[mode], n = m.rapports.length;
+    this.lent += (e.gaz - this.lent) * Math.min(1, dt / 0.12);
+    this.pente += (e.pente - this.pente) * Math.min(1, dt / 0.7);
+    const vif = (e.gaz - this.lent) / 0.12, pente = this.pente;
+    if (this.presse > 0) this.presse = e.gaz > 0.6 ? this.presse - dt : 0;
+    // Demande franche : le pied va au plancher d'un coup, et il n'y était pas l'instant d'avant.
+    else if (e.gaz > 0.82 && vif > 1.6 && this.fond > 2.5 && e.frein < 0.1) this.presse = 0.9;
+    this.fond = e.gaz > 0.82 ? 0 : this.fond + dt;
+    this.pied += (e.gaz - this.pied) * Math.min(1, dt / (e.gaz > this.pied ? 0.09 : loi.lache));
+    this.manuel = Math.max(0, this.manuel - dt);
+    this.depuis += dt;
+
+    const plage = m.rupteur - m.ralenti, part = (x: number) => m.ralenti + plage * x;
+    const t = e.regime, r = e.rapport, vers = (k: number) => (t * e.demult(k)) / e.demult(r);
+    const surregime = t > part(0.985);
+    if (this.manuel > 0 && !surregime && t > part(0.10)) return 0;
+
+    const cote = lisse(0.03, 0.12, pente), p = this.pied ** loi.courbe;
+    const haut = part(borne(melange(loi.monte[0], loi.monte[1], p) + cote * 0.14, 0, loi.monte[1]));
+    let bas = part(melange(loi.baisse[0], loi.baisse[1], p) + cote * 0.10);
+    // Au freinage, on descend les rapports pour le frein moteur et la relance ; en descente aussi.
+    if (e.frein > 0.15) bas = Math.max(bas, part({ eco: 0.16, route: 0.27, sport: 0.52 }[mode] * lisse(0.1, 0.7, e.frein)));
+    const descend = pente < -0.035 && e.gaz < 0.1;
+    if (descend && e.accel > 0.15) bas = Math.max(bas, part(mode === "sport" ? 0.45 : 0.3));
+
+    if (r < n && !e.patine) {
+      const virage = Math.abs(e.accelLat) > (mode === "sport" ? 4 : 5.5), leve = mode === "sport" && e.gaz < 0.1;
+      const apres = vers(r + 1);
+      // Pied tout juste levé, ou retenue en descente : on garde le rapport.
+      const retient = (this.pied - e.gaz > 0.3 || descend) && t < part(0.9);
+      // Au bout du rapport, on monte même en côte, sauf si l'on vient d'en redescendre.
+      const bout = t > part(0.955) && !(this.dernier < 0 && this.depuis < 6 && cote > 0.2);
+      // On ne monte pas si le rapport suivant tombait aussitôt sous le seuil de rétrogradage.
+      if (surregime || (t > haut && e.frein < 0.1 && !virage && !leve && !retient && (bout || apres > bas * 1.04) && !(this.dernier < 0 && this.depuis < 1.4 && t < part(0.93)))) return this.noter(1);
+    }
+    if (r > 1) {
+      const dessous = vers(r - 1), plafond = part(e.gaz > 0.6 ? 0.93 : 0.86);
+      if (dessous < plafond && !(this.dernier > 0 && this.depuis < 0.9 && this.presse <= 0)) {
+        if (t < bas) return this.noter(-1);
+        // Demande franche : on descend tant que la roue y gagne nettement en couple.
+        if (this.presse > 0 && table(m.couple, dessous) * e.demult(r - 1) > table(m.couple, t) * e.demult(r) * (mode === "eco" ? 1.3 : 1.18)) return this.noter(-1);
+      }
+    }
+    return 0;
+  }
+
+  private noter(sens: 1 | -1) { this.dernier = sens; this.depuis = 0; return sens; }
+}

@@ -1,0 +1,162 @@
+/**
+ * Extension du catalogue voitures. Chaque modèle part d'une architecture de référence de voitures.ts,
+ * puis masse, dimensions et puissance redimensionnent inerties, suspensions, freins, pneus et transmission.
+ */
+import { voixDe } from "./audio/voix.ts";
+import type { FicheVoiture, VisuelVoiture } from "./voitures.ts";
+
+type Reference = "CITADINE" | "GTI" | "COUPE" | "BERLINE_L6" | "MUSCLE_V8" | "RALLYE" | "GT3_RS" | "SUPERCAR" | "QUATRE4" | "VOITURE_ELEC";
+
+interface Modele {
+  ref: Reference;
+  id: string; nom: string; categorie: string; architecture: string; description: string;
+  ch: number; masse: number;
+  L: number; l: number; h: number; emp: number;
+  roue?: number;
+  /** Régime maximal par rapport à la référence. */
+  regime?: number;
+  /** Démultiplication finale par rapport à la référence. */
+  finale?: number;
+  grip?: number;
+  scx?: number;
+  cg?: number;        // hauteur du centre de gravité, m
+  visuel: Omit<VisuelVoiture, "hauteur">;
+  plus?: Partial<FicheVoiture>;
+}
+
+const puissance = (c: FicheVoiture["couple"]) => c.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
+const arrondi = (x: number, n = 0) => Math.round(x * 10 ** n) / 10 ** n;
+
+function deriver(b: FicheVoiture, m: Modele): FicheVoiture {
+  const k = m.regime ?? 1, fc = m.ch / puissance(b.couple) / k, fm = m.masse / b.masse, fe = m.emp / b.empattement, fv = m.l / b.largeur;
+  const g = m.grip ?? 1, rayon = m.roue ?? b.rayonRoue, fr = rayon / b.rayonRoue;
+  const pneu = (p: FicheVoiture["pneuAvant"]) => ({ ...p, mu: arrondi(p.mu * g, 3), chargeRef: Math.round(p.chargeRef * fm) });
+  const voix = voixDe(m.architecture, "voiture");
+  return {
+    ...b,
+    id: m.id, nom: m.nom, categorie: m.categorie, architecture: m.architecture, description: m.description,
+    visuel: { ...m.visuel, hauteur: m.h },
+    masse: m.masse, empattement: m.emp, voie: arrondi(b.voie * fv, 3), longueur: m.L, largeur: m.l,
+    cgHauteur: m.cg ?? arrondi(b.cgHauteur * (0.4 + 0.6 * (m.h / b.visuel.hauteur)), 3), cgArriere: arrondi(b.cgArriere * fe, 3),
+    inertieRoulis: Math.round(b.inertieRoulis * fm * fv * fv), inertieTangage: Math.round(b.inertieTangage * fm * fe * fe), inertieLacet: Math.round(b.inertieLacet * fm * fe * fe),
+    rayonRoue: rayon, inertieRoue: arrondi(b.inertieRoue * fr * fr, 3),
+    raideurAvant: Math.round(b.raideurAvant * fm), raideurArriere: Math.round(b.raideurArriere * fm),
+    amortAvant: Math.round(b.amortAvant * fm), amortArriere: Math.round(b.amortArriere * fm),
+    barreAvant: Math.round(b.barreAvant * fm), barreArriere: Math.round(b.barreArriere * fm),
+    scx: m.scx ?? arrondi(b.scx * ((m.l * m.h) / (b.largeur * b.visuel.hauteur)), 3),
+    couple: b.couple.map(([t, n]) => [Math.round(t * k), arrondi(n * fc, 1)] as const),
+    ralenti: Math.round(b.ralenti * Math.sqrt(k)), zoneRouge: Math.round((b.zoneRouge ?? b.rupteur * 0.94) * k), rupteur: Math.round(b.rupteur * k),
+    inertieMoteur: arrondi(b.inertieMoteur * Math.sqrt(fc), 4),
+    finale: arrondi(b.finale * k * fr * (m.finale ?? 1), 3),
+    coupleEmbrayage: Math.round(b.coupleEmbrayage * Math.max(fc, 0.6)),
+    // Des freins à la mesure de la masse, de l'adhérence et du rayon de roue
+    freinAvant: Math.round(b.freinAvant * fm * fr * Math.max(1, g)), freinArriere: Math.round(b.freinArriere * fm * fr * Math.max(1, g)), freinMain: Math.round(b.freinMain * fm * fr),
+    pneuAvant: pneu(b.pneuAvant), pneuArriere: pneu(b.pneuArriere),
+    typeSon: voix.type, doubleEmbrayage: false,
+    // Un compresseur mécanique ne siffle ni ne tarde ; un turbo, si.
+    turbo: /turbo/i.test(m.architecture) ? b.turbo ?? { boost: 0.7, tempsReponse: 0.32, seuilRpm: 2300 } : undefined,
+    ...m.plus,
+  };
+}
+
+const ALU = 0xb4bcc8, NOIR = 0x1d2028, ANTHRACITE = 0x2b2f3a, OR = 0xc99c38, BLANC = 0xeef1f5;
+const UTILITAIRE = { tailleMax: "XL", emplacements: 12, poidsMaxKg: 900 } as const, BENNE = { tailleMax: "XL", emplacements: 9, poidsMaxKg: 750 } as const;
+const BREAK = { tailleMax: "XL", emplacements: 7, poidsMaxKg: 380 } as const, FAMILIALE = { tailleMax: "L", emplacements: 6, poidsMaxKg: 320 } as const;
+const PETIT = { tailleMax: "M", emplacements: 2, poidsMaxKg: 60 } as const;
+
+const MODELES: readonly Modele[] = [
+  // --- Citadines
+  { ref: "CITADINE", id: "puce", nom: "Puce 660", categorie: "Citadine", architecture: "3 cyl 660 Turbo • Traction", description: "Micro-citadine carrée de 3,40 m. Se gare partout, adore les ruelles de Port-Azur.",
+    ch: 64, masse: 830, L: 3.40, l: 1.48, h: 1.62, emp: 2.36, roue: 0.27, regime: 1.15, finale: 1.15, scx: 0.85, visuel: { carrosserie: "monospace", couleur: 0x9fd0c4, jantes: BLANC }, plus: { reservoir: 27, emport: PETIT } },
+  { ref: "CITADINE", id: "luciole", nom: "Luciole 1.2", categorie: "Citadine", architecture: "3 cyl 1.2 • Traction", description: "Citadine populaire, sobre et facile. Idéale pour débuter les livraisons.",
+    ch: 83, masse: 1045, L: 3.96, l: 1.72, h: 1.47, emp: 2.52, visuel: { carrosserie: "citadine", couleur: 0xe9b93a, jantes: ALU }, plus: { turbo: undefined } },
+  { ref: "VOITURE_ELEC", id: "libellule", nom: "Libellule e", categorie: "Citadine", architecture: "Électrique 136 ch • Traction", description: "Petite électrique au style rétro, vive en ville et silencieuse.",
+    ch: 136, masse: 1480, L: 3.92, l: 1.77, h: 1.50, emp: 2.54, finale: 1.55, grip: 0.9, scx: 0.72, visuel: { carrosserie: "citadine", couleur: 0x62b36b, bandes: NOIR, jantes: BLANC }, plus: { transmission: "traction", reservoir: 52, emport: { tailleMax: "M", emplacements: 4, poidsMaxKg: 160 } } },
+  { ref: "CITADINE", id: "colibri", nom: "Colibri 500 S", categorie: "Citadine", architecture: "4 cyl 1.4 Turbo • Traction", description: "Pot de yaourt survitaminé : 165 ch pour une tonne, échappement bavard.",
+    ch: 165, masse: 1070, L: 3.66, l: 1.66, h: 1.47, emp: 2.32, regime: 1.02, finale: 0.93, grip: 1.08, visuel: { carrosserie: "citadine", couleur: 0xf2f3f5, bandes: 0xc92a2a, aileron: true, jantes: ANTHRACITE }, plus: { emport: PETIT } },
+  // --- Compactes
+  { ref: "GTI", id: "mistral", nom: "Mistral 1.5", categorie: "Compacte", architecture: "4 cyl Turbo • Traction", description: "La compacte raisonnable : confortable, coffre pratique, 150 ch suffisants.",
+    ch: 150, masse: 1305, L: 4.28, l: 1.79, h: 1.46, emp: 2.64, finale: 0.95, grip: 0.92, visuel: { carrosserie: "compacte", couleur: 0x7b838e, jantes: ALU } },
+  { ref: "GTI", id: "zephyr_r", nom: "Zéphyr Type-X", categorie: "Compacte", architecture: "4 cyl Turbo 330 ch • Traction", description: "La traction la plus radicale : autobloquant agressif et grand aileron.",
+    ch: 330, masse: 1385, L: 4.55, l: 1.88, h: 1.40, emp: 2.74, grip: 1.09, regime: 1.02, finale: 0.93, visuel: { carrosserie: "compacte", couleur: BLANC, bandes: 0xc92a2a, aileron: true, jantes: NOIR }, plus: { appuiAero: 0.5, autobloquant: 130 } },
+  { ref: "RALLYE", id: "altair", nom: "Altaïr 400", categorie: "Compacte", architecture: "5 cyl Turbo 400 ch • Intégrale", description: "Hyper-compacte intégrale : départs canon, pluie comprise.",
+    ch: 400, masse: 1545, L: 4.40, l: 1.85, h: 1.42, emp: 2.63, grip: 1.05, finale: 0.93, visuel: { carrosserie: "compacte", couleur: 0x7fb23a, aileron: true, jantes: NOIR }, plus: { adherenceTerre: undefined } },
+  // --- Sportives anciennes
+  { ref: "CITADINE", id: "chamois", nom: "Chamois 1300", categorie: "Classique", architecture: "4 cyl 1.3 atmo • Traction", description: "Mini légende des rallyes : 760 kg, roues aux quatre coins, sensations garanties.",
+    ch: 78, masse: 690, L: 3.18, l: 1.44, h: 1.35, emp: 2.04, roue: 0.255, regime: 1.02, grip: 0.93, scx: 0.8, visuel: { carrosserie: "classique", couleur: 0x2f6b46, bandes: BLANC, jantes: ALU }, plus: { turbo: undefined, reservoir: 34, emport: PETIT } },
+  { ref: "COUPE", id: "berlinette", nom: "Berlinette 1600", categorie: "Classique", architecture: "4 cyl 1.6 • Propulsion arrière", description: "Moteur arrière et 715 kg : reine du Col des Cimes, à mener en glisse.",
+    ch: 138, masse: 715, L: 3.92, l: 1.56, h: 1.13, scx: 0.544, emp: 2.20, roue: 0.30, grip: 0.92, visuel: { carrosserie: "classique", couleur: 0x1d5bbf, jantes: ALU }, plus: { cgArriere: 0.93, emport: PETIT, passagers: 1 } },
+  { ref: "MUSCLE_V8", id: "bronco68", nom: "Comète 68 Fastback", categorie: "Classique", architecture: "V8 6.4 • Propulsion", description: "Pony car de 1968 : couple énorme, freins et pneus d'époque.",
+    ch: 325, masse: 1580, L: 4.72, l: 1.83, h: 1.32, emp: 2.74, regime: 0.8, grip: 0.84, finale: 0.95, visuel: { carrosserie: "muscle", couleur: 0x2c4a36, jantes: 0x8d96a3 }, plus: { rapports: [2.78, 1.93, 1.36, 1.0] } },
+  { ref: "COUPE", id: "hachi", nom: "Hachi 86", categorie: "Classique", architecture: "4 cyl 1.6 16S • Propulsion", description: "Petit coupé des années 80, léger et joueur. L'école de la dérive.",
+    ch: 130, masse: 940, L: 4.20, l: 1.63, h: 1.33, emp: 2.40, roue: 0.295, grip: 0.9, visuel: { carrosserie: "coupe", couleur: BLANC, bandes: NOIR, jantes: NOIR } },
+  { ref: "RALLYE", id: "groupeb", nom: "Quattra Groupe B", categorie: "Classique", architecture: "5 cyl Turbo 480 ch • Intégrale", description: "Monstre de rallye des années 80 : temps de réponse, puis déferlement.",
+    ch: 480, masse: 1090, L: 4.24, l: 1.80, h: 1.34, emp: 2.32, regime: 1.02, finale: 1.02, visuel: { carrosserie: "rallye", couleur: BLANC, bandes: 0xc92a2a, aileron: true, jantes: BLANC }, plus: { turbo: { boost: 1.2, tempsReponse: 0.75, seuilRpm: 3400 }, appuiAero: 0.6 } },
+  // --- Roadsters et cabriolets
+  { ref: "COUPE", id: "brise", nom: "Brise RS Roadster", categorie: "Cabriolet", architecture: "4 cyl 2.0 atmo • Propulsion", description: "Deux places, une tonne, cheveux au vent. Équilibre parfait.",
+    ch: 184, masse: 1030, L: 3.92, l: 1.73, h: 1.23, emp: 2.31, roue: 0.305, visuel: { carrosserie: "cabriolet", couleur: 0xb3202c, jantes: ANTHRACITE }, plus: { emport: PETIT, passagers: 1 } },
+  { ref: "BERLINE_L6", id: "riviera", nom: "Riviera 4.0 Cabriolet", categorie: "Cabriolet", architecture: "V8 4.0 Turbo • Propulsion", description: "Grand cabriolet pour longer la corniche au couchant.",
+    ch: 503, masse: 1790, L: 4.70, l: 1.92, h: 1.36, emp: 2.70, grip: 1.05, finale: 0.88, visuel: { carrosserie: "cabriolet", couleur: 0x23406e, jantes: ALU }, plus: { emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 } } },
+  { ref: "COUPE", id: "criquet", nom: "Criquet R500", categorie: "Cabriolet", architecture: "4 cyl 2.0 • Propulsion", description: "Un moteur, quatre roues, rien d'autre : 263 ch pour 560 kg.",
+    ch: 263, masse: 560, L: 3.42, l: 1.60, h: 1.08, emp: 2.23, roue: 0.29, regime: 1.12, grip: 1.12, scx: 0.74, visuel: { carrosserie: "cabriolet", couleur: 0xf26419, jantes: NOIR }, plus: { reservoir: 36, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 15 }, passagers: 1 } },
+  // --- Coupés et GT
+  { ref: "COUPE", id: "onyx", nom: "Onyx 86 GR", categorie: "Coupé", architecture: "Boxer 4 2.4 • Propulsion", description: "Boîte manuelle, centre de gravité au ras du sol, 234 ch pour apprendre.",
+    ch: 234, masse: 1275, L: 4.27, l: 1.78, h: 1.31, emp: 2.58, grip: 1.03, visuel: { carrosserie: "coupe", couleur: 0xc4332b, aileron: true, jantes: ANTHRACITE }, plus: {} },
+  { ref: "BERLINE_L6", id: "kitsune", nom: "Kitsune Z 400", categorie: "Coupé", architecture: "V6 3.0 biturbo • Propulsion", description: "Coupé japonais au long capot, V6 rageur et ligne néo-rétro.",
+    ch: 405, masse: 1570, L: 4.38, l: 1.85, h: 1.32, emp: 2.55, visuel: { carrosserie: "coupe", couleur: 0xe6b422, jantes: ANTHRACITE }, plus: { emport: PETIT, passagers: 1 } },
+  { ref: "BERLINE_L6", id: "m4", nom: "Valmont M4 C", categorie: "Coupé", architecture: "6 cyl ligne biturbo • Propulsion", description: "510 ch, train avant tranchant et arrière prêt à dériver.",
+    ch: 510, masse: 1650, L: 4.79, l: 1.89, h: 1.39, emp: 2.86, grip: 1.1, finale: 0.9, visuel: { carrosserie: "coupe", couleur: 0x3fa35b, bandes: NOIR, aileron: true, jantes: NOIR }, plus: { appuiAero: 0.5 } },
+  { ref: "RALLYE", id: "godai", nom: "Godaï R35", categorie: "Coupé", architecture: "V6 3.8 biturbo • Intégrale", description: "La tueuse de supercars : intégrale savante et 570 ch.",
+    ch: 570, masse: 1720, L: 4.71, l: 1.90, h: 1.37, emp: 2.78, roue: 0.345, grip: 1.12, finale: 0.84, visuel: { carrosserie: "coupe", couleur: 0x8a93a3, aileron: true, jantes: NOIR }, plus: { appuiAero: 0.9, adherenceTerre: undefined } },
+  { ref: "MUSCLE_V8", id: "gransport", nom: "Aurélia GT V12", categorie: "GT", architecture: "V12 6.5 atmo • Propulsion", description: "Grand tourisme à moteur avant et 800 ch chantants. Traverser l'île d'une traite.",
+    ch: 800, masse: 1630, L: 4.66, l: 1.97, h: 1.28, scx: 0.83, emp: 2.72, regime: 1.22, grip: 1.14, finale: 0.88, visuel: { carrosserie: "coupe", couleur: 0xa3121f, jantes: ALU }, plus: { appuiAero: 0.9, emport: PETIT, passagers: 1 } },
+  { ref: "MUSCLE_V8", id: "sterling", nom: "Sterling V8 Vantage", categorie: "GT", architecture: "V8 4.0 biturbo • Propulsion", description: "L'élégance britannique avec la voix d'un orage.",
+    ch: 535, masse: 1605, L: 4.50, l: 1.94, h: 1.27, emp: 2.70, grip: 1.08, finale: 0.9, visuel: { carrosserie: "coupe", couleur: 0x1f5c3e, jantes: NOIR }, plus: { emport: PETIT, passagers: 1 } },
+  // --- Muscle
+  { ref: "MUSCLE_V8", id: "vipere", nom: "Démon 6.2 S", categorie: "Muscle", architecture: "V8 6.2 compresseur • Propulsion", description: "717 ch sur les roues arrière. Doser l'accélérateur n'est pas facultatif.",
+    ch: 717, masse: 1995, L: 5.02, l: 1.99, h: 1.46, scx: 0.923, emp: 2.95, roue: 0.355, grip: 1.05, finale: 0.8, visuel: { carrosserie: "muscle", couleur: 0x583a8a, bandes: NOIR, aileron: true, jantes: NOIR } },
+  { ref: "MUSCLE_V8", id: "stingray", nom: "Raie Z06", categorie: "Muscle", architecture: "V8 5.5 atmo vilebrequin plat • Propulsion", description: "Sportive américaine à moteur hurleur : 8 600 tr/min et un appétit de circuit.",
+    ch: 670, masse: 1560, L: 4.50, l: 1.88, h: 1.24, scx: 0.98, emp: 2.71, regime: 1.19, grip: 1.12, visuel: { carrosserie: "muscle", couleur: 0xe6b422, jantes: NOIR }, plus: { cgArriere: 1.36, emport: PETIT, passagers: 1 } },
+  // --- Berlines
+  { ref: "BERLINE_L6", id: "ambassade", nom: "Ambassade 220", categorie: "Berline", architecture: "4 cyl Turbo • Propulsion", description: "La berline des taxis : silencieuse, douce, clients ravis.",
+    ch: 197, masse: 1680, L: 4.88, l: 1.85, h: 1.46, emp: 2.94, grip: 0.94, finale: 1.02, visuel: { carrosserie: "berline", couleur: 0x1c2028, jantes: ALU }, plus: { emport: FAMILIALE } },
+  { ref: "BERLINE_L6", id: "quadri", nom: "Quadrifoglio V6", categorie: "Berline", architecture: "V6 2.9 biturbo • Propulsion", description: "Berline italienne de 510 ch, direction ultra-rapide.",
+    ch: 510, masse: 1620, L: 4.64, l: 1.86, h: 1.43, emp: 2.82, grip: 1.08, finale: 0.92, visuel: { carrosserie: "berline", couleur: 0x8f1720, aileron: true, jantes: ANTHRACITE }, plus: { braquage: 0.62 } },
+  { ref: "VOITURE_ELEC", id: "plaid", nom: "Foudre Triphase", categorie: "Électrique", architecture: "Trimoteur 1020 ch • Intégrale", description: "Berline familiale plus rapide qu'une supercar. Accrochez les passagers.",
+    ch: 1020, masse: 2160, L: 4.97, l: 1.96, h: 1.43, emp: 2.96, roue: 0.35, finale: 0.78, grip: 1.12, visuel: { carrosserie: "berline", couleur: 0xa3121f, jantes: NOIR }, plus: { reservoir: 95, emport: FAMILIALE } },
+  // --- Breaks, monospaces, SUV
+  { ref: "RALLYE", id: "avant_rs", nom: "Boréal RS Break", categorie: "Familiale", architecture: "V8 4.0 biturbo • Intégrale", description: "Un déménagement à 280 km/h : 600 ch et un coffre immense.",
+    ch: 600, masse: 2070, L: 4.99, l: 1.95, h: 1.48, emp: 2.93, roue: 0.35, grip: 1.08, finale: 0.84, visuel: { carrosserie: "break", couleur: 0x7b838e, jantes: NOIR }, plus: { adherenceTerre: undefined, reservoir: 73, emport: BREAK } },
+  { ref: "BERLINE_L6", id: "fjord", nom: "Fjord 240 Break", categorie: "Familiale", architecture: "4 cyl 2.3 • Propulsion", description: "La brique suédoise : increvable, carrée, coffre sans fin.",
+    ch: 131, masse: 1340, L: 4.79, l: 1.71, h: 1.46, emp: 2.65, roue: 0.315, regime: 0.88, grip: 0.86, scx: 0.92, visuel: { carrosserie: "break", couleur: 0xb9aa84, jantes: ALU }, plus: { emport: BREAK } },
+  { ref: "GTI", id: "tribu", nom: "Tribu 7", categorie: "Familiale", architecture: "4 cyl Turbo • Traction", description: "Monospace spacieux : groupes de taxi et gros colis bienvenus.",
+    ch: 160, masse: 1610, L: 4.60, l: 1.85, h: 1.66, emp: 2.80, roue: 0.33, grip: 0.86, visuel: { carrosserie: "monospace", couleur: 0x4d6f9e, jantes: ALU }, plus: { emport: BREAK, reservoir: 58 } },
+  { ref: "RALLYE", id: "massif", nom: "Massif 2.0 AWD", categorie: "SUV", architecture: "4 cyl Turbo • Intégrale", description: "SUV familial à l'aise sur les pistes de l'île comme en ville.",
+    ch: 218, masse: 1690, L: 4.62, l: 1.88, h: 1.68, emp: 2.70, roue: 0.355, grip: 0.9, visuel: { carrosserie: "suv", couleur: 0x365a66, jantes: ALU }, plus: { emport: BREAK, reservoir: 60 } },
+  { ref: "QUATRE4", id: "urus", nom: "Titan V8 S", categorie: "SUV", architecture: "V8 4.0 biturbo • Intégrale", description: "2,2 tonnes et 650 ch : l'absurde rendu très rapide.",
+    ch: 650, masse: 2200, L: 5.10, l: 2.00, h: 1.66, emp: 3.00, roue: 0.385, regime: 1.08, grip: 1.18, finale: 0.70, scx: 1.05, visuel: { carrosserie: "suv", couleur: 0xe6b422, jantes: NOIR }, plus: { adherenceTerre: 0.25, emport: BREAK } },
+  // --- Tout-terrain et utilitaires
+  { ref: "QUATRE4", id: "mulet", nom: "Mulet 4×4 court", categorie: "4×4", architecture: "4 cyl 1.5 • Intégrale", description: "Petit franchisseur léger : passe où les autres renoncent.",
+    ch: 102, masse: 1110, L: 3.55, l: 1.65, h: 1.72, emp: 2.25, roue: 0.345, grip: 0.98, scx: 1.05, visuel: { carrosserie: "4x4", couleur: 0xb9c94a, jantes: NOIR }, plus: { reservoir: 40, emport: { tailleMax: "L", emplacements: 4, poidsMaxKg: 230 } } },
+  { ref: "QUATRE4", id: "baroudeur", nom: "Baroudeur Pick-up", categorie: "Utilitaire", architecture: "4 cyl biturbo diesel • Intégrale", description: "Benne d'une tonne et transmission 4×4 : le roi des livraisons de montagne.",
+    ch: 213, masse: 2130, L: 5.36, l: 1.92, h: 1.84, emp: 3.22, regime: 0.8, scx: 1.3, visuel: { carrosserie: "pickup", couleur: 0x2f5f9a, jantes: ANTHRACITE }, plus: { emport: BENNE } },
+  { ref: "QUATRE4", id: "colosse", nom: "Colosse V8 Raptor", categorie: "Utilitaire", architecture: "V8 compresseur 700 ch • Intégrale", description: "Pick-up de désert : débattements géants, sauts recommandés.",
+    ch: 700, masse: 2650, L: 5.90, l: 2.10, h: 1.98, emp: 3.70, roue: 0.45, regime: 1.05, finale: 0.78, scx: 1.55, visuel: { carrosserie: "pickup", couleur: 0xf26419, bandes: NOIR, jantes: NOIR }, plus: { reservoir: 125, emport: BENNE } },
+  { ref: "CITADINE", id: "facteur", nom: "Facteur Fourgonnette", categorie: "Utilitaire", architecture: "4 cyl 1.5 diesel • Traction", description: "La fourgonnette des artisans : sobre, maniable, 3 m³.",
+    ch: 102, masse: 1390, L: 4.40, l: 1.81, h: 1.80, emp: 2.72, roue: 0.32, regime: 0.8, scx: 0.98, visuel: { carrosserie: "fourgon", couleur: 0xe6b422, jantes: 0x8d96a3 }, plus: { reservoir: 50, emport: UTILITAIRE, passagers: 1 } },
+  { ref: "BERLINE_L6", id: "atelier", nom: "Atelier Grand Fourgon", categorie: "Utilitaire", architecture: "4 cyl 2.2 diesel • Propulsion", description: "Le plus grand volume du catalogue. Prend le vent, pas les virages.",
+    ch: 170, masse: 2180, L: 5.60, l: 2.02, h: 2.30, emp: 3.40, roue: 0.35, regime: 0.66, finale: 1.65, grip: 0.84, scx: 1.45, cg: 0.80, visuel: { carrosserie: "fourgon", couleur: BLANC, jantes: 0x8d96a3 }, plus: { reservoir: 80, emport: { tailleMax: "XL", emplacements: 18, poidsMaxKg: 1300 }, passagers: 2 } },
+  // --- Supercars et piste
+  { ref: "SUPERCAR", id: "corsaire", nom: "Corsaire V8 T", categorie: "Supercar", architecture: "V8 3.9 biturbo vilebrequin plat • Propulsion", description: "Berlinette à moteur central, 720 ch et précision de scalpel.",
+    ch: 720, masse: 1435, L: 4.57, l: 1.98, h: 1.19, scx: 0.8, emp: 2.65, finale: 0.95, grip: 1.03, visuel: { carrosserie: "supercar", couleur: 0xc92a2a, jantes: ALU }, plus: { turbo: { boost: 0.8, tempsReponse: 0.3, seuilRpm: 3000 }, passagers: 1, emport: PETIT } },
+  { ref: "SUPERCAR", id: "tempete", nom: "Tempête V12 SV", categorie: "Supercar", architecture: "V12 6.5 atmo • Intégrale", description: "Lame de rasoir de 770 ch, hurlement à 8 700 tr/min.",
+    ch: 770, masse: 1600, L: 4.86, l: 2.05, h: 1.13, scx: 0.786, emp: 2.70, finale: 0.93, grip: 1.04, visuel: { carrosserie: "supercar", couleur: 0x7fb23a, aileron: true, jantes: NOIR }, plus: { transmission: "integrale", appuiAero: 1.9, passagers: 1, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 25 } } },
+  { ref: "SUPERCAR", id: "absolue", nom: "Absolue Seize", categorie: "Hypercar", architecture: "W16 8.0 quadriturbo • Intégrale", description: "1 500 ch. La ligne droite de l'A1 devient trop courte.",
+    ch: 1500, masse: 1995, L: 4.60, l: 2.04, h: 1.21, scx: 0.789, emp: 2.71, roue: 0.35, regime: 0.8, finale: 0.70, grip: 1.12, visuel: { carrosserie: "supercar", couleur: 0x1d5bbf, jantes: ALU }, plus: { transmission: "integrale", turbo: { boost: 1.1, tempsReponse: 0.55, seuilRpm: 2400 }, appuiAero: 1.7, reservoir: 100, passagers: 1, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 25 } } },
+  { ref: "VOITURE_ELEC", id: "nevada", nom: "Néréide EV", categorie: "Hypercar", architecture: "4 moteurs 1914 ch • Intégrale", description: "Un moteur par roue et 0 à 100 en moins de deux secondes.",
+    ch: 1914, masse: 2150, L: 4.75, l: 1.99, h: 1.21, emp: 2.75, roue: 0.35, finale: 0.70, grip: 1.24, scx: 0.52, cg: 0.38, visuel: { carrosserie: "supercar", couleur: 0x1a9fa6, aileron: true, jantes: NOIR }, plus: { appuiAero: 1.7, reservoir: 120, coupleEmbrayage: 4500, passagers: 1, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 25 } } },
+  { ref: "GT3_RS", id: "endurance", nom: "Mistral GT3 Course", categorie: "Piste", architecture: "Flat-6 4.2 • Propulsion", description: "Voiture de course client : slicks, appui massif, aucun confort.",
+    ch: 565, masse: 1265, L: 4.62, l: 2.00, h: 1.22, emp: 2.50, regime: 1.02, grip: 1.12, visuel: { carrosserie: "gt3rs", couleur: 0xf26419, bandes: BLANC, aileron: true, jantes: OR }, plus: { appuiAero: 3.2, reservoir: 100, passagers: 0, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 15 } } },
+];
+
+export const voituresDerivees = (refs: Record<Reference, FicheVoiture>): FicheVoiture[] => MODELES.map((m) => deriver(refs[m.ref], m));

@@ -128,6 +128,7 @@ export function appliquerImpactDegats(
         e.tirage = borne(e.tirage + signe * gain * 0.65, -1, 1);
       }
       if (e.roues[idx] > 0.88 && intensite > 17.5) {
+        e.roues[idx] = 1;
         rouePerdue = idx;
         rouesPerdues.push(idx);
       }

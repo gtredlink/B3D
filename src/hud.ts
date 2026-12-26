@@ -2,7 +2,9 @@
 import type { Carte } from "./carte/types.ts";
 import type { EtatDegats } from "./degats.ts";
 import { garageProche, RAYON_GARAGE } from "./garage.ts";
-import type { CapaciteEmport, MissionLivraison } from "./livraisons.ts";
+import { MODES_BOITE } from "./physique/boite.ts";
+import type { Decouverte, Itineraire } from "./itineraire.ts";
+import { estTaxi, type CapaciteEmport, type MissionLivraison } from "./livraisons.ts";
 import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 import { stationProche } from "./stations.ts";
@@ -19,6 +21,7 @@ const GRIS = "#8c96a8";
 const POLICE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 export interface ContexteHud {
+  itineraire?: Itineraire | null;
   carte: Carte;
   usagers: readonly Usager[];
   tactileActif: boolean;
@@ -45,6 +48,86 @@ function rectArrondi(c: CanvasRenderingContext2D, x: number, y: number, w: numbe
   c.beginPath();
   c.roundRect(x, y, w, h, rad);
 }
+
+const boites = new WeakMap<object, { x0: number; x1: number; z0: number; z1: number }>();
+/**
+ * Réseau autour du joueur. Toutes les bordures d'abord, puis toutes les chaussées : les carrefours restent ouverts.
+ * Le dernier point de chaque route est toujours tracé, sinon elle s'arrêterait avant la jonction.
+ */
+function tracerRoutes(c: CanvasRenderingContext2D, ctx: ContexteHud, m: { x: number; z: number }, cx: number, cy: number, echelle: number, taille: number, dpr: number) {
+  const portee = taille / 2 / echelle + 40, pas = ctx.carte.estPiste ? 6 : 3;
+  const X = (x: number) => cx + (x - m.x) * echelle, Y = (z: number) => cy + (z - m.z) * echelle;
+  const traces: { p: Path2D; l: number; couleur: string; importance: number }[] = [];
+  for (const rt of ctx.carte.routes) {
+    const pts = rt.points;
+    if (pts.length < 2) continue;
+    let b = boites.get(rt);
+    if (!b) {
+      b = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+      for (const p of pts) { b.x0 = Math.min(b.x0, p.x); b.x1 = Math.max(b.x1, p.x); b.z0 = Math.min(b.z0, p.z); b.z1 = Math.max(b.z1, p.z); }
+      boites.set(rt, b);
+    }
+    if (m.x < b.x0 - portee || m.x > b.x1 + portee || m.z < b.z0 - portee || m.z > b.z1 + portee) continue;
+    const p = new Path2D();
+    let prec = -1, trace = false;
+    for (let i = 0; ; i = Math.min(i + pas, pts.length - 1)) {
+      const dedans = Math.abs(pts[i].x - m.x) < portee && Math.abs(pts[i].z - m.z) < portee;
+      if (prec >= 0 && (dedans || trace)) {
+        if (!trace) p.moveTo(X(pts[prec].x), Y(pts[prec].z));
+        p.lineTo(X(pts[i].x), Y(pts[i].z));
+      }
+      trace = dedans && prec >= 0; prec = i;
+      if (i === pts.length - 1) break;
+    }
+    traces.push({
+      p, l: Math.max(2.2 * dpr, rt.largeur * echelle * 1.25), importance: rt.importance,
+      couleur: rt.voies >= 4 ? "#f0c35a" : rt.niveau > 0 ? "#e6d8a2" : rt.surface === "bitume" ? "#cbd3de" : rt.surface === "paves" ? "#b4afa5" : "#c4a77d",
+    });
+  }
+  const ronds = (ctx.carte.noeuds ?? []).filter((n) => n.giratoire && Math.abs(n.x - m.x) < portee && Math.abs(n.z - m.z) < portee);
+  const rond = (n: (typeof ronds)[number], l: number, couleur: string) => {
+    const g = n.giratoire!;
+    c.strokeStyle = couleur; c.lineWidth = l;
+    c.beginPath(); c.arc(X(n.x), Y(n.z), Math.max(2.6 * dpr, ((g.rIlot + g.rExt) / 2) * echelle), 0, Math.PI * 2); c.stroke();
+  };
+  c.lineCap = "round"; c.lineJoin = "round";
+  // La route la plus importante passe au-dessus.
+  traces.sort((a, b) => b.importance - a.importance);
+  c.strokeStyle = "rgba(14, 22, 34, 0.75)";
+  for (const t of traces) { c.lineWidth = t.l + 1.8 * dpr; c.stroke(t.p); }
+  for (const n of ronds) rond(n, 3.8 * dpr, "rgba(14, 22, 34, 0.75)");
+  for (const t of traces) { c.strokeStyle = t.couleur; c.lineWidth = t.l; c.stroke(t.p); }
+  for (const n of ronds) rond(n, 2 * dpr, "#cbd3de");
+  tracerItineraire(c, ctx.itineraire, X, Y, 3.4 * dpr);
+}
+
+/** Itinéraire conseillé vers la mission en cours. */
+function tracerItineraire(c: CanvasRenderingContext2D, it: Itineraire | null | undefined, X: (x: number) => number, Y: (z: number) => number, l: number) {
+  if (!it || it.points.length < 2) return;
+  c.beginPath();
+  for (let i = 0; ; i = Math.min(i + 2, it.points.length - 1)) {
+    const p = it.points[i];
+    if (i === 0) c.moveTo(X(p.x), Y(p.z)); else c.lineTo(X(p.x), Y(p.z));
+    if (i === it.points.length - 1) break;
+  }
+  c.lineCap = c.lineJoin = "round";
+  c.strokeStyle = "#0b2230"; c.lineWidth = l * 1.6; c.stroke();
+  c.strokeStyle = "#38d6ff"; c.lineWidth = l; c.stroke();
+}
+
+/** « D3 » : mode de boîte puis rapport engagé ; en manuel, le rapport seul. */
+const texteRapport = (m: Vehicule) => m.rapport > 0 ? `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport ? "R" : "N";
+const etapeMission = (m: MissionLivraison) => {
+  const prise = m.statut === "a_recuperer";
+  return estTaxi(m) ? (prise ? "CLIENT" : "DÉPOSER") : `${prise ? "PRISE" : "LIVRER"} [${m.taille}]`;
+};
+/** Temps restant pour la prime de rapidité, puis état du colis ou confort des passagers. */
+const suiviMission = (m: MissionLivraison) => {
+  if (m.statut !== "en_cours") return "";
+  const reste = Math.ceil(m.tempsCible - m.tempsEcoule);
+  const temps = reste > 0 ? ` • ${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, "0")}` : " • hors délai";
+  return `${temps}${estTaxi(m) ? ` • confort ${Math.round(m.integrite)}%` : m.fragile ? ` • ${Math.round(m.integrite)}%` : ""}`;
+};
 
 export class Hud {
   private c: CanvasRenderingContext2D;
@@ -128,7 +211,7 @@ export class Hud {
     c.textAlign = "left";
     c.fillText("km/h", x + 156 * s, y + 84 * s);
 
-    const rapTxt = m.rapport > 0 ? String(m.rapport) : m.rapport ? "R" : "N";
+    const rapTxt = texteRapport(m);
     c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
     c.font = `700 ${42 * s}px ${POLICE}`;
     c.textAlign = "center";
@@ -263,7 +346,7 @@ export class Hud {
 
     // --- Crédits en haut à droite (à gauche du bouton menu)
     if (ctx.credits !== undefined) {
-      const txtC = `${ctx.credits.toLocaleString("fr-FR")} €`;
+      const txtC = `${ctx.credits.toLocaleString("fr-FR")} $`;
       c.save();
       c.font = `700 ${14 * dpr}px ${POLICE}`;
       const tw = c.measureText(txtC).width;
@@ -308,8 +391,7 @@ export class Hud {
             const cible = estPrise ? liv.depart : liv.arrivee;
             const dist = Math.hypot(cible.x - m.x, cible.z - m.z);
             const distS = dist >= 1000 ? `${(dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(dist)} m`;
-            const intS = !estPrise && liv.fragile ? ` • ${liv.integrite}%` : "";
-            const line = `${estPrise ? "PRISE" : "LIVRER"} [${liv.taille}] ${cible.nom} — ${distS}${intS}`;
+            const line = `${etapeMission(liv)} ${cible.nom} — ${distS}${suiviMission(liv)}`;
             const lw = Math.min(310 * dpr, c.measureText(line).width + 22 * dpr);
             const lx = W - lw - 14 * dpr;
             rectArrondi(c, lx, ly, lw, 24 * dpr, 8 * dpr);
@@ -402,7 +484,7 @@ export class Hud {
     // 2. Crédits + emport + livraisons en haut à droite
     let ry = 10 * dpr;
     if (ctx.credits !== undefined) {
-      const txtC = `${ctx.credits.toLocaleString("fr-FR")} €`;
+      const txtC = `${ctx.credits.toLocaleString("fr-FR")} $`;
       c.save();
       c.font = `700 ${12 * dpr}px ${POLICE}`;
       const bw = c.measureText(txtC).width + 18 * dpr;
@@ -422,7 +504,7 @@ export class Hud {
         const cible = estPrise ? liv.depart : liv.arrivee;
         const dist = Math.hypot(cible.x - m.x, cible.z - m.z);
         const dS = dist >= 1000 ? `${(dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(dist)} m`;
-        const line = `${estPrise ? "PRISE" : "LIVRER"} [${liv.taille}] ${dS}`;
+        const line = `${etapeMission(liv)} ${dS}${suiviMission(liv)}`;
         const lw = c.measureText(line).width + 16 * dpr;
         rectArrondi(c, W - lw - 12 * dpr, ry, lw, 20 * dpr, 6 * dpr);
         c.fillStyle = "rgba(18, 22, 32, 0.84)"; c.fill();
@@ -458,7 +540,7 @@ export class Hud {
     c.fillText("km/h", cx + 86 * dpr, cy + 44 * dpr);
 
     // Rapport
-    const rapTxt = m.rapport > 0 ? String(m.rapport) : m.rapport ? "R" : "N";
+    const rapTxt = texteRapport(m);
     c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
     c.font = `800 ${24 * dpr}px ${POLICE}`;
     c.textAlign = "center";
@@ -535,7 +617,7 @@ export class Hud {
     c.textAlign = "left";
     c.fillText("km/h", cx + 86 * dpr, cy + 50 * dpr);
 
-    const rapTxt = m.rapport > 0 ? String(m.rapport) : m.rapport ? "R" : "N";
+    const rapTxt = texteRapport(m);
     c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
     c.font = `800 ${28 * dpr}px ${POLICE}`;
     c.textAlign = "center";
@@ -562,7 +644,7 @@ export class Hud {
     // Crédits sous le compteur
     let ry = cy + ch + 6 * dpr;
     if (ctx.credits !== undefined) {
-      const txtC = `${ctx.credits.toLocaleString("fr-FR")} €`;
+      const txtC = `${ctx.credits.toLocaleString("fr-FR")} $`;
       c.save();
       c.font = `700 ${11 * dpr}px ${POLICE}`;
       const bw = c.measureText(txtC).width + 16 * dpr;
@@ -580,7 +662,7 @@ export class Hud {
       const cible = estPrise ? liv.depart : liv.arrivee;
       const dist = Math.hypot(cible.x - m.x, cible.z - m.z);
       const dS = dist >= 1000 ? `${(dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(dist)} m`;
-      const line = `${estPrise ? "PRISE" : "LIVRER"} [${liv.taille}] ${dS}`;
+      const line = `${etapeMission(liv)} ${dS}${suiviMission(liv)}`;
       c.save();
       c.font = `600 ${10 * dpr}px ${POLICE}`;
       const lw = c.measureText(line).width + 14 * dpr;
@@ -636,24 +718,7 @@ export class Hud {
     rectArrondi(c, mx + 2 * dpr, my + 2 * dpr, taille - 4 * dpr, taille - 4 * dpr, 10 * dpr);
     c.clip();
 
-    for (const rt of ctx.carte.routes) {
-      const pts = rt.points;
-      if (pts.length < 2) continue;
-      c.strokeStyle = rt.niveau > 0 ? "#e6d8a2" : rt.surface === "bitume" ? "#cbd3de" : rt.surface === "paves" ? "#a6a29a" : "#c4a77d";
-      c.lineWidth = Math.max(1.5 * dpr, (rt.largeur / 4.2) * dpr);
-      c.lineCap = "round"; c.lineJoin = "round";
-      let started = false;
-      c.beginPath();
-      const step = ctx.carte.estPiste ? 6 : 4;
-      for (let i = 0; i < pts.length; i += step) {
-        const p = pts[i];
-        const px = cx + (p.x - m.x) * echelle;
-        const py = cy + (p.z - m.z) * echelle;
-        if (Math.abs(px - cx) > taille && Math.abs(py - cy) > taille) { started = false; continue; }
-        if (!started) { c.moveTo(px, py); started = true; } else c.lineTo(px, py);
-      }
-      c.stroke();
-    }
+    tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr);
 
     for (const st of ctx.carte.stations) {
       const px = cx + borne((st.x - m.x) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
@@ -769,26 +834,7 @@ export class Hud {
     rectArrondi(c, mx + 2 * dpr, my + 2 * dpr, taille - 4 * dpr, taille - 4 * dpr, 12 * dpr);
     c.clip();
 
-    // Routes locales (nord = haut)
-    for (const rt of ctx.carte.routes) {
-      const pts = rt.points;
-      if (pts.length < 2) continue;
-      c.strokeStyle = rt.niveau > 0 ? "#e6d8a2" : rt.surface === "bitume" ? "#cbd3de" : rt.surface === "paves" ? "#a6a29a" : "#c4a77d";
-      c.lineWidth = Math.max(2 * dpr, (rt.largeur / 3.4) * dpr);
-      c.lineCap = "round";
-      c.lineJoin = "round";
-      let started = false;
-      c.beginPath();
-      const step = ctx.carte.estPiste ? 6 : 3;
-      for (let i = 0; i < pts.length; i += step) {
-        const p = pts[i];
-        const px = cx + (p.x - m.x) * echelle;
-        const py = cy + (p.z - m.z) * echelle;
-        if (Math.abs(px - cx) > taille && Math.abs(py - cy) > taille) { started = false; continue; }
-        if (!started) { c.moveTo(px, py); started = true; } else c.lineTo(px, py);
-      }
-      c.stroke();
-    }
+    tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr);
 
     // Trafic proche
     c.fillStyle = "rgba(255,255,255,0.8)";
@@ -929,6 +975,8 @@ export function dessinerGrandeCarte(
   usagers: readonly Usager[],
   trace?: readonly [number, number][],
   livraisons?: readonly MissionLivraison[],
+  itineraire?: Itineraire | null,
+  decouverte?: Decouverte | null,
 ): (clientX: number, clientY: number) => { x: number; z: number } {
   const rect = canvas.getBoundingClientRect();
   const dpr = devicePixelRatio || 1;
@@ -982,48 +1030,52 @@ export function dessinerGrandeCarte(
   }
   c.drawImage(cacheFondCarte.canvas, 0, 0);
 
-  // Routes colorées par type (autoroute 4 voies, viaduc, ville pavée, bitume, gravier, terre)
-  for (const r of carte.routes) {
-    if (r.points.length < 2) continue;
-    c.beginPath();
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    const estAutoroute = r.surface === "bitume" && r.voies >= 4;
-    c.lineWidth = Math.max(2 * dpr, (r.largeur / (estAutoroute ? 2.4 : 3.0)) * dpr);
-    c.strokeStyle = r.niveau > 0
-      ? "#ffe08a"
-      : r.niveau < 0
-        ? "#b8c0cc"
-        : estAutoroute
-          ? "#2c5a99"
-          : r.surface === "bitume"
-            ? "#262a33"
-            : r.surface === "paves"
-              ? "#827c73"
-              : r.surface === "gravier"
-                ? "#d4c3a3"
-                : "#9c6d3d";
-    r.points.forEach((p, i) => {
-      if (i === 0) c.moveTo(toX(p.x), toY(p.z));
-      else c.lineTo(toX(p.x), toY(p.z));
-    });
-    c.stroke();
-    if (r.niveau > 0 || r.surface === "bitume") {
-      c.lineWidth = Math.max(1 * dpr, (r.largeur / (estAutoroute ? 7.0 : 6.5)) * dpr);
-      c.strokeStyle = r.niveau > 0 ? "#ffffff" : estAutoroute ? "#f5d76e" : "rgba(245,245,248,0.65)";
+  // Réseau : bordures, puis chaussées, puis axes. Tracé route par route, les carrefours paraissaient coupés.
+  const teinte = (r: Carte["routes"][number]) => r.niveau < 0 ? "#b8c0cc"
+    : r.voies >= 4 ? "#f0b93c"
+    : r.id.startsWith("circuit") ? "#e2574c"
+    : r.surface === "bitume" ? "#ffffff"
+    : r.surface === "paves" ? "#d8d2c6"
+    : r.surface === "gravier" ? "#d4b483" : "#b07c45";
+  const reseau = [...carte.routes].filter((r) => r.points.length > 1).sort((p, q) => q.importance - p.importance).map((r) => {
+    const p = new Path2D();
+    r.points.forEach((q, i) => { if (i === 0) p.moveTo(toX(q.x), toY(q.z)); else p.lineTo(toX(q.x), toY(q.z)); });
+    return { r, p, l: Math.max(2.4 * dpr, (r.voies >= 4 ? 4.6 : r.importance <= 2 ? 3.4 : 2.6) * dpr) };
+  });
+  c.lineCap = c.lineJoin = "round";
+  c.strokeStyle = "#1b2432";
+  for (const t of reseau) { c.lineWidth = t.l + 2.2 * dpr; c.stroke(t.p); }
+  for (const t of reseau) {
+    // Les ponts et tunnels se lisent en tirets.
+    c.strokeStyle = teinte(t.r); c.lineWidth = t.l;
+    c.setLineDash(t.r.niveau < 0 ? [5 * dpr, 5 * dpr] : []);
+    c.stroke(t.p);
+  }
+  c.setLineDash([]);
+  // Portions pas encore parcourues : voilées.
+  if (decouverte && !carte.estPiste) {
+    c.strokeStyle = "rgba(24, 34, 50, 0.5)";
+    for (const t of reseau) {
+      c.lineWidth = t.l;
+      c.beginPath();
+      let ouvert = false;
+      t.r.points.forEach((q, i) => {
+        if (decouverte.vue(t.r.id, q.s - t.r.points[0].s)) { ouvert = false; return; }
+        if (ouvert) c.lineTo(toX(q.x), toY(q.z)); else { const a = t.r.points[Math.max(0, i - 1)]; c.moveTo(toX(a.x), toY(a.z)); c.lineTo(toX(q.x), toY(q.z)); }
+        ouvert = true;
+      });
       c.stroke();
     }
   }
-
-  // Petits repères de carrefours
-  if (carte.noeuds) {
-    c.fillStyle = "rgba(255,255,255,0.55)";
-    for (const nd of carte.noeuds) {
-      c.beginPath();
-      c.arc(toX(nd.x), toY(nd.z), 2.8 * dpr, 0, Math.PI * 2);
-      c.fill();
-    }
+  // Giratoires
+  for (const nd of carte.noeuds ?? []) {
+    if (!nd.giratoire) continue;
+    c.beginPath(); c.arc(toX(nd.x), toY(nd.z), 4.2 * dpr, 0, Math.PI * 2);
+    c.fillStyle = "#6a9145"; c.fill();
+    c.strokeStyle = "#1b2432"; c.lineWidth = 4 * dpr; c.stroke();
+    c.strokeStyle = "#ffffff"; c.lineWidth = 2.2 * dpr; c.stroke();
   }
+  tracerItineraire(c, itineraire, toX, toY, 3.6 * dpr);
 
   // Fil d'Ariane parcouru (cliquable pour revenir en arrière)
   if (trace && trace.length > 1) {
@@ -1108,15 +1160,17 @@ export function dessinerGrandeCarte(
     for (const liv of livraisons) {
       const estPrise = liv.statut === "a_recuperer";
       const cible = estPrise ? liv.depart : liv.arrivee;
-      c.save();
-      c.beginPath();
-      c.setLineDash([6 * dpr, 5 * dpr]);
-      c.lineWidth = 2.6 * dpr;
-      c.strokeStyle = estPrise ? CYAN : OR;
-      c.moveTo(toX(v.x), toY(v.z));
-      c.lineTo(toX(cible.x), toY(cible.z));
-      c.stroke();
-      c.restore();
+      if (!itineraire) {
+        c.save();
+        c.beginPath();
+        c.setLineDash([6 * dpr, 5 * dpr]);
+        c.lineWidth = 2.6 * dpr;
+        c.strokeStyle = estPrise ? CYAN : OR;
+        c.moveTo(toX(v.x), toY(v.z));
+        c.lineTo(toX(cible.x), toY(cible.z));
+        c.stroke();
+        c.restore();
+      }
 
       const px = toX(cible.x), py = toY(cible.z);
       c.fillStyle = estPrise ? CYAN : OR;

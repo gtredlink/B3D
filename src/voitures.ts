@@ -1,7 +1,9 @@
 import type { FichePneu } from "./physique/pneu.ts";
 import type { SpecTurbo, TypeSonMoteur } from "./physique/vehicule.ts";
+import { voituresDerivees } from "./voituresPlus.ts";
 
-export type StyleCarrosserie = "citadine" | "compacte" | "coupe" | "berline" | "muscle" | "rallye" | "supercar" | "gt3rs" | "4x4";
+export type StyleCarrosserie = "citadine" | "compacte" | "coupe" | "berline" | "muscle" | "rallye" | "supercar" | "gt3rs" | "4x4"
+  | "break" | "suv" | "monospace" | "cabriolet" | "pickup" | "fourgon" | "classique";
 
 export interface VisuelVoiture {
   carrosserie: StyleCarrosserie;
@@ -25,6 +27,9 @@ export interface FicheVoiture {
   turbo?: SpecTurbo;
   electrique?: boolean;
   visuel: VisuelVoiture;
+  /** Volume de chargement et places passagers, si différents de la règle générale. */
+  emport?: { tailleMax: "S" | "M" | "L" | "XL"; emplacements: number; poidsMaxKg: number };
+  passagers?: number;
   masse: number; pilote: number;     // kg
   empattement: number; voie: number; // m
   longueur: number; largeur: number;
@@ -45,6 +50,7 @@ export interface FicheVoiture {
   transmission: "propulsion" | "traction" | "integrale";
   reservoir: number;                 // L (ou kWh si électrique)
   consoSpecifique: number;           // g/kWh
+  doubleEmbrayage?: boolean;         // passages quasi sans coupure, et petit pet d'échappement à la montée
   pneuAvant: FichePneu; pneuArriere: FichePneu;
 }
 
@@ -77,7 +83,8 @@ export const CITADINE: FicheVoiture = {
 /** 2. Compacte sportive 4 cyl Turbo traction avec DGL. */
 export const GTI: FicheVoiture = {
   id: "gti", nom: "Braise 260 GTI", categorie: "Compacte", architecture: "4 cyl Turbo • Traction DGL",
-  description: "Traction survoltée à autobloquant mécanique. Motricité incisive et léger effet turbo.",
+  description: "Traction survoltée à autobloquant mécanique. Double embrayage qui claque et pète à chaque montée de rapport.",
+  doubleEmbrayage: true,
   typeSon: "i4", freinMoteur: 1.0,
   turbo: { boost: 0.7, tempsReponse: 0.40, seuilRpm: 2600 },
   visuel: { carrosserie: "compacte", couleur: 0x3b6cb8, bandes: 0xf4efe2, aileron: true, jantes: 0x2b2f3a, hauteur: 1.43 },
@@ -239,7 +246,7 @@ export const SUPERCAR: FicheVoiture = {
   rayonRoue: 0.335, inertieRoue: 1.25,
   raideurAvant: 52000, raideurArriere: 62000, amortAvant: 4600, amortArriere: 5100,
   barreAvant: 28000, barreArriere: 18000,
-  scx: 0.56,
+  scx: 0.66,
   couple: [[0, 210], [1500, 340], [3500, 460], [5500, 530], [6800, 555], [7800, 540], [8600, 495], [9100, 340]],
   ralenti: 1050, zoneRouge: 8500, rupteur: 8900, inertieMoteur: 0.10,
   rapports: [3.15, 2.15, 1.56, 1.22, 0.98, 0.80], marcheArriere: 3.1, finale: 3.85,
@@ -255,7 +262,7 @@ export const SUPERCAR: FicheVoiture = {
 export const QUATRE4: FicheVoiture = {
   id: "4x4", nom: "Bivouac 4×4 V6", categorie: "4×4", architecture: "V6 3.5 • Intégrale",
   description: "Garde au sol relevée, pneus tout-terrain et 78 L de réservoir pour explorer hors bitume.",
-  typeSon: "l6", freinMoteur: 1.25, adherenceTerre: 0.65,
+  typeSon: "v6", freinMoteur: 1.25, adherenceTerre: 0.65,
   visuel: { carrosserie: "4x4", couleur: 0x6b7c54, jantes: 0x39404e, hauteur: 1.86 },
   masse: 2050, pilote: 75,
   empattement: 2.75, voie: 1.66, longueur: 4.58, largeur: 1.90,
@@ -303,6 +310,7 @@ export const VOITURE_ELEC: FicheVoiture = {
 
 export const VOITURES: readonly FicheVoiture[] = [
   CITADINE, GTI, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC,
+  ...voituresDerivees({ CITADINE, GTI, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC }),
 ];
 
 export const voitureParId = (id: string): FicheVoiture => VOITURES.find((v) => v.id === id) ?? COUPE;

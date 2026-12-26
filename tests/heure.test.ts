@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { avancerHeure, etatCiel, MODES_HEURE, texteHeure } from "../src/heure.ts";
+
+test("heure : le cycle fait un tour complet en 24 minutes et l'affichage suit", () => {
+  let h = 9;
+  for (let i = 0; i < 24 * 60 * 10; i++) h = avancerHeure(h, 0.1);
+  assert.ok(Math.abs(h - 9) < 1e-6);
+  assert.equal(texteHeure(7.5), "7 h 30");
+  assert.equal(texteHeure(23.999), "23 h 59");
+});
+
+test("ciel : jour clair, nuit sombre mais jouable, aucune saute de lumière", () => {
+  const midi = etatCiel(MODES_HEURE.jour.heure), minuit = etatCiel(0);
+  assert.equal(midi.nuit, 0); assert.equal(minuit.nuit, 1);
+  assert.ok(midi.intensiteAstre > 2.5 && minuit.ambiante > 0.3 && minuit.intensiteAstre > 0.2);
+  let av = etatCiel(0);
+  for (let h = 0.01; h <= 24; h += 0.01) {
+    const e = etatCiel(h);
+    assert.ok(Math.abs(e.intensiteAstre - av.intensiteAstre) < 0.05 && Math.abs(e.nuit - av.nuit) < 0.05, `saut à ${h.toFixed(2)}`);
+    assert.ok(Math.abs(Math.hypot(...e.astre) - 1) < 1e-9 && e.astre[1] > 0.1, `astre à ${h.toFixed(2)}`);
+    if (e.lune !== av.lune) assert.ok(e.intensiteAstre < 0.05, "le soleil et la lune se relaient dans le noir");
+    for (const c of [...e.zenith, ...e.horizon]) assert.ok(c >= 0 && c <= 1);
+    av = e;
+  }
+});

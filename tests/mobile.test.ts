@@ -77,3 +77,74 @@ test("ControleMobile : calibration, sensibilité, inversion et orientation", () 
   m.orientationMode = "paysage";
   assert.equal(m.orientationEffective, "paysage");
 });
+
+/** Navigateur minimal : réponse de requestPermission choisie, événements émis à la main. */
+async function avecNavigateur(
+  demande: (() => Promise<string>) | undefined,
+  corps: (emettre: (type: string, e: object) => void, appels: () => number) => Promise<void>,
+) {
+  const g = globalThis as unknown as Record<string, unknown>;
+  const noms = ["window", "screen", "DeviceOrientationEvent", "DeviceMotionEvent"];
+  const avant = noms.map((n) => Object.getOwnPropertyDescriptor(g, n));
+  const ecoutes = new Map<string, (e: object) => void>();
+  let appels = 0;
+  const ctor = demande ? { requestPermission: () => { appels++; return demande(); } } : {};
+  const valeurs: Record<string, unknown> = {
+    DeviceOrientationEvent: ctor, DeviceMotionEvent: ctor, screen: { orientation: { angle: 90 } },
+    window: {
+      isSecureContext: true, DeviceOrientationEvent: ctor, DeviceMotionEvent: ctor,
+      addEventListener: (t: string, f: (e: object) => void) => ecoutes.set(t, f),
+    },
+  };
+  for (const n of noms) Object.defineProperty(g, n, { value: valeurs[n], configurable: true, writable: true });
+  try { await corps((t, e) => ecoutes.get(t)?.(e), () => appels); } finally {
+    noms.forEach((n, i) => { if (avant[i]) Object.defineProperty(g, n, avant[i]!); else delete g[n]; });
+  }
+}
+
+test("capteurs : les deux permissions sont demandées dans le geste, avant toute attente", async () => {
+  await avecNavigateur(async () => "granted", async (emettre, appels) => {
+    const m = new ControleMobile();
+    m.mode = "accelero";
+    const fin = m.activerCapteurs();
+    assert.equal(appels(), 2);
+    assert.equal(m.utiliseAccelero, false, "sans mesure, les flèches tactiles doivent rester");
+    emettre("deviceorientation", { beta: 25, gamma: -60 });
+    assert.equal(await fin, "ok");
+    assert.equal(m.utiliseAccelero, true);
+    assert.ok(m.inclinaisonInstant() > 0.5);
+  });
+});
+
+test("capteurs : refus sans question signalé, puis levé si les mesures arrivent", async () => {
+  for (const refus of [async () => "denied", async () => { throw new Error("NotAllowedError"); }]) {
+    await avecNavigateur(refus, async (emettre) => {
+      const m = new ControleMobile();
+      m.mode = "accelero";
+      assert.equal(await m.activerCapteurs(), "refuse");
+      assert.equal(m.utiliseAccelero, false);
+      emettre("devicemotion", { accelerationIncludingGravity: { x: 0, y: 5, z: 8 } });
+      assert.equal(m.capteurEtat, "actif");
+    });
+  }
+});
+
+test("capteurs : appareil sans mesure déclaré absent, sans jamais couper les flèches", async () => {
+  await avecNavigateur(undefined, async (emettre) => {
+    const m = new ControleMobile();
+    m.mode = "accelero";
+    const fin = m.activerCapteurs();
+    emettre("deviceorientation", { beta: null, gamma: null });
+    assert.equal(m.utiliseAccelero, false);
+    assert.equal(await fin, "indispo");
+    assert.equal(m.utiliseAccelero, false);
+  });
+});
+
+test("curseur de direction : neutre au centre, progressif, franc au bout, symétrique", async () => {
+  const { doserCurseur } = await import("../src/mobile.ts");
+  assert.equal(doserCurseur(0.03), 0);
+  assert.equal(doserCurseur(1), 1); assert.equal(doserCurseur(-1), -1);
+  assert.ok(doserCurseur(0.5) > 0.3 && doserCurseur(0.5) < 0.5);
+  let av = 0; for (let x = 0; x <= 1; x += 0.01) { const y = doserCurseur(x); assert.ok(y >= av && Math.abs(y + doserCurseur(-x)) < 1e-12); av = y; }
+});

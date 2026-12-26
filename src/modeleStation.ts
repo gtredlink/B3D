@@ -20,7 +20,7 @@ function textureTotem(station: Station): THREE.CanvasTexture {
   ctx.fillRect(4, 24, 40, 20);
   ctx.fillStyle = "#7fc97a";
   ctx.font = "bold 11px monospace";
-  const prix = station.prixEssence ? `${station.prixEssence.toFixed(2).replace(".", ",")}€` : "SP95";
+  const prix = station.prixEssence ? `${station.prixEssence.toFixed(2).replace(".", ",")}$` : "SP95";
   ctx.fillText(prix, 24, 38);
   ctx.fillStyle = "#f2b53c";
   ctx.fillRect(4, 50, 40, 14);
@@ -38,11 +38,13 @@ export function construireStation(s: Station, hauteurSol: (x: number, z: number)
   const g = new THREE.Group();
   const y = hauteurSol(s.x, s.z);
   g.position.set(s.x, y, s.z);
-  g.rotation.y = -s.cap;
+  // La station est posée sur la bretelle bitumée : elle en épouse la pente longitudinale
+  const sin = Math.sin(s.cap), cos = Math.cos(s.cap);
+  const pente = Math.atan2(hauteurSol(s.x + sin * 5, s.z - cos * 5) - hauteurSol(s.x - sin * 5, s.z + cos * 5), 10);
+  g.rotation.order = "YXZ";
+  g.rotation.set(pente, -s.cap, 0);
 
   const a = new Atelier();
-  // Dalle béton légèrement surélevée
-  a.boite([8.4, 0.06, 12.2], [0, 0.01, 0], 0x9fa3a8);
   // Zone d'arrêt peinte en jaune autour de (0, 0)
   a.boite([3.2, 0.015, 0.14], [0, 0.045, -2.5], 0xf2b53c);
   a.boite([3.2, 0.015, 0.14], [0, 0.045, 2.5], 0xf2b53c);
