@@ -40,6 +40,7 @@ export class Son {
   private avertisseur!: GainNode;
   private pompeGain!: GainNode;
   private bruitBuf!: AudioBuffer;
+  private forceChoc = 0;
   private impacts: (AudioBuffer[] | undefined)[] = [];
 
   private vehiculeActif = "";
@@ -208,8 +209,9 @@ export class Son {
   choc(intensite: number) {
     if (!this.ctx || this.muet || intensite < 0.5) return;
     const now = performance.now();
-    if (now - this.dernierChoc < 120) return;
-    this.dernierChoc = now;
+    // Un choc qui frotte ou rebondit ne relance pas le bruit en rafale, sauf s'il est nettement plus fort.
+    if (now - this.dernierChoc < (intensite > this.forceChoc * 1.4 ? 90 : this.forceChoc > 3.2 ? 550 : 260)) return;
+    this.dernierChoc = now; this.forceChoc = intensite;
     const c = this.ctx, force: ForceImpact = intensite > 9 ? 2 : intensite > 3.2 ? 1 : 0;
     const variantes = (this.impacts[force] ??= [1, 2, 3].map((k) => {
       const x = synthetiserImpact(c.sampleRate, force, k + force * 10), b = c.createBuffer(1, x.length, c.sampleRate);
@@ -217,10 +219,10 @@ export class Son {
     }));
     const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
     s.buffer = variantes[Math.floor(Math.random() * variantes.length)];
-    // Plus c'est violent, plus c'est grave et plus ça claque.
+    // Plus c'est violent, plus c'est grave et plus c'est riche.
     s.playbackRate.value = (1.08 - borne(intensite / 40, 0, 0.2)) * (0.94 + Math.random() * 0.12);
-    f.type = "lowpass"; f.frequency.value = 2200 + borne(intensite / 14, 0, 1) * 12000;
-    g.gain.value = borne(0.22 + intensite / 13, 0.2, 1.25);
+    f.type = "lowpass"; f.frequency.value = 1400 + borne(intensite / 14, 0, 1) * 4000;
+    g.gain.value = borne(0.35 + intensite / 9, 0.35, 1.7);
     s.connect(f).connect(g).connect(this.sortie); s.start();
   }
 

@@ -156,11 +156,12 @@ test("bruits de choc : coup franc, énergie grave, aucune note tenue (plus de cl
     assert.ok(x.every(Number.isFinite) && ms < 400, `force ${force} : ${ms.toFixed(0)} ms`);
     const energie = (a: number, b: number) => { let e = 0; for (let i = Math.floor(a * sr); i < Math.min(x.length, b * sr); i++) e += x[i] * x[i]; return e; };
     assert.ok(energie(0, 0.12) > energie(0.12, 9), "l'essentiel de l'énergie est dans le coup");
-    if (force === 0) continue; // trop court : il ne reste rien à analyser après le coup
-    // Après le coup, un son pur concentrerait la puissance sur une raie : ici, aucune raie ne domine.
-    const N = 4096, d = Math.floor(0.1 * sr), p: number[] = [];
-    for (let f = 600; f < 9000; f += 12) { let a = 0, b = 0; for (let i = 0; i < N && d + i < x.length; i++) { const w = (2 * Math.PI * f * i) / sr; a += x[d + i] * Math.cos(w); b += x[d + i] * Math.sin(w); } p.push(a * a + b * b); }
-    const total = p.reduce((a, b) => a + b, 0);
-    assert.ok(Math.max(...p) / total < 0.06, `force ${force} : raie à ${((Math.max(...p) / total) * 100).toFixed(1)} %`);
+    // Ce que rend un haut-parleur de téléphone (au-dessus de 300 Hz) : ni raie pure, ni aigu, et un bruit qui dure plus qu'un clic.
+    const N = 4096, bandes: [number, number][] = [];
+    for (let f = 300; f < 11000; f += 12) { let a = 0, b = 0; for (let i = 0; i < N && i < x.length; i++) { const w = (2 * Math.PI * f * i) / sr; a += x[i] * Math.cos(w); b += x[i] * Math.sin(w); } bandes.push([f, a * a + b * b]); }
+    const total = bandes.reduce((s, [, e]) => s + e, 0), aigu = bandes.reduce((s, [f, e]) => s + (f > 3500 ? e : 0), 0) / total;
+    assert.ok(aigu < 0.03, `force ${force} : ${(aigu * 100).toFixed(1)} % d'aigu`);
+    assert.ok(Math.max(...bandes.map(([, e]) => e)) / total < 0.1, `force ${force} : une note domine`);
+    assert.ok(energie(0.02, 9) > energie(0, 0.02) * 0.8, `force ${force} : un clic, pas un choc`);
   }
 });

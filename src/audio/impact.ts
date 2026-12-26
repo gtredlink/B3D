@@ -1,13 +1,13 @@
 /**
- * Bruits d'accident calculés une fois : coup sourd de la structure, tôle qui se plie (rafale de craquements très amortis),
- * verre qui éclate (grains de bruit aigu) et débris qui raclent. Aucun son pur qui dure : c'est lui qui faisait « clochette ».
+ * Bruits d'accident calculés une fois : coup sourd de la structure, tôle qui se plie (froissement râpeux et plis qui se chevauchent),
+ * verre (nappe voilée) et débris qui raclent. Ni son pur (« clochettes ») ni grain aigu isolé (« clics ») : l'énergie audible sur un téléphone est entre 250 et 1500 Hz.
  */
 export type ForceImpact = 0 | 1 | 2;
 /** Léger (bordure, touchette), moyen, violent. */
 const REGLAGES = [
-  { duree: 0.35, craquements: 14, etale: 0.05, verre: 0, racle: 0, grave: 0.9 },
-  { duree: 0.9, craquements: 90, etale: 0.13, verre: 26, racle: 0.10, grave: 1 },
-  { duree: 1.6, craquements: 230, etale: 0.24, verre: 110, racle: 0.2, grave: 1.15 },
+  { duree: 0.35, craquements: 5, etale: 0.05, verre: 0, racle: 0, grave: 0.9 },
+  { duree: 0.9, craquements: 40, etale: 0.13, verre: 0.35, racle: 0.10, grave: 1 },
+  { duree: 1.6, craquements: 90, etale: 0.24, verre: 0.6, racle: 0.2, grave: 1.15 },
 ] as const;
 
 export function synthetiserImpact(sr: number, force: ForceImpact, graine: number): Float32Array<ArrayBuffer> {
@@ -27,30 +27,45 @@ export function synthetiserImpact(sr: number, force: ForceImpact, graine: number
     }
   };
 
-  // 1. Coup sourd : la masse s'arrête. Glissement grave très bref, et bruit grave qui l'habille.
+  /** Souffle continu filtré, à attaque adoucie et chute lente, dont le volume tremble : le corps du bruit, sans clic isolé. */
+  const souffle = (t0: number, f: number, q: number, montee: number, tau: number, amp: number, rugueux: number) => {
+    const i0 = Math.floor(t0 * sr), w = (2 * Math.PI * f) / sr, a = Math.sin(w) / (2 * q), a0 = 1 + a, b1 = (-2 * Math.cos(w)) / a0, b2 = (1 - a) / a0, b = a / a0;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, m = 1, cible = 1;
+    for (let i = i0; i < n; i++) {
+      const s = (i - i0) / sr;
+      if ((i - i0) % Math.floor(sr * 0.011) === 0) cible = 1 - rugueux * alea();
+      m += (cible - m) * (1 / (0.003 * sr));
+      const e = blanc(), y = b * (e - x2) - b1 * y1 - b2 * y2;
+      x2 = x1; x1 = e; y2 = y1; y1 = y;
+      x[i] += y * amp * m * Math.min(1, s / montee) * Math.exp(-s / tau);
+    }
+  };
+
+  // 1. Coup sourd. Le haut-parleur d'un téléphone ne rend rien sous 250 Hz : le choc doit aussi exister entre 250 et 900 Hz.
   let phase = 0;
-  for (let i = 0; i < Math.min(n, 0.3 * sr); i++) {
-    const t = i / sr; phase += (2 * Math.PI * (38 + 70 * Math.exp(-t / 0.025))) / sr;
-    x[i] += Math.sin(phase) * Math.exp(-t / 0.055) * Math.min(1, t / 0.0015) * 0.9 * r.grave;
+  for (let i = 0; i < Math.min(n, 0.4 * sr); i++) {
+    const t = i / sr; phase += (2 * Math.PI * (42 + 110 * Math.exp(-t / 0.03))) / sr;
+    x[i] += Math.sin(phase) * Math.exp(-t / 0.075) * Math.min(1, t / 0.003) * 0.8 * r.grave;
   }
-  grain(0, 95, 0.6, 0.06, 5 * r.grave); grain(0, 320, 0.6, 0.035, 2.6); grain(0, 1300, 0.5, 0.012, 1.8);
+  souffle(0, 130, 0.6, 0.003, 0.09, 3.2 * r.grave, 0.2);
+  souffle(0, 380, 0.7, 0.003, 0.05 + 0.03 * force, 3.4, 0.3);
+  souffle(0, 760, 0.7, 0.004, 0.03 + 0.035 * force, 1.7 + 0.4 * force, 0.5);
 
-  // 2. Tôle qui se plie : craquements serrés au début, de plus en plus rares, du grave à l'aigu.
+  // 2. Tôle qui se plie : un froissement grave et râpeux, puis des plis longs qui se chevauchent.
+  if (force > 0) souffle(0.012, 560, 0.6, 0.012, r.etale * 1.1, 2.2, 0.85);
   for (let i = 0; i < r.craquements; i++) {
-    const t = -Math.log(1 - alea() * 0.985) * r.etale, f = 160 * 14 ** (alea() ** 1.4);
-    grain(t, f, 0.8 + alea() * 1.6, 0.004 + alea() * 0.014, (0.5 + alea() ** 3 * 2.6) * Math.exp(-t / (r.etale * 2.4)));
+    const t = -Math.log(1 - alea() * 0.985) * r.etale;
+    grain(t, 170 * 7 ** alea(), 0.7 + alea() * 0.9, 0.014 + alea() * 0.03, (0.4 + alea() ** 3 * 1.3) * Math.exp(-t / (r.etale * 2.4)));
   }
-  // 3. Verre : grains de bruit aigu, juste après le coup.
-  for (let i = 0; i < r.verre; i++) {
-    const t = 0.02 - Math.log(1 - alea() * 0.98) * 0.16;
-    grain(t, 3800 + alea() * 5200, 0.7 + alea() * 0.8, 0.0012 + alea() * 0.005, (0.35 + alea() ** 2 * 1.1) * Math.exp(-t / 0.4));
-  }
-  // 4. Débris et bas de caisse qui raclent, par à-coups.
-  if (r.racle > 0) for (let t = 0.12; t < r.duree - 0.1; t += 0.012 + alea() * 0.03) grain(t, 500 + alea() * 1700, 0.7, 0.02, r.racle * 5 * alea() * Math.exp(-(t - 0.12) / (r.duree * 0.3)));
+  // 3. Verre et garnitures : une nappe voilée, pas des grains séparés, qui s'entendraient comme des clics.
+  if (r.verre > 0) souffle(0.02, 2300, 0.7, 0.02, 0.09 + 0.05 * force, r.verre, 0.7);
+  // 4. Débris et bas de caisse qui raclent.
+  if (r.racle > 0) souffle(0.1, 640, 0.8, 0.06, r.duree * 0.22, r.racle * 4, 0.9);
 
+  // Rien d'aigu dans une carrosserie qui s'écrase : deux passe-bas à 3,2 kHz.
   // Saturation douce, puis fondu de sortie et niveau crête à 0,95.
-  let pic = 0;
-  for (let i = 0; i < n; i++) { x[i] = Math.tanh(x[i] * 1.5); pic = Math.max(pic, Math.abs(x[i])); }
+  let pic = 0, l1 = 0, l2 = 0; const kl = 1 - Math.exp((-2 * Math.PI * 3200) / sr);
+  for (let i = 0; i < n; i++) { l1 += (Math.tanh(x[i] * 1.5) - l1) * kl; l2 += (l1 - l2) * kl; x[i] = l2; pic = Math.max(pic, Math.abs(x[i])); }
   const sortie = Math.floor(0.05 * sr);
   for (let i = 0; i < n; i++) x[i] *= (0.95 / pic) * Math.min(1, (n - 1 - i) / sortie);
   return x;
