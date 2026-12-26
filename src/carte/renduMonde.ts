@@ -212,6 +212,153 @@ function textureEsplanade(): THREE.CanvasTexture {
   return t;
 }
 
+/** Petit générateur déterministe : les textures de façade sont identiques d'une session à l'autre. */
+function aleaTexture(graine: number) {
+  let a = graine >>> 0;
+  return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+}
+
+const TRAVEES_FACADE = 8; // la texture couvre 8 travées × 8 étages, décalée d'un immeuble à l'autre
+const LARGEUR_TRAVEE = 3.2;
+const HAUTEUR_ETAGE = 3.0;
+const HAUTEUR_RDC = 3.5;
+
+function finirTexture(c: HTMLCanvasElement, aniso = 4): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = aniso;
+  return t;
+}
+
+/** Façades d'étage : fenêtres individuelles avec encadrement, quelques balcons et volets ; version nuit ~35 % de fenêtres allumées. */
+function texturesFacade(): { jour: THREE.CanvasTexture; nuit: THREE.CanvasTexture } {
+  const T = 64, N = TRAVEES_FACADE;
+  const cj = document.createElement("canvas"), cn = document.createElement("canvas");
+  cj.width = cj.height = cn.width = cn.height = T * N;
+  const j = cj.getContext("2d")!, n = cn.getContext("2d")!;
+  const rnd = aleaTexture(20261226);
+  n.fillStyle = "#000000";
+  n.fillRect(0, 0, T * N, T * N);
+  for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
+    const x = tx * T, y = ty * T;
+    const g = 226 + Math.floor(rnd() * 12);
+    j.fillStyle = `rgb(${g},${g - 2},${g - 6})`;
+    j.fillRect(x, y, T, T);
+    // Bandeau d'étage et joint de travée
+    j.fillStyle = "rgba(120,112,100,0.35)";
+    j.fillRect(x, y + T - 3, T, 3);
+    j.fillStyle = "rgba(120,112,100,0.14)";
+    j.fillRect(x, y, 1, T);
+    const volet = rnd() < 0.14, balcon = rnd() < 0.24, large = rnd() < 0.3;
+    const fx = x + (large ? 13 : 18), fw = large ? 38 : 28, fy = y + 11, fh = balcon ? 40 : 34;
+    // Encadrement clair, puis vitrage ou volets clos
+    j.fillStyle = "#f5f2ea";
+    j.fillRect(fx - 3, fy - 3, fw + 6, fh + 6);
+    j.fillStyle = volet ? "#7f8f86" : "#33475c";
+    j.fillRect(fx, fy, fw, fh);
+    if (volet) {
+      j.fillStyle = "rgba(40,52,48,0.35)";
+      for (let k = 2; k < fh; k += 4) j.fillRect(fx, fy + k, fw, 1);
+    } else {
+      j.fillStyle = "rgba(170,200,225,0.30)";
+      j.fillRect(fx + 2, fy + 2, fw * 0.4, fh * 0.45);
+      j.fillStyle = "#f5f2ea";
+      j.fillRect(fx + fw / 2 - 1, fy, 2, fh);
+      j.fillRect(fx, fy + fh * 0.42, fw, 2);
+    }
+    // Appui de fenêtre ou balcon à barreaudage
+    j.fillStyle = "#b9b2a6";
+    j.fillRect(fx - 5, fy + fh + 3, fw + 10, 3);
+    if (balcon) {
+      j.fillStyle = "#3d4450";
+      j.fillRect(fx - 9, fy + fh - 12, fw + 18, 2);
+      for (let k = 0; k <= fw + 18; k += 4) j.fillRect(fx - 9 + k, fy + fh - 12, 1, 15);
+      j.fillRect(fx - 9, fy + fh + 3, fw + 18, 3);
+    }
+    // Nuit : une fenêtre sur trois environ, teintes chaudes inégales, parfois la lueur bleutée d'un écran
+    if (!volet && rnd() < 0.37) {
+      const k = 0.55 + rnd() * 0.45, tele = rnd() < 0.1;
+      n.fillStyle = tele ? `rgb(${Math.round(120 * k)},${Math.round(150 * k)},${Math.round(210 * k)})` : `rgb(${Math.round(255 * k)},${Math.round(196 * k)},${Math.round(120 * k)})`;
+      n.fillRect(fx, fy, fw, fh);
+      n.fillStyle = "rgba(0,0,0,0.55)";
+      n.fillRect(fx + fw / 2 - 1, fy, 2, fh);
+      if (rnd() < 0.4) n.fillRect(fx, fy, fw, fh * (0.2 + rnd() * 0.4)); // store à demi baissé
+    }
+  }
+  return { jour: finirTexture(cj, 8), nuit: finirTexture(cn) };
+}
+
+/** Rez-de-chaussée commerçant : quatre boutiques (enseigne colorée, store, vitrine, porte) ; vitrines éclairées la nuit. */
+function texturesRdc(): { jour: THREE.CanvasTexture; nuit: THREE.CanvasTexture } {
+  const L = 128, H = 80, NB = 4;
+  const cj = document.createElement("canvas"), cn = document.createElement("canvas");
+  cj.width = cn.width = L * NB;
+  cj.height = cn.height = H;
+  const j = cj.getContext("2d")!, n = cn.getContext("2d")!;
+  n.fillStyle = "#000000";
+  n.fillRect(0, 0, L * NB, H);
+  const enseignes = ["#b6392f", "#2f6f55", "#2c4f86", "#c9902c"], stores = ["#d8d2c4", "#c5473d", "#3f6d8f", "#e2c58a"];
+  for (let b = 0; b < NB; b++) {
+    const x = b * L;
+    j.fillStyle = "#565b63";
+    j.fillRect(x, 0, L, H);
+    j.fillStyle = enseignes[b];
+    j.fillRect(x + 4, 4, L - 8, 14);
+    j.fillStyle = "rgba(255,255,255,0.85)";
+    j.fillRect(x + 16, 9, L - 60, 4);
+    j.fillStyle = stores[b];
+    j.fillRect(x + 6, 20, L - 12, 8);
+    j.fillStyle = "#2b3d50";
+    j.fillRect(x + 8, 30, L - 44, 40);
+    j.fillRect(x + L - 30, 30, 22, 48);
+    j.fillStyle = "rgba(170,200,225,0.28)";
+    j.fillRect(x + 10, 32, (L - 44) * 0.45, 16);
+    j.fillStyle = "#3b4048";
+    j.fillRect(x, H - 8, L - 32, 8);
+    if (b !== 2) {
+      n.fillStyle = b === 1 ? "#c9b48a" : "#f1d29a";
+      n.fillRect(x + 8, 30, L - 44, 40);
+      n.fillStyle = enseignes[b];
+      n.fillRect(x + 4, 4, L - 8, 14);
+    }
+  }
+  return { jour: finirTexture(cj), nuit: finirTexture(cn) };
+}
+
+/** Maillage texturé assemblé face par face (positions, normales, uv, couleurs de sommet). */
+class Facades {
+  private pos: number[] = [];
+  private nor: number[] = [];
+  private uv: number[] = [];
+  private col: number[] = [];
+  private c = new THREE.Color();
+
+  /** Face verticale de normale (nx, nz), centrée en (cx, cz), de demi-largeur dl, de y0 à y1. */
+  mur(cx: number, cz: number, nx: number, nz: number, dl: number, y0: number, y1: number, u0: number, u1: number, v0: number, v1: number, couleur: number) {
+    const rx = nz, rz = -nx; // droite vue de l'extérieur
+    const x1 = cx - rx * dl, z1 = cz - rz * dl, x2 = cx + rx * dl, z2 = cz + rz * dl;
+    this.pos.push(x1, y0, z1, x2, y0, z2, x2, y1, z2, x1, y0, z1, x2, y1, z2, x1, y1, z1);
+    this.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    this.c.set(couleur);
+    for (let k = 0; k < 6; k++) { this.nor.push(nx, 0, nz); this.col.push(this.c.r, this.c.g, this.c.b); }
+  }
+
+  get vide() { return this.pos.length === 0; }
+
+  geometrie(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    return g;
+  }
+}
+
 function creerEauShader(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -375,7 +522,8 @@ export class DecorProcedural {
   private matAire: THREE.MeshStandardMaterial;
   private matAirePaves: THREE.MeshStandardMaterial;
   private matDecor: THREE.MeshStandardMaterial;
-  private matVitres: THREE.MeshStandardMaterial;
+  private matFacade: THREE.MeshStandardMaterial;
+  private matRdc: THREE.MeshStandardMaterial;
   private matTetes: THREE.MeshBasicMaterial;
   private geoArbreVille: THREE.BufferGeometry;
   private dernierCx = Infinity;
@@ -456,9 +604,12 @@ export class DecorProcedural {
     this.matAire = toon({ color: 0x444952, roughness: 0.76, metalness: 0.03, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.matAirePaves = toon({ color: 0xaba598, roughness: 0.88, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.matDecor = toon({ vertexColors: true, roughness: 0.76, metalness: 0.08 });
-    this.matVitres = toon({ vertexColors: true, roughness: 0.35, metalness: 0.2, emissive: 0xffd9a0, emissiveIntensity: 0 });
+    const texF = texturesFacade(), texR = texturesRdc();
+    this.textures.push(texF.jour, texF.nuit, texR.jour, texR.nuit);
+    this.matFacade = new THREE.MeshStandardMaterial({ map: texF.jour, emissiveMap: texF.nuit, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.82, metalness: 0.02 });
+    this.matRdc = new THREE.MeshStandardMaterial({ map: texR.jour, emissiveMap: texR.nuit, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.7, metalness: 0.05 });
     this.matTetes = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
-    this.materiauxDispose.push(this.matVitres, this.matTetes);
+    this.materiauxDispose.push(this.matFacade, this.matRdc, this.matTetes);
     this.materiauxDispose.push(this.matAutoroute, this.matAccotement, this.matVibreur, this.matEsplanade, this.matAire, this.matAirePaves, this.matDecor);
 
     // Géométries partagées pour la végétation par chunk
@@ -1025,45 +1176,63 @@ export class DecorProcedural {
     }
   }
 
-  /** Immeuble ou maison de ville à faible coût : volumes simples, bandeaux de fenêtres, commerce au rez-de-chaussée. */
-  private ajouterBatimentVille(a: Atelier, v: Atelier, b: BatimentMonde, y: number) {
-    const l = b.largeur, p = b.profondeur, h = b.hauteur;
-    if (b.style === "immeuble") {
-      a.boite([l, h + 1.2, p], [b.x, y + h / 2 - 0.6, b.z], b.mur);
-      a.boite([l + 0.3, 3.3, p + 0.3], [b.x, y + 1.65, b.z], (Math.round(b.x + b.z) & 1) ? 0x4b5563 : 0x6b4a3a);
-      v.boite([l + 0.36, 1.5, p + 0.36], [b.x, y + 1.75, b.z], 0x9fc0d4);
-      for (let e = 0; y + 5.2 + e * 3.1 < y + h - 1.0; e++) v.boite([l + 0.14, 1.45, p + 0.14], [b.x, y + 5.2 + e * 3.1, b.z], (e + Math.round(b.x)) % 3 === 0 ? 0x5f7f9c : 0x2c3f54);
-      a.boite([l + 0.6, 0.7, p + 0.6], [b.x, y + h + 0.3, b.z], b.toit);
+  /**
+   * Immeuble ou maison de ville : quatre façades texturées (fenêtres individuelles, rez-de-chaussée commerçant pour
+   * les immeubles) et un toit en couleur de sommet. Une vingtaine de triangles par bâtiment.
+   */
+  private ajouterBatimentVille(etages: Facades, rdc: Facades, toits: Atelier, b: BatimentMonde, y: number) {
+    const hl = b.largeur / 2, hp = b.profondeur / 2;
+    const immeuble = b.style === "immeuble";
+    const hRdc = immeuble ? HAUTEUR_RDC : 0;
+    const nbEtages = Math.max(1, Math.round((b.hauteur - hRdc) / HAUTEUR_ETAGE));
+    const haut = y + hRdc + nbEtages * HAUTEUR_ETAGE;
+    const k = Math.abs(Math.round(b.x * 7 + b.z * 13));
+    const uDec = k % TRAVEES_FACADE, vDec = (k >> 3) % TRAVEES_FACADE;
+    const faces: [number, number, number][] = [[0, 1, hl], [0, -1, hl], [1, 0, hp], [-1, 0, hp]];
+    faces.forEach(([nx, nz, dl], f) => {
+      const cx = b.x + nx * hl, cz = b.z + nz * hp;
+      const nbTravees = Math.max(1, Math.round((dl * 2) / LARGEUR_TRAVEE));
+      const u0 = (uDec + f * 3) / TRAVEES_FACADE;
+      etages.mur(cx, cz, nx, nz, dl, y + hRdc, haut, u0, u0 + nbTravees / TRAVEES_FACADE, vDec / TRAVEES_FACADE, (vDec + nbEtages) / TRAVEES_FACADE, b.mur);
+      if (immeuble) {
+        const nbBoutiques = Math.max(1, Math.round((dl * 2) / 6.4)), s0 = (k + f) % 4;
+        rdc.mur(cx, cz, nx, nz, dl, y - 0.3, y + hRdc, s0 / 4, (s0 + nbBoutiques) / 4, 0, 1, 0xffffff);
+      }
+    });
+    if (immeuble) {
+      toits.boite([b.largeur + 0.5, 0.6, b.profondeur + 0.5], [b.x, haut + 0.2, b.z], b.toit);
+      toits.boite([b.largeur * 0.3, 1.6, b.profondeur * 0.3], [b.x + hl * 0.25, haut + 1.2, b.z - hp * 0.2], 0x5c6572);
       return;
     }
-    const ht = b.style === "hangar" ? 1.8 : 2.6;
-    a.boite([l, h + 1.2, p], [b.x, y + h / 2 - 0.6, b.z], b.mur);
-    v.boite([l + 0.12, 1.2, p + 0.12], [b.x, y + Math.min(h - 1.4, 2.0), b.z], 0x354a60);
-    const hw = l * 0.56, hp = p * 0.56;
-    const toit = new THREE.CylinderGeometry(0.1, hw, hp * 2, 4).rotateX(Math.PI / 2).scale(1.42, ht / hw, 1);
-    a.ajouter(toit, b.toit, new THREE.Matrix4().makeTranslation(b.x, y + h + ht * 0.42, b.z));
+    const ht = b.style === "hangar" ? 1.8 : 2.6, hw = b.largeur * 0.56, hpp = b.profondeur * 0.56;
+    const toit = new THREE.CylinderGeometry(0.1, hw, hpp * 2, 4).rotateX(Math.PI / 2).scale(1.42, ht / hw, 1);
+    toits.ajouter(toit, b.toit, new THREE.Matrix4().makeTranslation(b.x, haut + ht * 0.42, b.z));
   }
 
   private construireBatiments() {
-    const ilots = new Map<number, Atelier>();
-    const vitres = new Atelier();
-    let nbVitres = 0;
+    const ilots = new Map<number, { etages: Facades; rdc: Facades }>();
+    const toits = new Atelier();
+    let nbVille = 0;
     for (const b of this.donnees.batiments) {
       const y = this.carte.hauteurSol(b.x, b.z);
       if (b.ilot === undefined) { this.groupe.add(construireBatiment(b, y)); continue; }
       let a = ilots.get(b.ilot);
-      if (!a) { a = new Atelier(); ilots.set(b.ilot, a); }
-      this.ajouterBatimentVille(a, vitres, b, y);
-      nbVitres++;
+      if (!a) { a = { etages: new Facades(), rdc: new Facades() }; ilots.set(b.ilot, a); }
+      this.ajouterBatimentVille(a.etages, a.rdc, toits, b, y);
+      nbVille++;
     }
     for (const a of ilots.values()) {
-      const m = new THREE.Mesh(a.geometrie(), this.matDecor);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      this.groupe.add(m);
+      for (const [f, mat] of [[a.etages, this.matFacade], [a.rdc, this.matRdc]] as const) {
+        if (f.vide) continue;
+        const m = new THREE.Mesh(f.geometrie(), mat);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        this.groupe.add(m);
+      }
     }
-    if (nbVitres > 0) {
-      const m = new THREE.Mesh(vitres.geometrie(), this.matVitres);
+    if (nbVille > 0) {
+      const m = new THREE.Mesh(toits.geometrie(), this.matDecor);
+      m.castShadow = true;
       m.receiveShadow = true;
       this.groupe.add(m);
     }
@@ -1152,7 +1321,8 @@ export class DecorProcedural {
   mettreNuit(nuit: number, astre?: THREE.Vector3) {
     this.eau.material.uniforms.uNuit.value = nuit;
     if (astre) (this.eau.material.uniforms.uSoleil.value as THREE.Vector3).copy(astre).normalize();
-    this.matVitres.emissiveIntensity = nuit * 1.15;
+    this.matFacade.emissiveIntensity = nuit * 0.8;
+    this.matRdc.emissiveIntensity = nuit * 0.3;
     const t = 0.42 + 0.58 * nuit;
     this.matTetes.color.setRGB(t, t * 0.94, t * 0.72);
   }
