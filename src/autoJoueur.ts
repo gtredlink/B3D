@@ -1,0 +1,230 @@
+/** Voiture du joueur : caisse dessinée par ses lignes de style, roues suspendues, habitacle, feux, dégâts et pièces détachables. */
+import * as THREE from "three";
+import { assembler, geometries, type Caisse, type Geometries } from "./autoCaisse.ts";
+import { geoEscamotables } from "./autoDetails.ts";
+import type { Soupe } from "./autoCoque.ts";
+import { Froisseur, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
+import { habitacle } from "./autoHabitacle.ts";
+import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, STOP, TABLEAU, VERRE } from "./autoMatieres.ts";
+import { geoEtrier, geoRoue } from "./autoRoues.ts";
+import type { EtatDegats } from "./degats.ts";
+import type { Voiture } from "./physique/voiture.ts";
+
+export type NomPiece = "capot" | "pareChocsAv" | "pareChocsAr" | "porteG" | "porteD" | "retroG" | "retroD" | "aileron" | "roue" | "coffre";
+export interface PieceDetachable { nom: NomPiece; creer(): THREE.Object3D; position: THREE.Vector3; indice?: number }
+
+const TMP = new THREE.Vector3();
+const LIBRE = new THREE.MeshBasicMaterial({ color: 0x35e06a, toneMapped: false }), OCCUPE = new THREE.MeshBasicMaterial({ color: 0xff3b2f, toneMapped: false });
+
+export class ModeleVoiture {
+  racine = new THREE.Group();
+  repereCaisse = new THREE.Group();
+  private corpsGroupe = new THREE.Group();
+  private zMid: number;
+  private roues: { pivot: THREE.Group; roue: THREE.Mesh; x: number; z: number }[] = [];
+  private feux: THREE.Mesh | null = null; private clignos: (THREE.Mesh | null)[] = [null, null];
+  private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = [];
+  corpsMesh: THREE.Mesh;
+  private get corps() { return this.corpsMesh; }
+  private verre: THREE.Mesh | null = null; private optiques: THREE.Mesh | null = null;
+  private geo: Geometries; private caisse: Caisse;
+  private toleFaite: Froisseur | null = null;
+  private retirees = new Set<string>();
+  private lumineux: THREE.Mesh | null = null;
+  private escamotables: THREE.Object3D | null = null;
+  private ouverturePhares = 0;
+
+  constructor(v: Voiture) {
+    const f = v.fiche, vis = f.visuel, c = this.repereCaisse;
+    const avPhys = -(f.empattement - f.cgArriere), arPhys = f.cgArriere;
+    // La carrosserie est centrée sur le milieu de l'empattement.
+    this.zMid = (avPhys + arPhys) / 2;
+    this.corpsGroupe.position.z = this.zMid;
+    c.add(this.corpsGroupe);
+    const ca = (this.caisse = assembler({ id: f.id, carrosserie: vis.carrosserie, signature: vis.signature, L: f.longueur, l: f.largeur, h: vis.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, vis.couleur, 1, { bandes: vis.bandes, aileron: vis.aileron, taxi: vis.taxi }));
+    const g = (this.geo = geometries(ca.so)), t = ca.t;
+    const maille = (geo: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D = this.corpsGroupe, ombre = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = ombre; o.receiveShadow = ombre; p.add(o); return o; };
+    this.corpsMesh = maille(g.opaque, OPAQUE);
+    maille(g.opaque, ENVERS, this.corpsGroupe, false);
+    if (g.verre) { this.verre = maille(g.verre, VERRE, this.corpsGroupe, false); this.verre.renderOrder = 2; }
+    if (g.feu) this.feux = maille(g.feu, FEU, this.corpsGroupe, false);
+    if (g.phare) this.optiques = maille(g.phare, PHARE, this.corpsGroupe, false);
+    this.clignos = g.clignos.map((cg) => (cg ? maille(cg, CLIGNO_ETEINT, this.corpsGroupe, false) : null));
+    const esc = geoEscamotables(ca);
+    if (esc) {
+      const ge = geometries(esc.groupe.userData.soupe as Soupe);
+      esc.groupe.position.set(0, esc.pivotY, esc.pivotZ);
+      maille(ge.opaque, OPAQUE, esc.groupe, false);
+      if (ge.phare) maille(ge.phare, PHARE, esc.groupe, false);
+      esc.groupe.add(new THREE.Mesh(geoHalos(esc.halos, [], null, 0.18), HALO));
+      this.corpsGroupe.add(esc.groupe);
+      this.escamotables = esc.groupe;
+    }
+    const halo = new THREE.Mesh(geoHalos(esc ? [] : centres(g.phare, -0.06), centres(g.feu, 0.06), null), HALO);
+    this.corpsGroupe.add(halo);
+
+    // Roues aux positions physiques, ramenées à fleur d'aile (ou sous les garde-boues cycle pour une barquette).
+    const sportif = f.freinAvant > 2000 || Boolean(f.appuiAero), ancien = vis.carrosserie === "classique";
+    for (const r of v.roues) {
+      const pivot = new THREE.Group(), cote = Math.sign(r.l) || 1, zr = -r.a - this.zMid;
+      const large = t.pneu + (!r.avant && ["supercar", "gt3rs", "muscle"].includes(vis.carrosserie) ? 0.03 : 0);
+      const x = t.corps === "barquette" && r.avant
+        ? cote * (f.largeur / 2 - t.pneu * 0.65)
+        : (() => { const fleur = ca.carene.demi(zr) + t.evase * 0.8 - large / 2 - 0.008; return cote * Math.min(fleur, Math.max(fleur - 0.035, Math.abs(r.l))); })();
+      pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
+      const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
+      roue.scale.x = cote;
+      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif, r.avant ? 1 : -1), OPAQUE, pivot, false);
+      etrier.scale.x = cote;
+      this.roues.push({ pivot, roue, x, z: -r.a });
+    }
+
+    // Habitacle : visible aussi de dehors, à travers les vitres.
+    const places = f.passagers !== undefined ? f.passagers + 1 : ["supercar", "gt3rs", "cabriolet"].includes(vis.carrosserie) ? 2 : 5;
+    const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7", meplat: vis.signature === "gti7" || Boolean(f.appuiAero), fin: 1 });
+    maille(h.fixe, OPAQUE, this.corpsGroupe, false);
+    const nuit = new THREE.Mesh(h.nuit, TABLEAU); this.corpsGroupe.add(nuit);
+    for (const p of h.cadrans) { const a = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
+    this.volant.position.copy(h.posVolant); this.volant.rotation.x = -h.inclVolant;
+    maille(h.volant, OPAQUE, this.volant, false);
+    this.corpsGroupe.add(this.volant);
+    c.userData.hauteur = vis.hauteur;
+    c.userData.oeil = [h.oeil[0], h.oeil[1], h.oeil[2] + this.zMid];
+
+    if (vis.taxi) {
+      const p = ca.carene.surDessus(ca.c.zSommet, 0, new THREE.Vector3());
+      this.lumineux = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.1), LIBRE);
+      this.lumineux.position.set(0, p.y + 0.06, ca.c.zSommet); this.corpsGroupe.add(this.lumineux);
+    }
+    this.racine.add(c);
+    c.rotation.order = "YXZ";
+    if (typeof requestIdleCallback === "function") requestIdleCallback(() => void this.tole, { timeout: 500 });
+  }
+
+  /** Tôle froissable : la soudure des sommets est préparée hors des images de jeu. */
+  private get tole() {
+    if (!this.toleFaite) {
+      const liste: { mesh: THREE.Mesh; genre?: "tole" | "verre" | "feu" }[] = [{ mesh: this.corps }];
+      if (this.verre) liste.push({ mesh: this.verre, genre: "verre" });
+      for (const m of [this.feux, this.optiques, ...this.clignos]) if (m) liste.push({ mesh: m, genre: "feu" });
+      this.toleFaite = new Froisseur(liste, {});
+    }
+    return this.toleFaite;
+  }
+
+  /** Enfonce la carrosserie autour du point d'impact local. */
+  deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number) {
+    this.tole.frapper(xLocal, zLocal - this.zMid, nxLocal, nzLocal, profondeurChoc(force), Math.min(1.5, 0.55 + force * 0.4));
+  }
+  pulveriser(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, intensite: number) {
+    this.tole.frapper(xLocal, zLocal - this.zMid, nxLocal, nzLocal, profondeurExtreme(intensite), 1.6, true);
+    this.casserAileron();
+  }
+  detacherRoue(idx: number) { if (this.roues[idx]) this.roues[idx].pivot.visible = false; }
+  casserAileron() { this.retirerPiece("aileron"); }
+
+  /** Feu clignotant : -1 gauche, 1 droite, 2 détresse, 0 éteint. */
+  clignoter(v: number) {
+    if (this.clignos[0]) this.clignos[0].material = v === -1 || v === 2 ? CLIGNO_ALLUME : CLIGNO_ETEINT;
+    if (this.clignos[1]) this.clignos[1].material = v === 1 || v === 2 ? CLIGNO_ALLUME : CLIGNO_ETEINT;
+  }
+  /** Lumineux de taxi : vert libre, rouge occupé. */
+  taxiOccupe(v: boolean) { if (this.lumineux) this.lumineux.material = v ? OCCUPE : LIBRE; }
+
+  /** Pièces encore en place, prêtes à être projetées : `creer()` rend une copie détachée, orientée et placée en coordonnées monde. */
+  pieces(): PieceDetachable[] {
+    const out: PieceDetachable[] = [];
+    this.corpsGroupe.updateWorldMatrix(true, false);
+    for (const [nom, plages] of this.geo.pieces) {
+      if (this.retirees.has(nom)) continue;
+      const centre = this.centre(this.corps.geometry, plages.opaque);
+      out.push({ nom: nom as NomPiece, position: centre.clone().applyMatrix4(this.corpsGroupe.matrixWorld), creer: () => this.copie(plages, centre) });
+    }
+    this.roues.forEach((r, i) => {
+      if (!r.pivot.visible) return;
+      r.roue.updateWorldMatrix(true, false);
+      out.push({ nom: "roue", indice: i, position: new THREE.Vector3().setFromMatrixPosition(r.roue.matrixWorld), creer: () => { const o = new THREE.Mesh(r.roue.geometry, OPAQUE); o.castShadow = true; r.roue.matrixWorld.decompose(o.position, o.quaternion, o.scale); return o; } });
+    });
+    return out;
+  }
+  private centre(g: THREE.BufferGeometry, [debut, nombre]: [number, number]) {
+    const p = g.getAttribute("position"), c = new THREE.Vector3();
+    for (let i = debut; i < debut + nombre; i++) { c.x += p.getX(i); c.y += p.getY(i); c.z += p.getZ(i); }
+    return c.divideScalar(Math.max(1, nombre));
+  }
+  private copie(plages: { opaque: [number, number]; verre: [number, number] }, centre: THREE.Vector3) {
+    const groupe = new THREE.Group();
+    const extrait = (src: THREE.Mesh | null, [debut, nombre]: [number, number], mats: THREE.Material[]) => {
+      if (!src || !nombre) return;
+      const g = new THREE.BufferGeometry();
+      for (const nom of ["position", "normal", "color", "uv"]) {
+        const a = src.geometry.getAttribute(nom) as THREE.BufferAttribute | undefined;
+        if (!a) continue;
+        const t = (a.array as Float32Array).slice(debut * a.itemSize, (debut + nombre) * a.itemSize);
+        if (nom === "position") for (let i = 0; i < t.length; i += 3) { t[i] -= centre.x; t[i + 1] -= centre.y; t[i + 2] -= centre.z; }
+        g.setAttribute(nom, new THREE.BufferAttribute(t, a.itemSize));
+      }
+      for (const m of mats) { const o = new THREE.Mesh(g, m); o.castShadow = m === OPAQUE; groupe.add(o); }
+    };
+    extrait(this.corps, plages.opaque, [OPAQUE, ENVERS]); extrait(this.verre, plages.verre, [VERRE]);
+    TMP.copy(centre).applyMatrix4(this.corpsGroupe.matrixWorld);
+    this.corpsGroupe.matrixWorld.decompose(groupe.position, groupe.quaternion, groupe.scale);
+    groupe.position.copy(TMP);
+    return groupe;
+  }
+  /** Ôte une pièce de la caisse (elle reste absente jusqu'à la réparation). Pour une roue, passer par detacherRoue. */
+  retirerPiece(nom: NomPiece | string) {
+    const plages = this.geo.pieces.get(nom);
+    if (!plages || this.retirees.has(nom)) return;
+    this.retirees.add(nom);
+    this.tole.cacher(this.corps, ...plages.opaque);
+    if (this.verre) this.tole.cacher(this.verre, ...plages.verre);
+  }
+
+  reparer() {
+    this.toleFaite?.reparer();
+    this.retirees.clear();
+    for (const r of this.roues) { r.pivot.visible = true; r.pivot.position.x = r.x; r.pivot.position.z = r.z; }
+  }
+
+  /** Redonne à un modèle neuf l'aspect des dégâts déjà subis (après un passage à l'atelier). */
+  montrerDegats(d: EtatDegats, largeur: number, longueur: number) {
+    const L = longueur / 2, l = largeur / 2;
+    const coups: [number, number, number, number, number][] = [[d.avant, 0, -L, 0, 1], [d.arriere, 0, L, 0, -1], [d.gauche, -l, 0, 1, 0], [d.droite, l, 0, -1, 0]];
+    for (const [force, x, z, nx, nz] of coups) if (force > 0.05) this.deformer(x, z, nx, nz, force * 1.8);
+    d.roues.forEach((r, i) => { if (r >= 1) this.detacherRoue(i); });
+    if (d.aileronPerdu) this.casserAileron();
+    if (d.pareChocsAvPerdu) this.retirerPiece("pareChocsAv");
+    if (d.pareChocsArPerdu) this.retirerPiece("pareChocsAr");
+  }
+
+  suivre(v: Voiture, freine: boolean, interieur: boolean) {
+    const c = this.repereCaisse, h = v.fiche.cgHauteur;
+    this.racine.position.set(v.x, v.y, v.z); c.rotation.set(v.tangage, -v.cap, -v.roulis); c.position.set(0, -h, 0).applyEuler(c.rotation);
+    const tole = this.toleFaite;
+    tole?.rafraichir();
+    const abime = tole && !tole.intact;
+    v.roues.forEach((r, i) => {
+      const m = this.roues[i], deg = v.degats ? v.degats.roues[i] : 0, cote = i % 2 === 0 ? -1 : 1;
+      const voile = deg > 0.12 ? Math.sin(r.tour) * deg * 0.18 : 0;
+      m.pivot.position.y = v.fiche.rayonRoue + Math.max(-0.09, Math.min(0.1, r.comp));
+      if (abime) { const d = tole.deplacement(m.x, 0, m.z - this.zMid, TMP); m.pivot.position.x = m.x + d.x; m.pivot.position.z = m.z + d.z; }
+      m.pivot.rotation.y = (r.avant ? -v.braquage : 0) + voile;
+      m.pivot.rotation.z = deg > 0.12 ? cote * deg * 0.32 : 0;
+      m.roue.rotation.x = -r.tour;
+    });
+    if (this.feux) this.feux.material = freine ? STOP : FEU;
+    if (this.escamotables) {
+      const cible = nuitActuelle() > 0.15 ? 1 : 0;
+      this.ouverturePhares += (cible - this.ouverturePhares) * 0.12;
+      this.escamotables.rotation.x = this.ouverturePhares * 0.95;
+      this.escamotables.visible = this.ouverturePhares > 0.03;
+    }
+    (this.volant.children[0] as THREE.Object3D).rotation.z = -v.braquage * 6;
+    if (interieur) {
+      const angle = (x: number) => 3.93 - Math.min(1.02, Math.max(0, x)) * 4.71;
+      this.aiguilles[0].rotation.z = angle(v.tours / v.fiche.rupteur);
+      this.aiguilles[1].rotation.z = angle((v.vitesse * 3.6) / 320);
+    }
+  }
+}

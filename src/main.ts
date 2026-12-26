@@ -222,7 +222,7 @@ const garder = () => {
 /** Retire un modèle de la scène et libère ses géométries (les matériaux sont partagés). */
 function retirerModele(racine: THREE.Object3D) {
   monde.scene.remove(racine);
-  racine.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+  racine.traverse((o) => { if (o instanceof THREE.Mesh && !o.geometry.userData.partage) o.geometry.dispose(); });
 }
 /** Mobilier couché par un choc : remis debout quand le joueur est loin. */
 let decorActif: { abattre?(o: Obstacle): THREE.Object3D | null; relever?(o: Obstacle): void } | null = null;
@@ -246,7 +246,7 @@ function surveillerSaut() {
   if (chuteLibre === 0 || (vy < chuteLibre * 0.5 && vol > -0.12)) return;
   const force = -chuteLibre; chuteLibre = 0;
   if (force < 3.2) return;
-  camera.secouer(borne(force / 9, 0.2, 1)); son.choc(Math.min(9, force));
+  camera.secouer(borne(force / 9, 0.2, 1)); son.choc(Math.min(9, force), "sol");
   const intensite = 2.6 + (force - 3.2) * 1.3, res = appliquerImpactDegats(degatsActifs(), 0, -v.gabarit.demiLongueur, intensite, v === moto);
   if (res.delta <= 0) return;
   if (v === moto) modeleMoto.appliquerDegats(degatsMoto.total);
@@ -264,7 +264,7 @@ function faucherMobilier(o: Obstacle, vx: number, vz: number, vitesse: number) {
   }
   if (objet) debris.faucher(objet, o.casse.hauteur, o.casse.masse, vx, vz);
   const d = Math.hypot(o.x - v.x, o.z - v.z);
-  if (d < 80) son.choc(Math.min(vitesse, 9) * (o.casse.masse > 8 ? 0.8 : 0.35) * (1 - d / 80));
+  if (d < 80) son.choc(Math.min(vitesse, 9) * (o.casse.masse > 8 ? 0.8 : 0.35) * (1 - d / 80), "poteau");
 }
 
 function puissanceCh(couple: readonly (readonly [number, number])[]): number {
@@ -1555,17 +1555,42 @@ function avancer(dt: number) {
 
         if (info.vn > 5.0) {
           camera.secouer(borne(info.vn / 9, 0.15, 1.8));
-          if (!res.pulverise) debris.projeter(info.px, y, info.pz, vxM, vzM, info.vn, coulV, !estMoto);
+          if (!res.pulverise) debris.projeter(info.px, y, info.pz, vxM, vzM, info.vn, coulV, !estMoto, !estMoto);
         }
+
+        const lancerPiece = (nom: string, indice?: number, boost = 1) => {
+          modeleVoiture.racine.updateMatrixWorld(true);
+          const p = modeleVoiture.pieces().find((q) => q.nom === nom && (indice === undefined || q.indice === indice));
+          if (!p) return false;
+          const obj = p.creer();
+          const estRoue = nom === "roue";
+          debris.projeterPiece(
+            obj,
+            vxM * 0.55 + (Math.random() - 0.5) * 6 * boost,
+            2.4 + Math.random() * 2.8 * boost,
+            vzM * 0.55 + (Math.random() - 0.5) * 6 * boost,
+            estRoue ? voiture.fiche.rayonRoue : 0.08,
+            estRoue ? "roue" : "plat",
+          );
+          if (estRoue && indice !== undefined) modeleVoiture.detacherRoue(indice);
+          else modeleVoiture.retirerPiece(nom);
+          return true;
+        };
 
         if (res.pulverise) {
           if (!estMoto) {
             modeleVoiture.pulveriser(xLoc, zLoc, nxLoc, nzLoc, info.vn);
-            for (const rIdx of res.rouesPerdues) modeleVoiture.detacherRoue(rIdx);
+            lancerPiece(zLoc <= 0 ? "capot" : "coffre", undefined, 1.3);
+            lancerPiece("pareChocsAv", undefined, 1.1);
+            lancerPiece("pareChocsAr", undefined, 1.0);
+            lancerPiece("aileron", undefined, 1.2);
+            for (const rIdx of res.rouesPerdues) {
+              if (!lancerPiece("roue", rIdx, 1.2)) modeleVoiture.detacherRoue(rIdx);
+            }
           } else {
             modeleMoto.appliquerDegats(1);
           }
-          debris.pulveriser(info.px, y, info.pz, vxM, vzM, info.vn, coulV, !estMoto);
+          debris.pulveriser(info.px, y, info.pz, vxM, vzM, info.vn, coulV, !estMoto, !estMoto);
           for (let n = 0; n < 24; n++) {
             effets.souffler(info.px, y + 0.4, info.pz, [(Math.random() - 0.5) * 8, 2.5 + Math.random() * 5, (Math.random() - 0.5) * 8], FUMEE_NOIRE);
           }
@@ -1574,14 +1599,22 @@ function avancer(dt: number) {
           dire(`Véhicule détruit (${Math.round(info.vn * 3.6)} km/h)`, 3.2);
         } else if (!estMoto && res.delta > 0) {
           modeleVoiture.deformer(xLoc, zLoc, nxLoc, nzLoc, forceDef);
-          if (res.aileronArrache) {
+          if (res.pareChocsAvArrache) lancerPiece("pareChocsAv");
+          if (res.pareChocsArArrache) lancerPiece("pareChocsAr");
+          if (res.aileronArrache && !lancerPiece("aileron")) {
             modeleVoiture.casserAileron();
             debris.projeterAileron(v.x, v.y, v.z, vxM, vzM, coulV);
           }
-          if (res.rouePerdue >= 0) {
+          if (res.rouePerdue >= 0 && !lancerPiece("roue", res.rouePerdue)) {
             modeleVoiture.detacherRoue(res.rouePerdue);
             debris.projeterRoue(info.px, y, info.pz, vxM, vzM);
           }
+          if (res.zone === "gauche" || res.zone === "droite") {
+            const cote = res.zone === "gauche" ? "G" : "D";
+            if (info.vn > 11) lancerPiece("retro" + cote);
+            if (info.vn > 23) lancerPiece("porte" + cote, undefined, 0.9);
+          }
+          if (info.vn > 25) lancerPiece(zLoc <= 0 ? "capot" : "coffre", undefined, 1.1);
           if (res.moteurCasse) dire("Moteur HS ! Station ou Repartir", 3.2);
           else if (res.pareChocsAvArrache || res.pareChocsArArrache) dire("Pare-chocs arraché !", 1.8);
           else if (info.vn > 15) dire(`Gros impact ! (${Math.round(info.vn * 3.6)} km/h)`, 2.0);
@@ -1623,8 +1656,9 @@ function avancer(dt: number) {
     if (coup > fort) fort = coup;
     camera.secouer(borne(v.chocSol / 6, 0.1, 1.2));
   }
+  const fortSol = v.chocSol > 0.8 ? Math.min(7, v.chocSol * 0.55) : 0;
   v.chocSol = 0;
-  if (fort > 0.8) { son.choc(fort); entrees.vibrer(borne(fort / 12, 0.2, 1), 1, temps); }
+  if (fort > 0.8) { son.choc(fort, fort === fortSol ? "sol" : "choc"); entrees.vibrer(borne(fort / 12, 0.2, 1), 1, temps); }
 
   // Chute moto ou tonneau voiture
   if (v.chute) {
@@ -1766,7 +1800,10 @@ function image(t: number) {
   modelePantin.suivre(pantin);
   modeleVoiture.racine.visible = v === voiture;
   if (v === moto) modeleMoto.suivre(moto, freine, camera.interieure);
-  else modeleVoiture.suivre(voiture, freine && voiture.rapport >= 0, camera.interieure);
+  else {
+    modeleVoiture.suivre(voiture, freine && voiture.rapport >= 0, camera.interieure);
+    modeleVoiture.taxiOccupe(livraisons.actives.some((m) => m.statut === "en_cours" && estTaxi(m)));
+  }
   ombreMoto.mesh.visible = v === moto;
   ombreVoiture.mesh.visible = v === voiture;
   const solYOmbre = carteActive.hauteurSol(v.x, v.z);

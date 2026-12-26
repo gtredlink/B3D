@@ -1,0 +1,148 @@
+/** Roues : pneu à flancs et bande de roulement, jante à branches selon le style, disque de frein et étrier. */
+import * as THREE from "three";
+import { geometries } from "./autoCaisse.ts";
+import { M, Soupe } from "./autoCoque.ts";
+import type { Jante } from "./autoStyles.ts";
+
+/** Surface de révolution autour de l'axe X : profil [rayon, x]. Préserve les arêtes vives (> 45°) tout en lissant la révolution. */
+function tour(profil: [number, number][], seg: number, dehors = true): THREE.BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], n = profil.length;
+  // Normale 2D (nr, nx) de chaque segment du profil.
+  const segN: [number, number][] = [];
+  for (let j = 0; j < n - 1; j++) {
+    const dr = profil[j + 1][0] - profil[j][0], dx = profil[j + 1][1] - profil[j][1];
+    const l = Math.hypot(dr, dx) || 1;
+    // Sens "dehors" vérifié pour matcher le winding (a, b, a+1) de la boucle d'origine.
+    segN.push(dehors ? [dx / l, -dr / l] : [-dx / l, dr / l]);
+  }
+  const cosSeuil = Math.cos(Math.PI / 4); // ~45°
+  const pushVert = (r: number, x: number, nr: number, nx: number, ca: number, sa: number) => {
+    pos.push(x, r * ca, r * sa);
+    nor.push(nx, nr * ca, nr * sa);
+  };
+  for (let j = 0; j < n - 1; j++) {
+    const [r0, x0] = profil[j], [r1, x1] = profil[j + 1];
+    const [nrS, nxS] = segN[j];
+    // Lisse avec le segment voisin uniquement si l'angle est doux (<= 45°).
+    let nr0 = nrS, nx0 = nxS;
+    if (j > 0 && segN[j - 1][0] * nrS + segN[j - 1][1] * nxS > cosSeuil) {
+      const mx = nxS + segN[j - 1][1], mr = nrS + segN[j - 1][0], l = Math.hypot(mr, mx) || 1;
+      nr0 = mr / l; nx0 = mx / l;
+    }
+    let nr1 = nrS, nx1 = nxS;
+    if (j < n - 2 && segN[j + 1][0] * nrS + segN[j + 1][1] * nxS > cosSeuil) {
+      const mx = nxS + segN[j + 1][1], mr = nrS + segN[j + 1][0], l = Math.hypot(mr, mx) || 1;
+      nr1 = mr / l; nx1 = mx / l;
+    }
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      if (dehors) {
+        pushVert(r0, x0, nr0, nx0, c0, s0); pushVert(r0, x0, nr0, nx0, c1, s1); pushVert(r1, x1, nr1, nx1, c0, s0);
+        pushVert(r0, x0, nr0, nx0, c1, s1); pushVert(r1, x1, nr1, nx1, c1, s1); pushVert(r1, x1, nr1, nx1, c0, s0);
+      } else {
+        pushVert(r0, x0, nr0, nx0, c0, s0); pushVert(r1, x1, nr1, nx1, c0, s0); pushVert(r0, x0, nr0, nx0, c1, s1);
+        pushVert(r0, x0, nr0, nx0, c1, s1); pushVert(r1, x1, nr1, nx1, c0, s0); pushVert(r1, x1, nr1, nx1, c1, s1);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+
+/** Branche : prisme effilé du moyeu à la jante, face visible vers +x. Sections [rayon, demi-largeur, x de la face, angle]. */
+function branche(sections: [number, number, number, number][], ep: number): THREE.BufferGeometry {
+  const pos: number[] = [], idx: number[] = [];
+  sections.forEach(([r, w, x, a]) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    // Quatre sommets par section : face avant gauche/droite (chanfreinée), dos gauche/droite.
+    for (const [dw, dx] of [[-w * 0.72, 0], [w * 0.72, 0], [-w, -ep], [w, -ep]]) pos.push(x + dx, r * c - dw * s, r * s + dw * c);
+  });
+  for (let i = 0; i < sections.length - 1; i++) {
+    const a = i * 4, b = a + 4;
+    idx.push(a, b + 1, a + 1, a, b, b + 1, a + 2, b, a, a + 2, b + 2, b, a + 1, b + 3, a + 3, a + 1, b + 1, b + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const plat = g.toNonIndexed(); plat.computeVertexNormals();
+  return plat;
+}
+
+const cache = new Map<string, THREE.BufferGeometry>();
+
+/** Roue complète d'axe X, face visible vers +x. `fin` : 1 pour le joueur, moins pour la circulation. */
+export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin = 1, ancien = false): THREE.BufferGeometry {
+  const cle = `${r.toFixed(3)}|${l.toFixed(3)}|${style}|${couleur}|${fin}|${ancien}`, deja = cache.get(cle);
+  if (deja) return deja;
+  const so = new Soupe(), seg = fin >= 1 ? 36 : 16, d = l / 2, rj = r * (ancien || style === "tole" ? 0.6 : style === "six" ? 0.6 : 0.69), GOMME = 0x131315;
+  // Pneu : flanc intérieur, épaule, bande de roulement rainurée, épaule, flanc extérieur bombé.
+  const e = Math.min(0.03, (r - rj) * 0.35);
+  const bande: [number, number][] = fin >= 1
+    ? [[r - e * 0.55, -d + e * 0.4], [r, -d + e], [r, -d * 0.42], [r - 0.006, -d * 0.36], [r - 0.006, -d * 0.3], [r, -d * 0.24], [r, d * 0.24], [r - 0.006, d * 0.3], [r - 0.006, d * 0.36], [r, d * 0.42], [r, d - e], [r - e * 0.55, d - e * 0.4]]
+    : [[r - e * 0.55, -d + e * 0.4], [r, -d + e], [r, d - e], [r - e * 0.55, d - e * 0.4]];
+  so.geo(tour([[rj, -d * 0.86], [rj + (r - rj) * 0.5, -d], ...bande, [rj + (r - rj) * 0.5, d + 0.004], [rj + 0.004, d * 0.9], [rj, d * 0.84]], seg), M.GOMME, GOMME);
+  // Jante : rebord, puits et fond.
+  const fonce = new THREE.Color(couleur).multiplyScalar(0.55).getHex();
+  so.geo(tour([[rj, d * 0.84], [rj + 0.004, d * 0.9], [rj - 0.012, d * 0.9], [rj - 0.02, d * 0.7]], seg), M.ALU, couleur);
+  so.geo(tour([[rj - 0.02, d * 0.7], [rj - 0.035, -d * 0.6], [r * 0.2, -d * 0.6]], seg), M.ALU, fonce);
+  // Disque de frein derrière les branches.
+  if (fin >= 1) so.geo(tour([[r * 0.2, d * 0.12], [rj * 0.8, d * 0.12], [rj * 0.8, d * 0.02]], 28, false), M.FONTE, 0x8d9197);
+  const xf = d * 0.8, r0 = r * 0.13, r1 = rj - 0.012, ep = Math.max(0.02, l * 0.12), TAU = Math.PI * 2;
+  const rayons = (n: number, w0: number, w1: number, creux: number, vrille = 0, dec = 0) => {
+    for (let i = 0; i < n; i++) {
+      const a = dec + (i / n) * TAU;
+      so.geo(branche([[r0, w0, xf - creux, a], [(r0 + r1) / 2, (w0 + w1) / 2, xf - creux * 0.45, a + vrille * 0.5], [r1, w1, xf, a + vrille]], ep), M.ALU, couleur);
+    }
+  };
+  if (style === "tole") {
+    // Roue en tôle : voile embouti et enjoliveur chromé.
+    so.geo(tour([[r1 + 0.012, xf - 0.012], [r1 * 0.8, xf - 0.03], [r1 * 0.55, xf - 0.012], [r * 0.2, xf - 0.02]], seg), M.FONTE, couleur);
+    so.geo(tour([[r * 0.3, xf - 0.012], [r * 0.24, xf + 0.012], [0.001, xf + 0.02]], Math.min(seg, 20)), M.CHROME, 0xd9dde2);
+  } else if (style === "pleine") {
+    so.geo(tour([[r1 + 0.012, xf], [r1 * 0.6, xf - 0.012], [r0, xf - 0.004]], seg), M.ALU, couleur);
+    rayons(7, r * 0.03, r * 0.05, 0.004, 0.35);
+  } else if (style === "trous") {
+    // Cinq trous diamantés (façon GTI 7) : anneau usiné et 5 larges pétales propres sans chevauchement.
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU;
+      so.geo(branche([[r0 * 1.45, r * 0.08, xf - 0.014, a], [r1 * 0.62, r * 0.145, xf - 0.008, a + 0.05], [r1 * 0.96, r * 0.165, xf + 0.001, a + 0.1]], ep * 0.85), M.ALU, couleur);
+      so.geo(branche([[r0 * 1.5, r * 0.032, xf - 0.008, a + 0.01], [r1 * 0.65, r * 0.058, xf - 0.001, a + 0.05], [r1 * 0.96, r * 0.052, xf + 0.004, a + 0.09]], ep * 0.35), M.CHROME, 0xe4e8ed);
+    }
+  } else if (style === "cinq") rayons(5, r * 0.12, r * 0.1, 0.035);
+  else if (style === "six") rayons(6, r * 0.13, r * 0.12, 0.02);
+  else if (style === "cinqDouble") { rayons(5, r * 0.038, r * 0.034, 0.035, 0.12, -0.13); rayons(5, r * 0.038, r * 0.034, 0.035, -0.12, 0.13); }
+  else if (style === "multi") rayons(fin >= 1 ? 12 : 8, r * 0.028, r * 0.03, 0.03);
+  else if (style === "turbine") rayons(fin >= 1 ? 9 : 7, r * 0.05, r * 0.07, 0.03, 0.42);
+  else { rayons(6, r * 0.045, r * 0.03, 0.035, 0.2, -0.05); rayons(6, r * 0.045, r * 0.03, 0.035, -0.2, 0.05); }
+  if (style !== "tole") {
+    // Moyeu, cache central et 5 écrous chromés.
+    so.geo(tour([[r0 * 1.7, xf - 0.06], [r0 * 1.55, xf - 0.036], [r0 * 0.8, xf - 0.03], [0.001, xf - 0.03]], Math.min(seg, 18)), M.ALU, couleur);
+    so.geo(tour([[r0 * 0.78, xf - 0.03], [r0 * 0.7, xf - 0.024], [0.001, xf - 0.023]], Math.min(seg, 14)), M.LAQUE, 0x17181b);
+    if (fin >= 1) {
+      const nEcrous = style === "six" ? 6 : 5, rEcrou = r0 * 1.24;
+      for (let i = 0; i < nEcrous; i++) {
+        const a = (i / nEcrous) * TAU;
+        so.geo(new THREE.CylinderGeometry(0.009, 0.009, 0.014, 6).rotateZ(Math.PI / 2).translate(xf - 0.031, Math.cos(a) * rEcrou, Math.sin(a) * rEcrou), M.CHROME, 0xd9dde2);
+      }
+    }
+  }
+  const g = geometries(so).opaque;
+  g.userData.partage = true;
+  cache.set(cle, g);
+  return g;
+}
+
+/** Étrier de frein, fixe : placé à l'avant ou à l'arrière du disque. */
+export function geoEtrier(r: number, l: number, sportif: boolean, sens: number): THREE.BufferGeometry {
+  const cle = `e${r.toFixed(3)}|${l.toFixed(3)}|${sportif}|${sens}`, deja = cache.get(cle);
+  if (deja) return deja;
+  const so = new Soupe(), rj = r * 0.69;
+  const g0 = new THREE.BoxGeometry(0.05, rj * 0.62, rj * 0.3).translate(l * 0.1, 0, sens * rj * 0.66);
+  so.geo(g0, M.LAQUE, sportif ? 0xc8161c : 0x3a3d44);
+  const g = geometries(so).opaque;
+  g.userData.partage = true;
+  cache.set(cle, g);
+  return g;
+}

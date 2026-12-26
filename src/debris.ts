@@ -192,10 +192,11 @@ export class SystemeDebris {
   }
 
   /** Projette une vraie pièce, détachée d'un modèle. Elle est retirée de la scène à la fin de sa vie. */
-  projeterPiece(objet: THREE.Object3D, vx: number, vy: number, vz: number, hauteur = 0.06) {
+  projeterPiece(objet: THREE.Object3D, vx: number, vy: number, vz: number, hauteur = 0.06, genre: "plat" | "roue" = "plat") {
     if (this.libres.length >= MAX_PIECES) this.oublier(this.libres[0]);
-    const p = this.piece(objet, "plat", hauteur, null), { x, y, z } = objet.position, q = objet.quaternion.clone();
-    this.libres.push(p); this.partir(p, x, y, z, vx, vy, vz); objet.quaternion.copy(q);
+    const p = this.piece(objet, genre, hauteur, null), { x, y, z } = objet.position, q = objet.quaternion.clone();
+    this.libres.push(p); this.partir(p, x, y, z, vx, vy, vz);
+    if (genre === "plat") objet.quaternion.copy(q);
   }
   /**
    * Poteau fauché : le pied part avec le véhicule, la tête reste en arrière, puis tout retombe et glisse.
@@ -220,7 +221,7 @@ export class SystemeDebris {
   ramasser(objet: THREE.Object3D) { const p = this.libres.find((l) => l.objet === objet.parent); if (p) this.oublier(p); }
   private oublier(p: Piece) {
     this.scene.remove(p.objet); this.pool.splice(this.pool.indexOf(p), 1); this.libres.splice(this.libres.indexOf(p), 1);
-    p.objet.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    p.objet.traverse((o) => { if (o instanceof THREE.Mesh && !o.geometry.userData.partage) o.geometry.dispose(); });
   }
 
   /** Verre, éclats et étincelles d'un choc, dans une gerbe orientée par l'élan. */
@@ -236,9 +237,10 @@ export class SystemeDebris {
     for (let i = 0; i < feu; i++) { const [a, b] = dir(); this.feu.lancer(x, y + alea(-0.2, 0.3), z, a * 1.5, alea(0.5, 2 + f * 0.7), b * 1.5, alea(0.25, 0.9)); }
   }
 
-  projeter(x: number, y: number, z: number, vxBase: number, vzBase: number, intensite: number, couleurVehicule: number, estVoiture: boolean) {
+  projeter(x: number, y: number, z: number, vxBase: number, vzBase: number, intensite: number, couleurVehicule: number, estVoiture: boolean, sansGrossesPieces = false) {
     const n = Math.min(1, Math.max(0, (intensite - 3) / 22));
     this.gerbe(x, y, z, vxBase, vzBase, intensite, couleurVehicule, estVoiture && intensite > 7 ? Math.round(30 + n * 110) : 0, Math.round(4 + n * 26), Math.round(10 + n * 50));
+    if (sansGrossesPieces) return;
     const lance = (nom: string, haut: number) => this.jeter(nom, x, y + haut, z, vxBase * 0.45 + alea(-2.5, 2.5), alea(1.8, 3.6), vzBase * 0.45 + alea(-2.5, 2.5), couleurVehicule);
     if (intensite > 9) lance("garniture", 0.1);
     if (estVoiture && intensite > 12) lance("bouclier", 0.15);
@@ -246,8 +248,9 @@ export class SystemeDebris {
   }
 
   /** Choc à très haute vitesse : beaucoup de verre fin, quelques grandes pièces, pas de confettis. */
-  pulveriser(x: number, y: number, z: number, vxBase: number, vzBase: number, intensite: number, couleurVehicule: number, estVoiture: boolean) {
+  pulveriser(x: number, y: number, z: number, vxBase: number, vzBase: number, intensite: number, couleurVehicule: number, estVoiture: boolean, sansGrossesPieces = false) {
     this.gerbe(x, y, z, vxBase, vzBase, intensite, couleurVehicule, estVoiture ? 210 : 30, 60, 130);
+    if (sansGrossesPieces) return;
     const f = Math.min(9, 3 + intensite * 0.11);
     const lance = (nom: string, haut: number, force = 1) => this.jeter(nom, x + alea(-0.5, 0.5), y + haut, z + alea(-0.5, 0.5), vxBase * 0.5 + alea(-f, f) * force, alea(2.5, 3.5 + f * 0.5) * force, vzBase * 0.5 + alea(-f, f) * force, couleurVehicule);
     if (!estVoiture) { lance("garniture", 0.3); lance("aile", 0.5, 0.8); return; }

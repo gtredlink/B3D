@@ -99,15 +99,19 @@ export function affiner(geo: THREE.BufferGeometry, pas = 0.15): THREE.BufferGeom
   return out;
 }
 
-/** Trois bruits par groupe, calculés une fois : ils ne dépendent que du repos. */
+/** Cinq bruits par groupe (3 pour les plis, 2 pour grain/rayure de peinture), calculés une fois. */
 const bruitsFaits = new WeakMap<Soudure, Float32Array>();
 function bruits(s: Soudure) {
   let b = bruitsFaits.get(s);
   if (!b) {
-    b = new Float32Array(s.nb * 3);
+    b = new Float32Array(s.nb * 5);
     for (let g = 0; g < s.nb; g++) {
       const x = s.repos[g * 3], y = s.repos[g * 3 + 1], z = s.repos[g * 3 + 2];
-      b[g * 3] = bruit(x * 1.9 + 11, y * 1.9, z * 1.9); b[g * 3 + 1] = bruit(x * 1.9, y * 1.9 + 7, z * 1.9 + 3); b[g * 3 + 2] = bruit(x * 4.3, y * 4.3, z * 4.3);
+      b[g * 5] = bruit(x * 1.6 + 11, y * 1.6, z * 1.6);
+      b[g * 5 + 1] = bruit(x * 1.6, y * 1.6 + 7, z * 1.6 + 3);
+      b[g * 5 + 2] = bruit(x * 2.5, y * 2.5, z * 2.5);
+      b[g * 5 + 3] = 0.5 + 0.5 * bruit(x * 17, y * 17, z * 17);
+      b[g * 5 + 4] = 0.5 + 0.5 * bruit(x * 2.5, y * 38, z * 2.5);
     }
     bruitsFaits.set(s, b);
   }
@@ -115,10 +119,18 @@ function bruits(s: Soudure) {
 }
 
 interface Choc { x: number; z: number; nx: number; nz: number; prof: number; rayon: number; total: boolean }
-interface Piece { dep?: Float32Array; mesh: THREE.Mesh; s: Soudure; pos0: Float32Array; norm0: Float32Array | null; coul0: Float32Array | null; dz: number; b: Float32Array }
+interface Piece {
+  dep: Float32Array; usure: Float32Array; suie: Float32Array; crete: Float32Array; bouge: Uint8Array;
+  fn: Float32Array; fu: Float32Array; mat: Uint8Array;
+  mesh: THREE.Mesh; s: Soudure; pos0: Float32Array; norm0: Float32Array | null; coul0: Float32Array | null; dz: number; b: Float32Array;
+  genre: Genre; uv0: Float32Array | null; caches: [number, number][];
+}
+/** Tôle peinte, vitrage à opacité par sommet, ou optique qui s'éteint. */
+export type Genre = "tole" | "verre" | "feu";
 
-const METAL = [0.24, 0.25, 0.27], SUIE = [0.035, 0.035, 0.04], ETOILE = [0.72, 0.77, 0.79], TROU = [0.03, 0.032, 0.036];
-const COS_PLI = Math.cos(0.72), MAX_CHOCS = 8;
+const METAL = [0.42, 0.44, 0.47], SUIE = [0.14, 0.14, 0.16], ETOILE = [0.64, 0.69, 0.72], TROU = [0.04, 0.042, 0.046];
+// Seuil de pli vif relevé (~58°) pour des bosses douces sans facettes miroir.
+const COS_PLI = Math.cos(1.02), MAX_CHOCS = 8;
 
 export interface OptionsFroissage {
   /** Couleurs de sommet tenues pour du vitrage (hexadécimal). */
@@ -140,16 +152,24 @@ export class Froisseur {
   pire = 0;
 
   /** Les géométries doivent appartenir en propre aux maillages (elles sont modifiées) ; `source` sert de clé de cache pour la soudure. */
-  constructor(maillages: { mesh: THREE.Mesh; source?: THREE.BufferGeometry }[], o: OptionsFroissage = {}) {
+  constructor(maillages: { mesh: THREE.Mesh; source?: THREE.BufferGeometry; genre?: Genre }[], o: OptionsFroissage = {}) {
     this.vitres = (o.vitres ?? []).map((c) => new THREE.Color(c).toArray() as [number, number, number]);
     this.cellule = o.cellule ?? [0.2, 0.42];
-    for (const { mesh, source } of maillages) {
+    for (const { mesh, source, genre } of maillages) {
       if (mesh.geometry.index) mesh.geometry = mesh.geometry.toNonIndexed();
       const geo = mesh.geometry, cle = source && !source.index ? source : geo;
       let s = soudures.get(cle);
       if (!s) soudures.set(cle, (s = souder(geo)));
       const pos = geo.getAttribute("position").array as Float32Array, n = geo.getAttribute("normal"), c = geo.getAttribute("color");
-      this.pieces.push({ mesh, s, pos0: new Float32Array(pos), norm0: n ? new Float32Array(n.array as Float32Array) : null, coul0: c ? new Float32Array(c.array as Float32Array) : null, dz: o.dz ?? 0, b: bruits(s) });
+      const nf = pos.length / 9, nv = pos.length / 3, nb = s.nb;
+      const gGenre = genre ?? "tole";
+      const uv0 = gGenre === "tole" ? (geo.getAttribute("uv") ? new Float32Array(geo.getAttribute("uv").array as Float32Array) : null) : null;
+      this.pieces.push({
+        mesh, s, pos0: new Float32Array(pos), norm0: n ? new Float32Array(n.array as Float32Array) : null, coul0: c ? new Float32Array(c.array as Float32Array) : null,
+        dz: o.dz ?? 0, b: bruits(s), genre: gGenre, uv0, caches: [],
+        dep: new Float32Array(nb * 3), usure: new Float32Array(nb), suie: new Float32Array(nb), crete: new Float32Array(nb), bouge: new Uint8Array(nb),
+        fn: new Float32Array(nf * 3), fu: new Float32Array(nf * 3), mat: new Uint8Array(uv0 ? nv : 0),
+      });
       for (let i = 0; i < pos.length; i += 3) {
         this.x0 = Math.min(this.x0, pos[i]); this.x1 = Math.max(this.x1, pos[i]); this.y1 = Math.max(this.y1, pos[i + 1]);
         this.z0 = Math.min(this.z0, pos[i + 2]); this.z1 = Math.max(this.z1, pos[i + 2]);
@@ -204,14 +224,32 @@ export class Froisseur {
   get intact() { return this.chocs.length === 0; }
 
   reparer() {
-    if (!this.chocs.length) return;
+    const cache = this.pieces.some((p) => p.caches.length);
+    if (!this.chocs.length && !cache) return;
+    for (const p of this.pieces) p.caches.length = 0;
+    if (!this.chocs.length) { for (const p of this.pieces) { const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute; (a.array as Float32Array).set(p.pos0); a.needsUpdate = true; } return; }
     this.chocs.length = 0; this.pire = 0; this.sale = false;
     for (const p of this.pieces) {
       const g = p.mesh.geometry;
       const fixe = (nom: string, t: Float32Array | null) => { if (!t) return; const a = g.getAttribute(nom) as THREE.BufferAttribute; (a.array as Float32Array).set(t); a.needsUpdate = true; };
-      fixe("position", p.pos0); fixe("normal", p.norm0); fixe("color", p.coul0);
+      fixe("position", p.pos0); fixe("normal", p.norm0); fixe("color", p.coul0); fixe("uv", p.uv0);
+      this.masquer(p);
       g.computeBoundingSphere();
     }
+  }
+
+  /** Retire de l'affichage une plage de sommets d'un maillage (pièce arrachée) : ses triangles sont réduits à un point. */
+  cacher(mesh: THREE.Mesh, debut: number, nombre: number) {
+    const p = this.pieces.find((q) => q.mesh === mesh);
+    if (!p || !nombre) return;
+    p.caches.push([debut, nombre]);
+    this.masquer(p);
+  }
+  private masquer(p: Piece) {
+    if (!p.caches.length) return;
+    const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute, t = a.array as Float32Array;
+    for (const [d, n] of p.caches) for (let i = d; i < d + n; i++) { t[i * 3] = 0; t[i * 3 + 1] = -30; t[i * 3 + 2] = 0; }
+    a.needsUpdate = true;
   }
 
   /** Profondeur utile d'un choc : la cellule habitacle ne cède que du tiers de ce qui la dépasse. */
@@ -230,115 +268,167 @@ export class Froisseur {
     const h = this.y1, cxm = (this.x0 + this.x1) / 2, czm = (this.z0 + this.z1) / 2, yAxe = h * 0.42, yCeinture = h * 0.62;
     const prep = this.chocs.map((c) => {
       const D = this.utile(c), Lc = Math.max(2.4 * D, 0.9);
-      // Distance, le long du choc, du point d'impact au milieu de la caisse : là que le pavillon flambe.
-      return { c, D, Lc, R: c.total ? Math.max(c.rayon, (this.x1 - this.x0) * 0.9) : c.rayon, lambda: 0.2 + 0.05 * D, sMil: (cxm - c.x) * c.nx + (czm - c.z) * c.nz, max: c.total ? 1.35 : 0.8 };
+      // Grands plis doux (longueur d'onde augmentée) pour éviter l'aspect froissé en éclats.
+      return { c, D, Lc, R: c.total ? Math.max(c.rayon, (this.x1 - this.x0) * 0.9) : c.rayon, lambda: 0.34 + 0.12 * D, sMil: (cxm - c.x) * c.nx + (czm - c.z) * c.nz, max: c.total ? 1.35 : 0.8 };
     });
     for (const p of this.pieces) {
-      const { s } = p, geo = p.mesh.geometry, nb = s.nb;
-      const dep = new Float32Array(nb * 3), usure = new Float32Array(nb), suie = new Float32Array(nb), crete = new Float32Array(nb);
-      p.dep = dep;
+      const { s, dep, usure, suie, crete, bouge, b } = p, geo = p.mesh.geometry, nb = s.nb;
+      const estVerre = p.genre === "verre";
+      dep.fill(0); usure.fill(0); suie.fill(0); crete.fill(0); bouge.fill(0);
+      let bougeQuelque = false;
       for (let g = 0; g < nb; g++) {
         const ox = s.repos[g * 3], oy = s.repos[g * 3 + 1], oz = s.repos[g * 3 + 2] + p.dz;
         let dx = 0, dy = 0, dz = 0, borneMax = 0.8;
-        for (const { c, D, Lc, R, lambda, sMil, max } of prep) {
+        for (let ci = 0; ci < prep.length; ci++) {
+          const pr = prep[ci], c = pr.c;
           const rx = ox - c.x, rz = oz - c.z;
-          const sl = Math.max(0, rx * c.nx + rz * c.nz), u = -rx * c.nz + rz * c.nx;
-          if (sl > Lc * 1.3 && !(c.total && oy > yCeinture)) continue;
-          const wl = c.total ? 0.45 + 0.55 * Math.exp(-((u / R) ** 2)) : Math.exp(-((u / R) ** 2));
+          const sl = rx * c.nx + rz * c.nz;
+          if (sl < -0.3 || (sl > pr.Lc * 1.3 && !(c.total && oy > yCeinture))) continue;
+          const slp = sl > 0 ? sl : 0;
+          const u = -rx * c.nz + rz * c.nx;
+          if (!c.total && Math.abs(u) > pr.R * 2.15) continue;
+          const wl = c.total ? 0.45 + 0.55 * Math.exp(-((u / pr.R) ** 2)) : Math.exp(-((u / pr.R) ** 2));
           if (wl < 0.01) continue;
-          borneMax = Math.max(borneMax, max);
-          const q = Math.max(0, 1 - sl / Lc), recul = D * wl * q * q;
-          // Bruit cohérent basse fréquence : le front d'écrasement n'est jamais une ligne droite.
-          const b1 = p.b[g * 3], b2 = p.b[g * 3 + 1];
-          const zone = Math.max(0, 1 - sl / (Lc * 1.25)) * wl;
-          const av = recul * (1 + 0.22 * b1 * q);
+          const D = pr.D, Lc = pr.Lc, lambda = pr.lambda, sMil = pr.sMil;
+          const b1 = b[g * 5], b2 = b[g * 5 + 1], b3 = b[g * 5 + 2];
+          borneMax = Math.max(borneMax, pr.max);
+          const q = Math.max(0, 1 - slp / Lc), recul = D * wl * q * q;
+          const zone = Math.max(0, 1 - slp / (Lc * 1.25)) * wl;
+          const av = recul * (1 + 0.16 * b1 * q);
           dx += c.nx * av; dz += c.nz * av;
-          // Plis en accordéon, perpendiculaires au choc, poussés vers l'extérieur de la caisse.
+          // Plis en accordéon doux, fortement amortis sur le vitrage.
           const serre = (2 * D * wl * q) / Lc;
           const et = -(ox - cxm) * c.nz + (oz - czm) * c.nx, ey = oy - yAxe, en = 1 / Math.sqrt(et * et + ey * ey + 0.06);
-          const phase = (sl / lambda) * 6.283 + 2.6 * b2 + 1.3 * p.b[g * 3 + 2];
-          const pli = (lambda / 3.1) * Math.sqrt(Math.min(1, serre)) * (Math.sin(phase) + 0.35 * Math.sin(phase * 2.7 + 1.7 * b1));
-          const lat = pli * et * en + 0.2 * D * zone * b2;
+          const phase = (slp / lambda) * 6.283 + 1.8 * b2 + 0.55 * b3;
+          let pli = (lambda / 3.4) * Math.sqrt(Math.min(1, serre)) * (Math.sin(phase) + 0.2 * Math.sin(phase * 1.5 + b1));
+          if (estVerre) pli *= 0.22;
+          const lat = pli * et * en + 0.14 * D * zone * b2 * (estVerre ? 0.3 : 1);
           dx += -c.nz * lat; dz += c.nx * lat;
-          dy += pli * ey * en + 0.16 * D * zone * b1 + (oy > yAxe ? 0.1 * recul : -0.04 * recul);
+          dy += pli * ey * en + 0.12 * D * zone * b1 * (estVerre ? 0.3 : 1) + (oy > yAxe ? 0.09 * recul : -0.04 * recul);
           // Épave : le bout écrasé n'est plus porté par ses roues, il s'affaisse vers le sol.
-          if (c.total) dy -= 0.24 * zone;
+          if (c.total) dy -= 0.22 * zone;
           // Pavillon : il flambe au milieu de la cellule et les montants se couchent du côté du choc.
           if (oy > yCeinture && D > 0.4) {
             const k = (oy - yCeinture) / Math.max(0.05, h - yCeinture), f = (D - 0.4) * (c.total ? 1 : 0.6) * (0.5 + 0.5 * wl);
-            const bosse = Math.exp(-(((sl - sMil) / 0.42) ** 2)), couche = Math.max(0, 1 - sl / (Math.abs(sMil) * 2 + 0.2));
-            dy += f * k * (0.2 * bosse * (0.6 + 0.4 * b2) - 0.26 * couche);
-            dx += c.nx * f * k * 0.3 * couche; dz += c.nz * f * k * 0.3 * couche;
+            const bosse = Math.exp(-(((slp - sMil) / 0.46) ** 2)), couche = Math.max(0, 1 - slp / (Math.abs(sMil) * 2 + 0.2));
+            dy += f * k * (0.18 * bosse * (0.65 + 0.35 * b2) - 0.24 * couche);
+            dx += c.nx * f * k * 0.28 * couche; dz += c.nz * f * k * 0.28 * couche;
           }
           usure[g] = Math.max(usure[g], zone * Math.min(1, D / 0.35));
           crete[g] = Math.max(crete[g], Math.sqrt(Math.min(1, serre)) * Math.max(0, Math.sin(phase)));
           suie[g] = Math.max(suie[g], Math.max(0, 1 - Math.hypot(rx, rz) / (0.5 + D)) * Math.min(1, D / 0.6));
         }
-        const d = Math.hypot(dx, dy, dz);
-        if (d > borneMax) { const k = borneMax / d; dx *= k; dy *= k; dz *= k; }
-        // Rien ne passe sous le plancher.
-        if (oy + dy < Math.min(oy, 0.1)) dy = Math.min(oy, 0.1) - oy;
-        dep[g * 3] = dx; dep[g * 3 + 1] = dy; dep[g * 3 + 2] = dz;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2);
+          if (d > borneMax) { const k = borneMax / d; dx *= k; dy *= k; dz *= k; }
+          if (oy + dy < Math.min(oy, 0.1)) dy = Math.min(oy, 0.1) - oy;
+          dep[g * 3] = dx; dep[g * 3 + 1] = dy; dep[g * 3 + 2] = dz;
+          bouge[g] = 1; bougeQuelque = true;
+        }
       }
+      if (!bougeQuelque) continue;
       const pos = geo.getAttribute("position") as THREE.BufferAttribute, a = pos.array as Float32Array, n = a.length / 3;
-      for (let i = 0; i < n; i++) { const g = s.groupe[i] * 3; a[i * 3] = p.pos0[i * 3] + dep[g]; a[i * 3 + 1] = p.pos0[i * 3 + 1] + dep[g + 1]; a[i * 3 + 2] = p.pos0[i * 3 + 2] + dep[g + 2]; }
+      for (let i = 0; i < n; i++) {
+        const gr = s.groupe[i], g = gr * 3;
+        if (bouge[gr]) { a[i * 3] = p.pos0[i * 3] + dep[g]; a[i * 3 + 1] = p.pos0[i * 3 + 1] + dep[g + 1]; a[i * 3 + 2] = p.pos0[i * 3 + 2] + dep[g + 2]; }
+        else { a[i * 3] = p.pos0[i * 3]; a[i * 3 + 1] = p.pos0[i * 3 + 1]; a[i * 3 + 2] = p.pos0[i * 3 + 2]; }
+      }
       pos.needsUpdate = true;
-      this.lisser(p, a);
+      this.lisser(p, a, bouge, usure);
       if (p.coul0) this.peindre(p, usure, suie, crete);
+      this.masquer(p);
       geo.computeBoundingSphere();
     }
   }
 
-  /** Normales lissées par groupe de sommets soudés, avec arête vive là où deux faces font un pli marqué. */
-  private lisser(p: Piece, a: Float32Array) {
+  /** Normales lissées uniquement sur les sommets déplacés ; vitrage entièrement lissé sans cassure de facettes. */
+  private lisser(p: Piece, a: Float32Array, bouge: Uint8Array, usure: Float32Array) {
     const attr = p.mesh.geometry.getAttribute("normal") as THREE.BufferAttribute | undefined;
-    if (!attr) return;
-    const { s } = p, nf = a.length / 9, fn = new Float32Array(nf * 3), fu = new Float32Array(nf * 3), out = attr.array as Float32Array;
+    if (!attr || !p.norm0) return;
+    const { s, fn, fu } = p, nf = a.length / 9, out = attr.array as Float32Array, n0 = p.norm0;
+    const seuil = p.genre === "verre" ? -1.01 : COS_PLI;
     for (let f = 0; f < nf; f++) {
+      const i0 = f * 3;
+      if (!bouge[s.groupe[i0]] && !bouge[s.groupe[i0 + 1]] && !bouge[s.groupe[i0 + 2]]) continue;
       const i = f * 9, ux = a[i + 3] - a[i], uy = a[i + 4] - a[i + 1], uz = a[i + 5] - a[i + 2], vx = a[i + 6] - a[i], vy = a[i + 7] - a[i + 1], vz = a[i + 8] - a[i + 2];
       const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1;
       fn[f * 3] = x; fn[f * 3 + 1] = y; fn[f * 3 + 2] = z; fu[f * 3] = x / l; fu[f * 3 + 1] = y / l; fu[f * 3 + 2] = z / l;
     }
     for (let i = 0; i < nf * 3; i++) {
-      const f = ((i / 3) | 0) * 3, g = s.groupe[i], ux = fu[f], uy = fu[f + 1], uz = fu[f + 2];
+      const g = s.groupe[i], k = i * 3;
+      if (!bouge[g]) { out[k] = n0[k]; out[k + 1] = n0[k + 1]; out[k + 2] = n0[k + 2]; continue; }
+      const f = ((i / 3) | 0) * 3, ux = fu[f], uy = fu[f + 1], uz = fu[f + 2];
       let x = 0, y = 0, z = 0;
-      for (let k = s.debut[g]; k < s.debut[g + 1]; k++) {
-        const o = s.faces[k] * 3;
-        if (fu[o] * ux + fu[o + 1] * uy + fu[o + 2] * uz > COS_PLI) { x += fn[o]; y += fn[o + 1]; z += fn[o + 2]; }
+      for (let j = s.debut[g]; j < s.debut[g + 1]; j++) {
+        const o = s.faces[j] * 3;
+        if (fu[o] * ux + fu[o + 1] * uy + fu[o + 2] * uz > seuil) { x += fn[o]; y += fn[o + 1]; z += fn[o + 2]; }
       }
       const l = Math.hypot(x, y, z);
-      if (l > 1e-12) { out[i * 3] = x / l; out[i * 3 + 1] = y / l; out[i * 3 + 2] = z / l; } else { out[i * 3] = ux; out[i * 3 + 1] = uy; out[i * 3 + 2] = uz; }
+      let nx = l > 1e-12 ? x / l : ux, ny = l > 1e-12 ? y / l : uy, nz = l > 1e-12 ? z / l : uz;
+      // Mélange doux avec la normale de repos dans la zone de transition (zéro cassure visuelle).
+      const u = usure[g];
+      if (u < 0.08) {
+        const t = p.genre === "verre" ? 0.35 : u / 0.08;
+        nx = n0[k] + (nx - n0[k]) * t; ny = n0[k + 1] + (ny - n0[k + 1]) * t; nz = n0[k + 2] + (nz - n0[k + 2]) * t;
+        const ln = Math.hypot(nx, ny, nz) || 1; nx /= ln; ny /= ln; nz /= ln;
+      } else if (p.genre === "verre") {
+        nx = n0[k] * 0.5 + nx * 0.5; ny = n0[k + 1] * 0.5 + ny * 0.5; nz = n0[k + 2] * 0.5 + nz * 0.5;
+        const ln = Math.hypot(nx, ny, nz) || 1; nx /= ln; ny /= ln; nz /= ln;
+      }
+      out[k] = nx; out[k + 1] = ny; out[k + 2] = nz;
     }
     attr.needsUpdate = true;
   }
 
-  /** Peinture éraflée jusqu'au métal sur les plis, suie près du choc, vitres étoilées puis absentes. */
+  /** Peinture éraflée (mate plus tôt) jusqu'au métal sur les plis, suie près du choc, vitres étoilées puis absentes. */
   private peindre(p: Piece, usure: Float32Array, suie: Float32Array, crete: Float32Array) {
-    const attr = p.mesh.geometry.getAttribute("color") as THREE.BufferAttribute, c = attr.array as Float32Array, c0 = p.coul0!, { s } = p;
-    for (let i = 0; i < c.length / 3; i++) {
-      const g = s.groupe[i], u = usure[g], k = i * 3;
-      let r = c0[k], v = c0[k + 1], b = c0[k + 2];
-      if (u > 0.01) {
-        const x = s.repos[g * 3], y = s.repos[g * 3 + 1], z = s.repos[g * 3 + 2];
-        if (this.vitres.some((t) => Math.abs(t[0] - r) + Math.abs(t[1] - v) + Math.abs(t[2] - b) < 0.02)) {
-          // Verre : d'abord laiteux et craquelé, puis il n'en reste que l'ouverture sombre.
-          const parti = u > 0.42 + 0.12 * bruit(x * 2.3, y * 2.3, z * 2.3);
-          const t = parti ? TROU : ETOILE, m = parti ? 1 : Math.min(0.9, u * 2.4) * (0.55 + 0.45 * Math.abs(bruit(x * 23, y * 23, z * 23)));
+    const attr = p.mesh.geometry.getAttribute("color") as THREE.BufferAttribute, c = attr.array as Float32Array, c0 = p.coul0!, { s, b: br, mat } = p, pas = attr.itemSize, n = c.length / pas;
+    const uv = p.uv0 ? (p.mesh.geometry.getAttribute("uv") as THREE.BufferAttribute) : null;
+    if (uv) mat.fill(0);
+    for (let i = 0; i < n; i++) {
+      const g = s.groupe[i], u = usure[g], k = i * pas;
+      if (u <= 0.01) {
+        c[k] = c0[k]; c[k + 1] = c0[k + 1]; c[k + 2] = c0[k + 2];
+        if (pas === 4) c[k + 3] = c0[k + 3];
+        continue;
+      }
+      let r = c0[k], v = c0[k + 1], b = c0[k + 2], a = pas === 4 ? c0[k + 3] : 1;
+      {
+        const grain = br[g * 5 + 3], rayure = br[g * 5 + 4], varV = br[g * 5 + 2];
+        if (p.genre === "verre" || (p.genre === "tole" && this.vitres.some((t) => Math.abs(t[0] - r) + Math.abs(t[1] - v) + Math.abs(t[2] - b) < 0.02))) {
+          // Verre : aspect givré/étoilé sans brillance dès u > 0.04, puis absent dès u > 0.32.
+          const parti = u > 0.32 + 0.1 * varV;
+          const t = parti ? TROU : ETOILE, m = parti ? 1 : u > 0.04 ? Math.min(0.85, (u - 0.04) * 3.0) * (0.55 + 0.45 * grain) : 0;
           r += (t[0] - r) * m; v += (t[1] - v) * m; b += (t[2] - b) * m;
+          if (pas === 4) a = parti ? 0 : a + (0.86 - a) * m;
+        } else if (p.genre === "feu") {
+          // Optique : elle s'éteint en s'enfonçant.
+          const e = 1 - Math.min(1, u * 1.8) * 0.9; r *= e; v *= e; b *= e;
         } else {
-          const grain = 0.5 + 0.5 * bruit(x * 17, y * 17, z * 17), rayure = 0.5 + 0.5 * bruit(x * 2.5, y * 38, z * 2.5);
-          // La peinture ne part qu'en éraflures fines, un peu plus sur les crêtes des plis ; ailleurs elle se ternit.
-          const nu = Math.max(0, Math.min(1, (u * (0.5 + 0.1 * crete[g]) - 0.12 - grain * 0.6 - rayure * 0.4) * 6));
-          const terne = u * 0.22, gris = (r + v + b) / 3 * 0.8;
+          const nu = Math.max(0, Math.min(1, (u * (0.55 + 0.12 * crete[g]) - 0.12 - grain * 0.55 - rayure * 0.38) * 5.5));
+          const terne = Math.min(0.48, u * 0.36), gris = (r + v + b) / 3 * 0.85;
           r += (gris - r) * terne; v += (gris - v) * terne; b += (gris - b) * terne;
-          r += (METAL[0] - r) * nu * 0.8; v += (METAL[1] - v) * nu * 0.8; b += (METAL[2] - b) * nu * 0.8;
-          const noir = Math.max(0, Math.min(0.8, suie[g] * (0.45 + 0.6 * grain) - 0.2));
+          r += (METAL[0] - r) * nu * 0.75; v += (METAL[1] - v) * nu * 0.75; b += (METAL[2] - b) * nu * 0.75;
+          const noir = Math.max(0, Math.min(0.38, suie[g] * (0.4 + 0.45 * grain) - 0.2));
           r += (SUIE[0] - r) * noir; v += (SUIE[1] - v) * noir; b += (SUIE[2] - b) * noir;
+          if (uv) mat[i] = nu > 0.42 ? 2 : u > 0.18 + 0.22 * grain ? 1 : 0;
         }
       }
       c[k] = r; c[k + 1] = v; c[k + 2] = b;
+      if (pas === 4) c[k + 3] = a;
     }
     attr.needsUpdate = true;
+    if (uv && p.uv0) {
+      // Matière par triangle : la peinture vernie devient mate/râpée là où elle est touchée, métal nu là où elle est partie.
+      const t = uv.array as Float32Array, u0 = p.uv0, VERNIE = 0.5 / 8;
+      for (let f = 0; f < n / 3; f++) {
+        const i = f * 3, etat = Math.max(mat[i], mat[i + 1], mat[i + 2]), peint = Math.abs(u0[i * 2] - VERNIE) < 0.01;
+        const u = peint && etat === 2 ? 7.5 / 8 : peint && etat === 1 ? 2.5 / 8 : -1;
+        for (let k = 0; k < 3; k++) t[(i + k) * 2] = u < 0 ? u0[(i + k) * 2] : u;
+      }
+      uv.needsUpdate = true;
+    }
   }
 }
 

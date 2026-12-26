@@ -143,7 +143,7 @@ const MODELES: readonly Modele[] = [
   { ref: "BERLINE_L6", id: "ambassade", nom: "Ambassade 220", categorie: "Berline", architecture: "4 cyl Turbo • Propulsion", description: "La berline des taxis : silencieuse, douce, clients ravis.",
     ch: 197, masse: 1680, L: 4.88, l: 1.85, h: 1.46, emp: 2.94, grip: 0.94, finale: 1.02, visuel: { carrosserie: "berline", couleur: 0x1c2028, jantes: ALU }, plus: { emport: FAMILIALE } },
   { ref: "BERLINE_L6", id: "quadri", nom: "Quadrifoglio V6", categorie: "Berline", architecture: "V6 2.9 biturbo • Propulsion", description: "Berline italienne de 510 ch, direction ultra-rapide.",
-    ch: 510, masse: 1620, L: 4.64, l: 1.86, h: 1.43, emp: 2.82, grip: 1.08, finale: 0.92, visuel: { carrosserie: "berline", couleur: 0x8f1720, aileron: true, jantes: ANTHRACITE }, plus: { braquage: 0.62 } },
+    ch: 510, masse: 1620, L: 4.64, l: 1.86, h: 1.43, emp: 2.82, grip: 1.08, finale: 0.92, visuel: { carrosserie: "berline", couleur: 0x8f1720, jantes: ANTHRACITE }, plus: { braquage: 0.62 } },
   { ref: "VOITURE_ELEC", id: "plaid", nom: "Foudre Triphase", categorie: "Électrique", architecture: "Trimoteur 1020 ch • Intégrale", description: "Berline familiale plus rapide qu'une supercar. Accrochez les passagers.",
     ch: 1020, masse: 2160, L: 4.97, l: 1.96, h: 1.43, emp: 2.96, roue: 0.35, finale: 0.78, grip: 1.12, visuel: { carrosserie: "berline", couleur: 0xa3121f, jantes: NOIR }, plus: { reservoir: 95, emport: FAMILIALE } },
   // --- Breaks, monospaces, SUV

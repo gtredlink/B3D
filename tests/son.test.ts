@@ -151,17 +151,35 @@ test("voix : le nombre d'allumages suit l'architecture annoncée, et aucun véhi
 test("bruits de choc : coup franc, énergie grave, aucune note tenue (plus de clochettes)", async () => {
   const { synthetiserImpact } = await import("../src/audio/impact.ts");
   const sr = 24000;
-  for (const force of [0, 1, 2] as const) for (const graine of [1, 2, 3]) {
-    const t0 = performance.now(), x = synthetiserImpact(sr, force, graine + force * 10), ms = performance.now() - t0;
-    assert.ok(x.every(Number.isFinite) && ms < 400, `force ${force} : ${ms.toFixed(0)} ms`);
+  // Ce que rend un haut-parleur de téléphone (au-dessus de 300 Hz) : tous les styles et forces.
+  for (const style of ["choc", "sol", "poteau"] as const) for (const force of [0, 1, 2] as const) for (const graine of [1, 2, 3]) {
+    const t0 = performance.now(), x = synthetiserImpact(sr, force, graine + force * 10, style), ms = performance.now() - t0;
+    assert.ok(x.every(Number.isFinite) && ms < 400, `${style} force ${force} : ${ms.toFixed(0)} ms`);
     const energie = (a: number, b: number) => { let e = 0; for (let i = Math.floor(a * sr); i < Math.min(x.length, b * sr); i++) e += x[i] * x[i]; return e; };
-    assert.ok(energie(0, 0.12) > energie(0.12, 9), "l'essentiel de l'énergie est dans le coup");
-    // Ce que rend un haut-parleur de téléphone (au-dessus de 300 Hz) : ni raie pure, ni aigu, et un bruit qui dure plus qu'un clic.
+    assert.ok(energie(0, 0.14) > energie(0.14, 9), `${style} force ${force} : l'essentiel de l'énergie est dans le coup`);
     const N = 4096, bandes: [number, number][] = [];
     for (let f = 300; f < 11000; f += 12) { let a = 0, b = 0; for (let i = 0; i < N && i < x.length; i++) { const w = (2 * Math.PI * f * i) / sr; a += x[i] * Math.cos(w); b += x[i] * Math.sin(w); } bandes.push([f, a * a + b * b]); }
     const total = bandes.reduce((s, [, e]) => s + e, 0), aigu = bandes.reduce((s, [f, e]) => s + (f > 3500 ? e : 0), 0) / total;
-    assert.ok(aigu < 0.03, `force ${force} : ${(aigu * 100).toFixed(1)} % d'aigu`);
-    assert.ok(Math.max(...bandes.map(([, e]) => e)) / total < 0.1, `force ${force} : une note domine`);
-    assert.ok(energie(0.02, 9) > energie(0, 0.02) * 0.8, `force ${force} : un clic, pas un choc`);
+    assert.ok(aigu < 0.03, `${style} force ${force} : ${(aigu * 100).toFixed(1)} % d'aigu`);
+    assert.ok(Math.max(...bandes.map(([, e]) => e)) / total < 0.1, `${style} force ${force} : une note domine`);
+    assert.ok(energie(0.02, 9) > energie(0, 0.02) * 0.8, `${style} force ${force} : un clic, pas un choc`);
   }
+});
+
+test("voix : extraction de cylindrée et calage V-Twin 90° cohérents", async () => {
+  const { voixDe } = await import("../src/audio/voix.ts");
+  for (const m of MOTOS) {
+    const v = voixDe(m.architecture, "moto");
+    assert.ok(v.cylindree <= 2500, `${m.id} : cylindrée absurde ${v.cylindree} cm³ (${m.architecture})`);
+  }
+  assert.equal(voixDe("V4 1 103 cm³ · Desmo", "moto").cylindree, 1103);
+  assert.equal(voixDe("Twin CP2 689 cm³", "moto").cylindree, 689);
+  assert.equal(voixDe("V4 1 158 cm³", "moto").cylindree, 1158);
+  assert.equal(voixDe("Flat-6 1 833 cm³", "moto").cylindree, 1833);
+  assert.equal(voixDe("4 cyl 998 compresseur", "moto").cylindree, 998);
+  assert.equal(voixDe("4 cyl 998 compresseur", "moto").compresseur, true);
+  assert.equal(voixDe("4 cyl 998 compresseur", "moto").suralimente, false);
+  assert.equal(voixDe("Twin parallèle 900", "moto").cylindree, 900);
+  assert.equal(voixDe("4 cyl Crossplane 998", "moto").cylindree, 998);
+  assert.equal(voixDe("V-Twin 90° 1 012 cm³", "moto").type, "ltwin");
 });

@@ -6,15 +6,25 @@ export interface Voix {
   cylindres: number;
   /** cm³ ; 0 = inconnue. */
   cylindree: number;
+  /** Turbo (étouffe légèrement l'échappement). */
   suralimente: boolean;
+  /** Compresseur mécanique (sifflement linéaire au régime, échappement ouvert). */
+  compresseur: boolean;
 }
 
 export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
-  const a = architecture.toLowerCase(), suralimente = /turbo|compresseur/.test(a);
-  const cc = /(\d[\d\s\u202f]*\d)\s*(?:cm³|·)/.exec(a), litres = /(\d+[.,]\d+)/.exec(a), kei = /\b(660)\b/.exec(a);
-  const cylindree = cc ? Number(cc[1].replace(/\D/g, "")) : litres ? Number(litres[1].replace(",", ".")) * 1000 : kei ? 660 : 0;
-  const v = (type: TypeSonMoteur, cylindres: number): Voix => ({ type, cylindres, cylindree, suralimente });
-  if (/électrique|trimoteur|moteurs/.test(a)) return { type: "elec", cylindres: 0, cylindree: 0, suralimente: false };
+  const a = architecture.toLowerCase(), suralimente = /turbo/.test(a), compresseur = /compresseur/.test(a);
+  // Extrait la cylindrée sans avaler le chiffre du nombre de cylindres (ex. "4 cyl 1 103 cm³", "V4 1 103 cm³", "Twin CP2 689 cm³").
+  const propre = a.replace(/\b(?:v|w|l|r|cp|i)\d+\b/g, " ");
+  const cc = /(?:^|[^\d])(\d[\s\u202f]\d{3}|\d{3,4})\s*(?:cm³|·)/.exec(propre);
+  const litres = /(\d+[.,]\d+)/.exec(propre);
+  const repli = /\b(\d[\s\u202f]\d{3}|[1-9]\d{2,3})\b(?!\s*(?:ch|kw|tr|°))/.exec(propre);
+  const cylindree = cc ? Number(cc[1].replace(/\D/g, ""))
+    : litres ? Math.round(Number(litres[1].replace(",", ".")) * 1000)
+    : repli ? Number(repli[1].replace(/\D/g, ""))
+    : 0;
+  const v = (type: TypeSonMoteur, cylindres: number): Voix => ({ type, cylindres, cylindree, suralimente, compresseur });
+  if (/électrique|trimoteur|moteurs/.test(a)) return { type: "elec", cylindres: 0, cylindree: 0, suralimente: false, compresseur: false };
   if (/diesel/.test(a)) return v("diesel", 4);
   if (/w16/.test(a)) return v("w16", 16);
   if (/v12/.test(a)) return v("v12", 12);
@@ -28,7 +38,7 @@ export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
   if (/v4/.test(a)) return v("v4", 4);
   if (/crossplane/.test(a)) return v("cp4", 4);
   if (/boxer/.test(a)) return genre === "moto" ? v("boxer2", 2) : v("boxer", 4);
-  if (/v-twin/.test(a)) return cylindree > 850 && cylindree < 1000 && !/883/.test(a.replace(/\D/g, "")) ? v("ltwin", 2) : v("vtwin", 2);
+  if (/v-twin/.test(a)) return /90°/.test(a) || (cylindree > 850 && cylindree < 1000 && !/883/.test(propre)) ? v("ltwin", 2) : v("vtwin", 2);
   if (/twin/.test(a)) return v("twin", 2);
   if (/3 cyl/.test(a)) return v("triple", 3);
   if (/mono/.test(a)) return v("mono", 1);

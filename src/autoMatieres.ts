@@ -1,0 +1,92 @@
+/** Matières des voitures : peinture vernie, verre teinté, chrome, plastiques et gomme, réglées pour la carte d'environnement de la scène. */
+import * as THREE from "three";
+
+/** Palette : une colonne par matière opaque. Rouge = vernis, vert = rugosité, bleu = métal. */
+const REGLAGES: [number, number, number][] = [
+  [1, 0.36, 0.42],   // peinture métallisée vernie
+  [1, 0.16, 0.0],    // laque noire
+  [0, 0.78, 0.0],    // plastique grainé
+  [0, 0.07, 1.0],    // chrome
+  [0, 0.93, 0.0],    // gomme
+  [0.6, 0.3, 0.9],   // alliage de jante
+  [0, 1.0, 0.0],     // tissu, moquette
+  [0, 0.48, 0.75],   // fonte, acier brossé
+];
+const palette = (() => {
+  const d = new Uint8Array(8 * 4);
+  REGLAGES.forEach(([v, r, m], i) => { d[i * 4] = v * 255; d[i * 4 + 1] = r * 255; d[i * 4 + 2] = m * 255; d[i * 4 + 3] = 255; });
+  const t = new THREE.DataTexture(d, 8, 1, THREE.RGBAFormat);
+  t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  return t;
+})();
+/** Abscisse de texture d'une matière dans la palette. */
+export const uPalette = (m: number) => (m + 0.5) / 8;
+
+/** Tout ce qui est opaque : la matière vient de la palette, la teinte des couleurs de sommet. */
+export const OPAQUE = new THREE.MeshPhysicalMaterial({
+  vertexColors: true, roughness: 1, metalness: 1, roughnessMap: palette, metalnessMap: palette,
+  clearcoat: 1, clearcoatMap: palette, clearcoatRoughness: 0.06, envMapIntensity: 1.1,
+});
+/** Envers de la tôle, vu par les vitres et les ouvrants arrachés (reculé en profondeur pour ne jamais traverser la tôle froissée). */
+export const ENVERS = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.95, metalness: 0, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
+/** Vitrage : teinte et opacité par sommet (une vitre étoilée blanchit, une vitre brisée disparaît). */
+export const VERRE = new THREE.MeshPhysicalMaterial({
+  vertexColors: true, transparent: true, roughness: 0.07, metalness: 0, envMapIntensity: 1.15, depthWrite: false, side: THREE.DoubleSide,
+  specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.06,
+});
+/** Feux arrière : sombres au repos, vifs au freinage ; la nuit relève le repos (feux de position). */
+export const FEU = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x8c8c8c }), STOP = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff, toneMapped: false });
+/** Projecteurs et feux de jour. */
+export const PHARE = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xc9c9c9 });
+export const CLIGNO_ETEINT = new THREE.MeshBasicMaterial({ color: 0x8a4a12 }), CLIGNO_ALLUME = new THREE.MeshBasicMaterial({ color: 0xffa51e, toneMapped: false });
+
+/** La nuit, feux de position et projecteurs s'allument. */
+export function eclairer(nuit: number) {
+  FEU.color.setScalar(0.5 + 0.35 * nuit);
+  PHARE.color.setScalar(0.78 + 0.6 * nuit); PHARE.toneMapped = nuit < 0.3;
+}
+
+/** Aiguilles de compteur : lisibles de jour comme de nuit. */
+export const AIGUILLE = new THREE.MeshBasicMaterial({ color: 0xff5a2c, fog: false, toneMapped: false });
+/** Tableau de bord éclairé : invisible de jour (aucun appel de dessin), il monte avec la nuit. */
+export const TABLEAU = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, fog: false, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+TABLEAU.visible = false;
+/** Halos de phares et de feux, plus la tache de lumière devant : matière additive dosée par la nuit. */
+export const HALO = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+HALO.visible = false;
+let nuitCourante = -1;
+export const nuitActuelle = () => Math.max(0, nuitCourante);
+export function eclairerTout(nuit: number) {
+  if (nuit === nuitCourante) return;
+  nuitCourante = nuit;
+  eclairer(nuit);
+  TABLEAU.opacity = Math.min(1, nuit * 1.6); TABLEAU.visible = nuit > 0.02;
+  HALO.opacity = nuit; HALO.visible = nuit > 0.02;
+}
+
+/** Halos posés sur les optiques réelles : centres des phares et des feux, à gauche et à droite. */
+export function geoHalos(phares: THREE.Vector3[], feux: THREE.Vector3[], tache: number | null, rPhare = 0.24): THREE.BufferGeometry {
+  const pos: number[] = [], coul: number[] = [], n = 14;
+  const disque = (c: THREE.Vector3, a: [number, number, number], b: [number, number, number], t: [number, number, number]) => {
+    for (let i = 0; i < n; i++) {
+      const t0 = (i / n) * Math.PI * 2, t1 = ((i + 1) / n) * Math.PI * 2;
+      pos.push(c.x, c.y, c.z);
+      for (const u of [t0, t1]) pos.push(c.x + a[0] * Math.cos(u) + b[0] * Math.sin(u), c.y + a[1] * Math.cos(u) + b[1] * Math.sin(u), c.z + a[2] * Math.cos(u) + b[2] * Math.sin(u));
+      coul.push(...t, 0, 0, 0, 0, 0, 0);
+    }
+  };
+  for (const p of phares) disque(p, [rPhare, 0, 0], [0, rPhare, 0], [1, 0.95, 0.78]);
+  for (const p of feux) disque(p, [0.24, 0, 0], [0, 0.18, 0], [0.75, 0.05, 0.03]);
+  if (tache !== null) disque(new THREE.Vector3(0, 0.07, tache - 4.6), [3.6, 0, 0], [0, 0, 5.4], [0.42, 0.39, 0.30]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(coul, 3));
+  return g;
+}
+
+/** Centre des sommets d'une géométrie de chaque côté (x < 0, x > 0), décalé de `avance` en z. */
+export function centres(g: THREE.BufferGeometry | null, avance: number): THREE.Vector3[] {
+  if (!g) return [];
+  const p = g.getAttribute("position"), s = [new THREE.Vector3(), new THREE.Vector3()], n = [0, 0];
+  for (let i = 0; i < p.count; i++) { const k = p.getX(i) < 0 ? 0 : 1; s[k].x += p.getX(i); s[k].y += p.getY(i); s[k].z += p.getZ(i); n[k]++; }
+  return s.filter((_, k) => n[k] > 0).map((v, k) => v.divideScalar(n[n[0] > 0 ? k : 1]).add(new THREE.Vector3(0, 0, avance)));
+}

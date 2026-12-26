@@ -215,7 +215,7 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
   },
 };
 
-export interface FicheSonore { architecture: string; categorie: string; rupteur: number }
+export interface FicheSonore { architecture: string; categorie: string; rupteur: number; couple?: readonly (readonly [number, number])[] }
 
 /** Cylindrée unitaire de référence de chaque voix, cm³. */
 const UNITAIRE: Partial<Record<TypeSonMoteur, number>> = { mono: 400, twin: 400, vtwin: 700, ltwin: 470, boxer2: 620, triple: 320, i4: 420, cp4: 250, v4: 275, boxer: 550, l6: 500, flat6: 650, v6: 560, l5: 500, v8: 650, v8plat: 560, v10: 520, v12: 540, w16: 500, diesel: 480 };
@@ -228,13 +228,24 @@ function decliner(p: ProfilMoteur, id: string, typeSon: TypeSonMoteur, genre: "m
   let h = 7;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 9973;
   const ecart = ((h % 101) / 100 - 0.5) * 0.15, ecart2 = (((h * 7) % 97) / 96 - 0.5) * 0.18, ecart3 = (((h * 13) % 89) / 88 - 0.5) * 0.2;
-  const nombre = /(\d+) ?(ch|kw)/i.exec(f.architecture), puissance = nombre ? Number(nombre[1]) * (nombre[2].toLowerCase() === "kw" ? 1.36 : 1) : 150;
+  let puissance = 150;
+  if (f.couple?.length) {
+    puissance = f.couple.reduce((m, [rpm, nm]) => Math.max(m, (nm * rpm) / 7023.5), 0) || 150;
+  } else {
+    const nombre = /(\d+) ?(ch|kw)/i.exec(f.architecture);
+    if (nombre) puissance = Number(nombre[1]) * (nombre[2].toLowerCase() === "kw" ? 1.36 : 1);
+  }
   if (p.electrique) return { ...p, elecFreq: Math.round((p.elecFreq ?? 180) * (150 / puissance) ** 0.14 * (1 + ecart * 0.4)), gain: p.gain * 0.92 };
   const voix = voixDe(f.architecture, genre), ref = UNITAIRE[typeSon] ?? 450;
   const unitaire = voix.cylindree ? voix.cylindree / Math.max(1, voix.cylindres) : ref, grave = Math.max(0.68, Math.min(1.5, (ref / unitaire) ** 0.36)) * (1 + ecart);
   const c = f.categorie.toLowerCase();
-  const libre = /sport|piste|supercar|hypercar|rallye|muscle|roadster|compétition/.test(c) ? 1 : /gt|coupé|cabriolet|compacte|classique|custom|trail|tout-terrain/.test(c) ? 0.55 : 0.12;
-  const etouffe = voix.suralimente ? 0.82 : 1, franc = 0.78 + 0.34 * libre;
+  let libre = /sport|piste|supercar|hypercar|rallye|muscle|roadster|supermotard|café|scrambler|compétition/.test(c) ? 1
+    : /gt|coupé|cabriolet|compacte|classique|custom|trail|tout-terrain/.test(c) ? 0.55 : 0.12;
+  // Les modèles très puissants (RS break, SUV V8, pick-up compresseur, berline V6) gardent un échappement expressif.
+  const bonusPuissance = genre === "voiture" ? Math.min(1, Math.max(0, (puissance - 220) / 380)) : Math.min(1, Math.max(0, (puissance - 65) / 85));
+  libre = Math.max(libre, bonusPuissance);
+  // Seul le turbo étouffe l'échappement ; un compresseur mécanique reste ouvert et sonore.
+  const etouffe = voix.suralimente ? 0.85 : 1, franc = 0.78 + 0.34 * libre;
   return {
     ...p,
     freqDebut: p.freqDebut * grave, freqPot: p.freqPot * grave, decay: p.decay * grave ** 0.8 * (1 + ecart2),

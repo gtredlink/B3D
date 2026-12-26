@@ -4,7 +4,7 @@
  * - Une voix par architecture (mono, twins, 3, 4, 5, 6, 8, 10, 12 et 16 cylindres, diesel, électrique), déclinée pour chaque modèle
  * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
  */
-import { synthetiserImpact, type ForceImpact } from "./audio/impact.ts";
+import { synthetiserImpact, type ForceImpact, type StyleImpact } from "./audio/impact.ts";
 import { CODE_WORKLET, profilPourVehicule, type FicheSonore, type ProfilMoteur } from "./audio/moteurDsp.ts";
 import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
@@ -27,6 +27,8 @@ export class Son {
   private turboOsc!: OscillatorNode;
   private turboGain!: GainNode;
   private dernierTurbo = 0;
+  private compOsc!: OscillatorNode;
+  private compGain!: GainNode;
 
   private vent!: GainNode;
   private ventF!: BiquadFilterNode;
@@ -41,7 +43,7 @@ export class Son {
   private pompeGain!: GainNode;
   private bruitBuf!: AudioBuffer;
   private forceChoc = 0;
-  private impacts: (AudioBuffer[] | undefined)[] = [];
+  private impacts = new Map<string, AudioBuffer[]>();
 
   private vehiculeActif = "";
   private profilActif: ProfilMoteur | null = null;
@@ -104,7 +106,7 @@ export class Son {
       this.creerFallback(c);
     }
 
-    // Sifflement de turbo
+    // Sifflement de turbo + sifflement mécanique de compresseur
     this.turboOsc = c.createOscillator();
     this.turboOsc.type = "sine";
     this.turboOsc.frequency.value = 2100;
@@ -112,6 +114,18 @@ export class Son {
     this.turboGain.gain.value = 0;
     this.turboOsc.connect(this.turboGain).connect(this.sortie);
     this.turboOsc.start();
+
+    this.compOsc = c.createOscillator();
+    this.compOsc.type = "triangle";
+    this.compOsc.frequency.value = 1200;
+    const compF = c.createBiquadFilter();
+    compF.type = "bandpass";
+    compF.frequency.value = 2200;
+    compF.Q.value = 1.4;
+    this.compGain = c.createGain();
+    this.compGain.gain.value = 0;
+    this.compOsc.connect(compF).connect(this.compGain).connect(this.sortie);
+    this.compOsc.start();
 
     // Buffer de bruit réutilisé (vent, pneus, gravier, roulement, dump valve, chocs)
     const b = (this.bruitBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate));
@@ -206,23 +220,37 @@ export class Son {
     o.start(t); o.stop(fin + 0.02); s.start(t, Math.random()); s.stop(fin + 0.02);
   }
 
-  choc(intensite: number) {
+  choc(intensite: number, style: StyleImpact = "choc") {
     if (!this.ctx || this.muet || intensite < 0.5) return;
     const now = performance.now();
     // Un choc qui frotte ou rebondit ne relance pas le bruit en rafale, sauf s'il est nettement plus fort.
-    if (now - this.dernierChoc < (intensite > this.forceChoc * 1.4 ? 90 : this.forceChoc > 3.2 ? 550 : 260)) return;
+    if (now - this.dernierChoc < (intensite > this.forceChoc * 1.4 ? 90 : this.forceChoc > 3.2 ? 520 : 250)) return;
     this.dernierChoc = now; this.forceChoc = intensite;
     const c = this.ctx, force: ForceImpact = intensite > 9 ? 2 : intensite > 3.2 ? 1 : 0;
-    const variantes = (this.impacts[force] ??= [1, 2, 3].map((k) => {
-      const x = synthetiserImpact(c.sampleRate, force, k + force * 10), b = c.createBuffer(1, x.length, c.sampleRate);
-      b.copyToChannel(x, 0); return b;
-    }));
+    const cle = `${style}:${force}`;
+    let variantes = this.impacts.get(cle);
+    if (!variantes) {
+      variantes = [1, 2, 3].map((k) => {
+        // Stéréo subtile : même coup grave centré, froissement/débris légèrement décorrélés (sommation mono propre).
+        const baseG = k + force * 10 + (style === "sol" ? 100 : style === "poteau" ? 200 : 0);
+        const l = synthetiserImpact(c.sampleRate, force, baseG, style);
+        const r = synthetiserImpact(c.sampleRate, force, baseG + 37, style);
+        const b = c.createBuffer(2, l.length, c.sampleRate);
+        const gl = b.getChannelData(0), gr = b.getChannelData(1);
+        for (let i = 0; i < l.length; i++) {
+          const mid = (l[i] + r[i]) * 0.5, side = (l[i] - r[i]) * 0.22;
+          gl[i] = mid + side; gr[i] = mid - side;
+        }
+        return b;
+      });
+      this.impacts.set(cle, variantes);
+    }
     const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
     s.buffer = variantes[Math.floor(Math.random() * variantes.length)];
-    // Plus c'est violent, plus c'est grave et plus c'est riche.
-    s.playbackRate.value = (1.08 - borne(intensite / 40, 0, 0.2)) * (0.94 + Math.random() * 0.12);
-    f.type = "lowpass"; f.frequency.value = 1400 + borne(intensite / 14, 0, 1) * 4000;
-    g.gain.value = borne(0.35 + intensite / 9, 0.35, 1.7);
+    // Plus c'est violent, plus c'est grave et riche.
+    s.playbackRate.value = (1.06 - borne(intensite / 40, 0, 0.2)) * (0.94 + Math.random() * 0.12);
+    f.type = "lowpass"; f.frequency.value = 2200 + borne(intensite / 14, 0, 1) * 2600;
+    g.gain.value = borne(0.38 + intensite / 9, 0.38, 1.75);
     s.connect(f).connect(g).connect(this.sortie); s.start();
   }
 
@@ -305,9 +333,12 @@ export class Son {
     v(this.filtreLP.frequency, borne(cutoff, 280, 6500), 0.04);
     v(this.moteurGain.gain, m.panneSeche ? 0 : 0.72, 0.05);
 
-    // Sifflement de turbine turbo
+    // Sifflement de turbine turbo + compresseur mécanique proportionnel au régime
     v(this.turboOsc.frequency, 1500 + m.pressionTurbo * 1900, 0.12);
     v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * 0.006 : 0, 0.12);
+    const aCompresseur = /compresseur/i.test(m.fiche.architecture);
+    v(this.compOsc.frequency, 900 + fracRpm * 3400, 0.04);
+    v(this.compGain.gain, aCompresseur && !pause && !this.muet && !m.panneSeche ? charge * fracRpm * 0.011 : 0, 0.05);
 
     // Vent, roulement bitume, gravier/herbe et crissement double-bande
     v(this.vent.gain, borne((m.vitesse / 62) ** 2, 0, 1) * 0.11, 0.1);
