@@ -1,13 +1,13 @@
 /**
  * Bruits d'accident calculés une fois : coup sourd de la structure, tôle qui se plie (froissement râpeux et plis qui se chevauchent),
- * verre (nappe voilée) et débris qui raclent. Ni son pur (« clochettes ») ni grain aigu isolé (« clics ») : l'énergie audible sur un téléphone est entre 250 et 1500 Hz.
+ * et débris qui raclent. Ni son pur (« clochettes ») ni grain aigu isolé (« clics ») : l'énergie audible sur un téléphone est entre 250 et 1500 Hz.
  */
 export type ForceImpact = 0 | 1 | 2;
 /** Léger (bordure, touchette), moyen, violent. */
 const REGLAGES = [
   { duree: 0.35, craquements: 5, etale: 0.05, verre: 0, racle: 0, grave: 0.9 },
-  { duree: 0.9, craquements: 40, etale: 0.13, verre: 0.35, racle: 0.10, grave: 1 },
-  { duree: 1.6, craquements: 90, etale: 0.24, verre: 0.6, racle: 0.2, grave: 1.15 },
+  { duree: 0.9, craquements: 40, etale: 0.13, verre: 0, racle: 0.10, grave: 1 },
+  { duree: 1.6, craquements: 90, etale: 0.24, verre: 0, racle: 0.2, grave: 1.15 },
 ] as const;
 
 export function synthetiserImpact(sr: number, force: ForceImpact, graine: number): Float32Array<ArrayBuffer> {
@@ -57,7 +57,7 @@ export function synthetiserImpact(sr: number, force: ForceImpact, graine: number
     const t = -Math.log(1 - alea() * 0.985) * r.etale;
     grain(t, 170 * 7 ** alea(), 0.7 + alea() * 0.9, 0.014 + alea() * 0.03, (0.4 + alea() ** 3 * 1.3) * Math.exp(-t / (r.etale * 2.4)));
   }
-  // 3. Verre et garnitures : une nappe voilée, pas des grains séparés, qui s'entendraient comme des clics.
+  // 3. Verre (coupé : jugé bizarre à l'écoute, remonter `verre` pour le remettre) : une nappe voilée, pas des grains séparés, qui s'entendraient comme des clics.
   if (r.verre > 0) souffle(0.02, 2300, 0.7, 0.02, 0.09 + 0.05 * force, r.verre, 0.7);
   // 4. Débris et bas de caisse qui raclent.
   if (r.racle > 0) souffle(0.1, 640, 0.8, 0.06, r.duree * 0.22, r.racle * 4, 0.9);
