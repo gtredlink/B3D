@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MemoireMondes, type StockageSimple } from "../src/carte/memoire.ts";
-import { construireCarteMonde, genererMonde, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, MONDES_PRETS, penteMaxRoute } from "../src/carte/mondeProcedural.ts";
+import { construireCarteMonde, genererMonde, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, MONDES_PRETS, penteMaxRoute } from "../src/carte/mondeProcedural.ts";
 import type { Carte } from "../src/carte/types.ts";
 import type { Obstacle } from "../src/chocs.ts";
 import { obstaclesGarage } from "../src/garage.ts";
@@ -361,6 +361,39 @@ test("décor solide : chaque plante affichée a son obstacle au même endroit, a
   for (const attendu of ["une borne", "un lampadaire", "le rail de sécurité", "un arbre", "un immeuble", "un pilier de la galerie"]) assert.ok(noms.has(attendu), `aucun obstacle « ${attendu} »`);
   assert.ok(d.batiments.some((b) => b.style === "refuge"), "le refuge du col existe");
   assert.ok(d.garages.every((g) => g.nom.startsWith("Garage AD")), "garages AD");
+});
+
+test("marquages et panneaux : modulations françaises, rien dans les carrefours, chaque panneau a son obstacle hors chaussée", () => {
+  const { d, carte } = mondesPrets()[0];
+  for (const r of d.routes) {
+    const bandes = marquagesDeRoute(r, d.noeuds), demi = r.largeur / 2, total = r.points[r.points.length - 1].s;
+    const rA = d.noeuds[r.noeudDepart ?? 0].rayon ?? 0, rB = d.noeuds[r.noeudArrivee ?? 0].rayon ?? 0;
+    if (r.surface !== "bitume") { assert.equal(bandes.length, 0, `${r.id} : pas de peinture sur ${r.surface}`); continue; }
+    assert.ok(bandes.length > 0, `${r.id} : aucun marquage`);
+    for (const m of bandes) {
+      assert.ok(m.s0 >= rA + 1 && m.s1 <= total - rB - 1 && m.s1 > m.s0, `${r.id} : peinture dans un carrefour (s=${m.s0.toFixed(0)})`);
+      assert.ok(Math.abs(m.lat) + m.larg / 2 <= demi && m.larg >= 0.09 && m.larg <= 0.25, `${r.id} : bande hors chaussée ou de largeur anormale`);
+    }
+  }
+  // Route à deux voies : axe T1 (3 m tous les 13 m) en ligne droite, rives T2 (3 m tous les 6,5 m), ligne continue à l'approche
+  const r = d.routes.find((q) => q.id === "vallee-nord")!, bandes = marquagesDeRoute(r, d.noeuds);
+  const axe = bandes.filter((m) => m.lat === 0).sort((a, b) => a.s0 - b.s0), rive = bandes.filter((m) => m.lat > 0).sort((a, b) => a.s0 - b.s0);
+  assert.ok(axe[0].s1 - axe[0].s0 > 30, "ligne continue avant le carrefour");
+  let t1 = 0;
+  for (let i = 1; i < axe.length; i++) if (Math.abs(axe[i].s0 - axe[i - 1].s0 - 13) < 1e-6 && Math.abs(axe[i].s1 - axe[i].s0 - 3) < 1e-6) t1++;
+  assert.ok(t1 > 20, `tirets T1 trouvés : ${t1}`);
+  assert.ok(Math.abs(rive[1].s0 - rive[0].s0 - 6.5) < 1e-6 && Math.abs(rive[0].s1 - rive[0].s0 - 3) < 1e-6, "rive T2");
+  // 2×2 voies : T4 de 39 m tous les 52 m
+  const a1 = marquagesDeRoute(d.routes.find((q) => q.id === "a1-droite")!, d.noeuds).filter((m) => Math.abs(m.s1 - m.s0 - 39) < 1e-6);
+  assert.ok(a1.length > 50, "tirets T4 sur l'A1");
+
+  const pan = carte.decor!.panneaux;
+  assert.ok(pan.filter((p) => p.type === "B14").length > 40 && pan.some((p) => p.type === "AB25") && pan.some((p) => p.type === "AB3a"), `panneaux : ${pan.length}`);
+  for (const p of pan) {
+    assert.ok(carte.bordRoute!(p.x, p.z) > 0.8, `panneau ${p.type} sur un revêtement`);
+    assert.ok(carte.autour(p.x, p.z).some((o) => o.nom === "un panneau" && o.forme === undefined && Math.hypot(o.x - p.x, o.z - p.z) < 0.01), "panneau sans obstacle");
+    if (p.type === "B14") assert.ok([50, 70, 80, 90, 110, 130].includes(p.valeur!), "valeur de limitation");
+  }
 });
 
 test("recaler : toujours une vraie route, dans le sens de circulation, même loin de tout tracé", () => {

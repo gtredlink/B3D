@@ -1493,7 +1493,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const pl = plateauEn(x, z);
     return pl !== null && pl.dist < (pl.nd.rayon ?? 0) + marge;
   };
-  const decor: DecorRoutier = { bornes: [], lampadaires: [], piliers: [], piles: [], rails: [] };
+  const decor: DecorRoutier = { bornes: [], lampadaires: [], piliers: [], piles: [], panneaux: [], rails: [] };
   for (const r of donnees.routes) {
     const demi = r.largeur / 2, n = r.points.length, total = r.points[n - 1].s;
     const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
@@ -1527,6 +1527,28 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
         }
       }
     }
+    // Panneaux : limitation après chaque carrefour, annonce de giratoire puis cédez-le-passage à l'approche
+    if (r.niveau === 0 && !estVille && r.surface === "bitume" && !r.id.startsWith("circuit-") && total > 320) {
+      const valeur = [130, 110, 90, 80, 70, 50].find((v) => v <= r.vitesseMax) ?? 50;
+      const poser = (sDepuisNoeud: number, versFin: boolean, type: "B14" | "AB25" | "AB3a") => {
+        // versFin : usagers roulant dans le sens des s croissants (panneau à leur droite, côté d > 0)
+        const s = versFin ? sDepuisNoeud : total - sDepuisNoeud;
+        const p = r.points[borne(Math.round(s / (total / (n - 1))), 0, n - 1)];
+        const c = versFin ? 1 : -1;
+        const sur = c > 0 ? r.surLargeurD : r.surLargeurG;
+        const i = r.points.indexOf(p);
+        if (sur && sur[i] > 0) return;
+        const lat = (demi + largAcc + 1.2) * c;
+        const x = p.x - p.tz * lat, z = p.z + p.tx * lat;
+        if (dansPlateau(x, z, 1) || bordRoute(x, z) < 0.9) return;
+        decor.panneaux.push({ x, y: hauteurSol(x, z), z, cap: Math.atan2(p.tx, -p.tz) + (versFin ? 0 : Math.PI), type, valeur: type === "B14" ? valeur : undefined });
+      };
+      const ndA = donnees.noeuds[r.noeudDepart ?? -1], ndB = donnees.noeuds[r.noeudArrivee ?? -1];
+      poser(rA + 75, true, "B14");
+      poser(total - rB - 75, false, "B14");
+      if (ndB?.giratoire) { poser(total - rB - 55, true, "AB25"); poser(total - rB - 3, true, "AB3a"); }
+      if (ndA?.giratoire) { poser(total - rA - 55, false, "AB25"); poser(total - rA - 3, false, "AB3a"); }
+    }
     const barre = (x: number, z: number) => dansPlateau(x, z, 6) || bordRoute(x, z) < 1.2;
     for (const seg of railsDeRoute(r)) {
       if (barre(seg.x1, seg.z1) || barre(seg.x2, seg.z2) || barre((seg.x1 + seg.x2) / 2, (seg.z1 + seg.z2) / 2)) continue;
@@ -1554,6 +1576,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   }
   for (const b of decor.bornes) obstacles.push({ x: b.x, z: b.z, r: 0.09, nom: "une borne" });
   for (const l of decor.lampadaires) obstacles.push({ x: l.x, z: l.z, r: 0.14, nom: "un lampadaire" });
+  for (const p of decor.panneaux) obstacles.push({ x: p.x, z: p.z, r: 0.07, nom: "un panneau" });
   for (const p of decor.piliers) obstacles.push({ x: p.x, z: p.z, r: 0.75, nom: "un pilier de la galerie" });
   for (const p of decor.piles) obstacles.push({ x: p.x, z: p.z, r: 1.4, nom: "une pile du viaduc", yMax: p.yHaut });
   for (const s of decor.rails) {
@@ -1770,6 +1793,74 @@ export function railsDeRoute(r: TronconRoute): { x1: number; z1: number; x2: num
       x2: q.x - q.tz * dRail * cote, z2: q.z + q.tx * dRail * cote,
       y1: p.y, y2: q.y, i, cote,
     });
+  }
+  return out;
+}
+
+/** Bande de peinture au sol : de s0 à s1 le long du tracé, centrée à `lat` mètres à droite de l'axe, large de `larg`. */
+export interface MarquageRoute { s0: number; s1: number; lat: number; larg: number }
+
+/**
+ * Marquage horizontal d'un tronçon selon les modulations françaises : axe T1 (3 m / 10 m), ligne d'avertissement T3
+ * (3 m / 1,33 m) puis ligne continue avant un carrefour et en virage serré, rives T2 (3 m / 3,5 m), T4 (39 m / 13 m)
+ * le long de la voie de droite des 2×2 voies, T'1 (1,5 m / 5 m) en ville. Largeur unitaire u : 7,5 cm sur 2×2 voies,
+ * 6 cm sur les grands axes, 5 cm ailleurs ; axe = 2u, rive = 3u. Rien dans les plateaux de carrefour.
+ */
+export function marquagesDeRoute(r: TronconRoute, noeuds: readonly NoeudMonde[]): MarquageRoute[] {
+  const out: MarquageRoute[] = [];
+  if (r.surface !== "bitume") return out;
+  const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1), demi = r.largeur / 2;
+  const sMin = (noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 1.5, sMax = total - (noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) - 1.5;
+  if (sMax - sMin < 12) return out;
+  const tirets = (trait: number, vide: number, lat: number, larg: number, de = sMin, a = sMax) => {
+    for (let s = de; s + trait <= a; s += trait + vide) out.push({ s0: s, s1: s + trait, lat, larg });
+  };
+  const ligne = (lat: number, larg: number, de = sMin, a = sMax) => { if (a - de > 0.5) out.push({ s0: de, s1: a, lat, larg }); };
+
+  if (r.id.startsWith("circuit-")) {
+    ligne(demi - 0.2, 0.15);
+    ligne(-(demi - 0.2), 0.15);
+    return out;
+  }
+  if (r.voies >= 4) {
+    const u = 0.075;
+    ligne(0.25, 2 * u);
+    ligne(-0.25, 2 * u);
+    tirets(3, 10, demi / 2, 2 * u);
+    tirets(3, 10, -demi / 2, 2 * u);
+    tirets(39, 13, demi - 0.45, 3 * u);
+    tirets(39, 13, -(demi - 0.45), 3 * u);
+    return out;
+  }
+  const ville = r.id.startsWith("ville-");
+  const u = ville ? 0.05 : r.importance <= 2 ? 0.06 : 0.05;
+  const virage = (s: number) => {
+    const i = borne(Math.round(s / pasR), 0, n - 1);
+    return Math.abs(r.points[i].courbure) > 0.012 || Math.abs(r.points[Math.max(0, i - 2)].courbure) > 0.012 || Math.abs(r.points[Math.min(n - 1, i + 2)].courbure) > 0.012;
+  };
+  const avant = ville ? 14 : 40; // ligne continue à l'approche d'un carrefour
+  const mode = (s: number): 0 | 1 | 2 => {
+    if (s < sMin + avant || s > sMax - avant || (!ville && virage(s))) return 2;
+    if (!ville && (s < sMin + avant + 39 || s > sMax - avant - 39 || virage(s + 30) || virage(s - 30))) return 1;
+    return 0;
+  };
+  let s = sMin;
+  while (s < sMax - 1) {
+    const m = mode(s);
+    if (m === 2) {
+      let fin = s;
+      while (fin < sMax && mode(fin) === 2) fin += 2.75;
+      ligne(0, 2 * u, s, Math.min(fin, sMax));
+      s = fin;
+    } else {
+      const trait = ville ? 1.5 : 3, vide = m === 1 ? 1.33 : ville ? 5 : 10;
+      out.push({ s0: s, s1: Math.min(s + trait, sMax), lat: 0, larg: 2 * u });
+      s += trait + vide;
+    }
+  }
+  if (!ville) {
+    tirets(3, 3.5, demi - 0.2, 3 * u);
+    tirets(3, 3.5, -(demi - 0.2), 3 * u);
   }
   return out;
 }

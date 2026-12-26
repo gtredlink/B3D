@@ -121,6 +121,8 @@ export interface DecorRoutier {
   piliers: { x: number; y: number; z: number; cap: number }[];
   /** Piles du viaduc, du fond (yBas) au dessous du tablier (yHaut). */
   piles: { x: number; z: number; yBas: number; yHaut: number; cap: number }[];
+  /** Panneaux de police : B14 (limitation, valeur en km/h), AB25 (giratoire), AB3a (cédez le passage). `cap` = sens de marche des usagers qui le lisent. */
+  panneaux: { x: number; y: number; z: number; cap: number; type: "B14" | "AB25" | "AB3a"; valeur?: number }[];
   rails: { x1: number; z1: number; y1: number; x2: number; z2: number; y2: number; chevron: boolean; tx: number; tz: number; cote: number }[];
 }
 

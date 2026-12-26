@@ -6,7 +6,7 @@ import { construireGarage } from "../modeleGarage.ts";
 import { construireRelais } from "../modeleRelais.ts";
 import { construireStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
-import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, empriseVille, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, railsDeRoute, type ZoneRect } from "./mondeProcedural.ts";
+import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, empriseVille, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
 import type { BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 
 const TAILLE_CHUNK = 240;
@@ -50,11 +50,6 @@ function textureRoute(surface: SurfaceRoute): THREE.CanvasTexture {
       ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
       ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
     }
-    ctx.fillStyle = "rgba(244,242,235,0.90)";
-    ctx.fillRect(8, 0, 6, 256);
-    ctx.fillRect(242, 0, 6, 256);
-    ctx.fillRect(125, 22, 6, 92);
-    ctx.fillRect(125, 150, 6, 92);
   } else if (surface === "paves") {
     // Dalles de pierre calcaire claire et propre (centre-ville Port-Azur)
     ctx.fillStyle = "#aba598";
@@ -70,10 +65,6 @@ function textureRoute(surface: SurfaceRoute): THREE.CanvasTexture {
     // Joints subtils
     ctx.fillStyle = "rgba(110,104,95,0.22)";
     for (let y = 0; y < 256; y += 32) ctx.fillRect(0, y, 256, 1);
-    // Bandes de guidage latérales claires
-    ctx.fillStyle = "rgba(246,244,238,0.65)";
-    ctx.fillRect(10, 0, 5, 256);
-    ctx.fillRect(241, 0, 5, 256);
   } else if (surface === "gravier") {
     ctx.fillStyle = "#b2a186";
     ctx.fillRect(0, 0, 256, 256);
@@ -120,18 +111,6 @@ function textureAutoroute(): THREE.CanvasTexture {
     ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
     ctx.fillRect(Math.random() * 512, Math.random() * 256, 2, 2);
   }
-  ctx.fillStyle = "rgba(244,242,235,0.92)";
-  ctx.fillRect(18, 0, 8, 256);
-  ctx.fillRect(486, 0, 8, 256);
-  for (const x of [136, 372]) {
-    ctx.fillRect(x, 18, 6, 86);
-    ctx.fillRect(x, 148, 6, 86);
-  }
-  ctx.fillStyle = "#525864";
-  ctx.fillRect(244, 0, 24, 256);
-  ctx.fillStyle = "#f2c94c";
-  ctx.fillRect(240, 0, 5, 256);
-  ctx.fillRect(267, 0, 5, 256);
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -359,6 +338,42 @@ class Facades {
   }
 }
 
+/** Atlas 4 × 4 des panneaux de police français : B14 (50 à 130), AB25, AB3a et leurs dos gris. */
+const PANNEAUX_B14 = [50, 70, 80, 90, 110, 130];
+function texturePanneaux(): THREE.CanvasTexture {
+  const T = 128, c = document.createElement("canvas");
+  c.width = c.height = T * 4;
+  const ctx = c.getContext("2d")!;
+  ctx.clearRect(0, 0, T * 4, T * 4);
+  const rond = (col: number, lig: number, bord: string, fond: string, texte?: string) => {
+    const x = col * T + T / 2, y = lig * T + T / 2;
+    ctx.fillStyle = bord; ctx.beginPath(); ctx.arc(x, y, T * 0.48, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = fond; ctx.beginPath(); ctx.arc(x, y, T * 0.37, 0, Math.PI * 2); ctx.fill();
+    if (texte) { ctx.fillStyle = "#15171c"; ctx.font = `800 ${texte.length > 2 ? 46 : 56}px system-ui, -apple-system, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(texte, x, y + 3); }
+  };
+  const triangle = (col: number, lig: number, bord: string, fond: string, pointeEnBas: boolean) => {
+    const x = col * T + T / 2, y0 = lig * T, s = pointeEnBas ? -1 : 1, yc = y0 + T / 2;
+    const tri = (k: number) => { ctx.beginPath(); ctx.moveTo(x, yc - s * T * 0.46 * k); ctx.lineTo(x + T * 0.48 * k, yc + s * T * 0.40 * k); ctx.lineTo(x - T * 0.48 * k, yc + s * T * 0.40 * k); ctx.closePath(); ctx.fill(); };
+    ctx.fillStyle = bord; tri(1);
+    ctx.fillStyle = fond; ctx.save(); ctx.translate(0, s * T * 0.035); tri(0.72); ctx.restore();
+  };
+  PANNEAUX_B14.forEach((v, i) => rond(i % 4, Math.floor(i / 4), "#c9231e", "#f6f4ee", String(v)));
+  triangle(2, 1, "#c9231e", "#f6f4ee", false);
+  // AB25 : trois flèches tournant en sens antihoraire
+  ctx.strokeStyle = "#15171c"; ctx.lineWidth = 7;
+  for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.4; ctx.beginPath(); ctx.arc(2 * T + T / 2, T + T * 0.60, T * 0.14, a, a + 1.4); ctx.stroke(); }
+  triangle(3, 1, "#c9231e", "#f6f4ee", true);
+  rond(0, 2, "#8d939b", "#8d939b");
+  triangle(1, 2, "#8d939b", "#8d939b", false);
+  triangle(2, 2, "#8d939b", "#8d939b", true);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = 4;
+  return t;
+}
+
 function creerEauShader(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -523,6 +538,8 @@ export class DecorProcedural {
   private matAirePaves: THREE.MeshStandardMaterial;
   private matDecor: THREE.MeshStandardMaterial;
   private matFacade: THREE.MeshStandardMaterial;
+  private matMarquage: THREE.MeshStandardMaterial;
+  private matPanneaux: THREE.MeshStandardMaterial;
   private matRdc: THREE.MeshStandardMaterial;
   private matTetes: THREE.MeshBasicMaterial;
   private geoArbreVille: THREE.BufferGeometry;
@@ -609,7 +626,11 @@ export class DecorProcedural {
     this.matFacade = new THREE.MeshStandardMaterial({ map: texF.jour, emissiveMap: texF.nuit, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.82, metalness: 0.02 });
     this.matRdc = new THREE.MeshStandardMaterial({ map: texR.jour, emissiveMap: texR.nuit, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.7, metalness: 0.05 });
     this.matTetes = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
-    this.materiauxDispose.push(this.matFacade, this.matRdc, this.matTetes);
+    this.matMarquage = toon({ color: 0xf2f1ea, roughness: 0.62, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const texP = texturePanneaux();
+    this.textures.push(texP);
+    this.matPanneaux = new THREE.MeshStandardMaterial({ map: texP, alphaTest: 0.5, roughness: 0.55, metalness: 0.1 });
+    this.materiauxDispose.push(this.matFacade, this.matRdc, this.matTetes, this.matMarquage, this.matPanneaux);
     this.materiauxDispose.push(this.matAutoroute, this.matAccotement, this.matVibreur, this.matEsplanade, this.matAire, this.matAirePaves, this.matDecor);
 
     // Géométries partagées pour la végétation par chunk
@@ -1050,6 +1071,28 @@ export class DecorProcedural {
 
     for (const r of this.donnees.routes) ajouterRuban(r);
 
+    // ===== Marquage horizontal : bandes de peinture en géométrie, fusionnées par bloc =====
+    for (const r of this.donnees.routes) {
+      const bandes = marquagesDeRoute(r, noeuds);
+      if (bandes.length === 0) continue;
+      const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1);
+      const lift = (r.niveau > 0 ? 0.04 : 0.018 + (5 - r.importance) * 0.003) + 0.012;
+      const en = (s: number, lat: number): [number, number, number] => {
+        const f = borne(s / pasR, 0, n - 1.0001), i = Math.floor(f), t = f - i, a = r.points[i], b = r.points[i + 1];
+        const tx = melange(a.tx, b.tx, t), tz = melange(a.tz, b.tz, t);
+        return [melange(a.x, b.x, t) - tz * lat, melange(a.y, b.y, t) + melange(a.devers, b.devers, t) * lat + lift, melange(a.z, b.z, t) + tx * lat];
+      };
+      for (const m of bandes) {
+        const courbe = Math.abs(r.points[borne(Math.round(m.s0 / pasR), 0, n - 1)].courbure) > 0.006;
+        const nb = Math.max(1, Math.ceil((m.s1 - m.s0) / (courbe ? 5.5 : 16.5)));
+        for (let k = 0; k < nb; k++) {
+          const sa = melange(m.s0, m.s1, k / nb), sb = melange(m.s0, m.s1, (k + 1) / nb);
+          const aG = en(sa, m.lat - m.larg / 2), aD = en(sa, m.lat + m.larg / 2), bG = en(sb, m.lat - m.larg / 2), bD = en(sb, m.lat + m.larg / 2);
+          ajoutBloc("marquage", aG[0], aG[2], quadRuban(...aG, ...aD, ...bG, ...bD, 0, 1));
+        }
+      }
+    }
+
     // ===== Mobilier solide : listes de la carte, donc exactement les obstacles de la physique =====
     const decor = this.carte.decor;
     if (decor) {
@@ -1076,6 +1119,24 @@ export class DecorProcedural {
         im.instanceMatrix.needsUpdate = true;
         im.computeBoundingSphere();
         this.groupe.add(im);
+      }
+      if (decor.panneaux.length > 0) {
+        // Faces des panneaux : un seul maillage, atlas partagé ; mâts dans le mobilier
+        const f = new Facades();
+        const tuile = (col: number, lig: number): [number, number, number, number] => [col / 4, (col + 1) / 4, 1 - (lig + 1) / 4, 1 - lig / 4];
+        for (const p of decor.panneaux) {
+          const sx = Math.sin(p.cap), sz = -Math.cos(p.cap); // sens de marche des usagers
+          const yc = p.y + (p.type === "AB3a" ? 1.75 : 2.05), demiP = p.type === "B14" ? 0.5 : 0.58;
+          mobilier.boite([0.08, yc + 0.4 - p.y, 0.08], [p.x, (p.y + yc + 0.4) / 2, p.z], 0x8d939b);
+          const i14 = PANNEAUX_B14.indexOf(p.valeur ?? 50);
+          const [u0, u1, v0, v1] = p.type === "B14" ? tuile(i14 % 4, Math.floor(i14 / 4)) : p.type === "AB25" ? tuile(2, 1) : tuile(3, 1);
+          const [d0, d1, e0, e1] = p.type === "B14" ? tuile(0, 2) : p.type === "AB25" ? tuile(1, 2) : tuile(2, 2);
+          f.mur(p.x - sx * 0.06, p.z - sz * 0.06, -sx, -sz, demiP, yc - demiP, yc + demiP, u0, u1, v0, v1, 0xffffff);
+          f.mur(p.x + sx * 0.06, p.z + sz * 0.06, sx, sz, demiP, yc - demiP, yc + demiP, d0, d1, e0, e1, 0xffffff);
+        }
+        const mp = new THREE.Mesh(f.geometrie(), this.matPanneaux);
+        mp.castShadow = true;
+        this.groupe.add(mp);
       }
       for (const p of decor.piliers) ouvrages.boite([1.2, 7.0, 1.4], [p.x, p.y + 3.0, p.z], 0x8a8f96, [0, -p.cap, 0]);
       for (const p of decor.piles) ouvrages.boite([2.0, p.yHaut - p.yBas, 2.4], [p.x, (p.yHaut + p.yBas) / 2, p.z], 0x9aa2aa, [0, -p.cap, 0]);
@@ -1159,6 +1220,7 @@ export class DecorProcedural {
       else if (matCle === "vibreur") mat = this.matVibreur;
       else if (matCle === "talus") mat = this.matTalus;
       else if (matCle === "aire") mat = this.matAire;
+      else if (matCle === "marquage") mat = this.matMarquage;
       else if (matCle === "carrefourPaves") mat = this.matAirePaves;
       else mat = this.matRoutes[matCle as SurfaceRoute];
       const m = new THREE.Mesh(merged, mat);
