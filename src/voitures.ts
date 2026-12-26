@@ -1,7 +1,7 @@
 import type { FichePneu } from "./physique/pneu.ts";
 import type { SpecTurbo, TypeSonMoteur } from "./physique/vehicule.ts";
 
-export type StyleCarrosserie = "citadine" | "compacte" | "coupe" | "berline" | "muscle" | "rallye" | "supercar" | "4x4";
+export type StyleCarrosserie = "citadine" | "compacte" | "coupe" | "berline" | "muscle" | "rallye" | "supercar" | "gt3rs" | "4x4";
 
 export interface VisuelVoiture {
   carrosserie: StyleCarrosserie;
@@ -36,7 +36,7 @@ export interface FicheVoiture {
   barreAvant: number; barreArriere: number;     // antiroulis, N/m
   scx: number;
   couple: readonly (readonly [number, number])[];
-  ralenti: number; rupteur: number; inertieMoteur: number;
+  ralenti: number; zoneRouge?: number; rupteur: number; inertieMoteur: number;
   rapports: readonly number[]; marcheArriere: number; finale: number;
   coupleEmbrayage: number;
   freinAvant: number; freinArriere: number; freinMain: number; // N.m par roue
@@ -64,7 +64,7 @@ export const CITADINE: FicheVoiture = {
   barreAvant: 11000, barreArriere: 5500,
   scx: 0.66,
   couple: [[0, 60], [1000, 100], [1800, 155], [2500, 178], [4000, 175], [5200, 150], [6000, 122], [6500, 80]],
-  ralenti: 850, rupteur: 6200, inertieMoteur: 0.10,
+  ralenti: 850, zoneRouge: 5800, rupteur: 6200, inertieMoteur: 0.10,
   rapports: [3.65, 2.08, 1.38, 1.02, 0.82], marcheArriere: 3.4, finale: 4.05,
   coupleEmbrayage: 320,
   freinAvant: 1400, freinArriere: 640, freinMain: 1350,
@@ -88,9 +88,9 @@ export const GTI: FicheVoiture = {
   rayonRoue: 0.315, inertieRoue: 1.05,
   raideurAvant: 35000, raideurArriere: 32000, amortAvant: 3500, amortArriere: 3300,
   barreAvant: 18000, barreArriere: 12000,
-  scx: 0.67,
+  scx: 0.64,
   couple: [[0, 90], [1200, 150], [2200, 260], [3200, 345], [4800, 340], [6000, 305], [6600, 265], [7100, 180]],
-  ralenti: 880, rupteur: 6800, inertieMoteur: 0.12,
+  ralenti: 880, zoneRouge: 6400, rupteur: 6800, inertieMoteur: 0.12,
   rapports: [3.45, 2.15, 1.48, 1.12, 0.90, 0.75], marcheArriere: 3.3, finale: 3.9,
   coupleEmbrayage: 520,
   freinAvant: 1850, freinArriere: 880, freinMain: 1650,
@@ -115,7 +115,7 @@ export const COUPE: FicheVoiture = {
   barreAvant: 19000, barreArriere: 9000,
   scx: 0.62,
   couple: [[0, 80], [1000, 130], [2500, 185], [4000, 196], [5500, 206], [6600, 205], [7200, 190], [7800, 140]],
-  ralenti: 850, rupteur: 7500, inertieMoteur: 0.13,
+  ralenti: 850, zoneRouge: 7000, rupteur: 7500, inertieMoteur: 0.13,
   rapports: [3.63, 2.19, 1.54, 1.21, 1.0, 0.77], marcheArriere: 3.4, finale: 4.1,
   coupleEmbrayage: 420,
   freinAvant: 1750, freinArriere: 820, freinMain: 1700,
@@ -140,8 +140,8 @@ export const BERLINE_L6: FicheVoiture = {
   barreAvant: 20000, barreArriere: 11000,
   scx: 0.65,
   couple: [[0, 140], [1000, 240], [2000, 340], [3500, 410], [5000, 415], [6400, 375], [7000, 330], [7600, 210]],
-  ralenti: 750, rupteur: 7200, inertieMoteur: 0.16,
-  rapports: [3.85, 2.32, 1.56, 1.20, 0.96, 0.76], marcheArriere: 3.4, finale: 3.25,
+  ralenti: 750, zoneRouge: 6700, rupteur: 7200, inertieMoteur: 0.16,
+  rapports: [3.85, 2.32, 1.56, 1.20, 0.96, 0.76], marcheArriere: 3.4, finale: 3.65,
   coupleEmbrayage: 620,
   freinAvant: 2150, freinArriere: 1050, freinMain: 1900,
   braquage: 0.58, autobloquant: 75,
@@ -150,7 +150,7 @@ export const BERLINE_L6: FicheVoiture = {
   pneuArriere: { mu: 1.16, derive: 26, carrossage: 0, glissement: 24, relaxation: 0.25, chargeRef: 4100 },
 };
 
-/** 5. Muscle Car V8 5.0 atmo propulsion : couple monstrueux, voix grave, drift facile. */
+/** 5. Muscle Car V8 5.0 atmo propulsion : couple massif, voix grave, allonge jusqu'à 7 200 tr/min. */
 export const MUSCLE_V8: FicheVoiture = {
   id: "muscle_v8", nom: "Tonnerre V8 5.0", categorie: "Muscle", architecture: "V8 5.0 Atmo • Propulsion",
   description: "Couple massif dès le bas régime, gros frein moteur et arrière joueur sur demande.",
@@ -164,10 +164,10 @@ export const MUSCLE_V8: FicheVoiture = {
   raideurAvant: 36000, raideurArriere: 35000, amortAvant: 3600, amortArriere: 3500,
   barreAvant: 21000, barreArriere: 10500,
   scx: 0.72,
-  couple: [[0, 210], [1000, 340], [2200, 445], [3800, 515], [5000, 535], [6000, 505], [6600, 455], [7000, 300]],
-  ralenti: 700, rupteur: 6600, inertieMoteur: 0.22,
-  rapports: [3.25, 2.02, 1.40, 1.06, 0.84, 0.68], marcheArriere: 3.1, finale: 3.55,
-  coupleEmbrayage: 740,
+  couple: [[0, 220], [1000, 355], [2200, 455], [3800, 520], [5000, 535], [6000, 505], [6500, 486], [7200, 410], [7600, 260]],
+  ralenti: 700, zoneRouge: 6800, rupteur: 7200, inertieMoteur: 0.21,
+  rapports: [3.25, 2.02, 1.40, 1.06, 0.84, 0.68], marcheArriere: 3.1, finale: 3.73,
+  coupleEmbrayage: 760,
   freinAvant: 2250, freinArriere: 1120, freinMain: 2000,
   braquage: 0.58, autobloquant: 110,
   transmission: "propulsion", reservoir: 64, consoSpecifique: 285,
@@ -178,9 +178,9 @@ export const MUSCLE_V8: FicheVoiture = {
 /** 6. Rallye 4 cyl Boxer Turbo intégrale : reine des cols mouillés et du gravier. */
 export const RALLYE: FicheVoiture = {
   id: "rallye", nom: "Cimes RS4", categorie: "Rallye", architecture: "Boxer 4 Turbo • Intégrale",
-  description: "Motricité intégrale impériale sous la pluie et sur gravier, coup de boost franc à 3 000 tr/min.",
+  description: "Motricité intégrale sous la pluie et sur gravier, boost franc dès 2 500 tr/min.",
   typeSon: "boxer", freinMoteur: 1.1, adherenceTerre: 0.45,
-  turbo: { boost: 0.85, tempsReponse: 0.48, seuilRpm: 3000 },
+  turbo: { boost: 0.85, tempsReponse: 0.38, seuilRpm: 2500 },
   visuel: { carrosserie: "rallye", couleur: 0x2251a8, bandes: 0xf2b53c, aileron: true, jantes: 0xf2b53c, hauteur: 1.42 },
   masse: 1380, pilote: 75,
   empattement: 2.58, voie: 1.58, longueur: 4.38, largeur: 1.82,
@@ -190,10 +190,10 @@ export const RALLYE: FicheVoiture = {
   raideurAvant: 30000, raideurArriere: 31000, amortAvant: 3400, amortArriere: 3450,
   barreAvant: 16500, barreArriere: 11500,
   scx: 0.69,
-  couple: [[0, 95], [1200, 155], [2200, 235], [3200, 390], [4500, 415], [6000, 370], [7000, 305], [7600, 210]],
-  ralenti: 900, rupteur: 7400, inertieMoteur: 0.13,
+  couple: [[0, 120], [1200, 185], [2200, 275], [3200, 405], [4500, 420], [6000, 375], [7000, 315], [7500, 255], [7800, 170]],
+  ralenti: 900, zoneRouge: 6800, rupteur: 7500, inertieMoteur: 0.13,
   rapports: [3.63, 2.32, 1.68, 1.28, 1.00, 0.80], marcheArriere: 3.4, finale: 3.9,
-  coupleEmbrayage: 620,
+  coupleEmbrayage: 640,
   freinAvant: 2000, freinArriere: 960, freinMain: 1850,
   braquage: 0.62, autobloquant: 85,
   transmission: "integrale", reservoir: 55, consoSpecifique: 278,
@@ -201,12 +201,37 @@ export const RALLYE: FicheVoiture = {
   pneuArriere: { mu: 1.14, derive: 25, carrossage: 0, glissement: 23, relaxation: 0.24, chargeRef: 3600 },
 };
 
-/** 7. Supercar V10 central arrière : 610 ch, 8 900 tr/min, gros appui aéro. */
+/** 7. Track car Flat-6 4.0 atmo moteur arrière (type Porsche 911 GT3 RS). */
+export const GT3_RS: FicheVoiture = {
+  id: "gt3rs", nom: "Apex GT3 RS", categorie: "Piste", architecture: "Flat-6 4.0 Atmo • Propulsion",
+  description: "Flat-6 atmosphérique hurlant à 9 000 tr/min, moteur arrière, appui DRS massif et train avant chirurgical.",
+  typeSon: "flat6", freinMoteur: 1.15, appuiAero: 2.15,
+  visuel: { carrosserie: "gt3rs", couleur: 0xeef1f5, bandes: 0x1d2028, aileron: true, jantes: 0xc99c38, hauteur: 1.24 },
+  masse: 1450, pilote: 75,
+  empattement: 2.46, voie: 1.64, longueur: 4.57, largeur: 1.90,
+  cgHauteur: 0.40, cgArriere: 0.96,
+  inertieRoulis: 450, inertieTangage: 1680, inertieLacet: 1880,
+  rayonRoue: 0.34, inertieRoue: 1.22,
+  raideurAvant: 58000, raideurArriere: 68000, amortAvant: 5000, amortArriere: 5600,
+  barreAvant: 30000, barreArriere: 20000,
+  scx: 0.78,
+  couple: [[0, 175], [1500, 290], [3000, 370], [4500, 425], [6300, 465], [7500, 455], [8500, 434], [9000, 380], [9300, 230]],
+  ralenti: 950, zoneRouge: 8800, rupteur: 9000, inertieMoteur: 0.085,
+  rapports: [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84], marcheArriere: 3.5, finale: 3.96,
+  coupleEmbrayage: 760,
+  freinAvant: 2900, freinArriere: 1650, freinMain: 1950,
+  braquage: 0.57, autobloquant: 140,
+  transmission: "propulsion", reservoir: 64, consoSpecifique: 282,
+  pneuAvant: { mu: 1.28, derive: 25, carrossage: 0, glissement: 26, relaxation: 0.21, chargeRef: 3800 },
+  pneuArriere: { mu: 1.32, derive: 29, carrossage: 0, glissement: 27, relaxation: 0.21, chargeRef: 4700 },
+};
+
+/** 8. Supercar V10 central arrière : 606 ch, 8 900 tr/min, gros appui aéro. */
 export const SUPERCAR: FicheVoiture = {
   id: "supercar", nom: "Vento V10", categorie: "Supercar", architecture: "V10 5.2 • Propulsion",
-  description: "Moteur central hurlant jusqu'à 8 900 tr/min, appui aéro massif et plus de 315 km/h.",
+  description: "Moteur central hurlant jusqu'à 8 900 tr/min, appui aéro massif et plus de 325 km/h.",
   typeSon: "v10", freinMoteur: 0.95, appuiAero: 1.4,
-  visuel: { carrosserie: "supercar", couleur: 0xf26419, aileron: true, jantes: 0x1d2028, hauteur: 1.12 },
+  visuel: { carrosserie: "supercar", couleur: 0xf26419, aileron: true, jantes: 0x1d2028, hauteur: 1.16 },
   masse: 1370, pilote: 75,
   empattement: 2.65, voie: 1.68, longueur: 4.48, largeur: 1.96,
   cgHauteur: 0.38, cgArriere: 1.15,
@@ -215,10 +240,10 @@ export const SUPERCAR: FicheVoiture = {
   raideurAvant: 52000, raideurArriere: 62000, amortAvant: 4600, amortArriere: 5100,
   barreAvant: 28000, barreArriere: 18000,
   scx: 0.56,
-  couple: [[0, 160], [1500, 290], [3500, 440], [5500, 520], [6800, 555], [7800, 540], [8600, 495], [9100, 340]],
-  ralenti: 1050, rupteur: 8900, inertieMoteur: 0.10,
-  rapports: [3.15, 2.15, 1.56, 1.22, 0.98, 0.80], marcheArriere: 3.1, finale: 3.45,
-  coupleEmbrayage: 800,
+  couple: [[0, 210], [1500, 340], [3500, 460], [5500, 530], [6800, 555], [7800, 540], [8600, 495], [9100, 340]],
+  ralenti: 1050, zoneRouge: 8500, rupteur: 8900, inertieMoteur: 0.10,
+  rapports: [3.15, 2.15, 1.56, 1.22, 0.98, 0.80], marcheArriere: 3.1, finale: 3.85,
+  coupleEmbrayage: 860,
   freinAvant: 2650, freinArriere: 1450, freinMain: 1900,
   braquage: 0.55, autobloquant: 120,
   transmission: "propulsion", reservoir: 70, consoSpecifique: 295,
@@ -226,7 +251,7 @@ export const SUPERCAR: FicheVoiture = {
   pneuArriere: { mu: 1.28, derive: 28, carrossage: 0, glissement: 26, relaxation: 0.22, chargeRef: 4200 },
 };
 
-/** 8. Tout-terrain 4×4 V6 : lourd, haut perché, débattements souples, passe partout. */
+/** 9. Tout-terrain 4×4 V6 : lourd, haut perché, débattements souples, passe partout. */
 export const QUATRE4: FicheVoiture = {
   id: "4x4", nom: "Bivouac 4×4 V6", categorie: "4×4", architecture: "V6 3.5 • Intégrale",
   description: "Garde au sol relevée, pneus tout-terrain et 78 L de réservoir pour explorer hors bitume.",
@@ -240,10 +265,10 @@ export const QUATRE4: FicheVoiture = {
   raideurAvant: 28000, raideurArriere: 30000, amortAvant: 3400, amortArriere: 3600,
   barreAvant: 12000, barreArriere: 8000,
   scx: 1.08,
-  couple: [[0, 140], [1000, 245], [2200, 325], [3800, 355], [5000, 345], [5900, 290], [6400, 200]],
-  ralenti: 750, rupteur: 6200, inertieMoteur: 0.20,
-  rapports: [3.95, 2.38, 1.56, 1.12, 0.86], marcheArriere: 3.6, finale: 3.9,
-  coupleEmbrayage: 620,
+  couple: [[0, 160], [1000, 260], [2200, 335], [3800, 360], [5000, 345], [5900, 290], [6400, 200]],
+  ralenti: 750, zoneRouge: 5800, rupteur: 6200, inertieMoteur: 0.20,
+  rapports: [3.95, 2.38, 1.56, 1.12, 0.86], marcheArriere: 3.6, finale: 4.25,
+  coupleEmbrayage: 640,
   freinAvant: 2300, freinArriere: 1250, freinMain: 2200,
   braquage: 0.62, autobloquant: 100,
   transmission: "integrale", reservoir: 78, consoSpecifique: 270,
@@ -251,7 +276,7 @@ export const QUATRE4: FicheVoiture = {
   pneuArriere: { mu: 1.00, derive: 21, carrossage: 0, glissement: 19, relaxation: 0.29, chargeRef: 5300 },
 };
 
-/** 9. Berline électrique bimoteur intégrale : silence, couple immédiat, zéro perte en altitude. */
+/** 10. Berline électrique bimoteur intégrale : silence, couple immédiat, zéro perte en altitude. */
 export const VOITURE_ELEC: FicheVoiture = {
   id: "electrique", nom: "Éclair EV AWD", categorie: "Électrique", architecture: "Électrique • Intégrale",
   description: "Poussée instantanée sans changement de rapport, centre de gravité bas et 100 % en altitude.",
@@ -265,10 +290,10 @@ export const VOITURE_ELEC: FicheVoiture = {
   raideurAvant: 40000, raideurArriere: 42000, amortAvant: 4000, amortArriere: 4100,
   barreAvant: 22000, barreArriere: 14000,
   scx: 0.54,
-  couple: [[0, 560], [3000, 560], [6000, 505], [9000, 345], [12000, 235], [14000, 175]],
-  ralenti: 0, rupteur: 14000, inertieMoteur: 0.16,
-  rapports: [1.0], marcheArriere: 1.0, finale: 8.8,
-  coupleEmbrayage: 1100,
+  couple: [[0, 640], [3500, 630], [6000, 520], [9000, 365], [12000, 250], [14000, 195], [14500, 90]],
+  ralenti: 0, zoneRouge: 13500, rupteur: 14000, inertieMoteur: 0.16,
+  rapports: [1.0], marcheArriere: 1.0, finale: 7.0,
+  coupleEmbrayage: 1200,
   freinAvant: 2450, freinArriere: 1300, freinMain: 2000,
   braquage: 0.58, autobloquant: 100,
   transmission: "integrale", reservoir: 75, consoSpecifique: 0,
@@ -277,7 +302,7 @@ export const VOITURE_ELEC: FicheVoiture = {
 };
 
 export const VOITURES: readonly FicheVoiture[] = [
-  CITADINE, GTI, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, SUPERCAR, QUATRE4, VOITURE_ELEC,
+  CITADINE, GTI, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC,
 ];
 
 export const voitureParId = (id: string): FicheVoiture => VOITURES.find((v) => v.id === id) ?? COUPE;

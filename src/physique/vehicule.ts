@@ -26,7 +26,7 @@ export const PAS = 0.001;
 /** Point de contact d'une roue, pour la fumée et les traces. */
 export interface Contact { id: number; x: number; z: number; usage: number; sol: Sol; arriere: boolean }
 
-export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "boxer" | "l6" | "v8" | "v10" | "elec";
+export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "boxer" | "l6" | "flat6" | "v8" | "v10" | "elec";
 export interface SpecTurbo { boost: number; tempsReponse: number; seuilRpm: number }
 
 export interface Vehicule {
@@ -58,7 +58,7 @@ export interface Vehicule {
   masseCargaison: number;
   readonly fiche: {
     id: string; nom: string; categorie: string; architecture: string; description: string;
-    masse: number; cgHauteur: number; rupteur: number;
+    masse: number; cgHauteur: number; rupteur: number; zoneRouge?: number;
     typeSon: TypeSonMoteur; electrique?: boolean; turbo?: SpecTurbo;
   };
   /** Encombrement au sol et inertie, pour les chocs. */

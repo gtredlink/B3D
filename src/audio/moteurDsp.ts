@@ -87,6 +87,14 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     bodyHz: 128, bodyDb: 4.5, barkHz: 780, barkDb: 3.5,
     cutoffBase: 540, cutoffMax: 2650, pop: 0.22, gain: 0.72,
   },
+  flat6: {
+    angles: [0, 120, 240, 360, 480, 600], poids: [1.06, 0.94, 1.04, 0.95, 1.07, 0.93],
+    freqDebut: 215, freqPot: 126, decay: 36, h2: 0.28, h3: 0.16, pulseGain: 0.54,
+    ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.18, 0.56, 0.30, 0.24], harmoniqueGain: 0.46,
+    souffle: 0.08,
+    bodyHz: 145, bodyDb: 4.0, barkHz: 1120, barkDb: 5.0,
+    cutoffBase: 600, cutoffMax: 3750, pop: 0.68, gain: 0.72,
+  },
   v8: {
     angles: [0, 90, 180, 270, 360, 450, 540, 630],
     poids: [1.20, 0.65, 1.10, 0.72, 0.68, 1.22, 0.74, 1.12],
@@ -142,8 +150,15 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
         // Twin 270° rauque et joueur
         return { ...p, freqDebut: 148, freqPot: 82, decay: 25, pop: 0.50 };
       case "trail":
-        // Twin 900 un peu plus grave et feutré
-        return { ...p, freqDebut: 132, freqPot: 74, decay: 23, bodyHz: 94, cutoffMax: 1500, pop: 0.38 };
+        // Scrambler 900 (Triumph 270°) : grondement chaud et profond, pulsations marquées et pétarades franches
+        return {
+          ...p,
+          angles: [0, 270], poids: [1.08, 0.90],
+          freqDebut: 124, freqPot: 64, decay: 19, h2: 0.32, h3: 0.11, pulseGain: 1.04,
+          ordres: [0.5, 1.0, 1.5, 2.0], ordresGain: [0.38, 0.48, 0.22, 0.14], harmoniqueGain: 0.22,
+          souffle: 0.07, bodyHz: 84, bodyDb: 8.2, barkHz: 390, barkDb: 4.0,
+          cutoffBase: 360, cutoffMax: 1580, pop: 0.86, gain: 0.90,
+        };
       case "custom":
         // V-Twin 45° Harley asymétrique : vrai grondement grave "potato-potato" bien détaché
         return { ...p, poids: [1.14, 0.86], freqDebut: 92, freqPot: 48, decay: 15.5, h2: 0.30, h3: 0.11, pulseGain: 1.12, harmoniqueGain: 0.11, souffle: 0.06, bodyHz: 68, bodyDb: 9.0, barkHz: 240, barkDb: 3.5, cutoffBase: 280, cutoffMax: 1080, pop: 0.88, gain: 0.90 };
@@ -181,6 +196,9 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
       return p;
     case "rallye":
       // Boxer 4 rumble
+      return p;
+    case "gt3rs":
+      // Flat-6 4.0 atmosphérique hurlant jusqu'à 9 000 tr/min
       return p;
     case "supercar":
       // V10 aigu et rageur

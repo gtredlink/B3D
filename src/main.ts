@@ -30,7 +30,7 @@ import {
 import { Figures } from "./figures.ts";
 import { dessinerGrandeCarte, Hud } from "./hud.ts";
 import { emportVehicule, GestionnaireLivraisons } from "./livraisons.ts";
-import type { ModeMobile } from "./mobile.ts";
+import type { ModeMobile, OrientationMobile } from "./mobile.ts";
 import { ModeleMoto } from "./modeleMoto.ts";
 import { BalisesLivraison } from "./modeleRelais.ts";
 import { ModeleUsager, ModeleVoiture } from "./modeleVoiture.ts";
@@ -439,7 +439,7 @@ function basculerLivraisons(ouvrir?: boolean) {
   } else {
     if (!pause) {
       $("btn-menu").hidden = entrees.mobile.actif;
-      $("btn-livraisons").hidden = false;
+      $("btn-livraisons").hidden = entrees.mobile.actif;
     } else {
       $("menu").hidden = false;
       menu();
@@ -794,6 +794,7 @@ const CURSEURS: Record<Curseur, { nom: string; min: number; max: number; pas: nu
 };
 const STYLES: Record<Qualite, string> = { fluide: "Fluide", hd: "HD", ultra: "Ultra" };
 const MODES_MOBILE: Record<ModeMobile, string> = { auto: "Auto", accelero: "Accéléromètre", tactile: "Boutons", off: "Désactivé" };
+const ORIENTATIONS_MOBILE: Record<OrientationMobile, string> = { auto: "Auto", paysage: "Paysage", portrait: "Portrait" };
 const AZERTY: Record<string, string> = { KeyW: "Z", KeyA: "Q", KeyQ: "A", KeyZ: "W", Semicolon: "M" };
 const nomTouche = (c: string) => ({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Space: "Espace", ShiftLeft: "Maj gauche", Backspace: "Retour arrière", Escape: "Échap" } as Record<string, string>)[c]
   ?? (disposition?.get(c) ?? (navigator.language.startsWith("fr") ? AZERTY[c] : undefined) ?? c.replace(/^Key|^Digit/, "")).toUpperCase();
@@ -958,17 +959,32 @@ function menu() {
   $("mobile-modes").replaceChildren(...(Object.keys(MODES_MOBILE) as ModeMobile[]).map((md) => bouton(MODES_MOBILE[md], mob.mode === md, () => {
     mob.mode = md; mob.sauvegarder(); mob.synchroniserUi(pause, aides.boiteAuto);
   })));
+  $("mobile-orientations").replaceChildren(...(Object.keys(ORIENTATIONS_MOBILE) as OrientationMobile[]).map((or) => bouton(ORIENTATIONS_MOBILE[or], mob.orientationMode === or, () => {
+    mob.orientationMode = or; mob.sauvegarder(); void mob.appliquerOrientation(); mob.synchroniserUi(pause, aides.boiteAuto);
+  })));
   const mobOpts: HTMLElement[] = [];
-  if (mob.mode === "accelero" || (mob.mode === "auto" && mob.supportTactile)) {
+  const montrerAccel = mob.mode === "accelero" || (mob.mode === "auto" && mob.supportTactile);
+  $("mobile-jauge-tilt").hidden = !(montrerAccel && mob.capteurEtat === "actif");
+  if (montrerAccel) {
+    const etatTxt: Record<typeof mob.capteurEtat, string> = {
+      inactif: "Capteur non activé",
+      actif: "Capteur actif — penchez pour tester la barre ci-dessus",
+      refuse: "Permission capteur refusée (réglages du navigateur)",
+      indispo: "Capteur absent sur cet appareil",
+      https: "HTTPS requis pour l'accéléromètre sur mobile",
+    };
+    const pEtat = document.createElement("p");
+    pEtat.className = "info-discret";
+    pEtat.textContent = etatTxt[mob.capteurEtat];
     const bCap = document.createElement("button"); bCap.type = "button";
-    bCap.textContent = mob.capteurEtat === "actif" ? "Recalibrer le capteur" : "Activer l'accéléromètre";
+    bCap.textContent = mob.capteurEtat === "actif" ? "Recalibrer le neutre" : "Activer l'accéléromètre";
     bCap.onclick = async () => {
       const res = await mob.activerCapteurs();
-      dire(res === "ok" ? "Accéléromètre calibré" : res === "refuse" ? "Permission capteur refusée" : "Capteur non disponible");
+      dire(res === "ok" ? "Accéléromètre activé" : res === "refuse" ? "Permission capteur refusée" : res === "https" ? "HTTPS requis pour l'accéléromètre" : "Capteur non disponible");
       menu();
     };
     const lSens = document.createElement("label"), iSens = document.createElement("input"), oSens = document.createElement("output"), nSens = document.createElement("span");
-    lSens.className = "curseur"; iSens.type = "range"; iSens.min = "18"; iSens.max = "50"; iSens.step = "1"; iSens.value = String(mob.sensibilite);
+    lSens.className = "curseur"; iSens.type = "range"; iSens.min = "16"; iSens.max = "50"; iSens.step = "1"; iSens.value = String(mob.sensibilite);
     nSens.textContent = "Angle max inclinaison"; oSens.textContent = `${mob.sensibilite}°`;
     iSens.oninput = () => { mob.sensibilite = Number(iSens.value); oSens.textContent = `${mob.sensibilite}°`; };
     iSens.onchange = () => mob.sauvegarder();
@@ -977,8 +993,9 @@ function menu() {
     iInv.type = "checkbox"; iInv.checked = mob.inverser;
     iInv.onchange = () => { mob.inverser = iInv.checked; mob.sauvegarder(); };
     lInv.append(iInv, "Inverser l'inclinaison");
-    mobOpts.push(bCap, lSens, lInv);
+    mobOpts.push(pEtat, bCap, lSens, lInv);
   }
+  if (mob.supportTactile) ($("bloc-touches") as HTMLDetailsElement).open = false;
   $("mobile-options").replaceChildren(...mobOpts, lVol);
 
   $("touches").replaceChildren(...(Object.keys(ACTIONS) as Action[]).flatMap((a) => {
@@ -1001,14 +1018,22 @@ function mettrePause(val: boolean) {
   }
   $("menu").hidden = !val;
   $("btn-menu").hidden = val || entrees.mobile.actif;
-  $("btn-livraisons").hidden = val || livraisonsOuvertes || garageOuvert;
+  $("btn-livraisons").hidden = val || livraisonsOuvertes || garageOuvert || entrees.mobile.actif;
   entrees.capture = null;
   entrees.mobile.synchroniserUi(val, aides.boiteAuto);
   void entrees.mobile.garderEcranAllume(!val);
   if (val) menu(); else son.demarrer();
 }
 $("rouler").onclick = () => {
-  if (entrees.mobile.mode === "accelero" && entrees.mobile.capteurEtat !== "actif") void entrees.mobile.activerCapteurs();
+  const mob = entrees.mobile;
+  if ((mob.mode === "accelero" || (mob.mode === "auto" && mob.supportTactile)) && mob.capteurEtat !== "actif") {
+    void mob.activerCapteurs().then((res) => {
+      if (res === "refuse") dire("Permission capteur refusée — boutons affichés", 2.6);
+      else if (res === "https") dire("HTTPS requis pour l'accéléromètre", 2.6);
+      mob.synchroniserUi(pause, aides.boiteAuto);
+    });
+  }
+  void mob.appliquerOrientation();
   mettrePause(false);
   ($("rouler") as HTMLButtonElement).blur();
 };
@@ -1377,6 +1402,9 @@ function image(t: number) {
       carte: carteActive,
       usagers: traficActif.usagers,
       tactileActif: entrees.mobile.actif,
+      orientationMobile: entrees.mobile.orientationEffective,
+      acceleroActif: entrees.mobile.utiliseAccelero,
+      inclinaison: entrees.mobile.directionCourante,
       enRavitaillement,
       credits: garageStore.credits,
       degats: degatsActifs(),
@@ -1393,6 +1421,10 @@ function image(t: number) {
     if (o.klaxon > 0) klaxon = Math.max(klaxon, p);
   }
   son.suivre(v, v.rapport < 0 ? cmd.freinAvant : cmd.gaz, pause || carteOuverte || garageOuvert || livraisonsOuvertes, voisin, klaxon);
+  if (pause && !$("mobile-jauge-tilt").hidden) {
+    const val = entrees.mobile.inclinaisonInstant();
+    ($("tilt-curseur") as HTMLElement).style.left = `${50 + val * 46}%`;
+  }
   if (finMessage && t > finMessage) { $("message").classList.remove("vu"); finMessage = 0; }
   if ((telemetrie += dt) > 0.1) {
     telemetrie = 0;

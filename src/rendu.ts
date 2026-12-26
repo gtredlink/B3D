@@ -20,6 +20,7 @@ export class Rendu {
     this.gl.info.autoReset = false;
     conteneur.appendChild(this.gl.domElement);
     addEventListener("resize", () => this.ajuster());
+    addEventListener("orientationchange", () => this.ajuster());
     this.ajuster();
   }
 

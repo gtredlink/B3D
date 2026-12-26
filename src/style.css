@@ -55,7 +55,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   z-index: 12;
 }
 #livraisons[hidden] { display: none; }
-.livraisons-boite { width: min(920px, 100%); max-height: 92vh; overflow: auto; }
+.livraisons-boite { width: min(920px, 100%); max-height: 92dvh; overflow: auto; }
 .livraisons-boite h3 { margin: .8rem 0 .4rem; font-size: .86rem; text-transform: uppercase; letter-spacing: .04em; color: var(--bleu); }
 .liv-liste { display: flex; flex-direction: column; gap: 8px; }
 .liv-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
@@ -103,7 +103,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   z-index: 12;
 }
 #garage[hidden] { display: none; }
-.garage-boite { width: min(920px, 100%); max-height: 92vh; overflow: auto; background: rgba(245, 247, 250, 0.96); }
+.garage-boite { width: min(920px, 100%); max-height: 92dvh; overflow: auto; background: rgba(245, 247, 250, 0.96); }
 .garage-entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid #d5dde7; padding-bottom: .7rem; margin-bottom: .8rem; }
 .garage-titre { margin: 0; color: #1e3552; font-size: 1.25rem; text-transform: none; letter-spacing: 0; }
 .garage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -174,8 +174,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 }
 #menu[hidden], #grande-carte[hidden] { display: none; }
 .carte-boite {
-  width: min(920px, 96vw);
-  height: min(86vh, 780px);
+  width: min(920px, 96dvw);
+  height: min(86dvh, 780px);
   background: #141c28;
   color: var(--papier);
   border-radius: 16px;
@@ -211,6 +211,49 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   overflow: auto;
   border-radius: 18px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+}
+@media (max-width: 640px) {
+  .panneau { padding: 1rem 1rem; border-radius: 14px; }
+  h1 { font-size: 1.65rem; }
+  #message { top: 24%; font-size: .9rem; padding: .42rem .85rem; }
+}
+@media (max-height: 480px) {
+  .panneau { padding: .85rem 1.1rem; border-radius: 12px; }
+  h1 { font-size: 1.5rem; }
+  header p { margin: .2rem 0 .6rem; }
+  h2 { margin: .7rem 0 .3rem; }
+  #message { top: 22%; font-size: .88rem; padding: .38rem .85rem; }
+}
+.orientation-choix { margin-top: 6px; }
+.tilt-preview {
+  position: relative;
+  height: 12px;
+  margin: .5rem 0 .35rem;
+  background: #dce3ec;
+  border-radius: 999px;
+  overflow: visible;
+}
+.tilt-preview[hidden] { display: none; }
+.tilt-centre {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(22, 27, 38, 0.35);
+  transform: translateX(-50%);
+}
+.tilt-curseur {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bleu);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  transform: translate(-50%, -50%);
 }
 h1 { margin: 0; font-size: 2.05rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; text-wrap: balance; }
 header p { margin: .35rem 0 1rem; font-size: .96rem; color: #4a5568; }
@@ -302,67 +345,72 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 #tactile button { pointer-events: auto; touch-action: none; }
 .tactile-haut {
   position: fixed;
-  top: max(10px, env(safe-area-inset-top, 0px));
+  top: max(8px, env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-width: calc(100dvw - 16px);
 }
 .tactile-haut button {
   background: rgba(18, 22, 32, 0.78);
   color: var(--papier);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.30);
   border-radius: 10px;
-  font-size: .92rem;
-  padding: .3rem .75rem;
-  min-block-size: 44px;
-  min-inline-size: 44px;
+  font-size: .82rem;
+  font-weight: 700;
+  padding: .28rem .6rem;
+  min-block-size: 38px;
+  min-inline-size: 38px;
   backdrop-filter: blur(8px);
+  white-space: nowrap;
 }
+.tactile-haut button[hidden] { display: none; }
 .tactile-gauche {
   position: fixed;
   left: max(12px, env(safe-area-inset-left, 0px));
   bottom: max(12px, env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   align-items: flex-start;
 }
 .tactile-dir { display: flex; gap: 10px; }
-.tactile-dir[hidden] { display: none; }
+.tactile-dir[hidden], .tactile-frein-gauche[hidden], .tactile-frein-droite[hidden] { display: none; }
 .pedale-dir {
   width: 68px;
-  height: 62px;
+  height: 68px;
   background: rgba(18, 22, 32, 0.72);
   color: var(--papier);
   border: 2px solid rgba(255, 255, 255, 0.45);
-  border-radius: 12px;
+  border-radius: 14px;
   font-size: 1.5rem;
 }
-.tactile-freins { display: flex; gap: 8px; align-items: flex-end; }
+.tactile-frein-gauche, .tactile-frein-droite { display: flex; gap: 8px; align-items: flex-end; }
 .tactile-droite {
   position: fixed;
   right: max(12px, env(safe-area-inset-right, 0px));
   bottom: max(12px, env(safe-area-inset-bottom, 0px));
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: flex-end;
 }
 .tactile-rapports { display: flex; flex-direction: column; gap: 8px; }
 .tactile-rapports[hidden] { display: none; }
 .tactile-rapports button {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   background: rgba(18, 22, 32, 0.78);
   color: var(--papier);
   border: 2px solid rgba(255, 255, 255, 0.45);
   border-radius: 12px;
-  font-size: 1.5rem;
+  font-size: 1.4rem;
 }
 .pedale {
   position: relative;
-  width: 82px;
-  height: 126px;
+  width: 78px;
+  height: 118px;
   overflow: hidden;
   background: rgba(18, 22, 32, 0.65);
   border: 2px solid rgba(255, 255, 255, 0.65);
@@ -382,14 +430,65 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 }
 .pedale-gaz .jauge { background: var(--vert); }
 .pedale-frein .jauge { background: var(--rouge); }
-.pedale .libelle { position: relative; z-index: 1; font-size: .95rem; font-weight: 700; }
+.pedale .libelle { position: relative; z-index: 1; font-size: .92rem; font-weight: 700; }
 .pedale.actif, .pedale-dir.actif, .pedale-mini.actif { border-color: #f5b83d; background: rgba(18, 22, 32, 0.9); }
 .pedale-mini {
-  width: 54px;
-  height: 54px;
+  width: 48px;
+  height: 48px;
   background: rgba(18, 22, 32, 0.72);
   color: var(--papier);
   border: 2px solid rgba(255, 255, 255, 0.45);
   border-radius: 12px;
-  font-size: .9rem;
+  font-size: .85rem;
 }
+
+/* Mode paysage : pédales basses et compactes sur les bords pour dégager la vue */
+#tactile.orient-paysage .pedale { width: 72px; height: 104px; }
+#tactile.orient-paysage .pedale-dir { width: 64px; height: 64px; }
+#tactile.orient-paysage .tactile-haut { top: max(8px, env(safe-area-inset-top, 0px)); }
+#tactile.orient-paysage .tactile-gauche,
+#tactile.orient-paysage .tactile-droite { bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+
+/* Mode portrait : barre supérieure pleine largeur, pédales adaptées au pouce */
+#tactile.orient-portrait .tactile-haut {
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  transform: none;
+  justify-content: space-between;
+  max-width: none;
+}
+#tactile.orient-portrait .tactile-haut button {
+  padding: .25rem .48rem;
+  font-size: .78rem;
+  min-block-size: 40px;
+}
+#tactile.orient-portrait .pedale { width: 70px; height: 112px; }
+#tactile.orient-portrait .pedale-dir { width: 62px; height: 66px; }
+#tactile.orient-portrait .pedale-mini { width: 44px; height: 44px; font-size: .78rem; }
+#tactile.orient-portrait.mode-boutons .tactile-frein-droite .pedale-mini { display: none; }
+
+/* Invite de rotation quand le mode paysage est choisi sur un écran tenu verticalement */
+.invite-paysage {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(14, 18, 28, 0.78);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.invite-paysage[hidden] { display: none; }
+.invite-paysage-boite {
+  background: var(--papier);
+  color: var(--encre);
+  border-radius: 16px;
+  padding: 1.25rem 1.4rem;
+  max-width: 340px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+.invite-paysage-boite p { font-size: .88rem; color: #4a5568; margin: .5rem 0 1rem; }
+.invite-paysage-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.invite-paysage-actions #btn-passer-portrait { background: var(--bleu); color: #fff; }

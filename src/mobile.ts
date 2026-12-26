@@ -1,10 +1,13 @@
-/** Contrôles mobiles : accéléromètre / gyroscope compensé par orientation + pédales tactiles multi-touch. */
+/** Contrôles mobiles : accéléromètre sans gimbal lock, mode paysage/portrait et commandes tactiles. */
 import { borne } from "./physique/maths.ts";
 
 export type ModeMobile = "auto" | "accelero" | "tactile" | "off";
+export type OrientationMobile = "auto" | "paysage" | "portrait";
+export type EtatCapteur = "inactif" | "actif" | "refuse" | "indispo" | "https";
 
 interface ReglageMobile {
   mode: ModeMobile;
+  orientationMode: OrientationMobile;
   sensibilite: number; // angle (degrés) pour braquage maximal
   inverser: boolean;
 }
@@ -15,19 +18,89 @@ interface WakeLockSentinelLike { release(): Promise<void> }
 interface OrientationEventPermission extends DeviceOrientationEvent {
   requestPermission?: () => Promise<"granted" | "denied">;
 }
+interface MotionEventPermission extends DeviceMotionEvent {
+  requestPermission?: () => Promise<"granted" | "denied">;
+}
+interface ScreenOrientationLock {
+  angle?: number;
+  lock?: (orientation: string) => Promise<void>;
+  unlock?: () => void;
+  addEventListener?: (type: string, listener: () => void) => void;
+}
+
+function normaliserAngleEcran(ecranAngle: number): 0 | 90 | 180 | 270 {
+  const n = ((Math.round(ecranAngle / 90) * 90) % 360 + 360) % 360;
+  return (n === 90 || n === 180 || n === 270 ? n : 0) as 0 | 90 | 180 | 270;
+}
+
+function projeterGravite(ux: number, uy: number, uz: number, ecranAngle: number): number {
+  const ang = normaliserAngleEcran(ecranAngle);
+  let lat = 0;
+  let perp = 0;
+  if (ang === 90) {
+    lat = uy;
+    perp = Math.hypot(ux, uz);
+  } else if (ang === 270) {
+    lat = -uy;
+    perp = Math.hypot(ux, uz);
+  } else if (ang === 180) {
+    lat = ux;
+    perp = Math.hypot(uy, uz);
+  } else {
+    lat = -ux;
+    perp = Math.hypot(uy, uz);
+  }
+  return Math.atan2(lat, Math.max(1e-6, perp)) * (180 / Math.PI);
+}
+
+/**
+ * Calcule l'inclinaison latérale de volant (degrés, -90..+90) depuis beta/gamma
+ * via le vecteur vertical en repère appareil (sans saut à 90° / gimbal lock).
+ */
+export function angleDepuisOrientation(beta: number, gamma: number, ecranAngle: number): number {
+  const br = beta * (Math.PI / 180);
+  const gr = gamma * (Math.PI / 180);
+  const ux = -Math.cos(br) * Math.sin(gr);
+  const uy = Math.sin(br);
+  const uz = Math.cos(br) * Math.cos(gr);
+  return projeterGravite(ux, uy, uz, ecranAngle);
+}
+
+/**
+ * Calcule l'inclinaison latérale de volant (degrés, -90..+90) depuis l'accéléromètre
+ * `accelerationIncludingGravity` (repli si DeviceOrientation absent).
+ */
+export function angleDepuisAcceleration(
+  ax: number,
+  ay: number,
+  az: number,
+  ecranAngle: number,
+  inverserSigneIos = false,
+): number {
+  const len = Math.hypot(ax, ay, az);
+  if (len < 0.5) return 0;
+  const s = inverserSigneIos ? -1 : 1;
+  return projeterGravite((ax / len) * s, (ay / len) * s, (az / len) * s, ecranAngle);
+}
 
 export class ControleMobile {
   mode: ModeMobile = "auto";
-  sensibilite = 32;
+  orientationMode: OrientationMobile = "auto";
+  sensibilite = 30;
   inverser = false;
 
   readonly supportTactile: boolean;
-  capteurEtat: "inactif" | "actif" | "refuse" | "indispo" = "inactif";
+  readonly estIos: boolean;
+  capteurEtat: EtatCapteur = "inactif";
   angleBrut = 0; // degrés
   angleNeutre = 0;
+  directionCourante = 0; // -1..1 filtré (affiché dans le HUD / menu)
   private angleFiltre = 0;
   private recuOrientation = false;
+  private recuCapteur = false;
   private ecoute = false;
+  private ecouteRot = false;
+  private ignorerRotation = false;
   private timerFallback?: number;
   private wakeLock: WakeLockSentinelLike | null = null;
 
@@ -40,13 +113,19 @@ export class ControleMobile {
 
   private elZone: HTMLElement | null = null;
   private elGaz: HTMLElement | null = null;
-  private elFrein: HTMLElement | null = null;
-  private elFreinAr: HTMLElement | null = null;
+  private elFreinG: HTMLElement | null = null;
+  private elFreinD: HTMLElement | null = null;
+  private elFreinArG: HTMLElement | null = null;
+  private elFreinArD: HTMLElement | null = null;
   private elDir: HTMLElement | null = null;
+  private elFreinBlocG: HTMLElement | null = null;
+  private elFreinBlocD: HTMLElement | null = null;
   private elCalibrer: HTMLButtonElement | null = null;
   private elRapports: HTMLElement | null = null;
   private elJaugeGaz: HTMLElement | null = null;
-  private elJaugeFrein: HTMLElement | null = null;
+  private elJaugeFreinG: HTMLElement | null = null;
+  private elJaugeFreinD: HTMLElement | null = null;
+  private elInvite: HTMLElement | null = null;
 
   private ptrGaz = new Map<number, number>();
   private ptrFrein = new Map<number, number>();
@@ -58,17 +137,30 @@ export class ControleMobile {
     this.supportTactile =
       typeof window !== "undefined" &&
       (window.matchMedia?.("(pointer: coarse)").matches || "ontouchstart" in window || navigator.maxTouchPoints > 0);
+    this.estIos =
+      typeof navigator !== "undefined" &&
+      (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     try {
       const lu = JSON.parse(localStorage.getItem(CLE_MOBILE) ?? "{}") as Partial<ReglageMobile>;
       if (lu.mode && ["auto", "accelero", "tactile", "off"].includes(lu.mode)) this.mode = lu.mode;
-      if (typeof lu.sensibilite === "number" && Number.isFinite(lu.sensibilite)) this.sensibilite = borne(lu.sensibilite, 18, 50);
+      if (lu.orientationMode && ["auto", "paysage", "portrait"].includes(lu.orientationMode)) this.orientationMode = lu.orientationMode;
+      if (typeof lu.sensibilite === "number" && Number.isFinite(lu.sensibilite)) this.sensibilite = borne(lu.sensibilite, 16, 50);
       if (typeof lu.inverser === "boolean") this.inverser = lu.inverser;
     } catch { /* ignoré */ }
   }
 
   sauvegarder() {
     try {
-      localStorage.setItem(CLE_MOBILE, JSON.stringify({ mode: this.mode, sensibilite: this.sensibilite, inverser: this.inverser }));
+      localStorage.setItem(
+        CLE_MOBILE,
+        JSON.stringify({
+          mode: this.mode,
+          orientationMode: this.orientationMode,
+          sensibilite: this.sensibilite,
+          inverser: this.inverser,
+        }),
+      );
     } catch { /* ignoré */ }
   }
 
@@ -81,8 +173,35 @@ export class ControleMobile {
   get utiliseAccelero(): boolean {
     if (!this.actif) return false;
     if (this.mode === "tactile") return false;
-    if (this.mode === "accelero") return this.capteurEtat === "actif";
     return this.capteurEtat === "actif";
+  }
+
+  get orientationEffective(): "paysage" | "portrait" {
+    if (this.orientationMode === "paysage") return "paysage";
+    if (this.orientationMode === "portrait") return "portrait";
+    if (typeof window !== "undefined" && innerHeight > innerWidth) return "portrait";
+    return "paysage";
+  }
+
+  get doitTournerEnPaysage(): boolean {
+    return (
+      this.actif &&
+      this.orientationMode === "paysage" &&
+      typeof window !== "undefined" &&
+      innerHeight > innerWidth + 40 &&
+      !this.ignorerRotation
+    );
+  }
+
+  async appliquerOrientation() {
+    if (typeof screen === "undefined") return;
+    const o = (screen as Screen & { orientation?: ScreenOrientationLock }).orientation;
+    if (!o) return;
+    try {
+      if (this.orientationMode === "paysage" && o.lock) await o.lock("landscape");
+      else if (this.orientationMode === "portrait" && o.lock) await o.lock("portrait");
+      else if (this.orientationMode === "auto" && o.unlock) o.unlock();
+    } catch { /* verrouillage refusé hors plein écran ou navigateur desktop */ }
   }
 
   prendreActions(): string[] {
@@ -93,88 +212,137 @@ export class ControleMobile {
   }
 
   private orientationAngle(): number {
-    const o = (screen as Screen & { orientation?: { angle?: number } }).orientation;
-    if (o && typeof o.angle === "number") return o.angle;
-    const legacy = (window as Window & { orientation?: number }).orientation;
-    return typeof legacy === "number" ? legacy : 0;
+    if (typeof screen !== "undefined") {
+      const o = (screen as Screen & { orientation?: { angle?: number } }).orientation;
+      if (o && typeof o.angle === "number") return o.angle;
+    }
+    if (typeof window !== "undefined") {
+      const legacy = (window as Window & { orientation?: number }).orientation;
+      if (typeof legacy === "number") return legacy;
+    }
+    return 0;
   }
 
+  private surRotation = () => {
+    this.angleNeutre = 0;
+    this.angleFiltre = 0;
+    this.directionCourante = 0;
+    this.ignorerRotation = false;
+  };
+
   private surOrientation = (e: DeviceOrientationEvent) => {
-    if (e.gamma === null && e.beta === null) return;
+    if (e.gamma === null || e.beta === null) return;
     this.recuOrientation = true;
-    const g = e.gamma ?? 0;
-    const b = e.beta ?? 0;
-    const ang = this.orientationAngle();
-    if (ang === 90) this.angleBrut = b;
-    else if (ang === -90 || ang === 270) this.angleBrut = -b;
-    else if (ang === 180) this.angleBrut = -g;
-    else this.angleBrut = g;
+    this.recuCapteur = true;
+    if (this.capteurEtat !== "actif") this.capteurEtat = "actif";
+    this.angleBrut = angleDepuisOrientation(e.beta, e.gamma, this.orientationAngle());
   };
 
   private surMotion = (e: DeviceMotionEvent) => {
     if (this.recuOrientation) return;
     const acc = e.accelerationIncludingGravity;
     if (!acc || acc.x === null || acc.y === null) return;
-    const ang = this.orientationAngle();
-    const x = acc.x, y = acc.y;
-    let deg = 0;
-    if (ang === 90) deg = Math.atan2(y, Math.max(0.5, Math.abs(x))) * (180 / Math.PI);
-    else if (ang === -90 || ang === 270) deg = Math.atan2(-y, Math.max(0.5, Math.abs(x))) * (180 / Math.PI);
-    else if (ang === 180) deg = Math.atan2(x, Math.max(0.5, Math.abs(y))) * (180 / Math.PI);
-    else deg = Math.atan2(-x, Math.max(0.5, Math.abs(y))) * (180 / Math.PI);
-    this.angleBrut = deg;
+    this.recuCapteur = true;
+    if (this.capteurEtat !== "actif") this.capteurEtat = "actif";
+    this.angleBrut = angleDepuisAcceleration(acc.x, acc.y, acc.z ?? 0, this.orientationAngle(), this.estIos);
   };
 
-  async activerCapteurs(): Promise<"ok" | "refuse" | "indispo"> {
-    if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) {
+  async activerCapteurs(): Promise<"ok" | "refuse" | "indispo" | "https"> {
+    if (typeof window === "undefined") {
       this.capteurEtat = "indispo";
       return "indispo";
     }
-    const ctor = DeviceOrientationEvent as unknown as OrientationEventPermission;
-    if (typeof ctor.requestPermission === "function") {
-      try {
-        const res = await ctor.requestPermission();
-        if (res !== "granted") {
+    if (window.isSecureContext === false) {
+      this.capteurEtat = "https";
+      return "https";
+    }
+    const hasOrient = "DeviceOrientationEvent" in window;
+    const hasMotion = "DeviceMotionEvent" in window;
+    if (!hasOrient && !hasMotion) {
+      this.capteurEtat = "indispo";
+      return "indispo";
+    }
+
+    if (hasOrient) {
+      const ctorO = DeviceOrientationEvent as unknown as OrientationEventPermission;
+      if (typeof ctorO.requestPermission === "function") {
+        try {
+          const res = await ctorO.requestPermission();
+          if (res !== "granted") {
+            this.capteurEtat = "refuse";
+            return "refuse";
+          }
+        } catch {
           this.capteurEtat = "refuse";
           return "refuse";
         }
-      } catch {
-        this.capteurEtat = "refuse";
-        return "refuse";
       }
     }
+    if (hasMotion) {
+      const ctorM = DeviceMotionEvent as unknown as MotionEventPermission;
+      if (typeof ctorM.requestPermission === "function") {
+        try {
+          await ctorM.requestPermission();
+        } catch { /* fallback silencieux si seule l'orientation est autorisée */ }
+      }
+    }
+
     if (!this.ecoute) {
       this.ecoute = true;
-      window.addEventListener("deviceorientation", this.surOrientation, true);
-      window.addEventListener("devicemotion", this.surMotion, true);
+      if (hasOrient) window.addEventListener("deviceorientation", this.surOrientation, true);
+      if (hasMotion) window.addEventListener("devicemotion", this.surMotion, true);
     }
+    if (!this.ecouteRot) {
+      this.ecouteRot = true;
+      const so = (screen as Screen & { orientation?: ScreenOrientationLock }).orientation;
+      so?.addEventListener?.("change", this.surRotation);
+      window.addEventListener("orientationchange", this.surRotation);
+    }
+
+    // Garde l'horizon (0°) comme neutre par défaut : aucun décalage si le téléphone bouge au clic sur Rouler.
+    this.angleNeutre = 0;
+    this.angleFiltre = 0;
+    this.directionCourante = 0;
     this.capteurEtat = "actif";
-    this.calibrer();
+
     if (this.timerFallback) clearTimeout(this.timerFallback);
     this.timerFallback = window.setTimeout(() => {
-      if (!this.recuOrientation && Math.abs(this.angleBrut) < 1e-4) {
-        // Garde actif si devicemotion finit par envoyer des données ; sinon indique indispo.
-        this.capteurEtat = "indispo";
-      }
-    }, 1500);
+      if (!this.recuCapteur) this.capteurEtat = "indispo";
+    }, 2000);
     return "ok";
   }
 
   calibrer() {
     this.angleNeutre = this.angleBrut;
     this.angleFiltre = 0;
+    this.directionCourante = 0;
   }
 
   directionAccelero(dt: number): number {
-    if (!this.utiliseAccelero) return 0;
+    if (!this.utiliseAccelero) {
+      this.directionCourante = 0;
+      return 0;
+    }
     let delta = this.angleBrut - this.angleNeutre;
     if (this.inverser) delta = -delta;
-    const morte = 3;
-    const norm = Math.abs(delta) < morte ? 0 : borne((Math.abs(delta) - morte) / (this.sensibilite - morte), 0, 1) * Math.sign(delta);
-    const cible = Math.sign(norm) * Math.abs(norm) ** 1.35;
-    const alpha = 1 - Math.exp(-16 * dt);
+    const morte = 2.5;
+    const plage = Math.max(1, this.sensibilite - morte);
+    const norm = Math.abs(delta) < morte ? 0 : borne((Math.abs(delta) - morte) / plage, 0, 1) * Math.sign(delta);
+    const cible = Math.sign(norm) * Math.abs(norm) ** 1.3;
+    const alpha = 1 - Math.exp(-18 * dt);
     this.angleFiltre += (cible - this.angleFiltre) * alpha;
+    this.directionCourante = this.angleFiltre;
     return this.angleFiltre;
+  }
+
+  /** Instantané instantané (sans filtre temporel) pour la jauge d'inclinaison du menu. */
+  inclinaisonInstant(): number {
+    if (this.capteurEtat !== "actif") return 0;
+    let delta = this.angleBrut - this.angleNeutre;
+    if (this.inverser) delta = -delta;
+    const morte = 2.5;
+    const plage = Math.max(1, this.sensibilite - morte);
+    return Math.abs(delta) < morte ? 0 : borne((Math.abs(delta) - morte) / plage, 0, 1) * Math.sign(delta);
   }
 
   async garderEcranAllume(actif: boolean) {
@@ -193,8 +361,10 @@ export class ControleMobile {
     this.elZone = conteneur;
     conteneur.innerHTML = `
       <div class="tactile-haut">
-        <button type="button" data-act="menu" aria-label="Réglages">☰</button>
+        <button type="button" data-act="menu" aria-label="Menu">Menu</button>
         <button type="button" data-act="camera" aria-label="Changer de vue">Vue</button>
+        <button type="button" data-act="carte" aria-label="Carte">Carte</button>
+        <button type="button" data-act="livraisons" aria-label="Livraisons">Colis</button>
         <button type="button" data-act="calibrer" id="btn-calibrer" aria-label="Calibrer l'inclinaison" hidden>Calibrer</button>
         <button type="button" data-act="repartir" aria-label="Repartir">↺</button>
       </div>
@@ -203,12 +373,12 @@ export class ControleMobile {
           <button type="button" class="pedale-dir" data-dir="-1" aria-label="Tourner à gauche">◀</button>
           <button type="button" class="pedale-dir" data-dir="1" aria-label="Tourner à droite">▶</button>
         </div>
-        <div class="tactile-freins">
-          <button type="button" class="pedale pedale-frein" id="pedale-frein" aria-label="Freiner">
-            <span class="jauge" id="jauge-frein"></span>
+        <div class="tactile-frein-gauche" id="tactile-frein-g" hidden>
+          <button type="button" class="pedale pedale-frein" id="pedale-frein-g" aria-label="Freiner">
+            <span class="jauge" id="jauge-frein-g"></span>
             <span class="libelle">FREIN</span>
           </button>
-          <button type="button" class="pedale-mini" id="pedale-ar" aria-label="Frein arrière ou frein à main">AR</button>
+          <button type="button" class="pedale-mini" id="pedale-ar-g" aria-label="Frein arrière ou frein à main">AR</button>
         </div>
       </div>
       <div class="tactile-droite">
@@ -216,25 +386,48 @@ export class ControleMobile {
           <button type="button" data-act="monter" aria-label="Rapport supérieur">+</button>
           <button type="button" data-act="descendre" aria-label="Rapport inférieur">−</button>
         </div>
+        <div class="tactile-frein-droite" id="tactile-frein-d">
+          <button type="button" class="pedale-mini" id="pedale-ar-d" aria-label="Frein arrière ou frein à main">AR</button>
+          <button type="button" class="pedale pedale-frein" id="pedale-frein-d" aria-label="Freiner">
+            <span class="jauge" id="jauge-frein-d"></span>
+            <span class="libelle">FREIN</span>
+          </button>
+        </div>
         <button type="button" class="pedale pedale-gaz" id="pedale-gaz" aria-label="Accélérer">
           <span class="jauge" id="jauge-gaz"></span>
           <span class="libelle">GAZ</span>
         </button>
       </div>
+      <div id="invite-paysage" class="invite-paysage" role="status" hidden>
+        <div class="invite-paysage-boite">
+          <strong>Tournez votre téléphone en mode paysage</strong>
+          <p>Le mode paysage offre un champ de vision plus large et une conduite plus confortable.</p>
+          <div class="invite-paysage-actions">
+            <button type="button" id="btn-passer-portrait">Passer en portrait</button>
+            <button type="button" id="btn-masquer-invite">Masquer</button>
+          </div>
+        </div>
+      </div>
     `;
 
     this.elGaz = conteneur.querySelector("#pedale-gaz");
-    this.elFrein = conteneur.querySelector("#pedale-frein");
-    this.elFreinAr = conteneur.querySelector("#pedale-ar");
+    this.elFreinG = conteneur.querySelector("#pedale-frein-g");
+    this.elFreinD = conteneur.querySelector("#pedale-frein-d");
+    this.elFreinArG = conteneur.querySelector("#pedale-ar-g");
+    this.elFreinArD = conteneur.querySelector("#pedale-ar-d");
     this.elDir = conteneur.querySelector("#tactile-dir");
+    this.elFreinBlocG = conteneur.querySelector("#tactile-frein-g");
+    this.elFreinBlocD = conteneur.querySelector("#tactile-frein-d");
     this.elCalibrer = conteneur.querySelector("#btn-calibrer");
     this.elRapports = conteneur.querySelector("#tactile-rapports");
     this.elJaugeGaz = conteneur.querySelector("#jauge-gaz");
-    this.elJaugeFrein = conteneur.querySelector("#jauge-frein");
+    this.elJaugeFreinG = conteneur.querySelector("#jauge-frein-g");
+    this.elJaugeFreinD = conteneur.querySelector("#jauge-frein-d");
+    this.elInvite = conteneur.querySelector("#invite-paysage");
 
     const doser = (el: HTMLElement, y: number) => {
       const r = el.getBoundingClientRect();
-      return borne(1 - (y - r.top) / Math.max(1, r.height), 0.25, 1);
+      return borne(1 - (y - r.top) / Math.max(1, r.height), 0.28, 1);
     };
 
     const majPedales = () => {
@@ -243,10 +436,14 @@ export class ControleMobile {
       this.freinAr = this.ptrFreinAr.size ? 1 : 0;
       this.dirBouton = (this.ptrDroite.size ? 1 : 0) - (this.ptrGauche.size ? 1 : 0);
       this.elGaz?.classList.toggle("actif", this.gaz > 0);
-      this.elFrein?.classList.toggle("actif", this.frein > 0);
-      this.elFreinAr?.classList.toggle("actif", this.freinAr > 0);
+      this.elFreinG?.classList.toggle("actif", this.frein > 0);
+      this.elFreinD?.classList.toggle("actif", this.frein > 0);
+      this.elFreinArG?.classList.toggle("actif", this.freinAr > 0);
+      this.elFreinArD?.classList.toggle("actif", this.freinAr > 0);
       if (this.elJaugeGaz) this.elJaugeGaz.style.height = `${Math.round(this.gaz * 100)}%`;
-      if (this.elJaugeFrein) this.elJaugeFrein.style.height = `${Math.round(this.frein * 100)}%`;
+      const hf = `${Math.round(this.frein * 100)}%`;
+      if (this.elJaugeFreinG) this.elJaugeFreinG.style.height = hf;
+      if (this.elJaugeFreinD) this.elJaugeFreinD.style.height = hf;
     };
 
     const lierPedale = (el: HTMLElement | null, map: Map<number, number>) => {
@@ -267,7 +464,8 @@ export class ControleMobile {
       el.addEventListener("pointercancel", fin);
     };
     lierPedale(this.elGaz, this.ptrGaz);
-    lierPedale(this.elFrein, this.ptrFrein);
+    lierPedale(this.elFreinG, this.ptrFrein);
+    lierPedale(this.elFreinD, this.ptrFrein);
 
     const lierBoutonTenu = (el: Element | null, set: Set<number>) => {
       if (!el) return;
@@ -287,7 +485,8 @@ export class ControleMobile {
       el.addEventListener("pointerup", fin);
       el.addEventListener("pointercancel", fin);
     };
-    lierBoutonTenu(this.elFreinAr, this.ptrFreinAr);
+    lierBoutonTenu(this.elFreinArG, this.ptrFreinAr);
+    lierBoutonTenu(this.elFreinArD, this.ptrFreinAr);
     lierBoutonTenu(conteneur.querySelector('[data-dir="-1"]'), this.ptrGauche);
     lierBoutonTenu(conteneur.querySelector('[data-dir="1"]'), this.ptrDroite);
 
@@ -298,6 +497,19 @@ export class ControleMobile {
         if (act === "calibrer") this.calibrer();
         else if (act) this.actions.push(act);
       });
+    });
+
+    conteneur.querySelector("#btn-passer-portrait")?.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      this.orientationMode = "portrait";
+      this.sauvegarder();
+      void this.appliquerOrientation();
+      this.synchroniserUi(false, true);
+    });
+    conteneur.querySelector("#btn-masquer-invite")?.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      this.ignorerRotation = true;
+      if (this.elInvite) this.elInvite.hidden = true;
     });
 
     document.addEventListener("visibilitychange", () => {
@@ -314,10 +526,22 @@ export class ControleMobile {
     if (!this.elZone) return;
     const visible = this.actif && !pause;
     this.elZone.hidden = !visible;
-    if (!visible) return;
+    if (!visible) {
+      if (this.elInvite) this.elInvite.hidden = true;
+      return;
+    }
     const accel = this.utiliseAccelero;
+    const orient = this.orientationEffective;
+    this.elZone.classList.toggle("orient-paysage", orient === "paysage");
+    this.elZone.classList.toggle("orient-portrait", orient === "portrait");
+    this.elZone.classList.toggle("mode-accelero", accel);
+    this.elZone.classList.toggle("mode-boutons", !accel);
+
     if (this.elDir) this.elDir.hidden = accel;
+    if (this.elFreinBlocG) this.elFreinBlocG.hidden = !accel;
+    if (this.elFreinBlocD) this.elFreinBlocD.hidden = accel;
     if (this.elCalibrer) this.elCalibrer.hidden = !accel;
     if (this.elRapports) this.elRapports.hidden = boiteAuto;
+    if (this.elInvite) this.elInvite.hidden = !this.doitTournerEnPaysage;
   }
 }

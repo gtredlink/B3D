@@ -23,6 +23,9 @@ export interface ContexteHud {
   usagers: readonly Usager[];
   tactileActif: boolean;
   enRavitaillement: boolean;
+  orientationMobile?: "paysage" | "portrait";
+  acceleroActif?: boolean;
+  inclinaison?: number;
   credits?: number;
   degats?: EtatDegats;
   livraisons?: readonly MissionLivraison[];
@@ -62,14 +65,22 @@ export class Hud {
       this.toile.height = H;
     }
     const c = this.c;
-    const s = dpr * (ctx.tactileActif ? 0.86 : 1.0);
     c.clearRect(0, 0, W, H);
 
-    // --- Bloc compteur moderne en bas à droite (centré au-dessus des pédales sur tactile)
+    if (ctx.tactileActif) {
+      const orient = ctx.orientationMobile ?? (H > W ? "portrait" : "paysage");
+      if (orient === "portrait") this.dessinerHudPortrait(m, ctx, W, H, dpr);
+      else this.dessinerHudPaysage(m, ctx, W, H, dpr);
+      return;
+    }
+
+    const s = dpr;
+
+    // --- Bloc compteur en bas à droite (bureau)
     const l = 296 * s;
     const h = 148 * s;
-    const x = ctx.tactileActif ? Math.round((W - l) / 2) : W - l - 16 * dpr;
-    const y = ctx.tactileActif ? Math.max(58 * dpr, H - h - 148 * dpr) : H - h - 16 * dpr;
+    const x = W - l - 16 * dpr;
+    const y = H - h - 16 * dpr;
 
     c.save();
     rectArrondi(c, x, y, l, h, 14 * s);
@@ -79,20 +90,30 @@ export class Hud {
     c.strokeStyle = BORD;
     c.stroke();
 
-    // Compte-tours en barres arrondies
+    // Compte-tours en barres arrondies avec zone rouge réelle
     const f = m.fiche;
     const nb = 36;
-    const plage = f.rupteur + 500;
+    const zoneRouge = f.zoneRouge ?? f.rupteur * 0.9;
+    const plage = Math.round(f.rupteur * 1.06);
     const plein = Math.round((m.tours / plage) * nb);
-    const rouge = Math.floor(((f.rupteur * 0.9) / plage) * nb);
+    const rouge = Math.max(1, Math.floor((zoneRouge / plage) * nb));
     for (let i = 0; i < nb; i++) {
       const bw = 5.4 * s;
       const bh = (8 + (i / nb) * 14) * s;
       const bx = x + (14 + i * 7.5) * s;
       const by = y + 32 * s - bh;
-      c.fillStyle = i < plein ? (i >= rouge ? ROUGE : PAPIER) : i >= rouge ? "rgba(239,77,61,0.22)" : "rgba(255,255,255,0.12)";
+      c.fillStyle = i < plein ? (i >= rouge ? ROUGE : PAPIER) : i >= rouge ? "rgba(239,77,61,0.25)" : "rgba(255,255,255,0.12)";
       rectArrondi(c, bx, by, bw, bh, 1.8 * s);
       c.fill();
+    }
+
+    // Régime numérique discret
+    if (!m.electrique) {
+      c.fillStyle = m.tours >= zoneRouge ? ROUGE : GRIS;
+      c.font = `600 ${9.5 * s}px ${POLICE}`;
+      c.textAlign = "left";
+      c.textBaseline = "alphabetic";
+      c.fillText(`${Math.round(m.tours / 100) * 100} tr/min`, x + 14 * s, y + 46 * s);
     }
 
     // Vitesse & rapport
@@ -108,7 +129,7 @@ export class Hud {
     c.fillText("km/h", x + 156 * s, y + 84 * s);
 
     const rapTxt = m.rapport > 0 ? String(m.rapport) : m.rapport ? "R" : "N";
-    c.fillStyle = m.tours > f.rupteur * 0.9 ? ROUGE : OR;
+    c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
     c.font = `700 ${42 * s}px ${POLICE}`;
     c.textAlign = "center";
     c.fillText(rapTxt, x + 236 * s, y + 84 * s);
@@ -329,6 +350,360 @@ export class Hud {
       c.fillText(msg, W / 2, by + bh / 2 + 0.5 * dpr);
       c.restore();
     }
+  }
+
+  private dessinerJaugeInclinaison(cx: number, y: number, w: number, h: number, tilt: number, dpr: number) {
+    const c = this.c;
+    c.save();
+    rectArrondi(c, cx - w / 2, y, w, h, h / 2);
+    c.fillStyle = "rgba(18, 22, 32, 0.72)";
+    c.fill();
+    c.strokeStyle = BORD;
+    c.lineWidth = Math.max(1, dpr * 0.8);
+    c.stroke();
+    // Repère central
+    c.fillStyle = "rgba(255,255,255,0.45)";
+    c.fillRect(cx - 1 * dpr, y, 2 * dpr, h);
+    const val = borne(tilt, -1, 1);
+    const xPos = cx + val * (w / 2 - h * 0.6);
+    c.fillStyle = Math.abs(val) > 0.72 ? OR : CYAN;
+    c.beginPath();
+    c.arc(xPos, y + h / 2, h * 0.65, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+
+  private dessinerBarreRpm(m: Vehicule, x: number, y: number, w: number, h: number, nb: number, dpr: number) {
+    const c = this.c;
+    const f = m.fiche;
+    const zoneRouge = f.zoneRouge ?? f.rupteur * 0.9;
+    const plage = Math.round(f.rupteur * 1.06);
+    const plein = Math.round((m.tours / plage) * nb);
+    const rouge = Math.max(1, Math.floor((zoneRouge / plage) * nb));
+    const pas = w / nb;
+    const bw = Math.max(2 * dpr, pas * 0.74);
+    for (let i = 0; i < nb; i++) {
+      const bx = x + i * pas;
+      c.fillStyle = i < plein ? (i >= rouge ? ROUGE : PAPIER) : i >= rouge ? "rgba(239,77,61,0.28)" : "rgba(255,255,255,0.13)";
+      rectArrondi(c, bx, y, bw, h, 1.5 * dpr);
+      c.fill();
+    }
+    return zoneRouge;
+  }
+
+  private dessinerHudPaysage(m: Vehicule, ctx: ContexteHud, W: number, H: number, dpr: number) {
+    const c = this.c;
+    // 1. Minimap compacte en haut à gauche + 1 ligne statut
+    const taille = Math.round(96 * dpr);
+    const mx = Math.round(12 * dpr);
+    const my = Math.round(10 * dpr);
+    this.dessinerMinimapCompacte(m, ctx, mx, my, taille, dpr);
+
+    // 2. Crédits + emport + livraisons en haut à droite
+    let ry = 10 * dpr;
+    if (ctx.credits !== undefined) {
+      const txtC = `${ctx.credits.toLocaleString("fr-FR")} €`;
+      c.save();
+      c.font = `700 ${12 * dpr}px ${POLICE}`;
+      const bw = c.measureText(txtC).width + 18 * dpr;
+      const bh = 24 * dpr;
+      rectArrondi(c, W - bw - 12 * dpr, ry, bw, bh, 8 * dpr);
+      c.fillStyle = ENCRE; c.fill(); c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke();
+      c.fillStyle = OR; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText(txtC, W - bw / 2 - 12 * dpr, ry + bh / 2 + 0.5 * dpr);
+      c.restore();
+      ry += bh + 5 * dpr;
+    }
+    if (ctx.livraisons && ctx.livraisons.length > 0) {
+      c.save();
+      c.font = `600 ${10 * dpr}px ${POLICE}`;
+      for (const liv of ctx.livraisons.slice(0, 2)) {
+        const estPrise = liv.statut === "a_recuperer";
+        const cible = estPrise ? liv.depart : liv.arrivee;
+        const dist = Math.hypot(cible.x - m.x, cible.z - m.z);
+        const dS = dist >= 1000 ? `${(dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(dist)} m`;
+        const line = `${estPrise ? "PRISE" : "LIVRER"} [${liv.taille}] ${dS}`;
+        const lw = c.measureText(line).width + 16 * dpr;
+        rectArrondi(c, W - lw - 12 * dpr, ry, lw, 20 * dpr, 6 * dpr);
+        c.fillStyle = "rgba(18, 22, 32, 0.84)"; c.fill();
+        c.strokeStyle = estPrise ? CYAN : OR; c.lineWidth = 1.2 * dpr; c.stroke();
+        c.fillStyle = estPrise ? CYAN : OR; c.textAlign = "right"; c.textBaseline = "middle";
+        c.fillText(line, W - 20 * dpr, ry + 10 * dpr);
+        ry += 24 * dpr;
+      }
+      c.restore();
+    }
+
+    // 3. Bloc compteur plat en bas au centre (route 100 % dégagée)
+    const cw = Math.min(290 * dpr, Math.max(190 * dpr, W - 270 * dpr));
+    const ch = 58 * dpr;
+    const cx = Math.round((W - cw) / 2);
+    const cy = H - ch - 10 * dpr;
+    c.save();
+    rectArrondi(c, cx, cy, cw, ch, 12 * dpr);
+    c.fillStyle = ENCRE; c.fill();
+    c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke();
+
+    const zoneRouge = this.dessinerBarreRpm(m, cx + 10 * dpr, cy + 7 * dpr, cw - 20 * dpr, 7 * dpr, 28, dpr);
+
+    // Vitesse
+    c.fillStyle = PAPIER;
+    c.font = `700 ${28 * dpr}px ${POLICE}`;
+    c.textAlign = "right";
+    c.textBaseline = "alphabetic";
+    c.fillText(String(Math.round(m.vitesse * 3.6)), cx + 82 * dpr, cy + 44 * dpr);
+    c.fillStyle = GRIS;
+    c.font = `600 ${10 * dpr}px ${POLICE}`;
+    c.textAlign = "left";
+    c.fillText("km/h", cx + 86 * dpr, cy + 44 * dpr);
+
+    // Rapport
+    const rapTxt = m.rapport > 0 ? String(m.rapport) : m.rapport ? "R" : "N";
+    c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
+    c.font = `800 ${24 * dpr}px ${POLICE}`;
+    c.textAlign = "center";
+    c.fillText(rapTxt, cx + cw * 0.56, cy + 44 * dpr);
+
+    // Carburant / batterie à droite
+    const ratio = m.consoFacteur === 0 ? 1 : borne(m.carburant / Math.max(0.1, m.capaciteReservoir), 0, 1);
+    const coulCarb = ctx.enRavitaillement ? VERT : ratio < 0.16 ? ROUGE : ratio < 0.35 ? OR : (m.electrique ? CYAN : VERT);
+    const fx = cx + cw - 76 * dpr;
+    c.fillStyle = GRIS;
+    c.font = `700 ${9 * dpr}px ${POLICE}`;
+    c.textAlign = "left";
+    c.fillText(m.electrique ? "BAT" : "ESS", fx, cy + 29 * dpr);
+    c.fillStyle = m.panneSeche ? ROUGE : PAPIER;
+    c.textAlign = "right";
+    c.fillText(m.consoFacteur === 0 ? "∞" : m.panneSeche ? "VIDE" : `${Math.round(ratio * 100)}%`, cx + cw - 10 * dpr, cy + 29 * dpr);
+    c.fillStyle = "rgba(255,255,255,0.14)";
+    rectArrondi(c, fx, cy + 34 * dpr, 66 * dpr, 6 * dpr, 3 * dpr); c.fill();
+    if (ratio > 0.01) {
+      c.fillStyle = coulCarb;
+      rectArrondi(c, fx, cy + 34 * dpr, 66 * dpr * ratio, 6 * dpr, 3 * dpr); c.fill();
+    }
+
+    // Mini barre de grip AV / AR en bas du bloc
+    const gAv = borne(m.effortAv.usage, 0, 1), gAr = borne(m.effortAr.usage, 0, 1);
+    c.fillStyle = gAv > 0.92 ? ROUGE : gAv > 0.78 ? OR : VERT;
+    c.fillRect(cx + 12 * dpr, cy + ch - 5 * dpr, (cw * 0.42) * gAv, 2.5 * dpr);
+    c.fillStyle = gAr > 0.92 ? ROUGE : gAr > 0.78 ? OR : VERT;
+    c.fillRect(cx + cw * 0.52, cy + ch - 5 * dpr, (cw * 0.42) * gAr, 2.5 * dpr);
+    c.restore();
+
+    if (ctx.acceleroActif) {
+      this.dessinerJaugeInclinaison(W / 2, cy - 11 * dpr, Math.min(130 * dpr, cw * 0.6), 5 * dpr, ctx.inclinaison ?? 0, dpr);
+    }
+
+    if (ctx.degats && ctx.degats.total > 0.05 && cx > 72 * dpr) {
+      this.dessinerDegats(ctx.degats, m.genre === "voiture", cx - 50 * dpr, cy - 4 * dpr, dpr * 0.54);
+    }
+
+    const gp = garageProche(m.x, m.z, ctx.carte.garages);
+    if (gp && gp.dist <= RAYON_GARAGE) {
+      this.dessinerInviteGarage(gp.garage.nom, W / 2, cy - 38 * dpr, dpr);
+    }
+  }
+
+  private dessinerHudPortrait(m: Vehicule, ctx: ContexteHud, W: number, H: number, dpr: number) {
+    const c = this.c;
+    // Bande supérieure (0..50 px) réservée aux boutons tactiles
+    const topY = Math.round(56 * dpr);
+
+    // Minimap compacte en haut à gauche sous la barre
+    const taille = Math.round(88 * dpr);
+    this.dessinerMinimapCompacte(m, ctx, Math.round(10 * dpr), topY, taille, dpr);
+
+    // Compteur compact en haut à droite sous la barre
+    const cw = Math.min(186 * dpr, Math.max(150 * dpr, W - taille - 30 * dpr));
+    const ch = Math.round(88 * dpr);
+    const cx = W - cw - 10 * dpr;
+    const cy = topY;
+    c.save();
+    rectArrondi(c, cx, cy, cw, ch, 12 * dpr);
+    c.fillStyle = ENCRE; c.fill();
+    c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke();
+
+    const zoneRouge = this.dessinerBarreRpm(m, cx + 10 * dpr, cy + 8 * dpr, cw - 20 * dpr, 7 * dpr, 22, dpr);
+
+    c.fillStyle = PAPIER;
+    c.font = `700 ${32 * dpr}px ${POLICE}`;
+    c.textAlign = "right";
+    c.textBaseline = "alphabetic";
+    c.fillText(String(Math.round(m.vitesse * 3.6)), cx + 82 * dpr, cy + 50 * dpr);
+    c.fillStyle = GRIS;
+    c.font = `600 ${10 * dpr}px ${POLICE}`;
+    c.textAlign = "left";
+    c.fillText("km/h", cx + 86 * dpr, cy + 50 * dpr);
+
+    const rapTxt = m.rapport > 0 ? String(m.rapport) : m.rapport ? "R" : "N";
+    c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
+    c.font = `800 ${28 * dpr}px ${POLICE}`;
+    c.textAlign = "center";
+    c.fillText(rapTxt, cx + cw - 28 * dpr, cy + 50 * dpr);
+
+    // Carburant / batterie
+    const ratio = m.consoFacteur === 0 ? 1 : borne(m.carburant / Math.max(0.1, m.capaciteReservoir), 0, 1);
+    const coulCarb = ctx.enRavitaillement ? VERT : ratio < 0.16 ? ROUGE : ratio < 0.35 ? OR : (m.electrique ? CYAN : VERT);
+    c.fillStyle = GRIS;
+    c.font = `700 ${9.5 * dpr}px ${POLICE}`;
+    c.textAlign = "left";
+    c.fillText(m.electrique ? "BAT" : "ESS", cx + 10 * dpr, cy + 72 * dpr);
+    c.fillStyle = "rgba(255,255,255,0.14)";
+    rectArrondi(c, cx + 34 * dpr, cy + 65 * dpr, cw - 82 * dpr, 7 * dpr, 3.5 * dpr); c.fill();
+    if (ratio > 0.01) {
+      c.fillStyle = coulCarb;
+      rectArrondi(c, cx + 34 * dpr, cy + 65 * dpr, (cw - 82 * dpr) * ratio, 7 * dpr, 3.5 * dpr); c.fill();
+    }
+    c.fillStyle = m.panneSeche ? ROUGE : PAPIER;
+    c.textAlign = "right";
+    c.fillText(m.consoFacteur === 0 ? "∞" : m.panneSeche ? "VIDE" : `${Math.round(ratio * 100)}%`, cx + cw - 10 * dpr, cy + 72 * dpr);
+    c.restore();
+
+    // Crédits sous le compteur
+    let ry = cy + ch + 6 * dpr;
+    if (ctx.credits !== undefined) {
+      const txtC = `${ctx.credits.toLocaleString("fr-FR")} €`;
+      c.save();
+      c.font = `700 ${11 * dpr}px ${POLICE}`;
+      const bw = c.measureText(txtC).width + 16 * dpr;
+      rectArrondi(c, W - bw - 10 * dpr, ry, bw, 20 * dpr, 7 * dpr);
+      c.fillStyle = ENCRE; c.fill(); c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke();
+      c.fillStyle = OR; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText(txtC, W - bw / 2 - 10 * dpr, ry + 10 * dpr);
+      c.restore();
+      ry += 25 * dpr;
+    }
+
+    if (ctx.livraisons && ctx.livraisons.length > 0) {
+      const liv = ctx.livraisons[0];
+      const estPrise = liv.statut === "a_recuperer";
+      const cible = estPrise ? liv.depart : liv.arrivee;
+      const dist = Math.hypot(cible.x - m.x, cible.z - m.z);
+      const dS = dist >= 1000 ? `${(dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(dist)} m`;
+      const line = `${estPrise ? "PRISE" : "LIVRER"} [${liv.taille}] ${dS}`;
+      c.save();
+      c.font = `600 ${10 * dpr}px ${POLICE}`;
+      const lw = c.measureText(line).width + 14 * dpr;
+      rectArrondi(c, W - lw - 10 * dpr, ry, lw, 19 * dpr, 6 * dpr);
+      c.fillStyle = "rgba(18, 22, 32, 0.84)"; c.fill();
+      c.strokeStyle = estPrise ? CYAN : OR; c.lineWidth = 1.2 * dpr; c.stroke();
+      c.fillStyle = estPrise ? CYAN : OR; c.textAlign = "right"; c.textBaseline = "middle";
+      c.fillText(line, W - 17 * dpr, ry + 9.5 * dpr);
+      c.restore();
+    }
+
+    if (ctx.acceleroActif) {
+      this.dessinerJaugeInclinaison(W / 2, topY + taille + 26 * dpr, 124 * dpr, 5.5 * dpr, ctx.inclinaison ?? 0, dpr);
+    }
+
+    if (ctx.degats && ctx.degats.total > 0.05) {
+      this.dessinerDegats(ctx.degats, m.genre === "voiture", 10 * dpr, topY + taille + 24 * dpr, dpr * 0.56);
+    }
+
+    const gp = garageProche(m.x, m.z, ctx.carte.garages);
+    if (gp && gp.dist <= RAYON_GARAGE) {
+      this.dessinerInviteGarage(gp.garage.nom, W / 2, H - 165 * dpr, dpr);
+    }
+  }
+
+  private dessinerInviteGarage(nom: string, cx: number, cy: number, dpr: number) {
+    const c = this.c;
+    const msg = nom;
+    c.save();
+    c.font = `700 ${12 * dpr}px ${POLICE}`;
+    const bw = c.measureText(msg).width + 22 * dpr, bh = 28 * dpr;
+    rectArrondi(c, cx - bw / 2, cy - bh / 2, bw, bh, 9 * dpr);
+    c.fillStyle = "rgba(22, 36, 54, 0.90)"; c.fill();
+    c.strokeStyle = "#f26419"; c.lineWidth = 1.6 * dpr; c.stroke();
+    c.fillStyle = PAPIER; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText(msg, cx, cy + 0.5 * dpr);
+    c.restore();
+  }
+
+  private dessinerMinimapCompacte(m: Vehicule, ctx: ContexteHud, mx: number, my: number, taille: number, dpr: number) {
+    const c = this.c;
+    this.zoneMinimap = { x: mx / dpr, y: my / dpr, w: taille / dpr, h: taille / dpr };
+    const rayon = ctx.carte.estPiste ? 280 : 540;
+    const echelle = taille / (2 * rayon);
+    const cx = mx + taille / 2;
+    const cy = my + taille / 2;
+
+    c.save();
+    rectArrondi(c, mx, my, taille, taille, 12 * dpr);
+    c.fillStyle = ctx.carte.estPiste ? ENCRE : "rgba(22, 48, 72, 0.84)";
+    c.fill();
+    c.save();
+    rectArrondi(c, mx + 2 * dpr, my + 2 * dpr, taille - 4 * dpr, taille - 4 * dpr, 10 * dpr);
+    c.clip();
+
+    for (const rt of ctx.carte.routes) {
+      const pts = rt.points;
+      if (pts.length < 2) continue;
+      c.strokeStyle = rt.niveau > 0 ? "#e6d8a2" : rt.surface === "bitume" ? "#cbd3de" : rt.surface === "paves" ? "#a6a29a" : "#c4a77d";
+      c.lineWidth = Math.max(1.5 * dpr, (rt.largeur / 4.2) * dpr);
+      c.lineCap = "round"; c.lineJoin = "round";
+      let started = false;
+      c.beginPath();
+      const step = ctx.carte.estPiste ? 6 : 4;
+      for (let i = 0; i < pts.length; i += step) {
+        const p = pts[i];
+        const px = cx + (p.x - m.x) * echelle;
+        const py = cy + (p.z - m.z) * echelle;
+        if (Math.abs(px - cx) > taille && Math.abs(py - cy) > taille) { started = false; continue; }
+        if (!started) { c.moveTo(px, py); started = true; } else c.lineTo(px, py);
+      }
+      c.stroke();
+    }
+
+    for (const st of ctx.carte.stations) {
+      const px = cx + borne((st.x - m.x) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
+      const py = cy + borne((st.z - m.z) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
+      c.fillStyle = VERT; c.beginPath(); c.arc(px, py, 3.8 * dpr, 0, Math.PI * 2); c.fill();
+    }
+    if (ctx.livraisons) {
+      for (const liv of ctx.livraisons) {
+        const estPrise = liv.statut === "a_recuperer";
+        const cible = estPrise ? liv.depart : liv.arrivee;
+        const px = cx + borne((cible.x - m.x) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
+        const py = cy + borne((cible.z - m.z) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
+        c.fillStyle = estPrise ? CYAN : OR; c.beginPath(); c.arc(px, py, 4.5 * dpr, 0, Math.PI * 2); c.fill();
+      }
+    }
+
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(m.cap);
+    c.fillStyle = OR;
+    c.beginPath();
+    c.moveTo(0, -6.5 * dpr); c.lineTo(4.5 * dpr, 5 * dpr); c.lineTo(0, 2.8 * dpr); c.lineTo(-4.5 * dpr, 5 * dpr);
+    c.closePath(); c.fill();
+    c.restore();
+
+    c.restore();
+    rectArrondi(c, mx, my, taille, taille, 12 * dpr);
+    c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke();
+
+    // 1 ligne compacte sous la minimap (bornée à une largeur sûre)
+    const zone = ctx.carte.zoneEn(m.x, m.z);
+    const st = stationProche(m.x, m.z, ctx.carte.stations);
+    const stTxt = st && m.consoFacteur > 0 ? ` · ${st.dist >= 1000 ? `${(st.dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(st.dist)} m`}` : "";
+    const maxW = Math.round(taille + 42 * dpr);
+    let txt = `${zone}${stTxt}`;
+    c.font = `600 ${10 * dpr}px ${POLICE}`;
+    if (c.measureText(txt).width > maxW) {
+      const court = zone.split(" (")[0];
+      txt = `${court}${stTxt}`;
+      while (txt.length > 4 && c.measureText(txt + "…").width > maxW) txt = txt.slice(0, -1);
+      if (txt !== `${court}${stTxt}`) txt += "…";
+    }
+    c.textAlign = "left";
+    c.lineWidth = 3 * dpr;
+    c.strokeStyle = "rgba(18,22,32,0.82)";
+    c.lineJoin = "round";
+    c.strokeText(txt, mx + 2 * dpr, my + taille + 13 * dpr);
+    c.fillStyle = PAPIER;
+    c.fillText(txt, mx + 2 * dpr, my + taille + 13 * dpr);
+    c.restore();
   }
 
   private dessinerDegats(d: EtatDegats, estVoiture: boolean, x: number, y: number, s: number) {

@@ -37,6 +37,7 @@ const EMPORT_BASE_MOTO: Record<string, CapaciteEmport> = {
 
 const EMPORT_BASE_VOITURE: Record<string, CapaciteEmport> = {
   supercar: { tailleMax: "M", emplacements: 2, poidsMaxKg: 45 },
+  gt3rs: { tailleMax: "S", emplacements: 1, poidsMaxKg: 25 },
   berline_l6: { tailleMax: "L", emplacements: 5, poidsMaxKg: 240 },
   muscle_v8: { tailleMax: "L", emplacements: 5, poidsMaxKg: 240 },
   electrique: { tailleMax: "L", emplacements: 5, poidsMaxKg: 240 },

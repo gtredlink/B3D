@@ -200,6 +200,13 @@ export class ModeleMoto {
         a.courbe([[x, 0.59, -0.24], [x, 0.45, -0.33], [x * 0.5, 0.21, -0.12], [0.05, 0.19, 0.10]], 0.018, 0xb08d57, 12);
       }
       a.tube([0.16, 0.24, 0.24], [0.18, 0.33, 0.52], 0.046, NOIR, 0.042, 12);
+    } else if (st === "trail") {
+      // Double échappement haut droit typé Scrambler 900 avec pare-chaleur sombre
+      for (const [dy, dz] of [[0, 0], [0.10, -0.02]]) {
+        a.courbe([[0.08, 0.61 + dy * 0.3, -0.22 + dz], [0.17, 0.56 + dy, -0.14], [0.19, 0.58 + dy, 0.24]], 0.022, ALU, 12);
+        a.tube([0.19, 0.58 + dy, 0.24], [0.20, 0.61 + dy, 0.78], 0.036, 0xd4d9e0, 0.035, 12);
+        a.boite([0.018, 0.045, 0.24], [0.222, 0.59 + dy, 0.18], NOIR);
+      }
     } else if (st === "gt") {
       for (const c of [-1, 1]) {
         a.tube([c * 0.19, 0.32, 0.30], [c * 0.21, 0.42, 0.80], 0.048, ALU, 0.044, 12);
@@ -222,13 +229,13 @@ export class ModeleMoto {
       a.tube([0.195, 0.52, 0.76], [0.198, 0.54, 0.80], 0.05, NOIR, 0.03, 14);
     }
 
-    // Radiateur (sauf électrique et mono 500 refroidi par air)
+    // Radiateur discret (sauf électrique et mono 500 refroidi par air)
     if (st !== "electrique" && st !== "retro500") {
       a.boite([0.30, 0.20, 0.035], [0, 0.56, -0.375], NOIR, [-0.2, 0, 0]);
     }
 
     // Réservoir, selle et carénages spécifiques
-    const hRes = st === "custom" ? 0.78 : st === "supermotard" || st === "trail" ? 0.94 : 0.89;
+    const hRes = st === "custom" ? 0.78 : st === "supermotard" ? 0.94 : st === "trail" ? 0.88 : 0.89;
     const lRes = st === "supermotard" ? 0.12 : st === "gt" ? 0.20 : 0.165;
     a.carene([
       [-0.40, hRes - 0.01, 0.05, 0.03, 2.5],
@@ -259,13 +266,9 @@ export class ModeleMoto {
         }
       }
     } else if (st === "trail") {
-      // Sabot moteur alu + valises carrées alu
-      a.boite([0.28, 0.03, 0.44], [0, 0.22, -0.06], ALU);
-      a.boite([0.28, 0.16, 0.03], [0, 0.29, -0.28], ALU, [-0.5, 0, 0]);
-      for (const c of [-1, 1]) {
-        a.boite([0.22, 0.34, 0.44], [c * 0.28, 0.74, 0.56], 0xb8bec6);
-        a.boite([0.23, 0.04, 0.46], [c * 0.28, 0.90, 0.56], NOIR);
-      }
+      // Scrambler 900 : sabot moteur alu brossé, zéro valise ni bulle haute
+      a.boite([0.27, 0.028, 0.42], [0, 0.22, -0.05], ALU);
+      a.boite([0.27, 0.15, 0.028], [0, 0.28, -0.26], ALU, [-0.48, 0, 0]);
     } else if (st !== "custom") {
       for (const c of [-1, 1]) {
         a.boite([0.022, 0.13, 0.24], [c * 0.165, 0.80, -0.27], couleur, [0.35, c * 0.15, 0]);
@@ -273,15 +276,15 @@ export class ModeleMoto {
       }
     }
 
-    const hSelle = st === "custom" ? 0.62 : st === "supermotard" || st === "trail" ? 0.88 : 0.80;
-    const selleCoul = st === "retro500" ? 0x5c3a24 : CUIR;
+    const hSelle = st === "custom" ? 0.62 : st === "supermotard" ? 0.88 : 0.80;
+    const selleCoul = st === "retro500" ? 0x5c3a24 : st === "trail" ? 0x6b4428 : CUIR;
     a.carene([
       [0.08, hSelle, 0.07, 0.03, 3],
       [0.18, hSelle - 0.005, 0.115, 0.035, 3.5],
       [0.34, hSelle, 0.135, 0.035, 3.5],
-      [0.45, st === "supermotard" || st === "retro500" ? hSelle + 0.005 : hSelle + 0.035, 0.12, 0.04, 3.5],
-      [0.62, st === "custom" || st === "retro500" ? hSelle + 0.01 : hSelle + 0.075, 0.10, 0.03, 3.5],
-      [0.70, st === "custom" || st === "retro500" ? hSelle + 0.01 : hSelle + 0.08, 0.07, 0.02, 3],
+      [0.45, st === "supermotard" || st === "retro500" || st === "trail" ? hSelle + 0.005 : hSelle + 0.035, 0.12, 0.04, 3.5],
+      [0.62, st === "custom" || st === "retro500" || st === "trail" ? hSelle + 0.01 : hSelle + 0.075, 0.10, 0.03, 3.5],
+      [0.70, st === "custom" || st === "retro500" || st === "trail" ? hSelle + 0.01 : hSelle + 0.08, 0.07, 0.02, 3],
     ], selleCoul);
     a.carene([
       [0.20, hSelle - 0.045, 0.08, 0.025, 3],
@@ -312,10 +315,6 @@ export class ModeleMoto {
       a.tube([c * 0.04, 0.10, 0.0], [c * 0.20, yPoig + 0.015, st === "custom" ? 0.08 : 0.03], 0.012, NOIR);
       a.tube([c * 0.20, yPoig + 0.015, st === "custom" ? 0.08 : 0.03], [c * xPoig, yPoig, zPoig], 0.012, NOIR);
       a.tube([c * (xPoig - 0.11), yPoig + 0.008, st === "custom" ? 0.155 : 0.055], [c * (xPoig + 0.005), yPoig - 0.002, zPoig + 0.005], 0.018, CUIR);
-      if (st === "supermotard" || st === "trail") {
-        // Protège-mains
-        a.boite([0.13, 0.06, 0.04], [c * (xPoig - 0.04), yPoig + 0.01, 0.035], couleur);
-      }
       a.tube([c * 0.22, yPoig + 0.025, 0.03], [c * 0.29, yPoig + 0.15, -0.02], 0.006, NOIR);
       a.bille(0.05, [c * 0.305, yPoig + 0.17, -0.025], NOIR, [1, 0.62, 0.3]);
       a.boite([0.06, 0.022, 0.03], [c * 0.16, -0.06, -0.09], 0xf08a24);
@@ -325,20 +324,37 @@ export class ModeleMoto {
     a.tube([0, 0.05, 0], [0, -0.17, 0], 0.028, GRIS);
     a.tube([0, 0.05, 0.0], [0, 0.10, 0.0], 0.03, NOIR);
 
+    if (st === "supermotard") {
+      // Protège-mains
+      for (const c of [-1, 1]) a.boite([0.13, 0.06, 0.04], [c * (xPoig - 0.04), yPoig + 0.01, 0.035], couleur);
+    }
+    if (st === "trail") {
+      // Barre de renfort de guidon scrambler + soufflets de fourche noirs
+      a.tube([-0.22, yPoig + 0.035, 0.035], [0.22, yPoig + 0.035, 0.035], 0.008, ALU);
+      for (const c of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          a.ajouter(new THREE.TorusGeometry(0.027, 0.009, 6, 12).rotateX(Math.PI / 2).translate(c * 0.105, -0.31 - i * 0.028, -0.03), NOIR);
+        }
+      }
+    }
+
     // Tête de fourche et bulle selon le style
     if (st === "sportive") {
       a.boite([0.34, 0.24, 0.20], [0, 0.02, -0.14], couleur, [-0.35, 0, 0]);
       a.boite([0.24, 0.22, 0.016], [0, 0.20, -0.14], 0x3b4d63, [-0.75, 0, 0]);
-    } else if (st === "gt" || st === "trail") {
+    } else if (st === "gt") {
       a.boite([0.30, 0.20, 0.16], [0, 0.0, -0.13], couleur, [-0.25, 0, 0]);
       a.boite([0.26, 0.32, 0.016], [0, 0.24, -0.12], 0x7ba4c0, [-0.32, 0, 0]);
-      if (st === "trail") a.boite([0.16, 0.03, 0.28], [0, -0.14, -0.24], couleur, [0.15, 0, 0]); // bec de canard
     } else if (st === "supermotard") {
       a.boite([0.22, 0.22, 0.06], [0, -0.02, -0.14], couleur, [-0.2, 0, 0]);
       a.boite([0.14, 0.028, 0.34], [0, -0.19, -0.22], couleur, [0.08, 0, 0]); // garde-boue haut
     } else {
       a.ajouter(new THREE.SphereGeometry(0.095, 16, 10).scale(1, 1, 0.75).translate(0, -0.045, -0.115), NOIR);
-      a.ajouter(new THREE.TorusGeometry(0.078, 0.013, 8, 20).rotateX(-this.f.angleColonne).translate(0, -0.045, -0.188), st === "retro500" ? ALU : accent);
+      a.ajouter(new THREE.TorusGeometry(0.078, 0.013, 8, 20).rotateX(-this.f.angleColonne).translate(0, -0.045, -0.188), st === "retro500" || st === "trail" ? ALU : accent);
+      if (st === "trail") {
+        // Grille de protection du phare rond scrambler
+        for (const dy of [-0.032, 0, 0.032]) a.tube([-0.075, -0.045 + dy, -0.196], [0.075, -0.045 + dy, -0.196], 0.004, NOIR);
+      }
       if (st === "triple" || st === "roadster") {
         a.boite([0.18, 0.09, 0.012], [0, 0.095, -0.125], couleur, [-0.6, 0, 0]);
       }
@@ -457,7 +473,7 @@ export class ModeleMoto {
     const cote = Math.min(1, Math.max(-1, m.decalagePilote / 0.045)), couche = Math.min(1, m.vitesse / 55);
     const bassin = new THREE.Vector3(
       cote * (st === "custom" ? 0.08 : 0.10),
-      st === "custom" ? 0.69 : st === "supermotard" || st === "trail" ? 0.99 : 0.93,
+      st === "custom" ? 0.69 : st === "supermotard" ? 0.99 : 0.93,
       st === "custom" ? 0.34 : 0.33,
     );
     this.buste.position.copy(bassin);

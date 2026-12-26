@@ -49,12 +49,12 @@ function energieBande(buf: Float32Array, sr: number, fMin: number, fMax: number,
   return energie;
 }
 
-test("DSP moteur : tous les 19 véhicules produisent un signal fini, borné et sans offset DC", () => {
+test("DSP moteur : tous les 20 véhicules produisent un signal fini, borné et sans offset DC", () => {
   const tous = [
     ...MOTOS.map((m) => ({ f: m, genre: "moto" as const })),
     ...VOITURES.map((v) => ({ f: v, genre: "voiture" as const })),
   ];
-  assert.equal(tous.length, 19);
+  assert.equal(tous.length, 20);
   for (const { f, genre } of tous) {
     for (const [rpm, ch, vit, dec] of [
       [0, 0, 0, 0],
@@ -74,7 +74,6 @@ test("DSP moteur : tous les 19 véhicules produisent un signal fini, borné et s
 });
 
 test("DSP Mono 500 : ralenti rond et grave (50-150 Hz >> >1200 Hz) avec vraies pulsations « poum poum »", () => {
-  // À 1150 tr/min, on saute la mise en régime puis on capture ~0,5 s (24000 échantillons)
   const s = new SyntheMoteur(SR, profilPourVehicule("mono500", "mono", "moto"));
   for (let i = 0; i < 8000; i++) s.echantillon(1150, 0.12, 7400, 0, 0);
   const buf = new Float32Array(24000);
@@ -84,8 +83,7 @@ test("DSP Mono 500 : ralenti rond et grave (50-150 Hz >> >1200 Hz) avec vraies p
   const eHaut = energieBande(buf, SR, 1200, 4000, 40);
   assert.ok(eBas > eHaut * 4, `mono500 pas assez grave : eBas=${eBas.toExponential(2)} vs eHaut=${eHaut.toExponential(2)}`);
 
-  // Modulation d'enveloppe nette (vrais "poum poum" séparés, pas un bourdon continu)
-  const trame = 800; // ~16.7 ms
+  const trame = 800;
   let minRms = Infinity, maxRms = 0;
   for (let i = 0; i + trame <= buf.length; i += trame) {
     const val = rms(buf.subarray(i, i + trame));
@@ -95,7 +93,7 @@ test("DSP Mono 500 : ralenti rond et grave (50-150 Hz >> >1200 Hz) avec vraies p
   assert.ok(maxRms > minRms * 1.8, `modulation faible sur Mono 500 : max=${maxRms.toFixed(3)} vs min=${minRms.toFixed(3)}`);
 });
 
-test("DSP moteur : caractères acoustiques distincts (500 vs 125, V-Twin 315°, Twin 270°, I4, V8, V10, électrique, rupteur)", () => {
+test("DSP moteur : caractères acoustiques distincts (500 vs 125, Scrambler 900 270°, V-Twin 315°, Flat-6, V8, V10, électrique, rupteur)", () => {
   const p500 = profilPourVehicule("mono500", "mono", "moto");
   const p125 = profilPourVehicule("mono125", "mono", "moto");
   assert.ok(p500.bodyHz < p125.bodyHz && p500.freqPot < p125.freqPot && p500.decay < p125.decay);
@@ -103,9 +101,17 @@ test("DSP moteur : caractères acoustiques distincts (500 vs 125, V-Twin 315°, 
   const b125 = generer("mono125", "mono", "moto", 6500, 0.8, 9800, 18, 0, 12000);
   assert.ok(passagesZero(b500) < passagesZero(b125), `z500=${passagesZero(b500)} vs z125=${passagesZero(b125)}`);
 
+  // Scrambler 900 : twin 270° plus profond et plus riche en pétarades que le roadster 750
+  const pScram = profilPourVehicule("trail", "twin", "moto");
+  const pRoad = profilPourVehicule("roadster", "twin", "moto");
+  assert.deepEqual(pScram.angles, [0, 270]);
+  assert.ok(pScram.freqPot < pRoad.freqPot && pScram.bodyDb > pRoad.bodyDb && pScram.pop > pRoad.pop);
+
   assert.deepEqual(profilPourVehicule("custom", "vtwin", "moto").angles, [0, 315]);
   assert.deepEqual(profilPourVehicule("roadster", "twin", "moto").angles, [0, 270]);
   assert.equal(profilPourVehicule("sportive", "i4", "moto").angles.length, 4);
+  assert.equal(profilPourVehicule("gt3rs", "flat6", "voiture").angles.length, 6);
+  assert.ok(profilPourVehicule("gt3rs", "flat6", "voiture").cutoffMax > profilPourVehicule("berline_l6", "l6", "voiture").cutoffMax);
   assert.equal(profilPourVehicule("muscle", "v8", "voiture").angles.length, 8);
   assert.equal(profilPourVehicule("supercar", "v10", "voiture").angles.length, 10);
 

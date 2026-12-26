@@ -7,7 +7,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 ## Contenu
 
 - Grande Île d'Azur (~121 km²) : ville côtière (Port-Azur), Autodrome, autoroute A1 avec viaduc, col alpin en lacets, canyon, spéciale gravier et pistes de terre. La piste d'essai de 3,1 km reste aussi accessible depuis le menu.
-- 19 véhicules (10 motos et 9 voitures) avec physique dédiée, synthèse sonore moteur en temps réel (`AudioWorklet`), usure de carburant et dégâts progressifs selon la vitesse d'impact.
+- 20 véhicules (10 motos et 10 voitures) avec physique dédiée, synthèse sonore moteur en temps réel (`AudioWorklet`), usure de carburant et dégâts progressifs selon la vitesse d'impact.
 - Stations-service, garages (pièces performance et cosmétique) et missions de livraison (tailles S à XL selon l'emport du véhicule).
 - Clavier, manette et commandes mobiles (tactile et accéléromètre).
 

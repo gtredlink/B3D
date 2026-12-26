@@ -5,7 +5,7 @@ import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { CITADINE, COUPE, MUSCLE_V8, RALLYE, SUPERCAR, VOITURE_ELEC, VOITURES } from "../src/voitures.ts";
+import { CITADINE, COUPE, GT3_RS, MUSCLE_V8, RALLYE, SUPERCAR, VOITURE_ELEC, VOITURES } from "../src/voitures.ts";
 
 const plat = (mu = 1) => () => ({ hauteur: 0, mu, roulement: 0.015 });
 
@@ -17,7 +17,6 @@ test("catalogue motos : les 10 modèles sont stables (virage, slalom, freinage, 
     m.tempAv = m.tempAr = 75;
     Object.assign(m.aides, NIVEAUX.route.aides);
 
-    // Slalom doux + virage établi
     for (let i = 0; i < 6000; i++) {
       const t = i / 1000;
       const dir = t < 2 ? 0.55 : Math.sin(t * 2) * 0.5;
@@ -26,7 +25,6 @@ test("catalogue motos : les 10 modèles sont stables (virage, slalom, freinage, 
     }
     assert.equal(m.raisonChute, "", `${f.nom} a chuté : ${m.raisonChute}`);
 
-    // Freinage ABS depuis 80 km/h
     m.placer(0, 0, 0, plat(), 22);
     for (let i = 0; i < 3000; i++) {
       m.pas({ ...COMMANDES_NEUTRES, freinAvant: 0.9, freinArriere: 0.3, embrayage: 1 }, plat());
@@ -59,7 +57,7 @@ test("catalogue motos : vraies différences physiques entre architectures", () =
   // Custom frotte plus tôt que sportive
   assert.ok(CUSTOM.angleMax < SPORTIVE.angleMax - 0.25);
 
-  // Trail et Supermotard gardent plus d'adhérence sur gravier que le roadster
+  // Scrambler 900 et Supermotard gardent plus d'adhérence sur gravier que le roadster
   const accelGravier = (f: typeof ROADSTER) => {
     const m = new Moto(f);
     m.placer(0, 0, 0, plat(0.55), 5);
@@ -70,7 +68,7 @@ test("catalogue motos : vraies différences physiques entre architectures", () =
   assert.ok(accelGravier(TRAIL) > accelGravier(ROADSTER));
   assert.ok(accelGravier(SUPERMOTARD) > accelGravier(ROADSTER));
 
-  // Frein moteur mono supermotard > 4 cyl sportive
+  // Frein moteur mono / scrambler > 4 cyl sportive
   const decel = (f: typeof ROADSTER) => {
     const m = new Moto(f);
     m.placer(0, 0, 0, plat(), 25);
@@ -79,10 +77,11 @@ test("catalogue motos : vraies différences physiques entre architectures", () =
   };
   assert.ok(decel(SUPERMOTARD) > decel(SPORTIVE));
   assert.ok(decel(MONO500) > decel(SPORTIVE));
+  assert.ok(decel(TRAIL) > decel(SPORTIVE));
 });
 
-test("catalogue voitures : les 9 modèles accélèrent, freinent et conservent l'énergie en roue libre", () => {
-  assert.equal(VOITURES.length, 9);
+test("catalogue voitures : les 10 modèles accélèrent, freinent et conservent l'énergie en roue libre", () => {
+  assert.equal(VOITURES.length, 10);
   for (const f of VOITURES) {
     const v = new Voiture(f);
     v.placer(0, 0, 0, plat(), 0);
@@ -93,7 +92,6 @@ test("catalogue voitures : les 9 modèles accélèrent, freinent et conservent l
     }
     assert.ok(v.u > 15, `${f.nom} trop lente après 5 s : ${v.u.toFixed(1)} m/s`);
 
-    // Freinage depuis 90 km/h
     v.placer(0, 0, 0, plat(), 25);
     for (let i = 0; i < 3500; i++) v.pas({ ...COMMANDES_NEUTRES, freinAvant: 1 }, plat());
     assert.ok(v.u < 2.5, `${f.nom} freinage insuffisant : ${v.u.toFixed(1)} m/s`);
@@ -101,7 +99,7 @@ test("catalogue voitures : les 9 modèles accélèrent, freinent et conservent l
   }
 });
 
-test("catalogue voitures : différences d'architecture (puissance, intégrale pluie, appui aéro, turbo, électrique)", () => {
+test("catalogue voitures : différences d'architecture (puissance, intégrale pluie, appui aéro GT3 RS, turbo, électrique)", () => {
   const vitesseApres = (f: typeof COUPE, s = 5, mu = 1, alt = 0) => {
     const v = new Voiture(f);
     v.altitudeBase = alt;
@@ -113,10 +111,12 @@ test("catalogue voitures : différences d'architecture (puissance, intégrale pl
   const vCit = vitesseApres(CITADINE).u;
   const vCoup = vitesseApres(COUPE).u;
   const vMusc = vitesseApres(MUSCLE_V8).u;
+  const vGt3 = vitesseApres(GT3_RS).u;
   const vSup = vitesseApres(SUPERCAR).u;
   assert.ok(vSup > vMusc && vMusc > vCoup && vCoup > vCit, `cit=${vCit.toFixed(1)}, coupe=${vCoup.toFixed(1)}, muscle=${vMusc.toFixed(1)}, super=${vSup.toFixed(1)}`);
+  assert.ok(vGt3 > vMusc, `gt3=${vGt3.toFixed(1)} vs muscle=${vMusc.toFixed(1)}`);
 
-  // Turbo : la pression monte progressivement sur la Rallye
+  // Turbo : la pression monte rapidement sur la Rallye
   const ral = vitesseApres(RALLYE, 2.5);
   assert.ok(ral.pressionTurbo > 0.5, `turbo boost=${ral.pressionTurbo}`);
 
@@ -124,14 +124,39 @@ test("catalogue voitures : différences d'architecture (puissance, intégrale pl
   assert.ok(vitesseApres(VOITURE_ELEC, 4, 0.55).u > vitesseApres(MUSCLE_V8, 4, 0.55).u);
   assert.ok(vitesseApres(RALLYE, 4, 0.55).u > vitesseApres(COUPE, 4, 0.55).u);
 
-  // Appui aéro : la charge verticale de la supercar à 250 km/h dépasse nettement son poids statique
+  // Appui aéro : GT3 RS génère encore plus d'appui que la supercar à 250 km/h
   const sc = new Voiture(SUPERCAR);
   sc.placer(0, 0, 0, plat(), 70);
   for (let i = 0; i < 800; i++) sc.pas({ ...COMMANDES_NEUTRES, embrayage: 1 }, plat());
-  assert.ok(sc.chargeAv + sc.chargeAr > sc.masse * 9.81 + 2000, `appui insuffisant : ${sc.chargeAv + sc.chargeAr} vs ${sc.masse * 9.81}`);
+  const appuiSc = (sc.chargeAv + sc.chargeAr) - sc.masse * 9.81;
+  assert.ok(appuiSc > 2000, `appui supercar insuffisant : ${appuiSc}`);
+
+  const gt3 = new Voiture(GT3_RS);
+  gt3.placer(0, 0, 0, plat(), 70);
+  for (let i = 0; i < 800; i++) gt3.pas({ ...COMMANDES_NEUTRES, embrayage: 1 }, plat());
+  const appuiGt3 = (gt3.chargeAv + gt3.chargeAr) - gt3.masse * 9.81;
+  assert.ok(appuiGt3 > appuiSc, `appui GT3 RS (${appuiGt3.toFixed(0)}) doit dépasser la supercar (${appuiSc.toFixed(0)})`);
 
   // Électrique : aucune perte de puissance à 2 800 m
   const eMer = vitesseApres(VOITURE_ELEC, 4, 1, 0).u;
   const eCol = vitesseApres(VOITURE_ELEC, 4, 1, 2800).u;
   assert.ok(eCol >= eMer * 0.99, `voiture élec alt : ${eCol.toFixed(2)} vs ${eMer.toFixed(2)}`);
+});
+
+test("cohérence zones rouges, courbes de couple et géométrie d'empattement des 20 véhicules", () => {
+  for (const m of MOTOS) {
+    assert.ok(m.zoneRouge !== undefined, `${m.nom} sans zoneRouge`);
+    assert.ok(m.zoneRouge > m.ralenti && m.zoneRouge < m.rupteur, `${m.nom} zoneRouge incohérente`);
+    const lastRpm = m.couple[m.couple.length - 1][0];
+    assert.ok(lastRpm >= m.rupteur, `${m.nom} courbe de couple trop courte (${lastRpm} < ${m.rupteur})`);
+  }
+  for (const v of VOITURES) {
+    assert.ok(v.zoneRouge !== undefined, `${v.nom} sans zoneRouge`);
+    assert.ok(v.zoneRouge > v.ralenti && v.zoneRouge < v.rupteur, `${v.nom} zoneRouge incohérente`);
+    const lastRpm = v.couple[v.couple.length - 1][0];
+    assert.ok(lastRpm >= v.rupteur, `${v.nom} courbe de couple trop courte (${lastRpm} < ${v.rupteur})`);
+    // Empattement symétrique centré dans la longueur hors-tout avec porte-à-faux réalistes
+    const porteAFaux = (v.longueur - v.empattement) / 2;
+    assert.ok(porteAFaux > v.rayonRoue + 0.2, `${v.nom} porte-à-faux trop court : ${porteAFaux.toFixed(2)}`);
+  }
 });
