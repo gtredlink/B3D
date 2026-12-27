@@ -9,7 +9,8 @@ import { DecorProcedural } from "./carte/renduMonde.ts";
 import type { Carte, PointDepart } from "./carte/types.ts";
 import { chocs } from "./chocs.ts";
 import { SystemeDebris } from "./debris.ts";
-import { appliquerImpactDegats, creerDegats, enfoncementChoc, SEUIL_TOLE, raclerDegats, reparerDegats } from "./degats.ts";
+import { CircuitFeux, eclaircirVitres } from "./autoMatieres.ts";
+import { appliquerImpactDegats, creerDegats, ECLATEMENT_MOTO, enfoncementChoc, ROBUSTESSE, SEUIL_FEUX, SEUIL_TOLE, raclerDegats, reparerDegats } from "./degats.ts";
 import { ACTIONS, Entrees, type Action } from "./entrees.ts";
 import {
   CLE_GARAGE,
@@ -93,6 +94,10 @@ if (entrees.mobile.supportTactile) ($("bloc-touches") as HTMLDetailsElement).ope
 const degatsVoiture = creerDegats();
 const degatsMoto = creerDegats();
 const degatsActifs = () => (v === voiture ? degatsVoiture : degatsMoto);
+/** Courant des feux du véhicule conduit. */
+declare const __VERSION__: string;
+document.getElementById("version")!.textContent = __VERSION__;
+const circuitJoueur = new CircuitFeux(), feuxAllumes = () => circuitJoueur.allume();
 
 // --- Cartes, mémoire persistante, fil d'Ariane et circulation
 const memoire = new MemoireMondes();
@@ -332,8 +337,8 @@ function roulerDebris(): number {
 /** Froisse la moto et sème ce qui s'en arrache. `n` : poussée vers l'intérieur, repère de la moto. */
 function jeterPiecesMoto(x: number, z: number, nx: number, nz: number, vit: number, vx: number, vz: number) {
   const f = borne(vit * 0.22, 0.8, 5), h = () => (Math.random() - 0.5) * f;
-  // Au-delà d'environ 75 km/h encaissés, la moto éclate : roues, fourche, réservoir, selle et carénages partent chacun de leur côté.
-  if (vit > 21) {
+  // Au-delà de 160 km/h encaissés, la moto éclate : roues, fourche, réservoir, selle et carénages partent chacun de leur côté.
+  if (vit >= ECLATEMENT_MOTO) {
     const morceaux = modeleMoto.pulveriser();
     if (morceaux.length) {
       const F = borne(vit * 0.2, 4, 9), e = () => (Math.random() - 0.5) * 2 * F;
@@ -371,14 +376,15 @@ let usagers: (UsagerVisible | null)[] = [];
 const motards = [0, 1, 2].map(() => ({ corps: new Pantin(), modele: new ModelePantin(monde.scene) }));
 let motardSuivant = 0;
 /** Tôle plus tendre que celle du joueur : ses propres dégâts se voient au compteur, ceux des autres doivent se lire sur la carrosserie. */
-const TENDRE = 1.55;
+const TENDRE = 1.25;
 /** Abîme un usager touché en (px, pz) à `vn` m/s encaissés : tôle froissée, pièces arrachées, fumée, motard jeté. */
 function blesserUsager(i: number, px: number, pz: number, nx: number, nz: number, vn: number) {
   const o = traficActif.usagers[i], m = usagers[i]; if (!o || !m || vn < SEUIL_TOLE * 0.7) return;
   const s = Math.sin(o.cap), c = Math.cos(o.cap), dx = px - o.x, dz = pz - o.z, x = dx * c + dz * s, z = -(dx * s - dz * c), ax = nx * c + nz * s, az = -(nx * s - nz * c);
-  if (vn >= 30) m.pulveriser(x, z, ax, az, vn); else m.deformer(x, z, ax, az, enfoncementChoc(SEUIL_TOLE + 0.2 + vn * TENDRE));
+  if (vn >= (m.moto ? ECLATEMENT_MOTO : 38)) m.pulveriser(x, z, ax, az, vn); else m.deformer(x, z, ax, az, enfoncementChoc(SEUIL_TOLE + 0.2 + vn * TENDRE));
   const pres = Math.hypot(o.x - v.x, o.z - v.z) < 140, h = () => Math.random() - 0.5;
-  for (const p of m.arracher(x, z, vn)) if (pres) debris.projeterPiece(p.objet, o.vx * 0.6 + h() * 4, 1.6 + Math.random() * Math.min(3, vn * 0.2), o.vz * 0.6 + h() * 4, 0.08, "plat", p.nom.replace(/[GD]$/, "").replace(/^pareChocs.*/, "bouclier").replace("porte", "coffre"));
+  for (const p of m.arracher(x, z, vn * ROBUSTESSE)) if (pres) debris.projeterPiece(p.objet, o.vx * 0.6 + h() * 4, 1.6 + Math.random() * Math.min(3, vn * 0.2), o.vz * 0.6 + h() * 4, 0.08, "plat", p.nom.replace(/[GD]$/, "").replace(/^pareChocs.*/, "bouclier").replace("porte", "coffre"));
+  if (vn > SEUIL_FEUX) m.couperFeux();
   if (m.moto && vn > 2 && m.ejecter() && pres) {
     const q = motards[motardSuivant++ % motards.length], y = carteActive.hauteurSol(o.x, o.z);
     q.corps.lancer({ x: o.x, y, z: o.z, cap: o.cap, roulis: m.roulis, tangage: 0, vx: Math.sin(o.cap) * o.vit * 0.9 + o.vx * 0.1, vy: Math.min(2.5, vn * 0.12), vz: -Math.cos(o.cap) * o.vit * 0.9 + o.vz * 0.1, choc: vn });
@@ -2075,7 +2081,7 @@ function avancer(dt: number) {
           const mU = usagers[idxU];
           if (mU) {
             blesserUsager(idxU, info.px, info.pz, -info.nx, -info.nz, vnU);
-            if (vnU >= 32) debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
+            if (vnU >= 40) debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
           }
         }
       }, faucherMobilier, (o, c, vn) => blesserUsager(traficActif.usagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn));
@@ -2245,9 +2251,13 @@ function image(t: number) {
   modeleMoto.racine.visible = v === moto;
   modelePantin.suivre(pantin);
   modeleVoiture.racine.visible = v === voiture;
+  // Un choc a coupé les feux : ils vacillent, puis plus rien jusqu'à la réparation.
+  if (degatsActifs().feuxCoupes !== circuitJoueur.coupe) { if (circuitJoueur.coupe) circuitJoueur.retablir(); else { circuitJoueur.couper(); if (monde.nuit > 0.15) dire("Feux hors service : réparez ou repartez", 3); } }
+  modeleMoto.feuxAllumes = modeleVoiture.feuxAllumes = feuxAllumes();
   if (v === moto) modeleMoto.suivre(moto, freine, camera.interieure);
   else {
     modeleVoiture.suivre(voiture, freine && voiture.rapport >= 0, camera.interieure);
+    eclaircirVitres(camera.interieure);
     modeleVoiture.taxiOccupe(livraisons.actives.some((m) => m.statut === "en_cours" && estTaxi(m)));
   }
   ombreMoto.mesh.visible = v === moto;
@@ -2269,8 +2279,9 @@ function image(t: number) {
     if (temps > prochainCiel || temps < prochainCiel - 1) { prochainCiel = temps + 0.25; monde.reglerHeure(heure); }
   }
   allumerFeux(monde.nuit);
+  if (traficActif instanceof TraficReseau) monde.mettreFeux(traficActif.temps);
   monde.pleinPhare = pleinPhare; entrees.mobile.afficherPhares(monde.nuit > 0.15, pleinPhare);
-  if (modeHeure !== "jour") monde.eclairer(v.x, v.y, v.z, v.cap, v.gabarit.demiLongueur + 0.1, carteActive.lampadaires ?? [], temps);
+  if (modeHeure !== "jour") monde.eclairer(v.x, v.y, v.z, v.cap, v.gabarit.demiLongueur + 0.1, carteActive.lampadaires ?? [], temps, feuxAllumes());
   monde.suivre(pos, camera.cam.position, vit, temps);
   balises.suivre(epreuve ? balisesEpreuve : livraisons.actives, carteActive.hauteurSol, temps);
   rendu.dessiner(monde.scene, camera.cam, mouille);

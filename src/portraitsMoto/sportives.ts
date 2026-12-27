@@ -1,5 +1,5 @@
 /** Portraits des sportives carénées. */
-import { ALU, NOIRMAT, OR, ORANGE, REFLECTEUR as REFLET, anodise, matiere, type P3 } from "../motoFormes.ts";
+import { ALU, NOIRMAT, OR, ORANGE, MIROIR as REFLET, anodise, matiere, type P3 } from "../motoFormes.ts";
 import type { PortraitMoto } from "../motoPortraits.ts";
 import { ARGENT, BRONZE, COLLECTEUR, FEU, GRAPHITE, GRIS, JOUR, MOULE, NOIRVERNIS, OPTIQUE, TITANE_MAT, TROU, bloc, brasPlein, bulle, collecteurs, dosseret, fond, gardeBoueCourt, radiateur, tablette } from "./commun.ts";
 

@@ -8,7 +8,7 @@ import { matiereMoto } from "./motoFormes.ts";
 import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
 import { Conducteur } from "./autoConducteur.ts";
 import { habitacle } from "./autoHabitacle.ts";
-import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, STOP, TABLEAU, VERRE } from "./autoMatieres.ts";
+import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
 import type { EtatDegats } from "./degats.ts";
 import type { Voiture } from "./physique/voiture.ts";
@@ -70,6 +70,9 @@ export class ModeleVoiture {
   private lumineux: THREE.Mesh | null = null;
   private escamotables: THREE.Object3D | null = null;
   private ouverturePhares = 0;
+  /** Optiques avant (fixes ou escamotables) et halos : sombres quand un choc a coupé le courant. */
+  private projecteurs: THREE.Mesh[] = []; private halos: THREE.Mesh[] = [];
+  feuxAllumes = true;
 
   constructor(v: Voiture) {
     const f = v.fiche, vis = f.visuel, c = this.repereCaisse;
@@ -85,20 +88,20 @@ export class ModeleVoiture {
     maille(g.opaque, ENVERS, this.corpsGroupe, false);
     if (g.verre) { this.verre = maille(g.verre, VERRE, this.corpsGroupe, false); this.verre.renderOrder = 2; }
     if (g.feu) this.feux = maille(g.feu, FEU, this.corpsGroupe, false);
-    if (g.phare) this.optiques = maille(g.phare, PHARE, this.corpsGroupe, false);
+    if (g.phare) this.projecteurs.push(this.optiques = maille(g.phare, PHARE, this.corpsGroupe, false));
     this.clignos = g.clignos.map((cg) => (cg ? maille(cg, CLIGNO_ETEINT, this.corpsGroupe, false) : null));
     const esc = geoEscamotables(ca);
     if (esc) {
       const ge = geometries(esc.groupe.userData.soupe as Soupe);
       esc.groupe.position.set(0, esc.pivotY, esc.pivotZ);
       maille(ge.opaque, OPAQUE, esc.groupe, false);
-      if (ge.phare) maille(ge.phare, PHARE, esc.groupe, false);
-      esc.groupe.add(new THREE.Mesh(geoHalos(esc.halos, [], null, 0.18), HALO));
+      if (ge.phare) this.projecteurs.push(maille(ge.phare, PHARE, esc.groupe, false));
+      const h = new THREE.Mesh(geoHalos(esc.halos, [], null, 0.18), HALO); esc.groupe.add(h); this.halos.push(h);
       this.corpsGroupe.add(esc.groupe);
       this.escamotables = esc.groupe;
     }
     const halo = new THREE.Mesh(geoHalos(esc ? [] : centres(g.phare, -0.06), centres(g.feu, 0.06), null), HALO);
-    this.corpsGroupe.add(halo);
+    this.corpsGroupe.add(halo); this.halos.push(halo);
 
     // Roues aux positions physiques, ramenées à fleur d'aile (ou sous les garde-boues cycle pour une barquette).
     const sportif = f.freinAvant > 2000 || Boolean(f.appuiAero), ancien = vis.carrosserie === "classique" || f.id === "heritage" || f.id === "kitsune_240";
@@ -250,11 +253,15 @@ export class ModeleVoiture {
       m.pivot.rotation.z = deg > 0.12 ? cote * deg * 0.32 : 0;
       m.roue.rotation.x = -r.tour;
     });
-    if (this.feux) this.feux.material = freine ? STOP : FEU;
+    const a = this.feuxAllumes;
+    if (this.feux) this.feux.material = !a ? FEU_MORT : freine ? STOP : FEU;
+    for (const o of this.projecteurs) o.material = a ? PHARE : PHARE_MORT;
+    for (const o of this.halos) o.visible = a;
     if (this.escamotables) {
       const cible = nuitActuelle() > 0.15 ? 1 : 0;
       this.ouverturePhares += (cible - this.ouverturePhares) * 0.12;
-      this.escamotables.rotation.x = this.ouverturePhares * 0.95;
+      // Rentrés, ils sont couchés sous le capot, la glace vers le bas ; ouverts, ils regardent la route.
+      this.escamotables.rotation.x = (this.ouverturePhares - 1) * 0.95;
       this.escamotables.visible = this.ouverturePhares > 0.03;
     }
     (this.volant.children[0] as THREE.Object3D).rotation.z = -v.braquage * 6;

@@ -2,9 +2,10 @@
 import * as THREE from "three";
 import type { FicheMoto } from "./motos.ts";
 import type { Moto } from "./physique/moto.ts";
-import { Forge, matiereMoto, tendre, verreMoto, type P3 } from "./motoFormes.ts";
+import { Forge, matiereMoto, PHARE_MOTO, SEUIL_OPTIQUE, tendre, verreMoto, type P3 } from "./motoFormes.ts";
 import { gabarit, type Gabarit } from "./motoGabarit.ts";
 import { amortisseurs, brasOscillant, cadre, chaine, echappement, fourcheBas, fourcheHaut, moteur, roue } from "./motoPieces.ts";
+import { geoHalos, HALO_MOTO } from "./autoMatieres.ts";
 import { habillage, phareFourche, trousse, type Habit } from "./motoHabillage.ts";
 import { portraitMoto } from "./motoPortraits.ts";
 import { FroissageMoto, type PieceMoto } from "./motoFroissage.ts";
@@ -43,6 +44,15 @@ function pieces(G: Gabarit, pivot: THREE.Matrix4): Pieces {
   return p;
 }
 
+/** Centres des optiques de phare d'une pièce : un au milieu, ou un de chaque côté quand elles sont écartées. */
+function foyers(g: THREE.BufferGeometry): THREE.Vector3[] {
+  const p = g.getAttribute("position"), a = g.getAttribute("aMat"), s = [V([0, 0, 0]), V([0, 0, 0])], n = [0, 0];
+  let av = Infinity;
+  for (let i = 0; i < p.count; i++) if (a.getW(i) > SEUIL_OPTIQUE && p.getZ(i) < 0 && Math.abs(p.getX(i)) < 0.24) { const k = p.getX(i) < 0 ? 0 : 1; s[k].x += p.getX(i); s[k].y += p.getY(i); n[k]++; av = Math.min(av, p.getZ(i)); }
+  const c = s.flatMap((v, k) => (n[k] ? [new THREE.Vector3(v.x / n[k], v.y / n[k], av - 0.015)] : []));
+  return c.length === 2 && c[1].x - c[0].x < 0.12 ? [c[0].add(c[1]).multiplyScalar(0.5)] : c;
+}
+
 export class ModeleMoto {
   racine = new THREE.Group();
   tete = new THREE.Object3D();
@@ -65,6 +75,9 @@ export class ModeleMoto {
   private tableau: ToileTableau | null = null;
   private image: THREE.CanvasTexture | null = null;
   private stop: THREE.MeshBasicMaterial;
+  /** Faux quand un choc a coupé le courant. */
+  feuxAllumes = true;
+  private lueurs: THREE.Mesh[] = [];
   private propres: { dispose(): void }[] = [];
   private f: FicheMoto;
   private g: Gabarit;
@@ -121,6 +134,11 @@ export class ModeleMoto {
       this.propres.push(this.image, e2.material as THREE.Material);
     }
     this.propres.push(this.stop);
+    // Lueur du phare, posée sur les optiques réelles (sur la fourche, ou sur le carénage quand il est fixe).
+    for (const [parent, g] of [[this.fourche, P.fourche], [this.caisse, P.caisse]] as const) {
+      const l = foyers(g); if (!l.length) continue;
+      const h = mailler(parent, geoHalos(l, [], null, 0.13), HALO_MOTO); h.castShadow = h.receiveShadow = false; h.userData.halo = true; this.lueurs.push(h);
+    }
 
     this.fourche.add(this.bas);
     abimables.push({ mesh: mailler(this.bas, P.bas), role: "bas" });
@@ -233,7 +251,8 @@ export class ModeleMoto {
       const { haut, bas, l0 } = this.ancrages, c = Math.cos(this.angleBras), s = Math.sin(this.angleBras);
       tendre(this.amortos, V(haut), V([0, 0.40 + bas[1] * c - bas[2] * s, 0.17 + bas[1] * s + bas[2] * c]), l0);
     }
-    this.stop.color.set(freine ? 0xff3b2a : 0x8a1a16);
+    this.stop.color.set(!this.feuxAllumes ? 0x2c0c0a : freine ? 0xff4a36 : 0xb5150f); this.stop.toneMapped = !(freine && this.feuxAllumes);
+    PHARE_MOTO.value = this.feuxAllumes ? 1 : 0; for (const h of this.lueurs) h.visible = this.feuxAllumes;
     this.afficher(m, vueCasque);
     this.poser(m, vueCasque);
   }

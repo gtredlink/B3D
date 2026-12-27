@@ -15,7 +15,9 @@ export const CHROME = matiere(0xe6eaf0, 0.07, 1), ACIER = matiere(0xb9bec8, 0.26
 export const NOIRMAT = matiere(0x17181c, 0.62, 0.25), NOIRBRILLANT = matiere(0x0c0d10, 0.18, 0.1, 1), PLASTIQUE = matiere(0x1c1d21, 0.78), GOMME = matiere(0x161618, 0.92);
 export const CUIR = matiere(0x1f1f24, 0.7), INOX = matiere(0xb5ad9f, 0.3, 0.95), TITANE = matiere(0x9a8f86, 0.32, 0.9), CARBONE = matiere(0x202226, 0.35, 0.3, 1);
 export const VERRE_FUME = matiere(0x0a0c10, 0.06, 0.1, 1), DISQUE = matiere(0xa4abb6, 0.3, 0.95), OR = anodise(0xc79a3c);
-export const ORANGE = led(0xff8a1c, 0.5), ROUGE = matiere(0x7a0f10, 0.2, 0, 1, 0.25), BLANC_LED = led(0xf2f7ff, 2.6), REFLECTEUR = matiere(0xdfe6ee, 0.12, 1);
+export const ORANGE = led(0xff8a1c, 0.5), ROUGE = matiere(0x7a0f10, 0.2, 0, 1, 0.25), BLANC_LED = led(0xf2f7ff, 2.6), REFLECTEUR = matiere(0xdfe6ee, 0.12, 1, 0, 1.15), MIROIR = matiere(0xdfe6ee, 0.12, 1);
+/** Émission à partir de laquelle une matière est une optique de phare : elle s'éteint avec le courant. */
+export const SEUIL_OPTIQUE = 0.6;
 
 /** Catmull-Rom scalaire. */
 const cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -274,22 +276,29 @@ export class Forge {
   }
 }
 
-let partagee: THREE.MeshPhysicalMaterial | undefined, vitre: THREE.MeshPhysicalMaterial | undefined;
+const parType = new Map<string, THREE.MeshPhysicalMaterial>();
+/** 1 : phare de la moto du joueur allumé (de jour aussi, c'est la règle pour les motos) ; 0 : courant coupé. */
+export const PHARE_MOTO = { value: 1 };
+let vitre: THREE.MeshPhysicalMaterial | undefined;
 
 /** Matière unique des motos : rugosité, métal, vernis et émission lus par sommet (`aMat`). */
-export function matiereMoto() {
-  if (partagee) return partagee;
+export function matiereMoto(type: "joueur" | "usager" | "eteinte" = "joueur") {
+  const deja = parType.get(type);
+  if (deja) return deja;
+  const uPhare = type === "joueur" ? PHARE_MOTO : { value: type === "usager" ? 1 : 0 };
   const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.07, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
+    s.uniforms.uPhare = uPhare;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMat;\nvarying vec4 vMat;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = aMat;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vMat;")
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uPhare;\nvarying vec4 vMat;")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor *= vMat.x;")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor *= vMat.y;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vMat.w;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vMat.w * (vMat.w > 0.6 ? uPhare : 1.);")
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= vMat.z;\n#endif");
   };
   m.customProgramCacheKey = () => "matiere-moto";
-  return partagee = m;
+  parType.set(type, m);
+  return m;
 }
 
 /** Verre des bulles et des optiques, partagé. */

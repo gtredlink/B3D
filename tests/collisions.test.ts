@@ -87,8 +87,8 @@ test("dégâts : courbe réaliste selon la vitesse (4, 8, 22, 55, 110, 200 km/h)
   // ~8 km/h : la tôle marque, la mécanique n'a rien
   const r0 = appliquerImpactDegats(d0, 0, -1.9, 2.2, false);
   assert.ok(r0.delta > 0 && d0.total < 0.02 && !d0.phareCasse && r0.roueTouchee < 0, `8 km/h : ${d0.total}`);
-  // Écrasement, cm : ordre de grandeur des essais de choc
-  for (const [kmh, min, max] of [[8, 2, 6], [15, 9, 16], [30, 24, 36], [56, 50, 70]] as const) {
+  // Écrasement, cm : un tiers sous les essais de choc, choisi pour que le jeu pardonne
+  for (const [kmh, min, max] of [[8, 1, 4], [15, 6, 11], [30, 17, 26], [56, 36, 50]] as const) {
     const cm = enfoncementChoc(kmh / 3.6) * 34;
     assert.ok(cm >= min && cm <= max, `${kmh} km/h : ${cm.toFixed(1)} cm`);
   }
@@ -111,7 +111,7 @@ test("dégâts : courbe réaliste selon la vitesse (4, 8, 22, 55, 110, 200 km/h)
   // ~110 km/h (30.5 m/s) : épave frontale, moteur HS en un coup
   const d3 = creerDegats();
   const r3 = appliquerImpactDegats(d3, 0.1, -2.0, 30.5, false);
-  assert.ok(d3.total >= 0.90 && r3.moteurCasse && d3.moteurCasse);
+  assert.ok(d3.total >= 0.80 && r3.moteurCasse && d3.moteurCasse);
 
   // ~200 km/h (55.5 m/s) : pulvérisation totale, 4 roues arrachées, toutes zones détruites
   const d4 = creerDegats();

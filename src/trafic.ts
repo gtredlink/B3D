@@ -1,4 +1,5 @@
 /** Circulation : piste d'essai (Trafic) et vraies cartes (TraficReseau). */
+import { etatFeu, RECUL_LIGNE, type EtatFeu, type FeuxNoeud } from "./carte/feux.ts";
 import type { TronconRoute } from "./carte/types.ts";
 import { contactBoites, heurter, type Contact2D, type Corps } from "./physique/collisions.ts";
 
@@ -274,6 +275,8 @@ interface EtatReseau {
   sortie: SortieNoeud | null;
   /** Le carrefour est réservé : on peut franchir la ligne. */
   autorise: boolean;
+  /** Arrêté, ou sur le point de l'être, par un feu : on patiente, sans klaxonner ni contourner la file. */
+  rouge?: boolean;
   /** Carrefour encore occupé par l'arrière du véhicule après la sortie. */
   quitte: number;
   voie: 0 | 1;           // 1 = file de gauche, sur les routes à deux files par sens
@@ -296,7 +299,7 @@ interface Route {
   retrait: [number, number]; // distance entre le nœud et la ligne, au départ et à l'arrivée
 }
 
-export interface NoeudTrafic { id: number; x: number; z: number; rayon?: number; giratoire?: { rIlot: number; rExt: number } }
+export interface NoeudTrafic { id: number; x: number; z: number; rayon?: number; giratoire?: { rIlot: number; rExt: number }; feux?: FeuxNoeud }
 
 const DECISION = 0.1;       // s entre deux décisions d'un conducteur
 /** Position des usagers en sommeil, hors du monde. */
@@ -339,7 +342,7 @@ export class TraficReseau {
     const retrait = (n: number | undefined) => {
       if (n === undefined) return 0;
       const nd = this.noeuds.get(n);
-      return nd?.giratoire ? nd.giratoire.rExt + 1.5 : nd?.rayon ?? (largeurs.get(n) ?? 8) * 0.64 + 3;
+      return nd?.giratoire ? nd.giratoire.rExt + 1.5 : nd?.feux ? (nd.rayon ?? 12) + RECUL_LIGNE : nd?.rayon ?? (largeurs.get(n) ?? 8) * 0.64 + 3;
     };
     this.routes = ouvertes.map((r) => {
       const L = r.points[r.points.length - 1].s - r.points[0].s;
@@ -559,7 +562,8 @@ export class TraficReseau {
     st.sortie = liste[k] ?? null;
   }
 
-  private temps = 0;
+  /** Horloge de la circulation, s : les feux tricolores la suivent. */
+  temps = 0;
   private forces = new Map<number, number>();
   private liberNoeuds(i: number) { for (const l of this.reserves.values()) l.delete(i); }
 
@@ -702,7 +706,7 @@ export class TraficReseau {
 
   /** Priorité : on ne s'engage que si aucune trajectoire déjà engagée ne coupe la nôtre. */
   /** `engages` : ne regarde que les véhicules déjà dans le carrefour, pour confirmer un accord au moment d'entrer. */
-  private demanderPassage(i: number, noeud: number, p: Passage, j: Vehicule, engages = false): boolean {
+  private demanderPassage(i: number, noeud: number, p: Passage, j: Vehicule, engages = false, feu = false): boolean {
     const st = this.etats[i], l = this.reserves.get(noeud) ?? new Set<number>();
     this.reserves.set(noeud, l);
     // Sur un giratoire, seul l'accès à l'anneau est en conflit : ensuite, on se suit.
@@ -729,12 +733,28 @@ export class TraficReseau {
       if (!derriere) for (let t = 0; t <= 2.5; t += 0.25) if (gene(j.x + (j.u * s + j.v * c) * t, j.z + (-j.u * c + j.v * s) * t, 3)) return false;
     }
     if (!this.sortieDegagee(i, noeud)) return false;
-    if (!engages && !p.giratoire && !this.prioritaire(this.usagers[i], st, noeud, p) && this.droiteOccupee(i, noeud)) return false;
+    if (feu) { if (!engages && p.angle < -0.45 && this.enFace(i, noeud)) return false; }
+    else if (!engages && !p.giratoire && !this.prioritaire(this.usagers[i], st, noeud, p) && this.droiteOccupee(i, noeud)) return false;
     l.add(i);
     return true;
   }
 
   /** Celui qui se trompe passe quand même, sauf si le joueur est déjà juste devant. */
+  /** Couleur du feu devant ce conducteur, ou null si le carrefour n'en a pas. */
+  private feuDevant(o: Usager, st: EtatReseau, noeud: number): EtatFeu | null {
+    const f = this.noeuds.get(noeud)?.feux, g = f?.groupes[this.routes[st.route].r.id];
+    return f && g !== undefined ? etatFeu(f, g, this.temps) : null;
+  }
+  /** Au vert, qui tourne à gauche laisse passer ceux d'en face. */
+  private enFace(i: number, noeud: number): boolean {
+    const o = this.usagers[i];
+    return this.usagers.some((a, k) => {
+      const e = this.etats[k];
+      if (k === i || a.libre || e.engage || e.sommeil > 0 || this.noeudFin(e.route, a.sens) !== noeud || Math.cos(a.cap - o.cap) > -0.7 || (e.passage && e.passage.angle < -0.45)) return false;
+      return (a.vit > 0.5 || e.autorise) && this.ligne(e.route, a.sens) - e.s < 8 + a.vit * 3.5;
+    });
+  }
+
   private force(i: number, noeud: number, D: number): boolean {
     if (this.etats[i].faute !== "priorite" || D - this.usagers[i].dL > 8) return false;
     const l = this.reserves.get(noeud) ?? new Set<number>();
@@ -878,6 +898,7 @@ export class TraficReseau {
     const amax = g.accel * 1.15 * st.douceur, confort = 2.2 * st.douceur;
     let v0: number, arret = Infinity;
     if (st.faute && (st.fauteT -= DECISION) <= 0) st.faute = null;
+    st.rouge = false;
     o.clignotant = 0;
     if (st.engage && st.passage) {
       v0 = st.passage.vmax * Math.min(1, st.allure);
@@ -892,14 +913,18 @@ export class TraficReseau {
         st.passage = p;
         v0 = Math.min(v0, Math.sqrt((p.vmax * Math.min(1, st.allure)) ** 2 + 2 * 1.7 * Math.max(0, D)));
         if (D < 50 && Math.abs(p.angle) > 0.45) o.clignotant = p.angle > 0 ? 1 : -1;
-        const prio = this.prioritaire(o, st, noeud, p);
-        if (!st.autorise && D - o.dL < (prio ? Math.max(20, o.vit * 5) : 24)) st.autorise = this.demanderPassage(i, noeud, p, j) || this.force(i, noeud, D);
-        if (!st.autorise) {
+        const feu = this.feuDevant(o, st, noeud), prio = feu ? feu !== "rouge" : this.prioritaire(o, st, noeud, p);
+        // Orange : on s'arrête si on le peut sans piler ; sinon on dégage. Rouge : personne ne franchit la ligne.
+        const barre = feu !== null && feu !== "vert" && (D - o.dL > (o.vit * o.vit) / 6.4 || (feu === "rouge" && !st.autorise));
+        st.rouge = barre;
+        if (barre) { if (st.autorise) { st.autorise = false; this.reserves.get(noeud)?.delete(i); } arret = D - o.dL; }
+        else if (!st.autorise && D - o.dL < (prio ? Math.max(20, o.vit * 5) : 24)) st.autorise = this.demanderPassage(i, noeud, p, j, false, feu !== null) || (!feu && this.force(i, noeud, D));
+        if (barre) { /* on attend le vert */ } else if (!st.autorise) {
           arret = D - o.dL;
           if (!prio) v0 = Math.min(v0, Math.sqrt(6.5 ** 2 + 2 * 1.7 * Math.max(0, D)));
           // Blocage mutuel : après une longue attente, on s'avance au pas.
           // Un seul à la fois, et jamais en travers d'un véhicule déjà engagé.
-          if (st.attente > 7 && arret < 5 && this.temps - (this.forces.get(noeud) ?? -9) > 2.5 && this.demanderPassage(i, noeud, p, j, true)) { this.forces.set(noeud, this.temps); st.autorise = true; }
+          if (!feu && st.attente > 7 && arret < 5 && this.temps - (this.forces.get(noeud) ?? -9) > 2.5 && this.demanderPassage(i, noeud, p, j, true)) { this.forces.set(noeud, this.temps); st.autorise = true; }
         } else if (o.vit < 0.3 && st.attente > 1.2) {
           // Accord obtenu mais file à l'arrêt : on le rend, il a pu devenir faux.
           st.autorise = false; this.reserves.get(noeud)?.delete(i);
@@ -968,10 +993,10 @@ export class TraficReseau {
     if (o.klaxon > 0) o.klaxon -= DECISION; else o.klaxon = Math.max(-REPOS_KLAXON, o.klaxon - DECISION);
     if (st.engage || st.geste?.nom === "rabat" || st.geste?.nom === "sursaut") return;
     const D = this.ligne(st.route, o.sens) - st.s, normal = this.decalage(st.route, st.voie);
-    const obstacle = chef && Math.abs(chef.v) < 0.6 && chef.ecart < 14 && (chef.qui < 0 || this.usagers[chef.qui].libre > 0);
+    const obstacle = !st.rouge && chef && Math.abs(chef.v) < 0.6 && chef.ecart < 14 && (chef.qui < 0 || this.usagers[chef.qui].libre > 0);
     o.bloque = obstacle && o.vit < 1.5 ? o.bloque + DECISION : Math.max(0, o.bloque - DECISION * 0.5);
     // Un joueur arrêté dans la file, ou à contresens, a droit au klaxon.
-    if (chef?.qui === -1 && o.klaxon <= -REPOS_KLAXON && this.silence <= 0 && (o.bloque > PATIENCE_KLAXON || (chef.v < -4 && chef.ecart < 60))) { o.klaxon = 0.45; this.silence = SILENCE_KLAXON; }
+    if (chef?.qui === -1 && !st.rouge && o.klaxon <= -REPOS_KLAXON && this.silence <= 0 && (o.bloque > PATIENCE_KLAXON || (chef.v < -4 && chef.ecart < 60))) { o.klaxon = 0.45; this.silence = SILENCE_KLAXON; }
 
     if (this.files(st.route) > 1 && !st.autorise) {
       const lent = chef && chef.ecart < 25 + o.vit * 1.6 && chef.v < v0 * 0.88, place = D > 40 + o.vit * 3.5;

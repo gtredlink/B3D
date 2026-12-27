@@ -2813,7 +2813,7 @@ export function geoEscamotables(ca: Caisse): { groupe: THREE.Group; pivotY: numb
   if (t.optique !== "escamotable" || t.corps === "barquette") return null;
   const tr = portraitDe(m)?.trappes, zPiv = c.zAv + (tr ? tr[1] - 0.05 : t.aAv * 0.24 + 0.18), xP = tr ? (tr[2] + tr[3]) / 2 : m.l * 0.33;
   const p = carene.surDessus(zPiv, xP, new THREE.Vector3());
-  const so = new Soupe(), rond = m.signature === "mx", halos: THREE.Vector3[] = [];
+  const so = new Soupe(), rond = m.id === "mx" || m.signature === "mx", halos: THREE.Vector3[] = [];
   for (const s of [-1, 1]) {
     if (rond) {
       so.geo(new THREE.BoxGeometry(0.18, 0.12, 0.14), M.PEINTURE, ca.couleur, place(new THREE.Vector3(s * xP, 0.06, -0.05)));

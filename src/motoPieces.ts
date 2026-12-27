@@ -1,6 +1,6 @@
 /** Partie cycle et mécanique des motos : roues, fourche, bras oscillant, moteur par architecture, échappement et cadre. */
 import * as THREE from "three";
-import { ACIER, ALU, CARBONE, CHROME, DISQUE, FONTE, Forge, GOMME, NOIRMAT, OR, PLASTIQUE, REFLECTEUR, anodise, lisser, matiere, place, type Matiere, type P3 } from "./motoFormes.ts";
+import { ACIER, ALU, CARBONE, CHROME, DISQUE, FONTE, Forge, GOMME, NOIRMAT, OR, PLASTIQUE, MIROIR, anodise, lisser, matiere, place, type Matiere, type P3 } from "./motoFormes.ts";
 import type { Gabarit } from "./motoGabarit.ts";
 import { ficheTableau, vitres } from "./motoTableau.ts";
 
@@ -124,13 +124,13 @@ export function fourcheHaut(F: Forge, G: Gabarit) {
       const mr = chr ? (G.f.id === "coyote" ? NOIRMAT : CHROME) : NOIRMAT;
       F.de(mr).tube([b, [b[0] + 0.012, b[1] + h * 0.55, b[2] - 0.015], t], 0.0048, { n: 6, sub: 3 });
       const g2 = glace(G.eps), c: P3 = chr ? [t[0] + 0.03, t[1] + 0.02, t[2]] : [t[0] + 0.035, t[1] + 0.012, t[2]];
-      if (chr) F.de(mr).bille(0.052, c, [1, 1, 0.32], g2.rot()).de(REFLECTEUR).bille(0.046, g2.devant(c, 0.012), [1, 1, 0.12], g2.rot());
-      else F.bille(0.06, c, [1, 0.56, 0.3], g2.rot(0.12)).de(REFLECTEUR).bille(0.053, g2.devant(c, 0.014), [1, 0.52, 0.1], g2.rot(0.12));
+      if (chr) F.de(mr).bille(0.052, c, [1, 1, 0.32], g2.rot()).de(MIROIR).bille(0.046, g2.devant(c, 0.012), [1, 1, 0.12], g2.rot());
+      else F.bille(0.06, c, [1, 0.56, 0.3], g2.rot(0.12)).de(MIROIR).bille(0.053, g2.devant(c, 0.014), [1, 0.52, 0.1], g2.rot(0.12));
     }
     if (G.variante === "cafe" || G.f.id === "mono500") {
       // Rétroviseur embout de guidon, style café racer.
       const mb = le(0.008), mh: P3 = [mb[0] + 0.01, mb[1] + 0.055, mb[2] - 0.012];
-      F.de(CHROME).barre(mb, mh, 0.0045, 0.0045, 6).bille(0.032, [mh[0] + 0.022, mh[1] + 0.012, mh[2]], [1, 0.85, 0.22], glace(G.eps).rot(), 10).de(REFLECTEUR).bille(0.026, glace(G.eps).devant([mh[0] + 0.022, mh[1] + 0.012, mh[2]], 0.008), [1, 0.8, 0.1], glace(G.eps).rot(), 8);
+      F.de(CHROME).barre(mb, mh, 0.0045, 0.0045, 6).bille(0.032, [mh[0] + 0.022, mh[1] + 0.012, mh[2]], [1, 0.85, 0.22], glace(G.eps).rot(), 10).de(MIROIR).bille(0.026, glace(G.eps).devant([mh[0] + 0.022, mh[1] + 0.012, mh[2]], 0.008), [1, 0.8, 0.1], glace(G.eps).rot(), 8);
     }
   });
   // Coupe-circuit rouge à droite ; grand bloc de menus à gauche sur les machines à écran couleur.

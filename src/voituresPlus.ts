@@ -185,7 +185,7 @@ const MODELES: readonly Modele[] = [
     ch: 650, masse: 2200, L: 5.10, l: 2.00, h: 1.66, emp: 3.00, roue: 0.385, regime: 1.08, grip: 1.18, finale: 0.70, scx: 1.05, visuel: { carrosserie: "suv", couleur: 0xe6b422, jantes: NOIR }, plus: { adherenceTerre: 0.25, emport: BREAK } },
   // --- Tout-terrain et utilitaires
   { ref: "QUATRE4", id: "mulet", nom: "Mulet 4×4", categorie: "4×4", architecture: "4 cyl 1.5 • Intégrale", description: "Petit franchisseur léger : passe où les autres renoncent.",
-    ch: 102, masse: 1110, L: 3.48, l: 1.645, h: 1.725, emp: 2.25, roue: 0.345, grip: 0.98, scx: 1.05, visuel: { carrosserie: "4x4", couleur: 0xb9c94a, jantes: 0x4d5158 }, plus: { reservoir: 40, emport: { tailleMax: "L", emplacements: 4, poidsMaxKg: 230 } } },
+    ch: 102, masse: 1110, L: 3.48, l: 1.645, h: 1.725, emp: 2.25, roue: 0.345, grip: 0.98, scx: 1.05, visuel: { carrosserie: "4x4", couleur: 0xb9c94a, jantes: 0x4d5158 }, plus: { raideurAvant: 24500, raideurArriere: 25500, amortAvant: 3500, amortArriere: 3650, barreAvant: 17500, barreArriere: 10500, reservoir: 40, emport: { tailleMax: "L", emplacements: 4, poidsMaxKg: 230 } } },
   { ref: "QUATRE4", id: "baroudeur", nom: "Mesa Désert", categorie: "Utilitaire", architecture: "4 cyl biturbo diesel • Intégrale", description: "Benne d'une tonne et transmission 4×4 : le roi des livraisons de montagne.",
     ch: 213, masse: 2130, L: 5.363, l: 2.028, h: 1.873, emp: 3.22, finale: 1.2, scx: 1.3, visuel: { carrosserie: "pickup", couleur: 0x2f5f9a, jantes: ANTHRACITE }, plus: { emport: BENNE } },
   { ref: "QUATRE4", id: "colosse", nom: "Colosse V8", categorie: "Utilitaire", architecture: "V8 compresseur 700 ch • Intégrale", description: "Pick-up de désert : débattements géants, sauts recommandés.",

@@ -1,6 +1,6 @@
 /** Habillage des motos : réservoir, selle, coque arrière, carénages, optiques, bagagerie — une silhouette par genre et variante. */
 import * as THREE from "three";
-import { ALU, BLANC_LED, CARBONE, CHROME, Forge, GOMME, NOIRBRILLANT, NOIRMAT, ORANGE, PLASTIQUE, REFLECTEUR, ROUGE, lisser, matiere, type Matiere, type P3, type Section } from "./motoFormes.ts";
+import { ALU, BLANC_LED, CARBONE, CHROME, Forge, GOMME, NOIRBRILLANT, NOIRMAT, ORANGE, PLASTIQUE, MIROIR, REFLECTEUR, ROUGE, lisser, matiere, type Matiere, type P3, type Section } from "./motoFormes.ts";
 import type { Facette } from "./motoFormes.ts";
 import type { Gabarit } from "./motoGabarit.ts";
 import { glace, tableauDeBord } from "./motoPieces.ts";
@@ -220,10 +220,10 @@ function carenage(F: Forge, G: Gabarit, o: { w: number; yN: number; zN: number; 
   // Nez large, anguleux et tendu : pointe avant en V tronqué accueillant le ram-air et les optiques, joues montantes autour de la bulle.
   F.de(C.corps).coque([
     [zN - 0.025, yN - 0.065 * k, yN + 0.015 * k, 0.068 * k, 4.2, 0.85, 0.85, 0.45],
-    [zN + 0.030, yN - 0.105 * k, yN + 0.065 * k, 0.125 * k, 4.6, 0.88, 0.78, 0.46],
-    [zN + 0.130, Math.max(bas(zN + 0.130), yN - 0.145 * k), yN + (0.145 + o.haut) * k, w * 0.84, 4.8, 0.85, 0.68, 0.45],
-    [zAv + 0.240, Math.max(bas(zAv + 0.240), yN - 0.190 * k), yN + (0.085 + o.haut) * k, w * 0.96, 5.0, 0.90, 0.62, 0.45],
-    [zAv + 0.350, yN - 0.190 * k, yN + (0.045 + o.haut) * k, w * 0.99, 5.0, 0.90, 0.58, 0.45],
+    [zN + 0.030, yN - 0.092 * k, yN + 0.060 * k, 0.125 * k, 4.6, 0.88, 0.78, 0.46],
+    [zN + 0.130, Math.max(bas(zN + 0.130), yN - 0.125 * k), yN + (0.108 + o.haut) * k, w * 0.86, 4.8, 0.85, 0.68, 0.45],
+    [zAv + 0.240, Math.max(bas(zAv + 0.240), yN - 0.150 * k), yN + (0.088 + o.haut) * k, w * 0.96, 5.0, 0.90, 0.62, 0.45],
+    [zAv + 0.350, yN - 0.150 * k, yN + (0.055 + o.haut) * k, w * 0.99, 5.0, 0.90, 0.58, 0.45],
   ], { n: 28, sub: 4, bouts: false });
   // Cloison noire interne derrière la prise d'air : empêche de voir le ciel à travers le nez.
   F.de(NOIRMAT).galet([0.11 * k * Math.max(rb, 0.8), 0.08 * k, 0.02], [0, yN - 0.025 * k, zN + 0.035], [0, 0, 0], 0.008, 1);
@@ -240,13 +240,18 @@ function carenage(F: Forge, G: Gabarit, o: { w: number; yN: number; zN: number; 
   const zf = zAv + 0.31, z1 = zW + 0.13, z2 = zC - 0.02, z3 = zC + 0.2, yh = hs - 0.1;
   F.sym(() => {
     let flanc: P3[][];
+    // Une seule peau du coin du phare au bout du flanc : le haut suit la bulle puis le réservoir, le bas contourne la roue avant.
+    const joue = (haut: P3[], arete: P3[], creux: P3[]): P3[][] => [
+      [[0.108 * k, yN + 0.034 * k, zN + 0.028], [w * 0.9 + 0.006, yN + 0.062 * k, zAv + 0.1], [w * 0.98 + 0.008, yN + 0.066 * k, zAv + 0.21], ...haut],
+      [[0.124 * k, yN - 0.030 * k, zN + 0.030], [w * 0.97 + 0.01, yN - 0.022 * k, zAv + 0.1], [w * 1.04 + 0.012, yN - 0.03 * k, zAv + 0.21], ...arete],
+      [[0.084 * k, yN - 0.080 * k, zN + 0.036], [w * 0.84, Math.max(yN - 0.088 * k, bas(zAv + 0.1) - 0.03), zAv + 0.1], [w * 0.93, bas(zAv + 0.21) - 0.035, zAv + 0.21], ...creux],
+    ];
     if (o.plein) {
       // Carénage intégral : flanc haut qui remonte couvrir le réservoir, bas de carène relié au sabot.
-      flanc = [
-        [[w * 0.98, yN + 0.05, zf], [w + 0.022, hs + 0.03, z1], [w + 0.034, hs - 0.025, z2], [w + 0.026, hs - 0.13, z3]],
-        [[w * 1.06, yN - 0.05, zf], [w + 0.032, 0.68, z1], [w + 0.036, 0.58, z2], [w + 0.024, yh - 0.17, z3]],
-        [[w * 0.98, 0.45, zf - 0.01], [w + 0.026, 0.46, z1], [w + 0.028, 0.48, z2], [w + 0.01, 0.42, z3]],
-      ];
+      flanc = joue(
+        [[w + 0.014, yN + 0.052, zf], [w + 0.022, hs + 0.02, z1], [w + 0.034, hs - 0.04, z2], [w + 0.022, hs - 0.15, z3]],
+        [[w + 0.024, yN - 0.065, zf], [w + 0.034, 0.665, z1], [w + 0.038, 0.58, z2], [w + 0.024, yh - 0.17, z3]],
+        [[w * 0.98, 0.47, zf], [w + 0.026, 0.46, z1], [w + 0.028, 0.48, z2], [w + 0.01, 0.42, z3]]);
       panneau(F, C.corps, flanc, { sub: 4, bords: "hdf", facette: o.flanc ? (u) => u > 0.8 ? o.flanc : null : undefined });
       F.de(o.sabot).voile([
         [[w * 0.97, 0.46, zf - 0.01], [w + 0.025, 0.47, z1], [w + 0.026, 0.49, z2]],
@@ -260,11 +265,10 @@ function carenage(F: Forge, G: Gabarit, o: { w: number; yN: number; zN: number; 
         [[w * 0.72, 0.21, zW + 0.09], [w - 0.012, 0.19, z1 + 0.05], [w - 0.01, 0.19, z2], [w - 0.018, 0.21, z3 - 0.05]],
       ], { sub: 4, bords: "dfb" });
     } else {
-      flanc = [
-        [[w * 0.94, yN + 0.01, zf - 0.06], [w + 0.022, hs + 0.02, z1], [w + 0.034, hs - 0.07, z2], [w + 0.02, hs - 0.2, z3]],
-        [[w * 0.98, yN - 0.1, zf - 0.05], [w + 0.038, 0.63, z1], [w + 0.042, 0.59, z2], [w + 0.022, 0.54, z3]],
-        [[w * 0.93, 0.47, zf - 0.01], [w + 0.03, 0.48, z1], [w + 0.036, 0.47, z2], [w + 0.02, 0.44, z3 - 0.03]],
-      ];
+      flanc = joue(
+        [[w + 0.012, yN + 0.048, zf], [w + 0.022, hs + 0.0, z1], [w + 0.034, hs - 0.09, z2], [w + 0.018, hs - 0.22, z3]],
+        [[w + 0.026, yN - 0.07, zf], [w + 0.038, 0.645, z1], [w + 0.042, 0.585, z2], [w + 0.022, 0.52, z3]],
+        [[w * 0.95, 0.47, zf], [w + 0.03, 0.48, z1], [w + 0.036, 0.47, z2], [w + 0.02, 0.44, z3 - 0.03]]);
       panneau(F, C.corps, flanc, { sub: 4, bords: "hdf", facette: o.flanc ? (u) => u > 0.88 ? o.flanc : null : undefined });
       // Bas de flanc derrière la roue, qui descend vers le sabot.
       panneau(F, C.corps, [
@@ -650,7 +654,7 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
     F.sym(() => {
       const a: P3 = [w * 0.68, yN + 0.105 * k, zAv + 0.20], b: P3 = [w + 0.11, yN + 0.20 * k, zAv + 0.25];
       F.de(PLASTIQUE).tube([a, [w * 0.96, yN + 0.18 * k, zAv + 0.22], b], [0.012, 0.009, 0.008], { n: 6, sub: 3 });
-      F.de(C.corps).bille(0.06, [b[0] + 0.03, b[1] + 0.005, b[2]], [1, 0.52, 0.36], glace(0).rot(0.1), 12).de(REFLECTEUR).bille(0.052, glace(0).devant([b[0] + 0.03, b[1] + 0.005, b[2]], 0.017), [1, 0.48, 0.1], glace(0).rot(0.1), 10);
+      F.de(C.corps).bille(0.06, [b[0] + 0.03, b[1] + 0.005, b[2]], [1, 0.52, 0.36], glace(0).rot(0.1), 12).de(MIROIR).bille(0.052, glace(0).devant([b[0] + 0.03, b[1] + 0.005, b[2]], 0.017), [1, 0.48, 0.1], glace(0).rot(0.1), 10);
       F.de(ORANGE).galet([0.04, 0.008, 0.008], [b[0] + 0.035, b[1] + 0.002, b[2] - 0.022], [0, 0.15, 0.1], 0.003, 1);
     });
     // Ailerons courts, seulement sur celles qui en portent : un plan mat de quelques centimètres, deux étagés sur le V4.
@@ -1023,7 +1027,7 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
       }
       const a: P3 = [w * 0.6, yN + 0.14, zAv + 0.24], b: P3 = [w + (bag ? 0.1 : 0.14), yN + (cross ? 0.3 : 0.24), zAv + 0.28];
       F.de(PLASTIQUE).tube([a, [w * 0.95, yN + 0.21, zAv + 0.26], b], [0.02, 0.014, 0.012], { n: 6, sub: 3 });
-      F.de(C.corps).bille(0.07, [b[0] + 0.03, b[1], b[2]], [1, 0.6, 0.4], glace(0).rot(0.1), 12).de(REFLECTEUR).bille(0.06, glace(0).devant([b[0] + 0.03, b[1], b[2]], 0.022), [1, 0.55, 0.1], glace(0).rot(0.1), 10);
+      F.de(C.corps).bille(0.07, [b[0] + 0.03, b[1], b[2]], [1, 0.6, 0.4], glace(0).rot(0.1), 12).de(MIROIR).bille(0.06, glace(0).devant([b[0] + 0.03, b[1], b[2]], 0.022), [1, 0.55, 0.1], glace(0).rot(0.1), 10);
       F.de(ORANGE).galet([0.05, 0.01, 0.01], [b[0] + 0.035, b[1] - 0.005, b[2] - 0.028], [0, 0.15, 0.1], 0.004, 1);
     });
     if (bag) {

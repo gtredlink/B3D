@@ -15,6 +15,8 @@ export interface EtatDegats {
   pareChocsArPerdu: boolean;
   aileronPerdu: boolean;
   phareCasse: boolean;
+  /** Plus de courant dans les feux : tout est éteint jusqu'à la réparation. */
+  feuxCoupes: boolean;
   /** Pavillon écrasé par un tonneau, 0..1. */
   toit: number;
 }
@@ -50,6 +52,7 @@ export const creerDegats = (): EtatDegats => ({
   pareChocsArPerdu: false,
   aileronPerdu: false,
   phareCasse: false,
+  feuxCoupes: false,
   toit: 0,
 });
 
@@ -62,7 +65,7 @@ export function reparerDegats(e: EtatDegats) {
   e.pareChocsAvPerdu = false;
   e.pareChocsArPerdu = false;
   e.aileronPerdu = false;
-  e.phareCasse = false;
+  e.phareCasse = e.feuxCoupes = false;
   e.toit = 0;
 }
 
@@ -72,17 +75,24 @@ export function raclerDegats(e: EtatDegats, cote: number, toit: boolean, v: numb
   if (toit) { e.toit = borne(e.toit + 0.35 * f, 0, 1); if (v > 3.5) e.aileronPerdu = true; }
   e[zone] = borne(e[zone] + 0.16 * f, 0, 1);
   e.total = borne(e.total + 0.09 * f, 0, 1);
+  if (v > 6) e.feuxCoupes = true;
   if (v > 5 && !toit) { const i = cote < 0 ? 2 : 3; e.roues[i] = Math.min(0.9, e.roues[i] + 0.12 * f); }
 }
 
-/** En dessous, la peau du pare-chocs plie et revient, m/s (environ 4,5 km/h). */
-export const SEUIL_TOLE = 1.25;
+/** En dessous, la peau du pare-chocs plie et revient, m/s (environ 6 km/h). */
+export const SEUIL_TOLE = 1.6;
+/** Choc encaissé à partir duquel une moto éclate en morceaux, m/s (160 km/h). En dessous : tôle pliée et quelques pièces perdues. */
+export const ECLATEMENT_MOTO = 160 / 3.6;
+/** Robustesse : part du choc réellement encaissée par la mécanique. Un peu d'indulgence, pour que le jeu reste jouable après un accrochage. */
+export const ROBUSTESSE = 0.8;
+/** Au-delà, le choc coupe les feux du véhicule, m/s encaissés (environ 20 km/h). En dessous, on repart avec une bosse et ses phares. */
+export const SEUIL_FEUX = 5.6;
 
 /**
  * Force de déformation d'un choc à `v` m/s (1 = 34 cm d'enfoncement). Comme aux essais de choc, l'écrasement croît
- * en ligne droite avec la vitesse : 5 cm à 9 km/h, 12 cm à 15 km/h, 30 cm à 30 km/h, 60 cm à 56 km/h.
+ * en ligne droite avec la vitesse, un tiers moins fort qu'en vrai : 3 cm à 9 km/h, 8 cm à 15 km/h, 21 cm à 30 km/h, 43 cm à 56 km/h.
  */
-export const enfoncementChoc = (v: number) => (v <= SEUIL_TOLE ? 0 : borne(((v - SEUIL_TOLE) * 0.042) / 0.34, 0.05, 2.3));
+export const enfoncementChoc = (v: number) => (v <= SEUIL_TOLE ? 0 : borne(((v - SEUIL_TOLE) * 0.031) / 0.34, 0.05, 1.9));
 
 /**
  * Applique un impact exprimé dans le repère local du véhicule :
@@ -94,14 +104,15 @@ export function appliquerImpactDegats(
   e: EtatDegats,
   xLocal: number,
   zLocal: number,
-  intensite: number,
+  choc: number,
   estMoto: boolean,
 ): ResultatImpact {
+  const intensite = choc * ROBUSTESSE;
   const zone: ZoneDegat = Math.abs(zLocal) >= Math.abs(xLocal) * 1.1
     ? (zLocal <= 0 ? "avant" : "arriere")
     : (xLocal >= 0 ? "droite" : "gauche");
 
-  const vSeuil = estMoto ? 1.5 : SEUIL_TOLE;
+  const vSeuil = (estMoto ? 1.8 : SEUIL_TOLE) * ROBUSTESSE;
   if (intensite < vSeuil) {
     return {
       delta: 0,
@@ -121,6 +132,7 @@ export function appliquerImpactDegats(
 
   const vRef = estMoto ? 21.0 : 26.5; // ~76 km/h moto, ~95 km/h voiture = 100 % dégâts
   const norm = Math.max(0, (intensite - vSeuil) / (vRef - vSeuil));
+  if (choc > SEUIL_FEUX) e.feuxCoupes = true;
   const delta = borne(Math.pow(norm, 1.6), 0.004, 1.0);
   e[zone] = borne(e[zone] + delta * 1.35, 0, 1);
   e.total = borne(e.total + delta, 0, 1);
@@ -219,7 +231,7 @@ export function appliquerImpactDegats(
       e.moteurCasse = true;
       moteurCasse = true;
     }
-    if (intensite >= 30) {
+    if (choc >= ECLATEMENT_MOTO) {
       pulverise = true;
       e.total = 1.0;
       e.avant = e.arriere = e.gauche = e.droite = 1.0;

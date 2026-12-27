@@ -115,7 +115,7 @@ export class FroissageMoto {
   }
 
   private arracher(M: THREE.Matrix4[], x: number, z: number, nx: number, nz: number, v: number): PieceMoto[] {
-    const nb = v < 4 ? 0 : borne(Math.floor((v - 1) / 4), 1, 7), sortie: PieceMoto[] = [];
+    const nb = v < 4 ? 0 : borne(Math.floor((v - 1) / 6), 1, 5), sortie: PieceMoto[] = [];
     if (!nb) return sortie;
     const mains = this.poignees.map((o) => this.caisse.worldToLocal(o.getWorldPosition(new THREE.Vector3())));
     const l: { m: Maille; i: number; c: Coque; b: THREE.Box3; o: THREE.Vector3; rang: number; maitre: boolean }[] = [];

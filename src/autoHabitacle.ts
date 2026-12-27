@@ -89,7 +89,9 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
 
   const yPl = t.garde + 0.07;
   // Les yeux sont 23 cm sous le toit (crâne, garniture et garde), et jamais perchés à plus de 36 cm au-dessus de la ceinture de caisse.
-  const yOeil = Math.min(m.h - (barquette ? 0.14 : decouvert ? 0.17 : 0.23), carene.haut(c.zHaut) + 0.36), zOeil = c.zHaut + 0.3;
+  const yOeil = Math.min(m.h - (barquette ? 0.14 : decouvert ? 0.17 : 0.23), carene.haut(c.zHaut) + 0.36), 
+    // Pare-brise presque droit (4×4, fourgons) : on recule le siège, sinon le volant finit à une main des yeux.
+    zOeil = Math.max(c.zHaut + 0.3, Math.min(c.zHaut + 0.62, c.zBaie + (barquette ? 0.1 : 0.26) + 0.56));
   const NOIR = 0x121316, GARNI = it.portes, TAPIS = 0x1a1b1e, CUIR = it.sellerie, ALU = 0xb9bdc4;
   const matDecor = it.decor === "alu" ? M.ALU : M.LAQUE;
 
@@ -532,7 +534,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   // La visée suit le vrai compte-tours, y compris quand il s'affiche plus bas dans l'écran central : le volant descend d'autant.
   const tVis = (zVol - zOeil) / Math.min(-0.08, cadrans[0].z - zOeil);
   const yRay = yOeil + (cadrans[0].y - yOeil) * tVis;
-  const yVol = Math.max(yPl + 0.24, yRay - 0.095);
+  const yVol = Math.max(yPl + 0.24, yRay - 0.108);
   // Colonne de direction : du moyeu jusque dans la planche.
   { const a = new THREE.Vector3(xC, yVol, zVol), b = new THREE.Vector3(xC, Math.min(yVol - 0.04, yB - 0.06), zB - 0.06), l = a.distanceTo(b); so.geo(new THREE.CylinderGeometry(0.026, 0.034, l, 8), M.PLASTIQUE, NOIR, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize()), new THREE.Vector3(1, 1, 1))); }
   return {

@@ -2,9 +2,10 @@
 import * as THREE from "three";
 import { assembler, geometries, type Geometries } from "./autoCaisse.ts";
 import { conducteurTrafic } from "./autoConducteur.ts";
+import { geoEscamotables } from "./autoDetails.ts";
 import { M, Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
-import { centres, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, ENVERS, FEU, geoHalos, HALO, OPAQUE, PHARE, STOP, VERRE } from "./autoMatieres.ts";
+import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, PHARE_MORT, STOP, VERRE } from "./autoMatieres.ts";
 import { geoRoue } from "./autoRoues.ts";
 import { construireBus } from "./modeleBus.ts";
 import { construireUtilitaire } from "./modeleUtilitaire.ts";
@@ -48,6 +49,7 @@ const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => new T
 interface ModeleBase {
   geo: Geometries;
   halo: THREE.BufferGeometry;
+  escamotables?: { opaque: THREE.BufferGeometry; phare: THREE.BufferGeometry | null; halo: THREE.BufferGeometry };
   av: number; ar: number; rayon: number; voie: number; pneu: number;
   jante: "cinq" | "cinqDouble" | "multi" | "tole" | "six";
   couleurJante: number;
@@ -117,8 +119,16 @@ function baseUsager(type: number, teinte: number): ModeleBase {
     const halo = geoHalos(centres(geo.phare, -0.04), centres(geo.feu, 0.04), ca.c.zAv);
     halo.userData.partage = true;
     const yTaxi = m === "taxi" ? ca.carene.surDessus(ca.c.zSommet, 0, new THREE.Vector3()).y + 0.055 : undefined;
+    // Phares escamotables : une pièce à part, sortie la nuit seulement.
+    const esc = geoEscamotables(ca);
+    let escamotables: ModeleBase["escamotables"];
+    if (esc) {
+      const ge = geometries(esc.groupe.userData.soupe as Soupe), h = geoHalos(esc.halos, [], null, 0.18);
+      for (const gg of [ge.opaque, ge.phare, h]) if (gg) { gg.translate(0, esc.pivotY, esc.pivotZ); gg.userData.partage = true; }
+      escamotables = { opaque: ge.opaque, phare: ge.phare, halo: h };
+    }
     b = {
-      geo, halo, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
+      escamotables, geo, halo, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
       voie: Math.max(1.2, g.l - ca.t.pneu - 0.04), pneu: ca.t.pneu,
       jante: ca.t.jante === "evasee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" ? "cinq" : ca.t.jante === "sept" ? "multi" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
       couleurJante: ca.t.jante === "tole" ? 0x8a919b : 0xbcc2cc,
@@ -146,6 +156,8 @@ export class ModeleUsager {
   private optiques: THREE.Mesh | null = null;
   private clignos: (THREE.Mesh | null)[] = [null, null];
   private essieux: THREE.Group[] = [];
+  private halo: THREE.Mesh; private circuit = new CircuitFeux();
+  private sortis: THREE.Group | null = null; private phareSorti: THREE.Mesh | null = null; private haloSorti: THREE.Mesh | null = null;
   private tole: Froisseur | null = null;
   private demi: number;
 
@@ -167,7 +179,12 @@ export class ModeleUsager {
     if (b.geo.feu) this.feux = maille(b.geo.feu, FEU, false);
     if (b.geo.phare) this.optiques = maille(b.geo.phare, PHARE, false);
     this.clignos = b.geo.clignos.map((cg) => (cg ? maille(cg, CLIGNO_ETEINT, false) : null));
-    this.racine.add(new THREE.Mesh(b.halo, HALO));
+    this.halo = new THREE.Mesh(b.halo, HALO); this.racine.add(this.halo);
+    if (b.escamotables) {
+      const e = b.escamotables, gr = new THREE.Group(), avant = this.racine; this.sortis = gr;
+      gr.add(new THREE.Mesh(e.opaque, OPAQUE)); if (e.phare) gr.add(this.phareSorti = new THREE.Mesh(e.phare, PHARE));
+      gr.add(this.haloSorti = new THREE.Mesh(e.halo, HALO)); gr.visible = nuitActuelle() > 0.15; avant.add(gr);
+    }
 
     if (b.taxi && b.yTaxi !== undefined) {
       const signe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.09), TAXI_SIGNE);
@@ -244,8 +261,10 @@ export class ModeleUsager {
     if (a < -0.4 && v > 11) this.fume = true;
     return out;
   }
+  /** Choc assez fort pour couper le courant : tout s'éteint, feux de détresse compris. */
+  couperFeux() { this.circuit.couper(); }
   reparer() {
-    this.fume = false; this.retirees.clear();
+    this.circuit.retablir(); this.fume = false; this.retirees.clear();
     if (!this.endommage) return;
     this.tole?.reparer();
     this.essieux.forEach((e, i) => { e.visible = true; e.position.set(0, e.position.y, i ? this.ar : this.av); e.rotation.y = 0; });
@@ -253,10 +272,17 @@ export class ModeleUsager {
   }
   /** -1 gauche, 1 droite, 2 feux de détresse, 0 éteints. */
   clignoter(v: number) {
+    if (!this.circuit.allume()) v = 0;
     if (this.clignos[0]) this.clignos[0].material = v === -1 || v === 2 ? CLIGNO_ALLUME : CLIGNO_ETEINT;
     if (this.clignos[1]) this.clignos[1].material = v === 1 || v === 2 ? CLIGNO_ALLUME : CLIGNO_ETEINT;
   }
-  freiner(v: boolean) { if (this.feux) this.feux.material = v ? STOP : FEU; }
+  freiner(v: boolean) {
+    const a = this.circuit.allume();
+    if (this.feux) this.feux.material = !a ? FEU_MORT : v ? STOP : FEU;
+    if (this.optiques) this.optiques.material = a ? PHARE : PHARE_MORT;
+    this.halo.visible = a;
+    if (this.sortis) { this.sortis.visible = nuitActuelle() > 0.15; if (this.phareSorti) this.phareSorti.material = a ? PHARE : PHARE_MORT; if (this.haloSorti) this.haloSorti.visible = a; }
+  }
   tourner(t: number) {
     for (const e of this.essieux) e.rotation.x = -t;
     if (this.tole) { this.tole.rafraichir(); this.caler(); }

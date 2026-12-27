@@ -1,6 +1,6 @@
 /** Moto de la circulation : le vrai modèle du catalogue, figé en quelques maillages partagés, pilote compris. */
 import * as THREE from "three";
-import { CLIGNO_ALLUME, FEU, geoHalos, HALO, STOP } from "./autoMatieres.ts";
+import { CircuitFeux, CLIGNO_ALLUME, FEU_MORT, FEU_MOTO, geoHalos, HALO, HALO_MOTO, STOP } from "./autoMatieres.ts";
 import { Froisseur, profondeurChoc } from "./autoFroissage.ts";
 import { ModeleMoto } from "./modeleMoto.ts";
 import { matiereMoto, verreMoto } from "./motoFormes.ts";
@@ -15,7 +15,7 @@ const PEINTURES = [0, 0x20242c, 0x9c2832, 0xe8eaed, 0x2f5f9a]; // 0 : la couleur
 interface Figee {
   caisse: THREE.BufferGeometry; pilote: THREE.BufferGeometry; verre: THREE.BufferGeometry | null;
   roues: { geo: THREE.BufferGeometry; y: number; z: number }[];
-  feu: THREE.BufferGeometry; halo: THREE.BufferGeometry; clignos: THREE.BufferGeometry[]; couleur: number; veste: number; r: number;
+  feu: THREE.BufferGeometry; halo: THREE.BufferGeometry; lueur: THREE.BufferGeometry; clignos: THREE.BufferGeometry[]; couleur: number; veste: number; r: number;
 }
 const figees = new Map<string, Figee>();
 
@@ -29,18 +29,19 @@ function figer(f: FicheMoto, teinte: number): Figee {
   const dz = (f.cgArriere - (f.empattement - f.cgArriere)) / 2, { roues, pilote, feuStop } = modele.pourTrafic();
   const caisse: THREE.Mesh[] = [], verre: THREE.Mesh[] = [];
   modele.racine.traverse((o) => {
-    if (!(o instanceof THREE.Mesh) || roues.includes(o) || o === pilote || o === feuStop) return;
+    if (!(o instanceof THREE.Mesh) || roues.includes(o) || o === pilote || o === feuStop || o.userData.halo) return;
     (o.material === verreMoto() ? verre : caisse).push(o);
   });
   const lieu = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).add(new THREE.Vector3(0, 0, -dz)), stop = lieu(feuStop), avant = lieu(roues[0]);
   const point = (x: number, y: number, z: number) => { const g = new THREE.SphereGeometry(0.03, 8, 6).translate(x, y, z).toNonIndexed(); g.userData.partage = true; return g; };
   const deux = (s: number) => { const a = point(s * 0.17, stop.y - 0.03, stop.z - 0.02), b = point(s * 0.19, 0.86, avant.z + 0.2), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([...a.getAttribute("position").array, ...b.getAttribute("position").array], 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute([...a.getAttribute("normal").array, ...b.getAttribute("normal").array], 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute("position").count * 3).fill(1), 3)); g.userData.partage = true; return g; };
   const feu = fondre([feuStop], dz); const cf = feu.getAttribute("color") as THREE.BufferAttribute; for (let i = 0; i < cf.count; i++) cf.setXYZ(i, 0.55, 0.012, 0.015);
-  const halo = geoHalos([new THREE.Vector3(0, 0.9, avant.z - 0.02)], [stop.clone().add(new THREE.Vector3(0, 0, 0.05))], avant.z - f.rayonAvant); halo.userData.partage = true;
+  const lueur = geoHalos([new THREE.Vector3(0, 0.9, avant.z - 0.02)], [], null); lueur.userData.partage = true;
+  const halo = geoHalos([], [stop.clone().add(new THREE.Vector3(0, 0, 0.05))], avant.z - f.rayonAvant); halo.userData.partage = true;
   const r: Figee = {
     caisse: fondre(caisse, dz), pilote: fondre([pilote], dz), verre: verre.length ? fondre(verre, dz) : null,
     roues: roues.map((o) => { const p = lieu(o), g = fondre([o], dz).translate(-p.x, -p.y, -p.z); g.userData.partage = true; return { geo: g, y: p.y, z: p.z }; }),
-    feu, halo, clignos: [deux(-1), deux(1)], couleur, veste, r: f.rayonArriere,
+    feu, halo, lueur, clignos: [deux(-1), deux(1)], couleur, veste, r: f.rayonArriere,
   };
   figees.set(cle, r);
   return r;
@@ -55,18 +56,19 @@ export class ModeleMotoUsager {
   private corps: THREE.Mesh; private pilote: THREE.Mesh; private feu: THREE.Mesh;
   private roues: THREE.Mesh[]; private clignos: THREE.Mesh[];
   private tole: Froisseur | null = null;
+  private halo: THREE.Mesh; private lueur: THREE.Mesh; private circuit = new CircuitFeux();
   private angle = 0; private capAvant = NaN; private cote = 1;
 
   constructor(f: FicheMoto, teinte: number, l: number, L: number) {
-    const b = figer(f, teinte), mat = matiereMoto();
+    const b = figer(f, teinte), mat = matiereMoto("usager");
     this.couleur = b.couleur; this.veste = b.veste; this.av = b.roues[0].z; this.ar = b.roues[1].z;
     const maille = (g: THREE.BufferGeometry, m: THREE.Material, ombre = true) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = ombre; this.penche.add(o); return o; };
     this.corps = maille(b.caisse, mat); this.pilote = maille(b.pilote, mat);
     if (b.verre) maille(b.verre, verreMoto(), false);
-    this.feu = maille(b.feu, FEU, false);
+    this.feu = maille(b.feu, FEU_MOTO, false);
     this.clignos = b.clignos.map((g) => { const o = maille(g, CLIGNO_ALLUME, false); o.visible = false; return o; });
     this.roues = b.roues.map((r) => { const o = maille(r.geo, mat); o.position.set(0, r.y, r.z); return o; });
-    this.penche.add(new THREE.Mesh(b.halo, HALO));
+    this.halo = new THREE.Mesh(b.halo, HALO); this.lueur = new THREE.Mesh(b.lueur, HALO_MOTO); this.penche.add(this.halo, this.lueur);
     this.racine.add(this.penche);
     if (typeof document !== "undefined") this.racine.add(creerOmbreUsager(l * 1.1, L * 1.05, true));
     this.racine.rotation.order = "YXZ";
@@ -101,11 +103,13 @@ export class ModeleMotoUsager {
   poserSurLaTole() { /* couchée par `pencher` */ }
   pulveriser(x: number, z: number, nx: number, nz: number) { this.deformer(x, z, nx, nz, 1.5); this.roues[Math.abs(z - this.av) < Math.abs(z - this.ar) ? 0 : 1].visible = false; }
   arracher(): { objet: THREE.Object3D; nom: string }[] { return []; }
+  couperFeux() { this.circuit.couper(); }
   reparer() {
+    this.circuit.retablir();
     this.tole?.reparer(); this.pilote.visible = true; for (const r of this.roues) r.visible = true;
     this.angle = 0; this.capAvant = NaN; this.endommage = this.fume = false;
   }
-  clignoter(v: number) { this.clignos[0].visible = v === -1 || v === 2; this.clignos[1].visible = v === 1 || v === 2; }
-  freiner(v: boolean) { this.feu.material = v ? STOP : FEU; }
+  clignoter(v: number) { if (!this.circuit.allume()) v = 0; this.clignos[0].visible = v === -1 || v === 2; this.clignos[1].visible = v === 1 || v === 2; }
+  freiner(v: boolean) { const a = this.circuit.allume(); this.feu.material = !a ? FEU_MORT : v ? STOP : FEU_MOTO; this.halo.visible = this.lueur.visible = a; this.corps.material = matiereMoto(a ? "usager" : "eteinte"); }
   tourner(t: number) { for (const r of this.roues) r.rotation.x = -t; this.tole?.rafraichir(); }
 }

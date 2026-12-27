@@ -1,6 +1,6 @@
 /** Outils des portraits de motos : nappes tendues sur quelques points, panneaux découpés dans ces nappes, volumes fermés. */
 import * as THREE from "three";
-import { ACIER, Forge, NOIRMAT, ORANGE, PLASTIQUE, REFLECTEUR, matiere, type Matiere, type P3, type Section } from "./motoFormes.ts";
+import { ACIER, Forge, NOIRMAT, ORANGE, PLASTIQUE, MIROIR, REFLECTEUR, matiere, type Matiere, type P3, type Section } from "./motoFormes.ts";
 import type { OptionsPeau, OutilsMoto, P2, Surface, Volume } from "./motoPortraits.ts";
 import { glace } from "./motoPieces.ts";
 
@@ -123,7 +123,7 @@ export function outils(F: Forge, V: Forge, G: OutilsMoto["G"], prets: Prets): Ou
     },
     retroCarene: (a, b, coul) => {
       F.de(PLASTIQUE).tube([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.012, (a[2] + b[2]) / 2], b], [0.013, 0.0085, 0.0085], { n: 8, sub: 3, ex: 1.6 });
-      F.de(coul).bille(0.06, [b[0] + 0.03, b[1] + 0.005, b[2]], [1.12, 0.52, 0.36], glace(0).rot(0.1), 12).de(REFLECTEUR).bille(0.052, glace(0).devant([b[0] + 0.03, b[1] + 0.005, b[2]], 0.017), [1.12, 0.48, 0.1], glace(0).rot(0.1), 10);
+      F.de(coul).bille(0.06, [b[0] + 0.03, b[1] + 0.005, b[2]], [1.12, 0.52, 0.36], glace(0).rot(0.1), 12).de(MIROIR).bille(0.052, glace(0).devant([b[0] + 0.03, b[1] + 0.005, b[2]], 0.017), [1.12, 0.48, 0.1], glace(0).rot(0.1), 10);
       F.de(ORANGE).galet([0.045, 0.008, 0.008], [b[0] + 0.035, b[1] + 0.002, b[2] - 0.022], [0, 0.15, 0.1], 0.003, 1);
     },
   };

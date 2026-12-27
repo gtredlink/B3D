@@ -8,6 +8,8 @@ import { construireGarage } from "../modeleGarage.ts";
 import { construireRelais } from "../modeleRelais.ts";
 import { construireStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
+import { brasA, contourCarrefour } from "./carrefours.ts";
+import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
 import type { SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 
@@ -659,6 +661,8 @@ interface ChunkEnt {
   vu: number;
 }
 
+const FEU_VIF = [0xff2a1c, 0xffa31a, 0x2dff86].map((c) => new THREE.Color(c)), FEU_ETEINT = [0x3a0c0a, 0x3a260a, 0x0a3018].map((c) => new THREE.Color(c));
+
 export class DecorProcedural {
   readonly groupe = new THREE.Group();
   private donnees: DonneesMonde;
@@ -687,6 +691,8 @@ export class DecorProcedural {
   private lotFaces: LotCassable | null = null;
   private lotDirections: LotCassable | null = null;
   private imTetes: THREE.InstancedMesh | null = null;
+  private lentilles: THREE.InstancedMesh | null = null;
+  private etatsFeux: EtatFeu[] = [];
   private geoTete: THREE.BufferGeometry | null = null;
   /** Pour chaque panneau de decor.panneaux : son lot de faces et son rang dans ce lot. */
   private facesDePanneau: { lot: "faces" | "directions"; j: number }[] = [];
@@ -1106,7 +1112,7 @@ export class DecorProcedural {
       const lift0 = 0.018 + (5 - r.importance) * 0.003;
       const horsPlateau = (p: { s: number }) => p.s >= rA && total - p.s >= rB;
       const pres = (p: { s: number }) => p.s < rA + 190 || total - p.s < rB + 190;
-      let passageDebut = false, passageFin = false;
+      let passageDebut = Boolean(this.donnees.noeuds[r.noeudDepart ?? -1]?.feux), passageFin = Boolean(this.donnees.noeuds[r.noeudArrivee ?? -1]?.feux);
 
       for (let i = 0; i < nPts - 1; i += pas) {
         const j = Math.min(nPts - 1, i + pas);
@@ -1196,7 +1202,7 @@ export class DecorProcedural {
 
         if (estVille && r.niveau === 0 && libre) {
           // Passages piétons : première et dernière travée au-delà des plateaux
-          const premier = !passageDebut;
+          const premier = !passageDebut && a.s < rA + 14;
           const dernier = !passageFin && total - b.s < rB + 12;
           if (premier || dernier) {
             if (premier) passageDebut = true;
@@ -1332,6 +1338,26 @@ export class DecorProcedural {
         this.imTetes = im;
         this.geoTete = geoTete;
       }
+      if (decor.feux.length > 0) {
+        // Mât, caisson et visières fixes ; les trois lentilles de chaque feu changent de teinte avec le cycle.
+        const at = new Atelier(), lentille = new THREE.InstancedMesh(new THREE.CircleGeometry(0.115, 18), new THREE.MeshBasicMaterial({ toneMapped: false }), decor.feux.length * 6), d = new THREE.Object3D();
+        decor.feux.forEach((f, i) => {
+          const s = Math.sin(f.cap), c = Math.cos(f.cap), rot: [number, number, number] = [0, -f.cap, 0];
+          at.boite([0.12, 3.5, 0.12], [f.x, f.y + 1.75, f.z], 0x2b3036);
+          // Feu principal en haut, répétiteur à hauteur d'œil pour la première voiture.
+          for (const [k, y, e] of [[0, 3.1, 1], [1, 1.75, 0.55]] as const) {
+            const px = f.x - s * 0.16, pz = f.z + c * 0.16;
+            at.boite([0.34 * e, 1.0 * e, 0.2], [px, f.y + y, pz], 0x15181c, rot);
+            for (let n = 0; n < 3; n++) {
+              const yl = f.y + y + (1 - n) * 0.31 * e;
+              at.boite([0.27 * e, 0.03, 0.17 * e], [px - s * 0.17, yl + 0.135 * e, pz + c * 0.17], 0x15181c, rot);
+              d.position.set(px - s * 0.106, yl, pz + c * 0.106); d.rotation.set(0, Math.atan2(-s, c), 0); d.scale.setScalar(e); d.updateMatrix(); lentille.setMatrixAt(i * 6 + k * 3 + n, d.matrix); lentille.setColorAt(i * 6 + k * 3 + n, FEU_ETEINT[n]);
+            }
+          }
+        });
+        const m = new THREE.Mesh(at.geometrie(), this.matDecor); m.castShadow = true; this.groupe.add(m, lentille);
+        lentille.computeBoundingSphere(); this.lentilles = lentille;
+      }
       if (decor.panneaux.length > 0) {
         // Faces des panneaux : un maillage et un atlas ; mâts fusionnés à part ; plages de sommets par panneau
         const f = new Facades(), fd = new Facades();
@@ -1437,7 +1463,29 @@ export class DecorProcedural {
       const estPave = incidentes.every((r) => r.surface === "paves");
       const cle = estPave ? "carrefourPaves" : "aire";
       if (!nd.giratoire) {
-        ajoutBloc(cle, nd.x, nd.z, disque(rayon - 1.2, nd.x, nd.y + 0.04, nd.z));
+        // Croisement : chaussées raccordées par des angles arrondis, trottoir ou accotement dans les coins.
+        const bras = incidentes.map((r) => brasA(nd, r, rayon)), c = contourCarrefour(nd, bras), pos: number[] = [], nor: number[] = [], uv: number[] = [];
+        for (let k = 0; k < c.length; k++) {
+          const p = c[k], q = c[(k + 1) % c.length];
+          for (const [x, z] of [[nd.x, nd.z], q, p]) { pos.push(x, nd.y + 0.04, z); nor.push(0, 1, 0); uv.push((x - nd.x) / (2 * rayon) + 0.5, 0.5 - (z - nd.z) / (2 * rayon)); }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        ajoutBloc(cle, nd.x, nd.z, g);
+        if (incidentes.some((r) => estRueUrbaine(r.id))) trottoirs.ajouter(new THREE.CircleGeometry(rayon - 0.3, 36).rotateX(-Math.PI / 2), 0xc6c5c1, new THREE.Matrix4().makeTranslation(nd.x, nd.y + 0.015, nd.z));
+        else ajoutBloc("accotement", nd.x, nd.z, disque(rayon - 0.6, nd.x, nd.y + 0.012, nd.z));
+        if (nd.feux) for (const r of incidentes) {
+          // Passage piéton, puis ligne d'arrêt sur la moitié droite de la chaussée.
+          const demiR = r.largeur / 2, nb = Math.max(4, Math.floor(r.largeur / 1.1));
+          // Peinture en matière de marquage (décalée devant la chaussée), chaque coin suivant le ruban affiché, pente et dévers compris.
+          const bande = (dist: number, d: number, large: number, long: number) => {
+            const leve = 0.018 + (5 - r.importance) * 0.003 + 0.012;
+            const coin = (i: number, j: number): [number, number, number] => { const b = brasA(nd, r, dist + j * long), l = d + i * large; return [b.x - b.ez * l, b.y + b.dev * l + leve, b.z + b.ex * l]; };
+            ajoutBloc("marquage", nd.x, nd.z, quadRuban(...coin(-0.5, -0.5), ...coin(0.5, -0.5), ...coin(-0.5, 0.5), ...coin(0.5, 0.5), 0, 1));
+          };
+          for (let k = 0; k < nb; k++) bande(rayon + 2.2, -demiR + 0.7 + (k / (nb - 1)) * (r.largeur - 1.4), 0.5, 2.8);
+          bande(rayon + RECUL_LIGNE - 0.35, -demiR / 2, demiR - 0.5, 0.5);
+        }
         continue;
       }
       const { rIlot, rExt } = nd.giratoire;
@@ -1727,6 +1775,20 @@ export class DecorProcedural {
     this.matRdc.emissiveIntensity = nuit * 0.3;
     const t = 0.42 + 0.58 * nuit;
     this.matTetes.color.setRGB(t, t * 0.94, t * 0.72);
+  }
+
+  /** Allume chaque feu tricolore selon l'instant `t` de la circulation, la même horloge que les conducteurs. */
+  mettreFeux(t: number) {
+    const l = this.carte.decor?.feux, im = this.lentilles;
+    if (!l || !im) return;
+    let change = false;
+    l.forEach((f, i) => {
+      const nd = this.donnees.noeuds[f.noeud].feux!, e = etatFeu(nd, f.groupe, t);
+      if (this.etatsFeux[i] === e) return;
+      this.etatsFeux[i] = e; change = true;
+      for (let k = 0; k < 2; k++) for (let n = 0; n < 3; n++) im.setColorAt(i * 6 + k * 3 + n, (["rouge", "orange", "vert"][n] === e ? FEU_VIF : FEU_ETEINT)[n]);
+    });
+    if (change) im.instanceColor!.needsUpdate = true;
   }
 
   mettrePluie(v: number) {

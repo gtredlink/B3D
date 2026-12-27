@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 
 export default defineConfig({
   base: "./",
+  // Numéro de version affiché dans le menu : celui de l'application de bureau, publiée en même temps que le site.
+  define: { __VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL("./bureau/package.json", import.meta.url), "utf8")).version) },
   build: {
     chunkSizeWarningLimit: 700,
     rolldownOptions: {

@@ -29,6 +29,8 @@ export const OPAQUE = new THREE.MeshPhysicalMaterial({
 });
 /** Envers de la tôle, vu par les vitres et les ouvrants arrachés (reculé en profondeur pour ne jamais traverser la tôle froissée). */
 export const ENVERS = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.95, metalness: 0, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
+/** Vu de l'intérieur, on regarde la route et non la vitre : elle s'efface presque ; de dehors, elle garde ses reflets. */
+export function eclaircirVitres(dedans: boolean) { VERRE.opacity = dedans ? 0.3 : 1; }
 /** Vitrage : teinte et opacité par sommet (une vitre étoilée blanchit, une vitre brisée disparaît). */
 export const VERRE = new THREE.MeshPhysicalMaterial({
   vertexColors: true, transparent: true, roughness: 0.07, metalness: 0, envMapIntensity: 1.15, depthWrite: false, side: THREE.DoubleSide,
@@ -39,6 +41,22 @@ export const FEU = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb8
 /** Projecteurs et feux de jour. */
 export const PHARE = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xf0f5fc });
 export const CLIGNO_ETEINT = new THREE.MeshBasicMaterial({ color: 0xb86614 }), CLIGNO_ALLUME = new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false });
+
+/** Optiques sans courant : verre terne, de jour comme de nuit. */
+export const PHARE_MORT = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x565b63 }), FEU_MORT = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4a4a4a });
+const VACILLE = 650;
+/** Alimentation des feux d'un véhicule : coupée par un choc, elle vacille un instant puis tout s'éteint jusqu'à la réparation. */
+export class CircuitFeux {
+  private coupure = 0;
+  get coupe() { return this.coupure > 0; }
+  couper(t = performance.now()) { if (!this.coupure) this.coupure = Math.max(1, t); }
+  retablir() { this.coupure = 0; }
+  allume(t = performance.now()) {
+    if (!this.coupure) return true;
+    const age = t - this.coupure;
+    return age < VACILLE && (age % 170) > 60 + age * 0.12;
+  }
+}
 
 /** La nuit, feux de position et projecteurs s'allument. */
 export function eclairer(nuit: number) {
@@ -54,6 +72,10 @@ TABLEAU.visible = false;
 /** Halos de phares et de feux, plus la tache de lumière devant : matière additive dosée par la nuit. */
 export const HALO = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 HALO.visible = false;
+/** Lueur du phare des motos, allumé de jour comme de nuit ; vue de l'avant seulement, elle ne gêne pas le pilote. */
+export const HALO_MOTO = HALO.clone(); HALO_MOTO.visible = true; HALO_MOTO.side = THREE.BackSide; HALO_MOTO.opacity = 0.22;
+/** Feu arrière de moto : toujours allumé, le stop reste nettement plus vif. */
+export const FEU_MOTO = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
 let nuitCourante = -1;
 export const nuitActuelle = () => Math.max(0, nuitCourante);
 export function eclairerTout(nuit: number) {
@@ -61,7 +83,7 @@ export function eclairerTout(nuit: number) {
   nuitCourante = nuit;
   eclairer(nuit);
   TABLEAU.opacity = Math.min(1, nuit * 1.6); TABLEAU.visible = nuit > 0.02;
-  HALO.opacity = nuit; HALO.visible = nuit > 0.02;
+  HALO.opacity = nuit; HALO.visible = nuit > 0.02; HALO_MOTO.opacity = 0.22 + 0.78 * nuit;
 }
 
 /** Halos posés sur les optiques réelles : centres des phares et des feux, à gauche et à droite. */

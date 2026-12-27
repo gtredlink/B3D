@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DEGAGEMENT, etatFeu, ORANGE, VERT } from "../src/carte/feux.ts";
+import { genererMonde } from "../src/carte/mondeProcedural.ts";
+import { TraficReseau } from "../src/trafic.ts";
+import { Voiture } from "../src/physique/voiture.ts";
+import { VOITURES } from "../src/voitures.ts";
+
+const monde = genererMonde(42, "azur"), aFeux = monde.noeuds.filter((n) => n.feux);
+
+test("cycle des feux : jamais deux axes ouverts, orange avant le rouge, rouge de dégagement", () => {
+  const f = { decalage: 0, groupes: {} };
+  for (let t = 0; t < 90; t += 0.1) assert.ok(etatFeu(f, 0, t) === "rouge" || etatFeu(f, 1, t) === "rouge", `les deux axes passent à ${t.toFixed(1)} s`);
+  assert.equal(etatFeu(f, 0, 1), "vert"); assert.equal(etatFeu(f, 0, VERT + 1), "orange"); assert.equal(etatFeu(f, 0, VERT + ORANGE + 0.5), "rouge");
+  assert.equal(etatFeu(f, 1, VERT + ORANGE + DEGAGEMENT - 0.5), "rouge"); assert.equal(etatFeu(f, 1, VERT + ORANGE + DEGAGEMENT + 0.5), "vert");
+});
+
+test("carrefours à feux : quatre en ville, sans îlot, un groupe par bras et des poteaux hors chaussée", () => {
+  assert.equal(aFeux.length, 4);
+  for (const n of aFeux) {
+    const bras = monde.routes.filter((r) => r.noeudDepart === n.id || r.noeudArrivee === n.id);
+    assert.equal(n.giratoire, undefined); assert.equal(Object.keys(n.feux!.groupes).length, bras.length);
+    assert.equal(new Set(Object.values(n.feux!.groupes)).size, 2, `${n.nom} : un seul groupe`);
+  }
+});
+
+test("aucun conducteur ne franchit un feu rouge et la ville n'est pas bloquée", () => {
+  const t = new TraficReseau(monde.routes, monde.noeuds) as any, nd = aFeux.find((n) => n.id === 4)!, dt = 1 / 30;
+  t.regler?.(60, nd.x, nd.z);
+  const j = new Voiture(VOITURES[0]) as any;
+  j.x = nd.x + 40; j.z = nd.z + 40;
+  const engages = new Map<number, boolean>(); let passages = 0, grilles = 0, arrets = 0;
+  for (let s = 0; s < 240; s += dt) {
+    const avant = t.etats.map((e: any, i: number) => ({ r: e.route, sens: t.usagers[i].sens, eng: e.engage }));
+    t.pas(dt, j);
+    t.etats.forEach((e: any, i: number) => {
+      if (avant[i].eng || !e.engage || e.sommeil > 0) return;
+      const n = t.noeudFin(avant[i].r, avant[i].sens), feux = t.noeuds.get(n)?.feux;
+      if (!feux) return;
+      passages++;
+      if (etatFeu(feux, feux.groupes[t.routes[avant[i].r].r.id], t.temps) === "rouge") grilles++;
+    });
+    if (Math.floor(s * 30) % 30 === 0) arrets += t.etats.filter((e: any) => e.rouge).length;
+  }
+  if (process.env.VOIR) console.log({ n: t.usagers.length, passages, grilles, arrets });
+  assert.ok(passages > 40, `${passages} passages seulement en 4 min`); assert.equal(grilles, 0); assert.ok(arrets > 20, "personne n'attend au rouge");
+});

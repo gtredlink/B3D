@@ -3,6 +3,8 @@
  * Port-Azur, Autodrome d'Azur, autoroute A1, Grand Viaduc, col alpin,
  * canyon ocre, spéciale gravier, piste terre, stations, garages et points relais.
  */
+import { brasA } from "./carrefours.ts";
+import { RECUL_LIGNE } from "./feux.ts";
 import { centreObstacle, type Obstacle } from "../chocs.ts";
 import { obstaclesGarage, type Garage } from "../garage.ts";
 import type { PointRelais } from "../livraisons.ts";
@@ -24,6 +26,8 @@ export const MONDES_PRETS: readonly PresetMonde[] = [
 ];
 
 export const RAYON_MONDE = 5500;
+/** Croisements de Port-Azur réglés par des feux : Ouest, Centre-Ville, Avenue des Pins, Boulevard Maritime. */
+const CARREFOURS_A_FEUX = new Set([3, 4, 5, 7]);
 /** Demi-côté du monde étendu (~18,8 × 18,8 km) : île d'origine au centre, terres nouvelles reliées par des ponts. */
 export const RAYON_ETENDU = 9400;
 /** Rue de ville (Port-Azur « ville- », Saint-Clair « ville2- ») : trottoirs, lampadaires, arbres, passages piétons. */
@@ -1003,7 +1007,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     const lateral = bras.some((b) => b.sp.voies < 4 && (b.sp.niveau ?? 0) === 0);
     const enVille = nd.id <= 8;
     const exclu = nd.id === 4 || (nd.id >= 9 && nd.id <= 11) || bras.some((b) => (b.sp.niveau ?? 0) !== 0);
-    const estGiratoire = !exclu && (bras.length >= 4 || (surA1 && lateral) || (enVille && bras.length >= 3));
+    const estGiratoire = !exclu && !CARREFOURS_A_FEUX.has(nd.id) && (bras.length >= 4 || (surA1 && lateral) || (enVille && bras.length >= 3));
     if (estGiratoire) {
       const rIlot = surA1 ? 11 : 7;
       const rExt = rIlot + Math.max(7.5, demiMax * 1.2);
@@ -1021,6 +1025,17 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     const carrefour = (n: number | undefined) => specs.filter((sp) => sp.noeudDepart === n || sp.noeudArrivee === n).length > 2 ? (N[n!].rayon ?? 0) : 0;
     const a = carrefour(r.noeudDepart), b = carrefour(r.noeudArrivee);
     if (a || b) r.parapet = { s0: a, s1: r.points[r.points.length - 1].s - b };
+  }
+  // Feux tricolores : les deux bras les plus alignés passent ensemble, les autres après.
+  for (const nd of N) {
+    if (!CARREFOURS_A_FEUX.has(nd.id)) continue;
+    const bras = routes.filter((r) => r.noeudDepart === nd.id || r.noeudArrivee === nd.id).map((r) => {
+      const l = r.points, tot = l[l.length - 1].s, dep = r.noeudDepart === nd.id, p = l.reduce((m, q) => (Math.abs((dep ? q.s : tot - q.s) - 25) < Math.abs((dep ? m.s : tot - m.s) - 25) ? q : m));
+      return { id: r.id, cap: Math.atan2(p.x - nd.x, nd.z - p.z) };
+    });
+    let axe = 0, pire = 2;
+    for (const a of bras) for (const b of bras) { const c = Math.cos(a.cap - b.cap); if (c < pire) { pire = c; axe = a.cap; } }
+    nd.feux = { decalage: nd.id * 11.3, groupes: Object.fromEntries(bras.map((b) => [b.id, Math.abs(Math.cos(b.cap - axe)) > 0.7 ? 0 : 1])) };
   }
   const longueurTotale = routes.reduce((acc, r) => acc + r.points[r.points.length - 1].s, 0);
   const routePar = new Map(routes.map((r) => [r.id, r]));
@@ -1875,7 +1890,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     ...donnees.stations.map((q) => ({ x: q.x, z: q.z, r: 34 })), ...donnees.garages.map((q) => ({ x: q.x, z: q.z, r: 30 })),
     ...donnees.relais.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...donnees.batiments.map((q) => ({ x: q.x, z: q.z, r: 16 })),
   ];
-  const decor: DecorRoutier = { bornes: [], lampadaires: [], piliers: [], piles: [], panneaux: [], separateurs: [], zebras: [], rails: [] };
+  const decor: DecorRoutier = { bornes: [], lampadaires: [], piliers: [], piles: [], panneaux: [], feux: [], separateurs: [], zebras: [], rails: [] };
   for (const r of donnees.routes) {
     const demi = r.largeur / 2, n = r.points.length, total = r.points[n - 1].s;
     const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
@@ -1935,6 +1950,13 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       poser(total - rB - 75, false, "B14");
       if (ndB?.giratoire) { poser(total - rB - 55, true, "AB25"); poser(total - rB - 3, true, "AB3a"); }
       if (ndA?.giratoire) { poser(total - rA - 55, false, "AB25"); poser(total - rA - 3, false, "AB3a"); }
+    }
+    for (const noeud of [r.noeudDepart, r.noeudArrivee]) {
+      const nd = noeud === undefined ? undefined : donnees.noeuds[noeud], groupe = nd?.feux?.groupes[r.id];
+      if (!nd || groupe === undefined) continue;
+      // À droite de qui arrive, sur le trottoir, à hauteur de la ligne d'arrêt.
+      const b = brasA(nd, r, (nd.rayon ?? 12) + RECUL_LIGNE), lat = b.demi + 0.75, x = b.x + b.ez * lat, z = b.z - b.ex * lat;
+      decor.feux.push({ x, y: hauteurSol(x, z), z, cap: Math.atan2(-b.ex, b.ez), noeud: nd.id, groupe });
     }
     // Séparateur central : continu le long de l'axe, interrompu sur les coupures (marge de 1 m) et près des carrefours
     if (r.terrePlein) {
@@ -2055,6 +2077,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const cx = Math.cos(p.cap) * 1.5, cz = Math.sin(p.cap) * 1.5;
     for (const k of [1, -1]) obstacles.push({ x: p.x + cx * k, z: p.z + cz * k, r: 0.09, nom: "un panneau", casse: { energie: 12000, masse: 60, hauteur: 4.2 }, mobilier: { famille: "panneau", i } });
   });
+  for (const f of decor.feux) obstacles.push({ x: f.x, z: f.z, r: 0.1, nom: "un feu tricolore" });
   for (const g of decor.separateurs) obstacles.push({ forme: "segment", x1: g.x1, z1: g.z1, x2: g.x2, z2: g.z2, r: 0.32, nom: "le séparateur central" });
   for (const p of decor.piliers) obstacles.push({ x: p.x, z: p.z, r: 0.75, nom: "un pilier de la galerie" });
   for (const p of decor.piles) obstacles.push({ x: p.x, z: p.z, r: 1.4, nom: "une pile du viaduc", yMax: p.yHaut });

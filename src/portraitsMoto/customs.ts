@@ -26,7 +26,7 @@ const CUSTOM: PortraitMoto = {
   echappement: (o, p) => tubes(o, p, [{ y: 0.21, z0: 0.02, z1: 0.36, r: 0.038, m: CHROME }, { y: 0.3, z0: 0.3, z1: 0.86, r: 0.04, m: CHROME }], 0.19),
   tete: (o) => {
     const { F, G } = o, ch = CHROME; o.phareRond([0, 0, -0.115], 0.08, ch, ch, 0.11);
-    F.de(ch).tube([[0, 0, -0.125], [0, 0, -0.08], [0, -0.005, -0.03]], [0.08, 0.07, 0.03], { n: 20, sub: 3 });
+    F.de(ch).tube([[0, 0, -0.125], [0, 0, -0.08], [0, -0.005, -0.03]], [0.08, 0.07, 0.03], { n: 20, sub: 3, bouts: false });
     F.de(ch).barre([-G.xT, -0.02, -0.02], [G.xT, -0.02, -0.02], 0.012, 0.012, 8); F.sym(() => o.clignotant([G.xT + 0.01, -0.07, -0.03], [G.xT + 0.085, -0.065, -0.035], true));
   },
   caisse: (o) => {
@@ -64,7 +64,7 @@ const MAMMOUTH: PortraitMoto = {
   echappement: (o, p) => tubes(o, p, [{ y: 0.2, z0: 0.1, z1: 0.7, r: 0.043, m: NOIRVERNIS }, { y: 0.32, z0: 0.25, z1: 0.84, r: 0.046, m: NOIRVERNIS }], 0.225),
   tete: (o) => {
     const { F, G } = o; o.phareRond([0, -0.015, -0.12], 0.09, NOIRVERNIS, NOIRVERNIS, 0.12);
-    F.de(NOIRVERNIS).tube([[0, -0.015, -0.135], [0, -0.015, -0.07], [0, -0.02, -0.02]], [0.09, 0.082, 0.04], { n: 20, sub: 3 });
+    F.de(NOIRVERNIS).tube([[0, -0.015, -0.135], [0, -0.015, -0.07], [0, -0.02, -0.02]], [0.09, 0.082, 0.04], { n: 20, sub: 3, bouts: false });
     F.de(NOIRMAT).barre([-G.xT, -0.03, -0.02], [G.xT, -0.03, -0.02], 0.014, 0.014, 8); F.sym(() => o.clignotant([G.xT + 0.01, 0.0, 0.03], [G.xT + 0.085, 0.005, 0.035], true));
   },
   caisse: (o) => {
@@ -103,7 +103,7 @@ const HIBOU: PortraitMoto = {
   tete: (o) => {
     const { F, G } = o; o.phareRond([0, -0.02, -0.13], 0.098, NOIRVERNIS, NOIRVERNIS, 0.12);
     // Nacelle : l'obus du phare file jusqu'au té et couvre le haut de fourche.
-    F.de(NOIRVERNIS).tube([[0, -0.02, -0.145], [0, -0.015, -0.07], [0, -0.005, 0.0]], [0.098, 0.094, 0.06], { n: 22, sub: 3 });
+    F.de(NOIRVERNIS).tube([[0, -0.02, -0.145], [0, -0.015, -0.07], [0, -0.005, 0.0]], [0.098, 0.094, 0.06], { n: 22, sub: 3, bouts: false });
     F.sym(() => F.de(NOIRVERNIS).tube([[G.xT, 0.05, 0.0], [G.xT, -0.2, 0.0]], 0.036, { n: 14 }));
     F.de(NOIRVERNIS).barre([-G.xT, -0.13, -0.02], [G.xT, -0.13, -0.02], 0.012, 0.012, 8); F.sym(() => o.clignotant([G.xT + 0.01, -0.13, -0.03], [G.xT + 0.075, -0.13, -0.035], true));
   },

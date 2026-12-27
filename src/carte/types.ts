@@ -1,4 +1,5 @@
 /** Contrats communs pour la piste d'essai et le grand monde ouvert procédural. */
+import type { FeuxNoeud } from "./feux.ts";
 import type { Obstacle } from "../chocs.ts";
 import type { Garage } from "../garage.ts";
 import type { PointRelais } from "../livraisons.ts";
@@ -90,6 +91,8 @@ export interface NoeudMonde {
   rayon?: number;
   /** Giratoire : anneau roulable entre rIlot et rExt, centré sur le nœud, parcouru en sens antihoraire vu de dessus. */
   giratoire?: { rIlot: number; rExt: number };
+  /** Carrefour réglé par des feux tricolores. */
+  feux?: FeuxNoeud;
   /**
    * Nœud de pleine voie d'une 2×2 voies, sans plateau, sans giratoire ni marquage d'arrêt : l'axe et le dévers le traversent sans cassure.
    * « divergence » : une bretelle de sortie à sens unique s'en détache ; « insertion » : une bretelle d'entrée le rejoint ;
@@ -142,6 +145,8 @@ export interface DecorRoutier {
   piles: { x: number; z: number; yBas: number; yHaut: number; cap: number }[];
   /** Panneaux de police : B14 (limitation, valeur en km/h), AB25 (giratoire), AB3a (cédez le passage). `cap` = sens de marche des usagers qui le lisent. */
   panneaux: { x: number; y: number; z: number; cap: number; type: "B14" | "AB25" | "AB3a" | "J5" | "D"; valeur?: number; lignes?: string[]; fond?: "bleu" | "vert" | "blanc" }[];
+  /** Feux tricolores, à droite de la ligne d'arrêt. `cap` = sens de marche de qui le lit. */
+  feux: { x: number; y: number; z: number; cap: number; noeud: number; groupe: 0 | 1 }[];
   /** Zébras des divergents et convergents : quadrilatères de peinture (4 sommets x, y, z à la suite). */
   zebras: number[][];
   /** Séparateur central en béton des 2×2 voies (segments le long de l'axe, hors coupures et carrefours). */

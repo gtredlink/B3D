@@ -216,10 +216,13 @@ export class Monde {
   }
 
   /** Phares et lampadaires autour du joueur. `cap` et `x, y, z` sont ceux du véhicule. */
-  eclairer(x: number, y: number, z: number, cap: number, avance: number, lampes: readonly { x: number; y: number; z: number; eteint?: boolean }[], t: number) {
+  /** Feux tricolores : même horloge que la circulation. */
+  mettreFeux(t: number) { this.decorProcedural?.mettreFeux(t); }
+
+  eclairer(x: number, y: number, z: number, cap: number, avance: number, lampes: readonly { x: number; y: number; z: number; eteint?: boolean }[], t: number, allume = true) {
     const n = this.etat.nuit, s = Math.sin(cap), c = Math.cos(cap);
     const loin = this.pleinPhare;
-    this.phare.intensity = (loin ? 60 : 58) * n; this.phare.distance = loin ? 300 : 105;
+    this.phare.intensity = allume ? (loin ? 60 : 58) * n : 0; this.phare.distance = loin ? 300 : 105;
     this.phare.map = loin ? this.faisceaux[1] : this.faisceaux[0];
     // Un peu plus haut que les vraies optiques, sinon la chaussée, prise de profil, resterait noire ; le dessin du faisceau coupe la lumière vers le haut.
     this.phare.position.set(x + s * (avance - 0.3), y + 1.7, z - c * (avance - 0.3));
@@ -256,12 +259,15 @@ export class Monde {
       fragmentShader: `varying vec3 vP; uniform float pluie, nuit, lune; uniform vec3 zenith, horizon, astre;
         float h(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*43758.5); }
         float b(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+        vec2 r2(vec2 i){ vec3 p = fract(vec3(i.xyx)*vec3(.1031,.1030,.0973)); p += dot(p, p.yzx+33.33); return fract((p.xx+p.yz)*p.zy); }
+        // Une étoile au plus par case, à une place, une taille et un éclat tirés au sort : jamais alignées.
+        float etoiles(vec2 g, float part){ vec2 i = floor(g), a = r2(i), o = r2(i+71.7); float t = .09 + .2*a.y*a.y*a.y; return step(a.x, part) * smoothstep(t, t*.25, length(fract(g) - (.3 + .4*o))) * (.3 + .7*a.y*a.y); }
         void main(){ vec3 d = normalize(vP); float y = max(d.y, 0.);
           vec3 c = mix(horizon, zenith, pow(sqrt(y), .88));
           vec2 q = d.xz/(y+.18); float n = b(q*1.2)*.52 + b(q*2.7)*.31 + b(q*6.2)*.17;
           float a = smoothstep(.03,.20,y);
           float nuage = smoothstep(.52, .74, n) * a;
-          vec2 g = d.xz/(y+.35)*90.; float et = step(.992, h(floor(g))) * smoothstep(.42,.05,length(fract(g)-.5));
+          vec2 g = d.xz/(y+.35); float et = etoiles(g*70., .035) + etoiles(mat2(.8,.6,-.6,.8)*g*113.+19., .03) * .7 + etoiles(mat2(.45,-.893,.893,.45)*g*31.+7., .012);
           c += vec3(.85,.9,1.) * et * nuit * a * (1.-nuage) * (1.-pluie);
           c = mix(c, mix(mix(vec3(.96,.97,.99), horizon*1.15, .35), vec3(.07,.09,.15), nuit), nuage * 0.85);
           float s = max(dot(d, astre), 0.0);
@@ -543,10 +549,10 @@ export class Effets {
     this.points = new THREE.Points(g, fumee());
     this.points.frustumCulled = false; scene.add(this.points);
   }
-  /** Une même roue ne remarque pas deux fois le même endroit. */
+  /** Une même roue ne remarque pas deux fois le même endroit. Posée au-dessus de la chaussée affichée (jusqu'à 4 cm plus haute que le sol physique), sinon la trace disparaît près de la caméra. */
   trace(x: number, y: number, z: number, cap: number, roue: number) {
     const p = this.derniers[roue]; if (p && Math.hypot(p[0] - x, p[2] - z) < 0.3) return; this.derniers[roue] = [x, y, z];
-    this.traces.setMatrixAt(this.iT, place([x, y + 0.025, z], [0, -cap, 0]));
+    this.traces.setMatrixAt(this.iT, place([x, y + 0.05, z], [0, -cap, 0]));
     this.iT = (this.iT + 1) % 1400; this.traces.count = Math.max(this.traces.count, this.iT); this.traces.instanceMatrix.needsUpdate = true;
   }
   vider() {
