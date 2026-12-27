@@ -324,6 +324,55 @@ test("modèles moto : compteur lisible et dégagé par la bulle et le casque sur
   }
 });
 
+test("modèles moto : compteur dégagé, dans le champ et relié à la moto ; roue avant libre de tout contact", () => {
+  for (const f of MOTOS) {
+    const m = new ModeleMoto(f), moto = new Moto(f), i = m as unknown as { pivot: THREE.Object3D; fourche: THREE.Object3D; caisse: THREE.Object3D };
+    moto.y = f.cgHauteur; m.suivre(moto, false, true); m.racine.updateMatrixWorld(true);
+    const G = gabarit(f), T = ficheTableau(G), fixe = G.genre === "sport" || G.genre === "gt" || G.genre === "trail", parent = fixe ? i.pivot : i.fourche;
+    const M = parent.matrixWorld.clone().multiply(new THREE.Matrix4().makeRotationX(-0.82).setPosition(0, T.y, T.z)), inv = M.clone().invert(), invC = i.caisse.matrixWorld.clone().invert();
+    const oeil = m.repereCaisse.localToWorld(new THREE.Vector3(...m.repereCaisse.userData.oeil as [number, number, number]));
+    const cibles = vitres(T).flatMap((v) => [[0, 0], [-0.85, 0], [0.85, 0], [0, 0.85], [0, -0.85]].map(([s, t]) => new THREE.Vector3(v.x + s * v.rx, v.y + t * v.ry, 0.004).applyMatrix4(M)));
+    // Caméra du casque : 0,32 rad vers le bas, 75° d'ouverture verticale.
+    for (const c of cibles) assert.ok(Math.atan2(oeil.y - c.y, oeil.z - c.z) - 0.32 < 0.654, `${f.id} : bas du compteur hors de l'écran en vue casque`);
+    const rayons = cibles.map((c) => ({ d: c.clone().sub(oeil), l: c.distanceTo(oeil), cache: false }));
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3(), ray = new THREE.Ray();
+    // La platine descend du dos du bloc au té (compteur de guidon) ou au fond du carénage (compteur fixe) : de la matière à chaque hauteur.
+    const invP = parent.matrixWorld.clone().invert(), bas = fixe ? T.y - 0.16 : 0.062, dos = T.y - 0.5 * T.h * Math.cos(0.82) - 0.02, zBas = fixe ? T.z - 0.03 : -0.024;
+    const tranches = Array.from({ length: 8 }, (_, k) => ({ y: bas + ((dos - bas) * k) / 7, z: zBas + ((T.z + 0.004 - zBas) * k) / 7, plein: false }));
+    let jeu0 = Infinity, jeu8 = Infinity;
+    m.racine.traverse((o) => {
+      const h = o as THREE.Mesh, mat = h.material as THREE.Material;
+      if (!h.isMesh || (h as THREE.SkinnedMesh).isSkinnedMesh) return;
+      let avant = false; for (let p: THREE.Object3D | null = h; p; p = p.parent) if (p === i.pivot || p === i.fourche) avant = true;
+      const p = h.geometry.getAttribute("position"), ix = h.geometry.index, n = ix ? ix.count : p.count;
+      for (let k = 0; k < n; k += 3) {
+        [a, b, c].forEach((v, j) => v.fromBufferAttribute(p, ix ? ix.getX(k + j) : k + j).applyMatrix4(h.matrixWorld));
+        if (!mat.transparent && Math.max(a.y, b.y, c.y) > 0.6) for (const r of rayons) {
+          if (r.cache) continue;
+          ray.origin.copy(oeil); ray.direction.copy(r.d).normalize();
+          if (ray.intersectTriangle(a, b, c, false, q) && q.distanceTo(oeil) < r.l - 0.002) r.cache = true;
+        }
+        if ((avant || fixe) && !mat.transparent) {
+          const s = [a, b, c].map((v) => q.copy(v).applyMatrix4(invP).toArray()), y0 = Math.min(s[0][1], s[1][1], s[2][1]), y1 = Math.max(s[0][1], s[1][1], s[2][1]);
+          for (const t of tranches) if (!t.plein && t.y >= y0 && t.y <= y1 && s.some((v) => Math.abs(v[0]) < 0.06 && Math.abs(v[2] - t.z) < 0.05)) t.plein = true;
+        }
+        for (const v of [a, b, c]) {
+          if (avant) continue;
+          q.copy(v).applyMatrix4(invC);
+          if (Math.abs(q.x) > G.lAv / 2 + 0.02 || q.z < G.zAv) continue;
+          const R = G.rAv + 0.032;
+          jeu0 = Math.min(jeu0, Math.hypot(q.y - G.rAv, q.z - G.zAv) - R);
+          jeu8 = Math.min(jeu8, Math.hypot(q.y - G.rAv - 0.08 * Math.cos(G.eps), q.z - G.zAv - 0.08 * Math.sin(G.eps)) - R);
+        }
+      }
+    });
+    assert.equal(rayons.filter((r) => r.cache).length, 0, `${f.id} : une pièce opaque masque le compteur`);
+    assert.ok(tranches.every((t) => t.plein), `${f.id} : compteur sans platine, il flotte (vide à ${tranches.filter((t) => !t.plein).map((t) => t.y.toFixed(3))})`);
+    assert.ok(jeu0 > 0.005, `${f.id} : une pièce touche la roue avant (${(jeu0 * 100).toFixed(1)} cm)`);
+    assert.ok(jeu8 > -0.045, `${f.id} : la roue entre dans la moto fourche enfoncée (${(jeu8 * 100).toFixed(1)} cm)`);
+  }
+});
+
 /** Contexte 2D factice : retient les textes et rectangles, refuse toute coordonnée non finie. */
 function contexteFactice() {
   const textes: string[] = [], verifie = (...a: unknown[]) => { for (const x of a) if (typeof x === "number") assert.ok(Number.isFinite(x), "coordonnée de toile non finie"); };

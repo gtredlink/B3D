@@ -36,7 +36,7 @@ const NEGATIF = { fond: "#0a0e13", encre: "#e6f1f5", doux: "#38444e", vif: "#e6f
 const IVOIRE = { cadran: "#ddd5bf", trait: "#1d1a16", aiguille: "#c4271b", rouge: "#c4271b" };
 
 /** Bloc relevé quand la selle haute ou le carénage le cacherait au pilote. */
-const POSES: Partial<Record<Gabarit["genre"], { y: number; z: number }>> = { sm: { y: 0.145, z: -0.105 } };
+const POSES: Partial<Record<Gabarit["genre"], { y: number; z: number }>> = { sm: { y: 0.15, z: -0.1 } };
 
 type Reglage = Partial<FicheTableau> & { type: Affichage };
 
@@ -56,6 +56,9 @@ const PARTICULIERS: Record<string, Reglage> = {
   moineau: { ...POSITIF, type: "aiguille", y: 0.112, cadran: "#d9dad6", trait: "#1d1a16", aiguille: "#c4271b" },
   supersport600: { ...NEGATIF, type: "aiguille", bouchons: 0x2a5bd0 },
   libellule_400: { type: "barre", vif: "#5fd66a" },
+  martinet125: { type: "rond2", cerclage: "noir", aiguille: "#ff7a2e", y: 0.125, z: -0.05 },
+  colibri125: { ...POSITIF, type: "aiguille", cadran: "#e4e4de", trait: "#1d1a16", aiguille: "#c4271b", y: 0.105, z: -0.034 },
+  crecerelle250: { type: "rond2", cerclage: "noir", cadran: "#e4e4de", trait: "#1d1a16", aiguille: "#c4271b", rouge: "#c4271b", y: 0.105, z: -0.034 },
   daytona: { ...POSITIF, type: "aiguille", fond: "#8fb3cf", bouchons: 0xc79a3c },
   sportive: { type: "arc", vif: "#58b7ff", te: "alu", bouchons: 0x2a5bd0 },
   r1_cp4: { type: "barre", vif: "#38d3c4", te: "alu" },
@@ -68,21 +71,22 @@ const PARTICULIERS: Record<string, Reglage> = {
   circaete: { type: "barre", vif: "#7ee05a", bouchons: 0x2f9644 },
   aspic: { type: "arc", vif: "#ff4d5a", te: "alu", bouchons: 0xc79a3c },
   // Trails et routières.
-  chamois1200: { ...POSITIF, type: "aiguille", fond: "#b3b7ae", aiguille: "#f3f5f7" },
-  mouflon: { type: "arc", l: 0.178, h: 0.1, vif: "#58b7ff", visiere: true },
-  epervier: { ...NEGATIF, type: "aiguille", fond: "#0d1a26" },
-  bouquetin: { ...POSITIF, type: "tour" },
-  gerfaut: { type: "arc", l: 0.178, h: 0.1, vif: "#ff6a4d" },
+  chamois1200: { ...POSITIF, type: "aiguille", fond: "#b3b7ae", aiguille: "#f3f5f7", y: 0.142 },
+  mouflon: { type: "arc", y: 0.162, l: 0.178, h: 0.1, vif: "#58b7ff", visiere: true },
+  epervier: { ...NEGATIF, type: "aiguille", y: 0.162, fond: "#0d1a26" },
+  bouquetin: { ...POSITIF, type: "tour", y: 0.132, z: -0.112 },
+  gerfaut: { type: "arc", y: 0.258, l: 0.178, h: 0.1, vif: "#ff6a4d" },
   gt: { ...NEGATIF, type: "mixte", cerclage: "alu", fond: "#0c1a2a" },
   cigogne: { type: "mixte", cerclage: "chrome", l: 0.240, h: 0.074, vif: "#e9c37a" },
-  grue: { type: "barre", l: 0.178, h: 0.1, vif: "#ff5648" },
+  grue: { type: "barre", y: 0.183, l: 0.178, h: 0.1, vif: "#ff5648" },
   // Monos sportifs et tout-terrain.
   supermotard: { ...POSITIF, type: "lcd", l: 0.104, h: 0.06, fond: "#c2a86a" },
   gerboise: { ...POSITIF, type: "lcd", l: 0.104, h: 0.06 },
   chacal: { type: "barre", l: 0.116, h: 0.07, vif: "#ff8a2a", bouchons: 0xf3761f },
-  hyper950: { type: "arc", vif: "#ff5a4a", bouchons: 0xc79a3c },
+  hyper950: { type: "arc", y: 0.135, z: -0.072, vif: "#ff5a4a", bouchons: 0xc79a3c },
   // Rétro et customs.
   mono500: { type: "rond2", cerclage: "noir" },
+  alouette350: { type: "rond1", cerclage: "chrome", l: 0.112, h: 0.112 },
   hirondelle: { ...IVOIRE, type: "rond1", cerclage: "chrome" },
   bonneville: { type: "rond2", cerclage: "chrome", cadran: "#1a2026" },
   merle: { ...IVOIRE, type: "rond2", cerclage: "noir", cadran: "#d9dad6" },

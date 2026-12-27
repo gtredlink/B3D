@@ -1,5 +1,5 @@
 /**
- * Synthèse moteur 4 temps (calcul DSP et AudioWorklet).
+ * Synthèse moteur 4 temps et 2 temps (calcul DSP et AudioWorklet).
  * Combine impulsions d'allumage aux angles réels (720°), ordres harmoniques,
  * souffle d'échappement, pétarades à la décélération et rupteur.
  */
@@ -31,6 +31,16 @@ export interface ProfilMoteur {
   claque?: number;
   /** Arbre à cames pointu : inégalité des explosions au ralenti, qui s'efface dans les tours (0 = aucune). */
   cames?: number;
+  /** Vitesse de chute de la hauteur d'un coup, 1/s (16 par défaut) : rapide = coup sec et rond, « poum ». */
+  chute?: number;
+  /** Coups détachés : extinction minimale par intervalle entre deux explosions, pour que chaque « poum » reste séparé dans les tours. */
+  detache?: number;
+  /** Gros V-twin à maneton unique : au ralenti le vilebrequin file entre les deux explosions puis peine avant la suivante (0 à 0,4), « po-ta-to… po-ta-to ». */
+  boiterie?: number;
+  /** Deux temps : début et fin de l'entrée dans la plage de puissance, en part du rupteur. En dessous le moteur sonne creux, au-dessus il hurle. */
+  bande?: [number, number];
+  /** Deux temps : part de combustions ratées au ralenti et gaz coupés, le « ring-ding-ding ». */
+  rate?: number;
   electrique?: boolean;
   elecFreq?: number;
 }
@@ -219,6 +229,24 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     bodyHz: 98, bodyDb: 7.0, barkHz: 560, barkDb: 4.5,
     cutoffBase: 430, cutoffMax: 2150, pop: 0.82, gain: 0.84,
   },
+  mono2t: {
+    // Deux temps : une explosion par tour, chambre de détente au timbre nasillard, vide en bas puis d'un coup plein
+    angles: [0, 360], poids: [1, 1],
+    freqDebut: 350, freqPot: 235, decay: 74, h2: 0.34, h3: 0.16, pulseGain: 0.86,
+    ordres: [1.0, 2.0, 3.0, 4.0], ordresGain: [0.30, 0.44, 0.27, 0.18], harmoniqueGain: 0.50,
+    souffle: 0.10, claque: 0.16, bande: [0.58, 0.74], rate: 0.42, chute: 40,
+    bodyHz: 230, bodyDb: 2.5, barkHz: 880, barkDb: 5.5,
+    cutoffBase: 950, cutoffMax: 4300, pop: 0, gain: 0.72,
+  },
+  vtwin2t: {
+    // V à 90° deux temps : deux explosions rapprochées par tour, plus dense et plus rauque que le mono
+    angles: [0, 90, 360, 450], poids: [1.06, 0.94, 1.06, 0.94],
+    freqDebut: 320, freqPot: 215, decay: 80, h2: 0.34, h3: 0.18, pulseGain: 0.70,
+    ordres: [1.0, 2.0, 4.0, 6.0], ordresGain: [0.34, 0.40, 0.32, 0.14], harmoniqueGain: 0.54,
+    souffle: 0.11, claque: 0.16, bande: [0.56, 0.72], rate: 0.34, chute: 40,
+    bodyHz: 205, bodyDb: 3.0, barkHz: 960, barkDb: 6.0,
+    cutoffBase: 950, cutoffMax: 4600, pop: 0, gain: 0.72,
+  },
   elec: {
     angles: [], poids: [],
     freqDebut: 0, freqPot: 0, decay: 1, h2: 0, h3: 0, pulseGain: 0,
@@ -233,7 +261,7 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
 export interface FicheSonore { architecture: string; categorie: string; rupteur: number; couple?: readonly (readonly [number, number])[] }
 
 /** Cylindrée unitaire de référence de chaque voix, cm³. */
-const UNITAIRE: Partial<Record<TypeSonMoteur, number>> = { mono: 400, twin: 400, vtwin: 700, ltwin: 470, boxer2: 620, triple: 320, i4: 420, cp4: 250, v4: 275, boxer: 550, l6: 500, flat6: 650, v6: 560, l5: 500, v8: 650, v8turbo: 500, v8plat: 560, v10: 520, v12: 540, w16: 500, diesel: 480 };
+const UNITAIRE: Partial<Record<TypeSonMoteur, number>> = { mono: 400, twin: 400, vtwin: 700, ltwin: 470, boxer2: 620, triple: 320, i4: 420, cp4: 250, v4: 275, boxer: 550, l6: 500, flat6: 650, v6: 560, l5: 500, v8: 650, v8turbo: 500, v8plat: 560, v10: 520, v12: 540, w16: 500, diesel: 480, mono2t: 125, vtwin2t: 125 };
 
 /**
  * Décline une voix pour un modèle précis. Un gros cylindre sonne plus bas et plus long ; un turbo étouffe l'échappement ;
@@ -256,6 +284,7 @@ function decliner(p: ProfilMoteur, id: string, typeSon: TypeSonMoteur, genre: "m
   const c = f.categorie.toLowerCase();
   let libre = /sport|piste|supercar|hypercar|rallye|muscle|roadster|supermotard|café|scrambler|compétition/.test(c) ? 1
     : /gt|coupé|cabriolet|compacte|classique|custom|trail|tout-terrain/.test(c) ? 0.55 : 0.12;
+  if (p.bande) libre = 1; // un deux temps n'a qu'un petit silencieux au bout de sa chambre
   // Les modèles très puissants (RS break, SUV V8, pick-up compresseur, berline V6) gardent un échappement expressif.
   const bonusPuissance = genre === "voiture" ? Math.min(1, Math.max(0, (puissance - 220) / 380)) : Math.min(1, Math.max(0, (puissance - 65) / 85));
   libre = Math.max(libre, bonusPuissance);
@@ -270,6 +299,12 @@ function decliner(p: ProfilMoteur, id: string, typeSon: TypeSonMoteur, genre: "m
     ordresGain: p.ordresGain.map((x, i) => x * (1 + ecart2 * (i % 2 ? 1.6 : -1.6))),
   };
 }
+
+/** Fond commun des V-twins américains à 45°. */
+const V45: Partial<ProfilMoteur> = {
+  angles: [0, 315], freqDebut: 124, freqPot: 49, decay: 17, detache: 1.5, chute: 36, h2: 0.38, h3: 0.13, pulseGain: 1.48, boiterie: 0.3, cames: 0.2,
+  ordresGain: [0.46, 0.34, 0.16, 0.08], harmoniqueGain: 0.08, souffle: 0.06, bodyHz: 68, bodyDb: 9.0, barkHz: 240, barkDb: 3.5, cutoffBase: 310, cutoffMax: 1100, pop: 0.88, gain: 0.92,
+};
 
 /** Profil acoustique d'un véhicule : réglé à la main pour les modèles de référence, décliné de son architecture pour les autres. */
 export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
@@ -292,7 +327,10 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
         return { ...p, freqDebut: 155, freqPot: 88, decay: 28, h2: 0.30, h3: 0.14, pulseGain: 0.96, harmoniqueGain: 0.20, bodyHz: 112, bodyDb: 6.0, barkHz: 520, barkDb: 3.5, cutoffBase: 460, cutoffMax: 1800, pop: 0.90, gain: 0.86 };
       case "mono500":
         // Gros mono longue course : vrai "POUM… POUM… POUM…" rond, grave et chaleureux
-        return { ...p, freqDebut: 118, freqPot: 62, decay: 18, h2: 0.22, h3: 0.06, pulseGain: 1.05, harmoniqueGain: 0.12, souffle: 0.06, bodyHz: 82, bodyDb: 8.0, barkHz: 260, barkDb: 1.5, cutoffBase: 310, cutoffMax: 980, pop: 0.82, gain: 0.92 };
+        return { ...p, freqDebut: 138, freqPot: 50, decay: 19, detache: 2.5, chute: 44, h2: 0.38, h3: 0.13, pulseGain: 1.75, ordresGain: [0.30, 0.40, 0.16, 0.10], harmoniqueGain: 0.07, souffle: 0.05, bodyHz: 74, bodyDb: 9.0, barkHz: 215, barkDb: 2.5, cutoffBase: 330, cutoffMax: 940, pop: 0.8, gain: 0.95 };
+      case "alouette350":
+        // Même longue course, coups un peu plus légers et plus feutrés : « poum poum poum » paisible
+        return { ...p, freqDebut: 146, freqPot: 56, decay: 21, detache: 2.4, chute: 44, h2: 0.34, h3: 0.10, pulseGain: 1.32, ordresGain: [0.30, 0.40, 0.14, 0.08], harmoniqueGain: 0.07, souffle: 0.05, bodyHz: 80, bodyDb: 8.0, barkHz: 235, barkDb: 1.5, cutoffBase: 320, cutoffMax: 860, pop: 0.5, gain: 0.9 };
       case "roadster":
         // Twin 270° rauque et joueur
         return { ...p, freqDebut: 148, freqPot: 82, decay: 25, pop: 0.50 };
@@ -307,8 +345,14 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
           cutoffBase: 360, cutoffMax: 1580, pop: 0.86, gain: 0.90,
         };
       case "custom":
-        // V-Twin 45° Harley asymétrique : vrai grondement grave "potato-potato" bien détaché
-        return { ...p, poids: [1.14, 0.86], freqDebut: 92, freqPot: 48, decay: 15.5, h2: 0.30, h3: 0.11, pulseGain: 1.12, harmoniqueGain: 0.11, souffle: 0.06, bodyHz: 68, bodyDb: 9.0, barkHz: 240, barkDb: 3.5, cutoffBase: 280, cutoffMax: 1080, pop: 0.88, gain: 0.90 };
+        // V-twin 45° à maneton unique : deux explosions serrées (315°), un vide (405°). Le « po-ta-to » du gros cruiser américain.
+        return { ...p, ...V45, poids: [1.18, 0.80] };
+      case "coyote":
+        // Le petit 883 : même boiterie, plus sec et un peu plus haut
+        return { ...p, ...V45, poids: [1.12, 0.84], freqDebut: 138, freqPot: 57, decay: 20, detache: 1.7, h3: 0.15, pulseGain: 1.32, bodyHz: 78, barkHz: 275, barkDb: 4.0, cutoffBase: 340, cutoffMax: 1200 };
+      case "mammouth":
+        // Presque un litre par cylindre : coups énormes, très graves, ralenti traînant
+        return { ...p, ...V45, poids: [1.22, 0.82], freqDebut: 112, freqPot: 44, decay: 15, detache: 1.4, pulseGain: 1.62, bodyHz: 62, bodyDb: 9.5, barkHz: 210, cutoffBase: 285, cutoffMax: 980, boiterie: 0.34 };
       case "triple":
         // 3 cylindres chantant 1.5× / 3×
         return { ...p, freqDebut: 185, freqPot: 108, ordresGain: [0.16, 0.52, 0.36, 0.16], harmoniqueGain: 0.38, barkHz: 840, cutoffMax: 2700, pop: 0.58 };
@@ -446,10 +490,14 @@ export class SyntheMoteur {
 
     if (rpm < 40) return 0;
 
-    // Avance de phase dans le cycle 4 temps (720°)
+    // Avance de phase sur deux tours (720°) : un cycle 4 temps, deux cycles 2 temps
     const prev = this.phase;
-    this.phase = (this.phase + ((rpm / 60) * 360) / this.sr) % 720;
+    const pas = p.boiterie ? 1 + p.boiterie * Math.max(0, 1 - Math.max(0, rpm - 900) / 1300) * Math.cos((this.phase - 157) * 0.0087266) : 1;
+    this.phase = (this.phase + ((rpm / 60) * 360 * pas) / this.sr) % 720;
     const fracRpm = Math.min(1.15, rpm / Math.max(1, rupteur));
+    // Deux temps : entrée dans la plage de puissance (0 = creux, 1 = plein)
+    const tb = p.bande ? Math.min(1, Math.max(0, (fracRpm - p.bande[0]) / (p.bande[1] - p.bande[0]))) : 0;
+    const plein = tb * tb * (3 - 2 * tb) * (0.2 + 0.8 * charge);
 
     // Rupteur réel (~17 Hz de coupure d'allumage franche)
     const auRupteur = rpm >= rupteur * 0.985;
@@ -465,15 +513,16 @@ export class SyntheMoteur {
         const v = this.voix[this.nextVoix];
         this.nextVoix = (this.nextVoix + 1) & 3;
         const ecart = 0.06 + (p.cames || 0) * Math.max(0, 1 - fracRpm * 2.4), jit = 1 - ecart + this.alea() * 2 * ecart;
-        const amp = (p.poids[i] ?? 1) * jit * (0.58 + 0.42 * charge);
+        const amp = (p.poids[i] ?? 1) * jit * (0.58 + 0.42 * charge) * (p.bande ? 0.6 + 0.55 * plein + 0.5 * Math.max(0, 1 - fracRpm * 2.4) : 1)
+          * (p.rate && this.alea() < p.rate * Math.max(charge < 0.06 ? 0.55 : 0, 1 - fracRpm * 2.4 - charge) ? 0.3 : 1);
         v.env = amp;
         if (p.claque) this.claqueEnv = (p.poids[i] ?? 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * charge) * (1 - 0.5 * fracRpm);
         v.phase = 0;
         // La résonance monte légèrement dans les tours pour garder du mordant
-        const lift = 1 + fracRpm * 0.45;
+        const lift = 1 + fracRpm * 0.45 + plein * 0.35;
         v.freq = p.freqDebut * lift * (0.97 + this.alea() * 0.06);
-        v.freqFin = p.freqPot * (1 + fracRpm * 0.25);
-        v.decay = p.decay * (1 + fracRpm * 0.55);
+        v.freqFin = p.freqPot * (1 + fracRpm * 0.25 + plein * 0.35);
+        v.decay = Math.max(p.decay * (1 + fracRpm * 0.55), ((p.detache ?? 0) * rpm * angles.length) / 120);
         v.amp = amp;
       }
     }
@@ -483,9 +532,9 @@ export class SyntheMoteur {
     for (let k = 0; k < 4; k++) {
       const v = this.voix[k];
       if (v.env < 0.001) continue;
-      v.freq += (v.freqFin - v.freq) * (16 / this.sr);
+      v.freq += (v.freqFin - v.freq) * ((p.chute ?? 16) / this.sr);
       v.phase += (v.freq * 6.2831853) / this.sr;
-      const onde = Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * charge);
+      const onde = Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * charge) * (1 + plein);
       pulse += onde * v.env;
       v.env *= Math.exp(-v.decay / this.sr);
     }
@@ -497,7 +546,7 @@ export class SyntheMoteur {
       this.ordPhases[i] = (this.ordPhases[i] + (revSec * p.ordres[i]) / this.sr) % 1;
       harm += Math.sin(this.ordPhases[i] * 6.2831853) * (p.ordresGain[i] ?? 0);
     }
-    harm *= (0.30 + 0.70 * charge) * (0.45 + 0.55 * fracRpm) * (coupe ? 0.16 : 1);
+    harm *= (0.30 + 0.70 * charge) * (0.45 + 0.55 * fracRpm) * (p.bande ? 0.35 + 1.05 * plein : 1) * (coupe ? 0.16 : 1);
 
     // Couche 3 : souffle grave (< 340 Hz)
     this.bruitLp1 += (white - this.bruitLp1) * 0.045;
@@ -601,7 +650,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     const angles = p.angles || [];
     const ordres = p.ordres || [];
     const ordresGain = p.ordresGain || [];
-    const kDrop = 16 / sr;
+    const kDrop = (p.chute || 16) / sr;
     const TWO_PI = 6.2831853;
 
     for (let s = 0; s < out.length; s++) {
@@ -624,8 +673,12 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
 
       const white = this.alea() * 2 - 1;
       const prev = this.phase;
-      this.phase = (this.phase + ((this.rpm / 60) * 360) / sr) % 720;
+      const pas = p.boiterie ? 1 + p.boiterie * Math.max(0, 1 - Math.max(0, this.rpm - 900) / 1300) * Math.cos((this.phase - 157) * 0.0087266) : 1;
+      this.phase = (this.phase + ((this.rpm / 60) * 360 * pas) / sr) % 720;
       const fracRpm = Math.min(1.15, this.rpm / Math.max(1, this.rupteur));
+      // Deux temps : entrée dans la plage de puissance (0 = creux, 1 = plein)
+      const tb = p.bande ? Math.min(1, Math.max(0, (fracRpm - p.bande[0]) / (p.bande[1] - p.bande[0]))) : 0;
+      const plein = tb * tb * (3 - 2 * tb) * (0.2 + 0.8 * this.charge);
 
       const auRupteur = this.rpm >= this.rupteur * 0.985;
       if (auRupteur) this.ruptPhase = (this.ruptPhase + 17 / sr) % 1;
@@ -638,14 +691,15 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
           const v = this.voix[this.nextVoix];
           this.nextVoix = (this.nextVoix + 1) & 3;
           const ecart = 0.06 + (p.cames || 0) * Math.max(0, 1 - fracRpm * 2.4), jit = 1 - ecart + this.alea() * 2 * ecart;
-          const amp = (p.poids[i] || 1) * jit * (0.58 + 0.42 * this.charge);
+          const amp = (p.poids[i] || 1) * jit * (0.58 + 0.42 * this.charge) * (p.bande ? 0.6 + 0.55 * plein + 0.5 * Math.max(0, 1 - fracRpm * 2.4) : 1)
+            * (p.rate && this.alea() < p.rate * Math.max(this.charge < 0.06 ? 0.55 : 0, 1 - fracRpm * 2.4 - this.charge) ? 0.3 : 1);
           v.env = amp;
           if (p.claque) this.claqueEnv = (p.poids[i] || 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * this.charge) * (1 - 0.5 * fracRpm);
           v.phase = 0;
-          const lift = 1 + fracRpm * 0.45;
+          const lift = 1 + fracRpm * 0.45 + plein * 0.35;
           v.freq = p.freqDebut * lift * (0.97 + this.alea() * 0.06);
-          v.freqFin = p.freqPot * (1 + fracRpm * 0.25);
-          v.decay = p.decay * (1 + fracRpm * 0.55);
+          v.freqFin = p.freqPot * (1 + fracRpm * 0.25 + plein * 0.35);
+          v.decay = Math.max(p.decay * (1 + fracRpm * 0.55), ((p.detache || 0) * this.rpm * angles.length) / 120);
         }
       }
 
@@ -655,7 +709,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
         if (v.env < 0.001) continue;
         v.freq += (v.freqFin - v.freq) * kDrop;
         v.phase += (v.freq * TWO_PI) / sr;
-        const onde = Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge);
+        const onde = Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein);
         pulse += onde * v.env;
         v.env *= Math.exp(-v.decay / sr);
       }
@@ -666,7 +720,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
         this.ordPhases[i] = (this.ordPhases[i] + (revSec * ordres[i]) / sr) % 1;
         harm += Math.sin(this.ordPhases[i] * TWO_PI) * (ordresGain[i] || 0);
       }
-      harm *= (0.30 + 0.70 * this.charge) * (0.45 + 0.55 * fracRpm) * (coupe ? 0.16 : 1);
+      harm *= (0.30 + 0.70 * this.charge) * (0.45 + 0.55 * fracRpm) * (p.bande ? 0.35 + 1.05 * plein : 1) * (coupe ? 0.16 : 1);
 
       this.bruitLp1 += (white - this.bruitLp1) * 0.045;
       this.bruitLp2 += (this.bruitLp1 - this.bruitLp2) * 0.045;

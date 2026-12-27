@@ -21,6 +21,8 @@ export { COMMANDES_NEUTRES, PAS, type Commandes, type LecteurSol, type Sol };
 
 const RPM = 60 / (2 * Math.PI);
 const EFFORT_NUL: Effort = { fx: 0, fy: 0, usage: 0, part: 0 };
+/** Part du transfert de charge portée par la chaîne et le bras oscillant plutôt que par le ressort (100 % : l'arrière ne bouge plus du tout). */
+const ANTI_CABRAGE = 0.7;
 
 export class Moto implements Vehicule {
   readonly genre = "moto";
@@ -52,6 +54,7 @@ export class Moto implements Vehicule {
 
   // Lus par l'affichage, le son et les tests.
   chargeAv = 0; chargeAr = 0;
+  private antiCabrage = 0;
   compAv = 0; compAr = 0;
   effortAv: Effort = EFFORT_NUL;
   effortAr: Effort = EFFORT_NUL;
@@ -200,7 +203,7 @@ export class Moto implements Vehicule {
     const statAv = (m * G * b) / f.empattement, statAr = (m * G * a) / f.empattement;
     this.compAv = this.solAv.hauteur - basAv; this.compAr = this.solAr.hauteur - basAr;
     this.chargeAv = this.suspension(statAv, f.raideurAvant, f.amortAvant, this.compAv, pvAv - vBasAv);
-    this.chargeAr = this.suspension(statAr, f.raideurArriere, f.amortArriere, this.compAr, pvAr - vBasAr);
+    this.chargeAr = this.suspension(statAr, f.raideurArriere, f.amortArriere, this.compAr, pvAr - vBasAr, this.antiCabrage);
     const nAv = this.chargeAv, nAr = this.chargeAr, n = nAv + nAr;
 
     // --- Dérive et glissement, avec le temps d'établissement propre au pneu
@@ -225,6 +228,9 @@ export class Moto implements Vehicule {
     this.effortAr = forcePneu(f.pneuArriere, nAr, this.glisAr + amorti * gAr, this.derAr + amorti * vyAr,
       this.roulis + this.devers, muTerre(this.solAr.mu) * this.aides.adherence * effetTemperature(this.tempAr) * effetGlissade(gAr));
     const { fx: fxAv, fy: fyAv } = this.effortAv, { fx: fxAr, fy: fyAr } = this.effortAr;
+
+    // La traction de la chaîne pousse sur le bras oscillant : elle porte l'essentiel du transfert de charge, l'arrière ne s'écrase pas quand on ouvre.
+    this.antiCabrage += ((ANTI_CABRAGE * Math.max(0, this.effortAr.fx) * h) / f.empattement - this.antiCabrage) * Math.min(1, dt * 40);
 
     // --- Air et vent
     const air = densiteAir(this.altitudeBase + this.y);
@@ -353,11 +359,11 @@ export class Moto implements Vehicule {
     else if (Math.min(this.compAv, this.compAr) > 0.32 || Math.max(this.compAv, this.compAr) > 0.38) this.tomber("choc trop violent");
   }
 
-  private suspension(stat: number, raideur: number, amort: number, comp: number, vComp: number) {
+  private suspension(stat: number, raideur: number, amort: number, comp: number, vComp: number, chaine = 0) {
     const detente = -0.012 - stat / raideur; // roue pendante, suspension détendue
     if (comp < detente) return 0;
     const butee = Math.max(0, comp - 0.085) * 90000;
-    return Math.max(0, stat + raideur * comp + butee + amort * (vComp > 0 ? 0.8 : 1.2) * vComp);
+    return Math.max(0, stat + chaine + raideur * comp + butee + amort * (vComp > 0 ? 0.8 : 1.2) * vComp);
   }
 
   /** Couple au guidon : direct sans aide, ou calculé pour atteindre l'angle voulu avec l'aide. */
@@ -434,7 +440,9 @@ export class Moto implements Vehicule {
     if (this.aides.antipatinage) {
       const patin = this.glisAr > 0.1 && this.u > 1.5 ? (this.glisAr - 0.1) * 9 : 0;
       const cabre = this.tangage - this.penteLong;
-      const leve = cabre > 0.06 ? (cabre - 0.06) * 5 + Math.max(0, this.tangageV) * 0.6 : 0;
+      // Seuil compté roue levée, pas arrière écrasé : ce que la chaîne retient d'enfoncement est rendu à l'électronique.
+      const seuil = 0.06 - (1.3 * this.antiCabrage) / (f.raideurArriere * f.empattement);
+      const leve = cabre > seuil ? (cabre - seuil) * 5 + Math.max(0, this.tangageV) * 0.6 : 0;
       const incl = Math.max(Math.abs(this.roulis), Math.abs(cmd.direction) * 0.3);
       const allege = Math.max(0, 0.42 - this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement)) * 5 * lisse(0.04, 0.25, incl);
       const angle = allege + Math.max(0, this.effortAr.usage - 0.45) * 2.2 + Math.max(0, this.effortAv.usage - 0.5) * 3 * lisse(0.3, 0.6, Math.abs(this.roulis));
@@ -559,7 +567,7 @@ export class Moto implements Vehicule {
     else { this.y = sol; this.vy = 0; }
     this.roueAv *= Math.exp(-0.7 * dt); this.roueAr *= Math.exp(-0.9 * dt);
     this.moteur += (this.fiche.ralenti / RPM - this.moteur) * 2 * dt;
-    this.effortAv = this.effortAr = EFFORT_NUL;
+    this.effortAv = this.effortAr = EFFORT_NUL; this.antiCabrage = 0;
     this.absActif = this.tcActif = this.accelLat = 0; this.frottement = vit > 0.5 ? 0.2 : 0;
     this.accelLong = 0;
   }

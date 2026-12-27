@@ -29,6 +29,10 @@ export interface Gabarit {
   disques: number; rDisque: number;
   cadre: "treillis" | "perimetrique" | "berceau" | "poutre";
   pot: Pot;
+  /** Moteur deux temps : chambres de détente. */
+  deuxTemps: boolean;
+  /** Soufflets de caoutchouc sur la fourche ; arc du garde-boue avant quand il diffère de celui du genre. */
+  soufflets: boolean; arcGardeBoue?: [number, number];
   /** Valises et top-case montés. */
   bagages: boolean;
   transmission: "chaine" | "courroie" | "cardan";
@@ -41,6 +45,9 @@ export interface Gabarit {
 const borne = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const sombre = (c: number) => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11 < 70;
 
+/** Deux-temps carénés des années 90 : sportives quelle que soit leur catégorie au catalogue. */
+export const NINETIES = new Set(["martinet125", "colibri125", "crecerelle250"]);
+
 export function gabarit(f: FicheMoto): Gabarit {
   const v = f.visuel, st = v.style, a = f.architecture.toLowerCase(), cat = f.categorie.toLowerCase(), nom = f.nom.toLowerCase();
   const elec = !!f.electrique || a.includes("lectri");
@@ -49,7 +56,7 @@ export function gabarit(f: FicheMoto): Gabarit {
     : a.includes("mono") ? "mono" : a.includes("twin") ? "twin" : a.includes("3 cyl") ? "triple" : "quatre";
 
   let genre: Genre = "naked", variante: string = st;
-  if (st === "125") { if (cat.includes("sport")) { genre = "sport"; variante = "petite"; } }
+  if (st === "125") { if (cat.includes("sport") || NINETIES.has(f.id)) { genre = "sport"; variante = "petite"; } }
   else if (st === "supermotard") { genre = "sm"; variante = cat.includes("terrain") ? "enduro" : arch === "ltwin" ? "hyper" : "sm"; }
   else if (st === "retro500") { genre = "retro"; variante = cat.includes("caf") ? "cafe" : arch === "twin" ? "twin" : "mono"; }
   else if (st === "roadster") variante = arch === "ltwin" ? "italien" : "roadster";
@@ -77,14 +84,14 @@ export function gabarit(f: FicheMoto): Gabarit {
 
   const lAv = genre === "custom" ? (variante === "muscle" ? 0.115 : variante === "bobber" ? 0.115 : 0.125) : genre === "retro" ? 0.1 : genre === "trail" || genre === "scrambler" ? 0.105 : genre === "sm" ? (variante === "enduro" ? 0.09 : 0.115) : petite ? 0.105 : 0.12;
   const lAr = genre === "custom" ? (variante === "tourer" ? 0.22 : variante === "muscle" ? 0.255 : variante === "bobber" ? 0.16 : 0.175) : genre === "retro" ? 0.13 : genre === "scrambler" ? 0.15 : genre === "trail" ? (variante === "gs" ? 0.17 : variante === "multi" ? 0.19 : 0.15)
-    : genre === "sm" ? (variante === "enduro" ? 0.12 : variante === "hyper" ? 0.18 : 0.15) : petite ? 0.135 : sport ? (f.id === "busard" ? 0.2 : f.id === "sportive" ? 0.2 : f.masse < 190 && cyl < 700 ? 0.18 : 0.195) : genre === "gt" ? (f.id === "cigogne" ? 0.22 : 0.19) : 0.18;
+    : genre === "sm" ? (variante === "enduro" ? 0.12 : variante === "hyper" ? 0.18 : 0.15) : petite ? (id === "crecerelle250" ? 0.15 : 0.135) : sport ? (f.id === "busard" ? 0.2 : f.id === "sportive" ? 0.2 : f.masse < 190 && cyl < 700 ? 0.18 : 0.195) : genre === "gt" ? (f.id === "cigogne" ? 0.22 : 0.19) : 0.18;
 
   const hs = genre === "custom" ? (variante === "muscle" ? 0.66 : variante === "bobber" ? 0.70 : 0.72) : genre === "sm" ? (variante === "enduro" ? 0.94 : variante === "hyper" ? 0.89 : 0.90) : genre === "trail" ? (variante === "rallye" ? 0.90 : variante === "adv" ? 0.845 : f.id === "mouflon" ? 0.87 : f.id === "gerfaut" ? 0.85 : 0.86)
-    : genre === "retro" ? (id === "hirondelle" ? 0.805 : 0.785) : sport ? (variante === "petite" ? 0.79 : f.id === "libellule_400" ? 0.80 : f.id === "busard" ? 0.80 : f.id === "panigale_v4" ? 0.83 : f.id === "r1_cp4" ? 0.835 : f.id === "daytona" ? 0.83 : 0.82)
+    : genre === "retro" ? (id === "hirondelle" ? 0.805 : id === "alouette350" ? 0.8 : 0.785) : sport ? (variante === "petite" ? 0.79 : f.id === "libellule_400" ? 0.80 : f.id === "busard" ? 0.80 : f.id === "panigale_v4" ? 0.83 : f.id === "r1_cp4" ? 0.835 : f.id === "daytona" ? 0.83 : 0.82)
     : genre === "naked" ? (id === "etincelle" ? 0.77 : id === "electrique" ? 0.79 : id === "grue" ? 0.84 : st === "125" ? 0.8 : variante === "street" ? 0.835 : variante === "italien" ? 0.82 : st === "triple" ? (id === "triple" ? 0.82 : 0.83) : 0.805)
     : id === "cigogne" ? 0.75 : 0.805;
-  const inv = !(genre === "retro" || genre === "custom" || genre === "scrambler" || st === "mt" || (st === "125" && genre === "naked") || variante === "bagger" || variante === "elec-petite");
-  const rayons = (genre === "retro" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || (genre === "trail" && variante !== "adv") || (genre === "custom" && variante !== "tourer")) && f.id !== "gerfaut" && f.id !== "mono500";
+  const inv = id !== "martinet125" && !(genre === "retro" || genre === "custom" || genre === "scrambler" || st === "mt" || (st === "125" && genre === "naked") || variante === "bagger" || variante === "elec-petite");
+  const rayons = (genre === "retro" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || (genre === "trail" && variante !== "adv") || (genre === "custom" && variante !== "tourer")) && f.id !== "gerfaut" && f.id !== "mono500" && f.id !== "alouette350";
   let pot: Pot = elec ? "aucun" : genre === "custom" ? "custom" : genre === "retro" ? "megaphone" : genre === "scrambler" || genre === "trail" ? "haut" : genre === "sm" ? (variante === "hyper" ? "selle" : "haut")
     : genre === "gt" ? "double" : st === "mt" || st === "v4" ? "ventre" : variante === "petite" ? "court" : variante === "trois" ? "selle" : variante === "hyper" ? "double" : st === "roadster" || st === "sportive" ? "long" : "court";
   if (f.id === "sportive") pot = "court";
@@ -95,7 +102,7 @@ export function gabarit(f: FicheMoto): Gabarit {
     : sport || genre === "gt" || st === "triple" || (genre === "trail" && variante !== "gs") ? "perimetrique" : "treillis";
 
   // Ergonomie : bassin (hauteur, z), poignée dans le repère de la fourche, repose-pied dans celui de la caisse.
-  const zC = -0.09 - (f.empattement - 1.4) * 0.4;
+  const zC = -0.09 - (f.empattement - 1.4) * 0.4 + (arch === "ltwin" ? (f.id === "vagabonde" ? 0.09 : 0.06) : arch === "v4" ? 0.02 : variante === "enduro" ? 0.015 : 0); // cylindre avant couché : bloc reculé pour laisser passer la roue
   const ergo: Record<Genre, { b: [number, number]; p: P3; pied: P3; reach: number; couche: number }> = {
     naked: { b: [hs + 0.115, 0.31], p: [0.335, 0.135, 0.105], pied: [0.2, 0.43, 0.27], reach: 0.555, couche: 0.36 },
     sport: { b: [hs + 0.115, 0.3], p: [0.27, 0.015, 0.1], pied: [0.195, 0.5, 0.35], reach: 0.535, couche: 0.3 },
@@ -117,6 +124,7 @@ export function gabarit(f: FicheMoto): Gabarit {
   if (variante === "hyper" && sport || variante === "sport-gt") e.p = [0.29, 0.08, 0.12];
   if (variante === "ducale") { e.p = [0.385, 0.17, 0.11]; e.pied = [0.205, 0.4, 0.2]; e.couche = 0.27; }
   if (id === "hirondelle") { e.p = [0.35, 0.19, 0.13]; e.reach = 0.555; }
+  else if (id === "alouette350") { e.p = [0.36, 0.15, 0.125]; e.pied = [0.21, 0.39, 0.18]; }
   else if (id === "mono500") { e.p = [0.29, 0.045, 0.1]; e.pied = [0.2, 0.42, 0.27]; e.reach = 0.54; } // bracelets relevés, commandes reculées
   else if (id === "bonneville") e.p = [0.35, 0.145, 0.12];
   else if (id === "autour") e.p = [0.34, 0.13, 0.105];
@@ -125,10 +133,10 @@ export function gabarit(f: FicheMoto): Gabarit {
   else if (id === "bourdon") e.p = [0.35, 0.13, 0.105];
   else if (id === "bouquetin") e.p = [0.39, 0.175, 0.085];
 
-  const cafe500 = id === "mono500"; // café racer moderne : mécanique, jantes et échappement noirs
+  const cafe500 = id === "mono500" || id === "alouette350"; // café racer moderne : mécanique, jantes et échappement noirs
   const corps = peinture(v.couleur), accent = peinture(v.accent);
   const cadreCoul = variante === "street" ? ALU : st === "mt" || variante === "cafe" ? NOIRMAT : st === "roadster" ? peinture(arch === "ltwin" ? 0xb8141c : 0xc23a2c) : variante === "compresseur" ? peinture(v.accent) : variante === "hyper" && genre === "sm" ? peinture(sombre(v.couleur) ? v.accent : v.couleur)
-    : cadre === "perimetrique" ? (st === "r1" || st === "supersport" || variante === "gt" ? ALU : NOIRMAT) : variante === "elec" && genre === "naked" ? peinture(v.accent) : NOIRMAT;
+    : cadre === "perimetrique" ? (st === "r1" || st === "supersport" || variante === "gt" || NINETIES.has(id) ? ALU : NOIRMAT) : variante === "elec" && genre === "naked" ? peinture(v.accent) : NOIRMAT;
   const chromes = genre === "retro" || genre === "custom" || genre === "scrambler";
   return {
     f, genre, variante, arch, air: genre === "retro" || genre === "custom" || genre === "scrambler" || arch === "boxer" || variante === "ducale", cyl, gros,
@@ -138,9 +146,9 @@ export function gabarit(f: FicheMoto): Gabarit {
     // Pointe arrière mesurée sur les vrais modèles : 7 à 12 cm au-dessus de la selle, toujours sous le haut du réservoir.
     hQ: hs + (variante === "ducale" ? 0.03 : sport ? (id === "pelerin" ? 0.135 : variante === "petite" ? 0.1 : 0.12) : genre === "naked" ? (variante === "italien" ? 0.08 : st === "125" ? 0.085 : variante === "street" ? 0.1 : 0.09) : genre === "sm" ? (variante === "enduro" ? 0.06 : variante === "hyper" ? 0.09 : 0.045) : 0.05),
     yC: 0.36, zC,
-    inv, rayons, branches: variante === "ducale" ? 10 : f.id === "coyote" ? 9 : f.id === "custom" || f.id === "mammouth" ? 5 : st === "mt" || st === "triple" || st === "r1" || variante === "italien" ? 5 : sport ? (variante === "supersport" ? 6 : 5) : genre === "gt" ? 7 : 6, paires: st === "mt" || st === "triple" || st === "r1" || st === "v4" || variante === "italien", crampons: variante === "enduro" || variante === "rallye",
-    disques: genre === "retro" && variante !== "cafe" || genre === "custom" && variante !== "tourer" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || petite || variante === "ducale" ? 1 : 2, rDisque: genre === "sm" || sport ? 0.16 : petite || genre === "retro" ? 0.145 : 0.152,
-    cadre: variante === "cafe" ? "treillis" : cadre, pot, bagages: /bagage|valise/i.test(f.description),
+    inv, rayons, branches: variante === "ducale" ? 10 : id === "alouette350" ? 7 : id === "martinet125" || id === "crecerelle250" ? 3 : f.id === "coyote" ? 9 : f.id === "custom" || f.id === "mammouth" ? 5 : st === "mt" || st === "triple" || st === "r1" || variante === "italien" ? 5 : sport ? (variante === "supersport" ? 6 : 5) : genre === "gt" ? 7 : 6, paires: st === "mt" || st === "triple" || st === "r1" || st === "v4" || variante === "italien", crampons: variante === "enduro" || variante === "rallye",
+    disques: genre === "retro" && variante !== "cafe" || genre === "custom" && variante !== "tourer" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || petite && id !== "crecerelle250" || variante === "ducale" ? 1 : 2, rDisque: genre === "sm" || sport ? 0.16 : petite || genre === "retro" ? 0.145 : 0.152,
+    cadre: variante === "cafe" ? "treillis" : cadre, pot, deuxTemps: /2 temps/.test(a), soufflets: id === "hirondelle" || id === "bonneville" || id === "alouette350" || genre === "scrambler", arcGardeBoue: id === "alouette350" ? [-0.75, 0.6] : undefined, bagages: /bagage|valise/i.test(f.description),
     transmission: f.id === "electrique" || f.id === "etincelle" ? "courroie" : arch === "boxer" || arch === "flat6" || variante === "gt" || variante === "sport-gt" ? "cardan" : genre === "custom" ? "courroie" : "chaine",
     amortisseurs: variante === "ducale" ? 0 : genre === "retro" || genre === "custom" || genre === "scrambler" || variante === "bagger" ? 2 : 1,
     bassin: e.b, poignee: e.p, pied: e.pied, reach: e.reach, couche: e.couche,
@@ -149,7 +157,7 @@ export function gabarit(f: FicheMoto): Gabarit {
       moteur: cafe500 ? matiere(0x1e1f22, 0.45, 0.55) : chromes ? (variante === "bobber" ? NOIRMAT : ALU) : st === "125" ? matiere(0x2a2c31, 0.5, 0.55) : arch === "boxer" ? ALU : matiere(0x26282d, 0.5, 0.55),
       carter: cafe500 ? matiere(0x9a9ea5, 0.3, 0.85) : chromes ? (variante === "bobber" ? matiere(0x26272c, 0.4, 0.6) : CHROME) : st === "mt" ? matiere(0x5b5f68, 0.36, 0.8) : st === "125" ? (id === "grillon" ? matiere(0x8a6f45, 0.36, 0.75) : matiere(0x555962, 0.36, 0.8)) : matiere(0x6a6f78, 0.38, 0.8),
       fourche: id === "ouragan" ? anodise(0x1c1d22) : !inv ? CHROME : id === "mono125" ? OR : id === "grillon" ? anodise(0x7a5f3a) : st === "v4" || st === "sportive" || st === "roadster" || st === "triple" || variante === "hyper" || variante === "trois" || f.id === "daytona" ? OR : st === "r1" || variante === "elec" ? anodise(0x2a2c31) : genre === "sm" || genre === "trail" ? anodise(0x9aa1ab) : anodise(0x3a3d44),
-      selle: variante === "ducale" ? matiere(0x3d281b, 0.64) : genre === "retro" ? (cafe500 ? matiere(0x5e3620, 0.6) : id === "hirondelle" ? matiere(0x4a2e1c, 0.62) : mat(0x18181c)) : genre === "scrambler" ? matiere(0x5a3a22, 0.62) : mat(0x18181c),
+      selle: variante === "ducale" ? matiere(0x3d281b, 0.64) : genre === "retro" ? (id === "alouette350" ? matiere(0x232326, 0.66) : cafe500 ? matiere(0x5e3620, 0.6) : id === "hirondelle" ? matiere(0x4a2e1c, 0.62) : mat(0x18181c)) : genre === "scrambler" ? matiere(0x5a3a22, 0.62) : mat(0x18181c),
       pot: cafe500 ? NOIRMAT : chromes ? CHROME : st === "mt" || st === "125" || (genre === "sm" && variante !== "hyper") ? NOIRMAT : genre === "sm" && variante === "hyper" ? matiere(0x3a3c42, 0.32, 0.88) : st === "triple" && (id === "bourdon" || id === "triple") ? matiere(0x2c2e34, 0.36, 0.75) : matiere(0x8f949c, 0.3, 0.9), collecteur: chromes ? CHROME : matiere(0xa89f92, 0.3, 0.95),
       ressort: st === "mt" ? matiere(0xd8d8d2, 0.4, 0.3) : genre === "sm" || genre === "trail" ? matiere(0xe8e8e4, 0.4, 0.3) : cafe500 ? NOIRMAT : chromes ? CHROME : peinture(0xe2b21c),
     },

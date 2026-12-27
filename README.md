@@ -24,16 +24,16 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (112)
+## Véhicules (116)
 
 <details>
-<summary>Motos (46)</summary>
+<summary>Motos (50)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
 | Mésange 125 | 125 | Mono 125 cm³ | 15 ch | 128 kg |
 | Faucon 450 SM | Supermotard | Mono 450 cm³ | 55 ch | 118 kg |
-| Alouette 500 TT | Néo-rétro | Mono 500 cm³ | 34 ch | 162 kg |
+| Alouette 500 TT | Néo-rétro | Mono 500 cm³ | 28 ch | 189 kg |
 | Vireo 750 R | Roadster | Twin 750 cm³ | 110 ch | 192 kg |
 | Scrambler 900 | Scrambler | Twin 900 · 270° | 65 ch | 223 kg |
 | Bison 1200 V | Custom | V-Twin 1 200 cm³ | 56 ch | 282 kg |
@@ -45,10 +45,14 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Albatros 1300 GT | Routière | 4 cyl 1 300 cm³ | 148 ch | 275 kg |
 | Voltige E-R | Électrique | Électrique direct | 103 ch | 212 kg |
 | Moineau 250 R | Sportive A2 | Twin 249 cm³ | 38 ch | 166 kg |
-| Grillon 300 | 125 | Mono 300 cm³ | 28 ch | 148 kg |
+| Grillon 300 | Roadster A2 | Mono 300 cm³ | 28 ch | 148 kg |
 | Gerboise 250 E | Tout-terrain | Mono 250 cm³ | 42 ch | 110 kg |
 | Chacal 690 SM | Supermotard | Mono 690 cm³ | 74 ch | 152 kg |
 | Hyène 950 RVE | Supermotard | V-Twin 937 cm³ | 114 ch | 182 kg |
+| Passereau 125 R | 125 | Mono 2 temps 125 cm³ | 26 ch | 120 kg |
+| Roitelet 125 SP | 125 | Mono 2 temps 125 cm³ | 34 ch | 137 kg |
+| Crécerelle 250 V2 | Sportive 2 temps | V-twin 90° 2 temps 249 cm³ | 56 ch | 155 kg |
+| Alouette 350 S | Néo-rétro | Mono 350 cm³ longue course | 21 ch | 178 kg |
 | Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
 | Buse 900 T | Classique | Twin parallèle 900 | 65 ch | 216 kg |
 | Kaze MT 07 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |

@@ -115,8 +115,8 @@ export const SUPERMOTARD: FicheMoto = {
   pneuArriere: { mu: 1.22, derive: 23, carrossage: 1.0, glissement: 18, relaxation: 0.10, chargeRef: 1050 },
 };
 
-/** 3. Mono 500 cm³ longue course classique : couple bas, volant lourd, gros frein moteur. */
-export const MONO500: FicheMoto = {
+/** Base des classiques dérivées (Hirondelle, Buse) : mono 500 plus vif que celui de l'Alouette, jamais proposé tel quel. */
+const RETRO: FicheMoto = {
   id: "mono500", nom: "Alouette 500 TT", categorie: "Néo-rétro", architecture: "Mono 500 cm³",
   description: "Gros mono à air en tenue de café racer : bracelets, selle monoplace à dosseret, moteur et jantes noirs, gros frein moteur et caractère à chaque coup de piston.",
   typeSon: "mono", freinMoteur: 1.6, adherenceTerre: 0.25,
@@ -138,6 +138,20 @@ export const MONO500: FicheMoto = {
   reservoir: 14, consoSpecifique: 255,
   pneuAvant: { mu: 1.14, derive: 16.5, carrossage: 0.92, glissement: 15.5, relaxation: 0.095, chargeRef: 1200 },
   pneuArriere: { mu: 1.14, derive: 23, carrossage: 0.96, glissement: 17, relaxation: 0.11, chargeRef: 1250 },
+};
+
+/** 3. Mono 500 cm³ longue course : tout le couple dès 2 500 tr/min, volant lourd, régime bas. Même caractère que la 350, un cran au-dessus. */
+export const MONO500: FicheMoto = {
+  ...RETRO,
+  description: "Gros mono longue course en tenue de café racer : 43 N·m dès le bas du compte-tours, volant lourd et un « poum » bien détaché à chaque coup de piston.",
+  masse: 189, scx: 0.38,
+  inertieRoulis: 23.3, inertieTangage: 41.1, inertieLacet: 45.6,
+  raideurAvant: 18300, raideurArriere: 22800, amortAvant: 1500, amortArriere: 1890,
+  couple: [[0, 25], [1000, 36], [1800, 40.5], [2800, 42.8], [3750, 43.3], [4500, 41], [5250, 37.5], [5700, 32], [6200, 22], [6600, 10]],
+  ralenti: 1050, zoneRouge: 5900, rupteur: 6300, inertieMoteur: 0.042,
+  rapports: [2.7, 1.85, 1.38, 1.11, 0.92], finale: 2.4,
+  freinAvant: 960, freinArriere: 420,
+  pneuAvant: { ...RETRO.pneuAvant, chargeRef: 1330 }, pneuArriere: { ...RETRO.pneuArriere, chargeRef: 1390 },
 };
 
 /** 4. Roadster bicylindre (référence d'origine, paramètres physiques inchangés). */
@@ -392,7 +406,7 @@ export const MOTO_ELEC: FicheMoto = {
 
 export const MOTOS: readonly FicheMoto[] = [
   MONO125, SUPERMOTARD, MONO500, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, GT, MOTO_ELEC,
-  ...motosDerivees({ MONO125, SUPERMOTARD, MONO500, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, GT, MOTO_ELEC }),
+  ...motosDerivees({ MONO125, SUPERMOTARD, MONO500: RETRO, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, GT, MOTO_ELEC }),
 ];
 
 export const motoParId = (id: string): FicheMoto => MOTOS.find((m) => m.id === id) ?? ROADSTER;

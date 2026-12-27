@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { profilPourVehicule, SyntheMoteur } from "../src/audio/moteurDsp.ts";
+import { CODE_WORKLET, profilPourVehicule, SyntheMoteur } from "../src/audio/moteurDsp.ts";
+import { voixDe } from "../src/audio/voix.ts";
 import { MOTOS } from "../src/motos.ts";
 import { VOITURES } from "../src/voitures.ts";
 
@@ -74,9 +75,9 @@ test("DSP moteur : tous les véhicules produisent un signal fini, borné et sans
 
 test("DSP Mono 500 : ralenti rond et grave (50-150 Hz >> >1200 Hz) avec vraies pulsations « poum poum »", () => {
   const s = new SyntheMoteur(SR, profilPourVehicule("mono500", "mono", "moto"));
-  for (let i = 0; i < 8000; i++) s.echantillon(1150, 0.12, 7400, 0, 0);
+  for (let i = 0; i < 8000; i++) s.echantillon(980, 0.12, 6400, 0, 0);
   const buf = new Float32Array(24000);
-  for (let i = 0; i < buf.length; i++) buf[i] = s.echantillon(1150, 0.12, 7400, 0, 0);
+  for (let i = 0; i < buf.length; i++) buf[i] = s.echantillon(980, 0.12, 6400, 0, 0);
 
   const eBas = energieBande(buf, SR, 50, 150, 4);
   const eHaut = energieBande(buf, SR, 1200, 4000, 40);
@@ -89,14 +90,14 @@ test("DSP Mono 500 : ralenti rond et grave (50-150 Hz >> >1200 Hz) avec vraies p
     if (val < minRms) minRms = val;
     if (val > maxRms) maxRms = val;
   }
-  assert.ok(maxRms > minRms * 1.8, `modulation faible sur Mono 500 : max=${maxRms.toFixed(3)} vs min=${minRms.toFixed(3)}`);
+  assert.ok(maxRms > minRms * 4, `modulation faible sur Mono 500 : max=${maxRms.toFixed(3)} vs min=${minRms.toFixed(3)}`);
 });
 
 test("DSP moteur : caractères acoustiques distincts (500 vs 125, Scrambler 900 270°, V-Twin 315°, Flat-6, V8, V10, électrique, rupteur)", () => {
   const p500 = profilPourVehicule("mono500", "mono", "moto");
   const p125 = profilPourVehicule("mono125", "mono", "moto");
   assert.ok(p500.bodyHz < p125.bodyHz && p500.freqPot < p125.freqPot && p500.decay < p125.decay);
-  const b500 = generer("mono500", "mono", "moto", 3500, 0.8, 7400, 18, 0, 12000);
+  const b500 = generer("mono500", "mono", "moto", 3500, 0.8, 6400, 18, 0, 12000);
   const b125 = generer("mono125", "mono", "moto", 6500, 0.8, 9800, 18, 0, 12000);
   assert.ok(passagesZero(b500) < passagesZero(b125), `z500=${passagesZero(b500)} vs z125=${passagesZero(b125)}`);
 
@@ -134,7 +135,7 @@ test("voix : le nombre d'allumages suit l'architecture annoncée, et aucun véhi
   const tous = [...MOTOS.map((f) => ({ f, genre: "moto" as const })), ...VOITURES.map((f) => ({ f, genre: "voiture" as const }))];
   const traits = tous.map(({ f, genre }) => {
     const v = voixDe(f.architecture, genre), p = profilPourVehicule(f.id, f.typeSon, genre, f);
-    assert.equal(p.angles.length, v.cylindres, `${f.nom} (${f.architecture}) : ${p.angles.length} allumages`);
+    assert.equal(p.angles.length, v.cylindres * (/2 temps/i.test(f.architecture) ? 2 : 1), `${f.nom} (${f.architecture}) : ${p.angles.length} allumages`);
     assert.equal(Boolean(p.electrique), v.type === "elec", f.nom);
     if (/diesel/i.test(f.architecture)) assert.equal(p.pop, 0, `${f.nom} : un diesel ne pétarade pas`);
     if ("turbo" in f && f.turbo) assert.match(f.architecture, /turbo/i, f.nom);
@@ -182,4 +183,72 @@ test("voix : extraction de cylindrée et calage V-Twin 90° cohérents", async (
   assert.equal(voixDe("Twin parallèle 900", "moto").cylindree, 900);
   assert.equal(voixDe("4 cyl Crossplane 998", "moto").cylindree, 998);
   assert.equal(voixDe("V-Twin 90° 1 012 cm³", "moto").type, "ltwin");
+});
+
+test("DSP mono 500 et 350 : les coups restent détachés à allure de route", () => {
+  for (const id of ["mono500", "alouette350"]) {
+    const s = new SyntheMoteur(SR, profilPourVehicule(id, "mono", "moto")), niveaux: number[] = [], trame = 400;
+    for (let i = 0; i < 12000; i++) s.echantillon(2500, 0.6, 6400, 15, 0);
+    for (let k = 0; k < 100; k++) niveaux.push(rms(Float32Array.from({ length: trame }, () => s.echantillon(2500, 0.6, 6400, 15, 0))));
+    niveaux.sort((a, b) => a - b);
+    assert.ok(niveaux[90] > niveaux[10] * 3, `${id} : coups fondus (${niveaux[90].toFixed(3)} / ${niveaux[10].toFixed(3)})`);
+  }
+});
+
+test("DSP deux temps : voix reconnue, un allumage par tour, entrée franche dans la plage de puissance, timbre plus aigu qu'un 4 temps", () => {
+  assert.equal(voixDe("Mono 2 temps 125 cm³", "moto").type, "mono2t");
+  assert.equal(voixDe("Mono 2 temps 125 cm³", "moto").cylindree, 125);
+  assert.equal(voixDe("V-twin 90° 2 temps 249 cm³", "moto").type, "vtwin2t");
+  assert.equal(voixDe("V-twin 90° 2 temps 249 cm³", "moto").cylindree, 249);
+  for (const [type, architecture] of [["mono2t", "Mono 2 temps 125 cm³"], ["vtwin2t", "V-twin 90° 2 temps 249 cm³"]] as const) {
+    const rupteur = 11500, profil = profilPourVehicule(`essai_${type}`, type, "moto", { architecture, categorie: "125", rupteur });
+    const jouer = (rpm: number, charge: number, decel = 0) => {
+      const s = new SyntheMoteur(SR, profil);
+      for (let i = 0; i < 6000; i++) s.echantillon(rpm, charge, rupteur, 20, decel);
+      return Float32Array.from({ length: 24000 }, () => s.echantillon(rpm, charge, rupteur, 20, decel));
+    };
+    assert.deepEqual(profil.angles.filter((a) => a >= 360).map((a) => a - 360), profil.angles.filter((a) => a < 360));
+    assert.equal(profil.pop, 0);
+    const ralenti = jouer(1400, 0.05), creux = jouer(rupteur * 0.5, 1), plein = jouer(rupteur * 0.76, 1), lache = jouer(rupteur * 0.7, 0, 1);
+    for (const b of [ralenti, creux, plein, lache]) {
+      assert.ok(b.every((x) => Number.isFinite(x) && Math.abs(x) <= 1));
+      assert.ok(Math.abs(moyenne(b)) < 0.02);
+      assert.ok(rms(b) > 0.04, `${type} : voix trop faible (${rms(b).toFixed(3)})`);
+    }
+    assert.ok(rms(plein) > rms(creux) * 1.7, `${type} : pas de plage de puissance (${rms(creux).toFixed(2)} → ${rms(plein).toFixed(2)})`);
+    const mono = generer("mono125", "mono", "moto", 7000, 1, 9800, 20, 0, 24000);
+    assert.ok(passagesZero(plein) > passagesZero(mono) * 1.3, `${type} : timbre trop proche d'un 4 temps`);
+    // Pas de sifflement : l'essentiel reste sous 4 kHz.
+    const sub = plein.subarray(0, 4800);
+    assert.ok(energieBande(sub, SR, 100, 4000, 40) > energieBande(sub, SR, 4000, 10000, 60) * 8);
+  }
+});
+
+test("DSP moteur : le processeur audio joue exactement la même chose que la classe testée", () => {
+  let Processeur: any;
+  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (_: string, c: unknown) => { Processeur = c; });
+  for (const [id, type, rpm] of [["mono500", "mono", 1500], ["essai", "mono2t", 8200], ["essai", "vtwin2t", 1500], ["muscle_v8", "v8", 2500], ["custom", "vtwin", 820]] as const) {
+    const profil = profilPourVehicule(id, type, "moto"), s = new SyntheMoteur(SR, profil), w = new Processeur(), out = new Float32Array(9600);
+    w.port.onmessage({ data: { type: "profil", profil } });
+    w.rpm = w.targetRpm = rpm; w.charge = w.targetCharge = 0.7; w.rupteur = 11000; w.vitesse = w.targetVitesse = 20;
+    w.process([], [[out]]);
+    for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i] - s.echantillon(rpm, 0.7, 11000, 20, 0)) < 1e-3, `${id}/${type} diverge à l'échantillon ${i}`);
+  }
+});
+
+test("DSP V-twin 45° : au ralenti, deux coups serrés puis un vide, le premier plus fort (« po-ta-to »)", () => {
+  for (const id of ["custom", "coyote", "mammouth"]) {
+    const f = MOTOS.find((m) => m.id === id)!, s = new SyntheMoteur(SR, profilPourVehicule(id, "vtwin", "moto", f)), etat = s as unknown as { phase: number };
+    const coups: number[] = []; let avant = 0;
+    for (let i = 0; i < SR * 2; i++) {
+      s.echantillon(f.ralenti, 0.1, f.rupteur, 0, 0);
+      if (avant < 315 && etat.phase >= 315 || etat.phase < avant) coups.push(i / SR);
+      avant = etat.phase;
+    }
+    const ecarts = coups.slice(2).map((t, i) => t - coups[i + 1]), court = Math.min(...ecarts), long = Math.max(...ecarts);
+    assert.ok(long / court > 1.5 && long / court < 2.6, `${id} : vide / coup double = ${(long / court).toFixed(2)}`);
+    // Le régime moyen reste celui du moteur : la boiterie ne change pas la cadence.
+    const cadence = (coups.length / 2 / 2) * 120;
+    assert.ok(Math.abs(cadence / f.ralenti - 1) < 0.09, `${id} : ${cadence.toFixed(0)} tr/min entendus pour ${f.ralenti}`);
+  }
 });

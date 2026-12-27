@@ -203,3 +203,14 @@ test("wheeling : zone verte posée pour un joueur ordinaire, et la moto y tourne
     assert.ok(!vire.m.chute && vire.m.cap * DEG > 5, `${f.nom} : cap ${(vire.m.cap * DEG).toFixed(0)}°, ${vire.m.raisonChute}`);
   }
 });
+
+test("plein gaz, la moto reste assise : l'arrière s'enfonce peu et le nez ne se lève pas", () => {
+  const sol = plat();
+  for (const f of MOTOS) {
+    const m = new Moto(f); m.placer(0, 0, 0, sol, 12); Object.assign(m.aides, NIVEAUX.route.aides);
+    let angle = 0, enfonce = 0;
+    for (let i = 0; i < 2300; i++) { m.pas({ ...COMMANDES_NEUTRES, gaz: i < 800 ? 0.2 : 1 }, sol); if (i > 800) { angle = Math.max(angle, m.tangage * DEG); enfonce = Math.max(enfonce, m.compAr); } }
+    assert.ok(enfonce < 0.042, `${f.nom} : arrière écrasé de ${(enfonce * 1000).toFixed(0)} mm`);
+    assert.ok(angle < 6, `${f.nom} : nez levé de ${angle.toFixed(1)}°`);
+  }
+});

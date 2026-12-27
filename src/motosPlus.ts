@@ -43,10 +43,39 @@ function deriver(b: FicheMoto, m: Modele): FicheMoto {
 
 const MODELES: readonly Modele[] = [
   { ref: "MONO125", id: "moineau", nom: "Moineau 250 R", categorie: "Sportive A2", architecture: "Twin 249 cm³", description: "Petit bicylindre carréné qui grimpe à 13 000 tr/min : l'école du pilotage.", ch: 38, masse: 166, regime: 1.34, finale: 0.72, grip: 1.05, visuel: { couleur: 0x4aa32b, accent: 0x1c2028, jantes: 0x1c2028 }, plus: { empattement: 1.40, angleColonne: 0.43, chasse: 0.094, rayonAvant: 0.298, rayonArriere: 0.312, reservoir: 17 } },
-  { ref: "MONO125", id: "grillon", nom: "Grillon 300", categorie: "125", architecture: "Mono 300 cm³", description: "Le gabarit d'une 125, le double de couple. Parfaite en ville.", ch: 28, masse: 148, regime: 1.02, finale: 0.8, visuel: { couleur: 0xf26419, accent: 0x1d2028, jantes: 0x1d2028 }, plus: { rayonAvant: 0.30, rayonArriere: 0.312 } },
+  { ref: "MONO125", id: "grillon", nom: "Grillon 300", categorie: "Roadster A2", architecture: "Mono 300 cm³", description: "Le gabarit d'une 125, le double de couple. Parfaite en ville.", ch: 28, masse: 148, regime: 1.02, finale: 0.8, visuel: { couleur: 0xf26419, accent: 0x1d2028, jantes: 0x1d2028 }, plus: { rayonAvant: 0.30, rayonArriere: 0.312 } },
   { ref: "SUPERMOTARD", id: "gerboise", nom: "Gerboise 250 E", categorie: "Tout-terrain", architecture: "Mono 250 cm³", description: "Enduro légère à crampons : le gravier et la terre sont son terrain.", ch: 42, masse: 110, regime: 1.1, grip: 0.92, visuel: { couleur: 0x1c4fa3, accent: 0xf4efe2, jantes: 0x1d2028 }, plus: { adherenceTerre: 0.8, empattement: 1.475, angleColonne: 0.47, chasse: 0.115, rayonAvant: 0.36, rayonArriere: 0.34, reservoir: 7.5 } },
   { ref: "SUPERMOTARD", id: "chacal", nom: "Chacal 690 SM", categorie: "Supermotard", architecture: "Mono 690 cm³", description: "Le gros mono qui lève à chaque vitesse. Terreur des épingles.", ch: 74, masse: 152, regime: 0.92, finale: 0.88, visuel: { couleur: 0xf3761f, accent: 0x1a1c22, jantes: 0x1a1c22 }, plus: { empattement: 1.47, angleColonne: 0.46, chasse: 0.107, rayonAvant: 0.305, rayonArriere: 0.315, reservoir: 13.5 } },
   { ref: "SUPERMOTARD", id: "hyper950", nom: "Hyène 950 RVE", categorie: "Supermotard", architecture: "V-Twin 937 cm³", description: "Supermotard XXL de 114 ch : roue avant facultative.", ch: 114, masse: 182, regime: 0.98, finale: 0.72, visuel: { couleur: 0xc81c1c, accent: 0xf4efe2, jantes: 0x1c1f26 }, plus: { reservoir: 14, empattement: 1.493, angleColonne: 0.43, chasse: 0.095, rayonAvant: 0.305, rayonArriere: 0.316 } },
+  // Deux-temps des années 90 : rien sous 6 000 tr/min, puis tout arrive d'un coup ; presque pas de frein moteur.
+  { ref: "MONO125", id: "martinet125", nom: "Passereau 125 R", categorie: "125", architecture: "Mono 2 temps 125 cm³", description: "Deux-temps des années 90 : creux en bas, puis la soupape s'ouvre à 7 000 tr/min et ça part.", ch: 26, masse: 120, grip: 1.05,
+    visuel: { couleur: 0xf2f3f5, accent: 0x1d3fae, jantes: 0xf2f3f5, piloteCouleur: 0x1d3fae },
+    plus: {
+      freinMoteur: 0.35, empattement: 1.33, angleColonne: 0.436, chasse: 0.095, rayonAvant: 0.292, rayonArriere: 0.298, reservoir: 12, scx: 0.34, consoSpecifique: 420,
+      couple: [[0, 5], [2000, 7.5], [4000, 8.8], [5500, 10], [6800, 12.6], [7800, 16.2], [8800, 18], [9600, 18.2], [10200, 17.9], [10700, 14], [11300, 6]],
+      ralenti: 1400, zoneRouge: 10600, rupteur: 11000, inertieMoteur: 0.009, primaire: 3.1, rapports: [2.7, 1.85, 1.4, 1.17, 1.01, 0.9], finale: 2.65, coupleEmbrayage: 80,
+    } },
+  { ref: "MONO125", id: "colibri125", nom: "Roitelet 125 SP", categorie: "125", architecture: "Mono 2 temps 125 cm³", description: "La petite Italienne qui se prend pour une grande : 34 ch à 12 000 tr/min, sept rapports et une plage utile large comme la main.", ch: 34, masse: 137, grip: 1.1,
+    visuel: { couleur: 0xc8141c, accent: 0xf0f1f3, jantes: 0xb9bdc4, piloteCouleur: 0xb3161c },
+    plus: {
+      freinMoteur: 0.35, empattement: 1.375, angleColonne: 0.436, chasse: 0.098, rayonAvant: 0.294, rayonArriere: 0.306, reservoir: 14, scx: 0.33, consoSpecifique: 440,
+      couple: [[0, 5], [2500, 7.5], [5000, 9], [6800, 11], [8000, 14.5], [9200, 19], [10300, 21], [11200, 21], [12000, 19.9], [12500, 14], [13000, 6]],
+      ralenti: 1500, zoneRouge: 12300, rupteur: 12700, inertieMoteur: 0.009, primaire: 3.1, rapports: [2.75, 1.95, 1.52, 1.27, 1.1, 0.98, 0.89], finale: 2.9, coupleEmbrayage: 95,
+    } },
+  { ref: "MONO125", id: "crecerelle250", nom: "Crécerelle 250 V2", categorie: "Sportive 2 temps", architecture: "V-twin 90° 2 temps 249 cm³", description: "Réplique de Grand Prix : 56 ch, 155 kg pleins faits, rien puis la catapulte à 8 000 tr/min.", ch: 56, masse: 155, grip: 1.15,
+    visuel: { couleur: 0xf2f4f7, accent: 0x1347b8, jantes: 0xf2f4f7, piloteCouleur: 0x1347b8 },
+    plus: {
+      freinMoteur: 0.4, empattement: 1.38, angleColonne: 0.445, chasse: 0.096, rayonAvant: 0.293, rayonArriere: 0.306, reservoir: 16, scx: 0.34, consoSpecifique: 430,
+      couple: [[0, 9], [2500, 14], [4500, 17], [6200, 21], [7400, 28], [8400, 35], [9400, 37.8], [10300, 37], [11000, 35.8], [11600, 26], [12200, 10]],
+      ralenti: 1400, zoneRouge: 11400, rupteur: 11800, inertieMoteur: 0.013, primaire: 2.75, rapports: [2.45, 1.73, 1.37, 1.17, 1.03, 0.93], finale: 2.45, coupleEmbrayage: 150,
+    } },
+  { ref: "MONO500", id: "alouette350", nom: "Alouette 350 S", categorie: "Néo-rétro", architecture: "Mono 350 cm³ longue course", description: "La petite sœur de l'Alouette 500 : réservoir rond, selle longue, 29 N·m dès 3 000 tr/min et le poum-poum le plus paisible du catalogue.", ch: 21, masse: 178,
+    visuel: { couleur: 0x9da197, accent: 0x202225, jantes: 0x17181b, piloteCouleur: 0x3a3d40 },
+    plus: {
+      freinMoteur: 1.4, empattement: 1.44, angleColonne: 0.48, chasse: 0.12, rayonAvant: 0.331, rayonArriere: 0.321, reservoir: 15, scx: 0.42,
+      couple: [[0, 15], [1000, 23], [2000, 27.6], [3000, 29], [4000, 28.6], [5000, 27.6], [5500, 26.8], [5900, 22], [6400, 9]],
+      ralenti: 1000, zoneRouge: 5800, rupteur: 6200, inertieMoteur: 0.036, primaire: 2.1, rapports: [3.07, 1.95, 1.41, 1.1, 0.9], finale: 2.5, coupleEmbrayage: 90,
+    } },
   { ref: "MONO500", id: "hirondelle", nom: "Hirondelle 350", categorie: "Classique", architecture: "Mono 350 cm³ longue course", description: "Vingt chevaux, un poum-poum paisible et tout le temps devant soi.", ch: 20, masse: 186, regime: 0.92, finale: 1.12, visuel: { couleur: 0x5c1f2a, accent: 0xd8b25a }, plus: { empattement: 1.39, angleColonne: 0.46, chasse: 0.106, rayonAvant: 0.33, rayonArriere: 0.32, reservoir: 13 } },
   { ref: "MONO500", id: "bonneville", nom: "Buse 900 T", categorie: "Classique", architecture: "Twin parallèle 900", description: "Bicylindre néo-rétro : couple généreux et chromes assumés.", ch: 65, masse: 216, regime: 1.05, finale: 0.72, grip: 1.05, visuel: { couleur: 0x20435c, accent: 0xd8dce2 }, plus: { reservoir: 14, empattement: 1.45, angleColonne: 0.445, chasse: 0.104, rayonAvant: 0.315, rayonArriere: 0.315 } },
   // Roadster CP2 : masse, empattement, colonne, chasse, réservoir, couple et étagement d'origine du modèle dont il s'inspire.
