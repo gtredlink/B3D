@@ -631,32 +631,44 @@ export function accessoires(ca: Caisse) {
     }
     // Écopes latérales effilées des moteurs centraux (+ wishbone Z06 sur stingray, + C-line chromée Chiron sur absolue).
     if (["supercar", "corsaire", "tempete", "stingray", "absolue", "nevada"].includes(m.id)) {
-      const zO0 = ca.zMontant + 0.08, zO1 = c.zEssAr - c.arche - 0.06, y0 = t.garde + (m.id === "stingray" ? 0.17 : 0.16), y1 = t.ceintAr - (m.id === "stingray" ? 0.07 : 0.06);
+      const c8 = m.id === "stingray";
+      const zO0 = c8 ? Math.max(ca.zMontant + 0.04, c.zFin + 0.04) : ca.zMontant + 0.08;
+      const zO1 = c.zEssAr - c.arche - (c8 ? 0.04 : 0.06);
+      const y0 = t.garde + (c8 ? 0.15 : 0.16), y1 = t.ceintAr - (c8 ? 0.04 : 0.06);
       const gE = (z: number, y: number, d: number) => {
         carene.surFlanc(z, y, p);
         return S9(new THREE.Vector3(s * (p.x + d), y, z), new THREE.Vector3(s, 0, 0));
       };
-      const zAv = (u: number) => zO0 + (zO1 - zO0) * (m.id === "stingray" ? 0.44 - 0.34 * Math.sin(u * Math.PI * 0.9) : 0.52 - 0.42 * Math.sin(u * Math.PI * 0.85));
-      const zAr = (u: number) => zO1 - (zO1 - zO0) * (m.id === "stingray" ? 0.04 + 0.12 * (1 - u) : 0.04 + 0.14 * (1 - u));
-      // Cavité sombre trapézoïdale / boomerang devant l'aile arrière.
-      for (let i = 0; i < 4; i++) {
-        const u0 = i / 4, u1 = (i + 1) / 4;
-        const ya = y0 + (y1 - y0) * u0, yb = y0 + (y1 - y0) * u1;
-        so.facette(gE(zAv(u0), ya, 0.006), gE(zAr(u0), ya, 0.006), gE(zAr(u1), yb, 0.006), M.PLASTIQUE, NOIR);
-        so.facette(gE(zAv(u0), ya, 0.006), gE(zAr(u1), yb, 0.006), gE(zAv(u1), yb, 0.006), M.PLASTIQUE, NOIR);
-      }
-      if (m.id === "stingray") {
-        // Lame wishbone horizontale C8 Z06 : file depuis le pli de porte jusqu'au cœur de l'écope + fin bord avant.
-        const yMid = (y0 + y1) * 0.52;
-        so.facette(gE(zO0 - 0.10, yMid - 0.020, 0.013), gE(zO1 - 0.06, yMid - 0.018, 0.013), gE(zO1 - 0.06, yMid + 0.018, 0.013), M.LAQUE, NOIR);
-        so.facette(gE(zO0 - 0.10, yMid - 0.020, 0.013), gE(zO1 - 0.06, yMid + 0.018, 0.013), gE(zO0 - 0.10, yMid + 0.020, 0.013), M.LAQUE, NOIR);
+      if (c8) {
+        // C8 Z06 : prise d'air latérale boomerang fine et acérée + lame wishbone discrète alignée sur la porte.
+        const nSeg = 8;
+        const zBack = c.zEssAr - c.arche - 0.035;
+        const zAvC = (u: number) => zBack - (0.14 + 0.12 * Math.sin(u * Math.PI) - 0.04 * u);
+        const zArC = (u: number) => zBack - 0.025 * Math.pow((u - 0.5) * 2, 2);
+        const yB0 = t.garde + 0.18, yB1 = t.ceintAr - 0.07;
+        for (let i = 0; i < nSeg; i++) {
+          const u0 = i / nSeg, u1 = (i + 1) / nSeg;
+          const ya = yB0 + (yB1 - yB0) * u0, yb = yB0 + (yB1 - yB0) * u1;
+          so.facette(gE(zAvC(u0), ya, 0.006), gE(zArC(u0), ya, 0.006), gE(zArC(u1), yb, 0.006), M.PLASTIQUE, NOIR);
+          so.facette(gE(zAvC(u0), ya, 0.006), gE(zArC(u1), yb, 0.006), gE(zAvC(u1), yb, 0.006), M.PLASTIQUE, NOIR);
+          // Lèvre boomerang fine noire laquée épousant exactement le bord avant.
+          so.facette(gE(zAvC(u0) - 0.014, ya, 0.012), gE(zAvC(u0) + 0.008, ya, 0.012), gE(zAvC(u1) + 0.008, yb, 0.012), M.LAQUE, NOIR);
+          so.facette(gE(zAvC(u0) - 0.014, ya, 0.012), gE(zAvC(u1) + 0.008, yb, 0.012), gE(zAvC(u1) - 0.014, yb, 0.012), M.LAQUE, NOIR);
+        }
+        // Fine lame wishbone horizontale filant du pli de porte vers la pointe du boomerang.
+        const yMid = yB0 + (yB1 - yB0) * 0.56;
+        so.facette(gE(zBack - 0.42, yMid - 0.011, 0.012), gE(zBack - 0.14, yMid - 0.012, 0.012), gE(zBack - 0.14, yMid + 0.012, 0.012), M.LAQUE, NOIR);
+        so.facette(gE(zBack - 0.42, yMid - 0.011, 0.012), gE(zBack - 0.14, yMid + 0.012, 0.012), gE(zBack - 0.42, yMid + 0.011, 0.012), M.LAQUE, NOIR);
+      } else {
+        const zAv = (u: number) => zO0 + (zO1 - zO0) * (0.52 - 0.42 * Math.sin(u * Math.PI * 0.85));
+        const zAr = (u: number) => zO1 - (zO1 - zO0) * (0.04 + 0.14 * (1 - u));
+        // Cavité sombre trapézoïdale / boomerang devant l'aile arrière.
         for (let i = 0; i < 4; i++) {
           const u0 = i / 4, u1 = (i + 1) / 4;
           const ya = y0 + (y1 - y0) * u0, yb = y0 + (y1 - y0) * u1;
-          so.facette(gE(zAv(u0) - 0.014, ya, 0.012), gE(zAv(u0) + 0.012, ya, 0.012), gE(zAv(u1) + 0.012, yb, 0.012), M.LAQUE, NOIR);
-          so.facette(gE(zAv(u0) - 0.014, ya, 0.012), gE(zAv(u1) + 0.012, yb, 0.012), gE(zAv(u1) - 0.014, yb, 0.012), M.LAQUE, NOIR);
+          so.facette(gE(zAv(u0), ya, 0.006), gE(zAr(u0), ya, 0.006), gE(zAr(u1), yb, 0.006), M.PLASTIQUE, NOIR);
+          so.facette(gE(zAv(u0), ya, 0.006), gE(zAr(u1), yb, 0.006), gE(zAv(u1), yb, 0.006), M.PLASTIQUE, NOIR);
         }
-      } else {
         // Fine ailette horizontale centrée strictement à l'intérieur de l'écope.
         const yMid = (y0 + y1) * 0.5;
         so.facette(gE(zAv(0.5) + 0.025, yMid - 0.012, 0.013), gE(zAr(0.5) - 0.025, yMid - 0.012, 0.013), gE(zAr(0.5) - 0.025, yMid + 0.012, 0.013), M.LAQUE, NOIR);

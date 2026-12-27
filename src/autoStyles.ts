@@ -115,7 +115,16 @@ const MODELES: Record<string, Part> = {
   sterling: { elargAr: 0.065, pince: 0.025, reculNez: 0.16, optique: "lame", feu: "bandeau", calandre: "ovale", jante: "multi", echappement: "double" },
   muscle_v8: { echappement: "quad", calandre: "nid", feu: "tribar", optique: "tribar", priseCapot: false, bombeCapot: 0.045, reculNez: 0.09, becquet: true },
   vipere: { nAv: 4.8, nAr: 5.0, reculNez: 0.02, finToit: -0.35, lunette: 0.56, mCapot: 4.2, priseCapot: true, optique: "quad_rond", feu: "racetrack", calandre: "large", jante: "cinqDouble", echappement: "quad" },
-  stingray: { corps: "bicorps", paf: 0.54, nez: 0.56, capot: 0.78, baie: 0.24, pb: 0.72, sommet: 0.30, finToit: -0.60, chuteToit: 0.035, lunette: 0.88, pied: 0.90, queue: 0.86, ceintAv: 0.78, ceintAr: 0.86, bombeToit: 0.035, tumble: 0.42, cadre: 0.032, custode: 0.44, penteCustode: 0.80, elargAr: 0.075, pince: 0.03, reculNez: 0.20, optique: "c8", feu: "c8", calandre: "basse", jante: "etoile", echappement: "central", becquet: true },
+  stingray: {
+    corps: "bicorps", paf: 0.54,
+    garde: 0.11, releveAv: 0.02, releveAr: 0.14, caractAv: 0.54, caractAr: 0.66,
+    pneu: 0.295, elargAv: 0.04, elargAr: 0.075, pince: 0.03,
+    aAv: 0.56, nAv: 2.6, aAr: 0.34, nAr: 3.8, reculNez: 0.22, reculBas: 0.02,
+    nez: 0.54, capot: 0.77, bombeCapot: 0.04, bombeAv: 0.032, jeuArche: 0.044,
+    baie: 0.18, pb: 0.74, sommet: 0.26, finToit: -0.68, chuteToit: 0.035, lunette: 0.96, pied: 0.87, queue: 0.84,
+    ceintAv: 0.76, ceintAr: 0.82, bombeToit: 0.028, tumble: 0.36, cadre: 0.026, custode: 0.24, penteCustode: 0.88,
+    optique: "c8", feu: "c8", calandre: "basse", jante: "etoile", echappement: "central", becquet: true,
+  },
   // --- Supercars, Hypercars, Piste
   gt3rs: { elargAr: 0.095, nez: 0.56, finToit: -0.58, lunette: 0.94, bombeAv: 0.095, optique: "oval911", feu: "bandeau", calandre: "basse", jante: "multi", echappement: "central" },
   endurance: { elargAr: 0.10, nez: 0.56, finToit: -0.58, lunette: 0.94, bombeAv: 0.095, optique: "oval911", feu: "bandeau", calandre: "basse", jante: "multi", echappement: "central" },
@@ -163,7 +172,7 @@ export function tracer(m: Mesures): Trace {
   for (const c of ["nez", "capot", "pied", "queue", "ceintAv", "ceintAr", "caractAv", "caractAr"] as const) t[c] = e(t[c]);
   // Le capot ne passe jamais sous le haut des roues (+ marge anti-traversée de la coquille d'arche sur les supercars).
   // La ceinture des portières reste basse pour préserver de vraies vitres latérales sur les sportives.
-  const mini = 2 * m.r + 0.14;
+  const mini = 2 * m.r + (t.jeuArche < 0.05 ? t.jeuArche + 0.045 : 0.14);
   if (t.corps !== "barquette" && t.capot < mini + 0.02) { const d = mini + 0.02 - t.capot; t.capot += d; t.nez += d * 0.5; }
   t.ceintAv = Math.max(t.ceintAv, t.garde + 0.42);
   t.ceintAr = Math.max(t.ceintAr, t.ceintAv + 0.03);
@@ -203,11 +212,13 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
     ? ligne([...capot, [c.zHaut, hPB, 0.015], [c.zHaut + 0.03, hPB, 0.01], [c.zHaut + 0.06, t.ceintAv + 0.01, 0.01], [c.zFin, t.pied + 0.01, 0.2], [c.zPied, t.pied, 0.2], [c.zAr, t.queue]])
     : ligne([...capot, [c.zHaut, hPB, 0.2], [c.zSommet, m.h, 0.45], [c.zFin, m.h - t.chuteToit, t.corps === "tricorps" ? 0.3 : 0.14], [c.zPied, t.pied, 0.07], [c.zAr, t.queue]]);
   const chute = ligne([[c.zAv, t.bombeAv], [c.zBaie - 0.05, t.bombeAv, 0.1], [c.zHaut, t.bombeToit, 0.2], [c.zFin, t.bombeToit, 0.2], [c.zPied, t.bombeAr, 0.1], [c.zAr, t.bombeAr]]);
-  const miniAile = t.corps === "barquette" ? m.r * 1.95 : 2 * m.r + 0.10;
+  const miniAile = t.corps === "barquette" ? m.r * 1.95 : 2 * m.r + (t.jeuArche < 0.05 ? t.jeuArche + 0.03 : 0.10);
   const aileAv = Math.max(t.ceintAv, miniAile), aileAr = Math.max(t.ceintAr, miniAile + 0.02);
   const zAileAv = Math.min(c.zBaie + 0.02, c.zEssAv + c.arche * 0.65);
   const zPorteAv = Math.max(zAileAv + 0.06, c.zBaie + 0.10);
-  const ceinture = ligne([[c.zAv, aileAv], [zAileAv, aileAv, 0.12], [zPorteAv, t.ceintAv, 0.12], [(zPorteAv + c.zPied) / 2, (t.ceintAv + t.ceintAr) / 2 - 0.006, 0.5], [Math.min(c.zPied, c.zEssAr - c.arche * 0.85), t.ceintAr, 0.16], [c.zAr, aileAr]]);
+  const ceinture = aileAv > t.ceintAv + 0.015
+    ? ligne([[c.zAv, aileAv], [zAileAv, aileAv, 0.12], [zPorteAv, t.ceintAv, 0.12], [(zPorteAv + c.zPied) / 2, (t.ceintAv + t.ceintAr) / 2 - 0.006, 0.5], [Math.min(c.zPied, c.zEssAr - c.arche * 0.85), t.ceintAr, 0.16], [c.zAr, aileAr]])
+    : ligne([[c.zAv, t.ceintAv], [(c.zAv + c.zAr) / 2, (t.ceintAv + t.ceintAr) / 2, 0.5], [c.zAr, t.ceintAr]]);
   const bas = ligne([[c.zAv, t.garde + t.releveAv], [c.zEssAv - c.arche, t.garde, 0.2], [c.zEssAr + c.arche, t.garde, 0.2], [c.zAr, t.garde + t.releveAr]]);
   const caractere = ligne([[c.zAv, t.caractAv - 0.03], [c.zEssAv, t.caractAv, 0.5], [c.zEssAr, t.caractAr, 0.5], [c.zAr, t.caractAr + 0.02]]);
   const mD = ligne([[c.zAv, t.mCapot], [c.zBaie, t.mCapot, 0.1], [c.zHaut, t.mToit, 0.2], [c.zFin, t.mToit, 0.2], [c.zPied, t.mMalle, 0.1], [c.zAr, t.mMalle]]);
