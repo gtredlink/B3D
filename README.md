@@ -24,7 +24,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (97)
+## Véhicules (102)
 
 <details>
 <summary>Motos (40)</summary>
@@ -33,7 +33,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 |---|---|---|---|---|
 | Mésange 125 | 125 | Mono 125 cm³ | 15 ch | 128 kg |
 | Faucon 450 SM | Supermotard | Mono 450 cm³ | 55 ch | 118 kg |
-| Alouette 500 | Classique | Mono 500 cm³ | 34 ch | 162 kg |
+| Alouette 500 TT | Classique | Mono 500 cm³ | 34 ch | 162 kg |
 | Vireo 750 R | Roadster | Twin 750 cm³ | 110 ch | 192 kg |
 | Scrambler 900 | Scrambler | Twin 900 · 270° | 65 ch | 223 kg |
 | Bison 1200 V | Custom | V-Twin 1 200 cm³ | 56 ch | 282 kg |
@@ -51,7 +51,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Hyène 950 RVE | Supermotard | V-Twin 937 cm³ | 114 ch | 182 kg |
 | Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
 | Buse 900 T | Classique | Twin parallèle 900 | 65 ch | 216 kg |
-| Kaze MT 07 | Roadster | Twin CP2 690 cm³ | 74 ch | 184 kg |
+| Kaze MT 07 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
 | Guépard 765 RS | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
 | Isard 1200 GS | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |
 | Merle 1000 Café | Café racer | V-Twin 90° 1 012 cm³ | 95 ch | 206 kg |
@@ -75,12 +75,11 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 </details>
 
 <details>
-<summary>Voitures (57)</summary>
+<summary>Voitures (62)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
 | Pivoine 1.0 T | Citadine | 3 cyl Turbo • Traction | 111 ch | 1010 kg |
-| Braise 260 GTI | Compacte | 4 cyl Turbo • Traction DGL | 261 ch | 1280 kg |
 | Solano 200 GT | Coupé | 4 cyl Atmo • Propulsion | 195 ch | 1240 kg |
 | Valmont 340i | Berline | 6 cyl ligne • Propulsion | 342 ch | 1560 kg |
 | Tonnerre V8 5.0 | Muscle | V8 5.0 Atmo • Propulsion | 450 ch | 1650 kg |
@@ -102,10 +101,6 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Hachi 86 | Classique | 4 cyl 1.6 16S • Propulsion | 130 ch | 940 kg |
 | Quattra Groupe B | Classique | 5 cyl Turbo 480 ch • Intégrale | 480 ch | 1090 kg |
 | Brise RS Roadster | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 184 ch | 1030 kg |
-| Braise VII GTI 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
-| Fauve S16 | Citadine | 4 cyl 2.0 16S atmo • Traction | 137 ch | 1050 kg |
-| Martinet Sport 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 136 ch | 1040 kg |
-| Brise 1.6 Roadster | Cabriolet | 4 cyl 1.6 16S • Propulsion | 115 ch | 955 kg |
 | Riviera 4.0 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 503 ch | 1790 kg |
 | Criquet R500 | Cabriolet | 4 cyl 2.0 • Propulsion | 263 ch | 560 kg |
 | Onyx 86 GR | Coupé | Boxer 4 2.4 • Propulsion | 234 ch | 1275 kg |
@@ -116,12 +111,22 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Sterling V8 Vantage | GT | V8 4.0 biturbo • Propulsion | 535 ch | 1605 kg |
 | Démon 6.2 S | Muscle | V8 6.2 compresseur • Propulsion | 717 ch | 1995 kg |
 | Raie Z06 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 670 ch | 1560 kg |
-| Ambassade 220 | Berline | 4 cyl Turbo • Propulsion | 197 ch | 1680 kg |
-| Escale 2.0 D Taxi | Taxi | 4 cyl 2.0 Turbo Diesel • Propulsion | 194 ch | 1690 kg |
+| Braise VII GTI 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
+| Braise VIII R | Compacte | 4 cyl 2.0 Turbo 320 ch • Intégrale | 320 ch | 1550 kg |
+| Fauve S16 | Citadine | 4 cyl 2.0 16S atmo • Traction | 137 ch | 1050 kg |
+| Martinet Sport 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 136 ch | 1040 kg |
+| Brise 1.6 Roadster | Cabriolet | 4 cyl 1.6 16S • Propulsion | 115 ch | 955 kg |
+| Escale 2.0 D Taxi | Taxi | 4 cyl 2.0 Turbo Diesel • Propulsion | 136 ch | 1690 kg |
 | Escale e-Taxi | Taxi | Électrique 204 ch • Propulsion | 204 ch | 1940 kg |
+| Ambassade 220 | Berline | 4 cyl Turbo • Propulsion | 197 ch | 1680 kg |
 | Quadrifoglio V6 | Berline | V6 2.9 biturbo • Propulsion | 510 ch | 1620 kg |
 | Foudre Triphase | Électrique | Trimoteur 1020 ch • Intégrale | 1020 ch | 2160 kg |
-| Boréal RS Break | Familiale | V8 4.0 biturbo • Intégrale | 600 ch | 2070 kg |
+| Éclair EV Propulsion | Électrique | Électrique 283 ch • Propulsion | 283 ch | 1765 kg |
+| Éclair Y Crossover | Électrique | Électrique 384 ch • Intégrale | 384 ch | 1995 kg |
+| Foudre X Triphase | Électrique | Trimoteur électrique 1020 ch • Intégrale | 1020 ch | 2455 kg |
+| Monolithe Trimoteur | Électrique | Trimoteur électrique 845 ch • Intégrale | 845 ch | 3100 kg |
+| Éclair Roadster | Électrique | Électrique 292 ch • Propulsion | 292 ch | 1305 kg |
+| Boréal RS6 Break | Familiale | V8 4.0 biturbo • Intégrale | 600 ch | 2070 kg |
 | Fjord 240 Break | Familiale | 4 cyl 2.3 • Propulsion | 131 ch | 1340 kg |
 | Tribu 7 | Familiale | 4 cyl Turbo • Traction | 160 ch | 1610 kg |
 | Massif 2.0 AWD | SUV | 4 cyl Turbo • Intégrale | 218 ch | 1690 kg |
@@ -129,8 +134,8 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Mulet 4×4 court | 4×4 | 4 cyl 1.5 • Intégrale | 102 ch | 1110 kg |
 | Baroudeur Pick-up | Utilitaire | 4 cyl biturbo diesel • Intégrale | 213 ch | 2130 kg |
 | Colosse V8 Raptor | Utilitaire | V8 compresseur 700 ch • Intégrale | 700 ch | 2650 kg |
-| Facteur Fourgonnette | Utilitaire | 4 cyl 1.5 diesel • Traction | 102 ch | 1390 kg |
-| Atelier Grand Fourgon | Utilitaire | 4 cyl 2.2 diesel • Propulsion | 170 ch | 2180 kg |
+| Facteur Fourgonnette | Utilitaire | 4 cyl 1.5 turbo diesel • Traction | 102 ch | 1390 kg |
+| Atelier Grand Fourgon | Utilitaire | 4 cyl 2.2 turbo diesel • Propulsion | 170 ch | 2180 kg |
 | Corsaire V8 T | Supercar | V8 3.9 biturbo vilebrequin plat • Propulsion | 720 ch | 1435 kg |
 | Tempête V12 SV | Supercar | V12 6.5 atmo • Intégrale | 770 ch | 1600 kg |
 | Absolue Seize | Hypercar | W16 8.0 quadriturbo • Intégrale | 1500 ch | 1995 kg |

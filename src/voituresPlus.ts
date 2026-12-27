@@ -127,6 +127,11 @@ const MODELES: readonly Modele[] = [
     ch: 220, masse: 1370, L: 4.27, l: 1.80, h: 1.44, emp: 2.63, roue: 0.318, visuel: { carrosserie: "compacte", couleur: 0xf2f3f4, jantes: 0x3a3e46, signature: "gti7" },
     plus: { doubleEmbrayage: true, reservoir: 50, autobloquant: 30, zoneRouge: 6200, rupteur: 6600,
       couple: [[0, 95], [1000, 190], [1500, 350], [3000, 350], [4400, 350], [5300, 291], [6200, 249], [6700, 170]] } },
+  // Garde l'id de l'ancienne compacte de 260 ch : les parties enregistrées et leurs préparations restent valables.
+  { ref: "RALLYE", id: "gti", nom: "Braise VIII R", categorie: "Compacte", architecture: "4 cyl 2.0 Turbo 320 ch • Intégrale", description: "La grande sœur de la GTI : 320 ch, 420 N·m, quatre roues motrices, quatre sorties d'échappement. Rapide par tous les temps.",
+    ch: 320, masse: 1550, L: 4.29, l: 1.79, h: 1.46, emp: 2.63, roue: 0.322, cg: 0.50, scx: 0.70, visuel: { carrosserie: "compacte", couleur: 0x1f4fb0, jantes: 0x3a3e46 },
+    plus: { doubleEmbrayage: true, reservoir: 55, autobloquant: 60, adherenceTerre: undefined, zoneRouge: 6500, rupteur: 6900, turbo: { boost: 0.7, tempsReponse: 0.32, seuilRpm: 2000 },
+      couple: [[0, 110], [1000, 210], [1600, 330], [2100, 420], [3500, 420], [5350, 420], [6000, 370], [6500, 335], [7000, 220]] } },
   { ref: "GTI", id: "s16", nom: "Fauve S16", categorie: "Citadine", architecture: "4 cyl 2.0 16S atmo • Traction", description: "La petite lionne : 137 ch, une tonne et un train arrière qui aide à tourner quand on lève le pied.",
     ch: 137, masse: 1050, L: 3.84, l: 1.67, h: 1.43, emp: 2.44, roue: 0.29, grip: 0.92, scx: 0.67, visuel: { carrosserie: "citadine", couleur: 0xa31621, jantes: ALU, signature: "s16" },
     plus: { doubleEmbrayage: false, turbo: undefined, reservoir: 50, autobloquant: 8, zoneRouge: 6500, rupteur: 6900, emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 },
@@ -140,8 +145,8 @@ const MODELES: readonly Modele[] = [
     plus: { reservoir: 45, zoneRouge: 7000, rupteur: 7200, emport: PETIT, passagers: 1, rapports: [3.14, 1.89, 1.33, 1.0, 0.81],
       couple: [[0, 52], [1000, 88], [2000, 112], [3000, 122], [4000, 128], [5500, 135], [6500, 124.3], [7000, 108], [7400, 70]] } },
   // --- Taxis : courses majorées
-  { ref: "BERLINE_L6", id: "taxi_diesel", nom: "Escale 2.0 D Taxi", categorie: "Taxi", architecture: "4 cyl 2.0 Turbo Diesel • Propulsion", description: "Un demi-million de kilomètres et toujours prête : 400 N·m, confort moelleux, courses payées 25 % de plus.",
-    ch: 194, masse: 1690, L: 4.92, l: 1.85, h: 1.47, emp: 2.94, grip: 0.92, visuel: { carrosserie: "berline", couleur: BLANC, jantes: ALU, taxi: true }, plus: { emport: FAMILIALE, passagers: 4, reservoir: 66 } },
+  { ref: "BERLINE_L6", id: "taxi_diesel", nom: "Escale 2.0 D Taxi", categorie: "Taxi", architecture: "4 cyl 2.0 Turbo Diesel • Propulsion", description: "Un demi-million de kilomètres et toujours prête : 136 ch tranquilles, confort moelleux, courses payées 25 % de plus.",
+    ch: 136, masse: 1690, L: 4.92, l: 1.85, h: 1.47, emp: 2.94, grip: 0.92, visuel: { carrosserie: "berline", couleur: BLANC, jantes: ALU, taxi: true }, plus: { emport: FAMILIALE, passagers: 4, reservoir: 66 } },
   { ref: "VOITURE_ELEC", id: "taxi_elec", nom: "Escale e-Taxi", categorie: "Taxi", architecture: "Électrique 204 ch • Propulsion", description: "Silence à bord et couple immédiat : les clients notent bien. Courses payées 25 % de plus.",
     ch: 204, masse: 1940, L: 4.80, l: 1.87, h: 1.47, emp: 2.92, roue: 0.335, finale: 1.4, grip: 0.92, scx: 0.62, visuel: { carrosserie: "berline", couleur: 0x20262e, jantes: ALU, taxi: true }, plus: { transmission: "propulsion", reservoir: 77, emport: FAMILIALE, passagers: 4 } },
   // --- Berlines
@@ -162,8 +167,8 @@ const MODELES: readonly Modele[] = [
   { ref: "VOITURE_ELEC", id: "eclair_roadster", nom: "Éclair Roadster", categorie: "Électrique", architecture: "Électrique 292 ch • Propulsion", description: "Le petit roadster qui a tout lancé : 1 300 kg, deux places, cheveux au vent et silence.",
     ch: 292, masse: 1305, L: 3.95, l: 1.80, h: 1.13, emp: 2.35, roue: 0.305, finale: 1.1, grip: 1.05, scx: 0.62, visuel: { carrosserie: "cabriolet", couleur: 0xb3202a, jantes: ANTHRACITE }, plus: { transmission: "propulsion", reservoir: 53, passagers: 1 } },
   // --- Breaks, monospaces, SUV
-  { ref: "RALLYE", id: "avant_rs", nom: "Boréal RS Break", categorie: "Familiale", architecture: "V8 4.0 biturbo • Intégrale", description: "Un déménagement à 280 km/h : 600 ch et un coffre immense.",
-    ch: 600, masse: 2070, L: 4.99, l: 1.95, h: 1.48, emp: 2.93, roue: 0.35, grip: 1.08, finale: 0.84, visuel: { carrosserie: "break", couleur: 0x7b838e, jantes: NOIR }, plus: { adherenceTerre: undefined, reservoir: 73, emport: BREAK } },
+  { ref: "RALLYE", id: "avant_rs", nom: "Boréal RS6 Break", categorie: "Familiale", architecture: "V8 4.0 biturbo • Intégrale", description: "Un déménagement à 280 km/h : V8 biturbo de 600 ch, quatre roues motrices, ailes élargies et coffre immense.",
+    ch: 600, masse: 2070, L: 4.99, l: 1.95, h: 1.48, emp: 2.93, roue: 0.36, grip: 1.08, finale: 0.84, visuel: { carrosserie: "break", couleur: 0x7b838e, jantes: NOIR }, plus: { adherenceTerre: undefined, reservoir: 73, emport: BREAK } },
   { ref: "BERLINE_L6", id: "fjord", nom: "Fjord 240 Break", categorie: "Familiale", architecture: "4 cyl 2.3 • Propulsion", description: "La brique suédoise : increvable, carrée, coffre sans fin.",
     ch: 131, masse: 1340, L: 4.79, l: 1.71, h: 1.46, emp: 2.65, roue: 0.315, regime: 0.88, grip: 0.86, scx: 0.92, visuel: { carrosserie: "break", couleur: 0xb9aa84, jantes: ALU }, plus: { emport: BREAK } },
   { ref: "GTI", id: "tribu", nom: "Tribu 7", categorie: "Familiale", architecture: "4 cyl Turbo • Traction", description: "Monospace spacieux : groupes de taxi et gros colis bienvenus.",

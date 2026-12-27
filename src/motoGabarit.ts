@@ -112,7 +112,7 @@ export function gabarit(f: FicheMoto): Gabarit {
   if (f.id === "grue" || f.id === "gerfaut") { e.p = [0.35, 0.22, 0.13]; }
   if (variante === "hyper" && sport || variante === "sport-gt") e.p = [0.29, 0.08, 0.12];
   if (id === "hirondelle") { e.p = [0.35, 0.19, 0.13]; e.reach = 0.555; }
-  else if (id === "mono500") e.p = [0.335, 0.105, 0.115];
+  else if (id === "mono500") { e.p = [0.29, 0.045, 0.1]; e.pied = [0.2, 0.42, 0.27]; e.reach = 0.54; } // bracelets relevés, commandes reculées
   else if (id === "bonneville") e.p = [0.35, 0.145, 0.12];
   else if (id === "autour") e.p = [0.34, 0.13, 0.105];
   else if (id === "triple") e.p = [0.35, 0.14, 0.105];

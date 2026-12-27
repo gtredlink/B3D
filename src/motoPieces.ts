@@ -77,7 +77,7 @@ export function fourcheHaut(F: Forge, G: Gabarit) {
   });
 
   // Guidon : cintre tubulaire ou bracelets.
-  const bracelets = genre === "sport" || G.variante === "cafe", dir = new THREE.Vector3(), g = new THREE.Vector3(gx, gy, gz), noirGuidon = chr ? CHROME : anodise(0x1c1d22);
+  const bracelets = genre === "sport" || G.variante === "cafe" || G.f.id === "mono500", dir = new THREE.Vector3(), g = new THREE.Vector3(gx, gy, gz), noirGuidon = chr ? CHROME : anodise(0x1c1d22);
   let pts: P3[];
   if (bracelets) pts = [[xT, gy + 0.03, 0.0], [gx, gy, gz]];
   else if (genre === "custom") pts = G.f.id === "mammouth"
@@ -389,13 +389,20 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
     });
     return;
   }
+  if (id === "mono500") {
+    // Mono quatre soupapes : deux collecteurs chromés jumeaux descendent du même cylindre vers un seul mégaphone à droite.
+    const p = ports[0];
+    for (const [k, e] of [[-1, 0], [1, 0.05]] as const) F.de(CHROME).tube([[p[0] + k * 0.036, p[1], p[2]], [p[0] + k * 0.05 + 0.01, p[1] - 0.07, p[2] - 0.085], [0.1 + k * 0.035, 0.31, zC - 0.215], [0.165 + k * 0.022, 0.235 + e * 0.3, zC - 0.04], [0.19, 0.238 + e * 0.4, 0.2], [0.197, 0.262, 0.33]], 0.0185, { n: 10, sub: 4, bouts: false });
+    sil([0.197, 0.26, 0.31], [0.205, 0.335, G.zAr + 0.05], 0.03, 0.052, CHROME, { bout: CHROME });
+    return;
+  }
   if (genre === "retro") {
     ports.forEach((p, i) => {
       const s = ports.length === 1 ? 1 : i ? 1 : -1, x = s * 0.19;
       if (p[2] > zC) F.de(CHROME).tube([p, [s * 0.09, p[1] + 0.01, p[2] + 0.07], [x * 0.9, yC + 0.1, zC + 0.22], [x, 0.26, 0.3], [s * 0.195, 0.265, 0.36]], 0.021, { n: 10, sub: 4, bouts: false });
       else F.de(CHROME).tube([p, [p[0] + s * 0.03, p[1] - 0.09, p[2] - 0.075], [x * 0.85, 0.3, zC - 0.2], [x, 0.235, zC - 0.02], [x, 0.24, 0.2], [s * 0.195, 0.265, 0.36]], 0.021, { n: 10, sub: 4, bouts: false });
       const fin: P3 = id === "hirondelle" ? [s * 0.205, 0.30, G.zAr + 0.015] : id === "bonneville" ? [s * 0.2, 0.315, G.zAr + 0.02] : [s * 0.2, 0.33, G.zAr - 0.03];
-      sil([s * 0.195, 0.265, 0.35], fin, id === "mono500" ? 0.026 : 0.028, id === "mono500" ? 0.062 : id === "bonneville" ? 0.048 : 0.046, CHROME, { bout: CHROME });
+      sil([s * 0.195, 0.265, 0.35], fin, 0.028, id === "bonneville" ? 0.048 : 0.046, CHROME, { bout: CHROME });
     });
     return;
   }

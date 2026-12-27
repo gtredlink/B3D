@@ -620,6 +620,16 @@ export function faces(ca: Caisse) {
       patch(-1, x0 + (x1 - x0) * u1 - 0.012, x0 + (x1 - x0) * u1, yB, yT, 0.017, M.PHARE, DRL, 0, 1, 2);
       patch(-1, x1 - 0.060, x1 - 0.010, cy - hh + 0.014, cy + hh - 0.014, 0.016, M.CLIGNO, 0, 0, 3, 1);
       xPhIn = x0 - 0.02; yPhBas = cy - hh; yPhHaut = cy + hh;
+    } else if (m.id === "gti") {
+      // Compacte R : optique basse étirée, double projecteur, sourcil LED prolongé par la barre lumineuse de calandre.
+      const x0 = W * 0.40, x1 = W * 0.91, cy = Math.min(maxYAv - 0.070, yN - 0.088);
+      const yBas = (u: number) => cy - 0.044 + u * 0.014, yHaut = (u: number) => cy + 0.032 + u * 0.018;
+      patch(-1, x0, x1, yBas, yHaut, 0.009, M.LAQUE, FOND, 0, 10, 2);
+      patch(-1, x0 + 0.014, x1 - 0.060, (u) => yBas(u) + 0.010, (u) => yHaut(u) - 0.018, 0.013, M.PHARE, ARGENT, 0, 8, 1);
+      for (const f of [0.30, 0.56]) disque(-1, x0 + (x1 - x0) * f, cy, 0.026, 0.024, 0.018, M.PHARE, DRL, 0, 14);
+      patch(-1, x0, x1 - 0.012, (u) => yHaut(u) - 0.014, (u) => yHaut(u) - 0.003, 0.019, M.PHARE, DRL, 0, 10, 1);
+      patch(-1, x1 - 0.054, x1 - 0.010, (u) => yBas(0.88 + 0.12 * u) + 0.008, (u) => yHaut(0.88 + 0.12 * u) - 0.022, 0.018, M.CLIGNO, 0, 0, 2, 1);
+      xPhIn = x0 - 0.004; yPhBas = cy - 0.034; yPhHaut = cy + 0.034;
     } else if (m.id === "zephyr_r") {
       // Traction radicale : optique effilée et agressive, remontant vers l'aile, signature LED en boomerang.
       const x0 = W * 0.43, x1 = W * 0.90, cy = Math.min(maxYAv - 0.075, yN - 0.085);
@@ -871,14 +881,18 @@ export function faces(ca: Caisse) {
     patch(-1, W * 0.64, W * 0.86, yL0 + 0.035, Math.min(yL1, yL0 + 0.13), 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 4, 1);
   } else if (m.id === "avant_rs") {
     // Singleframe hexagonal noir nid d'abeille + prises d'air latérales verticales, lame alu.
-    const y0 = Math.max(yInf0 + 0.025, yPhBas - 0.12), y1 = Math.min(maxYAv - 0.025, yPhHaut - 0.005);
-    const wG = W * 0.46;
-    patch(-1, 0, wG + 0.014, y0 - 0.018, y1 + 0.018, 0.010, M.PLASTIQUE, 0x16181c, 0, 7, 2);
-    patch(-1, 0, wG, y0, y1, 0.014, M.PLASTIQUE, 0x07080a, 0, 7, 2);
-    for (let i = 1; i <= 4; i++) { const yy = y0 + ((y1 - y0) * i) / 5; patch(-1, 0, wG - 0.02, yy - 0.007, yy + 0.007, 0.018, M.PLASTIQUE, 0x30333b, 0, 5, 1); }
+    // Elle descend loin dans le bouclier et se resserre en bas : c'est elle qui fait la face du modèle.
+    const y0 = Math.max(yB + 0.075, yPhBas - 0.25), y1 = Math.min(maxYAv - 0.025, yPhHaut + 0.004), wG = W * 0.475;
+    const coupe = (u: number) => 0.13 * Math.max(0, (u - 0.62) / 0.38), biseau = (u: number) => 0.035 * Math.max(0, (u - 0.80) / 0.20);
+    patch(-1, 0, wG + 0.014, (u) => y0 - 0.014 + coupe(u), (u) => y1 + 0.012 - biseau(u), 0.010, M.LAQUE, 0x16181c, 0, 14, 4);
+    patch(-1, 0, wG, (u) => y0 + coupe(u), (u) => y1 - biseau(u), 0.014, M.PLASTIQUE, 0x07080a, 0, 14, 4);
+    for (let i = 1; i <= 7; i++) {
+      const f = i / 8, yy = y0 + (y1 - y0) * f, large = wG * Math.min(1, 0.62 + (0.38 * (yy - y0)) / 0.13) - 0.022;
+      patch(-1, yy < yPhBas - 0.02 ? 0.27 : 0, large, yy - 0.004, yy + 0.004, 0.018, M.PLASTIQUE, 0x30333b, 0, 8, 1); // la plaque coupe les lames basses
+    }
     const yL0 = yB + 0.055, yL1 = Math.min(yB + 0.30, yPhBas - 0.03);
-    patch(-1, W * 0.54, W * 0.88, yL0, yL1, 0.009, M.PLASTIQUE, NOIR, P.PC_AV, 8, 2);
-    patch(-1, W * 0.56, W * 0.86, yL0 + (yL1 - yL0) * 0.45 - 0.008, yL0 + (yL1 - yL0) * 0.45 + 0.008, 0.015, M.LAQUE, 0x24272e, P.PC_AV, 5, 1);
+    patch(-1, W * 0.56, W * 0.88, yL0, yL1, 0.009, M.PLASTIQUE, NOIR, P.PC_AV, 8, 2);
+    patch(-1, W * 0.58, W * 0.86, yL0 + (yL1 - yL0) * 0.45 - 0.008, yL0 + (yL1 - yL0) * 0.45 + 0.008, 0.015, M.LAQUE, 0x24272e, P.PC_AV, 5, 1);
     patch(-1, W * 0.52, W * 0.88, yB, yB + 0.038, 0.020, M.ALU, ARGENT, P.PC_AV, 6, 1);
   } else if (m.id === "fjord") {
     // Volvo 240 : calandre rectangulaire noire à barettes chromées, encadrement chrome, pare-chocs chrome.
@@ -1426,10 +1440,15 @@ export function faces(ca: Caisse) {
   } else if (!perso && !["riviera", "sterling", "coupe", "onyx", "kitsune", "godai", "gransport", "muscle_v8", "vipere", "rallye", "gt3rs"].includes(m.id) && cal !== "ovale" && cal !== "v" && cal !== "fer" && yInf1 - yInf0 > 0.045) {
     const larg = cal === "basse" || cal === "nid" ? 0.58 : cal === "pleine" ? 0.44 : 0.48;
     const yTop = cal === "pleine" ? yInf0 + 0.07 : yInf1;
-    patch(-1, 0, W * larg, yInf0, yTop, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 6, 1);
+    patch(-1, 0, W * larg, yInf0, yTop, 0.010, M.PLASTIQUE, NOIR, P.PC_AV, 12, 3);
     if (cal === "basse" || cal === "nid" || (h >>> 6) % 3 === 0) {
-      patch(-1, W * (larg + 0.06), W * 0.88, yInf0, Math.min(yTop, yInf0 + 0.16), 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 3, 1);
+      patch(-1, W * (larg + 0.06), W * 0.88, yInf0, Math.min(yTop, yInf0 + 0.16), 0.010, M.PLASTIQUE, NOIR, P.PC_AV, 6, 2);
     }
+  }
+  // Compacte R : barre lumineuse et filet bleu au-dessus de la calandre, d'une optique à l'autre.
+  if (m.id === "gti") {
+    patch(-1, 0, W * 0.40, yPhHaut - 0.016, yPhHaut - 0.004, 0.021, M.PHARE, 0xf4f8ff, 0, 8, 1);
+    patch(-1, 0, W * 0.40, yPhHaut - 0.027, yPhHaut - 0.019, 0.021, M.LAQUE, 0x2f7bff, 0, 8, 1);
   }
   // Liseré rouge signature GTI 7 traversant la calandre jusqu'aux optiques.
   if (ca.m.signature === "gti7") {
@@ -2131,7 +2150,7 @@ export function accessoires(ca: Caisse) {
     if ((m.carrosserie === "break" || m.carrosserie === "suv" || m.carrosserie === "4x4" || m.carrosserie === "monospace") && q >= 1 && m.id !== "fjord" && m.id !== "urus" && m.id !== "puce") {
       const zR0 = Math.max(c.zHaut + 0.16, c.zSommet), zR1 = c.zFin - 0.14, pts: THREE.Vector3[] = [];
       for (let i = 0; i <= 8; i++) { const z = zR0 + ((zR1 - zR0) * i) / 8, x = carene.vitre(z, carene.rive(z)) - 0.050; carene.surDessus(z, x, p); pts.push(new THREE.Vector3(s * x, p.y + (i === 0 || i === 8 ? 0.002 : 0.014), z)); }
-      so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.011, 6), M.ALU, m.carrosserie === "4x4" ? NOIR : 0xc8ccd2);
+      so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.011, 6), M.ALU, m.carrosserie === "4x4" || m.id === "avant_rs" ? NOIR : 0xc8ccd2);
     }
     // Marchepieds noirs des 4×4 et pick-ups.
     if (["4x4", "mulet", "baroudeur", "colosse"].includes(m.id)) {
@@ -2203,8 +2222,8 @@ export function accessoires(ca: Caisse) {
       } else if (ech === "ovale") {
         const xE = (m.l / 2) * 0.50;
         carene.surFace(1, xE, yE, p);
-        so.geo(new THREE.CylinderGeometry(0.038, 0.038, 0.11, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * xE, yE, p.z - 0.018), [0, 0, 0], [1.45, 0.85, 1]));
-        so.geo(new THREE.CircleGeometry(0.036, seg), M.PLASTIQUE, 0x050506, place(new THREE.Vector3(s * xE, yE, p.z + 0.025), [0, 0, 0], [1.42, 0.82, 1]));
+        so.geo(new THREE.CylinderGeometry(0.052, 0.052, 0.12, 20, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * xE, yE, p.z - 0.018), [0, 0, 0], [1.5, 0.95, 1]));
+        so.geo(new THREE.CircleGeometry(0.048, 20), M.PLASTIQUE, 0x050506, place(new THREE.Vector3(s * xE, yE, p.z + 0.025), [0, 0, 0], [1.5, 0.95, 1]));
       } else if (ech === "double" || s > 0) {
         const cor = m.id === "corsaire", sup = m.id === "supercar";
         const xE = (m.l / 2) * (ech === "double" ? (cor ? 0.56 : 0.50) : 0.52);

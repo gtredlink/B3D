@@ -86,7 +86,7 @@ export const CITADINE: FicheVoiture = {
   pneuArriere: { mu: 1.0, derive: 22, carrossage: 0, glissement: 20, relaxation: 0.26, chargeRef: 2600 },
 };
 
-/** 2. Compacte sportive 4 cyl Turbo traction avec DGL. */
+/** 2. Châssis de référence des tractions : sert de base aux modèles dérivés et aux tests, n'est plus au catalogue (l'id "gti" y désigne la Braise R). */
 export const GTI: FicheVoiture = {
   id: "gti", nom: "Braise 260 GTI", categorie: "Compacte", architecture: "4 cyl Turbo • Traction DGL",
   description: "Traction survoltée à autobloquant mécanique. Double embrayage qui claque et pète à chaque montée de rapport.",
@@ -317,7 +317,7 @@ export const VOITURE_ELEC: FicheVoiture = {
 };
 
 export const VOITURES: readonly FicheVoiture[] = [
-  CITADINE, GTI, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC,
+  CITADINE, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC,
   ...voituresDerivees({ CITADINE, GTI, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC }),
 ];
 

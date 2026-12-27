@@ -132,6 +132,7 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   luciole: { nez: 0.485, lunette: 0.44 },
   s16: { portes: 2, paf: 0.56, nez: 0.449, capot: 0.652, bombeCapot: 0.02, baie: 0.54, pb: 0.596, sommet: 0.40, finToit: 0.02, chuteToit: 0.035, lunette: 0.484, pied: 0.672, queue: 0.652, ceintAv: 0.628, ceintAr: 0.655, caractAv: 0.463, caractAr: 0.523, garde: 0.115, aAv: 0.335, nAv: 3.0, aAr: 0.36, nAr: 3.0, reculNez: 0.15, reculBas: 0.06, reculQueue: 0.07, reculJupe: 0.06, rentre: 0.08, rBas: 0.07, devers: 0.028, epaule: 0.045, tumble: 0.27, bombeAv: 0.045, bombeToit: 0.05, bombeAr: 0.04, mCapot: 3.0, mToit: 3.8, mMalle: 3.0, elargAv: 0.035, elargAr: 0.045, evase: 0.026, jeuArche: 0.052, pince: 0.028, custode: -0.24, penteCustode: 0.85 },
   // Compactes
+  gti: { nez: 0.505, elargAv: 0.022, elargAr: 0.026, lunette: 0.40 },
   gti7: { nez: 0.505, elargAv: 0.016, elargAr: 0.02, lunette: 0.40 },
   mistral: { nez: 0.505, lunette: 0.40 },
   zephyr_r: { nez: 0.48, lunette: 0.62, elargAv: 0.03, elargAr: 0.034, custode: 0.0, queue: 0.69, pied: 0.70 },
@@ -143,7 +144,7 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   taxi_elec: { sommet: 0.5, finToit: -0.10, lunette: 0.78, custode: 0.38, capot: 0.64 },
   plaid: { finToit: -0.22, lunette: 0.98, elargAr: 0.028 },
   // Breaks, SUV
-  avant_rs: { elargAv: 0.036, elargAr: 0.04, lunette: 0.42, custode: 0.12 },
+  avant_rs: { elargAv: 0.048, elargAr: 0.054, lunette: 0.42, custode: 0.12 },
   urus: { nez: 0.545, capot: 0.665, elargAv: 0.03, elargAr: 0.042, aAv: 0.34, nAv: 3.6, lunette: 0.60 },
   eclair_y: { nez: 0.47, capot: 0.64, chuteToit: 0.12 },
   foudre_x: { nez: 0.48, capot: 0.64, pb: 1.04, baie: 0.30, chuteToit: 0.11, lunette: 0.60 },

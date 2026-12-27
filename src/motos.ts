@@ -117,10 +117,10 @@ export const SUPERMOTARD: FicheMoto = {
 
 /** 3. Mono 500 cm³ longue course classique : couple bas, volant lourd, gros frein moteur. */
 export const MONO500: FicheMoto = {
-  id: "mono500", nom: "Alouette 500", categorie: "Classique", architecture: "Mono 500 cm³",
-  description: "Gros mono longue course : couple bas, volant lourd, gros frein moteur et caractère à chaque coup de piston.",
+  id: "mono500", nom: "Alouette 500 TT", categorie: "Classique", architecture: "Mono 500 cm³",
+  description: "Gros mono à air façon Tourist Trophy : bracelets, selle monoplace à dosseret, filets dorés, gros frein moteur et caractère à chaque coup de piston.",
   typeSon: "mono", freinMoteur: 1.6, adherenceTerre: 0.25,
-  visuel: { style: "retro500", couleur: 0xb8201c, accent: 0xf4efe2, jantes: 0xc8ced6, piloteCouleur: 0x3b3532 },
+  visuel: { style: "retro500", couleur: 0x12291f, accent: 0xc9a24a, jantes: 0xc8ced6, piloteCouleur: 0x3b3532 },
   masse: 162, pilote: 80,
   empattement: 1.41, cgHauteur: 0.60, cgArriere: 0.69,
   inertieRoulis: 21, inertieTangage: 37, inertieLacet: 41,

@@ -99,7 +99,7 @@ const MODELES: Record<string, Part> = {
   luciole: { optique: "felin", feu: "triangle", calandre: "fine", jante: "cinq", pneu: 0.205, echappement: "simple", becquet: true },
   zephyr_r: { optique: "lame", feu: "lame", calandre: "nid", jante: "etoile", pneu: 0.245, echappement: "triple", becquet: false },
   altair: { optique: "lame", feu: "lame", calandre: "nid", jante: "cinqDouble", pneu: 0.235, becquet: false, echappement: "ovale" },
-  gti: { optique: "lame", feu: "rect", calandre: "nid", jante: "cinqDouble", pneu: 0.235, becquet: false, echappement: "double" },
+  gti: { optique: "lame", feu: "rect", calandre: "nid", jante: "cinqDouble", pneu: 0.235, becquet: true, echappement: "quad" },
   chamois: { optique: "rond", feu: "vertical", calandre: "barres", jante: "tole", pneu: 0.16, echappement: "central", montantNoir: false },
   berlinette: { optique: "quad_rond", feu: "rect", calandre: "basse", jante: "tole", pneu: 0.175, echappement: "simple", becquet: false },
   bronco68: { optique: "rond", feu: "tribar", calandre: "large", jante: "cinq", pneu: 0.225, echappement: "double", becquet: false },
