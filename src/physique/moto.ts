@@ -266,11 +266,16 @@ export class Moto implements Vehicule {
       coupleRoulis += mou * lisse(4, 22, Math.abs(this.u)) * m * 1.5 * (Math.sin(d * 0.42) + 0.7 * Math.sin(d * 0.97 + 1.3)) * (0.35 + 0.65 * lisse(0.05, 0.4, Math.abs(this.roulis)) + 0.5 * cmd.freinAvant);
     }
     coupleRoulis -= Math.sign(this.roulis) * frot * 0.45;
-    // Pied au sol à l'arrêt. L'aide à l'équilibre le prolonge jusqu'à 16 km/h.
-    const pied = 1 - (this.aides.equilibre ? lisse(1.5, 4.5, Math.abs(this.u)) : lisse(0.5, 2, Math.abs(this.u)));
+    // Pied au sol à l'arrêt. L'aide à l'équilibre le prolonge jusqu'à 30 km/h : à cette allure, une vraie moto se rattrape d'un coup de guidon ou de botte.
+    const pied = 1 - (this.aides.equilibre ? lisse(2.5, 8.5, Math.abs(this.u)) : lisse(0.5, 2, Math.abs(this.u)));
     if (pied > 0) {
-      const cible = this.aides.equilibre ? this.angleVoulu * 0.6 : 0;
-      coupleRoulis += pied * borne(-3200 * (this.roulis - cible) - 520 * this.roulisV, -900, 900);
+      const cible = this.aides.equilibre ? this.angleVoulu * melange(0.6, 1, lisse(1.5, 4, Math.abs(this.u))) : 0, force = this.aides.equilibre ? Math.max(900, m * G * k * 0.75) : 900;
+      coupleRoulis += pied * borne(-3200 * (this.roulis - cible) - 520 * this.roulisV, -force, force);
+    }
+    // Roue avant en l'air, plus de guidon pour se rattraper : l'aide tient la moto droite et suit la direction en douceur.
+    if (this.aides.equilibre && nAv <= 0 && nAr > 0 && this.tangage - this.penteLong > 0.05) {
+      const tenue = melange(0.6, 1, Math.min(1, this.aides.rattrapage)), raideur = m * G * k * 2.2;
+      coupleRoulis -= tenue * (raideur * (this.roulis - borne(cmd.direction, -1, 1) * 0.17) + 2 * Math.sqrt(f.inertieRoulis * raideur) * 0.8 * this.roulisV);
     }
     this.sauvetage = 0;
     if (this.aides.rattrapage > 0 && Math.abs(this.u) > 1.5) {
@@ -301,10 +306,10 @@ export class Moto implements Vehicule {
     let leve = 0;
     if (cmd.leve && cmd.gaz > 0.3 && this.u > 1.5 && nAr > 0 && Math.abs(this.roulis) < 0.34) {
       const cabre = this.tangage - this.penteLong, force = (f.masse + f.pilote) * G * f.cgArriere * melange(0.62, 0.72, this.nerf) * melange(1, 0.35, lisse(18, 50, this.u));
-      leve = cmd.leve * (this.aides.antipatinage ? 1 - lisse(0.12, 0.34, Math.abs(this.roulis)) : 1) * force * borne(1.15 - this.tangageV * 1.3 - Math.max(0, cabre - this.pointEquilibre) * 2, 0, 1);
+      leve = cmd.leve * (this.aides.antipatinage ? 1 - lisse(0.12, 0.34, Math.abs(this.roulis)) : 1) * force * borne(1.15 - this.tangageV * 1.7 - Math.max(0, cabre - this.pointEquilibre) * 2, 0, 1);
     }
     // Roue en l'air, le corps du pilote amortit le basculement ; plus l'aide est forte, plus le geste est lent et facile à doser.
-    if (nAv <= 0 && nAr > 0 && this.tangage - this.penteLong > 0.05) leve -= f.inertieTangage * (0.6 + 3.4 * Math.min(1.3, this.aides.rattrapage)) * this.tangageV;
+    if (nAv <= 0 && nAr > 0 && this.tangage - this.penteLong > 0.05) leve -= f.inertieTangage * (0.8 + 7 * Math.min(1.3, this.aides.rattrapage)) * this.tangageV;
     const tangageA = (leve + nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * hAv + fxAr * hAr) * cr - poids) / f.inertieTangage;
     const yA = (n - appui) / m - G * Math.cos(this.penteLong);
 

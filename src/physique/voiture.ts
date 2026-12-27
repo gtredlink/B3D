@@ -311,7 +311,8 @@ export class Voiture implements Vehicule {
     if (this.aides.equilibre) {
       // Le pilote ne braque pas au-delà de ce que les pneus avant peuvent suivre.
       const mu = f.pneuAvant.mu * this.aides.adherence * Math.min(this.roues[0].sol.mu, this.roues[1].sol.mu);
-      max = Math.min(max, Math.atan((f.empattement * G * mu) / (u * u)) + 0.115);
+      // La marge est la dérive utile du pneu : au-delà, le volant ne fait plus que riper, et la moitié de la course ne servirait à rien à 90 km/h.
+      max = Math.min(max, Math.atan((f.empattement * G * mu) / (u * u)) + melange(0.115, 0.045, lisse(6, 20, u)));
       // En glissade, il laisse le volant revenir vers la trajectoire : c'est le contre-braquage.
       const g = this.u > 3 ? this.glissade : 0;
       cible = cible * max + (Math.abs(g) > 0.05 ? (g - 0.05 * Math.sign(g)) * 0.85 : 0);

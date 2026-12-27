@@ -168,3 +168,17 @@ test("wheeling demandé en plein virage : la moto ne bascule pas de l'autre côt
     assert.ok(!m.chute && mini > 0, `${f.nom} à ${v} m/s : ${(mini * DEG).toFixed(0)}° ${m.raisonChute}`);
   }
 });
+
+test("jamais frustrant : ni un wheeling un peu tordu ni une manœuvre lente ne mettent la moto par terre", () => {
+  const sol = plat();
+  const essai = (f: (typeof MOTOS)[number], v: number, cmd: (t: number, m: Moto) => object) => {
+    const m = new Moto(f); Object.assign(m.aides, NIVEAUX.route.aides); m.placer(0, 0, 0, sol, v); m.tempAv = m.tempAr = 60; let p = 0;
+    for (let i = 0; i < 5000 && !m.chute; i++) { const c = cmd(i / 1000, m) as { leve?: number }; p += Math.min(0.004, Math.max(-0.004, (c.leve ? -1 : 0) - p)); m.pas({ ...COMMANDES_NEUTRES, ...c, poids: p }, sol); }
+    return m;
+  };
+  for (const f of MOTOS.filter((_, i) => i % 6 === 0)) {
+    for (const direction of [0.25, 1]) assert.ok(!essai(f, 12, (t, m) => { const on = m.tangage + m.tangageV * 0.3 < 0.55; return { gaz: on ? 0.95 : 0, leve: on ? 1 : 0, direction: t > 0.6 ? direction : 0 }; }).chute, `${f.nom} : wheeling, direction ${direction}`);
+    assert.ok(!essai(f, 7, (t) => ({ direction: 1, freinAvant: t > 1 && t < 2.5 ? 0.5 : 0, gaz: t > 3 ? 0.5 : 0 })).chute, `${f.nom} : demi-tour freiné`);
+    assert.ok(!essai(f, 0, () => ({ direction: 1, gaz: 1 })).chute, `${f.nom} : départ braqué`);
+  }
+});

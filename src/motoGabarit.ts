@@ -129,7 +129,8 @@ export function gabarit(f: FicheMoto): Gabarit {
     zAv, zAr, rAv: f.rayonAvant, rAr: f.rayonArriere, eps, hPiv, zPiv, L: (hPiv - f.rayonAvant) / Math.cos(eps), xT: lAv / 2 + (genre === "custom" ? 0.06 : 0.05), lAv, lAr,
     hs, zT: zPiv + 0.07, zS: genre === "sm" ? 0.0 : 0.1,
     zQ: zAr + (sport ? (variante === "petite" ? 0.17 : 0.2) : genre === "retro" || genre === "custom" ? 0.24 : st === "mt" ? 0.12 : st === "triple" ? (id === "triple" ? 0.11 : 0.14) : genre === "sm" ? (variante === "hyper" ? 0.13 : 0.1) : variante === "italien" ? 0.15 : st === "125" ? 0.13 : 0.17),
-    hQ: hs + (sport ? (variante === "petite" ? 0.16 : 0.2) : genre === "naked" ? (variante === "italien" ? 0.15 : st === "125" ? 0.15 : st === "triple" && id === "triple" ? 0.14 : 0.17) : genre === "sm" ? (variante === "enduro" ? 0.13 : variante === "hyper" ? 0.14 : 0.08) : 0.05),
+    // Pointe arrière mesurée sur les vrais modèles : 7 à 12 cm au-dessus de la selle, toujours sous le haut du réservoir.
+    hQ: hs + (sport ? (variante === "petite" ? 0.1 : 0.12) : genre === "naked" ? (variante === "italien" ? 0.08 : st === "125" ? 0.085 : variante === "street" ? 0.1 : 0.09) : genre === "sm" ? (variante === "enduro" ? 0.06 : variante === "hyper" ? 0.09 : 0.045) : 0.05),
     yC: 0.36, zC,
     inv, rayons, branches: f.id === "coyote" ? 9 : f.id === "custom" || f.id === "mammouth" ? 5 : st === "mt" || st === "triple" || st === "r1" || variante === "italien" ? 5 : sport ? (variante === "supersport" ? 6 : 5) : genre === "gt" ? 7 : 6, paires: st === "mt" || st === "triple" || st === "r1" || st === "v4" || variante === "italien", crampons: variante === "enduro" || variante === "rallye",
     disques: genre === "retro" && variante !== "cafe" || genre === "custom" && variante !== "tourer" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || petite ? 1 : 2, rDisque: genre === "sm" || sport ? 0.16 : petite || genre === "retro" ? 0.145 : 0.152,

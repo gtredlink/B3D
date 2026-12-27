@@ -364,6 +364,8 @@ test("habitacle & feux : zéro traversée de coque et optiques visibles sur tout
     }
     // Compteurs visibles dans l'ouverture supérieure du volant (pas masqués par la jante ni le moyeu).
     const [ex, ey, ez] = hab.oeil, cad = hab.cadrans[0], vol = hab.posVolant;
+    // Yeux du pilote : ni collés au plafond, ni enfoncés sous la planche de bord.
+    assert.ok(f.visuel.hauteur - ey >= 0.13 && f.visuel.hauteur - ey <= 0.8 && ey > cad.y + 0.1, `${f.id} : yeux à ${ey.toFixed(2)} m pour ${f.visuel.hauteur} m de haut`);
     const tVis = (vol.z - ez) / (cad.z - ez);
     const yRayTop = ey + (cad.y + 0.055 - ey) * tVis, yRayBot = ey + (cad.y - 0.055 - ey) * tVis;
     assert.ok(yRayTop <= vol.y + 0.150, `${f.id} : haut des cadrans masqué par le volant (${((yRayTop - vol.y) * 100).toFixed(1)} cm > 15.0)`);

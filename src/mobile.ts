@@ -110,6 +110,12 @@ export function doserCurseur(x: number): number {
   return a < morte ? 0 : Math.sign(x) * ((a - morte) / (1 - morte)) ** 1.35;
 }
 
+/** Inclinaison (degrés) vers une consigne de direction : à peine un degré neutre, presque proportionnelle, au maximum à `plage` degrés. */
+export function doserInclinaison(ecart: number, plage: number): number {
+  const x = borne((Math.abs(ecart) - 1.2) / Math.max(1, plage - 1.2), 0, 1);
+  return Math.sign(ecart) * x ** 1.15;
+}
+
 export class ControleMobile {
   curseur = false;
   /** Consigne du curseur de direction, ou null quand personne ne le tient. */
@@ -132,7 +138,7 @@ export class ControleMobile {
   private recuCapteur = false;
   private ecoute = false;
   private ecouteRot = false;
-  private sourceAbsolue = false;
+  private tRelative = -1e9;
   private ignorerRotation = false;
   private wakeLock: WakeLockSentinelLike | null = null;
 
@@ -284,7 +290,11 @@ export class ControleMobile {
     s.angle = angle; s.brut = brut; s.vu = t; s.n++;
     const vive = (n: NomSource) => t - this.sources[n].vu < FIGEE && t - this.sources[n].bouge < FIGEE;
     const ordre: NomSource[] = ["orientation", "gravite", "capteur"];
-    const choix = ordre.find(vive) ?? this.sourceActive ?? nom;
+    // Une main immobile n'est pas un capteur en panne : on ne quitte une source encore alimentée que si une autre la contredit franchement.
+    const tenue = this.sourceActive, seule = tenue && t - this.sources[tenue].vu < FIGEE ? tenue : null;
+    const vivante = ordre.find(vive) ?? null;
+    const contredite = seule !== null && vivante !== null && ordre.indexOf(vivante) > ordre.indexOf(seule) && Math.abs(this.sources[vivante].angle - this.sources[seule].angle) > 6;
+    const choix = seule && vivante !== seule && !contredite && (vivante === null || ordre.indexOf(vivante) > ordre.indexOf(seule)) ? seule : vivante ?? tenue ?? nom;
     if (choix !== this.sourceActive) this.sourceActive = choix;
     if (choix !== nom) return;
     this.recuCapteur = true;
@@ -292,17 +302,18 @@ export class ControleMobile {
     this.angleBrut = angle;
   }
 
-  private surOrientation = (e: DeviceOrientationEvent) => {
+  private surOrientation = (e: DeviceOrientationEvent, absolue = false) => {
     if (e.gamma === null || e.beta === null) return;
+    if (!absolue) this.tRelative = performance.now();
     this.mesurer("orientation", angleDepuisOrientation(e.beta, e.gamma, this.orientationAngle()), `β ${e.beta.toFixed(1)}° γ ${e.gamma.toFixed(1)}°`);
   };
 
-  /** Gravité lissée sur 80 ms : l'accéléromètre seul mesure aussi les secousses de la main. */
+  /** Gravité lissée sur 35 ms : l'accéléromètre seul mesure aussi les secousses de la main ; le reste du tri se fait dans `directionAccelero`. */
   private graviteLisse: [number, number, number] | null = null;
   private tGravite = 0;
   private surGravite(nom: NomSource, x: number, y: number, z: number, ios: boolean) {
     if (Math.hypot(x, y, z) < 0.5) return;
-    const t = performance.now(), k = this.graviteLisse ? 1 - Math.exp(-(t - this.tGravite) / 80) : 1, g = this.graviteLisse ?? [x, y, z];
+    const t = performance.now(), k = this.graviteLisse ? 1 - Math.exp(-(t - this.tGravite) / 35) : 1, g = this.graviteLisse ?? [x, y, z];
     this.tGravite = t;
     this.graviteLisse = [g[0] + (x - g[0]) * k, g[1] + (y - g[1]) * k, g[2] + (z - g[2]) * k];
     this.mesurer(nom, angleDepuisAcceleration(...this.graviteLisse, this.orientationAngle(), ios), `x ${x.toFixed(2)} y ${y.toFixed(2)} z ${z.toFixed(2)}`, t);
@@ -364,9 +375,12 @@ export class ControleMobile {
     // Écoute posée même en cas de refus : si les mesures arrivent malgré tout, elles activent le capteur.
     if (!this.ecoute) {
       this.ecoute = true;
-      if (hasOrient) window.addEventListener("deviceorientation", this.surOrientation, true);
+      if (hasOrient) window.addEventListener("deviceorientation", (e) => this.surOrientation(e), true);
       // Certains Android n'alimentent que la variante absolue.
-      if ("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute" as "deviceorientation", (e) => { if (this.sources.orientation.n === 0 || this.sourceAbsolue) { this.sourceAbsolue = true; this.surOrientation(e); } }, true);
+      if ("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute" as "deviceorientation", (e) => {
+        // Elle suit la boussole : plus lente. Elle ne sert que si la variante normale se tait, jamais mélangée à elle.
+        if (performance.now() - this.tRelative > 600) this.surOrientation(e, true);
+      }, true);
       if (hasMotion) window.addEventListener("devicemotion", this.surMotion, true);
     }
     if (!this.ecouteRot) {
@@ -402,19 +416,18 @@ export class ControleMobile {
     this.directionCourante = 0;
   }
 
+  /** Degrés d'écart à la position neutre, dans le sens choisi. */
+  private ecartNeutre() { return (this.angleBrut - this.angleNeutre) * (this.inverser ? -1 : 1); }
+
   directionAccelero(dt: number): number {
     if (!this.utiliseAccelero) {
       this.directionCourante = 0;
       return 0;
     }
-    let delta = this.angleBrut - this.angleNeutre;
-    if (this.inverser) delta = -delta;
-    const morte = 2.5;
-    const plage = Math.max(1, this.sensibilite - morte);
-    const norm = Math.abs(delta) < morte ? 0 : borne((Math.abs(delta) - morte) / plage, 0, 1) * Math.sign(delta);
-    const cible = Math.sign(norm) * Math.abs(norm) ** 1.3;
-    const alpha = 1 - Math.exp(-18 * dt);
-    this.angleFiltre += (cible - this.angleFiltre) * alpha;
+    const cible = doserInclinaison(this.ecartNeutre(), this.sensibilite);
+    // Un tremblement est lissé, un vrai geste passe presque sans retard.
+    const vif = borne(Math.abs(cible - this.angleFiltre) / 0.12, 0, 1);
+    this.angleFiltre += (cible - this.angleFiltre) * (1 - Math.exp(-(16 + 54 * vif) * dt));
     this.directionCourante = this.angleFiltre;
     return this.angleFiltre;
   }
@@ -422,11 +435,7 @@ export class ControleMobile {
   /** Instantané instantané (sans filtre temporel) pour la jauge d'inclinaison du menu. */
   inclinaisonInstant(): number {
     if (this.capteurEtat !== "actif") return 0;
-    let delta = this.angleBrut - this.angleNeutre;
-    if (this.inverser) delta = -delta;
-    const morte = 2.5;
-    const plage = Math.max(1, this.sensibilite - morte);
-    return Math.abs(delta) < morte ? 0 : borne((Math.abs(delta) - morte) / plage, 0, 1) * Math.sign(delta);
+    return doserInclinaison(this.ecartNeutre(), this.sensibilite);
   }
 
   async garderEcranAllume(actif: boolean) {
@@ -628,9 +637,18 @@ export class ControleMobile {
     lierBoutonTenu(conteneur.querySelector('[data-dir="1"]'), this.ptrDroite);
 
     conteneur.querySelectorAll("[data-act]").forEach((btn) => {
+      let traite = false;
       btn.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         const act = (btn as HTMLElement).dataset.act;
+        traite = true;
+        if (act === "calibrer") this.calibrer();
+        else if (act) this.actions.push(act);
+      });
+      // Repli : certains téléphones n'envoient que le clic quand le doigt part du bord de l'écran.
+      btn.addEventListener("click", () => {
+        const act = (btn as HTMLElement).dataset.act;
+        if (traite) { traite = false; return; }
         if (act === "calibrer") this.calibrer();
         else if (act) this.actions.push(act);
       });
@@ -694,6 +712,7 @@ export class ControleMobile {
     const orient = this.orientationEffective;
     this.elZone.classList.toggle("orient-paysage", orient === "paysage");
     this.elZone.classList.toggle("orient-portrait", orient === "portrait");
+    document.body.classList.toggle("plein-portrait", orient === "portrait" && this.pleinEcran);
     this.elZone.classList.toggle("mode-accelero", accel);
     this.elZone.classList.toggle("mode-boutons", !accel);
 

@@ -565,3 +565,9 @@ body.au-pad :focus { outline: 3px solid #f5b83d; outline-offset: 2px; }
 #jauge-wheeling { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 25%); width: min(210px, 36vw); height: 12px; transform: translateX(-50%); border-radius: 7px; border: 2px solid #10151ccc; background: linear-gradient(90deg, #e9eef4 0 calc(var(--a) * 1%), #3fae62 calc(var(--a) * 1%) calc(var(--b) * 1%), #e08a1e calc(var(--b) * 1%) calc(var(--c) * 1%), #c8302a calc(var(--c) * 1%)); pointer-events: none; z-index: 5; }
 #jauge-wheeling[hidden] { display: none; }
 #jauge-wheeling b { position: absolute; top: -6px; left: calc(var(--x) * 1%); width: 5px; height: 20px; margin-left: -3px; border-radius: 3px; background: #10151c; box-shadow: 0 0 0 1.5px #fff; }
+
+/* Plein écran en portrait : le bord haut appartient au téléphone (caméra, barre d'état). Boutons et affichage descendent ensemble. */
+body.plein-portrait { --haut: max(44px, calc(env(safe-area-inset-top, 0px) + 8px)); }
+body.plein-portrait #tactile .tactile-haut { top: var(--haut); }
+body.plein-portrait #tactile #btn-plein-tactile, body.plein-portrait #tactile #btn-pivoter { top: calc(var(--haut) + 164px); }
+body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }

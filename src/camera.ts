@@ -79,7 +79,7 @@ export class Camera {
     } else {
       const casque = this.vue === 2;
       const p = auto
-        ? casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(0, typeof caisse.userData.hauteur === "number" ? Math.max(1.12, caisse.userData.hauteur - 0.12) : 1.12, -0.55)
+        ? casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(...((caisse.userData.capot as [number, number, number] | undefined) ?? [0, 1.12, -0.55]))
         : casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(0, casque ? 1.55 : 1.24, casque ? 0.10 : -0.02);
       caisse.localToWorld(p); c.position.copy(p);
       const garde = auto ? 1 : casque ? 0.45 : 0.85, penche = m.roulis * garde * Math.cos(r.a);

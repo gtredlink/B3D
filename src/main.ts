@@ -649,8 +649,10 @@ $("fermer-carte").onclick = () => basculerGrandeCarte(false);
 
 document.addEventListener("pointerdown", (e) => {
   if (pause || carteOuverte || garageOuvert || livraisonsOuvertes) return;
-  const zm = hud.zoneMinimap;
-  if (e.clientX >= zm.x && e.clientX <= zm.x + zm.w && e.clientY >= zm.y && e.clientY <= zm.y + zm.h) {
+  // En plein écran, les boutons du haut descendent sous la caméra du téléphone, donc sur la mini-carte : ils restent prioritaires.
+  if ((e.target as Element | null)?.closest?.("button, #tactile [role=slider]")) return;
+  const zm = hud.zoneMinimap, y = e.clientY - $("hud").getBoundingClientRect().top;
+  if (e.clientX >= zm.x && e.clientX <= zm.x + zm.w && y >= zm.y && y <= zm.y + zm.h) {
     e.stopPropagation();
     basculerGrandeCarte(true);
   }
@@ -1288,7 +1290,9 @@ function menu() {
 
 function changerStyle(s: Qualite) { style = s; rendu.regler(s); garder(); }
 function pluie(val: boolean) { mettrePluie(val); monde.mettrePluie(val); }
+let menuOuvertA = -1e9;
 function mettrePause(val: boolean) {
+  if (val && !pause) menuOuvertA = performance.now();
   pause = val;
   if (val) {
     sauverPositionCourante();
@@ -1318,7 +1322,9 @@ let aideMontree = false, diagT = 0;
   document.addEventListener("fullscreenchange", () => { $("plein-menu").textContent = entrees.mobile.pleinEcran ? "Quitter le plein écran" : "Plein écran"; });
   entrees.mobile.ecouterSansGeste();
 }
-$("rouler").onclick = () => {
+$("rouler").onclick = (e) => {
+  // Le doigt qui vient d'ouvrir le menu peut se relever sur ce bouton : ce n'est pas une demande de rouler.
+  if (e.timeStamp - menuOuvertA < 350) return;
   const mob = entrees.mobile;
   if ((mob.mode === "accelero" || (mob.mode === "auto" && mob.supportTactile)) && mob.capteurEtat !== "actif") {
     void mob.activerCapteurs().then((res) => {

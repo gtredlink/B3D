@@ -51,8 +51,8 @@ test("ControleMobile : calibration, sensibilité, inversion et orientation", () 
   m.angleBrut = 0;
   assert.equal(m.inclinaisonInstant(), 0);
 
-  // Zone morte (< 2.5°)
-  m.angleBrut = 2.0;
+  // Zone neutre (à peine plus d'un degré)
+  m.angleBrut = 1.0;
   assert.equal(m.inclinaisonInstant(), 0);
 
   // Inclinaison droite à fond
@@ -165,4 +165,19 @@ test("capteurs : une source figée ou muette est remplacée par celle qui bouge 
   for (let i = 0; i < 200; i++) { c.mesurer("gravite", 18, `g${i}`, 1000 + i * 16); c.mesurer("orientation", -12, `o${i}`, 1005 + i * 16); }
   assert.equal(c.sourceActive, "orientation");
   assert.equal(c.angleBrut, -12);
+});
+
+test("inclinaison : précise au centre, rapide sur un vrai geste, et sans changement de capteur quand la main ne bouge plus", async () => {
+  const { doserInclinaison } = await import("../src/mobile.ts");
+  assert.equal(doserInclinaison(1, 30), 0); assert.equal(doserInclinaison(30, 30), 1); assert.equal(doserInclinaison(-45, 30), -1);
+  assert.ok(doserInclinaison(5, 30) > 0.07 && doserInclinaison(15, 30) > 0.4 && doserInclinaison(15, 30) < 0.5);
+  const m = new ControleMobile(); m.mode = "accelero"; m.sensibilite = 30;
+  // Main immobile 5 s : l'orientation répète la même valeur, la gravité tremble autour. On garde l'orientation.
+  for (let i = 0; i < 300; i++) { m.mesurer("orientation", 12, "fixe", 1000 + i * 16); m.mesurer("gravite", 12 + Math.sin(i) * 3, `g${i}`, 1005 + i * 16); }
+  assert.equal(m.sourceActive, "orientation"); assert.equal(m.angleBrut, 12);
+  // Geste franc : 90 % de la consigne en moins de 80 ms à 60 images par seconde.
+  for (let i = 0; i < 60; i++) m.directionAccelero(1 / 60);
+  m.mesurer("orientation", 28, "geste", 9000);
+  let n = 0; while (m.directionAccelero(1 / 60) < doserInclinaison(28, 30) * 0.9 && n < 60) n++;
+  assert.ok(n < 5, `${n} images`);
 });

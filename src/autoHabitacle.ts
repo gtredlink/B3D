@@ -86,7 +86,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   };
 
   const yPl = t.garde + 0.07;
-  const yOeil = Math.min(m.h - (decouvert ? 0.08 : 0.13), carene.haut(c.zHaut) + 0.42), zOeil = c.zHaut + 0.3;
+  // Les yeux sont 23 cm sous le toit (crâne, garniture et garde), et jamais perchés à plus de 36 cm au-dessus de la ceinture de caisse.
+  const yOeil = Math.min(m.h - (barquette ? 0.14 : decouvert ? 0.17 : 0.23), carene.haut(c.zHaut) + 0.36), zOeil = c.zHaut + 0.3;
   const NOIR = 0x121316, GARNI = [0x2a2c31, 0x3a3630, 0x23262d, 0x33302d][h % 4], TAPIS = 0x1a1b1e, CUIR = o.sport ? 0x1d1e22 : [0x4a3b2e, 0x2b2d33, 0x5c5046, 0x26282c][(h >>> 3) % 4], ACCENT = o.sport ? 0xb5121b : 0x8a8f98, ALU = 0xb9bdc4;
 
   // Planche de bord et casquette bornées derrière la baie pour ne jamais traverser le pare-brise des nez courts.

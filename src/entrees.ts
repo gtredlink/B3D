@@ -24,6 +24,7 @@ export class Entrees {
   touches: Record<Action, string[]>;
   commandes: Commandes = { gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: 0, poids: 0 };
   mobile = new ControleMobile();
+  private elan = 0;
   manette = "";
   /** Faux si le navigateur ne reconnaît pas la disposition des boutons. */
   manetteStandard = true;
@@ -125,8 +126,9 @@ export class Entrees {
     const y = zone(p?.axes[3], 0.2);
     const wheeling = this.mobile.actif && this.mobile.wheeling && !voiture;
     c.poids = vers(c.poids, wheeling ? -1 : y !== 0 ? -y : this.tenu("avance") - this.tenu("recule"), 4, 4);
+    this.elan = vers(this.elan, wheeling ? 1 : 0, 2.6, 5); // le bouton est tout ou rien : l'effort, lui, monte en un tiers de seconde
     // Le bouton recule le pilote et ouvre les gaz : la roue monte tant qu'on appuie, redescend quand on relâche. À la manette, le stick dose.
-    c.leve = voiture ? 0 : wheeling ? 1 : Math.max(0, -c.poids);
+    c.leve = voiture ? 0 : this.elan > 0 ? this.elan : Math.max(0, -c.poids);
     if (wheeling && c.freinAvant < 0.05) c.gaz = Math.max(c.gaz, 0.95);
     return c;
   }

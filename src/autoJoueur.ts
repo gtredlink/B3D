@@ -90,6 +90,8 @@ export class ModeleVoiture {
     maille(h.volant, OPAQUE, this.volant, false);
     this.corpsGroupe.add(this.volant);
     c.userData.hauteur = vis.hauteur;
+    // Vue capot : juste devant le pare-brise, 20 cm au-dessus de la tôle, quelle que soit la hauteur de la voiture.
+    c.userData.capot = [0, ca.carene.haut(ca.c.zBaie) + 0.2, ca.c.zBaie - 0.12 + this.zMid];
     c.userData.oeil = [h.oeil[0], h.oeil[1], h.oeil[2] + this.zMid];
 
     if (vis.taxi) {

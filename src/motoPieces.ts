@@ -334,7 +334,8 @@ export function moteur(F: Forge, G: Gabarit): P3[] {
   if (!G.air) {
     const wr = Math.min(0.36, larg + 0.07), hr = 0.2 + 0.05 * Math.min(1, G.cyl / 900), zr = Math.max(G.zAv + G.rAv + 0.06, zC - 0.32 * k), yr = yC + 0.26;
     F.de(matiere(0x101114, 0.75, 0.3)).galet([wr, hr, 0.03], [0, yr, zr], [-0.22, 0, 0], 0.008, 1);
-    F.de(ALU).sym(() => F.galet([0.022, hr + 0.01, 0.04], [wr / 2 + 0.008, yr, zr], [-0.22, 0, 0], 0.008, 1));
+    // Boîtes à eau : cachées par le carénage quand il y en a un, noires et discrètes sinon.
+    if (G.genre !== "sport" && G.genre !== "gt") F.de(matiere(0x1b1c20, 0.6, 0.3)).sym(() => F.galet([0.022, hr + 0.01, 0.04], [wr / 2 + 0.008, yr, zr], [-0.22, 0, 0], 0.008, 1));
     F.de(GOMME).tube([[wr / 2 - 0.03, yr + hr / 2 - 0.02, zr + 0.02], [wr / 2 - 0.05, yr + 0.07, zr + 0.11], [0.06, yr + 0.02, zC - 0.12]], 0.013, { n: 6, sub: 3 });
   }
   return ports;
