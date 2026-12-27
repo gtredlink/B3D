@@ -188,7 +188,14 @@ const ombreVoiture = new OmbreContact("voiture", voiture.fiche.largeur * 1.14, v
 monde.scene.add(modeleMoto.racine, modeleVoiture.racine, ombreMoto.mesh, ombreVoiture.mesh);
 moto.aides = voiture.aides = aides;
 let style: Qualite = ["fluide", "hd", "ultra"].includes(lus.style) ? lus.style : "hd";
-const CIRCULATIONS: Record<string, [string, number]> = { aucune: ["Aucune", 0], legere: ["Légère", 10], normale: ["Normale", 18], dense: ["Dense", 28] };
+const CIRCULATIONS: Record<string, [string, number]> = { aucune: ["Aucune", 0], legere: ["Légère", 10], normale: ["Normale", 18], dense: ["Dense", 28], ultra: ["Ultra dense", 60] };
+/** Tempérament des conducteurs du monde ouvert (TraficReseau.erreurs). */
+const CONDUITES: Record<string, [string, number, string]> = {
+  prudents: ["Prudents", 0, "Ils respectent tout : clignotants, distances, priorités."],
+  realistes: ["Réalistes", 1, "Clignotants parfois oubliés, angles morts, quelques fautes, de rares accidents."],
+  imprudents: ["Imprudents", 3, "Ils collent, roulent vite, doublent en face et forcent les priorités. Attendez-vous à des accidents."],
+};
+let conduite: string = CONDUITES[lus.conduite] ? lus.conduite : "realistes";
 let circulation: string = CIRCULATIONS[lus.circulation] ? lus.circulation : "normale";
 const CONSOS: Record<string, [string, number]> = { infini: ["Infini", 0], realiste: ["Réaliste (×1)", 1], rapide: ["Rapide (×3)", 3], intense: ["Intense (×6)", 6] };
 let consoCle: string = CONSOS[lus.conso] ? lus.conso : "realiste";
@@ -219,7 +226,7 @@ function reglerHeure(m: ModeHeure) {
 const garder = () => {
   try {
     localStorage.setItem(CLE, JSON.stringify({
-      aides, style, circulation, vehicule: v.genre, conso: consoCle, motoId: moto.fiche.id, voitureId: voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, teteMobile: camera.teteMobile, vueVerrouillee: camera.verrouillee, assurance, difficulte,
+      aides, style, circulation, conduite, vehicule: v.genre, conso: consoCle, motoId: moto.fiche.id, voitureId: voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, teteMobile: camera.teteMobile, vueVerrouillee: camera.verrouillee, assurance, difficulte,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
 };
@@ -433,7 +440,7 @@ function activerMonde(
   effets.vider();
   debris.vider();
   const reseau = new TraficReseau(carte.routes, carte.noeuds);
-  reseau.erreurs = 1;
+  reseau.erreurs = CONDUITES[conduite][1];
   traficActif = reseau;
   guide = new Guide(carte.routes);
   decouverte = new Decouverte(carte.routes, lireDecouvertes()[id]);
@@ -1236,6 +1243,8 @@ function menu() {
   $("assurances").replaceChildren(...(Object.keys(ASSURANCES) as Assurance[]).map((k) => bouton(ASSURANCES[k].nom, k === assurance, () => { assurance = k; garder(); })));
   $("assurance-info").textContent = `${ASSURANCES[assurance].dire} Valeur du véhicule : ${dollars(prixVehicule(v === voiture ? voiture.fiche : moto.fiche))}.`;
   $("circulation").replaceChildren(...Object.keys(CIRCULATIONS).map((c) => bouton(CIRCULATIONS[c][0], c === circulation, () => reglerCirculation(c))));
+  $("conduites").replaceChildren(...Object.keys(CONDUITES).map((c) => bouton(CONDUITES[c][0], c === conduite, () => { conduite = c; if (traficActif instanceof TraficReseau) traficActif.erreurs = CONDUITES[c][1]; garder(); })));
+  $("conduite-info").textContent = CONDUITES[conduite][2] + (traficActif instanceof TraficReseau ? "" : " Sans effet sur la piste d'essai.");
   $("heures").replaceChildren(...(Object.keys(MODES_HEURE) as ModeHeure[]).map((m) => bouton(MODES_HEURE[m].nom, m === modeHeure, () => reglerHeure(m))));
   $("bloc-cycle").hidden = modeHeure !== "cycle";
   $("cycle-info").textContent = `Durée d'une journée complète. Il est ${texteHeure(heure)}.`;

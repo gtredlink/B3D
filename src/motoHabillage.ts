@@ -271,7 +271,8 @@ export function phareFourche(F: Forge, V: Forge, G: Gabarit) {
   const fixe = genre === "sport" || genre === "gt" || genre === "trail";
   if (!fixe) tableauDeBord(F, G);
   if (fixe) return;
-  F.dans(droit, () => {
+  // Les verres (V) suivent la même remise d'aplomb que le reste, sinon ils flottent devant le phare.
+  V.dans(droit, () => F.dans(droit, () => {
     const cligno = (y: number, z: number, rond = false) => F.sym(() => clignotant(F, [xT + 0.02, y, z], [xT + 0.085, y + 0.005, z - 0.005], rond));
     if (id === "electrique" || id === "etincelle" || id === "vagabonde") {
       // Optique ronde à anneau LED et saute-vent (electrique) ou casquette courte (petite 11 kW).
@@ -316,8 +317,8 @@ export function phareFourche(F: Forge, V: Forge, G: Gabarit) {
       // MT-07 2018 : phare rond conventionnel dans une cuvette noire, petite casquette peinte au-dessus et clignotants sur tiges.
       const yPh = -0.095, zPh = -0.17, rPh = 0.092;
       phareRond(F, V, [0, yPh, zPh], rPh, NOIRBRILLANT, CHROME, 0.95);
-      // Casquette courte couleur caisse coiffant le haut du phare (comme le petit saute-vent d'origine).
-      F.de(C.corps).voile([[[-0.072, yPh + rPh * 0.72, zPh - 0.055], [0, yPh + rPh * 0.86, zPh - 0.07], [0.072, yPh + rPh * 0.72, zPh - 0.055]], [[-0.1, 0.045, zPh + 0.015], [0, 0.06, zPh - 0.005], [0.1, 0.045, zPh + 0.015]], [[-0.085, 0.082, zPh + 0.085], [0, 0.095, zPh + 0.075], [0.085, 0.082, zPh + 0.085]]], { sub: 3 });
+      // Petite tête de phare pleine, posée sur l'optique et qui remonte jusqu'au compteur : rien ne flotte devant le guidon.
+      F.de(C.corps).coque([[-0.215, -0.012, -0.002, 0.058, 3, 1, 0.85], [-0.19, -0.02, 0.018, 0.08, 3, 1, 0.78], [-0.15, -0.03, 0.046, 0.09, 3, 1, 0.72], [-0.11, -0.02, 0.074, 0.084, 3, 1, 0.72], [-0.085, 0.02, 0.09, 0.07, 3, 1, 0.8]], { n: 20, sub: 4 });
       // Petits flancs de masque noirs encadrant le phare sans l'engloutir.
       F.sym(() => F.de(PLASTIQUE).voile([[[0.078, yPh + 0.045, zPh - 0.02], [0.1, yPh + 0.035, zPh + 0.045], [0.096, yPh + 0.02, zPh + 0.105]], [[0.088, yPh - 0.025, zPh - 0.015], [0.108, yPh - 0.035, zPh + 0.05], [0.104, yPh - 0.04, zPh + 0.11]], [[0.072, yPh - 0.095, zPh - 0.01], [0.094, yPh - 0.11, zPh + 0.05], [0.09, yPh - 0.1, zPh + 0.11]]], { sub: 2 }));
       cligno(-0.035, -0.055);
@@ -413,7 +414,7 @@ export function phareFourche(F: Forge, V: Forge, G: Gabarit) {
       F.de(C.corps).voile([[[-0.085, -0.03, -0.205], [0, -0.02, -0.22], [0.085, -0.03, -0.205]], [[-0.105, 0.03, -0.17], [0, 0.05, -0.185], [0.105, 0.03, -0.17]], [[-0.08, 0.075, -0.1], [0, 0.1, -0.11], [0.08, 0.075, -0.1]]], { sub: 3 });
       cligno(-0.03, -0.06);
     }
-  });
+  }));
 }
 
 export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4): Habit {

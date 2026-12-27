@@ -63,18 +63,54 @@ test("herbe : elle freine et fait tomber une moto de route en virage, un trail �
 });
 
 const joueur = (x: number, z: number) => ({ x, z, cap: 0, u: 0, v: 0, vitesse: 0, lacet: 0, masse: 1400, gabarit: { demiLargeur: 0.1, demiLongueur: 0.1, inertie: 2200 } }) as unknown as Vehicule;
-function circuler(noeud: number, erreurs: number, duree: number) {
+function circuler(noeud: number, erreurs: number, duree: number, nombre = 24) {
   const n = carte.noeuds.find((q) => q.id === noeud)!, t = new TraficReseau(carte.routes, carte.noeuds), j = joueur(n.x + 60, n.z + 60);
-  t.erreurs = erreurs; t.regler(24, j.x, j.z);
-  let chocs = 0;
-  for (let i = 0; i < duree / 0.02; i++) t.pas(0.02, j, () => chocs++);
-  return { chocs, fautes: t.fautes };
+  t.erreurs = erreurs; t.regler(nombre, j.x, j.z);
+  let chocs = 0, route = 0;
+  for (let i = 0; i < duree / 0.02; i++) { t.pas(0.02, j, () => chocs++); if (i > duree * 25) for (const o of t.usagers) route += o.vit * 0.02; }
+  return { chocs, fautes: t.fautes, vitesse: route / nombre / (duree / 2) };
 }
 test("circulation : sans faute de conduite, aucun accident aux carrefours les plus chargés", () => {
   for (const n of [4, 13, 26]) assert.equal(circuler(n, 0, 240).chocs, 0, `nœud ${n}`);
+});
+test("circulation ultra dense (60 usagers) : des ralentissements, mais ni accident ni blocage", () => {
+  for (const n of [4, 26]) { const r = circuler(n, 0, 200, 60); assert.equal(r.chocs, 0, `nœud ${n}`); assert.ok(r.vitesse > 3, `nœud ${n} : ${(r.vitesse * 3.6).toFixed(0)} km/h de moyenne`); }
 });
 test("circulation : les conducteurs se trompent parfois, mais la plupart des fautes restent sans suite", () => {
   const r = circuler(26, 1, 400);
   assert.ok(r.fautes >= 3 && r.fautes <= 14, `${r.fautes} fautes en 400 s`);
   assert.ok(r.chocs <= r.fautes, `${r.chocs} chocs pour ${r.fautes} fautes`);
+});
+
+/** Double un usager lancé, par la droite ou par la gauche, et relève ce qu'il fait. */
+function doubler(tirage: number, erreurs: number, cote: 1 | -1, voies: 1 | 2) {
+  const t = new TraficReseau(carte.routes, carte.noeuds), prive = t as unknown as { alea(): number; etats: { route: number; s: number; voie: 0 | 1; sortie: unknown; passage: unknown; geste?: { nom: string } | null }[]; surRoute(r: number, sens: number, s: number, d: number): { x: number; z: number; cap: number }; routes: { L: number; r: (typeof carte.routes)[number] }[]; decalage(r: number, v: number): number };
+  const ri = prive.routes.findIndex(({ r, L }) => (r.voies >= 4) === (voies === 2) && !r.sensUnique && L > 900 && r.points.slice(20, 80).every((p) => Math.abs(p.courbure) < 0.006));
+  assert.ok(ri >= 0);
+  const j = joueur(0, 0) as unknown as { x: number; z: number; cap: number; u: number; vitesse: number }, d0 = prive.decalage(ri, voies - 1);
+  const p0 = prive.surRoute(ri, 1, 170, d0); j.x = p0.x; j.z = p0.z;
+  t.regler(1, j.x, j.z); for (let k = 0; k < tirage; k++) prive.alea();
+  const o = t.usagers[0], st = prive.etats[0];
+  Object.assign(o, { type: 0, sens: 1, d: d0, vit: 17, libre: 0 }); Object.assign(st, { route: ri, s: 200, voie: voies - 1, passage: null, sommeil: 0, geste: null });
+  let sJ = 189, ecart = 0, freine = false, klaxon = false; const gestes = new Set<string>();
+  for (let i = 0; i < 400; i++) {
+    const vJ = o.vit + 6; sJ += vJ * 0.02; const p = prive.surRoute(ri, 1, sJ, d0 + cote * (voies === 2 ? prive.decalage(ri, 0) - d0 : 2.6));
+    j.x = p.x; j.z = p.z; j.cap = p.cap; j.u = j.vitesse = vJ; t.erreurs = erreurs; t.pas(0.02, j as unknown as Vehicule);
+    if (st.geste) gestes.add(st.geste.nom); ecart = Math.max(ecart, (o.d - d0) * cote); freine ||= o.freine; klaxon ||= o.klaxon > 0;
+  }
+  return { gestes, ecart, klaxon };
+}
+test("circulation : imprudents, ils provoquent plus de fautes ; prudents, aucune", () => {
+  assert.equal(circuler(4, 0, 200).fautes, 0);
+  const r = circuler(4, 1, 300).fautes, f = circuler(4, 3, 300).fautes;
+  assert.ok(f > r * 1.8, `imprudents ${f}, réalistes ${r}`);
+});
+test("circulation : doublé à droite, un conducteur peut ne rien voir et se rabattre, sursauter ou rester droit", () => {
+  const essais = Array.from({ length: 60 }, (_, k) => doubler(k * 7, 1, 1, 2)), part = (f: (e: ReturnType<typeof doubler>) => boolean) => essais.filter(f).length / essais.length;
+  const rabat = part((e) => e.gestes.has("rabat")), ravise = part((e) => e.gestes.has("rabat") && e.gestes.has("sursaut")), calme = part((e) => !e.gestes.size);
+  assert.ok(rabat > 0.25 && rabat < 0.75, `rabattus ${rabat}`); assert.ok(ravise > 0.05 && ravise < rabat, `ravisés ${ravise}`); assert.ok(calme > 0.08, `impassibles ${calme}`);
+  assert.ok(essais.some((e) => e.ecart > 1), "aucun ne se décale vraiment"); assert.ok(essais.some((e) => e.klaxon), "aucun ne klaxonne");
+  const route = Array.from({ length: 40 }, (_, k) => doubler(k * 7, 1, -1, 1));
+  assert.ok(route.some((e) => e.gestes.has("serre")) && route.some((e) => !e.gestes.size), "à gauche : ni serré, ni impassible");
+  assert.ok(Array.from({ length: 10 }, (_, k) => doubler(k * 7, 0, 1, 2)).every((e) => !e.gestes.size), "conducteurs parfaits : aucune réaction");
 });

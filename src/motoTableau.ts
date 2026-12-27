@@ -45,7 +45,7 @@ const PARTICULIERS: Record<string, Reglage> = {
   // Roadsters et petites cylindrées.
   mono125: { ...POSITIF, type: "lcd", fond: "#9fb4bd" },
   grillon: { ...NEGATIF, type: "lcd", h: 0.06, encre: "#bfe3ff", vif: "#bfe3ff" },
-  mesange_mt: { ...NEGATIF, type: "lcd", l: 0.132 },
+  mesange_mt: { ...NEGATIF, type: "lcd", l: 0.132, y: 0.092, z: -0.098 },
   roadster: { ...POSITIF, type: "aiguille" },
   triple: { type: "barre", l: 0.124, h: 0.076, vif: "#4aa8ff" },
   guepard: { type: "arc", vif: "#f2f2f2", bouchons: 0xc62828 },

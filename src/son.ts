@@ -330,7 +330,8 @@ export class Son {
     // Ouverture dynamique du filtre passe-bas selon régime et charge
     const fracRpm = borne(m.tours / Math.max(1, m.fiche.rupteur), 0, 1.1);
     const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm));
-    v(this.filtreLP.frequency, borne(cutoff, 280, 6500), 0.04);
+    // Le timbre s'ouvre vite aux gaz et se referme doucement : pas de coupure brutale au lever de pied.
+    v(this.filtreLP.frequency, borne(cutoff, 280, 6500), charge < 0.1 ? 0.15 : 0.06);
     v(this.moteurGain.gain, m.panneSeche ? 0 : 0.72, 0.05);
 
     // Sifflement de turbine turbo + compresseur mécanique proportionnel au régime
