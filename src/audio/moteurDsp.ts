@@ -360,6 +360,15 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
           souffle: 0.07, bodyHz: 84, bodyDb: 8.2, barkHz: 390, barkDb: 4.0,
           cutoffBase: 360, cutoffMax: 1580, pop: 0.86, gain: 0.90,
         };
+      case "bonneville":
+        // Twin 900 longue course calé à 270° : « poum-poum… poum-poum » rond et feutré par deux longs silencieux
+        return { ...p, poids: [1.08, 0.88], freqDebut: 126, freqPot: 60, decay: 19, detache: 1.7, chute: 40, h2: 0.33, h3: 0.1, pulseGain: 1.12, ordresGain: [0.4, 0.44, 0.18, 0.1], harmoniqueGain: 0.1, souffle: 0.055, grain: 0.55, admission: 0.1, bodyHz: 80, bodyDb: 7.6, barkHz: 330, barkDb: 2.6, cutoffBase: 760, cutoffMax: 2000, pop: 0.35, gain: 0.88 };
+      case "fleetway":
+        // 1200, même calage : coups plus lourds, grondement plein et guttural à l'accélération, quelques pétarades
+        return { ...p, poids: [1.12, 0.86], freqDebut: 118, freqPot: 53, decay: 17, detache: 1.6, chute: 38, h2: 0.36, h3: 0.13, pulseGain: 1.32, ordresGain: [0.44, 0.46, 0.22, 0.13], harmoniqueGain: 0.12, souffle: 0.055, grain: 0.68, admission: 0.13, bodyHz: 73, bodyDb: 8.2, barkHz: 320, barkDb: 4, cutoffBase: 880, cutoffMax: 2500, pop: 0.7, gain: 0.88 };
+      case "brightway":
+        // Le même en mégaphones relevés : plus ouvert, plus sec, admission présente et rétrogradages qui claquent
+        return { ...p, poids: [1.14, 0.88], freqDebut: 124, freqPot: 57, decay: 19, detache: 1.7, chute: 40, h2: 0.36, h3: 0.16, pulseGain: 1.34, ordresGain: [0.4, 0.46, 0.26, 0.17], harmoniqueGain: 0.14, souffle: 0.06, grain: 0.74, admission: 0.17, bodyHz: 78, bodyDb: 7.6, barkHz: 385, barkDb: 5, cutoffBase: 960, cutoffMax: 2900, pop: 0.95, gain: 0.87 };
       case "custom":
         // V-twin 45° à maneton unique : deux explosions serrées (315°), un vide (405°). Le « po-ta-to » du gros cruiser américain.
         return { ...p, ...V45, poids: [1.18, 0.80] };

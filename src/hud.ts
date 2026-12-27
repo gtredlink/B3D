@@ -31,6 +31,10 @@ export interface ContexteHud {
   orientationMobile?: "paysage" | "portrait";
   acceleroActif?: boolean;
   inclinaison?: number;
+  /** Suite de la pastille d'argent : kilométrage, bonus de vitesse. */
+  compteur?: string;
+  /** Défi d'éco-conduite en cours : « Éco 5,2 / 5,8 ». */
+  eco?: string;
   credits?: number;
   degats?: EtatDegats;
   livraisons?: readonly MissionLivraison[];
@@ -359,7 +363,7 @@ export class Hud {
 
     // --- Crédits en haut à droite (à gauche du bouton menu)
     if (ctx.credits !== undefined) {
-      const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`);
+      const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} €`) + (ctx.compteur ?? "");
       c.save();
       c.font = `700 ${14 * dpr}px ${POLICE}`;
       const tw = c.measureText(txtC).width;
@@ -381,7 +385,7 @@ export class Hud {
       // Suivi compact des livraisons actives & emport sous les crédits
       if (ctx.capacite) {
         let ly = by + bh + 8 * dpr;
-        const capTxt = `Colis ${ctx.slotsUtilises ?? 0}/${ctx.capacite.emplacements} · ${Math.round(ctx.poidsActuel ?? 0)}/${ctx.capacite.poidsMaxKg} kg (${ctx.capacite.tailleMax})`;
+        const capTxt = `${ctx.eco ? `${ctx.eco} · ` : ""}Colis ${ctx.slotsUtilises ?? 0}/${ctx.capacite.emplacements} · ${Math.round(ctx.poidsActuel ?? 0)}/${ctx.capacite.poidsMaxKg} kg (${ctx.capacite.tailleMax})`;
         c.save();
         c.font = `600 ${11.5 * dpr}px ${POLICE}`;
         const cw = c.measureText(capTxt).width + 20 * dpr;
@@ -405,7 +409,7 @@ export class Hud {
             const dist = Math.hypot(cible.x - m.x, cible.z - m.z);
             const distS = dist >= 1000 ? `${(dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(dist)} m`;
             const line = `${etapeMission(liv)} ${cible.nom} — ${distS}${suiviMission(liv)}`;
-            const lw = Math.min(310 * dpr, c.measureText(line).width + 22 * dpr);
+            const lw = Math.min(460 * dpr, c.measureText(line).width + 22 * dpr);
             const lx = W - lw - 14 * dpr;
             rectArrondi(c, lx, ly, lw, 24 * dpr, 8 * dpr);
             c.fillStyle = "rgba(18, 22, 32, 0.84)";
@@ -490,7 +494,7 @@ export class Hud {
     // 2. Crédits + emport + livraisons en haut à droite
     let ry = 10 * dpr;
     if (ctx.credits !== undefined) {
-      const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`);
+      const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} €`) + (ctx.compteur ?? "");
       c.save();
       c.font = `700 ${12 * dpr}px ${POLICE}`;
       const bw = c.measureText(txtC).width + 18 * dpr;
@@ -650,7 +654,7 @@ export class Hud {
     // Crédits sous le compteur
     let ry = cy + ch + 6 * dpr;
     if (ctx.credits !== undefined) {
-      const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`);
+      const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} €`) + (ctx.compteur ?? "");
       c.save();
       c.font = `700 ${11 * dpr}px ${POLICE}`;
       const bw = c.measureText(txtC).width + 16 * dpr;

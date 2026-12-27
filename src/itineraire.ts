@@ -111,7 +111,7 @@ export function avancerItineraire(it: Itineraire, x: number, z: number): number 
 }
 
 export const PAS_DECOUVERTE = 100;   // m de route par case
-export const PRIME_DECOUVERTE = 400; // $ tous les 10 %
+export const PRIME_DECOUVERTE = 400; // € tous les 10 %
 
 /** Part du réseau déjà parcourue, par cases de 100 m. */
 export class Decouverte {

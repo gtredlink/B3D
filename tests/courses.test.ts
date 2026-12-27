@@ -84,8 +84,8 @@ test("facture : proportionnelle à la valeur du véhicule et à la gravité, ave
 test("valeur : du simple au centuple, dans des ordres de grandeur réalistes", () => {
   const prix = (id: string) => prixVehicule([...MOTOS, ...VOITURES].find((f) => f.id === id)!);
   for (const [id, min, max] of [["mesange_mt", 6500, 9500], ["mono125", 3500, 6000], ["citadine", 14000, 24000], ["gti", 35000, 60000], ["taxi_diesel", 20000, 60000], ["taxi_elec", 30000, 65000]] as const)
-    assert.ok(prix(id) >= min && prix(id) <= max, `${id} : ${prix(id)} $`);
-  for (const f of [...MOTOS, ...VOITURES]) assert.ok(prixVehicule(f) > 3000 && prixVehicule(f) < 3_500_000, `${f.nom} : ${prixVehicule(f)} $`);
+    assert.ok(prix(id) >= min && prix(id) <= max, `${id} : ${prix(id)} €`);
+  for (const f of [...MOTOS, ...VOITURES]) assert.ok(prixVehicule(f) > 3000 && prixVehicule(f) < 3_500_000, `${f.nom} : ${prixVehicule(f)} €`);
 });
 
 /** Le joueur croise une voiture à `ecart` mètres. */

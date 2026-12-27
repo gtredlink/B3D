@@ -89,6 +89,8 @@ const PARTICULIERS: Record<string, Reglage> = {
   alouette350: { type: "rond1", cerclage: "chrome", l: 0.112, h: 0.112 },
   hirondelle: { ...IVOIRE, type: "rond1", cerclage: "chrome" },
   bonneville: { type: "rond2", cerclage: "chrome", cadran: "#1a2026" },
+  fleetway: { type: "rond2", cerclage: "alu", cadran: "#16181c" },
+  brightway: { type: "rond2", cerclage: "chrome", cadran: "#1c1d20" },
   merle: { ...IVOIRE, type: "rond2", cerclage: "noir", cadran: "#d9dad6" },
   trail: { type: "rond1", cerclage: "alu" },
   custom: { type: "rond1", cerclage: "chrome", aiguille: "#ff7a2e" },

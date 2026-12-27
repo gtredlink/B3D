@@ -45,3 +45,17 @@ test("aucun conducteur ne franchit un feu rouge et la ville n'est pas bloquée",
   if (process.env.VOIR) console.log({ n: t.usagers.length, passages, grilles, arrets });
   assert.ok(passages > 40, `${passages} passages seulement en 4 min`); assert.equal(grilles, 0); assert.ok(arrets > 20, "personne n'attend au rouge");
 });
+
+test("carrefours : le revêtement relie chaque bras au centre, et l'herbe des abords n'accroche pas comme le bitume", async () => {
+  const { brasA, estRevetu, trianglesCarrefour } = await import("../src/carte/carrefours.ts"), { genererMonde, MONDES_PRETS } = await import("../src/carte/mondeProcedural.ts");
+  const p = MONDES_PRETS[0], d = genererMonde(p.graine, p.id, p.nom, { etendue: true }); let nb = 0;
+  for (const nd of d.noeuds) {
+    const l = d.routes.filter((r) => r.noeudDepart === nd.id || r.noeudArrivee === nd.id); if (l.length < 3 || !nd.rayon) continue;
+    const t = trianglesCarrefour(nd, l); nb++;
+    for (const tri of t) for (const [x, z] of tri) assert.ok(Math.hypot(x - nd.x, z - nd.z) < nd.rayon + 8, `nœud ${nd.id} : revêtement hors du plateau`);
+    if (!nd.giratoire) for (const r of l) for (const s of [2, nd.rayon * 0.5, nd.rayon - 0.5]) { const b = brasA(nd, r, s); assert.ok(estRevetu(nd, t, b.x, b.z), `nœud ${nd.id}, ${r.id} : trou à ${s} m`); }
+    let nus = 0; for (let k = 0; k < 72; k++) { const a = (k / 72) * Math.PI * 2; if (!estRevetu(nd, t, nd.x + Math.cos(a) * nd.rayon, nd.z + Math.sin(a) * nd.rayon)) nus++; }
+    assert.ok(nus > 8, `nœud ${nd.id} : place entièrement revêtue`);
+  }
+  assert.ok(nb > 30, `${nb} carrefours`);
+});

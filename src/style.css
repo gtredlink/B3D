@@ -626,3 +626,10 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #tactile.bureau .tactile-gauche, #tactile.bureau .tactile-droite, #tactile.bureau #btn-pivoter { display: none; }
 #tactile.bureau .tactile-haut button { cursor: pointer; }
 #tactile.bureau .tactile-haut button:hover { background: rgba(48, 60, 88, 0.92); }
+
+/* Entretien au garage et défi d'éco-conduite */
+.garage-entretien { display: grid; gap: .4rem; }
+.entretien-ligne { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 .6rem; padding: .45rem .6rem .6rem; border-radius: .5rem; background: #e6eef6; overflow: hidden; }
+.entretien-ligne span { grid-row: 2; font-size: .8rem; opacity: .75; } .entretien-ligne button { grid-row: 1 / 3; grid-column: 2; min-width: 5.5rem; }
+.entretien-ligne i { position: absolute; left: 0; bottom: 0; height: 3px; background: #51c878; } .entretien-ligne.bientot i { background: #f2b53c; } .entretien-ligne.retard i { background: #e5484d; } .entretien-ligne.retard span { color: #b4232a; font-weight: 600; opacity: 1; }
+.badge-eco { padding: .1rem .45rem; border-radius: .4rem; font-size: .78rem; background: #d3efdc; color: #14613a; font-weight: 600; }

@@ -7,6 +7,7 @@ import { BoiteAuto } from "./boite.ts";
 import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
 import type { FicheVoiture } from "../voitures.ts";
 import type { EtatDegats } from "../degats.ts";
+import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
 import { effetGlissade, effetTemperature, forcePneu, type Effort } from "./pneu.ts";
@@ -52,6 +53,8 @@ export class Voiture implements Vehicule {
   burn = false;
   pressionTurbo = 0;
   degats: EtatDegats | null = null;
+  /** Effets d'un entretien en retard : 1 partout quand le véhicule est suivi. */
+  entretien: Entretien = ENTRETIEN_NEUF;
   roues: Roue[];
   private modTc = 1; private coupure = 0; private attente = 0; private arret = 0;
   private boite = new BoiteAuto(); private dtBoite = 0;
@@ -228,7 +231,7 @@ export class Voiture implements Vehicule {
     }
     for (const r of this.roues) {
       const stat = (m * G * (r.avant ? b : a)) / f.empattement / 2, k = r.avant ? f.raideurAvant : f.raideurArriere;
-      const autre = r.avant ? (r === g1 ? d1 : g1) : r === g2 ? d2 : g2, amort = r.avant ? f.amortAvant : f.amortArriere;
+      const autre = r.avant ? (r === g1 ? d1 : g1) : r === g2 ? d2 : g2, amort = (r.avant ? f.amortAvant : f.amortArriere) * this.entretien.amorti;
       const barre = (r.avant ? f.barreAvant : f.barreArriere) * (r.comp - autre.comp);
       r.stat = stat;
       const butee = Math.max(0, r.comp - 0.09) * 160000;
@@ -253,7 +256,7 @@ export class Voiture implements Vehicule {
       // Roue voilée : moins d'adhérence. Roue arrachée : le moyeu racle le sol.
       const usure = this.degats?.roues[this.roues.indexOf(r)] ?? 0, etatRoue = usure >= 0.98 ? 0.38 : 1 - 0.22 * usure;
       r.effort = forcePneu(p, r.charge, r.glis + lent * g, r.derive + lent * lat, carrossage,
-        muSol * etatRoue * this.aides.adherence * effetTemperature(temp) * effetGlissade(Math.hypot(g, lat)));
+        muSol * etatRoue * this.aides.adherence * this.entretien.adherence * effetTemperature(temp) * effetGlissade(Math.hypot(g, lat)));
       const enLigne = r.effort.fx * this.u > 0 ? p.motricite ?? p.long : p.long; if (enLigne) r.effort.fx *= enLigne;
       const { fx, fy } = r.effort, X = fx * cd - fy * sd, Y = fx * sd + fy * cd;
       // Contre une bordure, l'appui du sol n'est plus vertical : il repousse la roue.
@@ -335,7 +338,7 @@ export class Voiture implements Vehicule {
     let max = f.braquage, cible = borne(cmd.direction, -1, 1);
     if (this.aides.equilibre) {
       // Le pilote ne braque pas au-delà de ce que les pneus avant peuvent suivre.
-      const mu = f.pneuAvant.mu * this.aides.adherence * Math.min(this.roues[0].sol.mu, this.roues[1].sol.mu);
+      const mu = f.pneuAvant.mu * this.aides.adherence * this.entretien.adherence * Math.min(this.roues[0].sol.mu, this.roues[1].sol.mu);
       // La marge est la dérive utile du pneu : au-delà, le volant ne fait plus que riper, et la moitié de la course ne servirait à rien à 90 km/h.
       max = Math.min(max, Math.atan((f.empattement * G * mu) / (u * u)) + melange(0.115, 0.045, lisse(6, 20, u)));
       // En glissade, il laisse le volant revenir vers la trajectoire : c'est le contre-braquage.
@@ -352,7 +355,7 @@ export class Voiture implements Vehicule {
     for (const r of this.roues) r.frein = 0;
     this.stabActive = 0;
     if (!this.aides.stabilite || this.u < 6 || this.chute || cmd.freinMain > 0.3 || this.derapage > 0 || (this.jouable && cmd.gaz > 0.65)) return;
-    const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.roues[2].sol.mu;
+    const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.entretien.adherence * this.roues[2].sol.mu;
     const max = (mu * G * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + 0.0035 * this.u * this.u), -max, max);
     const ecart = this.lacet - voulu, survire = Math.abs(ecart) > 0.06 && ecart * this.lacet > 0;
     const glisse = Math.max(0, Math.abs(this.glissade) - 0.09);
@@ -412,7 +415,7 @@ export class Voiture implements Vehicule {
     const pertes = f.electrique
       ? (gaz < 0.05 && this.u > 2 && !vide ? 28 * coefFm : 0)
       : (14 + 0.0055 * t) * coefFm;
-    const facDegats = this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1;
+    const facDegats = this.entretien.puissance * (this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1);
     // Un filet de gaz au ralenti s'ajoute à ce qui tient déjà le moteur : même une 125 démarre sur un appui léger.
     if (!f.electrique && gaz > 0.01 && t < 2.4 * f.ralenti && !this.panneSeche) {
       const tenue = pertes / (pertes + Math.max(1, table(f.couple, t)));
@@ -462,7 +465,7 @@ export class Voiture implements Vehicule {
     const tracAr = trans === "propulsion" ? coupleTotal / 2 : trans === "integrale" ? (coupleTotal * (1 - partAv)) / 2 : 0;
     this.absActif = 0;
     for (const r of this.roues) {
-      let frein = cmd.freinAvant * (r.avant ? f.freinAvant : this.burn ? 0 : f.freinArriere) + r.frein;
+      let frein = this.entretien.frein * cmd.freinAvant * (r.avant ? f.freinAvant : this.burn ? 0 : f.freinArriere) + r.frein;
       if (this.aides.abs && this.u > 1.5) {
         const cible = borne(1 - Math.max(0, -r.glis - 0.09) * 12 - Math.max(0, r.effort.usage - 0.95) * 1.5, 0, 1);
         r.mod += borne(cible - r.mod, -30 * dt, 8 * dt); this.absActif = Math.max(this.absActif, frein > 50 ? 1 - r.mod : 0); frein *= r.mod;

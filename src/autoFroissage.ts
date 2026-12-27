@@ -336,7 +336,8 @@ export class Froisseur {
     const A = dx * dx + dz * dz, B = px * dx + pz * dz, C = px * px + pz * pz - 1, delta = B * B - A * C;
     let libre = delta > 0 ? (-B - Math.sqrt(delta)) / A : Math.hypot(L, l) * 0.35;
     libre = Math.max(0.1, libre) * 0.82;
-    return c.prof <= libre ? c.prof : libre + (c.prof - libre) * 0.3;
+    // De côté, longerons, pieds milieu et barres de porte tiennent bien mieux que les zones programmées pour se plisser devant et derrière.
+    return (c.prof <= libre ? c.prof : libre + (c.prof - libre) * 0.3) * (1 - 0.4 * c.nx * c.nx);
   }
 
   private appliquer() {
@@ -346,7 +347,7 @@ export class Froisseur {
     const prep = this.chocs.map((c) => {
       const D = this.utile(c), Lc = Math.max(2.4 * D, 0.9);
       // Grands plis doux (longueur d'onde augmentée) pour éviter l'aspect froissé en éclats.
-      return { c, D, Lc, R: c.total ? Math.max(c.rayon, (this.x1 - this.x0) * 0.9) : c.rayon, lambda: 0.34 + 0.12 * D, sMil: (cxm - c.x) * c.nx + (czm - c.z) * c.nz, max: c.total ? 1.35 : 0.8 };
+      return { c, D, Lc, R: c.total ? Math.max(c.rayon, (this.x1 - this.x0) * 0.9) : c.rayon, lambda: 0.34 + 0.12 * D, sMil: (cxm - c.x) * c.nx + (czm - c.z) * c.nz, flanc: c.nx * c.nx, max: (c.total ? 1.35 : 0.8) * (1 - 0.45 * c.nx * c.nx) };
     });
     for (const p of this.pieces) {
       const { s, dep, usure, suie, crete, bouge, b } = p, geo = p.mesh.geometry, nb = s.nb;
@@ -355,13 +356,14 @@ export class Froisseur {
       let bougeQuelque = false;
       for (let g = 0; g < nb; g++) {
         const ox = s.repos[g * 3], oy = s.repos[g * 3 + 1], oz = s.repos[g * 3 + 2] + p.dz;
-        let dx = 0, dy = 0, dz = 0, borneMax = 0.8;
+        let dx = 0, dy = 0, dz = 0, borneMax = 0.4;
         for (let ci = 0; ci < prep.length; ci++) {
           const pr = prep[ci], c = pr.c;
           const rx = ox - c.x, rz = oz - c.z;
           const sl = rx * c.nx + rz * c.nz;
           if (sl < -0.3 || (sl > pr.Lc * 1.3 && !(c.total && oy > yCeinture))) continue;
-          const slp = sl > 0 ? sl : 0;
+          // La garniture de porte suit la tôle qui la porte : elle ne doit pas la traverser.
+          const slp = Math.max(0, sl - (p.genre === "feu" ? 0.17 * pr.flanc : 0));
           const u = -rx * c.nz + rz * c.nx;
           if (!c.total && Math.abs(u) > pr.R * 2.15) continue;
           const wl = c.total ? 0.45 + 0.55 * Math.exp(-((u / pr.R) ** 2)) : Math.exp(-((u / pr.R) ** 2));
@@ -369,7 +371,9 @@ export class Froisseur {
           const D = pr.D, Lc = pr.Lc, lambda = pr.lambda, sMil = pr.sMil;
           const b1 = b[g * 5], b2 = b[g * 5 + 1], b3 = b[g * 5 + 2];
           borneMax = Math.max(borneMax, pr.max);
-          const q = Math.max(0, 1 - slp / Lc), recul = D * wl * q * q;
+          // Le flanc se creuse à hauteur de porte ; bas de caisse et pavillon le retiennent.
+          const hy = oy / h, tenue = 1 - pr.flanc * (hy < 0.45 ? 0.55 * (1 - hy / 0.45) : 0.6 * Math.min(1, (hy - 0.45) / 0.5));
+          const q = Math.max(0, 1 - slp / Lc), recul = D * wl * q * q * tenue;
           const zone = Math.max(0, 1 - slp / (Lc * 1.25)) * wl;
           const av = recul * (1 + 0.16 * b1 * q);
           dx += c.nx * av; dz += c.nz * av;
@@ -377,7 +381,7 @@ export class Froisseur {
           const serre = (2 * D * wl * q) / Lc;
           const et = -(ox - cxm) * c.nz + (oz - czm) * c.nx, ey = oy - yAxe, en = 1 / Math.sqrt(et * et + ey * ey + 0.06);
           const phase = (slp / lambda) * 6.283 + 1.8 * b2 + 0.55 * b3;
-          let pli = (lambda / 3.4) * Math.sqrt(Math.min(1, serre)) * (Math.sin(phase) + 0.2 * Math.sin(phase * 1.5 + b1));
+          let pli = (lambda / 3.4) * Math.sqrt(Math.min(1, serre)) * (Math.sin(phase) + 0.2 * Math.sin(phase * 1.5 + b1)) * (1 - 0.72 * pr.flanc);
           if (estVerre) pli *= 0.22;
           const lat = pli * et * en + 0.14 * D * zone * b2 * (estVerre ? 0.3 : 1);
           dx += -c.nz * lat; dz += c.nx * lat;

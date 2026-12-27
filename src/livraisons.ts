@@ -108,7 +108,15 @@ export interface MissionLivraison {
   tempsEcoule: number;
   /** Nombre de personnes à bord : 0 pour un colis. */
   passagers: number;
+  /** Défi facultatif : arriver sous `cible` L/100 (équivalent essence). Raté, il ne coûte rien. */
+  eco?: DefiEco;
 }
+export interface DefiEco { cible: number; litres: number; metres: number }
+export const BONUS_ECO = 0.35;
+/** Consommation moyenne depuis la prise en charge, L/100 ; null tant que le trajet est trop court pour compter. */
+export const consoEco = (e: DefiEco) => (e.metres > 150 ? (e.litres / e.metres) * 1e5 : null);
+/** Cible de consommation : elle dépend du chargement, pas du véhicule choisi. Un véhicule sobre et une conduite coulée font la différence. */
+const cibleEco = (taille: TailleColis, passagers: number, poidsKg: number) => Math.round(({ S: 6.4, M: 7, L: 7.8, XL: 9.6 }[taille] + (passagers ? 0.6 + passagers * 0.15 : poidsKg * 0.002)) * 10) / 10;
 
 export const estTaxi = (m: Pick<MissionLivraison, "passagers">) => m.passagers > 0;
 
@@ -146,7 +154,7 @@ export function peutEmbarquer(
 
 export type EvenementLivraison =
   | { type: "prise"; mission: MissionLivraison }
-  | { type: "livree"; mission: MissionLivraison; gain: number; bonusRapide: number; bonusIntact: number; penaliteCasse: number };
+  | { type: "livree"; mission: MissionLivraison; gain: number; bonusRapide: number; bonusIntact: number; bonusEco: number; penaliteCasse: number };
 
 const CATALOGUE_COLIS: Record<TailleColis, { titres: string[]; poids: [number, number]; mult: number }> = {
   S: {
@@ -252,6 +260,7 @@ export class GestionnaireLivraisons {
       integrite: 100,
       tempsEcoule: 0,
       passagers: 0,
+      eco: this.alea() < 0.5 ? { cible: cibleEco(taille, 0, poidsKg), litres: 0, metres: 0 } : undefined,
     };
   }
 
@@ -271,6 +280,7 @@ export class GestionnaireLivraisons {
       tempsCible: Math.round((m.distanceM * 1.4) / 21 + 25),
       fragile: false,
       passagers,
+      eco: m.eco && { ...m.eco, cible: cibleEco("S", passagers, 0) },
     };
   }
 
@@ -367,6 +377,7 @@ export class GestionnaireLivraisons {
       this.actives.push({
         id: `reprise-${this.seq++}`, titre: s.titre, taille: s.taille, statut: s.statut, fragile: s.fragile === true, depart, arrivee,
         emplacements, poidsKg, distanceM, recompenseBase, tempsCible, integrite: Math.min(100, integrite), tempsEcoule, passagers,
+        eco: s.eco && nombre(s.eco.cible) && nombre(s.eco.litres) && nombre(s.eco.metres) ? { cible: s.eco.cible, litres: s.eco.litres, metres: s.eco.metres } : undefined,
       });
     }
   }
@@ -406,6 +417,11 @@ export class GestionnaireLivraisons {
     return msgs;
   }
 
+  /** Carburant brûlé (équivalent litres d'essence) sur `metres` : compte pour les défis des missions à bord. */
+  consommer(litres: number, metres: number) {
+    for (const m of this.actives) if (m.eco && m.statut === "en_cours") { m.eco.litres += litres; m.eco.metres += metres; }
+  }
+
   mettreAJour(x: number, z: number, vitesse: number, dt: number): EvenementLivraison[] {
     const evs: EvenementLivraison[] = [];
     const aRetirer: number[] = [];
@@ -432,10 +448,11 @@ export class GestionnaireLivraisons {
           const bonusIntact = estTaxi(m)
             ? Math.round(m.recompenseBase * 0.25 * borne((m.integrite - 60) / 40, 0, 1))
             : m.fragile && m.integrite >= 98 ? Math.round(m.recompenseBase * 0.15) : 0;
-          const gain = Math.round(Math.max(50, baseAjustee + bonusRapide + bonusIntact) * (estTaxi(m) ? this.majorationTaxi : 1));
+          const conso = m.eco ? consoEco(m.eco) : null, bonusEco = m.eco && conso !== null && m.eco.metres > m.distanceM * 0.6 && conso <= m.eco.cible ? Math.round(m.recompenseBase * BONUS_ECO) : 0;
+          const gain = Math.round(Math.max(50, baseAjustee + bonusRapide + bonusIntact + bonusEco) * (estTaxi(m) ? this.majorationTaxi : 1));
           aRetirer.push(i);
           this.livrees++;
-          evs.push({ type: "livree", mission: m, gain, bonusRapide, bonusIntact, penaliteCasse });
+          evs.push({ type: "livree", mission: m, gain, bonusRapide, bonusIntact, bonusEco, penaliteCasse });
         }
       }
     }

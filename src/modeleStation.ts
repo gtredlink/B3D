@@ -20,7 +20,7 @@ function textureTotem(station: Station): THREE.CanvasTexture {
   ctx.fillRect(4, 24, 40, 20);
   ctx.fillStyle = "#7fc97a";
   ctx.font = "bold 11px monospace";
-  const prix = station.prixEssence ? `${station.prixEssence.toFixed(2).replace(".", ",")}$` : "SP95";
+  const prix = station.prixEssence ? `${station.prixEssence.toFixed(2).replace(".", ",")}€` : "SP95";
   ctx.fillText(prix, 24, 38);
   ctx.fillStyle = "#f2b53c";
   ctx.fillRect(4, 50, 40, 14);

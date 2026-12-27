@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
+import type { Vehicule } from "../src/physique/vehicule.ts";
+import { TraficReseau } from "../src/trafic.ts";
+
+const m0 = MONDES_PRETS.find((m) => m.id === "azur") ?? MONDES_PRETS[0], carte = genererMonde(m0.graine, { etendue: true } as never);
+type Prive = { etats: { hate?: number; course?: { reste: number; avec: number } | null; allure: number }[] };
+function vivre(noeud: number, erreurs: number, duree: number, nombre = 28) {
+  const n = carte.noeuds.find((q) => q.id === noeud)!, t = new TraficReseau(carte.routes, carte.noeuds), p = t as unknown as Prive;
+  const j = { x: n.x + 60, z: n.z + 60, cap: 0, u: 0, v: 0, vitesse: 0, lacet: 0, masse: 1400, gabarit: { demiLargeur: 0.1, demiLongueur: 0.1, inertie: 2200 } } as unknown as Vehicule;
+  t.erreurs = erreurs; t.regler(nombre, j.x, j.z);
+  let chocs = 0, dernier = -9, vDuel = 0, nDuel = 0, vLibre = 0, nLibre = 0; const hates: number[] = [];
+  for (let i = 0; i < duree / 0.02; i++) {
+    t.pas(0.02, j, () => { if (i * 0.02 - dernier > 5) chocs++; dernier = i * 0.02; }); // un accident = plusieurs contacts
+    if (i % 50 === 0) t.usagers.forEach((o, k) => { const e = p.etats[k]; hates.push(e.hate ?? 1); if (o.libre) return; if (e.course) { vDuel += o.vit; nDuel++; } else { vLibre += o.vit; nLibre++; } });
+  }
+  return { chocs, fautes: t.fautes, duels: t.duels, lents: hates.filter((h) => h < 0.9).length / hates.length, presses: hates.filter((h) => h > 1.1).length / hates.length, duel: vDuel / nDuel, libre: vLibre / nLibre };
+}
+test("vraie vie : flâneurs, pressés et duels se mêlent aux autres, sans carambolage permanent", () => {
+  const l = [26, 13].map((n) => vivre(n, 1, 300)), somme = (f: (r: (typeof l)[0]) => number) => l.reduce((s, r) => s + f(r), 0), dire = JSON.stringify(l);
+  assert.ok(somme((r) => r.lents) / 2 > 0.04 && somme((r) => r.lents) / 2 < 0.3, dire); assert.ok(somme((r) => r.presses) / 2 > 0.05 && somme((r) => r.presses) / 2 < 0.4, dire);
+  assert.ok(somme((r) => r.duels) >= 2, dire); assert.ok(somme((r) => r.chocs) <= somme((r) => r.fautes), dire);
+  assert.ok(somme((r) => r.duel) > somme((r) => r.libre) * 1.1, dire);
+});
+test("vraie vie : conducteurs prudents, personne ne dépasse ni ne fait la course", () => {
+  const r = vivre(26, 0, 60); assert.equal(r.duels, 0); assert.equal(r.presses, 0); assert.equal(r.lents, 0);
+});

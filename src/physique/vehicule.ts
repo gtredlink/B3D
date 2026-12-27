@@ -1,4 +1,5 @@
 /** Ce que le jeu attend d'un véhicule, à deux ou à quatre roues. */
+import type { Entretien } from "../usure.ts";
 import type { Aides } from "./aides.ts";
 import type { Effort } from "./pneu.ts";
 
@@ -56,6 +57,8 @@ export interface Vehicule {
   carburant: number;               // L ou kWh si électrique
   readonly capaciteReservoir: number; // L ou kWh
   consoInst: number;               // L/100 km ou kWh/100 km
+  /** Effets d'un entretien en retard. */
+  entretien: Entretien;
   consoHeure: number;              // L/h ou kW
   consoFacteur: number;            // 0 = infini, 1 = réaliste
   readonly panneSeche: boolean;

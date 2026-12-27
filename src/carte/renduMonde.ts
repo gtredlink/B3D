@@ -8,7 +8,7 @@ import { construireGarage } from "../modeleGarage.ts";
 import { construireRelais } from "../modeleRelais.ts";
 import { construireStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
-import { brasA, contourCarrefour } from "./carrefours.ts";
+import { brasA, brasIsole, coinsCarrefour, raccordsGiratoire, rayonAnneau, trianglesCarrefour } from "./carrefours.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
 import type { SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
@@ -1460,37 +1460,57 @@ export class DecorProcedural {
       const rayon = nd.rayon ?? 0;
       // Deux bras seulement (culées du viaduc, portail de galerie) : simple raccord, pas de place revêtue
       if (incidentes.length < 3 || rayon <= 0) continue;
-      const estPave = incidentes.every((r) => r.surface === "paves");
-      const cle = estPave ? "carrefourPaves" : "aire";
-      if (!nd.giratoire) {
-        // Croisement : chaussées raccordées par des angles arrondis, trottoir ou accotement dans les coins.
-        const bras = incidentes.map((r) => brasA(nd, r, rayon)), c = contourCarrefour(nd, bras), pos: number[] = [], nor: number[] = [], uv: number[] = [];
-        for (let k = 0; k < c.length; k++) {
-          const p = c[k], q = c[(k + 1) % c.length];
-          for (const [x, z] of [[nd.x, nd.z], q, p]) { pos.push(x, nd.y + 0.04, z); nor.push(0, 1, 0); uv.push((x - nd.x) / (2 * rayon) + 0.5, 0.5 - (z - nd.z) / (2 * rayon)); }
+      // Même matière que les rues qui y arrivent : le carrefour ne se voit pas comme une pièce rapportée.
+      const surf = (["bitume", "paves", "gravier", "terre"] as const).find((k) => incidentes.some((r) => r.surface === k)) ?? "bitume", enVille = incidentes.some((r) => estRueUrbaine(r.id));
+      const revetir = (tris: readonly [[number, number], [number, number], [number, number]][]) => {
+        const pos: number[] = [], uv: number[] = [];
+        for (const [p, q, r] of tris) {
+          const haut = (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]) > 0;
+          for (const [x, z] of haut ? [p, q, r] : [p, r, q]) { pos.push(x, nd.y + 0.04, z); uv.push(x / 10, z / 14); }
         }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-        ajoutBloc(cle, nd.x, nd.z, g);
-        if (incidentes.some((r) => estRueUrbaine(r.id))) trottoirs.ajouter(new THREE.CircleGeometry(rayon - 0.3, 36).rotateX(-Math.PI / 2), 0xc6c5c1, new THREE.Matrix4().makeTranslation(nd.x, nd.y + 0.015, nd.z));
-        else ajoutBloc("accotement", nd.x, nd.z, disque(rayon - 0.6, nd.x, nd.y + 0.012, nd.z));
+        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+        ajoutBloc(surf, nd.x, nd.z, g);
+      };
+      /** Filet de peinture le long d'une ligne brisée, décalé de `dec` vers la gauche du parcours. */
+      const filet = (l: readonly [number, number][], larg: number, dec: number) => {
+        const cote = (i: number, d: number): [number, number, number] => {
+          const p = l[Math.max(0, i - 1)], q = l[Math.min(l.length - 1, i + 1)], n = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+          return [l[i][0] + ((q[1] - p[1]) / n) * d, nd.y + 0.054, l[i][1] - ((q[0] - p[0]) / n) * d];
+        };
+        for (let i = 0; i < l.length - 1; i++) if (Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]) > 0.02) ajoutBloc("marquage", nd.x, nd.z, quadRuban(...cote(i, dec + larg / 2), ...cote(i, dec - larg / 2), ...cote(i + 1, dec + larg / 2), ...cote(i + 1, dec - larg / 2), 0, 1));
+      };
+      /** Bande en travers ou en long d'un bras : `dist` m du nœud, `d` m à droite en s'en éloignant. */
+      const bande = (r: TronconRoute, dist: number, d: number, large: number, long: number, large2 = large) => {
+        const leve = 0.018 + (5 - r.importance) * 0.003 + 0.012;
+        const coin = (i: number, j: number): [number, number, number] => { const b = brasA(nd, r, dist + j * long), l = d + i * (j < 0 ? large : large2); return [b.x - b.ez * l, Math.max(b.y + b.dev * l + leve, dist + j * long < rayon + 0.5 ? nd.y + 0.054 : -1e9), b.z + b.ex * l]; };
+        ajoutBloc("marquage", nd.x, nd.z, quadRuban(...coin(-0.5, -0.5), ...coin(0.5, -0.5), ...coin(-0.5, 0.5), ...coin(0.5, 0.5), 0, 1));
+      };
+      // Abords : trottoir en ville, sinon la couleur du terrain alentour. Le relief est creusé sous le plateau, il faut donc le refermer.
+      if (enVille) trottoirs.ajouter(new THREE.CircleGeometry(rayon - 0.3, 36).rotateX(-Math.PI / 2), 0xc6c5c1, new THREE.Matrix4().makeTranslation(nd.x, nd.y + 0.015, nd.z));
+      else {
+        const g = disque(rayon + 0.5, nd.x, nd.y + 0.012, nd.z), p = g.getAttribute("position"), c: number[] = [];
+        for (let i = 0; i < p.count; i++) c.push(...this.couleurTerrain(p.getX(i), p.getZ(i), nd.y, 0.12));
+        g.deleteAttribute("uv"); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); ajoutBloc("talus", nd.x, nd.z, g);
+      }
+      revetir(trianglesCarrefour(nd, incidentes));
+      const peint = surf === "bitume";
+      if (!nd.giratoire) {
+        // Croisement : rives arrondies d'un bras à l'autre, cédez-le-passage sur les routes secondaires.
+        const bras = incidentes.map((r) => brasA(nd, r, rayon)), premier = Math.min(...incidentes.map((r) => r.importance));
+        if (peint && !enVille) for (const c of coinsCarrefour(nd, bras)) filet(c, 0.15, -0.3);
+        if (!nd.feux && peint) for (const r of incidentes) if (r.importance > premier || (incidentes.length === 3 && premier === Math.max(...incidentes.map((q) => q.importance)) && r === brasIsole(bras))) {
+          for (let d = 0.6; d < r.largeur / 2 - 0.2; d += 1) bande(r, rayon - 0.4, -d, 0.5, 0.5);
+        }
         if (nd.feux) for (const r of incidentes) {
           // Passage piéton, puis ligne d'arrêt sur la moitié droite de la chaussée.
           const demiR = r.largeur / 2, nb = Math.max(4, Math.floor(r.largeur / 1.1));
-          // Peinture en matière de marquage (décalée devant la chaussée), chaque coin suivant le ruban affiché, pente et dévers compris.
-          const bande = (dist: number, d: number, large: number, long: number) => {
-            const leve = 0.018 + (5 - r.importance) * 0.003 + 0.012;
-            const coin = (i: number, j: number): [number, number, number] => { const b = brasA(nd, r, dist + j * long), l = d + i * large; return [b.x - b.ez * l, b.y + b.dev * l + leve, b.z + b.ex * l]; };
-            ajoutBloc("marquage", nd.x, nd.z, quadRuban(...coin(-0.5, -0.5), ...coin(0.5, -0.5), ...coin(-0.5, 0.5), ...coin(0.5, 0.5), 0, 1));
-          };
-          for (let k = 0; k < nb; k++) bande(rayon + 2.2, -demiR + 0.7 + (k / (nb - 1)) * (r.largeur - 1.4), 0.5, 2.8);
-          bande(rayon + RECUL_LIGNE - 0.35, -demiR / 2, demiR - 0.5, 0.5);
+          for (let k = 0; k < nb; k++) bande(r, rayon + 2.2, -demiR + 0.7 + (k / (nb - 1)) * (r.largeur - 1.4), 0.5, 2.8);
+          bande(r, rayon + RECUL_LIGNE - 0.35, -demiR / 2, demiR - 0.5, 0.5);
         }
         continue;
       }
       const { rIlot, rExt } = nd.giratoire;
-      ajoutBloc(cle, nd.x, nd.z, disque(rExt + 0.9, nd.x, nd.y + 0.04, nd.z));
-      ajoutBloc("accotement", nd.x, nd.z, disque(rayon - 0.6, nd.x, nd.y + 0.012, nd.z, rExt + 0.9));
+      { const g = disque(rayonAnneau(nd), nd.x, nd.y + 0.04, nd.z), p = g.getAttribute("position"), uv: number[] = []; for (let i = 0; i < p.count; i++) uv.push(p.getX(i) / 10, p.getZ(i) / 14); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); ajoutBloc(surf, nd.x, nd.z, g); }
       // Îlot central : bordure claire, pelouse bombée, trois arbustes
       // Couronne pavée basse (franchissable, même hauteur que la physique) puis massif central planté (obstacle)
       ouvrages.ajouter(new THREE.CylinderGeometry(rIlot, rIlot, HAUTEUR_TROTTOIR, 28), 0xcfccc3, new THREE.Matrix4().makeTranslation(nd.x, nd.y + HAUTEUR_TROTTOIR / 2, nd.z));
@@ -1500,22 +1520,33 @@ export class DecorProcedural {
         const a = k * 2.1 + nd.id, d = rIlot * 0.38;
         ouvrages.ajouter(new THREE.IcosahedronGeometry(0.42, 1), 0x2f5d38, new THREE.Matrix4().makeTranslation(nd.x + Math.cos(a) * d, nd.y + HAUTEUR_TROTTOIR + domeGiratoire(rIlot, d) + 0.12, nd.z + Math.sin(a) * d));
       }
-      // Anneau blanc discontinu au bord de l'îlot et lignes « cédez le passage » à l'entrée de chaque bras
-      for (let k = 0; k < 18; k++) {
-        const a = (k / 18) * Math.PI * 2;
-        mobilier.boite([0.2, 0.02, 1.6], [nd.x + Math.cos(a) * (rIlot + 0.55), nd.y + 0.052, nd.z + Math.sin(a) * (rIlot + 0.55)], 0xf4f2ec, [0, -a, 0]);
+      // Massif : couronne de lavande basse, que l'on peut traverser comme le reste du dôme.
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2, d = rDome * 0.68;
+        ouvrages.ajouter(new THREE.IcosahedronGeometry(0.3, 0), k % 2 ? 0x7d6aa8 : 0x9483bd, new THREE.Matrix4().makeTranslation(nd.x + Math.cos(a) * d, nd.y + HAUTEUR_TROTTOIR + domeGiratoire(rIlot, d) + 0.05, nd.z + Math.sin(a) * d));
+      }
+      if (!peint) continue;
+      const cercle = (r: number, a0: number, a1: number) => {
+        const n = Math.max(2, Math.ceil(((a1 - a0) * r) / 1.2));
+        return Array.from({ length: n + 1 }, (_, i): [number, number] => { const a = a0 + ((a1 - a0) * i) / n; return [nd.x + Math.cos(a) * r, nd.z + Math.sin(a) * r]; });
+      };
+      filet(cercle(rIlot + 0.4, 0, Math.PI * 2), 0.15, 0);
+      // Rive extérieure : arcs de raccord, puis anneau entre deux bras voisins.
+      const rac = raccordsGiratoire(nd, incidentes), R = rayonAnneau(nd), tour = (a: number) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const pris = (a: number) => rac.some((q) => { const o = rac.find((w) => w.bras === q.bras && w.cote === -q.cote)!; return q.cote < 0 && tour(a - q.angle) < tour(o.angle - q.angle); });
+      for (const q of rac) {
+        if (!pris(q.angle + q.cote * 0.02)) filet(q.arc, 0.15, -q.cote * 0.3);
+        if (q.cote < 0) continue;
+        const suite = rac.filter((w) => w.cote < 0 && w.bras !== q.bras).reduce((m, w) => Math.min(m, tour(w.angle - q.angle)), Math.PI * 2);
+        if (suite < Math.PI * 1.9 && !pris(q.angle + 0.02)) filet(cercle(R - 0.3, q.angle, q.angle + suite), 0.15, 0);
       }
       for (const r of incidentes) {
         if (r.niveau !== 0) continue;
-        const dep = r.noeudDepart === nd.id;
-        const pts = r.points, tot = pts[pts.length - 1].s;
-        const p = pts.reduce((m, c) => (Math.abs((dep ? c.s : tot - c.s) - (rExt + 1.6)) < Math.abs((dep ? m.s : tot - m.s) - (rExt + 1.6)) ? c : m));
-        // Voie entrante : à droite du sens de marche vers le nœud
-        const cote = dep ? -1 : 1, demi = r.largeur / 2;
-        const capP = Math.atan2(p.tx, -p.tz);
-        for (let d = 0.6; d < demi - 0.3; d += 1.0) {
-          mobilier.boite([0.5, 0.02, 0.5], [p.x - p.tz * d * cote, nd.y + 0.052, p.z + p.tx * d * cote], 0xf4f2ec, [0, -capP, 0]);
-        }
+        const demi = r.largeur / 2, entre = !r.sensUnique || r.noeudArrivee === nd.id;
+        // Cédez-le-passage sur la voie qui entre : à gauche en s'éloignant du nœud (toute la chaussée d'une bretelle à sens unique).
+        if (entre) for (let d = r.sensUnique ? 0.6 - demi : 0.9; d < demi - 0.2; d += 1) bande(r, R + 0.5, -d, 0.5, 0.5);
+        // Îlot séparateur peint entre l'entrée et la sortie, qui s'efface en s'éloignant.
+        if (!r.sensUnique && r.voies < 4 && r.largeur >= 7) for (let k = 0; k < 6; k++) { const w = 1.7 - k * 0.27; bande(r, R + 1.6 + k * 1.3, 0, w, 0.6, w - 0.12); }
       }
     }
 

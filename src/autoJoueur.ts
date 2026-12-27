@@ -28,7 +28,7 @@ export function centrePiece(g: THREE.BufferGeometry, [debut, nombre]: [number, n
   return c.divideScalar(Math.max(1, nombre));
 }
 /** Copie d'une pièce détachable, posée dans le monde là où elle se trouve sur la caisse. */
-export function copierPiece(porteur: THREE.Object3D, corps: THREE.Mesh, verre: THREE.Mesh | null, plages: { opaque: [number, number]; verre: [number, number] }, centre: THREE.Vector3) {
+export function copierPiece(porteur: THREE.Object3D, corps: THREE.Mesh, verre: THREE.Mesh | null, plages: { opaque: [number, number]; verre: [number, number] }, centre: THREE.Vector3, garnitures: readonly [THREE.Mesh, [number, number]][] = []) {
   const groupe = new THREE.Group();
   const extrait = (src: THREE.Mesh | null, [debut, nombre]: [number, number], mats: THREE.Material[]) => {
     if (!src || !nombre) return;
@@ -43,6 +43,7 @@ export function copierPiece(porteur: THREE.Object3D, corps: THREE.Mesh, verre: T
     for (const m of mats) { const o = new THREE.Mesh(g, m); o.castShadow = m === OPAQUE; groupe.add(o); }
   };
   extrait(corps, plages.opaque, [OPAQUE, ENVERS]); extrait(verre, plages.verre, [VERRE]);
+  for (const [m, p] of garnitures) extrait(m, p, [OPAQUE]);
   TMP.copy(centre).applyMatrix4(porteur.matrixWorld);
   porteur.matrixWorld.decompose(groupe.position, groupe.quaternion, groupe.scale);
   groupe.position.copy(TMP);
@@ -64,6 +65,8 @@ export class ModeleVoiture {
   private geo: Geometries; private caisse: Caisse;
   private toleFaite: Froisseur | null = null;
   private interieur: THREE.Mesh[] = [];
+  /** Garnitures de porte, par pièce : elles partent avec la porte. */
+  private garnitures = new Map<string, [THREE.Mesh, [number, number]][]>();
   /** Conducteur fondu en un maillage plié avec la caisse : il remplace l'autre après un gros choc. */
   private mannequin: THREE.Mesh | null = null;
   private retirees = new Set<string>();
@@ -125,6 +128,7 @@ export class ModeleVoiture {
     const fixe = maille(h.fixe, OPAQUE, this.corpsGroupe, false); fixe.userData.habitacle = true;
     const nuit = new THREE.Mesh(h.nuit, TABLEAU); this.corpsGroupe.add(nuit);
     this.interieur = [fixe, nuit];
+    for (const [mesh, pieces] of [[fixe, h.pieces.fixe], [nuit, h.pieces.nuit]] as const) for (const [nom, p] of pieces) { const l = this.garnitures.get(nom) ?? []; l.push([mesh, p.opaque]); this.garnitures.set(nom, l); }
     for (const p of h.cadrans) { const a = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
     this.volant.userData.habitacle = true;
     this.volant.position.copy(h.posVolant); this.volantRepos = this.volant.position.clone(); this.volant.rotation.x = -h.inclVolant;
@@ -202,7 +206,7 @@ export class ModeleVoiture {
     for (const [nom, plages] of this.geo.pieces) {
       if (this.retirees.has(nom)) continue;
       const centre = centrePiece(this.corps.geometry, plages.opaque);
-      out.push({ nom: nom as NomPiece, position: centre.clone().applyMatrix4(this.corpsGroupe.matrixWorld), creer: () => copierPiece(this.corpsGroupe, this.corps, this.verre, plages, centre) });
+      out.push({ nom: nom as NomPiece, position: centre.clone().applyMatrix4(this.corpsGroupe.matrixWorld), creer: () => copierPiece(this.corpsGroupe, this.corps, this.verre, plages, centre, this.garnitures.get(nom)?.slice(0, 1)) });
     }
     this.roues.forEach((r, i) => {
       if (!r.pivot.visible) return;
@@ -218,6 +222,7 @@ export class ModeleVoiture {
     this.retirees.add(nom);
     this.tole.cacher(this.corps, ...plages.opaque);
     if (this.verre) this.tole.cacher(this.verre, ...plages.verre);
+    for (const [m, p] of this.garnitures.get(nom) ?? []) this.tole.cacher(m, ...p);
   }
 
   reparer() {

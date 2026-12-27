@@ -81,7 +81,7 @@ function rendre() {
   const a = o.achat, a_moi = (g: Genre, f: FicheMoto | FicheVoiture) => !a || a.possede(g, f.id), portee = (g: Genre, f: FicheMoto | FicheVoiture) => !a || (!a.possede(g, f.id) && prixVehicule(f) <= a.credits());
   const compter = (test: typeof a_moi) => o.voitures.filter((f) => test("voiture", f)).length + o.motos.filter((f) => test("moto", f)).length;
   $("fermer-showroom").hidden = a?.premier() ?? false;
-  $("sr-titre").textContent = a ? `${a.premier() ? "Votre premier véhicule" : "Véhicules"} : ${a.credits().toLocaleString("fr-FR")} $ en poche` : "Choisir un véhicule";
+  $("sr-titre").textContent = a ? `${a.premier() ? "Votre premier véhicule" : "Véhicules"} : ${a.credits().toLocaleString("fr-FR")} € en poche` : "Choisir un véhicule";
   $("sr-filtres").hidden = !a;
   if (a) {
     const n = [compter(a_moi), compter(portee)];
@@ -131,7 +131,7 @@ function rendre() {
       jauge("Emport", `${cap.tailleMax}, ${cap.poidsMaxKg} kg${genre === "voiture" && cap.passagers ? `, ${cap.passagers} pass.` : ""}`, Math.sqrt(cap.poidsMaxKg / (genre === "moto" ? 60 : 1300))),
     );
     const prix = document.createElement("span"); prix.className = "sr-prix"; const somme = prixVehicule(f), cle = `${genre}:${f.id}`, enPoche = a?.credits() ?? 0;
-    const mien = a_moi(genre, f), manque = somme - enPoche, dit = (n: number) => `${n.toLocaleString("fr-FR")} $`;
+    const mien = a_moi(genre, f), manque = somme - enPoche, dit = (n: number) => `${n.toLocaleString("fr-FR")} €`;
     prix.textContent = !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
     b.classList.toggle("sr-ferme", !mien && manque > 0); b.classList.toggle("sr-confirme", aConfirmer === cle);
     b.append(prix);

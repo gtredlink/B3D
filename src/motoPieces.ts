@@ -458,8 +458,9 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
       const s = ports.length === 1 ? 1 : i ? 1 : -1, x = s * 0.19;
       if (p[2] > zC) F.de(CHROME).tube([p, [s * 0.09, p[1] + 0.01, p[2] + 0.07], [x * 0.9, yC + 0.1, zC + 0.22], [x, 0.26, 0.3], [s * 0.195, 0.265, 0.36]], 0.021, { n: 10, sub: 4, bouts: false });
       else F.de(CHROME).tube([p, [p[0] + s * 0.03, p[1] - 0.09, p[2] - 0.075], [x * 0.85, 0.3, zC - 0.2], [x, 0.235, zC - 0.02], [x, 0.24, 0.2], [s * 0.195, 0.265, 0.36]], 0.021, { n: 10, sub: 4, bouts: false });
-      const fin: P3 = id === "hirondelle" ? [s * 0.205, 0.30, G.zAr + 0.015] : id === "bonneville" ? [s * 0.2, 0.315, G.zAr + 0.02] : [s * 0.2, 0.33, G.zAr - 0.03];
-      sil([s * 0.195, 0.265, 0.35], fin, 0.028, id === "bonneville" ? 0.048 : 0.046, CHROME, { bout: CHROME });
+      const noir = id === "fleetway", haut = id === "brightway" ? 0.085 : 0;
+      const fin: P3 = noir ? [s * 0.205, 0.335, G.zAr - 0.02] : haut ? [s * 0.21, 0.4, G.zAr + 0.01] : id === "hirondelle" ? [s * 0.205, 0.30, G.zAr + 0.015] : id === "bonneville" ? [s * 0.2, 0.315, G.zAr + 0.02] : [s * 0.2, 0.33, G.zAr - 0.03];
+      sil([s * 0.195, 0.265, 0.35], fin, noir || haut ? 0.034 : 0.028, noir || haut ? 0.052 : id === "bonneville" ? 0.048 : 0.046, noir ? NOIRMAT : haut ? matiere(0xb9bdc3, 0.34, 0.9) : CHROME, { bout: noir ? ALU : haut ? NOIRMAT : CHROME });
     });
     return;
   }

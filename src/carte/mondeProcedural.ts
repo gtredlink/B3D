@@ -3,7 +3,7 @@
  * Port-Azur, Autodrome d'Azur, autoroute A1, Grand Viaduc, col alpin,
  * canyon ocre, spéciale gravier, piste terre, stations, garages et points relais.
  */
-import { brasA } from "./carrefours.ts";
+import { brasA, estRevetu, trianglesCarrefour } from "./carrefours.ts";
 import { RECUL_LIGNE } from "./feux.ts";
 import { centreObstacle, type Obstacle } from "../chocs.ts";
 import { obstaclesGarage, type Garage } from "../garage.ts";
@@ -1589,6 +1589,14 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     return best;
   };
 
+  const pavages = new Map<number, ReturnType<typeof trianglesCarrefour>>();
+  /** Vrai sur la partie bitumée d'un plateau, et partout en ville. */
+  const revetu = (nd: NoeudMonde, x: number, z: number) => {
+    let t = pavages.get(nd.id);
+    if (!t) { const l = donnees.routes.filter((r) => r.noeudDepart === nd.id || r.noeudArrivee === nd.id); pavages.set(nd.id, (t = l.length < 3 || l.some((r) => estRueUrbaine(r.id)) ? [] : trianglesCarrefour(nd, l))); }
+    return t.length === 0 || estRevetu(nd, t, x, z);
+  };
+
   interface Hit { route: TronconRoute; d: number; dist: number; y: number; devers: number; tx: number; tz: number; distBord: number; demiG: number; demiD: number; stabilise: boolean; sIdx: number; t: number }
 
   // Segments des 9 cellules autour d'un point, groupés par route : la physique relit la même cellule des milliers de fois.
@@ -1737,6 +1745,8 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const pl = plateauEn(x, z);
     if (pl && pl.poids >= 1) {
       const sol: Sol = { hauteur: h, mu: pluie ? 0.65 : 1.0, roulement: 0.015 };
+      // Abords non revêtus : herbe ou terre à la campagne, dalle en ville.
+      if (!revetu(pl.nd, x, z)) { sol.mu = pluie ? 0.4 : 0.62; sol.roulement = 0.05; }
       if (pl.nd.giratoire && pl.dist < pl.nd.giratoire.rIlot - COURONNE_GIRATOIRE) { sol.mu = pluie ? 0.4 : 0.6; sol.roulement = 0.1; }
       if (pl.nd.giratoire) {
         const dA = pl.dist - pl.nd.giratoire.rIlot;

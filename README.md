@@ -8,8 +8,11 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
 - **Grande Île d'Azur** (18,8 × 18,8 km mer comprise, ~157 km de routes, cinq ponts vers les terres de l'Est, le massif du Nord et l'île aux Mouettes, autres îles générées à la demande) : ville côtière dense (Port-Azur), circuit permanent, autoroute A1 et Grand Viaduc, col alpin en lacets, canyon, spéciale gravier et pistes de terre. 31 carrefours à plat, dont 23 giratoires.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
-- **Économie en dollars** : livraisons `S` à `XL`, courses de taxi (confort du passager noté), primes de frôlement (plus on va vite, plus ça paie), de haute vitesse et de tonneau retombé sur ses roues, prime de découverte des routes. En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
+- **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté), primes de frôlement (plus on va vite, plus ça paie), de haute vitesse et de tonneau retombé sur ses roues, prime de découverte des routes. En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Stations-service et garages AD** reliés par de vraies bretelles ; préparation mécanique et cosmétique.
+- **Entretien** : compteur kilométrique par véhicule, vidange, pneus, freins, amortisseurs et transmission à échéances réelles (×1 à ×1000 au choix, ou aucun). En retard, le véhicule perd en puissance, en freinage et en tenue de route.
+- **Circulation de la vraie vie** : flâneurs sous la limite, pressés au-dessus, et parfois deux voitures qui se tirent la bourre sur quelques kilomètres.
+- **Gain au kilomètre**, multiplié par la vitesse (jusqu'à ×4), et **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
 - **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage.
 - **Heure** : jour, soir, nuit ou cycle complet de 24 minutes, avec phares, feux et éclairage public.
 
@@ -31,10 +34,10 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (119)
+## Véhicules (121)
 
 <details>
-<summary>Motos (51)</summary>
+<summary>Motos (53)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -62,6 +65,8 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Asahina Alouette 350 | Néo-rétro | Mono 350 cm³ longue course | 21 ch | 178 kg |
 | Redditch Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
 | Hinksford Saltway 900 | Classique | Twin parallèle 900 | 65 ch | 228 kg |
+| Hinksford Fleetway 1200 | Roadster néo-rétro | Twin parallèle 1200 | 105 ch | 216 kg |
+| Hinksford Brightway 1200 | Café racer | Twin parallèle 1200 | 105 ch | 217 kg |
 | Kazehama Mésange 700 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
 | Hinksford Guépard 765 | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
 | Isarwerk Gämse 1200 | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |

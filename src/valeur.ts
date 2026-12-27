@@ -6,7 +6,7 @@ import type { FicheVoiture } from "./voitures.ts";
 type Fiche = FicheMoto | FicheVoiture;
 const chevaux = (f: Fiche) => f.couple.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
 
-/** Prix neuf estimé, en dollars : gabarit, puissance rapportée à la masse et catégorie. */
+/** Prix neuf estimé, en euros : gabarit, puissance rapportée à la masse et catégorie. */
 export function prixVehicule(f: Fiche): number {
   if (f.prix) return f.prix;
   const ch = chevaux(f), rapport = ch / (f.masse / 1000);
@@ -32,7 +32,7 @@ export const prixReprise = (prix: number, total = 0) => Math.round((prix * 0.65 
 
 export type Assurance = "franchise" | "aucune" | "gratuit";
 export const ASSURANCES: Record<Assurance, { nom: string; dire: string }> = {
-  franchise: { nom: "Assuré", dire: "Vous payez une petite franchise (100 $ + 0,6 % de la valeur), puis 5 % du reste." },
+  franchise: { nom: "Assuré", dire: "Vous payez une petite franchise (100 € + 0,6 % de la valeur), puis 5 % du reste." },
   aucune: { nom: "Sans assurance", dire: "Vous payez toute la réparation, au prix réel." },
   gratuit: { nom: "Gratuit", dire: "Les accidents ne coûtent rien." },
 };

@@ -10,6 +10,7 @@ import type { Carte, PointDepart } from "./carte/types.ts";
 import { chocs } from "./chocs.ts";
 import { SystemeDebris } from "./debris.ts";
 import { CircuitFeux, eclaircirVitres } from "./autoMatieres.ts";
+import { bonusVitesse, coutEntretien, decote, ECHELLES, type Echelle, effets as effetsUsure, ENTRETIEN_NEUF, GAIN_KM, kmRestants, LISTE_ORGANES, ORGANES, type Organe, rouler } from "./usure.ts";
 import { appliquerImpactDegats, creerDegats, ECLATEMENT_MOTO, enfoncementChoc, ROBUSTESSE, SEUIL_FEUX, SEUIL_TOLE, raclerDegats, reparerDegats } from "./degats.ts";
 import { ACTIONS, Entrees, type Action } from "./entrees.ts";
 import {
@@ -36,7 +37,7 @@ import { dessinerGrandeCarte, Hud, rayonCarte, surDeplacementRepere } from "./hu
 import { avancerItineraire, Decouverte, Guide, poserRepere, PRIME_DECOUVERTE, RAYON_ARRIVEE_REPERE, type Itineraire, type Repere } from "./itineraire.ts";
 import { exporterPartie, importerPartie, nomFichier } from "./sauvegarde.ts";
 import { CLE_MEDAILLES, Epreuve, lieu, Medailles, MONDE_SCENARIOS, NOMS_MEDAILLES, SCENARIOS, tempsReference, texteMesure, texteSeuil, texteTemps, type Scenario } from "./scenarios.ts";
-import { emportVehicule, estTaxi, GestionnaireLivraisons, peutEmbarquer, type MissionLivraison } from "./livraisons.ts";
+import { BONUS_ECO, consoEco, type DefiEco, emportVehicule, estTaxi, GestionnaireLivraisons, peutEmbarquer, type MissionLivraison } from "./livraisons.ts";
 import { ASSURANCES, DIFFICULTES, aPrelever, factureReparation, prixReprise, prixVehicule, type Assurance, type Difficulte } from "./valeur.ts";
 import { aideRefusCapteur } from "./mobile.ts";
 import type { ModeMobile, OrientationMobile } from "./mobile.ts";
@@ -250,6 +251,7 @@ if (typeof lus.volume === "number" && Number.isFinite(lus.volume)) son.volume = 
 let v: Vehicule = lus.vehicule === "voiture" ? voiture : moto;
 if (garageStore.ancienne) garageStore.convertir([["moto", moto.fiche.id], ["voiture", voiture.fiche.id]]);
 rendu.regler(style); monde.preparerReflets(rendu.gl);
+let echelleUsure: Echelle = lus.usure in ECHELLES ? lus.usure : "x100";
 let assurance: Assurance = lus.assurance in ASSURANCES ? lus.assurance : "franchise";
 camera.teteMobile = lus.teteMobile !== false;
 if (lus.vueVerrouillee === true) camera.verrouillee = true;
@@ -258,8 +260,41 @@ let difficulte: Difficulte = lus.difficulte in DIFFICULTES ? lus.difficulte : "m
 /** Gain affiché et versé, selon la difficulté. */
 const selonNiveau = (x: number) => Math.round(x * DIFFICULTES[difficulte].gains);
 function gagner(x: number): number { if (epreuve || garageStore.illimite) return 0; const g = selonNiveau(x); garageStore.ajouterCredits(g); return g; }
-/** « (+120 $) » si quelque chose a été gagné, rien sinon. */
-const plus = (g: number) => (g > 0 ? ` (+${dollars(g)})` : "");
+/** « (+120 €) » si quelque chose a été gagné, rien sinon. */
+const plus = (g: number) => (g > 0 ? ` (+${euros(g)})` : "");
+const virgule = (x: number) => x.toFixed(1).replace(".", ",");
+const badgeEco = (e: DefiEco) => {
+  const b = document.createElement("span"), c = consoEco(e); b.className = "badge-eco";
+  b.textContent = c === null ? `Défi éco ≤ ${virgule(e.cible)} L/100 : +${Math.round(BONUS_ECO * 100)} %` : `Éco ${virgule(c)} / ${virgule(e.cible)} L/100`;
+  b.title = "Facultatif : un véhicule sobre et une conduite souple rapportent un bonus, l'échec ne coûte rien";
+  return b;
+};
+// --- Compteur, usure et gain au kilomètre
+let gainRoute = 0, kmGardes = 0, alerteUsure = "";
+function suivreRoute(dt: number) {
+  if (epreuve || pret) { v.entretien = ENTRETIEN_NEUF; return; }
+  const c = garageStore.carnet(v.genre, v.fiche.id), m = v.chute ? 0 : v.vitesse * dt, avant = LISTE_ORGANES.filter((k) => c.use[k] >= 1).length;
+  if (m > 0 && m < 20) {
+    rouler(c, m, v.genre, ECHELLES[echelleUsure].fois, { frein: borne(-v.accelLong / 9, 0, 1), regime: borne(v.tours / v.fiche.rupteur, 0, 1), glisse: borne((Math.abs(v.accelLat) - 3) / 7, 0, 1), secousses: carteActive.lireSol(v.x, v.z).mu < 0.8 ? 0.7 : 0.05 });
+    livraisons.consommer((v.consoHeure * dt) / 3600 / (v.electrique ? 4 : 1), m);
+    gainRoute += (m / 1000) * GAIN_KM * bonusVitesse(v.vitesse); kmGardes += m / 1000;
+    // Versé par petites sommes, sans message : la pastille d'argent monte en roulant.
+    if (gainRoute * DIFFICULTES[difficulte].gains >= 10) { gagner(gainRoute); gainRoute = 0; }
+    if (kmGardes > 0.5) { kmGardes = 0; garageStore.garderCarnets(); }
+  }
+  const dus = LISTE_ORGANES.filter((k) => ECHELLES[echelleUsure].fois > 0 && c.use[k] >= 1), cle = `${v.fiche.id}:${dus.join()}`;
+  if (dus.length > avant && cle !== alerteUsure) { alerteUsure = cle; dire(`Entretien à faire : ${dus.map((k) => ORGANES[k].nom.toLowerCase()).join(", ")}. Passez au garage`, 4); }
+  v.entretien = ECHELLES[echelleUsure].fois ? effetsUsure(c) : ENTRETIEN_NEUF;
+}
+function texteCompteur() {
+  if (epreuve || pret) return "";
+  const c = garageStore.carnet(v.genre, v.fiche.id), x = bonusVitesse(v.vitesse), du = ECHELLES[echelleUsure].fois > 0 && LISTE_ORGANES.some((k) => c.use[k] >= 1);
+  return `${!garageStore.illimite && x >= 1.3 ? ` · ×${virgule(x)}` : ""} · ${c.km < 1000 ? virgule(c.km) : Math.round(c.km).toLocaleString("fr-FR")} km${du ? " · entretien" : ""}`;
+}
+function texteEco() {
+  const m = epreuve ? undefined : livraisons.actives.find((q) => q.eco && q.statut === "en_cours"), c = m?.eco ? consoEco(m.eco) : null;
+  return m?.eco ? `Éco ${c === null ? "–" : virgule(c)} / ${virgule(m.eco.cible)}` : "";
+}
 let prochainCiel = 0;
 let modeHeure: ModeHeure = lus.heure in MODES_HEURE ? lus.heure : "jour";
 let heure: number = modeHeure === "cycle" && Number.isFinite(lus.horloge) ? borne(lus.horloge, 0, 23.99) : MODES_HEURE[modeHeure].heure;
@@ -276,7 +311,7 @@ const garder = () => {
   try {
     localStorage.setItem(CLE, JSON.stringify({
       aides, style, conduite, mode, onglet,
-      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: retour?.genre ?? v.genre, motoId: retour?.motoId ?? moto.fiche.id, voitureId: retour?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, teteMobile: camera.teteMobile, vueVerrouillee: camera.verrouillee, assurance, difficulte,
+      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: retour?.genre ?? v.genre, motoId: retour?.motoId ?? moto.fiche.id, voitureId: retour?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, teteMobile: camera.teteMobile, vueVerrouillee: camera.verrouillee, assurance, difficulte, usure: echelleUsure,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
 };
@@ -451,7 +486,7 @@ let ralentiFin = 0;
 let enRavitaillement = false, litresPlein = 0, coutPlein = 0, messagePanne = false;
 let teleporterDepuisCarte: ((cx: number, cy: number) => { x: number; z: number }) | null = null;
 
-const dollars = (x: number) => `${x.toLocaleString("fr-FR")} $`;
+const euros = (x: number) => `${x.toLocaleString("fr-FR")} €`;
 
 /** Répare et facture selon les dégâts. Rend le texte de la facture, vide si le véhicule était intact. */
 function reparerVehicule(w: Vehicule, offert = false): string {
@@ -467,9 +502,9 @@ function reparerVehicule(w: Vehicule, offert = false): string {
     modeleMoto.reparer();
   }
   if (!f.total || gratuit) return "";
-  const detail = [...f.lignes].sort((a, b) => b.cout - a.cout).slice(0, 3).map((l) => `${l.nom} ${dollars(l.cout)}`).join(", ");
+  const detail = [...f.lignes].sort((a, b) => b.cout - a.cout).slice(0, 3).map((l) => `${l.nom} ${euros(l.cout)}`).join(", ");
   const reste = f.total - paye, couvert = assurance === "franchise" ? "assurance" : "offert";
-  return `${f.epave ? "Véhicule détruit" : "Réparation"} −${dollars(paye)} (${detail}${f.lignes.length > 3 ? "…" : ""})${reste > 0 ? `, ${couvert} ${dollars(reste)}` : ""}`;
+  return `${f.epave ? "Véhicule détruit" : "Réparation"} −${euros(paye)} (${detail}${f.lignes.length > 3 ? "…" : ""})${reste > 0 ? `, ${couvert} ${euros(reste)}` : ""}`;
 }
 /** Ajoute la facture à un message, s'il y en a une. */
 const avecFacture = (t: string, facture: string) => (facture ? `${t} • ${facture}` : t);
@@ -844,7 +879,7 @@ function basculerLivraisons(ouvrir?: boolean) {
   }
 }
 
-const textePortefeuille = () => (garageStore.illimite ? "Tout est offert" : dollars(garageStore.credits));
+const textePortefeuille = () => (garageStore.illimite ? "Tout est offert" : euros(garageStore.credits));
 const chargeMission = (m: MissionLivraison) =>
   estTaxi(m) ? `${m.passagers} passager${m.passagers > 1 ? "s" : ""}` : `${m.poidsKg} kg • ${m.emplacements} pl.`;
 
@@ -871,7 +906,7 @@ function rendreLivraisons() {
       t.textContent = `${m.statut === "a_recuperer" ? "Prise" : estTaxi(m) ? "Course" : "Livraison"} : ${m.titre}`;
       const gain = document.createElement("span");
       gain.className = "liv-gain";
-      gain.textContent = dollars(selonNiveau(m.recompenseBase));
+      gain.textContent = euros(selonNiveau(m.recompenseBase));
       head.append(t, gain);
 
       const badges = document.createElement("div");
@@ -881,6 +916,7 @@ function rendreLivraisons() {
       const bInt = document.createElement("span"); bInt.className = "badge-info"; bInt.textContent = `${estTaxi(m) ? "Confort" : "État"} ${Math.round(m.integrite)} %`;
       badges.append(bT, bP, bInt);
       if (m.fragile) { const bf = document.createElement("span"); bf.className = "badge-fragile"; bf.textContent = "Fragile"; badges.append(bf); }
+      if (m.eco) badges.append(badgeEco(m.eco));
 
       const tr = document.createElement("div");
       tr.className = "liv-trajet";
@@ -911,7 +947,7 @@ function rendreLivraisons() {
     t.textContent = m.titre;
     const gain = document.createElement("span");
     gain.className = "liv-gain";
-    gain.textContent = dollars(selonNiveau(m.recompenseBase));
+    gain.textContent = euros(selonNiveau(m.recompenseBase));
     head.append(t, gain);
 
     const badges = document.createElement("div");
@@ -921,6 +957,7 @@ function rendreLivraisons() {
     const bD = document.createElement("span"); bD.className = "badge-info"; bD.textContent = `${(m.distanceM / 1000).toFixed(1).replace(".", ",")} km`;
     badges.append(bT, bP, bD);
     if (m.fragile) { const bf = document.createElement("span"); bf.className = "badge-fragile"; bf.textContent = "Fragile"; badges.append(bf); }
+    if (m.eco) badges.append(badgeEco(m.eco));
 
     const tr = document.createElement("div");
     tr.className = "liv-trajet";
@@ -1003,9 +1040,30 @@ function rendreGarage() {
     bRep.textContent = "Véhicule intact";
     bRep.disabled = true;
   } else {
-    bRep.textContent = garageStore.illimite ? "Réparer" : `Réparer (${dollars(aPrelever(facture, garageStore.credits, difficulte))})`;
+    bRep.textContent = garageStore.illimite ? "Réparer" : `Réparer (${euros(aPrelever(facture, garageStore.credits, difficulte))})`;
     bRep.disabled = false;
   }
+
+  // Entretien : une ligne par organe, avec l'échéance et le prix
+  const carnet = garageStore.carnet(genre, id), fois = ECHELLES[echelleUsure].fois, neuf = prixVehicule(v === voiture ? voiture.fiche : moto.fiche);
+  $("garage-km").textContent = `Compteur : ${carnet.km.toFixed(carnet.km < 100 ? 1 : 0).replace(".", ",")} km`;
+  const faire = (l: readonly Organe[]) => {
+    for (const k of l) { const r = garageStore.entretenir(genre, id, k, garageStore.illimite ? 0 : coutEntretien(k, neuf)); if (!r.ok) { dire(r.raison ?? "Crédits insuffisants", 2.2); break; } }
+    rendreGarage();
+  };
+  const dus = LISTE_ORGANES.filter((k) => carnet.use[k] >= 0.8), tout = document.createElement("button");
+  tout.type = "button"; tout.disabled = dus.length === 0;
+  tout.textContent = dus.length ? `Faire tout l'entretien dû${garageStore.illimite ? "" : ` (${euros(dus.reduce((t, k) => t + coutEntretien(k, neuf), 0))})`}` : "Entretien à jour";
+  tout.onclick = () => faire(dus);
+  $("garage-entretien").replaceChildren(...LISTE_ORGANES.map((k) => {
+    const ligne = document.createElement("div"), nom = document.createElement("strong"), etat = document.createElement("span"), b = document.createElement("button"), jauge = document.createElement("i"), use = carnet.use[k], reste = kmRestants(carnet, k, genre, fois);
+    ligne.className = "entretien-ligne"; if (use >= 1) ligne.classList.add("retard"); else if (use >= 0.8) ligne.classList.add("bientot");
+    nom.textContent = ORGANES[k].nom;
+    etat.textContent = !fois && use < 1 ? "Suivi désactivé" : use >= 1 ? `En retard : ${ORGANES[k].dire.toLowerCase()}` : `Dans ${reste < 10 ? reste.toFixed(1).replace(".", ",") : Math.round(reste).toLocaleString("fr-FR")} km`;
+    jauge.style.width = `${Math.min(100, use * 100)}%`;
+    b.type = "button"; b.disabled = use < 0.05; b.textContent = garageStore.illimite ? "Remettre à neuf" : euros(coutEntretien(k, neuf)); b.onclick = () => faire([k]);
+    ligne.append(nom, etat, b, jauge); return ligne;
+  }), tout);
 
   // Pièces performance
   const contPieces = $("garage-pieces");
@@ -1033,7 +1091,7 @@ function rendreGarage() {
       const l1 = document.createElement("span");
       l1.textContent = NOMS_NIVEAUX[n];
       const l2 = document.createElement("strong");
-      l2.textContent = equipe ? "Équipé" : debloque ? "Acquis" : garageStore.illimite ? "Offert" : `${prix.toLocaleString("fr-FR")} $`;
+      l2.textContent = equipe ? "Équipé" : debloque ? "Acquis" : garageStore.illimite ? "Offert" : `${prix.toLocaleString("fr-FR")} €`;
       b.append(l1, l2);
       b.onclick = () => {
         const res = garageStore.acheterPiece(genre, id, cat.id, n);
@@ -1083,7 +1141,7 @@ function rendreGarage() {
   const makeSwatch = (nom: string, hex: number, actif: boolean, acquis: boolean, prix: number, fn: () => void) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "pastille"; b.style.background = hexCss(hex);
-    b.title = `${nom}${acquis ? " (acquis)" : garageStore.illimite ? "" : ` (${prix} $)`}`;
+    b.title = `${nom}${acquis ? " (acquis)" : garageStore.illimite ? "" : ` (${prix} €)`}`;
     b.setAttribute("aria-label", b.title);
     b.setAttribute("aria-pressed", String(actif));
     b.onclick = fn;
@@ -1139,7 +1197,7 @@ function rendreGarage() {
       garageStore.acheterVisuel("voiture", id, "aileron", false);
       reconstruireVehiculeActif(); rendreGarage();
     });
-    const bOn = makeReset(prep.aileronAchete ? "Aileron sport (acquis)" : garageStore.illimite ? "Aileron sport" : `Aileron sport (${PRIX_AILERON} $)`, actuelAil, () => {
+    const bOn = makeReset(prep.aileronAchete ? "Aileron sport (acquis)" : garageStore.illimite ? "Aileron sport" : `Aileron sport (${PRIX_AILERON} €)`, actuelAil, () => {
       const r = garageStore.acheterVisuel("voiture", id, "aileron", true);
       if (!r.ok) { dire(r.raison ?? "Crédits insuffisants", 2); return; }
       reconstruireVehiculeActif(); rendreGarage();
@@ -1243,12 +1301,12 @@ function assurerVehicule() {
 }
 let venteAConfirmer = "";
 function vendreActif() {
-  const f = v === voiture ? voiture.fiche : moto.fiche, genre = v.genre, prix = prixReprise(prixVehicule(f), degatsActifs().total);
+  const f = v === voiture ? voiture.fiche : moto.fiche, genre = v.genre, prix = Math.round((prixReprise(prixVehicule(f), degatsActifs().total) * decote(garageStore.carnet(genre, f.id), ECHELLES[echelleUsure].fois)) / 50) * 50;
   if (garageStore.parc.length < 2) { dire("C'est votre seul véhicule : achetez-en un autre d'abord", 2.6); return; }
-  if (venteAConfirmer !== f.id) { venteAConfirmer = f.id; dire(`Touchez encore pour vendre ${f.nom}, pièces comprises, ${dollars(prix)}`, 3.5); return; }
+  if (venteAConfirmer !== f.id) { venteAConfirmer = f.id; dire(`Touchez encore pour vendre ${f.nom}, pièces comprises, ${euros(prix)}`, 3.5); return; }
   venteAConfirmer = "";
   if (!garageStore.vendreVehicule(genre, f.id, prix)) return;
-  reparerVehicule(v, true); assurerVehicule(); garder(); dire(`Vendu ${dollars(prix)}`, 2.5);
+  reparerVehicule(v, true); assurerVehicule(); garder(); dire(`Vendu ${euros(prix)}`, 2.5);
 }
 // --- Nouvelle partie
 let campagneAConfirmer = -1;
@@ -1262,7 +1320,7 @@ function ouvrirCampagne() {
   $("campagne-info").textContent = neuve ? "" : "Recommencer efface l'argent, les véhicules, les missions, les médailles et les routes découvertes de la partie normale. Pour la garder, enregistrez-la d'abord dans un fichier (onglet Partie).";
   $("campagne-budgets").replaceChildren(...budgets.map((d) => {
     const b = document.createElement("button"), n = document.createElement("span"), s = document.createElement("strong"), t = document.createElement("small");
-    b.type = "button"; n.textContent = DIFFICULTES[d].nom; s.textContent = dollars(DIFFICULTES[d].somme); t.textContent = DIFFICULTES[d].dire;
+    b.type = "button"; n.textContent = DIFFICULTES[d].nom; s.textContent = euros(DIFFICULTES[d].somme); t.textContent = DIFFICULTES[d].dire;
     b.append(n, s, t); b.onclick = () => commencer(d, DIFFICULTES[d].somme);
     return b;
   }));
@@ -1270,7 +1328,7 @@ function ouvrirCampagne() {
 function commencer(d: Difficulte, somme: number) {
   if (garageStore.parc.length && campagneAConfirmer !== somme) {
     campagneAConfirmer = somme;
-    $("campagne-info").textContent = `La partie normale en cours sera effacée. Touchez encore pour repartir avec ${dollars(somme)}.`;
+    $("campagne-info").textContent = `La partie normale en cours sera effacée. Touchez encore pour repartir avec ${euros(somme)}.`;
     return;
   }
   difficulte = d;
@@ -1393,7 +1451,7 @@ function finirEpreuve() {
   $("fin-nom").textContent = `${e.s.nom} • ${r.raison}`;
   $("fin-medaille").textContent = NOMS_MEDAILLES[r.medaille];
   const suivant = r.medaille < 3 ? `${NOMS_MEDAILLES[r.medaille + 1]} : ${texteSeuil(e.s.mesure, e.seuils[r.medaille])}` : "";
-  $("fin-detail").textContent = [`Résultat : ${texteMesure(e.s.mesure, r.valeur)}${record ? ", votre record" : ""}`, suivant, gain ? `Prime : +${dollars(gain)}` : ""].filter(Boolean).join("\n");
+  $("fin-detail").textContent = [`Résultat : ${texteMesure(e.s.mesure, r.valeur)}${record ? ", votre record" : ""}`, suivant, gain ? `Prime : +${euros(gain)}` : ""].filter(Boolean).join("\n");
   $("epreuve-fin").hidden = false;
   $("btn-menu").hidden = true;
   $("fin-rejouer").focus();
@@ -1486,7 +1544,7 @@ function menu() {
     bouton(mode === "bac" ? `Choisir un véhicule (${MOTOS.length + VOITURES.length})` : `Garage et achat (${garageStore.parc.length} sur ${MOTOS.length + VOITURES.length})`, false, () => montrerShowroom()),
     ...(aMoi("moto") ? [bouton(`Moto : ${aMoi("moto")}`, v === moto, () => { if (v !== moto) changerVehicule(moto); })] : []),
     ...(aMoi("voiture") ? [bouton(`Voiture : ${aMoi("voiture")}`, v === voiture, () => { if (v !== voiture) changerVehicule(voiture); })] : []),
-    ...(mode === "bac" || epreuve || garageStore.parc.length < 2 ? [] : [bouton(`Vendre (${dollars(prixReprise(prixVehicule(v === voiture ? voiture.fiche : moto.fiche), degatsActifs().total))})`, false, vendreActif)]),
+    ...(mode === "bac" || epreuve || garageStore.parc.length < 2 ? [] : [bouton(`Vendre (${euros(prixReprise(prixVehicule(v === voiture ? voiture.fiche : moto.fiche), degatsActifs().total))})`, false, vendreActif)]),
   );
   const f = v === moto ? moto.fiche : voiture.fiche;
   const res = f.electrique ? `${f.reservoir} kWh` : `${f.reservoir} L`;
@@ -1609,9 +1667,11 @@ function menu() {
   })));
   $("argent").replaceChildren(...(Object.keys(DIFFICULTES) as Difficulte[]).filter((d) => d !== "libre" || difficulte === "libre").map((d) => bouton(DIFFICULTES[d].nom, difficulte === d, () => { difficulte = d; garder(); })));
   $("nouvelle-partie").onclick = () => ouvrirCampagne();
-  $("argent-info").textContent = `Vous avez ${dollars(garageStore.credits)}. ${DIFFICULTES[difficulte].dire}`;
+  $("argent-info").textContent = `Vous avez ${euros(garageStore.credits)}. ${DIFFICULTES[difficulte].dire}`;
+  $("usures").replaceChildren(...(Object.keys(ECHELLES) as Echelle[]).map((k) => bouton(ECHELLES[k].nom, k === echelleUsure, () => { echelleUsure = k; garder(); })));
+  $("usure-info").textContent = echelleUsure === "aucun" ? "Aucun entretien à faire." : `Vidange tous les ${Math.round(15_000 / ECHELLES[echelleUsure].fois).toLocaleString("fr-FR")} km, pneus tous les ${Math.round(40_000 / ECHELLES[echelleUsure].fois).toLocaleString("fr-FR")} km en conduite normale. En retard, le véhicule perd en puissance, en freinage et en tenue de route.`;
   $("assurances").replaceChildren(...(Object.keys(ASSURANCES) as Assurance[]).map((k) => bouton(ASSURANCES[k].nom, k === assurance, () => { assurance = k; garder(); })));
-  $("assurance-info").textContent = `${ASSURANCES[assurance].dire} Valeur du véhicule : ${dollars(prixVehicule(v === voiture ? voiture.fiche : moto.fiche))}.`;
+  $("assurance-info").textContent = `${ASSURANCES[assurance].dire} Valeur du véhicule : ${euros(prixVehicule(v === voiture ? voiture.fiche : moto.fiche))}.`;
   $("circulation").replaceChildren(...Object.keys(CIRCULATIONS).map((c) => bouton(CIRCULATIONS[c][0], c === circulation, () => reglerCirculation(c))));
   $("conduites").replaceChildren(...Object.keys(CONDUITES).map((c) => bouton(CONDUITES[c][0], c === conduite, () => { conduite = c; if (traficActif instanceof TraficReseau) traficActif.erreurs = CONDUITES[c][1]; garder(); })));
   $("conduite-info").textContent = CONDUITES[conduite][2] + (traficActif instanceof TraficReseau ? "" : " Sans effet sur la piste d'essai.");
@@ -2166,7 +2226,7 @@ function avancer(dt: number) {
       payerPlein();
       const unite = v.electrique ? "kWh" : "L";
       const label = v.electrique ? "Recharge terminée" : "Plein terminé";
-      dire(`${label} (${litresPlein.toFixed(1).replace(".", ",")} ${unite} — ${coutPlein.toFixed(2).replace(".", ",")} $)`, 3);
+      dire(`${label} (${litresPlein.toFixed(1).replace(".", ",")} ${unite} — ${coutPlein.toFixed(2).replace(".", ",")} €)`, 3);
       enRavitaillement = false;
       son.pompe(false);
     }
@@ -2174,7 +2234,7 @@ function avancer(dt: number) {
     if (enRavitaillement) {
       const unite = v.electrique ? "kWh" : "L";
       payerPlein();
-      if (litresPlein > 0.2) dire(`+${litresPlein.toFixed(1).replace(".", ",")} ${unite} (${coutPlein.toFixed(2).replace(".", ",")} $)`, 2.2);
+      if (litresPlein > 0.2) dire(`+${litresPlein.toFixed(1).replace(".", ",")} ${unite} (${coutPlein.toFixed(2).replace(".", ",")} €)`, 2.2);
       enRavitaillement = false;
     }
     son.pompe(false);
@@ -2187,6 +2247,7 @@ function avancer(dt: number) {
   // Mise à jour des missions de livraison (prise auto & livraison auto à basse vitesse)
   v.masseCargaison = epreuve ? epreuve.s.charge ?? 0 : livraisons.masseTotaleEnCours();
   mesurerConfort(dte);
+  suivreRoute(dte);
   livraisons.majorationTaxi = v === voiture && voiture.fiche.visuel.taxi ? 1.25 : 1;
   const evsLiv = epreuve ? [] : livraisons.mettreAJour(v.x, v.z, v.vitesse, dte);
   if (evsLiv.length) sauverMissions();
@@ -2198,11 +2259,13 @@ function avancer(dt: number) {
       const recu = gagner(ev.gain);
       const taxi = estTaxi(ev.mission);
       const details = [
-        ev.bonusRapide > 0 ? `rapide +${selonNiveau(ev.bonusRapide)} $` : "",
-        ev.bonusIntact > 0 ? `${taxi ? "pourboire" : "intact"} +${selonNiveau(ev.bonusIntact)} $` : "",
-        ev.penaliteCasse > 0 ? `${taxi ? "inconfort" : "casse"} −${selonNiveau(ev.penaliteCasse)} $` : "",
+        ev.bonusRapide > 0 ? `rapide +${selonNiveau(ev.bonusRapide)} €` : "",
+        ev.bonusEco > 0 ? `éco-conduite +${selonNiveau(ev.bonusEco)} €` : "",
+        ev.bonusIntact > 0 ? `${taxi ? "pourboire" : "intact"} +${selonNiveau(ev.bonusIntact)} €` : "",
+        ev.penaliteCasse > 0 ? `${taxi ? "inconfort" : "casse"} −${selonNiveau(ev.penaliteCasse)} €` : "",
       ].filter(Boolean).join(", ");
-      const bonusTxt = details ? ` (${details})` : "";
+      const c = ev.mission.eco && !ev.bonusEco ? consoEco(ev.mission.eco) : null;
+      const bonusTxt = c !== null && c > ev.mission.eco!.cible ? ` (éco manqué : ${virgule(c)} pour ${virgule(ev.mission.eco!.cible)} L/100${details ? `, ${details}` : ""})` : details ? ` (${details})` : "";
       dire(`${taxi ? "Course terminée" : "Livré"}${plus(recu)}${recu ? bonusTxt : ""}`, 3.4);
       v.masseCargaison = livraisons.masseTotaleEnCours();
     }
@@ -2214,7 +2277,7 @@ function avancer(dt: number) {
   montrerJaugeWheeling();
   if (figure) {
     const prime = gagner(primes.prime(figure, temps));
-    dire(prime ? `${figure} (+${prime} $)` : figure, 2.0);
+    dire(prime ? `${figure} (+${prime} €)` : figure, 2.0);
   }
   const frole = frolements.suivre(v, traficActif.usagers, temps);
   if (frole) {
@@ -2299,7 +2362,7 @@ function image(t: number) {
       acceleroActif: entrees.mobile.utiliseAccelero,
       inclinaison: entrees.mobile.directionCourante,
       enRavitaillement,
-      credits: garageStore.illimite ? Infinity : garageStore.credits,
+      credits: garageStore.illimite ? Infinity : garageStore.credits, compteur: texteCompteur(), eco: texteEco(),
       degats: degatsActifs(),
       livraisons: epreuve ? balisesEpreuve : livraisons.actives,
       capacite: epreuve ? undefined : capaciteActuelle(),

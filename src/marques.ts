@@ -57,7 +57,7 @@ const NOMS_MOTOS: Record<string, string> = {
   libellule_400: "Akashiro|Libellule 400", circaete: "Akashiro|Circaète 1000", ouragan: "Akashiro|Ouragan Kompressor", crecerelle250: "Tsuruga|Crécerelle 250", gypaete: "Tsuruga|Gypaète 1000",
   hobereau: "Tsuruga|Hobereau 750", busard: "Tsuruga|Busard 1340", panigale_v4: "Felsina|Corsa V4", hyper950: "Felsina|Acrobata 950", vagabonde: "Felsina|Vagabonda 800",
   merle: "Felsina|Merlo 1000", autour: "Felsina|Astore 937", roadster: "Felsina|Astore 821", gerfaut: "Felsina|Girifalco V4", trail: "Hinksford|Rambler 900",
-  bonneville: "Hinksford|Saltway 900", guepard: "Hinksford|Guépard 765", epervier: "Hinksford|Harrier 800", bourdon: "Hinksford|Bourdon 1200", daytona: "Hinksford|Sirocco 675",
+  bonneville: "Hinksford|Saltway 900", fleetway: "Hinksford|Fleetway 1200", brightway: "Hinksford|Brightway 1200", guepard: "Hinksford|Guépard 765", epervier: "Hinksford|Harrier 800", bourdon: "Hinksford|Bourdon 1200", daytona: "Hinksford|Sirocco 675",
   sportive: "Isarwerk|Falke 1000", chamois1200: "Isarwerk|Gämse 1200", mouflon: "Isarwerk|Mufflon 1250", grue: "Isarwerk|Kranich 1000", chacal: "Alpkraft|Schakal 690",
   supermotard: "Vättern|Motard 450", aspic: "Noalese|Aspide 1100", colibri125: "Varesina|Colibri 125", hirondelle: "Redditch|Hirondelle 350", custom: "Milwood|Prairie 1200",
   coyote: "Milwood|Coyote 883", mammouth: "Milwood|Mammoth 1900", hibou: "Milwood|Owl 1800", electrique: "Voltane|Volute", etincelle: "Voltane|Étincelle 11 kW",

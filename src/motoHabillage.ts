@@ -328,7 +328,7 @@ export function phareFourche(F: Forge, V: Forge, G: Gabarit) {
         V.de(VITRE).voile([[[-0.26, 0.1, -0.12], [0, 0.1, -0.2], [0.26, 0.1, -0.12]], [[-0.3, 0.34, -0.06], [0, 0.36, -0.13], [0.3, 0.34, -0.06]], [[-0.24, 0.58, 0.03], [0, 0.62, -0.03], [0.24, 0.58, 0.03]]], { sub: 4 });
         F.de(CHROME).sym(() => F.barre([xT, 0.04, -0.03], [0.2, 0.2, -0.13], 0.007, 0.007, 6));
       }
-      if (G.variante === "cafe") {
+      if (G.variante === "cafe" && G.arch !== "twin") {
         // Tête de fourche ronde et courte, petite bulle fumée.
         F.de(C.corps).tour([[0.03, r * 1.05], [0.0, r * 1.22], [-0.045, r * 1.42], [-0.1, r * 1.5]], { seg: 24, p: [0, y, z], rot: [0, Math.PI / 2, 0] });
         V.de(VITRE_FUMEE).voile([[[-0.095, y + 0.085, z + 0.06], [0, y + 0.12, z + 0.035], [0.095, y + 0.085, z + 0.06]], [[-0.085, y + 0.15, z + 0.105], [0, y + 0.19, z + 0.09], [0.085, y + 0.15, z + 0.105]]], { sub: 3 });
@@ -696,6 +696,8 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
       if (id === "mono500") return dessus(v, 32) && u > 0.04 && u < 0.94 ? C.accent : null; // bande de course sur le dessus
       if (id === "alouette350") return null;
       if (id === "bonneville") return (h > 0.5 && h < 0.68 || Math.abs(h) < 0.1 && u > 0.35 && u < 0.65) && u > 0.08 && u < 0.92 ? C.accent : (u > 0.5 && u < 0.62 && h > 0.05 && h < 0.3 ? NOIRMAT : null);
+      if (id === "fleetway") return h > 0.2 && h < 0.27 && u > 0.1 && u < 0.5 || h > 0.78 && u > 0.05 && u < 0.95 ? C.accent : null; // dessus noir et filet bas
+      if (id === "brightway") return dessus(v, 28) && u > 0.04 && u < 0.94 ? C.accent : null; // bande de course
       if (scr) return h > 0.52 && h < 0.66 && u > 0.08 && u < 0.92 ? C.accent : null;
       return h > 0.5 && h < 0.72 && u > 0.08 && u < 0.92 ? C.accent : null;
     };

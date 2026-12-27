@@ -17,7 +17,7 @@ export interface FicheMoto {
   /** Marque et modèle affichés, posés par marques.ts ; `nom` devient « marque modèle ». */
   marque?: string;
   modele?: string;
-  /** Prix neuf en dollars, s'il ne suit pas l'estimation de valeur.ts. */
+  /** Prix neuf en euros, s'il ne suit pas l'estimation de valeur.ts. */
   prix?: number;
   id: string;
   nom: string;

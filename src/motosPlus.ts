@@ -78,6 +78,21 @@ const MODELES: readonly Modele[] = [
     } },
   { ref: "MONO500", id: "hirondelle", nom: "Hirondelle 350", categorie: "Classique", architecture: "Mono 350 cm³ longue course", description: "Vingt chevaux, un poum-poum paisible et tout le temps devant soi.", ch: 20, masse: 186, regime: 0.92, finale: 1.12, visuel: { couleur: 0x5c1f2a, accent: 0xd8b25a }, plus: { scx: 0.6, freinAvant: 600, freinArriere: 440, empattement: 1.39, angleColonne: 0.46, chasse: 0.106, rayonAvant: 0.33, rayonArriere: 0.32, reservoir: 13 } },
   { ref: "MONO500", id: "bonneville", nom: "Saltway 900", categorie: "Classique", architecture: "Twin parallèle 900", description: "Bicylindre néo-rétro : couple généreux et chromes assumés.", ch: 65, masse: 228, regime: 1.05, finale: 0.72, grip: 1.05, visuel: { couleur: 0x20435c, accent: 0xd8dce2 }, plus: { scx: 0.54, reservoir: 14, empattement: 1.45, angleColonne: 0.445, chasse: 0.104, rayonAvant: 0.315, rayonArriere: 0.315 } },
+  // Les deux grandes sœurs 1200 calées à 270° : roadster et café racer. Puissance, couple, masse tous pleins faits, empattement, colonne et réservoir d'origine.
+  { ref: "ROADSTER", id: "fleetway", nom: "Fleetway 1200", categorie: "Roadster néo-rétro", architecture: "Twin parallèle 1200", description: "La classique qui a pris des muscles : 112 N·m dès 4 250 tr/min, jantes à bâtons, double disque et deux silencieux noirs qui grondent.", ch: 105, masse: 216, grip: 1.04,
+    visuel: { style: "retro500", couleur: 0xa9b0b7, accent: 0x1b1d21, jantes: 0x1b1c20 },
+    plus: {
+      empattement: 1.413, angleColonne: 0.389, chasse: 0.0916, reservoir: 14.5, scx: 0.52,
+      couple: [[0, 52], [1500, 86], [2500, 103], [4250, 112], [5500, 109], [6500, 104], [7250, 100], [7750, 95.2], [8200, 78], [8700, 42]],
+      ralenti: 1050, zoneRouge: 8000, rupteur: 8300, inertieMoteur: 0.032, finale: 2.3,
+    } },
+  { ref: "ROADSTER", id: "brightway", nom: "Brightway 1200", categorie: "Café racer", architecture: "Twin parallèle 1200", description: "Bracelets, dosseret et mégaphones relevés : le même gros twin, réglé pour filer d'un café à l'autre.", ch: 105, masse: 217, grip: 1.08,
+    visuel: { style: "retro500", couleur: 0x8c1a1e, accent: 0xc9ced4, jantes: 0xc3c8ce },
+    plus: {
+      empattement: 1.415, angleColonne: 0.398, chasse: 0.092, reservoir: 14.5, scx: 0.46,
+      couple: [[0, 52], [1500, 86], [2500, 104], [4250, 112], [5500, 110], [6500, 106], [7500, 98.3], [8100, 80], [8700, 42]],
+      ralenti: 1050, zoneRouge: 8000, rupteur: 8300, inertieMoteur: 0.030, finale: 2.3,
+    } },
   // Roadster CP2 : masse, empattement, colonne, chasse, réservoir, couple et étagement d'origine du modèle dont il s'inspire.
   { ref: "ROADSTER", id: "mesange_mt", nom: "Mésange 700", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "Bicylindre calé à 270° : 67 N·m dès 6 500 tr/min, 184 kg, une roue avant joueuse et un grand sourire.", ch: 73.4, masse: 184,
     visuel: { style: "mt", couleur: 0x15171b, accent: 0x5a616b, jantes: 0x1b1d21 },

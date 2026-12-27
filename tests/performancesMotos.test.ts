@@ -11,6 +11,7 @@ const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
 /** Chiffres d'essais des machines dont chaque moto s'inspire : 0-100 (s), vitesse maxi (km/h), arrêt depuis 100 km/h (m). */
 const REPERES: Record<string, [number, number, number]> = {
   alouette350: [13.1, 126, 46], mesange_mt: [3.8, 207, 39.4], custom: [5.3, 190, 44], chamois1200: [3.6, 219, 39.8],
+  fleetway: [3.6, 217, 39.5], brightway: [3.6, 220, 39.5],
   supersport600: [3.5, 262, 38.5], busard: [3.0, 295, 40.6], gt: [3.3, 245, 42], electrique: [3.8, 194, 41],
 };
 

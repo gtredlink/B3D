@@ -2,6 +2,7 @@
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
+import { carnetNeuf, lireCarnet, type Carnet, type Organe } from "./usure.ts";
 import { DIFFICULTES } from "./valeur.ts";
 import type { StockageSimple } from "./carte/memoire.ts";
 import type { Obstacle } from "./chocs.ts";
@@ -161,6 +162,22 @@ const ADD_ANGLE_MOTO = [0, 0.03, 0.05, 0.07] as const;
 
 const niv = (n: number | undefined) => Math.max(0, Math.min(3, Math.floor(n ?? 0)));
 
+/** Couple gagné par point de suralimentation ajouté. */
+const GAIN_BOOST = 0.28;
+
+/**
+ * Rapports de boîte d'un moteur préparé. La puissance en plus fait monter la vitesse d'équilibre face à l'air : si le dernier
+ * rapport y amenait le moteur au rupteur, la boîte est rallongée, à peine en première et de plus en plus vers la dernière.
+ */
+export function etagerBoite(f: { rapports: readonly number[]; finale: number; primaire?: number; rupteur: number; couple: readonly (readonly [number, number])[]; scx: number; masse: number }, rayon: number, gain = 1): number[] {
+  const n = f.rapports.length, watts = Math.max(...f.couple.map(([t, nm]) => (t <= f.rupteur ? (nm * t * Math.PI) / 30 : 0))) * 0.94;
+  let v = 20; while (v < 160 && 0.6 * f.scx * v ** 3 + 0.015 * (f.masse + 80) * 9.81 * v < watts) v += 0.25;
+  const regime = (v / rayon) * (30 / Math.PI) * f.finale * (f.primaire ?? 1) * f.rapports[n - 1], k = Math.min(1, (f.rupteur * 0.94) / regime);
+  // Le couple en plus ferait seulement patiner la roue en première : elle est rallongée elle aussi, et l'écart se referme vers la prise directe.
+  const court = n > 1 ? Math.max(1, gain) ** -0.75 : 1;
+  return f.rapports.map((r, i) => { const p = n > 1 ? i / (n - 1) : 1; return Math.round(r * k ** (p * p) * court ** (1 - p) * 1000) / 1000; });
+}
+
 /** Applique une préparation à une fiche moto SANS muter l'objet d'origine. */
 export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehicule): FicheMoto {
   if (!prep) return base;
@@ -179,8 +196,10 @@ export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehi
   const fMu = FAC_MU[nPne];
   const fDer = FAC_DERIVE[nPne];
 
+  const rayon = base.rayonArriere, masse = Math.round(base.masse * fm), rapports = nMot || nTur ? etagerBoite({ ...base, couple, masse, rupteur: base.rupteur + dRupt }, rayon, mulCouple) : base.rapports;
   return {
     ...base,
+    rapports,
     visuel: {
       ...base.visuel,
       couleur: typeof prep.couleur === "number" ? prep.couleur : base.visuel.couleur,
@@ -217,7 +236,8 @@ export function appliquerPreparationVoiture(base: FicheVoiture, prep?: Preparati
   const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids);
   const nPne = niv(p.pneus), nFre = niv(p.freins), nCha = niv(p.chassis);
 
-  const mulCouple = base.electrique ? FAC_MOTEUR_ELEC[nMot] * FAC_ADMISSION[nTur] : FAC_MOTEUR[nMot];
+  const gainTurbo = nTur > 0 ? (base.turbo ? Math.min(2.2, base.turbo.boost + ADD_BOOST[nTur]) - base.turbo.boost : ADD_BOOST[nTur]) : 0;
+  const mulCouple = base.electrique ? FAC_MOTEUR_ELEC[nMot] * FAC_ADMISSION[nTur] : FAC_MOTEUR[nMot] * (1 + Math.max(0, gainTurbo) * GAIN_BOOST);
   const dRupt = base.electrique ? 0 : ADD_RUPTEUR[nMot];
   const scaleRpm = base.rupteur > 0 ? (base.rupteur + dRupt) / base.rupteur : 1;
   const couple = base.couple.map(([rpm, nm]) => [Math.round(rpm * scaleRpm), Math.round(nm * mulCouple * 10) / 10] as const);
@@ -244,10 +264,12 @@ export function appliquerPreparationVoiture(base: FicheVoiture, prep?: Preparati
   const fFr = FAC_FREINS[nFre];
   const fMu = FAC_MU[nPne];
   const fDer = FAC_DERIVE[nPne];
-  const mulEmbr = Math.max(1, mulCouple * (turbo ? 1 + turbo.boost * 0.28 : 1));
+  const mulEmbr = Math.max(1, mulCouple * (turbo ? 1 + turbo.boost * GAIN_BOOST : 1));
 
+  const masse = Math.round(base.masse * fm), rapports = nMot || nTur ? etagerBoite({ ...base, couple, masse, rupteur: base.rupteur + dRupt }, base.rayonRoue, mulCouple) : base.rapports;
   return {
     ...base,
+    rapports,
     turbo,
     visuel: {
       ...base.visuel,
@@ -288,6 +310,8 @@ interface EtatGarageStocke {
   preparations: Record<string, PreparationVehicule>;
   /** Véhicules achetés, « genre:id ». Absent : partie d'avant la campagne. */
   possedes?: string[];
+  /** Kilométrage et usure, « genre:id ». */
+  carnets?: Record<string, Carnet>;
 }
 
 export const CLE_GARAGE = "b3d.garage.v1";
@@ -331,6 +355,7 @@ export class GestionnaireGarage {
       if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.round(p.credits));
       if (typeof p.depart === "number" && Number.isFinite(p.depart)) this.etat.depart = Math.max(0, Math.min(CREDITS_MAX, Math.round(p.depart)));
       this.etat.possedes = Array.isArray(p.possedes) ? p.possedes.filter((c): c is string => typeof c === "string") : undefined;
+      if (p.carnets && typeof p.carnets === "object") this.etat.carnets = Object.fromEntries(Object.entries(p.carnets).map(([k, c]) => [k, lireCarnet(c)]));
       if (p.preparations && typeof p.preparations === "object") this.etat.preparations = p.preparations;
     } catch { /* données invalides : valeurs par défaut */ }
   }
@@ -379,7 +404,7 @@ export class GestionnaireGarage {
   }
   acheterVehicule(genre: GenreVehicule, id: string, prix: number): { ok: boolean; raison?: string } {
     if (this.possede(genre, id)) return { ok: true };
-    if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} $` };
+    if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     (this.etat.possedes ??= []).push(this.cleVeh(genre, id));
     this.sauver();
     return { ok: true };
@@ -389,10 +414,20 @@ export class GestionnaireGarage {
     const cle = this.cleVeh(genre, id), l = this.etat.possedes ?? [];
     if (this.illimite || l.length < 2 || !l.includes(cle)) return false;
     this.etat.possedes = l.filter((c) => c !== cle);
-    delete this.etat.preparations[cle];
+    delete this.etat.preparations[cle]; delete this.etat.carnets?.[cle];
     this.etat.credits += Math.max(0, Math.round(prix));
     this.sauver();
     return true;
+  }
+
+  /** Carnet du véhicule, modifiable sur place ; `garderCarnets` l'enregistre. */
+  carnet(genre: GenreVehicule, id: string): Carnet { return ((this.etat.carnets ??= {})[this.cleVeh(genre, id)] ??= carnetNeuf()); }
+  garderCarnets() { this.sauver(); }
+  /** Paie et remet un organe à neuf. */
+  entretenir(genre: GenreVehicule, id: string, organe: Organe, prix: number): { ok: boolean; raison?: string } {
+    if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
+    this.carnet(genre, id).use[organe] = 0; this.sauver();
+    return { ok: true };
   }
 
   ajouterCredits(montant: number) {
@@ -438,7 +473,7 @@ export class GestionnaireGarage {
     const n = niv(niveau);
     const cout = this.prixPiece(genre, id, cat, n);
     if (cout > 0 && !this.depenser(cout)) {
-      return { ok: false, raison: `Crédits insuffisants (${cout.toLocaleString("fr-FR")} $ requis)` };
+      return { ok: false, raison: `Crédits insuffisants (${cout.toLocaleString("fr-FR")} € requis)` };
     }
     prep.pieces[cat] = n;
     if (n > (prep.debloque[cat] ?? 0)) prep.debloque[cat] = n;
@@ -457,7 +492,7 @@ export class GestionnaireGarage {
       if (valeur === null) { prep.couleur = null; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Couleur invalide" };
       if (!prep.couleursAchetees.includes(valeur)) {
-        if (!this.depenser(PRIX_PEINTURE)) return { ok: false, raison: `Crédits insuffisants (${PRIX_PEINTURE} $)` };
+        if (!this.depenser(PRIX_PEINTURE)) return { ok: false, raison: `Crédits insuffisants (${PRIX_PEINTURE} €)` };
         prep.couleursAchetees.push(valeur);
       }
       prep.couleur = valeur;
@@ -465,7 +500,7 @@ export class GestionnaireGarage {
       if (valeur === null) { prep.jantes = null; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Teinte invalide" };
       if (!prep.jantesAchetees.includes(valeur)) {
-        if (!this.depenser(PRIX_JANTES)) return { ok: false, raison: `Crédits insuffisants (${PRIX_JANTES} $)` };
+        if (!this.depenser(PRIX_JANTES)) return { ok: false, raison: `Crédits insuffisants (${PRIX_JANTES} €)` };
         prep.jantesAchetees.push(valeur);
       }
       prep.jantes = valeur;
@@ -473,13 +508,13 @@ export class GestionnaireGarage {
       if (valeur === null || valeur === "aucun") { prep.accent = valeur; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Teinte invalide" };
       if (!prep.accentsAchetes.includes(valeur)) {
-        if (!this.depenser(PRIX_ACCENT)) return { ok: false, raison: `Crédits insuffisants (${PRIX_ACCENT} $)` };
+        if (!this.depenser(PRIX_ACCENT)) return { ok: false, raison: `Crédits insuffisants (${PRIX_ACCENT} €)` };
         prep.accentsAchetes.push(valeur);
       }
       prep.accent = valeur;
     } else if (champ === "aileron") {
       if (valeur === true && !prep.aileronAchete) {
-        if (!this.depenser(PRIX_AILERON)) return { ok: false, raison: `Crédits insuffisants (${PRIX_AILERON} $)` };
+        if (!this.depenser(PRIX_AILERON)) return { ok: false, raison: `Crédits insuffisants (${PRIX_AILERON} €)` };
         prep.aileronAchete = true;
       }
       prep.aileron = valeur === null ? null : Boolean(valeur);

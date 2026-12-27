@@ -1,7 +1,7 @@
 /** Habitacle : planche de bord sculptée, combiné, écran, console, volant, sièges galbés, contre-portes et plancher. Le style de chaque modèle vient de interieurs.ts. */
 import * as THREE from "three";
-import { geometries, type Caisse } from "./autoCaisse.ts";
-import { M, Soupe } from "./autoCoque.ts";
+import { geometries, type Caisse, type Geometries } from "./autoCaisse.ts";
+import { M, P, Soupe } from "./autoCoque.ts";
 import { interieurDe } from "./interieurs.ts";
 
 const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, ex = 1, ey = 1, ez = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(ex, ey, ez));
@@ -38,6 +38,8 @@ function galet(lx: number, ly: number, lz: number, r = 0.03, _seg = 1): THREE.Bu
 }
 
 export interface Habitacle {
+  /** Plages de sommets des garnitures de porte dans `fixe` et `nuit`. */
+  pieces: { fixe: Geometries["pieces"]; nuit: Geometries["pieces"] };
   /** Géométrie fixe (matériau opaque à palette). */
   fixe: THREE.BufferGeometry;
   /** Volant, centré sur son moyeu, dans son plan (il tourne autour de z). */
@@ -438,6 +440,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   }
 
   // Contre-portes : panneau, accoudoir et poignée, strictement à l'intérieur des flancs sur toute leur longueur.
+  const debutPortes = so.nt;
   for (const s of [-1, 1]) {
     // Baie très avancée : la contre-porte reste entre les passages de roue.
     const z0 = it.epure ? Math.max(zAv + 0.12, c.zEssAv + c.arche + 0.17) : zAv + 0.12, z1 = Math.max(z0 + 0.3, Math.min(zAr - 0.06, ca.zPorteAr + 0.22, it.epure ? c.zEssAr - c.arche - 0.17 : 99)), zc = (z0 + z1) / 2;
@@ -446,13 +449,15 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     const xP = Math.max(0.22, demiIntPlage(z0, z1, yPl + hP * 0.5, 0.095) - 0.025);
     // Au droit de la roue arrière, seul le haut du panneau continue : sa garniture se verrait dans le passage de roue.
     const zArche = Math.max(z0 + 0.3, Math.min(z1, c.zEssAr - c.arche - 0.02)), yHaut = yPl + hP + 0.02, yArche = m.r + c.arche + 0.02;
-    so.geo(galet(0.045, hP, zArche - z0, 0.02, 1), M.TISSU, GARNI, place(s * xP, yPl + hP * 0.5 + 0.02, (z0 + zArche) / 2));
+    so.geo(new THREE.BoxGeometry(0.045, hP, zArche - z0, 1, 4, 10), M.TISSU, GARNI, place(s * xP, yPl + hP * 0.5 + 0.02, (z0 + zArche) / 2));
     if (z1 - zArche > 0.02 && yHaut - yArche > 0.03) so.geo(new THREE.BoxGeometry(0.045, yHaut - yArche, z1 - zArche + 0.02), M.TISSU, GARNI, place(s * xP, (yHaut + yArche) / 2, (zArche + z1) / 2 - 0.01));
     so.geo(galet(0.08, 0.045, (z1 - z0) * 0.52, 0.02, 1), M.TISSU, CUIR, place(s * (xP - 0.035), yPl + hP * 0.56, Math.min(z1 - 0.2, zOeil + 0.05)));
     so.geo(new THREE.BoxGeometry(0.012, 0.02, 0.085), M.ALU, ALU, place(s * (xP - 0.028), yPl + hP * 0.72, Math.max(z0 + 0.15, zOeil - 0.18)));
     so.geo(new THREE.BoxGeometry(0.01, Math.min(0.03, it.hautDecor), (z1 - z0) * 0.6), matDecor, it.teinteDecor, place(s * (xP - 0.022), yPl + hP * 0.84, zc));
-    if (!o.ancien) lum.geo(new THREE.BoxGeometry(0.004, 0.006, (z1 - z0) * 0.55), 0, it.lueur, place(s * (xP - 0.026), yPl + hP * 0.78, zc));
+    if (!o.ancien) lum.geo(new THREE.BoxGeometry(0.004, 0.006, (z1 - z0) * 0.55), 0, it.lueur, place(s * (xP - 0.026), yPl + hP * 0.78, zc), P.PORTE);
   }
+  // La garniture appartient à la porte : elle part avec elle. Au-delà du montant arrière, le panneau de custode reste en place.
+  so.couper((k) => so.v[k + 2] - ca.zPorteAr, (t) => t >= debutPortes, (t) => { so.p[t] = P.PORTE; });
 
   // Rétroviseur intérieur central collé en haut du pare-brise (strictement sous le pavillon).
   if (!barquette) {
@@ -537,9 +542,11 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   const yVol = Math.max(yPl + 0.24, yRay - 0.108);
   // Colonne de direction : du moyeu jusque dans la planche.
   { const a = new THREE.Vector3(xC, yVol, zVol), b = new THREE.Vector3(xC, Math.min(yVol - 0.04, yB - 0.06), zB - 0.06), l = a.distanceTo(b); so.geo(new THREE.CylinderGeometry(0.026, 0.034, l, 8), M.PLASTIQUE, NOIR, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize()), new THREE.Vector3(1, 1, 1))); }
+  const gFixe = geometries(so), gNuit = geometries(lum);
   return {
-    fixe: geometries(so).opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, yVol, zVol), inclVolant,
-    aiguille: geometries(ai).opaque, cadrans, nuit: geometries(lum).opaque, oeil: [xC, yOeil, zOeil],
+    pieces: { fixe: gFixe.pieces, nuit: gNuit.pieces },
+    fixe: gFixe.opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, yVol, zVol), inclVolant,
+    aiguille: geometries(ai).opaque, cadrans, nuit: gNuit.opaque, oeil: [xC, yOeil, zOeil],
     toit: decouvert ? 99 : plafondBoite(zOeil - 0.06, zOeil + 0.2, Math.abs(xC) + 0.08), siege: [Math.max(yPl + 0.12, yOeil - 0.74), zSiege],
   };
 }
