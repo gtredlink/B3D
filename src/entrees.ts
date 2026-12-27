@@ -1,5 +1,5 @@
 /** Clavier, manette et mobile (accéléromètre + tactile), vers les commandes du véhicule. */
-import { ChoixManette, GestesMenu, type Geste, type Manette } from "./manette.ts";
+import { ChoixManette, doserGachette, doserStick, GestesMenu, tirerStick, type Geste, type Manette } from "./manette.ts";
 import { ControleMobile } from "./mobile.ts";
 import { borne } from "./physique/maths.ts";
 import type { Commandes } from "./physique/vehicule.ts";
@@ -19,6 +19,7 @@ const DEFAUT: Record<Action, string[]> = {
 };
 const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, carte: 8, menu: 9, boite: 10, recentrer: 11, livraisons: 12, garage: 13, vehicule: 14, phares: 15 };
 const CLE = "b3d.touches";
+const CLE_STICK = "b3d.stick.1";
 
 export class Entrees {
   touches: Record<Action, string[]>;
@@ -82,6 +83,10 @@ export class Entrees {
   }
   private tenu(a: Action) { return this.touches[a].some((c) => this.bas.has(c)) ? 1 : 0; }
 
+  /** Sensibilité du stick de direction, 0,5 à 1,6. */
+  sensStick = (() => { try { return borne(Number(localStorage.getItem(CLE_STICK)) || 1, 0.5, 1.6); } catch { return 1; } })();
+  reglerStick(v: number) { this.sensStick = borne(v, 0.5, 1.6); try { localStorage.setItem(CLE_STICK, String(this.sensStick)); } catch { /* stockage refusé */ } }
+
   private pad(): Manette | null {
     try { return this.choix.lire(navigator.getGamepads?.() ?? []); } catch { return null; /* accès refusé par la page hôte */ }
   }
@@ -109,13 +114,15 @@ export class Entrees {
     const mGaz = this.mobile.actif ? this.mobile.gaz : 0;
     const mFrein = this.mobile.actif ? this.mobile.frein : 0;
     const mFreinAr = this.mobile.actif ? this.mobile.freinAr : 0;
-    c.gaz = analog(Math.max(b(7), mGaz), this.tenu("gaz"), c.gaz, 2.6, 7);
-    c.freinAvant = analog(Math.max(b(6), mFrein * 0.94), frein * 0.92, c.freinAvant, 2.8, 8);
-    c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, frein * 0.35, b(6) * 0.25, mFrein * 0.35), 3, 9);
+    const gG = doserGachette(b(7)), gF = doserGachette(b(6));
+    c.gaz = analog(Math.max(gG, mGaz), this.tenu("gaz"), c.gaz, 2.6, 7);
+    c.freinAvant = analog(Math.max(gF, mFrein * 0.94), frein * 0.92, c.freinAvant, 2.8, 8);
+    c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, frein * 0.35, gF * 0.25, mFrein * 0.35), 3, 9);
     c.freinMain = vers(c.freinMain, Math.max(fAr, b(0), mFreinAr), 6, 9);
     c.embrayage = Math.max(b(1), this.tenu("embrayage")) > 0.5 ? 1 : vers(c.embrayage, 0, 1, 6);
-    const x = zone(p?.axes[0]), k = this.tenu("droite") - this.tenu("gauche");
-    if (x !== 0) c.direction = Math.sign(x) * Math.abs(x) ** 1.5;
+    const x = doserStick(p?.axes[0] ?? 0, this.sensStick), k = this.tenu("droite") - this.tenu("gauche");
+    // La main ne va pas d'une butée à l'autre en un éclair : le mouvement est lissé, plus vite au retour qu'à l'aller.
+    if (x !== 0 || (p && this.auPad && k === 0 && Math.abs(c.direction) > 0.01)) c.direction = vers(c.direction, x, x > c.direction && x > 0 ? 3.6 + 2 * this.sensStick : 7, x < c.direction && x < 0 ? 3.6 + 2 * this.sensStick : 7);
     else if (k !== 0) c.direction = voiture ? vers(c.direction, k, 3.4, 3.4) : this.clavier(k, c.direction, dt);
     else if (this.mobile.actif && this.mobile.dirCurseur !== null) c.direction = vers(c.direction, this.mobile.dirCurseur, 7, 7);
     else if (this.mobile.utiliseAccelero) c.direction = this.mobile.directionAccelero(dt);
@@ -123,13 +130,16 @@ export class Entrees {
       c.direction = voiture ? vers(c.direction, this.mobile.dirBouton, 3.4, 3.4) : this.clavier(this.mobile.dirBouton, c.direction, dt);
     } else c.direction = voiture ? vers(c.direction, 0, 3.4, 3.4) : this.clavier(0, c.direction, dt);
     this.regard = zone(p?.axes[2], 0.25);
-    const y = zone(p?.axes[3], 0.2);
+    // À moto, tirer le stick de direction vers soi lève la roue avant. Seulement passé les trois quarts de la course : braquer en diagonale ne doit rien déclencher.
+    const tire = voiture || this.enMenu ? 0 : tirerStick(p?.axes[1] ?? 0), y = tire || zone(p?.axes[3], 0.2);
     const wheeling = this.mobile.actif && this.mobile.wheeling && !voiture;
     c.poids = vers(c.poids, wheeling ? -1 : y !== 0 ? -y : this.tenu("avance") - this.tenu("recule"), 4, 4);
     this.elan = vers(this.elan, wheeling ? 1 : 0, 2.6, 5); // le bouton est tout ou rien : l'effort, lui, monte en un tiers de seconde
     // Le bouton recule le pilote et ouvre les gaz : la roue monte tant qu'on appuie, redescend quand on relâche. À la manette, le stick dose.
     c.leve = voiture ? 0 : this.elan > 0 ? this.elan : Math.max(0, -c.poids);
     if (wheeling && c.freinAvant < 0.05) c.gaz = Math.max(c.gaz, 0.95);
+    // Gâchette déjà enfoncée : le stick tiré donne le coup de gaz qui lève la roue, sans avoir à doser les deux.
+    else if (tire > 0 && c.gaz > 0.12 && c.freinAvant < 0.05) c.gaz = Math.max(c.gaz, 0.95 * tire);
     return c;
   }
 

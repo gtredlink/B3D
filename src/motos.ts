@@ -162,8 +162,8 @@ export const MONO500: FicheMoto = {
 
 /** 4. Roadster bicylindre (référence d'origine, paramètres physiques inchangés). */
 export const ROADSTER: FicheMoto = {
-  id: "roadster", nom: "Vireo 750 R", categorie: "Roadster", architecture: "Twin 750 cm³",
-  description: "Équilibre entre agilité, couple à mi-régime et stabilité à haute vitesse.",
+  id: "roadster", nom: "Vireo 750 R", categorie: "Roadster", architecture: "V-Twin 90° 821 cm³",
+  description: "Cadre treillis rouge, jantes dorées et bicylindre en L : l'italienne agile, pleine à mi-régime.",
   typeSon: "twin", freinMoteur: 1.0,
   visuel: { style: "roadster", couleur: 0xd8372f, accent: 0xe4e8ee, jantes: 0xd59a35, piloteCouleur: 0x2d4f7f },
   masse: 192, pilote: 80,

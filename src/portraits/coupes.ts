@@ -9,7 +9,7 @@ const cercle = (a: number, b: number, r: number, n = 12): Pt[] => Array.from({ l
 
 /** Optique ovale dressée des 911 récentes : cercle sombre, verre uni, quatre points discrets. Partagée par gt3rs et endurance. */
 export function optique992(o: Outils) {
-  const { rond } = o, cote: Pt[] = [[-0.1, 0.4], [0.66, 0.4], [0.66, 0.95], [-0.1, 0.95]];
+  const { rond } = o, cote: Pt[] = [[-0.1, 0.4], [1.0, 0.4], [1.0, 1.05], [-0.1, 1.05]];
   rond(-1, 0.690, 0.690, 0.112, 0.128, M.LAQUE, 0x2a2e35, 20, cote); rond(-1, 0.690, 0.690, 0.100, 0.115, M.PHARE, 0xaab3bd, 20, cote);
   rond(-1, 0.690, 0.690, 0.078, 0.090, M.PHARE, 0x929ca7, 16, cote);
   for (const [x, y] of [[-0.030, -0.034], [0.030, -0.034], [-0.030, 0.034], [0.030, 0.034]] as const) rond(-1, 0.690 + x, 0.690 + y, 0.013, 0.014, M.PHARE, 0xe4e9ee, 8, cote);

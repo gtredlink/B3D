@@ -34,14 +34,14 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 ## Véhicules (119)
 
 <details>
-<summary>Motos (50)</summary>
+<summary>Motos (51)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
-| Hondo CB 125 N | 125 | Mono 125 cm³ | 15 ch | 128 kg |
+| Hondo CB 125 R | 125 | Mono 125 cm³ | 15 ch | 128 kg |
 | Huskvarna FS 450 S | Supermotard | Mono 450 cm³ | 62 ch | 118 kg |
 | Hondo GB 500 TT | Néo-rétro | Mono 500 cm³ | 38 ch | 189 kg |
-| Yamada MT-08 | Roadster | Twin 750 cm³ | 110 ch | 192 kg |
+| Ducatti Monstra 821 | Roadster | V-Twin 90° 821 cm³ | 110 ch | 192 kg |
 | Triomph Scrambler 900 | Scrambler | Twin 900 · 270° | 65 ch | 223 kg |
 | Harvey-Davison Sportstar 1200 | Custom | V-Twin 1 200 cm³ | 68 ch | 264 kg |
 | Yamada MT-09 S | Roadster+ | 3 cyl 900 cm³ | 119 ch | 193 kg |
@@ -52,9 +52,9 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Yamada FJX 1300 | Routière | 4 cyl 1 300 cm³ | 148 ch | 289 kg |
 | Zeno SR/E | Électrique | Électrique direct | 111 ch | 231 kg |
 | Kawazaki Ninjo 250 | Sportive A2 | Twin 249 cm³ | 38 ch | 166 kg |
-| Hondo CB 300 N | Roadster A2 | Mono 300 cm³ | 31 ch | 146 kg |
+| Hondo CB 300 R | Roadster A2 | Mono 300 cm³ | 31 ch | 146 kg |
 | Yamada WR 250 E | Tout-terrain | Mono 250 cm³ | 42 ch | 116 kg |
-| KTN 690 SM-R | Supermotard | Mono 690 cm³ | 74 ch | 160 kg |
+| KTN 690 SMK R | Supermotard | Mono 690 cm³ | 74 ch | 160 kg |
 | Ducatti Hypermotarde 950 | Supermotard | V-Twin 937 cm³ | 114 ch | 200 kg |
 | Yamada TZX 125 | 125 | Mono 2 temps 125 cm³ | 26 ch | 120 kg |
 | Cagliva Mitto 125 | 125 | Mono 2 temps 125 cm³ | 34 ch | 137 kg |
@@ -74,11 +74,11 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | BMV R 1250 GX | Trail | Boxer 1254 cm³ | 136 ch | 249 kg |
 | Harvey-Davison Irone 883 | Custom | V-Twin 883 cm³ | 52 ch | 247 kg |
 | Harvey-Davison Breakaut 117 | Custom | V-Twin 1 923 cm³ | 105 ch | 312 kg |
-| Harvey-Davison Softel Slim S | Custom | V-Twin 1 801 cm³ | 88 ch | 321 kg |
+| Harvey-Davison Softel Slim S | Custom | V-Twin 1 801 cm³ | 83 ch | 321 kg |
 | Kawazaki Ninjo ZX-4 RX | Supersport | 4 cyl 400 cm³ | 78 ch | 188 kg |
 | Triomph Daytonia 675 | Supersport | 3 cyl 675 cm³ | 128 ch | 184 kg |
 | Ducatti Multistrata V4 | GT | V4 1 158 cm³ | 170 ch | 243 kg |
-| Hondo CBX 1000 RR-R | Superbike | 4 cyl 1 000 cm³ super-carré | 217 ch | 201 kg |
+| Hondo CBZ 1000 RR-R | Superbike | 4 cyl 1 000 cm³ super-carré | 217 ch | 201 kg |
 | Suzuka GSX-1000 R | Superbike | 4 cyl 1 000 cm³ calage variable | 202 ch | 203 kg |
 | Suzuka GSX-750 R | Supersport | 4 cyl 750 cm³ | 150 ch | 190 kg |
 | Kawazaki Ninjo ZX-10 X | Superbike | 4 cyl 998 cm³ | 203 ch | 207 kg |
@@ -87,84 +87,84 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Suzuka Hayabuza 1340 | Sport-GT | 4 cyl 1 340 cm³ | 197 ch | 264 kg |
 | Hondo Goldwind 1800 | Routière | Flat-6 1 833 cm³ | 126 ch | 367 kg |
 | BMV S 1000 XL | Routière | 4 cyl 999 cm³ | 165 ch | 226 kg |
-| Voltige 11 kW | Électrique | Électrique 11 kW | 24 ch | 142 kg |
+| Zeno FXE 11 kW | Électrique | Électrique 11 kW | 24 ch | 142 kg |
 | Enerjica Égo | Électrique | Électrique 171 ch | 173 ch | 258 kg |
 
 </details>
 
 <details>
-<summary>Voitures (66)</summary>
+<summary>Voitures (68)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
-| Volkstadt Hop! 1.0 T | Citadine | 3 cyl Turbo • Traction | 111 ch | 1010 kg |
-| Toyama GT 86 S | Coupé | 4 cyl Atmo • Propulsion | 195 ch | 1240 kg |
-| BMV 340 iX | Berline | 6 cyl ligne • Propulsion | 342 ch | 1560 kg |
-| Fordham Mustango GT 5.0 | Muscle | V8 5.0 Atmo • Propulsion | 450 ch | 1650 kg |
-| Subara Imprezza WRX | Rallye | Boxer 4 Turbo • Intégrale | 320 ch | 1380 kg |
-| Porscha 911 GT3 RS | Piste | Flat-6 4.0 Atmo • Propulsion | 525 ch | 1450 kg |
-| Lamborgino Huracano V10 | Supercar | V10 5.2 • Propulsion | 606 ch | 1370 kg |
-| Jipp Wranglar V6 | 4×4 | V6 3.5 • Intégrale | 246 ch | 2050 kg |
-| Éclair EV AWD | Électrique | Électrique • Intégrale | 468 ch | 1880 kg |
-| Hondo N-Uno 660 | Citadine | 3 cyl 660 Turbo • Traction | 64 ch | 830 kg |
-| Pigeot 2.8 PureTek | Citadine | 3 cyl 1.2 • Traction | 83 ch | 1045 kg |
+| Volkstadt Hop! 1.0 T | Citadine | 3 cyl Turbo • Traction | 113 ch | 1070 kg |
+| Toyama GT 86 S | Coupé | 4 cyl Atmo • Propulsion | 198 ch | 1240 kg |
+| BMV M340 is | Berline | 6 cyl ligne • Propulsion | 375 ch | 1670 kg |
+| Fordham Mustango GT 5.0 | Muscle | V8 5.0 Atmo • Propulsion | 451 ch | 1680 kg |
+| Subara Imprezza WRX | Rallye | Boxer 4 Turbo • Intégrale | 270 ch | 1500 kg |
+| Porscha 911 GT3 RS | Piste | Flat-6 4.0 Atmo • Propulsion | 534 ch | 1450 kg |
+| Lamborgino Huracano V10 | Supercar | V10 5.2 • Propulsion | 587 ch | 1510 kg |
+| Jipp Wranglar V6 | 4×4 | V6 3.5 • Intégrale | 259 ch | 2050 kg |
+| Telsa Modèle 3 AWD | Électrique | Électrique • Intégrale | 440 ch | 1844 kg |
+| Hondo N-Uno 660 | Citadine | 3 cyl 660 Turbo • Traction | 60 ch | 830 kg |
+| Pigeot 2.8 PureTek | Citadine | 3 cyl 1.2 • Traction | 78 ch | 1000 kg |
 | Hondo é | Citadine | Électrique 136 ch • Traction | 136 ch | 1480 kg |
-| Abarto 500 S | Citadine | 4 cyl 1.4 Turbo • Traction | 165 ch | 1070 kg |
-| Volkstadt Golfe VII 1.5 | Compacte | 4 cyl Turbo • Traction | 150 ch | 1305 kg |
-| Hondo Civix Type-X | Compacte | 4 cyl Turbo 330 ch • Traction | 330 ch | 1385 kg |
-| Audax SR3 400 | Compacte | 5 cyl Turbo 400 ch • Intégrale | 400 ch | 1545 kg |
-| Minny Couper 1300 S | Classique | 4 cyl 1.3 atmo • Traction | 78 ch | 690 kg |
-| Alpyne A 1600 S | Classique | 4 cyl 1.6 • Propulsion arrière | 138 ch | 715 kg |
-| Fordham Mustango 68 Fastback | Classique | V8 6.4 • Propulsion | 325 ch | 1580 kg |
-| Toyama Truena 86 | Classique | 4 cyl 1.6 16S • Propulsion | 130 ch | 940 kg |
-| Audax Quattra S1 Groupe B | Classique | 5 cyl Turbo 480 ch • Intégrale | 480 ch | 1090 kg |
-| Mazuta MX-V RS | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 184 ch | 1030 kg |
-| Merkedes C 63 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 503 ch | 1790 kg |
-| Caterhan Sept R500 | Cabriolet | 4 cyl 2.0 • Propulsion | 263 ch | 560 kg |
-| Toyama GR 86 X | Coupé | Boxer 4 2.4 • Propulsion | 234 ch | 1275 kg |
-| Nissar Z 400 | Coupé | V6 3.0 biturbo • Propulsion | 405 ch | 1570 kg |
-| Ferrano F-40 | Supercar | V8 2.9 biturbo vilebrequin plat • Propulsion | 478 ch | 1235 kg |
-| Ferrano F-355 GTS | Supercar | V8 3.5 40 soupapes vilebrequin plat • Propulsion | 380 ch | 1450 kg |
-| Nissar 370 ZX | Coupé | V6 3.7 atmo • Propulsion | 332 ch | 1500 kg |
-| Dattsun 240 ZS | Classique | 6 cyl ligne 2.4 • Propulsion | 151 ch | 1045 kg |
-| BMV M4 C | Coupé | 6 cyl ligne biturbo • Propulsion | 510 ch | 1650 kg |
-| Nissar GT-X R35 | Coupé | V6 3.8 biturbo • Intégrale | 570 ch | 1720 kg |
+| Abarto 595 Turisma | Citadine | 4 cyl 1.4 Turbo • Traction | 185 ch | 1110 kg |
+| Volkstadt Golfe VII 1.5 | Compacte | 4 cyl Turbo • Traction | 140 ch | 1305 kg |
+| Hondo Civix Type-X | Compacte | 4 cyl Turbo 330 ch • Traction | 329 ch | 1430 kg |
+| Audax SR3 400 | Compacte | 5 cyl Turbo 400 ch • Intégrale | 398 ch | 1575 kg |
+| Minny Couper 1300 S | Classique | 4 cyl 1.3 atmo • Traction | 74 ch | 690 kg |
+| Alpyne A 1600 S | Classique | 4 cyl 1.6 • Propulsion arrière | 133 ch | 715 kg |
+| Fordham Mustango 68 Fastback | Classique | V8 6.4 • Propulsion | 285 ch | 1580 kg |
+| Toyama Truena 86 | Classique | 4 cyl 1.6 16S • Propulsion | 126 ch | 940 kg |
+| Audax Quattra S1 Groupe B | Classique | 5 cyl Turbo 480 ch • Intégrale | 478 ch | 1090 kg |
+| Mazuta MX-V RS | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 183 ch | 1030 kg |
+| Merkedes C 63 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 478 ch | 1850 kg |
+| Caterhan Sept R500 | Cabriolet | 4 cyl 2.0 • Propulsion | 282 ch | 530 kg |
+| Toyama GR 86 X | Coupé | Boxer 4 2.4 • Propulsion | 243 ch | 1275 kg |
+| Nissar Z 400 | Coupé | V6 3.0 biturbo • Propulsion | 372 ch | 1570 kg |
+| Nissar 370 ZX | Coupé | V6 3.7 atmo • Propulsion | 338 ch | 1500 kg |
+| Dattsun 240 ZS | Classique | 6 cyl ligne 2.4 • Propulsion | 132 ch | 1045 kg |
+| BMV M4 C | Coupé | 6 cyl ligne biturbo • Propulsion | 500 ch | 1725 kg |
+| Nissar GT-X R35 | Coupé | V6 3.8 biturbo • Intégrale | 638 ch | 1720 kg |
 | Ferrano 812 Superfasta | GT | V12 6.5 atmo • Propulsion | 800 ch | 1630 kg |
-| Asten Marvin V8 Vantaja | GT | V8 4.0 biturbo • Propulsion | 535 ch | 1605 kg |
-| Dodger Challengeur Hellkat | Muscle | V8 6.2 compresseur • Propulsion | 717 ch | 1995 kg |
-| Chevrolay Corvetta Z06 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 670 ch | 1560 kg |
-| Volkstadt Golfe VII GTI | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
-| Volkstadt Golfe VIII R | Compacte | 4 cyl 2.0 Turbo 320 ch • Intégrale | 320 ch | 1550 kg |
-| Pigeot 2.6 S16 | Citadine | 4 cyl 2.0 16S atmo • Traction | 137 ch | 1050 kg |
-| Suzuka Swifty Sport 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 136 ch | 1040 kg |
-| Mazuta MX-V 1.6 | Cabriolet | 4 cyl 1.6 16S • Propulsion | 115 ch | 955 kg |
-| Merkedes E 200 D Taxi | Taxi | 4 cyl 2.0 Turbo Diesel • Propulsion | 136 ch | 1690 kg |
-| Volkstadt e-Taxi | Taxi | Électrique 204 ch • Propulsion | 204 ch | 1940 kg |
-| Merkedes E 220 | Berline | 4 cyl Turbo • Propulsion | 197 ch | 1680 kg |
-| Alva Romeo Julia Quadrifoglia | Berline | V6 2.9 biturbo • Propulsion | 510 ch | 1620 kg |
+| Asten Marvin V8 Vantaja | GT | V8 4.0 biturbo • Propulsion | 509 ch | 1630 kg |
+| Dodger Challengeur Hellkat | Muscle | V8 6.2 compresseur • Propulsion | 721 ch | 1995 kg |
+| Chevrolay Corvetta Z06 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 666 ch | 1660 kg |
+| Volkstadt Golfe VII GTI | Compacte | 4 cyl 2.0 Turbo • Traction | 206 ch | 1370 kg |
+| Volkstadt Golfe VIII R | Compacte | 4 cyl 2.0 Turbo 320 ch • Intégrale | 294 ch | 1550 kg |
+| Pigeot 2.6 S16 | Citadine | 4 cyl 2.0 16S atmo • Traction | 135 ch | 1050 kg |
+| Suzuka Swifty Sport 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 135 ch | 1040 kg |
+| Mazuta MX-V 1.6 | Cabriolet | 4 cyl 1.6 16S • Propulsion | 119 ch | 955 kg |
+| Merkedes E 200 D Taxi | Taxi | 4 cyl 2.0 Turbo Diesel • Propulsion | 139 ch | 1690 kg |
+| Volkstadt ID Taxi | Taxi | Électrique 204 ch • Propulsion | 204 ch | 1940 kg |
+| Merkedes E 200 | Berline | 4 cyl Turbo • Propulsion | 182 ch | 1680 kg |
+| Alva Romeo Julia Quadrifoglia | Berline | V6 2.9 biturbo • Propulsion | 506 ch | 1620 kg |
 | Telsa Modèle S Triphase | Électrique | Trimoteur 1020 ch • Intégrale | 1020 ch | 2160 kg |
-| Telsa Modèle 3 Propulsion | Électrique | Électrique 283 ch • Propulsion | 283 ch | 1765 kg |
+| Telsa Modèle 3 Propulsion | Électrique | Électrique 283 ch • Propulsion | 283 ch | 1700 kg |
 | Telsa Modèle Y | Électrique | Électrique 384 ch • Intégrale | 384 ch | 1995 kg |
 | Telsa Modèle X Triphase | Électrique | Trimoteur électrique 1020 ch • Intégrale | 1020 ch | 2455 kg |
 | Telsa Cybertrack | Électrique | Trimoteur électrique 845 ch • Intégrale | 845 ch | 3100 kg |
-| Telsa Roadstar | Électrique | Électrique 292 ch • Propulsion | 292 ch | 1305 kg |
+| Telsa Roadstar | Électrique | Électrique 292 ch • Propulsion | 292 ch | 1235 kg |
 | Telsa Roadstar II | Hypercar | Bimoteur électrique arrière 1360 ch • Propulsion | 1360 ch | 1700 kg |
-| Audax SR6 Break | Familiale | V8 4.0 biturbo • Intégrale | 600 ch | 2070 kg |
-| Volvar 240 Break | Familiale | 4 cyl 2.3 • Propulsion | 131 ch | 1340 kg |
-| Volkstadt Tourane 7 | Familiale | 4 cyl Turbo • Traction | 160 ch | 1610 kg |
-| Volkstadt Tiguar 4×4 | SUV | 4 cyl Turbo • Intégrale | 218 ch | 1690 kg |
-| Lamborgino Urux S | SUV | V8 4.0 biturbo • Intégrale | 650 ch | 2200 kg |
-| Suzuka Jimnik 4×4 | 4×4 | 4 cyl 1.5 • Intégrale | 102 ch | 1110 kg |
-| Fordham Rangers Raptar | Utilitaire | 4 cyl biturbo diesel • Intégrale | 213 ch | 2130 kg |
-| Fordham F-155 Raptar R | Utilitaire | V8 compresseur 700 ch • Intégrale | 700 ch | 2650 kg |
-| Renaut Kangou | Utilitaire | 4 cyl 1.5 turbo diesel • Traction | 102 ch | 1390 kg |
-| Merkedes Sprintor | Utilitaire | 4 cyl 2.2 turbo diesel • Propulsion | 170 ch | 2180 kg |
-| Ferrano F8 Tributa | Supercar | V8 3.9 biturbo vilebrequin plat • Propulsion | 720 ch | 1435 kg |
-| Lamborgino Aventadora SV | Supercar | V12 6.5 atmo • Intégrale | 770 ch | 1600 kg |
+| Audax SR6 Break | Familiale | V8 4.0 biturbo • Intégrale | 573 ch | 2070 kg |
+| Volvar 240 Break | Familiale | 4 cyl 2.3 • Propulsion | 114 ch | 1340 kg |
+| Volkstadt Tourane 7 | Familiale | 4 cyl Turbo • Traction | 151 ch | 1540 kg |
+| Volkstadt Tiguar 4×4 | SUV | 4 cyl Turbo • Intégrale | 198 ch | 1690 kg |
+| Lamborgino Urux S | SUV | V8 4.0 biturbo • Intégrale | 657 ch | 2200 kg |
+| Suzuka Jimnik 4×4 | 4×4 | 4 cyl 1.5 • Intégrale | 95 ch | 1110 kg |
+| Fordham Rangers Raptar | Utilitaire | 4 cyl biturbo diesel • Intégrale | 192 ch | 2400 kg |
+| Fordham F-155 Raptar R | Utilitaire | V8 compresseur 700 ch • Intégrale | 666 ch | 2756 kg |
+| Renaut Kangou | Utilitaire | 4 cyl 1.5 turbo diesel • Traction | 91 ch | 1390 kg |
+| Merkedes Sprintor | Utilitaire | 4 cyl 2.2 turbo diesel • Propulsion | 145 ch | 2180 kg |
+| Ferrano F8 Tributa | Supercar | V8 3.9 biturbo vilebrequin plat • Propulsion | 679 ch | 1435 kg |
+| Ferrano F-40 | Supercar | V8 2.9 biturbo vilebrequin plat • Propulsion | 482 ch | 1235 kg |
+| Ferrano F-355 GTS | Supercar | V8 3.5 40 soupapes vilebrequin plat • Propulsion | 398 ch | 1450 kg |
+| Lamborgino Aventadora SV | Supercar | V12 6.5 atmo • Intégrale | 724 ch | 1600 kg |
 | Bugassi Chirona W16 | Hypercar | W16 8.0 quadriturbo • Intégrale | 1500 ch | 1995 kg |
 | Rimek Nevara | Hypercar | 4 moteurs 1914 ch • Intégrale | 1914 ch | 2150 kg |
-| Porscha 911 Turbo S | Sportive | Flat-6 3.6 biturbo hybride • Intégrale | 711 ch | 1725 kg |
-| Zinger 911 Héritage 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 395 ch | 1250 kg |
+| Porscha 911 Turbo S | Sportive | Flat-6 3.6 biturbo hybride • Intégrale | 796 ch | 1725 kg |
+| Zinger 911 Héritage 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 430 ch | 1250 kg |
 
 </details>
 

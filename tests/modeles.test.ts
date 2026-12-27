@@ -225,10 +225,10 @@ test("modèles : chaque voiture a une carrosserie complète, sans sommet invalid
   }
 });
 
-test("trafic : les 14 types d'usagers se construisent proprement avec clignotants et déformation", async () => {
-  const { ModeleUsager } = await import("../src/modeleVoiture.ts");
+test("trafic : tous les types d'usagers, voitures et motos du catalogue comprises, se construisent proprement avec clignotants et déformation", async () => {
+  const { creerUsager } = await import("../src/modeleVoiture.ts");
   TYPES.forEach((g, type) => {
-    const u = new ModeleUsager(type, type % 12);
+    const u = creerUsager(type, type % 12);
     u.racine.traverse((o) => {
       const geo = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
       if (!geo) return;

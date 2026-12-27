@@ -70,6 +70,8 @@ export function chocs(
   autour: (x: number, z: number) => Obstacle[],
   onImpact?: (info: InfoImpact) => void,
   onFauche?: (o: Obstacle, vx: number, vz: number, vitesse: number) => void,
+  /** Un usager accidenté heurte le décor à `vn` m/s. */
+  onDecor?: (o: Usager, c: Contact2D, vn: number) => void,
 ): number {
   const k = corpsDe(j); let pire = 0, nom = "", touche = false, px = j.x, pz = j.z, nx = 0, nz = 1;
   let usager: Usager | undefined, forme: InfoImpact["forme"];
@@ -107,7 +109,7 @@ export function chocs(
       if (!c) continue;
       const vx = o.vx, vz = o.vz;
       if (faucher(o, obs, c) >= 0) onFauche?.(obs, vx, vz, Math.hypot(vx, vz));
-      else heurter(o, null, c, obs.forme === "segment" ? 0.12 : 0.2, obs.forme === "segment" ? 0.2 : 0.35);
+      else { const vn = heurter(o, null, c, obs.forme === "segment" ? 0.12 : 0.2, obs.forme === "segment" ? 0.2 : 0.35); if (vn > 1) onDecor?.(o, c, vn); }
     }
   }
   if (!touche) return 0;

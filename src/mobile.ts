@@ -480,15 +480,15 @@ export class ControleMobile {
     this.elZone = conteneur;
     conteneur.innerHTML = `
       <div class="tactile-haut">
-        <button type="button" data-act="menu" aria-label="Menu">Menu</button>
-        <button type="button" data-act="camera" aria-label="Changer de vue">Vue</button>
-        <button type="button" data-act="recentrer" aria-label="Recentrer la vue">◎</button>
-        <button type="button" data-act="boite" id="btn-boite" aria-label="Mode de boîte">D</button>
+        <button type="button" data-act="menu" title="Menu (Échap)" aria-label="Menu">Menu</button>
+        <button type="button" data-act="camera" title="Changer de vue (C)" aria-label="Changer de vue">Vue</button>
+        <button type="button" data-act="recentrer" title="Recentrer la vue (H)" aria-label="Recentrer la vue">◎</button>
+        <button type="button" data-act="boite" id="btn-boite" title="Mode de boîte (B)" aria-label="Mode de boîte">D</button>
         <button type="button" data-act="phares" id="btn-phares" aria-label="Pleins phares" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 5c5 0 8 3 8 7s-3 7-8 7c-1.500-4-1.500-10 0-14zM9 7H2M8.500 10.500H2M8.500 14H2M9 17.500H2"/></svg></button>
-        <button type="button" data-act="carte" aria-label="Carte">Carte</button>
-        <button type="button" data-act="livraisons" aria-label="Livraisons">Colis</button>
+        <button type="button" data-act="carte" title="Grande carte (M)" aria-label="Carte">Carte</button>
+        <button type="button" data-act="livraisons" title="Livraisons et taxi (L)" aria-label="Livraisons">Colis</button>
         <button type="button" data-act="calibrer" id="btn-calibrer" aria-label="Calibrer l'inclinaison" hidden>Calibrer</button>
-        <button type="button" data-act="repartir" aria-label="Repartir">↺</button>
+        <button type="button" data-act="repartir" title="Repartir (Retour arrière)" aria-label="Repartir">↺</button>
         <button type="button" id="btn-pivoter" aria-label="Plein écran, pivoter paysage ou portrait" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="13" rx="1.5"/><path d="M14 13h5.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8M15 4a5 5 0 0 1 5 5M20 9l-2-1.6M20 9l1.6-2"/></svg></button>
         <button type="button" id="btn-plein-tactile" aria-label="Plein écran" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
       </div>
@@ -702,9 +702,12 @@ export class ControleMobile {
 
   synchroniserUi(pause: boolean, boiteAuto: boolean) {
     if (!this.elZone) return;
-    const visible = this.actif && !pause;
-    this.elZone.hidden = !visible;
-    if (!visible) {
+    // Sans commandes tactiles (ordinateur, Steam Deck), il reste la barre du haut : vue, recentrage, boîte, phares, carte, colis, repartir.
+    const bureau = !this.actif;
+    this.elZone.hidden = pause;
+    this.elZone.classList.toggle("bureau", bureau);
+    if (bureau) { this.elZone.classList.remove("orient-portrait", "orient-paysage"); document.body.classList.remove("plein-portrait"); if (this.elCalibrer) this.elCalibrer.hidden = true; }
+    if (pause || bureau) {
       if (this.elInvite) this.elInvite.hidden = true;
       return;
     }

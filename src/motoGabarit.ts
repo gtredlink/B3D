@@ -73,7 +73,7 @@ function gabaritCommun(f: FicheMoto): Gabarit {
   if (st === "125") { if (cat.includes("sport") || NINETIES.has(f.id)) { genre = "sport"; variante = "petite"; } }
   else if (st === "supermotard") { genre = "sm"; variante = cat.includes("terrain") ? "enduro" : arch === "ltwin" ? "hyper" : "sm"; }
   else if (st === "retro500") { genre = "retro"; variante = cat.includes("caf") ? "cafe" : arch === "twin" ? "twin" : "mono"; }
-  else if (st === "roadster") variante = arch === "ltwin" ? "italien" : "roadster";
+  else if (st === "roadster") variante = arch === "ltwin" && f.id !== "roadster" ? "italien" : "roadster";
   else if (st === "trail") { if (cat.includes("scrambler")) genre = "scrambler"; else { genre = "trail"; variante = arch === "boxer" ? "gs" : nom.includes("rallye") ? "rallye" : "adv"; } }
   else if (st === "custom") { genre = "custom"; variante = f.masse > 300 ? "tourer" : cyl < 1000 ? "bobber" : "cruiser"; }
   else if (st === "triple") variante = f.id === "guepard" ? "street" : "triple";

@@ -43,7 +43,7 @@ import { ModeleMoto } from "./modeleMoto.ts";
 import { ModelePantin } from "./modelePantin.ts";
 import { BalisesLivraison } from "./modeleRelais.ts";
 import { Froisseur } from "./autoFroissage.ts";
-import { allumerFeux, ModeleUsager, ModeleVoiture } from "./modeleVoiture.ts";
+import { allumerFeux, creerUsager, ModeleVoiture, type UsagerVisible } from "./modeleVoiture.ts";
 import { Effets, Monde } from "./monde.ts";
 import { motoParId, MOTOS } from "./motos.ts";
 import { OmbreContact } from "./ombres.ts";
@@ -366,26 +366,57 @@ function puissanceCh(couple: readonly (readonly [number, number])[]): number {
 }
 
 // --- Circulation à l'image
-let usagers: ModeleUsager[] = [];
+let usagers: (UsagerVisible | null)[] = [];
+/** Motards de la circulation tombés : trois corps au plus, le plus ancien laisse sa place. */
+const motards = [0, 1, 2].map(() => ({ corps: new Pantin(), modele: new ModelePantin(monde.scene) }));
+let motardSuivant = 0;
+/** Tôle plus tendre que celle du joueur : ses propres dégâts se voient au compteur, ceux des autres doivent se lire sur la carrosserie. */
+const TENDRE = 1.55;
+/** Abîme un usager touché en (px, pz) à `vn` m/s encaissés : tôle froissée, pièces arrachées, fumée, motard jeté. */
+function blesserUsager(i: number, px: number, pz: number, nx: number, nz: number, vn: number) {
+  const o = traficActif.usagers[i], m = usagers[i]; if (!o || !m || vn < SEUIL_TOLE * 0.7) return;
+  const s = Math.sin(o.cap), c = Math.cos(o.cap), dx = px - o.x, dz = pz - o.z, x = dx * c + dz * s, z = -(dx * s - dz * c), ax = nx * c + nz * s, az = -(nx * s - nz * c);
+  if (vn >= 30) m.pulveriser(x, z, ax, az, vn); else m.deformer(x, z, ax, az, enfoncementChoc(SEUIL_TOLE + 0.2 + vn * TENDRE));
+  const pres = Math.hypot(o.x - v.x, o.z - v.z) < 140, h = () => Math.random() - 0.5;
+  for (const p of m.arracher(x, z, vn)) if (pres) debris.projeterPiece(p.objet, o.vx * 0.6 + h() * 4, 1.6 + Math.random() * Math.min(3, vn * 0.2), o.vz * 0.6 + h() * 4, 0.08, "plat", p.nom.replace(/[GD]$/, "").replace(/^pareChocs.*/, "bouclier").replace("porte", "coffre"));
+  if (m.moto && vn > 2 && m.ejecter() && pres) {
+    const q = motards[motardSuivant++ % motards.length], y = carteActive.hauteurSol(o.x, o.z);
+    q.corps.lancer({ x: o.x, y, z: o.z, cap: o.cap, roulis: m.roulis, tangage: 0, vx: Math.sin(o.cap) * o.vit * 0.9 + o.vx * 0.1, vy: Math.min(2.5, vn * 0.12), vz: -Math.cos(o.cap) * o.vit * 0.9 + o.vz * 0.1, choc: vn });
+    q.modele.teinter(m.veste);
+  }
+}
+function animerMotards(dt: number) {
+  for (const q of motards) {
+    if (!q.corps.actif) continue;
+    const t = q.corps.centre();
+    if (Math.hypot(t.x - v.x, t.z - v.z) > 250) q.corps.arreter();
+    else if (dt > 0 && !q.corps.repos) q.corps.avancer(dt, { sol: carteActive.hauteurSol, autour: carteActive.autour, boites: [] });
+    q.modele.suivre(q.corps);
+  }
+}
+let tempsVu = 0;
 function reglerCirculation(c: string) {
   circulation = c;
-  usagers.forEach((m) => retirerModele(m.racine));
+  usagers.forEach((m) => m && retirerModele(m.racine));
   if (traficActif instanceof Trafic) {
     traficActif.regler(Math.round(CIRCULATIONS[c][1] * LONGUEUR / 3100), projeter(v.x, v.z)?.s ?? 0);
   } else {
     traficActif.regler(CIRCULATIONS[c][1], v.x, v.z);
   }
   frolements.vider();
-  usagers = traficActif.usagers.map((o) => new ModeleUsager(o.type, o.teinte));
-  usagers.forEach((m) => monde.scene.add(m.racine));
+  usagers = traficActif.usagers.map(() => null); // modelés un par image dans montrerCirculation, sans figer l'écran
   garder();
 }
 function montrerCirculation() {
   // Usagers en sommeil : rien à poser ni à dessiner.
-  const hSol = carteActive.hauteurSol;
+  const hSol = carteActive.hauteurSol, dtVu = Math.min(0.1, Math.max(0, temps - tempsVu)); tempsVu = temps;
+  animerMotards(dtVu);
+  const manque = usagers.indexOf(null);
+  if (manque >= 0) { const o = traficActif.usagers[manque]; if (o) { const m = creerUsager(o.type, o.teinte); usagers[manque] = m; monde.scene.add(m.racine); } }
   traficActif.usagers.forEach((o, i) => {
     const m = usagers[i]; if (!m) return;
     if (o.libre === 0 && m.endommage) m.reparer();
+    if (m.moto) m.pencher(o.cap, o.vit, o.libre > 0, dtVu);
     const g = m.racine, s = Math.sin(o.cap), c = Math.cos(o.cap);
     g.visible = Math.hypot(o.x - v.x, o.z - v.z) < 900; if (!g.visible) return;
     const h = (a: number, l: number) => hSol(o.x + s * a + c * l, o.z - c * a + s * l);
@@ -399,6 +430,7 @@ function montrerCirculation() {
       g.position.x += c * d; g.position.z += s * d; g.position.y += o.vol.y + 0.72 * (1 - Math.cos(t));
       g.rotation.z += t;
     }
+    if (m.fume && dtVu > 0 && Math.random() < dtVu * 14 && Math.hypot(o.x - v.x, o.z - v.z) < 130) effets.souffler(o.x + s * o.dL * 0.7, g.position.y + 0.8, o.z - c * o.dL * 0.7, [(Math.random() - 0.5) * 0.7, 1.3 + Math.random(), (Math.random() - 0.5) * 0.7], FUMEE);
     m.freiner(o.freine);
     m.clignoter(temps % 0.7 < 0.38 ? (o.libre > 0 || o.detresse ? 2 : o.clignotant) : 0);
     m.tourner(o.tour);
@@ -797,8 +829,8 @@ function basculerLivraisons(ouvrir?: boolean) {
     rendreLivraisons();
   } else {
     if (!pause) {
-      $("btn-menu").hidden = entrees.mobile.actif;
-      $("btn-livraisons").hidden = entrees.mobile.actif;
+      $("btn-menu").hidden = true;
+      $("btn-livraisons").hidden = true;
     } else {
       $("menu").hidden = false;
       menu();
@@ -936,7 +968,7 @@ function basculerGarage(ouvrir?: boolean, g?: Garage | null) {
     rendreGarage();
   } else {
     if (!pause) {
-      $("btn-menu").hidden = entrees.mobile.actif;
+      $("btn-menu").hidden = true;
     } else {
       $("menu").hidden = false;
       menu();
@@ -1676,13 +1708,17 @@ function mettrePause(val: boolean) {
     basculerGrandeCarte(false);
   }
   $("menu").hidden = !val;
-  $("btn-menu").hidden = val || entrees.mobile.actif;
-  $("btn-plein").hidden = $("btn-menu").hidden || !entrees.mobile.pleinEcranPossible;
-  $("btn-livraisons").hidden = val || livraisonsOuvertes || garageOuvert || entrees.mobile.actif || epreuve !== null;
+  // La barre du haut (mobile.ts) porte ces commandes sur tous les appareils.
+  $("btn-menu").hidden = $("btn-plein").hidden = $("btn-livraisons").hidden = true;
   entrees.capture = null;
   entrees.mobile.synchroniserUi(val, aides.boiteAuto);
   void entrees.mobile.garderEcranAllume(!val);
   if (val) menu(); else son.demarrer();
+}
+{
+  const i = $("stick-sens") as HTMLInputElement, dit = () => { $("stick-sens-val").textContent = `${Math.round(entrees.sensStick * 100)} %`; };
+  i.value = String(entrees.sensStick); dit();
+  i.oninput = () => { entrees.reglerStick(Number(i.value)); dit(); };
 }
 let aideMontree = false, diagT = 0;
 {
@@ -1908,16 +1944,7 @@ function avancer(dt: number) {
           const mU = usagers[idx];
           if (!mU) return;
           // Le plus léger des deux encaisse le plus.
-          const vnU = vn * partChoc(u.m, (u === ua ? ub : ua).m), forceU = enfoncementChoc(vnU);
-          if (!forceU) return;
-          const su = Math.sin(u.cap), cu = Math.cos(u.cap);
-          const udx = c.px - u.x, udz = c.pz - u.z;
-          const uxLoc = udx * cu + udz * su;
-          const uzLoc = -(udx * su - udz * cu);
-          const unx = (c.nx * cu + c.nz * su) * nSign;
-          const unz = (-(c.nx * su - c.nz * cu)) * nSign;
-          if (vnU >= 32) mU.pulveriser(uxLoc, uzLoc, unx, unz, vnU);
-          else mU.deformer(uxLoc, uzLoc, unx, unz, forceU);
+          blesserUsager(idx, c.px, c.pz, c.nx * nSign, c.nz * nSign, vn * partChoc(u.m, (u === ua ? ub : ua).m));
         };
         abimer(ua, 1);
         abimer(ub, -1);
@@ -2047,21 +2074,11 @@ function avancer(dt: number) {
           const idxU = traficActif.usagers.indexOf(info.usager);
           const mU = usagers[idxU];
           if (mU) {
-            const su = Math.sin(info.usager.cap), cu = Math.cos(info.usager.cap);
-            const udx = info.px - info.usager.x, udz = info.pz - info.usager.z;
-            const uxLoc = udx * cu + udz * su;
-            const uzLoc = -(udx * su - udz * cu);
-            const unx = -info.nx * cu - info.nz * su;
-            const unz = -(-info.nx * su + info.nz * cu);
-            if (vnU >= 32) {
-              mU.pulveriser(uxLoc, uzLoc, unx, unz, vnU);
-              debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
-            } else {
-              mU.deformer(uxLoc, uzLoc, unx, unz, enfoncementChoc(vnU));
-            }
+            blesserUsager(idxU, info.px, info.pz, -info.nx, -info.nz, vnU);
+            if (vnU >= 32) debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
           }
         }
-      }, faucherMobilier);
+      }, faucherMobilier, (o, c, vn) => blesserUsager(traficActif.usagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn));
       if (vn > fort) fort = vn;
       surveillerSaut();
     }
@@ -2225,7 +2242,7 @@ function avancer(dt: number) {
 
 function image(t: number) {
   const brut = (t - dernier) / 1000; dernier = t; ips += (1 / Math.max(brut, 1e-3) - ips) * 0.05;
-  const dt = Math.min(brut, 0.05), cmd = entrees.commandes;
+  const dt = Math.min(Math.max(brut, 0), 0.05), cmd = entrees.commandes;
   avancer(dt);
   const modele = v === moto ? modeleMoto : modeleVoiture;
   const freine = Math.max(cmd.freinAvant, cmd.freinArriere) > 0.05;
@@ -2305,7 +2322,7 @@ function image(t: number) {
   if ((telemetrie += dt) > 0.1) {
     telemetrie = 0;
     $("manette").textContent = entrees.manette
-      ? `Manette : ${entrees.manette}. ${entrees.manetteStandard ? "RT accélère, LT freine, stick gauche dirige, A frein arrière, LB et RB rapports, Y vue, X repartir, croix : colis, garage, véhicule, pleins phares. Dans les menus : croix, A valide, B revient." : "Disposition inconnue de ce navigateur : essayez Chrome."}`
+      ? `Manette : ${entrees.manette}. ${entrees.manetteStandard ? "RT accélère, LT freine, stick gauche dirige et, tiré à fond vers soi avec les gaz, lève la roue à moto, A frein arrière, LB et RB rapports, Y vue, X repartir, croix : colis, garage, véhicule, pleins phares. Dans les menus : croix, A valide, B revient." : "Disposition inconnue de ce navigateur : essayez Chrome."}`
       : "Aucune manette détectée. Appuyez sur un de ses boutons. Steam Deck : ajoutez le navigateur à Steam comme jeu non Steam, lancez-le depuis Steam et choisissez la disposition « Manette » (Gamepad), sinon les boutons imitent le clavier et la souris.";
     if (!$("mesures").hidden) $("mesures").textContent = [
       `Images/s          ${ips.toFixed(0)}   (${rendu.largeur} × ${rendu.hauteur})`,

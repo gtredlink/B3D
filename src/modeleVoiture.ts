@@ -7,8 +7,14 @@ import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./auto
 import { centres, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, ENVERS, FEU, geoHalos, HALO, OPAQUE, PHARE, STOP, VERRE } from "./autoMatieres.ts";
 import { geoRoue } from "./autoRoues.ts";
 import { construireBus } from "./modeleBus.ts";
+import { construireUtilitaire } from "./modeleUtilitaire.ts";
 import { creerOmbreUsager } from "./ombres.ts";
 import { TYPES } from "./trafic.ts";
+import { MOTOS } from "./motos.ts";
+import { VOITURES } from "./voitures.ts";
+import { centrePiece, copierPiece } from "./autoJoueur.ts";
+import { ModeleMotoUsager } from "./modeleMotoUsager.ts";
+import { affiner } from "./autoFroissage.ts";
 
 export { ModeleVoiture, type NomPiece, type PieceDetachable } from "./autoJoueur.ts";
 
@@ -52,57 +58,12 @@ interface ModeleBase {
 const bases = new Map<string, ModeleBase>();
 const TMP1 = new THREE.Vector3(), TMP2 = new THREE.Vector3();
 
-/** Construit un camion porteur, un bus ou un camping-car dans la même soupe que les voitures. */
+/** Construit un camion porteur, un bus, un camping-car ou un grand fourgon dans la même soupe que les voitures. */
 function construireLourd(modele: string, L: number, l: number, h: number, coul: number): ModeleBase {
-  const so = new Soupe(), D = L / 2, w = l / 2, emp = L * 0.56, av = -emp * 0.52, ar = emp * 0.48;
-  const r = modele === "campingcar" ? 0.36 : 0.48, pneu = modele === "campingcar" ? 0.23 : 0.29;
-  const bodyCoul = modele === "campingcar" ? 0xebe9e2 : coul;
-  const ch = (sx: number, sy: number, sz: number, x: number, y: number, z: number, m: number, cl: number) =>
-    so.geo(new THREE.BoxGeometry(sx, sy, sz), m, cl, place(x, y, z));
-
-  if (modele === "bus") {
-    construireBus(so, { L, l, h, av, ar, r }, coul);
-  } else if (modele === "campingcar") {
-    // Camping-car : cabine avancée + cellule blanche à capucine au-dessus du pare-brise.
-    const zCab = -D + 1.75;
-    ch(l * 0.9, 1.48, 1.65, 0, 1.12, -D + 0.85, M.PEINTURE, 0xe2e4e8);
-    ch(l * 0.82, 0.72, 0.06, 0, 1.68, -D + 0.15, M.VERRE, VITRE);
-    ch(l, h - 0.55, L - 1.5, 0, 0.55 + (h - 0.55) / 2, 0.75, M.PEINTURE, bodyCoul);
-    // Capucine au-dessus de la cabine
-    ch(l, 0.72, 1.4, 0, h - 0.36, -D + 0.95, M.PEINTURE, bodyCoul);
-    ch(l + 0.01, 0.16, L - 1.48, 0, 1.28, 0.75, M.LAQUE, 0x3b6cb8);
-    ch(l + 0.01, 0.09, L - 1.48, 0, 1.46, 0.75, M.LAQUE, 0xb82e2a);
-    ch(l * 0.88, 0.48, 0.05, 0, 2.02, D + 0.01, M.VERRE, VITRE);
-    for (const s of [-1, 1]) {
-      ch(0.05, 0.55, 0.8, s * (w * 0.9 + 0.005), 1.62, -D + 0.95, M.VERRE, VITRE);
-      for (const z of [zCab + 1.2, zCab + 3.0]) ch(0.05, 0.52, 0.88, s * (w + 0.005), 1.85, z, M.VERRE, VITRE);
-      ch(0.14, 0.24, 0.09, s * (w * 0.9 + 0.12), 1.55, -D + 0.5, M.PLASTIQUE, NOIR);
-      ch(0.28, 0.16, 0.05, s * (w * 0.9 - 0.25), 0.78, -D + 0.01, M.PHARE, BLANC);
-      ch(0.12, 0.16, 0.05, s * (w * 0.9 - 0.48), 0.78, -D + 0.01, M.CLIGNO, 0);
-      ch(0.16, 0.3, 0.05, s * (w - 0.24), 0.85, D + 0.01, M.FEU, ROUGE);
-      ch(0.14, 0.16, 0.05, s * (w - 0.24), 1.1, D + 0.01, M.CLIGNO, 0);
-    }
-    ch(l * 0.72, 0.24, 0.06, 0, 0.52, -D, M.PLASTIQUE, BRUT);
-    ch(l - 0.15, 0.18, 0.08, 0, 0.5, D + 0.02, M.PLASTIQUE, BRUT);
-  } else {
-    // Camion porteur : cabine avancée colorée + caisse cargo blanche à bande assortie.
-    ch(l * 0.95, 2.15, 1.9, 0, 1.52, -D + 0.95, M.PEINTURE, coul);
-    ch(l * 0.86, 0.9, 0.06, 0, 1.98, -D + 0.01, M.VERRE, VITRE);
-    ch(l, 2.35, L - 2.0, 0, 1.95, 0.98, M.PEINTURE, 0xeaecef);
-    ch(l + 0.02, 0.28, L - 1.98, 0, 1.62, 0.98, M.LAQUE, coul);
-    ch(0.95, 0.24, L - 0.5, 0, 0.66, 0, M.PLASTIQUE, BRUT);
-    for (const s of [-1, 1]) {
-      ch(0.05, 0.76, 0.95, s * (w * 0.95 + 0.005), 1.95, -D + 1.0, M.VERRE, VITRE);
-      ch(0.16, 0.44, 0.11, s * (w + 0.12), 1.92, -D + 0.26, M.PLASTIQUE, NOIR);
-      ch(0.06, 0.36, 2.0, s * (w - 0.08), 0.64, -0.4, M.ALU, CHROME);
-      ch(0.32, 0.18, 0.05, s * (w * 0.95 - 0.28), 0.8, -D - 0.01, M.PHARE, BLANC);
-      ch(0.14, 0.18, 0.05, s * (w * 0.95 - 0.54), 0.8, -D - 0.01, M.CLIGNO, 0);
-      ch(0.24, 0.16, 0.05, s * (w - 0.24), 0.66, D + 0.01, M.FEU, ROUGE);
-      ch(0.16, 0.16, 0.05, s * (w - 0.48), 0.66, D + 0.01, M.CLIGNO, 0);
-    }
-    ch(l * 0.74, 0.38, 0.06, 0, 1.08, -D - 0.01, M.PLASTIQUE, NOIR);
-    ch(l * 0.92, 0.14, 0.09, 0, 0.52, D - 0.02, M.LAQUE, 0xd8372f);
-  }
+  const so = new Soupe(), D = L / 2, bus = modele === "bus", petit = modele === "campingcar" || modele === "fourgon", pneu = petit ? 0.225 : 0.29;
+  let av = -L * 0.56 * 0.52, ar = L * 0.56 * 0.48, r = 0.48;
+  if (bus) construireBus(so, { L, l, h, av, ar, r }, coul);
+  else ({ av, ar, r } = construireUtilitaire(so, modele as "porteur" | "campingcar" | "fourgon", { L, l, h }, coul));
   const geo = geometries(so);
   for (const g of [geo.opaque, geo.verre, geo.feu, geo.phare, geo.clignos[0], geo.clignos[1]]) {
     if (g) g.userData.partage = true;
@@ -110,28 +71,43 @@ function construireLourd(modele: string, L: number, l: number, h: number, coul: 
   const halo = geoHalos(centres(geo.phare, -0.04), centres(geo.feu, 0.04), -D);
   halo.userData.partage = true;
   return {
-    geo, halo, av, ar, rayon: r, voie: l - pneu * (modele === "bus" ? 1.2 : 1.15), pneu,
-    jante: modele === "campingcar" ? "cinq" : "tole",
-    couleurJante: modele === "campingcar" ? 0xc2c8d2 : 0x7b828e,
+    geo, halo, av, ar, rayon: r, voie: (modele === "campingcar" ? l - 0.2 : l) - pneu * 1.2, pneu,
+    jante: "tole",
+    couleurJante: petit ? 0xb4bac2 : 0x7b828e,
   };
+}
+
+const ficheDe = (type: number) => (TYPES[type].fiche && !TYPES[type].deux ? VOITURES.find((v) => v.id === TYPES[type].fiche) : undefined);
+/** Voiture du catalogue : une fois sur deux sa couleur d'origine, sinon une teinte courante. */
+function teinteDe(type: number, teinte: number) {
+  const g = TYPES[type], f = ficheDe(type);
+  return g.modele === "taxi" && !f ? 0x1e242c : f ? [f.visuel.couleur, TEINTES[0], f.visuel.couleur, TEINTES[2], TEINTES[5], TEINTES[3]][teinte % 6] : TEINTES[teinte % TEINTES.length];
+}
+
+/** Modèle d'un usager selon son type : voiture, utilitaire ou moto. */
+export type UsagerVisible = ModeleUsager | ModeleMotoUsager;
+export function creerUsager(type: number, teinte: number): UsagerVisible {
+  const g = TYPES[type];
+  return g.deux ? new ModeleMotoUsager(MOTOS.find((m) => m.id === g.fiche)!, teinte, g.l, g.L) : new ModeleUsager(type, teinte);
 }
 
 /** Construit (et met en cache) une voiture ou un utilitaire du trafic avec la vraie architecture auto*. */
 function baseUsager(type: number, teinte: number): ModeleBase {
-  const cle = `${type}-${teinte}`, deja = bases.get(cle);
+  const cle = `${type}-${teinteDe(type, teinte)}`, deja = bases.get(cle);
   if (deja) return deja;
   const g = TYPES[type], m = g.modele;
-  const coul = m === "taxi" ? 0x1e242c : TEINTES[teinte % TEINTES.length];
+  const coul = teinteDe(type, teinte);
   let b: ModeleBase;
-  if (m === "porteur" || m === "bus" || m === "campingcar") {
+  if (!g.fiche && (m === "porteur" || m === "bus" || m === "campingcar" || m === "fourgon")) {
     b = construireLourd(m, g.L, g.l, g.h, coul);
   } else {
     const carr = m === "fourgonnette" ? "fourgon" : m === "taxi" ? "berline" : m;
-    const emp = g.L * (m === "fourgon" ? 0.61 : m === "pickup" ? 0.60 : 0.58);
-    const r = g.h > 1.7 ? 0.35 : g.L < 4 ? 0.30 : 0.325;
+    const f = ficheDe(type), vis = f?.visuel;
+    const emp = f ? f.empattement : g.L * (m === "fourgon" ? 0.61 : m === "pickup" ? 0.60 : 0.58);
+    const r = f ? f.rayonRoue : g.h > 1.7 ? 0.35 : g.L < 4 ? 0.30 : 0.325;
     const ca = assembler(
-      { id: `${m}_${teinte}`, carrosserie: carr, L: g.L, l: g.l, h: g.h, emp, r },
-      coul, 0.52, { taxi: m === "taxi" },
+      f ? { id: f.id, carrosserie: vis!.carrosserie, signature: vis!.signature, L: g.L, l: g.l, h: g.h, emp, r, electrique: f.electrique, moteur: f.architecture } : { id: `${m}_${teinte}`, carrosserie: carr, L: g.L, l: g.l, h: g.h, emp, r },
+      coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron } : { taxi: m === "taxi" },
     );
     conducteurTrafic(ca.so, ca, teinte + type);
     const geo = geometries(ca.so);
@@ -158,6 +134,11 @@ export class ModeleUsager {
   readonly av: number; readonly ar: number;
   readonly couleur: number;
   endommage = false;
+  readonly moto = false;
+  /** Moteur touché : la carcasse fume. */
+  fume = false;
+  private largeur: number; private longueur: number;
+  private geo: Geometries; private retirees = new Set<string>();
   private corpsMesh: THREE.Mesh;
   private enversMesh: THREE.Mesh;
   private verreMesh: THREE.Mesh | null = null;
@@ -170,9 +151,9 @@ export class ModeleUsager {
 
   constructor(type: number, teinte: number) {
     const g = TYPES[type];
-    this.couleur = g.modele === "taxi" ? 0x1e242c : TEINTES[teinte % TEINTES.length];
+    this.couleur = teinteDe(type, teinte); this.largeur = g.l; this.longueur = g.L;
     const b = baseUsager(type, teinte);
-    this.av = b.av; this.ar = b.ar; this.demi = b.voie / 2;
+    this.geo = b.geo; this.av = b.av; this.ar = b.ar; this.demi = b.voie / 2;
 
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material, ombre = true) => {
       const o = new THREE.Mesh(geo, m);
@@ -217,7 +198,8 @@ export class ModeleUsager {
   private froisseur() {
     if (!this.tole) {
       const cloner = (m: THREE.Mesh, genre: Genre) => {
-        const source = m.geometry;
+        // Une tôle à grandes facettes se plie mal : on la recoupe, sauf si des pièces détachables y sont repérées par plages.
+        const source = genre === "tole" && !this.geo.pieces.size ? affiner(m.geometry, this.longueur > 6 ? 0.45 : 0.3) : m.geometry;
         m.geometry = source.clone();
         delete m.geometry.userData.partage;
         return { mesh: m, source, genre };
@@ -245,7 +227,25 @@ export class ModeleUsager {
     this.froisseur().frapper(xLocal, zLocal, nxLocal, nzLocal, profondeurExtreme(intensite), 1.6, true);
     if (intensite >= 44) this.essieux[Math.abs(zLocal - this.av) < Math.abs(zLocal - this.ar) ? 0 : 1].visible = false;
   }
+  /** Pièces que ce choc arrache à la vitesse `v` (m/s) : bouclier, aile, rétroviseur, capot, puis roue. */
+  arracher(x: number, z: number, v: number): { objet: THREE.Object3D; nom: string; roue?: number }[] {
+    const out: { objet: THREE.Object3D; nom: string; roue?: number }[] = [], a = z / (this.longueur / 2), l = x / (this.largeur / 2), cote = l < 0 ? "G" : "D";
+    const veut: [string, number][] = a < -0.55 ? [["pareChocsAv", 5], ["capot", 13], [`retro${cote}`, 9]] : a > 0.55 ? [["pareChocsAr", 5], ["coffre", 14], ["aileron", 8]] : [[`retro${cote}`, 3], [`porte${cote}`, 13]];
+    this.racine.updateMatrixWorld(true);
+    for (const [nom, seuil] of veut) {
+      const plages = this.geo.pieces.get(nom);
+      if (v < seuil || !plages || this.retirees.has(nom)) continue;
+      this.froisseur();
+      const objet = copierPiece(this.racine, this.corpsMesh, this.verreMesh, plages, centrePiece(this.corpsMesh.geometry, plages.opaque));
+      this.retirees.add(nom); this.tole!.cacher(this.corpsMesh, ...plages.opaque);
+      if (this.verreMesh) this.tole!.cacher(this.verreMesh, ...plages.verre);
+      out.push({ objet, nom });
+    }
+    if (a < -0.4 && v > 11) this.fume = true;
+    return out;
+  }
   reparer() {
+    this.fume = false; this.retirees.clear();
     if (!this.endommage) return;
     this.tole?.reparer();
     this.essieux.forEach((e, i) => { e.visible = true; e.position.set(0, e.position.y, i ? this.ar : this.av); e.rotation.y = 0; });

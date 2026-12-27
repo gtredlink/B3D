@@ -169,6 +169,8 @@ export class ModeleMoto {
   }
 
   get repereCaisse() { return this.caisse; }
+  /** Maillages que la circulation garde à part quand elle fige une moto. */
+  pourTrafic() { return { roues: [this.rAv, this.rAr], pilote: this.pilote.children.find((o) => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh, feuStop: this.feuStop }; }
 
   /** Cache le motard quand le pantin éjecté le remplace. */
   montrerPilote(v: boolean) { this.pilote.visible = v; }

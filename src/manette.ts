@@ -2,8 +2,17 @@
 
 export interface Manette { id: string; standard: boolean; reconnue: boolean; axes: readonly number[]; boutons: readonly number[]; source: Gamepad }
 
-const appui = (b: GamepadButton | undefined) => (b ? Math.max(b.value, b.pressed ? 1 : 0) : 0);
+// La valeur d'abord : le navigateur dit « enfoncé » dès 12 % de course, une gâchette deviendrait tout ou rien.
+const appui = (b: GamepadButton | undefined) => (b ? (b.value > 0 ? b.value : b.pressed ? 1 : 0) : 0);
+
+/** Course de gâchette vers dose de gaz ou de frein : petite zone morte, puis début doux et fond avant la butée. */
+export const doserGachette = (v: number) => (v < 0.05 ? 0 : Math.min(1, (v - 0.05) / 0.9) ** 1.35);
+/** Stick vers direction : précis autour du centre, plein braquage en butée. `sens` : 0,5 calme, 1 normal, 1,6 vif. */
+export const doserStick = (v: number, sens = 1) => { const x = Math.min(1, Math.max(0, Math.abs(v) - 0.09) / 0.87); return Math.sign(v) * x ** (2.2 / sens); };
 const gachette = (v: number | undefined) => ((v ?? -1) + 1) / 2;
+
+/** Stick tiré vers soi : rien avant les trois quarts de la course, puis l'effort monte jusqu'à la butée. */
+export const tirerStick = (y: number) => (y < 0.75 ? 0 : Math.min(1, 0.6 + (y - 0.75) * 2));
 
 /**
  * Ramène une manette à la disposition standard du Web : 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 vue, 9 menu, 10 L3, 11 R3, 12 à 15 croix.

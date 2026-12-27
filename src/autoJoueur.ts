@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { assembler, geometries, type Caisse, type Geometries } from "./autoCaisse.ts";
 import { geoEscamotables } from "./autoDetails.ts";
 import type { Soupe } from "./autoCoque.ts";
+import { fondre } from "./motoFondue.ts";
+import { matiereMoto } from "./motoFormes.ts";
 import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
 import { Conducteur } from "./autoConducteur.ts";
 import { habitacle } from "./autoHabitacle.ts";
@@ -15,7 +17,37 @@ export type NomPiece = "capot" | "pareChocsAv" | "pareChocsAr" | "porteG" | "por
 export interface PieceDetachable { nom: NomPiece; creer(): THREE.Object3D; position: THREE.Vector3; indice?: number }
 
 const TMP = new THREE.Vector3();
+const ZERO = new THREE.Vector3();
+/** Enfoncement (m) à partir duquel le conducteur est pris dans la tôle : un choc encaissé d’environ 35 km/h. */
+const CHOC_CONDUCTEUR = 0.34;
 const LIBRE = new THREE.MeshBasicMaterial({ color: 0x35e06a, toneMapped: false }), OCCUPE = new THREE.MeshBasicMaterial({ color: 0xff3b2f, toneMapped: false });
+
+export function centrePiece(g: THREE.BufferGeometry, [debut, nombre]: [number, number]) {
+  const p = g.getAttribute("position"), c = new THREE.Vector3();
+  for (let i = debut; i < debut + nombre; i++) { c.x += p.getX(i); c.y += p.getY(i); c.z += p.getZ(i); }
+  return c.divideScalar(Math.max(1, nombre));
+}
+/** Copie d'une pièce détachable, posée dans le monde là où elle se trouve sur la caisse. */
+export function copierPiece(porteur: THREE.Object3D, corps: THREE.Mesh, verre: THREE.Mesh | null, plages: { opaque: [number, number]; verre: [number, number] }, centre: THREE.Vector3) {
+  const groupe = new THREE.Group();
+  const extrait = (src: THREE.Mesh | null, [debut, nombre]: [number, number], mats: THREE.Material[]) => {
+    if (!src || !nombre) return;
+    const g = new THREE.BufferGeometry();
+    for (const nom of ["position", "normal", "color", "uv"]) {
+      const a = src.geometry.getAttribute(nom) as THREE.BufferAttribute | undefined;
+      if (!a) continue;
+      const t = (a.array as Float32Array).slice(debut * a.itemSize, (debut + nombre) * a.itemSize);
+      if (nom === "position") for (let i = 0; i < t.length; i += 3) { t[i] -= centre.x; t[i + 1] -= centre.y; t[i + 2] -= centre.z; }
+      g.setAttribute(nom, new THREE.BufferAttribute(t, a.itemSize));
+    }
+    for (const m of mats) { const o = new THREE.Mesh(g, m); o.castShadow = m === OPAQUE; groupe.add(o); }
+  };
+  extrait(corps, plages.opaque, [OPAQUE, ENVERS]); extrait(verre, plages.verre, [VERRE]);
+  TMP.copy(centre).applyMatrix4(porteur.matrixWorld);
+  porteur.matrixWorld.decompose(groupe.position, groupe.quaternion, groupe.scale);
+  groupe.position.copy(TMP);
+  return groupe;
+}
 
 export class ModeleVoiture {
   racine = new THREE.Group();
@@ -25,13 +57,15 @@ export class ModeleVoiture {
   private roues: { pivot: THREE.Group; roue: THREE.Mesh; x: number; z: number }[] = [];
   private feux: THREE.Mesh | null = null; private clignos: (THREE.Mesh | null)[] = [null, null];
   private conducteur: Conducteur;
-  private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = [];
+  private volantRepos = new THREE.Vector3(); private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = [];
   corpsMesh: THREE.Mesh;
   private get corps() { return this.corpsMesh; }
   private verre: THREE.Mesh | null = null; private optiques: THREE.Mesh | null = null;
   private geo: Geometries; private caisse: Caisse;
   private toleFaite: Froisseur | null = null;
   private interieur: THREE.Mesh[] = [];
+  /** Conducteur fondu en un maillage plié avec la caisse : il remplace l'autre après un gros choc. */
+  private mannequin: THREE.Mesh | null = null;
   private retirees = new Set<string>();
   private lumineux: THREE.Mesh | null = null;
   private escamotables: THREE.Object3D | null = null;
@@ -90,7 +124,7 @@ export class ModeleVoiture {
     this.interieur = [fixe, nuit];
     for (const p of h.cadrans) { const a = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
     this.volant.userData.habitacle = true;
-    this.volant.position.copy(h.posVolant); this.volant.rotation.x = -h.inclVolant;
+    this.volant.position.copy(h.posVolant); this.volantRepos = this.volant.position.clone(); this.volant.rotation.x = -h.inclVolant;
     maille(h.volant, OPAQUE, this.volant, false);
     this.corpsGroupe.add(this.volant);
     this.conducteur = new Conducteur(h); this.conducteur.racine.userData.habitacle = true; this.corpsGroupe.add(this.conducteur.racine);
@@ -117,6 +151,11 @@ export class ModeleVoiture {
       for (const m of [this.feux, this.optiques, ...this.clignos]) if (m) liste.push({ mesh: m, genre: "feu" });
       // L'habitacle recule avec la caisse : sinon planche, plancher et garnitures traversent la tôle enfoncée.
       for (const m of this.interieur) liste.push({ mesh: m, genre: "feu" });
+      const corps: THREE.Mesh[] = [];
+      this.corpsGroupe.updateWorldMatrix(true, true); this.conducteur.racine.traverse((o) => { if (o instanceof THREE.Mesh) corps.push(o); });
+      const g = fondre(corps, 0, this.corpsGroupe.matrixWorld.clone().invert()); delete g.userData.partage;
+      this.mannequin = new THREE.Mesh(g, matiereMoto()); this.mannequin.castShadow = true; this.mannequin.visible = false; this.mannequin.userData.habitacle = true; this.corpsGroupe.add(this.mannequin);
+      liste.push({ mesh: this.mannequin, genre: "feu" });
       this.toleFaite = new Froisseur(liste, {});
     }
     return this.toleFaite;
@@ -159,8 +198,8 @@ export class ModeleVoiture {
     this.corpsGroupe.updateWorldMatrix(true, false);
     for (const [nom, plages] of this.geo.pieces) {
       if (this.retirees.has(nom)) continue;
-      const centre = this.centre(this.corps.geometry, plages.opaque);
-      out.push({ nom: nom as NomPiece, position: centre.clone().applyMatrix4(this.corpsGroupe.matrixWorld), creer: () => this.copie(plages, centre) });
+      const centre = centrePiece(this.corps.geometry, plages.opaque);
+      out.push({ nom: nom as NomPiece, position: centre.clone().applyMatrix4(this.corpsGroupe.matrixWorld), creer: () => copierPiece(this.corpsGroupe, this.corps, this.verre, plages, centre) });
     }
     this.roues.forEach((r, i) => {
       if (!r.pivot.visible) return;
@@ -168,31 +207,6 @@ export class ModeleVoiture {
       out.push({ nom: "roue", indice: i, position: new THREE.Vector3().setFromMatrixPosition(r.roue.matrixWorld), creer: () => { const o = new THREE.Mesh(r.roue.geometry, OPAQUE); o.castShadow = true; r.roue.matrixWorld.decompose(o.position, o.quaternion, o.scale); return o; } });
     });
     return out;
-  }
-  private centre(g: THREE.BufferGeometry, [debut, nombre]: [number, number]) {
-    const p = g.getAttribute("position"), c = new THREE.Vector3();
-    for (let i = debut; i < debut + nombre; i++) { c.x += p.getX(i); c.y += p.getY(i); c.z += p.getZ(i); }
-    return c.divideScalar(Math.max(1, nombre));
-  }
-  private copie(plages: { opaque: [number, number]; verre: [number, number] }, centre: THREE.Vector3) {
-    const groupe = new THREE.Group();
-    const extrait = (src: THREE.Mesh | null, [debut, nombre]: [number, number], mats: THREE.Material[]) => {
-      if (!src || !nombre) return;
-      const g = new THREE.BufferGeometry();
-      for (const nom of ["position", "normal", "color", "uv"]) {
-        const a = src.geometry.getAttribute(nom) as THREE.BufferAttribute | undefined;
-        if (!a) continue;
-        const t = (a.array as Float32Array).slice(debut * a.itemSize, (debut + nombre) * a.itemSize);
-        if (nom === "position") for (let i = 0; i < t.length; i += 3) { t[i] -= centre.x; t[i + 1] -= centre.y; t[i + 2] -= centre.z; }
-        g.setAttribute(nom, new THREE.BufferAttribute(t, a.itemSize));
-      }
-      for (const m of mats) { const o = new THREE.Mesh(g, m); o.castShadow = m === OPAQUE; groupe.add(o); }
-    };
-    extrait(this.corps, plages.opaque, [OPAQUE, ENVERS]); extrait(this.verre, plages.verre, [VERRE]);
-    TMP.copy(centre).applyMatrix4(this.corpsGroupe.matrixWorld);
-    this.corpsGroupe.matrixWorld.decompose(groupe.position, groupe.quaternion, groupe.scale);
-    groupe.position.copy(TMP);
-    return groupe;
   }
   /** Ôte une pièce de la caisse (elle reste absente jusqu'à la réparation). Pour une roue, passer par detacherRoue. */
   retirerPiece(nom: NomPiece | string) {
@@ -245,6 +259,17 @@ export class ModeleVoiture {
     }
     (this.volant.children[0] as THREE.Object3D).rotation.z = -v.braquage * 6;
     this.conducteur.tenir(-v.braquage * 6, interieur);
+    // Gros choc : le volant recule et le conducteur est écrasé avec l'habitacle. En vue intérieure, seuls ses bras se voient et reculent.
+    const t = this.toleFaite, fort = !!t && !!this.mannequin && t.pire > CHOC_CONDUCTEUR, p = this.volantRepos;
+    if (fort) t.deplacement(p.x, p.y, p.z, TMP, 0); else TMP.set(0, 0, 0);
+    this.volant.position.copy(p).add(TMP);
+    this.conducteur.racine.position.copy(fort && interieur ? TMP : ZERO);
+    this.conducteur.racine.visible = !fort || interieur;
+    if (this.mannequin) {
+      // Plaqué contre son dossier et tassé, d'autant plus que l'habitacle a cédé.
+      const k = fort ? Math.min(1, 0.35 + (t!.pire - CHOC_CONDUCTEUR) * 1.3) : 0, m = this.mannequin, zD = p.z + 0.72, yA = p.y - 0.42;
+      m.visible = fort && !interieur; m.scale.set(1 + 0.12 * k, 1 - 0.24 * k, 1 - 0.42 * k); m.position.set(-p.x * 0.12 * k, yA * 0.24 * k, zD * 0.42 * k);
+    }
     if (interieur) {
       const angle = (x: number) => 3.93 - Math.min(1.02, Math.max(0, x)) * 4.71;
       this.aiguilles[0].rotation.z = angle(v.tours / v.fiche.rupteur);

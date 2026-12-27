@@ -5,9 +5,23 @@ import { contactBoites, heurter, type Contact2D, type Corps } from "./physique/c
 export type CallbackChocUsagers = (a: Usager, b: Usager, c: Contact2D, vn: number) => void;
 import { G, borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
+import { MOTOS } from "./motos.ts";
+import { VOITURES } from "./voitures.ts";
 import { LONGUEUR, PISTE, projeter, surPiste } from "./piste.ts";
 
-export interface Gabarit { nom: string; modele: string; part: number; lourd?: boolean; L: number; l: number; h: number; m: number; vmax: number; accel: number }
+export interface Gabarit { nom: string; modele: string; part: number; lourd?: boolean; L: number; l: number; h: number; m: number; vmax: number; accel: number;
+  /** Véhicule du catalogue repris tel quel : voiture, ou moto si `deux`. */
+  fiche?: string; deux?: boolean }
+/** Voiture du catalogue mise dans la circulation. */
+const auto = (id: string, part: number, vmax = 25, accel = 1.9): Gabarit => {
+  const f = VOITURES.find((v) => v.id === id)!;
+  return { nom: `une ${f.nom}`, modele: f.visuel.carrosserie, part, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, m: f.masse + 80, vmax, accel, fiche: id };
+};
+/** Moto du catalogue et son pilote. */
+const deuxRoues = (id: string, part: number, accel = 2.8): Gabarit => {
+  const f = MOTOS.find((m) => m.id === id)!;
+  return { nom: `une ${f.nom}`, modele: "moto", part, L: +(f.empattement + 0.62).toFixed(2), l: 0.8, h: 1.55, m: f.masse + f.pilote, vmax: 26, accel, fiche: id, deux: true };
+};
 export const TYPES: Gabarit[] = [
   { nom: "une citadine", modele: "citadine", part: 15, L: 3.8, l: 1.7, h: 1.5, m: 1080, vmax: 23, accel: 1.6 },
   { nom: "une berline", modele: "berline", part: 11, L: 4.6, l: 1.82, h: 1.45, m: 1480, vmax: 25, accel: 1.9 },
@@ -23,6 +37,10 @@ export const TYPES: Gabarit[] = [
   { nom: "un bus", modele: "bus", part: 4, L: 10.6, l: 2.5, h: 3.05, m: 11500, vmax: 18, accel: 0.8, lourd: true },
   { nom: "un camping-car", modele: "campingcar", part: 2, L: 6.6, l: 2.25, h: 2.9, m: 3400, vmax: 20, accel: 0.9 },
   { nom: "un taxi", modele: "taxi", part: 2, L: 4.7, l: 1.83, h: 1.5, m: 1560, vmax: 25, accel: 1.8 },
+  // Voitures et motos que le joueur peut conduire aussi, des plus courantes aux plus rares.
+  auto("citadine", 5), auto("swift", 4), auto("gti7", 5), auto("s16", 3), auto("fjord", 3), auto("tribu", 3), auto("massif", 4), auto("facteur", 3, 23, 1.4),
+  auto("eclair_sr", 4, 26, 2.4), auto("eclair_y", 4, 26, 2.2), auto("luciole", 2), auto("berline_l6", 3, 27, 2.2), auto("avant_rs", 2, 28, 2.6), auto("altair", 2, 28, 2.6), auto("mx", 2, 26, 2.2), auto("coupe", 2, 27, 2.4), auto("gt3rs", 1, 29, 3),
+  deuxRoues("mesange_mt", 3), deuxRoues("chamois1200", 3), deuxRoues("mono125", 3, 1.8), deuxRoues("alouette350", 2, 2), deuxRoues("gt", 2), deuxRoues("supersport600", 2, 3.2),
 ];
 /** Vitesse de pointe hors piste, m/s : chacun suit la limite de la route, sauf les véhicules lourds. */
 const VMAX_ROUTE = TYPES.map((g) => (g.lourd ? 25 : g.modele === "campingcar" ? 30 : Math.min(40, g.vmax * 1.5)));
@@ -62,7 +80,7 @@ function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, onChoc?
     if (vn > 0.4 || a.libre > 0 || b.libre > 0) {
       if (vn > 0.4 || !a.libre) liberer(a);
       if (vn > 0.4 || !b.libre) liberer(b);
-      if (vn > 1.2) onChoc?.(a, b, c, vn);
+      if (vn > 0.8) onChoc?.(a, b, c, vn);
     } else {
       a.vit = Math.min(a.vit, 0.4);
       b.vit = Math.min(b.vit, 0.4);
@@ -76,7 +94,7 @@ const portee = (r: number, l: number, h: number) => Math.abs(Math.sin(r)) * l + 
 function volerUsager(o: Usager, dt: number) {
   const s = Math.sin(o.cap), c = Math.cos(o.cap), lat = o.vx * c + o.vz * s;
   if (!o.vol) {
-    if (o.libre > 0.02 || TYPES[o.type].lourd || Math.abs(lat) < 7.5) return;
+    if (o.libre > 0.02 || TYPES[o.type].lourd || TYPES[o.type].deux || Math.abs(lat) < 7.5) return;
     o.vol = { roulis: 0, w: borne(lat * 0.5, -8, 8), y: 0, vy: Math.min(4, Math.abs(lat) * 0.2) };
   }
   const a = o.vol;
@@ -894,6 +912,11 @@ export class TraficReseau {
     if (this.erreurs > 0) { if (st.engage) st.geste = null; else this.reagirAuJoueur(i, j); }
     if (st.geste) v0 *= st.geste.v;
     if (st.double) v0 = Math.min(v0 * 1.25, VMAX_ROUTE[o.type] * 1.1);
+    // Joueur arrêté ou au pas juste à côté de la file : on passe, mais d'autant plus lentement que l'espace est mince.
+    if (j.vitesse < 4) {
+      const s = Math.sin(o.cap), c = Math.cos(o.cap), dx = j.x - o.x, dz = j.z - o.z, av = dx * s - dz * c - o.dL - 2, libre = Math.abs(dx * c + dz * s) - o.dl - j.gabarit.demiLargeur;
+      if (av > -o.dL * 2 - 4 && av < 110 && libre > -0.3 && libre < 1) v0 = Math.min(v0, Math.sqrt((8 + 14 * Math.max(0, libre)) ** 2 + 4 * Math.max(0, av)));
+    }
     const portee = Math.min(150, 14 + o.vit * 1.6 + (o.vit * o.vit) / 5);
     let chef = this.chercherDevant(i, o.d, portee, j);
     const cible = st.engage ? o.d : this.cibleLaterale(o, st), decale = Math.abs(cible - o.d) > 0.4;
@@ -968,7 +991,7 @@ export class TraficReseau {
       else if (ro.r.niveau === 0 && o.bloque > 7) {
         // Route barrée : on se glisse par l'accotement, du bon côté d'abord.
         const bord = ro.r.largeur / 2 - o.dl + 1.1;
-        for (const d of [bord, -bord]) if (!TYPES[o.type].lourd && (d > 0 || seul) && this.fileLibre(i, d, 6, d > 0 ? 24 : 34, j)) { o.deport = true; st.evite = d; break; }
+        for (const d of [bord, -bord]) if ((d > 0 || (seul && !TYPES[o.type].lourd)) && this.fileLibre(i, d, d > 0 ? 2 : 6, d > 0 ? 24 : 34, j)) { o.deport = true; st.evite = d; break; }
       }
     }
     if (o.deport) {

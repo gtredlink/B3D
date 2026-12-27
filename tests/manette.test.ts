@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ChoixManette, GestesMenu, normaliser, voisine } from "../src/manette.ts";
+import { ChoixManette, doserGachette, doserStick, GestesMenu, normaliser, tirerStick, voisine } from "../src/manette.ts";
 
 const pad = (o: { index?: number; mapping?: string; axes?: number[]; b?: Record<number, number>; n?: number; id?: string } = {}) => ({
   id: o.id ?? "pad", index: o.index ?? 0, connected: true, mapping: o.mapping ?? "standard", axes: o.axes ?? [0, 0, 0, 0],
@@ -32,4 +32,16 @@ test("menus à la manette : un pas par appui, répétition si on maintient, A et
   const cases = [{ x: 120, y: 0, w: 100, h: 40 }, { x: 0, y: 50, w: 100, h: 40 }, { x: 0, y: 100, w: 100, h: 40 }];
   const ici = { x: 0, y: 0, w: 100, h: 40 };
   assert.equal(voisine(ici, cases, 1, 0), 0); assert.equal(voisine(ici, cases, 0, 1), 1); assert.equal(voisine(ici, cases, -1, 0), -1);
+});
+
+test("manette : gâchettes progressives, stick précis au centre et plein en butée", () => {
+  // Le navigateur annonce « enfoncé » dès 12 % de course : la valeur doit l'emporter.
+  const g = { ...pad(), buttons: Array.from({ length: 17 }, (_, i) => ({ value: i === 7 ? 0.3 : 0, pressed: i === 7 })) } as unknown as Gamepad;
+  assert.equal(normaliser(g).boutons[7], 0.3);
+  assert.equal(doserGachette(0.03), 0); assert.equal(doserGachette(1), 1);
+  assert.ok(doserGachette(0.3) > 0.1 && doserGachette(0.3) < 0.3 && doserGachette(0.7) > doserGachette(0.4));
+  assert.equal(doserStick(0.05), 0); assert.equal(doserStick(-1), -1);
+  assert.ok(doserStick(0.4) < 0.15 && doserStick(0.4, 1.6) > doserStick(0.4) && doserStick(0.4, 0.5) < doserStick(0.4));
+  // Lever la roue : seulement au-delà des trois quarts de la course vers soi.
+  assert.equal(tirerStick(0.74), 0); assert.equal(tirerStick(-1), 0); assert.ok(tirerStick(0.76) > 0.5); assert.equal(tirerStick(1), 1);
 });

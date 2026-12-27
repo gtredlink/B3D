@@ -56,12 +56,11 @@ const affinees = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 export function affiner(geo: THREE.BufferGeometry, pas = 0.15): THREE.BufferGeometry {
   const deja = affinees.get(geo);
   if (deja) return deja;
-  const src = geo.index ? geo.toNonIndexed() : geo, noms = ["position", "normal", "color"].filter((n) => src.getAttribute(n));
-  // Un sommet = 9 nombres au plus (position, normale, couleur), absents laissés à zéro.
+  const src = geo.index ? geo.toNonIndexed() : geo, noms = ["position", "normal", "color", "uv"].filter((n) => src.getAttribute(n)), tailles = noms.map((n) => src.getAttribute(n).itemSize), T = tailles.reduce((a, b) => a + b, 0);
   let tris: number[][] = [];
-  const nv = src.getAttribute("position").count, lire = (i: number) => { const v: number[] = []; for (const n of noms) { const a = src.getAttribute(n); v.push(a.getX(i), a.getY(i), a.getZ(i)); } return v; };
+  const nv = src.getAttribute("position").count, lire = (i: number) => { const v: number[] = []; for (const n of noms) { const a = src.getAttribute(n); for (let k = 0; k < a.itemSize; k++) v.push(a.getComponent(i, k)); } return v; };
   for (let i = 0; i < nv; i += 3) tris.push([...lire(i), ...lire(i + 1), ...lire(i + 2)]);
-  const T = noms.length * 3, p2 = pas * pas;
+  const p2 = pas * pas;
   for (let passe = 0; passe < 4; passe++) {
     const suite: number[][] = [];
     let coupe = false;
@@ -89,11 +88,12 @@ export function affiner(geo: THREE.BufferGeometry, pas = 0.15): THREE.BufferGeom
     if (!coupe || tris.length > 60000) break;
   }
   const out = new THREE.BufferGeometry();
+  let decal = 0;
   noms.forEach((nom, j) => {
-    const a = new Float32Array(tris.length * 9);
-    tris.forEach((t, i) => { for (let s = 0; s < 3; s++) for (let k = 0; k < 3; k++) a[i * 9 + s * 3 + k] = t[s * T + j * 3 + k]; });
+    const q = tailles[j], d = decal, a = new Float32Array(tris.length * 3 * q); decal += q;
+    tris.forEach((t, i) => { for (let s = 0; s < 3; s++) for (let k = 0; k < q; k++) a[(i * 3 + s) * q + k] = t[s * T + d + k]; });
     if (nom === "normal") for (let i = 0; i < a.length; i += 3) { const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; }
-    out.setAttribute(nom, new THREE.BufferAttribute(a, 3));
+    out.setAttribute(nom, new THREE.BufferAttribute(a, q));
   });
   affinees.set(geo, out);
   return out;

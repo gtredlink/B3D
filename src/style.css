@@ -621,3 +621,8 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #sr-filtres[hidden] { display: none; }
 
 #carte-effacer { background: #ff3b6b; color: #fff; }
+
+/* Ordinateur et Steam Deck : la barre d'options seule, sans pédales ni direction. */
+#tactile.bureau .tactile-gauche, #tactile.bureau .tactile-droite, #tactile.bureau #btn-pivoter { display: none; }
+#tactile.bureau .tactile-haut button { cursor: pointer; }
+#tactile.bureau .tactile-haut button:hover { background: rgba(48, 60, 88, 0.92); }

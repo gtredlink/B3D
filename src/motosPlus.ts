@@ -69,7 +69,7 @@ const MODELES: readonly Modele[] = [
       couple: [[0, 9], [2500, 14], [4500, 17], [6200, 22], [7200, 30], [8200, 38], [9200, 40.5], [10300, 38.6], [11000, 37], [11600, 28], [12200, 10]],
       ralenti: 1400, zoneRouge: 11400, rupteur: 11800, inertieMoteur: 0.007, primaire: 2.75, rapports: [2.6, 1.78, 1.38, 1.17, 1.03, 0.93], finale: 2.45, coupleEmbrayage: 150,
     } },
-  { ref: "MONO500", id: "alouette350", nom: "Alouette 350 S", categorie: "Néo-rétro", architecture: "Mono 350 cm³ longue course", description: "La petite sœur de l'Alouette 500 : réservoir rond, selle longue, 29 N·m dès 3 000 tr/min et le poum-poum le plus paisible du catalogue.", ch: 21, masse: 178,
+  { ref: "MONO500", id: "alouette350", nom: "Alouette 350 S", categorie: "Néo-rétro", architecture: "Mono 350 cm³ longue course", description: "La petite sœur de la GB 500 TT : réservoir rond, selle longue, 29 N·m dès 3 000 tr/min et le poum-poum le plus paisible du catalogue.", ch: 21, masse: 178,
     visuel: { couleur: 0x9da197, accent: 0x202225, jantes: 0x17181b, piloteCouleur: 0x3a3d40 },
     plus: {
       freinMoteur: 1.4, empattement: 1.44, angleColonne: 0.48, chasse: 0.12, rayonAvant: 0.331, rayonArriere: 0.321, reservoir: 15, scx: 0.45, freinAvant: 640, freinArriere: 400,

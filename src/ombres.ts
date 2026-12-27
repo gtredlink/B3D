@@ -122,10 +122,10 @@ export class OmbreContact {
   }
 }
 
-export function creerOmbreUsager(largeur: number, longueur: number): THREE.Mesh {
+export function creerOmbreUsager(largeur: number, longueur: number, moto = false): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(largeur, longueur).rotateX(-Math.PI / 2);
   const mat = new THREE.MeshBasicMaterial({
-    map: textureOmbreVoiture(),
+    map: moto ? textureOmbreMoto() : textureOmbreVoiture(),
     transparent: true,
     opacity: 0.88,
     depthWrite: false,

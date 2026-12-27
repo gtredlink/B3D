@@ -1,0 +1,111 @@
+/** Moto de la circulation : le vrai modèle du catalogue, figé en quelques maillages partagés, pilote compris. */
+import * as THREE from "three";
+import { CLIGNO_ALLUME, FEU, geoHalos, HALO, STOP } from "./autoMatieres.ts";
+import { Froisseur, profondeurChoc } from "./autoFroissage.ts";
+import { ModeleMoto } from "./modeleMoto.ts";
+import { matiereMoto, verreMoto } from "./motoFormes.ts";
+import { fondre } from "./motoFondue.ts";
+import type { FicheMoto } from "./motos.ts";
+import { creerOmbreUsager } from "./ombres.ts";
+import { Moto } from "./physique/moto.ts";
+
+const VESTES = [0x2d4f7f, 0x24262c, 0x7a2f2c, 0x3b4a3c, 0x8a8f96];
+const PEINTURES = [0, 0x20242c, 0x9c2832, 0xe8eaed, 0x2f5f9a]; // 0 : la couleur du catalogue
+
+interface Figee {
+  caisse: THREE.BufferGeometry; pilote: THREE.BufferGeometry; verre: THREE.BufferGeometry | null;
+  roues: { geo: THREE.BufferGeometry; y: number; z: number }[];
+  feu: THREE.BufferGeometry; halo: THREE.BufferGeometry; clignos: THREE.BufferGeometry[]; couleur: number; veste: number; r: number;
+}
+const figees = new Map<string, Figee>();
+
+function figer(f: FicheMoto, teinte: number): Figee {
+  const k = teinte % 2 ? 1 + ((f.masse | 0) % 4) : 0, cle = `${f.id}-${k}`, deja = figees.get(cle);
+  if (deja) return deja;
+  const veste = VESTES[k], couleur = PEINTURES[k] || f.visuel.couleur, fiche = { ...f, visuel: { ...f.visuel, couleur, piloteCouleur: veste } };
+  const modele = new ModeleMoto(fiche), m = new Moto(fiche);
+  m.x = m.z = m.cap = 0; m.y = f.cgHauteur; m.u = 16; // en route : les pieds sont sur les repose-pieds
+  modele.suivre(m, false, false); modele.racine.updateMatrixWorld(true);
+  const dz = (f.cgArriere - (f.empattement - f.cgArriere)) / 2, { roues, pilote, feuStop } = modele.pourTrafic();
+  const caisse: THREE.Mesh[] = [], verre: THREE.Mesh[] = [];
+  modele.racine.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || roues.includes(o) || o === pilote || o === feuStop) return;
+    (o.material === verreMoto() ? verre : caisse).push(o);
+  });
+  const lieu = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).add(new THREE.Vector3(0, 0, -dz)), stop = lieu(feuStop), avant = lieu(roues[0]);
+  const point = (x: number, y: number, z: number) => { const g = new THREE.SphereGeometry(0.03, 8, 6).translate(x, y, z).toNonIndexed(); g.userData.partage = true; return g; };
+  const deux = (s: number) => { const a = point(s * 0.17, stop.y - 0.03, stop.z - 0.02), b = point(s * 0.19, 0.86, avant.z + 0.2), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([...a.getAttribute("position").array, ...b.getAttribute("position").array], 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute([...a.getAttribute("normal").array, ...b.getAttribute("normal").array], 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute("position").count * 3).fill(1), 3)); g.userData.partage = true; return g; };
+  const feu = fondre([feuStop], dz); const cf = feu.getAttribute("color") as THREE.BufferAttribute; for (let i = 0; i < cf.count; i++) cf.setXYZ(i, 0.55, 0.012, 0.015);
+  const halo = geoHalos([new THREE.Vector3(0, 0.9, avant.z - 0.02)], [stop.clone().add(new THREE.Vector3(0, 0, 0.05))], avant.z - f.rayonAvant); halo.userData.partage = true;
+  const r: Figee = {
+    caisse: fondre(caisse, dz), pilote: fondre([pilote], dz), verre: verre.length ? fondre(verre, dz) : null,
+    roues: roues.map((o) => { const p = lieu(o), g = fondre([o], dz).translate(-p.x, -p.y, -p.z); g.userData.partage = true; return { geo: g, y: p.y, z: p.z }; }),
+    feu, halo, clignos: [deux(-1), deux(1)], couleur, veste, r: f.rayonArriere,
+  };
+  figees.set(cle, r);
+  return r;
+}
+
+export class ModeleMotoUsager {
+  racine = new THREE.Group();
+  readonly av: number; readonly ar: number; readonly couleur: number; readonly veste: number;
+  readonly moto = true;
+  endommage = false; fume = false;
+  private penche = new THREE.Group();
+  private corps: THREE.Mesh; private pilote: THREE.Mesh; private feu: THREE.Mesh;
+  private roues: THREE.Mesh[]; private clignos: THREE.Mesh[];
+  private tole: Froisseur | null = null;
+  private angle = 0; private capAvant = NaN; private cote = 1;
+
+  constructor(f: FicheMoto, teinte: number, l: number, L: number) {
+    const b = figer(f, teinte), mat = matiereMoto();
+    this.couleur = b.couleur; this.veste = b.veste; this.av = b.roues[0].z; this.ar = b.roues[1].z;
+    const maille = (g: THREE.BufferGeometry, m: THREE.Material, ombre = true) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = ombre; this.penche.add(o); return o; };
+    this.corps = maille(b.caisse, mat); this.pilote = maille(b.pilote, mat);
+    if (b.verre) maille(b.verre, verreMoto(), false);
+    this.feu = maille(b.feu, FEU, false);
+    this.clignos = b.clignos.map((g) => { const o = maille(g, CLIGNO_ALLUME, false); o.visible = false; return o; });
+    this.roues = b.roues.map((r) => { const o = maille(r.geo, mat); o.position.set(0, r.y, r.z); return o; });
+    this.penche.add(new THREE.Mesh(b.halo, HALO));
+    this.racine.add(this.penche);
+    if (typeof document !== "undefined") this.racine.add(creerOmbreUsager(l * 1.1, L * 1.05, true));
+    this.racine.rotation.order = "YXZ";
+  }
+  /** Penche dans les virages selon la vitesse et la rotation du cap ; accidentée, tombe sur le flanc. */
+  pencher(cap: number, v: number, accidentee: boolean, dt: number) {
+    if (dt <= 0) return;
+    let vise = 0, allure = 5;
+    if (accidentee) { vise = this.cote * 1.38; allure = 7; }
+    else {
+      const d = Number.isNaN(this.capAvant) ? 0 : Math.atan2(Math.sin(cap - this.capAvant), Math.cos(cap - this.capAvant));
+      vise = Math.max(-0.75, Math.min(0.75, Math.atan((v * d) / dt / 9.81)));
+      if (Math.abs(this.angle) > 0.05) this.cote = Math.sign(this.angle);
+    }
+    this.capAvant = cap;
+    this.angle += (vise - this.angle) * (1 - Math.exp(-allure * dt));
+    this.penche.rotation.z = -this.angle; const s = Math.sin(this.angle); this.penche.position.set(-s * Math.abs(s) * 0.45, Math.abs(s) * 0.1, 0);
+  }
+  /** Vrai une seule fois : le pilote quitte la selle. */
+  ejecter() { if (!this.pilote.visible) return false; this.pilote.visible = false; this.endommage = true; return true; }
+  get roulis() { return this.angle; }
+
+  deformer(x: number, z: number, nx: number, nz: number, force: number) {
+    if (!this.tole) {
+      const source = this.corps.geometry; this.corps.geometry = source.clone(); delete this.corps.geometry.userData.partage;
+      this.tole = new Froisseur([{ mesh: this.corps, source, genre: "tole" }], {});
+    }
+    if (Math.abs(nx) > 0.5) this.cote = nx > 0 ? 1 : -1;
+    this.endommage = true;
+    this.tole.frapper(x, z, nx, nz, Math.min(0.32, profondeurChoc(force) * 0.7), 0.6);
+  }
+  poserSurLaTole() { /* couchée par `pencher` */ }
+  pulveriser(x: number, z: number, nx: number, nz: number) { this.deformer(x, z, nx, nz, 1.5); this.roues[Math.abs(z - this.av) < Math.abs(z - this.ar) ? 0 : 1].visible = false; }
+  arracher(): { objet: THREE.Object3D; nom: string }[] { return []; }
+  reparer() {
+    this.tole?.reparer(); this.pilote.visible = true; for (const r of this.roues) r.visible = true;
+    this.angle = 0; this.capAvant = NaN; this.endommage = this.fume = false;
+  }
+  clignoter(v: number) { this.clignos[0].visible = v === -1 || v === 2; this.clignos[1].visible = v === 1 || v === 2; }
+  freiner(v: boolean) { this.feu.material = v ? STOP : FEU; }
+  tourner(t: number) { for (const r of this.roues) r.rotation.x = -t; this.tole?.rafraichir(); }
+}
