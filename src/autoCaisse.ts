@@ -110,8 +110,11 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   }
   // Montants de pare-brise noirs « toit flottant » (swift).
   if (t.montantNoir) so.inter([(k) => c.zBaie - 0.02 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut + 0.02), (k) => v()[k + 8] - 0.095], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
-  // Livrée bicolore « panda » (hachi) : bas de caisse noir sous la ligne de caractère.
-  if (t.panda) so.couper((k) => v()[k + 1] - carene.p.caractere(v()[k + 6]), (k) => flanc(k) && so.m[k] === M.PEINTURE, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+  // Livrée bicolore « panda » (hachi) : bas de caisse/pare-chocs bas noir + fine baguette latérale sur la ligne de caractère.
+  if (t.panda) {
+    so.couper((k) => v()[k + 1] - (carene.p.bas(v()[k + 6]) + 0.24), (k) => flanc(k) && so.m[k] === M.PEINTURE, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x14161a; });
+    so.inter([(k) => carene.p.caractere(v()[k + 6]) - 0.024 - v()[k + 1], (k) => v()[k + 1] - (carene.p.caractere(v()[k + 6]) + 0.024)], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x14161a; });
+  }
   // Bandes de capot et de pavillon (ou toit contrasté complet pour Chamois), filet de taxi.
   if (o.bandes !== undefined) {
     if (m.id === "chamois") so.inter([(k) => c.zHaut - 0.02 - v()[k + 7], (k) => v()[k + 7] - (c.zFin + 0.06)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.c[k] = o.bandes!; });

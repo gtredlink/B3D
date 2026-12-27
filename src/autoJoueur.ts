@@ -82,9 +82,10 @@ export class ModeleVoiture {
     // Habitacle : visible aussi de dehors, à travers les vitres.
     const places = f.passagers !== undefined ? f.passagers + 1 : ["supercar", "gt3rs", "cabriolet"].includes(vis.carrosserie) ? 2 : 5;
     const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7", meplat: vis.signature === "gti7" || Boolean(f.appuiAero), fin: 1 });
-    maille(h.fixe, OPAQUE, this.corpsGroupe, false);
+    maille(h.fixe, OPAQUE, this.corpsGroupe, false).userData.habitacle = true;
     const nuit = new THREE.Mesh(h.nuit, TABLEAU); this.corpsGroupe.add(nuit);
     for (const p of h.cadrans) { const a = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
+    this.volant.userData.habitacle = true;
     this.volant.position.copy(h.posVolant); this.volant.rotation.x = -h.inclVolant;
     maille(h.volant, OPAQUE, this.volant, false);
     this.corpsGroupe.add(this.volant);

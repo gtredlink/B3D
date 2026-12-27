@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { VOITURES } from "../src/voitures.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { TYPES } from "../src/trafic.ts";
+import { assembler, geometries } from "../src/autoCaisse.ts";
+import { habitacle } from "../src/autoHabitacle.ts";
 
 test("modèles : chaque voiture a une carrosserie complète, sans sommet invalide et dans son gabarit", async () => {
   const { ModeleVoiture } = await import("../src/modeleVoiture.ts");
@@ -70,4 +72,53 @@ test("chocs & pièces : pièces détachables, déformation sans NaN, réparation
   const mt = new ModeleVoiture(new Voiture(taxi));
   mt.taxiOccupe(true);
   mt.taxiOccupe(false);
+});
+
+test("habitacle & feux : zéro traversée de coque et optiques visibles sur les 57 voitures", () => {
+  const projZ = (geo: THREE.BufferGeometry | null, signZ: number) => {
+    if (!geo) return { tris: 0, areaZ: 0 };
+    const p = geo.getAttribute("position");
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), ab = new THREE.Vector3(), ac = new THREE.Vector3(), cr = new THREE.Vector3();
+    let areaZ = 0;
+    for (let i = 0; i < p.count; i += 3) {
+      a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+      ab.subVectors(b, a); ac.subVectors(c, a); cr.crossVectors(ab, ac);
+      areaZ += Math.max(0, cr.z * signZ) * 0.5;
+    }
+    return { tris: p.count / 3, areaZ };
+  };
+  for (const f of VOITURES) {
+    const m = { id: f.id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique };
+    const ca = assembler(m, f.visuel.couleur, 1, { bandes: f.visuel.bandes, aileron: f.visuel.aileron, taxi: f.visuel.taxi });
+    const g = geometries(ca.so);
+    const hab = habitacle(ca, {
+      places: (f.passagers ?? 3) + 1,
+      sport: /sport|gt|super|hyper|rallye|piste|muscle|coupé/i.test(f.categorie) || Boolean(f.visuel.aileron),
+      ancien: f.visuel.carrosserie === "classique",
+      electrique: Boolean(f.electrique),
+      ecossais: f.visuel.signature === "gti7",
+      meplat: Boolean(f.visuel.aileron) || f.visuel.signature === "gti7",
+      fin: 1,
+    });
+    const decouvert = ca.t.corps === "cabriolet" || ca.t.corps === "barquette";
+    const pos = hab.fixe.getAttribute("position");
+    const tmp = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const zc = Math.max(ca.c.zAv + 0.05, Math.min(ca.c.zAr - 0.05, z));
+      if (!decouvert || z < ca.c.zHaut || z > ca.c.zFin) {
+        const top = ca.carene.surDessus(zc, Math.min(Math.abs(x), ca.carene.demi(zc) - 0.01), tmp).y;
+        assert.ok(y <= top + 0.008, `${f.id} : habitacle dépasse le toit/lunette de ${((y - top) * 100).toFixed(1)} cm à z=${z.toFixed(2)}`);
+      }
+      if (y > ca.t.garde + 0.25) {
+        const maxX = ca.carene.vitre(zc, y);
+        assert.ok(Math.abs(x) <= maxX + 0.015, `${f.id} : habitacle dépasse le flanc de ${((Math.abs(x) - maxX) * 100).toFixed(1)} cm à z=${z.toFixed(2)}`);
+      }
+    }
+    const ph = projZ(g.phare, -1), fe = projZ(g.feu, 1);
+    const minPh = ca.t.optique === "escamotable" && ca.t.corps !== "barquette" ? 0.010 : 0.025;
+    assert.ok(ph.areaZ >= minPh, `${f.id} : phares avant trop petits (${ph.areaZ.toFixed(4)} m²)`);
+    assert.ok(fe.areaZ >= 0.032, `${f.id} : feux arrière trop petits (${fe.areaZ.toFixed(4)} m²)`);
+    assert.ok(projZ(g.clignos[0], 0).tris > 0 && projZ(g.clignos[1], 0).tris > 0, `${f.id} : clignotant manquant`);
+  }
 });

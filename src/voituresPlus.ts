@@ -89,7 +89,7 @@ const MODELES: readonly Modele[] = [
   { ref: "MUSCLE_V8", id: "bronco68", nom: "Comète 68 Fastback", categorie: "Classique", architecture: "V8 6.4 • Propulsion", description: "Pony car de 1968 : couple énorme, freins et pneus d'époque.",
     ch: 325, masse: 1580, L: 4.72, l: 1.83, h: 1.32, emp: 2.74, regime: 0.8, grip: 0.84, finale: 0.95, visuel: { carrosserie: "muscle", couleur: 0x2c4a36, jantes: 0x8d96a3 }, plus: { rapports: [2.78, 1.93, 1.36, 1.0] } },
   { ref: "COUPE", id: "hachi", nom: "Hachi 86", categorie: "Classique", architecture: "4 cyl 1.6 16S • Propulsion", description: "Petit coupé des années 80, léger et joueur. L'école de la dérive.",
-    ch: 130, masse: 940, L: 4.20, l: 1.63, h: 1.33, emp: 2.40, roue: 0.295, grip: 0.9, visuel: { carrosserie: "coupe", couleur: BLANC, bandes: NOIR, jantes: NOIR } },
+    ch: 130, masse: 940, L: 4.20, l: 1.63, h: 1.33, emp: 2.40, roue: 0.295, grip: 0.9, visuel: { carrosserie: "coupe", couleur: BLANC, jantes: NOIR } },
   { ref: "RALLYE", id: "groupeb", nom: "Quattra Groupe B", categorie: "Classique", architecture: "5 cyl Turbo 480 ch • Intégrale", description: "Monstre de rallye des années 80 : temps de réponse, puis déferlement.",
     ch: 480, masse: 1090, L: 4.24, l: 1.80, h: 1.34, emp: 2.32, regime: 1.02, finale: 1.02, visuel: { carrosserie: "rallye", couleur: BLANC, bandes: 0xc92a2a, aileron: true, jantes: BLANC }, plus: { turbo: { boost: 1.2, tempsReponse: 0.75, seuilRpm: 3400 }, appuiAero: 0.6 } },
   // --- Roadsters et cabriolets

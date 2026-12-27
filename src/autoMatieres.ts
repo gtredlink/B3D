@@ -35,15 +35,15 @@ export const VERRE = new THREE.MeshPhysicalMaterial({
   specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.06,
 });
 /** Feux arrière : sombres au repos, vifs au freinage ; la nuit relève le repos (feux de position). */
-export const FEU = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x8c8c8c }), STOP = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff, toneMapped: false });
+export const FEU = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb8b8b8 }), STOP = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff, toneMapped: false });
 /** Projecteurs et feux de jour. */
-export const PHARE = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xc9c9c9 });
-export const CLIGNO_ETEINT = new THREE.MeshBasicMaterial({ color: 0x8a4a12 }), CLIGNO_ALLUME = new THREE.MeshBasicMaterial({ color: 0xffa51e, toneMapped: false });
+export const PHARE = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xf0f5fc });
+export const CLIGNO_ETEINT = new THREE.MeshBasicMaterial({ color: 0xb86614 }), CLIGNO_ALLUME = new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false });
 
 /** La nuit, feux de position et projecteurs s'allument. */
 export function eclairer(nuit: number) {
-  FEU.color.setScalar(0.5 + 0.35 * nuit);
-  PHARE.color.setScalar(0.78 + 0.6 * nuit); PHARE.toneMapped = nuit < 0.3;
+  FEU.color.setScalar(0.74 + 0.42 * nuit); FEU.toneMapped = nuit < 0.45;
+  PHARE.color.setScalar(0.95 + 0.65 * nuit); PHARE.toneMapped = nuit < 0.25;
 }
 
 /** Aiguilles de compteur : lisibles de jour comme de nuit. */

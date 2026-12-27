@@ -8,7 +8,6 @@ const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, ex = 1, 
 /** Boîte à arêtes adoucies, légère : faces planes, chanfreins et coins lissés par les normales (44 triangles). */
 function galet(lx: number, ly: number, lz: number, r = 0.03, _seg = 1): THREE.BufferGeometry {
   const h = [lx / 2, ly / 2, lz / 2], c = Math.min(r, Math.min(lx, ly, lz) * 0.45), pos: number[] = [], nor: number[] = [], idx: number[] = [];
-  // Trois sommets par coin : chacun appartient à une face et en porte la normale.
   const id = (sx: number, sy: number, sz: number, axe: number) => ((sx > 0 ? 4 : 0) + (sy > 0 ? 2 : 0) + (sz > 0 ? 1 : 0)) * 3 + axe;
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) for (let axe = 0; axe < 3; axe++) {
     const s = [sx, sy, sz];
@@ -16,7 +15,6 @@ function galet(lx: number, ly: number, lz: number, r = 0.03, _seg = 1): THREE.Bu
     nor.push(...s.map((v, k) => (k === axe ? v : 0)));
   }
   const quad = (a: number, b: number, d: number, e: number, n: number[]) => {
-    // Oriente le quadrilatère vers l'extérieur.
     const P = (i: number) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], A = P(a), B = P(b), D = P(d);
     const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
     const s = (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2];
@@ -25,10 +23,8 @@ function galet(lx: number, ly: number, lz: number, r = 0.03, _seg = 1): THREE.Bu
   for (let axe = 0; axe < 3; axe++) {
     const u = (axe + 1) % 3, w = (axe + 2) % 3;
     for (const s of [-1, 1]) {
-      // Face principale.
       const q = (su: number, sw: number) => { const t = [0, 0, 0]; t[axe] = s; t[u] = su; t[w] = sw; return id(t[0], t[1], t[2], axe); }, n = [0, 0, 0]; n[axe] = s;
       quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), n);
-      // Chanfreins entre cette face et celles de l'axe suivant.
       for (const su of [-1, 1]) {
         const e = (sw: number, a: number) => { const t = [0, 0, 0]; t[axe] = s; t[u] = su; t[w] = sw; return id(t[0], t[1], t[2], a); }, m = [0, 0, 0]; m[axe] = s; m[u] = su;
         quad(e(-1, axe), e(1, axe), e(1, u), e(-1, u), m);
@@ -58,98 +54,228 @@ export interface OptionsHabitacle { places: number; sport: boolean; ancien: bool
 export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   const { t, c, m, carene } = ca, so = new Soupe(), lum = new Soupe(), h = hacher(m.id), seg = o.fin >= 1 ? 2 : 1;
   const decouvert = t.corps === "cabriolet" || t.corps === "barquette";
-  const li = m.l - 0.22, xC = -Math.min(0.4, m.l * 0.205), yPl = t.garde + 0.07;
+  const barquette = t.corps === "barquette";
+  const tmpV = new THREE.Vector3();
+  const zCl = (z: number) => Math.max(c.zAv + 0.06, Math.min(c.zAr - 0.06, z));
+  /** Demi-largeur intérieure sûre à la cote z et à la hauteur y (en deçà de la coque et du vitrage). */
+  const demiInt = (z: number, y: number, marge = 0.09): number => {
+    const zc = zCl(z);
+    const f = carene.flanc(zc, Math.min(y, carene.haut(zc)));
+    const vt = carene.vitre(zc, y);
+    return Math.max(0.14, Math.min(f, vt) - marge);
+  };
+  /** Hauteur minimale du dessus de la coque sur la largeur |x|.. et à la cote z. */
+  const plafond = (z: number, xAbs: number): number => {
+    const zc = zCl(z), d = Math.max(0.02, carene.demi(zc) - 0.02);
+    return carene.surDessus(zc, Math.min(Math.abs(xAbs), d), tmpV).y;
+  };
+  /** Minimum du demi-intérieur sur une plage [z0, z1] à une hauteur y. */
+  const demiIntPlage = (z0: number, z1: number, y: number, marge = 0.09): number => {
+    let min = Infinity;
+    for (let i = 0; i <= 4; i++) min = Math.min(min, demiInt(z0 + ((z1 - z0) * i) / 4, y, marge));
+    return min;
+  };
+  /** Minimum du plafond sur un rectangle [xAbsMin..xAbsMax] × [z0..z1]. */
+  const plafondBoite = (z0: number, z1: number, xAbs: number): number => {
+    let min = Infinity;
+    for (let i = 0; i <= 4; i++) {
+      const z = z0 + ((z1 - z0) * i) / 4;
+      min = Math.min(min, plafond(z, xAbs), plafond(z, xAbs * 0.5), plafond(z, 0));
+    }
+    return min;
+  };
+
+  const yPl = t.garde + 0.07;
   const yOeil = Math.min(m.h - (decouvert ? 0.08 : 0.13), carene.haut(c.zHaut) + 0.42), zOeil = c.zHaut + 0.3;
   const NOIR = 0x121316, GARNI = [0x2a2c31, 0x3a3630, 0x23262d, 0x33302d][h % 4], TAPIS = 0x1a1b1e, CUIR = o.sport ? 0x1d1e22 : [0x4a3b2e, 0x2b2d33, 0x5c5046, 0x26282c][(h >>> 3) % 4], ACCENT = o.sport ? 0xb5121b : 0x8a8f98, ALU = 0xb9bdc4;
+
   // Planche de bord et casquette bornées derrière la baie pour ne jamais traverser le pare-brise des nez courts.
-  const yB = Math.min(yOeil - 0.22, carene.haut(c.zBaie + 0.2) + 0.02), zB = Math.max(c.zBaie + 0.24, zOeil - 0.62);
-  const zAv = Math.min(zB - 0.14, c.zBaie + 0.04), zAr = o.places <= 2 ? Math.min(zOeil + 0.55, c.zFin + 0.1) : Math.min(c.zPied - 0.05, zOeil + 1.45), zm = (zAv + zAr) / 2;
-  // Plancher, tablier, tunnel.
-  so.geo(new THREE.BoxGeometry(li, 0.04, zAr - zAv), M.TISSU, TAPIS, place(0, yPl, zm));
-  so.geo(new THREE.BoxGeometry(li, 0.5, 0.04), M.TISSU, TAPIS, place(0, yPl + 0.22, zAv + 0.12, 0.45));
-  so.geo(galet(0.2, 0.16, zAr - zAv - 0.35, 0.05, seg), M.PLASTIQUE, NOIR, place(0, yPl + 0.08, zm + 0.1));
-  // Planche de bord : volume galbé tendu d'une porte à l'autre, creusé devant le passager.
+  const yB = Math.min(yOeil - 0.22, carene.haut(c.zBaie + 0.2) + 0.015, plafond(c.zBaie + 0.25, 0) - 0.12);
+  const zB = Math.max(c.zBaie + 0.24, zOeil - 0.62);
+  const zAv = Math.min(zB - 0.14, c.zBaie + 0.05);
+  const zAr = o.places <= 2 || decouvert ? Math.min(zOeil + 0.55, c.zFin + 0.04) : Math.min(c.zPied - 0.08, zOeil + 1.42);
+  const zm = (zAv + zAr) / 2;
+
+  // Largeur utile au niveau des sièges, de la planche et du plancher.
+  const zSiege = decouvert ? Math.min(zOeil + 0.04, c.zFin - 0.44) : zOeil + 0.05;
+  const demiSiege = demiIntPlage(zSiege - 0.2, zSiege + 0.28, yPl + 0.35, 0.095);
+  const demiPlanche = demiIntPlage(zAv, zB + 0.06, Math.max(yPl + 0.2, yB - 0.08), 0.1);
+  const largSiege = barquette ? Math.min(0.38, Math.max(0.28, demiSiege - 0.08)) : Math.min(0.5, Math.max(0.34, demiSiege - 0.14));
+  const xC = -Math.min(0.4, m.l * 0.205, Math.max(0.16, Math.min(demiSiege, demiPlanche) - largSiege * 0.5 - 0.04));
+  const li = Math.min(m.l - 0.22, demiIntPlage(zAv + 0.08, zAr - 0.08, yPl + 0.06, 0.06) * 2);
+
+  // Plancher, tablier, tunnel (largeurs bornées à chaque zone).
+  const wPlancher = Math.max(0.3, Math.min(li, demiIntPlage(zAv, zAr, yPl + 0.04, 0.05) * 2));
+  so.geo(new THREE.BoxGeometry(wPlancher, 0.04, Math.max(0.2, zAr - zAv)), M.TISSU, TAPIS, place(0, yPl, zm));
+  const wTablier = Math.max(0.3, Math.min(wPlancher, demiIntPlage(zAv, zAv + 0.28, yPl + 0.42, 0.09) * 2));
+  const hTablier = Math.max(0.2, Math.min(0.46, plafond(zAv + 0.12, wTablier * 0.5) - yPl - 0.08));
+  so.geo(new THREE.BoxGeometry(wTablier, hTablier, 0.04), M.TISSU, TAPIS, place(0, yPl + hTablier * 0.5, zAv + 0.12, 0.45));
+  so.geo(galet(Math.min(0.2, wPlancher * 0.26), 0.15, Math.max(0.2, zAr - zAv - 0.35), 0.045, seg), M.PLASTIQUE, NOIR, place(0, yPl + 0.075, zm + 0.08));
+
+  // Planche de bord : volume galbé tendu d'une porte à l'autre, chaque sommet borné sous le pare-brise et dans les flancs.
   {
-    const profil: [number, number][] = [[zAv, yB + 0.02], [(zAv + zB) / 2, yB + 0.045], [zB - 0.06, yB + 0.03], [zB, yB - 0.02], [zB - 0.01, yB - 0.11], [zB - 0.07, yB - 0.2], [zB - 0.16, yB - 0.34]];
+    const liDash = Math.max(0.36, demiPlanche * 2 - 0.04);
+    const profil: [number, number][] = [[zAv, yB + 0.02], [(zAv + zB) / 2, yB + 0.042], [zB - 0.06, yB + 0.028], [zB, yB - 0.02], [zB - 0.01, yB - 0.11], [zB - 0.07, yB - 0.2], [zB - 0.16, yB - 0.34]];
     const nx = o.fin >= 1 ? 14 : 8, pos: number[] = [], idx: number[] = [];
     for (let i = 0; i <= nx; i++) {
-      const u = (i / nx) * 2 - 1, x = u * li * 0.5, creux = 0.07 * u * u + (u > 0.15 ? 0.03 * Math.min(1, (u - 0.15) / 0.3) : 0);
-      for (const [z, y] of profil) pos.push(x, y - 0.012 * u * u, z - creux * Math.min(1, Math.max(0, (z - zAv) / 0.2)));
+      const u = (i / nx) * 2 - 1, x0 = u * liDash * 0.5, creux = 0.07 * u * u + (u > 0.15 ? 0.03 * Math.min(1, (u - 0.15) / 0.3) : 0);
+      for (const [z0, y0] of profil) {
+        const z = z0 - creux * Math.min(1, Math.max(0, (z0 - zAv) / 0.2));
+        const maxY = decouvert && z > c.zHaut ? y0 : plafond(z, Math.abs(x0)) - 0.05;
+        const y = Math.max(yPl + 0.1, Math.min(y0 - 0.012 * u * u, maxY));
+        const limX = Math.max(0.1, demiInt(z, y, 0.095) - 0.02);
+        const x = Math.sign(x0) * Math.min(Math.abs(x0), limX);
+        pos.push(x, y, z);
+      }
     }
     const np = profil.length;
     for (let i = 0; i < nx; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     so.geo(g, M.PLASTIQUE, GARNI === 0x3a3630 ? 0x2c2a27 : 0x1c1d21);
-    // Bandeau décoratif et aérateurs.
-    so.geo(new THREE.BoxGeometry(li * 0.94, 0.018, 0.012), o.ancien ? M.TISSU : M.ALU, o.ancien ? 0x6d4526 : ALU, place(0, yB - 0.065, zB + 0.004, -0.15));
-    for (const x of [-li * 0.44, xC + 0.3, li * 0.44]) so.geo(galet(0.12, 0.05, 0.02, 0.012, 1), M.PLASTIQUE, 0x08090a, place(x, yB - 0.035, zB - 0.005 - 0.07 * (x / (li * 0.5)) ** 2, -0.15));
-    so.geo(galet(0.36, 0.12, 0.03, 0.015, 1), M.PLASTIQUE, NOIR, place(-xC, yB - 0.2, zB - 0.085, -0.5));
-  }
-  // Combiné : casquette, fond et deux cadrans (ou dalle numérique).
-  const yCad = yB + 0.05, zCad = Math.max(c.zBaie + 0.15, zB - 0.075), cadrans = [new THREE.Vector3(xC - 0.078, yCad, zCad), new THREE.Vector3(xC + 0.078, yCad, zCad)];
-  so.geo(new THREE.TorusGeometry(0.19, 0.03, 6, 14, Math.PI).scale(1, 0.62, 2.2), M.PLASTIQUE, 0x17181b, place(xC, yCad - 0.045, zCad - 0.03));
-  so.geo(new THREE.BoxGeometry(0.34, 0.14, 0.01), M.PLASTIQUE, 0x050506, place(xC, yCad, zCad - 0.022, -0.12));
-  for (const p of cadrans) {
-    so.geo(new THREE.CircleGeometry(0.066, 28), M.LAQUE, 0x0b0c0f, place(p.x, p.y, p.z - 0.012));
-    so.geo(new THREE.TorusGeometry(0.067, 0.0035, 5, 28), o.ancien ? M.CHROME : M.ALU, o.ancien ? 0xdfe3e8 : 0x7d828a, place(p.x, p.y, p.z - 0.01));
-    for (let k = 0; k <= 8; k++) {
-      const a = 3.93 - (k / 8) * 4.71, rouge = p === cadrans[0] && k >= 7, mat = place(p.x + Math.cos(a) * 0.054, p.y + Math.sin(a) * 0.054, p.z + 0.004, 0, 0, a);
-      so.geo(new THREE.BoxGeometry(0.012, 0.0035, 0.002), M.PLASTIQUE, rouge ? 0xd83a2c : 0xcfd4da, mat);
-      lum.geo(new THREE.BoxGeometry(0.013, 0.004, 0.002), 0, rouge ? 0xff4a36 : 0xdfe9ff, mat.clone().setPosition(p.x + Math.cos(a) * 0.054, p.y + Math.sin(a) * 0.054, p.z + 0.006));
+    // Bandeau décoratif et aérateurs bornés à la largeur réelle de la planche.
+    const wBand = Math.max(0.3, Math.min(liDash * 0.92, demiInt(zB + 0.01, yB - 0.065, 0.1) * 2 - 0.04));
+    const yBand = Math.min(yB - 0.065, plafond(zB, wBand * 0.5) - 0.06);
+    so.geo(new THREE.BoxGeometry(wBand, 0.018, 0.012), o.ancien ? M.TISSU : M.ALU, o.ancien ? 0x6d4526 : ALU, place(0, yBand, zB + 0.004, -0.15));
+    const aerX = Math.min(liDash * 0.42, wBand * 0.44);
+    for (const x of [-aerX, Math.min(aerX - 0.08, xC + 0.28), aerX]) {
+      if (Math.abs(x) + 0.065 > demiInt(zB, yB - 0.035, 0.1)) continue;
+      so.geo(galet(0.11, 0.046, 0.02, 0.01, 1), M.PLASTIQUE, 0x08090a, place(x, Math.min(yB - 0.035, plafond(zB - 0.01, Math.abs(x) + 0.05) - 0.05), zB - 0.005 - 0.05 * (x / Math.max(0.2, liDash * 0.5)) ** 2, -0.15));
     }
-    lum.geo(new THREE.RingGeometry(0.0655, 0.068, 28), 0, 0x3f7dff, place(p.x, p.y, p.z + 0.005));
+    const wGant = Math.min(0.34, Math.max(0.14, demiInt(zB - 0.08, yB - 0.2, 0.1) - Math.abs(xC) * 0.5));
+    so.geo(galet(wGant, 0.11, 0.03, 0.015, 1), M.PLASTIQUE, NOIR, place(Math.min(demiInt(zB - 0.08, yB - 0.2, 0.1) - wGant * 0.5 - 0.02, -xC), yB - 0.2, zB - 0.085, -0.5));
   }
+
+  // Combiné : casquette, fond et deux cadrans (strictement sous le pare-brise).
+  const zCad = Math.max(c.zBaie + 0.2, zB - 0.065);
+  const yCadMax = plafondBoite(zCad - 0.06, zCad + 0.04, Math.abs(xC) + 0.18) - 0.11;
+  const yCad = Math.min(yB + 0.05, yCadMax);
+  const cadrans = [new THREE.Vector3(xC - 0.075, yCad, zCad), new THREE.Vector3(xC + 0.075, yCad, zCad)];
+  so.geo(new THREE.TorusGeometry(0.175, 0.026, 6, 14, Math.PI).scale(1, 0.56, 1.9), M.PLASTIQUE, 0x17181b, place(xC, yCad - 0.042, zCad - 0.025));
+  so.geo(new THREE.BoxGeometry(0.32, 0.13, 0.01), M.PLASTIQUE, 0x050506, place(xC, yCad, zCad - 0.022, -0.12));
+  for (const p of cadrans) {
+    so.geo(new THREE.CircleGeometry(0.064, 28), M.LAQUE, 0x0b0c0f, place(p.x, p.y, p.z - 0.012));
+    so.geo(new THREE.TorusGeometry(0.065, 0.0035, 5, 28), o.ancien ? M.CHROME : M.ALU, o.ancien ? 0xdfe3e8 : 0x7d828a, place(p.x, p.y, p.z - 0.01));
+    for (let k = 0; k <= 8; k++) {
+      const a = 3.93 - (k / 8) * 4.71, rouge = p === cadrans[0] && k >= 7, mat = place(p.x + Math.cos(a) * 0.052, p.y + Math.sin(a) * 0.052, p.z + 0.004, 0, 0, a);
+      so.geo(new THREE.BoxGeometry(0.012, 0.0035, 0.002), M.PLASTIQUE, rouge ? 0xd83a2c : 0xcfd4da, mat);
+      lum.geo(new THREE.BoxGeometry(0.013, 0.004, 0.002), 0, rouge ? 0xff4a36 : 0xdfe9ff, mat.clone().setPosition(p.x + Math.cos(a) * 0.052, p.y + Math.sin(a) * 0.052, p.z + 0.006));
+    }
+    lum.geo(new THREE.RingGeometry(0.0635, 0.066, 28), 0, 0x3f7dff, place(p.x, p.y, p.z + 0.005));
+  }
+
   // Écran central et console.
-  const xE = 0.02, yE = yB + (o.ancien ? -0.09 : 0.03), zE = zB - 0.02;
-  if (!o.ancien) {
-    so.geo(galet(0.26, 0.15, 0.018, 0.012, 1), M.LAQUE, 0x050506, place(xE, yE, zE, -0.18, 0.12, 0));
-    lum.geo(new THREE.PlaneGeometry(0.235, 0.128), 0, 0x16345f, place(xE + 0.0012, yE, zE + 0.0096, -0.18, 0.12, 0));
-    for (let i = 0; i < 3; i++) lum.geo(new THREE.PlaneGeometry(0.06, 0.012), 0, [0x6fd3ff, 0xffffff, 0xffb347][i], place(xE - 0.07 + i * 0.07, yE - 0.04, zE + 0.0102 + 0.007, -0.18, 0.12, 0));
+  const xE = barquette ? 0 : 0.02, zE = Math.max(c.zBaie + 0.22, zB - 0.02);
+  const yE = Math.min(yB + (o.ancien ? -0.09 : 0.03), plafond(zE - 0.02, 0.14) - 0.13);
+  if (!o.ancien && !barquette) {
+    so.geo(galet(0.24, 0.14, 0.018, 0.012, 1), M.LAQUE, 0x050506, place(xE, yE, zE, -0.18, 0.12, 0));
+    lum.geo(new THREE.PlaneGeometry(0.215, 0.118), 0, 0x16345f, place(xE + 0.0012, yE, zE + 0.0096, -0.18, 0.12, 0));
+    for (let i = 0; i < 3; i++) lum.geo(new THREE.PlaneGeometry(0.055, 0.012), 0, [0x6fd3ff, 0xffffff, 0xffb347][i], place(xE - 0.065 + i * 0.065, yE - 0.036, zE + 0.0102 + 0.007, -0.18, 0.12, 0));
   }
-  so.geo(galet(0.2, 0.2, 0.34, 0.04, seg), M.PLASTIQUE, 0x1a1b1f, place(0, yPl + 0.2, zB + 0.1, -0.5));
-  for (const x of [-0.05, 0.05]) { so.geo(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), M.ALU, ALU, place(x, yB - 0.2, zB - 0.02, 1.2)); lum.geo(new THREE.RingGeometry(0.02, 0.023, 14), 0, 0xff9a3d, place(x, yB - 0.197, zB - 0.014, 1.2 - Math.PI / 2, 0, 0)); }
+  so.geo(galet(Math.min(0.19, wPlancher * 0.24), 0.19, 0.32, 0.04, seg), M.PLASTIQUE, 0x1a1b1f, place(0, yPl + 0.19, zB + 0.1, -0.5));
+  for (const x of [-0.045, 0.045]) { so.geo(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), M.ALU, ALU, place(x, yB - 0.2, zB - 0.02, 1.2)); lum.geo(new THREE.RingGeometry(0.02, 0.023, 14), 0, 0xff9a3d, place(x, yB - 0.197, zB - 0.014, 1.2 - Math.PI / 2, 0, 0)); }
   if (!o.electrique) { so.geo(new THREE.CylinderGeometry(0.008, 0.01, 0.14, 8), M.ALU, ALU, place(0.0, yPl + 0.3, zOeil - 0.2, -0.2)); so.geo(new THREE.SphereGeometry(0.026, 12, 8), M.LAQUE, 0x0c0d0f, place(0, yPl + 0.375, zOeil - 0.215)); }
   else so.geo(new THREE.CylinderGeometry(0.035, 0.04, 0.03, 16), M.ALU, ALU, place(0, yPl + 0.3, zOeil - 0.15));
-  so.geo(galet(0.16, 0.06, 0.3, 0.025, seg), M.TISSU, CUIR, place(0, yPl + 0.27, zOeil + 0.12));
-  // Sièges : assise, dossier galbé à bourrelets, appuie-tête.
+  so.geo(galet(Math.min(0.15, wPlancher * 0.2), 0.06, 0.28, 0.025, seg), M.TISSU, CUIR, place(0, yPl + 0.26, zOeil + 0.12));
+
+  // Sièges : assise, dossier galbé à bourrelets, appuie-tête — strictement bornés sous le pavillon/lunette et dans les flancs.
   const siege = (x: number, z: number, large: number, banquette = false) => {
-    const yA = Math.max(yPl + 0.14, yOeil - 0.74), incl = banquette ? 0.32 : 0.26, hd = Math.min(0.6, Math.max(0.42, m.h - yA - 0.42));
-    so.geo(galet(large, 0.13, 0.48, 0.055, seg), M.TISSU, CUIR, place(x, yA, z - 0.06, 0.1));
-    so.geo(galet(large * 0.96, hd, 0.13, 0.055, seg), M.TISSU, CUIR, place(x, yA + 0.05 + hd / 2, z + 0.2 + Math.sin(incl) * hd / 2, incl));
-    if (!banquette) for (const sx of [-1, 1]) {
-      so.geo(galet(0.07, 0.11, 0.42, 0.035, seg), M.TISSU, o.sport ? 0x101114 : CUIR, place(x + sx * (large / 2 - 0.02), yA + 0.035, z - 0.06, 0.1));
-      so.geo(galet(0.07, hd * 0.8, 0.12, 0.035, seg), M.TISSU, o.sport ? 0x101114 : CUIR, place(x + sx * (large / 2 - 0.02), yA + 0.05 + hd * 0.45, z + 0.17 + Math.sin(incl) * hd * 0.45, incl));
+    const yA = Math.max(yPl + 0.12, yOeil - (banquette ? 0.78 : 0.74)), incl = banquette ? 0.28 : 0.24;
+    const xEdge = Math.abs(x) + large * 0.5;
+    let hd = Math.min(banquette ? 0.48 : 0.58, Math.max(0.32, m.h - yA - 0.44));
+    // Plafond réel à l'arrière du haut du dossier et au sommet de l'appuie-tête.
+    const zTopDe = (hD: number) => z + 0.2 + Math.sin(incl) * hD;
+    const limTop = (hD: number, extraH: number, extraZ: number) => {
+      if (decouvert) return 99;
+      return plafondBoite(z + 0.12, zTopDe(hD) + extraZ, xEdge) - 0.06 - extraH;
+    };
+    if (!decouvert) {
+      const cap = limTop(hd, 0.21, 0.08);
+      if (yA + hd > cap) hd = Math.min(hd, Math.max(0.28, cap - yA));
     }
-    const nb = banquette ? Math.max(2, Math.round(large / 0.45)) : 1;
-    for (let i = 0; i < nb; i++) so.geo(galet(0.24, 0.17, 0.1, 0.045, seg), M.TISSU, CUIR, place(x + (nb === 1 ? 0 : ((i + 0.5) / nb - 0.5) * large), yA + hd + 0.15, z + 0.22 + Math.sin(incl) * (hd + 0.12), incl));
-    if (o.ecossais && !banquette) for (let i = -2; i <= 2; i++) so.geo(new THREE.BoxGeometry(0.012, hd * 0.7, 0.004), M.TISSU, i % 2 ? 0xb5121b : 0xd9dadc, place(x + i * 0.05, yA + 0.05 + hd * 0.45, z + 0.135 + Math.sin(incl) * hd * 0.45, incl));
-    if (o.sport && !banquette) so.geo(new THREE.BoxGeometry(large * 0.5, 0.02, 0.004), M.TISSU, ACCENT, place(x, yA + hd * 0.9, z + 0.13 + Math.sin(incl) * hd * 0.9, incl));
+    // Sur les véhicules découverts, borner aussi sous la ceinture arrière si le dossier recule près de zFin.
+    if (decouvert && zTopDe(hd) > c.zFin - 0.08) {
+      const yDeck = Math.min(m.h - 0.14, t.pied - 0.02);
+      hd = Math.min(hd, Math.max(0.30, yDeck - yA));
+    }
+    const yAssMax = decouvert ? 99 : plafondBoite(z - 0.28, z + 0.18, xEdge) - 0.14;
+    const yAss = Math.min(yA, yAssMax);
+    const largeSur = Math.max(0.24, Math.min(large, (demiIntPlage(z - 0.26, z + 0.26, yAss + 0.18, 0.095) - Math.abs(x)) * 2));
+
+    so.geo(galet(largeSur, 0.12, 0.46, 0.05, seg), M.TISSU, CUIR, place(x, yAss, z - 0.06, 0.08));
+    so.geo(galet(largeSur * 0.96, hd, 0.12, 0.05, seg), M.TISSU, CUIR, place(x, yAss + 0.04 + hd * 0.5, z + 0.18 + Math.sin(incl) * hd * 0.5, incl));
+    if (!banquette) for (const sx of [-1, 1]) {
+      const xB = x + sx * (largeSur * 0.5 - 0.02);
+      so.geo(galet(0.065, 0.1, 0.4, 0.03, seg), M.TISSU, o.sport ? 0x101114 : CUIR, place(xB, yAss + 0.03, z - 0.06, 0.08));
+      so.geo(galet(0.065, hd * 0.78, 0.11, 0.03, seg), M.TISSU, o.sport ? 0x101114 : CUIR, place(xB, yAss + 0.04 + hd * 0.44, z + 0.15 + Math.sin(incl) * hd * 0.44, incl));
+    }
+    const nb = banquette ? Math.max(2, Math.round(largeSur / 0.48)) : 1;
+    const hTete = banquette ? 0.13 : 0.16;
+    const yTete = yAss + hd + 0.12;
+    const zTete = z + 0.20 + Math.sin(incl) * (hd + 0.1);
+    for (let i = 0; i < nb; i++) {
+      const xt = x + (nb === 1 ? 0 : ((i + 0.5) / nb - 0.5) * largeSur * 0.85);
+      // Appuie-tête posé seulement s'il tient entièrement sous le pavillon / la lunette arrière.
+      if (!decouvert && yTete + hTete * 0.55 > plafondBoite(zTete - 0.06, zTete + 0.08, Math.abs(xt) + 0.13) - 0.045) continue;
+      so.geo(galet(0.22, hTete, 0.095, 0.04, seg), M.TISSU, CUIR, place(xt, yTete, zTete, incl));
+    }
+    if (o.ecossais && !banquette) for (let i = -2; i <= 2; i++) so.geo(new THREE.BoxGeometry(0.012, hd * 0.68, 0.004), M.TISSU, i % 2 ? 0xb5121b : 0xd9dadc, place(x + i * 0.045, yAss + 0.04 + hd * 0.45, z + 0.115 + Math.sin(incl) * hd * 0.45, incl));
+    if (o.sport && !banquette) so.geo(new THREE.BoxGeometry(largeSur * 0.48, 0.02, 0.004), M.TISSU, ACCENT, place(x, yAss + hd * 0.86, z + 0.11 + Math.sin(incl) * hd * 0.86, incl));
   };
-  const zSiege = zOeil + 0.06;
-  siege(xC, zSiege, 0.5); siege(-xC, zSiege, 0.5);
-  if (o.places > 2 && zAr - zSiege > 1.0) siege(0, Math.min(zAr - 0.42, zSiege + 0.85), li * 0.92, true);
-  // Contre-portes : panneau, accoudoir et poignée, le long de chaque flanc.
-  const v = new THREE.Vector3();
+  siege(xC, zSiege, largSiege);
+  siege(-xC, zSiege, largSiege);
+
+  // Banquette arrière : uniquement sur caisses fermées >= 3 places, placée SOUS le pavillon (jamais dans la lunette fastback).
+  if (o.places > 2 && !decouvert) {
+    const zBanq = Math.min(c.zFin - 0.24, Math.min(zAr - 0.42, zSiege + 0.78));
+    if (zBanq - zSiege >= 0.50) {
+      const zHautDoss = zBanq + 0.2 + 0.28 * 0.44;
+      const yA = Math.max(yPl + 0.12, yOeil - 0.78);
+      const yCap = plafondBoite(zBanq + 0.05, zHautDoss + 0.1, 0.52) - 0.06;
+      if (yCap - yA > 0.36) {
+        const demiBanq = Math.max(0.32, Math.min(demiIntPlage(zBanq - 0.15, zHautDoss + 0.06, yA + 0.28, 0.095) - 0.02, li * 0.46));
+        siege(0, zBanq, demiBanq * 2, true);
+      }
+    }
+  }
+
+  // Contre-portes : panneau, accoudoir et poignée, strictement à l'intérieur des flancs sur toute leur longueur.
   for (const s of [-1, 1]) {
-    const z0 = zAv + 0.1, z1 = Math.min(zAr, ca.zPorteAr + 0.3), zc = (z0 + z1) / 2, yc = carene.haut(zc);
-    const x = carene.surFlanc(zc, yc - 0.12, v).x - 0.085;
-    so.geo(galet(0.05, yc - yPl - 0.03, z1 - z0, 0.02, 1), M.TISSU, GARNI, place(s * x, (yc + yPl) / 2 - 0.01, zc));
-    so.geo(galet(0.09, 0.05, (z1 - z0) * 0.55, 0.02, 1), M.TISSU, CUIR, place(s * (x - 0.04), yc - 0.2, zOeil + 0.05));
-    so.geo(new THREE.BoxGeometry(0.012, 0.02, 0.09), M.ALU, ALU, place(s * (x - 0.03), yc - 0.1, zOeil - 0.2));
-    lum.geo(new THREE.BoxGeometry(0.004, 0.006, (z1 - z0) * 0.6), 0, 0x3f7dff, place(s * (x - 0.027), yc - 0.07, zOeil));
+    const z0 = zAv + 0.12, z1 = Math.max(z0 + 0.3, Math.min(zAr - 0.06, ca.zPorteAr + 0.22)), zc = (z0 + z1) / 2;
+    const hMax = Math.min(carene.haut(zc) - 0.04, plafondBoite(z0, z1, demiIntPlage(z0, z1, yPl + 0.3, 0.095)) - 0.05);
+    const hP = Math.max(0.22, hMax - yPl - 0.04);
+    const xP = Math.max(0.22, demiIntPlage(z0, z1, yPl + hP * 0.5, 0.095) - 0.025);
+    so.geo(galet(0.045, hP, z1 - z0, 0.02, 1), M.TISSU, GARNI, place(s * xP, yPl + hP * 0.5 + 0.02, zc));
+    so.geo(galet(0.08, 0.045, (z1 - z0) * 0.52, 0.02, 1), M.TISSU, CUIR, place(s * (xP - 0.035), yPl + hP * 0.56, Math.min(z1 - 0.2, zOeil + 0.05)));
+    so.geo(new THREE.BoxGeometry(0.012, 0.02, 0.085), M.ALU, ALU, place(s * (xP - 0.028), yPl + hP * 0.72, Math.max(z0 + 0.15, zOeil - 0.18)));
+    lum.geo(new THREE.BoxGeometry(0.004, 0.006, (z1 - z0) * 0.55), 0, 0x3f7dff, place(s * (xP - 0.026), yPl + hP * 0.78, zc));
   }
-  // Rétroviseur intérieur central collé en haut du pare-brise.
-  if (t.corps !== "barquette") {
-    const zR = c.zHaut + 0.06, yR = Math.min(m.h - 0.12, yOeil + 0.12);
-    so.geo(new THREE.BoxGeometry(0.018, 0.06, 0.018), M.PLASTIQUE, NOIR, place(0, yR + 0.04, zR));
-    so.geo(galet(0.22, 0.065, 0.025, 0.01, 1), M.LAQUE, NOIR, place(0, yR, zR));
-    so.geo(new THREE.BoxGeometry(0.2, 0.052, 0.004), M.CHROME, 0x8fa0b0, place(0, yR, zR + 0.014));
+
+  // Rétroviseur intérieur central collé en haut du pare-brise (strictement sous le pavillon).
+  if (!barquette) {
+    const zR = c.zHaut + 0.07;
+    const yR = Math.min(plafond(zR - 0.02, 0.12) - 0.095, yOeil + 0.12);
+    so.geo(new THREE.BoxGeometry(0.018, 0.05, 0.018), M.PLASTIQUE, NOIR, place(0, yR + 0.035, zR));
+    so.geo(galet(0.21, 0.06, 0.024, 0.01, 1), M.LAQUE, NOIR, place(0, yR, zR));
+    so.geo(new THREE.BoxGeometry(0.19, 0.048, 0.004), M.CHROME, 0x8fa0b0, place(0, yR, zR + 0.013));
   }
-  // Tablette arrière ou cloison.
-  if (t.corps === "tricorps" && o.places > 2) so.geo(new THREE.BoxGeometry(li * 0.9, 0.02, Math.max(0.05, c.zPied - zAr + 0.1)), M.TISSU, GARNI, place(0, carene.haut(c.zPied) - 0.06, (zAr + c.zPied) / 2 + 0.05));
-  so.geo(new THREE.BoxGeometry(li, Math.max(0.2, carene.haut(zAr) - yPl - 0.08), 0.04), M.TISSU, TAPIS, place(0, (carene.haut(zAr) + yPl) / 2 - 0.04, zAr + 0.02));
+
+  // Tablette arrière et cloison arrière (bornées sous le pavillon/lunette et dans les flancs).
+  if (t.corps === "tricorps" && o.places > 2 && c.zPied - zAr > 0.08) {
+    const zTab = (zAr + c.zPied) / 2, yTab = Math.min(carene.haut(c.zPied) - 0.07, plafondBoite(zAr, c.zPied, 0.45) - 0.06);
+    const wTab = Math.max(0.3, demiIntPlage(zAr, c.zPied, yTab, 0.1) * 2 - 0.08);
+    if (yTab > yPl + 0.2) so.geo(new THREE.BoxGeometry(wTab, 0.02, Math.max(0.05, c.zPied - zAr)), M.TISSU, GARNI, place(0, yTab, zTab));
+  }
+  {
+    const wCl = Math.max(0.3, demiInt(zAr + 0.02, yPl + 0.3, 0.1) * 2 - 0.06);
+    const yClTop = Math.min(carene.haut(zAr) - 0.06, plafond(zAr + 0.04, wCl * 0.48) - 0.06);
+    const hCl = Math.max(0.18, yClTop - yPl - 0.02);
+    so.geo(new THREE.BoxGeometry(wCl, hCl, 0.04), M.TISSU, TAPIS, place(0, yPl + hCl * 0.5 + 0.01, zAr + 0.01));
+  }
+
   // Pédalier.
-  for (const [dx, ht] of (o.electrique ? [[0.06, 0.1], [0.17, 0.13]] : [[-0.1, 0.08], [0.03, 0.08], [0.16, 0.13]]) as [number, number][]) so.geo(new THREE.BoxGeometry(0.06, ht, 0.015), M.ALU, 0x8a8f98, place(xC + dx, yPl + 0.17, zB - 0.02, -0.5));
+  for (const [dx, ht] of (o.electrique ? [[0.06, 0.1], [0.16, 0.12]] : [[-0.09, 0.08], [0.03, 0.08], [0.15, 0.12]]) as [number, number][]) {
+    if (Math.abs(xC + dx) < demiInt(zB - 0.02, yPl + 0.17, 0.1)) so.geo(new THREE.BoxGeometry(0.055, ht, 0.015), M.ALU, 0x8a8f98, place(xC + dx, yPl + 0.17, zB - 0.02, -0.5));
+  }
 
   // Volant : jante, moyeu, trois branches ; méplat en bas sur les sportives.
   const vo = new Soupe(), R = o.ancien ? 0.19 : 0.182;
@@ -163,7 +289,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   ai.geo(new THREE.BoxGeometry(0.05, 0.004, 0.003), M.PLASTIQUE, 0xff5a2c, place(0.019, 0, 0));
   ai.geo(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 12).rotateX(Math.PI / 2), M.PLASTIQUE, 0x0a0a0c);
   return {
-    fixe: geometries(so).opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, yOeil - 0.34, Math.max(zB + 0.12, zOeil - 0.43)), inclVolant: 0.42,
+    fixe: geometries(so).opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, Math.min(yOeil - 0.34, yCad - 0.04), Math.max(zB + 0.12, zOeil - 0.43)), inclVolant: 0.42,
     aiguille: geometries(ai).opaque, cadrans, nuit: geometries(lum).opaque, oeil: [xC, yOeil, zOeil],
   };
 }
