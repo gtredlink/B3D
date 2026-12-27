@@ -23,6 +23,8 @@ const RPM = 60 / (2 * Math.PI);
 const EFFORT_NUL: Effort = { fx: 0, fy: 0, usage: 0, part: 0 };
 /** Part du transfert de charge portée par la chaîne et le bras oscillant plutôt que par le ressort (100 % : l'arrière ne bouge plus du tout). */
 const ANTI_CABRAGE = 0.7;
+/** Décélération (en g) pour laquelle l'antiblocage est réglé : au-delà, la roue arrière n'a plus assez de poids. Les essais mesurent 9,2 à 10 m/s², quelle que soit la moto. */
+const FREINAGE_ABS = 1.05;
 
 export class Moto implements Vehicule {
   readonly genre = "moto";
@@ -91,6 +93,13 @@ export class Moto implements Vehicule {
   constructor(fiche: FicheMoto) {
     this.fiche = fiche;
     this.pilote = new Pilote(fiche);
+    const c = fiche.couple, max = Math.max(...c.map(([, n]) => n));
+    // Inutile de monter plus haut que le régime qui suffit à lever la roue avant.
+    const assez = Math.min(0.95 * max, (1.05 * G * (fiche.masse + fiche.pilote) * fiche.rayonArriere) / (0.94 * this.demult(1)));
+    let t = fiche.ralenti; while (t < 0.8 * fiche.rupteur && table(c, t) < assez) t += 50;
+    this.regimeDepart = t;
+    const avant = (fiche.masse + fiche.pilote) * G * fiche.cgArriere / fiche.empattement;
+    this.cabrageLimite = (avant / fiche.raideurAvant + ((1 - ANTI_CABRAGE) * avant) / fiche.raideurArriere) / fiche.empattement - 0.008;
     this.moteur = fiche.ralenti / RPM;
     this.carburant = fiche.reservoir;
   }
@@ -432,6 +441,8 @@ export class Moto implements Vehicule {
       }, f, this.aides.modeBoite, dt + this.dtBoite);
       this.dtBoite = 0;
       if (sens) { this.passer(sens); this.attente = this.aides.modeBoite === "sport" ? 0.22 : sens > 0 ? 0.42 : 0.3; }
+      // Bout du rapport : dès que le suivant pousse plus fort à la roue, on le passe, même loin du rupteur (moteurs qui s'essoufflent, vitesse maxi).
+      else if (cmd.gaz > 0.9 && cmd.poids > -0.3 && this.aides.modeBoite !== "eco" && this.rapport < f.rapports.length && Math.abs(this.roulis) < 0.4 && this.suivantMieux(entree * RPM)) { this.passer(1); this.attente = 0.5; }
     } else this.dtBoite += dt;
 
     this.burn = Math.abs(this.u) < 3 && cmd.gaz > 0.3 && cmd.freinAvant > 0.3;
@@ -440,9 +451,9 @@ export class Moto implements Vehicule {
     if (this.aides.antipatinage) {
       const patin = this.glisAr > 0.1 && this.u > 1.5 ? (this.glisAr - 0.1) * 9 : 0;
       const cabre = this.tangage - this.penteLong;
-      // Seuil compté roue levée, pas arrière écrasé : ce que la chaîne retient d'enfoncement est rendu à l'électronique.
-      const seuil = 0.06 - (1.3 * this.antiCabrage) / (f.raideurArriere * f.empattement);
-      const leve = cabre > seuil ? (cabre - seuil) * 5 + Math.max(0, this.tangageV) * 0.6 : 0;
+      // Seuil juste avant que la fourche détendue ne lâche la roue : plus une moto est souple, plus son nez monte avant de décoller.
+      const seuil = this.cabrageLimite;
+      const leve = cabre > seuil ? (cabre - seuil) * 7 + Math.max(0, this.tangageV) * 1.1 : 0;
       const incl = Math.max(Math.abs(this.roulis), Math.abs(cmd.direction) * 0.3);
       const allege = Math.max(0, 0.42 - this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement)) * 5 * lisse(0.04, 0.25, incl);
       const angle = allege + Math.max(0, this.effortAr.usage - 0.45) * 2.2 + Math.max(0, this.effortAv.usage - 0.5) * 3 * lisse(0.3, 0.6, Math.abs(this.roulis));
@@ -453,7 +464,7 @@ export class Moto implements Vehicule {
         const libre = borne(1.45 - (0.6 + 0.9 * Math.min(1.3, this.aides.rattrapage)) * this.tangageV - patin, 0.15, 1);
         cible = melange(libre, cible, lisse(0.12, 0.34, Math.abs(this.roulis)));
       }
-      this.modTc += borne(cible - this.modTc, -25 * dt, 4 * dt);
+      this.modTc += borne(cible - this.modTc, -25 * dt, 7 * dt);
       this.tcActif = 1 - this.modTc;
     } else { this.modTc = 1; this.tcActif = 0; }
 
@@ -462,6 +473,7 @@ export class Moto implements Vehicule {
     let gaz = this.coupure > 0 ? 0 : Math.min((this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz), bride) * this.modTc;
     const t = this.tours;
     if (t > f.rupteur) gaz = 0;
+    if (f.vmaxBride) gaz *= 1 - lisse(f.vmaxBride - 3, f.vmaxBride, this.u * 3.6);
     const vide = this.panneSeche || Boolean(this.degats?.moteurCasse);
     if (vide) gaz = 0;
     else if (!f.electrique && t < f.ralenti) gaz = Math.max(gaz, borne((f.ralenti - t) / 350, 0, 0.5));
@@ -497,8 +509,10 @@ export class Moto implements Vehicule {
 
     let prise = 1 - borne(cmd.embrayage, 0, 1);
     if (this.aides.embrayageAuto && !f.electrique) {
-      const r0 = Math.max(800, f.ralenti), seuil = r0 * 1.77;
-      const depart = lisse(r0 * 0.96, r0 * 3.23, t) * 0.75;
+      const r0 = Math.max(800, f.ralenti), seuilDoux = r0 * 1.77;
+      // Départ franc : le pilote laisse patiner l'embrayage au régime où le moteur tire vraiment, au lieu de le coller au ralenti.
+      const lance = this.burn ? 0 : lisse(0.55, 0.95, cmd.gaz), seuil = Math.max(seuilDoux, melange(seuilDoux, this.regimeDepart, lance));
+      const depart = Math.max(melange(1, 0, lance) * lisse(r0 * 0.96, r0 * 3.23, t), lance * Math.max((0.2 * table(f.couple, t)) / f.coupleEmbrayage, lisse(seuil * 0.85, seuil * 1.2, t))) * melange(0.75, 1, lance);
       prise = Math.min(prise, entree * RPM > seuil ? 1 : cmd.gaz > 0.02 ? depart : lisse(r0 * 0.85, seuil, entree * RPM));
     }
     if (this.coupure > 0 || this.rapport === 0) prise = 0;
@@ -507,15 +521,20 @@ export class Moto implements Vehicule {
     const colle = 0.5 / dt / (1 / f.inertieMoteur + (demult * demult) / f.inertieRoueArriere);
     const embr = borne(ecart * colle, -f.coupleEmbrayage * prise, f.coupleEmbrayage * prise);
     this.moteur = Math.max(0, this.moteur + ((coupleMoteur - embr) / f.inertieMoteur) * dt);
+    // Montée de rapport : la coupure d'allumage cale le moteur sur le rapport suivant. Sans elle, son volant ferait patiner la roue et réveillerait l'antipatinage.
+    if (this.coupure > 0 && ecart > 0 && this.rapport > 1 && !vide) this.moteur -= ecart * Math.min(1, dt / 0.025);
 
     // Freins, avec antiblocage éventuel
     let av = cmd.freinAvant * f.freinAvant, ar = cmd.freinArriere * f.freinArriere;
     if (this.burn) ar = 0;
     const cabrage = this.tangage - this.penteLong;
     if (this.aides.abs && this.u > 1.5) {
+      const h = f.cgHauteur, a = f.empattement - f.cgArriere;
       // Stoppie assisté (poids vers l'avant) : le frein avant est dosé pour tenir l'angle au lieu d'interdire le lever.
       const leve = cmd.poids > 0.3 ? borne(0.35 - 2.6 * (cabrage + 0.4 * cmd.poids) - 0.9 * this.tangageV, 0, 1)
-        : borne((-cabrage - 0.075) * 7 - Math.max(-0.5, Math.min(0, this.tangageV + 0.1)) * 0.5, 0, 0.7);
+        : Math.max(borne((-cabrage - 0.075) * 7 - Math.max(-0.5, Math.min(0, this.tangageV + 0.1)) * 0.5, 0, 0.7),
+          // L'antiblocage garde un peu de poids sur la roue arrière : c'est ce qui limite une vraie sportive à 1 g environ, pas ses pneus.
+          borne((Math.max(0.05, 1 - (FREINAGE_ABS * h) / a) - this.chargeAr / ((this.masse * G * a) / f.empattement)) * 8, 0, 0.6));
       const cAv = borne(1 - (Math.max(0, -this.glisAv - 0.08) * 12 + leve + Math.max(0, this.effortAv.usage - 0.85) * 2.5), 0, 1);
       const cAr = borne(1 - (Math.max(0, -this.glisAr - 0.08) * 12 + Math.max(0, this.effortAr.usage - 0.85) * 2.5), 0, 1);
       this.modAbsAv += borne(cAv - this.modAbsAv, -30 * dt, 7 * dt);
@@ -528,8 +547,17 @@ export class Moto implements Vehicule {
     this.roueAr = this.roue(this.roueAr, embr * demult * 0.94 - fxAr * f.rayonArriere, ar, f.inertieRoueArriere, dt);
   }
 
+  private suivantMieux(t: number) {
+    const f = this.fiche, ici = this.demult(this.rapport), apres = this.demult(this.rapport + 1), t2 = (t * apres) / ici;
+    return t > f.ralenti + 0.6 * (f.rupteur - f.ralenti) && t2 > f.ralenti + 0.55 * (f.rupteur - f.ralenti) && table(f.couple, t2) * apres > table(f.couple, t) * ici * 1.02;
+  }
+
   /** Cabrage où le centre de gravité passe à la verticale du pneu arrière : au-delà, la moto part en arrière. */
   get pointEquilibre() { return Math.atan2(this.fiche.cgArriere, this.fiche.cgHauteur); }
+  /** Régime où l'embrayage patine au départ, gaz ouverts : le plus bas qui donne presque tout le couple. */
+  private regimeDepart: number;
+  /** Tangage (rad) où l'anticabrage commence à retenir le moteur. */
+  private cabrageLimite: number;
   /** Puissance rapportée au poids, de 0 (125) à 1 (hypersport). */
   private get nerf() { const f = this.fiche; return borne((Math.max(...f.couple.map(([t, c]) => t * c)) / 9550 / (f.masse + f.pilote) - 0.04) / 0.4, 0, 1); }
 

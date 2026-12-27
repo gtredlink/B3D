@@ -346,7 +346,7 @@ export class Hud {
 
     // --- Crédits en haut à droite (à gauche du bouton menu)
     if (ctx.credits !== undefined) {
-      const txtC = `${ctx.credits.toLocaleString("fr-FR")} $`;
+      const txtC = ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`;
       c.save();
       c.font = `700 ${14 * dpr}px ${POLICE}`;
       const tw = c.measureText(txtC).width;
@@ -477,7 +477,7 @@ export class Hud {
     // 2. Crédits + emport + livraisons en haut à droite
     let ry = 10 * dpr;
     if (ctx.credits !== undefined) {
-      const txtC = `${ctx.credits.toLocaleString("fr-FR")} $`;
+      const txtC = ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`;
       c.save();
       c.font = `700 ${12 * dpr}px ${POLICE}`;
       const bw = c.measureText(txtC).width + 18 * dpr;
@@ -637,7 +637,7 @@ export class Hud {
     // Crédits sous le compteur
     let ry = cy + ch + 6 * dpr;
     if (ctx.credits !== undefined) {
-      const txtC = `${ctx.credits.toLocaleString("fr-FR")} $`;
+      const txtC = ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`;
       c.save();
       c.font = `700 ${11 * dpr}px ${POLICE}`;
       const bw = c.measureText(txtC).width + 16 * dpr;

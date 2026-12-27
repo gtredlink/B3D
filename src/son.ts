@@ -83,7 +83,15 @@ export class Son {
 
     this.moteurGain = c.createGain();
     this.moteurGain.gain.value = 0.65;
-    this.filtreBody.connect(this.filtreBark).connect(this.filtreLP).connect(sat).connect(this.moteurGain).connect(this.sortie);
+    // Assise grave, puis deux échos très courts, un par oreille : la voix reste au centre, l'espace s'ouvre autour.
+    const assise = c.createBiquadFilter(); assise.type = "lowshelf"; assise.frequency.value = 120; assise.gain.value = 4.5;
+    this.filtreBody.connect(this.filtreBark).connect(this.filtreLP).connect(sat).connect(assise).connect(this.moteurGain).connect(this.sortie);
+    for (const [cote, retard, niveau] of [[-1, 0.013, 0.3], [1, 0.019, 0.28], [-1, 0.047, 0.13], [1, 0.061, 0.12]] as const) {
+      const d = c.createDelay(0.1), h = c.createBiquadFilter(), g = c.createGain(), pan = c.createStereoPanner();
+      // Les graves restent au centre : en mono, sur un téléphone, rien ne s'annule.
+      d.delayTime.value = retard; h.type = "bandpass"; h.frequency.value = 650; h.Q.value = 0.45; g.gain.value = niveau; pan.pan.value = cote * 0.85;
+      this.moteurGain.connect(d).connect(h).connect(g).connect(pan).connect(this.sortie);
+    }
 
     // Chargement du processeur AudioWorklet via Blob URL autonome
     if (c.audioWorklet) {
@@ -342,8 +350,8 @@ export class Son {
     v(this.compGain.gain, aCompresseur && !pause && !this.muet && !m.panneSeche ? charge * fracRpm * 0.011 : 0, 0.05);
 
     // Vent, roulement bitume, gravier/herbe et crissement double-bande
-    v(this.vent.gain, borne((m.vitesse / 62) ** 2, 0, 1) * 0.11, 0.1);
-    v(this.ventF.frequency, 280 + m.vitesse * 14, 0.1);
+    v(this.vent.gain, borne((m.vitesse / 62) ** 2, 0, 1) * 0.07, 0.1);
+    v(this.ventF.frequency, 240 + m.vitesse * 9, 0.1);
 
     const contacts = m.contacts();
     const horsBitume = contacts.some((k) => k.sol.roulement > 0.045);

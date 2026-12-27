@@ -13,6 +13,13 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage.
 - **Heure** : jour, soir, nuit ou cycle complet de 24 minutes, avec phares, feux et éclairage public.
 
+## Modes de jeu
+
+- **Partie normale** : l'argent se gagne et se dépense, trois niveaux de difficulté.
+- **Bac à sable** : pièces et peintures offertes, accidents gratuits, sauvegarde séparée de la partie normale.
+- **Épreuves** : dix défis d'une à cinq minutes (pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
+- **Sauvegarde** : automatique sur l'appareil ; onglet Partie du menu pour l'enregistrer dans un fichier et la reprendre ailleurs.
+
 ## Conduite
 
 - Physique maison à 1 000 pas par seconde : pneus, suspensions, transferts de charge, bordures de trottoir, adhérence par surface. L'herbe freine et fait glisser une moto de route, bien moins un trail.
@@ -32,55 +39,55 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
 | Mésange 125 | 125 | Mono 125 cm³ | 15 ch | 128 kg |
-| Faucon 450 SM | Supermotard | Mono 450 cm³ | 55 ch | 118 kg |
+| Faucon 450 SM | Supermotard | Mono 450 cm³ | 62 ch | 118 kg |
 | Alouette 500 TT | Néo-rétro | Mono 500 cm³ | 38 ch | 189 kg |
 | Vireo 750 R | Roadster | Twin 750 cm³ | 110 ch | 192 kg |
 | Scrambler 900 | Scrambler | Twin 900 · 270° | 65 ch | 223 kg |
-| Bison 1200 V | Custom | V-Twin 1 200 cm³ | 56 ch | 282 kg |
-| Guêpe 900 RS | Roadster+ | 3 cyl 900 cm³ | 131 ch | 184 kg |
+| Bison 1200 V | Custom | V-Twin 1 200 cm³ | 68 ch | 264 kg |
+| Guêpe 900 RS | Roadster+ | 3 cyl 900 cm³ | 119 ch | 193 kg |
 | Frelon 600 RR | Supersport | 4 cyl 600 · 16 200 tr | 122 ch | 186 kg |
 | Fauvette 1000 RR | Sportive | 4 cyl 1 000 cm³ | 207 ch | 198 kg |
 | Kaze R1 CP4 | Superbike | 4 cyl Crossplane 998 | 200 ch | 201 kg |
 | Corsa V4 S | Superbike | V4 1 103 cm³ · Desmo | 215 ch | 195 kg |
-| Albatros 1300 GT | Routière | 4 cyl 1 300 cm³ | 148 ch | 275 kg |
-| Voltige E-R | Électrique | Électrique direct | 103 ch | 212 kg |
+| Albatros 1300 GT | Routière | 4 cyl 1 300 cm³ | 148 ch | 289 kg |
+| Voltige E-R | Électrique | Électrique direct | 111 ch | 231 kg |
 | Moineau 250 R | Sportive A2 | Twin 249 cm³ | 38 ch | 166 kg |
-| Grillon 300 | Roadster A2 | Mono 300 cm³ | 28 ch | 148 kg |
-| Gerboise 250 E | Tout-terrain | Mono 250 cm³ | 42 ch | 110 kg |
-| Chacal 690 SM | Supermotard | Mono 690 cm³ | 74 ch | 152 kg |
-| Hyène 950 RVE | Supermotard | V-Twin 937 cm³ | 114 ch | 182 kg |
+| Grillon 300 | Roadster A2 | Mono 300 cm³ | 31 ch | 146 kg |
+| Gerboise 250 E | Tout-terrain | Mono 250 cm³ | 42 ch | 116 kg |
+| Chacal 690 SM | Supermotard | Mono 690 cm³ | 74 ch | 160 kg |
+| Hyène 950 RVE | Supermotard | V-Twin 937 cm³ | 114 ch | 200 kg |
 | Passereau 125 R | 125 | Mono 2 temps 125 cm³ | 26 ch | 120 kg |
 | Roitelet 125 SP | 125 | Mono 2 temps 125 cm³ | 34 ch | 137 kg |
-| Crécerelle 250 V2 | Sportive 2 temps | V-twin 90° 2 temps 249 cm³ | 56 ch | 155 kg |
+| Crécerelle 250 V2 | Sportive 2 temps | V-twin 90° 2 temps 249 cm³ | 58 ch | 155 kg |
 | Alouette 350 S | Néo-rétro | Mono 350 cm³ longue course | 21 ch | 178 kg |
 | Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
-| Buse 900 T | Classique | Twin parallèle 900 | 65 ch | 216 kg |
+| Buse 900 T | Classique | Twin parallèle 900 | 65 ch | 228 kg |
 | Kaze MT 07 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
 | Guépard 765 RS | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
 | Isard 1200 GS | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |
-| Vagabonde 800 | Scrambler | V-Twin 90° 803 cm³ | 73 ch | 173 kg |
+| Vagabonde 800 | Scrambler | V-Twin 90° 803 cm³ | 73 ch | 186 kg |
 | Merle 1000 Café | Café racer | V-Twin 90° 1 012 cm³ | 95 ch | 206 kg |
 | Autour 937 S | Roadster | V-Twin 937 cm³ | 111 ch | 188 kg |
-| Épervier 800 XC | Trail | 3 cyl 800 cm³ | 95 ch | 206 kg |
+| Épervier 800 XC | Trail | 3 cyl 800 cm³ | 95 ch | 215 kg |
 | Bourdon 1200 RS | Roadster+ | 3 cyl 1160 cm³ | 180 ch | 198 kg |
 | Bouquetin 700 Rallye | Trail | Twin 690 cm³ | 73 ch | 204 kg |
 | Mouflon 1250 GS | Trail | Boxer 1254 cm³ | 136 ch | 249 kg |
 | Coyote 883 | Custom | V-Twin 883 cm³ | 52 ch | 247 kg |
-| Mammouth 1900 T | Custom | V-Twin 1 923 cm³ | 105 ch | 330 kg |
+| Mammouth 1900 T | Custom | V-Twin 1 923 cm³ | 105 ch | 312 kg |
 | Libellule 400 RR | Supersport | 4 cyl 400 cm³ | 78 ch | 188 kg |
 | Sirocco 675 R | Supersport | 3 cyl 675 cm³ | 128 ch | 184 kg |
-| Gerfaut V4 Tourer | GT | V4 1 158 cm³ | 170 ch | 238 kg |
+| Gerfaut V4 Tourer | GT | V4 1 158 cm³ | 170 ch | 243 kg |
 | Pèlerin 1000 RR-R | Superbike | 4 cyl 1 000 cm³ super-carré | 217 ch | 201 kg |
 | Gypaète 1000 R | Superbike | 4 cyl 1 000 cm³ calage variable | 202 ch | 203 kg |
 | Hobereau 750 R | Supersport | 4 cyl 750 cm³ | 150 ch | 190 kg |
 | Circaète 10 R | Superbike | 4 cyl 998 cm³ | 203 ch | 207 kg |
 | Aspic V4 1100 | Superbike | V4 65° 1 099 cm³ | 217 ch | 202 kg |
 | Ouragan H2 K | Superbike | 4 cyl 998 compresseur | 231 ch | 238 kg |
-| Busard 1340 R | Sport-GT | 4 cyl 1 340 cm³ | 190 ch | 264 kg |
+| Busard 1340 R | Sport-GT | 4 cyl 1 340 cm³ | 197 ch | 264 kg |
 | Cigogne 1800 Bagger | Routière | Flat-6 1 833 cm³ | 126 ch | 367 kg |
 | Grue 1000 XR | Routière | 4 cyl 999 cm³ | 165 ch | 226 kg |
 | Étincelle 11 kW | Électrique | Électrique 11 kW | 24 ch | 142 kg |
-| Éclipse SBK-E | Électrique | Électrique 171 ch | 171 ch | 258 kg |
+| Éclipse SBK-E | Électrique | Électrique 171 ch | 173 ch | 258 kg |
 
 </details>
 

@@ -217,7 +217,9 @@ test("DSP deux temps : voix reconnue, un allumage par tour, entrée franche dans
     }
     assert.ok(rms(plein) > rms(creux) * 1.7, `${type} : pas de plage de puissance (${rms(creux).toFixed(2)} → ${rms(plein).toFixed(2)})`);
     const mono = generer("mono125", "mono", "moto", 7000, 1, 9800, 20, 0, 24000);
-    assert.ok(passagesZero(plein) > passagesZero(mono) * 1.3, `${type} : timbre trop proche d'un 4 temps`);
+    // Part de l'énergie au-dessus de 600 Hz : le chant du deux-temps est plus haut que celui d'un quatre-temps de même taille.
+    const aigu = (b: Float32Array) => { const x = b.subarray(0, 4800); return energieBande(x, SR, 600, 4000, 8) / energieBande(x, SR, 60, 4000, 8); };
+    assert.ok(aigu(plein) > aigu(mono) * 1.3, `${type} : timbre trop proche d'un 4 temps (${aigu(plein).toFixed(2)} contre ${aigu(mono).toFixed(2)})`);
     // Pas de sifflement : l'essentiel reste sous 4 kHz.
     const sub = plein.subarray(0, 4800);
     assert.ok(energieBande(sub, SR, 100, 4000, 40) > energieBande(sub, SR, 4000, 10000, 60) * 8);

@@ -193,6 +193,7 @@ export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehi
     inertieLacet: base.inertieLacet * fm,
     inertieMoteur: base.inertieMoteur * FAC_INERTIE_MOT[nTur],
     rupteur: base.rupteur + dRupt,
+    vmaxBride: nMot > 0 ? undefined : base.vmaxBride, // un moteur préparé perd sa bride électronique
     zoneRouge: base.zoneRouge ? Math.round(base.zoneRouge * scaleRpm) : undefined,
     couple,
     coupleEmbrayage: base.coupleEmbrayage * Math.max(1, mulCouple * 1.05),
@@ -302,9 +303,19 @@ export class GestionnaireGarage {
   private cle: string;
   private etat: EtatGarageStocke = { credits: CREDITS_DEPART, preparations: {} };
 
+  /** Bac à sable : tout est offert, rien ne se gagne ni ne se dépense. */
+  illimite = false;
+
   constructor(storage: StockageSimple | null = stockageNavigateur(), cle = CLE_GARAGE) {
     this.storage = storage;
     this.cle = cle;
+    this.charger();
+  }
+
+  /** Passe à un autre atelier (partie normale ou bac à sable) sans toucher au premier. */
+  utiliser(cle: string, illimite: boolean) {
+    this.cle = cle; this.illimite = illimite;
+    this.etat = { credits: CREDITS_DEPART, preparations: {} };
     this.charger();
   }
 
@@ -345,12 +356,13 @@ export class GestionnaireGarage {
   }
 
   ajouterCredits(montant: number) {
-    if (!Number.isFinite(montant) || montant <= 0) return;
+    if (this.illimite || !Number.isFinite(montant) || montant <= 0) return;
     this.etat.credits = Math.round(this.etat.credits + montant);
     this.sauver();
   }
 
   depenser(montant: number): boolean {
+    if (this.illimite) return true;
     const cout = Math.max(0, Math.round(montant));
     if (this.etat.credits < cout) return false;
     this.etat.credits -= cout;
@@ -371,6 +383,7 @@ export class GestionnaireGarage {
   }
 
   prixPiece(genre: GenreVehicule, id: string, cat: CategoriePiece, niveau: number): number {
+    if (this.illimite) return 0;
     const prep = this.preparation(genre, id);
     const n = niv(niveau);
     if (n <= (prep.debloque[cat] ?? 0)) return 0;

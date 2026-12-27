@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { appliquerPreparationMoto, creerPreparationVide } from "../src/garage.ts";
+import { MOTOS, type FicheMoto } from "../src/motos.ts";
+import { NIVEAUX } from "../src/physique/aides.ts";
+import { Moto } from "../src/physique/moto.ts";
+import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
+
+const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+
+/** Chiffres d'essais des machines dont chaque moto s'inspire : 0-100 (s), vitesse maxi (km/h), arrêt depuis 100 km/h (m). */
+const REPERES: Record<string, [number, number, number]> = {
+  alouette350: [13.1, 126, 46], mesange_mt: [3.8, 207, 39.4], custom: [5.3, 190, 44], chamois1200: [3.6, 219, 39.8],
+  supersport600: [3.5, 262, 38.5], busard: [3.0, 295, 40.6], gt: [3.3, 245, 42], electrique: [3.8, 194, 41],
+};
+
+function lancer(m: Moto, vitesse: number) {
+  m.placer(0, 0, 0, sol, vitesse); Object.assign(m.aides, NIVEAUX.route.aides); m.tempAv = m.tempAr = vitesse ? 60 : 45;
+}
+function zeroCent(m: Moto) {
+  lancer(m, 0);
+  for (let i = 1; i < 25000; i++) { m.pas({ ...COMMANDES_NEUTRES, gaz: Math.min(1, i / 380) }, sol); if (m.u >= 100 / 3.6) return i / 1000; }
+  return Infinity;
+}
+function maxi(m: Moto, depart: number, duree = 16) {
+  lancer(m, depart / 3.6);
+  for (let i = 0; i < duree * 1000; i++) m.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol);
+  return m.u * 3.6;
+}
+function arret(m: Moto) {
+  lancer(m, 100 / 3.6);
+  for (let i = 0; i < 8000 && m.u > 0.2; i++) m.pas({ ...COMMANDES_NEUTRES, freinAvant: Math.min(0.92, i / 330), freinArriere: Math.min(0.32, i / 330) }, sol);
+  return -m.z;
+}
+
+for (const [id, [cent, vmax, frein]] of Object.entries(REPERES)) test(`performances de ${id} proches des essais`, () => {
+  const f = MOTOS.find((x) => x.id === id) as FicheMoto, m = new Moto(f);
+  const ecart = (nom: string, mesure: number, vise: number, tol: number) => assert.ok(Math.abs(mesure / vise - 1) <= tol, `${f.nom}, ${nom} : ${mesure.toFixed(1)} pour ${vise}`);
+  ecart("0-100", zeroCent(m), cent, 0.09);
+  ecart("vitesse maxi", maxi(m, vmax * 0.96), vmax, 0.05);
+  ecart("100-0", arret(m), frein, 0.12);
+  assert.equal(m.chute, false, m.raisonChute);
+});
+
+test("la bride électronique tient, et un moteur préparé s'en libère", () => {
+  const f = MOTOS.find((x) => x.id === "sportive") as FicheMoto, prep = creerPreparationVide(); prep.pieces.moteur = 1;
+  const serie = maxi(new Moto(f), 290, 8), libre = maxi(new Moto(appliquerPreparationMoto(f, prep)), 290, 8);
+  assert.ok(serie > 292 && serie <= f.vmaxBride!, `${serie.toFixed(0)} km/h`); assert.ok(libre > serie + 4, `${libre.toFixed(0)} km/h`);
+});

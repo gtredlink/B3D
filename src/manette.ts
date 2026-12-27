@@ -47,11 +47,11 @@ export class ChoixManette {
   }
 }
 
-export interface Geste { dx: number; dy: number; valider: boolean; retour: boolean; defile: number }
+export interface Geste { dx: number; dy: number; valider: boolean; retour: boolean; defile: number; /** Onglet précédent ou suivant (LB, RB). */ onglet: number }
 
 /** Croix ou stick gauche pour se déplacer, avec répétition si on maintient ; A valide, B revient, stick droit défile. */
 export class GestesMenu {
-  private attente = 0; private sens = ""; private avant = [false, false];
+  private attente = 0; private sens = ""; private avant = [false, false, false, false];
   lire(m: Manette, dt: number): Geste {
     const x = m.axes[0] ?? 0, y = m.axes[1] ?? 0, b = m.boutons;
     let dx = (b[15] > 0.5 ? 1 : 0) - (b[14] > 0.5 ? 1 : 0), dy = (b[13] > 0.5 ? 1 : 0) - (b[12] > 0.5 ? 1 : 0);
@@ -62,12 +62,12 @@ export class GestesMenu {
     else if (s !== this.sens) { this.sens = s; this.attente = 0.38; }
     else if (this.attente <= 0) this.attente = 0.11;
     else dx = dy = 0;
-    const front = [0, 1].map((i) => { const on = b[i] > 0.5, f = on && !this.avant[i]; this.avant[i] = on; return f; });
+    const front = [0, 1, 4, 5].map((i) => { const on = b[i] > 0.5, k = [0, 1, 4, 5].indexOf(i), f = on && !this.avant[k]; this.avant[k] = on; return f; });
     const d = m.axes[3] ?? 0;
-    return { dx, dy, valider: front[0], retour: front[1], defile: Math.abs(d) > 0.2 ? d : 0 };
+    return { dx, dy, valider: front[0], retour: front[1], defile: Math.abs(d) > 0.2 ? d : 0, onglet: (front[3] ? 1 : 0) - (front[2] ? 1 : 0) };
   }
   /** Un bouton encore enfoncé à l'ouverture du menu ne valide rien. */
-  armer(m: Manette) { this.avant = [m.boutons[0] > 0.5, m.boutons[1] > 0.5]; }
+  armer(m: Manette) { this.avant = [0, 1, 4, 5].map((i) => m.boutons[i] > 0.5); }
 }
 
 export interface Case { x: number; y: number; w: number; h: number }

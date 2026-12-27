@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
+import { Guide } from "../src/itineraire.ts";
+import { GestionnaireGarage } from "../src/garage.ts";
+import { MOTOS } from "../src/motos.ts";
+import { exporterPartie, importerPartie } from "../src/sauvegarde.ts";
+import { Epreuve, lieu, Medailles, MONDE_SCENARIOS, PRIMES_MEDAILLES, SCENARIOS, tempsReference } from "../src/scenarios.ts";
+import { VOITURES } from "../src/voitures.ts";
+
+class Memoire {
+  m = new Map<string, string>(); plein = false;
+  get length() { return this.m.size; }
+  key(i: number) { return [...this.m.keys()][i] ?? null; }
+  getItem(k: string) { return this.m.get(k) ?? null; }
+  setItem(k: string, v: string) { if (this.plein && k === "b3d.b") { this.plein = false; throw new Error("quota"); } this.m.set(k, v); }
+  removeItem(k: string) { this.m.delete(k); }
+}
+const releve = { x: 1e4, z: 0, vitesse: 20, acceleration: 0, carburant: 1, degats: 0 };
+
+test("épreuves : lieux, véhicules et parcours existent, durée d'une à cinq minutes", () => {
+  const M = MONDES_PRETS.find((m) => m.id === MONDE_SCENARIOS)!, c = construireCarteMonde(genererMonde(M.graine, M.id, M.nom), () => false), g = new Guide(c.routes);
+  assert.equal(new Set(SCENARIOS.map((s) => s.id)).size, SCENARIOS.length);
+  for (const s of SCENARIOS) {
+    const f = (s.genre === "moto" ? MOTOS : VOITURES).find((x) => x.id === s.vehicule), a = lieu(c, s.de), b = s.vers ? lieu(c, s.vers) : null;
+    assert.ok(f, `${s.id} : véhicule inconnu`); assert.ok(a && (!s.vers || b), `${s.id} : lieu inconnu`);
+    assert.ok(Boolean(s.vers) !== Boolean(s.duree), `${s.id} : une arrivée ou une durée`);
+    const it = b && g.tracer(a.x, a.z, b.x, b.z), e = new Epreuve(s, b, it ? tempsReference(it, f, s.charge) : 0);
+    if (it) assert.ok(it.longueur > 1200 && it.longueur < 5000, `${s.id} : ${it.longueur} m`);
+    assert.ok(e.limite >= 60 && e.limite <= 360, `${s.id} : ${e.limite} s`);
+    const [x, y, z] = e.seuils; assert.ok(s.mesure === "temps" ? x > y && y > z : x < y && y < z, `${s.id} : paliers dans le désordre`);
+    assert.ok(s.mesure !== "temps" || e.limite > x);
+  }
+});
+
+test("épreuve au temps : le chrono attend le départ, l'arrivée donne la médaille, trop tard ne donne rien", () => {
+  const s = SCENARIOS.find((x) => x.id === "col")!, b = { nom: "b", x: 0, z: 0 };
+  const jouer = (t: number) => { const e = new Epreuve(s, b, 100); for (let i = 0; i < 30; i++) e.avancer(0.1, releve); assert.equal(e.temps, 0); e.attente = 0; e.temps = t; assert.ok(e.avancer(0.01, { ...releve, x: 5 })); return e.resultat!.medaille; };
+  assert.deepEqual([jouer(100), jouer(125), jouer(150), jouer(170)], [3, 2, 1, 0]);
+  const e = new Epreuve(s, b, 100); e.attente = 0; e.temps = e.limite; assert.ok(e.avancer(0.1, releve)); assert.equal(e.resultat!.medaille, 0);
+});
+
+test("épreuves : confort, panne sèche, frôlements et état", () => {
+  const de = (id: string) => { const e = new Epreuve(SCENARIOS.find((s) => s.id === id)!, id === "froler" ? null : { nom: "b", x: 0, z: 0 }, 60); e.attente = 0; return e; };
+  const v = de("verre"); v.avancer(1, { ...releve, acceleration: 8 }); assert.ok(v.confort < 95); v.choc(9); assert.ok(v.confort < 60);
+  v.avancer(0.01, { ...releve, x: 1 }); assert.equal(v.resultat, null, "il faut s'arrêter pour livrer");
+  assert.ok(v.avancer(0.01, { ...releve, x: 1, vitesse: 1 }));
+  const r = de("reserve"); assert.ok(r.avancer(0.1, { ...releve, carburant: 0 })); assert.equal(r.resultat!.medaille, 0);
+  const f = de("froler"); for (let i = 0; i < 7; i++) f.frole(); f.temps = 120; assert.ok(f.avancer(0.1, releve)); assert.equal(f.resultat!.medaille, 2);
+  const n = de("neuve"); assert.ok(n.avancer(0.1, { ...releve, x: 1, vitesse: 0, degats: 0.1 })); assert.equal(n.resultat!.medaille, 1);
+});
+
+test("médailles : chaque palier n'est payé qu'une fois et le palmarès survit", () => {
+  const st = new Memoire(), m = new Medailles(st), s = SCENARIOS.find((x) => x.mesure === "temps")!, P = PRIMES_MEDAILLES;
+  assert.deepEqual(m.noter(s, { medaille: 1, valeur: 200, raison: "" }), { prime: P[1], record: true });
+  assert.deepEqual(m.noter(s, { medaille: 1, valeur: 210, raison: "" }), { prime: 0, record: false });
+  assert.deepEqual(m.noter(s, { medaille: 3, valeur: 100, raison: "" }), { prime: P[2] + P[3], record: true });
+  assert.deepEqual(new Medailles(st).lire(s.id), { medaille: 3, valeur: 100 });
+  assert.equal(new Medailles(st, "autre").lire(s.id), null);
+});
+
+test("bac à sable : tout est offert et la partie normale reste intacte", () => {
+  const st = new Memoire(), g = new GestionnaireGarage(st); g.reglerDepart(1000);
+  g.utiliser("b3d.garage.v1.bac", true);
+  assert.equal(g.prixPiece("moto", "roadster", "moteur", 3), 0); assert.ok(g.acheterPiece("moto", "roadster", "moteur", 3).ok);
+  g.ajouterCredits(5000);
+  g.utiliser("b3d.garage.v1", false);
+  assert.equal(g.credits, 1000); assert.equal(g.preparation("moto", "roadster").pieces.moteur, 0);
+  g.utiliser("b3d.garage.v1.bac", true); assert.equal(g.preparation("moto", "roadster").pieces.moteur, 3);
+});
+
+test("sauvegarde : aller-retour, fichier refusé, place insuffisante", () => {
+  const a = new Memoire(); a.setItem("b3d.a", "{\"x\":1}"); a.setItem("autre", "secret");
+  const t = exporterPartie(a); assert.ok(!t.includes("secret"));
+  const b = new Memoire(); b.setItem("b3d.vieux", "1"); b.setItem("autre", "2");
+  assert.ok(importerPartie(b, t).ok); assert.deepEqual([...b.m.keys()].sort(), ["autre", "b3d.a"]);
+  for (const mauvais of ["", "{}", "null", "[1]", '{"format":"b3d-partie","version":1,"donnees":{"pirate":"1"}}', '{"format":"b3d-partie","version":1,"donnees":{"b3d.a":"{"}}', '{"format":"b3d-partie","version":9,"donnees":{"b3d.a":"1"}}']) assert.ok(!importerPartie(b, mauvais).ok, mauvais);
+  assert.equal(b.getItem("b3d.a"), "{\"x\":1}");
+  b.plein = true; assert.ok(!importerPartie(b, '{"format":"b3d-partie","version":1,"donnees":{"b3d.z":"1","b3d.b":"2"}}').ok);
+  assert.deepEqual([...b.m.keys()].sort(), ["autre", "b3d.a"]);
+});
