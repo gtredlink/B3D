@@ -6,7 +6,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
 ## Monde et contenu
 
-- **Grande Île d'Azur** (~121 km², ~105 km de routes, autres îles générées à la demande) : ville côtière dense (Port-Azur), circuit permanent, autoroute A1 et Grand Viaduc, col alpin en lacets, canyon, spéciale gravier et pistes de terre. 31 carrefours à plat, dont 23 giratoires.
+- **Grande Île d'Azur** (18,8 × 18,8 km mer comprise, ~157 km de routes, cinq ponts vers les terres de l'Est, le massif du Nord et l'île aux Mouettes, autres îles générées à la demande) : ville côtière dense (Port-Azur), circuit permanent, autoroute A1 et Grand Viaduc, col alpin en lacets, canyon, spéciale gravier et pistes de terre. 31 carrefours à plat, dont 23 giratoires.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Économie en dollars** : livraisons `S` à `XL`, courses de taxi (confort du passager noté), primes de frôlement (plus on va vite, plus ça paie), de haute vitesse et de tonneau retombé sur ses roues, prime de découverte des routes. En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Stations-service et garages AD** reliés par de vraies bretelles ; préparation mécanique et cosmétique.

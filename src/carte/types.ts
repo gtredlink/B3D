@@ -39,6 +39,8 @@ export interface TronconRoute {
   surLargeurG?: ArrayLike<number>;
   /** Nature du revêtement de la surlargeur : bitume (station, garage) ou stabilisé (relais). */
   surLargeurStabilisee?: ArrayLike<number>;
+  /** Ouvrage qui aboutit à un carrefour d'au moins trois branches : parapets limités à cette plage d'abscisses, le plateau reste ouvert. */
+  parapet?: { s0: number; s1: number };
   /** Hauteur (m) du trottoir par point, à droite puis à gauche : 0 hors trottoir, fondu linéaire aux extrémités. Rendu et physique lisent ces tableaux. */
   trottoirD?: ArrayLike<number>;
   trottoirG?: ArrayLike<number>;

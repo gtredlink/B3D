@@ -1,5 +1,5 @@
 /**
- * Générateur procédural de la Grande Île d'Azur (~11 × 11 km, ~100 km de routes) :
+ * Générateur procédural de la Grande Île d'Azur (~18,8 × 18,8 km, ~155 km de routes ; autres mondes ~11 × 11 km, ~100 km) :
  * Port-Azur, Autodrome d'Azur, autoroute A1, Grand Viaduc, col alpin,
  * canyon ocre, spéciale gravier, piste terre, stations, garages et points relais.
  */
@@ -24,6 +24,10 @@ export const MONDES_PRETS: readonly PresetMonde[] = [
 ];
 
 export const RAYON_MONDE = 5500;
+/** Demi-côté du monde étendu (~18,8 × 18,8 km) : île d'origine au centre, terres nouvelles reliées par des ponts. */
+export const RAYON_ETENDU = 9400;
+/** Rue de ville (Port-Azur « ville- », Saint-Clair « ville2- ») : trottoirs, lampadaires, arbres, passages piétons. */
+export const estRueUrbaine = (id: string) => id.startsWith("ville");
 export const ALTITUDE_VILLE = 20.0;
 
 /** Emprise rectangulaire de l'esplanade urbaine de Port-Azur (en coordonnées monde, centrée sur la grille). */
@@ -98,7 +102,7 @@ function catmull(a: number, b: number, c: number, d: number, t: number) {
 }
 
 /** Crée le relief multi-biomes continu de l'île (~121 km²) avec plateau plat urbain, Autodrome et baie du Viaduc. */
-function creerRelief(graine: number) {
+function creerRelief(graine: number, etendue = false) {
   const { fbm, bruit2 } = creerBruit(graine);
   const offX = (graine % 17) * 1.3;
   const offZ = ((graine * 7) % 19) * 1.1;
@@ -160,7 +164,53 @@ function creerRelief(graine: number) {
     return "plaine";
   };
 
-  return { hauteurNaturelle, lireBiome };
+  if (!etendue) return { hauteurNaturelle, lireBiome };
+
+  // ===== Terres nouvelles, au-delà de 5,6 km du centre : l'île d'origine est strictement inchangée en deçà =====
+  const terres = (x: number, z: number): number => {
+    const garde = lisse(5600, 5900, Math.hypot(x, z));
+    let h = -16;
+    // Terres de l'Est : plaine de Saint-Clair, vallée des Vergers, lac Bleu, collines de la corniche
+    {
+      const q = Math.hypot((x - 7400) / 1900, (z + 500) / 4300) + 0.07 * bruit2(x * 0.002 + 9, z * 0.002 - 4);
+      if (q < 1) {
+        const e = (1 - lisse(0.74, 1, q)) * garde;
+        let b = 33 + 22 * fbm(x * 0.0009 + offX + 20, z * 0.0009 - offZ, 3) + 80 * Math.max(0, fbm(x * 0.0006 - 7, z * 0.0006 + 3, 3)) * lisse(7700, 8700, x)
+          + 66 * Math.exp(-(((x - 8480) / 430) ** 2)) * (1 - lisse(700, 1700, z)) * lisse(-3700, -2700, z); // falaise de la corniche
+        b = melange(b, 19 + 1.5 * bruit2(x * 0.004, z * 0.004), 0.92 * (1 - lisse(650, 1150, Math.hypot(x - 7350, z - 900))));
+        b = melange(b, 21 + 2 * bruit2(x * 0.004 + 3, z * 0.004), 0.8 * (1 - lisse(350, 750, Math.hypot(x - 7450, (z + 450) * 0.6))));
+        b -= (1 - lisse(250, 520, Math.hypot(x - 7800, z + 2150))) * (b + 5);
+        h = Math.max(h, melange(-14, b, e));
+      }
+    }
+    // Massif du Nord : crête est-ouest, selle du Col du Nord
+    {
+      const nx = (x + 1200) / 4300, q = Math.hypot(nx, (z + 7200) / 1900) + 0.06 * bruit2(x * 0.0017 - 5, z * 0.0017 + 8);
+      if (q < 1) {
+        const e = (1 - lisse(0.74, 1, q)) * garde;
+        const crete = Math.exp(-(((z + 7450) / 560) ** 2)), selle = 0.55 + 0.45 * lisse(150, 1700, Math.abs(x + 1500));
+        const b = 28 + 16 * fbm(x * 0.0009 - offX, z * 0.0009 + 11, 3)
+          + 300 * crete * selle * (1 - lisse(0.45, 0.95, Math.abs(nx))) * (0.72 + 0.5 * Math.abs(fbm(x * 0.0011 + 3, z * 0.0011 - 6, 3)));
+        h = Math.max(h, melange(-14, b, e));
+      }
+    }
+    // Île aux Mouettes, au sud-ouest
+    {
+      const q = Math.hypot(x + 5350, z - 3900) / 900 + 0.08 * bruit2(x * 0.003 + 1, z * 0.003 + 6);
+      if (q < 1) {
+        const e = (1 - lisse(0.72, 1, q)) * garde;
+        h = Math.max(h, melange(-14, 20 + 42 * Math.max(0, 1 - q * 1.25) + 8 * fbm(x * 0.0015, z * 0.0015 + 2, 3), e));
+      }
+    }
+    return h;
+  };
+  const hauteurEtendue = (x: number, z: number): number => (x * x + z * z < 5600 * 5600 ? hauteurNaturelle(x, z) : terres(x, z));
+  const lireBiomeEtendu = (x: number, z: number, y = hauteurEtendue(x, z)): Biome => {
+    if (y < 16 || x * x + z * z < 5600 * 5600) return lireBiome(x, z, y);
+    if (z < -5000) return y > 285 ? "neige" : y > 185 ? "montagne" : y > 44 ? "foret" : "plaine"; // massif du Nord
+    return y > (x > 0 ? 47 : 34) ? "foret" : "plaine";
+  };
+  return { hauteurNaturelle: hauteurEtendue, lireBiome: lireBiomeEtendu };
 }
 
 interface SpecRoute {
@@ -177,6 +227,8 @@ interface SpecRoute {
   importance: number;
   niveau?: number;
   hauteurViaduc?: number;
+  /** Le tablier ne monte qu'après le palier de carrefour (ponts des terres nouvelles). */
+  bosseHorsPalier?: boolean;
   sensUnique?: boolean;
   /** Profil en long imposé entre les altitudes des deux nœuds (paliers en mètres à chaque bout), sans suivre le relief. */
   profil?: { palierA: number; palierB: number };
@@ -287,7 +339,7 @@ function construireTroncon(
   } else if (niveau > 0) {
     const hMil = spec.hauteurViaduc ?? 30;
     for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
+      const t = spec.bosseHorsPalier ? borne((pts[i].s - rpA) / (total - rpA - rpB), 0, 1) : i / (n - 1);
       const lin = melange(nA.y, nB.y, lisse(rpA, total - rpB, pts[i].s));
       ys[i] = lin + Math.sin(t * Math.PI) ** 2 * Math.max(0, hMil - lin);
     }
@@ -360,7 +412,7 @@ function construireTroncon(
     pts[i].courbure = (a.tx * b.tz - a.tz * b.tx) / ds;
   }
 
-  if (!estVille) {
+  if (!estRueUrbaine(spec.id)) { // rues à trottoirs : chaussée sans dévers
     const brutDev = pts.map((p) => borne(-p.courbure * 2.2, -0.045, 0.045));
     for (let i = 0; i < n; i++) {
       let sum = 0, c = 0;
@@ -392,12 +444,12 @@ function construireTroncon(
 
 /** Champ de terrassement : rapproche le relief de l'altitude des routes voisines (vallées et remblais larges). */
 const PAS_TERRASSE = 32;
-const DEMI_TERRASSE = 5792; // 181 cellules de part et d'autre
-const N_TERRASSE = Math.round((DEMI_TERRASSE * 2) / PAS_TERRASSE) + 1;
+/** Demi-côté de la grille : île d'origine, ou monde étendu (5792 + 101 × 32, donc mêmes sommets au centre). */
+const DEMI_ORIGINE = 5792, DEMI_ETENDUE = 9024;
 const PORTEE_TERRASSE = 210;
 
-function creerTerrassement(routes: TronconRoute[], hauteurBrute: (x: number, z: number) => number) {
-  const N = N_TERRASSE;
+function creerTerrassement(routes: TronconRoute[], hauteurBrute: (x: number, z: number) => number, DEMI_TERRASSE = DEMI_ORIGINE) {
+  const N = Math.round((DEMI_TERRASSE * 2) / PAS_TERRASSE) + 1;
   const sommeK = new Float32Array(N * N), sommeKY = new Float32Array(N * N), poids = new Float32Array(N * N);
   const plafond = new Float32Array(N * N).fill(Infinity);
   const rayonCell = Math.ceil(PORTEE_TERRASSE / PAS_TERRASSE);
@@ -468,6 +520,8 @@ export interface OptionsMonde {
   terrePlein?: boolean;
   /** Échangeur dénivelé à l'Échangeur Sud (N13) : l'A1 passe sur un pont, quatre bretelles à sens unique rejoignent un giratoire au sol. */
   echangeurs?: boolean;
+  /** Terres nouvelles autour de l'île d'origine (défaut : le seul monde « azur »). `false` ne génère que l'île d'origine, à l'identique. */
+  etendue?: boolean;
 }
 
 /** Demi-largeur du terre-plein central et longueur d'une coupure de demi-tour. */
@@ -477,7 +531,9 @@ export const LONGUEUR_COUPURE = 14;
 export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #${graine}`, options: OptionsMonde = {}): DonneesMonde {
   const rng = mulberry32(graine + 101);
   const j = (amp: number) => (rng() - 0.5) * 2 * amp;
-  const { hauteurNaturelle: hauteurBrute, lireBiome: biomeBrut } = creerRelief(graine);
+  const rngTerres = mulberry32(graine * 17 + 4409); // décor des terres nouvelles, sans toucher aux tirages de l'île d'origine
+  const etendue = options.etendue ?? id === "azur";
+  const { hauteurNaturelle: hauteurBrute, lireBiome: biomeBrut } = creerRelief(graine, etendue);
 
   /** Relief moyen dans un rayon de ~140 m : altitude d'assise d'un carrefour. */
   const reliefLisse = (x: number, z: number): number => {
@@ -683,6 +739,88 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   ];
 
 
+  // ===== Terres nouvelles : nœuds et tronçons ajoutés après ceux de l'île d'origine, qui restent identiques =====
+  if (etendue) {
+    const rngX = mulberry32(graine * 31 + 977);
+    const jx = (amp: number) => (rngX() - 0.5) * 2 * amp;
+    const noeud = (nomN: string, x: number, z: number, y?: number): number => {
+      N.push({ id: N.length, x, z, y: y ?? Math.max(7.0, reliefLisse(x, z)), nom: nomN });
+      return N.length - 1;
+    };
+    /** Digue d'approche : 260 m vers le large depuis un carrefour côtier de l'île d'origine, en pente douce. */
+    const digue = (nomN: string, de: number, biais = 0): number => {
+      const cap = Math.atan2(N[de].z, N[de].x) + biais, x = N[de].x + Math.cos(cap) * 260, z = N[de].z + Math.sin(cap) * 260;
+      return noeud(nomN, x, z, Math.max(9, reliefLisse(x, z), N[de].y - 11));
+    };
+    const route = (idR: string, nomR: string, zone: string, de: number, a: number, controle: [number, number][], extra: Partial<SpecRoute> = {}) =>
+      specs.push({ id: idR, nom: nomR, zone, noeudDepart: de, noeudArrivee: a, controle, largeur: 8.8, voies: 2, vmax: 90, surface: "bitume", importance: 2, ...extra });
+    /** Pont en courbe douce : flèche latérale de 5 % de la portée. */
+    const pont = (idR: string, nomR: string, de: number, a: number, cote = 1) =>
+      route(idR, nomR, nomR, de, a, [0.33, 0.67].map((t): [number, number] => [melange(N[de].x, N[a].x, t) - (N[a].z - N[de].z) * 0.05 * cote, melange(N[de].z, N[a].z, t) + (N[a].x - N[de].x) * 0.05 * cote]), { niveau: 1, bosseHorsPalier: true, hauteurViaduc: Math.max(N[de].y, N[a].y) + 13, largeur: 9.6, vmax: 90, importance: 1 });
+
+    // --- Terres de l'Est : Saint-Clair (plan en étoile), Vergers, lac Bleu, corniche, port ---
+    const e0 = digue("Digue des Dunes", 15), e1 = noeud("Culée de l'Est", 6050 + jx(15), 1500 + jx(15), 13);
+    const ySC = Math.max(9, reliefLisse(7350, 900));
+    const sc0 = noeud("Place de Saint-Clair", 7350, 900, ySC), scN = noeud("Saint-Clair — Porte des Vergers", 7350, 560, ySC), scE = noeud("Saint-Clair — Porte de la Corniche", 7690, 900, ySC);
+    const scS = noeud("Saint-Clair — Porte du Port", 7350, 1240, ySC), scO = noeud("Saint-Clair — Porte de l'Ouest", 7010, 900, ySC);
+    const ps1 = noeud("Port-Saint-Clair", 7310 + jx(15), 2650 + jx(15)), ps2 = noeud("Quai de Saint-Clair", 7240 + jx(10), 3060 + jx(10));
+    const v1 = noeud("Les Vergers", 7450 + jx(15), -250 + jx(15)), v2 = noeud("Les Vergers (haut)", 7500 + jx(15), -620 + jx(15));
+    const l1 = noeud("Lac-Bleu", 7020 + jx(15), -2800 + jx(15)), l2 = noeud("Lac-Bleu (nord)", 6960 + jx(15), -3150 + jx(15));
+    const en = noeud("Pointe du Lac", 7080 + jx(15), -3620 + jx(15));
+    const bel = noeud("Belvédère de la Corniche", 8380 + jx(15), 380 + jx(15)), bal = noeud("Balcon des Vergers", 8620 + jx(15), -1150 + jx(15));
+    const g0 = digue("Digue des Sapins", 16), ec = noeud("Culée des Sapins", 6000 + jx(15), -900 + jx(15), 14);
+    route("digue-est", "Digue des Dunes", "Pont de l'Est", 15, e0, []);
+    pont("pont-est", "Pont de l'Est", e0, e1);
+    route("est-acces", "Route de Saint-Clair", "Terres de l'Est", e1, scO, [[6520, 1260 + jx(20)]], { largeur: 9.2 });
+    const rue = { largeur: 10.4, vmax: 50, importance: 2, profil: { palierA: 0, palierB: 0 } };
+    route("ville2-o", "Cours de l'Ouest", "Saint-Clair", scO, sc0, [], rue);
+    route("ville2-e", "Cours de la Corniche", "Saint-Clair", sc0, scE, [], rue);
+    route("ville2-n", "Cours des Vergers", "Saint-Clair", scN, sc0, [], rue);
+    route("ville2-s", "Cours du Port", "Saint-Clair", sc0, scS, [], rue);
+    const arc = (idR: string, de: number, a: number, cx: number, cz: number) => route(idR, "Boulevard de Ceinture", "Saint-Clair — Ceinture", de, a, [[cx, cz]], { ...rue, largeur: 9.6 });
+    arc("ville2-c1", scN, scE, 7590, 660);
+    arc("ville2-c2", scE, scS, 7590, 1140);
+    arc("ville2-c3", scS, scO, 7110, 1140);
+    arc("ville2-c4", scO, scN, 7110, 660);
+    route("route-plage", "Route du Port", "Terres de l'Est — Littoral", scS, ps1, [[7420 + jx(20), 1900 + jx(20)]]);
+    route("village-port", "Rue du Quai", "Port-Saint-Clair", ps1, ps2, [], { largeur: 8, vmax: 50, importance: 3 });
+    route("route-vergers", "Route des Vergers", "Vallée des Vergers", scN, v1, [[7300 + jx(20), 150 + jx(20)]]);
+    route("village-vergers", "Grand-Rue des Vergers", "Les Vergers", v1, v2, [], { largeur: 8, vmax: 50, importance: 3 });
+    route("tour-du-lac", "Route du Lac", "Lac Bleu", v2, l1, [[7250 + jx(20), -1500 + jx(20)], [7180 + jx(20), -2250 + jx(20)]]);
+    route("village-lac", "Rue du Lac", "Lac-Bleu", l1, l2, [], { largeur: 8, vmax: 50, importance: 3 });
+    route("route-pointe", "Route de la Pointe", "Lac Bleu", l2, en, [[6960 + jx(15), -3420 + jx(15)]], { importance: 3 });
+    route("corniche-saint-clair", "Route de la Corniche", "Corniche de l'Est", scE, bel, [[8020 + jx(15), 720 + jx(15)]]);
+    route("corniche-est-terres", "Grande Corniche de l'Est", "Corniche de l'Est", bel, bal, [[8590 + jx(15), -380 + jx(15)]]);
+    route("corniche-lac", "Corniche du Lac", "Corniche de l'Est", bal, en, [[8640 + jx(15), -1850 + jx(15)], [8480 + jx(20), -2650 + jx(20)], [7820 + jx(20), -3500]]);
+    route("littoral-est", "Boucle du Littoral", "Terres de l'Est — Littoral", ps2, bel, [[7690 + jx(15), 2790 + jx(15)], [8060 + jx(15), 2130 + jx(15)], [8390 + jx(15), 1250 + jx(15)]], { importance: 3 });
+    route("speciale-vergers", "Spéciale des Vergers", "Spéciale des Vergers (Gravier)", v2, bal, [[7790 + jx(12), -330 + jx(12)], [8010 + jx(12), -760 + jx(12)], [8230 + jx(12), -430 + jx(12)], [8390 + jx(12), -930 + jx(12)]], { largeur: 7, vmax: 90, surface: "gravier", importance: 4 });
+    route("digue-sapins", "Digue des Sapins", "Pont des Sapins", 16, g0, []);
+    pont("pont-sapins", "Pont des Sapins", g0, ec);
+    route("vergers-ouest", "Route des Sapins aux Vergers", "Vallée des Vergers", ec, v2, [[6700 + jx(20), -820 + jx(20)]]);
+
+    // --- Massif du Nord : Col du Nord, Roche-Grise ---
+    const h0 = digue("Digue du Belvédère", 18), nl0 = noeud("Culée du Massif Nord", 500 + jx(15), -6050 + jx(15));
+    const colN = noeud("Col du Nord", -1500 + jx(20), -7430 + jx(15));
+    const rg1 = noeud("Roche-Grise", -3300 + jx(15), -7330 + jx(15)), rg2 = noeud("Roche-Grise (ouest)", -3680 + jx(15), -7230 + jx(15), N[rg1].y - 13);
+    const j0 = digue("Digue du Canyon", 19), cw = noeud("Culée de Roche-Grise", -3050 + jx(15), -5900 + jx(15), 16);
+    route("digue-nord", "Digue du Belvédère", "Pont du Nord", 18, h0, []);
+    pont("pont-nord", "Pont du Nord", h0, nl0);
+    route("col-nord-est", "Montée du Col du Nord", "Col du Nord", nl0, colN, lacetsEntre(N[nl0], N[colN], 7, 190, () => jx(20)), { largeur: 8.4, vmax: 80 });
+    route("col-nord-ouest", "Descente de Roche-Grise", "Col du Nord", colN, rg1, lacetsEntre(N[colN], N[rg1], 4, 120, () => jx(15)), { largeur: 8.4, vmax: 80 });
+    route("village-roche", "Rue de la Roche", "Roche-Grise", rg1, rg2, [], { largeur: 8, vmax: 50, importance: 3 });
+    route("route-roche-grise", "Route de Roche-Grise", "Massif du Nord", rg2, cw, [[-3900 + jx(20), -6750 + jx(20)], [-3450 + jx(20), -6250 + jx(20)]], { importance: 3 });
+    route("piste-nord", "Piste des Crêtes du Nord", "Piste des Crêtes du Nord (Terre)", colN, nl0, [[-950 + jx(15), -7690 + jx(15)], [-330 + jx(15), -7430 + jx(15)], [220 + jx(15), -7640 + jx(15)], [820 + jx(15), -7270 + jx(15)], [460 + jx(15), -6910 + jx(15)], [960 + jx(15), -6560 + jx(15)]], { largeur: 6, voies: 1, vmax: 65, surface: "terre", importance: 5 });
+    route("digue-canyon", "Digue du Canyon", "Pont du Canyon", 19, j0, []);
+    pont("pont-canyon", "Pont du Canyon", j0, cw);
+
+    // --- Île aux Mouettes ---
+    const k0 = digue("Digue du Phare", 21, -0.6), is0 = noeud("Port-Mouette", -4850 + jx(10), 3400 + jx(10)), isW = noeud("Anse des Mouettes", -5950 + jx(10), 4050 + jx(10));
+    route("digue-phare", "Digue du Phare", "Pont de l'Île", 21, k0, []);
+    pont("pont-ile", "Pont de l'Île", k0, is0);
+    route("ile-nord", "Tour de l'Île (nord)", "Île aux Mouettes", is0, isW, [[-5520 + jx(15), 3320 + jx(15)]], { largeur: 8, vmax: 70, importance: 3 });
+    route("ile-sud", "Tour de l'Île (sud)", "Île aux Mouettes", isW, is0, [[-5600 + jx(15), 4520 + jx(15)], [-5050 + jx(15), 4150 + jx(15)]], { largeur: 8, vmax: 70, importance: 3 });
+  }
+
   // ===== Échangeur dénivelé de l'Échangeur Sud (N13) =====
   // L'A1 ne s'arrête plus : N13 devient le giratoire de la voirie secondaire, au sol ; l'A1 l'enjambe par un pont.
   // Quatre nœuds de pleine voie (divergence / insertion) et deux culées (passage) coupent l'A1 en tronçons continus.
@@ -765,7 +903,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   }
   // Tracés trop courts pour leur dénivelé : lacets réguliers jusqu'à tenir la pente maximale du type de voie
   for (const sp of specs) {
-    if ((sp.niveau ?? 0) !== 0 || sp.id.startsWith("ville-") || sp.id.startsWith("circuit-") || sp.voies >= 4) continue;
+    if ((sp.niveau ?? 0) !== 0 || estRueUrbaine(sp.id) || sp.id.startsWith("circuit-") || sp.voies >= 4 || sp.profil) continue;
     const a = N[sp.noeudDepart], b = N[sp.noeudArrivee];
     const besoin = Math.abs(b.y - a.y) / (penteMaxRoute(sp) * 0.86) + 110;
     if (longueurPlan(tracerPlan(sp, a, b)) >= besoin) continue;
@@ -786,7 +924,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     const bras = specs.filter((sp) => sp.noeudDepart === nd.id || sp.noeudArrivee === nd.id).map((sp) => {
       const p = pointApres(sp, nd.id);
       const cap = Math.atan2(p[0] - nd.x, p[1] - nd.z);
-      return { sp, cap, cap0: cap, fixe: sp.voies >= 4 || sp.id.startsWith("ville-") || sp.id.startsWith("circuit-") || (sp.niveau ?? 0) !== 0 };
+      return { sp, cap, cap0: cap, fixe: sp.voies >= 4 || estRueUrbaine(sp.id) || sp.id.startsWith("circuit-") || (sp.niveau ?? 0) !== 0 };
     });
     if (bras.length < 3 || nd.id === 4 || nd.voie) continue;
     const ecartMin = (bras.length >= 4 || bras.some((b) => b.sp.voies >= 4) || nd.id <= 8 ? 41 : 34) * Math.PI / 180;
@@ -830,6 +968,14 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     }
   }
 
+  // Terres nouvelles : tangente commune à chaque nœud de passage à deux branches (digue, pont, culée, village)
+  if (etendue) for (const nd of N.slice(31)) {
+    const bras = specs.filter((sp) => sp.noeudDepart === nd.id || sp.noeudArrivee === nd.id);
+    if (bras.length !== 2 || nd.voie) continue;
+    const [p, q] = bras.map((sp) => pointApres(sp, nd.id));
+    bras.forEach((sp, i) => { const voisin = i ? p : q; if (sp.noeudDepart === nd.id) sp.avant = voisin; else sp.apres = voisin; });
+  }
+
   // Portail de la galerie (N28) : le Balcon des Cimes et la galerie partagent leur tangente
   {
     const a = specPar.get("col-est-haut")!, b = specPar.get("galerie-alps")!;
@@ -870,11 +1016,17 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
 
   if (options.terrePlein) for (const sp of specs) if (sp.voies >= 4) sp.largeur += 2.7;
   const routes = specs.map((sp) => construireTroncon(sp, N[sp.noeudDepart], N[sp.noeudArrivee], hauteurBrute));
+  for (const r of routes) {
+    if (r.niveau <= 0) continue;
+    const carrefour = (n: number | undefined) => specs.filter((sp) => sp.noeudDepart === n || sp.noeudArrivee === n).length > 2 ? (N[n!].rayon ?? 0) : 0;
+    const a = carrefour(r.noeudDepart), b = carrefour(r.noeudArrivee);
+    if (a || b) r.parapet = { s0: a, s1: r.points[r.points.length - 1].s - b };
+  }
   const longueurTotale = routes.reduce((acc, r) => acc + r.points[r.points.length - 1].s, 0);
   const routePar = new Map(routes.map((r) => [r.id, r]));
 
   // Relief terrassé le long des routes : c'est lui que voient la physique, le rendu, les biomes et le décor
-  const terrassement = creerTerrassement(routes, hauteurBrute);
+  const terrassement = creerTerrassement(routes, hauteurBrute, etendue ? DEMI_ETENDUE : DEMI_ORIGINE);
   const hauteurNaturelle = (x: number, z: number): number => hauteurBrute(x, z) + terrassement(x, z);
   const lireBiome = (x: number, z: number, y = hauteurNaturelle(x, z)): Biome => biomeBrut(x, z, y);
 
@@ -982,6 +1134,13 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerStation("st-glaciers", "Aire des Glaciers", "a1-glaciers", 0.48, 2.02, -1),
     placerStation("st-foret", "Relais de Val-Pin", "valpin-autodrome", 0.35, 1.91, -1),
   ];
+  if (etendue) stations.push(
+    placerStation("st-est", "Station de Saint-Clair", "est-acces", 0.5, 1.92, 1),
+    placerStation("st-vergers", "Relais des Vergers", "route-vergers", 0.5, 1.89, -1),
+    placerStation("st-corniche", "Aire de la Corniche", "corniche-est-terres", 0.5, 2.04, 1),
+    placerStation("st-nord", "Relais du Col du Nord", "col-nord-est", 0.3, 2.08, 1),
+    placerStation("st-ile", "Station de l'Île", "ile-nord", 0.5, 2.1, -1),
+  );
 
   // 5 garages AD : baie d'accueil sur la bretelle, atelier toujours du côté opposé à la chaussée
   const placerGarage = (idG: string, nomG: string, routeId: string, frac: number, specialite: string, cote: 1 | -1 = -1): Garage => {
@@ -1002,6 +1161,11 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerGarage("gar-canyon", "Garage AD Roc-Rouge", "route-canyon-est", 0.55, "Raid & 4×4", 1),
     placerGarage("gar-cimes", "Garage AD des Cimes", "vallee-nord", 0.65, "Col & Rallye", -1),
   ];
+  if (etendue) garages.push(
+    placerGarage("gar-stclair", "Garage AD Saint-Clair", "est-acces", 0.82, "Ville & Grand Tourisme", -1),
+    placerGarage("gar-portsc", "Garage AD du Quai", "route-plage", 0.6, "Corniche & Cabriolets", 1),
+    placerGarage("gar-nord", "Garage AD de Roche-Grise", "route-roche-grise", 0.5, "Montagne & Rallye", -1),
+  );
 
   // 12 points relais colis, chacun sur une petite aire stabilisée
   const placerRelais = (idR: string, nomR: string, routeId: string, frac: number, difficulte: number, cote: 1 | -1 = 1): PointRelais => {
@@ -1030,6 +1194,16 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerRelais("rel-col", "Refuge du Col", "col-alpin", 0.80, 1.45, -1),
     placerRelais("rel-glaciers", "Base des Glaciers", "a1-glaciers", 0.72, 1.4, 1),
   ];
+  if (etendue) relais.push(
+    placerRelais("rel-stclair", "Halle de Saint-Clair", "est-acces", 0.25, 1.2, 1),
+    placerRelais("rel-plagesc", "Criée du Port", "route-plage", 0.85, 1.25, -1),
+    placerRelais("rel-vergers", "Coopérative des Vergers", "tour-du-lac", 0.15, 1.3, 1),
+    placerRelais("rel-lac", "Auberge du Lac", "route-pointe", 0.5, 1.4, -1),
+    placerRelais("rel-corniche", "Belvédère de la Corniche", "corniche-lac", 0.35, 1.45, -1),
+    placerRelais("rel-colnord", "Chalet du Col du Nord", "col-nord-ouest", 0.25, 1.55, 1),
+    placerRelais("rel-roche", "Carrière de Roche-Grise", "route-roche-grise", 0.3, 1.5, 1),
+    placerRelais("rel-ile", "Comptoir des Mouettes", "ile-sud", 0.5, 1.6, -1),
+  );
   // Terre-plein central des 2×2 voies : 3 ou 4 coupures de demi-tour par grande ligne, en alignement droit,
   // loin des carrefours et hors des aires de service
   if (options.terrePlein) for (const r of routes) {
@@ -1173,7 +1347,8 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   }
   // Arbres d'alignement sur les trottoirs (entre deux lampadaires), hors carrefours et bretelles
   for (const r of routes) {
-    if (!r.id.startsWith("ville-")) continue;
+    if (!estRueUrbaine(r.id)) continue;
+    const tirage = r.id.startsWith("ville-") ? rng : rngTerres; // Port-Azur garde sa suite de tirages, donc ses bâtiments
     const demi = r.largeur / 2, total = r.points[r.points.length - 1].s;
     const rA = (N[r.noeudDepart ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 6, rB = (N[r.noeudArrivee ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 6;
     for (let i = 4; i < r.points.length - 4; i += 3) {
@@ -1183,26 +1358,26 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
       for (const c of [-1, 1]) {
         const sur = c > 0 ? r.surLargeurD : r.surLargeurG;
         if (sur && (sur[i] > 0 || sur[Math.max(0, i - 3)] > 0 || sur[Math.min(r.points.length - 1, i + 3)] > 0)) continue;
-        arbres.push({ x: p.x - p.tz * (demi + 1.9) * c, z: p.z + p.tx * (demi + 1.9) * c, e: 0.62 + rng() * 0.2 });
+        arbres.push({ x: p.x - p.tz * (demi + 1.9) * c, z: p.z + p.tx * (demi + 1.9) * c, e: 0.62 + tirage() * 0.2 });
       }
     }
   }
 
-  const semerQuartier = (cx: number, cz: number, rayonQ: number, nb: number, style: BatimentMonde["style"], aligne = false) => {
+  const semerQuartier = (cx: number, cz: number, rayonQ: number, nb: number, style: BatimentMonde["style"], aligne = false, tirage = rng) => {
     let reste = nb;
     for (let i = 0; i < nb * 8 && reste > 0; i++) {
-      const a = rng() * Math.PI * 2;
-      const d = 32 + rng() * rayonQ;
+      const a = tirage() * Math.PI * 2;
+      const d = 32 + tirage() * rayonQ;
       const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-      const l = style === "hangar" ? 16 + rng() * 10 : 9 + rng() * 5;
-      const p = style === "hangar" ? 22 + rng() * 12 : 10 + rng() * 5;
+      const l = style === "hangar" ? 16 + tirage() * 10 : 9 + tirage() * 5;
+      const p = style === "hangar" ? 22 + tirage() * 12 : 10 + tirage() * 5;
       if (!libreBatiment(x, z, Math.hypot(l, p) / 2, 8.5)) continue;
       batiments.push({
-        x, z, cap: aligne ? (Math.floor(rng() * 2) * Math.PI) / 2 : rng() * Math.PI * 2,
+        x, z, cap: aligne ? (Math.floor(tirage() * 2) * Math.PI) / 2 : tirage() * Math.PI * 2,
         largeur: l, profondeur: p,
-        hauteur: style === "hangar" ? 7.5 : 4.5 + rng() * 3.8,
-        mur: style === "hangar" ? 0xcfd6d8 : murMaison[Math.floor(rng() * murMaison.length)],
-        toit: style === "hangar" ? 0x566474 : toitPalette[Math.floor(rng() * toitPalette.length)],
+        hauteur: style === "hangar" ? 7.5 : 4.5 + tirage() * 3.8,
+        mur: style === "hangar" ? 0xcfd6d8 : murMaison[Math.floor(tirage() * murMaison.length)],
+        toit: style === "hangar" ? 0x566474 : toitPalette[Math.floor(tirage() * toitPalette.length)],
         style,
       });
       reste--;
@@ -1212,6 +1387,72 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   semerQuartier(N[9].x + 120, N[9].z + 180, 220, 6, "hangar", true); // Stands Autodrome
   semerQuartier(N[25].x, N[25].z, 260, 10, "maison", false); // Hameau Roc-Rouge
   semerQuartier(N[30].x, N[30].z, 260, 10, "maison", false); // Village Val-Pin
+
+  // ----- Terres nouvelles : Saint-Clair (fronts de cours), villages-rues, port, hameau de l'île -----
+  if (etendue) {
+    const choisirT = (l: number[]) => l[Math.floor(rngTerres() * l.length)];
+    const centreSC = N.find((nd) => nd.nom === "Place de Saint-Clair")!;
+    // Emprise axe-alignée libre : loin de toute chaussée, de tout plateau et de tout équipement
+    const libreSC = (x: number, z: number, l: number, p: number) => {
+      const hl = l / 2, hp = p / 2;
+      for (const [ox, oz] of [[-hl, -hp], [hl, -hp], [-hl, hp], [hl, hp], [0, -hp], [0, hp], [-hl, 0], [hl, 0]]) if (distRouteMin(x + ox, z + oz) < 3.7) return false;
+      return libreService(x, z, Math.hypot(hl, hp)) && libreCarrefour(x, z, Math.hypot(hl, hp) - 1);
+    };
+    const poser = (x: number, z: number, l: number, p: number, immeuble: boolean, ilot: number) => {
+      if (!libreSC(x, z, l, p) || hauteurNaturelle(x, z) < 3) return;
+      batiments.push({
+        x, z, cap: 0, largeur: l, profondeur: p, ilot,
+        hauteur: immeuble ? 9.5 + rngTerres() * 8 : 5.6 + rngTerres() * 3.2,
+        mur: immeuble ? choisirT(murImm) : choisirT(murMaison), toit: immeuble ? 0x475261 : choisirT(toitPalette), style: immeuble ? "immeuble" : "maison",
+      });
+    };
+    // Les quatre cours rayonnants : immeubles mitoyens des deux côtés, plus bas vers les portes
+    const recul = 5.2 + 2.6 + 1.2;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      for (const cote of [-1, 1]) {
+        let t = 26;
+        while (t < 300) {
+          const l = 16 + rngTerres() * 12, p = 13 + rngTerres() * 6;
+          const xc = centreSC.x + dx * (t + l / 2) + (dx === 0 ? cote * (recul + p / 2) : 0);
+          const zc = centreSC.z + dz * (t + l / 2) + (dz === 0 ? cote * (recul + p / 2) : 0);
+          if (rngTerres() > 0.08) poser(xc, zc, dx === 0 ? p : l, dx === 0 ? l : p, t < 210 || rngTerres() < 0.35, 5);
+          t += l;
+        }
+      }
+    }
+    // Quartiers entre les cours : maisons en quinconce et jardins arborés
+    for (let gx = -280; gx <= 280; gx += 46) for (let gz = -280; gz <= 280; gz += 44) {
+      const d = Math.hypot(gx, gz);
+      if (d < 70 || d > 300 || Math.abs(gx) < 40 || Math.abs(gz) < 40) continue;
+      const x = centreSC.x + gx + (rngTerres() - 0.5) * 8, z = centreSC.z + gz + (rngTerres() - 0.5) * 8;
+      if (rngTerres() < 0.3) { if (distRouteMin(x, z) > 6) arbres.push({ x, z, e: 0.9 + rngTerres() * 0.5 }); continue; }
+      poser(x, z, 13 + rngTerres() * 7, 11 + rngTerres() * 5, d < 170 && rngTerres() < 0.5, 6);
+    }
+    // Villages-rues : maisons alignées sur la rue principale, tournées vers elle
+    for (const idV of ["village-vergers", "village-lac", "village-roche", "village-port"]) {
+      const r = routePar.get(idV);
+      if (!r) continue;
+      for (let i = 4; i < r.points.length - 4; i += 3) for (const cote of [-1, 1]) {
+        if (rngTerres() < 0.18) continue;
+        const pt = r.points[i], l = 10 + rngTerres() * 5, p = 9 + rngTerres() * 4, dec = r.largeur / 2 + 5.5 + p / 2;
+        const x = pt.x - pt.tz * dec * cote, z = pt.z + pt.tx * dec * cote;
+        if (!libreBatiment(x, z, Math.hypot(l, p) / 2, 1.2)) continue;
+        batiments.push({ x, z, cap: Math.atan2(pt.tx, -pt.tz), largeur: l, profondeur: p, hauteur: 5 + rngTerres() * 3, mur: choisirT(murMaison), toit: choisirT(toitPalette), style: "maison" });
+      }
+    }
+    // Vergers : parcelles d'arbres fruitiers en rangs, de part et d'autre de la route
+    for (const [cx, cz] of [[7560, 60], [7180, -120], [7640, -190], [7230, -480], [7330, -960]]) {
+      for (let a = -5; a <= 5; a++) for (let b = -3; b <= 3; b++) {
+        const x = cx + a * 9, z = cz + b * 11;
+        if (distRouteMin(x, z) < 6 || !libreService(x, z, 2) || !libreCarrefour(x, z, 2) || batiments.some((q) => Math.abs(q.x - x) < 12 && Math.abs(q.z - z) < 12)) continue;
+        arbres.push({ x, z, e: 0.72 + rngTerres() * 0.18 });
+      }
+    }
+    const quai = N.find((nd) => nd.nom === "Quai de Saint-Clair"), ile = N.find((nd) => nd.nom === "Anse des Mouettes"), pointe = N.find((nd) => nd.nom === "Pointe du Lac");
+    if (quai) semerQuartier(quai.x + 40, quai.z + 30, 170, 7, "hangar", true, rngTerres); // entrepôts du port
+    if (ile) semerQuartier(ile.x + 90, ile.z - 40, 190, 8, "maison", false, rngTerres); // hameau de l'île
+    if (pointe && libreBatiment(pointe.x + 60, pointe.z - 70, 5, 8)) batiments.push({ x: pointe.x + 60, z: pointe.z - 70, cap: 0, largeur: 6, profondeur: 6, hauteur: 24, mur: 0xf4efe2, toit: 0x2f5f9c, style: "phare" });
+  }
 
   // Phare iconique sur le Cap Ouest
   {
@@ -1249,9 +1490,18 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     pointDepart("rallye", "Spéciale Rallye", "rallye-gravier", 0.08, "Spéciale Rallye (Gravier)"),
     pointDepart("terre", "Piste 4×4 / Trail", "piste-terre", 0.08, "Piste Tout-Terrain (Terre)"),
   ];
+  if (etendue) departs.push(
+    pointDepart("saint-clair", "Saint-Clair", "ville2-o", 0.4, "Saint-Clair"),
+    pointDepart("corniche-est", "Grande Corniche de l'Est", "corniche-est-terres", 0.3, "Corniche de l'Est"),
+    pointDepart("lac", "Lac Bleu", "tour-du-lac", 0.6, "Lac Bleu"),
+    pointDepart("vergers", "Spéciale des Vergers", "speciale-vergers", 0.1, "Spéciale des Vergers (Gravier)"),
+    pointDepart("piste-nord", "Piste des Crêtes du Nord", "piste-nord", 0.08, "Piste des Crêtes du Nord (Terre)"),
+    pointDepart("col-nord", "Col du Nord", "col-nord-est", 0.55, "Col du Nord"),
+    pointDepart("ile", "Île aux Mouettes", "ile-nord", 0.3, "Île aux Mouettes"),
+  );
 
   return {
-    id, nom, graine, rayon: RAYON_MONDE, altitudeBase: 0,
+    id, nom, graine, rayon: etendue ? RAYON_ETENDU : RAYON_MONDE, altitudeBase: 0,
     routes, batiments, arbres, stations, garages, relais, departs, noeuds, longueurTotale,
     hauteurNaturelle, lireBiome,
   };
@@ -1279,8 +1529,6 @@ export function domeGiratoire(rIlot: number, d: number): number {
   return d >= r ? 0 : r * 0.062 * (1 + Math.cos((Math.PI * d) / r));
 }
 const BANDE_CREUX = 14.5; // > diagonale d'une maille de terrain de 10 m
-const N_HORIZON = 97;
-const TAILLE_HORIZON = 13500;
 
 export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => boolean = () => false): Carte {
   const cellRoute = 45;
@@ -1531,7 +1779,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
 
   // Trottoirs : une travée (2 points) porte un trottoir si elle est hors plateau, hors bretelle et loin de toute autre chaussée
   for (const r of donnees.routes) {
-    if (!r.id.startsWith("ville-") || r.niveau !== 0) continue;
+    if (!estRueUrbaine(r.id) || r.niveau !== 0) continue;
     const n = r.points.length, total = r.points[n - 1].s, demi = r.largeur / 2;
     const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
     for (const c of [-1, 1]) {
@@ -1578,10 +1826,12 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   /** Relief lointain : 12 m sous le relief, et sous toute chaussée dans les mailles qu'elle traverse ou longe. */
   const grilleHorizon = () => {
     if (horizon) return horizon;
-    const n = N_HORIZON, pas = TAILLE_HORIZON / (n - 1), ys = new Float32Array(n * n);
+    // Maille de ~140 m sur tout le monde, quelle que soit sa taille (97 × 97 sur l'île d'origine)
+    const TAILLE_HORIZON = donnees.rayon * 2 + 2500, n = Math.round(TAILLE_HORIZON / 140.625) + 1, pas = TAILLE_HORIZON / (n - 1), ys = new Float32Array(n * n);
     for (let jz = 0; jz < n; jz++) for (let ix = 0; ix < n; ix++) {
       const x = -TAILLE_HORIZON / 2 + ix * pas, z = -TAILLE_HORIZON / 2 + jz * pas;
-      ys[jz * n + ix] = Math.min(donnees.hauteurNaturelle(x, z), hauteurSol(x, z)) - 12;
+      const h = donnees.hauteurNaturelle(x, z), res = projeterTout(x, z);
+      ys[jz * n + ix] = (res.best || dansVille(x, z, 30) ? Math.min(h, hauteurSol(x, z, res)) : h) - 12; // loin de tout, le relief seul
     }
     // Là où l'interpolation à 140 m passerait à moins de 8 m sous une chaussée, on abaisse les 4 sommets de la seule
     // maille concernée, et seulement de ce qui manque : le relief lointain reste en place partout ailleurs.
@@ -1624,7 +1874,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   for (const r of donnees.routes) {
     const demi = r.largeur / 2, n = r.points.length, total = r.points[n - 1].s;
     const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
-    const estVille = r.id.startsWith("ville-"), largAcc = r.id.startsWith("circuit-") ? 2.2 : r.surface === "bitume" ? 1.5 : 0.9;
+    const estVille = estRueUrbaine(r.id), largAcc = r.id.startsWith("circuit-") ? 2.2 : r.surface === "bitume" ? 1.5 : 0.9;
     for (let i = 0; i < n - 1; i += 2) {
       const j = Math.min(n - 1, i + 2), a = r.points[i], b = r.points[j];
       if (!(a.s >= rA && total - a.s >= rB && b.s >= rA && total - b.s >= rB)) continue;
@@ -1713,7 +1963,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const km = (m: number) => (m < 950 ? `${Math.max(100, Math.round(m / 100) * 100)} m` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0).replace(".", ",")} km`);
     const centre = donnees.noeuds[4];
     for (const r of donnees.routes) {
-      if (r.niveau !== 0 || r.surface !== "bitume" || r.id.startsWith("ville-") || r.id.startsWith("circuit-") || r.sensUnique) continue;
+      if (r.niveau !== 0 || r.surface !== "bitume" || estRueUrbaine(r.id) || r.id.startsWith("circuit-") || r.sensUnique) continue;
       const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1), demi = r.largeur / 2;
       if (total < 520) continue;
       const fond = r.voies >= 4 ? "bleu" : r.importance <= 2 ? "vert" : "blanc";
@@ -1783,6 +2033,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const demi = r.largeur / 2;
     for (let i = 0; i < r.points.length - 1; i += 2) {
       const a = r.points[i], b = r.points[Math.min(r.points.length - 1, i + 2)];
+      if (r.parapet && (a.s < r.parapet.s0 || b.s > r.parapet.s1)) continue;
       for (const c of [-1, 1]) {
         obstacles.push({
           forme: "segment",
@@ -1856,6 +2107,10 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     if (res.best && res.best.distBord < 20) return res.best.route.zone;
     if (dansVille(x, z)) return "Port-Azur";
     const b = donnees.lireBiome(x, z);
+    if (x * x + z * z > 5600 * 5600 && donnees.rayon > RAYON_MONDE) {
+      if (b === "mer") return Math.hypot(x - 7800, z + 2150) < 560 ? "Lac Bleu" : "Large / Mer";
+      return z < -5000 ? "Massif du Nord" : x > 0 ? "Terres de l'Est" : "Île aux Mouettes";
+    }
     const noms: Record<Biome, string> = {
       mer: "Large / Mer", cote: "Littoral", plaine: "Vallée", foret: "Forêt des Pins",
       canyon: "Canyon Ocre", montagne: "Massif Alpin", neige: "Sommets Enneigés",
@@ -2010,7 +2265,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
 /** Glissières de sécurité d'un tronçon : même liste pour la collision et pour le rendu. */
 export function railsDeRoute(r: TronconRoute): { x1: number; z1: number; x2: number; z2: number; y1: number; y2: number; i: number; cote: number }[] {
   const out: { x1: number; z1: number; x2: number; z2: number; y1: number; y2: number; i: number; cote: number }[] = [];
-  if (r.niveau !== 0 || r.surface !== "bitume" || r.id.startsWith("ville-")) return out;
+  if (r.niveau !== 0 || r.surface !== "bitume" || estRueUrbaine(r.id)) return out;
   const demi = r.largeur / 2, circuit = r.id.startsWith("circuit-");
   const seuil = circuit ? 0.0065 : 0.011;
   const dRail = circuit ? demi + 4.2 : demi + 2.1;
@@ -2082,7 +2337,7 @@ export function marquagesDeRoute(r: TronconRoute, noeuds: readonly NoeudMonde[])
     ligne(-(demi - 0.2), 0.15);
     return out;
   }
-  const ville = r.id.startsWith("ville-");
+  const ville = estRueUrbaine(r.id);
   const u = ville ? 0.05 : r.importance <= 2 ? 0.06 : 0.05;
   const virage = (s: number) => {
     const i = borne(Math.round(s / pasR), 0, n - 1);

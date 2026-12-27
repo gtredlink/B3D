@@ -346,7 +346,7 @@ export class Hud {
 
     // --- Crédits en haut à droite (à gauche du bouton menu)
     if (ctx.credits !== undefined) {
-      const txtC = ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`;
+      const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`);
       c.save();
       c.font = `700 ${14 * dpr}px ${POLICE}`;
       const tw = c.measureText(txtC).width;
@@ -477,7 +477,7 @@ export class Hud {
     // 2. Crédits + emport + livraisons en haut à droite
     let ry = 10 * dpr;
     if (ctx.credits !== undefined) {
-      const txtC = ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`;
+      const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`);
       c.save();
       c.font = `700 ${12 * dpr}px ${POLICE}`;
       const bw = c.measureText(txtC).width + 18 * dpr;
@@ -637,7 +637,7 @@ export class Hud {
     // Crédits sous le compteur
     let ry = cy + ch + 6 * dpr;
     if (ctx.credits !== undefined) {
-      const txtC = ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`;
+      const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} $`);
       c.save();
       c.font = `700 ${11 * dpr}px ${POLICE}`;
       const bw = c.measureText(txtC).width + 16 * dpr;
@@ -957,6 +957,80 @@ export class Hud {
 
 let cacheFondCarte: { cle: string; canvas: HTMLCanvasElement } | null = null;
 
+/** Cadrage de la grande carte : centré sur le réseau, puis agrandi à la molette ou au pincement et déplacé en glissant. */
+const vueCarte = { carte: null as Carte | null, x: 0, z: 0, rayon: 1, zoom: 1, geste: false };
+function cadrerCarte(carte: Carte) {
+  if (vueCarte.carte === carte) return;
+  Object.assign(vueCarte, { carte, x: 0, z: 0, rayon: carte.rayon * 0.94, zoom: 1 });
+  if (carte.estPiste) { Object.assign(vueCarte, { x: 715, z: -160, rayon: 880 }); return; }
+  if (carte.rayon < 6000) return;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const r of carte.routes) for (const p of r.points) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  Object.assign(vueCarte, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, rayon: Math.max(x1 - x0, z1 - z0) / 2 + 650 });
+}
+const TEINTES_BIOME: Record<string, string> = { mer: "#184163", cote: "#dbc998", plaine: "#6a9145", foret: "#3c6936", canyon: "#b56c46", montagne: "#7b7872", neige: "#e7edf4" };
+/** Relief de la carte, par cases de `pas` pixels ; les cases voisines de même nature sont peintes d'un seul trait. */
+function peindreBiomes(c: CanvasRenderingContext2D, carte: Carte, W: number, H: number, pas: number, X: (px: number) => number, Z: (py: number) => number) {
+  if (!carte.lireBiome) return;
+  for (let py = 0; py < H; py += pas) {
+    let debut = 0, avant = "mer";
+    for (let px = 0; ; px += pas) {
+      const b = px < W ? carte.lireBiome(X(px + pas / 2), Z(py + pas / 2)) : "";
+      if (b === avant) continue;
+      if (px > debut) { c.fillStyle = TEINTES_BIOME[avant] ?? TEINTES_BIOME.plaine; c.fillRect(debut, py, px - debut, pas); }
+      if (px >= W) break;
+      debut = px; avant = b;
+    }
+  }
+}
+let redessinerCarte: (() => void) | null = null;
+const cartesEcoutees = new WeakSet<HTMLCanvasElement>();
+function ecouterCarte(canvas: HTMLCanvasElement) {
+  if (cartesEcoutees.has(canvas)) return;
+  cartesEcoutees.add(canvas);
+  canvas.style.touchAction = "none";
+  const doigts = new Map<number, { x: number; y: number }>();
+  let bouge = 0, image = 0, repos = 0;
+  const v = vueCarte;
+  const planifier = () => { image ||= requestAnimationFrame(() => { image = 0; redessinerCarte?.(); }); };
+  // Fond grossier pendant le geste, relief redessiné finement dès qu'il s'arrête
+  const redessiner = () => { v.geste = true; clearTimeout(repos); repos = window.setTimeout(() => { v.geste = false; planifier(); }, 160); planifier(); };
+  const echelle = () => { const r = canvas.getBoundingClientRect(); return { r, e: (Math.min(r.width, r.height) * v.zoom) / (2 * v.rayon) }; };
+  const deplacer = (dx: number, dy: number) => {
+    const { e } = echelle();
+    v.x -= dx / e; v.z -= dy / e;
+    const max = v.carte?.rayon ?? 0;
+    if (max) { v.x = borne(v.x, -max, max); v.z = borne(v.z, -max, max); }
+  };
+  /** Agrandit autour d'un point de l'écran, qui reste sous le doigt. */
+  const agrandir = (k: number, px: number, py: number) => {
+    const { r } = echelle(), cx = px - r.left - r.width / 2, cy = py - r.top - r.height / 2, avant = v.zoom;
+    v.zoom = borne(v.zoom * k, 1, 8);
+    const f = 1 - v.zoom / avant;
+    deplacer(cx * f, cy * f);
+  };
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); agrandir(Math.exp(-borne(e.deltaY, -200, 200) * 0.002), e.clientX, e.clientY); redessiner(); }, { passive: false });
+  canvas.addEventListener("pointerdown", (e) => { if (!doigts.size) bouge = 0; doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  canvas.addEventListener("pointermove", (e) => {
+    const d = doigts.get(e.pointerId);
+    if (!d) return;
+    const autre = [...doigts].find(([id]) => id !== e.pointerId)?.[1], l0 = autre ? Math.hypot(d.x - autre.x, d.y - autre.y) : 0;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    d.x = e.clientX; d.y = e.clientY;
+    bouge += Math.abs(dx) + Math.abs(dy);
+    if (bouge < 8) return;
+    if (!canvas.hasPointerCapture(e.pointerId)) canvas.setPointerCapture(e.pointerId);
+    if (autre) {
+      deplacer(dx / 2, dy / 2);
+      if (l0 > 0) agrandir(Math.hypot(d.x - autre.x, d.y - autre.y) / l0, (d.x + autre.x) / 2, (d.y + autre.y) / 2);
+    } else deplacer(dx, dy);
+    redessiner();
+  });
+  for (const n of ["pointerup", "pointercancel"] as const) canvas.addEventListener(n, (e) => { doigts.delete(e.pointerId); });
+  // Un glissement n'est pas un clic : pas de téléportation
+  canvas.addEventListener("click", (e) => { if (bouge >= 8) e.stopImmediatePropagation(); }, true);
+}
+
 /**
  * Dessine la grande carte plein écran de l'île / piste et retourne un convertisseur
  * clic (clientX, clientY) → coordonnées monde (x, z) pour téléportation instantanée.
@@ -980,48 +1054,32 @@ export function dessinerGrandeCarte(
     canvas.height = H;
   }
   const c = canvas.getContext("2d")!;
-  const rayon = carte.estPiste ? 880 : carte.rayon * 0.94;
-  const scale = Math.min(W, H) / (2 * rayon);
+  cadrerCarte(carte);
+  ecouterCarte(canvas);
+  redessinerCarte = () => { dessinerGrandeCarte(canvas, carte, v, usagers, trace, livraisons, itineraire, decouverte); };
+  const zoom = vueCarte.zoom, scale = (Math.min(W, H) * zoom) / (2 * vueCarte.rayon);
   const cx = W / 2;
   const cy = H / 2;
-  const offX = carte.estPiste ? 715 : 0;
-  const offZ = carte.estPiste ? -160 : 0;
+  const offX = vueCarte.x, offZ = vueCarte.z;
   const toX = (wx: number) => cx + (wx - offX) * scale;
   const toY = (wz: number) => cy + (wz - offZ) * scale;
 
-  // Fond mer / relief mis en cache hors-écran par ${carte.id}:${W}x${H} (ouverture instantanée)
-  const cleFond = `${carte.id}:${W}x${H}`;
+  // Fond mer / relief : une image par monde, calculée une fois, puis recadrée selon le zoom
+  const cleFond = `${carte.id}:${carte.rayon}`;
   if (!cacheFondCarte || cacheFondCarte.cle !== cleFond) {
-    const off = document.createElement("canvas");
-    off.width = W;
-    off.height = H;
-    const oc = off.getContext("2d")!;
-    oc.fillStyle = carte.estPiste ? "#3d5736" : "#184163";
-    oc.fillRect(0, 0, W, H);
-    if (!carte.estPiste && carte.lireBiome) {
-      const step = 5;
-      const cols: Record<string, string> = {
-        cote: "#dbc998",
-        plaine: "#6a9145",
-        foret: "#3c6936",
-        canyon: "#b56c46",
-        montagne: "#7b7872",
-        neige: "#e7edf4",
-      };
-      for (let py = 0; py < H; py += step) {
-        for (let px = 0; px < W; px += step) {
-          const wx = (px - cx) / scale + offX;
-          const wz = (py - cy) / scale + offZ;
-          const b = carte.lireBiome(wx, wz);
-          if (b === "mer") continue;
-          oc.fillStyle = cols[b] ?? "#6a9145";
-          oc.fillRect(px, py, step + 1, step + 1);
-        }
-      }
-    }
+    const off = document.createElement("canvas"), n = off.width = off.height = carte.estPiste ? 1 : 500;
+    const oc = off.getContext("2d")!, pas = (2 * carte.rayon) / n;
+    if (!carte.estPiste) peindreBiomes(oc, carte, n, n, 1, (px) => px * pas - carte.rayon, (py) => py * pas - carte.rayon);
     cacheFondCarte = { cle: cleFond, canvas: off };
   }
-  c.drawImage(cacheFondCarte.canvas, 0, 0);
+  c.setLineDash([]);
+  c.fillStyle = carte.estPiste ? "#3d5736" : "#184163";
+  c.fillRect(0, 0, W, H);
+  if (!carte.estPiste) {
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+    c.drawImage(cacheFondCarte.canvas, toX(-carte.rayon), toY(-carte.rayon), 2 * carte.rayon * scale, 2 * carte.rayon * scale);
+    if (zoom > 1.4 && !vueCarte.geste) { c.fillStyle = "#184163"; c.fillRect(0, 0, W, H); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
+  }
 
   // Réseau : bordures, puis chaussées, puis axes. Tracé route par route, les carrefours paraissaient coupés.
   const teinte = (r: Carte["routes"][number]) => r.niveau < 0 ? "#b8c0cc"
@@ -1033,7 +1091,8 @@ export function dessinerGrandeCarte(
   const reseau = [...carte.routes].filter((r) => r.points.length > 1).sort((p, q) => q.importance - p.importance).map((r) => {
     const p = new Path2D();
     r.points.forEach((q, i) => { if (i === 0) p.moveTo(toX(q.x), toY(q.z)); else p.lineTo(toX(q.x), toY(q.z)); });
-    return { r, p, l: Math.max(2.4 * dpr, (r.voies >= 4 ? 4.6 : r.importance <= 2 ? 3.4 : 2.6) * dpr) };
+    const fin = carte.rayon > 6000 ? borne(0.6 + zoom * 0.2, 0.8, 1.6) : 1;
+    return { r, p, l: Math.max(1.8 * dpr, (r.voies >= 4 ? 4.6 : r.importance <= 2 ? 3.4 : 2.6) * dpr * fin) };
   });
   c.lineCap = c.lineJoin = "round";
   c.strokeStyle = "#1b2432";
@@ -1088,49 +1147,58 @@ export function dessinerGrandeCarte(
   // Points de départ rapide
   c.font = `700 ${12 * dpr}px ${POLICE}`;
   c.textAlign = "center";
+  const etiquettes: { x: number; y: number; l: number }[] = [];
   for (const d of carte.departs) {
     const px = toX(d.x), py = toY(d.z);
+    if (px < 0 || py < 0 || px > W || py > H) continue;
+    c.font = `700 ${12 * dpr}px ${POLICE}`;
     c.fillStyle = "#2b6cb0";
     c.beginPath();
-    c.arc(px, py, 6 * dpr, 0, Math.PI * 2);
+    c.arc(px, py, (carte.rayon > 6000 ? borne(3.4 + zoom, 4, 6) : 6) * dpr, 0, Math.PI * 2);
     c.fill();
     c.strokeStyle = "#ffffff";
     c.lineWidth = 2 * dpr;
     c.stroke();
+    // Nom au-dessus, sinon en dessous ; s'il recouvre un autre nom, il n'apparaît qu'en agrandissant
+    const l = c.measureText(d.nom).width / 2 + 3 * dpr, ex = borne(px, l, Math.max(l, W - l));
+    const ey = [py - 10 * dpr, py + 19 * dpr].find((y) => etiquettes.every((e) => Math.abs(e.x - ex) > e.l + l || Math.abs(e.y - y) > 13 * dpr));
+    if (ey === undefined) continue;
+    etiquettes.push({ x: ex, y: ey, l });
     c.lineWidth = 3 * dpr;
     c.strokeStyle = "rgba(18,22,32,0.85)";
-    c.strokeText(d.nom, px, py - 10 * dpr);
+    c.strokeText(d.nom, ex, ey);
     c.fillStyle = "#f4f6fa";
-    c.fillText(d.nom, px, py - 10 * dpr);
+    c.fillText(d.nom, ex, ey);
   }
 
+  const u = dpr * (carte.rayon > 6000 ? borne(0.45 + zoom * 0.2, 0.65, 1) : 1); // pastilles plus petites en vue d'ensemble
   // Stations-service
   for (const s of carte.stations) {
     const px = toX(s.x), py = toY(s.z);
     c.fillStyle = VERT;
     c.beginPath();
-    c.arc(px, py, 6.5 * dpr, 0, Math.PI * 2);
+    c.arc(px, py, 6.5 * u, 0, Math.PI * 2);
     c.fill();
     c.strokeStyle = "#0e2014";
-    c.lineWidth = 2 * dpr;
+    c.lineWidth = 2 * u;
     c.stroke();
     c.fillStyle = "#0e2014";
-    c.font = `700 ${9 * dpr}px ${POLICE}`;
-    c.fillText("E", px, py + 3.2 * dpr);
+    c.font = `700 ${9 * u}px ${POLICE}`;
+    c.fillText("E", px, py + 3.2 * u);
   }
 
   // Garages / ateliers tuning
   for (const g of carte.garages) {
     const px = toX(g.x), py = toY(g.z);
     c.fillStyle = "#245ca0";
-    rectArrondi(c, px - 7 * dpr, py - 7 * dpr, 14 * dpr, 14 * dpr, 4 * dpr);
+    rectArrondi(c, px - 7 * u, py - 7 * u, 14 * u, 14 * u, 4 * u);
     c.fill();
     c.strokeStyle = "#f26419";
-    c.lineWidth = 2 * dpr;
+    c.lineWidth = 2 * u;
     c.stroke();
     c.fillStyle = "#ffffff";
-    c.font = `800 ${9 * dpr}px ${POLICE}`;
-    c.fillText("G", px, py + 3.2 * dpr);
+    c.font = `800 ${9 * u}px ${POLICE}`;
+    c.fillText("G", px, py + 3.2 * u);
   }
 
   // Points relais colis (R)
@@ -1138,14 +1206,14 @@ export function dessinerGrandeCarte(
     const px = toX(rl.x), py = toY(rl.z);
     c.fillStyle = "#143846";
     c.beginPath();
-    c.arc(px, py, 5.5 * dpr, 0, Math.PI * 2);
+    c.arc(px, py, 5.5 * u, 0, Math.PI * 2);
     c.fill();
     c.strokeStyle = CYAN;
-    c.lineWidth = 1.6 * dpr;
+    c.lineWidth = 1.6 * u;
     c.stroke();
     c.fillStyle = CYAN;
-    c.font = `700 ${8 * dpr}px ${POLICE}`;
-    c.fillText("R", px, py + 2.8 * dpr);
+    c.font = `700 ${8 * u}px ${POLICE}`;
+    c.fillText("R", px, py + 2.8 * u);
   }
 
   // Lignes pointillées & balises des livraisons actives

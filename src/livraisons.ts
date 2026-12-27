@@ -216,6 +216,11 @@ export class GestionnaireLivraisons {
     let iArr = Math.floor(this.alea() * (this.relais.length - 1));
     if (iArr >= iDep) iArr++;
     const depart = this.relais[iDep];
+    // Monde étendu : au-delà de 9 km à vol d'oiseau, la course tire en longueur ; on retire une autre arrivée
+    for (let k = 0; k < 5 && Math.hypot(this.relais[iArr].x - depart.x, this.relais[iArr].z - depart.z) > 9000; k++) {
+      iArr = Math.floor(this.alea() * (this.relais.length - 1));
+      if (iArr >= iDep) iArr++;
+    }
     const arrivee = this.relais[iArr];
     const distanceM = Math.max(220, Math.hypot(arrivee.x - depart.x, arrivee.z - depart.z));
 

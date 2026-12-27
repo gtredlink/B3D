@@ -5,6 +5,7 @@ import { construireCarteMonde, DEMI_TERRE_PLEIN, genererMonde, HAUTEUR_TROTTOIR,
 import type { Carte } from "../src/carte/types.ts";
 import type { Obstacle } from "../src/chocs.ts";
 import { obstaclesGarage } from "../src/garage.ts";
+import { Guide } from "../src/itineraire.ts";
 import { obstaclesStation } from "../src/stations.ts";
 import { ROADSTER } from "../src/motos.ts";
 import { Moto } from "../src/physique/moto.ts";
@@ -21,15 +22,16 @@ function stockageMemoire(): StockageSimple {
   };
 }
 
-test("monde procédural ~121 km² : Port-Azur, Autodrome, autoroute 2×2, cols, >90 km, >=9 stations (<500 ms)", () => {
+test("monde procédural : Port-Azur, Autodrome, autoroute 2×2, cols, >90 km, >=9 stations (<500 ms)", () => {
   const d1 = genererMonde(42, "azur", "Grande Île d'Azur");
   // Meilleur temps de trois générations à chaud : la première paie la compilation, et la suite tourne en parallèle d'autres fichiers
   let dt = Infinity;
   let d2 = d1;
   for (let k = 0; k < 3; k++) {
-    const t0 = performance.now();
+    const t0 = process.cpuUsage(); // processeur consommé : insensible à la charge de la machine
     d2 = genererMonde(42, "azur", "Grande Île d'Azur");
-    dt = Math.min(dt, performance.now() - t0);
+    const c = process.cpuUsage(t0);
+    dt = Math.min(dt, (c.user + c.system) / 1000);
   }
   assert.ok(dt < 500, `génération trop lente : ${dt.toFixed(0)} ms`);
 
@@ -158,7 +160,7 @@ test("routes : pente plafonnée par type de voie, déblais et remblais modérés
 
 test("carrefours : plateau commun plat (tracé, physique), bras écartés d'au moins 30°, giratoires cohérents (3 mondes)", () => {
   for (const { nom, d, carte } of mondesPrets()) {
-    assert.equal(d.noeuds.length, 31);
+    assert.equal(d.noeuds.length, d.id === "azur" ? 59 : 31);
     assert.ok(d.noeuds.filter((n) => n.giratoire).length >= 12, `${nom} : giratoires attendus`);
     for (const nd of d.noeuds) {
       const rayon = nd.rayon ?? 0;
@@ -611,5 +613,40 @@ test("monde procédural : moto, voiture et trafic réseau localisé roulent de f
   for (let i = 0; i < 400; i++) tr.pas(0.05, v);
   for (const o of tr.usagers) {
     assert.ok(Number.isFinite(o.x) && Number.isFinite(o.z) && Number.isFinite(o.vit));
+  }
+});
+
+test("carte agrandie : l'île d'origine est inchangée (routes, équipements, départs, sol), et tout le neuf est joignable", () => {
+  const a = genererMonde(42, "azur", "A", { etendue: false }), b = genererMonde(42, "azur", "A");
+  assert.equal(genererMonde(42).noeuds.length, 31, "les autres mondes gardent leur taille");
+  assert.ok(b.rayon > 9000 && b.longueurTotale > 145_000, `${b.rayon} m, ${(b.longueurTotale / 1000).toFixed(1)} km`);
+  assert.deepEqual(b.noeuds.slice(0, a.noeuds.length), a.noeuds);
+  const ca = construireCarteMonde(a, () => false), cb = construireCarteMonde(b, () => false); // pose aussi les trottoirs
+  assert.deepEqual(b.routes.slice(0, a.routes.length), a.routes);
+  for (const k of ["stations", "garages", "relais", "departs"] as const) assert.deepEqual(b[k].slice(0, a[k].length), a[k], k);
+  const cles = new Set(b.batiments.map((x) => JSON.stringify(x)));
+  assert.ok(a.batiments.every((x) => cles.has(JSON.stringify(x))), "un bâtiment d'origine a bougé");
+
+  // Sol au centimètre près, sauf autour des cinq routes qui quittent l'île (terrassement : 210 m + une maille)
+  const neuves = b.routes.slice(a.routes.length).flatMap((r) => r.points.filter((_, i) => i % 4 === 0)).filter((p) => Math.hypot(p.x, p.z) < 5900);
+  let pire = 0, ou = "";
+  for (let x = -5500; x <= 5500; x += 50) for (let z = -5500; z <= 5500; z += 50) {
+    if (Math.hypot(x, z) > 5500) continue;
+    if (neuves.some((p) => Math.abs(p.x - x) < 270 && Math.abs(p.z - z) < 270)) continue;
+    const d = Math.abs(ca.hauteurSol(x, z) - cb.hauteurSol(x, z));
+    if (d > pire) { pire = d; ou = `${x},${z}`; }
+  }
+  assert.ok(pire < 0.01, `sol modifié de ${pire.toFixed(2)} m en ${ou}`);
+  // Sur toutes les chaussées d'origine, bords compris
+  for (const r of a.routes) for (const p of r.points) for (const d of [-r.largeur / 2, 0, r.largeur / 2]) {
+    const x = p.x - p.tz * d, z = p.z + p.tx * d, y = p.y + 1, e = Math.abs(ca.hauteurSol(x, z, y) - cb.hauteurSol(x, z, y));
+    assert.ok(e < 0.01, `${r.id} s=${p.s.toFixed(0)} d=${d} : ${e.toFixed(3)} m`);
+  }
+
+  const g = new Guide(cb.routes), dep = cb.departs[0];
+  for (const c of [...b.stations, ...b.garages, ...b.relais, ...b.departs].filter((c) => Math.hypot(c.x, c.z) > 5400)) {
+    const it = g.tracer(dep.x, dep.z, c.x, c.z);
+    assert.ok(it, `${c.nom} injoignable`);
+    for (let i = 1; i < it.points.length - 1; i++) assert.ok(Math.hypot(it.points[i].x - it.points[i - 1].x, it.points[i].z - it.points[i - 1].z) < 25, `${c.nom} : saut dans le tracé`);
   }
 });

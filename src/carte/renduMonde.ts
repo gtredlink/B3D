@@ -7,7 +7,7 @@ import { construireGarage } from "../modeleGarage.ts";
 import { construireRelais } from "../modeleRelais.ts";
 import { construireStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
-import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
+import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
 import type { BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 
 const TAILLE_CHUNK = 240;
@@ -460,6 +460,36 @@ class LotCassable {
   }
 }
 
+/** Côté (m) des tuiles dans lesquelles sont découpés les grands maillages fixes. */
+const TUILE = 1500;
+
+/**
+ * Découpe un grand maillage fixe en tuiles, pour que la carte graphique n'ait à dessiner que celles qui sont devant la
+ * caméra (ou sous la lumière). Les tuiles partagent les sommets du maillage d'origine : pas de copie, et une
+ * retouche des sommets (`LotCassable`) reste visible.
+ */
+function decouperEnTuiles(m: THREE.Mesh): THREE.Mesh[] {
+  const geo = m.geometry, pos = geo.getAttribute("position").array, idx = geo.getIndex()?.array;
+  const nb = idx ? idx.length : pos.length / 3, tuiles = new Map<string, number[]>();
+  for (let i = 0; i < nb; i += 3) {
+    const a = idx ? idx[i] : i, b = idx ? idx[i + 1] : i + 1, c = idx ? idx[i + 2] : i + 2;
+    const cle = `${Math.floor(pos[a * 3] / TUILE)},${Math.floor(pos[a * 3 + 2] / TUILE)}`;
+    const l = tuiles.get(cle);
+    if (l) l.push(a, b, c); else tuiles.set(cle, [a, b, c]);
+  }
+  return [...tuiles.values()].map((l) => {
+    const g = new THREE.BufferGeometry(), boite = new THREE.Box3(), p = new THREE.Vector3();
+    for (const nom of Object.keys(geo.attributes)) g.setAttribute(nom, geo.getAttribute(nom));
+    g.setIndex(l);
+    for (const i of l) boite.expandByPoint(p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]));
+    g.boundingBox = boite;
+    g.boundingSphere = boite.getBoundingSphere(new THREE.Sphere());
+    const t = new THREE.Mesh(g, m.material);
+    t.castShadow = m.castShadow; t.receiveShadow = m.receiveShadow; t.renderOrder = m.renderOrder;
+    return t;
+  });
+}
+
 function creerEauShader(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -772,8 +802,9 @@ export class DecorProcedural {
     this.geometriesDispose.push(this.geoPin, this.geoArbre, this.geoCypres, this.geoRoc, this.geoArbreVille);
     this.materiauxDispose.push(this.matVeg);
 
-    // Mer animée agrandie pour l'île de 11 km
-    const geoEau = new THREE.PlaneGeometry(26000, 26000, 64, 64).rotateX(-Math.PI / 2);
+    // Mer animée : dépasse le monde d'au moins la portée du brouillard
+    const coteEau = Math.max(26000, donnees.rayon * 2 + 9000);
+    const geoEau = new THREE.PlaneGeometry(coteEau, coteEau, 64, 64).rotateX(-Math.PI / 2);
     const matEau = creerEauShader();
     this.eau = new THREE.Mesh(geoEau, matEau);
     this.eau.position.y = 0;
@@ -788,6 +819,14 @@ export class DecorProcedural {
     this.construireStations();
     this.construireGarages();
     this.construireRelais();
+    for (const m of [...this.groupe.children]) {
+      if (!(m instanceof THREE.Mesh) || m instanceof THREE.InstancedMesh || m === this.eau) continue;
+      const geo: THREE.BufferGeometry = m.geometry;
+      if ((geo.getIndex() ?? geo.getAttribute("position")).count < 9000 || Array.isArray(m.material)) continue;
+      const tuiles = decouperEnTuiles(m);
+      if (tuiles.length < 2) { for (const t of tuiles) t.geometry.dispose(); continue; }
+      this.groupe.remove(m); this.geometriesDispose.push(geo); this.groupe.add(...tuiles);
+    }
 
     const dep = carte.depart();
     this.suivre(new THREE.Vector3(dep.x, 0, dep.z), 0, true);
@@ -1024,7 +1063,7 @@ export class DecorProcedural {
     const ajouterRuban = (r: TronconRoute) => {
       const demi = r.largeur / 2;
       const pas = 2;
-      const estVille = r.id.startsWith("ville-");
+      const estVille = estRueUrbaine(r.id);
       const estCircuit = r.id.startsWith("circuit-");
       const cleMat = r.surface === "bitume" && r.voies >= 4 ? "autoroute" : r.surface;
       const largAcc = estCircuit ? 2.2 : r.surface === "bitume" ? 1.5 : 0.9;
@@ -1157,11 +1196,13 @@ export class DecorProcedural {
 
         // ===== Grand Viaduc : tablier épais, parapets et piles =====
         if (r.niveau > 0) {
-          ouvrages.boite([r.largeur + 1.8, 1.4, len], [mx, midY - 0.84, mz], 0x9aa2aa, [0, -cap, 0]);
-          for (const c of [-1, 1]) {
-            const ox = mx - a.tz * (demi + 0.65) * c;
-            const oz = mz + a.tx * (demi + 0.65) * c;
-            ouvrages.boite([0.48, 1.15, len], [ox, midY + 0.56, oz], 0xd8dce2, [0, -cap, 0]);
+          // Boîtes inclinées selon la pente : tablier et parapets continus, sans marches
+          const lg = Math.hypot(len, b.y - a.y), incl = new THREE.Euler(Math.atan2(b.y - a.y, len), -cap, 0, "YXZ");
+          const pose = (x: number, y: number, z: number) => new THREE.Matrix4().makeRotationFromEuler(incl).setPosition(x, y, z);
+          ouvrages.ajouter(new THREE.BoxGeometry(r.largeur + 1.8, 1.4, lg), 0x9aa2aa, pose(mx, midY - 0.84, mz));
+          if (!r.parapet || (a.s >= r.parapet.s0 && b.s <= r.parapet.s1)) for (const c of [-1, 1]) {
+            const dec = (demi + 0.65) * c;
+            ouvrages.ajouter(new THREE.BoxGeometry(0.48, 1.15, lg), 0xd8dce2, pose(mx + Math.cos(cap) * dec, midY + 0.56, mz + Math.sin(cap) * dec));
           }
         } else if (r.niveau < 0 && i % 4 === 0 && libre) {
           // Galerie de montagne
