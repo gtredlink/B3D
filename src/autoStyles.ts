@@ -89,7 +89,7 @@ const MODELES: Record<string, Part> = {
   s16: { pneu: 0.205, optique: "felin", feu: "triangle", calandre: "fine", jante: "cinq", becquet: true, echappement: "simple" },
   swift: { optique: "felin", feu: "lame", calandre: "nid", jante: "cinqDouble", pneu: 0.195, montantNoir: true, becquet: true, echappement: "double" },
   mx: { optique: "escamotable", feu: "ovale", calandre: "ovale", jante: "multi", pneu: 0.195, echappement: "simple" },
-  brise: { optique: "lame", feu: "lame", calandre: "ovale", jante: "cinqDouble", pneu: 0.215, echappement: "double" },
+  brise: { optique: "lame", feu: "lame", calandre: "ovale", jante: "multi", pneu: 0.215, echappement: "double" },
   riviera: { optique: "lame", feu: "lame", calandre: "large", jante: "multi", pneu: 0.255, echappement: "quad" },
   criquet: { optique: "escamotable", feu: "rond", calandre: "ovale", jante: "multi", pneu: 0.19, echappement: "lateral" },
   citadine: { optique: "rect", feu: "vertical", calandre: "fine", jante: "cinq", pneu: 0.195, echappement: "simple", becquet: false },

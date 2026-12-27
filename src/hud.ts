@@ -980,12 +980,12 @@ export function dessinerGrandeCarte(
     canvas.height = H;
   }
   const c = canvas.getContext("2d")!;
-  const rayon = carte.estPiste ? 850 : carte.rayon * 0.94;
+  const rayon = carte.estPiste ? 880 : carte.rayon * 0.94;
   const scale = Math.min(W, H) / (2 * rayon);
   const cx = W / 2;
   const cy = H / 2;
-  const offX = carte.estPiste ? 360 : 0;
-  const offZ = carte.estPiste ? -180 : 0;
+  const offX = carte.estPiste ? 715 : 0;
+  const offZ = carte.estPiste ? -160 : 0;
   const toX = (wx: number) => cx + (wx - offX) * scale;
   const toY = (wz: number) => cy + (wz - offZ) * scale;
 

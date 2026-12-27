@@ -164,7 +164,8 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   stingray: { baie: 0.22, pb: 0.90, lunette: 1.0, nez: 0.48 },
   tempete: { nez: 0.45, baie: 0.10, pb: 1.02, nAv: 3.8 },
   absolue: { nez: 0.50, paf: 0.50 },
-  brise: { nez: 0.47 },
+  // Lignes tendues : nez plongeant et rond, ailes avant plus hautes que le capot, hanches marquées, malle courte.
+  brise: { paf: 0.46, nez: 0.455, reculNez: 0.17, capot: 0.665, bombeCapot: 0.026, elargAv: 0.040, elargAr: 0.052, ceintAv: 0.635, ceintAr: 0.70, queue: 0.67, tumble: 0.42, epaule: 0.055, releveAr: 0.11, reculQueue: 0.08 },
   riviera: { paf: 0.43, baie: 0.47, pb: 0.70, finToit: -0.52, lunette: 0.62, nez: 0.51, nAv: 3 },
 };
 

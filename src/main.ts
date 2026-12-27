@@ -280,7 +280,7 @@ function reglerCirculation(c: string) {
   circulation = c;
   usagers.forEach((m) => retirerModele(m.racine));
   if (traficActif instanceof Trafic) {
-    traficActif.regler(CIRCULATIONS[c][1], projeter(v.x, v.z)?.s ?? 0);
+    traficActif.regler(Math.round(CIRCULATIONS[c][1] * LONGUEUR / 3100), projeter(v.x, v.z)?.s ?? 0);
   } else {
     traficActif.regler(CIRCULATIONS[c][1], v.x, v.z);
   }
@@ -463,7 +463,7 @@ function activerPiste() {
   const facture = reparerVehicule(v);
   enTour = false;
   traceMonde = [[v.x, v.z]];
-  dire(avecFacture("Piste d'essai (3,1 km)", facture), facture ? 4 : 1.8);
+  dire(avecFacture(cartePiste.nom, facture), facture ? 4 : 1.8);
   menu();
 }
 

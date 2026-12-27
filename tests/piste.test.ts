@@ -16,7 +16,7 @@ test("un pilote automatique boucle la piste sans tomber", () => {
   for (const vmax of [16, 24]) {
     const m = new Moto(ROADSTER), p0 = PISTE[0]; m.placer(p0.x, p0.z, Math.atan2(p0.tx, -p0.tz), lireSol); m.tempAv = m.tempAr = 60;
     let fait = 0, s = 0, t = 0, pire = 0, cmd = { ...COMMANDES_NEUTRES };
-    for (; t < 400 && fait < PISTE.length * 2 && !m.chute; t += 0.001) {
+    for (; t < 700 && fait < PISTE.length * 2 && !m.chute; t += 0.001) {
       if (Math.round(t * 1000) % 20 === 0) {
         const p = projeter(m.x, m.z); assert.ok(p, "sortie de piste"); const L = PISTE.length;
         let d = p.s - s; if (d < -1000) d += L * 2; s = p.s; fait += Math.max(0, d); pire = Math.max(pire, Math.abs(p.d));

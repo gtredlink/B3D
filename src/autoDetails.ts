@@ -433,16 +433,16 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.060, x1 - 0.012, (u) => yBas(0.86 + 0.14 * u) + 0.008, (u) => yHaut(0.86 + 0.14 * u) - 0.010, 0.018, M.CLIGNO, 0, 0, 2, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.075;
     } else if (ID === "brise") {
-      // MX-5 ND : optiques très effilées en amande remontant vers l'aile + signature LED fine.
-      const x0 = W * 0.40, x1 = W * 0.86, cy = Math.min(maxYAv - 0.075, yN - 0.105);
-      const yBas = (u: number) => cy - 0.020 + u * 0.030;
-      const yHaut = (u: number) => cy + 0.016 + u * 0.046;
-      patch(-1, x0, x1, yBas, yHaut, 0.010, M.LAQUE, NOIR, 0, 10, 3);
-      patch(-1, x0 + 0.030, x1 - 0.060, (u) => yBas(u) + 0.008, (u) => yHaut(u) - 0.010, 0.014, M.PHARE, BLANC, 0, 8, 2);
-      barre(-1, x0 + 0.016, yBas(0.06) + 0.009, x1 - 0.028, yHaut(0.92) - 0.012, 0.009, 0.019, M.PHARE, DRL, 0, 6);
-      disque(-1, x0 + (x1 - x0) * 0.52, cy + 0.022, 0.034, 0.024, 0.018, M.PHARE, DRL, 0, 12);
-      patch(-1, x1 - 0.058, x1 - 0.012, (u) => yBas(0.88 + 0.12 * u) + 0.008, (u) => yHaut(0.88 + 0.12 * u) - 0.010, 0.018, M.CLIGNO, 0, 0, 2, 1);
-      xPhIn = x0 - 0.04; yPhBas = cy - 0.03; yPhHaut = cy + 0.072;
+      // MX-5 ND : regard bridé, petite optique en amande qui s'ouvre vers l'aile, paupière noire et trait de jour en dessous.
+      const x0 = W * 0.47, x1 = W * 0.87, cy = Math.min(maxYAv - 0.07, yN - 0.075);
+      const yBas = (u: number) => cy - 0.014 + 0.030 * u - 0.022 * Math.sin(Math.PI * Math.min(1, u * 1.05)), yHaut = (u: number) => cy + 0.004 + 0.052 * u + 0.012 * Math.sin(Math.PI * u);
+      patch(-1, x0, x1, yBas, yHaut, 0.010, M.LAQUE, NOIR, 0, 12, 3);
+      patch(-1, x0 + 0.045, x1 - 0.030, (u) => yBas(0.12 + 0.8 * u) + 0.008, (u) => yHaut(0.12 + 0.8 * u) - 0.012, 0.014, M.PHARE, ARGENT, 0, 9, 2);
+      for (const [q, r] of [[0.50, 0.021], [0.76, 0.023]] as const) disque(-1, x0 + (x1 - x0) * q, (yBas(q) + yHaut(q)) / 2 - 0.001, r * 1.15, r, 0.019, M.PHARE, DRL, 0, 14);
+      patch(-1, x0 + 0.020, x1 - 0.020, (u) => yBas(0.05 + 0.9 * u) - 0.001, (u) => yBas(0.05 + 0.9 * u) + 0.007, 0.020, M.PHARE, DRL, 0, 10, 1);
+      // Feu de position et clignotant dans l'angle du bouclier, sous l'optique.
+      patch(-1, W * 0.80, W * 0.88, yB + 0.135, yB + 0.150, 0.014, M.CLIGNO, 0, 0, 3, 1);
+      xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.075;
     } else if (m.id === "supercar" || m.id === "tempete") {
       // Lamborghini Huracán / Aventador SVJ : boîtier effilé et anguleux, signature LED en Y blanche.
       const svj = m.id === "tempete";
@@ -1085,17 +1085,12 @@ export function faces(ca: Caisse) {
     for (const dy of [-0.034, 0, 0.034]) patch(-1, 0.02, W * 0.26, yc + dy - 0.006, yc + dy + 0.006, 0.017, M.PLASTIQUE, 0x2c2e35, P.PC_AV, 5, 1);
     xPhIn = Math.max(xPhIn, W * 0.44);
   } else if (ID === "brise") {
-    // MX-5 ND : grande grille en écu (large en haut, resserrée en bas), nid d'abeille sombre et lèvre fine.
-    const yTop = Math.min(maxYAv - 0.070, yN - 0.075), yBot = yB + 0.110;
-    const wTop = W * 0.46, wBot = W * 0.31;
-    trapeze(-1, wBot + 0.014, wTop + 0.014, yBot - 0.012, yTop + 0.012, 0.009, M.LAQUE, 0x24262c, P.PC_AV, 10, 4);
+    // MX-5 ND : large bouche basse et souriante, coins hauts pincés, prises verticales aux angles du bouclier.
+    const yTop = Math.min(maxYAv - 0.150, yN - 0.150), yBot = yB + 0.055, wTop = W * 0.50, wBot = W * 0.40, sourire = (u: number) => 0.020 * u * u;
+    patch(-1, 0, wTop + 0.012, (u) => yBot - 0.010 + sourire(u), (u) => yTop + 0.010 + sourire(u) * 0.6, 0.009, M.LAQUE, 0x1b1c20, P.PC_AV, 10, 4);
     trapeze(-1, wBot, wTop, yBot, yTop, 0.013, M.PLASTIQUE, NOIR, P.PC_AV, 10, 4);
-    for (const f of [0.22, 0.50, 0.78]) {
-      const yy = yBot + (yTop - yBot) * f, xw = wBot + (wTop - wBot) * f;
-      patch(-1, W * 0.05, xw - 0.03, yy - 0.007, yy + 0.007, 0.017, M.PLASTIQUE, 0x2a2c33, P.PC_AV, 5, 1);
-    }
-    // Ailes de la signature ND : lame sombre tendue sous chaque optique vers la grille.
-    patch(-1, W * 0.20, W * 0.44, yTop + 0.003, yTop + 0.026, 0.011, M.LAQUE, 0x15161a, P.PC_AV, 8, 2);
+    for (const f of [0.3, 0.7]) { const yy = yBot + (yTop - yBot) * f; patch(-1, 0, wBot + (wTop - wBot) * f - 0.03, yy - 0.005, yy + 0.005, 0.017, M.PLASTIQUE, 0x2a2c33, P.PC_AV, 6, 1); }
+    patch(-1, W * 0.74, W * 0.86, (u) => yB + 0.045 + 0.02 * u, (u) => yB + 0.112 - 0.012 * u, 0.012, M.PLASTIQUE, NOIR, P.PC_AV, 4, 2);
     xPhIn = Math.max(xPhIn, wTop + 0.02);
   } else if (ID === "riviera") {
     // Riviera : calandre « Panamericana » large à lames verticales chromées et deux grandes écopes latérales.
@@ -1472,7 +1467,7 @@ export function faces(ca: Caisse) {
   if (t.corps !== "barquette" && m.id !== "absolue") {
     const yPlAv = m.id === "stingray" ? yB + 0.235
       : ID === "mx" ? yB + 0.285
-      : ID === "brise" ? yB + 0.185
+      : ID === "brise" ? yB + 0.125
       : ID === "riviera" ? yB + 0.175
       : ID === "coupe" || ID === "onyx" ? yB + 0.262
       : ID === "kitsune" ? yB + 0.105
@@ -1691,14 +1686,16 @@ export function faces(ca: Caisse) {
     patch(1, 0, W * 0.80, yJ + 0.020, yJ + 0.150, 0.011, M.PLASTIQUE, NOIR, P.PC_AR, 8, 2);
     for (const xf of [0.20, 0.42, 0.64]) patch(1, W * xf - 0.010, W * xf + 0.010, yJ + 0.030, yJ + 0.062, 0.018, M.LAQUE, 0x20232a, P.PC_AR, 2, 1);
   } else if (ID === "brise") {
-    // MX-5 ND : feux arrière fins à coins arrondis, signature LED en anneau + recul clair et clignotant ambre.
-    const x0 = W * 0.42, x1 = W * 0.86, hh = 0.045;
-    patch(1, x0, x1, cyR - hh - 0.008, cyR + hh + 0.008, 0.009, M.LAQUE, NOIR, 0, 10, 2);
-    patch(1, x0 + 0.02, x1 - 0.02, cyR - hh, cyR + hh, 0.013, M.FEU, ROUGE, 0, 8, 1);
-    anneau(1, x0 + 0.085, cyR, 0.024, 0.024, 0.036, 0.036, 0.017, M.FEU, ROUGE_VIF, 0, 14);
-    patch(1, x0 + 0.145, x1 - 0.03, cyR + hh - 0.026, cyR + hh - 0.010, 0.017, M.FEU, ROUGE_VIF, 0, 6, 1);
-    patch(1, x1 - 0.115, x1 - 0.028, cyR - hh + 0.010, cyR - hh + 0.028, 0.018, M.CLIGNO, 0, 0, 3, 1);
-    patch(1, x0 + 0.025, x0 + 0.075, cyR - 0.014, cyR + 0.014, 0.017, M.FEU, RECUL, 0, 2, 1);
+    // MX-5 ND : feu rond en anneau logé dans une amande sombre qui file vers l'aile.
+    const xc = W * 0.62, x1 = W * 0.90, R = 0.050;
+    patch(1, xc - 0.02, x1, (u) => cyR - 0.046 * (1 - u) + 0.012 * u, (u) => cyR + 0.046 * (1 - u) + 0.040 * u, 0.009, M.LAQUE, NOIR, 0, 9, 2);
+    disque(1, xc, cyR, R + 0.012, R + 0.012, 0.010, M.LAQUE, NOIR, 0, 22);
+    disque(1, xc, cyR, R, R, 0.014, M.FEU, ROUGE, 0, 22);
+    anneau(1, xc, cyR, R * 0.60, R * 0.60, R * 0.92, R * 0.92, 0.018, M.FEU, ROUGE_VIF, 0, 22);
+    disque(1, xc, cyR, R * 0.36, R * 0.36, 0.018, M.FEU, RECUL, 0, 12);
+    patch(1, xc + R + 0.008, x1 - 0.018, (u) => cyR - 0.022 * (1 - u) + 0.016 * u, (u) => cyR + 0.028 * (1 - u) + 0.034 * u, 0.014, M.FEU, ROUGE, 0, 7, 1);
+    patch(1, xc + R + 0.012, x1 - 0.03, (u) => cyR + 0.004 + 0.016 * u, (u) => cyR + 0.016 + 0.014 * u, 0.018, M.CLIGNO, 0, 0, 6, 1);
+    patch(1, 0, W * 0.62, yJ + 0.02, yJ + 0.105, 0.011, M.PLASTIQUE, NOIR, P.PC_AR, 8, 2);
   } else if (ID === "riviera") {
     // Riviera : feux arrière horizontaux fins et effilés, signature LED en croissant + clignotant ambre.
     const x0 = W * 0.36, x1 = W * 0.89, cyT = cyR + 0.01, hh = 0.042;
@@ -2031,7 +2028,7 @@ function equiperDecouvert(ca: Caisse) {
   for (const s of [-1, 1]) {
     const y0 = Math.min(pont(zA, xA - wA), pont(zA, xA + wA)) - 0.02, y1 = Math.min(m.h - 0.10, y0 + 0.25);
     const pts = [[-wA, y0], [-wA, y0 + (y1 - y0) * 0.6], [-wA * 0.62, y1 - 0.012], [0, y1], [wA * 0.62, y1 - 0.012], [wA, y0 + (y1 - y0) * 0.6], [wA, y0]].map(([x, y]) => new V3(s * xA + x, y, zA));
-    tube(pts, 0.016, M.ALU, 0xc8ccd2, 22);
+    tube(pts, m.id === "brise" ? 0.021 : 0.016, m.id === "brise" ? M.LAQUE : M.ALU, m.id === "brise" ? 0x131417 : 0xc8ccd2, 22);
   }
   // Capote pliée : couvre-capote souple moulé sur le pont, entre les arceaux et la malle.
   const large = carene.demi(zA) * 0.80, zC0 = zA + 0.035, zC1 = Math.min(zA + 0.30, c.zPied + 0.02), ni = 8, nj = 12;

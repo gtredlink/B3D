@@ -101,7 +101,7 @@ export function fourcheHaut(F: Forge, G: Gabarit) {
       const c = genre === "sm" ? C.corps : PLASTIQUE;
       F.de(c).voile([[le(-0.15, [0, 0.035, -0.035]), le(-0.07, [0, 0.04, -0.075]), le(0.02, [0, 0.03, -0.03])], [le(-0.15, [0, -0.005, -0.06]), le(-0.07, [0, -0.005, -0.095]), le(0.03, [0, -0.005, -0.035])], [le(-0.15, [0, -0.045, -0.035]), le(-0.07, [0, -0.05, -0.07]), le(0.02, [0, -0.04, -0.02])]], { sub: 3 });
     }
-    if (genre !== "sport" && genre !== "gt" && G.variante !== "enduro" && G.variante !== "cafe") {
+    if (genre !== "sport" && genre !== "gt" && G.variante !== "enduro" && G.variante !== "cafe" && G.f.id !== "mono500") {
       // Rétroviseur sur tige.
       const b = le(-0.15, [0, 0.012, -0.012]), h = chr ? (G.f.id === "coyote" ? 0.075 : 0.115) : G.f.visuel.style === "mt" ? 0.06 : 0.095, t: P3 = [b[0] + 0.05, b[1] + h, b[2] - 0.005];
       const mr = chr ? (G.f.id === "coyote" ? NOIRMAT : CHROME) : NOIRMAT;
@@ -109,7 +109,7 @@ export function fourcheHaut(F: Forge, G: Gabarit) {
       if (chr) F.de(mr).bille(0.052, [t[0] + 0.03, t[1] + 0.02, t[2]], [1, 1, 0.32]).de(REFLECTEUR).bille(0.046, [t[0] + 0.03, t[1] + 0.02, t[2] + 0.012], [1, 1, 0.12]);
       else F.bille(0.06, [t[0] + 0.035, t[1] + 0.012, t[2]], [1, 0.56, 0.3], [0, 0, 0.12]).de(REFLECTEUR).bille(0.053, [t[0] + 0.035, t[1] + 0.012, t[2] + 0.014], [1, 0.52, 0.1], [0, 0, 0.12]);
     }
-    if (G.variante === "cafe") {
+    if (G.variante === "cafe" || G.f.id === "mono500") {
       // Rétroviseur embout de guidon, style café racer.
       const mb = le(0.008), mh: P3 = [mb[0] + 0.01, mb[1] + 0.055, mb[2] - 0.012];
       F.de(CHROME).barre(mb, mh, 0.0045, 0.0045, 6).bille(0.032, [mh[0] + 0.022, mh[1] + 0.012, mh[2]], [1, 0.85, 0.22], [0, 0.15, 0], 10).de(REFLECTEUR).bille(0.026, [mh[0] + 0.022, mh[1] + 0.012, mh[2] + 0.008], [1, 0.8, 0.1], [0, 0.15, 0], 8);
@@ -154,8 +154,8 @@ export function fourcheBas(F: Forge, G: Gabarit) {
   if (genre === "sm") return;
   // Garde-boue ajusté au pneu, dans des axes verticaux ; garde-boue haut déporté au-dessus de la roue pour scrambler/rallye.
   const haut = genre === "scrambler" || (genre === "trail" && G.variante === "rallye");
-  const coulGB = genre === "custom" ? C.corps : genre === "scrambler" || (genre === "trail" && G.variante === "rallye") ? C.corps : chr ? CHROME : genre === "trail" ? PLASTIQUE : C.corps, w = l / 2 + 0.016;
-  const [f0, f1] = genre === "retro" ? [-1.75, 1.05] : genre === "custom" ? (G.variante === "muscle" ? [-1.1, 0.55] : G.variante === "bobber" ? [-1.25, 0.75] : [-1.45, 0.9]) : genre === "scrambler" ? [-1.2, 0.75] : genre === "trail" && G.variante === "rallye" ? [-1.15, 1.0] : [-1.3, 0.98], jupe = genre === "sport" || genre === "gt" || genre === "naked";
+  const coulGB = G.f.id === "mono500" ? NOIRMAT : genre === "custom" ? C.corps : genre === "scrambler" || (genre === "trail" && G.variante === "rallye") ? C.corps : chr ? CHROME : genre === "trail" ? PLASTIQUE : C.corps, w = l / 2 + 0.016;
+  const cafe = G.f.id === "mono500", [f0, f1] = cafe ? [-0.95, 0.6] : genre === "retro" ? [-1.75, 1.05] : genre === "custom" ? (G.variante === "muscle" ? [-1.1, 0.55] : G.variante === "bobber" ? [-1.25, 0.75] : [-1.45, 0.9]) : genre === "scrambler" ? [-1.2, 0.75] : genre === "trail" && G.variante === "rallye" ? [-1.15, 1.0] : [-1.3, 0.98], jupe = genre === "sport" || genre === "gt" || genre === "naked";
   const lignes: P3[][] = [];
   for (let i = 0; i <= 8; i++) {
     const t = i / 8, a = f0 + (f1 - f0) * t, fin = chr && !haut ? 1 : haut ? 0.7 + 0.3 * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.1)) ** 0.7 : 0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.12)) ** 0.7, wi = w * fin;
@@ -166,7 +166,7 @@ export function fourcheBas(F: Forge, G: Gabarit) {
   const mF = haut ? new THREE.Matrix4().makeTranslation(0, sh, 0).multiply(new THREE.Matrix4().makeRotationX(-G.eps)) : new THREE.Matrix4().makeRotationX(-G.eps);
   F.dans(mF, () => {
     F.de(coulGB).voile(lignes, { sub: 3, subV: 2 });
-    if (chr && !haut) F.de(CHROME).sym(() => { for (const a of [f0 + 0.12, f1 - 0.15]) F.barre([w + 0.006, 0.01, 0], [w + 0.004, Math.cos(a) * (r - 0.02), -Math.sin(a) * (r - 0.02)], 0.004, 0.004, 5); });
+    if (chr && !haut) F.de(cafe ? NOIRMAT : CHROME).sym(() => { for (const a of cafe ? [-0.2] : [f0 + 0.12, f1 - 0.15]) F.barre([w + 0.006, 0.01, 0], [w + 0.004, Math.cos(a) * (r - 0.02), -Math.sin(a) * (r - 0.02)], 0.004, 0.004, 5); });
   });
   if (haut) {
     const yy = sh + (r + 0.02) * Math.cos(G.eps);
@@ -394,7 +394,7 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
     // Mono quatre soupapes : deux collecteurs chromés jumeaux descendent du même cylindre vers un seul mégaphone à droite.
     const p = ports[0];
     for (const [k, e] of [[-1, 0], [1, 0.05]] as const) F.de(CHROME).tube([[p[0] + k * 0.036, p[1], p[2]], [p[0] + k * 0.05 + 0.01, p[1] - 0.07, p[2] - 0.085], [0.1 + k * 0.035, 0.31, zC - 0.215], [0.165 + k * 0.022, 0.235 + e * 0.3, zC - 0.04], [0.19, 0.238 + e * 0.4, 0.2], [0.197, 0.262, 0.33]], 0.0185, { n: 10, sub: 4, bouts: false });
-    sil([0.197, 0.26, 0.31], [0.205, 0.335, G.zAr + 0.05], 0.03, 0.052, CHROME, { bout: CHROME });
+    sil([0.197, 0.26, 0.31], [0.205, 0.335, G.zAr + 0.05], 0.03, 0.052, NOIRMAT, { bout: ALU });
     return;
   }
   if (genre === "retro") {

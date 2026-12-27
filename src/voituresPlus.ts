@@ -99,7 +99,7 @@ const MODELES: readonly Modele[] = [
     ch: 480, masse: 1090, L: 4.24, l: 1.80, h: 1.34, emp: 2.32, regime: 1.02, finale: 1.02, visuel: { carrosserie: "rallye", couleur: BLANC, bandes: 0xc92a2a, aileron: true, jantes: BLANC }, plus: { turbo: { boost: 1.2, tempsReponse: 0.75, seuilRpm: 3400 }, appuiAero: 0.6 } },
   // --- Roadsters et cabriolets
   { ref: "COUPE", id: "brise", nom: "Brise RS Roadster", categorie: "Cabriolet", architecture: "4 cyl 2.0 atmo • Propulsion", description: "Deux places, une tonne, cheveux au vent. Équilibre parfait.",
-    ch: 184, masse: 1030, L: 3.92, l: 1.73, h: 1.23, emp: 2.31, roue: 0.305, visuel: { carrosserie: "cabriolet", couleur: 0xb3202c, jantes: ANTHRACITE }, plus: { emport: PETIT, passagers: 1 } },
+    ch: 184, masse: 1030, L: 3.92, l: 1.73, h: 1.23, emp: 2.31, roue: 0.305, visuel: { carrosserie: "cabriolet", couleur: 0x9a121c, jantes: ANTHRACITE }, plus: { emport: PETIT, passagers: 1 } },
   { ref: "BERLINE_L6", id: "riviera", nom: "Riviera 4.0 Cabriolet", categorie: "Cabriolet", architecture: "V8 4.0 Turbo • Propulsion", description: "Grand cabriolet pour longer la corniche au couchant.",
     ch: 503, masse: 1790, L: 4.70, l: 1.92, h: 1.36, emp: 2.70, grip: 1.05, finale: 0.88, visuel: { carrosserie: "cabriolet", couleur: 0x23406e, jantes: ALU }, plus: { emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 } } },
   { ref: "COUPE", id: "criquet", nom: "Criquet R500", categorie: "Cabriolet", architecture: "4 cyl 2.0 • Propulsion", description: "Un moteur, quatre roues, rien d'autre : 263 ch pour 560 kg.",

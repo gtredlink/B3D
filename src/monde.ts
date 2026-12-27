@@ -300,7 +300,7 @@ export class Monde {
   }
 
   private terrain() {
-    const pas = 7, x0 = -420, x1 = 1140, z0 = -960, z1 = 660, nx = Math.round((x1 - x0) / pas), nz = Math.round((z1 - z0) / pas);
+    const pas = 7, x0 = -420, x1 = 1870, z0 = -960, z1 = 660, nx = Math.round((x1 - x0) / pas), nz = Math.round((z1 - z0) / pas);
     const pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [], c = new THREE.Color();
     const tons = [0x7fa651, 0x8bb058, 0x74994c, 0x97b562].map((h) => new THREE.Color(h));
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
@@ -410,8 +410,8 @@ export class Monde {
     ([[0, 0.35, 0, 0.6, 0x6a9a4a], [0.5, 0.25, 0.2, 0.42, 0x5b8a42]] as number[][]).forEach(([x, y, z, r, c]) => buisson.ajouter(new THREE.IcosahedronGeometry(r, 1), c, place([x, y, z], [0, r, 0], [1, 0.75, 1])));
     const rocher = new Atelier().ajouter(new THREE.DodecahedronGeometry(0.7), 0x9a9a98, place([0, 0.25, 0], [0.4, 0.2, 0], [1.2, 0.7, 1]));
     const listes: THREE.Matrix4[][] = [[], [], [], []];
-    for (let n = 0; n < 5200; n++) {
-      const x = -400 + alea() * 1500, z = -930 + alea() * 1550, p = projeter(x, z), d = p ? Math.abs(p.d) : 99;
+    for (let n = 0; n < 7600; n++) {
+      const x = -400 + alea() * 2230, z = -930 + alea() * 1550, p = projeter(x, z), d = p ? Math.abs(p.d) : 99;
       if (d < 15 || (x > -75 && x < 35 && z > -140 && z < 70)) continue;
       const foret = Math.sin(x * 0.012 + 2) + Math.cos(z * 0.014 - x * 0.004), q = alea();
       const type = foret > 0.35 ? (q < 0.82 ? 0 : 1) : q < 0.10 ? 1 : q < 0.2 ? 0 : q < 0.33 ? 2 : q < 0.37 ? 3 : -1;
@@ -424,7 +424,7 @@ export class Monde {
     const touffe = new Atelier();
     for (let i = 0; i < 4; i++) touffe.ajouter(new THREE.ConeGeometry(0.05, 0.34, 3), i % 2 ? 0x9bbb5e : 0x7da04c, place([Math.cos(i * 1.7) * 0.1, 0.13, Math.sin(i * 1.7) * 0.1], [Math.sin(i) * 0.4, i, Math.cos(i) * 0.4]));
     const t: THREE.Matrix4[] = [];
-    for (let i = 0; i < 6500; i++) {
+    for (let i = 0; i < 11000; i++) {
       const p = PISTE[Math.floor(alea() * PISTE.length)], d = (alea() < 0.5 ? -1 : 1) * (7.4 + alea() ** 1.6 * 16), x = p.x - p.tz * d, z = p.z + p.tx * d, e = 0.7 + alea() * 1.1;
       t.push(place([x, hauteurSol(x, z), z], [0, alea() * 6, 0], [e, e, e]));
     }

@@ -11,8 +11,11 @@ import type { Station } from "./stations.ts";
 const POINTS: [number, number, number][] = [
   [0, 0, 2], [0, -160, 2], [0, -320, 4], [30, -450, 7], [130, -520, 11], [250, -500, 15], [330, -420, 18],
   [430, -400, 21], [510, -460, 24], [600, -540, 27], [700, -520, 28], [730, -420, 25], [680, -330, 20],
-  [560, -290, 15], [505, -245, 13], [500, -195, 12], [545, -155, 11], [640, -110, 10], [720, -20, 11], [690, 90, 13],
-  [570, 120, 12], [450, 60, 8], [340, 60, 5], [270, 150, 3], [170, 230, 1], [60, 210, 1], [0, 120, 1.5],
+  [560, -290, 15], [505, -245, 13], [500, -195, 12], [545, -155, 11], [640, -110, 10], [730, -30, 11],
+  // Boucle est : grandes courbes en montée, crête, descente, puis 700 m de ligne droite.
+  [840, 20, 12], [960, -20, 14], [1030, -130, 17], [1020, -270, 21], [1000, -400, 25], [1060, -520, 29], [1190, -570, 32], [1320, -510, 31], [1370, -390, 27],
+  [1320, -280, 23], [1240, -190, 19], [1250, -80, 15], [1350, -10, 12], [1450, 60, 10], [1470, 180, 8], [1380, 270, 7], [1230, 290, 6], [1000, 290, 6], [760, 290, 6],
+  [560, 270, 5], [440, 190, 4], [350, 145, 3.5], [270, 160, 3], [170, 230, 1], [60, 210, 1], [0, 120, 1.5],
 ];
 export const LARGEUR = 9;
 export const PAS_PISTE = 2;
@@ -96,7 +99,7 @@ export function projeter(x: number, z: number): Projection | null {
 
 export const collines = (x: number, z: number) =>
   12 + 9 * Math.sin(x * 0.0065 + 1.3) * Math.cos(z * 0.0057) + 4 * Math.sin(x * 0.017 + z * 0.013)
-  + 60 * lisse(180, 900, Math.hypot(x - 360, z + 170) - 380);
+  + 60 * lisse(180, 900, Math.hypot(x - borne(x, 360, 1080), z + 170) - 380);
 
 export const STATION_PISTE: Station = {
   id: "piste-paddock",
@@ -190,8 +193,8 @@ export function creerCartePiste(autour: (x: number, z: number) => Obstacle[]): C
   };
   return {
     id: "piste",
-    nom: "Piste d'essai (3,1 km)",
-    rayon: 1200,
+    nom: `Piste d'essai (${(LONGUEUR / 1000).toFixed(1).replace(".", ",")} km)`,
+    rayon: 1700,
     altitudeBase: 0,
     longueurTotale: LONGUEUR,
     estPiste: true,

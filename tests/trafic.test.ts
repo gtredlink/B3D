@@ -8,7 +8,7 @@ import { Voiture } from "../src/physique/voiture.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { ROADSTER } from "../src/motos.ts";
 import { COUPE } from "../src/voitures.ts";
-import { capPiste, lireSol, LONGUEUR, PISTE } from "../src/piste.ts";
+import { capPiste, lireSol, PISTE } from "../src/piste.ts";
 import { Trafic, TraficReseau } from "../src/trafic.ts";
 
 const poser = (m: Moto | Voiture, i: number, d: number, vitesse = 0) => { const p = PISTE[i]; m.placer(p.x - p.tz * d, p.z + p.tx * d, capPiste(i), lireSol, vitesse); };
@@ -20,13 +20,13 @@ test("vingt minutes de circulation dense : personne ne se touche, tout le monde 
     t.pas(0.02, j); t.usagers.forEach((o, k) => { fait[k] += o.vit * 0.02; });
     if (i % 10 === 0) for (let a = 0; a < 24; a++) for (let b = a + 1; b < 24; b++) assert.equal(contactBoites(t.usagers[a], t.usagers[b]), null, `contact à ${i / 50} s`);
   }
-  assert.ok(Math.min(...fait) > 5 * LONGUEUR, `${Math.min(...fait).toFixed(0)} m`);
+  assert.ok(Math.min(...fait) > 15000, `${Math.min(...fait).toFixed(0)} m`);
 });
 
 test("un joueur arrêté sur la voie : ils freinent, puis le contournent sans le toucher", () => {
   const t = new Trafic(), j = new Voiture(COUPE); poser(j, 100, 2.25); t.regler(8, 200);
   let passes = 0; const avant = t.usagers.map((o) => o.s);
-  for (let i = 0; i < 420 * 100; i++) {
+  for (let i = 0; i < 780 * 100; i++) {
     t.pas(0.01, j); assert.equal(chocs(j, t, () => []), 0, `choc à ${i / 100} s`);
     t.usagers.forEach((o, k) => { if (o.sens > 0 && avant[k] < 200 && o.s >= 200 && o.s < 260) passes++; avant[k] = o.s; });
   }
