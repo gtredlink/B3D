@@ -82,4 +82,4 @@ jobs:
         run: |
           cd apps
           sha256sum B3D-* > SHA256SUMS.txt
-          gh release create "$TAG" B3D-* SHA256SUMS.txt --repo "$REPO" --title "B3D $TAG" --generate-notes
+          gh release create "$TAG" B3D-* SHA256SUMS.txt --repo "$REPO" --title "B3D $TAG" --generate-notes --notes "Steam Deck : [mode opératoire](https://github.com/$REPO/blob/main/STEAM_DECK.md)."

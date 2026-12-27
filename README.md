@@ -33,7 +33,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 |---|---|---|---|---|
 | Mésange 125 | 125 | Mono 125 cm³ | 15 ch | 128 kg |
 | Faucon 450 SM | Supermotard | Mono 450 cm³ | 55 ch | 118 kg |
-| Alouette 500 TT | Néo-rétro | Mono 500 cm³ | 28 ch | 189 kg |
+| Alouette 500 TT | Néo-rétro | Mono 500 cm³ | 38 ch | 189 kg |
 | Vireo 750 R | Roadster | Twin 750 cm³ | 110 ch | 192 kg |
 | Scrambler 900 | Scrambler | Twin 900 · 270° | 65 ch | 223 kg |
 | Bison 1200 V | Custom | V-Twin 1 200 cm³ | 56 ch | 282 kg |
@@ -195,7 +195,7 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 À télécharger dans les [versions publiées](https://github.com/gtredlink/B3D/releases/latest) ; elle marche hors ligne.
 
 - **Linux et Steam Deck** : `B3D-linux-x64.AppImage` (Propriétés → autoriser l'exécution), ou `B3D-linux-x64.tar.gz` à décompresser, puis lancer `b3d`.
-- **Steam Deck, mode Jeu** : en mode Bureau, dans Steam, *Ajouter un jeu* → *Ajouter un jeu non Steam* → *Parcourir* → le fichier `b3d` ou l'AppImage, puis disposition de manette « Gamepad ».
+- **Steam Deck** : [mode opératoire pas à pas](STEAM_DECK.md), de l'installation à la mise à jour.
 - **Windows** : `B3D-windows-x64.exe`, sans installation. Il n'est pas signé : Windows affiche un avertissement au premier lancement.
 
 `F11` bascule le plein écran, `Ctrl+Q` quitte, `--fenetre` démarre en fenêtre. Les sauvegardes sont séparées de celles du site. Construction : `npm run build`, puis `npm ci && npm run linux` dans `bureau/` ; un tag `v*` publie une version.

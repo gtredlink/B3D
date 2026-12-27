@@ -143,13 +143,13 @@ const RETRO: FicheMoto = {
 /** 3. Mono 500 cm³ longue course : tout le couple dès 2 500 tr/min, volant lourd, régime bas. Même caractère que la 350, un cran au-dessus. */
 export const MONO500: FicheMoto = {
   ...RETRO,
-  description: "Gros mono longue course en tenue de café racer : 43 N·m dès le bas du compte-tours, volant lourd et un « poum » bien détaché à chaque coup de piston.",
+  description: "Gros mono longue course en tenue de café racer : 54 N·m dès le bas du compte-tours, volant lourd et un « poum » bien détaché à chaque coup de piston.",
   masse: 189, scx: 0.38,
   inertieRoulis: 23.3, inertieTangage: 41.1, inertieLacet: 45.6,
   raideurAvant: 18300, raideurArriere: 22800, amortAvant: 1500, amortArriere: 1890,
-  couple: [[0, 25], [1000, 36], [1800, 40.5], [2800, 42.8], [3750, 43.3], [4500, 41], [5250, 37.5], [5700, 32], [6200, 22], [6600, 10]],
-  ralenti: 1050, zoneRouge: 5900, rupteur: 6300, inertieMoteur: 0.042,
-  rapports: [2.7, 1.85, 1.38, 1.11, 0.92], finale: 2.4,
+  couple: [[0, 31], [1000, 44], [1800, 50.5], [2700, 53.5], [3500, 54], [4500, 52.4], [5400, 49.4], [5700, 44], [6100, 31], [6500, 14]],
+  ralenti: 1000, zoneRouge: 5700, rupteur: 6100, inertieMoteur: 0.042,
+  rapports: [2.65, 1.8, 1.34, 1.06, 0.87], finale: 2.2,
   freinAvant: 960, freinArriere: 420,
   pneuAvant: { ...RETRO.pneuAvant, chargeRef: 1330 }, pneuArriere: { ...RETRO.pneuArriere, chargeRef: 1390 },
 };
