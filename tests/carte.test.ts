@@ -1,3 +1,4 @@
+import { garagesPour } from "../src/enseignes.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MemoireMondes, type StockageSimple } from "../src/carte/memoire.ts";
@@ -363,7 +364,10 @@ test("décor solide : chaque plante affichée a son obstacle au même endroit, a
   const noms = new Set([...vus].map((o) => o.nom));
   for (const attendu of ["une borne", "un lampadaire", "le rail de sécurité", "un arbre", "un immeuble", "un pilier de la galerie"]) assert.ok(noms.has(attendu), `aucun obstacle « ${attendu} »`);
   assert.ok(d.batiments.some((b) => b.style === "refuge"), "le refuge du col existe");
-  assert.ok(d.garages.every((g) => g.nom.startsWith("Garage AD")), "garages AD");
+  const ad = d.garages.filter((g) => g.propre === "ad"), motos = d.garages.filter((g) => g.propre === "moto");
+  assert.ok(ad.length > d.garages.length / 2 && ad.every((g) => g.nom.startsWith("Garage AD")), "le réseau AD est majoritaire");
+  assert.ok(motos.length >= 6 && garagesPour(d.garages, "moto").every((g) => g.propre === "moto"), "les motos ont leurs concessions");
+  assert.ok(garagesPour(d.garages, "voiture").every((g) => g.propre !== "moto"), "pas de voiture en concession moto");
 });
 
 test("marquages et panneaux : modulations françaises, rien dans les carrefours, chaque panneau a son obstacle hors chaussée", () => {
@@ -622,8 +626,14 @@ test("carte agrandie : l'île d'origine est inchangée (routes, équipements, d�
   assert.ok(b.rayon > 9000 && b.longueurTotale > 145_000, `${b.rayon} m, ${(b.longueurTotale / 1000).toFixed(1)} km`);
   assert.deepEqual(b.noeuds.slice(0, a.noeuds.length), a.noeuds);
   const ca = construireCarteMonde(a, () => false), cb = construireCarteMonde(b, () => false); // pose aussi les trottoirs
-  assert.deepEqual(b.routes.slice(0, a.routes.length), a.routes);
-  for (const k of ["stations", "garages", "relais", "departs"] as const) assert.deepEqual(b[k].slice(0, a[k].length), a[k], k);
+  // Les garages ajoutés à la grande carte élargissent quelques routes d'origine : tracé et largeur se comparent, pas les aires.
+  const nu = (l: typeof a.routes) => l.map(({ surLargeurD, surLargeurG, surLargeurStabilisee, trottoirD, trottoirG, ...r }) => r);
+  assert.deepEqual(nu(b.routes.slice(0, a.routes.length)), nu(a.routes));
+  assert.deepEqual(b.lieux.slice(0, a.lieux.length), a.lieux, "lieux");
+  for (const k of ["stations", "relais", "departs"] as const) assert.deepEqual(b[k].slice(0, a[k].length), a[k], k);
+  // La petite île convertit deux de ses garages en concessions moto : seuls les emplacements se comparent.
+  const place = (g: { id: string; x: number; z: number; cap: number }) => [g.id, g.x, g.z, g.cap];
+  assert.deepEqual(b.garages.slice(0, a.garages.length).map(place), a.garages.map(place), "garages");
   const cles = new Set(b.batiments.map((x) => JSON.stringify(x)));
   assert.ok(a.batiments.every((x) => cles.has(JSON.stringify(x))), "un bâtiment d'origine a bougé");
 
@@ -632,6 +642,7 @@ test("carte agrandie : l'île d'origine est inchangée (routes, équipements, d�
   let pire = 0, ou = "";
   for (let x = -5500; x <= 5500; x += 50) for (let z = -5500; z <= 5500; z += 50) {
     if (Math.hypot(x, z) > 5500) continue;
+    if (b.garages.slice(a.garages.length).some((g) => Math.hypot(g.x - x, g.z - z) < 60)) continue; // aire du garage et son raccord
     if (neuves.some((p) => Math.abs(p.x - x) < 270 && Math.abs(p.z - z) < 270)) continue;
     const d = Math.abs(ca.hauteurSol(x, z) - cb.hauteurSol(x, z));
     if (d > pire) { pire = d; ou = `${x},${z}`; }

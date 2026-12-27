@@ -5,8 +5,15 @@ import { Forge, GOMME, VERRE_FUME, matiere, type Matiere, type Section } from ".
 export type TypeCasque = "sport" | "route" | "trail" | "jet" | "retro";
 const NOIR = matiere(0x141519, 0.55, 0, 0.2), JOINT = matiere(0x08090b, 0.75), PEAU = matiere(0xc9a183, 0.7), TISSU = matiere(0x202127, 0.9);
 
+/** Écran irisé du pilote joueur : miroir bleu qui vire au violet vers le haut et au turquoise sur les côtés. */
+const BLEUS = [0x4a2fc4, 0x2a50e0, 0x1a7cf0, 0x12a8e0, 0x18c6c0].map((c) => new THREE.Color(c)), MELANGE = new THREE.Color();
+const teinteIrisee = (cote: number, haut: number): Matiere => {
+  const t = Math.max(0, Math.min(3.999, cote * 2.7 + 1.9 - haut * 2)), k = Math.floor(t);
+  return matiere(MELANGE.copy(BLEUS[k]).lerp(BLEUS[k + 1], t - k).getHex(), 0.1, 0.92, 1);
+};
+
 /** Modèle le casque autour de l'origine (centre de la tête, regard vers -z) dans la forge. `base`, `bande`, `flanc` : décor. */
-export function casque(F: Forge, type: TypeCasque, base: number, bande: number, flanc: number) {
+export function casque(F: Forge, type: TypeCasque, base: number, bande: number, flanc: number, irise = false) {
   const B: Matiere = matiere(base, 0.2, 0, 1), T = matiere(bande, 0.24, 0, 1), A = matiere(flanc, 0.24, 0, 1), jet = type === "jet", trail = type === "trail";
   // Coque montée par tranches horizontales (hauteur, arrière, avant, demi-largeur) : plus longue que large, menton avancé, bas resserré.
   const av = trail ? 0.028 : 0, N = 28, E0 = trail ? -0.05 : -0.036, E1 = trail ? 0.078 : 0.066;
@@ -30,7 +37,9 @@ export function casque(F: Forge, type: TypeCasque, base: number, bande: number, 
       F.de(T).ruban(S, [[0.1, cote(0.16), 0.012], [0.2, cote(0.06), 0.05], [0.3, cote(-0.04), 0.062], [0.43, cote(-0.14), 0.05], [0.56, cote(-0.21), 0.028], [0.64, cote(-0.245), 0.006]]);
       F.de(A).ruban(S, [[0.06, cote(0.1), 0.006], [0.12, cote(0.02), 0.02], [0.2, cote(-0.08), 0.024], [0.32, cote(-0.17), 0.018], [0.44, cote(-0.225), 0.006]], 0.0022);
     }
-    if (!jet) F.de(VERRE_FUME).coque(S.map((s) => [s[0] * 1.012, s[1] - 0.003, s[2] + 0.0035, s[3] + 0.003, ...s.slice(4)] as Section), { n: N, sub: 4, bouts: false, facette: (u, v) => u > u0 && u < u1 && devant(v) ? null : false });
+    if (!jet) F.de(VERRE_FUME).coque(S.map((s) => [s[0] * 1.012, s[1] - 0.003, s[2] + 0.0035, s[3] + 0.003, ...s.slice(4)] as Section), { n: N, sub: 4, bouts: false, facette: (u, v) => u > u0 && u < u1 && devant(v) ? null : false,
+      // Debout, x reste latéral et z est la hauteur : la teinte glisse de facette en facette, sans marche.
+      peindre: irise ? (x, _y, z) => teinteIrisee(Math.abs(x) / 0.123, (z - E0) / (E1 - E0)) : undefined });
   });
   const zm = -(0.163 + av);
   if (jet) {
@@ -59,7 +68,7 @@ export function casque(F: Forge, type: TypeCasque, base: number, bande: number, 
 }
 
 /** Géométrie autonome d'un casque (pantin éjecté), à dessiner avec `matiereMoto()`. */
-export function geometrieCasque(type: TypeCasque, base: number, bande: number, flanc: number) {
-  const F = new Forge(); casque(F, type, base, bande, flanc);
+export function geometrieCasque(type: TypeCasque, base: number, bande: number, flanc: number, irise = false) {
+  const F = new Forge(); casque(F, type, base, bande, flanc, irise);
   return F.geometrie();
 }

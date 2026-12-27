@@ -1,5 +1,5 @@
 /** Clavier, manette et mobile (accéléromètre + tactile), vers les commandes du véhicule. */
-import { ChoixManette, doserGachette, doserStick, GestesMenu, tirerStick, type Geste, type Manette } from "./manette.ts";
+import { ChoixManette, doserFrein, doserGachette, doserStick, GestesMenu, tirerStick, type Geste, type Manette } from "./manette.ts";
 import { ControleMobile } from "./mobile.ts";
 import { borne } from "./physique/maths.ts";
 import type { Commandes } from "./physique/vehicule.ts";
@@ -114,9 +114,10 @@ export class Entrees {
     const mGaz = this.mobile.actif ? this.mobile.gaz : 0;
     const mFrein = this.mobile.actif ? this.mobile.frein : 0;
     const mFreinAr = this.mobile.actif ? this.mobile.freinAr : 0;
-    const gG = doserGachette(b(7)), gF = doserGachette(b(6));
+    const gG = doserGachette(b(7)), gF = doserFrein(b(6));
     c.gaz = analog(Math.max(gG, mGaz), this.tenu("gaz"), c.gaz, 2.6, 7);
-    c.freinAvant = analog(Math.max(gF, mFrein * 0.94), frein * 0.92, c.freinAvant, 2.8, 8);
+    // La pression monte en un quart de seconde : le poids a le temps de passer sur l'avant, la roue ne se bloque pas d'un coup.
+    c.freinAvant = gF > 0.01 || mFrein > 0.03 ? vers(c.freinAvant, Math.max(gF, mFrein * 0.94), 4, 9) : vers(c.freinAvant, frein * 0.92, 2.8, 8);
     c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, frein * 0.35, gF * 0.25, mFrein * 0.35), 3, 9);
     c.freinMain = vers(c.freinMain, Math.max(fAr, b(0), mFreinAr), 6, 9);
     c.embrayage = Math.max(b(1), this.tenu("embrayage")) > 0.5 ? 1 : vers(c.embrayage, 0, 1, 6);

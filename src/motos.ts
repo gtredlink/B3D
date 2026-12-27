@@ -11,6 +11,8 @@ export interface VisuelMoto {
   accent: number;
   jantes: number;
   piloteCouleur?: number;
+  /** Teinte du casque d’un motard de la circulation ; absent pour le joueur, toujours en intégral blanc à écran bleu irisé. */
+  casque?: number;
 }
 
 export interface FicheMoto {

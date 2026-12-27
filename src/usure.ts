@@ -22,6 +22,12 @@ export interface Carnet {
   use: Record<Organe, number>;
 }
 export const carnetNeuf = (): Carnet => ({ km: 0, use: { revision: 0, pneus: 0, freins: 0, suspension: 0, transmission: 0 } });
+/** Carnet d'un véhicule d'occasion : du kilométrage et des organes entamés, tous encore bons et réparables. */
+export function carnetOccasion(genre: "voiture" | "moto", h: () => number = Math.random): Carnet {
+  const c = carnetNeuf(); c.km = Math.round(genre === "moto" ? 9_000 + h() * 31_000 : 35_000 + h() * 95_000);
+  for (const k of LISTE_ORGANES) c.use[k] = 0.25 + h() * 0.5;
+  return c;
+}
 /** Remet d'aplomb un carnet lu dans une sauvegarde, complet ou non. */
 export function lireCarnet(b: unknown): Carnet {
   const c = carnetNeuf(), o = (b && typeof b === "object" ? b : {}) as Partial<Carnet>, bon = (x: unknown, max: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(max, Math.max(0, x)) : 0);
@@ -53,7 +59,3 @@ export const coutEntretien = (k: Organe, prix: number) => Math.round((ORGANES[k]
 export const kmRestants = (c: Carnet, k: Organe, genre: "voiture" | "moto", fois: number) => (fois ? ((1 - c.use[k]) * ORGANES[k][genre]) / fois : Infinity);
 /** Décote à la revente : 1 à neuf, jusqu'à 0,55 pour un véhicule très roulé et mal suivi. `fois` rapproche le compteur de l'usure choisie. */
 export const decote = (c: Carnet, fois: number) => Math.max(0.55, 1 - Math.min(0.3, (c.km * Math.max(1, fois)) / 600_000) - 0.03 * LISTE_ORGANES.filter((k) => c.use[k] > 1).length);
-/** Argent gagné par kilomètre parcouru, avant la difficulté. */
-export const GAIN_KM = 20;
-/** Multiplicateur du gain au kilomètre : 1 au pas, 2 à 130 km/h, 4 au plus (vers 270 km/h). */
-export const bonusVitesse = (ms: number) => Math.min(4, 1 + ((Math.max(0, ms) * 3.6) / 130) ** 1.5);

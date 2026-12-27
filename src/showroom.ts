@@ -1,11 +1,11 @@
-/** Sous-menu de choix du véhicule : genre, catégories, recherche, tri et fiches comparables. */
+/** Sous-menu de choix du véhicule : genre, pays, catégories, recherche, tri et fiches comparables. */
 import { MARQUES, marqueDe } from "./marques.ts";
+import { compterPays, correspond, DRAPEAUX, filtrer, paysDe, simple, type Genre } from "./pays.ts";
 import { prixVehicule } from "./valeur.ts";
 import type { CapaciteEmport } from "./livraisons.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
-type Genre = "moto" | "voiture";
 type Tri = "categorie" | "marque" | "prix" | "puissance" | "masse" | "ratio" | "emport";
 
 export interface OptionsShowroom {
@@ -23,11 +23,10 @@ export interface OptionsShowroom {
 
 const $ = (id: string) => document.getElementById(id)!;
 const puissance = (f: FicheMoto | FicheVoiture) => f.couple.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
-const simple = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
 let options: OptionsShowroom | null = null;
-let genre: Genre = "voiture", categorie = "", marque = "", branche = false, vue: "tous" | "miens" | "portee" = "tous", aConfirmer = "";
+let genre: Genre = "voiture", categorie = "", marque = "", pays = "", branche = false, vue: "tous" | "miens" | "portee" = "tous", aConfirmer = "";
 
 export const showroomOuvert = () => options !== null;
 
@@ -45,7 +44,7 @@ export function ouvrirShowroom(o: OptionsShowroom | null) {
     $("sr-tri").onchange = rendre;
     $("fermer-showroom").onclick = () => ouvrirShowroom(null);
   }
-  genre = o.genre; categorie = ""; marque = ""; aConfirmer = ""; vue = o.achat?.premier() ? "portee" : "tous";
+  genre = o.genre; categorie = ""; marque = ""; pays = ""; aConfirmer = ""; vue = o.achat?.premier() ? "portee" : "tous";
   ($("sr-recherche") as HTMLInputElement).value = "";
   rendre();
   document.querySelector<HTMLElement>("#sr-liste [aria-pressed=true]")?.scrollIntoView({ block: "center" });
@@ -56,6 +55,19 @@ function bouton(texte: string, actif: boolean, f: () => void) {
   b.type = "button"; b.textContent = texte; b.setAttribute("aria-pressed", String(actif));
   b.onclick = () => { f(); rendre(); };
   return b;
+}
+
+function drapeau(pays: string) {
+  const s = document.createElement("span"); s.className = "sr-drapeau"; s.setAttribute("aria-hidden", "true");
+  s.innerHTML = `<svg viewBox="0 0 18 12" width="18" height="12">${DRAPEAUX[pays] ?? ""}</svg>`;
+  return s;
+}
+
+/** Remet tous les filtres à zéro, recherche comprise. */
+function effacer() {
+  categorie = ""; marque = ""; pays = ""; vue = "tous";
+  ($("sr-recherche") as HTMLInputElement).value = "";
+  rendre();
 }
 
 function jauge(nom: string, valeur: string, part: number) {
@@ -72,8 +84,11 @@ function rendre() {
   const tous: readonly (FicheMoto | FicheVoiture)[] = genre === "moto" ? o.motos : o.voitures;
   const cherche = simple(($("sr-recherche") as HTMLInputElement).value.trim()), tri = ($("sr-tri") as HTMLSelectElement).value as Tri;
   // Rien dans cette famille mais un résultat dans l'autre : on y passe, plutôt que d'afficher une liste vide.
-  const trouve = (f: FicheMoto | FicheVoiture) => simple(`${f.nom} ${f.categorie} ${f.architecture} ${f.description}`).includes(cherche);
+  const trouve = (f: FicheMoto | FicheVoiture) => correspond(f, cherche);
   if (cherche && !tous.some(trouve) && (genre === "moto" ? o.voitures : o.motos).some(trouve)) { genre = genre === "moto" ? "voiture" : "moto"; categorie = ""; marque = ""; rendre(); return; }
+  // Le pays choisi reste en changeant de genre, s'il y est représenté.
+  const parPays = compterPays(genre, genre === "moto" ? o.motos : o.voitures);
+  if (!parPays.some(([p]) => p === pays)) pays = "";
   $("sr-genres").replaceChildren(
     bouton(`Voitures (${o.voitures.length})`, genre === "voiture", () => { genre = "voiture"; categorie = ""; marque = ""; }),
     bouton(`Motos (${o.motos.length})`, genre === "moto", () => { genre = "moto"; categorie = ""; marque = ""; }),
@@ -98,15 +113,24 @@ function rendre() {
     ...[...comptes].map(([c, n]) => bouton(`${c} (${n})`, c === categorie, () => { categorie = c; })),
   );
 
+  $("sr-pays").replaceChildren(
+    bouton("Tous pays", !pays, () => { pays = ""; }),
+    ...parPays.map(([p, n]) => {
+      const b = bouton(`${p} (${n})`, p === pays, () => { pays = p; marque = ""; });
+      b.prepend(drapeau(p));
+      return b;
+    }),
+  );
+
   // Marques : par ordre alphabétique, avec le nombre de modèles
-  const parMarque = MARQUES[genre].map((m) => [m.nom, tous.filter((f) => f.marque === m.nom).length] as const).filter(([, n]) => n > 0).sort((p, q) => p[0].localeCompare(q[0], "fr"));
+  const parMarque = MARQUES[genre].map((m) => [m.nom, tous.filter((f) => f.marque === m.nom && (!pays || paysDe(genre, f) === pays)).length] as const).filter(([, n]) => n > 0).sort((p, q) => p[0].localeCompare(q[0], "fr"));
   const choixMarque = $("sr-marque") as HTMLSelectElement;
   choixMarque.replaceChildren(new Option("Toutes les marques", ""), ...parMarque.map(([m, n]) => new Option(`${m} (${n})`, m)));
   choixMarque.value = marque; choixMarque.onchange = () => { marque = choixMarque.value; rendre(); };
 
   const ordre = [...comptes.keys()], emport = (f: FicheMoto | FicheVoiture) => o.emport(genre, f.id);
-  const liste = tous
-    .filter((f) => (!categorie || f.categorie === categorie) && (!marque || f.marque === marque) && (!cherche || trouve(f)) && (vue === "tous" || (vue === "miens" ? a_moi : portee)(genre, f)))
+  const liste = filtrer(genre, tous, { categorie, marque, pays, cherche })
+    .filter((f) => vue === "tous" || (vue === "miens" ? a_moi : portee)(genre, f))
     .sort((a, b) => tri === "marque" ? (a.marque ?? "").localeCompare(b.marque ?? "", "fr") || prixVehicule(a) - prixVehicule(b)
       : tri === "puissance" ? puissance(b) - puissance(a)
       : tri === "prix" || vue === "portee" && tri === "categorie" ? prixVehicule(a) - prixVehicule(b)
@@ -152,6 +176,8 @@ function rendre() {
   }));
   if (!liste.length) {
     const p = document.createElement("p"); p.className = "liv-vide"; p.textContent = vue === "portee" ? "Rien à ce prix ici : regardez l'autre famille, ou gagnez encore un peu." : "Aucun véhicule ne correspond.";
-    $("sr-liste").replaceChildren(p);
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "principal-petit sr-effacer"; b.textContent = "Effacer les filtres"; b.onclick = effacer;
+    $("sr-liste").replaceChildren(p, b);
   }
 }

@@ -73,6 +73,8 @@ export class Monde {
   /** Feux de route : plus loin, plus large, plus haut. */
   pleinPhare = false;
   private phare = new THREE.SpotLight(0xfff1d0, 0, 130, OUVERTURE_PHARE, 0.25, 0);
+  /** Phares de deux autres usagers au plus : ceux qui éclairent le joueur. */
+  private autres = [0, 1].map(() => { const l = new THREE.SpotLight(0xfff1d8, 0, 70, 0.42, 0.85, 0.5); l.userData.qui = null; return l; });
   private reverberes = Array.from({ length: 3 }, () => new THREE.PointLight(0xffc27a, 0, 34, 1));
   private prochainTri = 0;
   private pmrem: THREE.PMREMGenerator | null = null; private cibleEnv: THREE.WebGLRenderTarget | null = null; private cleEnv = "";
@@ -195,10 +197,15 @@ export class Monde {
 
   get nuit() { return this.etat.nuit; }
   /** Prépare ou retire les lumières de nuit : leur nombre change les shaders, donc seulement au changement de réglage. */
+  private nuitPermise = false; private eclaireurs = true;
   permettreNuit(oui: boolean) {
-    const l = [this.phare, this.phare.target, ...this.reverberes];
+    this.nuitPermise = oui;
+    const l = [this.phare, this.phare.target, ...this.reverberes], a = this.autres.flatMap((q) => [q, q.target]);
     if (oui) this.scene.add(...l); else this.scene.remove(...l);
+    if (oui && this.eclaireurs) this.scene.add(...a); else this.scene.remove(...a);
   }
+  /** Phares des autres sur le joueur : deux projecteurs de plus dans chaque matière, coupés en qualité fluide. */
+  permettreEclaireurs(oui: boolean) { if (oui !== this.eclaireurs) { this.eclaireurs = oui; this.permettreNuit(this.nuitPermise); } }
   reglerHeure(h: number) { this.etat = etatCiel(h); this.appliquerCiel(); }
 
   private appliquerCiel() {
@@ -241,6 +248,20 @@ export class Monde {
       r.intensity = p ? 17 * n * Math.min(1, (46 - p.d) / 14) : 0;
       if (p) r.position.set(p.l.x, p.l.y, p.l.z);
     });
+  }
+
+  /** Phares des usagers qui suivent ou croisent le joueur. Chacun garde sa lampe tant qu'il l'éclaire. */
+  eclairerParAutres(l: readonly { o: { x: number; z: number; cap: number; dL: number }; y: number; force: number }[]) {
+    const libres = l.filter((e) => !this.autres.some((a) => a.userData.qui === e.o));
+    for (const a of this.autres) {
+      let e = l.find((q) => q.o === a.userData.qui);
+      if (!e) { e = libres.shift(); a.userData.qui = e?.o ?? null; }
+      a.intensity = e ? 34 * e.force * this.etat.nuit : 0;
+      if (!e) continue;
+      const s = Math.sin(e.o.cap), c = Math.cos(e.o.cap), d = e.o.dL + 0.15;
+      a.position.set(e.o.x + s * d, e.y + 0.75, e.o.z - c * d);
+      a.target.position.set(e.o.x + s * (d + 28), e.y + 0.75, e.o.z - c * (d + 28));
+    }
   }
 
   suivre(p: THREE.Vector3, cam: THREE.Vector3, vitesse: THREE.Vector3, t: number) {

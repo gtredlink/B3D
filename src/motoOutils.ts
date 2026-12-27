@@ -37,8 +37,9 @@ function suivre(c: readonly P2[], pas: number): [number, number][] {
 }
 
 /** Triangles d'un contour, recoupés jusqu'à ce qu'aucune arête ne dépasse `pas` (la décision ne dépend que de l'arête : pas de fissure). */
-function mailler(c: [number, number][], pas: number): [number, number][][] {
-  let T = THREE.ShapeUtils.triangulateShape(c.map(([a, b]) => new THREE.Vector2(a, b)), []).map((t) => t.map((i) => c[i]));
+function mailler(c: [number, number][], pas: number, trous: [number, number][][] = []): [number, number][][] {
+  const v2 = (l: [number, number][]) => l.map(([a, b]) => new THREE.Vector2(a, b)), tous = [c, ...trous].flat();
+  let T = THREE.ShapeUtils.triangulateShape(v2(c), trous.map(v2)).map((t) => t.map((i) => tous[i]));
   for (let tour = 0; tour < 6; tour++) {
     const S: [number, number][][] = []; let coupe = false;
     for (const t of T) {
@@ -64,12 +65,14 @@ function peau(F: Forge, m: Matiere, contour: readonly P2[], S: Surface, o: Optio
     const ordre = K.x * N[0][0] + K.y * N[0][1] + K.z * N[0][2] < 0 ? [0, 2, 1] : [0, 1, 2];
     for (const i of ordre) { pos.push(...P[i]); nor.push(...N[i]); }
   };
-  for (const t of mailler(c, pas)) tri(t.map(([a, b]) => pt(a, b, d)), t.map(([a, b]) => no(a, b)));
-  if (ep > 0) {
+  for (const t of mailler(c, pas, o.trous?.map((t) => suivre(t, pas)))) tri(t.map(([a, b]) => pt(a, b, d)), t.map(([a, b]) => no(a, b)));
+  // Épaisseur négative : le panneau est le fond d'une cuvette, ses parois remontent vers la surface. Pas de paroi sur l'axe de la moto, où les deux moitiés se rejoignent.
+  if (ep) {
     let aire = 0; c.forEach((p, i) => { const q = c[(i + 1) % c.length]; aire += p[0] * q[1] - q[0] * p[1]; });
     const tour = Math.sign(aire);
     c.forEach((p, i) => {
-      const q = c[(i + 1) % c.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, n = vers(((q[1] - p[1]) / l) * tour, (-(q[0] - p[0]) / l) * tour, 0), a = pt(...p, d), b = pt(...q, d), e = pt(...q, d - ep), f = pt(...p, d - ep);
+      const q = c[(i + 1) % c.length]; if (S.axe === "z" && Math.abs(p[0]) + Math.abs(q[0]) < 1e-6) return;
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, n = vers(((q[1] - p[1]) / l) * tour, (-(q[0] - p[0]) / l) * tour, 0), a = pt(...p, d), b = pt(...q, d), e = pt(...q, d - ep), f = pt(...p, d - ep);
       tri([a, b, e], [n, n, n]); tri([a, e, f], [n, n, n]);
     });
   }

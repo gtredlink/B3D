@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { REGLAGES } from "../src/voituresReglages.ts";
 import { test } from "node:test";
 import { MOTOS, ROADSTER } from "../src/motos.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
@@ -85,10 +86,10 @@ test("catalogue : puissance, vitesse théorique et freins restent plausibles pou
     let v = 10;
     while (ch * 735.5 * 0.92 > (0.6 * f.scx * v * v + masse * 9.81 * 0.015) * v) v += 0.2;
     const auto = "empattement" in f && "voie" in f;
-    // La démultiplication la plus longue doit permettre d'atteindre une bonne part de cette vitesse, sans être démesurée.
+    // Un rapport de croisière, ajouté pour l'autoroute, tire bien plus long que nécessaire. La démultiplication la plus longue doit permettre d'atteindre une bonne part de cette vitesse, sans être démesurée.
     const rayon = auto ? f.rayonRoue : f.rayonArriere, prim = auto ? 1 : f.primaire;
     const vRapport = ((f.rupteur * Math.PI) / 30) * rayon / (prim * f.finale * f.rapports[f.rapports.length - 1]);
-    assert.ok(f.electrique || (vRapport > v * 0.74 && vRapport < v * 1.75), `${f.nom} : ${(vRapport * 3.6).toFixed(0)} km/h au rupteur pour ${(v * 3.6).toFixed(0)} km/h possibles`);
+    assert.ok(f.electrique || (vRapport > v * 0.74 && vRapport < v * (REGLAGES[f.id]?.croisiere ? 2.3 : 1.75)), `${f.nom} : ${(vRapport * 3.6).toFixed(0)} km/h au rupteur pour ${(v * 3.6).toFixed(0)} km/h possibles`);
     const muMoyen = (f.pneuAvant.mu + f.pneuArriere.mu) / 2, r = auto ? f.rayonRoue : f.rayonAvant;
     const decel = ((auto ? 2 : 1) * (f.freinAvant + f.freinArriere)) / r / masse;
     assert.ok(decel > muMoyen * 9.81 * 0.8, `${f.nom} : freins trop faibles (${decel.toFixed(1)} m/s²)`);

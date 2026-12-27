@@ -1,12 +1,15 @@
 /** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
+import { garagesPour } from "./enseignes.ts";
 import type { Carte } from "./carte/types.ts";
 import type { EtatDegats } from "./degats.ts";
 import { garageProche, RAYON_GARAGE } from "./garage.ts";
 import { MODES_BOITE } from "./physique/boite.ts";
 import type { Decouverte, Itineraire, Repere } from "./itineraire.ts";
+import { dessinerPicto, GENRES } from "./lieux.ts";
 import { estTaxi, type CapaciteEmport, type MissionLivraison } from "./livraisons.ts";
 import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
+import type { Voiture } from "./physique/voiture.ts";
 import { stationProche } from "./stations.ts";
 import type { Usager } from "./trafic.ts";
 
@@ -132,8 +135,10 @@ function tracerItineraire(c: CanvasRenderingContext2D, it: Itineraire | null | u
   c.strokeStyle = "#38d6ff"; c.lineWidth = l; c.stroke();
 }
 
-/** « D3 » : mode de boîte puis rapport engagé ; en manuel, le rapport seul. */
-const texteRapport = (m: Vehicule) => m.rapport > 0 ? `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport ? "R" : "N";
+/** La voiture hybride, sinon rien. */
+const hybride = (m: Vehicule) => (m.fiche as Voiture["fiche"]).hybride ? m as unknown as Voiture : null;
+/** « D3 » : mode de boîte puis rapport engagé ; en manuel, le rapport seul. Hybride à variation continue : « D ». */
+const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? "D" : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport ? "R" : "N";
 const etapeMission = (m: MissionLivraison) => {
   const prise = m.statut === "a_recuperer";
   return estTaxi(m) ? (prise ? "CLIENT" : "DÉPOSER") : `${prise ? "PRISE" : "LIVRER"} [${m.taille}]`;
@@ -227,6 +232,9 @@ export class Hud {
     c.font = `600 ${13 * s}px ${POLICE}`;
     c.textAlign = "left";
     c.fillText("km/h", x + 156 * s, y + 84 * s);
+
+    this.dessinerTemoinVe(m, x + 156 * s, y + 52 * s, s);
+    this.dessinerBatterie(m, x + 14 * s, x + 44 * s, y + 140 * s, 108 * s, s);
 
     const rapTxt = texteRapport(m);
     c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
@@ -429,7 +437,7 @@ export class Hud {
     }
 
     // --- Invite d'ouverture de garage dans la baie
-    const gp = garageProche(m.x, m.z, ctx.carte.garages);
+    const gp = garageProche(m.x, m.z, garagesPour(ctx.carte.garages, m.genre));
     if (gp && gp.dist <= RAYON_GARAGE) {
       const msg = `${gp.garage.nom} — Appuyez sur G pour entrer`;
       c.save();
@@ -462,6 +470,37 @@ export class Hud {
     c.fillRect(W / 2 + Math.min(0, val) * w / 2, y, Math.abs(val) * w / 2, h);
     c.fillStyle = PAPIER;
     c.fillRect(W / 2 - 0.75 * dpr, y - 1.5 * dpr, 1.5 * dpr, h + 3 * dpr);
+    c.restore();
+  }
+
+  /** Témoin vert « EV » : roulage électrique seul d'une hybride. */
+  private dessinerTemoinVe(m: Vehicule, x: number, y: number, dpr: number) {
+    if (!hybride(m)?.modeVe) return;
+    const c = this.c;
+    c.save();
+    rectArrondi(c, x, y, 22 * dpr, 12 * dpr, 3.5 * dpr);
+    c.fillStyle = VERT; c.fill();
+    c.fillStyle = "#0d1a12"; c.font = `800 ${9 * dpr}px ${POLICE}`;
+    c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText("EV", x + 11 * dpr, y + 6.5 * dpr);
+    c.restore();
+  }
+
+  /** Petite batterie d'une hybride, sous la jauge d'essence : libellé en (x, y), barre à partir de bx. */
+  private dessinerBatterie(m: Vehicule, x: number, bx: number, y: number, w: number, dpr: number) {
+    const h = hybride(m);
+    if (!h) return;
+    const c = this.c, charge = borne(h.batterie, 0, 1);
+    c.save();
+    c.font = `700 ${8 * dpr}px ${POLICE}`;
+    c.fillStyle = GRIS; c.textAlign = "left"; c.textBaseline = "middle";
+    c.fillText("BAT", x, y);
+    c.fillStyle = "rgba(255,255,255,0.14)";
+    rectArrondi(c, bx, y - 2 * dpr, w, 4 * dpr, 2 * dpr); c.fill();
+    if (charge > 0.01) {
+      c.fillStyle = CYAN;
+      rectArrondi(c, bx, y - 2 * dpr, w * charge, 4 * dpr, 2 * dpr); c.fill();
+    }
     c.restore();
   }
 
@@ -574,6 +613,9 @@ export class Hud {
       rectArrondi(c, fx, cy + 34 * dpr, 66 * dpr * ratio, 6 * dpr, 3 * dpr); c.fill();
     }
 
+    this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 19 * dpr, dpr);
+    this.dessinerBatterie(m, fx, fx + 19 * dpr, cy + 46 * dpr, 47 * dpr, dpr);
+
     // Mini barre de grip AV / AR en bas du bloc
     const gAv = borne(m.effortAv.usage, 0, 1), gAr = borne(m.effortAr.usage, 0, 1);
     c.fillStyle = gAv > 0.92 ? ROUGE : gAv > 0.78 ? OR : VERT;
@@ -590,7 +632,7 @@ export class Hud {
       this.dessinerDegats(ctx.degats, m.genre === "voiture", cx - 50 * dpr, cy - 4 * dpr, dpr * 0.54);
     }
 
-    const gp = garageProche(m.x, m.z, ctx.carte.garages);
+    const gp = garageProche(m.x, m.z, garagesPour(ctx.carte.garages, m.genre));
     if (gp && gp.dist <= RAYON_GARAGE) {
       this.dessinerInviteGarage(gp.garage.nom, W / 2, cy - 38 * dpr, dpr);
     }
@@ -649,6 +691,8 @@ export class Hud {
     c.fillStyle = m.panneSeche ? ROUGE : PAPIER;
     c.textAlign = "right";
     c.fillText(m.consoFacteur === 0 ? "∞" : m.panneSeche ? "VIDE" : `${Math.round(ratio * 100)}%`, cx + cw - 10 * dpr, cy + 72 * dpr);
+    this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 26 * dpr, dpr);
+    this.dessinerBatterie(m, cx + 10 * dpr, cx + 34 * dpr, cy + 81 * dpr, cw - 82 * dpr, dpr);
     c.restore();
 
     // Crédits sous le compteur
@@ -692,7 +736,7 @@ export class Hud {
       this.dessinerDegats(ctx.degats, m.genre === "voiture", 10 * dpr, topY + taille + 24 * dpr, dpr * 0.56);
     }
 
-    const gp = garageProche(m.x, m.z, ctx.carte.garages);
+    const gp = garageProche(m.x, m.z, garagesPour(ctx.carte.garages, m.genre));
     if (gp && gp.dist <= RAYON_GARAGE) {
       this.dessinerInviteGarage(gp.garage.nom, W / 2, H - 165 * dpr, dpr);
     }
@@ -963,7 +1007,7 @@ export class Hud {
       c.fillText(sDist, mx + 2 * dpr, pyInfo);
       pyInfo += 17 * dpr;
     }
-    const gp = garageProche(m.x, m.z, ctx.carte.garages);
+    const gp = garageProche(m.x, m.z, garagesPour(ctx.carte.garages, m.genre));
     if (gp && gp.dist < 450) {
       const gDist = `Garage ${Math.round(gp.dist)} m`;
       c.strokeText(gDist, mx + 2 * dpr, pyInfo);
@@ -1258,6 +1302,19 @@ export function dessinerGrandeCarte(
     c.fillStyle = CYAN;
     c.font = `700 ${8 * u}px ${POLICE}`;
     c.fillText("R", px, py + 2.8 * u);
+  }
+
+  // Lieux du taxi : carré à pictogramme, nommé quand on agrandit la carte
+  for (const l of carte.lieux) {
+    const px = toX(l.x), py = toY(l.z), k = (zoom > 3 ? 8 : 6) * u;
+    if (px < -99 || py < -99 || px > W + 99 || py > H + 99) continue;
+    c.fillStyle = `#${GENRES[l.genre].teinte.toString(16).padStart(6, "0")}`;
+    rectArrondi(c, px - k, py - k, 2 * k, 2 * k, 2.5 * u); c.fill();
+    c.strokeStyle = "#fff"; c.lineWidth = 1.2 * u; c.stroke();
+    c.fillStyle = "#fff"; dessinerPicto(c, l.genre, px, py, k * 1.55);
+    if (zoom < 6) continue;
+    c.font = `600 ${11 * dpr}px ${POLICE}`; c.lineWidth = 3 * dpr; c.strokeStyle = "rgba(18,22,32,0.85)";
+    c.strokeText(l.nom, px, py + k + 12 * dpr); c.fillText(l.nom, px, py + k + 12 * dpr);
   }
 
   // Lignes pointillées & balises des livraisons actives

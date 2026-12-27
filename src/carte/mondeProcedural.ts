@@ -3,10 +3,12 @@
  * Port-Azur, Autodrome d'Azur, autoroute A1, Grand Viaduc, col alpin,
  * canyon ocre, spéciale gravier, piste terre, stations, garages et points relais.
  */
+import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
 import { brasA, estRevetu, trianglesCarrefour } from "./carrefours.ts";
 import { RECUL_LIGNE } from "./feux.ts";
 import { centreObstacle, type Obstacle } from "../chocs.ts";
 import { obstaclesGarage, type Garage } from "../garage.ts";
+import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../lieux.ts";
 import type { PointRelais } from "../livraisons.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import type { Sol } from "../physique/vehicule.ts";
@@ -1057,7 +1059,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     r.surLargeurStabilisee = new Uint8Array(n);
     occupe.set(r.id, occ);
   }
-  const reserverAire = (routeId: string, frac: number, cote: 1 | -1, profondeur: number, plat: number, biseau: number, stabilise = false) => {
+  const reserverAire = (routeId: string, frac: number, cote: 1 | -1, profondeur: number, plat: number, biseau: number, stabilise = false, essai = false) => {
     const r = routePar.get(routeId) ?? routes[0];
     const pts = r.points, n = pts.length, total = pts[n - 1].s, pasR = total / (n - 1);
     const occ = occupe.get(r.id) ?? new Uint8Array(n);
@@ -1077,6 +1079,12 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
       const score = pente * 60 + courb * 900 + Math.abs(i - i0) * 0.01;
       if (score < bestScore) { bestScore = score; best = i; }
     }
+    if (essai) return { r, p: pts[best], ok: bestScore < Infinity };
+    elargir(r, best, cote, demiLong, profondeur, plat, biseau, stabilise);
+    return { r, p: pts[best], ok: true };
+  };
+  const elargir = (r: TronconRoute, best: number, cote: 1 | -1, demiLong: number, profondeur: number, plat: number, biseau: number, stabilise: boolean) => {
+    const pts = r.points, n = pts.length, occ = occupe.get(r.id)!;
     const tab = (cote > 0 ? r.surLargeurD : r.surLargeurG) as Float32Array | undefined ?? new Float32Array(n);
     if (cote > 0) r.surLargeurD = tab; else r.surLargeurG = tab;
     const stab = (r.surLargeurStabilisee as Uint8Array | undefined) ?? new Uint8Array(n);
@@ -1088,7 +1096,6 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
       if (e > 0) { occ[k] = 1; stab[k] = stabilise ? 1 : 0; }
     }
     for (let k = Math.max(0, best - demiLong - 4); k <= Math.min(n - 1, best + demiLong + 4); k++) occ[k] = 1;
-    return { r, p: pts[best] };
   };
 
   // Grille spatiale locale O(1) pour placer les bâtiments proprement sans jamais empiéter sur une route ou une aire
@@ -1138,23 +1145,23 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   };
 
   const stations: Station[] = [
-    placerStation("st-ville", "Station Port-Azur", "ville-m1", 0.55, 1.84, 1),
-    placerStation("st-auto", "Station Paddock Autodrome", "acces-autodrome", 0.72, 1.94, 1),
-    placerStation("st-droite", "Aire A1 Ligne Droite", "a1-droite", 0.50, 1.98, 1),
-    placerStation("st-port", "Relais du Port", "bretelle-port", 0.58, 1.87, 1),
-    placerStation("st-phare", "Aire du Phare", "a1-phare", 0.52, 1.93, 1),
-    placerStation("st-canyon", "Station Roc-Rouge", "a1-canyon", 0.50, 1.96, 1),
-    placerStation("st-belv", "Aire du Belvédère", "a1-nord-ouest", 0.45, 2.01, -1),
-    placerStation("st-col", "Relais du Col", "col-alpin", 0.88, 2.06, 1),
-    placerStation("st-glaciers", "Aire des Glaciers", "a1-glaciers", 0.48, 2.02, -1),
-    placerStation("st-foret", "Relais de Val-Pin", "valpin-autodrome", 0.35, 1.91, -1),
+    placerStation("st-ville", "Station Port-Azur", "ville-m1", 0.55, 1.77, 1),
+    placerStation("st-auto", "Station Paddock Autodrome", "acces-autodrome", 0.72, 1.87, 1),
+    placerStation("st-droite", "Aire A1 Ligne Droite", "a1-droite", 0.50, 1.91, 1),
+    placerStation("st-port", "Relais du Port", "bretelle-port", 0.58, 1.80, 1),
+    placerStation("st-phare", "Aire du Phare", "a1-phare", 0.52, 1.86, 1),
+    placerStation("st-canyon", "Station Roc-Rouge", "a1-canyon", 0.50, 1.89, 1),
+    placerStation("st-belv", "Aire du Belvédère", "a1-nord-ouest", 0.45, 1.94, -1),
+    placerStation("st-col", "Relais du Col", "col-alpin", 0.88, 1.99, 1),
+    placerStation("st-glaciers", "Aire des Glaciers", "a1-glaciers", 0.48, 1.95, -1),
+    placerStation("st-foret", "Relais de Val-Pin", "valpin-autodrome", 0.35, 1.84, -1),
   ];
   if (etendue) stations.push(
-    placerStation("st-est", "Station de Saint-Clair", "est-acces", 0.5, 1.92, 1),
-    placerStation("st-vergers", "Relais des Vergers", "route-vergers", 0.5, 1.89, -1),
-    placerStation("st-corniche", "Aire de la Corniche", "corniche-est-terres", 0.5, 2.04, 1),
-    placerStation("st-nord", "Relais du Col du Nord", "col-nord-est", 0.3, 2.08, 1),
-    placerStation("st-ile", "Station de l'Île", "ile-nord", 0.5, 2.1, -1),
+    placerStation("st-est", "Station de Saint-Clair", "est-acces", 0.5, 1.85, 1),
+    placerStation("st-vergers", "Relais des Vergers", "route-vergers", 0.5, 1.82, -1),
+    placerStation("st-corniche", "Aire de la Corniche", "corniche-est-terres", 0.5, 1.97, 1),
+    placerStation("st-nord", "Relais du Col du Nord", "col-nord-est", 0.3, 2.01, 1),
+    placerStation("st-ile", "Station de l'Île", "ile-nord", 0.5, 2.03, -1),
   );
 
   // 5 garages AD : baie d'accueil sur la bretelle, atelier toujours du côté opposé à la chaussée
@@ -1219,6 +1226,42 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerRelais("rel-roche", "Carrière de Roche-Grise", "route-roche-grise", 0.3, 1.5, 1),
     placerRelais("rel-ile", "Comptoir des Mouettes", "ile-sud", 0.5, 1.6, -1),
   );
+  // Autres garages du monde agrandi : répartis au plus loin les uns des autres sur les routes libres, réseau AD majoritaire
+  if (etendue) {
+    const suite: IdEnseigne[] = ["moto", "ad", "boulon", "moto", "ad", "virage", "ad", "moto", "douze", "ad", "moto", "ad", "bielle", "ad", "moto", "ad", "moto", "ad", "ad", "ad", "ad", "ad"];
+    const candidats = routes.filter((r) => r.surface === "bitume" && r.niveau === 0 && r.voies < 4 && !r.sensUnique && !estRueUrbaine(r.id) && !r.id.startsWith("circuit-") && r.points[r.points.length - 1].s > 420)
+      .flatMap((r) => [0.3, 0.5, 0.7].flatMap((frac) => ([1, -1] as const).map((cote) => ({ r, frac, cote })))), noms = new Set<string>(), exclus = new Set<object>(), vus = new Set<object>();
+    for (const enseigne of suite) {
+      // La première concession moto se place près de Port-Azur ; ensuite chaque enseigne s'éloigne au plus des siennes.
+      const siens = garages.filter((g) => (g.propre === "moto") === (enseigne === "moto")), pres = enseigne === "moto" && !siens.length;
+      let mieux: (typeof candidats)[number] | null = null, loin = pres ? -Infinity : 900;
+      for (const q of candidats) {
+        const p = q.r.points[Math.floor(q.r.points.length * q.frac)], tout = Math.min(...garages.map((g) => Math.hypot(g.x - p.x, g.z - p.z)));
+        if (tout < 380) continue;
+        const d = pres ? -Math.hypot(p.x, p.z - 1700) : Math.min(...siens.map((g) => Math.hypot(g.x - p.x, g.z - p.z)), tout * 2);
+        if (d <= loin || exclus.has(q)) continue;
+        const a = reserverAire(q.r.id, q.frac, q.cote, 11.4, 20, 18, false, true); if (!a.ok) continue;
+        // L'atelier tient sur la terre ferme, sans talus ni autre route au fond de la parcelle.
+        const dec = q.r.largeur / 2 + 8, fond = [6, 12, 18].map((e) => hauteurBrute(a.p.x - a.p.tz * (dec + e) * q.cote, a.p.z + a.p.tx * (dec + e) * q.cote));
+        if (fond.some((y) => y < 1.5 || Math.abs(y - a.p.y) > 5)) { exclus.add(q); continue; }
+        const cx = a.p.x - a.p.tz * dec * q.cote, cz = a.p.z + a.p.tx * dec * q.cote;
+        if (!vus.has(q)) {
+          vus.add(q);
+          if (routes.some((r2) => r2 !== q.r && r2.points.some((b) => Math.abs(b.x - cx) < 45 && Math.hypot(b.x - cx, b.z - cz) < 45))) { exclus.add(q); continue; }
+        }
+        loin = d; mieux = q;
+      }
+      if (!mieux) continue;
+      const base = mieux.r.nom.replace(/^(Route|Rue|Avenue|Voie|Chemin|Boulevard|Bretelle) (de la |de l'|des |du |de |d')?/i, ""), titre = (base.charAt(0).toUpperCase() + base.slice(1)).replace(/ *\(.*\)/, "");
+      let lieu = titre; for (let k = 2; noms.has(lieu); k++) lieu = `${titre} ${["Nord", "Sud", "Est", "Ouest"][k % 4]}`;
+      noms.add(lieu);
+      garages.push({ ...placerGarage(`gar-r${garages.length}`, "", mieux.r.id, mieux.frac, enseigne === "moto" ? "Motos toutes marques" : "Toutes marques", mieux.cote), propre: enseigne, lieu });
+    }
+  }
+  // Sur les autres îles, deux des cinq garages sont des concessions moto.
+  if (!etendue) garages[2].propre = garages[4].propre = "moto";
+  for (const g of garages) { g.propre ??= "ad"; g.lieu ??= g.nom.replace(/^Garage AD /, ""); }
+  habillerGarages(garages, false);
   // Terre-plein central des 2×2 voies : 3 ou 4 coupures de demi-tour par grande ligne, en alignement droit,
   // loin des carrefours et hors des aires de service
   if (options.terrePlein) for (const r of routes) {
@@ -1481,6 +1524,78 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     break;
   }
 
+  // ===== Lieux du taxi : placés après tout le reste, sans aléa ni recul de façade, donc sans rien déplacer =====
+  const lieux: LieuTaxi[] = [];
+  /** `voies` : routes essayées dans l'ordre, avec la fraction visée et, au besoin, le côté imposé. */
+  const placerLieu = (genre: GenreLieu, idL: string, nomL: string, difficulte: number, stabilise: boolean, ...voies: [string, number, (1 | -1)?][]) => {
+    for (const [routeId, frac, impose] of voies) {
+      const r = routePar.get(routeId);
+      if (!r) continue;
+      // En ville, une simple encoche au ras du trottoir ; ailleurs, la même aire que les relais
+      const rue = estRueUrbaine(r.id), prof = rue ? 3.2 : 5.6, plat = rue ? 11 : 12, biseau = rue ? 6 : 9, axe = r.largeur / 2 + (rue ? 1.7 : 3.4), rive = r.largeur / 2 + prof;
+      const pts = r.points, n = pts.length, total = pts[n - 1].s, pasR = total / (n - 1), demiLong = Math.ceil((plat / 2 + biseau) / pasR), i0 = Math.round((n - 1) * frac), fen = Math.round(260 / pasR);
+      const occ = occupe.get(r.id) ?? new Uint8Array(n); occupe.set(r.id, occ);
+      const rA = (N[r.noeudDepart ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 45, rB = (N[r.noeudArrivee ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 45;
+      const essais: { i: number; cote: 1 | -1; score: number }[] = [];
+      for (let i = Math.max(demiLong + 1, i0 - fen); i <= Math.min(n - 2 - demiLong, i0 + fen); i += 2) {
+        if (pts[i - demiLong].s < rA || total - pts[i + demiLong].s < rB) continue;
+        let libre = true, courb = 0;
+        for (let k = i - demiLong; k <= i + demiLong; k++) { if (occ[k]) libre = false; courb = Math.max(courb, Math.abs(pts[k].courbure)); }
+        if (!libre || courb > 0.02) continue;
+        const score = (Math.abs(pts[i + demiLong].y - pts[i - demiLong].y) / (pts[i + demiLong].s - pts[i - demiLong].s)) * 60 + courb * 900 + Math.abs(i - i0) * pasR * 0.01;
+        for (const cote of [1, -1] as const) if (!impose || impose === cote) essais.push({ i, cote, score });
+      }
+      for (const { i, cote } of essais.sort((a, b) => a.score - b.score)) {
+        const p = pts[i], en = (lo: number, la: number) => ({ x: p.x + p.tx * lo - p.tz * la * cote, z: p.z + p.tz * lo + p.tx * la * cote }), c = en(0, axe), fond = rive + EMPRISE_LIEU.profondeur;
+        if ([...stations, ...garages].some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 60) || relais.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 45) || lieux.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 150)) continue;
+        // L'aire et son décor, points tous les mètres : ni bâtiment, ni eau, ni forte pente derrière
+        const semis: { x: number; z: number }[] = [];
+        for (let lo = -plat / 2 - biseau; lo <= plat / 2 + biseau; lo += 1) for (let la = r.largeur / 2 + 0.5; la <= (Math.abs(lo) <= EMPRISE_LIEU.demi + 0.5 ? fond : rive); la += 0.8) semis.push(en(lo, la));
+        const pres = batiments.filter((b) => Math.hypot(b.x - c.x, b.z - c.z) < 24 + Math.hypot(b.largeur, b.profondeur) / 2);
+        if (pres.some((b) => { const s = Math.sin(b.cap), k = Math.cos(b.cap); return semis.some((q) => { const dx = q.x - b.x, dz = q.z - b.z; return Math.abs(dx * k + dz * s) < b.largeur / 2 + 0.25 && Math.abs(dx * s - dz * k) < b.profondeur / 2 + 0.25; }); })) continue;
+        const bas = en(0, fond + 3), yBas = hauteurNaturelle(bas.x, bas.z);
+        if (yBas < 1.5 || (!rue && Math.abs(yBas - p.y) > 4)) continue;
+        if (routes.some((q) => q !== r && q.points.some((b) => Math.abs(b.x - c.x) < 34 && Math.abs(b.z - c.z) < 34 && Math.hypot(b.x - c.x, b.z - c.z) < q.largeur / 2 + 24))) continue;
+        elargir(r, i, cote, demiLong, prof, plat, biseau, stabilise);
+        // Les arbres d'alignement cèdent la place
+        for (let k = arbres.length - 1; k >= 0; k--) {
+          const dx = arbres[k].x - p.x, dz = arbres[k].z - p.z, lo = Math.abs(dx * p.tx + dz * p.tz), la = (dz * p.tx - dx * p.tz) * cote;
+          if (la > 0 && la < fond + 1.5 && lo < (la < rive + 0.6 ? plat / 2 + biseau : EMPRISE_LIEU.demi + 1)) arbres.splice(k, 1);
+        }
+        lieux.push({ id: `lieu-${idL}`, nom: nomL, zone: r.zone, x: c.x, z: c.z, cap: Math.atan2(p.tx, -p.tz) + (cote > 0 ? 0 : Math.PI), difficulte, genre, bord: rive - axe });
+        return;
+      }
+    }
+  };
+  placerLieu("gare", "gare", "Gare de Port-Azur", 1, false, ["ville-n2", 0.5], ["ville-n1", 0.5]);
+  placerLieu("hopital", "hopital", "Hôpital des Embruns", 1, false, ["ville-e1", 0.4], ["ville-e2", 0.5]);
+  placerLieu("medecin", "medecin", "Cabinet des Tilleuls", 1, false, ["ville-o1", 0.5], ["ville-o2", 0.5]);
+  placerLieu("marche", "marche", "Marché des Dalles", 1, false, ["ville-c2", 0.5], ["ville-c1", 0.5], ["ville-m2", 0.5]);
+  placerLieu("hotel", "hotel", "Hôtel de la Rade", 1, false, ["ville-s2", 0.5], ["ville-s1", 0.5]);
+  placerLieu("supermarche", "supermarche", "Supermarché du Grand Large", 1, false, ["bretelle-ouest", 0.25], ["bretelle-port", 0.8]);
+  placerLieu("quartier", "oliviers", "Résidence des Oliviers", 1.05, false, ["collines-ouest", 0.35], ["bretelle-ouest", 0.7]);
+  placerLieu("stade", "autodrome", "Tribunes de l'Autodrome", 1.05, false, ["acces-autodrome", 0.6], ["autodrome-sud", 0.3]);
+  placerLieu("plage", "dunes", "Plage des Dunes", 1.1, true, ["autodrome-dunes", 0.5], ["autodrome-plage", 0.4]);
+  placerLieu("phare", "phare", "Phare du Cap", 1.15, true, ["corniche-phare", 0.9], ["corniche-phare", 0.5]);
+  placerLieu("panorama", "gorges", "Belvédère des Gorges", 1.25, true, ["canyon-ouest", 0.35], ["canyon-nord", 0.5]);
+  placerLieu("refuge", "neves", "Refuge des Névés", 1.45, true, ["crete-nord", 0.35], ["col-est-haut", 0.5], ["descente-glaciers", 0.4]);
+  placerLieu("restaurant", "pins", "Auberge de Val-Pin", 1.15, false, ["route-valpin", 0.6], ["valpin-autodrome", 0.6]);
+  placerLieu("ecole", "ecole", "École des Pins", 1, false, ["ville-e2", 0.5], ["ville-n1", 0.5]);
+  placerLieu("bureaux", "bureaux", "Bureaux de l'Ouest", 1, false, ["ville-o2", 0.5], ["ville-s1", 0.4]);
+  placerLieu("musee", "musee", "Musée du Vieux Port", 1, false, ["ville-c1", 0.5], ["ville-m2", 0.5], ["ville-s1", 0.5]);
+  if (etendue) {
+    placerLieu("cinema", "cinema", "Cinéma des Cours", 1.2, false, ["ville2-o", 0.5], ["ville2-e", 0.5], ["ville2-s", 0.5]);
+    placerLieu("mairie", "mairie", "Mairie de Saint-Clair", 1.2, false, ["ville2-n", 0.5], ["ville2-e", 0.5], ["ville2-s", 0.5]);
+    placerLieu("pharmacie", "pharmacie", "Pharmacie de la Ceinture", 1.2, false, ["ville2-c1", 0.5], ["ville2-c2", 0.5]);
+    placerLieu("port", "port", "Embarcadère de Saint-Clair", 1.25, false, ["village-port", 0.5], ["route-plage", 0.95]);
+    placerLieu("quartier", "vergers", "Hameau des Vergers", 1.3, false, ["village-vergers", 0.5], ["vergers-ouest", 0.7]);
+    placerLieu("hotel", "lac", "Hôtel du Lac Bleu", 1.4, false, ["village-lac", 0.5], ["tour-du-lac", 0.8]);
+    placerLieu("panorama", "corniche", "Balcon de la Corniche", 1.4, true, ["corniche-est-terres", 0.2], ["corniche-lac", 0.6]);
+    placerLieu("plage", "littoral", "Plage du Levant", 1.3, true, ["littoral-est", 0.6], ["littoral-est", 0.3]);
+    placerLieu("refuge", "colnord", "Refuge du Col du Nord", 1.55, true, ["col-nord-est", 0.85], ["col-nord-ouest", 0.6]);
+    placerLieu("restaurant", "mouettes", "Table des Mouettes", 1.55, false, ["ile-sud", 0.25], ["ile-nord", 0.7]);
+  }
+
   // 9 points de départ rapide variés
   const pointDepart = (idD: string, nomD: string, routeId: string, frac: number, zone: string): PointDepart => {
     const r = routePar.get(routeId) ?? routes[0];
@@ -1517,7 +1632,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
 
   return {
     id, nom, graine, rayon: etendue ? RAYON_ETENDU : RAYON_MONDE, altitudeBase: 0,
-    routes, batiments, arbres, stations, garages, relais, departs, noeuds, longueurTotale,
+    routes, batiments, arbres, stations, garages, relais, lieux, departs, noeuds, longueurTotale,
     hauteurNaturelle, lireBiome,
   };
 }
@@ -1898,7 +2013,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   // Devant ces lieux, jamais de glissière : on doit pouvoir y entrer
   const acces = [
     ...donnees.stations.map((q) => ({ x: q.x, z: q.z, r: 34 })), ...donnees.garages.map((q) => ({ x: q.x, z: q.z, r: 30 })),
-    ...donnees.relais.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...donnees.batiments.map((q) => ({ x: q.x, z: q.z, r: 16 })),
+    ...donnees.relais.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...donnees.lieux.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...donnees.batiments.map((q) => ({ x: q.x, z: q.z, r: 16 })),
   ];
   const decor: DecorRoutier = { bornes: [], lampadaires: [], piliers: [], piles: [], panneaux: [], feux: [], separateurs: [], zebras: [], rails: [] };
   for (const r of donnees.routes) {
@@ -2100,6 +2215,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const sin = Math.sin(rl.cap), cos = Math.cos(rl.cap);
     obstacles.push({ forme: "boite", x: rl.x + sin * 0.3 + cos * 3.3, z: rl.z - cos * 0.3 + sin * 3.3, cap: rl.cap, dl: 0.95, dL: 1.7, nom: "les caisses du relais" });
   }
+  for (const l of donnees.lieux) obstacles.push(...obstaclesLieu(l));
   for (const b of donnees.batiments) {
     obstacles.push({
       forme: "boite", x: b.x, z: b.z, cap: b.cap,
@@ -2162,6 +2278,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   for (const s of donnees.stations) addObj(s.x, s.z, 20);
   for (const g of donnees.garages) addObj(g.x, g.z, 22);
   for (const r of donnees.relais) addObj(r.x, r.z, 15);
+  for (const l of donnees.lieux) addObj(l.x, l.z, 15);
   for (const b of donnees.batiments) addObj(b.x, b.z, Math.hypot(b.largeur, b.profondeur) / 2 + 8);
   const procheObjet = (x: number, z: number): boolean => {
     const cx = Math.floor(x / 80), cz = Math.floor(z / 80);
@@ -2255,6 +2372,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     stations: donnees.stations,
     garages: donnees.garages,
     relais: donnees.relais,
+    lieux: donnees.lieux,
     routes: donnees.routes,
     departs: donnees.departs,
     noeuds: donnees.noeuds,

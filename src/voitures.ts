@@ -20,6 +20,14 @@ export interface VisuelVoiture {
   hauteur: number;
 }
 
+export interface Hybride {
+  kW: number; thermiqueKW: number;  // moteur électrique et moteur à essence
+  coupleNm: number;                 // couple maximal à l'arbre, avant la réduction
+  reduction: number;                // rapport fixe entre cet arbre et les roues
+  batterieWh: number;               // capacité utile
+  seuilVe: number;                  // km/h : au-delà, le thermique entraîne dès qu'on accélère
+}
+
 export interface FicheVoiture {
   /** Marque et modèle affichés, posés par marques.ts ; `nom` devient « marque modèle ». */
   marque?: string;
@@ -37,6 +45,8 @@ export interface FicheVoiture {
   adherenceTerre?: number;
   turbo?: SpecTurbo;
   electrique?: boolean;
+  /** Hybride à variation continue : `couple` est alors celui des deux moteurs réunis (voir physique/voiture.ts). */
+  hybride?: Hybride;
   visuel: VisuelVoiture;
   /** Volume de chargement et places passagers, si différents de la règle générale. */
   emport?: { tailleMax: "S" | "M" | "L" | "XL"; emplacements: number; poidsMaxKg: number };
@@ -54,6 +64,8 @@ export interface FicheVoiture {
   couple: readonly (readonly [number, number])[];
   ralenti: number; zoneRouge?: number; rupteur: number; inertieMoteur: number;
   rapports: readonly number[]; marcheArriere: number; finale: number;
+  /** Part de la puissance annoncée qui arrive vraiment aux roues, rapportée à une transmission ordinaire (1). */
+  rendement?: number;
   coupleEmbrayage: number;
   freinAvant: number; freinArriere: number; freinMain: number; // N.m par roue
   braquage: number;                  // rad, aux roues

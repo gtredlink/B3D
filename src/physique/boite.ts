@@ -29,7 +29,7 @@ export interface EtatBoite {
 }
 interface Moteur { ralenti: number; rupteur: number; zoneRouge?: number; couple: readonly (readonly [number, number])[]; rapports: readonly number[];
   /** Voitures : régime de passage idéal de chaque rapport, pied au plancher. Absent, seules les lois ci-dessus comptent. */
-  montee?: readonly number[] }
+  montee?: readonly number[]; typeSon?: string }
 
 export class BoiteAuto {
   private pied = 0;       // appui filtré : monte vite, redescend lentement
@@ -40,6 +40,7 @@ export class BoiteAuto {
   private manuel = 0;     // s restantes de reprise en main par les palettes
   private depuis = 9;     // s depuis le dernier passage
   private dernier = 0;
+  private calme = 0;      // s à allure stabilisée, pied léger et constant
 
   oublier() { this.pied = this.lent = this.pente = this.presse = this.manuel = this.dernier = 0; this.depuis = this.fond = 9; }
   /** Le conducteur a passé un rapport lui-même : la boîte le respecte quelques secondes. */
@@ -64,6 +65,7 @@ export class BoiteAuto {
     const plage = m.rupteur - m.ralenti, part = (x: number) => m.ralenti + plage * x;
     const t = e.regime, r = e.rapport, vers = (k: number) => (t * e.demult(k)) / e.demult(r);
     const surregime = t > part(0.985);
+    this.calme = Math.abs(e.accel) < 0.3 && Math.abs(vif) < 0.5 && e.gaz > 0.02 && e.gaz < 0.72 && e.frein < 0.02 && pente < 0.05 ? this.calme + dt : 0;
     if (this.manuel > 0 && !surregime && t > part(0.10)) return 0;
 
     const cote = lisse(0.03, 0.12, pente), p = this.pied ** loi.courbe;
@@ -80,6 +82,12 @@ export class BoiteAuto {
     const descend = pente < -0.035 && e.gaz < 0.1;
     if (descend && e.accel > 0.15) bas = Math.max(bas, part(mode === "sport" ? 0.55 : 0.3));
 
+    // Allure stabilisée : le rapport le plus long qui tienne cette allure avec de la réserve, comme toute boîte moderne.
+    if (m.montee && mode !== "sport" && this.calme > 1.5) {
+      const sobre = Math.max(part(0.1), 1350), apres = r < n ? vers(r + 1) : 0;
+      if (t > sobre) bas = Math.min(bas, sobre * 0.92);
+      if (apres > sobre && !e.patine && this.depuis > 1.5 && (e.gaz * table(m.couple, t) * e.demult(r)) / e.demult(r + 1) < (m.typeSon === "diesel" ? 0.52 : 0.62) * table(m.couple, apres)) return this.noter(1);
+    }
     if (r < n && !e.patine) {
       const virage = Math.abs(e.accelLat) > (mode === "sport" ? 4 : 5.5), leve = mode === "sport" && e.gaz < 0.1;
       const apres = vers(r + 1);

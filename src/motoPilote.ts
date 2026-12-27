@@ -30,7 +30,9 @@ export function pilote(G: Gabarit, veste: number) {
   // Casque intégral : calotte, mentonnière, visière, aérations.
   os("casque");
   const typeCasque: TypeCasque = G.variante === "cafe" ? "retro" : sport || G.variante === "street" ? "sport" : G.genre === "trail" || G.genre === "sm" ? "trail" : G.genre === "retro" || G.genre === "custom" || G.genre === "scrambler" ? "jet" : "route";
-  casque(F, typeCasque, 0xe4e8ee, G.f.visuel.couleur, sombreOuClair(G.f.visuel.accent));
+  // Le joueur porte toujours l'intégral blanc à écran bleu irisé ; les motards de la circulation ont le leur, de toutes les couleurs.
+  const autre = G.f.visuel.casque;
+  if (autre === undefined) casque(F, "route", 0xf3f5f7, 0xf3f5f7, 0xf3f5f7, true); else casque(F, typeCasque, autre, G.f.visuel.couleur, sombreOuClair(G.f.visuel.accent));
   // Membres : cônes galbés le long de y, de l'articulation haute (y négatif) à la basse.
   const fuseau = (l: number, r: number[]) => F.tube(r.map((_, i) => [0, -l / 2 + (l * i) / (r.length - 1), 0]), r, { n: 10, sub: 2 });
   for (const c of ["G", "D"]) {

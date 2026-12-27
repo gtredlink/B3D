@@ -12,13 +12,14 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - **Stations-service et garages AD** reliés par de vraies bretelles ; préparation mécanique et cosmétique.
 - **Entretien** : compteur kilométrique par véhicule, vidange, pneus, freins, amortisseurs et transmission à échéances réelles (×1 à ×1000 au choix, ou aucun). En retard, le véhicule perd en puissance, en freinage et en tenue de route.
 - **Circulation de la vraie vie** : flâneurs sous la limite, pressés au-dessus, et parfois deux voitures qui se tirent la bourre sur quelques kilomètres.
-- **Gain au kilomètre**, multiplié par la vitesse (jusqu'à ×4), et **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
+- **Garages et assurance** : réseau AD pour les voitures, concessions « Bielles & Béquilles » pour les motos ; véhicule hors service remorqué puis réparé, ou remplacé (occasion, neuf). Assurance à cotisation par journée de conduite, quatre niveaux de franchise, bonus-malus.
+- **Primes de pilotage** : frôler un véhicule rapporte selon la vitesse et la distance, les enchaîner multiplie la prime. L'essentiel de l'argent vient des missions ; **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
 - **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage.
 - **Heure** : jour, soir, nuit ou cycle complet de 24 minutes, avec phares, feux et éclairage public.
 
 ## Modes de jeu
 
-- **Partie normale** : l'argent se gagne et se dépense, trois niveaux de difficulté.
+- **Partie normale** : l'argent se gagne et se dépense, trois niveaux de difficulté et un mode personnalisé.
 - **Bac à sable** : pièces et peintures offertes, accidents gratuits, sauvegarde séparée de la partie normale.
 - **Épreuves** : dix défis d'une à cinq minutes (pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
 - **Sauvegarde** : automatique sur l'appareil ; onglet Partie du menu pour l'enregistrer dans un fichier et la reprendre ailleurs.
@@ -30,165 +31,167 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Accidents : tôle déformée, roues voilées, pièces perdues, tonneaux, motard éjecté par une vraie simulation de corps articulé. Arbres, rochers, mobilier et bâtiments sont solides.
 - Circulation : distances de sécurité, priorité à droite, cédez-le-passage aux giratoires, clignotants, feux de détresse, contournement d'un véhicule arrêté. Conducteurs prudents, réalistes ou imprudents : clignotants oubliés, angle mort quand on double à droite, dépassements risqués. Densité réglable jusqu'à « Ultra dense ».
 - Son moteur synthétisé en temps réel (`AudioWorklet`) à partir des vrais angles d'allumage : du mono au W16, diesel et électrique compris, avec une voix propre à chaque modèle.
-- Difficulté : Facile, Moyen, Difficile ou Libre. Elle fixe l'argent de départ, les gains et la part des réparations à votre charge ; la facture dépend de la valeur du véhicule et des dégâts.
+- Difficulté : Facile, Moyen, Difficile ou **Personnalisé** (gains, coût des accidents, part maximale perdue, et le choix d'activer ou non l'assurance, son refus en cas de trop de malus, la dépanneuse et l'hôpital). Elle fixe l'argent de départ, les gains et la part des réparations à votre charge ; la facture dépend de la valeur du véhicule et des dégâts.
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (140)
+## Véhicules (142)
 
 <details>
 <summary>Motos (63)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
-| Asahina Sora 125 | 125 | Mono 125 cm³ | 15 ch | 128 kg |
-| Vättern Motard 450 | Supermotard | Mono 450 cm³ | 62 ch | 118 kg |
-| Asahina Alouette 500 | Néo-rétro | Mono 500 cm³ | 38 ch | 189 kg |
-| Felsina Astore 821 | Roadster | V-Twin 90° 821 cm³ | 110 ch | 192 kg |
-| Hinksford Rambler 900 | Scrambler | Twin 900 · 270° | 65 ch | 223 kg |
-| Milwood Prairie 1200 | Custom | V-Twin 1 200 cm³ | 68 ch | 264 kg |
-| Kazehama Triade 900 | Roadster+ | 3 cyl 900 cm³ | 119 ch | 193 kg |
-| Kazehama Hayase 600 | Supersport | 4 cyl 600 · 16 200 tr | 122 ch | 186 kg |
-| Isarwerk Falke 1000 | Sportive | 4 cyl 1 000 cm³ | 207 ch | 198 kg |
-| Kazehama Hayase 1000 | Superbike | 4 cyl Crossplane 998 | 200 ch | 201 kg |
-| Felsina Corsa V4 | Superbike | V4 90° 1 103 cm³ | 215 ch | 195 kg |
-| Kazehama Tabi 1300 | Routière | 4 cyl 1 300 cm³ | 148 ch | 289 kg |
-| Voltane Volute | Électrique | Électrique direct | 111 ch | 231 kg |
-| Akashiro Moineau 250 | Sportive A2 | Twin 249 cm³ | 38 ch | 166 kg |
-| Asahina Sora 300 | Roadster A2 | Mono 300 cm³ | 31 ch | 146 kg |
-| Kazehama Gerboise 250 | Tout-terrain | Mono 250 cm³ | 42 ch | 116 kg |
-| Alpkraft Schakal 690 | Supermotard | Mono 690 cm³ | 74 ch | 160 kg |
-| Felsina Acrobata 950 | Supermotard | V-Twin 937 cm³ | 114 ch | 200 kg |
-| Kazehama Martinet 125 | 125 | Mono 2 temps 125 cm³ | 26 ch | 120 kg |
-| Varesina Colibri 125 | 125 | Mono 2 temps 125 cm³ | 34 ch | 137 kg |
-| Tsuruga Crécerelle 250 | Sportive 2 temps | V-twin 90° 2 temps 249 cm³ | 58 ch | 155 kg |
-| Asahina Alouette 350 | Néo-rétro | Mono 350 cm³ longue course | 21 ch | 178 kg |
+| Harukaze Sora 125 | 125 | Mono 125 cm³ | 15 ch | 128 kg |
+| Högsund Motard 450 | Supermotard | Mono 450 cm³ | 62 ch | 118 kg |
+| Harukaze Alouette 500 | Néo-rétro | Mono 500 cm³ | 38 ch | 189 kg |
+| Domenara Astore 821 | Roadster | V-Twin 90° 821 cm³ | 110 ch | 192 kg |
+| Thornbury Rambler 900 | Scrambler | Twin 900 · 270° | 65 ch | 223 kg |
+| Hawkridge Prairie 1200 | Custom | V-Twin 1 200 cm³ | 68 ch | 264 kg |
+| Yukimori Triade 900 | Roadster+ | 3 cyl 900 cm³ | 119 ch | 193 kg |
+| Yukimori Hayase 600 | Supersport | 4 cyl 600 · 16 200 tr | 122 ch | 186 kg |
+| Brennwald Falke 1000 | Sportive | 4 cyl 1 000 cm³ | 207 ch | 198 kg |
+| Yukimori Hayase 1000 | Superbike | 4 cyl Crossplane 998 | 200 ch | 201 kg |
+| Domenara Corsa V4 | Superbike | V4 90° 1 103 cm³ | 215 ch | 195 kg |
+| Yukimori Tabi 1300 | Routière | 4 cyl 1 300 cm³ | 148 ch | 289 kg |
+| Zélane Volute | Électrique | Électrique direct | 111 ch | 231 kg |
+| Kazahiro Moineau 250 | Sportive A2 | Twin 249 cm³ | 38 ch | 166 kg |
+| Harukaze Sora 300 | Roadster A2 | Mono 300 cm³ | 31 ch | 146 kg |
+| Yukimori Gerboise 250 | Tout-terrain | Mono 250 cm³ | 42 ch | 116 kg |
+| Karwendel Schakal 690 | Supermotard | Mono 690 cm³ | 74 ch | 160 kg |
+| Domenara Acrobata 950 | Supermotard | V-Twin 937 cm³ | 114 ch | 200 kg |
+| Yukimori Martinet 125 | 125 | Mono 2 temps 125 cm³ | 26 ch | 120 kg |
+| Castelvero Colibri 125 | 125 | Mono 2 temps 125 cm³ | 34 ch | 137 kg |
+| Shiranami Crécerelle 250 | Sportive 2 temps | V-twin 90° 2 temps 249 cm³ | 58 ch | 155 kg |
+| Harukaze Alouette 350 | Néo-rétro | Mono 350 cm³ longue course | 21 ch | 178 kg |
 | Redditch Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
-| Hinksford Saltway 900 | Classique | Twin parallèle 900 | 65 ch | 228 kg |
-| Hinksford Fleetway 1200 | Roadster néo-rétro | Twin parallèle 1200 | 105 ch | 216 kg |
-| Hinksford Brightway 1200 | Café racer | Twin parallèle 1200 | 105 ch | 217 kg |
-| Kazehama Mésange 700 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
-| Hinksford Guépard 765 | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
-| Isarwerk Gämse 1200 | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |
-| Felsina Vagabonda 800 | Scrambler | V-Twin 90° 803 cm³ | 73 ch | 186 kg |
-| Felsina Merlo 1000 | Café racer | V-Twin 90° 1 012 cm³ | 95 ch | 206 kg |
-| Felsina Astore 937 | Roadster | V-Twin 937 cm³ | 111 ch | 188 kg |
-| Hinksford Harrier 800 | Trail | 3 cyl 800 cm³ | 95 ch | 215 kg |
-| Hinksford Bourdon 1200 | Roadster+ | 3 cyl 1160 cm³ | 180 ch | 198 kg |
-| Kazehama Bouquetin 700 | Trail | Twin 690 cm³ | 73 ch | 204 kg |
-| Isarwerk Mufflon 1250 | Trail | Boxer 1254 cm³ | 136 ch | 249 kg |
-| Milwood Coyote 883 | Custom | V-Twin 883 cm³ | 52 ch | 247 kg |
-| Milwood Mammoth 1900 | Custom | V-Twin 1 923 cm³ | 105 ch | 312 kg |
-| Milwood Owl 1800 | Custom | V-Twin 1 801 cm³ | 83 ch | 321 kg |
-| Akashiro Libellule 400 | Supersport | 4 cyl 400 cm³ | 78 ch | 188 kg |
-| Hinksford Sirocco 675 | Supersport | 3 cyl 675 cm³ | 128 ch | 184 kg |
-| Felsina Girifalco V4 | GT | V4 1 158 cm³ | 170 ch | 243 kg |
-| Asahina Pèlerin 1000 | Superbike | 4 cyl 1 000 cm³ super-carré | 217 ch | 201 kg |
-| Tsuruga Gypaète 1000 | Superbike | 4 cyl 1 000 cm³ calage variable | 202 ch | 203 kg |
-| Tsuruga Hobereau 750 | Supersport | 4 cyl 750 cm³ | 150 ch | 190 kg |
-| Akashiro Circaète 1000 | Superbike | 4 cyl 998 cm³ | 203 ch | 207 kg |
-| Noalese Aspide 1100 | Superbike | V4 65° 1 099 cm³ | 217 ch | 202 kg |
-| Akashiro Ouragan Kompressor | Superbike | 4 cyl 998 compresseur | 231 ch | 238 kg |
-| Tsuruga Busard 1340 | Sport-GT | 4 cyl 1 340 cm³ | 197 ch | 264 kg |
-| Asahina Cigogne 1800 | Routière | Flat-6 1 833 cm³ | 126 ch | 367 kg |
-| Isarwerk Kranich 1000 | Routière | 4 cyl 999 cm³ | 165 ch | 226 kg |
-| Kazehama Hayase 700 | Supersport | Twin CP2 689 cm³ | 73 ch | 188 kg |
-| Kazehama Hayase 900 | Supersport | 3 cyl 890 cm³ | 119 ch | 195 kg |
-| Tsuruga Nobushi 600 | Roadster | 4 cyl 600 cm³ | 78 ch | 224 kg |
-| Asahina Guêpier 600 | Roadster | 4 cyl 599 cm³ | 96 ch | 198 kg |
-| Tsuruga Fauvette 650 | Roadster | V-Twin 90° 645 cm³ | 72 ch | 192 kg |
-| Asahina Quatuor 750 | Classique | 4 cyl 736 cm³ | 67 ch | 235 kg |
-| Akashiro Goéland 900 | Classique | 4 cyl 903 cm³ | 82 ch | 246 kg |
-| Felsina Primadonna 900 | Superbike | V-Twin 90° 916 cm³ | 114 ch | 210 kg |
-| Asahina Caravane 750 | Trail rallye | V-Twin 742 cm³ | 60 ch | 229 kg |
-| Kazehama Goliath 1200 | Power cruiser | V4 1 198 cm³ | 145 ch | 283 kg |
-| Voltane Étincelle 11 kW | Électrique | Électrique 11 kW | 24 ch | 142 kg |
-| Motovolta Eclissi | Électrique | Électrique 171 ch | 173 ch | 258 kg |
+| Thornbury Saltway 900 | Classique | Twin parallèle 900 | 65 ch | 228 kg |
+| Thornbury Fleetway 1200 | Roadster néo-rétro | Twin parallèle 1200 | 105 ch | 216 kg |
+| Thornbury Brightway 1200 | Café racer | Twin parallèle 1200 | 105 ch | 217 kg |
+| Yukimori Mésange 700 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
+| Thornbury Guépard 765 | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
+| Brennwald Gämse 1200 | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |
+| Domenara Vagabonda 800 | Scrambler | V-Twin 90° 803 cm³ | 73 ch | 186 kg |
+| Domenara Merlo 1000 | Café racer | V-Twin 90° 1 012 cm³ | 95 ch | 206 kg |
+| Domenara Astore 937 | Roadster | V-Twin 937 cm³ | 111 ch | 188 kg |
+| Thornbury Harrier 800 | Trail | 3 cyl 800 cm³ | 95 ch | 215 kg |
+| Thornbury Bourdon 1200 | Roadster+ | 3 cyl 1160 cm³ | 180 ch | 198 kg |
+| Yukimori Bouquetin 700 | Trail | Twin 690 cm³ | 73 ch | 204 kg |
+| Brennwald Mufflon 1250 | Trail | Boxer 1254 cm³ | 136 ch | 249 kg |
+| Hawkridge Coyote 883 | Custom | V-Twin 883 cm³ | 52 ch | 247 kg |
+| Hawkridge Mammoth 1900 | Custom | V-Twin 1 923 cm³ | 105 ch | 312 kg |
+| Hawkridge Owl 1800 | Custom | V-Twin 1 801 cm³ | 83 ch | 321 kg |
+| Kazahiro Libellule 400 | Supersport | 4 cyl 400 cm³ | 78 ch | 188 kg |
+| Thornbury Sirocco 675 | Supersport | 3 cyl 675 cm³ | 128 ch | 184 kg |
+| Domenara Girifalco V4 | GT | V4 1 158 cm³ | 170 ch | 243 kg |
+| Harukaze Pèlerin 1000 | Superbike | 4 cyl 1 000 cm³ super-carré | 217 ch | 201 kg |
+| Shiranami Gypaète 1000 | Superbike | 4 cyl 1 000 cm³ calage variable | 202 ch | 203 kg |
+| Shiranami Hobereau 750 | Supersport | 4 cyl 750 cm³ | 150 ch | 190 kg |
+| Kazahiro Circaète 1000 | Superbike | 4 cyl 998 cm³ | 203 ch | 207 kg |
+| Adrasto Aspide 1100 | Superbike | V4 65° 1 099 cm³ | 217 ch | 202 kg |
+| Kazahiro Ouragan Kompressor | Superbike | 4 cyl 998 compresseur | 231 ch | 238 kg |
+| Shiranami Busard 1340 | Sport-GT | 4 cyl 1 340 cm³ | 197 ch | 264 kg |
+| Harukaze Cigogne 1800 | Routière | Flat-6 1 833 cm³ | 126 ch | 367 kg |
+| Brennwald Kranich 1000 | Routière | 4 cyl 999 cm³ | 165 ch | 226 kg |
+| Yukimori Hayase 700 | Supersport | Twin CP2 689 cm³ | 73 ch | 188 kg |
+| Yukimori Hayase 900 | Supersport | 3 cyl 890 cm³ | 119 ch | 195 kg |
+| Shiranami Nobushi 600 | Roadster | 4 cyl 600 cm³ | 78 ch | 224 kg |
+| Harukaze Guêpier 600 | Roadster | 4 cyl 599 cm³ | 96 ch | 198 kg |
+| Shiranami Fauvette 650 | Roadster | V-Twin 90° 645 cm³ | 72 ch | 192 kg |
+| Harukaze Quatuor 750 | Classique | 4 cyl 736 cm³ | 67 ch | 235 kg |
+| Kazahiro Goéland 900 | Classique | 4 cyl 903 cm³ | 82 ch | 246 kg |
+| Domenara Primadonna 900 | Superbike | V-Twin 90° 916 cm³ | 114 ch | 210 kg |
+| Harukaze Caravane 750 | Trail rallye | V-Twin 742 cm³ | 60 ch | 229 kg |
+| Yukimori Goliath 1200 | Power cruiser | V4 1 198 cm³ | 145 ch | 283 kg |
+| Zélane Étincelle 11 kW | Électrique | Électrique 11 kW | 24 ch | 142 kg |
+| Estravolta Eclissi | Électrique | Électrique 171 ch | 173 ch | 258 kg |
 
 </details>
 
 <details>
-<summary>Voitures (77)</summary>
+<summary>Voitures (79)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
-| Wolfen Piko 1.0 | Citadine | 3 cyl Turbo • Traction | 113 ch | 1070 kg |
-| Koromo Kumo 2.0 | Coupé | 4 cyl Atmo • Propulsion | 198 ch | 1240 kg |
-| Isarwerk Isar L6 | Berline | 6 cyl ligne • Propulsion | 375 ch | 1670 kg |
-| Dearfield Palomino V8 | Muscle | V8 5.0 Atmo • Propulsion | 451 ch | 1680 kg |
-| Mutsura Arashi Turbo | Rallye | Boxer 4 Turbo • Intégrale | 270 ch | 1500 kg |
-| Zuffen Boxer Piste 4.0 | Piste | Flat-6 4.0 Atmo • Propulsion | 534 ch | 1450 kg |
-| Toroni Novillo V10 | Supercar | V10 5.2 • Propulsion | 587 ch | 1510 kg |
-| Willow Ridge V6 | 4×4 | V6 3.5 • Intégrale | 259 ch | 2050 kg |
-| Faradis Arc Intégrale | Électrique | Électrique • Intégrale | 440 ch | 1844 kg |
-| Asahina Mame 660 | Citadine | 3 cyl 660 Turbo • Traction | 60 ch | 830 kg |
-| Lionceau Luciole 1.2 | Citadine | 3 cyl 1.2 • Traction | 78 ch | 1000 kg |
-| Asahina Tonbo électrique | Citadine | Électrique 136 ch • Traction | 136 ch | 1480 kg |
-| Scorza Colibri 165 | Citadine | 4 cyl 1.4 Turbo • Traction | 185 ch | 1110 kg |
-| Wolfen Tarn 1.5 | Compacte | 4 cyl Turbo • Traction | 140 ch | 1305 kg |
-| Asahina Hayate 330 | Compacte | 4 cyl Turbo 330 ch • Traction | 329 ch | 1430 kg |
-| Ringwald Kobalt 400 | Compacte | 5 cyl Turbo 400 ch • Intégrale | 398 ch | 1575 kg |
-| Cowley Chamois 1300 | Classique | 4 cyl 1.3 atmo • Traction | 74 ch | 690 kg |
-| Dieppoise Berlinette 1600 | Classique | 4 cyl 1.6 • Propulsion arrière | 133 ch | 715 kg |
-| Dearfield Palomino 68 | Classique | V8 6.4 • Propulsion | 285 ch | 1580 kg |
-| Koromo Hachi 1600 | Classique | 4 cyl 1.6 16S • Propulsion | 126 ch | 940 kg |
-| Ringwald Ur-Kobalt Spéciale | Classique | 5 cyl Turbo 480 ch • Intégrale | 478 ch | 1090 kg |
-| Hiroka Soyo 2.0 | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 183 ch | 1030 kg |
-| Sternau Kurfürst V8 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 478 ch | 1850 kg |
-| Dartley Criquet 2.0 | Cabriolet | 4 cyl 2.0 • Propulsion | 282 ch | 530 kg |
-| Koromo Onyx 2.4 | Coupé | Boxer 4 2.4 • Propulsion | 243 ch | 1275 kg |
-| Kitano Kitsune 400 | Coupé | V6 3.0 biturbo • Propulsion | 372 ch | 1570 kg |
-| Kitano Kitsune 370 | Coupé | V6 3.7 atmo • Propulsion | 338 ch | 1500 kg |
-| Kitano Kitsune 240 | Classique | 6 cyl ligne 2.4 • Propulsion | 132 ch | 1045 kg |
-| Lionceau Griffe 1.9 | Classique | 4 cyl 1.9 atmo • Traction | 133 ch | 880 kg |
-| Wolfen Tarn 1800 | Classique | 4 cyl 1.8 atmo • Traction | 116 ch | 840 kg |
-| Valmont Grenadine 16S | Classique | 4 cyl 2.0 16S atmo • Traction | 149 ch | 990 kg |
-| Isarwerk Isar 2.3 Homologation | Classique | 4 cyl 2.3 16S atmo • Propulsion | 197 ch | 1200 kg |
-| Isarwerk Isar Coupé 343 | Coupé | 6 cyl ligne 3.2 atmo • Propulsion | 343 ch | 1570 kg |
-| Koromo Kaminari 3.0 | Coupé | 6 cyl ligne 3.0 biturbo • Propulsion | 330 ch | 1570 kg |
-| Kitano Godai 34 | Coupé | 6 cyl ligne 2.6 biturbo • Intégrale | 330 ch | 1560 kg |
-| Scorza Saetta Integrale | Classique | 4 cyl 2.0 16S Turbo • Intégrale | 210 ch | 1300 kg |
-| Asahina Raiden V6 | Supercar | V6 3.0 atmo • Propulsion | 274 ch | 1370 kg |
-| Isarwerk Isar Coupé 510 | Coupé | 6 cyl ligne biturbo • Propulsion | 500 ch | 1725 kg |
-| Kitano Godai 570 | Coupé | V6 3.8 biturbo • Intégrale | 638 ch | 1720 kg |
-| Cavallari Dodici 800 | GT | V12 6.5 atmo • Propulsion | 800 ch | 1630 kg |
+| Varnholt Piko 1.0 | Citadine | 3 cyl Turbo • Traction | 113 ch | 1070 kg |
+| Tsukimori Kumo 2.0 | Coupé | 4 cyl Atmo • Propulsion | 198 ch | 1240 kg |
+| Brennwald Isar L6 | Berline | 6 cyl ligne • Propulsion | 375 ch | 1670 kg |
+| Fairbrook Palomino V8 | Muscle | V8 5.0 Atmo • Propulsion | 451 ch | 1680 kg |
+| Shirogane Arashi Turbo | Rallye | Boxer 4 Turbo • Intégrale | 270 ch | 1500 kg |
+| Pfalzer Boxer Piste 4.0 | Piste | Flat-6 4.0 Atmo • Propulsion | 534 ch | 1450 kg |
+| Leonazzi Novillo V10 | Supercar | V10 5.2 • Propulsion | 587 ch | 1510 kg |
+| Jackridge Ridge V6 | 4×4 | V6 3.5 • Intégrale | 259 ch | 2050 kg |
+| Tamarack Arc Intégrale | Électrique | Électrique • Intégrale | 440 ch | 1844 kg |
+| Harukaze Mame 660 | Citadine | 3 cyl 660 Turbo • Traction | 60 ch | 830 kg |
+| Pontvallier Luciole 1.2 | Citadine | 3 cyl 1.2 • Traction | 78 ch | 1000 kg |
+| Harukaze Tonbo électrique | Citadine | Électrique 136 ch • Traction | 136 ch | 1480 kg |
+| Aculeo Colibri 165 | Citadine | 4 cyl 1.4 Turbo • Traction | 165 ch | 1110 kg |
+| Varnholt Tarn 1.5 | Compacte | 4 cyl Turbo • Traction | 150 ch | 1305 kg |
+| Harukaze Hayate 330 | Compacte | 4 cyl Turbo 330 ch • Traction | 329 ch | 1430 kg |
+| Arnfeld Kobalt 400 | Compacte | 5 cyl Turbo 400 ch • Intégrale | 398 ch | 1575 kg |
+| Marlowe Chamois 1300 | Classique | 4 cyl 1.3 atmo • Traction | 74 ch | 690 kg |
+| Arvenne Berlinette 1600 | Classique | 4 cyl 1.6 • Propulsion arrière | 133 ch | 715 kg |
+| Fairbrook Palomino 68 | Classique | V8 6.4 • Propulsion | 285 ch | 1580 kg |
+| Tsukimori Hachi 1600 | Classique | 4 cyl 1.6 16S • Propulsion | 126 ch | 940 kg |
+| Arnfeld Ur-Kobalt Spéciale | Classique | 5 cyl Turbo 480 ch • Intégrale | 478 ch | 1090 kg |
+| Momijima Soyo 2.0 | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 183 ch | 1030 kg |
+| Markstein Kurfürst V8 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 478 ch | 1850 kg |
+| Coldbrook Criquet 2.0 | Cabriolet | 4 cyl 2.0 • Propulsion | 263 ch | 530 kg |
+| Tsukimori Onyx 2.4 | Coupé | Boxer 4 2.4 • Propulsion | 243 ch | 1275 kg |
+| Nagihara Kitsune 400 | Coupé | V6 3.0 biturbo • Propulsion | 372 ch | 1570 kg |
+| Nagihara Kitsune 370 | Coupé | V6 3.7 atmo • Propulsion | 338 ch | 1500 kg |
+| Nagihara Kitsune 240 | Classique | 6 cyl ligne 2.4 • Propulsion | 132 ch | 1045 kg |
+| Pontvallier Griffe 1.9 | Classique | 4 cyl 1.9 atmo • Traction | 133 ch | 880 kg |
+| Varnholt Tarn 1800 | Classique | 4 cyl 1.8 atmo • Traction | 116 ch | 840 kg |
+| Rochevert Grenadine 16S | Classique | 4 cyl 2.0 16S atmo • Traction | 149 ch | 990 kg |
+| Brennwald Isar 2.3 Homologation | Classique | 4 cyl 2.3 16S atmo • Propulsion | 197 ch | 1200 kg |
+| Brennwald Isar Coupé 343 | Coupé | 6 cyl ligne 3.2 atmo • Propulsion | 343 ch | 1570 kg |
+| Tsukimori Kaminari 3.0 | Coupé | 6 cyl ligne 3.0 biturbo • Propulsion | 330 ch | 1570 kg |
+| Nagihara Godai 34 | Coupé | 6 cyl ligne 2.6 biturbo • Intégrale | 330 ch | 1560 kg |
+| Aculeo Saetta Integrale | Classique | 4 cyl 2.0 16S Turbo • Intégrale | 210 ch | 1300 kg |
+| Harukaze Raiden V6 | Supercar | V6 3.0 atmo • Propulsion | 274 ch | 1370 kg |
+| Tsukimori Shizuku 2.0 | Compacte | 4 cyl 2.0 Atkinson hybride • Traction | 196 ch | 1455 kg |
+| Tsukimori Yamaneko 2.0 | SUV | 4 cyl 2.0 Atkinson hybride • Traction | 184 ch | 1485 kg |
+| Brennwald Isar Coupé 510 | Coupé | 6 cyl ligne biturbo • Propulsion | 500 ch | 1725 kg |
+| Nagihara Godai 570 | Coupé | V6 3.8 biturbo • Intégrale | 570 ch | 1720 kg |
+| Fioravalle Dodici 800 | GT | V12 6.5 atmo • Propulsion | 800 ch | 1630 kg |
 | Ashdown Sterling V8 | GT | V8 4.0 biturbo • Propulsion | 509 ch | 1630 kg |
-| Hamtram Vandale 717 | Muscle | V8 6.2 compresseur • Propulsion | 721 ch | 1995 kg |
-| Bowman Kestrel V8 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 666 ch | 1660 kg |
-| Wolfen Tarn Sport 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 206 ch | 1370 kg |
-| Wolfen Tarn X 320 | Compacte | 4 cyl 2.0 Turbo 320 ch • Intégrale | 294 ch | 1550 kg |
-| Lionceau Griffe 16S | Citadine | 4 cyl 2.0 16S atmo • Traction | 135 ch | 1050 kg |
-| Tsuruga Tsubame 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 135 ch | 1040 kg |
-| Hiroka Soyo 1.6 | Cabriolet | 4 cyl 1.6 16S • Propulsion | 119 ch | 955 kg |
-| Sternau Kontor Diesel Taxi | Taxi | 4 cyl 2.0 Turbo Diesel • Propulsion | 139 ch | 1690 kg |
-| Wolfen Elek Taxi | Taxi | Électrique 204 ch • Propulsion | 204 ch | 1940 kg |
-| Sternau Kontor 197 | Berline | 4 cyl Turbo • Propulsion | 182 ch | 1680 kg |
-| Meneghina Fortuna V6 | Berline | V6 2.9 biturbo • Propulsion | 506 ch | 1620 kg |
-| Faradis Foudre Triphase | Électrique | Trimoteur 1020 ch • Intégrale | 1020 ch | 2160 kg |
-| Faradis Arc Propulsion | Électrique | Électrique 283 ch • Propulsion | 283 ch | 1700 kg |
-| Faradis Arc Cross | Électrique | Électrique 384 ch • Intégrale | 384 ch | 1995 kg |
-| Faradis Foudre Cross | Électrique | Trimoteur électrique 1020 ch • Intégrale | 1020 ch | 2455 kg |
-| Faradis Monolithe | Électrique | Trimoteur électrique 845 ch • Intégrale | 845 ch | 3100 kg |
-| Faradis Éclair | Électrique | Électrique 292 ch • Propulsion | 292 ch | 1235 kg |
-| Faradis Éclair II | Hypercar | Bimoteur électrique arrière 1360 ch • Propulsion | 1360 ch | 1700 kg |
-| Ringwald Basalt Break 600 | Familiale | V8 4.0 biturbo • Intégrale | 573 ch | 2070 kg |
-| Norrvik Fjord Break 2.3 | Familiale | 4 cyl 2.3 • Propulsion | 114 ch | 1340 kg |
-| Wolfen Tribu 7 | Familiale | 4 cyl Turbo • Traction | 151 ch | 1540 kg |
-| Wolfen Bergen 4×4 | SUV | 4 cyl Turbo • Intégrale | 198 ch | 1690 kg |
-| Toroni Bisonte V8 | SUV | V8 4.0 biturbo • Intégrale | 657 ch | 2200 kg |
-| Tsuruga Mulet 4×4 | 4×4 | 4 cyl 1.5 • Intégrale | 95 ch | 1110 kg |
-| Dearfield Mesa Désert | Utilitaire | 4 cyl biturbo diesel • Intégrale | 192 ch | 2400 kg |
-| Dearfield Colosse V8 | Utilitaire | V8 compresseur 700 ch • Intégrale | 666 ch | 2756 kg |
-| Valmont Facteur 1.5 | Utilitaire | 4 cyl 1.5 turbo diesel • Traction | 91 ch | 1390 kg |
-| Sternau Kasten 2.2 | Utilitaire | 4 cyl 2.2 turbo diesel • Propulsion | 145 ch | 2180 kg |
-| Cavallari Corsaro V8 | Supercar | V8 3.9 biturbo vilebrequin plat • Propulsion | 679 ch | 1435 kg |
-| Cavallari Quaranta | Supercar | V8 2.9 biturbo vilebrequin plat • Propulsion | 482 ch | 1235 kg |
-| Cavallari Belcanto Targa | Supercar | V8 3.5 40 soupapes vilebrequin plat • Propulsion | 398 ch | 1450 kg |
-| Toroni Burrasca V12 | Supercar | V12 6.5 atmo • Intégrale | 724 ch | 1600 kg |
-| Molsac Absolue W16 | Hypercar | W16 8.0 quadriturbo • Intégrale | 1500 ch | 1995 kg |
-| Jadran Bura électrique | Hypercar | 4 moteurs 1914 ch • Intégrale | 1914 ch | 2150 kg |
-| Zuffen Boxer Biturbo | Sportive | Flat-6 3.6 biturbo hybride • Intégrale | 796 ch | 1725 kg |
-| Canto Héritage 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 430 ch | 1250 kg |
+| Dunridge Vandale 717 | Muscle | V8 6.2 compresseur • Propulsion | 721 ch | 1995 kg |
+| Crestmore Kestrel V8 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 666 ch | 1660 kg |
+| Varnholt Tarn Sport 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
+| Varnholt Tarn X 320 | Compacte | 4 cyl 2.0 Turbo 320 ch • Intégrale | 320 ch | 1550 kg |
+| Pontvallier Griffe 16S | Citadine | 4 cyl 2.0 16S atmo • Traction | 135 ch | 1050 kg |
+| Shiranami Tsubame 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 135 ch | 1040 kg |
+| Momijima Soyo 1.6 | Cabriolet | 4 cyl 1.6 16S • Propulsion | 119 ch | 955 kg |
+| Markstein Kontor Diesel Taxi | Taxi | 4 cyl 2.0 Turbo Diesel • Propulsion | 139 ch | 1690 kg |
+| Varnholt Elek Taxi | Taxi | Électrique 204 ch • Propulsion | 204 ch | 1940 kg |
+| Markstein Kontor 197 | Berline | 4 cyl Turbo • Propulsion | 182 ch | 1680 kg |
+| Arconati Fortuna V6 | Berline | V6 2.9 biturbo • Propulsion | 506 ch | 1620 kg |
+| Tamarack Foudre Triphase | Électrique | Trimoteur 1020 ch • Intégrale | 1020 ch | 2160 kg |
+| Tamarack Arc Propulsion | Électrique | Électrique 283 ch • Propulsion | 283 ch | 1700 kg |
+| Tamarack Arc Cross | Électrique | Électrique 384 ch • Intégrale | 384 ch | 1995 kg |
+| Tamarack Foudre Cross | Électrique | Trimoteur électrique 1020 ch • Intégrale | 1020 ch | 2455 kg |
+| Tamarack Monolithe | Électrique | Trimoteur électrique 845 ch • Intégrale | 845 ch | 3100 kg |
+| Tamarack Éclair | Électrique | Électrique 292 ch • Propulsion | 292 ch | 1235 kg |
+| Tamarack Éclair II | Hypercar | Bimoteur électrique arrière 1360 ch • Propulsion | 1360 ch | 1700 kg |
+| Arnfeld Basalt Break 600 | Familiale | V8 4.0 biturbo • Intégrale | 600 ch | 2070 kg |
+| Vintersund Fjord Break 2.3 | Familiale | 4 cyl 2.3 • Propulsion | 114 ch | 1340 kg |
+| Varnholt Tribu 7 | Familiale | 4 cyl Turbo • Traction | 151 ch | 1540 kg |
+| Varnholt Bergen 4×4 | SUV | 4 cyl Turbo • Intégrale | 198 ch | 1690 kg |
+| Leonazzi Bisonte V8 | SUV | V8 4.0 biturbo • Intégrale | 657 ch | 2200 kg |
+| Shiranami Mulet 4×4 | 4×4 | 4 cyl 1.5 • Intégrale | 95 ch | 1110 kg |
+| Fairbrook Mesa Désert | Utilitaire | 4 cyl biturbo diesel • Intégrale | 192 ch | 2400 kg |
+| Fairbrook Colosse V8 | Utilitaire | V8 compresseur 700 ch • Intégrale | 700 ch | 2756 kg |
+| Rochevert Facteur 1.5 | Utilitaire | 4 cyl 1.5 turbo diesel • Traction | 91 ch | 1390 kg |
+| Markstein Kasten 2.2 | Utilitaire | 4 cyl 2.2 turbo diesel • Propulsion | 145 ch | 2180 kg |
+| Fioravalle Corsaro V8 | Supercar | V8 3.9 biturbo vilebrequin plat • Propulsion | 720 ch | 1435 kg |
+| Fioravalle Quaranta | Supercar | V8 2.9 biturbo vilebrequin plat • Propulsion | 482 ch | 1235 kg |
+| Fioravalle Belcanto Targa | Supercar | V8 3.5 40 soupapes vilebrequin plat • Propulsion | 398 ch | 1450 kg |
+| Leonazzi Burrasca V12 | Supercar | V12 6.5 atmo • Intégrale | 770 ch | 1600 kg |
+| Baronval Absolue W16 | Hypercar | W16 8.0 quadriturbo • Intégrale | 1500 ch | 1995 kg |
+| Rovinska Bura électrique | Hypercar | 4 moteurs 1914 ch • Intégrale | 1914 ch | 2150 kg |
+| Pfalzer Boxer Biturbo | Sportive | Flat-6 3.6 biturbo hybride • Intégrale | 711 ch | 1725 kg |
+| Solvang Héritage 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 430 ch | 1250 kg |
 
 </details>
 
@@ -205,7 +208,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | `H` | Recentrer la vue |
 | `U` | Plein écran (sur téléphone : bouton de rotation pour passer en paysage) |
 | `J` | Jour, soir, nuit, cycle |
-| `X` | Pleins phares, la nuit |
+| `X` | Pleins phares ; de jour comme de nuit, celui qui traîne devant finit par se ranger |
 | `M` | Grande carte : un clic pose un repère et le GPS y guide (téléportation en bac à sable seulement) |
 | `G` / `L` | Garage / livraisons et taxi |
 | `V` | Basculer moto / voiture |

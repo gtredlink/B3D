@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bonusVitesse, carnetNeuf, coutEntretien, decote, effets, ENTRETIEN_NEUF, kmRestants, lireCarnet, LISTE_ORGANES, rouler } from "../src/usure.ts";
+import { carnetNeuf, coutEntretien, decote, effets, ENTRETIEN_NEUF, kmRestants, lireCarnet, LISTE_ORGANES, rouler } from "../src/usure.ts";
 import { BONUS_ECO, GestionnaireLivraisons } from "../src/livraisons.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
 import { Voiture } from "../src/physique/voiture.ts";
@@ -32,10 +32,6 @@ test("carnet : gardé avec le garage, payé à l'entretien, lu sans erreur dans 
   const prix = coutEntretien("pneus", 30_000); assert.ok(g.entretenir("voiture", "gti", "pneus", prix).ok); assert.equal(g.credits, 1000 - prix); assert.equal(c.use.pneus, 0); assert.ok(c.use.freins > 0);
   assert.equal(g.entretenir("voiture", "gti", "freins", 1e6).ok, false);
   assert.deepEqual(lireCarnet({ km: "x", use: { pneus: NaN, freins: 9 } }).use, { revision: 0, pneus: 0, freins: 3, suspension: 0, transmission: 0 }); assert.equal(decote(carnetNeuf(), 100), 1);
-});
-test("gain au kilomètre : multiplicateur croissant avec la vitesse et plafonné", () => {
-  assert.equal(bonusVitesse(0), 1); assert.ok(Math.abs(bonusVitesse(130 / 3.6) - 2) < 1e-9); assert.equal(bonusVitesse(200), 4);
-  let m = 0; for (let v = 0; v < 120; v += 5) { assert.ok(bonusVitesse(v) >= m); m = bonusVitesse(v); }
 });
 test("défi d'éco-conduite : sobre, bonus versé ; gourmand, aucun malus ; gardé dans la sauvegarde", () => {
   const relais = [{ id: "a", nom: "A", x: 0, z: 0, cap: 0, difficulte: 1 }, { id: "b", nom: "B", x: 3000, z: 0, cap: 0, difficulte: 1 }];

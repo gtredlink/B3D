@@ -5,6 +5,7 @@ import { Atelier, place, toon } from "../formes.ts";
 import type { Obstacle } from "../chocs.ts";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
 import { construireGarage } from "../modeleGarage.ts";
+import { construireLieux } from "../modeleLieux.ts";
 import { construireRelais } from "../modeleRelais.ts";
 import { construireStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
@@ -1668,14 +1669,21 @@ export class DecorProcedural {
 
   private construireGarages() {
     for (const g of this.donnees.garages) {
-      this.groupe.add(construireGarage(g, (x, z) => this.carte.hauteurSol(x, z)));
+      const m = construireGarage(g, (x, z) => this.carte.hauteurSol(x, z)); this.ateliers.push(m); this.groupe.add(m);
     }
+  }
+  private ateliers: THREE.Group[] = [];
+  /** Refait les façades après un changement d'enseigne (campagne ↔ bac à sable). */
+  revetirGarages() {
+    for (const m of this.ateliers) { this.groupe.remove(m); m.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const t = o.material as THREE.MeshBasicMaterial; t.map?.dispose(); } }); }
+    this.ateliers = []; this.construireGarages();
   }
 
   private construireRelais() {
     for (const r of this.donnees.relais) {
       this.groupe.add(construireRelais(r, (x, z) => this.carte.hauteurSol(x, z)));
     }
+    this.groupe.add(construireLieux(this.donnees.lieux, (x, z) => this.carte.hauteurSol(x, z)));
   }
 
   suivre(pos: THREE.Vector3, temps: number, toutCharger = false) {
@@ -1826,7 +1834,7 @@ export class DecorProcedural {
     this.eau.material.uniforms.uPluie.value = v;
   }
 
-  /** Libère toutes les ressources GPU du monde : chunks, routes, ouvrages, bâtiments, stations, garages, relais. */
+  /** Libère toutes les ressources GPU du monde : chunks, routes, ouvrages, bâtiments, stations, garages, relais, lieux. */
   dispose() {
     const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>(), texs = new Set<THREE.Texture>();
     this.groupe.traverse((o) => {

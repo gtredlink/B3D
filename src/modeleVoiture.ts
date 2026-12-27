@@ -10,7 +10,7 @@ import { geoRoue } from "./autoRoues.ts";
 import { construireBus } from "./modeleBus.ts";
 import { construireUtilitaire } from "./modeleUtilitaire.ts";
 import { creerOmbreUsager } from "./ombres.ts";
-import { TYPES } from "./trafic.ts";
+import { RAYON_ROUE, TYPES } from "./trafic.ts";
 import { MOTOS } from "./motos.ts";
 import { VOITURES } from "./voitures.ts";
 import { centrePiece, copierPiece } from "./autoJoueur.ts";
@@ -155,7 +155,7 @@ export class ModeleUsager {
   private feux: THREE.Mesh | null = null;
   private optiques: THREE.Mesh | null = null;
   private clignos: (THREE.Mesh | null)[] = [null, null];
-  private essieux: THREE.Group[] = [];
+  private essieux: THREE.Group[] = []; private rayon: number;
   private halo: THREE.Mesh; private circuit = new CircuitFeux();
   private sortis: THREE.Group | null = null; private phareSorti: THREE.Mesh | null = null; private haloSorti: THREE.Mesh | null = null;
   private tole: Froisseur | null = null;
@@ -192,6 +192,7 @@ export class ModeleUsager {
       this.racine.add(signe);
     }
 
+    this.rayon = b.rayon;
     const rGeo = geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5);
     this.essieux = [b.av, b.ar].map((z) => {
       const essieu = new THREE.Group();
@@ -262,6 +263,8 @@ export class ModeleUsager {
     return out;
   }
   /** Éteint les feux touchés par un choc (voir `feuxTouches`). */
+  /** Feux encore allumés (1 et 2 à l'avant, 4 et 8 à l'arrière). */
+  get feuxVivants() { return this.circuit.vivants(); }
   casserFeux(zones: number) { if (zones) this.circuit.casser(zones); }
   reparer() {
     this.circuit.retablir(); this.fume = false; this.retirees.clear();
@@ -283,8 +286,10 @@ export class ModeleUsager {
     vestirFeux(this.halo, a, HALO);
     if (this.sortis) { this.sortis.visible = nuitActuelle() > 0.15; if (this.phareSorti) vestirFeux(this.phareSorti, a, PHARE, PHARE_MORT, 0); if (this.haloSorti) vestirFeux(this.haloSorti, a, HALO, undefined, 0); }
   }
-  tourner(t: number) {
-    for (const e of this.essieux) e.rotation.x = -t;
+  /** Roulement sans glisser (`t` compté pour RAYON_ROUE) et roues avant braquées de `braq`, positif à droite. */
+  tourner(t: number, braq = 0) {
+    const a = (-t * RAYON_ROUE) / this.rayon;
+    this.essieux.forEach((e, i) => { for (const w of e.children) w.rotation.set(a, i ? 0 : -braq, 0, "YXZ"); });
     if (this.tole) { this.tole.rafraichir(); this.caler(); }
   }
   /** Les essieux reculent et se mettent de travers avec la tôle qui les porte. */

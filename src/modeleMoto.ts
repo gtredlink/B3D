@@ -151,7 +151,7 @@ export class ModeleMoto {
       this.fourche.add(p); this.poignees.push(p);
     }
 
-    this.froissage = new FroissageMoto(this.caisse, abimables, this.poignees, (G.hPiv - f.rayonAvant) / Math.cos(f.angleColonne));
+    this.froissage = new FroissageMoto(this.caisse, abimables, this.poignees, (G.hPiv - f.rayonAvant) / Math.cos(f.angleColonne), this.pivot, f.rayonAvant, this.dPivot);
 
     this.bras.position.set(0, 0.40, 0.17); this.caisse.add(this.bras);
     mailler(this.bras, P.bras);
@@ -243,7 +243,8 @@ export class ModeleMoto {
     this.fourche.rotation.y = -m.guidon;
     this.pivot.rotation.z = this.torsionDegat;
     const e = f.angleColonne, dy = f.rayonAvant - this.hPivot, dz = -this.dPivot;
-    this.bas.position.set(0, dy * Math.cos(e) + dz * Math.sin(e) + enf(m.compAv) / Math.cos(e), -dy * Math.sin(e) + dz * Math.cos(e) + this.froissage.recul);
+    this.bas.position.set(0, dy * Math.cos(e) + dz * Math.sin(e) + enf(m.compAv) / Math.cos(e) + this.froissage.remontee, -dy * Math.sin(e) + dz * Math.cos(e) + this.froissage.recul);
+    this.froissage.noter();
     this.rAv.rotation.x = -m.tourAv; this.rAr.rotation.x = -m.tourAr;
     const lb = f.cgArriere - 0.17;
     this.angleBras = -Math.atan(enf(m.compAr) / lb); this.bras.rotation.x = this.angleBras;

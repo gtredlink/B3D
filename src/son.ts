@@ -44,6 +44,8 @@ export class Son {
   private autre!: GainNode;
   private avertisseur!: GainNode;
   private pompeGain!: GainNode;
+  private veGain!: GainNode;
+  private veOsc!: OscillatorNode;
   private bruitBuf!: AudioBuffer;
   private forceChoc = 0;
   private impacts = new Map<string, AudioBuffer[]>();
@@ -187,6 +189,11 @@ export class Son {
     const po = c.createOscillator(); po.type = "triangle"; po.frequency.value = 112;
     po.connect(pf).connect(this.pompeGain).connect(this.sortie); po.start();
 
+    // Hybride en électrique seul : un souffle grave et discret, sans sifflement
+    this.veGain = c.createGain(); this.veGain.gain.value = 0;
+    this.veOsc = c.createOscillator(); this.veOsc.type = "sine"; this.veOsc.frequency.value = 160;
+    this.veOsc.connect(this.veGain).connect(this.sortie); this.veOsc.start();
+
     this.dernierTemps = c.currentTime;
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && this.ctx) this.sortie.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
@@ -214,7 +221,7 @@ export class Son {
     f.frequency.exponentialRampToValueAtTime(750, t + 0.22);
     const g = c.createGain();
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.035 * intensite, t + 0.03);
+    g.gain.linearRampToValueAtTime(0.018 * intensite, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     s.connect(f).connect(g).connect(this.sortie);
     s.start(t); s.stop(t + 0.26);
@@ -357,9 +364,13 @@ export class Son {
     v(this.filtreLP.frequency, borne(cutoff, 280, 6500), charge < 0.1 ? 0.15 : 0.06);
     v(this.moteurGain.gain, m.panneSeche ? 0 : 0.72, 0.05);
 
+    const ve = Boolean((m as { modeVe?: boolean }).modeVe) && !m.panneSeche && !pause && !this.muet;
+    v(this.veOsc.frequency, 160 + Math.min(260, m.vitesse * 9), 0.1);
+    v(this.veGain.gain, ve ? Math.min(1, m.vitesse / 8) * (0.012 + 0.018 * charge) : 0, 0.15);
+
     // Sifflement de turbine turbo + compresseur mécanique proportionnel au régime
     v(this.turboOsc.frequency, (m.fiche.typeSon === "diesel" ? 1100 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : 1900), 0.12);
-    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.013 : 0.006) : 0, 0.12);
+    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) : 0, 0.12);
     const aCompresseur = /compresseur/i.test(m.fiche.architecture);
     v(this.compOsc.frequency, 900 + fracRpm * 3400, 0.04);
     v(this.compGain.gain, aCompresseur && !pause && !this.muet && !m.panneSeche ? charge * fracRpm * 0.011 : 0, 0.05);

@@ -32,7 +32,8 @@ import { SPORTIVES } from "./portraitsMoto/sportives.ts";
 export type P2 = readonly [number, number, number?];
 /** Nappe tendue par des points 3D, lue le long d'un axe : x (flanc), z (face ou dos), y (dessus). */
 export interface Surface { axe: "x" | "y" | "z"; sens: number; h: (a: number, b: number) => number; n: (a: number, b: number) => [number, number] }
-export interface OptionsPeau { d?: number; ep?: number; pas?: number }
+/** `trous` : ouvertures découpées dans le panneau ; `ep` négatif : cuvette (voir `cuvette`, portraitsMoto/commun.ts). */
+export interface OptionsPeau { d?: number; ep?: number; pas?: number; trous?: readonly (readonly P2[])[] }
 export interface Volume { haut: readonly P2[]; bas: readonly P2[]; large: readonly P2[]; e?: number; wb?: number; wt?: number; ym?: number; n?: number; pas?: number; peindre?: (z: number, y: number, x: number) => Matiere | null | undefined }
 export interface OutilsMoto {
   F: Forge; V: Forge; G: Gabarit;

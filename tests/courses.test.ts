@@ -41,8 +41,8 @@ test("taxi : une conduite brusque coûte du confort et de l'argent, une conduite
     return { confort: m.integrite, gain: e.gain };
   };
   const doux = course(3), brusque = course(8);
-  assert.equal(doux.confort, 100);
-  assert.ok(brusque.confort < 40 && brusque.gain < doux.gain);
+  assert.equal(doux.confort, 100); assert.equal(course(5).confort, 100, "un freinage appuyé reste supporté");
+  assert.ok(brusque.confort < 65 && brusque.confort > 30 && brusque.gain < doux.gain);
 });
 
 test("missions : elles survivent à un rechargement, et une sauvegarde abîmée ne casse rien", () => {

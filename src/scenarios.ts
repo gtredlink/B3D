@@ -13,7 +13,7 @@ export interface Scenario {
   /** Une phrase : quoi faire, et ce qui compte. */
   but: string;
   mesure: Mesure;
-  /** Nom d'un départ rapide ou identifiant d'un relais. */
+  /** Nom d'un départ rapide ou identifiant d'un relais ou d'un lieu. */
   de: string; vers?: string;
   /** Il faut s'arrêter dans le cercle, au lieu de le franchir. */
   arret?: boolean;
@@ -34,7 +34,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: "verre", nom: "Colis en verre", genre: "voiture", vehicule: "facteur", but: "Livrez au port sans freiner sec ni prendre les virages trop fort : seule compte la casse.", mesure: "confort", de: "rel-ville", vers: "rel-port", arret: true, circulation: "legere", paliers: [50, 75, 92] },
   { id: "col", nom: "Descente du col", genre: "voiture", vehicule: "berlinette", but: "Du refuge au bas des lacets, route fermée. Le chrono décide.", mesure: "temps", de: "rel-col", vers: "Col des Cimes", circulation: "aucune", paliers: [1.6, 1.32, 1.12] },
   { id: "pointe", nom: "Pointe sur l'A1", genre: "voiture", vehicule: "supercar", but: "Une minute pour atteindre la plus haute vitesse possible sur l'autoroute.", mesure: "pointe", de: "Ligne droite A1", circulation: "legere", duree: 60, paliers: [240, 280, 310] },
-  { id: "taxi", nom: "Client pressé", genre: "voiture", vehicule: "taxi_diesel", but: "Déposez le client à l'Autodrome sans le secouer. Il supporte mal les à-coups.", mesure: "confort", de: "Port-Azur (Centre)", vers: "rel-auto", arret: true, circulation: "normale", paliers: [55, 78, 93] },
+  { id: "taxi", nom: "Client pressé", genre: "voiture", vehicule: "taxi_diesel", but: "Déposez le client à l'Autodrome sans le secouer. Il supporte mal les à-coups.", mesure: "confort", de: "Port-Azur (Centre)", vers: "lieu-autodrome", arret: true, circulation: "normale", paliers: [55, 78, 93] },
   { id: "terre", nom: "Coupe en forêt", genre: "voiture", vehicule: "groupeb", but: "Terre et gravier jusqu'à la scierie, route fermée. Laissez glisser, mais avancez.", mesure: "temps", de: "Piste 4×4 / Trail", vers: "rel-foret", circulation: "aucune", paliers: [1.6, 1.3, 1.1] },
   { id: "reserve", nom: "Sur la réserve", genre: "voiture", vehicule: "muscle_v8", but: "Le V8 a soif et le réservoir est presque vide. Arrivez au phare avec le plus de carburant possible.", mesure: "reste", de: "rel-a1", vers: "rel-phare", circulation: "legere", carburant: 0.08, conso: 5, paliers: [0.1, 15, 28] },
   { id: "froler", nom: "À un cheveu", genre: "moto", vehicule: "sportive", but: "Deux minutes pour frôler le plus de véhicules possible, vite et sans les toucher.", mesure: "frolements", de: "Ligne droite A1", circulation: "dense", duree: 120, paliers: [3, 7, 12] },
@@ -49,8 +49,8 @@ export const COMPTE_A_REBOURS = 3;
 const RAYON_ARRIVEE = 14, RAYON_ARRET = 8, VITESSE_ARRET = 2.2;
 
 export interface Lieu { nom: string; x: number; z: number }
-export function lieu(carte: Pick<Carte, "departs" | "relais">, nom: string): Lieu | null {
-  return carte.departs.find((d) => d.nom === nom) ?? carte.relais.find((r) => r.id === nom) ?? null;
+export function lieu(carte: Pick<Carte, "departs" | "relais"> & Partial<Pick<Carte, "lieux">>, nom: string): Lieu | null {
+  return carte.departs.find((d) => d.nom === nom) ?? carte.relais.find((r) => r.id === nom) ?? carte.lieux?.find((l) => l.id === nom) ?? null;
 }
 
 /** Temps (s) d'un bon conducteur sur route dégagée : vitesse tenue en virage, relances selon la puissance, freinages anticipés. */

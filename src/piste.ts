@@ -108,12 +108,14 @@ export const STATION_PISTE: Station = {
   z: -28,
   cap: 0,
   marque: "Relais Piste",
-  prixEssence: 1.89,
+  prixEssence: 1.9,
 };
 
 export const GARAGE_PISTE: Garage = {
   id: "garage-paddock",
-  nom: "Garage AD du Paddock",
+  nom: "L'Atelier du Virage, Paddock",
+  lieu: "Paddock",
+  enseigne: "virage",
   x: 13.5,
   z: -28,
   cap: 0,
@@ -201,6 +203,7 @@ export function creerCartePiste(autour: (x: number, z: number) => Obstacle[]): C
     stations: [STATION_PISTE],
     garages: [GARAGE_PISTE],
     relais: RELAIS_PISTE,
+    lieux: [],
     routes,
     departs: [{ id: "depart-piste", nom: "Ligne de départ", ...dep(), zone: "Piste d'essai" }],
     hauteurSol: (x, z) => hauteurSol(x, z),

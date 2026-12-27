@@ -104,7 +104,7 @@ export function faces(ca: Caisse) {
     for (let i = 0; i < seg; i++) so.facette(ctr, ring[i], ring[(i + 1) % seg], mat, coul, piece);
   };
 
-  /** Anneau creux rond ou ovale (feux ronds Godai, Corsaro, angel eyes Isarwerk, calandre ovale). */
+  /** Anneau creux rond ou ovale (feux ronds Godai, Corsaro, angel eyes Brennwald, calandre ovale). */
   const anneau = (sens: number, cx: number, cy: number, rxIn: number, ryIn: number, rxOut: number, ryOut: number, dep: number, mat: number, coul: number, piece = 0, seg = 20) => {
     const ri: number[][] = [], ro: number[][] = [];
     for (let i = 0; i < seg; i++) {
@@ -802,7 +802,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.052, x1 - 0.010, (u) => yBas(0.88 + 0.12 * u) + 0.010, (u) => yHaut(0.88 + 0.12 * u) - 0.010, 0.018, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.068;
     } else if (o === "y_led") {
-      // Toroni / supercar anguleuse : lame effilée + signature LED en Y.
+      // Leonazzi / supercar anguleuse : lame effilée + signature LED en Y.
       const x0 = W * 0.38, x1 = W * 0.89, cy = Math.min(maxYAv - 0.07, yN - 0.085), hh = 0.048;
       const ySl = (u: number) => cy + u * 0.045;
       patch(-1, x0, x1, (u) => ySl(u) - hh * (0.75 + 0.4 * u), (u) => ySl(u) + hh * (0.75 + 0.4 * u), 0.009, M.LAQUE, NOIR, 0, 8, 2);
@@ -824,7 +824,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.042, x1 - 0.008, cy - 0.026, cy + 0.026, 0.018, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - hh; yPhHaut = cy + hh;
     } else if (o === "ange") {
-      // Isarwerk : double anneau "Angel Eyes" dans un boîtier effilé généreux.
+      // Brennwald : double anneau "Angel Eyes" dans un boîtier effilé généreux.
       const x0 = W * 0.34, x1 = W * 0.89, cy = Math.min(maxYAv - 0.085, yN - 0.10), hh = 0.064;
       patch(-1, x0, x1, (u) => cy - hh + u * 0.015, (u) => cy + hh + u * 0.025, 0.009, M.LAQUE, FOND, 0, 8, 2);
       for (const xf of [0.28, 0.63]) {
@@ -865,7 +865,7 @@ export function faces(ca: Caisse) {
   if (m.id === "monolithe") {
     patch(-1, 0, W * 0.90, yB + 0.02, yB + 0.17, 0.008, M.PLASTIQUE, 0x141519, P.PC_AV, 10, 2);
   } else if (m.id === "berline_l6") {
-    // Haricots jumeaux Isarwerk à cadre chrome et barrettes verticales, prises d'air latérales basses.
+    // Haricots jumeaux Brennwald à cadre chrome et barrettes verticales, prises d'air latérales basses.
     const y0 = Math.max(yInf0 + 0.05, yPhBas - 0.06), y1 = Math.min(maxYAv - 0.012, yPhHaut + 0.035);
     const xK0 = 0.028, xK1 = Math.min(W * 0.32, Math.max(0.20, xPhIn - 0.015));
     patch(-1, xK0 - 0.016, xK1 + 0.014, y0 - 0.016, y1 + 0.016, 0.011, M.CHROME, CHROME, 0, 5, 2);
@@ -1263,7 +1263,7 @@ export function faces(ca: Caisse) {
       }
     }
   } else if (cal === "double") {
-    // Haricots Isarwerk.
+    // Haricots Brennwald.
     const y0 = Math.max(yInf0 + 0.06, yPhBas - 0.12), y1 = Math.min(maxYAv - 0.02, yPhHaut + 0.01);
     const xK0 = 0.022, xK1 = Math.min(W * 0.34, Math.max(0.18, xG - 0.02));
     patch(-1, xK0 - 0.012, xK1 + 0.012, y0 - 0.012, y1 + 0.012, 0.011, M.CHROME, m.id === "m4" ? NOIR : CHROME, 0, 4, 2);
@@ -1395,7 +1395,7 @@ export function faces(ca: Caisse) {
     patch(-1, W * 0.52, W * 0.84, yB + 0.050, yB + 0.155, 0.010, M.PLASTIQUE, NOIR, P.PC_AV, 8, 2);
     for (const xf of [0.60, 0.74]) patch(-1, W * (xf - 0.008), W * (xf + 0.008), yB + 0.056, yB + 0.150, 0.016, M.LAQUE, 0x20232a, P.PC_AV, 2, 1);
   } else if (m.id === "supercar" || m.id === "tempete") {
-    // Toroni : deux grandes bouches anguleuses séparées par la lame de nez peinte, + lame centrale basse.
+    // Leonazzi : deux grandes bouches anguleuses séparées par la lame de nez peinte, + lame centrale basse.
     const yL0 = yB + 0.065, yL1 = Math.min(yPhBas - 0.035, yB + 0.285);
     if (yL1 - yL0 > 0.05) {
       if (m.id === "tempete") {
@@ -1525,7 +1525,7 @@ export function faces(ca: Caisse) {
   // Blocs optiques arrière spécifiques (LED, signatures de marque évoquées sans logo).
   const bandeR = (x0: number, x1: number, y0: number, y1: number, mat: number, coul: number, dep = 0.016, piece = 0) => patch(1, x0, x1, y0, y1, dep, mat, coul, piece, 8, 1);
   if (m.id === "berline_l6") {
-    // Isarwerk : feu en L rouge vif (barre haute + retour vertical extérieur), recul et clignotant.
+    // Brennwald : feu en L rouge vif (barre haute + retour vertical extérieur), recul et clignotant.
     const x0 = W * 0.30, x1 = W * 0.92, hh = 0.068;
     patch(1, x0 - 0.006, x1 + 0.004, cyR - hh - 0.008, cyR + hh + 0.008, 0.008, M.LAQUE, FOND, 0, 10, 2);
     patch(1, x0 + 0.01, x1 - 0.03, cyR - hh + 0.012, cyR + hh - 0.012, 0.013, M.FEU, ROUGE_FOND, 0, 8, 1);
@@ -1534,7 +1534,7 @@ export function faces(ca: Caisse) {
     bandeR(x0 + 0.03, x0 + 0.13, cyR - hh + 0.018, cyR + hh - 0.036, M.FEU, RECUL, 0.016);
     bandeR(x0 + 0.16, x0 + 0.24, cyR - hh + 0.018, cyR + hh - 0.036, M.CLIGNO, 0, 0.016);
   } else if (m.id === "ambassade" || m.id === "taxi_diesel") {
-    // Sternau : feu fin à double bande LED rouge, recul et clignotant intégrés.
+    // Markstein : feu fin à double bande LED rouge, recul et clignotant intégrés.
     const x0 = W * 0.34, x1 = W * 0.93, hh = 0.068;
     patch(1, x0, x1, cyR - hh, cyR + hh, 0.008, M.LAQUE, NOIR, 0, 10, 2);
     patch(1, x0 + 0.015, x1 - 0.05, cyR - hh + 0.012, cyR + hh - 0.012, 0.013, M.FEU, ROUGE, 0, 8, 1);
@@ -1731,7 +1731,7 @@ export function faces(ca: Caisse) {
     patch(1, x1 - 0.11, x1 - 0.025, (u) => ySl(0.84 + 0.16 * u) - hh * 0.66, (u) => ySl(0.84 + 0.16 * u) - hh * 0.12, 0.018, M.CLIGNO, 0, 0, 3, 1);
     patch(1, x0 + 0.03, x0 + 0.13, (u) => ySl(0.03 + 0.13 * u) - hh * 0.62, (u) => ySl(0.03 + 0.13 * u) - hh * 0.06, 0.018, M.FEU, RECUL, 0, 3, 1);
   } else if (m.id === "supercar" || m.id === "tempete") {
-    // Toroni : boîtier anguleux et Y rouge vif ouvert vers l'extérieur.
+    // Leonazzi : boîtier anguleux et Y rouge vif ouvert vers l'extérieur.
     const svj = m.id === "tempete", x0 = W * (svj ? 0.38 : 0.42), x1 = W * 0.92, hh = svj ? 0.062 : 0.052;
     const yA = (u: number) => cyR + (svj ? -0.018 + 0.036 * u : 0.010 - 0.012 * u);
     const yAu = (x: number) => yA(Math.min(1, Math.max(0, (x - x0) / (x1 - x0))));
@@ -1825,7 +1825,7 @@ export function faces(ca: Caisse) {
     patch(1, rx0 + 0.04, rx0 + 0.14, cyR - 0.02, cyR + 0.02, 0.015, M.FEU, RECUL, 0, 2, 1);
     patch(1, rx1 - 0.13, rx1 - 0.04, cyR - 0.02, cyR + 0.02, 0.016, M.CLIGNO, 0, 0, 2, 1);
   } else if (fe === "quad_rond") {
-    // Godai / Cavallari : 2 grands anneaux ronds rouge vif par côté.
+    // Godai / Fioravalle : 2 grands anneaux ronds rouge vif par côté.
     const gtr = m.id === "godai";
     const rOut = gtr ? 0.088 : 0.072, rIn = gtr ? 0.070 : 0.072;
     const x1 = W * 0.74, x2 = W * 0.49;
@@ -1859,7 +1859,7 @@ export function faces(ca: Caisse) {
     barre(1, x1 - 0.16, cyR, x1 - 0.025, cyR - 0.044, 0.012, 0.018, M.FEU, ROUGE_VIF, 0, 2);
     patch(1, x1 - 0.11, x1 - 0.02, cyR - 0.018, cyR + 0.018, 0.017, M.CLIGNO, 0, 0, 2, 1);
   } else if (fe === "bandeau") {
-    // Bandeau lumineux continu (Boxer Piste, Absolue, Faradis, Sterling).
+    // Bandeau lumineux continu (Boxer Piste, Absolue, Tamarack, Sterling).
     patch(1, 0, W * 0.92, cyR - 0.052, cyR + 0.052, 0.009, M.LAQUE, NOIR, 0, 12, 1);
     patch(1, 0, W * 0.90, cyR - 0.026, cyR + 0.026, 0.016, M.FEU, ROUGE_VIF, 0, 12, 1);
     patch(1, W * 0.68, W * 0.87, cyR - 0.040, cyR - 0.016, 0.019, M.CLIGNO, 0, 0, 3, 1);

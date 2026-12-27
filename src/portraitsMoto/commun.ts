@@ -1,6 +1,6 @@
 /** Organes modernes partagés par les portraits : bloc moteur à carters boulonnés, radiateur, ligne d'échappement. */
-import { ACIER, GOMME, NOIRMAT, PLASTIQUE, matiere, place, type Matiere, type P3 } from "../motoFormes.ts";
-import type { OutilsMoto, P2 } from "../motoPortraits.ts";
+import { ACIER, GOMME, NOIRMAT, PLASTIQUE, matiere, place, type Forge, type Matiere, type P3 } from "../motoFormes.ts";
+import type { OutilsMoto, P2, Surface } from "../motoPortraits.ts";
 
 export const TROU = matiere(0x050506, 0.9), GRIS = matiere(0x4a4d53, 0.42, 0.6), GRAPHITE = matiere(0x26282d, 0.5, 0.5), BRONZE = matiere(0x5e5347, 0.4, 0.6), ARGENT = matiere(0xb4b8be, 0.32, 0.6, 1), MOULE = matiere(0x7d8189, 0.45, 0.75), NOIRVERNIS = matiere(0x0d0e11, 0.2, 0.1, 1), OPTIQUE = matiere(0xdfe9f6, 0.08, 0.3, 1, 1.05), JOUR = matiere(0xf4f8ff, 0.3, 0, 0, 2.6), COLLECTEUR = matiere(0x8f7f6c, 0.3, 0.95), TITANE_MAT = matiere(0x8b857c, 0.42, 0.85), FEU = matiere(0x9c1114, 0.18, 0, 1, 0.35);
 
@@ -86,3 +86,13 @@ export function brasPlein(o: OutilsMoto, m: Matiere, dos = 0.46, x = 0.128) {
   const { zAr: z, rAr: r } = o.G, S = o.surface([[x - 0.02, 0.4, z - 0.48], [x, 0.36, z - 0.3], [x, 0.4, z - 0.25], [x, 0.32, z], [x, r + 0.04, z - 0.1]]);
   o.sym(() => o.peau(m, [[z - 0.5, 0.45], [z - 0.4, 0.47], [z - 0.26, dos], [z - 0.13, r + 0.065], [z + 0.03, r + 0.035], [z + 0.045, r - 0.02], [z - 0.05, r - 0.035], [z - 0.25, r - 0.01], [z - 0.38, r + 0.01], [z - 0.5, r + 0.03]], S, { ep: 0.022 }));
 }
+/** Surface d'un nez vu de face : points du côté droit, repris en miroir pour que le reflet passe le milieu sans pli. */
+export const nez = (o: OutilsMoto, points: P3[]) => o.surface([...points, ...points.filter((p) => p[0] > 0.02).map(([x, y, z]) => [-x, y, z] as P3)], "z", -1);
+
+/** Lame d'aileron à profil fermé, de l'emplanture `a` au bout `b` (bords d'attaque), effilée. */
+export function lame(F: Forge, m: Matiere, a: P3, b: P3, corde: number) {
+  F.de(m).voile([0, 0.5, 1].map((t) => [[0, 0], [0.3, 0.005], [0.7, 0.004], [1, 0], [0.7, -0.002], [0.3, -0.003], [0, 0]].map(([k, h]) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + h, a[2] + (b[2] - a[2]) * t + k * corde * (1 - 0.3 * t)] as P3)), { sub: 1, subV: 1 });
+}
+
+/** Cuvette creusée dans une surface : parois et fond, sous une ouverture de même contour (`trous` du panneau). */
+export const cuvette = (o: OutilsMoto, m: Matiere, contour: readonly P2[], S: Surface, prof: number) => o.peau(m, contour, S, { d: -prof, ep: -prof, pas: 0.07 });

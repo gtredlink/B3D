@@ -9,6 +9,8 @@ const appui = (b: GamepadButton | undefined) => (b ? (b.value > 0 ? b.value : b.
 export const doserGachette = (v: number) => (v < 0.05 ? 0 : Math.min(1, (v - 0.05) / 0.9) ** 1.35);
 /** Stick vers direction : précis autour du centre, plein braquage en butée. `sens` : 0,5 calme, 1 normal, 1,6 vif. */
 export const doserStick = (v: number, sens = 1) => { const x = Math.min(1, Math.max(0, Math.abs(v) - 0.09) / 0.87); return Math.sign(v) * x ** (2.2 / sens); };
+/** Gâchette de frein : les quatre cinquièmes de la course dosent un freinage appuyé, seule la fin de course atteint la limite des pneus. */
+export const doserFrein = (v: number) => { const t = v < 0.05 ? 0 : Math.min(1, (v - 0.05) / 0.93); return 0.6 * t ** 1.25 + 0.4 * t ** 8; };
 const gachette = (v: number | undefined) => ((v ?? -1) + 1) / 2;
 
 /** Stick tiré vers soi : rien avant les trois quarts de la course, puis l'effort monte jusqu'à la butée. */

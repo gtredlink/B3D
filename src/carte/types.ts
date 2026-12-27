@@ -2,6 +2,7 @@
 import type { FeuxNoeud } from "./feux.ts";
 import type { Obstacle } from "../chocs.ts";
 import type { Garage } from "../garage.ts";
+import type { LieuTaxi } from "../lieux.ts";
 import type { PointRelais } from "../livraisons.ts";
 import type { Sol } from "../physique/vehicule.ts";
 import type { Station } from "../stations.ts";
@@ -112,6 +113,8 @@ export interface DonneesMonde {
   stations: Station[];
   garages: Garage[];
   relais: PointRelais[];
+  /** Lieux de prise et de dépose des clients du taxi. */
+  lieux: LieuTaxi[];
   departs: PointDepart[];
   noeuds: NoeudMonde[];
   /** Arbres d'alignement et de placette de Port-Azur (e = échelle). */
@@ -165,6 +168,8 @@ export interface Carte {
   readonly stations: readonly Station[];
   readonly garages: readonly Garage[];
   readonly relais: readonly PointRelais[];
+  /** Lieux du taxi ; vide sur la piste d'essai, où les courses vont d'un relais à l'autre. */
+  readonly lieux: readonly LieuTaxi[];
   readonly routes: readonly TronconRoute[];
   readonly departs: readonly PointDepart[];
   readonly noeuds?: readonly NoeudMonde[];

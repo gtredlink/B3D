@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ChoixManette, doserGachette, doserStick, GestesMenu, normaliser, tirerStick, voisine } from "../src/manette.ts";
+import { ChoixManette, doserFrein, doserGachette, doserStick, GestesMenu, normaliser, tirerStick, voisine } from "../src/manette.ts";
 
 const pad = (o: { index?: number; mapping?: string; axes?: number[]; b?: Record<number, number>; n?: number; id?: string } = {}) => ({
   id: o.id ?? "pad", index: o.index ?? 0, connected: true, mapping: o.mapping ?? "standard", axes: o.axes ?? [0, 0, 0, 0],
@@ -38,6 +38,9 @@ test("manette : gâchettes progressives, stick précis au centre et plein en but
   // Le navigateur annonce « enfoncé » dès 12 % de course : la valeur doit l'emporter.
   const g = { ...pad(), buttons: Array.from({ length: 17 }, (_, i) => ({ value: i === 7 ? 0.3 : 0, pressed: i === 7 })) } as unknown as Gamepad;
   assert.equal(normaliser(g).boutons[7], 0.3);
+  assert.equal(doserFrein(0.03), 0); assert.equal(doserFrein(1), 1);
+  assert.ok(doserFrein(0.75) < 0.5 && doserFrein(0.9) < 0.75, "le frein ne bloque qu'en fin de course");
+  for (let v = 0.05; v < 1; v += 0.05) assert.ok(doserFrein(v + 0.05) >= doserFrein(v));
   assert.equal(doserGachette(0.03), 0); assert.equal(doserGachette(1), 1);
   assert.ok(doserGachette(0.3) > 0.1 && doserGachette(0.3) < 0.3 && doserGachette(0.7) > doserGachette(0.4));
   assert.equal(doserStick(0.05), 0); assert.equal(doserStick(-1), -1);

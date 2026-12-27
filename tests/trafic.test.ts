@@ -9,7 +9,7 @@ import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { ROADSTER } from "../src/motos.ts";
 import { COUPE } from "../src/voitures.ts";
 import { capPiste, lireSol, PISTE } from "../src/piste.ts";
-import { Trafic, TraficReseau } from "../src/trafic.ts";
+import { Trafic, TraficReseau, TYPES } from "../src/trafic.ts";
 
 const poser = (m: Moto | Voiture, i: number, d: number, vitesse = 0) => { const p = PISTE[i]; m.placer(p.x - p.tz * d, p.z + p.tx * d, capPiste(i), lireSol, vitesse); };
 
@@ -122,4 +122,52 @@ test("accident : l'épave reste une à deux minutes devant le joueur, puis libè
   for (let t = 0; t < 170 && !fin; t += 0.05) { tr.pas(0.05, j); if (!o.libre) fin = t; }
   assert.ok(fin >= 58, `partie au bout de ${fin.toFixed(0)} s`); assert.ok(fin <= 155, `encore là après ${fin.toFixed(0)} s`);
   assert.ok(Math.hypot(o.x - x, o.z - z) > 5, "la voiture repart ailleurs");
+});
+
+test("trafic : roues avant braquées selon le virage décrit, caisse sans glissade au droit de l'essieu arrière", async () => {
+  const { construireCarteMonde, genererMonde, MONDES_PRETS } = await import("../src/carte/mondeProcedural.ts");
+  const P = MONDES_PRETS[1], carte = construireCarteMonde(genererMonde(P.graine, P.id, P.nom)), t = new TraficReseau(carte.routes, carte.noeuds), v = new Moto(ROADSTER), n = carte.noeuds![4];
+  v.placer(n.x + 3, n.z + 3, 0, carte.lireSol); t.regler(40, v.x, v.z);
+  let max = 0, sens = 0, accords = 0, glisse = 0, mesures = 0; const avant = t.usagers.map((o) => ({ x: o.x, z: o.z, cap: o.cap }));
+  for (let i = 0; i < 60 * 60; i++) {
+    t.pas(1 / 60, v, () => {});
+    t.usagers.forEach((o, k) => {
+      const a = avant[k], b = o.braquage ?? 0, dc = Math.atan2(Math.sin(o.cap - a.cap), Math.cos(o.cap - a.cap)), d = Math.hypot(o.x - a.x, o.z - a.z);
+      if (o.libre === 0 && o.vit > 2 && d < 1 && d > 0.02) {
+        max = Math.max(max, Math.abs(b)); if (Math.abs(b) > 0.12) { sens++; if (b * dc >= -1e-4) accords++; }
+        // Vitesse de travers de l'essieu arrière.
+        const e = o.dL * 0.6, rx = o.x - Math.sin(o.cap) * e - (a.x - Math.sin(a.cap) * e), rz = o.z + Math.cos(o.cap) * e - (a.z + Math.cos(a.cap) * e);
+        glisse += Math.abs(rx * Math.cos(o.cap) + rz * Math.sin(o.cap)) / d; mesures++;
+      }
+      a.x = o.x; a.z = o.z; a.cap = o.cap;
+    });
+  }
+  assert.ok(max > 0.2 && max < 0.63, `braquage maximal ${max}`); assert.ok(sens > 100 && accords / sens > 0.9, `${accords}/${sens}`);
+  assert.ok(glisse / mesures < 0.02, `glissade moyenne ${(100 * glisse / mesures).toFixed(1)} %`);
+});
+
+test("route bloquée par une épave : la file se forme, puis ils la contournent chacun leur tour sans se toucher", () => {
+  const carte = construireCarteMonde(genererMonde(7, "blocage", "essai"), () => false);
+  const routes = carte.routes.filter((r) => r.niveau === 0 && r.voies === 2 && !r.sensUnique && r.surface === "bitume" && r.points[r.points.length - 1].s > 900).slice(2, 5);
+  let passes = 0; const accidents: string[] = [];
+  for (const [k, r] of routes.entries()) {
+    // Une citadine, un fourgon, un bus : l'épave longue se contourne aussi.
+    const type = [0, 11, 2][k], gabarit = { type, dL: TYPES[type].L / 2, dl: TYPES[type].l / 2 }; let ici = 0;
+    const p = r.points[r.points.length >> 1], w = { x: p.x - p.tz * 2, z: p.z + p.tx * 2, cap: Math.atan2(p.tx, -p.tz) }, t = new TraficReseau(carte.routes, carte.noeuds), v = new Moto(ROADSTER);
+    v.placer(w.x + 38, w.z + 38, 0, carte.lireSol); t.regler(40, w.x, w.z); const e = t.usagers[0], devant = new Set<unknown>();
+    // Personne d'autre à proximité quand l'épave apparaît.
+    for (const o of t.usagers) if (o !== e && Math.hypot(o.x - w.x, o.z - w.z) < 60) t.degager(o.x, o.z);
+    for (let i = 0; i < 90 * 50; i++) {
+      Object.assign(e, { x: w.x, z: w.z, cap: w.cap, vx: 0, vz: 0, w: 0, vit: 0, libre: 3, epave: 99, ...gabarit });
+      t.pas(0.02, v, (a, b) => accidents.push(`${r.id} à ${(i * 0.02).toFixed(1)} s (${t.usagers.indexOf(a)}, ${t.usagers.indexOf(b)})`));
+      if (i % 25 === 0) for (const o of t.usagers) {
+        if (o === e || o.libre || Math.hypot(o.x - w.x, o.z - w.z) > 60) continue;
+        const av = (w.x - o.x) * Math.sin(o.cap) - (w.z - o.z) * Math.cos(o.cap);
+        if (av > 8 && Math.cos(o.cap - w.cap) > 0.5) devant.add(o); else if (av < -8 && devant.delete(o)) { passes++; ici++; }
+      }
+    }
+    if (k) assert.ok(ici >= 2, `${TYPES[type].nom} : ${ici} contournements`);
+  }
+  assert.ok(passes >= 12, `${passes} contournements en trois fois 90 s`);
+  assert.deepEqual(accidents, []);
 });

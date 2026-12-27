@@ -29,7 +29,7 @@ export class ModelePantin {
       this.membres.push({ m: ajouter(new THREE.CapsuleGeometry(r, 1, 3, 8), quoi === "veste" ? this.veste : pantalon), a: POINTS.indexOf(a), b: POINTS.indexOf(b) });
     }
     this.buste = ajouter(new THREE.BoxGeometry(0.4, 0.52, 0.22), this.veste);
-    this.casque = ajouter(geometrieCasque("route", 0xe4e8ee, 0x2d4f7f, 0x24262c), matiereMoto());
+    this.casque = ajouter(geometrieCasque("route", 0xf3f5f7, 0xf3f5f7, 0xf3f5f7, true), matiereMoto());
     for (const n of ["mainG", "mainD", "piedG", "piedD"] as PointPantin[]) this.bouts.push({ m: ajouter(new THREE.SphereGeometry(n.startsWith("main") ? 0.055 : 0.08, 8, 6), noir), i: POINTS.indexOf(n) });
     this.racine.visible = false;
     scene.add(this.racine);

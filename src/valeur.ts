@@ -20,22 +20,52 @@ export function prixVehicule(f: Fiche): number {
 
 export type Difficulte = "facile" | "moyen" | "difficile" | "libre";
 /** Règles d'argent. `plafond` : part maximale du portefeuille qu'un accident peut prendre, pour ne jamais ruiner une partie. */
-export const DIFFICULTES: Record<Difficulte, { nom: string; somme: number; gains: number; casse: number; plafond: number; dire: string }> = {
-  facile: { nom: "Facile", somme: 25_000, gains: 2, casse: 0.4, plafond: 0.08, dire: "Gains doublés, accidents presque indolores." },
-  moyen: { nom: "Moyen", somme: 15_000, gains: 1.3, casse: 0.75, plafond: 0.2, dire: "Gains majorés de 30 %, accidents raisonnables." },
-  difficile: { nom: "Difficile", somme: 5_000, gains: 1, casse: 1, plafond: 0.45, dire: "Gains normaux, chaque accident compte." },
-  libre: { nom: "Libre", somme: 15_000, gains: 1.3, casse: 0.75, plafond: 0.2, dire: "La somme de votre choix, avec les règles du niveau moyen." },
+export interface Regles {
+  gains: number; casse: number; plafond: number;
+  /** Cotisation, franchise et bonus-malus. Sans : chaque réparation se paie directement. */
+  assurance: boolean;
+  /** Trop de malus : l'assureur résilie le contrat. */
+  resiliation: boolean;
+  /** Véhicule hors d'état : dépanneuse jusqu'au garage. Sans : « repartir » répare sur place. */
+  remorquage: boolean;
+  /** Choc très violent : passage par l'hôpital. */
+  hopital: boolean;
+}
+const TOUT = { assurance: true, resiliation: true, remorquage: true, hopital: true };
+/** `libre` est la difficulté personnalisée : ses règles sont celles du joueur (`reglerPerso`). */
+export const DIFFICULTES: Record<Difficulte, Regles & { nom: string; somme: number; dire: string }> = {
+  facile: { nom: "Facile", somme: 25_000, gains: 2, casse: 0.4, plafond: 0.08, ...TOUT, resiliation: false, dire: "Gains doublés, accidents presque indolores." },
+  moyen: { nom: "Moyen", somme: 15_000, gains: 1.3, casse: 0.75, plafond: 0.2, ...TOUT, dire: "Gains majorés de 30 %, accidents raisonnables." },
+  difficile: { nom: "Difficile", somme: 5_000, gains: 1, casse: 1, plafond: 0.45, ...TOUT, dire: "Gains normaux, chaque accident compte." },
+  libre: { nom: "Personnalisé", somme: 15_000, gains: 1.3, casse: 0.75, plafond: 0.2, ...TOUT, dire: "Vos propres règles, à changer quand vous voulez." },
 };
+/** Bornes des curseurs de la difficulté personnalisée. */
+export const BORNES_PERSO = { gains: [0.5, 4, 0.1], casse: [0, 2, 0.05], plafond: [0.05, 1, 0.05] } as const;
+export const BASCULES_PERSO = ["assurance", "resiliation", "remorquage", "hopital"] as const;
+/** Applique des règles personnelles, même incomplètes ou abîmées. */
+export function reglerPerso(x: unknown) {
+  const q = (x && typeof x === "object" ? x : {}) as Partial<Regles>, r = DIFFICULTES.libre;
+  for (const k of Object.keys(BORNES_PERSO) as (keyof typeof BORNES_PERSO)[]) { const y = q[k], [a, b] = BORNES_PERSO[k]; if (typeof y === "number" && Number.isFinite(y)) r[k] = Math.max(a, Math.min(b, y)); }
+  for (const k of BASCULES_PERSO) if (typeof q[k] === "boolean") r[k] = q[k];
+}
+export function lirePerso(): Regles {
+  const { gains, casse, plafond, assurance, resiliation, remorquage, hopital } = DIFFICULTES.libre;
+  return { gains, casse, plafond, assurance, resiliation, remorquage, hopital };
+}
 
 /** Prix de reprise : 65 % du neuf, moins ce que coûtent les bosses. */
 export const prixReprise = (prix: number, total = 0) => Math.round((prix * 0.65 * (1 - 0.6 * Math.max(0, Math.min(1, total)))) / 50) * 50;
 
-export type Assurance = "franchise" | "aucune" | "gratuit";
-export const ASSURANCES: Record<Assurance, { nom: string; dire: string }> = {
-  franchise: { nom: "Assuré", dire: "Vous payez une petite franchise (100 € + 0,6 % de la valeur), puis 5 % du reste." },
-  aucune: { nom: "Sans assurance", dire: "Vous payez toute la réparation, au prix réel." },
-  gratuit: { nom: "Gratuit", dire: "Les accidents ne coûtent rien." },
+export type Assurance = "aucune" | "eco" | "franchise" | "tous" | "gratuit";
+/** Formules : franchise = `fixe` + `part` de la valeur ; `reste` : part du surplus laissée au joueur ; `prime` : cotisation par journée, en part de la valeur ; `remorquage` et `rachat` : part à payer. */
+export const ASSURANCES: Record<Assurance, { nom: string; dire: string; fixe: number; part: number; reste: number; prime: number; remorquage: number; rachat: number }> = {
+  aucune: { nom: "Sans assurance", dire: "Aucune cotisation, mais vous payez toute la réparation et le remorquage.", fixe: 0, part: 0, reste: 1, prime: 0, remorquage: 1, rachat: 1.8 },
+  eco: { nom: "Éco", dire: "Petite cotisation, grosse franchise, puis 40 % du reste à votre charge. Remorquage non compris.", fixe: 250, part: 0.02, reste: 0.4, prime: 0.0015, remorquage: 1, rachat: 1.4 },
+  franchise: { nom: "Confort", dire: "Petite franchise, puis 5 % du reste. La moitié du remorquage est prise en charge.", fixe: 100, part: 0.006, reste: 0.05, prime: 0.004, remorquage: 0.5, rachat: 1 },
+  tous: { nom: "Tous risques", dire: "Cotisation élevée, aucune franchise : réparation et remorquage entièrement pris en charge.", fixe: 0, part: 0, reste: 0, prime: 0.009, remorquage: 0, rachat: 0.7 },
+  gratuit: { nom: "Gratuit", dire: "Ni cotisation ni facture : les accidents ne coûtent rien.", fixe: 0, part: 0, reste: 0, prime: 0, remorquage: 0, rachat: 0 },
 };
+export const franchiseDe = (a: Assurance, prix: number) => Math.round((ASSURANCES[a].fixe + prix * ASSURANCES[a].part) / 10) * 10;
 
 export interface Facture {
   /** Coût réel de la réparation. */
@@ -67,14 +97,33 @@ export function factureReparation(d: EtatDegats, prix: number, assurance: Assura
   let total = lignes.reduce((s, l) => s + l.cout, 0);
   const epave = total > prix * SEUIL_EPAVE;
   if (epave) { total = Math.round((prix * 0.8) / 10) * 10; lignes = [{ nom: "véhicule détruit, remplacé", cout: total }]; }
-  const franchise = 100 + prix * 0.006;
-  const aPayer = assurance === "gratuit" ? 0 : assurance === "aucune" ? total
-    : Math.round((Math.min(total, franchise) + Math.max(0, total - franchise) * 0.05) / 10) * 10;
+  const F = ASSURANCES[assurance], franchise = F.fixe + prix * F.part;
+  const aPayer = Math.round((Math.min(total, franchise) + Math.max(0, total - franchise) * F.reste) / 10) * 10;
   return { total, aPayer, epave, lignes };
 }
 
 /** Somme réellement prélevée : adoucie par la difficulté, et jamais plus qu'une part du portefeuille. */
-export function aPrelever(f: Facture, credits: number, d: Difficulte): number {
+export function aPrelever(f: Facture, credits: number, d: Difficulte, remise = 1): number {
   const { casse, plafond } = DIFFICULTES[d];
-  return Math.max(0, Math.min(credits, Math.round(Math.min(f.aPayer * casse, credits * plafond) / 10) * 10));
+  return Math.max(0, Math.min(credits, Math.round(Math.min(f.aPayer * casse * remise, credits * plafond) / 10) * 10));
+}
+
+/** Véhicule qui ne peut plus rouler : moteur cassé, deux roues perdues ou coque détruite. */
+export const horsService = (d: EtatDegats) => d.moteurCasse || d.total >= 0.95 || d.roues.filter((r) => r >= 1).length >= 2;
+
+/** Choc que le corps encaisse mal (m/s, environ 90 km/h, 65 à moto) : passage par l'hôpital. */
+export const CHOC_GRAVE = { voiture: 25, moto: 18 };
+/** Gros dégâts : à partir de là, remplacer le véhicule se discute. */
+export const grosDegats = (d: EtatDegats, f: Facture) => f.epave || d.total >= 0.7;
+/** Remplacement par le même modèle : part du prix neuf laissée au joueur une fois l'épave reprise et l'assurance passée. */
+export const REMPLACEMENT = { occasion: 0.08, neuf: 0.3 };
+export const prixRemplacement = (prix: number, s: keyof typeof REMPLACEMENT, d: Difficulte, assurance: Assurance, remise = 1) =>
+  Math.round((prix * REMPLACEMENT[s] * DIFFICULTES[d].casse * ASSURANCES[assurance].rachat * remise) / 10) * 10;
+/** Hôpital : forfait journalier, puis taxi jusqu'au garage. */
+export const coutHopital = (metres: number, credits: number) => Math.min(credits, Math.round((23 + 4 + (metres / 1000) * 2) / 5) * 5);
+
+/** Dépannage : forfait de prise en charge, puis prix au kilomètre de route jusqu'au garage. */
+export const REMORQUAGE = { forfait: 80, parKm: 15 };
+export function coutRemorquage(metres: number, assurance: Assurance, credits: number, d: Difficulte, remise = 1): number {
+  return Math.max(0, Math.min(credits, Math.round(((REMORQUAGE.forfait + (metres / 1000) * REMORQUAGE.parKm) * DIFFICULTES[d].casse * ASSURANCES[assurance].remorquage * remise) / 5) * 5));
 }

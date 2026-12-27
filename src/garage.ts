@@ -2,8 +2,10 @@
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
+import { type IdEnseigne, remiser } from "./enseignes.ts";
 import { carnetNeuf, lireCarnet, type Carnet, type Organe } from "./usure.ts";
-import { DIFFICULTES } from "./valeur.ts";
+import { DIFFICULTES, type Assurance } from "./valeur.ts";
+import { lirePolice, type Police } from "./assurance.ts";
 import type { StockageSimple } from "./carte/memoire.ts";
 import type { Obstacle } from "./chocs.ts";
 import type { EtatDegats } from "./degats.ts";
@@ -13,6 +15,10 @@ import type { FicheVoiture } from "./voitures.ts";
 export interface Garage {
   id: string;
   nom: string;
+  /** Enseigne affichée, enseigne propre (hors bac à sable) et lieu : voir `habillerGarages`. */
+  enseigne?: IdEnseigne;
+  propre?: IdEnseigne;
+  lieu?: string;
   x: number;
   z: number;
   /** Cap (rad) de la baie : avant = (sin cap, -cos cap), droite = (cos cap, sin cap). */
@@ -310,6 +316,8 @@ interface EtatGarageStocke {
   preparations: Record<string, PreparationVehicule>;
   /** Véhicules achetés, « genre:id ». Absent : partie d'avant la campagne. */
   possedes?: string[];
+  /** Contrat d'assurance, bonus-malus compris. */
+  police?: Police;
   /** Kilométrage et usure, « genre:id ». */
   carnets?: Record<string, Carnet>;
 }
@@ -332,6 +340,8 @@ export class GestionnaireGarage {
 
   /** Bac à sable : tout est offert, rien ne se gagne ni ne se dépense. */
   illimite = false;
+  /** Coefficient de prix de l'atelier ouvert (pièces, peinture, jantes) : remises du réseau. */
+  tarif = 1;
 
   constructor(storage: StockageSimple | null = stockageNavigateur(), cle = CLE_GARAGE) {
     this.storage = storage;
@@ -355,6 +365,7 @@ export class GestionnaireGarage {
       if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.round(p.credits));
       if (typeof p.depart === "number" && Number.isFinite(p.depart)) this.etat.depart = Math.max(0, Math.min(CREDITS_MAX, Math.round(p.depart)));
       this.etat.possedes = Array.isArray(p.possedes) ? p.possedes.filter((c): c is string => typeof c === "string") : undefined;
+      if (p.police) this.etat.police = lirePolice(p.police);
       if (p.carnets && typeof p.carnets === "object") this.etat.carnets = Object.fromEntries(Object.entries(p.carnets).map(([k, c]) => [k, lireCarnet(c)]));
       if (p.preparations && typeof p.preparations === "object") this.etat.preparations = p.preparations;
     } catch { /* données invalides : valeurs par défaut */ }
@@ -375,11 +386,17 @@ export class GestionnaireGarage {
     return this.etat.credits;
   }
 
+  /** Formule reprise d'une partie d'avant les contrats. */
+  formuleInitiale: Assurance = "franchise";
+  get police(): Police { return (this.etat.police ??= lirePolice(null, this.formuleInitiale)); }
+  garderPolice() { this.sauver(); }
+
   get depart(): number { return this.etat.depart ?? CREDITS_DEPART; }
   /** Fixe l'argent de départ et repart de cette somme. Rend la somme retenue. */
   reglerDepart(montant: number): number {
     const m = Number.isFinite(montant) ? Math.max(0, Math.min(CREDITS_MAX, Math.round(montant))) : this.depart;
     this.etat.depart = m; this.etat.credits = m;
+    this.etat.police = lirePolice(null, this.police.formule);
     this.sauver();
     return m;
   }
@@ -423,6 +440,8 @@ export class GestionnaireGarage {
   /** Carnet du véhicule, modifiable sur place ; `garderCarnets` l'enregistre. */
   carnet(genre: GenreVehicule, id: string): Carnet { return ((this.etat.carnets ??= {})[this.cleVeh(genre, id)] ??= carnetNeuf()); }
   garderCarnets() { this.sauver(); }
+  /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
+  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { Object.assign(this.carnet(genre, id), c); this.sauver(); }
   /** Paie et remet un organe à neuf. */
   entretenir(genre: GenreVehicule, id: string, organe: Organe, prix: number): { ok: boolean; raison?: string } {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
@@ -465,7 +484,7 @@ export class GestionnaireGarage {
     const spec = CATEGORIES_PIECES.find((c) => c.id === cat);
     if (!spec) return 0;
     const brut = spec.prix[n];
-    return genre === "moto" ? Math.round((brut * FACTEUR_PRIX_MOTO) / 50) * 50 : brut;
+    return remiser(genre === "moto" ? Math.round((brut * FACTEUR_PRIX_MOTO) / 50) * 50 : brut, this.tarif);
   }
 
   acheterPiece(genre: GenreVehicule, id: string, cat: CategoriePiece, niveau: number): { ok: boolean; raison?: string } {
@@ -492,7 +511,7 @@ export class GestionnaireGarage {
       if (valeur === null) { prep.couleur = null; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Couleur invalide" };
       if (!prep.couleursAchetees.includes(valeur)) {
-        if (!this.depenser(PRIX_PEINTURE)) return { ok: false, raison: `Crédits insuffisants (${PRIX_PEINTURE} €)` };
+        if (!this.depenser(remiser(PRIX_PEINTURE, this.tarif))) return { ok: false, raison: `Crédits insuffisants (${remiser(PRIX_PEINTURE, this.tarif)} €)` };
         prep.couleursAchetees.push(valeur);
       }
       prep.couleur = valeur;
@@ -500,7 +519,7 @@ export class GestionnaireGarage {
       if (valeur === null) { prep.jantes = null; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Teinte invalide" };
       if (!prep.jantesAchetees.includes(valeur)) {
-        if (!this.depenser(PRIX_JANTES)) return { ok: false, raison: `Crédits insuffisants (${PRIX_JANTES} €)` };
+        if (!this.depenser(remiser(PRIX_JANTES, this.tarif))) return { ok: false, raison: `Crédits insuffisants (${remiser(PRIX_JANTES, this.tarif)} €)` };
         prep.jantesAchetees.push(valeur);
       }
       prep.jantes = valeur;
@@ -508,13 +527,13 @@ export class GestionnaireGarage {
       if (valeur === null || valeur === "aucun") { prep.accent = valeur; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Teinte invalide" };
       if (!prep.accentsAchetes.includes(valeur)) {
-        if (!this.depenser(PRIX_ACCENT)) return { ok: false, raison: `Crédits insuffisants (${PRIX_ACCENT} €)` };
+        if (!this.depenser(remiser(PRIX_ACCENT, this.tarif))) return { ok: false, raison: `Crédits insuffisants (${remiser(PRIX_ACCENT, this.tarif)} €)` };
         prep.accentsAchetes.push(valeur);
       }
       prep.accent = valeur;
     } else if (champ === "aileron") {
       if (valeur === true && !prep.aileronAchete) {
-        if (!this.depenser(PRIX_AILERON)) return { ok: false, raison: `Crédits insuffisants (${PRIX_AILERON} €)` };
+        if (!this.depenser(remiser(PRIX_AILERON, this.tarif))) return { ok: false, raison: `Crédits insuffisants (${remiser(PRIX_AILERON, this.tarif)} €)` };
         prep.aileronAchete = true;
       }
       prep.aileron = valeur === null ? null : Boolean(valeur);

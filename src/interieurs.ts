@@ -153,6 +153,9 @@ const MODELES: Record<string, Part> = {
   plaid: { ...NU, combine: "dalle", volant: "demi", decor: "carbone", teinteDecor: undefined, hautDecor: 0.034, portes: ANTHRACITE, sellerie: 0x17181b, bourrelets: 0x17181b },
   foudre_x: { ...NU, combine: "dalle", volant: "aplati", teinteDecor: 0x4b2f1f, hautDecor: 0.034, bas: SABLE, portes: SABLE, sellerie: SABLE, bourrelets: SABLE },
   monolithe: { ...EPURE, volant: "aplati", decor: "noir", teinteDecor: 0x6f7277, hautDecor: 0.05, planche: 0x3a3c40, bas: GRIS, portes: GRIS, sellerie: GRIS, bourrelets: NOIR },
+  // Hybrides : petit combiné numérique, grande tablette, sélecteur
+  shizuku: { combine: "dalle", ecran: "tablette", volant: "aplati", aerateurs: "fente", decor: "noir", hautDecor: 0.024, levier: "selecteur", sellerie: 0x232428, bourrelets: GRIS, piqure: 0x35c4cc, lueur: BLANC_NUIT },
+  yamaneko: { combine: "deux", ecran: "tablette", aerateurs: "rect", decor: "noir", hautDecor: 0.034, levier: "selecteur", sellerie: ANTHRACITE, bourrelets: NOIR, piqure: 0x35c4cc, lueur: BLEU_NUIT },
   // Familiales, SUV, utilitaires
   avant_rs: { combine: "dalle", ecran: "integre", largeEcran: 1.2, centre: "ecran", branches: true, aerateurs: "fente", decor: "noir", hautDecor: 0.06, meplat: true, sellerie: 0x17181b, bourrelets: 0x17181b, piqure: 0xb5121b, levier: "selecteur" },
   fjord: { combine: "bloc", ecran: "aucun", volant: "trois", rayonVolant: 0.19, decor: "bois", teinteDecor: 0xa8713c, hautDecor: 0.018, planche: 0x1d1e21, bas: 0x222327, portes: 0x222327, sellerie: 0x1b1b1d, bourrelets: 0x1b1b1d, lueur: VERT_NUIT },

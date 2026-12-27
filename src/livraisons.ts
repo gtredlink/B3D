@@ -6,6 +6,7 @@
 import { MOTOS } from "./motos.ts";
 import { VOITURES } from "./voitures.ts";
 import { borne } from "./physique/maths.ts";
+import { MOTIF_PISTE, MOTIFS, profilDe, PROFILS, type GenreLieu, type LieuTaxi, type MotifTaxi, type ProfilTaxi } from "./lieux.ts";
 
 export type TailleColis = "S" | "M" | "L" | "XL";
 
@@ -32,6 +33,9 @@ export interface PointRelais {
   cap: number;
   difficulte: number;
 }
+
+/** Point de prise ou de dépose : relais pour un colis, lieu (avec son genre) pour un client. */
+export type PointCourse = PointRelais & { genre?: GenreLieu; bord?: number };
 
 export const RAYON_RELAIS = 7.5;
 export const VITESSE_ARRET_RELAIS = 2.2; // m/s (~8 km/h)
@@ -96,8 +100,8 @@ export interface MissionLivraison {
   taille: TailleColis;
   emplacements: number;
   poidsKg: number;
-  depart: PointRelais;
-  arrivee: PointRelais;
+  depart: PointCourse;
+  arrivee: PointCourse;
   distanceM: number;
   recompenseBase: number;
   tempsCible: number;
@@ -110,6 +114,9 @@ export interface MissionLivraison {
   passagers: number;
   /** Défi facultatif : arriver sous `cible` L/100 (équivalent essence). Raté, il ne coûte rien. */
   eco?: DefiEco;
+  /** Taxi : pourquoi le client voyage, et ce qui compte pour lui. */
+  raison?: string;
+  profil?: ProfilTaxi;
 }
 export interface DefiEco { cible: number; litres: number; metres: number }
 export const BONUS_ECO = 0.35;
@@ -179,17 +186,11 @@ const CATALOGUE_COLIS: Record<TailleColis, { titres: string[]; poids: [number, n
   },
 };
 
-const CLIENTS_TAXI: Record<number, string[]> = {
-  1: ["Voyageur pressé", "Médecin de garde", "Touriste perdu", "Pilote sans volant", "Cliente du marché"],
-  2: ["Couple en week-end", "Deux randonneurs", "Deux collègues"],
-  3: ["Trois musiciens", "Famille avec enfant", "Trois surfeurs"],
-  4: ["Équipe de mécanos", "Bande d'amis", "Famille au complet"],
-};
 const MASSE_PASSAGER = 75;
 /** Accélération (m/s²) au-delà de laquelle les passagers se plaignent. */
-export const SEUIL_CONFORT = 4.5;
+export const SEUIL_CONFORT = 5.2;
 
-/** Forme enregistrée d'une mission : les relais sont repris par identifiant. */
+/** Forme enregistrée d'une mission : relais et lieux sont repris par identifiant. */
 export type MissionSauvee = Omit<MissionLivraison, "depart" | "arrivee"> & { depart: string; arrivee: string };
 
 export class GestionnaireLivraisons {
@@ -200,6 +201,7 @@ export class GestionnaireLivraisons {
   actives: MissionLivraison[] = [];
   livrees = 0;
   private relais: readonly PointRelais[] = [];
+  private lieux: readonly LieuTaxi[] = [];
   private seq = 1;
   private graine: number;
 
@@ -212,8 +214,9 @@ export class GestionnaireLivraisons {
     return this.graine / 2147483647;
   }
 
-  definirRelais(relais: readonly PointRelais[]) {
+  definirRelais(relais: readonly PointRelais[], lieux: readonly LieuTaxi[] = []) {
     this.relais = relais;
+    this.lieux = lieux;
     this.actives = [];
     this.rafraichirOffres();
   }
@@ -264,29 +267,46 @@ export class GestionnaireLivraisons {
     };
   }
 
+  /** Motif, départ et arrivée qui vont ensemble ; à défaut de lieux, une visite d'un relais à l'autre. */
+  private tirerTrajet(passagers: number): { motif: MotifTaxi; depart: PointCourse; arrivee: PointCourse } | null {
+    const de = <T,>(l: readonly T[]) => l[Math.floor(this.alea() * l.length)];
+    const motifs = MOTIFS.filter((m) => m.clients.some((c) => c[1] === passagers) && this.lieux.some((l) => m.vers.includes(l.genre)) && this.lieux.some((l) => m.de.includes(l.genre)));
+    let secours: { motif: MotifTaxi; depart: PointCourse; arrivee: PointCourse } | null = null;
+    for (let k = 0; k < 24 && motifs.length; k++) {
+      const motif = de(motifs), depart = de(this.lieux.filter((l) => motif.de.includes(l.genre))), arrivees = this.lieux.filter((l) => l !== depart && motif.vers.includes(l.genre));
+      if (!arrivees.length) continue;
+      const arrivee = de(arrivees), d = Math.hypot(arrivee.x - depart.x, arrivee.z - depart.z);
+      secours ??= { motif, depart, arrivee };
+      // Ni saut de puce, ni traversée interminable, ni deux fois la même histoire à l'affiche
+      if (d >= 700 && d <= 9000 && !this.taxis.some((t) => t.raison === motif.raison)) return { motif, depart, arrivee };
+    }
+    if (secours) return secours;
+    if (this.relais.length < 2) return null;
+    const depart = de(this.relais);
+    return { motif: MOTIF_PISTE, depart, arrivee: de(this.relais.filter((r) => r !== depart)) };
+  }
+
   private creerTaxi(passagers: number): MissionLivraison | null {
-    const m = this.creerOffre("S");
-    if (!m) return null;
-    const titres = CLIENTS_TAXI[passagers];
-    const diff = (m.depart.difficulte + m.arrivee.difficulte) * 0.5;
+    const t = this.tirerTrajet(passagers);
+    if (!t) return null;
+    const { motif, depart, arrivee } = t, clients = motif.clients.filter((c) => c[1] === passagers), p = profilDe(motif.profil);
+    const distanceM = Math.round(Math.max(220, Math.hypot(arrivee.x - depart.x, arrivee.z - depart.z))), diff = (depart.difficulte + arrivee.difficulte) * 0.5;
     return {
-      ...m,
       id: `taxi-${this.seq++}`,
-      titre: titres[Math.floor(this.alea() * titres.length)],
-      emplacements: 0,
-      poidsKg: passagers * MASSE_PASSAGER,
-      recompenseBase: Math.round(borne((120 + m.distanceM * 0.2) * diff * (1 + 0.18 * (passagers - 1)), 120, 3400) / 10) * 10,
+      titre: clients[Math.floor(this.alea() * clients.length)][0],
+      raison: motif.raison, profil: motif.profil,
+      taille: "S", emplacements: 0, poidsKg: passagers * MASSE_PASSAGER, depart, arrivee, distanceM,
+      recompenseBase: Math.round(borne((120 + distanceM * 0.2) * diff * (1 + 0.18 * (passagers - 1)), 120, 3400) / 10) * 10,
       // Les routes font environ 1,4 fois le vol d'oiseau.
-      tempsCible: Math.round((m.distanceM * 1.4) / 21 + 25),
-      fragile: false,
-      passagers,
-      eco: m.eco && { ...m.eco, cible: cibleEco("S", passagers, 0) },
+      tempsCible: Math.round(((distanceM * 1.4) / 21 + 25) * p.temps),
+      fragile: false, statut: "disponible", integrite: 100, tempsEcoule: 0, passagers,
+      eco: this.alea() < 0.5 ? { cible: cibleEco("S", passagers, 0), litres: 0, metres: 0 } : undefined,
     };
   }
 
   private completerTaxis() {
     // Toujours au moins un client seul : la course reste possible à moto.
-    while (this.taxis.length < 3 && this.relais.length >= 2) {
+    while (this.taxis.length < 3) {
       const seul = !this.taxis.some((m) => m.passagers === 1);
       const m = this.creerTaxi(seul ? 1 : 1 + Math.floor(this.alea() * 4));
       if (!m) break;
@@ -297,8 +317,8 @@ export class GestionnaireLivraisons {
   rafraichirOffres() {
     this.offres = [];
     this.taxis = [];
-    if (this.relais.length < 2) return;
     this.completerTaxis();
+    if (this.relais.length < 2) return;
     // Assure un éventail équilibré couvrant S, M, L et XL à chaque tirage
     const tailles: TailleColis[] = ["S", "S", "M", "M", "L", "XL"];
     for (const t of tailles) {
@@ -368,7 +388,9 @@ export class GestionnaireLivraisons {
     const nombre = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
     for (const s of sauvees as Partial<MissionSauvee>[]) {
       if (!s || typeof s !== "object") continue;
-      const depart = this.relais.find((r) => r.id === s.depart), arrivee = this.relais.find((r) => r.id === s.arrivee);
+      // Les courses d'avant les lieux allaient de relais en relais : elles se terminent telles quelles.
+      const point = (id?: string): PointCourse | undefined => this.relais.find((r) => r.id === id) ?? this.lieux.find((l) => l.id === id);
+      const depart = point(s.depart), arrivee = point(s.arrivee);
       if (!depart || !arrivee || !s.taille || !(s.taille in ORDRE_TAILLE) || typeof s.titre !== "string") continue;
       if (s.statut !== "a_recuperer" && s.statut !== "en_cours") continue;
       const { emplacements, poidsKg, distanceM, recompenseBase, tempsCible, integrite, tempsEcoule, passagers } = s;
@@ -378,6 +400,8 @@ export class GestionnaireLivraisons {
         id: `reprise-${this.seq++}`, titre: s.titre, taille: s.taille, statut: s.statut, fragile: s.fragile === true, depart, arrivee,
         emplacements, poidsKg, distanceM, recompenseBase, tempsCible, integrite: Math.min(100, integrite), tempsEcoule, passagers,
         eco: s.eco && nombre(s.eco.cible) && nombre(s.eco.litres) && nombre(s.eco.metres) ? { cible: s.eco.cible, litres: s.eco.litres, metres: s.eco.metres } : undefined,
+        raison: passagers > 0 && typeof s.raison === "string" ? s.raison : undefined,
+        profil: s.profil && Object.hasOwn(PROFILS, s.profil) ? s.profil : undefined,
       });
     }
   }
@@ -399,7 +423,7 @@ export class GestionnaireLivraisons {
     const exces = Math.min(acceleration, 14) - SEUIL_CONFORT;
     if (!(exces > 0)) return;
     for (const m of this.actives) {
-      if (estTaxi(m) && m.statut === "en_cours") m.integrite = Math.max(0, m.integrite - exces * 2.4 * dt);
+      if (estTaxi(m) && m.statut === "en_cours") m.integrite = Math.max(0, m.integrite - exces * 1.6 * profilDe(m.profil).confort * dt);
     }
   }
 
@@ -408,7 +432,7 @@ export class GestionnaireLivraisons {
     const msgs: string[] = [];
     for (const m of this.actives) {
       if (m.statut !== "en_cours") continue;
-      const mult = m.fragile || estTaxi(m) ? 2.2 : 1.0;
+      const mult = estTaxi(m) ? 1.7 * profilDe(m.profil).confort : m.fragile ? 2.2 : 1.0;
       const perte = borne((intensite - 3.0) * 3.8 * mult, 1, 55);
       m.integrite = Math.max(0, Math.round(m.integrite - perte));
       if (estTaxi(m)) msgs.push(`Passagers secoués (confort ${m.integrite} %)`);
@@ -443,10 +467,10 @@ export class GestionnaireLivraisons {
           const factInt = Math.max(0.25, m.integrite / 100);
           const baseAjustee = Math.round(m.recompenseBase * factInt);
           const penaliteCasse = m.recompenseBase - baseAjustee;
-          const bonusRapide = m.tempsEcoule <= m.tempsCible ? Math.round(m.recompenseBase * 0.20) : 0;
+          const p = profilDe(m.profil), bonusRapide = m.tempsEcoule <= m.tempsCible ? Math.round(m.recompenseBase * p.rapide) : 0;
           // Colis fragile intact, ou pourboire des passagers bien conduits.
           const bonusIntact = estTaxi(m)
-            ? Math.round(m.recompenseBase * 0.25 * borne((m.integrite - 60) / 40, 0, 1))
+            ? Math.round(m.recompenseBase * p.pourboire * borne((m.integrite - 60) / 40, 0, 1))
             : m.fragile && m.integrite >= 98 ? Math.round(m.recompenseBase * 0.15) : 0;
           const conso = m.eco ? consoEco(m.eco) : null, bonusEco = m.eco && conso !== null && m.eco.metres > m.distanceM * 0.6 && conso <= m.eco.cible ? Math.round(m.recompenseBase * BONUS_ECO) : 0;
           const gain = Math.round(Math.max(50, baseAjustee + bonusRapide + bonusIntact + bonusEco) * (estTaxi(m) ? this.majorationTaxi : 1));

@@ -1,5 +1,6 @@
 /** Camion porteur, camping-car et grand fourgon du trafic : peaux galbées d'un seul tenant, vrais passages de roue, cabine vitrée et habitée. */
 import * as THREE from "three";
+import { teteTrafic } from "./autoConducteur.ts";
 import { M, Soupe } from "./autoCoque.ts";
 
 const NOIR = 0x0c0e11, BRUT = 0x1b1d21, BLANC = 0xeef0f1, ROUGE = 0xc4161c, ALU = 0xc3c8ce, VERRE_PHARE = 0xdde4ea;
@@ -80,14 +81,13 @@ const outils = (so: Soupe) => ({
   galbe: (rayon: number, long: number, x: number, y: number, z: number, m: number, c: number, rx = 0, rz = 0) => so.geo(new THREE.CapsuleGeometry(rayon, long, 4, 12), m, c, place(x, y, z, rx, 0, rz)),
 });
 
-/** Conducteur casqué, volant, tableau de bord et deux sièges. `y` : assise, `z` : dossier. */
+/** Conducteur, volant, tableau de bord et deux sièges. `y` : assise, `z` : dossier. */
 function poste(so: Soupe, larg: number, y: number, z: number, avant: number, veste: number) {
   const { boite, galbe } = outils(so), x = -larg * 0.25;
   for (const s of [-1, 1]) { boite(0.5, 0.14, 0.5, s * larg * 0.25, y - 0.05, z - 0.25, M.TISSU, BRUT); boite(0.48, 0.66, 0.12, s * larg * 0.25, y + 0.3, z + 0.02, M.TISSU, BRUT, 0.14); boite(0.26, 0.18, 0.09, s * larg * 0.25, y + 0.74, z + 0.09, M.TISSU, BRUT, 0.14); }
   galbe(0.17, 0.26, x, y + 0.28, z - 0.17, M.TISSU, veste, 0.1);
   for (const s of [-1, 1]) galbe(0.052, 0.42, x + s * 0.2, y + 0.32, z - 0.38, M.TISSU, veste, 1.25);
-  so.geo(new THREE.SphereGeometry(0.145, 16, 12).scale(0.92, 1.05, 1.06), M.LAQUE, 0xf2f3f4, place(x, y + 0.72, z - 0.2));
-  so.geo(new THREE.SphereGeometry(0.15, 14, 6, 0, Math.PI, Math.PI * 0.36, Math.PI * 0.26).scale(0.9, 1.05, 1.06), M.LAQUE, NOIR, place(x, y + 0.72, z - 0.203, 0, Math.PI, 0));
+  teteTrafic(so, x, y + 0.72, z - 0.2, veste >> 3);
   so.geo(new THREE.TorusGeometry(0.21, 0.018, 6, 20), M.PLASTIQUE, NOIR, place(x, y + 0.26, z - 0.64, -0.75, 0, 0));
   boite(larg - 0.24, 0.24, 0.36, 0, y + 0.1, (avant + z - 0.72) / 2, M.PLASTIQUE, BRUT);
 }

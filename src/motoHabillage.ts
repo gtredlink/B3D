@@ -6,6 +6,7 @@ import type { Gabarit } from "./motoGabarit.ts";
 import { glace, tableauDeBord } from "./motoPieces.ts";
 import { outils, type Prets } from "./motoOutils.ts";
 import { portraitMoto } from "./motoPortraits.ts";
+import { aProue, proue } from "./motoProues.ts";
 
 export interface Habit { stop: P3; stopTaille: P3; tableauFixe: boolean }
 const VITRE = matiere(0xbfd4e6, 0.05), VITRE_FUMEE = matiere(0x2a3038, 0.05), BLANC = matiere(0xf2f2ee, 0.5), LENTILLE = matiere(0xe8f2ff, 0.05, 0, 1, 1.4);
@@ -81,49 +82,11 @@ function aileron(F: Forge, m: Matiere, a: P3, b: P3, corde: number) {
   F.de(m).grille(P, { fermeV: true });
 }
 
-/** Conduits d'appui : deux ou trois lames courtes fermées par une joue galbée, serrées contre le flanc. */
-function conduit(F: Forge, joue: Matiere, w: number, y: number, z: number, h: number, lames: number) {
-  const xo = w + 0.042;
-  panneau(F, joue, [
-    [[xo - 0.012, y, z + 0.012], [xo - 0.002, y - 0.006, z + 0.07], [xo - 0.01, y - 0.016, z + 0.125]],
-    [[xo + 0.002, y - h * 0.5, z], [xo + 0.006, y - h * 0.52, z + 0.065], [xo - 0.004, y - h * 0.55, z + 0.13]],
-    [[xo - 0.016, y - h, z + 0.02], [xo - 0.006, y - h - 0.004, z + 0.07], [xo - 0.014, y - h - 0.01, z + 0.12]],
-  ], { sub: 3, ep: 0.006 });
-  for (let i = 0; i < lames; i++) { const yl = y - 0.006 - (h - 0.012) * (i / (lames - 1)); aileron(F, NOIRMAT, [w * 0.84, yl + 0.012, z + 0.02], [xo - 0.004, yl + 0.004, z + 0.022], 0.09); }
-}
-
-/** Regards des superbikes à face propre. `bd` pose un bandeau sur le nez : lignes [x, y] en unités du nez, matière, avancée. */
+/** Regards des petites sportives à face propre. `bd` pose un bandeau sur le nez : lignes [x, y] en unités du nez, matière, avancée. */
 function visage(F: Forge, id: string, bd: (pts: [number, number][][], m: Matiere, d: number) => void) {
   const NOIR = matiere(0x050506, 0.9), paire = (pts: [number, number][][], m: Matiere, d: number) => F.sym(() => bd(pts, m, d));
   const centre = (l: [number, number][], m: Matiere, d: number) => bd(l.map(([x, y]) => [[-x, y], [0, y], [x, y]]), m, d);
-  if (id === "pelerin") {
-    // Grande bouche d'air trapézoïdale au milieu, optiques très fines rejetées sur les côtés.
-    centre([[0.044, 0.026], [0.058, -0.012], [0.046, -0.05]], NOIR, 0.014);
-    paire([[[0.058, 0.022], [0.104, 0.05], [0.156, 0.068]], [[0.066, -0.012], [0.108, 0.012], [0.15, 0.04]]], NOIRBRILLANT, 0.013);
-    paire([[[0.068, 0.006], [0.106, 0.028], [0.142, 0.048]], [[0.071, -0.006], [0.108, 0.016], [0.142, 0.04]]], LENTILLE, 0.018);
-    paire([[[0.06, 0.023], [0.104, 0.049], [0.155, 0.067]], [[0.061, 0.017], [0.105, 0.043], [0.154, 0.062]]], BLANC_LED, 0.022);
-  } else if (id === "gypaete") {
-    // Optique unique verticale au centre, une prise d'air de chaque côté, soulignée d'un feu de jour.
-    centre([[0.03, 0.058], [0.034, 0.01], [0.026, -0.052]], NOIRBRILLANT, 0.018);
-    centre([[0.021, 0.044], [0.025, 0.026], [0.024, 0.01]], LENTILLE, 0.024);
-    centre([[0.023, 0.002], [0.021, -0.018], [0.016, -0.036]], LENTILLE, 0.024);
-    paire([[[0.044, 0.012], [0.082, 0.026], [0.124, 0.04]], [[0.042, -0.044], [0.08, -0.034], [0.112, -0.006]]], NOIR, 0.013);
-    paire([[[0.043, 0.02], [0.084, 0.036], [0.136, 0.052]], [[0.043, 0.012], [0.083, 0.028], [0.133, 0.045]]], BLANC_LED, 0.02);
-  } else if (id === "hobereau") {
-    // Gros bloc central à deux étages, en écusson ; prises d'air simples, sans feu de jour.
-    centre([[0.05, 0.066], [0.062, 0.03], [0.05, -0.02], [0.028, -0.062]], NOIRBRILLANT, 0.017);
-    centre([[0.041, 0.054], [0.051, 0.03], [0.045, 0.01]], LENTILLE, 0.023);
-    centre([[0.039, -0.002], [0.034, -0.024], [0.022, -0.048]], REFLECTEUR, 0.023);
-    centre([[0.017, -0.01], [0.018, -0.024], [0.012, -0.038]], LENTILLE, 0.027);
-    paire([[[0.07, -0.002], [0.096, 0.012], [0.124, 0.024]], [[0.056, -0.044], [0.086, -0.034], [0.112, -0.012]]], NOIR, 0.013);
-  } else if (id === "circaete") {
-    // Museau à lames : fentes d'appui au-dessus, petits projecteurs enfoncés dessous.
-    centre([[0.026, -0.012], [0.032, -0.03], [0.024, -0.05]], NOIR, 0.014);
-    paire([[[0.052, 0.036], [0.092, 0.05], [0.142, 0.063]], [[0.056, 0.026], [0.094, 0.036], [0.138, 0.053]]], NOIR, 0.013);
-    paire([[[0.044, 0.002], [0.084, 0.01], [0.126, 0.022]], [[0.044, -0.042], [0.082, -0.038], [0.112, -0.014]]], NOIRBRILLANT, 0.013);
-    paire([[[0.056, -0.008], [0.072, -0.004], [0.088, 0.0]], [[0.057, -0.031], [0.072, -0.03], [0.086, -0.026]]], LENTILLE, 0.018);
-    paire([[[0.094, 0.004], [0.108, 0.01], [0.122, 0.017]], [[0.093, -0.003], [0.107, 0.003], [0.12, 0.01]]], BLANC_LED, 0.018);
-  } else if (id === "martinet125") {
+  if (id === "martinet125") {
     // Gros projecteur rectangulaire unique, typique des années 90.
     centre([[0.082, 0.05], [0.09, 0.0], [0.08, -0.056]], NOIRBRILLANT, 0.016);
     centre([[0.07, 0.04], [0.077, 0.0], [0.068, -0.045]], REFLECTEUR, 0.021);
@@ -132,22 +95,14 @@ function visage(F: Forge, id: string, bd: (pts: [number, number][][], m: Matiere
     // Deux amandes basses et étirées, séparées par un bec peint.
     paire([[[0.024, 0.024], [0.08, 0.036], [0.142, 0.05]], [[0.026, -0.03], [0.084, -0.026], [0.138, 0.012]]], NOIRBRILLANT, 0.015);
     paire([[[0.032, 0.014], [0.08, 0.026], [0.13, 0.04]], [[0.034, -0.021], [0.084, -0.017], [0.127, 0.014]]], LENTILLE, 0.021);
-  } else if (id === "crecerelle250") {
+  } else {
     // Large optique trapézoïdale à deux ampoules, partagée par un montant.
     centre([[0.1, 0.05], [0.125, 0.012], [0.094, -0.05]], NOIRBRILLANT, 0.015);
     paire([[[0.006, 0.039], [0.05, 0.039], [0.09, 0.038]], [[0.006, 0.006], [0.058, 0.008], [0.112, 0.012]], [[0.006, -0.039], [0.05, -0.039], [0.083, -0.037]]], LENTILLE, 0.022);
-  } else {
-    // Triple optique : deux yeux tirés vers l'arrière et un projecteur central, bouche d'air en dessous.
-    centre([[0.034, 0.034], [0.04, 0.012], [0.028, -0.01]], NOIRBRILLANT, 0.016);
-    centre([[0.024, 0.025], [0.028, 0.012], [0.02, -0.002]], LENTILLE, 0.022);
-    centre([[0.036, -0.022], [0.046, -0.036], [0.036, -0.054]], NOIR, 0.014);
-    paire([[[0.046, 0.03], [0.096, 0.054], [0.158, 0.078]], [[0.05, -0.02], [0.1, 0.0], [0.146, 0.042]]], NOIRBRILLANT, 0.014);
-    paire([[[0.056, 0.012], [0.096, 0.03], [0.138, 0.054]], [[0.058, -0.01], [0.098, 0.008], [0.134, 0.04]]], LENTILLE, 0.019);
-    paire([[[0.05, 0.026], [0.096, 0.048], [0.152, 0.071]], [[0.05, 0.019], [0.096, 0.041], [0.15, 0.065]]], BLANC_LED, 0.023);
   }
 }
 const ROUGE_COURSE = matiere(0xd0202a, 0.3, 0.1);
-const VISAGES = new Set(["pelerin", "gypaete", "hobereau", "circaete", "aspic", "martinet125", "colibri125", "crecerelle250"]);
+const VISAGES = new Set(["martinet125", "colibri125", "crecerelle250"]);
 
 /** Cache latéral triangulaire des classiques, plaqué sur la boucle du cadre. */
 const cacheLateral = (F: Forge, m: Matiere, hs: number, x: number, h = 0.15, z0 = 0.07, z1 = 0.31) =>
@@ -536,20 +491,17 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
       F.de(st === "triple" && vr === "street" ? C.corps : NOIRMAT).coque([[zC - 0.27, 0.225, 0.25, 0.03, 2.6], [zC - 0.235, 0.19, 0.275, 0.085, 2.8, 0.6, 0.9, 0.45], [zC - 0.15, 0.158, 0.275, 0.122, 3.2, 0.55, 0.95, 0.45], [zC + 0.02, 0.145, 0.245, 0.135, 3.2, 0.55, 0.95, 0.45], [zC + 0.17, 0.158, 0.222, 0.105, 3, 0.55, 0.95, 0.45], [zC + 0.25, 0.18, 0.21, 0.04, 2.6]], { n: 16, sub: 3 });
     }
   } else if (genre === "sport") {
-    const id = G.f.id, pt = vr === "petite" || id === "libellule_400", hyper = vr === "hyper", k = pt ? 0.92 : hyper ? 1.08 : id === "hobereau" ? 0.94 : 1, w = (0.17 + 0.01 * Math.min(1, gros)) * (pt ? 0.99 : 1), yN = 2 * rAv + (pt ? 0.155 : 0.16), zN = zAv - (hyper ? 0.1 : pt ? 0.06 : 0.07), ht = pt ? 0.145 : 0.18;
+    const id = G.f.id, pt = vr === "petite" || id === "libellule_400", hyper = vr === "hyper", k = pt ? 0.92 : hyper ? 1.08 : 1, w = (0.17 + 0.01 * Math.min(1, gros)) * (pt ? 0.99 : 1), yN = 2 * rAv + (pt ? 0.155 : 0.16), zN = zAv - (hyper ? 0.1 : pt ? 0.06 : 0.07), ht = pt ? 0.145 : 0.18;
     const v4 = st === "v4", r1 = st === "r1", accent = C.accent;
-    carenage(F, G, { w, yN, zN, k, haut: 0, bouche: VISAGES.has(id) ? 0 : id === "r1_cp4" ? 1.3 : id === "supersport600" ? 1.2 : id === "daytona" ? 0.75 : 1,
+    const etrave = aProue(id); // tête de fourche et flancs propres à la moto (motoProues.ts)
+    if (etrave) proue(trousse(F, V, G)); else {
+    carenage(F, G, { w, yN, zN, k, haut: 0, bouche: VISAGES.has(id) ? 0 : id === "r1_cp4" ? 1.3 : id === "supersport600" ? 1.2 : 1,
       flanc: v4 || r1 || vr === "compresseur" || id === "busard" || id === "colibri125" ? null : accent,
-      sabot: v4 ? CARBONE : r1 || vr === "compresseur" || id === "libellule_400" ? NOIRMAT : hyper || st === "sportive" || id === "crecerelle250" ? accent : C.corps, plein: pt, fentes: id === "gypaete" ? 0 : v4 || hyper ? 2 : 1,
+      sabot: v4 ? CARBONE : r1 || vr === "compresseur" || id === "libellule_400" ? NOIRMAT : hyper || st === "sportive" || id === "crecerelle250" ? accent : C.corps, plein: pt, fentes: v4 || hyper ? 2 : 1,
       filets: id === "ouragan" ? [[accent, [0.12, 0.05], [0.5, 0.36], 0.005], [accent, [0.95, 0.04], [0.86, 0.96], 0.006]]
-        : id === "pelerin" ? [[BLANC, [0.84, 0.02], [0.84, 0.98], 0.006]]
-        : id === "gypaete" ? [[accent, [0.2, 0.08], [0.66, 0.95], 0.011]]
-        : id === "hobereau" ? [[accent, [0.72, 0.03], [0.76, 0.97], 0.014]]
-        : id === "circaete" ? [[accent, [0.62, 0.03], [0.74, 0.97], 0.013]]
         : id === "martinet125" ? [[accent, [0.44, 0.03], [0.44, 0.97], 0.034], [ROUGE_COURSE, [0.62, 0.03], [0.62, 0.97], 0.012]]
         : id === "crecerelle250" ? [[accent, [0.2, 0.05], [0.66, 0.95], 0.045], [ROUGE_COURSE, [0.36, 0.05], [0.8, 0.95], 0.009]]
-        : id === "colibri125" ? [[BLANC, [0.86, 0.03], [0.86, 0.97], 0.006]]
-        : id === "aspic" ? [[accent, [0.1, 0.12], [0.2, 0.95], 0.006], [accent, [0.93, 0.03], [0.9, 0.97], 0.012]] : [] });
+        : id === "colibri125" ? [[BLANC, [0.86, 0.03], [0.86, 0.97], 0.006]] : [] });
     // Optiques acérées enveloppant le nez, signatures distinctes par sportive.
     const ptN = (x: number, y: number, d = 0): P3 => {
       // Surface avant réelle du nez (coque e=4.2..4.6) : légèrement reculée vers l'extérieur et sur le haut du front.
@@ -658,12 +610,11 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
       F.de(ORANGE).galet([0.04, 0.008, 0.008], [b[0] + 0.035, b[1] + 0.002, b[2] - 0.022], [0, 0.15, 0.1], 0.003, 1);
     });
     // Ailerons courts, seulement sur celles qui en portent : un plan mat de quelques centimètres, deux étagés sur le V4.
-    if (id === "pelerin") F.sym(() => conduit(F, C.corps, w, yN + 0.0, zAv + 0.19, 0.1, 3));
-    else if (id === "aspic") F.sym(() => conduit(F, C.corps, w, yN - 0.03, zAv + 0.21, 0.062, 2));
-    else if (v4 || vr === "compresseur" || id === "sportive") F.sym(() => {
+    if (v4 || vr === "compresseur" || id === "sportive") F.sym(() => {
       aileron(F, NOIRMAT, [w * 0.86, yN - 0.02, zAv + 0.2], [w + 0.05, yN - 0.034, zAv + 0.225], 0.085);
       if (v4) aileron(F, NOIRMAT, [w * 0.86, yN - 0.075, zAv + 0.215], [w + 0.046, yN - 0.088, zAv + 0.24], 0.075);
     });
+    }
     // Réservoir bossu pour se coucher dessus.
     F.de(C.corps).coque(asseoir(nezRond([
       [zt(-0.05), hs + ht * 0.2, hs + ht * 0.62, 0.05, 3], [zt(0.12), hs - 0.01, hs + ht * 0.86, w * 0.62, 3.2, 0.9, 0.7, 0.55], [zt(0.38), hs - 0.03, hs + ht * 0.98, w * 0.86, 3.4, 0.8, 0.68, 0.6],

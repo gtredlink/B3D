@@ -1,5 +1,5 @@
 /**
- * Marques et modèles affichés : noms inventés. On reconnaît l'esprit (pays, caractère, cylindrée), mais aucun nom ni sigle ne doit imiter
+ * Marques et modèles affichés : noms inventés. La marque garde seulement l'initiale de celle qui l'inspire. On reconnaît l'esprit (pays, caractère, cylindrée), mais aucun nom ni sigle ne doit imiter
  * une marque ou un modèle déposé, même déformé (contrôlé par `tests/catalogue.test.ts`).
  * L'identifiant technique (`id`) d'un véhicule ne change jamais : sauvegardes, tests et portraits s'en servent.
  */
@@ -17,54 +17,55 @@ export const ENSEIGNES: Record<Enseigne, { nom: string; slogan: string; couleur:
   motosEurope: { nom: "Moto Continental", slogan: "Motos européennes, américaines et électriques", couleur: 0xe07b1a },
 };
 
-/** Marque → pays et enseigne qui la vend. Une marque de motos et de voitures a deux entrées (`Asahina`, `Isarwerk`, `Tsuruga`). */
+/** Marque → pays et enseigne qui la vend. Une marque de motos et de voitures a deux entrées (`Harukaze`, `Brennwald`, `Shiranami`). */
 const VOITURES_DE: Record<Exclude<Enseigne, "motosJapon" | "motosEurope">, Record<string, string>> = {
-  francaises: { Lionceau: "France", Valmont: "France", Dieppoise: "France" },
-  allemandes: { Wolfen: "Allemagne", Ringwald: "Allemagne", Isarwerk: "Allemagne", Sternau: "Allemagne", Zuffen: "Allemagne", Canto: "États-Unis" },
-  italiennes: { Cavallari: "Italie", Toroni: "Italie", Meneghina: "Italie", Scorza: "Italie", Molsac: "France", Jadran: "Croatie" },
-  japonaises: { Koromo: "Japon", Asahina: "Japon", Hiroka: "Japon", Kitano: "Japon", Mutsura: "Japon", Tsuruga: "Japon" },
-  americaines: { Dearfield: "États-Unis", Bowman: "États-Unis", Hamtram: "États-Unis", Willow: "États-Unis", Faradis: "États-Unis" },
-  britanniques: { Ashdown: "Royaume-Uni", Cowley: "Royaume-Uni", Dartley: "Royaume-Uni", Norrvik: "Suède" },
+  francaises: { Pontvallier: "France", Rochevert: "France", Arvenne: "France" },
+  allemandes: { Varnholt: "Allemagne", Arnfeld: "Allemagne", Brennwald: "Allemagne", Markstein: "Allemagne", Pfalzer: "Allemagne", Solvang: "États-Unis" },
+  italiennes: { Fioravalle: "Italie", Leonazzi: "Italie", Arconati: "Italie", Aculeo: "Italie", Baronval: "France", Rovinska: "Croatie" },
+  japonaises: { Tsukimori: "Japon", Harukaze: "Japon", Momijima: "Japon", Nagihara: "Japon", Shirogane: "Japon", Shiranami: "Japon" },
+  americaines: { Fairbrook: "États-Unis", Crestmore: "États-Unis", Dunridge: "États-Unis", Jackridge: "États-Unis", Tamarack: "États-Unis" },
+  britanniques: { Ashdown: "Royaume-Uni", Marlowe: "Royaume-Uni", Coldbrook: "Royaume-Uni", Vintersund: "Suède" },
 };
 const MOTOS_DE: Record<"motosJapon" | "motosEurope", Record<string, string>> = {
-  motosJapon: { Kazehama: "Japon", Asahina: "Japon", Akashiro: "Japon", Tsuruga: "Japon" },
-  motosEurope: { Felsina: "Italie", Hinksford: "Royaume-Uni", Isarwerk: "Allemagne", Alpkraft: "Autriche", Vättern: "Suède", Noalese: "Italie", Varesina: "Italie", Redditch: "Inde", Milwood: "États-Unis", Voltane: "États-Unis", Motovolta: "Italie" },
+  motosJapon: { Yukimori: "Japon", Harukaze: "Japon", Kazahiro: "Japon", Shiranami: "Japon" },
+  motosEurope: { Domenara: "Italie", Thornbury: "Royaume-Uni", Brennwald: "Allemagne", Karwendel: "Autriche", Högsund: "Suède", Adrasto: "Italie", Castelvero: "Italie", Redditch: "Inde", Hawkridge: "États-Unis", Zélane: "États-Unis", Estravolta: "Italie" },
 };
 const table = (d: Record<string, Record<string, string>>) => Object.entries(d).flatMap(([enseigne, l]) => Object.entries(l).map(([nom, pays]): Marque => ({ nom, pays, enseigne: enseigne as Enseigne })));
 export const MARQUES: Record<"voiture" | "moto", readonly Marque[]> = { voiture: table(VOITURES_DE), moto: table(MOTOS_DE) };
 
 /** id → « Marque|Modèle ». */
 const NOMS_VOITURES: Record<string, string> = {
-  citadine: "Wolfen|Piko 1.0", mistral: "Wolfen|Tarn 1.5", gti7: "Wolfen|Tarn Sport 220", gti: "Wolfen|Tarn X 320", tribu: "Wolfen|Tribu 7",
-  massif: "Wolfen|Bergen 4×4", taxi_elec: "Wolfen|Elek Taxi", altair: "Ringwald|Kobalt 400", avant_rs: "Ringwald|Basalt Break 600", groupeb: "Ringwald|Ur-Kobalt Spéciale",
-  luciole: "Lionceau|Luciole 1.2", s16: "Lionceau|Griffe 16S", facteur: "Valmont|Facteur 1.5", berlinette: "Dieppoise|Berlinette 1600", puce: "Asahina|Mame 660",
-  libellule: "Asahina|Tonbo électrique", zephyr_r: "Asahina|Hayate 330", colibri: "Scorza|Colibri 165", quadri: "Meneghina|Fortuna V6", chamois: "Cowley|Chamois 1300",
-  criquet: "Dartley|Criquet 2.0", sterling: "Ashdown|Sterling V8", fjord: "Norrvik|Fjord Break 2.3", bronco68: "Dearfield|Palomino 68", muscle_v8: "Dearfield|Palomino V8",
-  baroudeur: "Dearfield|Mesa Désert", colosse: "Dearfield|Colosse V8", vipere: "Hamtram|Vandale 717", stingray: "Bowman|Kestrel V8", "4x4": "Willow|Ridge V6",
-  griffe19: "Lionceau|Griffe 1.9", tarn1800: "Wolfen|Tarn 1800", grenadine16: "Valmont|Grenadine 16S", isar23: "Isarwerk|Isar 2.3 Homologation", isar343: "Isarwerk|Isar Coupé 343", kaminari: "Koromo|Kaminari 3.0", godai34: "Kitano|Godai 34", saetta: "Scorza|Saetta Integrale", raiden: "Asahina|Raiden V6",
-  hachi: "Koromo|Hachi 1600", coupe: "Koromo|Kumo 2.0", onyx: "Koromo|Onyx 2.4", mx: "Hiroka|Soyo 1.6", brise: "Hiroka|Soyo 2.0",
-  rallye: "Mutsura|Arashi Turbo", kitsune: "Kitano|Kitsune 400", kitsune_370: "Kitano|Kitsune 370", kitsune_240: "Kitano|Kitsune 240", godai: "Kitano|Godai 570",
-  swift: "Tsuruga|Tsubame 1.6", mulet: "Tsuruga|Mulet 4×4", berline_l6: "Isarwerk|Isar L6", m4: "Isarwerk|Isar Coupé 510", riviera: "Sternau|Kurfürst V8 Cabriolet",
-  taxi_diesel: "Sternau|Kontor Diesel Taxi", ambassade: "Sternau|Kontor 197", atelier: "Sternau|Kasten 2.2", gransport: "Cavallari|Dodici 800", corsaire: "Cavallari|Corsaro V8",
-  quaranta: "Cavallari|Quaranta", belcanto: "Cavallari|Belcanto Targa", supercar: "Toroni|Novillo V10", tempete: "Toroni|Burrasca V12", urus: "Toroni|Bisonte V8",
-  absolue: "Molsac|Absolue W16", nevada: "Jadran|Bura électrique", gt3rs: "Zuffen|Boxer Piste 4.0", endurance: "Zuffen|Boxer Biturbo", heritage: "Canto|Héritage 4.0",
-  electrique: "Faradis|Arc Intégrale", eclair_sr: "Faradis|Arc Propulsion", eclair_y: "Faradis|Arc Cross", plaid: "Faradis|Foudre Triphase", foudre_x: "Faradis|Foudre Cross",
-  monolithe: "Faradis|Monolithe", eclair_roadster: "Faradis|Éclair", eclair_r2: "Faradis|Éclair II",
+  citadine: "Varnholt|Piko 1.0", mistral: "Varnholt|Tarn 1.5", gti7: "Varnholt|Tarn Sport 220", gti: "Varnholt|Tarn X 320", tribu: "Varnholt|Tribu 7",
+  massif: "Varnholt|Bergen 4×4", taxi_elec: "Varnholt|Elek Taxi", altair: "Arnfeld|Kobalt 400", avant_rs: "Arnfeld|Basalt Break 600", groupeb: "Arnfeld|Ur-Kobalt Spéciale",
+  luciole: "Pontvallier|Luciole 1.2", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", puce: "Harukaze|Mame 660",
+  libellule: "Harukaze|Tonbo électrique", zephyr_r: "Harukaze|Hayate 330", colibri: "Aculeo|Colibri 165", quadri: "Arconati|Fortuna V6", chamois: "Marlowe|Chamois 1300",
+  criquet: "Coldbrook|Criquet 2.0", sterling: "Ashdown|Sterling V8", fjord: "Vintersund|Fjord Break 2.3", bronco68: "Fairbrook|Palomino 68", muscle_v8: "Fairbrook|Palomino V8",
+  baroudeur: "Fairbrook|Mesa Désert", colosse: "Fairbrook|Colosse V8", vipere: "Dunridge|Vandale 717", stingray: "Crestmore|Kestrel V8", "4x4": "Jackridge|Ridge V6",
+  griffe19: "Pontvallier|Griffe 1.9", tarn1800: "Varnholt|Tarn 1800", grenadine16: "Rochevert|Grenadine 16S", isar23: "Brennwald|Isar 2.3 Homologation", isar343: "Brennwald|Isar Coupé 343", kaminari: "Tsukimori|Kaminari 3.0", godai34: "Nagihara|Godai 34", saetta: "Aculeo|Saetta Integrale", raiden: "Harukaze|Raiden V6",
+  shizuku: "Tsukimori|Shizuku 2.0", yamaneko: "Tsukimori|Yamaneko 2.0",
+  hachi: "Tsukimori|Hachi 1600", coupe: "Tsukimori|Kumo 2.0", onyx: "Tsukimori|Onyx 2.4", mx: "Momijima|Soyo 1.6", brise: "Momijima|Soyo 2.0",
+  rallye: "Shirogane|Arashi Turbo", kitsune: "Nagihara|Kitsune 400", kitsune_370: "Nagihara|Kitsune 370", kitsune_240: "Nagihara|Kitsune 240", godai: "Nagihara|Godai 570",
+  swift: "Shiranami|Tsubame 1.6", mulet: "Shiranami|Mulet 4×4", berline_l6: "Brennwald|Isar L6", m4: "Brennwald|Isar Coupé 510", riviera: "Markstein|Kurfürst V8 Cabriolet",
+  taxi_diesel: "Markstein|Kontor Diesel Taxi", ambassade: "Markstein|Kontor 197", atelier: "Markstein|Kasten 2.2", gransport: "Fioravalle|Dodici 800", corsaire: "Fioravalle|Corsaro V8",
+  quaranta: "Fioravalle|Quaranta", belcanto: "Fioravalle|Belcanto Targa", supercar: "Leonazzi|Novillo V10", tempete: "Leonazzi|Burrasca V12", urus: "Leonazzi|Bisonte V8",
+  absolue: "Baronval|Absolue W16", nevada: "Rovinska|Bura électrique", gt3rs: "Pfalzer|Boxer Piste 4.0", endurance: "Pfalzer|Boxer Biturbo", heritage: "Solvang|Héritage 4.0",
+  electrique: "Tamarack|Arc Intégrale", eclair_sr: "Tamarack|Arc Propulsion", eclair_y: "Tamarack|Arc Cross", plaid: "Tamarack|Foudre Triphase", foudre_x: "Tamarack|Foudre Cross",
+  monolithe: "Tamarack|Monolithe", eclair_roadster: "Tamarack|Éclair", eclair_r2: "Tamarack|Éclair II",
 };
 const NOMS_MOTOS: Record<string, string> = {
-  mono125: "Asahina|Sora 125", mono500: "Asahina|Alouette 500", alouette350: "Asahina|Alouette 350", grillon: "Asahina|Sora 300", pelerin: "Asahina|Pèlerin 1000",
-  cigogne: "Asahina|Cigogne 1800", triple: "Kazehama|Triade 900", mesange_mt: "Kazehama|Mésange 700", supersport600: "Kazehama|Hayase 600", r1_cp4: "Kazehama|Hayase 1000",
-  gt: "Kazehama|Tabi 1300", gerboise: "Kazehama|Gerboise 250", bouquetin: "Kazehama|Bouquetin 700", martinet125: "Kazehama|Martinet 125", moineau: "Akashiro|Moineau 250",
-  libellule_400: "Akashiro|Libellule 400", circaete: "Akashiro|Circaète 1000", ouragan: "Akashiro|Ouragan Kompressor", crecerelle250: "Tsuruga|Crécerelle 250", gypaete: "Tsuruga|Gypaète 1000",
-  hobereau: "Tsuruga|Hobereau 750", busard: "Tsuruga|Busard 1340", panigale_v4: "Felsina|Corsa V4", hyper950: "Felsina|Acrobata 950", vagabonde: "Felsina|Vagabonda 800",
-  merle: "Felsina|Merlo 1000", autour: "Felsina|Astore 937", roadster: "Felsina|Astore 821", gerfaut: "Felsina|Girifalco V4", trail: "Hinksford|Rambler 900",
-  hayase700: "Kazehama|Hayase 700", hayase900: "Kazehama|Hayase 900", goliath: "Kazehama|Goliath 1200", nobushi600: "Tsuruga|Nobushi 600", fauvette650: "Tsuruga|Fauvette 650", guepier600: "Asahina|Guêpier 600",
-  quatuor750: "Asahina|Quatuor 750", caravane750: "Asahina|Caravane 750", goeland900: "Akashiro|Goéland 900", primadonna: "Felsina|Primadonna 900",
-  bonneville: "Hinksford|Saltway 900", fleetway: "Hinksford|Fleetway 1200", brightway: "Hinksford|Brightway 1200", guepard: "Hinksford|Guépard 765", epervier: "Hinksford|Harrier 800", bourdon: "Hinksford|Bourdon 1200", daytona: "Hinksford|Sirocco 675",
-  sportive: "Isarwerk|Falke 1000", chamois1200: "Isarwerk|Gämse 1200", mouflon: "Isarwerk|Mufflon 1250", grue: "Isarwerk|Kranich 1000", chacal: "Alpkraft|Schakal 690",
-  supermotard: "Vättern|Motard 450", aspic: "Noalese|Aspide 1100", colibri125: "Varesina|Colibri 125", hirondelle: "Redditch|Hirondelle 350", custom: "Milwood|Prairie 1200",
-  coyote: "Milwood|Coyote 883", mammouth: "Milwood|Mammoth 1900", hibou: "Milwood|Owl 1800", electrique: "Voltane|Volute", etincelle: "Voltane|Étincelle 11 kW",
-  energica: "Motovolta|Eclissi",
+  mono125: "Harukaze|Sora 125", mono500: "Harukaze|Alouette 500", alouette350: "Harukaze|Alouette 350", grillon: "Harukaze|Sora 300", pelerin: "Harukaze|Pèlerin 1000",
+  cigogne: "Harukaze|Cigogne 1800", triple: "Yukimori|Triade 900", mesange_mt: "Yukimori|Mésange 700", supersport600: "Yukimori|Hayase 600", r1_cp4: "Yukimori|Hayase 1000",
+  gt: "Yukimori|Tabi 1300", gerboise: "Yukimori|Gerboise 250", bouquetin: "Yukimori|Bouquetin 700", martinet125: "Yukimori|Martinet 125", moineau: "Kazahiro|Moineau 250",
+  libellule_400: "Kazahiro|Libellule 400", circaete: "Kazahiro|Circaète 1000", ouragan: "Kazahiro|Ouragan Kompressor", crecerelle250: "Shiranami|Crécerelle 250", gypaete: "Shiranami|Gypaète 1000",
+  hobereau: "Shiranami|Hobereau 750", busard: "Shiranami|Busard 1340", panigale_v4: "Domenara|Corsa V4", hyper950: "Domenara|Acrobata 950", vagabonde: "Domenara|Vagabonda 800",
+  merle: "Domenara|Merlo 1000", autour: "Domenara|Astore 937", roadster: "Domenara|Astore 821", gerfaut: "Domenara|Girifalco V4", trail: "Thornbury|Rambler 900",
+  hayase700: "Yukimori|Hayase 700", hayase900: "Yukimori|Hayase 900", goliath: "Yukimori|Goliath 1200", nobushi600: "Shiranami|Nobushi 600", fauvette650: "Shiranami|Fauvette 650", guepier600: "Harukaze|Guêpier 600",
+  quatuor750: "Harukaze|Quatuor 750", caravane750: "Harukaze|Caravane 750", goeland900: "Kazahiro|Goéland 900", primadonna: "Domenara|Primadonna 900",
+  bonneville: "Thornbury|Saltway 900", fleetway: "Thornbury|Fleetway 1200", brightway: "Thornbury|Brightway 1200", guepard: "Thornbury|Guépard 765", epervier: "Thornbury|Harrier 800", bourdon: "Thornbury|Bourdon 1200", daytona: "Thornbury|Sirocco 675",
+  sportive: "Brennwald|Falke 1000", chamois1200: "Brennwald|Gämse 1200", mouflon: "Brennwald|Mufflon 1250", grue: "Brennwald|Kranich 1000", chacal: "Karwendel|Schakal 690",
+  supermotard: "Högsund|Motard 450", aspic: "Adrasto|Aspide 1100", colibri125: "Castelvero|Colibri 125", hirondelle: "Redditch|Hirondelle 350", custom: "Hawkridge|Prairie 1200",
+  coyote: "Hawkridge|Coyote 883", mammouth: "Hawkridge|Mammoth 1900", hibou: "Hawkridge|Owl 1800", electrique: "Zélane|Volute", etincelle: "Zélane|Étincelle 11 kW",
+  energica: "Estravolta|Eclissi",
 };
 
 /** Pose `nom` (complet), `marque` et `modele` sur les fiches ; une fiche oubliée garde son nom et se voit au test. */

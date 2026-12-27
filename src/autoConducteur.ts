@@ -1,4 +1,4 @@
-/** Conducteur assis au volant : casque intégral tout blanc à écran noir, buste, bras qui suivent le volant. Version légère fondue dans la caisse pour la circulation. */
+/** Conducteur assis au volant : le joueur en casque intégral blanc à écran bleu irisé, bras qui suivent le volant ; dans la circulation, des gens tête nue, fondus dans la caisse. */
 import * as THREE from "three";
 import type { Caisse } from "./autoCaisse.ts";
 import { M, type Soupe } from "./autoCoque.ts";
@@ -61,7 +61,7 @@ export class Conducteur {
   constructor(h: Habitacle) {
     const mat = matiereMoto(), maille = (g: THREE.BufferGeometry, p: THREE.Object3D) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
     const t = centreTete(h.oeil, h.toit), cou: P3 = [t[0], t[1] - 0.15, t[2] + 0.06], bassin: P3 = [t[0], h.siege[0] + 0.13, h.siege[1] + 0.06];
-    this.tete = maille(partagee("casque", (F) => casque(F, "route", BLANC, BLANC, BLANC)), this.cache); this.tete.position.set(...t);
+    this.tete = maille(partagee("casque", (F) => casque(F, "route", BLANC, BLANC, BLANC, true)), this.cache); this.tete.position.set(...t);
     // Buste modelé debout, haut de 1 : il s'étire du bassin au cou.
     const buste = maille(partagee("buste", (F) => {
       F.dans(new THREE.Matrix4().makeRotationX(-Math.PI / 2), () => F.de(matiere(VESTE, 0.6)).coque([[-0.12, -0.1, 0.1, 0.15, 3], [0.1, -0.105, 0.11, 0.158, 3], [0.45, -0.1, 0.12, 0.168, 3], [0.75, -0.095, 0.125, 0.195, 3], [0.9, -0.075, 0.09, 0.15, 3], [1, -0.055, 0.06, 0.07, 2.6]], { n: 18, sub: 3 }));
@@ -108,16 +108,36 @@ export class Conducteur {
 }
 
 const VESTES = [0x2d4f7f, 0x7a2f2c, 0x3b4a3c, 0x8a8f96, 0x24262c, 0xb08a4a];
+const PEAUX = [0xe8bd9a, 0xd9a67e, 0xf0cbaa, 0xb07a52, 0x7d4f33, 0xc99268, 0x5b3926], CHEVEUX = [0x1c1714, 0x3a281b, 0x6a4527, 0xb98d4f, 0x9d9b97, 0x7c3a20];
+/** Tête d'un conducteur de la circulation : peau, coiffure (courte, longue, chignon, casquette, chauve et barbu), lunettes selon `graine`. */
+export function teteTrafic(so: Soupe, x: number, y: number, z: number, graine: number) {
+  const h = (n: number) => ((Math.imul(graine + 1, 0x9e3779b1) ^ Math.imul(n + 3, 0x85ebca6b)) >>> 7) & 0xffff, peau = PEAUX[h(1) % 7], poil = CHEVEUX[h(2) % 6], genre = h(3) % 6;
+  const mettre = (g: THREE.BufferGeometry, m: number, c: number, dx = 0, dy = 0, dz = 0, rx = 0) => so.geo(g, m, c, new THREE.Matrix4().makeRotationX(rx).setPosition(x + dx, y + dy, z + dz));
+  const boule = (rx: number, ry: number, rz: number, w = 8, n = 6, haut = Math.PI) => new THREE.SphereGeometry(1, w, n, 0, Math.PI * 2, 0, haut).scale(rx, ry, rz);
+  mettre(boule(0.079, 0.116, 0.094, 14, 10), M.TISSU, peau); mettre(boule(0.054, 0.05, 0.05), M.TISSU, peau, 0, -0.068, -0.034); mettre(new THREE.CylinderGeometry(0.048, 0.054, 0.12, 9), M.TISSU, peau, 0, -0.13, 0.014);
+  mettre(boule(0.013, 0.022, 0.02, 6, 5), M.TISSU, peau, 0, -0.018, -0.096); mettre(boule(0.025, 0.006, 0.008, 6, 4), M.TISSU, 0x8c4a40, 0, -0.057, -0.084);
+  const soleil = h(4) % 4 === 0, vue = h(4) % 4 === 1;
+  for (const s of [-1, 1]) {
+    mettre(boule(0.012, 0.024, 0.016, 6, 5), M.TISSU, peau, s * 0.08, -0.008, 0.004);
+    if (soleil) mettre(boule(0.03, 0.023, 0.012), M.LAQUE, 0x0b0c0f, s * 0.034, 0.014, -0.087);
+    else { mettre(boule(0.012, 0.009, 0.006, 6, 4), M.TISSU, 0x15110f, s * 0.032, 0.013, -0.0865); mettre(boule(0.02, 0.005, 0.008, 6, 4), M.TISSU, poil, s * 0.033, 0.034, -0.085); }
+    if (vue) mettre(new THREE.TorusGeometry(0.024, 0.003, 4, 12), M.LAQUE, 0x17181c, s * 0.033, 0.012, -0.094);
+    if (soleil || vue) mettre(new THREE.BoxGeometry(0.004, 0.006, 0.09), M.LAQUE, 0x17181c, s * 0.074, 0.014, -0.045);
+  }
+  if (genre === 4) { mettre(boule(0.092, 0.092, 0.106, 14, 5, 1.57), M.TISSU, VESTES[h(5) % 6], 0, 0.036, 0.004); mettre(boule(0.068, 0.009, 0.07), M.TISSU, VESTES[h(5) % 6], 0, 0.042, -0.11); }
+  else if (genre !== 5) mettre(boule(0.088, 0.109, 0.102, 14, 6, 1.4), M.TISSU, poil, 0, 0.017, 0.012);
+  if (genre === 5) mettre(boule(0.066, 0.048, 0.056), M.TISSU, poil, 0, -0.082, -0.036); // chauve et barbu
+  else mettre(boule(0.083, genre === 1 || genre === 2 ? 0.17 : 0.082, 0.062, 10, 8), M.TISSU, poil, 0, genre === 1 || genre === 2 ? -0.075 : 0.004, 0.05);
+  if (genre === 3) mettre(boule(0.044, 0.044, 0.044), M.TISSU, poil, 0, 0.06, 0.112);
+}
 /** Conducteur simplifié de la circulation, fondu dans la caisse : aucun appel de dessin de plus. */
 export function conducteurTrafic(so: Soupe, ca: Caisse, teinte: number) {
   const { c, m, carene } = ca, x = -Math.min(0.4, m.l * 0.205), z = c.zHaut + 0.3, veste = VESTES[teinte % VESTES.length];
   const toit = carene.surDessus(Math.min(z + 0.07, c.zAr - 0.06), Math.abs(x) + 0.08, new THREE.Vector3()).y, t = centreTete([x, Math.min(m.h - 0.23, carene.haut(c.zHaut) + 0.36), z], toit);
   const pose = (px: number, py: number, pz: number, rx = 0) => new THREE.Matrix4().makeRotationX(rx).setPosition(px, py, pz);
   const tour = (pts: [number, number][], n: number, debut = 0, arc = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n, debut, arc);
-  so.geo(tour([[0.084, -0.14], [0.108, -0.118], [0.122, -0.05], [0.125, 0.025], [0.108, 0.09], [0.066, 0.13], [0.001, SOMMET]], 12).scale(1, 1, 1.22), M.LAQUE, BLANC, pose(t[0], t[1], t[2]));
-  // Écran noir : bandeau avant posé 3 mm devant la coque.
-  so.geo(tour([[0.125, -0.052], [0.128, 0.025], [0.117, 0.075]], 8, Math.PI - 1.2, 2.4).scale(1, 1, 1.22), M.LAQUE, 0x0b0c0f, pose(t[0], t[1], t[2]));
-  // Buste aux épaules rondes, qui monte dans le casque.
+  teteTrafic(so, t[0], t[1], t[2] - 0.01, teinte);
+  // Buste aux épaules rondes, jusqu'au cou.
   so.geo(tour([[0.14, -0.6], [0.158, -0.42], [0.172, -0.29], [0.15, -0.215], [0.07, -0.165], [0.055, -0.1]], 10).scale(1.16, 1, 0.68), M.TISSU, veste, pose(t[0], t[1], t[2] + 0.03, -0.14));
   const membre = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number) => so.geo(new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 6), M.TISSU, veste,
     new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1)));
@@ -125,7 +145,7 @@ export function conducteurTrafic(so: Soupe, ca: Caisse, teinte: number) {
     const V = (px: number, py: number, pz: number) => new THREE.Vector3(t[0] + s * px, t[1] + py, t[2] + pz), coude = V(0.215, -0.47, -0.12);
     membre(V(0.17, -0.26, 0.06), coude, 0.062, 0.048); membre(coude, V(0.15, -0.37, -0.37), 0.048, 0.034);
     so.geo(new THREE.SphereGeometry(0.05, 6, 4), M.TISSU, veste, pose(coude.x, coude.y, coude.z));
-    so.geo(new THREE.BoxGeometry(0.05, 0.08, 0.06), M.TISSU, NOIR, pose(t[0] + s * 0.155, t[1] - 0.37, t[2] - 0.4));
+    so.geo(new THREE.BoxGeometry(0.05, 0.08, 0.06), M.TISSU, PEAUX[(((Math.imul(teinte + 1, 0x9e3779b1) ^ Math.imul(4, 0x85ebca6b)) >>> 7) & 0xffff) % 7], pose(t[0] + s * 0.155, t[1] - 0.37, t[2] - 0.4));
   }
   so.geo(new THREE.TorusGeometry(0.165, 0.013, 4, 12), M.PLASTIQUE, NOIR, pose(t[0], t[1] - 0.375, t[2] - 0.41, -0.36));
   so.geo(new THREE.BoxGeometry(0.44, 0.6, 0.1), M.TISSU, NOIR, pose(t[0], t[1] - 0.36, t[2] + 0.24, 0.2));

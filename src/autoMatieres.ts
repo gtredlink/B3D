@@ -95,7 +95,10 @@ TABLEAU.visible = false;
 export const HALO = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 HALO.visible = false;
 /** Lueur du phare des motos, allumé de jour comme de nuit ; vue de l'avant seulement, elle ne gêne pas le pilote. */
-export const HALO_MOTO = HALO.clone(); HALO_MOTO.visible = true; HALO_MOTO.side = THREE.BackSide; HALO_MOTO.opacity = 0.22;
+export const HALO_MOTO = HALO.clone(); HALO_MOTO.visible = true; HALO_MOTO.side = THREE.BackSide; HALO_MOTO.opacity = 0.09;
+// Optiques encastrées : la pointe du nez dépasse le plan de la lueur. Sa profondeur est avancée de 16 cm vers l'œil, sinon le nez y découpe une tache sombre.
+HALO_MOTO.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvec4 pres = projectionMatrix * vec4(mvPosition.xyz * (1. - min(0.5, 0.16 / length(mvPosition.xyz))), 1.);\ngl_Position.z = pres.z / pres.w * gl_Position.w;"); };
+HALO_MOTO.customProgramCacheKey = () => "halo-moto";
 /** Feu arrière de moto : toujours allumé, le stop reste nettement plus vif. */
 export const FEU_MOTO = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
 let nuitCourante = -1;
@@ -105,7 +108,7 @@ export function eclairerTout(nuit: number) {
   nuitCourante = nuit;
   eclairer(nuit);
   TABLEAU.opacity = Math.min(1, nuit * 1.6); TABLEAU.visible = nuit > 0.02;
-  HALO.opacity = nuit; HALO.visible = nuit > 0.02; HALO_MOTO.opacity = 0.22 + 0.78 * nuit;
+  HALO.opacity = nuit; HALO.visible = nuit > 0.02; HALO_MOTO.opacity = 0.09 + 0.91 * nuit;
 }
 
 /** Halos posés sur les optiques réelles : centres des phares et des feux, à gauche et à droite. */

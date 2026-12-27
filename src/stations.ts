@@ -1,6 +1,7 @@
 /** Gestion pure des stations-service et du ravitaillement (sans Three.js ni DOM). */
 import type { Obstacle } from "./chocs.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
+import { voixDe } from "./audio/voix.ts";
 
 export interface Station {
   id: string;
@@ -24,6 +25,14 @@ export interface EtatRavitaillement {
 
 export const RAYON_STATION = 5.5;
 export const DEBIT_POMPE = 2.2; // L/s
+
+/** Prix moyens en France, décembre 2026 : SP95-E10 et gazole en €/L, recharge publique en €/kWh. */
+export const PRIX_ENERGIE = { essence: 1.9, gazole: 1.94, kWh: 0.43 };
+/** Prix payé à cette station : chacune s'écarte de la moyenne nationale, dans la même proportion pour les trois énergies. */
+export function prixEnergie(v: Pick<Vehicule, "electrique" | "genre"> & { fiche: { architecture: string } }, s: Station): number {
+  const e = v.electrique ? "kWh" : voixDe(v.fiche.architecture, v.genre).type === "diesel" ? "gazole" : "essence";
+  return PRIX_ENERGIE[e] * ((s.prixEssence ?? PRIX_ENERGIE.essence) / PRIX_ENERGIE.essence);
+}
 
 export function stationProche(
   x: number,
@@ -74,7 +83,7 @@ export function ravitailler(v: Vehicule, stations: readonly Station[], dt: numbe
   }
   const debit = v.electrique ? 6.5 : DEBIT_POMPE;
   const litresAjoutes = v.remplir(debit * dt);
-  const prix = v.electrique ? 0.45 : (s.prixEssence ?? 1.85);
+  const prix = prixEnergie(v, s);
   return {
     enZone: true,
     station: s,

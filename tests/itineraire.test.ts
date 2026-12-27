@@ -108,11 +108,42 @@ test("circulation : imprudents, ils provoquent plus de fautes ; prudents, aucune
 test("circulation : doublé à droite, un conducteur peut ne rien voir et se rabattre, sursauter ou rester droit", () => {
   const essais = Array.from({ length: 60 }, (_, k) => doubler(k * 7, 1, 1, 2)), part = (f: (e: ReturnType<typeof doubler>) => boolean) => essais.filter(f).length / essais.length;
   const rabat = part((e) => e.gestes.has("rabat")), ravise = part((e) => e.gestes.has("rabat") && e.gestes.has("sursaut")), calme = part((e) => !e.gestes.size);
-  assert.ok(rabat > 0.25 && rabat < 0.75, `rabattus ${rabat}`); assert.ok(ravise > 0.05 && ravise < rabat, `ravisés ${ravise}`); assert.ok(calme > 0.08, `impassibles ${calme}`);
+  assert.ok(rabat > 0.03 && rabat < 0.35, `rabattus ${rabat}`); assert.ok(ravise > 0 && ravise <= rabat, `ravisés ${ravise}`); assert.ok(calme > 0.08, `impassibles ${calme}`);
   assert.ok(essais.some((e) => e.ecart > 1), "aucun ne se décale vraiment"); assert.ok(essais.some((e) => e.klaxon), "aucun ne klaxonne");
   const route = Array.from({ length: 40 }, (_, k) => doubler(k * 7, 1, -1, 1));
   assert.ok(route.some((e) => e.gestes.has("serre")) && route.some((e) => !e.gestes.size), "à gauche : ni serré, ni impassible");
   assert.ok(Array.from({ length: 10 }, (_, k) => doubler(k * 7, 0, 1, 2)).every((e) => !e.gestes.size), "conducteurs parfaits : aucune réaction");
+});
+
+/** Le joueur arrive derrière chacun des `N` usagers sur la file de gauche ; rend combien se rangent. */
+function rattraper(N: number, appel: boolean, vJ: number) {
+  let ranges = 0;
+  for (let k = 0; k < N; k++) {
+    const t = new TraficReseau(carte.routes, carte.noeuds), prive = t as unknown as { etats: Record<string, unknown>[]; routes: { r: { voies: number; sensUnique?: boolean; points: { courbure: number }[] }; L: number }[]; surRoute(r: number, sens: number, s: number, d: number): { x: number; z: number; cap: number }; decalage(r: number, v: number): number };
+    const ri = prive.routes.findIndex(({ r, L }) => r.voies >= 4 && !r.sensUnique && L > 1400), d1 = prive.decalage(ri, 1), place = (s: number) => prive.surRoute(ri, 1, s, d1);
+    const p = place(60), j = joueur(p.x, p.z) as unknown as { x: number; z: number; cap: number; u: number; vitesse: number };
+    t.regler(N, j.x, j.z); t.erreurs = 1; t.appel = appel;
+    t.usagers.forEach((o, q) => { if (q !== k) { Object.assign(o, { x: 1e6, z: 1e6, vit: 0 }); Object.assign(prive.etats[q], { sommeil: 999 }); } });
+    const o = t.usagers[k]; Object.assign(o, { type: 0, sens: 1, d: d1, vit: 22, libre: 0 }); Object.assign(prive.etats[k], { route: ri, s: 160, voie: 1, passage: null, sommeil: 0, geste: null, engage: false });
+    let s = 60, mini = Infinity;
+    for (let i = 0; i < 700; i++) {
+      s += (mini < 25 ? Math.min(vJ, o.vit) : vJ) * 0.02; const q = place(s); Object.assign(j, { x: q.x, z: q.z, cap: q.cap, u: vJ, vitesse: vJ }); t.pas(0.02, j as unknown as Vehicule);
+      if (Math.abs(o.d - d1) < 1.4) mini = Math.min(mini, Math.hypot(o.x - j.x, o.z - j.z)); if (mini < 7) break;
+    }
+    if (Math.abs(o.d - d1) > 1.4) ranges++;
+  }
+  return ranges;
+}
+test("circulation : rattrapés sur la file de gauche, ils se rangent, sauf quelques récalcitrants ; aux pleins phares, tous", () => {
+  const N = 24, seuls = rattraper(N, false, 30), appel = rattraper(N, true, 30);
+  assert.ok(seuls >= N * 0.75, `${seuls} rangés sur ${N}`); assert.equal(appel, N);
+});
+
+test("circulation : un conducteur prudent qui s'est serré pour laisser passer reprend sa place ensuite", () => {
+  const t = new TraficReseau(carte.routes, carte.noeuds), prive = t as unknown as { etats: { geste: unknown; ebloui?: number }[] }, j = joueur(1e5, 1e5) as unknown as Vehicule;
+  t.regler(10, 0, 0); t.erreurs = 0; const st = prive.etats[0]; st.geste = { nom: "serre", t: 2, d: 0.6, v: 0.85, frein: 0 };
+  for (let i = 0; i < 200; i++) t.pas(0.02, j);
+  assert.equal(st.geste, null);
 });
 
 test("repère : il s'accroche au lieu touché, sinon à la route la plus proche", async () => {

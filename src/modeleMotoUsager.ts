@@ -19,10 +19,11 @@ interface Figee {
 }
 const figees = new Map<string, Figee>();
 
+const CASQUES = [0x1b1d22, 0xb92f2a, 0xd9dbde, 0x274a8c, 0xe08a1e, 0x5b626b, 0x2f6b4a];
 function figer(f: FicheMoto, teinte: number): Figee {
   const k = teinte % 2 ? 1 + ((f.masse | 0) % 4) : 0, cle = `${f.id}-${k}`, deja = figees.get(cle);
   if (deja) return deja;
-  const veste = VESTES[k], couleur = PEINTURES[k] || f.visuel.couleur, fiche = { ...f, visuel: { ...f.visuel, couleur, piloteCouleur: veste } };
+  const veste = VESTES[k], couleur = PEINTURES[k] || f.visuel.couleur, fiche = { ...f, visuel: { ...f.visuel, couleur, piloteCouleur: veste, casque: CASQUES[(k + (f.masse | 0)) % CASQUES.length] } };
   const modele = new ModeleMoto(fiche), m = new Moto(fiche);
   m.x = m.z = m.cap = 0; m.y = f.cgHauteur; m.u = 16; // en route : les pieds sont sur les repose-pieds
   modele.suivre(m, false, false); modele.racine.updateMatrixWorld(true);
@@ -52,6 +53,7 @@ export class ModeleMotoUsager {
   readonly av: number; readonly ar: number; readonly couleur: number; readonly veste: number;
   readonly moto = true;
   endommage = false; fume = false;
+  private rayon: number;
   private penche = new THREE.Group();
   private corps: THREE.Mesh; private pilote: THREE.Mesh; private feu: THREE.Mesh;
   private roues: THREE.Mesh[]; private clignos: THREE.Mesh[];
@@ -61,7 +63,7 @@ export class ModeleMotoUsager {
 
   constructor(f: FicheMoto, teinte: number, l: number, L: number) {
     const b = figer(f, teinte), mat = matiereMoto("usager");
-    this.couleur = b.couleur; this.veste = b.veste; this.av = b.roues[0].z; this.ar = b.roues[1].z;
+    this.couleur = b.couleur; this.veste = b.veste; this.av = b.roues[0].z; this.rayon = b.r; this.ar = b.roues[1].z;
     const maille = (g: THREE.BufferGeometry, m: THREE.Material, ombre = true) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = ombre; this.penche.add(o); return o; };
     this.corps = maille(b.caisse, mat); this.pilote = maille(b.pilote, mat);
     if (b.verre) maille(b.verre, verreMoto(), false);
@@ -103,6 +105,8 @@ export class ModeleMotoUsager {
   poserSurLaTole() { /* couchée par `pencher` */ }
   pulveriser(x: number, z: number, nx: number, nz: number) { this.deformer(x, z, nx, nz, 1.5); this.roues[Math.abs(z - this.av) < Math.abs(z - this.ar) ? 0 : 1].visible = false; }
   arracher(): { objet: THREE.Object3D; nom: string }[] { return []; }
+  /** Feux encore allumés (1 et 2 à l'avant, 4 et 8 à l'arrière). */
+  get feuxVivants() { return this.circuit.vivants(); }
   casserFeux(zones: number) { if (zones) this.circuit.casser(zones); }
   reparer() {
     this.circuit.retablir();
@@ -111,5 +115,5 @@ export class ModeleMotoUsager {
   }
   clignoter(v: number) { if (!this.circuit.vivants()) v = 0; this.clignos[0].visible = v === -1 || v === 2; this.clignos[1].visible = v === 1 || v === 2; }
   freiner(v: boolean) { const a = this.circuit.vivants(), av = (a & 3) !== 0; this.feu.material = !(a & 12) ? FEU_MORT : v ? STOP : FEU_MOTO; vestirFeux(this.halo, a, HALO); this.lueur.visible = av; this.corps.material = matiereMoto(av ? "usager" : "eteinte"); }
-  tourner(t: number) { for (const r of this.roues) r.rotation.x = -t; this.tole?.rafraichir(); }
+  tourner(t: number, braq = 0) { this.roues.forEach((r, i) => r.rotation.set((-t * 0.32) / this.rayon, i ? 0 : -braq * 0.5, 0, "YXZ")); this.tole?.rafraichir(); }
 }

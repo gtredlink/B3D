@@ -112,6 +112,8 @@ const MODELES: Record<string, Part> = {
   kaminari: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "cinq", pneu: 0.245, echappement: "simple" },
   godai34: { optique: "lame", feu: "quad_rond", calandre: "large", jante: "six", pneu: 0.245, echappement: "simple" },
   saetta: { optique: "rond", feu: "rect", calandre: "nid", jante: "cinq", pneu: 0.205, echappement: "ovale", priseCapot: true },
+  shizuku: { optique: "felin", feu: "bandeau", calandre: "basse", jante: "turbine", pneu: 0.215, echappement: "simple", becquet: true, baroud: false },
+  yamaneko: { optique: "felin", feu: "triangle", calandre: "nid", jante: "cinqDouble", pneu: 0.225, echappement: "simple", becquet: true, baroud: true, montantNoir: true },
   raiden: { optique: "escamotable", feu: "bandeau", calandre: "basse", jante: "cinq", pneu: 0.225, echappement: "double" },
   hachi: { optique: "escamotable", feu: "rect", calandre: "fine", jante: "six", pneu: 0.185, panda: false, echappement: "simple", becquet: false },
   groupeb: { optique: "carre", feu: "rect", calandre: "barres", jante: "multi", pneu: 0.245, echappement: "double", becquet: false },

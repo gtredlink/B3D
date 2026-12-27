@@ -23,9 +23,9 @@ export function anomaliesFiche(f: Fiche): string[] {
   const p = pointe(f), nm = Math.max(...f.couple.map(([, n]) => n)), voix = voixDe(f.architecture, moto ? "moto" : "voiture"), elec = Boolean(f.electrique);
   f.couple.forEach(([t], i) => dire(!i || t > f.couple[i - 1][0], `courbe de couple non croissante en régime à ${t} tr/min`));
   dire(f.rapports.every((k, i) => !i || k < f.rapports[i - 1]), "rapports de boîte dans le désordre");
-  // Chiffres annoncés dans le texte : ils doivent être ceux de la courbe. Les courbes sont calées sur les essais chronométrés, d'où la marge.
-  const texte = /(\d[\d \u202f\u00a0]{1,4}) ?(?:ch\b|chevaux)/.exec(f.description); if (texte) texte[1] = texte[1].replace(/\D/g, "");
-  if (texte) dire(Math.abs(p.ch / Number(texte[1]) - 1) < 0.13, `description : ${texte[1]} ch, courbe : ${p.ch.toFixed(0)} ch`);
+  // Chiffres annoncés dans le texte : ils doivent être ceux de la courbe. Pour caler les chronos sans mentir sur la puissance : `annonce` (voituresReglages.ts).
+  const texte = /(\d[\d \u202f\u00a0]{1,4}) ?(?:ch\b|chevaux)/.exec(`${f.architecture} ${f.description}`); if (texte) texte[1] = texte[1].replace(/\D/g, "");
+  if (texte) dire(Math.abs(p.ch / Number(texte[1]) - 1) < 0.04, `description : ${texte[1]} ch, courbe : ${p.ch.toFixed(0)} ch`);
   const cou = /(\d{2,4}) ?N·m/.exec(f.description); if (cou) dire(Math.abs(nm / Number(cou[1]) - 1) < 0.13, `description : ${cou[1]} N·m, courbe : ${nm.toFixed(0)} N·m`);
   if (!elec) {
     dire(p.tours <= f.rupteur, `puissance maxi à ${p.tours} tr/min, au-delà du rupteur (${f.rupteur})`);
