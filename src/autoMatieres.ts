@@ -45,17 +45,39 @@ export const CLIGNO_ETEINT = new THREE.MeshBasicMaterial({ color: 0xb86614 }), C
 /** Optiques sans courant : verre terne, de jour comme de nuit. */
 export const PHARE_MORT = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x565b63 }), FEU_MORT = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4a4a4a });
 const VACILLE = 650;
-/** Alimentation des feux d'un véhicule : coupée par un choc, elle vacille un instant puis tout s'éteint jusqu'à la réparation. */
+/** Feux d'un véhicule, un bit par coin (avant gauche 1, avant droit 2, arrière gauche 4, arrière droit 8) : seuls ceux qu'un choc a touchés vacillent puis s'éteignent, jusqu'à la réparation. */
 export class CircuitFeux {
-  private coupure = 0;
-  get coupe() { return this.coupure > 0; }
-  couper(t = performance.now()) { if (!this.coupure) this.coupure = Math.max(1, t); }
-  retablir() { this.coupure = 0; }
-  allume(t = performance.now()) {
-    if (!this.coupure) return true;
-    const age = t - this.coupure;
-    return age < VACILLE && (age % 170) > 60 + age * 0.12;
+  private coupures = [0, 0, 0, 0];
+  casses = 0;
+  casser(zones: number, t = performance.now()) { for (let i = 0; i < 4; i++) if (zones & (1 << i) && !this.coupures[i]) this.coupures[i] = Math.max(1, t); this.casses |= zones; }
+  retablir() { this.coupures.fill(0); this.casses = 0; }
+  /** Coins éclairés en ce moment (15 = tous). */
+  vivants(t = performance.now()) {
+    if (!this.casses) return 15;
+    let m = 0;
+    for (let i = 0; i < 4; i++) { const c = this.coupures[i], age = t - c; if (!c || (age < VACILLE && (age % 170) > 60 + age * 0.12)) m |= 1 << i; }
+    return m;
   }
+}
+/** Range les triangles d'un maillage par coin du véhicule, sans les déplacer : chaque coin peut alors avoir sa matière. */
+function decouperParCoin(g: THREE.BufferGeometry) {
+  if (g.userData.coins) return;
+  const p = g.getAttribute("position"), ix = g.index, n = ix ? ix.count : p.count, at = (i: number) => (ix ? ix.getX(i) : i);
+  let debut = 0, avant = -1;
+  for (let i = 0; i <= n; i += 3) {
+    const c = i >= n ? -2 : (p.getZ(at(i)) + p.getZ(at(i + 1)) + p.getZ(at(i + 2)) > 0 ? 2 : 0) + (p.getX(at(i)) + p.getX(at(i + 1)) + p.getX(at(i + 2)) > 0 ? 1 : 0);
+    if (c === avant) continue;
+    if (avant >= 0) g.addGroup(debut, i - debut, avant);
+    debut = i; avant = c;
+  }
+  g.userData.coins = true;
+}
+const RIEN = new THREE.MeshBasicMaterial({ visible: false });
+/** Donne à un maillage de feux sa matière allumée, sauf aux coins éteints. `mort` absent : le coin disparaît (halos). `bout` : tout le maillage est à l'avant (0) ou à l'arrière (2). */
+export function vestirFeux(m: THREE.Mesh, vivants: number, vif: THREE.Material, mort: THREE.Material = RIEN, bout?: 0 | 2) {
+  if (vivants === 15) { m.material = vif; return; }
+  decouperParCoin(m.geometry);
+  m.material = [0, 1, 2, 3].map((i) => (vivants & (1 << (bout === undefined ? i : bout + (i & 1))) ? vif : mort));
 }
 
 /** La nuit, feux de position et projecteurs s'allument. */

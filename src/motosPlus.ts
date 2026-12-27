@@ -147,6 +147,67 @@ const MODELES: readonly Modele[] = [
   { ref: "SPORTIVE", id: "busard", nom: "Busard 1340", categorie: "Sport-GT", architecture: "4 cyl 1 340 cm³", description: "Hyper-routière : longue, stable, plus de 290 km/h sur l'A1.", ch: 197, masse: 264, regime: 0.78, finale: 1.0, visuel: { couleur: 0x1c2028, accent: 0xc99c38, jantes: 0xc99c38 }, plus: { vmaxBride: 297, primaire: 1.596, rapports: [2.615, 1.937, 1.526, 1.285, 1.136, 1.043], finale: 2.389, reservoir: 20, scx: 0.30, empattement: 1.48 } },
   { ref: "GT", id: "cigogne", nom: "Cigogne 1800", categorie: "Routière", architecture: "Flat-6 1 833 cm³", description: "Le salon roulant : six cylindres, valises et confort absolu.", ch: 126, masse: 367, regime: 0.65, finale: 1.35, visuel: { couleur: 0x5c1f2a, accent: 0xd8dce2 }, plus: { vmaxBride: 181, reservoir: 21, scx: 0.65, empattement: 1.69, angleColonne: 0.53, chasse: 0.109, rayonAvant: 0.325, rayonArriere: 0.32 } },
   { ref: "GT", id: "grue", nom: "Kranich 1000", categorie: "Routière", architecture: "4 cyl 999 cm³", description: "Crossover sportif : position haute, 165 ch, valises.", ch: 165, masse: 226, regime: 1.15, finale: 0.98, grip: 1.07, visuel: { couleur: 0xc92a2a, accent: 0xeef1f5 }, plus: { scx: 0.52, reservoir: 20, empattement: 1.552, angleColonne: 0.455 } },
+  // Grandes populaires et légendes : chiffres d'usine (puissance, couple, masse tous pleins faits, empattement, colonne, étagement) des machines dont elles s'inspirent.
+  { ref: "SUPERSPORT600", id: "hayase700", nom: "Hayase 700", categorie: "Supersport", architecture: "Twin CP2 689 cm³", description: "La sportive raisonnable : bicylindre calé à 270°, 188 kg et une carène étroite. Le plaisir commence bien avant la prison.", ch: 73, masse: 188, grip: 1.2,
+    visuel: { style: "supersport", couleur: 0x1b3fa0, accent: 0x15171b, jantes: 0x1b1d21 },
+    plus: {
+      empattement: 1.395, angleColonne: 0.408, chasse: 0.09, reservoir: 13, scx: 0.318, primaire: 1.925, rapports: [2.846, 2.125, 1.632, 1.3, 1.091, 0.964], finale: 2.7, ralenti: 1300, zoneRouge: 10000, rupteur: 10300, inertieMoteur: 0.014,
+      couple: [[0, 30], [1500, 42], [3500, 58], [6500, 67], [7500, 62.3], [8750, 58.6], [10000, 46.9], [10700, 23.4]],
+    } },
+  { ref: "SUPERSPORT600", id: "hayase900", nom: "Hayase 900", categorie: "Supersport", architecture: "3 cyl 890 cm³", description: "Le trois-cylindres coupleux dans une partie-cycle de course : ailerons, 195 kg et 93 N·m partout.", ch: 119, masse: 195, grip: 1.27,
+    visuel: { style: "supersport", couleur: 0x1540a8, accent: 0xe9edf2, jantes: 0x1d4bc4 },
+    plus: {
+      empattement: 1.42, angleColonne: 0.394, chasse: 0.094, reservoir: 14, scx: 0.335, appuiAero: 0.08, primaire: 1.68, rapports: [2.571, 1.947, 1.619, 1.381, 1.19, 1.037], finale: 2.72, ralenti: 1250, zoneRouge: 10800, rupteur: 11500, inertieMoteur: 0.019, coupleEmbrayage: 170,
+      couple: [[0, 42], [1500, 58], [3750, 80], [7000, 93], [8500, 87.6], [10000, 83.6], [10800, 66.9], [11900, 33.4]],
+    } },
+  { ref: "ROADSTER", id: "nobushi600", nom: "Nobushi 600", categorie: "Roadster", architecture: "4 cyl 600 cm³", description: "Année 2002 : phare rond, double berceau et quatre-cylindres à air et huile. La première grosse moto de toute une génération.", ch: 78, masse: 224, grip: 1.0,
+    visuel: { style: "roadster", couleur: 0x15306e, accent: 0x15306e, jantes: 0xb9bec5 },
+    plus: {
+      empattement: 1.43, angleColonne: 0.434, chasse: 0.1, reservoir: 20, scx: 0.43, primaire: 1.744, rapports: [3.083, 2.062, 1.647, 1.4, 1.227, 1.095], finale: 3.45, ralenti: 1200, zoneRouge: 11500, rupteur: 12000, inertieMoteur: 0.015, freinMoteur: 0.75,
+      couple: [[0, 24], [1500, 33], [5250, 46], [9500, 54], [10000, 52.7], [10500, 52.2], [11500, 41.7], [12400, 20.9]],
+    } },
+  { ref: "ROADSTER", id: "guepier600", nom: "Guêpier 600", categorie: "Roadster", architecture: "4 cyl 599 cm³", description: "Un moteur de supersport dans un petit roadster à échappement haut : il ne dit rien jusqu'à 7 000, puis il pique.", ch: 96, masse: 198, grip: 1.06,
+    visuel: { style: "roadster", couleur: 0xd9a514, accent: 0xd9a514, jantes: 0x25272b },
+    plus: {
+      empattement: 1.42, angleColonne: 0.44, chasse: 0.098, reservoir: 17, scx: 0.405, primaire: 1.863, rapports: [2.928, 2.062, 1.647, 1.368, 1.2, 1.086], finale: 2.95, ralenti: 1300, zoneRouge: 13000, rupteur: 13500, inertieMoteur: 0.011, freinMoteur: 0.7,
+      couple: [[0, 28], [1500, 39], [5250, 54], [9500, 63], [10750, 59.1], [12000, 56.2], [13000, 45.0], [13900, 22.5]],
+    } },
+  { ref: "ROADSTER", id: "fauvette650", nom: "Fauvette 650", categorie: "Roadster", architecture: "V-Twin 90° 645 cm³", description: "Petit V-twin rond comme une bille, cadre treillis en aluminium : l'école de la trajectoire.", ch: 72, masse: 192, grip: 1.03,
+    visuel: { style: "roadster", couleur: 0xb3202a, accent: 0xb3202a, jantes: 0x2a2c30 },
+    plus: {
+      empattement: 1.43, angleColonne: 0.436, chasse: 0.1, reservoir: 17, scx: 0.395, primaire: 2.088, rapports: [2.461, 1.777, 1.38, 1.125, 0.961, 0.851], finale: 3.05, ralenti: 1300, zoneRouge: 10500, rupteur: 11000, inertieMoteur: 0.014,
+      couple: [[0, 29], [1500, 40], [4000, 55], [7200, 64], [8000, 59.6], [9000, 56.2], [10500, 45.0], [11400, 22.5]],
+    } },
+  { ref: "MONO500", id: "quatuor750", nom: "Quatuor 750", categorie: "Classique", architecture: "4 cyl 736 cm³", description: "1969 : quatre cylindres, quatre pots, un disque devant. La moto qui a changé toutes les autres.", ch: 67, masse: 235, grip: 0.94,
+    visuel: { couleur: 0x1f6f78, accent: 0xd6b25a, jantes: 0xc3c8ce },
+    plus: {
+      empattement: 1.455, angleColonne: 0.471, chasse: 0.095, rayonAvant: 0.33, rayonArriere: 0.325, reservoir: 17, scx: 0.434, primaire: 1.985, rapports: [2.5, 1.708, 1.333, 1.097, 0.939], finale: 2.75, ralenti: 1000, zoneRouge: 8500, rupteur: 9000, inertieMoteur: 0.03, freinMoteur: 0.8, freinAvant: 760, freinArriere: 430, coupleEmbrayage: 150,
+      couple: [[0, 27], [1500, 37], [3750, 52], [7000, 60], [7500, 59.0], [8000, 58.8], [8500, 47.1], [9400, 23.5]],
+    } },
+  { ref: "MONO500", id: "goeland900", nom: "Goéland 900", categorie: "Classique", architecture: "4 cyl 903 cm³", description: "1973 : la reine de Tokyo. 82 chevaux, une croupe en canard et un châssis qui discute dans les courbes rapides.", ch: 82, masse: 246, grip: 0.94,
+    visuel: { couleur: 0x5a2a17, accent: 0xd8741f, jantes: 0xc3c8ce },
+    plus: {
+      empattement: 1.49, angleColonne: 0.454, chasse: 0.09, rayonAvant: 0.33, rayonArriere: 0.325, reservoir: 18, scx: 0.435, primaire: 1.73, rapports: [3.166, 2.19, 1.601, 1.27, 1.03], finale: 2.4, ralenti: 1000, zoneRouge: 9000, rupteur: 9400, inertieMoteur: 0.032, freinMoteur: 0.8, freinAvant: 800, freinArriere: 450, coupleEmbrayage: 180,
+      couple: [[0, 33], [1500, 46], [3750, 63], [7000, 73.5], [7750, 70.1], [8500, 67.8], [9000, 54.2], [9800, 27.1]],
+    } },
+  { ref: "PANIGALE_V4", id: "primadonna", nom: "Primadonna 900", categorie: "Superbike", architecture: "V-Twin 90° 916 cm³", description: "1994 : deux yeux fendus, deux pots sous la selle, un monobras. Peut-être la plus belle sportive jamais dessinée.", ch: 114, masse: 210, grip: 1.0,
+    visuel: { style: "v4", couleur: 0xc4141b, accent: 0xf2f2f2, jantes: 0xc9a13b },
+    plus: {
+      empattement: 1.44, angleColonne: 0.427, chasse: 0.097, reservoir: 17, scx: 0.34, appuiAero: 0, primaire: 2.0, rapports: [2.466, 1.765, 1.35, 1.091, 0.958, 0.857], finale: 2.4, ralenti: 1100, zoneRouge: 10000, rupteur: 10500, inertieMoteur: 0.022,
+      couple: [[0, 40], [1500, 56], [3750, 77], [7000, 90], [8000, 88.8], [9000, 89.0], [10000, 71.2], [10900, 35.6]],
+    } },
+  { ref: "TRAIL", id: "caravane750", nom: "Caravane 750", categorie: "Trail rallye", architecture: "V-Twin 742 cm³", description: "Double phare rond, réservoir de 23 litres et suspensions de désert : elle a appris l'Afrique à toute une époque.", ch: 60, masse: 229, grip: 1.0,
+    visuel: { style: "trail", couleur: 0xf0f1f3, accent: 0x2746a6, jantes: 0xc9a13b },
+    plus: {
+      typeSon: "ltwin", empattement: 1.565, angleColonne: 0.489, chasse: 0.113, reservoir: 23, scx: 0.49, primaire: 1.763, rapports: [3.083, 2.062, 1.55, 1.272, 1.083], finale: 2.85, ralenti: 1200, zoneRouge: 8000, rupteur: 8500, inertieMoteur: 0.026,
+      couple: [[0, 28], [1500, 39], [3250, 54], [6000, 62.7], [6750, 59.0], [7500, 56.2], [8000, 45.0], [8900, 22.5]],
+    } },
+  { ref: "CUSTOM", id: "goliath", nom: "Goliath 1200", categorie: "Power cruiser", architecture: "V4 1 198 cm³", description: "Un dragster immatriculé : V4 de 145 chevaux, fausses écopes d'aluminium et une roue arrière qui n'a jamais demandé pardon.", ch: 145, masse: 283, grip: 1.1,
+    visuel: { style: "custom", couleur: 0x17181b, accent: 0xb9bdc3, jantes: 0xb4b9c0 },
+    plus: {
+      empattement: 1.59, angleColonne: 0.506, chasse: 0.119, reservoir: 15, scx: 0.6, primaire: 1.776, rapports: [2.529, 1.773, 1.348, 1.115, 0.93], finale: 2.95, ralenti: 1000, zoneRouge: 9500, rupteur: 9800, inertieMoteur: 0.032, freinAvant: 1150, coupleEmbrayage: 230,
+      couple: [[0, 54], [1500, 75], [4000, 104], [7500, 121], [8250, 116.2], [9000, 113.2], [9500, 90.5], [10200, 45.3]],
+    } },
   { ref: "MOTO_ELEC", id: "etincelle", nom: "Étincelle 11 kW", categorie: "Électrique", architecture: "Électrique 11 kW", description: "L'équivalent 125 en électrique : silencieuse et vive jusqu'à 100 km/h.", ch: 24, masse: 142, finale: 1.55, visuel: { couleur: 0xf4efe2, accent: 0xe6b422 }, plus: { vmaxBride: 131, scx: 0.46, reservoir: 7, empattement: 1.34, angleColonne: 0.43, rayonAvant: 0.30, rayonArriere: 0.30 } },
   { ref: "MOTO_ELEC", id: "energica", nom: "Eclissi", categorie: "Électrique", architecture: "Électrique 171 ch", description: "Superbike électrique : 230 N·m dès le premier tour de roue.", ch: 171, masse: 258, grip: 1.05, visuel: { couleur: 0x1c2028, accent: 0x7fb23a }, plus: { vmaxBride: 241, scx: 0.44, couple: [[0, 230], [2500, 230], [5200, 230], [6000, 203], [7000, 172], [8500, 138], [10200, 100]], zoneRouge: 9400, rupteur: 9800, finale: 4.7, reservoir: 22 } },
 ];

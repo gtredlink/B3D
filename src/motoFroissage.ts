@@ -71,8 +71,8 @@ export class FroissageMoto {
     const M = this.mailles.map((m) => inv.clone().multiply(m.mesh.matrixWorld));
     const arrachees = this.arracher(M, x, z, nx, nz, v);
     // Énergie au carré de la vitesse, tôle et tubes de plus en plus raides : l'enfoncement suit à peu près la vitesse.
-    const prof = borne((v - 1.5) * 0.019, 0.004, 0.26), frontal = Math.max(0, nz) * (z < 0 ? 1 : 0);
-    const dRecul = Math.min(0.15 - this.recul, frontal * borne((v - 2.2) * 0.013, 0, 0.15)), dVoile = Math.min(0.03 - this.voile, borne((v - 4) * 0.0022, 0, 0.03) * (z < 0 ? 1 : 0));
+    const prof = borne((v - 1.5) * 0.028, 0.006, 0.36), frontal = Math.max(0, nz) * (z < 0 ? 1 : 0);
+    const dRecul = Math.min(0.2 - this.recul, frontal * borne((v - 2) * 0.018, 0, 0.2)), dVoile = Math.min(0.045 - this.voile, borne((v - 3.5) * 0.0034, 0, 0.045) * (z < 0 ? 1 : 0));
     const p = new THREE.Vector3(), d = new THREE.Vector3(), rot = new THREE.Matrix3();
     let bord = Infinity;
     const boite = new THREE.Box3();
@@ -101,10 +101,10 @@ export class FroissageMoto {
         // Les tubes hauts cintrent dans la continuité des fourreaux.
         if (m.role === "fourche" && dRecul > 0) { const t = borne(-P[k + 1] / this.fut, 0, 1); P[k + 2] += dRecul * t * t; }
         p.set(P[k], P[k + 1], P[k + 2]).applyMatrix4(M[i]);
-        const s = p.x * nx + p.z * nz - bord, t = (p.x - x) * -nz + (p.z - z) * nx, w = Math.exp(-((s / 0.26) ** 2) - (t / 0.38) ** 2);
+        const s = p.x * nx + p.z * nz - bord, t = (p.x - x) * -nz + (p.z - z) * nx, w = Math.exp(-((s / 0.26) ** 2) - (t / 0.42) ** 2);
         if (w < 0.03) continue;
         // Bas moteur et cadre encaissent, plastiques et tôles cèdent.
-        const dur = mats && mats[(k / 3) * 4 + 1] > 0.6 ? 0.35 : 1, pli = 1 + 0.4 * Math.sin(p.y * 31 + p.x * 11 + p.z * 17) * Math.sin(p.y * 13 - p.z * 23);
+        const dur = mats && mats[(k / 3) * 4 + 1] > 0.6 ? 0.42 : 1, pli = 1 + 0.55 * Math.sin(p.y * 31 + p.x * 11 + p.z * 17) * Math.sin(p.y * 13 - p.z * 23);
         d.set(nx, -0.12, nz).multiplyScalar(prof * w * dur * pli).applyMatrix3(rot);
         P[k] += d.x; P[k + 1] += d.y; P[k + 2] += d.z;
       }

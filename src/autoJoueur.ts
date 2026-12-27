@@ -8,7 +8,7 @@ import { matiereMoto } from "./motoFormes.ts";
 import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
 import { Conducteur } from "./autoConducteur.ts";
 import { habitacle } from "./autoHabitacle.ts";
-import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE } from "./autoMatieres.ts";
+import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
 import type { EtatDegats } from "./degats.ts";
 import type { Voiture } from "./physique/voiture.ts";
@@ -75,7 +75,8 @@ export class ModeleVoiture {
   private ouverturePhares = 0;
   /** Optiques avant (fixes ou escamotables) et halos : sombres quand un choc a coupé le courant. */
   private projecteurs: THREE.Mesh[] = []; private halos: THREE.Mesh[] = [];
-  feuxAllumes = true;
+  /** Coins éclairés (voir `CircuitFeux`). */
+  feuxVivants = 15;
 
   constructor(v: Voiture) {
     const f = v.fiche, vis = f.visuel, c = this.repereCaisse;
@@ -258,10 +259,10 @@ export class ModeleVoiture {
       m.pivot.rotation.z = deg > 0.12 ? cote * deg * 0.32 : 0;
       m.roue.rotation.x = -r.tour;
     });
-    const a = this.feuxAllumes;
-    if (this.feux) this.feux.material = !a ? FEU_MORT : freine ? STOP : FEU;
-    for (const o of this.projecteurs) o.material = a ? PHARE : PHARE_MORT;
-    for (const o of this.halos) o.visible = a;
+    const a = this.feuxVivants, bout = (o: THREE.Object3D) => (o.parent === this.escamotables ? 0 : undefined);
+    if (this.feux) vestirFeux(this.feux, a, freine ? STOP : FEU, FEU_MORT);
+    for (const o of this.projecteurs) vestirFeux(o, a, PHARE, PHARE_MORT, bout(o));
+    for (const o of this.halos) vestirFeux(o, a, HALO, undefined, bout(o));
     if (this.escamotables) {
       const cible = nuitActuelle() > 0.15 ? 1 : 0;
       this.ouverturePhares += (cible - this.ouverturePhares) * 0.12;

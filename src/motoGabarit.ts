@@ -62,6 +62,9 @@ export function gabarit(f: FicheMoto): Gabarit {
   return G;
 }
 
+/** Roadsters des années 2000 : fourche classique, cadre noir ou aluminium. */
+const CLASSIQUES_NUS = new Set(["nobushi600", "guepier600", "fauvette650"]);
+
 function gabaritCommun(f: FicheMoto): Gabarit {
   const v = f.visuel, st = v.style, a = f.architecture.toLowerCase(), cat = f.categorie.toLowerCase(), nom = f.nom.toLowerCase();
   const elec = !!f.electrique || a.includes("lectri");
@@ -105,15 +108,16 @@ function gabaritCommun(f: FicheMoto): Gabarit {
     : genre === "retro" ? (id === "hirondelle" ? 0.805 : id === "alouette350" ? 0.8 : 0.785) : sport ? (variante === "petite" ? 0.79 : f.id === "libellule_400" ? 0.80 : f.id === "busard" ? 0.80 : f.id === "panigale_v4" ? 0.83 : f.id === "r1_cp4" ? 0.835 : f.id === "daytona" ? 0.83 : 0.82)
     : genre === "naked" ? (id === "etincelle" ? 0.77 : id === "electrique" ? 0.79 : id === "grue" ? 0.84 : st === "125" ? 0.8 : variante === "street" ? 0.835 : variante === "italien" ? 0.82 : st === "triple" ? (id === "triple" ? 0.82 : 0.83) : 0.805)
     : id === "cigogne" ? 0.75 : 0.805;
-  const inv = id !== "martinet125" && !(genre === "retro" || genre === "custom" || genre === "scrambler" || st === "mt" || (st === "125" && genre === "naked") || variante === "bagger" || variante === "elec-petite");
+  const inv = id !== "martinet125" && !CLASSIQUES_NUS.has(id) && !(genre === "retro" || genre === "custom" || genre === "scrambler" || st === "mt" || (st === "125" && genre === "naked") || variante === "bagger" || variante === "elec-petite");
   const rayons = (genre === "retro" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || (genre === "trail" && variante !== "adv") || (genre === "custom" && variante !== "tourer")) && f.id !== "gerfaut" && f.id !== "mono500" && f.id !== "alouette350" && f.id !== "fleetway";
   let pot: Pot = elec ? "aucun" : genre === "custom" ? "custom" : genre === "retro" ? "megaphone" : genre === "scrambler" || genre === "trail" ? "haut" : genre === "sm" ? (variante === "hyper" ? "selle" : "haut")
     : genre === "gt" ? "double" : st === "mt" || st === "v4" ? "ventre" : variante === "petite" ? "court" : variante === "trois" ? "selle" : variante === "hyper" ? "double" : st === "roadster" || st === "sportive" ? "long" : "court";
   if (f.id === "sportive") pot = "court";
   if (f.id === "daytona") pot = "ventre";
   if (f.id === "grue") pot = "long";
+  if (f.id === "guepier600" || f.id === "primadonna") pot = "selle";
   if (f.id === "vagabonde" || f.id === "aspic") pot = "court";
-  const cadre: Gabarit["cadre"] = genre === "retro" || genre === "custom" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || (st === "125" && genre === "naked") ? "berceau"
+  const cadre: Gabarit["cadre"] = id === "nobushi600" || id === "guepier600" || genre === "retro" || genre === "custom" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || (st === "125" && genre === "naked") ? "berceau"
     : sport || genre === "gt" || st === "triple" || (genre === "trail" && variante !== "gs") ? "perimetrique" : "treillis";
 
   // Ergonomie : bassin (hauteur, z), poignée dans le repère de la fourche, repose-pied dans celui de la caisse.
@@ -151,7 +155,7 @@ function gabaritCommun(f: FicheMoto): Gabarit {
 
   const cafe500 = id === "mono500" || id === "alouette350"; // café racer moderne : mécanique, jantes et échappement noirs
   const corps = peinture(v.couleur), accent = peinture(v.accent);
-  const cadreCoul = variante === "street" ? ALU : st === "mt" || variante === "cafe" ? NOIRMAT : st === "roadster" ? peinture(arch === "ltwin" ? 0xb8141c : 0xc23a2c) : variante === "compresseur" ? peinture(v.accent) : variante === "hyper" && genre === "sm" ? peinture(sombre(v.couleur) ? v.accent : v.couleur)
+  const cadreCoul = id === "fauvette650" ? ALU : CLASSIQUES_NUS.has(id) ? NOIRMAT : variante === "street" ? ALU : st === "mt" || variante === "cafe" ? NOIRMAT : st === "roadster" ? peinture(arch === "ltwin" ? 0xb8141c : 0xc23a2c) : variante === "compresseur" ? peinture(v.accent) : variante === "hyper" && genre === "sm" ? peinture(sombre(v.couleur) ? v.accent : v.couleur)
     : cadre === "perimetrique" ? (st === "r1" || st === "supersport" || variante === "gt" || NINETIES.has(id) ? ALU : NOIRMAT) : variante === "elec" && genre === "naked" ? peinture(v.accent) : NOIRMAT;
   const chromes = genre === "retro" || genre === "custom" || genre === "scrambler";
   return {

@@ -11,7 +11,7 @@ import { chocs } from "./chocs.ts";
 import { SystemeDebris } from "./debris.ts";
 import { CircuitFeux, eclaircirVitres } from "./autoMatieres.ts";
 import { bonusVitesse, coutEntretien, decote, ECHELLES, type Echelle, effets as effetsUsure, ENTRETIEN_NEUF, GAIN_KM, kmRestants, LISTE_ORGANES, ORGANES, type Organe, rouler } from "./usure.ts";
-import { appliquerImpactDegats, creerDegats, ECLATEMENT_MOTO, enfoncementChoc, ROBUSTESSE, SEUIL_FEUX, SEUIL_TOLE, raclerDegats, reparerDegats } from "./degats.ts";
+import { appliquerImpactDegats, creerDegats, ECLATEMENT_MOTO, enfoncementChoc, feuxTouches, ROBUSTESSE, SEUIL_TOLE, raclerDegats, reparerDegats } from "./degats.ts";
 import { ACTIONS, Entrees, type Action } from "./entrees.ts";
 import {
   CLE_GARAGE,
@@ -98,7 +98,8 @@ const degatsActifs = () => (v === voiture ? degatsVoiture : degatsMoto);
 /** Courant des feux du véhicule conduit. */
 declare const __VERSION__: string;
 document.getElementById("version")!.textContent = __VERSION__;
-const circuitJoueur = new CircuitFeux(), feuxAllumes = () => circuitJoueur.allume();
+const circuitJoueur = new CircuitFeux();
+const FEUX_NOMS: [number, string][] = [[3, "Phares"], [12, "Feux arrière"], [1, "Phare gauche"], [2, "Phare droit"], [4, "Feu arrière gauche"], [8, "Feu arrière droit"]];
 
 // --- Cartes, mémoire persistante, fil d'Ariane et circulation
 const memoire = new MemoireMondes();
@@ -224,8 +225,11 @@ const syncCargaison = () => {
   if (retirees.length > 0) dire(`${retirees.length} mission${retirees.length > 1 ? "s" : ""} annulée${retirees.length > 1 ? "s" : ""} : véhicule trop petit`, 2.6);
 };
 
+/** Un véhicule que l'on prend démarre avec un demi-plein : la première station fait partie du voyage. */
+const DEMI_PLEIN = 0.5;
 let moto = new Moto(ficheMotoPrep(typeof lus.motoId === "string" ? lus.motoId : "roadster"));
 let voiture = new Voiture(ficheVoiturePrep(typeof lus.voitureId === "string" ? lus.voitureId : "coupe"));
+moto.carburant = moto.capaciteReservoir * DEMI_PLEIN; voiture.carburant = voiture.capaciteReservoir * DEMI_PLEIN;
 voiture.degats = degatsVoiture;
 moto.degats = degatsMoto;
 let modeleMoto = new ModeleMoto(moto.fiche);
@@ -255,7 +259,9 @@ let echelleUsure: Echelle = lus.usure in ECHELLES ? lus.usure : "x100";
 let assurance: Assurance = lus.assurance in ASSURANCES ? lus.assurance : "franchise";
 camera.teteMobile = lus.teteMobile !== false;
 if (lus.vueVerrouillee === true) camera.verrouillee = true;
-let dureeCycle: number = DUREES_CYCLE.some(([m]) => m === lus.dureeCycle) ? lus.dureeCycle : 24;
+// Cycle jour-nuit lent par défaut ; une ancienne sauvegarde y passe une fois, sauf si l'on y avait choisi autre chose que les valeurs d'alors.
+if (lus.cycleLent !== true) { if (lus.heure === "jour") delete lus.heure; if (lus.dureeCycle === 24) delete lus.dureeCycle; }
+let dureeCycle: number = DUREES_CYCLE.some(([m]) => m === lus.dureeCycle) ? lus.dureeCycle : 60;
 let difficulte: Difficulte = lus.difficulte in DIFFICULTES ? lus.difficulte : "moyen";
 /** Gain affiché et versé, selon la difficulté. */
 const selonNiveau = (x: number) => Math.round(x * DIFFICULTES[difficulte].gains);
@@ -296,7 +302,7 @@ function texteEco() {
   return m?.eco ? `Éco ${c === null ? "–" : virgule(c)} / ${virgule(m.eco.cible)}` : "";
 }
 let prochainCiel = 0;
-let modeHeure: ModeHeure = lus.heure in MODES_HEURE ? lus.heure : "jour";
+let modeHeure: ModeHeure = lus.heure in MODES_HEURE ? lus.heure : "cycle";
 let heure: number = modeHeure === "cycle" && Number.isFinite(lus.horloge) ? borne(lus.horloge, 0, 23.99) : MODES_HEURE[modeHeure].heure;
 monde.permettreNuit(modeHeure !== "jour"); monde.reglerHeure(heure);
 function reglerHeure(m: ModeHeure) {
@@ -311,7 +317,7 @@ const garder = () => {
   try {
     localStorage.setItem(CLE, JSON.stringify({
       aides, style, conduite, mode, onglet,
-      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: retour?.genre ?? v.genre, motoId: retour?.motoId ?? moto.fiche.id, voitureId: retour?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, teteMobile: camera.teteMobile, vueVerrouillee: camera.verrouillee, assurance, difficulte, usure: echelleUsure,
+      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: retour?.genre ?? v.genre, motoId: retour?.motoId ?? moto.fiche.id, voitureId: retour?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, cycleLent: true, teteMobile: camera.teteMobile, vueVerrouillee: camera.verrouillee, assurance, difficulte, usure: echelleUsure,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
 };
@@ -419,7 +425,7 @@ function blesserUsager(i: number, px: number, pz: number, nx: number, nz: number
   if (vn >= (m.moto ? ECLATEMENT_MOTO : 38)) m.pulveriser(x, z, ax, az, vn); else m.deformer(x, z, ax, az, enfoncementChoc(SEUIL_TOLE + 0.2 + vn * TENDRE));
   const pres = Math.hypot(o.x - v.x, o.z - v.z) < 140, h = () => Math.random() - 0.5;
   for (const p of m.arracher(x, z, vn * ROBUSTESSE)) if (pres) debris.projeterPiece(p.objet, o.vx * 0.6 + h() * 4, 1.6 + Math.random() * Math.min(3, vn * 0.2), o.vz * 0.6 + h() * 4, 0.08, "plat", p.nom.replace(/[GD]$/, "").replace(/^pareChocs.*/, "bouclier").replace("porte", "coffre"));
-  if (vn > SEUIL_FEUX) m.couperFeux();
+  m.casserFeux(feuxTouches(x, z, vn, Boolean(m.moto), TYPES[o.type].L / 2));
   if (m.moto && vn > 2 && m.ejecter() && pres) {
     const q = motards[motardSuivant++ % motards.length], y = carteActive.hauteurSol(o.x, o.z);
     q.corps.lancer({ x: o.x, y, z: o.z, cap: o.cap, roulis: m.roulis, tangage: 0, vx: Math.sin(o.cap) * o.vit * 0.9 + o.vx * 0.1, vy: Math.min(2.5, vn * 0.12), vz: -Math.cos(o.cap) * o.vit * 0.9 + o.vz * 0.1, choc: vn });
@@ -587,7 +593,7 @@ function activerMonde(
   else placerDepart();
 
   reglerCirculation(circulation);
-  v.remplir(v.capaciteReservoir);
+  v.carburant = Math.max(v.carburant, v.capaciteReservoir * DEMI_PLEIN);
   const facture = reparerVehicule(v);
   enTour = false;
   traceMonde = [[v.x, v.z]];
@@ -626,7 +632,7 @@ function activerPiste() {
   reprendreMissions();
   placerDepart();
   reglerCirculation(circulation);
-  v.remplir(v.capaciteReservoir);
+  v.carburant = Math.max(v.carburant, v.capaciteReservoir * DEMI_PLEIN);
   const facture = reparerVehicule(v);
   enTour = false;
   traceMonde = [[v.x, v.z]];
@@ -662,7 +668,7 @@ function selectionnerMoto(id: string, refaire = false) {
   if (moto.fiche.id === base.id && v === moto && !refaire) return;
   const x = v.x, z = v.z, facture = reparerVehicule(moto);
   retirerModele(modeleMoto.racine);
-  moto = new Moto(ficheMotoPrep(base.id));
+  moto = new Moto(ficheMotoPrep(base.id)); moto.carburant = moto.capaciteReservoir * DEMI_PLEIN;
   moto.degats = degatsMoto;
   moto.aides = aides;
   moto.consoFacteur = CONSOS[consoCle][1];
@@ -683,7 +689,7 @@ function selectionnerVoiture(id: string, refaire = false) {
   if (voiture.fiche.id === base.id && v === voiture && !refaire) return;
   const x = v.x, z = v.z, facture = reparerVehicule(voiture);
   retirerModele(modeleVoiture.racine);
-  voiture = new Voiture(ficheVoiturePrep(base.id));
+  voiture = new Voiture(ficheVoiturePrep(base.id)); voiture.carburant = voiture.capaciteReservoir * DEMI_PLEIN;
   voiture.aides = aides;
   voiture.consoFacteur = CONSOS[consoCle][1];
   voiture.degats = degatsVoiture;
@@ -2314,9 +2320,12 @@ function image(t: number) {
   modeleMoto.racine.visible = v === moto;
   modelePantin.suivre(pantin);
   modeleVoiture.racine.visible = v === voiture;
-  // Un choc a coupé les feux : ils vacillent, puis plus rien jusqu'à la réparation.
-  if (degatsActifs().feuxCoupes !== circuitJoueur.coupe) { if (circuitJoueur.coupe) circuitJoueur.retablir(); else { circuitJoueur.couper(); if (monde.nuit > 0.15) dire("Feux hors service : réparez ou repartez", 3); } }
-  modeleMoto.feuxAllumes = modeleVoiture.feuxAllumes = feuxAllumes();
+  // Les feux touchés par un choc vacillent, puis plus rien jusqu'à la réparation ; les autres restent allumés.
+  const casses = degatsActifs().feuxCasses, neufs = casses & ~circuitJoueur.casses;
+  if (circuitJoueur.casses & ~casses) circuitJoueur.retablir();
+  if (casses !== circuitJoueur.casses) circuitJoueur.casser(casses);
+  if (neufs && monde.nuit > 0.15) dire(`${FEUX_NOMS.filter(([m]) => (neufs & m) === m).map(([, nom]) => v === moto ? nom.replace("Phares", "Phare").replace("Feux", "Feu") : nom)[0]} hors service`, 2.6);
+  const vivants = modeleMoto.feuxVivants = modeleVoiture.feuxVivants = circuitJoueur.vivants();
   if (v === moto) modeleMoto.suivre(moto, freine, camera.interieure);
   else {
     modeleVoiture.suivre(voiture, freine && voiture.rapport >= 0, camera.interieure);
@@ -2344,7 +2353,7 @@ function image(t: number) {
   allumerFeux(monde.nuit);
   if (traficActif instanceof TraficReseau) monde.mettreFeux(traficActif.temps);
   monde.pleinPhare = pleinPhare; entrees.mobile.afficherPhares(monde.nuit > 0.15, pleinPhare);
-  if (modeHeure !== "jour") monde.eclairer(v.x, v.y, v.z, v.cap, v.gabarit.demiLongueur + 0.1, carteActive.lampadaires ?? [], temps, feuxAllumes());
+  if (modeHeure !== "jour") monde.eclairer(v.x, v.y, v.z, v.cap, v.gabarit.demiLongueur + 0.1, carteActive.lampadaires ?? [], temps, vivants & 3);
   monde.suivre(pos, camera.cam.position, vit, temps);
   balises.suivre(epreuve ? balisesEpreuve : livraisons.actives, carteActive.hauteurSol, temps);
   rendu.dessiner(monde.scene, camera.cam, mouille);

@@ -68,6 +68,15 @@ export function regler(f: FicheVoiture, r: Reglage | undefined): void {
 }
 
 export const REGLAGES: Record<string, Reglage> = {
+  griffe19: { ch: 133, avant: 0.62, grip: 1.07, long: 0.98, motricite: 1.2 },
+  tarn1800: { ch: 116, avant: 0.62, grip: 1.05, long: 0.95, motricite: 1.35, scx: 0.74 },
+  grenadine16: { ch: 149, avant: 0.62, grip: 1.07, long: 0.94, motricite: 1.2 },
+  isar23: { ch: 197, avant: 0.51, grip: 0.97, long: 1.0, scx: 0.69 },
+  isar343: { ch: 343, avant: 0.5, grip: 0.92, long: 1.04, motricite: 1.1, bride: 250 },
+  kaminari: { ch: 330, avant: 0.53, grip: 0.95, long: 1.01, motricite: 1.1, bride: 250 },
+  godai34: { ch: 330, avant: 0.55, grip: 0.89, long: 1.05, bride: 250 },
+  saetta: { ch: 210, avant: 0.57, grip: 0.87, long: 1.03, scx: 0.9 },
+  raiden: { ch: 274, avant: 0.42, grip: 0.84, long: 1.0, motricite: 1.15, scx: 0.62 },
   muscle_v8: { masse: 1680, ch: 451, avant: 0.53, grip: 0.953, long: 0.984, motricite: 1.109, bride: 250 },
   "4x4": { ch: 259, grip: 0.884, long: 1.038, bride: 182 },
   libellule: { nm: 640, grip: 0.856, long: 1.235, motricite: 1.5, bride: 145 },

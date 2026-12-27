@@ -219,14 +219,16 @@ export class Monde {
   /** Feux tricolores : même horloge que la circulation. */
   mettreFeux(t: number) { this.decorProcedural?.mettreFeux(t); }
 
-  eclairer(x: number, y: number, z: number, cap: number, avance: number, lampes: readonly { x: number; y: number; z: number; eteint?: boolean }[], t: number, allume = true) {
+  eclairer(x: number, y: number, z: number, cap: number, avance: number, lampes: readonly { x: number; y: number; z: number; eteint?: boolean }[], t: number, phares = 3) {
     const n = this.etat.nuit, s = Math.sin(cap), c = Math.cos(cap);
     const loin = this.pleinPhare;
-    this.phare.intensity = allume ? (loin ? 60 : 58) * n : 0; this.phare.distance = loin ? 300 : 105;
+    this.phare.intensity = (phares === 3 ? 1 : phares ? 0.55 : 0) * (loin ? 60 : 58) * n; this.phare.distance = loin ? 300 : 105;
     this.phare.map = loin ? this.faisceaux[1] : this.faisceaux[0];
     // Un peu plus haut que les vraies optiques, sinon la chaussée, prise de profil, resterait noire ; le dessin du faisceau coupe la lumière vers le haut.
+    // Un seul phare : moitié de lumière, décalée de son côté.
+    const d = phares === 1 ? -0.6 : phares === 2 ? 0.6 : 0; x += c * d; z += s * d;
     this.phare.position.set(x + s * (avance - 0.3), y + 1.7, z - c * (avance - 0.3));
-    this.phare.target.position.set(x + s * (avance + 26), y + 1.7, z - c * (avance + 26));
+    this.phare.target.position.set(x + s * (avance + 26) + c * d * 3, y + 1.7, z - c * (avance + 26) + s * d * 3);
     if (n <= 0) { for (const r of this.reverberes) r.intensity = 0; return; }
     if (t < this.prochainTri && t > this.prochainTri - 1) return;
     this.prochainTri = t + 0.2;

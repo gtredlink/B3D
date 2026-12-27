@@ -10,6 +10,7 @@ import { MOTOS } from "../src/motos.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { VOITURES } from "../src/voitures.ts";
 import { flottants } from "./coherence.ts";
+import { anomaliesFiche } from "./fiches.ts";
 import type * as THREE from "three";
 
 const ids = process.argv.slice(2), tout = !ids.length;
@@ -26,12 +27,12 @@ for (const f of VOITURES) {
   const m = { id: f.id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique };
   const t = tracer(m), c = coter(m, t), v = new Voiture(f); v.y = f.cgHauteur;
   const mo = new ModeleVoiture(v); mo.suivre(v, false, false);
-  rendre(f.id, f.nom, `${typeDe(m)} ${m.L}×${m.l}×${m.h} emp ${m.emp} · porte-à-faux ${(c.zEssAv - c.zAv).toFixed(2)}/${(c.zAr - c.zEssAr).toFixed(2)} · essieu-baie ${(c.zBaie - c.zEssAv).toFixed(2)} · ${triangles(mo.racine)} tri`, [...controler(m, t, c, (f.passagers ?? 3) + 1), ...isoles(mo.racine)]);
+  rendre(f.id, f.nom, `${typeDe(m)} ${m.L}×${m.l}×${m.h} emp ${m.emp} · porte-à-faux ${(c.zEssAv - c.zAv).toFixed(2)}/${(c.zAr - c.zEssAr).toFixed(2)} · essieu-baie ${(c.zBaie - c.zEssAv).toFixed(2)} · ${triangles(mo.racine)} tri`, [...anomaliesFiche(f), ...controler(m, t, c, (f.passagers ?? 3) + 1), ...isoles(mo.racine)]);
 }
 for (const f of MOTOS) {
   if (!tout && !ids.includes(f.id)) continue;
   const mo = new ModeleMoto(f);
-  rendre(f.id, f.nom, `${f.visuel.style} emp ${f.empattement} · ${triangles(mo.racine)} tri`, isoles(mo.racine));
+  rendre(f.id, f.nom, `${f.visuel.style} emp ${f.empattement} · ${triangles(mo.racine)} tri`, [...anomaliesFiche(f), ...isoles(mo.racine)]);
 }
 console.log(`${vus} véhicule(s), ${fautes} à reprendre`);
 process.exitCode = fautes ? 1 : 0;

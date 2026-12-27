@@ -404,7 +404,7 @@ test("tableaux de bord des motos : variés, dans la toile, lisibles et économes
       assert.ok(toile.actualiser(0, 0, "N", 60, 2000) && toile.actualiser(320, 99999, "6", 60, 3000), `${f.id} : valeurs extrêmes`);
     }
     assert.ok(types.size >= 8, `trop peu de variantes : ${[...types.keys()]}`);
-    assert.ok(Math.max(...types.values()) <= 10, `une variante écrase les autres : ${JSON.stringify([...types])}`);
+    assert.ok(Math.max(...types.values()) <= MOTOS.length * 0.2, `une variante écrase les autres : ${JSON.stringify([...types])}`);
   } finally {
     if (ancien) Object.defineProperty(globalThis, "document", ancien);
     else delete (globalThis as unknown as { document?: unknown }).document;
@@ -526,5 +526,20 @@ test("moto éclatée : roues, fourche et carénages partent en morceaux, puis to
     assert.equal(m.pulveriser().length, 0, `${f.id} : n'éclate qu'une fois`);
     m.reparer(); if (MOTOS.indexOf(f) < 6) assert.equal(m.pulveriser().length, l.length, `${f.id} : mal remontée`);
     m.dispose();
+  }
+});
+
+test("modèles moto : la lueur du phare est d'aplomb, posée devant l'optique, jamais tournée vers le ciel", () => {
+  for (const f of MOTOS) {
+    const m = new ModeleMoto(f), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let n = 0;
+    m.racine.updateMatrixWorld(true);
+    m.racine.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.userData.halo) return;
+      const p = o.geometry.getAttribute("position"); n++;
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld));
+      const pente = Math.abs(b.sub(a).cross(c.sub(a)).normalize().y); assert.ok(pente < 0.09, `${f.id} : lueur inclinée de ${((Math.asin(pente) * 180) / Math.PI).toFixed(0)}°`);
+      assert.ok(a.y > 0.6 && a.y < 1.25 && a.z < -0.4, `${f.id} : lueur mal placée`);
+    });
+    assert.ok(n > 0, `${f.id} : phare sans lueur`); m.dispose();
   }
 });

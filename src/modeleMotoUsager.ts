@@ -1,6 +1,6 @@
 /** Moto de la circulation : le vrai modèle du catalogue, figé en quelques maillages partagés, pilote compris. */
 import * as THREE from "three";
-import { CircuitFeux, CLIGNO_ALLUME, FEU_MORT, FEU_MOTO, geoHalos, HALO, HALO_MOTO, STOP } from "./autoMatieres.ts";
+import { CircuitFeux, CLIGNO_ALLUME, FEU_MORT, FEU_MOTO, geoHalos, HALO, HALO_MOTO, STOP, vestirFeux } from "./autoMatieres.ts";
 import { Froisseur, profondeurChoc } from "./autoFroissage.ts";
 import { ModeleMoto } from "./modeleMoto.ts";
 import { matiereMoto, verreMoto } from "./motoFormes.ts";
@@ -103,13 +103,13 @@ export class ModeleMotoUsager {
   poserSurLaTole() { /* couchée par `pencher` */ }
   pulveriser(x: number, z: number, nx: number, nz: number) { this.deformer(x, z, nx, nz, 1.5); this.roues[Math.abs(z - this.av) < Math.abs(z - this.ar) ? 0 : 1].visible = false; }
   arracher(): { objet: THREE.Object3D; nom: string }[] { return []; }
-  couperFeux() { this.circuit.couper(); }
+  casserFeux(zones: number) { if (zones) this.circuit.casser(zones); }
   reparer() {
     this.circuit.retablir();
     this.tole?.reparer(); this.pilote.visible = true; for (const r of this.roues) r.visible = true;
     this.angle = 0; this.capAvant = NaN; this.endommage = this.fume = false;
   }
-  clignoter(v: number) { if (!this.circuit.allume()) v = 0; this.clignos[0].visible = v === -1 || v === 2; this.clignos[1].visible = v === 1 || v === 2; }
-  freiner(v: boolean) { const a = this.circuit.allume(); this.feu.material = !a ? FEU_MORT : v ? STOP : FEU_MOTO; this.halo.visible = this.lueur.visible = a; this.corps.material = matiereMoto(a ? "usager" : "eteinte"); }
+  clignoter(v: number) { if (!this.circuit.vivants()) v = 0; this.clignos[0].visible = v === -1 || v === 2; this.clignos[1].visible = v === 1 || v === 2; }
+  freiner(v: boolean) { const a = this.circuit.vivants(), av = (a & 3) !== 0; this.feu.material = !(a & 12) ? FEU_MORT : v ? STOP : FEU_MOTO; vestirFeux(this.halo, a, HALO); this.lueur.visible = av; this.corps.material = matiereMoto(av ? "usager" : "eteinte"); }
   tourner(t: number) { for (const r of this.roues) r.rotation.x = -t; this.tole?.rafraichir(); }
 }

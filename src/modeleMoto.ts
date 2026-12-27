@@ -76,7 +76,8 @@ export class ModeleMoto {
   private image: THREE.CanvasTexture | null = null;
   private stop: THREE.MeshBasicMaterial;
   /** Faux quand un choc a coupé le courant. */
-  feuxAllumes = true;
+  /** Coins éclairés (voir `CircuitFeux`). */
+  feuxVivants = 15;
   private lueurs: THREE.Mesh[] = [];
   private propres: { dispose(): void }[] = [];
   private f: FicheMoto;
@@ -136,8 +137,9 @@ export class ModeleMoto {
     this.propres.push(this.stop);
     // Lueur du phare, posée sur les optiques réelles (sur la fourche, ou sur le carénage quand il est fixe).
     for (const [parent, g] of [[this.fourche, P.fourche], [this.caisse, P.caisse]] as const) {
-      const l = foyers(g); if (!l.length) continue;
-      const h = mailler(parent, geoHalos(l, [], null, 0.13), HALO_MOTO); h.castShadow = h.receiveShadow = false; h.userData.halo = true; this.lueurs.push(h);
+      // La fourche est inclinée : la lueur se calcule d'aplomb puis suit son repère, sinon elle regarde le ciel.
+      const pente = parent === this.fourche ? G.eps : 0, l = foyers(pente ? g.clone().rotateX(pente) : g); if (!l.length) continue;
+      const h = mailler(parent, geoHalos(l, [], null, 0.13).rotateX(-pente), HALO_MOTO); h.castShadow = h.receiveShadow = false; h.userData.halo = true; this.lueurs.push(h);
     }
 
     this.fourche.add(this.bas);
@@ -251,8 +253,9 @@ export class ModeleMoto {
       const { haut, bas, l0 } = this.ancrages, c = Math.cos(this.angleBras), s = Math.sin(this.angleBras);
       tendre(this.amortos, V(haut), V([0, 0.40 + bas[1] * c - bas[2] * s, 0.17 + bas[1] * s + bas[2] * c]), l0);
     }
-    this.stop.color.set(!this.feuxAllumes ? 0x2c0c0a : freine ? 0xff4a36 : 0xb5150f); this.stop.toneMapped = !(freine && this.feuxAllumes);
-    PHARE_MOTO.value = this.feuxAllumes ? 1 : 0; for (const h of this.lueurs) h.visible = this.feuxAllumes;
+    const arriere = (this.feuxVivants & 12) !== 0, avant = (this.feuxVivants & 3) !== 0;
+    this.stop.color.set(!arriere ? 0x2c0c0a : freine ? 0xff4a36 : 0xb5150f); this.stop.toneMapped = !(freine && arriere);
+    PHARE_MOTO.value = avant ? 1 : 0; for (const h of this.lueurs) h.visible = avant;
     this.afficher(m, vueCasque);
     this.poser(m, vueCasque);
   }

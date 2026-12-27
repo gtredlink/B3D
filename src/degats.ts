@@ -15,8 +15,8 @@ export interface EtatDegats {
   pareChocsArPerdu: boolean;
   aileronPerdu: boolean;
   phareCasse: boolean;
-  /** Plus de courant dans les feux : tout est éteint jusqu'à la réparation. */
-  feuxCoupes: boolean;
+  /** Feux cassés, un bit par coin : avant gauche 1, avant droit 2, arrière gauche 4, arrière droit 8. */
+  feuxCasses: number;
   /** Pavillon écrasé par un tonneau, 0..1. */
   toit: number;
 }
@@ -52,7 +52,7 @@ export const creerDegats = (): EtatDegats => ({
   pareChocsArPerdu: false,
   aileronPerdu: false,
   phareCasse: false,
-  feuxCoupes: false,
+  feuxCasses: 0,
   toit: 0,
 });
 
@@ -65,7 +65,7 @@ export function reparerDegats(e: EtatDegats) {
   e.pareChocsAvPerdu = false;
   e.pareChocsArPerdu = false;
   e.aileronPerdu = false;
-  e.phareCasse = e.feuxCoupes = false;
+  e.phareCasse = false; e.feuxCasses = 0;
   e.toit = 0;
 }
 
@@ -75,7 +75,7 @@ export function raclerDegats(e: EtatDegats, cote: number, toit: boolean, v: numb
   if (toit) { e.toit = borne(e.toit + 0.35 * f, 0, 1); if (v > 3.5) e.aileronPerdu = true; }
   e[zone] = borne(e[zone] + 0.16 * f, 0, 1);
   e.total = borne(e.total + 0.09 * f, 0, 1);
-  if (v > 6) e.feuxCoupes = true;
+  if (v > 6 && !toit) e.feuxCasses |= cote < 0 ? 4 : 8;
   if (v > 5 && !toit) { const i = cote < 0 ? 2 : 3; e.roues[i] = Math.min(0.9, e.roues[i] + 0.12 * f); }
 }
 
@@ -85,8 +85,19 @@ export const SEUIL_TOLE = 1.6;
 export const ECLATEMENT_MOTO = 160 / 3.6;
 /** Robustesse : part du choc réellement encaissée par la mécanique. Un peu d'indulgence, pour que le jeu reste jouable après un accrochage. */
 export const ROBUSTESSE = 0.8;
-/** Au-delà, le choc coupe les feux du véhicule, m/s encaissés (environ 20 km/h). En dessous, on repart avec une bosse et ses phares. */
+/** Au-delà, le choc casse les feux qu'il touche, m/s encaissés (environ 20 km/h). En dessous, on repart avec une bosse et ses phares. */
 export const SEUIL_FEUX = 5.6;
+/**
+ * Feux touchés par un choc de `v` m/s en (x, z) dans le repère du véhicule : ceux du coin, les deux d'un bout si le choc est central ou violent,
+ * aucun s'il tombe au milieu d'un flanc. Une moto n'a qu'un phare et qu'un feu.
+ */
+export function feuxTouches(x: number, z: number, v: number, moto: boolean, demiLongueur = 2.1): number {
+  if (v <= SEUIL_FEUX) return 0;
+  const bout = z <= 0 ? 1 : 4, long = Math.abs(z) >= Math.abs(x) * 1.1;
+  if (moto) return long || Math.abs(z) > 0.6 ? bout * 3 : 0;
+  if (Math.abs(z) < demiLongueur - 0.9) return 0;
+  return bout * (long && (Math.abs(x) < 0.3 || v > 14) ? 3 : x < 0 ? 1 : 2);
+}
 
 /**
  * Force de déformation d'un choc à `v` m/s (1 = 34 cm d'enfoncement). Comme aux essais de choc, l'écrasement croît
@@ -132,7 +143,7 @@ export function appliquerImpactDegats(
 
   const vRef = estMoto ? 21.0 : 26.5; // ~76 km/h moto, ~95 km/h voiture = 100 % dégâts
   const norm = Math.max(0, (intensite - vSeuil) / (vRef - vSeuil));
-  if (choc > SEUIL_FEUX) e.feuxCoupes = true;
+  e.feuxCasses |= feuxTouches(xLocal, zLocal, choc, estMoto);
   const delta = borne(Math.pow(norm, 1.6), 0.004, 1.0);
   e[zone] = borne(e[zone] + delta * 1.35, 0, 1);
   e.total = borne(e.total + delta, 0, 1);

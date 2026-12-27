@@ -5,7 +5,7 @@ import { conducteurTrafic } from "./autoConducteur.ts";
 import { geoEscamotables } from "./autoDetails.ts";
 import { M, Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
-import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, PHARE_MORT, STOP, VERRE } from "./autoMatieres.ts";
+import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, PHARE_MORT, STOP, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoRoue } from "./autoRoues.ts";
 import { construireBus } from "./modeleBus.ts";
 import { construireUtilitaire } from "./modeleUtilitaire.ts";
@@ -261,8 +261,8 @@ export class ModeleUsager {
     if (a < -0.4 && v > 11) this.fume = true;
     return out;
   }
-  /** Choc assez fort pour couper le courant : tout s'éteint, feux de détresse compris. */
-  couperFeux() { this.circuit.couper(); }
+  /** Éteint les feux touchés par un choc (voir `feuxTouches`). */
+  casserFeux(zones: number) { if (zones) this.circuit.casser(zones); }
   reparer() {
     this.circuit.retablir(); this.fume = false; this.retirees.clear();
     if (!this.endommage) return;
@@ -272,16 +272,16 @@ export class ModeleUsager {
   }
   /** -1 gauche, 1 droite, 2 feux de détresse, 0 éteints. */
   clignoter(v: number) {
-    if (!this.circuit.allume()) v = 0;
-    if (this.clignos[0]) this.clignos[0].material = v === -1 || v === 2 ? CLIGNO_ALLUME : CLIGNO_ETEINT;
-    if (this.clignos[1]) this.clignos[1].material = v === 1 || v === 2 ? CLIGNO_ALLUME : CLIGNO_ETEINT;
+    const a = this.circuit.vivants();
+    if (this.clignos[0]) vestirFeux(this.clignos[0], a, v === -1 || v === 2 ? CLIGNO_ALLUME : CLIGNO_ETEINT, CLIGNO_ETEINT);
+    if (this.clignos[1]) vestirFeux(this.clignos[1], a, v === 1 || v === 2 ? CLIGNO_ALLUME : CLIGNO_ETEINT, CLIGNO_ETEINT);
   }
   freiner(v: boolean) {
-    const a = this.circuit.allume();
-    if (this.feux) this.feux.material = !a ? FEU_MORT : v ? STOP : FEU;
-    if (this.optiques) this.optiques.material = a ? PHARE : PHARE_MORT;
-    this.halo.visible = a;
-    if (this.sortis) { this.sortis.visible = nuitActuelle() > 0.15; if (this.phareSorti) this.phareSorti.material = a ? PHARE : PHARE_MORT; if (this.haloSorti) this.haloSorti.visible = a; }
+    const a = this.circuit.vivants();
+    if (this.feux) vestirFeux(this.feux, a, v ? STOP : FEU, FEU_MORT);
+    if (this.optiques) vestirFeux(this.optiques, a, PHARE, PHARE_MORT);
+    vestirFeux(this.halo, a, HALO);
+    if (this.sortis) { this.sortis.visible = nuitActuelle() > 0.15; if (this.phareSorti) vestirFeux(this.phareSorti, a, PHARE, PHARE_MORT, 0); if (this.haloSorti) vestirFeux(this.haloSorti, a, HALO, undefined, 0); }
   }
   tourner(t: number) {
     for (const e of this.essieux) e.rotation.x = -t;

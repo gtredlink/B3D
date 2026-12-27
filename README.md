@@ -34,10 +34,10 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (121)
+## Véhicules (140)
 
 <details>
-<summary>Motos (53)</summary>
+<summary>Motos (63)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -92,13 +92,23 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Tsuruga Busard 1340 | Sport-GT | 4 cyl 1 340 cm³ | 197 ch | 264 kg |
 | Asahina Cigogne 1800 | Routière | Flat-6 1 833 cm³ | 126 ch | 367 kg |
 | Isarwerk Kranich 1000 | Routière | 4 cyl 999 cm³ | 165 ch | 226 kg |
+| Kazehama Hayase 700 | Supersport | Twin CP2 689 cm³ | 73 ch | 188 kg |
+| Kazehama Hayase 900 | Supersport | 3 cyl 890 cm³ | 119 ch | 195 kg |
+| Tsuruga Nobushi 600 | Roadster | 4 cyl 600 cm³ | 78 ch | 224 kg |
+| Asahina Guêpier 600 | Roadster | 4 cyl 599 cm³ | 96 ch | 198 kg |
+| Tsuruga Fauvette 650 | Roadster | V-Twin 90° 645 cm³ | 72 ch | 192 kg |
+| Asahina Quatuor 750 | Classique | 4 cyl 736 cm³ | 67 ch | 235 kg |
+| Akashiro Goéland 900 | Classique | 4 cyl 903 cm³ | 82 ch | 246 kg |
+| Felsina Primadonna 900 | Superbike | V-Twin 90° 916 cm³ | 114 ch | 210 kg |
+| Asahina Caravane 750 | Trail rallye | V-Twin 742 cm³ | 60 ch | 229 kg |
+| Kazehama Goliath 1200 | Power cruiser | V4 1 198 cm³ | 145 ch | 283 kg |
 | Voltane Étincelle 11 kW | Électrique | Électrique 11 kW | 24 ch | 142 kg |
 | Motovolta Eclissi | Électrique | Électrique 171 ch | 173 ch | 258 kg |
 
 </details>
 
 <details>
-<summary>Voitures (68)</summary>
+<summary>Voitures (77)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -130,6 +140,15 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Kitano Kitsune 400 | Coupé | V6 3.0 biturbo • Propulsion | 372 ch | 1570 kg |
 | Kitano Kitsune 370 | Coupé | V6 3.7 atmo • Propulsion | 338 ch | 1500 kg |
 | Kitano Kitsune 240 | Classique | 6 cyl ligne 2.4 • Propulsion | 132 ch | 1045 kg |
+| Lionceau Griffe 1.9 | Classique | 4 cyl 1.9 atmo • Traction | 133 ch | 880 kg |
+| Wolfen Tarn 1800 | Classique | 4 cyl 1.8 atmo • Traction | 116 ch | 840 kg |
+| Valmont Grenadine 16S | Classique | 4 cyl 2.0 16S atmo • Traction | 149 ch | 990 kg |
+| Isarwerk Isar 2.3 Homologation | Classique | 4 cyl 2.3 16S atmo • Propulsion | 197 ch | 1200 kg |
+| Isarwerk Isar Coupé 343 | Coupé | 6 cyl ligne 3.2 atmo • Propulsion | 343 ch | 1570 kg |
+| Koromo Kaminari 3.0 | Coupé | 6 cyl ligne 3.0 biturbo • Propulsion | 330 ch | 1570 kg |
+| Kitano Godai 34 | Coupé | 6 cyl ligne 2.6 biturbo • Intégrale | 330 ch | 1560 kg |
+| Scorza Saetta Integrale | Classique | 4 cyl 2.0 16S Turbo • Intégrale | 210 ch | 1300 kg |
+| Asahina Raiden V6 | Supercar | V6 3.0 atmo • Propulsion | 274 ch | 1370 kg |
 | Isarwerk Isar Coupé 510 | Coupé | 6 cyl ligne biturbo • Propulsion | 500 ch | 1725 kg |
 | Kitano Godai 570 | Coupé | V6 3.8 biturbo • Intégrale | 638 ch | 1720 kg |
 | Cavallari Dodici 800 | GT | V12 6.5 atmo • Propulsion | 800 ch | 1630 kg |
@@ -227,7 +246,7 @@ Quatre étapes, sans relire les gros fichiers de dessin :
 
 1. **Partir du vrai modèle** : longueur, largeur, hauteur, empattement et rayon de roue vont dans la fiche (`src/voituresPlus.ts` ou `src/motosPlus.ts`).
 2. **Choisir un type** dans `src/autoGabarits.ts` (`TYPES_MODELES`) : il apporte proportions, portes et places. Seuls les écarts au type vont dans `SILHOUETTES` ; le style (optiques, calandre, jantes) dans `src/autoStyles.ts`. Le moteur sous le capot se déduit du texte `architecture` de la fiche.
-3. **Contrôler en texte** : `npm run vehicule -- mon_id` donne le type, les cotes, les triangles et chaque défaut avec sa position (hors gabarit, pièce qui flotte). Sans identifiant, tout le parc est vérifié et seuls les défauts sont écrits.
+3. **Contrôler en texte** : `npm run vehicule -- mon_id` donne le type, les cotes, les triangles et chaque défaut avec sa position (hors gabarit, pièce qui flotte, chiffre incohérent de la fiche : couple, puissance au litre, boîte trop courte, réservoir…). Sans identifiant, tout le parc est vérifié et seuls les défauts sont écrits.
 4. **Regarder une seule planche** pour valider la ligne, puis lancer `npm test`, qui refuse les mêmes défauts.
 
 Un accessoire s'accroche toujours à la coque (`carene.surDessus`, `surFlanc`, `surFace`), jamais à une cote libre : il suit alors les changements de proportions.

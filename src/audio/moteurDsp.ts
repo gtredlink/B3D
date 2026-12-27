@@ -47,6 +47,9 @@ export interface ProfilMoteur {
   admission?: number;
   electrique?: boolean;
   elecFreq?: number;
+  /** Assise vibrante : chaque explosion ébranle une masse accordée sur `basseHz` (30 à 60 Hz). C'est ce qu'on sent dans la selle, et ce que rend un caisson ou un dosseret vibrant. */
+  basse?: number;
+  basseHz?: number;
 }
 
 const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
@@ -59,9 +62,11 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     cutoffBase: 360, cutoffMax: 1250, pop: 0.72, gain: 0.85,
   },
   twin: {
+    // Calage à 270° : les deux explosions s'annulent à l'ordre 2, celui d'un 4 cylindres. Le chant continu suit 1 et 1,5, et 2,5 pour le mordant ;
+    // une note à l'ordre 2 s'entendrait comme un 4 cylindres posé par-dessus.
     angles: [0, 270], poids: [1.0, 0.94],
     freqDebut: 145, freqPot: 82, decay: 25, h2: 0.26, h3: 0.10, pulseGain: 0.82,
-    ordres: [0.5, 1.0, 1.5, 2.0], ordresGain: [0.30, 0.45, 0.18, 0.12], harmoniqueGain: 0.24,
+    ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.30, 0.45, 0.20, 0.10], harmoniqueGain: 0.12, detache: 1.6, chute: 34,
     souffle: 0.08,
     bodyHz: 105, bodyDb: 5.5, barkHz: 480, barkDb: 2.5,
     cutoffBase: 440, cutoffMax: 1750, pop: 0.48, gain: 0.82,
@@ -228,7 +233,7 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     // V à 90° : allumages à 270° puis 450°, gros pistons et réponse sèche
     angles: [0, 270], poids: [1.12, 0.96],
     freqDebut: 136, freqPot: 74, decay: 27, h2: 0.34, h3: 0.17, pulseGain: 1.0,
-    ordres: [0.5, 1.0, 2.0, 3.0], ordresGain: [0.40, 0.42, 0.26, 0.14], harmoniqueGain: 0.26,
+    ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.40, 0.42, 0.24, 0.12], harmoniqueGain: 0.14, detache: 1.6, chute: 34,
     souffle: 0.08,
     bodyHz: 98, bodyDb: 7.0, barkHz: 560, barkDb: 4.5,
     cutoffBase: 430, cutoffMax: 2150, pop: 0.82, gain: 0.84,
@@ -314,9 +319,17 @@ const V45: Partial<ProfilMoteur> = {
   ordresGain: [0.46, 0.34, 0.16, 0.08], harmoniqueGain: 0.08, souffle: 0.06, bodyHz: 68, bodyDb: 9.0, barkHz: 240, barkDb: 3.5, cutoffBase: 1000, cutoffMax: 2600, pop: 1, gain: 0.88,
 };
 
+/** Graves selon la cylindrée d'un cylindre : un gros mono ou un gros twin secoue à chaque explosion, un quatre-cylindres presque pas. */
+function asseoirGraves(p: ProfilMoteur, typeSon: TypeSonMoteur, genre: "moto" | "voiture", f?: FicheSonore): ProfilMoteur {
+  if (p.electrique || p.bande) return p;
+  const voix = f ? voixDe(f.architecture, genre) : null, unitaire = voix?.cylindree ? voix.cylindree / Math.max(1, voix.cylindres) : UNITAIRE[typeSon] ?? 400;
+  const gros = Math.max(0, Math.min(1, (unitaire - 150) / 350)), peu = p.angles.length <= 2 ? 1 : p.angles.length === 3 ? 0.4 : genre === "voiture" ? 0.4 : 0.22, basse = 0.42 * gros * peu;
+  return basse < 0.02 ? p : { ...p, basse, basseHz: Math.max(33, Math.min(58, 47 * (400 / unitaire) ** 0.3)), bodyDb: p.bodyDb + 1.8 * gros * peu };
+}
+
 /** Profil acoustique d'un véhicule : réglé à la main pour les modèles de référence, décliné de son architecture pour les autres. */
 export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
-  const p = profilDeBase(id, typeSon, genre, fiche);
+  const p = asseoirGraves(profilDeBase(id, typeSon, genre, fiche), typeSon, genre, fiche);
   if (p.electrique || p.grain !== undefined) return p;
   // Voix sans réglage de grain propre : dosage selon l'architecture, timbre un peu plus ouvert.
   const grain = GRAIN[typeSon] ?? 0.3;
@@ -356,7 +369,7 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
           ...p,
           angles: [0, 270], poids: [1.08, 0.90],
           freqDebut: 124, freqPot: 64, decay: 19, h2: 0.32, h3: 0.11, pulseGain: 1.04,
-          ordres: [0.5, 1.0, 1.5, 2.0], ordresGain: [0.38, 0.48, 0.22, 0.14], harmoniqueGain: 0.22,
+          ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.38, 0.48, 0.24, 0.12], harmoniqueGain: 0.14,
           souffle: 0.07, bodyHz: 84, bodyDb: 8.2, barkHz: 390, barkDb: 4.0,
           cutoffBase: 360, cutoffMax: 1580, pop: 0.86, gain: 0.90,
         };
@@ -369,6 +382,9 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       case "brightway":
         // Le même en mégaphones relevés : plus ouvert, plus sec, admission présente et rétrogradages qui claquent
         return { ...p, poids: [1.14, 0.88], freqDebut: 124, freqPot: 57, decay: 19, detache: 1.7, chute: 40, h2: 0.36, h3: 0.16, pulseGain: 1.34, ordresGain: [0.4, 0.46, 0.26, 0.17], harmoniqueGain: 0.14, souffle: 0.06, grain: 0.74, admission: 0.17, bodyHz: 78, bodyDb: 7.6, barkHz: 385, barkDb: 5, cutoffBase: 960, cutoffMax: 2900, pop: 0.95, gain: 0.87 };
+      case "primadonna":
+        // Superbike des années 90, deux pots sous la selle : plus grave, plus sec et plus ouvert que les V-twins modernes
+        return { ...p, poids: [1.18, 0.92], freqDebut: 122, freqPot: 62, decay: 22, detache: 1.8, chute: 38, h2: 0.38, h3: 0.2, pulseGain: 1.3, ordresGain: [0.42, 0.44, 0.24, 0.12], harmoniqueGain: 0.1, souffle: 0.06, grain: 0.7, admission: 0.18, bodyHz: 88, bodyDb: 7.5, barkHz: 480, barkDb: 5.5, cutoffBase: 900, cutoffMax: 2900, pop: 0.95, gain: 0.85 };
       case "custom":
         // V-twin 45° à maneton unique : deux explosions serrées (315°), un vide (405°). Le « po-ta-to » du gros cruiser américain.
         return { ...p, ...V45, poids: [1.18, 0.80] };
@@ -472,7 +488,7 @@ export class SyntheMoteur {
   private elecPhase = 0;
   private gearPhase = 0;
   private limite = 0; private rondeur = 0; private raideur = 0; private biais = 0; private rude = 1; private rudeCible = 1; private reste = 0; private grainEnv = 0; private grainA = 0; private grainB = 0; private flotte = 0; private flotteCible = 0; private ferme = 0; private ouvre = 0;
-  private claqueEnv = 0; private claqueA = 0; private claqueB = 0;
+  private secousse = 0; private sousBas = 0; private sousBande = 0; private claqueEnv = 0; private claqueA = 0; private claqueB = 0;
 
   constructor(sampleRate: number, profil: ProfilMoteur) {
     this.sr = sampleRate;
@@ -561,6 +577,7 @@ export class SyntheMoteur {
         // La voix reprise sonne encore dans les tours : ce qu'il en reste s'éteint en une milliseconde, sinon chaque coup claque.
         this.reste += (Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * charge) * (1 + plein)) * v.env * v.att;
         v.env = amp * (1 - this.ferme * (0.3 + this.alea() * 0.5));
+        if (p.basse) this.secousse += amp * (1 - this.ferme * 0.5);
         if (p.grain) this.grainEnv = this.grainEnv * 0.3 + amp * (1 + (this.alea() - 0.5) * 0.5 * libreJeu) * (0.55 + 0.45 * charge);
         if (p.claque) this.claqueEnv = (p.poids[i] ?? 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * charge) * (1 - 0.5 * fracRpm);
         v.phase = 0; v.att = 0;
@@ -641,7 +658,14 @@ export class SyntheMoteur {
     this.dcPrevX = brut;
     this.dcPrevY = dcFree;
     // L'écrêtage d'une onde dissymétrique recrée une petite composante continue : on la retire.
-    const ecrete = Math.tanh(dcFree * 0.95) * 0.96;
+    let sous = 0;
+    if (p.basse) {
+      // Filtre à variable d'état : une poussée brève à chaque explosion, sans composante continue, donc rien ne force sur la membrane.
+      const w = (6.2831853 * (p.basseHz || 45)) / this.sr, pousse2 = this.secousse * (700 / this.sr); this.secousse -= pousse2;
+      this.sousBas += w * this.sousBande; this.sousBande += w * (pousse2 * 260 - this.sousBas - 0.9 * this.sousBande);
+      sous = this.sousBande * p.basse * (1 - 0.6 * this.limite);
+    }
+    const ecrete = Math.tanh(dcFree * 0.95 + sous) * 0.96;
     this.biais += (ecrete - this.biais) * (40 / this.sr);
     return (ecrete - this.biais);
   }
@@ -655,7 +679,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     this.profil = {
       angles: [0, 270], poids: [1, 0.94],
       freqDebut: 148, freqPot: 82, decay: 25, h2: 0.26, h3: 0.10, pulseGain: 0.82,
-      ordres: [0.5, 1.0, 1.5, 2.0], ordresGain: [0.30, 0.45, 0.18, 0.12], harmoniqueGain: 0.24,
+      ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.30, 0.45, 0.20, 0.10], harmoniqueGain: 0.12,
       souffle: 0.08, pop: 0.48, gain: 0.82, electrique: false, elecFreq: 180
     };
     this.rpm = 1200; this.targetRpm = 1200;
@@ -681,7 +705,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     this.elecPhase = 0;
     this.gearPhase = 0;
     this.limite = 0; this.rondeur = 0; this.raideur = 0; this.biais = 0; this.rude = 1; this.rudeCible = 1; this.reste = 0; this.grainEnv = 0; this.grainA = 0; this.grainB = 0; this.flotte = 0; this.flotteCible = 0; this.ferme = 0; this.ouvre = 0;
-    this.claqueEnv = 0; this.claqueA = 0; this.claqueB = 0;
+    this.secousse = 0; this.sousBas = 0; this.sousBande = 0; this.claqueEnv = 0; this.claqueA = 0; this.claqueB = 0;
     this.port.onmessage = (e) => {
       const m = e.data;
       if (m.type === "profil") {
@@ -777,6 +801,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
             * (p.rate && this.alea() < p.rate * Math.max(this.charge < 0.06 ? 0.55 : 0, 1 - fracRpm * 2.4 - this.charge) ? 0.3 : 1);
           this.reste += (Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein)) * v.env * v.att;
           v.env = amp * (1 - this.ferme * (0.3 + this.alea() * 0.5));
+          if (p.basse) this.secousse += amp * (1 - this.ferme * 0.5);
           if (p.grain) this.grainEnv = this.grainEnv * 0.3 + amp * (1 + (this.alea() - 0.5) * 0.5 * libreJeu) * (0.55 + 0.45 * this.charge);
           if (p.claque) this.claqueEnv = (p.poids[i] || 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * this.charge) * (1 - 0.5 * fracRpm);
           v.phase = 0; v.att = 0;
@@ -850,7 +875,14 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
       this.dcPrevX = brut;
       this.dcPrevY = dcFree;
       // L'écrêtage d'une onde dissymétrique recrée une petite composante continue : on la retire.
-      const ecrete = Math.tanh(dcFree * 0.95) * 0.96;
+      let sous = 0;
+      if (p.basse) {
+        // Filtre à variable d'état : une poussée brève à chaque explosion, sans composante continue, donc rien ne force sur la membrane.
+        const w = (6.2831853 * (p.basseHz || 45)) / sr, pousse2 = this.secousse * (700 / sr); this.secousse -= pousse2;
+        this.sousBas += w * this.sousBande; this.sousBande += w * (pousse2 * 260 - this.sousBas - 0.9 * this.sousBande);
+        sous = this.sousBande * p.basse * (1 - 0.6 * this.limite);
+      }
+      const ecrete = Math.tanh(dcFree * 0.95 + sous) * 0.96;
       this.biais += (ecrete - this.biais) * (40 / sr);
       out[s] = (ecrete - this.biais);
     }

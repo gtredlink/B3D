@@ -254,3 +254,29 @@ test("DSP V-twin 45° : au ralenti, deux coups serrés puis un vide, le premier 
     assert.ok(Math.abs(cadence / f.ralenti - 1) < 0.09, `${id} : ${cadence.toFixed(0)} tr/min entendus pour ${f.ralenti}`);
   }
 });
+
+test("DSP bicylindre à 270° : en pleine charge, aucune note de 4 cylindres (ordre 2) posée sur les deux coups", () => {
+  // Deux explosions à 270° s'annulent à l'ordre 2 : toute énergie à cet ordre vient d'une couche ajoutée et s'entend comme un 4 cylindres.
+  const sr = 24000, twins = MOTOS.filter((m) => { const p = profilPourVehicule(m.id, m.typeSon, "moto", m); return p.angles.length === 2 && p.angles[1] === 270; });
+  assert.ok(twins.length >= 6 && twins.some((m) => m.id === "mesange_mt"));
+  for (const f of twins) for (const part of [0.6, 0.8, 0.95]) {
+    const s = new SyntheMoteur(sr, profilPourVehicule(f.id, f.typeSon, "moto", f)), rpm = f.rupteur * part, n = sr;
+    for (let i = 0; i < sr / 2; i++) s.echantillon(rpm, 1, f.rupteur, 30, 0);
+    const x = Array.from({ length: n }, () => s.echantillon(rpm, 1, f.rupteur, 30, 0));
+    const niveau = (ordre: number) => { let e = 0; for (const d of [-0.004, 0, 0.004]) { let a = 0, b = 0; const w = ((rpm / 60) * ordre * (1 + d) * 2 * Math.PI) / sr; for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n); a += x[i] * h * Math.cos(w * i); b += x[i] * h * Math.sin(w * i); } e += a * a + b * b; } return Math.sqrt(e); };
+    const twin = Math.max(niveau(1), niveau(1.5), niveau(2.5));
+    assert.ok(niveau(2) < twin * 0.25, `${f.id} à ${Math.round(rpm)} tr/min : ordre 2 à ${((niveau(2) / twin) * 100).toFixed(0)} %`);
+    assert.ok(niveau(4) < twin * 0.6, `${f.id} à ${Math.round(rpm)} tr/min : ordre 4 à ${((niveau(4) / twin) * 100).toFixed(0)} %`);
+  }
+});
+
+test("DSP gros mono et gros twins : assise vibrante sous 60 Hz, au rythme des explosions ; rien sur un quatre-cylindres de moto", () => {
+  const sr = 24000, sousGrave = (id: string, part: number, sans: boolean) => {
+    const f = MOTOS.find((m) => m.id === id)!, p = profilPourVehicule(id, f.typeSon, "moto", f), s = new SyntheMoteur(sr, sans ? { ...p, basse: 0 } : p);
+    let a = 0, b = 0, e = 0;
+    for (let i = 0; i < sr * 2; i++) { const x = s.echantillon(f.rupteur * part, 0.5, f.rupteur, 20, 0); a += (x - a) * 0.0156; b += (a - b) * 0.0156; if (i > sr / 2) e += b * b; }
+    return 10 * Math.log10(e);
+  };
+  for (const id of ["mono500", "mesange_mt", "hibou", "bonneville"]) assert.ok(sousGrave(id, 0.4, false) - sousGrave(id, 0.4, true) > 4, `${id} : pas assez de graves`);
+  assert.equal(profilPourVehicule("supersport600", "i4", "moto", MOTOS.find((m) => m.id === "supersport600")).basse, undefined);
+});

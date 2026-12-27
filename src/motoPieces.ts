@@ -341,6 +341,8 @@ export function moteur(F: Forge, G: Gabarit): P3[] {
   if (arch === "mono") banc(yb, zb, G.genre === "retro" ? 0.1 : G.genre === "sm" ? 0.12 : 0.26, 0.125 + 0.03 * Math.min(1, G.cyl / 500), 1, true, 0, 1 + 0.25 * Math.min(1, G.cyl / 600));
   else if (arch === "twin") banc(yb, zb, G.genre === "retro" || G.genre === "scrambler" ? 0.12 : 0.36, larg - 0.03, 2, true);
   else if (arch === "triple") banc(yb, zb, 0.34, larg - 0.02, 3, true);
+  // Quatre-cylindres à air des classiques et des roadsters 2000 : bloc haut, presque droit, qui monte jusque sous le réservoir.
+  else if (arch === "quatre" && (G.genre === "retro" || G.cadre === "berceau" && G.genre === "naked")) banc(yb, zb - 0.01, G.genre === "retro" ? 0.24 : 0.36, larg - 0.01, 4, true, 0, G.genre === "retro" ? 1.42 : 1.36);
   else if (arch === "quatre") banc(yb, zb - 0.01, 0.52, larg - 0.01, 4, true);
   else if (arch === "vtwin") {
     // V à 45° refroidi par air : tiges de culbuteurs et filtre rond à droite.
