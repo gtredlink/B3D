@@ -1,4 +1,5 @@
 /** Reconnaît les figures et annonce leur durée. */
+import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 
 const nombre = (x: number, d: number) => x.toFixed(d).replace(".", ",");
@@ -35,6 +36,8 @@ export class PrimesFigures {
     const montant = ({ Wheeling: 90, Stoppie: 90, "Dérapage": 70, Burn: 40 } as Record<string, number>)[nom] ?? 0;
     if (temps - (this.derniere.get(nom) ?? -Infinity) < PrimesFigures.DELAI) return 0;
     this.derniere.set(nom, temps);
-    return montant;
+    // Une figure à équilibre se paie à la durée : tenir la roue en l'air est tout l'exercice.
+    const s = nom === "Wheeling" || nom === "Stoppie" ? parseFloat((figure.split(" : ")[1] ?? "2").replace(",", ".")) : 2;
+    return Math.round(montant * borne(s / 2, 0.5, 5));
   }
 }

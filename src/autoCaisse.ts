@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { Carene, M, N, P, Soupe } from "./autoCoque.ts";
 import { accessoires, faces } from "./autoDetails.ts";
+import { poserMoteur } from "./autoMoteur.ts";
 import { uPalette } from "./autoMatieres.ts";
 import { coter, planDe, tracer, type Cotes, type Mesures, type Trace } from "./autoStyles.ts";
 
@@ -22,12 +23,12 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   const t = tracer(m), c = coter(m, t), carene = new Carene(planDe(m, t, c, q)), so = carene.mailler(couleur), v = () => so.v;
   const nappe = (n: number) => (k: number) => so.n[k] === n && so.m[k] !== M.VIDE;
   const flanc = nappe(N.FLANC), vitre = nappe(N.VITRE), dessus = nappe(N.DESSUS);
-  const decouvert = t.corps === "cabriolet" || t.corps === "barquette";
+  const decouvert = t.corps === "cabriolet" || t.corps === "barquette", barquette = t.corps === "barquette";
 
-  // Passages de roue : découpe ronde, retour de tôle et coquille sombre (pas de découpe avant sur barquette à ailes cycle).
+  // Passages de roue : découpe ronde, retour de tôle et coquille sombre (aucune sur une barquette : les roues sont hors de la caisse).
   for (let ri = 0; ri < carene.p.roues.length; ri++) {
     const r = carene.p.roues[ri];
-    if (t.corps === "barquette" && ri === 0) continue;
+    if (t.corps === "barquette") continue;
     so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche, flanc, (k) => { so.m[k] = M.VIDE; });
     if (t.baroud) so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche - 0.065, flanc, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; });
     const yb = carene.p.bas(r.z), a0 = Math.asin(Math.min(0.95, Math.max(-0.95, (yb - r.r) / r.arche))), nb = Math.max(8, Math.round(18 * q)), xi = Math.max(0.12, carene.demi(r.z) - 0.44);
@@ -77,7 +78,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   // Vitrages : pare-brise, vitres latérales avec montants, lunette. Le joint fait le tour de chaque vitre.
   const verre = (k: number) => { so.m[k] = M.VERRE; so.c[k] = TEINTE_VITRE; };
   const JONC = 0.011;
-  so.ouvrant([(k) => c.zBaie + 0.035 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut - (decouvert ? 0.035 : 0.05)), (k) => 0.052 - v()[k + 8]], dessus, JONC, verre, NOIR, M.LAQUE);
+  so.ouvrant([(k) => c.zBaie + (barquette ? 0.018 : 0.035) - v()[k + 7], (k) => v()[k + 7] - (c.zHaut - (barquette ? 0.02 : decouvert ? 0.035 : 0.05)), (k) => (decouvert ? 0.03 : 0.052) - v()[k + 8]], dessus, barquette ? 0.004 : JONC, verre, NOIR, M.LAQUE);
   if (!decouvert) {
     const fourgon = t.corps === "fourgon";
     const finVitre = t.corps === "pickup" ? c.zFin - 0.1 : fourgon ? (t.troisGlaces ? c.zFin + t.custode : zMontant - 0.06) : c.zFin + t.custode;
@@ -114,11 +115,14 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     else if (t.corps === "break") so.ouvrant([(k) => 0.035 - v()[k + 7], (k) => 0.075 - v()[k + 8], (k) => c.zAr - t.aAr * 0.5 - v()[k + 6], (k) => v()[k] - m.l * 0.37], vitre, JONC, verre, NOIR, M.LAQUE);
     else if (t.corps === "pickup") so.ouvrant([(k) => 0.04 - v()[k + 7], (k) => 0.09 - v()[k + 8], (k) => c.zFin - 0.18 - v()[k + 6], (k) => v()[k] - m.l * 0.34], vitre, JONC, verre, NOIR, M.LAQUE);
   } else {
-    // Découvert : supprime intégralement les cloisons latérales de la nappe vitre, puis ouvre l'habitacle sur le dessus.
-    for (let k = 0; k < so.nt; k++) if (so.n[k] === N.VITRE) so.m[k] = M.VIDE;
-    // Rideau vertical derrière la traverse de pare-brise : rien ne doit en pendre, rives comprises.
-    so.inter([(k) => c.zHaut - 0.03 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut + 0.12), (k) => t.ceintAv - 0.005 - v()[k + 1]], dessus, 0, (k) => { so.m[k] = M.VIDE; });
-    so.inter([(k) => c.zHaut + 0.02 - v()[k + 7], (k) => v()[k + 7] - c.zFin, (k) => 0.06 - v()[k + 8]], dessus, 0, (k) => { so.m[k] = M.VIDE; });
+    // Découvert : plus de vitres latérales ni de pavillon ; il reste le pare-brise, les appuis de porte et le pont arrière.
+    const derriere = (k: number) => v()[k + 6] - c.zFin;
+    so.inter([(k) => c.zBaie - 0.02 - v()[k + 6], derriere], vitre, 0, (k) => { so.m[k] = M.VIDE; });
+    so.inter([(k) => c.zHaut - 0.012 - v()[k + 7], derriere], dessus, 0, (k) => { so.m[k] = M.VIDE; });
+    // Le tube du cadre remplace la fine lèvre de tôle qui dépassait dehors (aspect de double montant).
+    so.inter([(k) => c.zBaie + 0.05 - v()[k + 7], (k) => v()[k + 7] - c.zHaut, (k) => v()[k + 8] - 0.012], dessus, 0, (k) => { so.m[k] = M.VIDE; });
+    // Encadrement du pare-brise noir : la tôle restante autour du verre disparaît sous le cadre tubulaire.
+    so.inter([(k) => c.zBaie + 0.02 - v()[k + 7], (k) => v()[k + 7] - c.zHaut], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
   }
   // Benne ouverte des pick-ups : fond creusé en plastique brut et parois intérieures.
   if (t.corps === "pickup") {
@@ -200,6 +204,15 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   faces(ca);
   so.miroir();
   accessoires(ca);
+  // Écopes, ouïes et prises d'air posées sur le capot : elles partent avec lui.
+  const pt = new THREE.Vector3();
+  for (let k = 0; k < so.nt; k++) {
+    if (so.n[k] !== N.AJOUT || so.p[k] !== P.AUCUN || so.m[k] === M.VIDE) continue;
+    let sur = true;
+    for (let s = 0; s < 3 && sur; s++) { const o = k * 27 + s * 9, x = Math.abs(v()[o]), y = v()[o + 1], z = v()[o + 2], h = z > c.zAv + 0.3 && z < c.zBaie - 0.08 && x < carene.demi(z) * 0.72 ? carene.surDessus(z, x, pt).y : 9; sur = y > h - 0.02 && y < h + 0.14; }
+    if (sur) so.p[k] = P.CAPOT;
+  }
+  if (m.moteur) poserMoteur(ca, m.moteur);
   return ca;
 }
 
@@ -210,7 +223,7 @@ export interface Geometries {
   pieces: Map<string, { opaque: [number, number]; verre: [number, number] }>;
 }
 
-const NOMS: Record<number, string> = { [P.CAPOT]: "capot", [P.PC_AV]: "pareChocsAv", [P.PC_AR]: "pareChocsAr", [P.COFFRE]: "coffre", [P.AILERON]: "aileron" };
+const NOMS: Record<number, string> = { [P.CAPOT]: "capot", [P.PC_AV]: "pareChocsAv", [P.PC_AR]: "pareChocsAr", [P.COFFRE]: "coffre", [P.AILERON]: "aileron", [P.MOTEUR]: "moteur" };
 /** Nom de la pièce d'un triangle (les portes et rétroviseurs se distinguent par leur côté). */
 function pieceDe(so: Soupe, t: number) {
   const p = so.p[t];

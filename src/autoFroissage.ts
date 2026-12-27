@@ -118,13 +118,21 @@ function bruits(s: Soudure) {
   return b;
 }
 
-interface Choc { x: number; z: number; nx: number; nz: number; prof: number; rayon: number; total: boolean }
+interface Choc { x: number; z: number; nx: number; nz: number; prof: number; rayon: number; total: boolean; forme?: FormeChoc }
+/** Ce qui a été touché : un mur aplatit, un poteau entaille en V, le reste bosselle. */
+export type FormeChoc = "mur" | "poteau";
+/** Panneau qui joue sur ses fixations après le choc. */
+interface Panneau { nom: string; debut: number; nombre: number; geste: "capot" | "coffre" | "pendre"; angle: number }
 interface Piece {
   dep: Float32Array; usure: Float32Array; suie: Float32Array; crete: Float32Array; bouge: Uint8Array;
   fn: Float32Array; fu: Float32Array; mat: Uint8Array;
   mesh: THREE.Mesh; s: Soudure; pos0: Float32Array; norm0: Float32Array | null; coul0: Float32Array | null; dz: number; b: Float32Array;
-  genre: Genre; uv0: Float32Array | null; caches: [number, number][];
+  genre: Genre; uv0: Float32Array | null; caches: [number, number][]; panneaux: Panneau[];
+  /** Tôle affichée au début du froissement et tôle visée. */
+  de: Float32Array | null; vers: Float32Array | null;
 }
+/** Durée du froissement à l'écran, en ms. */
+const DUREE = 170;
 /** Tôle peinte, vitrage à opacité par sommet, ou optique qui s'éteint. */
 export type Genre = "tole" | "verre" | "feu";
 
@@ -150,6 +158,9 @@ export class Froisseur {
   private sale = false; private dernier = -1e9;
   /** Enfoncement le plus fort subi, en mètres. */
   pire = 0;
+  /** En jeu, la tôle se plie sur quelques images au lieu de sauter à sa forme finale (coupé dans les tests). */
+  static anime = false;
+  private debut = -1;
 
   /** Les géométries doivent appartenir en propre aux maillages (elles sont modifiées) ; `source` sert de clé de cache pour la soudure. */
   constructor(maillages: { mesh: THREE.Mesh; source?: THREE.BufferGeometry; genre?: Genre }[], o: OptionsFroissage = {}) {
@@ -166,7 +177,7 @@ export class Froisseur {
       const uv0 = gGenre === "tole" ? (geo.getAttribute("uv") ? new Float32Array(geo.getAttribute("uv").array as Float32Array) : null) : null;
       this.pieces.push({
         mesh, s, pos0: new Float32Array(pos), norm0: n ? new Float32Array(n.array as Float32Array) : null, coul0: c ? new Float32Array(c.array as Float32Array) : null,
-        dz: o.dz ?? 0, b: bruits(s), genre: gGenre, uv0, caches: [],
+        dz: o.dz ?? 0, b: bruits(s), genre: gGenre, uv0, caches: [], panneaux: [], de: null, vers: null,
         dep: new Float32Array(nb * 3), usure: new Float32Array(nb), suie: new Float32Array(nb), crete: new Float32Array(nb), bouge: new Uint8Array(nb),
         fn: new Float32Array(nf * 3), fu: new Float32Array(nf * 3), mat: new Uint8Array(uv0 ? nv : 0),
       });
@@ -178,7 +189,7 @@ export class Froisseur {
   }
 
   /** Choc au point (x, z) du repère des maillages, de direction (nx, nz), d'enfoncement `prof` mètres sur un rayon `rayon`. */
-  frapper(x: number, z: number, nx: number, nz: number, prof: number, rayon: number, total = false) {
+  frapper(x: number, z: number, nx: number, nz: number, prof: number, rayon: number, total = false, forme?: FormeChoc) {
     const cx = (this.x0 + this.x1) / 2, cz = (this.z0 + this.z1) / 2;
     let l = Math.hypot(nx, nz);
     if (l < 1e-4) { nx = cx - x; nz = cz - z; l = Math.hypot(nx, nz) || 1; }
@@ -187,13 +198,15 @@ export class Froisseur {
     if (nx * (cx - x) + nz * (cz - z) < 0) { nx = -nx; nz = -nz; }
     // Ramène le point sur le bord de la caisse : un choc ne part jamais de l'intérieur.
     x = Math.min(this.x1, Math.max(this.x0, x)); z = Math.min(this.z1, Math.max(this.z0, z));
+    if (forme === "poteau" && !total) { rayon = 0.26 + prof * 0.35; prof = Math.min(0.95, prof * 1.3); }
+    else if (forme === "mur" && !total) rayon = Math.min(2.6, rayon * 0.8 + prof * 3.2);
     const proche = this.chocs.find((c) => Math.hypot(c.x - x, c.z - z) < 0.55 && c.nx * nx + c.nz * nz > 0.6);
     if (proche) {
       const avant = proche.prof;
       proche.prof = Math.min(Math.max(avant, prof) * 1.25, Math.hypot(avant, prof)); proche.rayon = Math.max(proche.rayon, rayon); proche.total ||= total;
       if (proche.prof < avant * 1.02 && proche.total === total) return;
     } else {
-      this.chocs.push({ x, z, nx, nz, prof, rayon, total });
+      this.chocs.push({ x, z, nx, nz, prof, rayon, total, forme });
       if (this.chocs.length > MAX_CHOCS) this.chocs.splice(this.chocs.reduce((m, c, i, t) => (c.prof < t[m].prof ? i : m), 0), 1);
     }
     this.pire = Math.max(this.pire, prof);
@@ -204,9 +217,54 @@ export class Froisseur {
 
   /** À appeler à chaque image : applique les chocs en attente. */
   rafraichir() {
-    if (!this.sale) return;
+    if (!this.sale) { this.animer(); return; }
     this.sale = false; this.dernier = performance.now();
     this.appliquer();
+  }
+
+  /** Avance le froissement en cours : la tôle dépasse un peu sa forme finale puis revient (retour élastique). */
+  private animer() {
+    if (this.debut < 0) return;
+    const t = Math.min(1, (performance.now() - this.debut) / DUREE), r = t - 1, k = t >= 1 ? 1 : 1 + 2.1 * r * r * r + 1.1 * r * r;
+    for (const p of this.pieces) {
+      if (!p.de || !p.vers) continue;
+      const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute, x = a.array as Float32Array, d = p.de, v = p.vers;
+      if (k === 1) { x.set(v); p.de = p.vers = null; } else for (let i = 0; i < x.length; i++) x[i] = d[i] + (v[i] - d[i]) * k;
+      a.needsUpdate = true;
+      this.masquer(p);
+    }
+    if (t >= 1) this.debut = -1;
+  }
+
+  /** Un panneau joue sur ses fixations : capot plié en toit de tente, coffre qui bâille, pare-chocs qui pend d'un côté (signe de l'angle). */
+  dejeter(mesh: THREE.Mesh, nom: string, plage: [number, number], geste: Panneau["geste"], angle: number) {
+    const p = this.pieces.find((q) => q.mesh === mesh);
+    if (!p || !plage[1]) return;
+    const deja = p.panneaux.find((q) => q.nom === nom);
+    if (deja) { if (Math.abs(angle) > Math.abs(deja.angle)) deja.angle = angle; }
+    else p.panneaux.push({ nom, debut: plage[0], nombre: plage[1], geste, angle });
+    this.sale = true;
+  }
+  private plierPanneau(p: Piece, a: Float32Array, q: Panneau, usure: Float32Array) {
+    const i0 = q.debut * 3, i1 = i0 + q.nombre * 3;
+    let zA = Infinity, zB = -Infinity, xA = Infinity, xB = -Infinity, yM = 0, n = 0;
+    for (let i = i0; i < i1; i += 3) { zA = Math.min(zA, a[i + 2]); zB = Math.max(zB, a[i + 2]); xA = Math.min(xA, a[i]); xB = Math.max(xB, a[i]); }
+    if (q.geste === "pendre") {
+      // Tient encore d'un côté : l'autre bout descend vers le sol.
+      const pivot = q.angle > 0 ? xA : xB, sens = Math.sign(q.angle), t = Math.abs(q.angle);
+      for (let i = i0; i < i1; i += 3) { const d = (a[i] - pivot) * sens; a[i + 1] = Math.max(0.03, a[i + 1] - d * Math.sin(t)); a[i] = pivot + sens * d * Math.cos(t); }
+    } else {
+      // Charnière au pied du pare-brise (capot) ou de la lunette (coffre), pli au milieu pour le capot.
+      const av = q.geste === "capot", zP = av ? zB : zA, sens = av ? -1 : 1, L = zB - zA, bord = L * 0.12;
+      for (let i = i0; i < i1; i += 3) if ((a[i + 2] - zP) * sens < bord) { yM += a[i + 1]; n++; }
+      yM /= Math.max(1, n);
+      const pli = av ? L * 0.52 : L * 2, S = Math.sin(q.angle), C = Math.cos(q.angle), b2 = av ? -q.angle * 0.75 : 0, S2 = Math.sin(b2), C2 = Math.cos(b2);
+      for (let i = i0; i < i1; i += 3) {
+        const d = Math.max(0, (a[i + 2] - zP) * sens), h = a[i + 1] - yM, d1 = Math.min(d, pli), d2 = d - d1;
+        a[i + 1] = yM + d1 * S + d2 * S2 + h * (d2 > 0 ? C2 : C); a[i + 2] = zP + sens * (d1 * C + d2 * C2 - h * (d2 > 0 ? S2 : S));
+      }
+    }
+    for (let i = q.debut; i < q.debut + q.nombre; i++) { const g = p.s.groupe[i]; p.bouge[g] = 1; usure[g] = Math.max(usure[g], 0.08); }
   }
 
   /** Déplacement de la tôle au point de repos donné (repère des chocs) : pour entraîner roues et accessoires. */
@@ -226,7 +284,8 @@ export class Froisseur {
   reparer() {
     const cache = this.pieces.some((p) => p.caches.length);
     if (!this.chocs.length && !cache) return;
-    for (const p of this.pieces) p.caches.length = 0;
+    for (const p of this.pieces) { p.caches.length = 0; p.panneaux.length = 0; p.de = p.vers = null; }
+    this.debut = -1;
     if (!this.chocs.length) { for (const p of this.pieces) { const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute; (a.array as Float32Array).set(p.pos0); a.needsUpdate = true; } return; }
     this.chocs.length = 0; this.pire = 0; this.sale = false;
     for (const p of this.pieces) {
@@ -265,6 +324,8 @@ export class Froisseur {
   }
 
   private appliquer() {
+    const anime = Froisseur.anime;
+    if (anime) this.debut = performance.now();
     const h = this.y1, cxm = (this.x0 + this.x1) / 2, czm = (this.z0 + this.z1) / 2, yAxe = h * 0.42, yCeinture = h * 0.62;
     const prep = this.chocs.map((c) => {
       const D = this.utile(c), Lc = Math.max(2.4 * D, 0.9);
@@ -329,16 +390,19 @@ export class Froisseur {
       }
       if (!bougeQuelque) continue;
       const pos = geo.getAttribute("position") as THREE.BufferAttribute, a = pos.array as Float32Array, n = a.length / 3;
+      if (anime) p.de = new Float32Array(a);
       for (let i = 0; i < n; i++) {
         const gr = s.groupe[i], g = gr * 3;
         if (bouge[gr]) { a[i * 3] = p.pos0[i * 3] + dep[g]; a[i * 3 + 1] = p.pos0[i * 3 + 1] + dep[g + 1]; a[i * 3 + 2] = p.pos0[i * 3 + 2] + dep[g + 2]; }
         else { a[i * 3] = p.pos0[i * 3]; a[i * 3 + 1] = p.pos0[i * 3 + 1]; a[i * 3 + 2] = p.pos0[i * 3 + 2]; }
       }
+      for (const q of p.panneaux) this.plierPanneau(p, a, q, usure);
       pos.needsUpdate = true;
       this.lisser(p, a, bouge, usure);
       if (p.coul0) this.peindre(p, usure, suie, crete);
-      this.masquer(p);
       geo.computeBoundingSphere();
+      if (anime) { p.vers = new Float32Array(a); a.set(p.de!); }
+      this.masquer(p);
     }
   }
 

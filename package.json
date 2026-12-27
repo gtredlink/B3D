@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite --port 5180 --strictPort",
     "build": "tsc --noEmit && vite build",
+    "vehicule": "node outils/vehicules.ts",
     "test": "node --test --test-concurrency=3 tests/*.test.ts"
   },
   "dependencies": {

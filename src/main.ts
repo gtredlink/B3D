@@ -38,6 +38,7 @@ import type { ModeMobile, OrientationMobile } from "./mobile.ts";
 import { ModeleMoto } from "./modeleMoto.ts";
 import { ModelePantin } from "./modelePantin.ts";
 import { BalisesLivraison } from "./modeleRelais.ts";
+import { Froisseur } from "./autoFroissage.ts";
 import { allumerFeux, ModeleUsager, ModeleVoiture } from "./modeleVoiture.ts";
 import { Effets, Monde } from "./monde.ts";
 import { motoParId, MOTOS } from "./motos.ts";
@@ -560,6 +561,15 @@ function reconstruireVehiculeActif() {
 }
 
 let finMessage = 0;
+/** Jauge affichée roue avant levée : curseur = cabrage, vert = zone à tenir, rouge = derrière le point d'équilibre. */
+const jaugeWheeling = $("jauge-wheeling");
+function montrerJaugeWheeling() {
+  const cabre = v === moto ? moto.tangage - moto.penteLong : 0, voir = v === moto && !moto.chute && moto.chargeAv <= 0 && cabre > 0.08 && moto.u > 1;
+  if (jaugeWheeling.hidden === voir) jaugeWheeling.hidden = !voir;
+  if (!voir) return;
+  const eq = moto.pointEquilibre, pc = (x: number) => String(Math.round(Math.min(1, x / 1.15) * 100));
+  for (const [nom, x] of [["--a", eq - 0.42], ["--b", eq - 0.08], ["--c", eq + 0.03], ["--x", cabre]] as const) jaugeWheeling.style.setProperty(nom, pc(x));
+}
 function dire(t: string, duree = 1.8) {
   const m = $("message");
   m.textContent = t;
@@ -1399,6 +1409,7 @@ const FUMEE = new THREE.Color(0xd9dde2);
 const FUMEE_NOIRE = new THREE.Color(0x282b33);
 const TERRE = new THREE.Color(0xa58a5c);
 const EAU = new THREE.Color(0xbccad8);
+Froisseur.anime = true;
 const ETINCELLE = new THREE.Color(0xffc04a);
 
 function effetsRoues(dt: number) {
@@ -1569,7 +1580,7 @@ function avancer(dt: number) {
             vxM * 0.55 + (Math.random() - 0.5) * 6 * boost,
             2.4 + Math.random() * 2.8 * boost,
             vzM * 0.55 + (Math.random() - 0.5) * 6 * boost,
-            estRoue ? voiture.fiche.rayonRoue : 0.08,
+            estRoue ? voiture.fiche.rayonRoue : nom === "moteur" ? 0.2 : 0.08,
             estRoue ? "roue" : "plat",
           );
           if (estRoue && indice !== undefined) modeleVoiture.detacherRoue(indice);
@@ -1581,6 +1592,8 @@ function avancer(dt: number) {
           if (!estMoto) {
             modeleVoiture.pulveriser(xLoc, zLoc, nxLoc, nzLoc, info.vn);
             lancerPiece(zLoc <= 0 ? "capot" : "coffre", undefined, 1.3);
+            // Au-delà de 125 km/h le bloc s'arrache de ses supports et part devant.
+            if (info.vn > 35) lancerPiece("moteur", undefined, 0.7);
             lancerPiece("pareChocsAv", undefined, 1.1);
             lancerPiece("pareChocsAr", undefined, 1.0);
             lancerPiece("aileron", undefined, 1.2);
@@ -1598,7 +1611,7 @@ function avancer(dt: number) {
           ralentiFin = performance.now() + 650;
           dire(`Véhicule détruit (${Math.round(info.vn * 3.6)} km/h)`, 3.2);
         } else if (!estMoto && res.delta > 0) {
-          modeleVoiture.deformer(xLoc, zLoc, nxLoc, nzLoc, forceDef);
+          modeleVoiture.deformer(xLoc, zLoc, nxLoc, nzLoc, forceDef, info.forme);
           if (res.pareChocsAvArrache) lancerPiece("pareChocsAv");
           if (res.pareChocsArArrache) lancerPiece("pareChocsAr");
           if (res.aileronArrache && !lancerPiece("aileron")) {
@@ -1762,6 +1775,7 @@ function avancer(dt: number) {
   // Primes bonus de figures (les livraisons restent la source principale de revenus)
   suivreReseau();
   const figure = figures.suivre(v, dt);
+  montrerJaugeWheeling();
   if (figure) {
     const prime = gagner(primes.prime(figure, temps));
     dire(prime ? `${figure} (+${prime} $)` : figure, 2.0);

@@ -296,12 +296,15 @@ export class Moto implements Vehicule {
     const hAv = this.y - this.solAv.hauteur, hAr = this.y - this.solAr.hauteur;
     const poids = cmd.poids * f.pilote * 0.25 * G;
     const coupleAppui = appui * (0.45 * bras.ar - 0.55 * bras.av);
-    // Coup d'embrayage : aide à lever puis à tenir l'angle, de moins en moins efficace avec la vitesse.
+    // Coup d'embrayage et rappel du pilote : ils lèvent la roue, d'autant plus fort que la moto est puissante, et de moins en moins avec la vitesse.
+    // Rien ne tient l'angle : tant qu'on insiste ça monte, jusqu'à passer derrière le point d'équilibre ; quand on relâche ça redescend.
     let leve = 0;
-    if (cmd.leve && cmd.gaz > 0.3 && this.u > 1.5 && nAr > 0 && Math.abs(this.roulis) < 0.45) {
-      const cabre = this.tangage - this.penteLong, force = (f.masse + f.pilote) * G * f.cgArriere * 0.62 * melange(1, 0.35, lisse(18, 50, this.u));
-      leve = cmd.leve * force * borne((0.5 - cabre) * 4 - this.tangageV * 1.3, 0, 1);
+    if (cmd.leve && cmd.gaz > 0.3 && this.u > 1.5 && nAr > 0 && Math.abs(this.roulis) < 0.34) {
+      const cabre = this.tangage - this.penteLong, force = (f.masse + f.pilote) * G * f.cgArriere * melange(0.62, 0.72, this.nerf) * melange(1, 0.35, lisse(18, 50, this.u));
+      leve = cmd.leve * (this.aides.antipatinage ? 1 - lisse(0.12, 0.34, Math.abs(this.roulis)) : 1) * force * borne(1.15 - this.tangageV * 1.3 - Math.max(0, cabre - this.pointEquilibre) * 2, 0, 1);
     }
+    // Roue en l'air, le corps du pilote amortit le basculement ; plus l'aide est forte, plus le geste est lent et facile à doser.
+    if (nAv <= 0 && nAr > 0 && this.tangage - this.penteLong > 0.05) leve -= f.inertieTangage * (0.6 + 3.4 * Math.min(1.3, this.aides.rattrapage)) * this.tangageV;
     const tangageA = (leve + nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * hAv + fxAr * hAr) * cr - poids) / f.inertieTangage;
     const yA = (n - appui) / m - G * Math.cos(this.penteLong);
 
@@ -374,9 +377,12 @@ export class Moto implements Vehicule {
       muTerre(this.solAv.mu) * f.pneuAvant.mu * effetTemperature(this.tempAv),
       muTerre(this.solAr.mu) * f.pneuArriere.mu * effetTemperature(this.tempAr),
     ) * this.aides.adherence;
-    const limite = Math.min(f.angleMax - 0.02, possible, Math.atan(mu * (0.90 + 0.22 * this.mou * lisse(5, 14, u)))); // garde une marge d'adhérence, sauf sur l'herbe où l'on se fait surprendre
+    // Les cale-pieds ne touchent que si l'on force à fond : en dessous, il reste trois degrés de garde.
+    const garde = melange(0.055, 0, lisse(0.9, 1, Math.abs(versAngle)));
+    const limite = Math.min(f.angleMax - garde, possible, Math.atan(mu * (0.90 + 0.22 * this.mou * lisse(5, 14, u)))); // garde une marge d'adhérence, sauf sur l'herbe où l'on se fait surprendre
     this.limite = limite;
-    const voulu = borne(versAngle + (this.degats ? this.degats.tirage * 0.1 : 0), -1, 1) * limite; // guidon tordu : elle tire d'un côté
+    // Réponse un peu plus franche au milieu de la course : la trajectoire se referme sans aller à fond.
+    const voulu = borne(Math.sign(versAngle) * Math.abs(versAngle) ** 0.8 + (this.degats ? this.degats.tirage * 0.1 : 0), -1, 1) * limite; // guidon tordu : elle tire d'un côté
     // Roue avant délestée : elle ne peut plus inscrire la moto, le pilote attend qu'elle se repose.
     this.appuiAvant = this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement);
     const redresse = voulu * this.angleVoulu < 0 || Math.abs(voulu) < Math.abs(this.angleVoulu);
@@ -421,13 +427,17 @@ export class Moto implements Vehicule {
       const angle = allege + Math.max(0, this.effortAr.usage - 0.45) * 2.2 + Math.max(0, this.effortAv.usage - 0.5) * 3 * lisse(0.3, 0.6, Math.abs(this.roulis));
       let cible = borne(1 - patin - leve - angle, 0, 1);
       if (this.burn) cible = 1;
-      else if (cmd.poids < -0.3) cible = borne(0.55 + 2.4 * (this.angleFigure(cmd) - cabre) - 0.8 * this.tangageV, 0, 1);
+      else if (figure) {
+        // Sur l'angle, lever la roue ferait décrocher l'arrière et éjecterait le pilote de l'autre côté : l'électronique garde la main tant que la moto n'est pas redressée.
+        const libre = borne(1.45 - (0.6 + 0.9 * Math.min(1.3, this.aides.rattrapage)) * this.tangageV - patin, 0.15, 1);
+        cible = melange(libre, cible, lisse(0.12, 0.34, Math.abs(this.roulis)));
+      }
       this.modTc += borne(cible - this.modTc, -25 * dt, 4 * dt);
       this.tcActif = 1 - this.modTc;
     } else { this.modTc = 1; this.tcActif = 0; }
 
     // Sur l'angle, l'antipatinage bride la puissance, comme les centrales inertielles des motos récentes.
-    const bride = this.aides.antipatinage && !figure && !this.burn ? 1 - 0.72 * lisse(0.4, 0.85, Math.abs(this.roulis)) : 1;
+    const bride = this.aides.antipatinage && !this.burn ? 1 - 0.72 * lisse(0.4, 0.85, Math.abs(this.roulis)) : 1;
     let gaz = this.coupure > 0 ? 0 : Math.min((this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz), bride) * this.modTc;
     const t = this.tours;
     if (t > f.rupteur) gaz = 0;
@@ -481,8 +491,6 @@ export class Moto implements Vehicule {
     let av = cmd.freinAvant * f.freinAvant, ar = cmd.freinArriere * f.freinArriere;
     if (this.burn) ar = 0;
     const cabrage = this.tangage - this.penteLong;
-    // Wheeling assisté : le frein arrière rattrape un cabrage trop haut, comme le fait un pilote.
-    if (figure && cabrage > 0.2) ar = Math.max(ar, f.freinArriere * borne((cabrage - this.angleFigure(cmd) - 0.06) * 3 + this.tangageV * 0.35, 0, 1));
     if (this.aides.abs && this.u > 1.5) {
       // Stoppie assisté (poids vers l'avant) : le frein avant est dosé pour tenir l'angle au lieu d'interdire le lever.
       const leve = cmd.poids > 0.3 ? borne(0.35 - 2.6 * (cabrage + 0.4 * cmd.poids) - 0.9 * this.tangageV, 0, 1)
@@ -499,8 +507,10 @@ export class Moto implements Vehicule {
     this.roueAr = this.roue(this.roueAr, embr * demult * 0.94 - fxAr * f.rayonArriere, ar, f.inertieRoueArriere, dt);
   }
 
-  /** Angle de cabrage tenu quand le pilote se met en arrière. */
-  private angleFigure(cmd: Commandes) { return 0.5 * -cmd.poids; }
+  /** Cabrage où le centre de gravité passe à la verticale du pneu arrière : au-delà, la moto part en arrière. */
+  get pointEquilibre() { return Math.atan2(this.fiche.cgArriere, this.fiche.cgHauteur); }
+  /** Puissance rapportée au poids, de 0 (125) à 1 (hypersport). */
+  private get nerf() { const f = this.fiche; return borne((Math.max(...f.couple.map(([t, c]) => t * c)) / 9550 / (f.masse + f.pilote) - 0.04) / 0.4, 0, 1); }
 
   private roue(w: number, couple: number, frein: number, inertie: number, dt: number) {
     const libre = w + (couple / inertie) * dt, max = (frein / inertie) * dt;

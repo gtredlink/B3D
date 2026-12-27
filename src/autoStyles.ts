@@ -154,7 +154,9 @@ const FEUX: Record<string, FeuAr[]> = { citadine: ["vertical", "rond", "rect"], 
 const CALANDRES: Record<string, Calandre[]> = { citadine: ["basse", "fine", "ovale"], compacte: ["fine", "nid", "large"], berline: ["double", "large", "barres"], coupe: ["basse", "large", "nid"], muscle: ["large", "barres"], supercar: ["basse"], break: ["double", "large"], suv: ["large", "barres", "nid"], cabriolet: ["ovale", "basse", "large"] };
 const JANTES: Record<string, Jante[]> = { citadine: ["cinq", "multi", "trous", "pleine"], compacte: ["cinqDouble", "multi", "turbine", "cinq"], berline: ["multi", "turbine", "cinqDouble"], coupe: ["cinqDouble", "etoile", "multi"], muscle: ["cinq", "etoile", "six"], supercar: ["cinqDouble", "etoile", "turbine"], break: ["multi", "cinqDouble"], suv: ["cinqDouble", "six", "turbine"], cabriolet: ["multi", "cinq", "etoile"] };
 
-export interface Mesures { id: string; carrosserie: string; signature?: string; L: number; l: number; h: number; emp: number; r: number; electrique?: boolean }
+export interface Mesures { id: string; carrosserie: string; signature?: string; L: number; l: number; h: number; emp: number; r: number; electrique?: boolean;
+  /** Architecture du moteur : s'il est donné, le bloc est posé sous le capot (voiture du joueur). */
+  moteur?: string }
 
 /** Silhouette complète d'un modèle : base de la carrosserie, variations tirées de l'identifiant, puis retouches du modèle. */
 export function tracer(m: Mesures): Trace {
@@ -195,6 +197,8 @@ export function coter(m: Mesures, t: Trace): Cotes {
 }
 
 /** Lignes de style prêtes à mailler. */
+/** Largeur de la caisse d'une barquette (roues dehors), en part de la largeur hors tout. */
+export const LARGEUR_BARQUETTE = 0.64;
 export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
   const hPB = m.h - 0.03, zCap = c.zAv + 0.5 * (c.zBaie - c.zAv);
   const decouvert = t.corps === "cabriolet" || t.corps === "barquette";
@@ -206,7 +210,7 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
     // Le nez monte vite jusqu'à la crête du capot, puis la pente s'adoucit jusqu'au pare-brise.
     : [[c.zAv, t.nez], [c.zAv + Lc * crete, t.nez + (t.capot - t.nez) * part + t.bombeCapot, Lc * 0.18], [c.zBaie, t.capot, 0.05]];
   const toit = decouvert
-    ? ligne([...capot, [c.zHaut, hPB, 0.015], [c.zHaut + 0.03, hPB, 0.01], [c.zHaut + 0.06, t.ceintAv + 0.01, 0.01], [c.zFin, t.pied + 0.01, 0.2], [c.zPied, t.pied, 0.2], [c.zAr, t.queue]])
+    ? ligne([...capot, [c.zHaut, hPB, 0.015], [c.zHaut + 0.12, hPB, 0.01], [c.zHaut + 0.16, Math.max(t.ceintAv, t.capot - t.bombeAv) + t.bombeToit + 0.022, 0.01], [c.zFin, Math.max(t.pied + 0.01, t.ceintAr + t.bombeToit + 0.02), 0.2], [c.zPied, t.pied, 0.2], [c.zAr, t.queue]])
     : m.id === "endurance"
       // Fastback 911 : arche de pavillon régulière qui descend sans cassure jusqu'au capot moteur.
       ? ligne([...capot, [c.zHaut, hPB, 0.2], [c.zSommet, m.h, 0.38], [c.zSommet + (c.zFin - c.zSommet) * 0.5, m.h - t.chuteToit * 0.38, 0.35], [c.zFin, m.h - t.chuteToit, 0.22], [c.zPied, t.pied, 0.08], [c.zAr, t.queue]])
@@ -224,10 +228,11 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
   const mD = ligne([[c.zAv, t.mCapot], [c.zBaie, t.mCapot, 0.1], [c.zHaut, t.mToit, 0.2], [c.zFin, t.mToit, 0.2], [c.zPied, t.mMalle, 0.1], [c.zAr, t.mMalle]]);
   const cintre = ligne([[c.zBaie - 0.5, 0], [c.zBaie - 0.1, t.cintrePB, 0.2], [c.zHaut, t.cintrePB * 0.9, 0.2], [c.zHaut + 0.5, 0, 0.2], [c.zFin - 0.5, 0, 0.2], [c.zFin, -t.cintreLun, 0.2], [c.zPied, -t.cintreLun, 0.15], [Math.max(c.zPied + 0.01, Math.min(c.zAr, c.zPied + 0.45)), 0]]);
   const pince = t.corps === "barquette"
-    ? (s: number) => t.pince * (1 - Math.exp(-(((s - c.zEssAr) / (c.arche * 1.6)) ** 2)) * 0.85)
+    // Caisse étroite entre les roues, qui s'effile tout droit de la baie jusqu'au nez.
+    ? (s: number) => t.pince * Math.min(1, Math.max(0, (c.zBaie + 0.06 - s) / (c.zBaie - c.zAv)))
     : t.pince > 0 ? (s: number) => t.pince * Math.exp(-(((s - (c.zEssAv + c.zEssAr) / 2) / (m.emp * 0.3)) ** 2)) : () => 0;
   return {
-    zAv: c.zAv, zAr: c.zAr, l: m.l, toit, chute, ceinture, bas, caractere,
+    zAv: c.zAv, zAr: c.zAr, l: t.corps === "barquette" ? m.l * LARGEUR_BARQUETTE : m.l, toit, chute, ceinture, bas, caractere,
     aAv: t.aAv, nAv: t.nAv, aAr: t.aAr, nAr: t.nAr,
     inclAv: ligne([[t.garde, t.reculBas], [t.garde + 0.14, 0, 0.06], [t.nez * 0.72, 0.01, 0.1], [t.nez, t.reculNez * 0.75, 0.05], [t.nez + 0.12, t.reculNez]]),
     inclAr: ligne([[t.garde, t.reculJupe], [t.garde + 0.2, 0, 0.08], [t.queue * 0.8, 0.005, 0.1], [t.queue, t.reculQueue * 0.8], [t.queue + 0.4, t.reculQueue * 1.6]]),

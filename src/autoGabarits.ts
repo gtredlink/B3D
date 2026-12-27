@@ -158,14 +158,14 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   bronco68: { baie: 0.70, pb: 0.48, finToit: -0.36, lunette: 0.98, chuteToit: 0.04, nez: 0.56, elargAv: 0.014, elargAr: 0.02, custode: 0.02, aAv: 0.18, nAv: 5, aAr: 0.14, reculNez: 0.0, pied: 0.70, queue: 0.69 },
   vipere: { nez: 0.55, capot: 0.68, aAv: 0.26, nAv: 4.6 },
   groupeb: { lunette: 0.42, elargAv: 0.05, elargAr: 0.05, evase: 0.03, pied: 0.70, queue: 0.67 },
-  criquet: { corps: "barquette", paf: 0.34, nez: 0.360, capot: 0.511, bombeCapot: 0.035, baie: 0.70, pb: 0.221, finToit: -0.42, pied: 0.561, queue: 0.545, ceintAv: 0.511, ceintAr: 0.545, caractAv: 0.394, caractAr: 0.427, garde: 0.10, elargAv: 0.0, elargAr: 0.20, evase: 0.018, pince: 0.20, aAv: 0.340, nAv: 2.1, aAr: 0.28, nAr: 2.6, reculNez: 0.08 },
+  criquet: { corps: "barquette", paf: 0.40, nez: 0.42, capot: 0.62, bombeCapot: 0.01, baie: 0.86, pb: 0.10, finToit: -0.30, pied: 0.655, queue: 0.645, ceintAv: 0.595, ceintAr: 0.605, caractAv: 0.40, caractAr: 0.40, garde: 0.12, elargAv: 0, elargAr: 0, evase: 0, pince: 0.56, aAv: 0.16, nAv: 2.0, aAr: 0.06, nAr: 4, reculNez: 0.05, rentre: 0.012, devers: 0.006, epaule: 0.012, rBas: 0.03, tumble: 0.12, bombeAv: 0.045, bombeToit: 0.02, bombeAr: 0.02, cintrePB: 0.02, cintreLun: 0, releveAv: 0.03, releveAr: 0.02 },
   // Moteur arrière et central
   endurance: { elargAr: 0.085 },
   stingray: { baie: 0.22, pb: 0.90, lunette: 1.0, nez: 0.48 },
   tempete: { nez: 0.45, baie: 0.10, pb: 1.02, nAv: 3.8 },
   absolue: { nez: 0.50, paf: 0.50 },
   brise: { nez: 0.47 },
-  riviera: { baie: 0.62, pb: 0.66, finToit: -0.34, nez: 0.51, nAv: 3 },
+  riviera: { paf: 0.43, baie: 0.47, pb: 0.70, finToit: -0.52, lunette: 0.62, nez: 0.51, nAv: 3 },
 };
 
 const HAUTEURS = ["nez", "capot", "pied", "queue", "ceintAv", "ceintAr", "caractAv", "caractAr"] as const;

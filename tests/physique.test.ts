@@ -106,7 +106,7 @@ test("sans ABS sur sol très accrocheur, frein avant à fond : la moto passe par
 
 test("figures : wheeling, stoppie et burn tenus sans chute", () => {
   let cabre = 0, pique = 0;
-  assert.equal(rouler({ duree: 6, cmd: (t) => ({ gaz: Math.min(1, t * 2.6), poids: -Math.min(1, t * 4) }), suivi: (_t, m) => { if (m.chargeAv === 0 && m.tangage > 0.3) cabre++; } }).chute, false);
+  assert.equal(rouler({ duree: 6, cmd: (_t, m) => (m.tangage + m.tangageV * 0.3 < 0.52 ? { gaz: 1, poids: -1, leve: 1 } : {}), suivi: (_t, m) => { if (m.chargeAv === 0 && m.tangage > 0.3) cabre++; } }).chute, false);
   assert.equal(rouler({ vitesse: 25, duree: 4, cmd: (t) => ({ freinAvant: Math.min(0.92, t * 2.8), poids: Math.min(1, t * 4) }), suivi: (_t, m) => { if (m.chargeAr === 0 && m.tangage < -0.15) pique++; } }).chute, false);
   const b = rouler({ duree: 4, cmd: (t) => ({ gaz: Math.min(1, t * 2.6), freinAvant: 1, freinArriere: 0.35 }) });
   assert.ok(cabre > 2500, `${cabre} ms cabré`); assert.ok(pique > 900, `${pique} ms en stoppie`);
@@ -136,19 +136,35 @@ test("moto : moteur cassé, elle n'avance plus", () => {
   assert.ok(m.u < 13, `${m.u.toFixed(1)} m/s`);
 });
 
-test("wheeling assisté : toute moto lève la roue, tient l'angle et repose sans chuter", async () => {
-  const { MOTOS } = await import("../src/motos.ts");
-  const plat = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
-  for (const f of MOTOS) {
-    const m = new Moto(f); Object.assign(m.aides, NIVEAUX.route.aides); m.placer(0, 0, 0, plat, 8); m.tempAv = m.tempAr = 70;
-    let haut = 0;
-    for (let i = 0, p = 0; i < 4500 && !m.chute; i++) {
-      p = i < 2500 ? Math.max(-1, p - 0.004) : Math.min(0, p + 0.004);
-      m.pas({ ...COMMANDES_NEUTRES, gaz: i < 2500 ? 0.95 : 0, poids: p, leve: i < 2500 ? 1 : 0 }, plat);
-      haut = Math.max(haut, m.tangage);
+test("wheeling : il se dose. Appui continu = moto retournée, relâcher la repose, un pilote attentif le tient", () => {
+  const sol = plat();
+  // `appui` reçoit ce que le pilote voyait 200 ms plus tôt : son temps de réaction.
+  const essai = (f: (typeof MOTOS)[number], duree: number, appui: (t: number, cabre: number, vitesse: number) => boolean) => {
+    const m = new Moto(f), vu: [number, number][] = []; Object.assign(m.aides, NIVEAUX.route.aides); m.placer(0, 0, 0, sol, 10); m.tempAv = m.tempAr = 70;
+    let p = 0, haut = 0, tenu = 0;
+    for (let i = 0; i < duree * 1000 && !m.chute; i++) {
+      vu.push([m.tangage, m.tangageV]);
+      const on = appui(i / 1000, ...vu[Math.max(0, i - 200)]);
+      p += Math.min(0.004, Math.max(-0.004, (on ? -1 : 0) - p));
+      m.pas({ ...COMMANDES_NEUTRES, gaz: on ? 0.95 : 0, poids: p, leve: on ? 1 : 0 }, sol);
+      haut = Math.max(haut, m.tangage); if (m.chargeAv <= 0 && m.tangage > 0.14) tenu++;
     }
-    assert.ok(!m.chute, `${f.nom} : ${m.raisonChute}`);
-    assert.ok(haut > 0.3 && haut < 0.75, `${f.nom} : ${(haut * 57).toFixed(0)}°`);
-    assert.ok(m.chargeAv > 0, `${f.nom} : roue avant non reposée`);
+    return { m, haut, tenu: tenu / 1000 };
+  };
+  for (const f of MOTOS.filter((_, i) => i % 3 === 0)) {
+    const continu = essai(f, 6, () => true); assert.match(continu.m.raisonChute, /retournée/, `${f.nom} ne se retourne pas en insistant`);
+    let assez = false; const bref = essai(f, 5, (_t, c) => !(assez ||= c > 0.4));
+    assert.ok(!bref.m.chute && bref.haut > 0.35 && bref.m.chargeAv > 0, `${f.nom} : relâchée à ${(bref.haut * DEG).toFixed(0)}°, ${bref.m.raisonChute}`);
+    const eq = bref.m.pointEquilibre, dose = essai(f, 8, (_t, c, w) => c + w * 0.28 < eq - 0.33);
+    assert.ok(!dose.m.chute && dose.tenu > 3.5, `${f.nom} : ${dose.tenu.toFixed(1)} s tenues, ${dose.m.raisonChute}`);
+  }
+});
+
+test("wheeling demandé en plein virage : la moto ne bascule pas de l'autre côté", () => {
+  for (const f of MOTOS.filter((_, i) => i % 5 === 0)) for (const v of [10, 20]) {
+    const m = new Moto(f), sol = plat(); Object.assign(m.aides, NIVEAUX.route.aides); m.placer(0, 0, 0, sol, v); m.tempAv = m.tempAr = 65;
+    let mini = 9;
+    for (let i = 0; i < 3500 && !m.chute; i++) { const on = i > 1500 && i < 2600; m.pas({ ...COMMANDES_NEUTRES, direction: i > 200 ? 0.8 : 0, gaz: on ? 0.95 : 0.2, poids: on ? -1 : 0, leve: on ? 1 : 0 }, sol); if (i > 1500) mini = Math.min(mini, m.roulis); }
+    assert.ok(!m.chute && mini > 0, `${f.nom} à ${v} m/s : ${(mini * DEG).toFixed(0)}° ${m.raisonChute}`);
   }
 });

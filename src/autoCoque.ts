@@ -31,7 +31,7 @@ export const M = { PEINTURE: 0, LAQUE: 1, PLASTIQUE: 2, CHROME: 3, GOMME: 4, ALU
 /** Nappes de la coque. */
 export const N = { DESSOUS: 0, FLANC: 1, VITRE: 2, DESSUS: 3, AJOUT: 4 } as const;
 /** Ouvrants et pièces détachables. */
-export const P = { AUCUN: 0, CAPOT: 1, PC_AV: 2, PC_AR: 3, PORTE: 4, COFFRE: 5, RETRO: 6, AILERON: 7 } as const;
+export const P = { AUCUN: 0, CAPOT: 1, PC_AV: 2, PC_AR: 3, PORTE: 4, COFFRE: 5, RETRO: 6, AILERON: 7, MOTEUR: 8 } as const;
 
 /** Lignes de style d'une caisse. Toutes les cotes en mètres, z croissant vers l'arrière. */
 export interface Plan {

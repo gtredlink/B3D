@@ -3,14 +3,14 @@ import * as THREE from "three";
 import { assembler, geometries, type Caisse, type Geometries } from "./autoCaisse.ts";
 import { geoEscamotables } from "./autoDetails.ts";
 import type { Soupe } from "./autoCoque.ts";
-import { Froisseur, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
+import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
 import { habitacle } from "./autoHabitacle.ts";
 import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, STOP, TABLEAU, VERRE } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
 import type { EtatDegats } from "./degats.ts";
 import type { Voiture } from "./physique/voiture.ts";
 
-export type NomPiece = "capot" | "pareChocsAv" | "pareChocsAr" | "porteG" | "porteD" | "retroG" | "retroD" | "aileron" | "roue" | "coffre";
+export type NomPiece = "capot" | "pareChocsAv" | "pareChocsAr" | "porteG" | "porteD" | "retroG" | "retroD" | "aileron" | "roue" | "coffre" | "moteur";
 export interface PieceDetachable { nom: NomPiece; creer(): THREE.Object3D; position: THREE.Vector3; indice?: number }
 
 const TMP = new THREE.Vector3();
@@ -41,7 +41,7 @@ export class ModeleVoiture {
     this.zMid = (avPhys + arPhys) / 2;
     this.corpsGroupe.position.z = this.zMid;
     c.add(this.corpsGroupe);
-    const ca = (this.caisse = assembler({ id: f.id, carrosserie: vis.carrosserie, signature: vis.signature, L: f.longueur, l: f.largeur, h: vis.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, vis.couleur, 1, { bandes: vis.bandes, aileron: vis.aileron, taxi: vis.taxi }));
+    const ca = (this.caisse = assembler({ id: f.id, carrosserie: vis.carrosserie, signature: vis.signature, L: f.longueur, l: f.largeur, h: vis.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique, moteur: f.architecture }, vis.couleur, 1, { bandes: vis.bandes, aileron: vis.aileron, taxi: vis.taxi }));
     const g = (this.geo = geometries(ca.so)), t = ca.t;
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D = this.corpsGroupe, ombre = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = ombre; o.receiveShadow = ombre; p.add(o); return o; };
     this.corpsMesh = maille(g.opaque, OPAQUE);
@@ -68,8 +68,8 @@ export class ModeleVoiture {
     for (const r of v.roues) {
       const pivot = new THREE.Group(), cote = Math.sign(r.l) || 1, zr = -r.a - this.zMid;
       const large = t.pneu + (!r.avant && ["supercar", "gt3rs", "muscle"].includes(vis.carrosserie) ? 0.03 : 0);
-      const x = t.corps === "barquette" && r.avant
-        ? cote * (f.largeur / 2 - t.pneu * 0.65)
+      const x = t.corps === "barquette"
+        ? cote * (f.largeur / 2 - t.pneu * 0.5)
         : (() => { const fleur = ca.carene.demi(zr) + t.evase * 0.8 - large / 2 - (["supercar", "corsaire", "tempete", "absolue", "nevada", "endurance"].includes(ca.m.id) ? 0.014 : 0.008); return cote * Math.min(fleur, Math.max(fleur - 0.035, Math.abs(r.l))); })();
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
@@ -114,8 +114,14 @@ export class ModeleVoiture {
   }
 
   /** Enfonce la carrosserie autour du point d'impact local. */
-  deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number) {
-    this.tole.frapper(xLocal, zLocal - this.zMid, nxLocal, nzLocal, profondeurChoc(force), Math.min(1.5, 0.55 + force * 0.4));
+  deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number, forme?: FormeChoc) {
+    this.tole.frapper(xLocal, zLocal - this.zMid, nxLocal, nzLocal, profondeurChoc(force), Math.min(1.5, 0.55 + force * 0.4), false, forme);
+    // Panneaux : le capot se plie en deux, le coffre bâille, le pare-chocs pend du côté touché.
+    const bout = Math.abs(nzLocal) > 0.6, av = zLocal < this.zMid;
+    if (!bout) return;
+    const jouer = (nom: string, geste: "capot" | "coffre" | "pendre", angle: number) => { const g = this.geo.pieces.get(nom); if (g && !this.retirees.has(nom)) this.tole.dejeter(this.corps, nom, g.opaque, geste, angle); };
+    if (force > 0.4) jouer(av ? "capot" : "coffre", av ? "capot" : "coffre", Math.min(av ? 0.55 : 0.4, 0.1 + force * 0.26));
+    if (force > 0.22) jouer(av ? "pareChocsAv" : "pareChocsAr", "pendre", (xLocal < 0 ? -1 : 1) * Math.min(0.12, 0.03 + force * 0.07));
   }
   pulveriser(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, intensite: number) {
     this.tole.frapper(xLocal, zLocal - this.zMid, nxLocal, nzLocal, profondeurExtreme(intensite), 1.6, true);

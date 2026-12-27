@@ -103,7 +103,7 @@ const MODELES: readonly Modele[] = [
   { ref: "BERLINE_L6", id: "riviera", nom: "Riviera 4.0 Cabriolet", categorie: "Cabriolet", architecture: "V8 4.0 Turbo • Propulsion", description: "Grand cabriolet pour longer la corniche au couchant.",
     ch: 503, masse: 1790, L: 4.70, l: 1.92, h: 1.36, emp: 2.70, grip: 1.05, finale: 0.88, visuel: { carrosserie: "cabriolet", couleur: 0x23406e, jantes: ALU }, plus: { emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 } } },
   { ref: "COUPE", id: "criquet", nom: "Criquet R500", categorie: "Cabriolet", architecture: "4 cyl 2.0 • Propulsion", description: "Un moteur, quatre roues, rien d'autre : 263 ch pour 560 kg.",
-    ch: 263, masse: 560, L: 3.42, l: 1.60, h: 1.08, emp: 2.23, roue: 0.29, regime: 1.12, grip: 1.12, scx: 0.74, visuel: { carrosserie: "cabriolet", couleur: 0xf26419, jantes: NOIR }, plus: { reservoir: 36, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 15 }, passagers: 1 } },
+    ch: 263, masse: 560, L: 3.26, l: 1.58, h: 1.06, emp: 2.23, roue: 0.29, regime: 1.12, grip: 1.12, scx: 0.74, visuel: { carrosserie: "cabriolet", couleur: 0xf26419, jantes: NOIR }, plus: { reservoir: 36, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 15 }, passagers: 1 } },
   // --- Coupés et GT
   { ref: "COUPE", id: "onyx", nom: "Onyx 86 GR", categorie: "Coupé", architecture: "Boxer 4 2.4 • Propulsion", description: "Boîte manuelle, centre de gravité au ras du sol, 234 ch pour apprendre.",
     ch: 234, masse: 1275, L: 4.27, l: 1.78, h: 1.31, emp: 2.58, grip: 1.03, visuel: { carrosserie: "coupe", couleur: 0xc4332b, aileron: true, jantes: ANTHRACITE }, plus: {} },

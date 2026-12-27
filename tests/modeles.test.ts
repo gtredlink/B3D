@@ -1,5 +1,9 @@
 import { borner, controler, typeDe } from "../src/autoGabarits.ts";
 import { coter, tracer } from "../src/autoStyles.ts";
+import { ModeleVoiture } from "../src/modeleVoiture.ts";
+import { ModeleMoto } from "../src/modeleMoto.ts";
+import { MOTOS } from "../src/motos.ts";
+import { flottants } from "../outils/coherence.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
@@ -397,4 +401,31 @@ test("diesels : régime bas, couple en bas, turbo présent", () => {
     assert.ok(pic[0] <= 2500, `${f.nom} : couple maximal à ${pic[0]} tr/min`);
     assert.ok(f.turbo, `${f.nom} : pas de turbo`);
   }
+});
+
+test("aucune pièce ne flotte dans le vide, sur les voitures comme sur les motos", () => {
+  const defauts: string[] = [];
+  const voir = (nom: string, r: THREE.Object3D) => { for (const f of flottants(r)) defauts.push(`${nom} : ${(f.taille * 100).toFixed(0)} cm en ${f.x.toFixed(2)}, ${f.y.toFixed(2)}, ${f.z.toFixed(2)}`); };
+  for (const f of VOITURES) { const v = new Voiture(f); v.y = f.cgHauteur; const m = new ModeleVoiture(v); m.suivre(v, false, false); voir(f.nom, m.racine); }
+  for (const f of MOTOS) voir(f.nom, new ModeleMoto(f).racine);
+  assert.deepEqual(defauts, []);
+});
+
+test("moteur : chaque voiture en a un, sous la tôle, et il s'arrache comme une pièce", () => {
+  for (const f of VOITURES) {
+    const v = new Voiture(f), m = new ModeleVoiture(v), bloc = m.pieces().find((p) => p.nom === "moteur");
+    assert.ok(bloc, `${f.nom} : pas de moteur`);
+    const b = new THREE.Box3().setFromObject(bloc.creer());
+    assert.ok(b.max.y < f.visuel.hauteur * 0.86 && b.min.y > 0.03, `${f.nom} : moteur de ${b.min.y.toFixed(2)} à ${b.max.y.toFixed(2)} m`);
+    assert.ok(b.max.x - b.min.x > 0.2 && Math.max(-b.min.x, b.max.x) < f.largeur / 2 - 0.1, `${f.nom} : moteur trop large ou trop petit`);
+  }
+});
+
+test("froissement : le capot se plie, le moteur recule, tout revient à la réparation", () => {
+  const f = VOITURES.find((v) => v.id === "muscle_v8")!, m = new ModeleVoiture(new Voiture(f)), avant = [...(m.corpsMesh.geometry.getAttribute("position").array as Float32Array)];
+  m.deformer(0.2, -f.longueur / 2, 0, 1, 1.1, "poteau");
+  const a = m.corpsMesh.geometry.getAttribute("position").array as Float32Array;
+  assert.ok(a.some((x, i) => Math.abs(x - avant[i]) > 0.25)); assert.ok(a.every(Number.isFinite));
+  m.reparer();
+  assert.ok(a.every((x, i) => Math.abs(x - avant[i]) < 1e-5));
 });

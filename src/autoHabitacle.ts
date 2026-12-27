@@ -179,6 +179,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   if (!o.electrique) { so.geo(new THREE.CylinderGeometry(0.008, 0.01, 0.14, 8), M.ALU, ALU, place(0.0, yPl + 0.3, zOeil - 0.2, -0.2)); so.geo(new THREE.SphereGeometry(0.026, 12, 8), M.LAQUE, 0x0c0d0f, place(0, yPl + 0.375, zOeil - 0.215)); }
   else so.geo(new THREE.CylinderGeometry(0.035, 0.04, 0.03, 16), M.ALU, ALU, place(0, yPl + 0.3, zOeil - 0.15));
   so.geo(galet(Math.min(0.15, wPlancher * 0.2), 0.06, 0.28, 0.025, seg), M.TISSU, CUIR, place(0, yPl + 0.26, zOeil + 0.12));
+  // Console entre les sièges : elle porte le levier et l'accoudoir.
+  so.geo(new THREE.BoxGeometry(Math.min(0.12, wPlancher * 0.17), 0.12, 0.26), M.PLASTIQUE, NOIR, place(0, yPl + 0.18, zOeil + 0.12)); so.geo(new THREE.BoxGeometry(Math.min(0.11, wPlancher * 0.16), 0.17, 0.14), M.PLASTIQUE, NOIR, place(0, yPl + 0.17, zOeil - 0.18));
 
   // Sièges : assise, dossier galbé à bourrelets, appuie-tête — strictement bornés sous le pavillon/lunette et dans les flancs.
   const siege = (x: number, z: number, large: number, banquette = false) => {
@@ -205,6 +207,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     const largeSur = Math.max(0.24, Math.min(large, (demiIntPlage(z - 0.26, z + 0.26, yAss + 0.18, 0.095) - Math.abs(x)) * 2));
 
     so.geo(galet(largeSur, 0.12, 0.46, 0.05, seg), M.TISSU, CUIR, place(x, yAss, z - 0.06, 0.08));
+    // Socle et glissières : l'assise repose sur le plancher.
+    if (yAss - 0.05 - yPl > 0.03) so.geo(new THREE.BoxGeometry(largeSur * 0.72, yAss - 0.04 - yPl, 0.34), M.PLASTIQUE, 0x141518, place(x, (yAss - 0.04 + yPl) / 2, z - 0.05));
     so.geo(galet(largeSur * 0.96, hd, 0.12, 0.05, seg), M.TISSU, CUIR, place(x, yAss + 0.04 + hd * 0.5, z + 0.18 + Math.sin(incl) * hd * 0.5, incl));
     if (!banquette) for (const sx of [-1, 1]) {
       const xB = x + sx * (largeSur * 0.5 - 0.02);
@@ -220,6 +224,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       // Appuie-tête posé seulement s'il tient entièrement sous le pavillon / la lunette arrière.
       if (!decouvert && yTete + hTete * 0.55 > plafondBoite(zTete - 0.06, zTete + 0.08, Math.abs(xt) + 0.13) - 0.045) continue;
       so.geo(galet(0.22, hTete, 0.095, 0.04, seg), M.TISSU, CUIR, place(xt, yTete, zTete, incl));
+      for (const sx of [-0.045, 0.045]) so.geo(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 6), M.ALU, ALU, place(xt + sx, yTete - 0.1, zTete - Math.sin(incl) * 0.1, incl));
     }
     if (o.ecossais && !banquette) for (let i = -2; i <= 2; i++) so.geo(new THREE.BoxGeometry(0.012, hd * 0.68, 0.004), M.TISSU, i % 2 ? 0xb5121b : 0xd9dadc, place(x + i * 0.045, yAss + 0.04 + hd * 0.45, z + 0.115 + Math.sin(incl) * hd * 0.45, incl));
     if (o.sport && !banquette) so.geo(new THREE.BoxGeometry(largeSur * 0.48, 0.02, 0.004), M.TISSU, ACCENT, place(x, yAss + hd * 0.86, z + 0.11 + Math.sin(incl) * hd * 0.86, incl));
@@ -255,9 +260,9 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
 
   // Rétroviseur intérieur central collé en haut du pare-brise (strictement sous le pavillon).
   if (!barquette) {
-    const zR = c.zHaut + 0.07;
-    const yR = Math.min(plafond(zR - 0.02, 0.12) - 0.095, yOeil + 0.12);
-    so.geo(new THREE.BoxGeometry(0.018, 0.05, 0.018), M.PLASTIQUE, NOIR, place(0, yR + 0.035, zR));
+    const zR = decouvert ? c.zHaut + 0.035 : c.zHaut + 0.07;
+    const yR = decouvert ? m.h - 0.03 - 0.075 : Math.min(plafond(zR - 0.02, 0.12) - 0.095, yOeil + 0.12);
+    const tige = decouvert ? 0.05 : Math.max(0.05, plafond(zR, 0) - 0.02 - yR - 0.01); so.geo(new THREE.BoxGeometry(0.018, tige, 0.018), M.PLASTIQUE, NOIR, place(0, yR + 0.01 + tige / 2, zR));
     so.geo(galet(0.21, 0.06, 0.024, 0.01, 1), M.LAQUE, NOIR, place(0, yR, zR));
     so.geo(new THREE.BoxGeometry(0.19, 0.048, 0.004), M.CHROME, 0x8fa0b0, place(0, yR, zR + 0.013));
   }
@@ -277,7 +282,11 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
 
   // Pédalier.
   for (const [dx, ht] of (o.electrique ? [[0.06, 0.1], [0.16, 0.12]] : [[-0.09, 0.08], [0.03, 0.08], [0.15, 0.12]]) as [number, number][]) {
-    if (Math.abs(xC + dx) < demiInt(zB - 0.02, yPl + 0.17, 0.1)) so.geo(new THREE.BoxGeometry(0.055, ht, 0.015), M.ALU, 0x8a8f98, place(xC + dx, yPl + 0.17, zB - 0.02, -0.5));
+    if (Math.abs(xC + dx) < demiInt(zB - 0.02, yPl + 0.17, 0.1)) {
+      so.geo(new THREE.BoxGeometry(0.055, ht, 0.015), M.ALU, 0x8a8f98, place(xC + dx, yPl + 0.17, zB - 0.02, -0.5));
+      const bas = yPl + 0.16, top = Math.max(bas + 0.06, yB - 0.12), dz = 0.05, lt = Math.hypot(top - bas, dz);
+      so.geo(new THREE.BoxGeometry(0.014, lt, 0.012), M.LAQUE, NOIR, place(xC + dx, (bas + top) / 2, zB - 0.035 - dz / 2, -Math.atan2(dz, top - bas)));
+    }
   }
 
   // Volant : jante, moyeu, trois branches ; méplat en bas sur les sportives. Aligné sur la visée œil → cadrans.
@@ -295,6 +304,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   const tVis = (zVol - zOeil) / Math.min(-0.08, zCad - zOeil);
   const yRay = yOeil + (yCad - yOeil) * tVis;
   const yVol = Math.max(yPl + 0.24, yRay - 0.095);
+  // Colonne de direction : du moyeu jusque dans la planche.
+  { const a = new THREE.Vector3(xC, yVol, zVol), b = new THREE.Vector3(xC, Math.min(yVol - 0.04, yB - 0.06), zB - 0.06), l = a.distanceTo(b); so.geo(new THREE.CylinderGeometry(0.026, 0.034, l, 8), M.PLASTIQUE, NOIR, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize()), new THREE.Vector3(1, 1, 1))); }
   return {
     fixe: geometries(so).opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, yVol, zVol), inclVolant,
     aiguille: geometries(ai).opaque, cadrans, nuit: geometries(lum).opaque, oeil: [xC, yOeil, zOeil],

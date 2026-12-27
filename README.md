@@ -178,6 +178,17 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 - Direction au doigt : **flèches** ou **curseur** horizontal progressif.
 - Orientation **Auto**, **Paysage** ou **Portrait**. Glisser un doigt sur l'image pour regarder autour, pincer pour zoomer.
 
+## Dessiner ou modifier un véhicule
+
+Quatre étapes, sans relire les gros fichiers de dessin :
+
+1. **Partir du vrai modèle** : longueur, largeur, hauteur, empattement et rayon de roue vont dans la fiche (`src/voituresPlus.ts` ou `src/motosPlus.ts`).
+2. **Choisir un type** dans `src/autoGabarits.ts` (`TYPES_MODELES`) : il apporte proportions, portes et places. Seuls les écarts au type vont dans `SILHOUETTES` ; le style (optiques, calandre, jantes) dans `src/autoStyles.ts`. Le moteur sous le capot se déduit du texte `architecture` de la fiche.
+3. **Contrôler en texte** : `npm run vehicule -- mon_id` donne le type, les cotes, les triangles et chaque défaut avec sa position (hors gabarit, pièce qui flotte). Sans identifiant, tout le parc est vérifié et seuls les défauts sont écrits.
+4. **Regarder une seule planche** pour valider la ligne, puis lancer `npm test`, qui refuse les mêmes défauts.
+
+Un accessoire s'accroche toujours à la coque (`carene.surDessus`, `surFlanc`, `surFace`), jamais à une cote libre : il suit alors les changements de proportions.
+
 ## Structure
 
 - `src/physique/` : moto, voiture, pneus, boîte de vitesses, sol et bordures, collisions, corps articulé.

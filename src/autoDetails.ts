@@ -1271,10 +1271,10 @@ export function faces(ca: Caisse) {
     if (t.corps === "barquette") {
       // Criquet : petite entrée d'air ovale sombre à la pointe du nez, cerclée de sombre.
       const yc = yB + 0.115, rx = W * 0.22, ry = 0.052;
-      disque(-1, 0, yc, rx + 0.014, ry + 0.012, 0.009, M.LAQUE, NOIR, 0, 18);
-      disque(-1, 0, yc, rx, ry, 0.013, M.PLASTIQUE, FOND, 0, 18);
-      patch(-1, 0.01, rx * 0.6, yc - 0.028, yc - 0.020, 0.016, M.PLASTIQUE, 0x2c2e35, 0, 3, 1);
-      patch(-1, 0.01, rx * 0.6, yc + 0.020, yc + 0.028, 0.016, M.PLASTIQUE, 0x2c2e35, 0, 3, 1);
+      disque(-1, 0, yc, rx + 0.014, ry + 0.012, 0.014, M.LAQUE, NOIR, 0, 26);
+      disque(-1, 0, yc, rx, ry, 0.019, M.PLASTIQUE, FOND, 0, 26);
+      patch(-1, 0.01, rx * 0.6, yc - 0.028, yc - 0.020, 0.023, M.PLASTIQUE, 0x2c2e35, 0, 3, 1);
+      patch(-1, 0.01, rx * 0.6, yc + 0.020, yc + 0.028, 0.023, M.PLASTIQUE, 0x2c2e35, 0, 3, 1);
     } else if (ID === "sterling") {
       // Sterling Vantage : immense calandre ovale noire à grille horizontale et fin cerclage sombre.
       const yc = yB + 0.170, rx = W * 0.40, ry = 0.105;
@@ -1853,13 +1853,13 @@ export function faces(ca: Caisse) {
       patch(1, x0 + 0.012, x1 - 0.012, cyR - hh + 0.012, cyR - hh * 0.68, 0.016, M.FEU, RECUL, 0, 2, 1);
     }
   } else if (fe === "rond") {
-    const dp = m.id === "criquet" ? 0.4 : 1;
-    for (const [xx, rr] of [[W * 0.74, 0.072], [W * 0.52, 0.068]] as const) {
+    const seul = t.corps === "barquette", dp = seul ? 0.4 : 1, xF = seul ? (carene.demi(c.zAr - 0.15) * 0.74) / W : 0.52;
+    for (const [xx, rr] of (seul ? [[W * xF, 0.086]] : [[W * 0.74, 0.072], [W * xF, 0.068]]) as [number, number][]) {
       disque(1, xx, cyR, rr + 0.014, rr + 0.014, 0.009 * dp, M.LAQUE, NOIR, 0, 16);
       disque(1, xx, cyR, rr, rr, 0.015 * dp, M.FEU, ROUGE, 0, 16);
       anneau(1, xx, cyR, rr * 0.62, rr * 0.62, rr * 0.9, rr * 0.9, 0.018 * dp, M.FEU, ROUGE_VIF, 0, 16);
     }
-    disque(1, W * 0.52, cyR, 0.032, 0.032, 0.018 * dp, M.CLIGNO, 0, 0, 12);
+    disque(1, W * xF, cyR, 0.032, 0.032, 0.022 * dp, M.CLIGNO, 0, 0, 12);
   } else if (fe === "ovale") {
     const cx = W * 0.64, rx = W * 0.22, ry = 0.07;
     disque(1, cx, cyR, rx + 0.012, ry + 0.012, 0.009, M.LAQUE, NOIR, 0, 18);
@@ -1991,6 +1991,100 @@ export function faces(ca: Caisse) {
 
 const place = (p: THREE.Vector3, r: [number, number, number] = [0, 0, 0], e: [number, number, number] = [1, 1, 1]) => new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...e));
 
+/**
+ * Voitures découvertes : tout s'appuie sur la coque réelle (bord du verre, ceinture, pont arrière), jamais sur des cotes libres,
+ * pour qu'aucun tube ne flotte quand les proportions changent.
+ */
+function equiperDecouvert(ca: Caisse) {
+  const { so, carene, t, c, m, couleur } = ca, V3 = THREE.Vector3;
+  const tube = (pts: THREE.Vector3[], r: number, mat: number, coul: number, n = pts.length * 2, tension = 0.5) => so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "catmullrom", tension), n, r, 7), mat, coul);
+  // Point du pare-brise : `sc` = cote sur l'axe, `q` = part de demi-largeur (le verre est cintré, sa rive est plus en arrière).
+  const verre = (sc: number, q: number) => {
+    let s = sc;
+    for (let i = 0; i < 4; i++) s = sc + carene.p.cintre(s) * q * q;
+    const x = carene.vitre(s, carene.rive(s)) * q;
+    return new V3(x, carene.dessus(s, x), s);
+  };
+  const z0 = c.zBaie + 0.0, z1 = c.zHaut - 0.016, Q = 0.985, pb: THREE.Vector3[] = [];
+  for (let i = 0; i <= 8; i++) pb.push(verre(z0 + ((z1 - z0) * i) / 8, Q));
+  for (let i = 1; i <= 7; i++) pb.push(verre(z1, Q * (1 - i / 7)));
+  const cadre = [...pb, ...pb.slice(0, -1).reverse().map((v) => new V3(-v.x, v.y, v.z))];
+  tube(cadre, t.corps === "barquette" ? 0.013 : 0.017, M.LAQUE, NOIR, 56, 0.15);
+  // Appuis de porte : boudin noir posé sur la ceinture, du pied de pare-brise au pont arrière.
+  for (const s of [-1, 1]) {
+    const pts: THREE.Vector3[] = [], n = 22;
+    let prec: number[][] | null = null;
+    for (let i = 0; i <= n; i++) {
+      const z = c.zBaie - 0.01 + ((c.zFin + 0.03 - c.zBaie + 0.01) * i) / n, y = carene.haut(z), x = carene.flanc(z, y);
+      // Dessus de porte arrondi couleur caisse, puis boudin de garniture à l'intérieur.
+      const S = (d: number, dy: number, nx: number, ny: number) => [s * (x - d), y + dy, z, s * nx, ny, 0, 0, 0, 0], cour = [S(-0.001, -0.006, 1, 0.2), S(0.008, 0.008, 0.6, 0.8), S(0.028, 0.012, 0, 1), S(0.055, 0.008, 0, 1)];
+      if (prec) for (let j = 0; j < 3; j++) { so.facette(prec[j], prec[j + 1], cour[j + 1], M.PEINTURE, couleur); so.facette(prec[j], cour[j + 1], cour[j], M.PEINTURE, couleur); }
+      prec = cour;
+      pts.push(new V3(s * (x - 0.060), y - 0.004, z));
+    }
+    tube(pts, 0.021, M.TISSU, 0x17181c);
+  }
+  const pont = (z: number, x: number) => carene.surDessus(z, Math.abs(x), new V3()).y;
+  if (t.corps === "barquette") { equiperBarquette(ca, tube, pont); return; }
+  // Arceaux : deux U dont les pieds entrent dans le pont, juste derrière les appuie-tête.
+  const zA = c.zFin + 0.035, xA = m.l * 0.205, wA = 0.115;
+  for (const s of [-1, 1]) {
+    const y0 = Math.min(pont(zA, xA - wA), pont(zA, xA + wA)) - 0.02, y1 = Math.min(m.h - 0.10, y0 + 0.25);
+    const pts = [[-wA, y0], [-wA, y0 + (y1 - y0) * 0.6], [-wA * 0.62, y1 - 0.012], [0, y1], [wA * 0.62, y1 - 0.012], [wA, y0 + (y1 - y0) * 0.6], [wA, y0]].map(([x, y]) => new V3(s * xA + x, y, zA));
+    tube(pts, 0.016, M.ALU, 0xc8ccd2, 22);
+  }
+  // Capote pliée : couvre-capote souple moulé sur le pont, entre les arceaux et la malle.
+  const large = carene.demi(zA) * 0.80, zC0 = zA + 0.035, zC1 = Math.min(zA + 0.30, c.zPied + 0.02), ni = 8, nj = 12;
+  const g = (i: number, j: number) => {
+    const u = -1 + (2 * j) / nj, v = i / ni, x = large * u, z = zC0 + (zC1 - zC0) * v;
+    const h = 0.052 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 6)), 0.5) * Math.pow(Math.sin(Math.PI * Math.min(0.999, Math.max(0.001, v))), 0.45);
+    return [x, pont(z, x) + h - 0.004, z, 0, 1, 0, 0, 0, 0];
+  };
+  for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) { const A = g(i, j), B = g(i + 1, j), C = g(i + 1, j + 1), D = g(i, j + 1); so.facette(A, B, C, M.TISSU, 0x1f2024); so.facette(A, C, D, M.TISSU, 0x1f2024); }
+}
+
+/** Sept : ailes cycle à l'avant, ailes enveloppantes à l'arrière, triangles de suspension, phares sur barre, arceau et pot latéral. */
+function equiperBarquette(ca: Caisse, tube: (pts: THREE.Vector3[], r: number, mat: number, coul: number, n?: number, tension?: number) => unknown, pont: (z: number, x: number) => number) {
+  const { so, carene, t, c, m, couleur } = ca, V3 = THREE.Vector3, xR = m.l / 2 - t.pneu * 0.5, S9 = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => [x, y, z, nx, ny, nz, 0, 0, 0];
+  // Aile : bande bombée autour de la roue, de l'angle a0 à a1 (0 = vers l'avant, 90° = dessus), de x0 à x1.
+  const aile = (s: number, zR: number, jeu: number, a0: number, a1: number, x0: number, x1: number, joue: boolean) => {
+    const n = 18, nx = 6, R = m.r + jeu;
+    const g = (i: number, j: number) => { const a = a0 + ((a1 - a0) * i) / n, u = j / nx, r = R - 0.028 * Math.pow(Math.abs(2 * u - 1), 3) * (joue && u < 0.5 ? 0 : 1), cy = Math.sin(a), cz = -Math.cos(a); return S9(s * (x0 + (x1 - x0) * u), m.r + cy * r, zR + cz * r, 0, cy, cz); };
+    for (let i = 0; i < n; i++) for (let j = 0; j < nx; j++) { const A = g(i, j), B = g(i + 1, j), C = g(i + 1, j + 1), D = g(i, j + 1); so.facette(A, B, C, M.PEINTURE, couleur); so.facette(A, C, D, M.PEINTURE, couleur); }
+    // Bord extérieur retombant.
+    const b = (i: number, d: number) => { const a = a0 + ((a1 - a0) * i) / n, r = R - 0.028 - d; return S9(s * (x1 + (d ? 0.002 : 0)), m.r + Math.sin(a) * r, zR - Math.cos(a) * r, s, 0, 0); };
+    for (let i = 0; i < n; i++) { so.facette(b(i, 0), b(i + 1, 0), b(i + 1, 0.022), M.PEINTURE, couleur); so.facette(b(i, 0), b(i + 1, 0.022), b(i, 0.022), M.PEINTURE, couleur); }
+  };
+  const xC = (z: number, y: number) => carene.flanc(z, Math.min(y, carene.haut(z) - 0.01)) - 0.012;
+  for (const s of [-1, 1]) {
+    aile(s, c.zEssAv, 0.045, 0.62, 2.75, xR - t.pneu / 2 - 0.012, xR + t.pneu / 2 + 0.012, false);
+    aile(s, c.zEssAr, 0.055, 0.12, 2.95, xC(c.zEssAr, 0.5), xR + t.pneu / 2 + 0.02, true);
+    // Joue avant de l'aile arrière : relie l'aile à la caisse.
+    // Triangles de suspension, amortisseur et supports d'aile.
+    const xM = xR - t.pneu / 2 - 0.004;
+    for (const [y0, y1] of [[0.20, 0.19], [0.36, 0.40]]) for (const dz of [-0.17, 0.15]) tube([new V3(s * (xC(c.zEssAv + dz, y0) - 0.01), y0, c.zEssAv + dz), new V3(s * xM, y1, c.zEssAv)], 0.010, M.LAQUE, NOIR, 1);
+    tube([new V3(s * (xC(c.zEssAv, 0.42) - 0.01), 0.44, c.zEssAv + 0.02), new V3(s * (xM - 0.05), 0.21, c.zEssAv + 0.01)], 0.020, M.ALU, 0xc8a23a, 1);
+    so.geo(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 10).rotateZ(Math.PI / 2), M.FONTE, 0x3a3c42, new THREE.Matrix4().makeTranslation(s * (xM + 0.01), m.r, c.zEssAv));
+    for (const a of [1.05, 2.2]) tube([new V3(s * xM, m.r, c.zEssAv), new V3(s * (xM - 0.012), m.r + Math.sin(a) * m.r * 0.9, c.zEssAv - Math.cos(a) * m.r * 0.9), new V3(s * (xM + 0.03), m.r + Math.sin(a) * (m.r + 0.040), c.zEssAv - Math.cos(a) * (m.r + 0.040))], 0.008, M.LAQUE, NOIR, 6);
+    // Phare rond sur barre, planté dans le nez.
+    const zP = c.zEssAv - 0.02, yP = carene.haut(zP) + 0.035, xP = carene.demi(zP) + 0.085;
+    tube([new V3(s * (carene.demi(zP) - 0.03), yP - 0.09, zP + 0.02), new V3(s * xP, yP - 0.05, zP + 0.02)], 0.011, M.LAQUE, NOIR, 1);
+    so.geo(new THREE.SphereGeometry(0.078, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 1.15), M.CHROME, CHROME, new THREE.Matrix4().makeTranslation(s * xP, yP, zP));
+    so.geo(new THREE.CylinderGeometry(0.081, 0.081, 0.018, 16).rotateX(Math.PI / 2), M.CHROME, CHROME, new THREE.Matrix4().makeTranslation(s * xP, yP, zP - 0.004));
+    so.geo(new THREE.CircleGeometry(0.072, 16).rotateY(Math.PI), M.PHARE, 0xf4f6f8, new THREE.Matrix4().makeTranslation(s * xP, yP, zP - 0.0145));
+  }
+  // Arceau : un seul U derrière les sièges, contrefiché vers l'arrière.
+  const zA = c.zFin + 0.03, wA = carene.demi(zA) * 0.80, y0 = pont(zA, wA) - 0.02, y1 = m.h + 0.03;
+  tube([new V3(-wA, y0, zA), new V3(-wA * 0.99, y0 + (y1 - y0) * 0.55, zA), new V3(-wA * 0.80, y1 - 0.03, zA), new V3(-wA * 0.4, y1, zA), new V3(wA * 0.4, y1, zA), new V3(wA * 0.80, y1 - 0.03, zA), new V3(wA * 0.99, y0 + (y1 - y0) * 0.55, zA), new V3(wA, y0, zA)], 0.019, M.LAQUE, NOIR, 36);
+  const zB = Math.min(c.zAr - 0.10, zA + 0.42);
+  for (const s of [-1, 1]) tube([new V3(s * wA * 0.86, y1 - 0.055, zA), new V3(s * wA * 0.80, pont(zB, wA * 0.8) - 0.015, zB)], 0.014, M.LAQUE, NOIR, 1);
+  // Collecteur et silencieux latéral droit, sous la porte.
+  const yE = t.garde + 0.115, zE0 = c.zEssAv + m.r + 0.16, xE = (z: number) => carene.demi(z) + 0.05;
+  tube([new V3(xC(zE0 - 0.06, 0.40), 0.42, zE0 - 0.06), new V3(xE(zE0) - 0.005, 0.38, zE0), new V3(xE(zE0 + 0.12), yE + 0.03, zE0 + 0.12), new V3(xE(zE0 + 0.26), yE, zE0 + 0.26)], 0.024, M.CHROME, CHROME, 12);
+  tube([new V3(xE(zE0 + 0.24), yE, zE0 + 0.24), new V3(xE(zE0 + 0.9), yE, zE0 + 0.9)], 0.045, M.CHROME, CHROME, 1);
+  tube([new V3(xE(zE0 + 0.88), yE, zE0 + 0.88), new V3(xE(zE0 + 1.06), yE, zE0 + 1.06)], 0.026, M.CHROME, CHROME, 1);
+}
+
 /** Accessoires posés sur la surface, des deux côtés : rétroviseurs, poignées, essuie-glaces, antenne, échappements, barres de toit. */
 export function accessoires(ca: Caisse) {
   const { so, t, c, carene, m, couleur } = ca, p = new THREE.Vector3(), h = hacher(m.id), q = carene.p.q, seg = q >= 1 ? 14 : 8, W = m.l / 2;
@@ -2069,7 +2163,7 @@ export function accessoires(ca: Caisse) {
       const fin = ["supercar", "corsaire", "tempete", "absolue", "nevada", "endurance"].includes(m.id);
       so.geo(new THREE.BoxGeometry(0.062, 0.026, 0.05), M.LAQUE, NOIR, place(new THREE.Vector3(s * (x + 0.03), y - 0.01, z + 0.005), [0, 0, s * 0.15]), P.RETRO);
       so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 ? couleur : retroNoir || (h >>> 9) % 4 === 0 ? NOIR : couleur, place(new THREE.Vector3(s * (x + (s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro)), y + 0.028, z - 0.004), [0, s * 0.22, 0], s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro]), P.RETRO);
-      so.geo(new THREE.CircleGeometry(1, seg), M.CHROME, 0x8fa0b0, place(new THREE.Vector3(s * (x + (fin ? 0.101 : 0.112 * grosRetro)), y + 0.028, z + (fin ? 0.032 : 0.036 * grosRetro)), [0, s * 0.14, 0], fin ? [0.060, 0.038, 1] : [0.072 * grosRetro, 0.046 * grosRetro, 1]), P.RETRO);
+      so.geo(new THREE.CircleGeometry(1, seg), M.CHROME, 0x8fa0b0, place(new THREE.Vector3(s * (x + (fin ? 0.101 : 0.112 * grosRetro)), y + 0.028, z + (fin ? 0.040 : 0.044 * grosRetro)), [0, s * 0.14, 0], fin ? [0.060, 0.038, 1] : [0.072 * grosRetro, 0.046 * grosRetro, 1]), P.RETRO);
     }
     // Poignées : affleurantes sur les modernes, palettes chromées sur les anciennes.
     const poignee = (z: number) => {
@@ -2165,12 +2259,7 @@ export function accessoires(ca: Caisse) {
     // Échappements selon l'identité du modèle.
     if (!m.electrique) {
       const ech = t.echappement, yE = t.garde + t.releveAr + 0.07;
-      if (ech === "lateral") {
-        if (s > 0) {
-          const xL = carene.flanc(0, yE + 0.08) + 0.055;
-          so.geo(new THREE.CylinderGeometry(0.036, 0.036, 1.35, seg).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(xL, yE + 0.08, 0.15)));
-          so.geo(new THREE.CylinderGeometry(0.03, 0.03, 0.2, seg).rotateZ(Math.PI / 2).rotateY(-0.5), M.CHROME, CHROME, place(new THREE.Vector3(xL + 0.04, yE + 0.08, 0.85)));
-        }
+      if (ech === "lateral") { /* dessiné par equiperBarquette */
       } else if (ech === "triple") {
         if (s > 0) for (const [dx, r] of [[-0.085, 0.03], [0, 0.024], [0.085, 0.03]] as const) {
           carene.surFace(1, Math.abs(dx), yE, p);
@@ -2313,28 +2402,6 @@ export function accessoires(ca: Caisse) {
         so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.013, 6), M.CHROME, CHROME);
       }
     }
-    // Barquette (criquet) : garde-boues cycle calés sur les roues avant et phares chromés ronds sur pattes propres.
-    if (t.corps === "barquette") {
-      const zF = c.zEssAv, xF = m.l / 2 - t.pneu * 0.55;
-      const arc = new THREE.CylinderGeometry(m.r + 0.045, m.r + 0.045, t.pneu + 0.07, 18, 1, true, -0.78, 1.56).rotateZ(Math.PI / 2);
-      so.geo(arc, M.PEINTURE, couleur, place(new THREE.Vector3(s * xF, m.r, zF), [-0.12, 0, 0]));
-      // Phare rond chromé sur patte, de part et d'autre du nez.
-      const xL = xF - 0.17, yL = Math.min(t.nez * 0.86, t.capot - 0.05), zL = zF - 0.28;
-      so.geo(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 6).rotateZ(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * (xF - 0.05), yL - 0.07, zL)));
-      so.geo(new THREE.CylinderGeometry(0.080, 0.066, 0.075, seg).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * xL, yL, zL)));
-      so.geo(new THREE.CircleGeometry(0.072, seg), M.PHARE, BLANC, place(new THREE.Vector3(s * xL, yL, zL - 0.039), [0, Math.PI, 0]));
-    }
-    // Cabriolets : montants de pare-brise et arceaux de sécurité derrière les sièges.
-    if (decouvert) {
-      const a0 = carene.surDessus(c.zBaie + 0.02, carene.vitre(c.zBaie + 0.02, carene.haut(c.zBaie + 0.02)) - 0.02, new THREE.Vector3());
-      const xTop = carene.vitre(c.zHaut, m.h - 0.03) - 0.02;
-      const b0 = new THREE.Vector3(xTop, m.h - 0.02, c.zHaut);
-      so.geo(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(s * a0.x, a0.y, a0.z), new THREE.Vector3(s * b0.x, b0.y, b0.z)), 1, 0.024, 6), M.LAQUE, NOIR);
-      if (t.corps === "cabriolet") {
-        const zArc = c.zHaut + 0.62;
-        so.geo(new THREE.TorusGeometry(0.11, 0.018, 6, 12, Math.PI), M.ALU, 0xc8ccd2, place(new THREE.Vector3(s * 0.36, m.h - 0.14, zArc)));
-      }
-    }
   }
   // 206 S16 : deux petites ouïes d'aération noires sur le capot côté conducteur, et essuie-glace de lunette arrière.
   if (m.signature === "s16" || m.id === "s16") {
@@ -2415,22 +2482,7 @@ export function accessoires(ca: Caisse) {
     }
   }
   if (m.id === "zephyr_r") ouieCapot(0, c.zBaie - 0.40, 0.135, 0.15, M.PLASTIQUE, 0x14161a);
-  // Cabriolets : traverse haute de pare-brise et capote pliée derrière l'habitacle.
-  if (decouvert) {
-    const xTop = carene.vitre(c.zHaut, m.h - 0.03) - 0.02;
-    const pts = [-xTop, 0, xTop].map((x) => new THREE.Vector3(x, m.h - 0.02 - 0.01 * (x === 0 ? -1 : 1), c.zHaut + (x === 0 ? -0.04 : 0)));
-    so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.024, 6), M.LAQUE, NOIR);
-    if (t.corps === "barquette") {
-      const zArc = c.zHaut + 0.56, wArc = carene.demi(zArc) - 0.08;
-      const arcPts = [new THREE.Vector3(-wArc, t.ceintAr, zArc), new THREE.Vector3(-wArc * 0.88, m.h + 0.08, zArc), new THREE.Vector3(wArc * 0.88, m.h + 0.08, zArc), new THREE.Vector3(wArc, t.ceintAr, zArc)];
-      so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPts), 14, 0.022, 6), M.CHROME, CHROME);
-    } else if (m.signature === "mx" || m.id === "brise" || m.id === "riviera") {
-      // Capote pliée / cache-capote bas et galbé derrière les sièges.
-      const zCap = c.zFin - 0.02; carene.surDessus(zCap, 0, p);
-      const large = m.id === "riviera" ? m.l * 0.80 : m.l * 0.72, haut = m.id === "riviera" ? 0.075 : 0.10, lg = m.id === "riviera" ? 0.34 : 0.26;
-      so.geo(new THREE.BoxGeometry(large, haut, lg), M.TISSU, 0x1a1b1f, place(new THREE.Vector3(0, p.y + haut * 0.18, zCap - lg * 0.28), [0.10, 0, 0]));
-    }
-  }
+  if (decouvert) equiperDecouvert(ca);
   // Prise d'air de capot : grosse écope STI, écope Hellcat ou écope effilée générique (rallye, groupe B, Hellcat).
   if (t.priseCapot) {
     if (m.id === "rallye") scoopCapot(c.zAv + (c.zBaie - c.zAv) * 0.46, 0.64, 0.31, 0.078, couleur);

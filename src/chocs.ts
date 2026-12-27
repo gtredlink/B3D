@@ -44,6 +44,8 @@ export interface InfoImpact {
   vn: number;
   nom: string;
   usager?: Usager;
+  /** Un mur aplatit toute la face touchée, un poteau s'enfonce en V. */
+  forme?: "mur" | "poteau";
 }
 
 /**
@@ -70,10 +72,11 @@ export function chocs(
   onFauche?: (o: Obstacle, vx: number, vz: number, vitesse: number) => void,
 ): number {
   const k = corpsDe(j); let pire = 0, nom = "", touche = false, px = j.x, pz = j.z, nx = 0, nz = 1;
-  let usager: Usager | undefined;
-  const noter = (vn: number, n: string, c: Contact2D, u?: Usager) => {
+  let usager: Usager | undefined, forme: InfoImpact["forme"];
+  const formeDe = (o: Obstacle): InfoImpact["forme"] => (o.forme === "segment" || o.forme === "boite" ? "mur" : o.r < 0.6 ? "poteau" : undefined);
+  const noter = (vn: number, n: string, c: Contact2D, u?: Usager, f?: InfoImpact["forme"]) => {
     touche = true;
-    if (vn > pire) { pire = vn; nom = n; px = c.px; pz = c.pz; nx = c.nx; nz = c.nz; usager = u; }
+    if (vn > pire) { pire = vn; nom = n; px = c.px; pz = c.pz; nx = c.nx; nz = c.nz; usager = u; forme = f; }
   };
   for (const o of trafic.usagers) {
     const c = contactBoites(k, o);
@@ -89,11 +92,11 @@ export function chocs(
     if (perte >= 0) {
       const v = Math.hypot(vx, vz), lourd = (o as { casse?: { masse: number } }).casse!.masse > 8;
       // Une auto s'en tire avec une bosse. À moto un vrai mât fait tomber, pas une balise souple.
-      noter(lourd ? (j.genre === "moto" ? Math.min(v, 14) : Math.min(3.6, 2.6 + perte * 0.4)) : 0.5, o.nom, c);
+      noter(lourd ? (j.genre === "moto" ? Math.min(v, 14) : Math.min(3.6, 2.6 + perte * 0.4)) : 0.5, o.nom, c, undefined, "poteau");
       onFauche?.(o, vx, vz, v);
       continue;
     }
-    noter(heurter(k, null, c, o.forme === "segment" ? 0.12 : 0.2, o.forme === "segment" ? 0.18 : 0.35), o.nom, c);
+    noter(heurter(k, null, c, o.forme === "segment" ? 0.12 : 0.2, o.forme === "segment" ? 0.18 : 0.35), o.nom, c, undefined, formeDe(o));
   }
   // Les véhicules du trafic déjà accidentés (libre > 0) rebondissent aussi contre le décor fixe.
   for (const o of trafic.usagers) {
@@ -111,7 +114,7 @@ export function chocs(
   const u0 = j.u, v0 = j.v, w0 = j.lacet;
   rendre(j, k);
   j.subirChoc(j.u - u0, j.v - v0, j.lacet - w0, pire);
-  if (pire > 0.3) onImpact?.({ px, pz, nx, nz, vn: pire, nom, usager });
+  if (pire > 0.3) onImpact?.({ px, pz, nx, nz, vn: pire, nom, usager, forme });
   // Les motos chutent sur choc fort ; les voitures encaissent et peuvent caler.
   if (j.genre === "moto" && pire > j.aides.chocs) j.tomber(`choc contre ${nom}`);
   return pire;

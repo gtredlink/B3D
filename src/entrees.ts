@@ -125,8 +125,8 @@ export class Entrees {
     const y = zone(p?.axes[3], 0.2);
     const wheeling = this.mobile.actif && this.mobile.wheeling && !voiture;
     c.poids = vers(c.poids, wheeling ? -1 : y !== 0 ? -y : this.tenu("avance") - this.tenu("recule"), 4, 4);
-    // Un seul doigt suffit : le bouton recule le pilote et ouvre les gaz, l'assistance tient l'angle.
-    c.leve = wheeling ? 1 : 0;
+    // Le bouton recule le pilote et ouvre les gaz : la roue monte tant qu'on appuie, redescend quand on relâche. À la manette, le stick dose.
+    c.leve = voiture ? 0 : wheeling ? 1 : Math.max(0, -c.poids);
     if (wheeling && c.freinAvant < 0.05) c.gaz = Math.max(c.gaz, 0.95);
     return c;
   }
