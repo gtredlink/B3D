@@ -70,7 +70,7 @@ export class ModeleVoiture {
       const large = t.pneu + (!r.avant && ["supercar", "gt3rs", "muscle"].includes(vis.carrosserie) ? 0.03 : 0);
       const x = t.corps === "barquette" && r.avant
         ? cote * (f.largeur / 2 - t.pneu * 0.65)
-        : (() => { const fleur = ca.carene.demi(zr) + t.evase * 0.8 - large / 2 - 0.008; return cote * Math.min(fleur, Math.max(fleur - 0.035, Math.abs(r.l))); })();
+        : (() => { const fleur = ca.carene.demi(zr) + t.evase * 0.8 - large / 2 - (["supercar", "corsaire", "tempete", "absolue", "nevada", "endurance"].includes(ca.m.id) ? 0.014 : 0.008); return cote * Math.min(fleur, Math.max(fleur - 0.035, Math.abs(r.l))); })();
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
       roue.scale.x = cote;

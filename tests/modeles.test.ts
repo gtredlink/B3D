@@ -7,6 +7,168 @@ import { TYPES } from "../src/trafic.ts";
 import { assembler, geometries } from "../src/autoCaisse.ts";
 import { habitacle } from "../src/autoHabitacle.ts";
 
+type Boite = { min: [number, number, number]; max: [number, number, number] };
+
+/** Boîte englobante d'une géométrie dans ses coordonnées locales. */
+function boiteGeometrie(geo: THREE.BufferGeometry | null): Boite | null {
+  if (!geo) return null;
+  const p = geo.getAttribute("position");
+  if (!p || !p.count) return null;
+  const b: Boite = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (x < b.min[0]) b.min[0] = x; if (x > b.max[0]) b.max[0] = x;
+    if (y < b.min[1]) b.min[1] = y; if (y > b.max[1]) b.max[1] = y;
+    if (z < b.min[2]) b.min[2] = z; if (z > b.max[2]) b.max[2] = z;
+  }
+  return b;
+}
+
+/** Boîte englobante monde d'un objet (sommets de la boîte locale transformés par sa matrice monde). */
+function boiteMonde(racine: THREE.Object3D, o: THREE.Object3D): Boite {
+  racine.updateMatrixWorld(true);
+  o.updateMatrixWorld(true);
+  const b: Boite = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+  const v = new THREE.Vector3();
+  o.traverse((x) => {
+    const g = (x as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (!g) return;
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    for (const cx of [bb.min.x, bb.max.x]) for (const cy of [bb.min.y, bb.max.y]) for (const cz of [bb.min.z, bb.max.z]) {
+      v.set(cx, cy, cz).applyMatrix4(x.matrixWorld);
+      if (v.x < b.min[0]) b.min[0] = v.x; if (v.x > b.max[0]) b.max[0] = v.x;
+      if (v.y < b.min[1]) b.min[1] = v.y; if (v.y > b.max[1]) b.max[1] = v.y;
+      if (v.z < b.min[2]) b.min[2] = v.z; if (v.z > b.max[2]) b.max[2] = v.z;
+    }
+  });
+  return b;
+}
+
+/** Dépassement des sommets d'une géométrie hors d'une boîte (distance maximale et proportion au-delà de `seuil`). */
+function horsBoite(geo: THREE.BufferGeometry, bb: Boite, seuil: number) {
+  const p = geo.getAttribute("position");
+  let maxOut = 0, hors = 0;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const ox = Math.max(bb.min[0] - x, x - bb.max[0], 0);
+    const oy = Math.max(bb.min[1] - y, y - bb.max[1], 0);
+    const oz = Math.max(bb.min[2] - z, z - bb.max[2], 0);
+    const d = Math.max(ox, oy, oz);
+    if (d > seuil) hors++;
+    if (d > maxOut) maxOut = d;
+  }
+  return { maxOut, fraction: hors / Math.max(1, p.count) };
+}
+
+function trianglesDe(geo: THREE.BufferGeometry): Float32Array {
+  const p = geo.getAttribute("position");
+  const t = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { t[i * 3] = p.getX(i); t[i * 3 + 1] = p.getY(i); t[i * 3 + 2] = p.getZ(i); }
+  return t;
+}
+
+/** Intersection rayon/triangles (Möller–Trumbore) : première distance positive, ou Infinity. */
+function rayonTriangles(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, tris: Float32Array, maxT: number) {
+  let best = Infinity;
+  for (let i = 0; i < tris.length; i += 9) {
+    const ax = tris[i], ay = tris[i + 1], az = tris[i + 2];
+    const e1x = tris[i + 3] - ax, e1y = tris[i + 4] - ay, e1z = tris[i + 5] - az;
+    const e2x = tris[i + 6] - ax, e2y = tris[i + 7] - ay, e2z = tris[i + 8] - az;
+    const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+    const det = e1x * px + e1y * py + e1z * pz;
+    if (Math.abs(det) < 1e-7) continue;
+    const inv = 1 / det, tx = ox - ax, ty = oy - ay, tz = oz - az;
+    const u = (tx * px + ty * py + tz * pz) * inv;
+    if (u < -1e-5 || u > 1 + 1e-5) continue;
+    const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+    const v = (dx * qx + dy * qy + dz * qz) * inv;
+    if (v < -1e-5 || u + v > 1 + 1e-5) continue;
+    const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+    if (t > 1e-5 && t < best && t < maxT) best = t;
+  }
+  return best;
+}
+
+/**
+ * Optiques à fleur : rayons lancés depuis l'extérieur (5 m devant chaque échantillon) vers le centre des triangles.
+ * `depth` = distance de la coque derrière l'optique (>0 encastrée à fleur, <0 coque devant donc masquée).
+ */
+function rayonsOptique(geo: THREE.BufferGeometry, opaqueTris: Float32Array) {
+  const p = geo.getAttribute("position");
+  const triangles = Math.floor(p.count / 3), pas = Math.max(1, Math.floor(triangles / 32));
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), ab = new THREE.Vector3(), ac = new THREE.Vector3(), cr = new THREE.Vector3();
+  let samples = 0, noHit = 0, blocked = 0, minDepth = Infinity, maxDepth = -Infinity;
+  for (let t = 0; t < triangles; t += pas) {
+    const i = t * 3;
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+    ab.subVectors(b, a); ac.subVectors(c, a); cr.crossVectors(ab, ac);
+    const l = cr.length();
+    if (l < 1e-10) continue;
+    const nx = cr.x / l, ny = cr.y / l, nz = cr.z / l;
+    const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, cz = (a.z + b.z + c.z) / 3;
+    const dist = 5;
+    const hit = rayonTriangles(cx + nx * dist, cy + ny * dist, cz + nz * dist, -nx, -ny, -nz, opaqueTris, dist + 0.5);
+    samples++;
+    if (!Number.isFinite(hit)) { noHit++; continue; }
+    const depth = hit - dist;
+    if (depth < minDepth) minDepth = depth;
+    if (depth > maxDepth) maxDepth = depth;
+    if (depth < -0.02) blocked++;
+  }
+  return { samples, noHit, blocked, minDepth, maxDepth };
+}
+
+/** Aire par côté, aire rouge et rouge dominant (canal linéaire) d'une géométrie d'optiques. */
+function analyseOptique(geo: THREE.BufferGeometry) {
+  const p = geo.getAttribute("position"), col = geo.getAttribute("color");
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), ab = new THREE.Vector3(), ac = new THREE.Vector3(), cr = new THREE.Vector3();
+  let aireG = 0, aireD = 0, rouge = 0, rougeG = 0, rougeD = 0, rougeMax = 0;
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2);
+    ab.subVectors(b, a); ac.subVectors(d, a); cr.crossVectors(ab, ac);
+    const aire = cr.length() * 0.5;
+    const cx = (a.x + b.x + d.x) / 3;
+    if (cx < 0) aireG += aire; else aireD += aire;
+    if (col) {
+      const r = col.getX(i), v = col.getY(i), bl = col.getZ(i);
+      if (r > rougeMax) rougeMax = r;
+      if (r > 0.15 && r > 2 * Math.max(v, bl)) {
+        rouge += aire;
+        if (cx < 0) rougeG += aire; else rougeD += aire;
+      }
+    }
+  }
+  return { aireG, aireD, rouge, rougeG, rougeD, rougeMax };
+}
+
+/** Vitrage : aires pare-brise (-Z) / lunette (+Z), et étendue verticale + aire des vitres latérales. */
+function analyseVitrage(geo: THREE.BufferGeometry) {
+  const p = geo.getAttribute("position"), n = geo.getAttribute("normal");
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), vab = new THREE.Vector3(), vac = new THREE.Vector3(), vcr = new THREE.Vector3();
+  let areaZneg = 0, areaZpos = 0, areaX = 0, yMin = Infinity, yMax = -Infinity;
+  for (let i = 0; i < p.count; i += 3) {
+    va.fromBufferAttribute(p, i); vb.fromBufferAttribute(p, i + 1); vc.fromBufferAttribute(p, i + 2);
+    vab.subVectors(vb, va); vac.subVectors(vc, va); vcr.crossVectors(vab, vac);
+    const l = vcr.length();
+    if (l < 1e-12) continue;
+    const ar = l * 0.5;
+    // Même convention que l'ancien test pour les vitres latérales (normales de sommet).
+    if (n && Math.abs(n.getX(i)) > 0.5) {
+      areaX += Math.abs(vcr.x) * 0.5;
+      yMin = Math.min(yMin, va.y, vb.y, vc.y);
+      yMax = Math.max(yMax, va.y, vb.y, vc.y);
+    } else if (Math.abs(vcr.x) / l > 0.5) {
+      // Triangle latéral dont la normale de sommet n'est pas classée pareil : traité en latéral.
+      areaX += Math.abs(vcr.x) * 0.5;
+      yMin = Math.min(yMin, va.y, vb.y, vc.y);
+      yMax = Math.max(yMax, va.y, vb.y, vc.y);
+    } else if (vcr.z < 0) areaZneg += ar;
+    else if (vcr.z > 0) areaZpos += ar;
+  }
+  return { areaZneg, areaZpos, sideH: yMax - yMin, sideArea: areaX * 0.5, sideYMin: yMin, sideYMax: yMax };
+}
+
 test("modèles : chaque voiture a une carrosserie complète, sans sommet invalide et dans son gabarit", async () => {
   const { ModeleVoiture } = await import("../src/modeleVoiture.ts");
   for (const f of VOITURES) {
@@ -25,6 +187,34 @@ test("modèles : chaque voiture a une carrosserie complète, sans sommet invalid
     const t = caisse.boundingBox!.getSize(new THREE.Vector3());
     assert.ok(Math.abs(t.z - f.longueur) < 0.15, `${f.id} : longueur ${t.z.toFixed(2)} pour ${f.longueur}`);
     assert.ok(t.x > f.largeur * 0.98 && t.x < f.largeur + 0.5, `${f.id} : largeur ${t.x.toFixed(2)} pour ${f.largeur}`);
+
+    // Garde-fou design : roues au sol, centrées sur les essieux, dans la largeur et les porte-à-faux de la caisse.
+    // (Le modèle est construit au repos, roues avant à braquage 0.)
+    const roues = m.pieces().filter((p) => p.nom === "roue");
+    assert.equal(roues.length, 4, `${f.id} : ${roues.length} roues`);
+    const zAv = -(f.empattement - f.cgArriere), zAr = f.cgArriere;
+    const zs = roues.map((p) => p.position.z).sort((a, b) => a - b);
+    for (const [i, zAttendu] of [[0, zAv], [1, zAv], [2, zAr], [3, zAr]] as const) {
+      assert.ok(Math.abs(zs[i] - zAttendu) <= 0.02, `${f.id} : roue ${i} decalée en z (${zs[i].toFixed(3)} pour ${zAttendu.toFixed(3)})`);
+    }
+    const xs = roues.map((p) => p.position.x);
+    assert.ok(xs.filter((x) => x < -0.1).length === 2 && xs.filter((x) => x > 0.1).length === 2, `${f.id} : roues absentes d'un côté`);
+    const bCaisse = boiteMonde(m.racine, m.corpsMesh);
+    const outerCaisse = Math.max(Math.abs(bCaisse.min[0]), Math.abs(bCaisse.max[0]));
+    let wMinX = Infinity, wMaxX = -Infinity, wMinZ = Infinity, wMaxZ = -Infinity;
+    for (const p of roues) {
+      assert.ok(Math.abs(p.position.y - f.rayonRoue) <= 0.01, `${f.id} : axe de roue à ${p.position.y.toFixed(3)} au lieu de ${f.rayonRoue}`);
+      const b = boiteMonde(m.racine, p.creer());
+      assert.ok(Math.abs(b.min[1]) <= 0.012, `${f.id} : roue sous le sol de ${(-b.min[1] * 100).toFixed(1)} cm`);
+      assert.ok(Math.abs(b.max[1] - 2 * f.rayonRoue) <= 0.012, `${f.id} : diamètre de roue ${(b.max[1] - b.min[1]).toFixed(3)} pour ${(2 * f.rayonRoue).toFixed(3)}`);
+      assert.ok(b.max[1] <= f.visuel.hauteur - 0.05, `${f.id} : roue montée jusqu'à ${b.max[1].toFixed(2)} pour une hauteur ${f.visuel.hauteur}`);
+      wMinX = Math.min(wMinX, b.min[0]); wMaxX = Math.max(wMaxX, b.max[0]);
+      wMinZ = Math.min(wMinZ, b.min[2]); wMaxZ = Math.max(wMaxZ, b.max[2]);
+    }
+    const outerRoues = Math.max(Math.abs(wMinX), Math.abs(wMaxX));
+    assert.ok(outerRoues <= f.largeur / 2 + 0.035, `${f.id} : roues hors largeur caisse (${outerRoues.toFixed(3)} > ${(f.largeur / 2 + 0.035).toFixed(3)})`);
+    assert.ok(outerRoues <= outerCaisse + 0.01, `${f.id} : roues plus larges que la carrosserie (${outerRoues.toFixed(3)} > ${outerCaisse.toFixed(3)})`);
+    assert.ok(wMinZ >= bCaisse.min[2] - 0.02 && wMaxZ <= bCaisse.max[2] + 0.02, `${f.id} : roues hors des porte-à-faux de la caisse`);
   }
 });
 
@@ -120,21 +310,51 @@ test("habitacle & feux : zéro traversée de coque et optiques visibles sur les 
     assert.ok(ph.areaZ >= minPh, `${f.id} : phares avant trop petits (${ph.areaZ.toFixed(4)} m²)`);
     assert.ok(fe.areaZ >= 0.032, `${f.id} : feux arrière trop petits (${fe.areaZ.toFixed(4)} m²)`);
     assert.ok(projZ(g.clignos[0], 0).tris > 0 && projZ(g.clignos[1], 0).tris > 0, `${f.id} : clignotant manquant`);
-    if (ca.t.corps !== "cabriolet" && ca.t.corps !== "barquette" && g.verre) {
-      const vp = g.verre.getAttribute("position"), vn = g.verre.getAttribute("normal");
-      const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), vab = new THREE.Vector3(), vac = new THREE.Vector3(), vcr = new THREE.Vector3();
-      let yMin = Infinity, yMax = -Infinity, areaX = 0;
-      for (let i = 0; i < vp.count; i += 3) {
-        if (Math.abs(vn.getX(i)) <= 0.5) continue;
-        va.fromBufferAttribute(vp, i); vb.fromBufferAttribute(vp, i + 1); vc.fromBufferAttribute(vp, i + 2);
-        vab.subVectors(vb, va); vac.subVectors(vc, va); vcr.crossVectors(vab, vac);
-        areaX += Math.abs(vcr.x) * 0.5;
-        yMin = Math.min(yMin, va.y, vb.y, vc.y);
-        yMax = Math.max(yMax, va.y, vb.y, vc.y);
+
+    // Garde-fou design : optiques à fleur (dans la boîte de la carrosserie, collés à la coque),
+    // présents des deux côtés, rouge/rouge vif lisible sur les feux arrière, jamais enfouis dans la tôle.
+    const bbOpaque = boiteGeometrie(g.opaque)!;
+    const trisOpaque = trianglesDe(g.opaque);
+    for (const [nom, geo, aireMinCote] of [["phare", g.phare, 0.004], ["feu", g.feu, 0.008]] as const) {
+      assert.ok(geo, `${f.id} : géométrie ${nom} absente`);
+      const gg = geo!;
+      const bb = boiteGeometrie(gg)!;
+      const hors = horsBoite(gg, bbOpaque, 0.02);
+      assert.ok(hors.maxOut <= 0.04, `${f.id} : ${nom} dépasse la boîte de la carrosserie de ${(hors.maxOut * 100).toFixed(1)} cm`);
+      assert.ok(hors.fraction <= 0.02, `${f.id} : ${nom} trop de sommets hors carrosserie (${(hors.fraction * 100).toFixed(1)} %)`);
+      const ray = rayonsOptique(gg, trisOpaque);
+      assert.ok(ray.samples >= 8, `${f.id} : ${nom} trop peu de triangles échantillonnés (${ray.samples})`);
+      assert.ok(ray.noHit / ray.samples <= 0.10, `${f.id} : ${nom} sans coque derrière (${ray.noHit}/${ray.samples} rayons manqués)`);
+      assert.ok(ray.blocked / ray.samples <= 0.05, `${f.id} : ${nom} masqué par la coque (${ray.blocked}/${ray.samples} rayons bloqués)`);
+      assert.ok(ray.minDepth >= -0.04, `${f.id} : ${nom} enfoncé de ${(-ray.minDepth * 100).toFixed(1)} cm`);
+      assert.ok(ray.maxDepth <= 0.06, `${f.id} : ${nom} décollé de la coque de ${(ray.maxDepth * 100).toFixed(1)} cm`);
+      const ao = analyseOptique(gg);
+      assert.ok(ao.aireG >= aireMinCote && ao.aireD >= aireMinCote, `${f.id} : ${nom} absent d'un côté (G ${ao.aireG.toFixed(4)} / D ${ao.aireD.toFixed(4)} m²)`);
+      assert.ok(bb.min[0] < -0.1 && bb.max[0] > 0.1, `${f.id} : ${nom} non réparti sur les deux côtés`);
+      if (nom === "feu") {
+        assert.ok(ao.rouge >= 0.015, `${f.id} : feu arrière sans rouge lisible (${ao.rouge.toFixed(4)} m²)`);
+        assert.ok(ao.rougeG >= 0.005 && ao.rougeD >= 0.005, `${f.id} : rouge arrière absent d'un côté`);
+        assert.ok(ao.rougeMax >= 0.4, `${f.id} : feu arrière sans rouge/rouge vif (canal max ${ao.rougeMax.toFixed(2)})`);
       }
-      const sideH = yMax - yMin, sideArea = areaX * 0.5;
-      assert.ok(sideH >= 0.20, `${f.id} : vitre latérale trop basse (${(sideH * 100).toFixed(1)} cm)`);
-      assert.ok(sideArea >= 0.14, `${f.id} : vitre latérale trop petite (${sideArea.toFixed(3)} m²)`);
+    }
+
+    // Garde-fou design : vitrage présent (pare-brise, lunette, latérales) et ceinture cohérente avec la hauteur.
+    assert.ok(g.verre, `${f.id} : géométrie de verre absente`);
+    const vg = analyseVitrage(g.verre);
+    assert.ok(vg.areaZneg >= (decouvert ? 0.08 : 0.20), `${f.id} : pare-brise trop petit ou absent (${vg.areaZneg.toFixed(3)} m²)`);
+    // Pick-up : la benne découverte n'a pas de lunette arrière dans le modèle actuel ; on ne l'exige que sur les caisses fermées hors benne.
+    if (!decouvert && ca.t.corps !== "pickup") {
+      assert.ok(vg.areaZpos >= 0.07, `${f.id} : lunette arrière trop petite ou absente (${vg.areaZpos.toFixed(3)} m²)`);
+    }
+    assert.ok(ca.t.ceintAv >= ca.t.garde + 0.35, `${f.id} : ceinture avant trop basse (${(ca.t.ceintAv - ca.t.garde).toFixed(2)} m au-dessus de la garde)`);
+    assert.ok(ca.t.ceintAr >= ca.t.ceintAv - 0.02, `${f.id} : ceinture arrière sous la ceinture avant (${ca.t.ceintAv.toFixed(2)} -> ${ca.t.ceintAr.toFixed(2)})`);
+    assert.ok(Math.max(ca.t.ceintAv, ca.t.ceintAr) <= f.visuel.hauteur - 0.15, `${f.id} : ceinture trop haute pour la hauteur (${Math.max(ca.t.ceintAv, ca.t.ceintAr).toFixed(2)} / ${f.visuel.hauteur})`);
+    if (!decouvert) {
+      assert.ok(vg.sideH >= 0.20, `${f.id} : vitre latérale trop basse (${(vg.sideH * 100).toFixed(1)} cm)`);
+      assert.ok(vg.sideArea >= 0.14, `${f.id} : vitre latérale trop petite (${vg.sideArea.toFixed(3)} m²)`);
+      assert.ok(vg.sideYMin >= Math.min(ca.t.ceintAv, ca.t.ceintAr) - 0.02, `${f.id} : vitre latérale sous la ceinture (${vg.sideYMin.toFixed(2)} < ${Math.min(ca.t.ceintAv, ca.t.ceintAr).toFixed(2)})`);
+      assert.ok(vg.sideYMin <= Math.max(ca.t.ceintAv, ca.t.ceintAr) + 0.05, `${f.id} : vitre latérale trop au-dessus de la ceinture (${vg.sideYMin.toFixed(2)} > ${(Math.max(ca.t.ceintAv, ca.t.ceintAr) + 0.05).toFixed(2)})`);
+      assert.ok(vg.sideYMax <= f.visuel.hauteur - 0.02, `${f.id} : vitre latérale au-dessus du toit (${vg.sideYMax.toFixed(2)} / ${f.visuel.hauteur})`);
     }
     // Compteurs visibles dans l'ouverture supérieure du volant (pas masqués par la jante ni le moyeu).
     const [ex, ey, ez] = hab.oeil, cad = hab.cadrans[0], vol = hab.posVolant;

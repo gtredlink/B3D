@@ -5,7 +5,7 @@ import { accessoires, faces } from "./autoDetails.ts";
 import { uPalette } from "./autoMatieres.ts";
 import { coter, planDe, tracer, type Cotes, type Mesures, type Trace } from "./autoStyles.ts";
 
-export const TEINTE_VITRE = 0x10181c, NOIR = 0x0b0c0e, BRUT = 0x1d1e21;
+export const TEINTE_VITRE = 0x5b727c, NOIR = 0x0b0c0e, BRUT = 0x1d1e21;
 
 export interface Caisse {
   so: Soupe; carene: Carene; t: Trace; c: Cotes; m: Mesures; couleur: number;
@@ -51,7 +51,8 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
 
   // Ouvrants : portes, capot, malle, boucliers. Les joints sont découpés dans la tôle.
   const zPorte = Math.max(c.zEssAv + c.arche + 0.07, c.zBaie - 0.14), finPortes = Math.min(c.zEssAr - c.arche + 0.14, t.corps === "pickup" ? c.zFin + 0.02 : 1e9);
-  const zMontant = t.portes === 4 ? zPorte + (finPortes - zPorte) * 0.53 : Math.min(finPortes - 0.12, zPorte + Math.min(1.22, m.emp * 0.47)), zPorteAr = t.portes === 4 ? finPortes : zMontant;
+  const s16 = m.signature === "s16" || m.id === "s16";
+  const zMontant = t.portes === 4 ? zPorte + (finPortes - zPorte) * 0.53 : Math.min(finPortes - 0.12, zPorte + Math.min(1.22, m.emp * 0.47) + (s16 ? 0.14 : 0)), zPorteAr = t.portes === 4 ? finPortes : zMontant;
   const pente = t.pb / Math.max(0.2, m.h - t.capot), JEU = 0.0045;
   const porte = (z0: number, z1: number, avant: boolean) => {
     so.ouvrant([(k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1, (k) => 0.05 - v()[k + 7]], flanc, JEU, (k) => { so.p[k] = P.PORTE; });
@@ -78,13 +79,37 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   const JONC = 0.011;
   so.ouvrant([(k) => c.zBaie + 0.035 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut - (decouvert ? 0.035 : 0.05)), (k) => 0.052 - v()[k + 8]], dessus, JONC, verre, NOIR, M.LAQUE);
   if (!decouvert) {
-    const finVitre = t.corps === "pickup" ? c.zFin - 0.1 : t.corps === "fourgon" ? zMontant - 0.06 : c.zFin + t.custode;
+    const fourgon = t.corps === "fourgon";
+    const finVitre = t.corps === "pickup" ? c.zFin - 0.1 : fourgon ? (t.troisGlaces ? c.zFin + t.custode : zMontant - 0.06) : c.zFin + t.custode;
     so.ouvrant([(k) => 0.022 - v()[k + 7], (k) => t.cadre - v()[k + 8], (k) => c.zBaie + 0.1 - v()[k + 6], (k) => v()[k + 6] + t.penteCustode * v()[k + 7] - finVitre], vitre, JONC, verre, NOIR, M.LAQUE);
     const sansMontantB = ["supercar", "gt3rs"].includes(m.carrosserie) || m.id === "stingray" || m.id === "berlinette";
     const demiMont = t.portes === 2 ? 0.022 : 0.045;
-    const montants = [...(sansMontantB ? [] : [zMontant]), ...(t.troisGlaces ? [zPorteAr + 0.05] : [])];
+    const montants = [
+      ...(sansMontantB ? [] : [fourgon && t.troisGlaces ? zMontant + 0.028 : zMontant]),
+      ...(t.troisGlaces ? [fourgon ? zMontant + 0.028 : zPorteAr + 0.05] : []),
+    ];
     for (const z of montants) so.inter([(k) => z - demiMont - v()[k + 6], (k) => v()[k + 6] - z - demiMont], (k) => vitre(k) && so.m[k] === M.VERRE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
-    if (c.zPied - c.zFin > 0.16) so.ouvrant([(k) => c.zFin + 0.07 - v()[k + 7], (k) => v()[k + 7] - (c.zPied - 0.05), (k) => 0.075 - v()[k + 8]], dessus, JONC, verre, NOIR, M.LAQUE);
+    const piedDroit = m.id === "fjord" || m.id === "tribu" || fourgon;
+    // Parois quasi verticales (hayon de break carré, monospace, fourgon) : la vitre se découpe en hauteur réelle,
+    // la tôle du bas de hayon reste peinte.
+    if (piedDroit) {
+      const yToit = m.h - t.chuteToit, zBas = c.zFin - 0.30;
+      if (m.id === "atelier") {
+        const y0 = t.pied + 0.30 * (yToit - t.pied), y1 = t.pied + 0.80 * (yToit - t.pied);
+        so.ouvrant([(k) => y0 - v()[k + 1], (k) => v()[k + 1] - y1, (k) => 0.085 - v()[k + 8], (k) => zBas - v()[k + 2]], dessus, JONC, verre, NOIR, M.LAQUE);
+        so.inter([(k) => 0.060 - v()[k], (k) => v()[k] - 0.060], (k) => dessus(k) && so.m[k] === M.VERRE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+        // Fente centrale des deux portes arrière, du vitrage au bas du hayon.
+        const yJt = t.garde + t.releveAr;
+        so.inter([(k) => yJt + 0.06 - v()[k + 1], (k) => v()[k + 1] - (yToit - 0.01), (k) => v()[k] - 0.009, (k) => (c.zFin - 0.01) - v()[k + 2]], (k) => dessus(k) && so.m[k] !== M.VIDE, 0, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x15161a; });
+      } else {
+        const fB = m.id === "fjord" ? 0.10 : m.id === "tribu" ? 0.08 : 0.09, fH = m.id === "fjord" ? 0.94 : 0.93;
+        const y0 = t.pied + fB * (yToit - t.pied), y1 = t.pied + fH * (yToit - t.pied);
+        so.ouvrant([(k) => y0 - v()[k + 1], (k) => v()[k + 1] - y1, (k) => (m.id === "fjord" ? 0.075 : 0.085) - v()[k + 8], (k) => zBas - v()[k + 2]], dessus, JONC, verre, NOIR, M.LAQUE);
+      }
+    } else if (c.zPied - c.zFin > 0.16) {
+      // 206 S16 : grande lunette galbée qui occupe presque tout le hayon.
+      so.ouvrant([(k) => c.zFin + (s16 ? 0.045 : 0.07) - v()[k + 7], (k) => v()[k + 7] - (c.zPied - (s16 ? 0.03 : 0.05)), (k) => (s16 ? 0.06 : 0.075) - v()[k + 8]], dessus, JONC, verre, NOIR, M.LAQUE);
+    }
     // Hayon droit : la lunette est taillée dans la face arrière, au-dessus de la ceinture.
     else if (t.corps === "break") so.ouvrant([(k) => 0.035 - v()[k + 7], (k) => 0.075 - v()[k + 8], (k) => c.zAr - t.aAr * 0.5 - v()[k + 6], (k) => v()[k] - m.l * 0.37], vitre, JONC, verre, NOIR, M.LAQUE);
     else if (t.corps === "pickup") so.ouvrant([(k) => 0.04 - v()[k + 7], (k) => 0.09 - v()[k + 8], (k) => c.zFin - 0.18 - v()[k + 6], (k) => v()[k] - m.l * 0.34], vitre, JONC, verre, NOIR, M.LAQUE);
@@ -108,21 +133,67 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
       addQuad([0, yBot, zB0], [xRid, yBot, zB0], [xRid, yTop, zB0], [0, yTop, zB0], 0, 0, 1);
       addQuad([0, yBot, zB1], [xRid, yBot, zB1], [xRid, yTop, zB1], [0, yTop, zB1], 0, 0, -1);
       addQuad([xRid, yBot, zB0], [xRid, yBot, zB1], [xRid, yTop, zB1], [xRid, yTop, zB0], -1, 0, 0);
+      // Habillage noir plastique des rives de benne.
+      so.inter([(k) => zB0 - 0.04 - v()[k + 2], (k) => v()[k + 2] - (c.zAr - 0.09), (k) => xRid - 0.02 - v()[k]], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; });
     }
   }
   // Montants de pare-brise noirs « toit flottant » (swift).
   if (t.montantNoir) so.inter([(k) => c.zBaie - 0.02 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut + 0.02), (k) => v()[k + 8] - 0.095], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+  // 206 S16 : baguette de protection latérale noire le long des portes et de l'aile arrière.
+  if (m.signature === "s16" || m.id === "s16") {
+    const yS = t.garde + 0.47, z0 = Math.max(zPorte - 0.06, c.zEssAv + c.arche + 0.045), z1 = c.zEssAr - c.arche - 0.035;
+    so.inter([(k) => yS - 0.017 - v()[k + 1], (k) => v()[k + 1] - (yS + 0.017), (k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+  }
+  // Fjord 240 : large baguette de protection noire sur le flanc.
+  if (m.id === "fjord") {
+    const yS = t.garde + 0.40, z0 = Math.max(zPorte - 0.05, c.zEssAv + c.arche + 0.03), z1 = c.zEssAr - c.arche - 0.03;
+    so.inter([(k) => yS - 0.024 - v()[k + 1], (k) => v()[k + 1] - (yS + 0.024), (k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+  }
+  // Fourgons : rail noir de porte coulissante sur le flanc arrière et fente de porte.
+  if (t.corps === "fourgon") {
+    const yR = t.ceintAr - 0.22, z0 = zMontant + 0.06, z1 = c.zFin - 0.14;
+    if (z1 - z0 > 0.2) so.inter([(k) => yR - 0.020 - v()[k + 1], (k) => v()[k + 1] - (yR + 0.020), (k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+    const zG = Math.max(zMontant + 0.10, c.zEssAr - c.arche - 0.14);
+    so.inter([(k) => zG - 0.006 - v()[k + 2], (k) => v()[k + 2] - (zG + 0.006), (k) => t.garde + 0.10 - v()[k + 1], (k) => v()[k + 1] - (t.ceintAr - 0.06)], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x15161a; });
+  }
   // Livrée bicolore « panda » (hachi) : bas de caisse/pare-chocs bas noir + fine baguette latérale sur la ligne de caractère.
   if (t.panda) {
     so.couper((k) => v()[k + 1] - (carene.p.bas(v()[k + 6]) + 0.24), (k) => flanc(k) && so.m[k] === M.PEINTURE, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x14161a; });
     so.inter([(k) => carene.p.caractere(v()[k + 6]) - 0.024 - v()[k + 1], (k) => v()[k + 1] - (carene.p.caractere(v()[k + 6]) + 0.024)], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x14161a; });
   }
+  // Groupe B : bande latérale rouge de livraison d'usine (filet sombre au-dessus), sans marque ni inscription.
+  if (m.id === "groupeb") {
+    const yBas = (z: number) => carene.p.bas(z), z0 = c.zEssAv - c.arche - 0.04, z1 = c.zAr - t.aAr * 0.72;
+    const peint = (t: number) => flanc(t) && so.m[t] === M.PEINTURE;
+    const zs = [(k: number) => z0 - v()[k + 6], (k: number) => v()[k + 6] - z1];
+    so.inter([(k) => yBas(v()[k + 6]) + 0.40 - v()[k + 1], (k) => v()[k + 1] - (yBas(v()[k + 6]) + 0.53), ...zs], peint, 0, (t) => { so.m[t] = M.LAQUE; so.c[t] = 0xc92a2a; });
+    so.inter([(k) => yBas(v()[k + 6]) + 0.555 - v()[k + 1], (k) => v()[k + 1] - (yBas(v()[k + 6]) + 0.585), ...zs], peint, 0, (t) => { so.m[t] = M.LAQUE; so.c[t] = 0x1b1d21; });
+    so.inter([(k) => yBas(v()[k + 6]) + 0.345 - v()[k + 1], (k) => v()[k + 1] - (yBas(v()[k + 6]) + 0.365), ...zs], peint, 0, (t) => { so.m[t] = M.LAQUE; so.c[t] = 0x2f6b3c; });
+  }
+  // Toit carbone noir brillant des coupés sportifs (M4).
+  if (m.id === "m4") so.inter([(k) => Math.abs(v()[k]) - m.l * 0.31, (k) => c.zHaut + 0.10 - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.06)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
   // Bandes de capot et de pavillon (ou toit contrasté complet pour Chamois), filet de taxi.
   if (o.bandes !== undefined) {
-    if (m.id === "chamois") so.inter([(k) => c.zHaut - 0.02 - v()[k + 7], (k) => v()[k + 7] - (c.zFin + 0.06)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.c[k] = o.bandes!; });
+    if (m.id === "chamois") {
+      so.inter([(k) => c.zHaut - 0.02 - v()[k + 7], (k) => v()[k + 7] - (c.zFin + 0.06)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.c[k] = o.bandes!; });
+      // Bandes blanches de capot, classiques sur les Mini Cooper.
+      so.inter([(k) => c.zAv + 0.10 - v()[k + 7], (k) => v()[k + 7] - (c.zBaie - 0.015), (k) => 0.10 - v()[k], (k) => v()[k] - 0.24], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.c[k] = o.bandes!; });
+    }
+    else if (m.id === "libellule") so.inter([(k) => c.zHaut - 0.03 - v()[k + 7], (k) => v()[k + 7] - (c.zFin + 0.04)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = o.bandes!; });
     else so.inter([(k) => 0.11 - v()[k], (k) => v()[k] - 0.27], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.c[k] = o.bandes!; });
   }
   if (o.taxi) so.inter([(k) => 0.13 - v()[k + 8], (k) => v()[k + 8] - 0.155], (k) => flanc(k) && so.m[k] === M.PEINTURE && so.p[k] === P.PORTE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0xf1c40f; });
+  // Supercars modernes : bas de caisse carbone entre les arches, et livrée deux tons de l'Absolue (arrière carbone nuit).
+  if (["supercar", "corsaire", "tempete", "absolue", "nevada", "endurance"].includes(m.id)) {
+    const ySill = t.garde + 0.085, zS0 = c.zEssAv + c.arche - 0.02, zS1 = c.zEssAr - c.arche + 0.02;
+    so.inter([(k) => v()[k + 1] - ySill, (k) => zS0 - v()[k + 2], (k) => v()[k + 2] - zS1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x13151a; });
+  }
+  if (m.id === "absolue") {
+    const zCoup = c.zFin + t.custode + 0.04;
+    for (let k = 0; k < so.nt; k++) {
+      if (so.m[k] === M.PEINTURE && ((so.v[k * 27 + 2] + so.v[k * 27 + 11] + so.v[k * 27 + 20]) / 3 > zCoup || so.n[k] === N.VITRE)) so.c[k] = 0x101827;
+    }
+  }
   const ca: Caisse = { so, carene, t, c, m, couleur, zPorte, zMontant, zPorteAr, o };
   faces(ca);
   so.miroir();
@@ -183,7 +254,7 @@ export function geometries(so: Soupe): Geometries {
       for (let s = 0; s < 3; s++) {
         const o = t * 27 + s * 9, d = (i * 3 + s) * 3;
         pos[d] = so.v[o]; pos[d + 1] = so.v[o + 1]; pos[d + 2] = so.v[o + 2]; nor[d] = so.v[o + 3]; nor[d + 1] = so.v[o + 4]; nor[d + 2] = so.v[o + 5];
-        if (genre === "verre") { const e = (i * 3 + s) * 4; col[e] = coul.r; col[e + 1] = coul.g; col[e + 2] = coul.b; col[e + 3] = clair ? 0.2 : 0.56; }
+        if (genre === "verre") { const e = (i * 3 + s) * 4; col[e] = coul.r; col[e + 1] = coul.g; col[e + 2] = coul.b; col[e + 3] = clair ? 0.16 : 0.30; }
         else { col[d] = coul.r; col[d + 1] = coul.g; col[d + 2] = coul.b; }
         if (uv) { uv[(i * 3 + s) * 2] = uPalette(so.m[t]); uv[(i * 3 + s) * 2 + 1] = 0.5; }
       }

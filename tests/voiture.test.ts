@@ -6,7 +6,7 @@ import { G } from "../src/physique/maths.ts";
 import { COMMANDES_NEUTRES, type Commandes } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { capPiste, lireSol, PISTE, projeter } from "../src/piste.ts";
-import { COUPE } from "../src/voitures.ts";
+import { COUPE, voitureParId } from "../src/voitures.ts";
 
 function rouler(o: { v?: number; duree: number; mu?: number; niveau?: string; aides?: Partial<Aides>; cmd: (t: number, c: Voiture) => Partial<Commandes>; suivi?: (t: number, c: Voiture) => boolean | void }) {
   const c = new Voiture(COUPE), sol = () => ({ hauteur: 0, mu: o.mu ?? 1, roulement: 0.015 }); c.placer(0, 0, 0, sol, o.v ?? 0); c.tempAv = c.tempAr = 70;
@@ -72,6 +72,45 @@ test("voiture : freiner jusqu'à l'arrêt ne part pas en marche arrière ; un se
 test("voiture : le point mort n'immobilise pas une boîte automatique", () => {
   const c = rouler({ duree: 3, niveau: "route", cmd: (t, c) => { if (t === 0) c.rapport = 0; return { gaz: 1 }; } });
   assert.ok(c.u > 5, `u ${c.u.toFixed(1)}`);
+});
+
+test("voiture : la s16 à l'arrêt, plein gaz et braquage plein, manoeuvre au lieu de caler", () => {
+  const fiche = voitureParId("s16"), c = new Voiture(fiche), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+  c.placer(0, 0, 0, sol, 0); c.tempAv = c.tempAr = 70;
+  Object.assign(c.aides, NIVEAUX.simulation.aides, { adherence: 1, rattrapage: 0 });
+  let mini = 0;
+  for (let i = 0; i < 3000; i++) {
+    c.pas({ ...COMMANDES_NEUTRES, gaz: 1, direction: 1 }, sol);
+    mini = Math.min(mini, c.u);
+  }
+  assert.ok(mini > -0.1, `recul ${mini.toFixed(2)} m/s`);
+  assert.ok(c.u > 3, `u ${c.u.toFixed(2)} m/s`);
+  assert.ok(c.cap > 1, `cap ${c.cap.toFixed(2)} rad`);
+  assert.ok(c.x > 1, `x ${c.x.toFixed(2)} m`);
+});
+
+test("voiture : braquage cohérent, la roue intérieure braque plus que l'extérieure", () => {
+  const f = voitureParId("s16"), c = new Voiture(f), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+  c.placer(0, 0, 0, sol, 0); c.tempAv = c.tempAr = 70;
+  Object.assign(c.aides, NIVEAUX.simulation.aides, { adherence: 1, rattrapage: 0 });
+  for (let i = 0; i < 1000; i++) c.pas({ ...COMMANDES_NEUTRES, gaz: 1, direction: 1 }, sol);
+  assert.ok(c.braquage > 0.1, `braquage ${c.braquage.toFixed(3)} rad`);
+  const angle = (l: number) => Math.atan(f.empattement / (f.empattement / Math.tan(c.braquage) - l));
+  const ext = angle(-f.voie / 2), int = angle(f.voie / 2);
+  assert.ok(int > ext && ext > 0, `int ${int.toFixed(3)} rad, ext ${ext.toFixed(3)} rad`);
+  assert.ok(c.lacet > 0 && c.cap > 0, `lacet ${c.lacet.toFixed(3)} rad/s, cap ${c.cap.toFixed(3)} rad`);
+
+  // Sens opposé : la trajectoire et le lacet changent de signe, les roues restent cohérentes.
+  const d = new Voiture(f), g = new Voiture(f);
+  d.placer(0, 0, 0, sol, 0); g.placer(0, 0, 0, sol, 0); d.tempAv = d.tempAr = g.tempAv = g.tempAr = 70;
+  Object.assign(d.aides, NIVEAUX.simulation.aides, { adherence: 1, rattrapage: 0 });
+  Object.assign(g.aides, NIVEAUX.simulation.aides, { adherence: 1, rattrapage: 0 });
+  for (let i = 0; i < 1000; i++) {
+    d.pas({ ...COMMANDES_NEUTRES, gaz: 1, direction: 1 }, sol);
+    g.pas({ ...COMMANDES_NEUTRES, gaz: 1, direction: -1 }, sol);
+  }
+  assert.ok(d.cap > 0.3 && g.cap < -0.3, `caps ${d.cap.toFixed(2)} / ${g.cap.toFixed(2)} rad`);
+  assert.ok(Math.abs(d.cap + g.cap) < 0.05, `asymétrie ${(d.cap + g.cap).toFixed(3)} rad`);
 });
 
 test("voiture : une roue avant arrachée allonge le freinage", () => {

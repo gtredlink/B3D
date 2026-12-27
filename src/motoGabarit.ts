@@ -61,22 +61,32 @@ export function gabarit(f: FicheMoto): Gabarit {
   else if (st === "v4") { if (cat.includes("gt")) { genre = "gt"; variante = "sport-gt"; } else genre = "sport"; }
   else if (st === "gt") { genre = "gt"; variante = arch === "flat6" ? "bagger" : nom.includes("xr") ? "crossover" : "gt"; }
   else if (st === "electrique") { if (f.masse > 240) { genre = "sport"; variante = "elec"; } else variante = f.masse < 160 ? "elec-petite" : "elec"; }
+  // Modèles à silhouette spécifique.
+  if (f.id === "gerfaut") { genre = "trail"; variante = "multi"; }
+  if (f.id === "mammouth") { genre = "custom"; variante = "muscle"; }
 
+  const id = f.id;
   const sport = genre === "sport", zAr = f.cgArriere, zAv = zAr - f.empattement, eps = f.angleColonne;
-  const hPiv = st === "supermotard" || st === "trail" ? 0.94 : st === "sportive" || st === "supersport" || st === "r1" || st === "v4" ? 0.83 : st === "custom" ? 0.84 : 0.88;
+  const hPiv = st === "supermotard" || st === "trail" ? 0.94 : st === "sportive" || st === "supersport" || st === "r1" || st === "v4" ? 0.83 : st === "custom" ? (f.id === "mammouth" ? 0.9 : 0.88) : 0.88;
   const zPiv = zAv + (hPiv - f.rayonAvant) * Math.tan(eps);
   const gros = borne((f.masse - 125) / 130, 0, 1.25);
   const petite = st === "125" || variante === "elec-petite";
 
-  const lAv = genre === "custom" ? (variante === "bobber" ? 0.14 : 0.13) : genre === "retro" ? 0.1 : genre === "trail" || genre === "scrambler" ? 0.105 : genre === "sm" ? (variante === "enduro" ? 0.09 : 0.115) : petite ? 0.105 : 0.12;
-  const lAr = genre === "custom" ? (variante === "tourer" ? 0.22 : variante === "bobber" ? 0.16 : 0.19) : genre === "retro" ? 0.13 : genre === "scrambler" ? 0.15 : genre === "trail" ? (variante === "gs" ? 0.17 : 0.15)
-    : genre === "sm" ? (variante === "enduro" ? 0.12 : variante === "hyper" ? 0.18 : 0.15) : petite ? 0.135 : sport ? (f.masse < 190 && cyl < 700 ? 0.18 : 0.195) : genre === "gt" ? 0.19 : 0.18;
+  const lAv = genre === "custom" ? (variante === "muscle" ? 0.115 : variante === "bobber" ? 0.115 : 0.125) : genre === "retro" ? 0.1 : genre === "trail" || genre === "scrambler" ? 0.105 : genre === "sm" ? (variante === "enduro" ? 0.09 : 0.115) : petite ? 0.105 : 0.12;
+  const lAr = genre === "custom" ? (variante === "tourer" ? 0.22 : variante === "muscle" ? 0.255 : variante === "bobber" ? 0.16 : 0.175) : genre === "retro" ? 0.13 : genre === "scrambler" ? 0.15 : genre === "trail" ? (variante === "gs" ? 0.17 : variante === "multi" ? 0.19 : 0.15)
+    : genre === "sm" ? (variante === "enduro" ? 0.12 : variante === "hyper" ? 0.18 : 0.15) : petite ? 0.135 : sport ? (f.id === "busard" ? 0.2 : f.id === "sportive" ? 0.2 : f.masse < 190 && cyl < 700 ? 0.18 : 0.195) : genre === "gt" ? (f.id === "cigogne" ? 0.22 : 0.19) : 0.18;
 
-  const hs = genre === "custom" ? 0.66 : genre === "sm" ? 0.9 : genre === "trail" ? 0.86 : sport ? 0.82 : genre === "retro" ? 0.785 : petite ? 0.78 : variante === "street" ? 0.835 : 0.805;
+  const hs = genre === "custom" ? (variante === "muscle" ? 0.66 : variante === "bobber" ? 0.70 : 0.72) : genre === "sm" ? (variante === "enduro" ? 0.94 : variante === "hyper" ? 0.89 : 0.90) : genre === "trail" ? (variante === "rallye" ? 0.90 : variante === "adv" ? 0.845 : f.id === "mouflon" ? 0.87 : f.id === "gerfaut" ? 0.85 : 0.86)
+    : genre === "retro" ? (id === "hirondelle" ? 0.805 : 0.785) : sport ? (variante === "petite" ? 0.79 : f.id === "libellule_400" ? 0.80 : f.id === "busard" ? 0.80 : f.id === "panigale_v4" ? 0.83 : f.id === "r1_cp4" ? 0.835 : f.id === "daytona" ? 0.83 : 0.82)
+    : genre === "naked" ? (id === "etincelle" ? 0.77 : id === "electrique" ? 0.79 : id === "grue" ? 0.84 : st === "125" ? 0.8 : variante === "street" ? 0.835 : variante === "italien" ? 0.82 : st === "triple" ? (id === "triple" ? 0.82 : 0.83) : 0.805)
+    : id === "cigogne" ? 0.75 : 0.805;
   const inv = !(genre === "retro" || genre === "custom" || genre === "scrambler" || st === "mt" || (st === "125" && genre === "naked") || variante === "bagger" || variante === "elec-petite");
-  const rayons = genre === "retro" || genre === "scrambler" || genre === "sm" || (genre === "trail") || (genre === "custom" && variante !== "tourer");
-  const pot: Pot = elec ? "aucun" : genre === "custom" ? "custom" : genre === "retro" ? "megaphone" : genre === "scrambler" || genre === "trail" ? "haut" : genre === "sm" ? (variante === "hyper" ? "selle" : "haut")
-    : genre === "gt" ? "double" : st === "mt" || st === "v4" || variante === "petite" ? "ventre" : variante === "trois" ? "selle" : variante === "hyper" ? "double" : st === "roadster" || st === "sportive" || st === "125" ? "long" : "court";
+  const rayons = (genre === "retro" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || (genre === "trail" && variante !== "adv") || (genre === "custom" && variante !== "tourer")) && f.id !== "gerfaut";
+  let pot: Pot = elec ? "aucun" : genre === "custom" ? "custom" : genre === "retro" ? "megaphone" : genre === "scrambler" || genre === "trail" ? "haut" : genre === "sm" ? (variante === "hyper" ? "selle" : "haut")
+    : genre === "gt" ? "double" : st === "mt" || st === "v4" ? "ventre" : variante === "petite" ? "court" : variante === "trois" ? "selle" : variante === "hyper" ? "double" : st === "roadster" || st === "sportive" ? "long" : "court";
+  if (f.id === "sportive") pot = "court";
+  if (f.id === "daytona") pot = "ventre";
+  if (f.id === "grue") pot = "long";
   const cadre: Gabarit["cadre"] = genre === "retro" || genre === "custom" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || (st === "125" && genre === "naked") ? "berceau"
     : sport || genre === "gt" || st === "triple" || (genre === "trail" && variante !== "gs") ? "perimetrique" : "treillis";
 
@@ -95,30 +105,45 @@ export function gabarit(f: FicheMoto): Gabarit {
   const e = ergo[genre];
   if (variante === "tourer" || variante === "bagger") e.p = [0.4, 0.2, 0.3];
   if (variante === "cafe") { e.p = [0.27, 0.02, 0.1]; e.pied = [0.2, 0.46, 0.33]; e.reach = 0.535; }
-  if (variante === "bagger") { e.b = [0.8, 0.36]; e.pied = [0.25, 0.3, zC - 0.06]; }
+  if (variante === "bagger") { e.b = [hs + 0.105, 0.36]; e.pied = [0.25, 0.3, zC - 0.06]; }
+  if (f.id === "coyote") { e.p = [0.35, 0.13, 0.19]; e.pied = [0.21, 0.33, 0.04]; }
+  if (f.id === "mammouth") { e.p = [0.37, 0.12, 0.22]; e.pied = [0.25, 0.32, zC - 0.24]; }
+  if (f.id === "custom") { e.pied = [0.24, 0.34, zC - 0.2]; }
+  if (f.id === "grue" || f.id === "gerfaut") { e.p = [0.35, 0.22, 0.13]; }
   if (variante === "hyper" && sport || variante === "sport-gt") e.p = [0.29, 0.08, 0.12];
+  if (id === "hirondelle") { e.p = [0.35, 0.19, 0.13]; e.reach = 0.555; }
+  else if (id === "mono500") e.p = [0.335, 0.105, 0.115];
+  else if (id === "bonneville") e.p = [0.35, 0.145, 0.12];
+  else if (id === "autour") e.p = [0.34, 0.13, 0.105];
+  else if (id === "triple") e.p = [0.35, 0.14, 0.105];
+  else if (id === "guepard") e.p = [0.335, 0.115, 0.1];
+  else if (id === "bourdon") e.p = [0.35, 0.13, 0.105];
+  else if (id === "bouquetin") e.p = [0.39, 0.175, 0.085];
 
   const corps = peinture(v.couleur), accent = peinture(v.accent);
   const cadreCoul = variante === "street" ? ALU : st === "mt" || variante === "cafe" ? NOIRMAT : st === "roadster" ? peinture(arch === "ltwin" ? 0xb8141c : 0xc23a2c) : variante === "compresseur" ? peinture(v.accent) : variante === "hyper" && genre === "sm" ? peinture(sombre(v.couleur) ? v.accent : v.couleur)
     : cadre === "perimetrique" ? (st === "r1" || st === "supersport" || variante === "gt" ? ALU : NOIRMAT) : variante === "elec" && genre === "naked" ? peinture(v.accent) : NOIRMAT;
   const chromes = genre === "retro" || genre === "custom" || genre === "scrambler";
   return {
-    f, genre, variante, arch, air: genre === "retro" || genre === "custom" || genre === "scrambler" || (st === "125" && arch === "mono" && cyl < 200) || arch === "boxer", cyl, gros,
+    f, genre, variante, arch, air: genre === "retro" || genre === "custom" || genre === "scrambler" || arch === "boxer", cyl, gros,
     zAv, zAr, rAv: f.rayonAvant, rAr: f.rayonArriere, eps, hPiv, zPiv, L: (hPiv - f.rayonAvant) / Math.cos(eps), xT: lAv / 2 + (genre === "custom" ? 0.06 : 0.05), lAv, lAr,
-    hs, zT: zPiv + 0.07, zS: genre === "sm" ? 0.0 : 0.1, zQ: zAr + (sport ? 0.2 : genre === "retro" || genre === "custom" ? 0.24 : st === "mt" ? 0.12 : st === "triple" ? 0.14 : 0.17), hQ: hs + (sport ? 0.2 : genre === "naked" ? 0.17 : genre === "sm" ? 0.1 : 0.05),
+    hs, zT: zPiv + 0.07, zS: genre === "sm" ? 0.0 : 0.1,
+    zQ: zAr + (sport ? (variante === "petite" ? 0.17 : 0.2) : genre === "retro" || genre === "custom" ? 0.24 : st === "mt" ? 0.12 : st === "triple" ? (id === "triple" ? 0.11 : 0.14) : genre === "sm" ? (variante === "hyper" ? 0.13 : 0.1) : variante === "italien" ? 0.15 : st === "125" ? 0.13 : 0.17),
+    hQ: hs + (sport ? (variante === "petite" ? 0.16 : 0.2) : genre === "naked" ? (variante === "italien" ? 0.15 : st === "125" ? 0.15 : st === "triple" && id === "triple" ? 0.14 : 0.17) : genre === "sm" ? (variante === "enduro" ? 0.13 : variante === "hyper" ? 0.14 : 0.08) : 0.05),
     yC: 0.36, zC,
-    inv, rayons, branches: st === "mt" || st === "triple" || st === "r1" ? 5 : sport ? (variante === "supersport" ? 6 : 5) : genre === "gt" ? 7 : 6, paires: st === "mt" || st === "triple" || st === "r1" || st === "v4" || variante === "italien", crampons: variante === "enduro" || variante === "rallye",
-    disques: genre === "retro" && variante !== "cafe" || genre === "custom" && variante !== "tourer" || genre === "scrambler" || genre === "sm" || petite ? 1 : 2, rDisque: genre === "sm" || sport ? 0.16 : petite || genre === "retro" ? 0.145 : 0.152,
+    inv, rayons, branches: f.id === "coyote" ? 9 : f.id === "custom" || f.id === "mammouth" ? 5 : st === "mt" || st === "triple" || st === "r1" || variante === "italien" ? 5 : sport ? (variante === "supersport" ? 6 : 5) : genre === "gt" ? 7 : 6, paires: st === "mt" || st === "triple" || st === "r1" || st === "v4" || variante === "italien", crampons: variante === "enduro" || variante === "rallye",
+    disques: genre === "retro" && variante !== "cafe" || genre === "custom" && variante !== "tourer" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || petite ? 1 : 2, rDisque: genre === "sm" || sport ? 0.16 : petite || genre === "retro" ? 0.145 : 0.152,
     cadre: variante === "cafe" ? "treillis" : cadre, pot, bagages: /bagage|valise/i.test(f.description),
-    transmission: arch === "boxer" || arch === "flat6" || variante === "gt" || variante === "sport-gt" ? "cardan" : genre === "custom" ? "courroie" : "chaine",
+    transmission: f.id === "electrique" || f.id === "etincelle" ? "courroie" : arch === "boxer" || arch === "flat6" || variante === "gt" || variante === "sport-gt" ? "cardan" : genre === "custom" ? "courroie" : "chaine",
     amortisseurs: genre === "retro" || genre === "custom" || genre === "scrambler" || variante === "bagger" ? 2 : 1,
     bassin: e.b, poignee: e.p, pied: e.pied, reach: e.reach, couche: e.couche,
     C: {
       corps, accent, jante: variante === "cafe" ? OR : rayons ? (chromes ? CHROME : matiere(v.jantes, 0.35, 0.8)) : matiere(v.jantes, 0.42, 0.55, 0.6), cadre: cadreCoul,
-      moteur: chromes ? (variante === "bobber" ? NOIRMAT : ALU) : st === "125" || arch === "boxer" ? ALU : matiere(0x26282d, 0.5, 0.55), carter: chromes ? (variante === "bobber" ? matiere(0x26272c, 0.4, 0.6) : CHROME) : st === "mt" ? matiere(0x5b5f68, 0.36, 0.8) : matiere(0x6a6f78, 0.38, 0.8),
-      fourche: !inv ? CHROME : st === "v4" || st === "sportive" || st === "roadster" || st === "triple" || variante === "hyper" || variante === "trois" ? OR : st === "r1" || variante === "elec" ? anodise(0x2a2c31) : genre === "sm" || genre === "trail" ? anodise(0x9aa1ab) : anodise(0x3a3d44),
-      selle: genre === "retro" ? matiere(0x4a2e1c, 0.62) : genre === "scrambler" ? matiere(0x5a3a22, 0.62) : mat(0x18181c),
-      pot: chromes ? CHROME : st === "mt" || genre === "sm" && variante !== "hyper" ? NOIRMAT : matiere(0x8f949c, 0.3, 0.9), collecteur: chromes ? CHROME : matiere(0xa89f92, 0.3, 0.95),
+      moteur: chromes ? (variante === "bobber" ? NOIRMAT : ALU) : st === "125" ? matiere(0x2a2c31, 0.5, 0.55) : arch === "boxer" ? ALU : matiere(0x26282d, 0.5, 0.55),
+      carter: chromes ? (variante === "bobber" ? matiere(0x26272c, 0.4, 0.6) : CHROME) : st === "mt" ? matiere(0x5b5f68, 0.36, 0.8) : st === "125" ? (id === "grillon" ? matiere(0x8a6f45, 0.36, 0.75) : matiere(0x555962, 0.36, 0.8)) : matiere(0x6a6f78, 0.38, 0.8),
+      fourche: id === "ouragan" ? anodise(0x1c1d22) : !inv ? CHROME : id === "mono125" ? OR : id === "grillon" ? anodise(0x7a5f3a) : st === "v4" || st === "sportive" || st === "roadster" || st === "triple" || variante === "hyper" || variante === "trois" || f.id === "daytona" ? OR : st === "r1" || variante === "elec" ? anodise(0x2a2c31) : genre === "sm" || genre === "trail" ? anodise(0x9aa1ab) : anodise(0x3a3d44),
+      selle: genre === "retro" ? (id === "hirondelle" ? matiere(0x4a2e1c, 0.62) : mat(0x18181c)) : genre === "scrambler" ? matiere(0x5a3a22, 0.62) : mat(0x18181c),
+      pot: chromes ? CHROME : st === "mt" || st === "125" || (genre === "sm" && variante !== "hyper") ? NOIRMAT : genre === "sm" && variante === "hyper" ? matiere(0x3a3c42, 0.32, 0.88) : st === "triple" && (id === "bourdon" || id === "triple") ? matiere(0x2c2e34, 0.36, 0.75) : matiere(0x8f949c, 0.3, 0.9), collecteur: chromes ? CHROME : matiere(0xa89f92, 0.3, 0.95),
       ressort: st === "mt" ? matiere(0xd8d8d2, 0.4, 0.3) : genre === "sm" || genre === "trail" ? matiere(0xe8e8e4, 0.4, 0.3) : chromes ? CHROME : peinture(0xe2b21c),
     },
   };

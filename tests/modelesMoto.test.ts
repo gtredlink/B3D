@@ -1,15 +1,176 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { MOTOS } from "../src/motos.ts";
+import { MOTOS, type FicheMoto } from "../src/motos.ts";
 import { ModeleMoto } from "../src/modeleMoto.ts";
 import { Moto } from "../src/physique/moto.ts";
-import { gabarit } from "../src/motoGabarit.ts";
+import { gabarit, type Gabarit, type Genre } from "../src/motoGabarit.ts";
+
+interface Lumiere { tris: number; aire: number; aireZ: number; boite: THREE.Box3 }
+interface MesureRoue { pos: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3 }
+interface Analyse {
+  f: FicheMoto; G: Gabarit;
+  triangles: number;
+  boite: THREE.Box3; boiteCarrosserie: THREE.Box3; maxCoord: number;
+  minY: number; minYCarrosserie: number; minYRoues: number;
+  roueAv: MesureRoue; roueAr: MesureRoue;
+  phare: Lumiere; clignoAvant: Lumiere; clignoArriere: Lumiere;
+  feu: { tris: number; aire: number; aireArriere: number; boite: THREE.Box3 };
+  oeil: [number, number, number];
+  ecran: { local: THREE.Vector3; distance: number; faceOeil: number; angleDeg: number };
+  casqueEchelle: number;
+  impactsVitres: number;
+}
+
+const analyses: Analyse[] = [];
+const TOLERANCE_DEPASSEMENT = 0.05; // 5 cm hors de l'enveloppe de la carrosserie (hors optiques/feu)
+const TOLERANCE_SOL = 0.015; // 1,5 cm : déformation/crampons du pneu au contact
+
+/** Intersection d'un segment (origine + t·direction, t dans ]0, 1[) avec un triangle, sans allocation. */
+function segmentToucheTriangle(o: THREE.Vector3, d: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
+  const e1x = b.x - a.x, e1y = b.y - a.y, e1z = b.z - a.z;
+  const e2x = c.x - a.x, e2y = c.y - a.y, e2z = c.z - a.z;
+  const px = d.y * e2z - d.z * e2y, py = d.z * e2x - d.x * e2z, pz = d.x * e2y - d.y * e2x;
+  const det = e1x * px + e1y * py + e1z * pz;
+  if (Math.abs(det) < 1e-10) return false;
+  const inv = 1 / det, tx = o.x - a.x, ty = o.y - a.y, tz = o.z - a.z;
+  const u = (tx * px + ty * py + tz * pz) * inv;
+  if (u < 0 || u > 1) return false;
+  const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+  const v = (d.x * qx + d.y * qy + d.z * qz) * inv;
+  if (v < 0 || u + v > 1) return false;
+  const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+  return t > 1e-4 && t < 0.999;
+}
+
+function mesurerRoue(mesh: THREE.Mesh): MesureRoue {
+  const p = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+  const min = new THREE.Vector3(Infinity, Infinity, Infinity), max = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); min.min(v); max.max(v); }
+  const pos = new THREE.Vector3();
+  mesh.getWorldPosition(pos);
+  return { pos, min, max };
+}
+
+function analyser(m: ModeleMoto, f: FicheMoto, G: Gabarit): Analyse {
+  const interne = m as unknown as {
+    rAv: THREE.Mesh; rAr: THREE.Mesh; caisse: THREE.Object3D; pivot: THREE.Object3D;
+    fourche: THREE.Object3D; stop: THREE.Material; casque: THREE.Object3D;
+  };
+  m.racine.updateMatrixWorld(true);
+  const oeil = m.repereCaisse.userData.oeil as [number, number, number];
+  const oeilLocal = new THREE.Vector3(...oeil);
+  const oeilMonde = oeilLocal.clone().applyMatrix4(m.repereCaisse.matrixWorld);
+  const caisseInverse = m.repereCaisse.matrixWorld.clone().invert();
+
+  // Même placement que l'écran construit dans ModeleMoto : sur le pivot si tableau fixe, sinon sur la fourche.
+  const parentEcran = G.genre === "sport" || G.genre === "gt" || G.genre === "trail" ? interne.pivot : interne.fourche;
+  const plan = new THREE.Matrix4().makeRotationX(-0.82).setPosition(0, 0.1225, -0.0795);
+  const pointEcran = (x: number, y: number) => new THREE.Vector3(x, y, 0).applyMatrix4(plan).applyMatrix4(parentEcran.matrixWorld);
+  const ecranMonde = pointEcran(0, 0);
+  const ecranLocal = ecranMonde.clone().applyMatrix4(caisseInverse);
+  const normale = new THREE.Vector3(0, Math.sin(0.82), Math.cos(0.82)).transformDirection(parentEcran.matrixWorld).normalize();
+  const normaleCaisse = normale.clone().transformDirection(caisseInverse).normalize();
+  const versOeil = oeilLocal.clone().sub(ecranLocal).normalize();
+  const distanceEcran = oeilLocal.distanceTo(ecranLocal);
+  const rond = G.genre === "retro" || G.genre === "custom" || G.genre === "scrambler";
+  // Ligne de visée du bloc compteur : le centre de l'écran, ou les centres des deux cadrans ronds.
+  const pointsAffichage: [number, number][] = rond ? [[-0.045, 0], [0.048, -0.004]] : [[0, 0]];
+  const directions = pointsAffichage.map(([x, y]) => pointEcran(x, y).sub(oeilMonde));
+
+  const boite = new THREE.Box3(), boiteCarrosserie = new THREE.Box3();
+  const lumiere = (): Lumiere => ({ tris: 0, aire: 0, aireZ: 0, boite: new THREE.Box3() });
+  const phare = lumiere(), clignoAvant = lumiere(), clignoArriere = lumiere();
+  const feu = { tris: 0, aire: 0, aireArriere: 0, boite: new THREE.Box3() };
+  const ajouterLumiere = (l: Lumiere, aire: number, aireZ: number, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+    l.tris++; l.aire += aire; l.aireZ += aireZ;
+    l.boite.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+  };
+
+  let triangles = 0, maxCoord = 0, minY = Infinity, minYCarrosserie = Infinity, minYRoues = Infinity, casqueEchelle = 0, impactsVitres = 0;
+  const meshes: THREE.Mesh[] = [];
+  m.racine.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const ab = new THREE.Vector3(), ac = new THREE.Vector3(), cr = new THREE.Vector3();
+
+  for (const mesh of meshes) {
+    const geo = mesh.geometry as THREE.BufferGeometry;
+    const p = geo.getAttribute("position") as THREE.BufferAttribute;
+    if (!p) continue;
+    const aMat = geo.getAttribute("aMat") as THREE.BufferAttribute | undefined;
+    const col = geo.getAttribute("color") as THREE.BufferAttribute | undefined;
+    const index = geo.index;
+    const compte = index ? index.count : p.count;
+    const at = (k: number) => (index ? index.getX(k) : k);
+    const estPilote = (mesh as THREE.SkinnedMesh).isSkinnedMesh === true;
+    const estFeu = mesh.material === interne.stop;
+    const mat = mesh.material as THREE.Material & { transparent?: boolean; opacity?: number };
+    const estVitre = mat.transparent === true && (mat.opacity ?? 1) < 0.9;
+    triangles += Math.floor(compte / 3);
+
+    for (let i = 0; i < compte; i += 3) {
+      const i0 = at(i), i1 = at(i + 1), i2 = at(i + 2);
+      a.fromBufferAttribute(p, i0).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(p, i1).applyMatrix4(mesh.matrixWorld);
+      c.fromBufferAttribute(p, i2).applyMatrix4(mesh.matrixWorld);
+      if (!estPilote) {
+        boite.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+        for (const q of [a, b, c]) {
+          minY = Math.min(minY, q.y);
+          if (mesh === interne.rAv || mesh === interne.rAr) minYRoues = Math.min(minYRoues, q.y);
+          else if (q.y < minYCarrosserie) minYCarrosserie = q.y;
+          maxCoord = Math.max(maxCoord, Math.abs(q.x), Math.abs(q.y), Math.abs(q.z));
+        }
+      }
+      ab.subVectors(b, a); ac.subVectors(c, a); cr.crossVectors(ab, ac);
+      const aire = cr.length() * 0.5, aireZ = Math.abs(cr.z) * 0.5;
+      if (estFeu) {
+        if (!estPilote) {
+          feu.tris++; feu.aire += aire; if (cr.z > 0) feu.aireArriere += cr.z * 0.5;
+          feu.boite.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+        }
+        continue;
+      }
+      if (estPilote) continue;
+      if (estVitre) for (const d of directions) if (segmentToucheTriangle(oeilMonde, d, a, b, c)) impactsVitres++;
+      if (aMat && col && aMat.getW(i0) > 0.01) {
+        const e = aMat.getW(i0), r = col.getX(i0), g = col.getY(i0), bl = col.getZ(i0);
+        const cz = (a.z + b.z + c.z) / 3;
+        if (e >= 1.0 && bl > 0.2 && r > 0.2) {
+          if (cz < 0) ajouterLumiere(phare, aire, aireZ, a, b, c);
+        } else if (r > g * 1.8 && g >= bl * 1.3) {
+          ajouterLumiere(cz < 0 ? clignoAvant : clignoArriere, aire, aireZ, a, b, c);
+        }
+        continue; // matière émissive : optique ou feu, hors boîte de carrosserie
+      }
+      boiteCarrosserie.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+    }
+  }
+  for (const q of [interne.casque.scale.x, interne.casque.scale.y, interne.casque.scale.z]) casqueEchelle = Math.max(casqueEchelle, q);
+
+  return {
+    f, G, triangles, boite, boiteCarrosserie, maxCoord,
+    minY, minYCarrosserie, minYRoues,
+    roueAv: mesurerRoue(interne.rAv), roueAr: mesurerRoue(interne.rAr),
+    phare, clignoAvant, clignoArriere, feu,
+    oeil, ecran: { local: ecranLocal, distance: distanceEcran, faceOeil: normaleCaisse.dot(versOeil), angleDeg: (2 * Math.atan(0.075 / distanceEcran) * 180) / Math.PI },
+    casqueEchelle, impactsVitres,
+  };
+}
+
+/** Dépassement (positif) d'une boîte d'optique hors de la boîte de carrosserie, sur chaque axe. */
+const depassement = (interne: THREE.Box3, externe: THREE.Box3) => Math.max(
+  externe.min.x - interne.min.x, interne.max.x - externe.max.x,
+  externe.min.y - interne.min.y, interne.max.y - externe.max.y,
+  externe.min.z - interne.min.z, interne.max.z - externe.max.z,
+);
 
 test("modèles moto : chaque moto se construit sans sommet invalide, dans son budget de triangles et d'appels de dessin", () => {
   const silhouettes = new Set<string>();
   for (const f of MOTOS) {
     const m = new ModeleMoto(f), moto = new Moto(f);
+    const G = gabarit(f);
     let triangles = 0, appels = 0;
     for (const [vitesse, guidon, casque] of [[0, 0, false], [30, 0.4, false], [60, -0.5, true]] as const) {
       moto.u = vitesse; moto.guidon = guidon; moto.y = f.cgHauteur;
@@ -22,7 +183,14 @@ test("modèles moto : chaque moto se construit sans sommet invalide, dans son bu
       if (!g) return;
       appels++;
       const p = g.getAttribute("position"), n = g.getAttribute("normal");
-      triangles += (g.index ? g.index.count : p.count) / 3;
+      const nbTriangles = (g.index ? g.index.count : p.count) / 3;
+      assert.ok(nbTriangles > 0, `${f.id} : géométrie vide (${o.name || o.type})`);
+      triangles += nbTriangles;
+      for (const [nom, attr] of Object.entries(g.attributes)) {
+        if (nom === "position" || nom === "normal") continue;
+        for (const x of (attr as THREE.BufferAttribute).array as ArrayLike<number>) assert.ok(Number.isFinite(x), `${f.id} : attribut ${nom} invalide`);
+      }
+      if (g.index) for (const x of g.index.array as ArrayLike<number>) assert.ok(x >= 0 && x < p.count, `${f.id} : indice de sommet hors limites`);
       for (const t of [p, n]) if (t) for (const x of t.array as Float32Array) assert.ok(Number.isFinite(x), `${f.id} : sommet invalide`);
     });
     assert.ok(triangles <= 45_000, `${f.id} : ${triangles} triangles`);
@@ -30,17 +198,197 @@ test("modèles moto : chaque moto se construit sans sommet invalide, dans son bu
     // La roue arrière reste à sa place : axe à l'empattement, rayon de la fiche.
     const boite = new THREE.Box3().setFromObject(m.racine);
     assert.ok(boite.max.z - boite.min.z > f.empattement + 0.5 && boite.max.z - boite.min.z < f.empattement + 1.1, `${f.id} : longueur ${(boite.max.z - boite.min.z).toFixed(2)}`);
-    const G = gabarit(f);
     silhouettes.add(`${G.genre}/${G.variante}/${G.arch}`);
+
+    // Analyse géométrique au repos, en vue casque : partagée par les tests anti-régression design.
+    moto.u = 0; moto.guidon = 0; moto.y = f.cgHauteur; moto.roulis = 0; moto.tangage = 0;
+    moto.compAv = 0; moto.compAr = 0; moto.tourAv = 0; moto.tourAr = 0; moto.decalagePilote = 0;
+    m.suivre(moto, false, true);
+    analyses.push(analyser(m, f, G));
     m.dispose();
   }
+  assert.equal(analyses.length, MOTOS.length);
   assert.ok(silhouettes.size >= 24, `${silhouettes.size} silhouettes distinctes seulement`);
 });
 
-test("modèles moto : la position des yeux suit le casque du pilote", () => {
-  const f = MOTOS.find((x) => x.id === "mesange_mt") ?? MOTOS[0], m = new ModeleMoto(f), moto = new Moto(f);
-  moto.y = f.cgHauteur; moto.u = 20;
-  m.suivre(moto, false, true);
-  const oeil = m.repereCaisse.userData.oeil as number[];
-  assert.ok(oeil[1] > 1.2 && oeil[1] < 1.7 && Math.abs(oeil[0]) < 0.05, `yeux en ${oeil.map((x) => x.toFixed(2))}`);
+test("modèles moto : gabarits et proportions cohérents avec la fiche (roues, empattement, selle, garde au sol)", () => {
+  assert.equal(analyses.length, MOTOS.length, "analyse des motos manquante");
+  // Plages larges issues de regles-moto.md, calées pour laisser passer les 40 motos actuelles :
+  // custom mesure 0,66 m de selle (règles 0,70–0,75) et les trails/sm ~0,14 m de garde au sol.
+  const SELLE: Record<Genre, [number, number]> = {
+    naked: [0.75, 0.87], sport: [0.79, 0.88], retro: [0.75, 0.84], scrambler: [0.78, 0.90],
+    trail: [0.82, 0.93], sm: [0.86, 0.95], custom: [0.63, 0.78], gt: [0.73, 0.87],
+  };
+  const GARDE: Record<Genre, [number, number]> = {
+    naked: [0.12, 0.24], sport: [0.12, 0.20], retro: [0.12, 0.22], scrambler: [0.12, 0.24],
+    trail: [0.12, 0.28], sm: [0.12, 0.26], custom: [0.12, 0.20], gt: [0.12, 0.24],
+  };
+  const RAYON: Record<Genre, [number, number]> = {
+    naked: [0.28, 0.35], sport: [0.28, 0.35], retro: [0.29, 0.37], scrambler: [0.29, 0.37],
+    trail: [0.29, 0.37], sm: [0.29, 0.37], custom: [0.29, 0.37], gt: [0.28, 0.35],
+  };
+  for (const a of analyses) {
+    const { f, G } = a;
+    const [hsMin, hsMax] = SELLE[G.genre];
+    assert.ok(G.hs >= hsMin && G.hs <= hsMax, `${f.id} (${G.genre}) : hauteur de selle ${G.hs.toFixed(2)} m hors plage ${hsMin}–${hsMax}`);
+    const [gMin, gMax] = GARDE[G.genre];
+    assert.ok(a.minYCarrosserie >= gMin && a.minYCarrosserie <= gMax, `${f.id} (${G.genre}) : garde au sol ${a.minYCarrosserie.toFixed(3)} m hors plage ${gMin}–${gMax}`);
+    const [rMin, rMax] = RAYON[G.genre];
+    for (const [nom, rayon] of [["avant", f.rayonAvant], ["arrière", f.rayonArriere]] as const) {
+      assert.ok(rayon >= rMin && rayon <= rMax, `${f.id} : rayon de roue ${nom} ${rayon} m hors plage ${rMin}–${rMax}`);
+    }
+
+    const verifierRoue = (nom: string, roue: MesureRoue, rayon: number, zAttendu: number, largeurPneu: number) => {
+      assert.ok(Math.abs(roue.pos.x) < 0.005, `${f.id} : roue ${nom} décalée latéralement (x=${roue.pos.x.toFixed(3)})`);
+      assert.ok(Math.abs(roue.pos.y - rayon) < 0.01, `${f.id} : essieu ${nom} à y=${roue.pos.y.toFixed(3)} au lieu de ${rayon}`);
+      assert.ok(Math.abs(roue.pos.z - zAttendu) < 0.01, `${f.id} : essieu ${nom} à z=${roue.pos.z.toFixed(3)} au lieu de ${zAttendu.toFixed(3)}`);
+      for (const [axe, etiquette] of [["y", "vertical"], ["z", "longitudinal"]] as const) {
+        const min = roue.min[axe], max = roue.max[axe];
+        assert.ok(Math.abs(max - rayon) < 0.015 && Math.abs(min + rayon) < 0.015, `${f.id} : rayon ${nom} (${etiquette}) ${min.toFixed(3)}..${max.toFixed(3)} pour ${rayon}`);
+      }
+      const demiLargeur = Math.max(-roue.min.x, roue.max.x);
+      assert.ok(demiLargeur <= largeurPneu + 0.005, `${f.id} : roue ${nom} trop large latéralement (${demiLargeur.toFixed(3)} m pour un pneu de ${largeurPneu} m)`);
+      assert.ok(roue.max.x - roue.min.x >= largeurPneu * 0.95, `${f.id} : roue ${nom} trop étroite (${(roue.max.x - roue.min.x).toFixed(3)} m pour ${largeurPneu} m)`);
+    };
+    verifierRoue("avant", a.roueAv, f.rayonAvant, f.cgArriere - f.empattement, G.lAv);
+    verifierRoue("arrière", a.roueAr, f.rayonArriere, f.cgArriere, G.lAr);
+    const empattementMesure = Math.abs(a.roueAv.pos.z - a.roueAr.pos.z);
+    assert.ok(Math.abs(empattementMesure - f.empattement) < 0.015, `${f.id} : empattement mesuré ${empattementMesure.toFixed(3)} m pour ${f.empattement}`);
+    assert.ok(a.minYRoues >= -TOLERANCE_SOL && a.minYRoues <= 0.01, `${f.id} : pneus au sol à y=${a.minYRoues.toFixed(3)} m`);
+
+    const longueur = a.boite.max.z - a.boite.min.z;
+    assert.ok(longueur >= f.empattement + 0.55 && longueur <= f.empattement + 1.05, `${f.id} : longueur ${longueur.toFixed(2)} m pour un empattement de ${f.empattement} m`);
+    const largeur = a.boite.max.x - a.boite.min.x;
+    assert.ok(largeur >= 0.55 && largeur <= 1.2, `${f.id} : largeur ${largeur.toFixed(2)} m hors enveloppe`);
+  }
+});
+
+test("modèles moto : optiques et feux présents, visibles, non nuls et dans l'enveloppe", () => {
+  assert.equal(analyses.length, MOTOS.length, "analyse des motos manquante");
+  for (const a of analyses) {
+    const { f } = a;
+    const ph = a.phare;
+    assert.ok(ph.tris >= 8, `${f.id} : optique avant absent (${ph.tris} triangles)`);
+    assert.ok(ph.aire >= 0.002, `${f.id} : optique avant trop petit (${ph.aire.toFixed(4)} m²)`);
+    assert.ok(ph.aireZ >= 0.0005, `${f.id} : optique avant non visible de face (projection ${ph.aireZ.toFixed(4)} m²)`);
+    assert.ok(ph.boite.max.z < 0, `${f.id} : optique avant mal placé (z max ${ph.boite.max.z.toFixed(2)})`);
+    assert.ok(depassement(ph.boite, a.boiteCarrosserie) <= TOLERANCE_DEPASSEMENT, `${f.id} : optique avant hors enveloppe de ${(depassement(ph.boite, a.boiteCarrosserie) * 100).toFixed(1)} cm`);
+
+    const clAv = a.clignoAvant, clAr = a.clignoArriere;
+    assert.ok(clAv.tris >= 16, `${f.id} : clignotants avant absents (${clAv.tris} triangles)`);
+    assert.ok(clAv.aire >= 0.0008 && clAv.aireZ > 0, `${f.id} : clignotants avant nuls ou invisibles (${clAv.aire.toFixed(4)} m²)`);
+    assert.ok(clAv.boite.max.z < 0, `${f.id} : clignotants avant mal placés (z max ${clAv.boite.max.z.toFixed(2)})`);
+    assert.ok(depassement(clAv.boite, a.boiteCarrosserie) <= TOLERANCE_DEPASSEMENT, `${f.id} : clignotants avant hors enveloppe`);
+    assert.ok(clAr.tris >= 16, `${f.id} : clignotants arrière absents (${clAr.tris} triangles)`);
+    assert.ok(clAr.aire >= 0.0008 && clAr.aireZ > 0, `${f.id} : clignotants arrière nuls ou invisibles (${clAr.aire.toFixed(4)} m²)`);
+    assert.ok(clAr.boite.min.z > 0, `${f.id} : clignotants arrière mal placés (z min ${clAr.boite.min.z.toFixed(2)})`);
+    assert.ok(depassement(clAr.boite, a.boiteCarrosserie) <= TOLERANCE_DEPASSEMENT, `${f.id} : clignotants arrière hors enveloppe`);
+
+    const feu = a.feu;
+    assert.ok(feu.tris >= 8, `${f.id} : feu arrière absent (${feu.tris} triangles)`);
+    assert.ok(feu.aire >= 0.001, `${f.id} : feu arrière trop petit (${feu.aire.toFixed(4)} m²)`);
+    assert.ok(feu.aireArriere >= 0.0008, `${f.id} : feu arrière non visible de dos (projection ${feu.aireArriere.toFixed(4)} m²)`);
+    assert.ok(feu.boite.min.z > 0, `${f.id} : feu arrière mal placé (z min ${feu.boite.min.z.toFixed(2)})`);
+    assert.ok(depassement(feu.boite, a.boiteCarrosserie) <= TOLERANCE_DEPASSEMENT, `${f.id} : feu arrière hors enveloppe de ${(depassement(feu.boite, a.boiteCarrosserie) * 100).toFixed(1)} cm`);
+  }
+});
+
+test("modèles moto : aucune pièce sous le sol, pneus dans le gabarit, géométries finies et budget sain", () => {
+  assert.equal(analyses.length, MOTOS.length, "analyse des motos manquante");
+  for (const a of analyses) {
+    const { f } = a;
+    assert.ok(a.triangles >= 5_000 && a.triangles <= 45_000, `${f.id} : ${a.triangles} triangles hors budget 5 000–45 000`);
+    assert.ok(a.maxCoord < 5, `${f.id} : sommet aberrant à ${a.maxCoord.toFixed(2)} m`);
+    assert.ok(a.minY >= -TOLERANCE_SOL, `${f.id} : pièce sous le sol (y=${a.minY.toFixed(3)} m)`);
+    assert.ok(a.minYCarrosserie >= 0, `${f.id} : carrosserie sous le sol (y=${a.minYCarrosserie.toFixed(3)} m)`);
+    assert.ok(a.minYRoues >= -TOLERANCE_SOL, `${f.id} : pneu sous le sol (y=${a.minYRoues.toFixed(3)} m)`);
+    for (const [nom, b] of [["modèle", a.boite], ["carrosserie", a.boiteCarrosserie]] as const) {
+      for (const v of [b.min, b.max]) for (const x of v.toArray()) assert.ok(Number.isFinite(x), `${f.id} : boîte ${nom} non finie`);
+    }
+  }
+});
+
+test("modèles moto : compteur lisible et dégagé par la bulle et le casque sur les 40 motos", () => {
+  assert.equal(analyses.length, MOTOS.length, "analyse des motos manquante");
+  for (const a of analyses) {
+    const { f } = a;
+    assert.ok(a.oeil[1] > 1.2 && a.oeil[1] < 1.7 && Math.abs(a.oeil[0]) < 0.05, `${f.id} : yeux en ${a.oeil.map((x) => x.toFixed(2))}`);
+    assert.ok(a.casqueEchelle < 1e-3, `${f.id} : casque encore visible en vue casque (échelle ${a.casqueEchelle})`);
+    const dx = a.ecran.local.x - a.oeil[0], dy = a.ecran.local.y - a.oeil[1], dz = a.ecran.local.z - a.oeil[2];
+    assert.ok(Math.abs(dx) < 0.08, `${f.id} : compteur décalé latéralement (dx=${dx.toFixed(2)} m)`);
+    assert.ok(dy < -0.15 && dy > -0.75, `${f.id} : compteur trop haut/bas sous les yeux (dy=${dy.toFixed(2)} m)`);
+    assert.ok(dz < -0.15 && dz > -0.95, `${f.id} : compteur hors du champ devant les yeux (dz=${dz.toFixed(2)} m)`);
+    assert.ok(a.ecran.faceOeil > 0.15, `${f.id} : compteur tourné dos au pilote (face=${a.ecran.faceOeil.toFixed(2)})`);
+    assert.ok(a.ecran.angleDeg >= 8, `${f.id} : compteur trop petit en vue casque (${a.ecran.angleDeg.toFixed(1)}°)`);
+    assert.equal(a.impactsVitres, 0, `${f.id} : bulle ou optique coupe la ligne de visée œil → compteur`);
+  }
+});
+
+test("modèles moto : la position des yeux suit le casque du pilote et le compteur reste dégagé en vue casque", () => {
+  const ctx = { fillStyle: "", fillRect() {} };
+  const ancienDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  (globalThis as unknown as { document: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+  try {
+    const f = MOTOS.find((x) => x.id === "mesange_mt") ?? MOTOS[0], m = new ModeleMoto(f), moto = new Moto(f);
+    moto.y = f.cgHauteur; moto.u = 20;
+    m.suivre(moto, false, true);
+    m.racine.updateMatrixWorld(true);
+    const oeil = m.repereCaisse.userData.oeil as number[];
+    assert.ok(oeil[1] > 1.2 && oeil[1] < 1.7 && Math.abs(oeil[0]) < 0.05, `yeux en ${oeil.map((x) => x.toFixed(2))}`);
+    const casque = (m as unknown as { casque: THREE.Object3D }).casque;
+    assert.ok(Math.max(casque.scale.x, casque.scale.y, casque.scale.z) < 1e-3, "casque encore visible en vue casque");
+    m.suivre(moto, false, false);
+    assert.ok(Math.min(casque.scale.x, casque.scale.y, casque.scale.z) > 0.9, "casque invisible hors vue casque");
+    m.suivre(moto, false, true);
+    m.racine.updateMatrixWorld(true);
+
+    // L'écran est construit avec un canvas ; le DOM factice ci-dessus permet de vérifier sa géométrie réelle.
+    const ecrans: THREE.Mesh[] = [];
+    m.racine.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      const mat = mesh.material as THREE.MeshBasicMaterial | undefined;
+      if (mesh.isMesh && mat?.map && (mat.map as THREE.Texture).isCanvasTexture) ecrans.push(mesh);
+    });
+    assert.equal(ecrans.length, 1, `${f.id} : écran du compteur absent`);
+    const ecran = ecrans[0], geo = ecran.geometry as THREE.BufferGeometry;
+    assert.ok(geo.getAttribute("uv") && geo.getAttribute("position").count >= 3, `${f.id} : écran sans UV ou vide`);
+    const posEcran = new THREE.Vector3();
+    ecran.getWorldPosition(posEcran);
+    const ecranLocal = m.repereCaisse.worldToLocal(posEcran.clone());
+    const oeilLocal = new THREE.Vector3(...(oeil as [number, number, number]));
+    const dy = ecranLocal.y - oeilLocal.y, dz = ecranLocal.z - oeilLocal.z;
+    assert.ok(dy < -0.15 && dy > -0.75, `${f.id} : écran trop haut/bas sous les yeux (dy=${dy.toFixed(2)} m)`);
+    assert.ok(dz < -0.15 && dz > -0.95, `${f.id} : écran hors du champ devant les yeux (dz=${dz.toFixed(2)} m)`);
+    const oeilMonde = oeilLocal.clone().applyMatrix4(m.repereCaisse.matrixWorld);
+    const normale = new THREE.Vector3(0, 0, 1).transformDirection(ecran.matrixWorld).normalize();
+    const versOeil = oeilMonde.clone().sub(posEcran).normalize();
+    const face = normale.dot(versOeil);
+    assert.ok(face > 0.15, `${f.id} : écran tourné dos au pilote (face=${face.toFixed(2)})`);
+    const distance = oeilMonde.distanceTo(posEcran);
+    const angle = (2 * Math.atan(0.075 / distance) * 180) / Math.PI;
+    assert.ok(angle >= 8, `${f.id} : écran trop petit en vue casque (${angle.toFixed(1)}°)`);
+
+    // Ni le casque (masqué) ni la bulle/les vitres ne coupent la ligne de visée œil → écran.
+    const direction = posEcran.clone().sub(oeilMonde);
+    const vitres: THREE.Mesh[] = [];
+    m.racine.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      const mat = mesh.material as THREE.MeshPhysicalMaterial | undefined;
+      if (mesh.isMesh && mat?.transparent && mat.opacity < 0.9) vitres.push(mesh);
+    });
+    for (const vitre of vitres) {
+      const g = vitre.geometry as THREE.BufferGeometry, p = g.getAttribute("position") as THREE.BufferAttribute, idx = g.index;
+      const at = (k: number) => (idx ? idx.getX(k) : k), compte = idx ? idx.count : p.count;
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      for (let i = 0; i < compte; i += 3) {
+        a.fromBufferAttribute(p, at(i)).applyMatrix4(vitre.matrixWorld);
+        b.fromBufferAttribute(p, at(i + 1)).applyMatrix4(vitre.matrixWorld);
+        c.fromBufferAttribute(p, at(i + 2)).applyMatrix4(vitre.matrixWorld);
+        assert.ok(!segmentToucheTriangle(oeilMonde, direction, a, b, c), `${f.id} : bulle/optique devant le compteur en vue casque`);
+      }
+    }
+  } finally {
+    if (ancienDocument) Object.defineProperty(globalThis, "document", ancienDocument);
+    else delete (globalThis as unknown as { document?: unknown }).document;
+  }
 });

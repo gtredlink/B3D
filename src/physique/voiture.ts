@@ -226,7 +226,7 @@ export class Voiture implements Vehicule {
     let sx = 0, sy = 0, mz = 0, mroul = 0, mtang = 0, charge = 0, resist = 0;
     let dTempAv = 0, dTempAr = 0;
     for (const r of this.roues) {
-      const dir = r.avant ? (Math.abs(this.braquage) > 1e-4 ? Math.atan(f.empattement / (f.empattement / Math.tan(this.braquage) + r.l)) : 0) : 0;
+      const dir = r.avant ? (Math.abs(this.braquage) > 1e-4 ? Math.atan(f.empattement / (f.empattement / Math.tan(this.braquage) - r.l)) : 0) : 0;
       const cd = Math.cos(dir), sd = Math.sin(dir);
       const vx = this.u - this.lacet * r.l, vl = this.v + this.lacet * r.a;
       const roul = vx * cd + vl * sd, lat = vl * cd - vx * sd, g = r.w * f.rayonRoue - roul;

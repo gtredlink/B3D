@@ -151,7 +151,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
 
   // Combiné : casquette, fond, deux cadrans et afficheur numérique central (strictement sous le pare-brise et au-dessus de la planche).
   const cadrans = [new THREE.Vector3(xC - 0.072, yCad, zCad), new THREE.Vector3(xC + 0.072, yCad, zCad)];
-  so.geo(new THREE.TorusGeometry(0.165, 0.022, 6, 14, Math.PI).scale(1, 0.54, 1.8), M.PLASTIQUE, 0x17181b, place(xC, yCad - 0.04, zCad - 0.022));
+  so.geo(new THREE.TorusGeometry(0.165, 0.022, 6, 16, Math.PI).scale(1, 0.58, 1.9), M.PLASTIQUE, 0x17181b, place(xC, yCad - 0.022, zCad - 0.008));
   so.geo(new THREE.BoxGeometry(0.30, 0.125, 0.01), M.PLASTIQUE, 0x050506, place(xC, yCad, zCad - 0.02, -0.12));
   for (const p of cadrans) {
     so.geo(new THREE.CircleGeometry(0.060, 28), M.LAQUE, 0x0b0c0f, place(p.x, p.y, p.z - 0.012));
