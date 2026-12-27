@@ -1,6 +1,7 @@
 /** Carrosseries paramétrées pour toutes les voitures du catalogue et le trafic (même architecture auto*). */
 import * as THREE from "three";
 import { assembler, geometries, type Geometries } from "./autoCaisse.ts";
+import { conducteurTrafic } from "./autoConducteur.ts";
 import { M, Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
 import { centres, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, ENVERS, FEU, geoHalos, HALO, OPAQUE, PHARE, STOP, VERRE } from "./autoMatieres.ts";
@@ -132,6 +133,7 @@ function baseUsager(type: number, teinte: number): ModeleBase {
       { id: `${m}_${teinte}`, carrosserie: carr, L: g.L, l: g.l, h: g.h, emp, r },
       coul, 0.52, { taxi: m === "taxi" },
     );
+    conducteurTrafic(ca.so, ca, teinte + type);
     const geo = geometries(ca.so);
     for (const gg of [geo.opaque, geo.verre, geo.feu, geo.phare, geo.clignos[0], geo.clignos[1]]) {
       if (gg) gg.userData.partage = true;

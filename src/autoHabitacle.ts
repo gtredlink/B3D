@@ -47,6 +47,8 @@ export interface Habitacle {
   /** Éclairage de nuit : graduations, écran, liserés (matériau lumineux, couleurs de sommet). */
   nuit: THREE.BufferGeometry;
   oeil: [number, number, number];
+  /** Dessous du pavillon au-dessus de la tête du conducteur (99 si découvert) ; assise du siège : hauteur et position. */
+  toit: number; siege: [number, number];
 }
 
 export interface OptionsHabitacle { places: number; sport: boolean; ancien: boolean; electrique: boolean; ecossais: boolean; meplat: boolean; fin: number }
@@ -480,5 +482,6 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   return {
     fixe: geometries(so).opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, yVol, zVol), inclVolant,
     aiguille: geometries(ai).opaque, cadrans, nuit: geometries(lum).opaque, oeil: [xC, yOeil, zOeil],
+    toit: decouvert ? 99 : plafondBoite(zOeil - 0.06, zOeil + 0.2, Math.abs(xC) + 0.08), siege: [Math.max(yPl + 0.12, yOeil - 0.74), zSiege],
   };
 }

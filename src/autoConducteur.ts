@@ -1,0 +1,103 @@
+/** Conducteur assis au volant : casque intégral tout blanc à écran noir, buste, bras qui suivent le volant. Version légère fondue dans la caisse pour la circulation. */
+import * as THREE from "three";
+import type { Caisse } from "./autoCaisse.ts";
+import { M, type Soupe } from "./autoCoque.ts";
+import type { Habitacle } from "./autoHabitacle.ts";
+import { casque } from "./motoCasque.ts";
+import { Forge, matiere, matiereMoto, type P3 } from "./motoFormes.ts";
+
+const BLANC = 0xf3f5f7, VESTE = 0x2d4f7f, PANTALON = 0x2a2e38, NOIR = 0x17181c;
+/** Haut du casque au-dessus du centre de la tête, et longueurs du bras et de l'avant-bras. */
+const SOMMET = 0.142, BRAS = 0.29, AVANT = 0.27;
+
+/** Centre de la tête : au niveau des yeux, abaissé au besoin pour que le casque tienne sous le pavillon. */
+export const centreTete = (oeil: readonly number[], toit: number): P3 => [oeil[0], Math.min(oeil[1] - 0.01, toit - 0.03 - SOMMET), oeil[2] + 0.07];
+
+const cache = new Map<string, THREE.BufferGeometry>();
+const partagee = (nom: string, modeler: (F: Forge) => void) => {
+  let g = cache.get(nom);
+  if (!g) { const F = new Forge(); modeler(F); g = F.geometrie(); g.userData.partage = true; cache.set(nom, g); }
+  return g;
+};
+const fuseau = (F: Forge, l: number, r: number[]) => F.tube(r.map((_, i) => [0, 0, -(l * i) / (r.length - 1)] as P3), r, { n: 10, sub: 2 });
+
+export class Conducteur {
+  racine = new THREE.Group();
+  private cache = new THREE.Group();
+  private bras: { epaule: THREE.Vector3; haut: THREE.Mesh; bas: THREE.Mesh; main: THREE.Mesh; cote: number }[] = [];
+  private tete: THREE.Mesh;
+  private rayon: number;
+  private volant = new THREE.Matrix4();
+  private angle = NaN;
+
+  constructor(h: Habitacle) {
+    const mat = matiereMoto(), maille = (g: THREE.BufferGeometry, p: THREE.Object3D) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+    const t = centreTete(h.oeil, h.toit), cou: P3 = [t[0], t[1] - 0.15, t[2] + 0.06], bassin: P3 = [t[0], h.siege[0] + 0.13, h.siege[1] + 0.06];
+    this.tete = maille(partagee("casque", (F) => casque(F, "route", BLANC, BLANC, BLANC)), this.cache); this.tete.position.set(...t);
+    // Buste modelé debout, haut de 1 : il s'étire du bassin au cou.
+    const buste = maille(partagee("buste", (F) => {
+      F.dans(new THREE.Matrix4().makeRotationX(-Math.PI / 2), () => F.de(matiere(VESTE, 0.6)).coque([[-0.12, -0.1, 0.1, 0.15, 3], [0.1, -0.105, 0.11, 0.158, 3], [0.45, -0.1, 0.12, 0.168, 3], [0.75, -0.095, 0.125, 0.195, 3], [0.9, -0.075, 0.09, 0.15, 3], [1, -0.055, 0.06, 0.07, 2.6]], { n: 18, sub: 3 }));
+      F.sym(() => F.de(matiere(NOIR, 0.7)).tube([[0.13, 0.86, -0.1], [0.08, 0.5, -0.135], [0.1, 0.05, -0.12]], 0.022, { n: 6, sub: 2 }));
+    }), this.cache);
+    const axe = new THREE.Vector3(cou[0] - bassin[0], cou[1] - bassin[1], cou[2] - bassin[2]), haut = Math.max(0.3, axe.length());
+    buste.position.set(...bassin); buste.scale.set(1, haut, 1); buste.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axe.normalize());
+    for (const c of [-1, 1]) {
+      const j = maille(partagee("cuisse", (F) => { F.de(matiere(PANTALON, 0.8)); fuseau(F, 0.44, [0.088, 0.085, 0.072, 0.062]); }), this.cache);
+      j.position.set(bassin[0] + c * 0.1, bassin[1] - 0.03, bassin[2] - 0.04); j.rotation.set(0.12, -c * 0.1, 0);
+    }
+    this.racine.add(this.cache);
+    const ep = new THREE.Vector3(...bassin).lerp(new THREE.Vector3(...cou), 0.8);
+    for (const c of [-1, 1]) this.bras.push({
+      cote: c, epaule: new THREE.Vector3(ep.x + c * 0.18, ep.y, ep.z),
+      haut: maille(partagee("bras", (F) => { F.de(matiere(VESTE, 0.6)); fuseau(F, BRAS, [0.066, 0.06, 0.052, 0.047]); F.bille(0.066, [0, 0, 0], [1, 1, 1], [0, 0, 0], 8).bille(0.047, [0, 0, -BRAS], [1, 1, 1], [0, 0, 0], 8); }), this.racine),
+      bas: maille(partagee("avant", (F) => { F.de(matiere(VESTE, 0.6)); fuseau(F, AVANT, [0.047, 0.047, 0.04, 0.034]); }), this.racine),
+      main: maille(partagee("main", (F) => F.de(matiere(NOIR, 0.7)).galet([0.05, 0.085, 0.07], [0, 0, 0], [0, 0, 0], 0.022, 1)), this.racine),
+    });
+    h.volant.computeBoundingBox(); this.rayon = h.volant.boundingBox!.max.x - 0.012;
+    this.volant.makeRotationX(-h.inclVolant).setPosition(h.posVolant);
+    this.tenir(0, false);
+  }
+
+  /** Mains au volant tourné de `angle` ; en vue intérieure, seuls les bras restent visibles. */
+  tenir(angle: number, interieur: boolean) {
+    this.cache.visible = !interieur;
+    const a = Math.max(-1.2, Math.min(1.2, angle));
+    if (Math.abs(a - this.angle) < 0.004) return;
+    this.angle = a; this.tete.rotation.set(0, a * 0.18, 0);
+    for (const b of this.bras) {
+      const t = (b.cote > 0 ? 0.12 : Math.PI - 0.12) + a, main = new THREE.Vector3(Math.cos(t) * this.rayon, Math.sin(t) * this.rayon, 0.012).applyMatrix4(this.volant);
+      const poignet = main.clone().add(new THREE.Vector3(0, -0.01, 0.045)), d = poignet.clone().sub(b.epaule), l = d.length(), k = Math.max(1, l / (BRAS + AVANT - 0.01));
+      // Coude : sur le cercle des deux longueurs, vers le bas et l'extérieur.
+      const x = (l * l + (BRAS * k) ** 2 - (AVANT * k) ** 2) / (2 * l), h = Math.sqrt(Math.max(0, (BRAS * k) ** 2 - x * x)); d.normalize();
+      const vers = new THREE.Vector3(b.cote * 0.45, -1, 0); vers.addScaledVector(d, -vers.dot(d)).normalize();
+      const coude = b.epaule.clone().addScaledVector(d, x).addScaledVector(vers, h), Z = new THREE.Vector3(0, 0, -1);
+      b.haut.position.copy(b.epaule); b.haut.quaternion.setFromUnitVectors(Z, coude.clone().sub(b.epaule).normalize()); b.haut.scale.z = k;
+      b.bas.position.copy(coude); b.bas.quaternion.setFromUnitVectors(Z, poignet.clone().sub(coude).normalize()); b.bas.scale.z = k;
+      b.main.position.copy(main); b.main.rotation.set(-0.36, 0, t - (b.cote > 0 ? 0 : Math.PI));
+    }
+  }
+}
+
+const VESTES = [0x2d4f7f, 0x7a2f2c, 0x3b4a3c, 0x8a8f96, 0x24262c, 0xb08a4a];
+/** Conducteur simplifié de la circulation, fondu dans la caisse : aucun appel de dessin de plus. */
+export function conducteurTrafic(so: Soupe, ca: Caisse, teinte: number) {
+  const { c, m, carene } = ca, x = -Math.min(0.4, m.l * 0.205), z = c.zHaut + 0.3, veste = VESTES[teinte % VESTES.length];
+  const toit = carene.surDessus(Math.min(z + 0.07, c.zAr - 0.06), Math.abs(x) + 0.08, new THREE.Vector3()).y, t = centreTete([x, Math.min(m.h - 0.23, carene.haut(c.zHaut) + 0.36), z], toit);
+  const pose = (px: number, py: number, pz: number, rx = 0) => new THREE.Matrix4().makeRotationX(rx).setPosition(px, py, pz);
+  const tour = (pts: [number, number][], n: number, debut = 0, arc = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n, debut, arc);
+  so.geo(tour([[0.084, -0.14], [0.108, -0.118], [0.122, -0.05], [0.125, 0.025], [0.108, 0.09], [0.066, 0.13], [0.001, SOMMET]], 12).scale(1, 1, 1.22), M.LAQUE, BLANC, pose(t[0], t[1], t[2]));
+  // Écran noir : bandeau avant posé 3 mm devant la coque.
+  so.geo(tour([[0.125, -0.052], [0.128, 0.025], [0.117, 0.075]], 8, Math.PI - 1.2, 2.4).scale(1, 1, 1.22), M.LAQUE, 0x0b0c0f, pose(t[0], t[1], t[2]));
+  // Buste aux épaules rondes, qui monte dans le casque.
+  so.geo(tour([[0.14, -0.6], [0.158, -0.42], [0.172, -0.29], [0.15, -0.215], [0.07, -0.165], [0.055, -0.1]], 10).scale(1.16, 1, 0.68), M.TISSU, veste, pose(t[0], t[1], t[2] + 0.03, -0.14));
+  const membre = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number) => so.geo(new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 6), M.TISSU, veste,
+    new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1)));
+  for (const s of [-1, 1]) {
+    const V = (px: number, py: number, pz: number) => new THREE.Vector3(t[0] + s * px, t[1] + py, t[2] + pz), coude = V(0.215, -0.47, -0.12);
+    membre(V(0.17, -0.26, 0.06), coude, 0.062, 0.048); membre(coude, V(0.15, -0.37, -0.37), 0.048, 0.034);
+    so.geo(new THREE.SphereGeometry(0.05, 6, 4), M.TISSU, veste, pose(coude.x, coude.y, coude.z));
+    so.geo(new THREE.BoxGeometry(0.05, 0.08, 0.06), M.TISSU, NOIR, pose(t[0] + s * 0.155, t[1] - 0.37, t[2] - 0.4));
+  }
+  so.geo(new THREE.TorusGeometry(0.165, 0.013, 4, 12), M.PLASTIQUE, NOIR, pose(t[0], t[1] - 0.375, t[2] - 0.41, -0.36));
+  so.geo(new THREE.BoxGeometry(0.44, 0.6, 0.1), M.TISSU, NOIR, pose(t[0], t[1] - 0.36, t[2] + 0.24, 0.2));
+}

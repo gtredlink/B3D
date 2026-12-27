@@ -4,6 +4,7 @@ import { assembler, geometries, type Caisse, type Geometries } from "./autoCaiss
 import { geoEscamotables } from "./autoDetails.ts";
 import type { Soupe } from "./autoCoque.ts";
 import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
+import { Conducteur } from "./autoConducteur.ts";
 import { habitacle } from "./autoHabitacle.ts";
 import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, STOP, TABLEAU, VERRE } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
@@ -23,6 +24,7 @@ export class ModeleVoiture {
   private zMid: number;
   private roues: { pivot: THREE.Group; roue: THREE.Mesh; x: number; z: number }[] = [];
   private feux: THREE.Mesh | null = null; private clignos: (THREE.Mesh | null)[] = [null, null];
+  private conducteur: Conducteur;
   private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = [];
   corpsMesh: THREE.Mesh;
   private get corps() { return this.corpsMesh; }
@@ -89,6 +91,7 @@ export class ModeleVoiture {
     this.volant.position.copy(h.posVolant); this.volant.rotation.x = -h.inclVolant;
     maille(h.volant, OPAQUE, this.volant, false);
     this.corpsGroupe.add(this.volant);
+    this.conducteur = new Conducteur(h); this.conducteur.racine.userData.habitacle = true; this.corpsGroupe.add(this.conducteur.racine);
     c.userData.hauteur = vis.hauteur;
     // Vue capot : juste devant le pare-brise, 20 cm au-dessus de la tôle, quelle que soit la hauteur de la voiture.
     c.userData.capot = [0, ca.carene.haut(ca.c.zBaie) + 0.2, ca.c.zBaie - 0.12 + this.zMid];
@@ -237,6 +240,7 @@ export class ModeleVoiture {
       this.escamotables.visible = this.ouverturePhares > 0.03;
     }
     (this.volant.children[0] as THREE.Object3D).rotation.z = -v.braquage * 6;
+    this.conducteur.tenir(-v.braquage * 6, interieur);
     if (interieur) {
       const angle = (x: number) => 3.93 - Math.min(1.02, Math.max(0, x)) * 4.71;
       this.aiguilles[0].rotation.z = angle(v.tours / v.fiche.rupteur);

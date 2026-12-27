@@ -473,3 +473,21 @@ test("moteur : la cuve et le tablier restent sous la carrosserie, vitres compris
     }
   }
 });
+
+test("conducteur : casque sous le pavillon et dans les vitres, mains au volant, tête masquée en vue intérieure", () => {
+  const p = new THREE.Vector3(), q = new THREE.Vector3();
+  for (const f of VOITURES) {
+    const m = new ModeleVoiture(new Voiture(f)) as any, r = m.conducteur, carene = m.caisse.carene, g = r.tete.geometry.getAttribute("position");
+    if (!["cabriolet", "barquette"].includes(m.caisse.t.corps)) for (let i = 0; i < g.count; i += 3) {
+      p.fromBufferAttribute(g, i).add(r.tete.position);
+      assert.ok(carene.surDessus(p.z, Math.abs(p.x), q).y - p.y > 0.01, `${f.id} : casque dans le pavillon`);
+      assert.ok(carene.vitre(p.z, p.y) - Math.abs(p.x) > 0.02, `${f.id} : casque dans la vitre`);
+    }
+    for (const a of [-1.2, 0, 1.2]) {
+      r.tenir(a, false);
+      for (const b of r.bras) assert.ok(Math.max(b.haut.scale.z, b.bas.scale.z) < 1.15, `${f.id} : bras étiré`);
+    }
+    assert.ok(r.cache.visible); r.tenir(0, true);
+    assert.ok(!r.cache.visible && r.bras[0].haut.visible, `${f.id} : seuls les bras restent visibles en vue intérieure`);
+  }
+});
