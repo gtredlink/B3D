@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ROADSTER } from "../src/motos.ts";
+import { motoParId, ROADSTER } from "../src/motos.ts";
+import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { obstaclesStation, ravitailler, type Station } from "../src/stations.ts";
-import { COUPE } from "../src/voitures.ts";
+import { COUPE, voitureParId } from "../src/voitures.ts";
 
 const plat = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
 
@@ -62,4 +63,38 @@ test("ravitaillement : remplit à l'arrêt dans la zone, ignore si le véhicule 
   assert.ok(Math.abs(m.carburant - ROADSTER.reservoir) < 0.1, `carburant=${m.carburant}`);
   assert.ok(cout > 18 && cout < 20, `coût ≈ 10 L × 1,90 $ : ${cout}`);
   assert.ok(obstaclesStation(station).length >= 3);
+});
+
+/** Consommation (L ou kWh aux 100 km) tenue à vitesse constante sur le plat, boîte automatique. */
+function stabilisee(v: Moto | Voiture, kmh: number): number {
+  const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.012 });
+  Object.assign(v.aides, NIVEAUX.route.aides); v.placer(0, 0, 0, sol, kmh / 3.6);
+  let integrale = 0.1, c0 = 0, z0 = 0;
+  for (let i = 0; i < 9000; i++) {
+    const e = kmh / 3.6 - v.vitesse; integrale = Math.max(0, Math.min(1, integrale + e * 0.0004));
+    v.pas({ ...COMMANDES_NEUTRES, gaz: Math.max(0, Math.min(1, e * 0.4 + integrale)) }, sol);
+    if (i === 6000) { c0 = v.carburant; z0 = v.z; }
+  }
+  return ((c0 - v.carburant) / Math.abs(v.z - z0)) * 1e5;
+}
+
+test("consommation : chaque véhicule boit selon sa cylindrée, son poids et son allure", () => {
+  // [véhicule, 90 km/h, 130 km/h] : fourchettes larges autour des relevés courants
+  const voitures: [string, [number, number], [number, number]][] = [["citadine", [3.8, 5.5], [5.8, 8]], ["gti7", [5.3, 7.5], [7, 9.5]], ["taxi_diesel", [3.6, 5.2], [5, 7]],
+    ["muscle_v8", [9, 14], [11, 16]], ["bronco68", [14, 23], [18, 28]], ["electrique", [11, 17], [17, 24]]];
+  for (const [id, a, b] of voitures) for (const [k, [min, max]] of [[90, a], [130, b]] as const) {
+    const c = stabilisee(new Voiture(voitureParId(id)), k); assert.ok(c > min && c < max, `${id} à ${k} km/h : ${c.toFixed(1)}`);
+  }
+  for (const [id, min, max] of [["mono125", 1.6, 3], ["mesange_mt", 3, 4.6], ["sportive", 4.4, 6.5], ["martinet125", 3.6, 6.5]] as const) {
+    const c = stabilisee(new Moto(motoParId(id)), 90); assert.ok(c > min && c < max, `${id} à 90 km/h : ${c.toFixed(1)}`);
+  }
+});
+
+test("consommation : au ralenti le gros V8 boit bien plus, et lever le pied coupe l'injection", () => {
+  const ralenti = (id: string) => { const v = new Voiture(voitureParId(id)); v.placer(0, 0, 0, plat, 0); for (let i = 0; i < 4000; i++) v.pas({ ...COMMANDES_NEUTRES }, plat); return v.consoHeure; };
+  const petit = ralenti("citadine"), gros = ralenti("muscle_v8");
+  assert.ok(petit > 0.3 && petit < 0.7 && gros > 1.3 && gros < 2.6, `ralenti : ${petit.toFixed(2)} et ${gros.toFixed(2)} L/h`);
+  const leve = (id: string) => { const v = new Voiture(voitureParId(id)); Object.assign(v.aides, NIVEAUX.route.aides); v.placer(0, 0, 0, plat, 30); for (let i = 0; i < 2500; i++) v.pas({ ...COMMANDES_NEUTRES }, plat); return v.consoInst; };
+  assert.ok(leve("gti7") < 0.2, "injection coupée au lever de pied");
+  assert.ok(leve("bronco68") > 1, "un carburateur continue de débiter");
 });

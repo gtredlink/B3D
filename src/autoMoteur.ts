@@ -48,9 +48,11 @@ export function poserMoteur(ca: Caisse, architecture: string) {
   const pieces: { g: THREE.BufferGeometry; mat: number; coul: number }[] = [], M4 = new THREE.Matrix4(), E = new THREE.Euler();
   const mettre = (g: THREE.BufferGeometry, mat: number, coul: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => { g.applyMatrix4(M4.makeRotationFromEuler(E.set(rx, ry, rz)).setPosition(x, y, z)); pieces.push({ g, mat, coul }); };
   const boite = (l: number, h: number, pr: number) => new THREE.BoxGeometry(l, h, pr), rond = (r: number, h: number, n = 10) => new THREE.CylinderGeometry(r, r, h, n);
-  const tuyau = (pts: [number, number, number][], r: number, mat: number, coul: number) => pieces.push({ g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), pts.length * 2, r, 6), mat, coul });
+  // Dès huit cylindres les tuyaux se comptent par dizaines : section plus simple, à quelques centimètres de rayon cela ne se voit pas.
+  const gros = b.cylindres >= 8, tores: [number, number] = b.turbos > 2 ? [5, 9] : [7, 12];
+  const tuyau = (pts: [number, number, number][], r: number, mat: number, coul: number) => pieces.push({ g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), gros ? pts.length + 1 : pts.length * 2, r, gros ? 4 : 6), mat, coul });
   const teinte = [0x17181b, 0x9c1f1c, 0x2a2c31, 0x1d3f77][[...m.id].reduce((s, x) => s + x.charCodeAt(0), 0) % 4];
-  const turbo = (x: number, y: number, z: number) => { mettre(new THREE.TorusGeometry(0.052, 0.03, 7, 12), M.FONTE, FONTE, x, y, z); mettre(new THREE.TorusGeometry(0.046, 0.026, 7, 12), M.ALU, ALU, x, y, z - 0.09); mettre(rond(0.03, 0.12), M.FONTE, FONTE, x, y, z - 0.04, Math.PI / 2); mettre(rond(0.034, 0.05), M.ALU, ALU, x, y, z - 0.13, Math.PI / 2); };
+  const turbo = (x: number, y: number, z: number) => { mettre(new THREE.TorusGeometry(0.052, 0.03, ...tores), M.FONTE, FONTE, x, y, z); mettre(new THREE.TorusGeometry(0.046, 0.026, ...tores), M.ALU, ALU, x, y, z - 0.09); mettre(rond(0.03, 0.12), M.FONTE, FONTE, x, y, z - 0.04, Math.PI / 2); mettre(rond(0.034, 0.05), M.ALU, ALU, x, y, z - 0.13, Math.PI / 2); };
   if (b.disposition === "electrique") {
     mettre(rond(0.15, 0.34, 16), M.ALU, ALU, 0, 0.17, 0, 0, 0, Math.PI / 2);
     for (let i = -3; i <= 3; i++) mettre(rond(0.158, 0.012, 16), M.ALU, 0x8d9299, i * 0.045, 0.17, 0, 0, 0, Math.PI / 2);

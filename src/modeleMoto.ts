@@ -5,7 +5,8 @@ import type { Moto } from "./physique/moto.ts";
 import { Forge, matiereMoto, tendre, verreMoto, type P3 } from "./motoFormes.ts";
 import { gabarit, type Gabarit } from "./motoGabarit.ts";
 import { amortisseurs, brasOscillant, cadre, chaine, echappement, fourcheBas, fourcheHaut, moteur, roue } from "./motoPieces.ts";
-import { habillage, phareFourche, type Habit } from "./motoHabillage.ts";
+import { habillage, phareFourche, trousse, type Habit } from "./motoHabillage.ts";
+import { portraitMoto } from "./motoPortraits.ts";
 import { FroissageMoto, type PieceMoto } from "./motoFroissage.ts";
 import { ToileTableau, ficheTableau, geometrieEcran } from "./motoTableau.ts";
 import { EPAULE, HANCHE, MEMBRES, OS, pilote } from "./motoPilote.ts";
@@ -30,9 +31,11 @@ function pieces(G: Gabarit, pivot: THREE.Matrix4): Pieces {
   const connu = ATELIER.get(cle);
   if (connu) { ATELIER.delete(cle); ATELIER.set(cle, connu); return connu; }
   const C = new Forge(), CV = new Forge(), H = new Forge(), HV = new Forge(), B = new Forge(), A = new Forge();
-  echappement(C, G, moteur(C, G)); cadre(C, G);
+  const portrait = portraitMoto(f.id), o = trousse(C, CV, G), ports = portrait?.moteur ? portrait.moteur(o) : moteur(C, G);
+  if (portrait?.echappement) portrait.echappement(o, ports); else echappement(C, G, ports);
+  cadre(C, G, portrait && { principal: portrait.cadre && (() => portrait.cadre!(o)), boucle: portrait.boucle ?? false });
   const habit = habillage(C, CV, G, pivot);
-  fourcheHaut(H, G); phareFourche(H, HV, G); fourcheBas(B, G); brasOscillant(A, G);
+  fourcheHaut(H, G); phareFourche(H, HV, G); fourcheBas(B, G, portrait?.gardeBoue && (() => portrait.gardeBoue!(trousse(B, CV, G)))); brasOscillant(A, G);
   const p: Pieces = { caisse: C.geometrie(), caisseVerre: CV.triangles ? CV.geometrie() : null, fourche: H.geometrie(), fourcheVerre: HV.triangles ? HV.geometrie() : null, bas: B.geometrie(), bras: A.geometrie(),
     roueAv: roue(G, true), roueAr: roue(G, false), chaine: chaine(G), amortos: amortisseurs(G), pilote: pilote(G, f.visuel.piloteCouleur ?? 0x2d4f7f), habit };
   ATELIER.set(cle, p);

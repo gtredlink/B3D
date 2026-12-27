@@ -4,6 +4,7 @@
  */
 import { monterArete } from "./sol.ts";
 import { BoiteAuto } from "./boite.ts";
+import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
 import type { FicheVoiture } from "../voitures.ts";
 import type { EtatDegats } from "../degats.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
@@ -35,6 +36,7 @@ export class Voiture implements Vehicule {
   altitudeBase = 0;
   carburant: number;
   consoInst = 0;
+  consoHeure = 0;
   consoFacteur = 1;
   masseCargaison = 0;
   x = 0; y = 0; z = 0; cap = 0;
@@ -58,10 +60,10 @@ export class Voiture implements Vehicule {
   private freinRelache = true; // le frein a été relâché depuis l'arrêt : l'appui suivant demande la marche arrière
 
   /** Moteur vu par la boîte : un diesel change de rapport avant l'essoufflement, sans attendre le rupteur. */
-  private moteurBoite: FicheVoiture;
+  private moteurBoite: FicheVoiture & { montee: readonly number[] };
   constructor(fiche: FicheVoiture) {
     this.fiche = fiche;
-    this.moteurBoite = fiche.typeSon === "diesel" ? { ...fiche, rupteur: Math.round(fiche.rupteur * 0.9) } : fiche;
+    this.moteurBoite = { ...fiche, rupteur: fiche.typeSon === "diesel" ? Math.round(fiche.rupteur * 0.9) : fiche.rupteur, montee: passagesIdeaux(fiche) };
     const a = fiche.empattement - fiche.cgArriere, l = fiche.voie / 2;
     this.roues = ([[a, -l], [a, l], [-fiche.cgArriere, -l], [-fiche.cgArriere, l]] as const).map(([a, l]) => ({
       a, l, avant: a > 0, w: 0, tour: 0, charge: 0, comp: 0, compV: 0, prevH: 0, pentX: 0, pentY: 0, stat: 0, surArete: false, derive: 0, glis: 0, effort: EFFORT_NUL, sol: PLAT, mod: 1, frein: 0 }));
@@ -145,7 +147,7 @@ export class Voiture implements Vehicule {
     const r = this.rapport + sens, w = (this.roues[2].w + this.roues[3].w) / 2;
     if (r < -1 || r > this.fiche.rapports.length || (r < 0 && this.u > 1.5) || (r > 0 && this.u < -1.5)) return;
     if (r > 0 && sens < 0 && w * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
-    this.rapport = r; this.coupure = this.fiche.doubleEmbrayage ? 0.05 : this.aides.modeBoite === "sport" ? 0.09 : 0.16;
+    this.rapport = r; this.coupure = this.fiche.doubleEmbrayage ? 0.05 : this.aides.modeBoite === "sport" ? 0.09 : 0.14;
   }
 
   /** Tonneau en cours : la caisse roule sur ses arêtes, sans suspension ni pneus. */
@@ -252,6 +254,7 @@ export class Voiture implements Vehicule {
       const usure = this.degats?.roues[this.roues.indexOf(r)] ?? 0, etatRoue = usure >= 0.98 ? 0.38 : 1 - 0.22 * usure;
       r.effort = forcePneu(p, r.charge, r.glis + lent * g, r.derive + lent * lat, carrossage,
         muSol * etatRoue * this.aides.adherence * effetTemperature(temp) * effetGlissade(Math.hypot(g, lat)));
+      const enLigne = r.effort.fx * this.u > 0 ? p.motricite ?? p.long : p.long; if (enLigne) r.effort.fx *= enLigne;
       const { fx, fy } = r.effort, X = fx * cd - fy * sd, Y = fx * sd + fy * cd;
       // Contre une bordure, l'appui du sol n'est plus vertical : il repousse la roue.
       // Le pneu s'écrase sur l'arête : la poussée ne suit pas les pointes de la butée.
@@ -381,20 +384,27 @@ export class Voiture implements Vehicule {
     if (this.aides.antipatinage && !this.burn) {
       const usageMoteur = trans === "traction" ? Math.max(gaAv.effort.usage, drAv.effort.usage) : trans === "integrale" ? Math.max(gaAv.effort.usage, drAv.effort.usage, ga.effort.usage, dr.effort.usage) : Math.max(ga.effort.usage, dr.effort.usage);
       const cible = borne(1 - Math.max(0, patin - 0.11) * 8 - Math.max(0, usageMoteur - 0.95) * 1.5 - this.stabActive * 0.6, 0.02, 1);
-      this.modTc += borne(cible - this.modTc, -20 * dt, 4 * dt);
+      this.modTc += borne(cible - this.modTc, -20 * dt, 7 * dt);
     } else this.modTc = 1;
     this.tcActif = Math.max(1 - this.modTc, this.stabActive);
 
-    let gaz = this.coupure > 0 ? 0 : (this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz) * this.modTc;
+    // Départ pied au plancher en première : on lance le moteur au régime où il tire, au lieu de l'étouffer juste au-dessus du ralenti.
+    const lance = this.aides.embrayageAuto && !f.electrique && Math.abs(this.rapport) === 1 ? lisse(0.6, 0.95, cmd.gaz) * (1 - lisse(9, 14, Math.abs(this.u))) : 0;
+    const depart = Math.max(f.rupteur * (f.typeSon === "diesel" ? 0.42 : 0.46), (f.turbo?.seuilRpm ?? 0) * 1.12);
+    // Double embrayage : le rapport suivant est déjà engagé, la poussée ne s'arrête pas.
+    const continu = Boolean(f.doubleEmbrayage) && this.rapport > 1 && this.aides.boiteAuto;
+    let gaz = this.coupure > 0 && !continu ? 0 : (this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz) * melange(this.modTc, 1, 0.8 * lance * (1 - lisse(depart * 1.05, depart * 1.35, this.tours)));
     const t = this.tours;
     if (t > f.rupteur) gaz = 0;
+    if (f.bride) gaz *= 1 - lisse(f.bride - 2, f.bride + 1, this.u * 3.6);
     const vide = this.panneSeche || Boolean(this.degats?.moteurCasse);
     if (vide) gaz = 0;
     else if (!f.electrique && t < f.ralenti) gaz = Math.max(gaz, borne((f.ralenti - t) / 300, 0, 0.5));
     // Suralimentation turbo avec temps de réponse
     if (f.turbo && !vide) {
       const cibleBoost = cmd.gaz > 0.15 ? cmd.gaz * lisse(f.turbo.seuilRpm * 0.6, f.turbo.seuilRpm, t) : 0;
-      this.pressionTurbo += (cibleBoost - this.pressionTurbo) * Math.min(1, dt / f.turbo.tempsReponse);
+      // Au départ plein gaz, l'embrayage patine et le moteur force : la pression monte bien plus vite qu'en roulant.
+      this.pressionTurbo += (cibleBoost - this.pressionTurbo) * Math.min(1, dt / (f.turbo.tempsReponse * (1 - 0.6 * lance)));
     } else this.pressionTurbo *= Math.exp(-4 * dt);
     const facTurbo = f.turbo ? 1 - f.turbo.boost * 0.5 + f.turbo.boost * 0.5 * this.pressionTurbo : 1;
     const facAlti = f.electrique ? 1 : f.turbo ? (air / 1.2) ** 0.35 : (air / 1.2) ** 0.85;
@@ -413,36 +423,43 @@ export class Voiture implements Vehicule {
     if (!vide && this.consoFacteur > 0) {
       let debitBase = 0;
       if (f.electrique) {
-        const pMeca = Math.max(0, coupleBrut) * this.moteur;
-        const pRegen = gaz < 0.05 && this.u > 2 ? pertes * this.moteur * 0.55 : 0;
-        debitBase = pMeca / (0.9 * 3_600_000) - pRegen / 3_600_000;
+        const p = couple * this.moteur; // à l'arbre : positif en traction, négatif en récupération
+        debitBase = ((p > 0 ? p / 0.88 : p * 0.6) + 450) / 3_600_000; // 450 W : électronique, phares, climatisation
         this.carburant = borne(this.carburant - debitBase * this.consoFacteur * dt, 0, f.reservoir);
       } else {
-        const pMeca = Math.max(0, coupleBrut - 0.6 * gaz * pertes) * this.moteur; // la consommation spécifique contient déjà l'essentiel des frottements
-        debitBase = 0.00024 + (pMeca * f.consoSpecifique) / (3600 * 1000 * 740);
+        debitBase = debitCarburant(profilConso(f, "voiture"), couple, this.moteur, gaz, this.rapport !== 0 && cmd.embrayage < 0.5 && this.u > 2);
         this.carburant = Math.max(0, this.carburant - debitBase * this.consoFacteur * dt);
       }
-      const inst = this.vitesse > 1 ? borne((Math.max(0, debitBase) / this.vitesse) * 1e5, 0, f.electrique ? 70 : 55) : 0;
+      this.consoHeure += (Math.max(0, debitBase) * 3600 - this.consoHeure) * Math.min(1, 3 * dt);
+      const inst = this.vitesse > 1 ? borne((Math.max(0, debitBase) / this.vitesse) * 1e5, 0, CONSO_MAX) : 0;
       this.consoInst += (inst - this.consoInst) * Math.min(1, 3 * dt);
-    } else this.consoInst *= Math.exp(-3 * dt);
+    } else { this.consoInst *= Math.exp(-3 * dt); this.consoHeure *= Math.exp(-3 * dt); }
+    // Pendant le passage, le calculateur cale le moteur sur le nouveau rapport : l'embrayage recolle sans à-coup.
+    if (this.coupure > 0 && this.aides.boiteAuto && this.aides.embrayageAuto && this.rapport > 0 && !vide) this.moteur += (Math.max(entree, f.ralenti / RPM) - this.moteur) * Math.min(1, dt / 0.03);
     let prise = 1 - borne(cmd.embrayage, 0, 1);
     if (this.aides.embrayageAuto && !f.electrique) {
-      const r0 = Math.max(700, f.ralenti), seuil = r0 * 1.76;
+      const r0 = Math.max(700, f.ralenti), seuil = melange(r0 * 1.76, depart, lance);
       // Diesel : le convertisseur laisse monter le moteur jusqu'au souffle du turbo avant de mordre.
-      const mord = f.typeSon === "diesel" ? lisse(r0 * 1.2, r0 * 3.4, t) : lisse(r0, r0 * 4, t);
+      const mord = melange(f.typeSon === "diesel" ? lisse(r0 * 1.2, r0 * 3.4, t) : lisse(r0, r0 * 4, t), lisse(depart * 0.62, depart * 1.3, t), lance);
       prise = Math.min(prise, entree * RPM > seuil ? 1 : cmd.gaz > 0.02 ? mord * 0.9 : lisse(r0 * 0.94, seuil, entree * RPM));
     }
-    if (this.coupure > 0 || this.rapport === 0) prise = 0;
+    if ((this.coupure > 0 && !continu) || this.rapport === 0) prise = 0;
     const nbMotrices = trans === "integrale" ? 4 : 2;
-    const colle = 0.5 / dt / (1 / f.inertieMoteur + (demult * demult) / (nbMotrices * f.inertieRoue));
-    const embr = borne((this.moteur - entree) * colle, -f.coupleEmbrayage * prise, f.coupleEmbrayage * prise);
+    // Antipatinage au départ : c'est l'embrayage qui dose, le moteur garde son régime.
+    prise *= 1 - lance * (1 - this.modTc);
+    // Couple qui garde le moteur et les roues à la même vitesse, effort des pneus compris : embrayage collé, rien ne patine.
+    const inv = (demult * demult * 0.92) / (nbMotrices * f.inertieRoue), charge = trans === "traction" ? gaAv.effort.fx + drAv.effort.fx : trans === "integrale" ? gaAv.effort.fx + drAv.effort.fx + ga.effort.fx + dr.effort.fx : ga.effort.fx + dr.effort.fx;
+    const tenu = ((0.5 / dt) * (this.moteur - entree) + couple / f.inertieMoteur + (charge * f.rayonRoue * demult) / (nbMotrices * f.inertieRoue)) / (1 / f.inertieMoteur + inv);
+    const embr = borne(tenu, -f.coupleEmbrayage * prise, f.coupleEmbrayage * prise);
     this.moteur = Math.max(0, this.moteur + ((couple - embr) / f.inertieMoteur) * dt);
 
     const coupleTotal = embr * demult * 0.92;
     const pontAv = trans === "traction" || trans === "integrale" ? borne((gaAv.w - drAv.w) * f.autobloquant, -900, 900) : 0;
     const pontAr = trans === "propulsion" || trans === "integrale" ? borne((ga.w - dr.w) * f.autobloquant, -900, 900) : 0;
-    const tracAv = trans === "traction" ? coupleTotal / 2 : trans === "integrale" ? (coupleTotal * 0.4) / 2 : 0;
-    const tracAr = trans === "propulsion" ? coupleTotal / 2 : trans === "integrale" ? (coupleTotal * 0.6) / 2 : 0;
+    // Intégrale : 40 % à l'avant, moins quand le nez se déleste, pour que les quatre pneus travaillent ensemble.
+    const partAv = Math.min(0.4, this.chargeAv / Math.max(1, this.chargeAv + this.chargeAr));
+    const tracAv = trans === "traction" ? coupleTotal / 2 : trans === "integrale" ? (coupleTotal * partAv) / 2 : 0;
+    const tracAr = trans === "propulsion" ? coupleTotal / 2 : trans === "integrale" ? (coupleTotal * (1 - partAv)) / 2 : 0;
     this.absActif = 0;
     for (const r of this.roues) {
       let frein = cmd.freinAvant * (r.avant ? f.freinAvant : this.burn ? 0 : f.freinArriere) + r.frein;
@@ -457,5 +474,13 @@ export class Voiture implements Vehicule {
       r.tour += r.w * dt;
     }
   }
+}
+/** Régime où le rapport suivant pousse autant que le rapport engagé : pied au plancher, inutile d'aller au-delà. */
+function passagesIdeaux(f: FicheVoiture): number[] {
+  return f.rapports.slice(0, -1).map((r, i) => {
+    let t = f.rupteur * 0.985; const k = f.rapports[i + 1] / r;
+    while (t > f.rupteur * 0.6 && table(f.couple, t - 50) < table(f.couple, (t - 50) * k) * k) t -= 50;
+    return t;
+  });
 }
 const r2 = (v: Voiture) => (v.u / v.fiche.rayonRoue) * v.demult(v.rapport) * RPM;

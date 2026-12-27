@@ -13,6 +13,10 @@ export interface FichePneu {
   relaxation: number;
   /** Charge de référence (N) : au-delà, le pneu perd un peu d'adhérence relative. */
   chargeRef: number;
+  /** Voitures : adhérence en ligne (freinage, motricité) rapportée à l'adhérence en virage. 1 si absent. */
+  long?: number;
+  /** Voitures : adhérence à l'accélération, même rapport (pneu arrière large, chauffé, posé par le transfert de charge). `long` si absent. */
+  motricite?: number;
 }
 
 export interface Effort {

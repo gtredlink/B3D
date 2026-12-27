@@ -1,6 +1,7 @@
 /** Gabarit d'une moto : la fiche (style, catégorie, architecture, cotes) traduite en silhouette, mécanique et ergonomie. */
 import type { FicheMoto } from "./motos.ts";
 import { ALU, CHROME, NOIRMAT, OR, anodise, mat, matiere, peinture, type Matiere, type P3 } from "./motoFormes.ts";
+import { portraitMoto, type Jante } from "./motoPortraits.ts";
 
 export type Genre = "naked" | "sport" | "retro" | "scrambler" | "trail" | "sm" | "custom" | "gt";
 export type Arch = "mono" | "twin" | "vtwin" | "ltwin" | "triple" | "quatre" | "v4" | "boxer" | "flat6" | "elec";
@@ -27,6 +28,12 @@ export interface Gabarit {
   yC: number; zC: number;
   inv: boolean; rayons: boolean; branches: number; paires: boolean; crampons: boolean;
   disques: number; rDisque: number;
+  /** Dessin des bâtons propre au modèle (voir motoPortraits.ts), à la place de `branches` et `paires`. */
+  dessinJante?: Jante;
+  /** Teintes mécaniques propres au modèle : araignées de disque, étriers, bras oscillant, couronne, platines, fourreaux bas. */
+  teintes?: { frette?: Matiere; etrier?: Matiere; bras?: Matiere; couronne?: Matiere; platine?: Matiere; fourreau?: Matiere };
+  /** Monobras à gauche ou à droite, quand le modèle en a un. */
+  monobras?: boolean;
   cadre: "treillis" | "perimetrique" | "berceau" | "poutre";
   pot: Pot;
   /** Moteur deux temps : chambres de détente. */
@@ -48,7 +55,14 @@ const sombre = (c: number) => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 
 /** Deux-temps carénés des années 90 : sportives quelle que soit leur catégorie au catalogue. */
 export const NINETIES = new Set(["martinet125", "colibri125", "crecerelle250"]);
 
+/** Gabarit complet : celui du genre, puis les corrections du portrait. */
 export function gabarit(f: FicheMoto): Gabarit {
+  const G = gabaritCommun(f);
+  portraitMoto(f.id)?.reglage?.(G);
+  return G;
+}
+
+function gabaritCommun(f: FicheMoto): Gabarit {
   const v = f.visuel, st = v.style, a = f.architecture.toLowerCase(), cat = f.categorie.toLowerCase(), nom = f.nom.toLowerCase();
   const elec = !!f.electrique || a.includes("lectri");
   const cyl = elec ? 0 : Number((/(?<![\w])(\d[\s\u00a0\u202f]\d{3}|\d{3,4})(?!\d)/.exec(f.architecture)?.[1] ?? "600").replace(/\D/g, ""));
@@ -148,7 +162,7 @@ export function gabarit(f: FicheMoto): Gabarit {
     yC: 0.36, zC,
     inv, rayons, branches: variante === "ducale" ? 10 : id === "alouette350" ? 7 : id === "martinet125" || id === "crecerelle250" ? 3 : f.id === "coyote" ? 9 : f.id === "custom" || f.id === "mammouth" ? 5 : st === "mt" || st === "triple" || st === "r1" || variante === "italien" ? 5 : sport ? (variante === "supersport" ? 6 : 5) : genre === "gt" ? 7 : 6, paires: st === "mt" || st === "triple" || st === "r1" || st === "v4" || variante === "italien", crampons: variante === "enduro" || variante === "rallye",
     disques: genre === "retro" && variante !== "cafe" || genre === "custom" && variante !== "tourer" || genre === "scrambler" || (genre === "sm" && variante !== "hyper") || petite && id !== "crecerelle250" || variante === "ducale" ? 1 : 2, rDisque: genre === "sm" || sport ? 0.16 : petite || genre === "retro" ? 0.145 : 0.152,
-    cadre: variante === "cafe" ? "treillis" : cadre, pot, deuxTemps: /2 temps/.test(a), soufflets: id === "hirondelle" || id === "bonneville" || id === "alouette350" || genre === "scrambler", arcGardeBoue: id === "alouette350" ? [-0.75, 0.6] : undefined, bagages: /bagage|valise/i.test(f.description),
+    cadre: variante === "cafe" ? "treillis" : cadre, pot, deuxTemps: /2 temps/.test(a), soufflets: id === "hirondelle" || id === "bonneville" || id === "alouette350" || genre === "scrambler", arcGardeBoue: id === "alouette350" ? [-0.8, 0.52] : undefined, bagages: /bagage|valise/i.test(f.description),
     transmission: f.id === "electrique" || f.id === "etincelle" ? "courroie" : arch === "boxer" || arch === "flat6" || variante === "gt" || variante === "sport-gt" ? "cardan" : genre === "custom" ? "courroie" : "chaine",
     amortisseurs: variante === "ducale" ? 0 : genre === "retro" || genre === "custom" || genre === "scrambler" || variante === "bagger" ? 2 : 1,
     bassin: e.b, poignee: e.p, pied: e.pied, reach: e.reach, couche: e.couche,

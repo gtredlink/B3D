@@ -167,7 +167,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     } else {
       const aerX = Math.min(liDash * 0.42, wBand * 0.44), rond = it.aerateurs === "ronds";
       // Au milieu : sous la dalle continue, sinon à droite de l'écran ou de l'autoradio.
-      const milieu = it.ecran === "continu" ? [xC + 0.29, xC + 0.42] : it.combine === "central" ? [] : [Math.min(aerX - 0.13, 0.2)];
+      const milieu = it.centre ? [] : it.ecran === "continu" ? [xC + 0.29, xC + 0.42] : it.combine === "central" ? [] : [Math.min(aerX - 0.13, 0.2)];
       for (const x of [-aerX, ...milieu, aerX]) {
         if (Math.abs(x) + 0.065 > demiInt(zB, yB - 0.035, 0.1)) continue;
         const z = zB - creuxDe(x), incl = Math.sign(x) * -0.2 * Math.min(1, Math.abs(x) / 0.3);
@@ -299,15 +299,27 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   // Écran central ou autoradio, et console.
   {
     const x = it.ecran === "horizontal" ? 0.07 : it.ecran === "vertical" ? 0.05 : 0.02, avecCadrans = it.combine === "ecran";
-    const pose = { tablette: [0.23, 0.13, 0.05, 0.004, -0.16], horizontal: [0.35, 0.2, 0.015, 0.03, 0], vertical: [0.2, 0.25, -0.075, 0.03, avecCadrans ? 0 : -0.14], integre: [0.21, 0.108, -0.066, 0.012, -0.08] }[it.ecran as "tablette"] as number[] | undefined;
+    const pose = { tablette: [0.23, 0.13, 0.05, 0.004, -0.16], horizontal: [0.35, 0.2, 0.015, 0.03, 0], vertical: [0.2, 0.25, -0.075, 0.03, avecCadrans ? 0 : -0.14], integre: [0.21, 0.108, -0.066, 0.012, -0.08], epure: [0.375, 0.225, 0.012, 0.035, -0.05] }[(it.epure && it.ecran === "horizontal" ? "epure" : it.ecran) as "tablette"] as number[] | undefined;
     if (pose && !barquette) {
-      const [l, hE, dy, dz, rx] = pose, ry = it.ecran === "integre" ? -0.1 : 0, z = zB + dz;
+      const [l0, hE, dy0, dz, rx] = pose, l = l0 * (it.largeEcran ?? 1), dy = it.centre === "haut" ? -0.124 : dy0, ry = it.ecran === "integre" ? -0.1 : 0, z = zB + dz;
       const y = Math.min(yB + dy, yOeil - 0.2 - hE / 2, plafondBoite(z - 0.04, z + 0.02, l / 2 + x) - 0.06 - hE / 2);
       const base = place(x, y, z, rx, ry), sur = (px: number, py: number, pz: number) => base.clone().multiply(place(px, py, pz));
       so.geo(galet(l, hE, 0.018, 0.008, 1), M.LAQUE, 0x050506, base);
       const page = (px: number, py: number, lp: number, hp: number, jour: number, nuit: number, k = 0) => { so.geo(new THREE.PlaneGeometry(lp, hp), M.TISSU, jour, sur(px, py, 0.0098 + k * 0.0012)); lum.geo(new THREE.PlaneGeometry(lp, hp), 0, nuit, sur(px, py, 0.012 + k * 0.0012)); };
-      page(0, 0, l - 0.018, hE - 0.018, 0x142231, 0x16345f);
       const yBas = -hE / 2 + 0.024;
+      if (it.epure) {
+        // Carte claire et son itinéraire, volet gris de la voiture vue de dessus, barre de raccourcis.
+        const haut = it.ecran === "vertical", L = l - 0.014, H = hE - 0.014, ld = L * 0.36, hb = 0.022, r = 0.036;
+        page(0, 0, L, H, 0x0c0e12, 0x0e1624);
+        const xm = haut ? 0 : ld / 2, ym = haut ? -H * 0.14 + hb / 2 : hb / 2, lm = haut ? L : L - ld, hm = haut ? H * 0.72 - hb : H - hb;
+        page(xm, ym, lm, hm, 0xb9c2c0, 0x2c3a44, 1);
+        for (const [u, v, a, b] of [[0, 0.22, 1, 0.022], [0, -0.26, 1, 0.022], [-0.24, 0, 0.02, 1], [0.27, 0, 0.02, 1]]) page(xm + u * lm, ym + v * hm, a * lm, b * hm + (b < 1 ? 0.001 : 0), 0xe6e9e8, 0x4b5a66, 2);
+        page(xm - 0.24 * lm, ym - 0.02 * hm, 0.006, 0.48 * hm, 0x3a7bff, 0x4f8cff, 3); page(xm + 0.015 * lm, ym + 0.22 * hm, 0.52 * lm, 0.006, 0x3a7bff, 0x4f8cff, 3);
+        if (!haut) { page(-L / 2 + ld / 2, hb / 2, ld, H - hb, avecCadrans ? 0x0a0c10 : 0xd3d6d9, avecCadrans ? 0x0b0f16 : 0x39424c, 1); if (!avecCadrans) { page(-L / 2 + ld / 2, hb / 2, 0.036, 0.082, 0xf3f4f5, 0xaeb8c4, 2); page(-L / 2 + ld / 2, hb / 2 + 0.002, 0.026, 0.040, 0x3c434c, 0x1a2028, 3); } }
+        for (let i = 0; i < 6; i++) page((i - 2.5) * L * 0.12, -H / 2 + hb / 2, 0.011, 0.011, [0xdfe9ff, 0x4fd08a, 0x3a7bff, 0xffb347, 0xdfe9ff, 0xff5a4a][i], [0xdfe9ff, 0x4fd08a, 0x3a7bff, 0xffb347, 0xdfe9ff, 0xff5a4a][i], 1);
+        if (avecCadrans) for (const s of [-1, 1]) cadran(new THREE.Vector3(x + (haut ? s * 0.045 : -L / 2 + ld / 2), y + (haut ? H / 2 - 0.045 : hb / 2 - s * 0.045), z + 0.019), r, s < 0, true);
+      } else {
+      page(0, 0, l - 0.018, hE - 0.018, 0x142231, 0x16345f);
       for (let i = 0; i < 3; i++) page((i - 1) * l * 0.27, yBas, l * 0.22, 0.014, [0x6fd3ff, 0xdfe9ff, 0xffb347][i], [0x6fd3ff, 0xffffff, 0xffb347][i], 1);
       if (avecCadrans) {
         // Les deux cadrans occupent le côté conducteur (ou le haut) de l'écran.
@@ -315,6 +327,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
         for (const s of [-1, 1]) cadran(new THREE.Vector3(x + cx + s * 0.045, y + cy, z + 0.017), r, s < 0, true);
         if (it.ecran === "horizontal") { page(l * 0.27, 0.02, 0.115, 0.115, 0x2c4438, 0x1f4a44, 1); page(l * 0.27, 0.02, 0.008, 0.115, 0x8fd0ff, 0x6fd3ff, 2); }
       } else { page(-l * 0.2, 0.012, l * 0.42, hE * 0.42, 0x2c4438, 0x1f4a44, 1); page(l * 0.24, 0.012, l * 0.3, 0.006, 0xdfe9ff, 0xdfe9ff, 1); }
+      }
       if (it.ecran === "horizontal") so.geo(new THREE.BoxGeometry(0.09, 0.05, 0.06), M.PLASTIQUE, NOIR, place(x, y - 0.03, z - 0.035));
     } else if (it.autoradio && it.ecran === "aucun" && !barquette && it.combine !== "central") {
       const y = yB - 0.066 - Math.max(0, it.hautDecor - 0.05);
@@ -323,8 +336,32 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       for (const s of [-1, 1]) so.geo(new THREE.CylinderGeometry(0.012, 0.013, 0.014, 12).rotateX(Math.PI / 2), o.ancien ? M.CHROME : M.ALU, ALU, place(0.02 + s * 0.068, y, zB + 0.02));
     }
   }
+  if (it.centre) {
+    // Façade centrale : panneau laqué bordé de métal, aérateurs ou second écran, rangée de commandes.
+    const x = 0.02, z = zB + 0.013, w = 0.25, boite = (px: number, py: number, l: number, h: number, mat: number, teinte: number, dz = 0) => so.geo(new THREE.BoxGeometry(l, h, 0.008), mat, teinte, place(px, yB + py, z + dz));
+    so.geo(new THREE.BoxGeometry(w, 0.24, 0.05), M.LAQUE, 0x0b0c0f, place(x, yB - 0.136, zB - 0.012));
+    for (const s of [-1, 1]) boite(x + s * w * 0.5, -0.136, 0.005, 0.24, M.ALU, ALU);
+    if (it.centre === "ecran") {
+      boite(x, -0.186, w - 0.03, 0.092, M.LAQUE, 0x050608, 0.002);
+      for (const [dest, dz] of [[so, 0.0068], [lum, 0.008]] as const) for (let i = 0; i < 4; i++) dest.geo(new THREE.PlaneGeometry(0.04, 0.03), dest === so ? M.TISSU : 0, i === 0 || i === 3 ? 0x8c1a22 : 0x24303f, place(x + (i - 1.5) * 0.052, yB - 0.182, z + dz));
+    } else {
+      const haut = it.centre === "haut", y = haut ? -0.043 : -0.082 - Math.max(0, it.hautDecor - 0.03), n = it.aerateurs === "ronds" ? (haut ? 2 : 4) : 2;
+      for (let i = 0; i < n; i++) {
+        const px = x + ((i + 0.5) / n - 0.5) * (w - 0.02), r = haut ? 0.03 : 0.025;
+        if (it.aerateurs === "ronds") {
+          so.geo(new THREE.CylinderGeometry(r, r, 0.012, 12).rotateX(Math.PI / 2), M.ALU, ALU, place(px, yB + y, z)); so.geo(new THREE.CircleGeometry(r * 0.84, 12), M.PLASTIQUE, 0x08090a, place(px, yB + y, z + 0.0065));
+          for (const a of [0, Math.PI / 2]) so.geo(new THREE.PlaneGeometry(r * 1.6, 0.004), M.PLASTIQUE, 0x4a4d53, place(px, yB + y, z + 0.007, 0, 0, a));
+        } else {
+          boite(px, y, 0.108, 0.044, M.ALU, 0x8d929a); boite(px, y, 0.1, 0.037, M.PLASTIQUE, 0x08090a, 0.002);
+          for (const dy of [-0.009, 0.004]) so.geo(new THREE.PlaneGeometry(0.094, 0.004), M.PLASTIQUE, 0x4a4d53, place(px, yB + y + dy, z + 0.0065));
+        }
+      }
+      if (haut) for (const s of [-1, 0, 1]) { so.geo(new THREE.CylinderGeometry(0.018, 0.019, 0.014, 12).rotateX(Math.PI / 2), M.ALU, ALU, place(x + s * 0.072, yB - 0.212, z + 0.006)); lum.geo(new THREE.RingGeometry(0.019, 0.022, 12), 0, it.lueur, place(x + s * 0.072, yB - 0.212, z + 0.004)); }
+      else { boite(x, y - 0.045, w - 0.03, 0.02, M.ALU, 0x9aa0a8); for (let i = 0; i < 6; i++) boite(x + (i - 2.5) * 0.034, y - 0.045, 0.028, 0.014, M.PLASTIQUE, 0x1a1c20, 0.002); lum.geo(new THREE.PlaneGeometry(0.19, 0.004), 0, it.lueur, place(x, yB + y - 0.045, z + 0.008)); }
+    }
+  }
   so.geo(galet(Math.min(0.19, wPlancher * 0.24), 0.19, 0.32, 0.04, seg), M.PLASTIQUE, 0x1a1b1f, place(0, yPl + 0.19, zB + 0.1, -0.5));
-  if (it.ecran !== "horizontal" && it.ecran !== "vertical") for (const x of [-0.045, 0.045]) { so.geo(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), M.ALU, ALU, place(x, yB - 0.188, zB - 0.056, 2.12)); lum.geo(new THREE.RingGeometry(0.02, 0.023, 14), 0, it.lueur, place(x, yB - 0.192, zB - 0.048, 0.55)); }
+  if (it.ecran !== "horizontal" && it.ecran !== "vertical" && !it.centre) for (const x of [-0.045, 0.045]) { so.geo(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), M.ALU, ALU, place(x, yB - 0.188, zB - 0.056, 2.12)); lum.geo(new THREE.RingGeometry(0.02, 0.023, 14), 0, it.lueur, place(x, yB - 0.192, zB - 0.048, 0.55)); }
   if (it.levier === "manuel") { so.geo(new THREE.CylinderGeometry(0.008, 0.01, 0.14, 8), M.ALU, ALU, place(0.0, yPl + 0.3, zOeil - 0.2, -0.2)); so.geo(new THREE.SphereGeometry(0.026, 12, 8), M.LAQUE, 0x0c0d0f, place(0, yPl + 0.375, zOeil - 0.215)); }
   else if (it.levier === "selecteur") { so.geo(galet(0.045, 0.08, 0.06, 0.018, 1), M.LAQUE, 0x0c0d0f, place(0, yPl + 0.3, zOeil - 0.18, -0.25)); so.geo(new THREE.BoxGeometry(0.08, 0.008, 0.12), M.ALU, ALU, place(0, yPl + 0.258, zOeil - 0.18)); }
   else so.geo(new THREE.CylinderGeometry(0.028, 0.03, 0.016, 16), M.ALU, ALU, place(0, yPl + 0.262, zOeil - 0.18));
@@ -373,7 +410,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       const xt = x + (nb === 1 ? 0 : ((i + 0.5) / nb - 0.5) * largeSur * 0.85);
       // Appuie-tête posé seulement s'il tient entièrement sous le pavillon / la lunette arrière.
       if (!decouvert && yTete + hTete * 0.55 > plafondBoite(zTete - 0.06, zTete + 0.08, Math.abs(xt) + 0.13) - 0.045) continue;
-      so.geo(galet(0.22, hTete, 0.095, 0.04, seg), M.TISSU, CUIR, place(xt, yTete, zTete, incl));
+      so.geo(galet(0.22, hTete, 0.095, 0.04, seg), M.TISSU, it.tetes ?? CUIR, place(xt, yTete, zTete, incl));
       for (const sx of [-0.045, 0.045]) so.geo(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 6), M.ALU, ALU, place(xt + sx, yTete - 0.1, zTete - Math.sin(incl) * 0.1, incl));
     }
     if (o.ecossais && !banquette) for (let i = -2; i <= 2; i++) so.geo(new THREE.BoxGeometry(0.012, hd * 0.68, 0.004), M.TISSU, i % 2 ? 0xb5121b : 0xd9dadc, place(x + i * 0.045, yAss + 0.04 + hd * 0.45, z + 0.115 + Math.sin(incl) * hd * 0.45, incl));
@@ -391,18 +428,24 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       const yCap = plafondBoite(zBanq + 0.05, zHautDoss + 0.1, 0.52) - 0.06;
       if (yCap - yA > 0.36) {
         const demiBanq = Math.max(0.32, Math.min(demiIntPlage(zBanq - 0.15, zHautDoss + 0.06, yA + 0.28, 0.095) - 0.02, li * 0.46));
-        siege(0, zBanq, demiBanq * 2, true);
+        // La banquette tient entre les coquilles des roues arrière, sinon son cuir se voit dans le passage.
+        const demiRoues = zHautDoss + 0.1 > c.zEssAr - c.arche ? Math.max(0.32, carene.demi(c.zEssAr) - 0.31) : 99;
+        siege(0, zBanq, Math.min(demiBanq, demiRoues) * 2, true);
       }
     }
   }
 
   // Contre-portes : panneau, accoudoir et poignée, strictement à l'intérieur des flancs sur toute leur longueur.
   for (const s of [-1, 1]) {
-    const z0 = zAv + 0.12, z1 = Math.max(z0 + 0.3, Math.min(zAr - 0.06, ca.zPorteAr + 0.22)), zc = (z0 + z1) / 2;
+    // Baie très avancée : la contre-porte reste entre les passages de roue.
+    const z0 = it.epure ? Math.max(zAv + 0.12, c.zEssAv + c.arche + 0.17) : zAv + 0.12, z1 = Math.max(z0 + 0.3, Math.min(zAr - 0.06, ca.zPorteAr + 0.22, it.epure ? c.zEssAr - c.arche - 0.17 : 99)), zc = (z0 + z1) / 2;
     const hMax = Math.min(carene.haut(zc) - 0.04, plafondBoite(z0, z1, demiIntPlage(z0, z1, yPl + 0.3, 0.095)) - 0.05);
     const hP = Math.max(0.22, hMax - yPl - 0.04);
     const xP = Math.max(0.22, demiIntPlage(z0, z1, yPl + hP * 0.5, 0.095) - 0.025);
-    so.geo(galet(0.045, hP, z1 - z0, 0.02, 1), M.TISSU, GARNI, place(s * xP, yPl + hP * 0.5 + 0.02, zc));
+    // Au droit de la roue arrière, seul le haut du panneau continue : sa garniture se verrait dans le passage de roue.
+    const zArche = Math.max(z0 + 0.3, Math.min(z1, c.zEssAr - c.arche - 0.02)), yHaut = yPl + hP + 0.02, yArche = m.r + c.arche + 0.02;
+    so.geo(galet(0.045, hP, zArche - z0, 0.02, 1), M.TISSU, GARNI, place(s * xP, yPl + hP * 0.5 + 0.02, (z0 + zArche) / 2));
+    if (z1 - zArche > 0.02 && yHaut - yArche > 0.03) so.geo(new THREE.BoxGeometry(0.045, yHaut - yArche, z1 - zArche + 0.02), M.TISSU, GARNI, place(s * xP, (yHaut + yArche) / 2, (zArche + z1) / 2 - 0.01));
     so.geo(galet(0.08, 0.045, (z1 - z0) * 0.52, 0.02, 1), M.TISSU, CUIR, place(s * (xP - 0.035), yPl + hP * 0.56, Math.min(z1 - 0.2, zOeil + 0.05)));
     so.geo(new THREE.BoxGeometry(0.012, 0.02, 0.085), M.ALU, ALU, place(s * (xP - 0.028), yPl + hP * 0.72, Math.max(z0 + 0.15, zOeil - 0.18)));
     so.geo(new THREE.BoxGeometry(0.01, Math.min(0.03, it.hautDecor), (z1 - z0) * 0.6), matDecor, it.teinteDecor, place(s * (xP - 0.022), yPl + hP * 0.84, zc));
@@ -466,7 +509,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     } else {
       vo.geo(new THREE.BoxGeometry(l, it.volant === "deux" ? 0.046 : 0.03, 0.012), M.PLASTIQUE, TEINTE, place(Math.cos(a) * d, Math.sin(a) * d, 0.008, 0, 0, a));
       // Touches et insert de branche.
-      vo.geo(new THREE.BoxGeometry(bas ? 0.05 : 0.045, 0.014, 0.004), bas ? M.ALU : M.LAQUE, bas ? ALU : 0x34373d, place(Math.cos(a) * (bas ? 0.09 : 0.08), Math.sin(a) * (bas ? 0.09 : 0.08), 0.016, 0, 0, a));
+      const metal = bas || it.branches;
+      vo.geo(new THREE.BoxGeometry(bas && it.branches ? 0.085 : bas ? 0.05 : 0.045, bas && it.branches ? 0.022 : 0.014, 0.004), metal ? M.ALU : M.LAQUE, metal ? ALU : 0x34373d, place(Math.cos(a) * (bas ? 0.09 : 0.08), Math.sin(a) * (bas ? 0.09 : 0.08), 0.016, 0, 0, a));
     }
   }
   const ai = new Soupe(), L_AIG = it.combine === "ecran" || barquette ? 0.037 : it.combine === "cinq" || it.combine === "trois" || it.combine === "dalle" ? 0.043 : 0.047;

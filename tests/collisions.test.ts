@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chocs, type Obstacle } from "../src/chocs.ts";
-import { appliquerImpactDegats, creerDegats, reparerDegats } from "../src/degats.ts";
+import { appliquerImpactDegats, creerDegats, enfoncementChoc, reparerDegats } from "../src/degats.ts";
 import { contactBoiteFixe, contactBoites, contactSegment, corpsDe, heurter } from "../src/physique/collisions.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
@@ -79,12 +79,19 @@ test("contactSegment : aucun contact si la boîte est loin du rail", () => {
   assert.equal(contactSegment(a, 0, -20, 0, 20, 0.25), null);
 });
 
-test("dégâts : courbe réaliste selon la vitesse (8, 22, 55, 110, 200 km/h) et réparation complète", () => {
-  // ~8 km/h (2.2 m/s) : absorbé par le pare-chocs, 0 % de dégâts
+test("dégâts : courbe réaliste selon la vitesse (4, 8, 22, 55, 110, 200 km/h) et réparation complète", () => {
+  // Au pas (3,6 km/h) : le pare-chocs plie et revient
   const d0 = creerDegats();
+  assert.equal(appliquerImpactDegats(d0, 0, -1.9, 1, false).delta, 0);
+  assert.equal(enfoncementChoc(1), 0);
+  // ~8 km/h : la tôle marque, la mécanique n'a rien
   const r0 = appliquerImpactDegats(d0, 0, -1.9, 2.2, false);
-  assert.equal(r0.delta, 0);
-  assert.equal(d0.total, 0);
+  assert.ok(r0.delta > 0 && d0.total < 0.02 && !d0.phareCasse && r0.roueTouchee < 0, `8 km/h : ${d0.total}`);
+  // Écrasement, cm : ordre de grandeur des essais de choc
+  for (const [kmh, min, max] of [[8, 2, 6], [15, 9, 16], [30, 24, 36], [56, 50, 70]] as const) {
+    const cm = enfoncementChoc(kmh / 3.6) * 34;
+    assert.ok(cm >= min && cm <= max, `${kmh} km/h : ${cm.toFixed(1)} cm`);
+  }
 
   // ~22 km/h (6.1 m/s) : léger accrochage (< 10 %), aucune casse majeure
   const d1 = creerDegats();

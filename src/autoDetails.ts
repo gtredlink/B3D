@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { M, N, P, Soupe } from "./autoCoque.ts";
 import type { Caisse } from "./autoCaisse.ts";
 import { hacher } from "./autoStyles.ts";
+import { Outils, portraitDe } from "./autoPortraits.ts";
 
 const NOIR = 0x0b0c0e, FOND = 0x14161b, BRUT = 0x1a1b1e, CHROME = 0xdfe3e8, ARGENT = 0xbac2cc;
 const ROUGE_FOND = 0x7a0c12, ROUGE = 0xb8141c, ROUGE_VIF = 0xe81e28, RECUL = 0xeef3f8;
@@ -186,6 +187,10 @@ export function faces(ca: Caisse) {
     patch(sens, 0, halfW, cy - halfH, cy + halfH, 0.015, M.PLASTIQUE, PLAQUE, piece, 3, 1);
     patch(sens, halfW - 0.048, halfW - 0.004, cy - halfH + 0.003, cy + halfH - 0.003, 0.018, M.PLASTIQUE, BLEU_EU, piece, 1, 1);
   };
+
+  // Visage relevé sur la vraie voiture : il remplace toutes les formes génériques.
+  const portrait = portraitDe(m);
+  if (portrait?.visage) { const outils = new Outils(ca, { patch, disque, anneau, barre, plaque }); portrait.visage(outils); outils.repetiteurs(); outils.doubler(); return; }
 
   // ---------- Face avant ----------
   const yN = t.nez - 0.03, yB = t.garde + t.releveAv;
@@ -548,16 +553,26 @@ export function faces(ca: Caisse) {
     } else if (m.signature === "s16" || m.id === "s16") {
       // Grands yeux félins : pointe basse près de la calandre, dos bombé qui remonte et file sur l'aile (suite sur le flanc dans `accessoires`).
       const { x0, x1, bas: yBas, haut: yHaut } = phareS16(m, t, c, carene);
-      patch(-1, x0 - 0.006, x1, (u) => yBas(u) - 0.007, (u) => yHaut(u) + 0.007, 0.006, M.LAQUE, FOND, 0, 22, 3);
-      patch(-1, x0 + 0.006, x1, (u) => yBas(u) + 0.003, (u) => yHaut(u) - 0.003, 0.011, M.PHARE, ARGENT, 0, 22, 3);
+      // Verre taillé d'une pièce dans la tôle, de la calandre à la pointe sur l'aile : il suit le galbe et passe l'angle sans raccord.
+      const outil = new Outils(ca, { patch, disque, anneau, barre, plaque }), nU = 6;
+      const optique = (e: number, mat: number, coul: number) => {
+        const face: [number, number][] = [], X = (u: number) => x0 + (x1 - x0) * u + (u === 0 ? -e : 0);
+        for (let i = 0; i <= nU; i++) face.push([X(i / nU), yBas(i / nU) - e]);
+        face.push([W * 1.1, yBas(1) - e], [W * 1.1, yHaut(1) + 0.16 + e]);
+        for (let i = nU; i >= 0; i--) face.push([X(i / nU), yHaut(i / nU) + e]);
+        // Vue de côté : le haut longe la ligne d'aile, le bas remonte en courbe jusqu'à la pointe, haute et reculée.
+        const b0 = yBas(1), fin = 0.37, ligne = (d: number) => carene.haut(c.zAv + d) - 0.013 + e, cote: [number, number][] = [[-0.1, b0 - 0.12]];
+        for (let i = 0; i <= 3; i++) { const u = i / 3, d = 0.13 + (fin - 0.13) * u; cote.push([d + e, b0 - e + (ligne(fin) - 0.008 - b0) * Math.pow(u, 1.45)]); }
+        for (const d of [fin, 0.25, 0.14]) cote.push([d, ligne(d)]);
+        cote.push([-0.1, ligne(0.14)]);
+        outil.zone(-1, { face, cote }, mat, coul);
+      };
+      optique(0.007, M.LAQUE, FOND); optique(0, M.PHARE, ARGENT); outil.doubler();
       for (const [u, rr] of [[0.40, 0.031], [0.70, 0.044]] as const) {
         const cx = x0 + (x1 - x0) * u, cy = (yBas(u) + yHaut(u)) / 2;
         anneau(-1, cx, cy, rr * 0.86, rr * 0.86, rr + 0.004, rr + 0.004, 0.015, M.CHROME, 0xaab4be, 0, 18);
         disque(-1, cx, cy, rr * 0.84, rr * 0.84, 0.016, M.PHARE, BLANC, 0, 16);
       }
-      // Sous le passage face / aile, la tôle prend la teinte du verre : aucun éclat de peinture au raccord.
-      const lb = yBas(1), lh = yHaut(1), zl = carene.surFace(-1, x1 - 0.005, (lb + lh) / 2, new THREE.Vector3()).z - 0.03;
-      so.inter([(k) => zl - v()[k + 2], (k) => v()[k + 2] - (zl + 0.16), (k) => lb + (lh - lb) * Math.pow(Math.max(0, (v()[k + 2] - zl - 0.02) / 0.19), 1.7) + 0.006 - v()[k + 1], (k) => v()[k + 1] - (lh - 0.004)], (k) => so.n[k] === N.FLANC && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = ARGENT; });
       // Clignotant à ampoule ambre dans la pointe intérieure.
       patch(-1, x0 + (x1 - x0) * 0.14, x0 + (x1 - x0) * 0.24, (u) => yBas(0.14 + 0.10 * u) + 0.012, (u) => yHaut(0.14 + 0.10 * u) - 0.016, 0.015, M.CLIGNO, 0, 0, 4, 1);
       xPhIn = x0 - 0.004; yPhBas = yBas(0.6); yPhHaut = yHaut(0.8);
@@ -2049,9 +2064,10 @@ function equiperDecouvert(ca: Caisse) {
   }
   const pont = (z: number, x: number) => carene.surDessus(z, Math.abs(x), new V3()).y;
   if (t.corps === "barquette") { equiperBarquette(ca, tube, pont); return; }
+  if (portraitDe(m)?.sansCapote) return;
   // Arceaux : deux U dont les pieds entrent dans le pont, juste derrière les appuie-tête.
   const zA = c.zFin + 0.035, xA = m.l * 0.205, wA = 0.115;
-  for (const s of [-1, 1]) {
+  if (m.id !== "mx") for (const s of [-1, 1]) {
     const y0 = Math.min(pont(zA, xA - wA), pont(zA, xA + wA)) - 0.02, y1 = Math.min(m.h - 0.10, y0 + 0.25);
     const pts = [[-wA, y0], [-wA, y0 + (y1 - y0) * 0.6], [-wA * 0.62, y1 - 0.012], [0, y1], [wA * 0.62, y1 - 0.012], [wA, y0 + (y1 - y0) * 0.6], [wA, y0]].map(([x, y]) => new V3(s * xA + x, y, zA));
     tube(pts, m.id === "brise" ? 0.021 : 0.016, m.id === "brise" ? M.LAQUE : M.ALU, m.id === "brise" ? 0x131417 : 0xc8ccd2, 22);
@@ -2111,6 +2127,7 @@ function equiperBarquette(ca: Caisse, tube: (pts: THREE.Vector3[], r: number, ma
 /** Accessoires posés sur la surface, des deux côtés : rétroviseurs, poignées, essuie-glaces, antenne, échappements, barres de toit. */
 export function accessoires(ca: Caisse) {
   const { so, t, c, carene, m, couleur } = ca, p = new THREE.Vector3(), h = hacher(m.id), q = carene.p.q, seg = q >= 1 ? 14 : 8, W = m.l / 2;
+  const portrait = portraitDe(m);
   const decouvert = t.corps === "cabriolet" || t.corps === "barquette", ancien = m.carrosserie === "classique" || ["bronco68", "heritage", "kitsune_240"].includes(m.id);
   /** Lèvre ou spatule galbée posée sur le dessus (capot, malle) en suivant le galbe transversal. */
   const lameSurface = (z0: number, z1: number, hauteur: number, epais: number, chute: number, halfW: number, coul: number, mat: number, piece = 0) => {
@@ -2174,7 +2191,7 @@ export function accessoires(ca: Caisse) {
       so.facette(P3(xa, ya, z0 - 0.002, 0, 0, -1), P3(xb, tb, z0 - 0.002, 0, 0, -1), P3(xa, ta, z0 - 0.002, 0, 0, -1), M.PLASTIQUE, NOIR);
     }
   };
-  for (const s of [-1, 1]) {
+  for (const s of portrait?.nu ? [] : [-1, 1]) {
     // Rétroviseur : pied, coquille galbée et miroir.
     if (t.corps !== "barquette") {
       const z = ca.zPorte + 0.13, y = carene.haut(z) + 0.035;
@@ -2182,7 +2199,7 @@ export function accessoires(ca: Caisse) {
       const x = p.x - 0.015, coque = new THREE.SphereGeometry(1, seg, Math.max(6, seg - 4));
       const s16 = m.signature === "s16" || m.id === "s16";
       const grosRetro = ["facteur", "atelier", "baroudeur", "colosse"].includes(m.id) ? 1.32 : ["4x4", "mulet"].includes(m.id) ? 1.15 : 1;
-      const retroNoir = ["4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier", "quadri", "avant_rs", "gti7", "zephyr_r", "gti", "altair", "m4", "vipere", "rallye"].includes(m.id);
+      const retroNoir = ["4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier", "quadri", "avant_rs", "gti7", "zephyr_r", "gti", "altair", "m4", "vipere", "rallye", "citadine", "libellule", "luciole"].includes(m.id);
       const fin = ["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id);
       so.geo(new THREE.BoxGeometry(0.062, 0.026, 0.05), M.LAQUE, NOIR, place(new THREE.Vector3(s * (x + 0.03), y - 0.01, z + 0.005), [0, 0, s * 0.15]), P.RETRO);
       so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 || retroNoir || (h >>> 9) % 4 === 0 ? NOIR : couleur, place(new THREE.Vector3(s * (x + (s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro)), y + 0.028, z - 0.004), [0, s * 0.22, 0], s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro]), P.RETRO);
@@ -2201,9 +2218,10 @@ export function accessoires(ca: Caisse) {
       so.geo(new THREE.BoxGeometry(0.012, ancien ? 0.02 : 0.028, ancien ? 0.11 : 0.17), ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : couleur, place(new THREE.Vector3(s * (p.x + (ancien ? 0.012 : 0.004)), y, z)), P.PORTE);
       if (!ancien) so.geo(new THREE.BoxGeometry(0.004, 0.05, 0.2), M.PLASTIQUE, NOIR, place(new THREE.Vector3(s * (p.x - 0.0005), y, z)), P.PORTE);
     };
-    if (t.corps !== "barquette") { poignee(ca.zMontant - 0.16); if (t.portes === 4) poignee(ca.zPorteAr - 0.2); }
+    if (t.corps !== "barquette" && !portrait?.sansPoignee) { poignee(ca.zMontant - 0.16); if (t.portes === 4) poignee(ca.zPorteAr - 0.2); }
     // Ouïes / écopes latérales d'aile avant sur les coupés et GT.
-    if (m.id === "sterling") {
+    if (portrait?.pieces) { /* ouïes dessinées par le portrait */
+    } else if (m.id === "sterling") {
       // Lame latérale chromée signature derrière le passage de roue avant.
       const z0 = c.zEssAv + c.arche + 0.045, z1 = z0 + 0.30, yc = t.caractAv + 0.085;
       const gS2 = (z: number, y: number, d: number) => { carene.surFlanc(z, y, p); return S9(new THREE.Vector3(s * (p.x + d), y, z), new THREE.Vector3(s, 0, 0)); };
@@ -2256,10 +2274,6 @@ export function accessoires(ca: Caisse) {
           if (s * (zb - za) < 0) { so.facette(A, B, C, mat, coul); so.facette(A, C, D, mat, coul); } else { so.facette(A, C, B, mat, coul); so.facette(A, D, C, mat, coul); }
         }
       };
-      const ph = phareS16(m, t, c, carene), l0 = ph.bas(1), h0 = ph.haut(1), za = carene.surFace(-1, ph.x1 - 0.005, (l0 + h0) / 2, p).z - 0.012, zb = za + 0.18;
-      const bl = (u: number) => l0 + (h0 + 0.018 - l0) * Math.pow(u, 1.7), hl = (u: number) => Math.min(h0 + 0.022 * u, carene.haut(za + 0.18 * u) - 0.012);
-      bande(za, zb + 0.008, (u) => bl(u) - 0.007, (u) => Math.max(bl(u) - 0.006, hl(u) + 0.007), 0.005, M.LAQUE, FOND);
-      bande(za, zb, (u) => bl(u) + 0.003, (u) => Math.max(bl(u) + 0.003, hl(u) - 0.003), 0.010, M.PHARE, ARGENT);
       const fe = feuS16(m, t, c), zc = carene.surFace(1, fe.x1 - 0.02, fe.y, p).z, zd = zc - 0.24, k = (u: number) => Math.pow(Math.max(0, 1 - u), 0.62), mil = (u: number) => fe.y + 0.034 * u;
       bande(zc, zd - 0.006, (u) => mil(u) - fe.hh * k(u) - 0.006, (u) => mil(u) + fe.hh * 0.96 * k(u) + 0.006, 0.006, M.LAQUE, FOND);
       bande(zc, zd, (u) => mil(u) - fe.hh * k(u) + 0.003 * (1 - u), (u) => mil(u) + (fe.hh * 0.96 - 0.003) * k(u), 0.011, M.FEU, ROUGE);
@@ -2276,13 +2290,13 @@ export function accessoires(ca: Caisse) {
       }
     }
     // Répétiteur de clignotant ovale discret sur l'aile avant des modernes.
-    if (["swift", "gti", "gti7", "altair", "zephyr_r", "luciole", "citadine", "colibri", "libellule", "mistral"].includes(m.id)) {
+    if (!portrait?.pieces && ["swift", "gti", "gti7", "altair", "zephyr_r", "luciole", "citadine", "colibri", "libellule", "mistral"].includes(m.id)) {
       const zRep = c.zEssAv + c.arche + 0.065, yRep = t.garde + 0.36;
       carene.surFlanc(zRep, Math.min(yRep, carene.haut(zRep) - 0.06), p);
       so.geo(new THREE.CircleGeometry(1, 10), M.CLIGNO, 0, place(new THREE.Vector3(s * (p.x + 0.006), Math.min(yRep, carene.haut(zRep) - 0.06), zRep), [0, s * Math.PI / 2, 0], [0.028, 0.013, 1]));
     }
     // Barres de toit.
-    if ((m.carrosserie === "break" || m.carrosserie === "suv" || m.carrosserie === "4x4" || m.carrosserie === "monospace") && q >= 1 && m.id !== "fjord" && m.id !== "urus" && m.id !== "puce") {
+    if ((m.carrosserie === "break" || m.carrosserie === "suv" || m.carrosserie === "4x4" || m.carrosserie === "monospace") && q >= 1 && m.id !== "fjord" && m.id !== "urus" && m.id !== "puce" && m.id !== "eclair_y" && m.id !== "foudre_x") {
       const zR0 = Math.max(c.zHaut + 0.16, c.zSommet), zR1 = c.zFin - 0.14, pts: THREE.Vector3[] = [];
       for (let i = 0; i <= 8; i++) { const z = zR0 + ((zR1 - zR0) * i) / 8, x = carene.vitre(z, carene.rive(z)) - 0.050; carene.surDessus(z, x, p); pts.push(new THREE.Vector3(s * x, p.y + (i === 0 || i === 8 ? 0.002 : 0.014), z)); }
       so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.011, 6), M.ALU, m.carrosserie === "4x4" || m.id === "avant_rs" ? NOIR : 0xc8ccd2);
@@ -2298,7 +2312,7 @@ export function accessoires(ca: Caisse) {
       }
     }
     // Échappements selon l'identité du modèle.
-    if (!m.electrique) {
+    if (!m.electrique && !portrait?.pieces) {
       const ech = t.echappement, yE = t.garde + t.releveAr + 0.07;
       if (ech === "lateral") { /* dessiné par equiperBarquette */
       } else if (ech === "triple") {
@@ -2364,7 +2378,7 @@ export function accessoires(ca: Caisse) {
       }
     }
     // Écopes latérales effilées des moteurs centraux (+ wishbone Z06 sur stingray, + C-line chromée Chiron sur absolue).
-    if (["supercar", "corsaire", "tempete", "stingray", "absolue", "nevada", "eclair_r2", "endurance"].includes(m.id)) {
+    if ((!portrait?.pieces || m.id === "absolue") && ["supercar", "corsaire", "tempete", "stingray", "absolue", "nevada", "endurance"].includes(m.id)) {
       const c8 = m.id === "stingray";
       const zO0 = c8 ? Math.max(ca.zMontant + 0.04, c.zFin + 0.04) : ca.zMontant + 0.08;
       const zO1 = c.zEssAr - c.arche - (c8 ? 0.04 : 0.06);
@@ -2415,15 +2429,12 @@ export function accessoires(ca: Caisse) {
           scoop(zArch - 0.46, zArch - 0.30, zArch - 0.055, t.garde + 0.17, t.ceintAr - 0.21, [{ f: 0.50, mat: M.PEINTURE, coul: couleur }]);
         } else if (m.id === "tempete") {
           scoop(zArch - 0.58, zArch - 0.38, zArch - 0.06, t.garde + 0.17, t.ceintAr - 0.18, [{ f: 0.62, mat: M.PEINTURE, coul: couleur }, { f: 0.34, mat: M.LAQUE, coul: NOIR }]);
-        } else if (m.id === "absolue") {
+        } else if (m.id === "absolue" && !portrait?.pieces) {
           // Chiron : écope en C épousant la C-line, séparée par une large lame couleur carrosserie.
           scoop(zArch - 0.50, zArch - 0.30, zArch - 0.07, t.garde + 0.17, t.ceintAr - 0.20, [{ f: 0.54, mat: M.PEINTURE, coul: couleur }, { f: 0.26, mat: M.LAQUE, coul: NOIR }]);
         } else if (m.id === "endurance") {
           // Prise d'air verticale dans l'aile arrière élargie, à deux lames : la signature des Turbo.
           scoop(zArch - 0.15, zArch - 0.11, zArch - 0.02, t.caractAr - 0.07, t.caractAr + 0.13, [{ f: 0.36, mat: M.PEINTURE, coul: couleur }, { f: 0.68, mat: M.PEINTURE, coul: couleur }]);
-        } else if (m.id === "eclair_r2") {
-          // Entaille verticale étroite derrière la porte.
-          scoop(zArch - 0.20, zArch - 0.13, zArch - 0.065, t.garde + 0.22, t.ceintAr - 0.16, [{ f: 0.5, mat: M.LAQUE, coul: 0x1a1d24 }], 4);
         } else if (m.id === "nevada") {
           // Nevera : canal bas discret et ouïe verticale fine devant l'arche arrière.
           scoop(zArch - 0.40, zArch - 0.34, zArch - 0.075, t.garde + 0.13, t.garde + 0.27, [{ f: 0.5, mat: M.LAQUE, coul: 0x1a1d24 }]);
@@ -2433,20 +2444,17 @@ export function accessoires(ca: Caisse) {
       }
       if (m.id === "absolue") {
         // C-line chromée de la Chiron : grand C ouvert vers l'avant qui encadre la vitre et la porte.
-        const zC = c.zFin + t.custode + 0.02, zFront = c.zBaie + 0.42, yLow = t.garde + 0.10;
-        const yBelt = carene.haut(zC) + 0.02;
         const ptC = (z: number, y: number) => {
           const yc = Math.min(y, carene.rive(z) - 0.014);
           if (yc > carene.haut(z)) return new THREE.Vector3(s * (carene.vitre(z, yc) + 0.008), yc, z);
           return new THREE.Vector3(s * (carene.flanc(z, yc) + 0.010), yc, z);
         };
-        const pts: THREE.Vector3[] = [
-          ptC(zFront, yLow), ptC(zFront + 0.32, yLow), ptC(zC - 0.06, yLow), ptC(zC + 0.03, yLow + 0.16),
-          ptC(zC + 0.02, (yLow + yBelt) * 0.5), ptC(zC - 0.02, yBelt), ptC(zC - 0.14, carene.rive(zC - 0.14) - 0.014),
-          ptC(zC - 0.45, carene.rive(zC - 0.45) - 0.014), ptC(c.zHaut + 0.06, carene.rive(c.zHaut + 0.06) - 0.014),
-          ptC(c.zBaie + 0.26, carene.haut(c.zBaie + 0.26) + 0.02),
-        ];
-        so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.013, 6), M.CHROME, CHROME);
+        // Arc rond derrière la porte (même ellipse que le portrait), puis le long de la gouttière jusqu'au pied du pare-brise.
+        const pts: THREE.Vector3[] = [ptC(c.zAv + 1.62, 0.172), ptC(c.zAv + 2.10, 0.164)];
+        for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + (i / 8) * 2.35; pts.push(ptC(c.zAv + 2.55 + 0.67 * Math.cos(a), 0.62 + (a < 0 ? 0.46 : 0.50) * Math.sin(a))); }
+        for (const d of [2.72, 2.35, 2.05]) pts.push(ptC(c.zAv + d, carene.rive(c.zAv + d) - 0.014));
+        pts.push(ptC(c.zBaie + 0.26, carene.haut(c.zBaie + 0.26) + 0.02));
+        so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.013, 4), M.CHROME, CHROME);
       }
     }
   }
@@ -2480,7 +2488,7 @@ export function accessoires(ca: Caisse) {
     }
   }
   // --- Détails de carrosserie propres à certains modèles.
-  if (m.id === "bronco68") {
+  if (m.id === "bronco68" && !portrait?.nu) {
     // Écope latérale creusée sur le quartier arrière, ouverte vers l'avant, et becquet-spatule sur la malle.
     for (const s of [-1, 1]) {
       const z0 = c.zEssAr - c.arche - 0.36, z1 = c.zEssAr - c.arche - 0.08, yc = t.ceintAr - 0.13;
@@ -2503,7 +2511,7 @@ export function accessoires(ca: Caisse) {
     }
     lameSurface(c.zAr - 0.42, c.zAr - 0.27, 0.036, 0.022, 0.014, carene.demi(c.zAr - 0.42) * 0.76, couleur, M.PEINTURE, P.COFFRE);
   }
-  if (m.id === "berlinette") {
+  if (m.id === "berlinette" && !portrait?.pieces) {
     // Grilles d'aération noires sur le capot moteur arrière.
     const T = (x: number, y: number, z: number) => [x, y, z, 0, 1, 0, 0, 0, 0];
     for (let i = 0; i < 5; i++) {
@@ -2513,7 +2521,7 @@ export function accessoires(ca: Caisse) {
       for (let j = 0; j < 4; j++) { so.facette(A[j], B[j + 1], B[j], M.PLASTIQUE, NOIR); so.facette(A[j], A[j + 1], B[j + 1], M.PLASTIQUE, NOIR); }
     }
   }
-  if (m.id === "groupeb") {
+  if (m.id === "groupeb" && !portrait?.pieces) {
     // Ouïes d'aération noires sur le capot et fentes verticales derrière les ailes avant.
     for (const sx of [-1, 1]) {
       ouieCapot(sx * 0.30, c.zBaie - 0.34, 0.055, 0.12, M.PLASTIQUE, NOIR);
@@ -2528,10 +2536,10 @@ export function accessoires(ca: Caisse) {
       }
     }
   }
-  if (m.id === "zephyr_r") ouieCapot(0, c.zBaie - 0.40, 0.135, 0.15, M.PLASTIQUE, 0x14161a);
+  if (m.id === "zephyr_r" && !portrait) ouieCapot(0, c.zBaie - 0.40, 0.135, 0.15, M.PLASTIQUE, 0x14161a);
   if (decouvert) equiperDecouvert(ca);
   // Prise d'air de capot : grosse écope STI, écope Hellcat ou écope effilée générique (rallye, groupe B, Hellcat).
-  if (t.priseCapot) {
+  if (t.priseCapot && !portrait?.nu) {
     if (m.id === "rallye") scoopCapot(c.zAv + (c.zBaie - c.zAv) * 0.46, 0.64, 0.31, 0.078, couleur);
     else if (m.id === "vipere") scoopCapot(c.zAv + (c.zBaie - c.zAv) * 0.50, 0.56, 0.33, 0.050, couleur);
     else {
@@ -2542,7 +2550,7 @@ export function accessoires(ca: Caisse) {
     }
   }
   // Roue de secours sur la porte arrière (4×4, mulet), encastrée au ras du hayon.
-  if (t.roueSecours) {
+  if (t.roueSecours && !portrait?.nu) {
     const yR = (t.garde + t.releveAr + t.queue) * 0.54;
     carene.surFace(1, 0, yR, p);
     so.geo(new THREE.CylinderGeometry(m.r * 0.9, m.r * 0.9, 0.15, Math.max(12, seg)).rotateX(Math.PI / 2), M.GOMME, 0x151518, place(new THREE.Vector3(0, yR, p.z + 0.005)));
@@ -2558,10 +2566,11 @@ export function accessoires(ca: Caisse) {
     }
   }
   // Extracteurs / ouïes de capot par modèle.
-  if (m.id === "muscle_v8") { ventCapot(0.34, c.zBaie - 0.30, 0.055, 0.150); ventCapot(0.50, c.zBaie - 0.30, 0.040, 0.120); }
-  else if (m.id === "gransport") { ventCapot(0.17, c.zBaie - 0.16, 0.038, 0.105, NOIR); ventCapot(0.28, c.zBaie - 0.16, 0.030, 0.100, NOIR); }
-  else if (m.id === "godai") { ventCapot(0.22, c.zBaie - 0.26, 0.045, 0.115, NOIR); }
-  else if (m.id === "gt3rs") {
+  if (portrait?.nu) { /* dessinées par le portrait */ }
+  else if (m.id === "muscle_v8") { ventCapot(0.34, c.zBaie - 0.30, 0.055, 0.150); ventCapot(0.50, c.zBaie - 0.30, 0.040, 0.120); }
+  else if (m.id === "gransport" && !portrait?.pieces) { ventCapot(0.17, c.zBaie - 0.16, 0.038, 0.105, NOIR); ventCapot(0.28, c.zBaie - 0.16, 0.030, 0.100, NOIR); }
+  else if (m.id === "godai" && !portrait?.visage) { ventCapot(0.22, c.zBaie - 0.26, 0.045, 0.115, NOIR); }
+  else if (m.id === "gt3rs" && !portrait?.visage) {
     // Ailettes noires sur le sommet des ailes avant (992 GT3 RS) et grilles de capot moteur.
     ventCapot(W * 0.64, c.zEssAv - 0.02, 0.032, 0.115, NOIR);
     ventCapot(W * 0.74, c.zEssAv + 0.03, 0.026, 0.090, NOIR);
@@ -2579,10 +2588,10 @@ export function accessoires(ca: Caisse) {
     const z = c.zFin - 0.05; carene.surDessus(z, 0, p);
     so.geo(new THREE.CylinderGeometry(0.014, 0.022, 0.026, 10), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, p.y + 0.010, z), [0.5, 0, 0]));
     so.geo(new THREE.CylinderGeometry(0.0018, 0.004, 0.36, 6), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, p.y + 0.150, z + 0.115), [0.68, 0, 0]));
-  } else if (!decouvert && t.corps !== "pickup" && m.id !== "berlinette") {
+  } else if (!decouvert && t.corps !== "pickup" && m.id !== "berlinette" && !portrait?.nu) {
     const z = c.zFin - 0.12; carene.surDessus(z, 0, p);
     if (ancien) so.geo(new THREE.CylinderGeometry(0.002, 0.003, 0.42, 5), M.CHROME, CHROME, place(new THREE.Vector3(0.3, p.y + 0.18, c.zHaut + 0.12), [0.45, 0, 0]));
-    else so.geo(new THREE.ConeGeometry(0.03, 0.06, 8), M.LAQUE, (h >>> 5) % 2 ? NOIR : couleur, place(new THREE.Vector3(0, p.y + 0.02, z), [-0.5, 0, 0], [0.6, 1, 2.2]));
+    else so.geo(new THREE.ConeGeometry(0.03, 0.06, 8), M.LAQUE, m.id === "kitsune" || (h >>> 5) % 2 ? NOIR : couleur, place(new THREE.Vector3(0, p.y + 0.02, z), [-0.5, 0, 0], [0.6, 1, 2.2]));
   }
   /** Becquet de pavillon galbé suivant la courbure du toit (prolonge le toit au-dessus de la lunette, sans flotter). */
   const becquetPavillon = (z0: number, z1: number, hauteur: number, epais: number, chute: number, coul: number, mat: number, wFact = 1, piece = P.AILERON) => {
@@ -2623,6 +2632,8 @@ export function accessoires(ca: Caisse) {
     }
   };
   // Becquet de toit des petites sportives, lèvre de coffre (Mustang, coupés), becquet bas Z06 (stingray) ou lèvre intégrée.
+  // Portrait : becquet, échappement et ouïes propres au modèle, rien de générique.
+  if (portrait?.pieces) { portrait.pieces(new Outils(ca, null)); return; }
   if (m.id === "corsaire" || m.id === "absolue") {
     // Lèvre arrière intégrée au capot moteur (F8 / Chiron), sans aileron rapporté.
     const zL = c.zAr - 0.115; carene.surDessus(zL, 0, p);

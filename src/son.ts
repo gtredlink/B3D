@@ -9,6 +9,9 @@ import { CODE_WORKLET, profilPourVehicule, type FicheSonore, type ProfilMoteur }
 import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 
+/** Dépassement admis avant la saturation du moteur. */
+const MARGE_SAT = 5;
+
 export class Son {
   muet = false;
   volume = 0.75;
@@ -75,17 +78,16 @@ export class Son {
     this.filtreLP.type = "lowpass";
     this.filtreLP.Q.value = 1.1;
 
-    const sat = c.createWaveShaper();
-    sat.curve = Float32Array.from({ length: 257 }, (_, i) => {
-      const x = (i / 128 - 1) * 1.15;
-      return Math.tanh(x);
-    });
+    // La courbe ne connaît que -1 à 1 et coupe net au-delà : on réduit d'abord le signal, que les filtres poussent bien plus haut à pleine charge.
+    const marge = c.createGain(); marge.gain.value = 1 / MARGE_SAT;
+    const sat = c.createWaveShaper(); sat.oversample = "2x";
+    sat.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 1.15 * MARGE_SAT));
 
     this.moteurGain = c.createGain();
     this.moteurGain.gain.value = 0.65;
     // Assise grave, puis deux échos très courts, un par oreille : la voix reste au centre, l'espace s'ouvre autour.
     const assise = c.createBiquadFilter(); assise.type = "lowshelf"; assise.frequency.value = 120; assise.gain.value = 4.5;
-    this.filtreBody.connect(this.filtreBark).connect(this.filtreLP).connect(sat).connect(assise).connect(this.moteurGain).connect(this.sortie);
+    this.filtreBody.connect(this.filtreBark).connect(this.filtreLP).connect(marge).connect(sat).connect(assise).connect(this.moteurGain).connect(this.sortie);
     for (const [cote, retard, niveau] of [[-1, 0.013, 0.3], [1, 0.019, 0.28], [-1, 0.047, 0.13], [1, 0.061, 0.12]] as const) {
       const d = c.createDelay(0.1), h = c.createBiquadFilter(), g = c.createGain(), pan = c.createStereoPanner();
       // Les graves restent au centre : en mono, sur un téléphone, rien ne s'annule.

@@ -1,0 +1,56 @@
+/**
+ * Voitures repères mesurées par la vraie physique, aides « route », contre les essais de presse de leurs modèles.
+ * Tolérances : 0 à 100 ±7 %, vitesse maximale ±4 %, freinage 100 à 0 ±8 %, tenue latérale ±8 %.
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
+import { Voiture } from "../src/physique/voiture.ts";
+import { VOITURES, voitureParId } from "../src/voitures.ts";
+import { appliquerPreparationVoiture } from "../src/garage.ts";
+import { REGLAGES } from "../src/voituresReglages.ts";
+
+const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+const creer = (id: string, v = 0) => { const c = new Voiture(voitureParId(id)); c.consoFacteur = 0; c.placer(0, 0, 0, sol, v); return c; };
+
+/** id : 0-100 (s), vitesse maximale (km/h), 100-0 (m), accélération latérale (g). */
+const REELS: Record<string, [number, number, number, number]> = {
+  gti7: [6.4, 244, 35.5, 0.92], citadine: [8.8, 196, 37, 0.85], s16: [8.2, 210, 39, 0.85], berlinette: [7, 210, 44, 0.82],
+  gt3rs: [3.3, 296, 29.5, 1.2], altair: [3.7, 290, 35.2, 1], m4: [3.8, 290, 33.6, 1.02], electrique: [4.4, 233, 36.5, 0.92],
+  plaid: [2.4, 322, 35, 1.06], mulet: [12.8, 145, 44.2, 0.7], taxi_diesel: [10.2, 209, 37.5, 0.83], muscle_v8: [4.8, 250, 36.5, 0.95],
+};
+
+function de0a100(id: string) { const c = creer(id); for (let i = 1; i < 30000; i++) { c.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol); if (c.u >= 100 / 3.6) return i / 1000; } return 99; }
+/** Lancée à 95 % de la vitesse attendue, jusqu'à ce qu'elle n'accélère plus. */
+function vmax(id: string, v: number) {
+  const c = creer(id, (v * 0.95) / 3.6); let ref = 0;
+  for (let i = 1; i < 90000; i++) { c.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol); if (i % 4000 === 0) { if (i > 8000 && c.u - ref < 0.04) break; ref = c.u; } }
+  return c.u * 3.6;
+}
+function arret(id: string) {
+  const c = creer(id, 100 / 3.6); for (let i = 0; i < 300; i++) c.pas(COMMANDES_NEUTRES, sol);
+  c.u = 100 / 3.6; const z = c.z; for (let i = 0; i < 9000 && c.u > 0.15; i++) c.pas({ ...COMMANDES_NEUTRES, freinAvant: 1 }, sol);
+  return z - c.z;
+}
+/** Meilleure seconde tenue sur un cercle de 40 m, la vitesse montant lentement. */
+function lateral(id: string) {
+  const R = 40; let v = Math.sqrt(0.55 * 9.81 * R), dir = 0, somme = 0, n = 0, g = 0; const c = creer(id, v);
+  for (let i = 0; i < 24000; i++) {
+    v += 0.0004; const e = 1 / R - c.lacet / Math.max(3, c.u); dir = Math.max(0, Math.min(1, dir + e * 0.03));
+    c.pas({ ...COMMANDES_NEUTRES, gaz: Math.max(0, Math.min(1, (v - c.u) * 0.6 + 0.12)), direction: Math.max(0, Math.min(1, dir + e * 6)) }, sol);
+    if (i > 3000) { somme += (c.u * c.lacet) / 9.81; if (++n === 1000) { if (Math.abs(e) * R < 0.08) g = Math.max(g, somme / n); somme = n = 0; } }
+  }
+  return g;
+}
+
+for (const [id, [t, v, d, g]] of Object.entries(REELS)) test(`performances : ${id} tient les chiffres de son modèle`, () => {
+  const m = { "0-100": [de0a100(id), t, 0.07], vmax: [vmax(id, v), v, 0.04], "100-0": [arret(id), d, 0.08], "g latéral": [lateral(id), g, 0.08] } as const;
+  const ecarts = Object.entries(m).filter(([, [x, r, tol]]) => Math.abs(x / r - 1) > tol).map(([n, [x, r]]) => `${n} ${x.toFixed(2)} au lieu de ${r}`);
+  assert.deepEqual(ecarts, []);
+});
+
+test("performances : chaque voiture a son réglage, et le limiteur saute avec une préparation du moteur", () => {
+  assert.deepEqual(VOITURES.filter((f) => !REGLAGES[f.id]).map((f) => f.id), []);
+  const f = voitureParId("berline_l6"); assert.equal(f.bride, 250);
+  assert.equal(appliquerPreparationVoiture(f, { pieces: { moteur: 1 } } as never).bride, undefined);
+});

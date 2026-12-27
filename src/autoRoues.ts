@@ -110,6 +110,42 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
       so.geo(branche([[r0 * 1.45, r * 0.08, xf - 0.014, a], [r1 * 0.62, r * 0.145, xf - 0.008, a + 0.05], [r1 * 0.96, r * 0.165, xf + 0.001, a + 0.1]], ep * 0.85), M.ALU, couleur);
       so.geo(branche([[r0 * 1.5, r * 0.032, xf - 0.008, a + 0.01], [r1 * 0.65, r * 0.058, xf - 0.001, a + 0.05], [r1 * 0.96, r * 0.052, xf + 0.004, a + 0.09]], ep * 0.35), M.CHROME, 0xe4e8ed);
     }
+  } else if (style === "evasee") {
+    // Cinq branches diamantées qui s'évasent vers le bord, flancs sombres.
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU;
+      so.geo(branche([[r0, r * 0.085, xf - 0.026, a], [r1 * 0.6, r * 0.085, xf - 0.010, a], [r1, r * 0.165, xf - 0.001, a]], ep), M.LAQUE, 0x1b1d22);
+      so.geo(branche([[r0, r * 0.085, xf - 0.022, a], [r1 * 0.6, r * 0.085, xf - 0.006, a], [r1, r * 0.165, xf + 0.003, a]], 0.003), M.ALU, 0xd3d7dc);
+    }
+  } else if (style === "croisillon") {
+    // Cinq branches en Y : pied unique, deux doigts diamantés jusqu'au bord.
+    for (let i = 0; i < 5; i++) for (const k of [-1, 1]) {
+      const a = (i / 5) * TAU, sec = (d: number): [number, number, number, number][] => [[r0, r * 0.045, xf - 0.026 + d, a + k * 0.10], [r1 * 0.5, r * 0.034, xf - 0.012 + d, a + k * 0.10], [r1, r * 0.034, xf - 0.001 + d, a + k * 0.36]];
+      so.geo(branche(sec(0), ep), M.LAQUE, 0x15171b); so.geo(branche(sec(0.004), 0.003), M.ALU, 0xd3d7dc);
+    }
+  } else if (style === "vedette") {
+    // Étoile : cinq paires de bras qui partent écartés du moyeu et se rejoignent au bord.
+    for (let i = 0; i < 5; i++) for (const k of [-1, 1]) {
+      const a = (i / 5) * TAU;
+      so.geo(branche([[r0 * 1.1, r * 0.050, xf - 0.032, a + k * 0.62], [r1 * 0.48, r * 0.042, xf - 0.012, a + k * 0.40], [r1, r * 0.040, xf, a + k * 0.075]], ep), M.ALU, couleur);
+    }
+  } else if (style === "fourche") {
+    // Branches fourchues de la teinte de jante, face éclaircie : pied court puis deux doigts qui rejoignent ceux des voisines.
+    const clair = new THREE.Color(couleur).lerp(new THREE.Color(0xd3d7dc), 0.45).getHex();
+    for (let i = 0; i < 5; i++) for (const k of [-1, 1]) {
+      const a = (i / 5) * TAU, sec = (d: number): [number, number, number, number][] => [[r0, r * 0.040, xf - 0.026 + d, a + k * 0.12], [r1 * 0.5, r * 0.030, xf - 0.012 + d, a + k * 0.07], [r1, r * 0.026, xf - 0.001 + d, a + k * 0.30]];
+      so.geo(branche(sec(0), ep), M.ALU, couleur); so.geo(branche(sec(0.003), 0.003), M.ALU, clair);
+    }
+  } else if (style === "tirets") {
+    // Voile noir ajouré, dix tirets clairs près du bord.
+    so.geo(tour([[r1 + 0.012, xf - 0.010], [r1 * 0.94, xf - 0.004], [r0, xf - 0.020]], seg), M.LAQUE, 0x15171b);
+    for (let i = 0; i < 10; i++) so.geo(branche([[r1 * 0.60, r * 0.018, xf + 0.002, (i / 10) * TAU], [r1 * 0.90, r * 0.018, xf + 0.006, (i / 10) * TAU]], 0.008), M.ALU, 0xe6e9ed);
+  } else if (style === "sept") rayons(7, r * 0.062, r * 0.052, 0.030);
+  else if (style === "muscle60") {
+    // Années 60 : cinq branches grises galbées, large bord poli et cabochon chromé.
+    for (let i = 0; i < 5; i++) so.geo(branche([[r0, r * 0.105, xf - 0.020, (i / 5) * TAU], [r1 * 0.55, r * 0.062, xf - 0.030, (i / 5) * TAU], [r1 * 0.86, r * 0.075, xf - 0.048, (i / 5) * TAU]], ep), M.ALU, 0x6d737b);
+    so.geo(tour([[r1 + 0.012, xf + 0.004], [r1 * 0.93, xf - 0.006], [r1 * 0.84, xf - 0.052]], seg), M.CHROME, 0xd9dde2);
+    so.geo(tour([[r * 0.15, xf - 0.022], [r * 0.12, xf + 0.010], [0.001, xf + 0.018]], Math.min(seg, 18)), M.CHROME, 0xd9dde2);
   } else if (style === "cinq") rayons(5, r * 0.12, r * 0.1, 0.035);
   else if (style === "six") rayons(6, r * 0.13, r * 0.12, 0.02);
   else if (style === "cinqDouble") { rayons(5, r * 0.038, r * 0.034, 0.035, 0.12, -0.13); rayons(5, r * 0.038, r * 0.034, 0.035, -0.12, 0.13); }

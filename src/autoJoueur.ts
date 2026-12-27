@@ -76,14 +76,14 @@ export class ModeleVoiture {
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
       roue.scale.x = cote;
-      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif, r.avant ? 1 : -1), OPAQUE, pivot, false);
-      etrier.scale.x = cote;
+      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "4x4", "bronco68"].includes(f.id), r.avant ? 1 : -1), OPAQUE, pivot, false);
+      etrier.scale.x = cote; etrier.visible = f.id !== "bronco68"; // 1968 : pas d'étrier apparent
       this.roues.push({ pivot, roue, x, z: -r.a });
     }
 
     // Habitacle : visible aussi de dehors, à travers les vitres.
     const places = f.passagers !== undefined ? f.passagers + 1 : ["supercar", "gt3rs", "cabriolet"].includes(vis.carrosserie) ? 2 : 5;
-    const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7", meplat: vis.signature === "gti7" || Boolean(f.appuiAero), fin: 1 });
+    const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7" || f.id === "citadine", meplat: vis.signature === "gti7" || Boolean(f.appuiAero), fin: 1 });
     maille(h.fixe, OPAQUE, this.corpsGroupe, false).userData.habitacle = true;
     const nuit = new THREE.Mesh(h.nuit, TABLEAU); this.corpsGroupe.add(nuit);
     for (const p of h.cadrans) { const a = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
@@ -125,8 +125,8 @@ export class ModeleVoiture {
     const bout = Math.abs(nzLocal) > 0.6, av = zLocal < this.zMid;
     if (!bout) return;
     const jouer = (nom: string, geste: "capot" | "coffre" | "pendre", angle: number) => { const g = this.geo.pieces.get(nom); if (g && !this.retirees.has(nom)) this.tole.dejeter(this.corps, nom, g.opaque, geste, angle); };
-    if (force > 0.4) jouer(av ? "capot" : "coffre", av ? "capot" : "coffre", Math.min(av ? 0.55 : 0.4, 0.1 + force * 0.26));
-    if (force > 0.22) jouer(av ? "pareChocsAv" : "pareChocsAr", "pendre", (xLocal < 0 ? -1 : 1) * Math.min(0.12, 0.03 + force * 0.07));
+    if (force > 0.7) jouer(av ? "capot" : "coffre", av ? "capot" : "coffre", Math.min(av ? 0.55 : 0.4, 0.04 + (force - 0.7) * 0.42));
+    if (force > 0.45) jouer(av ? "pareChocsAv" : "pareChocsAr", "pendre", (xLocal < 0 ? -1 : 1) * Math.min(0.12, 0.03 + force * 0.07));
   }
   /** La caisse a porté sur le sol pendant un tonneau : arête du pavillon ou bas de caisse, du côté `cote` (-1 gauche), à `v` m/s. */
   racler(cote: number, toit: boolean, v: number, largeur: number, alea = Math.random()) {

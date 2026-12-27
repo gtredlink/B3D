@@ -1,12 +1,13 @@
 /** Lignes de style par carrosserie : chaque silhouette est un jeu de cotes, décliné par modèle. */
 import { ligne, type Plan } from "./autoCoque.ts";
 import { gabarier } from "./autoGabarits.ts";
+import { portraitDe } from "./autoPortraits.ts";
 
 export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | "fourgon" | "barquette";
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "six" | "etoile" | "pleine";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "vedette" | "muscle60";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -84,68 +85,68 @@ const CORPS: Record<string, Part> = {
 /** Style par modèle : optiques, feux, calandre, jantes. Les proportions viennent du gabarit (autoGabarits.ts). */
 const MODELES: Record<string, Part> = {
   coupe: { optique: "lame", feu: "lame", calandre: "basse", jante: "multi", pneu: 0.235, echappement: "double", becquet: false },
-  gti7: { optique: "lame", feu: "rect", calandre: "nid", jante: "trous", pneu: 0.225, becquet: true, echappement: "double" },
+  gti7: { optique: "lame", feu: "rect", calandre: "nid", jante: "evasee", pneu: 0.225, becquet: true, echappement: "double" },
   mistral: { optique: "rect", feu: "rect", calandre: "fine", jante: "cinq", pneu: 0.205, becquet: true, echappement: "simple" },
   s16: { pneu: 0.205, optique: "felin", feu: "triangle", calandre: "fine", jante: "cinq", becquet: true, echappement: "simple" },
-  swift: { optique: "felin", feu: "lame", calandre: "nid", jante: "cinqDouble", pneu: 0.195, montantNoir: true, becquet: true, echappement: "double" },
+  swift: { optique: "felin", feu: "lame", calandre: "nid", jante: "multi", pneu: 0.195, montantNoir: true, becquet: true, echappement: "double" },
   mx: { optique: "escamotable", feu: "ovale", calandre: "ovale", jante: "multi", pneu: 0.195, echappement: "simple" },
   brise: { optique: "lame", feu: "lame", calandre: "ovale", jante: "multi", pneu: 0.215, echappement: "double" },
   riviera: { optique: "lame", feu: "lame", calandre: "large", jante: "multi", pneu: 0.255, echappement: "quad" },
   criquet: { optique: "escamotable", feu: "rond", calandre: "ovale", jante: "multi", pneu: 0.19, echappement: "lateral" },
-  citadine: { optique: "rect", feu: "vertical", calandre: "fine", jante: "cinq", pneu: 0.195, echappement: "simple", becquet: false },
+  citadine: { optique: "rect", feu: "vertical", calandre: "fine", jante: "fourche", pneu: 0.195, echappement: "simple", becquet: false },
   puce: { optique: "rond", feu: "vertical", calandre: "fine", jante: "tole", pneu: 0.155, echappement: "simple", becquet: false },
   colibri: { optique: "rond", feu: "vertical", calandre: "basse", jante: "multi", pneu: 0.205, echappement: "double", becquet: false },
-  libellule: { optique: "carre", feu: "vertical", calandre: "pleine", jante: "pleine", pneu: 0.205, echappement: "simple", becquet: false },
-  luciole: { optique: "felin", feu: "triangle", calandre: "fine", jante: "cinq", pneu: 0.205, echappement: "simple", becquet: true },
+  libellule: { optique: "carre", feu: "vertical", calandre: "pleine", jante: "tirets", pneu: 0.205, echappement: "simple", becquet: false },
+  luciole: { optique: "felin", feu: "triangle", calandre: "fine", jante: "cinqDouble", pneu: 0.205, echappement: "simple", becquet: true },
   zephyr_r: { optique: "lame", feu: "lame", calandre: "nid", jante: "etoile", pneu: 0.245, echappement: "triple", becquet: false },
   altair: { optique: "lame", feu: "lame", calandre: "nid", jante: "cinqDouble", pneu: 0.235, becquet: false, echappement: "ovale" },
-  gti: { optique: "lame", feu: "rect", calandre: "nid", jante: "cinqDouble", pneu: 0.235, becquet: true, echappement: "quad" },
+  gti: { optique: "lame", feu: "rect", calandre: "nid", jante: "croisillon", pneu: 0.235, becquet: true, echappement: "quad" },
   chamois: { optique: "rond", feu: "vertical", calandre: "barres", jante: "tole", pneu: 0.16, echappement: "central", montantNoir: false },
-  berlinette: { optique: "quad_rond", feu: "rect", calandre: "basse", jante: "tole", pneu: 0.175, echappement: "simple", becquet: false },
-  bronco68: { optique: "rond", feu: "tribar", calandre: "large", jante: "cinq", pneu: 0.225, echappement: "double", becquet: false },
-  hachi: { optique: "escamotable", feu: "rect", calandre: "fine", jante: "cinq", pneu: 0.185, panda: true, echappement: "simple", becquet: false },
+  berlinette: { optique: "quad_rond", feu: "rect", calandre: "basse", jante: "six", pneu: 0.175, echappement: "simple", becquet: false },
+  bronco68: { optique: "rond", feu: "tribar", calandre: "large", jante: "muscle60", pneu: 0.225, echappement: "double", becquet: false },
+  hachi: { optique: "escamotable", feu: "rect", calandre: "fine", jante: "six", pneu: 0.185, panda: false, echappement: "simple", becquet: false },
   groupeb: { optique: "carre", feu: "rect", calandre: "barres", jante: "multi", pneu: 0.245, echappement: "double", becquet: false },
   rallye: { pneu: 0.25, priseCapot: true, optique: "felin", feu: "rect", calandre: "nid", jante: "multi", echappement: "quad" },
-  onyx: { pneu: 0.24, optique: "felin", feu: "lame", calandre: "basse", jante: "cinqDouble", becquet: true, echappement: "double" },
+  onyx: { pneu: 0.24, optique: "felin", feu: "lame", calandre: "basse", jante: "multi", becquet: true, echappement: "double" },
   kitsune_370: { optique: "felin", feu: "triangle", calandre: "large", jante: "cinq", pneu: 0.265, echappement: "double" },
   kitsune_240: { optique: "rond", feu: "rect", calandre: "fine", jante: "multi", pneu: 0.195, echappement: "simple" },
-  kitsune: { optique: "amande", feu: "rect", calandre: "large", jante: "cinqDouble", pneu: 0.255, echappement: "double" },
-  m4: { optique: "ange", feu: "lame", calandre: "double", jante: "etoile", pneu: 0.275, echappement: "quad" },
-  godai: { pneu: 0.285, montantNoir: true, optique: "felin", feu: "quad_rond", calandre: "large", jante: "six", echappement: "quad" },
-  gransport: { pneu: 0.285, optique: "felin", feu: "quad_rond", calandre: "basse", jante: "etoile", echappement: "quad" },
+  kitsune: { montantNoir: true, optique: "amande", feu: "rect", calandre: "large", jante: "cinqDouble", pneu: 0.255, echappement: "double" },
+  m4: { optique: "ange", feu: "lame", calandre: "double", jante: "croisillon", pneu: 0.275, echappement: "quad" },
+  godai: { pneu: 0.285, montantNoir: true, optique: "felin", feu: "quad_rond", calandre: "large", jante: "multi", echappement: "quad" },
+  gransport: { pneu: 0.285, optique: "felin", feu: "quad_rond", calandre: "basse", jante: "vedette", echappement: "quad" },
   sterling: { pneu: 0.285, optique: "lame", feu: "bandeau", calandre: "ovale", jante: "multi", echappement: "quad" },
-  muscle_v8: { pneu: 0.275, echappement: "quad", calandre: "nid", feu: "tribar", optique: "tribar", priseCapot: false, becquet: true },
+  muscle_v8: { pneu: 0.275, jante: "multi", echappement: "quad", calandre: "nid", feu: "tribar", optique: "tribar", priseCapot: false, becquet: true },
   vipere: { pneu: 0.305, priseCapot: true, optique: "quad_rond", feu: "racetrack", calandre: "large", jante: "cinqDouble", echappement: "quad" },
-  stingray: { pneu: 0.295, optique: "c8", feu: "c8", calandre: "basse", jante: "etoile", echappement: "central", becquet: true },
-  gt3rs: { pneu: 0.305, optique: "oval911", feu: "bandeau", calandre: "basse", jante: "multi", echappement: "central" },
+  stingray: { pneu: 0.295, optique: "c8", feu: "c8", calandre: "basse", jante: "vedette", echappement: "central", becquet: true },
+  gt3rs: { pneu: 0.305, optique: "oval911", feu: "bandeau", calandre: "basse", jante: "croisillon", echappement: "central" },
   endurance: { optique: "oval911", feu: "bandeau", calandre: "basse", jante: "turbine", pneu: 0.30, echappement: "quad" },
   heritage: { optique: "oval911", feu: "bandeau", calandre: "basse", jante: "cinq", pneu: 0.265, echappement: "double" },
-  supercar: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "cinqDouble", pneu: 0.295, echappement: "double" },
-  corsaire: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "etoile", pneu: 0.295, echappement: "double" },
-  tempete: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "etoile", pneu: 0.305, echappement: "central" },
-  absolue: { optique: "quad_led", feu: "bandeau", calandre: "fer", jante: "turbine", pneu: 0.305, echappement: "central" },
-  eclair_r2: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.305, echappement: "simple" },
+  supercar: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "croisillon", pneu: 0.295, echappement: "double" },
+  corsaire: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "vedette", pneu: 0.295, echappement: "double" },
+  tempete: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "croisillon", pneu: 0.305, echappement: "central" },
+  absolue: { optique: "quad_led", feu: "bandeau", calandre: "fer", jante: "croisillon", pneu: 0.305, echappement: "central" },
+  eclair_r2: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "cinqDouble", pneu: 0.305, echappement: "simple" },
   nevada: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.305, echappement: "simple" },
   berline_l6: { optique: "ange", feu: "lame", calandre: "double", jante: "etoile", pneu: 0.235, echappement: "double" },
   ambassade: { optique: "rect", feu: "lame", calandre: "barres", jante: "multi", pneu: 0.235, echappement: "double" },
   eclair_sr: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.235 },
-  eclair_y: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.255, baroud: false },
+  eclair_y: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.255, baroud: true },
   foudre_x: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.275, baroud: false, becquet: true },
   monolithe: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "etoile", pneu: 0.285, baroud: true },
-  eclair_roadster: { optique: "felin", feu: "rond", calandre: "basse", jante: "cinqDouble", pneu: 0.225 },
+  eclair_roadster: { optique: "felin", feu: "rond", calandre: "basse", jante: "sept", pneu: 0.225 },
   taxi_diesel: { optique: "rect", feu: "lame", calandre: "barres", jante: "multi", pneu: 0.235, echappement: "double" },
-  quadri: { optique: "felin", feu: "lame", calandre: "v", jante: "trous", pneu: 0.245, echappement: "quad" },
+  quadri: { optique: "felin", feu: "lame", calandre: "v", jante: "fourche", pneu: 0.245, echappement: "quad" },
   electrique: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.235 },
   plaid: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.265, becquet: true },
   taxi_elec: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.235 },
   fjord: { optique: "carre", feu: "vertical", calandre: "barres", jante: "tole", pneu: 0.185, echappement: "simple" },
   avant_rs: { optique: "lame", feu: "bandeau", calandre: "nid", jante: "etoile", pneu: 0.275, echappement: "ovale", becquet: true },
   tribu: { optique: "lame", feu: "vertical", calandre: "barres", jante: "multi", pneu: 0.205, becquet: true },
-  massif: { optique: "lame", feu: "lame", calandre: "barres", jante: "cinqDouble", pneu: 0.235, baroud: true, echappement: "double", becquet: true },
-  urus: { optique: "y_led", feu: "y_led", calandre: "nid", jante: "etoile", pneu: 0.295, baroud: true, echappement: "quad", becquet: true },
-  mulet: { optique: "rond", feu: "vertical", calandre: "barres", jante: "cinq", pneu: 0.195, baroud: true, roueSecours: true },
-  colosse: { optique: "c_clamp", feu: "vertical", calandre: "large", jante: "six", pneu: 0.315, baroud: true, echappement: "double" },
-  baroudeur: { optique: "c_clamp", feu: "vertical", calandre: "large", jante: "six", pneu: 0.285, baroud: true, echappement: "double" },
+  massif: { optique: "lame", feu: "lame", calandre: "barres", jante: "cinqDouble", pneu: 0.235, baroud: false, echappement: "double", becquet: true },
+  urus: { optique: "y_led", feu: "y_led", calandre: "nid", jante: "croisillon", pneu: 0.295, baroud: false, echappement: "quad", becquet: true },
+  mulet: { optique: "rond", feu: "vertical", calandre: "barres", jante: "fourche", pneu: 0.195, baroud: true, roueSecours: true },
+  colosse: { optique: "c_clamp", feu: "vertical", calandre: "large", jante: "six", pneu: 0.315, baroud: false, echappement: "double" },
+  baroudeur: { optique: "c_clamp", feu: "vertical", calandre: "large", jante: "six", pneu: 0.285, baroud: false, echappement: "double" },
   facteur: { optique: "lame", feu: "vertical", calandre: "barres", jante: "tole", pneu: 0.205, echappement: "simple" },
   atelier: { optique: "rect", feu: "vertical", calandre: "large", jante: "tole", pneu: 0.225, echappement: "simple" },
 };
@@ -213,7 +214,8 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
     ? [[c.zAv, t.nez], [zCap, t.nez + (t.capot - t.nez) * 0.54 + t.bombeCapot, Lc * 0.5], [c.zBaie, t.capot, 0.06]]
     // Le nez monte vite jusqu'à la crête du capot, puis la pente s'adoucit jusqu'au pare-brise.
     : [[c.zAv, t.nez], [c.zAv + Lc * crete, t.nez + (t.capot - t.nez) * part + t.bombeCapot, Lc * 0.18], [c.zBaie, t.capot, 0.05]];
-  const toit = decouvert
+  const portrait = portraitDe(m), releve = (pts: readonly [number, number, number?][]) => ligne(pts.map(([d, y, r]) => [c.zAv + d, y, r]));
+  const toit = portrait?.profil ? releve(portrait.profil) : decouvert
     ? ligne([...capot, [c.zHaut, hPB, 0.015], [c.zHaut + 0.12, hPB, 0.01], [c.zHaut + 0.16, Math.max(t.ceintAv, t.capot - t.bombeAv) + t.bombeToit + 0.022, 0.01], [c.zFin, Math.max(t.pied + 0.01, t.ceintAr + t.bombeToit + 0.02), 0.2], [c.zPied, t.pied, 0.2], [c.zAr, t.queue]])
     : m.id === "gt3rs" || m.id === "endurance" || m.id === "heritage"
       // Fastback 911 : arche de pavillon régulière qui descend sans cassure jusqu'au capot moteur.
@@ -224,7 +226,7 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
   const aileAv = Math.max(t.ceintAv, miniAile), aileAr = Math.max(t.ceintAr, miniAile + 0.02);
   const zAileAv = Math.min(c.zBaie + 0.02, c.zEssAv + c.arche * 0.65);
   const zPorteAv = Math.max(zAileAv + 0.06, c.zBaie + 0.10);
-  const ceinture = aileAv > t.ceintAv + 0.015
+  const ceinture = portrait?.ceinture ? releve(portrait.ceinture) : aileAv > t.ceintAv + 0.015
     ? ligne([[c.zAv, aileAv], [zAileAv, aileAv, 0.12], [zPorteAv, t.ceintAv, 0.12], [(zPorteAv + c.zPied) / 2, (t.ceintAv + t.ceintAr) / 2 - 0.006, 0.5], [Math.min(c.zPied, c.zEssAr - c.arche * 0.85), t.ceintAr, 0.16], [c.zAr, aileAr]])
     : ligne([[c.zAv, t.ceintAv], [(c.zAv + c.zAr) / 2, (t.ceintAv + t.ceintAr) / 2, 0.5], [c.zAr, t.ceintAr]]);
   const bas = ligne([[c.zAv, t.garde + t.releveAv], [c.zEssAv - c.arche, t.garde, 0.2], [c.zEssAr + c.arche, t.garde, 0.2], [c.zAr, t.garde + t.releveAr]]);

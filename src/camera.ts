@@ -73,15 +73,17 @@ export class Camera {
       c.fov = portrait ? 78 : 60;
     } else if (!this.interieure) {
       const pres = this.vue === 1;
-      const d0 = r.zoom * ((pres ? 2.7 : 4.1) + (auto ? 1.7 : 0) + (portrait ? 0.95 : 0) + this.recul * 0.045 + v * 0.008), d = d0 * Math.cos(r.b);
-      const h = (pres ? 1.25 : 1.85) + (auto ? 0.2 : 0) + (portrait ? 0.25 : 0);
+      // Courte focale de près : le nez grossit et le capot s'étire. Dès qu'on tourne autour du véhicule, on recule en serrant le champ, comme une photo.
+      const biais = borne((1 - Math.cos(r.a + this.stick * 2.7)) * 1.1 - 0.15, 0, 1), photo = libre ? 1 : biais * biais * (3 - 2 * biais), loin = 1 + 0.64 * photo;
+      const d0 = r.zoom * loin * ((pres ? 2.7 : 4.1) + (auto ? 1.7 : 0) + (portrait ? 0.95 : 0) + this.recul * 0.045 + v * 0.008), d = d0 * Math.cos(r.b);
+      const h = 1 + loin * ((pres ? 0.25 : 0.85) + (auto ? 0.2 : 0) + (portrait ? 0.25 : 0));
       const sx = Math.sin(angle), cx = Math.cos(angle), x = m.x - sx * d, z = m.z + cx * d;
       c.position.set(x, Math.max(this.y + h + d0 * Math.sin(r.b), lireHauteur(x, z) + 0.5), z);
       c.up.set(cx * Math.sin(this.roulis * 0.12), 1, sx * Math.sin(this.roulis * 0.12)).normalize();
       // Au loin de l'axe, on regarde le véhicule lui-même et non la route devant lui.
       const av = 5 * Math.max(0, Math.cos(r.a + this.stick * 2.7)) * Math.max(0, 1 - Math.abs(r.b) * 1.5) * (libre ? 0.2 : 1);
       c.lookAt(m.x + sx * av, this.y + (pres ? 0.95 : 1.0), m.z - cx * av);
-      const baseFov = 58 + v * 0.22;
+      const baseFov = (58 + v * 0.22) * (1 - photo) + 37.5 * photo;
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.45), baseFov, 92) : baseFov;
     } else {
       const casque = this.vue === 2;

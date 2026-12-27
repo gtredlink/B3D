@@ -1,0 +1,137 @@
+/**
+ * Calage de chaque voiture sur les mesures de la presse : 0 à 100, vitesse maximale, freinage de 100 à 0, tenue latérale.
+ * Les fiches de voitures.ts et voituresPlus.ts donnent le caractère et le gabarit ; ici, seulement les chiffres de performance.
+ * Contrôle : tests/performances.test.ts.
+ */
+import type { FicheVoiture } from "./voitures.ts";
+
+export interface Reglage {
+  /** Masse à vide, kg. Suspensions, barres et inerties suivent. */
+  masse?: number;
+  /** Puissance maximale, ch. */
+  ch?: number;
+  /** Couple maximal d'un moteur suralimenté ou électrique, N.m : plateau, puis puissance constante. */
+  nm?: number;
+  /** Régime où commence le plateau de couple. */
+  plein?: number;
+  /** Part du poids sur les roues avant, à l'arrêt. */
+  avant?: number;
+  /** Adhérence en virage par rapport à la fiche, puis adhérence en ligne rapportée à celle en virage. */
+  grip?: number; long?: number;
+  /** Motricité rapportée à l'adhérence en virage ; `long` si absent. */
+  motricite?: number;
+  scx?: number;
+  /** Limiteur de vitesse d'usine, km/h. */
+  bride?: number;
+  /** Démultiplication finale par rapport à la fiche. */
+  finale?: number;
+  doubleEmbrayage?: boolean;
+}
+
+const crete = (c: FicheVoiture["couple"]) => c.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
+const dix = (x: number) => Math.round(x * 10) / 10;
+
+/** Plateau de couple puis puissance constante, comme un turbo moderne ou un moteur électrique. */
+function plateau(f: FicheVoiture, ch: number, nm: number, plein: number): FicheVoiture["couple"] {
+  const p = ch * 7023.5, base = p / nm, rouge = Math.max(base * 1.02, f.electrique ? f.rupteur * 0.75 : (f.zoneRouge ?? f.rupteur * 0.94)), c: [number, number][] = [];
+  if (f.electrique) c.push([0, nm]); else c.push([0, nm * 0.28], [plein * 0.6, nm * 0.52], [Math.min(plein, base * 0.96), nm]);
+  c.push([base, nm]);
+  for (let i = 1; i <= 5; i++) { const t = base + ((rouge - base) * i) / 5; c.push([t, p / t]); }
+  c.push([Math.max(f.rupteur, rouge * 1.01), (p / Math.max(f.rupteur, rouge)) * (f.electrique ? 0.72 : 0.88)], [Math.max(f.rupteur, rouge) * 1.05, (p / f.rupteur) * 0.5]);
+  return c.map(([t, n]) => [Math.round(t), dix(n)] as const);
+}
+
+/** Applique le réglage à la fiche, sur place : les constantes de voitures.ts et le catalogue restent les mêmes objets. */
+export function regler(f: FicheVoiture, r: Reglage | undefined): void {
+  if (!r) return;
+  if (r.masse) {
+    const k = r.masse / f.masse;
+    for (const c of ["inertieRoulis", "inertieTangage", "inertieLacet", "raideurAvant", "raideurArriere", "amortAvant", "amortArriere", "barreAvant", "barreArriere", "freinAvant", "freinArriere", "freinMain"] as const) f[c] = Math.round(f[c] * k);
+    for (const p of ["pneuAvant", "pneuArriere"] as const) f[p] = { ...f[p], chargeRef: Math.round(f[p].chargeRef * k) };
+    f.masse = r.masse;
+  }
+  if (r.avant) f.cgArriere = Math.round(r.avant * f.empattement * 1000) / 1000;
+  const avantCouple = Math.max(...f.couple.map((c) => c[1]));
+  if (r.nm) f.couple = plateau(f, r.ch ?? crete(f.couple), r.nm, r.plein ?? f.turbo?.seuilRpm ?? 2000);
+  else if (r.ch) { const k = r.ch / crete(f.couple); f.couple = f.couple.map(([t, n]) => [t, dix(n * k)] as const); }
+  // L'embrayage suit le couple, avec de la marge.
+  const pic = Math.max(...f.couple.map((c) => c[1]));
+  f.coupleEmbrayage = Math.round(Math.max(f.coupleEmbrayage * Math.max(1, pic / avantCouple), pic * 1.4));
+  if (r.finale) f.finale = Math.round(f.finale * r.finale * 1000) / 1000;
+  if (r.scx) f.scx = r.scx;
+  if (r.bride) f.bride = r.bride;
+  if (r.doubleEmbrayage) f.doubleEmbrayage = true;
+  for (const p of ["pneuAvant", "pneuArriere"] as const) f[p] = { ...f[p], mu: Math.round(f[p].mu * (r.grip ?? 1) * 1000) / 1000, long: r.long ?? 1, ...(r.motricite ? { motricite: r.motricite } : {}) };
+  // Des freins capables de bloquer les roues sur le sec : c'est le pneu qui fait la distance, pas le couple de freinage.
+  const besoin = 0.68 * ((f.pneuAvant.mu + f.pneuArriere.mu) / 2) * (r.long ?? 1) * (f.masse + f.pilote) * 9.81 * f.rayonRoue, k = besoin / (f.freinAvant + f.freinArriere);
+  if (k > 1) { f.freinAvant = Math.round(f.freinAvant * k); f.freinArriere = Math.round(f.freinArriere * k); }
+}
+
+export const REGLAGES: Record<string, Reglage> = {
+  muscle_v8: { masse: 1680, ch: 451, avant: 0.53, grip: 0.953, long: 0.984, motricite: 1.109, bride: 250 },
+  "4x4": { ch: 259, grip: 0.884, long: 1.038, bride: 182 },
+  libellule: { nm: 640, grip: 0.856, long: 1.235, motricite: 1.5, bride: 145 },
+  altair: { masse: 1575, ch: 398, nm: 497, plein: 2300, avant: 0.58, grip: 0.926, long: 1.024, bride: 290, doubleEmbrayage: true },
+  hachi: { ch: 126, grip: 0.931, long: 0.988, scx: 0.849 },
+  criquet: { masse: 530, ch: 282, avant: 0.46, grip: 1.125, long: 0.861, motricite: 1.5, scx: 0.983 },
+  kitsune_240: { ch: 132, grip: 0.905, long: 0.941, scx: 0.782 },
+  sterling: { masse: 1630, ch: 509, nm: 684, plein: 2100, avant: 0.49, grip: 0.946, long: 1.002, motricite: 1.117, scx: 0.795, doubleEmbrayage: true },
+  gti: { ch: 294, avant: 0.58, grip: 0.961, long: 1.061, bride: 250 },
+  taxi_diesel: { ch: 139, grip: 0.887, long: 1.13, scx: 0.659 },
+  plaid: { nm: 2113, avant: 0.48, grip: 0.92, long: 0.914, motricite: 1.032, bride: 322 },
+  monolithe: { nm: 2439, avant: 0.49, grip: 0.696, long: 1.236, motricite: 1.5, bride: 209 },
+  fjord: { ch: 114, grip: 0.871, long: 1.056, scx: 0.897, finale: 1.06 },
+  mulet: { ch: 95, grip: 0.87, long: 1.011, scx: 1.314 },
+  atelier: { ch: 145, grip: 0.808, long: 1.208, bride: 160 },
+  nevada: { nm: 3514, avant: 0.48, grip: 0.858, long: 1.068, motricite: 1.283, finale: 0.84, bride: 412 },
+  citadine: { masse: 1070, ch: 113, nm: 196, plein: 2000, avant: 0.62, grip: 1.021, long: 1.048, scx: 0.658 },
+  rallye: { masse: 1500, ch: 270, nm: 366, plein: 3200, avant: 0.58, grip: 0.932, long: 0.992, scx: 0.77 },
+  electrique: { masse: 1844, ch: 440, nm: 701, avant: 0.48, grip: 0.896, long: 0.994, bride: 233 },
+  colibri: { masse: 1110, ch: 185, nm: 258, plein: 2600, avant: 0.62, grip: 0.981, long: 1.004, scx: 0.742 },
+  chamois: { ch: 74, grip: 1.012, long: 0.872, scx: 0.885 },
+  groupeb: { ch: 478, avant: 0.5, grip: 1.052, long: 0.875, motricite: 1.03, scx: 1.213, finale: 1.22 },
+  onyx: { ch: 243, avant: 0.53, grip: 1.008, long: 0.998, scx: 0.91 },
+  m4: { masse: 1725, ch: 500, nm: 637, plein: 2500, avant: 0.52, grip: 0.923, long: 1.006, motricite: 1.224, bride: 290, doubleEmbrayage: true },
+  vipere: { ch: 721, avant: 0.56, grip: 0.898, long: 0.98, motricite: 1.32, scx: 1.058 },
+  s16: { ch: 135, grip: 0.936, long: 1.016, scx: 0.654 },
+  taxi_elec: { nm: 350, grip: 0.846, long: 1.167, bride: 160 },
+  eclair_sr: { masse: 1700, nm: 458, avant: 0.47, grip: 0.879, long: 1.07, bride: 225 },
+  eclair_roadster: { masse: 1235, nm: 538, avant: 0.36, grip: 0.913, long: 0.955, bride: 201 },
+  tribu: { masse: 1540, ch: 151, nm: 252, plein: 1700, avant: 0.58, grip: 0.943, long: 1.132, scx: 0.758 },
+  baroudeur: { masse: 2400, ch: 192, grip: 0.836, long: 1.028, bride: 170, finale: 1.05 },
+  corsaire: { ch: 679, nm: 723, plein: 3000, avant: 0.415, grip: 0.937, long: 0.981, motricite: 1.17, scx: 0.889, doubleEmbrayage: true },
+  endurance: { ch: 796, nm: 896, plein: 2300, avant: 0.39, grip: 0.953, long: 1.002, scx: 1.173 },
+  berline_l6: { masse: 1670, ch: 375, nm: 502, plein: 1900, avant: 0.51, grip: 0.966, long: 0.992, motricite: 1.198, bride: 250, doubleEmbrayage: true },
+  supercar: { masse: 1510, ch: 587, avant: 0.41, grip: 0.951, long: 1, motricite: 1.098, scx: 0.816, doubleEmbrayage: true },
+  luciole: { masse: 1000, ch: 78, grip: 0.978, long: 1.047, scx: 0.64 },
+  zephyr_r: { masse: 1430, ch: 329, nm: 420, plein: 2600, avant: 0.61, grip: 0.93, long: 0.96, motricite: 1.075, scx: 0.748 },
+  bronco68: { ch: 285, avant: 0.56, grip: 0.88, long: 0.951, motricite: 1.131, scx: 1.69 },
+  riviera: { masse: 1850, ch: 478, nm: 655, plein: 1900, avant: 0.53, grip: 0.919, long: 1.005, motricite: 1.21, bride: 280, doubleEmbrayage: true },
+  kitsune_370: { ch: 338, avant: 0.54, grip: 0.916, long: 1.048, motricite: 1.096, bride: 250 },
+  gransport: { avant: 0.47, grip: 0.937, long: 0.999, motricite: 1.3, scx: 0.951, doubleEmbrayage: true },
+  gti7: { ch: 206, avant: 0.6, grip: 0.916, long: 1.1, scx: 0.661 },
+  mx: { ch: 119, grip: 0.984, long: 0.98, scx: 0.839 },
+  quadri: { ch: 506, nm: 596, plein: 2500, avant: 0.5, grip: 0.936, long: 1.05, motricite: 1.185, scx: 0.85, doubleEmbrayage: true },
+  foudre_x: { nm: 1797, avant: 0.49, grip: 0.84, long: 0.986, motricite: 1.026, bride: 262 },
+  avant_rs: { ch: 573, nm: 765, plein: 2100, avant: 0.55, grip: 0.877, long: 1.001, bride: 280 },
+  urus: { ch: 657, nm: 860, plein: 2250, avant: 0.55, grip: 0.997, long: 1.051, scx: 1.123, doubleEmbrayage: true },
+  facteur: { ch: 91, grip: 0.915, long: 1.142, scx: 0.883 },
+  absolue: { ch: 1500, nm: 1600, plein: 2100, avant: 0.43, grip: 0.855, long: 0.978, bride: 420, doubleEmbrayage: true, motricite: 0.92, scx: 0.8 },
+  coupe: { ch: 198, grip: 0.953, long: 0.98, scx: 0.722 },
+  gt3rs: { masse: 1450, ch: 534, grip: 1.056, long: 0.948, scx: 0.923, doubleEmbrayage: true },
+  puce: { ch: 60, grip: 0.876, long: 1.039, bride: 140 },
+  mistral: { ch: 140, nm: 234, plein: 1700, avant: 0.6, grip: 0.923, long: 1.146, scx: 0.628 },
+  berlinette: { ch: 133, grip: 0.984, long: 0.88, scx: 0.574 },
+  brise: { ch: 183, avant: 0.52, grip: 0.994, long: 0.991, scx: 0.724 },
+  kitsune: { ch: 372, nm: 444, plein: 1900, avant: 0.55, grip: 0.926, long: 1.027, motricite: 1.13, bride: 250, doubleEmbrayage: true },
+  godai: { ch: 638, nm: 713, plein: 3000, avant: 0.54, grip: 0.892, long: 1.02, scx: 0.97, doubleEmbrayage: true },
+  stingray: { masse: 1660, ch: 666, avant: 0.4, grip: 1.095, long: 0.883, motricite: 1.135, scx: 1.06, doubleEmbrayage: true },
+  swift: { ch: 135, grip: 1.01, long: 1.02, scx: 0.76 },
+  ambassade: { ch: 182, nm: 296, plein: 1700, grip: 0.92, long: 1.13, scx: 0.59 },
+  eclair_y: { nm: 701, avant: 0.48, grip: 0.867, long: 1.005, bride: 217 },
+  eclair_r2: { nm: 2011, avant: 0.42, grip: 0.892, long: 0.977, motricite: 1.211, finale: 0.84, bride: 400 },
+  massif: { ch: 198, nm: 314, plein: 1700, avant: 0.57, grip: 0.935, long: 1.126, scx: 0.853 },
+  colosse: { masse: 2756, ch: 666, avant: 0.57, grip: 0.823, long: 1.055, motricite: 1.144, bride: 183, doubleEmbrayage: true },
+  tempete: { ch: 724, avant: 0.43, grip: 0.968, long: 0.983, scx: 0.801 },
+  heritage: { ch: 430, grip: 1, long: 0.968, motricite: 1.084, scx: 0.99 },
+};

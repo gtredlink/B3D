@@ -72,9 +72,9 @@ const PETIT = { tailleMax: "M", emplacements: 2, poidsMaxKg: 60 } as const;
 const MODELES: readonly Modele[] = [
   // --- Citadines
   { ref: "CITADINE", id: "puce", nom: "Puce 660", categorie: "Citadine", architecture: "3 cyl 660 Turbo • Traction", description: "Micro-citadine carrée de 3,40 m. Se gare partout, adore les ruelles de Port-Azur.",
-    ch: 64, masse: 830, L: 3.40, l: 1.48, h: 1.62, emp: 2.36, roue: 0.27, regime: 1.15, finale: 1.15, scx: 0.85, visuel: { carrosserie: "monospace", couleur: 0x9fd0c4, jantes: BLANC }, plus: { reservoir: 27, emport: PETIT } },
+    ch: 64, masse: 830, L: 3.40, l: 1.48, h: 1.62, emp: 2.52, roue: 0.27, regime: 1.15, finale: 1.15, scx: 0.85, visuel: { carrosserie: "monospace", couleur: 0x9fd0c4, jantes: BLANC }, plus: { reservoir: 27, emport: PETIT } },
   { ref: "CITADINE", id: "luciole", nom: "Luciole 1.2", categorie: "Citadine", architecture: "3 cyl 1.2 • Traction", description: "Citadine populaire, sobre et facile. Idéale pour débuter les livraisons.",
-    ch: 83, masse: 1045, L: 3.96, l: 1.72, h: 1.47, emp: 2.52, visuel: { carrosserie: "citadine", couleur: 0xe9b93a, jantes: ALU }, plus: { turbo: undefined } },
+    ch: 83, masse: 1045, L: 4.06, l: 1.75, h: 1.43, emp: 2.54, visuel: { carrosserie: "citadine", couleur: 0xe9b93a, jantes: ALU }, plus: { turbo: undefined } },
   { ref: "VOITURE_ELEC", id: "libellule", nom: "Libellule e", categorie: "Citadine", architecture: "Électrique 136 ch • Traction", description: "Petite électrique au style rétro, vive en ville et silencieuse.",
     ch: 136, masse: 1480, L: 3.92, l: 1.77, h: 1.50, emp: 2.54, finale: 1.55, grip: 0.9, scx: 0.72, visuel: { carrosserie: "citadine", couleur: 0x62b36b, bandes: NOIR, jantes: BLANC }, plus: { transmission: "traction", reservoir: 52, emport: { tailleMax: "M", emplacements: 4, poidsMaxKg: 160 } } },
   { ref: "CITADINE", id: "colibri", nom: "Colibri 500 S", categorie: "Citadine", architecture: "4 cyl 1.4 Turbo • Traction", description: "Pot de yaourt survitaminé : 165 ch pour une tonne, échappement bavard.",
@@ -83,7 +83,7 @@ const MODELES: readonly Modele[] = [
   { ref: "GTI", id: "mistral", nom: "Mistral 1.5", categorie: "Compacte", architecture: "4 cyl Turbo • Traction", description: "La compacte raisonnable : confortable, coffre pratique, 150 ch suffisants.",
     ch: 150, masse: 1305, L: 4.28, l: 1.79, h: 1.46, emp: 2.64, finale: 0.95, grip: 0.92, visuel: { carrosserie: "compacte", couleur: 0x7b838e, jantes: ALU } },
   { ref: "GTI", id: "zephyr_r", nom: "Zéphyr Type-X", categorie: "Compacte", architecture: "4 cyl Turbo 330 ch • Traction", description: "La traction la plus radicale : autobloquant agressif et grand aileron.",
-    ch: 330, masse: 1385, L: 4.55, l: 1.88, h: 1.40, emp: 2.74, grip: 1.09, regime: 1.02, finale: 0.93, visuel: { carrosserie: "compacte", couleur: BLANC, bandes: 0xc92a2a, aileron: true, jantes: NOIR }, plus: { appuiAero: 0.5, autobloquant: 130 } },
+    ch: 330, masse: 1385, L: 4.55, l: 1.88, h: 1.40, emp: 2.74, grip: 1.09, regime: 1.02, finale: 0.93, visuel: { carrosserie: "compacte", couleur: BLANC, aileron: true, jantes: NOIR }, plus: { appuiAero: 0.5, autobloquant: 130 } },
   { ref: "RALLYE", id: "altair", nom: "Altaïr 400", categorie: "Compacte", architecture: "5 cyl Turbo 400 ch • Intégrale", description: "Hyper-compacte intégrale : départs canon, pluie comprise.",
     ch: 400, masse: 1545, L: 4.40, l: 1.85, h: 1.42, emp: 2.63, grip: 1.05, finale: 0.93, visuel: { carrosserie: "compacte", couleur: 0x7fb23a, aileron: true, jantes: NOIR }, plus: { adherenceTerre: undefined } },
   // --- Sportives anciennes
@@ -96,12 +96,12 @@ const MODELES: readonly Modele[] = [
   { ref: "COUPE", id: "hachi", nom: "Hachi 86", categorie: "Classique", architecture: "4 cyl 1.6 16S • Propulsion", description: "Petit coupé des années 80, léger et joueur. L'école de la dérive.",
     ch: 130, masse: 940, L: 4.20, l: 1.63, h: 1.33, emp: 2.40, roue: 0.295, grip: 0.9, visuel: { carrosserie: "coupe", couleur: BLANC, jantes: NOIR } },
   { ref: "RALLYE", id: "groupeb", nom: "Quattra Groupe B", categorie: "Classique", architecture: "5 cyl Turbo 480 ch • Intégrale", description: "Monstre de rallye des années 80 : temps de réponse, puis déferlement.",
-    ch: 480, masse: 1090, L: 4.24, l: 1.80, h: 1.34, emp: 2.32, regime: 1.02, finale: 1.02, visuel: { carrosserie: "rallye", couleur: BLANC, bandes: 0xc92a2a, aileron: true, jantes: BLANC }, plus: { turbo: { boost: 1.2, tempsReponse: 0.75, seuilRpm: 3400 }, appuiAero: 0.6 } },
+    ch: 480, masse: 1090, L: 4.24, l: 1.80, h: 1.34, emp: 2.32, regime: 1.02, finale: 1.02, visuel: { carrosserie: "rallye", couleur: BLANC, aileron: true, jantes: BLANC }, plus: { turbo: { boost: 1.2, tempsReponse: 0.75, seuilRpm: 3400 }, appuiAero: 0.6 } },
   // --- Roadsters et cabriolets
   { ref: "COUPE", id: "brise", nom: "Brise RS Roadster", categorie: "Cabriolet", architecture: "4 cyl 2.0 atmo • Propulsion", description: "Deux places, une tonne, cheveux au vent. Équilibre parfait.",
     ch: 184, masse: 1030, L: 3.92, l: 1.73, h: 1.23, emp: 2.31, roue: 0.305, visuel: { carrosserie: "cabriolet", couleur: 0x9a121c, jantes: ANTHRACITE }, plus: { emport: PETIT, passagers: 1 } },
   { ref: "BERLINE_L6", id: "riviera", nom: "Riviera 4.0 Cabriolet", categorie: "Cabriolet", architecture: "V8 4.0 Turbo • Propulsion", description: "Grand cabriolet pour longer la corniche au couchant.",
-    ch: 503, masse: 1790, L: 4.70, l: 1.92, h: 1.36, emp: 2.70, grip: 1.05, finale: 0.88, visuel: { carrosserie: "cabriolet", couleur: 0x23406e, jantes: ALU }, plus: { emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 } } },
+    ch: 503, masse: 1790, L: 4.75, l: 1.88, h: 1.40, emp: 2.84, grip: 1.05, finale: 0.88, visuel: { carrosserie: "cabriolet", couleur: 0x23406e, jantes: ALU }, plus: { emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 } } },
   { ref: "COUPE", id: "criquet", nom: "Criquet R500", categorie: "Cabriolet", architecture: "4 cyl 2.0 • Propulsion", description: "Un moteur, quatre roues, rien d'autre : 263 ch pour 560 kg.",
     ch: 263, masse: 560, L: 3.26, l: 1.58, h: 1.06, emp: 2.23, roue: 0.29, regime: 1.12, grip: 1.12, scx: 0.74, visuel: { carrosserie: "cabriolet", couleur: 0xf26419, jantes: NOIR }, plus: { reservoir: 36, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 15 }, passagers: 1 } },
   // --- Coupés et GT
@@ -114,7 +114,7 @@ const MODELES: readonly Modele[] = [
   { ref: "BERLINE_L6", id: "kitsune_240", nom: "Kitsune 240", categorie: "Classique", architecture: "6 cyl ligne 2.4 • Propulsion", description: "L'aïeule de 1970 : capot interminable, une tonne tout rond et un six en ligne à carburateurs qui chante jusqu'à 7 000 tours.",
     ch: 151, masse: 1045, L: 4.14, l: 1.63, h: 1.285, emp: 2.305, roue: 0.31, finale: 1.12, grip: 0.84, scx: 0.70, visuel: { carrosserie: "coupe", couleur: 0xd9641e, jantes: ALU }, plus: { emport: PETIT, reservoir: 60, passagers: 1 } },
   { ref: "BERLINE_L6", id: "m4", nom: "Valmont M4 C", categorie: "Coupé", architecture: "6 cyl ligne biturbo • Propulsion", description: "510 ch, train avant tranchant et arrière prêt à dériver.",
-    ch: 510, masse: 1650, L: 4.79, l: 1.89, h: 1.39, emp: 2.86, grip: 1.1, finale: 0.9, visuel: { carrosserie: "coupe", couleur: 0x3fa35b, bandes: NOIR, aileron: true, jantes: NOIR }, plus: { appuiAero: 0.5 } },
+    ch: 510, masse: 1650, L: 4.79, l: 1.89, h: 1.39, emp: 2.86, grip: 1.1, finale: 0.9, visuel: { carrosserie: "coupe", couleur: 0x3fa35b, aileron: true, jantes: NOIR }, plus: { appuiAero: 0.5 } },
   { ref: "RALLYE", id: "godai", nom: "Godaï R35", categorie: "Coupé", architecture: "V6 3.8 biturbo • Intégrale", description: "La tueuse de supercars : intégrale savante et 570 ch.",
     ch: 570, masse: 1720, L: 4.71, l: 1.90, h: 1.37, emp: 2.78, roue: 0.345, grip: 1.12, finale: 0.84, visuel: { carrosserie: "coupe", couleur: 0x8a93a3, aileron: true, jantes: NOIR }, plus: { appuiAero: 0.9, adherenceTerre: undefined } },
   { ref: "MUSCLE_V8", id: "gransport", nom: "Aurélia GT V12", categorie: "GT", architecture: "V12 6.5 atmo • Propulsion", description: "Grand tourisme à moteur avant et 800 ch chantants. Traverser l'île d'une traite.",
@@ -169,8 +169,8 @@ const MODELES: readonly Modele[] = [
   { ref: "VOITURE_ELEC", id: "monolithe", nom: "Monolithe Trimoteur", categorie: "Électrique", architecture: "Trimoteur électrique 845 ch • Intégrale", description: "Pick-up en tôle d'acier brut, tout en plans et en arêtes : 3,1 tonnes, 0 à 100 en moins de 3 secondes.",
     ch: 845, masse: 3100, L: 5.68, l: 2.03, h: 1.79, emp: 3.64, roue: 0.44, finale: 1.0, grip: 1.02, scx: 1.0, cg: 0.62, visuel: { carrosserie: "pickup", couleur: 0xa9adb1, jantes: NOIR }, plus: { reservoir: 123, emport: BENNE } },
   { ref: "VOITURE_ELEC", id: "eclair_roadster", nom: "Éclair Roadster", categorie: "Électrique", architecture: "Électrique 292 ch • Propulsion", description: "Le petit roadster qui a tout lancé : 1 300 kg, deux places, cheveux au vent et silence.",
-    ch: 292, masse: 1305, L: 3.95, l: 1.80, h: 1.13, emp: 2.35, roue: 0.305, finale: 1.1, grip: 1.05, scx: 0.62, visuel: { carrosserie: "cabriolet", couleur: 0xb3202a, jantes: ANTHRACITE }, plus: { transmission: "propulsion", reservoir: 53, passagers: 1 } },
-  { ref: "VOITURE_ELEC", id: "eclair_r2", nom: "Éclair Roadster II", categorie: "Hypercar", architecture: "Bimoteur électrique arrière 1360 ch • Propulsion", description: "Le retour du roadster, en avance sur sa sortie : un coin tendu, toit amovible en deux panneaux et 1 360 ch sur les seules roues arrière.",
+    ch: 292, masse: 1305, L: 3.95, l: 1.80, h: 1.13, emp: 2.35, roue: 0.305, finale: 1.1, grip: 1.05, scx: 0.62, visuel: { carrosserie: "cabriolet", couleur: 0xb3202a, jantes: 0xb9bec6 }, plus: { transmission: "propulsion", reservoir: 53, passagers: 1 } },
+  { ref: "VOITURE_ELEC", id: "eclair_r2", nom: "Éclair Roadster II", categorie: "Hypercar", architecture: "Bimoteur électrique arrière 1360 ch • Propulsion", description: "Le retour du roadster, en avance sur sa sortie : un coin tendu, bulle de verre noir et 1 360 ch sur les seules roues arrière.",
     ch: 1360, masse: 1700, L: 4.62, l: 2.00, h: 1.15, emp: 2.825, roue: 0.345, finale: 0.70, grip: 1.24, scx: 0.52, cg: 0.38, visuel: { carrosserie: "supercar", couleur: 0xa80f1c, jantes: NOIR }, plus: { transmission: "propulsion", reservoir: 100, appuiAero: 0.9, passagers: 1 } },
   // --- Breaks, monospaces, SUV
   { ref: "RALLYE", id: "avant_rs", nom: "Boréal RS6 Break", categorie: "Familiale", architecture: "V8 4.0 biturbo • Intégrale", description: "Un déménagement à 280 km/h : V8 biturbo de 600 ch, quatre roues motrices, ailes élargies et coffre immense.",
@@ -185,7 +185,7 @@ const MODELES: readonly Modele[] = [
     ch: 650, masse: 2200, L: 5.10, l: 2.00, h: 1.66, emp: 3.00, roue: 0.385, regime: 1.08, grip: 1.18, finale: 0.70, scx: 1.05, visuel: { carrosserie: "suv", couleur: 0xe6b422, jantes: NOIR }, plus: { adherenceTerre: 0.25, emport: BREAK } },
   // --- Tout-terrain et utilitaires
   { ref: "QUATRE4", id: "mulet", nom: "Mulet 4×4 court", categorie: "4×4", architecture: "4 cyl 1.5 • Intégrale", description: "Petit franchisseur léger : passe où les autres renoncent.",
-    ch: 102, masse: 1110, L: 3.55, l: 1.65, h: 1.72, emp: 2.25, roue: 0.345, grip: 0.98, scx: 1.05, visuel: { carrosserie: "4x4", couleur: 0xb9c94a, jantes: NOIR }, plus: { reservoir: 40, emport: { tailleMax: "L", emplacements: 4, poidsMaxKg: 230 } } },
+    ch: 102, masse: 1110, L: 3.55, l: 1.65, h: 1.72, emp: 2.25, roue: 0.345, grip: 0.98, scx: 1.05, visuel: { carrosserie: "4x4", couleur: 0xb9c94a, jantes: 0x4d5158 }, plus: { reservoir: 40, emport: { tailleMax: "L", emplacements: 4, poidsMaxKg: 230 } } },
   { ref: "QUATRE4", id: "baroudeur", nom: "Baroudeur Pick-up", categorie: "Utilitaire", architecture: "4 cyl biturbo diesel • Intégrale", description: "Benne d'une tonne et transmission 4×4 : le roi des livraisons de montagne.",
     ch: 213, masse: 2130, L: 5.36, l: 1.92, h: 1.84, emp: 3.22, finale: 1.2, scx: 1.3, visuel: { carrosserie: "pickup", couleur: 0x2f5f9a, jantes: ANTHRACITE }, plus: { emport: BENNE } },
   { ref: "QUATRE4", id: "colosse", nom: "Colosse V8 Raptor", categorie: "Utilitaire", architecture: "V8 compresseur 700 ch • Intégrale", description: "Pick-up de désert : débattements géants, sauts recommandés.",
@@ -206,8 +206,8 @@ const MODELES: readonly Modele[] = [
   // Identifiant d'origine conservé : les parties sauvegardées le connaissent.
   { ref: "GT3_RS", id: "endurance", nom: "Apex Turbo S", categorie: "Sportive", architecture: "Flat-6 3.6 biturbo hybride • Intégrale", description: "La grande routière de la famille : 711 ch, quatre roues motrices, ailes élargies à prises d'air. Tout va très vite, sans jamais hausser le ton.",
     ch: 711, masse: 1725, L: 4.55, l: 1.90, h: 1.30, emp: 2.45, regime: 0.80, finale: 0.98, grip: 1.03, scx: 0.70, visuel: { carrosserie: "gt3rs", couleur: 0x39424e, jantes: ANTHRACITE }, plus: { transmission: "integrale", doubleEmbrayage: true, appuiAero: 0.7, turbo: { boost: 1.0, tempsReponse: 0.16, seuilRpm: 2000 }, freinMoteur: 0.9, reservoir: 63, passagers: 1, emport: PETIT } },
-  { ref: "GT3_RS", id: "heritage", nom: "Apex Héritage 4.0", categorie: "Sportive", architecture: "Flat-6 4.0 Atmo • Propulsion", description: "Une sportive des années 90 entièrement refaite à la main : 1 250 kg, six cylindres à plat atmosphérique, carrosserie en carbone et becquet en queue de canard.",
-    ch: 395, masse: 1250, L: 4.28, l: 1.80, h: 1.28, emp: 2.272, roue: 0.325, regime: 0.82, finale: 1.0, grip: 0.88, scx: 0.66, visuel: { carrosserie: "gt3rs", couleur: 0xd98a2b, jantes: ALU }, plus: { appuiAero: 0.15, reservoir: 65, passagers: 1, emport: PETIT } },
+  { ref: "GT3_RS", id: "heritage", nom: "Apex Héritage 4.0", categorie: "Sportive", architecture: "Flat-6 4.0 Atmo • Propulsion", description: "Une sportive des années 90 entièrement refaite à la main : 1 250 kg, six cylindres à plat atmosphérique, carrosserie en carbone et poupe fuyante.",
+    ch: 395, masse: 1250, L: 4.25, l: 1.80, h: 1.28, emp: 2.272, roue: 0.325, regime: 0.82, finale: 1.0, grip: 0.88, scx: 0.66, visuel: { carrosserie: "gt3rs", couleur: 0xd98a2b, jantes: ALU }, plus: { appuiAero: 0.15, reservoir: 65, passagers: 1, emport: PETIT } },
 ];
 
 export const voituresDerivees = (refs: Record<Reference, FicheVoiture>): FicheVoiture[] => MODELES.map((m) => deriver(refs[m.ref], m));

@@ -5,6 +5,7 @@ import { MOTOS, type FicheMoto } from "../src/motos.ts";
 import { ModeleMoto } from "../src/modeleMoto.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { ToileTableau, echelles, ficheTableau, geometrieEcran, tailleToile, vitres } from "../src/motoTableau.ts";
+import { mesurerMoto } from "./mesuresMoto.ts";
 import { gabarit, type Gabarit, type Genre } from "../src/motoGabarit.ts";
 
 interface Lumiere { tris: number; aire: number; aireZ: number; boite: THREE.Box3 }
@@ -494,4 +495,23 @@ test("moto : l'accident plie la fourche et arrache des pièces selon la vitesse,
     cotes().forEach((a, i) => assert.deepEqual(a, neuf[i], `${f.id} : mal réparée`));
     m.dispose();
   }
+});
+
+/** Relevés sur photos de profil : le garde-boue avant s'arrête peu après le sommet du pneu sur les modernes, enveloppe davantage les classiques et customs. */
+const GARDE_BOUE_AVANT_MAX: Record<Genre, number> = { naked: 35, sport: 35, gt: 36, trail: 42, scrambler: 42, sm: 45, retro: 45, custom: 45 };
+/** Sommet du réservoir, bouchon compris, au-dessus de la selle (m). */
+const RESERVOIR_MAX: Record<Genre, number> = { naked: 0.225, sport: 0.22, gt: 0.2, trail: 0.2, scrambler: 0.2, sm: 0.14, retro: 0.2, custom: 0.23 };
+
+test("silhouette moto : garde-boue avant court, réservoir assis sur le cadre et raccordé à la selle, guidon libre en butée", () => {
+  const ecarts: string[] = [];
+  for (const f of MOTOS) {
+    const m = new ModeleMoto(f), moto = new Moto(f); moto.y = f.cgHauteur; m.suivre(moto, false);
+    const r = mesurerMoto(m, f), haut = r.reservoir - r.selle; m.dispose();
+    if (r.gbAvant > GARDE_BOUE_AVANT_MAX[r.genre]) ecarts.push(`${f.id} : garde-boue avant à ${r.gbAvant}° devant l'axe`);
+    if (r.genre !== "sm" && r.gbArriere < 30) ecarts.push(`${f.id} : garde-boue avant absent ou trop court derrière (${r.gbArriere}°)`);
+    if (haut > RESERVOIR_MAX[r.genre] || haut < 0.02) ecarts.push(`${f.id} : réservoir à ${haut.toFixed(3)} m au-dessus de la selle`);
+    if (r.vide > 0.105) ecarts.push(`${f.id} : ${(r.vide * 100).toFixed(1)} cm de vide sous le réservoir`);
+    if (r.butee < 0.004) ecarts.push(`${f.id} : poignée dans la caisse en butée`);
+  }
+  assert.deepEqual(ecarts, []);
 });

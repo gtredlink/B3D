@@ -1,6 +1,7 @@
 import type { FichePneu } from "./physique/pneu.ts";
 import type { SpecTurbo, TypeSonMoteur } from "./physique/vehicule.ts";
 import { voituresDerivees } from "./voituresPlus.ts";
+import { REGLAGES, regler } from "./voituresReglages.ts";
 
 export type StyleCarrosserie = "citadine" | "compacte" | "coupe" | "berline" | "muscle" | "rallye" | "supercar" | "gt3rs" | "4x4"
   | "break" | "suv" | "monospace" | "cabriolet" | "pickup" | "fourgon" | "classique";
@@ -56,6 +57,8 @@ export interface FicheVoiture {
   transmission: "propulsion" | "traction" | "integrale";
   reservoir: number;                 // L (ou kWh si électrique)
   consoSpecifique: number;           // g/kWh
+  /** Limiteur électronique de vitesse, km/h. Une préparation du moteur le lève. */
+  bride?: number;
   doubleEmbrayage?: boolean;         // passages quasi sans coupure, et petit pet d'échappement à la montée
   pneuAvant: FichePneu; pneuArriere: FichePneu;
 }
@@ -118,7 +121,7 @@ export const COUPE: FicheVoiture = {
   id: "coupe", nom: "Solano 200 GT", categorie: "Coupé", architecture: "4 cyl Atmo • Propulsion",
   description: "Équilibre naturel 52/48, direction transparente et dérives progressives à la pédale.",
   typeSon: "i4", freinMoteur: 1.0,
-  visuel: { carrosserie: "coupe", couleur: 0xf0a830, bandes: 0x1d2028, aileron: true, jantes: 0xb4bcc8, hauteur: 1.29 },
+  visuel: { carrosserie: "coupe", couleur: 0xf0a830, aileron: true, jantes: 0xb4bcc8, hauteur: 1.29 },
   masse: 1240, pilote: 75,
   empattement: 2.52, voie: 1.52, longueur: 4.2, largeur: 1.76,
   cgHauteur: 0.47, cgArriere: 1.32,
@@ -168,7 +171,7 @@ export const MUSCLE_V8: FicheVoiture = {
   id: "muscle_v8", nom: "Tonnerre V8 5.0", categorie: "Muscle", architecture: "V8 5.0 Atmo • Propulsion",
   description: "Couple massif dès le bas régime, gros frein moteur et arrière joueur sur demande.",
   typeSon: "v8", freinMoteur: 1.3,
-  visuel: { carrosserie: "muscle", couleur: 0xb82e2a, bandes: 0xf4efe2, jantes: 0x262934, hauteur: 1.36 },
+  visuel: { carrosserie: "muscle", couleur: 0xb82e2a, jantes: 0x262934, hauteur: 1.36 },
   masse: 1650, pilote: 75,
   empattement: 2.72, voie: 1.64, longueur: 4.74, largeur: 1.90,
   cgHauteur: 0.51, cgArriere: 1.46,
@@ -194,7 +197,7 @@ export const RALLYE: FicheVoiture = {
   description: "Motricité intégrale sous la pluie et sur gravier, boost franc dès 2 500 tr/min.",
   typeSon: "boxer", freinMoteur: 1.1, adherenceTerre: 0.45,
   turbo: { boost: 0.85, tempsReponse: 0.38, seuilRpm: 2500 },
-  visuel: { carrosserie: "rallye", couleur: 0x2251a8, bandes: 0xf2b53c, aileron: true, jantes: 0xf2b53c, hauteur: 1.42 },
+  visuel: { carrosserie: "rallye", couleur: 0x2251a8, aileron: true, jantes: 0xf2b53c, hauteur: 1.42 },
   masse: 1380, pilote: 75,
   empattement: 2.58, voie: 1.58, longueur: 4.38, largeur: 1.82,
   cgHauteur: 0.50, cgArriere: 1.38,
@@ -219,7 +222,7 @@ export const GT3_RS: FicheVoiture = {
   id: "gt3rs", nom: "Apex GT3 RS", categorie: "Piste", architecture: "Flat-6 4.0 Atmo • Propulsion",
   description: "Flat-6 atmosphérique hurlant à 9 000 tr/min, moteur arrière, appui DRS massif et train avant chirurgical.",
   typeSon: "flat6", freinMoteur: 1.15, appuiAero: 2.15,
-  visuel: { carrosserie: "gt3rs", couleur: 0xeef1f5, bandes: 0x1d2028, aileron: true, jantes: 0xc99c38, hauteur: 1.30 },
+  visuel: { carrosserie: "gt3rs", couleur: 0xeef1f5, aileron: true, jantes: 0xc99c38, hauteur: 1.30 },
   passagers: 1,
   masse: 1450, pilote: 75,
   empattement: 2.46, voie: 1.64, longueur: 4.57, largeur: 1.90,
@@ -320,5 +323,7 @@ export const VOITURES: readonly FicheVoiture[] = [
   CITADINE, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC,
   ...voituresDerivees({ CITADINE, GTI, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC }),
 ];
+
+for (const f of VOITURES) regler(f, REGLAGES[f.id]);
 
 export const voitureParId = (id: string): FicheVoiture => VOITURES.find((v) => v.id === id) ?? COUPE;

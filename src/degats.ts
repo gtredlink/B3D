@@ -75,11 +75,20 @@ export function raclerDegats(e: EtatDegats, cote: number, toit: boolean, v: numb
   if (v > 5 && !toit) { const i = cote < 0 ? 2 : 3; e.roues[i] = Math.min(0.9, e.roues[i] + 0.12 * f); }
 }
 
+/** En dessous, la peau du pare-chocs plie et revient, m/s (environ 4,5 km/h). */
+export const SEUIL_TOLE = 1.25;
+
+/**
+ * Force de déformation d'un choc à `v` m/s (1 = 34 cm d'enfoncement). Comme aux essais de choc, l'écrasement croît
+ * en ligne droite avec la vitesse : 5 cm à 9 km/h, 12 cm à 15 km/h, 30 cm à 30 km/h, 60 cm à 56 km/h.
+ */
+export const enfoncementChoc = (v: number) => (v <= SEUIL_TOLE ? 0 : borne(((v - SEUIL_TOLE) * 0.042) / 0.34, 0.05, 2.3));
+
 /**
  * Applique un impact exprimé dans le repère local du véhicule :
  * xLocal > 0 à droite, zLocal < 0 vers l'avant (convention Three.js du modèle).
  * intensite = vitesse normale d'impact en m/s.
- * Loi non linéaire d'énergie cinétique (~v^1.85) : quasi nul à basse vitesse, destruction totale > 95-115 km/h.
+ * La tôle marque dès l'allure du pas (enfoncementChoc) ; la mécanique, elle, ne souffre vraiment qu'à partir d'une trentaine de km/h.
  */
 export function appliquerImpactDegats(
   e: EtatDegats,
@@ -92,7 +101,7 @@ export function appliquerImpactDegats(
     ? (zLocal <= 0 ? "avant" : "arriere")
     : (xLocal >= 0 ? "droite" : "gauche");
 
-  const vSeuil = estMoto ? 2.2 : 2.6; // ~8 km/h moto, ~9,4 km/h voiture (absorption pare-chocs)
+  const vSeuil = estMoto ? 1.5 : SEUIL_TOLE;
   if (intensite < vSeuil) {
     return {
       delta: 0,
@@ -112,7 +121,7 @@ export function appliquerImpactDegats(
 
   const vRef = estMoto ? 21.0 : 26.5; // ~76 km/h moto, ~95 km/h voiture = 100 % dégâts
   const norm = Math.max(0, (intensite - vSeuil) / (vRef - vSeuil));
-  const delta = borne(Math.pow(norm, 1.85), 0.015, 1.0);
+  const delta = borne(Math.pow(norm, 1.6), 0.004, 1.0);
   e[zone] = borne(e[zone] + delta * 1.35, 0, 1);
   e.total = borne(e.total + delta, 0, 1);
 
@@ -132,9 +141,9 @@ export function appliquerImpactDegats(
     const avant = zLocal <= 0;
     const idx = avant ? cote : 2 + cote;
 
-    if (intensite > 7.5) {
+    if (intensite > 6) {
       roueTouchee = idx;
-      const gain = borne(Math.pow((intensite - 7.0) / 15.0, 1.6), 0.06, 0.95);
+      const gain = borne(Math.pow((intensite - 5.5) / 16.0, 1.6), 0.02, 0.95);
       e.roues[idx] = borne(e.roues[idx] + gain, 0, 1);
       if (avant) {
         const signe = cote === 0 ? -1 : 1;
@@ -147,24 +156,24 @@ export function appliquerImpactDegats(
       }
     }
     if (zone === "avant") {
-      if (!e.phareCasse && (intensite > 8.5 || e.avant > 0.40)) {
+      if (!e.phareCasse && (intensite > 4.8 || e.avant > 0.30)) {
         e.phareCasse = true;
         phareBrise = true;
       }
-      if (!e.capotPlie && (intensite > 10.5 || e.avant > 0.38)) {
+      if (!e.capotPlie && (intensite > 7.5 || e.avant > 0.38)) {
         e.capotPlie = true;
         capotPlie = true;
       }
-      if (!e.pareChocsAvPerdu && (intensite > 13.5 || e.avant > 0.65)) {
+      if (!e.pareChocsAvPerdu && (intensite > 10 || e.avant > 0.6)) {
         e.pareChocsAvPerdu = true;
         pareChocsAvArrache = true;
       }
-      if (!e.moteurCasse && (intensite > 20.0 || e.avant > 0.88)) {
+      if (!e.moteurCasse && (intensite > 18.0 || e.avant > 0.88)) {
         e.moteurCasse = true;
         moteurCasse = true;
       }
     }
-    if (zone === "arriere" && !e.pareChocsArPerdu && (intensite > 12.5 || e.arriere > 0.58)) {
+    if (zone === "arriere" && !e.pareChocsArPerdu && (intensite > 10 || e.arriere > 0.58)) {
       e.pareChocsArPerdu = true;
       pareChocsArArrache = true;
     }

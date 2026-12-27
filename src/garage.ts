@@ -257,6 +257,7 @@ export function appliquerPreparationVoiture(base: FicheVoiture, prep?: Preparati
       aileron: typeof prep.aileron === "boolean" ? prep.aileron : base.visuel.aileron,
     },
     masse: Math.round(base.masse * fm),
+    bride: nMot > 0 ? undefined : base.bride, // une préparation du moteur lève le limiteur de vitesse d'usine
     inertieRoulis: base.inertieRoulis * fm,
     inertieTangage: base.inertieTangage * fm,
     inertieLacet: base.inertieLacet * fm,

@@ -9,7 +9,7 @@ import { DecorProcedural } from "./carte/renduMonde.ts";
 import type { Carte, PointDepart } from "./carte/types.ts";
 import { chocs } from "./chocs.ts";
 import { SystemeDebris } from "./debris.ts";
-import { appliquerImpactDegats, creerDegats, raclerDegats, reparerDegats } from "./degats.ts";
+import { appliquerImpactDegats, creerDegats, enfoncementChoc, SEUIL_TOLE, raclerDegats, reparerDegats } from "./degats.ts";
 import { ACTIONS, Entrees, type Action } from "./entrees.ts";
 import {
   CLE_GARAGE,
@@ -293,6 +293,7 @@ function surveillerSaut() {
   dire("Atterrissage brutal", 1.4);
 }
 /** Le véhicule et la circulation roulent dans les débris. Rend la violence du choc ressenti (m/s). */
+let dernierRaclage = 0;
 function roulerDebris(): number {
   for (const o of traficActif.usagers) if (Math.abs(o.x - v.x) < 90 && Math.abs(o.z - v.z) < 90 && (o.vit > 1 || o.libre > 0)) debris.heurter({ ...o }, carteActive.hauteurSol(o.x, o.z));
   const k = corpsDe(v), c = debris.heurter(k, v.y - v.fiche.cgHauteur);
@@ -1782,7 +1783,8 @@ function avancer(dt: number) {
           const mU = usagers[idx];
           if (!mU) return;
           // Le plus léger des deux encaisse le plus.
-          const vnU = vn * partChoc(u.m, (u === ua ? ub : ua).m), forceU = borne(Math.pow(Math.max(0, vnU - 2.6) / 15.5, 1.6) * 1.25, 0.04, 2.0);
+          const vnU = vn * partChoc(u.m, (u === ua ? ub : ua).m), forceU = enfoncementChoc(vnU);
+          if (!forceU) return;
           const su = Math.sin(u.cap), cu = Math.cos(u.cap);
           const udx = c.px - u.x, udz = c.pz - u.z;
           const uxLoc = udx * cu + udz * su;
@@ -1833,12 +1835,18 @@ function avancer(dt: number) {
         const alertesColis = epreuve ? [] : livraisons.subirChocCargaison(info.vn);
         if (alertesColis.length > 0) dire(alertesColis[0], 2.0);
         const vxM = v.u * s + v.v * c, vzM = -v.u * c + v.v * s;
-        const enfoncement = (vit: number) => borne(Math.pow(Math.max(0, vit - 2.6) / 15.5, 1.6) * 1.35, 0.04, 2.2), forceDef = enfoncement(vnJ);
+        const forceDef = enfoncementChoc(vnJ);
+        // Frotter un rail ou un mur en roulant ne casse rien, mais raye et creuse le flanc.
+        const glisse = Math.abs(vxM * info.nz - vzM * info.nx);
+        if (!estMoto && !forceDef && glisse > 4 && Math.abs(nxLoc) > 0.6 && performance.now() - dernierRaclage > 110) {
+          dernierRaclage = performance.now();
+          modeleVoiture.deformer(xLoc, zLoc, nxLoc, nzLoc, borne(glisse * 0.004, 0.03, 0.09));
+        }
         if (estMoto) jeterPiecesMoto(xLoc, zLoc, nxLoc, nzLoc, vnJ, vxM, vzM);
 
-        if (info.vn > 5.0) {
+        if (info.vn > 2.5) {
           camera.secouer(borne(info.vn / 9, 0.15, 1.8));
-          if (!res.pulverise) debris.projeter(info.px, y, info.pz, vxM, vzM, info.vn, coulV, !estMoto, !estMoto);
+          if (info.vn > 4 && !res.pulverise) debris.projeter(info.px, y, info.pz, vxM, vzM, info.vn, coulV, !estMoto, !estMoto);
         }
 
         const lancerPiece = (nom: string, indice?: number, boost = 1) => {
@@ -1896,7 +1904,7 @@ function avancer(dt: number) {
           }
           if (res.zone === "gauche" || res.zone === "droite") {
             const cote = res.zone === "gauche" ? "G" : "D";
-            if (vnJ > 11) lancerPiece("retro" + cote);
+            if (vnJ > 6) lancerPiece("retro" + cote);
             if (vnJ > 23) lancerPiece("porte" + cote, undefined, 0.9);
           }
           if (vnJ > 25) lancerPiece(zLoc <= 0 ? "capot" : "coffre", undefined, 1.1);
@@ -1910,7 +1918,7 @@ function avancer(dt: number) {
           if (info.vn > 15) ralentiFin = performance.now() + 350;
         }
 
-        if (info.usager && info.vn > 3.0) {
+        if (info.usager && vnU > SEUIL_TOLE) {
           const idxU = traficActif.usagers.indexOf(info.usager);
           const mU = usagers[idxU];
           if (mU) {
@@ -1924,7 +1932,7 @@ function avancer(dt: number) {
               mU.pulveriser(uxLoc, uzLoc, unx, unz, vnU);
               debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
             } else {
-              mU.deformer(uxLoc, uzLoc, unx, unz, enfoncement(vnU));
+              mU.deformer(uxLoc, uzLoc, unx, unz, enfoncementChoc(vnU));
             }
           }
         }

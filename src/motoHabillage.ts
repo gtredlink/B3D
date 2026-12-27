@@ -4,6 +4,8 @@ import { ALU, BLANC_LED, CARBONE, CHROME, Forge, GOMME, NOIRBRILLANT, NOIRMAT, O
 import type { Facette } from "./motoFormes.ts";
 import type { Gabarit } from "./motoGabarit.ts";
 import { glace, tableauDeBord } from "./motoPieces.ts";
+import { outils, type Prets } from "./motoOutils.ts";
+import { portraitMoto } from "./motoPortraits.ts";
 
 export interface Habit { stop: P3; stopTaille: P3; tableauFixe: boolean }
 const VITRE = matiere(0xbfd4e6, 0.05), VITRE_FUMEE = matiere(0x2a3038, 0.05), BLANC = matiere(0xf2f2ee, 0.5), LENTILLE = matiere(0xe8f2ff, 0.05, 0, 1, 1.4);
@@ -16,6 +18,12 @@ const nezRond = ([a, b, ...reste]: Section[]): Section[] => {
 };
 /** Décor tracé pour un réservoir de `n` sections, reporté sur le même réservoir à nez rond. */
 const surNez = (n: number, f: Facette | undefined): Facette | undefined => f && ((u, v, x, y, z) => { const s = u * n; return f((s <= 2 ? s / 2 : s - 1) / (n - 1), v, x, y, z); });
+
+/** Réservoir posé sur le cadre : le fond descend jusqu'aux tubes et au haut moteur (`d` au plus creux) sans déplacer la ligne la plus large ni le dessus. */
+const asseoir = (S: Section[], d: number): Section[] => S.map((s, i) => {
+  const [z, y0, y1, w, e = 2.6, wb = 1, wt = 1, ym = 0.5] = s, m = y0 + (y1 - y0) * ym, b = y0 - d * Math.sin(Math.PI * Math.min(1, (i + 0.35) / (S.length - 0.6))) ** 0.6;
+  return [z, b, y1, w, e, wb * 0.94, wt, (m - b) / (y1 - b)] as Section;
+});
 
 /** Demi-largeur d'une coque à une hauteur et une abscisse données : les écopes s'y appuient au lieu de flotter à côté. */
 function galbe(S: Section[]) {
@@ -189,6 +197,13 @@ function gardeBoueArriere(F: Forge, G: Gabarit, coul: Matiere, a0: number, a1: n
   return (a: number, dr = 0): P3 => [0, G.rAr + Math.cos(a) * (R + dr), G.zAr - Math.sin(a) * (R + dr)];
 }
 
+const bouchonDe = (F: Forge, y: number, z: number, incl = 0) => F.de(ALU).tour([[0, 0.036], [0.008, 0.036], [0.012, 0.03], [0.012, 0]], { seg: 16, p: [0, y, z], rot: [incl, 0, Math.PI / 2] }).de(NOIRMAT).tour([[0.0125, 0.012], [0.0125, 0]], { seg: 8, p: [0, y, z], rot: [incl, 0, Math.PI / 2] });
+/** Trousse des portraits (motoPortraits.ts) : les pièces communes déjà liées à la moto. */
+export const trousse = (F: Forge, V: Forge, G: Gabarit) => outils(F, V, G, {
+  phareRond: (p, r, coque, cercle, prof) => phareRond(F, V, p, r, coque, cercle, prof), clignotant: (a, b, rond) => clignotant(F, a, b, rond), supportPlaque: (a, b, rond) => supportPlaque(F, G, a, b, rond),
+  bouchon: (y, z, incl) => { bouchonDe(F, y, z, incl); }, gardeBoueArriere: (coul, a0, a1, jeu, jupe) => gardeBoueArriere(F, G, coul, a0, a1, jeu, jupe), assise: (s, n) => { assise(F, G, s, n); },
+} satisfies Prets);
+
 /** Valise latérale. */
 function valise(F: Forge, x: number, y: number, z: number, t: P3, coul: Matiere, alu = false) {
   F.sym(() => {
@@ -271,6 +286,8 @@ export function phareFourche(F: Forge, V: Forge, G: Gabarit) {
   const fixe = genre === "sport" || genre === "gt" || genre === "trail";
   if (!fixe) tableauDeBord(F, G);
   if (fixe) return;
+  const portrait = portraitMoto(id);
+  if (portrait?.tete) { V.dans(droit, () => F.dans(droit, () => portrait.tete!(trousse(F, V, G)))); return; }
   // Les verres (V) suivent la même remise d'aplomb que le reste, sinon ils flottent devant le phare.
   V.dans(droit, () => F.dans(droit, () => {
     const cligno = (y: number, z: number, rond = false) => F.sym(() => clignotant(F, [xT + 0.02, y, z], [xT + 0.085, y + 0.005, z - 0.005], rond));
@@ -371,13 +388,17 @@ export function phareFourche(F: Forge, V: Forge, G: Gabarit) {
       F.de(NOIRMAT).sym(() => F.barre([xT, -0.07, -0.03], [0.07, -0.085, -0.1], 0.007, 0.007, 6));
       cligno(-0.03, -0.06, true);
     } else if (genre === "sm") {
+      // Garde-boue haut sous le té, d'autant plus court que la roue est petite.
+      const becHaut = (av: number) => {
+        const zf = G.zAv - G.zPiv, lg: P3[][] = [];
+        for (const [z, y, w, d] of [[0.02, -0.26, 0.07, 0.012], [-0.13, -0.235, 0.088, 0.022], [-0.3, -0.22, 0.082, 0.026], [zf - av * 0.6, -0.225, 0.065, 0.018], [zf - av, -0.245, 0.03, 0.006]].sort((p, q) => q[0] - p[0])) lg.push([[-w, y - d, z], [-w * 0.6, y, z], [0, y + 0.012, z], [w * 0.6, y, z], [w, y - d, z]]);
+        F.de(C.corps).voile(lg, { sub: 4, subV: 2, facette: (_u, v) => Math.abs(v - 0.5) < 0.16 ? C.accent : null });
+      };
       if (G.variante === "enduro") {
         // Enduro : plaque numéro blanche à phare rectangulaire et garde-boue haut.
         F.de(BLANC).voile([[[-0.07, -0.2, -0.16], [0, -0.2, -0.175], [0.07, -0.2, -0.16]], [[-0.115, -0.08, -0.13], [0, -0.08, -0.15], [0.115, -0.08, -0.13]], [[-0.12, 0.04, -0.085], [0, 0.04, -0.1], [0.12, 0.04, -0.085]], [[-0.08, 0.1, -0.06], [0, 0.11, -0.07], [0.08, 0.1, -0.06]]], { sub: 3, facette: (u, v) => u > 0.55 && u < 0.78 && Math.abs(v - 0.25) < 0.2 ? C.corps : null });
         F.de(NOIRBRILLANT).galet([0.11, 0.07, 0.02], [0, -0.1, -0.148], [0.22, 0, 0], 0.012, 2).de(LENTILLE).galet([0.085, 0.045, 0.012], [0, -0.1, -0.157], [0.22, 0, 0], 0.008, 1);
-        const zf = G.zAv - G.zPiv, lg: P3[][] = [];
-        for (const [z, y, w, d] of [[0.02, -0.26, 0.07, 0.012], [-0.13, -0.235, 0.088, 0.022], [-0.3, -0.22, 0.082, 0.026], [zf - 0.17, -0.225, 0.065, 0.018], [zf - 0.28, -0.245, 0.03, 0.006]]) lg.push([[-w, y - d, z], [-w * 0.6, y, z], [0, y + 0.012, z], [w * 0.6, y, z], [w, y - d, z]]);
-        F.de(C.corps).voile(lg, { sub: 4, subV: 2, facette: (_u, v) => Math.abs(v - 0.5) < 0.16 ? C.accent : null });
+        becHaut(0.28);
       } else if (G.variante === "hyper") {
         // Hypermotard : museau court peint, double projecteur et phare en amande.
         F.de(C.corps).coque([[-0.235, -0.145, -0.085, 0.03, 3.2, 0.7, 0.9, 0.5], [-0.195, -0.165, -0.045, 0.072, 3.8, 0.72, 0.9, 0.5], [-0.12, -0.16, -0.03, 0.105, 3.8, 0.78, 0.86, 0.5], [-0.045, -0.13, -0.045, 0.06, 3.4, 0.8, 0.9, 0.5]], { n: 20, sub: 4 });
@@ -387,8 +408,9 @@ export function phareFourche(F: Forge, V: Forge, G: Gabarit) {
           F.de(BLANC_LED).galet([0.04, 0.007, 0.008], [0.045, -0.122, -0.218], [0.18, 0, 0.18], 0.003, 1);
         });
       } else {
-        // Supermotards : masque compact et regard LED, garde-boue bas solidaire de la roue.
+        // Supermotards : masque compact et regard LED, garde-boue haut.
         const ktm = id === "chacal";
+        becHaut(0.2);
         F.de(C.corps).coque([[-0.225, -0.145, -0.065, 0.038, 3.4, 0.6, 0.95, 0.5], [-0.185, -0.16, -0.035, 0.085, 4, 0.65, 0.9, 0.5], [-0.105, -0.15, -0.03, 0.105, 4, 0.75, 0.85, 0.5], [-0.04, -0.12, -0.05, 0.06, 3.4, 0.85, 0.9, 0.5]], { n: 20, sub: 4, facette: ktm ? (u, v) => u > 0.35 && u < 0.78 && Math.abs(v - 0.25) < 0.14 ? NOIRMAT : null : (u, v) => u > 0.12 && u < 0.32 && Math.abs(v - 0.25) < 0.2 ? C.accent : null });
         if (ktm) {
           F.sym(() => {
@@ -421,15 +443,17 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
   const { C, genre, hs, zT, zS, zQ, hQ, gros, zAv, rAv, zAr, zC, yC } = G, st = G.f.visuel.style, vr = G.variante, id = G.f.id;
   const zt = (t: number) => zT + (zS - zT) * t;
   const h: Habit = { stop: [0, hQ - 0.012, zQ + 0.004], stopTaille: [0.1, 0.022, 0.02], tableauFixe: genre === "sport" || genre === "gt" || genre === "trail" };
-  const bouchon = (y: number, z: number, incl = 0) => F.de(ALU).tour([[0, 0.036], [0.008, 0.036], [0.012, 0.03], [0.012, 0]], { seg: 16, p: [0, y, z], rot: [incl, 0, Math.PI / 2] }).de(NOIRMAT).tour([[0.0125, 0.012], [0.0125, 0]], { seg: 8, p: [0, y, z], rot: [incl, 0, Math.PI / 2] });
+  const bouchon = (y: number, z: number, incl = 0) => bouchonDe(F, y, z, incl);
   if (h.tableauFixe) F.dans(pivot, () => tableauDeBord(F, G));
+  const portrait = portraitMoto(id);
+  if (portrait) return { ...h, ...portrait.caisse(trousse(F, V, G)) };
 
   if (vr === "ducale") {
     // Scrambler italien : goutte courte à flancs d'aluminium rapportés, selle plate d'un seul tenant, arrière dépouillé.
-    const ht = 0.205, w = 0.148, cuve: Section[] = nezRond([
+    const ht = 0.18, w = 0.148, cuve: Section[] = asseoir(nezRond([
       [zt(-0.04), hs + 0.07, hs + ht * 0.72, 0.045, 2.6], [zt(0.1), hs + 0.0, hs + ht * 0.95, w * 0.78, 2.8, 0.85, 0.8, 0.5], [zt(0.34), hs - 0.025, hs + ht * 1.02, w, 2.9, 0.82, 0.78, 0.5],
       [zt(0.6), hs - 0.025, hs + ht * 0.92, w * 0.94, 2.9, 0.75, 0.8, 0.5], [zt(0.84), hs - 0.02, hs + ht * 0.66, w * 0.68, 2.8, 0.7, 0.85, 0.5], [zt(1.04), hs - 0.01, hs + ht * 0.36, w * 0.4, 2.8], [zt(1.12), hs + 0.0, hs + ht * 0.22, w * 0.2, 2.6],
-    ]);
+    ]), 0.07);
     F.de(C.corps).coque(cuve, { n: 28, sub: 5 });
     const L = galbe(cuve);
     F.sym(() => panneau(F, matiere(0xb4b9c0, 0.34, 0.8), [
@@ -451,13 +475,13 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
     for (let i = 0; i <= 56; i++) { const t = i / 56, an = t * 7 * 2 * Math.PI, y = 0.12 + t * 0.62; sp.push([a.x + Math.cos(an) * 0.029, a.y + (b.y - a.y) * y, a.z + (b.z - a.z) * y + Math.sin(an) * 0.029]); }
     F.de(ALU).barre(a.toArray(), b.toArray(), 0.011, 0.011, 8).barre([a.x, a.y - 0.02, a.z + 0.005], [a.x, a.y - 0.13, a.z + 0.04], 0.019, 0.019, 10).de(C.ressort).tube(sp, 0.0052, { n: 5, sub: 1 });
   } else if (genre === "naked") {
-    const mt = st === "mt", mt125 = id === "mono125", c125 = st === "125" && genre === "naked", elecN = vr.startsWith("elec"), ht = mt ? 0.235 : c125 ? (mt125 ? 0.195 : 0.205) : st === "125" || elecN ? 0.19 : 0.215,
+    const mt = st === "mt", mt125 = id === "mono125", c125 = st === "125" && genre === "naked", elecN = vr.startsWith("elec"), ht = mt ? 0.19 : c125 ? (mt125 ? 0.165 : 0.17) : st === "125" || elecN ? 0.165 : 0.18,
       w = (c125 ? (mt125 ? 0.13 : 0.142) : 0.142 + 0.022 * Math.min(1, gros)) + (mt ? 0.006 : 0) - (vr === "elec-petite" ? 0.024 : vr === "elec" ? 0.012 : 0);
     // Réservoir sculpté : épaules à l'avant, creux de genoux, pointe sous la selle.
-    const cuve: Section[] = nezRond([
+    const cuve: Section[] = asseoir(nezRond([
       [zt(-0.07), hs + ht * 0.42, hs + ht * 0.72, 0.035, 3], [zt(0.06), hs + 0.015, hs + ht * 0.96, w * 0.62, 3.2, 0.8, 0.72, 0.55], [zt(0.3), hs - 0.015, hs + ht, w * 0.98, 3.4, 0.78, 0.7, 0.6],
       [zt(0.56), hs - 0.02, hs + ht * 0.97, w, 3.2, 0.64, 0.74, 0.62], [zt(0.76), hs - 0.02, hs + ht * 0.8, w * 0.88, 3, 0.48, 0.8, 0.64], [zt(0.95), hs - 0.02, hs + ht * 0.48, w * 0.62, 3, 0.5, 0.8, 0.6], [zt(1.12), hs - 0.02, hs + ht * 0.16, w * 0.34, 3],
-    ]);
+    ]), 0.075);
     F.de(C.corps).coque(cuve, { n: 28, sub: 5, facette: surNez(7, mt ? (u, v) => hv(v) > 0.86 && u < 0.72 ? NOIRMAT : null
       : vr === "elec" ? (u, v) => hv(v) > 0.86 && u < 0.75 ? NOIRMAT : hv(v) > -0.02 && hv(v) < 0.08 && u < 0.7 && u > 0.04 ? C.accent : null
       : vr === "elec-petite" ? (u, v) => dessus(v, 28) ? C.accent : hv(v) > 0.86 ? NOIRMAT : null
@@ -508,7 +532,7 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
       F.de(st === "triple" && vr === "street" ? C.corps : NOIRMAT).coque([[zC - 0.27, 0.225, 0.25, 0.03, 2.6], [zC - 0.235, 0.19, 0.275, 0.085, 2.8, 0.6, 0.9, 0.45], [zC - 0.15, 0.158, 0.275, 0.122, 3.2, 0.55, 0.95, 0.45], [zC + 0.02, 0.145, 0.245, 0.135, 3.2, 0.55, 0.95, 0.45], [zC + 0.17, 0.158, 0.222, 0.105, 3, 0.55, 0.95, 0.45], [zC + 0.25, 0.18, 0.21, 0.04, 2.6]], { n: 16, sub: 3 });
     }
   } else if (genre === "sport") {
-    const id = G.f.id, pt = vr === "petite" || id === "libellule_400", hyper = vr === "hyper", k = pt ? 0.92 : hyper ? 1.08 : id === "hobereau" ? 0.94 : 1, w = (0.17 + 0.01 * Math.min(1, gros)) * (pt ? 0.99 : 1), yN = 2 * rAv + (pt ? 0.155 : 0.16), zN = zAv - (hyper ? 0.1 : pt ? 0.06 : 0.07), ht = pt ? 0.165 : 0.215;
+    const id = G.f.id, pt = vr === "petite" || id === "libellule_400", hyper = vr === "hyper", k = pt ? 0.92 : hyper ? 1.08 : id === "hobereau" ? 0.94 : 1, w = (0.17 + 0.01 * Math.min(1, gros)) * (pt ? 0.99 : 1), yN = 2 * rAv + (pt ? 0.155 : 0.16), zN = zAv - (hyper ? 0.1 : pt ? 0.06 : 0.07), ht = pt ? 0.145 : 0.18;
     const v4 = st === "v4", r1 = st === "r1", accent = C.accent;
     carenage(F, G, { w, yN, zN, k, haut: 0, bouche: VISAGES.has(id) ? 0 : id === "r1_cp4" ? 1.3 : id === "supersport600" ? 1.2 : id === "daytona" ? 0.75 : 1,
       flanc: v4 || r1 || vr === "compresseur" || id === "busard" || id === "colibri125" ? null : accent,
@@ -637,10 +661,10 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
       if (v4) aileron(F, NOIRMAT, [w * 0.86, yN - 0.075, zAv + 0.215], [w + 0.046, yN - 0.088, zAv + 0.24], 0.075);
     });
     // Réservoir bossu pour se coucher dessus.
-    F.de(C.corps).coque(nezRond([
+    F.de(C.corps).coque(asseoir(nezRond([
       [zt(-0.05), hs + ht * 0.2, hs + ht * 0.62, 0.05, 3], [zt(0.12), hs - 0.01, hs + ht * 0.86, w * 0.62, 3.2, 0.9, 0.7, 0.55], [zt(0.38), hs - 0.03, hs + ht * 0.98, w * 0.86, 3.4, 0.8, 0.68, 0.6],
       [zt(0.62), hs - 0.03, hs + ht, w * 0.9, 3.2, 0.6, 0.72, 0.62], [zt(0.82), hs - 0.03, hs + ht * 0.82, w * 0.78, 3, 0.42, 0.8, 0.66], [zt(0.98), hs - 0.03, hs + ht * 0.44, w * 0.56, 3, 0.45, 0.8, 0.6], [zt(1.12), hs - 0.03, hs + ht * 0.12, w * 0.3, 3],
-    ]), { n: 28, sub: 5, facette: surNez(7, v4 || vr === "compresseur" ? undefined : (u, v) => dessus(v, 28) ? accent : null) });
+    ]), 0.05), { n: 28, sub: 5, facette: surNez(7, v4 || vr === "compresseur" ? undefined : (u, v) => dessus(v, 28) ? accent : null) });
     bouchon(hs + ht * 0.97, zt(0.42), 0.05);
     // Selle fine, dosseret relevé et effilé ; sur la petite sportive, selle biplace étagée.
     const zp = pt ? 0.32 : 0.47;
@@ -659,7 +683,7 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
     supportPlaque(F, G, [0, hQ - 0.09, zQ - 0.12], [0, hQ - 0.19, zQ + 0.07]);
     h.stopTaille = [0.07, 0.02, 0.02];
   } else if (genre === "retro" || genre === "scrambler") {
-    const ht = 0.2, w = 0.132 + 0.02 * Math.min(1, gros), scr = genre === "scrambler";
+    const ht = 0.17, w = 0.132 + 0.02 * Math.min(1, gros), scr = genre === "scrambler";
     // Réservoir goutte d'eau, grippe-genoux et filets propres à chaque classique.
     const tankFac = (u: number, v: number) => {
       const h = hv(v);
@@ -672,27 +696,27 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
       return h > 0.5 && h < 0.72 && u > 0.08 && u < 0.92 ? C.accent : null;
     };
     // Réservoir long et profond de la classique TT, posé sur le moteur ; goutte plus courte ailleurs.
-    if (id === "mono500") F.de(C.corps).coque(nezRond([
-      [zt(-0.06), hs + 0.055, hs + 0.165, 0.045, 2.8], [zt(0.06), hs - 0.005, hs + 0.2, 0.105, 3, 0.85, 0.85, 0.55], [zt(0.3), hs - 0.03, hs + 0.215, 0.142, 3.1, 0.85, 0.8, 0.55],
-      [zt(0.58), hs - 0.035, hs + 0.2, 0.142, 3.1, 0.8, 0.8, 0.55], [zt(0.84), hs - 0.035, hs + 0.155, 0.112, 3, 0.75, 0.82, 0.55], [zt(1.06), hs - 0.03, hs + 0.095, 0.082, 3], [zt(1.16), hs - 0.015, hs + 0.05, 0.045, 2.8],
-    ]), { n: 32, sub: 5, facette: surNez(7, tankFac) });
+    if (id === "mono500") F.de(C.corps).coque(asseoir(nezRond([
+      [zt(-0.06), hs + 0.0456, hs + 0.137, 0.045, 2.8], [zt(0.06), hs - 0.005, hs + 0.166, 0.105, 3, 0.85, 0.85, 0.55], [zt(0.3), hs - 0.03, hs + 0.178, 0.142, 3.1, 0.85, 0.8, 0.55],
+      [zt(0.58), hs - 0.035, hs + 0.166, 0.142, 3.1, 0.8, 0.8, 0.55], [zt(0.84), hs - 0.035, hs + 0.129, 0.112, 3, 0.75, 0.82, 0.55], [zt(1.06), hs - 0.03, hs + 0.0789, 0.082, 3], [zt(1.16), hs - 0.015, hs + 0.0415, 0.045, 2.8],
+    ]), 0.085), { n: 32, sub: 5, facette: surNez(7, tankFac) });
     else if (id === "alouette350") {
       // Réservoir rond et ventru à fond presque plat, protège-genou triangulaire nervuré à l'arrière.
-      const cuve: Section[] = nezRond([
-        [zt(-0.05), hs + 0.075, hs + 0.15, 0.05, 2.6], [zt(0.03), hs + 0.02, hs + 0.195, 0.108, 2.9, 0.85, 0.85, 0.5], [zt(0.24), hs - 0.01, hs + 0.222, 0.142, 2.9, 0.84, 0.8, 0.5],
-        [zt(0.52), hs - 0.02, hs + 0.218, 0.147, 3, 0.84, 0.8, 0.5], [zt(0.8), hs - 0.02, hs + 0.188, 0.134, 3, 0.84, 0.82, 0.5], [zt(1.02), hs - 0.012, hs + 0.128, 0.106, 3, 0.84, 0.85, 0.5], [zt(1.12), hs + 0.0, hs + 0.078, 0.07, 2.8],
-      ]);
+      const cuve: Section[] = asseoir(nezRond([
+        [zt(-0.05), hs + 0.0622, hs + 0.124, 0.05, 2.6], [zt(0.03), hs + 0.0166, hs + 0.162, 0.108, 2.9, 0.85, 0.85, 0.5], [zt(0.24), hs - 0.01, hs + 0.184, 0.142, 2.9, 0.84, 0.8, 0.5],
+        [zt(0.52), hs - 0.02, hs + 0.181, 0.147, 3, 0.84, 0.8, 0.5], [zt(0.8), hs - 0.02, hs + 0.156, 0.134, 3, 0.84, 0.82, 0.5], [zt(1.02), hs - 0.012, hs + 0.106, 0.106, 3, 0.84, 0.85, 0.5], [zt(1.12), hs + 0.0, hs + 0.0647, 0.07, 2.8],
+      ]), 0.085);
       F.de(C.corps).coque(cuve, { n: 32, sub: 6 });
       const L = galbe(cuve), forme = (p: P3): P3 => [L(p[1], p[2]) + p[0], p[1], p[2]];
       F.sym(() => {
-        panneau(F, GOMME, [[[0.003, hs + 0.088, zt(0.93)], [0.003, hs + 0.092, zt(0.99)]], [[0.004, hs + 0.05, zt(0.76)], [0.003, hs + 0.05, zt(1.0)]], [[0.003, hs + 0.012, zt(0.58)], [0.002, hs + 0.01, zt(1.0)]]], { sub: 4, ep: 0.007, forme });
-        F.de(GOMME); for (let i = 1; i < 6; i++) { const y = hs + 0.012 + i * 0.0125, a = 0.6 + i * 0.056; F.tube([0, 0.5, 1].map((t) => forme([0.0045, y, zt(a + (0.985 - a) * t)])), 0.0022, { n: 5, sub: 2 }); }
+        panneau(F, GOMME, [[[0.003, hs + 0.073, zt(0.93)], [0.003, hs + 0.0764, zt(0.99)]], [[0.004, hs + 0.0415, zt(0.76)], [0.003, hs + 0.0415, zt(1.0)]], [[0.003, hs + 0.00996, zt(0.58)], [0.002, hs + 0.01, zt(1.0)]]], { sub: 4, ep: 0.007, forme });
+        F.de(GOMME); for (let i = 1; i < 6; i++) { const y = hs + 0.00996 + i * 0.0105, a = 0.6 + i * 0.056; F.tube([0, 0.5, 1].map((t) => forme([0.0045, y, zt(a + (0.985 - a) * t)])), 0.0022, { n: 5, sub: 2 }); }
       });
     }
-    else F.de(C.corps).coque(nezRond([
+    else F.de(C.corps).coque(asseoir(nezRond([
       [zt(-0.02), hs + 0.07, hs + ht * 0.8, 0.04, 2.6], [zt(0.1), hs + 0.025, hs + ht * 0.98, w * 0.74, 2.8, 0.85, 0.85, 0.55], [zt(0.32), hs + 0.01, hs + ht * 1.04, w, 2.8, 0.85, 0.82, 0.55],
       [zt(0.58), hs + 0.01, hs + ht * 0.98, w * 0.96, 2.8, 0.8, 0.82, 0.55], [zt(0.82), hs + 0.01, hs + ht * 0.8, w * 0.76, 2.8, 0.75, 0.85, 0.55], [zt(1.0), hs + 0.015, hs + ht * 0.5, w * 0.5, 2.8], [zt(1.08), hs + 0.02, hs + ht * 0.3, w * 0.22, 2.6],
-    ]), { n: 28, sub: 5, facette: surNez(7, tankFac) });
+    ]), 0.09), { n: 28, sub: 5, facette: surNez(7, tankFac) });
     F.de(CHROME).tour([[0, 0.034], [0.012, 0.034], [0.02, 0.022], [0.02, 0]], { seg: 16, p: [0.03, hs + ht * 1.03, zt(0.3)], rot: [0, 0, Math.PI / 2] });
     if (vr === "cafe") {
       // Selle monoplace et dosseret arrondi couleur caisse.
@@ -762,11 +786,11 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
     const tourer = vr === "tourer", bob = vr === "bobber", muscle = vr === "muscle", w = muscle ? 0.155 : bob ? 0.12 : tourer ? 0.17 : 0.145, y0 = hs - (muscle ? 0.005 : 0.015), lg = bob ? 0.82 : muscle ? 1.05 : 1;
     // Petit réservoir en amande, incliné vers la selle.
     const zr = (t: number) => zT + 0.02 + (zS + 0.02 - zT) * t * lg;
-    F.de(C.corps).coque(nezRond([
-      [zr(-0.02), y0 + 0.13, y0 + 0.19, 0.035, 2.6], [zr(0.12), y0 + 0.075, y0 + 0.235, w * 0.78, 2.7, 0.85, 0.8, 0.5], [zr(0.36), y0 + 0.04, y0 + 0.235, w, 2.7, 0.85, 0.8, 0.5],
-      [zr(0.62), y0 + 0.01, y0 + 0.2, w * 0.92, 2.7, 0.8, 0.82, 0.5], [zr(0.86), y0 - 0.01, y0 + 0.14, w * 0.66, 2.7], [zr(1.02), y0 - 0.015, y0 + 0.08, w * 0.3, 2.6],
-    ]), { n: 28, sub: 5, facette: surNez(6, (u, v) => u > 0.16 && u < 0.8 && Math.abs(hv(v)) < 0.42 ? C.accent : null) });
-    F.de(CHROME).tour([[0, 0.034], [0.012, 0.034], [0.02, 0.022], [0.02, 0]], { seg: 16, p: [0, y0 + 0.232, zr(0.3)], rot: [-0.1, 0, Math.PI / 2] });
+    F.de(C.corps).coque(asseoir(nezRond([
+      [zr(-0.02), y0 + 0.13, y0 + 0.17, 0.035, 2.6], [zr(0.12), y0 + 0.065, y0 + 0.212, w * 0.78, 2.7, 0.85, 0.8, 0.5], [zr(0.36), y0 + 0.03, y0 + 0.212, w, 2.7, 0.85, 0.8, 0.5],
+      [zr(0.62), y0 + 0.005, y0 + 0.182, w * 0.92, 2.7, 0.8, 0.82, 0.5], [zr(0.86), y0 - 0.01, y0 + 0.14, w * 0.66, 2.7], [zr(1.02), y0 - 0.015, y0 + 0.08, w * 0.3, 2.6],
+    ]), 0.035), { n: 28, sub: 5, facette: surNez(6, (u, v) => u > 0.16 && u < 0.8 && Math.abs(hv(v)) < 0.42 ? C.accent : null) });
+    F.de(CHROME).tour([[0, 0.034], [0.012, 0.034], [0.02, 0.022], [0.02, 0]], { seg: 16, p: [0, y0 + 0.209, zr(0.3)], rot: [-0.1, 0, Math.PI / 2] });
     // Cache latéral / boîte à huile sous la selle.
     cacheLateral(F, bob ? NOIRMAT : muscle ? C.corps : CHROME, hs - 0.02, 0.148, 0.15, 0.02, 0.25);
     // Selle creusée, pouf passager.
@@ -786,12 +810,12 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
     F.sym(() => clignotant(F, [0.09, p[1] + 0.03, p[2] - 0.07], [0.17, p[1] + 0.03, p[2] - 0.07], true));
     if (tourer) { valise(F, 0.27, 0.5, zAr + 0.06, [0.2, 0.3, 0.56], C.corps); F.de(CHROME).sym(() => F.galet([0.13, 0.014, 0.3], [0.22, 0.3, zC - 0.2], [0, 0, 0], 0.006, 1)); }
   } else if (genre === "trail") {
-    const gs = vr === "gs", ral = vr === "rallye", adv = vr === "adv", multi = G.f.id === "gerfaut", ht = 0.2, w = 0.16 + 0.03 * Math.min(1, gros), yB = 2 * rAv + 0.2, zB = zAv - (ral ? -0.14 : 0.1), zt0 = zPiv(G), yT = rAv + 0.38;
+    const gs = vr === "gs", ral = vr === "rallye", adv = vr === "adv", multi = G.f.id === "gerfaut", ht = 0.17, w = 0.16 + 0.03 * Math.min(1, gros), yB = 2 * rAv + 0.2, zB = zAv - (ral ? -0.14 : 0.1), zt0 = zPiv(G), yT = rAv + 0.38;
     // Réservoir haut aux épaules larges.
-    const cuve: Section[] = nezRond([
+    const cuve: Section[] = asseoir(nezRond([
       [zt(-0.1), hs + 0.02, hs + ht * 0.8, 0.07, 3.2], [zt(0.08), hs - 0.06, hs + ht * 1.02, w * 0.9, 3.4, 0.8, 0.7, 0.6], [zt(0.34), hs - 0.07, hs + ht * 1.02, w, 3.4, 0.75, 0.68, 0.62],
       [zt(0.6), hs - 0.04, hs + ht * 0.9, w * 0.86, 3.2, 0.6, 0.72, 0.62], [zt(0.82), hs - 0.02, hs + ht * 0.62, w * 0.66, 3, 0.5, 0.8, 0.6], [zt(1.0), hs - 0.02, hs + ht * 0.34, w * 0.5, 3], [zt(1.12), hs - 0.02, hs + ht * 0.1, w * 0.28, 3],
-    ]);
+    ]), 0.06);
     F.de(C.corps).coque(cuve, { n: 28, sub: 5, facette: surNez(7, (u, v) => {
       const h = hv(v);
       if (h < -0.25 && u < 0.6) return gs ? ALU : NOIRMAT;
@@ -945,7 +969,7 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
     F.de(hy ? NOIRMAT : ALU).coque([[zC - 0.26, 0.24, 0.28, 0.045, 3], [zC - 0.2, 0.175, 0.255, 0.085, 3.4, 0.6, 1, 0.35], [zC - 0.1, 0.15, 0.215, 0.1, 3.6, 0.6, 1, 0.3], [zC + 0.1, 0.15, 0.195, 0.1, 3.6, 0.6, 1, 0.3], [zC + 0.2, 0.17, 0.195, 0.06, 3.4]], { n: 12, sub: 2 });
   } else {
     // Grand tourisme : carénage enveloppant, haute bulle, rétroviseurs sur le carénage, valises.
-    const id = G.f.id, bag = vr === "bagger", cross = vr === "crossover", sgt = vr === "sport-gt", w = bag ? 0.25 : cross ? 0.2 : 0.215, yN = 2 * rAv + (cross ? 0.26 : 0.2), zN = zAv + (bag ? 0.0 : -0.02), ht = bag ? 0.16 : 0.21, zP = G.zPiv;
+    const id = G.f.id, bag = vr === "bagger", cross = vr === "crossover", sgt = vr === "sport-gt", w = bag ? 0.25 : cross ? 0.2 : 0.215, yN = 2 * rAv + (cross ? 0.26 : 0.2), zN = zAv + (bag ? 0.0 : -0.02), ht = bag ? 0.15 : 0.18, zP = G.zPiv;
     if (cross) {
       F.de(C.corps).coque([[zN, yN - 0.05, yN - 0.01, 0.02, 3], [zN + 0.09, yN - 0.08, yN + 0.06, 0.1, 3.4, 0.6, 0.85, 0.4], [zAv + 0.2, yN - 0.1, yN + 0.14, 0.16, 3.6, 0.7, 0.75, 0.4], [zP - 0.08, yN - 0.12, yN + 0.2, w, 3.6, 0.8, 0.6, 0.45], [zT + 0.05, hs - 0.2, hs + ht * 0.8, w, 3.6, 0.7, 0.55, 0.5], [zt(0.5), hs - 0.22, hs + 0.02, w * 0.9, 3.4, 0.6, 0.6], [zt(0.8), hs - 0.16, hs - 0.04, 0.1, 3]], { n: 28, sub: 5, facette: (u, v) => hv(v) > 0.2 && hv(v) < 0.4 && u > 0.25 && u < 0.8 ? C.accent : null });
       F.de(NOIRMAT).coque([[zC - 0.29, 0.225, 0.27, 0.04, 2.8], [zC - 0.2, 0.16, 0.29, 0.125, 3.4, 0.5, 1, 0.4], [zC + 0.05, 0.14, 0.25, 0.15, 3.4, 0.5, 1, 0.4], [zC + 0.26, 0.17, 0.22, 0.06, 3]], { n: 16, sub: 3 });

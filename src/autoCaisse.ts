@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { Carene, M, N, P, Soupe } from "./autoCoque.ts";
 import { yBandeS16, accessoires, faces } from "./autoDetails.ts";
+import { Outils, portraitDe } from "./autoPortraits.ts";
 import { poserMoteur } from "./autoMoteur.ts";
 import { uPalette } from "./autoMatieres.ts";
 import { coter, planDe, tracer, type Cotes, type Mesures, type Trace } from "./autoStyles.ts";
@@ -31,18 +32,22 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     if (t.corps === "barquette") continue;
     so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche, flanc, (k) => { so.m[k] = M.VIDE; });
     if (t.baroud) so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche - 0.065, flanc, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; });
-    const yb = carene.p.bas(r.z), a0 = Math.asin(Math.min(0.95, Math.max(-0.95, (yb - r.r) / r.arche))), nb = Math.max(8, Math.round(18 * q)), xi = Math.max(0.12, carene.demi(r.z) - 0.44);
-    const pt = new THREE.Vector3();
+    const yb = carene.p.bas(r.z), a0 = Math.asin(Math.min(0.95, Math.max(-0.95, (yb - r.r) / r.arche))), nb = Math.max(8, Math.round(18 * q)), 
+      // Derrière, la coquille s'arrête au dos du pneu quand une banquette vient entre les roues.
+      xi = Math.max(0.12, carene.demi(r.z) - (ri % 2 && r.z > 0 && t.corps !== "cabriolet" && !t.baroud ? 0.30 : 0.44));
+    const pt = new THREE.Vector3(), pf = portraitDe(m), pleine = Boolean(pf) && pf!.archesPleines !== false;
     let prec: number[][] | null = null;
     for (let i = 0; i <= nb; i++) {
       const a = a0 + ((Math.PI - 2 * a0) * i) / nb, ca = Math.cos(a), sa = Math.sin(a), z = r.z - ca * (r.arche - 0.01), y = r.r + sa * (r.arche - 0.022);
       const x = Math.max(xi + 0.05, carene.surFlanc(z, y, pt).x - 0.014);
       // Bord de tôle, retour vers l'intérieur, fond de coquille.
       const cour = [S(x, y, z, 0, -sa, ca), S(x - 0.028, y, z, 0, -sa, ca), S(xi, y, z, 0, -sa, ca), S(xi, r.r, r.z, 1, 0, 0)];
+      if (pleine) { const zb = r.z - ca * (r.arche + 0.004), yb = Math.max(carene.p.bas(zb), r.r + sa * (r.arche + 0.004)); cour.push(S(carene.surFlanc(zb, yb, pt).x - 0.003, yb, zb, 0.5, -sa, ca)); }
       if (prec) {
         const A = prec, B = cour, lip = t.baroud ? M.PLASTIQUE : M.PEINTURE, cl = t.baroud ? BRUT : couleur, plat = (n: number[]) => [n[0], n[1], n[2], 1, 0, 0, 0, 0, 0];
         so.facette(A[0], A[1], B[1], lip, cl); so.facette(A[0], B[1], B[0], lip, cl);
         so.facette(A[1], A[2], B[2], M.PLASTIQUE, NOIR); so.facette(A[1], B[2], B[1], M.PLASTIQUE, NOIR);
+        if (pleine) { so.facette(A[4], A[1], B[1], M.PLASTIQUE, NOIR); so.facette(A[4], B[1], B[4], M.PLASTIQUE, NOIR); }
         so.facette(plat(A[3]), plat(A[2]), plat(B[2]), M.PLASTIQUE, NOIR);
       }
       prec = cour;
@@ -51,9 +56,10 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   if (t.baroud) so.couper((k) => v()[k + 7] - 0.11, flanc, (k) => { if (so.m[k] === M.PEINTURE) { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; } });
 
   // Ouvrants : portes, capot, malle, boucliers. Les joints sont découpés dans la tôle.
-  const zPorte = Math.max(c.zEssAv + c.arche + 0.07, c.zBaie - 0.14), finPortes = Math.min(c.zEssAr - c.arche + 0.14, t.corps === "pickup" ? c.zFin + 0.02 : 1e9);
+  const ouv = portraitDe(m)?.ouvertures, nu = portraitDe(m)?.nu;
+  const zPorte = ouv ? c.zAv + ouv[0] : Math.max(c.zEssAv + c.arche + 0.07, c.zBaie - 0.14), finPortes = ouv ? c.zAv + ouv[2] : Math.min(c.zEssAr - c.arche + 0.14, t.corps === "pickup" ? c.zFin + 0.02 : 1e9);
   const s16 = m.signature === "s16" || m.id === "s16";
-  const zMontant = t.portes === 4 ? zPorte + (finPortes - zPorte) * 0.53 : Math.min(finPortes - 0.12, zPorte + Math.min(1.22, m.emp * 0.47) + (s16 ? 0.14 : 0)), zPorteAr = t.portes === 4 ? finPortes : zMontant;
+  const zMontant = ouv ? c.zAv + ouv[1] : portraitDe(m)?.porte ? c.zAv + portraitDe(m)!.porte! : t.portes === 4 ? zPorte + (finPortes - zPorte) * 0.53 : Math.min(finPortes - 0.12, zPorte + Math.min(1.22, m.emp * 0.47) + (s16 ? 0.14 : 0)), zPorteAr = t.portes === 4 ? finPortes : zMontant;
   const pente = t.pb / Math.max(0.2, m.h - t.capot), JEU = 0.0045;
   const porte = (z0: number, z1: number, avant: boolean) => {
     so.ouvrant([(k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1, (k) => 0.05 - v()[k + 7]], flanc, JEU, (k) => { so.p[k] = P.PORTE; });
@@ -81,8 +87,10 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   so.ouvrant([(k) => c.zBaie + (barquette ? 0.018 : 0.035) - v()[k + 7], (k) => v()[k + 7] - (c.zHaut - (barquette ? 0.02 : decouvert ? 0.035 : 0.05)), (k) => (decouvert ? 0.03 : 0.052) - v()[k + 8]], dessus, barquette ? 0.004 : JONC, verre, NOIR, M.LAQUE);
   if (!decouvert) {
     const fourgon = t.corps === "fourgon";
+    const portrait = portraitDe(m), dessin = portrait?.vitres ? new Outils({ so, carene, t, c, m, couleur, zPorte, zMontant, zPorteAr, o }, null).coupes(-1, { cote: portrait.vitres }) : null;
     const finVitre = t.corps === "pickup" ? c.zFin - 0.1 : fourgon ? (t.troisGlaces ? c.zFin + t.custode : zMontant - 0.06) : c.zFin + t.custode;
-    so.ouvrant([(k) => 0.022 - v()[k + 7], (k) => t.cadre - v()[k + 8], (k) => c.zBaie + 0.1 - v()[k + 6], (k) => v()[k + 6] + t.penteCustode * v()[k + 7] - finVitre,
+    if (dessin) so.ouvrant([(k) => 0.004 - v()[k + 7], (k) => 0.012 - v()[k + 8], ...dessin], vitre, JONC, verre, portrait!.jonc ?? NOIR, portrait!.jonc === undefined ? M.LAQUE : M.CHROME);
+    else so.ouvrant([(k) => 0.022 - v()[k + 7], (k) => t.cadre - v()[k + 8], (k) => c.zBaie + 0.1 - v()[k + 6], (k) => v()[k + 6] + t.penteCustode * v()[k + 7] - finVitre,
       // Fauve S16 : vitre de custode arrondie en bas et en haut.
       ...(m.id === "s16" ? [(k: number) => v()[k + 6] - finVitre + (0.10 - v()[k + 7]) * 0.9, (k: number) => v()[k + 6] - finVitre + (0.13 - v()[k + 8]) * 1.1] : [])], vitre, JONC, verre, NOIR, M.LAQUE);
     const sansMontantB = ["supercar", "gt3rs"].includes(m.carrosserie) || m.id === "stingray" || m.id === "berlinette";
@@ -91,11 +99,14 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
       ...(sansMontantB ? [] : [fourgon && t.troisGlaces ? zMontant + 0.028 : zMontant]),
       ...(t.troisGlaces ? [fourgon ? zMontant + 0.028 : zPorteAr + 0.05] : []),
     ];
-    for (const z of montants) so.inter([(k) => z - demiMont - v()[k + 6], (k) => v()[k + 6] - z - demiMont], (k) => vitre(k) && so.m[k] === M.VERRE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+    // Montants inclinés relevés sur le modèle : [bas, haut].
+    if (portrait?.montants) for (const [b, h, w = demiMont, peint] of portrait.montants) so.inter(new Outils({ so, carene, t, c, m, couleur, zPorte, zMontant, zPorteAr, o }, null).coupes(-1, { cote: [[b - w, 0.8], [b + w, 0.8], [h + w, m.h], [h - w, m.h]] }), (k) => vitre(k) && so.m[k] === M.VERRE, 0, (k) => { so.m[k] = peint ? M.PEINTURE : M.LAQUE; so.c[k] = peint ? couleur : NOIR; });
+    else for (const z of montants) so.inter([(k) => z - demiMont - v()[k + 6], (k) => v()[k + 6] - z - demiMont], (k) => vitre(k) && so.m[k] === M.VERRE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
     const piedDroit = m.id === "fjord" || m.id === "tribu" || fourgon || t.corps === "pickup";
     // Parois quasi verticales (hayon de break carré, monospace, fourgon) : la vitre se découpe en hauteur réelle,
     // la tôle du bas de hayon reste peinte.
-    if (piedDroit) {
+    if (portrait?.lunette) so.ouvrant([(k) => c.zHaut + 0.2 - v()[k + 2], (k) => 0.012 - v()[k + 8], ...new Outils({ so, carene, t, c, m, couleur, zPorte, zMontant, zPorteAr, o }, null).coupes(1, portrait.lunette)], dessus, JONC, verre, NOIR, M.LAQUE);
+    else if (piedDroit) {
       const yToit = m.h - t.chuteToit, zBas = c.zFin - 0.30;
       if (m.id === "atelier") {
         const y0 = t.pied + 0.30 * (yToit - t.pied), y1 = t.pied + 0.80 * (yToit - t.pied);
@@ -161,12 +172,12 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     so.inter([(k) => 0.030 - v()[k + 8], (k) => v()[k + 8] - 0.042, (k) => c.zHaut - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.02)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, noircir);
   }
   // Fjord 240 : large baguette de protection noire sur le flanc.
-  if (m.id === "fjord") {
+  if (m.id === "fjord" && !nu) {
     const yS = t.garde + 0.40, z0 = Math.max(zPorte - 0.05, c.zEssAv + c.arche + 0.03), z1 = c.zEssAr - c.arche - 0.03;
     so.inter([(k) => yS - 0.024 - v()[k + 1], (k) => v()[k + 1] - (yS + 0.024), (k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
   }
   // Fourgons : rail noir de porte coulissante sur le flanc arrière et fente de porte.
-  if (t.corps === "fourgon") {
+  if (t.corps === "fourgon" && !nu) {
     const yR = t.ceintAr - 0.22, z0 = zMontant + 0.06, z1 = c.zFin - 0.14;
     if (z1 - z0 > 0.2) so.inter([(k) => yR - 0.020 - v()[k + 1], (k) => v()[k + 1] - (yR + 0.020), (k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
     const zG = Math.max(zMontant + 0.10, c.zEssAr - c.arche - 0.14);
@@ -178,7 +189,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     so.inter([(k) => carene.p.caractere(v()[k + 6]) - 0.024 - v()[k + 1], (k) => v()[k + 1] - (carene.p.caractere(v()[k + 6]) + 0.024)], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x14161a; });
   }
   // Groupe B : bande latérale rouge de livraison d'usine (filet sombre au-dessus), sans marque ni inscription.
-  if (m.id === "groupeb") {
+  if (m.id === "groupeb" && !portraitDe(m)?.pieces) {
     const yBas = (z: number) => carene.p.bas(z), z0 = c.zEssAv - c.arche - 0.04, z1 = c.zAr - t.aAr * 0.72;
     const peint = (t: number) => flanc(t) && so.m[t] === M.PEINTURE;
     const zs = [(k: number) => z0 - v()[k + 6], (k: number) => v()[k + 6] - z1];
@@ -204,11 +215,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     const ySill = t.garde + 0.085, zS0 = c.zEssAv + c.arche - 0.02, zS1 = c.zEssAr - c.arche + 0.02;
     so.inter([(k) => v()[k + 1] - ySill, (k) => zS0 - v()[k + 2], (k) => v()[k + 2] - zS1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x13151a; });
   }
-  if (m.id === "eclair_r2") {
-    // Toit en T : deux panneaux de verre teinté amovibles, séparés par une arête couleur caisse.
-    so.inter([(k) => 0.045 - v()[k], (k) => c.zHaut + 0.02 - v()[k + 2], (k) => v()[k + 2] - (c.zFin + 0.02)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x0d0f13; });
-  }
-  if (m.id === "absolue") {
+  if (m.id === "absolue" && !portraitDe(m)?.pieces) {
     const zCoup = c.zFin + t.custode + 0.04;
     for (let k = 0; k < so.nt; k++) {
       if (so.m[k] === M.PEINTURE && ((so.v[k * 27 + 2] + so.v[k * 27 + 11] + so.v[k * 27 + 20]) / 3 > zCoup || so.n[k] === N.VITRE)) so.c[k] = 0x101827;

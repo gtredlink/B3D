@@ -9,6 +9,7 @@
  */
 import { monterArete } from "./sol.ts";
 import { BoiteAuto } from "./boite.ts";
+import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
 import type { EtatDegats } from "../degats.ts";
 import type { FicheMoto } from "../motos.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
@@ -34,6 +35,7 @@ export class Moto implements Vehicule {
   altitudeBase = 0;
   carburant: number;
   consoInst = 0;
+  consoHeure = 0;
   consoFacteur = 1;
   masseCargaison = 0;
 
@@ -494,18 +496,17 @@ export class Moto implements Vehicule {
     if (!vide && this.consoFacteur > 0) {
       let debitBase = 0;
       if (f.electrique) {
-        const pMeca = Math.max(0, coupleBrut) * this.moteur;
-        const pRegen = gaz < 0.05 && this.u > 2 ? freinMoteur * this.moteur * 0.45 : 0;
-        debitBase = pMeca / (0.88 * 3_600_000) - pRegen / 3_600_000;
+        const p = coupleMoteur * this.moteur; // à l'arbre : positif en traction, négatif en récupération
+        debitBase = ((p > 0 ? p / 0.88 : p * 0.5) + 60) / 3_600_000; // 60 W : électronique, phares
         this.carburant = borne(this.carburant - debitBase * this.consoFacteur * dt, 0, f.reservoir);
       } else {
-        const pMeca = Math.max(0, coupleBrut) * this.moteur;
-        debitBase = 0.00014 + (pMeca * f.consoSpecifique) / (3600 * 1000 * 740);
+        debitBase = debitCarburant(profilConso(f, "moto"), coupleMoteur, this.moteur, gaz, this.rapport !== 0 && cmd.embrayage < 0.5 && this.u > 2);
         this.carburant = Math.max(0, this.carburant - debitBase * this.consoFacteur * dt);
       }
-      const inst = this.vitesse > 1 ? borne((Math.max(0, debitBase) / this.vitesse) * 1e5, 0, f.electrique ? 60 : 45) : 0;
+      this.consoHeure += (Math.max(0, debitBase) * 3600 - this.consoHeure) * Math.min(1, 3 * dt);
+      const inst = this.vitesse > 1 ? borne((Math.max(0, debitBase) / this.vitesse) * 1e5, 0, CONSO_MAX) : 0;
       this.consoInst += (inst - this.consoInst) * Math.min(1, 3 * dt);
-    } else this.consoInst *= Math.exp(-3 * dt);
+    } else { this.consoInst *= Math.exp(-3 * dt); this.consoHeure *= Math.exp(-3 * dt); }
 
     let prise = 1 - borne(cmd.embrayage, 0, 1);
     if (this.aides.embrayageAuto && !f.electrique) {

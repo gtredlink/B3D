@@ -65,14 +65,14 @@ export class FroissageMoto {
    * Rend les pièces arrachées, placées dans le monde.
    */
   frapper(x: number, z: number, nx: number, nz: number, v: number): PieceMoto[] {
-    if (v < 2.2) return [];
+    if (v < 1.5) return [];
     this.caisse.updateWorldMatrix(true, true);
     const inv = this.caisse.matrixWorld.clone().invert(), l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
     const M = this.mailles.map((m) => inv.clone().multiply(m.mesh.matrixWorld));
     const arrachees = this.arracher(M, x, z, nx, nz, v);
     // Énergie au carré de la vitesse, tôle et tubes de plus en plus raides : l'enfoncement suit à peu près la vitesse.
-    const prof = borne((v - 2.2) * 0.014, 0.004, 0.24), frontal = Math.max(0, nz) * (z < 0 ? 1 : 0);
-    const dRecul = Math.min(0.15 - this.recul, frontal * borne((v - 3) * 0.011, 0, 0.15)), dVoile = Math.min(0.03 - this.voile, borne((v - 4) * 0.0022, 0, 0.03) * (z < 0 ? 1 : 0));
+    const prof = borne((v - 1.5) * 0.019, 0.004, 0.26), frontal = Math.max(0, nz) * (z < 0 ? 1 : 0);
+    const dRecul = Math.min(0.15 - this.recul, frontal * borne((v - 2.2) * 0.013, 0, 0.15)), dVoile = Math.min(0.03 - this.voile, borne((v - 4) * 0.0022, 0, 0.03) * (z < 0 ? 1 : 0));
     const p = new THREE.Vector3(), d = new THREE.Vector3(), rot = new THREE.Matrix3();
     let bord = Infinity;
     const boite = new THREE.Box3();
@@ -115,7 +115,7 @@ export class FroissageMoto {
   }
 
   private arracher(M: THREE.Matrix4[], x: number, z: number, nx: number, nz: number, v: number): PieceMoto[] {
-    const nb = v < 5 ? 0 : borne(Math.floor((v - 1) / 4), 1, 7), sortie: PieceMoto[] = [];
+    const nb = v < 4 ? 0 : borne(Math.floor((v - 1) / 4), 1, 7), sortie: PieceMoto[] = [];
     if (!nb) return sortie;
     const mains = this.poignees.map((o) => this.caisse.worldToLocal(o.getWorldPosition(new THREE.Vector3())));
     const l: { m: Maille; i: number; c: Coque; b: THREE.Box3; o: THREE.Vector3; rang: number; maitre: boolean }[] = [];

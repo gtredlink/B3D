@@ -30,6 +30,16 @@ export function roue(G: Gabarit, avant: boolean) {
       const s = i % 2 ? 1 : -1, a = (i / 36) * TAU, d = i % 4 < 2 ? 0.5 : -0.5;
       F.barre(pol(s * wh * 0.36, rm * 0.95, a + d), pol(s * 0.012, rin + 0.003, a), 0.0026, 0.0026, 4);
     }
+  } else if (G.dessinJante) {
+    // Bâtons moulés : section plate, plus large au moyeu ; en Y, la branche se dédouble à mi-hauteur.
+    const { n, forme, l: lb, y = 0.5 } = G.dessinJante, bat = (x: number, r0: number, a0: number, r1: number, a1: number, e0: number, e1: number) => F.tube([pol(x, r0, a0), pol(x, (r0 + r1) / 2, (a0 + a1) / 2), pol(x, r1, a1)], [e0, (e0 + e1) / 2, e1], { n: 8, sub: 2, ex: 1.5, bouts: false });
+    F.de(C.jante);
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.25) / n) * TAU, e = (Math.PI / n) * 0.55, rm2 = rin * y, bout = rin + 0.006;
+      if (forme === "droite") bat(0, rm * 0.7, a, bout, a, lb, lb * 0.75);
+      else if (forme === "double") for (const s of [-1, 1]) bat(0, rm * 0.7, a + s * e * 0.5, bout, a + s * e * 0.62, lb * 0.75, lb * 0.6);
+      else { bat(0, rm * 0.7, a, rm2, a, lb * 1.1, lb * 0.95); for (const s of [-1, 1]) bat(0, rm2 * 0.94, a + s * 0.02, bout, a + s * e, lb * 0.72, lb * 0.6); }
+    }
   } else {
     const nb = G.branches, d = G.paires ? (Math.PI / nb) * 0.52 : 0;
     F.de(C.jante);
@@ -38,7 +48,7 @@ export function roue(G: Gabarit, avant: boolean) {
       F.tube([pol(0, rm * 0.7, a + s * d * 0.45), pol(0, rin * 0.55, a + s * d * 0.8 + (G.paires ? 0 : 0.07)), pol(0, rin + 0.006, a + s * d)], [0.012, 0.008, 0.0085], { n: 6, sub: 3, ex: 2.3, bouts: false });
     }
   }
-  const frette = G.genre === "sport" || G.variante === "italien" ? OR : classique(G) ? ALU : NOIRMAT, onde = G.genre === "sport" || G.genre === "sm" || G.f.visuel.style === "mt" || G.f.visuel.style === "triple";
+  const frette = G.teintes?.frette ?? (G.genre === "sport" || G.variante === "italien" ? OR : classique(G) ? ALU : NOIRMAT), onde = G.genre === "sport" || G.genre === "sm" || G.f.visuel.style === "mt" || G.f.visuel.style === "triple";
   const disque = (x: number, rd: number) => {
     const ri = rd * 0.7, t = 0.0028;
     F.de(DISQUE).tour([[x - t, ri], [x - t, rd], [x + t, rd], [x + t, ri], [x - t, ri]], { seg: 40, vif: true, onde: onde ? (a, rr) => rr * (1 + (rr > ri + 1e-6 ? 0.016 : -0.02) * Math.cos(a * 10)) : undefined });
@@ -52,7 +62,7 @@ export function roue(G: Gabarit, avant: boolean) {
     if (G.genre === "retro") F.de(ALU).tour([[xh - 0.07, 0.05], [xh - 0.065, 0.088], [xh - 0.02, 0.092], [xh - 0.012, 0.07], [xh - 0.008, 0.03]], { seg: 24, vif: true }); else disque(xh, G.genre === "custom" ? 0.13 : 0.115);
     if (G.transmission !== "cardan") {
       const rc = G.transmission === "courroie" ? 0.135 : 0.1, dents = G.transmission === "chaine";
-      F.de(G.transmission === "courroie" ? ALU : G.genre === "sport" ? OR : ACIER).tour([[-xh - 0.003, 0.045], [-xh - 0.003, rc], [-xh + 0.003, rc], [-xh + 0.003, 0.045]], { seg: 60, vif: true, onde: dents ? (a, rr) => rr > 0.06 ? rr + 0.004 * Math.sign(Math.cos(a * 30)) : rr : undefined });
+      F.de(G.teintes?.couronne ?? (G.transmission === "courroie" ? ALU : G.genre === "sport" ? OR : ACIER)).tour([[-xh - 0.003, 0.045], [-xh - 0.003, rc], [-xh + 0.003, rc], [-xh + 0.003, 0.045]], { seg: 60, vif: true, onde: dents ? (a, rr) => rr > 0.06 ? rr + 0.004 * Math.sign(Math.cos(a * 30)) : rr : undefined });
     }
   }
   return F.geometrie();
@@ -105,7 +115,7 @@ export function fourcheHaut(F: Forge, G: Gabarit) {
     F.de(PLASTIQUE).galet([0.04, 0.032, 0.042], le(-0.145), [0, 0, 0], 0.01, 2);
     if (genre === "trail" || genre === "sm") {
       // Protège-mains.
-      const c = genre === "sm" ? C.corps : PLASTIQUE;
+      const c = genre === "sm" && G.f.id !== "chacal" && G.f.id !== "hyper950" ? C.corps : PLASTIQUE;
       F.de(c).voile([[le(-0.15, [0, 0.035, -0.035]), le(-0.07, [0, 0.04, -0.075]), le(0.02, [0, 0.03, -0.03])], [le(-0.15, [0, -0.005, -0.06]), le(-0.07, [0, -0.005, -0.095]), le(0.03, [0, -0.005, -0.035])], [le(-0.15, [0, -0.045, -0.035]), le(-0.07, [0, -0.05, -0.07]), le(0.02, [0, -0.04, -0.02])]], { sub: 3 });
     }
     if (genre !== "sport" && genre !== "gt" && G.variante !== "enduro" && G.variante !== "cafe" && G.f.id !== "mono500") {
@@ -150,31 +160,44 @@ export function tableauDeBord(F: Forge, G: Gabarit) {
 }
 
 /** Partie basse de fourche, suspendue : origine à l'axe de roue, y le long de la colonne. */
-export function fourcheBas(F: Forge, G: Gabarit) {
+/** Arc du garde-boue avant autour de l'axe de roue, en radians : derrière la verticale (négatif), puis devant. Relevé sur photos de profil : le bord avant
+ *  s'arrête peu après le sommet du pneu, le reste descend derrière la fourche ; les classiques et customs enveloppent davantage. */
+function ARC_GARDE_BOUE(G: Gabarit): [number, number] {
+  const { genre, variante: v } = G;
+  if (G.f.id === "mono500") return [-0.95, 0.5];
+  if (genre === "retro") return [-1.7, 0.72];
+  if (genre === "custom") return v === "muscle" ? [-1.0, 0.42] : v === "bobber" ? [-1.15, 0.5] : v === "tourer" ? [-1.45, 0.72] : [-1.35, 0.62];
+  if (genre === "scrambler") return [-1.05, 0.7];
+  if (genre === "trail") return v === "rallye" ? [-1.0, 0.95] : [-1.2, 0.5];
+  if (genre === "gt") return v === "bagger" ? [-1.35, 0.58] : [-1.25, 0.5];
+  return genre === "sport" ? [-1.1, 0.42] : [-1.15, 0.48];
+}
+export function fourcheBas(F: Forge, G: Gabarit, gardeBoue?: () => void) {
   const { xT, L, rAv: r, lAv: l, C, genre } = G, chr = classique(G), st = G.f.visuel.style;
-  const fourreau = chr ? (G.variante === "bobber" || G.f.id === "mammouth" || G.f.id === "alouette350" ? NOIRMAT : ALU) : st === "mt" ? matiere(0x26282d, 0.42, 0.6) : matiere(0x3a3d44, 0.4, 0.7);
+  const fourreau = G.teintes?.fourreau ?? (chr ? (G.variante === "bobber" || G.f.id === "mammouth" || G.f.id === "alouette350" ? NOIRMAT : ALU) : st === "mt" ? matiere(0x26282d, 0.42, 0.6) : matiere(0x3a3d44, 0.4, 0.7));
   F.sym(() => {
     if (G.inv) F.de(CHROME).barre([xT, 0.05, 0], [xT, L - 0.25, 0], 0.0215, 0.0215, 12).de(fourreau).galet([0.05, 0.1, 0.062], [xT, 0.02, 0], [0, 0, 0], 0.016);
     else F.de(fourreau).barre([xT, -0.012, 0], [xT, 0.31, 0], 0.027, 0.03, 14).galet([0.045, 0.07, 0.06], [xT, 0.0, 0.004], [0, 0, 0], 0.016).de(GOMME).barre([xT, 0.31, 0], [xT, 0.325, 0], 0.031, 0.026, 12);
   });
   F.de(ACIER).barre([-xT - 0.028, 0, 0], [xT + 0.028, 0, 0], 0.011, 0.011, 10);
   // Étriers.
-  const rd = Math.min(G.rDisque, r - 0.045 - 0.32 * l - 0.042), R = rd - 0.022, an = 0.42, coul = genre === "sport" || G.variante === "italien" ? OR : chr ? ALU : matiere(0x1a1b1f, 0.35, 0.5);
+  const rd = Math.min(G.rDisque, r - 0.045 - 0.32 * l - 0.042), R = rd - 0.022, an = 0.42, coul = G.teintes?.etrier ?? (genre === "sport" || G.variante === "italien" ? OR : chr ? ALU : matiere(0x1a1b1f, 0.35, 0.5));
   for (const s of G.disques === 2 ? [-1, 1] : [-1]) {
     const x = s * (l / 2 + 0.018);
     F.de(coul).galet([0.052, 0.092, 0.05], [x, R * Math.sin(an), R * Math.cos(an)], [-an, 0, 0], 0.014);
     F.de(fourreau).galet([0.02, 0.05, 0.07], [s * (xT - 0.012), R * Math.sin(an) * 0.9, R * Math.cos(an) * 0.55], [-an, 0, 0], 0.008, 2);
   }
   // Enduro : garde-boue haut solidaire de la fourche (voir phareFourche).
+  if (gardeBoue) { F.dans(new THREE.Matrix4().makeRotationX(-G.eps), gardeBoue); return; }
   if (genre === "sm") return;
   // Garde-boue ajusté au pneu, dans des axes verticaux ; garde-boue haut déporté au-dessus de la roue pour scrambler/rallye.
   const haut = genre === "scrambler" || (genre === "trail" && G.variante === "rallye");
   const coulGB = G.f.id === "alouette350" ? matiere(0x34353a, 0.55, 0.4) : G.f.id === "mono500" ? NOIRMAT : genre === "custom" ? C.corps : genre === "scrambler" || (genre === "trail" && G.variante === "rallye") ? C.corps : chr ? CHROME : genre === "trail" ? PLASTIQUE : C.corps, w = l / 2 + 0.016;
-  const cafe = G.f.id === "mono500", [f0, f1] = G.arcGardeBoue ?? (cafe ? [-0.95, 0.6] : genre === "retro" ? [-1.75, 1.05] : genre === "custom" ? (G.variante === "muscle" ? [-1.1, 0.55] : G.variante === "bobber" ? [-1.25, 0.75] : [-1.45, 0.9]) : genre === "scrambler" ? [-1.2, 0.75] : genre === "trail" && G.variante === "rallye" ? [-1.15, 1.0] : [-1.3, 0.98]), jupe = genre === "sport" || genre === "gt" || genre === "naked";
+  const cafe = G.f.id === "mono500", [f0, f1] = G.arcGardeBoue ?? ARC_GARDE_BOUE(G), jupe = genre === "sport" || genre === "gt" || genre === "naked";
   const lignes: P3[][] = [];
   for (let i = 0; i <= 8; i++) {
     const t = i / 8, a = f0 + (f1 - f0) * t, fin = chr && !haut ? 1 : haut ? 0.7 + 0.3 * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.1)) ** 0.7 : 0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.12)) ** 0.7, wi = w * fin;
-    const d = (jupe ? 0.075 * Math.exp(-(((a + G.eps) / 0.3) ** 2)) : 0) + (G.variante === "tourer" ? 0.05 : 0.012), Rt = r + 0.02, Rs = r - 0.012;
+    const d = (jupe ? 0.085 * Math.exp(-(((a + G.eps) / 0.3) ** 2)) : 0) + (G.variante === "tourer" ? 0.05 : 0.012), Rt = r + 0.02, Rs = r - 0.012;
     lignes.push([[-wi, Rs - d], [-wi * 0.96, Rs + 0.012], [-wi * 0.6, Rt - 0.004], [0, Rt], [wi * 0.6, Rt - 0.004], [wi * 0.96, Rs + 0.012], [wi, Rs - d]].map(([x, R2]) => [x, Math.cos(a) * R2, -Math.sin(a) * R2] as P3));
   }
   const sh = G.variante === "rallye" ? 0.115 : 0.095;
@@ -195,9 +218,9 @@ export function fourcheBas(F: Forge, G: Gabarit) {
 /** Bras oscillant, transmission et lèche-roue : origine au pivot, axe de roue en (0, yA, zA). */
 export function brasOscillant(F: Forge, G: Gabarit) {
   const yA = G.rAr - 0.4, zA = G.zAr - 0.17, xh = xMoyeu(G), xa = xh + 0.036, chr = classique(G), sport = G.genre === "sport", st = G.f.visuel.style;
-  const coul = chr || G.cadre === "berceau" ? NOIRMAT : st === "mt" ? matiere(0x34363c, 0.45, 0.6) : sport || G.genre === "gt" || st === "triple" ? ALU : matiere(0x2c2e34, 0.45, 0.6);
-  const mono = G.variante === "gs" || G.f.id === "panigale_v4" || G.f.id === "ouragan";
-  if (mono) F.de(ALU).tube([[xa - 0.03, 0, -0.02], [xa - 0.01, yA * 0.5 + 0.01, zA * 0.5], [xa - 0.02, yA, zA - 0.05]], [0.05, 0.046, 0.05], { n: 14, sub: 3 }).tour([[0.07, 0.03], [0.06, 0.085], [0, 0.09], [-0.03, 0.07], [-0.035, 0.03]], { seg: 20, p: [xh - 0.02, yA, zA] });
+  const coul = G.teintes?.bras ? G.teintes.bras : chr || G.cadre === "berceau" ? NOIRMAT : st === "mt" ? matiere(0x34363c, 0.45, 0.6) : sport || G.genre === "gt" || st === "triple" ? ALU : matiere(0x2c2e34, 0.45, 0.6);
+  const mono = G.monobras ?? (G.variante === "gs" || G.f.id === "panigale_v4" || G.f.id === "ouragan");
+  if (mono) F.de(G.teintes?.bras ?? ALU).tube([[xa - 0.03, 0, -0.02], [xa - 0.01, yA * 0.5 + 0.01, zA * 0.5], [xa - 0.02, yA, zA - 0.05]], [0.05, 0.046, 0.05], { n: 14, sub: 3 }).tour([[0.07, 0.03], [0.06, 0.085], [0, 0.09], [-0.03, 0.07], [-0.035, 0.03]], { seg: 20, p: [xh - 0.02, yA, zA] });
   else F.de(coul).sym(() => {
     if (chr) F.tube([[xa - 0.02, 0, 0], [xa, yA * 0.5, zA * 0.5], [xa, yA, zA + 0.03]], 0.019, { n: 10, sub: 2 });
     else F.coque([[-0.03, -0.04, 0.04, 0.02, 5, 1, 1, 0.5, xa - 0.03], [zA * 0.3, yA * 0.3 - 0.042, yA * 0.3 + (sport ? 0.085 : 0.05), 0.019, 5, 1, sport ? 0.7 : 1, 0.5, xa - 0.008], [zA * 0.72, yA * 0.72 - 0.036, yA * 0.72 + (sport ? 0.06 : 0.04), 0.017, 5, 1, 1, 0.5, xa], [zA + 0.055, yA - 0.03, yA + 0.03, 0.014, 5, 1, 1, 0.5, xa]], { n: 12, sub: 3 });
@@ -216,7 +239,7 @@ export function brasOscillant(F: Forge, G: Gabarit) {
   }
   // Étrier arrière.
   const rd = G.genre === "custom" ? 0.13 : 0.115;
-  if (G.genre !== "retro") F.de(sport ? OR : NOIRMAT).galet([0.045, 0.06, 0.045], [xh, yA + (rd - 0.018) * 0.42, zA - (rd - 0.018) * 0.9], [0.43, 0, 0], 0.012, 2);
+  if (G.genre !== "retro") F.de(G.teintes?.etrier ?? (sport ? OR : NOIRMAT)).galet([0.045, 0.06, 0.045], [xh, yA + (rd - 0.018) * 0.42, zA - (rd - 0.018) * 0.9], [0.43, 0, 0], 0.012, 2);
   // Lèche-roue.
   if (!chr && G.genre !== "sm" && G.variante !== "rallye") {
     const w = G.lAr / 2 + 0.012, R = G.rAr + 0.028, lignes: P3[][] = [];
@@ -505,7 +528,7 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
 }
 
 /** Cadre, boucle arrière, platines, béquille et amortisseurs. */
-export function cadre(F: Forge, G: Gabarit) {
+export function cadre(F: Forge, G: Gabarit, propre?: { principal?: () => void; boucle: boolean }) {
   const { hPiv, zPiv, eps, hs, C, genre, zC, yC } = G, st = G.f.visuel.style, ax = (t: number, b = 0.035): P3 => [0, hPiv + t * Math.cos(eps) - b * Math.sin(eps), zPiv + t * Math.sin(eps) + b * Math.cos(eps)];
   const chr = classique(G), hautCol = ax(0.02), basCol = ax(-0.132), P: P3 = [0.135, 0.4, 0.17];
   // Colonne serrée entre les deux tés, une cuvette de roulement à chaque bout.
@@ -515,7 +538,8 @@ export function cadre(F: Forge, G: Gabarit) {
   const gousset = (pts: P3[], ep: number) => F.plaque([zy(ax(0.016, 0.045)), ...pts.map(zy), zy(ax(-0.132, 0.045))], 0, ep, 0.006);
   const lier = (a: P3, b: P3, r = 0.0145) => F.barre(a, b, r, r, 8);
   const cote = (p: P3, x: number): P3 => [x, p[1], p[2]];
-  if (G.cadre === "treillis") {
+  if (propre?.principal) propre.principal();
+  else if (G.cadre === "treillis") {
     const mt = G.f.visuel.style === "mt";
     F.sym(() => {
       const u1: P3 = [0.14, hs - 0.02, zPiv + 0.26], u2: P3 = [0.15, hs - 0.1, 0.02], l1: P3 = [0.13, hs - 0.2, zPiv + 0.2], l2: P3 = [0.145, hs - 0.27, -0.02], a1 = cote(hautCol, 0.03), a2 = cote(basCol, 0.03);
@@ -548,19 +572,19 @@ export function cadre(F: Forge, G: Gabarit) {
   }
   // Boucle arrière et supports.
   const zF = G.zQ - (genre === "sport" ? 0.2 : 0.12), yF = G.hQ - (genre === "sport" ? 0.1 : 0.08);
-  F.de(G.cadre === "treillis" ? C.cadre : NOIRMAT).sym(() => {
+  if (!propre || propre.boucle) F.de(G.cadre === "treillis" ? C.cadre : NOIRMAT).sym(() => {
     lier([0.125, hs - 0.085, 0.06], [0.1, hs - 0.07, 0.36], 0.013); lier([0.1, hs - 0.07, 0.36], [0.075, yF, zF], 0.013);
     lier([0.135, 0.47, 0.19], [0.095, hs - 0.085, 0.42], 0.012);
     if (genre !== "sport") lier([0.095, hs - 0.085, 0.42], [0.075, yF, zF], 0.011);
   });
   // Platines et repose-pieds, sélecteur et pédale de frein.
-  const [px, py, pz] = G.pied, platine = chr ? CHROME : genre === "sport" ? ALU : matiere(0x2a2c31, 0.4, 0.6);
+  const [px, py, pz] = G.pied, platine = G.teintes?.platine ?? (chr ? CHROME : genre === "sport" ? ALU : matiere(0x2a2c31, 0.4, 0.6));
   F.sym(() => {
     if (genre === "custom") F.de(CHROME).barre([0.12, py + 0.01, pz + 0.02], [px + 0.06, py, pz], 0.012, 0.012, 8);
     else F.de(platine).plaque([[pz - 0.06, py + 0.07], [pz + 0.02, py + 0.09], [pz + 0.05, py + 0.0], [pz + 0.0, py - 0.03], [0.2, 0.4], [0.15, 0.44]], 0.15, 0.012, 0.004);
     F.de(chr ? GOMME : ALU).barre([px - 0.055, py, pz], [px + 0.045, py, pz], 0.012, 0.012, 8);
     F.de(platine).tube([[px - 0.05, py - 0.005, pz - 0.01], [px - 0.045, py - 0.03, pz - 0.14], [px - 0.01, py - 0.03, pz - 0.15]], 0.006, { n: 6, sub: 2 });
-    if (genre !== "custom" && genre !== "sm" && G.variante !== "bobber") {
+    if (!propre && genre !== "custom" && genre !== "sm" && G.variante !== "bobber") {
       // Repose-pieds passager.
       const zp = pz + 0.27, yp = py + 0.07;
       F.de(platine).tube([[0.1, G.hs - 0.08, zp - 0.07], [0.15, yp + 0.03, zp - 0.02], [0.17, yp, zp]], 0.009, { n: 6, sub: 2 }).de(ALU).barre([0.14, yp, zp], [0.215, yp, zp], 0.01, 0.01, 8);

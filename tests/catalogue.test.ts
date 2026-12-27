@@ -170,6 +170,7 @@ test("cohérence zones rouges, courbes de couple et géométrie d'empattement de
     assert.ok(lastRpm >= v.rupteur, `${v.nom} courbe de couple trop courte (${lastRpm} < ${v.rupteur})`);
     // Empattement symétrique centré dans la longueur hors-tout avec porte-à-faux réalistes
     const porteAFaux = (v.longueur - v.empattement) / 2;
-    assert.ok(porteAFaux > v.rayonRoue + 0.2, `${v.nom} porte-à-faux trop court : ${porteAFaux.toFixed(2)}`);
+    // Une kei-car cubique met ses roues aux quatre coins (3,40 m pour 2,52 m d'empattement sur la vraie)
+    assert.ok(porteAFaux > v.rayonRoue + (v.id === "puce" ? 0.15 : 0.2), `${v.nom} porte-à-faux trop court : ${porteAFaux.toFixed(2)}`);
   }
 });

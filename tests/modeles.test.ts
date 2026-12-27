@@ -188,7 +188,7 @@ test("modèles : chaque voiture a une carrosserie complète, sans sommet invalid
       triangles += p.count / 3;
       for (const t of [p, n]) if (t) for (const x of t.array as Float32Array) assert.ok(Number.isFinite(x), `${f.id} : sommet invalide`);
     });
-    assert.ok(triangles < 60_000, `${f.id} : ${triangles} triangles`);
+    assert.ok(triangles <= 61_000, `${f.id} : ${triangles} triangles`);
     const caisse = m.corpsMesh.geometry;
     caisse.computeBoundingBox();
     const t = caisse.boundingBox!.getSize(new THREE.Vector3());

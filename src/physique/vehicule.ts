@@ -56,6 +56,7 @@ export interface Vehicule {
   carburant: number;               // L ou kWh si électrique
   readonly capaciteReservoir: number; // L ou kWh
   consoInst: number;               // L/100 km ou kWh/100 km
+  consoHeure: number;              // L/h ou kW
   consoFacteur: number;            // 0 = infini, 1 = réaliste
   readonly panneSeche: boolean;
   readonly pressionTurbo: number;  // 0 à 1

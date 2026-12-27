@@ -27,7 +27,9 @@ export interface EtatBoite {
   accel: number;          // m/s²
   patine: boolean;
 }
-interface Moteur { ralenti: number; rupteur: number; zoneRouge?: number; couple: readonly (readonly [number, number])[]; rapports: readonly number[] }
+interface Moteur { ralenti: number; rupteur: number; zoneRouge?: number; couple: readonly (readonly [number, number])[]; rapports: readonly number[];
+  /** Voitures : régime de passage idéal de chaque rapport, pied au plancher. Absent, seules les lois ci-dessus comptent. */
+  montee?: readonly number[] }
 
 export class BoiteAuto {
   private pied = 0;       // appui filtré : monte vite, redescend lentement
@@ -68,6 +70,9 @@ export class BoiteAuto {
     const plafondHaut = Math.max(loi.monte[1], melange(loi.monte[1], 0.9, cote));
     const haut = part(borne(melange(loi.monte[0], loi.monte[1], p) + cote * (mode === "eco" ? 0.3 : 0.14), 0, plafondHaut));
     let bas = part(melange(loi.baisse[0], loi.baisse[1], p) + cote * 0.10);
+    // Pied au plancher (hors Éco) : on passe dès que le rapport suivant pousse autant, et on n'en redescend pas aussitôt.
+    const ideal = m.montee && mode !== "eco" && this.pied > 0.93, passe = ideal && r < n ? Math.min(haut, m.montee![r - 1]) : haut;
+    if (ideal && r > 1) bas = Math.min(bas, (m.montee![r - 2] * e.demult(r)) / e.demult(r - 1) * 0.9);
     // Au freinage, on descend les rapports pour le frein moteur et la relance ; en descente aussi.
     if (e.frein > 0.15) bas = Math.max(bas, part({ eco: 0.16, route: 0.27, sport: 0.52 }[mode] * lisse(0.1, 0.7, e.frein)));
     const descend = pente < -0.035 && e.gaz < 0.1;
@@ -81,7 +86,7 @@ export class BoiteAuto {
       // Au bout du rapport, on monte même en côte, sauf si l'on vient d'en redescendre.
       const bout = t > part(0.955) && !(this.dernier < 0 && this.depuis < 6 && cote > 0.2);
       // On ne monte pas si le rapport suivant tombait aussitôt sous le seuil de rétrogradage.
-      if (surregime || (t > haut && e.frein < 0.1 && !virage && !leve && !retient && (bout || apres > bas * 1.04) && !(this.dernier < 0 && this.depuis < 1.4 && t < part(0.93)))) return this.noter(1);
+      if (surregime || (t > passe && e.frein < 0.1 && !virage && !leve && !retient && (bout || ideal || apres > bas * 1.04) && !(this.dernier < 0 && this.depuis < 1.4 && t < part(0.93)))) return this.noter(1);
     }
     if (r > 1) {
       const dessous = vers(r - 1), plafond = Math.min(part(e.gaz > 0.6 ? 0.93 : 0.86), mode === "eco" ? haut * 0.95 : Infinity);

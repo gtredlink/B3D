@@ -293,7 +293,7 @@ export class Hud {
     if (m.consoFacteur > 0 && !m.panneSeche) {
       c.fillStyle = GRIS;
       c.textAlign = "right";
-      c.fillText(`${m.consoInst.toFixed(1).replace(".", ",")} ${m.electrique ? "kWh" : "L/100"}`, x + 283 * s, y + 131 * s);
+      c.fillText(m.vitesse > 1.5 ? `${m.consoInst.toFixed(1).replace(".", ",")} ${m.electrique ? "kWh" : "L/100"}` : `${m.consoHeure.toFixed(1).replace(".", ",")} ${m.electrique ? "kW" : "L/h"}`, x + 283 * s, y + 131 * s);
     }
     c.restore();
 
