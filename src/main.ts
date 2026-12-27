@@ -196,6 +196,8 @@ if (typeof lus.volume === "number" && Number.isFinite(lus.volume)) son.volume = 
 let v: Vehicule = lus.vehicule === "voiture" ? voiture : moto;
 rendu.regler(style); monde.preparerReflets(rendu.gl);
 let assurance: Assurance = lus.assurance in ASSURANCES ? lus.assurance : "franchise";
+camera.teteMobile = lus.teteMobile !== false;
+if (lus.vueVerrouillee === true) camera.verrouillee = true;
 let dureeCycle: number = DUREES_CYCLE.some(([m]) => m === lus.dureeCycle) ? lus.dureeCycle : 24;
 let argentAConfirmer = -1;
 let difficulte: Difficulte = lus.difficulte in DIFFICULTES ? lus.difficulte : "moyen";
@@ -216,7 +218,7 @@ function reglerHeure(m: ModeHeure) {
 const garder = () => {
   try {
     localStorage.setItem(CLE, JSON.stringify({
-      aides, style, circulation, vehicule: v.genre, conso: consoCle, motoId: moto.fiche.id, voitureId: voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, assurance, difficulte,
+      aides, style, circulation, vehicule: v.genre, conso: consoCle, motoId: moto.fiche.id, voitureId: voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, teteMobile: camera.teteMobile, vueVerrouillee: camera.verrouillee, assurance, difficulte,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
 };
@@ -1212,6 +1214,14 @@ function menu() {
   $("bloc-cycle").hidden = modeHeure !== "cycle";
   $("cycle-info").textContent = `Durée d'une journée complète. Il est ${texteHeure(heure)}.`;
   $("durees-cycle").replaceChildren(...DUREES_CYCLE.map(([m, nom]) => bouton(nom, m === dureeCycle, () => { dureeCycle = m; garder(); })));
+  $("verrou-vue").replaceChildren(
+    bouton("Libre (glisser pour regarder autour)", !camera.verrouillee, () => { camera.verrouillee = false; garder(); }),
+    bouton("Verrouillée", camera.verrouillee, () => { camera.verrouillee = true; garder(); }),
+  );
+  $("tete").replaceChildren(
+    bouton("La tête suit le virage", camera.teteMobile, () => { camera.teteMobile = true; garder(); }),
+    bouton("Vue fixe", !camera.teteMobile, () => { camera.teteMobile = false; garder(); }),
+  );
   $("styles").replaceChildren(...(Object.keys(STYLES) as Qualite[]).map((s) => bouton(STYLES[s], s === style, () => changerStyle(s))));
   $("route").replaceChildren(bouton("Sèche", !mouille, () => pluie(false)), bouton("Mouillée", mouille, () => pluie(true)));
 

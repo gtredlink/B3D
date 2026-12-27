@@ -6,7 +6,7 @@ import { G } from "../src/physique/maths.ts";
 import { COMMANDES_NEUTRES, type Commandes } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { capPiste, lireSol, PISTE, projeter } from "../src/piste.ts";
-import { COUPE, voitureParId } from "../src/voitures.ts";
+import { COUPE, VOITURES, voitureParId } from "../src/voitures.ts";
 
 function rouler(o: { v?: number; duree: number; mu?: number; niveau?: string; aides?: Partial<Aides>; cmd: (t: number, c: Voiture) => Partial<Commandes>; suivi?: (t: number, c: Voiture) => boolean | void }) {
   const c = new Voiture(COUPE), sol = () => ({ hauteur: 0, mu: o.mu ?? 1, roulement: 0.015 }); c.placer(0, 0, 0, sol, o.v ?? 0); c.tempAv = c.tempAr = 70;
@@ -119,4 +119,29 @@ test("voiture : une roue avant arrachée allonge le freinage", () => {
     return Math.hypot(c.x, c.z);
   };
   assert.ok(arret(true) > arret(false) * 1.1);
+});
+
+test("propulsion sans antipatinage : la dérive se tient gaz ouverts, sans tête-à-queue, et se referme en levant le pied", () => {
+  for (const f of VOITURES.filter((v) => v.transmission === "propulsion").filter((_, i) => i % 5 === 0)) for (const cote of [1, -1]) {
+    const c = new Voiture(f), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }); Object.assign(c.aides, NIVEAUX.route.aides, { antipatinage: false }); c.placer(0, 0, 0, sol, 14); c.tempAv = c.tempAr = 65;
+    let derive = 0, maxi = 0;
+    for (let i = 0; i < 6500; i++) {
+      const on = i < 4500; c.pas({ ...COMMANDES_NEUTRES, gaz: i < 300 ? 0 : on ? 0.9 : 0, freinMain: i < 500 ? 1 : 0, direction: on ? 0.6 * cote : 0 }, sol);
+      const a = Math.abs(c.glissade); maxi = Math.max(maxi, a); if (a > 0.2) derive++;
+    }
+    assert.ok(derive > 2200 && maxi < 0.95, `${f.nom} : ${derive} ms en dérive, ${(maxi * 57.3).toFixed(0)}° au plus`);
+    assert.ok(Math.abs(c.glissade) < 0.06, `${f.nom} : encore ${(c.glissade * 57.3).toFixed(0)}° après avoir levé`);
+  }
+});
+
+test("conduite normale : aucune voiture ne se met à glisser toute seule, même antipatinage coupé", () => {
+  for (const f of VOITURES.filter((_, i) => i % 4 === 0)) for (const antipatinage of [true, false]) for (const evite of [false, true]) {
+    const v = evite ? 33 : 22, c = new Voiture(f), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }); Object.assign(c.aides, NIVEAUX.route.aides, { antipatinage }); c.placer(0, 0, 0, sol, v); c.tempAv = c.tempAr = 55;
+    let maxi = 0;
+    for (let i = 0; i < 3000; i++) {
+      const direction = evite ? (i < 500 ? 0 : i < 1100 ? 0.6 : i < 1800 ? -0.6 : 0) : 0.6;
+      c.pas({ ...COMMANDES_NEUTRES, gaz: Math.max(0, Math.min(0.6, (v - c.u) * 0.4 + 0.1)), direction }, sol); maxi = Math.max(maxi, Math.abs(c.glissade));
+    }
+    assert.ok(maxi < 0.16, `${f.nom}, antipatinage ${antipatinage}, ${evite ? "évitement" : "virage"} : ${(maxi * 57.3).toFixed(0)}°`);
+  }
 });

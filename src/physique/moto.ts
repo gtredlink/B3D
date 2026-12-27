@@ -275,7 +275,7 @@ export class Moto implements Vehicule {
     // Roue avant en l'air, plus de guidon pour se rattraper : l'aide tient la moto droite et suit la direction en douceur.
     if (this.aides.equilibre && nAv <= 0 && nAr > 0 && this.tangage - this.penteLong > 0.05) {
       const tenue = melange(0.6, 1, Math.min(1, this.aides.rattrapage)), raideur = m * G * k * 2.2;
-      coupleRoulis -= tenue * (raideur * (this.roulis - borne(cmd.direction, -1, 1) * 0.17) + 2 * Math.sqrt(f.inertieRoulis * raideur) * 0.8 * this.roulisV);
+      coupleRoulis -= tenue * (raideur * (this.roulis - borne(cmd.direction, -1, 1) * 0.22) + 2 * Math.sqrt(f.inertieRoulis * raideur) * 0.8 * this.roulisV);
     }
     this.sauvetage = 0;
     if (this.aides.rattrapage > 0 && Math.abs(this.u) > 1.5) {
@@ -289,7 +289,11 @@ export class Moto implements Vehicule {
     // --- Lacet : forces des pneus, plus le couple gyroscopique
     const coupleLacet = a * (fyAv * cd + fxAv * sd + bordAv) - b * (fyAr + bordAr)
       + (fxAv * cd + fxAr) * lateral + gyro * this.roulisV * cr;
-    const lacetA = coupleLacet / f.inertieLacet;
+    // Roue avant levée, une moto penchée tourne encore : le carrossage du pneu arrière et les hanches du pilote l'emmènent du côté où elle penche.
+    const leveeTenue = this.aides.equilibre && nAv <= 0 && nAr > 0 && this.u > 3 && this.tangage - this.penteLong > 0.05;
+    const lacetA = leveeTenue
+      ? borne(((G * Math.tan(this.roulis)) / Math.max(8, this.u) - this.lacet) * 25, -4, 4) + 0.1 * coupleLacet / f.inertieLacet
+      : coupleLacet / f.inertieLacet;
 
     this.accelLong = sommeX / m;
     this.accelLat = sommeY / m;
@@ -304,12 +308,16 @@ export class Moto implements Vehicule {
     // Coup d'embrayage et rappel du pilote : ils lèvent la roue, d'autant plus fort que la moto est puissante, et de moins en moins avec la vitesse.
     // Rien ne tient l'angle : tant qu'on insiste ça monte, jusqu'à passer derrière le point d'équilibre ; quand on relâche ça redescend.
     let leve = 0;
-    if (cmd.leve && cmd.gaz > 0.3 && this.u > 1.5 && nAr > 0 && Math.abs(this.roulis) < 0.34) {
+    if (cmd.leve && cmd.gaz > 0.3 && this.u > 1.5 && nAr > 0 && Math.abs(this.roulis) < 0.42) {
       const cabre = this.tangage - this.penteLong, force = (f.masse + f.pilote) * G * f.cgArriere * melange(0.62, 0.72, this.nerf) * melange(1, 0.35, lisse(18, 50, this.u));
-      leve = cmd.leve * (this.aides.antipatinage ? 1 - lisse(0.12, 0.34, Math.abs(this.roulis)) : 1) * force * borne(1.15 - this.tangageV * 1.7 - Math.max(0, cabre - this.pointEquilibre) * 2, 0, 1);
+      leve = cmd.leve * (this.aides.antipatinage ? 1 - lisse(0.24, 0.42, Math.abs(this.roulis)) : 1) * force * borne(1.15 - this.tangageV * 1.7 - Math.max(0, cabre - this.pointEquilibre) * 2, 0, 1);
     }
     // Roue en l'air, le corps du pilote amortit le basculement ; plus l'aide est forte, plus le geste est lent et facile à doser.
-    if (nAv <= 0 && nAr > 0 && this.tangage - this.penteLong > 0.05) leve -= f.inertieTangage * (0.8 + 7 * Math.min(1.3, this.aides.rattrapage)) * this.tangageV;
+    const cabre = this.tangage - this.penteLong, eq = this.pointEquilibre, vert = lisse(eq - 0.5, eq - 0.36, cabre) * (1 - lisse(eq - 0.08, eq + 0.02, cabre));
+    // Dans la zone verte de la jauge (un peu avant l'équilibre), la moto est nettement plus posée : elle monte et redescend lentement, on a le temps de corriger.
+    if (nAv <= 0 && nAr > 0 && this.tangage - this.penteLong > 0.05) {
+      leve = leve * (1 - 0.5 * vert) - f.inertieTangage * (0.8 + (7 + 60 * vert) * Math.min(1.3, this.aides.rattrapage)) * this.tangageV;
+    }
     const tangageA = (leve + nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * hAv + fxAr * hAr) * cr - poids) / f.inertieTangage;
     const yA = (n - appui) / m - G * Math.cos(this.penteLong);
 

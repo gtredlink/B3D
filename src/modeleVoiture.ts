@@ -5,6 +5,7 @@ import { M, Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
 import { centres, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, ENVERS, FEU, geoHalos, HALO, OPAQUE, PHARE, STOP, VERRE } from "./autoMatieres.ts";
 import { geoRoue } from "./autoRoues.ts";
+import { construireBus } from "./modeleBus.ts";
 import { creerOmbreUsager } from "./ombres.ts";
 import { TYPES } from "./trafic.ts";
 
@@ -59,29 +60,7 @@ function construireLourd(modele: string, L: number, l: number, h: number, coul: 
     so.geo(new THREE.BoxGeometry(sx, sy, sz), m, cl, place(x, y, z));
 
   if (modele === "bus") {
-    // Bus urbain : grand pavillon plat, baies panoramiques, double porte droite.
-    ch(l, h - 0.34, L, 0, 0.34 + (h - 0.34) / 2, 0, M.PEINTURE, coul);
-    ch(l + 0.01, 0.38, L + 0.01, 0, 1.0, 0, M.LAQUE, 0xdfe3e8);
-    ch(l - 0.06, 0.09, L - 0.4, 0, h + 0.04, 0, M.PLASTIQUE, 0xc8ccd2); // clim de toit
-    // Pare-brise panoramique et vitre arrière
-    ch(l - 0.2, 1.15, 0.06, 0, 1.98, -D + 0.01, M.VERRE, VITRE);
-    ch(l - 0.3, 0.72, 0.05, 0, 2.05, D - 0.01, M.VERRE, VITRE);
-    // Bandeau girouette avant
-    ch(l * 0.65, 0.22, 0.05, 0, 2.75, -D + 0.01, M.LAQUE, NOIR);
-    for (const s of [-1, 1]) {
-      ch(0.05, 1.08, L - 0.7, s * (w + 0.004), 2.05, 0, M.VERRE, VITRE);
-      // Montants de fenêtres
-      for (let z = -D + 1.4; z < D - 0.8; z += 1.65) ch(0.07, 1.1, 0.09, s * (w + 0.006), 2.05, z, M.LAQUE, NOIR);
-      // Rétroviseurs avancés
-      ch(0.14, 0.36, 0.1, s * (w + 0.12), 2.0, -D + 0.12, M.PLASTIQUE, NOIR);
-      // Phares avant, feux arrière et clignotants
-      ch(0.32, 0.16, 0.05, s * (w - 0.28), 0.74, -D - 0.01, M.PHARE, BLANC);
-      ch(0.14, 0.16, 0.05, s * (w - 0.56), 0.74, -D - 0.01, M.CLIGNO, 0);
-      ch(0.18, 0.42, 0.05, s * (w - 0.2), 0.92, D + 0.01, M.FEU, ROUGE);
-      ch(0.18, 0.18, 0.05, s * (w - 0.2), 1.24, D + 0.01, M.CLIGNO, 0);
-    }
-    ch(l * 0.7, 0.2, 0.06, 0, 0.48, -D - 0.01, M.PLASTIQUE, BRUT);
-    ch(l - 0.1, 0.2, 0.06, 0, 0.48, D + 0.01, M.PLASTIQUE, BRUT);
+    construireBus(so, { L, l, h, av, ar, r }, coul);
   } else if (modele === "campingcar") {
     // Camping-car : cabine avancée + cellule blanche à capucine au-dessus du pare-brise.
     const zCab = -D + 1.75;
@@ -130,7 +109,7 @@ function construireLourd(modele: string, L: number, l: number, h: number, coul: 
   const halo = geoHalos(centres(geo.phare, -0.04), centres(geo.feu, 0.04), -D);
   halo.userData.partage = true;
   return {
-    geo, halo, av, ar, rayon: r, voie: l - pneu * 1.15, pneu,
+    geo, halo, av, ar, rayon: r, voie: l - pneu * (modele === "bus" ? 1.2 : 1.15), pneu,
     jante: modele === "campingcar" ? "cinq" : "tole",
     couleurJante: modele === "campingcar" ? 0xc2c8d2 : 0x7b828e,
   };

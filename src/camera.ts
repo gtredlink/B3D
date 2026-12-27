@@ -16,22 +16,29 @@ export class Camera {
   private glisse = new THREE.Vector3();
   private suivait = false;
 
-  suivante(genre: Vehicule["genre"]) { this.vue = (this.vue + 1) % 5; this.recentrer(); return VUES[genre][this.vue]; }
+  suivante(genre: Vehicule["genre"]) { this.vue = (this.vue + 1) % (this.verrouillee ? LIBRE : 5); this.recentrer(); return VUES[genre][this.vue]; }
   recaler() { this.neuf = true; }
 
   /** Regard libre : angles ajoutés à la vue, à la souris, au doigt ou au stick droit. */
   private regard = { a: 0, b: 0, zoom: 1, inactif: 9 };
   stick = 0;
+  /** Vues intérieure et casque : la tête se tourne vers la sortie du virage. Sinon le regard reste dans l'axe du véhicule. */
+  teteMobile = true;
+  /** Vue verrouillée : un doigt qui glisse sur l'écran ne la déplace plus, et la vue libre n'est plus proposée. Le stick droit de la manette reste actif. */
+  private verrou = false;
+  get verrouillee() { return this.verrou; }
+  set verrouillee(v: boolean) { this.verrou = v; if (!v) return; this.tenue = false; if (this.vue === LIBRE) this.vue = 0; this.recentrer(); }
   /** Vrai tant qu'un doigt ou la souris tient la vue. */
   tenue = false;
   tourner(da: number, db: number) {
+    if (this.verrou) return;
     const r = this.regard;
     r.a = Math.atan2(Math.sin(r.a + da), Math.cos(r.a + da));
     r.b = borne(r.b + db, this.interieure ? -0.7 : -0.3, this.interieure ? 0.7 : 1.35);
     if (this.interieure) r.a = borne(r.a, -2.6, 2.6);
     r.inactif = 0;
   }
-  zoomer(f: number) { this.regard.zoom = borne(this.regard.zoom * f, 0.55, this.vue === LIBRE ? 6 : 2.5); this.regard.inactif = 0; }
+  zoomer(f: number) { if (this.verrou) return; this.regard.zoom = borne(this.regard.zoom * f, 0.55, this.vue === LIBRE ? 6 : 2.5); this.regard.inactif = 0; }
   recentrer() { Object.assign(this.regard, { a: 0, b: 0, zoom: 1, inactif: 9 }); this.neuf = true; }
   secouer(intensite: number) { this.secousse = Math.max(this.secousse, borne(intensite / 16, 0.08, 0.95)); }
   get interieure() { return (this.vue === 2 || this.vue === 3) && !this.cible; }
@@ -84,7 +91,7 @@ export class Camera {
       caisse.localToWorld(p); c.position.copy(p);
       const garde = auto ? 1 : casque ? 0.45 : 0.85, penche = m.roulis * garde * Math.cos(r.a);
       c.up.set(0, 1, 0); c.rotation.order = "YXZ";
-      c.rotation.set(m.tangage * (casque ? 0.6 : 1) - (auto ? 0.07 : casque ? 0.32 : 0.11) + r.b, -(m.cap + borne(m.lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45)) - this.regard.a - this.stick * 1.8, -penche);
+      c.rotation.set(m.tangage * (casque ? 0.6 : 1) - (auto ? 0.07 : casque ? 0.32 : 0.11) + r.b, -(m.cap + (this.teteMobile ? borne(m.lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche);
       const baseFov = 68 + v * 0.16;
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.38), baseFov, 96) : baseFov;
     }

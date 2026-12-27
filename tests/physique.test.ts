@@ -182,3 +182,24 @@ test("jamais frustrant : ni un wheeling un peu tordu ni une manœuvre lente ne m
     assert.ok(!essai(f, 0, () => ({ direction: 1, gaz: 1 })).chute, `${f.nom} : départ braqué`);
   }
 });
+
+test("wheeling : zone verte posée pour un joueur ordinaire, et la moto y tourne encore", () => {
+  const sol = plat();
+  /** `reaction` en ms ; `anticipe` = part de la vitesse de tangage que le joueur prend en compte. */
+  const tenir = (f: (typeof MOTOS)[number], reaction: number, anticipe: number, direction: number) => {
+    const m = new Moto(f), vu: number[] = []; Object.assign(m.aides, NIVEAUX.route.aides); m.placer(0, 0, 0, sol, 12); m.tempAv = m.tempAr = 70;
+    const eq = m.pointEquilibre; let vert = 0, entree = 0, p = 0, i = 0;
+    for (; i < 8000 && !m.chute; i++) {
+      vu.push(m.tangage + m.tangageV * anticipe); const on = vu[Math.max(0, i - reaction)] < eq - 0.27; p += Math.min(0.004, Math.max(-0.004, (on ? -1 : 0) - p));
+      m.pas({ ...COMMANDES_NEUTRES, gaz: on ? 0.95 : 0, poids: p, leve: on ? 1 : 0, direction: i > 2500 ? direction : 0 }, sol);
+      if (m.tangage > eq - 0.42 && m.tangage < eq - 0.08) { vert++; entree ||= i; }
+    }
+    return { m, part: vert / Math.max(1, i - entree) };
+  };
+  for (const f of MOTOS.filter((_, i) => i % 5 === 0)) {
+    const lent = tenir(f, 300, 0, 0); // ne regarde que la position du curseur
+    assert.ok(!lent.m.chute && lent.part > 0.45, `${f.nom} : ${(lent.part * 100).toFixed(0)} % du temps en vert, ${lent.m.raisonChute}`);
+    const vire = tenir(f, 0, 0.3, 0.6);
+    assert.ok(!vire.m.chute && vire.m.cap * DEG > 5, `${f.nom} : cap ${(vire.m.cap * DEG).toFixed(0)}°, ${vire.m.raisonChute}`);
+  }
+});

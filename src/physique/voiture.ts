@@ -82,6 +82,10 @@ export class Voiture implements Vehicule {
   get effortAv() { return this.pire(0); }
   get effortAr() { return this.pire(2); }
   /** Angle entre la direction du nez et la trajectoire. */
+  /** Voiture qu'on peut faire glisser de l'arrière à l'accélérateur : roues arrière motrices, antipatinage coupé. */
+  private get jouable() { return this.fiche.transmission !== "traction" && !this.aides.antipatinage && this.aides.equilibre; }
+  /** Part de dérive entretenue (0 à 1). */
+  derapage = 0;
   get glissade() { return this.vitesse > 3 ? Math.atan2(this.v, Math.abs(this.u)) : 0; }
 
   remplir(litres: number): number {
@@ -111,6 +115,7 @@ export class Voiture implements Vehicule {
     this.roulis = -Math.atan2((h[1] + h[3] - h[0] - h[2]) / 2, f.voie);
     const av = (h[0] + h[1]) / 2, ar = (h[2] + h[3]) / 2;
     this.y = ar + ((av - ar) * f.cgArriere) / f.empattement + f.cgHauteur;
+    this.derapage = 0;
     for (const r of this.roues) { r.w = vitesse / f.rayonRoue; r.derive = r.glis = r.frein = 0; r.mod = 1; }
     this.modTc = 1; this.coupure = this.attente = this.arret = this.pressionTurbo = 0;
     this.freinRelache = true;
@@ -276,6 +281,18 @@ export class Voiture implements Vehicule {
       const trop = Math.max(0, Math.abs(this.glissade) - 0.14 - 0.25 * cmd.freinMain);
       secours = this.aides.rattrapage * borne(trop * 5, 0, 1) * borne(Math.sign(this.glissade) * 2600 - this.lacet * 1500, -5200, 5200);
     }
+    // Propulsion ou intégrale sans antipatinage : on veut jouer avec l'arrière. Le pilote dose alors gaz et volant pour tenir l'angle demandé au lieu de tout redresser.
+    // Il faut le vouloir : gaz bien ouverts ou frein à main. En conduite normale, rien ne change et la voiture reste sur ses pneus.
+    // Direction vers l'intérieur : plus d'angle ; volant droit : dérive douce ; contre-braquage ou gaz levés : la voiture se remet en ligne.
+    const veut = this.jouable && this.u > 2.5 && !this.chute && (cmd.gaz > (this.derapage > 0.5 || Math.max(this.roues[2].glis, this.roues[3].glis) > 0.12 ? 0.3 : 0.65) || cmd.freinMain > 0.3);
+    this.derapage = borne(this.derapage + (veut && Math.abs(this.glissade) > 0.07 ? 5 : -2.5) * dt, 0, 1);
+    if (this.derapage > 0) {
+      const sens = -Math.sign(this.glissade) || 1, tenu = veut ? borne(0.18 + 0.4 * cmd.direction * sens, 0.02, 0.54) * (f.transmission === "integrale" ? 0.8 : 1) * lisse(2.5, 8, this.u) : 0;
+      // Lacet qui suit la trajectoire, corrigé de l'écart à l'angle voulu.
+      const lacetVoulu = borne(this.accelLat / Math.max(5, this.u), -1.4, 1.4) + 2.6 * (this.glissade + sens * tenu);
+      const force = m * G * f.empattement * 0.42;
+      secours = melange(secours, borne((lacetVoulu - this.lacet) * f.inertieLacet * 7, -force, force), this.derapage);
+    }
     this.transmission(cmd, air, dt);
     this.stabiliser(cmd);
 
@@ -326,7 +343,7 @@ export class Voiture implements Vehicule {
   private stabiliser(cmd: Commandes) {
     for (const r of this.roues) r.frein = 0;
     this.stabActive = 0;
-    if (!this.aides.stabilite || this.u < 6 || this.chute || cmd.freinMain > 0.3) return;
+    if (!this.aides.stabilite || this.u < 6 || this.chute || cmd.freinMain > 0.3 || this.derapage > 0 || (this.jouable && cmd.gaz > 0.65)) return;
     const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.roues[2].sol.mu;
     const max = (mu * G * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + 0.0035 * this.u * this.u), -max, max);
     const ecart = this.lacet - voulu, survire = Math.abs(ecart) > 0.06 && ecart * this.lacet > 0;

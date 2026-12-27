@@ -164,6 +164,10 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | `R` | Replacer et réparer |
 | `Échap` | Menu / pause |
 
+**Faire glisser une voiture.** Sur une propulsion ou une intégrale, coupez « Antipatinage » dans le menu : gaz bien ouverts (ou un coup de frein à main), l'arrière part et se tient. Volant vers l'intérieur : plus d'angle ; volant droit : dérive douce ; pied levé : la voiture se remet en ligne. En conduite normale, elle reste sur ses pneus.
+
+**Vue intérieure et casque.** Le menu propose une tête qui suit le virage ou une vue fixe. « Vue verrouillée » empêche de déplacer la caméra par mégarde en touchant l'écran.
+
 Toutes les touches se modifient dans le menu.
 
 ### Manette et Steam Deck
