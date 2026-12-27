@@ -93,6 +93,7 @@ const PARTICULIERS: Record<string, Reglage> = {
   trail: { type: "rond1", cerclage: "alu" },
   custom: { type: "rond1", cerclage: "chrome", aiguille: "#ff7a2e" },
   coyote: { type: "rond1", cerclage: "noir", l: 0.098, h: 0.098, aiguille: "#f3f5f7" },
+  hibou: { ...IVOIRE, type: "rond1", cerclage: "noir", l: 0.112, h: 0.112 },
   mammouth: { ...IVOIRE, type: "rond1", cerclage: "chrome", l: 0.114, h: 0.114 },
   // Électriques.
   electrique: { type: "epure", vif: "#4fd1ff" },

@@ -32,6 +32,7 @@ import { BERLINES } from "./portraits/berlines.ts";
 import { COMPACTES } from "./portraits/compactes.ts";
 import { COUPES } from "./portraits/coupes.ts";
 import { ELECTRIQUES } from "./portraits/electriques.ts";
+import { ITALIENNES } from "./portraits/italiennes.ts";
 import { ROBUSTES } from "./portraits/robustes.ts";
 import { SPORTIVES } from "./portraits/sportives.ts";
 import { CHROME, NOIR } from "./portraits/teintes.ts";
@@ -50,6 +51,14 @@ export interface Portrait {
   profil?: readonly [number, number, number?][];
   /** Ceinture de caisse, haut des ailes compris : [d, y, raccord]. */
   ceinture?: readonly [number, number, number?][];
+  /** Arêtes de deux arcs-boutants derrière le pavillon : [d, y, raccord]. Plus hautes que `profil`, elles laissent la lunette et le capot moteur en creux. */
+  arcs?: readonly [number, number, number?][];
+  /** Joint des boucliers avant et arrière : [y à l'arche, y au bout]. Remplace le joint montant générique. */
+  bouclier?: readonly [readonly [number, number], readonly [number, number]];
+  /** Pas d'antenne de toit. */
+  sansAntenne?: boolean;
+  /** Trappes des phares escamotables sur le capot : [d avant, d arrière, x dedans, x dehors]. */
+  trappes?: readonly [number, number, number, number];
   /** Contour des vitres latérales, convexe : [d, y] ; montants noirs [d bas, d haut, demi-largeur, vrai = teinte caisse] ; entourage. */
   vitres?: readonly Pt[]; montants?: readonly (readonly [number, number, number?, boolean?])[]; jonc?: number;
   /** Lunette vue de l'arrière (hayon) ou de dessus, au lieu du rectangle type ; `d` compté du bout arrière. Contour convexe. */
@@ -274,6 +283,6 @@ export class Outils {
 }
 
 /** Tous les portraits, par famille. Un nouveau fichier de src/portraits/ s'ajoute ici. */
-export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ROBUSTES };
+export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES };
 
 export const portraitDe = (m: Pick<Mesures, "id" | "signature">): Portrait | undefined => PORTRAITS[m.signature ?? ""] ?? PORTRAITS[m.id];

@@ -31,6 +31,7 @@ export class ModeleVoiture {
   private verre: THREE.Mesh | null = null; private optiques: THREE.Mesh | null = null;
   private geo: Geometries; private caisse: Caisse;
   private toleFaite: Froisseur | null = null;
+  private interieur: THREE.Mesh[] = [];
   private retirees = new Set<string>();
   private lumineux: THREE.Mesh | null = null;
   private escamotables: THREE.Object3D | null = null;
@@ -84,8 +85,9 @@ export class ModeleVoiture {
     // Habitacle : visible aussi de dehors, à travers les vitres.
     const places = f.passagers !== undefined ? f.passagers + 1 : ["supercar", "gt3rs", "cabriolet"].includes(vis.carrosserie) ? 2 : 5;
     const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7" || f.id === "citadine", meplat: vis.signature === "gti7" || Boolean(f.appuiAero), fin: 1 });
-    maille(h.fixe, OPAQUE, this.corpsGroupe, false).userData.habitacle = true;
+    const fixe = maille(h.fixe, OPAQUE, this.corpsGroupe, false); fixe.userData.habitacle = true;
     const nuit = new THREE.Mesh(h.nuit, TABLEAU); this.corpsGroupe.add(nuit);
+    this.interieur = [fixe, nuit];
     for (const p of h.cadrans) { const a = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
     this.volant.userData.habitacle = true;
     this.volant.position.copy(h.posVolant); this.volant.rotation.x = -h.inclVolant;
@@ -113,6 +115,8 @@ export class ModeleVoiture {
       const liste: { mesh: THREE.Mesh; genre?: "tole" | "verre" | "feu" }[] = [{ mesh: this.corps }];
       if (this.verre) liste.push({ mesh: this.verre, genre: "verre" });
       for (const m of [this.feux, this.optiques, ...this.clignos]) if (m) liste.push({ mesh: m, genre: "feu" });
+      // L'habitacle recule avec la caisse : sinon planche, plancher et garnitures traversent la tôle enfoncée.
+      for (const m of this.interieur) liste.push({ mesh: m, genre: "feu" });
       this.toleFaite = new Froisseur(liste, {});
     }
     return this.toleFaite;

@@ -10,7 +10,9 @@ export class Camera {
   cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.12, 7000);
   vue = 0;
   private cap = 0; private y = 0; private recul = 0; private roulis = 0; private neuf = true;
-  private secousse = 0;
+  private secousse = 0; private phaseSec = 0;
+  /** Tête du motard : le cou et les bras absorbent les vibrations de la machine. */
+  private tete = { oeil: new THREE.Vector3(), y: 0, vy: 0, lacet: 0, tangage: 0, roulis: 0 };
   /** Point suivi à la place du véhicule (motard éjecté). */
   cible: { x: number; y: number; z: number } | null = null;
   private glisse = new THREE.Vector3();
@@ -90,19 +92,33 @@ export class Camera {
       const p = auto
         ? casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(...((caisse.userData.capot as [number, number, number] | undefined) ?? [0, 1.12, -0.55]))
         : casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(0, casque ? 1.55 : 1.24, casque ? 0.10 : -0.02);
-      caisse.localToWorld(p); c.position.copy(p);
-      const garde = auto ? 1 : casque ? 0.45 : 0.85, penche = m.roulis * garde * Math.cos(r.a);
+      const h = this.tete;
+      let { lacet, tangage, roulis } = m;
+      if (!auto) {
+        if (this.neuf) h.oeil.copy(p); else h.oeil.lerp(p, k(9));
+        p.copy(h.oeil);
+        h.lacet += (m.lacet - h.lacet) * k(5); h.tangage += (m.tangage - h.tangage) * k(7); h.roulis += (m.roulis - h.roulis) * k(13);
+        lacet = h.lacet; tangage = h.tangage; roulis = h.roulis;
+      }
+      caisse.localToWorld(p);
+      if (!auto) {
+        // Hauteur suivie sans retard dans les côtes, mais sans les secousses de suspension.
+        if (this.neuf || Math.abs(p.y - h.y) > 0.6) { h.y = p.y; h.vy = 0; }
+        else { const w = casque ? 11 : 16; h.y += h.vy * dt; const e = p.y - h.y; h.y += e * (1 - Math.exp(-2 * w * dt)); h.vy += (e * (1 - Math.exp(-w * dt)) ** 2) / Math.max(dt, 1e-3); }
+        p.y = borne(h.y, p.y - 0.09, p.y + 0.09);
+      }
+      c.position.copy(p);
+      const garde = auto ? 1 : casque ? 0.45 : 0.85, penche = roulis * garde * Math.cos(r.a);
       c.up.set(0, 1, 0); c.rotation.order = "YXZ";
-      c.rotation.set(m.tangage * (casque ? 0.6 : 1) - (auto ? 0.07 : casque ? 0.32 : 0.11) + r.b, -(m.cap + (this.teteMobile ? borne(m.lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche);
+      c.rotation.set(tangage * (casque ? 0.6 : 1) - (auto ? 0.07 : casque ? 0.32 : 0.11) + r.b, -(m.cap + (this.teteMobile ? borne(lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche);
       const baseFov = 68 + v * 0.16;
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.38), baseFov, 96) : baseFov;
     }
     this.neuf = false;
     if (this.secousse > 0.005) {
-      const a = this.secousse * 0.24;
-      c.position.x += (Math.random() - 0.5) * a;
-      c.position.y += (Math.random() - 0.5) * a;
-      c.position.z += (Math.random() - 0.5) * a;
+      // Secousse en ondes rapides plutôt qu'en sauts au hasard, et trois fois plus faible sous le casque.
+      const a = this.secousse * 0.12 * (this.vue === 2 && !auto && !this.cible ? 0.35 : 1), t = (this.phaseSec += dt);
+      c.position.x += Math.sin(t * 71) * a; c.position.y += Math.sin(t * 89 + 1) * a; c.position.z += Math.sin(t * 63 + 2) * a;
       this.secousse *= Math.exp(-9 * dt);
     } else this.secousse = 0;
     c.updateProjectionMatrix(); c.updateMatrixWorld();

@@ -100,6 +100,8 @@ export const REGLAGES: Record<string, Reglage> = {
   tribu: { masse: 1540, ch: 151, nm: 252, plein: 1700, avant: 0.58, grip: 0.943, long: 1.132, scx: 0.758 },
   baroudeur: { masse: 2400, ch: 192, grip: 0.836, long: 1.028, bride: 170, finale: 1.05 },
   corsaire: { ch: 679, nm: 723, plein: 3000, avant: 0.415, grip: 0.937, long: 0.981, motricite: 1.17, scx: 0.889, doubleEmbrayage: true },
+  quaranta: { grip: 0.897, long: 0.914, ch: 482, nm: 582, plein: 4000, avant: 0.42, motricite: 0.894, scx: 0.696 },
+  belcanto: { grip: 0.889, long: 0.927, ch: 398, avant: 0.43, scx: 0.717 },
   endurance: { ch: 796, nm: 896, plein: 2300, avant: 0.39, grip: 0.953, long: 1.002, scx: 1.173 },
   berline_l6: { masse: 1670, ch: 375, nm: 502, plein: 1900, avant: 0.51, grip: 0.966, long: 0.992, motricite: 1.198, bride: 250, doubleEmbrayage: true },
   supercar: { masse: 1510, ch: 587, avant: 0.41, grip: 0.951, long: 1, motricite: 1.098, scx: 0.816, doubleEmbrayage: true },

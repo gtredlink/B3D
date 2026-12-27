@@ -85,6 +85,7 @@ function gabaritCommun(f: FicheMoto): Gabarit {
   else if (st === "electrique") { if (f.masse > 240) { genre = "sport"; variante = "elec"; } else variante = f.masse < 160 ? "elec-petite" : "elec"; }
   // Modèles à silhouette spécifique.
   if (f.id === "gerfaut") { genre = "trail"; variante = "multi"; }
+  if (f.id === "hibou") { genre = "custom"; variante = "cruiser"; }
   if (f.id === "mammouth") { genre = "custom"; variante = "muscle"; }
   // Scrambler italien : châssis de roadster (treillis, fourche inversée, bâtons), pas la mécanique chromée des classiques.
   if (f.id === "vagabonde") { genre = "naked"; variante = "ducale"; }
@@ -97,10 +98,10 @@ function gabaritCommun(f: FicheMoto): Gabarit {
   const petite = st === "125" || variante === "elec-petite";
 
   const lAv = genre === "custom" ? (variante === "muscle" ? 0.115 : variante === "bobber" ? 0.115 : 0.125) : genre === "retro" ? 0.1 : genre === "trail" || genre === "scrambler" ? 0.105 : genre === "sm" ? (variante === "enduro" ? 0.09 : 0.115) : petite ? 0.105 : 0.12;
-  const lAr = genre === "custom" ? (variante === "tourer" ? 0.22 : variante === "muscle" ? 0.255 : variante === "bobber" ? 0.16 : 0.175) : genre === "retro" ? 0.13 : genre === "scrambler" ? 0.15 : genre === "trail" ? (variante === "gs" ? 0.17 : variante === "multi" ? 0.19 : 0.15)
+  const lAr = f.id === "hibou" ? 0.145 : genre === "custom" ? (variante === "tourer" ? 0.22 : variante === "muscle" ? 0.255 : variante === "bobber" ? 0.16 : 0.175) : genre === "retro" ? 0.13 : genre === "scrambler" ? 0.15 : genre === "trail" ? (variante === "gs" ? 0.17 : variante === "multi" ? 0.19 : 0.15)
     : genre === "sm" ? (variante === "enduro" ? 0.12 : variante === "hyper" ? 0.18 : 0.15) : petite ? (id === "crecerelle250" ? 0.15 : 0.135) : sport ? (f.id === "busard" ? 0.2 : f.id === "sportive" ? 0.2 : f.masse < 190 && cyl < 700 ? 0.18 : 0.195) : genre === "gt" ? (f.id === "cigogne" ? 0.22 : 0.19) : 0.18;
 
-  const hs = genre === "custom" ? (variante === "muscle" ? 0.66 : variante === "bobber" ? 0.70 : 0.72) : genre === "sm" ? (variante === "enduro" ? 0.94 : variante === "hyper" ? 0.89 : 0.90) : genre === "trail" ? (variante === "rallye" ? 0.90 : variante === "adv" ? 0.845 : f.id === "mouflon" ? 0.87 : f.id === "gerfaut" ? 0.85 : 0.86)
+  const hs = f.id === "hibou" ? 0.66 : genre === "custom" ? (variante === "muscle" ? 0.66 : variante === "bobber" ? 0.70 : 0.72) : genre === "sm" ? (variante === "enduro" ? 0.94 : variante === "hyper" ? 0.89 : 0.90) : genre === "trail" ? (variante === "rallye" ? 0.90 : variante === "adv" ? 0.845 : f.id === "mouflon" ? 0.87 : f.id === "gerfaut" ? 0.85 : 0.86)
     : genre === "retro" ? (id === "hirondelle" ? 0.805 : id === "alouette350" ? 0.8 : 0.785) : sport ? (variante === "petite" ? 0.79 : f.id === "libellule_400" ? 0.80 : f.id === "busard" ? 0.80 : f.id === "panigale_v4" ? 0.83 : f.id === "r1_cp4" ? 0.835 : f.id === "daytona" ? 0.83 : 0.82)
     : genre === "naked" ? (id === "etincelle" ? 0.77 : id === "electrique" ? 0.79 : id === "grue" ? 0.84 : st === "125" ? 0.8 : variante === "street" ? 0.835 : variante === "italien" ? 0.82 : st === "triple" ? (id === "triple" ? 0.82 : 0.83) : 0.805)
     : id === "cigogne" ? 0.75 : 0.805;

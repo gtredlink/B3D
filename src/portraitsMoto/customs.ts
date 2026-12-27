@@ -91,4 +91,50 @@ const MAMMOUTH: PortraitMoto = {
   },
 };
 
-export const CUSTOMS: Record<string, PortraitMoto> = { custom: CUSTOM, mammouth: MAMMOUTH };
+/** Bobber militaire : réservoirs jumeaux à étoile, selle solo, gros phare rond, garde-boue enveloppants, tout en noir sous la peinture olive mate. */
+const HIBOU: PortraitMoto = {
+  boucle: true,
+  reglage: (G) => {
+    G.amortisseurs = 1; G.arcGardeBoue = [-1.5, 0.62]; G.rayons = true; G.C.jante = matiere(0x141518, 0.3, 0.5); G.zQ = 0.8; G.hQ = 0.66;
+    G.C.corps = matiere(G.f.visuel.couleur, 0.78, 0.05); G.C.cadre = NOIRVERNIS; G.C.moteur = matiere(0x1b1c1f, 0.42, 0.45); G.C.carter = matiere(0x2a2b2f, 0.3, 0.7);
+    G.teintes = { frette: NOIRVERNIS, fourreau: NOIRVERNIS, etrier: NOIRMAT };
+  },
+  echappement: (o, p) => tubes(o, p, [{ y: 0.2, z0: 0.05, z1: 0.8, r: 0.041, m: NOIRMAT }, { y: 0.295, z0: 0.2, z1: 0.66, r: 0.041, m: NOIRMAT }], 0.19),
+  tete: (o) => {
+    const { F, G } = o; o.phareRond([0, -0.02, -0.13], 0.098, NOIRVERNIS, NOIRVERNIS, 0.12);
+    // Nacelle : l'obus du phare file jusqu'au té et couvre le haut de fourche.
+    F.de(NOIRVERNIS).tube([[0, -0.02, -0.145], [0, -0.015, -0.07], [0, -0.005, 0.0]], [0.098, 0.094, 0.06], { n: 22, sub: 3 });
+    F.sym(() => F.de(NOIRVERNIS).tube([[G.xT, 0.05, 0.0], [G.xT, -0.2, 0.0]], 0.036, { n: 14 }));
+    F.de(NOIRVERNIS).barre([-G.xT, -0.13, -0.02], [G.xT, -0.13, -0.02], 0.012, 0.012, 8); F.sym(() => o.clignotant([G.xT + 0.01, -0.13, -0.03], [G.xT + 0.075, -0.13, -0.035], true));
+  },
+  caisse: (o) => {
+    const { F, G } = o, { corps, accent } = G.C;
+    filtre(o, 0.565, -0.18, 0.09, NOIRVERNIS);
+    // Réservoirs jumeaux larges et ventrus, console noire au milieu.
+    o.corps(corps, { haut: [[-0.47, 0.81], [-0.42, 0.858], [-0.32, 0.872], [-0.2, 0.858], [-0.09, 0.815], [0.0, 0.76], [0.05, 0.725]], bas: [[-0.47, 0.76], [-0.41, 0.695], [-0.25, 0.68], [-0.05, 0.685], [0.05, 0.705]], large: [[-0.47, 0.08], [-0.4, 0.15], [-0.27, 0.178], [-0.12, 0.158], [0.0, 0.1], [0.05, 0.05]], e: 2.5, wb: 0.72, wt: 0.72, ym: 0.42 });
+    const S = o.surface([[0.155, 0.77, -0.39], [0.179, 0.765, -0.27], [0.16, 0.76, -0.13], [0.11, 0.73, 0.0], [0.155, 0.83, -0.29], [0.165, 0.71, -0.26]]);
+    const etoile = Array.from({ length: 10 }, (_, i): [number, number] => { const a = (i * Math.PI) / 5, r = i % 2 ? 0.0205 : 0.053; return [-0.235 + Math.sin(a) * r, 0.768 + Math.cos(a) * r]; });
+    o.sym(() => o.peau(accent, etoile, S, { d: 0.005 }));
+    F.de(NOIRVERNIS).voile([[[-0.035, 0.862, -0.4], [0, 0.88, -0.41], [0.035, 0.862, -0.4]], [[-0.055, 0.87, -0.3], [0, 0.892, -0.3], [0.055, 0.87, -0.3]], [[-0.035, 0.82, -0.12], [0, 0.838, -0.12], [0.035, 0.82, -0.12]], [[-0.014, 0.742, 0.03], [0, 0.75, 0.03], [0.014, 0.742, 0.03]]], { sub: 3 });
+    // Selle solo creusée, posée bas entre réservoir et aile.
+    o.assise([[0.03, 0.69, 0.735, 0.05, 3], [0.1, 0.65, 0.7, 0.11, 3.2, 0.85], [0.2, 0.605, 0.665, 0.155, 3.4, 0.8], [0.3, 0.6, 0.668, 0.17, 3.6, 0.8], [0.38, 0.63, 0.715, 0.155, 3.4, 0.85], [0.43, 0.68, 0.745, 0.11, 3.2]]);
+    // Aile arrière ronde qui suit la roue et s'arrête haut.
+    const R = G.rAr + 0.045, W = 0.108, rang = (a: number, b: number): [number, number, number, number] => [G.zAr + Math.sin(a) * R, G.rAr + Math.cos(a) * R, W, G.rAr + Math.cos(a) * R - b];
+    aile(o, corps, [rang(-0.85, 0.05), rang(-0.6, 0.1), rang(-0.3, 0.125), rang(0, 0.13), rang(0.3, 0.125), rang(0.6, 0.11), rang(0.85, 0.09), rang(1.02, 0.06)]);
+    o.sym(() => {
+      const B = o.surface([[0.118, 0.6, 0.4], [0.12, 0.62, 0.65], [0.118, 0.58, 0.9], [0.12, 0.5, 0.25]]);
+      o.peau(NOIRVERNIS, [[0.24, 0.5], [0.42, 0.6], [0.62, 0.635], [0.84, 0.6], [0.84, 0.57], [0.62, 0.598], [0.44, 0.56], [0.28, 0.47]], B, { ep: 0.016 });
+      // Réservoir d'huile en fer à cheval.
+      const H = o.surface([[0.15, 0.6, 0.06], [0.155, 0.5, 0.15], [0.14, 0.45, 0.25]]);
+      o.peau(NOIRVERNIS, [[0.05, 0.6], [0.1, 0.62], [0.27, 0.55], [0.235, 0.42], [0.1, 0.45], [0.065, 0.52]], H, { ep: 0.05 });
+      // Feux arrière intégrés aux clignotants, de part et d'autre de l'aile.
+      F.de(NOIRVERNIS).barre([0.1, 0.5, 0.9], [0.165, 0.5, 0.92], 0.009, 0.009, 8).tour([[-0.03, 0.02], [0, 0.031]], { seg: 16, p: [0.175, 0.5, 0.93], rot: [0, -Math.PI / 2, 0] });
+      F.de(FEU).tour([[0, 0.029], [0.012, 0.022], [0.016, 0]], { seg: 16, p: [0.175, 0.5, 0.93], rot: [0, -Math.PI / 2, 0] });
+    });
+    F.de(NOIRMAT).coque([[0.04, 0.42, 0.64, 0.09, 4], [0.24, 0.4, 0.6, 0.1, 4], [0.36, 0.48, 0.6, 0.07, 4]], { n: 14, sub: 2 });
+    const e = rang(0.9, 0); o.supportPlaque([0, e[1] - 0.03, e[0] - 0.02], [0, e[1] - 0.12, e[0] + 0.07], true);
+    return { stop: [0, e[1] + 0.012, e[0] + 0.012], stopTaille: [0.07, 0.02, 0.014] };
+  },
+};
+
+export const CUSTOMS: Record<string, PortraitMoto> = { custom: CUSTOM, mammouth: MAMMOUTH, hibou: HIBOU };

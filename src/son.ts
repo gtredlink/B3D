@@ -63,7 +63,11 @@ export class Son {
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
-    this.sortie.connect(comp).connect(c.destination);
+    comp.attack.value = 0.015; // plus court, il suivrait la forme de l'onde grave et la salirait
+    // Butée douce : moteur, vent et choc ensemble dépassent la pleine échelle, que la carte son couperait net.
+    const butee = c.createWaveShaper(), demi = c.createGain(); demi.gain.value = 0.5; butee.oversample = "2x";
+    butee.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 2, m = Math.abs(x); return m < 0.7 ? x : Math.sign(x) * (0.7 + 0.27 * Math.tanh((m - 0.7) / 0.27)); });
+    this.sortie.connect(comp).connect(demi).connect(butee).connect(c.destination);
 
     // Chaîne moteur : [worklet ou fallback] -> Body -> Bark -> LowPass -> Sat -> Gain -> Sortie
     this.filtreBody = c.createBiquadFilter();
@@ -216,18 +220,27 @@ export class Son {
     s.start(t); s.stop(t + 0.26);
   }
 
-  /** Boîte à double embrayage : le petit « brap » grave de la coupure d'allumage à la montée de rapport. */
-  private petDsg(charge: number) {
+  /**
+   * Boîte à double embrayage : le « prrout » grave de l'échappement à la montée de rapport. L'allumage est coupé
+   * quelques cycles : trois à cinq bouffées sourdes très rapprochées, de plus en plus faibles, dans la ligne d'échappement.
+   */
+  private petDsg(charge: number, regime: number) {
     if (!this.ctx || this.muet) return;
-    const c = this.ctx, t = c.currentTime + 0.02, fin = t + 0.15, vol = 0.09 + 0.07 * charge;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012);
-    g.gain.setValueAtTime(vol * 0.8, t + 0.06); g.gain.exponentialRampToValueAtTime(0.001, fin);
-    const corps = c.createBiquadFilter(); corps.type = "lowpass"; corps.frequency.setValueAtTime(620, t); corps.frequency.exponentialRampToValueAtTime(210, fin); corps.Q.value = 3;
-    const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(98, t); o.frequency.exponentialRampToValueAtTime(58, fin);
-    const s = c.createBufferSource(); s.buffer = this.bruitBuf; const sg = c.createGain(); sg.gain.value = 0.55;
-    o.connect(corps); s.connect(sg).connect(corps); corps.connect(g).connect(this.sortie);
-    o.start(t); o.stop(fin + 0.02); s.start(t, Math.random()); s.stop(fin + 0.02);
+    const c = this.ctx, t0 = c.currentTime + 0.015, nb = 3 + Math.round(charge * 1.2 + regime), vol = 0.2 + 0.2 * charge;
+    const ligne = c.createBiquadFilter(); ligne.type = "lowpass"; ligne.frequency.value = 900; ligne.Q.value = 0.8;
+    const creux = c.createBiquadFilter(); creux.type = "peaking"; creux.frequency.value = 190; creux.Q.value = 1.4; creux.gain.value = 7;
+    ligne.connect(creux).connect(this.sortie);
+    const souffle = c.createBufferSource(), sg = c.createGain(); souffle.buffer = this.bruitBuf; sg.gain.setValueAtTime(0, t0); souffle.connect(sg).connect(ligne);
+    let t = t0;
+    for (let k = 0; k < nb; k++) {
+      const f = vol * Math.pow(0.8, k) * (0.85 + Math.random() * 0.3), o = c.createOscillator(), g = c.createGain();
+      o.type = "triangle"; o.frequency.setValueAtTime(175 - k * 8, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.03);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(f, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.042);
+      o.connect(g).connect(ligne); o.start(t); o.stop(t + 0.045);
+      sg.gain.setValueAtTime(0.0001, t); sg.gain.linearRampToValueAtTime(f * 0.7, t + 0.003); sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
+      t += 0.026 + Math.random() * 0.006;
+    }
+    souffle.start(t0, Math.random()); souffle.stop(t + 0.04);
   }
 
   choc(intensite: number, style: StyleImpact = "choc") {
@@ -306,7 +319,7 @@ export class Son {
 
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {
-      if (!pause && charge > 0.35 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && m.tours > m.fiche.rupteur * 0.4 && (m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage) this.petDsg(charge);
+      if (!pause && charge > 0.3 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && m.tours > m.fiche.rupteur * 0.28 && (m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage) this.petDsg(charge, borne(m.tours / m.fiche.rupteur, 0, 1));
       if (!pause && !m.panneSeche && p.pop > 0.35 && m.tours > m.fiche.rupteur * 0.48) {
         this.worklet?.port.postMessage({ type: "pop", force: 0.45 + p.pop * 0.4 });
       }

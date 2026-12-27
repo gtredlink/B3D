@@ -11,11 +11,12 @@ import {
   PRIX_AILERON,
   PRIX_PEINTURE,
 } from "../src/garage.ts";
-import { ROADSTER } from "../src/motos.ts";
+import { MOTOS, ROADSTER } from "../src/motos.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { COUPE } from "../src/voitures.ts";
+import { DIFFICULTES, prixReprise, prixVehicule } from "../src/valeur.ts";
+import { COUPE, VOITURES } from "../src/voitures.ts";
 
 const plat = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
 
@@ -153,4 +154,36 @@ test("GestionnaireGarage : crédits, tarifs moto/voiture, réparation, pièces a
   g2.reinitialiserVehicule("voiture", "coupe");
   assert.equal(g2.preparation("voiture", "coupe").pieces.moteur, 0);
   assert.equal(g2.preparation("voiture", "coupe").debloque.moteur, 1);
+});
+
+test("campagne : budget de départ, achat, vente, ancienne partie et bac à sable", () => {
+  const store = stockageMemoire(), g = new GestionnaireGarage(store), parc = [...MOTOS.map((f) => ["moto", f] as const), ...VOITURES.map((f) => ["voiture", f] as const)];
+  assert.equal(g.ancienne, false); assert.equal(g.parc.length, 0);
+  // Chaque budget proposé permet un vrai choix de premier véhicule.
+  for (const [d, mini] of [["difficile", 3], ["moyen", 20], ["facile", 40]] as const) {
+    const n = parc.filter(([, f]) => prixVehicule(f) <= DIFFICULTES[d].somme).length;
+    assert.ok(n >= mini, `${d} : ${n} véhicules à portée`);
+  }
+  assert.ok(VOITURES.some((f) => prixVehicule(f) <= DIFFICULTES.moyen.somme), "au moins une voiture en moyen");
+  g.nouvellePartie(20_000);
+  assert.equal(g.possede("moto", "mono500"), false);
+  assert.equal(g.acheterVehicule("voiture", "absolue", 749_000).ok, false); assert.equal(g.credits, 20_000);
+  assert.equal(g.acheterVehicule("moto", "mono500", 5000).ok, true); assert.equal(g.credits, 15_000);
+  assert.equal(g.acheterVehicule("moto", "mono500", 5000).ok, true); assert.equal(g.credits, 15_000, "pas payé deux fois");
+  assert.equal(g.vendreVehicule("moto", "mono500", 3000), false, "le dernier véhicule ne se vend pas");
+  g.acheterVehicule("voiture", "puce", 13_800);
+  assert.deepEqual(new GestionnaireGarage(store).parc, [{ genre: "moto", id: "mono500" }, { genre: "voiture", id: "puce" }]);
+  assert.equal(g.vendreVehicule("moto", "mono500", 3000), true); assert.equal(g.credits, 4200); assert.equal(g.possede("moto", "mono500"), false);
+  assert.ok(prixReprise(10_000) < 10_000 && prixReprise(10_000, 1) < prixReprise(10_000) && prixReprise(10_000, 1) > 0);
+  // Une partie d'avant la campagne garde ses véhicules du moment et ceux qu'elle a préparés, pas ceux seulement regardés.
+  const vieux = stockageMemoire(), prep = creerPreparationVide(); prep.debloque.moteur = 2;
+  vieux.setItem("b3d.garage.v1", JSON.stringify({ credits: 9000, preparations: { "voiture:gti": prep, "voiture:urus": creerPreparationVide() } }));
+  const a = new GestionnaireGarage(vieux);
+  assert.equal(a.ancienne, true); a.convertir([["moto", "roadster"], ["voiture", "coupe"]]);
+  assert.equal(a.ancienne, false); assert.equal(a.credits, 9000);
+  assert.ok(a.possede("voiture", "gti") && a.possede("moto", "roadster") && !a.possede("voiture", "urus"));
+  // Bac à sable : tout est débloqué, et la partie normale ne bouge pas.
+  a.utiliser("b3d.garage.v1.bac", true);
+  assert.ok(parc.every(([t, f]) => a.possede(t, f.id)));
+  a.utiliser("b3d.garage.v1", false); assert.equal(a.possede("voiture", "urus"), false);
 });

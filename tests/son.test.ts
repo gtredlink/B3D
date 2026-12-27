@@ -239,7 +239,7 @@ test("DSP moteur : le processeur audio joue exactement la même chose que la cla
 });
 
 test("DSP V-twin 45° : au ralenti, deux coups serrés puis un vide, le premier plus fort (« po-ta-to »)", () => {
-  for (const id of ["custom", "coyote", "mammouth"]) {
+  for (const id of ["custom", "coyote", "mammouth", "hibou"]) {
     const f = MOTOS.find((m) => m.id === id)!, s = new SyntheMoteur(SR, profilPourVehicule(id, "vtwin", "moto", f)), etat = s as unknown as { phase: number };
     const coups: number[] = []; let avant = 0;
     for (let i = 0; i < SR * 2; i++) {

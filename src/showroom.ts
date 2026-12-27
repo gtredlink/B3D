@@ -1,11 +1,12 @@
 /** Sous-menu de choix du véhicule : genre, catégories, recherche, tri et fiches comparables. */
+import { MARQUES, marqueDe } from "./marques.ts";
 import { prixVehicule } from "./valeur.ts";
 import type { CapaciteEmport } from "./livraisons.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
 type Genre = "moto" | "voiture";
-type Tri = "categorie" | "puissance" | "masse" | "ratio" | "emport";
+type Tri = "categorie" | "marque" | "prix" | "puissance" | "masse" | "ratio" | "emport";
 
 export interface OptionsShowroom {
   motos: readonly FicheMoto[];
@@ -16,6 +17,8 @@ export interface OptionsShowroom {
   choisir: (genre: Genre, id: string) => void;
   emport: (genre: Genre, id: string) => CapaciteEmport;
   fermer: () => void;
+  /** Campagne : argent en poche et véhicules achetés. Absent en bac à sable, où tout est débloqué. */
+  achat?: { credits: () => number; possede: (genre: Genre, id: string) => boolean; acheter: (genre: Genre, id: string) => boolean; premier: () => boolean };
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -24,12 +27,14 @@ const simple = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerC
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
 let options: OptionsShowroom | null = null;
-let genre: Genre = "voiture", categorie = "", branche = false;
+let genre: Genre = "voiture", categorie = "", marque = "", branche = false, vue: "tous" | "miens" | "portee" = "tous", aConfirmer = "";
 
 export const showroomOuvert = () => options !== null;
 
 /** Ouvre le sous-menu ; `null` le ferme. */
 export function ouvrirShowroom(o: OptionsShowroom | null) {
+  // Une partie qui commence n'a pas encore de véhicule : on ne sort pas sans en avoir acheté un.
+  if (!o && options?.achat?.premier()) return;
   const precedent = options;
   options = o;
   $("showroom").hidden = !o;
@@ -40,7 +45,7 @@ export function ouvrirShowroom(o: OptionsShowroom | null) {
     $("sr-tri").onchange = rendre;
     $("fermer-showroom").onclick = () => ouvrirShowroom(null);
   }
-  genre = o.genre; categorie = "";
+  genre = o.genre; categorie = ""; marque = ""; aConfirmer = ""; vue = o.achat?.premier() ? "portee" : "tous";
   ($("sr-recherche") as HTMLInputElement).value = "";
   rendre();
   document.querySelector<HTMLElement>("#sr-liste [aria-pressed=true]")?.scrollIntoView({ block: "center" });
@@ -68,11 +73,24 @@ function rendre() {
   const cherche = simple(($("sr-recherche") as HTMLInputElement).value.trim()), tri = ($("sr-tri") as HTMLSelectElement).value as Tri;
   // Rien dans cette famille mais un résultat dans l'autre : on y passe, plutôt que d'afficher une liste vide.
   const trouve = (f: FicheMoto | FicheVoiture) => simple(`${f.nom} ${f.categorie} ${f.architecture} ${f.description}`).includes(cherche);
-  if (cherche && !tous.some(trouve) && (genre === "moto" ? o.voitures : o.motos).some(trouve)) { genre = genre === "moto" ? "voiture" : "moto"; categorie = ""; rendre(); return; }
+  if (cherche && !tous.some(trouve) && (genre === "moto" ? o.voitures : o.motos).some(trouve)) { genre = genre === "moto" ? "voiture" : "moto"; categorie = ""; marque = ""; rendre(); return; }
   $("sr-genres").replaceChildren(
-    bouton(`Voitures (${o.voitures.length})`, genre === "voiture", () => { genre = "voiture"; categorie = ""; }),
-    bouton(`Motos (${o.motos.length})`, genre === "moto", () => { genre = "moto"; categorie = ""; }),
+    bouton(`Voitures (${o.voitures.length})`, genre === "voiture", () => { genre = "voiture"; categorie = ""; marque = ""; }),
+    bouton(`Motos (${o.motos.length})`, genre === "moto", () => { genre = "moto"; categorie = ""; marque = ""; }),
   );
+  const a = o.achat, a_moi = (g: Genre, f: FicheMoto | FicheVoiture) => !a || a.possede(g, f.id), portee = (g: Genre, f: FicheMoto | FicheVoiture) => !a || (!a.possede(g, f.id) && prixVehicule(f) <= a.credits());
+  const compter = (test: typeof a_moi) => o.voitures.filter((f) => test("voiture", f)).length + o.motos.filter((f) => test("moto", f)).length;
+  $("fermer-showroom").hidden = a?.premier() ?? false;
+  $("sr-titre").textContent = a ? `${a.premier() ? "Votre premier véhicule" : "Véhicules"} : ${a.credits().toLocaleString("fr-FR")} $ en poche` : "Choisir un véhicule";
+  $("sr-filtres").hidden = !a;
+  if (a) {
+    const n = [compter(a_moi), compter(portee)];
+    $("sr-filtres").replaceChildren(
+      bouton("Tout voir", vue === "tous", () => { vue = "tous"; }),
+      ...(a.premier() ? [] : [bouton(`Mes véhicules (${n[0]})`, vue === "miens", () => { vue = "miens"; })]),
+      bouton(`À ma portée (${n[1]})`, vue === "portee", () => { vue = "portee"; }),
+    );
+  }
   const comptes = new Map<string, number>();
   for (const f of tous) comptes.set(f.categorie, (comptes.get(f.categorie) ?? 0) + 1);
   $("sr-categories").replaceChildren(
@@ -80,10 +98,18 @@ function rendre() {
     ...[...comptes].map(([c, n]) => bouton(`${c} (${n})`, c === categorie, () => { categorie = c; })),
   );
 
+  // Marques : par ordre alphabétique, avec le nombre de modèles
+  const parMarque = MARQUES[genre].map((m) => [m.nom, tous.filter((f) => f.marque === m.nom).length] as const).filter(([, n]) => n > 0).sort((p, q) => p[0].localeCompare(q[0], "fr"));
+  const choixMarque = $("sr-marque") as HTMLSelectElement;
+  choixMarque.replaceChildren(new Option("Toutes les marques", ""), ...parMarque.map(([m, n]) => new Option(`${m} (${n})`, m)));
+  choixMarque.value = marque; choixMarque.onchange = () => { marque = choixMarque.value; rendre(); };
+
   const ordre = [...comptes.keys()], emport = (f: FicheMoto | FicheVoiture) => o.emport(genre, f.id);
   const liste = tous
-    .filter((f) => (!categorie || f.categorie === categorie) && (!cherche || trouve(f)))
-    .sort((a, b) => tri === "puissance" ? puissance(b) - puissance(a)
+    .filter((f) => (!categorie || f.categorie === categorie) && (!marque || f.marque === marque) && (!cherche || trouve(f)) && (vue === "tous" || (vue === "miens" ? a_moi : portee)(genre, f)))
+    .sort((a, b) => tri === "marque" ? (a.marque ?? "").localeCompare(b.marque ?? "", "fr") || prixVehicule(a) - prixVehicule(b)
+      : tri === "puissance" ? puissance(b) - puissance(a)
+      : tri === "prix" || vue === "portee" && tri === "categorie" ? prixVehicule(a) - prixVehicule(b)
       : tri === "masse" ? a.masse - b.masse
       : tri === "ratio" ? a.masse / puissance(a) - b.masse / puissance(b)
       : tri === "emport" ? emport(b).poidsMaxKg - emport(a).poidsMaxKg
@@ -97,20 +123,35 @@ function rendre() {
     b.style.setProperty("--teinte", hex(f.visuel.couleur));
     const tete = document.createElement("span"), nom = document.createElement("strong"), cat = document.createElement("em");
     tete.className = "sr-tete"; nom.textContent = f.nom; cat.textContent = f.categorie; tete.append(nom, cat);
-    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = f.architecture;
+    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = [marqueDe(genre, f.marque)?.pays, f.architecture].filter(Boolean).join(" • ");
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
     b.append(tete, arch, texte,
       jauge("Puissance", `${Math.round(ch)} ch`, Math.sqrt(ch / maxCh)),
       jauge("Poids/puissance", `${(f.masse / ch).toFixed(1).replace(".", ",")} kg/ch`, ref / (f.masse / ch) * 1.2),
       jauge("Emport", `${cap.tailleMax}, ${cap.poidsMaxKg} kg${genre === "voiture" && cap.passagers ? `, ${cap.passagers} pass.` : ""}`, Math.sqrt(cap.poidsMaxKg / (genre === "moto" ? 60 : 1300))),
     );
-    const prix = document.createElement("span"); prix.className = "sr-prix"; prix.textContent = `Valeur ${prixVehicule(f).toLocaleString("fr-FR")} $`;
+    const prix = document.createElement("span"); prix.className = "sr-prix"; const somme = prixVehicule(f), cle = `${genre}:${f.id}`, enPoche = a?.credits() ?? 0;
+    const mien = a_moi(genre, f), manque = somme - enPoche, dit = (n: number) => `${n.toLocaleString("fr-FR")} $`;
+    prix.textContent = !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
+    b.classList.toggle("sr-ferme", !mien && manque > 0); b.classList.toggle("sr-confirme", aConfirmer === cle);
     b.append(prix);
-    b.onclick = () => { o.choisir(genre, f.id); rendre(); };
+    b.onclick = () => {
+      if (a && !mien) {
+        if (manque > 0) return;
+        if (aConfirmer !== cle) { aConfirmer = cle; rendre(); return; }
+        aConfirmer = "";
+        const premier = a.premier();
+        if (!a.acheter(genre, f.id)) { rendre(); return; }
+        o.choisir(genre, f.id);
+        if (premier) { ouvrirShowroom(null); return; }
+        vue = "miens";
+      } else o.choisir(genre, f.id);
+      rendre();
+    };
     return b;
   }));
   if (!liste.length) {
-    const p = document.createElement("p"); p.className = "liv-vide"; p.textContent = "Aucun véhicule ne correspond.";
+    const p = document.createElement("p"); p.className = "liv-vide"; p.textContent = vue === "portee" ? "Rien à ce prix ici : regardez l'autre famille, ou gagnez encore un peu." : "Aucun véhicule ne correspond.";
     $("sr-liste").replaceChildren(p);
   }
 }

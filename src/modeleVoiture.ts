@@ -144,7 +144,7 @@ function baseUsager(type: number, teinte: number): ModeleBase {
     b = {
       geo, halo, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
       voie: Math.max(1.2, g.l - ca.t.pneu - 0.04), pneu: ca.t.pneu,
-      jante: ca.t.jante === "evasee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" ? "cinq" : ca.t.jante === "sept" ? "multi" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
+      jante: ca.t.jante === "evasee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" ? "cinq" : ca.t.jante === "sept" ? "multi" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
       couleurJante: ca.t.jante === "tole" ? 0x8a919b : 0xbcc2cc,
       taxi: m === "taxi", yTaxi,
     };

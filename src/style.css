@@ -522,7 +522,7 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 #showroom[hidden] { display: none; }
 .showroom-boite { width: min(1080px, 100%); height: 92dvh; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .showroom-boite .garage-entete { margin-bottom: 0; }
-#sr-recherche, #sr-tri { font: inherit; font-size: .88rem; padding: .4rem .6rem; border-radius: 8px; border: 1px solid #cbd4de; background: #fff; color: var(--encre); min-width: 0; }
+#sr-recherche, :is(#sr-tri, #sr-marque) { font: inherit; font-size: .88rem; padding: .4rem .6rem; border-radius: 8px; border: 1px solid #cbd4de; background: #fff; color: var(--encre); min-width: 0; }
 #sr-recherche { width: 11rem; }
 .sr-categories { flex: none; }
 .sr-categories button { font-size: .78rem; padding: .26rem .6rem; }
@@ -589,11 +589,11 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .epreuve .ep-paliers { grid-column: 1 / -1; font-size: .74rem; color: #5a6577; font-weight: 500; }
 .epreuve[data-medaille="1"] { border-left-color: #b07a45; } .epreuve[data-medaille="2"] { border-left-color: #9aa5b1; } .epreuve[data-medaille="3"] { border-left-color: #e0ac1f; }
 #epreuve-hud { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: .8rem; align-items: baseline; background: rgba(18, 22, 32, 0.84); color: var(--papier); padding: .4rem .9rem; border-radius: 10px; pointer-events: none; white-space: nowrap; font-size: .86rem; }
-#epreuve-hud[hidden], #compte[hidden], #epreuve-fin[hidden] { display: none; }
+#epreuve-hud[hidden], #compte[hidden], #epreuve-fin[hidden], #campagne[hidden] { display: none; }
 #ep-valeur { font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 #ep-seuil { color: #f5b83d; font-variant-numeric: tabular-nums; }
 #compte { position: fixed; inset: 0; display: grid; place-items: center; font-size: 7rem; font-weight: 800; color: #fff; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 6; }
-#epreuve-fin { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(14, 18, 28, 0.45); padding: 12px; z-index: 12; }
+#epreuve-fin, #campagne { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(14, 18, 28, 0.45); padding: 12px; z-index: 12; }
 .fin-boite { width: min(480px, 100%); }
 #fin-medaille { font-size: 1.9rem; margin: .2rem 0; }
 #fin-detail { white-space: pre-line; line-height: 1.5; margin: .3rem 0 1rem; }
@@ -607,3 +607,17 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
   .onglets { margin-top: .5rem; } .onglets button { padding: .35rem .65rem; font-size: .85rem; }
 }
 #menu .onglets { position: sticky; top: -1.35rem; background: var(--papier); z-index: 2; }
+
+#campagne { z-index: 15; overflow: auto; }
+.campagne-boite { width: min(640px, 100%); max-height: 94dvh; overflow: auto; }
+.campagne-budgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: .6rem 0; }
+.campagne-budgets button { display: grid; gap: 4px; text-align: left; white-space: normal; padding: .7rem .8rem; }
+.campagne-budgets strong { font-size: 1.15rem; }
+.campagne-budgets small { font-weight: 400; font-size: .76rem; }
+.sr-ferme { opacity: .62; }
+.sr-ferme .sr-prix { color: #8a3b12; }
+.sr-confirme { border-color: #1f6b3b; box-shadow: 0 0 0 2px #1f6b3b; }
+#sr-filtres { flex: none; }
+#sr-filtres[hidden] { display: none; }
+
+#carte-effacer { background: #ff3b6b; color: #fff; }

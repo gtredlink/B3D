@@ -202,12 +202,12 @@ export const ELECTRIQUES: Record<string, Portrait> = {
       const { zone, trait, flanc, cr } = o;
       const rondD = (x: number, d: number, r: number, mat: number, coul: number) => zone(-1, { dessus: Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * Math.PI / 6) * r, d + Math.sin(i * Math.PI / 6) * r * 1.25] as Pt), face: [[0.4, 0.5], [1, 0.5], [1, 0.9], [0.4, 0.9]] }, mat, coul);
       // Grande optique sombre couchée sur l'aile, trois projecteurs ronds en diagonale.
-      const ovale: Pt[] = Array.from({ length: 14 }, (_, i) => { const a = i * Math.PI / 7, u = Math.cos(a) * 0.34, w = Math.sin(a) * 0.135; return [0.665 + u * 0.42 + w * 0.91, 0.50 + u * 0.91 - w * 0.42]; });
+      const ovale: Pt[] = Array.from({ length: 14 }, (_, i) => { const a = i * Math.PI / 7, u = Math.cos(a) * 0.34, w = Math.sin(a) * 0.135; return [0.625 + u * 0.42 + w * 0.91, 0.53 + u * 0.91 - w * 0.42]; });
       zone(-1, { dessus: ovale, face: [[0.4, 0.548], [0.72, 0.588], [1, 0.690], [1, 0.9], [0.4, 0.9]] }, M.LAQUE, 0x0b0d10);
       // Fond des paraboles éteint, petit foyer clair : l'optique reste sombre sous son verre.
       const avant: Pt[] = [[-0.1, 0.4], [0.62, 0.4], [0.62, 0.9], [-0.1, 0.9]];
-      for (const [x, y, r] of [[0.560, 0.612, 0.036], [0.650, 0.640, 0.044], [0.738, 0.670, 0.036]]) { o.rond(-1, x, y, r * 1.12, r, M.PHARE, 0x3b4048, 14, avant); o.rond(-1, x, y, r * 0.52, r * 0.46, M.PHARE, 0xc9d0d8, 10, avant); }
-      rondD(0.785, 0.61, 0.024, M.CLIGNO, 0);
+      for (const [x, y, r] of [[0.535, 0.640, 0.034], [0.625, 0.668, 0.040], [0.712, 0.696, 0.034]]) { o.rond(-1, x, y, r * 1.12, r, M.PHARE, 0x3b4048, 14, avant); o.rond(-1, x, y, r * 0.52, r * 0.46, M.PHARE, 0xc9d0d8, 10, avant); }
+      rondD(0.745, 0.64, 0.024, M.CLIGNO, 0);
       // Trois ouïes cintrées en travers du capot.
       for (const d of [0.76, 0.86, 0.96]) for (let i = 0; i < 4; i++) { const f = (x: number) => d + 0.32 * x * x, a = -0.01 + i * 0.105, b = a + 0.106; zone(-1, { dessus: [[a, f(a)], [b, f(b)], [b, f(b) + 0.022], [a, f(a) + 0.022]] }, M.PLASTIQUE, NOIR); }
       // Bouche en sourire, plaque basse.

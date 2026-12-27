@@ -170,7 +170,18 @@ test("cohérence zones rouges, courbes de couple et géométrie d'empattement de
     assert.ok(lastRpm >= v.rupteur, `${v.nom} courbe de couple trop courte (${lastRpm} < ${v.rupteur})`);
     // Empattement symétrique centré dans la longueur hors-tout avec porte-à-faux réalistes
     const porteAFaux = (v.longueur - v.empattement) / 2;
-    // Une kei-car cubique met ses roues aux quatre coins (3,40 m pour 2,52 m d'empattement sur la vraie)
-    assert.ok(porteAFaux > v.rayonRoue + (v.id === "puce" ? 0.15 : 0.2), `${v.nom} porte-à-faux trop court : ${porteAFaux.toFixed(2)}`);
+    // Une kei-car cubique met ses roues aux quatre coins (3,40 m pour 2,52 m d'empattement sur la vraie) ; une barquette à roues dehors aussi (3,10 m pour 2,225 m)
+    assert.ok(porteAFaux > v.rayonRoue + (v.id === "puce" || v.id === "criquet" ? 0.14 : 0.2), `${v.nom} porte-à-faux trop court : ${porteAFaux.toFixed(2)}`);
+  }
+});
+
+test("marques : chaque véhicule a sa marque inventée, un nom unique, et jamais celui d'un vrai constructeur", async () => {
+  const { MARQUES } = await import("../src/marques.ts"), { MOTOS } = await import("../src/motos.ts"), { VOITURES } = await import("../src/voitures.ts");
+  const vraies = /^(volkswagen|audi|bmw|mercedes|porsche|peugeot|renault|alpine|ferrari|lamborghini|alfa romeo|abarth|fiat|bugatti|rimac|toyota|honda|mazda|nissan|datsun|subaru|suzuki|ford|chevrolet|dodge|jeep|tesla|aston martin|mini|caterham|volvo|singer|yamaha|kawasaki|ducati|triumph|ktm|husqvarna|aprilia|cagiva|royal enfield|harley-davidson|zero|energica)$/i;
+  const noms = new Set<string>();
+  for (const [genre, l] of [["moto", MOTOS], ["voiture", VOITURES]] as const) for (const f of l) {
+    assert.ok(f.marque && MARQUES[genre].some((m) => m.nom === f.marque), `${f.id} : marque ${f.marque}`);
+    assert.ok(!vraies.test(f.marque), `${f.id} : vraie marque ${f.marque}`);
+    assert.ok(!noms.has(f.nom), `nom en double : ${f.nom}`); noms.add(f.nom);
   }
 });

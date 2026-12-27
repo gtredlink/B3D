@@ -146,6 +146,11 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
     for (let i = 0; i < 5; i++) so.geo(branche([[r0, r * 0.105, xf - 0.020, (i / 5) * TAU], [r1 * 0.55, r * 0.062, xf - 0.030, (i / 5) * TAU], [r1 * 0.86, r * 0.075, xf - 0.048, (i / 5) * TAU]], ep), M.ALU, 0x6d737b);
     so.geo(tour([[r1 + 0.012, xf + 0.004], [r1 * 0.93, xf - 0.006], [r1 * 0.84, xf - 0.052]], seg), M.CHROME, 0xd9dde2);
     so.geo(tour([[r * 0.15, xf - 0.022], [r * 0.12, xf + 0.010], [0.001, xf + 0.018]], Math.min(seg, 18)), M.CHROME, 0xd9dde2);
+  } else if (style === "boulonnee") {
+    // Jante de course en deux pièces : étoile à cinq bras plats, large bord poli cerclé de vis, écrou central.
+    for (let i = 0; i < 5; i++) so.geo(branche([[r0, r * 0.100, xf - 0.040, (i / 5) * TAU], [r1 * 0.55, r * 0.086, xf - 0.034, (i / 5) * TAU], [r1 * 0.84, r * 0.120, xf - 0.034, (i / 5) * TAU]], ep), M.ALU, couleur);
+    so.geo(tour([[r1 + 0.012, xf + 0.004], [r1 * 0.95, xf - 0.004], [r1 * 0.88, xf - 0.032], [r1 * 0.78, xf - 0.036]], seg), M.CHROME, 0xd9dde2);
+    if (fin >= 1) for (let i = 0; i < 10; i++) so.geo(new THREE.BoxGeometry(0.008, 0.008, 0.008).translate(xf - 0.034, Math.cos((i / 10) * TAU) * r1 * 0.83, Math.sin((i / 10) * TAU) * r1 * 0.83), M.FONTE, 0x6d737b);
   } else if (style === "cinq") rayons(5, r * 0.12, r * 0.1, 0.035);
   else if (style === "six") rayons(6, r * 0.13, r * 0.12, 0.02);
   else if (style === "cinqDouble") { rayons(5, r * 0.038, r * 0.034, 0.035, 0.12, -0.13); rayons(5, r * 0.038, r * 0.034, 0.035, -0.12, 0.13); }

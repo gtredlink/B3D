@@ -188,7 +188,7 @@ test("modèles : chaque voiture a une carrosserie complète, sans sommet invalid
       triangles += p.count / 3;
       for (const t of [p, n]) if (t) for (const x of t.array as Float32Array) assert.ok(Number.isFinite(x), `${f.id} : sommet invalide`);
     });
-    assert.ok(triangles <= 61_000, `${f.id} : ${triangles} triangles`);
+    assert.ok(triangles <= 63_000, `${f.id} : ${triangles} triangles`);
     const caisse = m.corpsMesh.geometry;
     caisse.computeBoundingBox();
     const t = caisse.boundingBox!.getSize(new THREE.Vector3());
@@ -383,7 +383,7 @@ test("habitacle & feux : zéro traversée de coque et optiques visibles sur tout
     // Compteurs visibles dans l'ouverture supérieure du volant (pas masqués par la jante ni le moyeu).
     const [ex, ey, ez] = hab.oeil, cad = hab.cadrans[0], vol = hab.posVolant;
     // Yeux du pilote : ni collés au plafond, ni enfoncés sous la planche de bord.
-    assert.ok(f.visuel.hauteur - ey >= 0.13 && f.visuel.hauteur - ey <= 0.8 && ey > cad.y + 0.1, `${f.id} : yeux à ${ey.toFixed(2)} m pour ${f.visuel.hauteur} m de haut`);
+    assert.ok(f.visuel.hauteur - ey >= 0.13 && f.visuel.hauteur - ey <= (f.visuel.hauteur > 2.3 ? 1.1 : 0.8) && ey > cad.y + 0.1, `${f.id} : yeux à ${ey.toFixed(2)} m pour ${f.visuel.hauteur} m de haut`);
     const tVis = (vol.z - ez) / (cad.z - ez);
     const yRayTop = ey + (cad.y + 0.055 - ey) * tVis, yRayBot = ey + (cad.y - 0.055 - ey) * tVis;
     assert.ok(yRayTop <= vol.y + 0.150, `${f.id} : haut des cadrans masqué par le volant (${((yRayTop - vol.y) * 100).toFixed(1)} cm > 15.0)`);

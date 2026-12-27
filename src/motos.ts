@@ -1,3 +1,4 @@
+import { baptiser } from "./marques.ts";
 import type { FichePneu } from "./physique/pneu.ts";
 import { motosDerivees } from "./motosPlus.ts";
 import type { TypeSonMoteur } from "./physique/vehicule.ts";
@@ -13,6 +14,9 @@ export interface VisuelMoto {
 }
 
 export interface FicheMoto {
+  /** Marque et modèle affichés, posés par marques.ts ; `nom` devient « marque modèle ». */
+  marque?: string;
+  modele?: string;
   /** Prix neuf en dollars, s'il ne suit pas l'estimation de valeur.ts. */
   prix?: number;
   id: string;
@@ -410,5 +414,7 @@ export const MOTOS: readonly FicheMoto[] = [
   MONO125, SUPERMOTARD, MONO500, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, GT, MOTO_ELEC,
   ...motosDerivees({ MONO125, SUPERMOTARD, MONO500: RETRO, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, GT, MOTO_ELEC }),
 ];
+
+baptiser("moto", MOTOS);
 
 export const motoParId = (id: string): FicheMoto => MOTOS.find((m) => m.id === id) ?? ROADSTER;

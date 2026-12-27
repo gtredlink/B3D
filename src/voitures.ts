@@ -1,3 +1,4 @@
+import { baptiser } from "./marques.ts";
 import type { FichePneu } from "./physique/pneu.ts";
 import type { SpecTurbo, TypeSonMoteur } from "./physique/vehicule.ts";
 import { voituresDerivees } from "./voituresPlus.ts";
@@ -20,6 +21,9 @@ export interface VisuelVoiture {
 }
 
 export interface FicheVoiture {
+  /** Marque et modèle affichés, posés par marques.ts ; `nom` devient « marque modèle ». */
+  marque?: string;
+  modele?: string;
   /** Prix neuf en dollars, s'il ne suit pas l'estimation de valeur.ts. */
   prix?: number;
   id: string;
@@ -69,15 +73,15 @@ export const CITADINE: FicheVoiture = {
   description: "Compacte légère à 3 cylindres turbo. Souple, joueuse et économique en carburant.",
   typeSon: "triple", freinMoteur: 0.9,
   turbo: { boost: 0.5, tempsReponse: 0.35, seuilRpm: 2200 },
-  visuel: { carrosserie: "citadine", couleur: 0xd94c5f, jantes: 0xb4bcc8, hauteur: 1.48 },
+  visuel: { carrosserie: "citadine", couleur: 0xd94c5f, jantes: 0xb4bcc8, hauteur: 1.478 },
   masse: 1010, pilote: 75,
-  empattement: 2.46, voie: 1.48, longueur: 3.78, largeur: 1.69,
-  cgHauteur: 0.54, cgArriere: 1.42,
-  inertieRoulis: 420, inertieTangage: 1380, inertieLacet: 1450,
+  empattement: 2.407, voie: 1.441, longueur: 3.6, largeur: 1.645,
+  cgHauteur: 0.54, cgArriere: 1.389,
+  inertieRoulis: 398, inertieTangage: 1321, inertieLacet: 1388,
   rayonRoue: 0.295, inertieRoue: 0.88,
   raideurAvant: 22000, raideurArriere: 20500, amortAvant: 2600, amortArriere: 2450,
   barreAvant: 11000, barreArriere: 5500,
-  scx: 0.66,
+  scx: 0.642,
   couple: [[0, 60], [1000, 100], [1800, 155], [2500, 178], [4000, 175], [5200, 150], [6000, 122], [6500, 80]],
   ralenti: 850, zoneRouge: 5800, rupteur: 6200, inertieMoteur: 0.10,
   rapports: [3.65, 2.08, 1.38, 1.02, 0.82], marcheArriere: 3.4, finale: 4.05,
@@ -121,10 +125,10 @@ export const COUPE: FicheVoiture = {
   id: "coupe", nom: "Solano 200 GT", categorie: "Coupé", architecture: "4 cyl Atmo • Propulsion",
   description: "Équilibre naturel 52/48, direction transparente et dérives progressives à la pédale.",
   typeSon: "i4", freinMoteur: 1.0,
-  visuel: { carrosserie: "coupe", couleur: 0xf0a830, aileron: true, jantes: 0xb4bcc8, hauteur: 1.29 },
+  visuel: { carrosserie: "coupe", couleur: 0xf0a830, aileron: true, jantes: 0xb4bcc8, hauteur: 1.285 },
   masse: 1240, pilote: 75,
-  empattement: 2.52, voie: 1.52, longueur: 4.2, largeur: 1.76,
-  cgHauteur: 0.47, cgArriere: 1.32,
+  empattement: 2.57, voie: 1.533, longueur: 4.24, largeur: 1.775,
+  cgHauteur: 0.47, cgArriere: 1.346,
   inertieRoulis: 480, inertieTangage: 1700, inertieLacet: 1850,
   rayonRoue: 0.315, inertieRoue: 1.1,
   raideurAvant: 32000, raideurArriere: 34000, amortAvant: 3300, amortArriere: 3300,
@@ -146,15 +150,15 @@ export const BERLINE_L6: FicheVoiture = {
   id: "berline_l6", nom: "Valmont 340i", categorie: "Berline", architecture: "6 cyl ligne • Propulsion",
   description: "Sonorité feutrée du 6 en ligne, empattement long et relances généreuses à tout régime.",
   typeSon: "l6", freinMoteur: 1.0,
-  visuel: { carrosserie: "berline", couleur: 0x3f6e59, jantes: 0xc2c8d2, hauteur: 1.41 },
+  visuel: { carrosserie: "berline", couleur: 0x3f6e59, jantes: 0xc2c8d2, hauteur: 1.435 },
   masse: 1560, pilote: 75,
-  empattement: 2.82, voie: 1.60, longueur: 4.68, largeur: 1.84,
-  cgHauteur: 0.49, cgArriere: 1.42,
-  inertieRoulis: 620, inertieTangage: 2350, inertieLacet: 2550,
+  empattement: 2.851, voie: 1.589, longueur: 4.709, largeur: 1.827,
+  cgHauteur: 0.495, cgArriere: 1.436,
+  inertieRoulis: 611, inertieTangage: 2402, inertieLacet: 2606,
   rayonRoue: 0.33, inertieRoue: 1.25,
   raideurAvant: 34000, raideurArriere: 36000, amortAvant: 3600, amortArriere: 3700,
   barreAvant: 20000, barreArriere: 11000,
-  scx: 0.65,
+  scx: 0.657,
   couple: [[0, 140], [1000, 240], [2000, 340], [3500, 410], [5000, 415], [6400, 375], [7000, 330], [7600, 210]],
   ralenti: 750, zoneRouge: 6700, rupteur: 7200, inertieMoteur: 0.16,
   rapports: [3.85, 2.32, 1.56, 1.20, 0.96, 0.76], marcheArriere: 3.4, finale: 3.65,
@@ -171,9 +175,9 @@ export const MUSCLE_V8: FicheVoiture = {
   id: "muscle_v8", nom: "Tonnerre V8 5.0", categorie: "Muscle", architecture: "V8 5.0 Atmo • Propulsion",
   description: "Couple massif dès le bas régime, gros frein moteur et arrière joueur sur demande.",
   typeSon: "v8", freinMoteur: 1.3,
-  visuel: { carrosserie: "muscle", couleur: 0xb82e2a, jantes: 0x262934, hauteur: 1.36 },
+  visuel: { carrosserie: "muscle", couleur: 0xb82e2a, jantes: 0x262934, hauteur: 1.381 },
   masse: 1650, pilote: 75,
-  empattement: 2.72, voie: 1.64, longueur: 4.74, largeur: 1.90,
+  empattement: 2.72, voie: 1.64, longueur: 4.784, largeur: 1.916,
   cgHauteur: 0.51, cgArriere: 1.46,
   inertieRoulis: 690, inertieTangage: 2600, inertieLacet: 2800,
   rayonRoue: 0.34, inertieRoue: 1.38,
@@ -197,15 +201,15 @@ export const RALLYE: FicheVoiture = {
   description: "Motricité intégrale sous la pluie et sur gravier, boost franc dès 2 500 tr/min.",
   typeSon: "boxer", freinMoteur: 1.1, adherenceTerre: 0.45,
   turbo: { boost: 0.85, tempsReponse: 0.38, seuilRpm: 2500 },
-  visuel: { carrosserie: "rallye", couleur: 0x2251a8, aileron: true, jantes: 0xf2b53c, hauteur: 1.42 },
+  visuel: { carrosserie: "rallye", couleur: 0x2251a8, aileron: true, jantes: 0xf2b53c, hauteur: 1.475 },
   masse: 1380, pilote: 75,
-  empattement: 2.58, voie: 1.58, longueur: 4.38, largeur: 1.82,
-  cgHauteur: 0.50, cgArriere: 1.38,
-  inertieRoulis: 520, inertieTangage: 1850, inertieLacet: 2000,
+  empattement: 2.65, voie: 1.558, longueur: 4.595, largeur: 1.795,
+  cgHauteur: 0.512, cgArriere: 1.417,
+  inertieRoulis: 506, inertieTangage: 1952, inertieLacet: 2110,
   rayonRoue: 0.32, inertieRoue: 1.12,
   raideurAvant: 30000, raideurArriere: 31000, amortAvant: 3400, amortArriere: 3450,
   barreAvant: 16500, barreArriere: 11500,
-  scx: 0.69,
+  scx: 0.707,
   couple: [[0, 120], [1200, 185], [2200, 275], [3200, 405], [4500, 420], [6000, 375], [7000, 315], [7500, 255], [7800, 170]],
   ralenti: 900, zoneRouge: 6800, rupteur: 7500, inertieMoteur: 0.13,
   rapports: [3.63, 2.32, 1.68, 1.28, 1.00, 0.80], marcheArriere: 3.4, finale: 3.9,
@@ -222,11 +226,11 @@ export const GT3_RS: FicheVoiture = {
   id: "gt3rs", nom: "Apex GT3 RS", categorie: "Piste", architecture: "Flat-6 4.0 Atmo • Propulsion",
   description: "Flat-6 atmosphérique hurlant à 9 000 tr/min, moteur arrière, appui DRS massif et train avant chirurgical.",
   typeSon: "flat6", freinMoteur: 1.15, appuiAero: 2.15,
-  visuel: { carrosserie: "gt3rs", couleur: 0xeef1f5, aileron: true, jantes: 0xc99c38, hauteur: 1.30 },
+  visuel: { carrosserie: "gt3rs", couleur: 0xeef1f5, aileron: true, jantes: 0xc99c38, hauteur: 1.322 },
   passagers: 1,
   masse: 1450, pilote: 75,
-  empattement: 2.46, voie: 1.64, longueur: 4.57, largeur: 1.90,
-  cgHauteur: 0.40, cgArriere: 0.96,
+  empattement: 2.457, voie: 1.64, longueur: 4.572, largeur: 1.9,
+  cgHauteur: 0.40, cgArriere: 0.959,
   inertieRoulis: 450, inertieTangage: 1680, inertieLacet: 1880,
   rayonRoue: 0.34, inertieRoue: 1.22,
   raideurAvant: 58000, raideurArriere: 68000, amortAvant: 5000, amortArriere: 5600,
@@ -248,11 +252,11 @@ export const SUPERCAR: FicheVoiture = {
   id: "supercar", nom: "Vento V10", categorie: "Supercar", architecture: "V10 5.2 • Propulsion",
   description: "Moteur central hurlant jusqu'à 8 900 tr/min, appui aéro massif et plus de 325 km/h.",
   typeSon: "v10", freinMoteur: 0.95, appuiAero: 1.4,
-  visuel: { carrosserie: "supercar", couleur: 0xf26419, aileron: true, jantes: 0x1d2028, hauteur: 1.16 },
+  visuel: { carrosserie: "supercar", couleur: 0xf26419, aileron: true, jantes: 0x1d2028, hauteur: 1.165 },
   passagers: 1,
   masse: 1370, pilote: 75,
-  empattement: 2.65, voie: 1.68, longueur: 4.48, largeur: 1.96,
-  cgHauteur: 0.38, cgArriere: 1.15,
+  empattement: 2.62, voie: 1.657, longueur: 4.52, largeur: 1.933,
+  cgHauteur: 0.38, cgArriere: 1.137,
   inertieRoulis: 440, inertieTangage: 1750, inertieLacet: 1950,
   rayonRoue: 0.335, inertieRoue: 1.25,
   raideurAvant: 52000, raideurArriere: 62000, amortAvant: 4600, amortArriere: 5100,
@@ -274,9 +278,9 @@ export const QUATRE4: FicheVoiture = {
   id: "4x4", nom: "Bivouac 4×4 V6", categorie: "4×4", architecture: "V6 3.5 • Intégrale",
   description: "Garde au sol relevée, pneus tout-terrain et 78 L de réservoir pour explorer hors bitume.",
   typeSon: "v6", freinMoteur: 1.25, adherenceTerre: 0.65,
-  visuel: { carrosserie: "4x4", couleur: 0x6b7c54, jantes: 0x39404e, hauteur: 1.86 },
+  visuel: { carrosserie: "4x4", couleur: 0x6b7c54, jantes: 0x39404e, hauteur: 1.84 },
   masse: 2050, pilote: 75,
-  empattement: 2.75, voie: 1.66, longueur: 4.58, largeur: 1.90,
+  empattement: 2.947, voie: 1.66, longueur: 4.75, largeur: 1.877,
   cgHauteur: 0.70, cgArriere: 1.40,
   inertieRoulis: 980, inertieTangage: 3400, inertieLacet: 3600,
   rayonRoue: 0.40, inertieRoue: 1.85,
@@ -325,5 +329,7 @@ export const VOITURES: readonly FicheVoiture[] = [
 ];
 
 for (const f of VOITURES) regler(f, REGLAGES[f.id]);
+
+baptiser("voiture", VOITURES);
 
 export const voitureParId = (id: string): FicheVoiture => VOITURES.find((v) => v.id === id) ?? COUPE;

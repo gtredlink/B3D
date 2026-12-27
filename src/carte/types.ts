@@ -8,6 +8,12 @@ import type { Station } from "../stations.ts";
 export type SurfaceRoute = "bitume" | "paves" | "gravier" | "terre";
 export type Biome = "mer" | "cote" | "plaine" | "foret" | "canyon" | "montagne" | "neige";
 
+export interface SegmentRail {
+  x1: number; z1: number; y1: number; x2: number; z2: number; y2: number;
+  n1: [number, number]; n2: [number, number];
+  deb: boolean; fin: boolean; chevron: boolean; tx: number; tz: number; cote: number;
+}
+
 export interface PointRoute {
   x: number;
   z: number;
@@ -140,7 +146,8 @@ export interface DecorRoutier {
   zebras: number[][];
   /** Séparateur central en béton des 2×2 voies (segments le long de l'axe, hors coupures et carrefours). */
   separateurs: { x1: number; z1: number; y1: number; x2: number; z2: number; y2: number }[];
-  rails: { x1: number; z1: number; y1: number; x2: number; z2: number; y2: number; chevron: boolean; tx: number; tz: number; cote: number }[];
+  /** Glissières : un segment entre deux poteaux ; `n1`, `n2` = normales vers la chaussée, `deb` et `fin` = extrémités enterrées. */
+  rails: SegmentRail[];
 }
 
 export interface Carte {

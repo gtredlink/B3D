@@ -402,7 +402,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       so.geo(galet(0.065, 0.1, 0.4, 0.03, seg), M.TISSU, it.bourrelets, place(xB, yAss + 0.03, z - 0.06, 0.08));
       so.geo(galet(0.065, hd * 0.78, 0.11, 0.03, seg), M.TISSU, it.bourrelets, place(xB, yAss + 0.04 + hd * 0.44, z + 0.15 + Math.sin(incl) * hd * 0.44, incl));
     }
-    const nb = banquette ? Math.max(2, Math.round(largeSur / 0.48)) : 1;
+    const nb = banquette ? (o.places >= 5 && largeSur >= 0.95 ? 3 : 2) : 1;
     const hTete = banquette ? 0.13 : 0.16;
     const yTete = yAss + hd + 0.12;
     const zTete = z + 0.20 + Math.sin(incl) * (hd + 0.1);
@@ -478,8 +478,20 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   for (const [dx, ht] of (o.electrique ? [[0.06, 0.1], [0.16, 0.12]] : [[-0.09, 0.08], [0.03, 0.08], [0.15, 0.12]]) as [number, number][]) {
     if (Math.abs(xC + dx) < demiInt(zB - 0.02, yPl + 0.17, 0.1)) {
       so.geo(new THREE.BoxGeometry(0.055, ht, 0.015), M.ALU, 0x8a8f98, place(xC + dx, yPl + 0.17, zB - 0.02, -0.5));
-      const bas = yPl + 0.16, top = Math.max(bas + 0.06, yB - 0.12), dz = 0.05, lt = Math.hypot(top - bas, dz);
+      const bas = yPl + 0.16, top = Math.max(bas + 0.06, Math.min(yB - 0.12, yPl + 0.30)), dz = 0.05, lt = Math.hypot(top - bas, dz);
       so.geo(new THREE.BoxGeometry(0.014, lt, 0.012), M.LAQUE, NOIR, place(xC + dx, (bas + top) / 2, zB - 0.035 - dz / 2, -Math.atan2(dz, top - bas)));
+    }
+  }
+
+  // Cache sous la planche de bord : il descend jusqu'au-dessus des pédales et masque leurs tiges.
+  {
+    const yBas = yPl + 0.245, yHautC = yB - 0.05, dMax = demiInt(zB - 0.01, yBas, 0.1) - 0.02;
+    const xg = Math.max(-dMax, xC - 0.24), xd = Math.min(dMax, xC + 0.24);
+    if (yHautC - yBas > 0.05 && xd - xg > 0.2) {
+      so.geo(new THREE.BoxGeometry(xd - xg, yHautC - yBas, 0.014), M.PLASTIQUE, NOIR, place((xg + xd) / 2, (yHautC + yBas) / 2, zB - 0.004));
+      // Boîtier où les tiges s'articulent, derrière le cache.
+      const yT = Math.max(yPl + 0.22, Math.min(yB - 0.12, yPl + 0.30));
+      so.geo(new THREE.BoxGeometry(xd - xg, 0.05, 0.1), M.PLASTIQUE, NOIR, place((xg + xd) / 2, yT + 0.005, zB - 0.052));
     }
   }
 

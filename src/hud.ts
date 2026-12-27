@@ -3,7 +3,7 @@ import type { Carte } from "./carte/types.ts";
 import type { EtatDegats } from "./degats.ts";
 import { garageProche, RAYON_GARAGE } from "./garage.ts";
 import { MODES_BOITE } from "./physique/boite.ts";
-import type { Decouverte, Itineraire } from "./itineraire.ts";
+import type { Decouverte, Itineraire, Repere } from "./itineraire.ts";
 import { estTaxi, type CapaciteEmport, type MissionLivraison } from "./livraisons.ts";
 import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
@@ -22,6 +22,8 @@ const POLICE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 export interface ContexteHud {
   itineraire?: Itineraire | null;
+  /** Repère posé par le joueur sur la grande carte. */
+  repere?: Repere | null;
   carte: Carte;
   usagers: readonly Usager[];
   tactileActif: boolean;
@@ -99,6 +101,17 @@ function tracerRoutes(c: CanvasRenderingContext2D, ctx: ContexteHud, m: { x: num
   for (const t of traces) { c.strokeStyle = t.couleur; c.lineWidth = t.l; c.stroke(t.p); }
   for (const n of ronds) rond(n, 2 * dpr, "#cbd3de");
   tracerItineraire(c, ctx.itineraire, X, Y, 3.4 * dpr);
+  if (ctx.repere) dessinerRepere(c, X(ctx.repere.x), Y(ctx.repere.z), 0.75 * dpr);
+}
+
+/** Épingle du repère, pointe posée sur (x, y). */
+function dessinerRepere(c: CanvasRenderingContext2D, x: number, y: number, u: number) {
+  c.beginPath(); c.moveTo(x, y);
+  c.bezierCurveTo(x - 3 * u, y - 9 * u, x - 9 * u, y - 12 * u, x - 9 * u, y - 19 * u);
+  c.arc(x, y - 19 * u, 9 * u, Math.PI, 0);
+  c.bezierCurveTo(x + 9 * u, y - 12 * u, x + 3 * u, y - 9 * u, x, y); c.closePath();
+  c.fillStyle = "#ff3b6b"; c.fill(); c.strokeStyle = "#ffffff"; c.lineWidth = 2 * u; c.stroke();
+  c.beginPath(); c.arc(x, y - 19 * u, 3.4 * u, 0, Math.PI * 2); c.fillStyle = "#ffffff"; c.fill();
 }
 
 /** Itinéraire conseillé vers la mission en cours. */
@@ -930,6 +943,14 @@ export class Hud {
       pyInfo += 17 * dpr;
     }
 
+    if (ctx.itineraire && ctx.itineraire.longueur > 30) {
+      const l = ctx.itineraire.longueur, but = ctx.repere ? ctx.repere.nom : "GPS", t = `${but} ${l >= 1000 ? `${(l / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(l / 10) * 10} m`}`;
+      c.strokeText(t, mx + 2 * dpr, pyInfo);
+      c.fillStyle = "#38d6ff";
+      c.fillText(t, mx + 2 * dpr, pyInfo);
+      pyInfo += 17 * dpr;
+    }
+
     const st = stationProche(m.x, m.z, ctx.carte.stations);
     if (st && (m.consoFacteur > 0 || st.dist < 180)) {
       const sDist = `Essence ${st.dist >= 1000 ? `${(st.dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(st.dist)} m`}`;
@@ -984,6 +1005,11 @@ function peindreBiomes(c: CanvasRenderingContext2D, carte: Carte, W: number, H: 
   }
 }
 let redessinerCarte: (() => void) | null = null;
+/** Repère affiché, et ce qu'il faut faire quand le joueur le lâche ailleurs. */
+let repereCarte: Repere | null = null, lacherRepere: ((x: number, z: number) => void) | null = null;
+export const surDeplacementRepere = (f: (x: number, z: number) => void) => { lacherRepere = f; };
+/** Rayon de prise (m) autour d'un point de la carte, pour `px` pixels d'écran. */
+export const rayonCarte = (canvas: HTMLCanvasElement, px: number) => { const q = canvas.getBoundingClientRect(); return px * 2 * vueCarte.rayon / (Math.min(q.width, q.height) * vueCarte.zoom); };
 const cartesEcoutees = new WeakSet<HTMLCanvasElement>();
 function ecouterCarte(canvas: HTMLCanvasElement) {
   if (cartesEcoutees.has(canvas)) return;
@@ -1010,7 +1036,13 @@ function ecouterCarte(canvas: HTMLCanvasElement) {
     deplacer(cx * f, cy * f);
   };
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); agrandir(Math.exp(-borne(e.deltaY, -200, 200) * 0.002), e.clientX, e.clientY); redessiner(); }, { passive: false });
-  canvas.addEventListener("pointerdown", (e) => { if (!doigts.size) bouge = 0; doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  let saisi = -1; // doigt qui tient le repère
+  const monde = (e: PointerEvent) => { const { r, e: k } = echelle(); return { x: (e.clientX - r.left - r.width / 2) / k + v.x, z: (e.clientY - r.top - r.height / 2) / k + v.z }; };
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!doigts.size) bouge = 0;
+    doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (repereCarte && doigts.size === 1) { const p = monde(e), k = echelle().e; if (Math.hypot(p.x - repereCarte.x, p.z - repereCarte.z + 14 / k) * k < 20) saisi = e.pointerId; }
+  });
   canvas.addEventListener("pointermove", (e) => {
     const d = doigts.get(e.pointerId);
     if (!d) return;
@@ -1020,20 +1052,26 @@ function ecouterCarte(canvas: HTMLCanvasElement) {
     bouge += Math.abs(dx) + Math.abs(dy);
     if (bouge < 8) return;
     if (!canvas.hasPointerCapture(e.pointerId)) canvas.setPointerCapture(e.pointerId);
+    if (saisi === e.pointerId && repereCarte) { const p = monde(e); repereCarte.x = p.x; repereCarte.z = p.z; planifier(); return; }
     if (autre) {
       deplacer(dx / 2, dy / 2);
       if (l0 > 0) agrandir(Math.hypot(d.x - autre.x, d.y - autre.y) / l0, (d.x + autre.x) / 2, (d.y + autre.y) / 2);
     } else deplacer(dx, dy);
     redessiner();
   });
-  for (const n of ["pointerup", "pointercancel"] as const) canvas.addEventListener(n, (e) => { doigts.delete(e.pointerId); });
+  for (const n of ["pointerup", "pointercancel"] as const) canvas.addEventListener(n, (e) => {
+    doigts.delete(e.pointerId);
+    if (saisi !== e.pointerId) return;
+    saisi = -1;
+    if (bouge >= 8 && repereCarte) lacherRepere?.(repereCarte.x, repereCarte.z);
+  });
   // Un glissement n'est pas un clic : pas de téléportation
   canvas.addEventListener("click", (e) => { if (bouge >= 8) e.stopImmediatePropagation(); }, true);
 }
 
 /**
  * Dessine la grande carte plein écran de l'île / piste et retourne un convertisseur
- * clic (clientX, clientY) → coordonnées monde (x, z) pour téléportation instantanée.
+ * clic (clientX, clientY) → coordonnées monde (x, z), pour poser un repère ou se téléporter.
  */
 export function dessinerGrandeCarte(
   canvas: HTMLCanvasElement,
@@ -1044,6 +1082,7 @@ export function dessinerGrandeCarte(
   livraisons?: readonly MissionLivraison[],
   itineraire?: Itineraire | null,
   decouverte?: Decouverte | null,
+  repere: Repere | null = null,
 ): (clientX: number, clientY: number) => { x: number; z: number } {
   const rect = canvas.getBoundingClientRect();
   const dpr = devicePixelRatio || 1;
@@ -1056,7 +1095,8 @@ export function dessinerGrandeCarte(
   const c = canvas.getContext("2d")!;
   cadrerCarte(carte);
   ecouterCarte(canvas);
-  redessinerCarte = () => { dessinerGrandeCarte(canvas, carte, v, usagers, trace, livraisons, itineraire, decouverte); };
+  repereCarte = repere;
+  redessinerCarte = () => { dessinerGrandeCarte(canvas, carte, v, usagers, trace, livraisons, itineraire, decouverte, repere); };
   const zoom = vueCarte.zoom, scale = (Math.min(W, H) * zoom) / (2 * vueCarte.rayon);
   const cx = W / 2;
   const cy = H / 2;
@@ -1246,6 +1286,8 @@ export function dessinerGrandeCarte(
       c.fillText(estPrise ? "P" : "★", px, py + 3.5 * dpr);
     }
   }
+
+  if (repere) dessinerRepere(c, toX(repere.x), toY(repere.z), dpr);
 
   // Trafic
   c.fillStyle = "rgba(255,255,255,0.65)";

@@ -74,9 +74,11 @@ export class BoiteAuto {
     const ideal = m.montee && mode !== "eco" && this.pied > 0.93, passe = ideal && r < n ? Math.min(haut, m.montee![r - 1]) : haut;
     if (ideal && r > 1) bas = Math.min(bas, (m.montee![r - 2] * e.demult(r)) / e.demult(r - 1) * 0.9);
     // Au freinage, on descend les rapports pour le frein moteur et la relance ; en descente aussi.
-    if (e.frein > 0.15) bas = Math.max(bas, part({ eco: 0.16, route: 0.27, sport: 0.52 }[mode] * lisse(0.1, 0.7, e.frein)));
+    if (e.frein > 0.15) bas = Math.max(bas, part({ eco: 0.16, route: 0.27, sport: 0.66 }[mode] * lisse(0.1, 0.7, e.frein)));
+    // Sport : dès le lever de pied, on rétrograde tôt pour garder le moteur dans les tours. Il ne remonte pas tant que le pied est levé.
+    if (mode === "sport" && e.gaz < 0.1) bas = Math.max(bas, part(0.5));
     const descend = pente < -0.035 && e.gaz < 0.1;
-    if (descend && e.accel > 0.15) bas = Math.max(bas, part(mode === "sport" ? 0.45 : 0.3));
+    if (descend && e.accel > 0.15) bas = Math.max(bas, part(mode === "sport" ? 0.55 : 0.3));
 
     if (r < n && !e.patine) {
       const virage = Math.abs(e.accelLat) > (mode === "sport" ? 4 : 5.5), leve = mode === "sport" && e.gaz < 0.1;

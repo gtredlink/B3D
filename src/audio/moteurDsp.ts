@@ -320,7 +320,7 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
   if (p.electrique || p.grain !== undefined) return p;
   // Voix sans réglage de grain propre : dosage selon l'architecture, timbre un peu plus ouvert.
   const grain = GRAIN[typeSon] ?? 0.3;
-  return { ...p, grain, admission: 0.1, harmoniqueGain: p.harmoniqueGain * 0.85, cutoffBase: Math.max(p.cutoffBase, Math.min(900, p.cutoffBase * 1.8)), cutoffMax: p.cutoffMax * 2.1 };
+  return { ...p, grain, admission: 0.1, harmoniqueGain: p.harmoniqueGain * 0.85, cutoffBase: Math.max(p.cutoffBase, Math.min(900, p.cutoffBase * 1.8)), cutoffMax: p.cutoffMax * 1.35 };
 }
 
 function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
@@ -366,6 +366,9 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       case "coyote":
         // Le petit 883 : même boiterie, plus sec et un peu plus haut
         return { ...p, ...V45, poids: [1.12, 0.84], freqDebut: 138, freqPot: 57, decay: 20, detache: 1.7, h3: 0.15, pulseGain: 1.32, bodyHz: 78, bodyDb: 7.5, barkHz: 275, barkDb: 4.0, cutoffBase: 1150, cutoffMax: 2900 };
+      case "hibou":
+        // 1800 équilibré, double silencieux mat : coups lourds et ronds, un peu moins traînants que le 1900
+        return { ...p, ...V45, poids: [1.2, 0.81], freqDebut: 118, freqPot: 46, decay: 16, detache: 1.45, pulseGain: 1.55, bodyHz: 65, bodyDb: 9.2, barkHz: 225, cutoffBase: 950, cutoffMax: 2400, boiterie: 0.32 };
       case "mammouth":
         // Presque un litre par cylindre : coups énormes, très graves, ralenti traînant
         return { ...p, ...V45, poids: [1.22, 0.82], freqDebut: 112, freqPot: 44, decay: 15, detache: 1.4, pulseGain: 1.62, bodyHz: 62, bodyDb: 9.5, barkHz: 210, cutoffBase: 900, cutoffMax: 2300, boiterie: 0.34 };
@@ -439,6 +442,8 @@ interface VoixPot {
   freqFin: number;
   decay: number;
   amp: number;
+  /** Montée de l'attaque, 0 à 1 en une milliseconde : le coup est rond, sans claquement. */
+  att: number;
 }
 
 /** Implémentation DSP pure (utilisée par les tests unitaires Node). */
@@ -447,7 +452,7 @@ export class SyntheMoteur {
   private profil: ProfilMoteur;
   private phase = 0;
   private seed = 2463534242;
-  private voix: VoixPot[] = Array.from({ length: 4 }, () => ({ env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20, amp: 0 }));
+  private voix: VoixPot[] = Array.from({ length: 4 }, () => ({ env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20, amp: 0, att: 1 }));
   private nextVoix = 0;
   private ordPhases: number[] = [0, 0, 0, 0];
   private bruitLp1 = 0;
@@ -457,7 +462,7 @@ export class SyntheMoteur {
   private dcPrevY = 0;
   private elecPhase = 0;
   private gearPhase = 0;
-  private raideur = 0; private biais = 0; private rude = 1; private rudeCible = 1; private reste = 0; private grainEnv = 0; private grainA = 0; private grainB = 0; private flotte = 0; private flotteCible = 0; private ferme = 0; private ouvre = 0;
+  private limite = 0; private rondeur = 0; private raideur = 0; private biais = 0; private rude = 1; private rudeCible = 1; private reste = 0; private grainEnv = 0; private grainA = 0; private grainB = 0; private flotte = 0; private flotteCible = 0; private ferme = 0; private ouvre = 0;
   private claqueEnv = 0; private claqueA = 0; private claqueB = 0;
 
   constructor(sampleRate: number, profil: ProfilMoteur) {
@@ -474,7 +479,7 @@ export class SyntheMoteur {
     const v = this.voix[this.nextVoix];
     this.nextVoix = (this.nextVoix + 1) & 3;
     v.env = Math.max(v.env * 0.25, force * 0.85);
-    v.phase = 0;
+    v.phase = 0; v.att = 0;
     v.freq = 95 + this.alea() * 38;
     v.freqFin = 52 + this.alea() * 14;
     v.decay = 30 + this.alea() * 10;
@@ -522,34 +527,37 @@ export class SyntheMoteur {
     // Deux temps : entrée dans la plage de puissance (0 = creux, 1 = plein)
     const tb = p.bande ? Math.min(1, Math.max(0, (fracRpm - p.bande[0]) / (p.bande[1] - p.bande[0]))) : 0;
     const plein = tb * tb * (3 - 2 * tb) * (0.2 + 0.8 * charge);
+    // Explosions resserrées (0 au ralenti, 1 en plein chant) : les irrégularités, vivantes coup par coup, y deviendraient un grésillement.
+    const feux = (rpm * p.angles.length) / 120, serre = (feux * feux) / (feux * feux + 3600), libreJeu = 1 - 0.88 * serre;
 
     // Rupteur réel (~17 Hz de coupure d'allumage franche)
     const auRupteur = rpm >= rupteur * 0.985;
-    if (auRupteur) this.ruptPhase = (this.ruptPhase + 17 / this.sr) % 1;
-    // Avec du grain, le rupteur saute des explosions au hasard au lieu de hacher tout le son.
-    const coupe = auRupteur && !p.grain && this.ruptPhase > 0.38;
+    if (auRupteur) this.ruptPhase = (this.ruptPhase + 15 / this.sr) % 1; else this.ruptPhase = 0;
+    // Le rupteur coupe l'allumage par paquets réguliers (« ta-ta-ta »), et le chant s'efface en douceur : ni hasard, ni marche.
+    const coupe = auRupteur && this.ruptPhase > 0.42;
+    this.limite += ((coupe ? 1 : 0) - this.limite) * (160 / this.sr);
 
     // Déclenchement d'une voix de chambre d'échappement à chaque angle d'allumage
     const angles = p.angles;
     for (let i = 0; i < angles.length; i++) {
       const a = angles[i];
       const passe = this.phase >= prev ? (prev <= a && a < this.phase) : (a >= prev || a < this.phase);
-      if (passe && !coupe && !(auRupteur && p.grain && this.alea() < 0.65)) {
-        if (p.grain) { this.flotteCible = (this.alea() * 2 - 1) * 0.014; this.rudeCible = 0.55 + this.alea() * 0.9; }
+      if (passe && !coupe) {
+        if (p.grain) { this.flotteCible = (this.alea() * 2 - 1) * 0.014 * libreJeu; this.rudeCible = 1 + (this.alea() - 0.5) * 0.7 * libreJeu; }
         const v = this.voix[this.nextVoix];
         this.nextVoix = (this.nextVoix + 1) & 3;
-        const ecart = 0.06 + (p.cames || 0) * Math.max(0, 1 - fracRpm * 2.4), jit = 1 - ecart + this.alea() * 2 * ecart;
+        const ecart = 0.06 * libreJeu + (p.cames || 0) * Math.max(0, 1 - fracRpm * 2.4), jit = 1 - ecart + this.alea() * 2 * ecart;
         const amp = (p.poids[i] ?? 1) * (p.grain && angles.length > 2 ? 1 + 0.17 * Math.sin(i * 2.4) : 1) * jit * (0.58 + 0.42 * charge) * (p.bande ? 0.6 + 0.55 * plein + 0.5 * Math.max(0, 1 - fracRpm * 2.4) : 1)
           * (p.rate && this.alea() < p.rate * Math.max(charge < 0.06 ? 0.55 : 0, 1 - fracRpm * 2.4 - charge) ? 0.3 : 1);
         // La voix reprise sonne encore dans les tours : ce qu'il en reste s'éteint en une milliseconde, sinon chaque coup claque.
-        this.reste += (Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * charge) * (1 + plein)) * v.env;
+        this.reste += (Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * charge) * (1 + plein)) * v.env * v.att;
         v.env = amp * (1 - this.ferme * (0.3 + this.alea() * 0.5));
-        if (p.grain) this.grainEnv = this.grainEnv * 0.3 + amp * (0.75 + this.alea() * 0.5) * (0.55 + 0.45 * charge);
+        if (p.grain) this.grainEnv = this.grainEnv * 0.3 + amp * (1 + (this.alea() - 0.5) * 0.5 * libreJeu) * (0.55 + 0.45 * charge);
         if (p.claque) this.claqueEnv = (p.poids[i] ?? 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * charge) * (1 - 0.5 * fracRpm);
-        v.phase = 0;
+        v.phase = 0; v.att = 0;
         // La résonance monte légèrement dans les tours pour garder du mordant
         const lift = 1 + fracRpm * 0.45 + plein * 0.35;
-        v.freq = p.freqDebut * lift * (0.97 + this.alea() * 0.06);
+        v.freq = p.freqDebut * lift * (1 + (this.alea() - 0.5) * 0.06 * libreJeu);
         v.freqFin = p.freqPot * (1 + fracRpm * 0.25 + plein * 0.35);
         v.decay = Math.max(p.decay * (1 + fracRpm * 0.55), ((p.detache ?? 0) * rpm * angles.length) / 120);
         v.amp = v.env;
@@ -565,7 +573,8 @@ export class SyntheMoteur {
       v.freq += (v.freqFin - v.freq) * ((p.chute ?? 16) / this.sr);
       v.phase += (v.freq * 6.2831853) / this.sr;
       const onde = Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * charge) * (1 + plein);
-      pulse += onde * v.env;
+      v.att += (1 - v.att) * (1100 / this.sr);
+      pulse += onde * v.env * v.att * (1 - 0.7 * this.limite);
       v.env *= Math.exp(-v.decay / this.sr);
     }
 
@@ -576,12 +585,12 @@ export class SyntheMoteur {
       this.ordPhases[i] = (this.ordPhases[i] + (revSec * p.ordres[i] * (1 + this.flotte)) / this.sr) % 1;
       harm += Math.sin(this.ordPhases[i] * 6.2831853) * (p.ordresGain[i] ?? 0);
     }
-    harm *= (0.30 + 0.70 * charge) * (0.45 + 0.55 * fracRpm) * (p.bande ? 0.35 + 1.05 * plein : 1) * (coupe ? 0.16 : 1) * (0.12 + 0.88 * pousse) * (auRupteur && p.grain ? 0.35 : 1);
+    harm *= (0.30 + 0.70 * charge) * (0.45 + 0.55 * fracRpm) * (p.bande ? 0.35 + 1.05 * plein : 1) * (1 - 0.84 * this.limite) * (0.12 + 0.88 * pousse);
 
     // Couche 3 : souffle grave (< 340 Hz)
     this.bruitLp1 += (white - this.bruitLp1) * 0.045;
     this.bruitLp2 += (this.bruitLp1 - this.bruitLp2) * 0.045;
-    const airGrave = this.bruitLp2 * p.souffle * (0.4 + 0.6 * charge) * 2.4 * (coupe ? 0.15 : 1);
+    const airGrave = this.bruitLp2 * p.souffle * (0.4 + 0.6 * charge) * 2.4 * (1 - 0.85 * this.limite);
 
     // Pétarades graves à la décélération (overrun)
     if (charge < 0.06 && decel > 0.25 && rpm > rupteur * 0.32 && p.pop > 0) {
@@ -601,7 +610,7 @@ export class SyntheMoteur {
     // Gaz d'échappement : bruit resserré par deux passe-bas, ouvert par chaque explosion, plus le souffle d'admission
     if (p.grain) {
       // Plus les explosions se resserrent, plus leur souffle se fondrait en un bruit continu : il s'efface devant le timbre.
-      const calme = 1 / (1 + (rpm * p.angles.length) / 22000 + this.ouvre * 0.4);
+      const calme = 1 / (1 + (rpm * p.angles.length) / 22000 + this.ouvre * 0.4) * (1 - 0.65 * serre);
       const porte = calme * this.grainEnv * p.grain + calme * 0.6 * (p.admission ?? 0) * this.ouvre * (0.15 + 0.85 * fracRpm) * (0.3 + 0.95 * Math.min(1, this.grainEnv)) + this.ferme * p.grain * 0.22 * (0.3 + this.grainEnv);
       this.grainA += (white * porte - this.grainA) * (6000 / this.sr);
       this.grainB += (this.grainA - this.grainB) * (2600 / this.sr);
@@ -612,9 +621,10 @@ export class SyntheMoteur {
     const onde = pulse * p.pulseGain + harm * p.harmoniqueGain, libre = p.grain ? (0.15 + 0.45 * this.ouvre) * (1 - this.ferme * 0.7) * (p.bande ? 0.25 + 0.75 * plein : 1) : 0;
     let corps = onde;
     if (libre) {
-      const raide = Math.tanh((onde + 0.3) * (1.5 + 3 * this.ouvre));
-      this.raideur += (raide - this.raideur) * (2800 / this.sr);
-      corps = onde * (1 - libre * 0.25) + (raide - this.raideur) * (this.rude += (this.rudeCible - this.rude) * (600 / this.sr)) * libre * 2.1 * (p.bande ? 0.5 + 0.8 * plein : 1);
+      const raide = Math.tanh((onde + 0.3) * (1.25 + 1.15 * this.ouvre));
+      this.raideur += (raide - this.raideur) * (2400 / this.sr);
+      this.rondeur += (raide - this.raideur - this.rondeur) * (9000 / this.sr);
+      corps = onde * (1 - libre * 0.25) + this.rondeur * (this.rude += (this.rudeCible - this.rude) * (600 / this.sr)) * libre * 1.7 * (p.bande ? 0.5 + 0.8 * plein : 1);
     }
     const brut = (claque + gaz + corps + airGrave) * p.gain;
     // Filtre coupe-continu (garantit une moyenne strictement nulle)
@@ -647,10 +657,10 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     this.phase = 0;
     this.seed = 2463534242;
     this.voix = [
-      { env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20 },
-      { env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20 },
-      { env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20 },
-      { env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20 }
+      { env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20, att: 1 },
+      { env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20, att: 1 },
+      { env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20, att: 1 },
+      { env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20, att: 1 }
     ];
     this.nextVoix = 0;
     this.ordPhases = [0, 0, 0, 0];
@@ -661,7 +671,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     this.dcPrevY = 0;
     this.elecPhase = 0;
     this.gearPhase = 0;
-    this.raideur = 0; this.biais = 0; this.rude = 1; this.rudeCible = 1; this.reste = 0; this.grainEnv = 0; this.grainA = 0; this.grainB = 0; this.flotte = 0; this.flotteCible = 0; this.ferme = 0; this.ouvre = 0;
+    this.limite = 0; this.rondeur = 0; this.raideur = 0; this.biais = 0; this.rude = 1; this.rudeCible = 1; this.reste = 0; this.grainEnv = 0; this.grainA = 0; this.grainB = 0; this.flotte = 0; this.flotteCible = 0; this.ferme = 0; this.ouvre = 0;
     this.claqueEnv = 0; this.claqueA = 0; this.claqueB = 0;
     this.port.onmessage = (e) => {
       const m = e.data;
@@ -689,7 +699,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     const v = this.voix[this.nextVoix];
     this.nextVoix = (this.nextVoix + 1) & 3;
     v.env = Math.max(v.env * 0.25, force * 0.85);
-    v.phase = 0;
+    v.phase = 0; v.att = 0;
     v.freq = 95 + this.alea() * 38;
     v.freqFin = 52 + this.alea() * 14;
     v.decay = 30 + this.alea() * 10;
@@ -739,29 +749,30 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
       // Deux temps : entrée dans la plage de puissance (0 = creux, 1 = plein)
       const tb = p.bande ? Math.min(1, Math.max(0, (fracRpm - p.bande[0]) / (p.bande[1] - p.bande[0]))) : 0;
       const plein = tb * tb * (3 - 2 * tb) * (0.2 + 0.8 * this.charge);
+      const feux = (this.rpm * angles.length) / 120, serre = (feux * feux) / (feux * feux + 3600), libreJeu = 1 - 0.88 * serre;
 
       const auRupteur = this.rpm >= this.rupteur * 0.985;
-      if (auRupteur) this.ruptPhase = (this.ruptPhase + 17 / sr) % 1;
-      // Avec du grain, le rupteur saute des explosions au hasard au lieu de hacher tout le son.
-      const coupe = auRupteur && !p.grain && this.ruptPhase > 0.38;
+      if (auRupteur) this.ruptPhase = (this.ruptPhase + 15 / sr) % 1; else this.ruptPhase = 0;
+      const coupe = auRupteur && this.ruptPhase > 0.42;
+      this.limite += ((coupe ? 1 : 0) - this.limite) * (160 / sr);
 
       for (let i = 0; i < angles.length; i++) {
         const a = angles[i];
         const passe = this.phase >= prev ? (prev <= a && a < this.phase) : (a >= prev || a < this.phase);
-        if (passe && !coupe && !(auRupteur && p.grain && this.alea() < 0.65)) {
-          if (p.grain) { this.flotteCible = (this.alea() * 2 - 1) * 0.014; this.rudeCible = 0.55 + this.alea() * 0.9; }
+        if (passe && !coupe) {
+          if (p.grain) { this.flotteCible = (this.alea() * 2 - 1) * 0.014 * libreJeu; this.rudeCible = 1 + (this.alea() - 0.5) * 0.7 * libreJeu; }
           const v = this.voix[this.nextVoix];
           this.nextVoix = (this.nextVoix + 1) & 3;
-          const ecart = 0.06 + (p.cames || 0) * Math.max(0, 1 - fracRpm * 2.4), jit = 1 - ecart + this.alea() * 2 * ecart;
+          const ecart = 0.06 * libreJeu + (p.cames || 0) * Math.max(0, 1 - fracRpm * 2.4), jit = 1 - ecart + this.alea() * 2 * ecart;
           const amp = (p.poids[i] || 1) * (p.grain && angles.length > 2 ? 1 + 0.17 * Math.sin(i * 2.4) : 1) * jit * (0.58 + 0.42 * this.charge) * (p.bande ? 0.6 + 0.55 * plein + 0.5 * Math.max(0, 1 - fracRpm * 2.4) : 1)
             * (p.rate && this.alea() < p.rate * Math.max(this.charge < 0.06 ? 0.55 : 0, 1 - fracRpm * 2.4 - this.charge) ? 0.3 : 1);
-          this.reste += (Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein)) * v.env;
+          this.reste += (Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein)) * v.env * v.att;
           v.env = amp * (1 - this.ferme * (0.3 + this.alea() * 0.5));
-          if (p.grain) this.grainEnv = this.grainEnv * 0.3 + amp * (0.75 + this.alea() * 0.5) * (0.55 + 0.45 * this.charge);
+          if (p.grain) this.grainEnv = this.grainEnv * 0.3 + amp * (1 + (this.alea() - 0.5) * 0.5 * libreJeu) * (0.55 + 0.45 * this.charge);
           if (p.claque) this.claqueEnv = (p.poids[i] || 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * this.charge) * (1 - 0.5 * fracRpm);
-          v.phase = 0;
+          v.phase = 0; v.att = 0;
           const lift = 1 + fracRpm * 0.45 + plein * 0.35;
-          v.freq = p.freqDebut * lift * (0.97 + this.alea() * 0.06);
+          v.freq = p.freqDebut * lift * (1 + (this.alea() - 0.5) * 0.06 * libreJeu);
           v.freqFin = p.freqPot * (1 + fracRpm * 0.25 + plein * 0.35);
           v.decay = Math.max(p.decay * (1 + fracRpm * 0.55), ((p.detache || 0) * this.rpm * angles.length) / 120);
         }
@@ -775,7 +786,8 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
         v.freq += (v.freqFin - v.freq) * kDrop;
         v.phase += (v.freq * TWO_PI) / sr;
         const onde = Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein);
-        pulse += onde * v.env;
+        v.att += (1 - v.att) * (1100 / sr);
+      pulse += onde * v.env * v.att * (1 - 0.7 * this.limite);
         v.env *= Math.exp(-v.decay / sr);
       }
 
@@ -785,11 +797,11 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
         this.ordPhases[i] = (this.ordPhases[i] + (revSec * ordres[i] * (1 + this.flotte)) / sr) % 1;
         harm += Math.sin(this.ordPhases[i] * TWO_PI) * (ordresGain[i] || 0);
       }
-      harm *= (0.30 + 0.70 * this.charge) * (0.45 + 0.55 * fracRpm) * (p.bande ? 0.35 + 1.05 * plein : 1) * (coupe ? 0.16 : 1) * (0.12 + 0.88 * pousse) * (auRupteur && p.grain ? 0.35 : 1);
+      harm *= (0.30 + 0.70 * this.charge) * (0.45 + 0.55 * fracRpm) * (p.bande ? 0.35 + 1.05 * plein : 1) * (1 - 0.84 * this.limite) * (0.12 + 0.88 * pousse);
 
       this.bruitLp1 += (white - this.bruitLp1) * 0.045;
       this.bruitLp2 += (this.bruitLp1 - this.bruitLp2) * 0.045;
-      const airGrave = this.bruitLp2 * p.souffle * (0.4 + 0.6 * this.charge) * 2.4 * (coupe ? 0.15 : 1);
+      const airGrave = this.bruitLp2 * p.souffle * (0.4 + 0.6 * this.charge) * 2.4 * (1 - 0.85 * this.limite);
 
       if (this.charge < 0.06 && this.decel > 0.25 && this.rpm > this.rupteur * 0.32 && p.pop > 0) {
         const proba = (p.pop * Math.min(1.4, this.decel)) / (sr * 0.22);
@@ -808,7 +820,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
       // Gaz d'échappement : bruit resserré par deux passe-bas, ouvert par chaque explosion, plus le souffle d'admission
       if (p.grain) {
         // Plus les explosions se resserrent, plus leur souffle se fondrait en un bruit continu : il s'efface devant le timbre.
-      const calme = 1 / (1 + (this.rpm * p.angles.length) / 22000 + this.ouvre * 0.4);
+      const calme = 1 / (1 + (this.rpm * p.angles.length) / 22000 + this.ouvre * 0.4) * (1 - 0.65 * serre);
       const porte = calme * this.grainEnv * p.grain + calme * 0.6 * (p.admission || 0) * this.ouvre * (0.15 + 0.85 * fracRpm) * (0.3 + 0.95 * Math.min(1, this.grainEnv)) + this.ferme * p.grain * 0.22 * (0.3 + this.grainEnv);
         this.grainA += (white * porte - this.grainA) * (6000 / sr);
         this.grainB += (this.grainA - this.grainB) * (2600 / sr);
@@ -819,9 +831,10 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     const onde = pulse * p.pulseGain + harm * p.harmoniqueGain, libre = p.grain ? (0.15 + 0.45 * this.ouvre) * (1 - this.ferme * 0.7) * (p.bande ? 0.25 + 0.75 * plein : 1) : 0;
     let corps = onde;
     if (libre) {
-      const raide = Math.tanh((onde + 0.3) * (1.5 + 3 * this.ouvre));
-      this.raideur += (raide - this.raideur) * (2800 / sr);
-      corps = onde * (1 - libre * 0.25) + (raide - this.raideur) * (this.rude += (this.rudeCible - this.rude) * (600 / sr)) * libre * 2.1 * (p.bande ? 0.5 + 0.8 * plein : 1);
+      const raide = Math.tanh((onde + 0.3) * (1.25 + 1.15 * this.ouvre));
+      this.raideur += (raide - this.raideur) * (2400 / sr);
+      this.rondeur += (raide - this.raideur - this.rondeur) * (9000 / sr);
+      corps = onde * (1 - libre * 0.25) + this.rondeur * (this.rude += (this.rudeCible - this.rude) * (600 / sr)) * libre * 1.7 * (p.bande ? 0.5 + 0.8 * plein : 1);
     }
     const brut = (claque + gaz + corps + airGrave) * p.gain;
       const dcFree = brut - this.dcPrevX + 0.995 * this.dcPrevY;

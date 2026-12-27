@@ -16,14 +16,12 @@ type Ca = Caisse;
 export const yBandeS16 = (t: Ca["t"]): [number, number] => { const y = t.garde + t.releveAv; return [y + 0.318, y + 0.392]; };
 /** Optique avant : pointe intérieure en x0, passage sur l'aile en x1 ; bas et haut selon u. */
 function phareS16(m: Ca["m"], t: Ca["t"], c: Ca["c"], carene: Ca["carene"]) {
-  const W = m.l / 2, x0 = W * 0.36, x1 = W * 0.93, y0 = yBandeS16(t)[1] + 0.022, p = new THREE.Vector3();
+  const W = m.l / 2, x0 = W * 0.36, x1 = W * 0.93, y0 = yBandeS16(t)[1] + 0.046, p = new THREE.Vector3();
   const bas = (u: number) => y0 + 0.026 * u * u;
   const plafond = (u: number) => { const s = carene.surFace(-1, x0 + (x1 - x0) * u, y0 + 0.06, p).z; return carene.haut(Math.max(c.zAv + 0.02, s)) - 0.010; };
-  const haut = (u: number) => Math.min(Math.max(bas(u) + 0.02, plafond(u)), bas(u) + 0.024 + 0.118 * Math.pow(Math.sin(Math.min(1, u * 1.04) * Math.PI * 0.5), 0.85));
+  const haut = (u: number) => Math.min(Math.max(bas(u) + 0.02, plafond(u)), bas(u) + 0.024 + 0.138 * Math.pow(Math.sin(Math.min(1, u * 1.04) * Math.PI * 0.5), 0.85));
   return { x0, x1, bas, haut };
 }
-/** Feu arrière : bout rond en x0, passage sur l'aile en x1, hauteur du centre et demi-hauteur. */
-const feuS16 = (m: Ca["m"], t: Ca["t"], _c: Ca["c"]) => ({ x0: m.l / 2 * 0.60, x1: m.l / 2 * 0.93, y: t.queue - 0.150, hh: 0.084 });
 
 /** Optiques, calandre et prises d'air d'une face (sens = -1 avant, 1 arrière) en maillages 3D galbés. À appeler avant la symétrie. */
 /** Face électrique lisse, sans calandre. */
@@ -554,14 +552,14 @@ export function faces(ca: Caisse) {
       // Grands yeux félins : pointe basse près de la calandre, dos bombé qui remonte et file sur l'aile (suite sur le flanc dans `accessoires`).
       const { x0, x1, bas: yBas, haut: yHaut } = phareS16(m, t, c, carene);
       // Verre taillé d'une pièce dans la tôle, de la calandre à la pointe sur l'aile : il suit le galbe et passe l'angle sans raccord.
-      const outil = new Outils(ca, { patch, disque, anneau, barre, plaque }), nU = 6;
+      const outil = new Outils(ca, { patch, disque, anneau, barre, plaque }), nU = 4;
       const optique = (e: number, mat: number, coul: number) => {
         const face: [number, number][] = [], X = (u: number) => x0 + (x1 - x0) * u + (u === 0 ? -e : 0);
         for (let i = 0; i <= nU; i++) face.push([X(i / nU), yBas(i / nU) - e]);
         face.push([W * 1.1, yBas(1) - e], [W * 1.1, yHaut(1) + 0.16 + e]);
         for (let i = nU; i >= 0; i--) face.push([X(i / nU), yHaut(i / nU) + e]);
         // Vue de côté : le haut longe la ligne d'aile, le bas remonte en courbe jusqu'à la pointe, haute et reculée.
-        const b0 = yBas(1), fin = 0.37, ligne = (d: number) => carene.haut(c.zAv + d) - 0.013 + e, cote: [number, number][] = [[-0.1, b0 - 0.12]];
+        const b0 = yBas(1), fin = 0.41, ligne = (d: number) => carene.haut(c.zAv + d) - 0.013 + e, cote: [number, number][] = [[-0.1, b0 - 0.12]];
         for (let i = 0; i <= 3; i++) { const u = i / 3, d = 0.13 + (fin - 0.13) * u; cote.push([d + e, b0 - e + (ligne(fin) - 0.008 - b0) * Math.pow(u, 1.45)]); }
         for (const d of [fin, 0.25, 0.14]) cote.push([d, ligne(d)]);
         cote.push([-0.1, ligne(0.14)]);
@@ -1908,20 +1906,17 @@ export function faces(ca: Caisse) {
     disque(1, cx + rx * 0.45, cyR, 0.03, 0.025, 0.018, M.CLIGNO, 0, 0, 10);
   } else if (fe === "triangle") {
     if (m.signature === "s16" || m.id === "s16") {
-      // Feu en amande : gros bout rond côté hayon, pointe qui file sur l'aile (suite sur le flanc dans `accessoires`).
-      const { x0, x1, y: cyT, hh } = feuS16(m, t, c);
-      const env = (u: number) => hh * Math.sqrt(Math.max(0, 1 - Math.pow(1 - Math.min(1, u / 0.42), 2.4)));
-      const yHaut = (u: number) => cyT + env(u) * 0.96, yBas = (u: number) => cyT - env(u);
-      const w = (a: number, b: number) => (u: number) => a + (b - a) * u, zone = (a: number, b: number, k0: number, k1: number, dep: number, mat: number, coul: number) => {
-        const q = w(a, b); patch(1, x0 + (x1 - x0) * a, x0 + (x1 - x0) * b, (u) => yBas(q(u)) + (yHaut(q(u)) - yBas(q(u))) * k0, (u) => yBas(q(u)) + (yHaut(q(u)) - yBas(q(u))) * k1, dep, mat, coul, 0, 10, 2);
-      };
-      patch(1, x0 - 0.006, x1, (u) => yBas(u) - 0.006, (u) => yHaut(u) + 0.006, 0.007, M.LAQUE, FOND, 0, 16, 2);
-      patch(1, x0 + 0.004, x1, (u) => yBas(u) + 0.003, (u) => yHaut(u) - 0.003, 0.012, M.FEU, ROUGE, 0, 16, 2);
-      zone(0.10, 0.98, 0.52, 0.93, 0.015, M.FEU, ROUGE_VIF);
-      zone(0.46, 0.80, 0.12, 0.30, 0.016, M.CLIGNO, 0);
-      zone(0.14, 0.38, 0.16, 0.42, 0.016, M.FEU, RECUL);
+      // Feu en amande taillé d'une pièce dans la tôle : gros bout rond côté hayon, pointe haute qui file sur l'aile.
+      const outil = new Outils(ca, { patch, disque, anneau, barre, plaque }), cote: [number, number][] = [[-0.1, 0.72], [0.11, 0.748], [0.30, 0.782], [0.43, 0.846], [0.505, 0.902], [0.485, 0.930], [0.30, 0.936], [-0.1, 0.936]];
+      const feu = (e: number): [number, number][] => [[0.548 - e, 0.842], [0.556 - e, 0.796 - e], [0.600, 0.760 - e], [0.680, 0.746 - e], [1.1, 0.746 - e], [1.1, 0.96 + e], [0.690, 0.924 + e], [0.605, 0.905 + e], [0.562 - e, 0.880 + e]];
+      outil.zone(1, { face: feu(0.007), cote: cote.map(([d, y], i): [number, number] => [d + (i > 2 && i < 6 ? 0.007 : 0), y + (i < 4 ? -0.007 : 0.007)]) }, M.LAQUE, FOND);
+      outil.zone(1, { face: feu(0), cote }, M.FEU, ROUGE);
+      outil.zone(1, { face: [[0.575, 0.846], [0.70, 0.850], [1.1, 0.862], [1.1, 0.95], [0.690, 0.912], [0.610, 0.894]], cote }, M.FEU, ROUGE_VIF);
+      outil.zone(1, { face: [[0.580, 0.800], [0.660, 0.775], [0.670, 0.826], [0.575, 0.826]], cote }, M.FEU, RECUL);
+      outil.zone(1, { face: [[0.690, 0.778], [0.790, 0.786], [0.790, 0.826], [0.695, 0.826]], cote }, M.CLIGNO, 0);
+      outil.doubler();
       // Baguette de hayon au-dessus de la plaque, et feu de brouillard dans le bouclier.
-      patch(1, 0, W * 0.40, (u) => cyR - 0.088 - 0.006 * u, (u) => cyR - 0.060 - 0.012 * u, 0.020, M.PEINTURE, couleur, 0, 8, 2);
+      patch(1, 0, W * 0.40, (u) => 0.836 - 0.006 * u, (u) => 0.862 - 0.012 * u, 0.020, M.LAQUE, NOIR, 0, 6, 1);
       patch(1, 0, 0.062, (u) => yJ + 0.118 + 0.010 * u, (u) => yJ + 0.156 - 0.010 * u, 0.012, M.FEU, 0xb01820, P.PC_AR, 4, 1);
     } else if (m.id === "luciole") {
       // Feux arrière en boomerang : trois griffes rouges verticales dans un boîtier noir prolongé par un bandeau.
@@ -2011,7 +2006,7 @@ export function faces(ca: Caisse) {
     }
   }
   // Plaque arrière.
-  plaque(1, s16Ar ? cyR - 0.175 : Math.max(yJ + 0.18, Math.min(cyR - 0.18, yJ + 0.34)), 0.26, 0.056, P.PC_AR);
+  plaque(1, s16Ar ? 0.755 : Math.max(yJ + 0.18, Math.min(cyR - 0.18, yJ + 0.34)), 0.26, 0.056, P.PC_AR);
   // Diffuseur arrière à ailettes (sportives) ou jupe sombre.
   if (!t.baroud) {
     const sport = (!["heritage", "kitsune_240"].includes(m.id) && ["supercar", "gt3rs", "muscle", "coupe", "rallye"].includes(m.carrosserie)) || ["gti7", "gti", "swift", "zephyr_r", "altair", "groupeb", "avant_rs", "quadri", "urus"].includes(m.id);
@@ -2177,11 +2172,13 @@ export function accessoires(ca: Caisse) {
     const hx = (x: number) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / w, 4)), 0.5);
     const base = (x: number, z: number) => carene.surDessus(z, Math.abs(x), p).y;
     const top = (x: number, z: number) => base(x, z) + H * hz(z) * hx(x);
+    // Normale prise sur la forme : à la verticale partout, l'écope renvoyait un seul reflet et paraissait plate.
+    const sur = (x: number, z: number) => { const e = 0.012, zm = Math.min(z1 - e, Math.max(z0 + e, z)), n = new THREE.Vector3(top(x - e, zm) - top(x + e, zm), 2 * e, top(x, zm - e) - top(x, zm + e)).normalize(); return P3(x, top(x, z), z, n.x, n.y, n.z); };
     for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) {
       const za = z0 + ((z1 - z0) * i) / nz, zb = z0 + ((z1 - z0) * (i + 1)) / nz;
       const xa = -w + (2 * w * j) / nx, xb = -w + (2 * w * (j + 1)) / nx;
-      so.facette(P3(xa, top(xa, za), za, 0, 1, 0), P3(xb, top(xb, zb), zb, 0, 1, 0), P3(xb, top(xb, za), za, 0, 1, 0), M.PEINTURE, coul);
-      so.facette(P3(xa, top(xa, za), za, 0, 1, 0), P3(xa, top(xa, zb), zb, 0, 1, 0), P3(xb, top(xb, zb), zb, 0, 1, 0), M.PEINTURE, coul);
+      so.facette(sur(xa, za), sur(xb, zb), sur(xb, za), M.PEINTURE, coul);
+      so.facette(sur(xa, za), sur(xa, zb), sur(xb, zb), M.PEINTURE, coul);
     }
     // Ouverture avant noire (plan z0).
     for (let j = 0; j < nx; j++) {
@@ -2274,10 +2271,6 @@ export function accessoires(ca: Caisse) {
           if (s * (zb - za) < 0) { so.facette(A, B, C, mat, coul); so.facette(A, C, D, mat, coul); } else { so.facette(A, C, B, mat, coul); so.facette(A, D, C, mat, coul); }
         }
       };
-      const fe = feuS16(m, t, c), zc = carene.surFace(1, fe.x1 - 0.02, fe.y, p).z, zd = zc - 0.24, k = (u: number) => Math.pow(Math.max(0, 1 - u), 0.62), mil = (u: number) => fe.y + 0.034 * u;
-      bande(zc, zd - 0.006, (u) => mil(u) - fe.hh * k(u) - 0.006, (u) => mil(u) + fe.hh * 0.96 * k(u) + 0.006, 0.006, M.LAQUE, FOND);
-      bande(zc, zd, (u) => mil(u) - fe.hh * k(u) + 0.003 * (1 - u), (u) => mil(u) + (fe.hh * 0.96 - 0.003) * k(u), 0.011, M.FEU, ROUGE);
-      bande(zc, zd + 0.05, (u) => mil(u) + 0.004, (u) => mil(u) + fe.hh * 0.84 * k(u * 0.85), 0.014, M.FEU, ROUGE_VIF);
       const zRep = c.zEssAv + c.arche + 0.085, yRep = t.garde + 0.50; carene.surFlanc(zRep, yRep, p);
       so.geo(new THREE.SphereGeometry(1, 12, 8), M.CLIGNO, 0, place(new THREE.Vector3(s * (p.x + 0.001), yRep, zRep), [0, 0, 0], [0.008, 0.017, 0.022]));
       if (s > 0) {
@@ -2588,7 +2581,7 @@ export function accessoires(ca: Caisse) {
     const z = c.zFin - 0.05; carene.surDessus(z, 0, p);
     so.geo(new THREE.CylinderGeometry(0.014, 0.022, 0.026, 10), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, p.y + 0.010, z), [0.5, 0, 0]));
     so.geo(new THREE.CylinderGeometry(0.0018, 0.004, 0.36, 6), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, p.y + 0.150, z + 0.115), [0.68, 0, 0]));
-  } else if (!decouvert && t.corps !== "pickup" && m.id !== "berlinette" && !portrait?.nu) {
+  } else if (!decouvert && t.corps !== "pickup" && m.id !== "berlinette" && !portrait?.nu && !portrait?.sansAntenne) {
     const z = c.zFin - 0.12; carene.surDessus(z, 0, p);
     if (ancien) so.geo(new THREE.CylinderGeometry(0.002, 0.003, 0.42, 5), M.CHROME, CHROME, place(new THREE.Vector3(0.3, p.y + 0.18, c.zHaut + 0.12), [0.45, 0, 0]));
     else so.geo(new THREE.ConeGeometry(0.03, 0.06, 8), M.LAQUE, m.id === "kitsune" || (h >>> 5) % 2 ? NOIR : couleur, place(new THREE.Vector3(0, p.y + 0.02, z), [-0.5, 0, 0], [0.6, 1, 2.2]));
@@ -2818,7 +2811,7 @@ export function accessoires(ca: Caisse) {
 export function geoEscamotables(ca: Caisse): { groupe: THREE.Group; pivotY: number; pivotZ: number; halos: THREE.Vector3[] } | null {
   const { t, c, m, carene } = ca;
   if (t.optique !== "escamotable" || t.corps === "barquette") return null;
-  const zPiv = c.zAv + t.aAv * 0.24 + 0.18, xP = m.l * 0.33;
+  const tr = portraitDe(m)?.trappes, zPiv = c.zAv + (tr ? tr[1] - 0.05 : t.aAv * 0.24 + 0.18), xP = tr ? (tr[2] + tr[3]) / 2 : m.l * 0.33;
   const p = carene.surDessus(zPiv, xP, new THREE.Vector3());
   const so = new Soupe(), rond = m.signature === "mx", halos: THREE.Vector3[] = [];
   for (const s of [-1, 1]) {

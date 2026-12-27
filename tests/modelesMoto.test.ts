@@ -515,3 +515,16 @@ test("silhouette moto : garde-boue avant court, réservoir assis sur le cadre et
   }
   assert.deepEqual(ecarts, []);
 });
+
+test("moto éclatée : roues, fourche et carénages partent en morceaux, puis tout revient à la réparation", () => {
+  for (const f of MOTOS) {
+    const m = new ModeleMoto(f), moto = new Moto(f); moto.y = f.cgHauteur; m.suivre(moto, false, false);
+    const l = m.pulveriser();
+    assert.equal(l.filter((p) => p.roue).length, 2, `${f.id} : deux roues`);
+    assert.ok(l.length >= 7 && l.length <= 20, `${f.id} : ${l.length} morceaux`);
+    for (const p of l) { p.objet.geometry.computeBoundingSphere(); const b = p.objet.geometry.boundingSphere!; assert.ok(Number.isFinite(b.radius) && b.radius > 0.01 && b.radius < 1.2, `${f.id} : morceau de ${b.radius.toFixed(2)} m`); }
+    assert.equal(m.pulveriser().length, 0, `${f.id} : n'éclate qu'une fois`);
+    m.reparer(); if (MOTOS.indexOf(f) < 6) assert.equal(m.pulveriser().length, l.length, `${f.id} : mal remontée`);
+    m.dispose();
+  }
+});

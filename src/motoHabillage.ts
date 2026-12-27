@@ -771,8 +771,19 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
         supportPlaque(F, G, [0, hs - 0.05, 0.68], [0, hs - 0.13, 0.86], true);
         return h;
       }
-      const pt = gardeBoueArriere(F, G, scr ? ALU : id === "alouette350" ? NOIRMAT : genre === "retro" ? CHROME : C.corps, scr ? 0.5 : 0.75, scr ? -0.75 : id === "alouette350" ? -0.95 : -1.25, 0.05, 0.02);
-      const a = scr ? -0.7 : id === "alouette350" ? -0.72 : -1.05, p = pt(a, 0.012);
+      if (scr || id === "alouette350") {
+        if (scr) F.de(ALU).galet([0.26, 0.012, 0.36], [0, 0.185, zC], [0, 0, 0], 0.006, 1).galet([0.24, 0.012, 0.14], [0, 0.23, zC - 0.22], [0.75, 0, 0], 0.006, 1); // sabot
+        // Feu rond au bout de la boucle de cadre, juste derrière la selle ; garde-boue court, plaque sur sa bavette.
+        gardeBoueArriere(F, G, scr ? ALU : NOIRMAT, scr ? 0.5 : 0.75, -0.42, 0.05, 0.02);
+        const y = hs - 0.045, z = zAr + 0.165;
+        F.de(NOIRMAT).galet([0.13, 0.035, 0.09], [0, y + 0.004, z - 0.06], [0, 0, 0], 0.012, 1);
+        F.de(scr ? CHROME : NOIRBRILLANT).tour([[-0.05, 0.022], [-0.02, 0.038], [0.0, 0.04]], { seg: 16, p: [0, y, z], rot: [0, -Math.PI / 2, 0] });
+        h.stop = [0, y, z + 0.003]; h.stopTaille = [0.062, 0.062, 0.012];
+        supportPlaque(F, G, [0, y - 0.02, z - 0.05], [0, y - 0.12, z + 0.09], true);
+        return h;
+      }
+      const pt = gardeBoueArriere(F, G, genre === "retro" ? CHROME : C.corps, 0.75, -1.25, 0.05, 0.02);
+      const a = -1.05, p = pt(a, 0.012);
       // Feu rond et plaque sur le garde-boue.
       F.de(CHROME).tour([[-0.05, 0.02], [-0.02, 0.036], [0.0, 0.038]], { seg: 14, p: [0, p[1] + 0.02, p[2] + 0.01], rot: [0, -Math.PI / 2, 0] });
       h.stop = [0, p[1] + 0.02, p[2] + 0.012]; h.stopTaille = [id === "hirondelle" ? 0.052 : 0.06, id === "hirondelle" ? 0.052 : 0.06, 0.012];
@@ -781,7 +792,6 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
       F.de(BLANC).boite([0.185, 0.118, 0.004], [0, q[1], q[2] + 0.004], [-0.2, 0, 0]).de(matiere(0x15161a, 0.6)).boite([0.14, 0.04, 0.002], [0, q[1], q[2] + 0.0075], [-0.2, 0, 0]).de(NOIRMAT).galet([0.2, 0.132, 0.008], [0, q[1], q[2]], [-0.2, 0, 0], 0.004, 1);
       F.sym(() => clignotant(F, [0.07, p[1] + 0.03, p[2] - 0.06], [0.15, p[1] + 0.035, p[2] - 0.06], true));
     }
-    if (scr) { F.de(ALU).galet([0.26, 0.012, 0.36], [0, 0.185, zC + 0.0], [0, 0, 0], 0.006, 1).galet([0.24, 0.012, 0.14], [0, 0.23, zC - 0.22], [0.75, 0, 0], 0.006, 1); }
   } else if (genre === "custom") {
     const tourer = vr === "tourer", bob = vr === "bobber", muscle = vr === "muscle", w = muscle ? 0.155 : bob ? 0.12 : tourer ? 0.17 : 0.145, y0 = hs - (muscle ? 0.005 : 0.015), lg = bob ? 0.82 : muscle ? 1.05 : 1;
     // Petit réservoir en amande, incliné vers la selle.

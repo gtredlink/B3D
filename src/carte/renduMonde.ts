@@ -8,7 +8,7 @@ import { construireRelais } from "../modeleRelais.ts";
 import { construireStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
-import type { BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
+import type { SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 
 const TAILLE_CHUNK = 240;
 const SEG_CHUNK = 24; // pas de 10 m exactement
@@ -20,6 +20,26 @@ const BUDGET_CHUNKS_MS = 5;
 /** Matériau commun à tous les maillages d'Atelier (formes.ts) : il survit aux changements de monde. */
 const MATIERE_PARTAGEE = new Atelier().boite([1, 1, 1], [0, 0, 0], 0).maillage().material;
 const materiauPartage = (m: THREE.Material) => m === MATIERE_PARTAGEE;
+/** Profil d'une lisse à deux ondes : [saillie vers la chaussée, hauteur], face avant puis dos. */
+const PROFIL_LISSE: readonly [number, number][] = [
+  [0, 0.76], [0.075, 0.70], [0.075, 0.655], [0.01, 0.605], [0.075, 0.555], [0.075, 0.51], [0, 0.45], [-0.02, 0.45], [-0.02, 0.76],
+];
+/** Lisse continue d'un poteau à l'autre : les joints partagent les mêmes points, donc ni marche ni jour, en pente comme en virage. */
+function lisseGlissiere(s: SegmentRail): THREE.BufferGeometry {
+  const v: number[] = [], n = PROFIL_LISSE.length;
+  const pt = (k: number, bout: boolean) => {
+    const [d, h] = PROFIL_LISSE[k % n], [nx, nz] = bout ? s.n2 : s.n1, enterre = bout ? s.fin : s.deb;
+    return [(bout ? s.x2 : s.x1) + nx * d, (bout ? s.y2 : s.y1) + h - (enterre ? 0.8 : 0), (bout ? s.z2 : s.z1) + nz * d];
+  };
+  for (let k = 0; k < n; k++) {
+    const a = pt(k, false), b = pt(k + 1, false), c = pt(k, true), d = pt(k + 1, true);
+    if (s.cote > 0) v.push(...a, ...b, ...c, ...b, ...d, ...c); else v.push(...a, ...c, ...b, ...b, ...c, ...d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
 const TAILLE_BLOC = 700;
 
 const COUL_BIOME: Record<Biome, [number, number, number]> = {
@@ -1365,20 +1385,22 @@ export class DecorProcedural {
       // Séparateur central en béton : exactement les segments de la collision
       for (const g of decor.separateurs) {
         const lenG = Math.hypot(g.x2 - g.x1, g.z2 - g.z1) + 0.05, capG = Math.atan2(g.x2 - g.x1, -(g.z2 - g.z1)), inclG = Math.atan2(g.y2 - g.y1, lenG);
-        ouvrages.boite([0.6, 0.5, lenG], [(g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2 + 0.25, (g.z1 + g.z2) / 2], 0xb9bdc2, [inclG, -capG, 0]);
-        ouvrages.boite([0.26, 0.36, lenG], [(g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2 + 0.66, (g.z1 + g.z2) / 2], 0xc9cdd1, [inclG, -capG, 0]);
+        const poseG = (h: number) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(inclG, -capG, 0, "YXZ")).setPosition((g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2 + h, (g.z1 + g.z2) / 2);
+        ouvrages.ajouter(new THREE.BoxGeometry(0.6, 0.5, lenG), 0xb9bdc2, poseG(0.25));
+        ouvrages.ajouter(new THREE.BoxGeometry(0.26, 0.36, lenG), 0xc9cdd1, poseG(0.66));
       }
       for (const p of decor.piliers) ouvrages.boite([1.2, 7.0, 1.4], [p.x, p.y + 3.0, p.z], 0x8a8f96, [0, -p.cap, 0]);
       for (const p of decor.piles) ouvrages.boite([2.0, p.yHaut - p.yBas, 2.4], [p.x, (p.yHaut + p.yBas) / 2, p.z], 0x9aa2aa, [0, -p.cap, 0]);
       for (const seg of decor.rails) {
         const rx = (seg.x1 + seg.x2) / 2, rz = (seg.z1 + seg.z2) / 2, ry = (seg.y1 + seg.y2) / 2;
-        const lenR = Math.hypot(seg.x2 - seg.x1, seg.z2 - seg.z1) + 0.1;
         const capR = Math.atan2(seg.x2 - seg.x1, -(seg.z2 - seg.z1));
-        const incl = Math.atan2(seg.y2 - seg.y1, lenR);
-        for (const [h, col, e] of [[0.72, 0xd5dae0, 0.13], [0.60, 0x9ba4b0, 0.07], [0.48, 0xd5dae0, 0.13]] as const) {
-          ouvrages.boite([0.07, e, lenR], [rx, ry + h, rz], col, [incl, -capR, 0]);
+        ouvrages.ajouter(lisseGlissiere(seg), 0xc6ccd2);
+        // Poteaux : un à chaque joint et un au milieu, plantés derrière la lisse
+        for (const f of [0, 0.5]) {
+          if (seg.deb && f === 0) continue;
+          const h = seg.deb || seg.fin ? 0.5 : 0.72, nx = melange(seg.n1[0], seg.n2[0], f), nz = melange(seg.n1[1], seg.n2[1], f);
+          ouvrages.boite([0.06, h + 0.7, 0.12], [melange(seg.x1, seg.x2, f) - nx * 0.09, melange(seg.y1, seg.y2, f) + (h - 0.7) / 2, melange(seg.z1, seg.z2, f) - nz * 0.09], 0x7b838d, [0, -capR, 0]);
         }
-        ouvrages.boite([0.12, 0.85, 0.14], [seg.x1, seg.y1 + 0.36, seg.z1], 0x6d7582);
         if (seg.chevron) {
           const fx = rx - seg.tz * seg.cote * 0.7, fz = rz + seg.tx * seg.cote * 0.7;
           chevrons.boite([0.09, 1.35, 0.09], [fx, ry + 0.65, fz], 0x707782);

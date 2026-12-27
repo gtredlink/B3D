@@ -1,5 +1,5 @@
 /** Lignes de style par carrosserie : chaque silhouette est un jeu de cotes, décliné par modèle. */
-import { ligne, type Plan } from "./autoCoque.ts";
+import { ligne, lisse, type Plan } from "./autoCoque.ts";
 import { gabarier } from "./autoGabarits.ts";
 import { portraitDe } from "./autoPortraits.ts";
 
@@ -7,7 +7,7 @@ export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | 
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "vedette" | "muscle60";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "vedette" | "muscle60" | "boulonnee";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -123,6 +123,8 @@ const MODELES: Record<string, Part> = {
   heritage: { optique: "oval911", feu: "bandeau", calandre: "basse", jante: "cinq", pneu: 0.265, echappement: "double" },
   supercar: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "croisillon", pneu: 0.295, echappement: "double" },
   corsaire: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "vedette", pneu: 0.295, echappement: "double" },
+  quaranta: { optique: "escamotable", feu: "quad_rond", calandre: "basse", jante: "boulonnee", pneu: 0.305, echappement: "central" },
+  belcanto: { optique: "escamotable", feu: "quad_rond", calandre: "basse", jante: "cinq", pneu: 0.255, echappement: "quad" },
   tempete: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "croisillon", pneu: 0.305, echappement: "central" },
   absolue: { optique: "quad_led", feu: "bandeau", calandre: "fer", jante: "croisillon", pneu: 0.305, echappement: "central" },
   eclair_r2: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "cinqDouble", pneu: 0.305, echappement: "simple" },
@@ -143,7 +145,7 @@ const MODELES: Record<string, Part> = {
   avant_rs: { optique: "lame", feu: "bandeau", calandre: "nid", jante: "etoile", pneu: 0.275, echappement: "ovale", becquet: true },
   tribu: { optique: "lame", feu: "vertical", calandre: "barres", jante: "multi", pneu: 0.205, becquet: true },
   massif: { optique: "lame", feu: "lame", calandre: "barres", jante: "cinqDouble", pneu: 0.235, baroud: false, echappement: "double", becquet: true },
-  urus: { optique: "y_led", feu: "y_led", calandre: "nid", jante: "croisillon", pneu: 0.295, baroud: false, echappement: "quad", becquet: true },
+  urus: { optique: "y_led", feu: "y_led", calandre: "nid", jante: "multi", pneu: 0.295, baroud: false, echappement: "quad", becquet: true },
   mulet: { optique: "rond", feu: "vertical", calandre: "barres", jante: "fourche", pneu: 0.195, baroud: true, roueSecours: true },
   colosse: { optique: "c_clamp", feu: "vertical", calandre: "large", jante: "six", pneu: 0.315, baroud: false, echappement: "double" },
   baroudeur: { optique: "c_clamp", feu: "vertical", calandre: "large", jante: "six", pneu: 0.285, baroud: false, echappement: "double" },
@@ -221,7 +223,10 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
       // Fastback 911 : arche de pavillon régulière qui descend sans cassure jusqu'au capot moteur.
       ? ligne([...capot, [c.zHaut, hPB, 0.2], [c.zSommet, m.h, 0.38], [c.zSommet + (c.zFin - c.zSommet) * 0.5, m.h - t.chuteToit * 0.38, 0.35], [c.zFin, m.h - t.chuteToit, 0.22], [c.zPied, t.pied, 0.08], [c.zAr, t.queue]])
       : ligne([...capot, [c.zHaut, hPB, 0.2], [c.zSommet, m.h, 0.45], [c.zFin, m.h - t.chuteToit, t.corps === "tricorps" ? 0.3 : 0.14], [c.zPied, t.pied, 0.07], [c.zAr, t.queue]]);
-  const chute = ligne([[c.zAv, t.bombeAv], [c.zBaie - 0.05, t.bombeAv, 0.1], [c.zHaut, t.bombeToit, 0.2], [c.zFin, t.bombeToit, 0.2], [c.zPied, t.bombeAr, 0.1], [c.zAr, t.bombeAr]]);
+  const chuteType = ligne([[c.zAv, t.bombeAv], [c.zBaie - 0.05, t.bombeAv, 0.1], [c.zHaut, t.bombeToit, 0.2], [c.zFin, t.bombeToit, 0.2], [c.zPied, t.bombeAr, 0.1], [c.zAr, t.bombeAr]]);
+  // Arcs-boutants : la rive suit sa propre ligne, au-dessus de l'axe.
+  const arcs = portrait?.arcs && releve(portrait.arcs), zArcs = c.zAv + (portrait?.arcs?.[0][0] ?? 0);
+  const chute = arcs ? (z: number) => { const u = Math.min(1, Math.max(0, (z - zArcs) / 0.12)); return chuteType(z) * (1 - u) + (toit(z) - arcs(z)) * u; } : chuteType;
   const miniAile = t.corps === "barquette" ? m.r * 1.95 : 2 * m.r + (t.jeuArche < 0.05 ? t.jeuArche + 0.03 : 0.10);
   const aileAv = Math.max(t.ceintAv, miniAile), aileAr = Math.max(t.ceintAr, miniAile + 0.02);
   const zAileAv = Math.min(c.zBaie + 0.02, c.zEssAv + c.arche * 0.65);
@@ -231,7 +236,8 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
     : ligne([[c.zAv, t.ceintAv], [(c.zAv + c.zAr) / 2, (t.ceintAv + t.ceintAr) / 2, 0.5], [c.zAr, t.ceintAr]]);
   const bas = ligne([[c.zAv, t.garde + t.releveAv], [c.zEssAv - c.arche, t.garde, 0.2], [c.zEssAr + c.arche, t.garde, 0.2], [c.zAr, t.garde + t.releveAr]]);
   const caractere = ligne([[c.zAv, t.caractAv - 0.03], [c.zEssAv, t.caractAv, 0.5], [c.zEssAr, t.caractAr, 0.5], [c.zAr, t.caractAr + 0.02]]);
-  const mD = ligne([[c.zAv, t.mCapot], [c.zBaie, t.mCapot, 0.1], [c.zHaut, t.mToit, 0.2], [c.zFin, t.mToit, 0.2], [c.zPied, t.mMalle, 0.1], [c.zAr, t.mMalle]]);
+  let mD = ligne([[c.zAv, t.mCapot], [c.zBaie, t.mCapot, 0.1], [c.zHaut, t.mToit, 0.2], [c.zFin, t.mToit, 0.2], [c.zPied, t.mMalle, 0.1], [c.zAr, t.mMalle]]);
+  if (arcs) { const m0 = mD; mD = (z) => { const u = lisse(zArcs + 0.1, zArcs + 0.4, z); return m0(z) * (1 - u) + 8 * u; }; }
   const cintre = ligne([[c.zBaie - 0.5, 0], [c.zBaie - 0.1, t.cintrePB, 0.2], [c.zHaut, t.cintrePB * 0.9, 0.2], [c.zHaut + 0.5, 0, 0.2], [c.zFin - 0.5, 0, 0.2], [c.zFin, -t.cintreLun, 0.2], [c.zPied, -t.cintreLun, 0.15], [Math.max(c.zPied + 0.01, Math.min(c.zAr, c.zPied + 0.45)), 0]]);
   const pince = t.corps === "barquette"
     // Caisse étroite entre les roues, qui s'effile tout droit de la baie jusqu'au nez.

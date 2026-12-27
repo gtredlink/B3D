@@ -58,6 +58,7 @@ export class ModeleMoto {
   private squelette: THREE.Skeleton;
   private buste: THREE.Bone;
   private casque: THREE.Bone;
+  private feuStop: THREE.Mesh;
   private poignees: THREE.Object3D[] = [];
   private epaules: THREE.Object3D[] = [];
   private hanches: THREE.Object3D[] = [];
@@ -106,7 +107,7 @@ export class ModeleMoto {
     this.stop = new THREE.MeshBasicMaterial({ color: 0x8a1a16 });
     const [sx, sy, sz] = habit.stopTaille;
     const feu = mailler(this.caisse, sx === sy ? new THREE.CylinderGeometry(sx / 2, sx / 2, sz, 16).rotateX(Math.PI / 2) : new THREE.BoxGeometry(sx, sy, sz), this.stop);
-    feu.castShadow = false; feu.position.set(...habit.stop);
+    feu.castShadow = false; feu.position.set(...habit.stop); this.feuStop = feu;
 
     abimables.push({ mesh: mailler(this.fourche, P.fourche), role: "fourche" });
     if (P.fourcheVerre) abimables.push({ mesh: mailler(this.fourche, P.fourcheVerre, verre), role: "fourche" });
@@ -177,6 +178,23 @@ export class ModeleMoto {
   }
   /** Choc à la vitesse équivalente `v` (m/s) : plie la moto et rend les pièces arrachées. */
   froisser(x: number, z: number, nx: number, nz: number, v: number): PieceMoto[] { return this.froissage.frapper(x, z, nx, nz, v); }
+  private eclatee = false;
+  /** Choc violent : rend la moto en morceaux, roues comprises. Rien si elle a déjà éclaté. */
+  pulveriser(): (PieceMoto & { roue?: number })[] {
+    if (this.eclatee) return [];
+    this.eclatee = true; this.racine.updateMatrixWorld(true);
+    const copie = (m: THREE.Mesh, masse: number, roue?: number) => {
+      const objet = new THREE.Mesh(m.geometry.clone(), m.material); objet.castShadow = true;
+      m.matrixWorld.decompose(objet.position, objet.quaternion, objet.scale);
+      return { objet, masse, rayon: 0.2, roue };
+    };
+    const l = [copie(this.rAv, 11, this.f.rayonAvant), copie(this.rAr, 14, this.f.rayonArriere)];
+    const bras = this.bras.children.find((c) => c instanceof THREE.Mesh && c !== this.rAr) as THREE.Mesh | undefined;
+    if (bras) l.push(copie(bras, 6));
+    const reste = this.froissage.eclater();
+    this.pivot.visible = this.bras.visible = false; if (this.amortos) this.amortos.visible = false; this.feuStop.visible = false;
+    return [...l, ...reste];
+  }
   /** Libère géométries, textures et matières propres à ce modèle (les matières partagées restent). */
   dispose() {
     this.racine.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
@@ -184,7 +202,8 @@ export class ModeleMoto {
     for (const p of this.propres) p.dispose();
   }
   reparer() {
-    this.torsionDegat = 0; this.froissage.reparer();
+    this.torsionDegat = 0; this.froissage.reparer(); this.eclatee = false;
+    this.pivot.visible = this.bras.visible = this.feuStop.visible = true; if (this.amortos) this.amortos.visible = true;
     this.pivot.rotation.z = 0;
   }
 

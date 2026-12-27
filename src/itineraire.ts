@@ -3,6 +3,18 @@ import type { TronconRoute } from "./carte/types.ts";
 
 export interface Itineraire { points: { x: number; z: number }[]; longueur: number }
 
+/** Repère posé par le joueur : le GPS y mène. */
+export interface Repere { x: number; z: number; nom: string }
+/** Où poser le repère pour un appui en (x, z) : sur le lieu connu à moins de `rayon`, sinon sur la route la plus proche. */
+export function poserRepere(x: number, z: number, rayon: number, lieux: readonly { x: number; z: number; nom: string }[], route: (x: number, z: number) => { x: number; z: number }): Repere {
+  let mieux: Repere | null = null, d = rayon;
+  for (const l of lieux) { const e = Math.hypot(l.x - x, l.z - z); if (e < d) { d = e; mieux = { x: l.x, z: l.z, nom: l.nom }; } }
+  if (mieux) return mieux;
+  const r = route(x, z);
+  return { x: r.x, z: r.z, nom: "Repère" };
+}
+export const RAYON_ARRIVEE_REPERE = 28; // m
+
 interface Arete { vers: number; route: number; sens: 1 | -1; cout: number }
 interface Accroche { route: number; i: number; ecart: number }
 

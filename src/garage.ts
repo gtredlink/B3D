@@ -286,6 +286,8 @@ interface EtatGarageStocke {
   /** Argent de départ choisi par le joueur. */
   depart?: number;
   preparations: Record<string, PreparationVehicule>;
+  /** Véhicules achetés, « genre:id ». Absent : partie d'avant la campagne. */
+  possedes?: string[];
 }
 
 export const CLE_GARAGE = "b3d.garage.v1";
@@ -302,7 +304,7 @@ function stockageNavigateur(): StockageSimple | null {
 export class GestionnaireGarage {
   private storage: StockageSimple | null;
   private cle: string;
-  private etat: EtatGarageStocke = { credits: CREDITS_DEPART, preparations: {} };
+  private etat: EtatGarageStocke = { credits: CREDITS_DEPART, preparations: {}, possedes: [] };
 
   /** Bac à sable : tout est offert, rien ne se gagne ni ne se dépense. */
   illimite = false;
@@ -316,7 +318,7 @@ export class GestionnaireGarage {
   /** Passe à un autre atelier (partie normale ou bac à sable) sans toucher au premier. */
   utiliser(cle: string, illimite: boolean) {
     this.cle = cle; this.illimite = illimite;
-    this.etat = { credits: CREDITS_DEPART, preparations: {} };
+    this.etat = { credits: CREDITS_DEPART, preparations: {}, possedes: [] };
     this.charger();
   }
 
@@ -328,6 +330,7 @@ export class GestionnaireGarage {
       const p = JSON.parse(brut) as Partial<EtatGarageStocke>;
       if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.round(p.credits));
       if (typeof p.depart === "number" && Number.isFinite(p.depart)) this.etat.depart = Math.max(0, Math.min(CREDITS_MAX, Math.round(p.depart)));
+      this.etat.possedes = Array.isArray(p.possedes) ? p.possedes.filter((c): c is string => typeof c === "string") : undefined;
       if (p.preparations && typeof p.preparations === "object") this.etat.preparations = p.preparations;
     } catch { /* données invalides : valeurs par défaut */ }
   }
@@ -354,6 +357,42 @@ export class GestionnaireGarage {
     this.etat.depart = m; this.etat.credits = m;
     this.sauver();
     return m;
+  }
+
+  // --- Campagne : chaque véhicule s'achète. En bac à sable, tout est débloqué.
+  /** Vrai pour une sauvegarde d'avant la campagne, quand tout le parc était libre. */
+  get ancienne() { return !this.illimite && this.etat.possedes === undefined; }
+  /** Garde au joueur d'une ancienne partie ses véhicules du moment et tous ceux qu'il a préparés. */
+  convertir(actuels: readonly [GenreVehicule, string][]) {
+    const prepares = Object.entries(this.etat.preparations).filter(([, p]) => Object.values(p.debloque ?? {}).some((n) => n > 0) || p.couleursAchetees?.length || p.jantesAchetees?.length || p.accentsAchetes?.length || p.aileronAchete).map(([c]) => c);
+    this.etat.possedes = [...new Set([...actuels.map(([g, id]) => this.cleVeh(g, id)), ...prepares])];
+    this.sauver();
+  }
+  possede(genre: GenreVehicule, id: string) { return this.illimite || (this.etat.possedes ?? []).includes(this.cleVeh(genre, id)); }
+  /** Véhicules achetés, dans l'ordre d'achat. */
+  get parc(): { genre: GenreVehicule; id: string }[] {
+    return (this.etat.possedes ?? []).map((c) => { const i = c.indexOf(":"); return { genre: c.slice(0, i) as GenreVehicule, id: c.slice(i + 1) }; });
+  }
+  nouvellePartie(montant: number): number {
+    this.etat = { credits: 0, preparations: {}, possedes: [] };
+    return this.reglerDepart(montant);
+  }
+  acheterVehicule(genre: GenreVehicule, id: string, prix: number): { ok: boolean; raison?: string } {
+    if (this.possede(genre, id)) return { ok: true };
+    if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} $` };
+    (this.etat.possedes ??= []).push(this.cleVeh(genre, id));
+    this.sauver();
+    return { ok: true };
+  }
+  /** Vend un véhicule et ses pièces. Le dernier ne se vend pas : on ne finit jamais à pied. */
+  vendreVehicule(genre: GenreVehicule, id: string, prix: number): boolean {
+    const cle = this.cleVeh(genre, id), l = this.etat.possedes ?? [];
+    if (this.illimite || l.length < 2 || !l.includes(cle)) return false;
+    this.etat.possedes = l.filter((c) => c !== cle);
+    delete this.etat.preparations[cle];
+    this.etat.credits += Math.max(0, Math.round(prix));
+    this.sauver();
+    return true;
   }
 
   ajouterCredits(montant: number) {

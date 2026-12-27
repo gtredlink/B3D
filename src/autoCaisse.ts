@@ -73,12 +73,13 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   if (t.corps === "tricorps" || decouvert) so.ouvrant([(k) => c.zPied + 0.05 - v()[k + 7], (k) => v()[k + 7] - (c.zAr - 0.13), (k) => 0.06 - v()[k + 8]], dessus, JEU, (k) => { so.p[k] = P.COFFRE; });
   // Phares escamotables : trappes affleurantes sur le capot (mx, hachi).
   if (t.optique === "escamotable" && t.corps !== "barquette") {
-    const x0 = m.l * 0.24, x1 = m.l * 0.42, z0 = c.zAv + t.aAv * 0.24, z1 = z0 + 0.24;
+    const tr = portraitDe(m)?.trappes, x0 = tr?.[2] ?? m.l * 0.24, x1 = tr?.[3] ?? m.l * 0.42, z0 = c.zAv + (tr?.[0] ?? t.aAv * 0.24), z1 = tr ? c.zAv + tr[1] : z0 + 0.24;
     so.ouvrant([(k) => z0 - v()[k + 7], (k) => v()[k + 7] - z1, (k) => x0 - v()[k], (k) => v()[k] - x1], dessus, JEU, (k) => { so.p[k] = P.CAPOT; });
   }
   for (const [r, sens, piece] of [[carene.p.roues[0], -1, P.PC_AV], [carene.p.roues[1], 1, P.PC_AR]] as const) {
+    const jb = portraitDe(m)?.bouclier?.[sens < 0 ? 0 : 1], bout = sens < 0 ? c.zAv : c.zAr;
     // Joint du bouclier : il part de l'arche et file presque à l'horizontale vers le coin.
-    so.ouvrant([(k) => m.id === "s16" ? v()[k + 1] - (sens < 0 ? yBandeS16(t)[1] : t.garde + t.releveAr + 0.38) - 0.004 : v()[k + 1] - (r.r + r.arche * 0.74) + 0.16 * sens * (v()[k + 2] - r.z), (k) => r.arche * 0.5 - sens * (v()[k + 2] - r.z)], flanc, JEU, (k) => { so.p[k] = piece; }, 0x08090b, M.PLASTIQUE, (k) => Math.abs(so.v[k * 27]) > m.l * 0.36);
+    so.ouvrant([(k) => m.id === "s16" ? v()[k + 1] - (sens < 0 ? yBandeS16(t)[1] : t.garde + t.releveAr + 0.47) - 0.004 : (jb ? v()[k + 1] - jb[0] - (jb[1] - jb[0]) * (v()[k + 2] - r.z - sens * r.arche) / (bout - r.z - sens * r.arche) : v()[k + 1] - (r.r + r.arche * 0.74) + 0.16 * sens * (v()[k + 2] - r.z)), (k) => r.arche * 0.5 - sens * (v()[k + 2] - r.z)], flanc, JEU, (k) => { so.p[k] = piece; }, 0x08090b, M.PLASTIQUE, (k) => Math.abs(so.v[k * 27]) > m.l * 0.36);
   }
 
   // Vitrages : pare-brise, vitres latérales avec montants, lunette. Le joint fait le tour de chaque vitre.
@@ -165,9 +166,9 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   }
   if (m.id === "s16") {
     // Joncs noirs grainés des boucliers, d'une arche à l'autre ; le bas des boucliers reste peint.
-    const [a0, a1] = yBandeS16(t), b0 = t.garde + t.releveAr + 0.285, noircir = (k: number) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x22252a; };
+    const [a0, a1] = yBandeS16(t), b0 = t.garde + t.releveAr + 0.375, noircir = (k: number) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x22252a; };
     so.inter([(k) => a0 - v()[k + 1], (k) => v()[k + 1] - a1, (k) => v()[k + 2] - (c.zEssAv - c.arche * 0.8)], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, noircir);
-    so.inter([(k) => b0 - v()[k + 1], (k) => v()[k + 1] - (b0 + 0.095), (k) => c.zEssAr + c.arche * 0.8 - v()[k + 2]], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, noircir);
+    so.inter([(k) => b0 - v()[k + 1], (k) => v()[k + 1] - (b0 + 0.095), (k) => c.zEssAr + c.arche * 0.5 + 0.004 - v()[k + 2]], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, noircir);
     // Gouttières de pavillon.
     so.inter([(k) => 0.030 - v()[k + 8], (k) => v()[k + 8] - 0.042, (k) => c.zHaut - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.02)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, noircir);
   }

@@ -323,7 +323,7 @@ export function moteur(F: Forge, G: Gabarit): P3[] {
     F.dans(m, () => {
       if (G.air) {
         F.de(C.moteur).galet([w - 0.02, hb + hc, d - 0.03], [0, (hb + hc) / 2, 0], [0, 0, 0], 0.012, 1);
-        F.de(chr && G.variante !== "bobber" ? ALU : C.moteur === ALU ? ALU : FONTE);
+        F.de(chr && G.variante !== "bobber" && G.f.id !== "hibou" ? ALU : C.moteur === ALU ? ALU : FONTE);
         const na = Math.round((hb + hc) / 0.019);
         for (let i = 0; i < na; i++) F.galet([w + 0.028, 0.007, d + (i > na * 0.62 ? 0.035 : 0.02)], [0, 0.012 + (i * (hb + hc - 0.015)) / (na - 1), 0], [0, 0, 0], 0.003, 1);
         F.de(C.carter).galet([w - 0.005, 0.05 * k, d - 0.015], [0, hb + hc + 0.022 * k, 0], [0, 0, 0], 0.02, 2);

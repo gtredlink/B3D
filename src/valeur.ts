@@ -22,10 +22,13 @@ export type Difficulte = "facile" | "moyen" | "difficile" | "libre";
 /** Règles d'argent. `plafond` : part maximale du portefeuille qu'un accident peut prendre, pour ne jamais ruiner une partie. */
 export const DIFFICULTES: Record<Difficulte, { nom: string; somme: number; gains: number; casse: number; plafond: number; dire: string }> = {
   facile: { nom: "Facile", somme: 25_000, gains: 2, casse: 0.4, plafond: 0.08, dire: "Gains doublés, accidents presque indolores." },
-  moyen: { nom: "Moyen", somme: 5_000, gains: 1.3, casse: 0.75, plafond: 0.2, dire: "Gains majorés de 30 %, accidents raisonnables." },
-  difficile: { nom: "Difficile", somme: 1_000, gains: 1, casse: 1, plafond: 0.45, dire: "Gains normaux, chaque accident compte." },
-  libre: { nom: "Libre", somme: 5_000, gains: 1.3, casse: 0.75, plafond: 0.2, dire: "La somme de votre choix, avec les règles du niveau moyen." },
+  moyen: { nom: "Moyen", somme: 15_000, gains: 1.3, casse: 0.75, plafond: 0.2, dire: "Gains majorés de 30 %, accidents raisonnables." },
+  difficile: { nom: "Difficile", somme: 5_000, gains: 1, casse: 1, plafond: 0.45, dire: "Gains normaux, chaque accident compte." },
+  libre: { nom: "Libre", somme: 15_000, gains: 1.3, casse: 0.75, plafond: 0.2, dire: "La somme de votre choix, avec les règles du niveau moyen." },
 };
+
+/** Prix de reprise : 65 % du neuf, moins ce que coûtent les bosses. */
+export const prixReprise = (prix: number, total = 0) => Math.round((prix * 0.65 * (1 - 0.6 * Math.max(0, Math.min(1, total)))) / 50) * 50;
 
 export type Assurance = "franchise" | "aucune" | "gratuit";
 export const ASSURANCES: Record<Assurance, { nom: string; dire: string }> = {

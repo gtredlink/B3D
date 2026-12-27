@@ -167,6 +167,40 @@ export class FroissageMoto {
     return { objet, masse: borne(aire * 2.2, 0.08, 5), rayon: borne(rayon * 0.6, 0.05, 0.35) };
   }
 
+  /**
+   * Choc violent : la moto éclate. Fourche, tête de fourche, réservoir, selle et arrière, flancs partent en blocs,
+   * les petites pièces de leur côté. Il reste sur place le moteur et le cadre.
+   */
+  eclater(): PieceMoto[] {
+    this.caisse.updateWorldMatrix(true, true);
+    const inv = this.caisse.matrixWorld.clone().invert(), blocs = new Map<string, { m: Maille; i: number; c: Coque }[]>(), b = new THREE.Box3(), o = new THREE.Vector3();
+    this.mailles.forEach((m, i) => {
+      if (m.role === "roue") return;
+      const M = inv.clone().multiply(m.mesh.matrixWorld);
+      for (const c of coques(m.repos)) {
+        if (m.perdues.has(c)) continue;
+        b.set(c.min, c.max).applyMatrix4(M).getCenter(o);
+        const cote = o.x < 0 ? "g" : "d";
+        let nom: string;
+        if (m.role === "bas") nom = "fourche";
+        else if (m.role === "fourche") nom = o.y > 0.78 && Math.abs(o.x) > 0.12 ? "guidon" + cote : "tete";
+        else if (c.metal > 0.5 && (c.taille > 0.45 || o.y < 0.62) && Math.abs(o.x) < 0.17 && Math.abs(o.z) < 0.5) continue;
+        else if (o.z < -0.42) nom = "nez" + (c.taille > 0.25 ? cote : "");
+        else if (o.z > 0.36) nom = o.y > 0.6 ? "arriere" : "pot" + cote;
+        else if (o.y > 0.62) nom = o.z < 0.02 ? "reservoir" : "selle";
+        else if (Math.abs(o.x) > 0.1) nom = "flanc" + cote;
+        else continue;
+        const l = blocs.get(nom); if (l) l.push({ m, i, c }); else blocs.set(nom, [{ m, i, c }]);
+      }
+    });
+    const boite = new THREE.Box3();
+    return [...blocs].map(([nom, lot]) => {
+      boite.makeEmpty(); for (const q of lot) boite.union(b.set(q.c.min, q.c.max).applyMatrix4(inv.clone().multiply(q.m.mesh.matrixWorld)));
+      const p = this.detacher(lot, boite.getCenter(new THREE.Vector3()));
+      return { ...p, masse: nom === "fourche" ? 14 : nom === "reservoir" ? 9 : nom.startsWith("pot") ? 5 : p.masse };
+    });
+  }
+
   reparer() {
     for (const m of this.mailles) { if (m.mesh.geometry !== m.repos) { m.mesh.geometry.dispose(); m.mesh.geometry = m.repos; } m.perdues.clear(); }
     this.recul = this.voile = 0;

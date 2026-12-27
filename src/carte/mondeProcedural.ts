@@ -9,7 +9,7 @@ import type { PointRelais } from "../livraisons.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import type { Sol } from "../physique/vehicule.ts";
 import { obstaclesStation, type Station } from "../stations.ts";
-import type { BatimentMonde, Biome, Carte, DecorRoutier, DonneesMonde, NoeudMonde, PlanteMonde, PointDepart, PointRoute, SurfaceRoute, TronconRoute } from "./types.ts";
+import type { BatimentMonde, Biome, Carte, DecorRoutier, DonneesMonde, NoeudMonde, PlanteMonde, PointDepart, PointRoute, SurfaceRoute, SegmentRail, TronconRoute } from "./types.ts";
 
 export interface PresetMonde {
   id: string;
@@ -1870,6 +1870,11 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const pl = plateauEn(x, z);
     return pl !== null && pl.dist < (pl.nd.rayon ?? 0) + marge;
   };
+  // Devant ces lieux, jamais de glissière : on doit pouvoir y entrer
+  const acces = [
+    ...donnees.stations.map((q) => ({ x: q.x, z: q.z, r: 34 })), ...donnees.garages.map((q) => ({ x: q.x, z: q.z, r: 30 })),
+    ...donnees.relais.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...donnees.batiments.map((q) => ({ x: q.x, z: q.z, r: 16 })),
+  ];
   const decor: DecorRoutier = { bornes: [], lampadaires: [], piliers: [], piles: [], panneaux: [], separateurs: [], zebras: [], rails: [] };
   for (const r of donnees.routes) {
     const demi = r.largeur / 2, n = r.points.length, total = r.points[n - 1].s;
@@ -1950,11 +1955,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       }
     }
     const barre = (x: number, z: number) => dansPlateau(x, z, 6) || bordRoute(x, z) < 1.2;
-    for (const seg of railsDeRoute(r)) {
-      if (barre(seg.x1, seg.z1) || barre(seg.x2, seg.z2) || barre((seg.x1 + seg.x2) / 2, (seg.z1 + seg.z2) / 2)) continue;
-      const p = r.points[seg.i];
-      decor.rails.push({ x1: seg.x1, z1: seg.z1, y1: seg.y1, x2: seg.x2, z2: seg.z2, y2: seg.y2, chevron: Math.abs(p.courbure) > 0.009 && seg.i % 9 === 0, tx: p.tx, tz: p.tz, cote: seg.cote });
-    }
+    decor.rails.push(...railsDeRoute(r, (x, z) => hauteurSol(x, z), (x, z) => barre(x, z) || acces.some((q) => Math.hypot(q.x - x, q.z - z) < q.r)));
   }
 
   // ===== Signalisation de direction, balises de divergent et zébras =====
@@ -2262,24 +2263,53 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   };
 }
 
-/** Glissières de sécurité d'un tronçon : même liste pour la collision et pour le rendu. */
-export function railsDeRoute(r: TronconRoute): { x1: number; z1: number; x2: number; z2: number; y1: number; y2: number; i: number; cote: number }[] {
-  const out: { x1: number; z1: number; x2: number; z2: number; y1: number; y2: number; i: number; cote: number }[] = [];
+/**
+ * Glissières de sécurité d'un tronçon : même liste pour la collision et pour le rendu.
+ * Il y en a du côté du vide (dévers du terrain), en ligne droite comme en virage, et à l'extérieur des virages
+ * serrés ; jamais contre un flanc qui monte. `barre` interdit un point (carrefour, autre route, accès).
+ */
+export function railsDeRoute(r: TronconRoute, sol: (x: number, z: number) => number, barre: (x: number, z: number) => boolean = () => false): SegmentRail[] {
+  const out: SegmentRail[] = [];
   if (r.niveau !== 0 || r.surface !== "bitume" || estRueUrbaine(r.id)) return out;
-  const demi = r.largeur / 2, circuit = r.id.startsWith("circuit-");
-  const seuil = circuit ? 0.0065 : 0.011;
-  const dRail = circuit ? demi + 4.2 : demi + 2.1;
-  for (let i = 0; i < r.points.length - 3; i += 3) {
-    const p = r.points[i], q = r.points[i + 3];
-    if (Math.abs(p.courbure) < seuil) continue;
-    const cote = p.courbure > 0 ? -1 : 1;
+  const PAS = 2, demi = r.largeur / 2, circuit = r.id.startsWith("circuit-"), pts = r.points;
+  const dRail = circuit ? demi + 4.2 : demi + 2.1, seuil = circuit ? 0.0065 : 0.011;
+  const nb = Math.floor((pts.length - 1) / PAS);
+  for (const cote of [-1, 1]) {
     const sur = cote > 0 ? r.surLargeurD : r.surLargeurG;
-    if (sur && (sur[i] > 0 || sur[i + 3] > 0)) continue;
-    out.push({
-      x1: p.x - p.tz * dRail * cote, z1: p.z + p.tx * dRail * cote,
-      x2: q.x - q.tz * dRail * cote, z2: q.z + q.tx * dRail * cote,
-      y1: p.y, y2: q.y, i, cote,
-    });
+    const en = (p: PointRoute, d: number): [number, number] => [p.x - p.tz * d * cote, p.z + p.tx * d * cote];
+    const libre: boolean[] = [], voulu: boolean[] = [];
+    for (let k = 0; k < nb; k++) {
+      const p = pts[k * PAS], q = pts[(k + 1) * PAS], m = pts[k * PAS + 1];
+      libre.push(!(sur && (sur[k * PAS] > 0 || sur[k * PAS + 1] > 0 || sur[(k + 1) * PAS] > 0)) && ![p, m, q].some((c) => barre(...en(c, dRail))));
+      const chute = (d: number) => m.y - sol(...en(m, dRail + d));
+      // Les abords sont adoucis sur une vingtaine de mètres : le vide se lit plus loin. En côte, on protège plus tôt.
+      const c16 = chute(16), c25 = chute(25), c40 = chute(40), f = Math.abs(q.y - p.y) / Math.max(1, q.s - p.s) > 0.035 ? 0.6 : 1;
+      const vide = c16 > 1.5 * f || c25 > 2.6 * f || c40 > 4.4 * f;
+      const flanc = c16 < -0.8 || c25 < -1.6;
+      const exterieur = Math.abs(m.courbure) >= seuil && (m.courbure > 0 ? -1 : 1) === cote;
+      voulu.push(libre[k] && (circuit ? exterieur : vide || (exterieur && !flanc)));
+    }
+    // Continuité : les trous de moins de 45 m sont comblés, les bouts de moins de 22 m supprimés
+    const plages = (v: boolean[], val: boolean) => {
+      const l: [number, number][] = [];
+      for (let k = 0; k < nb; k++) if (v[k] === val) { const d = k; while (k < nb && v[k] === val) k++; l.push([d, k]); }
+      return l;
+    };
+    for (const [a, b] of plages(voulu, false)) {
+      if (a > 0 && b < nb && b - a <= 8 && libre.slice(a, b).every(Boolean)) voulu.fill(true, a, b);
+    }
+    for (const [a, b] of plages(voulu, true)) if (b - a < 4) voulu.fill(false, a, b);
+    for (const [a, b] of plages(voulu, true)) {
+      for (let k = a; k < b; k++) {
+        const p = pts[k * PAS], q = pts[(k + 1) * PAS], [x1, z1] = en(p, dRail), [x2, z2] = en(q, dRail);
+        out.push({
+          x1, z1, y1: sol(x1, z1), x2, z2, y2: sol(x2, z2),
+          n1: [p.tz * cote, -p.tx * cote], n2: [q.tz * cote, -q.tx * cote],
+          deb: k === a, fin: k === b - 1, tx: p.tx, tz: p.tz, cote,
+          chevron: Math.abs(p.courbure) > 0.009 && (p.courbure > 0 ? -1 : 1) === cote && k % 4 === 0,
+        });
+      }
+    }
   }
   return out;
 }

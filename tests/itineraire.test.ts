@@ -114,3 +114,10 @@ test("circulation : doublé à droite, un conducteur peut ne rien voir et se rab
   assert.ok(route.some((e) => e.gestes.has("serre")) && route.some((e) => !e.gestes.size), "à gauche : ni serré, ni impassible");
   assert.ok(Array.from({ length: 10 }, (_, k) => doubler(k * 7, 0, 1, 2)).every((e) => !e.gestes.size), "conducteurs parfaits : aucune réaction");
 });
+
+test("repère : il s'accroche au lieu touché, sinon à la route la plus proche", async () => {
+  const { poserRepere } = await import("../src/itineraire.ts");
+  const lieux = [{ x: 100, z: 0, nom: "Station" }, { x: 130, z: 0, nom: "Garage" }], route = () => ({ x: 5, z: 6 });
+  assert.deepEqual(poserRepere(112, 0, 30, lieux, route), { x: 100, z: 0, nom: "Station" });
+  assert.deepEqual(poserRepere(500, 0, 30, lieux, route), { x: 5, z: 6, nom: "Repère" });
+});
