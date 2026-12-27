@@ -80,8 +80,10 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   if (!decouvert) {
     const finVitre = t.corps === "pickup" ? c.zFin - 0.1 : t.corps === "fourgon" ? zMontant - 0.06 : c.zFin + t.custode;
     so.ouvrant([(k) => 0.022 - v()[k + 7], (k) => t.cadre - v()[k + 8], (k) => c.zBaie + 0.1 - v()[k + 6], (k) => v()[k + 6] + t.penteCustode * v()[k + 7] - finVitre], vitre, JONC, verre, NOIR, M.LAQUE);
-    const montants = [zMontant, ...(t.troisGlaces ? [zPorteAr + 0.05] : [])];
-    for (const z of montants) so.inter([(k) => z - 0.045 - v()[k + 6], (k) => v()[k + 6] - z - 0.045], (k) => vitre(k) && so.m[k] === M.VERRE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+    const sansMontantB = ["supercar", "gt3rs"].includes(m.carrosserie) || m.id === "stingray" || m.id === "berlinette";
+    const demiMont = t.portes === 2 ? 0.022 : 0.045;
+    const montants = [...(sansMontantB ? [] : [zMontant]), ...(t.troisGlaces ? [zPorteAr + 0.05] : [])];
+    for (const z of montants) so.inter([(k) => z - demiMont - v()[k + 6], (k) => v()[k + 6] - z - demiMont], (k) => vitre(k) && so.m[k] === M.VERRE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
     if (c.zPied - c.zFin > 0.16) so.ouvrant([(k) => c.zFin + 0.07 - v()[k + 7], (k) => v()[k + 7] - (c.zPied - 0.05), (k) => 0.075 - v()[k + 8]], dessus, JONC, verre, NOIR, M.LAQUE);
     // Hayon droit : la lunette est taillée dans la face arrière, au-dessus de la ceinture.
     else if (t.corps === "break") so.ouvrant([(k) => 0.035 - v()[k + 7], (k) => 0.075 - v()[k + 8], (k) => c.zAr - t.aAr * 0.5 - v()[k + 6], (k) => v()[k] - m.l * 0.37], vitre, JONC, verre, NOIR, M.LAQUE);

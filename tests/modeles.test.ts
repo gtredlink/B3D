@@ -120,5 +120,27 @@ test("habitacle & feux : zéro traversée de coque et optiques visibles sur les 
     assert.ok(ph.areaZ >= minPh, `${f.id} : phares avant trop petits (${ph.areaZ.toFixed(4)} m²)`);
     assert.ok(fe.areaZ >= 0.032, `${f.id} : feux arrière trop petits (${fe.areaZ.toFixed(4)} m²)`);
     assert.ok(projZ(g.clignos[0], 0).tris > 0 && projZ(g.clignos[1], 0).tris > 0, `${f.id} : clignotant manquant`);
+    if (ca.t.corps !== "cabriolet" && ca.t.corps !== "barquette" && g.verre) {
+      const vp = g.verre.getAttribute("position"), vn = g.verre.getAttribute("normal");
+      const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), vab = new THREE.Vector3(), vac = new THREE.Vector3(), vcr = new THREE.Vector3();
+      let yMin = Infinity, yMax = -Infinity, areaX = 0;
+      for (let i = 0; i < vp.count; i += 3) {
+        if (Math.abs(vn.getX(i)) <= 0.5) continue;
+        va.fromBufferAttribute(vp, i); vb.fromBufferAttribute(vp, i + 1); vc.fromBufferAttribute(vp, i + 2);
+        vab.subVectors(vb, va); vac.subVectors(vc, va); vcr.crossVectors(vab, vac);
+        areaX += Math.abs(vcr.x) * 0.5;
+        yMin = Math.min(yMin, va.y, vb.y, vc.y);
+        yMax = Math.max(yMax, va.y, vb.y, vc.y);
+      }
+      const sideH = yMax - yMin, sideArea = areaX * 0.5;
+      assert.ok(sideH >= 0.20, `${f.id} : vitre latérale trop basse (${(sideH * 100).toFixed(1)} cm)`);
+      assert.ok(sideArea >= 0.14, `${f.id} : vitre latérale trop petite (${sideArea.toFixed(3)} m²)`);
+    }
+    // Compteurs visibles dans l'ouverture supérieure du volant (pas masqués par la jante ni le moyeu).
+    const [ex, ey, ez] = hab.oeil, cad = hab.cadrans[0], vol = hab.posVolant;
+    const tVis = (vol.z - ez) / (cad.z - ez);
+    const yRayTop = ey + (cad.y + 0.055 - ey) * tVis, yRayBot = ey + (cad.y - 0.055 - ey) * tVis;
+    assert.ok(yRayTop <= vol.y + 0.150, `${f.id} : haut des cadrans masqué par le volant (${((yRayTop - vol.y) * 100).toFixed(1)} cm > 15.0)`);
+    assert.ok(yRayBot >= vol.y + 0.038, `${f.id} : bas des cadrans masqué par le moyeu (${((yRayBot - vol.y) * 100).toFixed(1)} cm < 3.8)`);
   }
 });

@@ -61,16 +61,30 @@ function valise(F: Forge, x: number, y: number, z: number, t: P3, coul: Matiere,
   });
 }
 
-/** Carénage en panneaux distincts : tête de fourche ouverte, flancs tendus à ouïes, écopes derrière la roue, sabot séparé. Le moteur reste visible entre flanc et sabot. */
+/** Carénage en panneaux distincts : tête de fourche acérée à prise d'air centrale, flancs tendus à extracteurs propres, écopes derrière la roue, sabot séparé. */
 function carenage(F: Forge, G: Gabarit, o: { w: number; yN: number; zN: number; k: number; haut: number; flanc: Matiere | null; sabot: Matiere }) {
   const { zAv, rAv, zC, hs, C } = G, { w, yN, zN, k } = o, zW = zAv + rAv;
   const bas = (z: number) => rAv + Math.sqrt(Math.max(0, (rAv + 0.07) ** 2 - (z - zAv) ** 2)) + 0.02;
+  // Nez large, anguleux et tendu : pointe avant en V tronqué accueillant le ram-air et les optiques, joues montantes autour de la bulle.
   F.de(C.corps).coque([
-    [zN - 0.02, yN - 0.035 * k, yN, 0.014, 2.6], [zN + 0.05, yN - 0.1 * k, yN + 0.045 * k, 0.085 * k, 3.2, 0.7, 0.7, 0.55],
-    [zAv + 0.16, Math.max(bas(zAv + 0.16), yN - 0.16 * k), yN + (0.09 + o.haut) * k, w * 0.8, 4.5, 0.8, 0.55, 0.5],
-    [zAv + 0.28, Math.max(bas(zAv + 0.28), yN - 0.2 * k), yN + (0.1 + o.haut) * k, w * 0.93, 5, 0.9, 0.5, 0.45],
-    [zAv + 0.37, yN - 0.19 * k, yN + (0.05 + o.haut) * k, w * 0.97, 5, 0.9, 0.5, 0.45],
+    [zN - 0.025, yN - 0.065 * k, yN + 0.015 * k, 0.068 * k, 4.2, 0.85, 0.85, 0.45],
+    [zN + 0.030, yN - 0.105 * k, yN + 0.065 * k, 0.125 * k, 4.6, 0.88, 0.78, 0.46],
+    [zN + 0.130, Math.max(bas(zN + 0.130), yN - 0.145 * k), yN + (0.145 + o.haut) * k, w * 0.84, 4.8, 0.85, 0.68, 0.45],
+    [zAv + 0.240, Math.max(bas(zAv + 0.240), yN - 0.190 * k), yN + (0.085 + o.haut) * k, w * 0.96, 5.0, 0.90, 0.62, 0.45],
+    [zAv + 0.350, yN - 0.190 * k, yN + (0.045 + o.haut) * k, w * 0.99, 5.0, 0.90, 0.58, 0.45],
   ], { n: 28, sub: 4, bouts: false });
+  // Cloison noire interne derrière la prise d'air : empêche de voir le ciel à travers le nez.
+  F.de(NOIRMAT).galet([0.11 * k, 0.08 * k, 0.02], [0, yN - 0.025 * k, zN + 0.035], [0, 0, 0], 0.008, 1);
+  // Entrée d'air forcé (ram-air) centrale : bouche noire trapézoïdale basse et large, encadrée par la pointe du nez.
+  F.de(matiere(0x050506, 0.9)).voile([
+    [[-0.040 * k, yN - 0.004 * k, zN - 0.029], [0, yN + 0.006 * k, zN - 0.036], [0.040 * k, yN - 0.004 * k, zN - 0.029]],
+    [[-0.030 * k, yN - 0.044 * k, zN - 0.029], [0, yN - 0.046 * k, zN - 0.036], [0.030 * k, yN - 0.044 * k, zN - 0.029]],
+  ], { sub: 2, subV: 2 });
+  // Mentonnière fine peinte sous le ram-air.
+  F.de(C.corps).voile([
+    [[-0.044 * k, yN - 0.052 * k, zN - 0.026], [0, yN - 0.056 * k, zN - 0.034], [0.044 * k, yN - 0.052 * k, zN - 0.026]],
+    [[-0.052 * k, yN - 0.068 * k, zN - 0.015], [0, yN - 0.072 * k, zN - 0.022], [0.052 * k, yN - 0.068 * k, zN - 0.015]],
+  ], { sub: 2, subV: 2 });
   const zf = zAv + 0.31, z1 = zW + 0.13, z2 = zC - 0.02, z3 = zC + 0.2, yh = hs - 0.1;
   F.sym(() => {
     F.de(C.corps).voile([
@@ -84,10 +98,16 @@ function carenage(F: Forge, G: Gabarit, o: { w: number; yN: number; zN: number; 
       [[w * 0.8, 0.38, zW + 0.05], [w + 0.022, 0.38, z1 + 0.03], [w + 0.03, 0.43, z2 - 0.07]],
       [[w * 0.66, 0.29, zW + 0.045], [w + 0.006, 0.3, z1 + 0.05], [w + 0.015, 0.35, z2 - 0.15]],
     ], { sub: 3 });
-    // Ouïes : fentes à fond noir et lèvres en relief.
-    for (let i = 0; i < 3; i++) {
-      F.de(NOIRMAT).galet([0.008, 0.085, 0.024], [w + 0.037, 0.615, z1 + 0.04 + i * 0.052], [0.55, 0, 0], 0.003, 1);
-      F.de(C.corps).galet([0.014, 0.092, 0.008], [w + 0.041, 0.615, z1 + 0.058 + i * 0.052], [0.55, 0, 0], 0.003, 1);
+    // Extracteur d'air latéral propre (zéro Z-fighting) : fond sombre net + 2 déflecteurs en relief.
+    F.de(NOIRMAT).voile([
+      [[w + 0.045, 0.675, z1 + 0.01], [w + 0.048, 0.650, z1 + 0.16]],
+      [[w + 0.043, 0.555, z1 + 0.04], [w + 0.046, 0.545, z1 + 0.18]],
+    ], { sub: 2, subV: 2 });
+    for (const dy of [0.032, -0.012]) {
+      F.de(C.corps).voile([
+        [[w + 0.053, 0.618 + dy, z1 + 0.022], [w + 0.055, 0.600 + dy, z1 + 0.162]],
+        [[w + 0.053, 0.602 + dy, z1 + 0.026], [w + 0.055, 0.584 + dy, z1 + 0.166]],
+      ], { sub: 2, subV: 2 });
     }
   });
   F.de(o.sabot).coque([[zW + 0.02, 0.21, 0.3, 0.04, 3], [zW + 0.12, 0.158, 0.33, w * 0.82, 4.2, 0.5, 1, 0.35], [zC, 0.15, 0.3, w * 0.92, 4.2, 0.5, 1, 0.35], [zC + 0.2, 0.155, 0.27, w * 0.82, 4.2, 0.5, 1, 0.35], [0.31, 0.19, 0.25, 0.05, 3]], { n: 20, sub: 3 });
@@ -129,14 +149,15 @@ export function phareFourche(F: Forge, V: Forge, G: Gabarit) {
       F.sym(() => F.de(PLASTIQUE).voile([[[0.092, -0.035, -0.17], [0.105, -0.04, -0.12], [0.1, -0.05, -0.06]], [[0.1, -0.09, -0.165], [0.112, -0.1, -0.12], [0.108, -0.1, -0.06]], [[0.08, -0.15, -0.16], [0.098, -0.16, -0.12], [0.095, -0.15, -0.06]]], { sub: 2 }));
       cligno(-0.02, -0.07);
     } else if (st === "triple") {
-      // Double optique ovale et saute-vent.
+      // Double optique ovale rapprochée de la fourche + saute-vent peint et lèvre fumée haute.
       F.sym(() => {
-        F.de(NOIRBRILLANT).coque([[-0.215, -0.11, -0.03, 0.03, 2.4, 1, 1, 0.5, 0.062], [-0.19, -0.13, -0.015, 0.058, 2.6, 0.8, 1, 0.5, 0.066], [-0.1, -0.12, -0.03, 0.05, 2.6, 1, 1, 0.5, 0.06], [-0.05, -0.1, -0.05, 0.02, 2.4, 1, 1, 0.5, 0.05]], { n: 16, sub: 3 });
-        if (G.variante === "street") F.de(LENTILLE).galet([0.075, 0.03, 0.012], [0.064, -0.068, -0.214], [0, 0, -0.32], 0.01, 1).de(BLANC_LED).galet([0.08, 0.006, 0.012], [0.066, -0.044, -0.212], [0, 0, -0.32], 0.003, 1);
-        else F.de(LENTILLE).bille(0.03, [0.064, -0.072, -0.213], [1.25, 1, 0.5], [0, 0, 0.2], 12).de(CHROME).bille(0.04, [0.064, -0.072, -0.205], [1.25, 1, 0.45], [0, 0, 0.2], 12);
+        F.de(NOIRBRILLANT).coque([[-0.185, -0.11, -0.03, 0.03, 2.4, 1, 1, 0.5, 0.062], [-0.16, -0.13, -0.015, 0.058, 2.6, 0.8, 1, 0.5, 0.066], [-0.075, -0.12, -0.03, 0.05, 2.6, 1, 1, 0.5, 0.06], [-0.03, -0.1, -0.05, 0.02, 2.4, 1, 1, 0.5, 0.05]], { n: 16, sub: 3 });
+        if (G.variante === "street") F.de(LENTILLE).galet([0.075, 0.03, 0.012], [0.064, -0.068, -0.184], [0, 0, -0.32], 0.01, 1).de(BLANC_LED).galet([0.08, 0.006, 0.012], [0.066, -0.044, -0.182], [0, 0, -0.32], 0.003, 1);
+        else F.de(LENTILLE).bille(0.03, [0.064, -0.072, -0.183], [1.25, 1, 0.5], [0, 0, 0.2], 12).de(CHROME).bille(0.04, [0.064, -0.072, -0.175], [1.25, 1, 0.45], [0, 0, 0.2], 12);
       });
-      V.de(VITRE_FUMEE).voile([[[-0.1, -0.02, -0.2], [0, -0.01, -0.215], [0.1, -0.02, -0.2]], [[-0.11, 0.06, -0.17], [0, 0.085, -0.185], [0.11, 0.06, -0.17]], [[-0.08, 0.12, -0.12], [0, 0.15, -0.13], [0.08, 0.12, -0.12]]], { sub: 3 });
-      cligno(-0.03, -0.06);
+      F.de(C.corps).voile([[[-0.105, -0.02, -0.17], [0, -0.005, -0.188], [0.105, -0.02, -0.17]], [[-0.115, 0.065, -0.14], [0, 0.085, -0.16], [0.115, 0.065, -0.14]]], { sub: 3 });
+      V.de(VITRE_FUMEE).voile([[[-0.108, 0.06, -0.145], [0, 0.08, -0.164], [0.108, 0.06, -0.145]], [[-0.105, 0.115, -0.115], [0, 0.145, -0.13], [0.105, 0.115, -0.115]], [[-0.075, 0.165, -0.085], [0, 0.195, -0.095], [0.075, 0.165, -0.085]]], { sub: 3 });
+      cligno(-0.03, -0.04);
     } else if (genre === "sm") {
       // Plaque phare et garde-boue haut.
       const cross = G.variante !== "hyper";
@@ -217,23 +238,82 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
     const pt = vr === "petite", hyper = vr === "hyper", k = pt ? 0.92 : hyper ? 1.08 : 1, w = (0.17 + 0.01 * Math.min(1, gros)) * (pt ? 0.92 : 1), yN = 2 * rAv + (pt ? 0.19 : 0.2), zN = zAv + (hyper ? -0.07 : 0.0), ht = 0.215;
     const v4 = st === "v4", r1 = st === "r1", accent = C.accent;
     carenage(F, G, { w, yN, zN, k, haut: 0, flanc: v4 || r1 || vr === "compresseur" ? null : accent, sabot: v4 ? CARBONE : r1 || vr === "compresseur" ? NOIRMAT : hyper || st === "sportive" ? accent : C.corps });
-    // Optiques encastrées, prise d'air, bulle.
+    // Optiques acérées enveloppant le nez, signatures distinctes par sportive.
+    const ptN = (x: number, y: number, d = 0): P3 => {
+      // Surface avant réelle du nez (coque e=4.2..4.6) : légèrement reculée vers l'extérieur et sur le haut du front.
+      const u = Math.max(0, Math.min(1, (x - 0.040 * k) / (0.115 * k)));
+      return [x, y, zN - 0.026 + u * 0.058 + u * u * 0.026 + Math.max(0, y - yN) * 0.42 - d];
+    };
+    const bandeau = (pts: [number, number][][], mat: Matiere, d: number) => F.de(mat).voile(pts.map((l) => l.map(([x, y]) => ptN(x, y, d))), { sub: 3, subV: 2 });
     F.sym(() => {
-      F.de(NOIRBRILLANT).galet([0.08, 0.028, 0.06], [0.052, yN - 0.028, zN + 0.058], [0.5, -0.75, v4 ? 0.3 : 0.18], 0.012, 2);
-      F.de(LENTILLE).galet([0.045, 0.014, 0.03], [0.05, yN - 0.03, zN + 0.04], [0.5, -0.75, v4 ? 0.3 : 0.18], 0.006, 1);
-      F.de(BLANC_LED).galet([0.05, 0.005, 0.03], [0.07, yN - 0.012, zN + 0.075], [0.5, -0.75, v4 ? 0.3 : 0.18], 0.002, 1);
+      if (vr === "trois") {
+        // Sirocco 675 R (Daytona 675 R) : doubles phares cat-eye effilés encadrant la bouche ram-air centrale.
+        bandeau([
+          [[0.042 * k, yN + 0.010 * k], [0.090 * k, yN + 0.042 * k], [0.146 * k, yN + 0.062 * k]],
+          [[0.040 * k, yN - 0.042 * k], [0.096 * k, yN - 0.014 * k], [0.142 * k, yN + 0.024 * k]],
+        ], NOIRBRILLANT, 0.015);
+        bandeau([
+          [[0.050 * k, yN + 0.000 * k], [0.094 * k, yN + 0.028 * k], [0.136 * k, yN + 0.046 * k]],
+          [[0.050 * k, yN - 0.032 * k], [0.096 * k, yN - 0.006 * k], [0.134 * k, yN + 0.024 * k]],
+        ], LENTILLE, 0.020);
+        bandeau([
+          [[0.044 * k, yN + 0.012 * k], [0.092 * k, yN + 0.040 * k], [0.145 * k, yN + 0.060 * k]],
+          [[0.044 * k, yN + 0.004 * k], [0.092 * k, yN + 0.032 * k], [0.145 * k, yN + 0.052 * k]],
+        ], BLANC_LED, 0.025);
+      } else if (v4) {
+        // Panigale V4 : sourcils LED fins horizontaux + logements noirs profonds dessous.
+        bandeau([
+          [[0.042 * k, yN + 0.020 * k], [0.095 * k, yN + 0.028 * k], [0.146 * k, yN + 0.038 * k]],
+          [[0.040 * k, yN - 0.038 * k], [0.095 * k, yN - 0.026 * k], [0.144 * k, yN - 0.006 * k]],
+        ], NOIRBRILLANT, 0.015);
+        bandeau([
+          [[0.052 * k, yN + 0.002 * k], [0.096 * k, yN + 0.010 * k], [0.136 * k, yN + 0.020 * k]],
+          [[0.052 * k, yN - 0.022 * k], [0.096 * k, yN - 0.012 * k], [0.136 * k, yN + 0.002 * k]],
+        ], LENTILLE, 0.020);
+        bandeau([
+          [[0.042 * k, yN + 0.019 * k], [0.095 * k, yN + 0.027 * k], [0.146 * k, yN + 0.036 * k]],
+          [[0.042 * k, yN + 0.010 * k], [0.095 * k, yN + 0.018 * k], [0.146 * k, yN + 0.027 * k]],
+        ], BLANC_LED, 0.025);
+      } else if (r1) {
+        // R1 CP4 : fins sourcils DRL hauts + petits projecteurs ronds sous les joues.
+        bandeau([
+          [[0.048 * k, yN + 0.022 * k], [0.098 * k, yN + 0.040 * k], [0.142 * k, yN + 0.050 * k]],
+          [[0.048 * k, yN + 0.010 * k], [0.098 * k, yN + 0.028 * k], [0.142 * k, yN + 0.038 * k]],
+        ], BLANC_LED, 0.023);
+        const pp = ptN(0.088 * k, yN - 0.038 * k, 0.022);
+        F.de(NOIRBRILLANT).bille(0.026 * k, [pp[0], pp[1], pp[2] + 0.008], [1, 1, 0.55], [0, -0.5, 0], 10);
+        F.de(LENTILLE).bille(0.019 * k, pp, [1, 1, 0.5], [0, -0.5, 0], 10);
+      } else {
+        // Autres sportives : doubles optiques effilées anguleuses avec lentilles lumineuses et DRL.
+        bandeau([
+          [[0.042 * k, yN + 0.014 * k], [0.092 * k, yN + 0.036 * k], [0.144 * k, yN + 0.052 * k]],
+          [[0.040 * k, yN - 0.038 * k], [0.094 * k, yN - 0.018 * k], [0.142 * k, yN + 0.016 * k]],
+        ], NOIRBRILLANT, 0.015);
+        bandeau([
+          [[0.050 * k, yN + 0.002 * k], [0.094 * k, yN + 0.020 * k], [0.134 * k, yN + 0.036 * k]],
+          [[0.050 * k, yN - 0.028 * k], [0.094 * k, yN - 0.008 * k], [0.134 * k, yN + 0.016 * k]],
+        ], LENTILLE, 0.020);
+        bandeau([
+          [[0.042 * k, yN - 0.026 * k], [0.094 * k, yN - 0.008 * k], [0.140 * k, yN + 0.022 * k]],
+          [[0.042 * k, yN - 0.034 * k], [0.094 * k, yN - 0.016 * k], [0.140 * k, yN + 0.014 * k]],
+        ], BLANC_LED, 0.025);
+      }
     });
-    F.de(matiere(0x050506, 0.9)).galet(r1 ? [0.07, 0.05, 0.05] : [0.05, 0.03, 0.05], [0, yN - 0.04, zN + 0.012], [0.3, 0, 0], 0.012, 2);
-    const zb = zAv + 0.1, yb = yN + 0.06 * k, hb = (hyper ? 0.23 : pt ? 0.17 : 0.19), lb = hyper ? 0.3 : 0.26;
+    // Bulle double-courbure haute qui couvre le bloc compteur + masque noir céramique court (ne masque pas l'écran en vue casque).
+    const zb = zN + 0.025, yb = yN + 0.068 * k, hb = (hyper ? 0.36 : pt ? 0.30 : 0.33) * k, lb = hyper ? 0.36 : 0.32;
+    F.de(NOIRBRILLANT).voile([
+      [[-0.088 * k, yb - 0.015, zb + 0.015], [0, yb + 0.010, zb - 0.005], [0.088 * k, yb - 0.015, zb + 0.015]],
+      [[-0.100 * k, yb + hb * 0.22, zb + 0.085], [0, yb + hb * 0.28, zb + 0.068], [0.100 * k, yb + hb * 0.22, zb + 0.085]],
+    ], { sub: 4 });
     V.de(VITRE_FUMEE).voile([
-      [[-0.075, yb - 0.03, zb + 0.03], [0, yb + 0.0, zb - 0.01], [0.075, yb - 0.03, zb + 0.03]],
-      [[-0.125, yb + hb * 0.4, zb + lb * 0.5], [0, yb + hb * 0.7, zb + lb * 0.4], [0.125, yb + hb * 0.4, zb + lb * 0.5]],
-      [[-0.11, yb + hb * 0.75, zb + lb], [0, yb + hb * 1.05, zb + lb * 0.95], [0.11, yb + hb * 0.75, zb + lb]],
+      [[-0.090 * k, yb - 0.005, zb + 0.008], [0, yb + 0.020, zb - 0.012], [0.090 * k, yb - 0.005, zb + 0.008]],
+      [[-0.135 * k, yb + hb * 0.56, zb + lb * 0.46], [0, yb + hb * 0.80, zb + lb * 0.38], [0.135 * k, yb + hb * 0.56, zb + lb * 0.46]],
+      [[-0.118 * k, yb + hb * 0.84, zb + lb], [0, yb + hb * 1.04, zb + lb * 0.94], [0.118 * k, yb + hb * 0.84, zb + lb]],
     ], { sub: 5 });
     // Rétroviseurs à clignotant intégré.
     F.sym(() => {
-      const a: P3 = [w * 0.6, yN + 0.08 * k, zAv + 0.22], b: P3 = [w + 0.11, yN + 0.17 * k, zAv + 0.27];
-      F.de(PLASTIQUE).tube([a, [w * 0.95, yN + 0.15 * k, zAv + 0.24], b], [0.012, 0.009, 0.008], { n: 6, sub: 3 });
+      const a: P3 = [w * 0.68, yN + 0.105 * k, zAv + 0.20], b: P3 = [w + 0.11, yN + 0.20 * k, zAv + 0.25];
+      F.de(PLASTIQUE).tube([a, [w * 0.96, yN + 0.18 * k, zAv + 0.22], b], [0.012, 0.009, 0.008], { n: 6, sub: 3 });
       F.de(C.corps).bille(0.06, [b[0] + 0.03, b[1] + 0.005, b[2]], [1, 0.52, 0.36], [0, 0.15, 0.1], 12).de(REFLECTEUR).bille(0.052, [b[0] + 0.03, b[1] + 0.005, b[2] + 0.017], [1, 0.48, 0.1], [0, 0.15, 0.1], 10);
       F.de(ORANGE).galet([0.04, 0.008, 0.008], [b[0] + 0.035, b[1] + 0.002, b[2] - 0.022], [0, 0.15, 0.1], 0.003, 1);
     });
@@ -378,14 +458,30 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
       ], { n: 32, sub: 5, facette: (u, v) => u > 2.4 / 8 && u < 4.0 / 8 && hv(v) < -0.35 && Math.abs(Math.cos(v * 2 * Math.PI)) < 0.8 ? NOIRMAT : u > 3.6 / 8 && hv(v) > -0.3 && hv(v) < -0.12 ? C.accent : null });
     } else carenage(F, G, { w: w - 0.02, yN, zN, k: 1.12, haut: 0.04, flanc: C.accent, sabot: C.corps });
     F.sym(() => {
-      F.de(NOIRBRILLANT).galet([0.11, 0.05, 0.08], [0.075, yN + 0.0, zN + 0.075], [0.45, -0.6, 0.2], 0.018, 2);
-      F.de(LENTILLE).galet([0.075, 0.028, 0.03], [0.07, yN - 0.002, zN + 0.052], [0.45, -0.6, 0.2], 0.01, 1);
-      const a: P3 = [w * 0.6, yN + 0.12, zAv + 0.26], b: P3 = [w + (bag ? 0.1 : 0.14), yN + (cross ? 0.3 : 0.22), zAv + 0.3];
-      F.de(PLASTIQUE).tube([a, [w * 0.95, yN + 0.2, zAv + 0.27], b], [0.02, 0.014, 0.012], { n: 6, sub: 3 });
+      if (!cross && !bag) {
+        const kG = 1.12;
+        const ptG = (x: number, y: number, d = 0): P3 => {
+          const u = Math.max(0, Math.min(1, (x - 0.042 * kG) / (0.125 * kG)));
+          return [x, y, zN - 0.026 + u * 0.058 + u * u * 0.026 + Math.max(0, y - yN) * 0.42 - d];
+        };
+        F.de(NOIRBRILLANT).voile([
+          [ptG(0.046 * kG, yN + 0.020 * kG, 0.015), ptG(0.11 * kG, yN + 0.040 * kG, 0.015), ptG(0.16 * kG, yN + 0.058 * kG, 0.015)],
+          [ptG(0.044 * kG, yN - 0.044 * kG, 0.015), ptG(0.11 * kG, yN - 0.022 * kG, 0.015), ptG(0.158 * kG, yN + 0.018 * kG, 0.015)],
+        ], { sub: 3, subV: 2 });
+        F.de(LENTILLE).voile([
+          [ptG(0.056 * kG, yN + 0.008 * kG, 0.020), ptG(0.11 * kG, yN + 0.026 * kG, 0.020), ptG(0.15 * kG, yN + 0.042 * kG, 0.020)],
+          [ptG(0.056 * kG, yN - 0.032 * kG, 0.020), ptG(0.11 * kG, yN - 0.012 * kG, 0.020), ptG(0.148 * kG, yN + 0.018 * kG, 0.020)],
+        ], { sub: 3, subV: 2 });
+      } else {
+        F.de(NOIRBRILLANT).galet([0.11, 0.05, 0.08], [0.075, yN + 0.0, zN + 0.075], [0.45, -0.6, 0.2], 0.018, 2);
+        F.de(LENTILLE).galet([0.075, 0.028, 0.03], [0.07, yN - 0.002, zN + 0.052], [0.45, -0.6, 0.2], 0.01, 1);
+      }
+      const a: P3 = [w * 0.6, yN + 0.14, zAv + 0.24], b: P3 = [w + (bag ? 0.1 : 0.14), yN + (cross ? 0.3 : 0.24), zAv + 0.28];
+      F.de(PLASTIQUE).tube([a, [w * 0.95, yN + 0.21, zAv + 0.26], b], [0.02, 0.014, 0.012], { n: 6, sub: 3 });
       F.de(C.corps).bille(0.07, [b[0] + 0.03, b[1], b[2]], [1, 0.6, 0.4], [0, 0.15, 0.1], 12).de(REFLECTEUR).bille(0.06, [b[0] + 0.03, b[1], b[2] + 0.022], [1, 0.55, 0.1], [0, 0.15, 0.1], 10);
       F.de(ORANGE).galet([0.05, 0.01, 0.01], [b[0] + 0.035, b[1] - 0.005, b[2] - 0.028], [0, 0.15, 0.1], 0.004, 1);
     });
-    const zb = zAv + 0.12, yb = yN + (cross ? 0.12 : 0.09), hb = bag ? 0.34 : cross ? 0.34 : sgt ? 0.3 : 0.4, lb = bag ? 0.24 : 0.3, wb = bag ? 0.22 : 0.17;
+    const zb = zAv + (cross || bag ? 0.12 : 0.03), yb = yN + (cross ? 0.12 : bag ? 0.09 : 0.11), hb = bag ? 0.34 : cross ? 0.34 : sgt ? 0.36 : 0.42, lb = bag ? 0.24 : 0.32, wb = bag ? 0.22 : 0.175;
     V.de(VITRE).voile([
       [[-wb * 0.7, yb - 0.02, zb + 0.04], [0, yb + 0.012, zb - 0.01], [wb * 0.7, yb - 0.02, zb + 0.04]],
       [[-wb, yb + hb * 0.5, zb + lb * 0.5], [0, yb + hb * 0.62, zb + lb * 0.4], [wb, yb + hb * 0.5, zb + lb * 0.5]],

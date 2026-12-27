@@ -239,6 +239,22 @@ export function faces(ca: Caisse) {
       }
       patch(-1, x1 - 0.068, x1 - 0.012, (u) => ySl(0.88 + 0.12 * u) - hh * 0.65, (u) => ySl(0.88 + 0.12 * u) + hh * 0.65, 0.018, M.CLIGNO, 0, 0, 2, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - hh - 0.02; yPhHaut = cy + hh + 0.02;
+    } else if (o === "c8") {
+      // Corvette C8 Z06 : optiques effilées remontant vers les ailes, double projecteur LED et signature DRL en boomerang.
+      const x0 = W * 0.42, x1 = W * 0.90, cy = Math.min(maxYAv - 0.08, yN - 0.095);
+      const yBas = (u: number) => cy - 0.038 + u * 0.036;
+      const yHaut = (u: number) => cy + 0.026 + u * 0.056;
+      patch(-1, x0, x1, yBas, yHaut, 0.009, M.LAQUE, FOND, 0, 9, 2);
+      // Fond réflecteur lumineux effilé + deux lentilles LED compactes.
+      patch(-1, x0 + 0.020, x1 - 0.068, (u) => yBas(u) + 0.012, (u) => yHaut(u) - 0.014, 0.014, M.PHARE, BLANC, 0, 6, 1);
+      disque(-1, x0 + (x1 - x0) * 0.28, cy + 0.012, 0.042, 0.026, 0.017, M.PHARE, DRL, 0, 12);
+      disque(-1, x0 + (x1 - x0) * 0.56, cy + 0.028, 0.038, 0.025, 0.017, M.PHARE, DRL, 0, 12);
+      // Boomerang DRL blanc vif sur le bord bas et extérieur.
+      barre(-1, x0 + 0.014, yBas(0.05) + 0.007, x1 - 0.058, yBas(0.86) + 0.008, 0.010, 0.021, M.PHARE, DRL, 0, 5);
+      barre(-1, x1 - 0.058, yBas(0.86) + 0.008, x1 - 0.016, yHaut(0.96) - 0.010, 0.010, 0.021, M.PHARE, DRL, 0, 3);
+      // Clignotant latéral ambre.
+      patch(-1, x1 - 0.052, x1 - 0.010, (u) => yBas(0.88 + 0.12 * u) + 0.010, (u) => yHaut(0.88 + 0.12 * u) - 0.010, 0.018, M.CLIGNO, 0, 0, 1, 1);
+      xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.068;
     } else if (o === "y_led") {
       // Lamborghini / supercar anguleuse : lame effilée + signature LED en Y.
       const x0 = W * 0.38, x1 = W * 0.89, cy = Math.min(maxYAv - 0.07, yN - 0.085), hh = 0.048;
@@ -374,7 +390,18 @@ export function faces(ca: Caisse) {
   }
 
   // Entrée d'air basse et écopes latérales (bouclier avant).
-  if (m.signature === "s16" || m.id === "s16") {
+  if (m.id === "stingray") {
+    // Face avant Z06 en 3 parties : bouche centrale basse sous la plaque + 2 larges écopes latérales inclinées avec ailette.
+    const yL0 = yB + 0.045, yL1 = Math.min(yB + 0.225, yPhBas - 0.035);
+    const yC1 = Math.min(yL1, yB + 0.155);
+    if (yL1 - yL0 > 0.04) {
+      patch(-1, 0, W * 0.34, yL0, (u) => yC1 - u * 0.015, 0.009, M.PLASTIQUE, NOIR, P.PC_AV, 6, 2);
+      patch(-1, 0, W * 0.32, (yL0 + yC1) * 0.5 - 0.006, (yL0 + yC1) * 0.5 + 0.006, 0.015, M.PLASTIQUE, 0x26282e, P.PC_AV, 5, 1);
+      patch(-1, W * 0.44, W * 0.90, yL0, (u) => yL1 - 0.015 + u * 0.032, 0.009, M.PLASTIQUE, NOIR, P.PC_AV, 7, 2);
+      const yVane = (u: number) => yL0 + (yL1 - yL0) * (0.48 + 0.06 * u);
+      patch(-1, W * 0.45, W * 0.88, (u) => yVane(u) - 0.008, (u) => yVane(u) + 0.008, 0.016, M.LAQUE, 0x20232a, P.PC_AV, 6, 1);
+    }
+  } else if (m.signature === "s16" || m.id === "s16") {
     // Grande bouche basse souriante nid d'abeille typique de la Peugeot 206 S16.
     patch(-1, 0, W * 0.62, yB + 0.065, yB + 0.225, 0.009, M.PLASTIQUE, NOIR, P.PC_AV, 7, 1);
     for (let i = 1; i <= 2; i++) {
@@ -404,8 +431,8 @@ export function faces(ca: Caisse) {
   }
   // Plaque d'immatriculation avant.
   if (t.corps !== "barquette") {
-    const yPlAv = Math.max(yB + 0.11, Math.min(yPhBas - 0.075, yB + 0.25));
-    plaque(-1, yPlAv, 0.25, 0.052, P.PC_AV);
+    const yPlAv = m.id === "stingray" ? yB + 0.235 : Math.max(yB + 0.11, Math.min(yPhBas - 0.075, yB + 0.25));
+    plaque(-1, yPlAv, 0.25, m.id === "stingray" ? 0.048 : 0.052, P.PC_AV);
   }
 
   // ---------- Face arrière ----------
@@ -444,6 +471,21 @@ export function faces(ca: Caisse) {
       anneau(1, xx, cyR, rr * 0.56, rr * 0.56, rr, rr, 0.017, M.FEU, ROUGE_VIF, 0, 20);
       disque(1, xx, cyR, rr * 0.42, rr * 0.42, 0.016, xx === x1 ? M.CLIGNO : M.FEU, xx === x1 ? 0 : RECUL, 0, 12);
     }
+  } else if (fe === "c8") {
+    // Corvette C8 Z06 : doubles feux arrière anguleux en chevron/L dans un boîtier noir fin + extracteurs d'air dessous.
+    const x0 = W * 0.36, x1 = W * 0.91, hh = 0.068;
+    patch(1, x0, x1, cyR - hh, cyR + hh, 0.009, M.LAQUE, NOIR, 0, 8, 2);
+    for (const [xa, xb] of [[W * 0.39, W * 0.61], [W * 0.66, W * 0.89]] as const) {
+      const xm = xa + (xb - xa) * 0.62;
+      barre(1, xa, cyR + hh * 0.36, xm, cyR + hh * 0.36, 0.013, 0.018, M.FEU, ROUGE_VIF, 0, 3);
+      barre(1, xm, cyR + hh * 0.36, xb - 0.012, cyR - hh * 0.48, 0.013, 0.018, M.FEU, ROUGE_VIF, 0, 3);
+      barre(1, xa + 0.015, cyR - hh * 0.44, xm + 0.01, cyR - hh * 0.44, 0.010, 0.016, M.FEU, ROUGE, 0, 3);
+    }
+    patch(1, W * 0.68, W * 0.88, cyR - hh + 0.008, cyR - hh + 0.024, 0.019, M.CLIGNO, 0, 0, 3, 1);
+    patch(1, W * 0.42, W * 0.56, cyR - hh + 0.008, cyR - hh + 0.024, 0.018, M.FEU, RECUL, 0, 2, 1);
+    // Grilles d'extraction d'air chaud noires sous les feux.
+    patch(1, W * 0.56, W * 0.88, cyR - 0.145, cyR - 0.092, 0.009, M.PLASTIQUE, NOIR, P.PC_AR, 5, 1);
+    patch(1, W * 0.57, W * 0.87, cyR - 0.123, cyR - 0.114, 0.015, M.PLASTIQUE, 0x26282e, P.PC_AR, 4, 1);
   } else if (fe === "y_led") {
     // Lamborghini / Urus : boîtier anguleux + Y horizontal rouge vif.
     const x0 = W * 0.38, x1 = W * 0.91, hh = 0.068;
@@ -552,9 +594,22 @@ export function accessoires(ca: Caisse) {
           so.geo(new THREE.CircleGeometry(r - 0.002, seg), M.PLASTIQUE, 0x050506, place(new THREE.Vector3(dx, yE, p.z + 0.03)));
         }
       } else if (ech === "central") {
-        carene.surFace(1, 0.065, yE, p);
-        so.geo(new THREE.CylinderGeometry(0.034, 0.034, 0.11, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * 0.065, yE, p.z - 0.015)));
-        so.geo(new THREE.CircleGeometry(0.032, seg), M.PLASTIQUE, 0x050506, place(new THREE.Vector3(s * 0.065, yE, p.z + 0.03)));
+        if (m.id === "stingray") {
+          // C8 Z06 : 4 sorties centrales rapprochées dans un entourage noir.
+          if (s > 0) {
+            carene.surFace(1, 0, yE, p);
+            so.geo(new THREE.BoxGeometry(0.38, 0.095, 0.06), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, yE, p.z - 0.025)));
+            for (const dx of [-0.125, -0.042, 0.042, 0.125]) {
+              carene.surFace(1, Math.abs(dx), yE, p);
+              so.geo(new THREE.CylinderGeometry(0.029, 0.029, 0.11, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(dx, yE, p.z - 0.012)));
+              so.geo(new THREE.CircleGeometry(0.027, seg), M.PLASTIQUE, 0x050506, place(new THREE.Vector3(dx, yE, p.z + 0.032)));
+            }
+          }
+        } else {
+          carene.surFace(1, 0.065, yE, p);
+          so.geo(new THREE.CylinderGeometry(0.034, 0.034, 0.11, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * 0.065, yE, p.z - 0.015)));
+          so.geo(new THREE.CircleGeometry(0.032, seg), M.PLASTIQUE, 0x050506, place(new THREE.Vector3(s * 0.065, yE, p.z + 0.03)));
+        }
       } else if (ech === "quad") {
         for (const dx of [0, 0.085]) {
           const xE = (m.l / 2) * 0.48 + dx;
@@ -574,33 +629,59 @@ export function accessoires(ca: Caisse) {
         so.geo(new THREE.CircleGeometry(0.032, seg), M.PLASTIQUE, 0x050506, place(new THREE.Vector3(s * xE, yE, p.z + 0.025)));
       }
     }
-    // Écopes latérales effilées des moteurs centraux (galbées le long du flanc + C-line alu sur Bugatti Chiron).
+    // Écopes latérales effilées des moteurs centraux (+ wishbone Z06 sur stingray, + C-line chromée Chiron sur absolue).
     if (["supercar", "corsaire", "tempete", "stingray", "absolue", "nevada"].includes(m.id)) {
-      const zO0 = ca.zMontant + 0.10, zO1 = c.zEssAr - c.arche - 0.06, y0 = t.garde + 0.18, y1 = t.ceintAr - 0.08;
+      const zO0 = ca.zMontant + 0.08, zO1 = c.zEssAr - c.arche - 0.06, y0 = t.garde + (m.id === "stingray" ? 0.17 : 0.16), y1 = t.ceintAr - (m.id === "stingray" ? 0.07 : 0.06);
       const gE = (z: number, y: number, d: number) => {
         carene.surFlanc(z, y, p);
         return S9(new THREE.Vector3(s * (p.x + d), y, z), new THREE.Vector3(s, 0, 0));
       };
-      // Fond noir fin épousant exactement le galbe vertical du flanc.
+      const zAv = (u: number) => zO0 + (zO1 - zO0) * (m.id === "stingray" ? 0.44 - 0.34 * Math.sin(u * Math.PI * 0.9) : 0.52 - 0.42 * Math.sin(u * Math.PI * 0.85));
+      const zAr = (u: number) => zO1 - (zO1 - zO0) * (m.id === "stingray" ? 0.04 + 0.12 * (1 - u) : 0.04 + 0.14 * (1 - u));
+      // Cavité sombre trapézoïdale / boomerang devant l'aile arrière.
       for (let i = 0; i < 4; i++) {
-        const ya = y0 + ((y1 - y0) * i) / 4, yb = y0 + ((y1 - y0) * (i + 1)) / 4;
-        const za = zO0 + (zO1 - zO0) * (1 - (i / 4) * 0.45), zb = zO0 + (zO1 - zO0) * (1 - ((i + 1) / 4) * 0.45);
-        so.facette(gE(za, ya, 0.006), gE(zO1, ya, 0.006), gE(zO1, yb, 0.006), M.PLASTIQUE, NOIR);
-        so.facette(gE(za, ya, 0.006), gE(zO1, yb, 0.006), gE(zb, yb, 0.006), M.PLASTIQUE, NOIR);
+        const u0 = i / 4, u1 = (i + 1) / 4;
+        const ya = y0 + (y1 - y0) * u0, yb = y0 + (y1 - y0) * u1;
+        so.facette(gE(zAv(u0), ya, 0.006), gE(zAr(u0), ya, 0.006), gE(zAr(u1), yb, 0.006), M.PLASTIQUE, NOIR);
+        so.facette(gE(zAv(u0), ya, 0.006), gE(zAr(u1), yb, 0.006), gE(zAv(u1), yb, 0.006), M.PLASTIQUE, NOIR);
       }
-      // Lame de guidage d'air verticale inclinée.
-      so.facette(gE(zO0 + 0.03, y0, 0.014), gE(zO0 + 0.06, y0, 0.014), gE(zO0 + 0.18, y1, 0.014), M.LAQUE, NOIR);
-      so.facette(gE(zO0 + 0.03, y0, 0.014), gE(zO0 + 0.18, y1, 0.014), gE(zO0 + 0.15, y1, 0.014), M.LAQUE, NOIR);
-      if (m.id === "absolue") {
-        // C-line chromée emblématique enveloppant l'arrière de la vitre latérale de la Chiron.
-        const pts: THREE.Vector3[] = [];
-        for (let i = 0; i <= 14; i++) {
-          const u = i / 14, ang = -Math.PI * 0.52 + u * Math.PI * 1.04;
-          const z = ca.zMontant + 0.06 - Math.cos(ang) * 0.42, y = (y0 + y1) * 0.52 + Math.sin(ang) * ((y1 - y0) * 0.58);
-          carene.surFlanc(z, y, p);
-          pts.push(new THREE.Vector3(s * (p.x + 0.014), y, z));
+      if (m.id === "stingray") {
+        // Lame wishbone horizontale C8 Z06 : file depuis le pli de porte jusqu'au cœur de l'écope + fin bord avant.
+        const yMid = (y0 + y1) * 0.52;
+        so.facette(gE(zO0 - 0.10, yMid - 0.020, 0.013), gE(zO1 - 0.06, yMid - 0.018, 0.013), gE(zO1 - 0.06, yMid + 0.018, 0.013), M.LAQUE, NOIR);
+        so.facette(gE(zO0 - 0.10, yMid - 0.020, 0.013), gE(zO1 - 0.06, yMid + 0.018, 0.013), gE(zO0 - 0.10, yMid + 0.020, 0.013), M.LAQUE, NOIR);
+        for (let i = 0; i < 4; i++) {
+          const u0 = i / 4, u1 = (i + 1) / 4;
+          const ya = y0 + (y1 - y0) * u0, yb = y0 + (y1 - y0) * u1;
+          so.facette(gE(zAv(u0) - 0.014, ya, 0.012), gE(zAv(u0) + 0.012, ya, 0.012), gE(zAv(u1) + 0.012, yb, 0.012), M.LAQUE, NOIR);
+          so.facette(gE(zAv(u0) - 0.014, ya, 0.012), gE(zAv(u1) + 0.012, yb, 0.012), gE(zAv(u1) - 0.014, yb, 0.012), M.LAQUE, NOIR);
         }
-        so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.014, 6), M.CHROME, CHROME);
+      } else {
+        // Fine ailette horizontale centrée strictement à l'intérieur de l'écope.
+        const yMid = (y0 + y1) * 0.5;
+        so.facette(gE(zAv(0.5) + 0.025, yMid - 0.012, 0.013), gE(zAr(0.5) - 0.025, yMid - 0.012, 0.013), gE(zAr(0.5) - 0.025, yMid + 0.012, 0.013), M.LAQUE, NOIR);
+        so.facette(gE(zAv(0.5) + 0.025, yMid - 0.012, 0.013), gE(zAr(0.5) - 0.025, yMid + 0.012, 0.013), gE(zAv(0.5) + 0.025, yMid + 0.012, 0.013), M.LAQUE, NOIR);
+      }
+      if (m.id === "absolue") {
+        // C-line chromée emblématique de la Chiron : ouverte vers l'avant (-z), plaquée au rail de pavillon jusqu'au bas de caisse.
+        const pts: THREE.Vector3[] = [];
+        const yBas = t.garde + 0.14;
+        for (let i = 0; i <= 16; i++) {
+          const u = i / 16, ang = -Math.PI * 0.44 + u * Math.PI * 0.88;
+          const z = ca.zMontant + 0.05 + Math.cos(ang) * 0.40;
+          const yHautZ = carene.rive(z) - 0.025;
+          const yMid = (yBas + yHautZ) * 0.5, ry = (yHautZ - yBas) * 0.5;
+          const y = Math.min(yHautZ, yMid + Math.sin(ang) * ry);
+          const yLim = carene.haut(z);
+          if (y > yLim) {
+            const x = Math.max(0.2, carene.vitre(z, Math.min(y, carene.rive(z) - 0.01)) + 0.010);
+            pts.push(new THREE.Vector3(s * x, y, z));
+          } else {
+            carene.surFlanc(z, y, p);
+            pts.push(new THREE.Vector3(s * (p.x + 0.010), y, z));
+          }
+        }
+        so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.014, 6), M.CHROME, CHROME);
       }
     }
     // Barquette (criquet) : garde-boues cycle calés sur les roues avant et phares chromés ronds sur pattes propres.
@@ -667,8 +748,16 @@ export function accessoires(ca: Caisse) {
     if (ancien) so.geo(new THREE.CylinderGeometry(0.002, 0.003, 0.42, 5), M.CHROME, CHROME, place(new THREE.Vector3(0.3, p.y + 0.18, c.zHaut + 0.12), [0.45, 0, 0]));
     else so.geo(new THREE.ConeGeometry(0.03, 0.06, 8), M.LAQUE, (h >>> 5) % 2 ? NOIR : couleur, place(new THREE.Vector3(0, p.y + 0.02, z), [-0.5, 0, 0], [0.6, 1, 2.2]));
   }
-  // Becquet de toit des petites sportives ou lèvre de coffre (Mustang, coupés).
-  if (t.becquet && t.corps === "tricorps") {
+  // Becquet de toit des petites sportives, lèvre de coffre (Mustang, coupés) ou becquet bas Z06 (stingray).
+  if (t.becquet && m.id === "stingray") {
+    const z = c.zAr - 0.13; carene.surDessus(z, 0, p);
+    const lg = carene.demi(z) * 1.72, haut = 0.085, y = p.y + haut;
+    so.geo(new THREE.BoxGeometry(lg, 0.022, 0.15), M.LAQUE, NOIR, place(new THREE.Vector3(0, y, z + 0.02), [0.16, 0, 0]), P.AILERON);
+    for (const s of [-1, 1]) {
+      so.geo(new THREE.BoxGeometry(0.022, haut + 0.025, 0.08), M.LAQUE, NOIR, place(new THREE.Vector3(s * lg * 0.34, y - haut / 2, z + 0.01), [-0.1, 0, 0]), P.AILERON);
+      so.geo(new THREE.BoxGeometry(0.012, 0.048, 0.17), M.LAQUE, NOIR, place(new THREE.Vector3(s * lg * 0.5, y + 0.008, z + 0.02), [0.16, 0, 0]), P.AILERON);
+    }
+  } else if (t.becquet && t.corps === "tricorps") {
     const z = c.zAr - 0.12; carene.surDessus(z, 0, p);
     const lg = carene.demi(z) * 1.65;
     so.geo(new THREE.BoxGeometry(lg, 0.038, 0.11), M.LAQUE, NOIR, place(new THREE.Vector3(0, p.y + 0.02, z), [0.22, 0, 0]), P.AILERON);
