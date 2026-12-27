@@ -178,10 +178,16 @@ test("cohérence zones rouges, courbes de couple et géométrie d'empattement de
 test("marques : chaque véhicule a sa marque inventée, un nom unique, et jamais celui d'un vrai constructeur", async () => {
   const { MARQUES } = await import("../src/marques.ts"), { MOTOS } = await import("../src/motos.ts"), { VOITURES } = await import("../src/voitures.ts");
   const vraies = /^(volkswagen|audi|bmw|mercedes|porsche|peugeot|renault|alpine|ferrari|lamborghini|alfa romeo|abarth|fiat|bugatti|rimac|toyota|honda|mazda|nissan|datsun|subaru|suzuki|ford|chevrolet|dodge|jeep|tesla|aston martin|mini|caterham|volvo|singer|yamaha|kawasaki|ducati|triumph|ktm|husqvarna|aprilia|cagiva|royal enfield|harley-davidson|zero|energica)$/i;
+  // Ni marque déformée (deux lettres d'écart ou moins), ni sigle ou nom de modèle déposé.
+  const marques = vraies.source.slice(2, -2).split("|");
+  const modeles = /\b(gti|golf|polo|up!?|touran|tiguan|rs ?\d|m\d{1,3}|\d{3}i|911|gt3|f-?\d{2,3}|812|huracan|aventador|urus|chiron|nevera|giulia|quadrifoglio|208|206|kangoo|a110|cooper|vantage|mustang|raptor|f-?150|hellcat|corvette|wrangler|gt-?r|gt ?86|gr ?86|370 ?z|240 ?z|mx-?\d|wrx|swift|jimny|civic|model|modèle|cybertruck|roadster|mt-?\d+|yzf|r1|r6|cbr?|gb|gsx|ninja|zx|h2|hayabusa|panigale|monster|multistrada|hypermotard|scrambler|bonneville|street triple|speed triple|tiger|daytona|gs|xr|rr|sportster|iron|breakout|softail|rsv4|mito|tzr|rgv|t[ée]n[ée]r[ée]|fjr|wrf?|sr\/?f|ego|gold ?wing)\b/i;
+  const ecart = (x: string, y: string) => { let l = Array.from({ length: y.length + 1 }, (_, i) => i); for (let i = 1; i <= x.length; i++) { const m = [i]; for (let k = 1; k <= y.length; k++) m[k] = Math.min(l[k] + 1, m[k - 1] + 1, l[k - 1] + (x[i - 1] === y[k - 1] ? 0 : 1)); l = m; } return l[y.length]; };
   const noms = new Set<string>();
   for (const [genre, l] of [["moto", MOTOS], ["voiture", VOITURES]] as const) for (const f of l) {
     assert.ok(f.marque && MARQUES[genre].some((m) => m.nom === f.marque), `${f.id} : marque ${f.marque}`);
     assert.ok(!vraies.test(f.marque), `${f.id} : vraie marque ${f.marque}`);
+    for (const m of marques) assert.ok(ecart(f.marque.toLowerCase(), m) > 2, `${f.id} : ${f.marque} imite ${m}`);
+    assert.ok(!modeles.test(f.nom), `${f.id} : ${f.nom} reprend un modèle déposé`);
     assert.ok(!noms.has(f.nom), `nom en double : ${f.nom}`); noms.add(f.nom);
   }
 });

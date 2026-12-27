@@ -4,6 +4,7 @@ import { Atelier, place, toon, type P3 } from "./formes.ts";
 import type { DecorProcedural } from "./carte/renduMonde.ts";
 import { etatCiel, type EtatCiel } from "./heure.ts";
 import { centreObstacle, type Obstacle } from "./chocs.ts";
+import { placerOmbreSol, semerOmbresSol } from "./ombres.ts";
 import { obstaclesGarage } from "./garage.ts";
 import { construireGarage } from "./modeleGarage.ts";
 import { construireRelais } from "./modeleRelais.ts";
@@ -299,6 +300,8 @@ export class Monde {
     couche(2300, 760, 0x9db6cf, 0xf2f6fa, 64); couche(1750, 330, 0x7d9fb0, 0x8fb0bd, 74);
   }
 
+  /** Hauteur et pente du terrain tel qu'il est affiché (facettes de 7 m). */
+  private facette: (x: number, z: number) => { y: number; px: number; pz: number } = () => ({ y: 0, px: 0, pz: 0 });
   private terrain() {
     const pas = 7, x0 = -420, x1 = 1870, z0 = -960, z1 = 660, nx = Math.round((x1 - x0) / pas), nz = Math.round((z1 - z0) / pas);
     const pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [], c = new THREE.Color();
@@ -315,6 +318,11 @@ export class Monde {
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; idx.push(a, d, b, b, d, e);
     }
+    this.facette = (x, z) => {
+      const fx = Math.min(nx - 1e-6, Math.max(0, (x - x0) / pas)), fz = Math.min(nz - 1e-6, Math.max(0, (z - z0) / pas)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j;
+      const h = (k: number, l: number) => pos[(l * (nx + 1) + k) * 3 + 1], a = h(i, j), b = h(i + 1, j), d = h(i, j + 1), e = h(i + 1, j + 1), haut = u + w < 1, gx = haut ? b - a : e - d, gz = haut ? d - a : e - b;
+      return { y: haut ? a + u * gx + w * gz : e - (1 - u) * gx - (1 - w) * gz, px: gx / pas, pz: gz / pas };
+    };
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -417,10 +425,14 @@ export class Monde {
       const type = foret > 0.35 ? (q < 0.82 ? 0 : 1) : q < 0.10 ? 1 : q < 0.2 ? 0 : q < 0.33 ? 2 : q < 0.37 ? 3 : -1;
       if (type < 0) continue;
       const e = type < 2 ? 0.8 + alea() * 0.75 : 0.7 + alea() * 0.9;
-      listes[type].push(place([x, hauteurSol(x, z, p) - 0.12, z], [0, alea() * 6.28, 0], [e, e * (0.9 + alea() * 0.25), e]));
+      listes[type].push(place([x, Math.min(hauteurSol(x, z, p), this.facette(x, z).y) - 0.12, z], [0, alea() * 6.28, 0], [e, e * (0.9 + alea() * 0.25), e]));
       if (type !== 2 && d < 60) this.obstacles.push({ x, z, r: type === 3 ? 0.6 * e : 0.2 * e, nom: type === 3 ? "un rocher" : "un arbre" });
     }
     [sapin, feuillu, buisson, rocher].forEach((a, i) => this.semer(a.geometrie(), listes[i]));
+    // Ombre au pied de chacun, posée sur la facette de terrain affichée.
+    const o = new THREE.Vector3(), t0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), ombres: THREE.Matrix4[] = [];
+    [1.9, 2.1, 0.9, 0.95].forEach((r, i) => { for (const m of listes[i]) { m.decompose(o, q0, t0); const f = this.facette(o.x, o.z); ombres.push(placerOmbreSol(o.x, f.y, o.z, r * t0.x * 1.15, -f.px, -f.pz)); } });
+    this.groupePiste.add(semerOmbresSol(ombres));
     const touffe = new Atelier();
     for (let i = 0; i < 4; i++) touffe.ajouter(new THREE.ConeGeometry(0.05, 0.34, 3), i % 2 ? 0x9bbb5e : 0x7da04c, place([Math.cos(i * 1.7) * 0.1, 0.13, Math.sin(i * 1.7) * 0.1], [Math.sin(i) * 0.4, i, Math.cos(i) * 0.4]));
     const t: THREE.Matrix4[] = [];

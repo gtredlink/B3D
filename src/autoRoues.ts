@@ -104,7 +104,7 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
     so.geo(tour([[r1 + 0.012, xf], [r1 * 0.6, xf - 0.012], [r0, xf - 0.004]], seg), M.ALU, couleur);
     rayons(7, r * 0.03, r * 0.05, 0.004, 0.35);
   } else if (style === "trous") {
-    // Cinq trous diamantés (façon GTI 7) : anneau usiné et 5 larges pétales propres sans chevauchement.
+    // Cinq trous diamantés (façon Tarn Sport) : anneau usiné et 5 larges pétales propres sans chevauchement.
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU;
       so.geo(branche([[r0 * 1.45, r * 0.08, xf - 0.014, a], [r1 * 0.62, r * 0.145, xf - 0.008, a + 0.05], [r1 * 0.96, r * 0.165, xf + 0.001, a + 0.1]], ep * 0.85), M.ALU, couleur);

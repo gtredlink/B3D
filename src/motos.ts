@@ -73,7 +73,7 @@ export interface FicheMoto {
 
 /** 1. Monocylindre 125 cm³ : légère, maniable et économe. */
 export const MONO125: FicheMoto = {
-  id: "mono125", nom: "Mésange 125", categorie: "125", architecture: "Mono 125 cm³",
+  id: "mono125", nom: "Sora 125", categorie: "125", architecture: "Mono 125 cm³",
   description: "Légère et rassurante, idéale pour apprendre les trajectoires et la ville.",
   typeSon: "mono", freinMoteur: 0.65,
   visuel: { style: "125", couleur: 0x2b6cb0, accent: 0xe9eef4, jantes: 0x1b1e24, piloteCouleur: 0x3a4a5e },
@@ -98,7 +98,7 @@ export const MONO125: FicheMoto = {
 
 /** 2. Supermotard mono 450 cm³ : plume, hargneuse, gros frein moteur et débattements souples. */
 export const SUPERMOTARD: FicheMoto = {
-  id: "supermotard", nom: "Faucon 450 SM", categorie: "Supermotard", architecture: "Mono 450 cm³",
+  id: "supermotard", nom: "Motard 450", categorie: "Supermotard", architecture: "Mono 450 cm³",
   description: "Poids plume, gros frein moteur et wheelings faciles. Vive dans les épingles.",
   typeSon: "mono", freinMoteur: 1.55, adherenceTerre: 0.35,
   visuel: { style: "supermotard", couleur: 0xe8ebef, accent: 0xf2c21c, jantes: 0x1b1e24, piloteCouleur: 0x262934 },
@@ -123,7 +123,7 @@ export const SUPERMOTARD: FicheMoto = {
 
 /** Base des classiques dérivées (Hirondelle, Buse) : mono 500 plus vif que celui de l'Alouette, jamais proposé tel quel. */
 const RETRO: FicheMoto = {
-  id: "mono500", nom: "Alouette 500 TT", categorie: "Néo-rétro", architecture: "Mono 500 cm³",
+  id: "mono500", nom: "Alouette 500", categorie: "Néo-rétro", architecture: "Mono 500 cm³",
   description: "Gros mono à air en tenue de café racer : bracelets, selle monoplace à dosseret, moteur et jantes noirs, gros frein moteur et caractère à chaque coup de piston.",
   typeSon: "mono", freinMoteur: 1.6, adherenceTerre: 0.25,
   visuel: { style: "retro500", couleur: 0x35525f, accent: 0xe6dcc3, jantes: 0x17181b, piloteCouleur: 0x3b3532 },
@@ -162,7 +162,7 @@ export const MONO500: FicheMoto = {
 
 /** 4. Roadster bicylindre (référence d'origine, paramètres physiques inchangés). */
 export const ROADSTER: FicheMoto = {
-  id: "roadster", nom: "Vireo 750 R", categorie: "Roadster", architecture: "V-Twin 90° 821 cm³",
+  id: "roadster", nom: "Astore 821", categorie: "Roadster", architecture: "V-Twin 90° 821 cm³",
   description: "Cadre treillis rouge, jantes dorées et bicylindre en L : l'italienne agile, pleine à mi-régime.",
   typeSon: "twin", freinMoteur: 1.0,
   visuel: { style: "roadster", couleur: 0xd8372f, accent: 0xe4e8ee, jantes: 0xd59a35, piloteCouleur: 0x2d4f7f },
@@ -185,9 +185,9 @@ export const ROADSTER: FicheMoto = {
   pneuArriere: { mu: 1.2, derive: 24, carrossage: 1.0, glissement: 18, relaxation: 0.11, chargeRef: 1400 },
 };
 
-/** 5. Scrambler 900 bicylindre 270° (type Triumph Scrambler 900) : couple gras, double pot haut, à l'aise sur terre. */
+/** 5. Scrambler 900 bicylindre 270° : couple gras, double pot haut, à l'aise sur terre. */
 export const TRAIL: FicheMoto = {
-  id: "trail", nom: "Scrambler 900", categorie: "Scrambler", architecture: "Twin 900 · 270°",
+  id: "trail", nom: "Rambler 900", categorie: "Scrambler", architecture: "Twin 900 · 270°",
   description: "Bicylindre 900 calé à 270°, gros couple dès le bas régime, double pot haut et à l'aise sur terre.",
   typeSon: "twin", freinMoteur: 1.45, adherenceTerre: 0.55,
   visuel: { style: "trail", couleur: 0x2f5a3e, accent: 0xd8dce2, jantes: 0x262934, piloteCouleur: 0x4b3d30 },
@@ -212,7 +212,7 @@ export const TRAIL: FicheMoto = {
 
 /** 6. Custom V-Twin 1200 cm³ : basse, lourde, empattement long, couple gras sans effet dragster. */
 export const CUSTOM: FicheMoto = {
-  id: "custom", nom: "Bison 1200 V", categorie: "Custom", architecture: "V-Twin 1 200 cm³",
+  id: "custom", nom: "Prairie 1200", categorie: "Custom", architecture: "V-Twin 1 200 cm³",
   description: "V-Twin 45° coupleux et posé, assise basse, commandes avancées et gros grondement grave.",
   typeSon: "vtwin", freinMoteur: 1.45,
   visuel: { style: "custom", couleur: 0x262934, accent: 0xb4bcc8, jantes: 0xc2c8d2, piloteCouleur: 0x3b3532 },
@@ -237,7 +237,7 @@ export const CUSTOM: FicheMoto = {
 
 /** 7. Roadster 3 cylindres 900 cm³ : hargneux en haut, plein en bas. */
 export const TRIPLE: FicheMoto = {
-  id: "triple", nom: "Guêpe 900 RS", categorie: "Roadster+", architecture: "3 cyl 900 cm³",
+  id: "triple", nom: "Triade 900", categorie: "Roadster+", architecture: "3 cyl 900 cm³",
   description: "Couple généreux dès le bas régime et allonge de 4 cylindres.",
   typeSon: "triple", freinMoteur: 0.90,
   visuel: { style: "triple", couleur: 0x1c3f8f, accent: 0x4fc3e8, jantes: 0x1b1d22, piloteCouleur: 0x262934 },
@@ -262,7 +262,7 @@ export const TRIPLE: FicheMoto = {
 
 /** 8. Supersport 600 cm³ 4 cylindres : 122 ch, 16 200 tr/min, empattement court et poids plume. */
 export const SUPERSPORT600: FicheMoto = {
-  id: "supersport600", nom: "Frelon 600 RR", categorie: "Supersport", architecture: "4 cyl 600 · 16 200 tr",
+  id: "supersport600", nom: "Hayase 600", categorie: "Supersport", architecture: "4 cyl 600 · 16 200 tr",
   description: "Quatre-cylindres 600 cm³ prenant 16 200 tr/min, empattement court et poids plume pour les enchaînements.",
   typeSon: "i4", freinMoteur: 0.70, appuiAero: 0.06,
   visuel: { style: "supersport", couleur: 0xf0f2f5, accent: 0xd62828, jantes: 0x1d2028, piloteCouleur: 0x262934 },
@@ -287,7 +287,7 @@ export const SUPERSPORT600: FicheMoto = {
 
 /** 9. Hypersportive 4 cylindres 1000 cm³ : 207 ch, 14 500 tr/min, appui aéro et freins puissants. */
 export const SPORTIVE: FicheMoto = {
-  id: "sportive", nom: "Fauvette 1000 RR", categorie: "Sportive", architecture: "4 cyl 1 000 cm³",
+  id: "sportive", nom: "Falke 1000", categorie: "Sportive", architecture: "4 cyl 1 000 cm³",
   description: "207 ch dans les tours, châssis acéré, ailerons et gommes hypersport. Exigeante à la limite.",
   typeSon: "i4", freinMoteur: 0.75, appuiAero: 0.12,
   visuel: { style: "sportive", couleur: 0x2557a7, accent: 0xf4efe2, jantes: 0xd8372f, piloteCouleur: 0xd8372f },
@@ -310,10 +310,10 @@ export const SPORTIVE: FicheMoto = {
   pneuArriere: { mu: 1.30, derive: 25, carrossage: 1.02, glissement: 19, relaxation: 0.10, chargeRef: 1500 },
 };
 
-/** 10. Superbike 4 cylindres Crossplane 998 cm³ (type Yamaha R1). */
+/** 10. Superbike 4 cylindres Crossplane 998 cm³. */
 export const R1_CP4: FicheMoto = {
-  id: "r1_cp4", nom: "Kaze R1 CP4", categorie: "Superbike", architecture: "4 cyl Crossplane 998",
-  description: "Quatre-cylindres calé en croix au grondement typé MotoGP, empattement court et motricité incisive.",
+  id: "r1_cp4", nom: "Hayase 1000", categorie: "Superbike", architecture: "4 cyl Crossplane 998",
+  description: "Quatre-cylindres calé en croix au grondement de prototype, empattement court et motricité incisive.",
   typeSon: "cp4", freinMoteur: 0.85, appuiAero: 0.14,
   visuel: { style: "r1", couleur: 0x1b46a8, accent: 0xd8dce2, jantes: 0x1b46a8, piloteCouleur: 0x1b3a7a },
   masse: 201, pilote: 80,
@@ -335,10 +335,10 @@ export const R1_CP4: FicheMoto = {
   pneuArriere: { mu: 1.32, derive: 25.5, carrossage: 1.02, glissement: 19, relaxation: 0.10, chargeRef: 1500 },
 };
 
-/** 11. Superbike V4 1 103 cm³ Twin-Pulse (type Ducati Panigale V4 S). */
+/** 11. Superbike V4 1 103 cm³. */
 export const PANIGALE_V4: FicheMoto = {
-  id: "panigale_v4", nom: "Corsa V4 S", categorie: "Superbike", architecture: "V4 1 103 cm³ · Desmo",
-  description: "V4 à 90° Twin-Pulse de 215 ch, ailerons biplans carbone, freinage puissant et partie-cycle affûtée.",
+  id: "panigale_v4", nom: "Corsa V4", categorie: "Superbike", architecture: "V4 90° 1 103 cm³",
+  description: "V4 à 90° de 215 ch à allumages groupés, ailerons biplans carbone, freinage puissant et partie-cycle affûtée.",
   typeSon: "v4", freinMoteur: 0.90, appuiAero: 0.24,
   visuel: { style: "v4", couleur: 0xc81c1c, accent: 0x1c1f26, jantes: 0xc99c38, piloteCouleur: 0xb81c1c },
   masse: 195, pilote: 80,
@@ -362,7 +362,7 @@ export const PANIGALE_V4: FicheMoto = {
 
 /** 12. Grande Routière GT 4 cylindres 1300 cm³ : confort, protection, gros réservoir. */
 export const GT: FicheMoto = {
-  id: "gt", nom: "Albatros 1300 GT", categorie: "Routière", architecture: "4 cyl 1 300 cm³",
+  id: "gt", nom: "Tabi 1300", categorie: "Routière", architecture: "4 cyl 1 300 cm³",
   description: "Très stable à haute vitesse sur les longs trajets avec 24 L d'autonomie.",
   typeSon: "i4", freinMoteur: 0.80,
   visuel: { style: "gt", couleur: 0x5c6678, accent: 0xd59a35, jantes: 0x8a92a0, piloteCouleur: 0x2b2f3a },
@@ -387,7 +387,7 @@ export const GT: FicheMoto = {
 
 /** 10. Moto électrique prise directe : couple instantané, zéro boîte, aucune perte en altitude. */
 export const MOTO_ELEC: FicheMoto = {
-  id: "electrique", nom: "Voltige E-R", categorie: "Électrique", architecture: "Électrique direct",
+  id: "electrique", nom: "Volute", categorie: "Électrique", architecture: "Électrique direct",
   description: "Couple instantané sans boîte de vitesses, sifflement discret et pleine puissance en altitude.",
   typeSon: "elec", freinMoteur: 1.6, electrique: true,
   visuel: { style: "electrique", couleur: 0xe8edf2, accent: 0x3ec4c4, jantes: 0x1d2028, piloteCouleur: 0x1d2030 },

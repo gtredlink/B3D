@@ -104,7 +104,7 @@ export function faces(ca: Caisse) {
     for (let i = 0; i < seg; i++) so.facette(ctr, ring[i], ring[(i + 1) % seg], mat, coul, piece);
   };
 
-  /** Anneau creux rond ou ovale (feux ronds GT-R/Ferrari, angel eyes BMW, calandre ovale). */
+  /** Anneau creux rond ou ovale (feux ronds Godai, Corsaro, angel eyes Isarwerk, calandre ovale). */
   const anneau = (sens: number, cx: number, cy: number, rxIn: number, ryIn: number, rxOut: number, ryOut: number, dep: number, mat: number, coul: number, piece = 0, seg = 20) => {
     const ri: number[][] = [], ro: number[][] = [];
     for (let i = 0; i < seg; i++) {
@@ -131,7 +131,7 @@ export function faces(ca: Caisse) {
     }
   };
 
-  /** Disque ou anneau posé sur le galbe supérieur du capot/aile avant (911 GT3 RS). */
+  /** Disque ou anneau posé sur le galbe supérieur du capot/aile avant (Boxer Piste). */
   const surDessusPt = (x: number, z: number, dep: number) => {
     const xc = Math.min(Math.max(0, x), Math.max(0.02, carene.demi(z) - 0.035));
     const e = 0.02, p = carene.surDessus(z, xc, new THREE.Vector3());
@@ -225,7 +225,7 @@ export function faces(ca: Caisse) {
       patch(-1, W * 0.62, W * 0.86, yB + 0.20, yB + 0.25, 0.012, M.PHARE, ARGENT, 0, 4, 1);
       xPhIn = W * 0.5; yPhBas = y - 0.05; yPhHaut = y + 0.03;
     } else if (m.id === "berline_l6") {
-      // BMW 340i : boîtier effilé sous la ligne d'aile, double anneau « angel eyes » par côté.
+      // Isar L6 : boîtier effilé sous la ligne d'aile, double anneau « angel eyes » par côté.
       const x0 = W * 0.43, x1 = W * 0.89, cy = Math.min(maxYAv - 0.09, yN - 0.105);
       const yBas = (u: number) => cy - 0.050 + u * 0.012, yHaut = (u: number) => cy + 0.044 + u * 0.030;
       patch(-1, x0, x1, yBas, yHaut, 0.009, M.LAQUE, FOND, 0, 10, 2);
@@ -239,7 +239,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.050, x1 - 0.008, (u) => yBas(0.86 + 0.14 * u) + 0.008, (u) => yBas(0.86 + 0.14 * u) + 0.030, 0.019, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.05; yPhHaut = cy + 0.075;
     } else if (m.id === "ambassade" || m.id === "taxi_diesel") {
-      // Mercedes Classe E : optique effilé, sourcil LED supérieur, deux projecteurs à LED.
+      // Kontor : optique effilé, sourcil LED supérieur, deux projecteurs à LED.
       const x0 = W * 0.47, x1 = W * 0.90, cy = Math.min(maxYAv - 0.085, yN - 0.095);
       const yBas = (u: number) => cy - 0.042 - u * 0.008, yHaut = (u: number) => cy + 0.045 - u * 0.017;
       patch(-1, x0, x1, yBas, yHaut, 0.009, M.LAQUE, FOND, 0, 10, 2);
@@ -280,7 +280,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.050, x1 - 0.008, (u) => yBas(0.86 + 0.14 * u) + 0.008, (u) => yBas(0.86 + 0.14 * u) + 0.024, 0.019, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.055;
     } else if (m.id === "avant_rs") {
-      // Audi RS6 : boîtier anguleux, signature LED en segments verticaux.
+      // Basalt : boîtier anguleux, signature LED en segments verticaux.
       const x0 = W * 0.46, x1 = W * 0.90, cy = Math.min(maxYAv - 0.085, yN - 0.09);
       const yBas = (u: number) => cy - 0.044 + u * 0.010, yHaut = (u: number) => cy + 0.038 + u * 0.012;
       patch(-1, x0, x1, yBas, yHaut, 0.009, M.LAQUE, FOND, 0, 10, 2);
@@ -412,7 +412,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.056, x1 - 0.012, (u) => yBas(0.88 + 0.12 * u) + 0.008, (u) => yHaut(0.88 + 0.12 * u) - 0.008, 0.018, M.CLIGNO, 0, 0, 2, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.03; yPhHaut = cy + 0.072;
     } else if (ID === "kitsune") {
-      // Nissan Z : optiques très fins et tendus vers l'aile, signature LED double trait.
+      // Kitsune : optiques très fins et tendus vers l'aile, signature LED double trait.
       const x0 = W * 0.44, x1 = W * 0.88, cy = Math.min(maxYAv - 0.075, yN - 0.105);
       const yBas = (u: number) => cy - 0.018 + u * 0.012;
       const yHaut = (u: number) => cy + 0.014 + u * 0.034;
@@ -461,7 +461,7 @@ export function faces(ca: Caisse) {
       patch(-1, W * 0.80, W * 0.88, yB + 0.135, yB + 0.150, 0.014, M.CLIGNO, 0, 0, 3, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.075;
     } else if (m.id === "supercar" || m.id === "tempete") {
-      // Lamborghini Huracán / Aventador SVJ : boîtier effilé et anguleux, signature LED en Y blanche.
+      // Novillo / Burrasca : boîtier effilé et anguleux, signature LED en Y blanche.
       const svj = m.id === "tempete";
       const cy = Math.min(maxYAv - (svj ? 0.075 : 0.068), yN - (svj ? 0.075 : 0.085));
       const x0 = W * (svj ? 0.34 : 0.38), x1 = W * (svj ? 0.92 : 0.90), hh = svj ? 0.054 : 0.044;
@@ -479,7 +479,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.085, x1 - 0.012, (u) => yA(0.86 + 0.14 * u) - hB(0.86) * 0.72, (u) => yA(0.86 + 0.14 * u) - hB(0.86) * 0.40, 0.017, M.CLIGNO, 0, 0, 2, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - hh - 0.02; yPhHaut = cy + hh + 0.05;
     } else if (m.id === "corsaire") {
-      // Ferrari F8 Tributo : optique fine remontant vers l'aile, croc LED et deux projecteurs.
+      // Corsaro : optique fine remontant vers l'aile, croc LED et deux projecteurs.
       const x0 = W * 0.42, x1 = W * 0.89, cy = Math.min(maxYAv - 0.075, yN - 0.095);
       const yBas = (u: number) => cy - 0.026 + u * 0.036, yHaut = (u: number) => cy + 0.028 + u * 0.032;
       patch(-1, x0, x1, yBas, yHaut, 0.009, M.LAQUE, NOIR, 0, 9, 2);
@@ -528,7 +528,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.06, x1 - 0.015, yA(0.9) - 0.03, yA(0.9) - 0.01, 0.017, M.CLIGNO, 0, 0, 2, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.04;
     } else if (o === "oval911") {
-      // Porsche 911 GT3 RS : optiques ovales inclinées posées sur le galbe supérieur des ailes avant.
+      // Boxer Piste : optiques ovales inclinées posées sur le galbe supérieur des ailes avant.
       const cx = W * 0.66, cz = c.zAv + t.aAv * 0.72;
       disqueDessus(cx, cz, 0.12, 0.175, 0.010, M.LAQUE, FOND, 20);
       anneauDessus(cx, cz, 0.104, 0.155, 0.122, 0.178, 0.014, M.CHROME, CHROME, 20);
@@ -631,7 +631,7 @@ export function faces(ca: Caisse) {
         (u) => { const w = 0.74 + 0.20 * u; return yBasS(w) + (yHautS(w) - yBasS(w)) * 0.26; }, 0.014, M.CLIGNO, 0, 0, 3, 1);
       xPhIn = x0 - 0.004; yPhBas = yBasS(0.6); yPhHaut = yMaxPh;
     } else if (m.signature === "gti7") {
-      // GTI : optique fine à signature LED en U encadrant le projecteur, liseré rouge en bas.
+      // Tarn : optique fine à signature LED en U encadrant le projecteur, liseré rouge en bas.
       const x0 = W * 0.42, x1 = W * 0.88, cy = Math.min(maxYAv - 0.075, yN - 0.095), hh = 0.054;
       patch(-1, x0, x1, cy - hh, cy + hh, 0.008, M.LAQUE, FOND, 0, 8, 2);
       patch(-1, x0 + 0.012, x1 - 0.030, cy - hh + 0.010, cy + hh - 0.010, 0.012, M.PHARE, ARGENT, 0, 7, 2);
@@ -773,7 +773,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.042, x1 - 0.006, cy - 0.028, cy + 0.028, 0.021, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - hh; yPhHaut = cy + hh;
     } else if (o === "tribar") {
-      // Mustang GT 5.0 : optique effilée, projecteur rond et trois barres LED diagonales caractéristiques.
+      // Palomino V8 : optique effilée, projecteur rond et trois barres LED diagonales caractéristiques.
       const x0 = W * 0.42, x1 = W * 0.88, cy = Math.min(maxYAv - 0.075, yN - 0.105), hh = 0.050;
       const ySl = (u: number) => cy + (u - 0.45) * 0.050;
       patch(-1, x0, x1, (u) => ySl(u) - hh, (u) => ySl(u) + hh, 0.010, M.LAQUE, NOIR, 0, 10, 3);
@@ -786,7 +786,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.060, x1 - 0.012, (u) => ySl(0.88 + 0.12 * u) - hh * 0.64, (u) => ySl(0.88 + 0.12 * u) + hh * 0.64, 0.018, M.CLIGNO, 0, 0, 2, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - hh - 0.01; yPhHaut = cy + hh + 0.03;
     } else if (o === "c8") {
-      // Corvette C8 Z06 : optiques effilées remontant vers les ailes, double projecteur LED et signature DRL en boomerang.
+      // Kestrel V8 : optiques effilées remontant vers les ailes, double projecteur LED et signature DRL en boomerang.
       const x0 = W * 0.42, x1 = W * 0.90, cy = Math.min(maxYAv - 0.08, yN - 0.095);
       const yBas = (u: number) => cy - 0.038 + u * 0.036;
       const yHaut = (u: number) => cy + 0.026 + u * 0.056;
@@ -802,7 +802,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.052, x1 - 0.010, (u) => yBas(0.88 + 0.12 * u) + 0.010, (u) => yHaut(0.88 + 0.12 * u) - 0.010, 0.018, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.068;
     } else if (o === "y_led") {
-      // Lamborghini / supercar anguleuse : lame effilée + signature LED en Y.
+      // Toroni / supercar anguleuse : lame effilée + signature LED en Y.
       const x0 = W * 0.38, x1 = W * 0.89, cy = Math.min(maxYAv - 0.07, yN - 0.085), hh = 0.048;
       const ySl = (u: number) => cy + u * 0.045;
       patch(-1, x0, x1, (u) => ySl(u) - hh * (0.75 + 0.4 * u), (u) => ySl(u) + hh * (0.75 + 0.4 * u), 0.009, M.LAQUE, NOIR, 0, 8, 2);
@@ -824,7 +824,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.042, x1 - 0.008, cy - 0.026, cy + 0.026, 0.018, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - hh; yPhHaut = cy + hh;
     } else if (o === "ange") {
-      // BMW : double anneau "Angel Eyes" dans un boîtier effilé généreux.
+      // Isarwerk : double anneau "Angel Eyes" dans un boîtier effilé généreux.
       const x0 = W * 0.34, x1 = W * 0.89, cy = Math.min(maxYAv - 0.085, yN - 0.10), hh = 0.064;
       patch(-1, x0, x1, (u) => cy - hh + u * 0.015, (u) => cy + hh + u * 0.025, 0.009, M.LAQUE, FOND, 0, 8, 2);
       for (const xf of [0.28, 0.63]) {
@@ -865,7 +865,7 @@ export function faces(ca: Caisse) {
   if (m.id === "monolithe") {
     patch(-1, 0, W * 0.90, yB + 0.02, yB + 0.17, 0.008, M.PLASTIQUE, 0x141519, P.PC_AV, 10, 2);
   } else if (m.id === "berline_l6") {
-    // Haricots jumeaux BMW à cadre chrome et barrettes verticales, prises d'air latérales basses.
+    // Haricots jumeaux Isarwerk à cadre chrome et barrettes verticales, prises d'air latérales basses.
     const y0 = Math.max(yInf0 + 0.05, yPhBas - 0.06), y1 = Math.min(maxYAv - 0.012, yPhHaut + 0.035);
     const xK0 = 0.028, xK1 = Math.min(W * 0.32, Math.max(0.20, xPhIn - 0.015));
     patch(-1, xK0 - 0.016, xK1 + 0.014, y0 - 0.016, y1 + 0.016, 0.011, M.CHROME, CHROME, 0, 5, 2);
@@ -1080,7 +1080,7 @@ export function faces(ca: Caisse) {
     disque(-1, W * 0.77, yPod - 0.004, 0.030, 0.030, 0.018, M.PHARE, BLANC, P.PC_AV, 12);
     xPhIn = Math.max(xPhIn, wTop + 0.01); yPhBas = Math.min(yPhBas, yBot);
   } else if (ID === "kitsune") {
-    // Nissan Z : grande bouche rectangulaire à lames horizontales, encadrée de noir brillant.
+    // Kitsune : grande bouche rectangulaire à lames horizontales, encadrée de noir brillant.
     const y0 = yB + 0.060, y1 = Math.min(maxYAv - 0.075, yN - 0.075);
     const w0 = W * 0.36, w1 = W * 0.40;
     trapeze(-1, w0 - 0.014, w1 + 0.014, y0 - 0.012, y1 + 0.012, 0.009, M.LAQUE, 0x181a1f, 0, 10, 4);
@@ -1205,7 +1205,7 @@ export function faces(ca: Caisse) {
   } else if (cal === "fine" || cal === "nid") {
     const mustang = m.id === "muscle_v8";
     if (mustang) {
-      // Mustang GT 5.0 : grande grille hexagonale noire à nid d'abeille, entrée basse large et écopes latérales.
+      // Palomino V8 : grande grille hexagonale noire à nid d'abeille, entrée basse large et écopes latérales.
       const yTop = Math.min(yPhBas - 0.020, yN - 0.020), yBot = yB + 0.185;
       const wTop = W * 0.46, wBot = W * 0.40;
       trapeze(-1, wBot - 0.014, wTop + 0.014, yBot - 0.012, yTop + 0.012, 0.009, M.LAQUE, 0x181a1f, 0, 8, 3);
@@ -1263,7 +1263,7 @@ export function faces(ca: Caisse) {
       }
     }
   } else if (cal === "double") {
-    // Haricots BMW.
+    // Haricots Isarwerk.
     const y0 = Math.max(yInf0 + 0.06, yPhBas - 0.12), y1 = Math.min(maxYAv - 0.02, yPhHaut + 0.01);
     const xK0 = 0.022, xK1 = Math.min(W * 0.34, Math.max(0.18, xG - 0.02));
     patch(-1, xK0 - 0.012, xK1 + 0.012, y0 - 0.012, y1 + 0.012, 0.011, M.CHROME, m.id === "m4" ? NOIR : CHROME, 0, 4, 2);
@@ -1395,7 +1395,7 @@ export function faces(ca: Caisse) {
     patch(-1, W * 0.52, W * 0.84, yB + 0.050, yB + 0.155, 0.010, M.PLASTIQUE, NOIR, P.PC_AV, 8, 2);
     for (const xf of [0.60, 0.74]) patch(-1, W * (xf - 0.008), W * (xf + 0.008), yB + 0.056, yB + 0.150, 0.016, M.LAQUE, 0x20232a, P.PC_AV, 2, 1);
   } else if (m.id === "supercar" || m.id === "tempete") {
-    // Lamborghini : deux grandes bouches anguleuses séparées par la lame de nez peinte, + lame centrale basse.
+    // Toroni : deux grandes bouches anguleuses séparées par la lame de nez peinte, + lame centrale basse.
     const yL0 = yB + 0.065, yL1 = Math.min(yPhBas - 0.035, yB + 0.285);
     if (yL1 - yL0 > 0.05) {
       if (m.id === "tempete") {
@@ -1413,7 +1413,7 @@ export function faces(ca: Caisse) {
       patchDessus(W * 0.34, W * 0.42, c.zBaie - 0.58, c.zBaie - 0.42, 0.007, M.LAQUE, NOIR, P.CAPOT, 3, 1);
     }
   } else if (m.id === "corsaire") {
-    // Ferrari F8 : large bouche centrale en fer à cheval bas + écopes latérales et freins.
+    // Corsaro : large bouche centrale en fer à cheval bas + écopes latérales et freins.
     const yL0 = yB + 0.055, yL1 = Math.min(yPhBas - 0.035, yB + 0.30);
     if (yL1 - yL0 > 0.05) {
       patch(-1, 0, W * 0.46, (u) => yL0 + 0.030 * u * u, (u) => yL1 - 0.015 * u * u, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 8, 2);
@@ -1472,7 +1472,7 @@ export function faces(ca: Caisse) {
     patch(-1, 0, W * 0.40, yPhHaut - 0.016, yPhHaut - 0.004, 0.021, M.PHARE, 0xf4f8ff, 0, 8, 1);
     patch(-1, 0, W * 0.40, yPhHaut - 0.027, yPhHaut - 0.019, 0.021, M.LAQUE, 0x2f7bff, 0, 8, 1);
   }
-  // Liseré rouge signature GTI 7 traversant la calandre jusqu'aux optiques.
+  // Liseré rouge signature Tarn Sport traversant la calandre jusqu'aux optiques.
   if (ca.m.signature === "gti7") {
     const yL = yPhBas + 0.025;
     patch(-1, 0, W * 0.86, yL - 0.011, yL + 0.011, 0.021, M.LAQUE, ROUGE_GTI, 0, 8, 1);
@@ -1525,7 +1525,7 @@ export function faces(ca: Caisse) {
   // Blocs optiques arrière spécifiques (LED, signatures de marque évoquées sans logo).
   const bandeR = (x0: number, x1: number, y0: number, y1: number, mat: number, coul: number, dep = 0.016, piece = 0) => patch(1, x0, x1, y0, y1, dep, mat, coul, piece, 8, 1);
   if (m.id === "berline_l6") {
-    // BMW : feu en L rouge vif (barre haute + retour vertical extérieur), recul et clignotant.
+    // Isarwerk : feu en L rouge vif (barre haute + retour vertical extérieur), recul et clignotant.
     const x0 = W * 0.30, x1 = W * 0.92, hh = 0.068;
     patch(1, x0 - 0.006, x1 + 0.004, cyR - hh - 0.008, cyR + hh + 0.008, 0.008, M.LAQUE, FOND, 0, 10, 2);
     patch(1, x0 + 0.01, x1 - 0.03, cyR - hh + 0.012, cyR + hh - 0.012, 0.013, M.FEU, ROUGE_FOND, 0, 8, 1);
@@ -1534,7 +1534,7 @@ export function faces(ca: Caisse) {
     bandeR(x0 + 0.03, x0 + 0.13, cyR - hh + 0.018, cyR + hh - 0.036, M.FEU, RECUL, 0.016);
     bandeR(x0 + 0.16, x0 + 0.24, cyR - hh + 0.018, cyR + hh - 0.036, M.CLIGNO, 0, 0.016);
   } else if (m.id === "ambassade" || m.id === "taxi_diesel") {
-    // Mercedes : feu fin à double bande LED rouge, recul et clignotant intégrés.
+    // Sternau : feu fin à double bande LED rouge, recul et clignotant intégrés.
     const x0 = W * 0.34, x1 = W * 0.93, hh = 0.068;
     patch(1, x0, x1, cyR - hh, cyR + hh, 0.008, M.LAQUE, NOIR, 0, 10, 2);
     patch(1, x0 + 0.015, x1 - 0.05, cyR - hh + 0.012, cyR + hh - 0.012, 0.013, M.FEU, ROUGE, 0, 8, 1);
@@ -1576,7 +1576,7 @@ export function faces(ca: Caisse) {
     bandeR(W * 0.30, W * 0.44, cyR - hh + 0.02, cyR + hh - 0.042, M.FEU, RECUL, 0.016);
     bandeR(x1 - 0.15, x1 - 0.07, cyR - hh + 0.02, cyR + hh - 0.042, M.CLIGNO, 0, 0.016);
   } else if (m.id === "avant_rs") {
-    // Audi RS6 : feux fins à segments LED, bandeau rouge continu entre les feux.
+    // Basalt : feux fins à segments LED, bandeau rouge continu entre les feux.
     const x0 = W * 0.44, x1 = W * 0.91, hh = 0.052;
     patch(1, 0, x1, cyR - 0.014, cyR + 0.014, 0.008, M.LAQUE, 0x15171b, 0, 12, 1);
     patch(1, x0, x1, cyR - hh, cyR + hh, 0.009, M.LAQUE, 0x0e1013, 0, 8, 2);
@@ -1670,7 +1670,7 @@ export function faces(ca: Caisse) {
     patch(1, W * 0.66, W * 0.80, (u) => ySl(0.68 + 0.14 * u) - 0.038, (u) => ySl(0.68 + 0.14 * u) - 0.022, 0.018, M.CLIGNO, 0, 0, 3, 1);
     patch(1, W * 0.42, W * 0.56, (u) => ySl(0.44 + 0.12 * u) - 0.038, (u) => ySl(0.44 + 0.12 * u) - 0.022, 0.018, M.FEU, RECUL, 0, 3, 1);
   } else if (ID === "muscle_v8") {
-    // Mustang GT 5.0 : panneau noir brillant pleine largeur et trois barres rouges verticales par côté.
+    // Palomino V8 : panneau noir brillant pleine largeur et trois barres rouges verticales par côté.
     patch(1, 0, W * 0.93, cyR - 0.098, cyR + 0.098, 0.008, M.LAQUE, NOIR, 0, 12, 2);
     for (let i = 0; i < 3; i++) {
       const xb = W * (0.43 + i * 0.145);
@@ -1693,7 +1693,7 @@ export function faces(ca: Caisse) {
     patch(1, 0, W * 0.78, yJ + 0.040, yJ + 0.085, 0.016, M.LAQUE, 0x1e2128, P.PC_AR, 8, 1);
     for (const xf of [0.30, 0.46, 0.62]) patch(1, W * xf - 0.012, W * xf + 0.012, yJ + 0.095, yJ + 0.21, 0.016, M.LAQUE, 0x20232a, P.PC_AR, 2, 1);
   } else if (ID === "kitsune") {
-    // Nissan Z : bandeau arrière noir pleine largeur à doubles lames LED rouges horizontales.
+    // Kitsune : bandeau arrière noir pleine largeur à doubles lames LED rouges horizontales.
     patch(1, 0, W * 0.92, cyR - 0.072, cyR + 0.072, 0.009, M.LAQUE, NOIR, 0, 12, 2);
     for (const dy of [-0.034, 0.006]) patch(1, W * 0.26, W * 0.86, cyR + dy, cyR + dy + 0.020, 0.016, M.FEU, ROUGE_VIF, 0, 8, 1);
     patch(1, W * 0.26, W * 0.86, cyR - 0.010, cyR + 0.004, 0.015, M.FEU, ROUGE, 0, 8, 1);
@@ -1731,7 +1731,7 @@ export function faces(ca: Caisse) {
     patch(1, x1 - 0.11, x1 - 0.025, (u) => ySl(0.84 + 0.16 * u) - hh * 0.66, (u) => ySl(0.84 + 0.16 * u) - hh * 0.12, 0.018, M.CLIGNO, 0, 0, 3, 1);
     patch(1, x0 + 0.03, x0 + 0.13, (u) => ySl(0.03 + 0.13 * u) - hh * 0.62, (u) => ySl(0.03 + 0.13 * u) - hh * 0.06, 0.018, M.FEU, RECUL, 0, 3, 1);
   } else if (m.id === "supercar" || m.id === "tempete") {
-    // Lamborghini : boîtier anguleux et Y rouge vif ouvert vers l'extérieur.
+    // Toroni : boîtier anguleux et Y rouge vif ouvert vers l'extérieur.
     const svj = m.id === "tempete", x0 = W * (svj ? 0.38 : 0.42), x1 = W * 0.92, hh = svj ? 0.062 : 0.052;
     const yA = (u: number) => cyR + (svj ? -0.018 + 0.036 * u : 0.010 - 0.012 * u);
     const yAu = (x: number) => yA(Math.min(1, Math.max(0, (x - x0) / (x1 - x0))));
@@ -1748,7 +1748,7 @@ export function faces(ca: Caisse) {
     for (let i = 0; i < 3; i++) patch(1, 0, W * 0.43, cyR - 0.048 + i * 0.032, cyR - 0.038 + i * 0.032, 0.013, M.PLASTIQUE, 0x26282e, 0, 5, 1);
     louvres(W * 0.18, W * 0.72, c.zPied + 0.05, c.zAr - 0.13, svj ? 4 : 3, 0x0b0c0e, 0, 0.022);
   } else if (m.id === "corsaire") {
-    // Ferrari F8 Tributo : panneau arrière sombre, double feu rond rouge vif par côté, grille centrale.
+    // Corsaro : panneau arrière sombre, double feu rond rouge vif par côté, grille centrale.
     patch(1, W * 0.30, W * 0.91, cyR - 0.090, cyR + 0.076, 0.008, M.PLASTIQUE, 0x0d0e12, 0, 8, 2);
     patch(1, 0, W * 0.30, cyR - 0.070, cyR + 0.060, 0.008, M.PLASTIQUE, 0x121317, 0, 5, 2);
     for (const [xx, rr] of [[W * 0.76, 0.062], [W * 0.57, 0.055]] as const) {
@@ -1806,7 +1806,7 @@ export function faces(ca: Caisse) {
       louvres(W * 0.10, W * 0.72, c.zPied + 0.02, c.zAr - 0.10, 5, 0x0b0c0e, 0, 0.020);
     }
   } else if (fe === "tribar") {
-    // Mustang GT 5.0 / 68 Fastback : panneau noir brillant entre les feux + 3 barres verticales rouge vif par côté.
+    // Palomino V8 / 68 Fastback : panneau noir brillant entre les feux + 3 barres verticales rouge vif par côté.
     patch(1, 0, W * 0.92, cyR - 0.095, cyR + 0.095, 0.008, M.LAQUE, NOIR, 0, 10, 2);
     for (let i = 0; i < 3; i++) {
       const xb = W * (0.48 + i * 0.14);
@@ -1825,7 +1825,7 @@ export function faces(ca: Caisse) {
     patch(1, rx0 + 0.04, rx0 + 0.14, cyR - 0.02, cyR + 0.02, 0.015, M.FEU, RECUL, 0, 2, 1);
     patch(1, rx1 - 0.13, rx1 - 0.04, cyR - 0.02, cyR + 0.02, 0.016, M.CLIGNO, 0, 0, 2, 1);
   } else if (fe === "quad_rond") {
-    // GT-R R35 / Ferrari : 2 grands anneaux ronds rouge vif par côté.
+    // Godai / Cavallari : 2 grands anneaux ronds rouge vif par côté.
     const gtr = m.id === "godai";
     const rOut = gtr ? 0.088 : 0.072, rIn = gtr ? 0.070 : 0.072;
     const x1 = W * 0.74, x2 = W * 0.49;
@@ -1836,7 +1836,7 @@ export function faces(ca: Caisse) {
       disque(1, xx, cyR, rr * 0.42, rr * 0.42, 0.016, xx === x1 ? M.CLIGNO : M.FEU, xx === x1 ? 0 : RECUL, 0, 12);
     }
   } else if (fe === "c8") {
-    // Corvette C8 Z06 : doubles feux arrière anguleux en chevron/L dans un boîtier noir fin + extracteurs d'air dessous.
+    // Kestrel V8 : doubles feux arrière anguleux en chevron/L dans un boîtier noir fin + extracteurs d'air dessous.
     const x0 = W * 0.36, x1 = W * 0.91, hh = 0.068;
     patch(1, x0, x1, cyR - hh, cyR + hh, 0.009, M.LAQUE, NOIR, 0, 8, 2);
     for (const [xa, xb] of [[W * 0.39, W * 0.61], [W * 0.66, W * 0.89]] as const) {
@@ -1851,7 +1851,7 @@ export function faces(ca: Caisse) {
     patch(1, W * 0.56, W * 0.88, cyR - 0.145, cyR - 0.092, 0.009, M.PLASTIQUE, NOIR, P.PC_AR, 5, 1);
     patch(1, W * 0.57, W * 0.87, cyR - 0.123, cyR - 0.114, 0.015, M.PLASTIQUE, 0x26282e, P.PC_AR, 4, 1);
   } else if (fe === "y_led") {
-    // Lamborghini / Urus : boîtier anguleux + Y horizontal rouge vif.
+    // Novillo / Bisonte : boîtier anguleux + Y horizontal rouge vif.
     const x0 = W * 0.38, x1 = W * 0.91, hh = 0.068;
     patch(1, x0, x1, cyR - hh, cyR + hh, 0.009, M.LAQUE, NOIR, 0, 8, 2);
     barre(1, x0 + 0.02, cyR, x1 - 0.16, cyR, 0.014, 0.018, M.FEU, ROUGE_VIF, 0, 4);
@@ -1859,7 +1859,7 @@ export function faces(ca: Caisse) {
     barre(1, x1 - 0.16, cyR, x1 - 0.025, cyR - 0.044, 0.012, 0.018, M.FEU, ROUGE_VIF, 0, 2);
     patch(1, x1 - 0.11, x1 - 0.02, cyR - 0.018, cyR + 0.018, 0.017, M.CLIGNO, 0, 0, 2, 1);
   } else if (fe === "bandeau") {
-    // Bandeau lumineux continu (911 GT3 RS, Chiron, Tesla/Éclair, Boréal RS, Vantage).
+    // Bandeau lumineux continu (Boxer Piste, Absolue, Faradis, Sterling).
     patch(1, 0, W * 0.92, cyR - 0.052, cyR + 0.052, 0.009, M.LAQUE, NOIR, 0, 12, 1);
     patch(1, 0, W * 0.90, cyR - 0.026, cyR + 0.026, 0.016, M.FEU, ROUGE_VIF, 0, 12, 1);
     patch(1, W * 0.68, W * 0.87, cyR - 0.040, cyR - 0.016, 0.019, M.CLIGNO, 0, 0, 3, 1);
@@ -2624,7 +2624,7 @@ export function accessoires(ca: Caisse) {
       so.facette(P3(xb, yD(xb, z0) + 0.004, z0, nx, 0, 0), P3(xb, yD(xb, z1) + 0.002, z1, nx, 0, 0), P3(xb, yD(xb, z0) + 0.002, z0, nx, 0, 0), mat, coul, P.AILERON);
     }
   };
-  // Becquet de toit des petites sportives, lèvre de coffre (Mustang, coupés), becquet bas Z06 (stingray) ou lèvre intégrée.
+  // Becquet de toit des petites sportives, lèvre de coffre (Palomino, coupés), becquet bas (stingray) ou lèvre intégrée.
   // Portrait : becquet, échappement et ouïes propres au modèle, rien de générique.
   if (portrait?.pieces) { portrait.pieces(new Outils(ca, null)); return; }
   if (m.id === "corsaire" || m.id === "absolue") {

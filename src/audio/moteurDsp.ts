@@ -91,7 +91,7 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     cutoffBase: 580, cutoffMax: 2800, pop: 0.30, gain: 0.74,
   },
   cp4: {
-    // 4 en ligne crossplane 270°-180°-90°-180° (type R1)
+    // 4 en ligne crossplane 270°-180°-90°-180°
     angles: [0, 270, 450, 540], poids: [1.14, 0.88, 1.08, 0.92],
     freqDebut: 158, freqPot: 86, decay: 26, h2: 0.30, h3: 0.14, pulseGain: 0.84,
     ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.28, 0.46, 0.34, 0.18], harmoniqueGain: 0.36,
@@ -100,7 +100,7 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     cutoffBase: 480, cutoffMax: 3150, pop: 0.78, gain: 0.76,
   },
   v4: {
-    // V4 90° Twin-Pulse (type Panigale V4)
+    // V4 90° à allumages groupés
     angles: [0, 90, 290, 380], poids: [1.10, 0.94, 1.08, 0.92],
     freqDebut: 172, freqPot: 96, decay: 29, h2: 0.30, h3: 0.16, pulseGain: 0.78,
     ordres: [1.0, 2.0, 3.0, 4.0], ordresGain: [0.24, 0.54, 0.28, 0.22], harmoniqueGain: 0.44,
@@ -351,7 +351,7 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
         // Twin 270° rauque et joueur
         return { ...p, freqDebut: 148, freqPot: 82, decay: 25, pop: 0.50 };
       case "trail":
-        // Scrambler 900 (Triumph 270°) : grondement chaud et profond, pulsations marquées et pétarades franches
+        // Scrambler 900 (270°) : grondement chaud et profond, pulsations marquées et pétarades franches
         return {
           ...p,
           angles: [0, 270], poids: [1.08, 0.90],

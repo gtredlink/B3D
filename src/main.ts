@@ -1772,7 +1772,7 @@ function agir(a: Action) {
   }
   if (!$("campagne").hidden || showroomOuvert() || sansVehicule()) return;
   if (epreuve && (a === "livraisons" || a === "garage" || a === "vehicule" || a === "pluie")) { dire("Pas pendant une épreuve", 1.4); return; }
-  if (epreuve && a === "repartir") { if (!pause) lancerEpreuve(epreuve.s); return; }
+  if (epreuve && a === "repartir" && !v.chute) { if (!pause) lancerEpreuve(epreuve.s); return; }
   if (a === "livraisons") {
     basculerLivraisons();
     return;
@@ -2130,12 +2130,8 @@ function avancer(dt: number) {
       camera.cible = pantin.centre();
     }
     attenteRepart += dt;
-    // On laisse le motard finir sa glissade avant de repartir.
-    if (attenteRepart > 3.2 && (!pantin.actif || pantin.repos || attenteRepart > 8)) {
-      const facture = reparerVehicule(v);
-      placer(projeter(v.x, v.z)?.index ?? 0);
-      if (facture) dire(facture, 4);
-    }
+    // Rien ne relève le véhicule à la place du joueur : on rappelle seulement comment repartir.
+    if (attenteRepart > 2.6 && performance.now() > finMessage) dire(entrees.manette ? "Repartir : bouton X" : "Repartir : bouton ↺ ou touche Retour arrière", 1);
   }
 
   // Sortie dans la mer

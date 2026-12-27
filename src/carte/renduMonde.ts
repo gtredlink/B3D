@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Atelier, place, toon } from "../formes.ts";
 import type { Obstacle } from "../chocs.ts";
+import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
 import { construireGarage } from "../modeleGarage.ts";
 import { construireRelais } from "../modeleRelais.ts";
 import { construireStation } from "../modeleStation.ts";
@@ -963,6 +964,7 @@ export class DecorProcedural {
     const matsArbre: THREE.Matrix4[] = [];
     const matsCypres: THREE.Matrix4[] = [];
     const matsRoc: THREE.Matrix4[] = [];
+    const matsOmbre: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
     const pasVeg = 48;
 
@@ -971,7 +973,13 @@ export class DecorProcedural {
     if (this.carte.plante) for (let kx = 0; kx < nCell; kx++) for (let kz = 0; kz < nCell; kz++) {
       const pl = this.carte.plante(cx * nCell + kx, cz * nCell + kz);
       if (!pl) continue;
-      dummy.position.set(pl.x, pl.y, pl.z);
+      // Pied et ombre posés sur la facette affichée, qui coupe les creux et les bosses entre deux points du maillage.
+      const fx = Math.min(SEG_CHUNK - 1e-6, Math.max(0, (pl.x - x0) / pasG)), fz = Math.min(SEG_CHUNK - 1e-6, Math.max(0, (pl.z - z0) / pasG)), ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, w = fz - iz;
+      const h = (i: number, j: number) => pos.getY(j * nL + i), a = h(ix, iz), b = h(ix, iz + 1), c = h(ix + 1, iz + 1), d = h(ix + 1, iz);
+      const gx = u + w < 1 ? d - a : c - b, gz = u + w < 1 ? b - a : c - d, ySol = u + w < 1 ? a + u * gx + w * gz : c - (1 - u) * gx - (1 - w) * gz;
+      dummy.position.set(pl.x, Math.min(pl.y, ySol), pl.z);
+      const geoPl = pl.genre === "pin" ? this.geoPin : pl.genre === "arbre" ? this.geoArbre : pl.genre === "cypres" ? this.geoCypres : this.geoRoc;
+      matsOmbre.push(placerOmbreSol(pl.x, ySol, pl.z, rayonCouronne(geoPl) * pl.e * 1.18, -gx / pasG, -gz / pasG));
       dummy.rotation.set(0, pl.rot, 0);
       dummy.scale.setScalar(pl.e);
       dummy.updateMatrix();
@@ -994,6 +1002,7 @@ export class DecorProcedural {
     ajouterIm(this.geoArbre, matsArbre);
     ajouterIm(this.geoCypres, matsCypres);
     ajouterIm(this.geoRoc, matsRoc);
+    if (matsOmbre.length) { const im = semerOmbresSol(matsOmbre); groupe.add(im); ims.push(im); }
 
     this.groupe.add(groupe);
     return { groupe, geoTerrain: geo, ims, vu: this.tick };
@@ -1567,6 +1576,8 @@ export class DecorProcedural {
       im.computeBoundingSphere();
       im.castShadow = true;
       this.groupe.add(im);
+      const r = rayonCouronne(this.geoArbreVille);
+      this.groupe.add(semerOmbresSol(arbres.map((t) => placerOmbreSol(t.x, this.carte.hauteurSol(t.x, t.z), t.z, r * t.e * 1.2))));
     }
   }
 

@@ -30,7 +30,7 @@ const pot = (o: Outils, x: number, y: number, r: number, recul = 0.02) => {
 
 export const BERLINES: Record<string, Portrait> = {
   mistral: {
-    // Golf 7 civile : caisse de la VII GTI, calandre mince à jonc chromé, bas de bouclier étiré d'un antibrouillard à l'autre.
+    // Tarn civile : caisse de la Sport 220, calandre mince à jonc chromé, bas de bouclier étiré d'un antibrouillard à l'autre.
     archesPleines: true,
     profil: [[0.000, 0.71], [0.100, 0.775, 0.05], [0.340, 0.868, 0.14], [0.699, 0.936, 0.2], [1.206, 0.984, 0.05], [2.020, 1.433, 0.22], [2.596, 1.470, 0.4], [3.439, 1.443, 0.3], [3.888, 1.378, 0.05], [4.158, 0.999, 0.04], [4.258, 0.91]],
     vitres: [[1.335, 0.917], [2.020, 1.364], [2.348, 1.400], [3.042, 1.396], [3.410, 1.351], [3.589, 1.107], [3.599, 1.066], [3.539, 1.006], [2.387, 0.957]],

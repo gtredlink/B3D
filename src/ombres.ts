@@ -64,6 +64,43 @@ export function textureOmbreMoto(): THREE.CanvasTexture {
   return texMotoCache;
 }
 
+let texFeuillageCache: THREE.DataTexture | null = null;
+/** Tache ronde à bord doux et légèrement irrégulier, sans canevas (utilisable hors navigateur). */
+function textureOmbreFeuillage(): THREE.DataTexture {
+  if (texFeuillageCache) return texFeuillageCache;
+  const n = 64, d = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) / n * 2 - 1, y = (j + 0.5) / n * 2 - 1, a = Math.atan2(y, x), r = Math.hypot(x, y) / (0.9 + 0.06 * Math.sin(a * 5 + 1) + 0.04 * Math.sin(a * 9));
+    const bord = borne((1 - r) / 0.42, 0, 1), k = (j * n + i) * 4;
+    d[k] = 8; d[k + 1] = 12; d[k + 2] = 18; d[k + 3] = 255 * bord * bord * (3 - 2 * bord) * (0.78 + 0.22 * borne(1 - r * 1.6, 0, 1));
+  }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return (texFeuillageCache = t);
+}
+/** Disque d'ombre posé à plat, partagé par tous les arbres : la carte d'ombres du soleil ne couvre que les abords du véhicule. */
+const geoOmbreSol = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+let matOmbreSol: THREE.MeshBasicMaterial | null = null;
+const HAUT = new THREE.Vector3(0, 1, 0);
+/** Ombre au pied d'un arbre : `rayon` de la couronne, normale du sol (nx, 1, nz). */
+export function placerOmbreSol(x: number, y: number, z: number, rayon: number, nx = 0, nz = 0): THREE.Matrix4 {
+  const n = new THREE.Vector3(nx, 1, nz).normalize();
+  return new THREE.Matrix4().compose(new THREE.Vector3(x + n.x * 0.07, y + n.y * 0.07, z + n.z * 0.07), new THREE.Quaternion().setFromUnitVectors(HAUT, n), new THREE.Vector3(rayon, 1, rayon));
+}
+export function semerOmbresSol(matrices: THREE.Matrix4[]): THREE.InstancedMesh {
+  matOmbreSol ??= new THREE.MeshBasicMaterial({ map: textureOmbreFeuillage(), transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const im = new THREE.InstancedMesh(geoOmbreSol, matOmbreSol, matrices.length);
+  matrices.forEach((m, i) => im.setMatrixAt(i, m));
+  im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.renderOrder = 1;
+  return im;
+}
+/** Rayon de la couronne d'un arbre, vu du dessus. */
+export function rayonCouronne(g: THREE.BufferGeometry): number {
+  if (!g.boundingBox) g.computeBoundingBox();
+  const b = g.boundingBox!;
+  return Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z);
+}
+
 export class OmbreContact {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private baseL = 1;

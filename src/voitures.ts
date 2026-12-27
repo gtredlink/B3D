@@ -69,7 +69,7 @@ export interface FicheVoiture {
 
 /** 1. Citadine 3 cyl Turbo traction : légère, vive, roulis marqué. */
 export const CITADINE: FicheVoiture = {
-  id: "citadine", nom: "Pivoine 1.0 T", categorie: "Citadine", architecture: "3 cyl Turbo • Traction",
+  id: "citadine", nom: "Piko 1.0", categorie: "Citadine", architecture: "3 cyl Turbo • Traction",
   description: "Compacte légère à 3 cylindres turbo. Souple, joueuse et économique en carburant.",
   typeSon: "triple", freinMoteur: 0.9,
   turbo: { boost: 0.5, tempsReponse: 0.35, seuilRpm: 2200 },
@@ -95,7 +95,7 @@ export const CITADINE: FicheVoiture = {
 
 /** 2. Châssis de référence des tractions : sert de base aux modèles dérivés et aux tests, n'est plus au catalogue (l'id "gti" y désigne la Braise R). */
 export const GTI: FicheVoiture = {
-  id: "gti", nom: "Braise 260 GTI", categorie: "Compacte", architecture: "4 cyl Turbo • Traction DGL",
+  id: "gti", nom: "Tarn X 320", categorie: "Compacte", architecture: "4 cyl Turbo • Traction DGL",
   description: "Traction survoltée à autobloquant mécanique. Double embrayage qui claque et pète à chaque montée de rapport.",
   doubleEmbrayage: true,
   typeSon: "i4", freinMoteur: 1.0,
@@ -122,7 +122,7 @@ export const GTI: FicheVoiture = {
 
 /** 3. Coupé propulsion 4 cyl atmo (référence d'origine, paramètres physiques inchangés). */
 export const COUPE: FicheVoiture = {
-  id: "coupe", nom: "Solano 200 GT", categorie: "Coupé", architecture: "4 cyl Atmo • Propulsion",
+  id: "coupe", nom: "Kumo 2.0", categorie: "Coupé", architecture: "4 cyl Atmo • Propulsion",
   description: "Équilibre naturel 52/48, direction transparente et dérives progressives à la pédale.",
   typeSon: "i4", freinMoteur: 1.0,
   visuel: { carrosserie: "coupe", couleur: 0xf0a830, aileron: true, jantes: 0xb4bcc8, hauteur: 1.285 },
@@ -147,7 +147,7 @@ export const COUPE: FicheVoiture = {
 
 /** 4. Berline rapide 6 cyl en ligne propulsion : allonge veloutée et grande stabilité. */
 export const BERLINE_L6: FicheVoiture = {
-  id: "berline_l6", nom: "Valmont 340i", categorie: "Berline", architecture: "6 cyl ligne • Propulsion",
+  id: "berline_l6", nom: "Isar L6", categorie: "Berline", architecture: "6 cyl ligne • Propulsion",
   description: "Sonorité feutrée du 6 en ligne, empattement long et relances généreuses à tout régime.",
   typeSon: "l6", freinMoteur: 1.0,
   visuel: { carrosserie: "berline", couleur: 0x3f6e59, jantes: 0xc2c8d2, hauteur: 1.435 },
@@ -172,7 +172,7 @@ export const BERLINE_L6: FicheVoiture = {
 
 /** 5. Muscle Car V8 5.0 atmo propulsion : couple massif, voix grave, allonge jusqu'à 7 200 tr/min. */
 export const MUSCLE_V8: FicheVoiture = {
-  id: "muscle_v8", nom: "Tonnerre V8 5.0", categorie: "Muscle", architecture: "V8 5.0 Atmo • Propulsion",
+  id: "muscle_v8", nom: "Palomino V8", categorie: "Muscle", architecture: "V8 5.0 Atmo • Propulsion",
   description: "Couple massif dès le bas régime, gros frein moteur et arrière joueur sur demande.",
   typeSon: "v8", freinMoteur: 1.3,
   visuel: { carrosserie: "muscle", couleur: 0xb82e2a, jantes: 0x262934, hauteur: 1.381 },
@@ -197,7 +197,7 @@ export const MUSCLE_V8: FicheVoiture = {
 
 /** 6. Rallye 4 cyl Boxer Turbo intégrale : reine des cols mouillés et du gravier. */
 export const RALLYE: FicheVoiture = {
-  id: "rallye", nom: "Cimes RS4", categorie: "Rallye", architecture: "Boxer 4 Turbo • Intégrale",
+  id: "rallye", nom: "Arashi Turbo", categorie: "Rallye", architecture: "Boxer 4 Turbo • Intégrale",
   description: "Motricité intégrale sous la pluie et sur gravier, boost franc dès 2 500 tr/min.",
   typeSon: "boxer", freinMoteur: 1.1, adherenceTerre: 0.45,
   turbo: { boost: 0.85, tempsReponse: 0.38, seuilRpm: 2500 },
@@ -221,9 +221,9 @@ export const RALLYE: FicheVoiture = {
   pneuArriere: { mu: 1.14, derive: 25, carrossage: 0, glissement: 23, relaxation: 0.24, chargeRef: 3600 },
 };
 
-/** 7. Track car Flat-6 4.0 atmo moteur arrière (type Porsche 911 GT3 RS). */
+/** 7. Track car Flat-6 4.0 atmo moteur arrière (type Boxer Piste). */
 export const GT3_RS: FicheVoiture = {
-  id: "gt3rs", nom: "Apex GT3 RS", categorie: "Piste", architecture: "Flat-6 4.0 Atmo • Propulsion",
+  id: "gt3rs", nom: "Boxer Piste 4.0", categorie: "Piste", architecture: "Flat-6 4.0 Atmo • Propulsion",
   description: "Flat-6 atmosphérique hurlant à 9 000 tr/min, moteur arrière, appui DRS massif et train avant chirurgical.",
   typeSon: "flat6", freinMoteur: 1.15, appuiAero: 2.15,
   visuel: { carrosserie: "gt3rs", couleur: 0xeef1f5, aileron: true, jantes: 0xc99c38, hauteur: 1.322 },
@@ -249,7 +249,7 @@ export const GT3_RS: FicheVoiture = {
 
 /** 8. Supercar V10 central arrière : 606 ch, 8 900 tr/min, gros appui aéro. */
 export const SUPERCAR: FicheVoiture = {
-  id: "supercar", nom: "Vento V10", categorie: "Supercar", architecture: "V10 5.2 • Propulsion",
+  id: "supercar", nom: "Novillo V10", categorie: "Supercar", architecture: "V10 5.2 • Propulsion",
   description: "Moteur central hurlant jusqu'à 8 900 tr/min, appui aéro massif et plus de 325 km/h.",
   typeSon: "v10", freinMoteur: 0.95, appuiAero: 1.4,
   visuel: { carrosserie: "supercar", couleur: 0xf26419, aileron: true, jantes: 0x1d2028, hauteur: 1.165 },
@@ -275,7 +275,7 @@ export const SUPERCAR: FicheVoiture = {
 
 /** 9. Tout-terrain 4×4 V6 : lourd, haut perché, débattements souples, passe partout. */
 export const QUATRE4: FicheVoiture = {
-  id: "4x4", nom: "Bivouac 4×4 V6", categorie: "4×4", architecture: "V6 3.5 • Intégrale",
+  id: "4x4", nom: "Ridge V6", categorie: "4×4", architecture: "V6 3.5 • Intégrale",
   description: "Garde au sol relevée, pneus tout-terrain et 78 L de réservoir pour explorer hors bitume.",
   typeSon: "v6", freinMoteur: 1.25, adherenceTerre: 0.65,
   visuel: { carrosserie: "4x4", couleur: 0x6b7c54, jantes: 0x39404e, hauteur: 1.84 },
@@ -300,7 +300,7 @@ export const QUATRE4: FicheVoiture = {
 
 /** 10. Berline électrique bimoteur intégrale : silence, couple immédiat, zéro perte en altitude. */
 export const VOITURE_ELEC: FicheVoiture = {
-  id: "electrique", nom: "Éclair EV AWD", categorie: "Électrique", architecture: "Électrique • Intégrale",
+  id: "electrique", nom: "Volute", categorie: "Électrique", architecture: "Électrique • Intégrale",
   description: "Poussée instantanée sans changement de rapport, centre de gravité bas et 100 % en altitude.",
   typeSon: "elec", freinMoteur: 1.25, electrique: true,
   visuel: { carrosserie: "berline", couleur: 0xe6ebf0, jantes: 0x2b2f3a, hauteur: 1.44 },

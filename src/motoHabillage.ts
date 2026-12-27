@@ -583,7 +583,7 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
         F.de(LENTILLE).bille(0.034 * k, [c0[0], c0[1], c0[2] - 0.016], [1.1, 0.8, 0.45], [0, 0.15, 0.05], 12);
         F.de(BLANC_LED).galet([0.052 * k, 0.008, 0.008], [c0[0] + 0.008, c0[1] + 0.03, c0[2] - 0.02], [0, 0.15, 0.25], 0.003, 1);
       } else if (vr === "trois") {
-        // Sirocco 675 R (Daytona 675 R) : doubles phares cat-eye effilés encadrant la bouche ram-air centrale.
+        // Sirocco 675 : doubles phares cat-eye effilés encadrant la bouche ram-air centrale.
         bandeau([
           [[0.042 * k, yN + 0.010 * k], [0.090 * k, yN + 0.042 * k], [0.146 * k, yN + 0.062 * k]],
           [[0.040 * k, yN - 0.042 * k], [0.096 * k, yN - 0.014 * k], [0.142 * k, yN + 0.024 * k]],
@@ -597,7 +597,7 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
           [[0.044 * k, yN + 0.004 * k], [0.092 * k, yN + 0.032 * k], [0.145 * k, yN + 0.052 * k]],
         ], BLANC_LED, 0.025);
       } else if (v4) {
-        // Panigale V4 : sourcils LED fins horizontaux + logements noirs profonds dessous.
+        // Corsa V4 : sourcils LED fins horizontaux + logements noirs profonds dessous.
         bandeau([
           [[0.042 * k, yN + 0.020 * k], [0.095 * k, yN + 0.028 * k], [0.146 * k, yN + 0.038 * k]],
           [[0.040 * k, yN - 0.038 * k], [0.095 * k, yN - 0.026 * k], [0.144 * k, yN - 0.006 * k]],
