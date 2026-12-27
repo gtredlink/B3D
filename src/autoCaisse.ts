@@ -89,7 +89,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
       ...(t.troisGlaces ? [fourgon ? zMontant + 0.028 : zPorteAr + 0.05] : []),
     ];
     for (const z of montants) so.inter([(k) => z - demiMont - v()[k + 6], (k) => v()[k + 6] - z - demiMont], (k) => vitre(k) && so.m[k] === M.VERRE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
-    const piedDroit = m.id === "fjord" || m.id === "tribu" || fourgon;
+    const piedDroit = m.id === "fjord" || m.id === "tribu" || fourgon || t.corps === "pickup";
     // Parois quasi verticales (hayon de break carré, monospace, fourgon) : la vitre se découpe en hauteur réelle,
     // la tôle du bas de hayon reste peinte.
     if (piedDroit) {
@@ -102,7 +102,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
         const yJt = t.garde + t.releveAr;
         so.inter([(k) => yJt + 0.06 - v()[k + 1], (k) => v()[k + 1] - (yToit - 0.01), (k) => v()[k] - 0.009, (k) => (c.zFin - 0.01) - v()[k + 2]], (k) => dessus(k) && so.m[k] !== M.VIDE, 0, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x15161a; });
       } else {
-        const fB = m.id === "fjord" ? 0.10 : m.id === "tribu" ? 0.08 : 0.09, fH = m.id === "fjord" ? 0.94 : 0.93;
+        const fB = t.corps === "pickup" ? 0.24 : m.id === "fjord" ? 0.10 : m.id === "tribu" ? 0.08 : 0.09, fH = t.corps === "pickup" ? 0.86 : m.id === "fjord" ? 0.94 : 0.93;
         const y0 = t.pied + fB * (yToit - t.pied), y1 = t.pied + fH * (yToit - t.pied);
         so.ouvrant([(k) => y0 - v()[k + 1], (k) => v()[k + 1] - y1, (k) => (m.id === "fjord" ? 0.075 : 0.085) - v()[k + 8], (k) => zBas - v()[k + 2]], dessus, JONC, verre, NOIR, M.LAQUE);
       }
@@ -116,6 +116,8 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   } else {
     // Découvert : supprime intégralement les cloisons latérales de la nappe vitre, puis ouvre l'habitacle sur le dessus.
     for (let k = 0; k < so.nt; k++) if (so.n[k] === N.VITRE) so.m[k] = M.VIDE;
+    // Rideau vertical derrière la traverse de pare-brise : rien ne doit en pendre, rives comprises.
+    so.inter([(k) => c.zHaut - 0.03 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut + 0.12), (k) => t.ceintAv - 0.005 - v()[k + 1]], dessus, 0, (k) => { so.m[k] = M.VIDE; });
     so.inter([(k) => c.zHaut + 0.02 - v()[k + 7], (k) => v()[k + 7] - c.zFin, (k) => 0.06 - v()[k + 8]], dessus, 0, (k) => { so.m[k] = M.VIDE; });
   }
   // Benne ouverte des pick-ups : fond creusé en plastique brut et parois intérieures.

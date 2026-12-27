@@ -334,8 +334,8 @@ export class Son {
     v(this.moteurGain.gain, m.panneSeche ? 0 : 0.72, 0.05);
 
     // Sifflement de turbine turbo + compresseur mécanique proportionnel au régime
-    v(this.turboOsc.frequency, 1500 + m.pressionTurbo * 1900, 0.12);
-    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * 0.006 : 0, 0.12);
+    v(this.turboOsc.frequency, (m.fiche.typeSon === "diesel" ? 1100 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : 1900), 0.12);
+    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.013 : 0.006) : 0, 0.12);
     const aCompresseur = /compresseur/i.test(m.fiche.architecture);
     v(this.compOsc.frequency, 900 + fracRpm * 3400, 0.04);
     v(this.compGain.gain, aCompresseur && !pause && !this.muet && !m.panneSeche ? charge * fracRpm * 0.011 : 0, 0.05);

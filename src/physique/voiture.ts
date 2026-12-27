@@ -57,8 +57,11 @@ export class Voiture implements Vehicule {
   chocSol = 0;
   private freinRelache = true; // le frein a été relâché depuis l'arrêt : l'appui suivant demande la marche arrière
 
+  /** Moteur vu par la boîte : un diesel change de rapport avant l'essoufflement, sans attendre le rupteur. */
+  private moteurBoite: FicheVoiture;
   constructor(fiche: FicheVoiture) {
     this.fiche = fiche;
+    this.moteurBoite = fiche.typeSon === "diesel" ? { ...fiche, rupteur: Math.round(fiche.rupteur * 0.9) } : fiche;
     const a = fiche.empattement - fiche.cgArriere, l = fiche.voie / 2;
     this.roues = ([[a, -l], [a, l], [-fiche.cgArriere, -l], [-fiche.cgArriere, l]] as const).map(([a, l]) => ({
       a, l, avant: a > 0, w: 0, tour: 0, charge: 0, comp: 0, compV: 0, prevH: 0, pentX: 0, pentY: 0, stat: 0, surArete: false, derive: 0, glis: 0, effort: EFFORT_NUL, sol: PLAT, mod: 1, frein: 0 }));
@@ -348,7 +351,7 @@ export class Voiture implements Vehicule {
       const sens = this.boite.choisir({
         regime: entree * RPM, rapport: this.rapport, demult: (r) => this.demult(r), gaz: cmd.gaz, frein: cmd.freinAvant,
         accelLat: this.u * this.lacet, pente: this.penteLong, accel: this.accelLong, patine: w * f.rayonRoue - this.u > Math.max(2.5, 0.06 * Math.abs(this.u)),
-      }, f, this.aides.modeBoite, dt + this.dtBoite);
+      }, this.moteurBoite, this.aides.modeBoite, dt + this.dtBoite);
       this.dtBoite = 0;
       if (sens) { this.passer(sens); this.attente = this.aides.modeBoite === "sport" ? 0.26 : sens > 0 ? 0.5 : 0.36; }
     } else this.dtBoite += dt;
@@ -402,7 +405,9 @@ export class Voiture implements Vehicule {
     let prise = 1 - borne(cmd.embrayage, 0, 1);
     if (this.aides.embrayageAuto && !f.electrique) {
       const r0 = Math.max(700, f.ralenti), seuil = r0 * 1.76;
-      prise = Math.min(prise, entree * RPM > seuil ? 1 : cmd.gaz > 0.02 ? lisse(r0, r0 * 4, t) * 0.9 : lisse(r0 * 0.94, seuil, entree * RPM));
+      // Diesel : le convertisseur laisse monter le moteur jusqu'au souffle du turbo avant de mordre.
+      const mord = f.typeSon === "diesel" ? lisse(r0 * 1.2, r0 * 3.4, t) : lisse(r0, r0 * 4, t);
+      prise = Math.min(prise, entree * RPM > seuil ? 1 : cmd.gaz > 0.02 ? mord * 0.9 : lisse(r0 * 0.94, seuil, entree * RPM));
     }
     if (this.coupure > 0 || this.rapport === 0) prise = 0;
     const nbMotrices = trans === "integrale" ? 4 : 2;

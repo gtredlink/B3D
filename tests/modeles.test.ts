@@ -1,3 +1,5 @@
+import { borner, controler, typeDe } from "../src/autoGabarits.ts";
+import { coter, tracer } from "../src/autoStyles.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
@@ -264,7 +266,7 @@ test("chocs & pièces : pièces détachables, déformation sans NaN, réparation
   mt.taxiOccupe(false);
 });
 
-test("habitacle & feux : zéro traversée de coque et optiques visibles sur les 57 voitures", () => {
+test("habitacle & feux : zéro traversée de coque et optiques visibles sur toutes les voitures", () => {
   const projZ = (geo: THREE.BufferGeometry | null, signZ: number) => {
     if (!geo) return { tris: 0, areaZ: 0 };
     const p = geo.getAttribute("position");
@@ -362,5 +364,37 @@ test("habitacle & feux : zéro traversée de coque et optiques visibles sur les 
     const yRayTop = ey + (cad.y + 0.055 - ey) * tVis, yRayBot = ey + (cad.y - 0.055 - ey) * tVis;
     assert.ok(yRayTop <= vol.y + 0.150, `${f.id} : haut des cadrans masqué par le volant (${((yRayTop - vol.y) * 100).toFixed(1)} cm > 15.0)`);
     assert.ok(yRayBot >= vol.y + 0.038, `${f.id} : bas des cadrans masqué par le moyeu (${((yRayBot - vol.y) * 100).toFixed(1)} cm < 3.8)`);
+  }
+});
+
+test("gabarits : chaque voiture respecte les proportions, les portes et les places de son type", () => {
+  const defauts: string[] = [];
+  for (const f of VOITURES) {
+    const m = { id: f.id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique };
+    const t = tracer(m), d = controler(m, t, coter(m, t), (f.passagers ?? 3) + 1);
+    if (d.length) defauts.push(`${f.nom} (${f.id}, ${typeDe(m)}) : ${d.join(" ; ")}`);
+    // Un taxi transporte des clients : quatre portes et quatre passagers.
+    if (f.visuel.taxi) assert.ok(t.portes === 4 && (f.passagers ?? 0) >= 4, `${f.nom} : un taxi a quatre portes et quatre passagers`);
+  }
+  assert.deepEqual(defauts, [], `hors gabarit :\n${defauts.join("\n")}`);
+});
+
+test("gabarits : un modèle mal décrit est ramené à une silhouette plausible, et le contrôle voit les erreurs", () => {
+  const m = { id: "essai", carrosserie: "berline", L: 4.9, l: 1.85, h: 1.47, emp: 2.94, r: 0.33 };
+  const bon = tracer(m), fou = borner(m, { ...bon, baie: 1.4, elargAr: 0.3, capot: 1.3, nez: 0.2, portes: 2 });
+  assert.deepEqual(controler(m, bon, coter(m, bon), 5), []);
+  assert.deepEqual(controler(m, fou, coter(m, fou), 5), []);
+  assert.ok(controler(m, { ...bon, portes: 2 }, coter(m, bon), 2).length >= 2, "berline à deux portes et deux places acceptée");
+});
+
+test("diesels : régime bas, couple en bas, turbo présent", () => {
+  const diesels = VOITURES.filter((f) => /diesel/i.test(f.architecture));
+  assert.ok(diesels.length >= 4);
+  for (const f of diesels) {
+    const pic = f.couple.reduce((a, b) => (b[1] > a[1] ? b : a));
+    assert.equal(f.typeSon, "diesel", f.nom);
+    assert.ok(f.rupteur <= 5000 && f.ralenti >= 700, `${f.nom} : rupteur ${f.rupteur}`);
+    assert.ok(pic[0] <= 2500, `${f.nom} : couple maximal à ${pic[0]} tr/min`);
+    assert.ok(f.turbo, `${f.nom} : pas de turbo`);
   }
 });

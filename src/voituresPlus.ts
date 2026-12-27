@@ -25,9 +25,14 @@ interface Modele {
 }
 
 const puissance = (c: FicheVoiture["couple"]) => c.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
+/** Courbe type d'un turbo diesel (part du couple maximal) : tout arrive dès 1 500 tr/min, plus rien après 4 200. */
+const DIESEL = { couple: [[0, 0.45], [900, 0.66], [1400, 0.92], [1750, 1], [2800, 1], [3600, 0.88], [4100, 0.74], [4600, 0.42], [4900, 0.2]], ralenti: 780, zoneRouge: 4400, rupteur: 4700, rapports: [4.71, 3.14, 2.11, 1.67, 1.29, 1.0, 0.84, 0.67], marcheArriere: 3.3, finale: 2.65 } as const;
 const arrondi = (x: number, n = 0) => Math.round(x * 10 ** n) / 10 ** n;
 
-function deriver(b: FicheVoiture, m: Modele): FicheVoiture {
+function deriver(origine: FicheVoiture, m: Modele): FicheVoiture {
+  // Un diesel ne tourne pas comme l'essence dont il emprunte le châssis : courbe, régimes et démultiplication propres.
+  const diesel = /diesel/i.test(m.architecture);
+  const b: FicheVoiture = diesel ? { ...origine, ...DIESEL, couple: DIESEL.couple.map(([t, n]) => [t, n * Math.max(...origine.couple.map((c) => c[1]))] as const), inertieMoteur: origine.inertieMoteur * 1.25 } : origine;
   const k = m.regime ?? 1, fc = m.ch / puissance(b.couple) / k, fm = m.masse / b.masse, fe = m.emp / b.empattement, fv = m.l / b.largeur;
   const g = m.grip ?? 1, rayon = m.roue ?? b.rayonRoue, fr = rayon / b.rayonRoue;
   const pneu = (p: FicheVoiture["pneuAvant"]) => ({ ...p, mu: arrondi(p.mu * g, 3), chargeRef: Math.round(p.chargeRef * fm) });
@@ -54,7 +59,7 @@ function deriver(b: FicheVoiture, m: Modele): FicheVoiture {
     pneuAvant: pneu(b.pneuAvant), pneuArriere: pneu(b.pneuArriere),
     typeSon: voix.type, doubleEmbrayage: false,
     // Un compresseur mécanique ne siffle ni ne tarde ; un turbo, si.
-    turbo: /turbo/i.test(m.architecture) ? b.turbo ?? { boost: 0.7, tempsReponse: 0.32, seuilRpm: 2300 } : undefined,
+    turbo: diesel ? { boost: 0.5, tempsReponse: 0.34, seuilRpm: 1500 } : /turbo/i.test(m.architecture) ? b.turbo ?? { boost: 0.7, tempsReponse: 0.32, seuilRpm: 2300 } : undefined,
     ...m.plus,
   };
 }
@@ -136,9 +141,9 @@ const MODELES: readonly Modele[] = [
       couple: [[0, 52], [1000, 88], [2000, 112], [3000, 122], [4000, 128], [5500, 135], [6500, 124.3], [7000, 108], [7400, 70]] } },
   // --- Taxis : courses majorées
   { ref: "BERLINE_L6", id: "taxi_diesel", nom: "Escale 2.0 D Taxi", categorie: "Taxi", architecture: "4 cyl 2.0 Turbo Diesel • Propulsion", description: "Un demi-million de kilomètres et toujours prête : 400 N·m, confort moelleux, courses payées 25 % de plus.",
-    ch: 194, masse: 1690, L: 4.92, l: 1.85, h: 1.47, emp: 2.94, regime: 0.7, finale: 0.98, grip: 0.92, visuel: { carrosserie: "berline", couleur: BLANC, jantes: ALU, taxi: true }, plus: { emport: FAMILIALE, passagers: 4, reservoir: 66, turbo: { boost: 0.9, tempsReponse: 0.36, seuilRpm: 1500 } } },
+    ch: 194, masse: 1690, L: 4.92, l: 1.85, h: 1.47, emp: 2.94, grip: 0.92, visuel: { carrosserie: "berline", couleur: BLANC, jantes: ALU, taxi: true }, plus: { emport: FAMILIALE, passagers: 4, reservoir: 66 } },
   { ref: "VOITURE_ELEC", id: "taxi_elec", nom: "Escale e-Taxi", categorie: "Taxi", architecture: "Électrique 204 ch • Propulsion", description: "Silence à bord et couple immédiat : les clients notent bien. Courses payées 25 % de plus.",
-    ch: 204, masse: 1940, L: 4.75, l: 1.87, h: 1.56, emp: 2.90, roue: 0.34, finale: 1.4, grip: 0.92, scx: 0.62, visuel: { carrosserie: "berline", couleur: 0x20262e, jantes: ALU, taxi: true }, plus: { transmission: "propulsion", reservoir: 77, emport: FAMILIALE, passagers: 4 } },
+    ch: 204, masse: 1940, L: 4.80, l: 1.87, h: 1.47, emp: 2.92, roue: 0.335, finale: 1.4, grip: 0.92, scx: 0.62, visuel: { carrosserie: "berline", couleur: 0x20262e, jantes: ALU, taxi: true }, plus: { transmission: "propulsion", reservoir: 77, emport: FAMILIALE, passagers: 4 } },
   // --- Berlines
   { ref: "BERLINE_L6", id: "ambassade", nom: "Ambassade 220", categorie: "Berline", architecture: "4 cyl Turbo • Propulsion", description: "La berline des taxis : silencieuse, douce, clients ravis.",
     ch: 197, masse: 1680, L: 4.88, l: 1.85, h: 1.46, emp: 2.94, grip: 0.94, finale: 1.02, visuel: { carrosserie: "berline", couleur: 0x1c2028, jantes: ALU }, plus: { emport: FAMILIALE } },
@@ -146,13 +151,23 @@ const MODELES: readonly Modele[] = [
     ch: 510, masse: 1620, L: 4.64, l: 1.86, h: 1.43, emp: 2.82, grip: 1.08, finale: 0.92, visuel: { carrosserie: "berline", couleur: 0x8f1720, jantes: ANTHRACITE }, plus: { braquage: 0.62 } },
   { ref: "VOITURE_ELEC", id: "plaid", nom: "Foudre Triphase", categorie: "Électrique", architecture: "Trimoteur 1020 ch • Intégrale", description: "Berline familiale plus rapide qu'une supercar. Accrochez les passagers.",
     ch: 1020, masse: 2160, L: 4.97, l: 1.96, h: 1.43, emp: 2.96, roue: 0.35, finale: 0.78, grip: 1.12, visuel: { carrosserie: "berline", couleur: 0xa3121f, jantes: NOIR }, plus: { reservoir: 95, emport: FAMILIALE } },
+  { ref: "VOITURE_ELEC", id: "eclair_sr", nom: "Éclair EV Propulsion", categorie: "Électrique", architecture: "Électrique 283 ch • Propulsion", description: "La version sage : un seul moteur, plus légère, la plus sobre de la gamme.",
+    ch: 283, masse: 1765, L: 4.72, l: 1.86, h: 1.44, emp: 2.875, roue: 0.335, finale: 1.12, grip: 0.95, visuel: { carrosserie: "berline", couleur: 0x2c5fa8, jantes: 0x9aa2ad }, plus: { transmission: "propulsion", reservoir: 60, emport: FAMILIALE } },
+  { ref: "VOITURE_ELEC", id: "eclair_y", nom: "Éclair Y Crossover", categorie: "Électrique", architecture: "Électrique 384 ch • Intégrale", description: "Crossover familial : pavillon vitré, coffre géant et relances de sportive.",
+    ch: 384, masse: 1995, L: 4.77, l: 1.92, h: 1.62, emp: 2.89, roue: 0.355, finale: 1.05, grip: 0.98, scx: 0.62, visuel: { carrosserie: "suv", couleur: 0xb9c0c8, jantes: NOIR }, plus: { reservoir: 78, emport: BREAK } },
+  { ref: "VOITURE_ELEC", id: "foudre_x", nom: "Foudre X Triphase", categorie: "Électrique", architecture: "Trimoteur électrique 1020 ch • Intégrale", description: "Grand SUV familial de 2,5 tonnes qui laisse les supercars au feu vert.",
+    ch: 1020, masse: 2455, L: 5.04, l: 2.00, h: 1.68, emp: 2.965, roue: 0.375, finale: 0.84, grip: 1.08, scx: 0.68, visuel: { carrosserie: "suv", couleur: 0x1d232c, jantes: ANTHRACITE }, plus: { reservoir: 95, emport: BREAK, passagers: 5 } },
+  { ref: "VOITURE_ELEC", id: "monolithe", nom: "Monolithe Trimoteur", categorie: "Électrique", architecture: "Trimoteur électrique 845 ch • Intégrale", description: "Pick-up en tôle d'acier brut, tout en plans et en arêtes : 3,1 tonnes, 0 à 100 en moins de 3 secondes.",
+    ch: 845, masse: 3100, L: 5.68, l: 2.03, h: 1.79, emp: 3.64, roue: 0.44, finale: 1.0, grip: 1.02, scx: 1.0, cg: 0.62, visuel: { carrosserie: "pickup", couleur: 0xa9adb1, jantes: NOIR }, plus: { reservoir: 123, emport: BENNE } },
+  { ref: "VOITURE_ELEC", id: "eclair_roadster", nom: "Éclair Roadster", categorie: "Électrique", architecture: "Électrique 292 ch • Propulsion", description: "Le petit roadster qui a tout lancé : 1 300 kg, deux places, cheveux au vent et silence.",
+    ch: 292, masse: 1305, L: 3.95, l: 1.80, h: 1.13, emp: 2.35, roue: 0.305, finale: 1.1, grip: 1.05, scx: 0.62, visuel: { carrosserie: "cabriolet", couleur: 0xb3202a, jantes: ANTHRACITE }, plus: { transmission: "propulsion", reservoir: 53, passagers: 1 } },
   // --- Breaks, monospaces, SUV
   { ref: "RALLYE", id: "avant_rs", nom: "Boréal RS Break", categorie: "Familiale", architecture: "V8 4.0 biturbo • Intégrale", description: "Un déménagement à 280 km/h : 600 ch et un coffre immense.",
     ch: 600, masse: 2070, L: 4.99, l: 1.95, h: 1.48, emp: 2.93, roue: 0.35, grip: 1.08, finale: 0.84, visuel: { carrosserie: "break", couleur: 0x7b838e, jantes: NOIR }, plus: { adherenceTerre: undefined, reservoir: 73, emport: BREAK } },
   { ref: "BERLINE_L6", id: "fjord", nom: "Fjord 240 Break", categorie: "Familiale", architecture: "4 cyl 2.3 • Propulsion", description: "La brique suédoise : increvable, carrée, coffre sans fin.",
     ch: 131, masse: 1340, L: 4.79, l: 1.71, h: 1.46, emp: 2.65, roue: 0.315, regime: 0.88, grip: 0.86, scx: 0.92, visuel: { carrosserie: "break", couleur: 0xb9aa84, jantes: ALU }, plus: { emport: BREAK } },
   { ref: "GTI", id: "tribu", nom: "Tribu 7", categorie: "Familiale", architecture: "4 cyl Turbo • Traction", description: "Monospace spacieux : groupes de taxi et gros colis bienvenus.",
-    ch: 160, masse: 1610, L: 4.60, l: 1.85, h: 1.66, emp: 2.80, roue: 0.33, grip: 0.86, visuel: { carrosserie: "monospace", couleur: 0x4d6f9e, jantes: ALU }, plus: { emport: BREAK, reservoir: 58 } },
+    ch: 160, masse: 1610, L: 4.60, l: 1.85, h: 1.66, emp: 2.80, roue: 0.33, grip: 0.86, visuel: { carrosserie: "monospace", couleur: 0x4d6f9e, jantes: ALU }, plus: { emport: BREAK, reservoir: 58, passagers: 5 } },
   { ref: "RALLYE", id: "massif", nom: "Massif 2.0 AWD", categorie: "SUV", architecture: "4 cyl Turbo • Intégrale", description: "SUV familial à l'aise sur les pistes de l'île comme en ville.",
     ch: 218, masse: 1690, L: 4.62, l: 1.88, h: 1.68, emp: 2.70, roue: 0.355, grip: 0.9, visuel: { carrosserie: "suv", couleur: 0x365a66, jantes: ALU }, plus: { emport: BREAK, reservoir: 60 } },
   { ref: "QUATRE4", id: "urus", nom: "Titan V8 S", categorie: "SUV", architecture: "V8 4.0 biturbo • Intégrale", description: "2,2 tonnes et 650 ch : l'absurde rendu très rapide.",
@@ -161,13 +176,13 @@ const MODELES: readonly Modele[] = [
   { ref: "QUATRE4", id: "mulet", nom: "Mulet 4×4 court", categorie: "4×4", architecture: "4 cyl 1.5 • Intégrale", description: "Petit franchisseur léger : passe où les autres renoncent.",
     ch: 102, masse: 1110, L: 3.55, l: 1.65, h: 1.72, emp: 2.25, roue: 0.345, grip: 0.98, scx: 1.05, visuel: { carrosserie: "4x4", couleur: 0xb9c94a, jantes: NOIR }, plus: { reservoir: 40, emport: { tailleMax: "L", emplacements: 4, poidsMaxKg: 230 } } },
   { ref: "QUATRE4", id: "baroudeur", nom: "Baroudeur Pick-up", categorie: "Utilitaire", architecture: "4 cyl biturbo diesel • Intégrale", description: "Benne d'une tonne et transmission 4×4 : le roi des livraisons de montagne.",
-    ch: 213, masse: 2130, L: 5.36, l: 1.92, h: 1.84, emp: 3.22, regime: 0.8, scx: 1.3, visuel: { carrosserie: "pickup", couleur: 0x2f5f9a, jantes: ANTHRACITE }, plus: { emport: BENNE } },
+    ch: 213, masse: 2130, L: 5.36, l: 1.92, h: 1.84, emp: 3.22, finale: 1.2, scx: 1.3, visuel: { carrosserie: "pickup", couleur: 0x2f5f9a, jantes: ANTHRACITE }, plus: { emport: BENNE } },
   { ref: "QUATRE4", id: "colosse", nom: "Colosse V8 Raptor", categorie: "Utilitaire", architecture: "V8 compresseur 700 ch • Intégrale", description: "Pick-up de désert : débattements géants, sauts recommandés.",
     ch: 700, masse: 2650, L: 5.90, l: 2.10, h: 1.98, emp: 3.70, roue: 0.45, regime: 1.05, finale: 0.78, scx: 1.55, visuel: { carrosserie: "pickup", couleur: 0xf26419, bandes: NOIR, jantes: NOIR }, plus: { reservoir: 125, emport: BENNE } },
-  { ref: "CITADINE", id: "facteur", nom: "Facteur Fourgonnette", categorie: "Utilitaire", architecture: "4 cyl 1.5 diesel • Traction", description: "La fourgonnette des artisans : sobre, maniable, 3 m³.",
-    ch: 102, masse: 1390, L: 4.40, l: 1.81, h: 1.80, emp: 2.72, roue: 0.32, regime: 0.8, scx: 0.98, visuel: { carrosserie: "fourgon", couleur: 0xe6b422, jantes: 0x8d96a3 }, plus: { reservoir: 50, emport: UTILITAIRE, passagers: 1 } },
-  { ref: "BERLINE_L6", id: "atelier", nom: "Atelier Grand Fourgon", categorie: "Utilitaire", architecture: "4 cyl 2.2 diesel • Propulsion", description: "Le plus grand volume du catalogue. Prend le vent, pas les virages.",
-    ch: 170, masse: 2180, L: 5.60, l: 2.02, h: 2.30, emp: 3.40, roue: 0.35, regime: 0.66, finale: 1.65, grip: 0.84, scx: 1.45, cg: 0.80, visuel: { carrosserie: "fourgon", couleur: BLANC, jantes: 0x8d96a3 }, plus: { reservoir: 80, emport: { tailleMax: "XL", emplacements: 18, poidsMaxKg: 1300 }, passagers: 2 } },
+  { ref: "CITADINE", id: "facteur", nom: "Facteur Fourgonnette", categorie: "Utilitaire", architecture: "4 cyl 1.5 turbo diesel • Traction", description: "La fourgonnette des artisans : sobre, maniable, 3 m³.",
+    ch: 102, masse: 1390, L: 4.40, l: 1.81, h: 1.80, emp: 2.72, roue: 0.32, finale: 1.15, scx: 0.98, visuel: { carrosserie: "fourgon", couleur: 0xe6b422, jantes: 0x8d96a3 }, plus: { reservoir: 50, emport: UTILITAIRE, passagers: 1 } },
+  { ref: "BERLINE_L6", id: "atelier", nom: "Atelier Grand Fourgon", categorie: "Utilitaire", architecture: "4 cyl 2.2 turbo diesel • Propulsion", description: "Le plus grand volume du catalogue. Prend le vent, pas les virages.",
+    ch: 170, masse: 2180, L: 5.60, l: 2.02, h: 2.30, emp: 3.40, roue: 0.35, finale: 1.35, grip: 0.84, scx: 1.45, cg: 0.80, visuel: { carrosserie: "fourgon", couleur: BLANC, jantes: 0x8d96a3 }, plus: { reservoir: 80, emport: { tailleMax: "XL", emplacements: 18, poidsMaxKg: 1300 }, passagers: 2 } },
   // --- Supercars et piste
   { ref: "SUPERCAR", id: "corsaire", nom: "Corsaire V8 T", categorie: "Supercar", architecture: "V8 3.9 biturbo vilebrequin plat • Propulsion", description: "Berlinette à moteur central, 720 ch et précision de scalpel.",
     ch: 720, masse: 1435, L: 4.57, l: 1.98, h: 1.19, scx: 0.8, emp: 2.65, finale: 0.95, grip: 1.03, visuel: { carrosserie: "supercar", couleur: 0xc92a2a, jantes: ALU }, plus: { turbo: { boost: 0.8, tempsReponse: 0.3, seuilRpm: 3000 }, passagers: 1, emport: PETIT } },

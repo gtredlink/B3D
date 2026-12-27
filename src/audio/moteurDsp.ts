@@ -27,6 +27,8 @@ export interface ProfilMoteur {
   cutoffMax: number;        // coupure passe-bas à pleine charge / haut régime (Hz)
   pop: number;              // pétarades à la décélération (0..1)
   gain: number;             // normalisation de sortie
+  /** Claquement d'injection diesel (0 = aucun) : bruit bref à chaque combustion, dominant au ralenti. */
+  claque?: number;
   electrique?: boolean;
   elecFreq?: number;
 }
@@ -178,13 +180,13 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     cutoffBase: 420, cutoffMax: 1900, pop: 0.40, gain: 0.72,
   },
   diesel: {
-    // Combustion brutale par auto-allumage : claquement sec et riche en harmoniques, régime bas, aucun retour de flamme
-    angles: [0, 180, 360, 540], poids: [1.10, 0.90, 1.05, 0.88],
-    freqDebut: 205, freqPot: 74, decay: 46, h2: 0.42, h3: 0.40, pulseGain: 0.86,
-    ordres: [1.0, 2.0, 4.0, 6.0], ordresGain: [0.22, 0.50, 0.20, 0.14], harmoniqueGain: 0.24,
-    souffle: 0.14,
-    bodyHz: 96, bodyDb: 5.0, barkHz: 980, barkDb: 4.0,
-    cutoffBase: 980, cutoffMax: 1750, pop: 0, gain: 0.70,
+    // Auto-allumage : « tac-tac-tac » sec et inégal au ralenti, grondement plein en charge, régime bas, aucun retour de flamme
+    angles: [0, 180, 360, 540], poids: [1.22, 0.80, 1.08, 0.74],
+    freqDebut: 168, freqPot: 62, decay: 40, h2: 0.44, h3: 0.34, pulseGain: 0.92,
+    ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.20, 0.20, 0.46, 0.20], harmoniqueGain: 0.24,
+    souffle: 0.16, claque: 0.85,
+    bodyHz: 84, bodyDb: 6.0, barkHz: 900, barkDb: 4.5,
+    cutoffBase: 1700, cutoffMax: 2100, pop: 0, gain: 0.72,
   },
   boxer2: {
     // Flat-twin : un allumage par tour, très régulier, souffle sourd
@@ -209,8 +211,8 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     freqDebut: 0, freqPot: 0, decay: 1, h2: 0, h3: 0, pulseGain: 0,
     ordres: [], ordresGain: [], harmoniqueGain: 0,
     souffle: 0,
-    bodyHz: 400, bodyDb: 0, barkHz: 1400, barkDb: 2,
-    cutoffBase: 1400, cutoffMax: 3200, pop: 0, gain: 0.40,
+    bodyHz: 320, bodyDb: 0, barkHz: 900, barkDb: 0,
+    cutoffBase: 1000, cutoffMax: 1900, pop: 0, gain: 0.27,
     electrique: true, elecFreq: 180,
   },
 };
@@ -235,7 +237,7 @@ function decliner(p: ProfilMoteur, id: string, typeSon: TypeSonMoteur, genre: "m
     const nombre = /(\d+) ?(ch|kw)/i.exec(f.architecture);
     if (nombre) puissance = Number(nombre[1]) * (nombre[2].toLowerCase() === "kw" ? 1.36 : 1);
   }
-  if (p.electrique) return { ...p, elecFreq: Math.round((p.elecFreq ?? 180) * (150 / puissance) ** 0.14 * (1 + ecart * 0.4)), gain: p.gain * 0.92 };
+  if (p.electrique) return { ...p, elecFreq: Math.round((p.elecFreq ?? 180) * (150 / puissance) ** 0.21 * (1 + ecart * 1.2)), gain: p.gain * 0.92 };
   const voix = voixDe(f.architecture, genre), ref = UNITAIRE[typeSon] ?? 450;
   const unitaire = voix.cylindree ? voix.cylindree / Math.max(1, voix.cylindres) : ref, grave = Math.max(0.68, Math.min(1.5, (ref / unitaire) ** 0.36)) * (1 + ecart);
   const c = f.categorie.toLowerCase();
@@ -346,7 +348,7 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
       // V6 grave et coupleux
       return { ...p, freqDebut: 128, freqPot: 76, decay: 24, pulseGain: 0.72, ordres: [1.0, 1.5, 3.0, 4.5], ordresGain: [0.24, 0.44, 0.26, 0.10], harmoniqueGain: 0.28, bodyHz: 94, bodyDb: 6.0, barkHz: 420, barkDb: 2.0, cutoffBase: 380, cutoffMax: 1450, pop: 0.04, gain: 0.72 };
     case "electrique":
-      return { ...p, elecFreq: 165, gain: 0.36 };
+      return { ...p, elecFreq: 157, gain: 0.36 };
     default:
       return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
   }
@@ -377,6 +379,7 @@ export class SyntheMoteur {
   private dcPrevY = 0;
   private elecPhase = 0;
   private gearPhase = 0;
+  private claqueEnv = 0; private claqueA = 0; private claqueB = 0;
 
   constructor(sampleRate: number, profil: ProfilMoteur) {
     this.sr = sampleRate;
@@ -414,11 +417,11 @@ export class SyntheMoteur {
 
     if (p.electrique) {
       if (vitesse < 0.25 && rpm < 20) return 0;
-      const fBase = (p.elecFreq ?? 180) + (rpm / Math.max(1, rupteur)) * 640;
+      const fBase = (p.elecFreq ?? 180) + (rpm / Math.max(1, rupteur)) * 460;
       this.elecPhase = (this.elecPhase + fBase / this.sr) % 1;
       this.gearPhase = (this.gearPhase + (fBase * 2.48) / this.sr) % 1;
       const onduleur = Math.sin(this.elecPhase * 6.2831853) * 0.65;
-      const reducteur = Math.sin(this.gearPhase * 6.2831853) * 0.22;
+      const reducteur = Math.sin(this.gearPhase * 6.2831853) * 0.08;
       const env = Math.min(1, vitesse / 12) * (0.28 + 0.72 * charge);
       return (onduleur + reducteur) * env * p.gain;
     }
@@ -446,6 +449,7 @@ export class SyntheMoteur {
         const jit = 0.94 + this.alea() * 0.12;
         const amp = (p.poids[i] ?? 1) * jit * (0.58 + 0.42 * charge);
         v.env = amp;
+        if (p.claque) this.claqueEnv = (p.poids[i] ?? 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * charge) * (1 - 0.5 * fracRpm);
         v.phase = 0;
         // La résonance monte légèrement dans les tours pour garder du mordant
         const lift = 1 + fracRpm * 0.45;
@@ -488,7 +492,15 @@ export class SyntheMoteur {
       if (this.alea() < proba) this.declencherPop(0.45 + this.alea() * 0.45);
     }
 
-    const brut = (pulse * p.pulseGain + harm * p.harmoniqueGain + airGrave) * p.gain;
+    let claque = 0;
+    // Claquement : bruit blanc resserré entre deux passe-bas (environ 500 à 1 700 Hz), éteint en une quinzaine de millisecondes
+    if (p.claque) {
+      this.claqueA += (white * this.claqueEnv - this.claqueA) * 0.2;
+      this.claqueB += (this.claqueA - this.claqueB) * 0.065;
+      claque = (this.claqueA - this.claqueB) * p.claque * 1.5;
+      this.claqueEnv *= Math.exp(-170 / this.sr);
+    }
+    const brut = (claque + pulse * p.pulseGain + harm * p.harmoniqueGain + airGrave) * p.gain;
     // Filtre coupe-continu (garantit une moyenne strictement nulle)
     const dcFree = brut - this.dcPrevX + 0.995 * this.dcPrevY;
     this.dcPrevX = brut;
@@ -530,6 +542,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     this.dcPrevY = 0;
     this.elecPhase = 0;
     this.gearPhase = 0;
+    this.claqueEnv = 0; this.claqueA = 0; this.claqueB = 0;
     this.port.onmessage = (e) => {
       const m = e.data;
       if (m.type === "profil") {
@@ -581,11 +594,11 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
 
       if (p.electrique) {
         if (this.vitesse < 0.25 && this.rpm < 20) { out[s] = 0; continue; }
-        const fBase = (p.elecFreq || 180) + (this.rpm / Math.max(1, this.rupteur)) * 640;
+        const fBase = (p.elecFreq || 180) + (this.rpm / Math.max(1, this.rupteur)) * 460;
         this.elecPhase = (this.elecPhase + fBase / sr) % 1;
         this.gearPhase = (this.gearPhase + (fBase * 2.48) / sr) % 1;
         const env = Math.min(1, this.vitesse / 12) * (0.28 + 0.72 * this.charge);
-        out[s] = (Math.sin(this.elecPhase * TWO_PI) * 0.65 + Math.sin(this.gearPhase * TWO_PI) * 0.22) * env * p.gain;
+        out[s] = (Math.sin(this.elecPhase * TWO_PI) * 0.65 + Math.sin(this.gearPhase * TWO_PI) * 0.08) * env * p.gain;
         continue;
       }
 
@@ -609,6 +622,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
           const jit = 0.94 + this.alea() * 0.12;
           const amp = (p.poids[i] || 1) * jit * (0.58 + 0.42 * this.charge);
           v.env = amp;
+          if (p.claque) this.claqueEnv = (p.poids[i] || 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * this.charge) * (1 - 0.5 * fracRpm);
           v.phase = 0;
           const lift = 1 + fracRpm * 0.45;
           v.freq = p.freqDebut * lift * (0.97 + this.alea() * 0.06);
@@ -645,7 +659,15 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
         if (this.alea() < proba) this.declencherPop(0.45 + this.alea() * 0.45);
       }
 
-      const brut = (pulse * p.pulseGain + harm * p.harmoniqueGain + airGrave) * p.gain;
+      let claque = 0;
+      // Claquement : bruit blanc resserré entre deux passe-bas (environ 500 à 1 700 Hz), éteint en une quinzaine de millisecondes
+      if (p.claque) {
+        this.claqueA += (white * this.claqueEnv - this.claqueA) * 0.2;
+        this.claqueB += (this.claqueA - this.claqueB) * 0.065;
+        claque = (this.claqueA - this.claqueB) * p.claque * 1.5;
+        this.claqueEnv *= Math.exp(-170 / sr);
+      }
+      const brut = (claque + pulse * p.pulseGain + harm * p.harmoniqueGain + airGrave) * p.gain;
       const dcFree = brut - this.dcPrevX + 0.995 * this.dcPrevY;
       this.dcPrevX = brut;
       this.dcPrevY = dcFree;

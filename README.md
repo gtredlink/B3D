@@ -179,6 +179,7 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 - `src/carte/` : génération du monde, mémoire des mondes, rendu par tuiles.
 - `src/audio/` : voix moteur et synthèse `AudioWorklet`.
 - `src/trafic.ts`, `src/itineraire.ts` : circulation et GPS.
+- `src/autoGabarits.ts` : types de carrosserie, proportions et bornes contrôlées par les tests. Lire son en-tête avant d'ajouter une voiture.
 - `src/motos.ts`, `src/motosPlus.ts`, `src/voitures.ts`, `src/voituresPlus.ts` : fiches techniques.
 - `src/modeleMoto.ts`, `src/modeleVoiture.ts` : carrosseries, habitacles et déformations.
 - `src/livraisons.ts`, `src/frolements.ts`, `src/garage.ts` : missions, primes, préparation.

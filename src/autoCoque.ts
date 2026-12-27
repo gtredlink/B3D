@@ -146,8 +146,11 @@ export class Soupe {
   /** Zone bordée d'un joint de demi-largeur `w` : `fait` sur l'intérieur, le liseré prend la couleur `joint` (ou reste tel quel si null). */
   ouvrant(fs: ((k: number) => number)[], sur: (t: number) => boolean, w: number, fait?: (t: number) => void, joint: number | null = 0x08090b, mJoint: number = M.PLASTIQUE, si?: (t: number) => boolean) {
     const dehors = this.inter(fs, sur, w);
+    // Les chutes de chaque coupe gardent l'étiquette de l'étape où elles sont tombées : toutes appartiennent au joint.
+    const etapes = new Set<number>([dehors]);
+    for (let i = 1, g = this.gen; i < fs.length; i++) etapes.add((g = (g % 65000) + 1));
     const dedans = this.inter(fs, (t) => this.e[t] === dehors, -w, fait);
-    if (joint !== null) for (let t = 0; t < this.nt; t++) if (this.e[t] === dehors && sur(t) && (!si || si(t))) { this.m[t] = mJoint; this.c[t] = joint; }
+    if (joint !== null) for (let t = 0; t < this.nt; t++) if (etapes.has(this.e[t]) && sur(t) && (!si || si(t))) { this.m[t] = mJoint; this.c[t] = joint; }
     return dedans;
   }
   /**

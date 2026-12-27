@@ -11,6 +11,9 @@ const BLANC = 0xf4f7fc, DRL = 0xffffff, PLAQUE = 0xe8e9e4, BLEU_EU = 0x1c4da0, R
 const S9 = (p: THREE.Vector3, n: THREE.Vector3) => [p.x, p.y, p.z, n.x, n.y, n.z, 0, 0, 0];
 
 /** Optiques, calandre et prises d'air d'une face (sens = -1 avant, 1 arrière) en maillages 3D galbés. À appeler avant la symétrie. */
+/** Face électrique lisse, sans calandre. */
+const NEZ_ELEC = new Set(["electrique", "eclair_sr", "eclair_y", "foudre_x", "plaid", "taxi_elec"]);
+
 export function faces(ca: Caisse) {
   const { so, t, c, carene, m, couleur } = ca, v = () => so.v, W = m.l / 2, h = hacher(m.id), ID = m.id;
   const face = (sens: number) => (k: number) => so.n[k] === N.FLANC && so.m[k] !== M.VIDE && sens * (so.v[k * 27 + 2] + so.v[k * 27 + 11] + so.v[k * 27 + 20]) / 3 > sens * (sens < 0 ? c.zAv + t.aAv + 0.5 : c.zAr - t.aAr - 0.5);
@@ -196,7 +199,15 @@ export function faces(ca: Caisse) {
 
   if (t.corps !== "barquette") {
     const o = t.optique;
-    if (m.id === "berline_l6") {
+    if (m.id === "monolithe") {
+      // Un seul trait de lumière sur toute la largeur du nez, projecteurs cachés dessous.
+      const y = Math.min(maxYAv - 0.05, yN - 0.05);
+      patch(-1, 0, W * 0.95, y - 0.030, y + 0.024, 0.008, M.LAQUE, 0x111316, 0, 14, 1);
+      patch(-1, 0, W * 0.84, y - 0.010, y + 0.016, 0.014, M.PHARE, DRL, 0, 12, 1);
+      patch(-1, W * 0.85, W * 0.93, y - 0.010, y + 0.016, 0.014, M.CLIGNO, 0, 0, 2, 1);
+      patch(-1, W * 0.62, W * 0.86, yB + 0.20, yB + 0.25, 0.012, M.PHARE, ARGENT, 0, 4, 1);
+      xPhIn = W * 0.5; yPhBas = y - 0.05; yPhHaut = y + 0.03;
+    } else if (m.id === "berline_l6") {
       // BMW 340i : boîtier effilé sous la ligne d'aile, double anneau « angel eyes » par côté.
       const x0 = W * 0.43, x1 = W * 0.89, cy = Math.min(maxYAv - 0.09, yN - 0.105);
       const yBas = (u: number) => cy - 0.050 + u * 0.012, yHaut = (u: number) => cy + 0.044 + u * 0.030;
@@ -237,9 +248,9 @@ export function faces(ca: Caisse) {
       }
       patch(-1, x1 - 0.050, x1 - 0.008, (u) => yBas(0.86 + 0.14 * u) + 0.008, (u) => yBas(0.86 + 0.14 * u) + 0.026, 0.019, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.06;
-    } else if (m.id === "electrique" || m.id === "taxi_elec" || m.id === "plaid") {
+    } else if (NEZ_ELEC.has(m.id)) {
       // Berline électrique : optique en amande remontant sur l'aile, bandeau LED en sourcil, calandre pleine.
-      const pl = m.id === "plaid";
+      const pl = m.id === "plaid" || m.id === "foudre_x";
       const x0 = W * (pl ? 0.45 : 0.43), x1 = W * (pl ? 0.90 : 0.89), cy = Math.min(maxYAv - 0.085, yN - (pl ? 0.085 : 0.095));
       const yBas = (u: number) => cy - 0.040 + u * 0.020, yHaut = (u: number) => cy + 0.024 + u * 0.032;
       patch(-1, x0, x1, yBas, yHaut, 0.009, M.LAQUE, FOND, 0, 10, 2);
@@ -816,8 +827,10 @@ export function faces(ca: Caisse) {
   const cal = t.calandre;
   const xG = Math.max(0.14, xPhIn);
   const yInf0 = yB + 0.075, yInf1 = Math.min(yB + 0.30, yPhBas - 0.05);
-  const perso = ["berline_l6", "ambassade", "taxi_diesel", "quadri", "electrique", "plaid", "taxi_elec", "avant_rs", "fjord", "tribu", "massif", "urus", "4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier"].includes(m.id);
-  if (m.id === "berline_l6") {
+  const perso = ["berline_l6", "ambassade", "taxi_diesel", "quadri", "electrique", "eclair_sr", "eclair_y", "foudre_x", "monolithe", "plaid", "taxi_elec", "avant_rs", "fjord", "tribu", "massif", "urus", "4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier"].includes(m.id);
+  if (m.id === "monolithe") {
+    patch(-1, 0, W * 0.90, yB + 0.02, yB + 0.17, 0.008, M.PLASTIQUE, 0x141519, P.PC_AV, 10, 2);
+  } else if (m.id === "berline_l6") {
     // Haricots jumeaux BMW à cadre chrome et barrettes verticales, prises d'air latérales basses.
     const y0 = Math.max(yInf0 + 0.05, yPhBas - 0.06), y1 = Math.min(maxYAv - 0.012, yPhHaut + 0.035);
     const xK0 = 0.028, xK1 = Math.min(W * 0.32, Math.max(0.20, xPhIn - 0.015));
@@ -850,7 +863,7 @@ export function faces(ca: Caisse) {
     patch(-1, W * 0.30, W * 0.86, yI0, yI1, 0.009, M.PLASTIQUE, NOIR, P.PC_AV, 9, 2);
     patch(-1, W * 0.32, W * 0.84, yI0 + (yI1 - yI0) * 0.46 - 0.007, yI0 + (yI1 - yI0) * 0.46 + 0.007, 0.015, M.LAQUE, 0x22252c, P.PC_AV, 6, 1);
     patch(-1, W * 0.62, W * 0.84, yI0 + 0.02, yI1 - 0.02, 0.013, M.PLASTIQUE, 0x141519, P.PC_AV, 5, 2);
-  } else if (m.id === "electrique" || m.id === "taxi_elec" || m.id === "plaid") {
+  } else if (NEZ_ELEC.has(m.id)) {
     // Nez lisse sans grille : large bouche basse à lame horizontale.
     const yL0 = yB + 0.06, yL1 = Math.min(yB + 0.20, yPhBas - 0.045);
     patch(-1, 0, W * 0.56, yL0, yL1, 0.008, M.PLASTIQUE, 0x0d0e11, P.PC_AV, 8, 2);
@@ -1474,7 +1487,7 @@ export function faces(ca: Caisse) {
   const bandeR = (x0: number, x1: number, y0: number, y1: number, mat: number, coul: number, dep = 0.016, piece = 0) => patch(1, x0, x1, y0, y1, dep, mat, coul, piece, 8, 1);
   if (m.id === "berline_l6") {
     // BMW : feu en L rouge vif (barre haute + retour vertical extérieur), recul et clignotant.
-    const x0 = W * 0.30, x1 = W * 0.90, hh = 0.058;
+    const x0 = W * 0.30, x1 = W * 0.92, hh = 0.068;
     patch(1, x0 - 0.006, x1 + 0.004, cyR - hh - 0.008, cyR + hh + 0.008, 0.008, M.LAQUE, FOND, 0, 10, 2);
     patch(1, x0 + 0.01, x1 - 0.03, cyR - hh + 0.012, cyR + hh - 0.012, 0.013, M.FEU, ROUGE_FOND, 0, 8, 1);
     bandeR(x0 + 0.015, x1 - 0.02, cyR + hh - 0.036, cyR + hh - 0.014, M.FEU, ROUGE_VIF, 0.017);
@@ -1483,7 +1496,7 @@ export function faces(ca: Caisse) {
     bandeR(x0 + 0.16, x0 + 0.24, cyR - hh + 0.018, cyR + hh - 0.036, M.CLIGNO, 0, 0.016);
   } else if (m.id === "ambassade" || m.id === "taxi_diesel") {
     // Mercedes : feu fin à double bande LED rouge, recul et clignotant intégrés.
-    const x0 = W * 0.36, x1 = W * 0.91, hh = 0.050;
+    const x0 = W * 0.34, x1 = W * 0.93, hh = 0.068;
     patch(1, x0, x1, cyR - hh, cyR + hh, 0.008, M.LAQUE, NOIR, 0, 10, 2);
     patch(1, x0 + 0.015, x1 - 0.05, cyR - hh + 0.012, cyR + hh - 0.012, 0.013, M.FEU, ROUGE, 0, 8, 1);
     bandeR(x0 + 0.02, x1 - 0.055, cyR + hh - 0.034, cyR + hh - 0.014, M.FEU, ROUGE_VIF, 0.017);
@@ -1492,24 +1505,30 @@ export function faces(ca: Caisse) {
     bandeR(x0 + 0.03, x0 + 0.12, cyR - 0.02, cyR + 0.02, M.FEU, RECUL, 0.016);
   } else if (m.id === "quadri") {
     // Alfa Giulia : feu horizontal en L rouge, retour sur l'aile, recul et clignotant.
-    const x0 = W * 0.34, x1 = W * 0.91, hh = 0.056;
+    const x0 = W * 0.34, x1 = W * 0.93, hh = 0.066;
     patch(1, x0, x1, cyR - hh, cyR + hh, 0.008, M.LAQUE, FOND, 0, 10, 2);
     patch(1, x0 + 0.015, x1 - 0.02, cyR - hh + 0.012, cyR + hh - 0.012, 0.013, M.FEU, ROUGE_FOND, 0, 8, 1);
     bandeR(x0 + 0.015, x1 - 0.02, cyR + hh - 0.034, cyR + hh - 0.014, M.FEU, ROUGE_VIF, 0.017);
     patch(1, x1 - 0.05, x1 - 0.018, cyR - hh + 0.014, cyR + hh - 0.016, 0.017, M.FEU, ROUGE_VIF, 0, 2, 1);
     bandeR(x0 + 0.03, x0 + 0.13, cyR - 0.018, cyR + 0.018, M.CLIGNO, 0, 0.016);
     bandeR(x0 + 0.16, x0 + 0.25, cyR - 0.018, cyR + 0.018, M.FEU, RECUL, 0.016);
-  } else if (m.id === "electrique" || m.id === "taxi_elec") {
+  } else if (m.id === "monolithe") {
+    // Barre rouge continue d'un bord à l'autre du hayon, sous l'arête.
+    const y = cyR + 0.03;
+    patch(1, 0, W * 0.93, y - 0.034, y + 0.034, 0.008, M.LAQUE, 0x111316, 0, 14, 1);
+    bandeR(0, W * 0.80, y - 0.022, y + 0.022, M.FEU, ROUGE_VIF, 0.014);
+    bandeR(W * 0.81, W * 0.91, y - 0.022, y + 0.022, M.CLIGNO, 0, 0.014);
+  } else if (NEZ_ELEC.has(m.id) && m.id !== "plaid" && m.id !== "foudre_x") {
     // Électrique : feu en C rouge vif qui enveloppe l'angle, boîtier fumé.
-    const x0 = W * 0.42, x1 = W * 0.91, hh = 0.058;
+    const x0 = W * 0.40, x1 = W * 0.93, hh = 0.066;
     patch(1, x0, x1, cyR - hh, cyR + hh, 0.008, M.LAQUE, 0x111316, 0, 10, 2);
     bandeR(x0 + 0.02, x1 - 0.016, cyR + hh - 0.042, cyR + hh - 0.016, M.FEU, ROUGE_VIF, 0.016);
     patch(1, x1 - 0.060, x1 - 0.020, cyR - hh + 0.016, cyR + hh - 0.016, 0.017, M.FEU, ROUGE_VIF, 0, 2, 2);
     bandeR(x0 + 0.03, x1 - 0.065, cyR - hh + 0.018, cyR + hh - 0.044, M.FEU, ROUGE, 0.014);
     bandeR(x0 + 0.05, x0 + 0.16, cyR - hh + 0.022, cyR + hh - 0.048, M.FEU, RECUL, 0.016);
     bandeR(x1 - 0.135, x1 - 0.07, cyR - hh + 0.022, cyR + hh - 0.048, M.CLIGNO, 0, 0.016);
-  } else if (m.id === "plaid") {
-    // Model S Plaid : bandeau rouge vif pleine largeur à crochets C aux extrémités.
+  } else if (m.id === "plaid" || m.id === "foudre_x") {
+    // Bandeau rouge vif pleine largeur à crochets C aux extrémités.
     const x1 = W * 0.91, hh = 0.048;
     patch(1, 0, x1, cyR - hh, cyR + hh, 0.008, M.LAQUE, 0x111316, 0, 14, 2);
     bandeR(0, x1 - 0.02, cyR + hh - 0.036, cyR + hh - 0.015, M.FEU, ROUGE_VIF, 0.016);
