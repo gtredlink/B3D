@@ -9,7 +9,7 @@ import { DecorProcedural } from "./carte/renduMonde.ts";
 import type { Carte, PointDepart } from "./carte/types.ts";
 import { chocs } from "./chocs.ts";
 import { SystemeDebris } from "./debris.ts";
-import { appliquerImpactDegats, creerDegats, reparerDegats } from "./degats.ts";
+import { appliquerImpactDegats, creerDegats, raclerDegats, reparerDegats } from "./degats.ts";
 import { ACTIONS, Entrees, type Action } from "./entrees.ts";
 import {
   appliquerPreparationMoto,
@@ -329,6 +329,7 @@ function montrerCirculation() {
     g.position.set(o.x, ar + ((av - ar) * m.ar) / e, o.z);
     g.rotation.set(Math.atan2(av - ar, e), -o.cap, Math.atan2(h(0, o.dl) - h(0, -o.dl), 2 * o.dl));
     if (o.vol) {
+      if (o.vol.coup) { m.poserSurLaTole(o.vol.roulis, o.vol.coup); if (Math.hypot(o.x - v.x, o.z - v.z) < 90) debris.projeter(o.x, hSol(o.x, o.z) + 0.2, o.z, o.vx * 0.7, o.vz * 0.7, Math.min(10, o.vol.coup * 1.5), m.couleur, true, true); o.vol.coup = 0; }
       // Pivote autour du centre de la caisse, posée sur l'arête qui touche.
       const t = -o.vol.roulis, d = 0.72 * Math.sin(t);
       g.position.x += c * d; g.position.z += s * d; g.position.y += o.vol.y + 0.72 * (1 - Math.cos(t));
@@ -1719,6 +1720,16 @@ function avancer(dt: number) {
   v.chocSol = 0;
   if (fort > 0.8) { son.choc(fort, fort === fortSol ? "sol" : "choc"); entrees.vibrer(borne(fort / 12, 0.2, 1), 1, temps); }
 
+  // Tonneau : le toit, les montants et les flancs encaissent chaque arête qui cogne.
+  if (v === voiture && voiture.raclages.length) {
+    const s = Math.sin(v.cap), c = Math.cos(v.cap), vx = v.u * s + v.v * c, vz = -v.u * c + v.v * s, sol = carteActive.hauteurSol(v.x, v.z), bris = degatsVoiture.toit < 0.3;
+    for (const r of voiture.raclages) {
+      raclerDegats(degatsVoiture, r.cote, r.toit, r.v);
+      modeleVoiture.racler(r.cote, r.toit, r.v, v.gabarit.demiLargeur * 2);
+      if (r.v > 2.5) debris.projeter(v.x + c * r.cote * 0.7, sol + 0.15, v.z + s * r.cote * 0.7, vx * 0.7, vz * 0.7, Math.min(12, r.v * (r.toit && bris ? 1.8 : 1)), voiture.fiche.visuel.couleur, true, true);
+    }
+    voiture.raclages.length = 0;
+  }
   // Chute moto ou tonneau voiture
   if (v.chute) {
     if (!avaitChute) { dire(`${v.genre === "moto" ? "Chute" : "Tonneau"} : ${v.raisonChute}`, 2.6); enTour = false; }

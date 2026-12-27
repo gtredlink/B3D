@@ -1,0 +1,21 @@
+appId: io.github.gtredlink.b3d
+productName: B3D
+directories: { output: sortie, buildResources: . }
+files: [principal.cjs, icone.png]
+extraResources:
+  - { from: ../dist, to: jeu }
+  - { from: ../LICENSE, to: LICENSE-B3D.txt }
+electronLanguages: [fr, en-US]
+afterPack: ./apres-emballage.cjs
+# Lanceur AppImage récent : pas besoin d'installer FUSE 2.
+toolsets: { appimage: 1.0.3 }
+linux:
+  executableName: b3d
+  icon: icone.png
+  category: Game
+  target: [AppImage, tar.gz]
+  artifactName: B3D-linux-x64.${ext}
+win:
+  icon: icone.png
+  target: [portable]
+  artifactName: B3D-windows-x64.${ext}

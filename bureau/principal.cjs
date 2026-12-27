@@ -1,0 +1,69 @@
+// B3D sur ordinateur : ouvre la version web, embarquée dans l'application, en plein écran.
+// Options : --fenetre (fenêtré), --essai=image.png (démarre, photographie le jeu, rend 0 si tout va bien).
+const { app, BrowserWindow, Menu, net, protocol, session, shell } = require("electron");
+const fs = require("node:fs"), path = require("node:path"), { pathToFileURL } = require("node:url");
+
+const JEU = app.isPackaged ? path.join(process.resourcesPath, "jeu") : path.join(__dirname, "..", "dist");
+const ORIGINE = "b3d://jeu";
+const essai = process.argv.find((a) => a.startsWith("--essai="))?.slice(8);
+
+// Schéma « standard » et « secure » : sauvegardes, son et manette marchent comme sur le site en HTTPS.
+protocol.registerSchemesAsPrivileged([{ scheme: "b3d", privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
+app.commandLine.appendSwitch("ignore-gpu-blocklist");
+if (essai) app.setPath("userData", fs.mkdtempSync(path.join(app.getPath("temp"), "b3d-essai-")));
+
+function servir(requete) {
+  const { host, pathname } = new URL(requete.url);
+  const fichier = path.join(JEU, pathname === "/" ? "index.html" : decodeURIComponent(pathname)), relatif = path.relative(JEU, fichier);
+  if (host !== "jeu" || !relatif || relatif.startsWith("..") || path.isAbsolute(relatif)) return new Response("introuvable", { status: 404 });
+  return net.fetch(pathToFileURL(fichier).toString());
+}
+
+function ouvrir() {
+  const fenetre = new BrowserWindow({
+    title: "B3D", width: 1280, height: 800, backgroundColor: "#12161f", autoHideMenuBar: true,
+    icon: path.join(__dirname, "icone.png"),
+    fullscreen: !essai && !process.argv.includes("--fenetre"),
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: "no-user-gesture-required", backgroundThrottling: !essai },
+  });
+  const page = fenetre.webContents;
+  // Rien ne sort du jeu : les liens s'ouvrent dans le navigateur de l'ordinateur.
+  page.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) void shell.openExternal(url); return { action: "deny" }; });
+  page.on("will-navigate", (e) => { if (!e.url.startsWith(ORIGINE + "/")) e.preventDefault(); });
+  page.on("before-input-event", (e, t) => {
+    if (t.type !== "keyDown") return;
+    if (t.key === "F11") { e.preventDefault(); fenetre.setFullScreen(!fenetre.isFullScreen()); }
+    else if (t.control && t.key.toLowerCase() === "q") { e.preventDefault(); app.quit(); }
+  });
+  if (essai) essayer(page);
+  void fenetre.loadURL(ORIGINE + "/index.html");
+  return fenetre;
+}
+
+function essayer(page) {
+  const erreurs = [];
+  page.on("console-message", (e) => { if (e.level === "error") erreurs.push(e.message); });
+  page.on("render-process-gone", (_e, d) => { console.error("page arrêtée :", d.reason); app.exit(1); });
+  setTimeout(() => { console.error("essai : délai dépassé", erreurs); app.exit(1); }, 90_000);
+  page.once("did-finish-load", () => setTimeout(async () => {
+    const etat = await page.executeJavaScript(`({ secure: isSecureContext, manette: typeof navigator.getGamepads, son: typeof AudioWorkletNode, plein: document.fullscreenEnabled, stockage: (localStorage.setItem("essai", "1"), localStorage.getItem("essai")), toile: document.querySelector("#jeu canvas")?.width ?? 0, carte: (() => { const g = document.createElement("canvas").getContext("webgl2"), i = g?.getExtension("WEBGL_debug_renderer_info"); return i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : null; })() })`);
+    fs.writeFileSync(essai, (await page.capturePage()).toPNG());
+    console.log(JSON.stringify({ etat, erreurs }));
+    app.exit(erreurs.length || !etat.toile || !etat.secure || etat.stockage !== "1" ? 1 : 0);
+  }, 8000));
+}
+
+if (!essai && !app.requestSingleInstanceLock()) app.quit();
+else {
+  let fenetre = null;
+  app.on("second-instance", () => { if (fenetre?.isMinimized()) fenetre.restore(); fenetre?.focus(); });
+  app.on("window-all-closed", () => app.quit());
+  void app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    protocol.handle("b3d", servir);
+    // Seules autorisations utiles au jeu : plein écran, écran allumé.
+    const permis = new Set(["fullscreen", "screen-wake-lock"]);
+    session.defaultSession.setPermissionRequestHandler((_p, droit, rendre) => rendre(permis.has(droit)));
+    fenetre = ouvrir();
+  });
+}

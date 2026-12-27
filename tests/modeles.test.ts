@@ -450,6 +450,18 @@ test("froissement : le capot se plie, le moteur recule, tout revient à la répa
   assert.ok(a.every((x, i) => Math.abs(x - avant[i]) < 1e-5));
 });
 
+test("tonneau : le pavillon s'affaisse sans atteindre la tête, et revient à la réparation", () => {
+  for (const id of ["s16", "muscle_v8", "4x4"]) {
+    const f = VOITURES.find((v) => v.id === id)!, m = new ModeleVoiture(new Voiture(f)), a = m.corpsMesh.geometry.getAttribute("position").array as Float32Array, avant = Float32Array.from(a);
+    for (let i = 0; i < 8; i++) m.racler(i % 2 ? 1 : -1, true, 6, f.largeur, i / 8);
+    m.suivre(new Voiture(f), false, false);
+    let bas = 0; for (let i = 1; i < a.length; i += 3) if (a[i] > -20) bas = Math.max(bas, avant[i] - a[i]); // sous -20 m : pièce arrachée, retirée de la vue
+    assert.ok(a.every(Number.isFinite) && bas > 0.12 && bas < 0.45, `${id} : toit enfoncé de ${bas.toFixed(2)} m`);
+    m.reparer();
+    assert.ok(a.every((x, i) => Math.abs(x - avant[i]) < 1e-5), `${id} : réparation incomplète`);
+  }
+});
+
 test("moteur : la cuve et le tablier restent sous la carrosserie, vitres comprises", () => {
   for (const f of VOITURES) {
     const v = f.visuel, m = { id: f.id, carrosserie: v.carrosserie, signature: v.signature, L: f.longueur, l: f.largeur, h: v.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique };

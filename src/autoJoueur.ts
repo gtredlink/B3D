@@ -125,6 +125,12 @@ export class ModeleVoiture {
     if (force > 0.4) jouer(av ? "capot" : "coffre", av ? "capot" : "coffre", Math.min(av ? 0.55 : 0.4, 0.1 + force * 0.26));
     if (force > 0.22) jouer(av ? "pareChocsAv" : "pareChocsAr", "pendre", (xLocal < 0 ? -1 : 1) * Math.min(0.12, 0.03 + force * 0.07));
   }
+  /** La caisse a porté sur le sol pendant un tonneau : arête du pavillon ou bas de caisse, du côté `cote` (-1 gauche), à `v` m/s. */
+  racler(cote: number, toit: boolean, v: number, largeur: number, alea = Math.random()) {
+    const z = (alea - 0.5) * 1.3;
+    if (toit) { this.tole.tasser(cote * largeur * 0.34, z + 0.1, 0.025 + v * 0.022); if (v > 3.5) this.casserAileron(); }
+    else this.tole.frapper(cote * largeur / 2, z * 1.4, -cote, 0, Math.min(0.11, 0.02 + v * 0.012), 1.1);
+  }
   pulveriser(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, intensite: number) {
     this.tole.frapper(xLocal, zLocal - this.zMid, nxLocal, nzLocal, profondeurExtreme(intensite), 1.6, true);
     this.casserAileron();
@@ -201,6 +207,7 @@ export class ModeleVoiture {
     const L = longueur / 2, l = largeur / 2;
     const coups: [number, number, number, number, number][] = [[d.avant, 0, -L, 0, 1], [d.arriere, 0, L, 0, -1], [d.gauche, -l, 0, 1, 0], [d.droite, l, 0, -1, 0]];
     for (const [force, x, z, nx, nz] of coups) if (force > 0.05) this.deformer(x, z, nx, nz, force * 1.8);
+    if (d.toit > 0.05) for (const c of [-1, 1]) this.tole.tasser(c * l * 0.68, 0.1, d.toit * 0.2);
     d.roues.forEach((r, i) => { if (r >= 1) this.detacherRoue(i); });
     if (d.aileronPerdu) this.casserAileron();
     if (d.pareChocsAvPerdu) this.retirerPiece("pareChocsAv");

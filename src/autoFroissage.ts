@@ -118,6 +118,8 @@ function bruits(s: Soudure) {
   return b;
 }
 
+/** Pavillon écrasé par le sol pendant un tonneau : point (x, z), enfoncement vers le bas. */
+interface Tassement { x: number; z: number; prof: number }
 interface Choc { x: number; z: number; nx: number; nz: number; prof: number; rayon: number; total: boolean; forme?: FormeChoc }
 /** Ce qui a été touché : un mur aplatit, un poteau entaille en V, le reste bosselle. */
 export type FormeChoc = "mur" | "poteau";
@@ -139,6 +141,8 @@ export type Genre = "tole" | "verre" | "feu";
 const METAL = [0.42, 0.44, 0.47], SUIE = [0.14, 0.14, 0.16], ETOILE = [0.64, 0.69, 0.72], TROU = [0.04, 0.042, 0.046];
 // Seuil de pli vif relevé (~58°) pour des bosses douces sans facettes miroir.
 const COS_PLI = Math.cos(1.02), MAX_CHOCS = 8;
+/** Enfoncement maximal du pavillon (m) : la tête du conducteur garde sa place. */
+const TOIT_MAX = 0.22;
 
 export interface OptionsFroissage {
   /** Couleurs de sommet tenues pour du vitrage (hexadécimal). */
@@ -152,6 +156,7 @@ export interface OptionsFroissage {
 export class Froisseur {
   private pieces: Piece[] = [];
   private chocs: Choc[] = [];
+  private toits: Tassement[] = [];
   private x0 = Infinity; private x1 = -Infinity; private y1 = -Infinity; private z0 = Infinity; private z1 = -Infinity;
   private vitres: [number, number, number][];
   private cellule: [number, number];
@@ -212,6 +217,17 @@ export class Froisseur {
     this.pire = Math.max(this.pire, prof);
     this.sale = true;
     // Les contacts qui se suivent de près sont regroupés : au plus un recalcul tous les 90 ms.
+    if (performance.now() - this.dernier > 90) this.rafraichir();
+  }
+
+  /** Le pavillon cogne le sol au point (x, z) : il s'enfonce de `prof` mètres, les montants se couchent vers l'intérieur. Les coups au même endroit s'ajoutent. */
+  tasser(x: number, z: number, prof: number) {
+    const proche = this.toits.find((t) => t.x * x > 0 && Math.abs(t.z - z) < 0.6);
+    if (proche) {
+      if (proche.prof >= TOIT_MAX) return;
+      proche.prof = Math.min(TOIT_MAX, Math.hypot(proche.prof, prof));
+    } else if (this.toits.length < 6) this.toits.push({ x, z, prof: Math.min(TOIT_MAX, prof) });
+    this.sale = true;
     if (performance.now() - this.dernier > 90) this.rafraichir();
   }
 
@@ -279,15 +295,15 @@ export class Froisseur {
     return cible.set(cible.x, y * 0, cible.z);
   }
 
-  get intact() { return this.chocs.length === 0; }
+  get intact() { return this.chocs.length === 0 && this.toits.length === 0; }
 
   reparer() {
     const cache = this.pieces.some((p) => p.caches.length);
-    if (!this.chocs.length && !cache) return;
+    if (this.intact && !cache) return;
     for (const p of this.pieces) { p.caches.length = 0; p.panneaux.length = 0; p.de = p.vers = null; }
     this.debut = -1;
-    if (!this.chocs.length) { for (const p of this.pieces) { const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute; (a.array as Float32Array).set(p.pos0); a.needsUpdate = true; } return; }
-    this.chocs.length = 0; this.pire = 0; this.sale = false;
+    if (this.intact) { for (const p of this.pieces) { const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute; (a.array as Float32Array).set(p.pos0); a.needsUpdate = true; } return; }
+    this.chocs.length = this.toits.length = 0; this.pire = 0; this.sale = false;
     for (const p of this.pieces) {
       const g = p.mesh.geometry;
       const fixe = (nom: string, t: Float32Array | null) => { if (!t) return; const a = g.getAttribute(nom) as THREE.BufferAttribute; (a.array as Float32Array).set(t); a.needsUpdate = true; };
@@ -379,6 +395,19 @@ export class Froisseur {
           crete[g] = Math.max(crete[g], Math.sqrt(Math.min(1, serre)) * Math.max(0, Math.sin(phase)));
           suie[g] = Math.max(suie[g], Math.max(0, 1 - Math.hypot(rx, rz) / (0.5 + D)) * Math.min(1, D / 0.6));
         }
+        // Tonneau : le pavillon s'affaisse là où il a porté, les montants suivent, le haut des portes se gondole.
+        // Deux coups voisins ne s'additionnent pas : le plus fort décide.
+        let toit = 0;
+        if (oy > yCeinture) for (const t of this.toits) {
+          const k = Math.min(1, (oy - yCeinture) / Math.max(0.05, h - yCeinture)), u = (ox - t.x) / 0.55, w = (oz - t.z) / 0.85, poids = Math.exp(-u * u - w * w);
+          if (poids < 0.02) continue;
+          const b1 = b[g * 5], b2 = b[g * 5 + 1], b3 = b[g * 5 + 2], mou = estVerre ? 0.3 : 1, e = t.prof * poids * k;
+          toit = Math.max(toit, e * (1 + 0.45 * b3 * mou) - 0.16 * t.prof * k * poids * b1 * mou);
+          dx -= Math.sign(t.x) * e * 0.5 * (1 + 0.3 * b2); dz += e * 0.3 * b1 * mou;
+          usure[g] = Math.max(usure[g], poids * (0.25 + 0.75 * k) * Math.min(1, t.prof / 0.16));
+          crete[g] = Math.max(crete[g], poids * k * Math.max(0, b3));
+        }
+        dy -= toit;
         const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > 1e-8) {
           const d = Math.sqrt(d2);

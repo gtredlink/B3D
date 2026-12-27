@@ -120,7 +120,7 @@ export class Voiture implements Vehicule {
     this.modTc = 1; this.coupure = this.attente = this.arret = this.pressionTurbo = 0;
     this.freinRelache = true;
     this.boite.oublier(); this.dtBoite = 0;
-    this.tonneau = false; this.toursTonneau = this.derniereReception = 0;
+    this.tonneau = false; this.toursTonneau = this.derniereReception = 0; this.raclages.length = 0;
     this.chute = false; this.raisonChute = ""; this.rapport = 1;
     if (vitesse > 1) while (this.rapport < f.rapports.length && r2(this) > f.rupteur * 0.6) this.rapport++;
     this.moteur = Math.max(f.ralenti / RPM, vitesse > 1 ? r2(this) / RPM : 0);
@@ -150,12 +150,15 @@ export class Voiture implements Vehicule {
 
   /** Tonneau en cours : la caisse roule sur ses arêtes, sans suspension ni pneus. */
   tonneau = false;
+  /** Arêtes de la caisse qui viennent de cogner le sol (tonneau) ; à vider après lecture. */
+  raclages: { cote: number; toit: boolean; v: number }[] = [];
+  private aretesAuSol = [false, false, false, false];
   /** Tours complets du tonneau en cours ou du dernier. */
   toursTonneau = 0;
   private roulisDepart = 0; private dureeTonneau = 0;
   private partirEnTonneau() {
     if (this.tonneau) return;
-    this.tonneau = true; this.roulisDepart = this.roulis; this.dureeTonneau = 0; this.toursTonneau = 0;
+    this.tonneau = true; this.roulisDepart = this.roulis; this.dureeTonneau = 0; this.toursTonneau = 0; this.aretesAuSol.fill(false);
     this.tomber("tonneau");
   }
 
@@ -164,12 +167,14 @@ export class Voiture implements Vehicule {
     const f = this.fiche, L = f.largeur / 2, bas = f.cgHauteur, haut = Math.max(0.5, f.visuel.hauteur - f.cgHauteur);
     const hSol = sol(this.x, this.z).hauteur, sr = Math.sin(this.roulis), cr = Math.cos(this.roulis);
     let N = 0, Fy = 0, C = 0;
-    for (const [l, z] of [[-L, -bas], [L, -bas], [-L * 0.74, haut], [L * 0.74, haut]]) {
+    for (const [i, [l, z]] of [[-L, -bas], [L, -bas], [-L * 0.74, haut], [L * 0.74, haut]].entries()) {
       const pen = hSol - (this.y - l * sr + z * cr);
-      if (pen <= 0) continue;
+      if (pen <= 0) { if (pen < -0.05) this.aretesAuSol[i] = false; continue; }
       const dy = -l * cr - z * sr, dl = -l * sr + z * cr; // dérivées de la hauteur et du travers par rapport au roulis
       const vc = this.vy + this.roulisV * dy, vt = this.v + this.roulisV * dl;
       if (-vc > this.chocSol) this.chocSol = -vc;
+      // Premier contact de cette arête : la tôle encaisse la chute, plus un peu de ce qui racle.
+      if (!this.aretesAuSol[i]) { this.aretesAuSol[i] = true; const v = Math.max(0, -vc) + 0.12 * Math.hypot(vt, this.u); if (v > 1 && this.raclages.length < 8) this.raclages.push({ cote: l < 0 ? -1 : 1, toit: i > 1, v }); }
       const n = Math.max(0, 420 * pen - 13 * vc), t = -0.62 * n * borne(vt / 0.6, -1, 1);
       N += n; Fy += t; C += n * dy + t * dl;
     }

@@ -15,6 +15,8 @@ export interface EtatDegats {
   pareChocsArPerdu: boolean;
   aileronPerdu: boolean;
   phareCasse: boolean;
+  /** Pavillon écrasé par un tonneau, 0..1. */
+  toit: number;
 }
 
 export type ZoneDegat = "avant" | "arriere" | "gauche" | "droite";
@@ -48,6 +50,7 @@ export const creerDegats = (): EtatDegats => ({
   pareChocsArPerdu: false,
   aileronPerdu: false,
   phareCasse: false,
+  toit: 0,
 });
 
 export function reparerDegats(e: EtatDegats) {
@@ -60,6 +63,16 @@ export function reparerDegats(e: EtatDegats) {
   e.pareChocsArPerdu = false;
   e.aileronPerdu = false;
   e.phareCasse = false;
+  e.toit = 0;
+}
+
+/** Une arête de la caisse cogne le sol pendant un tonneau, à `v` m/s. Bien moins grave qu'un mur à la même vitesse, mais chaque tour compte. */
+export function raclerDegats(e: EtatDegats, cote: number, toit: boolean, v: number) {
+  const f = borne((v - 0.8) / 9, 0, 1), zone = cote < 0 ? "gauche" : "droite";
+  if (toit) { e.toit = borne(e.toit + 0.35 * f, 0, 1); if (v > 3.5) e.aileronPerdu = true; }
+  e[zone] = borne(e[zone] + 0.16 * f, 0, 1);
+  e.total = borne(e.total + 0.09 * f, 0, 1);
+  if (v > 5 && !toit) { const i = cote < 0 ? 2 : 3; e.roues[i] = Math.min(0.9, e.roues[i] + 0.12 * f); }
 }
 
 /**

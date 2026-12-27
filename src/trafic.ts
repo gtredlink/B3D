@@ -48,7 +48,7 @@ export interface Usager extends Corps {
   /** Arrêté derrière un obstacle : feux de détresse. */
   detresse?: boolean;
   /** Voiture retournée par un choc violent : angle, vitesse de rotation, hauteur et vitesse verticale. */
-  vol?: { roulis: number; w: number; y: number; vy: number };
+  vol?: { roulis: number; w: number; y: number; vy: number; face?: number; coup?: number };
 }
 
 /** Chocs entre usagers : franc, il les envoie en glissade ; au pas, il les arrête. */
@@ -83,6 +83,10 @@ function volerUsager(o: Usager, dt: number) {
   a.vy -= G * dt; a.y += a.vy * dt; a.roulis += a.w * dt;
   const sol = portee(a.roulis, o.dl, 0.72);
   if (a.y > sol) return;
+  // Chaque nouvelle face qui porte sur le sol (flanc, toit) reçoit son coup ; l'affichage le lit puis l'efface.
+  const quart = Math.round(a.roulis / (Math.PI / 2));
+  if (quart !== a.face && quart % 4 !== 0) a.coup = Math.max(1, -a.vy + Math.abs(a.w) * 0.8);
+  a.face = quart;
   a.y = sol; if (a.vy < 0) a.vy *= -0.22;
   // Au sol, la rotation suit la glissade latérale, puis la caisse se couche sur la face la plus proche.
   a.w += borne(lat / 0.95 - a.w, -14 * dt, 14 * dt);

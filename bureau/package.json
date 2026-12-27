@@ -1,0 +1,20 @@
+{
+  "name": "b3d-bureau",
+  "productName": "B3D",
+  "private": true,
+  "version": "0.1.0",
+  "description": "B3D pour Linux, Steam Deck et Windows",
+  "homepage": "https://github.com/gtredlink/B3D",
+  "author": "gtredlink <44167135+gtredlink@users.noreply.github.com>",
+  "license": "GPL-3.0-only",
+  "main": "principal.cjs",
+  "scripts": {
+    "start": "electron .",
+    "linux": "electron-builder --linux --x64 --publish never",
+    "windows": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

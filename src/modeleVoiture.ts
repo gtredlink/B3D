@@ -233,6 +233,12 @@ export class ModeleUsager {
   deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number) {
     this.froisseur().frapper(xLocal, zLocal, nxLocal, nzLocal, profondeurChoc(force), Math.min(1.5, 0.55 + force * 0.4));
   }
+  /** Retournée sur le toit (1), ou couchée d'un côté : le pavillon ou le flanc porte la caisse. `roulis` en radians. */
+  poserSurLaTole(roulis: number, v: number) {
+    const cote = Math.sin(roulis) >= 0 ? 1 : -1, f = 0.05 + Math.min(0.14, v * 0.016);
+    if (Math.cos(roulis) < -0.3) for (const c of [cote, -cote]) this.froisseur().tasser(c * this.demi * 0.7, -0.1 + 0.25 * c, c === cote ? f : f * 0.6);
+    else this.froisseur().frapper(cote * this.demi, 0, -cote, 0, f, 1.1);
+  }
   pulveriser(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, intensite: number) {
     this.froisseur().frapper(xLocal, zLocal, nxLocal, nzLocal, profondeurExtreme(intensite), 1.6, true);
     if (intensite >= 44) this.essieux[Math.abs(zLocal - this.av) < Math.abs(zLocal - this.ar) ? 0 : 1].visible = false;

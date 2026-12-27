@@ -130,7 +130,7 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   libellule: { aAv: 0.26, nAv: 3.6, nez: 0.51, capot: 0.645, lunette: 0.34, elargAv: 0.022, elargAr: 0.026, custode: -0.14 },
   swift: { nez: 0.49, capot: 0.64, pb: 0.62, elargAv: 0.022, elargAr: 0.028 },
   luciole: { nez: 0.485, lunette: 0.44 },
-  s16: { portes: 2, paf: 0.56, nez: 0.478, capot: 0.655, bombeCapot: 0.028, baie: 0.54, pb: 0.596, sommet: 0.40, finToit: 0.02, chuteToit: 0.035, lunette: 0.484, pied: 0.672, queue: 0.652, ceintAv: 0.628, ceintAr: 0.655, caractAv: 0.463, caractAr: 0.523, garde: 0.115, aAv: 0.335, nAv: 3.0, aAr: 0.36, nAr: 3.0, reculNez: 0.15, reculBas: 0.06, reculQueue: 0.07, reculJupe: 0.06, rentre: 0.08, rBas: 0.07, devers: 0.028, epaule: 0.045, tumble: 0.27, bombeAv: 0.045, bombeToit: 0.05, bombeAr: 0.04, mCapot: 3.0, mToit: 3.8, mMalle: 3.0, elargAv: 0.035, elargAr: 0.045, evase: 0.026, jeuArche: 0.052, pince: 0.028, custode: -0.13, penteCustode: 0.40 },
+  s16: { portes: 2, paf: 0.56, nez: 0.478, capot: 0.645, bombeCapot: 0.034, baie: 0.26, pb: 0.80, sommet: 0.48, finToit: 0.02, chuteToit: 0.06, lunette: 0.42, pied: 0.672, queue: 0.652, ceintAv: 0.628, ceintAr: 0.655, caractAv: 0.463, caractAr: 0.523, garde: 0.115, aAv: 0.335, nAv: 3.0, aAr: 0.36, nAr: 3.0, reculNez: 0.15, reculBas: 0.06, reculQueue: 0.07, reculJupe: 0.06, rentre: 0.08, rBas: 0.07, devers: 0.028, epaule: 0.045, tumble: 0.27, bombeAv: 0.045, bombeToit: 0.05, bombeAr: 0.04, mCapot: 3.0, mToit: 3.8, mMalle: 3.0, elargAv: 0.035, elargAr: 0.045, evase: 0.026, jeuArche: 0.052, pince: 0.028, custode: -0.21, penteCustode: 0.40 },
   // Compactes
   gti: { nez: 0.505, elargAv: 0.022, elargAr: 0.026, lunette: 0.40 },
   gti7: { nez: 0.505, elargAv: 0.016, elargAr: 0.02, lunette: 0.40 },

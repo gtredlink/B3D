@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Frolements, HauteVitesse } from "../src/frolements.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
+import { creerDegats, raclerDegats } from "../src/degats.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { TraficReseau } from "../src/trafic.ts";
@@ -57,4 +58,17 @@ test("haute vitesse : rien sous 130 km/h, davantage quand on va plus vite, rien 
   assert.equal(rouler(60, 60, true), 0);
   assert.ok(rouler(70, 60) < 600, "la vitesse seule ne doit pas remplacer les livraisons");
   assert.equal(new Frolements().coefficient(0), 1);
+});
+
+test("tonneau : chaque tour cogne le toit et les flancs, les dégâts montent avec la violence", () => {
+  const degats = (lat: number) => {
+    const v = neuve(GTI), d = creerDegats(); v.v = lat; v.subirChoc(-6, lat, 0, 22);
+    let toits = 0;
+    for (let i = 0; i < 12000; i++) { v.pas(COMMANDES_NEUTRES, sol); for (const r of v.raclages) { toits += Number(r.toit); raclerDegats(d, r.cote, r.toit, r.v); } v.raclages.length = 0; }
+    return { d, toits };
+  };
+  const doux = degats(12), fort = degats(20);
+  assert.ok(fort.toits >= 1 && fort.toits < 40, `coups de toit : ${doux.toits}, ${fort.toits}`);
+  assert.ok(fort.d.toit > 0.25 && fort.d.toit >= doux.d.toit && fort.d.total > doux.d.total && fort.d.total < 0.95, JSON.stringify([doux.d, fort.d]));
+  if (process.env.V) console.log(doux, fort);
 });
