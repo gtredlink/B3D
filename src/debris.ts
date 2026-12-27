@@ -3,6 +3,7 @@
  * de quelques centimètres, quelques vraies pièces (capot, bouclier, aile, rétroviseur, roue) et des étincelles.
  */
 import * as THREE from "three";
+import { contactRond, contactSegment, heurter, type Contact2D, type Corps } from "./physique/collisions.ts";
 
 type Hauteur = (x: number, z: number) => number;
 const alea = (a: number, b: number) => a + Math.random() * (b - a);
@@ -53,7 +54,15 @@ function roueComplete() {
 interface Piece {
   objet: THREE.Object3D; peinture: THREE.MeshPhysicalMaterial | null; genre: "plat" | "roue" | "mat"; prete: boolean;
   v: THREE.Vector3; w: THREE.Vector3; vie: number; pose: boolean; hauteur: number; penche: number; enfonce: number;
+  /** Masse (kg) et demi-largeur au sol (m) : ce que rencontre un véhicule qui roule dessus. */
+  masse: number; rayon: number;
+  /** Secondes avant de pouvoir heurter : le temps de quitter la caisse dont elle vient. */
+  neuve: number;
 }
+/** Choc d'un véhicule contre une pièce au sol. */
+export interface ChocDebris { vn: number; masse: number; x: number; y: number; z: number; nom: string }
+/** Masse et rayon de ce qui traîne sur la route. */
+const CORPS_DEBRIS: Record<string, [number, number]> = { capot: [16, 0.5], aile: [6, 0.26], bouclier: [7, 0.42], garniture: [1.2, 0.18], retro: [1.5, 0.1], roue: [21, 0.33], moteur: [140, 0.38], coffre: [14, 0.45] };
 interface Grain { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rx: number; ry: number; dr: number; vie: number; pose: boolean }
 
 /** Petits éclats instanciés : un seul appel de dessin par famille, quel que soit leur nombre. */
@@ -139,7 +148,9 @@ class Etincelles {
   vider() { this.vie.fill(0); this.actif = this.lignes.visible = false; }
 }
 
-const MAX_PIECES = 16;
+const MAX_PIECES = 30;
+/** Les grandes pièces restent aussi longtemps que les épaves. */
+const VIE_PIECE = [90, 120] as const;
 
 export class SystemeDebris {
   private scene: THREE.Scene;
@@ -161,7 +172,7 @@ export class SystemeDebris {
     const famille = (nom: string, nb: number, geo: THREE.BufferGeometry, peinte: boolean, hauteur: number) => {
       this.familles[nom] = Array.from({ length: nb }, () => {
         const mat = peinte ? PEINTURE() : PLASTIQUE, m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
-        return this.piece(m, "plat", hauteur, peinte ? mat as THREE.MeshPhysicalMaterial : null);
+        return this.piece(m, "plat", hauteur, peinte ? mat as THREE.MeshPhysicalMaterial : null, nom);
       });
     };
     famille("capot", 2, tole(1.25, 0.95, 0.09, 0.5, 0.035, 1), true, 0.05);
@@ -169,12 +180,12 @@ export class SystemeDebris {
     famille("bouclier", 3, bouclier(1.62, 0.42), true, 0.12);
     famille("garniture", 4, tole(0.5, 0.2, 0.05, 0.12, 0.012, 7), false, 0.03);
     famille("retro", 3, new THREE.SphereGeometry(0.1, 16, 10).scale(1.15, 0.75, 0.7), true, 0.07);
-    this.familles.roue = Array.from({ length: 5 }, () => this.piece(roueComplete(), "roue", 0.34, null));
+    this.familles.roue = Array.from({ length: 5 }, () => this.piece(roueComplete(), "roue", 0.34, null, "roue"));
   }
 
-  private piece(objet: THREE.Object3D, genre: Piece["genre"], hauteur: number, peinture: Piece["peinture"]): Piece {
+  private piece(objet: THREE.Object3D, genre: Piece["genre"], hauteur: number, peinture: Piece["peinture"], nom = "aile"): Piece {
     objet.visible = false; this.scene.add(objet);
-    const p: Piece = { objet, peinture, genre, prete: true, v: new THREE.Vector3(), w: new THREE.Vector3(), vie: 0, pose: false, hauteur, penche: 0, enfonce: 0 };
+    const p: Piece = { objet, peinture, genre, prete: true, v: new THREE.Vector3(), w: new THREE.Vector3(), vie: 0, pose: false, hauteur, penche: 0, enfonce: 0, masse: (CORPS_DEBRIS[nom] ?? CORPS_DEBRIS.aile)[0], rayon: (CORPS_DEBRIS[nom] ?? CORPS_DEBRIS.aile)[1], neuve: 0 };
     this.pool.push(p);
     return p;
   }
@@ -186,15 +197,15 @@ export class SystemeDebris {
   }
   private partir(p: Piece, x: number, y: number, z: number, vx: number, vy: number, vz: number) {
     p.objet.position.set(x, y, z); p.objet.visible = true;
-    p.v.set(vx, vy, vz); p.vie = alea(22, 32); p.pose = false; p.penche = 0; p.enfonce = 0;
+    p.v.set(vx, vy, vz); p.vie = alea(...VIE_PIECE); p.pose = false; p.neuve = 0.7; p.penche = 0; p.enfonce = 0;
     if (p.genre === "roue") { p.objet.rotation.set(0, Math.atan2(-vx, -vz), 0, "YZX"); p.w.set(0, 0, 0); }
     else { p.objet.rotation.set(alea(-0.6, 0.6), alea(0, 6.28), alea(-0.6, 0.6), "XYZ"); p.w.set(alea(-7, 7), alea(-5, 5), alea(-7, 7)); }
   }
 
   /** Projette une vraie pièce, détachée d'un modèle. Elle est retirée de la scène à la fin de sa vie. */
-  projeterPiece(objet: THREE.Object3D, vx: number, vy: number, vz: number, hauteur = 0.06, genre: "plat" | "roue" = "plat") {
+  projeterPiece(objet: THREE.Object3D, vx: number, vy: number, vz: number, hauteur = 0.06, genre: "plat" | "roue" = "plat", nom: string = genre === "roue" ? "roue" : "aile", corps?: { masse: number; rayon: number }) {
     if (this.libres.length >= MAX_PIECES) this.oublier(this.libres[0]);
-    const p = this.piece(objet, genre, hauteur, null), { x, y, z } = objet.position, q = objet.quaternion.clone();
+    const p = Object.assign(this.piece(objet, genre, hauteur, null, nom), corps), { x, y, z } = objet.position, q = objet.quaternion.clone();
     this.libres.push(p); this.partir(p, x, y, z, vx, vy, vz);
     if (genre === "plat") objet.quaternion.copy(q);
   }
@@ -208,7 +219,7 @@ export class SystemeDebris {
     // On fait tourner le poteau autour de son milieu.
     const milieu = new THREE.Group(); milieu.position.set(x, y + hauteur / 2, z);
     objet.position.set(0, -hauteur / 2, 0); objet.quaternion.copy(q); milieu.add(objet);
-    const p = this.piece(milieu, "mat", 0.1, null);
+    const p = this.piece(milieu, "mat", 0.1, null); p.masse = Math.max(4, masse); p.rayon = 0.09;
     this.libres.push(p);
     this.partir(p, x, y + hauteur / 2, z, vx * (0.35 + 0.4 * leger), Math.min(7, 1.2 + v * 0.16 * (0.4 + leger)), vz * (0.35 + 0.4 * leger));
     milieu.quaternion.identity();
@@ -265,11 +276,42 @@ export class SystemeDebris {
     this.jeter("roue", x + alea(-0.6, 0.6), y + 0.35, z + alea(-0.6, 0.6), vxBase * 0.6 + alea(-force, force), alea(1.8, 3 + force * 0.25), vzBase * 0.6 + alea(-force, force), 0);
   }
 
+  /**
+   * Un véhicule roule dans les débris : il les pousse, les projette et y laisse un peu d'élan selon leur masse.
+   * `k` est modifié sur place ; rend le choc le plus rude, ou null. `y` : sol sous le véhicule (rien ne le touche s'il vole).
+   */
+  heurter(k: Corps, y: number): ChocDebris | null {
+    let pire: ChocDebris | null = null, dur = 0;
+    const portee = Math.hypot(k.dL, k.dl);
+    for (const p of this.pool) {
+      if (p.vie <= 1.5 || p.neuve > 0) continue;
+      const o = p.objet.position, L = p.genre === "mat" ? p.enfonce : 0, d = portee + p.rayon + L;
+      if (Math.abs(o.x - k.x) > d || Math.abs(o.z - k.z) > d || o.y - y > 1.3 || y - o.y > 1.2) continue;
+      let c: Contact2D | null;
+      if (L > 0) { const a = this.n.set(0, L, 0).applyQuaternion(p.objet.quaternion); c = contactSegment(k, o.x - a.x, o.z - a.z, o.x + a.x, o.z + a.z, p.rayon); }
+      else c = contactRond(k, o.x, o.z, p.rayon);
+      if (!c) continue;
+      // La pièce s'écarte, jamais le véhicule : elle pèse dix à mille fois moins.
+      const b: Corps = { x: o.x, z: o.z, cap: 0, vx: p.v.x, vz: p.v.z, w: 0, m: p.masse, I: p.masse * (p.rayon ** 2 * 0.5 + (L * L) / 3) + 0.01, dl: p.rayon, dL: p.rayon + L };
+      const x0 = k.x, z0 = k.z, prof = Math.min(c.prof, 0.12), vn = heurter(k, b, { ...c, prof }, 0.25, 0.3);
+      k.x = x0; k.z = z0; o.x = b.x; o.z = b.z;
+      if (vn < 0.25) { if (p.pose) { p.v.set(0, 0, 0); } continue; }
+      p.pose = false; p.v.x = b.vx; p.v.z = b.vz;
+      if (p.genre === "roue") { p.penche = Math.min(p.penche, 1.1); p.hauteur = 0.34 * Math.cos(p.penche) + 0.09; p.v.y = Math.min(3, vn * 0.12); }
+      else if (p.genre === "mat") { p.v.y = Math.min(1.5, vn * 0.05); p.w.y += b.w * 0.6; }
+      else { p.v.y = Math.min(4.5, 0.4 + (vn * 1.6) / Math.sqrt(p.masse + 1)); const e = Math.min(9, vn * 0.6); p.w.set(alea(-e, e), alea(-e, e) * 0.6, alea(-e, e)); }
+      const f = vn * Math.sqrt(p.masse);
+      if (vn > 4 && p.masse > 3) for (let i = 0; i < 5; i++) this.feu.lancer(c.px, o.y + 0.05, c.pz, b.vx * alea(0.4, 0.9), alea(0.5, 2), b.vz * alea(0.4, 0.9), alea(0.2, 0.5));
+      if (f > dur) { dur = f; pire = { vn, masse: p.masse, x: c.px, y: o.y, z: c.pz, nom: p.genre === "roue" ? "une roue" : p.genre === "mat" ? "un poteau couché" : p.masse > 100 ? "un moteur" : "des débris" }; }
+    }
+    return pire;
+  }
+
   avancer(dt: number, hauteurSol: Hauteur) {
     this.verre.avancer(dt, hauteurSol); this.eclats.avancer(dt, hauteurSol); this.feu.avancer(dt, hauteurSol);
     for (const p of [...this.pool]) {
       if (p.vie <= 0) continue;
-      p.vie -= dt;
+      p.vie -= dt; p.neuve -= dt;
       if (p.vie <= 0) { if (this.libres.includes(p)) this.oublier(p); else p.objet.visible = false; continue; }
       const o = p.objet.position;
       // En fin de vie la pièce s'enfonce doucement dans le sol, sans rétrécir.

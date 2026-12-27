@@ -107,6 +107,8 @@ const MODELES: Record<string, Part> = {
   groupeb: { optique: "carre", feu: "rect", calandre: "barres", jante: "multi", pneu: 0.245, echappement: "double", becquet: false },
   rallye: { pneu: 0.25, priseCapot: true, optique: "felin", feu: "rect", calandre: "nid", jante: "multi", echappement: "quad" },
   onyx: { pneu: 0.24, optique: "felin", feu: "lame", calandre: "basse", jante: "cinqDouble", becquet: true, echappement: "double" },
+  kitsune_370: { optique: "felin", feu: "triangle", calandre: "large", jante: "cinq", pneu: 0.265, echappement: "double" },
+  kitsune_240: { optique: "rond", feu: "rect", calandre: "fine", jante: "multi", pneu: 0.195, echappement: "simple" },
   kitsune: { optique: "amande", feu: "rect", calandre: "large", jante: "cinqDouble", pneu: 0.255, echappement: "double" },
   m4: { optique: "ange", feu: "lame", calandre: "double", jante: "etoile", pneu: 0.275, echappement: "quad" },
   godai: { pneu: 0.285, montantNoir: true, optique: "felin", feu: "quad_rond", calandre: "large", jante: "six", echappement: "quad" },
@@ -116,11 +118,13 @@ const MODELES: Record<string, Part> = {
   vipere: { pneu: 0.305, priseCapot: true, optique: "quad_rond", feu: "racetrack", calandre: "large", jante: "cinqDouble", echappement: "quad" },
   stingray: { pneu: 0.295, optique: "c8", feu: "c8", calandre: "basse", jante: "etoile", echappement: "central", becquet: true },
   gt3rs: { pneu: 0.305, optique: "oval911", feu: "bandeau", calandre: "basse", jante: "multi", echappement: "central" },
-  endurance: { optique: "oval911", feu: "bandeau", calandre: "basse", jante: "multi", pneu: 0.30, echappement: "central" },
+  endurance: { optique: "oval911", feu: "bandeau", calandre: "basse", jante: "turbine", pneu: 0.30, echappement: "quad" },
+  heritage: { optique: "oval911", feu: "bandeau", calandre: "basse", jante: "cinq", pneu: 0.265, echappement: "double" },
   supercar: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "cinqDouble", pneu: 0.295, echappement: "double" },
   corsaire: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "etoile", pneu: 0.295, echappement: "double" },
   tempete: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "etoile", pneu: 0.305, echappement: "central" },
   absolue: { optique: "quad_led", feu: "bandeau", calandre: "fer", jante: "turbine", pneu: 0.305, echappement: "central" },
+  eclair_r2: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.305, echappement: "simple" },
   nevada: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.305, echappement: "simple" },
   berline_l6: { optique: "ange", feu: "lame", calandre: "double", jante: "etoile", pneu: 0.235, echappement: "double" },
   ambassade: { optique: "rect", feu: "lame", calandre: "barres", jante: "multi", pneu: 0.235, echappement: "double" },
@@ -167,7 +171,7 @@ export function tracer(m: Mesures): Trace {
   gabarier(m, t);
   // Le capot ne passe jamais sous le haut des roues (+ marge anti-traversée de la coquille d'arche sur les supercars).
   // La ceinture des portières reste basse pour préserver de vraies vitres latérales sur les sportives.
-  const serre = t.jeuArche < 0.05 || ["supercar", "corsaire", "tempete", "absolue", "nevada", "endurance"].includes(m.id);
+  const serre = t.jeuArche < 0.05 || ["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id);
   const mini = 2 * m.r + (serre ? t.jeuArche + 0.045 : 0.14);
   if (t.corps !== "barquette" && t.capot < mini + 0.02) { const d = mini + 0.02 - t.capot; t.capot += d; t.nez += d * 0.5; }
   t.ceintAv = Math.max(t.ceintAv, t.garde + 0.42);
@@ -211,7 +215,7 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
     : [[c.zAv, t.nez], [c.zAv + Lc * crete, t.nez + (t.capot - t.nez) * part + t.bombeCapot, Lc * 0.18], [c.zBaie, t.capot, 0.05]];
   const toit = decouvert
     ? ligne([...capot, [c.zHaut, hPB, 0.015], [c.zHaut + 0.12, hPB, 0.01], [c.zHaut + 0.16, Math.max(t.ceintAv, t.capot - t.bombeAv) + t.bombeToit + 0.022, 0.01], [c.zFin, Math.max(t.pied + 0.01, t.ceintAr + t.bombeToit + 0.02), 0.2], [c.zPied, t.pied, 0.2], [c.zAr, t.queue]])
-    : m.id === "endurance"
+    : m.id === "gt3rs" || m.id === "endurance" || m.id === "heritage"
       // Fastback 911 : arche de pavillon régulière qui descend sans cassure jusqu'au capot moteur.
       ? ligne([...capot, [c.zHaut, hPB, 0.2], [c.zSommet, m.h, 0.38], [c.zSommet + (c.zFin - c.zSommet) * 0.5, m.h - t.chuteToit * 0.38, 0.35], [c.zFin, m.h - t.chuteToit, 0.22], [c.zPied, t.pied, 0.08], [c.zAr, t.queue]])
       : ligne([...capot, [c.zHaut, hPB, 0.2], [c.zSommet, m.h, 0.45], [c.zFin, m.h - t.chuteToit, t.corps === "tricorps" ? 0.3 : 0.14], [c.zPied, t.pied, 0.07], [c.zAr, t.queue]]);

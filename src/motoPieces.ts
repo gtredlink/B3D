@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { ACIER, ALU, CARBONE, CHROME, DISQUE, FONTE, Forge, GOMME, NOIRMAT, OR, PLASTIQUE, REFLECTEUR, anodise, lisser, matiere, place, type Matiere, type P3 } from "./motoFormes.ts";
 import type { Gabarit } from "./motoGabarit.ts";
+import { ficheTableau, vitres } from "./motoTableau.ts";
 
 const TAU = Math.PI * 2;
 type P2 = [number, number];
@@ -59,13 +60,13 @@ export function roue(G: Gabarit, avant: boolean) {
 
 /** Partie haute de la direction, dans le repère de la fourche (y le long de la colonne). */
 export function fourcheHaut(F: Forge, G: Gabarit) {
-  const { xT, L, C, genre } = G, chr = classique(G), tes = chr ? ALU : NOIRMAT, [gx, gy, gz] = G.poignee;
+  const { xT, L, C, genre } = G, chr = classique(G), T = ficheTableau(G), tes = chr || T.te === "alu" ? ALU : NOIRMAT, bouchon = T.bouchons === null ? anodise(0x2a2c33) : anodise(T.bouchons), [gx, gy, gz] = G.poignee;
   F.de(tes).galet([2 * xT + 0.075, 0.028, 0.09], [0, 0.047, 0.012], [0, 0, 0], 0.012).galet([2 * xT + 0.072, 0.036, 0.085], [0, -0.165, 0.012], [0, 0, 0], 0.014);
   F.de(ACIER).barre([0, -0.18, 0.035], [0, 0.07, 0.035], 0.016).de(chr ? CHROME : ALU).barre([0, 0.06, 0.035], [0, 0.072, 0.035], 0.02, 0.018, 8);
   F.sym(() => {
     if (G.inv) {
       F.de(C.fourche).barre([xT, 0.068, 0], [xT, -L + 0.31, 0], 0.0275, 0.0275, 14).de(NOIRMAT).barre([xT, -L + 0.31, 0], [xT, -L + 0.292, 0], 0.029, 0.027, 14);
-      F.de(anodise(0x2a2c33)).barre([xT, 0.068, 0], [xT, 0.08, 0], 0.022, 0.018, 10);
+      F.de(bouchon).barre([xT, 0.068, 0], [xT, 0.08, 0], 0.022, 0.018, 10);
     } else {
       F.de(CHROME).barre([xT, 0.062, 0], [xT, -L + 0.2, 0], 0.0205, 0.0205, 12).de(ALU).barre([xT, 0.062, 0], [xT, 0.072, 0], 0.022, 0.017, 10);
       if (genre === "scrambler" || G.f.id === "hirondelle" || G.f.id === "bonneville") {
@@ -115,23 +116,26 @@ export function fourcheHaut(F: Forge, G: Gabarit) {
       F.de(CHROME).barre(mb, mh, 0.0045, 0.0045, 6).bille(0.032, [mh[0] + 0.022, mh[1] + 0.012, mh[2]], [1, 0.85, 0.22], [0, 0.15, 0], 10).de(REFLECTEUR).bille(0.026, [mh[0] + 0.022, mh[1] + 0.012, mh[2] + 0.008], [1, 0.8, 0.1], [0, 0.15, 0], 8);
     }
   });
+  // Coupe-circuit rouge à droite ; grand bloc de menus à gauche sur les machines à écran couleur.
+  F.de(matiere(0xc4271b, 0.5)).galet([0.013, 0.008, 0.012], le(-0.145, [0, 0.019, 0.006]), [0, 0, 0], 0.003, 1);
+  if (T.type === "arc" || T.type === "barre" || T.type === "epure" || T.type === "mixte") { const b = le(-0.145, [0, 0.018, 0.008]); F.de(matiere(0x565b64, 0.6)).galet([0.018, 0.008, 0.018], [-b[0], b[1], b[2]], [0, 0, 0], 0.003, 1); }
   if (!bracelets) F.de(matiere(0xd9d9cf, 0.45)).barre(le(-0.16, [0, 0.022, -0.022]), le(-0.16, [0, 0.052, -0.022]), 0.017, 0.017, 10);
   if (genre === "sm" || genre === "trail" || genre === "scrambler") F.de(ALU).barre([-gx * 0.5, gy + 0.02, gz * 0.4 + 0.015], [gx * 0.5, gy + 0.02, gz * 0.4 + 0.015], 0.007);
 }
 
-/** Bloc compteur : coque autour de l'écran (posé en (0, 0.1225, -0.0795), incliné de 0,82 rad). */
+/** Bloc compteur : coque découpée comme les vitres de l'écran (posé en (0, T.y, T.z), incliné de 0,82 rad). */
 export function tableauDeBord(F: Forge, G: Gabarit) {
-  const chr = classique(G);
-  if (chr) {
-    // Deux compteurs ronds chromés : l'écran y est découpé en deux cadrans (voir `ecranRond` dans modeleMoto.ts).
-    F.dans(place([0, 0.1225, -0.0795], [-0.82, 0, 0]), () => {
-      for (const [cx, cy, r] of [[-0.045, 0, 0.04], [0.048, -0.004, 0.03]]) F.de(CHROME).tour([[-0.045, r * 0.5], [-0.03, r * 1.02], [-0.004, r * 1.13], [0.003, r * 1.13], [0.004, r * 1.02]], { seg: 20, p: [cx, cy, 0], rot: [0, -Math.PI / 2, 0] });
-    });
-    F.de(NOIRMAT).galet([0.1, 0.03, 0.05], [0, 0.075, -0.07], [-0.5, 0, 0], 0.01, 1);
-    return;
-  }
-  F.de(PLASTIQUE).galet([0.172, 0.104, 0.03], [0, 0.111, -0.092], [-0.82, 0, 0], 0.014);
-  F.de(NOIRMAT).galet([0.06, 0.05, 0.06], [0, 0.07, -0.06], [-0.5, 0, 0], 0.012);
+  const T = ficheTableau(G), bord = T.cerclage === "chrome" ? CHROME : T.cerclage === "alu" ? ALU : NOIRMAT, V = vitres(T);
+  F.dans(place([0, T.y, T.z], [-0.82, 0, 0]), () => {
+    // Boîtier commun derrière les cadrans d'un même bloc ; les ronds rétro restent séparés.
+    if (T.type === "aiguille" || T.type === "mixte") F.de(PLASTIQUE).galet([T.l - 0.03, T.h * 0.8, 0.028], [0, 0, -0.018], [0, 0, 0], 0.013, 1);
+    for (const v of V) {
+      if (v.rond) F.de(bord).tour([[-0.045, v.rx * 0.5], [-0.03, v.rx * 1.02], [-0.004, v.rx * 1.12], [0.003, v.rx * 1.12], [0.004, v.rx * 1.01]], { seg: 24, p: [v.x, v.y, 0], rot: [0, -Math.PI / 2, 0] });
+      else F.de(PLASTIQUE).galet([2 * v.rx + 0.018, 2 * v.ry + 0.018, 0.026], [v.x, v.y, -0.0135], [0, 0, 0], 0.011, 1);
+    }
+    if (T.visiere) F.de(PLASTIQUE).voile([[[-T.l / 2 - 0.008, T.h / 2 + 0.006, -0.01], [0, T.h / 2 + 0.012, -0.01], [T.l / 2 + 0.008, T.h / 2 + 0.006, -0.01]], [[-T.l / 2, T.h / 2 + 0.01, 0.026], [0, T.h / 2 + 0.018, 0.03], [T.l / 2, T.h / 2 + 0.01, 0.026]]], { sub: 3 });
+  });
+  F.de(NOIRMAT).galet([T.type === "rond2" ? 0.1 : 0.06, 0.04, 0.055], [0, T.y - 0.062, T.z - 0.003], [-0.5, 0, 0], 0.011, 1);
 }
 
 /** Partie basse de fourche, suspendue : origine à l'axe de roue, y le long de la colonne. */

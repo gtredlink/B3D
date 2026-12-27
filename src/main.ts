@@ -1,4 +1,5 @@
 import type { Obstacle } from "./chocs.ts";
+import { corpsDe, partChoc, rendre } from "./physique/collisions.ts";
 import "./style.css";
 import * as THREE from "three";
 import { Camera } from "./camera.ts";
@@ -255,6 +256,30 @@ function surveillerSaut() {
   if (v === moto) modeleMoto.appliquerDegats(degatsMoto.total);
   else modeleVoiture.deformer(0, -v.gabarit.demiLongueur, 0, 1, borne((force - 3) * 0.06, 0.04, 0.4));
   dire("Atterrissage brutal", 1.4);
+}
+/** Le véhicule et la circulation roulent dans les débris. Rend la violence du choc ressenti (m/s). */
+function roulerDebris(): number {
+  for (const o of traficActif.usagers) if (Math.abs(o.x - v.x) < 90 && Math.abs(o.z - v.z) < 90 && (o.vit > 1 || o.libre > 0)) debris.heurter({ ...o }, carteActive.hauteurSol(o.x, o.z));
+  const k = corpsDe(v), c = debris.heurter(k, v.y - v.fiche.cgHauteur);
+  if (!c) return 0;
+  const u0 = v.u, v0 = v.v, w0 = v.lacet; rendre(v, k);
+  // Une aile froissée se sent à peine, une roue secoue, un moteur arrêté au milieu de la route casse.
+  const ressenti = (c.vn * c.masse * 1.6) / (c.masse + v.masse * 0.25);
+  v.subirChoc(v.u - u0, v.v - v0, v.lacet - w0, ressenti);
+  if (c.vn > 2 && c.masse > 3) { camera.secouer(borne(ressenti / 6, 0.05, 0.9)); son.choc(borne(c.vn * Math.sqrt(c.masse) * 0.06, 0.9, 8), "poteau"); }
+  if (ressenti > 2.6) {
+    const s = Math.sin(v.cap), co = Math.cos(v.cap), dx = c.x - v.x, dz = c.z - v.z, xL = dx * co + dz * s, zL = -(dx * s - dz * co);
+    const res = appliquerImpactDegats(degatsActifs(), xL, zL, ressenti, v === moto);
+    if (res.delta > 0) { if (v === moto) modeleMoto.appliquerDegats(degatsMoto.total); else modeleVoiture.deformer(xL, zL, 0, zL < 0 ? 1 : -1, borne(ressenti * 0.05, 0.04, 0.5), "poteau"); }
+    dire(`Vous avez percuté ${c.nom}`, 1.6);
+  }
+  if (v === moto && ressenti > v.aides.chocs) moto.tomber(`choc contre ${c.nom}`);
+  return ressenti;
+}
+/** Froisse la moto et sème ce qui s'en arrache. `n` : poussée vers l'intérieur, repère de la moto. */
+function jeterPiecesMoto(x: number, z: number, nx: number, nz: number, vit: number, vx: number, vz: number) {
+  const f = borne(vit * 0.22, 0.8, 5), h = () => (Math.random() - 0.5) * f;
+  for (const p of modeleMoto.froisser(x, z, nx, nz, vit)) debris.projeterPiece(p.objet, vx * 0.6 + h(), 0.8 + Math.random() * f * 0.7, vz * 0.6 + h(), 0.05, "plat", "retro", p);
 }
 function faucherMobilier(o: Obstacle, vx: number, vz: number, vitesse: number) {
   if (o.forme === "segment" || o.forme === "boite" || !o.casse) return;
@@ -1527,18 +1552,19 @@ function avancer(dt: number) {
       dtTrafic += pasChoc * PAS;
       if (dtTrafic >= 0.0099 || reste < pasChoc * PAS) { traficActif.pas(dtTrafic, v, (ua, ub, c, vn) => {
         const y = hSol(c.px, c.pz) + 0.45;
-        const forceU = borne(Math.pow(Math.max(0, vn - 2.6) / 15.5, 1.6) * 1.25, 0.04, 2.0);
         const abimer = (u: typeof ua, nSign: number) => {
           const idx = traficActif.usagers.indexOf(u);
           const mU = usagers[idx];
           if (!mU) return;
+          // Le plus léger des deux encaisse le plus.
+          const vnU = vn * partChoc(u.m, (u === ua ? ub : ua).m), forceU = borne(Math.pow(Math.max(0, vnU - 2.6) / 15.5, 1.6) * 1.25, 0.04, 2.0);
           const su = Math.sin(u.cap), cu = Math.cos(u.cap);
           const udx = c.px - u.x, udz = c.pz - u.z;
           const uxLoc = udx * cu + udz * su;
           const uzLoc = -(udx * su - udz * cu);
           const unx = (c.nx * cu + c.nz * su) * nSign;
           const unz = (-(c.nx * su - c.nz * cu)) * nSign;
-          if (vn >= 32) mU.pulveriser(uxLoc, uzLoc, unx, unz, vn);
+          if (vnU >= 32) mU.pulveriser(uxLoc, uzLoc, unx, unz, vnU);
           else mU.deformer(uxLoc, uzLoc, unx, unz, forceU);
         };
         abimer(ua, 1);
@@ -1557,6 +1583,7 @@ function avancer(dt: number) {
         const dist = Math.hypot(c.px - v.x, c.pz - v.z);
         if (dist < 80) son.choc(vn * Math.max(0, 1 - dist / 80));
       }); dtTrafic = 0; }
+      const vnDebris = roulerDebris(); if (vnDebris > fort) fort = vnDebris;
       const vn = chocs(v, traficActif, carteActive.autour, (info) => {
         const y = hSol(info.px, info.pz) + 0.45;
         if (info.vn > 3.0) {
@@ -1574,11 +1601,14 @@ function avancer(dt: number) {
         const nzLoc = -(info.nx * s - info.nz * c);
         const estMoto = v === moto;
         const coulV = v === moto ? moto.fiche.visuel.couleur : voiture.fiche.visuel.couleur;
-        const res = appliquerImpactDegats(degatsActifs(), xLoc, zLoc, info.vn, estMoto);
+        // Contre un usager, chacun encaisse selon les masses : un bus ne bouge pas, une citadine recule.
+        const vnJ = info.vn * partChoc(v.masse, info.usager?.m), vnU = info.usager ? info.vn * partChoc(info.usager.m, v.masse) : 0;
+        const res = appliquerImpactDegats(degatsActifs(), xLoc, zLoc, vnJ, estMoto);
         const alertesColis = livraisons.subirChocCargaison(info.vn);
         if (alertesColis.length > 0) dire(alertesColis[0], 2.0);
         const vxM = v.u * s + v.v * c, vzM = -v.u * c + v.v * s;
-        const forceDef = borne(Math.pow(Math.max(0, info.vn - 2.6) / 15.5, 1.6) * 1.35, 0.04, 2.2);
+        const enfoncement = (vit: number) => borne(Math.pow(Math.max(0, vit - 2.6) / 15.5, 1.6) * 1.35, 0.04, 2.2), forceDef = enfoncement(vnJ);
+        if (estMoto) jeterPiecesMoto(xLoc, zLoc, nxLoc, nzLoc, vnJ, vxM, vzM);
 
         if (info.vn > 5.0) {
           camera.secouer(borne(info.vn / 9, 0.15, 1.8));
@@ -1597,7 +1627,7 @@ function avancer(dt: number) {
             2.4 + Math.random() * 2.8 * boost,
             vzM * 0.55 + (Math.random() - 0.5) * 6 * boost,
             estRoue ? voiture.fiche.rayonRoue : nom === "moteur" ? 0.2 : 0.08,
-            estRoue ? "roue" : "plat",
+            estRoue ? "roue" : "plat", nom.replace(/[GD]$/, "").replace(/^pareChocs.*/, "bouclier").replace("porte", "coffre"),
           );
           if (estRoue && indice !== undefined) modeleVoiture.detacherRoue(indice);
           else modeleVoiture.retirerPiece(nom);
@@ -1606,10 +1636,10 @@ function avancer(dt: number) {
 
         if (res.pulverise) {
           if (!estMoto) {
-            modeleVoiture.pulveriser(xLoc, zLoc, nxLoc, nzLoc, info.vn);
+            modeleVoiture.pulveriser(xLoc, zLoc, nxLoc, nzLoc, vnJ);
             lancerPiece(zLoc <= 0 ? "capot" : "coffre", undefined, 1.3);
             // Au-delà de 125 km/h le bloc s'arrache de ses supports et part devant.
-            if (info.vn > 35) lancerPiece("moteur", undefined, 0.7);
+            if (vnJ > 35) lancerPiece("moteur", undefined, 0.7);
             lancerPiece("pareChocsAv", undefined, 1.1);
             lancerPiece("pareChocsAr", undefined, 1.0);
             lancerPiece("aileron", undefined, 1.2);
@@ -1640,10 +1670,10 @@ function avancer(dt: number) {
           }
           if (res.zone === "gauche" || res.zone === "droite") {
             const cote = res.zone === "gauche" ? "G" : "D";
-            if (info.vn > 11) lancerPiece("retro" + cote);
-            if (info.vn > 23) lancerPiece("porte" + cote, undefined, 0.9);
+            if (vnJ > 11) lancerPiece("retro" + cote);
+            if (vnJ > 23) lancerPiece("porte" + cote, undefined, 0.9);
           }
-          if (info.vn > 25) lancerPiece(zLoc <= 0 ? "capot" : "coffre", undefined, 1.1);
+          if (vnJ > 25) lancerPiece(zLoc <= 0 ? "capot" : "coffre", undefined, 1.1);
           if (res.moteurCasse) dire("Moteur HS ! Station ou Repartir", 3.2);
           else if (res.pareChocsAvArrache || res.pareChocsArArrache) dire("Pare-chocs arraché !", 1.8);
           else if (info.vn > 15) dire(`Gros impact ! (${Math.round(info.vn * 3.6)} km/h)`, 2.0);
@@ -1664,11 +1694,11 @@ function avancer(dt: number) {
             const uzLoc = -(udx * su - udz * cu);
             const unx = -info.nx * cu - info.nz * su;
             const unz = -(-info.nx * su + info.nz * cu);
-            if (info.vn >= 32) {
-              mU.pulveriser(uxLoc, uzLoc, unx, unz, info.vn);
+            if (vnU >= 32) {
+              mU.pulveriser(uxLoc, uzLoc, unx, unz, vnU);
               debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
             } else {
-              mU.deformer(uxLoc, uzLoc, unx, unz, forceDef * 0.9);
+              mU.deformer(uxLoc, uzLoc, unx, unz, enfoncement(vnU));
             }
           }
         }
@@ -1695,6 +1725,8 @@ function avancer(dt: number) {
     // Une chute seule secoue aussi le colis et le passager.
     if (!tombait && fort < 1) livraisons.subirChocCargaison(Math.max(8, v.vitesse * 0.5));
     if (v === moto && !tombait) {
+      // Couchée sans rien heurter : le côté qui racle casse son rétroviseur et ses clignotants.
+      if (fort < 1 && v.vitesse > 3) { const c = Math.sign(moto.roulis) || 1, si = Math.sin(v.cap), co = Math.cos(v.cap); jeterPiecesMoto(c * 0.35, -0.2, -c, 0, 3.2 + v.vitesse * 0.12, v.u * si + v.v * co, -v.u * co + v.v * si); }
       const vx = v.u * Math.sin(v.cap) + v.v * Math.cos(v.cap), vz = -v.u * Math.cos(v.cap) + v.v * Math.sin(v.cap);
       pantin.lancer({
         x: v.x, y: carteActive.hauteurSol(v.x, v.z) + Math.max(0, v.y - v.fiche.cgHauteur - carteActive.hauteurSol(v.x, v.z)), z: v.z,

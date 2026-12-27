@@ -112,3 +112,14 @@ test("TraficReseau : 2 minutes de circulation sur Grande Île d'Azur sans NaN ni
   }
   assert.ok(chevauchements <= 2, `trop de chevauchements profonds persistants : ${chevauchements}`);
 });
+
+test("accident : l'épave reste une à deux minutes devant le joueur, puis libère la route", () => {
+  const d = genererMonde(42, "azur", "Grande Île d'Azur"), carte = construireCarteMonde(d), tr = new TraficReseau(carte.routes), j = new Voiture(COUPE);
+  const p = carte.routes[0].points[40]; j.placer(p.x, p.z, 0, carte.lireSol, 0); tr.regler(12, p.x, p.z);
+  const o = tr.usagers.find((u) => Math.hypot(u.x - p.x, u.z - p.z) < 600)!; tr.liberer(o); Object.assign(o, { vx: 0, vz: 0, w: 0 });
+  j.placer(o.x + 25, o.z + 25, 0, carte.lireSol, 0);
+  const x = o.x, z = o.z; let fin = 0;
+  for (let t = 0; t < 170 && !fin; t += 0.05) { tr.pas(0.05, j); if (!o.libre) fin = t; }
+  assert.ok(fin >= 58, `partie au bout de ${fin.toFixed(0)} s`); assert.ok(fin <= 155, `encore là après ${fin.toFixed(0)} s`);
+  assert.ok(Math.hypot(o.x - x, o.z - z) > 5, "la voiture repart ailleurs");
+});

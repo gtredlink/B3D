@@ -149,6 +149,12 @@ export function contactSegment(a: Corps, x1: number, z1: number, x2: number, z2:
   return { nx, nz, prof: r - d, px, pz };
 }
 
+/**
+ * Part du choc encaissée par un corps, selon les masses : racine de l'énergie dissipée par kilo, rapportée à un mur.
+ * 1 contre un mur, 0,71 entre deux voitures égales, 0,95 contre un bus, 0,38 pour la voiture qu'une moto percute.
+ */
+export const partChoc = (m: number, autre = Infinity) => (autre === Infinity ? 1 : Math.sqrt(autre / (m + autre)));
+
 /** Écarte les corps et échange les vitesses. Rend la vitesse de rapprochement au point de contact. */
 export function heurter(a: Corps, b: Corps | null, k: Contact2D, rebond = 0.2, frott = 0.35): number {
   const ia = 1 / a.m, ib = b ? 1 / b.m : 0;

@@ -88,13 +88,13 @@ export const GABARITS: Record<TypeCaisse, Gabarit> = {
     { empattement: [0.58, 0.66], assiette: [0.76, 0.95], roue: [0.26, 0.34], avant: [0.38, 0.52], baie: [-0.06, 0.06], pareBrise: [48, 64], pavillon: [0.85, 1.12], cellule: [0.78, 0.90], malle: [0.003, 0.04], nez: [0.36, 0.48], capot: [0.48, 0.57], ceintureAv: [0.46, 0.55], ceintureAr: [0.47, 0.56], queue: [0.47, 0.57], ailes: [0, 0.015] }),
   coupe: g("coupé à moteur avant", 2.65, [2], [2, 4],
     { ...SPORT, corps: "tricorps", portes: 2, paf: 0.48, baie: 0.56, pb: 0.78, sommet: 0.34, finToit: -0.52, chuteToit: 0.05, lunette: 0.92, nez: 0.47, capot: 0.66, ceintAv: 0.635, ceintAr: 0.685, pied: 0.725, queue: 0.69, caractAv: 0.48, caractAr: 0.57, garde: 0.12, custode: 0.36, penteCustode: 1.2, bombeCapot: 0.018, reculNez: 0.13 },
-    { empattement: [0.57, 0.62], assiette: [1.32, 1.56], roue: [0.46, 0.55], avant: [0.42, 0.54], baie: [0.16, 0.29], pareBrise: [24, 36], pavillon: [0.24, 0.40], cellule: [0.46, 0.58], malle: [0.06, 0.15], nez: [0.42, 0.53], capot: [0.63, 0.70], ceintureAv: [0.60, 0.67], ceintureAr: [0.65, 0.72], queue: [0.64, 0.74], ailes: [0, 0.055] }),
+    { empattement: [0.55, 0.62], assiette: [1.26, 1.56], roue: [0.46, 0.55], avant: [0.42, 0.54], baie: [0.16, 0.29], pareBrise: [24, 36], pavillon: [0.24, 0.40], cellule: [0.46, 0.58], malle: [0.06, 0.15], nez: [0.42, 0.53], capot: [0.63, 0.70], ceintureAv: [0.60, 0.67], ceintureAr: [0.65, 0.72], queue: [0.64, 0.74], ailes: [0, 0.055] }),
   muscle: g("muscle car à long capot", 2.75, [2], [2, 4],
     { ...SPORT, corps: "tricorps", portes: 2, paf: 0.43, baie: 0.70, pb: 0.66, sommet: 0.34, finToit: -0.44, chuteToit: 0.05, lunette: 0.78, nez: 0.535, capot: 0.675, ceintAv: 0.655, ceintAr: 0.695, pied: 0.735, queue: 0.715, caractAv: 0.50, caractAr: 0.58, garde: 0.13, aAv: 0.30, nAv: 4.0, aAr: 0.24, nAr: 4.2, reculNez: 0.05, reculQueue: 0.03, custode: 0.30, penteCustode: 1.1, mCapot: 4.2, bombeCapot: 0.02, tumble: 0.33 },
     { empattement: [0.56, 0.61], assiette: [1.32, 1.44], roue: [0.46, 0.54], avant: [0.38, 0.50], baie: [0.19, 0.30], pareBrise: [28, 44], pavillon: [0.28, 0.44], cellule: [0.42, 0.56], malle: [0.07, 0.17], nez: [0.50, 0.58], capot: [0.64, 0.71], ceintureAv: [0.62, 0.69], ceintureAr: [0.66, 0.73], queue: [0.67, 0.75], ailes: [0, 0.05] }),
   moteurArriere: g("coupé à moteur arrière, dos plongeant", 2.46, [2], [1, 4],
     { ...SPORT, corps: "bicorps", portes: 2, paf: 0.47, baie: 0.32, pb: 0.76, sommet: 0.26, finToit: -0.66, chuteToit: 0.05, lunette: 0.98, nez: 0.50, capot: 0.675, ceintAv: 0.645, ceintAr: 0.69, pied: 0.755, queue: 0.67, caractAv: 0.50, caractAr: 0.58, garde: 0.105, aAv: 0.55, nAv: 2.4, aAr: 0.48, nAr: 2.5, reculNez: 0.18, custode: 0.36, penteCustode: 1.4, bombeAv: 0.075, bombeCapot: 0.02, elargAv: 0.03, elargAr: 0.075, evase: 0.02, mCapot: 2.4, mToit: 3.4, mMalle: 2.6 },
-    { empattement: [0.52, 0.57], assiette: [1.40, 1.66], roue: [0.50, 0.57], avant: [0.42, 0.54], baie: [0.10, 0.18], pareBrise: [24, 36], pavillon: [0.24, 0.40], cellule: [0.40, 0.56], malle: [0.12, 0.22], nez: [0.42, 0.55], capot: [0.64, 0.71], ceintureAv: [0.61, 0.68], ceintureAr: [0.65, 0.72], queue: [0.62, 0.73], ailes: [0.02, 0.09] }),
+    { empattement: [0.52, 0.57], assiette: [1.40, 1.66], roue: [0.50, 0.57], avant: [0.42, 0.54], baie: [0.10, 0.18], pareBrise: [24, 36], pavillon: [0.24, 0.40], cellule: [0.40, 0.60], malle: [0.07, 0.22], nez: [0.42, 0.55], capot: [0.64, 0.71], ceintureAv: [0.61, 0.68], ceintureAr: [0.65, 0.72], queue: [0.62, 0.73], ailes: [0.02, 0.09] }),
   supercar: g("supercar à moteur central", 2.68, [2], [2, 2],
     { ...SPORT, corps: "bicorps", portes: 2, paf: 0.51, baie: 0.18, pb: 0.92, sommet: 0.22, finToit: -0.84, chuteToit: 0.03, lunette: 1.02, nez: 0.47, capot: 0.675, ceintAv: 0.645, ceintAr: 0.70, pied: 0.765, queue: 0.745, caractAv: 0.49, caractAr: 0.60, garde: 0.105, aAv: 0.52, nAv: 2.8, aAr: 0.30, nAr: 3.4, reculNez: 0.20, reculBas: 0.02, custode: 0.30, penteCustode: 1.3, cintrePB: 0.28, elargAv: 0.035, elargAr: 0.055, evase: 0.018, pince: 0.028, bombeToit: 0.03, tumble: 0.42, cadre: 0.026, releveAr: 0.12, bombeCapot: 0.012 },
     { empattement: [0.55, 0.61], assiette: [1.50, 1.84], roue: [0.55, 0.62], avant: [0.46, 0.56], baie: [0.02, 0.14], pareBrise: [17, 27], pavillon: [0.20, 0.36], cellule: [0.40, 0.60], malle: [0.08, 0.22], nez: [0.40, 0.54], capot: [0.64, 0.73], ceintureAv: [0.61, 0.70], ceintureAr: [0.66, 0.75], queue: [0.68, 0.78], ailes: [0, 0.07] }),
@@ -130,7 +130,7 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   libellule: { aAv: 0.26, nAv: 3.6, nez: 0.51, capot: 0.645, lunette: 0.34, elargAv: 0.022, elargAr: 0.026, custode: -0.14 },
   swift: { nez: 0.49, capot: 0.64, pb: 0.62, elargAv: 0.022, elargAr: 0.028 },
   luciole: { nez: 0.485, lunette: 0.44 },
-  s16: { portes: 2, paf: 0.56, nez: 0.449, capot: 0.652, bombeCapot: 0.02, baie: 0.54, pb: 0.596, sommet: 0.40, finToit: 0.02, chuteToit: 0.035, lunette: 0.484, pied: 0.672, queue: 0.652, ceintAv: 0.628, ceintAr: 0.655, caractAv: 0.463, caractAr: 0.523, garde: 0.115, aAv: 0.335, nAv: 3.0, aAr: 0.36, nAr: 3.0, reculNez: 0.15, reculBas: 0.06, reculQueue: 0.07, reculJupe: 0.06, rentre: 0.08, rBas: 0.07, devers: 0.028, epaule: 0.045, tumble: 0.27, bombeAv: 0.045, bombeToit: 0.05, bombeAr: 0.04, mCapot: 3.0, mToit: 3.8, mMalle: 3.0, elargAv: 0.035, elargAr: 0.045, evase: 0.026, jeuArche: 0.052, pince: 0.028, custode: -0.24, penteCustode: 0.85 },
+  s16: { portes: 2, paf: 0.56, nez: 0.478, capot: 0.655, bombeCapot: 0.028, baie: 0.54, pb: 0.596, sommet: 0.40, finToit: 0.02, chuteToit: 0.035, lunette: 0.484, pied: 0.672, queue: 0.652, ceintAv: 0.628, ceintAr: 0.655, caractAv: 0.463, caractAr: 0.523, garde: 0.115, aAv: 0.335, nAv: 3.0, aAr: 0.36, nAr: 3.0, reculNez: 0.15, reculBas: 0.06, reculQueue: 0.07, reculJupe: 0.06, rentre: 0.08, rBas: 0.07, devers: 0.028, epaule: 0.045, tumble: 0.27, bombeAv: 0.045, bombeToit: 0.05, bombeAr: 0.04, mCapot: 3.0, mToit: 3.8, mMalle: 3.0, elargAv: 0.035, elargAr: 0.045, evase: 0.026, jeuArche: 0.052, pince: 0.028, custode: -0.13, penteCustode: 0.40 },
   // Compactes
   gti: { nez: 0.505, elargAv: 0.022, elargAr: 0.026, lunette: 0.40 },
   gti7: { nez: 0.505, elargAv: 0.016, elargAr: 0.02, lunette: 0.40 },
@@ -152,6 +152,8 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   // Coupés
   m4: { baie: 0.64, finToit: -0.40, lunette: 0.80, nez: 0.505, capot: 0.665, nAv: 3.6, custode: 0.34 },
   godai: { baie: 0.58, nez: 0.51, nAv: 3.6, aAv: 0.34, custode: 0.26 },
+  kitsune_370: { baie: 0.62, pb: 0.70, nez: 0.50, lunette: 1.02, finToit: -0.50, elargAv: 0.035, elargAr: 0.05, queue: 0.66, reculQueue: 0.08, aAr: 0.36 },
+  kitsune_240: { baie: 0.68, pb: 0.54, finToit: -0.36, chuteToit: 0.06, lunette: 0.98, nez: 0.50, capot: 0.645, bombeCapot: 0.03, ceintAv: 0.625, ceintAr: 0.655, pied: 0.68, queue: 0.62, elargAv: 0.018, elargAr: 0.022, tumble: 0.32, reculNez: 0.08, aAv: 0.26, aAr: 0.24, garde: 0.14, custode: 0.24 },
   kitsune: { baie: 0.66, pb: 0.72, nez: 0.49, lunette: 0.98 },
   gransport: { baie: 0.76, pb: 0.74, finToit: -0.46, lunette: 0.94, nez: 0.45, pince: 0.02 },
   sterling: { baie: 0.70, pb: 0.74, finToit: -0.50, nez: 0.47, pince: 0.02 },
@@ -160,9 +162,14 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   groupeb: { lunette: 0.42, elargAv: 0.05, elargAr: 0.05, evase: 0.03, pied: 0.70, queue: 0.67 },
   criquet: { corps: "barquette", paf: 0.40, nez: 0.42, capot: 0.62, bombeCapot: 0.01, baie: 0.86, pb: 0.10, finToit: -0.30, pied: 0.655, queue: 0.645, ceintAv: 0.595, ceintAr: 0.605, caractAv: 0.40, caractAr: 0.40, garde: 0.12, elargAv: 0, elargAr: 0, evase: 0, pince: 0.56, aAv: 0.16, nAv: 2.0, aAr: 0.06, nAr: 4, reculNez: 0.05, rentre: 0.012, devers: 0.006, epaule: 0.012, rBas: 0.03, tumble: 0.12, bombeAv: 0.045, bombeToit: 0.02, bombeAr: 0.02, cintrePB: 0.02, cintreLun: 0, releveAv: 0.03, releveAr: 0.02 },
   // Moteur arrière et central
-  endurance: { elargAr: 0.085 },
+  // Dos en goutte d'eau : habitacle reculé, lunette jusqu'à la grille moteur, poupe courte, basse et ronde.
+  gt3rs: { paf: 0.50, baie: 0.36, pb: 0.74, finToit: -0.50, chuteToit: 0.06, lunette: 1.10, pied: 0.70, queue: 0.60, reculQueue: 0.16, aAr: 0.56, bombeAr: 0.08 },
+  endurance: { paf: 0.50, baie: 0.36, pb: 0.74, finToit: -0.50, chuteToit: 0.06, lunette: 1.10, pied: 0.70, queue: 0.60, reculQueue: 0.16, aAr: 0.56, bombeAr: 0.08, elargAr: 0.075 },
+  heritage: { paf: 0.46, baie: 0.28, pb: 0.56, finToit: -0.54, chuteToit: 0.06, lunette: 1.02, nez: 0.52, capot: 0.655, ceintAv: 0.645, ceintAr: 0.675, pied: 0.69, queue: 0.60, reculQueue: 0.14, reculNez: 0.13, aAv: 0.44, aAr: 0.50, bombeAv: 0.085, bombeAr: 0.08, elargAv: 0.03, elargAr: 0.06, tumble: 0.34 },
   stingray: { baie: 0.22, pb: 0.90, lunette: 1.0, nez: 0.48 },
   tempete: { nez: 0.45, baie: 0.10, pb: 1.02, nAv: 3.8 },
+  // Coin tendu : nez au ras du sol, capot et pare-brise presque dans le même plan, poupe haute et tronquée.
+  eclair_r2: { nez: 0.415, capot: 0.655, reculNez: 0.14, aAv: 0.34, nAv: 3.6, bombeCapot: 0.004, baie: 0.10, pb: 1.02, finToit: -0.98, lunette: 1.02, aAr: 0.22, nAr: 4.2, reculQueue: 0.02, elargAv: 0.03, elargAr: 0.05, epaule: 0.06, custode: 0.2, bombeToit: 0.022 },
   absolue: { nez: 0.50, paf: 0.50 },
   // Lignes tendues : nez plongeant et rond, ailes avant plus hautes que le capot, hanches marquées, malle courte.
   brise: { paf: 0.46, nez: 0.455, reculNez: 0.17, capot: 0.665, bombeCapot: 0.026, elargAv: 0.040, elargAr: 0.052, ceintAv: 0.635, ceintAr: 0.70, queue: 0.67, tumble: 0.42, epaule: 0.055, releveAr: 0.11, reculQueue: 0.08 },

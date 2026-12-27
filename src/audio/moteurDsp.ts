@@ -29,6 +29,8 @@ export interface ProfilMoteur {
   gain: number;             // normalisation de sortie
   /** Claquement d'injection diesel (0 = aucun) : bruit bref à chaque combustion, dominant au ralenti. */
   claque?: number;
+  /** Arbre à cames pointu : inégalité des explosions au ralenti, qui s'efface dans les tours (0 = aucune). */
+  cames?: number;
   electrique?: boolean;
   elecFreq?: number;
 }
@@ -101,38 +103,49 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     cutoffBase: 420, cutoffMax: 1850, pop: 0.84, gain: 0.78,
   },
   l6: {
-    angles: [0, 120, 240, 360, 480, 600], poids: [1.0, 0.98, 1.01, 0.99, 1.02, 0.97],
-    freqDebut: 175, freqPot: 102, decay: 30, h2: 0.20, h3: 0.10, pulseGain: 0.52,
-    ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.22, 0.50, 0.22, 0.16], harmoniqueGain: 0.38,
-    souffle: 0.06,
-    bodyHz: 128, bodyDb: 4.5, barkHz: 780, barkDb: 3.5,
-    cutoffBase: 540, cutoffMax: 2650, pop: 0.22, gain: 0.72,
+    angles: [0, 120, 240, 360, 480, 600], poids: [1.0, 0.99, 1.01, 0.99, 1.01, 0.99],
+    // Équilibre parfait : presque pas d'ordre 1,5, un chant lisse sur les ordres 3, 6 et 9 qui s'éclaircit en montant
+    freqDebut: 182, freqPot: 108, decay: 34, h2: 0.18, h3: 0.08, pulseGain: 0.44,
+    ordres: [1.5, 3.0, 6.0, 9.0], ordresGain: [0.07, 0.60, 0.36, 0.17], harmoniqueGain: 0.47,
+    souffle: 0.05,
+    bodyHz: 132, bodyDb: 4.0, barkHz: 920, barkDb: 4.0,
+    cutoffBase: 540, cutoffMax: 2900, pop: 0.26, gain: 0.72,
   },
   flat6: {
-    angles: [0, 120, 240, 360, 480, 600], poids: [1.06, 0.94, 1.04, 0.95, 1.07, 0.93],
-    freqDebut: 215, freqPot: 126, decay: 36, h2: 0.28, h3: 0.16, pulseGain: 0.54,
-    ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.18, 0.56, 0.30, 0.24], harmoniqueGain: 0.46,
-    souffle: 0.08,
-    bodyHz: 145, bodyDb: 4.0, barkHz: 1120, barkDb: 5.0,
-    cutoffBase: 600, cutoffMax: 3750, pop: 0.68, gain: 0.72,
+    angles: [0, 120, 240, 360, 480, 600], poids: [1.12, 0.88, 1.09, 0.90, 1.13, 0.87],
+    // Deux trois-cylindres opposés à collecteurs courts : râpe métallique (ordres 4,5 et 9), souffle, hurlement dans les tours
+    freqDebut: 212, freqPot: 122, decay: 37, h2: 0.30, h3: 0.22, pulseGain: 0.56,
+    ordres: [1.5, 3.0, 4.5, 9.0], ordresGain: [0.28, 0.44, 0.44, 0.22], harmoniqueGain: 0.47,
+    souffle: 0.12,
+    bodyHz: 142, bodyDb: 3.5, barkHz: 1240, barkDb: 6.0,
+    cutoffBase: 620, cutoffMax: 3850, pop: 0.68, gain: 0.72,
   },
   v8: {
-    angles: [0, 90, 180, 270, 360, 450, 540, 630],
-    poids: [1.20, 0.65, 1.10, 0.72, 0.68, 1.22, 0.74, 1.12],
-    freqDebut: 112, freqPot: 60, decay: 21, h2: 0.28, h3: 0.10, pulseGain: 0.90,
-    ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.36, 0.42, 0.26, 0.12], harmoniqueGain: 0.28,
-    souffle: 0.09,
-    bodyHz: 82, bodyDb: 7.5, barkHz: 340, barkDb: 3.0,
-    cutoffBase: 380, cutoffMax: 1650, pop: 0.80, gain: 0.76,
+    // V8 américain : vilebrequin en croix, bancs séparés (G D D G D G G D), gros cylindres et arbre à cames pointu. Glouglou inégal au ralenti, grondement ensuite.
+    angles: [0, 90, 180, 270, 360, 450, 540, 630], poids: [1.28, 0.58, 0.64, 1.20, 0.60, 1.26, 1.14, 0.66],
+    freqDebut: 104, freqPot: 53, decay: 18, h2: 0.34, h3: 0.10, pulseGain: 0.94,
+    ordres: [0.5, 1.5, 2.5, 4.0], ordresGain: [0.40, 0.42, 0.26, 0.20], harmoniqueGain: 0.29,
+    souffle: 0.09, cames: 0.30,
+    bodyHz: 76, bodyDb: 8.0, barkHz: 310, barkDb: 4.0,
+    cutoffBase: 370, cutoffMax: 1700, pop: 0.80, gain: 0.74,
+  },
+  v8turbo: {
+    // V8 allemand : même vilebrequin en croix, mais deux turbos dans le V et des lignes reliées. Basse pleine et régulière, feutrée, puis grognement serré et pétarades.
+    angles: [0, 90, 180, 270, 360, 450, 540, 630], poids: [1.10, 0.86, 0.90, 1.08, 0.87, 1.10, 1.06, 0.89],
+    freqDebut: 132, freqPot: 70, decay: 28, h2: 0.30, h3: 0.15, pulseGain: 0.72,
+    ordres: [1.5, 2.5, 4.0, 8.0], ordresGain: [0.22, 0.20, 0.56, 0.16], harmoniqueGain: 0.40,
+    souffle: 0.08,
+    bodyHz: 98, bodyDb: 6.0, barkHz: 500, barkDb: 3.5,
+    cutoffBase: 420, cutoffMax: 2250, pop: 0.92, gain: 0.74,
   },
   v8plat: {
-    // Vilebrequin plat : deux 4 cylindres qui hurlent, allumage parfaitement régulier, sans glouglou
-    angles: [0, 90, 180, 270, 360, 450, 540, 630], poids: [1.06, 0.94, 1.05, 0.95, 1.06, 0.94, 1.05, 0.95],
-    freqDebut: 198, freqPot: 120, decay: 36, h2: 0.26, h3: 0.17, pulseGain: 0.52,
-    ordres: [2.0, 4.0, 6.0, 8.0], ordresGain: [0.34, 0.54, 0.28, 0.18], harmoniqueGain: 0.50,
+    // V8 italien, vilebrequin plat : deux 4 cylindres qui hurlent, allumage parfaitement régulier, sans glouglou
+    angles: [0, 90, 180, 270, 360, 450, 540, 630], poids: [1.05, 0.95, 1.05, 0.95, 1.05, 0.95, 1.05, 0.95],
+    freqDebut: 214, freqPot: 130, decay: 39, h2: 0.26, h3: 0.19, pulseGain: 0.48,
+    ordres: [2.0, 4.0, 6.0, 8.0], ordresGain: [0.26, 0.58, 0.30, 0.24], harmoniqueGain: 0.54,
     souffle: 0.08,
-    bodyHz: 142, bodyDb: 4.0, barkHz: 1080, barkDb: 5.5,
-    cutoffBase: 620, cutoffMax: 3500, pop: 0.78, gain: 0.70,
+    bodyHz: 152, bodyDb: 3.5, barkHz: 1260, barkDb: 6.0,
+    cutoffBase: 660, cutoffMax: 3950, pop: 0.78, gain: 0.70,
   },
   v10: {
     angles: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648],
@@ -144,13 +157,13 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     cutoffBase: 680, cutoffMax: 3600, pop: 0.72, gain: 0.68,
   },
   v6: {
-    // Deux bancs de trois : allumage régulier à 120°, mais bancs inégaux, d'où un grain plus rauque que le 6 en ligne
-    angles: [0, 120, 240, 360, 480, 600], poids: [1.16, 0.80, 1.12, 0.84, 1.14, 0.80],
-    freqDebut: 152, freqPot: 88, decay: 27, h2: 0.30, h3: 0.14, pulseGain: 0.66,
-    ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.46, 0.42, 0.24, 0.10], harmoniqueGain: 0.36,
+    // Deux bancs de trois : allumage régulier à 120°, mais bancs inégaux ; l'ordre 1,5 domine, d'où un grain rauque et nasillard
+    angles: [0, 120, 240, 360, 480, 600], poids: [1.22, 0.74, 1.17, 0.78, 1.20, 0.74],
+    freqDebut: 142, freqPot: 82, decay: 26, h2: 0.32, h3: 0.16, pulseGain: 0.68,
+    ordres: [1.5, 3.0, 4.5, 7.5], ordresGain: [0.56, 0.34, 0.32, 0.12], harmoniqueGain: 0.37,
     souffle: 0.08,
-    bodyHz: 108, bodyDb: 5.5, barkHz: 620, barkDb: 4.0,
-    cutoffBase: 470, cutoffMax: 2350, pop: 0.46, gain: 0.74,
+    bodyHz: 102, bodyDb: 5.5, barkHz: 570, barkDb: 5.0,
+    cutoffBase: 460, cutoffMax: 2300, pop: 0.50, gain: 0.74,
   },
   l5: {
     // 5 en ligne, un allumage tous les 144° : l'ordre 2,5 et son battement font la voix des groupe B
@@ -220,7 +233,7 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
 export interface FicheSonore { architecture: string; categorie: string; rupteur: number; couple?: readonly (readonly [number, number])[] }
 
 /** Cylindrée unitaire de référence de chaque voix, cm³. */
-const UNITAIRE: Partial<Record<TypeSonMoteur, number>> = { mono: 400, twin: 400, vtwin: 700, ltwin: 470, boxer2: 620, triple: 320, i4: 420, cp4: 250, v4: 275, boxer: 550, l6: 500, flat6: 650, v6: 560, l5: 500, v8: 650, v8plat: 560, v10: 520, v12: 540, w16: 500, diesel: 480 };
+const UNITAIRE: Partial<Record<TypeSonMoteur, number>> = { mono: 400, twin: 400, vtwin: 700, ltwin: 470, boxer2: 620, triple: 320, i4: 420, cp4: 250, v4: 275, boxer: 550, l6: 500, flat6: 650, v6: 560, l5: 500, v8: 650, v8turbo: 500, v8plat: 560, v10: 520, v12: 540, w16: 500, diesel: 480 };
 
 /**
  * Décline une voix pour un modèle précis. Un gros cylindre sonne plus bas et plus long ; un turbo étouffe l'échappement ;
@@ -349,6 +362,11 @@ export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "m
       return { ...p, freqDebut: 128, freqPot: 76, decay: 24, pulseGain: 0.72, ordres: [1.0, 1.5, 3.0, 4.5], ordresGain: [0.24, 0.44, 0.26, 0.10], harmoniqueGain: 0.28, bodyHz: 94, bodyDb: 6.0, barkHz: 420, barkDb: 2.0, cutoffBase: 380, cutoffMax: 1450, pop: 0.04, gain: 0.72 };
     case "electrique":
       return { ...p, elecFreq: 157, gain: 0.36 };
+    case "eclair_r2":
+      return { ...p, elecFreq: 104, gain: 0.27 };
+    case "kitsune_240":
+      // 2,4 litres à trois carburateurs : le six en ligne chante plein et cuivré, admission ouverte, sans silencieux moderne
+      return { ...p, freqDebut: 196, freqPot: 112, decay: 30, h2: 0.26, h3: 0.17, pulseGain: 0.52, ordresGain: [0.12, 0.60, 0.42, 0.24], harmoniqueGain: 0.52, souffle: 0.13, bodyHz: 138, bodyDb: 5.0, barkHz: 860, barkDb: 6.0, cutoffBase: 620, cutoffMax: 3300, pop: 0.70 };
     default:
       return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
   }
@@ -446,7 +464,7 @@ export class SyntheMoteur {
       if (passe && !coupe) {
         const v = this.voix[this.nextVoix];
         this.nextVoix = (this.nextVoix + 1) & 3;
-        const jit = 0.94 + this.alea() * 0.12;
+        const ecart = 0.06 + (p.cames || 0) * Math.max(0, 1 - fracRpm * 2.4), jit = 1 - ecart + this.alea() * 2 * ecart;
         const amp = (p.poids[i] ?? 1) * jit * (0.58 + 0.42 * charge);
         v.env = amp;
         if (p.claque) this.claqueEnv = (p.poids[i] ?? 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * charge) * (1 - 0.5 * fracRpm);
@@ -619,7 +637,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
         if (passe && !coupe) {
           const v = this.voix[this.nextVoix];
           this.nextVoix = (this.nextVoix + 1) & 3;
-          const jit = 0.94 + this.alea() * 0.12;
+          const ecart = 0.06 + (p.cames || 0) * Math.max(0, 1 - fracRpm * 2.4), jit = 1 - ecart + this.alea() * 2 * ecart;
           const amp = (p.poids[i] || 1) * jit * (0.58 + 0.42 * this.charge);
           v.env = amp;
           if (p.claque) this.claqueEnv = (p.poids[i] || 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * this.charge) * (1 - 0.5 * fracRpm);

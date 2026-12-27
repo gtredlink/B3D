@@ -10,6 +10,20 @@ const BLANC = 0xf4f7fc, DRL = 0xffffff, PLAQUE = 0xe8e9e4, BLEU_EU = 0x1c4da0, R
 
 const S9 = (p: THREE.Vector3, n: THREE.Vector3) => [p.x, p.y, p.z, n.x, n.y, n.z, 0, 0, 0];
 
+type Ca = Caisse;
+/** Fauve S16 : jonc noir du bouclier avant, bas et haut (m). */
+export const yBandeS16 = (t: Ca["t"]): [number, number] => { const y = t.garde + t.releveAv; return [y + 0.318, y + 0.392]; };
+/** Optique avant : pointe intérieure en x0, passage sur l'aile en x1 ; bas et haut selon u. */
+function phareS16(m: Ca["m"], t: Ca["t"], c: Ca["c"], carene: Ca["carene"]) {
+  const W = m.l / 2, x0 = W * 0.36, x1 = W * 0.93, y0 = yBandeS16(t)[1] + 0.022, p = new THREE.Vector3();
+  const bas = (u: number) => y0 + 0.026 * u * u;
+  const plafond = (u: number) => { const s = carene.surFace(-1, x0 + (x1 - x0) * u, y0 + 0.06, p).z; return carene.haut(Math.max(c.zAv + 0.02, s)) - 0.010; };
+  const haut = (u: number) => Math.min(Math.max(bas(u) + 0.02, plafond(u)), bas(u) + 0.024 + 0.118 * Math.pow(Math.sin(Math.min(1, u * 1.04) * Math.PI * 0.5), 0.85));
+  return { x0, x1, bas, haut };
+}
+/** Feu arrière : bout rond en x0, passage sur l'aile en x1, hauteur du centre et demi-hauteur. */
+const feuS16 = (m: Ca["m"], t: Ca["t"], _c: Ca["c"]) => ({ x0: m.l / 2 * 0.60, x1: m.l / 2 * 0.93, y: t.queue - 0.150, hh: 0.084 });
+
 /** Optiques, calandre et prises d'air d'une face (sens = -1 avant, 1 arrière) en maillages 3D galbés. À appeler avant la symétrie. */
 /** Face électrique lisse, sans calandre. */
 const NEZ_ELEC = new Set(["electrique", "eclair_sr", "eclair_y", "foudre_x", "plaid", "taxi_elec"]);
@@ -491,6 +505,14 @@ export function faces(ca: Caisse) {
       patch(-1, x0 - 0.01, x1 + 0.01, (u) => cy + 0.030 + u * 0.018, (u) => cy + 0.038 + u * 0.018, 0.014, M.CHROME, CHROME, 0, 8, 1);
       patch(-1, x1 - 0.05, x1 - 0.008, cy - 0.008, cy + 0.032, 0.018, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.03; yPhHaut = cy + 0.04;
+    } else if (m.id === "eclair_r2") {
+      // Roadster II : projecteurs cachés dans une fente noire sous l'arête du capot, soulignée d'un trait de jour qui file vers l'aile.
+      const cy = Math.min(maxYAv - 0.045, yN - 0.055), x0 = W * 0.30, x1 = W * 0.93, yA = (u: number) => cy + 0.020 * u;
+      patch(-1, x0, x1, (u) => yA(u) - 0.030 * (0.3 + 0.7 * u), (u) => yA(u) + 0.021, 0.009, M.LAQUE, NOIR, 0, 12, 1);
+      patch(-1, x0 + 0.03, x1 - 0.012, (u) => yA(u) - 0.001, (u) => yA(u) + 0.017, 0.015, M.PHARE, DRL, 0, 12, 1);
+      for (const q of [0.52, 0.66, 0.80]) disque(-1, x0 + (x1 - x0) * q, yA(q) - 0.012, 0.028, 0.012, 0.016, M.PHARE, BLANC, 0, 8);
+      patch(-1, x1 - 0.05, x1 - 0.012, (u) => yA(1) - 0.026 + 0.004 * u, (u) => yA(1) - 0.012 + 0.004 * u, 0.014, M.CLIGNO, 0, 0, 2, 1);
+      xPhIn = x0; yPhBas = cy - 0.03; yPhHaut = cy + 0.03;
     } else if (m.id === "nevada") {
       // Rimac Nevera : bandeau LED horizontal effilé et crochet extérieur.
       const cy = Math.min(maxYAv - 0.07, yN - 0.085), x0 = W * 0.44, x1 = W * 0.90;
@@ -508,48 +530,37 @@ export function faces(ca: Caisse) {
       disqueDessus(cx, cz, 0.12, 0.175, 0.010, M.LAQUE, FOND, 20);
       anneauDessus(cx, cz, 0.104, 0.155, 0.122, 0.178, 0.014, M.CHROME, CHROME, 20);
       disqueDessus(cx, cz - 0.01, 0.082, 0.122, 0.015, M.PHARE, BLANC, 18);
-      for (const [dx, dz] of [[-0.038, -0.05], [0.038, -0.05], [-0.038, 0.042], [0.038, 0.042]]) {
-        disqueDessus(cx + dx, cz + dz, 0.019, 0.022, 0.020, M.PHARE, DRL, 10);
-      }
-      // Petite lame DRL/clignotant dans le bouclier avant.
-      patch(-1, W * 0.56, W * 0.80, yB + 0.24, yB + 0.28, 0.012, M.LAQUE, FOND, P.PC_AV, 4, 1);
-      patch(-1, W * 0.58, W * 0.72, yB + 0.248, yB + 0.272, 0.017, M.PHARE, DRL, P.PC_AV, 3, 1);
-      patch(-1, W * 0.73, W * 0.79, yB + 0.248, yB + 0.272, 0.017, M.CLIGNO, 0, P.PC_AV, 2, 1);
-      xPhIn = W * 0.54; yPhBas = yN - 0.16; yPhHaut = yN - 0.04;
-      if (m.id === "endurance") {
-        // GT3 R : deux grandes ouïes d'extraction sur le capot et louvres d'aile avant.
-        const zV0 = c.zBaie - 0.30, zV1 = c.zBaie - 0.10;
-        for (const [xa, xb] of [[0.10, 0.30], [0.34, 0.50]] as const) {
-          patchDessus(W * xa, W * xb, zV0, zV1, 0.006, M.LAQUE, NOIR, P.CAPOT, 4, 2);
-          patchDessus(W * (xa + 0.03), W * (xb - 0.03), zV0 + 0.025, zV1 - 0.02, 0.011, M.PLASTIQUE, BRUT, P.CAPOT, 3, 1);
+      if (m.id === "heritage") {
+        // Restauration moderne : un seul gros projecteur rond, clignotant ambre encastré dans le pare-chocs.
+        disqueDessus(cx, cz - 0.01, 0.040, 0.058, 0.021, M.PHARE, DRL, 14);
+        patch(-1, W * 0.56, W * 0.86, yB + 0.235, yB + 0.285, 0.012, M.CHROME, CHROME, P.PC_AV, 5, 1);
+        patch(-1, W * 0.58, W * 0.84, yB + 0.243, yB + 0.277, 0.017, M.CLIGNO, 0, P.PC_AV, 4, 1);
+      } else {
+        for (const [dx, dz] of [[-0.038, -0.05], [0.038, -0.05], [-0.038, 0.042], [0.038, 0.042]]) {
+          disqueDessus(cx + dx, cz + dz, 0.019, 0.022, 0.020, M.PHARE, DRL, 10);
         }
+        // Petite lame DRL/clignotant dans le bouclier avant.
+        patch(-1, W * 0.56, W * 0.80, yB + 0.24, yB + 0.28, 0.012, M.LAQUE, FOND, P.PC_AV, 4, 1);
+        patch(-1, W * 0.58, W * 0.72, yB + 0.248, yB + 0.272, 0.017, M.PHARE, DRL, P.PC_AV, 3, 1);
+        patch(-1, W * 0.73, W * 0.79, yB + 0.248, yB + 0.272, 0.017, M.CLIGNO, 0, P.PC_AV, 2, 1);
       }
+      xPhIn = W * 0.54; yPhBas = yN - 0.16; yPhHaut = yN - 0.04;
     } else if (m.signature === "s16" || m.id === "s16") {
-      // 206 S16 (sans marque) : grands yeux félins en amande, pointe vers la calandre et lobe extérieur contenu sous la ligne d'aile.
-      const x0 = W * 0.42, x1 = W * 0.84;
-      const yBande0 = yB + 0.285, yBande1 = yB + 0.341;
-      const yTip = yBande1 + 0.032;
-      const yMaxPh = Math.min(maxYAv - 0.020, yN - 0.004);
-      const env = (u: number) => Math.pow(Math.max(0, u), 0.38) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 12)));
-      const axe = (u: number) => yTip + Math.min(0.042, Math.max(0.02, yMaxPh - yTip - 0.045)) * Math.pow(Math.max(0, u), 0.95);
-      const hH = (u: number) => 0.074 * env(u) * (0.16 + 0.84 * Math.pow(Math.max(0, u), 0.92));
-      const hB = (u: number) => 0.060 * env(u) * (0.50 + 0.50 * u);
-      const yHaut = (u: number) => Math.min(yMaxPh, axe(u) + hH(u)), yBas = (u: number) => axe(u) - hB(u);
-      patch(-1, x0 - 0.004, x1 + 0.002, (u) => yBas(u) - 0.005, (u) => yHaut(u) + 0.005, 0.006, M.LAQUE, FOND, 0, 14, 2);
-      // Optique cristal : fond argent clair, deux paraboles rondes cerclées de chrome, posées à fleur de carrosserie.
-      patch(-1, x0 + 0.004, x1 - 0.002, (u) => yBas(u) + 0.004, (u) => yHaut(u) - 0.004, 0.010, M.PHARE, ARGENT, 0, 12, 2);
-      for (const [u, rr] of [[0.38, 0.027], [0.66, 0.036]] as const) {
-        const cx = x0 + (x1 - x0) * u, cy = Math.min(yMaxPh - rr - 0.007, axe(u) + (u < 0.5 ? 0.006 : 0.009));
-        disque(-1, cx, cy, rr + 0.006, rr + 0.006, 0.011, M.LAQUE, FOND, 0, 16);
-        anneau(-1, cx, cy, rr * 0.80, rr * 0.80, rr, rr, 0.013, M.CHROME, CHROME, 0, 16);
-        disque(-1, cx, cy, rr * 0.78, rr * 0.78, 0.014, M.PHARE, BLANC, 0, 14);
+      // Grands yeux félins : pointe basse près de la calandre, dos bombé qui remonte et file sur l'aile (suite sur le flanc dans `accessoires`).
+      const { x0, x1, bas: yBas, haut: yHaut } = phareS16(m, t, c, carene);
+      patch(-1, x0 - 0.006, x1, (u) => yBas(u) - 0.007, (u) => yHaut(u) + 0.007, 0.006, M.LAQUE, FOND, 0, 22, 3);
+      patch(-1, x0 + 0.006, x1, (u) => yBas(u) + 0.003, (u) => yHaut(u) - 0.003, 0.011, M.PHARE, ARGENT, 0, 22, 3);
+      for (const [u, rr] of [[0.40, 0.031], [0.70, 0.044]] as const) {
+        const cx = x0 + (x1 - x0) * u, cy = (yBas(u) + yHaut(u)) / 2;
+        anneau(-1, cx, cy, rr * 0.86, rr * 0.86, rr + 0.004, rr + 0.004, 0.015, M.CHROME, 0xaab4be, 0, 18);
+        disque(-1, cx, cy, rr * 0.84, rr * 0.84, 0.016, M.PHARE, BLANC, 0, 16);
       }
-      // Clignotant ambre discret glissé sur le bord inférieur extérieur du cristal.
-      patch(-1, x0 + (x1 - x0) * 0.74, x0 + (x1 - x0) * 0.93,
-        (u) => { const w = 0.74 + 0.19 * u; return yBas(w) + 0.008; },
-        (u) => { const w = 0.74 + 0.19 * u; return yBas(w) + (yHaut(w) - yBas(w)) * 0.26; },
-        0.014, M.CLIGNO, 0, 0, 3, 1);
-      xPhIn = x0 - 0.004; yPhBas = yBas(0.6); yPhHaut = yMaxPh;
+      // Sous le passage face / aile, la tôle prend la teinte du verre : aucun éclat de peinture au raccord.
+      const lb = yBas(1), lh = yHaut(1), zl = carene.surFace(-1, x1 - 0.005, (lb + lh) / 2, new THREE.Vector3()).z - 0.03;
+      so.inter([(k) => zl - v()[k + 2], (k) => v()[k + 2] - (zl + 0.16), (k) => lb + (lh - lb) * Math.pow(Math.max(0, (v()[k + 2] - zl - 0.02) / 0.19), 1.7) + 0.006 - v()[k + 1], (k) => v()[k + 1] - (lh - 0.004)], (k) => so.n[k] === N.FLANC && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = ARGENT; });
+      // Clignotant à ampoule ambre dans la pointe intérieure.
+      patch(-1, x0 + (x1 - x0) * 0.14, x0 + (x1 - x0) * 0.24, (u) => yBas(0.14 + 0.10 * u) + 0.012, (u) => yHaut(0.14 + 0.10 * u) - 0.016, 0.015, M.CLIGNO, 0, 0, 4, 1);
+      xPhIn = x0 - 0.004; yPhBas = yBas(0.6); yPhHaut = yHaut(0.8);
     } else if (m.id === "luciole") {
       // Citadine féline : optiques effilées remontant vers l'aile, lame LED supérieure, projecteurs ronds cerclés.
       const x0 = W * 0.40, x1 = W * 0.88;
@@ -1117,15 +1128,15 @@ export function faces(ca: Caisse) {
     patch(-1, hw - ep, hw, yFer0, yc, 0.016, M.CHROME, CHROME, 0, 1, 4);
     // Barrettes horizontales sombres dans la bouche.
     for (const yy of [yFer0 + 0.06, yFer0 + 0.11]) patch(-1, 0, hw - ep - 0.008, yy - 0.006, yy + 0.006, 0.014, M.PLASTIQUE, 0x26282e, 0, 4, 1);
-  } else if (m.id === "nevada") {
-    // Rimac Nevera : nez fermé lisse (pas de calandre), entrées d'air traitées en bouclier bas.
-  } else if (m.id === "corsaire" || m.id === "endurance") {
-    // F8 / GT3 R : pas de grille haute, grandes prises d'air basses.
+  } else if (m.id === "nevada" || m.id === "eclair_r2") {
+    // Rimac Nevera et Roadster II : nez fermé lisse (pas de calandre), entrées d'air traitées en bouclier bas.
+  } else if (m.id === "corsaire" || m.id === "endurance" || m.id === "heritage") {
+    // F8 / 911 : pas de grille haute, grandes prises d'air basses.
   } else if (m.signature === "s16" || m.id === "s16") {
-    // 206 S16 : fine fente noire entre les optiques (sans insigne) et large bandeau de protection noir sous les phares.
-    const yBande0 = yB + 0.285, yBande1 = yB + 0.341, ys = (yBande1 + 0.032) + 0.005, hs = 0.010;
-    patch(-1, 0, xPhIn + 0.006, ys - hs, ys + hs, 0.010, M.PLASTIQUE, NOIR, P.PC_AV, 8, 1);
-    patch(-1, 0, W * 0.91, yBande0, yBande1, 0.009, M.PLASTIQUE, NOIR, P.PC_AV, 14, 1);
+    // Fente de calandre au bord du capot, entre les pointes des optiques. Le jonc noir du bouclier est taillé dans la caisse (autoCaisse).
+    const ys = yBandeS16(t)[1] + 0.052;
+    patch(-1, 0, xPhIn + 0.004, (u) => ys - 0.022 + 0.008 * u, (u) => ys + 0.022 - 0.022 * u * u, 0.008, M.PLASTIQUE, 0x0c0d10, P.PC_AV, 10, 1);
+    for (const dy of [-0.007, 0.008]) patch(-1, 0, xPhIn * 0.86, ys + dy - 0.003, ys + dy + 0.003, 0.013, M.PLASTIQUE, 0x2a2c32, P.PC_AV, 8, 1);
   } else if (m.id === "luciole") {
     // Citadine moderne : grille haute flottante en nid sombre cerclée de chrome, entre les optiques.
     const y0 = Math.max(yInf0 + 0.02, yPhBas - 0.09), y1 = Math.min(yPhHaut + 0.01, yPhBas + 0.055);
@@ -1300,21 +1311,15 @@ export function faces(ca: Caisse) {
       patch(-1, W * 0.45, W * 0.88, (u) => yVane(u) - 0.008, (u) => yVane(u) + 0.008, 0.016, M.LAQUE, 0x20232a, P.PC_AV, 6, 1);
     }
   } else if (m.signature === "s16" || m.id === "s16") {
-    // 206 S16 : grande bouche basse en sourire greffée sous le bandeau noir, grille sombre à lames et antibrouillards ronds dans les coins peints.
-    const xm = 0.58, yMh = yB + 0.289;
-    const mBas = (u: number) => yB + 0.060 + 0.055 * Math.pow(u, 2.5);
-    patch(-1, 0, xm, mBas, yMh, 0.008, M.PLASTIQUE, 0x0c0d10, P.PC_AV, 12, 2);
-    for (const f of [0.22, 0.46, 0.70]) {
-      patch(-1, 0.02, xm - 0.025,
-        (u) => { const w = u * 0.94, a = mBas(w); return a + (yMh - a) * f - 0.006; },
-        (u) => { const w = u * 0.94, a = mBas(w); return a + (yMh - a) * f + 0.006; },
-        0.013, M.PLASTIQUE, 0x2a2c32, P.PC_AV, 7, 1);
-    }
-    // Antibrouillards ronds : cuvette noire, cerclage chrome et lentille claire dans les coins peints du bouclier.
-    const xF = W * 0.82, yF = yB + 0.170;
-    disque(-1, xF, yF, 0.062, 0.062, 0.010, M.PLASTIQUE, NOIR, P.PC_AV, 18);
-    anneau(-1, xF, yF, 0.036, 0.036, 0.052, 0.052, 0.015, M.CHROME, CHROME, P.PC_AV, 18);
-    disque(-1, xF, yF, 0.037, 0.037, 0.017, M.PHARE, BLANC, P.PC_AV, 16);
+    // Bouche basse large et peu haute, coins arrondis, lèvre peinte dessous ; antibrouillards ovales enfoncés dans les coins.
+    const xm = W * 0.63, yMh = yBandeS16(t)[0] - 0.006, yMb = yB + 0.135;
+    const bas = (u: number) => yMb + (yMh - yMb) * 0.55 * Math.pow(u, 5), haut = (u: number) => yMh - (yMh - yMb) * 0.12 * Math.pow(u, 8);
+    patch(-1, 0, xm, bas, haut, 0.008, M.PLASTIQUE, 0x0c0d10, P.PC_AV, 16, 2);
+    for (const f of [0.24, 0.5, 0.76]) patch(-1, 0, xm * 0.94, (u) => bas(u * 0.94) + (haut(u * 0.94) - bas(u * 0.94)) * f - 0.005, (u) => bas(u * 0.94) + (haut(u * 0.94) - bas(u * 0.94)) * f + 0.005, 0.013, M.PLASTIQUE, 0x2a2c32, P.PC_AV, 10, 1);
+    const xF = W * 0.80, yF = yB + 0.185;
+    disque(-1, xF, yF, 0.060, 0.044, 0.007, M.PLASTIQUE, NOIR, P.PC_AV, 20);
+    anneau(-1, xF, yF, 0.040, 0.029, 0.050, 0.036, 0.012, M.CHROME, 0x9aa4ae, P.PC_AV, 20);
+    disque(-1, xF, yF, 0.041, 0.030, 0.014, M.PHARE, BLANC, P.PC_AV, 18);
   } else if (m.id === "luciole") {
     // Grand sourire bas trapézoïdal, lame sombre et feux diurnes dans les coins du bouclier.
     const xl = W * 0.66, yTop = yInf1, yBot = Math.max(yB + 0.05, yInf0 - 0.005);
@@ -1402,6 +1407,12 @@ export function faces(ca: Caisse) {
       patch(-1, 0, W * 0.42, (u) => yL0 + 0.110, (u) => yL0 + 0.124, 0.014, M.PLASTIQUE, 0x26282e, P.PC_AV, 5, 1);
       patch(-1, W * 0.56, W * 0.88, (u) => yL0 + 0.035 + 0.035 * u, (u) => Math.min(yL1 - 0.015, yL0 + 0.18 + 0.035 * u), 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 5, 2);
     }
+  } else if (m.id === "eclair_r2") {
+    // Lame basse pleine largeur et deux entrées triangulaires aux angles.
+    const yL0 = yB + 0.03;
+    patch(-1, 0, W * 0.90, yL0, yL0 + 0.030, 0.012, M.LAQUE, NOIR, P.PC_AV, 12, 1);
+    patch(-1, W * 0.46, W * 0.90, (u) => yL0 + 0.045, (u) => yL0 + 0.050 + 0.085 * u, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 7, 2);
+    patch(-1, 0, W * 0.40, yL0 + 0.050, yL0 + 0.072, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 6, 1);
   } else if (m.id === "nevada") {
     // Rimac Nevera : large bouche pleine largeur à deux lames horizontales + entrées d'air verticales aux coins.
     const yL0 = yB + 0.045, yL1 = Math.min(yPhBas - 0.04, yB + 0.285);
@@ -1422,16 +1433,19 @@ export function faces(ca: Caisse) {
     // Arête centrale du capot.
     patchDessus(0, 0.028, c.zAv + t.aAv + 0.12, c.zBaie - 0.10, 0.006, M.LAQUE, 0x101827, P.CAPOT, 8, 1);
   } else if (m.id === "endurance") {
-    // Porsche 911 GT3 R : grande ouverture centrale de radiateur, deux écopes latérales, splitter large.
-    const yL0 = yB + 0.040, yL1 = Math.min(yPhBas - 0.03, yB + 0.285);
-    if (yL1 - yL0 > 0.05) {
-      patch(-1, 0, W * 0.41, (u) => yL0 + 0.025 * u * u, (u) => yL1 - 0.02 * u * u, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 8, 2);
-      patch(-1, 0, W * 0.38, yL0 + 0.105, yL0 + 0.119, 0.014, M.PLASTIQUE, 0x26282e, P.PC_AV, 5, 1);
-      patch(-1, W * 0.52, W * 0.89, (u) => yL0 + 0.035 + 0.02 * u, (u) => Math.min(yL1 - 0.01, yL0 + 0.20 + 0.03 * u), 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 6, 2);
-      // Lames canard latérales et splitter.
-      patch(-1, W * 0.50, W * 0.91, yL0 - 0.014, yL0 + 0.014, 0.018, M.LAQUE, NOIR, P.PC_AV, 6, 1);
-      patch(-1, W * 0.56, W * 0.86, (u) => yL0 + 0.09, (u) => yL0 + 0.102, 0.014, M.PLASTIQUE, 0x26282e, P.PC_AV, 4, 1);
-    }
+    // Turbo S : deux larges prises latérales à volets, lame centrale étroite, bouclier couleur caisse.
+    const yL0 = yB + 0.050;
+    patch(-1, 0, W * 0.36, yL0, yL0 + 0.055, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 8, 1);
+    patch(-1, W * 0.44, W * 0.90, (u) => yL0 + 0.010 * u, (u) => yL0 + 0.125 + 0.025 * u, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 8, 2);
+    for (const f of [0.38, 0.70]) patch(-1, W * 0.47, W * 0.87, yL0 + 0.13 * f - 0.006, yL0 + 0.13 * f + 0.006, 0.014, M.LAQUE, 0x2a2d34, P.PC_AV, 6, 1);
+  } else if (m.id === "heritage") {
+    // Pare-chocs lisse souligné d'un jonc de caoutchouc, petite prise d'air centrale et deux antibrouillards.
+    patch(-1, 0, W * 0.93, yB + 0.196, yB + 0.216, 0.016, M.PLASTIQUE, NOIR, P.PC_AV, 14, 1);
+    patch(-1, 0, W * 0.44, yB + 0.050, yB + 0.105, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 8, 1);
+    disque(-1, W * 0.66, yB + 0.095, 0.052, 0.040, 0.010, M.CHROME, CHROME, P.PC_AV, 16);
+    disque(-1, W * 0.66, yB + 0.095, 0.042, 0.031, 0.015, M.PHARE, BLANC, P.PC_AV, 14);
+    // Bouchon de réservoir au milieu du capot.
+    disqueDessus(0, c.zBaie - 0.52, 0.055, 0.055, 0.006, M.CHROME, CHROME, 18);
   } else if (!perso && !["riviera", "sterling", "coupe", "onyx", "kitsune", "godai", "gransport", "muscle_v8", "vipere", "rallye", "gt3rs"].includes(m.id) && cal !== "ovale" && cal !== "v" && cal !== "fer" && yInf1 - yInf0 > 0.045) {
     const larg = cal === "basse" || cal === "nid" ? 0.58 : cal === "pleine" ? 0.44 : 0.48;
     const yTop = cal === "pleine" ? yInf0 + 0.07 : yInf1;
@@ -1451,7 +1465,7 @@ export function faces(ca: Caisse) {
     patch(-1, 0, W * 0.86, yL - 0.011, yL + 0.011, 0.021, M.LAQUE, ROUGE_GTI, 0, 8, 1);
   }
   // Splitter avant discret sur les sportives, supercars, muscle, piste et compactes sportives.
-  if ((["supercar", "gt3rs", "muscle", "coupe"].includes(m.carrosserie) || ["swift", "gti", "gti7", "zephyr_r", "altair", "groupeb"].includes(m.id)) && t.corps !== "barquette") {
+  if (((m.id !== "kitsune_240" && ["supercar", "gt3rs", "muscle", "coupe"].includes(m.carrosserie)) || ["swift", "gti", "gti7", "zephyr_r", "altair", "groupeb"].includes(m.id)) && t.corps !== "barquette") {
     patch(-1, 0, W * (m.id === "groupeb" ? 0.95 : 0.90), yB, yB + (m.id === "groupeb" ? 0.055 : 0.030), 0.028, M.LAQUE, NOIR, P.PC_AV, 7, 1);
     if (m.id === "zephyr_r") patch(-1, 0, W * 0.90, yB + 0.030, yB + 0.042, 0.020, M.LAQUE, ROUGE_GTI, P.PC_AV, 6, 1);
     if (m.id === "groupeb") {
@@ -1460,7 +1474,7 @@ export function faces(ca: Caisse) {
     }
   }
   // Pare-chocs chromés des classiques.
-  if (["chamois", "bronco68", "berlinette", "fjord"].includes(m.id)) {
+  if (["chamois", "bronco68", "berlinette", "fjord", "kitsune_240"].includes(m.id)) {
     patch(-1, 0, W * 0.88, yB + 0.10, yB + (m.id === "fjord" ? 0.19 : 0.16), 0.026, M.CHROME, CHROME, P.PC_AV, 8, 1);
   }
   // Plaque d'immatriculation avant (absente sur l'Absolue pour dégager le fer à cheval).
@@ -1490,12 +1504,10 @@ export function faces(ca: Caisse) {
 
   // ---------- Face arrière ----------
   const yQ = Math.min(t.queue, carene.haut(c.zAr - t.aAr)) - 0.03, yJ = t.garde + t.releveAr, fe = t.feu;
-  so.couper((k) => v()[k + 1] - (yJ + (t.baroud ? 0.14 : 0.07)) + 0.03 * Math.max(0, v()[k] - W * 0.55), arriere, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; });
+  so.couper((k) => v()[k + 1] - (yJ + (t.baroud ? 0.14 : m.id === "s16" ? 0.03 : 0.07)) + 0.03 * Math.max(0, v()[k] - W * 0.55), arriere, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; });
   const zHR = c.zAr - t.aAr * 0.92, maxYR = carene.haut(zHR) - 0.025;
   const cyR = Math.min(maxYR - (fe === "vertical" ? 0.17 : 0.08), yQ - (fe === "vertical" ? 0.16 : 0.095));
   const s16Ar = m.signature === "s16" || m.id === "s16";
-  // 206 S16 : jupe de bouclier noire plus haute, sur toute la largeur.
-  if (s16Ar) so.couper((k) => v()[k + 1] - (yJ + 0.108) + 0.03 * Math.max(0, v()[k] - W * 0.55), arriere, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; });
 
   // Blocs optiques arrière spécifiques (LED, signatures de marque évoquées sans logo).
   const bandeR = (x0: number, x1: number, y0: number, y1: number, mat: number, coul: number, dep = 0.016, piece = 0) => patch(1, x0, x1, y0, y1, dep, mat, coul, piece, 8, 1);
@@ -1734,7 +1746,16 @@ export function faces(ca: Caisse) {
     patch(1, W * 0.80, W * 0.86, cyR - 0.052, cyR - 0.026, 0.018, M.CLIGNO, 0, 0, 2, 1);
     // Grille centrale à lamelles entre les feux.
     for (let i = 0; i < 4; i++) patch(1, 0, W * 0.42, cyR - 0.060 + i * 0.030, cyR - 0.050 + i * 0.030, 0.013, M.PLASTIQUE, 0x26282e, 0, 5, 1);
-  } else if (m.id === "absolue" || m.id === "nevada" || m.id === "endurance") {
+  } else if (m.id === "heritage") {
+    // Bandeau rouge d'une aile à l'autre, bouts ambre, cerclage fin ; jonc de caoutchouc sur le pare-chocs.
+    patch(1, 0, W * 0.95, cyR - 0.056, cyR + 0.056, 0.008, M.LAQUE, NOIR, 0, 14, 1);
+    patch(1, 0, W * 0.56, cyR - 0.044, cyR + 0.044, 0.014, M.FEU, 0x7d0f16, 0, 8, 1);
+    patch(1, W * 0.58, W * 0.80, cyR - 0.044, cyR + 0.044, 0.015, M.FEU, ROUGE_VIF, 0, 4, 1);
+    patch(1, W * 0.81, W * 0.93, cyR - 0.044, cyR + 0.044, 0.015, M.CLIGNO, 0, 0, 3, 1);
+    patch(1, W * 0.58, W * 0.68, cyR - 0.040, cyR - 0.012, 0.018, M.FEU, RECUL, 0, 2, 1);
+    patch(1, 0, W * 0.93, yJ + 0.17, yJ + 0.19, 0.016, M.PLASTIQUE, NOIR, P.PC_AR, 14, 1);
+    louvres(0.02, W * 0.40, c.zPied + 0.03, c.zAr - 0.24, 5, 0x0b0c0e, 0, 0.012);
+  } else if (m.id === "absolue" || m.id === "nevada" || m.id === "eclair_r2" || m.id === "endurance") {
     if (m.id === "absolue") {
       // Bugatti Chiron : bandeau LED fin pleine largeur, extrémités arrondies, fond noir laqué.
       patch(1, 0, W * 0.93, cyR - 0.046, cyR + 0.046, 0.008, M.LAQUE, NOIR, 0, 12, 1);
@@ -1746,6 +1767,13 @@ export function faces(ca: Caisse) {
       // Ouïes du capot moteur et arête centrale (queue sculptée).
       louvres(W * 0.16, W * 0.74, c.zPied + 0.05, c.zAr - 0.12, 4, 0x0b0c0e, 0, 0.022);
       patchDessus(0, 0.022, c.zPied + 0.04, c.zAr - 0.07, 0.010, M.LAQUE, 0x101827, 0, 4, 1);
+    } else if (m.id === "eclair_r2") {
+      // Barre rouge fine d'une aile à l'autre dans un bandeau noir, panneau sombre et diffuseur dessous.
+      patch(1, 0, W * 0.95, cyR - 0.026, cyR + 0.026, 0.008, M.LAQUE, NOIR, 0, 14, 1);
+      patch(1, 0, W * 0.94, cyR - 0.011, cyR + 0.011, 0.016, M.FEU, ROUGE_VIF, 0, 14, 1);
+      patch(1, W * 0.76, W * 0.90, cyR - 0.022, cyR - 0.011, 0.016, M.CLIGNO, 0, 0, 3, 1);
+      patch(1, W * 0.52, W * 0.64, cyR - 0.022, cyR - 0.011, 0.016, M.FEU, RECUL, 0, 2, 1);
+      patch(1, 0, W * 0.80, (u) => yJ + 0.05, (u) => yJ + 0.17 - 0.05 * u * u, 0.010, M.LAQUE, NOIR, P.PC_AR, 10, 2);
     } else if (m.id === "nevada") {
       // Rimac Nevera : bandeau rouge pleine largeur, grille noire basse et diffuseur à ailettes.
       patch(1, 0, W * 0.92, cyR - 0.040, cyR + 0.040, 0.008, M.LAQUE, NOIR, 0, 12, 1);
@@ -1756,7 +1784,7 @@ export function faces(ca: Caisse) {
       for (let i = 0; i < 4; i++) patch(1, 0, W * 0.82, cyR - 0.118 + i * 0.015, cyR - 0.111 + i * 0.015, 0.013, M.PLASTIQUE, 0x26282e, 0, 8, 1);
       louvres(W * 0.20, W * 0.66, c.zPied + 0.05, c.zAr - 0.13, 3, 0x0b0c0e, 0, 0.020);
     } else {
-      // Porsche 911 GT3 R : bandeau lumineux fin pleine largeur, grille moteur et diffuseur massifs.
+      // Turbo S : bandeau lumineux fin pleine largeur, grille moteur et diffuseur massifs.
       patch(1, 0, W * 0.93, cyR - 0.042, cyR + 0.042, 0.008, M.LAQUE, NOIR, 0, 12, 1);
       patch(1, 0, W * 0.91, cyR - 0.011, cyR + 0.011, 0.016, M.FEU, ROUGE_VIF, 0, 12, 1);
       patch(1, W * 0.70, W * 0.86, cyR - 0.030, cyR - 0.010, 0.018, M.CLIGNO, 0, 0, 2, 1);
@@ -1865,23 +1893,21 @@ export function faces(ca: Caisse) {
     disque(1, cx + rx * 0.45, cyR, 0.03, 0.025, 0.018, M.CLIGNO, 0, 0, 10);
   } else if (fe === "triangle") {
     if (m.signature === "s16" || m.id === "s16") {
-      // 206 S16 : feu arrière en amande allongé, pointe fine vers le centre du hayon et gros lobe rond sur l'aile.
-      const x0 = W * 0.30, x1 = 0.715, cyT = cyR + 0.018;
-      const env = (u: number) => Math.pow(Math.max(0, u), 0.42) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 14)));
-      const axe = (u: number) => cyT + 0.014 * (u - 0.35);
-      const hH = (u: number) => 0.088 * env(u) * (0.55 + 0.45 * u);
-      const hB = (u: number) => 0.082 * env(u) * (0.55 + 0.45 * u);
-      const yHaut = (u: number) => axe(u) + hH(u), yBas = (u: number) => axe(u) - hB(u);
-      patch(1, x0 - 0.004, x1 + 0.002, (u) => yBas(u) - 0.004, (u) => yHaut(u) + 0.004, 0.008, M.LAQUE, FOND, 0, 14, 2);
-      patch(1, x0 + 0.004, x1 - 0.002, (u) => yBas(u) + 0.003, (u) => yHaut(u) - 0.003, 0.013, M.FEU, 0xc4171f, 0, 14, 2);
-      // Zone rouge vif centrale, feu de recul ovale discret côté pointe intérieure, clignotant ambre sur le bord inférieur extérieur.
-      patch(1, x0 + (x1 - x0) * 0.08, x0 + (x1 - x0) * 0.90,
-        (u) => { const w = 0.08 + 0.82 * u; return axe(w) - hB(w) * 0.08; },
-        (u) => { const w = 0.08 + 0.82 * u; return axe(w) + hH(w) * 0.80; }, 0.016, M.FEU, 0xef2029, 0, 10, 1);
-      disque(1, x0 + (x1 - x0) * 0.24, axe(0.24) - 0.014, 0.032, 0.016, 0.018, M.FEU, RECUL, 0, 12);
-      patch(1, x0 + (x1 - x0) * 0.72, x0 + (x1 - x0) * 0.93,
-        (u) => { const w = 0.72 + 0.21 * u; return yBas(w) + 0.008; },
-        (u) => { const w = 0.72 + 0.21 * u; return yBas(w) + (yHaut(w) - yBas(w)) * 0.24; }, 0.018, M.CLIGNO, 0, 0, 4, 1);
+      // Feu en amande : gros bout rond côté hayon, pointe qui file sur l'aile (suite sur le flanc dans `accessoires`).
+      const { x0, x1, y: cyT, hh } = feuS16(m, t, c);
+      const env = (u: number) => hh * Math.sqrt(Math.max(0, 1 - Math.pow(1 - Math.min(1, u / 0.42), 2.4)));
+      const yHaut = (u: number) => cyT + env(u) * 0.96, yBas = (u: number) => cyT - env(u);
+      const w = (a: number, b: number) => (u: number) => a + (b - a) * u, zone = (a: number, b: number, k0: number, k1: number, dep: number, mat: number, coul: number) => {
+        const q = w(a, b); patch(1, x0 + (x1 - x0) * a, x0 + (x1 - x0) * b, (u) => yBas(q(u)) + (yHaut(q(u)) - yBas(q(u))) * k0, (u) => yBas(q(u)) + (yHaut(q(u)) - yBas(q(u))) * k1, dep, mat, coul, 0, 10, 2);
+      };
+      patch(1, x0 - 0.006, x1, (u) => yBas(u) - 0.006, (u) => yHaut(u) + 0.006, 0.007, M.LAQUE, FOND, 0, 16, 2);
+      patch(1, x0 + 0.004, x1, (u) => yBas(u) + 0.003, (u) => yHaut(u) - 0.003, 0.012, M.FEU, ROUGE, 0, 16, 2);
+      zone(0.10, 0.98, 0.52, 0.93, 0.015, M.FEU, ROUGE_VIF);
+      zone(0.46, 0.80, 0.12, 0.30, 0.016, M.CLIGNO, 0);
+      zone(0.14, 0.38, 0.16, 0.42, 0.016, M.FEU, RECUL);
+      // Baguette de hayon au-dessus de la plaque, et feu de brouillard dans le bouclier.
+      patch(1, 0, W * 0.40, (u) => cyR - 0.088 - 0.006 * u, (u) => cyR - 0.060 - 0.012 * u, 0.020, M.PEINTURE, couleur, 0, 8, 2);
+      patch(1, 0, 0.062, (u) => yJ + 0.118 + 0.010 * u, (u) => yJ + 0.156 - 0.010 * u, 0.012, M.FEU, 0xb01820, P.PC_AR, 4, 1);
     } else if (m.id === "luciole") {
       // Feux arrière en boomerang : trois griffes rouges verticales dans un boîtier noir prolongé par un bandeau.
       const x0 = W * 0.40, x1 = W * 0.90, cyT = cyR + 0.012;
@@ -1973,15 +1999,15 @@ export function faces(ca: Caisse) {
   plaque(1, s16Ar ? cyR - 0.175 : Math.max(yJ + 0.18, Math.min(cyR - 0.18, yJ + 0.34)), 0.26, 0.056, P.PC_AR);
   // Diffuseur arrière à ailettes (sportives) ou jupe sombre.
   if (!t.baroud) {
-    const sport = ["supercar", "gt3rs", "muscle", "coupe", "rallye"].includes(m.carrosserie) || ["gti7", "gti", "swift", "zephyr_r", "altair", "groupeb", "avant_rs", "quadri", "urus"].includes(m.id);
+    const sport = (!["heritage", "kitsune_240"].includes(m.id) && ["supercar", "gt3rs", "muscle", "coupe", "rallye"].includes(m.carrosserie)) || ["gti7", "gti", "swift", "zephyr_r", "altair", "groupeb", "avant_rs", "quadri", "urus"].includes(m.id);
     if (!s16Ar && !["coupe", "onyx", "kitsune", "m4", "brise", "riviera"].includes(m.id)) {
-      const large = ["supercar", "corsaire", "tempete", "absolue", "nevada", "endurance"].includes(m.id);
+      const large = ["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id);
       const wDif = W * (large ? 0.80 : 0.62), hDif = large ? 0.165 : 0.135;
       patch(1, 0, wDif, yJ + 0.015, yJ + (large ? 0.150 : 0.135), 0.011, M.PLASTIQUE, NOIR, P.PC_AR, 8, 1);
       if (sport) for (const xf of large ? [0.10, 0.24, 0.38, 0.52, 0.66] : [0.14, 0.28, 0.42]) patch(1, W * xf - 0.011, W * xf + 0.011, yJ + 0.012, yJ + hDif, 0.027, M.LAQUE, 0x20232a, P.PC_AR, 1, 1);
     }
   }
-  if (["chamois", "bronco68", "berlinette", "fjord"].includes(m.id)) {
+  if (["chamois", "bronco68", "berlinette", "fjord", "kitsune_240"].includes(m.id)) {
     patch(1, 0, W * 0.88, yJ + 0.10, yJ + (m.id === "fjord" ? 0.19 : 0.155), 0.026, M.CHROME, CHROME, P.PC_AR, 8, 1);
   }
 }
@@ -2085,7 +2111,7 @@ function equiperBarquette(ca: Caisse, tube: (pts: THREE.Vector3[], r: number, ma
 /** Accessoires posés sur la surface, des deux côtés : rétroviseurs, poignées, essuie-glaces, antenne, échappements, barres de toit. */
 export function accessoires(ca: Caisse) {
   const { so, t, c, carene, m, couleur } = ca, p = new THREE.Vector3(), h = hacher(m.id), q = carene.p.q, seg = q >= 1 ? 14 : 8, W = m.l / 2;
-  const decouvert = t.corps === "cabriolet" || t.corps === "barquette", ancien = m.carrosserie === "classique" || m.id === "bronco68";
+  const decouvert = t.corps === "cabriolet" || t.corps === "barquette", ancien = m.carrosserie === "classique" || ["bronco68", "heritage", "kitsune_240"].includes(m.id);
   /** Lèvre ou spatule galbée posée sur le dessus (capot, malle) en suivant le galbe transversal. */
   const lameSurface = (z0: number, z1: number, hauteur: number, epais: number, chute: number, halfW: number, coul: number, mat: number, piece = 0) => {
     const nx = 12, T = (x: number, y: number, z: number, ny: number, nz: number) => S9(new THREE.Vector3(x, y, z), new THREE.Vector3(0, ny, nz));
@@ -2157,15 +2183,21 @@ export function accessoires(ca: Caisse) {
       const s16 = m.signature === "s16" || m.id === "s16";
       const grosRetro = ["facteur", "atelier", "baroudeur", "colosse"].includes(m.id) ? 1.32 : ["4x4", "mulet"].includes(m.id) ? 1.15 : 1;
       const retroNoir = ["4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier", "quadri", "avant_rs", "gti7", "zephyr_r", "gti", "altair", "m4", "vipere", "rallye"].includes(m.id);
-      const fin = ["supercar", "corsaire", "tempete", "absolue", "nevada", "endurance"].includes(m.id);
+      const fin = ["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id);
       so.geo(new THREE.BoxGeometry(0.062, 0.026, 0.05), M.LAQUE, NOIR, place(new THREE.Vector3(s * (x + 0.03), y - 0.01, z + 0.005), [0, 0, s * 0.15]), P.RETRO);
-      so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 ? couleur : retroNoir || (h >>> 9) % 4 === 0 ? NOIR : couleur, place(new THREE.Vector3(s * (x + (s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro)), y + 0.028, z - 0.004), [0, s * 0.22, 0], s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro]), P.RETRO);
+      so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 || retroNoir || (h >>> 9) % 4 === 0 ? NOIR : couleur, place(new THREE.Vector3(s * (x + (s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro)), y + 0.028, z - 0.004), [0, s * 0.22, 0], s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro]), P.RETRO);
       so.geo(new THREE.CircleGeometry(1, seg), M.CHROME, 0x8fa0b0, place(new THREE.Vector3(s * (x + (fin ? 0.101 : 0.112 * grosRetro)), y + 0.028, z + (fin ? 0.040 : 0.044 * grosRetro)), [0, s * 0.14, 0], fin ? [0.060, 0.038, 1] : [0.072 * grosRetro, 0.046 * grosRetro, 1]), P.RETRO);
     }
     // Poignées : affleurantes sur les modernes, palettes chromées sur les anciennes.
     const poignee = (z: number) => {
       const y = carene.haut(z) - 0.085;
       carene.surFlanc(z, y, p);
+      if (m.id === "s16") {
+        // Cuvette ronde et palette bombée, peintes.
+        so.geo(new THREE.SphereGeometry(1, 16, 10), M.PLASTIQUE, 0x24282e, place(new THREE.Vector3(s * (p.x - 0.003), y - 0.014, z), [0, 0, 0], [0.007, 0.030, 0.045]), P.PORTE);
+        so.geo(new THREE.SphereGeometry(1, 16, 10), M.PEINTURE, couleur, place(new THREE.Vector3(s * (p.x + 0.006), y + 0.002, z), [0, 0, 0], [0.013, 0.017, 0.056]), P.PORTE);
+        return;
+      }
       so.geo(new THREE.BoxGeometry(0.012, ancien ? 0.02 : 0.028, ancien ? 0.11 : 0.17), ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : couleur, place(new THREE.Vector3(s * (p.x + (ancien ? 0.012 : 0.004)), y, z)), P.PORTE);
       if (!ancien) so.geo(new THREE.BoxGeometry(0.004, 0.05, 0.2), M.PLASTIQUE, NOIR, place(new THREE.Vector3(s * (p.x - 0.0005), y, z)), P.PORTE);
     };
@@ -2208,28 +2240,40 @@ export function accessoires(ca: Caisse) {
         so.facette(gF(z0 + 0.012, yl - hh * 0.55, 0.012), gF(z1 - 0.012, yl + hh * 0.55, 0.012), gF(z0 + 0.012, yl + hh * 0.55, 0.012), M.CHROME, 0x8a919b);
       }
     }
-    // 206 S16 : retour du feu arrière en goutte sur le flanc d'aile + répétiteur clignotant ovale sur l'aile avant.
+    // Fauve S16 : pointes des optiques sur les ailes, répétiteur rond, trappe à essence ronde en alu à droite.
     if (m.signature === "s16" || m.id === "s16") {
-      const gS = (z: number, y: number, d: number) => { carene.surFlanc(z, y, p); return S9(new THREE.Vector3(s * (p.x + d), y, z), new THREE.Vector3(s, 0, 0)); };
-      const zHR = c.zAr - t.aAr * 0.92, maxYR = carene.haut(zHR) - 0.025, yQ = Math.min(t.queue, carene.haut(c.zAr - t.aAr)) - 0.03;
-      const yT = Math.min(maxYR - 0.08, yQ - 0.095) + 0.018;
-      const zPointe = c.zEssAr + c.arche - 0.055, zBout = c.zAr - 0.10, hh = 0.082;
-      const demi = (u: number) => hh * Math.pow(Math.max(0, u), 0.45) * (1 - 0.10 * Math.pow(u, 8));
-      const bande = (coul: number, mat: number, dep: number, k0: number, k1: number) => {
-        for (let i = 0; i < 10; i++) {
-          const u0 = k0 + (k1 - k0) * (i / 10), u1 = k0 + (k1 - k0) * ((i + 1) / 10);
-          const z0 = zPointe + (zBout - zPointe) * u0, z1 = zPointe + (zBout - zPointe) * u1;
-          const y0a = yT - demi(u0), y0b = yT + demi(u0), y1a = yT - demi(u1), y1b = yT + demi(u1);
-          const A0 = gS(z0, y0a, dep), B0 = gS(z1, y1a, dep), B1 = gS(z1, y1b, dep), A1 = gS(z0, y0b, dep);
-          if (s > 0) { so.facette(A0, B1, B0, mat, coul); so.facette(A0, A1, B1, mat, coul); }
-          else { so.facette(A0, B0, B1, mat, coul); so.facette(A0, B1, A1, mat, coul); }
+      const e = 0.02, q0 = new THREE.Vector3(), q1 = new THREE.Vector3(), q2 = new THREE.Vector3(), q3 = new THREE.Vector3();
+      // Décalage le long de la vraie normale : dans le coin, la tôle fuit vite.
+      const gS = (z: number, y: number, d: number) => {
+        carene.surFlanc(z, y, p); carene.surFlanc(z - e, y, q0); carene.surFlanc(z + e, y, q1); carene.surFlanc(z, y - e, q2); carene.surFlanc(z, y + e, q3);
+        const nz = -(q1.x - q0.x) / (2 * e), ny = -(q3.x - q2.x) / (2 * e), l = Math.hypot(1, nz, ny);
+        return S9(new THREE.Vector3(s * (p.x + d / l), y + (d * ny) / l, z + (d * nz) / l), new THREE.Vector3(s / l, ny / l, nz / l));
+      };
+      const bande = (z0: number, z1: number, bas: (u: number) => number, haut: (u: number) => number, dep: number, mat: number, coul: number, n = 12) => {
+        for (let i = 0; i < n; i++) {
+          const u0 = i / n, u1 = (i + 1) / n, za = z0 + (z1 - z0) * u0, zb = z0 + (z1 - z0) * u1;
+          const A = gS(za, bas(u0), dep), B = gS(zb, bas(u1), dep), C = gS(zb, haut(u1), dep), D = gS(za, haut(u0), dep);
+          if (s * (zb - za) < 0) { so.facette(A, B, C, mat, coul); so.facette(A, C, D, mat, coul); } else { so.facette(A, C, B, mat, coul); so.facette(A, D, C, mat, coul); }
         }
       };
-      bande(FOND, M.LAQUE, 0.007, 0, 1);
-      bande(ROUGE, M.FEU, 0.012, 0.04, 1);
-      bande(ROUGE_VIF, M.FEU, 0.015, 0.38, 0.86);
-      const zRep = c.zEssAv + c.arche + 0.07, yRep = t.garde + 0.39; carene.surFlanc(zRep, yRep, p);
-      so.geo(new THREE.CircleGeometry(1, 12), M.CLIGNO, 0, place(new THREE.Vector3(s * (p.x + 0.007), yRep, zRep), [0, s * Math.PI / 2, 0], [0.032, 0.019, 1]));
+      const ph = phareS16(m, t, c, carene), l0 = ph.bas(1), h0 = ph.haut(1), za = carene.surFace(-1, ph.x1 - 0.005, (l0 + h0) / 2, p).z - 0.012, zb = za + 0.18;
+      const bl = (u: number) => l0 + (h0 + 0.018 - l0) * Math.pow(u, 1.7), hl = (u: number) => Math.min(h0 + 0.022 * u, carene.haut(za + 0.18 * u) - 0.012);
+      bande(za, zb + 0.008, (u) => bl(u) - 0.007, (u) => Math.max(bl(u) - 0.006, hl(u) + 0.007), 0.005, M.LAQUE, FOND);
+      bande(za, zb, (u) => bl(u) + 0.003, (u) => Math.max(bl(u) + 0.003, hl(u) - 0.003), 0.010, M.PHARE, ARGENT);
+      const fe = feuS16(m, t, c), zc = carene.surFace(1, fe.x1 - 0.02, fe.y, p).z, zd = zc - 0.24, k = (u: number) => Math.pow(Math.max(0, 1 - u), 0.62), mil = (u: number) => fe.y + 0.034 * u;
+      bande(zc, zd - 0.006, (u) => mil(u) - fe.hh * k(u) - 0.006, (u) => mil(u) + fe.hh * 0.96 * k(u) + 0.006, 0.006, M.LAQUE, FOND);
+      bande(zc, zd, (u) => mil(u) - fe.hh * k(u) + 0.003 * (1 - u), (u) => mil(u) + (fe.hh * 0.96 - 0.003) * k(u), 0.011, M.FEU, ROUGE);
+      bande(zc, zd + 0.05, (u) => mil(u) + 0.004, (u) => mil(u) + fe.hh * 0.84 * k(u * 0.85), 0.014, M.FEU, ROUGE_VIF);
+      const zRep = c.zEssAv + c.arche + 0.085, yRep = t.garde + 0.50; carene.surFlanc(zRep, yRep, p);
+      so.geo(new THREE.SphereGeometry(1, 12, 8), M.CLIGNO, 0, place(new THREE.Vector3(s * (p.x + 0.001), yRep, zRep), [0, 0, 0], [0.008, 0.017, 0.022]));
+      if (s > 0) {
+        const zT = c.zEssAr - 0.02, yT = t.ceintAr - 0.085, n = 24;
+        for (const [r0, r1, dep, coul] of [[0, 0.046, 0.007, 0xb9c0c8], [0.046, 0.060, 0.010, 0xd9dee4]] as const) for (let i = 0; i < n; i++) {
+          const q = (r: number, a: number) => gS(zT - Math.cos(a) * r, yT + Math.sin(a) * r, dep), a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2;
+          so.facette(q(r0, a), q(r1, a), q(r1, b), M.ALU, coul); if (r0 > 0) so.facette(q(r0, a), q(r1, b), q(r0, b), M.ALU, coul);
+        }
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; carene.surFlanc(zT - Math.cos(a) * 0.034, yT + Math.sin(a) * 0.034, p); so.geo(new THREE.CylinderGeometry(0.0045, 0.0045, 0.004, 6), M.PLASTIQUE, NOIR, place(new THREE.Vector3(p.x + 0.008, p.y, p.z), [0, 0, Math.PI / 2])); }
+      }
     }
     // Répétiteur de clignotant ovale discret sur l'aile avant des modernes.
     if (["swift", "gti", "gti7", "altair", "zephyr_r", "luciole", "citadine", "colibri", "libellule", "mistral"].includes(m.id)) {
@@ -2320,7 +2364,7 @@ export function accessoires(ca: Caisse) {
       }
     }
     // Écopes latérales effilées des moteurs centraux (+ wishbone Z06 sur stingray, + C-line chromée Chiron sur absolue).
-    if (["supercar", "corsaire", "tempete", "stingray", "absolue", "nevada"].includes(m.id)) {
+    if (["supercar", "corsaire", "tempete", "stingray", "absolue", "nevada", "eclair_r2", "endurance"].includes(m.id)) {
       const c8 = m.id === "stingray";
       const zO0 = c8 ? Math.max(ca.zMontant + 0.04, c.zFin + 0.04) : ca.zMontant + 0.08;
       const zO1 = c.zEssAr - c.arche - (c8 ? 0.04 : 0.06);
@@ -2374,6 +2418,12 @@ export function accessoires(ca: Caisse) {
         } else if (m.id === "absolue") {
           // Chiron : écope en C épousant la C-line, séparée par une large lame couleur carrosserie.
           scoop(zArch - 0.50, zArch - 0.30, zArch - 0.07, t.garde + 0.17, t.ceintAr - 0.20, [{ f: 0.54, mat: M.PEINTURE, coul: couleur }, { f: 0.26, mat: M.LAQUE, coul: NOIR }]);
+        } else if (m.id === "endurance") {
+          // Prise d'air verticale dans l'aile arrière élargie, à deux lames : la signature des Turbo.
+          scoop(zArch - 0.15, zArch - 0.11, zArch - 0.02, t.caractAr - 0.07, t.caractAr + 0.13, [{ f: 0.36, mat: M.PEINTURE, coul: couleur }, { f: 0.68, mat: M.PEINTURE, coul: couleur }]);
+        } else if (m.id === "eclair_r2") {
+          // Entaille verticale étroite derrière la porte.
+          scoop(zArch - 0.20, zArch - 0.13, zArch - 0.065, t.garde + 0.22, t.ceintAr - 0.16, [{ f: 0.5, mat: M.LAQUE, coul: 0x1a1d24 }], 4);
         } else if (m.id === "nevada") {
           // Nevera : canal bas discret et ouïe verticale fine devant l'arche arrière.
           scoop(zArch - 0.40, zArch - 0.34, zArch - 0.075, t.garde + 0.13, t.garde + 0.27, [{ f: 0.5, mat: M.LAQUE, coul: 0x1a1d24 }]);
@@ -2517,8 +2567,19 @@ export function accessoires(ca: Caisse) {
     ventCapot(W * 0.74, c.zEssAv + 0.03, 0.026, 0.090, NOIR);
     ventCapot(0.19, c.zPied + 0.24, 0.050, 0.090, NOIR);
   }
+  /** Dérive d'extrémité : petite plaque effilée vers l'avant, au ras de la lame (jamais un panneau vertical). */
+  const derive = (x: number, y: number, z: number, corde: number, ht: number, mat: number, coul: number) => {
+    const f = new THREE.Shape([[-corde * 0.5, -ht * 0.35], [-corde * 0.42, ht * 0.2], [corde * 0.34, ht * 0.65], [corde * 0.5, ht * 0.6], [corde * 0.5, -ht * 0.35]].map(([a, b]) => new THREE.Vector2(a, b)));
+    const g = new THREE.ExtrudeGeometry(f, { depth: 0.012, bevelEnabled: false }).translate(0, 0, -0.006).rotateY(-Math.PI / 2);
+    so.geo(g, mat, coul, place(new THREE.Vector3(x, y, z)), P.AILERON);
+  };
   // Antenne : aileron de requin sur les modernes (supprimée sur la Berlinette classique).
-  if (!decouvert && t.corps !== "pickup" && m.id !== "berlinette") {
+  if (m.id === "s16") {
+    // Brin souple au bord arrière du pavillon.
+    const z = c.zFin - 0.05; carene.surDessus(z, 0, p);
+    so.geo(new THREE.CylinderGeometry(0.014, 0.022, 0.026, 10), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, p.y + 0.010, z), [0.5, 0, 0]));
+    so.geo(new THREE.CylinderGeometry(0.0018, 0.004, 0.36, 6), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, p.y + 0.150, z + 0.115), [0.68, 0, 0]));
+  } else if (!decouvert && t.corps !== "pickup" && m.id !== "berlinette") {
     const z = c.zFin - 0.12; carene.surDessus(z, 0, p);
     if (ancien) so.geo(new THREE.CylinderGeometry(0.002, 0.003, 0.42, 5), M.CHROME, CHROME, place(new THREE.Vector3(0.3, p.y + 0.18, c.zHaut + 0.12), [0.45, 0, 0]));
     else so.geo(new THREE.ConeGeometry(0.03, 0.06, 8), M.LAQUE, (h >>> 5) % 2 ? NOIR : couleur, place(new THREE.Vector3(0, p.y + 0.02, z), [-0.5, 0, 0], [0.6, 1, 2.2]));
@@ -2571,11 +2632,11 @@ export function accessoires(ca: Caisse) {
     so.geo(new THREE.BoxGeometry(lg * 0.96, 0.014, 0.06), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, p.y - 0.004, zL - 0.04), [-0.12, 0, 0]), P.AILERON);
   } else if (t.becquet && m.id === "stingray") {
     const z = c.zAr - 0.13; carene.surDessus(z, 0, p);
-    const lg = carene.demi(z) * 1.72, haut = 0.085, y = p.y + haut;
+    const lg = carene.demi(z) * 1.55, haut = 0.06, y = p.y + haut;
     so.geo(new THREE.BoxGeometry(lg, 0.022, 0.15), M.LAQUE, NOIR, place(new THREE.Vector3(0, y, z + 0.02), [0.16, 0, 0]), P.AILERON);
     for (const s of [-1, 1]) {
       so.geo(new THREE.BoxGeometry(0.022, haut + 0.025, 0.08), M.LAQUE, NOIR, place(new THREE.Vector3(s * lg * 0.34, y - haut / 2, z + 0.01), [-0.1, 0, 0]), P.AILERON);
-      so.geo(new THREE.BoxGeometry(0.012, 0.048, 0.17), M.LAQUE, NOIR, place(new THREE.Vector3(s * lg * 0.5, y + 0.008, z + 0.02), [0.16, 0, 0]), P.AILERON);
+      derive(s * lg * 0.5, y, z + 0.02, 0.16, 0.035, M.LAQUE, NOIR);
     }
   } else if ((t.becquet && m.id === "muscle_v8") || m.id === "sterling") {
     poseLip(c.zPied - 0.055, c.zAr - 0.040, 0.80, m.id === "sterling" ? 0.052 : 0.040, M.PEINTURE, couleur);
@@ -2616,11 +2677,17 @@ export function accessoires(ca: Caisse) {
     so.geo(new THREE.BoxGeometry(xr * 2, 0.018, 0.17), M.PEINTURE, couleur, place(new THREE.Vector3(0, p.y - 0.012, z + 0.09), [0.06, 0, 0]));
   }
   const profils: Record<string, { haut: number; corde: number; envergure: number; mat: number; coul: number; cols: number; f: number; colH: number; colC: number; aile: number; colMat: number; colCoul: number }> = {
-    supercar: { haut: 0.075, corde: 0.20, envergure: 0.88, mat: M.LAQUE, coul: couleur, cols: 0.28, f: 0.052, colH: 0.05, colC: 0.13, aile: -0.16, colMat: M.LAQUE, colCoul: NOIR },
-    tempete: { haut: 0.25, corde: 0.28, envergure: 0.95, mat: M.LAQUE, coul: NOIR, cols: 0.17, f: 0.13, colH: 0.34, colC: 0.46, aile: -0.14, colMat: M.LAQUE, colCoul: NOIR },
-    nevada: { haut: 0.135, corde: 0.22, envergure: 0.88, mat: M.LAQUE, coul: couleur, cols: 0.27, f: 0.07, colH: 0.08, colC: 0.15, aile: -0.15, colMat: M.LAQUE, colCoul: 0x16181d },
-    endurance: { haut: 0.275, corde: 0.30, envergure: 0.95, mat: M.LAQUE, coul: NOIR, cols: 0.19, f: 0.115, colH: 0.36, colC: 0.46, aile: -0.12, colMat: M.LAQUE, colCoul: NOIR },
+    supercar: { haut: 0.055, corde: 0.15, envergure: 0.74, mat: M.LAQUE, coul: couleur, cols: 0.28, f: 0.035, colH: 0.05, colC: 0.13, aile: -0.16, colMat: M.LAQUE, colCoul: NOIR },
+    tempete: { haut: 0.20, corde: 0.22, envergure: 0.80, mat: M.LAQUE, coul: NOIR, cols: 0.17, f: 0.07, colH: 0.34, colC: 0.46, aile: -0.14, colMat: M.LAQUE, colCoul: NOIR },
+    nevada: { haut: 0.05, corde: 0.17, envergure: 0.76, mat: M.LAQUE, coul: couleur, cols: 0.27, f: 0.035, colH: 0.08, colC: 0.15, aile: -0.15, colMat: M.LAQUE, colCoul: 0x16181d },
   };
+  if (m.id === "eclair_r2") {
+    // Aile active repliée : une simple arête noire au bord de la poupe.
+    poseLip(c.zAr - 0.17, c.zAr - 0.03, 0.88, 0.030, M.LAQUE, NOIR);
+  }
+  // Turbo S : aile fixe basse posée au bord de la poupe ; Héritage : queue de canard moulée dans le capot moteur.
+  if (m.id === "endurance") poseLip(c.zAr - 0.30, c.zAr - 0.09, 0.90, 0.050, M.PEINTURE, couleur);
+  if (m.id === "heritage") poseLip(c.zAr - 0.40, c.zAr - 0.13, 0.74, 0.095, M.PEINTURE, couleur);
   // Aileron rapporté : lame profilée sur deux mâts (col-de-cygne haut sur gt3rs), détachable.
   if (ca.o.aileron && m.id === "colibri") {
     // Abarth : becquet de pavillon intégré qui prolonge le toit au-dessus de la lunette (pas d'aileron sur mâts).
@@ -2630,29 +2697,29 @@ export function accessoires(ca: Caisse) {
     becquetPavillon(c.zFin - 0.075, c.zFin + 0.075, 0.042, 0.022, 0.012, couleur, M.PEINTURE, m.id === "altair" ? 0.95 : 0.92);
   } else if (ca.o.aileron && m.id === "zephyr_r") {
     // Grande aile arrière noire sur deux mâts, avec dérives d'extrémité, au-dessus du hayon.
-    const zg = c.zFin + 0.02, lg = m.l * 0.86, haut = 0.135;
+    const zg = c.zFin + 0.02, lg = m.l * 0.72, haut = 0.085;
     carene.surDessus(Math.min(c.zFin - 0.03, zg), 0, p);
     const y = p.y + haut;
-    so.geo(new THREE.BoxGeometry(lg, 0.036, 0.22), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, y, zg + 0.02), [0.14, 0, 0]), P.AILERON);
+    so.geo(new THREE.BoxGeometry(lg, 0.024, 0.17), M.LAQUE, NOIR, place(new THREE.Vector3(0, y, zg + 0.02), [0.14, 0, 0]), P.AILERON);
     for (const s of [-1, 1]) {
       const px = Math.abs(s * lg * 0.30);
       carene.surDessus(Math.min(c.zFin - 0.03, zg), Math.min(px, carene.demi(zg) - 0.02), p);
       const yb = p.y, hm = Math.max(0.05, y - yb + 0.03);
-      so.geo(new THREE.BoxGeometry(0.060, hm, 0.10), M.PLASTIQUE, NOIR, place(new THREE.Vector3(s * lg * 0.30, yb + hm * 0.5 - 0.015, zg), [-0.12, 0, 0]), P.AILERON);
-      so.geo(new THREE.BoxGeometry(0.020, 0.120, 0.26), M.PLASTIQUE, NOIR, place(new THREE.Vector3(s * lg * 0.5, y + 0.010, zg + 0.02), [0.14, 0, 0]), P.AILERON);
+      so.geo(new THREE.BoxGeometry(0.030, hm, 0.09), M.PLASTIQUE, NOIR, place(new THREE.Vector3(s * lg * 0.30, yb + hm * 0.5 - 0.015, zg), [-0.12, 0, 0]), P.AILERON);
+      derive(s * lg * 0.5, y - 0.004, zg + 0.02, 0.19, 0.055, M.LAQUE, NOIR);
     }
   } else if (ca.o.aileron && m.id === "groupeb") {
     // Aile de rallye haute, large et à dérives, sur mâts noirs ancrés au pavillon.
-    const zg = c.zFin - 0.02, lg = m.l * 0.94, haut = 0.17;
+    const zg = c.zFin - 0.02, lg = m.l * 0.74, haut = 0.10;
     carene.surDessus(Math.min(c.zFin - 0.03, zg), 0, p);
     const y = p.y + haut;
-    so.geo(new THREE.BoxGeometry(lg, 0.036, 0.27), M.PEINTURE, couleur, place(new THREE.Vector3(0, y, zg + 0.08), [0.12, 0, 0]), P.AILERON);
+    so.geo(new THREE.BoxGeometry(lg, 0.028, 0.21), M.PEINTURE, couleur, place(new THREE.Vector3(0, y, zg + 0.08), [0.12, 0, 0]), P.AILERON);
     for (const s of [-1, 1]) {
       const px = Math.abs(s * lg * 0.26);
       carene.surDessus(Math.min(c.zFin - 0.03, zg), Math.min(px, carene.demi(zg) - 0.02), p);
       const yb = p.y, hm = Math.max(0.06, y - yb + 0.03);
-      so.geo(new THREE.BoxGeometry(0.045, hm, 0.14), M.PLASTIQUE, NOIR, place(new THREE.Vector3(s * lg * 0.26, yb + hm * 0.5 - 0.015, zg + 0.04), [-0.1, 0, 0]), P.AILERON);
-      so.geo(new THREE.BoxGeometry(0.022, 0.155, 0.27), M.PEINTURE, couleur, place(new THREE.Vector3(s * lg * 0.5, y + 0.025, zg + 0.08), [0.12, 0, 0]), P.AILERON);
+      so.geo(new THREE.BoxGeometry(0.030, hm, 0.12), M.PLASTIQUE, NOIR, place(new THREE.Vector3(s * lg * 0.26, yb + hm * 0.5 - 0.015, zg + 0.04), [-0.1, 0, 0]), P.AILERON);
+      derive(s * lg * 0.5, y, zg + 0.08, 0.23, 0.07, M.PEINTURE, couleur);
     }
   } else if (ca.o.aileron && ["coupe", "onyx", "m4", "vipere"].includes(m.id)) {
     // Becquet intégré (86/GR86, lèvre carbone M4, becquet Challenger) : épouse le galbe de la malle, sans jour.
@@ -2661,20 +2728,20 @@ export function accessoires(ca: Caisse) {
   } else if (ca.o.aileron && m.id === "rallye") {
     // Cimes RS4 : grand aileron STI sur deux mâts, dérives latérales couleur caisse.
     const z = c.zAr - 0.17; carene.surDessus(Math.min(z, c.zAr - 0.1), 0, p);
-    const haut = 0.21, lg = m.l * 0.86, y = p.y + haut;
-    so.geo(new THREE.BoxGeometry(lg, 0.028, 0.27), M.PEINTURE, couleur, place(new THREE.Vector3(0, y, z + 0.02), [0.10, 0, 0]), P.AILERON);
+    const haut = 0.15, lg = m.l * 0.74, y = p.y + haut;
+    so.geo(new THREE.BoxGeometry(lg, 0.024, 0.20), M.PEINTURE, couleur, place(new THREE.Vector3(0, y, z + 0.02), [0.10, 0, 0]), P.AILERON);
     for (const sg of [-1, 1]) {
-      so.geo(new THREE.BoxGeometry(0.048, haut + 0.01, 0.15), M.PEINTURE, couleur, place(new THREE.Vector3(sg * lg * 0.30, y - haut / 2, z + 0.015), [-0.06, 0, 0]), P.AILERON);
-      so.geo(new THREE.BoxGeometry(0.016, 0.17, 0.31), M.PEINTURE, couleur, place(new THREE.Vector3(sg * lg * 0.5, y + 0.022, z + 0.02), [0.10, 0, 0]), P.AILERON);
+      so.geo(new THREE.BoxGeometry(0.032, haut + 0.01, 0.12), M.PEINTURE, couleur, place(new THREE.Vector3(sg * lg * 0.30, y - haut / 2, z + 0.015), [-0.06, 0, 0]), P.AILERON);
+      derive(sg * lg * 0.5, y, z + 0.02, 0.22, 0.075, M.PEINTURE, couleur);
     }
   } else if (ca.o.aileron && m.id === "gt3rs") {
     // GT3 RS : large plan carbone sur cols-de-cygne (mâts passant au-dessus de la lame) et dérives hautes.
     const z = c.zAr - 0.20; carene.surDessus(Math.min(z, c.zAr - 0.1), 0, p);
-    const haut = Math.max(0.26, m.h - p.y - 0.02), lg = m.l * 0.94, y = p.y + haut;
-    so.geo(new THREE.BoxGeometry(lg, 0.024, 0.30), M.LAQUE, NOIR, place(new THREE.Vector3(0, y, z + 0.05), [0.13, 0, 0]), P.AILERON);
+    const haut = Math.min(0.24, Math.max(0.2, m.h - p.y - 0.08)), lg = m.l * 0.84, y = p.y + haut;
+    so.geo(new THREE.BoxGeometry(lg, 0.022, 0.26), M.LAQUE, NOIR, place(new THREE.Vector3(0, y, z + 0.05), [0.13, 0, 0]), P.AILERON);
     so.geo(new THREE.BoxGeometry(lg * 0.94, 0.014, 0.075), M.LAQUE, NOIR, place(new THREE.Vector3(0, y + 0.028, z + 0.175), [0.42, 0, 0]), P.AILERON);
     for (const sg of [-1, 1]) {
-      so.geo(new THREE.BoxGeometry(0.012, 0.20, 0.32), M.LAQUE, NOIR, place(new THREE.Vector3(sg * lg * 0.5, y + 0.010, z + 0.05), [0.13, 0, 0]), P.AILERON);
+      derive(sg * lg * 0.5, y - 0.005, z + 0.06, 0.30, 0.12, M.LAQUE, NOIR);
       const x = sg * lg * 0.30;
       const dz = Math.min(z + 0.17, c.zAr - 0.09);
       carene.surDessus(dz, Math.abs(x), p);
@@ -2685,44 +2752,45 @@ export function accessoires(ca: Caisse) {
   } else if (ca.o.aileron && m.id === "godai") {
     // GT-R : aileron large sur deux mâts courts, dérives aux extrémités.
     const z = c.zAr - 0.16; carene.surDessus(Math.min(z, c.zAr - 0.1), 0, p);
-    const haut = 0.17, lg = m.l * 0.88, y = p.y + haut;
-    so.geo(new THREE.BoxGeometry(lg, 0.026, 0.20), M.PEINTURE, couleur, place(new THREE.Vector3(0, y, z + 0.02), [0.12, 0, 0]), P.AILERON);
+    const haut = 0.115, lg = m.l * 0.76, y = p.y + haut;
+    so.geo(new THREE.BoxGeometry(lg, 0.024, 0.16), M.PEINTURE, couleur, place(new THREE.Vector3(0, y, z + 0.02), [0.12, 0, 0]), P.AILERON);
     for (const sg of [-1, 1]) {
       so.geo(new THREE.BoxGeometry(0.03, haut + 0.02, 0.12), M.PEINTURE, couleur, place(new THREE.Vector3(sg * lg * 0.30, y - haut / 2, z + 0.01), [-0.08, 0, 0]), P.AILERON);
-      so.geo(new THREE.BoxGeometry(0.014, 0.14, 0.26), M.LAQUE, NOIR, place(new THREE.Vector3(sg * lg * 0.5, y + 0.015, z + 0.02), [0.12, 0, 0]), P.AILERON);
+      derive(sg * lg * 0.5, y, z + 0.02, 0.175, 0.05, M.PEINTURE, couleur);
     }
   } else if (ca.o.aileron && profils[m.id]) {
     const wp = profils[m.id];
       const z = c.zAr - 0.17; carene.surDessus(Math.min(z, c.zAr - 0.1), 0, p);
-      const haut = m.carrosserie === "gt3rs" && m.id !== "endurance" ? Math.max(0.24, m.h - p.y - 0.05) : wp.haut;
+      const haut = m.carrosserie === "gt3rs" ? Math.max(0.24, m.h - p.y - 0.05) : wp.haut;
       const lg = m.l * wp.envergure, y = p.y + haut;
       // Lame principale profilée.
-      so.geo(new THREE.BoxGeometry(lg, 0.034, wp.corde), wp.mat, wp.coul, place(new THREE.Vector3(0, y, z + 0.03), [wp.aile, 0, 0]), P.AILERON);
+      so.geo(new THREE.BoxGeometry(lg, 0.022, wp.corde), wp.mat, wp.coul, place(new THREE.Vector3(0, y, z + 0.03), [wp.aile, 0, 0]), P.AILERON);
       for (const s of [-1, 1]) {
         // Mâts : col-de-cygne cintré (tube) pour les ailerons hauts, pattes courtes sinon.
         if (wp.haut >= 0.20) {
           const xm = s * lg * wp.cols;
-          const pts: THREE.Vector3[] = [];
+          const pts: THREE.Vector3[] = [], q = new THREE.Vector3(); carene.surDessus(z + 0.12, Math.abs(xm), q);
+          const pied = Math.min(p.y, q.y) - 0.012;
           for (let i = 0; i <= 6; i++) {
             const u = i / 6, zz = z + 0.16 - 0.20 * u - 0.05 * Math.sin(u * Math.PI);
-            pts.push(new THREE.Vector3(xm, p.y + (y - 0.012 - p.y) * Math.pow(u, 0.9), zz));
+            pts.push(new THREE.Vector3(xm, pied + (y - 0.012 - pied) * Math.pow(u, 0.9), zz));
           }
           so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.022, 6), wp.colMat, wp.colCoul, undefined, P.AILERON);
         } else {
           so.geo(new THREE.BoxGeometry(0.024, haut + 0.02, wp.colC), wp.colMat, wp.colCoul, place(new THREE.Vector3(s * lg * wp.cols, y - haut / 2 + 0.01, z + 0.02), [-0.12, 0, 0]), P.AILERON);
         }
         // Dérives d'extrémité verticales effilées.
-        so.geo(new THREE.BoxGeometry(0.014, wp.f, wp.corde + 0.045), wp.colMat, wp.colCoul, place(new THREE.Vector3(s * lg * 0.5, y + 0.010, z + 0.03), [wp.aile, 0, 0]), P.AILERON);
+        derive(s * lg * 0.5, y, z + 0.03, wp.corde + 0.02, wp.f, wp.mat, wp.coul);
       }
   } else if (ca.o.aileron) {
     const piste = m.carrosserie === "gt3rs" || m.carrosserie === "supercar", hayon = t.corps === "bicorps" || t.corps === "break";
     const z = hayon && !piste ? c.zFin + 0.1 : c.zAr - 0.17; carene.surDessus(Math.min(z, c.zAr - 0.1), 0, p);
-    const haut = m.carrosserie === "gt3rs" ? Math.max(0.24, m.h - p.y - 0.05) : piste ? 0.24 : hayon ? 0.07 : 0.13;
-    const lg = m.l * (piste ? 0.92 : 0.82), y = p.y + haut;
+    const haut = m.carrosserie === "gt3rs" ? Math.max(0.24, m.h - p.y - 0.05) : piste ? 0.17 : hayon ? 0.05 : 0.09;
+    const lg = m.l * (piste ? 0.8 : 0.72), y = p.y + haut;
     so.geo(new THREE.BoxGeometry(lg, 0.022, piste ? 0.24 : 0.18), M.LAQUE, piste ? NOIR : couleur, place(new THREE.Vector3(0, y, z + 0.03), [0.14, 0, 0]), P.AILERON);
     for (const s of [-1, 1]) {
       so.geo(new THREE.BoxGeometry(0.02, haut + 0.03, 0.1), M.LAQUE, NOIR, place(new THREE.Vector3(s * lg * 0.3, y - haut / 2, z + 0.02), [-0.15, 0, 0]), P.AILERON);
-      so.geo(new THREE.BoxGeometry(0.012, piste ? 0.12 : 0.06, piste ? 0.28 : 0.19), M.LAQUE, piste ? NOIR : couleur, place(new THREE.Vector3(s * lg * 0.5, y + 0.015, z + 0.03), [0.14, 0, 0]), P.AILERON);
+      derive(s * lg * 0.5, y, z + 0.03, piste ? 0.25 : 0.19, piste ? 0.08 : 0.04, M.LAQUE, piste ? NOIR : couleur);
     }
   }
   // Pick-up : pare-chocs arrière à marche noir et crochet d'attelage.

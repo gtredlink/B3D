@@ -39,6 +39,8 @@ export interface Usager extends Corps {
   freine: boolean; klaxon: number; bloque: number; deport: boolean;
   /** Secondes depuis un accident ; 0 = roule normalement. */
   libre: number;
+  /** Secondes avant l'enlèvement de l'épave : une à deux minutes au premier choc, deux minutes pleines à chaque nouveau choc. */
+  epave?: number;
   tour: number;
   biais: number; // rad, nez tourné pendant un écart
   /** -1 à gauche, 1 à droite, 0 éteint. */
@@ -58,7 +60,8 @@ function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, onChoc?
     if (!c) continue;
     const vn = heurter(a, b, c);
     if (vn > 0.4 || a.libre > 0 || b.libre > 0) {
-      liberer(a); liberer(b);
+      if (vn > 0.4 || !a.libre) liberer(a);
+      if (vn > 0.4 || !b.libre) liberer(b);
       if (vn > 1.2) onChoc?.(a, b, c, vn);
     } else {
       a.vit = Math.min(a.vit, 0.4);
@@ -102,6 +105,22 @@ const VITESSES = ([1, -1] as const).map((sens) => {
 /** Klaxon : attente avant le premier coup, repos d'un même conducteur, et silence imposé à tous entre deux coups (s). */
 const PATIENCE_KLAXON = 7, REPOS_KLAXON = 30, SILENCE_KLAXON = 12;
 
+const EPAVE_MAX = 120, dureeEpave = (t: number) => 60 + 60 * t;
+/** Épaves gardées en même temps au plus : au-delà, les plus anciennes partent dès qu'on ne les voit plus, pour que la circulation continue. */
+const EPAVES_MAX = 8;
+/**
+ * Une voiture accidentée reste sur place une à deux minutes, puis s'en va hors de la vue du joueur (ou devant lui s'il campe à côté).
+ * Loin de tout, elle ne sert plus à rien : sa place revient à la circulation.
+ */
+function epaveEnlevee(o: Usager, loin: number, vue: boolean, tous: readonly Usager[]): boolean {
+  if (loin > 600) return true;
+  if (o.epave! < 0) return !vue || o.epave! < -30;
+  if (vue || o.libre < 15) return false;
+  let n = 0; for (const a of tous) if (a.libre > o.libre) n++;
+  let total = 0; for (const a of tous) if (a.libre > 0) total++;
+  return total > Math.min(EPAVES_MAX, Math.ceil(tous.length / 3)) && n === 0;
+}
+
 export class Trafic {
   private silence = 0;
   usagers: Usager[] = [];
@@ -124,7 +143,7 @@ export class Trafic {
       const q = modulo(s + k * 25), ecart = (a: number) => Math.min(modulo(a - q), modulo(q - a));
       if (ecart(sJoueur) > 80 && this.usagers.every((a) => a === o || a.sens !== o.sens || ecart(a.s) > 22)) { s = q; break; }
     }
-    Object.assign(o, { s, d: VOIE, libre: 0, bloque: 0, deport: false, klaxon: 0, w: 0, biais: 0 });
+    Object.assign(o, { s, d: VOIE, libre: 0, epave: undefined, bloque: 0, deport: false, klaxon: 0, w: 0, biais: 0 });
     o.vit = Math.min(TYPES[o.type].vmax, this.limite(o)) * 0.9; this.situer(o);
   }
 
@@ -137,7 +156,7 @@ export class Trafic {
 
   /** Dégage la route autour d'un point, avant de replacer le joueur. */
   degager(s: number) {
-    for (const o of this.usagers) if (Math.min(modulo(o.s - s), modulo(s - o.s)) < 45) this.poser(o, modulo(s + LONGUEUR / 2), s);
+    for (const o of this.usagers) if (Math.min(modulo(o.s - s), modulo(s - o.s)) < (o.libre ? 7 : 45)) this.poser(o, modulo(s + LONGUEUR / 2), s);
   }
 
   pas(dt: number, j: Vehicule, onChocUsagers?: CallbackChocUsagers) {
@@ -186,7 +205,7 @@ export class Trafic {
     return !(pj && Math.abs(pj.d) < 7 && !libre(pj.s, pj.d) && j.vitesse > 1) && this.usagers.every((a) => a === o || libre(a.s, a.d * a.sens));
   }
 
-  liberer(o: Usager) { if (!o.libre) o.libre = 1e-3; }
+  liberer(o: Usager) { o.epave = o.libre > 1 ? EPAVE_MAX : o.epave ?? dureeEpave(this.alea()); if (!o.libre) o.libre = 1e-3; }
 
   /** Après un choc : la voiture glisse, tourne, s'arrête, puis disparaît quand personne ne la regarde. */
   private glisser(o: Usager, dt: number, j: Vehicule, sJ: number) {
@@ -196,7 +215,8 @@ export class Trafic {
     o.w -= borne(o.w, -4 * dt, 4 * dt); o.x += o.vx * dt; o.z += o.vz * dt; o.cap += o.w * dt;
     const p = projeter(o.x, o.z); if (p) { o.s = p.s; o.d = p.d * o.sens; }
     const loin = Math.hypot(o.x - j.x, o.z - j.z);
-    if ((o.libre > 8 && loin > 130) || o.libre > 25) this.poser(o, modulo(sJ + LONGUEUR / 2), sJ);
+    o.epave = (o.epave ?? dureeEpave(this.alea())) - dt;
+    if (epaveEnlevee(o, loin, loin < 130, this.usagers)) this.poser(o, modulo(sJ + LONGUEUR / 2), sJ);
   }
 }
 
@@ -462,7 +482,7 @@ export class TraficReseau {
       bandes[ this.enVue(p.x, p.z, xJ, zJ) ? 1 : 0].push(p);
     }
     const pool = bandes.find((b) => b.length > 3) ?? bandes[0].concat(bandes[1]);
-    Object.assign(o, { libre: 0, bloque: 0, deport: false, klaxon: 0, w: 0, biais: 0, clignotant: 0, detresse: false, vol: undefined, freine: false });
+    Object.assign(o, { libre: 0, epave: undefined, bloque: 0, deport: false, klaxon: 0, w: 0, biais: 0, clignotant: 0, detresse: false, vol: undefined, freine: false });
     Object.assign(st, { passage: null, engage: false, autorise: false, quitte: -1, acc: 0, attente: 0, sommeil: 0, evite: 0, ignore: -2, faute: null, fauteT: 0 });
     if (!pool.length) return this.endormir(o, st);
     // On garde l'emplacement le plus dégagé de quelques tirages : pas d'apparition sous le nez d'un autre.
@@ -539,11 +559,13 @@ export class TraficReseau {
   degager(xJ: number, zJ: number) {
     this.capJ = null;
     for (let i = 0; i < this.usagers.length; i++) {
-      if (Math.hypot(this.usagers[i].x - xJ, this.usagers[i].z - zJ) < 35) this.repositionner(i, xJ, zJ);
+      // Les épaves restent, sauf celle qui se trouve sous le véhicule replacé.
+      if (Math.hypot(this.usagers[i].x - xJ, this.usagers[i].z - zJ) < (this.usagers[i].libre ? 7 : 35)) this.repositionner(i, xJ, zJ);
     }
   }
 
   liberer(o: Usager) {
+    o.epave = o.libre > 1 ? EPAVE_MAX : o.epave ?? dureeEpave(this.alea());
     if (o.libre) return;
     o.libre = 1e-3;
     this.liberNoeuds(this.usagers.indexOf(o));
@@ -922,7 +944,8 @@ export class TraficReseau {
         const v = Math.hypot(o.vx, o.vz), f = Math.min(v, 0.62 * G * dt);
         if (v > 1e-6) { o.vx -= (o.vx / v) * f; o.vz -= (o.vz / v) * f; }
         o.w -= borne(o.w, -4 * dt, 4 * dt); o.x += o.vx * dt; o.z += o.vz * dt; o.cap += o.w * dt;
-        if (loin > 220 || (o.libre > 15 && !this.enVue(o.x, o.z, j.x, j.z)) || o.libre > 45) this.repositionner(i, j.x, j.z);
+        o.epave = (o.epave ?? dureeEpave(this.alea())) - dt;
+        if (epaveEnlevee(o, loin, this.enVue(o.x, o.z, j.x, j.z), this.usagers)) this.repositionner(i, j.x, j.z);
         continue;
       }
       if (loin > PORTEE_VIE) { this.repositionner(i, j.x, j.z); continue; }

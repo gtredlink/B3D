@@ -219,7 +219,7 @@ export const GT3_RS: FicheVoiture = {
   id: "gt3rs", nom: "Apex GT3 RS", categorie: "Piste", architecture: "Flat-6 4.0 Atmo • Propulsion",
   description: "Flat-6 atmosphérique hurlant à 9 000 tr/min, moteur arrière, appui DRS massif et train avant chirurgical.",
   typeSon: "flat6", freinMoteur: 1.15, appuiAero: 2.15,
-  visuel: { carrosserie: "gt3rs", couleur: 0xeef1f5, bandes: 0x1d2028, aileron: true, jantes: 0xc99c38, hauteur: 1.24 },
+  visuel: { carrosserie: "gt3rs", couleur: 0xeef1f5, bandes: 0x1d2028, aileron: true, jantes: 0xc99c38, hauteur: 1.30 },
   passagers: 1,
   masse: 1450, pilote: 75,
   empattement: 2.46, voie: 1.64, longueur: 4.57, largeur: 1.90,

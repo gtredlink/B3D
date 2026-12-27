@@ -24,10 +24,10 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (102)
+## Véhicules (112)
 
 <details>
-<summary>Motos (40)</summary>
+<summary>Motos (46)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -54,6 +54,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Kaze MT 07 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
 | Guépard 765 RS | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
 | Isard 1200 GS | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |
+| Vagabonde 800 | Scrambler | V-Twin 90° 803 cm³ | 73 ch | 173 kg |
 | Merle 1000 Café | Café racer | V-Twin 90° 1 012 cm³ | 95 ch | 206 kg |
 | Autour 937 S | Roadster | V-Twin 937 cm³ | 111 ch | 188 kg |
 | Épervier 800 XC | Trail | 3 cyl 800 cm³ | 95 ch | 206 kg |
@@ -65,6 +66,11 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Libellule 400 RR | Supersport | 4 cyl 400 cm³ | 78 ch | 188 kg |
 | Sirocco 675 R | Supersport | 3 cyl 675 cm³ | 128 ch | 184 kg |
 | Gerfaut V4 Tourer | GT | V4 1 158 cm³ | 170 ch | 238 kg |
+| Pèlerin 1000 RR-R | Superbike | 4 cyl 1 000 cm³ super-carré | 217 ch | 201 kg |
+| Gypaète 1000 R | Superbike | 4 cyl 1 000 cm³ calage variable | 202 ch | 203 kg |
+| Hobereau 750 R | Supersport | 4 cyl 750 cm³ | 150 ch | 190 kg |
+| Circaète 10 R | Superbike | 4 cyl 998 cm³ | 203 ch | 207 kg |
+| Aspic V4 1100 | Superbike | V4 65° 1 099 cm³ | 217 ch | 202 kg |
 | Ouragan H2 K | Superbike | 4 cyl 998 compresseur | 231 ch | 238 kg |
 | Busard 1340 R | Sport-GT | 4 cyl 1 340 cm³ | 190 ch | 264 kg |
 | Cigogne 1800 Bagger | Routière | Flat-6 1 833 cm³ | 126 ch | 367 kg |
@@ -75,7 +81,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 </details>
 
 <details>
-<summary>Voitures (62)</summary>
+<summary>Voitures (66)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -105,6 +111,8 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Criquet R500 | Cabriolet | 4 cyl 2.0 • Propulsion | 263 ch | 560 kg |
 | Onyx 86 GR | Coupé | Boxer 4 2.4 • Propulsion | 234 ch | 1275 kg |
 | Kitsune Z 400 | Coupé | V6 3.0 biturbo • Propulsion | 405 ch | 1570 kg |
+| Kitsune 370 | Coupé | V6 3.7 atmo • Propulsion | 332 ch | 1500 kg |
+| Kitsune 240 | Classique | 6 cyl ligne 2.4 • Propulsion | 151 ch | 1045 kg |
 | Valmont M4 C | Coupé | 6 cyl ligne biturbo • Propulsion | 510 ch | 1650 kg |
 | Godaï R35 | Coupé | V6 3.8 biturbo • Intégrale | 570 ch | 1720 kg |
 | Aurélia GT V12 | GT | V12 6.5 atmo • Propulsion | 800 ch | 1630 kg |
@@ -126,6 +134,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Foudre X Triphase | Électrique | Trimoteur électrique 1020 ch • Intégrale | 1020 ch | 2455 kg |
 | Monolithe Trimoteur | Électrique | Trimoteur électrique 845 ch • Intégrale | 845 ch | 3100 kg |
 | Éclair Roadster | Électrique | Électrique 292 ch • Propulsion | 292 ch | 1305 kg |
+| Éclair Roadster II | Hypercar | Bimoteur électrique arrière 1360 ch • Propulsion | 1360 ch | 1700 kg |
 | Boréal RS6 Break | Familiale | V8 4.0 biturbo • Intégrale | 600 ch | 2070 kg |
 | Fjord 240 Break | Familiale | 4 cyl 2.3 • Propulsion | 131 ch | 1340 kg |
 | Tribu 7 | Familiale | 4 cyl Turbo • Traction | 160 ch | 1610 kg |
@@ -140,7 +149,8 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Tempête V12 SV | Supercar | V12 6.5 atmo • Intégrale | 770 ch | 1600 kg |
 | Absolue Seize | Hypercar | W16 8.0 quadriturbo • Intégrale | 1500 ch | 1995 kg |
 | Néréide EV | Hypercar | 4 moteurs 1914 ch • Intégrale | 1914 ch | 2150 kg |
-| Mistral GT3 Course | Piste | Flat-6 4.2 • Propulsion | 565 ch | 1265 kg |
+| Apex Turbo S | Sportive | Flat-6 3.6 biturbo hybride • Intégrale | 711 ch | 1725 kg |
+| Apex Héritage 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 395 ch | 1250 kg |
 
 </details>
 

@@ -6,26 +6,12 @@ import { Forge, matiereMoto, tendre, verreMoto, type P3 } from "./motoFormes.ts"
 import { gabarit, type Gabarit } from "./motoGabarit.ts";
 import { amortisseurs, brasOscillant, cadre, chaine, echappement, fourcheBas, fourcheHaut, moteur, roue } from "./motoPieces.ts";
 import { habillage, phareFourche, type Habit } from "./motoHabillage.ts";
+import { FroissageMoto, type PieceMoto } from "./motoFroissage.ts";
+import { ToileTableau, ficheTableau, geometrieEcran } from "./motoTableau.ts";
 import { EPAULE, HANCHE, MEMBRES, OS, pilote } from "./motoPilote.ts";
-
-/** Chiffres de 3 × 5 pixels pour l'écran de bord. */
-const CHIFFRES: Record<string, number[]> = { "0": [7, 5, 5, 5, 7], "1": [2, 6, 2, 2, 7], "2": [7, 1, 7, 4, 7], "3": [7, 1, 7, 1, 7], "4": [5, 5, 7, 1, 1], "5": [7, 4, 7, 1, 7], "6": [7, 4, 7, 5, 7], "7": [7, 1, 2, 2, 2], "8": [7, 5, 7, 5, 7], "9": [7, 5, 7, 1, 7], N: [5, 7, 7, 7, 5], D: [6, 5, 5, 5, 6], " ": [0, 0, 0, 0, 0] };
 
 const V = (p: P3) => new THREE.Vector3(...p);
 const NUL = new THREE.Vector3(1e-5, 1e-5, 1e-5), UN = new THREE.Vector3(1, 1, 1);
-
-/** Écran découpé en deux cadrans ronds : vitesse à gauche, rapport à droite. */
-function ecranRond() {
-  const g = new THREE.BufferGeometry(), pos: number[] = [], uv: number[] = [];
-  for (const [cx, cy, r, u0, u1, v0, v1] of [[-0.045, 0, 0.04, 0.0, 0.62, 0, 1], [0.048, -0.004, 0.03, 0.66, 1, 0, 0.72]]) for (let i = 0; i < 24; i++) {
-    for (const a of [-1, i, i + 1]) {
-      const an = (a / 24) * Math.PI * 2, x = a < 0 ? 0 : Math.cos(an), y = a < 0 ? 0 : Math.sin(an);
-      pos.push(cx + x * r, cy + y * r, 0); uv.push(u0 + (x * 0.5 + 0.5) * (u1 - u0), v0 + (y * 0.5 + 0.5) * (v1 - v0));
-    }
-  }
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-  return g;
-}
 
 /** Coude ou genou : point de pliage entre deux articulations. */
 function pli(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, vers: THREE.Vector3) {
@@ -72,9 +58,8 @@ export class ModeleMoto {
   private poignees: THREE.Object3D[] = [];
   private epaules: THREE.Object3D[] = [];
   private hanches: THREE.Object3D[] = [];
-  private ecran: CanvasRenderingContext2D | null = null;
+  private tableau: ToileTableau | null = null;
   private image: THREE.CanvasTexture | null = null;
-  private affiche = "";
   private stop: THREE.MeshBasicMaterial;
   private propres: { dispose(): void }[] = [];
   private f: FicheMoto;
@@ -88,6 +73,7 @@ export class ModeleMoto {
   private amortos: THREE.Mesh | null = null;
   private ancrages: { haut: P3; bas: P3; l0: number } | null = null;
   private torsionDegat = 0;
+  private froissage: FroissageMoto;
 
   constructor(f: FicheMoto) {
     this.f = f;
@@ -112,35 +98,36 @@ export class ModeleMoto {
 
     // Caisse : mécanique puis habillage, verre à part.
     const P = pieces(G, this.pivot.matrix), habit = P.habit;
-    mailler(this.caisse, P.caisse);
-    if (P.caisseVerre) mailler(this.caisse, P.caisseVerre, verre);
+    const abimables: ConstructorParameters<typeof FroissageMoto>[1] = [{ mesh: mailler(this.caisse, P.caisse), role: "caisse" }];
+    if (P.caisseVerre) abimables.push({ mesh: mailler(this.caisse, P.caisseVerre, verre), role: "caisse" });
     this.stop = new THREE.MeshBasicMaterial({ color: 0x8a1a16 });
     const [sx, sy, sz] = habit.stopTaille;
     const feu = mailler(this.caisse, sx === sy ? new THREE.CylinderGeometry(sx / 2, sx / 2, sz, 16).rotateX(Math.PI / 2) : new THREE.BoxGeometry(sx, sy, sz), this.stop);
     feu.castShadow = false; feu.position.set(...habit.stop);
 
-    mailler(this.fourche, P.fourche);
-    if (P.fourcheVerre) mailler(this.fourche, P.fourcheVerre, verre);
+    abimables.push({ mesh: mailler(this.fourche, P.fourche), role: "fourche" });
+    if (P.fourcheVerre) abimables.push({ mesh: mailler(this.fourche, P.fourcheVerre, verre), role: "fourche" });
 
-    // Écran du tableau de bord : 48 × 27 pixels ; sur le carénage quand il est fixe, sinon sur la fourche.
-    const rond = G.genre === "retro" || G.genre === "custom" || G.genre === "scrambler";
+    // Écran du tableau de bord (voir motoTableau.ts) ; sur le carénage quand il est fixe, sinon sur la fourche.
     if (typeof document !== "undefined") {
-      const toile = document.createElement("canvas"); toile.width = 48; toile.height = 27; this.ecran = toile.getContext("2d");
-      this.image = new THREE.CanvasTexture(toile); this.image.colorSpace = THREE.SRGBColorSpace; this.image.magFilter = this.image.minFilter = THREE.LinearFilter; this.image.generateMipmaps = false;
-      const e2 = mailler(habit.tableauFixe ? this.pivot : this.fourche, rond ? ecranRond() : new THREE.PlaneGeometry(0.15, 0.084), new THREE.MeshBasicMaterial({ map: this.image }));
-      e2.castShadow = false; e2.position.set(0, 0.1225, -0.0795); e2.rotation.x = -0.82;
+      const T = ficheTableau(G); this.tableau = new ToileTableau(T, f);
+      this.image = new THREE.CanvasTexture(this.tableau.toile); this.image.colorSpace = THREE.SRGBColorSpace; this.image.magFilter = this.image.minFilter = THREE.LinearFilter; this.image.generateMipmaps = false;
+      const e2 = mailler(habit.tableauFixe ? this.pivot : this.fourche, geometrieEcran(T), new THREE.MeshBasicMaterial({ map: this.image }));
+      e2.castShadow = false; e2.position.set(0, T.y, T.z); e2.rotation.x = -0.82;
       this.propres.push(this.image, e2.material as THREE.Material);
     }
     this.propres.push(this.stop);
 
     this.fourche.add(this.bas);
-    mailler(this.bas, P.bas);
-    this.rAv = mailler(this.bas, P.roueAv);
+    abimables.push({ mesh: mailler(this.bas, P.bas), role: "bas" });
+    this.rAv = mailler(this.bas, P.roueAv); abimables.push({ mesh: this.rAv, role: "roue" });
     for (const c of [-1, 1]) {
       const p = new THREE.Object3D();
       p.position.set(c * G.poignee[0], G.poignee[1], G.poignee[2] - 0.01);
       this.fourche.add(p); this.poignees.push(p);
     }
+
+    this.froissage = new FroissageMoto(this.caisse, abimables, this.poignees, (G.hPiv - f.rayonAvant) / Math.cos(f.angleColonne));
 
     this.bras.position.set(0, 0.40, 0.17); this.caisse.add(this.bras);
     mailler(this.bras, P.bras);
@@ -185,6 +172,8 @@ export class ModeleMoto {
   appliquerDegats(total: number) {
     this.torsionDegat = Math.min(0.18, total * 0.16);
   }
+  /** Choc à la vitesse équivalente `v` (m/s) : plie la moto et rend les pièces arrachées. */
+  froisser(x: number, z: number, nx: number, nz: number, v: number): PieceMoto[] { return this.froissage.frapper(x, z, nx, nz, v); }
   /** Libère géométries, textures et matières propres à ce modèle (les matières partagées restent). */
   dispose() {
     this.racine.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
@@ -192,7 +181,7 @@ export class ModeleMoto {
     for (const p of this.propres) p.dispose();
   }
   reparer() {
-    this.torsionDegat = 0;
+    this.torsionDegat = 0; this.froissage.reparer();
     this.pivot.rotation.z = 0;
   }
 
@@ -210,7 +199,7 @@ export class ModeleMoto {
     this.fourche.rotation.y = -m.guidon;
     this.pivot.rotation.z = this.torsionDegat;
     const e = f.angleColonne, dy = f.rayonAvant - this.hPivot, dz = -this.dPivot;
-    this.bas.position.set(0, dy * Math.cos(e) + dz * Math.sin(e) + enf(m.compAv) / Math.cos(e), -dy * Math.sin(e) + dz * Math.cos(e));
+    this.bas.position.set(0, dy * Math.cos(e) + dz * Math.sin(e) + enf(m.compAv) / Math.cos(e), -dy * Math.sin(e) + dz * Math.cos(e) + this.froissage.recul);
     this.rAv.rotation.x = -m.tourAv; this.rAr.rotation.x = -m.tourAr;
     const lb = f.cgArriere - 0.17;
     this.angleBras = -Math.atan(enf(m.compAr) / lb); this.bras.rotation.x = this.angleBras;
@@ -221,21 +210,14 @@ export class ModeleMoto {
       tendre(this.amortos, V(haut), V([0, 0.40 + bas[1] * c - bas[2] * s, 0.17 + bas[1] * s + bas[2] * c]), l0);
     }
     this.stop.color.set(freine ? 0xff3b2a : 0x8a1a16);
-    this.afficher(m);
+    this.afficher(m, vueCasque);
     this.poser(m, vueCasque);
   }
 
-  private afficher(m: Moto) {
-    const v = String(Math.round(m.vitesse * 3.6));
+  /** Écran de bord : 16 images par seconde au plus en vue casque, 5 vu de l'extérieur. */
+  private afficher(m: Moto, vueCasque: boolean) {
     const r = m.fiche.electrique ? "D" : m.rapport ? String(m.rapport) : "N";
-    const t = Math.round(Math.min(1, m.tours / (this.f.rupteur + 500)) * 44), cle = `${v} ${r} ${t}`;
-    if (cle === this.affiche || !this.ecran || !this.image) return;
-    this.affiche = cle;
-    const c = this.ecran; c.fillStyle = "#101a24"; c.fillRect(0, 0, 48, 27);
-    for (let i = 0; i < t; i += 2) { c.fillStyle = i > 38 ? "#f0503f" : "#6fd6c9"; c.fillRect(2 + i, 2, 1, 4); }
-    const ecrire = (s: string, x: number, coul: string) => { c.fillStyle = coul; [...s].forEach((k, n) => CHIFFRES[k].forEach((l, j) => { for (let i = 0; i < 3; i++) if (l & (4 >> i)) c.fillRect(x + n * 8 + i * 2, 10 + j * 3, 2, 3); })); };
-    ecrire(v.padStart(3, " "), 3, "#f4efe2"); ecrire(r, 37, "#f2b53c");
-    this.image.needsUpdate = true;
+    if (this.tableau?.actualiser(m.vitesse * 3.6, m.tours, r, vueCasque ? 60 : 200)) this.image!.needsUpdate = true;
   }
 
   private poser(m: Moto, vueCasque: boolean) {

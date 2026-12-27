@@ -1,7 +1,7 @@
 /** Assemblage d'une caisse : coque maillée, passages de roue, vitrages, ouvrants, puis conversion en géométries. */
 import * as THREE from "three";
 import { Carene, M, N, P, Soupe } from "./autoCoque.ts";
-import { accessoires, faces } from "./autoDetails.ts";
+import { yBandeS16, accessoires, faces } from "./autoDetails.ts";
 import { poserMoteur } from "./autoMoteur.ts";
 import { uPalette } from "./autoMatieres.ts";
 import { coter, planDe, tracer, type Cotes, type Mesures, type Trace } from "./autoStyles.ts";
@@ -72,7 +72,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   }
   for (const [r, sens, piece] of [[carene.p.roues[0], -1, P.PC_AV], [carene.p.roues[1], 1, P.PC_AR]] as const) {
     // Joint du bouclier : il part de l'arche et file presque à l'horizontale vers le coin.
-    so.ouvrant([(k) => v()[k + 1] - (r.r + r.arche * 0.74) + 0.16 * sens * (v()[k + 2] - r.z), (k) => r.arche * 0.5 - sens * (v()[k + 2] - r.z)], flanc, JEU, (k) => { so.p[k] = piece; }, 0x08090b, M.PLASTIQUE, (k) => Math.abs(so.v[k * 27]) > m.l * 0.36);
+    so.ouvrant([(k) => m.id === "s16" ? v()[k + 1] - (sens < 0 ? yBandeS16(t)[1] : t.garde + t.releveAr + 0.38) - 0.004 : v()[k + 1] - (r.r + r.arche * 0.74) + 0.16 * sens * (v()[k + 2] - r.z), (k) => r.arche * 0.5 - sens * (v()[k + 2] - r.z)], flanc, JEU, (k) => { so.p[k] = piece; }, 0x08090b, M.PLASTIQUE, (k) => Math.abs(so.v[k * 27]) > m.l * 0.36);
   }
 
   // Vitrages : pare-brise, vitres latérales avec montants, lunette. Le joint fait le tour de chaque vitre.
@@ -82,7 +82,9 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   if (!decouvert) {
     const fourgon = t.corps === "fourgon";
     const finVitre = t.corps === "pickup" ? c.zFin - 0.1 : fourgon ? (t.troisGlaces ? c.zFin + t.custode : zMontant - 0.06) : c.zFin + t.custode;
-    so.ouvrant([(k) => 0.022 - v()[k + 7], (k) => t.cadre - v()[k + 8], (k) => c.zBaie + 0.1 - v()[k + 6], (k) => v()[k + 6] + t.penteCustode * v()[k + 7] - finVitre], vitre, JONC, verre, NOIR, M.LAQUE);
+    so.ouvrant([(k) => 0.022 - v()[k + 7], (k) => t.cadre - v()[k + 8], (k) => c.zBaie + 0.1 - v()[k + 6], (k) => v()[k + 6] + t.penteCustode * v()[k + 7] - finVitre,
+      // Fauve S16 : vitre de custode arrondie en bas et en haut.
+      ...(m.id === "s16" ? [(k: number) => v()[k + 6] - finVitre + (0.10 - v()[k + 7]) * 0.9, (k: number) => v()[k + 6] - finVitre + (0.13 - v()[k + 8]) * 1.1] : [])], vitre, JONC, verre, NOIR, M.LAQUE);
     const sansMontantB = ["supercar", "gt3rs"].includes(m.carrosserie) || m.id === "stingray" || m.id === "berlinette";
     const demiMont = t.portes === 2 ? 0.022 : 0.045;
     const montants = [
@@ -109,7 +111,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
       }
     } else if (c.zPied - c.zFin > 0.16) {
       // 206 S16 : grande lunette galbée qui occupe presque tout le hayon.
-      so.ouvrant([(k) => c.zFin + (s16 ? 0.045 : 0.07) - v()[k + 7], (k) => v()[k + 7] - (c.zPied - (s16 ? 0.03 : 0.05)), (k) => (s16 ? 0.06 : 0.075) - v()[k + 8]], dessus, JONC, verre, NOIR, M.LAQUE);
+      so.ouvrant([(k) => c.zFin + (s16 ? 0.045 : 0.07) - v()[k + 7], (k) => v()[k + 7] - (c.zPied - (s16 ? 0.03 : 0.05)), (k) => (s16 ? 0.034 : 0.075) - v()[k + 8]], dessus, JONC, verre, NOIR, M.LAQUE);
     }
     // Hayon droit : la lunette est taillée dans la face arrière, au-dessus de la ceinture.
     else if (t.corps === "break") so.ouvrant([(k) => 0.035 - v()[k + 7], (k) => 0.075 - v()[k + 8], (k) => c.zAr - t.aAr * 0.5 - v()[k + 6], (k) => v()[k] - m.l * 0.37], vitre, JONC, verre, NOIR, M.LAQUE);
@@ -147,8 +149,16 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   if (t.montantNoir) so.inter([(k) => c.zBaie - 0.02 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut + 0.02), (k) => v()[k + 8] - 0.095], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
   // 206 S16 : baguette de protection latérale noire le long des portes et de l'aile arrière.
   if (m.signature === "s16" || m.id === "s16") {
-    const yS = t.garde + 0.47, z0 = Math.max(zPorte - 0.06, c.zEssAv + c.arche + 0.045), z1 = c.zEssAr - c.arche - 0.035;
-    so.inter([(k) => yS - 0.017 - v()[k + 1], (k) => v()[k + 1] - (yS + 0.017), (k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+    const yS = t.garde + 0.435, z0 = Math.max(zPorte + 0.03, c.zEssAv + c.arche + 0.045), z1 = c.zEssAr - c.arche - 0.02;
+    so.inter([(k) => yS - 0.026 - v()[k + 1], (k) => v()[k + 1] - (yS + 0.026), (k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
+  }
+  if (m.id === "s16") {
+    // Joncs noirs grainés des boucliers, d'une arche à l'autre ; le bas des boucliers reste peint.
+    const [a0, a1] = yBandeS16(t), b0 = t.garde + t.releveAr + 0.285, noircir = (k: number) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x22252a; };
+    so.inter([(k) => a0 - v()[k + 1], (k) => v()[k + 1] - a1, (k) => v()[k + 2] - (c.zEssAv - c.arche * 0.8)], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, noircir);
+    so.inter([(k) => b0 - v()[k + 1], (k) => v()[k + 1] - (b0 + 0.095), (k) => c.zEssAr + c.arche * 0.8 - v()[k + 2]], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, noircir);
+    // Gouttières de pavillon.
+    so.inter([(k) => 0.030 - v()[k + 8], (k) => v()[k + 8] - 0.042, (k) => c.zHaut - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.02)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, noircir);
   }
   // Fjord 240 : large baguette de protection noire sur le flanc.
   if (m.id === "fjord") {
@@ -190,9 +200,13 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   }
   if (o.taxi) so.inter([(k) => 0.13 - v()[k + 8], (k) => v()[k + 8] - 0.155], (k) => flanc(k) && so.m[k] === M.PEINTURE && so.p[k] === P.PORTE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0xf1c40f; });
   // Supercars modernes : bas de caisse carbone entre les arches, et livrée deux tons de l'Absolue (arrière carbone nuit).
-  if (["supercar", "corsaire", "tempete", "absolue", "nevada", "endurance"].includes(m.id)) {
+  if (["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id)) {
     const ySill = t.garde + 0.085, zS0 = c.zEssAv + c.arche - 0.02, zS1 = c.zEssAr - c.arche + 0.02;
     so.inter([(k) => v()[k + 1] - ySill, (k) => zS0 - v()[k + 2], (k) => v()[k + 2] - zS1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x13151a; });
+  }
+  if (m.id === "eclair_r2") {
+    // Toit en T : deux panneaux de verre teinté amovibles, séparés par une arête couleur caisse.
+    so.inter([(k) => 0.045 - v()[k], (k) => c.zHaut + 0.02 - v()[k + 2], (k) => v()[k + 2] - (c.zFin + 0.02)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0x0d0f13; });
   }
   if (m.id === "absolue") {
     const zCoup = c.zFin + t.custode + 0.04;

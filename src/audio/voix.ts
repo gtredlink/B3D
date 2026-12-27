@@ -24,13 +24,14 @@ export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
     : repli ? Number(repli[1].replace(/\D/g, ""))
     : 0;
   const v = (type: TypeSonMoteur, cylindres: number): Voix => ({ type, cylindres, cylindree, suralimente, compresseur });
-  if (/électrique|trimoteur|moteurs/.test(a)) return { type: "elec", cylindres: 0, cylindree: 0, suralimente: false, compresseur: false };
+  if (/électrique|bimoteur|trimoteur|moteurs/.test(a)) return { type: "elec", cylindres: 0, cylindree: 0, suralimente: false, compresseur: false };
   if (/diesel/.test(a)) return v("diesel", 4);
   if (/w16/.test(a)) return v("w16", 16);
   if (/v12/.test(a)) return v("v12", 12);
   if (/v10/.test(a)) return v("v10", 10);
   if (/v8.*vilebrequin plat/.test(a)) return v("v8plat", 8);
-  if (/v8/.test(a)) return v("v8", 8);
+  // Vilebrequin en croix : turbos dans le V (école allemande, étouffée et régulière) ou atmosphérique/compresseur (américaine, bancs séparés).
+  if (/v8/.test(a)) return v(suralimente ? "v8turbo" : "v8", 8);
   if (/v6/.test(a)) return v("v6", 6);
   if (/flat-6/.test(a)) return v("flat6", 6);
   if (/6 cyl/.test(a)) return v("l6", 6);

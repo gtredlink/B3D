@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { MOTOS, type FicheMoto } from "../src/motos.ts";
 import { ModeleMoto } from "../src/modeleMoto.ts";
 import { Moto } from "../src/physique/moto.ts";
+import { ToileTableau, echelles, ficheTableau, geometrieEcran, tailleToile, vitres } from "../src/motoTableau.ts";
 import { gabarit, type Gabarit, type Genre } from "../src/motoGabarit.ts";
 
 interface Lumiere { tris: number; aire: number; aireZ: number; boite: THREE.Box3 }
@@ -66,7 +67,7 @@ function analyser(m: ModeleMoto, f: FicheMoto, G: Gabarit): Analyse {
 
   // Même placement que l'écran construit dans ModeleMoto : sur le pivot si tableau fixe, sinon sur la fourche.
   const parentEcran = G.genre === "sport" || G.genre === "gt" || G.genre === "trail" ? interne.pivot : interne.fourche;
-  const plan = new THREE.Matrix4().makeRotationX(-0.82).setPosition(0, 0.1225, -0.0795);
+  const plan = new THREE.Matrix4().makeRotationX(-0.82).setPosition(0, ficheTableau(G).y, ficheTableau(G).z);
   const pointEcran = (x: number, y: number) => new THREE.Vector3(x, y, 0).applyMatrix4(plan).applyMatrix4(parentEcran.matrixWorld);
   const ecranMonde = pointEcran(0, 0);
   const ecranLocal = ecranMonde.clone().applyMatrix4(caisseInverse);
@@ -74,9 +75,8 @@ function analyser(m: ModeleMoto, f: FicheMoto, G: Gabarit): Analyse {
   const normaleCaisse = normale.clone().transformDirection(caisseInverse).normalize();
   const versOeil = oeilLocal.clone().sub(ecranLocal).normalize();
   const distanceEcran = oeilLocal.distanceTo(ecranLocal);
-  const rond = G.genre === "retro" || G.genre === "custom" || G.genre === "scrambler";
-  // Ligne de visée du bloc compteur : le centre de l'écran, ou les centres des deux cadrans ronds.
-  const pointsAffichage: [number, number][] = rond ? [[-0.045, 0], [0.048, -0.004]] : [[0, 0]];
+  // Ligne de visée du bloc compteur : le centre de chaque vitre de l'afficheur.
+  const pointsAffichage = vitres(ficheTableau(G)).map((v): [number, number] => [v.x, v.y]);
   const directions = pointsAffichage.map(([x, y]) => pointEcran(x, y).sub(oeilMonde));
 
   const boite = new THREE.Box3(), boiteCarrosserie = new THREE.Box3();
@@ -308,7 +308,7 @@ test("modèles moto : aucune pièce sous le sol, pneus dans le gabarit, géomét
   }
 });
 
-test("modèles moto : compteur lisible et dégagé par la bulle et le casque sur les 40 motos", () => {
+test("modèles moto : compteur lisible et dégagé par la bulle et le casque sur toutes les motos", () => {
   assert.equal(analyses.length, MOTOS.length, "analyse des motos manquante");
   for (const a of analyses) {
     const { f } = a;
@@ -324,8 +324,45 @@ test("modèles moto : compteur lisible et dégagé par la bulle et le casque sur
   }
 });
 
+/** Contexte 2D factice : retient les textes et rectangles, refuse toute coordonnée non finie. */
+function contexteFactice() {
+  const textes: string[] = [], verifie = (...a: unknown[]) => { for (const x of a) if (typeof x === "number") assert.ok(Number.isFinite(x), "coordonnée de toile non finie"); };
+  const c: Record<string, unknown> = { textes, dessins: 0 };
+  for (const n of ["fillRect", "beginPath", "moveTo", "lineTo", "arc", "fill", "stroke", "drawImage"]) c[n] = (...a: unknown[]) => { verifie(...a); (c.dessins as number)++; };
+  c.fillText = (s: string, ...a: unknown[]) => { verifie(...a); textes.push(s); };
+  c.createRadialGradient = (...a: unknown[]) => { verifie(...a); return { addColorStop() {} }; };
+  return c;
+}
+
+test("tableaux de bord des motos : variés, dans la toile, lisibles et économes", () => {
+  const ancien = Object.getOwnPropertyDescriptor(globalThis, "document"), ctx = contexteFactice(), types = new Map<string, number>();
+  (globalThis as unknown as { document: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+  try {
+    for (const f of MOTOS) {
+      const T = ficheTableau(gabarit(f)), [W, H] = tailleToile(T), e = echelles(f), V = vitres(T);
+      types.set(T.type, (types.get(T.type) ?? 0) + 1);
+      assert.ok(W * H <= 128 * 129 + 4000 && W <= 270, `${f.id} : toile ${W} × ${H} trop grande`);
+      for (const v of V) assert.ok(v.rx > 0.015 && v.ry > 0.015 && Math.abs(v.x) + v.rx <= T.l / 2 + 1e-6 && Math.abs(v.y) + v.ry <= T.h / 2 + 1e-6, `${f.id} : vitre hors du bloc`);
+      for (let i = 1; i < V.length; i++) assert.ok(V[i].x - V[i].rx >= V[i - 1].x + V[i - 1].rx, `${f.id} : vitres qui se chevauchent`);
+      assert.ok(e.tours > f.rupteur && e.rouge > 0.6 && e.rouge < 1 && e.vitesse >= 120, `${f.id} : échelles ${JSON.stringify(e)}`);
+      geometrieEcran(T).dispose();
+      const toile = new ToileTableau(T, f);
+      assert.ok(toile.actualiser(87, f.rupteur * 0.6, "3", 60, 1000), `${f.id} : premier affichage`);
+      assert.ok(!toile.actualiser(87, f.rupteur * 0.6, "3", 60, 5000), `${f.id} : redessiné sans changement`);
+      assert.ok(!toile.actualiser(95, f.rupteur * 0.7, "4", 60, 1030), `${f.id} : redessiné trop tôt`);
+      assert.ok(toile.actualiser(95, f.rupteur * 0.7, "4", 60, 1070), `${f.id} : affichage figé`);
+      assert.ok(toile.actualiser(0, 0, "N", 60, 2000) && toile.actualiser(320, 99999, "6", 60, 3000), `${f.id} : valeurs extrêmes`);
+    }
+    assert.ok(types.size >= 8, `trop peu de variantes : ${[...types.keys()]}`);
+    assert.ok(Math.max(...types.values()) <= 10, `une variante écrase les autres : ${JSON.stringify([...types])}`);
+  } finally {
+    if (ancien) Object.defineProperty(globalThis, "document", ancien);
+    else delete (globalThis as unknown as { document?: unknown }).document;
+  }
+});
+
 test("modèles moto : la position des yeux suit le casque du pilote et le compteur reste dégagé en vue casque", () => {
-  const ctx = { fillStyle: "", fillRect() {} };
+  const ctx = contexteFactice();
   const ancienDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
   (globalThis as unknown as { document: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
   try {
@@ -390,5 +427,22 @@ test("modèles moto : la position des yeux suit le casque du pilote et le compte
   } finally {
     if (ancienDocument) Object.defineProperty(globalThis, "document", ancienDocument);
     else delete (globalThis as unknown as { document?: unknown }).document;
+  }
+});
+
+test("moto : l'accident plie la fourche et arrache des pièces selon la vitesse, la réparation rend la moto intacte", () => {
+  for (const f of MOTOS) {
+    const m = new ModeleMoto(f), cotes = () => { const l: Float32Array[] = []; m.racine.traverse((o) => { if (o instanceof THREE.Mesh) l.push((o.geometry.getAttribute("position").array as Float32Array)); }); return l; };
+    const neuf = cotes().map((a) => a.slice());
+    assert.equal(m.froisser(0, -1, 0, 1, 2).length, 0, `${f.id} : au pas, rien ne casse`);
+    m.reparer();
+    const lent = m.froisser(0, -1, 0, 1, 6).length; m.reparer();
+    const vite = m.froisser(0, -1, 0, 1, 25);
+    assert.ok(lent >= 1 && vite.length > lent && vite.length <= 7, `${f.id} : ${lent} puis ${vite.length} pièces`);
+    for (const p of vite) { assert.ok(p.masse > 0 && p.masse <= 5); assert.ok([...p.objet.geometry.getAttribute("position").array].every(Number.isFinite)); }
+    for (const a of cotes()) assert.ok(a.every(Number.isFinite), `${f.id} : sommet perdu`);
+    m.reparer();
+    cotes().forEach((a, i) => assert.deepEqual(a, neuf[i], `${f.id} : mal réparée`));
+    m.dispose();
   }
 });

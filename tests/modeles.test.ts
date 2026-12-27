@@ -12,6 +12,7 @@ import { Voiture } from "../src/physique/voiture.ts";
 import { TYPES } from "../src/trafic.ts";
 import { assembler, geometries } from "../src/autoCaisse.ts";
 import { habitacle } from "../src/autoHabitacle.ts";
+import { interieurDe } from "../src/interieurs.ts";
 
 type Boite = { min: [number, number, number]; max: [number, number, number] };
 
@@ -270,6 +271,23 @@ test("chocs & pièces : pièces détachables, déformation sans NaN, réparation
   mt.taxiOccupe(false);
 });
 
+test("intérieurs : deux cadrans lisibles depuis le siège et des planches vraiment différentes", () => {
+  const vus = new Set<string>();
+  for (const f of VOITURES) {
+    const m = { id: f.id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique };
+    const o = { places: (f.passagers ?? 3) + 1, sport: false, ancien: f.visuel.carrosserie === "classique", electrique: Boolean(f.electrique), ecossais: false, meplat: false, fin: 1 };
+    const hab = habitacle(assembler(m, f.visuel.couleur, 1), o), [xo, yo, zo] = hab.oeil;
+    assert.equal(hab.cadrans.length, 2, `${f.id} : il faut exactement deux cadrans`);
+    for (const c of hab.cadrans) {
+      const d = zo - c.z, plongee = Math.atan2(yo - c.y, d) * 57.3, cote = Math.atan2(Math.abs(c.x - xo), d) * 57.3;
+      assert.ok(d > 0.25 && plongee > 5 && plongee < 36 && cote < 45, `${f.id} : cadran hors du regard (${plongee.toFixed(0)}° vers le bas, ${cote.toFixed(0)}° de côté)`);
+    }
+    assert.ok(hab.cadrans[0].distanceTo(hab.cadrans[1]) > 0.075, `${f.id} : cadrans superposés`);
+    vus.add(JSON.stringify(interieurDe(m, o, f.visuel.couleur)));
+  }
+  assert.ok(vus.size >= VOITURES.length * 0.9, `intérieurs trop semblables : ${vus.size} fiches pour ${VOITURES.length} voitures`);
+});
+
 test("habitacle & feux : zéro traversée de coque et optiques visibles sur toutes les voitures", () => {
   const projZ = (geo: THREE.BufferGeometry | null, signZ: number) => {
     if (!geo) return { tris: 0, areaZ: 0 };
@@ -430,4 +448,16 @@ test("froissement : le capot se plie, le moteur recule, tout revient à la répa
   assert.ok(a.some((x, i) => Math.abs(x - avant[i]) > 0.25)); assert.ok(a.every(Number.isFinite));
   m.reparer();
   assert.ok(a.every((x, i) => Math.abs(x - avant[i]) < 1e-5));
+});
+
+test("moteur : la cuve et le tablier restent sous la carrosserie, vitres comprises", () => {
+  for (const f of VOITURES) {
+    const v = f.visuel, m = { id: f.id, carrosserie: v.carrosserie, signature: v.signature, L: f.longueur, l: f.largeur, h: v.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique };
+    const o = { bandes: v.bandes, aileron: v.aileron, taxi: v.taxi }, nu = assembler(m, v.couleur, 1, o).so.nt, ca = assembler({ ...m, moteur: f.architecture }, v.couleur, 1, o);
+    if (ca.t.corps === "barquette" || ca.t.corps === "cabriolet") continue;
+    for (let k = nu; k < ca.so.nt; k++) for (let s = 0; s < 3; s++) {
+      const i = k * 27 + s * 9, x = Math.abs(ca.so.v[i]), y = ca.so.v[i + 1], z = ca.so.v[i + 2];
+      if (y > ca.carene.haut(z)) assert.ok(x <= ca.carene.vitre(z, y) + 0.01, `${f.id} : pièce du moteur ${((x - ca.carene.vitre(z, y)) * 100).toFixed(1)} cm hors des vitres (y ${y.toFixed(2)}, z ${z.toFixed(2)})`);
+    }
+  }
 });

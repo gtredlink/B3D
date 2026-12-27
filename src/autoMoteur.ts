@@ -40,7 +40,9 @@ export function poserMoteur(ca: Caisse, architecture: string) {
   for (const s of [-1, 1]) baie(new THREE.BoxGeometry(0.015, haut, L), M.PLASTIQUE, 0x1b1c20, s * demi, yB + haut / 2, (z0 + z1) / 2);
 // Tablier : il monte jusqu'à la tôle sur toute la largeur, sinon on verrait la planche de bord par-dessous.
   const zT = b.place === "avant" ? c.zBaie - 0.022 : z0, sensT = b.place === "avant" ? -1 : 1, wT = carene.flanc(zT, carene.haut(zT)) - 0.03, S9 = (x: number, y: number) => [x, y, zT, 0, 0, sensT, 0, 0, 0];
-  for (let i = 0; i < 12; i++) { const x0 = -wT + (wT * i) / 6, x1 = x0 + wT / 6, h0 = dessus(zT, x0) - 0.014, h1 = dessus(zT, x1) - 0.014; so.facette(S9(x0, yB), S9(x1, yB), S9(x1, h1), M.PLASTIQUE, 0x1b1c20); so.facette(S9(x0, yB), S9(x1, h1), S9(x0, h0), M.PLASTIQUE, 0x1b1c20); }
+  // Moteur central : le tablier passe entre les montants, il doit rester en deçà des vitres qui rentrent vers le pavillon.
+  const crete = (x: number) => { const toit = dessus(zT, x) - 0.014, ceinture = carene.haut(zT); let y = toit; while (y > ceinture && carene.vitre(zT, y) - 0.03 < Math.abs(x)) y -= 0.01; return Math.min(toit, Math.max(y, Math.min(toit, ceinture - 0.02))); };
+  for (let i = 0; i < 24; i++) { const x0 = -wT + (wT * i) / 12, x1 = x0 + wT / 12, h0 = crete(x0), h1 = crete(x1); so.facette(S9(x0, yB), S9(x1, yB), S9(x1, h1), M.PLASTIQUE, 0x1b1c20); so.facette(S9(x0, yB), S9(x1, h1), S9(x0, h0), M.PLASTIQUE, 0x1b1c20); }
 
   // Bloc dans son repère : vilebrequin selon z, avant du moteur vers -z, carter au sol.
   const pieces: { g: THREE.BufferGeometry; mat: number; coul: number }[] = [], M4 = new THREE.Matrix4(), E = new THREE.Euler();
