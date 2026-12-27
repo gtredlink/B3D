@@ -30,6 +30,10 @@ export class Son {
   private turboOsc!: OscillatorNode;
   private turboGain!: GainNode;
   private dernierTurbo = 0;
+  /** Une décharge par lever de pied : réarmée en remettant les gaz. */
+  private turboArme = false;
+  private turboAir!: GainNode;
+  private turboAirF!: BiquadFilterNode;
   private compOsc!: OscillatorNode;
   private compGain!: GainNode;
 
@@ -149,6 +153,11 @@ export class Son {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const bruit = () => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
 
+    // Souffle d'admission des gros turbos : l'air aspiré, sous le sifflement
+    this.turboAir = c.createGain(); this.turboAir.gain.value = 0;
+    this.turboAirF = c.createBiquadFilter(); this.turboAirF.type = "bandpass"; this.turboAirF.Q.value = 2.2;
+    bruit().connect(this.turboAirF).connect(this.turboAir).connect(this.sortie);
+
     // Vent
     this.vent = c.createGain(); this.vent.gain.value = 0;
     this.ventF = c.createBiquadFilter(); this.ventF.type = "bandpass"; this.ventF.Q.value = 0.5;
@@ -209,8 +218,9 @@ export class Son {
     }
   }
 
-  private dumpValve(intensite: number) {
+  private dumpValve(intensite: number, voix = 1) {
     if (!this.ctx || this.muet || intensite < 0.25) return;
+    if (voix >= 2) { this.turboHoquet(intensite, voix); return; }
     const c = this.ctx, t = c.currentTime;
     const s = c.createBufferSource();
     s.buffer = this.bruitBuf;
@@ -225,6 +235,20 @@ export class Son {
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     s.connect(f).connect(g).connect(this.sortie);
     s.start(t); s.stop(t + 0.26);
+  }
+
+  /** Gros turbo sans soupape de décharge : l'air refoule à travers les roues, « tchou-tchou-tchou » grave et de plus en plus lent. */
+  private turboHoquet(intensite: number, voix: number) {
+    const c = this.ctx!, t0 = c.currentTime + 0.01, nb = 4 + Math.round(intensite * 3);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.bruitBuf; f.type = "bandpass"; f.Q.value = 1.3;
+    f.frequency.setValueAtTime(1500, t0); g.gain.setValueAtTime(0.0001, t0);
+    let t = t0;
+    for (let k = 0; k < nb; k++) {
+      const pas = 0.042 + k * 0.005, fort = 0.35 * voix * intensite * 0.8 ** k;
+      g.gain.linearRampToValueAtTime(fort, t + 0.009); g.gain.exponentialRampToValueAtTime(fort * 0.06, t + pas); t += pas;
+    }
+    f.frequency.exponentialRampToValueAtTime(620, t); g.gain.linearRampToValueAtTime(0, t + 0.03);
+    s.connect(f).connect(g).connect(this.sortie); s.start(t0, Math.random()); s.stop(t + 0.04);
   }
 
   /**
@@ -324,22 +348,20 @@ export class Son {
     const decel = m.panneSeche ? 0 : borne(dRpm / 2200, 0, 1.5);
     this.dernierTours = m.tours;
 
+    const voixTurbo = m.fiche.turbo?.voix ?? 1;
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {
       if (!pause && charge > 0.3 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && m.tours > m.fiche.rupteur * 0.28 && (m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage) this.petDsg(charge, borne(m.tours / m.fiche.rupteur, 0, 1));
       if (!pause && !m.panneSeche && p.pop > 0.35 && m.tours > m.fiche.rupteur * 0.48) {
         this.worklet?.port.postMessage({ type: "pop", force: 0.45 + p.pop * 0.4 });
       }
-      if (m.fiche.turbo && this.dernierTurbo > 0.35 && !pause) this.dumpValve(this.dernierTurbo);
+      if (m.fiche.turbo && this.dernierTurbo > 0.35 && !pause) { this.dumpValve(this.dernierTurbo, voixTurbo); this.turboArme = false; }
       this.dernierRapport = m.rapport;
     }
 
     // Dump valve au lever de gaz sur moteur turbo
-    if (m.fiche.turbo && !pause) {
-      if (this.dernierTurbo > 0.42 && charge < 0.12 && m.pressionTurbo < this.dernierTurbo - 0.04) {
-        this.dumpValve(this.dernierTurbo);
-      }
-    }
+    if (charge > 0.4) this.turboArme = true;
+    else if (this.turboArme && charge < 0.12) { this.turboArme = false; if (m.fiche.turbo && !pause && this.dernierTurbo > 0.42) this.dumpValve(this.dernierTurbo, voixTurbo); }
     this.dernierTurbo = m.pressionTurbo;
 
     // Mise à jour du DSP moteur
@@ -369,8 +391,10 @@ export class Son {
     v(this.veGain.gain, ve ? Math.min(1, m.vitesse / 8) * (0.012 + 0.018 * charge) : 0, 0.15);
 
     // Sifflement de turbine turbo + compresseur mécanique proportionnel au régime
-    v(this.turboOsc.frequency, (m.fiche.typeSon === "diesel" ? 1100 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : 1900), 0.12);
-    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) : 0, 0.12);
+    v(this.turboOsc.frequency, (m.fiche.typeSon === "diesel" ? 1100 : voixTurbo > 1 ? 1000 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : voixTurbo > 1 ? 1500 : 1900), 0.12);
+    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) * voixTurbo ** 1.9 : 0, 0.12);
+    v(this.turboAirF.frequency, 700 + m.pressionTurbo * 1500, 0.12);
+    v(this.turboAir.gain, voixTurbo > 1 && m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 1.5 * 0.26 * (voixTurbo - 1) : 0, 0.12);
     const aCompresseur = /compresseur/i.test(m.fiche.architecture);
     v(this.compOsc.frequency, 900 + fracRpm * 3400, 0.04);
     v(this.compGain.gain, aCompresseur && !pause && !this.muet && !m.panneSeche ? charge * fracRpm * 0.011 : 0, 0.05);

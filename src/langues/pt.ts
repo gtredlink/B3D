@@ -971,5 +971,9 @@ const pt: Record<string, string> = {
   "Dépanneuse et garage quand le véhicule est cassé (sinon, il est réparé sur place)": "Reboque e oficina quando o veículo está avariado (senão, é reparado no local)",
   "Hôpital après un choc très violent": "Hospital após um choque muito violento",
   "La cotisation se paie toutes les 30 minutes de conduite. Une journée sans accident la baisse de 5 %, chaque accident pris en charge la monte de 25 %. Avec trop de malus, plus aucun assureur ne vous accepte.": "A prestação é paga a cada 30 minutos de condução. Um dia sem acidentes baixa-a 5 %, cada acidente coberto sobe-a 25 %. Com demasiado agravamento, nenhuma seguradora o aceita.",
+  "Averses occasionnelles": "Aguaceiros ocasionais",
+  "Quelques gouttes : la route va devenir glissante": "Algumas gotas: a estrada vai ficar escorregadia",
+  "Averse : route mouillée, freinez plus tôt": "Aguaceiro: estrada molhada, trave mais cedo",
+  "L'averse est passée": "O aguaceiro passou",
 };
 export default pt;

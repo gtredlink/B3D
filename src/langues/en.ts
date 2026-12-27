@@ -971,5 +971,9 @@ const en: Record<string, string> = {
   "Dépanneuse et garage quand le véhicule est cassé (sinon, il est réparé sur place)": "Tow truck and garage when the vehicle is wrecked (otherwise it is repaired on the spot)",
   "Hôpital après un choc très violent": "Hospital after a very violent crash",
   "La cotisation se paie toutes les 30 minutes de conduite. Une journée sans accident la baisse de 5 %, chaque accident pris en charge la monte de 25 %. Avec trop de malus, plus aucun assureur ne vous accepte.": "The premium is due every 30 minutes of driving. A day without accidents lowers it by 5%, each covered accident raises it by 25%. With too many claims, no insurer will take you.",
+  "Averses occasionnelles": "Occasional showers",
+  "Quelques gouttes : la route va devenir glissante": "A few drops: the road is about to get slippery",
+  "Averse : route mouillée, freinez plus tôt": "Shower: wet road, brake earlier",
+  "L'averse est passée": "The shower has passed",
 };
 export default en;

@@ -19,7 +19,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
 ## Modes de jeu
 
-- **Partie normale** : l'argent se gagne et se dépense, trois niveaux de difficulté et un mode personnalisé.
+- **Partie normale** : l'argent se gagne et se dépense, trois niveaux de difficulté et un mode personnalisé. Une averse passe de temps en temps (moins de cinq minutes par heure de jeu) ; onglet Monde, « Route », pour l'empêcher.
 - **Bac à sable** : pièces et peintures offertes, accidents gratuits, sauvegarde séparée de la partie normale.
 - **Épreuves** : dix défis d'une à cinq minutes (pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
 - **Sauvegarde** : automatique sur l'appareil ; onglet Partie du menu pour l'enregistrer dans un fichier et la reprendre ailleurs.

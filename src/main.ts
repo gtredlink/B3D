@@ -39,6 +39,7 @@ import { exporterPartie, importerPartie, nomFichier } from "./sauvegarde.ts";
 import { CLE_MEDAILLES, Epreuve, lieu, Medailles, MONDE_SCENARIOS, NOMS_MEDAILLES, SCENARIOS, tempsReference, texteMesure, texteSeuil, texteTemps, type Scenario } from "./scenarios.ts";
 import { GENRES, profilDe, PROFILS } from "./lieux.ts";
 import { BONUS_ECO, consoEco, type DefiEco, emportVehicule, estTaxi, GestionnaireLivraisons, peutEmbarquer, type MissionLivraison } from "./livraisons.ts";
+import { Meteo } from "./meteo.ts";
 import { avancerPolice, choisirFormule, cotisation, declarer, estAssure, JOURNEE, texteCoef } from "./assurance.ts";
 import { ASSURANCES, BASCULES_PERSO, BORNES_PERSO, DIFFICULTES, lirePerso, reglerPerso, aPrelever, CHOC_GRAVE, coutHopital, coutRemorquage, factureReparation, franchiseDe, grosDegats, horsService, prixRemplacement, prixReprise, prixVehicule, type Assurance, type Difficulte } from "./valeur.ts";
 import { aideRefusCapteur } from "./mobile.ts";
@@ -278,6 +279,20 @@ if (typeof lus.volume === "number" && Number.isFinite(lus.volume)) son.volume = 
 let v: Vehicule = lus.vehicule === "voiture" ? voiture : moto;
 if (garageStore.ancienne) garageStore.convertir([["moto", moto.fiche.id], ["voiture", voiture.fiche.id]]);
 rendu.regler(style); monde.permettreEclaireurs(style !== "fluide"); monde.preparerReflets(rendu.gl);
+/** Averses occasionnelles de la partie normale ; un choix « Sèche » ou « Mouillée » les remplace. */
+let averses = lus.averses !== false;
+const meteo = new Meteo(lus.prochaineAverse);
+const averseActive = () => averses && mode === "carriere";
+let meteoGardee = 0;
+function suivreMeteo(dt: number) {
+  if (!averseActive() || epreuve || pret) return;
+  if ((meteoGardee += dt) > 60) { meteoGardee = 0; garder(); }
+  const b = meteo.pas(dt); if (!b) return;
+  if (b === "gouttes") { dire("Quelques gouttes : la route va devenir glissante", 4); return; }
+  pluie(b === "debut"); dire(b === "debut" ? "Averse : route mouillée, freinez plus tôt" : "L'averse est passée", 4); garder();
+}
+/** Coupe l'averse en cours : épreuve, bac à sable ou choix du joueur. */
+function finirAverse() { if (meteo.averse) { meteo.arreter(); pluie(false); } }
 let echelleUsure: Echelle = lus.usure in ECHELLES ? lus.usure : "x100";
 if (lus.assurance in ASSURANCES) garageStore.formuleInitiale = lus.assurance;
 const formule = (): Assurance => (regles().assurance ? garageStore.police.formule : "aucune");
@@ -350,7 +365,7 @@ const garder = () => {
   try {
     localStorage.setItem(CLE, JSON.stringify({
       aides, style, conduite, mode, onglet,
-      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: retour?.genre ?? v.genre, motoId: retour?.motoId ?? moto.fiche.id, voitureId: retour?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, cycleLent: true, teteMobile: camera.teteMobile, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), usure: echelleUsure,
+      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: retour?.genre ?? v.genre, motoId: retour?.motoId ?? moto.fiche.id, voitureId: retour?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, cycleLent: true, teteMobile: camera.teteMobile, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), averses, prochaineAverse: meteo.attente, usure: echelleUsure,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
 };
@@ -1555,7 +1570,7 @@ const MODES: Record<Mode, [string, string]> = {
 function changerMode(m: Mode) {
   if (m === mode) return;
   rapatrier(); sauverPositionCourante(); sauverDecouverte();
-  mode = m;
+  finirAverse(); mode = m;
   garageStore.utiliser(CLE_GARAGE + suffixe(), m === "bac");
   habillerGarages(carteActive.garages, m === "bac"); decorActif?.revetirGarages?.();
   medailles = new Medailles(stockage, CLE_MEDAILLES + suffixe());
@@ -1582,7 +1597,7 @@ function lancerEpreuve(s: Scenario) {
   }
   // Les réparations faites avant le départ se paient comme d'habitude ; ensuite tout est prêté.
   if (!pret) for (const w of [moto, voiture]) reparerVehicule(w);
-  pret = true; epreuve = null;
+  finirAverse(); pret = true; epreuve = null;
   if (carteActive.id !== MONDE_SCENARIOS) { const p = MONDES_PRETS.find((m) => m.id === MONDE_SCENARIOS)!; activerMonde(p.graine, p.id, p.nom, { reprendrePos: true }); }
   const a = lieu(carteActive, s.de)!, b = s.vers ? lieu(carteActive, s.vers) : null;
   const it = b && guide ? guide.tracer(a.x, a.z, b.x, b.z) : null;
@@ -1880,7 +1895,9 @@ function menu() {
     bouton("Vue fixe", !camera.teteMobile, () => { camera.teteMobile = false; garder(); }),
   );
   $("styles").replaceChildren(...(Object.keys(STYLES) as Qualite[]).map((s) => bouton(STYLES[s], s === style, () => changerStyle(s))));
-  $("route").replaceChildren(bouton("Sèche", !mouille, () => pluie(false)), bouton("Mouillée", mouille, () => pluie(true)));
+  const fixer = (p: boolean) => { averses = averses && mode === "bac"; if (meteo.averse) meteo.arreter(); pluie(p); garder(); };
+  $("route").replaceChildren(...(mode === "carriere" ? [bouton("Averses occasionnelles", averses, () => { averses = true; pluie(meteo.averse); garder(); })] : []),
+    bouton("Sèche", !averseActive() && !mouille, () => fixer(false)), bouton("Mouillée", !averseActive() && mouille, () => fixer(true)));
 
   const lVol = document.createElement("label"), iVol = document.createElement("input"), oVol = document.createElement("output"), nVol = document.createElement("span");
   lVol.className = "curseur"; iVol.type = "range"; iVol.min = "0"; iVol.max = "1"; iVol.step = "0.05"; iVol.value = String(son.volume);
@@ -2063,7 +2080,7 @@ function agir(a: Action) {
     enTour = false;
     dire(avecFacture("Véhicule replacé", facture), facture ? 4 : 1.4);
   }
-  else if (a === "pluie") { pluie(!mouille); dire(mouille ? "Route mouillée" : "Route sèche"); }
+  else if (a === "pluie") { if (meteo.averse) meteo.arreter(); pluie(!mouille); dire(mouille ? "Route mouillée" : "Route sèche"); }
   else if (a === "heure") { const l = Object.keys(MODES_HEURE) as ModeHeure[]; reglerHeure(l[(l.indexOf(modeHeure) + 1) % l.length]); dire(`${MODES_HEURE[modeHeure].nom}, ${texteHeure(heure)}`); }
   else if (a === "style") { const l = Object.keys(STYLES) as Qualite[]; changerStyle(l[(l.indexOf(style) + 1) % l.length]); dire(STYLES[style]); }
   else if (a === "son") { son.muet = !son.muet; dire(son.muet ? "Son coupé" : "Son rétabli"); }
@@ -2448,7 +2465,7 @@ function avancer(dt: number) {
   // Mise à jour des missions de livraison (prise auto & livraison auto à basse vitesse)
   v.masseCargaison = epreuve ? epreuve.s.charge ?? 0 : livraisons.masseTotaleEnCours();
   mesurerConfort(dte);
-  suivreRoute(dte);
+  suivreRoute(dte); suivreMeteo(dte);
   livraisons.majorationTaxi = v === voiture && voiture.fiche.visuel.taxi ? 1.25 : 1;
   const evsLiv = epreuve ? [] : livraisons.mettreAJour(v.x, v.z, v.vitesse, dte);
   if (evsLiv.length) sauverMissions();
@@ -2640,7 +2657,7 @@ if (import.meta.env.DEV) Object.assign(window, {
     aides, changerVehicule, selectionnerMoto, selectionnerVoiture, MOTOS, VOITURES,
     reglerCirculation, activerMonde, chargerMondeMemo, activerPiste, basculerGrandeCarte, basculerLivraisons, basculerGarage, memoire, livraisons, garageStore,
     get v() { return v; },
-    camera, entrees, monde, rendu, placer, mettrePause, pluie, changerStyle, PISTE, projeter,
+    camera, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, PISTE, projeter,
     lireSol: (x: number, z: number) => carteActive.lireSol(x, z),
     etat: () => ({ ips, msPhys, chrono, meilleur, pause, degats: degatsActifs() }),
   },
