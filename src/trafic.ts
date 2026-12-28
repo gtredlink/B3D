@@ -654,6 +654,7 @@ export class TraficReseau {
   }
   /** Lance un duel entre deux voitures qui se suivent, pas trop loin du joueur, pour deux à quatre kilomètres. */
   private lancerCourse(j: Vehicule) {
+    if (!this.usagers.length) return false; // circuit fermé, ou circulation coupée
     for (let e = 0; e < 14; e++) {
       const i = Math.floor(this.alea() * this.usagers.length), o = this.usagers[i], st = this.etats[i], loin = Math.hypot(o.x - j.x, o.z - j.z);
       if (o.libre || st.sommeil > 0 || st.course || st.engage || TYPES[o.type].lourd || o.vit < 9 || loin < 30 || loin > 420) continue;

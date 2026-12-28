@@ -7,6 +7,9 @@ import { MemoireMondes } from "../src/carte/memoire.ts";
 import { construireCarteMonde } from "../src/carte/mondeProcedural.ts";
 import { MONDES_REELS, telechargerCarteReelle } from "../src/carte/mondeReel.ts";
 import { projeterCircuit } from "../src/chrono.ts";
+import { TraficReseau } from "../src/trafic.ts";
+import { Moto } from "../src/physique/moto.ts";
+import { MOTOS } from "../src/motos.ts";
 
 const DOSSIER = "public/cartes/eifel", donnees = await telechargerCarteReelle(DOSSIER, async (f) => JSON.parse(readFileSync(f, "utf8"))), carte = construireCarteMonde(donnees), c = donnees.reel!.circuit, P = c.points, n = P.length;
 const au = (i: number, d: number) => { const p = P[((i % n) + n) % n]; return [p.x - p.tz * d, p.z + p.tx * d] as const; };
@@ -45,4 +48,9 @@ test("circuit : la partie normale ne reprend jamais sur le circuit", () => {
 });
 for (const [genre, id, lat] of [["voiture", "gt3rs", 9], ["moto", "roadster", 6]] as const) test(`circuit : un conducteur simulé boucle un tour valable (${genre} ${id})`, () => {
   const b = roulerTour(carte, genre, id, { lat }); assert.equal(b.chute, ""); const fin = b.evenements.at(-1); assert.ok(fin?.genre === "tour" && fin.tour, JSON.stringify(b.evenements)); assert.equal(fin.tour.secteurs.length, 4); assert.ok(b.bordMax < 0.3, `à ${b.bordMax} m du bord`); assert.ok(b.vMax > 45, `pointe ${b.vMax * 3.6} km/h`);
+});
+test("circuit : ni circulation vide ni conducteurs imprudents n'arrêtent le jeu, même après plusieurs minutes", () => {
+  const t = new TraficReseau(donnees.routes, donnees.noeuds as never); assert.equal(t.usagers.length, 0); t.erreurs = 2;
+  const v = new Moto(MOTOS[0]); v.placer(donnees.departs[0].x, donnees.departs[0].z, 0, () => ({ hauteur: 0, mu: 1, roulement: 0.015 }), 0);
+  for (let i = 0; i < 18000; i++) t.pas(1 / 60, v, () => {});
 });

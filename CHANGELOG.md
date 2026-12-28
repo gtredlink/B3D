@@ -2,6 +2,10 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.19 (28 décembre 2026)
+
+- Boucle de l'Eifel : le jeu se figeait après 25 secondes de conduite. Corrigé, tout comme le même blocage possible quand la circulation est coupée.
+
 ## 0.1.18 (28 décembre 2026)
 
 **Conduite**
