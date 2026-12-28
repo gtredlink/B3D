@@ -12,7 +12,7 @@ import { FlammesEchappement } from "./flammes.ts";
 import { equipementDe } from "./livrees.ts";
 import { Gyrophares } from "./gyrophares.ts";
 import { petaradesDe } from "./petarades.ts";
-import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
+import { AIGUILLE, AIGUILLE_JAUNE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
 import { typeVerre, type EtatDegats, type EtatVitres } from "./degats.ts";
 import { electroniqueDe } from "./physique/equipements.ts";
@@ -153,7 +153,7 @@ export class ModeleVoiture {
     this.corpsGroupe.add(halo); this.halos.push(halo);
 
     // Roues aux positions physiques, ramenées à fleur d'aile (ou sous les garde-boues cycle pour une barquette).
-    const sportif = f.freinAvant > 2000 || Boolean(f.appuiAero), ancien = vis.carrosserie === "classique" || f.id === "heritage" || f.id === "kitsune_240";
+    const sportif = f.freinAvant > 2000 || Boolean(f.appuiAero), ancien = vis.carrosserie === "classique" || f.id === "heritage" || f.id === "kitsune_240" || f.id === "cantata";
     for (const r of v.roues) {
       const pivot = new THREE.Group(), cote = Math.sign(r.l) || 1, zr = -r.a - this.zMid;
       const large = t.pneu + (!r.avant && ["supercar", "gt3rs", "muscle"].includes(vis.carrosserie) ? 0.03 : 0);
@@ -175,7 +175,7 @@ export class ModeleVoiture {
     const nuit = new THREE.Mesh(h.nuit, TABLEAU); this.corpsGroupe.add(nuit);
     this.interieur = [fixe, nuit];
     for (const [mesh, pieces] of [[fixe, h.pieces.fixe], [nuit, h.pieces.nuit]] as const) for (const [nom, p] of pieces) { const l = this.garnitures.get(nom) ?? []; l.push([mesh, p.opaque]); this.garnitures.set(nom, l); }
-    for (const p of h.cadrans) { const a = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
+    for (const p of h.cadrans) { const a = maille(h.aiguille, h.aiguilleJaune ? AIGUILLE_JAUNE : AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
     this.echelles = h.echelles;
     if (h.suralim) { const a = (this.suralim = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false)); a.position.set(h.suralim.x, h.suralim.y, h.suralim.z + 0.004); a.scale.setScalar(0.42); }
     if (petaradesDe(f.id) && ca.bouches?.length) { this.flammes = new FlammesEchappement(ca.bouches); this.corpsGroupe.add(this.flammes.racine); }

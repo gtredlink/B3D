@@ -30,6 +30,8 @@ export const TOLERANCE_BORD = 1.6;
 export class ChronoCircuit {
   enTour = false; temps = 0; valide = true; meilleur: TourRange | null = null;
   passages: number[] = [];
+  /** Temps de passage du tour fini juste avant, valable ou non, et écart (s) avec lui au dernier passage : c'est lui qu'on affiche. */
+  precedent: number[] | null = null; ecartPrecedent: number | null = null; private saut = false;
   /** Écart au meilleur tour au dernier passage (s). */
   dernierEcart: number | null = null;
   /** Temps du dernier parcours fini (s), quand l'arrivée n'est pas la ligne de départ. */
@@ -38,7 +40,12 @@ export class ChronoCircuit {
   constructor(plan: PlanCircuit) { this.plan = plan; }
 
   /** Chute, dépannage, téléportation : le tour s'arrête là, il faut repasser la ligne. */
-  abandonner() { this.dernier = null; this.enTour = false; this.temps = 0; this.valide = true; this.passages = []; this.dernierEcart = null; this.prec = null; this.recul = 0; }
+  abandonner() { this.dernier = null; this.enTour = false; this.temps = 0; this.valide = true; this.passages = []; this.dernierEcart = this.ecartPrecedent = null; this.prec = null; this.recul = 0; this.saut = false; }
+
+  /** Remis en route sur place : le temps continue et le petit déplacement ne compte pas comme une coupe. */
+  replacer() { this.saut = true; }
+  /** Véhicule couché ou immobilisé : le temps continue de courir. */
+  attendre(dt: number) { if (this.enTour) this.temps += dt; }
 
   /** `s` : abscisse dans le tour (m) ; `bord` : distance au bord de la chaussée, négative dessus ; `marge` : avance plausible en `dt`. */
   avancer(dt: number, s: number, bord: number, marge: number, vehicule: string, jour: string): EvenementTour[] {
@@ -46,20 +53,22 @@ export class ChronoCircuit {
     if (this.prec === null) { this.prec = r; return out; }
     let d = r - this.prec; if (d < -L / 2) d += L; else if (d > L / 2) d -= L; const avant = this.prec; this.prec = r;
     const annuler = (raison: "hors piste" | "coupe" | "contresens") => { if (this.enTour && this.valide) { this.valide = false; out.push({ genre: "nul", raison }); } };
-    if (Math.abs(d) > marge + 6) annuler("coupe"); else if (bord > TOLERANCE_BORD) annuler("hors piste");
-    this.recul = d < 0 ? this.recul - d : Math.max(0, this.recul - d); if (this.recul > 20) annuler("contresens");
+    const replace = this.saut && Math.abs(d) < 60; this.saut = false;
+    if (Math.abs(d) > marge + 6 && !replace) annuler("coupe"); else if (bord > TOLERANCE_BORD) annuler("hors piste");
+    this.recul = replace ? 0 : d < 0 ? this.recul - d : Math.max(0, this.recul - d); if (this.recul > 20) annuler("contresens");
     if (d <= 0) return out;
     // Le passage tombe entre deux images : le temps est ramené à l'instant exact du franchissement.
     const depuis = (x: number) => ((avant + d - x) / d) * dt, bornes = this.plan.secteurs.map((q) => (((q - ligne) % L) + L) % L);
     if (this.enTour) bornes.forEach((b, k) => {
       if (!(avant < b && avant + d >= b) || this.passages.length !== k) return;
-      const t = this.temps - depuis(b); this.passages.push(t); this.dernierEcart = this.meilleur ? t - this.meilleur.secteurs[k] / 1000 : null; out.push({ genre: "secteur", rang: k + 1, temps: t, ecart: this.dernierEcart });
+      const t = this.temps - depuis(b); this.passages.push(t); this.ecartPrecedent = this.precedent ? t - this.precedent[k] : null; this.dernierEcart = this.meilleur ? t - this.meilleur.secteurs[k] / 1000 : null; out.push({ genre: "secteur", rang: k + 1, temps: t, ecart: this.dernierEcart });
     });
     const boucle = this.plan.arrivee === undefined, fin = boucle ? L : (((this.plan.arrivee! - ligne) % L) + L) % L, ligneVue = avant + d >= L && r < L / 2;
     if (ligneVue || (!boucle && this.enTour && avant < fin && avant + d >= fin)) {
       const reste = depuis(ligneVue ? L : fin);
       if (this.enTour && (boucle || !ligneVue)) {
         const t = this.temps - reste, complet = this.passages.length === bornes.length, ecart = this.meilleur ? t - this.meilleur.temps / 1000 : null, bon = this.valide && complet, record = bon && (ecart === null || ecart < 0);
+        this.ecartPrecedent = this.precedent && complet ? t - this.precedent[bornes.length] : null; this.precedent = complet ? [...this.passages, t] : null;
         const tour: TourRange | null = bon ? { v: 1, circuit: this.plan.id, vehicule, temps: Math.round(t * 1000), secteurs: [...this.passages, t].map((q) => Math.round(q * 1000)), date: jour } : null;
         if (record) this.meilleur = tour; out.push({ genre: "tour", tour, temps: t, record, ecart });
       } else out.push({ genre: "depart" });

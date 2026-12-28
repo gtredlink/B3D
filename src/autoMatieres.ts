@@ -100,6 +100,7 @@ export function eclairer(nuit: number) {
 
 /** Aiguilles de compteur : lisibles de jour comme de nuit. */
 export const AIGUILLE = new THREE.MeshBasicMaterial({ color: 0xff5a2c, fog: false, toneMapped: false });
+export const AIGUILLE_JAUNE = new THREE.MeshBasicMaterial({ color: 0xffd21f, fog: false, toneMapped: false });
 /** Tableau de bord éclairé : invisible de jour (aucun appel de dessin), il monte avec la nuit. */
 export const TABLEAU = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, fog: false, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 TABLEAU.visible = false;

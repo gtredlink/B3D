@@ -2,6 +2,15 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.27 (29 décembre 2026)
+
+- Boxer Piste 4.0 : poste de conduite redessiné, avec volant à molettes et repère jaune, compte-tours central gradué jusqu'à 10 entre deux écrans, planche basse, chronomètre, baquets en carbone à harnais rouges et arceau.
+- Trois compactes sportives : Tarn II 16S (1986, 139 ch), Tarn III V6 (1992, 174 ch) et Tarn IV 3.2 (2002, 241 ch, intégrale). Les deux V6 étroits ont leur propre voix.
+- Famille Tarn : habitacles propres à chaque génération (compteurs, façade, volant, levier, sellerie à carreaux).
+- Fioravalle Cantata 62 : nouvelle berlinette classique de collection (V12 3.0 à 60° et six carburateurs, 300 ch, 920 kg, boîte manuelle 5, propulsion, quatre disques, sans aides électroniques), long capot bas, phares carénés, ouïes, arrière tronqué à quatre sorties, jantes à rayons, habitacle dépouillé au grand volant bois et son V12 dédié.
+- Téléphone : les deux curseurs, direction et gaz-frein, sont le réglage de base. Les pédales et les flèches restent au choix dans le menu.
+- Circuits : le chrono n'affiche plus que le temps et l'écart avec le tour précédent. Une remise en route sur place ne le remet plus à zéro.
+
 ## 0.1.26 (28 décembre 2026)
 
 - Téléphone : gaz et frein sur un seul curseur vertical, au choix dans le menu (Commandes). Zéro au centre, on pousse vers le haut pour accélérer et vers le bas pour freiner, de façon progressive.

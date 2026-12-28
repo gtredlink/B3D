@@ -2124,7 +2124,7 @@ function equiperBarquette(ca: Caisse, tube: (pts: THREE.Vector3[], r: number, ma
 export function accessoires(ca: Caisse) {
   const { so, t, c, carene, m, couleur } = ca, p = new THREE.Vector3(), h = hacher(m.id), q = carene.p.q, seg = q >= 1 ? 14 : 8, W = m.l / 2;
   const portrait = portraitDe(m);
-  const decouvert = t.corps === "cabriolet" || t.corps === "barquette", ancien = m.carrosserie === "classique" || ["bronco68", "heritage", "kitsune_240"].includes(m.id);
+  const decouvert = t.corps === "cabriolet" || t.corps === "barquette", ancien = m.carrosserie === "classique" || ["bronco68", "heritage", "kitsune_240", "cantata"].includes(m.id);
   /** Lèvre ou spatule galbée posée sur le dessus (capot, malle) en suivant le galbe transversal. */
   const lameSurface = (z0: number, z1: number, hauteur: number, epais: number, chute: number, halfW: number, coul: number, mat: number, piece = 0) => {
     const nx = 12, T = (x: number, y: number, z: number, ny: number, nz: number) => S9(new THREE.Vector3(x, y, z), new THREE.Vector3(0, ny, nz));

@@ -236,6 +236,46 @@ test("DSP moteur : le processeur audio joue exactement la même chose que la cla
     w.process([], [[out]]);
     for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i] - s.echantillon(rpm, 0.7, 11000, 20, 0)) < 1e-3, `${id}/${type} diverge à l'échantillon ${i}`);
   }
+  const f = VOITURES.find((v) => v.id === "cantata")!, p = profilPourVehicule("cantata", f.typeSon, "voiture", f);
+  const sc = new SyntheMoteur(SR, p), wc = new Processeur(), outC = new Float32Array(9600);
+  wc.port.onmessage({ data: { type: "profil", profil: p } });
+  wc.rpm = wc.targetRpm = 5500; wc.charge = wc.targetCharge = 0.85; wc.rupteur = f.rupteur; wc.vitesse = wc.targetVitesse = 30;
+  wc.process([], [[outC]]);
+  for (let i = 0; i < outC.length; i++) assert.ok(Math.abs(outC[i] - sc.echantillon(5500, 0.85, f.rupteur, 30, 0)) < 1e-3, `cantata diverge à l'échantillon ${i}`);
+});
+
+test("DSP cantata : V12 à 60°, ordre 6 dominant avec 3 et 12 en soutien, lisse et sans raie étroite forte > 1 500 Hz", () => {
+  const f = VOITURES.find((v) => v.id === "cantata")!, p = profilPourVehicule("cantata", f.typeSon, "voiture", f);
+  assert.deepEqual(p.angles, Array.from({ length: 12 }, (_, i) => i * 60));
+  assert.ok((p.carbus ?? 0) > 0, "admission carburateurs active");
+  const sr = 44100;
+  const pic = (c: number[], fn: number, q: number, db: number) => { const A = 10 ** (db / 40), w = (2 * Math.PI * fn) / sr, a = Math.sin(w) / (2 * q), k = -2 * Math.cos(w), n = 1 + a / A; c.splice(0, 5, (1 + a * A) / n, k / n, (1 - a * A) / n, k / n, (1 - a / A) / n); };
+  const bas = (c: number[], fn: number, qdb: number) => { const w = (2 * Math.PI * fn) / sr, a = Math.sin(w) / (2 * 10 ** (qdb / 20)), k = Math.cos(w), n = 1 + a; c.splice(0, 5, (1 - k) / 2 / n, (1 - k) / n, (1 - k) / 2 / n, (-2 * k) / n, (1 - a) / n); };
+  const etagere = (c: number[], fn: number, db: number) => { const A = 10 ** (db / 40), w = (2 * Math.PI * fn) / sr, k = Math.cos(w), a = (Math.sin(w) / 2) * Math.SQRT2, q = 2 * Math.sqrt(A) * a, n = (A + 1) + (A - 1) * k + q; c.splice(0, 5, (A * ((A + 1) - (A - 1) * k + q)) / n, (2 * A * ((A - 1) - (A + 1) * k)) / n, (A * ((A + 1) - (A - 1) * k - q)) / n, (-2 * ((A - 1) + (A + 1) * k)) / n, ((A + 1) + (A - 1) * k - q) / n); };
+  const bq = (c: number[]) => { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; return (x: number) => { const y = c[0] * x + c[1] * x1 + c[2] * x2 - c[3] * y1 - c[4] * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }; };
+  const mesurer = (rpm: number) => {
+    const s = new SyntheMoteur(sr, p), cb: number[] = [], ck: number[] = [], cl: number[] = [], ca: number[] = [];
+    etagere(ca, 120, 4.5); pic(cb, p.bodyHz, 1.6, p.bodyDb); pic(ck, p.barkHz, 1.9, p.barkDb);
+    const r = Math.min(1.1, rpm / f.rupteur);
+    bas(cl, Math.min(6500, Math.max(280, p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * r + 0.72 * (0.45 + 0.55 * r)))), 1.1);
+    const fb = bq(cb), fk = bq(ck), fl = bq(cl), fa = bq(ca);
+    const sortie = () => fa(Math.tanh(fl(fk(fb(s.echantillon(rpm, 1, f.rupteur, (rpm / f.rupteur) * 30, 0)))) * 1.15)) * 0.6;
+    for (let i = 0; i < Math.floor(sr / 3); i++) sortie();
+    const N = 8192, x = Float32Array.from({ length: N }, sortie);
+    const mag = (fq: number) => { let re = 0, im = 0; const w = (2 * Math.PI * fq) / sr; for (let i = 0; i < N; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N); re += x[i] * h * Math.cos(w * i); im -= x[i] * h * Math.sin(w * i); } return Math.hypot(re, im) / (N / 4); };
+    const o3 = mag((rpm / 60) * 3), o6 = mag((rpm / 60) * 6), o12 = mag((rpm / 60) * 12);
+    let maxH = 0; for (let fq = 1525; fq <= 6000; fq += 35) maxH = Math.max(maxH, mag(fq));
+    return { rms: rms(x), o3, o6, o12, maxH };
+  };
+  const niveaux: number[] = [];
+  for (const rpm of [3500, 4500, 5500, 6500, 7500, 7900]) {
+    const m = mesurer(rpm);
+    niveaux.push(m.rms);
+    assert.ok(m.o6 > m.o3 * 1.4 && m.o6 > m.o12 * 1.3, `cantata ${rpm} tr/min : ordre 6 doit dominer (o3=${m.o3.toFixed(3)}, o6=${m.o6.toFixed(3)}, o12=${m.o12.toFixed(3)})`);
+    assert.ok(m.o3 > m.o6 * 0.12 && m.o12 > m.o6 * 0.1, `cantata ${rpm} tr/min : ordres 3 et 12 trop faibles`);
+    if (rpm >= 7500) assert.ok(m.maxH < m.o6 * 0.25, `cantata ${rpm} tr/min : raie > 1 500 Hz trop forte (${(20 * Math.log10(m.maxH / m.o6)).toFixed(1)} dB)`);
+  }
+  assert.ok(niveaux[4] > niveaux[0] * 1.4, `cantata : la montée doit s'amplifier (${niveaux[0].toFixed(2)} → ${niveaux[4].toFixed(2)})`);
 });
 
 test("DSP V-twin 45° : au ralenti, deux coups serrés puis un vide, le premier plus fort (« po-ta-to »)", () => {
@@ -347,4 +387,28 @@ test("DSP moteur : aucune raie parasite (> 9 dB) au-dessus de 1 500 Hz sur tout 
       }
     }
   }
+});
+
+test("DSP V6 étroit : ordre 3 dominant, distinct du V6 et du 6 en ligne, sans raie stridente au-dessus de 1 500 Hz", () => {
+  const f = VOITURES.find((v) => v.id === "tarn28")!;
+  assert.equal(f.typeSon, "v6etroit");
+  const p = profilPourVehicule("tarn28", f.typeSon, "voiture", f);
+  const pV6 = profilPourVehicule("tarn28", "v6", "voiture", f);
+  const pL6 = profilPourVehicule("tarn28", "l6", "voiture", f);
+  assert.equal(p.angles.length, 6);
+  assert.ok(p.ordresGain[p.ordres.indexOf(3.0)] > p.ordresGain[p.ordres.indexOf(1.5)]);
+  assert.ok(p.ordresGain[p.ordres.indexOf(1.5)] > pL6.ordresGain[pL6.ordres.indexOf(1.5)]);
+  assert.ok(p.ordresGain[p.ordres.indexOf(3.0)] > pV6.ordresGain[pV6.ordres.indexOf(3.0)]);
+  assert.ok(p.cutoffMax <= 2600);
+  const s = new SyntheMoteur(SR, p);
+  for (let i = 0; i < 8000; i++) s.echantillon(5200, 1, f.rupteur, 30, 0);
+  const buf = new Float32Array(24000);
+  for (let i = 0; i < buf.length; i++) buf[i] = s.echantillon(5200, 1, f.rupteur, 30, 0);
+  const eBas = energieBande(buf, SR, 120, 600, 10);
+  const eHaut = energieBande(buf, SR, 1500, 4500, 40);
+  assert.ok(eBas > eHaut * 4, `v6etroit trop aigu : eBas=${eBas.toExponential(2)} vs eHaut=${eHaut.toExponential(2)}`);
+  const f32 = VOITURES.find((v) => v.id === "tarn32")!;
+  assert.equal(f32.typeSon, "v6etroit");
+  const p32 = profilPourVehicule("tarn32", f32.typeSon, "voiture", f32);
+  assert.ok(p32.bodyHz < p.bodyHz && p32.freqPot < p.freqPot, `tarn32 pas plus grave que tarn28`);
 });

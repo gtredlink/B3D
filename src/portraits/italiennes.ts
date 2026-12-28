@@ -204,4 +204,81 @@ export const ITALIENNES: Record<string, Portrait> = {
       tube(o, 0.435, 0.236, 0.036, 0.055, [-1, 1]); tube(o, 0.525, 0.236, 0.036, 0.055, [-1, 1]);
     },
   },
+  cantata: { archesPleines: true, sansAntenne: true, jonc: 0xc9d0d6, bouclier: [[0.01, 0.01], [0.01, 0.01]],
+    // Berlinette de 1962 : très long capot bas, ailes avant bombées plus hautes que le capot, habitacle reculé, arrière tronqué (kammback) sans couture de pare-chocs.
+    profil: [[0, 0.47], [0.05, 0.525, 0.03], [0.20, 0.590, 0.09], [0.50, 0.678, 0.22], [0.92, 0.742, 0.3], [1.40, 0.778, 0.3], [1.82, 0.802, 0.06], [2.32, 1.186, 0.12], [2.68, 1.220, 0.26], [3.14, 1.158, 0.26], [3.58, 1.038, 0.24], [4.00, 0.895, 0.14], [4.26, 0.848, 0.05], [4.325, 0.822]],
+    ceinture: [[0, 0.480], [0.20, 0.610, 0.1], [0.56, 0.750, 0.25], [0.90, 0.790, 0.3], [1.35, 0.775, 0.28], [1.85, 0.770, 0.3], [2.60, 0.795, 0.3], [3.15, 0.835, 0.3], [3.62, 0.845, 0.25], [4.06, 0.830, 0.14], [4.325, 0.795]],
+    vitres: [[1.86, 0.798], [2.32, 1.125], [2.48, 1.155], [2.78, 1.148], [2.98, 1.095], [3.08, 0.865], [3.02, 0.828], [2.38, 0.806]],
+    montants: [[2.58, 2.60, 0.014]], porte: 2.62, sansPoignee: true, retro: [0.052, 0.04],
+    lunette: { dessus: [[-0.1, 1.08], [0.46, 1.06], [0.50, 0.56], [0.40, 0.38], [-0.1, 0.36]] },
+    visage: (o) => {
+      const { zone, trait, rond, flanc, cr } = o, caisse = o.ca.couleur, clair = 0xd2d7dd, joint = sombre(caisse, 0.30);
+      // Petite calandre ovale cerclée de chrome et grille noire fine.
+      rond(-1, 0, 0.345, 0.295, 0.088, M.CHROME, clair, 26);
+      rond(-1, 0, 0.345, 0.272, 0.072, M.PLASTIQUE, 0x0b0c0e, 26);
+      for (const y of [0.312, 0.345, 0.378]) trait(-1, [[-0.02, y], [0.255, y]], 0.004, M.CHROME, 0x3b4048);
+      // Trois petites prises d'air en demi-lune au bout du nez (bord inférieur plat, dôme arrondi).
+      const demiLune = (cx: number, yb: number, rx: number, ry: number): Pt[] =>
+        Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI; return [cx + Math.cos(a) * rx, yb + Math.sin(a) * ry] as Pt; });
+      zone(-1, { face: demiLune(0, 0.462, 0.084, 0.046) }, M.LAQUE, joint);
+      zone(-1, { face: demiLune(0, 0.465, 0.072, 0.036) }, M.PLASTIQUE, NOIR);
+      zone(-1, { face: demiLune(0.228, 0.460, 0.076, 0.042) }, M.LAQUE, joint);
+      zone(-1, { face: demiLune(0.228, 0.463, 0.064, 0.032) }, M.PLASTIQUE, NOIR);
+      // Feux additionnels de part et d'autre de la calandre, écopes rondes de frein et clignotants orange.
+      zone(-1, { face: [[0.335, 0.305], [0.435, 0.305], [0.435, 0.375], [0.335, 0.375]] }, M.CHROME, clair);
+      zone(-1, { face: [[0.344, 0.314], [0.426, 0.314], [0.426, 0.366], [0.344, 0.366]] }, M.PHARE, 0xe8edf2);
+      rond(-1, 0.505, 0.315, 0.038, 0.034, M.PLASTIQUE, 0x0b0c0e, 14);
+      rond(-1, 0.625, 0.395, 0.028, 0.026, M.CHROME, clair, 14);
+      rond(-1, 0.625, 0.395, 0.021, 0.020, M.CLIGNO, ORANGE, 14);
+      // Phares carénés en goutte d'eau sur le haut des ailes (bord chrome fin, cuvelage peint).
+      const bulle: Pt[] = [[0.20, 0.515], [0.68, 0.535], [0.68, 0.86], [0.20, 0.86]];
+      const coqueD: Pt[] = Array.from({ length: 16 }, (_, i) => {
+        const a = (i / 16) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), effile = 1 - 0.12 * (1 + s);
+        return [0.578 + c * 0.088 * effile, 0.405 + s * 0.145] as Pt;
+      });
+      const coqueIn = coqueD.map(([x, d]) => [0.578 + (x - 0.578) * 0.87, 0.405 + (d - 0.405) * 0.87] as Pt);
+      zone(-1, { dessus: coqueD, cote: bulle }, M.CHROME, clair);
+      zone(-1, { dessus: coqueIn, cote: bulle }, M.PEINTURE, sombre(caisse, 0.72));
+      rond(-1, 0.578, 0.585, 0.072, 0.066, M.CHROME, clair, 20, bulle);
+      rond(-1, 0.578, 0.585, 0.059, 0.054, M.PHARE, 0xedf1f6, 20, bulle);
+      // Découpe fine du long capot avant et bossage d'admission des six carburateurs.
+      filet(o, [[0.0, 0.64], [0.34, 0.70], [0.38, 1.72], [0.0, 1.75]], 0.005, joint);
+      filet(o, [[0.0, 0.74], [0.17, 0.78], [0.20, 1.48], [0.0, 1.52]], 0.004, sombre(caisse, 0.65));
+      // Trois ouïes obliques derrière les roues avant.
+      for (let i = 0; i < 3; i++) {
+        const d0 = 1.30 + i * 0.088;
+        flanc(-1, [[d0, 0.36], [d0 + 0.036, 0.366], [d0 + 0.082, 0.600], [d0 + 0.044, 0.594]], M.PLASTIQUE, NOIR);
+        filetFlanc(o, [[d0 + 0.036, 0.366], [d0 + 0.082, 0.600]], 0.005, sombre(caisse, 0.42));
+      }
+      // Deux fines ouïes verticales sur le montant arrière.
+      for (const d0 of [3.12, 3.165]) flanc(-1, [[d0, 0.90], [d0 + 0.022, 0.905], [d0 + 0.014, 1.035], [d0 - 0.008, 1.030]], M.PLASTIQUE, NOIR);
+      // Écope basse en croissant derrière la roue arrière.
+      const ecopeExt: Pt[] = [[3.64, 0.49], [3.71, 0.47], [3.78, 0.41], [3.84, 0.34], [3.89, 0.28], [3.81, 0.27], [3.73, 0.29], [3.68, 0.34], [3.645, 0.41]];
+      const ecopeIn = ecopeExt.map(([d, y]) => [3.73 + (d - 3.73) * 0.86, 0.365 + (y - 0.365) * 0.86] as Pt);
+      flanc(-1, ecopeExt, M.PEINTURE, sombre(caisse, 0.42));
+      flanc(-1, ecopeIn, M.PLASTIQUE, 0x101114);
+      // Poignée affleurante et trappe à essence ronde chromée sur le pont arrière.
+      flanc(-1, cercle(2.50, 0.685, 0.018, 12), M.CHROME, clair);
+      flanc(-1, cercle(3.60, 0.775, 0.028, 14), M.CHROME, clair);
+      flanc(-1, cercle(1.24, 0.585, 0.013, 10), M.CLIGNO, ORANGE);
+      // Panneau arrière vertical tronqué (kammback) : feux ronds superposés (orange en haut, rouge dessous, catadioptre en bas).
+      const finAr: Pt[] = rect(-0.1, 0.25, 0.32, 0.85);
+      rond(1, 0.585, 0.658, 0.052, 0.052, M.CHROME, clair, 16, finAr);
+      rond(1, 0.585, 0.658, 0.044, 0.044, M.CLIGNO, ORANGE, 16, finAr);
+      rond(1, 0.585, 0.525, 0.070, 0.070, M.CHROME, clair, 18, finAr);
+      rond(1, 0.585, 0.525, 0.064, 0.064, M.FEU, VIF, 18, finAr);
+      zone(1, { face: [[0.531, 0.376], [0.639, 0.376], [0.639, 0.446], [0.531, 0.446]], cote: finAr }, M.CHROME, clair);
+      zone(1, { face: [[0.537, 0.382], [0.633, 0.382], [0.633, 0.440], [0.537, 0.440]], cote: finAr }, M.FEU, ROUGE);
+      zone(1, { face: [[-0.1, 0.08], [0.56, 0.08], [0.52, 0.19], [-0.1, 0.19]], cote: finAr }, M.PLASTIQUE, 0x101114);
+      cr.plaque(1, 0.520, 0.20, 0.044, P.PC_AR);
+    },
+    pieces: (o) => {
+      const { couleur } = o.ca;
+      // Petit becquet intégré et courbé dans le prolongement du kammback.
+      o.visiere(4.14, 4.325, 0.042, 0.056, 0.66, M.PEINTURE, couleur, 18, 0.08);
+      // Quatre sorties d'échappement rondes chromées groupées par paires sous les angles arrière.
+      tube(o, 0.39, 0.220, 0.027, 0.080, [-1, 1]);
+      tube(o, 0.47, 0.220, 0.027, 0.080, [-1, 1]);
+    },
+  },
 };

@@ -113,6 +113,99 @@ export const YOUNGTIMERS: Record<string, Portrait> = {
     },
     pieces: (o) => { tube(o, 0.420, 0.232, 0.026, 0.050, [-1]); },
   },
+  tarn16s: { archesPleines: true, sansAntenne: true,
+    // Compacte 3 portes arrondie des années 80 : calandre noire à liseré rouge et quatre phares ronds, gros boucliers noirs, élargisseurs et baguettes noirs, gros montant arrière.
+    profil: [[0, 0.665], [0.025, 0.728, 0.02], [0.12, 0.775, 0.07], [0.58, 0.855, 0.22], [1.14, 0.922, 0.05], [1.74, 1.352, 0.14], [2.14, 1.400, 0.3], [2.80, 1.388, 0.3], [3.36, 1.338, 0.07], [3.82, 0.905, 0.05], [3.94, 0.845, 0.03], [3.985, 0.740]],
+    ceinture: [[0, 0.675], [0.12, 0.760, 0.08], [0.58, 0.835, 0.22], [1.16, 0.890, 0.3], [2.18, 0.902, 0.4], [3.28, 0.916, 0.3], [3.84, 0.870, 0.08], [3.985, 0.725]],
+    vitres: [[1.30, 0.912], [1.78, 1.268], [1.94, 1.304], [2.44, 1.318], [2.98, 1.300], [3.04, 1.268], [3.12, 0.955], [3.08, 0.924], [1.98, 0.912]],
+    montants: [[2.42, 2.385, 0.030]], porte: 2.42, bouclier: [[0.545, 0.545], [0.545, 0.545]],
+    lunette: { dessus: [[-0.1, 0.610], [0.575, 0.592], [0.640, 0.230], [-0.1, 0.210]] },
+    visage: (o) => {
+      const { zone, rond, flanc, cr } = o, caisse = o.ca.couleur, joint = sombre(caisse, 0.35), rouge = 0xd0161e;
+      // Calandre noire à liseré rouge, deux grands phares ronds extérieurs et deux longues portées intérieures.
+      zone(-1, { face: rect(-0.1, 0.720, 0.556, 0.720) }, M.PLASTIQUE, 0x0a0b0d);
+      for (const y of [0.592, 0.626, 0.660, 0.692]) filetFace(o, -1, [[0, y], [0.30, y]], 0.007, 0x3b4048);
+      filetFace(o, -1, [[0, 0.561], [0.714, 0.561], [0.714, 0.715], [0, 0.715]], 0.010, rouge);
+      const fin = rect(-0.1, 0.16, 0.4, 0.9);
+      for (const [r, m, k] of [[0.078, M.CHROME, 0xb8bfc7], [0.070, M.PHARE, 0xaeb8c2], [0.048, M.PHARE, 0xeef1f4]] as const) rond(-1, 0.585, 0.638, r, r, m, k, 18, fin);
+      for (const [r, m, k] of [[0.056, M.CHROME, 0xb8bfc7], [0.049, M.PHARE, 0xaeb8c2], [0.032, M.PHARE, 0xeef1f4]] as const) rond(-1, 0.365, 0.638, r, r, m, k, 16, fin);
+      // Gros pare-chocs noir enveloppant, clignotants orange encastrés, prise d'air basse et lame noire.
+      zone(-1, { cote: rect(-0.1, 0.44, 0.390, 0.535) }, M.PLASTIQUE, BRUT);
+      filetFace(o, -1, [[0, 0.506], [0.80, 0.506]], 0.007, 0x454b54);
+      zone(-1, { face: rect(0.470, 0.665, 0.415, 0.472) }, M.CLIGNO, ORANGE);
+      zone(-1, { face: rect(-0.1, 0.44, 0.250, 0.340) }, M.PLASTIQUE, 0x090a0c);
+      zone(-1, { face: rect(-0.1, 1.1, 0.05, 0.235), cote: rect(-0.1, 0.58, 0, 0.235) }, M.PLASTIQUE, BRUT);
+      cr.plaque(-1, 0.455, 0.25, 0.052, P.PC_AV);
+      // Flanc : élargisseurs noirs autour des arches, large baguette latérale, bas de caisse noir, répétiteur.
+      elargisseurs(o, 0.048, M.PLASTIQUE, BRUT, 18, 0.19);
+      zone(-1, { cote: rect(0.95, 3.12, 0.05, 0.215) }, M.PLASTIQUE, BRUT);
+      filetFlanc(o, [[1.08, 0.498], [3.00, 0.498]], 0.042, BRUT);
+      filetFlanc(o, [[1.14, 0.520], [2.94, 0.520]], 0.008, 0x3b4048);
+      flanc(-1, rect(1.13, 1.19, 0.642, 0.674), M.CLIGNO, ORANGE);
+      // Arrière : entourage noir autour de la lunette, feux rectangulaires fumés/tri-color, gros bouclier noir, plaque centrale.
+      zone(1, { dessus: [[-0.1, 0.670], [0.625, 0.652], [0.695, 0.180], [-0.1, 0.160]] }, M.LAQUE, NOIR);
+      const bout = rect(-0.1, 0.15, 0.4, 1.0);
+      zone(1, { face: rect(0.435, 1.1, 0.595, 0.775), cote: bout }, M.LAQUE, GRENAT);
+      zone(1, { face: rect(0.445, 0.625, 0.695, 0.765), cote: bout }, M.FEU, 0x6a1418);
+      zone(1, { face: rect(0.635, 1.1, 0.695, 0.765), cote: bout }, M.CLIGNO, ORANGE);
+      zone(1, { face: rect(0.445, 0.545, 0.605, 0.688), cote: bout }, M.CHROME, 0xcbc8c2);
+      zone(1, { face: rect(0.555, 1.1, 0.605, 0.688), cote: bout }, M.FEU, ROUGE);
+      filetFace(o, 1, [[0, 0.570], [0.66, 0.570]], 0.007, joint);
+      zone(1, { cote: rect(-0.1, 0.42, 0.390, 0.535) }, M.PLASTIQUE, BRUT);
+      filetFace(o, 1, [[0, 0.506], [0.80, 0.506]], 0.007, 0x454b54);
+      zone(1, { face: rect(-0.1, 1.1, 0.05, 0.250), cote: rect(-0.1, 0.48, 0, 0.250) }, M.PLASTIQUE, BRUT);
+      cr.plaque(1, 0.678, 0.25, 0.052, P.COFFRE);
+    },
+    pieces: (o) => {
+      o.visiere(3.32, 3.43, -0.042, 0.020, -0.04, M.PLASTIQUE, NOIR, 10, 0.03);
+      tube(o, 0.405, 0.215, 0.022, 0.048, [-1]); tube(o, 0.462, 0.215, 0.022, 0.048, [-1]);
+    },
+  },
+  tarn28: { archesPleines: true, sansAntenne: true,
+    // Compacte 3 portes aux angles arrondis (1992) : optiques ovales d'un seul tenant, pare-chocs couleur caisse, gros montant arrière lisse, becquet noir.
+    profil: [[0, 0.630], [0.040, 0.710, 0.04], [0.16, 0.785, 0.10], [0.56, 0.862, 0.24], [1.14, 0.930, 0.06], [1.78, 1.358, 0.18], [2.22, 1.405, 0.36], [2.88, 1.392, 0.36], [3.38, 1.335, 0.09], [3.84, 0.915, 0.08], [3.96, 0.835, 0.04], [4.02, 0.720]],
+    ceinture: [[0, 0.640], [0.16, 0.762, 0.10], [0.58, 0.840, 0.24], [1.18, 0.896, 0.3], [2.22, 0.915, 0.4], [3.32, 0.932, 0.3], [3.88, 0.875, 0.09], [4.02, 0.715]],
+    vitres: [[1.32, 0.922], [1.80, 1.272], [1.98, 1.312], [2.48, 1.324], [3.00, 1.304], [3.07, 1.268], [3.16, 0.968], [3.12, 0.932], [2.00, 0.922]],
+    montants: [[2.44, 2.395, 0.030]], porte: 2.44, bouclier: [[0.530, 0.530], [0.530, 0.530]],
+    lunette: { dessus: [[-0.1, 0.610], [0.580, 0.592], [0.645, 0.225], [-0.1, 0.205]] },
+    visage: (o) => {
+      const { zone, rond, flanc, cr } = o, caisse = o.ca.couleur, joint = sombre(caisse, 0.35);
+      // Calandre couleur caisse à deux barres horizontales entre deux optiques ovales d'un seul tenant.
+      zone(-1, { face: rect(-0.1, 0.385, 0.562, 0.678) }, M.PLASTIQUE, 0x0b0c0e);
+      for (const y of [0.596, 0.642]) filetFace(o, -1, [[0, y], [0.380, y]], 0.014, caisse);
+      const cote: Pt[] = rect(-0.1, 0.14, 0.5, 0.85);
+      zone(-1, { face: [[0.388, 0.568], [0.450, 0.556], [0.665, 0.560], [0.712, 0.585], [0.712, 0.658], [0.665, 0.680], [0.440, 0.680], [0.388, 0.658]], cote }, M.CHROME, 0xc3cbd4);
+      zone(-1, { face: [[0.402, 0.578], [0.696, 0.578], [0.696, 0.666], [0.402, 0.666]], cote }, M.PHARE, 0xa8b4c0);
+      for (const cx of [0.485, 0.610]) rond(-1, cx, 0.622, 0.036, 0.030, M.PHARE, 0xf2f4f7, 16, cote);
+      // Pare-chocs couleur caisse : fine baguette noire sur le haut, bande antibrouillard/clignotant encastrée, lame basse noire.
+      zone(-1, { cote: rect(-0.1, 0.42, 0.495, 0.528) }, M.PLASTIQUE, BRUT);
+      zone(-1, { face: rect(0.455, 0.685, 0.382, 0.428) }, M.PLASTIQUE, 0x16181c);
+      zone(-1, { face: rect(0.466, 0.580, 0.390, 0.420) }, M.PHARE, 0xd8d6c8);
+      zone(-1, { face: rect(0.588, 0.675, 0.390, 0.420) }, M.CLIGNO, ORANGE);
+      zone(-1, { face: rect(-0.1, 0.44, 0.235, 0.320) }, M.PLASTIQUE, 0x090a0d);
+      zone(-1, { face: rect(-0.1, 1.1, 0.05, 0.220), cote: rect(-0.1, 0.56, 0, 0.220) }, M.PLASTIQUE, BRUT);
+      cr.plaque(-1, 0.435, 0.25, 0.052, P.PC_AV);
+      // Flanc : arches couleur caisse lisses, simple baguette noire mince, bas de caisse noir discret, répétiteur.
+      zone(-1, { cote: rect(1.00, 3.08, 0.05, 0.195) }, M.PLASTIQUE, BRUT);
+      filetFlanc(o, [[1.06, 0.502], [3.04, 0.502]], 0.032, BRUT);
+      flanc(-1, rect(1.14, 1.20, 0.648, 0.678), M.CLIGNO, ORANGE);
+      // Arrière : feux rectangulaires fumés en haut / rouges en bas de part et d'autre de la plaque, pare-chocs couleur caisse à bande noire.
+      zone(1, { dessus: [[-0.1, 0.670], [0.635, 0.652], [0.700, 0.180], [-0.1, 0.160]] }, M.LAQUE, NOIR);
+      const bout = rect(-0.1, 0.16, 0.4, 1.0);
+      zone(1, { face: rect(0.455, 1.1, 0.600, 0.770), cote: bout }, M.LAQUE, 0x450b0f);
+      zone(1, { face: rect(0.466, 0.675, 0.692, 0.762), cote: bout }, M.PLASTIQUE, 0x2a2426);
+      zone(1, { face: rect(0.682, 1.1, 0.692, 0.762), cote: bout }, M.CLIGNO, 0x9c4612);
+      zone(1, { face: rect(0.466, 1.1, 0.610, 0.684), cote: bout }, M.FEU, ROUGE);
+      filetFace(o, 1, [[0, 0.562], [0.66, 0.562]], 0.007, joint);
+      zone(1, { cote: rect(-0.1, 0.40, 0.495, 0.528) }, M.PLASTIQUE, BRUT);
+      zone(1, { face: rect(-0.1, 1.1, 0.05, 0.225), cote: rect(-0.1, 0.48, 0, 0.225) }, M.PLASTIQUE, BRUT);
+      cr.plaque(1, 0.675, 0.25, 0.052, P.COFFRE);
+    },
+    pieces: (o) => {
+      o.visiere(3.34, 3.46, -0.042, 0.022, -0.04, M.PLASTIQUE, NOIR, 10, 0.03);
+      tube(o, 0.415, 0.215, 0.023, 0.048, [-1]); tube(o, 0.472, 0.215, 0.023, 0.048, [-1]);
+    },
+  },
   grenadine16: { archesPleines: true, sansAntenne: true,
     // Citadine ronde des années 90 : ailes gonflées dans la tôle, capot à bosse et écope, regard en trapèze séparé d'une fente.
     profil: [[0, 0.660], [0.03, 0.722, 0.02], [0.15, 0.782, 0.08], [0.50, 0.868, 0.25], [0.952, 0.940, 0.05], [1.64, 1.345, 0.16], [2.05, 1.395, 0.35], [2.62, 1.382, 0.35], [3.13, 1.325, 0.10], [3.56, 0.965, 0.06], [3.67, 0.915, 0.03], [3.712, 0.82]],

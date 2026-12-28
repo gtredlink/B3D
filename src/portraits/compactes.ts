@@ -4,6 +4,49 @@ import type { Portrait, Pt } from "../autoPortraits.ts";
 import { BLANC, CHROME, GRENAT, GRIS_NOIR, NOIR, ROUGE, VIF } from "./teintes.ts";
 
 export const COMPACTES: Record<string, Portrait> = {
+  tarn32: {
+    // Compacte 3 portes lisse et trapue (2002) : doubles lentilles rondes sous glace claire, grandes prises d'air avant en trois parties, bas de caisse peints, double sortie écartée.
+    profil: [[0, 0.655], [0.045, 0.738, 0.04], [0.16, 0.810, 0.10], [0.54, 0.885, 0.24], [1.18, 0.955, 0.06], [1.86, 1.390, 0.20], [2.32, 1.440, 0.38], [3.00, 1.425, 0.36], [3.54, 1.365, 0.08], [3.96, 0.935, 0.07], [4.09, 0.855, 0.04], [4.149, 0.745]],
+    ceinture: [[0, 0.665], [0.16, 0.790, 0.10], [0.56, 0.865, 0.24], [1.22, 0.922, 0.3], [2.30, 0.942, 0.4], [3.42, 0.960, 0.3], [3.99, 0.900, 0.09], [4.149, 0.740]],
+    vitres: [[1.36, 0.948], [1.88, 1.310], [2.08, 1.350], [2.60, 1.360], [3.10, 1.338], [3.18, 1.300], [3.26, 0.995], [3.20, 0.958], [2.06, 0.948]],
+    montants: [[2.50, 2.44, 0.028]], porte: 2.49, bouclier: [[0.525, 0.525], [0.525, 0.525]],
+    lunette: { dessus: [[-0.1, 0.600], [0.565, 0.585], [0.630, 0.220], [-0.1, 0.200]] },
+    visage: (o) => {
+      const { zone, trait, rond, flanc, cr } = o, caisse = o.ca.couleur;
+      // Calandre noire à deux barres couleur caisse entre deux optiques rectangulaires arrondies à doubles lentilles rondes.
+      zone(-1, { face: [[-0.1, 0.578], [0.395, 0.578], [0.395, 0.688], [-0.1, 0.692]] }, M.PLASTIQUE, NOIR);
+      for (const y of [0.612, 0.656]) trait(-1, [[-0.1, y], [0.390, y]], 0.015, M.PEINTURE, caisse);
+      const cote: Pt[] = [[-0.1, 0.52], [0.16, 0.54], [0.18, 0.71], [-0.1, 0.72]];
+      zone(-1, { face: [[0.398, 0.578], [0.445, 0.565], [0.715, 0.570], [0.765, 0.598], [0.765, 0.680], [0.715, 0.702], [0.440, 0.702], [0.398, 0.680]], cote }, M.CHROME, 0xc3cbd5);
+      zone(-1, { face: [[0.415, 0.588], [0.745, 0.588], [0.745, 0.686], [0.415, 0.686]], cote }, M.PHARE, 0xa2aebc);
+      rond(-1, 0.505, 0.636, 0.036, 0.034, M.CHROME, 0xdfe5ec, 16, cote);
+      rond(-1, 0.505, 0.636, 0.024, 0.024, M.PHARE, BLANC, 14, cote);
+      rond(-1, 0.648, 0.636, 0.040, 0.036, M.CHROME, 0xdfe5ec, 16, cote);
+      rond(-1, 0.648, 0.636, 0.026, 0.026, M.PHARE, BLANC, 14, cote);
+      // Bouclier avant profond à trois grandes prises d'air grillagées noires.
+      zone(-1, { face: [[-0.1, 0.210], [0.385, 0.210], [0.405, 0.435], [-0.1, 0.435]] }, M.PLASTIQUE, 0x090a0c);
+      for (const y of [0.255, 0.305, 0.355, 0.400]) trait(-1, [[-0.1, y], [0.390, y]], 0.007, M.PLASTIQUE, 0x2a2e35);
+      const coin: Pt[] = [[-0.1, 0.19], [0.23, 0.19], [0.24, 0.45], [-0.1, 0.45]];
+      zone(-1, { face: [[0.460, 0.210], [0.795, 0.210], [0.805, 0.440], [0.475, 0.440]], cote: coin }, M.PLASTIQUE, 0x090a0c);
+      for (const y of [0.255, 0.310, 0.365, 0.415]) trait(-1, [[0.475, y], [0.790, y]], 0.007, M.PLASTIQUE, 0x2a2e35, coin);
+      cr.plaque(-1, 0.485, 0.26, 0.056, P.PC_AV);
+      // Flanc propre, répétiteur latéral, bas de caisse peint et jupes profondes.
+      flanc(-1, [[1.21, 0.665], [1.27, 0.665], [1.27, 0.692], [1.21, 0.692]], M.CLIGNO, 0xd8d6c8);
+      // Arrière : feux rectangulaires rouge foncé à bande claire médiane, plaque encastrée dans le bouclier, échancrures de double sortie écartée.
+      const cf: Pt[] = [[-0.1, 0.60], [0.16, 0.61], [0.18, 0.82], [-0.1, 0.82]];
+      zone(1, { face: [[0.475, 0.615], [1.0, 0.615], [1.0, 0.810], [0.475, 0.810]], cote: cf }, M.LAQUE, GRENAT);
+      zone(1, { face: [[0.488, 0.625], [1.0, 0.625], [1.0, 0.688], [0.488, 0.688]], cote: cf }, M.FEU, ROUGE);
+      zone(1, { face: [[0.488, 0.694], [1.0, 0.694], [1.0, 0.735], [0.488, 0.735]], cote: cf }, M.CHROME, 0xcac6c2);
+      zone(1, { face: [[0.488, 0.741], [1.0, 0.741], [1.0, 0.800], [0.488, 0.800]], cote: cf }, M.FEU, 0x861016);
+      trait(1, [[-0.1, 0.560], [0.68, 0.560]], 0.007, M.PLASTIQUE, NOIR);
+      zone(1, { face: [[0.425, 0.16], [0.555, 0.16], [0.555, 0.285], [0.425, 0.285]] }, M.PLASTIQUE, 0x0a0b0d);
+      cr.plaque(1, 0.355, 0.26, 0.056, P.PC_AR);
+    },
+    pieces: (o) => {
+      o.visiere(3.48, 3.68, -0.036, 0.030, -0.03, M.PEINTURE, o.ca.couleur);
+      o.sortie(0.49, 0.225, 0.044, 0.03);
+    },
+  },
   gti7: {
     lunette: { face: [[-0.1, 1.005], [0.585, 1.005], [0.60, 1.03], [0.545, 1.325], [-0.1, 1.335]] },
     pli: 0.014,

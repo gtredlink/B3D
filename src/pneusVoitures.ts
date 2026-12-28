@@ -8,7 +8,7 @@ import type { Gomme } from "./physique/pneu.ts";
 export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   // Citadines, compactes, familiales
   citadine: [195, 195, "route"], puce: [155, 155, "route"], luciole: [185, 185, "route"], estuaire: [205, 205, "route"], belvedere: [215, 215, "route"], mirabelle: [185, 185, "route"], pastille: [195, 195, "route"], codru: [185, 185, "route"], libellule: [205, 225, "route"], colibri: [205, 205, "sport"], mistral: [205, 205, "route"],
-  zephyr_r: [245, 245, "sport"], altair: [245, 245, "sport"], gti7: [225, 225, "sport"], gti: [235, 235, "sport"], s16: [195, 195, "route"], swift: [195, 195, "sport"],
+  zephyr_r: [245, 245, "sport"], altair: [245, 245, "sport"], tarn32: [225, 225, "sport"], gti7: [225, 225, "sport"], gti: [235, 235, "sport"], s16: [195, 195, "route"], swift: [195, 195, "sport"],
   shizuku: [195, 195, "route"], shizuku_r: [195, 195, "route"], shizuku2: [185, 185, "route"], shizuku3: [195, 195, "route"], yamaneko: [225, 225, "route"], kotori: [185, 185, "route"], minato: [205, 205, "route"], hayama: [225, 225, "route"], kazoku: [205, 205, "route"],
   avant_rs: [285, 285, "sport"], tribu: [215, 215, "route"], massif: [235, 235, "route"], urus: [285, 325, "sport"],
   // Berlines, taxis, électriques
@@ -23,7 +23,7 @@ export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   absolue: [285, 355, "sport"], nevada: [275, 315, "sport"], eclair_r2: [265, 325, "sport"], endurance: [255, 315, "sport"], heritage: [245, 295, "sport"],
   // Classiques
   chamois: [145, 145, "ancienne"], berlinette: [165, 165, "ancienne"], bronco68: [195, 195, "ancienne"], hachi: [185, 185, "ancienne"], groupeb: [225, 225, "sport"], kitsune_240: [175, 175, "ancienne"], griffe19: [185, 185, "ancienne"],
-  tarn1800: [175, 175, "ancienne"], grenadine16: [185, 185, "route"], isar23: [205, 205, "route"], saetta: [205, 205, "route"], fjord: [185, 185, "ancienne"],
+  cantata: [185, 205, "ancienne"], tarn1800: [175, 175, "ancienne"], tarn16s: [185, 185, "ancienne"], tarn28: [205, 205, "route"], grenadine16: [185, 185, "route"], isar23: [205, 205, "route"], saetta: [205, 205, "route"], fjord: [185, 185, "ancienne"],
   // Tout-terrain, utilitaires, poids lourds (roues arrière jumelées)
   "4x4": [255, 255, "terrain"], mulet: [195, 195, "terrain"], baroudeur: [265, 265, "terrain"], colosse: [315, 315, "terrain"], facteur: [195, 195, "route"], atelier: [235, 235, "route"],
   emissaire: [215, 215, "route"], emissaire_elec: [215, 215, "route"], musette: [155, 155, "ancienne"],

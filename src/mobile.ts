@@ -213,8 +213,10 @@ export class ControleMobile {
       (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     try {
-      // Premier lancement sur un écran tactile : pédales à l'écran et direction au curseur ; l'inclinaison se choisit dans le menu.
+      // Premier lancement sur un écran tactile : pédales à l'écran et direction, gaz et frein aux curseurs ; l'inclinaison se choisit dans le menu.
       if (localStorage.getItem(CLE_MOBILE) === null && this.supportTactile) { this.mode = "tactile"; this.curseur = true; }
+      // Les deux curseurs sont le réglage de base au doigt ; un choix déjà enregistré l'emporte.
+      this.curseurGaz = this.supportTactile;
       const lu = lireObjet(localStorage, CLE_MOBILE) as Partial<ReglageMobile>;
       if (lu.mode && ["auto", "accelero", "tactile", "off"].includes(lu.mode)) this.mode = lu.mode;
       if (lu.orientationMode && ["auto", "paysage", "portrait"].includes(lu.orientationMode)) this.orientationMode = lu.orientationMode;

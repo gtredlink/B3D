@@ -92,6 +92,9 @@ export function regler(f: FicheVoiture, r: Reglage | undefined): void {
 export const REGLAGES: Record<string, Reglage> = {
   griffe19: { annonce: 130, ch: 133, avant: 0.62, grip: 1.07, long: 0.98, motricite: 1.2 },
   tarn1800: { annonce: 112, ch: 116, avant: 0.62, grip: 1.05, long: 0.95, motricite: 1.35, scx: 0.74 },
+  tarn16s: { ch: 139, avant: 0.62, grip: 1.07, long: 0.96, motricite: 1.25, scx: 0.68 },
+  tarn28: { ch: 174, avant: 0.63, grip: 1.04, long: 0.98, motricite: 0.96, scx: 0.65 },
+  tarn32: { annonce: 241, ch: 222, avant: 0.60, grip: 0.86, long: 1.16, motricite: 0.85, scx: 0.64 },
   grenadine16: { ch: 149, avant: 0.62, grip: 1.07, long: 0.94, motricite: 1.2 },
   isar23: { ch: 197, avant: 0.51, grip: 0.97, long: 1.0, scx: 0.69 },
   isar343: { ch: 343, avant: 0.5, grip: 0.92, long: 1.04, motricite: 1.1, bride: 250 },
@@ -145,6 +148,7 @@ export const REGLAGES: Record<string, Reglage> = {
   corsaire: { boite: 7, regimes: [7950, 8050], annonce: 720, ch: 679, nm: 726, plein: 3000, avant: 0.415, grip: 0.937, long: 0.981, motricite: 1.17, scx: 0.889, doubleEmbrayage: true },
   quaranta: { grip: 0.897, long: 0.914, ch: 482, nm: 582, plein: 4000, avant: 0.42, motricite: 0.894, scx: 0.696 },
   belcanto: { annonce: 380, grip: 0.889, long: 0.927, ch: 398, avant: 0.43, scx: 0.717 },
+  cantata: { annonce: 300, avant: 0.50, ch: 300, grip: 0.96, long: 0.96, motricite: 1.0, scx: 0.65 },
   endurance: { boite: 8, annonce: 711, ch: 796, nm: 896, plein: 2300, avant: 0.39, grip: 0.953, long: 1.002, scx: 1.173 },
   berline_l6: { boite: 8, croisiere: 2200, masse: 1670, ch: 375, nm: 502, plein: 1900, avant: 0.51, grip: 0.966, long: 0.992, motricite: 1.198, bride: 250, doubleEmbrayage: true },
   supercar: { boite: 7, masse: 1510, ch: 587, avant: 0.41, grip: 0.951, long: 1, motricite: 1.098, scx: 0.816, doubleEmbrayage: true },

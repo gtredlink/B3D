@@ -51,6 +51,24 @@ export interface Interieur {
   largeEcran?: number; branches?: boolean;
   /** Poste dépouillé des électriques : grand écran mince à carte claire, planche nue, contre-portes entre les roues. */
   epure?: boolean;
+  /** Poste de course dessiné à part (habitaclePiste.ts). */
+  poste?: "piste";
+  /** Carreaux croisés (assise et dossier) : remplace les simples bandes verticales. */
+  carreaux?: { base: number; rouge: number; clair: number };
+  /** Façade centrale orientée vers le conducteur. */
+  oriente?: boolean;
+  /** Teinte d'éclairage d'ambiance (portes, bandeau), distincte des cadrans. */
+  ambiance?: number;
+  /** Forme du moyeu de volant : coussin rond cerclé ou bol profond des anciennes. */
+  moyeu?: "rond" | "bol";
+  /** Filet coloré sur la branche basse et le haut de jante du volant. */
+  liseretVolant?: number;
+  /** Palettes de changement de rapport derrière les branches horizontales. */
+  palettes?: boolean;
+  /** Style de levier / sélecteur de boîte. */
+  pommeau?: "balle" | "double" | "bascule" | "sport";
+  /** Habillage spécifique de génération (sans effet sur les autres voitures). */
+  facade?: "g1" | "g2" | "g3" | "g4" | "g7" | "g8";
 }
 
 const NOIR = 0x1c1d21, ANTHRACITE = 0x2a2c31, GRIS = 0x4a4d53, GRIS_CLAIR = 0x8b8d8f, BEIGE = 0x9c8462, SABLE = 0xb7a88c, FAUVE = 0x8a4b22, COGNAC = 0x6e3a1c, BLANC = 0xd8d8d4, ROUGE = 0x8e1420, BRUN = 0x4a3426;
@@ -104,16 +122,17 @@ const MODELES: Record<string, Part> = {
   s16: { ecran: "aucun", aerateurs: "ronds", decor: "alu", hautDecor: 0.03, fond: 0xdcdcd6, sellerie: ANTHRACITE, bourrelets: ROUGE, lueur: AMBRE },
   swift: { combine: "tunnels", ecran: "integre", centre: "haut", branches: true, meplat: true, aerateurs: "ronds", decor: "noir", hautDecor: 0.03, piqure: 0xb5121b, couronne: 0xa31621, sellerie: ANTHRACITE, bourrelets: NOIR, lueur: ROUGE_NUIT },
   // Compactes
-  mistral: { meplat: true, decor: "noir", hautDecor: 0.02, sellerie: 0x373a41, centre: "haut", branches: true },
-  gti7: { meplat: true, decor: "noir", hautDecor: 0.034, piqure: 0xb5121b, sellerie: GRIS, bourrelets: NOIR, levier: "selecteur" },
-  gti: { combine: "dalle", ecran: "continu", meplat: true, aerateurs: "fente", decor: "carbone", hautDecor: 0.034, piqure: 0x2f7fe0, bourrelets: NOIR, levier: "rien" },
+  mistral: { facade: "g7", combine: "deux", ecran: "integre", centre: "haut", oriente: true, meplat: true, moyeu: "rond", branches: true, pommeau: "sport", decor: "alu", teinteDecor: 0x5c616a, hautDecor: 0.024, sellerie: 0x32353c, bourrelets: 0x222429, lueur: BLANC_NUIT, ambiance: 0xd6e4ff },
+  tarn32: { facade: "g4", combine: "tunnels", ecran: "aucun", autoradio: true, auxiliaires: 0, decor: "alu", teinteDecor: 0xb6bcc4, hautDecor: 0.026, planche: 0x1a1c21, bas: 0x17181d, portes: 0x1b1d22, moyeu: "rond", branches: true, pommeau: "sport", sellerie: 0x22252b, bourrelets: 0x14161a, piqure: 0x3b6fd8, lueur: 0x2b6bff, ambiance: 0x2b6bff },
+  gti7: { facade: "g7", combine: "deux", ecran: "integre", centre: "haut", oriente: true, meplat: true, moyeu: "rond", branches: true, liseretVolant: 0xd0161e, palettes: true, decor: "noir", hautDecor: 0.030, piqure: 0xc8141c, sellerie: 0x45484f, bourrelets: NOIR, carreaux: { base: 0x45484f, rouge: 0xc8141c, clair: 0xd8dade }, levier: "selecteur", pommeau: "double", lueur: BLANC_NUIT, ambiance: ROUGE_NUIT },
+  gti: { facade: "g8", combine: "dalle", ecran: "continu", oriente: true, meplat: true, moyeu: "rond", branches: true, liseretVolant: 0x2f7fe0, palettes: true, aerateurs: "fente", decor: "carbone", hautDecor: 0.030, sellerie: 0x202228, bourrelets: 0x141519, piqure: 0x2f7fe0, levier: "rien", pommeau: "bascule", lueur: 0x3d8bff, ambiance: 0x2f7fe0 },
   zephyr_r: { combine: "dalle", ecran: "tablette", portes: NOIR, aerateurs: "fente", decor: "alu", hautDecor: 0.024, piqure: 0xb5121b, sellerie: ROUGE, bourrelets: ROUGE, lueur: ROUGE_NUIT },
   altair: { combine: "dalle", ecran: "integre", volant: "aplati", decor: "carbone", hautDecor: 0.034, piqure: 0x7fb23a, bourrelets: NOIR, levier: "selecteur" },
   // Anciennes
   chamois: { tetesAr: false, combine: "central", ecran: "aucun", volant: "deux", decor: "noir", hautDecor: 0.03, planche: 0x17181b, bas: 0x2b2522, sellerie: 0x5a1a1c, bourrelets: 0x5a1a1c, portes: 0x5a1a1c },
   berlinette: { decor: "noir", hautDecor: 0.06, volant: "bois", rayonVolant: 0.175, sellerie: 0x17181b, bourrelets: 0x17181b, portes: 0x17181b, bas: 0x202125 },
   bronco68: { tetesAr: false, combine: "tunnels", ecran: "aucun", volant: "bois", aerateurs: "ronds", decor: "alu", teinteDecor: 0x8e9298, hautDecor: 0.05, planche: 0x151619, bas: 0x1b1c1f, portes: 0x1b1c1f, sellerie: 0x17181b, bourrelets: 0x17181b, lueur: VERT_NUIT },
-  griffe19: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: 0x55585e, bourrelets: 0x1d1e21, tetes: 0x1d1e21, tetesAr: false, tapis: 0x72161b, lisere: 0xc8141c }, tarn1800: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: VERT_NUIT, sellerie: GRIS, tetesAr: false }, grenadine16: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: 0x26304a, couronne: null, fond: 0x1a2f6b, tetesAr: false },
+  griffe19: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: 0x55585e, bourrelets: 0x1d1e21, tetes: 0x1d1e21, tetesAr: false, tapis: 0x72161b, lisere: 0xc8141c }, tarn1800: { facade: "g1", combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x1d1e22, bas: 0x1a1b1e, portes: 0x1d1e22, lueur: VERT_NUIT, sellerie: 0x3b3e44, bourrelets: 0x18191d, carreaux: { base: 0x3b3e44, rouge: 0xc8161e, clair: 0xd8dadf }, lisere: 0xc8161e, moyeu: "bol", pommeau: "balle", tetesAr: false }, tarn16s: { facade: "g2", combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x1c1d22, bas: 0x18191d, portes: 0x1d1e23, lueur: VERT_NUIT, sellerie: 0x353840, bourrelets: 0x18191e, carreaux: { base: 0x353840, rouge: 0xc41820, clair: 0xd0d4da }, moyeu: "bol", pommeau: "balle", tetesAr: false }, tarn28: { facade: "g3", combine: "deux", ecran: "aucun", autoradio: true, auxiliaires: 0, decor: "noir", hautDecor: 0.024, planche: 0x1d1e23, bas: 0x191a1e, portes: 0x1d1e23, fond: 0xd0d4da, lueur: VERT_NUIT, sellerie: 0x2a2d33, bourrelets: 0x18191e, pommeau: "sport" }, grenadine16: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: 0x26304a, couronne: null, fond: 0x1a2f6b, tetesAr: false },
   isar23: { combine: "deux", ecran: "aucun", auxiliaires: 0, decor: "noir", lueur: AMBRE, sellerie: ANTHRACITE }, isar343: { combine: "deux", ecran: "aucun", decor: "alu", lueur: AMBRE, sellerie: NOIR },
   kaminari: { combine: "trois", ecran: "aucun", decor: "noir", lueur: AMBRE, sellerie: NOIR }, godai34: { combine: "trois", ecran: "tablette", decor: "noir", lueur: ROUGE_NUIT, sellerie: ANTHRACITE },
   saetta: { combine: "bloc", ecran: "aucun", auxiliaires: 3, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: SABLE }, raiden: { combine: "trois", ecran: "aucun", decor: "noir", lueur: AMBRE, sellerie: NOIR },
@@ -141,7 +160,7 @@ const MODELES: Record<string, Part> = {
   vipere: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "noir", hautDecor: 0.03, meplat: true, planche: 0x1a1b1e, sellerie: 0x1b1c1f, bourrelets: 0x1b1c1f, portes: 0x1b1c1f, piqure: 0xb9bdc4, fond: 0xd6d6d0, lueur: ROUGE_NUIT, couronne: null, levier: "selecteur" },
   stingray: { combine: "dalle", volant: "aplati", aerateurs: "fente", decor: "carbone", hautDecor: 0.034, sellerie: 0x17181b, bourrelets: 0xb8901c, piqure: 0xe6b422, levier: "rien" },
   // Moteur arrière et supersportives
-  gt3rs: { ecran: "integre", decor: "carbone", repere: 0xe6b422, piqure: 0xb5121b, bourrelets: ROUGE, levier: "selecteur" },
+  gt3rs: { poste: "piste", rayonVolant: 0.176, ecran: "integre", decor: "carbone", repere: 0xe6b422, piqure: 0xb5121b, bourrelets: ROUGE, levier: "selecteur" },
   endurance: { combine: "dalle", ecran: "integre", decor: "alu", hautDecor: 0.024, meplat: false, bas: COGNAC, portes: COGNAC, sellerie: COGNAC, bourrelets: COGNAC, piqure: 0xd9dadc, levier: "selecteur" },
   heritage: { ecran: "aucun", volant: "trois", rayonVolant: 0.182, aerateurs: "rect", decor: "alu", hautDecor: 0.018, bas: FAUVE, portes: FAUVE, sellerie: FAUVE, bourrelets: FAUVE, piqure: 0xe6d9b8, couronne: null, lueur: VERT_NUIT },
   supercar: { ecran: "vertical", piqure: 0xf26419, bourrelets: 0xb04a14 },
@@ -149,6 +168,7 @@ const MODELES: Record<string, Part> = {
   corsaire: { combine: "trois", ecran: "aucun", autoradio: false, couronne: 0xe6b422, aerateurs: "ronds", sellerie: ROUGE, bourrelets: NOIR, piqure: 0xb5121b },
   quaranta: { combine: "feutre", ecran: "aucun", autoradio: false, auxiliaires: 0, meplat: false, rayonVolant: 0.175, aerateurs: "ronds", levier: "manuel", decor: "noir", hautDecor: 0.018, planche: 0x5e606d, bas: 0x545661, portes: 0x2c2d25, sellerie: 0xb3151d, bourrelets: 0xb3151d, piqure: null, lueur: AMBRE },
   belcanto: { combine: "trois", ecran: "aucun", autoradio: true, auxiliaires: 3, meplat: false, rayonVolant: 0.185, aerateurs: "rect", levier: "manuel", decor: "noir", hautDecor: 0.018, bas: 0xa9703a, portes: 0xa9703a, sellerie: 0xb57a40, bourrelets: 0xb57a40, piqure: 0x8a5528, lueur: AMBRE },
+  cantata: { combine: "trois", ecran: "aucun", autoradio: false, auxiliaires: 3, volant: "bois", meplat: false, rayonVolant: 0.19, aerateurs: "ronds", levier: "manuel", decor: "noir", hautDecor: 0.016, planche: 0x1a1b1f, bas: 0x26282e, portes: 0x2a2c32, sellerie: 0x233352, bourrelets: 0x233352, tapis: 0x3b3e45, banquette: false, tetesAr: false, piqure: null, lueur: AMBRE },
   absolue: { combine: "trois", meplat: true, ecran: "aucun", autoradio: false, decor: "alu", hautDecor: 0.03, aerateurs: "fente", bas: 0x1f3c70, portes: 0x1f3c70, sellerie: 0x1f3c70, bourrelets: 0x1f3c70, piqure: 0xd9dadc, lueur: BLANC_NUIT },
   nevada: { ecran: "vertical", volant: "aplati", aerateurs: "fente", decor: "alu", hautDecor: 0.024, bas: 0x1d4a50, sellerie: 0x1d4a50, bourrelets: NOIR, piqure: 0x35c4cc },
   eclair_r2: { ...NU, ecran: "vertical", volant: "demi", decor: "carbone", teinteDecor: undefined, bas: BLANC, portes: BLANC, sellerie: BLANC, bourrelets: NOIR },

@@ -29,6 +29,11 @@ test("chrono : sortie de piste, coupe et contresens annulent le tour ; le suivan
   const d = new ChronoCircuit(plan), g = [...rouler(d, 50, 450, 40), ...rouler(d, 449, 420, 10), ...rouler(d, 420, 1150, 40)]; assert.deepEqual(nul(g), ["contresens"]); assert.equal(tours(g)[0].tour, null);
 });
 test("chrono : reculer puis repasser la ligne ne fabrique pas de tour", () => { const c = new ChronoCircuit(plan), e = [...rouler(c, 50, 110, 20), ...rouler(c, 109, 80, 10), ...rouler(c, 80, 130, 20)]; assert.ok(tours(e).every((t) => t.tour === null && !t.record)); });
+test("chrono : une remise en route sur place garde le temps et le tour, l'écart se lit contre le tour précédent", () => {
+  const c = new ChronoCircuit(plan), L = plan.longueur; rouler(c, plan.ligne - 50, plan.ligne + 300, 40); const t = c.temps; assert.ok(c.enTour && t > 0);
+  c.attendre(2); c.replacer(); c.avancer(1 / 60, plan.ligne + 325, -1, 1, "x", "j"); assert.ok(c.enTour && c.valide && c.temps > t + 2);
+  rouler(c, plan.ligne + 326, plan.ligne + L + 60, 40); assert.ok(c.precedent && c.enTour); rouler(c, plan.ligne + L + 61, plan.ligne + 2 * L + 60, 50); assert.ok(c.ecartPrecedent! < 0);
+});
 test("chrono : abandonner rend le chrono neutre", () => { const c = new ChronoCircuit(plan); rouler(c, 50, 600, 40); c.abandonner(); assert.equal(c.enTour, false); assert.deepEqual(rouler(c, 900, 1050, 40), []); });
 test("chrono : un meilleur tour par véhicule, tenu malgré un stockage abîmé", () => {
   const m = new Map<string, string>(), s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }, t = (vehicule: string, temps: number) => ({ v: 1 as const, circuit: "c", vehicule, temps, secteurs: [temps], date: "2026-12-28" });

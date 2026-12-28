@@ -886,7 +886,7 @@ function solVu(x: number, z: number, y = etageVu(x, z)) { return carteActive.hau
 function lireVu(x: number, z: number, y = etageVu(x, z)) { return carteActive.lireSol(x, z, y); }
 
 /** `y` : altitude de la chaussée visée. Sans elle, la plus haute : l'étage du véhicule avant le saut ne dit rien de l'arrivée. */
-function placerPoint(x: number, z: number, cap: number, vitesse = 0, y?: number) {
+function placerPoint(x: number, z: number, cap: number, vitesse = 0, y?: number, garderTour = false) {
   if (traficActif instanceof Trafic) traficActif.degager(projeter(x, z)?.s ?? 0);
   else traficActif.degager(x, z);
   pilotesPiste?.degager(x, z);
@@ -897,7 +897,7 @@ function placerPoint(x: number, z: number, cap: number, vitesse = 0, y?: number)
   arrivee.oublier(camera); concessionAttendue = null; concessionVisitee = concessionSous(carteActive.concessions, x, z);
   const la = garageProche(x, z, carteActive.garages); garageVu = la && la.dist <= RAYON_GARAGE ? la.garage : null;
   camera.recaler();
-  abandonnerTour();
+  if (garderTour) tour?.replacer(); else abandonnerTour();
   attenteRepart = 0;
   messagePanne = false;
   ralentiFin = 0;
@@ -911,12 +911,12 @@ function placerDepart(p?: PointDepart) {
 function placer(i: number, vitesse = 0) {
   if (!carteActive.estPiste) {
     const rec = carteActive.surPlace(v.x, v.z, v.y, v.cap) ?? carteActive.recaler(v.x, v.z, v.y);
-    placerPoint(rec.x, rec.z, rec.cap, vitesse, rec.y);
+    placerPoint(rec.x, rec.z, rec.cap, vitesse, rec.y, true);
     return;
   }
   const idx = (i + PISTE.length) % PISTE.length;
   const p = PISTE[idx];
-  placerPoint(p.x - p.tz * 2.25, p.z + p.tx * 2.25, Math.atan2(p.tx, -p.tz), vitesse);
+  placerPoint(p.x - p.tz * 2.25, p.z + p.tx * 2.25, Math.atan2(p.tx, -p.tz), vitesse, undefined, true);
 }
 
 function sauverPositionCourante() {
@@ -2693,8 +2693,7 @@ function agir(a: Action) {
     if (v.panneSeche) v.remplir(v.capaciteReservoir * 0.5);
     if (proposerDepannage()) return;
     const facture = reparerVehicule(v);
-    placer(projeter(v.x, v.z)?.index ?? 0);
-    abandonnerTour();
+    placer(projeter(v.x, v.z)?.index ?? 0); // le chrono continue
     dire(avecFacture("Véhicule replacé", facture), facture ? 4 : 1.4);
   }
   else if (a === "pluie") { if (meteo.averse) meteo.arreter(); pluie(!mouille); dire(mouille ? "Route mouillée" : "Route sèche"); }
@@ -2757,7 +2756,7 @@ function chronoActif(): ChronoCircuit | null {
 }
 const MOTIFS = { "hors piste": "sortie de piste", coupe: "piste coupée", contresens: "contresens" } as const;
 function chronometrer(dt: number) {
-  const t = chronoActif(); if (!t || v.chute) return;
+  const t = chronoActif(); if (!t) return; if (v.chute) { t.attendre(dt); return; }
   const c = carteActive.circuit; let s: number, bord: number;
   if (c) { const p = projeterCircuit(c.points, v.x, v.z, rangTour); rangTour = p.i; s = p.s; bord = p.bord; } else { const p = projeter(v.x, v.z); if (!p) return; s = p.s; bord = -1; }
   for (const e of t.avancer(dt, s, bord, Math.abs(v.vitesse) * dt * 2, cleTour, new Date().toLocaleDateString("sv"))) {
@@ -2771,14 +2770,14 @@ function chronometrer(dt: number) {
 }
 /** Ligne du tableau de bord. */
 function texteTour(): string {
-  const t = chronoActif(); if (!t) return ""; const m = t.meilleur ? `Meilleur ${tempsTexte(t.meilleur.temps / 1000, 2)}` : "";
-  return t.enTour ? `Tour ${tempsTexte(t.temps)}${t.valide ? "" : " (non valable)"}${t.dernierEcart === null ? "" : `   ${ecartTexte(t.dernierEcart)}`}${m && `   ${m}`}` : m;
+  const t = chronoActif(); if (!t?.enTour) return "";
+  return `Tour ${tempsTexte(t.temps)}${t.ecartPrecedent === null ? "" : `   ${ecartTexte(t.ecartPrecedent)}`}`;
 }
 /** Pastille du circuit, visible aussi au doigt. */
 function tableauTour() {
   const t = chronoActif(); if (!t) return undefined;
   if (courseKart) { const a = progresKarts(), p = courseKart.place(a); return { temps: tempsTexte(courseKart.temps), valide: true, ecart: "", meilleur: `P${p}/${a.length + 1} • tour ${courseKart.tour}/${courseKart.tours}` }; }
-  return { temps: tempsTexte(t.enTour ? t.temps : t.dernier ?? 0), valide: t.valide, ecart: t.dernierEcart === null ? "" : ecartTexte(t.dernierEcart), meilleur: t.meilleur ? `Meilleur ${tempsTexte(t.meilleur.temps / 1000, 2)}` : enTouriste() ? "Du pont au portique" : "" };
+  return { temps: tempsTexte(t.enTour ? t.temps : t.dernier ?? 0), valide: t.valide, ecart: t.ecartPrecedent === null ? "" : ecartTexte(t.ecartPrecedent), meilleur: "" };
 }
 /** Circuit : véhicule remis en état et posé au dernier départ choisi, arrêté ou lancé. */
 function recommencerTour() {
@@ -3133,7 +3132,7 @@ function avancer(dt: number) {
   }
   // Chute moto ou tonneau voiture
   if (v.chute) {
-    if (!avaitChute) { dire(`${v.genre === "moto" ? "Chute" : "Tonneau"} : ${v.raisonChute}`, 2.6); abandonnerTour(); }
+    if (!avaitChute) { dire(`${v.genre === "moto" ? "Chute" : "Tonneau"} : ${v.raisonChute}`, 2.6); }
     // Une chute seule secoue aussi le colis et le passager.
     if (!tombait && fort < 1) (epreuve ? (x: number) => epreuve!.choc(x) : (x: number) => livraisons.subirChocCargaison(x))(Math.max(8, v.vitesse * 0.5));
     if (v === moto && !tombait) {

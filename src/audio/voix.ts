@@ -35,6 +35,7 @@ export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
   if (/v8.*vilebrequin plat/.test(a)) return v("v8plat", 8);
   // Vilebrequin en croix : turbos dans le V (école allemande, étouffée et régulière) ou atmosphérique/compresseur (américaine, bancs séparés).
   if (/v8/.test(a)) return v(suralimente ? "v8turbo" : "v8", 8);
+  if (/v6.*(étroit|15°)/.test(a)) return v("v6etroit", 6);
   if (/v6/.test(a)) return v("v6", 6);
   if (/flat-6/.test(a)) return v("flat6", 6);
   if (/6 cyl/.test(a)) return v("l6", 6);

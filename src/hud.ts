@@ -586,14 +586,14 @@ export class Hud {
     return zoneRouge;
   }
 
-  /** Temps du tour, écart au dernier passage et meilleur tour ; rend la hauteur occupée. */
+  /** Temps du tour (rouge s'il n'est plus valable) et écart avec le tour précédent ; place et tour en course de kart ; rend la hauteur occupée. */
   private dessinerChrono(t: NonNullable<ContexteHud["chrono"]>, droite: number, y: number, dpr: number): number {
     const c = this.c;
-    const { temps, valide, ecart, meilleur } = t, l = 172 * dpr, h = (meilleur || !valide ? 62 : 42) * dpr, x = droite - l;
+    const { temps, valide, ecart, meilleur } = t, l = 172 * dpr, h = (meilleur ? 62 : 42) * dpr, x = droite - l;
     c.save(); rectArrondi(c, x, y, l, h, 10 * dpr); c.fillStyle = ENCRE; c.fill(); c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke(); c.textBaseline = "middle";
     c.textAlign = "left"; c.font = `700 ${23 * dpr}px ${POLICE}`; c.fillStyle = valide ? PAPIER : ROUGE; c.fillText(temps, x + 12 * dpr, y + 22 * dpr);
-    c.textAlign = "right"; c.font = `700 ${15 * dpr}px ${POLICE}`; c.fillStyle = ecart.startsWith("+") ? ROUGE : VERT; if (valide) c.fillText(ecart, x + l - 12 * dpr, y + 23 * dpr);
-    if (meilleur || !valide) { c.textAlign = "left"; c.font = `600 ${12 * dpr}px ${POLICE}`; c.fillStyle = valide ? "#d5deea" : ROUGE; c.fillText(valide ? meilleur : "Tour non valable", x + 12 * dpr, y + 47 * dpr); }
+    c.textAlign = "right"; c.font = `700 ${15 * dpr}px ${POLICE}`; c.fillStyle = ecart.startsWith("+") ? ROUGE : VERT; c.fillText(ecart, x + l - 12 * dpr, y + 23 * dpr);
+    if (meilleur) { c.textAlign = "left"; c.font = `600 ${12 * dpr}px ${POLICE}`; c.fillStyle = "#d5deea"; c.fillText(meilleur, x + 12 * dpr, y + 47 * dpr); }
     c.restore();
     return h;
   }

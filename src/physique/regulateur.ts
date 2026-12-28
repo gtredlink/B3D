@@ -38,7 +38,7 @@ const complet = (annee: number, plus: Partial<Equipement> = {}) => adaptatif(ann
 export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<string, Equipement> } = {
   voiture: {
     citadine: simple(2018), luciole: simple(2012), mirabelle: simple(2014), estuaire: simple(2014), belvedere: simple(2020), pastille: simple(2018), codru: simple(2014), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), mulet: simple(2018),
-    rallye: simple(2008), kitsune_370: simple(2009), godai: simple(2009), isar343: simple(2001), kaminari: simple(1993), raiden: simple(1990),
+    rallye: simple(2008), kitsune_370: simple(2009), godai: simple(2009), isar343: simple(2001), tarn32: simple(2002), kaminari: simple(1993), raiden: simple(1990),
     gt3rs: simple(2018), gransport: simple(2017), sterling: simple(2018), stingray: simple(2022), vipere: simple(2015), riviera: simple(2016),
     baroudeur: simple(2019, { voie: "bord" }), eclair_roadster: simple(2008),
     // Boîte manuelle : la distance est tenue, mais jamais jusqu'à l'arrêt.

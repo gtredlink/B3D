@@ -7,7 +7,7 @@ export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | 
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -111,6 +111,9 @@ const MODELES: Record<string, Part> = {
   bronco68: { optique: "rond", feu: "tribar", calandre: "large", jante: "muscle60", pneu: 0.225, echappement: "double", becquet: false },
   griffe19: { optique: "rect", feu: "rect", calandre: "barres", jante: "hublots", pneu: 0.185, echappement: "double", becquet: true },
   tarn1800: { optique: "rond", feu: "rect", calandre: "barres", jante: "multi", pneu: 0.185, echappement: "simple", becquet: false },
+  tarn16s: { optique: "quad_rond", feu: "rect", calandre: "barres", jante: "croisillon", pneu: 0.185, echappement: "double", becquet: true },
+  tarn28: { optique: "amande", feu: "rect", calandre: "barres", jante: "croisillon", pneu: 0.205, echappement: "double", becquet: true },
+  tarn32: { optique: "double", feu: "rect", calandre: "barres", jante: "multi", pneu: 0.225, echappement: "double", becquet: true },
   grenadine16: { optique: "rect", feu: "rect", calandre: "fine", jante: "multi", pneu: 0.185, echappement: "simple", becquet: true },
   isar23: { optique: "double", feu: "rect", calandre: "double", jante: "croisillon", pneu: 0.225, echappement: "double" },
   isar343: { optique: "ange", feu: "lame", calandre: "double", jante: "croisillon", pneu: 0.245, echappement: "quad" },
@@ -148,6 +151,7 @@ const MODELES: Record<string, Part> = {
   corsaire: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "vedette", pneu: 0.295, echappement: "double" },
   quaranta: { optique: "escamotable", feu: "quad_rond", calandre: "basse", jante: "boulonnee", pneu: 0.305, echappement: "central" },
   belcanto: { optique: "escamotable", feu: "quad_rond", calandre: "basse", jante: "cinq", pneu: 0.255, echappement: "quad" },
+  cantata: { optique: "rond", feu: "rond", calandre: "ovale", jante: "rayons", pneu: 0.195, echappement: "quad", becquet: false },
   tempete: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "croisillon", pneu: 0.305, echappement: "central" },
   absolue: { optique: "quad_led", feu: "bandeau", calandre: "fer", jante: "croisillon", pneu: 0.305, echappement: "central" },
   eclair_r2: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "cinqDouble", pneu: 0.305, echappement: "simple" },

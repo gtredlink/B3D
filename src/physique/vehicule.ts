@@ -43,7 +43,7 @@ export const PAS = 0.001;
 /** Point de contact d'une roue, pour la fumée et les traces. */
 export interface Contact { id: number; x: number; z: number; usage: number; sol: Sol; arriere: boolean }
 
-export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "cp4" | "v4" | "boxer" | "l6" | "flat6" | "v8" | "v8turbo" | "v10" | "elec" | "v6" | "l5" | "v12" | "w16" | "diesel" | "boxer2" | "ltwin" | "v8plat" | "mono2t" | "vtwin2t";
+export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "cp4" | "v4" | "boxer" | "l6" | "flat6" | "v8" | "v8turbo" | "v10" | "elec" | "v6" | "v6etroit" | "l5" | "v12" | "w16" | "diesel" | "boxer2" | "ltwin" | "v8plat" | "mono2t" | "vtwin2t";
 export interface SpecTurbo { boost: number; tempsReponse: number; seuilRpm: number
   /** Présence sonore : 1 pour un turbo moderne étouffé ; au-delà de 2, gros turbo d'époque qui souffle, siffle et refoule. */
   voix?: number;

@@ -171,13 +171,27 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
     for (let i = 0; i < 5; i++) so.geo(branche([[r0, r * 0.100, xf - 0.040, (i / 5) * TAU], [r1 * 0.55, r * 0.086, xf - 0.034, (i / 5) * TAU], [r1 * 0.84, r * 0.120, xf - 0.034, (i / 5) * TAU]], ep), M.ALU, couleur);
     so.geo(tour([[r1 + 0.012, xf + 0.004], [r1 * 0.95, xf - 0.004], [r1 * 0.88, xf - 0.032], [r1 * 0.78, xf - 0.036]], seg), M.CHROME, 0xd9dde2);
     if (fin >= 1) for (let i = 0; i < 10; i++) so.geo(new THREE.BoxGeometry(0.008, 0.008, 0.008).translate(xf - 0.034, Math.cos((i / 10) * TAU) * r1 * 0.83, Math.sin((i / 10) * TAU) * r1 * 0.83), M.FONTE, 0x6d737b);
+  } else if (style === "rayons") {
+    // Jante à rayons d'époque : voile chromé profond, double nappe croisée de fins rayons et écrou central à trois ailettes.
+    so.geo(tour([[r1 + 0.012, xf + 0.008], [r1 * 0.96, xf + 0.002], [r1 * 0.89, xf - 0.024], [r1 * 0.81, xf - 0.032]], seg), M.CHROME, 0xdce0e6);
+    const nRay = fin >= 1 ? 14 : 8, wRay = r * 0.011;
+    for (let i = 0; i < nRay; i++) {
+      const a = (i / nRay) * TAU;
+      so.geo(branche([[r0 * 1.15, wRay, xf - 0.008, a], [r1 * 0.93, wRay * 0.9, xf - 0.002, a + 0.46]], 0.006), M.CHROME, 0xdce0e6);
+      so.geo(branche([[r0 * 1.25, wRay, xf - 0.044, a + Math.PI / nRay], [r1 * 0.92, wRay * 0.9, xf - 0.018, a + Math.PI / nRay - 0.46]], 0.006), M.CHROME, 0xc3c8ce);
+    }
+    so.geo(tour([[r0 * 1.5, xf - 0.046], [r0 * 1.3, xf + 0.002], [r0 * 0.72, xf + 0.010], [0.001, xf + 0.014]], Math.min(seg, 18)), M.CHROME, 0xe2e6eb);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU;
+      so.geo(branche([[r0 * 0.35, r * 0.022, xf + 0.010, a], [r0 * 1.95, r * 0.016, xf + 0.016, a]], 0.010), M.CHROME, 0xe2e6eb);
+    }
   } else if (style === "cinq") rayons(5, r * 0.12, r * 0.1, 0.035);
   else if (style === "six") rayons(6, r * 0.13, r * 0.12, 0.02);
   else if (style === "cinqDouble") { rayons(5, r * 0.038, r * 0.034, 0.035, 0.12, -0.13); rayons(5, r * 0.038, r * 0.034, 0.035, -0.12, 0.13); }
   else if (style === "multi") rayons(fin >= 1 ? 12 : 8, r * 0.028, r * 0.03, 0.03);
   else if (style === "turbine") rayons(fin >= 1 ? 9 : 7, r * 0.05, r * 0.07, 0.03, 0.42);
   else { rayons(6, r * 0.045, r * 0.03, 0.035, 0.2, -0.05); rayons(6, r * 0.045, r * 0.03, 0.035, -0.2, 0.05); }
-  if (style !== "tole") {
+  if (style !== "tole" && style !== "rayons") {
     // Moyeu, cache central et 5 écrous chromés.
     so.geo(tour([[r0 * 1.7, xf - 0.06], [r0 * 1.55, xf - 0.036], [r0 * 0.8, xf - 0.03], [0.001, xf - 0.03]], Math.min(seg, 18)), M.ALU, couleur);
     so.geo(tour([[r0 * 0.78, xf - 0.03], [r0 * 0.7, xf - 0.024], [0.001, xf - 0.023]], Math.min(seg, 14)), M.LAQUE, 0x17181b);

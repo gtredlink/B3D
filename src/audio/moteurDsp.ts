@@ -45,6 +45,8 @@ export interface ProfilMoteur {
   grain?: number;
   /** Bruit d'admission à l'ouverture des gaz, plus fort dans les tours (0 = aucun). */
   admission?: number;
+  /** Admission de carburateurs filtrée dans le médium chaud, non écrasée à haut régime ; atténue les impulsions normales en montant (0 = aucun). */
+  carbus?: number;
   /** Timbre métallique : le front raide de chaque onde fait parler les tubes (deux bosses larges autour de `metalHz`). Calé sur le moteur, sans bruit ni note tenue (0 = aucun). */
   metal?: number;
   metalHz?: number;
@@ -189,6 +191,15 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
     bodyHz: 102, bodyDb: 5.5, barkHz: 570, barkDb: 5.0,
     cutoffBase: 460, cutoffMax: 2300, pop: 0.50, gain: 0.74,
   },
+  v6etroit: {
+    // V6 étroit à 15° : ordre 3 et multiples dominants, légère irrégularité d'angles et de conduits, grave chaud puis chant légèrement métallique.
+    angles: [0, 123, 240, 363, 480, 603], poids: [1.11, 0.89, 1.09, 0.91, 1.10, 0.90],
+    freqDebut: 158, freqPot: 84, decay: 29, h2: 0.28, h3: 0.14, pulseGain: 0.62,
+    ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.22, 0.56, 0.24, 0.30], harmoniqueGain: 0.44,
+    souffle: 0.08, grain: 0.38, admission: 0.14, metal: 1.25, metalHz: 1080,
+    bodyHz: 112, bodyDb: 5.5, barkHz: 780, barkDb: 4.5,
+    cutoffBase: 500, cutoffMax: 2400, pop: 0.34, gain: 0.74,
+  },
   l5: {
     // 5 en ligne, un allumage tous les 144° : l'ordre 2,5 et son battement font la voix des groupe B
     angles: [0, 144, 288, 432, 576], poids: [1.10, 0.92, 1.06, 0.88, 1.04],
@@ -276,7 +287,7 @@ const PROFILS_BASE: Record<TypeSonMoteur, ProfilMoteur> = {
 export interface FicheSonore { architecture: string; categorie: string; rupteur: number; couple?: readonly (readonly [number, number])[] }
 
 /** Cylindrée unitaire de référence de chaque voix, cm³. */
-const UNITAIRE: Partial<Record<TypeSonMoteur, number>> = { mono: 400, twin: 400, vtwin: 700, ltwin: 470, boxer2: 620, triple: 320, i4: 420, cp4: 250, v4: 275, boxer: 550, l6: 500, flat6: 650, v6: 560, l5: 500, v8: 650, v8turbo: 500, v8plat: 560, v10: 520, v12: 540, w16: 500, diesel: 480, mono2t: 125, vtwin2t: 125 };
+const UNITAIRE: Partial<Record<TypeSonMoteur, number>> = { mono: 400, twin: 400, vtwin: 700, ltwin: 470, boxer2: 620, triple: 320, i4: 420, cp4: 250, v4: 275, boxer: 550, l6: 500, flat6: 650, v6: 560, v6etroit: 465, l5: 500, v8: 650, v8turbo: 500, v8plat: 560, v10: 520, v12: 540, w16: 500, diesel: 480, mono2t: 125, vtwin2t: 125 };
 
 /**
  * Décline une voix pour un modèle précis. Un gros cylindre sonne plus bas et plus long ; un turbo étouffe l'échappement ;
@@ -316,10 +327,10 @@ function decliner(p: ProfilMoteur, id: string, typeSon: TypeSonMoteur, genre: "m
 }
 
 /** Rugosité d'échappement par architecture : forte sur les gros coups espacés, discrète sur les moteurs lisses. */
-const GRAIN: Partial<Record<TypeSonMoteur, number>> = { mono: 0.55, twin: 0.5, vtwin: 0.55, ltwin: 0.55, boxer2: 0.5, triple: 0.4, i4: 0.32, cp4: 0.4, v4: 0.4, boxer: 0.42, l5: 0.36, l6: 0.28, flat6: 0.32, v6: 0.32, v8: 0.45, v8turbo: 0.4, v8plat: 0.36, v10: 0.28, v12: 0.2, w16: 0.26, diesel: 0.3 };
+const GRAIN: Partial<Record<TypeSonMoteur, number>> = { mono: 0.55, twin: 0.5, vtwin: 0.55, ltwin: 0.55, boxer2: 0.5, triple: 0.4, i4: 0.32, cp4: 0.4, v4: 0.4, boxer: 0.42, l5: 0.36, l6: 0.28, flat6: 0.32, v6: 0.32, v6etroit: 0.38, v8: 0.45, v8turbo: 0.4, v8plat: 0.36, v10: 0.28, v12: 0.2, w16: 0.26, diesel: 0.3 };
 
 /** Éclat métallique par famille. Rien sur les monos et les V8 à vilebrequin plat ou à turbos, réglés à l'oreille sans lui. */
-const METAL: Partial<Record<TypeSonMoteur, number>> = { twin: 0.4, ltwin: 0.6, triple: 1.6, i4: 0.7, cp4: 1.0, v4: 1.0, boxer: 0.4, l5: 1.3, l6: 1.3, flat6: 1.3, v6: 0.8, v8: 0.4, v10: 1.2, v12: 1.2 };
+const METAL: Partial<Record<TypeSonMoteur, number>> = { twin: 0.4, ltwin: 0.6, triple: 1.6, i4: 0.7, cp4: 1.0, v4: 1.0, boxer: 0.4, l5: 1.3, l6: 1.3, flat6: 1.3, v6: 0.8, v6etroit: 1.35, v8: 0.4, v10: 1.2, v12: 1.2 };
 
 /** Chant continu des calages particuliers : seuls les ordres que leurs explosions excitent vraiment, sinon on entendrait un autre moteur par-dessus. */
 const CALAGES: Record<string, Partial<ProfilMoteur>> = {
@@ -336,6 +347,10 @@ const REGLAGES_VOIX: Record<string, Partial<ProfilMoteur>> = {
   kart390: { bodyHz: 205, freqPot: 92, decay: 28, basse: 0.18, barkHz: 430, barkDb: 4.5, cutoffBase: 900, cutoffMax: 2300, h2: 0.3, h3: 0.13, pop: 0.4 }, // petit mono industriel à pot court : rond, un peu râpeux
   // Fourgon à injection moderne, cabine isolée : quatre coups presque égaux, ordre 2 rond, claquement feutré, rien de râpeux dans les tours
   ambulance: { poids: [1.08, 0.93, 1.04, 0.95], freqDebut: 142, freqPot: 56, decay: 30, h2: 0.34, h3: 0.12, pulseGain: 0.74, ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.10, 0.14, 0.52, 0.12], harmoniqueGain: 0.10, claque: 0.34, grain: 0.22, souffle: 0.05, admission: 0.05, bodyHz: 78, barkHz: 560, barkDb: 1.5, cutoffBase: 750, cutoffMax: 1450 },
+  // Quatre-cylindres 1.8 16S d'époque : franc, un peu rauque, propre dans les tours sans stridence.
+  tarn16s: { freqDebut: 192, freqPot: 102, decay: 30, h2: 0.24, h3: 0.13, pulseGain: 0.62, ordres: [1.0, 2.0, 4.0, 6.0], ordresGain: [0.16, 0.56, 0.30, 0.10], harmoniqueGain: 0.36, grain: 0.38, admission: 0.16, metal: 0.65, metalHz: 980, bodyHz: 138, bodyDb: 4.5, barkHz: 720, barkDb: 3.5, cutoffBase: 560, cutoffMax: 2350, pop: 0.38 },
+  // V6 étroit 3.2 : même famille que le 2.8, plus ample, plus grave, admission un peu plus présente.
+  tarn32: { freqDebut: 148, freqPot: 78, decay: 28, bodyHz: 102, bodyDb: 6.5, admission: 0.16, ordresGain: [0.20, 0.58, 0.22, 0.32], cutoffMax: 2350 },
 };
 
 /** Boxer à collecteurs égaux : les deux bancs arrivent régulièrement au pot, il gronde sans le battement des collecteurs inégaux. */
@@ -566,6 +581,18 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
       return { ...d, freqDebut: d.freqDebut * 1.06, freqPot: d.freqPot * 1.05, pulseGain: 0.54, ordresGain: [0.13, 0.56, 0.34, 0.11], harmoniqueGain: 0.34, grain: 0.32, admission: 0.24, bodyDb: d.bodyDb - 0.8, barkHz: 980, barkDb: 3.0, cutoffBase: Math.max(d.cutoffBase, 640), cutoffMax: 3450, metal: 0.65, metalHz: 1220, metalSeuil: 0.56, pop: 0.35 };
     }
+    case "cantata":
+      // V12 3.0 à 60° et six carburateurs double corps : ordre 6 dominant, 3 et 12 en soutien, montée lisse et chantante jusqu'à 7 900 tr/min
+      return {
+        ...p,
+        poids: [1.03, 0.98, 1.01, 0.98, 1.03, 0.98, 1.01, 0.98, 1.03, 0.98, 1.01, 0.98],
+        cames: 0.18,
+        freqDebut: 245, freqPot: 155, decay: 44, h2: 0.22, h3: 0.11, pulseGain: 0.46,
+        ordres: [3.0, 6.0, 9.0, 12.0], ordresGain: [0.34, 0.72, 0.08, 0.17], harmoniqueGain: 0.58,
+        grain: 0.22, admission: 0.40, carbus: 1.15, souffle: 0.045, metal: 0.58, metalHz: 840,
+        bodyHz: 185, bodyDb: 4.0, barkHz: 820, barkDb: 4.0,
+        cutoffBase: 760, cutoffMax: 2300, pop: 0.72, gain: 0.68,
+      };
     default:
       return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
   }
@@ -599,7 +626,7 @@ export class SyntheMoteur {
   private elecPhase = 0;
   private gearPhase = 0;
   private limite = 0; private rondeur = 0; private raideur = 0; private biais = 0; private rude = 1; private rudeCible = 1; private reste = 0; private grainEnv = 0; private grainA = 0; private grainB = 0; private flotte = 0; private flotteCible = 0; private ferme = 0; private ouvre = 0;
-  private secousse = 0; private sousBas = 0; private sousBande = 0; private claqueEnv = 0; private claqueA = 0; private claqueB = 0;
+  private secousse = 0; private sousBas = 0; private sousBande = 0; private claqueEnv = 0; private claqueA = 0; private claqueB = 0; private carbA = 0; private carbB = 0;
 
   constructor(sampleRate: number, profil: ProfilMoteur) {
     this.sr = sampleRate;
@@ -687,7 +714,8 @@ export class SyntheMoteur {
           * (p.rate && this.alea() < p.rate * Math.max(charge < 0.06 ? 0.55 : 0, 1 - fracRpm * 2.4 - charge) ? 0.3 : 1);
         // La voix reprise sonne encore dans les tours : ce qu'il en reste s'éteint en une milliseconde, sinon chaque coup claque.
         this.reste += (Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * charge) * (1 + plein)) * v.env * v.att;
-        v.env = amp * (1 - this.ferme * (0.2 + this.alea() * 0.7));
+        const fondu = p.carbus ? 1 - 0.94 * Math.min(1, Math.max(0, (fracRpm - 0.14) / 0.18)) : 1;
+        v.env = amp * fondu * (1 - this.ferme * (0.2 + this.alea() * 0.7));
         if (p.basse) this.secousse += amp * (1 - this.ferme * 0.5);
         if (p.grain) this.grainEnv = this.grainEnv * 0.3 + amp * (1 + (this.alea() - 0.5) * 0.5 * libreJeu) * (0.55 + 0.45 * charge);
         if (p.claque) this.claqueEnv = (p.poids[i] ?? 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * charge) * (1 - 0.5 * fracRpm);
@@ -771,7 +799,15 @@ export class SyntheMoteur {
       }
       corps = onde * (1 - libre * 0.25) + this.rondeur * (this.rude += (this.rudeCible - this.rude) * (600 / this.sr)) * libre * 1.7 * (p.bande ? 0.5 + 0.8 * plein : 1);
     }
-    const brut = (claque + gaz + corps + eclat + airGrave) * p.gain;
+    let carb = 0;
+    if (p.carbus) {
+      const mod = 0.38 + 0.62 * Math.max(0, 0.5 * Math.sin(this.ordPhases[0] * 6.2831853) + 0.5 * Math.sin(this.ordPhases[1] * 6.2831853));
+      const entree = white * mod * p.carbus * this.ouvre * (0.35 + 0.65 * fracRpm) * (1 - 0.8 * this.limite) * (0.1 + 0.9 * pousse);
+      const wC = Math.min(0.4, (6.2831853 * (340 + 480 * fracRpm)) / this.sr);
+      this.carbA += wC * this.carbB; this.carbB += wC * (entree - this.carbA - 0.55 * this.carbB);
+      carb = this.carbB * 0.65;
+    }
+    const brut = (claque + gaz + carb + corps + eclat + airGrave) * p.gain;
     // Filtre coupe-continu (garantit une moyenne strictement nulle)
     const dcFree = brut - this.dcPrevX + 0.995 * this.dcPrevY;
     this.dcPrevX = brut;
@@ -824,7 +860,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     this.elecPhase = 0;
     this.gearPhase = 0;
     this.limite = 0; this.rondeur = 0; this.raideur = 0; this.biais = 0; this.rude = 1; this.rudeCible = 1; this.reste = 0; this.grainEnv = 0; this.grainA = 0; this.grainB = 0; this.flotte = 0; this.flotteCible = 0; this.ferme = 0; this.ouvre = 0;
-    this.secousse = 0; this.sousBas = 0; this.sousBande = 0; this.claqueEnv = 0; this.claqueA = 0; this.claqueB = 0;
+    this.secousse = 0; this.sousBas = 0; this.sousBande = 0; this.claqueEnv = 0; this.claqueA = 0; this.claqueB = 0; this.carbA = 0; this.carbB = 0;
     this.port.onmessage = (e) => {
       const m = e.data;
       if (m.type === "profil") {
@@ -919,7 +955,8 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
           const amp = (p.poids[i] || 1) * (p.grain && angles.length > 2 ? 1 + 0.17 * Math.sin(i * 2.4) : 1) * jit * (0.58 + 0.42 * this.charge) * (p.bande ? 0.6 + 0.55 * plein + 0.5 * Math.max(0, 1 - fracRpm * 2.4) : 1)
             * (p.rate && this.alea() < p.rate * Math.max(this.charge < 0.06 ? 0.55 : 0, 1 - fracRpm * 2.4 - this.charge) ? 0.3 : 1);
           this.reste += (Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein)) * v.env * v.att;
-          v.env = amp * (1 - this.ferme * (0.2 + this.alea() * 0.7));
+          const fondu = p.carbus ? 1 - 0.94 * Math.min(1, Math.max(0, (fracRpm - 0.14) / 0.18)) : 1;
+          v.env = amp * fondu * (1 - this.ferme * (0.2 + this.alea() * 0.7));
           if (p.basse) this.secousse += amp * (1 - this.ferme * 0.5);
           if (p.grain) this.grainEnv = this.grainEnv * 0.3 + amp * (1 + (this.alea() - 0.5) * 0.5 * libreJeu) * (0.55 + 0.45 * this.charge);
           if (p.claque) this.claqueEnv = (p.poids[i] || 1) * (0.7 + this.alea() * 0.6) * (1 - 0.45 * this.charge) * (1 - 0.5 * fracRpm);
@@ -997,7 +1034,15 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
       }
       corps = onde * (1 - libre * 0.25) + this.rondeur * (this.rude += (this.rudeCible - this.rude) * (600 / sr)) * libre * 1.7 * (p.bande ? 0.5 + 0.8 * plein : 1);
     }
-    const brut = (claque + gaz + corps + eclat + airGrave) * p.gain;
+    let carb = 0;
+    if (p.carbus) {
+      const mod = 0.38 + 0.62 * Math.max(0, 0.5 * Math.sin(this.ordPhases[0] * TWO_PI) + 0.5 * Math.sin(this.ordPhases[1] * TWO_PI));
+      const entree = white * mod * p.carbus * this.ouvre * (0.35 + 0.65 * fracRpm) * (1 - 0.8 * this.limite) * (0.1 + 0.9 * pousse);
+      const wC = Math.min(0.4, (TWO_PI * (340 + 480 * fracRpm)) / sr);
+      this.carbA += wC * this.carbB; this.carbB += wC * (entree - this.carbA - 0.55 * this.carbB);
+      carb = this.carbB * 0.65;
+    }
+    const brut = (claque + gaz + carb + corps + eclat + airGrave) * p.gain;
       const dcFree = brut - this.dcPrevX + 0.995 * this.dcPrevY;
       this.dcPrevX = brut;
       this.dcPrevY = dcFree;

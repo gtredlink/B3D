@@ -22,6 +22,7 @@ export const RELEVES: Record<string, Releve> = {
     pareBrise: [[0.249, 0.707], [0.456, 0.963]], lunette: [1.140, 0.729], montant: [[0.748, 0.675], [0.803, 0.905]], ceinture: [0.60, 0.674],
   },
   gt3rs: { dessus: [[0.431, 0.945], [0.603, 1.0], [0.826, 0.936], [0.945, 0.861], [1.049, 0.807], [1.198, 0.727]] },
+  cantata: { dessus: [[0.65, 0.997], [0.70, 0.991], [0.80, 0.977], [0.90, 0.954], [1.00, 0.897], [1.10, 0.840], [1.20, 0.779], [1.30, 0.725], [1.40, 0.696]] },
 };
 export interface Ecart { point: string; mesure: number; jeu: number; ecart: number }
 /** Écarts verticaux (part de la hauteur) entre le relevé et la voiture du jeu ; les abscisses de repères sont comparées ramenées à la hauteur. */

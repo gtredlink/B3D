@@ -527,9 +527,39 @@ test("conducteur : jambes entières, du siège au plancher, genoux dans l'habita
 });
 
 test("sorties d'échappement : nombre cohérent avec le moteur et la fiche", () => {
-  const attendu: Record<string, number> = { griffe19: 2, tarn1800: 1, grenadine16: 1, isar23: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, shizuku_r: 0, shizuku2: 0, shizuku3: 0, yamaneko: 0, heritage: 2 };
+  const attendu: Record<string, number> = { cantata: 4, griffe19: 2, tarn1800: 1, tarn16s: 2, tarn28: 2, tarn32: 2, grenadine16: 1, isar23: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, shizuku_r: 0, shizuku2: 0, shizuku3: 0, yamaneko: 0, heritage: 2 };
   for (const [id, n] of Object.entries(attendu)) {
     const f = VOITURES.find((v) => v.id === id)!, ca = assembler({ id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
     assert.equal(ca.bouches?.length ?? 0, n, `${id} : sorties d'échappement`);
+  }
+});
+
+test("poste de piste : réservé à sa voiture, compte-tours central jusqu'à 10 000 et aiguilles jaunes", () => {
+  const habDe = (id: string) => { const f = VOITURES.find((v) => v.id === id)!; return habitacle(assembler({ id, carrosserie: f.visuel.carrosserie, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: false }, f.visuel.couleur, 1), { places: 2, sport: true, ancien: false, electrique: false, ecossais: false, meplat: true, fin: 1 }); };
+  const rs = habDe("gt3rs");
+  assert.ok(rs.aiguilleJaune && rs.echelles.tours === 10000);
+  assert.ok(rs.cadrans[1].x < rs.cadrans[0].x, "tachymètre virtuel à gauche du compte-tours");
+  for (const id of ["endurance", "heritage"]) assert.ok(!habDe(id).aiguilleJaune, `${id} : habitacle changé`);
+});
+
+test("intérieurs famille Tarn : distincts par génération, nuit active et budget respecté", () => {
+  const ids = ["tarn1800", "tarn16s", "tarn28", "tarn32", "mistral", "gti7", "gti"];
+  const sigs = new Set<string>();
+  for (const id of ids) {
+    const f = VOITURES.find((v) => v.id === id)!;
+    const m = new ModeleVoiture(new Voiture(f)) as any;
+    let tris = 0;
+    m.racine.traverse((o: THREE.Object3D) => {
+      const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+      if (g) tris += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
+    });
+    assert.ok(tris <= 66_000, `${id} : ${tris} triangles > 66 000`);
+    const it = interieurDe({ id, carrosserie: f.visuel.carrosserie }, { electrique: Boolean(f.electrique), meplat: Boolean(f.visuel.meplat) }, f.visuel.couleur);
+    const ca = assembler({ id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
+    const h = habitacle(ca, { places: f.visuel.places ?? 4, sport: Boolean(f.visuel.sport), ancien: Boolean(f.visuel.ancien), electrique: Boolean(f.electrique), ecossais: Boolean(f.visuel.ecossais), meplat: Boolean(f.visuel.meplat), fin: 1 });
+    assert.ok(h.nuit && h.nuit.getAttribute("position").count > 0, `${id} : géométrie de nuit vide`);
+    const sig = `${it.facade}:${it.combine}:${it.pommeau}:${Boolean(it.carreaux)}:${it.liseretVolant ?? "none"}`;
+    assert.ok(!sigs.has(sig), `${id} : intérieur identique à une autre génération (${sig})`);
+    sigs.add(sig);
   }
 });
