@@ -208,8 +208,35 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   font-size: .95rem;
 }
 .carte-entete span { color: #b8c4d4; font-size: .88rem; }
+@media (max-height: 640px), (max-width: 640px) { #carte-aide { display: none; } .carte-entete button { padding: .3rem .6rem; font-size: .8rem; } }
+@media (max-width: 640px) {
+  .carte-entete { gap: 6px; } #carte-titre { order: -2; flex: 1 1 58%; font-size: .85rem; } #fermer-carte { order: -1; }
+  .carte-entete button { padding: .3rem .5rem; font-size: .74rem; }
+  #carte-lieux .cl-rangee .cl-nom { flex-basis: 100%; }
+}
+@media (pointer: coarse) and (orientation: portrait) { #btn-garage { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); white-space: nowrap; } }
+#carte-legende { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+#carte-legende button { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; min-height: 32px; padding: .2rem .65rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35); background: #263246; color: #f4f6fa; font-size: .8rem; font-weight: 600; }
+#carte-legende button i { width: 11px; height: 11px; border-radius: 3px; background: var(--teinte); box-shadow: 0 0 0 1.5px #fff; }
+#carte-legende button[aria-pressed="false"] { background: transparent; color: #8f9cae; }
+#carte-legende button[aria-pressed="false"] i { background: transparent; box-shadow: 0 0 0 1.5px #8f9cae; }
+@media (max-width: 640px), (max-height: 640px) { #carte-legende { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 5px; scrollbar-width: thin; } #carte-legende button { min-height: 38px; } }
+.carte-zone { position: relative; flex: 1; min-height: 0; }
+#carte-lieux { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0 auto; max-width: 480px; max-height: calc(100% - 16px); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(20, 28, 40, 0.97); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+#carte-lieux[hidden] { display: none; }
+#carte-lieux.liste { max-height: min(calc(100% - 16px), 430px); }
+#carte-lieux .cl-tete { display: flex; align-items: center; gap: 6px; }
+#carte-lieux .cl-onglets { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+#carte-lieux .cl-tete strong { flex: 1; min-width: 0; }
+#carte-lieux .cl-rangees { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+#carte-lieux .cl-rangee { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+#carte-lieux .cl-rangee:last-child { border: 0; padding: 0; }
+#carte-lieux .cl-nom { flex: 1 1 150px; min-width: 0; font-weight: 700; font-size: .92rem; }
+#carte-lieux .cl-nom small { display: block; font-weight: 500; color: #b8c4d4; }
+#carte-lieux button { flex: none; min-height: 44px; min-width: 44px; padding: .3rem .8rem; font-size: .86rem; font-weight: 700; white-space: nowrap; background: #2b3a52; color: #f4f6fa; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 9px; }
+#carte-lieux button.fort, #carte-lieux button[aria-pressed="true"] { background: #f5b83d; color: #1a1f2a; border-color: #f5b83d; }
 #canvas-grande-carte {
-  flex: 1;
+  height: 100%;
   width: 100%;
   min-height: 0;
   border-radius: 10px;
@@ -309,15 +336,6 @@ button:focus-visible { outline: 3px solid var(--rouge); outline-offset: 2px; }
 .departs-liste { margin-top: 6px; }
 .departs-liste button { font-size: .8rem; padding: .28rem .58rem; background: #e8eef5; color: #243b53; }
 .departs-liste button:hover { background: #d4e0ed; }
-.mondes-memo { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.mondes-memo:empty { display: none; }
-.memo-titre { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #5a6577; margin-bottom: 2px; }
-.memo-ligne { display: flex; gap: 4px; align-items: stretch; }
-.memo-ligne .memo-ouvrir { flex: 1; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #edf2f7; padding: .3rem .6rem; font-size: .8rem; }
-.memo-ligne .memo-ouvrir[aria-pressed="true"] { background: var(--bleu); color: #fff; }
-.memo-ligne .memo-meta { opacity: .76; font-size: .72rem; font-weight: 500; }
-.memo-ligne .memo-action { padding: .25rem .5rem; font-size: .85rem; background: #e2e8f0; }
-.memo-ligne .memo-action.fav { color: #d69e2e; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 .choix button[aria-pressed="true"] { background: var(--bleu); color: #fff; }
 .grille-modeles { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 6px; margin-top: 6px; }
@@ -519,7 +537,7 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 
 /* Choix du véhicule */
 #showroom { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(14, 18, 28, 0.55); z-index: 14; padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
-#showroom[hidden] { display: none; }
+#showroom[hidden], #showroom .choix[hidden], #sr-marque[hidden] { display: none; }
 .showroom-boite { width: min(1080px, 100%); height: 92dvh; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .showroom-boite .garage-entete { margin-bottom: 0; }
 #sr-recherche, :is(#sr-tri, #sr-marque) { font: inherit; font-size: .88rem; padding: .4rem .6rem; border-radius: 8px; border: 1px solid #cbd4de; background: #fff; color: var(--encre); min-width: 0; }
@@ -528,6 +546,7 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 .sr-categories button { font-size: .78rem; padding: .26rem .6rem; }
 .sr-liste { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; align-content: start; grid-auto-rows: max-content; padding: 2px; }
 .sr-carte { height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; padding: .6rem .7rem; background: #edf2f7; color: var(--encre); border: 1px solid #d5dde7; border-top: 5px solid var(--teinte); border-radius: 10px; line-height: 1.25; }
+.sr-occasion { background: #fdf3e3; border-style: dashed; }
 .sr-carte:hover { background: #e2eaf2; }
 .sr-carte[aria-pressed="true"] { background: #fff9ec; border-color: #f5b83d; border-top-color: var(--teinte); box-shadow: 0 0 0 2px #f5b83d; }
 .sr-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }

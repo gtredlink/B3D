@@ -1,60 +1,95 @@
 /**
- * Retours de flamme des vieux moteurs suralimentés, au lever de pied seulement. Ces moteurs ne coupent pas l'essence papillon fermé :
- * le mélange imbrûlé s'enflamme dans l'échappement encore brûlant. Il faut donc avoir tiré sur le moteur, puis relâcher à haut régime ;
- * la salve s'éteint quand le régime tombe. Au ralenti ou en roulant doucement, rien.
+ * Retours de flamme, autos et motos. Du mélange imbrûlé arrive dans un échappement brûlant et s'y allume. Trois occasions, et rien d'autre :
+ * - le lever de pied à haut régime, après avoir vraiment tiré sur le moteur (moteurs qui ne coupent pas l'essence papillon fermé) ;
+ * - le passage de rapport à pleine charge, quand l'allumage est coupé un instant ;
+ * - le rupteur tenu plus d'une seconde, dont les ratés envoient du mélange cru dans la ligne.
+ * Au ralenti, à froid ou en roulant doucement : rien. La plupart des détonations s'entendent sans se voir.
  */
 export interface SpecPetarades {
   /** Violence des détonations et des flammes, 1 pour une voiture de course. */
   force: number;
-  /** Part des levers de pied francs, à chaud et à haut régime, qui en donnent. */
+  /** Part des levers de pied francs, échappement brûlant et haut régime, qui en donnent. */
   chance: number;
   /** Détonations au plus par lever de pied. */
   coups: number;
   /** Chance d'un coup isolé quand un rapport monte à pleine charge (allumage coupé un instant). */
   passage: number;
-  /** Silence (s) après une salve : ces voitures toussent parfois, elles ne pétaradent pas sans arrêt. */
+  /** Silence (s) après une salve : ces moteurs toussent parfois, ils ne pétaradent pas sans arrêt. */
   repos: number;
+  /** Détonations par seconde, en moyenne, une fois le rupteur tenu plus d'une seconde. */
+  rupteur: number;
+  /** Part des détonations dont la flamme atteint le bout du tube et se voit. */
+  flamme: number;
+  /** Secondes de pleine charge qui amènent l'échappement froid à sa température de flamme, et secondes pour qu'il refroidisse. */
+  chauffe: number; froid: number;
 }
 
 /**
- * Trois tempéraments, tirés de la mécanique et non d'une cartographie « pop and bang » :
+ * Tempéraments tirés de la mécanique, et non d'une cartographie « pop and bang » :
  * - vieux turbo : injection sans coupure, mélange très riche en charge, échappement brûlant ;
  * - carburateurs ou première injection : le papillon fermé tire un mélange bancal qui s'allume parfois plus loin, un ou deux coups sourds ;
- * - turbo moderne : l'essence est coupée au lever de pied, il ne reste presque que le passage de rapport à pleine charge.
+ * - turbo moderne : l'essence est coupée au lever de pied, il ne reste presque que le passage de rapport à pleine charge ;
+ * - atmosphérique pointu : mélange enrichi à haut régime et collecteurs courts, une flamme rare au lever de pied ou au rupteur ;
+ * - moto sportive : la commande de boîte coupe l'allumage, donc surtout au passage de rapport et au rupteur ;
+ * - gros mono ou bicylindre : de l'air frais entre dans la ligne au lever de gaz, un ou deux « poc » qu'on voit rarement.
  */
-const COURSE: SpecPetarades = { force: 1, chance: 1, coups: 99, passage: 0, repos: 0 };
-const VIEUX_TURBO: SpecPetarades = { force: 0.62, chance: 0.5, coups: 3, passage: 0.18, repos: 5 };
-const CARBURATEURS: SpecPetarades = { force: 0.4, chance: 0.35, coups: 2, passage: 0.05, repos: 8 };
-const MODERNE: SpecPetarades = { force: 0.36, chance: 0.1, coups: 1, passage: 0.2, repos: 9 };
+const COURSE: SpecPetarades = { force: 1, chance: 1, coups: 99, passage: 0, repos: 0, rupteur: 0, flamme: 1, chauffe: 0.59, froid: 2.86 };
+const ROUTE = { chauffe: 3.5, froid: 14 };
+const VIEUX_TURBO: SpecPetarades = { ...ROUTE, force: 0.62, chance: 0.5, coups: 3, passage: 0.18, repos: 5, rupteur: 1.1, flamme: 0.8 };
+const CARBURATEURS: SpecPetarades = { ...ROUTE, force: 0.4, chance: 0.35, coups: 2, passage: 0.05, repos: 8, rupteur: 0.35, flamme: 0.5 };
+const MODERNE: SpecPetarades = { ...ROUTE, force: 0.36, chance: 0.1, coups: 1, passage: 0.2, repos: 9, rupteur: 0.4, flamme: 0.5 };
+const ATMO: SpecPetarades = { ...ROUTE, force: 0.38, chance: 0.16, coups: 2, passage: 0.07, repos: 9, rupteur: 0.6, flamme: 0.6 };
+const SPORTIVE: SpecPetarades = { ...ROUTE, force: 0.34, chance: 0.14, coups: 2, passage: 0.1, repos: 8, rupteur: 0.8, flamme: 0.55 };
+const GROS_COUPS: SpecPetarades = { ...ROUTE, force: 0.32, chance: 0.3, coups: 2, passage: 0.04, repos: 8, rupteur: 0.35, flamme: 0.3 };
 const TEMPERAMENTS: Record<string, SpecPetarades> = {
-  quaranta: COURSE, groupeb: { ...VIEUX_TURBO, force: 0.95, chance: 0.9, coups: 7, repos: 2 },
+  quaranta: COURSE, groupeb: { ...VIEUX_TURBO, chauffe: 1.5, force: 0.95, chance: 0.9, coups: 7, repos: 2, rupteur: 2.5, flamme: 1 },
   kaminari: VIEUX_TURBO, godai34: VIEUX_TURBO, saetta: VIEUX_TURBO, rallye: { ...VIEUX_TURBO, chance: 0.4 },
   berlinette: CARBURATEURS, bronco68: { ...CARBURATEURS, force: 0.5 }, kitsune_240: CARBURATEURS, tarn1800: CARBURATEURS, chamois: { ...CARBURATEURS, chance: 0.25, coups: 1 },
   hachi: { ...CARBURATEURS, chance: 0.25 }, griffe19: { ...CARBURATEURS, chance: 0.22 }, isar23: { ...CARBURATEURS, chance: 0.25 }, heritage: { ...CARBURATEURS, chance: 0.3 },
   zephyr_r: MODERNE, altair: MODERNE, gti: MODERNE, m4: MODERNE, kitsune: MODERNE, godai: MODERNE, quadri: MODERNE, avant_rs: MODERNE, corsaire: MODERNE, sterling: MODERNE, endurance: MODERNE, urus: MODERNE, vipere: MODERNE,
+  isar343: ATMO, gt3rs: ATMO, supercar: ATMO, gransport: ATMO, tempete: ATMO, belcanto: ATMO, stingray: ATMO, muscle_v8: ATMO, kitsune_370: { ...ATMO, chance: 0.1 },
 };
-export const petaradesDe = (id: string): SpecPetarades | null => TEMPERAMENTS[id] ?? null;
-export const VOITURES_A_FLAMMES = Object.keys(TEMPERAMENTS);
+/** Motos : carburateurs d'époque, sportives, gros monos et bicylindres. Les petites cylindrées, les routières et les deux-temps restent sages. */
+const MOTOS_A_FLAMMES: Record<string, SpecPetarades> = {};
+for (const id of ["quatuor750", "goeland900", "caravane750", "guepier600", "primadonna"]) MOTOS_A_FLAMMES[id] = CARBURATEURS;
+for (const id of ["sportive", "r1_cp4", "panigale_v4", "pelerin", "gypaete", "hobereau", "circaete", "aspic", "supersport600", "daytona", "hayase900", "triple", "guepard", "bourdon"]) MOTOS_A_FLAMMES[id] = SPORTIVE;
+MOTOS_A_FLAMMES.ouragan = { ...SPORTIVE, force: 0.5, chance: 0.22, passage: 0.18, flamme: 0.8 };
+for (const id of ["supermotard", "chacal", "hyper950", "mono500", "roadster", "autour", "merle", "vagabonde", "trail", "brightway", "fleetway", "coyote", "custom", "mammouth", "goliath"]) MOTOS_A_FLAMMES[id] = GROS_COUPS;
+export const petaradesDe = (id: string): SpecPetarades | null => TEMPERAMENTS[id] ?? MOTOS_A_FLAMMES[id] ?? null;
+export const VOITURES_A_FLAMMES = Object.keys(TEMPERAMENTS), MOTOS_FLAMMES = Object.keys(MOTOS_A_FLAMMES);
 
 /** Régimes, en part du rupteur : armement en charge, lever de pied qui déclenche, fin de salve. */
-export const SEUILS_PETARADES = { charge: 0.55, lever: 0.5, fin: 0.36 } as const;
+export const SEUILS_PETARADES = { charge: 0.55, lever: 0.5, fin: 0.36, butee: 0.975 } as const;
 
 export class Petarades {
-  /** Chaleur de l'échappement, 0 à 1 : il faut une bonne demi-seconde de charge pour l'amener à bonne température. */
+  /** Chaleur de l'échappement, 0 à 1. */
   chaleur = 0;
+  /** La dernière détonation se voit-elle au bout du tube ? */
+  visible = true;
+  /** Temps passé contre le rupteur, gaz ouverts (s). */
+  private butee = 0;
   private salve = 0; private attente = 0; private ouvert = false; private reste = 0; private repos = 0; private readonly alea: () => number;
   constructor(alea: () => number = Math.random) { this.alea = alea; }
-  /** Autre voiture : échappement froid. */
-  refroidir() { this.salve = this.chaleur = this.repos = 0; this.ouvert = false; }
+  /** Autre véhicule : échappement froid. */
+  refroidir() { this.salve = this.chaleur = this.repos = this.butee = 0; this.ouvert = false; }
 
-  /** Force de la détonation qui part maintenant (0 : aucune), déjà dosée selon la voiture. `gaz` 0 à 1, `regime` en part du rupteur, `monte` : un rapport vient de monter. */
+  /** Force de la détonation qui part maintenant (0 : aucune), déjà dosée selon le véhicule. `gaz` 0 à 1, `regime` en part du rupteur, `monte` : un rapport vient de monter. */
   suivre(dt: number, gaz: number, regime: number, actif = true, T: SpecPetarades = COURSE, monte = false): number {
+    const f = this.tirer(dt, gaz, regime, actif, T, monte);
+    if (f > 0) this.visible = T.flamme >= 1 || this.alea() < T.flamme;
+    return f;
+  }
+
+  private tirer(dt: number, gaz: number, regime: number, actif: boolean, T: SpecPetarades, monte: boolean): number {
     const S = SEUILS_PETARADES;
     if (!actif) { this.refroidir(); return 0; }
     this.repos = Math.max(0, this.repos - dt);
     if (monte && gaz > 0.8 && this.chaleur > 0.6 && this.repos <= 0 && this.alea() < T.passage) { this.repos = T.repos; return T.force * (0.5 + 0.4 * this.alea()); }
-    if (gaz > 0.5 && regime > S.charge * 0.8) this.chaleur = Math.min(1, this.chaleur + dt * 1.7);
-    else this.chaleur = Math.max(0, this.chaleur - dt * 0.35);
+    if (gaz > 0.5 && regime > S.charge * 0.8) this.chaleur = Math.min(1, this.chaleur + dt / T.chauffe);
+    else this.chaleur = Math.max(0, this.chaleur - dt / T.froid);
+    // Rupteur : le régime rebondit juste sous la coupure, on compte donc le temps passé tout près.
+    this.butee = gaz > 0.7 && regime > S.butee ? this.butee + dt : Math.max(0, this.butee - dt * 4);
+    if (this.butee > 1 && this.chaleur > 0.6 && this.alea() < T.rupteur * dt) return T.force * (0.45 + 0.45 * this.alea());
     if (gaz > 0.35) { this.ouvert = regime > S.charge * 0.8; this.salve = 0; return 0; }
     if (gaz > 0.08) return 0;
     if (this.ouvert) {

@@ -20,7 +20,7 @@ interface Figee {
 const figees = new Map<string, Figee>();
 
 const CASQUES = [0x1b1d22, 0xb92f2a, 0xd9dbde, 0x274a8c, 0xe08a1e, 0x5b626b, 0x2f6b4a];
-function figer(f: FicheMoto, teinte: number): Figee {
+function figer(f: FicheMoto, teinte: number, garder = true): Figee {
   const k = teinte % 2 ? 1 + ((f.masse | 0) % 4) : 0, cle = `${f.id}-${k}`, deja = figees.get(cle);
   if (deja) return deja;
   const veste = VESTES[k], couleur = PEINTURES[k] || f.visuel.couleur, fiche = { ...f, visuel: { ...f.visuel, couleur, piloteCouleur: veste, casque: CASQUES[(k + (f.masse | 0)) % CASQUES.length] } };
@@ -44,7 +44,7 @@ function figer(f: FicheMoto, teinte: number): Figee {
     roues: roues.map((o) => { const p = lieu(o), g = fondre([o], dz).translate(-p.x, -p.y, -p.z); g.userData.partage = true; return { geo: g, y: p.y, z: p.z }; }),
     feu, halo, lueur, clignos: [deux(-1), deux(1)], couleur, veste, r: f.rayonArriere,
   };
-  figees.set(cle, r);
+  if (garder) figees.set(cle, r);
   return r;
 }
 
@@ -61,8 +61,8 @@ export class ModeleMotoUsager {
   private halo: THREE.Mesh; private lueur: THREE.Mesh; private circuit = new CircuitFeux();
   private angle = 0; private capAvant = NaN; private cote = 1;
 
-  constructor(f: FicheMoto, teinte: number, l: number, L: number) {
-    const b = figer(f, teinte), mat = matiereMoto("usager");
+  constructor(f: FicheMoto, teinte: number, l: number, L: number, expo = false) {
+    const b = figer(f, teinte, !expo), mat = matiereMoto("usager");
     this.couleur = b.couleur; this.veste = b.veste; this.av = b.roues[0].z; this.rayon = b.r; this.ar = b.roues[1].z;
     const maille = (g: THREE.BufferGeometry, m: THREE.Material, ombre = true) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = ombre; this.penche.add(o); return o; };
     this.corps = maille(b.caisse, mat); this.pilote = maille(b.pilote, mat);
@@ -116,4 +116,12 @@ export class ModeleMotoUsager {
   clignoter(v: number) { if (!this.circuit.vivants()) v = 0; this.clignos[0].visible = v === -1 || v === 2; this.clignos[1].visible = v === 1 || v === 2; }
   freiner(v: boolean) { const a = this.circuit.vivants(), av = (a & 3) !== 0; this.feu.material = !(a & 12) ? FEU_MORT : v ? STOP : FEU_MOTO; vestirFeux(this.halo, a, HALO); this.lueur.visible = av; this.corps.material = matiereMoto(av ? "usager" : "eteinte"); }
   tourner(t: number, braq = 0) { this.roues.forEach((r, i) => r.rotation.set((-t * 0.32) / this.rayon, i ? 0 : -braq * 0.5, 0, "YXZ")); this.tole?.rafraichir(); }
+}
+
+/** Moto d'exposition : modèle léger de la circulation, sans pilote, feux éteints. */
+export function creerMotoExposition(f: FicheMoto): { racine: THREE.Group; liberer: () => void } {
+  const commune = figees.has(`${f.id}-0`), m = new ModeleMotoUsager(f, 0, 0.8, f.empattement + 0.65, true), geos: THREE.BufferGeometry[] = [];
+  m.ejecter(); m.casserFeux(15); m.freiner(false);
+  if (!commune) m.racine.traverse((o) => { if (o instanceof THREE.Mesh) geos.push(o.geometry); });
+  return { racine: m.racine, liberer: () => { for (const g of geos) g.dispose(); } };
 }

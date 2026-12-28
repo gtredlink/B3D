@@ -1,13 +1,16 @@
 /** Sous-menu de choix du véhicule : genre, pays, catégories, recherche, tri et fiches comparables. */
+import { modelesDe } from "./concessions.ts";
 import { MARQUES, marqueDe } from "./marques.ts";
 import { compterPays, correspond, DRAPEAUX, filtrer, paysDe, simple, type Genre } from "./pays.ts";
 import { prixVehicule } from "./valeur.ts";
+import type { Carnet } from "./usure.ts";
 import type { CapaciteEmport } from "./livraisons.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
 type Tri = "categorie" | "marque" | "prix" | "puissance" | "masse" | "ratio" | "emport";
 
+export interface OccasionOfferte { id: string; prix: number; carnet: Carnet }
 export interface OptionsShowroom {
   motos: readonly FicheMoto[];
   voitures: readonly FicheVoiture[];
@@ -18,7 +21,9 @@ export interface OptionsShowroom {
   emport: (genre: Genre, id: string) => CapaciteEmport;
   fermer: () => void;
   /** Campagne : argent en poche et véhicules achetés. Absent en bac à sable, où tout est débloqué. */
-  achat?: { credits: () => number; possede: (genre: Genre, id: string) => boolean; acheter: (genre: Genre, id: string) => boolean; premier: () => boolean };
+  achat?: { credits: () => number; possede: (genre: Genre, id: string) => boolean; acheter: (genre: Genre, id: string, occasion?: OccasionOfferte) => boolean; premier: () => boolean };
+  /** En concession : seulement les modèles de ces marques, et l'occasion du moment. */
+  chez?: { nom: string; marques: readonly string[]; couleur: number; occasion?: OccasionOfferte | null };
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -44,10 +49,11 @@ export function ouvrirShowroom(o: OptionsShowroom | null) {
     $("sr-tri").onchange = rendre;
     $("fermer-showroom").onclick = () => ouvrirShowroom(null);
   }
-  genre = o.genre; categorie = ""; marque = ""; pays = ""; aConfirmer = ""; vue = o.achat?.premier() ? "portee" : "tous";
+  genre = o.genre; categorie = ""; marque = ""; pays = ""; aConfirmer = ""; vue = o.achat?.premier() && !o.chez ? "portee" : "tous";
   ($("sr-recherche") as HTMLInputElement).value = "";
   rendre();
-  document.querySelector<HTMLElement>("#sr-liste [aria-pressed=true]")?.scrollIntoView({ block: "center" });
+  // En concession, on commence en haut : l'occasion du moment s'y trouve.
+  if (o.chez) $("sr-liste").scrollTop = 0; else document.querySelector<HTMLElement>("#sr-liste [aria-pressed=true]")?.scrollIntoView({ block: "center" });
 }
 
 function bouton(texte: string, actif: boolean, f: () => void) {
@@ -81,11 +87,11 @@ function jauge(nom: string, valeur: string, part: number) {
 function rendre() {
   if (!options) return;
   const o = options;
-  const tous: readonly (FicheMoto | FicheVoiture)[] = genre === "moto" ? o.motos : o.voitures;
+  const chez = o.chez, tous: readonly (FicheMoto | FicheVoiture)[] = chez ? modelesDe(chez, (genre === "moto" ? o.motos : o.voitures) as readonly (FicheMoto | FicheVoiture)[]) : genre === "moto" ? o.motos : o.voitures;
   const cherche = simple(($("sr-recherche") as HTMLInputElement).value.trim()), tri = ($("sr-tri") as HTMLSelectElement).value as Tri;
   // Rien dans cette famille mais un résultat dans l'autre : on y passe, plutôt que d'afficher une liste vide.
   const trouve = (f: FicheMoto | FicheVoiture) => correspond(f, cherche);
-  if (cherche && !tous.some(trouve) && (genre === "moto" ? o.voitures : o.motos).some(trouve)) { genre = genre === "moto" ? "voiture" : "moto"; categorie = ""; marque = ""; rendre(); return; }
+  if (!chez && cherche && !tous.some(trouve) && (genre === "moto" ? o.voitures : o.motos).some(trouve)) { genre = genre === "moto" ? "voiture" : "moto"; categorie = ""; marque = ""; rendre(); return; }
   // Le pays choisi reste en changeant de genre, s'il y est représenté.
   const parPays = compterPays(genre, genre === "moto" ? o.motos : o.voitures);
   if (!parPays.some(([p]) => p === pays)) pays = "";
@@ -97,7 +103,11 @@ function rendre() {
   const compter = (test: typeof a_moi) => o.voitures.filter((f) => test("voiture", f)).length + o.motos.filter((f) => test("moto", f)).length;
   $("fermer-showroom").hidden = a?.premier() ?? false;
   $("sr-titre").textContent = a ? `${a.premier() ? "Votre premier véhicule" : "Véhicules"} : ${a.credits().toLocaleString("fr-FR")} € en poche` : "Choisir un véhicule";
-  $("sr-filtres").hidden = !a;
+  $("sr-filtres").hidden = !a || !!chez;
+  // En concession, une seule famille et quelques marques : pas de choix de genre ni de pays, et les catégories seulement si la liste est longue.
+  $("sr-genres").hidden = $("sr-pays").hidden = !!chez; $("sr-categories").hidden = !!chez && tous.length < 7; $("sr-marque").hidden = !!chez && chez.marques.length < 2;
+  document.querySelector<HTMLElement>(".showroom-boite")!.style.borderTop = chez ? `8px solid ${hex(chez.couleur)}` : "";
+  if (chez) $("sr-titre").textContent = a ? `${chez.nom} : ${a.credits().toLocaleString("fr-FR")} € en poche` : chez.nom;
   if (a) {
     const n = [compter(a_moi), compter(portee)];
     $("sr-filtres").replaceChildren(
@@ -140,7 +150,7 @@ function rendre() {
       : ordre.indexOf(a.categorie) - ordre.indexOf(b.categorie));
 
   const maxCh = genre === "moto" ? 235 : 1000, ref = genre === "moto" ? 1 : 1.6;
-  $("sr-liste").replaceChildren(...liste.map((f) => {
+  const carte = (f: FicheMoto | FicheVoiture, occ?: OccasionOfferte) => {
     const ch = puissance(f), cap = emport(f), b = document.createElement("button");
     b.type = "button"; b.className = "sr-carte";
     b.setAttribute("aria-pressed", String(genre === o.genreActif() && f.id === o.actif()));
@@ -151,12 +161,13 @@ function rendre() {
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
     const photo = document.createElement("img");
     photo.className = "sr-photo"; photo.alt = ""; photo.width = 360; photo.height = 200; photo.loading = "lazy"; photo.src = `miniatures/${genre}/${f.id}.webp`; photo.onerror = () => photo.remove();
+    if (occ) { b.classList.add("sr-occasion"); cat.textContent = "Occasion"; texte.textContent = `Occasion, ${occ.carnet.km.toLocaleString("fr-FR")} km. Révisée, avec des pièces déjà entamées.`; }
     b.append(photo, tete, arch, texte,
       jauge("Puissance", `${Math.round(ch)} ch`, Math.sqrt(ch / maxCh)),
       jauge("Poids/puissance", `${(f.masse / ch).toFixed(1).replace(".", ",")} kg/ch`, ref / (f.masse / ch) * 1.2),
       jauge("Emport", `${cap.tailleMax}, ${cap.poidsMaxKg} kg${genre === "voiture" && cap.passagers ? `, ${cap.passagers} pass.` : ""}`, Math.sqrt(cap.poidsMaxKg / (genre === "moto" ? 60 : 1300))),
     );
-    const prix = document.createElement("span"); prix.className = "sr-prix"; const somme = prixVehicule(f), cle = `${genre}:${f.id}`, enPoche = a?.credits() ?? 0;
+    const prix = document.createElement("span"); prix.className = "sr-prix"; const somme = occ?.prix ?? prixVehicule(f), cle = `${genre}:${f.id}${occ ? ":occasion" : ""}`, enPoche = a?.credits() ?? 0;
     const mien = a_moi(genre, f), manque = somme - enPoche, dit = (n: number) => `${n.toLocaleString("fr-FR")} €`;
     prix.textContent = !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
     b.classList.toggle("sr-ferme", !mien && manque > 0); b.classList.toggle("sr-confirme", aConfirmer === cle);
@@ -167,15 +178,18 @@ function rendre() {
         if (aConfirmer !== cle) { aConfirmer = cle; rendre(); return; }
         aConfirmer = "";
         const premier = a.premier();
-        if (!a.acheter(genre, f.id)) { rendre(); return; }
+        if (!a.acheter(genre, f.id, occ)) { rendre(); return; }
         o.choisir(genre, f.id);
-        if (premier) { ouvrirShowroom(null); return; }
+        if (premier || chez) { ouvrirShowroom(null); return; }
         vue = "miens";
-      } else o.choisir(genre, f.id);
+      } else { o.choisir(genre, f.id); if (chez) { ouvrirShowroom(null); return; } }
       rendre();
     };
     return b;
-  }));
+  };
+  // L'occasion du moment en tête, tant qu'on ne possède pas déjà le modèle.
+  const occ = chez?.occasion, fOcc = occ && liste.find((f) => f.id === occ.id && !a_moi(genre, f));
+  $("sr-liste").replaceChildren(...(occ && fOcc ? [carte(fOcc, occ)] : []), ...liste.map((f) => carte(f)));
   if (!liste.length) {
     const p = document.createElement("p"); p.className = "liv-vide"; p.textContent = vue === "portee" ? "Rien à ce prix ici : regardez l'autre famille, ou gagnez encore un peu." : "Aucun véhicule ne correspond.";
     const b = document.createElement("button");

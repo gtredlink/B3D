@@ -2,6 +2,7 @@
 import type { FeuxNoeud } from "./feux.ts";
 import type { ComplementReel } from "./mondeReel.ts";
 import type { Obstacle } from "../chocs.ts";
+import type { Concession } from "../concessions.ts";
 import type { Garage } from "../garage.ts";
 import type { LieuTaxi } from "../lieux.ts";
 import type { PointRelais } from "../livraisons.ts";
@@ -113,6 +114,8 @@ export interface DonneesMonde {
   batiments: BatimentMonde[];
   stations: Station[];
   garages: Garage[];
+  /** Concessions de marque et multimarques ; absentes de la piste et des cartes réelles. */
+  concessions?: Concession[];
   relais: PointRelais[];
   /** Lieux de prise et de dépose des clients du taxi. */
   lieux: LieuTaxi[];
@@ -141,6 +144,9 @@ export interface PlanteMonde {
   r: number;
 }
 
+/** Carrefour annoncé par un panneau à schéma. Angle d'un bras : 0 tout droit, positif à droite (rad), vu de qui arrive. */
+export interface SchemaCarrefour { giratoire: boolean; bras: { angle: number; nom: string }[] }
+
 /** Mobilier routier solide : une seule liste, lue par le rendu et par les collisions. */
 export interface DecorRoutier {
   bornes: { x: number; y: number; z: number; cap: number }[];
@@ -150,7 +156,7 @@ export interface DecorRoutier {
   /** Piles du viaduc, du fond (yBas) au dessous du tablier (yHaut). */
   piles: { x: number; z: number; yBas: number; yHaut: number; cap: number }[];
   /** Panneaux de police : B14 (limitation, valeur en km/h), AB25 (giratoire), AB3a (cédez le passage). `cap` = sens de marche des usagers qui le lisent. */
-  panneaux: { x: number; y: number; z: number; cap: number; type: "B14" | "AB25" | "AB3a" | "J5" | "D"; valeur?: number; lignes?: string[]; fond?: "bleu" | "vert" | "blanc" }[];
+  panneaux: { x: number; y: number; z: number; cap: number; type: "B14" | "AB25" | "AB3a" | "A1a" | "A1b" | "J5" | "D"; valeur?: number; lignes?: string[]; fond?: "bleu" | "vert" | "blanc"; schema?: SchemaCarrefour }[];
   /** Feux tricolores, à droite de la ligne d'arrêt. `cap` = sens de marche de qui le lit. */
   feux: { x: number; y: number; z: number; cap: number; noeud: number; groupe: 0 | 1 }[];
   /** Zébras des divergents et convergents : quadrilatères de peinture (4 sommets x, y, z à la suite). */
@@ -170,6 +176,7 @@ export interface Carte {
   readonly estPiste: boolean;
   readonly stations: readonly Station[];
   readonly garages: readonly Garage[];
+  readonly concessions?: readonly Concession[];
   readonly relais: readonly PointRelais[];
   /** Lieux du taxi ; vide sur la piste d'essai, où les courses vont d'un relais à l'autre. */
   readonly lieux: readonly LieuTaxi[];

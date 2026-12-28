@@ -125,8 +125,8 @@ test("accident : l'épave reste une à deux minutes devant le joueur, puis libè
 });
 
 test("trafic : roues avant braquées selon le virage décrit, caisse sans glissade au droit de l'essieu arrière", async () => {
-  const { construireCarteMonde, genererMonde, MONDES_PRETS } = await import("../src/carte/mondeProcedural.ts");
-  const P = MONDES_PRETS[1], carte = construireCarteMonde(genererMonde(P.graine, P.id, P.nom)), t = new TraficReseau(carte.routes, carte.noeuds), v = new Moto(ROADSTER), n = carte.noeuds![4];
+  const { construireCarteMonde, genererMonde } = await import("../src/carte/mondeProcedural.ts");
+  const P = { graine: 137, id: "cretes", nom: "Essai" }, carte = construireCarteMonde(genererMonde(P.graine, P.id, P.nom)), t = new TraficReseau(carte.routes, carte.noeuds), v = new Moto(ROADSTER), n = carte.noeuds![4];
   v.placer(n.x + 3, n.z + 3, 0, carte.lireSol); t.regler(40, v.x, v.z);
   let max = 0, sens = 0, accords = 0, glisse = 0, mesures = 0; const avant = t.usagers.map((o) => ({ x: o.x, z: o.z, cap: o.cap }));
   for (let i = 0; i < 60 * 60; i++) {

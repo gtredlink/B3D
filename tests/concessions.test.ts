@@ -1,0 +1,141 @@
+/** Garages AD, concessions, repères de la carte et arrivée par téléportation. */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { accrocher, garageDirect, parDistance, placeLibre, pointArrivee, prises, RAYON_APPUI, toucher } from "../src/acces.ts";
+import { RECULS, villesDe } from "../src/carte/implantations.ts";
+import { construireCarteMonde, estRueUrbaine, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
+import type { Carte } from "../src/carte/types.ts";
+import { concessionSous, exposes, modelesDe, obstaclesConcession, occasionDe, PARCELLE, surParking, vendeursPour, versMonde } from "../src/concessions.ts";
+import { RAYON_GARAGE } from "../src/garage.ts";
+import { MARQUES } from "../src/marques.ts";
+import { MOTOS } from "../src/motos.ts";
+import { calquesVisibles, ciblesDe, disposer, type RepereCarte } from "../src/reperesCarte.ts";
+import { prixReprise, prixVehicule } from "../src/valeur.ts";
+import { VOITURES } from "../src/voitures.ts";
+
+const mondes = [...MONDES_PRETS.map((p) => genererMonde(p.graine, p.id, p.nom)), genererMonde(7), genererMonde(2024)].map((d) => ({ d, carte: construireCarteMonde(d) }));
+const grand = mondes.find((m) => m.d.id === "azur")!;
+const D = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+test("réseau AD : le plus nombreux, bien réparti, une génération ne change rien", () => {
+  for (const { d } of mondes) {
+    const ad = d.garages.filter((g) => g.propre === "ad"), autres = new Map<string, number>();
+    for (const g of d.garages) if (g.propre !== "ad") autres.set(g.propre!, (autres.get(g.propre!) ?? 0) + 1);
+    assert.ok(ad.length >= 20 && ad.length > Math.max(...autres.values()) * 3, `${d.nom} : ${ad.length} AD`);
+    assert.equal(new Set(d.garages.map((g) => g.nom)).size, d.garages.length, `${d.nom} : deux garages du même nom`);
+    ad.forEach((g, i) => { if (g.id.startsWith("gar-ad-")) for (const h of ad.slice(0, i)) assert.ok(D(g, h) > 690, `${g.nom} et ${h.nom} à ${D(g, h).toFixed(0)} m`); });
+    // Sur les routes bitumées ouvertes, jamais plus de 3,3 km à vol d'oiseau sans garage AD.
+    for (const r of d.routes) if (r.surface === "bitume") for (let i = 0; i < r.points.length; i += 20) { const p = r.points[i], e = Math.min(...ad.map((g) => D(g, p))); assert.ok(e < 3300, `${d.nom} ${r.id} : AD à ${e.toFixed(0)} m`); }
+  }
+  const b = genererMonde(MONDES_PRETS[0].graine, MONDES_PRETS[0].id, MONDES_PRETS[0].nom), a = mondes[0].d;
+  assert.deepEqual(b.garages, a.garages); assert.deepEqual(b.concessions, a.concessions);
+});
+
+test("concessions : chaque marque du catalogue vendue une seule fois dans chaque monde, voitures et motos séparées", () => {
+  for (const { d } of mondes) for (const genre of ["voiture", "moto"] as const) {
+    const fiches = genre === "moto" ? MOTOS : VOITURES, l = d.concessions!.filter((c) => c.genre === genre), vendues = l.flatMap((c) => c.marques);
+    assert.deepEqual([...vendues].sort(), MARQUES[genre].map((m) => m.nom).filter((n) => fiches.some((f) => f.marque === n)).sort(), d.nom);
+    assert.equal(l.reduce((s, c) => s + modelesDe(c, fiches).length, 0), fiches.length, `${d.nom} : tout modèle s'achète en concession`);
+    for (const c of l) { const e = exposes(c, fiches); assert.ok(e.length >= 2 && e.length <= 4 && new Set(e).size === e.length && e.every((f) => c.marques.includes(f.marque!)), `${c.nom} : ${e.length} exposés`); }
+  }
+  assert.ok(grand.d.concessions!.filter((c) => c.marques.length === 1).length >= 18, "une concession par grande marque sur la grande île");
+  assert.equal(vendeursPour(400, { voiture: VOITURES, moto: MOTOS }).length, grand.d.concessions!.length);
+});
+
+test("concessions : hors des routes, bâtiments, stations, garages, relais et lieux de taxi, au sol, regroupées près des villes ou des axes", () => {
+  for (const { d, carte } of mondes) {
+    const villes = villesDe(d.routes, estRueUrbaine); assert.ok(villes.length >= 1);
+    for (const c of d.concessions!) {
+      const P = PARCELLE[c.genre], m = versMonde(c, P.profondeur / 2 - P.axe, 0), R = Math.hypot(P.plat / 2, P.profondeur / 2), ctx = `${d.nom} ${c.nom}`;
+      const loin = (l: readonly { x: number; z: number }[], min: number, quoi: string) => { for (const q of l) assert.ok(D(q, m) > min, `${ctx} : ${quoi} à ${D(q, m).toFixed(0)} m`); };
+      loin(d.lieux, R + RECULS.lieu, "lieu de taxi"); loin(d.stations, R + 20, "station"); loin(d.garages, R + 20, "garage"); loin(d.relais, R + 20, "relais"); loin(d.departs, 20, "départ");
+      for (const b of d.batiments) assert.ok(D(b, m) > R + Math.hypot(b.largeur, b.profondeur) / 2, `${ctx} : bâtiment trop près`);
+      for (const q of d.concessions!) if (q !== c) assert.ok(D(q, c) > 24, `${ctx} et ${q.nom}`);
+      // Le bâti et le podium tiennent sur le revêtement ; aucune chaussée ne passe dedans.
+      for (const [la, lo] of [[P.bati.x0, -P.bati.demi], [P.bati.x0, P.bati.demi], [P.bati.x1, -P.bati.demi], [P.bati.x1, P.bati.demi], [P.podium.x, P.podium.z], [0, 0]]) {
+        const q = versMonde(c, la, lo); assert.ok(carte.bordRoute!(q.x, q.z) < 0.6, `${ctx} : hors de la parcelle en ${la}, ${lo}`);
+        for (const r of d.routes) for (let i = 0; i < r.points.length; i += 2) assert.ok(D(r.points[i], q) > r.largeur / 2 + 3, `${ctx} : ${r.id} dans le bâtiment`);
+      }
+      // Presque plat : le bâtiment suit la pente sans s'enterrer ni flotter.
+      const y = (la: number, lo: number) => { const q = versMonde(c, la, lo); return carte.hauteurSol(q.x, q.z); };
+      for (const lo of [-P.bati.demi, 0, P.bati.demi]) for (const la of [P.bati.x0, P.bati.x1]) { const plan = y(0, 0) + ((y(0, 12) - y(0, -12)) / 24) * lo + ((y(P.podium.x, 0) - y(-4, 0)) / (P.podium.x + 4)) * la; assert.ok(Math.abs(y(la, lo) - plan) < 0.4, `${ctx} : ${(y(la, lo) - plan).toFixed(2)} m d'écart au sol`); }
+      // Solide, et parking dégagé.
+      const o = carte.autour(m.x, m.z); for (const q of obstaclesConcession(c)) assert.ok(o.some((p) => p.nom === q.nom) || q.nom !== "la concession", `${ctx} : ${q.nom} traversable`);
+      for (let lo = -P.plat / 2 + 3; lo <= P.plat / 2 - 3; lo += 3) { const q = versMonde(c, 0, lo); assert.ok(surParking(c, q.x, q.z) && concessionSous(d.concessions, q.x, q.z) === c && placeLibre(q.x, q.z, c.cap, 1, 2.4, carte.autour(q.x, q.z), []), `${ctx} : parking encombré à ${lo}`); }
+      assert.ok(villes.some((v) => D(v, c) < 5200), `${ctx} : à ${Math.min(...villes.map((v) => D(v, c))).toFixed(0)} m de toute ville`);
+    }
+  }
+});
+
+test("occasion : un modèle de la maison, moins chère que le neuf, jamais rentable à la revente", () => {
+  let vues = 0;
+  for (const c of grand.d.concessions!) for (let k = 0; k < 12; k++) {
+    const l = c.genre === "moto" ? MOTOS : VOITURES, o = occasionDe(c, l, prixVehicule, k * 30 * 60_000); if (!o) continue; vues++;
+    const f = l.find((q) => q.id === o.id)!; assert.ok(c.marques.includes(f.marque!)); assert.ok(o.prix < prixVehicule(f) * 0.82 && o.prix > prixReprise(prixVehicule(f)), `${f.nom} : ${o.prix}`);
+  }
+  assert.ok(vues > 100);
+});
+
+const toiles = [[892, 640], [366, 620], [820, 250]] as const;
+const vue = (carte: Carte, W: number, H: number, zoom: number, ox = 0, oz = 0) => { const k = (Math.min(W, H) * zoom) / (2 * carte.rayon * 1.02); return { X: (x: number) => W / 2 + (x - ox) * k, Y: (z: number) => H / 2 + (z - oz) * k, W, H, zoom, dpr: 1 }; };
+test("grande carte : tous les lieux ont un repère, les AD et concessions entiers et sans recouvrement à tous les zooms", () => {
+  for (const { d, carte } of mondes) for (const [W, H] of toiles) for (const zoom of [1, 1.5, 2.5, 4, 8, 24]) {
+    const c = ciblesDe(carte), l = disposer(c, vue(carte, W, H, zoom)), ctx = `${d.nom} ${W}×${H} ×${zoom}`;
+    for (const k of Object.keys(c) as (keyof typeof c)[]) assert.equal(l.filter((m) => m.calque === k).reduce((s, m) => s + m.cibles.length, 0), c[k].length, `${ctx} : ${k}`);
+    const grands = l.filter((m) => m.calque === "ad" || m.calque === "concessions");
+    assert.ok(grands.every((m) => !m.point && m.r >= 6), ctx);
+    grands.forEach((a: RepereCarte, i) => { assert.ok(Math.hypot(a.x - a.vx, a.y - a.vy) < 26, `${ctx} : ${a.cibles[0].nom} écarté`); for (const b of grands.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > (a.r + b.r) * 0.9, `${ctx} : ${a.cibles[0].nom} sous ${b.cibles[0].nom}`); });
+    // Rien ne recouvre un repère entier.
+    const entiers = l.filter((m) => !m.point); entiers.forEach((a, i) => { for (const b of entiers.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > (a.r + b.r) * 0.9, `${ctx} : ${a.cibles[0].nom} et ${b.cibles[0].nom}`); });
+  }
+  const l = disposer(ciblesDe(grand.carte), vue(grand.carte, 892, 640, 1), { ...calquesVisibles, relais: false, taxi: false });
+  assert.ok(!l.some((m) => m.calque === "relais" || m.calque === "taxi") && l.some((m) => m.calque === "ad"), "filtres");
+  assert.ok(disposer(ciblesDe(grand.carte), vue(grand.carte, 892, 640, 24)).filter((m) => m.calque === "concessions").every((m) => m.cibles.length <= 2), "au plus près, chaque concession a son repère, ou presque");
+});
+
+test("appui sur la carte : 44 px au moins, le repère le plus proche l'emporte", () => {
+  assert.ok(RAYON_APPUI * 2 >= 44);
+  const l = [{ x: 100, y: 100, n: "a" }, { x: 130, y: 100, n: "b" }];
+  assert.equal(accrocher(l, 112, 100, RAYON_APPUI)!.n, "a"); assert.equal(accrocher(l, 118, 100, RAYON_APPUI)!.n, "b"); assert.equal(accrocher(l, 100, 121, RAYON_APPUI)!.n, "a"); assert.equal(accrocher(l, 100, 123, RAYON_APPUI), null);
+  // Le doigt posé pile sur un repère le retient toujours, quel que soit le zoom.
+  for (const zoom of [1, 3, 12]) { const r = disposer(ciblesDe(grand.carte), vue(grand.carte, 366, 620, zoom)); for (const m of r) assert.ok(Math.hypot(accrocher(r, m.x, m.y, RAYON_APPUI)!.x - m.x) < 0.01); }
+});
+
+test("accès direct : listes triées par distance, garage le plus proche selon le véhicule, jamais celui où l'on est", () => {
+  for (const { carte } of mondes) for (const [x, z] of [[0, 0], [2500, 1500], [-3000, -4000]]) {
+    const l = parDistance(carte.garages, x, z); assert.equal(l.length, carte.garages.length); l.forEach((e, i) => assert.ok(!i || e.d >= l[i - 1].d));
+    const v = garageDirect(carte, "voiture", x, z)!, m = garageDirect(carte, "moto", x, z)!;
+    assert.ok(v.enseigne === "ad" && m.enseigne === "moto"); assert.notEqual(garageDirect(carte, "voiture", v.x, v.z), v);
+  }
+});
+
+test("arrivée par téléportation : sur l'aire, dans l'axe, garage à portée, sans mur ni véhicule, sur toutes les cartes", () => {
+  const long = Math.max(...VOITURES.map((f) => f.longueur)) / 2, large = Math.max(...VOITURES.map((f) => f.largeur)) / 2;
+  for (const { d, carte } of mondes) {
+    for (const g of [...d.garages, ...(d.concessions ?? []), ...d.stations]) {
+      const p = pointArrivee(g, carte, [], large, long), ctx = `${d.nom} ${g.nom}`;
+      assert.equal(p.cap, g.cap, `${ctx} : pas de place sur l'aire`); assert.ok(D(p, g) < RAYON_GARAGE - 0.4, ctx);
+      assert.ok(placeLibre(p.x, p.z, p.cap, large, long, carte.autour(p.x, p.z), []), `${ctx} : dans un mur`); assert.ok(carte.lireSol(p.x, p.z).mu > 0.9, `${ctx} : hors du bitume`);
+    }
+    // Un véhicule arrêté au milieu de la baie : on se range devant ou derrière, sinon on arrive sur la route, jamais dessus.
+    for (const g of d.garages) { const o = { x: g.x, z: g.z, cap: g.cap, vx: 0, vz: 0, w: 0, m: 1000, I: 1000, dl: 0.85, dL: 1.9 }, p = pointArrivee(g, carte, [o], 0.9, 2.1); assert.ok(D(p, g) > 3.8, `${d.nom} ${g.nom} : ${D(p, g).toFixed(1)} m de l'autre véhicule`); }
+  }
+});
+
+test("bâtiment : moins de 12 000 triangles par concession, dans tous les styles, et peu d'appels de dessin", async () => {
+  const rien: unknown = new Proxy(() => rien, { get: (_, k) => (k === Symbol.toPrimitive ? () => 1 : rien), set: () => true, apply: () => rien });
+  Object.assign(globalThis, { document: { createElement: () => ({ width: 0, height: 0, getContext: () => rien }) } });
+  const { construireConcession } = await import("../src/modeleConcession.ts"), styles = new Set<string>();
+  for (const c of grand.d.concessions!) {
+    let t = 0, n = 0; construireConcession(c, grand.carte.hauteurSol).traverse((o) => { const g = (o as { geometry?: { index: { count: number } | null; attributes: { position: { count: number } } } }).geometry; if (g) { n++; t += (g.index?.count ?? g.attributes.position.count) / 3; } });
+    styles.add(c.style); assert.ok(t > 500 && t < 12_000 && n <= 6, `${c.nom} : ${t} triangles, ${n} maillages`);
+  }
+  assert.equal(styles.size, 4);
+});
+
+test("carte : un repère isolé se prend au doigt, une route entre deux repères reste touchable, un point ne se prend pas", () => {
+  const l = prises([{ x: 100, y: 100, r: 9, point: false, n: "a" }, { x: 130, y: 100, r: 9, point: false, n: "b" }, { x: 300, y: 100, r: 9, point: false, n: "c" }, { x: 400, y: 100, r: 3, point: true, n: "p" }], 1);
+  assert.equal(toucher(l, 100, 108)!.n, "a"); assert.equal(toucher(l, 115, 100), null); assert.equal(toucher(l, 100, 117), null);
+  assert.equal(toucher(l, 300, 116)!.n, "c"); assert.equal(toucher(l, 400, 100), null);
+});

@@ -3,6 +3,8 @@ import * as THREE from "three";
 import type { FicheMoto } from "./motos.ts";
 import type { Moto } from "./physique/moto.ts";
 import { Forge, matiereMoto, PHARE_MOTO, SEUIL_OPTIQUE, tendre, verreMoto, type P3 } from "./motoFormes.ts";
+import { FlammesEchappement } from "./flammes.ts";
+import { petaradesDe } from "./petarades.ts";
 import { gabarit, type Gabarit } from "./motoGabarit.ts";
 import { amortisseurs, brasOscillant, cadre, chaine, echappement, fourcheBas, fourcheHaut, moteur, roue } from "./motoPieces.ts";
 import { geoHalos, HALO_MOTO } from "./autoMatieres.ts";
@@ -23,7 +25,7 @@ function pli(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, vers: T
   return a.clone().addScaledVector(ab, x).addScaledVector(n, h);
 }
 
-interface Pieces { caisse: THREE.BufferGeometry; caisseVerre: THREE.BufferGeometry | null; fourche: THREE.BufferGeometry; fourcheVerre: THREE.BufferGeometry | null; bas: THREE.BufferGeometry; bras: THREE.BufferGeometry; roueAv: THREE.BufferGeometry; roueAr: THREE.BufferGeometry; chaine: ReturnType<typeof chaine>; amortos: ReturnType<typeof amortisseurs>; pilote: THREE.BufferGeometry; habit: Habit }
+interface Pieces { bouches: THREE.Vector3[]; caisse: THREE.BufferGeometry; caisseVerre: THREE.BufferGeometry | null; fourche: THREE.BufferGeometry; fourcheVerre: THREE.BufferGeometry | null; bas: THREE.BufferGeometry; bras: THREE.BufferGeometry; roueAv: THREE.BufferGeometry; roueAr: THREE.BufferGeometry; chaine: ReturnType<typeof chaine>; amortos: ReturnType<typeof amortisseurs>; pilote: THREE.BufferGeometry; habit: Habit }
 /** Géométries des dernières motos construites : repeindre ou revenir sur un modèle ne refait pas le modelage (dispose() ne libère que la copie GPU). */
 const ATELIER = new Map<string, Pieces>();
 
@@ -37,7 +39,9 @@ function pieces(G: Gabarit, pivot: THREE.Matrix4): Pieces {
   cadre(C, G, portrait && { principal: portrait.cadre && (() => portrait.cadre!(o)), boucle: portrait.boucle ?? false });
   const habit = habillage(C, CV, G, pivot);
   fourcheHaut(H, G); phareFourche(H, HV, G); fourcheBas(B, G, portrait?.gardeBoue && (() => portrait.gardeBoue!(trousse(B, CV, G)))); brasOscillant(A, G);
-  const p: Pieces = { caisse: C.geometrie(), caisseVerre: CV.triangles ? CV.geometrie() : null, fourche: H.geometrie(), fourcheVerre: HV.triangles ? HV.geometrie() : null, bas: B.geometrie(), bras: A.geometrie(),
+  // Un silencieux dessiné en deux tronçons ne crache que par le dernier.
+  const bout = Math.max(...C.bouches.map((q) => q.z)), bouches = C.bouches.filter((q, i, t) => q.z > bout - 0.3 && t.findIndex((r) => r.distanceTo(q) < 0.02) === i);
+  const p: Pieces = { bouches, caisse: C.geometrie(), caisseVerre: CV.triangles ? CV.geometrie() : null, fourche: H.geometrie(), fourcheVerre: HV.triangles ? HV.geometrie() : null, bas: B.geometrie(), bras: A.geometrie(),
     roueAv: roue(G, true), roueAr: roue(G, false), chaine: chaine(G), amortos: amortisseurs(G), pilote: pilote(G, f.visuel.piloteCouleur ?? 0x2d4f7f), habit };
   ATELIER.set(cle, p);
   if (ATELIER.size > 6) ATELIER.delete(ATELIER.keys().next().value!);
@@ -92,6 +96,8 @@ export class ModeleMoto {
   private ancrages: { haut: P3; bas: P3; l0: number } | null = null;
   private torsionDegat = 0;
   private froissage: FroissageMoto;
+  /** Flammes d'échappement, pour les motos qui en crachent. */
+  flammes: FlammesEchappement | null = null;
 
   constructor(f: FicheMoto) {
     this.f = f;
@@ -116,6 +122,7 @@ export class ModeleMoto {
 
     // Caisse : mécanique puis habillage, verre à part.
     const P = pieces(G, this.pivot.matrix), habit = P.habit;
+    if (petaradesDe(f.id) && P.bouches.length) { this.flammes = new FlammesEchappement(P.bouches, 0.7, this.caisse); }
     const abimables: ConstructorParameters<typeof FroissageMoto>[1] = [{ mesh: mailler(this.caisse, P.caisse), role: "caisse" }];
     if (P.caisseVerre) abimables.push({ mesh: mailler(this.caisse, P.caisseVerre, verre), role: "caisse" });
     this.stop = new THREE.MeshBasicMaterial({ color: 0x8a1a16 });

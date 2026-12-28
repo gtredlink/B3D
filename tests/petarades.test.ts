@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { petaradesDe, Petarades, VOITURES_A_FLAMMES } from "../src/petarades.ts";
+import { MOTOS_FLAMMES, petaradesDe, Petarades, VOITURES_A_FLAMMES } from "../src/petarades.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
@@ -39,7 +39,7 @@ test("pétarades : voitures anciennes ou suralimentées seulement, et leurs flam
 });
 
 test("pétarades : hors course, quelques coups de temps en temps, jamais une mitraille", () => {
-  for (const id of VOITURES_A_FLAMMES) {
+  for (const id of [...VOITURES_A_FLAMMES, ...MOTOS_FLAMMES]) {
     const T = petaradesDe(id)!, p = new Petarades(tirage(id.length * 7919 + 3)); let coups = 0, muets = 0; const leves = 60;
     for (let k = 0; k < leves; k++) { // une accélération franche puis un lever de pied, toutes les 5 s
       let n = 0; for (let i = 0; i < 300; i++) { const charge = i < 150, r = charge ? 0.5 + 0.45 * (i / 150) : 0.95 - 0.7 * ((i - 150) / 150); const f = p.suivre(1 / 60, charge ? 1 : 0, r, true, T, i === 80); assert.ok(f >= 0 && f <= T.force); if (f > 0) n++; }
@@ -58,4 +58,34 @@ test("pétarades : en conduite, elles suivent le lever de pied et se taisent au 
   assert.ok(phase(3, () => 0) >= 2, "au lever de pied");
   const vit = v.u; assert.equal(phase(8, () => Math.max(0.12, Math.min(0.6, (vit - v.u) * 0.25 + 0.15))), 0, "à vitesse tenue");
   v.placer(0, 0, 0, sol, 0); phase(2, () => 0); assert.equal(phase(15, () => 0), 0, "au ralenti");
+});
+
+test("pétarades : motos aux bouts de leurs silencieux, ni électrique ni petite cylindrée", async () => {
+  const { ModeleMoto } = await import("../src/modeleMoto.ts"), { MOTOS } = await import("../src/motos.ts");
+  for (const id of MOTOS_FLAMMES) {
+    const f = MOTOS.find((m) => m.id === id)!; assert.ok(f, id); assert.ok(!/lectrique|2 temps|125|300/.test(f.architecture), `${id} : ${f.architecture}`);
+    const jets = (new ModeleMoto(f).flammes as unknown as { jets: { groupe: { position: { x: number; y: number; z: number } } }[] } | null)?.jets; assert.ok(jets?.length, `${id} : aucune sortie d'échappement notée`);
+    for (const { groupe: { position: p } } of jets!) assert.ok(Math.abs(p.x) < 0.4 && p.y > 0.15 && p.y < 1.1 && p.z > 0.2 && p.z < 1.3, `${id} : flamme en ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}`);
+  }
+});
+
+test("pétarades : le rupteur tenu longtemps finit par en donner, un simple passage au rupteur jamais", () => {
+  for (const id of [...VOITURES_A_FLAMMES, ...MOTOS_FLAMMES]) {
+    if (id === "quaranta") continue;
+    const T = petaradesDe(id)!, p = new Petarades(tirage(id.length * 131 + 7)); let coups = 0;
+    for (let i = 0; i < 240; i++) p.suivre(1 / 60, 1, 0.9, true, T);
+    for (let i = 0; i < 55; i++) assert.equal(p.suivre(1 / 60, 1, 0.995, true, T), 0, `${id} : trop tôt`);
+    for (let i = 0; i < 3600; i++) if (p.suivre(1 / 60, 1, 0.985 + 0.02 * (i % 2), true, T) > 0) coups++;
+    assert.ok(coups > T.rupteur * 25 && coups < T.rupteur * 100, `${id} : ${coups} en une minute`);
+  }
+});
+
+test("pétarades : échappement froid, rien ; la plupart des coups d'une moto ne se voient pas", () => {
+  for (const id of ["isar343", "m4", "sportive", "mono500"]) {
+    const T = petaradesDe(id)!;
+    for (let g = 1; g < 60; g++) { const p = new Petarades(tirage(g * 997)); for (let i = 0; i < 60; i++) assert.equal(p.suivre(1 / 60, 1, 0.9, true, T), 0); for (let i = 0; i < 120; i++) assert.equal(p.suivre(1 / 60, 0, 0.9 - i / 240, true, T), 0, `${id} à froid`); }
+  }
+  const T = petaradesDe("mono500")!, p = new Petarades(tirage(77)); let vus = 0, coups = 0;
+  for (let i = 0; i < 60 * 1200; i++) if (p.suivre(1 / 60, 1, 0.99, true, T) > 0) { coups++; if (p.visible) vus++; }
+  assert.ok(coups > 100 && vus / coups > 0.2 && vus / coups < 0.42, `${vus}/${coups}`);
 });

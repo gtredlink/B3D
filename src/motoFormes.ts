@@ -54,6 +54,8 @@ export class Forge {
   osCourant = -1;
   /** Transformation (rotation, translation) appliquée à tout ce qui est ajouté. */
   repere: THREE.Matrix4 | null = null;
+  /** Bouts des silencieux, notés par qui les dessine : les flammes partent de là. */
+  bouches: THREE.Vector3[] = [];
 
   de(m: Matiere) { this.M = m; return this; }
   get triangles() { return this.n / 3; }
@@ -236,8 +238,9 @@ export class Forge {
 
   /** Exécute `f` puis recopie ce qu'il a ajouté en miroir gauche/droite. */
   sym(f: () => void) {
-    const d = this.n;
+    const d = this.n, b = this.bouches.length;
     f();
+    for (const q of this.bouches.slice(b)) this.bouches.push(new THREE.Vector3(-q.x, q.y, q.z));
     const fin = this.n;
     this.agrandir(fin - d);
     for (let t = d; t < fin; t += 3) for (const k of [0, 2, 1]) {

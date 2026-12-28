@@ -458,6 +458,9 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       return { ...p, elecFreq: 157, gain: 0.36 };
     case "eclair_r2":
       return { ...p, elecFreq: 104, gain: 0.27 };
+    case "isar343":
+      // Six en ligne 3,2 atmosphérique à six papillons et deux collecteurs de trois : feutré en bas, puis râpe cuivrée (ordres 1,5 et 4,5 entre les ordres 3 et 6) et plainte métallique vers 8 000 tr/min
+      return { ...p, poids: [1.12, 0.93, 1.06, 0.87, 1.09, 0.90], freqDebut: 204, freqPot: 116, decay: 33, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.22, 0.56, 0.24, 0.34], harmoniqueGain: 0.36, souffle: 0.05, grain: 0.42, admission: 0.2, bodyHz: 146, bodyDb: 4.5, barkHz: 880, barkDb: 5.0, cutoffBase: 820, cutoffMax: 3700, pop: 0.42, gain: 0.72 };
     case "kitsune_240":
       // 2,4 litres à trois carburateurs : le six en ligne chante plein et cuivré, admission ouverte, sans silencieux moderne
       return { ...p, freqDebut: 196, freqPot: 112, decay: 30, h2: 0.26, h3: 0.17, pulseGain: 0.52, ordresGain: [0.12, 0.60, 0.42, 0.24], harmoniqueGain: 0.52, souffle: 0.13, bodyHz: 138, bodyDb: 5.0, barkHz: 860, barkDb: 6.0, cutoffBase: 620, cutoffMax: 3300, pop: 0.70 };

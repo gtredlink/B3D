@@ -52,6 +52,32 @@ export function copierPiece(porteur: THREE.Object3D, corps: THREE.Mesh, verre: T
   return groupe;
 }
 
+/** Pente dégagée sous l'horizon, droit devant les yeux : 8°, la route se voit à partir d'une dizaine de mètres. */
+export const PENTE_VUE = Math.tan((8 * Math.PI) / 180), PENTE_CIEL = Math.tan((5 * Math.PI) / 180);
+/**
+ * Hauteur des yeux de la vue intérieure. La planche, la jante du volant et le capot ne doivent pas cacher la route : le regard monte de ce qu'il
+ * faut, 9 cm au plus et jamais à moins de 9 cm du pavillon ; il descend si le haut du pare-brise barre la vue. Le casque du conducteur, lui, ne bouge pas.
+ */
+function yeuxDegages(oeil: readonly [number, number, number], toit: number, pieces: readonly (readonly [THREE.BufferGeometry, THREE.Matrix4 | null, boolean])[]): number {
+  const [x, y, z] = oeil, p = new THREE.Vector3(); let monter = 0, linteau = Infinity;
+  for (const [g, m, caisse] of pieces) {
+    const a = g.getAttribute("position"), n = g.index ? g.index.count : a.count, t = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i + 2 < n; i += 3) {
+      for (let k = 0; k < 3; k++) { t[k].fromBufferAttribute(a, g.index ? g.index.getX(i + k) : i + k); if (m) t[k].applyMatrix4(m); }
+      // Coupe de chaque triangle par le plan vertical des yeux.
+      for (let k = 0; k < 3; k++) {
+        const u = t[k], v = t[(k + 1) % 3]; if ((u.x - x) * (v.x - x) > 0 || u.x === v.x) continue;
+        p.lerpVectors(u, v, (x - u.x) / (v.x - u.x)); const d = z - p.z;
+if (d < 0.1) continue;
+        // Tôle à hauteur des yeux et au-dessus : le haut du pare-brise, qui doit laisser 5° de ciel. Plus bas : le capot.
+        if (caisse && p.y > y + (d < 0.6 ? -0.06 : 0.03)) { if (d < 1.2) linteau = Math.min(linteau, p.y - d * PENTE_CIEL); }
+        else if (d > 0.2 && p.y < y + (d < 0.75 && toit < 50 ? 0.06 : -0.02)) monter = Math.max(monter, p.y + d * PENTE_VUE - y);
+      }
+    }
+  }
+  return Math.max(y - 0.14, Math.min(y + Math.min(monter, 0.09), Math.max(y, toit - 0.09), toit < 50 ? linteau : Infinity));
+}
+
 export class ModeleVoiture {
   racine = new THREE.Group();
   repereCaisse = new THREE.Group();
@@ -147,7 +173,8 @@ export class ModeleVoiture {
     c.userData.hauteur = vis.hauteur;
     // Vue capot : juste devant le pare-brise, 20 cm au-dessus de la tôle, quelle que soit la hauteur de la voiture.
     c.userData.capot = [0, ca.carene.haut(ca.c.zBaie) + 0.2, ca.c.zBaie - 0.12 + this.zMid];
-    c.userData.oeil = [h.oeil[0], h.oeil[1], h.oeil[2] + this.zMid];
+    this.volant.updateMatrix();
+    c.userData.oeil = [h.oeil[0], yeuxDegages(h.oeil, h.toit, [[h.fixe, null, false], [g.opaque, null, true], [h.volant, this.volant.matrix, false]]), h.oeil[2] + this.zMid];
 
     if (vis.taxi) {
       const p = ca.carene.surDessus(ca.c.zSommet, 0, new THREE.Vector3());

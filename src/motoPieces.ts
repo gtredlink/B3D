@@ -392,6 +392,7 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
   const rc = ports.length >= 3 ? 0.0165 : ports.length === 2 ? 0.02 : 0.023, yBas = 0.19;
   const sil = (a: P3, b: P3, r0: number, r1: number, coul: Matiere, o: { ex?: number; bout?: Matiere; n?: number } = {}) => {
     const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), l = d.length(), u = d.clone().normalize(), pt = (t: number): P3 => [a[0] + d.x * t, a[1] + d.y * t, a[2] + d.z * t];
+    F.bouches.push(new THREE.Vector3(...b));
     F.de(coul).tube([pt(0), pt(0.1), pt(0.5), pt(0.93), pt(1)], [r0 * 0.6, r0, (r0 + r1) / 2 * 1.03, r1, r1 * 0.92], { n: o.n ?? 14, sub: 3, ex: o.ex });
     F.de(o.bout ?? NOIRMAT).tube([pt(0.94), pt(1 + 0.012 / l)], [r1 * 1.02, r1 * 0.96], { n: o.n ?? 14, ex: o.ex });
     F.de(matiere(0x050506, 0.9)).tube([[b[0] + u.x * 0.013, b[1] + u.y * 0.013, b[2] + u.z * 0.013], [b[0] + u.x * 0.014, b[1] + u.y * 0.014, b[2] + u.z * 0.014]], r1 * 0.62, { n: 10, ex: o.ex });
@@ -412,6 +413,7 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
       F.de(c.m).tube([[xc, c.y + 0.002, c.z0], [xc, c.y, (c.z0 + c.z1) / 2], [xc + 0.002, c.y + 0.004, c.z1]], [c.r * 0.72, c.r, c.r * 1.04], { n: 14, sub: 3 });
       if (bob) F.de(c.s).tube([[xc + 0.004, c.y + 0.004, (c.z0 + c.z1) / 2 - 0.07], [xc + 0.004, c.y + 0.004, (c.z0 + c.z1) / 2 + 0.07]], c.r * 1.06, { n: 12, sub: 1 });
       F.de(matiere(0x050506, 0.9)).tube([[xc + 0.003, c.y + 0.005, c.z1 + 0.001], [xc + 0.003, c.y + 0.005, c.z1 + 0.002]], c.r * 0.78, { n: 10 });
+      F.bouches.push(new THREE.Vector3(xc + 0.003, c.y + 0.005, c.z1));
     });
     return;
   }
@@ -496,6 +498,7 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
     catal();
     if (st === "v4") { F.sym(() => sil([0.1, yBas + 0.0, zCol + 0.24], [0.115, yBas + 0.015, zCol + 0.36], 0.04, 0.036, NOIRMAT, { bout: ACIER })); return; }
     F.de(matiere(0x1b1c20, 0.6, 0.5)).coque([[zCol + 0.2, yBas - 0.03, yBas + 0.06, 0.05, 3, 1, 1, 0.5, 0.12], [zCol + 0.3, yBas + 0.005, yBas + 0.115, 0.052, 3.4, 1, 1, 0.5, 0.155], [zCol + 0.42, yBas + 0.045, yBas + 0.15, 0.046, 3.4, 1, 1, 0.5, 0.17], [zCol + 0.455, yBas + 0.065, yBas + 0.14, 0.03, 3, 1, 1, 0.5, 0.172]], { n: 14, sub: 3 });
+    F.bouches.push(new THREE.Vector3(0.175, yBas + 0.112, zCol + 0.482));
     F.de(ACIER).tube([[0.172, yBas + 0.102, zCol + 0.45], [0.175, yBas + 0.112, zCol + 0.48]], 0.024, { n: 12 }).de(matiere(0x050506, 0.9)).tube([[0.175, yBas + 0.112, zCol + 0.481], [0.175, yBas + 0.112, zCol + 0.482]], 0.019, { n: 10 });
     F.de(ALU).galet([0.012, 0.05, 0.13], [0.205, yBas + 0.075, zCol + 0.33], [-0.35, 0, 0], 0.005, 1);
     return;

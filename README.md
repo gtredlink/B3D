@@ -6,8 +6,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
 ## Monde et contenu
 
-- **Grande Île d'Azur** (18,8 × 18,8 km mer comprise, ~157 km de routes, cinq ponts vers les terres de l'Est, le massif du Nord et l'île aux Mouettes, autres îles générées à la demande) : ville côtière dense (Port-Azur), circuit permanent, autoroute A1 et Grand Viaduc, col alpin en lacets, canyon, spéciale gravier et pistes de terre. 31 carrefours à plat, dont 23 giratoires.
-- **Cambrai, carte réelle** (essai, 5 × 5 km) : les vraies rues, le relief et les bâtiments, tirés de données ouvertes. Voir « Cartes réelles ».
+- **Grande Île d'Azur** (18,8 × 18,8 km mer comprise, ~157 km de routes, cinq ponts vers les terres de l'Est, le massif du Nord et l'île aux Mouettes) : ville côtière dense (Port-Azur), circuit permanent, autoroute A1 et Grand Viaduc, col alpin en lacets, canyon, spéciale gravier et pistes de terre. 31 carrefours à plat, dont 23 giratoires.
 - **Arrêts de taxi habités** : gare, supermarché, plage et autres lieux ont leur décor, leurs voitures garées et leurs passants.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté), primes de frôlement (plus on va vite, plus ça paie), de haute vitesse et de tonneau retombé sur ses roues, prime de découverte des routes. En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
@@ -34,6 +33,8 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Accidents : tôle déformée, roues voilées, pièces perdues, tonneaux, motard éjecté par une vraie simulation de corps articulé. Arbres, rochers, mobilier et bâtiments sont solides.
 - Circulation : distances de sécurité, priorité à droite, cédez-le-passage aux giratoires, clignotants, feux de détresse, contournement d'un véhicule arrêté. Conducteurs prudents, réalistes ou imprudents : clignotants oubliés, angle mort quand on double à droite, dépassements risqués. Densité réglable jusqu'à « Ultra dense ».
 - Son moteur synthétisé en temps réel (`AudioWorklet`) à partir des vrais angles d'allumage : du mono au W16, diesel et électrique compris, avec une voix propre à chaque modèle. Gros turbos d'époque : souffle et refoulement. Sur les anciennes et les turbos, une flamme et son claquement de temps en temps, au lever de pied à haut régime ou en passant un rapport ; la Quaranta en crache à chaque lever de pied.
+- Route : panneaux de direction avec le schéma du giratoire ou du carrefour et ses destinations, triangles avant les virages serrés, chevrons sur les glissières.
+- Garages AD repérés en rouge sur la carte et concessions par marque, modèles exposés derrière la vitrine : s'arrêter sur le parking ouvre le menu. La carte filtre les lieux et mène au garage le plus proche.
 - Difficulté : Facile, Moyen, Difficile ou **Personnalisé** (gains, coût des accidents, part maximale perdue, et le choix d'activer ou non l'assurance, son refus en cas de trop de malus, la dépanneuse et l'hôpital). Elle fixe l'argent de départ, les gains et la part des réparations à votre charge ; la facture dépend de la valeur du véhicule et des dégâts.
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique et électrique conduisibles, avec des courses mieux payées.
@@ -283,17 +284,6 @@ npm run dev      # http://localhost:5180
 npm test
 npm run build
 ```
-
-## Cartes réelles
-
-La carte « Cambrai (carte réelle, essai) », 5 × 5 km, est tirée de données ouvertes lues le 27 décembre 2026, puis simplifiées :
-
-- © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), sous licence [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ;
-- IGN – BD TOPO® et RGE ALTI®, sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
-
-Les tuiles de `public/cartes/` sont une base de données dérivée d'OpenStreetMap : elles sont distribuées sous ODbL 1.0, à part de la licence du code. Stations, garages et relais y sont inventés.
-
-`node outils/carteReelle.ts cambrai <dossier de cache>` les reconstruit. Origine du repère : Lambert-93 E 716500, N 7008500 (x vers l'est, z vers le sud) ; une tuile de 1 km porte le nom de son coin sud-ouest, en kilomètres. Format : `src/carte/tuileReelle.ts`.
 
 ## Licence
 

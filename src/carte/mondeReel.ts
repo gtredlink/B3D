@@ -21,7 +21,8 @@ export interface ComplementReel {
   couleurSol(x: number, z: number): [number, number, number];
   dansBatiment(x: number, z: number, marge: number): boolean;
 }
-export const MONDES_REELS = [{ id: "reel-cambrai", dossier: "cambrai", nom: "Cambrai (carte réelle, essai)", graine: 59122 }] as const;
+/** Cartes bonus tirées de données ouvertes, rangées dans public/cartes/<dossier>. */
+export const MONDES_REELS: readonly { id: string; dossier: string; nom: string; graine: number }[] = [];
 export const MENTION_REELLE = "© les contributeurs d'OpenStreetMap (ODbL), IGN – BD TOPO, RGE ALTI (Licence Ouverte 2.0), données lues le 27/12/2026";
 export const mondeReel = (id: string) => MONDES_REELS.find((m) => m.id === id);
 

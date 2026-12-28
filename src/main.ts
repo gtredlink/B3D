@@ -35,7 +35,7 @@ import {
 } from "./garage.ts";
 import { Figures, PrimesFigures } from "./figures.ts";
 import { Frolements, HauteVitesse } from "./frolements.ts";
-import { dessinerGrandeCarte, Hud, rayonCarte, surDeplacementRepere } from "./hud.ts";
+import { dessinerGrandeCarte, Hud, lieuxSurCarte, rayonCarte, surDeplacementRepere } from "./hud.ts";
 import { avancerItineraire, Decouverte, Guide, poserRepere, PRIME_DECOUVERTE, RAYON_ARRIVEE_REPERE, type Itineraire, type Repere } from "./itineraire.ts";
 import { exporterPartie, importerPartie, nomFichier } from "./sauvegarde.ts";
 import { CLE_MEDAILLES, Epreuve, lieu, Medailles, MONDE_SCENARIOS, NOMS_MEDAILLES, SCENARIOS, tempsReference, texteMesure, texteSeuil, texteTemps, type Scenario } from "./scenarios.ts";
@@ -65,6 +65,10 @@ import { naviguer } from "./manette.ts";
 import { avancerHeure, DUREES_CYCLE, MODES_HEURE, texteHeure, type ModeHeure } from "./heure.ts";
 import { NIVEAUX, type Aides } from "./physique/aides.ts";
 import { MODES_BOITE, type ModeBoite } from "./physique/boite.ts";
+import { type Concession, concessionSous, occasionDe, tirages } from "./concessions.ts";
+import { garageDirect, parDistance, pointArrivee, texteDistance, type Destination } from "./acces.ts";
+import { cadrer, departMouvement, type EtatVue, VueArrivee } from "./vueArrivee.ts";
+import { type Calque, type Cible, CALQUES, calquesVisibles, ciblesDe } from "./reperesCarte.ts";
 import { ouvrirShowroom, showroomOuvert } from "./showroom.ts";
 import { initLangues } from "./langues.ts";
 import { borne } from "./physique/maths.ts";
@@ -670,6 +674,9 @@ function placerPoint(x: number, z: number, cap: number, vitesse = 0) {
   v.altitudeBase = carteActive.altitudeBase;
   v.placer(x, z, cap, carteActive.lireSol, vitesse);
   rangerPantin();
+  // Posé dans un garage ou sur le parking d'une concession : on y est déjà, ni vue d'arrivée ni menu ne partent d'eux-mêmes.
+  arrivee.oublier(camera); concessionAttendue = null; concessionVisitee = concessionSous(carteActive.concessions, x, z);
+  const la = garageProche(x, z, carteActive.garages); garageVu = la && la.dist <= RAYON_GARAGE ? la.garage : null;
   camera.recaler();
   sPrec = projeter(x, z)?.s ?? 0;
   attenteRepart = 0;
@@ -728,12 +735,11 @@ function activerMonde(
     console.warn("Carte réelle indisponible :", e);
     if (demande !== demandeMonde) return;
     chargement = false;
-    opts.echec?.();
     if (!mondePose) { const p = MONDES_PRETS[0]; activerMonde(p.graine, p.id, p.nom, { reprendrePos: true }); }
     dire("Carte réelle indisponible : vérifiez la connexion", 4);
   });
 }
-interface OptionsMonde { depuisHistorique?: boolean; reprendrePos?: boolean; echec?: () => void }
+interface OptionsMonde { reprendrePos?: boolean }
 /** `chargement` : une carte réelle arrive par le réseau. `mondePose` : une première carte est en place. */
 let demandeMonde = 0, chargement = false, mondePose = false;
 /** Toute autre action sur la carte (piste, épreuve, autre monde) rend caduc un téléchargement en cours. */
@@ -763,7 +769,7 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
   livraisons.definirRelais(carte.relais, carte.lieux);
   reprendreMissions();
 
-  const existant = memoire.parGraine(graine);
+  const existant = memoire.parId(id);
   const posMemoRaw = opts.reprendrePos ? existant?.dernierePos : undefined;
   const posMemo = posMemoRaw && !carte.estDansEau?.(posMemoRaw.x, posMemoRaw.z) ? posMemoRaw : undefined;
   if (posMemo) placerPoint(posMemo.x, posMemo.z, posMemo.cap, 0);
@@ -783,15 +789,15 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
     nbRoutes: carte.routes.length,
     nbCarrefours: carte.noeuds?.length ?? 0,
     dernierePos: { x: v.x, z: v.z, cap: v.cap, zone: carte.zoneEn(v.x, v.z) },
-  }, Boolean(opts.depuisHistorique));
+  });
 
   const suffixe = posMemo ? ` (repris : ${posMemo.zone})` : ` — ${(carte.longueurTotale / 1000).toFixed(1).replace(".", ",")} km de routes`;
   dire(avecFacture(`${nom}${suffixe}`, facture), facture ? 4 : 2.6);
   menu();
 }
 
-function chargerMondeMemo(m: MondeMemo, depuisHistorique = false, echec?: () => void) {
-  activerMonde(m.graine, m.id, m.nom, { depuisHistorique, reprendrePos: true, echec });
+function chargerMondeMemo(m: MondeMemo) {
+  activerMonde(m.graine, m.id, m.nom, { reprendrePos: true });
 }
 
 function activerPiste() {
@@ -943,7 +949,8 @@ function basculerGrandeCarte(ouvrir?: boolean) {
   $("grande-carte").hidden = !carteOuverte;
   if (carteOuverte) {
     $("carte-titre").textContent = decouverte && !carteActive.estPiste ? `${carteActive.nom} — ${Math.round(decouverte.part * 100)} % des routes découvertes` : carteActive.nom;
-    dessinerCarte();
+    fermerLieux(); $("carte-direct").textContent = v.genre === "moto" ? "Garage moto le plus proche" : "Garage AD le plus proche"; $("carte-direct").hidden = epreuve !== null || !garageDirect(carteActive, v.genre, v.x, v.z);
+    rendreLegende(); dessinerCarte();
   } else {
     teleporterDepuisCarte = null;
   }
@@ -960,7 +967,17 @@ function dessinerCarte() {
   $("carte-clic").hidden = !teleportationPermise() || carteActive.estPiste;
   $("carte-clic").textContent = carteTeleporte ? "Poser un repère" : "Se téléporter";
 }
-const lieuxConnus = () => [...carteActive.stations, ...carteActive.garages, ...carteActive.relais, ...carteActive.lieux, ...carteActive.departs];
+/** Légende de la carte : chaque bouton montre ou cache un genre de lieu. */
+function rendreLegende() {
+  const l = ciblesDe(carteActive);
+  $("carte-legende").replaceChildren(...(Object.keys(CALQUES) as Calque[]).filter((k) => l[k].length).map((k) => {
+    const b = document.createElement("button"), i = document.createElement("i"); b.type = "button"; b.style.setProperty("--teinte", CALQUES[k].teinte);
+    b.setAttribute("aria-pressed", String(calquesVisibles[k])); b.append(i, `${CALQUES[k].nom} (${l[k].length})`);
+    b.onclick = () => { calquesVisibles[k] = !calquesVisibles[k]; b.setAttribute("aria-pressed", String(calquesVisibles[k])); dessinerCarte(); };
+    return b;
+  }));
+}
+const lieuxConnus = () => [...carteActive.stations, ...carteActive.garages, ...(carteActive.concessions ?? []), ...carteActive.relais, ...carteActive.lieux, ...carteActive.departs];
 const repereEn = (x: number, z: number) => poserRepere(x, z, rayonCarte($("canvas-grande-carte") as HTMLCanvasElement, 16), lieuxConnus(), (a, b) => carteActive.recaler(a, b));
 surDeplacementRepere((x, z) => changerRepere(repereEn(x, z)));
 $("carte-effacer").onclick = () => changerRepere(null);
@@ -979,12 +996,22 @@ function teleportationBloquee(): boolean {
 $("fermer-carte").onclick = () => basculerGrandeCarte(false);
 ($("canvas-grande-carte") as HTMLCanvasElement).onclick = (e) => {
   if (!teleporterDepuisCarte) return;
-  const { x, z } = teleporterDepuisCarte(e.clientX, e.clientY);
+  const { x, z } = teleporterDepuisCarte(e.clientX, e.clientY), toile = $("canvas-grande-carte") as HTMLCanvasElement, metre = rayonCarte(toile, 1);
+  // Repère GPS touché : il s'efface, même posé sur un lieu.
+  const surRepere = repere && !epreuve && (!teleportationPermise() || !carteTeleporte) && Math.hypot(repere.x - x, repere.z - z - 14 * metre) < 18 * metre;
+  // Un lieu sous le doigt : sa fiche s'ouvre, plutôt que d'agir juste à côté.
+  const la = surRepere || epreuve ? [] : lieuxSurCarte(toile, e.clientX, e.clientY);
+  if (la.length) { ficheLieux(la, () => agirIci(x, z, true)); return; }
+  if (!$("carte-lieux").hidden) { fermerLieux(); return; }
+  agirIci(x, z);
+};
+/** Action de la carte en un point précis : téléportation, pose ou effacement du repère. */
+function agirIci(x: number, z: number, exact = false) {
   if (!teleportationPermise() || (!carteActive.estPiste && !carteTeleporte)) {
     if (epreuve) { dire("Pas de repère pendant une épreuve", 1.6); return; }
     const m = rayonCarte($("canvas-grande-carte") as HTMLCanvasElement, 1);
     if (repere && Math.hypot(repere.x - x, repere.z - z - 14 * m) < 18 * m) { changerRepere(null); return; }
-    changerRepere(repereEn(x, z)); dire(`GPS : ${repere?.nom ?? ""}${itineraire ? `, ${(itineraire.longueur / 1000).toFixed(1).replace(".", ",")} km` : ""}`, 2.2);
+    changerRepere(exact ? poserRepere(x, z, 0, [], (a, b) => carteActive.recaler(a, b)) : repereEn(x, z)); dire(`GPS : ${repere?.nom ?? ""}${itineraire ? `, ${(itineraire.longueur / 1000).toFixed(1).replace(".", ",")} km` : ""}`, 2.2);
     return;
   }
   if (teleportationBloquee()) return;
@@ -994,7 +1021,65 @@ $("fermer-carte").onclick = () => basculerGrandeCarte(false);
   basculerGrandeCarte(false);
   mettrePause(false);
   dire(avecFacture(`Téléporté : ${carteActive.zoneEn(rec.x, rec.z)}`, facture), facture ? 4 : 2);
-};
+}
+/** Vue reculée devant un garage ou une concession ; la vue d'avant revient au départ (vueArrivee.ts). */
+const arrivee = new VueArrivee(), moinsAnime = matchMedia("(prefers-reduced-motion: reduce)");
+addEventListener("keydown", (e) => { if (!e.repeat) camera.interrompre(); }, true);
+/** `mode` : « saut » après une téléportation (le mouvement part de l'enseigne), « roule » à l'arrêt (il part de la vue du joueur), « fixe » sous un menu. */
+function montrerLieu(l: Destination, mode: "saut" | "roule" | "fixe", avant?: EtatVue) {
+  const garage = carteActive.garages.find((g) => g.x === l.x && g.z === l.z), concession = carteActive.concessions?.find((c) => c.x === l.x && c.z === l.z);
+  if ((!garage && !concession) || camera.cible) return;
+  const g = v.gabarit, pose = { x: v.x, z: v.z, cap: v.cap, dl: g.demiLargeur, dL: g.demiLongueur, haut: 1.5 };
+  const c = cadrer(garage ? { garage } : { concession: concession! }, pose, carteActive, innerWidth / Math.max(1, innerHeight)), t = mode === "fixe" ? 0 : arrivee.duree(`${carteActive.id}:${(garage ?? concession!).id}`, moinsAnime.matches);
+  arrivee.arriver(camera, c, v.x, v.z, avant, t ? departMouvement(c, mode === "roule" ? camera.poseActuelle(12) : null, carteActive.hauteurSol) : null, t);
+}
+/** Pose le véhicule à l'arrêt sur l'aire du lieu, dans l'axe, prêt à ouvrir le garage. */
+function teleporterA(l: Destination) {
+  if (teleportationBloquee()) return;
+  const g = v.gabarit, p = pointArrivee(l, carteActive, traficActif.usagers, g.demiLargeur, g.demiLongueur);
+  arrivee.oublier(camera); const avant = camera.lireEtat();
+  placerPoint(p.x, p.z, p.cap, 0);
+  // Pas de menu d'office : on arrive sur la vue d'ensemble, un bouton permet d'entrer.
+  concessionVisitee = concessionSous(carteActive.concessions, p.x, p.z);
+  const facture = reparerVehicule(v);
+  basculerGrandeCarte(false); mettrePause(false); montrerLieu(l, "saut", avant); garageVu = garageProche(v.x, v.z, carteActive.garages)?.garage ?? null;
+  dire(avecFacture(`Téléporté : ${l.nom}`, facture), facture ? 4 : 2);
+}
+function guiderVers(l: Destination) {
+  if (epreuve) { dire("Pas de repère pendant une épreuve", 1.6); return; }
+  fermerLieux(); changerRepere({ x: l.x, z: l.z, nom: l.nom });
+  dire(`GPS : ${l.nom}${itineraire ? `, ${(itineraire.longueur / 1000).toFixed(1).replace(".", ",")} km` : ""}`, 2.2);
+}
+function fermerLieux() { $("carte-lieux").hidden = true; $("carte-proches").setAttribute("aria-expanded", "false"); }
+/** Rangée d'un lieu : nom, distance, et ce qu'on peut faire (téléportation si elle est permise, GPS toujours, hors piste). */
+function rangeeLieu(l: Cible): HTMLElement {
+  const d = document.createElement("div"), n = balise("span", l.nom), s = balise("small", texteDistance(Math.hypot(l.x - v.x, l.z - v.z))); d.className = "cl-rangee"; n.className = "cl-nom"; n.append(s); d.append(n);
+  const bouton = (t: string, f: () => void, fort = false) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-label", `${t} : ${l.nom}`); if (fort) b.className = "fort"; b.onclick = f; d.append(b); };
+  const tele = teleportationPermise();
+  if (tele) bouton("S'y téléporter", () => teleporterA(l), true);
+  if (!carteActive.estPiste) bouton("Y aller", () => guiderVers(l), !tele);
+  return d;
+}
+function ouvrirLieux(tete: Node[], rangees: Node[], liste: boolean) {
+  const p = $("carte-lieux"), t = document.createElement("div"), r = document.createElement("div"), f = document.createElement("button");
+  f.type = "button"; f.textContent = "×"; f.setAttribute("aria-label", "Fermer la fiche"); f.onclick = fermerLieux; t.className = "cl-tete"; r.className = "cl-rangees";
+  t.append(...tete, f); r.append(...rangees); p.replaceChildren(t, r); p.classList.toggle("liste", liste); p.hidden = false; $("carte-proches").setAttribute("aria-expanded", String(liste));
+}
+/** Fiche du repère touché ; « Ce point précis » garde l'action habituelle à l'endroit exact de l'appui. */
+function ficheLieux(l: readonly Cible[], ici: () => void) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = "Ce point précis"; b.onclick = () => { fermerLieux(); ici(); };
+  ouvrirLieux([balise("strong", l.length > 1 ? `${l.length} concessions` : "Lieu"), b], l.map(rangeeLieu), false);
+}
+let ongletLieux: Calque = "ad";
+function listerLieux() {
+  const c = ciblesDe(carteActive), genres = (["ad", "garages", "concessions", "stations"] as const).filter((k) => c[k].length);
+  if (!genres.some((k) => k === ongletLieux)) ongletLieux = genres[0] ?? "ad";
+  const onglets = document.createElement("div"); onglets.className = "cl-onglets";
+  onglets.append(...genres.map((k) => { const b = document.createElement("button"); b.type = "button"; b.textContent = CALQUES[k].nom; b.setAttribute("aria-pressed", String(k === ongletLieux)); b.onclick = () => { ongletLieux = k; listerLieux(); }; return b; }));
+  ouvrirLieux([onglets], parDistance(c[ongletLieux], v.x, v.z).map((e) => rangeeLieu(e.q)), true);
+}
+$("carte-proches").onclick = () => { if ($("carte-proches").getAttribute("aria-expanded") === "true") fermerLieux(); else listerLieux(); };
+$("carte-direct").onclick = () => { const g = garageDirect(carteActive, v.genre, v.x, v.z); if (!g) return; if (teleportationPermise()) teleporterA(g); else guiderVers(g); };
 // Regard libre : glisser sur l'image, molette ou pincement pour la distance, double appui pour recentrer.
 {
   const zone = $("jeu"), doigts = new Map<number, { x: number; y: number }>();
@@ -1207,6 +1292,8 @@ function basculerGarage(ouvrir?: boolean, g?: Garage | null) {
     $("menu").hidden = true;
     $("btn-garage").hidden = true;
     garageActif = g ?? garageProche(v.x, v.z, garagesPour(carteActive.garages, v.genre))?.garage ?? null;
+    if (garageActif && Math.hypot(garageActif.x - v.x, garageActif.z - v.z) <= RAYON_GARAGE && !arrivee.active) montrerLieu(garageActif, "fixe");
+    camera.interrompre();
     rendreGarage();
   } else {
     if (!pause) {
@@ -1424,7 +1511,7 @@ function rendreGarage() {
 }
 
 $("fermer-garage").onclick = () => basculerGarage(false);
-$("btn-garage").onclick = () => basculerGarage(true);
+$("btn-garage").onclick = () => { if (concessionVisitee) entrerConcession(concessionVisitee); else basculerGarage(true); };
 $("ouvrir-garage-menu").onclick = () => basculerGarage(true);
 $("garage-reparer").onclick = () => {
   dire(reparerVehicule(v, false, tarifsGarage(garageActif).reparation) || "Véhicule intact", 4);
@@ -1483,16 +1570,48 @@ const nav = navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise
 nav.keyboard?.getLayoutMap?.().then((d) => { disposition = d; menu(); }).catch(() => {});
 
 let aRefaire = false; // nouvelle partie : le véhicule en mémoire porte encore l'ancienne préparation
-function montrerShowroom() {
+/** Concession où le joueur s'est arrêté, temps passé à l'arrêt, et dernière visitée : le menu ne se rouvre qu'après avoir quitté le parking. */
+let concessionVisitee: Concession | null = null, arretConcession = 0;
+function suivreConcession(dt: number) {
+  const c = epreuve || pret ? null : concessionSous(carteActive.concessions, v.x, v.z);
+  if (!c) { concessionVisitee = null; arretConcession = 0; return; }
+  if (c === concessionVisitee) return;
+  if (v.vitesse > 0.6 || v.chute || pantin.actif || horsService(degatsActifs())) { if (arretConcession === 0) { arretConcession = 0.001; dire(`${c.nom} : arrêtez-vous pour voir les modèles`, 2.6); } return; }
+  arretConcession += dt; if (arretConcession < 0.7) return;
+  // À l'arrêt : un court mouvement montre la façade, puis le menu s'ouvre ; repartir l'annule.
+  concessionVisitee = c; arretConcession = 0; montrerLieu(c, "roule"); concessionAttendue = c;
+}
+let concessionAttendue: Concession | null = null, garageVu: Garage | null = null, arretGarage = 0;
+/** Arrêt dans la baie d'un garage : la vue d'ensemble se met en place une fois par visite. */
+function suivreArrivee(dt: number, gaz: number) {
+  arrivee.suivre(camera, v.x, v.z, gaz, moinsAnime.matches);
+  if (concessionAttendue && (!concessionVisitee || !arrivee.active)) concessionAttendue = null;
+  if (concessionAttendue && !camera.enMouvement) { const c = concessionAttendue; concessionAttendue = null; entrerConcession(c); return; }
+  const g = epreuve ? null : garageProche(v.x, v.z, carteActive.garages), ici = g && g.dist <= RAYON_GARAGE ? g.garage : null;
+  if (!ici) { garageVu = null; arretGarage = 0; return; }
+  if (ici === garageVu || v.vitesse > 0.4 || gaz > 0.05 || v.chute || pantin.actif) { arretGarage = 0; return; }
+  if ((arretGarage += dt) < 0.6) return;
+  garageVu = ici; arretGarage = 0; if (!arrivee.active) montrerLieu(ici, "roule");
+}
+function entrerConcession(c: Concession) { if (!arrivee.active) montrerLieu(c, "fixe"); camera.interrompre(); mettrePause(true); $("menu").hidden = true; montrerShowroom(c); }
+/** Le véhicule choisi attend sur l'aire de la concession, pas au milieu de la route. */
+function garerDevant(c: Concession) {
+  const g = v.gabarit, p = pointArrivee(c, carteActive, traficActif.usagers, g.demiLargeur, g.demiLongueur);
+  placerPoint(p.x, p.z, p.cap); concessionVisitee = c;
+}
+function montrerShowroom(chez?: Concession) {
+  const fiches = chez?.genre === "moto" ? MOTOS : VOITURES, occasion = chez && mode !== "bac" ? occasionDe(chez, fiches, prixVehicule, Date.now()) : null;
   ouvrirShowroom({
-    motos: MOTOS, voitures: VOITURES, genre: v.genre, actif: () => v.fiche.id, genreActif: () => v.genre,
-    choisir: (genre, id) => { if (genre === "moto") selectionnerMoto(id, aRefaire); else selectionnerVoiture(id, aRefaire); aRefaire = false; menu(); },
+    chez: chez && { nom: chez.nom, marques: chez.marques, couleur: chez.couleur, occasion: occasion && { ...occasion, carnet: carnetOccasion(chez.genre, tirages(occasion.graine)) } },
+    motos: MOTOS, voitures: VOITURES, genre: chez?.genre ?? v.genre, actif: () => v.fiche.id, genreActif: () => v.genre,
+    choisir: (genre, id) => { if (genre === "moto") selectionnerMoto(id, aRefaire); else selectionnerVoiture(id, aRefaire); aRefaire = false; if (chez) garerDevant(chez); menu(); },
     emport: emportVehicule,
-    fermer: () => menu(),
+    fermer: () => { menu(); if (chez) mettrePause(false); },
     achat: mode === "bac" ? undefined : {
       credits: () => garageStore.credits, possede: (g, id) => garageStore.possede(g, id), premier: () => garageStore.parc.length === 0,
-      acheter: (g, id) => {
-        const f = g === "moto" ? motoParId(id) : voitureParId(id), res = garageStore.acheterVehicule(g, id, prixVehicule(f));
+      acheter: (g, id, occ) => {
+        const f = g === "moto" ? motoParId(id) : voitureParId(id), res = garageStore.acheterVehicule(g, id, occ?.prix ?? prixVehicule(f));
+        if (res.ok && occ) garageStore.remplacerCarnet(g, id, occ.carnet);
         dire(res.ok ? `${f.nom} est à vous` : res.raison!, 2.2);
         return res.ok;
       },
@@ -1787,26 +1906,6 @@ function menu() {
   const capF = capaciteActuelle();
   $("fiche-vehicule").textContent = `${f.categorie} • ${f.architecture} • ~${puissanceCh(f.couple)} ch • ${f.masse} kg • ${res} • Emport ${capF.tailleMax} (${capF.emplacements} pl., ${capF.poidsMaxKg} kg) — ${f.description}`;
 
-  const bPrec = document.createElement("button");
-  bPrec.type = "button";
-  bPrec.textContent = "← Précédent";
-  bPrec.disabled = !memoire.peutPrecedent();
-  bPrec.onclick = () => {
-    sauverPositionCourante();
-    const prev = memoire.precedent();
-    if (prev) chargerMondeMemo(prev, true, () => memoire.suivant());
-  };
-  const bSuiv = document.createElement("button");
-  bSuiv.type = "button";
-  bSuiv.textContent = "→";
-  bSuiv.setAttribute("aria-label", "Monde suivant");
-  bSuiv.disabled = !memoire.peutSuivant();
-  bSuiv.onclick = () => {
-    sauverPositionCourante();
-    const next = memoire.suivant();
-    if (next) chargerMondeMemo(next, true, () => memoire.precedent());
-  };
-
   $("cartes").replaceChildren(
     ...MONDES_PRETS.map((m) => bouton(m.nom, carteActive.id === m.id, () => {
       if (carteActive.id === m.id) return dire(`Vous êtes déjà sur ${m.nom}`);
@@ -1816,14 +1915,7 @@ function menu() {
       if (carteActive.id === m.id) return dire(`Vous êtes déjà sur ${m.nom}`);
       sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom, { reprendrePos: true });
     }); b.title = MENTION_REELLE; return b; }),
-    bouton("Nouvelle île", false, () => {
-      sauverPositionCourante();
-      const g = Math.floor(1000 + Math.random() * 8999);
-      activerMonde(g, `ile-${g}`, `Île #${g}`);
-    }),
     bouton("Piste d'essai", carteActive.estPiste, () => activerPiste()),
-    bPrec,
-    bSuiv,
   );
   $("departs").replaceChildren(
     ...(carteActive.estPiste
@@ -1838,49 +1930,6 @@ function menu() {
           return b;
         })),
   );
-
-  // Liste des mondes mémorisés (reprise exacte par graine + dernière position)
-  const listeMemo = memoire.liste();
-  if (listeMemo.length > 0) {
-    const titreMemo = document.createElement("div");
-    titreMemo.className = "memo-titre";
-    titreMemo.textContent = `Mondes mémorisés (${listeMemo.length})`;
-    const lignes = listeMemo.slice(0, 8).map((mm) => {
-      const row = document.createElement("div");
-      row.className = "memo-ligne";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "memo-ouvrir";
-      btn.setAttribute("aria-pressed", String(carteActive.id === mm.id));
-      const nomEl = document.createElement("span");
-      nomEl.textContent = `${mm.nom} (#${mm.graine})`;
-      const metaEl = document.createElement("span");
-      metaEl.className = "memo-meta";
-      metaEl.textContent = mm.dernierePos ? `${mm.longueurKm} km • ${mm.dernierePos.zone}` : `${mm.longueurKm} km • ${mm.nbCarrefours} carrefours`;
-      btn.append(nomEl, metaEl);
-      btn.onclick = () => { sauverPositionCourante(); chargerMondeMemo(mm); };
-
-      const fav = document.createElement("button");
-      fav.type = "button";
-      fav.className = `memo-action${mm.favori ? " fav" : ""}`;
-      fav.textContent = mm.favori ? "★" : "☆";
-      fav.setAttribute("aria-label", mm.favori ? "Retirer des favoris" : "Ajouter aux favoris");
-      fav.onclick = () => { memoire.basculerFavori(mm.id); menu(); };
-
-      const del = document.createElement("button");
-      del.type = "button";
-      del.className = "memo-action";
-      del.textContent = "×";
-      del.setAttribute("aria-label", `Oublier ${mm.nom}`);
-      del.onclick = () => { memoire.supprimer(mm.id); menu(); };
-
-      row.append(btn, fav, del);
-      return row;
-    });
-    $("mondes-memo").replaceChildren(titreMemo, ...lignes);
-  } else {
-    $("mondes-memo").replaceChildren();
-  }
 
   $("carte-info").textContent = carteActive.estPiste
     ? "1 station & 1 garage au paddock (à gauche et à droite après le départ)."
@@ -2101,7 +2150,8 @@ function agir(a: Action) {
   if (a === "garage") {
     if (garageOuvert) { basculerGarage(false); return; }
     const gp = garageProche(v.x, v.z, garagesPour(carteActive.garages, v.genre));
-    if (!pause && gp && gp.dist <= RAYON_GARAGE) basculerGarage(true, gp.garage);
+    if (!pause && concessionVisitee && v.vitesse < 2) entrerConcession(concessionVisitee);
+    else if (!pause && gp && gp.dist <= RAYON_GARAGE) basculerGarage(true, gp.garage);
     else if (pause) basculerGarage(true);
     else if (gp) dire(`Garage le plus proche : ${gp.garage.nom} (${Math.round(gp.dist)} m)`, 2.0);
     return;
@@ -2158,7 +2208,7 @@ const EAU = new THREE.Color(0xbccad8);
 Froisseur.anime = true;
 const ETINCELLE = new THREE.Color(0xffc04a);
 
-const petarades = new Petarades(); let voiturePetarades: Voiture | null = null, rapportPetarades = 0;
+const petarades = new Petarades(); let vehiculePetarades: Vehicule | null = null, rapportPetarades = 0;
 function effetsRoues(dt: number) {
   const s = Math.sin(v.cap), c = Math.cos(v.cap), h = Math.random;
   v.contacts().forEach((k) => {
@@ -2232,7 +2282,7 @@ function naviguerManette() {
 function avancer(dt: number) {
   entrees.enMenu = panneauOuvert() !== null;
   let cmd = entrees.lire(dt, v === voiture);
-  entrees.appuis().forEach(agir);
+  { const l = entrees.appuis(); if (l.length) camera.interrompre(); l.forEach(agir); }
   naviguerManette();
   if (pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("epreuve-fin").hidden || !$("depannage").hidden) return;
   entrees.mobile.synchroniserUi(pause, aides.boiteAuto);
@@ -2504,9 +2554,11 @@ function avancer(dt: number) {
     son.pompe(false);
   }
 
+  suivreConcession(dt); suivreArrivee(dt, cmd.gaz);
   // Détection de la baie de garage pour bouton tactile
   const gpProche = garageProche(v.x, v.z, garagesPour(carteActive.garages, v.genre));
-  $("btn-garage").hidden = !(gpProche && gpProche.dist <= RAYON_GARAGE && !pause && !carteOuverte && !garageOuvert && !livraisonsOuvertes);
+  const doigt = entrees.mobile.actif, invite = concessionVisitee ? (doigt ? "Voir les modèles" : "Voir les modèles (G)") : doigt ? "Entrer au garage" : "Entrer au garage (G)"; if ($("btn-garage").dataset.texte !== invite) $("btn-garage").textContent = $("btn-garage").dataset.texte = invite;
+  $("btn-garage").hidden = !((concessionVisitee || (gpProche && gpProche.dist <= RAYON_GARAGE)) && !pause && !carteOuverte && !garageOuvert && !livraisonsOuvertes);
 
   // Mise à jour des missions de livraison (prise auto & livraison auto à basse vitesse)
   v.masseCargaison = epreuve ? epreuve.s.charge ?? 0 : livraisons.masseTotaleEnCours();
@@ -2565,12 +2617,12 @@ function avancer(dt: number) {
   noterTrace();
   if ((timerMemo += dt) >= 3) { timerMemo = 0; releverMobilier(); sauverPositionCourante(); }
   effetsRoues(dte);
-  const petards = v === voiture ? petaradesDe(voiture.fiche.id) : null;
-  if (voiture !== voiturePetarades) { voiturePetarades = voiture; petarades.refroidir(); rapportPetarades = voiture.rapport; }
+  const petards = petaradesDe(v.fiche.id);
+  if (v !== vehiculePetarades) { vehiculePetarades = v; petarades.refroidir(); rapportPetarades = v.rapport; }
   if (petards) {
-    const feu = petarades.suivre(dte, v.rapport < 0 ? 0 : entrees.commandes.gaz, v.tours / v.fiche.rupteur, !v.panneSeche && !degatsVoiture.moteurCasse, petards, v.rapport > rapportPetarades && rapportPetarades > 0);
+    const feu = petarades.suivre(dte, v.rapport < 0 ? 0 : entrees.commandes.gaz, v.tours / v.fiche.rupteur, !v.panneSeche && !v.chute && !degatsActifs().moteurCasse, petards, v.rapport > rapportPetarades && rapportPetarades > 0);
     rapportPetarades = v.rapport;
-    if (feu > 0) { son.petarade(feu); modeleVoiture.flammes?.cracher(feu); }
+    if (feu > 0) { son.petarade(feu); if (petarades.visible) (v === moto ? modeleMoto : modeleVoiture).flammes?.cracher(feu); }
   }
   const pire = Math.max(v.effortAv.usage, v.effortAr.usage);
   entrees.vibrer(borne((pire - 0.9) * 0.6, 0, 0.9) + Math.min(0.14, v.absActif * 0.3), borne(v.tcActif * 0.5 + (v.vitesse > 3 && v.contacts().some((k) => k.sol.roulement > 0.05) ? 0.35 : 0), 0, 1), temps);
@@ -2583,7 +2635,7 @@ function image(t: number) {
   const modele = v === moto ? modeleMoto : modeleVoiture;
   const freine = Math.max(cmd.freinAvant, cmd.freinArriere) > 0.05;
   modeleMoto.racine.visible = v === moto;
-  modeleVoiture.flammes?.avancer(dt, monde.nuit);
+  modeleVoiture.flammes?.avancer(dt, monde.nuit); modeleMoto.flammes?.avancer(dt, monde.nuit);
   modelePantin.suivre(pantin);
   modeleVoiture.racine.visible = v === voiture;
   // Les feux touchés par un choc vacillent, puis plus rien jusqu'à la réparation ; les autres restent allumés.
@@ -2702,7 +2754,7 @@ function image(t: number) {
 // Démarrage
 initLangues();
 const mondeInitial = memoire.dernier();
-if (mondeInitial) chargerMondeMemo(mondeInitial, true);
+if (mondeInitial) chargerMondeMemo(mondeInitial);
 else activerMonde(MONDES_PRETS[0].graine, MONDES_PRETS[0].id, MONDES_PRETS[0].nom);
 assurerVehicule();
 rendu.gl.setAnimationLoop(image);
@@ -2716,7 +2768,7 @@ if (import.meta.env.DEV) Object.assign(window, {
     aides, changerVehicule, selectionnerMoto, selectionnerVoiture, MOTOS, VOITURES,
     reglerCirculation, activerMonde, chargerMondeMemo, activerPiste, basculerGrandeCarte, basculerLivraisons, basculerGarage, memoire, livraisons, garageStore,
     get v() { return v; },
-    camera, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, PISTE, projeter,
+    camera, arrivee, teleporterA, lieuxSurCarte, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, PISTE, projeter,
     lireSol: (x: number, z: number) => carteActive.lireSol(x, z),
     etat: () => ({ ips, msPhys, chrono, meilleur, pause, degats: degatsActifs() }),
   },

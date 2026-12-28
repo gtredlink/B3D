@@ -1,8 +1,10 @@
 /** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
-import { garagesPour } from "./enseignes.ts";
+import { enseigneDe, garagesPour } from "./enseignes.ts";
+import { accrocher, prises, toucher } from "./acces.ts";
+import { type Cible, CALQUES, ciblesDe, dessinerReperes, disposer, type RepereCarte, type VueReperes } from "./reperesCarte.ts";
 import type { Carte } from "./carte/types.ts";
 import type { EtatDegats } from "./degats.ts";
-import { garageProche, RAYON_GARAGE } from "./garage.ts";
+import { garageProche } from "./garage.ts";
 import { MODES_BOITE } from "./physique/boite.ts";
 import type { Decouverte, Itineraire, Repere } from "./itineraire.ts";
 import { dessinerPicto, GENRES } from "./lieux.ts";
@@ -437,28 +439,6 @@ export class Hud {
         c.restore();
       }
     }
-
-    // --- Invite d'ouverture de garage dans la baie
-    const gp = garageProche(m.x, m.z, garagesPour(ctx.carte.garages, m.genre));
-    if (gp && gp.dist <= RAYON_GARAGE) {
-      const msg = `${gp.garage.nom} — Appuyez sur G pour entrer`;
-      c.save();
-      c.font = `700 ${14 * dpr}px ${POLICE}`;
-      const tw = c.measureText(msg).width;
-      const bw = tw + 28 * dpr, bh = 36 * dpr;
-      const bx = (W - bw) / 2, by = H - (ctx.tactileActif ? 228 : 112) * dpr;
-      rectArrondi(c, bx, by, bw, bh, 12 * dpr);
-      c.fillStyle = "rgba(22, 36, 54, 0.90)";
-      c.fill();
-      c.strokeStyle = "#f26419";
-      c.lineWidth = 2 * dpr;
-      c.stroke();
-      c.fillStyle = PAPIER;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(msg, W / 2, by + bh / 2 + 0.5 * dpr);
-      c.restore();
-    }
   }
 
   /** Fil discret au ras du bord bas de l'écran : un trait part du centre vers le côté où l'on penche. */
@@ -649,10 +629,6 @@ export class Hud {
       this.dessinerDegats(ctx.degats, m.genre === "voiture", cx - 50 * dpr, cy - 4 * dpr, dpr * 0.54);
     }
 
-    const gp = garageProche(m.x, m.z, garagesPour(ctx.carte.garages, m.genre));
-    if (gp && gp.dist <= RAYON_GARAGE) {
-      this.dessinerInviteGarage(gp.garage.nom, W / 2, cy - 38 * dpr, dpr);
-    }
   }
 
   private dessinerHudPortrait(m: Vehicule, ctx: ContexteHud, W: number, H: number, dpr: number) {
@@ -754,24 +730,26 @@ export class Hud {
       this.dessinerDegats(ctx.degats, m.genre === "voiture", 10 * dpr, topY + taille + 24 * dpr, dpr * 0.56);
     }
 
-    const gp = garageProche(m.x, m.z, garagesPour(ctx.carte.garages, m.genre));
-    if (gp && gp.dist <= RAYON_GARAGE) {
-      this.dessinerInviteGarage(gp.garage.nom, W / 2, H - 165 * dpr, dpr);
-    }
   }
 
-  private dessinerInviteGarage(nom: string, cx: number, cy: number, dpr: number) {
+  private dessinerServices(m: Vehicule, ctx: ContexteHud, cx: number, cy: number, echelle: number, taille: number, dpr: number) {
     const c = this.c;
-    const msg = nom;
-    c.save();
-    c.font = `700 ${12 * dpr}px ${POLICE}`;
-    const bw = c.measureText(msg).width + 22 * dpr, bh = 28 * dpr;
-    rectArrondi(c, cx - bw / 2, cy - bh / 2, bw, bh, 9 * dpr);
-    c.fillStyle = "rgba(22, 36, 54, 0.90)"; c.fill();
-    c.strokeStyle = "#f26419"; c.lineWidth = 1.6 * dpr; c.stroke();
-    c.fillStyle = PAPIER; c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillText(msg, cx, cy + 0.5 * dpr);
-    c.restore();
+    // Garages et concessions en vue ; hors du cadre, seul le garage AD le plus proche reste au bord.
+    const adProche = garageProche(m.x, m.z, ctx.carte.garages.filter((g) => enseigneDe(g) === "ad"))?.garage, bord = taille / 2 - 10 * dpr;
+    for (const k of ctx.carte.concessions ?? []) {
+      const dx = (k.x - m.x) * echelle, dy = (k.z - m.z) * echelle; if (Math.abs(dx) > bord || Math.abs(dy) > bord) continue;
+      c.fillStyle = CALQUES.concessions.teinte; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(cx + dx + Math.cos((i * Math.PI) / 3) * 5.5 * dpr, cy + dy + Math.sin((i * Math.PI) / 3) * 5.5 * dpr); c.closePath(); c.fill();
+      c.strokeStyle = "#fff"; c.lineWidth = 1.2 * dpr; c.stroke();
+    }
+    for (const g of ctx.carte.garages) {
+      const dx = (g.x - m.x) * echelle, dy = (g.z - m.z) * echelle, ad = enseigneDe(g) === "ad";
+      if ((Math.abs(dx) > bord || Math.abs(dy) > bord) && g !== adProche) continue;
+      const px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord), t = ad ? 7 : 5.5;
+      c.fillStyle = ad ? CALQUES.ad.teinte : CALQUES.garages.teinte;
+      rectArrondi(c, px - t * dpr, py - t * dpr, 2 * t * dpr, 2 * t * dpr, 3 * dpr); c.fill();
+      c.strokeStyle = ad ? "#fff" : enseigneDe(g) === "moto" ? "#ff9a3c" : "#cfe0f2"; c.lineWidth = 1.3 * dpr; c.stroke();
+      if (ad) { c.fillStyle = "#fff"; c.font = `italic 900 ${8.5 * dpr}px ${POLICE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("AD", px, py + 0.5 * dpr); }
+    }
   }
 
   private dessinerMinimapCompacte(m: Vehicule, ctx: ContexteHud, mx: number, my: number, taille: number, dpr: number) {
@@ -797,6 +775,7 @@ export class Hud {
       const py = cy + borne((st.z - m.z) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
       c.fillStyle = VERT; c.beginPath(); c.arc(px, py, 3.8 * dpr, 0, Math.PI * 2); c.fill();
     }
+    this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr);
     if (ctx.livraisons) {
       for (const liv of ctx.livraisons) {
         const estPrise = liv.statut === "a_recuperer";
@@ -933,17 +912,7 @@ export class Hud {
       c.stroke();
     }
 
-    // Garages / ateliers de préparation (bleu/orange)
-    for (const g of ctx.carte.garages) {
-      const px = cx + borne((g.x - m.x) * echelle, -taille / 2 + 10 * dpr, taille / 2 - 10 * dpr);
-      const py = cy + borne((g.z - m.z) * echelle, -taille / 2 + 10 * dpr, taille / 2 - 10 * dpr);
-      c.fillStyle = "#245ca0";
-      rectArrondi(c, px - 5.5 * dpr, py - 5.5 * dpr, 11 * dpr, 11 * dpr, 3 * dpr);
-      c.fill();
-      c.strokeStyle = "#f26419";
-      c.lineWidth = 1.5 * dpr;
-      c.stroke();
-    }
+    this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr);
 
     // Objectifs de livraisons actives (P cyan pour prise, ★ or pour livraison)
     if (ctx.livraisons) {
@@ -1071,6 +1040,15 @@ function peindreBiomes(c: CanvasRenderingContext2D, carte: Carte, W: number, H: 
   }
 }
 let redessinerCarte: (() => void) | null = null;
+/** Repères de lieux posés au dernier dessin, position de la souris (px d'écran dans la toile) et repère qu'elle survole. */
+let reperesPoses: RepereCarte[] = [], survolCarte: { x: number; y: number } | null = null, survole: RepereCarte | null = null;
+/** Départs rapides affichés : ils s'accrochent comme les autres repères. */
+let departsPoses: { x: number; y: number; cibles: Cible[] }[] = [];
+/** Lieux du repère touché en ce point de l'écran ; plusieurs s'il réunit des concessions voisines. */
+export function lieuxSurCarte(canvas: HTMLCanvasElement, clientX: number, clientY: number): readonly Cible[] {
+  const q = canvas.getBoundingClientRect(), k = canvas.width / q.width;
+  return toucher(prises([...reperesPoses, ...departsPoses], k), (clientX - q.left) * k, (clientY - q.top) * k)?.cibles ?? [];
+}
 /** Repère affiché, et ce qu'il faut faire quand le joueur le lâche ailleurs. */
 let repereCarte: Repere | null = null, lacherRepere: ((x: number, z: number) => void) | null = null;
 export const surDeplacementRepere = (f: (x: number, z: number) => void) => { lacherRepere = f; };
@@ -1097,7 +1075,7 @@ function ecouterCarte(canvas: HTMLCanvasElement) {
   /** Agrandit autour d'un point de l'écran, qui reste sous le doigt. */
   const agrandir = (k: number, px: number, py: number) => {
     const { r } = echelle(), cx = px - r.left - r.width / 2, cy = py - r.top - r.height / 2, avant = v.zoom;
-    v.zoom = borne(v.zoom * k, 1, 8);
+    v.zoom = borne(v.zoom * k, 1, 24);
     const f = 1 - v.zoom / avant;
     deplacer(cx * f, cy * f);
   };
@@ -1111,7 +1089,12 @@ function ecouterCarte(canvas: HTMLCanvasElement) {
   });
   canvas.addEventListener("pointermove", (e) => {
     const d = doigts.get(e.pointerId);
-    if (!d) return;
+    if (!d) {
+      if (e.pointerType !== "mouse") return;
+      const { r } = echelle(), k = canvas.width / r.width; survolCarte = { x: e.clientX - r.left, y: e.clientY - r.top };
+      if (accrocher(reperesPoses, survolCarte.x * k, survolCarte.y * k, 13 * k) !== survole) planifier();
+      return;
+    }
     const autre = [...doigts].find(([id]) => id !== e.pointerId)?.[1], l0 = autre ? Math.hypot(d.x - autre.x, d.y - autre.y) : 0;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     d.x = e.clientX; d.y = e.clientY;
@@ -1131,6 +1114,7 @@ function ecouterCarte(canvas: HTMLCanvasElement) {
     saisi = -1;
     if (bouge >= 8 && repereCarte) lacherRepere?.(repereCarte.x, repereCarte.z);
   });
+  canvas.addEventListener("pointerleave", () => { survolCarte = null; if (survole) planifier(); });
   // Un glissement n'est pas un clic : pas de téléportation
   canvas.addEventListener("click", (e) => { if (bouge >= 8) e.stopImmediatePropagation(); }, true);
 }
@@ -1258,12 +1242,18 @@ export function dessinerGrandeCarte(
     c.restore();
   }
 
+  // Repères des lieux disposés d'abord : les noms des départs s'écrivent là où ils laissent de la place.
+  const vueR: VueReperes = { X: toX, Y: toY, W, H, zoom, dpr };
+  reperesPoses = disposer(ciblesDe(carte), vueR);
+  const sous = (x: number, y: number, l: number) => reperesPoses.some((m) => !m.point && Math.abs(m.x - x) < l + m.r && Math.abs(m.y - (y - 4 * dpr)) < 6 * dpr + m.r);
   // Points de départ rapide
   c.font = `700 ${12 * dpr}px ${POLICE}`;
   c.textAlign = "center";
   const etiquettes: { x: number; y: number; l: number }[] = [];
+  departsPoses = [];
   for (const d of carte.departs) {
     const px = toX(d.x), py = toY(d.z);
+    departsPoses.push({ x: px, y: py, cibles: [d] });
     if (px < 0 || py < 0 || px > W || py > H) continue;
     c.font = `700 ${12 * dpr}px ${POLICE}`;
     c.fillStyle = "#2b6cb0";
@@ -1275,7 +1265,7 @@ export function dessinerGrandeCarte(
     c.stroke();
     // Nom au-dessus, sinon en dessous ; s'il recouvre un autre nom, il n'apparaît qu'en agrandissant
     const l = c.measureText(d.nom).width / 2 + 3 * dpr, ex = borne(px, l, Math.max(l, W - l));
-    const ey = [py - 10 * dpr, py + 19 * dpr].find((y) => etiquettes.every((e) => Math.abs(e.x - ex) > e.l + l || Math.abs(e.y - y) > 13 * dpr));
+    const ey = [py - 10 * dpr, py + 19 * dpr].find((y) => !sous(ex, y, l) && etiquettes.every((e) => Math.abs(e.x - ex) > e.l + l || Math.abs(e.y - y) > 13 * dpr));
     if (ey === undefined) continue;
     etiquettes.push({ x: ex, y: ey, l });
     c.lineWidth = 3 * dpr;
@@ -1285,63 +1275,10 @@ export function dessinerGrandeCarte(
     c.fillText(d.nom, ex, ey);
   }
 
-  const u = dpr * (carte.rayon > 6000 ? borne(0.45 + zoom * 0.2, 0.65, 1) : 1); // pastilles plus petites en vue d'ensemble
-  // Stations-service
-  for (const s of carte.stations) {
-    const px = toX(s.x), py = toY(s.z);
-    c.fillStyle = VERT;
-    c.beginPath();
-    c.arc(px, py, 6.5 * u, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = "#0e2014";
-    c.lineWidth = 2 * u;
-    c.stroke();
-    c.fillStyle = "#0e2014";
-    c.font = `700 ${9 * u}px ${POLICE}`;
-    c.fillText("E", px, py + 3.2 * u);
-  }
-
-  // Garages / ateliers tuning
-  for (const g of carte.garages) {
-    const px = toX(g.x), py = toY(g.z);
-    c.fillStyle = "#245ca0";
-    rectArrondi(c, px - 7 * u, py - 7 * u, 14 * u, 14 * u, 4 * u);
-    c.fill();
-    c.strokeStyle = "#f26419";
-    c.lineWidth = 2 * u;
-    c.stroke();
-    c.fillStyle = "#ffffff";
-    c.font = `800 ${9 * u}px ${POLICE}`;
-    c.fillText("G", px, py + 3.2 * u);
-  }
-
-  // Points relais colis (R)
-  for (const rl of carte.relais) {
-    const px = toX(rl.x), py = toY(rl.z);
-    c.fillStyle = "#143846";
-    c.beginPath();
-    c.arc(px, py, 5.5 * u, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = CYAN;
-    c.lineWidth = 1.6 * u;
-    c.stroke();
-    c.fillStyle = CYAN;
-    c.font = `700 ${8 * u}px ${POLICE}`;
-    c.fillText("R", px, py + 2.8 * u);
-  }
-
-  // Lieux du taxi : carré à pictogramme, nommé quand on agrandit la carte
-  for (const l of carte.lieux) {
-    const px = toX(l.x), py = toY(l.z), k = (zoom > 3 ? 8 : 6) * u;
-    if (px < -99 || py < -99 || px > W + 99 || py > H + 99) continue;
-    c.fillStyle = `#${GENRES[l.genre].teinte.toString(16).padStart(6, "0")}`;
-    rectArrondi(c, px - k, py - k, 2 * k, 2 * k, 2.5 * u); c.fill();
-    c.strokeStyle = "#fff"; c.lineWidth = 1.2 * u; c.stroke();
-    c.fillStyle = "#fff"; dessinerPicto(c, l.genre, px, py, k * 1.55);
-    if (zoom < 6) continue;
-    c.font = `600 ${11 * dpr}px ${POLICE}`; c.lineWidth = 3 * dpr; c.strokeStyle = "rgba(18,22,32,0.85)";
-    c.strokeText(l.nom, px, py + k + 12 * dpr); c.fillText(l.nom, px, py + k + 12 * dpr);
-  }
+  // Lieux : garages AD, concessions, autres garages, stations, relais et taxi (voir reperesCarte.ts)
+  survole = survolCarte && accrocher(reperesPoses, survolCarte.x * dpr, survolCarte.y * dpr, 13 * dpr);
+  dessinerReperes(c, reperesPoses, vueR, survole);
+  c.textAlign = "center"; c.font = `700 ${12 * dpr}px ${POLICE}`;
 
   // Lignes pointillées & balises des livraisons actives
   if (livraisons && livraisons.length > 0) {

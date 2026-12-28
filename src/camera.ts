@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { hauteurSol } from "./piste.ts";
 import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
+import { adoucir, type Cadrage, DUREES, type EtatVue, melanger, oeilDe, type Pose, poseDe } from "./vueArrivee.ts";
 
 const VUES = { moto: ["poursuite", "proche", "casque", "guidon", "libre", "poursuite lointaine"], voiture: ["poursuite", "proche", "intérieure", "capot", "libre", "poursuite lointaine"] };
 const LIBRE = 4, LOIN = 5;
@@ -20,8 +21,25 @@ export class Camera {
   private glisse = new THREE.Vector3();
   private suivait = false;
 
-  suivante(genre: Vehicule["genre"]) { this.vue = ORDRE[(ORDRE.indexOf(this.vue) + 1) % (ORDRE.length - (this.verrouillee ? 1 : 0))]; this.recentrer(); return VUES[genre][this.vue]; }
-  recaler() { this.neuf = true; }
+  suivante(genre: Vehicule["genre"]) { const i = ORDRE.indexOf(this.vue) + 1; this.vue = ORDRE[i >= ORDRE.length - (this.verrouillee ? 1 : 0) ? 0 : i]; this.cadrage = null; this.recentrer(); return VUES[genre][this.vue]; }
+  recaler() { this.neuf = true; this.fondu = null; }
+
+  /** Cadre d'arrivée devant un garage (vueArrivee.ts) : la vue libre tourne autour de ce point, même verrouillée. */
+  cadrage: Cadrage | null = null;
+  private capRendu: number | null = null;
+  lireEtat(): EtatVue { const { a, b, zoom, inactif } = this.regard; return { vue: this.vue, cap: this.cap, a, b, zoom, inactif }; }
+  rendreEtat(e: EtatVue) { if (this.verrou && e.vue === LIBRE) e = { ...e, vue: 0, a: 0, b: 0 }; this.vue = e.vue; Object.assign(this.regard, { a: e.a, b: e.b, zoom: e.zoom, inactif: e.inactif }); this.neuf = true; this.capRendu = e.vue === LIBRE ? e.cap : null; }
+  cadrer(c: Cadrage, depart: Pose | null = null, duree = 0) { this.cadrage = c; this.vue = LIBRE; this.recentrer(); this.fondu = null; this.mouvement = depart && duree > 0 ? { depart, t: 0, duree } : null; }
+  /** Mouvement d'arrivée en cours, puis fondu de la pose affichée vers la vue suivie. */
+  private mouvement: { depart: Pose; t: number; duree: number } | null = null;
+  private fondu: { p: THREE.Vector3; q: THREE.Quaternion; fov: number; t: number; duree: number } | null = null;
+  get enMouvement() { return this.mouvement !== null; }
+  /** Quitte la pose affichée en douceur ; sans effet si la vue suivie est loin (téléportation). */
+  fondre(duree: number) { this.mouvement = null; this.fondu = { p: this.cam.position.clone(), q: this.cam.quaternion.clone(), fov: this.cam.fov, t: 0, duree }; }
+  /** Le joueur agit : le mouvement d'arrivée s'arrête et le cadrage final se met en place aussitôt. */
+  interrompre() { if (this.mouvement) this.fondre(DUREES.abrege); }
+  /** Vue affichée, pour en partir. */
+  poseActuelle(d: number): Pose { const v = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion), p = this.cam.position; return poseDe([p.x, p.y, p.z], [v.x, v.y, v.z], d, this.cam.fov); }
 
   /** Regard libre : angles ajoutés à la vue, à la souris, au doigt ou au stick droit. */
   private regard = { a: 0, b: 0, zoom: 1, inactif: 9 };
@@ -31,18 +49,19 @@ export class Camera {
   /** Vue verrouillée : un doigt qui glisse sur l'écran ne la déplace plus, et la vue libre n'est plus proposée. Le stick droit de la manette reste actif. */
   private verrou = false;
   get verrouillee() { return this.verrou; }
-  set verrouillee(v: boolean) { this.verrou = v; if (!v) return; this.tenue = false; if (this.vue === LIBRE) this.vue = 0; this.recentrer(); }
+  set verrouillee(v: boolean) { this.verrou = v; if (!v) return; this.tenue = false; if (this.cadrage) return; if (this.vue === LIBRE) this.vue = 0; this.recentrer(); }
   /** Vrai tant qu'un doigt ou la souris tient la vue. */
   tenue = false;
   tourner(da: number, db: number) {
-    if (this.verrou) return;
+    this.interrompre();
+    if (this.verrou && !this.cadrage) return;
     const r = this.regard;
     r.a = Math.atan2(Math.sin(r.a + da), Math.cos(r.a + da));
     r.b = borne(r.b + db, this.interieure ? -0.7 : -0.3, this.interieure ? 0.7 : 1.35);
     if (this.interieure) r.a = borne(r.a, -2.6, 2.6);
     r.inactif = 0;
   }
-  zoomer(f: number) { if (this.verrou) return; this.regard.zoom = borne(this.regard.zoom * f, 0.55, this.vue === LIBRE ? 6 : 2.5); this.regard.inactif = 0; }
+  zoomer(f: number) { this.interrompre(); if (this.verrou && !this.cadrage) return; this.regard.zoom = borne(this.regard.zoom * f, this.cadrage ? 0.35 : 0.55, this.cadrage ? 2 : this.vue === LIBRE ? 6 : 2.5); this.regard.inactif = 0; }
   recentrer() { Object.assign(this.regard, { a: 0, b: 0, zoom: 1, inactif: 9 }); this.neuf = true; }
   secouer(intensite: number) { this.secousse = Math.max(this.secousse, borne(intensite / 16, 0.08, 0.95)); }
   get interieure() { return (this.vue === 2 || this.vue === 3) && !this.cible; }
@@ -62,6 +81,7 @@ export class Camera {
     if (!libre && r.inactif > 2.2 && v > 3) { const f = Math.exp(-3 * dt); r.a *= f; r.b *= f; }
     // La vue libre garde son orientation : elle suit le véhicule sans tourner avec lui.
     if (!libre || this.neuf) this.cap += e * k(5.5);
+    if (this.capRendu !== null) { this.cap = this.capRendu; this.capRendu = null; }
     const angle = this.cap + r.a + this.stick * 2.7;
      this.recul += (borne(m.accelLong, -9, 9) - this.recul) * k(3); this.roulis += (m.roulis - this.roulis) * k(9);
     const sol = m.y - m.fiche.cgHauteur; this.y += (sol - this.y) * k(12);
@@ -75,6 +95,17 @@ export class Camera {
       c.up.set(0, 1, 0);
       c.lookAt(g.x, g.y + 0.2, g.z);
       c.fov = portrait ? 78 : 60;
+    } else if (this.cadrage && libre) {
+      const k = this.cadrage, a = k.a + r.a + this.stick * 2.7, b = borne(k.b + r.b, 0, 1.35);
+      // Écran tourné depuis l'arrivée : on recule pour garder toute la largeur de l'enseigne.
+      const fov = portrait ? 64 : 42, large = (q: number, f: number) => q * Math.tan((f * Math.PI) / 360);
+      let d = k.rayon * r.zoom * Math.max(1, large(k.ratio, k.fov) / large(ratio, fov), Math.tan((k.fov * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360));
+      const ou = () => oeilDe({ x: k.x, y: k.y, z: k.z, a, b, d, fov });
+      while (d > 4 && k.dedans(...ou())) d -= 0.5;
+      if (Math.abs(this.stick) > 0.1) this.interrompre();
+      let p: Pose = { x: k.x, y: k.y, z: k.z, a, b, d, fov }; const n = this.mouvement;
+      if (n) { n.t += dt; p = melanger(n.depart, p, n.t / n.duree); if (n.t >= n.duree) this.mouvement = null; }
+      const [x, y, z] = oeilDe(p); c.position.set(x, Math.max(y, lireHauteur(x, z) + 0.4), z); c.up.set(0, 1, 0); c.lookAt(p.x, p.y, p.z); c.fov = p.fov;
     } else if (!this.interieure) {
       // Vitesse : le champ s'ouvre, la caméra descend vers la route et prend du retard. Plus la vue est lointaine, plus l'effet est appuyé.
       const pres = this.vue === 1, vif = borne(v / 55, 0, 1.3) * (libre ? 0 : 1), large = this.vue === LOIN;
@@ -120,6 +151,11 @@ export class Camera {
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.38), baseFov, 96) : baseFov;
     }
     this.neuf = false;
+    if (this.fondu) {
+      const f = this.fondu; f.t += dt; const u = adoucir(f.t / f.duree);
+      if (u >= 1 || f.p.distanceTo(c.position) > 45) this.fondu = null;
+      else { const q = c.quaternion.clone(); c.position.lerpVectors(f.p, c.position.clone(), u); c.position.y = Math.max(c.position.y, lireHauteur(c.position.x, c.position.z) + 0.4); c.quaternion.slerpQuaternions(f.q, q, u); c.fov = f.fov + (c.fov - f.fov) * u; }
+    }
     if (this.secousse > 0.005) {
       // Secousse en ondes rapides plutôt qu'en sauts au hasard, et trois fois plus faible sous le casque.
       const a = this.secousse * 0.12 * (this.vue === 2 && !auto && !this.cible ? 0.35 : 1), t = (this.phaseSec += dt);

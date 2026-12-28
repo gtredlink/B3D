@@ -12,7 +12,7 @@ import { construireUtilitaire } from "./modeleUtilitaire.ts";
 import { creerOmbreUsager } from "./ombres.ts";
 import { RAYON_ROUE, TYPES } from "./trafic.ts";
 import { MOTOS } from "./motos.ts";
-import { VOITURES } from "./voitures.ts";
+import { type FicheVoiture, VOITURES } from "./voitures.ts";
 import { centrePiece, copierPiece } from "./autoJoueur.ts";
 import { ModeleMotoUsager } from "./modeleMotoUsager.ts";
 import { affiner } from "./autoFroissage.ts";
@@ -86,6 +86,14 @@ function teinteDe(type: number, teinte: number) {
   return g.modele === "taxi" && !f ? 0x1e242c : f ? [f.visuel.couleur, TEINTES[0], f.visuel.couleur, TEINTES[2], TEINTES[5], TEINTES[3]][teinte % 6] : TEINTES[teinte % TEINTES.length];
 }
 
+const gabaritExpo = (f: FicheVoiture): Pick<(typeof TYPES)[number], "modele" | "L" | "l" | "h" | "fiche"> => ({ fiche: f.id, modele: f.visuel.carrosserie, L: f.longueur, l: f.largeur, h: f.visuel.hauteur });
+/** Voiture d'exposition : le modèle léger de la circulation, sans conducteur, feux éteints. `liberer` rend ses géométries, qui ne sont partagées avec personne. */
+export function creerExposition(f: FicheVoiture): { racine: THREE.Group; liberer: () => void } {
+  const m = new ModeleUsager(0, 0, f); m.casserFeux(15); m.freiner(false);
+  const geos = m.geometriesExpo();
+  return { racine: m.racine, liberer: () => { for (const g of geos) g.dispose(); } };
+}
+
 /** Modèle d'un usager selon son type : voiture, utilitaire ou moto. */
 export type UsagerVisible = ModeleUsager | ModeleMotoUsager;
 export function creerUsager(type: number, teinte: number): UsagerVisible {
@@ -94,24 +102,24 @@ export function creerUsager(type: number, teinte: number): UsagerVisible {
 }
 
 /** Construit (et met en cache) une voiture ou un utilitaire du trafic avec la vraie architecture auto*. */
-function baseUsager(type: number, teinte: number): ModeleBase {
-  const cle = `${type}-${teinteDe(type, teinte)}`, deja = bases.get(cle);
+function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBase {
+  const cle = `${type}-${teinteDe(type, teinte)}`, deja = expo ? undefined : bases.get(cle);
   if (deja) return deja;
-  const g = TYPES[type], m = g.modele;
-  const coul = teinteDe(type, teinte);
+  const g = expo ? gabaritExpo(expo) : TYPES[type], m = g.modele;
+  const coul = expo ? expo.visuel.couleur : teinteDe(type, teinte);
   let b: ModeleBase;
   if (!g.fiche && (m === "porteur" || m === "bus" || m === "campingcar" || m === "fourgon")) {
     b = construireLourd(m, g.L, g.l, g.h, coul);
   } else {
     const carr = m === "fourgonnette" ? "fourgon" : m === "taxi" ? "berline" : m;
-    const f = ficheDe(type), vis = f?.visuel;
+    const f = expo ?? ficheDe(type), vis = f?.visuel;
     const emp = f ? f.empattement : g.L * (m === "fourgon" ? 0.61 : m === "pickup" ? 0.60 : 0.58);
     const r = f ? f.rayonRoue : g.h > 1.7 ? 0.35 : g.L < 4 ? 0.30 : 0.325;
     const ca = assembler(
       f ? { id: f.id, carrosserie: vis!.carrosserie, signature: vis!.signature, L: g.L, l: g.l, h: g.h, emp, r, electrique: f.electrique, moteur: f.architecture } : { id: `${m}_${teinte}`, carrosserie: carr, L: g.L, l: g.l, h: g.h, emp, r },
       coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron } : { taxi: m === "taxi" },
     );
-    conducteurTrafic(ca.so, ca, teinte + type);
+    if (!expo) conducteurTrafic(ca.so, ca, teinte + type);
     const geo = geometries(ca.so);
     for (const gg of [geo.opaque, geo.verre, geo.feu, geo.phare, geo.clignos[0], geo.clignos[1]]) {
       if (gg) gg.userData.partage = true;
@@ -135,7 +143,7 @@ function baseUsager(type: number, teinte: number): ModeleBase {
       taxi: m === "taxi", yTaxi,
     };
   }
-  bases.set(cle, b);
+  if (!expo) bases.set(cle, b);
   return b;
 }
 
@@ -161,10 +169,10 @@ export class ModeleUsager {
   private tole: Froisseur | null = null;
   private demi: number;
 
-  constructor(type: number, teinte: number) {
-    const g = TYPES[type];
-    this.couleur = teinteDe(type, teinte); this.largeur = g.l; this.longueur = g.L;
-    const b = baseUsager(type, teinte);
+  constructor(type: number, teinte: number, expo?: FicheVoiture) {
+    const g = expo ? gabaritExpo(expo) : TYPES[type];
+    this.couleur = expo ? expo.visuel.couleur : teinteDe(type, teinte); this.largeur = g.l; this.longueur = g.L;
+    const b = baseUsager(type, teinte, expo);
     this.geo = b.geo; this.av = b.av; this.ar = b.ar; this.demi = b.voie / 2;
 
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material, ombre = true) => {
@@ -210,6 +218,13 @@ export class ModeleUsager {
 
     if (typeof document !== "undefined") this.racine.add(creerOmbreUsager(g.l * 1.15, g.L * 1.08));
     this.racine.rotation.order = "YXZ";
+  }
+
+  /** Géométries propres à ce modèle (hors roues, communes à tout le monde) : à libérer pour une voiture d'exposition. */
+  geometriesExpo(): THREE.BufferGeometry[] {
+    const roues = new Set(this.essieux.flatMap((e) => e.children)), l: THREE.BufferGeometry[] = [];
+    this.racine.traverse((o) => { if (o instanceof THREE.Mesh && !roues.has(o)) l.push(o.geometry); });
+    return l;
   }
 
   /** Tôle froissable : les géométries partagées ne sont clonées qu'au premier choc. */

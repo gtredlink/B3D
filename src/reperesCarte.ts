@@ -1,0 +1,141 @@
+/**
+ * Repères des lieux sur la grande carte : disposés sans se recouvrir à tous les zooms, filtrables par calque.
+ * Priorité : garages AD (toujours entiers), concessions (regroupées tant qu'elles se touchent), puis le reste, réduit à un point quand la place manque.
+ */
+import type { Carte } from "./carte/types.ts";
+import { enseigneDe } from "./enseignes.ts";
+import { dessinerPicto, GENRES, type GenreLieu } from "./lieux.ts";
+
+export type Calque = "ad" | "concessions" | "garages" | "stations" | "relais" | "taxi";
+export const CALQUES: Record<Calque, { nom: string; teinte: string }> = {
+  ad: { nom: "Garages AD", teinte: "#d9000d" },
+  concessions: { nom: "Concessions", teinte: "#6a3fb5" },
+  garages: { nom: "Autres garages", teinte: "#245ca0" },
+  stations: { nom: "Stations", teinte: "#4fbf67" },
+  relais: { nom: "Relais colis", teinte: "#27b3c9" },
+  taxi: { nom: "Lieux de taxi", teinte: "#c98a1b" },
+};
+export const calquesVisibles: Record<Calque, boolean> = { ad: true, concessions: true, garages: true, stations: true, relais: true, taxi: true };
+
+export interface Cible { x: number; z: number; nom: string; cap?: number; genre?: "voiture" | "moto"; lieu?: GenreLieu }
+export interface RepereCarte {
+  calque: Calque;
+  /** Centre affiché et position vraie, en pixels de toile. */
+  x: number; y: number; vx: number; vy: number;
+  /** Demi-côté. */
+  r: number;
+  /** Réduit à un point : quelque chose de plus important occupe la place. */
+  point: boolean;
+  cibles: Cible[];
+}
+export interface VueReperes { X: (x: number) => number; Y: (z: number) => number; W: number; H: number; zoom: number; dpr: number }
+
+/** Lieux de chaque calque. */
+export function ciblesDe(carte: Pick<Carte, "garages" | "stations" | "relais" | "lieux" | "concessions">): Record<Calque, Cible[]> {
+  return {
+    ad: carte.garages.filter((g) => enseigneDe(g) === "ad").map((g) => ({ x: g.x, z: g.z, nom: g.nom, cap: g.cap, genre: "voiture" as const })),
+    concessions: (carte.concessions ?? []).map((c) => ({ x: c.x, z: c.z, nom: c.nom, cap: c.cap, genre: c.genre })),
+    garages: carte.garages.filter((g) => enseigneDe(g) !== "ad").map((g) => ({ x: g.x, z: g.z, nom: g.nom, cap: g.cap, genre: enseigneDe(g) === "moto" ? "moto" as const : "voiture" as const })),
+    stations: [...carte.stations], relais: [...carte.relais],
+    taxi: carte.lieux.map((l) => ({ x: l.x, z: l.z, nom: l.nom, cap: l.cap, lieu: l.genre })),
+  };
+}
+
+/** Écarte les repères mobiles qui se touchent ; les fixes ne bougent pas. */
+function ecarter(mobiles: RepereCarte[], fixes: readonly RepereCarte[], marge: number) {
+  for (let tour = 0; tour < 240; tour++) {
+    let calme = true;
+    mobiles.forEach((a, i) => {
+      for (const [b, libre] of [...mobiles.slice(i + 1).map((b) => [b, true] as const), ...fixes.map((b) => [b, false] as const)]) {
+        let dx = b.x - a.x, dy = b.y - a.y; const min = a.r + b.r + marge, d = Math.hypot(dx, dy);
+        if (d >= min - 0.05) continue;
+        calme = false;
+        if (d < 0.01) { dx = Math.cos(i * 2.4); dy = Math.sin(i * 2.4); } else { dx /= d; dy /= d; }
+        const e = min - d, part = libre ? 0.5 : 1;
+        a.x -= dx * e * part; a.y -= dy * e * part;
+        if (libre) { b.x += dx * e * 0.5; b.y += dy * e * 0.5; }
+      }
+    });
+    if (calme) return;
+  }
+}
+
+export function disposer(cibles: Record<Calque, Cible[]>, v: VueReperes, visibles: Record<Calque, boolean> = calquesVisibles): RepereCarte[] {
+  const u = v.dpr * Math.min(1, Math.max(0.78, Math.min(v.W, v.H) / v.dpr / 620)) * Math.min(1.15, 0.94 + v.zoom * 0.06);
+  const poser = (calque: Calque, r: number) => visibles[calque] ? cibles[calque].map((c): RepereCarte => { const x = v.X(c.x), y = v.Y(c.z); return { calque, x, y, vx: x, vy: y, r: r * u, point: false, cibles: [c] }; }) : [];
+  const ad = poser("ad", 8.5); ecarter(ad, [], 1.5 * u);
+  // Concessions qui se touchent : un seul repère, avec leur nombre.
+  const groupes: RepereCarte[] = [];
+  for (const c of poser("concessions", 8)) {
+    const g = groupes.find((q) => Math.hypot(q.vx - c.vx, q.vy - c.vy) < 19 * u);
+    if (!g) { groupes.push(c); continue; }
+    const n = g.cibles.length; g.vx = g.x = (g.vx * n + c.vx) / (n + 1); g.vy = g.y = (g.vy * n + c.vy) / (n + 1); g.r = 9.5 * u; g.cibles.push(...c.cibles);
+  }
+  const poses = [...ad, ...groupes]; ecarter(poses, [], 1.5 * u);
+  for (const [calque, r] of [["garages", 6.8], ["stations", 6.2], ["taxi", 6.2], ["relais", 5.6]] as const) for (const m of poser(calque, r)) {
+    if (poses.some((p) => !p.point && Math.hypot(p.x - m.x, p.y - m.y) < p.r + m.r)) { m.point = true; m.r = 2.6 * u; }
+    poses.push(m);
+  }
+  return poses;
+}
+
+const AUTO = "M3 15.500l1.200-4.200L6.800 6.500h9l4 4.700 2.700 1V17h-2.300a2.600 2.600 0 0 1-5.100 0H9.300a2.600 2.600 0 0 1-5.100 0H3zM8 8.300L6.600 11H11V8.300zM12.600 8.300V11h4.600l-2.300-2.700z";
+const MOTO = "M5.500 11.500a4 4 0 1 0 3.900 5h3.100l3-4.300.8 1.200a4 4 0 1 0 1.900-1.800L15.500 6H12v1.800h2.400l1 1.700H11L8.500 8H4v1.800h3.800l1.500 1zM5.500 13.500a2 2 0 1 1-.01 0zM18.500 13.500a2 2 0 1 1-.01 0z";
+const traces = new Map<string, Path2D>();
+function silhouette(c: CanvasRenderingContext2D, d: string, x: number, y: number, t: number) {
+  if (typeof Path2D === "undefined") return;
+  let p = traces.get(d); if (!p) traces.set(d, (p = new Path2D(d)));
+  c.save(); c.translate(x - t / 2, y - t / 2); c.scale(t / 24, t / 24); c.fill(p, "evenodd"); c.restore();
+}
+const arrondi = (c: CanvasRenderingContext2D, x: number, y: number, r: number, coin: number) => { c.beginPath(); c.roundRect(x - r, y - r, 2 * r, 2 * r, coin); };
+
+const POLICE_CARTE = "system-ui, sans-serif";
+/** Dessine les repères, les moins importants d'abord, puis les noms là où il reste de la place. `survol` : repère sous le pointeur. */
+export function dessinerReperes(c: CanvasRenderingContext2D, l: readonly RepereCarte[], v: VueReperes, survol: RepereCarte | null = null) {
+  const { dpr, zoom } = v, vus = l.filter((m) => m.x > -30 * dpr && m.y > -30 * dpr && m.x < v.W + 30 * dpr && m.y < v.H + 30 * dpr);
+  c.save(); c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.setLineDash([]);
+  for (const m of [...vus].reverse()) {
+    const { x, y, r } = m, k = r / 8, teinte = m.calque === "taxi" ? `#${GENRES[m.cibles[0].lieu!].teinte.toString(16).padStart(6, "0")}` : CALQUES[m.calque].teinte;
+    if (m.point) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = teinte; c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 0.8 * dpr; c.stroke(); continue; }
+    // Repère déplacé pour rester lisible : un trait le relie à sa vraie position.
+    if (Math.hypot(x - m.vx, y - m.vy) > 4 * dpr) { c.beginPath(); c.moveTo(m.vx, m.vy); c.lineTo(x, y); c.strokeStyle = teinte; c.lineWidth = 1.6 * dpr; c.stroke(); c.beginPath(); c.arc(m.vx, m.vy, 2 * dpr, 0, Math.PI * 2); c.fillStyle = teinte; c.fill(); }
+    c.fillStyle = teinte; c.strokeStyle = "#fff"; c.lineWidth = 1.5 * k;
+    if (m.calque === "ad") {
+      arrondi(c, x, y, r, r * 0.35); c.fill(); c.lineWidth = r * 0.17; c.stroke();
+      c.fillStyle = "#fff"; c.font = `italic 900 ${r * 1.18}px ${POLICE_CARTE}`; c.fillText("AD", x - r * 0.04, y + r * 0.08);
+    } else if (m.calque === "concessions") {
+      // Hexagone : aucun autre repère n'a cette forme.
+      c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(x + Math.cos((i * Math.PI) / 3) * r * 1.14, y + Math.sin((i * Math.PI) / 3) * r * 1.14); c.closePath(); c.fill(); c.lineWidth = r * 0.16; c.stroke(); c.fillStyle = "#fff";
+      if (m.cibles.length > 1) { c.font = `800 ${r * 1.25}px ${POLICE_CARTE}`; c.fillText(String(m.cibles.length), x, y + r * 0.07); } else silhouette(c, m.cibles[0].genre === "moto" ? MOTO : AUTO, x, y, r * 1.5);
+    } else if (m.calque === "garages") {
+      arrondi(c, x, y, r, r * 0.35); c.fill(); c.strokeStyle = m.cibles[0].genre === "moto" ? "#ff9a3c" : "#cfe0f2"; c.lineWidth = r * 0.2; c.stroke();
+      c.fillStyle = "#fff"; if (m.cibles[0].genre === "moto") silhouette(c, MOTO, x, y, r * 1.6); else { c.font = `800 ${r * 1.25}px ${POLICE_CARTE}`; c.fillText("G", x, y + r * 0.06); }
+    } else if (m.calque === "taxi") {
+      arrondi(c, x, y, r, r * 0.3); c.fill(); c.lineWidth = r * 0.18; c.stroke(); c.fillStyle = "#fff"; dessinerPicto(c, m.cibles[0].lieu!, x, y, r * 1.55);
+    } else {
+      const relais = m.calque === "relais"; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = relais ? "#143846" : teinte; c.fill(); c.strokeStyle = relais ? "#38d6ff" : "#0e2014"; c.lineWidth = r * 0.28; c.stroke();
+      c.fillStyle = relais ? "#38d6ff" : "#0e2014"; c.font = `700 ${r * 1.4}px ${POLICE_CARTE}`; c.fillText(relais ? "R" : "E", x, y + r * 0.08);
+    }
+  }
+  // Noms, une ligne par lieu : concessions dès qu'on agrandit un peu, puis garages, puis le reste.
+  const pris: [number, number, number, number][] = vus.filter((m) => !m.point).map((m) => [m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r]), h = 13.5 * dpr;
+  const entiers = vus.filter((m) => !m.point), libre = (a: number, b: number, e: number, f: number, sauf: RepereCarte) => a > 0 && e < v.W && b > 0 && f < v.H && pris.every((q, i) => entiers[i] === sauf || q[0] > e || q[2] < a || q[1] > f || q[3] < b);
+  const SEUIL: Record<Calque, number> = { concessions: 2.6, ad: 3.4, garages: 4.5, stations: 6, taxi: 6, relais: 6 };
+  c.font = `600 ${11 * dpr}px ${POLICE_CARTE}`;
+  for (const m of vus) {
+    if (m === survol || m.point || zoom < SEUIL[m.calque]) continue;
+    const noms = m.cibles.map((q) => q.nom), l2 = Math.max(...noms.map((n) => c.measureText(n).width)) / 2 + 2 * dpr, H = h * noms.length;
+    const place = ([[0, m.r + 2 * dpr + H / 2], [0, -m.r - 2 * dpr - H / 2], [m.r + 3 * dpr + l2, 0], [-m.r - 3 * dpr - l2, 0]] as const).map(([dx, dy]) => [m.x + dx, m.y + dy] as const).find(([x, y]) => libre(x - l2, y - H / 2, x + l2, y + H / 2, m));
+    if (!place) continue;
+    pris.push([place[0] - l2, place[1] - H / 2, place[0] + l2, place[1] + H / 2]);
+    noms.forEach((n, i) => { const y = place[1] + (i - (noms.length - 1) / 2) * h; c.lineWidth = 3 * dpr; c.strokeStyle = "rgba(18,22,32,0.88)"; c.strokeText(n, place[0], y); c.fillStyle = "#fff"; c.fillText(n, place[0], y); });
+  }
+  if (survol) {
+    c.font = `600 ${12.5 * dpr}px ${POLICE_CARTE}`;
+    const noms = survol.cibles.map((q) => q.nom), pas = 17 * dpr, l2 = Math.max(...noms.map((n) => c.measureText(n).width)) / 2 + 9 * dpr, H = pas * noms.length + 8 * dpr;
+    const x = Math.min(v.W - l2 - 3 * dpr, Math.max(l2 + 3 * dpr, survol.x)), haut = survol.y - survol.r - H - 5 * dpr, y0 = haut > 2 ? haut : survol.y + survol.r + 5 * dpr;
+    c.beginPath(); c.roundRect(x - l2, y0, l2 * 2, H, 7 * dpr); c.fillStyle = "rgba(16,21,32,0.95)"; c.fill(); c.strokeStyle = CALQUES[survol.calque].teinte; c.lineWidth = 1.6 * dpr; c.stroke();
+    c.fillStyle = "#fff"; noms.forEach((n, i) => c.fillText(n, x, y0 + 4 * dpr + pas * (i + 0.5)));
+  }
+  c.restore();
+}

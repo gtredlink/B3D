@@ -246,6 +246,56 @@ export const COUPES: Record<string, Portrait> = {
     },
     pieces: (o) => { o.visiere(4.60, 4.775, 0.020, 0.018, 0.72, M.LAQUE, NOIR, 14, 0.05); o.sortie(0.385, 0.262, 0.050, 0.03); o.sortie(0.505, 0.266, 0.050, 0.03); },
   },
+  isar343: {
+    // Coupé six cylindres du début des années 2000 : capot bombé, ailes gonflées, vitrage en virgule, optiques qui montent vers l'aile, feux en L et quatre tubes ronds.
+    profil: [[0, 0.590], [0.03, 0.665, 0.03], [0.13, 0.735, 0.08], [0.42, 0.828, 0.2], [0.95, 0.915, 0.3], [1.43, 0.962, 0.05], [2.14, 1.298, 0.18], [2.55, 1.372, 0.4], [3.08, 1.340, 0.3], [3.40, 1.258, 0.2], [3.90, 1.078, 0.10], [4.30, 1.058, 0.05], [4.415, 1.066, 0.02], [4.44, 1.010, 0.02], [4.492, 0.90]],
+    ceinture: [[0, 0.62], [0.20, 0.765, 0.2], [0.72, 0.880, 0.3], [1.50, 0.915, 0.4], [2.60, 0.930, 0.4], [3.50, 0.972, 0.3], [4.10, 0.975, 0.2], [4.492, 0.90]],
+    vitres: [[1.66, 0.945], [2.16, 1.232], [2.32, 1.284], [2.60, 1.306], [2.92, 1.290], [3.18, 1.226], [3.40, 1.125], [3.52, 1.035], [3.51, 1.000], [3.42, 0.982], [2.70, 0.956]],
+    montants: [[2.76, 2.71, 0.028]], porte: 2.79, jonc: NOIR,
+    bouclier: [[0.560, 0.572], [0.560, 0.572]],
+    visage: (o) => {
+      const { zone, trait, rond, flanc, cr } = o, caisse = o.ca.couleur;
+      // Optiques : base droite posée sur le bouclier, pointe basse près des naseaux, dessus qui remonte ; clignotant blanc dans l'angle.
+      const phare: Pt[] = [[0.375, 0.600], [0.50, 0.588], [0.70, 0.592], [1.1, 0.612], [1.1, 0.790], [0.80, 0.752], [0.62, 0.722], [0.44, 0.682], [0.385, 0.650]], cote: Pt[] = [[-0.1, 0.5], [0.40, 0.590], [0.455, 0.650], [0.42, 0.745], [0.30, 0.765], [-0.1, 0.765]];
+      zone(-1, { face: phare, cote }, M.LAQUE, 0x23272d);
+      zone(-1, { face: [[0.405, 0.614], [0.735, 0.606], [0.735, 0.722], [0.62, 0.702], [0.44, 0.664]], cote }, M.PHARE, 0x4c545f);
+      zone(-1, { face: [[0.755, 0.606], [1.1, 0.624], [1.1, 0.776], [0.80, 0.740], [0.755, 0.728]], cote }, M.PHARE, 0xc4ccd4);
+      zone(-1, { face: [[0.79, 0.626], [1.1, 0.640], [1.1, 0.668], [0.79, 0.654]], cote }, M.CLIGNO, 0);
+      for (const [x, r] of [[0.655, 0.050], [0.515, 0.040]] as const) { rond(-1, x, 0.650, r, r, M.CHROME, 0xb9c0c8, 12, cote); rond(-1, x, 0.650, r * 0.72, r * 0.72, M.PHARE, BLANC, 12, cote); }
+      // Naseaux larges et bas, cerclés de chrome, barrettes verticales.
+      const naseau = (k: number): Pt[] => ([[0.030, 0.596], [0.060, 0.582], [0.250, 0.584], [0.292, 0.606], [0.308, 0.668], [0.285, 0.712], [0.225, 0.724], [0.070, 0.722], [0.030, 0.704]] as Pt[]).map(([x, y]) => [0.168 + (x - 0.168) * k, 0.653 + (y - 0.653) * k] as Pt);
+      zone(-1, { face: naseau(1) }, M.CHROME, CHROME); zone(-1, { face: naseau(0.86) }, M.PLASTIQUE, NOIR);
+      for (let x = 0.072; x < 0.28; x += 0.042) trait(-1, [[x, 0.602], [x + 0.004, 0.706]], 0.008, M.CHROME, 0x7d858f);
+      // Bouclier : bouche centrale en trapèze, deux niches à antibrouillard rond, lèvre de la teinte.
+      trait(-1, [[-0.1, 0.572], [1.1, 0.572]], 0.007, M.PLASTIQUE, NOIR, [[-0.1, 0.4], [0.40, 0.4], [0.40, 0.7], [-0.1, 0.7]]);
+      zone(-1, { face: [[-0.1, 0.245], [0.330, 0.245], [0.400, 0.300], [0.455, 0.425], [0.300, 0.405], [-0.1, 0.400]] }, M.PLASTIQUE, NOIR);
+      for (const y of [0.30, 0.35]) trait(-1, [[-0.1, y], [0.36, y]], 0.006, M.LAQUE, 0x31353c);
+      zone(-1, { face: [[0.545, 0.300], [0.770, 0.315], [0.785, 0.400], [0.575, 0.398]] }, M.PLASTIQUE, NOIR);
+      rond(-1, 0.705, 0.356, 0.038, 0.036, M.CHROME, 0xaab1ba, 12); rond(-1, 0.705, 0.356, 0.029, 0.028, M.PHARE, 0xdfe5ea, 10);
+      zone(-1, { face: [[-0.1, 0.1], [0.78, 0.1], [0.80, 0.158], [-0.1, 0.165]] }, M.PLASTIQUE, GRIS_NOIR);
+      cr.plaque(-1, 0.478, 0.26, 0.056, P.PC_AV);
+      // Ouïe d'aile à trois lames, baguette de porte, bas de caisse.
+      flanc(-1, [[1.015, 0.712], [1.225, 0.732], [1.215, 0.792], [1.025, 0.772]], M.CHROME, 0xaeb5be); flanc(-1, [[1.025, 0.720], [1.216, 0.738], [1.208, 0.784], [1.034, 0.765]], M.LAQUE, NOIR);
+      for (const y of [0.732, 0.751]) flanc(-1, [[1.030, y], [1.212, y + 0.017], [1.212, y + 0.025], [1.030, y + 0.008]], M.CHROME, 0x9aa1ab);
+      zone(-1, { cote: [[1.22, 0.548], [3.02, 0.560], [3.02, 0.566], [1.22, 0.554]] }, M.LAQUE, NOIR);
+      // Feux en L couché : bloc haut sur l'aile, coiffé de cristal, retour rouge sur la malle.
+      const cf: Pt[] = [[-0.1, 0.5], [0.33, 0.605], [0.30, 0.700], [0.20, 0.880], [-0.1, 0.900]];
+      const aile: Pt[] = [[0.640, 0.604], [1.1, 0.596], [1.1, 0.872], [0.735, 0.872], [0.690, 0.770]], malle: Pt[] = [[0.430, 0.612], [0.632, 0.606], [0.672, 0.748], [0.480, 0.742], [0.445, 0.690]];
+      zone(1, { face: aile, cote: cf }, M.LAQUE, 0x4a090d); zone(1, { face: malle, cote: cf }, M.LAQUE, 0x4a090d);
+      zone(1, { face: [[0.654, 0.614], [1.1, 0.606], [1.1, 0.752], [0.698, 0.752]], cote: cf }, M.FEU, ROUGE);
+      zone(1, { face: [[0.700, 0.764], [1.1, 0.764], [1.1, 0.862], [0.742, 0.862]], cote: cf }, M.PHARE, 0xd3d8dd);
+      zone(1, { face: [[0.728, 0.792], [1.1, 0.792], [1.1, 0.828], [0.740, 0.828]], cote: cf }, M.CLIGNO, 0);
+      zone(1, { face: [[0.450, 0.622], [0.624, 0.616], [0.646, 0.696], [0.462, 0.690]], cote: cf }, M.FEU, ROUGE); zone(1, { face: [[0.468, 0.704], [0.650, 0.710], [0.659, 0.736], [0.486, 0.732]], cote: cf }, M.PHARE, 0xb9c0c7);
+      // Malle : découpe, creux de plaque et sa poignée.
+      trait(1, [[0.636, 0.590], [0.688, 0.765], [0.735, 0.885], [0.700, 1.02]], 0.007, M.PLASTIQUE, NOIR);
+      trait(1, [[-0.1, 0.588], [1.1, 0.588]], 0.009, M.PLASTIQUE, NOIR, [[-0.1, 0.4], [0.45, 0.4], [0.45, 0.7], [-0.1, 0.7]]);
+      zone(1, { face: [[-0.1, 0.782], [0.350, 0.782], [0.372, 0.800], [0.352, 0.822], [-0.1, 0.826]] }, M.PEINTURE, caisse); trait(1, [[-0.1, 0.780], [0.355, 0.780]], 0.010, M.LAQUE, NOIR);
+      cr.plaque(1, 0.695, 0.26, 0.056, P.PC_AR);
+      // Bouclier à arête, échancrures des sorties.
+      zone(1, { face: [[-0.1, 0.05], [0.86, 0.05], [0.84, 0.185], [0.50, 0.195], [0.485, 0.272], [0.245, 0.272], [0.230, 0.195], [-0.1, 0.195]] }, M.PLASTIQUE, GRIS_NOIR);
+    },
+    pieces: (o) => { o.visiere(4.24, 4.425, 0.004, 0.016, 0.66, M.PEINTURE, o.ca.couleur, 14, 0.05); o.sortie(0.318, 0.222, 0.040, 0.045); o.sortie(0.412, 0.222, 0.040, 0.045); },
+  },
   hachi: {
     // Petit coupé anguleux à deux tons : capot plat, optiques rentrées, montant de caisse entre les vitres, hayon en pente droite.
     profil: [[0, 0.610], [0.03, 0.700, 0.02], [0.14, 0.738, 0.05], [0.70, 0.815, 0.3], [1.40, 0.915, 0.04], [2.06, 1.292, 0.10], [2.40, 1.33, 0.3], [3.00, 1.312, 0.2], [3.24, 1.255, 0.1], [4.00, 0.945, 0.05], [4.12, 0.918, 0.03], [4.20, 0.850]],

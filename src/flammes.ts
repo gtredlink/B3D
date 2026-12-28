@@ -28,9 +28,13 @@ export class FlammesEchappement {
   racine = new THREE.Group();
   /** Éclat de nuit : [autour des tubes, sur la route], une matière par voiture pour doser sa force. */
   private nuit: { matiere: THREE.MeshBasicMaterial; lueur: THREE.Mesh; route: THREE.Mesh };
-  private feu = 0;
+  private feu = 0; private echelle: number;
+  /** Où accrocher les flammes à la première détonation : un modèle qui n'en crache pas encore n'a rien de plus à porter. */
+  private hote: THREE.Object3D | null;
   private jets: { groupe: THREE.Group; vie: number; duree: number; long: number }[] = [];
-  constructor(sorties: readonly THREE.Vector3[]) {
+  /** @param echelle taille des flammes : 1 pour une voiture, moins pour une moto, dont l'éclat ne se peint pas au sol puisqu'elle penche. */
+  constructor(sorties: readonly THREE.Vector3[], echelle = 1, hote: THREE.Object3D | null = null) {
+    this.echelle = echelle; this.hote = hote;
     dehors ??= langue(0.05, [[0, 0x2a4cff], [0.3, 0xff7a1e], [0.7, 0xd23a08], [1, 0x000000]]);
     dedans ??= langue(0.026, [[0, 0x9fc0ff], [0.35, 0xffe2a0], [1, 0x401000]]);
     if (!lueur) {
@@ -46,11 +50,12 @@ export class FlammesEchappement {
     dedansNuit ??= eclat(0.95, 0xff8a34); sol ??= eclat(1.7, 0x8a3a10).rotateX(-Math.PI / 2);
     const matiere = MATIERE.clone(), c = sorties.reduce((t, q) => t.add(q), new THREE.Vector3()).divideScalar(sorties.length), lueur2 = new THREE.Mesh(dedansNuit, matiere), route = new THREE.Mesh(sol, matiere);
     // Le disque reste au-dessus de la route : il la couperait d'un trait net.
-    const yL = Math.max(c.y + 0.12, 0.42); lueur2.position.set(c.x, yL, c.z + 0.05); lueur2.scale.set(0.8 + Math.max(...sorties.map((q) => Math.abs(q.x - c.x))), (yL - 0.03) / 0.95, 1); route.position.set(c.x, 0.035, c.z + 0.6); route.scale.set(0.8, 1, 1);
+    const yL = Math.max(c.y + 0.12, 0.42); lueur2.position.set(c.x, yL, c.z + 0.05); lueur2.scale.set(0.8 + Math.max(...sorties.map((q) => Math.abs(q.x - c.x))), (yL - 0.03) / 0.95, 1).multiplyScalar(echelle < 1 ? 0.45 : 1); route.position.set(c.x, 0.035, c.z + 0.6); route.scale.set(0.8, 1, 1);
     lueur2.visible = route.visible = false; this.racine.add(lueur2, route); this.nuit = { matiere, lueur: lueur2, route };
   }
   /** Une détonation : une ou plusieurs sorties crachent, d'autant plus loin qu'elle est forte. */
   cracher(force: number) {
+    if (this.hote) { this.hote.add(this.racine); this.hote = null; }
     this.feu = Math.max(this.feu, 0.2 + 0.8 * force);
     const seule = force < 0.5 ? Math.floor(Math.random() * this.jets.length) : -1;
     this.jets.forEach((j, i) => { if (seule < 0 || seule === i) { j.duree = j.vie = 0.06 + 0.05 * force; j.long = (0.16 + 0.42 * force) * (0.75 + Math.random() * 0.5); } });
@@ -58,14 +63,14 @@ export class FlammesEchappement {
   /** @param nuit 0 en plein jour, 1 en pleine nuit. */
   avancer(dt: number, nuit = 0) {
     // La lueur s'éteint un peu après la flamme : l'œil garde l'éclat.
-    const e = this.feu * nuit; this.nuit.lueur.visible = this.nuit.route.visible = e > 0.02;
+    const e = this.feu * nuit; this.nuit.lueur.visible = e > 0.02; this.nuit.route.visible = e > 0.02 && this.echelle === 1;
     if (e > 0.02) this.nuit.matiere.color.setScalar(e * (0.85 + Math.random() * 0.3));
     this.feu = Math.max(0, this.feu - dt * (2.5 + 9 * this.feu));
     for (const j of this.jets) {
       const g = j.groupe; g.visible = j.vie > 0; if (!g.visible) continue;
       const k = j.vie / j.duree, e = Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * k));
       const [d, i, h] = g.children; g.rotation.z = Math.random() * 6;
-      d.scale.set(0.7 + 0.5 * e, 0.7 + 0.5 * e, j.long * (0.5 + 0.5 * e)); i.scale.set(1, 1, j.long * 0.6 * e + 0.02); h.scale.setScalar(0.35 + j.long * 1.4 * e);
+      d.scale.set(0.7 + 0.5 * e, 0.7 + 0.5 * e, j.long * (0.5 + 0.5 * e)); i.scale.set(1, 1, j.long * 0.6 * e + 0.02); h.scale.setScalar(0.35 + j.long * 1.4 * e); g.scale.setScalar(this.echelle);
       j.vie -= dt;
     }
   }

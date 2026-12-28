@@ -4,6 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Atelier, place, toon } from "../formes.ts";
 import type { Obstacle } from "../chocs.ts";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
+import { SuiviConcessions } from "../modeleConcession.ts";
 import { construireGarage } from "../modeleGarage.ts";
 import { DecorFonds } from "../modeleFonds.ts";
 import { construireLieux } from "../modeleLieux.ts";
@@ -14,7 +15,7 @@ import { brasA, brasIsole, coinsCarrefour, raccordsGiratoire, rayonAnneau, trian
 import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
 import { DecorReel } from "./renduReel.ts";
-import type { SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
+import type { SchemaCarrefour, SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 
 const TAILLE_CHUNK = 240;
 const SEG_CHUNK = 24; // pas de 10 m exactement
@@ -368,7 +369,7 @@ class Facades {
 
 /** Atlas 4 × 4 des panneaux de police français : B14 (50 à 130), AB25, AB3a et leurs dos gris. */
 const PANNEAUX_B14 = [50, 70, 80, 90, 110, 130];
-function texturePanneaux(): THREE.CanvasTexture {
+export function texturePanneaux(): THREE.CanvasTexture {
   const T = 128, c = document.createElement("canvas");
   c.width = c.height = T * 4;
   const ctx = c.getContext("2d")!;
@@ -391,6 +392,12 @@ function texturePanneaux(): THREE.CanvasTexture {
   ctx.strokeStyle = "#15171c"; ctx.lineWidth = 7;
   for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.4; ctx.beginPath(); ctx.arc(2 * T + T / 2, T + T * 0.60, T * 0.14, a, a + 1.4); ctx.stroke(); }
   triangle(3, 1, "#c9231e", "#f6f4ee", true);
+  // A1a et A1b : virage à droite, à gauche
+  for (const [col, s] of [[1, 1], [2, -1]] as const) {
+    triangle(col, 3, "#c9231e", "#f6f4ee", false);
+    const x = col * T + T / 2, y = 3 * T; ctx.strokeStyle = ctx.fillStyle = "#15171c"; ctx.lineWidth = 9; ctx.lineCap = "butt"; ctx.beginPath(); ctx.moveTo(x - s * 9, y + 104); ctx.lineTo(x - s * 9, y + 86); ctx.quadraticCurveTo(x - s * 9, y + 72, x + s * 5, y + 66); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + s * 19, y + 60); ctx.lineTo(x + s * 1, y + 54); ctx.lineTo(x + s * 9, y + 76); ctx.closePath(); ctx.fill();
+  }
   rond(0, 2, "#8d939b", "#8d939b");
   triangle(1, 2, "#8d939b", "#8d939b", false);
   triangle(2, 2, "#8d939b", "#8d939b", true);
@@ -408,26 +415,60 @@ function texturePanneaux(): THREE.CanvasTexture {
 }
 
 /** Atlas des panneaux de direction : une case par panneau (fond bleu autoroute, vert grands axes, blanc local). */
-const CASES_DIRECTION = 16; // 16 × 16 cases de 256 × 128 px... réduit à 8 colonnes × 16 lignes
-function textureDirection(panneaux: { lignes?: string[]; fond?: string }[]): THREE.CanvasTexture {
-  const L = 256, H = 128, COLS = 8;
+export const COLS_DIRECTION = 8, RANGS_DIRECTION = 20;
+/** Rangées de l'atlas, une case restant grise pour les dos. */
+const rangsDirection = (n: number) => Math.min(RANGS_DIRECTION, Math.ceil((n + 1) / COLS_DIRECTION));
+/** Case de 320 × 192 px, pleine pour un panneau à schéma ; un panneau à lignes n'en occupe que les 160 px du haut (2 pour 1). */
+const CASE_DIRECTION = { L: 320, H: 192, lignes: 160 } as const;
+/** Carrefour vu de qui arrive par le bas : anneau ou croisée, une flèche par sortie et sa destination au bout. */
+function dessinerSchema(ctx: CanvasRenderingContext2D, x: number, y: number, s: SchemaCarrefour, encre: string) {
+  const { L, H } = CASE_DIRECTION, cx = x + L / 2, cy = y + 112, R = s.giratoire ? 25 : 0, bout = 50;
+  ctx.strokeStyle = ctx.fillStyle = encre; ctx.lineCap = "butt"; ctx.lineWidth = 13;
+  if (s.giratoire) { ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(cx, cy + R); ctx.lineTo(cx, y + H - 14); ctx.stroke();
+  const police = (textes: string[], large: number, p: number) => { do ctx.font = `700 ${p}px system-ui, -apple-system, sans-serif`; while (textes.some((t) => ctx.measureText(t).width > large) && --p > 12); return p; };
+  ctx.textBaseline = "middle"; let enHaut = false;
+  const cotes: { lignes: string[]; y: number }[][] = [[], []];
+  for (const b of s.bras) {
+    const ux = Math.sin(b.angle), uy = -Math.cos(b.angle), px = cx + ux * bout, py = cy + uy * bout;
+    ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(cx + ux * R, cy + uy * R); ctx.lineTo(px, py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px + ux * 15, py + uy * 15); ctx.lineTo(px - uy * 12, py + ux * 12); ctx.lineTo(px + uy * 12, py - ux * 12); ctx.closePath(); ctx.fill();
+    if (Math.abs(b.angle) < 0.5 && !enHaut) { enHaut = true; ctx.textAlign = "center"; police([b.nom], L - 24, 26); ctx.fillText(b.nom, cx, y + 27, L - 24); continue; }
+    // Coupé en deux lignes équilibrées si le nom est long
+    const mots = b.nom.split(" "), coupes = mots.slice(1).map((_, k) => [mots.slice(0, k + 1).join(" "), mots.slice(k + 1).join(" ")]);
+    cotes[ux < 0 ? 0 : 1].push({ lignes: b.nom.length > 9 && coupes.length ? coupes.reduce((a, c) => (Math.max(...c.map((t) => t.length)) < Math.max(...a.map((t) => t.length)) ? c : a)) : [b.nom], y: py });
+  }
+  // Une même taille des deux côtés ; les noms suivent l'ordre des flèches et s'écartent pour ne jamais se recouvrir
+  const tous = cotes.flat().flatMap((q) => q.lignes), haut = y + (enHaut ? 44 : 14), bas = y + H - 12, plein = Math.max(1, ...cotes.map((c) => c.reduce((n, q) => n + q.lignes.length + 0.35, 0)));
+  const h = police(tous, L / 2 - bout - 26, Math.min(24, Math.floor((bas - haut) / plein))) + 1;
+  cotes.forEach((c, k) => {
+    c.sort((a, b) => a.y - b.y); const demi = (q: { lignes: string[] }) => (q.lignes.length * h) / 2;
+    c.forEach((q, i) => { q.y = Math.max(q.y, haut + demi(q), i ? c[i - 1].y + demi(c[i - 1]) + demi(q) + h * 0.3 : -Infinity); });
+    for (let i = c.length - 1; i >= 0; i--) c[i].y = Math.min(c[i].y, i < c.length - 1 ? c[i + 1].y - demi(c[i + 1]) - demi(c[i]) - h * 0.3 : bas - demi(c[i]));
+    ctx.textAlign = k ? "right" : "left";
+    for (const q of c) q.lignes.forEach((t, n) => ctx.fillText(t, k ? x + L - 12 : x + 12, q.y + (n - (q.lignes.length - 1) / 2) * h, L / 2 - bout - 26));
+  });
+}
+export function textureDirection(panneaux: { lignes?: string[]; fond?: string; schema?: SchemaCarrefour }[]): THREE.CanvasTexture {
+  const { L } = CASE_DIRECTION, COLS = COLS_DIRECTION, pasV = CASE_DIRECTION.H;
   const c = document.createElement("canvas");
   c.width = L * COLS;
-  c.height = H * CASES_DIRECTION;
+  c.height = pasV * rangsDirection(panneaux.length);
   const ctx = c.getContext("2d")!;
   ctx.fillStyle = "#8d939b";
   ctx.fillRect(0, 0, c.width, c.height);
-  panneaux.slice(0, COLS * CASES_DIRECTION - 1).forEach((p, i) => {
-    const x = (i % COLS) * L, y = Math.floor(i / COLS) * H;
+  panneaux.slice(0, COLS * RANGS_DIRECTION - 1).forEach((p, i) => {
+    const x = (i % COLS) * L, y = Math.floor(i / COLS) * pasV, H = p.schema ? pasV : CASE_DIRECTION.lignes;
     const bleu = p.fond === "bleu", vert = p.fond === "vert";
     ctx.fillStyle = "#f6f4ee"; ctx.fillRect(x, y, L, H);
     ctx.fillStyle = bleu ? "#1f4f9c" : vert ? "#1d6b45" : "#f6f4ee"; ctx.fillRect(x + 5, y + 5, L - 10, H - 10);
     if (!bleu && !vert) { ctx.strokeStyle = "#15171c"; ctx.lineWidth = 3; ctx.strokeRect(x + 7, y + 7, L - 14, H - 14); }
     ctx.fillStyle = bleu || vert ? "#f6f4ee" : "#15171c";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    if (p.schema) return dessinerSchema(ctx, x, y, p.schema, bleu || vert ? "#f6f4ee" : "#15171c");
     const lignes = p.lignes ?? [];
     lignes.forEach((t, k) => {
-      const taille = lignes.length >= 3 ? 26 : 32;
+      const taille = lignes.length >= 3 ? 32 : 40;
       ctx.font = `700 ${t.length > 16 ? taille - 8 : taille}px system-ui, -apple-system, sans-serif`;
       ctx.fillText(t, x + L / 2, y + (H * (k + 1)) / (lignes.length + 1) + 1, L - 22);
     });
@@ -1394,11 +1435,13 @@ export class DecorProcedural {
           if (p.type === "D") {
             // Panneau de direction : 3,4 × 1,7 m sur deux mâts
             const dx = Math.cos(p.cap) * 1.5, dz = Math.sin(p.cap) * 1.5, i = iDir++;
-            for (const k of [-1, 1]) atMats.boite([0.14, 4.2, 0.14], [p.x + dx * k, p.y + 2.1, p.z + dz * k], 0x8d939b);
+            const hautMat = p.schema && p.fond === "bleu" ? 5.1 : 4.2;
+            for (const k of [-1, 1]) atMats.boite([0.14, hautMat, 0.14], [p.x + dx * k, p.y + hautMat / 2, p.z + dz * k], 0x8d939b);
             plMats.push([sMats, 72]); sMats += 72;
-            const u0 = (i % 8) / 8, v1 = 1 - Math.floor(i / 8) / CASES_DIRECTION, debut = fd.nbSommets;
-            fd.mur(p.x - sx * 0.09, p.z - sz * 0.09, -sx, -sz, 1.7, p.y + 2.5, p.y + 4.2, u0, u0 + 1 / 8, v1 - 1 / CASES_DIRECTION, v1, 0xffffff);
-            fd.mur(p.x + sx * 0.09, p.z + sz * 0.09, sx, sz, 1.7, p.y + 2.5, p.y + 4.2, 7.6 / 8, 7.9 / 8, 0.01, 0.03, 0xffffff);
+            // À schéma : 4,2 × 2,5 m, 5,6 × 3,4 m sur autoroute, pour lire les destinations en roulant
+            const u0 = (i % COLS_DIRECTION) / COLS_DIRECTION, rangs = rangsDirection(directions.length), v1 = 1 - Math.floor(i / COLS_DIRECTION) / rangs, haut = p.schema ? 1 : CASE_DIRECTION.lignes / CASE_DIRECTION.H, grand = p.schema && p.fond === "bleu", dl = grand ? 2.8 : p.schema ? 2.1 : 1.7, y1 = p.y + (grand ? 5.1 : 4.2), y0 = y1 - (p.schema ? dl * 1.2 : 1.7), debut = fd.nbSommets;
+            fd.mur(p.x - sx * 0.09, p.z - sz * 0.09, -sx, -sz, dl, y0, y1, u0, u0 + 1 / COLS_DIRECTION, v1 - haut / rangs, v1, 0xffffff);
+            fd.mur(p.x + sx * 0.09, p.z + sz * 0.09, sx, sz, dl, y0, y1, 7.6 / 8, 7.9 / 8, 0.01, 0.03, 0xffffff);
             this.facesDePanneau.push({ lot: "directions", j: plDir.length });
             plDir.push([debut, 12]);
             continue;
@@ -1412,8 +1455,8 @@ export class DecorProcedural {
             const yc = p.y + (p.type === "AB3a" ? 1.75 : 2.05), demiP = p.type === "B14" ? 0.5 : 0.58;
             atMats.boite([0.08, yc + 0.4 - p.y, 0.08], [p.x, (p.y + yc + 0.4) / 2, p.z], 0x8d939b);
             const i14 = PANNEAUX_B14.indexOf(p.valeur ?? 50);
-            const [u0, u1, v0, v1] = p.type === "B14" ? tuile(i14 % 4, Math.floor(i14 / 4)) : p.type === "AB25" ? tuile(2, 1) : tuile(3, 1);
-            const [d0, d1, e0, e1] = p.type === "B14" ? tuile(0, 2) : p.type === "AB25" ? tuile(1, 2) : tuile(2, 2);
+            const [u0, u1, v0, v1] = p.type === "B14" ? tuile(i14 % 4, Math.floor(i14 / 4)) : p.type === "AB25" ? tuile(2, 1) : p.type === "A1a" ? tuile(1, 3) : p.type === "A1b" ? tuile(2, 3) : tuile(3, 1);
+            const [d0, d1, e0, e1] = p.type === "B14" ? tuile(0, 2) : p.type !== "AB3a" ? tuile(1, 2) : tuile(2, 2);
             f.mur(p.x - sx * 0.06, p.z - sz * 0.06, -sx, -sz, demiP, yc - demiP, yc + demiP, u0, u1, v0, v1, 0xffffff);
             f.mur(p.x + sx * 0.06, p.z + sz * 0.06, sx, sz, demiP, yc - demiP, yc + demiP, d0, d1, e0, e1, 0xffffff);
           }
@@ -1697,6 +1740,7 @@ export class DecorProcedural {
     }
   }
   private ateliers: THREE.Group[] = [];
+  private concessions: SuiviConcessions | null = null;
   /** Refait les façades après un changement d'enseigne (campagne ↔ bac à sable). */
   revetirGarages() {
     for (const m of this.ateliers) { this.groupe.remove(m); m.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const t = o.material as THREE.MeshBasicMaterial; t.map?.dispose(); } }); }
@@ -1714,6 +1758,9 @@ export class DecorProcedural {
 
   suivre(pos: THREE.Vector3, temps: number, toutCharger = false) {
     this.tick++;
+    (this.concessions ??= new SuiviConcessions(this.groupe, this.donnees.concessions ?? [], (x, z) => this.carte.hauteurSol(x, z))).suivre(pos.x, pos.z);
+    // Les garages lointains, noyés dans la brume, ne sont pas dessinés.
+    if (this.tick % 20 === 1 || toutCharger) this.ateliers.forEach((m, i) => { const g = this.donnees.garages[i]; m.visible = Math.hypot(g.x - pos.x, g.z - pos.z) < 1300; });
     this.eau.material.uniforms.uTemps.value = temps;
     this.reel?.suivre(pos.x, pos.z);
     this.fonds?.suivre(pos.x, pos.z);
@@ -1837,6 +1884,7 @@ export class DecorProcedural {
   /** Ambiance nocturne (0 = jour, 1 = nuit) : fenêtres et lampadaires allumés, mer assombrie. Aucune allocation. */
   mettreNuit(nuit: number, astre?: THREE.Vector3) {
     this.eau.material.uniforms.uNuit.value = nuit;
+    this.concessions?.nuit(nuit);
     if (astre) (this.eau.material.uniforms.uSoleil.value as THREE.Vector3).copy(astre).normalize();
     this.matFacade.emissiveIntensity = nuit * 0.8;
     this.fonds?.mettreNuit(nuit);
@@ -1865,6 +1913,7 @@ export class DecorProcedural {
 
   /** Libère toutes les ressources GPU du monde : chunks, routes, ouvrages, bâtiments, stations, garages, relais, lieux. */
   dispose() {
+    this.concessions?.vider();
     const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>(), texs = new Set<THREE.Texture>();
     this.groupe.traverse((o) => {
       const m = o as THREE.Mesh;

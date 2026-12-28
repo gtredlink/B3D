@@ -108,7 +108,7 @@ const MODELES: Record<string, Part> = {
   tarn1800: { optique: "rond", feu: "rect", calandre: "barres", jante: "multi", pneu: 0.185, echappement: "simple", becquet: false },
   grenadine16: { optique: "rect", feu: "rect", calandre: "fine", jante: "multi", pneu: 0.185, echappement: "simple", becquet: true },
   isar23: { optique: "double", feu: "rect", calandre: "double", jante: "croisillon", pneu: 0.225, echappement: "double" },
-  isar343: { optique: "ange", feu: "lame", calandre: "double", jante: "cinqDouble", pneu: 0.245, echappement: "quad" },
+  isar343: { optique: "ange", feu: "lame", calandre: "double", jante: "croisillon", pneu: 0.245, echappement: "quad" },
   kaminari: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "cinq", pneu: 0.245, echappement: "simple" },
   godai34: { optique: "lame", feu: "quad_rond", calandre: "large", jante: "six", pneu: 0.245, echappement: "simple" },
   saetta: { optique: "rond", feu: "rect", calandre: "nid", jante: "cinq", pneu: 0.205, echappement: "ovale", priseCapot: true },
