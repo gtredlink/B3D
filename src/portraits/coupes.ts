@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Bouche } from "../flammes.ts";
 /** Portraits des coupés : voir le mode d'emploi en tête d'autoPortraits.ts. */
 import { M, N, P } from "../autoCoque.ts";
 import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
@@ -148,7 +149,7 @@ export const COUPES: Record<string, Portrait> = {
     },
     pieces: (o) => {
       const { so, carene } = o.ca, p = carene.surFace(1, 0.36, 0.300, new THREE.Vector3());
-      o.ca.bouches = [-0.40, -0.335].map((x) => new THREE.Vector3(x, 0.275, p.z + 0.06));
+      o.ca.bouches = [-0.40, -0.335].map((x) => new Bouche(x, 0.275, p.z + 0.06, 0.022));
       for (const x of [-0.40, -0.335]) for (const [g, m, c, dz] of [[new THREE.CylinderGeometry(0.024, 0.024, 0.16, 14, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, -0.02], [new THREE.CircleGeometry(0.022, 14), M.PLASTIQUE, 0x050506, 0.05]] as const) so.geo(g, m, c, new THREE.Matrix4().makeTranslation(x, 0.275, p.z + dz));
     },
   },
@@ -328,7 +329,7 @@ export const COUPES: Record<string, Portrait> = {
       const { so, carene } = o.ca, p = carene.surFace(1, 0.45, 0.300, new THREE.Vector3());
       // Lèvres de passage de roue noires.
       for (let t = 0; t < so.nt; t++) if (so.n[t] === N.AJOUT && so.m[t] === M.PEINTURE && so.v[t * 27 + 1] < 0.72) { so.m[t] = M.PLASTIQUE; so.c[t] = NOIR; }
-      o.ca.bouches = [new THREE.Vector3(-0.45, 0.225, p.z + 0.06)];
+      o.ca.bouches = [new Bouche(-0.45, 0.225, p.z + 0.06, 0.028)];
       so.geo(new THREE.CylinderGeometry(0.030, 0.030, 0.16, 14, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, new THREE.Matrix4().makeTranslation(-0.45, 0.225, p.z - 0.02)); so.geo(new THREE.CircleGeometry(0.028, 14), M.PLASTIQUE, 0x050506, new THREE.Matrix4().makeTranslation(-0.45, 0.225, p.z + 0.05));
     },
   },

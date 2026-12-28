@@ -9,10 +9,22 @@ import { BattementAbs, bruitFrein } from "./audio/freinage.ts";
 import { Sirene } from "./audio/sirene.ts";
 import type { RoleSecours } from "./voituresSecours.ts";
 import { aShifter } from "./petarades.ts";
-import { synthetiserImpact, type ForceImpact, type StyleImpact } from "./audio/impact.ts";
+import { type MatiereKart, synthetiserKart } from "./audio/chocKart.ts";
+import { intensiteChoc, synthetiserFroissement, synthetiserRaclement, synthetiserVerre, type MatiereChoc } from "./audio/froissement.ts";
+import type { StyleImpact } from "./audio/impact.ts";
 import { CODE_WORKLET, profilPourVehicule, type FicheSonore, type ProfilMoteur } from "./audio/moteurDsp.ts";
 import { borne, lisse } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
+
+/** Options d'un bruit de choc : matière, glissement et éventuel tintement de verre. */
+export interface OptionsChoc {
+  matiere?: MatiereChoc | MatiereKart;
+  glisse?: number;
+  verre?: boolean;
+}
+
+const MAX_VOIX_CHOCS = 6;
+const NB_VARIANTES_CHOC = 4;
 
 /** Dépassement admis avant la saturation du moteur. */
 const MARGE_SAT = 5;
@@ -68,7 +80,15 @@ export class Son {
   private veOsc!: OscillatorNode; private veOsc2!: OscillatorNode; private veGain2!: GainNode;
   private bruitBuf!: AudioBuffer;
   private forceChoc = 0;
+  private voixChocs = 0;
   private impacts = new Map<string, AudioBuffer[]>();
+  private verres: AudioBuffer[] | null = null;
+  private racleMetalGain?: GainNode;
+  private racleMetalSrc?: AudioBufferSourceNode;
+  private racleMetalF?: BiquadFilterNode;
+  private racleSolGain?: GainNode;
+  private racleSolSrc?: AudioBufferSourceNode;
+  private racleSolF?: BiquadFilterNode;
 
   private vehiculeActif = "";
   private profilActif: ProfilMoteur | null = null;
@@ -228,6 +248,22 @@ export class Son {
     this.veOsc = c.createOscillator(); this.veOsc.type = "sine"; this.veOsc.frequency.value = 160;
     this.veOsc.connect(this.veGain).connect(this.sortie); this.veOsc.start();
 
+    // Raclements continus (barrière métallique et bitume/tonneau), bouclés et pilotés par la vitesse.
+    const creerBoucleRacle = (matiere: "metal" | "sol", graine: number, freq: number) => {
+      const donnees = synthetiserRaclement(c.sampleRate, matiere, graine, 1.6);
+      const buf = c.createBuffer(1, donnees.length, c.sampleRate);
+      buf.copyToChannel(donnees, 0);
+      const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.start();
+      const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = freq; f.Q.value = 0.7;
+      const g = c.createGain(); g.gain.value = 0;
+      src.connect(f).connect(g).connect(this.sortie);
+      return { src, f, g };
+    };
+    const rM = creerBoucleRacle("metal", 1, 2400);
+    this.racleMetalSrc = rM.src; this.racleMetalF = rM.f; this.racleMetalGain = rM.g;
+    const rS = creerBoucleRacle("sol", 2, 1800);
+    this.racleSolSrc = rS.src; this.racleSolF = rS.f; this.racleSolGain = rS.g;
+
     this.dernierTemps = c.currentTime;
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && this.ctx) this.sortie.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
@@ -322,38 +358,90 @@ export class Son {
     souffle.start(t0, Math.random()); souffle.stop(t + 0.04);
   }
 
-  choc(intensite: number, style: StyleImpact = "choc") {
-    if (!this.ctx || this.muet || intensite < 0.5) return;
+  private creerTamponStereo(c: AudioContext, l: Float32Array, r: Float32Array): AudioBuffer {
+    const b = c.createBuffer(2, l.length, c.sampleRate);
+    const gl = b.getChannelData(0), gr = b.getChannelData(1);
+    for (let i = 0; i < l.length; i++) {
+      const mid = (l[i] + r[i]) * 0.5, side = (l[i] - r[i]) * 0.2;
+      gl[i] = mid + side; gr[i] = mid - side;
+    }
+    return b;
+  }
+
+  choc(intensite: number, opt: StyleImpact | OptionsChoc = "choc") {
+    if (!this.ctx || this.muet || intensite < 0.5 || this.voixChocs >= MAX_VOIX_CHOCS) return;
     const now = performance.now();
     // Un choc qui frotte ou rebondit ne relance pas le bruit en rafale, sauf s'il est nettement plus fort.
-    if (now - this.dernierChoc < (intensite > this.forceChoc * 1.4 ? 90 : this.forceChoc > 3.2 ? 520 : 250)) return;
+    if (now - this.dernierChoc < (intensite > this.forceChoc * 1.4 ? 85 : this.forceChoc > 3.2 ? 320 : 180)) return;
     this.dernierChoc = now; this.forceChoc = intensite;
-    const c = this.ctx, force: ForceImpact = intensite > 9 ? 2 : intensite > 3.2 ? 1 : 0;
-    const cle = `${style}:${force}`;
+    const matiere: MatiereChoc | MatiereKart = typeof opt === "string"
+      ? (opt === "choc" ? "voiture" : opt)
+      : (opt.matiere ?? "voiture");
+    const glisse = typeof opt === "string" ? 0 : borne(opt.glisse ?? 0, 0, 1);
+    const verre = typeof opt === "string" ? false : Boolean(opt.verre);
+    const palier = intensite > 12 ? 2 : intensite > 4 ? 1 : 0;
+    const glissePalier = glisse > 0.2 ? 1 : 0;
+    const norm = palier === 2 ? 0.92 : palier === 1 ? 0.52 : 0.18;
+    const cle = `${matiere}:${palier}:${verre ? 1 : 0}:${glissePalier}`;
+    const c = this.ctx;
     let variantes = this.impacts.get(cle);
     if (!variantes) {
-      variantes = [1, 2, 3].map((k) => {
-        // Stéréo subtile : même coup grave centré, froissement/débris légèrement décorrélés (sommation mono propre).
-        const baseG = k + force * 10 + (style === "sol" ? 100 : style === "poteau" ? 200 : style === "plastique" ? 300 : style === "eraflure" ? 400 : 0);
-        const l = synthetiserImpact(c.sampleRate, force, baseG, style);
-        const r = synthetiserImpact(c.sampleRate, force, baseG + 37, style);
-        const b = c.createBuffer(2, l.length, c.sampleRate);
-        const gl = b.getChannelData(0), gr = b.getChannelData(1);
-        for (let i = 0; i < l.length; i++) {
-          const mid = (l[i] + r[i]) * 0.5, side = (l[i] - r[i]) * 0.22;
-          gl[i] = mid + side; gr[i] = mid - side;
-        }
-        return b;
-      });
+      variantes = [];
+      for (let k = 1; k <= NB_VARIANTES_CHOC; k++) {
+        const g = k + palier * 11 + matiere.charCodeAt(0) * 13 + (verre ? 300 : 0) + glissePalier * 59;
+        const faire = (graine: number) => matiere === "plastique" || matiere === "eraflure" ? synthetiserKart(c.sampleRate, palier, graine, matiere) : synthetiserFroissement(c.sampleRate, { intensite: norm, matiere, glisse: glissePalier ? 0.55 : 0, verre, graine });
+        variantes.push(this.creerTamponStereo(c, faire(g), faire(g + 41)));
+      }
       this.impacts.set(cle, variantes);
     }
     const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
     s.buffer = variantes[Math.floor(Math.random() * variantes.length)];
-    // Plus c'est violent, plus c'est grave et riche.
-    s.playbackRate.value = (1.06 - borne(intensite / 40, 0, 0.2)) * (0.94 + Math.random() * 0.12);
-    f.type = "lowpass"; f.frequency.value = 2200 + borne(intensite / 14, 0, 1) * 2600;
-    g.gain.value = borne(0.38 + intensite / 9, 0.38, 1.75) * (style === "plastique" ? 0.62 : style === "eraflure" ? 0.42 : 1);
+    // Légère variation naturelle sans alourdir en tambour.
+    s.playbackRate.value = (1.03 - borne(intensite / 80, 0, 0.12)) * (0.96 + Math.random() * 0.08);
+    f.type = "lowpass"; f.frequency.value = 3400 + borne(intensite / 20, 0, 1) * 1100;
+    // Calé pour rester à <= +6 dB au-dessus du moteur en charge et garder les autres sons lisibles.
+    g.gain.value = borne(0.2 + intensiteChoc(intensite) * 0.52, 0.2, 0.72) * (matiere === "eraflure" ? 0.7 : 1);
+    this.voixChocs++;
+    s.onended = () => { this.voixChocs = Math.max(0, this.voixChocs - 1); };
     s.connect(f).connect(g).connect(this.sortie); s.start();
+  }
+
+  /** Petit tintement d'éclats de verre isolé (éclatement d'une vitre). */
+  verre(intensite = 0.6) {
+    if (!this.ctx || this.muet || this.voixChocs >= MAX_VOIX_CHOCS) return;
+    const c = this.ctx;
+    if (!this.verres) {
+      this.verres = [1, 2, 3].map((k) => {
+        const l = synthetiserVerre(c.sampleRate, 0.7, k + 700);
+        const r = synthetiserVerre(c.sampleRate, 0.7, k + 737);
+        return this.creerTamponStereo(c, l, r);
+      });
+    }
+    const s = c.createBufferSource(), g = c.createGain();
+    s.buffer = this.verres[Math.floor(Math.random() * this.verres.length)];
+    s.playbackRate.value = 0.94 + Math.random() * 0.14;
+    g.gain.value = borne(0.14 + intensite * 0.14, 0.14, 0.28);
+    this.voixChocs++;
+    s.onended = () => { this.voixChocs = Math.max(0, this.voixChocs - 1); };
+    s.connect(g).connect(this.sortie); s.start();
+  }
+
+  /** Frottement continu le long d'une barrière (metal=true) ou au sol (metal=false). S'arrête net dès que actif=false. */
+  racler(vitesse: number, actif: boolean, metal = true) {
+    if (!this.ctx || !this.racleMetalGain || !this.racleSolGain || !this.racleMetalSrc || !this.racleSolSrc || !this.racleMetalF || !this.racleSolF) return;
+    const t = this.ctx.currentTime;
+    const ok = actif && !this.muet && !document.hidden && vitesse > 0.8;
+    const u = ok ? borne(vitesse / 25, 0, 1) : 0;
+    const vM = ok && metal ? u * 0.26 : 0;
+    const vS = ok && !metal ? u * 0.24 : 0;
+    this.racleMetalGain.gain.setTargetAtTime(vM, t, vM > 0 ? 0.025 : 0.014);
+    this.racleSolGain.gain.setTargetAtTime(vS, t, vS > 0 ? 0.025 : 0.014);
+    if (ok) {
+      const rate = 0.78 + borne(vitesse / 30, 0, 0.62);
+      const fc = 1500 + u * 2100;
+      if (metal) { this.racleMetalSrc.playbackRate.setTargetAtTime(rate, t, 0.04); this.racleMetalF.frequency.setTargetAtTime(fc, t, 0.04); }
+      else { this.racleSolSrc.playbackRate.setTargetAtTime(rate * 0.9, t, 0.04); this.racleSolF.frequency.setTargetAtTime(fc * 0.8, t, 0.04); }
+    }
   }
 
   pompe(actif: boolean) {

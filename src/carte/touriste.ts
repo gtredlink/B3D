@@ -72,9 +72,10 @@ export class AireTouriste {
     { const t = TERRASSE; seg([[t.s1, t.d0], [t.s0, t.d0], [t.s0, t.d1]], 0.3, "une jardinière"); }
     for (const q of DRAPEAUX) mat(q, 0.09, "un mât"); mat(TOTEM, 0.4, "le totem"); mat([MURET[0][0] - 0.5, MURET[0][1]], 0.35, "l'amortisseur");
     for (const d of PEAGE.ilots) boite(PEAGE.s - PEAGE.long / 2 + 0.6, d, PEAGE.long, PEAGE.demiIlot * 2, "l'îlot du péage");
-    // Véhicules garés : deux places sur trois prises, toujours les mêmes.
+    // Véhicules garés : une place sur trois, toujours les mêmes, et six carrosseries seulement qui reviennent : chacune se bâtit une fois, l'arrivée reste fluide.
+    const parc: VehiculeGare[] = []; for (let k = 0; parc.length < 6; k++) { const v = tirerVehicule("auto", "stade", 700 + k, parc.map((q) => q.fiche)); if (!parc.some((q) => q.fiche === v.fiche)) parc.push(v); }
     PLACES.forEach((p, i) => {
-      const h = (Math.imul(i + 11, 0x9e3779b1) >>> 0) / 2 ** 32; if (h > 0.62) return; const [x, z] = this.en(p.s, p.d), v = tirerVehicule("auto", "stade", 700 + i, this.garees.slice(-2).map((q) => q.fiche)), cap = this.cap(p.s) + (p.travers ? Math.PI / 2 : 0) + (h > 0.3 ? Math.PI : 0);
+      const h = (Math.imul(i + 11, 0x9e3779b1) >>> 0) / 2 ** 32; if (h > 0.34) return; const [x, z] = this.en(p.s, p.d), v = parc[this.garees.length % parc.length], cap = this.cap(p.s) + (p.travers ? Math.PI / 2 : 0) + (h > 0.3 ? Math.PI : 0);
       this.garees.push({ ...v, x, z, cap }); this.obstacles.push({ forme: "boite", x, z, cap, dl: v.l / 2, dL: v.L / 2, nom: "une voiture garée" });
     });
     MOTOS_GAREES.forEach((id, i) => { const s = 19294.5 + i * 1.5, [x, z] = this.en(s, 31.9), cap = this.cap(s) - Math.PI / 2 + 0.25; this.motos.push({ id, x, z, cap }); this.obstacles.push({ forme: "boite", x, z, cap, dl: 0.3, dL: 1, nom: "une moto garée" }); });

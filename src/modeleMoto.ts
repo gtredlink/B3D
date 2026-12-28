@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { FicheMoto } from "./motos.ts";
 import type { Moto } from "./physique/moto.ts";
 import { Forge, matiereMoto, PHARE_MOTO, SEUIL_OPTIQUE, tendre, verreMoto, type P3 } from "./motoFormes.ts";
-import { FlammesEchappement } from "./flammes.ts";
+import { type Bouche, FlammesEchappement, sortiesLibres } from "./flammes.ts";
 import { petaradesDe } from "./petarades.ts";
 import { gabarit, type Gabarit } from "./motoGabarit.ts";
 import { amortisseurs, brasOscillant, cadre, chaine, echappement, fourcheBas, fourcheHaut, moteur, parallelogramme, pencherBiellettes, roue } from "./motoPieces.ts";
@@ -25,7 +25,7 @@ function pli(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, vers: T
   return a.clone().addScaledVector(ab, x).addScaledVector(n, h);
 }
 
-interface Pieces { bouches: THREE.Vector3[]; caisse: THREE.BufferGeometry; caisseVerre: THREE.BufferGeometry | null; fourche: THREE.BufferGeometry; fourcheVerre: THREE.BufferGeometry | null; bas: THREE.BufferGeometry; bras: THREE.BufferGeometry; roueAv: THREE.BufferGeometry; roueAr: THREE.BufferGeometry; chaine: ReturnType<typeof chaine>; amortos: ReturnType<typeof amortisseurs>; para: ReturnType<typeof parallelogramme>; pilote: THREE.BufferGeometry; habit: Habit }
+interface Pieces { bouches: Bouche[]; caisse: THREE.BufferGeometry; caisseVerre: THREE.BufferGeometry | null; fourche: THREE.BufferGeometry; fourcheVerre: THREE.BufferGeometry | null; bas: THREE.BufferGeometry; bras: THREE.BufferGeometry; roueAv: THREE.BufferGeometry; roueAr: THREE.BufferGeometry; chaine: ReturnType<typeof chaine>; amortos: ReturnType<typeof amortisseurs>; para: ReturnType<typeof parallelogramme>; pilote: THREE.BufferGeometry; habit: Habit }
 /** Géométries des dernières motos construites : repeindre ou revenir sur un modèle ne refait pas le modelage (dispose() ne libère que la copie GPU). */
 const ATELIER = new Map<string, Pieces>();
 
@@ -39,8 +39,7 @@ function pieces(G: Gabarit, pivot: THREE.Matrix4): Pieces {
   cadre(C, G, portrait && { principal: portrait.cadre && (() => portrait.cadre!(o)), boucle: portrait.boucle ?? false });
   const habit = habillage(C, CV, G, pivot);
   fourcheHaut(H, G); phareFourche(H, HV, G); fourcheBas(B, G, portrait?.gardeBoue && (() => portrait.gardeBoue!(trousse(B, CV, G)))); brasOscillant(A, G);
-  // Un silencieux dessiné en deux tronçons ne crache que par le dernier.
-  const bout = Math.max(...C.bouches.map((q) => q.z)), bouches = C.bouches.filter((q, i, t) => q.z > bout - 0.3 && t.findIndex((r) => r.distanceTo(q) < 0.02) === i);
+  const bouches = sortiesLibres(C.bouches);
   const p: Pieces = { bouches, caisse: C.geometrie(), caisseVerre: CV.triangles ? CV.geometrie() : null, fourche: H.geometrie(), fourcheVerre: HV.triangles ? HV.geometrie() : null, bas: B.geometrie(), bras: A.geometrie(),
     roueAv: roue(G, true), roueAr: roue(G, false), chaine: chaine(G), amortos: amortisseurs(G), para: parallelogramme(G), pilote: pilote(G, f.visuel.piloteCouleur ?? 0x2d4f7f), habit };
   ATELIER.set(cle, p);
@@ -76,7 +75,7 @@ export class ModeleMoto {
   private poignees: THREE.Object3D[] = [];
   private epaules: THREE.Object3D[] = [];
   private hanches: THREE.Object3D[] = [];
-  private tableau: ToileTableau | null = null;
+  private tableau: ToileTableau | null = null; private ecran: THREE.Object3D | null = null;
   private image: THREE.CanvasTexture | null = null;
   private stop: THREE.MeshBasicMaterial;
   /** Faux quand un choc a coupé le courant. */
@@ -138,7 +137,7 @@ export class ModeleMoto {
     if (typeof document !== "undefined") {
       const T = ficheTableau(G); this.tableau = new ToileTableau(T, f);
       this.image = new THREE.CanvasTexture(this.tableau.toile); this.image.colorSpace = THREE.SRGBColorSpace; this.image.magFilter = this.image.minFilter = THREE.LinearFilter; this.image.generateMipmaps = false;
-      const e2 = mailler(habit.tableauFixe ? this.pivot : this.fourche, geometrieEcran(T), new THREE.MeshBasicMaterial({ map: this.image }));
+      const e2 = mailler(habit.tableauFixe ? this.pivot : this.fourche, geometrieEcran(T), new THREE.MeshBasicMaterial({ map: this.image })); this.ecran = e2;
       e2.castShadow = false; e2.position.set(0, T.y, T.z); e2.rotation.x = -0.82;
       this.propres.push(this.image, e2.material as THREE.Material);
     }
@@ -301,6 +300,11 @@ export class ModeleMoto {
     this.casque.scale.copy(vueCasque ? NUL : UN);
     // Position des yeux dans le repère de la caisse, à la disposition de la caméra embarquée (même convention que les voitures).
     this.caisse.userData.oeil = [this.casque.position.x, this.casque.position.y + 0.025, this.casque.position.z - 0.06];
+    // Vue guidon : derrière le compteur, qui reste en bas de l'écran, et jamais plus en arrière que les poignées : tout le corps du pilote est derrière l'œil.
+    if (!this.caisse.userData.guidon) {
+      const pg = this.poignees.map(local), e = this.ecran ? local(this.ecran) : new THREE.Vector3(0, pg[0].y + 0.1, pg[0].z - 0.25), z = Math.min(e.z + 0.34, (pg[0].z + pg[1].z) / 2 + 0.05);
+      this.caisse.userData.guidon = [0, Math.max(e.y + (e.z < z ? (z - e.z) * 0.5 : 0) + 0.02, (pg[0].y + pg[1].y) / 2 + 0.13), z];
+    }
     [["G", -1, e0, h0, this.poignees[0]], ["D", 1, e1, h1, this.poignees[1]]].forEach((t) => {
       const [n, c, ep, ha, po] = t as [string, number, THREE.Vector3, THREE.Vector3, THREE.Object3D];
       const main = local(po), coude = pli(ep, main, MEMBRES.bras, MEMBRES.avant, V([c * 0.8, -0.45, 0.2]));

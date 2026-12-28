@@ -17,6 +17,7 @@ import { type FicheVoiture, VOITURES } from "./voitures.ts";
 import { centrePiece, copierPiece } from "./autoJoueur.ts";
 import { ModeleMotoUsager } from "./modeleMotoUsager.ts";
 import { affiner } from "./autoFroissage.ts";
+import { materiauVitreTrafic, preparerVitres, type DonneesVitresGeo } from "./vitres.ts";
 
 export { ModeleVoiture, type NomPiece, type PieceDetachable } from "./autoJoueur.ts";
 
@@ -222,6 +223,9 @@ export class ModeleUsager {
   private sortis: THREE.Group | null = null; private phareSorti: THREE.Mesh | null = null; private haloSorti: THREE.Mesh | null = null;
   private tole: Froisseur | null = null;
   private demi: number;
+  private vitresEtat: [number, number, number, number] = [0, 0, 0, 0];
+  private donneesVitres: DonneesVitresGeo | null = null;
+  private masqueVitres: Uint8Array | null = null;
 
   constructor(type: number, teinte: number, expo?: FicheVoiture) {
     const g = expo ? gabaritExpo(expo) : TYPES[type];
@@ -304,11 +308,56 @@ export class ModeleUsager {
   deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number) {
     this.froisseur().frapper(xLocal, zLocal, nxLocal, nzLocal, profondeurChoc(force), Math.min(1.5, 0.55 + force * 0.4));
   }
+  /** Version légère circulation : intact (0), givré (1) ou absent (2). Rend vrai si une vitre éclate. */
+  abimerVitres(xLocal: number, zLocal: number, vn: number): boolean {
+    if (!this.verreMesh || vn < 6.2) return false;
+    const id = Math.abs(zLocal) >= Math.abs(xLocal) * 1.1 ? (zLocal <= 0 ? 0 : 1) : xLocal < 0 ? 2 : 3;
+    if (this.vitresEtat[id] === 2) return false;
+    const neuf = vn >= 14 || this.vitresEtat[id] === 1 ? 2 : 1;
+    this.vitresEtat[id] = neuf;
+    this.majVitresTrafic();
+    return neuf === 2;
+  }
+  private majVitresTrafic() {
+    if (!this.verreMesh) return;
+    this.froisseur();
+    const g = this.verreMesh.geometry;
+    if (!this.donneesVitres) {
+      this.donneesVitres = preparerVitres(g);
+      // Garde une copie des UV de vitre pour pouvoir remettre à neuf ou basculer intact/givré via u < 0.
+      const base = g.getAttribute("aVitreUv") as THREE.BufferAttribute;
+      g.userData.vitreUv0 = Float32Array.from(base.array as Float32Array);
+    }
+    const uvAttr = g.getAttribute("aVitreUv") as THREE.BufferAttribute;
+    const uv = uvAttr.array as Float32Array;
+    const uv0 = g.userData.vitreUv0 as Float32Array;
+    let aEclate = false;
+    for (let id = 0; id < 4; id++) {
+      const st = this.vitresEtat[id];
+      if (st === 2) aEclate = true;
+      for (const si of this.donneesVitres.sommetsParVitre[id]) {
+        if (st === 1) { uv[si * 2] = uv0[si * 2]; uv[si * 2 + 1] = uv0[si * 2 + 1]; }
+        else { uv[si * 2] = -1; uv[si * 2 + 1] = -1; }
+      }
+    }
+    uvAttr.needsUpdate = true;
+    this.verreMesh.material = materiauVitreTrafic();
+    if (aEclate) {
+      if (!this.masqueVitres) this.masqueVitres = new Uint8Array(this.donneesVitres.nombreSommets);
+      else this.masqueVitres.fill(0);
+      for (let id = 0; id < 4; id++) if (this.vitresEtat[id] === 2) for (const si of this.donneesVitres.sommetsParVitre[id]) this.masqueVitres[si] = 1;
+      this.tole!.masquerSommets(this.verreMesh, this.masqueVitres);
+    }
+  }
   /** Retournée sur le toit (1), ou couchée d'un côté : le pavillon ou le flanc porte la caisse. `roulis` en radians. */
   poserSurLaTole(roulis: number, v: number) {
     const cote = Math.sin(roulis) >= 0 ? 1 : -1, f = 0.05 + Math.min(0.14, v * 0.016);
     if (Math.cos(roulis) < -0.3) for (const c of [cote, -cote]) this.froisseur().tasser(c * this.demi * 0.7, -0.1 + 0.25 * c, c === cote ? f : f * 0.6);
     else this.froisseur().frapper(cote * this.demi, 0, -cote, 0, f, 1.1);
+    if (v > 2.5 && this.verreMesh) {
+      const id = cote < 0 ? 2 : 3;
+      if (this.vitresEtat[id] < 2) { this.vitresEtat[id] = 2; this.majVitresTrafic(); }
+    }
   }
   pulveriser(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, intensite: number) {
     this.froisseur().frapper(xLocal, zLocal, nxLocal, nzLocal, profondeurExtreme(intensite), 1.6, true);
@@ -337,6 +386,8 @@ export class ModeleUsager {
   casserFeux(zones: number) { if (zones) this.circuit.casser(zones); }
   reparer() {
     this.circuit.retablir(); this.fume = false; this.retirees.clear();
+    this.vitresEtat = [0, 0, 0, 0]; this.masqueVitres = null; this.donneesVitres = null;
+    if (this.verreMesh) this.verreMesh.material = VERRE;
     if (!this.endommage) return;
     this.tole?.reparer();
     this.essieux.forEach((e, i) => { e.visible = true; e.position.set(0, e.position.y, i ? this.ar : this.av); e.rotation.y = 0; });

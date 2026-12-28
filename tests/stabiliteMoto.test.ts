@@ -11,9 +11,9 @@ import type { LecteurSol } from "../src/physique/vehicule.ts";
 
 Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800 });
 const DT = 1 / 240, sol = (() => ({ hauteur: 0, mu: 1, roulement: 0.012 })) as unknown as LecteurSol, LEGERE = "mono125", LOURDE = "mammouth";
-const rouler = (id: string, direction: (t: number) => number, duree: number, voir: (m: Moto, t: number, i: number) => void) => {
+const rouler = (id: string, direction: (t: number) => number, duree: number, voir: (m: Moto, t: number, i: number) => void, tenir = false) => {
   const m = new Moto(MOTOS.find((f) => f.id === id)!); m.aides = { ...m.aides, ...NIVEAUX.route.aides }; m.placer(0, 0, 0, sol, 22);
-  for (let i = 0; i < duree / DT; i++) { m.pas({ gaz: 0.12, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: direction(i * DT), poids: 0 }, sol, DT); voir(m, i * DT, i); }
+  for (let i = 0; i < duree / DT; i++) { m.pas({ gaz: tenir ? Math.min(0.8, Math.max(0, 0.12 + (22 - m.vitesse) * 0.4)) : 0.12, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: direction(i * DT), poids: 0 }, sol, DT); voir(m, i * DT, i); }
   assert.equal(m.chute, false);
 };
 const ecart = (a: number[]) => { const g = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - g) ** 2, 0) / a.length) * 57.3; };
@@ -31,7 +31,7 @@ test("moto : une main qui tremble ne secoue ni la machine ni la vue casque", () 
 });
 
 test("moto : elle bascule avec de l'inertie, plus lente si elle est lourde, sans devenir pataude", () => {
-  const temps = (id: string) => { const l: [number, number][] = []; rouler(id, (t) => (t > 0.5 ? 0.6 : 0), 4, (m, t) => l.push([t, Math.abs(m.roulis)])); const fin = l.at(-1)![1]; assert.ok(Math.max(...l.map((q) => q[1])) < fin * 1.12, `${id} : dépasse l'angle demandé`); return l.find((q) => q[1] > 0.9 * fin)![0] - 0.5; };
+  const temps = (id: string) => { const l: [number, number][] = []; rouler(id, (t) => (t > 0.5 ? 0.6 : 0), 4, (m, t) => l.push([t, Math.abs(m.roulis)]), true); const fin = l.at(-1)![1]; assert.ok(Math.max(...l.map((q) => q[1])) < fin * 1.12, `${id} : dépasse l'angle demandé`); return l.find((q) => q[1] > 0.9 * fin)![0] - 0.5; };
   const a = temps(LEGERE), b = temps(LOURDE); assert.ok(a > 0.5 && a < 0.7, `${LEGERE} : ${a.toFixed(2)} s`); assert.ok(b > a && b < 0.8, `${LOURDE} : ${b.toFixed(2)} s`);
 });
 
@@ -43,5 +43,14 @@ test("roue avant serrée après un gros choc : toute moto repart sans tomber, un
     m.placer(0, 0, 0, plat, 0);
     for (let i = 0; i < 6000; i++) m.pas({ gaz: 1, freinAvant: 0, freinArriere: 0, direction: 0, embrayage: 0, poids: 0 }, plat);
     assert.ok(!m.chute && m.u * 3.6 > 25, `${f.id} : ${(m.u * 3.6).toFixed(0)} km/h en 6 s ${m.raisonChute}`);
+  }
+});
+
+test("moto : à petite allure elle se referme franchement dans les virages serrés, sans tomber", () => {
+  // Rayon tenu plein stick à 40 km/h : une épingle de col passe sans s'arrêter ; les cruisers restent plus larges.
+  for (const [id, max] of [["roadster", 9.8], ["sportive", 9.8], ["gt", 10.2], ["mammouth", 13]] as const) {
+    const m = new Moto(MOTOS.find((f) => f.id === id)!), u = 40 / 3.6; m.aides = { ...m.aides, ...NIVEAUX.route.aides }; m.placer(0, 0, 0, sol, u); m.tempAv = m.tempAr = 60; let r = 0, n = 0;
+    for (let i = 0; i < 5000; i++) { m.pas({ gaz: Math.max(0, Math.min(0.8, (u - m.vitesse) * 0.5 + 0.12)), freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: 1, poids: 0 }, sol); if (i > 3500) { r += m.vitesse / Math.abs(m.lacet); n++; } }
+    assert.ok(!m.chute && r / n < max, `${id} : ${m.chute ? m.raisonChute : (r / n).toFixed(1) + " m"}`);
   }
 });

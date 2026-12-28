@@ -139,7 +139,7 @@ export class Camera {
       const casque = this.vue === 2;
       const p = auto
         ? casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(...((caisse.userData.capot as [number, number, number] | undefined) ?? [0, 1.12, -0.55]))
-        : casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(0, casque ? 1.55 : 1.24, casque ? 0.10 : -0.02);
+        : casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : casque ? new THREE.Vector3(0, 1.55, 0.10) : new THREE.Vector3(...((caisse.userData.guidon as [number, number, number] | undefined) ?? [0, 1.24, -0.02]));
       const h = this.tete;
       let { lacet, tangage, roulis, cap } = m;
       if (!auto) {

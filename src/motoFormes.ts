@@ -1,5 +1,6 @@
 /** Forge des motos : surfaces galbées lissées par spline et matière par sommet, pour qu'un ensemble rigide tienne en un seul appel de dessin. */
 import * as THREE from "three";
+import { Bouche } from "./flammes.ts";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 export type P3 = [number, number, number];
@@ -55,7 +56,7 @@ export class Forge {
   /** Transformation (rotation, translation) appliquée à tout ce qui est ajouté. */
   repere: THREE.Matrix4 | null = null;
   /** Bouts des silencieux, notés par qui les dessine : les flammes partent de là. */
-  bouches: THREE.Vector3[] = [];
+  bouches: Bouche[] = [];
 
   de(m: Matiere) { this.M = m; return this; }
   get triangles() { return this.n / 3; }
@@ -240,7 +241,7 @@ export class Forge {
   sym(f: () => void) {
     const d = this.n, b = this.bouches.length;
     f();
-    for (const q of this.bouches.slice(b)) this.bouches.push(new THREE.Vector3(-q.x, q.y, q.z));
+    for (const q of this.bouches.slice(b)) this.bouches.push(new Bouche(-q.x, q.y, q.z, q.rayon, new THREE.Vector3(-q.axe.x, q.axe.y, q.axe.z)));
     const fin = this.n;
     this.agrandir(fin - d);
     for (let t = d; t < fin; t += 3) for (const k of [0, 2, 1]) {

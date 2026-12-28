@@ -1,5 +1,6 @@
 /** Assemblage d'une caisse : coque maillée, passages de roue, vitrages, ouvrants, puis conversion en géométries. */
 import * as THREE from "three";
+import { type Bouche } from "./flammes.ts";
 import { Carene, M, N, P, Soupe } from "./autoCoque.ts";
 import { yBandeS16, accessoires, faces } from "./autoDetails.ts";
 import { Outils, portraitDe } from "./autoPortraits.ts";
@@ -17,7 +18,7 @@ export interface Caisse {
   /** Avant de la porte avant, montant central, arrière de la dernière porte. */
   zPorte: number; zMontant: number; zPorteAr: number; o: Options;
   /** Bouts des tubes d'échappement, notés par qui les dessine : les flammes partent de là. */
-  bouches?: THREE.Vector3[];
+  bouches?: Bouche[];
   /** Demi-écart entre les coquilles des passages de roue arrière : une banquette tient dedans. */
   coquilleAr?: number;
   /** Gyrophares, poste de conduite et lance d'un véhicule de secours ; un autobus n'en a que le poste. */

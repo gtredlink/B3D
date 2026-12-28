@@ -1,5 +1,6 @@
 /** Outils des portraits de motos : nappes tendues sur quelques points, panneaux découpés dans ces nappes, volumes fermés. */
 import * as THREE from "three";
+import { Bouche } from "./flammes.ts";
 import { ACIER, Forge, NOIRMAT, ORANGE, PLASTIQUE, MIROIR, REFLECTEUR, matiere, type Matiere, type P3, type Section } from "./motoFormes.ts";
 import type { OptionsPeau, OutilsMoto, P2, Surface, Volume } from "./motoPortraits.ts";
 import { glace } from "./motoPieces.ts";
@@ -113,7 +114,7 @@ export function outils(F: Forge, V: Forge, G: OutilsMoto["G"], prets: Prets): Ou
     sym: (f) => { V.sym(() => F.sym(f)); },
     silencieux: (a, b, r0, r1, coul, o = {}) => {
       const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), l = D.length(), pt = (t: number): P3 => [a[0] + D.x * t, a[1] + D.y * t, a[2] + D.z * t], ex = o.ex;
-      F.bouches.push(new THREE.Vector3(...b));
+      F.bouches.push(new Bouche(...b, r1 * 0.6, D));
       F.de(coul).tube([pt(0), pt(0.12), pt(0.5), pt(0.95)], [r0, r1 * 0.94, r1, r1], { n: 18, sub: 3, ex });
       F.de(o.bout ?? NOIRMAT).tube([pt(0.93), pt(1)], [r1 * 1.03, r1 * 0.95], { n: 18, ex });
       F.de(matiere(0x050506, 0.9)).tube([pt(1 + 0.001 / l), pt(1 + 0.002 / l)], r1 * 0.58, { n: 14, ex });

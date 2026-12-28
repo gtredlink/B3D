@@ -289,9 +289,9 @@ export class Moto implements Vehicule {
     const amorti = 0.12 * lent;
     const muTerre = (muSol: number) => (f.adherenceTerre && muSol < 0.85 ? melange(muSol, 0.92, f.adherenceTerre) : muSol);
     this.effortAv = forcePneu(f.pneuAvant, nAv, this.glisAv + amorti * gAv, this.derAv + amorti * latAv,
-      this.roulis + this.devers + this.guidon * Math.sin(f.angleColonne), muTerre(this.solAv.mu) * this.eau(this.solAv) * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAv) * effetGlissade(gAv));
+      this.roulis + this.devers + this.guidon * Math.sin(f.angleColonne), muTerre(this.solAv.mu) * this.eau(this.solAv) * this.tenueSerree * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAv) * effetGlissade(gAv));
     this.effortAr = forcePneu(f.pneuArriere, nAr, this.glisAr + amorti * gAr, this.derAr + amorti * vyAr,
-      this.roulis + this.devers, muTerre(this.solAr.mu) * this.eau(this.solAr) * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAr) * effetGlissade(gAr));
+      this.roulis + this.devers, muTerre(this.solAr.mu) * this.eau(this.solAr) * this.tenueSerree * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAr) * effetGlissade(gAr));
     const { fx: fxAv, fy: fyAv } = this.effortAv, { fx: fxAr, fy: fyAr } = this.effortAr;
 
     // La traction de la chaîne pousse sur le bras oscillant : elle porte l'essentiel du transfert de charge, l'arrière ne s'écrase pas quand on ouvre.
@@ -312,7 +312,7 @@ export class Moto implements Vehicule {
     const roulement = -Math.sign(this.u) * lisse(0, 0.3, Math.abs(this.u))
       * (nAv * (this.solAv.roulement + enfonce) + nAr * (this.solAr.roulement + enfonce));
     let frot = 0;
-    const depasse = Math.abs(this.roulis + this.devers) - f.angleMax;
+    const depasse = Math.abs(this.roulis + this.devers) - f.angleMax - 0.06 * this.serre;
     this.frottement = Math.max(0, depasse);
     if (depasse > 0) frot = Math.min(depasse * 9000, 0.35 * m * G);
     const pAv = Math.min(nAv, 1.8 * statAv), pAr = Math.min(nAr, 1.8 * statAr), bordLong = pAv * arAv.long + pAr * arAr.long;
@@ -431,6 +431,10 @@ export class Moto implements Vehicule {
     return Math.max(0, stat + chaine + raideur * comp + butee + amort * (vComp > 0 ? 0.8 : 1.2) * vComp);
   }
 
+  /** Virage serré à petite allure (tout jusqu’à 50 km/h, plus rien à 80), avec l'aide à l'équilibre : la moto se couche plus vite, un peu plus bas, et ses pneus tiennent un peu mieux une fois sur l'angle. */
+  private get serre() { return this.aides.equilibre ? 1 - lisse(14, 22, Math.abs(this.u)) : 0; }
+  private get tenueSerree() { return 1 + 0.26 * this.serre * lisse(0.25, 0.7, Math.abs(this.roulis)); }
+
   /** Couple au guidon : direct sans aide, ou calculé pour atteindre l'angle voulu avec l'aide. */
   private piloter(cmd: Commandes, dt: number) {
     if (this.recul) { // au pas en arrière, on tourne le guidon à la main, moto droite
@@ -439,8 +443,10 @@ export class Moto implements Vehicule {
     }
     const f = this.fiche, u = Math.max(Math.abs(this.u), 1);
     const versAngle = borne(cmd.direction, -1, 1);
+    // Au-delà de la mi-course seulement : les petites corrections gardent exactement la même réponse.
+    const serre = this.serre * lisse(0.5, 0.95, Math.abs(versAngle));
     const cibleCorps = this.aides.equilibre
-      ? versAngle * 0.045 + borne((this.angleVoulu - this.roulis) * 0.05 - this.roulisV * 0.02, -0.03, 0.03)
+      ? versAngle * 0.045 + 0.05 * serre * borne(this.roulis / 0.85, -1, 1) + borne((this.angleVoulu - this.roulis) * 0.05 - this.roulisV * 0.02, -0.03, 0.03)
       : versAngle * 0.045 - borne(this.roulisV * 0.05, -0.03, 0.03); // le buste suit avec retard
     this.enAir = this.chargeAv <= 0 ? this.enAir + dt : 0;
     if (this.aides.equilibre && this.enAir > 0.12 && Math.abs(this.u) > 1) { // un simple rebond ne compte pas
@@ -467,19 +473,19 @@ export class Moto implements Vehicule {
     ) * this.aides.adherence;
     // Les cale-pieds ne touchent que si l'on force à fond : en dessous, il reste trois degrés de garde.
     const garde = melange(0.055, 0, lisse(0.9, 1, Math.abs(versAngle)));
-    const limite = Math.min(f.angleMax - garde, possible, Math.atan(mu * (0.90 - 0.1 * lisse(0.5, 1, cmd.gaz) * (1 - lisse(23, 32, u)) + 0.22 * this.mou * lisse(5, 14, u)))); // garde une marge d'adhérence, plus grande gaz ouverts tant que la roue arrière pousse fort, sauf sur l'herbe où l'on se fait surprendre
+    const limite = Math.min(f.angleMax + 0.06 * serre - garde, possible, Math.atan(mu * (1 + 0.16 * serre) * (0.90 - 0.1 * lisse(0.5, 1, cmd.gaz) * (1 - lisse(23, 32, u)) + 0.22 * this.mou * lisse(5, 14, u)))); // garde une marge d'adhérence, plus grande gaz ouverts tant que la roue arrière pousse fort, sauf sur l'herbe où l'on se fait surprendre
     this.limite = limite;
     // Réponse un peu plus franche au milieu de la course : la trajectoire se referme sans aller à fond. Près du centre, un geste minuscule reste un petit angle.
     const voulu = borne(versAngle * (1.25 - 0.25 * Math.abs(versAngle)) + (this.degats ? this.degats.tirage * 0.18 : 0), -1, 1) * limite; // guidon tordu : elle tire d'un côté
     // Roue avant délestée : elle ne peut plus inscrire la moto, le pilote attend qu'elle se repose.
     this.appuiAvant = this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement);
     const redresse = voulu * this.angleVoulu < 0 || Math.abs(voulu) < Math.abs(this.angleVoulu);
-    const allure = (2.45 - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite;
+    const allure = (2.45 + 0.6 * serre - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite;
     // Une moto a de l'inertie : elle bascule en prenant de l'élan et se pose sans à-coup. Un grand geste passe presque tel quel ; une main qui tremble ne la secoue pas.
     const ecart = voulu - this.angleVoulu, w = melange(12, redresse ? 31 : 26, lisse(0.02, 0.05, Math.abs(ecart))) * (200 / borne(f.masse, 120, 400)) ** 0.2 * Math.sqrt(this.aides.vivacite);
     this.angleVouluV = borne(this.angleVouluV + (w * w * ecart - 2 * w * this.angleVouluV) * dt, -allure, allure);
     // Près de la limite, on y arrive en douceur : l'élan ne doit pas emporter la moto au-delà de ce que les pneus tiennent.
-    const cote = Math.sign(this.angleVouluV), freine = 0.05 + 3.5 * Math.max(0, limite - this.angleVoulu * cote); if (Math.abs(this.angleVouluV) > freine) this.angleVouluV = cote * freine;
+    const cote = Math.sign(this.angleVouluV), freine = 0.05 + (3.5 + 1.5 * serre) * Math.max(0, limite - this.angleVoulu * cote); if (Math.abs(this.angleVouluV) > freine) this.angleVouluV = cote * freine;
     this.angleVoulu += this.angleVouluV * dt;
     // Plus d'adhérence pour tenir cet angle : là, on se redresse tout de suite, l'élan ne compte plus.
     const trop = Math.abs(this.angleVoulu) - limite; if (trop > 0) { const signe = Math.sign(this.angleVoulu); this.angleVoulu -= signe * Math.min(trop, allure * dt); if (this.angleVouluV * signe > 0) this.angleVouluV = 0; }

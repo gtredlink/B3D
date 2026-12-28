@@ -1,5 +1,6 @@
 /** Portraits des sportives, supersportives et petites classiques : voir le mode d'emploi en tête d'autoPortraits.ts. */
 import * as THREE from "three";
+import { Bouche } from "../flammes.ts";
 import { M, P } from "../autoCoque.ts";
 import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
 import { COUPES, optique992 } from "./coupes.ts";
@@ -905,7 +906,7 @@ export const SPORTIVES: Record<string, Portrait> = {
         tube([0.27, 0.40, 0.52, 0.62, 0.69].map((x) => surZ(av(x), -1)), 0.027, M.CHROME, CHROME); tube([0, 0.25, 0.45, 0.60, 0.68].map((x) => surZ(ar(x), 1)), 0.027, M.CHROME, CHROME);
         for (const [x, sens] of [[0.285, -1], [0.36, 1]] as const) { const p = surZ(sens < 0 ? av(x) : ar(x), sens); so.geo(new THREE.BoxGeometry(0.045, 0.125, 0.05), M.PLASTIQUE, NOIR, new THREE.Matrix4().makeTranslation(p.x, p.y, p.z + sens * 0.012)); }
       }
-      o.ca.bouches = [new THREE.Vector3(-0.30, 0.225, c.zAv + m.L + 0.03)];
+      o.ca.bouches = [new Bouche(-0.30, 0.225, c.zAv + m.L + 0.03, 0.022)];
       so.geo(new THREE.CylinderGeometry(0.024, 0.024, 0.16, 12).rotateX(Math.PI / 2), M.CHROME, CHROME, new THREE.Matrix4().makeTranslation(-0.30, 0.225, c.zAv + m.L - 0.05));
     },
   },

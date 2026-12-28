@@ -5,6 +5,16 @@
  */
 import * as THREE from "three";
 
+/** Bout d'un tube d'échappement, noté par qui le dessine : son centre, l'axe du tube et le rayon de son ouverture. La flamme en part, à sa taille. */
+export class Bouche extends THREE.Vector3 {
+  axe: THREE.Vector3; rayon: number;
+  constructor(x = 0, y = 0, z = 0, rayon = 0.03, axe: THREE.Vector3 = new THREE.Vector3(0, 0, 1)) { super(x, y, z); this.rayon = rayon; this.axe = axe.clone().normalize(); }
+}
+/** Écarte les doublons et les silencieux intermédiaires : un tube dont un autre prend la suite dans son axe ne débouche pas à l'air libre. */
+export const sortiesLibres = (l: readonly Bouche[]) => l.filter((q, i) => l.findIndex((r) => r.distanceTo(q) < 0.02) === i && !l.some((r) => {
+  const d = new THREE.Vector3().subVectors(r, q), t = d.dot(q.axe); return t > 0.05 && t < 0.7 && d.addScaledVector(q.axe, -t).length() < 0.07;
+}));
+
 const MATIERE = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, toneMapped: false });
 /** Fuseau effilé vers +z, base à l'origine, longueur 1. */
 function langue(rayon: number, teintes: readonly (readonly [number, number])[]): THREE.BufferGeometry {
@@ -24,17 +34,18 @@ function eclat(rayon: number, teinte: number): THREE.BufferGeometry {
 let dedansNuit: THREE.BufferGeometry | null = null, sol: THREE.BufferGeometry | null = null;
 let dehors: THREE.BufferGeometry | null = null, dedans: THREE.BufferGeometry | null = null, lueur: THREE.BufferGeometry | null = null;
 
+const ARRIERE = new THREE.Vector3(0, 0, 1);
 export class FlammesEchappement {
-  racine = new THREE.Group();
+  racine = new THREE.Group(); readonly sorties: readonly Bouche[];
   /** Éclat de nuit : [autour des tubes, sur la route], une matière par voiture pour doser sa force. */
   private nuit: { matiere: THREE.MeshBasicMaterial; lueur: THREE.Mesh; route: THREE.Mesh };
   private feu = 0; private echelle: number;
   /** Où accrocher les flammes à la première détonation : un modèle qui n'en crache pas encore n'a rien de plus à porter. */
   private hote: THREE.Object3D | null;
-  private jets: { groupe: THREE.Group; vie: number; duree: number; long: number }[] = [];
+  private jets: { groupe: THREE.Group; large: number; vie: number; duree: number; long: number }[] = [];
   /** @param echelle taille des flammes : 1 pour une voiture, moins pour une moto, dont l'éclat ne se peint pas au sol puisqu'elle penche. */
-  constructor(sorties: readonly THREE.Vector3[], echelle = 1, hote: THREE.Object3D | null = null) {
-    this.echelle = echelle; this.hote = hote;
+  constructor(sorties: readonly Bouche[], echelle = 1, hote: THREE.Object3D | null = null) {
+    this.echelle = echelle; this.hote = hote; this.sorties = sorties;
     dehors ??= langue(0.05, [[0, 0x2a4cff], [0.3, 0xff7a1e], [0.7, 0xd23a08], [1, 0x000000]]);
     dedans ??= langue(0.026, [[0, 0x9fc0ff], [0.35, 0xffe2a0], [1, 0x401000]]);
     if (!lueur) {
@@ -44,8 +55,8 @@ export class FlammesEchappement {
     for (const s of sorties) {
       const groupe = new THREE.Group(), halo = new THREE.Mesh(lueur, MATIERE); halo.position.z = 0.03;
       groupe.add(new THREE.Mesh(dehors, MATIERE), new THREE.Mesh(dedans, MATIERE), halo);
-      groupe.position.copy(s); groupe.visible = false; this.racine.add(groupe);
-      this.jets.push({ groupe, vie: 0, duree: 1, long: 0 });
+      groupe.position.copy(s); groupe.quaternion.setFromUnitVectors(ARRIERE, s.axe); groupe.visible = false; this.racine.add(groupe);
+      this.jets.push({ groupe, large: s.rayon / 0.05, vie: 0, duree: 1, long: 0 });
     }
     dedansNuit ??= eclat(0.95, 0xff8a34); sol ??= eclat(1.7, 0x8a3a10).rotateX(-Math.PI / 2);
     const matiere = MATIERE.clone(), c = sorties.reduce((t, q) => t.add(q), new THREE.Vector3()).divideScalar(sorties.length), lueur2 = new THREE.Mesh(dedansNuit, matiere), route = new THREE.Mesh(sol, matiere);
@@ -58,7 +69,7 @@ export class FlammesEchappement {
     if (this.hote) { this.hote.add(this.racine); this.hote = null; }
     this.feu = Math.max(this.feu, 0.2 + 0.8 * force);
     const seule = force < 0.5 ? Math.floor(Math.random() * this.jets.length) : -1;
-    this.jets.forEach((j, i) => { if (seule < 0 || seule === i) { j.duree = j.vie = 0.06 + 0.05 * force; j.long = (0.16 + 0.42 * force) * (0.75 + Math.random() * 0.5); } });
+    this.jets.forEach((j, i) => { if (seule < 0 || seule === i) { j.duree = j.vie = 0.06 + 0.05 * force; j.long = this.echelle * (0.16 + 0.42 * force) * (0.75 + Math.random() * 0.5); } });
   }
   /** @param nuit 0 en plein jour, 1 en pleine nuit. */
   avancer(dt: number, nuit = 0) {
@@ -69,8 +80,8 @@ export class FlammesEchappement {
     for (const j of this.jets) {
       const g = j.groupe; g.visible = j.vie > 0; if (!g.visible) continue;
       const k = j.vie / j.duree, e = Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * k));
-      const [d, i, h] = g.children; g.rotation.z = Math.random() * 6;
-      d.scale.set(0.7 + 0.5 * e, 0.7 + 0.5 * e, j.long * (0.5 + 0.5 * e)); i.scale.set(1, 1, j.long * 0.6 * e + 0.02); h.scale.setScalar(0.35 + j.long * 1.4 * e); g.scale.setScalar(this.echelle);
+      const [d, i, h] = g.children, w = j.large; d.rotation.z = i.rotation.z = Math.random() * 6;
+      d.scale.set(w * (0.8 + 0.35 * e), w * (0.8 + 0.35 * e), j.long * (0.5 + 0.5 * e)); i.scale.set(w, w, j.long * 0.6 * e + 0.02); h.scale.setScalar((0.35 + j.long * 1.4 * e) * this.echelle);
       j.vie -= dt;
     }
   }

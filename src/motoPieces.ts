@@ -1,5 +1,6 @@
 /** Partie cycle et mécanique des motos : roues, fourche, bras oscillant, moteur par architecture, échappement et cadre. */
 import * as THREE from "three";
+import { Bouche } from "./flammes.ts";
 import { ACIER, ALU, CARBONE, CHROME, DISQUE, FONTE, Forge, GOMME, NOIRBRILLANT, NOIRMAT, OR, PLASTIQUE, MIROIR, anodise, lisser, matiere, place, type Matiere, type P3 } from "./motoFormes.ts";
 import type { Gabarit } from "./motoGabarit.ts";
 import { COURBE, TE_BAS } from "./motoPli.ts";
@@ -437,13 +438,13 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
   const rc = ports.length >= 3 ? 0.0165 : ports.length === 2 ? 0.02 : 0.023, yBas = 0.19;
   const sil = (a: P3, b: P3, r0: number, r1: number, coul: Matiere, o: { ex?: number; bout?: Matiere; n?: number } = {}) => {
     const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), l = d.length(), u = d.clone().normalize(), pt = (t: number): P3 => [a[0] + d.x * t, a[1] + d.y * t, a[2] + d.z * t];
-    F.bouches.push(new THREE.Vector3(...b));
+    F.bouches.push(new Bouche(b[0] + u.x * 0.014, b[1] + u.y * 0.014, b[2] + u.z * 0.014, r1 * 0.62, u));
     F.de(coul).tube([pt(0), pt(0.1), pt(0.5), pt(0.93), pt(1)], [r0 * 0.6, r0, (r0 + r1) / 2 * 1.03, r1, r1 * 0.92], { n: o.n ?? 14, sub: 3, ex: o.ex });
     F.de(o.bout ?? NOIRMAT).tube([pt(0.94), pt(1 + 0.012 / l)], [r1 * 1.02, r1 * 0.96], { n: o.n ?? 14, ex: o.ex });
     F.de(matiere(0x050506, 0.9)).tube([[b[0] + u.x * 0.013, b[1] + u.y * 0.013, b[2] + u.z * 0.013], [b[0] + u.x * 0.014, b[1] + u.y * 0.014, b[2] + u.z * 0.014]], r1 * 0.62, { n: 10, ex: o.ex });
   };
   if (genre === "custom") {
-    // Deux silencieux décalés à droite : noirs et courts sur le bobber, longs chromés sur le cruiser et le muscle.
+    // Deux silencieux décalés à droite (deux de chaque côté sur un V4) : noirs et courts sur le bobber, longs chromés sur le cruiser et le muscle.
     const id = G.f.id, xc = Math.max(0.182, G.lAr / 2 + 0.098);
     const bob = id === "coyote", muscle = id === "mammouth";
     const cans = bob
@@ -452,13 +453,13 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
         ? [{ y: 0.33, z0: zC + 0.16, z1: G.zAr + 0.12, r: 0.04, m: CHROME, s: CHROME }, { y: 0.245, z0: zC + 0.18, z1: G.zAr + 0.06, r: 0.042, m: CHROME, s: CHROME }]
         : [{ y: 0.325, z0: zC + 0.14, z1: zC + 0.62, r: 0.038, m: CHROME, s: CHROME }, { y: 0.235, z0: zC + 0.18, z1: G.zAr + 0.02, r: 0.04, m: CHROME, s: CHROME }];
     ports.forEach((p, i) => {
-      const c = cans[i % 2], h = bob ? matiere(0x202226, 0.45, 0.6) : CHROME;
+      const quatre = ports.length === 4, s = quatre && p[0] < 0 ? -1 : 1, xs = s * xc, c = cans[quatre ? (p[2] > zC ? 0 : 1) : i % 2], h = bob ? matiere(0x202226, 0.45, 0.6) : CHROME;
       // Coude du cylindre vers le côté droit, puis silencieux droit à coupe biseautée.
-      F.de(h).tube([p, [p[0] * 0.7 + 0.1, p[1] - 0.07, p[2] + (i ? 0.06 : -0.06)], [xc - 0.01, c.y + 0.03, zC + 0.04 + i * 0.05], [xc, c.y + 0.002, c.z0]], [0.021, 0.022, 0.024, 0.03], { n: 10, sub: 4, bouts: false });
-      F.de(c.m).tube([[xc, c.y + 0.002, c.z0], [xc, c.y, (c.z0 + c.z1) / 2], [xc + 0.002, c.y + 0.004, c.z1]], [c.r * 0.72, c.r, c.r * 1.04], { n: 14, sub: 3 });
-      if (bob) F.de(c.s).tube([[xc + 0.004, c.y + 0.004, (c.z0 + c.z1) / 2 - 0.07], [xc + 0.004, c.y + 0.004, (c.z0 + c.z1) / 2 + 0.07]], c.r * 1.06, { n: 12, sub: 1 });
-      F.de(matiere(0x050506, 0.9)).tube([[xc + 0.003, c.y + 0.005, c.z1 + 0.001], [xc + 0.003, c.y + 0.005, c.z1 + 0.002]], c.r * 0.78, { n: 10 });
-      F.bouches.push(new THREE.Vector3(xc + 0.003, c.y + 0.005, c.z1));
+      F.de(h).tube([p, [p[0] * 0.7 + s * 0.1, p[1] - 0.07, p[2] + ((quatre ? p[2] > zC : i) ? 0.06 : -0.06)], [xs - s * 0.01, c.y + 0.03, zC + 0.04 + (quatre ? (p[2] > zC ? 0.05 : 0) : i * 0.05)], [xs, c.y + 0.002, c.z0]], [0.021, 0.022, 0.024, 0.03], { n: 10, sub: 4, bouts: false });
+      F.de(c.m).tube([[xs, c.y + 0.002, c.z0], [xs, c.y, (c.z0 + c.z1) / 2], [xs + s * 0.002, c.y + 0.004, c.z1]], [c.r * 0.72, c.r, c.r * 1.04], { n: 14, sub: 3 });
+      if (bob) F.de(c.s).tube([[xs + s * 0.004, c.y + 0.004, (c.z0 + c.z1) / 2 - 0.07], [xs + s * 0.004, c.y + 0.004, (c.z0 + c.z1) / 2 + 0.07]], c.r * 1.06, { n: 12, sub: 1 });
+      F.de(matiere(0x050506, 0.9)).tube([[xs + s * 0.003, c.y + 0.005, c.z1 + 0.001], [xs + s * 0.003, c.y + 0.005, c.z1 + 0.002]], c.r * 0.78, { n: 10 });
+      F.bouches.push(new Bouche(xs + s * 0.003, c.y + 0.005, c.z1, c.r * 0.78));
     });
     return;
   }
@@ -508,11 +509,16 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
   }
   if (genre === "retro") {
     ports.forEach((p, i) => {
-      const s = ports.length === 1 ? 1 : i ? 1 : -1, x = s * 0.19;
+      // Quatre cylindres, quatre pots : de chaque côté, celui du cylindre extérieur passe sous l'autre.
+      const quatre = ports.length === 4, s = ports.length === 1 ? 1 : quatre ? Math.sign(p[0]) : i ? 1 : -1, x = s * 0.19, sur = quatre && ports.some((q) => q[0] * s > p[0] * s) ? 1 : 0;
       if (p[2] > zC) F.de(CHROME).tube([p, [s * 0.09, p[1] + 0.01, p[2] + 0.07], [x * 0.9, yC + 0.1, zC + 0.22], [x, 0.26, 0.3], [s * 0.195, 0.265, 0.36]], 0.021, { n: 10, sub: 4, bouts: false });
       else F.de(CHROME).tube([p, [p[0] + s * 0.03, p[1] - 0.09, p[2] - 0.075], [x * 0.85, 0.3, zC - 0.2], [x, 0.235, zC - 0.02], [x, 0.24, 0.2], [s * 0.195, 0.265, 0.36]], 0.021, { n: 10, sub: 4, bouts: false });
       const noir = id === "fleetway", haut = id === "brightway" ? 0.085 : 0;
       const fin: P3 = noir ? [s * 0.205, 0.335, G.zAr - 0.02] : haut ? [s * 0.21, 0.4, G.zAr + 0.01] : id === "hirondelle" ? [s * 0.205, 0.30, G.zAr + 0.015] : id === "bonneville" ? [s * 0.2, 0.315, G.zAr + 0.02] : [s * 0.2, 0.33, G.zAr - 0.03];
+      if (quatre) {
+        const h = sur * 0.095; F.de(CHROME).tube([[s * 0.195, 0.262, 0.34], [s * 0.198, 0.24 + h * 0.9, 0.4]], 0.0215, { n: 10, bouts: false });
+        sil([s * 0.198, 0.236 + h, 0.37], [s * (0.212 - sur * 0.006), 0.275 + h * 1.1, G.zAr + (sur ? 0.02 : 0.07)], 0.024, 0.041, CHROME, { bout: CHROME }); return;
+      }
       sil([s * 0.195, 0.265, 0.35], fin, noir || haut ? 0.034 : 0.028, noir || haut ? 0.052 : id === "bonneville" ? 0.048 : 0.046, noir ? NOIRMAT : haut ? matiere(0xb9bdc3, 0.34, 0.9) : CHROME, { bout: noir ? ALU : haut ? NOIRMAT : CHROME });
     });
     return;
@@ -543,7 +549,7 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
     catal();
     if (st === "v4") { F.sym(() => sil([0.1, yBas + 0.0, zCol + 0.24], [0.115, yBas + 0.015, zCol + 0.36], 0.04, 0.036, NOIRMAT, { bout: ACIER })); return; }
     F.de(matiere(0x1b1c20, 0.6, 0.5)).coque([[zCol + 0.2, yBas - 0.03, yBas + 0.06, 0.05, 3, 1, 1, 0.5, 0.12], [zCol + 0.3, yBas + 0.005, yBas + 0.115, 0.052, 3.4, 1, 1, 0.5, 0.155], [zCol + 0.42, yBas + 0.045, yBas + 0.15, 0.046, 3.4, 1, 1, 0.5, 0.17], [zCol + 0.455, yBas + 0.065, yBas + 0.14, 0.03, 3, 1, 1, 0.5, 0.172]], { n: 14, sub: 3 });
-    F.bouches.push(new THREE.Vector3(0.175, yBas + 0.112, zCol + 0.482));
+    F.bouches.push(new Bouche(0.175, yBas + 0.112, zCol + 0.482, 0.019, new THREE.Vector3(0.003, 0.01, 0.03)));
     F.de(ACIER).tube([[0.172, yBas + 0.102, zCol + 0.45], [0.175, yBas + 0.112, zCol + 0.48]], 0.024, { n: 12 }).de(matiere(0x050506, 0.9)).tube([[0.175, yBas + 0.112, zCol + 0.481], [0.175, yBas + 0.112, zCol + 0.482]], 0.019, { n: 10 });
     F.de(ALU).galet([0.012, 0.05, 0.13], [0.205, yBas + 0.075, zCol + 0.33], [-0.35, 0, 0], 0.005, 1);
     return;

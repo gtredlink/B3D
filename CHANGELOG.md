@@ -2,6 +2,16 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.25 (28 décembre 2026)
+
+- Motos : virages serrés plus faciles. Sous 50 km/h, stick poussé au-delà de la mi-course, la moto se couche plus vite et tourne nettement plus court ; les petites corrections et la conduite rapide ne changent pas.
+- Vue guidon : l'œil est placé derrière le compteur de chaque moto, devant le pilote. On ne voit plus passer de bouts de casque ou de blouson.
+- Flammes d'échappement : elles partent de chaque tube du modèle, dans son axe et à son diamètre. Les quatre cylindres classiques ont enfin leurs quatre pots, et le power cruiser V4 deux silencieux de chaque côté.
+- Boucle de l'Eifel : on commence sur le parking, avant la barrière des tours touristes. Deux fois moins de voitures garées et six carrosseries seulement, pour un chargement plus fluide.
+- Voix moteur affinées à l'écoute sur onze modèles (dont Kitsune 240, Raiden V6, Hayase 600, Goliath 1200 et Quatuor 750), deux-temps adoucis dans les aigus et contrôle permanent des raies parasites au-dessus de 1 500 Hz.
+- Bruits de collision refaits : froissement de tôle, craquements de plastique, raclement continu contre les rails ou au sol et léger tintement de verre sur choc fort, en remplacement des coups sourds.
+- Vitrages réalistes : fissures fines en étoile sur les pare-brises feuilletés (jusqu'à trois impacts puis éclatement), réseau de petits grains sur le verre trempé (vitres latérales, lunette et pare-brises d'avant 1983 hors États-Unis), disparition à l'éclatement avec éclats bornés et tintement discret.
+
 ## 0.1.24 (28 décembre 2026)
 
 - Tarn Sport 220 : boîte à double embrayage en automatique d'origine, à tous les niveaux, avec son « prrout » discret au passage des rapports. Le choix d'une autre boîte est retenu pour elle seule.

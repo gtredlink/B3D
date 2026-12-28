@@ -1,4 +1,5 @@
 import { elementLogo } from "./logos.ts";
+import { paysDe } from "./pays.ts";
 import { chargerDerniereVersion, nouvelleVersion } from "./miseAJour.ts";
 import { accueilAffiche, accueilErreur, accueilImage, jeuFige } from "./accueil.ts";
 import { terrainDe, type Terrain } from "./physique/terrains.ts";
@@ -111,6 +112,7 @@ import { creerCartePiste, LONGUEUR, mettrePluie, mouille, PISTE, projeter } from
 import { Rendu, type Qualite } from "./rendu.ts";
 import { photographier } from "./vignette.ts";
 import { Son } from "./son.ts";
+import { matiereObstacle, type MatiereChoc } from "./audio/froissement.ts";
 import { ravitailler } from "./stations.ts";
 import { Trafic, TraficReseau, TYPES } from "./trafic.ts";
 import { CONDUITES_KARTS, NIVEAUX_KARTS, TraficKarts } from "./traficKarts.ts";
@@ -385,7 +387,7 @@ moto.consoFacteur = voiture.consoFacteur = CONSOS[consoCle][1];
 if (typeof lus.volume === "number" && Number.isFinite(lus.volume)) son.volume = borne(lus.volume, 0, 1);
 let v: Vehicule = lus.vehicule === "voiture" ? voiture : moto;
 if (garageStore.ancienne) garageStore.convertir([["moto", moto.fiche.id], ["voiture", voiture.fiche.id]]);
-rendu.regler(style); monde.permettreEclaireurs(style !== "fluide"); monde.preparerReflets(rendu.gl);
+rendu.regler(style); debris.fluide = style === "fluide"; monde.permettreEclaireurs(style !== "fluide"); monde.preparerReflets(rendu.gl);
 /** Averses occasionnelles de la partie normale ; un choix « Sèche » ou « Mouillée » les remplace. */
 let averses = lus.averses !== false;
 const meteo = new Meteo(lus.prochaineAverse);
@@ -448,7 +450,7 @@ function suivrePannes(dt: number, m: number) {
   const c = garageStore.carnet(v.genre, v.fiche.id);
   if (m > 0 && m < 20) vieillir(c, m, v.genre, fois, elecs);
   v.ennuis = pannes.suivre(dt, c, { gaz: pedales.gaz, frein: Math.max(pedales.freinAvant, pedales.freinArriere, pedales.freinMain), lateral: v.accelLat, rapport: v.rapport, electrique: v.electrique, sansBoite: sansEmbrayage(v.fiche), elecs });
-  if (pannes.craque) { son.choc(0.6); entrees.vibrer(0.3, 0.6, temps); }
+  if (pannes.craque) { son.choc(0.6, { matiere: "sol" }); entrees.vibrer(0.3, 0.6, temps); }
   voyants = voyantsDe(c, elecs, v.electrique);
   const cle = `${v.fiche.id}:${voyants.join()}`;
   if (cle !== voyantsDits && !equipementQuand && temps > equipementFin) {
@@ -589,7 +591,7 @@ function faucherMobilier(o: Obstacle, vx: number, vz: number, vitesse: number) {
   }
   if (objet) debris.faucher(objet, o.casse.hauteur, o.casse.masse, vx, vz);
   const d = Math.hypot(c.x - v.x, c.z - v.z);
-  if (d < 80) son.choc(Math.min(vitesse, 9) * (o.casse.masse > 8 ? 0.8 : 0.35) * (1 - d / 80), "poteau");
+  if (d < 80) son.choc(Math.min(vitesse, 9) * (o.casse.masse > 8 ? 0.8 : 0.35) * (1 - d / 80), { matiere: matiereObstacle(o.nom, "poteau") });
 }
 
 function puissanceCh(couple: readonly (readonly [number, number])[]): number {
@@ -615,6 +617,9 @@ function blesserUsager(i: number, px: number, pz: number, nx: number, nz: number
   const pres = Math.hypot(o.x - v.x, o.z - v.z) < 140, h = () => Math.random() - 0.5;
   for (const p of m.arracher(x, z, vn * ROBUSTESSE)) if (pres) debris.projeterPiece(p.objet, o.vx * 0.6 + h() * 4, 1.6 + Math.random() * Math.min(3, vn * 0.2), o.vz * 0.6 + h() * 4, 0.08, "plat", p.nom.replace(/[GD]$/, "").replace(/^pareChocs.*/, "bouclier").replace("porte", "coffre"));
   m.casserFeux(feuxTouches(x, z, vn, Boolean(m.moto), TYPES[o.type].L / 2));
+  if (!m.moto && m.abimerVitres(x, z, vn) && Math.hypot(o.x - v.x, o.z - v.z) < 60) {
+    debris.projeterVerre(px, solVu(px, pz) + 0.4, pz, o.vx * 0.6, o.vz * 0.6, vn);
+  }
   if (m.moto && vn > 2 && m.ejecter() && pres) {
     const q = motards[motardSuivant++ % motards.length], y = solVu(o.x, o.z, o.y === undefined ? undefined : o.y + 0.5);
     q.corps.lancer({ x: o.x, y, z: o.z, cap: o.cap, roulis: m.roulis, tangage: 0, vx: Math.sin(o.cap) * o.vit * 0.9 + o.vx * 0.1, vy: Math.min(2.5, vn * 0.12), vz: -Math.cos(o.cap) * o.vit * 0.9 + o.vz * 0.1, choc: vn });
@@ -958,13 +963,15 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
 
   if (kart) prendreKart();
   const existant = memoire.parId(id);
-  const posMemoRaw = opts.reprendrePos ? existant?.dernierePos : undefined;
+  // Circuit à tours touristes : on commence toujours sur le parking, avant la barrière.
+  departTour = carte.touriste ? donnees.departs.find((q) => q.id === "touriste") ?? null : null;
+  const posMemoRaw = opts.reprendrePos && !departTour ? existant?.dernierePos : undefined;
   const posMemo = posMemoRaw && !carte.estDansEau?.(posMemoRaw.x, posMemoRaw.z) ? posMemoRaw : undefined;
   // Garé à contresens sur une autoroute ou une bretelle : on repart dans le sens de la circulation.
   const rec = posMemo && carte.recaler(posMemo.x, posMemo.z, posMemo.y);
   if (posMemo && rec?.separee && Math.cos(rec.cap - posMemo.cap) < 0) placerPoint(rec.x, rec.z, rec.cap, 0, rec.y);
   else if (posMemo) placerPoint(posMemo.x, posMemo.z, posMemo.cap, 0, posMemo.y);
-  else placerDepart();
+  else placerDepart(departTour ?? undefined);
 
   reglerCirculation(traficActif instanceof TraficCircuit ? circulationCircuit : circulation);
   demiPlein();
@@ -1045,7 +1052,7 @@ function activerPiste() {
   courseKart = null; vueKarts?.vider(); vueKarts = null; traficActif = traficPiste;
   livraisons.definirRelais(cartePiste.relais);
   reprendreMissions();
-  placerDepart();
+  departTour = null; placerDepart();
   reglerCirculation(circulation);
   demiPlein();
   const facture = reparerVehicule(v);
@@ -2519,7 +2526,7 @@ function menu() {
   }));
 }
 
-function changerStyle(s: Qualite) { style = s; rendu.regler(s); monde.permettreEclaireurs(s !== "fluide"); garder(); }
+function changerStyle(s: Qualite) { style = s; rendu.regler(s); debris.fluide = s === "fluide"; monde.permettreEclaireurs(s !== "fluide"); garder(); }
 function pluie(val: boolean) { mettrePluie(val); monde.mettrePluie(val); if (traficActif instanceof TraficReseau) traficActif.pluie = val; }
 let menuOuvertA = -1e9;
 function mettrePause(val: boolean) {
@@ -2820,7 +2827,7 @@ function avancer(dt: number) {
   let cmd = entrees.lire(dt, v === voiture, aides.origine && aides.abs && !v.abs ? v.freinTenable : null);
   { const l = entrees.appuis(); if (l.length) camera.interrompre(); l.forEach(agir); }
   naviguerManette();
-  if (pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("epreuve-fin").hidden || !$("depannage").hidden) return;
+  if (pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("epreuve-fin").hidden || !$("depannage").hidden) { son.racler(0, false); return; }
   entrees.mobile.synchroniserUi(pause, aides.boiteAuto);
   // Compte à rebours : on peut faire chauffer le moteur, pas partir.
   if (epreuve && !epreuve.lancee) cmd = v === moto ? { ...cmd, gaz: 0, freinAvant: 1, freinArriere: 1 } : { ...cmd, gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 1 }; // pas le frein : à l'arrêt, il passe la marche arrière
@@ -2839,6 +2846,12 @@ function avancer(dt: number) {
   if (!v.chute) attenteRepart = 0; // remis sur ses roues tout seul après un tonneau
   const avaitChute = attenteRepart > 0;
   let fort = 0;
+  const enKart = v.genre === "voiture" && Boolean(voiture.fiche.kart);
+  let chocMatiere: MatiereChoc = v === moto ? "moto" : "voiture";
+  let chocGlisse = 0;
+  let chocVerre = false;
+  let frottiVitesse = 0;
+  let frottiMetal = true;
   const hSol = solVu;
   // Vitesse d'avant le choc : c'est celle que garde le motard.
   const vxLibre = v.u * Math.sin(v.cap) + v.v * Math.cos(v.cap), vzLibre = -v.u * Math.cos(v.cap) + v.v * Math.sin(v.cap);
@@ -2872,7 +2885,7 @@ function avancer(dt: number) {
           debris.projeter(c.px, y, c.pz, (ua.vx + ub.vx) * 0.5, (ua.vz + ub.vz) * 0.5, vn, 0x8d96a3, true);
         }
         const dist = Math.hypot(c.px - v.x, c.pz - v.z);
-        if (dist < 80) son.choc(vn * Math.max(0, 1 - dist / 80), v.genre === "voiture" && voiture.fiche.kart ? "plastique" : "choc");
+        if (dist < 80) son.choc(vn * Math.max(0, 1 - dist / 80), enKart ? "plastique" : { matiere: "voiture", verre: vn > 13 });
       }); dtTrafic = 0; }
       const vnDebris = roulerDebris(); if (vnDebris > fort) fort = vnDebris;
       const vn = chocs(v, traficActif, carteActive.autour, (info) => {
@@ -2896,7 +2909,7 @@ function avancer(dt: number) {
         const coulV = v === moto ? moto.fiche.visuel.couleur : voiture.fiche.visuel.couleur;
         // Contre un usager, chacun encaisse selon les masses : un bus ne bouge pas, une citadine recule.
         const vnJ = info.vn * partChoc(v.masse, info.usager?.m), vnU = info.usager ? info.vn * partChoc(info.usager.m, v.masse) : 0;
-        const avantChoc = degatsActifs().total, res = appliquerImpactDegats(degatsActifs(), xLoc, zLoc, vnJ, estMoto);
+        const avantChoc = degatsActifs().total, res = appliquerImpactDegats(degatsActifs(), xLoc, zLoc, vnJ, estMoto, estMoto ? undefined : { annee: voiture.electronique.annee, pays: paysDe("voiture", voiture.fiche) });
         if (irreparable(v.genre, vnJ, avantChoc)) perdreVehicule();
         if (vnJ >= CHOC_GRAVE[v.genre] && !epreuve && !pret && !garageStore.illimite && regles().hopital && regles().remorquage) chocGrave = temps;
         epreuve?.choc(info.vn);
@@ -2907,6 +2920,15 @@ function avancer(dt: number) {
         const forceDef = enfoncementChoc(vnJ);
         // Frotter un rail ou un mur en roulant ne casse rien, mais raye et creuse le flanc.
         const glisse = Math.abs(vxM * info.nz - vzM * info.nx);
+        if (!estMoto && (res.vitresFissurees.length || res.vitresBrisees.length)) {
+          modeleVoiture.appliquerVitres(degatsVoiture.vitres);
+          if (res.vitresBrisees.length) debris.projeterVerre(info.px, y, info.pz, vxM, vzM, vnJ);
+        }
+        if (info.vn >= fort) {
+          chocMatiere = matiereObstacle(info.nom, info.forme, estMoto, Boolean(info.usager));
+          chocGlisse = borne(glisse / Math.max(4, info.vn + glisse), 0, 1);
+          chocVerre = !estMoto && res.vitresBrisees.length > 0;
+        }
         if (!estMoto && !forceDef && glisse > 4 && Math.abs(nxLoc) > 0.6 && performance.now() - dernierRaclage > 110) {
           dernierRaclage = performance.now();
           modeleVoiture.deformer(xLoc, zLoc, nxLoc, nzLoc, borne(glisse * 0.004, 0.03, 0.09));
@@ -2993,7 +3015,13 @@ function avancer(dt: number) {
             if (vnU >= 40) debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
           }
         }
-      }, faucherMobilier, (o, c, vn) => blesserUsager(traficActif.usagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn));
+      }, faucherMobilier, (o, c, vn) => blesserUsager(traficActif.usagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn), (vt, nom, forme) => {
+        if (vt > frottiVitesse) {
+          frottiVitesse = vt;
+          const mat = matiereObstacle(nom, forme, v === moto);
+          frottiMetal = mat !== "vegetation" && mat !== "sol";
+        }
+      });
       if (vn > fort) fort = vn;
       surveillerSaut();
     }
@@ -3010,15 +3038,31 @@ function avancer(dt: number) {
   }
   const fortSol = v.chocSol > 0.8 ? Math.min(7, v.chocSol * 0.55) : 0;
   v.chocSol = 0;
-  if (fort > 0.8) { son.choc(fort, v.genre === "voiture" && voiture.fiche.kart ? (fort < 2.4 && v.vitesse > 4 && fort !== fortSol ? "eraflure" : "plastique") : fort === fortSol ? "sol" : "choc"); entrees.vibrer(borne(fort / 12, 0.2, 1), 1, temps); }
+  if (fort > 0.8) {
+    son.choc(fort, enKart ? (fort < 2.4 && v.vitesse > 4 && fort !== fortSol ? "eraflure" : "plastique") : fort === fortSol ? { matiere: "sol" } : { matiere: chocMatiere, glisse: chocGlisse, verre: chocVerre });
+    entrees.vibrer(borne(fort / 12, 0.2, 1), 1, temps);
+  }
+  const racleTonneau = v === voiture && voiture.chute && voiture.raclages.length > 0;
+  const racleMoto = v === moto && moto.chute && moto.vitesse > 1.2;
+  const vitRacle = frottiVitesse > 1.2 ? frottiVitesse : racleTonneau || racleMoto ? v.vitesse : 0;
+  son.racler(vitRacle, vitRacle > 1.2, frottiVitesse > 1.2 && !enKart ? frottiMetal : false);
 
   // Tonneau : le toit, les montants et les flancs encaissent chaque arête qui cogne.
   if (v === voiture && voiture.raclages.length) {
     const s = Math.sin(v.cap), c = Math.cos(v.cap), vx = v.u * s + v.v * c, vz = -v.u * c + v.v * s, sol = solVu(v.x, v.z), bris = degatsVoiture.toit < 0.3;
+    let vitresTonneau = false;
     for (const r of voiture.raclages) {
-      raclerDegats(degatsVoiture, r.cote, r.toit, r.v);
+      const vb = raclerDegats(degatsVoiture, r.cote, r.toit, r.v, voiture.electronique.annee, paysDe("voiture", voiture.fiche));
+      if (vb.length) {
+        vitresTonneau = true;
+        debris.projeterVerre(v.x + c * r.cote * 0.7, sol + 0.45, v.z + s * r.cote * 0.7, vx * 0.7, vz * 0.7, r.v);
+      }
       modeleVoiture.racler(r.cote, r.toit, r.v, v.gabarit.demiLargeur * 2);
       if (r.v > 2.5) debris.projeter(v.x + c * r.cote * 0.7, sol + 0.15, v.z + s * r.cote * 0.7, vx * 0.7, vz * 0.7, Math.min(12, r.v * (r.toit && bris ? 1.8 : 1)), voiture.fiche.visuel.couleur, true, true);
+    }
+    if (vitresTonneau || voiture.raclages.some((r) => r.toit && r.v > 2.5)) {
+      modeleVoiture.appliquerVitres(degatsVoiture.vitres);
+      if (vitresTonneau) son.verre(0.65);
     }
     voiture.raclages.length = 0;
   }

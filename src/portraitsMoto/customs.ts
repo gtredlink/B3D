@@ -1,5 +1,6 @@
 /** Portraits des customs en V. */
 import * as THREE from "three";
+import { Bouche } from "../flammes.ts";
 import { ACIER, ALU, CHROME, NOIRMAT, matiere, type Matiere, type P3, type Section } from "../motoFormes.ts";
 import type { OutilsMoto, PortraitMoto } from "../motoPortraits.ts";
 import { FEU, NOIRVERNIS, TROU } from "./commun.ts";
@@ -18,7 +19,7 @@ const tubes = (o: OutilsMoto, ports: P3[], cans: { y: number; z0: number; z1: nu
   F.de(CHROME).tube([[x, c.y, z + 0.15], [x, c.y, c.z0]], 0.03, { n: 12, sub: 2 });
   F.de(c.m).tube([[x, c.y, c.z0 - 0.01], [x, c.y, c.z0 + 0.05], [x + 0.004, c.y + 0.002, c.z1]], [c.r * 0.74, c.r, c.r], { n: 18, sub: 2 });
   F.de(CHROME).tube([[x + 0.004, c.y + 0.002, c.z1 - 0.004], [x + 0.004, c.y + 0.002, c.z1 + 0.012]], c.r * 1.02, { n: 18, bouts: false }).de(TROU).tube([[x + 0.004, c.y + 0.002, c.z1 + 0.003], [x + 0.004, c.y + 0.002, c.z1 + 0.004]], c.r * 0.92, { n: 16 });
-  F.bouches.push(new THREE.Vector3(x + 0.004, c.y + 0.002, c.z1));
+  F.bouches.push(new Bouche(x + 0.004, c.y + 0.002, c.z1 + 0.004, c.r * 0.92));
 });
 
 /** Cruiser à cadre faussement rigide : réservoir en larme très penché, compteur sur le dessus, selle en deux étages, jambage peint et longue queue relevée. */

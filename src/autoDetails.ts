@@ -1,5 +1,6 @@
 /** Faces avant et arrière (optiques, calandre, prises d'air, plaques) en patches 3D galbés nets, puis accessoires posés sur la surface. */
 import * as THREE from "three";
+import { Bouche } from "./flammes.ts";
 import { M, N, P, Soupe } from "./autoCoque.ts";
 import type { Caisse } from "./autoCaisse.ts";
 import { hacher } from "./autoStyles.ts";
@@ -2306,13 +2307,13 @@ export function accessoires(ca: Caisse) {
     }
     // Échappements selon l'identité du modèle.
     if (!m.electrique && !portrait?.pieces) {
-      const bouche = (v: THREE.Vector3) => { (ca.bouches ??= []).push(v); return v; }, ech = t.echappement, yE = t.garde + t.releveAr + 0.07;
+      const bouche = (v: THREE.Vector3, r: number) => { (ca.bouches ??= []).push(new Bouche(v.x, v.y, v.z, r)); return v; }, ech = t.echappement, yE = t.garde + t.releveAr + 0.07;
       if (ech === "lateral") { /* dessiné par equiperBarquette */
       } else if (ech === "triple") {
         if (s > 0) for (const [dx, r] of [[-0.085, 0.03], [0, 0.024], [0.085, 0.03]] as const) {
           carene.surFace(1, Math.abs(dx), yE, p);
           so.geo(new THREE.CylinderGeometry(r, r, 0.11, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(dx, yE, p.z - 0.015)));
-          so.geo(new THREE.CircleGeometry(r - 0.002, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(dx, yE, p.z + 0.03))));
+          so.geo(new THREE.CircleGeometry(r - 0.002, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(dx, yE, p.z + 0.03), r - 0.002)));
         }
       } else if (ech === "central") {
         if (m.id === "tempete") {
@@ -2321,7 +2322,7 @@ export function accessoires(ca: Caisse) {
             carene.surFace(1, 0, yE + 0.035, p);
             so.geo(new THREE.BoxGeometry(0.21, 0.14, 0.07), M.PLASTIQUE, NOIR, place(new THREE.Vector3(0, yE + 0.035, p.z - 0.03)));
             so.geo(new THREE.CylinderGeometry(0.054, 0.054, 0.13, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(0, yE + 0.035, p.z - 0.012)));
-            so.geo(new THREE.CircleGeometry(0.050, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(0, yE + 0.035, p.z + 0.036))));
+            so.geo(new THREE.CircleGeometry(0.050, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(0, yE + 0.035, p.z + 0.036), 0.050)));
             so.geo(new THREE.CylinderGeometry(0.026, 0.026, 0.135, seg, 1, true).rotateX(Math.PI / 2), M.PLASTIQUE, 0x26282e, place(new THREE.Vector3(0, yE + 0.035, p.z - 0.010)));
           }
         } else if (m.id === "absolue") {
@@ -2332,7 +2333,7 @@ export function accessoires(ca: Caisse) {
           }
           carene.surFace(1, 0.075, yE + 0.02, p);
           so.geo(new THREE.CylinderGeometry(0.046, 0.046, 0.12, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * 0.075, yE + 0.02, p.z - 0.015)));
-          so.geo(new THREE.CircleGeometry(0.043, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * 0.075, yE + 0.02, p.z + 0.032))));
+          so.geo(new THREE.CircleGeometry(0.043, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * 0.075, yE + 0.02, p.z + 0.032), 0.043)));
         } else if (m.id === "stingray") {
           // C8 Z06 : 4 sorties centrales rapprochées dans un entourage noir.
           if (s > 0) {
@@ -2341,33 +2342,33 @@ export function accessoires(ca: Caisse) {
             for (const dx of [-0.125, -0.042, 0.042, 0.125]) {
               carene.surFace(1, Math.abs(dx), yE, p);
               so.geo(new THREE.CylinderGeometry(0.029, 0.029, 0.11, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(dx, yE, p.z - 0.012)));
-              so.geo(new THREE.CircleGeometry(0.027, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(dx, yE, p.z + 0.032))));
+              so.geo(new THREE.CircleGeometry(0.027, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(dx, yE, p.z + 0.032), 0.027)));
             }
           }
         } else {
           carene.surFace(1, 0.065, yE, p);
           so.geo(new THREE.CylinderGeometry(0.034, 0.034, 0.11, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * 0.065, yE, p.z - 0.015)));
-          so.geo(new THREE.CircleGeometry(0.032, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * 0.065, yE, p.z + 0.03))));
+          so.geo(new THREE.CircleGeometry(0.032, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * 0.065, yE, p.z + 0.03), 0.032)));
         }
       } else if (ech === "quad") {
         for (const dx of [0, 0.085]) {
           const xE = (m.l / 2) * 0.48 + dx;
           carene.surFace(1, xE, yE, p);
           so.geo(new THREE.CylinderGeometry(0.032, 0.032, 0.11, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * xE, yE, p.z - 0.018)));
-          so.geo(new THREE.CircleGeometry(0.029, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * xE, yE, p.z + 0.025))));
+          so.geo(new THREE.CircleGeometry(0.029, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * xE, yE, p.z + 0.025), 0.029)));
         }
       } else if (ech === "ovale") {
         const xE = (m.l / 2) * 0.50;
         carene.surFace(1, xE, yE, p);
         so.geo(new THREE.CylinderGeometry(0.052, 0.052, 0.12, 20, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * xE, yE, p.z - 0.018), [0, 0, 0], [1.5, 0.95, 1]));
-        so.geo(new THREE.CircleGeometry(0.048, 20), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * xE, yE, p.z + 0.025)), [0, 0, 0], [1.5, 0.95, 1]));
+        so.geo(new THREE.CircleGeometry(0.048, 20), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * xE, yE, p.z + 0.025), 0.048), [0, 0, 0], [1.5, 0.95, 1]));
       } else if (ech === "double" || s > 0) {
         const cor = m.id === "corsaire", sup = m.id === "supercar";
         const xE = (m.l / 2) * (ech === "double" ? (cor ? 0.56 : 0.50) : 0.52);
         const rE = cor ? 0.042 : sup ? 0.040 : 0.034, yP = cor ? yE + 0.025 : yE;
         carene.surFace(1, xE, yP, p);
         so.geo(new THREE.CylinderGeometry(rE, rE, 0.11, seg, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, place(new THREE.Vector3(s * xE, yP, p.z - 0.018)));
-        so.geo(new THREE.CircleGeometry(rE - 0.002, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * xE, yP, p.z + 0.025))));
+        so.geo(new THREE.CircleGeometry(rE - 0.002, seg), M.PLASTIQUE, 0x050506, place(bouche(new THREE.Vector3(s * xE, yP, p.z + 0.025), rE - 0.002)));
       }
     }
     // Écopes latérales effilées des moteurs centraux (+ wishbone Z06 sur stingray, + C-line chromée Chiron sur absolue).

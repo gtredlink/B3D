@@ -31,7 +31,18 @@ export const OPAQUE = new THREE.MeshPhysicalMaterial({
 export const ENVERS = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.95, metalness: 0, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
 /** Vu de l'intérieur, on regarde la route et non la vitre : elle s'efface presque ; de dehors, elle garde ses reflets et assombrit l'habitacle comme en vrai. */
 const VITRE_DEHORS = 1.7;
-export function eclaircirVitres(dedans: boolean) { VERRE.opacity = dedans ? 0.3 : VITRE_DEHORS; }
+const ecouteursVitres = new Set<(dedans: boolean, opacity: number) => void>();
+let vitresDedans = false;
+export function enregistrerVitre(cb: (dedans: boolean, opacity: number) => void) {
+  ecouteursVitres.add(cb);
+  cb(vitresDedans, VERRE.opacity);
+  return () => { ecouteursVitres.delete(cb); };
+}
+export function eclaircirVitres(dedans: boolean) {
+  vitresDedans = dedans;
+  VERRE.opacity = dedans ? 0.3 : VITRE_DEHORS;
+  for (const cb of ecouteursVitres) cb(dedans, VERRE.opacity);
+}
 /** Vitrage : teinte et opacité par sommet (une vitre étoilée blanchit, une vitre brisée disparaît). */
 export const VERRE = new THREE.MeshPhysicalMaterial({
   vertexColors: true, transparent: true, opacity: VITRE_DEHORS, roughness: 0.07, metalness: 0, envMapIntensity: 1.15, depthWrite: false, side: THREE.DoubleSide,

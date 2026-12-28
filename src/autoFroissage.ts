@@ -129,7 +129,7 @@ interface Piece {
   dep: Float32Array; usure: Float32Array; suie: Float32Array; crete: Float32Array; bouge: Uint8Array;
   fn: Float32Array; fu: Float32Array; mat: Uint8Array;
   mesh: THREE.Mesh; s: Soudure; pos0: Float32Array; norm0: Float32Array | null; coul0: Float32Array | null; dz: number; b: Float32Array;
-  genre: Genre; uv0: Float32Array | null; caches: [number, number][]; panneaux: Panneau[];
+  genre: Genre; uv0: Float32Array | null; caches: [number, number][]; masqueSommets: Uint8Array | null; panneaux: Panneau[];
   /** Tôle affichée au début du froissement et tôle visée. */
   de: Float32Array | null; vers: Float32Array | null;
 }
@@ -182,7 +182,7 @@ export class Froisseur {
       const uv0 = gGenre === "tole" ? (geo.getAttribute("uv") ? new Float32Array(geo.getAttribute("uv").array as Float32Array) : null) : null;
       this.pieces.push({
         mesh, s, pos0: new Float32Array(pos), norm0: n ? new Float32Array(n.array as Float32Array) : null, coul0: c ? new Float32Array(c.array as Float32Array) : null,
-        dz: o.dz ?? 0, b: bruits(s), genre: gGenre, uv0, caches: [], panneaux: [], de: null, vers: null,
+        dz: o.dz ?? 0, b: bruits(s), genre: gGenre, uv0, caches: [], masqueSommets: null, panneaux: [], de: null, vers: null,
         dep: new Float32Array(nb * 3), usure: new Float32Array(nb), suie: new Float32Array(nb), crete: new Float32Array(nb), bouge: new Uint8Array(nb),
         fn: new Float32Array(nf * 3), fu: new Float32Array(nf * 3), mat: new Uint8Array(uv0 ? nv : 0),
       });
@@ -298,9 +298,9 @@ export class Froisseur {
   get intact() { return this.chocs.length === 0 && this.toits.length === 0; }
 
   reparer() {
-    const cache = this.pieces.some((p) => p.caches.length);
+    const cache = this.pieces.some((p) => p.caches.length || p.masqueSommets !== null);
     if (this.intact && !cache) return;
-    for (const p of this.pieces) { p.caches.length = 0; p.panneaux.length = 0; p.de = p.vers = null; }
+    for (const p of this.pieces) { p.caches.length = 0; p.masqueSommets = null; p.panneaux.length = 0; p.de = p.vers = null; }
     this.debut = -1;
     if (this.intact) { for (const p of this.pieces) { const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute; (a.array as Float32Array).set(p.pos0); a.needsUpdate = true; } return; }
     this.chocs.length = this.toits.length = 0; this.pire = 0; this.sale = false;
@@ -320,10 +320,26 @@ export class Froisseur {
     p.caches.push([debut, nombre]);
     this.masquer(p);
   }
+  /** Retire de l'affichage les sommets marqués (ex. vitres éclatées) sans modifier les plages des pièces. */
+  masquerSommets(mesh: THREE.Mesh, masque: Uint8Array | null) {
+    const p = this.pieces.find((q) => q.mesh === mesh);
+    if (!p) return;
+    const etait = p.masqueSommets !== null;
+    p.masqueSommets = masque;
+    if (masque) this.masquer(p);
+    else if (etait) {
+      const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+      (a.array as Float32Array).set(p.pos0);
+      a.needsUpdate = true;
+      this.masquer(p);
+    }
+  }
   private masquer(p: Piece) {
-    if (!p.caches.length) return;
+    if (!p.caches.length && !p.masqueSommets) return;
     const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute, t = a.array as Float32Array;
     for (const [d, n] of p.caches) for (let i = d; i < d + n; i++) { t[i * 3] = 0; t[i * 3 + 1] = -30; t[i * 3 + 2] = 0; }
+    const m = p.masqueSommets;
+    if (m) for (let i = 0; i < m.length; i++) if (m[i]) { t[i * 3] = 0; t[i * 3 + 1] = -30; t[i * 3 + 2] = 0; }
     a.needsUpdate = true;
   }
 
@@ -493,8 +509,13 @@ export class Froisseur {
       let r = c0[k], v = c0[k + 1], b = c0[k + 2], a = pas === 4 ? c0[k + 3] : 1;
       {
         const grain = br[g * 5 + 3], rayure = br[g * 5 + 4], varV = br[g * 5 + 2];
-        if (p.genre === "verre" || (p.genre === "tole" && this.vitres.some((t) => Math.abs(t[0] - r) + Math.abs(t[1] - v) + Math.abs(t[2] - b) < 0.02))) {
-          // Verre : aspect givré/étoilé sans brillance dès u > 0.04, puis absent dès u > 0.32.
+        if (p.genre === "verre") {
+          // Les vitres (fissures feuilletées, grains trempés, éclatement) sont pilotées par src/vitres.ts.
+          c[k] = c0[k]; c[k + 1] = c0[k + 1]; c[k + 2] = c0[k + 2];
+          if (pas === 4) c[k + 3] = c0[k + 3];
+          continue;
+        } else if (p.genre === "tole" && this.vitres.some((t) => Math.abs(t[0] - r) + Math.abs(t[1] - v) + Math.abs(t[2] - b) < 0.02)) {
+          // Ancien fallback de vitres peintes dans la tôle.
           const parti = u > 0.32 + 0.1 * varV;
           const t = parti ? TROU : ETOILE, m = parti ? 1 : u > 0.04 ? Math.min(0.85, (u - 0.04) * 3.0) * (0.55 + 0.45 * grain) : 0;
           r += (t[0] - r) * m; v += (t[1] - v) * m; b += (t[2] - b) * m;

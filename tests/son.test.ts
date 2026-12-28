@@ -299,3 +299,52 @@ test("voix : le calage annoncé donne les bons intervalles d'allumage (V4 étroi
 test("voix : chaque moteur fait entendre autant d'explosions par cycle que sa fiche annonce de cylindres", () => {
   for (const f of VOITURES) { const n = /(\d+) cyl/.exec(f.architecture)?.[1]; if (n && !f.electrique) assert.equal(profilPourVehicule(f.id, f.typeSon, "voiture", f).angles.length, Number(n), `${f.id} (${f.architecture})`); }
 });
+
+test("DSP moteur : aucune raie parasite (> 9 dB) au-dessus de 1 500 Hz sur tout le parc, à trois régimes", () => {
+  const sr = 24000, N = 2048, win = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1)));
+  const bandes = [1260, 1587, 2000, 2520, 3175, 4000, 5040, 6350, 8000];
+  class Bq {
+    x1 = 0; x2 = 0; y1 = 0; y2 = 0; c = [1, 0, 0, 0, 0];
+    pic(f: number, q: number, db: number) { const A = 10 ** (db / 40), w = (2 * Math.PI * f) / sr, a = Math.sin(w) / (2 * q), k = -2 * Math.cos(w), n = 1 + a / A; this.c = [(1 + a * A) / n, k / n, (1 - a * A) / n, k / n, (1 - a / A) / n]; }
+    bas(f: number, qdb: number) { const w = (2 * Math.PI * f) / sr, a = Math.sin(w) / (2 * 10 ** (qdb / 20)), k = Math.cos(w), n = 1 + a; this.c = [(1 - k) / 2 / n, (1 - k) / n, (1 - k) / 2 / n, (-2 * k) / n, (1 - a) / n]; }
+    etagere(f: number, db: number) { const A = 10 ** (db / 40), w = (2 * Math.PI * f) / sr, k = Math.cos(w), a = (Math.sin(w) / 2) * Math.SQRT2, q = 2 * Math.sqrt(A) * a, n = (A + 1) + (A - 1) * k + q; this.c = [A * ((A + 1) - (A - 1) * k + q) / n, 2 * A * ((A - 1) - (A + 1) * k) / n, A * ((A + 1) - (A - 1) * k - q) / n, -2 * ((A - 1) + (A + 1) * k) / n, ((A + 1) + (A - 1) * k - q) / n]; }
+    p(x: number) { const [b0, b1, b2, a1, a2] = this.c, y = b0 * x + b1 * this.x1 + b2 * this.x2 - a1 * this.y1 - a2 * this.y2; this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y; }
+  }
+  function fftPow(x: Float32Array) {
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < N; i++) re[i] = x[i] * win[i];
+    for (let i = 1, j = 0; i < N; i++) { let bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; } }
+    for (let len = 2; len <= N; len <<= 1) {
+      const ang = (-2 * Math.PI) / len, wr0 = Math.cos(ang), wi0 = Math.sin(ang);
+      for (let i = 0; i < N; i += len) { let wr = 1, wi = 0; for (let j = 0; j < len / 2; j++) { const u = re[i + j], v = im[i + j], tr = re[i + j + len / 2] * wr - im[i + j + len / 2] * wi, ti = re[i + j + len / 2] * wi + im[i + j + len / 2] * wr; re[i + j] = u + tr; im[i + j] = v + ti; re[i + j + len / 2] = u - tr; im[i + j + len / 2] = v - ti; const nwr = wr * wr0 - wi * wi0; wi = wr * wi0 + wi * wr0; wr = nwr; } }
+    }
+    const p = new Float64Array(N / 2);
+    for (let k = 0; k < N / 2; k++) p[k] = (re[k] * re[k] + im[k] * im[k]) / (N * N);
+    return p;
+  }
+  const tous = [...MOTOS.map((f) => ({ f, genre: "moto" as const })), ...VOITURES.map((f) => ({ f, genre: "voiture" as const }))];
+  for (const { f, genre } of tous) {
+    const p = profilPourVehicule(f.id, f.typeSon, genre, f);
+    if (p.electrique) continue;
+    for (const r of [0.45, 0.72, 0.92]) {
+      const s = new SyntheMoteur(sr, p), b = new Bq(), k = new Bq(), l = new Bq(), as = new Bq();
+      as.etagere(120, 4.5); b.pic(p.bodyHz, 1.6, p.bodyDb); k.pic(p.barkHz, 1.9, p.barkDb);
+      l.bas(Math.min(6500, Math.max(280, p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * r + 0.72 * (0.45 + 0.55 * r)))), 1.1);
+      for (let i = 0; i < 1600; i++) as.p(Math.tanh(l.p(k.p(b.p(s.echantillon(f.rupteur * r, 1, f.rupteur, r * 30, 0)))) * 1.15));
+      const x = new Float32Array(N);
+      for (let i = 0; i < N; i++) x[i] = as.p(Math.tanh(l.p(k.p(b.p(s.echantillon(f.rupteur * r, 1, f.rupteur, r * 30, 0)))) * 1.15));
+      const pow = fftPow(x);
+      let tot = 0; for (let i = 2; i < N / 2; i++) tot += pow[i];
+      const dbs = bandes.map((fc) => {
+        const k1 = Math.max(1, Math.round((fc / 2 ** (1 / 6) * N) / sr)), k2 = Math.min(N / 2 - 1, Math.round((fc * 2 ** (1 / 6) * N) / sr));
+        let e = 0; for (let i = k1; i <= k2; i++) e += pow[i];
+        return 10 * Math.log10(e / (tot + 1e-18) + 1e-18);
+      });
+      for (let i = 1; i < bandes.length - 1; i++) {
+        if (bandes[i] < 1500 || dbs[i] < -40) continue;
+        const saut = dbs[i] - Math.max(dbs[i - 1], dbs[i + 1]);
+        assert.ok(saut <= 9, `${f.id} à ${Math.round(r * 100)} % : raie ${saut.toFixed(1)} dB à ${bandes[i]} Hz`);
+      }
+    }
+  }
+});

@@ -1,6 +1,28 @@
 /** Suivi des dégâts véhicule selon l'énergie d'impact. */
 import { borne } from "./physique/maths.ts";
 
+export type NomVitre = "pareBrise" | "lunette" | "gauche" | "droite";
+/** 0 : intact, 1 : fissuré (feuilleté) ou givré en grains (trempé), 2 : éclaté / absent. */
+export type EtatVitre = 0 | 1 | 2;
+export type TypeVerre = "feuillete" | "trempe";
+
+export interface ImpactVitre {
+  /** Position normalisée sur le pare-brise [0..1] (u gauche->droite, v bas->haut). */
+  u: number;
+  v: number;
+  graine: number;
+  /** Taille relative du motif d'étoile (0,32..0,58). */
+  taille: number;
+}
+
+export interface EtatVitres {
+  pareBrise: EtatVitre;
+  lunette: EtatVitre;
+  gauche: EtatVitre;
+  droite: EtatVitre;
+  impacts: ImpactVitre[];
+}
+
 export interface EtatDegats {
   total: number;                          // 0..1
   avant: number;                          // 0..1
@@ -19,9 +41,16 @@ export interface EtatDegats {
   feuxCasses: number;
   /** Pavillon écrasé par un tonneau, 0..1. */
   toit: number;
+  vitres: EtatVitres;
 }
 
 export type ZoneDegat = "avant" | "arriere" | "gauche" | "droite";
+
+export interface OptionsImpactDegats {
+  annee?: number;
+  pays?: string;
+  graine?: number;
+}
 
 export interface ResultatImpact {
   delta: number;
@@ -36,6 +65,33 @@ export interface ResultatImpact {
   capotPlie: boolean;
   moteurCasse: boolean;
   pulverise: boolean;    // choc extrême (>= ~115 km/h) : épave totale
+  vitresFissurees: NomVitre[];
+  vitresBrisees: NomVitre[];
+}
+
+export const creerVitres = (): EtatVitres => ({
+  pareBrise: 0,
+  lunette: 0,
+  gauche: 0,
+  droite: 0,
+  impacts: [],
+});
+
+export function reparerVitres(v: EtatVitres) {
+  v.pareBrise = v.lunette = v.gauche = v.droite = 0;
+  v.impacts.length = 0;
+}
+
+/**
+ * Nature réglementaire du vitrage selon la vitre, le millésime et le pays :
+ * - Pare-brise : trempé sur beaucoup d'anciennes avant 1983 hors États-Unis (arrêté français du 20 juin 1983 / CEE-ONU R43) ;
+ *   feuilleté depuis (et dès 1968 aux États-Unis sous FMVSS 205).
+ * - Lunette arrière et vitres latérales : toujours en verre trempé.
+ */
+export function typeVerre(vitre: NomVitre, annee = 2020, pays = ""): TypeVerre {
+  if (vitre !== "pareBrise") return "trempe";
+  if (annee > 0 && annee < 1983 && pays !== "États-Unis") return "trempe";
+  return "feuillete";
 }
 
 export const creerDegats = (): EtatDegats => ({
@@ -54,6 +110,7 @@ export const creerDegats = (): EtatDegats => ({
   phareCasse: false,
   feuxCasses: 0,
   toit: 0,
+  vitres: creerVitres(),
 });
 
 export function reparerDegats(e: EtatDegats) {
@@ -67,16 +124,68 @@ export function reparerDegats(e: EtatDegats) {
   e.aileronPerdu = false;
   e.phareCasse = false; e.feuxCasses = 0;
   e.toit = 0;
+  reparerVitres(e.vitres);
 }
 
-/** Une arête de la caisse cogne le sol pendant un tonneau, à `v` m/s. Bien moins grave qu'un mur à la même vitesse, mais chaque tour compte. */
-export function raclerDegats(e: EtatDegats, cote: number, toit: boolean, v: number) {
+function aleaVitre(graine: number): () => number {
+  let g = (Math.abs(Math.floor(graine * 7919 + 131)) % 2147483647) || 1;
+  return () => {
+    g = (g * 16807) % 2147483647;
+    return g / 2147483647;
+  };
+}
+
+/** Place un point d'impact feuilleté du côté touché, sans gêner l'axe central du regard conducteur. */
+function ajouterImpactPareBrise(vs: EtatVitres, xLocal: number, intensite: number, graine: number) {
+  const rng = aleaVitre(graine + vs.impacts.length * 97 + 7);
+  // xLocal < 0 : côté gauche (conducteur). On écarte l'étoile du centre du champ visuel.
+  let u: number;
+  if (Math.abs(xLocal) < 0.25) u = rng() < 0.55 ? 0.62 + rng() * 0.2 : 0.16 + rng() * 0.14;
+  else if (xLocal < 0) u = 0.14 + rng() * 0.2;
+  else u = 0.62 + rng() * 0.24;
+  let v = 0.22 + rng() * 0.54;
+  // Éloigne un deuxième ou troisième impact des précédents.
+  for (let essai = 0; essai < 5; essai++) {
+    if (vs.impacts.every((p) => Math.hypot(p.u - u, p.v - v) > 0.2)) break;
+    u = borne(u + (rng() < 0.5 ? -0.24 : 0.24), 0.12, 0.88);
+    v = borne(0.18 + rng() * 0.62, 0.18, 0.82);
+  }
+  const taille = borne(0.34 + (intensite - 5) / 48 + rng() * 0.08, 0.32, 0.58);
+  vs.impacts.push({ u, v, graine: Math.abs(Math.floor(graine + vs.impacts.length * 37)) || 1, taille });
+  vs.pareBrise = 1;
+}
+
+/** Une arête de la caisse cogne le sol pendant un tonneau, à `v` m/s. Rend les vitres nouvellement éclatées. */
+export function raclerDegats(e: EtatDegats, cote: number, toit: boolean, v: number, annee = 2020, pays = ""): NomVitre[] {
   const f = borne((v - 0.8) / 9, 0, 1), zone = cote < 0 ? "gauche" : "droite";
+  const brisees: NomVitre[] = [];
   if (toit) { e.toit = borne(e.toit + 0.35 * f, 0, 1); if (v > 3.5) e.aileronPerdu = true; }
   e[zone] = borne(e[zone] + 0.16 * f, 0, 1);
   e.total = borne(e.total + 0.09 * f, 0, 1);
   if (v > 6 && !toit) e.feuxCasses |= cote < 0 ? 4 : 8;
   if (v > 5 && !toit) { const i = cote < 0 ? 2 : 3; e.roues[i] = Math.min(0.9, e.roues[i] + 0.12 * f); }
+  const vs = e.vitres;
+  if (vs[zone] < 2 && ((toit && v > 2.0) || (!toit && v > 3.5))) {
+    vs[zone] = 2;
+    brisees.push(zone);
+  }
+  if (toit && v > 2.5) {
+    if (vs.lunette < 2) {
+      if (v > 3.5 || e.toit > 0.35) { vs.lunette = 2; brisees.push("lunette"); }
+      else vs.lunette = 1;
+    }
+    if (vs.pareBrise < 2) {
+      const nature = typeVerre("pareBrise", annee, pays);
+      if (nature === "feuillete") {
+        if (e.toit > 0.55 || vs.impacts.length >= 3) { vs.pareBrise = 2; brisees.push("pareBrise"); }
+        else ajouterImpactPareBrise(vs, cote * 0.5, 8 + v, Math.round(e.toit * 1000 + cote * 17 + 11));
+      } else {
+        if (vs.pareBrise === 1 || e.toit > 0.42) { vs.pareBrise = 2; brisees.push("pareBrise"); }
+        else vs.pareBrise = 1;
+      }
+    }
+  }
+  return brisees;
 }
 
 /** En dessous, la peau du pare-chocs plie et revient, m/s (environ 6 km/h). */
@@ -119,6 +228,7 @@ export function appliquerImpactDegats(
   zLocal: number,
   choc: number,
   estMoto: boolean,
+  opt?: OptionsImpactDegats,
 ): ResultatImpact {
   const intensite = choc * ROBUSTESSE;
   const zone: ZoneDegat = Math.abs(zLocal) >= Math.abs(xLocal) * 1.1
@@ -140,6 +250,8 @@ export function appliquerImpactDegats(
       capotPlie: false,
       moteurCasse: false,
       pulverise: false,
+      vitresFissurees: [],
+      vitresBrisees: [],
     };
   }
 
@@ -160,6 +272,8 @@ export function appliquerImpactDegats(
   let capotPlie = false;
   let moteurCasse = false;
   let pulverise = false;
+  const vitresFissurees: NomVitre[] = [];
+  const vitresBrisees: NomVitre[] = [];
 
   if (!estMoto) {
     const cote = xLocal >= 0 ? 1 : 0; // 0 = gauche, 1 = droite
@@ -207,6 +321,46 @@ export function appliquerImpactDegats(
       aileronArrache = true;
     }
 
+    // Vitrages : aucun dégât sur frôlement / choc de parking (< 4,8 m/s encaissés).
+    const vs = e.vitres;
+    const graine = opt?.graine ?? Math.abs(Math.round(xLocal * 100 + zLocal * 37 + choc * 19 + e.total * 1000));
+    const annee = opt?.annee ?? 2020;
+    const pays = opt?.pays ?? "";
+    const toucherPareBrise = () => {
+      if (vs.pareBrise >= 2) return;
+      if (typeVerre("pareBrise", annee, pays) === "feuillete") {
+        if (intensite >= 19 || vs.impacts.length >= 3) {
+          vs.pareBrise = 2;
+          vitresBrisees.push("pareBrise");
+        } else {
+          ajouterImpactPareBrise(vs, xLocal, intensite, graine);
+          vitresFissurees.push("pareBrise");
+        }
+      } else {
+        if (intensite >= 13.5 || vs.pareBrise === 1) {
+          vs.pareBrise = 2;
+          vitresBrisees.push("pareBrise");
+        } else {
+          vs.pareBrise = 1;
+          vitresFissurees.push("pareBrise");
+        }
+      }
+    };
+    const toucherTrempe = (nom: "lunette" | "gauche" | "droite", seuil: number, eclat: number) => {
+      if (vs[nom] >= 2 || intensite < seuil) return;
+      if (intensite >= eclat || vs[nom] === 1) {
+        vs[nom] = 2;
+        vitresBrisees.push(nom);
+      } else {
+        vs[nom] = 1;
+        vitresFissurees.push(nom);
+      }
+    };
+    if (zone === "avant" && intensite >= 5.0) toucherPareBrise();
+    else if (zone === "arriere") toucherTrempe("lunette", 5.5, 11.5);
+    else if (zone === "gauche") { toucherTrempe("gauche", 5.2, 11.0); if (intensite >= 14) toucherPareBrise(); }
+    else if (zone === "droite") { toucherTrempe("droite", 5.2, 11.0); if (intensite >= 14) toucherPareBrise(); }
+
     // Pulvérisation totale à haute vitesse (>= 32 m/s = ~115 km/h, et jusqu'à 200+ km/h)
     if (intensite >= 32) {
       pulverise = true;
@@ -231,6 +385,12 @@ export function appliquerImpactDegats(
       if (!e.pareChocsArPerdu) { e.pareChocsArPerdu = true; pareChocsArArrache = true; }
       if (!e.aileronPerdu) { e.aileronPerdu = true; aileronArrache = true; }
       if (!e.phareCasse) { e.phareCasse = true; phareBrise = true; }
+      for (const nom of ["pareBrise", "lunette", "gauche", "droite"] as const) {
+        if (e.vitres[nom] < 2) {
+          e.vitres[nom] = 2;
+          if (!vitresBrisees.includes(nom)) vitresBrisees.push(nom);
+        }
+      }
     }
   } else {
     if (intensite > 5.5) {
@@ -267,5 +427,7 @@ export function appliquerImpactDegats(
     capotPlie,
     moteurCasse,
     pulverise,
+    vitresFissurees,
+    vitresBrisees,
   };
 }

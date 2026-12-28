@@ -14,7 +14,10 @@ import { Gyrophares } from "./gyrophares.ts";
 import { petaradesDe } from "./petarades.ts";
 import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
-import type { EtatDegats } from "./degats.ts";
+import { typeVerre, type EtatDegats, type EtatVitres } from "./degats.ts";
+import { electroniqueDe } from "./physique/equipements.ts";
+import { paysDe } from "./pays.ts";
+import { creerMateriauVitreJoueur, ORDRE_VITRES, preparerVitres, type DonneesVitresGeo, type MateriauVitreJoueur } from "./vitres.ts";
 import type { Voiture } from "./physique/voiture.ts";
 
 export type NomPiece = "capot" | "pareChocsAv" | "pareChocsAr" | "porteG" | "porteD" | "retroG" | "retroD" | "aileron" | "roue" | "coffre" | "moteur";
@@ -112,9 +115,16 @@ export class ModeleVoiture {
   private suralim: THREE.Mesh | null = null; private echelles: Habitacle["echelles"] = { tours: 0, vitesse: 320 };
   /** Coins éclairés (voir `CircuitFeux`). */
   feuxVivants = 15;
+  private readonly annee: number;
+  private readonly pays: string;
+  private matVitre: MateriauVitreJoueur | null = null;
+  private donneesVitres: DonneesVitresGeo | null = null;
+  private masqueVitres: Uint8Array | null = null;
 
   constructor(v: Voiture) {
     const f = v.fiche, vis = f.visuel, c = this.repereCaisse;
+    this.annee = electroniqueDe("voiture", f.id).annee;
+    this.pays = paysDe("voiture", f);
     const avPhys = -(f.empattement - f.cgArriere), arPhys = f.cgArriere;
     // La carrosserie est centrée sur le milieu de l'empattement.
     this.zMid = (avPhys + arPhys) / 2;
@@ -267,9 +277,41 @@ export class ModeleVoiture {
     for (const [m, p] of this.garnitures.get(nom) ?? []) this.tole.cacher(m, ...p);
   }
 
+  /** Applique l'état des vitrages (fissures feuilletées, grains trempés ou disparition). Coût nul tant que tout est intact. */
+  appliquerVitres(vs: EtatVitres) {
+    if (!this.verre) return;
+    const abime = vs.pareBrise > 0 || vs.lunette > 0 || vs.gauche > 0 || vs.droite > 0;
+    if (!abime) {
+      if (this.matVitre) {
+        this.verre.material = VERRE;
+        this.matVitre.maj(vs, typeVerre("pareBrise", this.annee, this.pays) === "feuillete");
+      }
+      if (this.masqueVitres) { this.masqueVitres = null; this.toleFaite?.masquerSommets(this.verre, null); }
+      return;
+    }
+    if (!this.donneesVitres) this.donneesVitres = preparerVitres(this.verre.geometry);
+    if (!this.matVitre) this.matVitre = creerMateriauVitreJoueur();
+    this.verre.material = this.matVitre.material;
+    this.matVitre.maj(vs, typeVerre("pareBrise", this.annee, this.pays) === "feuillete");
+    const aEclate = vs.pareBrise === 2 || vs.lunette === 2 || vs.gauche === 2 || vs.droite === 2;
+    if (aEclate) {
+      if (!this.masqueVitres) this.masqueVitres = new Uint8Array(this.donneesVitres.nombreSommets);
+      else this.masqueVitres.fill(0);
+      ORDRE_VITRES.forEach((nom, id) => {
+        if (vs[nom] === 2) for (const si of this.donneesVitres!.sommetsParVitre[id]) this.masqueVitres![si] = 1;
+      });
+      this.tole.masquerSommets(this.verre, this.masqueVitres);
+    } else if (this.masqueVitres) {
+      this.masqueVitres = null;
+      this.toleFaite?.masquerSommets(this.verre, null);
+    }
+  }
+
   reparer() {
     this.toleFaite?.reparer();
     this.retirees.clear();
+    if (this.verre && this.matVitre) this.verre.material = VERRE;
+    this.masqueVitres = null;
     for (const r of this.roues) { r.pivot.visible = true; r.pivot.position.x = r.x; r.pivot.position.z = r.z; }
   }
 
@@ -283,6 +325,7 @@ export class ModeleVoiture {
     if (d.aileronPerdu) this.casserAileron();
     if (d.pareChocsAvPerdu) this.retirerPiece("pareChocsAv");
     if (d.pareChocsArPerdu) this.retirerPiece("pareChocsAr");
+    this.appliquerVitres(d.vitres);
   }
 
   suivre(v: Voiture, freine: boolean, interieur: boolean) {

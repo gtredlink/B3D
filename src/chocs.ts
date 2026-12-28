@@ -76,12 +76,17 @@ export function chocs(
   onFauche?: (o: Obstacle, vx: number, vz: number, vitesse: number) => void,
   /** Un usager accidenté heurte le décor à `vn` m/s. */
   onDecor?: (o: Usager, c: Contact2D, vn: number) => void,
+  /** Frottement continu le long d'une surface (vitesse tangentielle en m/s). */
+  onFrotti?: (vt: number, nom: string, forme?: InfoImpact["forme"]) => void,
 ): number {
   const k = corpsDe(j); let pire = 0, nom = "", touche = false, px = j.x, pz = j.z, nx = 0, nz = 1;
   let usager: Usager | undefined, forme: InfoImpact["forme"];
+  let frotti = 0, frottiNom = "", frottiForme: InfoImpact["forme"];
   const formeDe = (o: Obstacle): InfoImpact["forme"] => (o.forme === "segment" || o.forme === "boite" ? "mur" : o.r < 0.6 ? "poteau" : undefined);
   const noter = (vn: number, n: string, c: Contact2D, u?: Usager, f?: InfoImpact["forme"]) => {
     touche = true;
+    const vt = Math.abs(k.vx * c.nz - k.vz * c.nx);
+    if (vt > frotti) { frotti = vt; frottiNom = n; frottiForme = f; }
     if (vn > pire) { pire = vn; nom = n; px = c.px; pz = c.pz; nx = c.nx; nz = c.nz; usager = u; forme = f; }
   };
   for (const o of trafic.usagers) {
@@ -122,6 +127,7 @@ export function chocs(
   const u0 = j.u, v0 = j.v, w0 = j.lacet;
   rendre(j, k);
   j.subirChoc(j.u - u0, j.v - v0, j.lacet - w0, pire);
+  if (frotti > 1) onFrotti?.(frotti, frottiNom, frottiForme);
   if (pire > 0.3) onImpact?.({ px, pz, nx, nz, vn: pire, nom, usager, forme });
   // Les motos chutent sur choc fort ; les voitures encaissent et peuvent caler.
   if (j.genre === "moto" && pire > j.aides.chocs) j.tomber(`choc contre ${nom}`);
