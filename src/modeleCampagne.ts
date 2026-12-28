@@ -2,11 +2,13 @@
 import * as THREE from "three";
 import { abriEnclos, auge, type Campagne, campagneDe, cotesEnclos, type Enclos, type Essence, type Ferme, type Massif, OUVERTURE, type Peuplement } from "./campagne.ts";
 import type { Carte } from "./carte/types.ts";
-import { capFond, mondeDe, pointFond, type Rect, solsFond } from "./fondLieux.ts";
+import { mondeDe, placesFond, pointFond, type Rect, solsFond } from "./fondLieux.ts";
 import { Atelier, place, type P3, toon } from "./formes.ts";
-import { Chantier, MAT, MAT_SOL, MAT_VITRE, TEINTES, voitureGaree } from "./modeleFonds.ts";
+import { Chantier, MAT, MAT_SOL, MAT_VITRE, TEINTES } from "./modeleFonds.ts";
 import { placerOmbreSol, semerOmbresSol } from "./ombres.ts";
 import type { Niveau } from "./animaux.ts";
+import { QUALITE } from "./gares.ts";
+import type { Gares } from "./modeleGares.ts";
 
 const PAILLE = 0xd9b45c, PAILLE2 = 0xc49e48, BOIS = 0x8a6242, BOIS2 = 0x6f4e35, PIERRE = 0xb9ab92, GRIS = 0xaab0b6, SOMBRE = 0x23272f, VERT = 0x4f8a3c, ROUGE = 0xb23a2e, TOLE = 0x9aa3a8, BLANC = 0xf3f1ea;
 
@@ -51,14 +53,8 @@ function* etapesFerme(f: Ferme, carte: Carte): Generator<void, THREE.Group> {
   k.cloture(15.2, -20, 24.4, -20, 0.8, BOIS, 0).cloture(24.4, -20, 24.4, -14, 0.8, BOIS, 0);
   k.arbre(2.4, -18.4, 1.7).arbre(2, 18.5, 2, 0x5a8f3e).arbre(38.6, 17, 1.9).arbre(26, -17.6, 1.5, 0x6a9a46).lampe(16.4, -11.4, 4.6);
   k.au(-3, 3.6).b([0.1, 1.1, 0.1], -3, 0.5, 3.6, BOIS2).b([0.26, 0.26, 0.42], -3, 1.15, 3.6, 0xc8372d); for (const s of [-1, 1]) k.cloture(1, s * 3.4, 1, s * 12.6, 1.05, chalet ? BOIS : BLANC, 0);
-  yield;
-  // --- Camionnette de la ferme
-  const p = f.fond.plan!.autos![0], pick = voitureGaree("pickup", 5.3, 1.9, 1.8, [0x8e7d63, 0x3d6b52, 0xb9bfc7][f.graine % 3], "pickup"), q = pointFond(f.fond, p[0], p[1]), cap = capFond(f.fond, p[2]);
-  const auto = pick.clone().applyMatrix4(new THREE.Matrix4().makeRotationY(-cap).setPosition(q.x, carte.hauteurSol(q.x, q.z) + 0.02, q.z).premultiply(new THREE.Matrix4().makeRotationY(f.fond.l.cap).multiply(new THREE.Matrix4().makeTranslation(-f.fond.l.x, -k.y0, -f.fond.l.z))));
-  k.a.ajouter(auto, 0xffffff); // la teinte par sommet est remise juste après
-  yield; const fini = k.a.geometrie(), couleurs = fini.getAttribute("color") as THREE.BufferAttribute, ca = auto.getAttribute("color"), debut = couleurs.count - ca.count; for (let i = 0; i < ca.count; i++) couleurs.setXYZ(debut + i, ca.getX(i), ca.getY(i), ca.getZ(i));
   const poser = (geo: THREE.BufferGeometry, mat: THREE.Material, ombre: boolean) => { const m = new THREE.Mesh(geo, mat); m.castShadow = ombre; m.receiveShadow = true; g.add(m); };
-  poser(k.s.geometrie(), MAT_SOL, false); poser(fini, MAT, true); if (k.verre) poser(k.v.geometrie(), MAT_VITRE, false); return g;
+  poser(k.s.geometrie(), MAT_SOL, false); poser(k.a.geometrie(), MAT, true); if (k.verre) poser(k.v.geometrie(), MAT_VITRE, false); return g;
 }
 /** Tracteur de face vers la route (−u). */
 function tracteur(k: Chantier, u: number, w: number, c: number) {
@@ -143,14 +139,14 @@ class Bois {
 }
 
 /** Réglage commun, suivi par `main.ts` quand la qualité change. */
-export const QUALITE: { niveau: Niveau } = { niveau: "hd" };
+export { QUALITE };
 const VUE_SITE: Record<Niveau, number> = { fluide: 340, hd: 480, ultra: 620 };
 
 /** Campagne d'un monde : une construction par image au plus, la plus proche d'abord. */
 export class DecorCampagne {
   readonly groupe = new THREE.Group(); private c: Campagne | null; private carte: Carte; private sites = new Map<Ferme | Enclos, THREE.Object3D>(); private bois = new Map<Massif, Bois>(); private tic = 0;
-  private chantier: { site: Ferme | Enclos; etapes: Generator<void, THREE.Object3D> } | null = null;
-  constructor(carte: Carte) { this.carte = carte; this.c = campagneDe(carte); }
+  private gares: Gares | null; private chantier: { site: Ferme | Enclos; etapes: Generator<void, THREE.Object3D> } | null = null;
+  constructor(carte: Carte, gares: Gares | null = null) { this.carte = carte; this.gares = gares; this.c = campagneDe(carte); }
   suivre(x: number, z: number, tout = false) {
     if (!this.c) return; const C = this.c, vue = VUE_SITE[QUALITE.niveau], N = FORET[QUALITE.niveau];
     for (const b of this.bois.values()) if (b.groupe.visible) b.suivre(x, z, N);
@@ -159,7 +155,7 @@ export class DecorCampagne {
     if (this.tic++ % 6 && !tout) return; // rien à construire ni à cacher à chaque image
     do {
       let site: Ferme | Enclos | null = null, dp = vue;
-      for (const l of [C.fermes, C.enclos]) for (const s of l) { const d = Math.hypot(s.x - x, s.z - z) - s.r, g = this.sites.get(s); if (g) g.visible = d < vue + (g.visible ? 60 : 0); else if (d < dp) { dp = d; site = s; } }
+      for (const l of [C.fermes, C.enclos]) for (const s of l) { const d = Math.hypot(s.x - x, s.z - z) - s.r, g = this.sites.get(s); if (g) { g.visible = d < vue + (g.visible ? 60 : 0); if (g.userData.gares) g.userData.gares.visible = g.visible; } else if (d < dp) { dp = d; site = s; } }
       if (this.chantier) while (!this.avancer());
       if (!site) break; if (this.sites.has(site)) continue;
       this.chantier = { site, etapes: "fond" in site ? etapesFerme(site, this.carte) : etapesEnclos(site, C, this.carte) }; if (!tout) return; while (!this.avancer());
@@ -171,7 +167,7 @@ export class DecorCampagne {
     } while (tout);
   }
   /** Une étape du site en chantier ; vrai quand il est posé. */
-  private avancer(): boolean { const c = this.chantier!, r = c.etapes.next(); if (!r.done) return false; this.sites.set(c.site, r.value); this.groupe.add(r.value); this.chantier = null; return true; }
+  private avancer(): boolean { const c = this.chantier!, r = c.etapes.next(); if (!r.done) return false; if ("fond" in c.site) r.value.userData.gares = this.gares?.ajouter(placesFond(c.site.fond)); this.sites.set(c.site, r.value); this.groupe.add(r.value); this.chantier = null; return true; }
   /** Sol assombri sous les arbres : part de mélange (0 à 0,92) vers la litière. */
   litiere(x: number, z: number): number { const f = this.c?.foret(x, z); if (!f) return 0; let k = Math.min(0.92, f.k * 4.5);
     // Ni sur les bas-côtés, ni dans les prés et les cours que la forêt entoure

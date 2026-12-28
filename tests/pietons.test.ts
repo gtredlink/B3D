@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { construireCarteMonde, genererMonde, LARGEUR_TROTTOIR } from "../src/carte/mondeProcedural.ts";
 import { MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
-import { Pietons, tirerTenue, type Menace } from "../src/pietons.ts";
+import { avecFonds, dansBoite, Flaneurs, fondsDe, obstaclesFond } from "../src/fondLieux.ts";
+import { enfantsDehors, foulee, type Milieu, milieuDe, Pietons, tirerTenue, type Menace, type Pieton } from "../src/pietons.ts";
 import { coutHopital, coutRemorquage, prixRemplacement, horsService } from "../src/valeur.ts";
-import { ModelePietons } from "../src/modelePietons.ts";
+import { geometriePiece, ModelePietons, PIECES } from "../src/modelePietons.ts";
 import { creerDegats } from "../src/degats.ts";
 
 const P = MONDES_PRETS[0], donnees = genererMonde(P.graine, P.id, P.nom), carte = construireCarteMonde(donnees);
 const hasard = (g: number) => () => ((g = (Math.imul(g, 1664525) + 1013904223) >>> 0) / 4294967296);
-const ville = () => { const p = new Pietons(carte.routes, carte.hauteurSol, hasard(7)), t = p.trottoirs[Math.floor(p.trottoirs.length / 3)], r = t.r.points[(t.i0 + t.i1) >> 1]; return { p, t, r }; };
+const ville = () => { const p = new Pietons(carte.routes, carte.hauteurSol, hasard(3)), centre = p.trottoirs.filter((t) => { const q = t.r.points[t.i0]; return Math.hypot(q.x, q.z) < 700; }), t = centre[Math.floor(centre.length / 3)], r = t.r.points[(t.i0 + t.i1) >> 1]; return { p, t, r }; };
 
 test("piétons : la ville se peuple, ils marchent sur les trottoirs sans jamais aller sur la chaussée", () => {
   const { p, r } = ville(); assert.ok(p.trottoirs.length > 20);
@@ -58,11 +59,109 @@ test("piétons : allures vivantes : pauses, regards, pas de côté glissé ni de
 
 test("piétons : hommes et femmes, tenues variées, modèle instancié borné", () => {
   const h = hasard(3), T = Array.from({ length: 200 }, () => tirerTenue(h)), f = T.filter((t) => t.femme).length;
-  assert.ok(f > 70 && f < 130); assert.ok(new Set(T.map((t) => [t.jambes, t.coiffure, t.haut, t.bas, t.veste].join())).size > 150);
+  assert.ok(f > 70 && f < 130); assert.ok(new Set(T.map((t) => [t.jambes, t.coiffure, t.haut, t.bas, t.dessus].join())).size > 150);
   assert.ok(T.every((t) => t.femme || t.jambes === "pantalon" || t.jambes === "short"));
   const { p, r } = ville(); p.pas(1 / 60, r.x, r.z, 60, []); const m = new ModelePietons(80); m.suivre(p.gens, 0);
   let tri = 0; for (const o of m.racine.children as unknown as { count: number; visible: boolean; geometry: { index: { count: number } | null; getAttribute(n: string): { count: number } } }[]) if (o.visible) tri += o.count * (o.geometry.index?.count ?? o.geometry.getAttribute("position").count) / 3;
   assert.ok(m.racine.children.length <= 24 && tri / p.gens.filter((g) => g.actif).length < 5000, `${m.racine.children.length} pièces, ${tri} triangles`); m.dispose();
+});
+
+test("piétons : garde-robe d'été, couverte en altitude seulement, variée et répétable", () => {
+  const lot = (milieu?: Milieu, n = 600) => { const h = hasard(11); return Array.from({ length: n }, () => tirerTenue(h, { milieu })); }, part = <T,>(L: T[], f: (t: T) => boolean) => L.filter(f).length / L.length;
+  const V = lot(); assert.deepEqual(V, lot(), "même suite, mêmes gens");
+  assert.ok(part(V, (t) => t.manches !== "longues") > 0.75 && part(V, (t) => t.jambes !== "pantalon") > 0.5 && part(V, (t) => t.pieds === "sandales") > 0.3); assert.ok(V.every((t) => t.couvre !== "bonnet" && t.pieds !== "bottes"));
+  const F = lot("froid"); assert.ok(F.every((t) => t.manches === "longues" && t.dessus !== null && t.dessusManches && t.jambes === "pantalon")); assert.ok(part(F, (t) => t.couvre === "bonnet") > 0.4);
+  for (const [cle, mini] of [["coiffure", 7], ["couvre", 4], ["jambes", 4], ["manches", 3], ["pieds", 2], ["sac", 4], ["averse", 3], ["peau", 8], ["cheveux", 10], ["haut", 18], ["bas", 18]] as const) assert.ok(new Set(V.map((t) => t[cle])).size >= mini, `${cle} : trop peu de choix`);
+  assert.ok(part(V, (t) => t.age === "aine") > 0.1 && part(V, (t) => t.age === "aine") < 0.25 && part(V, (t) => t.canne) < 0.1);
+  for (const milieu of ["ville", "plage", "sport", "travail", "ferme", "froid"] as const) for (const age of ["enfant", "adulte", "aine"] as const) {
+    const h = hasard(5); for (let i = 0; i < 150; i++) {
+      const t = tirerTenue(h, { milieu, age }), ctx = `${milieu} ${age}`; assert.equal(t.age, age, ctx);
+      assert.ok(age === "enfant" ? t.taille >= 1.1 && t.taille <= 1.5 : t.taille > 1.48 && t.taille < 1.92, `${ctx} : ${t.taille} m`); assert.ok(t.carrure > 0.9 && t.carrure < 1.12 && t.ventre >= 0 && t.ventre <= 0.9);
+      if (age === "enfant") assert.ok(!t.barbe && !t.canne && !t.lunettes && t.milieu !== "travail" && t.manches !== "aucune" && t.ourlet >= 1 && t.coiffure !== "chauve", ctx); if (!t.femme) assert.ok(t.jambes === "pantalon" || t.jambes === "short", ctx);
+      assert.ok(!(t.canne && (t.sac === "main" || t.sac === "plage" || t.averse === "parapluie")), `${ctx} : deux choses dans la même main`);
+      assert.ok(foulee(t) > 0.55 && foulee(t) < 1.12); for (const c of [t.peau, t.cheveux, t.haut, t.col, t.bas, t.lisere, t.chaussures, t.semelle, t.teinteSac, t.teinteCouvre, t.teinteAverse]) assert.ok(Number.isInteger(c) && c >= 0 && c <= 0xffffff, ctx);
+    }
+  }
+  assert.equal(milieuDe("neige", () => 0.99), "froid"); assert.equal(milieuDe("cote", () => 0), "ville");
+});
+
+test("piétons : maillages sains (sommets, normales vers l'extérieur) et corps à l'échelle, sous la pluie aussi", () => {
+  for (const nom of PIECES) {
+    const g = geometriePiece(nom), P = g.getAttribute("position"), N = g.getAttribute("normal"), Z = g.getAttribute("zone"), I = g.index!; let accord = 0, total = 0;
+    for (let i = 0; i < P.count; i++) { assert.ok([P.getX(i), P.getY(i), P.getZ(i), N.getX(i), N.getY(i), N.getZ(i)].every(Number.isFinite), `${nom} : sommet ${i} invalide`); assert.ok([0, 1, 2].includes(Z.getX(i)), `${nom} : zone`); }
+    for (let i = 0; i < I.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => { const j = I.getX(i + k); return [P.getX(j), P.getY(j), P.getZ(j)]; }), u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); if (l < 1e-9) continue;
+      const j = I.getX(i); total++; if (n[0] * N.getX(j) + n[1] * N.getY(j) + n[2] * N.getZ(j) > -0.2 * l) accord++;
+    }
+    assert.ok(accord / total > 0.97, `${nom} : ${total - accord} faces retournées sur ${total}`); g.dispose();
+  }
+  const h = hasard(9), m = new ModelePietons(4), un = (o: Partial<Pieton>) => ({ actif: true, x: 0, y: 0, z: 0, cap: 0.4, phase: 1, vit: 1.2, s: 1, sens: 1, pose: "marche", tic: 3, decale: 1, vif: 0.5, geste: "aucun", tete: 0.2, ...o }) as Pieton;
+  for (const pluie of [false, true]) for (const vit of [0, 1.2, 3.5]) for (const age of ["enfant", "adulte", "aine"] as const) for (let k = 0; k < 12; k++) {
+    const tenue = tirerTenue(h, { age }); m.suivre([un({ tenue, vit, phase: k / 2 })], 0, pluie); let bas = 9, haut = -9;
+    for (const o of m.racine.children as unknown as { count: number; visible: boolean; instanceMatrix: { array: Float32Array }; geometry: ReturnType<typeof geometriePiece> }[]) if (o.visible && o !== (m as unknown as { pieces: Record<string, unknown> }).pieces.parapluie) for (let i = 0; i < o.count; i++) {
+      const M = o.instanceMatrix.array.subarray(i * 16, i * 16 + 16), P = o.geometry.getAttribute("position"); assert.ok(M.every(Number.isFinite));
+      for (let j = 0; j < P.count; j++) { const y = M[1] * P.getX(j) + M[5] * P.getY(j) + M[9] * P.getZ(j) + M[13]; bas = Math.min(bas, y); haut = Math.max(haut, y); }
+    }
+    assert.ok(bas > -0.12 && bas < 0.04, `${age} à ${vit} m/s : pieds à ${bas.toFixed(3)} m`); assert.ok(haut > tenue.taille * (vit > 2 ? 0.85 : 0.93) && haut < tenue.taille * 1.12 + 0.05, `${age} de ${tenue.taille.toFixed(2)} m : sommet à ${haut.toFixed(2)} m`);
+  }
+  m.dispose();
+});
+
+/** Vrai si le véhicule touche la personne (rayon de 25 cm). */
+const touche = (m: Menace, x: number, z: number) => { const s = Math.sin(m.cap), c = Math.cos(m.cap), dx = x - m.x, dz = z - m.z; return Math.abs(dx * s - dz * c) < m.dL + 0.25 && Math.abs(dx * c + dz * s) < m.dl + 0.25; };
+
+test("enfants : toujours avec un adulte, jamais hors du trottoir, jamais touchés par un véhicule lancé sur eux", () => {
+  const ecoles = donnees.lieux.filter((l) => l.genre === "ecole"); assert.ok(ecoles.length);
+  let duos = 0, mains = 0, suivis = 0;
+  for (const vitesse of [0, 5, 14, 25, 40]) for (const cote of [-0.7, 0, 0.7]) {
+    const p = new Pietons(carte.routes, carte.hauteurSol, hasard(21 + vitesse), carte.lireBiome && ((x, z) => carte.lireBiome!(x, z))); p.heure = 8.25; p.ecoles = ecoles;
+    for (let i = 0; i < 240; i++) p.pas(1 / 60, ecoles[0].x, ecoles[0].z, 44, []);
+    assert.ok(p.gens.filter((g) => g.actif).length <= 44);
+    const petits = () => p.gens.filter((g) => g.actif && g.tenue.age === "enfant"); duos = Math.max(duos, petits().length);
+    for (const e of petits()) { assert.ok(e.avec?.actif && e.avec.tenue.age !== "enfant", "enfant seul"); suivis++; if (e.main && e.avec.main === -e.main) mains++; }
+    // Le véhicule vise chaque enfant, le long du trottoir, en décalage ou plein axe
+    for (const cible of petits().slice(0, 4)) {
+      const no = cible.numero, T = p.trottoirs[cible.t], q = T.r.points.reduce((a, b) => (Math.abs(b.s - cible.s) < Math.abs(a.s - cible.s) ? b : a)), sens = vitesse % 2 ? -1 : 1, recul = vitesse ? Math.min(110, vitesse * 2.6 + 6) : 6, dx = q.tx * sens, dz = q.tz * sens;
+      const m: Menace = { x: cible.x - dx * recul - dz * cote, z: cible.z - dz * recul + dx * cote, vx: dx * vitesse, vz: dz * vitesse, cap: Math.atan2(dx, -dz), dl: 0.95, dL: 2.3 };
+      const dessus = new Set(petits().filter((e) => Math.hypot(e.x - m.x, e.z - m.z) < 5 + vitesse).map((e) => e.numero)); // le véhicule du test apparaît d'un coup : ceux qui en sont à moins d'une seconde ne comptent pas
+      for (let i = 0; i < 60 * (vitesse ? Math.min(6, (2 * recul) / vitesse) : 4); i++) {
+        m.x += m.vx / 60; m.z += m.vz / 60; p.pas(1 / 60, ecoles[0].x, ecoles[0].z, 44, [m]);
+        for (const e of petits()) {
+          assert.ok(e.lat >= 0.3 && carte.bordRoute!(e.x, e.z) > 0.15, `enfant sur la chaussée (${e.lat.toFixed(2)} m)`);
+          if (e.numero === no || !dessus.has(e.numero)) assert.ok(!touche(m, e.x, e.z), `${vitesse} m/s, décalé de ${cote} m : enfant touché`);
+        }
+      }
+      for (let i = 0; i < 30; i++) p.pas(1 / 60, ecoles[0].x, ecoles[0].z, 44, []);
+    }
+  }
+  assert.ok(duos >= 6, `${duos} enfants à la sortie de l'école`); assert.ok(mains / suivis > 0.4, `main dans la main ${mains}/${suivis}`);
+  const nuit = new Pietons(carte.routes, carte.hauteurSol, hasard(4)); nuit.heure = 23; nuit.ecoles = ecoles; for (let i = 0; i < 300; i++) nuit.pas(1 / 60, ecoles[0].x, ecoles[0].z, 44, []); assert.ok(nuit.gens.every((g) => g.tenue.age !== "enfant"), "enfant dehors la nuit");
+  assert.ok(enfantsDehors(8.3, true) > enfantsDehors(14.5, true) && enfantsDehors(3) === 0 && enfantsDehors(22, true) === 0);
+});
+
+test("cour d'école : les enfants n'en sortent pas et un véhicule qui y fonce ne touche personne", () => {
+  const deco = avecFonds(carte, donnees), f = fondsDe(deco).find((q) => q.l.genre === "ecole")!; assert.ok(f.plan);
+  const [r] = f.plan!.sols.find(([, m]) => m === "cour")!, murs = obstaclesFond(f), local = (x: number, z: number) => { const s = Math.sin(f.l.cap), c = Math.cos(f.l.cap), dx = x - f.l.x, dz = z - f.l.z; return [c * dx + s * dz - f.x0, (c * dz - s * dx - f.z0) * f.m]; };
+  let vus = 0;
+  for (const vitesse of [0, 5, 12, 22, 35]) for (let angle = 0; angle < 6; angle++) {
+    const F = new Flaneurs(deco, [f]); F.heure = 16.5; for (let i = 0; i < 120 + angle * 40; i++) F.pas(1 / 60, f.cx, f.cz, 1, []);
+    const petits = F.gens.filter((g) => g.actif && g.tenue.age === "enfant"); vus = Math.max(vus, petits.length);
+    for (const cible of petits) {
+      const a = angle * 1.05 + 0.3, dx = Math.sin(a), dz = -Math.cos(a), recul = vitesse * 2.6 + 5, m: Menace = { x: cible.x - dx * recul, z: cible.z - dz * recul, vx: dx * vitesse, vz: dz * vitesse, cap: a, dl: 0.95, dL: 2.3 };
+      const dessus = new Set(petits.filter((e) => e !== cible && Math.hypot(e.x - m.x, e.z - m.z) < 5 + vitesse));
+      for (let i = 0; i < 60 * (vitesse ? (1.6 * recul) / vitesse : 3); i++) {
+        m.x += m.vx / 60; m.z += m.vz / 60; F.pas(1 / 60, f.cx, f.cz, 1, [m]);
+        for (const e of petits) {
+          const [u, w] = local(e.x, e.z); assert.ok(u > r[0] && u < r[1] && w > r[2] && w < r[3], `enfant hors de la cour (${u.toFixed(1)}, ${w.toFixed(1)})`);
+          assert.ok(!murs.some((o) => o.forme === "boite" && dansBoite(o, e.x, e.z)), "enfant dans un mur");
+          if (!dessus.has(e)) assert.ok(!touche(m, e.x, e.z), `${vitesse} m/s, angle ${a.toFixed(1)} : enfant touché à (${u.toFixed(1)}, ${w.toFixed(1)})`);
+        }
+      }
+      for (let i = 0; i < 45; i++) F.pas(1 / 60, f.cx, f.cz, 1, []);
+    }
+  }
+  assert.ok(vus >= 6, `${vus} enfants dans la cour`);
+  const F = new Flaneurs(deco, [f]); F.heure = 23; F.pas(1 / 60, f.cx, f.cz, 1, []); assert.ok(F.gens.every((g) => !g.actif || g.tenue.age !== "enfant"), "cour habitée la nuit");
 });
 
 test("dépannage : véhicule cassé reconnu, prix selon la distance, jamais plus que le portefeuille", () => {

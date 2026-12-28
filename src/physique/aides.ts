@@ -24,8 +24,8 @@ export interface Aides {
 }
 
 export const NIVEAUX: Record<string, { nom: string; aides: Aides }> = {
-  arcade: { nom: "Arcade", aides: { equilibre: true, abs: true, antipatinage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 1.5, adherence: 1.3, vivacite: 1.25, chocs: 14 } },
-  route: { nom: "Accessible", aides: { equilibre: true, abs: true, antipatinage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 1, adherence: 1.08, vivacite: 1, chocs: 7 } },
-  sport: { nom: "Réaliste", aides: { equilibre: true, abs: true, antipatinage: true, stabilite: false, boiteAuto: false, modeBoite: "sport", embrayageAuto: true, rattrapage: 0.4, adherence: 1, vivacite: 1, chocs: 4.5 } },
+  arcade: { nom: "Arcade", aides: { equilibre: true, abs: true, antipatinage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 1.5, adherence: 1.34, vivacite: 1.25, chocs: 14 } },
+  route: { nom: "Accessible", aides: { equilibre: true, abs: true, antipatinage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 1, adherence: 1.13, vivacite: 1, chocs: 7 } },
+  sport: { nom: "Réaliste", aides: { equilibre: true, abs: true, antipatinage: true, stabilite: false, boiteAuto: false, modeBoite: "sport", embrayageAuto: true, rattrapage: 0.4, adherence: 1.04, vivacite: 1, chocs: 4.5 } },
   simulation: { nom: "Simulation pure", aides: { equilibre: false, abs: false, antipatinage: false, stabilite: false, boiteAuto: false, modeBoite: "sport", embrayageAuto: false, rattrapage: 0, adherence: 1, vivacite: 1, chocs: 3.5 } },
 };

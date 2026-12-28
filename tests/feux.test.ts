@@ -15,8 +15,8 @@ test("cycle des feux : jamais deux axes ouverts, orange avant le rouge, rouge de
   assert.equal(etatFeu(f, 1, VERT + ORANGE + DEGAGEMENT - 0.5), "rouge"); assert.equal(etatFeu(f, 1, VERT + ORANGE + DEGAGEMENT + 0.5), "vert");
 });
 
-test("carrefours à feux : quatre en ville, sans îlot, un groupe par bras et des poteaux hors chaussée", () => {
-  assert.equal(aFeux.length, 4);
+test("carrefours à feux : quatre à Port-Azur, deux à Belrive, un à Montorage, sans îlot, un groupe par bras et des poteaux hors chaussée", () => {
+  assert.equal(aFeux.length, 7);
   for (const n of aFeux) {
     const bras = monde.routes.filter((r) => r.noeudDepart === n.id || r.noeudArrivee === n.id);
     assert.equal(n.giratoire, undefined); assert.equal(Object.keys(n.feux!.groupes).length, bras.length);

@@ -164,13 +164,13 @@ export function lireSol(x: number, z: number): Sol {
   if (a < bord) {
     const grain = 0.0012 * Math.sin(p!.s * 3.1 + p!.d) + 0.0025 * Math.sin(p!.s * 0.9);
     const peinture = a > bord - 0.35 && a < bord - 0.2;
-    return { hauteur: h + grain, mu: (mouille ? 0.65 : 1) * (peinture ? (mouille ? 0.7 : 0.9) : 1), roulement: 0.015 };
+    return { hauteur: h + grain, mu: (mouille ? 0.65 : 1) * (peinture ? (mouille ? 0.7 : 0.9) : 1), roulement: 0.015, eau: mouille };
   }
   if (dansAireStation(x, z)) {
-    return { hauteur: h, mu: mouille ? 0.65 : 1, roulement: 0.015 };
+    return { hauteur: h, mu: mouille ? 0.65 : 1, roulement: 0.015, eau: mouille };
   }
   if (a < bord + 0.9 && Math.abs(PISTE[p!.index].courbure) > 0.006) // vibreur
-    return { hauteur: h + 0.012 + 0.01 * Math.sin(p!.s * 5), mu: mouille ? 0.56 : 0.9, roulement: 0.02 };
+    return { hauteur: h + 0.012 + 0.01 * Math.sin(p!.s * 5), mu: mouille ? 0.56 : 0.9, roulement: 0.02, eau: mouille };
   if (a < bord + ACCOTEMENT) // bas-côté en grave compactée
     return { hauteur: h + 0.006 * Math.sin(x * 2.3) * Math.sin(z * 2.1), mu: mouille ? 0.5 : 0.74, roulement: 0.03 };
   return { hauteur: h + 0.02 * Math.sin(x * 1.7) * Math.sin(z * 1.9) - 0.02, ...tenue("herbe", mouille) };

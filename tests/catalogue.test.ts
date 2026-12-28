@@ -103,10 +103,10 @@ test("catalogue voitures : tous les modèles accélèrent, freinent et conserven
       v.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, plat());
       assert.ok(Number.isFinite(v.u) && Number.isFinite(v.roulis), `${f.nom} NaN`);
     }
-    assert.ok(v.u > 13, `${f.nom} trop lente après 5 s : ${v.u.toFixed(1)} m/s`);
+    assert.ok(v.u > (f.masse > 6000 ? 7 : 13), `${f.nom} trop lente après 5 s : ${v.u.toFixed(1)} m/s`);
 
     v.placer(0, 0, 0, plat(), 25);
-    for (let i = 0; i < 3500; i++) v.pas({ ...COMMANDES_NEUTRES, freinAvant: 1 }, plat());
+    for (let i = 0; i < (f.masse > 6000 ? 5000 : 3500); i++) v.pas({ ...COMMANDES_NEUTRES, freinAvant: 1 }, plat());
     assert.ok(v.u < 2.5, `${f.nom} freinage insuffisant : ${v.u.toFixed(1)} m/s`);
     assert.equal(v.chute, false);
   }

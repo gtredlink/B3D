@@ -1,3 +1,4 @@
+import { articulations, Conducteur } from "../src/autoConducteur.ts";
 import { borner, controler, typeDe } from "../src/autoGabarits.ts";
 import { coter, tracer } from "../src/autoStyles.ts";
 import { ModeleVoiture } from "../src/modeleVoiture.ts";
@@ -12,6 +13,7 @@ import { Voiture } from "../src/physique/voiture.ts";
 import { TYPES } from "../src/trafic.ts";
 import { assembler, geometries } from "../src/autoCaisse.ts";
 import { habitacle } from "../src/autoHabitacle.ts";
+import { posteSecours } from "../src/modeleSecours.ts";
 import { interieurDe } from "../src/interieurs.ts";
 
 type Boite = { min: [number, number, number]; max: [number, number, number] };
@@ -176,6 +178,9 @@ function analyseVitrage(geo: THREE.BufferGeometry) {
   return { areaZneg, areaZpos, sideH: yMax - yMin, sideArea: areaX * 0.5, sideYMin: yMin, sideYMax: yMax };
 }
 
+/** Voitures à coque galbée ; les caisses carrées des véhicules de secours ont leurs contrôles dans secours.test.ts. */
+const COQUES = VOITURES.filter((f) => !f.secours && !f.bus);
+
 test("modèles : chaque voiture a une carrosserie complète, sans sommet invalide et dans son gabarit", async () => {
   const { ModeleVoiture } = await import("../src/modeleVoiture.ts");
   for (const f of VOITURES) {
@@ -194,7 +199,7 @@ test("modèles : chaque voiture a une carrosserie complète, sans sommet invalid
     caisse.computeBoundingBox();
     const t = caisse.boundingBox!.getSize(new THREE.Vector3());
     assert.ok(Math.abs(t.z - f.longueur) < 0.15, `${f.id} : longueur ${t.z.toFixed(2)} pour ${f.longueur}`);
-    assert.ok(t.x > f.largeur * 0.98 && t.x < f.largeur + 0.5, `${f.id} : largeur ${t.x.toFixed(2)} pour ${f.largeur}`);
+    assert.ok(t.x > f.largeur * 0.98 && t.x < f.largeur + (f.masse > 6000 ? 0.62 : 0.5), `${f.id} : largeur ${t.x.toFixed(2)} pour ${f.largeur}`);
 
     // Garde-fou design : roues au sol, centrées sur les essieux, dans la largeur et les porte-à-faux de la caisse.
     // (Le modèle est construit au repos, roues avant à braquage 0.)
@@ -281,7 +286,7 @@ test("intérieurs : deux cadrans lisibles depuis le siège et des planches vraim
     assert.equal(hab.cadrans.length, 2, `${f.id} : il faut exactement deux cadrans`);
     for (const c of hab.cadrans) {
       const d = zo - c.z, plongee = Math.atan2(yo - c.y, d) * 57.3, cote = Math.atan2(Math.abs(c.x - xo), d) * 57.3;
-      assert.ok(d > 0.25 && plongee > 5 && plongee < 36 && cote < 45, `${f.id} : cadran hors du regard (${plongee.toFixed(0)}° vers le bas, ${cote.toFixed(0)}° de côté)`);
+      assert.ok(d > 0.25 && plongee > 5 && plongee < (f.masse > 6000 ? 46 : f.secours ? 40 : 36) && cote < 45, `${f.id} : cadran hors du regard (${plongee.toFixed(0)}° vers le bas, ${cote.toFixed(0)}° de côté)`);
     }
     assert.ok(hab.cadrans[0].distanceTo(hab.cadrans[1]) > 0.075, `${f.id} : cadrans superposés`);
     vus.add(JSON.stringify(interieurDe(m, o, f.visuel.couleur)));
@@ -302,7 +307,7 @@ test("habitacle & feux : zéro traversée de coque et optiques visibles sur tout
     }
     return { tris: p.count / 3, areaZ };
   };
-  for (const f of VOITURES) {
+  for (const f of COQUES) {
     const m = { id: f.id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique };
     const ca = assembler(m, f.visuel.couleur, 1, { bandes: f.visuel.bandes, aileron: f.visuel.aileron, taxi: f.visuel.taxi });
     const g = geometries(ca.so);
@@ -412,15 +417,16 @@ test("gabarits : un modèle mal décrit est ramené à une silhouette plausible,
   assert.ok(controler(m, { ...bon, portes: 2 }, coter(m, bon), 2).length >= 2, "berline à deux portes et deux places acceptée");
 });
 
-test("diesels : régime bas, couple en bas, turbo présent", () => {
+test("diesels : régime bas, couple en bas, turbo sauf anciens atmosphériques", () => {
   const diesels = VOITURES.filter((f) => /diesel/i.test(f.architecture));
   assert.ok(diesels.length >= 4);
   for (const f of diesels) {
     const pic = f.couple.reduce((a, b) => (b[1] > a[1] ? b : a));
     assert.equal(f.typeSon, "diesel", f.nom);
-    assert.ok(f.rupteur <= 5000 && f.ralenti >= 700, `${f.nom} : rupteur ${f.rupteur}`);
+    assert.ok(f.rupteur <= 5000 && f.ralenti >= (f.masse > 6000 ? 550 : 700), `${f.nom} : rupteur ${f.rupteur}`);
     assert.ok(pic[0] <= 2500, `${f.nom} : couple maximal à ${pic[0]} tr/min`);
-    assert.ok(f.turbo, `${f.nom} : pas de turbo`);
+    // Seuls ceux dont la fiche annonce « atmosphérique » s'en passent
+    assert.equal(Boolean(f.turbo), !/atmosph/i.test(f.architecture), `${f.nom} : turbo`);
   }
 });
 
@@ -433,7 +439,7 @@ test("aucune pièce ne flotte dans le vide, sur les voitures comme sur les motos
 });
 
 test("moteur : chaque voiture en a un, sous la tôle, et il s'arrache comme une pièce", () => {
-  for (const f of VOITURES) {
+  for (const f of COQUES) {
     const v = new Voiture(f), m = new ModeleVoiture(v), bloc = m.pieces().find((p) => p.nom === "moteur");
     assert.ok(bloc, `${f.nom} : pas de moteur`);
     const b = new THREE.Box3().setFromObject(bloc.creer());
@@ -477,7 +483,7 @@ test("moteur : la cuve et le tablier restent sous la carrosserie, vitres compris
 
 test("conducteur : casque sous le pavillon et dans les vitres, mains au volant, tête masquée en vue intérieure", () => {
   const p = new THREE.Vector3(), q = new THREE.Vector3();
-  for (const f of VOITURES) {
+  for (const f of COQUES) {
     const m = new ModeleVoiture(new Voiture(f)) as any, r = m.conducteur, carene = m.caisse.carene, g = r.tete.geometry.getAttribute("position");
     if (!["cabriolet", "barquette"].includes(m.caisse.t.corps)) for (let i = 0; i < g.count; i += 3) {
       p.fromBufferAttribute(g, i).add(r.tete.position);
@@ -490,5 +496,28 @@ test("conducteur : casque sous le pavillon et dans les vitres, mains au volant, 
     }
     assert.ok(r.cache.visible); r.tenir(0, true);
     assert.ok(!r.cache.visible && r.bras[0].haut.visible, `${f.id} : seuls les bras restent visibles en vue intérieure`);
+  }
+});
+
+test("conducteur : jambes entières, du siège au plancher, genoux dans l'habitacle", () => {
+  for (const f of VOITURES) {
+    const ca = assembler({ id: f.id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
+    const h = ca.secours ? posteSecours(ca, geometries) : habitacle(ca, { places: 2, sport: false, ancien: false, electrique: Boolean(f.electrique), ecossais: false, meplat: false, fin: 1 });
+    const boite = new THREE.Box3().setFromObject(new Conducteur(h).racine), d = boite.getSize(new THREE.Vector3());
+    assert.ok(boite.min.y > h.pieds.sol - 0.06 && d.x < 0.75 && d.z < 1.5, `${f.id} : conducteur hors de sa place (${d.toArray().map((v) => v.toFixed(2))}, bas à ${(boite.min.y - h.pieds.sol).toFixed(2)} m du plancher)`);
+    for (const c of [-1, 1]) {
+      const { H, G, A } = articulations(h, [h.oeil[0] + c * 0.1, h.siege[0] + 0.1, h.siege[1] + 0.02], c), cuisse = H.distanceTo(G), tibia = G.distanceTo(A);
+      assert.ok(Math.abs(A.y - h.pieds.sol - 0.095) < 0.01 && A.z < G.z && G.z < H.z, `${f.id} : pied décollé du plancher ou genou à l'envers`);
+      assert.ok(cuisse > 0.29 && cuisse < 0.48 && tibia > 0.27 && tibia < 0.46, `${f.id} : jambe de ${cuisse.toFixed(2)} + ${tibia.toFixed(2)} m`);
+      if (!ca.secours) assert.ok(Math.abs(G.x) + 0.05 < ca.carene.vitre(G.z, G.y), `${f.id} : genou dans la portière`);
+    }
+  }
+});
+
+test("sorties d'échappement : nombre cohérent avec le moteur et la fiche", () => {
+  const attendu: Record<string, number> = { griffe19: 2, tarn1800: 1, grenadine16: 1, isar23: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, yamaneko: 0, heritage: 2 };
+  for (const [id, n] of Object.entries(attendu)) {
+    const f = VOITURES.find((v) => v.id === id)!, ca = assembler({ id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
+    assert.equal(ca.bouches?.length ?? 0, n, `${id} : sorties d'échappement`);
   }
 });

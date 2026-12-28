@@ -106,7 +106,7 @@ export class BalisesLivraison {
     scene.add(this.clients.racine);
   }
 
-  suivre(actives: readonly MissionLivraison[], hauteurSol: (x: number, z: number) => number, temps: number) {
+  suivre(actives: readonly MissionLivraison[], hauteurSol: (x: number, z: number) => number, temps: number, pluie = false) {
     let idx = 0;
     for (const m of actives) {
       if (idx >= MAX_BALISES) break;
@@ -138,7 +138,7 @@ export class BalisesLivraison {
     }
     const dt = Math.max(0, Math.min(0.1, temps - this.tClients)); this.tClients = temps;
     for (const g of this.gens) flaner(g, dt, Math.random, false);
-    if (this.gens.length) this.clients.suivre(this.gens, temps);
+    if (this.gens.length) this.clients.suivre(this.gens, temps, pluie);
     for (let i = idx; i < MAX_BALISES; i++) {
       this.slots[i].groupe.visible = false;
     }

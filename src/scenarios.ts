@@ -39,7 +39,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: "reserve", nom: "Sur la réserve", genre: "voiture", vehicule: "muscle_v8", but: "Le V8 a soif et le réservoir est presque vide. Arrivez au phare avec le plus de carburant possible.", mesure: "reste", de: "rel-a1", vers: "rel-phare", circulation: "legere", carburant: 0.08, conso: 5, paliers: [0.1, 15, 28] },
   { id: "froler", nom: "À un cheveu", genre: "moto", vehicule: "sportive", but: "Deux minutes pour frôler le plus de véhicules possible, vite et sans les toucher.", mesure: "frolements", de: "Ligne droite A1", circulation: "dense", duree: 120, paliers: [3, 7, 12] },
   { id: "neuve", nom: "Zéro rayure", genre: "voiture", vehicule: "absolue", but: "Convoyez cette voiture neuve à travers une circulation très dense. Chaque choc compte.", mesure: "etat", de: "Autodrome (Circuit)", vers: "rel-ville", arret: true, circulation: "ultra", paliers: [85, 95, 100] },
-  { id: "glaciers", nom: "Ravitaillement des glaciers", genre: "voiture", vehicule: "mulet", but: "600 kg dans la benne et tout en montée. Gardez votre élan.", mesure: "temps", de: "rel-dunes", vers: "rel-glaciers", arret: true, circulation: "legere", charge: 600, paliers: [1.95, 1.6, 1.35] },
+  { id: "glaciers", nom: "Ravitaillement des glaciers", genre: "voiture", vehicule: "mulet", but: "600 kg dans la benne et tout en montée. Gardez votre élan.", mesure: "temps", de: "rel-glaciers", vers: "rel-belv", arret: true, circulation: "legere", charge: 600, paliers: [1.95, 1.6, 1.35] },
 ];
 
 export const NOMS_MEDAILLES = ["Aucune médaille", "Bronze", "Argent", "Or"] as const;

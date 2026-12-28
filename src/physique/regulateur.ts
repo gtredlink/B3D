@@ -1,0 +1,280 @@
+/**
+ * Régulateur de vitesse, simple ou adaptatif. `EQUIPEMENT` dit, fiche par fiche, ce que porte le modèle dont elle s'inspire, à son millésime,
+ * de série ou en option courante. Une fiche absente n'en a pas. Le conducteur électronique passe par les mêmes pédales que le joueur :
+ * il ne peut rien que le moteur et les freins ne puissent faire.
+ */
+import type { Usager } from "../trafic.ts";
+import { borne, lisse, table } from "./maths.ts";
+import type { Commandes, Vehicule } from "./vehicule.ts";
+
+export type TypeRegulateur = "aucun" | "simple" | "adaptatif";
+export interface Equipement {
+  regulateur: TypeRegulateur;
+  /** Première année du modèle à avoir reçu ce régulateur. */
+  annee: number;
+  /** Mise en marche à partir de cette allure, km/h. */
+  min: number;
+  max: number;
+  /** En dessous, l'électronique rend la main, km/h. */
+  coupure: number;
+  /** Adaptatif : suit jusqu'à l'arrêt complet et repart. */
+  arret?: boolean;
+  /** Rapport le plus bas accepté. */
+  rapport?: number;
+}
+export const SANS_REGULATEUR: Equipement = { regulateur: "aucun", annee: 0, min: 0, max: 0, coupure: 0 };
+const simple = (annee: number, plus: Partial<Equipement> = {}): Equipement => ({ regulateur: "simple", annee, min: 30, max: 200, coupure: 25, ...plus });
+const adaptatif = (annee: number, plus: Partial<Equipement> = {}): Equipement => ({ regulateur: "adaptatif", annee, min: 30, max: 180, coupure: 25, ...plus });
+/** Suit jusqu'à l'arrêt : boîte automatique, double embrayage ou électrique. */
+const complet = (annee: number, plus: Partial<Equipement> = {}) => adaptatif(annee, { coupure: 0, arret: true, ...plus });
+
+export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<string, Equipement> } = {
+  voiture: {
+    citadine: simple(2018), luciole: simple(2012), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), mulet: simple(2018),
+    rallye: simple(2008), kitsune_370: simple(2009), godai: simple(2009), isar343: simple(2001), kaminari: simple(1993), raiden: simple(1990),
+    gt3rs: simple(2018), gransport: simple(2017), sterling: simple(2018), stingray: simple(2022), vipere: simple(2015), riviera: simple(2016),
+    baroudeur: simple(2019), eclair_roadster: simple(2008),
+    // Boîte manuelle : la distance est tenue, mais jamais jusqu'à l'arrêt.
+    zephyr_r: adaptatif(2022), muscle_v8: adaptatif(2018, { coupure: 20 }), puce: adaptatif(2020), colosse: adaptatif(2022), kazoku: adaptatif(2015, { min: 40, coupure: 35 }),
+    berline_l6: complet(2019), m4: complet(2021), kitsune: complet(2022), "4x4": complet(2018), altair: complet(2021), avant_rs: complet(2019),
+    quadri: complet(2020), endurance: complet(2020), urus: complet(2018), ambassade: complet(2016),
+    mistral: complet(2017), gti7: complet(2013), gti: complet(2020), tribu: complet(2015), massif: complet(2016), taxi_elec: complet(2021), libellule: complet(2020),
+    shizuku: complet(2016), yamaneko: complet(2019), kotori: complet(2020), minato: complet(2019), hayama: complet(2019),
+    electrique: complet(2017, { max: 150 }), eclair_sr: complet(2017, { max: 150 }), eclair_y: complet(2020, { max: 150 }),
+    plaid: complet(2021, { max: 150 }), foudre_x: complet(2016, { max: 150 }), monolithe: complet(2023, { max: 150 }),
+  },
+  moto: {
+    triple: simple(2024, { min: 40, coupure: 35, rapport: 3 }), hayase900: simple(2025, { min: 40, coupure: 35, rapport: 3 }), gt: simple(2013), sportive: simple(2019),
+    epervier: simple(2015), bourdon: simple(2021), chamois1200: simple(2013), mouflon: simple(2018), grue: simple(2020),
+    mammouth: simple(2023), hibou: simple(2016), circaete: simple(2021), aspic: simple(2017), busard: simple(2021, { min: 31, rapport: 2 }), cigogne: simple(2001),
+    electrique: simple(2019), energica: simple(2018),
+    gerfaut: adaptatif(2021, { max: 160 }),
+  },
+};
+export const equipementDe = (genre: "moto" | "voiture", id: string): Equipement => EQUIPEMENT[genre][id] ?? SANS_REGULATEUR;
+
+/** Distances de l'adaptatif, en secondes derrière celui qui précède. */
+export const ECARTS = [{ nom: "Distance courte", t: 1.2 }, { nom: "Distance moyenne", t: 1.8 }, { nom: "Distance longue", t: 2.4 }] as const;
+/** Freinage le plus fort que l'électronique se permet, m/s². */
+export const FREIN_MAX = { voiture: 3, moto: 2 } as const;
+/** Angle (rad) au-delà duquel l'adaptatif d'une moto rend la main. */
+export const ANGLE_MAX = 0.7;
+const PORTEE = 160, LARGEUR_VOIE = 1.75, ARRET_COURT = 3;
+
+/** Où se trouve un point sur la route : `d` à droite du tracé, (tx, tz) sens du tracé. */
+export interface Situation { route: string; d: number; tx: number; tz: number }
+export type LecteurVoie = (x: number, z: number, y?: number, route?: string) => Situation | null;
+export interface Devant { gap: number; vit: number; usager: Usager }
+
+const ecartAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/**
+ * Celui qui précède dans la même voie, ou null. Sur une même route, on compare les places en travers de la chaussée. Sinon (carrefour, route
+ * inconnue), on se sert d'une propriété du cercle : entre deux points d'une même voie, la corde fait avec le nez la moitié du changement de cap.
+ */
+export function vehiculeDevant(v: Vehicule, usagers: readonly Usager[], voie: LecteurVoie | null = null, suivi: Usager | null = null): Devant | null {
+  const s = Math.sin(v.cap), c = Math.cos(v.cap), ici = voie?.(v.x, v.z, v.y) ?? null;
+  let mieux: Devant | null = null;
+  for (const o of usagers) {
+    const dx = o.x - v.x, dz = o.z - v.z, dist = Math.hypot(dx, dz);
+    if (dist > PORTEE || dist < 0.5 || Math.abs((o.y ?? v.y) - v.y) > 4 + dist * 0.12) continue;
+    const vue = Math.atan2(dx * c + dz * s, dx * s - dz * c);
+    if (Math.abs(vue) > 0.9) continue;
+    const libre = o.libre > 0, tourne = ecartAngle(o.cap - v.cap), marge = LARGEUR_VOIE + (o === suivi ? 0.35 : 0);
+    const la = ici && voie!(o.x, o.z, o.y, ici.route);
+    if (la) {
+      const sens = (cap: number, p: Situation) => Math.sin(cap) * p.tx - Math.cos(cap) * p.tz;
+      if (!libre && sens(o.cap, la) * sens(v.cap, ici) < 0.2) continue; // il vient en face, ou il traverse
+      if (Math.abs(la.d - ici.d) > marge) continue;
+    } else {
+      if (!libre && Math.cos(tourne) < 0.5) continue;
+      if (Math.abs(dist * Math.sin(vue - (libre ? 0 : tourne / 2))) > marge) continue;
+    }
+    const gap = dist - v.gabarit.demiLongueur - o.dL;
+    if (!mieux || gap < mieux.gap) mieux = { gap, vit: libre ? Math.max(0, o.vx * s - o.vz * c) : Math.max(0, o.vit), usager: o };
+  }
+  return mieux;
+}
+
+/** Accélération que donne la pédale enfoncée sur le rapport engagé, m/s² : la même demande donne le même effort sur une citadine et une supercar. */
+function autorite(v: Vehicule): number {
+  const f = v.fiche as unknown as { couple: readonly (readonly [number, number])[]; rayonRoue?: number; rayonArriere?: number }, r = f.rayonRoue ?? f.rayonArriere ?? 0.3;
+  const d = Math.abs((v as unknown as { demult(r: number): number }).demult(v.rapport)) || 5;
+  return borne((table(f.couple, Math.max(v.fiche.rupteur * 0.15, ((v.u / r) * d * 60) / (2 * Math.PI))) * d) / (r * v.masse), 0.5, 12);
+}
+function autoriteFrein(v: Vehicule): number {
+  const f = v.fiche as unknown as { freinAvant: number; freinArriere: number; rayonRoue?: number; rayonAvant?: number };
+  return borne(v.genre === "voiture" ? (2 * (f.freinAvant + f.freinArriere)) / (f.rayonRoue! * v.masse) : f.freinAvant / (f.rayonAvant! * v.masse), 4, 30);
+}
+
+export class Regulateur {
+  readonly equipement: Equipement;
+  actif = false;
+  /** Vitesse demandée, km/h ; gardée en mémoire après une coupure, 0 si aucune. */
+  consigne = 0;
+  /** Rang dans `ECARTS`. */
+  ecart = 1;
+  devant: Devant | null = null;
+  /** Le freinage permis ne suffit pas : au conducteur d'agir. */
+  alerte = false;
+  /** À l'arrêt derrière un véhicule. */
+  arrete = false;
+  /** Message à montrer une fois ; à vider après lecture. */
+  avis = "";
+  /** Limitation du tronçon, km/h, quand le jeu la connaîtra. */
+  limite: number | null = null;
+  private effort = 0; private accel = 0; private voulue = 0; private uAvant: number | null = null; private xAvant = 0; private zAvant = 0;
+  private vu = 0; private perdu = 0; private glisse = 0; private tempsArret = 0; private final = 0; private invite = false;
+
+  constructor(e: Equipement) { this.equipement = e; }
+  get present() { return this.equipement.regulateur !== "aucun"; }
+  get adaptatif() { return this.equipement.regulateur === "adaptatif"; }
+
+  private refus(v: Vehicule): string {
+    const e = this.equipement;
+    if (!this.present) return "Ce véhicule n'a pas de régulateur";
+    if (v.chute || v.panneSeche || v.rapport < 1 || v.u * 3.6 < e.min - 0.5) return `Régulateur : à partir de ${e.min} km/h`;
+    if (e.rapport && v.rapport < e.rapport) return `Régulateur : à partir du rapport ${e.rapport}`;
+    return "";
+  }
+  private lancer(v: Vehicule, gaz: number) {
+    this.actif = true; this.alerte = this.arrete = false; this.final = this.glisse = this.tempsArret = 0;
+    this.effort = gaz * autorite(v); this.uAvant = null; this.xAvant = v.x; this.zAvant = v.z; this.voulue = this.accel = v.accelLong;
+  }
+  /** Bouton principal : tient l'allure du moment, ou coupe. */
+  basculer(v: Vehicule, gaz = 0): string {
+    if (this.actif) { this.couper(); return "Régulateur coupé"; }
+    const r = this.refus(v); if (r) return r;
+    this.consigne = Math.round(borne(v.u * 3.6, this.equipement.min, this.equipement.max));
+    this.lancer(v, gaz);
+    return `Régulateur : ${this.consigne} km/h`;
+  }
+  /** Reprend la dernière vitesse demandée ; à l'arrêt derrière un véhicule, redonne le départ. */
+  reprendre(v: Vehicule, gaz = 0): string {
+    if (this.actif) { if (!this.arrete) return ""; this.tempsArret = 0; return "Régulateur : départ"; }
+    if (this.present && !this.consigne) return "Aucune vitesse en mémoire";
+    const r = this.refus(v); if (r) return r;
+    this.lancer(v, gaz);
+    return `Régulateur : ${this.consigne} km/h`;
+  }
+  /** Consigne plus haute ou plus basse. Par pas de 5, on tombe sur un compte rond. */
+  regler(pas: number): string {
+    if (!this.present || !this.consigne) return "";
+    const p = Math.abs(pas), n = p > 1 ? (pas > 0 ? Math.floor(this.consigne / p + 1) : Math.ceil(this.consigne / p - 1)) * p : this.consigne + pas;
+    this.consigne = borne(n, this.equipement.min, this.equipement.max);
+    return `Régulateur : ${this.consigne} km/h`;
+  }
+  ecartSuivant(): string { if (!this.adaptatif) return ""; this.ecart = (this.ecart + 1) % ECARTS.length; return ECARTS[this.ecart].nom; }
+  /** Accroche pour les limitations par tronçon : cale la consigne sur la limite connue. */
+  calerSurLimite(): string {
+    if (!this.present || !this.limite || !this.consigne) return "";
+    this.consigne = borne(this.limite, this.equipement.min, this.equipement.max);
+    return `Régulateur : ${this.consigne} km/h`;
+  }
+  couper(raison = "") {
+    if (this.actif && raison) this.avis = `Régulateur coupé : ${raison}`;
+    this.actif = this.arrete = this.alerte = false; this.devant = null; this.vu = this.perdu = this.final = 0;
+  }
+
+  /** Pédales réellement appliquées : celles du joueur, complétées par l'électronique. À appeler une fois par image. */
+  conduire(cmd: Commandes, v: Vehicule, dt: number, usagers: readonly Usager[] = [], voie: LecteurVoie | null = null): Commandes {
+    const du = this.uAvant === null ? 0 : v.u - this.uAvant; this.uAvant = v.u;
+    const saut = Math.hypot(v.x - this.xAvant, v.z - this.zAvant) > 8 + v.vitesse * dt * 2; this.xAvant = v.x; this.zAvant = v.z;
+    if (dt <= 0) return cmd;
+    const freine = Math.max(cmd.freinAvant, cmd.freinArriere, cmd.freinMain) > 0.05;
+    if (!this.actif) {
+      // Main rendue en plein freinage : les freins restent serrés un instant, le temps que le conducteur appuie.
+      if (this.final > 0) {
+        this.final -= dt;
+        if (freine || cmd.gaz > 0.05 || v.u < 1.5 || v.chute) this.final = 0;
+        else return this.freiner(cmd, v, FREIN_MAX[v.genre] * Math.min(1, this.final / 0.6));
+      }
+      return cmd;
+    }
+    const e = this.equipement, max = FREIN_MAX[v.genre], kmh = v.u * 3.6;
+    this.glisse = v.absActif > 0.2 || v.tcActif > 0.35 ? this.glisse + dt : 0;
+    if (saut) this.couper(); // véhicule replacé ailleurs
+    else if (v.chute) this.couper("chute");
+    else if (Math.abs(du) > 1.2 + 14 * dt) this.couper("choc");
+    else if (freine || cmd.embrayage > 0.5) this.couper();
+    else if (v.rapport < 1) this.couper("point mort");
+    else if (v.panneSeche) this.couper("panne");
+    else if (this.glisse > 0.15) this.couper("adhérence");
+    else if (v.genre === "moto" && this.adaptatif && Math.abs(v.roulis) > ANGLE_MAX) this.couper("inclinaison");
+    else if (!e.arret && kmh < e.coupure) this.couper("vitesse trop basse");
+    if (!this.actif) return cmd;
+
+    this.accel += (du / dt - this.accel) * Math.min(1, dt / 0.2);
+    let voulue = borne(0.4 * (this.consigne / 3.6 - v.u), -1.2, 1.2), vif = 1.3;
+    if (this.adaptatif) {
+      this.suivre(v, dt, usagers, voie);
+      const d = this.devant;
+      if (d) {
+        // Modèle du conducteur : il veut quelques mètres, un temps d'avance, et de quoi effacer l'écart de vitesse sans dépasser 2 m/s².
+        const approche = v.u - d.vit, but = 4 + ECARTS[this.ecart].t * v.u + Math.max(0, (v.u * approche) / (2 * Math.sqrt(1.2 * 2)));
+        const suit = 1.2 * (1 - (but / Math.max(0.5, d.gap)) ** 2);
+        if (suit < voulue) { voulue = Math.max(-max, suit); vif = suit < -1 ? 6 : 2.5; }
+        const besoin = approche > 0 ? approche ** 2 / (2 * Math.max(0.3, d.gap - 1)) : 0;
+        if (besoin > max * 1.08 && v.u > 2) { this.couper(); this.alerte = true; this.final = 2.5; this.avis = "Freinez !"; return this.freiner(cmd, v, max); }
+      } else if (this.perdu > 0) voulue = Math.min(voulue, 0); // cible perdue dans un virage serré : on attend avant de relancer
+      if (this.tenirArret(v, d, cmd, dt)) return { ...cmd, gaz: 0, freinAvant: 0.25, freinArriere: 0.25, freinMain: 1 };
+    }
+    // En virage appuyé, on ne relance pas.
+    voulue = Math.min(voulue, 1.2 * (1 - lisse(2.5, 5, Math.abs(v.u * v.lacet))));
+    this.voulue += borne(voulue - this.voulue, -vif * dt, Math.min(vif, 1.6) * dt);
+
+    const pleine = autorite(v), manque = this.voulue - this.accel, demande = this.effort + 0.35 * manque, gaz = borne(demande / pleine, 0, 1);
+    if (cmd.gaz > gaz + 0.01 && cmd.gaz > 0.03) { this.voulue = Math.min(this.accel, 0); return cmd; } // le conducteur accélère lui-même : il passe devant, la consigne attend
+    this.effort = borne(this.effort + 1.7 * manque * dt, this.adaptatif ? -max * 1.4 : -0.25, pleine);
+    if (this.adaptatif && demande < -0.3) return this.freiner(cmd, v, Math.min(max * 1.3, -demande - 0.3));
+    return { ...cmd, gaz: Math.max(cmd.gaz, gaz) };
+  }
+
+  private freiner(cmd: Commandes, v: Vehicule, decel: number): Commandes {
+    const f = borne(decel / autoriteFrein(v), 0, 0.6);
+    return { ...cmd, gaz: 0, freinAvant: Math.max(cmd.freinAvant, f), freinArriere: Math.max(cmd.freinArriere, v.genre === "moto" ? f * 0.4 : f) };
+  }
+
+  /** Une cible compte après un quart de seconde dans la voie, tout de suite si elle est proche ; perdue, elle est oubliée après une demi-seconde. */
+  private suivre(v: Vehicule, dt: number, usagers: readonly Usager[], voie: LecteurVoie | null) {
+    const d = vehiculeDevant(v, usagers, voie, this.devant?.usager ?? null);
+    if (d) {
+      this.vu += dt; this.perdu = 1.2;
+      if (this.devant || this.vu > 0.25 || d.gap < v.u * 0.8) this.devant = d;
+    } else {
+      this.vu = 0; this.perdu = Math.max(0, this.perdu - dt);
+      if (this.devant && this.perdu < 0.7) this.devant = null;
+    }
+  }
+
+  /** Arrêt derrière un véhicule : tenu au frein, repart seul si l'arrêt est bref, sinon sur un appui de reprise ou d'accélérateur. */
+  private tenirArret(v: Vehicule, d: Devant | null, cmd: Commandes, dt: number): boolean {
+    if (!this.equipement.arret) return false;
+    if (!this.arrete) {
+      if (v.u > 0.25 || !d || d.vit > 0.6 || d.gap > 7) return false;
+      this.arrete = true; this.tempsArret = 0;
+    }
+    this.tempsArret += dt;
+    const part = !d || d.vit > 0.8 || d.gap > 7;
+    if (cmd.gaz > 0.05 || (part && this.tempsArret < ARRET_COURT)) { this.arrete = false; this.effort = 0; this.voulue = 0; return false; }
+    if (part && !this.invite) { this.avis = "Reprise ou accélérateur pour repartir"; this.invite = true; }
+    if (!part) this.invite = false;
+    return true;
+  }
+}
+
+/** Bouton + ou − : un appui bref vaut 5 km/h, un appui tenu défile de 1 en 1. */
+export class AppuiLong {
+  private sens = 0; private t = 0; private defile = false;
+  suivre(sens: number, dt: number): number {
+    if (sens !== this.sens) {
+      const bref = this.sens && !this.defile ? this.sens * 5 : 0;
+      this.sens = sens; this.t = 0; this.defile = false;
+      return bref;
+    }
+    if (!sens) return 0;
+    this.t += dt;
+    if (this.t < (this.defile ? 0.14 : 0.45)) return 0;
+    this.t = 0; this.defile = true;
+    return sens;
+  }
+}

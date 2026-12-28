@@ -123,6 +123,8 @@ function berlineArc(kx: number, ky: number, lame: boolean): Portrait {
 }
 
 export const ELECTRIQUES: Record<string, Portrait> = {
+  // Tôle plane : le dessin propre est dans autoDetails.ts, ici seulement les passages de roue fermés et les portes sans poignée.
+  monolithe: { archesPleines: true, sansPoignee: true },
   electrique: berlineArc(1, 1, false),
   eclair_sr: berlineArc(1, 1, false),
   taxi_elec: berlineArc(4.80 / 4.72, 1.47 / 1.44, true),

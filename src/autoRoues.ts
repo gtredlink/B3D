@@ -76,11 +76,11 @@ const cache = new Map<string, THREE.BufferGeometry>();
 export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin = 1, ancien = false): THREE.BufferGeometry {
   const cle = `${r.toFixed(3)}|${l.toFixed(3)}|${style}|${couleur}|${fin}|${ancien}`, deja = cache.get(cle);
   if (deja) return deja;
-  const so = new Soupe(), seg = fin >= 1 ? 36 : 16, d = l / 2, rj = r * (ancien || style === "tole" ? 0.6 : style === "six" ? 0.6 : 0.69), GOMME = 0x131315;
+  const so = new Soupe(), seg = fin >= 1 ? 32 : 16, d = l / 2, rj = r * (ancien || style === "tole" ? 0.6 : style === "six" ? 0.6 : 0.69), GOMME = 0x131315;
   // Pneu : flanc intérieur, épaule, bande de roulement rainurée, épaule, flanc extérieur bombé.
   const e = Math.min(0.03, (r - rj) * 0.35);
   const bande: [number, number][] = fin >= 1
-    ? [[r - e * 0.55, -d + e * 0.4], [r, -d + e], [r, -d * 0.42], [r - 0.006, -d * 0.36], [r - 0.006, -d * 0.3], [r, -d * 0.24], [r, d * 0.24], [r - 0.006, d * 0.3], [r - 0.006, d * 0.36], [r, d * 0.42], [r, d - e], [r - e * 0.55, d - e * 0.4]]
+    ? [[r - e * 0.55, -d + e * 0.4], [r, -d + e], [r, -d * 0.4], [r - 0.007, -d * 0.33], [r, -d * 0.26], [r, d * 0.26], [r - 0.007, d * 0.33], [r, d * 0.4], [r, d - e], [r - e * 0.55, d - e * 0.4]]
     : [[r - e * 0.55, -d + e * 0.4], [r, -d + e], [r, d - e], [r - e * 0.55, d - e * 0.4]];
   so.geo(tour([[rj, -d * 0.86], [rj + (r - rj) * 0.5, -d], ...bande, [rj + (r - rj) * 0.5, d + 0.004], [rj + 0.004, d * 0.9], [rj, d * 0.84]], seg), M.GOMME, GOMME);
   // Jante : rebord, puits et fond.

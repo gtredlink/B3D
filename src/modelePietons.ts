@@ -3,111 +3,223 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { toon } from "./formes.ts";
 import type { Pieton } from "./pietons.ts";
 
-/** Passants dessinés par pièces instanciées : une vingtaine d'appels de dessin pour toute la foule. Cotes pour 1,75 m, avant = −z. */
-const HANCHE = 0.9, CUISSE = 0.42, TIBIA = 0.4, PIED = 0.08, EPAULE = 1.41, BRAS = 0.28;
+/**
+ * Passants dessinés par pièces instanciées : une vingtaine d'appels de dessin pour toute la foule. Cotes pour 1,75 m, avant = −z.
+ * Chaque pièce porte jusqu'à trois teintes par personne (`zone` 0, 1, 2) : manche courte et bras nu, chaussure et semelle, rayures…
+ * sortent ainsi du même maillage.
+ */
+const HANCHE = 0.9, CUISSE = 0.42, TIBIA = 0.4, PIED = 0.08, EPAULE = 1.375, BRAS = 0.28, COU = 1.47;
 
-const profil = (pts: [number, number][], n = 12) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
-/** Membre fuselé aux bouts arrondis, articulé en haut, pendant vers −y. */
-const membre = (r0: number, r1: number, L: number) => profil([[0.001, -L - r1 * 0.7], [r1 * 0.75, -L - r1 * 0.35], [r1, -L], [r0 * 1.02, -L * 0.35], [r0, 0], [r0 * 0.7, r0 * 0.6], [0.001, r0 * 0.85]], 9);
-const boule = (rx: number, ry: number, rz: number, x = 0, y = 0, z = 0, w = 10, h = 8, ...reste: number[]) => new THREE.SphereGeometry(1, w, h, ...reste).scale(rx, ry, rz).translate(x, y, z);
-/** Fusion avec teinte propre : 1 = couleur de l'instance, 0 = noir. */
-function unir(...p: [THREE.BufferGeometry, number][]) {
-  const g = mergeGeometries(p.map(([o, t]) => { const n = o.getAttribute("position").count; o.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(t), 3)); return o; }))!;
+/** Anneau d'une forme : hauteur, demi-largeur, demi-profondeur, recul, carré (2 = ellipse), zone de la bande au-dessus. */
+type Anneau = [y: number, x: number, z: number, c?: number, n?: number, zone?: number];
+/** Peau tendue sur des anneaux, de bas en haut. `arc` : ouverture devant (rad) ; `relief` : retouche d'un point (angle depuis l'avant). */
+function tendre(A: Anneau[], seg: number, o: { arc?: number; relief?: (p: THREE.Vector3, angle: number) => void } = {}) {
+  const N = A.length, arc = o.arc ?? 0, G = A.map(([y, x, z, c = 0, n = 2]) => Array.from({ length: seg + 1 }, (_, j) => {
+    const a = arc / 2 + (j / seg) * (Math.PI * 2 - arc), s = Math.sin(a), k = Math.cos(a), f = (v: number) => Math.sign(v) * Math.abs(v) ** (2 / n), p = new THREE.Vector3(-x * f(s), y, c - z * f(k));
+    o.relief?.(p, Math.min(a, Math.PI * 2 - a)); return p;
+  }));
+  const pos: number[] = [], nor: number[] = [], zone: number[] = [], idx: number[] = [], u = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3();
+  const rang = (i: number, z: number) => {
+    const d = pos.length / 3;
+    for (let j = 0; j <= seg; j++) {
+      u.subVectors(G[i][arc ? Math.min(seg, j + 1) : (j + 1) % seg || (j === seg ? 1 : seg)], G[i][arc ? Math.max(0, j - 1) : (j || seg) - 1]); v.set(0, 0, 0); if (i < N - 1) v.add(w.subVectors(G[i + 1][j], G[i][j]).normalize()); if (i) v.add(w.subVectors(G[i][j], G[i - 1][j]).normalize());
+      u.cross(v).normalize(); const p = G[i][j]; pos.push(p.x, p.y, p.z); nor.push(u.x, u.y, u.z); zone.push(z);
+    }
+    return d;
+  };
+  let bas = -1;
+  for (let i = 0; i < N - 1; i++) {
+    const z = A[i][5] ?? 0; if (bas < 0 || z !== (A[i - 1][5] ?? 0)) bas = rang(i, z); const haut = rang(i + 1, z);
+    for (let j = 0; j < seg; j++) { const a = bas + j, b = haut + j; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    bas = haut;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("zone", new THREE.Float32BufferAttribute(zone, 1)); g.setIndex(idx); return g;
+}
+const boule = (rx: number, ry: number, rz: number, x = 0, y = 0, z = 0, w = 8, h = 6, ...reste: number[]) => new THREE.SphereGeometry(1, w, h, ...reste).scale(rx, ry, rz).translate(x, y, z);
+const pave = (a: number, b: number, c: number, x: number, y: number, z: number) => new THREE.BoxGeometry(a, b, c).translate(x, y, z);
+/** Fusion : nuance propre à chaque morceau (1 = teinte pleine, 0 = noir) et zone de teinte, si le morceau n'a pas les siennes. */
+function unir(...p: [g: THREE.BufferGeometry, nuance?: number, zone?: number][]) {
+  const g = mergeGeometries(p.map(([o, t = 1, z = 0]) => {
+    const n = o.getAttribute("position").count; o.deleteAttribute("uv"); o.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(t), 3));
+    if (!o.getAttribute("zone")) o.setAttribute("zone", new THREE.BufferAttribute(new Float32Array(n).fill(z), 1)); return o;
+  }))!;
   p.forEach(([o]) => o.dispose()); return g;
 }
+/** Coupe un buste en bandes : encolure (zone 1) et rayures (zone 2), sans changer sa forme. */
+function rayer(A: Anneau[]): Anneau[] {
+  const coupes: [number, number][] = [[0, 0]]; for (let y = 0.945; y < 1.3; y += 0.058) coupes.push([y, 2], [y + 0.022, 0]); coupes.push([1.438, 1]);
+  const zone = (y: number) => coupes.filter(([c]) => c <= y + 1e-6).at(-1)![1], y1 = A[A.length - 1][0];
+  const ys = [...new Set([...A.map((a) => a[0]), ...coupes.map((c) => c[0]).filter((y) => y > A[0][0] && y < y1)])].sort((a, b) => a - b).filter((y, i, t) => !i || y - t[i - 1] > 0.004 || coupes.some((c) => c[0] === y));
+  return ys.map((y) => { const i = Math.max(0, A.findIndex((a) => a[0] >= y) - 1), a = A[i], b = A[i + 1], f = (y - a[0]) / (b[0] - a[0]), av = A[i - 1] ?? a, ap = A[i + 2] ?? b, L = b[0] - a[0];
+    // Courbe lissée : une bande de plus ne fait pas de pli.
+    const m = (k: number, d = 0) => { const v = (q: Anneau) => (q[k] ?? d) as number, p0 = ((v(b) - v(av)) / (b[0] - av[0])) * L, p1 = ((v(ap) - v(a)) / (ap[0] - a[0])) * L, f2 = f * f, f3 = f2 * f; return v(a) * (2 * f3 - 3 * f2 + 1) + p0 * (f3 - 2 * f2 + f) + v(b) * (3 * f2 - 2 * f3) + p1 * (f3 - f2); };
+    return [y, m(1), m(2), m(3), m(4, 2), zone(y)]; });
+}
+const BUSTE_H: Anneau[] = [[0.845, 0.162, 0.144, 0, 2.5], [0.95, 0.15, 0.108, 0, 2.3], [1.07, 0.15, 0.103, 0, 2.3], [1.2, 0.167, 0.112, -0.003, 2.4], [1.31, 0.18, 0.108, 0, 2.5], [1.375, 0.17, 0.094, 0.004, 2.4], [1.42, 0.128, 0.078, 0.007, 2.2], [1.45, 0.08, 0.065, 0.008], [1.466, 0.058, 0.056, 0.008]];
+const BUSTE_F: Anneau[] = [[0.845, 0.165, 0.143, 0, 2.4], [0.95, 0.15, 0.112, 0, 2.2], [1.08, 0.123, 0.09, 0, 2.2], [1.19, 0.137, 0.094, 0, 2.2], [1.26, 0.148, 0.098, 0, 2.2], [1.32, 0.154, 0.095, 0.002, 2.3], [1.375, 0.145, 0.084, 0.005, 2.3], [1.42, 0.108, 0.07, 0.007, 2.2], [1.45, 0.07, 0.06, 0.008], [1.466, 0.053, 0.053, 0.008]];
+const poitrine = (p: THREE.Vector3, a: number) => { if (a < 1.35) p.z -= 0.034 * Math.exp(-(((p.y - 1.255) / 0.062) ** 2)) * Math.cos(a / 0.86) ** 0.6 * (1 - 0.3 * Math.exp(-((a / 0.3) ** 2))); };
+/** Chaussure ou pied nu (zone 1), semelle et lanière (zone 2). */
+const soulier = (): [THREE.BufferGeometry, number, number][] => [
+  [tendre([[-0.462, 0.043, 0.122, -0.044, 2.4], [-0.44, 0.041, 0.112, -0.038, 2.3], [-0.415, 0.036, 0.075, -0.012], [-0.385, 0.033, 0.042, 0.004], [-0.37, 0.028, 0.034, 0.004]], 10), 1, 1],
+  [tendre([[-0.4801, 0.002, 0.005, -0.044], [-0.48, 0.045, 0.126, -0.044, 2.5], [-0.46, 0.046, 0.127, -0.044, 2.5], [-0.459, 0.03, 0.09, -0.044, 2.4]], 10), 0.9, 2],
+  [new THREE.CylinderGeometry(1, 1, 0.024, 10).rotateX(Math.PI / 2).scale(0.044, 0.05, 1).translate(0, -0.456, -0.082), 1, 2]].map(([g, n, z]) => { const G = g as THREE.BufferGeometry; G.deleteAttribute("zone"); return [G, n as number, z as number]; });
 
 const GEOS = {
-  tete: () => unir([boule(0.078, 0.112, 0.092, 0, 1.615, 0, 12, 9), 1], [boule(0.052, 0.05, 0.05, 0, 1.55, -0.032), 1], [profil([[0.05, 1.42], [0.046, 1.5], [0.05, 1.55]]), 0.94],
-    [boule(0.012, 0.02, 0.018, 0, 1.6, -0.094, 6, 5), 0.95], [boule(0.011, 0.008, 0.006, -0.031, 1.63, -0.084, 6, 5), 0.06], [boule(0.011, 0.008, 0.006, 0.031, 1.63, -0.084, 6, 5), 0.06],
-    [boule(0.024, 0.005, 0.006, 0, 1.562, -0.082, 6, 4), 0.55], [boule(0.012, 0.024, 0.015, -0.079, 1.61, 0.005, 6, 5), 0.95], [boule(0.012, 0.024, 0.015, 0.079, 1.61, 0.005, 6, 5), 0.95]),
-  court: () => unir([boule(0.087, 0.107, 0.1, 0, 1.633, 0.011, 12, 7, 0, 6.2832, 0, 1.45).rotateX(0), 1], [boule(0.08, 0.08, 0.062, 0, 1.625, 0.045), 0.95]),
-  long: () => unir([boule(0.09, 0.11, 0.102, 0, 1.632, 0.011, 12, 7, 0, 6.2832, 0, 1.42), 1], [boule(0.092, 0.17, 0.06, 0, 1.535, 0.055), 0.95]),
-  chignon: () => unir([boule(0.087, 0.107, 0.1, 0, 1.633, 0.011, 12, 7, 0, 6.2832, 0, 1.45), 1], [boule(0.08, 0.075, 0.06, 0, 1.63, 0.045), 0.95], [boule(0.045, 0.045, 0.045, 0, 1.7, 0.1), 1]),
-  casquette: () => unir([boule(0.092, 0.098, 0.104, 0, 1.655, 0.004, 16, 8, 0, 6.2832, 0, 1.57), 1], [boule(0.07, 0.009, 0.075, 0, 1.66, -0.115, 12, 6), 0.8]),
-  busteH: () => unir([profil([[0.166, 0.84], [0.166, 0.88], [0.162, 0.96], [0.157, 1.06], [0.175, 1.22], [0.192, 1.33], [0.178, 1.395], [0.12, 1.44], [0.052, 1.475], [0.001, 1.475]], 16).scale(1, 1, 0.7), 1]),
-  busteF: () => unir([profil([[0.168, 0.84], [0.168, 0.88], [0.156, 0.96], [0.124, 1.08], [0.142, 1.21], [0.161, 1.32], [0.15, 1.39], [0.098, 1.435], [0.048, 1.475], [0.001, 1.475]], 16).scale(1, 1, 0.72), 1], [boule(0.12, 0.1, 0.05, 0, 1.255, -0.058, 16, 12), 1]),
-  // Veste ouverte : pans séparés devant, sur le haut.
-  veste: () => unir([new THREE.LatheGeometry([[0.186, 0.8], [0.178, 0.95], [0.172, 1.08], [0.192, 1.24], [0.203, 1.35], [0.176, 1.42], [0.095, 1.47]].map(([r, y]) => new THREE.Vector2(r, y)), 18, Math.PI + 0.3, 6.2832 - 0.6).scale(1, 1, 0.76), 1]),
-  bassin: () => unir([boule(0.15, 0.1, 0.1, 0, 0.9, 0), 1]),
-  jupe: () => unir([profil([[0.262, 0.52], [0.258, 0.54], [0.222, 0.74], [0.184, 0.93], [0.172, 0.985], [0.1, 0.995]], 18).scale(1, 1, 0.98), 1]),
-  cuisse: () => unir([membre(0.082, 0.058, CUISSE), 1]),
-  tibia: () => unir([membre(0.056, 0.04, TIBIA), 1]),
-  soulier: () => unir([boule(0.046, 0.042, 0.075, 0, -TIBIA - 0.034, -0.012, 10, 7), 1], [boule(0.045, 0.032, 0.075, 0, -TIBIA - 0.045, -0.085, 10, 7), 1], [new THREE.BoxGeometry(0.078, 0.018, 0.21).translate(0, -TIBIA - 0.071, -0.05), 0.55]),
-  bras: () => unir([membre(0.056, 0.041, BRAS), 1]),
-  avant: () => unir([membre(0.038, 0.028, 0.23), 1]),
-  main: () => unir([boule(0.027, 0.05, 0.036, 0, -0.3, -0.004, 9, 7), 1]),
-  dos: () => unir([boule(0.13, 0.19, 0.08, 0, 1.2, 0.155), 1], [boule(0.095, 0.085, 0.04, 0, 1.12, 0.22), 0.8]),
-  cabas: () => unir([new THREE.BoxGeometry(0.07, 0.2, 0.26).translate(0, -0.52, 0), 1], [new THREE.TorusGeometry(0.075, 0.008, 5, 12, Math.PI).rotateY(Math.PI / 2).translate(0, -0.42, 0), 0.7]),
-  telephone: () => unir([new THREE.BoxGeometry(0.07, 0.014, 0.14).translate(0, -0.33, -0.02), 1]),
+  // Zone 1 : sourcils ; zone 2 : barbe, ou la peau.
+  tete: () => {
+    const crane = (k: number, ...reste: number[]) => {
+      const g = boule(0.077 * k, 0.115 * k, 0.094 * k, 0, 1.615, 0, 12, ...(reste as [number])), P = g.getAttribute("position");
+      for (let i = 0; i < P.count; i++) { const b = Math.max(0, 1.6 - P.getY(i)) / 0.1; P.setX(i, P.getX(i) * (1 - 0.24 * b * b)); if (P.getZ(i) > 0) P.setZ(i, P.getZ(i) * (1 - 0.35 * b)); }
+      return g;
+    };
+    return unir([crane(1, 9)], [tendre([[1.405, 0.074, 0.06, 0.01], [1.44, 0.054, 0.052, 0.01], [1.48, 0.046, 0.048, 0.01], [1.56, 0.047, 0.05, 0.008]], 9), 0.95], [boule(0.012, 0.022, 0.017, 0, 1.598, -0.093, 6, 4), 0.97],
+      [boule(0.01, 0.008, 0.006, -0.03, 1.626, -0.085, 6, 4), 0.06], [boule(0.01, 0.008, 0.006, 0.03, 1.626, -0.085, 6, 4), 0.06], [boule(0.017, 0.004, 0.006, -0.031, 1.646, -0.084, 5, 3), 0.9, 1], [boule(0.017, 0.004, 0.006, 0.031, 1.646, -0.084, 5, 3), 0.9, 1],
+      [boule(0.021, 0.005, 0.006, 0, 1.558, -0.085, 6, 3), 0.62], [boule(0.011, 0.024, 0.015, -0.077, 1.61, 0.008, 5, 4), 0.93], [boule(0.011, 0.024, 0.015, 0.077, 1.61, 0.008, 5, 4), 0.93],
+      [crane(1.035, 4, 0, Math.PI * 2, 1.93, 1.2), 1, 2]);
+  },
+  // Pattes sur les tempes, front dégagé, un peu de volume devant.
+  court: () => {
+    const g = boule(0.087, 0.112, 0.105, 0, 0, 0, 14, 7, 0, 6.2832, 0, 1.6).rotateX(0.5).translate(0, 1.636, 0.01), P = g.getAttribute("position");
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (y > 1.69 && z < 0.02) P.setY(i, y + 0.012 * Math.min(1, (0.02 - z) / 0.06));
+      if (i >= P.count - 15) P.setY(i, y + (Math.abs(x) > 0.055 && z < 0.03 ? -0.03 : z < -0.05 ? 0.008 * Math.sin(x * 90) : 0));
+    }
+    g.computeVertexNormals(); return unir([g]);
+  },
+  long: () => unir([tendre([[1.39, 0.05, 0.02, 0.065], [1.43, 0.082, 0.034, 0.062], [1.53, 0.093, 0.052, 0.05], [1.62, 0.092, 0.06, 0.042], [1.7, 0.06, 0.05, 0.035]], 10), 0.96]),
+  /** Chignon, queue de cheval ou volume bouclé selon l'échelle. */
+  meche: () => unir([boule(1, 1, 1, 0, 0, 0, 9, 7), 0.97]),
+  casquette: () => unir([boule(0.091, 0.1, 0.105, 0, 1.652, 0.006, 12, 6, 0, 6.2832, 0, 1.57)], [boule(0.066, 0.008, 0.07, 0, 1.657, -0.118, 10, 4), 0.9, 1]),
+  chapeau: () => unir([tendre([[1.671, 0.09, 0.1, 0.005], [1.662, 0.165, 0.178, 0.005], [1.67, 0.166, 0.179, 0.005], [1.682, 0.092, 0.102, 0.005, 2, 1], [1.712, 0.09, 0.1, 0.005], [1.765, 0.078, 0.088, 0.005], [1.782, 0.05, 0.06, 0.005], [1.78, 0.002, 0.002, 0.005]], 14)]),
+  lunettes: () => unir([boule(0.024, 0.017, 0.007, -0.03, 1.626, -0.092, 8, 4)], [boule(0.024, 0.017, 0.007, 0.03, 1.626, -0.092, 8, 4)], [pave(0.13, 0.006, 0.005, 0, 1.632, -0.08)], [pave(0.005, 0.006, 0.09, -0.077, 1.632, -0.043)], [pave(0.005, 0.006, 0.09, 0.077, 1.632, -0.043)]),
+  busteH: () => unir([tendre(rayer(BUSTE_H), 14)]),
+  busteF: () => unir([tendre(rayer(BUSTE_F), 16, { relief: poitrine })]),
+  // Chemise ou blouson ouvert : pans séparés devant ; zone 1 : bandes des gilets.
+  veste: () => unir([tendre([[0.8, 0.184, 0.162, 0, 2.5], [0.87, 0.178, 0.151, 0, 2.5], [0.98, 0.168, 0.128, 0, 2.3, 1], [1.02, 0.166, 0.126, 0, 2.3], [1.08, 0.165, 0.126, -0.002, 2.3], [1.2, 0.18, 0.136, -0.006, 2.4, 1], [1.24, 0.186, 0.134, -0.006, 2.4], [1.32, 0.193, 0.124, 0, 2.5], [1.385, 0.178, 0.106, 0.005, 2.4], [1.435, 0.125, 0.085, 0.01, 2.2], [1.475, 0.072, 0.068, 0.012]], 16, { arc: 0.62 })]),
+  bassin: () => unir([boule(0.152, 0.1, 0.112, 0, 0.9, 0, 10, 6)]),
+  jupe: () => unir([tendre([[0.52, 0.225, 0.205, 0, 2, 1], [0.555, 0.221, 0.2], [0.74, 0.197, 0.172], [0.9, 0.175, 0.146], [0.965, 0.16, 0.124], [0.985, 0.156, 0.117]], 20, { relief: (p) => { const k = 1 + 0.05 * Math.cos(Math.atan2(p.x, p.z) * 10) * Math.min(1, (0.98 - p.y) * 2.6); p.x *= k; p.z *= k; } })]),
+  cuisse: () => unir([tendre([[-0.455, 0.03, 0.03], [-0.42, 0.058, 0.06], [-0.2, 0.068, 0.072], [-0.05, 0.079, 0.086], [0.03, 0.066, 0.072], [0.06, 0.02, 0.02]], 9)]),
+  // Jambe de short, ample, et genou nu (zone 1).
+  bermuda: () => unir([tendre([[-0.455, 0.03, 0.03, 0, 2, 1], [-0.42, 0.054, 0.056, 0, 2, 1], [-0.315, 0.06, 0.063, 0, 2, 1], [-0.312, 0.08, 0.084], [-0.05, 0.081, 0.088], [0.03, 0.066, 0.072], [0.06, 0.02, 0.02]], 9)]),
+  jambe: () => unir([tendre([[-0.425, 0.05, 0.055, -0.002], [-0.3, 0.05, 0.053], [-0.12, 0.055, 0.058, 0.002], [0, 0.057, 0.06], [0.035, 0.04, 0.042], [0.05, 0.01, 0.01]], 9)], ...soulier()),
+  mollet: () => unir([tendre([[-0.4, 0.033, 0.036, 0.004], [-0.34, 0.034, 0.037, 0.004], [-0.23, 0.043, 0.048, 0.008], [-0.12, 0.05, 0.056, 0.01], [-0.03, 0.048, 0.051], [0.03, 0.036, 0.04], [0.045, 0.01, 0.01]], 9)], ...soulier()),
+  // Manche courte, puis bras (zone 1).
+  bras: () => unir([tendre([[-0.305, 0.025, 0.025, 0, 2, 1], [-0.28, 0.038, 0.039, 0, 2, 1], [-0.172, 0.043, 0.044, 0, 2, 1], [-0.17, 0.05, 0.053], [-0.04, 0.052, 0.058], [0.025, 0.044, 0.05], [0.046, 0.012, 0.014]], 9)]),
+  avant: () => unir([tendre([[-0.245, 0.024, 0.027], [-0.2, 0.027, 0.03], [-0.07, 0.037, 0.039], [0, 0.036, 0.037], [0.025, 0.02, 0.02]], 8)],
+    [tendre([[-0.362, 0.005, 0.01, -0.012, 2, 1], [-0.352, 0.011, 0.024, -0.01, 2, 1], [-0.31, 0.015, 0.034, -0.004, 2.4, 1], [-0.275, 0.017, 0.036, 0, 2.4, 1], [-0.235, 0.019, 0.024, 0, 2, 1]], 8)], [boule(0.011, 0.03, 0.012, 0, -0.282, -0.038, 5, 4).rotateX(0.06), 0.97, 1]),
+  dos: () => unir([tendre([[1.0, 0.07, 0.03, 0.165, 3], [1.02, 0.12, 0.062, 0.165, 3.4], [1.3, 0.12, 0.062, 0.165, 3.4], [1.38, 0.085, 0.045, 0.155, 2.6], [1.4, 0.01, 0.01, 0.15]], 12)], [tendre([[1.03, 0.08, 0.02, 0.225, 3], [1.16, 0.08, 0.022, 0.225, 3], [1.18, 0.05, 0.005, 0.22]], 8), 0.82],
+    ...[-1, 1].flatMap((c) => ([[1.12, -0.112, 1.33, -0.112], [1.33, -0.112, 1.435, -0.03], [1.435, -0.03, 1.4, 0.11]].map(([y0, z0, y1, z1]) => [new THREE.BoxGeometry(0.03, Math.hypot(y1 - y0, z1 - z0) + 0.006, 0.01).rotateX(Math.atan2(z1 - z0, y1 - y0)).translate(c * 0.092, (y0 + y1) / 2, (z0 + z1) / 2), 0.8] as [THREE.BufferGeometry, number])))),
+  cabas: () => unir([tendre([[-0.64, 0.002, 0.002, 0], [-0.638, 0.038, 0.115, 0, 5], [-0.43, 0.045, 0.15, 0, 5], [-0.428, 0.01, 0.12, 0, 5]], 12)], [new THREE.TorusGeometry(0.075, 0.008, 4, 9, Math.PI).rotateY(Math.PI / 2).translate(0, -0.43, 0), 0.7]),
+  /** Tige d'un mètre vers le bas : canne ; aplatie, téléphone. */
+  barre: () => unir([pave(0.02, 1, 0.02, 0, -0.5, 0)]),
+  parapluie: () => unir([tendre([[0.64, 0.5, 0.5], [0.75, 0.36, 0.36], [0.83, 0.16, 0.16], [0.85, 0.004, 0.004]], 8)], [pave(0.014, 0.94, 0.014, 0, 0.4, 0), 0.25]),
 };
-type Piece = keyof typeof GEOS;
-const DOUBLES = new Set<Piece>(["cuisse", "tibia", "soulier", "bras", "avant", "main"]);
+export type Piece = keyof typeof GEOS;
+export const PIECES = Object.keys(GEOS) as Piece[];
+export const geometriePiece = (nom: Piece): THREE.BufferGeometry => GEOS[nom]();
+const DOUBLES = new Set<Piece>(["cuisse", "bermuda", "jambe", "mollet", "bras", "avant"]), OUVERTES = new Set<Piece>(["veste", "jupe", "parapluie"]), SANS_OMBRE = new Set<Piece>(["lunettes", "barre", "meche"]);
+/** Deux teintes de plus par personne, choisies par la `zone` du sommet. */
+function matiere(o: THREE.MeshStandardMaterialParameters = {}) {
+  const m = toon({ vertexColors: true, roughness: 0.82, metalness: 0, ...o });
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float zone; attribute vec3 teinteB; attribute vec3 teinteC;").replace("#include <color_vertex>", "vColor = vec4( color * ( zone < 0.5 ? instanceColor.rgb : zone < 1.5 ? teinteB : teinteC ), 1.0 );"); };
+  return m;
+}
 
 export class ModelePietons {
   readonly racine = new THREE.Group();
   private pieces = {} as Record<Piece, THREE.InstancedMesh>;
-  private mat = toon({ vertexColors: true, roughness: 0.82, metalness: 0 });
-  private matTissu = toon({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
-  private c = new THREE.Color(); private corps = new THREE.Matrix4(); private a = new THREE.Matrix4(); private b = new THREE.Matrix4(); private o = new THREE.Object3D();
+  private mat = matiere();
+  private matTissu = matiere({ side: THREE.DoubleSide });
+  private c = new THREE.Color(); private lin = new Map<number, THREE.Color>(); private corps = new THREE.Matrix4(); private tronc = new THREE.Matrix4(); private a = new THREE.Matrix4(); private b = new THREE.Matrix4(); private d = new THREE.Matrix4(); private v = new THREE.Vector3(); private o = new THREE.Object3D();
 
   constructor(max = 80) {
-    for (const nom of Object.keys(GEOS) as Piece[]) {
-      const m = new THREE.InstancedMesh(GEOS[nom](), nom === "veste" || nom === "jupe" ? this.matTissu : this.mat, max * (DOUBLES.has(nom) ? 2 : 1));
-      m.setColorAt(0, this.c); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = nom !== "telephone" && nom !== "main"; m.receiveShadow = true;
+    for (const nom of PIECES) {
+      const n = max * (DOUBLES.has(nom) ? 2 : 1), g = geometriePiece(nom), m = new THREE.InstancedMesh(g, OUVERTES.has(nom) ? this.matTissu : this.mat, n);
+      g.setAttribute("teinteB", new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("teinteC", new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
+      m.setColorAt(0, this.c); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = !SANS_OMBRE.has(nom); m.receiveShadow = true;
       this.pieces[nom] = m; this.racine.add(m);
     }
   }
-  private mettre(nom: Piece, m: THREE.Matrix4, teinte: number) {
-    const p = this.pieces[nom]; if (p.count >= p.instanceMatrix.count) return;
-    p.setMatrixAt(p.count, m); p.setColorAt(p.count++, this.c.setHex(teinte));
+  /** Teinte en lumière linéaire, convertie une seule fois. */
+  private teinte(n: number) { let c = this.lin.get(n); if (!c) this.lin.set(n, (c = new THREE.Color(n))); return c; }
+  private mettre(nom: Piece, m: THREE.Matrix4, A: number, B = A, C = A) {
+    const p = this.pieces[nom], i = p.count; if (i >= p.instanceMatrix.count) return; p.count++;
+    m.toArray(p.instanceMatrix.array, i * 16); this.teinte(A).toArray(p.instanceColor!.array, i * 3); this.teinte(B).toArray(p.geometry.attributes.teinteB.array, i * 3); this.teinte(C).toArray(p.geometry.attributes.teinteC.array, i * 3);
   }
   /** Articulation : pièce posée en (x, y, z) du parent, tournée de `rx` (vers l'avant) et `rz`. */
   private articuler(parent: THREE.Matrix4, sortie: THREE.Matrix4, x: number, y: number, z: number, rx: number, rz = 0) {
     this.o.position.set(x, y, z); this.o.rotation.set(rx, 0, rz); this.o.updateMatrix(); return sortie.multiplyMatrices(parent, this.o.matrix);
   }
-
-  suivre(gens: readonly Pieton[], temps: number) {
-    for (const p of Object.values(this.pieces)) p.count = 0;
-    for (const p of gens) if (p.actif) this.dessiner(p, temps);
-    for (const p of Object.values(this.pieces)) { p.visible = p.count > 0; if (p.visible) { p.instanceMatrix.needsUpdate = true; p.instanceColor!.needsUpdate = true; } }
+  /** Même repère, étiré autour de la hauteur `y`, et décalé. */
+  private etirer(parent: THREE.Matrix4, sx: number, sy: number, sz: number, y = 0, dy = 0, dz = 0) {
+    const o = this.o; o.position.set(0, y - y * sy + dy, dz); o.rotation.set(0, 0, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); o.scale.set(1, 1, 1); return this.d.multiplyMatrices(parent, o.matrix);
   }
 
-  private dessiner(p: Pieton, temps: number) {
-    const t = p.tenue, court = p.vit > 2.4, brut = Math.min(1, p.vit / 1.2) * (court ? 1.7 : 1), ample = brut * (court ? 1 : 0.86 + 0.28 * p.vif), e = t.taille / 1.75, jupe = t.jambes === "jupe" || t.jambes === "robe";
-    const jambe = (c: number) => { const f = p.phase + (c > 0 ? 0 : Math.PI), h = 0.4 * Math.sin(f) * ample * (jupe && !court ? 0.75 : 1); return { h: h + (court ? 0.12 : 0.03), g: -(0.07 + Math.max(0, Math.cos(f)) * (court ? 0.95 : 0.72) * Math.min(1, ample)) }; };
+  /** @param pluie parapluies ouverts et coupe-vent enfilés. */
+  suivre(gens: readonly Pieton[], temps: number, pluie = false) {
+    for (const p of Object.values(this.pieces)) p.count = 0;
+    for (const p of gens) if (p.actif) this.dessiner(p, temps, pluie);
+    for (const p of Object.values(this.pieces)) { p.visible = p.count > 0; // Seules les places occupées partent vers la carte graphique.
+      if (p.visible) for (const a of [p.instanceMatrix, p.instanceColor!, p.geometry.attributes.teinteB as THREE.InstancedBufferAttribute, p.geometry.attributes.teinteC as THREE.InstancedBufferAttribute]) { a.clearUpdateRanges(); a.addUpdateRange(0, p.count * a.itemSize); a.needsUpdate = true; } }
+  }
+
+  private dessiner(p: Pieton, temps: number, pluie: boolean) {
+    const t = p.tenue, court = p.vit > 2.4, aine = t.age === "aine", enfant = t.age === "enfant", brut = Math.min(1, p.vit / 1.2) * (court ? 1.7 : 1), ample = brut * (court ? 1 : 0.86 + 0.28 * p.vif) * (aine ? 0.74 : enfant ? 1.08 : 1), e = t.taille / 1.75, robe = t.jambes === "robe", jupe = t.jambes === "jupe" || robe;
+    const abri = pluie && t.averse === "parapluie" && !court && p.main !== -1, capuche = pluie && t.averse === "coupevent", dessus = capuche ? t.teinteAverse : t.dessus, couvert = dessus !== null && (capuche || t.dessusManches);
+    const jambe = (c: number) => { const f = p.phase + (c > 0 ? 0 : Math.PI), h = 0.4 * Math.sin(f) * ample * (jupe && !court ? 0.6 : 1); return { h: h + (court ? 0.12 : aine ? 0.07 : 0.03), g: -((aine ? 0.13 : 0.07) + Math.max(0, Math.cos(f)) * (court ? 0.95 : 0.72) * Math.min(1, ample)) }; };
     const J = [jambe(-1), jambe(1)], appui = Math.max(...J.map(({ h, g }) => CUISSE * Math.cos(h) + TIBIA * Math.cos(h + g))) + PIED;
-    this.o.position.set(p.x, p.y + (appui - HANCHE) * e, p.z); 
+    this.o.position.set(p.x, p.y + (appui - HANCHE) * e, p.z);
     // Debout, le poids passe d'une jambe à l'autre ; en marche, le corps balance et les épaules contrent le bassin.
-    const repos = 1 - Math.min(1, p.vit), pas = Math.sin(p.phase) * brut, berce = 0.022 * Math.sin(p.tic * (0.42 + 0.25 * p.vif) + p.decale) * repos + 0.018 * pas; this.o.rotation.set(0, -p.cap - 0.05 * pas, berce); this.o.scale.set(e * t.carrure, e, e * t.carrure); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1);
-    const M = this.corps, dessus = t.veste ? t.teinteSac : t.haut;
-    // Le bassin garde l'aplomb, le buste penche quand on court.
-    this.mettre("bassin", M, jupe ? (t.jambes === "robe" ? t.haut : t.bas) : t.bas);
-    if (jupe) this.mettre("jupe", M, t.jambes === "robe" ? t.haut : t.bas);
+    const repos = 1 - Math.min(1, p.vit), pas = Math.sin(p.phase) * brut, berce = 0.022 * Math.sin(p.tic * (0.42 + 0.25 * p.vif) + p.decale) * repos + (0.018 + 0.016 * t.ventre + (aine ? 0.012 : 0)) * pas; this.o.rotation.set(0, -p.cap - 0.05 * pas, berce); this.o.scale.set(e * t.carrure, e, e * t.carrure); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1);
+    const M = this.corps, gx = 1 + 0.12 * t.ventre, gz = 1 + 0.36 * t.ventre, nu = jupe || t.jambes === "short", bas = robe ? t.haut : t.bas;
+    this.mettre("bassin", this.etirer(M, gx, 1, gz), bas);
+    if (jupe) this.mettre("jupe", this.etirer(M, gx, t.ourlet, 1 + 0.2 * t.ventre, 0.985), bas, t.lisere);
     [-1, 1].forEach((c, i) => {
-      const A = this.articuler(M, this.a, c * 0.082, HANCHE, 0, J[i].h), nu = jupe || t.jambes === "short";
-      this.mettre("cuisse", A, jupe ? t.peau : t.bas);
-      const B = this.articuler(A, this.b, 0, -CUISSE, 0, J[i].g); this.mettre("tibia", B, nu ? t.peau : t.bas); this.mettre("soulier", B, t.chaussures);
+      const A = this.articuler(M, this.a, c * 0.08 * gx, HANCHE, 0, J[i].h);
+      if (t.jambes === "short") this.mettre("bermuda", A, t.bas, t.peau); else this.mettre("cuisse", A, jupe ? t.peau : t.bas);
+      this.mettre(nu ? "mollet" : "jambe", this.articuler(A, this.b, 0, -CUISSE, 0, J[i].g), t.pieds === "bottes" ? t.chaussures : nu ? t.peau : t.bas, t.chaussures, t.semelle);
     });
-    const penche = court ? 0.16 : 0; if (penche) { this.articuler(M, this.b, 0, HANCHE, 0, -penche); this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); M.copy(this.b).multiply(this.o.matrix); }
+    // Le bassin garde l'aplomb, le buste penche quand on court ou que l'âge pèse.
+    const penche = court ? 0.16 : aine ? (0.05 + 0.07 * p.vif) * (jupe ? 0.6 : 1) : 0; if (penche) { this.articuler(M, this.b, 0, HANCHE, 0, -penche); this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); M.copy(this.b).multiply(this.o.matrix); }
     this.o.position.set(0, 0, 0); this.o.rotation.set(0, 0.11 * pas, 0); this.o.updateMatrix(); M.multiply(this.o.matrix);
-    this.mettre(t.femme ? "busteF" : "busteH", M, t.haut); if (t.veste) this.mettre("veste", M, dessus);
+    // Une jupe se porte par-dessus le haut : le buste s'affine pour y entrer.
+    this.tronc.copy(this.etirer(M, gx, 1, gz * (jupe ? 0.93 : 1))); const forme = t.femme && !enfant;
+    this.mettre(forme ? "busteF" : "busteH", this.tronc, t.haut, t.col, t.rayures ?? t.haut);
+    if (dessus !== null) this.mettre("veste", jupe ? this.etirer(M, gx * 1.03, 0.85, gz * 1.1, 1.475) : forme ? this.etirer(M, gx * 0.94, 1, gz * 1.05) : this.tronc, dessus, capuche ? dessus : t.bande ?? dessus);
     const auTel = p.pose === "telephone" || p.geste === "telephone", parle = p.pose === "discute" && Math.sin(p.tic * 0.31 + (p.sens > 0 ? 0 : Math.PI)) > 0;
-    // Tête tournée vers ce qu'on regarde, baissée sur le téléphone, qui acquiesce en écoutant.
-    const R = this.o.rotation.set(auTel ? -0.42 : p.pose === "discute" && !parle ? -0.05 - 0.05 * Math.max(0, Math.sin(p.tic * 2.3)) : 0, -(p.pose === "discute" ? p.tete * 0.35 : p.tete) - 0.06 * pas, 0, "YXZ"); this.o.position.set(0, -1.5, 0).applyEuler(R); this.o.position.y += 1.5; this.o.updateMatrix(); const T = this.b.multiplyMatrices(M, this.o.matrix); this.o.rotation.order = "XYZ";
-    this.mettre("tete", T, t.peau); if (t.coiffure !== "chauve") this.mettre(t.coiffure, T, t.coiffure === "casquette" ? t.teinteSac : t.cheveux);
-    if (t.coiffure === "casquette" && t.femme) this.mettre("long", T, t.cheveux);
-    if (t.sac === "dos") this.mettre("dos", M, t.teinteSac);
-    const xE = t.femme ? 0.15 : 0.178;
+    // Tête tournée vers ce qu'on regarde, baissée sur le téléphone, qui acquiesce en écoutant ; plus grosse, à proportion, chez l'enfant.
+    const k = enfant ? 1 + (1.75 - t.taille) * 0.46 : 1, R = this.o.rotation.set((auTel ? -0.42 : p.pose === "discute" && !parle ? -0.05 - 0.05 * Math.max(0, Math.sin(p.tic * 2.3)) : 0) + penche * 0.7, -(p.pose === "discute" ? p.tete * 0.35 : p.tete) - 0.06 * pas, 0, "YXZ");
+    this.o.scale.set(k / t.carrure ** 0.7, k, k / t.carrure ** 0.7); this.o.position.set(0, -COU * k, 0).applyEuler(R); this.o.position.y += COU; this.o.updateMatrix(); this.o.scale.set(1, 1, 1); this.o.rotation.order = "XYZ"; const T = this.b.multiplyMatrices(M, this.o.matrix);
+    this.mettre("tete", T, t.peau, t.coiffure === "chauve" && !t.barbe ? t.peau : t.cheveux, t.barbe ? t.cheveux : t.peau);
+    const coiffe = t.couvre !== "aucun", C = t.coiffure;
+    if (t.couvre === "bonnet") this.mettre("court", this.etirer(T, 1.07, 1.1, 1.07, 1.62), t.teinteCouvre); else if (C !== "chauve") this.mettre("court", coiffe ? this.etirer(T, 0.96, 0.9, 0.93, 1.6) : T, t.cheveux);
+    if (C === "long") this.mettre("long", T, t.cheveux); else if (C === "carre") this.mettre("long", this.etirer(T, 1.03, 0.66, 1.1, 1.69), t.cheveux);
+    else if (C === "chignon") this.mettre("meche", this.etirer(T, 0.042, 0.04, 0.04, 0, 1.655, 0.125), t.cheveux);
+    else if (C === "queue") this.mettre("meche", this.etirer(T, 0.03, 0.105, 0.032, 0, 1.565, 0.122), t.cheveux);
+    else if (C === "boucles") this.mettre("meche", coiffe ? this.etirer(T, 0.108, 0.075, 0.085, 0, 1.6, 0.045) : this.etirer(T, 0.112, 0.105, 0.108, 0, 1.672, 0.034), t.cheveux);
+    if (coiffe && t.couvre === "casquette") this.mettre("casquette", T, t.teinteCouvre); else if (coiffe && t.couvre !== "bonnet") this.mettre("chapeau", t.couvre === "bob" ? this.etirer(T, 0.84, 0.84, 0.84, 1.655) : T, t.teinteCouvre, t.couvre === "bob" ? t.teinteCouvre : t.haut);
+    if (t.lunettes && !pluie) this.mettre("lunettes", T, 0x17181c);
+    if (t.sac === "dos") this.mettre("dos", this.etirer(M, forme ? 0.9 : 1, 1, gz * (dessus === null ? 1 : 1.2)), t.teinteSac);
+    const xE = (forme ? 0.143 : 0.166) * gx, manche = couvert ? dessus! : t.manches === "aucune" ? t.peau : t.haut, long = couvert || t.manches === "longues" ? manche : t.peau;
     [-1, 1].forEach((c, i) => {
-      let h = -J[i].h * (court ? 0.75 : 0.45 + 0.5 * p.vif), g = court ? 1.45 : 0.18 + 0.1 * p.vif + 0.12 * ample, ecart = c * 0.09;
+      let h = -J[i].h * (court ? 0.75 : 0.45 + 0.5 * p.vif) * (aine ? 0.7 : 1), g = court ? 1.45 : 0.18 + 0.1 * p.vif + 0.12 * ample, ecart = c * (0.075 + 0.1 * t.ventre);
       if (auTel && c > 0) { h = 0.45; g = 1.35; ecart = -0.1; }
       if (p.pose === "discute" && (c > 0) === (p.sens > 0)) { const vie = parle ? 1 : 0.12; h = 0.12 + 0.13 * vie + 0.18 * vie * Math.sin(p.tic * 1.7 + p.decale); g = 0.45 + 0.55 * vie + 0.35 * vie * Math.sin(p.tic * 2.6 + p.decale); }
       if (p.pose === "hele" && c > 0) { h = 2.75 + 0.12 * Math.sin(temps * 3.2 + p.s); g = 0.25 + 0.2 * Math.sin(temps * 3.2 + p.s); ecart = 0.2; }
-      const porte = t.sac === "main" && c < 0 && p.pose !== "discute"; if (porte) { h *= 0.3; g = 0.1; ecart = c * 0.13; }
-      const A = this.articuler(M, this.a, c * xE, EPAULE - 0.035, 0, h, ecart); this.mettre("bras", A, dessus);
-      const B = this.articuler(A, this.b, 0, -BRAS, 0, g); this.mettre("avant", B, t.manches === "longues" ? dessus : t.peau); this.mettre("main", B, t.peau);
-      if (porte) this.mettre("cabas", B, t.teinteSac);
-      if (auTel && c > 0) this.mettre("telephone", B, 0x15171c);
+      const porte = (t.sac === "main" || t.sac === "plage") && c < 0 && p.main !== c && p.pose !== "discute", appuie = t.canne && c < 0 && p.main !== c && !court; if (porte) { h *= 0.3; g = 0.1; ecart = c * 0.14; }
+      if (appuie) { h = 0.16 + 0.5 * (h - 0.1) * brut; g = 0.42; ecart = c * 0.14; }
+      if (abri && c < 0) { h = 0.3; g = 1.75; ecart = 0.06; }
+      // Main dans la main : l'enfant lève le bras vers l'adulte, qui garde le sien tranquille.
+      if (p.main === c && !court) { if (enfant) { h = 0.12 + 0.05 * pas; g = 0.15; ecart = c * 0.62; } else { h *= 0.25; g = 0.12; ecart = c * 0.24; } }
+      const A = this.articuler(M, this.a, c * xE, EPAULE, 0, h, ecart); this.mettre("bras", A, manche, long);
+      const B = this.articuler(A, this.b, 0, -BRAS, 0, g); this.mettre("avant", B, long, t.peau);
+      if (porte) this.mettre("cabas", t.sac === "plage" ? this.etirer(B, 1.5, 1.12, 1.3, -0.35) : B, t.teinteSac);
+      if (auTel && c > 0) { this.o.position.set(0, -0.32, -0.02); this.o.rotation.set(0, 0, 0); this.o.scale.set(3.5, 0.014, 7); this.o.updateMatrix(); this.o.scale.set(1, 1, 1); this.mettre("barre", this.d.multiplyMatrices(B, this.o.matrix), 0x15171c); }
+      if (appuie || (abri && c < 0)) {
+        // Tenus d'aplomb, quelle que soit la main.
+        const m = this.v.set(0, -0.3, appuie ? -0.01 : 0).applyMatrix4(B); this.o.position.copy(m); this.o.rotation.set(0, -p.cap, 0); this.o.scale.set(e, appuie ? Math.max(0.1, m.y - p.y) : e, e); this.o.updateMatrix(); this.o.scale.set(1, 1, 1);
+        this.mettre(appuie ? "barre" : "parapluie", this.o.matrix, appuie ? 0x5b3a24 : t.teinteAverse);
+      }
     });
   }
   dispose() { for (const p of Object.values(this.pieces)) { p.geometry.dispose(); p.dispose(); } this.mat.dispose(); this.matTissu.dispose(); }

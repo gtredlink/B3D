@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Atelier, toon } from "./formes.ts";
 import { ENSEIGNES, enseigneDe } from "./enseignes.ts";
 import type { Garage } from "./garage.ts";
-import { dessinerLogoAd } from "./logoAd.ts";
+import { ANCIEN_AD, dessinerAncienLogoAd, dessinerLogoAd } from "./logoAd.ts";
 
 /** Bandeau d'enseigne : réseau AD avec son sigle, ou enseigne indépendante peinte. */
 function textureEnseigne(g: Garage): THREE.CanvasTexture {
@@ -11,7 +11,11 @@ function textureEnseigne(g: Garage): THREE.CanvasTexture {
   const texte = (t: string, x: number, y: number, police: string, coul: string, max: number) => { ctx.font = police; ctx.fillStyle = coul; ctx.fillText(t, x, y, max); };
   c.width = W / 2; c.height = H / 2; ctx.scale(0.5, 0.5);
   ctx.textBaseline = "middle"; ctx.textAlign = "left";
-  if (id === "ad") {
+  if (g.epoque && id === "ad") {
+    ctx.fillStyle = "#f4efe2"; ctx.fillRect(0, 0, W, H); ctx.fillStyle = ANCIEN_AD.rouge; ctx.fillRect(0, H - 34, W, 16); ctx.fillStyle = ANCIEN_AD.bleu; ctx.fillRect(0, H - 14, W, 14);
+    dessinerAncienLogoAd(ctx, 34, 8, 392);
+    texte("GARAGE", 470, 82, "700 96px Georgia, serif", ANCIEN_AD.bleu, 520); texte((g.lieu ?? "").toUpperCase(), 474, 168, "600 46px Georgia, serif", ANCIEN_AD.rouge, 516);
+  } else if (id === "ad") {
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H); ctx.fillStyle = "#d9000d"; ctx.fillRect(0, H - 16, W, 16);
     dessinerLogoAd(ctx, 30, 14, 400);
     texte("GARAGE", 462, 82, "italic 900 104px system-ui, sans-serif", "#2b2e33", 530);
@@ -29,18 +33,21 @@ const totems = new Map<string, THREE.CanvasTexture>();
 /** Totem de toit carré, lisible de loin des deux côtés de la route. */
 function textureTotem(g: Garage): THREE.CanvasTexture {
   // Une seule par enseigne ; libérée avec un monde, elle se recharge toute seule au suivant.
-  const deja = totems.get(enseigneDe(g)); if (deja) return deja;
+  const cle = enseigneDe(g) + (g.epoque && enseigneDe(g) === "ad" ? "-ancienne" : ""), deja = totems.get(cle); if (deja) return deja;
   const c = document.createElement("canvas"); c.width = 256; c.height = 256; const ctx = c.getContext("2d")!, id = enseigneDe(g), E = ENSEIGNES[id];
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  if (id === "ad") { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 256, 256); dessinerLogoAd(ctx, 14, 26, 228); ctx.fillStyle = "#d9000d"; ctx.font = "italic 900 44px system-ui, sans-serif"; ctx.fillText("C'EST SÛR", 128, 192, 230); ctx.fillRect(0, 232, 256, 24); }
+  if (cle === "ad-ancienne") { ctx.fillStyle = "#f4efe2"; ctx.fillRect(0, 0, 256, 256); dessinerAncienLogoAd(ctx, 8, 52, 240); ctx.fillStyle = ANCIEN_AD.rouge; ctx.fillRect(0, 214, 256, 16); ctx.fillStyle = ANCIEN_AD.bleu; ctx.fillRect(0, 236, 256, 20); }
+  else if (id === "ad") { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 256, 256); dessinerLogoAd(ctx, 14, 26, 228); ctx.fillStyle = "#d9000d"; ctx.font = "italic 900 44px system-ui, sans-serif"; ctx.fillText("C'EST SÛR", 128, 192, 230); ctx.fillRect(0, 232, 256, 24); }
   else { const css = (n: number) => "#" + n.toString(16).padStart(6, "0"); ctx.fillStyle = css(E.bandeau); ctx.fillRect(0, 0, 256, 256); ctx.fillStyle = css(E.auvent); ctx.font = "800 58px Georgia, serif"; const m = E.nom.split(" "), k = Math.ceil(m.length / 2); ctx.fillText(m.slice(0, k).join(" "), 128, 92, 236); ctx.fillText(m.slice(k).join(" "), 128, 164, 236); }
-  const t = texturer(c); totems.set(id, t); return t;
+  const t = texturer(c); totems.set(cle, t); return t;
 }
 function texturer(c: HTMLCanvasElement) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8;
   return t;
 }
 
+/** Façade d'un garage AD d'avant : crépi crème, auvent bleu, liseré rouge. */
+const FACADE_ANCIENNE = { murs: 0xe9e2cf, auvent: 0x1d3163, bandeau: 0xc62a30, portes: 0x7b8a9c };
 export function construireGarage(g: Garage, hauteurSol: (x: number, z: number) => number): THREE.Group {
   const grp = new THREE.Group();
   const y = hauteurSol(g.x, g.z);
@@ -51,7 +58,7 @@ export function construireGarage(g: Garage, hauteurSol: (x: number, z: number) =
   grp.rotation.order = "YXZ";
   grp.rotation.set(pente, -g.cap, 0);
 
-  const a = new Atelier(), E = ENSEIGNES[enseigneDe(g)];
+  const a = new Atelier(), ad = enseigneDe(g) === "ad", E = ad && g.epoque ? { ...ENSEIGNES.ad, ...FACADE_ANCIENNE } : ENSEIGNES[enseigneDe(g)];
   // Seuil béton sous l'atelier (la baie d'accueil est sur le bitume de la bretelle)
   a.boite([4.6, 0.5, 11.2], [5.2, -0.15, 0], 0x8d959e);
   // Marquage de la baie de stationnement centrée sur (0, 0)

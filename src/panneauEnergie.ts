@@ -1,0 +1,71 @@
+/**
+ * Petits boutons des hybrides et des électriques, à droite de l'écran, au-dessus du compteur ou des pédales : mode de conduite, position B ou
+ * niveau de récupération, une pédale, et un schéma discret de l'énergie. Rien pour les autres véhicules. Réglages mémorisés par véhicule.
+ */
+import { MODES_ENERGIE, type Energie } from "./physique/energie.ts";
+import type { Vehicule } from "./physique/vehicule.ts";
+
+export const CLE_ENERGIE = "b3d.energie.1";
+type Memoire = Pick<Storage, "getItem" | "setItem"> | null;
+const cle = (v: Vehicule) => `${v.genre}:${v.fiche.id}`;
+const lire = (m: Memoire): Record<string, unknown> => { try { const l: unknown = JSON.parse(m?.getItem(CLE_ENERGIE) ?? "{}"); return l && typeof l === "object" && !Array.isArray(l) ? l as Record<string, unknown> : {}; } catch { return {}; } };
+export function rappelerEnergie(m: Memoire, v: Vehicule) { if (v.energie?.reglable) v.energie.importer(lire(m)[cle(v)]); }
+export function garderEnergie(m: Memoire, v: Vehicule) { if (v.energie?.reglable) try { m?.setItem(CLE_ENERGIE, JSON.stringify({ ...lire(m), [cle(v)]: v.energie.exporter() })); } catch { /* stockage refusé : réglage valable pour la partie */ } }
+
+/** Charge affichée d'une hybride : la voiture n'utilise que le milieu de sa batterie, le conducteur voit cette plage de vide à plein. */
+export const chargeAffichee = (batterie: number) => Math.max(0, Math.min(1, (batterie - 0.36) / 0.44));
+
+/** Sens des échanges, avec un seuil pour ne pas clignoter autour de zéro. */
+export function sensFlux(e: Energie): { essence: boolean; batterie: "sort" | "entre" | "" } {
+  return { essence: e.flux.essence > 1.5, batterie: e.flux.batterie > 1.5 ? "sort" : e.flux.batterie < -1.5 ? "entre" : "" };
+}
+
+export type BoutonEnergie = "mode" | "retenue" | "pedale";
+const SCHEMA = `<svg viewBox="0 0 92 22" width="92" height="22" aria-hidden="true"><g class="ess"><path class="lien" d="M20 11h15"/><path class="fleche" d="M27 7.5l4 3.5-4 3.5"/><path class="ico" d="M10 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z"/></g><g class="bat"><path class="lien" d="M57 11h11"/><path class="fleche sort" d="M65 7.5l-4 3.5 4 3.5"/><path class="fleche entre" d="M60 7.5l4 3.5-4 3.5"/><rect class="ico" x="71" y="5.5" width="17" height="11" rx="2.5"/><rect class="borne" x="88.5" y="9" width="2" height="4" rx="1"/><rect class="niveau" x="73" y="7.5" width="13" height="7" rx="1"/></g><circle class="roue" cx="46" cy="11" r="7"/><circle class="moyeu" cx="46" cy="11" r="2.2"/></svg>`;
+
+export class PanneauEnergie {
+  private el: HTMLElement;
+  private boutons: Record<BoutonEnergie, HTMLButtonElement>;
+  private schema: HTMLElement;
+  private etat = "";
+  private touches: Record<BoutonEnergie, string> = { mode: "", retenue: "", pedale: "" };
+
+  constructor(parent: HTMLElement, appui: (b: BoutonEnergie) => void) {
+    this.el = document.createElement("div"); this.el.id = "energie"; this.el.hidden = true;
+    this.schema = document.createElement("span"); this.schema.className = "energie-flux"; this.schema.innerHTML = SCHEMA; this.el.append(this.schema);
+    const creer = (b: BoutonEnergie) => {
+      const x = document.createElement("button"); x.type = "button"; let traite = false;
+      // Au doigt posé, comme le reste des commandes ; le clic sert au clavier et aux téléphones qui n'envoient que lui.
+      x.addEventListener("pointerdown", (e) => { e.preventDefault(); traite = true; appui(b); });
+      x.addEventListener("click", () => { if (traite) traite = false; else appui(b); });
+      this.el.append(x); return x;
+    };
+    this.boutons = { mode: creer("mode"), retenue: creer("retenue"), pedale: creer("pedale") };
+    parent.append(this.el);
+  }
+
+  /** Touches du clavier, rappelées dans l'infobulle. */
+  nommerTouches(t: Record<BoutonEnergie, string>) { this.touches = t; this.etat = ""; }
+
+  /** À chaque image ; la page n'est touchée que si quelque chose a changé. */
+  suivre(v: Vehicule) {
+    const e = v.energie;
+    if (!e?.reglable) { if (this.etat !== "-") { this.etat = "-"; this.el.hidden = true; } return; }
+    const h = (v as { batterie?: number }).batterie, s = sensFlux(e), hybride = Boolean(e.options.modes);
+    const charge = hybride ? chargeAffichee(h ?? 0) : v.carburant / Math.max(0.1, v.capaciteReservoir), pas = Math.round(charge * 13);
+    const etat = `${v.genre}${v.fiche.id}${e.mode}${e.niveau}${e.pedale}${s.essence}${s.batterie}${pas}`;
+    if (etat === this.etat) return;
+    this.etat = etat; this.el.hidden = false; this.el.className = `${v.genre} ${hybride ? "hybride" : "batterie"}${s.essence ? " essence" : ""}${s.batterie ? ` ${s.batterie}` : ""}`;
+    this.schema.querySelector(".niveau")!.setAttribute("width", String(pas));
+    const poser = (b: BoutonEnergie, montre: boolean, texte: string, titre: string, allume: boolean) => {
+      const x = this.boutons[b]; x.hidden = !montre; if (!montre) return;
+      const t = this.touches[b] ? `${titre} (${this.touches[b]})` : titre;
+      if (x.textContent !== texte) x.textContent = texte;
+      x.title = t; x.setAttribute("aria-label", titre); x.classList.toggle("allume", allume); x.dataset.etat = b === "mode" ? e.mode : "";
+    };
+    const r = e.options.retenue[e.niveau];
+    poser("mode", hybride, MODES_ENERGIE[e.mode].court, `Mode ${MODES_ENERGIE[e.mode].nom}`, e.mode !== "normal");
+    poser("retenue", e.options.retenue.length > 1, r.court, r.nom, e.niveau !== e.options.usine);
+    poser("pedale", Boolean(e.options.pedale), "1P", e.pedale ? "Conduite à une pédale active" : "Conduite à une pédale coupée", e.pedale);
+  }
+}

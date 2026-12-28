@@ -6,7 +6,7 @@ import { Voiture } from "../src/physique/voiture.ts";
 import { VOITURES, voitureParId } from "../src/voitures.ts";
 
 const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
-const HYBRIDES = ["shizuku", "yamaneko"];
+const HYBRIDES = ["shizuku", "yamaneko", "kotori", "minato", "hayama", "kazoku"];
 const creer = (id: string, v = 0) => { const c = new Voiture(voitureParId(id)); c.placer(0, 0, 0, sol, v); return c; };
 function rouler(c: Voiture, s: number, cmd: Partial<Commandes>, suivi?: () => void) {
   for (let i = 0; i < s * 1000; i++) { c.pas({ ...COMMANDES_NEUTRES, ...cmd }, sol); suivi?.(); }

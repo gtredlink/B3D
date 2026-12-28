@@ -9,6 +9,8 @@ import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./
 import { Conducteur } from "./autoConducteur.ts";
 import { habitacle, type Habitacle } from "./autoHabitacle.ts";
 import { FlammesEchappement } from "./flammes.ts";
+import { equipementDe } from "./livrees.ts";
+import { Gyrophares } from "./gyrophares.ts";
 import { petaradesDe } from "./petarades.ts";
 import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
@@ -105,6 +107,8 @@ export class ModeleVoiture {
   private projecteurs: THREE.Mesh[] = []; private halos: THREE.Mesh[] = [];
   /** Flammes au lever de pied, pour les moteurs qui en crachent. */
   flammes: FlammesEchappement | null = null;
+  /** Feux bleus d'un véhicule de secours, et buse de sa lance dans le repère de la caisse. */
+  gyrophares: Gyrophares | null = null; lance: THREE.Vector3 | null = null;
   private suralim: THREE.Mesh | null = null; private echelles: Habitacle["echelles"] = { tours: 0, vitesse: 320 };
   /** Coins éclairés (voir `CircuitFeux`). */
   feuxVivants = 15;
@@ -116,7 +120,7 @@ export class ModeleVoiture {
     this.zMid = (avPhys + arPhys) / 2;
     this.corpsGroupe.position.z = this.zMid;
     c.add(this.corpsGroupe);
-    const ca = (this.caisse = assembler({ id: f.id, carrosserie: vis.carrosserie, signature: vis.signature, L: f.longueur, l: f.largeur, h: vis.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique, moteur: f.architecture }, vis.couleur, 1, { bandes: vis.bandes, aileron: vis.aileron, taxi: vis.taxi }));
+    const ca = (this.caisse = assembler({ id: f.id, carrosserie: vis.carrosserie, signature: vis.signature, L: f.longueur, l: f.largeur, h: vis.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique, moteur: f.architecture }, vis.couleur, 1, { bandes: vis.bandes, aileron: vis.aileron, taxi: vis.taxi, service: vis.service }));
     const g = (this.geo = geometries(ca.so)), t = ca.t;
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D = this.corpsGroupe, ombre = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = ombre; o.receiveShadow = ombre; p.add(o); return o; };
     this.corpsMesh = maille(g.opaque, OPAQUE);
@@ -149,7 +153,7 @@ export class ModeleVoiture {
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
       roue.scale.x = cote;
-      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "4x4", "bronco68"].includes(f.id), r.avant ? 1 : -1), OPAQUE, pivot, false);
+      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "4x4", "bronco68", "shizuku", "yamaneko"].includes(f.id), r.avant ? 1 : -1), OPAQUE, pivot, false);
       etrier.scale.x = cote; etrier.visible = f.id !== "bronco68"; // 1968 : pas d'étrier apparent
       this.roues.push({ pivot, roue, x, z: -r.a });
     }
@@ -181,6 +185,8 @@ export class ModeleVoiture {
       this.lumineux = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.1), LIBRE);
       this.lumineux.position.set(0, p.y + 0.06, ca.c.zSommet); this.corpsGroupe.add(this.lumineux);
     }
+    const eq = ca.secours ?? ca.toitService;
+    if (eq?.gyros.length) { this.gyrophares = new Gyrophares(eq.gyros); this.corpsGroupe.add(this.gyrophares.racine); if (equipementDe(f)?.eau) this.lance = new THREE.Vector3(...eq.lance).setZ(eq.lance[2] + this.zMid); }
     this.racine.add(c);
     c.rotation.order = "YXZ";
     if (typeof requestIdleCallback === "function") requestIdleCallback(() => void this.tole, { timeout: 500 });

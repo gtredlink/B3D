@@ -4,13 +4,21 @@ Jeu de conduite moto et voiture en 3D dans le navigateur (TypeScript, Three.js, 
 
 Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
+## Soutenir le projet
+
+<a href="https://ko-fi.com/damienc91"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Soutenir sur Ko-fi" height="30"></a>
+
+B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île d'Azur, à faire chanter un moteur ou à plier de la tôle, vous pouvez soutenir mon travail et m'offrir un café (ou un plein de sans-plomb) sur [ko-fi.com/damienc91](https://ko-fi.com/damienc91).
+
 ## Monde et contenu
 
-- **Grande Île d'Azur** (18,8 × 18,8 km mer comprise, ~157 km de routes, cinq ponts vers les terres de l'Est, le massif du Nord et l'île aux Mouettes) : ville côtière dense (Port-Azur), circuit permanent, autoroute A1 et Grand Viaduc, col alpin en lacets, canyon, spéciale gravier et pistes de terre. 31 carrefours à plat, dont 23 giratoires.
+- **Grande Île d'Azur** (24 × 24 km mer comprise, ~239 km² de terres, ~459 km de routes, 145 carrefours) : Port-Azur, circuit permanent, col alpin en lacets, canyon, spéciales gravier et pistes de terre ; autour, les terres de l'Est, le massif du Nord et l'île aux Mouettes, puis le Grand Sud (Belrive, étang, coteaux), les Salines, les Mesas, les Landes du Couchant (Montorage, Col des Vents) et le Bois-Noir (Col des Aiguilles). Trois autoroutes : l'A1 fait le tour de l'île d'origine, l'A2 boucle au sud, l'A3 relie l'ouest au sud.
 - **Arrêts de taxi habités** : gare, supermarché, plage et autres lieux ont leur décor, leurs voitures garées et leurs passants.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Boucle de l'Eifel** (bac à sable seulement) : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer.
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté), primes de frôlement (plus on va vite, plus ça paie), de haute vitesse et de tonneau retombé sur ses roues, prime de découverte des routes. En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
+- **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
+- **Bus et transport scolaire** : trois lignes publiques et une tournée scolaire (ramassage le matin, retour l'après-midi), bus urbain ou car prêté. On se range au quai, les portes s'ouvrent seules, on repart après la montée ; ponctualité et douceur sont primées, un arrêt manqué se passe d'un bouton. Les arrêts sont posés par règles (`src/lignesBus.ts`), jamais en coordonnées.
 - **Stations-service et garages AD** reliés par de vraies bretelles ; préparation mécanique et cosmétique.
 - **Entretien** : compteur kilométrique par véhicule, vidange, pneus, freins, amortisseurs et transmission à échéances réelles (×1 à ×1000 au choix, ou aucun). En retard, le véhicule perd en puissance, en freinage et en tenue de route.
 - **Circulation de la vraie vie** : flâneurs sous la limite, pressés au-dessus, et parfois deux voitures qui se tirent la bourre sur quelques kilomètres.
@@ -31,6 +39,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
 - Physique maison à 1 000 pas par seconde : pneus, suspensions, transferts de charge, bordures de trottoir, adhérence par surface. Hors route, la terre sèche freine franchement ; mouillée, elle freine moins et fait glisser davantage. Le sable, lui, se tasse et porte mieux sous la pluie ; la rocaille change peu. Les pneus à crampons s'en sortent bien mieux. Les roues y projettent de la terre, de la boue, du sable ou de la neige selon l'endroit.
 - Boîte automatique en modes **Éco / Route / Sport** (rapports selon la pression et la rapidité d'appui sur l'accélérateur) ou boîte **manuelle**.
+- **Hybrides et électriques** : une hybride n'a pas de rapports, son moteur à essence s'arrête et repart selon la demande et la charge, et la batterie vit entre 40 et 80 %. Petits boutons à droite, seulement sur les véhicules concernés : mode Électrique / Éco / Normal / Power, position B, niveau de récupération, conduite à une pédale, avec un schéma discret des échanges d'énergie. Réglage d'usine par défaut, mémorisé par véhicule. Motos électriques comprises quand elles proposent une récupération réglable.
 - Accidents : tôle déformée, roues voilées, pièces perdues, tonneaux, motard éjecté par une vraie simulation de corps articulé. Arbres, rochers, mobilier et bâtiments sont solides.
 - Circulation : distances de sécurité, priorité à droite, cédez-le-passage aux giratoires, clignotants, feux de détresse, contournement d'un véhicule arrêté. Conducteurs prudents, réalistes ou imprudents : clignotants oubliés, angle mort quand on double à droite, dépassements risqués. Les imprudents klaxonnent, zigzaguent, doublent en face et grillent des feux. Face à un joueur à contresens, chacun réagit à sa façon : la plupart s'écartent, certains freinent tard ou se figent, quelques-uns paniquent ; à moto entre les files, beaucoup ouvrent le passage. Densité réglable jusqu'à « Ultra dense ».
 - Son moteur synthétisé en temps réel (`AudioWorklet`) à partir des vrais angles d'allumage : du mono au W16, diesel et électrique compris, avec une voix propre à chaque modèle. Gros turbos d'époque : souffle et refoulement. Sur les anciennes et les turbos, une flamme et son claquement de temps en temps, au lever de pied à haut régime ou en passant un rapport ; la Quaranta en crache à chaque lever de pied.
@@ -38,9 +47,9 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Garages AD repérés en rouge sur la carte et concessions par marque, modèles exposés derrière la vitrine : s'arrêter sur le parking ouvre le menu. La carte filtre les lieux et mène au garage le plus proche.
 - Difficulté : Facile, Moyen, Difficile ou **Personnalisé** (gains, coût des accidents, part maximale perdue, et le choix d'activer ou non l'assurance, son refus en cas de trop de malus, la dépanneuse et l'hôpital). Elle fixe l'argent de départ, les gains et la part des réparations à votre charge ; la facture dépend de la valeur du véhicule et des dégâts.
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
-- Taxis thermique et électrique conduisibles, avec des courses mieux payées.
+- Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (144)
+## Véhicules (151)
 
 <details>
 <summary>Motos (65)</summary>
@@ -116,7 +125,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 </details>
 
 <details>
-<summary>Voitures (79)</summary>
+<summary>Voitures (86)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -159,6 +168,10 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Harukaze Raiden V6 | Supercar | V6 3.0 atmo • Propulsion | 274 ch | 1370 kg |
 | Tsukimori Shizuku 2.0 | Compacte | 4 cyl 2.0 Atkinson hybride • Traction | 196 ch | 1455 kg |
 | Tsukimori Yamaneko 2.0 | SUV | 4 cyl 2.0 Atkinson hybride • Traction | 184 ch | 1485 kg |
+| Tsukimori Kotori 1.5 | Citadine | 3 cyl 1.5 Atkinson hybride • Traction | 116 ch | 1125 kg |
+| Tsukimori Minato Break 1.8 | Taxi | 4 cyl 1.8 Atkinson hybride • Traction | 140 ch | 1410 kg |
+| Tsukimori Hayama 2.5 | SUV | 4 cyl 2.5 Atkinson hybride • Traction | 218 ch | 1620 kg |
+| Tsukimori Kazoku 7 | Familiale | 4 cyl 1.8 Atkinson hybride • Traction | 136 ch | 1530 kg |
 | Brennwald Isar Coupé 510 | Coupé | 6 cyl ligne 3.0 biturbo • Propulsion | 510 ch | 1725 kg |
 | Nagihara Godai 570 | Coupé | V6 3.8 biturbo • Intégrale | 570 ch | 1720 kg |
 | Fioravalle Dodici 800 | GT | V12 6.5 atmo • Propulsion | 800 ch | 1630 kg |
@@ -191,6 +204,9 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Fairbrook Colosse V8 | Utilitaire | V8 5.2 compresseur 700 ch • Intégrale | 700 ch | 2756 kg |
 | Rochevert Facteur 1.5 | Utilitaire | 4 cyl 1.5 turbo diesel • Traction | 91 ch | 1390 kg |
 | Markstein Kasten 2.2 | Utilitaire | 4 cyl 2.2 turbo diesel • Propulsion | 145 ch | 2180 kg |
+| Pontvallier Émissaire 2.0 | Utilitaire | 4 cyl 2.0 turbo diesel • Traction | 145 ch | 1750 kg |
+| Pontvallier Émissaire électrique | Utilitaire | Électrique 136 ch • Traction | 136 ch | 2050 kg |
+| Cévenole Musette 1.8 D | Utilitaire | 4 cyl 1.8 diesel atmosphérique • Traction | 60 ch | 970 kg |
 | Fioravalle Corsaro V8 | Supercar | V8 3.9 biturbo vilebrequin plat • Propulsion | 720 ch | 1435 kg |
 | Fioravalle Quaranta | Supercar | V8 2.9 biturbo vilebrequin plat • Propulsion | 482 ch | 1235 kg |
 | Fioravalle Belcanto Targa | Supercar | V8 3.5 40 soupapes vilebrequin plat • Propulsion | 380 ch | 1450 kg |
@@ -208,7 +224,13 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 |---|---|
 | `Z` `Q` `S` `D` / Flèches | Accélérer, freiner, diriger |
 | `E` / `A` | Passer / rétrograder un rapport |
-| `B` | Mode de boîte : Éco, Route, Sport, Manuelle |
+| `B` | Mode de boîte : Éco, Route, Sport, Manuelle ; sur une hybride : Électrique, Éco, Normal, Power |
+| `1` | Niveau de récupération suivant, ou position B d'une hybride (les palettes de la manette règlent aussi le niveau) |
+| `2` | Conduite à une pédale (électriques qui en ont une) |
+| `4` | Régulateur de vitesse : tenir l'allure du moment, ou couper (véhicules qui en ont un) |
+| `5` / `6` | Consigne moins / plus haute de 5 km/h ; touche tenue : de 1 en 1 |
+| `7` | Reprendre la dernière vitesse demandée, ou repartir après un arrêt derrière un véhicule |
+| `8` | Distance du régulateur adaptatif : courte, moyenne, longue |
 | `Espace` | Frein arrière / frein à main |
 | `C` | Changer de caméra (dont vue intérieure et vue libre) |
 | Souris glissée, molette | Regarder autour, zoomer |
@@ -218,11 +240,16 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | `X` | Pleins phares ; de jour comme de nuit, celui qui traîne devant finit par se ranger |
 | `M` | Grande carte : un clic pose un repère et le GPS y guide (téléportation en bac à sable seulement) |
 | `G` / `L` | Garage / livraisons et taxi |
+| `3` | Véhicule de secours : gyrophares et deux-tons ; à l'arrêt devant un feu, lance à incendie (manette : croix gauche, qui enchaîne deux-tons, gyrophares seuls et barrage) |
+| `9` | Véhicule de secours : gyrophares seuls, on s'écarte de plus près et sans bruit |
+| `0` | Véhicule de secours à l'arrêt sur la route : bloquer la circulation, puis la rétablir ; dans un carrefour, toutes les branches s'arrêtent |
 | `V` | Basculer moto / voiture |
 | `R` | Replacer et réparer |
 | `Échap` | Menu / pause |
 
 **Reculer à moto.** À l'arrêt, relâchez le frein puis appuyez de nouveau : le pilote pousse la moto en arrière avec les pieds. Un coup de gaz remet la première.
+
+**Régulateur de vitesse.** Ses boutons n'apparaissent que sur les véhicules qui en ont un. Il se coupe au frein, à l'embrayage, au point mort, sur une perte d'adhérence, une chute ou un choc ; l'accélérateur dépasse la consigne sans le couper. L'adaptatif garde ses distances et freine jusqu'à 3 m/s² (2 à moto) ; au-delà il affiche « Freinez ! » et rend la main. Certains suivent jusqu'à l'arrêt complet.
 
 **Mini-carte.** Nord en haut, ou orientée dans le sens de la marche (menu, onglet des réglages).
 
@@ -236,7 +263,7 @@ Toutes les touches se modifient dans le menu.
 
 ### Manette et Steam Deck
 
-`RT` accélère, `LT` freine, stick gauche pour diriger, `A` frein arrière, `B` embrayage, `LB`/`RB` rapports, `X` repartir, `Y` vue, `Vue` carte, `Menu` réglages, croix : colis, garage, véhicule, pleins phares. Les menus se parcourent à la croix (`A` valide, `B` revient).
+`RT` accélère, `LT` freine, stick gauche pour diriger, `A` frein arrière, `B` embrayage, `LB`/`RB` rapports, `X` repartir, `Y` vue, `Vue` carte, `Menu` réglages, croix : colis, garage, véhicule, pleins phares. Régulateur : `Vue` tenue avec `X` (tenir ou couper), croix haut / bas (plus / moins), gauche (reprendre), droite (distance) ; la carte s'ouvre quand on relâche `Vue` seule. Les menus se parcourent à la croix (`A` valide, `B` revient).
 
 Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis Steam et choisissez la disposition « Gamepad ». Sans cela, SteamOS transforme les boutons en clavier et souris. Si Chrome, installé en Flatpak, ne voit pas la manette : `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome`, puis relancez-le.
 

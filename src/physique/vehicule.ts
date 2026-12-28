@@ -1,5 +1,6 @@
 /** Ce que le jeu attend d'un véhicule, à deux ou à quatre roues. */
 import type { Entretien } from "../usure.ts";
+import type { Energie } from "./energie.ts";
 import type { Aides } from "./aides.ts";
 import type { Effort } from "./pneu.ts";
 
@@ -11,6 +12,8 @@ export interface Sol {
   roulement: number;
   /** Terre détrempée : la roue glisse dessus au lieu de s'y enfoncer, elle freine donc moins que sur le sec. */
   gras?: boolean;
+  /** Revêtement dur couvert d'eau : la gomme, la largeur du pneu et la vitesse comptent (`tenueMouillee`, pneu.ts). */
+  eau?: boolean;
   /**
    * Arête franche la plus proche (bordure de trottoir, îlot). `d` : distance signée, positive côté bas ;
    * `h` : hauteur de la marche ; (nx, nz) : direction unitaire vers le côté haut.
@@ -69,6 +72,8 @@ export interface Vehicule {
   readonly panneSeche: boolean;
   readonly pressionTurbo: number;  // 0 à 1
   readonly electrique: boolean;
+  /** Modes, récupération et une pédale ; nul si le modèle ne les propose pas. */
+  readonly energie: Energie | null;
   readonly tours: number;
   readonly vitesse: number;
   readonly masse: number;

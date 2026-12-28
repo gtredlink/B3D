@@ -158,6 +158,10 @@ const MODELES: Record<string, Part> = {
   // Hybrides : petit combiné numérique, grande tablette, sélecteur
   shizuku: { combine: "dalle", ecran: "tablette", volant: "aplati", aerateurs: "fente", decor: "noir", hautDecor: 0.024, levier: "selecteur", sellerie: 0x232428, bourrelets: GRIS, piqure: 0x35c4cc, lueur: BLANC_NUIT },
   yamaneko: { combine: "deux", ecran: "tablette", aerateurs: "rect", decor: "noir", hautDecor: 0.034, levier: "selecteur", sellerie: ANTHRACITE, bourrelets: NOIR, piqure: 0x35c4cc, lueur: BLEU_NUIT },
+  kotori: { combine: "deux", ecran: "tablette", aerateurs: "ronds", decor: "noir", hautDecor: 0.028, levier: "selecteur", sellerie: 0x232428, bourrelets: GRIS, piqure: 0x35c4cc, lueur: BLEU_NUIT },
+  minato: { combine: "dalle", ecran: "tablette", aerateurs: "fente", decor: "noir", hautDecor: 0.024, levier: "selecteur", sellerie: 0x232428, bourrelets: NOIR, lueur: BLANC_NUIT },
+  hayama: { combine: "dalle", ecran: "tablette", aerateurs: "rect", decor: "alu", teinteDecor: 0x4b4f56, hautDecor: 0.03, levier: "selecteur", sellerie: ANTHRACITE, bourrelets: NOIR, piqure: 0x35c4cc, lueur: BLANC_NUIT },
+  kazoku: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "noir", hautDecor: 0.034, levier: "selecteur", sellerie: 0x4a4c51, bourrelets: GRIS, lueur: BLEU_NUIT },
   // Familiales, SUV, utilitaires
   avant_rs: { combine: "dalle", ecran: "integre", largeEcran: 1.2, centre: "ecran", branches: true, aerateurs: "fente", decor: "noir", hautDecor: 0.06, meplat: true, sellerie: 0x17181b, bourrelets: 0x17181b, piqure: 0xb5121b, levier: "selecteur" },
   fjord: { combine: "bloc", ecran: "aucun", volant: "trois", rayonVolant: 0.19, decor: "bois", teinteDecor: 0xa8713c, hautDecor: 0.018, planche: 0x1d1e21, bas: 0x222327, portes: 0x222327, sellerie: 0x1b1b1d, bourrelets: 0x1b1b1d, lueur: VERT_NUIT },
@@ -169,6 +173,9 @@ const MODELES: Record<string, Part> = {
   colosse: { combine: "dalle", piqure: 0xf26419, bourrelets: 0xb04a14, repere: 0xf26419 },
   tribu: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "alu", teinteDecor: 0x6b6470, hautDecor: 0.04, planche: NOIR, bas: ANTHRACITE, portes: ANTHRACITE, sellerie: 0x6a5f57, bourrelets: 0x1f2023, lueur: BLANC_NUIT },
   facteur: { combine: "deux", ecran: "aucun", aerateurs: "ronds", decor: "alu", teinteDecor: 0xa9adb2, hautDecor: 0.034, planche: 0x3b3d42, bas: 0x6c6d70, portes: 0x5b5c60, sellerie: 0x77756f, bourrelets: 0x5f5e5a, lueur: AMBRE },
+  emissaire: { combine: "deux", ecran: "tablette", aerateurs: "rect", decor: "noir", hautDecor: 0.045, planche: 0x2b2e33, bas: 0x3d4046, portes: 0x3d4046, sellerie: 0x2f343b, bourrelets: 0x262a2f, lueur: BLANC_NUIT },
+  emissaire_elec: { combine: "dalle", ecran: "tablette", aerateurs: "rect", decor: "noir", hautDecor: 0.045, planche: 0x2b2e33, bas: 0x3d4046, portes: 0x3d4046, sellerie: 0x2f343b, bourrelets: 0x262a2f, levier: "rien", lueur: BLANC_NUIT },
+  musette: { combine: "deux", ecran: "aucun", aerateurs: "rect", decor: "noir", hautDecor: 0.03, planche: 0x3a3a3c, bas: 0x5f5d58, portes: 0x6d6a63, sellerie: 0x7a6a55, bourrelets: 0x6a5c4a, rayonVolant: 0.19, volant: "deux", lueur: AMBRE },
   atelier: { combine: "deux", ecran: "aucun", aerateurs: "rect", decor: "noir", hautDecor: 0.05, planche: 0x2f3237, bas: 0x43464b, portes: 0x43464b, sellerie: 0x33383f, bourrelets: 0x2a2d32, lueur: AMBRE },
 };
 

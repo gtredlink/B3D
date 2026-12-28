@@ -1,5 +1,6 @@
 /** Carrosseries paramétrées pour toutes les voitures du catalogue et le trafic (même architecture auto*). */
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { assembler, geometries, type Geometries } from "./autoCaisse.ts";
 import { conducteurTrafic } from "./autoConducteur.ts";
 import { geoEscamotables } from "./autoDetails.ts";
@@ -48,6 +49,8 @@ const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => new T
 
 interface ModeleBase {
   geo: Geometries;
+  /** Triangles du conducteur dans la caisse : premier, nombre. */
+  occupant?: readonly [number, number];
   halo: THREE.BufferGeometry;
   escamotables?: { opaque: THREE.BufferGeometry; phare: THREE.BufferGeometry | null; halo: THREE.BufferGeometry };
   av: number; ar: number; rayon: number; voie: number; pneu: number;
@@ -85,7 +88,9 @@ const ficheDe = (type: number) => (TYPES[type].fiche && !TYPES[type].deux ? VOIT
 /** Voiture du catalogue : une fois sur deux sa couleur d'origine, sinon une teinte courante. */
 function teinteDe(type: number, teinte: number) {
   const g = TYPES[type], f = ficheDe(type);
-  if (estTaxi(g.fiche)) return f!.visuel.couleur;
+  if (g.livree) return f!.visuel.couleur;
+  // Un taxi garde sa peinture d'origine ; une hybride de série devient taxi en blanc, gris ou noir.
+  if (g.taxi) return f && !/^taxi/.test(f.id) ? [f.visuel.couleur, TEINTES[0], TEINTES[1], 0x1e242c][teinte % 4] : f!.visuel.couleur;
   return f ? [f.visuel.couleur, TEINTES[0], f.visuel.couleur, TEINTES[2], TEINTES[5], TEINTES[3]][teinte % 6] : TEINTES[teinte % TEINTES.length];
 }
 
@@ -108,7 +113,7 @@ export function creerUsager(type: number, teinte: number): UsagerVisible {
 function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBase {
   const cle = `${type}-${teinteDe(type, teinte)}`, deja = expo ? undefined : bases.get(cle);
   if (deja) return deja;
-  const g = expo ? gabaritExpo(expo) : TYPES[type], m = g.modele;
+  const g = expo ? gabaritExpo(expo) : TYPES[type], m = g.modele, taxi = expo ? estTaxi(expo.id) : Boolean(TYPES[type].taxi);
   const coul = expo ? expo.visuel.couleur : teinteDe(type, teinte);
   let b: ModeleBase;
   if (!g.fiche && (m === "porteur" || m === "bus" || m === "campingcar" || m === "fourgon")) {
@@ -120,16 +125,16 @@ function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBa
     const r = f ? f.rayonRoue : g.h > 1.7 ? 0.35 : g.L < 4 ? 0.30 : 0.325;
     const ca = assembler(
       f ? { id: f.id, carrosserie: vis!.carrosserie, signature: vis!.signature, L: g.L, l: g.l, h: g.h, emp, r, electrique: f.electrique, moteur: f.architecture } : { id: `${m}_${teinte}`, carrosserie: carr, L: g.L, l: g.l, h: g.h, emp, r },
-      coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron, taxi: estTaxi(f.id) } : {},
+      coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron, taxi } : { taxi },
     );
-    if (!expo) conducteurTrafic(ca.so, ca, teinte + type);
-    const geo = geometries(ca.so);
+    const vides = ca.so.nt; if (!expo) conducteurTrafic(ca.so, ca, teinte + type);
+    const geo = geometries(ca.so), occupant = expo ? undefined : placeOccupant(ca.so, vides, geo);
     for (const gg of [geo.opaque, geo.verre, geo.feu, geo.phare, geo.clignos[0], geo.clignos[1]]) {
       if (gg) gg.userData.partage = true;
     }
     const halo = geoHalos(centres(geo.phare, -0.04), centres(geo.feu, 0.04), ca.c.zAv);
     halo.userData.partage = true;
-    const yTaxi = estTaxi(f?.id) ? ca.carene.surDessus(ca.c.zSommet, 0, new THREE.Vector3()).y + 0.055 : undefined;
+    const yTaxi = taxi ? ca.carene.surDessus(ca.c.zSommet, 0, new THREE.Vector3()).y + 0.055 : undefined;
     // Phares escamotables : une pièce à part, sortie la nuit seulement.
     const esc = geoEscamotables(ca);
     let escamotables: ModeleBase["escamotables"];
@@ -139,15 +144,45 @@ function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBa
       escamotables = { opaque: ge.opaque, phare: ge.phare, halo: h };
     }
     b = {
-      escamotables, geo, halo, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
+      escamotables, geo, occupant, halo, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
       voie: Math.max(1.2, g.l - ca.t.pneu - 0.04), pneu: ca.t.pneu,
       jante: ca.t.jante === "evasee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" ? "cinq" : ca.t.jante === "sept" ? "multi" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
       couleurJante: ca.t.jante === "tole" ? 0x8a919b : 0xbcc2cc,
-      taxi: estTaxi(f?.id), yTaxi,
+      taxi, yTaxi,
     };
   }
   if (!expo) bases.set(cle, b);
   return b;
+}
+
+/** Le conducteur est ajouté en dernier et n'appartient à aucune pièce : ses triangles ferment le premier bloc de la caisse, avant les pièces détachables. */
+function placeOccupant(so: Soupe, vides: number, geo: Geometries): readonly [number, number] {
+  let n = 0; for (let t = vides; t < so.nt; t++) if (so.m[t] < 8) n++;
+  let fin = geo.opaque.getAttribute("position").count / 3; for (const p of geo.pieces.values()) if (p.opaque[1]) fin = Math.min(fin, p.opaque[0] / 3);
+  return [fin - n, n];
+}
+
+/** Géométries d'un véhicule garé, partagées avec la circulation et entre toutes les places. */
+export interface PiecesGarees { caisse: THREE.BufferGeometry; roues: THREE.BufferGeometry; verre: THREE.BufferGeometry | null; feu: THREE.BufferGeometry | null; phare: THREE.BufferGeometry | null; clignos: readonly (THREE.BufferGeometry | null)[] }
+const garees = new Map<string, PiecesGarees>();
+type Garee = { fiche: string | null; type: number; teinte: number };
+export const couleurGaree = (v: Garee) => (v.type >= 0 ? teinteDe(v.type, v.teinte) : VOITURES.find((f) => f.id === v.fiche)!.visuel.couleur);
+const cleGaree = (v: Garee) => `${v.type < 0 ? v.fiche : v.type}-${couleurGaree(v)}`;
+/** Carrosserie déjà bâtie, pour une autre place ou pour la circulation : la montrer ne coûte presque rien. */
+export const garePrete = (v: Garee) => garees.has(cleGaree(v)) || bases.has(cleGaree(v));
+/** Modèle de la circulation sans son conducteur ; un modèle qui n'y roule pas est bâti à part, une seule fois. */
+export function piecesGarees(v: Garee): PiecesGarees {
+  const cle = cleGaree(v), deja = garees.get(cle); if (deja) return deja;
+  const b = v.type >= 0 ? baseUsager(v.type, v.teinte) : baseUsager(0, 0, VOITURES.find((f) => f.id === v.fiche)!);
+  let caisse = b.geo.opaque;
+  if (b.occupant?.[1]) {
+    const [d, n] = b.occupant, total = caisse.getAttribute("position").count, ix = new Uint32Array(total - n * 3); for (let i = 0; i < ix.length; i++) ix[i] = i < d * 3 ? i : i + n * 3;
+    const g = new THREE.BufferGeometry(); for (const a of Object.keys(caisse.attributes)) g.setAttribute(a, caisse.getAttribute(a)); g.setIndex(new THREE.BufferAttribute(ix, 1)); caisse = g;
+  }
+  const roue = geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5), roues: THREE.BufferGeometry[] = [];
+  for (const z of [b.av, b.ar]) for (const s of [-1, 1]) roues.push(s > 0 ? roue.clone().translate(b.voie / 2, b.rayon, z) : roue.clone().rotateY(Math.PI).translate(-b.voie / 2, b.rayon, z));
+  const p: PiecesGarees = { caisse, roues: mergeGeometries(roues), verre: b.geo.verre, feu: b.geo.feu, phare: b.geo.phare, clignos: b.geo.clignos };
+  garees.set(cle, p); return p;
 }
 
 export class ModeleUsager {

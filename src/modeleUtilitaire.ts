@@ -10,9 +10,9 @@ export interface CoteLourd { L: number; l: number; h: number }
 export interface Essieux { av: number; ar: number; r: number }
 
 /** Anneau horizontal : hauteur, retrait du flanc, recul du nez, retrait de la poupe. */
-type Anneau = [y: number, dx: number, zn: number, zp: number];
-type Zone = "face" | "coinAv" | "flanc" | "coinAr" | "dos";
-interface Peau {
+export type Anneau = [y: number, dx: number, zn: number, zp: number];
+export type Zone = "face" | "coinAv" | "flanc" | "coinAr" | "dos";
+export interface Peau {
   z0: number; z1: number; w: number; A: Anneau[];
   /** Rayons des angles avant et arrière. */
   rav: number; rar: number;
@@ -25,7 +25,7 @@ interface Peau {
 }
 
 /** Empile les anneaux du bas de caisse au toit. Une colonne de flanc reste à sa place et s'arrête au montant de pare-brise. */
-function peau(so: Soupe, p: Peau) {
+export function peau(so: Soupe, p: Peau) {
   const { z0, z1, w, A, rav, rar } = p, NC = 5, NF = 8, zs = new Set<number>();
   const ajoute = (z: number) => { if (z > z0 + rav && z < z1 - rar) zs.add(+z.toFixed(3)); };
   for (let k = 0; k <= 12; k++) ajoute(z0 + rav + 1e-3 + (z1 - rar - z0 - rav - 2e-3) * (k / 12));
@@ -74,7 +74,7 @@ function peau(so: Soupe, p: Peau) {
   return { x: (y: number) => w - lire(y, 1), nez: (y: number) => z0 + lire(y, 2), dos: (y: number) => z1 - lire(y, 3) };
 }
 
-const outils = (so: Soupe) => ({
+export const outils = (so: Soupe) => ({
   boite: (sx: number, sy: number, sz: number, x: number, y: number, z: number, m: number, c: number, rx = 0, ry = 0, rz = 0) => so.geo(new THREE.BoxGeometry(sx, sy, sz), m, c, place(x, y, z, rx, ry, rz)),
   /** Cylindre couché selon x (roue, réservoir : « z » pour le coucher en long). */
   tube: (rayon: number, long: number, x: number, y: number, z: number, m: number, c: number, sens: "x" | "z" = "x", n = 18) => so.geo(new THREE.CylinderGeometry(rayon, rayon, long, n), m, c, place(x, y, z, sens === "z" ? Math.PI / 2 : 0, 0, sens === "x" ? Math.PI / 2 : 0)),
@@ -92,7 +92,7 @@ function poste(so: Soupe, larg: number, y: number, z: number, avant: number, ves
   boite(larg - 0.24, 0.24, 0.36, 0, y + 0.1, (avant + z - 0.72) / 2, M.PLASTIQUE, BRUT);
 }
 
-function passageRoue(so: Soupe, w: number, z: number, r: number, R: number, jonc = BRUT) {
+export function passageRoue(so: Soupe, w: number, z: number, r: number, R: number, jonc = BRUT) {
   for (const s of [-1, 1]) {
     so.geo(new THREE.CylinderGeometry(R, R, 0.4, 18, 1, true, 0, Math.PI), M.PLASTIQUE, NOIR, place(s * (w - 0.21), r, z, 0, 0, Math.PI / 2));
     so.geo(new THREE.BoxGeometry(0.02, R + r - 0.36, 2 * R), M.PLASTIQUE, NOIR, place(s * (w - 0.41), (R + r + 0.36) / 2, z));
@@ -100,7 +100,7 @@ function passageRoue(so: Soupe, w: number, z: number, r: number, R: number, jonc
   }
 }
 
-const entre = (v: number, a: number, b: number) => v > a && v < b;
+export const entre = (v: number, a: number, b: number) => v > a && v < b;
 
 export function construireUtilitaire(so: Soupe, modele: "porteur" | "campingcar" | "fourgon", c: CoteLourd, teinte: number): Essieux {
   return modele === "porteur" ? porteur(so, c, teinte) : modele === "campingcar" ? campingcar(so, c, teinte) : fourgon(so, c, teinte);
@@ -195,13 +195,13 @@ function porteur(so: Soupe, { L, l, h }: CoteLourd, coul: number): Essieux {
 }
 
 /** Nez de grand fourgon européen : bouclier, capot court plongeant, pare-brise très incliné. `k` : hauteur du toit de cabine. */
-const nezFourgon = (toit: number, poupe = 0): Anneau[] => [
+export const nezFourgon = (toit: number, poupe = 0): Anneau[] => [
   [0.3, 0.05, 0.09, 0.05], [0.38, 0.01, 0.02, 0.01], [0.6, 0, 0, 0], [0.61, 0, 0.004, 0], [0.8, 0, 0.02, 0], [0.81, 0, 0.024, 0], [1.03, 0.004, 0.09, 0], [1.08, 0.008, 0.13, 0], [1.13, 0.012, 0.2, 0], [1.22, 0.014, 0.48, 0], [1.29, 0.016, 0.78, 0.002], [1.32, 0.018, 0.86, 0.004],
   [1.6, 0.034, 1.08, 0.012 + poupe], [toit - 0.36, 0.062, 1.5 * ((toit - 0.36 - 1.32) / 0.75) * 0.44 + 0.86, 0.03 + poupe], [toit - 0.31, 0.066, 1.56 * ((toit - 0.36 - 1.32) / 0.75) * 0.44 + 0.86, 0.033 + poupe],
 ];
 
 /** Matière du nez, commune au fourgon et au camping-car. */
-function matiereNez(coul: number, hautVitre: number) {
+export function matiereNez(coul: number, hautVitre: number) {
   return (y: number, zone: Zone, u: number): [number, number] | null => {
     const devant = zone === "face" || zone === "coinAv";
     if (y < 0.6) return devant ? [M.PLASTIQUE, BRUT] : null;
@@ -214,7 +214,7 @@ function matiereNez(coul: number, hautVitre: number) {
   };
 }
 
-function detailsNez(so: Soupe, D: number, w: number, nez: (y: number) => number, zMir: number) {
+export function detailsNez(so: Soupe, D: number, w: number, nez: (y: number) => number, zMir: number) {
   const { boite, galbe } = outils(so);
   boite(0.52, 0.11, 0.02, 0, 0.48, -D + 0.004, M.PLASTIQUE, 0xf2f2ee);
   for (let k = 0; k < 2; k++) boite(w * 1.3, 0.022, 0.02, 0, 0.67 + k * 0.07, -D + 0.006, M.ALU, 0x9299a1);

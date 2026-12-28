@@ -10,7 +10,10 @@ import type { Station } from "../stations.ts";
 import type { BatimentMonde, NoeudMonde, TronconRoute } from "./types.ts";
 
 export interface Chantier {
-  routes: TronconRoute[]; noeuds: NoeudMonde[]; stations: Station[]; garages: Garage[]; relais: PointRelais[]; lieux: LieuTaxi[]; batiments: BatimentMonde[];
+  routes: TronconRoute[];
+  /** Routes à garnir, parmi `routes` : le monde se remplit terre par terre, sans que la suivante change la précédente. */
+  ici: TronconRoute[];
+  noeuds: NoeudMonde[]; stations: Station[]; garages: Garage[]; relais: PointRelais[]; lieux: LieuTaxi[]; batiments: BatimentMonde[];
   arbres: { x: number; z: number; e: number }[];
   /** Points déjà pris par une aire ou une bretelle, par route. */
   occupe: Map<string, Uint8Array>;
@@ -43,7 +46,7 @@ export function villesDe(routes: readonly TronconRoute[], rueUrbaine: (id: strin
 }
 
 export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number): Concession[] {
-  const { routes, noeuds, occupe } = c, CASE = 80;
+  const { routes, ici, noeuds, occupe } = c, CASE = 80;
   // Points de toutes les routes, un sur trois (une quinzaine de mètres au plus), rangés par case.
   const grille = new Map<number, { x: number; z: number; r: TronconRoute; demi: number }[]>(), cle = (x: number, z: number) => (Math.floor(x / CASE) + 2048) * 4096 + Math.floor(z / CASE) + 2048;
   for (const r of routes) for (let i = 0; i < r.points.length; i += 3) {
@@ -56,7 +59,7 @@ export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number)
   };
   const point = (q: { r: TronconRoute; i: number; cote: number }, lo: number, la: number) => { const p = q.r.points[q.i], e = (q.r.largeur / 2 + la) * q.cote; return { x: p.x + p.tx * lo - p.tz * e, z: p.z + p.tz * lo + p.tx * e }; };
   const longueur = (r: TronconRoute) => r.points[r.points.length - 1].s;
-  const desservies = routes.filter((r) => r.surface === "bitume" && r.niveau === 0 && r.voies < 4 && !r.sensUnique && !r.id.startsWith("circuit-") && !c.rueUrbaine(r.id) && longueur(r) > 200);
+  const desservies = ici.filter((r) => r.surface === "bitume" && r.niveau === 0 && r.voies < 4 && !r.sensUnique && !r.id.startsWith("circuit-") && !c.rueUrbaine(r.id) && longueur(r) > 200);
 
   /** Emplacements où le gabarit tient : alignement droit et presque plat, terre ferme derrière, rien autour. */
   const chercher = (g: Gabarit, pasM: number, reculNoeud: number): Place[] => {
@@ -102,6 +105,7 @@ export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number)
     return [base, ...cotes.filter((s) => !base.endsWith(s)).map((s) => `${base} ${s}`), `${base} Centre`, ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${base} ${n}`)].find((n) => !noms.has(n)) ?? base;
   };
   if (voulus > 0) {
+    const deja = c.garages.filter((g) => g.id.startsWith("gar-ad-")).length;
     // `d` : distance au garage AD le plus proche ; `t` : au garage le plus proche, toutes enseignes confondues.
     const l = chercher(GABARIT_AD, 90, 60).map((q) => ({ q, d: Infinity, t: Infinity }));
     const compter = (g: Garage) => { for (const e of l) { const d = Math.hypot(g.x - e.q.x, g.z - e.q.z); if (d < e.t) e.t = d; if (g.propre === "ad" && d < e.d) e.d = d; } };
@@ -111,22 +115,23 @@ export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number)
       if (!m) break;
       const lieu = nommer(m.q);
       noms.add(lieu);
-      const g: Garage = { id: `gar-ad-${k}`, nom: "", specialite: "Toutes marques", ...batir(m.q, GABARIT_AD), propre: "ad", lieu };
+      const g: Garage = { id: `gar-ad-${deja + k}`, nom: "", specialite: "Toutes marques", ...batir(m.q, GABARIT_AD), propre: "ad", lieu };
       c.garages.push(g); compter(g);
     }
   }
 
   // ----- Concessions : zones d'activités de trois à cinq enseignes aux abords des villes et le long des axes -----
   const G = { voiture: gabaritDe("voiture"), moto: gabaritDe("moto") }, libres = vendeurs.length ? chercher(G.voiture, 22, 30) : [], out: Concession[] = [];
-  const villes = villesDe(routes, c.rueUrbaine), ecartVille = (q: Place) => Math.min(6000, ...villes.map((v) => Math.hypot(v.x - q.x, v.z - q.z)));
+  const villes = villesDe(ici, c.rueUrbaine), ecartVille = (q: Place) => Math.min(6000, ...villes.map((v) => Math.hypot(v.x - q.x, v.z - q.z)));
   /** Deux parcelles se gênent sur la même rive, ou de part et d'autre de deux routes voisines. En vis-à-vis de la même route, non. */
   const genees = (a: Place, b: Place) => { const d = (a.x - b.x) ** 2 + (a.z - b.z) ** 2; return d < (a.r === b.r && a.cote !== b.cote ? 24 : G.voiture.plat + 2 * G.voiture.biseau + 6) ** 2; };
   const prises: Place[] = [], TAILLE = 5, ZONE = 420, zones: Place[] = [], parCase = new Map<number, number[]>(), cz = (x: number, z: number) => (Math.floor(x / ZONE) + 2048) * 4096 + Math.floor(z / ZONE) + 2048;
   libres.forEach((q, i) => { const k = cz(q.x, q.z), t = parCase.get(k); if (t) t.push(i); else parCase.set(k, [i]); });
+  const rangs = new Uint32Array(libres.length); // réutilisé : un tableau typé se trie sans comparateur
   const voisines = (q: Place) => {
-    const ids: number[] = [], l: Place[] = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of parCase.get(cz(q.x + a * ZONE, q.z + b * ZONE)) ?? []) if ((libres[i].x - q.x) ** 2 + (libres[i].z - q.z) ** 2 < ZONE * ZONE) ids.push(i);
-    for (const i of ids.sort((a, b) => a - b)) { const o = libres[i]; if (prises.some((p) => genees(p, o)) || l.some((p) => genees(p, o))) continue; l.push(o); if (l.length === TAILLE) break; }
+    let nb = 0; const l: Place[] = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of parCase.get(cz(q.x + a * ZONE, q.z + b * ZONE)) ?? []) if ((libres[i].x - q.x) ** 2 + (libres[i].z - q.z) ** 2 < ZONE * ZONE) rangs[nb++] = i;
+    for (const i of rangs.subarray(0, nb).sort()) { const o = libres[i]; if (prises.some((p) => genees(p, o)) || l.some((p) => genees(p, o))) continue; l.push(o); if (l.length === TAILLE) break; }
     return l;
   };
   const notes = libres.map((q) => ({ q, ville: ecartVille(q), n: voisines(q).length })), reste = [...vendeurs];

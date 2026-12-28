@@ -9,13 +9,18 @@ const LIBRE = 4, LOIN = 5;
 /** Ordre de défilement des vues. La vue libre reste la dernière : verrouillée, elle est sautée. */
 const ORDRE = [0, LOIN, 1, 2, 3, LIBRE];
 
+/** Poursuite amortie d'une valeur mobile : ni retard quand elle file à vitesse constante, ni tremblement quand elle hésite. */
+function poursuivre(x: number, v: number, cible: number, w: number, dt: number): [number, number] {
+  x += v * dt; const e = cible - x, f = 1 - Math.exp(-w * dt); return [x + e * (1 - Math.exp(-2 * w * dt)), v + (e * f * f) / Math.max(dt, 1e-3)];
+}
+
 export class Camera {
   cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.12, 7000);
   vue = 0;
   private cap = 0; private y = 0; private recul = 0; private roulis = 0; private neuf = true;
   private secousse = 0; private phaseSec = 0;
   /** Tête du motard : le cou et les bras absorbent les vibrations de la machine. */
-  private tete = { oeil: new THREE.Vector3(), y: 0, vy: 0, lacet: 0, tangage: 0, roulis: 0 };
+  private tete = { oeil: new THREE.Vector3(), y: 0, vy: 0, lacet: 0, lacetFin: 0, tangage: 0, roulis: 0, roulisV: 0, cap: 0, capV: 0, cote: 0 };
   /** Point suivi à la place du véhicule (motard éjecté). */
   cible: { x: number; y: number; z: number } | null = null;
   private glisse = new THREE.Vector3();
@@ -44,6 +49,8 @@ export class Camera {
   /** Regard libre : angles ajoutés à la vue, à la souris, au doigt ou au stick droit. */
   private regard = { a: 0, b: 0, zoom: 1, inactif: 9 };
   stick = 0;
+  /** Vue extérieure relevée, 0 à 1 : par-dessus un camion pendant que la lance arrose. */
+  hausse = 0;
   /** Vues intérieure et casque : la tête se tourne vers la sortie du virage. Sinon le regard reste dans l'axe du véhicule. */
   teteMobile = true;
   /** Inclinaison du téléphone compensée par la vue, rad : l'horizon du jeu reste de niveau avec le vrai. 0 : il suit l'écran. */
@@ -116,7 +123,7 @@ export class Camera {
       // Un véhicule haut ou long masquerait la route : la caméra monte et recule d'autant, et regarde par-dessus le toit.
       const haut = auto ? borne(((caisse.userData.hauteur as number | undefined) ?? 1.4) - 1.45, 0, 1.6) : 0, long = auto ? borne(2 * m.gabarit.demiLongueur - 4.6, 0, 3) : 0;
       const d0 = r.zoom * loin * (haut * 1.5 + long * 0.5 + (pres ? 2.8 : large ? 8.2 : 4.5) + (auto ? 1.7 : 0) + (portrait ? 0.95 : 0) + this.recul * (large ? 0.11 : 0.07) + v * 0.008 - vif * (large ? 2.2 : 0.5)), d = d0 * Math.cos(r.b);
-      const h = 1 + haut * 1.75 + loin * ((pres ? 0.5 : large ? 2.9 : 1.5) + (auto ? 0.2 : 0) + (portrait ? 0.25 : 0)) - vif * (pres ? 0.1 : large ? 1.3 : 0.5);
+      const h = 1 + this.hausse * 3.6 + haut * 1.75 + loin * ((pres ? 0.5 : large ? 2.9 : 1.5) + (auto ? 0.2 : 0) + (portrait ? 0.25 : 0)) - vif * (pres ? 0.1 : large ? 1.3 : 0.5);
       const sx = Math.sin(angle), cx = Math.cos(angle), x = m.x - sx * d, z = m.z + cx * d;
       c.position.set(x, Math.max(this.y + h + d0 * Math.sin(r.b), lireHauteur(x, z) + 0.5), z);
       c.up.set(cx * Math.sin(this.roulis * 0.12), 1, sx * Math.sin(this.roulis * 0.12)).normalize();
@@ -131,12 +138,16 @@ export class Camera {
         ? casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(...((caisse.userData.capot as [number, number, number] | undefined) ?? [0, 1.12, -0.55]))
         : casque && Array.isArray(caisse.userData.oeil) ? new THREE.Vector3(...(caisse.userData.oeil as [number, number, number])) : new THREE.Vector3(0, casque ? 1.55 : 1.24, casque ? 0.10 : -0.02);
       const h = this.tete;
-      let { lacet, tangage, roulis } = m;
+      let { lacet, tangage, roulis, cap } = m;
       if (!auto) {
         if (this.neuf) h.oeil.copy(p); else h.oeil.lerp(p, k(9));
         p.copy(h.oeil);
-        h.lacet += (m.lacet - h.lacet) * k(5); h.tangage += (m.tangage - h.tangage) * k(7); h.roulis += (m.roulis - h.roulis) * k(13);
-        lacet = h.lacet; tangage = h.tangage; roulis = h.roulis;
+        // Le cou suit le cap et l'angle sans retard dans une courbe tenue, mais ne rend pas les petites corrections de la machine.
+        const w = casque ? 5 : 12; h.lacetFin += (m.lacet - h.lacetFin) * k(casque ? 4.5 : 7); h.lacet += (h.lacetFin - h.lacet) * k(5); h.tangage += (m.tangage - h.tangage) * k(casque ? 5 : 7);
+        const e = Math.atan2(Math.sin(m.cap - h.cap), Math.cos(m.cap - h.cap));
+        if (this.neuf || Math.abs(e) > 0.6) { h.cap = m.cap; h.capV = 0; h.roulis = m.roulis; h.roulisV = 0; }
+        else { [h.cap, h.capV] = poursuivre(h.cap, h.capV, h.cap + e, w, dt); [h.roulis, h.roulisV] = poursuivre(h.roulis, h.roulisV, m.roulis, w, dt); }
+        lacet = h.lacet; tangage = h.tangage; roulis = h.roulis; cap = h.cap;
       }
       caisse.localToWorld(p);
       if (!auto) {
@@ -144,11 +155,14 @@ export class Camera {
         if (this.neuf || Math.abs(p.y - h.y) > 0.6) { h.y = p.y; h.vy = 0; }
         else { const w = casque ? 11 : 16; h.y += h.vy * dt; const e = p.y - h.y; h.y += e * (1 - Math.exp(-2 * w * dt)); h.vy += (e * (1 - Math.exp(-w * dt)) ** 2) / Math.max(dt, 1e-3); }
         p.y = borne(h.y, p.y - 0.09, p.y + 0.09);
+        // Écart latéral de la tête : les bras amortissent le balancement, sans que le guidon quitte sa place à l'écran.
+        const co = Math.cos(m.cap), si = Math.sin(m.cap), cote = (p.x - m.x) * co + (p.z - m.z) * si;
+        h.cote = this.neuf ? cote : borne(h.cote + (cote - h.cote) * k(casque ? 9 : 14), cote - 0.07, cote + 0.07); p.x += (h.cote - cote) * co; p.z += (h.cote - cote) * si;
       }
       c.position.copy(p);
       const garde = auto ? 1 : casque ? 0.45 : 0.85, penche = roulis * garde * Math.cos(r.a);
       c.up.set(0, 1, 0); c.rotation.order = "YXZ";
-      c.rotation.set(tangage * (casque ? 0.6 : 1) - (auto ? 0.07 : casque ? 0.32 : 0.11) + r.b, -(m.cap + (this.teteMobile ? borne(lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche);
+      c.rotation.set(tangage * (casque ? 0.6 : 1) - (auto ? 0.07 : casque ? 0.32 : 0.11) + r.b, -(cap + (this.teteMobile ? borne(lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche);
       const baseFov = 68 + v * 0.16;
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.38), baseFov, 96) : baseFov;
     }
@@ -159,8 +173,8 @@ export class Camera {
       else { const q = c.quaternion.clone(); c.position.lerpVectors(f.p, c.position.clone(), u); c.position.y = Math.max(c.position.y, lireHauteur(c.position.x, c.position.z) + 0.4); c.quaternion.slerpQuaternions(f.q, q, u); c.fov = f.fov + (c.fov - f.fov) * u; }
     }
     if (this.secousse > 0.005) {
-      // Secousse en ondes rapides plutôt qu'en sauts au hasard, et trois fois plus faible sous le casque.
-      const a = this.secousse * 0.12 * (this.vue === 2 && !auto && !this.cible ? 0.35 : 1), t = (this.phaseSec += dt);
+      // Secousse en ondes rapides plutôt qu'en sauts au hasard, et quatre à cinq fois plus faible sous le casque.
+      const a = this.secousse * 0.12 * (this.vue === 2 && !auto && !this.cible ? 0.22 : 1), t = (this.phaseSec += dt);
       c.position.x += Math.sin(t * 71) * a; c.position.y += Math.sin(t * 89 + 1) * a; c.position.z += Math.sin(t * 63 + 2) * a;
       this.secousse *= Math.exp(-9 * dt);
     } else this.secousse = 0;

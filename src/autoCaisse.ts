@@ -3,6 +3,9 @@ import * as THREE from "three";
 import { Carene, M, N, P, Soupe } from "./autoCoque.ts";
 import { yBandeS16, accessoires, faces } from "./autoDetails.ts";
 import { Outils, portraitDe } from "./autoPortraits.ts";
+import { assemblerSecours, type EquipementSecours } from "./modeleSecours.ts";
+import { peindreService, equiperToit } from "./modeleLivree.ts";
+import type { Service } from "./livrees.ts";
 import { poserMoteur } from "./autoMoteur.ts";
 import { uPalette } from "./autoMatieres.ts";
 import { coter, planDe, tracer, type Cotes, type Mesures, type Trace } from "./autoStyles.ts";
@@ -15,14 +18,19 @@ export interface Caisse {
   zPorte: number; zMontant: number; zPorteAr: number; o: Options;
   /** Bouts des tubes d'échappement, notés par qui les dessine : les flammes partent de là. */
   bouches?: THREE.Vector3[];
+  /** Gyrophares, poste de conduite et lance d'un véhicule de secours ; un autobus n'en a que le poste. */
+  secours?: EquipementSecours;
+  /** Rampe bleue et lance posées par une livrée de service. */
+  toitService?: Pick<EquipementSecours, "gyros" | "lance">;
 }
 
 /** Sommet de travail : 9 nombres. */
 const S = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => [x, y, z, nx, ny, nz, 0, 0, 0];
 
-export interface Options { bandes?: number; aileron?: boolean; taxi?: boolean }
+export interface Options { bandes?: number; aileron?: boolean; taxi?: boolean; service?: Service }
 
 export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): Caisse {
+  const s0 = assemblerSecours(m, couleur, o); if (s0) return s0;
   const t = tracer(m), c = coter(m, t), carene = new Carene(planDe(m, t, c, q)), so = carene.mailler(couleur), v = () => so.v;
   const nappe = (n: number) => (k: number) => so.n[k] === n && so.m[k] !== M.VIDE;
   const flanc = nappe(N.FLANC), vitre = nappe(N.VITRE), dessus = nappe(N.DESSUS);
@@ -46,7 +54,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
       const cour = [S(x, y, z, 0, -sa, ca), S(x - 0.028, y, z, 0, -sa, ca), S(xi, y, z, 0, -sa, ca), S(xi, r.r, r.z, 1, 0, 0)];
       if (pleine) { const zb = r.z - ca * (r.arche + 0.004), yb = Math.max(carene.p.bas(zb), r.r + sa * (r.arche + 0.004)); cour.push(S(carene.surFlanc(zb, yb, pt).x - 0.003, yb, zb, 0.5, -sa, ca)); }
       if (prec) {
-        const A = prec, B = cour, lip = t.baroud ? M.PLASTIQUE : M.PEINTURE, cl = t.baroud ? BRUT : couleur, plat = (n: number[]) => [n[0], n[1], n[2], 1, 0, 0, 0, 0, 0];
+        const A = prec, B = cour, brute = t.baroud || pf?.levreBrute, lip = brute ? M.PLASTIQUE : M.PEINTURE, cl = brute ? BRUT : couleur, plat = (n: number[]) => [n[0], n[1], n[2], 1, 0, 0, 0, 0, 0];
         so.facette(A[0], A[1], B[1], lip, cl); so.facette(A[0], B[1], B[0], lip, cl);
         so.facette(A[1], A[2], B[2], M.PLASTIQUE, NOIR); so.facette(A[1], B[2], B[1], M.PLASTIQUE, NOIR);
         if (pleine) { so.facette(A[4], A[1], B[1], M.PLASTIQUE, NOIR); so.facette(A[4], B[1], B[4], M.PLASTIQUE, NOIR); }
@@ -212,7 +220,8 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     else if (m.id === "libellule") so.inter([(k) => c.zHaut - 0.03 - v()[k + 7], (k) => v()[k + 7] - (c.zFin + 0.04)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = o.bandes!; });
     else so.inter([(k) => 0.11 - v()[k], (k) => v()[k] - 0.27], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.c[k] = o.bandes!; });
   }
-  if (o.taxi) so.inter([(k) => 0.13 - v()[k + 8], (k) => v()[k + 8] - 0.155], (k) => flanc(k) && so.m[k] === M.PEINTURE && so.p[k] === P.PORTE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0xf1c40f; });
+  if (o.service) peindreService(so, carene, c, o.service);
+  else if (o.taxi) so.inter([(k) => 0.13 - v()[k + 8], (k) => v()[k + 8] - 0.155], (k) => flanc(k) && so.m[k] === M.PEINTURE && so.p[k] === P.PORTE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = 0xf1c40f; });
   // Supercars modernes : bas de caisse carbone entre les arches, et livrée deux tons de l'Absolue (arrière carbone nuit).
   if (["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id)) {
     const ySill = t.garde + 0.085, zS0 = c.zEssAv + c.arche - 0.02, zS1 = c.zEssAr - c.arche + 0.02;
@@ -228,6 +237,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   faces(ca);
   so.miroir();
   accessoires(ca);
+  if (o.service && o.service !== "taxi") ca.toitService = equiperToit(ca);
   // Écopes, ouïes et prises d'air posées sur le capot : elles partent avec lui.
   const pt = new THREE.Vector3();
   for (let k = 0; k < so.nt; k++) {

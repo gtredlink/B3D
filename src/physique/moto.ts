@@ -9,6 +9,7 @@
  */
 import { monterArete } from "./sol.ts";
 import { BoiteAuto } from "./boite.ts";
+import { creerEnergie } from "./energie.ts";
 import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
 import type { EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
@@ -69,7 +70,7 @@ export class Moto implements Vehicule {
   frottement = 0;               // repose-pieds au sol
   coupleGuidon = 0;
   sauvetage = 0;                // couple de rattrapage du pilote, N.m
-  angleVoulu = 0;
+  angleVoulu = 0; private angleVouluV = 0;
   decalagePilote = 0;           // m, vers la droite
   solAv: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };
   solAr: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };
@@ -98,9 +99,12 @@ export class Moto implements Vehicule {
   chocSol = 0;
   private boite = new BoiteAuto();
   private dtBoite = 0;
+  /** Niveaux de récupération des motos électriques. */
+  readonly energie;
 
   constructor(fiche: FicheMoto) {
     this.fiche = fiche;
+    this.energie = creerEnergie("moto", fiche);
     this.pilote = new Pilote(fiche);
     const c = fiche.couple, max = Math.max(...c.map(([, n]) => n));
     // Inutile de monter plus haut que le régime qui suffit à lever la roue avant.
@@ -155,7 +159,7 @@ export class Moto implements Vehicule {
     this.y = hAr + (hAv - hAr) * (f.cgArriere / f.empattement) + f.cgHauteur;
     this.roueAv = vitesse / f.rayonAvant; this.roueAr = vitesse / f.rayonArriere;
     this.derAv = this.derAr = this.glisAv = this.glisAr = 0;
-    this.angleVoulu = this.decalagePilote = this.coupure = this.attente = 0;
+    this.angleVoulu = this.angleVouluV = this.decalagePilote = this.coupure = this.attente = 0;
     this.modAbsAv = this.modAbsAr = this.modTc = 1;
     this.pilote.oublier();
     this.boite.oublier(); this.dtBoite = 0;
@@ -212,6 +216,7 @@ export class Moto implements Vehicule {
   }
 
   pas(cmd: Commandes, sol: LecteurSol, dt = PAS) {
+    if (this.fiche.electrique && cmd.embrayage) cmd = { ...cmd, embrayage: 0 }; // moteur en prise directe : pas d'embrayage à tirer
     const demande = cmd; cmd = this.pousserAuPied(cmd, dt);
     // À l'arrêt, le pilote garde le pied sur le frein : la moto ne repart pas toute seule dans la pente.
     if (cmd === demande && this.aides.equilibre && cmd.gaz < 0.02 && Math.abs(this.u) < 0.7 && cmd.freinArriere < 0.6) cmd = { ...cmd, freinArriere: 0.6, freinAvant: Math.max(cmd.freinAvant, 0.25) };
@@ -411,7 +416,7 @@ export class Moto implements Vehicule {
   /** Couple au guidon : direct sans aide, ou calculé pour atteindre l'angle voulu avec l'aide. */
   private piloter(cmd: Commandes, dt: number) {
     if (this.recul) { // au pas en arrière, on tourne le guidon à la main, moto droite
-      this.angleVoulu = 0; this.decalagePilote *= Math.exp(-4 * dt);
+      this.angleVoulu = this.angleVouluV = 0; this.decalagePilote *= Math.exp(-4 * dt);
       this.coupleGuidon = borne(-90 * (this.guidon - borne(cmd.direction, -1, 1) * 0.5), -30, 30) - 5 * this.guidonV; return;
     }
     const f = this.fiche, u = Math.max(Math.abs(this.u), 1);
@@ -424,7 +429,7 @@ export class Moto implements Vehicule {
       // Roue avant levée : plus de guidon, le pilote ne tient l'équilibre qu'avec son corps.
       const cible = borne((versAngle * 0.1 - this.roulis) * 0.7 - this.roulisV * 0.16, -0.1, 0.1);
       this.decalagePilote += borne(cible - this.decalagePilote, -1.6 * dt, 1.6 * dt);
-      this.angleVoulu = this.roulis; this.coupleGuidon = -6 * this.guidonV - 20 * this.guidon;
+      this.angleVoulu = this.roulis; this.angleVouluV = 0; this.coupleGuidon = -6 * this.guidonV - 20 * this.guidon;
       return;
     }
     this.decalagePilote += borne(cibleCorps - this.decalagePilote, -0.6 * dt, 0.6 * dt);
@@ -444,15 +449,22 @@ export class Moto implements Vehicule {
     ) * this.aides.adherence;
     // Les cale-pieds ne touchent que si l'on force à fond : en dessous, il reste trois degrés de garde.
     const garde = melange(0.055, 0, lisse(0.9, 1, Math.abs(versAngle)));
-    const limite = Math.min(f.angleMax - garde, possible, Math.atan(mu * (0.90 + 0.22 * this.mou * lisse(5, 14, u)))); // garde une marge d'adhérence, sauf sur l'herbe où l'on se fait surprendre
+    const limite = Math.min(f.angleMax - garde, possible, Math.atan(mu * (0.90 - 0.1 * lisse(0.5, 1, cmd.gaz) * (1 - lisse(23, 32, u)) + 0.22 * this.mou * lisse(5, 14, u)))); // garde une marge d'adhérence, plus grande gaz ouverts tant que la roue arrière pousse fort, sauf sur l'herbe où l'on se fait surprendre
     this.limite = limite;
-    // Réponse un peu plus franche au milieu de la course : la trajectoire se referme sans aller à fond.
-    const voulu = borne(Math.sign(versAngle) * Math.abs(versAngle) ** 0.8 + (this.degats ? this.degats.tirage * 0.1 : 0), -1, 1) * limite; // guidon tordu : elle tire d'un côté
+    // Réponse un peu plus franche au milieu de la course : la trajectoire se referme sans aller à fond. Près du centre, un geste minuscule reste un petit angle.
+    const voulu = borne(versAngle * (1.25 - 0.25 * Math.abs(versAngle)) + (this.degats ? this.degats.tirage * 0.1 : 0), -1, 1) * limite; // guidon tordu : elle tire d'un côté
     // Roue avant délestée : elle ne peut plus inscrire la moto, le pilote attend qu'elle se repose.
     this.appuiAvant = this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement);
     const redresse = voulu * this.angleVoulu < 0 || Math.abs(voulu) < Math.abs(this.angleVoulu);
-    const allure = (2.45 - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite * dt;
-    this.angleVoulu += borne(voulu - this.angleVoulu, -allure, allure);
+    const allure = (2.45 - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite;
+    // Une moto a de l'inertie : elle bascule en prenant de l'élan et se pose sans à-coup. Un grand geste passe presque tel quel ; une main qui tremble ne la secoue pas.
+    const ecart = voulu - this.angleVoulu, w = melange(12, redresse ? 31 : 26, lisse(0.02, 0.05, Math.abs(ecart))) * (200 / borne(f.masse, 120, 400)) ** 0.2 * Math.sqrt(this.aides.vivacite);
+    this.angleVouluV = borne(this.angleVouluV + (w * w * ecart - 2 * w * this.angleVouluV) * dt, -allure, allure);
+    // Près de la limite, on y arrive en douceur : l'élan ne doit pas emporter la moto au-delà de ce que les pneus tiennent.
+    const cote = Math.sign(this.angleVouluV), freine = 0.05 + 3.5 * Math.max(0, limite - this.angleVoulu * cote); if (Math.abs(this.angleVouluV) > freine) this.angleVouluV = cote * freine;
+    this.angleVoulu += this.angleVouluV * dt;
+    // Plus d'adhérence pour tenir cet angle : là, on se redresse tout de suite, l'élan ne compte plus.
+    const trop = Math.abs(this.angleVoulu) - limite; if (trop > 0) { const signe = Math.sign(this.angleVoulu); this.angleVoulu -= signe * Math.min(trop, allure * dt); if (this.angleVouluV * signe > 0) this.angleVouluV = 0; }
 
     if (this.chargeAv <= 0) { this.coupleGuidon = -6 * this.guidonV - 20 * this.guidon; return; }
     const etat = [this.v, this.lacet, this.roulis, this.roulisV, this.guidon, this.guidonV, this.derAv, this.derAr];
@@ -517,7 +529,9 @@ export class Moto implements Vehicule {
     const facDegats = this.entretien.puissance * (this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1);
     const facAlti = f.electrique ? 1 : (air / 1.2) ** 0.85;
     const coefFm = f.freinMoteur ?? 1;
-    const freinMoteur = f.electrique
+    // Récupération réglée par le pilote : elle s'adoucit sur l'angle et lâche si la roue arrière glisse.
+    const e = this.energie, retenue = e && demult ? (vide ? 0 : e.retenir(this.u, cmd.gaz, this.masse, (1 - Math.max(0, -this.glisAr - 0.04) * 14) * (1 - 0.6 * lisse(0.35, 0.8, Math.abs(this.roulis))), dt)) * this.masse * f.rayonArriere / (demult * 0.94) : 0;
+    const freinMoteur = e ? retenue : f.electrique
       ? (gaz < 0.05 && this.u > 2 && !vide ? 12 * coefFm : 0)
       : (5 + 0.0016 * t) * coefFm;
     // Un filet de gaz au ralenti s'ajoute à ce qui tient déjà le moteur : même une 125 démarre sur un appui léger.
@@ -526,13 +540,14 @@ export class Moto implements Vehicule {
       gaz = melange(gaz, tenue + (1 - tenue) * gaz, 1 - lisse(1.3, 2.4, t / f.ralenti));
     }
     const coupleBrut = gaz * (table(f.couple, t) * facAlti * facDegats + (f.electrique ? 0 : freinMoteur));
-    const coupleMoteur = coupleBrut - freinMoteur * (f.electrique ? lisse(1, 5, this.u) : lisse(0, 500, t));
+    const coupleMoteur = coupleBrut - freinMoteur * (e ? 1 : f.electrique ? lisse(1, 5, this.u) : lisse(0, 500, t));
     // Consommation de carburant (L) ou d'énergie électrique (kWh)
     if (!vide && this.consoFacteur > 0) {
       let debitBase = 0;
       if (f.electrique) {
         const p = coupleMoteur * this.moteur; // à l'arbre : positif en traction, négatif en récupération
-        debitBase = ((p > 0 ? p / 0.88 : p * 0.5) + 60) / 3_600_000; // 60 W : électronique, phares
+        debitBase = ((p > 0 ? p / 0.88 : p * 0.7) + 60) / 3_600_000; // 60 W : électronique, phares
+        if (e) { e.flux.roues = p / 1000; e.flux.batterie = debitBase * 3600; }
         this.carburant = borne(this.carburant - debitBase * this.consoFacteur * dt, 0, f.reservoir);
       } else {
         debitBase = debitCarburant(profilConso(f, "moto"), coupleMoteur, this.moteur, gaz, this.rapport !== 0 && cmd.embrayage < 0.5 && this.u > 2);
@@ -553,6 +568,9 @@ export class Moto implements Vehicule {
     }
     if (this.coupure > 0 || this.rapport === 0) prise = 0;
     const ecart = this.moteur - entree;
+    // Embrayage anti-dribble et contrôle du frein moteur : au rétrogradage ou au lever de pied, le moteur ne bloque pas la roue arrière délestée.
+    const retard = Math.max(-this.glisAr, (this.u - this.roueAr * f.rayonArriere) / Math.max(this.u, 3));
+    if (this.aides.abs && this.u > 1.5 && ecart < 0 && !this.burn) prise *= 1 - 0.98 * (cmd.freinAvant + cmd.freinArriere > 0.05 ? lisse(0.03, 0.1, retard) : lisse(0.008, 0.035, retard)); // freins lâchés : la roue reprend sa vitesse aussitôt
     // Couple qui annule l'écart en deux pas : embrayage réellement collé, sans oscillation.
     const colle = 0.5 / dt / (1 / f.inertieMoteur + (demult * demult) / f.inertieRoueArriere);
     const embr = borne(ecart * colle, -f.coupleEmbrayage * prise, f.coupleEmbrayage * prise);
@@ -572,7 +590,9 @@ export class Moto implements Vehicule {
           // L'antiblocage garde un peu de poids sur la roue arrière : c'est ce qui limite une vraie sportive à 1 g environ, pas ses pneus.
           borne((Math.max(0.05, 1 - (FREINAGE_ABS * h) / a) - this.chargeAr / ((this.masse * G * a) / f.empattement)) * 8, 0, 0.6));
       const cAv = borne(1 - (Math.max(0, -this.glisAv - 0.08) * 12 + leve + Math.max(0, this.effortAv.usage - 0.85) * 2.5), 0, 1);
-      const cAr = borne(1 - (Math.max(0, -this.glisAr - 0.08) * 12 + Math.max(0, this.effortAr.usage - 0.85) * 2.5), 0, 1);
+      // Freinage réparti : l'arrière ne reçoit que ce que son appui du moment peut passer au sol, il n'a plus à se bloquer pour qu'on le relâche.
+      ar = Math.min(ar, 0.85 * this.solAr.mu * f.pneuArriere.mu * Math.max(0, this.chargeAr) * f.rayonArriere);
+      const cAr = borne(1 - (Math.max(0, retard - 0.07) * 12 + Math.max(0, this.effortAr.usage - 0.85) * 2.5), 0, 1);
       this.modAbsAv += borne(cAv - this.modAbsAv, -30 * dt, 7 * dt);
       this.modAbsAr += borne(cAr - this.modAbsAr, -30 * dt, 7 * dt);
       this.absActif = Math.max(cmd.freinAvant * (1 - this.modAbsAv), cmd.freinArriere * (1 - this.modAbsAr));

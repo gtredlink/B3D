@@ -35,6 +35,8 @@ import { ELECTRIQUES } from "./portraits/electriques.ts";
 import { ITALIENNES } from "./portraits/italiennes.ts";
 import { ROBUSTES } from "./portraits/robustes.ts";
 import { SPORTIVES } from "./portraits/sportives.ts";
+import { HYBRIDES } from "./portraits/hybrides.ts";
+import { YOUNGTIMERS } from "./portraits/youngtimers.ts";
 import { CHROME, NOIR } from "./portraits/teintes.ts";
 
 export type Pt = readonly [number, number];
@@ -71,6 +73,8 @@ export interface Portrait {
   porte?: number; sansPoignee?: boolean;
   /** Le jour entre la découpe de l'arche et sa coquille est fermé (un habitacle clair s'y voyait) ; `false` le rouvre. */
   archesPleines?: boolean;
+  /** Bord d'arche en plastique brut, pour les ailes à élargisseur noir. */
+  levreBrute?: boolean;
   /** Faces avant et arrière, avant la symétrie (x ≥ 0). */
   visage?: (o: Outils) => void;
   /** Découvert : ni arceaux ni couvre-capote génériques, `pieces` dessine l'arrière du poste. */
@@ -271,9 +275,9 @@ export class Outils {
     }
   }
   /** Sortie d'échappement ronde ou ovale. */
-  sortie(x: number, y: number, r: number, recul = 0.02, etire = 1) {
+  sortie(x: number, y: number, r: number, recul = 0.02, etire = 1, seule = false) {
     const { so, carene } = this.ca, p = carene.surFace(1, x, y, new THREE.Vector3());
-    for (const s of x ? [-1, 1] : [1]) {
+    for (const s of x && !seule ? [-1, 1] : [1]) {
       (this.ca.bouches ??= []).push(new THREE.Vector3(s * x, y, p.z + recul));
       const T = (dz: number) => new THREE.Matrix4().makeTranslation(s * x, y, p.z + dz);
       so.geo(new THREE.CylinderGeometry(r, r, 0.12, 18, 1, true).rotateX(Math.PI / 2).scale(etire, 1, 1), M.CHROME, CHROME, T(recul - 0.06));
@@ -284,6 +288,6 @@ export class Outils {
 }
 
 /** Tous les portraits, par famille. Un nouveau fichier de src/portraits/ s'ajoute ici. */
-export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES };
+export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES };
 
 export const portraitDe = (m: Pick<Mesures, "id" | "signature">): Portrait | undefined => PORTRAITS[m.signature ?? ""] ?? PORTRAITS[m.id];

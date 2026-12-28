@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import type { Vehicule } from "../src/physique/vehicule.ts";
-import { type Conducteur, TraficReseau, TYPES } from "../src/trafic.ts";
+import { type Conducteur, pousse, TraficReseau, TYPES } from "../src/trafic.ts";
 
 const m0 = MONDES_PRETS.find((m) => m.id === "azur") ?? MONDES_PRETS[0], carte = genererMonde(m0.graine, { etendue: true } as never);
 type Prive = { etats: { hate?: number; course?: { reste: number; avec: number } | null; allure: number }[] };
@@ -45,4 +45,12 @@ test("vraie vie : une majorité de bons conducteurs, des lents à droite, des pr
   assert.ok(part("ordinaire") + part("tranquille") > 0.6, dire); assert.ok(part("flaneur") > 0.06 && part("flaneur") < 0.2, dire);
   assert.ok(part("presse") > 0.07 && part("presse") < 0.24, dire); assert.ok(part("sportif") > 0.01 && part("sportif") < 0.09, dire);
   assert.ok(sportVif / sport > 1.8 * (sageVif / sage), `sportives ${(sportVif / sport).toFixed(2)}, familiales ${(sageVif / sage).toFixed(2)}`);
+});
+
+test("accélérations : chaque usager pousse selon son véhicule et son pied, et un camion peine en côte", () => {
+  const zeroA = (id: string, douceur: number, kmh: number) => { const i = TYPES.findIndex((g) => (g.fiche ?? g.modele) === id), cap = TYPES[i].accel * 1.15 * douceur; let v = 0, t = 0; while (v < kmh / 3.6 && t < 120) { v += Math.min(cap, pousse(i, v, douceur, 0)) * 0.05; t += 0.05; } return t; };
+  const [petite, sport, fourgon, camion] = ["citadine", "gt3rs", "fourgon", "porteur"].map((id) => zeroA(id, 1, 80)), dire = JSON.stringify({ petite, sport, fourgon, camion });
+  assert.ok(sport < petite && petite < fourgon && fourgon < camion, dire); assert.ok(petite > 9 && petite < 18 && camion > 22 && camion < 45, dire);
+  assert.ok(zeroA("citadine", 1.3, 80) < petite * 0.85 && zeroA("citadine", 0.8, 80) > petite * 1.15, "le conducteur compte autant que la voiture");
+  const camionI = TYPES.findIndex((g) => g.modele === "porteur"); assert.ok(pousse(camionI, 22, 1, 0) > 0 && pousse(camionI, 22, 1, 0.08) < 0, "à 80 km/h, un camion ralentit dans une côte à 8 %");
 });

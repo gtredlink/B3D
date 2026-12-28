@@ -11,6 +11,7 @@ import type { Obstacle } from "./chocs.ts";
 import type { EtatDegats } from "./degats.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
+import { SERVICES, servicesDe, type Service } from "./livrees.ts";
 
 export interface Garage {
   id: string;
@@ -19,6 +20,8 @@ export interface Garage {
   enseigne?: IdEnseigne;
   propre?: IdEnseigne;
   lieu?: string;
+  /** Garage AD resté à l'enseigne d'avant (voir `marquerAnciennes`). */
+  epoque?: "ancienne";
   x: number;
   z: number;
   /** Cap (rad) de la baie : avant = (sin cap, -cos cap), droite = (cos cap, sin cap). */
@@ -152,6 +155,9 @@ export interface PreparationVehicule {
   jantesAchetees: number[];
   accentsAchetes: number[];
   aileronAchete: boolean;
+  /** Livrée de service portée, et celles déjà payées (absents des parties d'avant). */
+  service?: Service | null;
+  servicesAchetes?: Service[];
 }
 
 export function creerPreparationVide(): PreparationVehicule {
@@ -274,6 +280,7 @@ export function accentAssorti(origine: { couleur: number; accent: number }, coul
 /** Applique une préparation à une fiche voiture SANS muter l'objet d'origine. */
 export function appliquerPreparationVoiture(base: FicheVoiture, prep?: PreparationVehicule): FicheVoiture {
   if (!prep) return base;
+  const service = prep.service && servicesDe(base).includes(prep.service) ? prep.service : undefined;
   const p = prep.pieces;
   const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids);
   const nPne = niv(p.pneus), nFre = niv(p.freins), nCha = niv(p.chassis);
@@ -319,6 +326,7 @@ export function appliquerPreparationVoiture(base: FicheVoiture, prep?: Preparati
       jantes: typeof prep.jantes === "number" ? prep.jantes : base.visuel.jantes,
       bandes: prep.accent === "aucun" ? undefined : typeof prep.accent === "number" ? prep.accent : base.visuel.bandes,
       aileron: typeof prep.aileron === "boolean" ? prep.aileron : base.visuel.aileron,
+      ...(service && { service, couleur: SERVICES[service].couleur, bandes: undefined, taxi: service === "taxi" || base.visuel.taxi }),
     },
     masse: Math.round(base.masse * fm),
     bride: nMot > 0 ? undefined : base.bride, // une préparation du moteur lève le limiteur de vitesse d'usine
@@ -442,7 +450,7 @@ export class GestionnaireGarage {
   get ancienne() { return !this.illimite && this.etat.possedes === undefined; }
   /** Garde au joueur d'une ancienne partie ses véhicules du moment et tous ceux qu'il a préparés. */
   convertir(actuels: readonly [GenreVehicule, string][]) {
-    const prepares = Object.entries(this.etat.preparations).filter(([, p]) => Object.values(p.debloque ?? {}).some((n) => n > 0) || p.couleursAchetees?.length || p.jantesAchetees?.length || p.accentsAchetes?.length || p.aileronAchete).map(([c]) => c);
+    const prepares = Object.entries(this.etat.preparations).filter(([, p]) => Object.values(p.debloque ?? {}).some((n) => n > 0) || p.couleursAchetees?.length || p.jantesAchetees?.length || p.accentsAchetes?.length || p.aileronAchete || p.servicesAchetes?.length).map(([c]) => c);
     this.etat.possedes = [...new Set([...actuels.map(([g, id]) => this.cleVeh(g, id)), ...prepares])];
     this.sauver();
   }
@@ -536,6 +544,17 @@ export class GestionnaireGarage {
     return { ok: true };
   }
 
+  serviceAcquis(id: string, s: Service) { return this.illimite || (this.preparation("voiture", id).servicesAchetes ?? []).includes(s); }
+  /** Pose (et paie la première fois) une livrée de service ; `null` rend la peinture d'avant. */
+  poserService(id: string, s: Service | null, fiche: FicheVoiture): { ok: boolean; raison?: string } {
+    const p = this.preparation("voiture", id);
+    if (s) {
+      if (!servicesDe(fiche).includes(s)) return { ok: false, raison: "Livrée réservée à d'autres carrosseries" };
+      const prix = remiser(SERVICES[s].prix, this.tarif);
+      if (!this.serviceAcquis(id, s)) { if (!this.depenser(prix)) return { ok: false, raison: `Crédits insuffisants (${prix} €)` }; (p.servicesAchetes ??= []).push(s); }
+    }
+    p.service = s; this.sauver(); return { ok: true };
+  }
   /** Le décor complet est-il déjà payé, pièce par pièce ou d'un bloc ? */
   livreeAcquise(genre: GenreVehicule, id: string, l: Livree) {
     const p = this.preparation(genre, id); return p.couleursAchetees.includes(l.couleur) && p.accentsAchetes.includes(l.accent) && p.jantesAchetees.includes(l.jantes);
@@ -558,13 +577,13 @@ export class GestionnaireGarage {
   ): { ok: boolean; raison?: string } {
     const prep = this.preparation(genre, id);
     if (champ === "couleur") {
-      if (valeur === null) { prep.couleur = null; this.sauver(); return { ok: true }; }
+      if (valeur === null) { prep.couleur = null; prep.service = null; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Couleur invalide" };
       if (!prep.couleursAchetees.includes(valeur)) {
         if (!this.depenser(remiser(PRIX_PEINTURE, this.tarif))) return { ok: false, raison: `Crédits insuffisants (${remiser(PRIX_PEINTURE, this.tarif)} €)` };
         prep.couleursAchetees.push(valeur);
       }
-      prep.couleur = valeur;
+      prep.couleur = valeur; prep.service = null;
     } else if (champ === "jantes") {
       if (valeur === null) { prep.jantes = null; this.sauver(); return { ok: true }; }
       if (typeof valeur !== "number") return { ok: false, raison: "Teinte invalide" };
@@ -580,7 +599,7 @@ export class GestionnaireGarage {
         if (!this.depenser(remiser(PRIX_ACCENT, this.tarif))) return { ok: false, raison: `Crédits insuffisants (${remiser(PRIX_ACCENT, this.tarif)} €)` };
         prep.accentsAchetes.push(valeur);
       }
-      prep.accent = valeur;
+      prep.accent = valeur; prep.service = null;
     } else if (champ === "aileron") {
       if (valeur === true && !prep.aileronAchete) {
         if (!this.depenser(remiser(PRIX_AILERON, this.tarif))) return { ok: false, raison: `Crédits insuffisants (${remiser(PRIX_AILERON, this.tarif)} €)` };

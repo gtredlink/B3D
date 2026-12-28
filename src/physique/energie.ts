@@ -1,0 +1,139 @@
+/**
+ * Réglages d'énergie des hybrides et des électriques, comme sur les vraies : modes de conduite, position B, niveaux de
+ * récupération au lever de pied, conduite à une pédale. Chaque fiche dit ce que son modèle propose (`energie`) ; sans ce champ, rien ne
+ * s'affiche et rien ne change. Les valeurs de départ sont celles d'usine.
+ */
+import { borne, lisse } from "./maths.ts";
+
+export type ModeEnergie = "ve" | "eco" | "normal" | "power";
+export const MODES_ENERGIE: Record<ModeEnergie, { nom: string; court: string }> = {
+  ve: { nom: "Électrique", court: "EV" }, eco: { nom: "Éco", court: "ECO" }, normal: { nom: "Normal", court: "NOR" }, power: { nom: "Power", court: "PWR" },
+};
+
+export interface OptionsEnergie {
+  /** Modes d'une hybride, dans l'ordre du sélecteur. */
+  modes?: readonly ModeEnergie[];
+  /** Ralentissement au lever de pied, m/s², du plus faible au plus fort. Un seul niveau : rien à régler. */
+  retenue: readonly { nom: string; court: string; decel: number }[];
+  /** Niveau à la livraison. */
+  usine: number;
+  /** Conduite à une pédale jusqu'à l'arrêt complet, tenu par les freins ; `usine` : active à la livraison. */
+  pedale?: { usine: boolean };
+  /** Puissance absorbée au lever de pied par la batterie (et, en B, par le moteur entraîné), à la mesure de la masse, kW. */
+  kW: number;
+  /** La pédale de frein commence par la récupération, avant les plaquettes. */
+  freinMixte?: boolean;
+}
+
+const HYBRIDE = { modes: ["ve", "eco", "normal", "power"], retenue: [{ nom: "Position D", court: "D", decel: 0.45 }, { nom: "Position B, frein moteur", court: "B", decel: 1.1 }], usine: 0, kW: 29 } as const satisfies OptionsEnergie;
+/** Berlines et SUV électriques américains : récupération forte et arrêt complet d'origine, deux niveaux. */
+const MAINTIEN = { retenue: [{ nom: "Récupération réduite", court: "R1", decel: 0.9 }, { nom: "Récupération standard", court: "R2", decel: 1.8 }], usine: 1, pedale: { usine: true }, kW: 85 } as const satisfies OptionsEnergie;
+const TROIS = [{ nom: "Récupération faible", court: "R1", decel: 0.45 }, { nom: "Récupération moyenne", court: "R2", decel: 0.95 }, { nom: "Récupération forte", court: "R3", decel: 1.8 }] as const;
+const COUPEE = { nom: "Récupération coupée", court: "R0", decel: 0.08 } as const;
+const MOTO = { retenue: TROIS, usine: 1, kW: 40 } as const satisfies OptionsEnergie;
+
+/** Ce que chaque modèle propose dans la réalité. */
+const VOITURES: Record<string, OptionsEnergie> = {
+  electrique: MAINTIEN, eclair_sr: MAINTIEN, eclair_y: MAINTIEN, plaid: MAINTIEN, foudre_x: MAINTIEN, monolithe: MAINTIEN, eclair_r2: MAINTIEN,
+  // Premier roadster : récupération franche, sans aucun réglage.
+  eclair_roadster: { retenue: [{ nom: "Récupération", court: "", decel: 1.5 }], usine: 0, kW: 40 },
+  // Roue libre en D, retenue en B, jamais jusqu'à l'arrêt.
+  taxi_elec: { retenue: [{ nom: "Position D, roue libre", court: "D", decel: 0.12 }, { nom: "Position B, récupération", court: "B", decel: 1.3 }], usine: 0, kW: 100, freinMixte: true },
+  emissaire_elec: { retenue: [{ nom: "Position D, roue libre", court: "D", decel: 0.12 }, { nom: "Position B, récupération", court: "B", decel: 1.2 }], usine: 0, kW: 100, freinMixte: true },
+  // Petite citadine : palettes au volant et bouton « une pédale ».
+  libellule: { retenue: TROIS, usine: 1, pedale: { usine: false }, kW: 60, freinMixte: true },
+  nevada: { retenue: [COUPEE, ...TROIS], usine: 2, kW: 300, freinMixte: true },
+};
+const MOTOS: Record<string, OptionsEnergie> = { electrique: MOTO, etincelle: { ...MOTO, kW: 9 }, energica: { retenue: [COUPEE, ...TROIS], usine: 2, kW: 40 } };
+
+export const optionsEnergie = (genre: "moto" | "voiture", f: { id: string; masse?: number; hybride?: unknown }): OptionsEnergie | null =>
+  (genre === "moto" ? MOTOS[f.id] : f.hybride ? { ...HYBRIDE, kW: HYBRIDE.kW * Math.max(1, (f.masse ?? 0) / 1455) } : VOITURES[f.id]) ?? null;
+
+export interface ReglageEnergie { mode: ModeEnergie; niveau: number; pedale: boolean }
+
+export class Energie {
+  readonly options: OptionsEnergie;
+  mode: ModeEnergie = "normal";
+  niveau: number;
+  pedale: boolean;
+  /** Mode repris quand le mode électrique s'interrompt. */
+  private avant: ModeEnergie = "normal";
+  /** Message à montrer une fois au conducteur ; à vider après lecture. */
+  avis = "";
+  /** Puissances du moment, kW : moteur à essence, batterie (positive quand elle se vide), roues (négative en récupération). */
+  flux = { essence: 0, batterie: 0, roues: 0 };
+  private decel = 0;
+
+  constructor(options: OptionsEnergie) {
+    this.options = options;
+    this.niveau = options.usine;
+    this.pedale = options.pedale?.usine ?? false;
+  }
+
+  /** Le conducteur a-t-il quelque chose à régler ? */
+  get reglable() { return Boolean(this.options.modes || this.options.pedale || this.options.retenue.length > 1); }
+
+  /** Change de mode ; `refus` : raison qui empêche le mode électrique en ce moment. */
+  choisirMode(m: ModeEnergie, refus = ""): string {
+    if (!this.options.modes?.includes(m)) return "";
+    if (m === "ve") {
+      if (refus) return `Mode électrique indisponible : ${refus}`;
+      if (this.mode !== "ve") this.avant = this.mode;
+    }
+    this.mode = m;
+    return m === "ve" ? "Mode électrique" : `Mode ${MODES_ENERGIE[m].nom}`;
+  }
+  /** Mode suivant ; le mode électrique est sauté quand il est indisponible. */
+  modeSuivant(refus = ""): string {
+    const l = this.options.modes;
+    if (!l) return "";
+    let i = (l.indexOf(this.mode) + 1) % l.length;
+    if (l[i] !== "ve" || !refus) return this.choisirMode(l[i]);
+    i = (i + 1) % l.length;
+    return `${this.choisirMode(l[i])} (électrique : ${refus})`;
+  }
+  interrompreVe(raison: string) { if (this.mode === "ve") { this.mode = this.avant; this.avis = `Mode électrique interrompu : ${raison}`; } }
+
+  /** Palettes : récupération plus forte ou plus faible. Rend le texte à afficher, vide si rien n'a changé. */
+  changerNiveau(sens: 1 | -1): string {
+    const n = borne(this.niveau + sens, 0, this.options.retenue.length - 1);
+    if (n === this.niveau) return "";
+    this.niveau = n;
+    return this.options.retenue[n].nom;
+  }
+  /** Palettes au volant : à gauche on retient davantage, et au-delà du plus fort niveau vient la conduite à une pédale. */
+  palette(sens: 1 | -1): string {
+    if (this.options.pedale && (sens > 0 ? !this.pedale && this.niveau === this.options.retenue.length - 1 : this.pedale)) return this.basculerPedale();
+    return this.changerNiveau(sens);
+  }
+  niveauSuivant(): string { this.niveau = (this.niveau + 1) % this.options.retenue.length; return this.options.retenue[this.niveau].nom; }
+  basculerPedale(): string {
+    if (!this.options.pedale) return "";
+    this.pedale = !this.pedale;
+    return this.pedale ? "Une pédale : arrêt complet au lever de pied" : "Une pédale coupée : la voiture finit sur son élan";
+  }
+
+  /**
+   * Ralentissement demandé au moteur électrique, m/s². Il s'efface dans le premier dixième de la course de la pédale et s'installe en
+   * une demi-seconde environ : ni à-coup, ni passagers secoués. `prise` : adhérence restante des roues motrices, 0 à 1.
+   */
+  retenir(u: number, pedale: number, masse: number, prise: number, dt: number): number {
+    const v = Math.abs(u), bas = this.pedale ? lisse(0.1, 1.2, v) : lisse(1, 5, v);
+    const cible = Math.min(this.options.retenue[this.niveau].decel, (this.options.kW * 1000) / (masse * Math.max(1, v))) * bas * (1 - lisse(0, 0.1, pedale)) * borne(prise, 0, 1);
+    this.decel += borne(cible - this.decel, -9 * dt, 3.6 * dt);
+    return this.decel;
+  }
+  /** Une pédale : à l'arrêt, les freins tiennent la voiture, même en côte. */
+  tenirArret(u: number, pedale: number): number { return this.pedale && pedale < 0.02 ? 0.35 * (1 - lisse(0.3, 0.9, Math.abs(u))) : 0; }
+  oublier() { this.decel = 0; }
+
+  exporter(): ReglageEnergie { return { mode: this.mode === "ve" ? this.avant : this.mode, niveau: this.niveau, pedale: this.pedale }; }
+  /** Relit un réglage mémorisé ; toute valeur que ce modèle ne propose pas est ignorée. Le mode électrique ne survit pas à l'arrêt du contact. */
+  importer(r: unknown) {
+    const l = (r ?? {}) as Partial<ReglageEnergie>;
+    if (l.mode && l.mode !== "ve" && this.options.modes?.includes(l.mode)) this.mode = this.avant = l.mode;
+    if (Number.isInteger(l.niveau) && this.options.retenue[l.niveau!]) this.niveau = l.niveau!;
+    if (typeof l.pedale === "boolean" && this.options.pedale) this.pedale = l.pedale;
+  }
+}
+export const creerEnergie = (genre: "moto" | "voiture", f: { id: string; masse?: number; hybride?: unknown }) => { const o = optionsEnergie(genre, f); return o ? new Energie(o) : null; };

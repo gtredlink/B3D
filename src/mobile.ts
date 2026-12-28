@@ -492,6 +492,11 @@ export class ControleMobile {
         <button type="button" data-act="recentrer" title="Recentrer la vue (H)" aria-label="Recentrer la vue">◎</button>
         <button type="button" data-act="boite" id="btn-boite" title="Mode de boîte (B)" aria-label="Mode de boîte">D</button>
         <button type="button" data-act="phares" id="btn-phares" aria-label="Pleins phares" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 5c5 0 8 3 8 7s-3 7-8 7c-1.500-4-1.500-10 0-14zM9 7H2M8.500 10.500H2M8.500 14H2M9 17.500H2"/></svg></button>
+        <div class="tactile-secours">
+        <button type="button" data-act="secours" id="btn-secours" title="Gyrophares et deux-tons (3)" aria-label="Gyrophares et deux-tons" aria-pressed="false" hidden>Sirène</button>
+        <button type="button" data-act="gyro" id="btn-gyro" title="Gyrophares seuls (9)" aria-label="Gyrophares seuls" aria-pressed="false" hidden>Gyro</button>
+        <button type="button" data-act="bloquer" id="btn-bloquer" title="Bloquer la circulation (0)" aria-label="Bloquer la circulation" aria-pressed="false" hidden>Bloquer</button>
+        </div>
         <button type="button" data-act="carte" title="Grande carte (M)" aria-label="Carte">Carte</button>
         <button type="button" data-act="livraisons" title="Livraisons et taxi (L)" aria-label="Livraisons">Colis</button>
         <button type="button" data-act="calibrer" id="btn-calibrer" aria-label="Calibrer l'inclinaison" hidden>Calibrer</button>
@@ -704,6 +709,16 @@ export class ControleMobile {
     const b = this.elZone?.querySelector<HTMLElement>("#btn-phares"); if (!b) return;
     if (b.hidden === nuit) b.hidden = !nuit;
     const e = String(plein); if (b.getAttribute("aria-pressed") !== e) b.setAttribute("aria-pressed", e);
+  }
+  /** Bouton d'un véhicule de secours : deux-tons en roulant, lance devant un feu. `texte` vide : pas de bouton. */
+  afficherSecours(texte: string, actif: boolean, gyro = false, peutBloquer = false, bloque = false) {
+    for (const [id, voir, allume] of [["gyro", texte !== "", gyro], ["bloquer", peutBloquer, bloque]] as const) {
+      const q = this.elZone?.querySelector<HTMLElement>(`#btn-${id}`); if (!q) continue; if (q.hidden !== !voir) q.hidden = !voir; const p = String(allume); if (q.getAttribute("aria-pressed") !== p) q.setAttribute("aria-pressed", p);
+    }
+    const b = this.elZone?.querySelector<HTMLElement>("#btn-secours"); if (!b) return;
+    if (b.hidden !== !texte) b.hidden = !texte;
+    if (texte && b.dataset.texte !== texte) { b.dataset.texte = texte; b.textContent = texte; }
+    const e = String(actif); if (b.getAttribute("aria-pressed") !== e) b.setAttribute("aria-pressed", e);
   }
   afficherBoite(lettre: string) { const b = this.elZone?.querySelector("#btn-boite"); if (b && b.textContent !== lettre) b.textContent = lettre; }
 

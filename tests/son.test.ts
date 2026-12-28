@@ -295,3 +295,7 @@ test("voix : le calage annoncé donne les bons intervalles d'allumage (V4 étroi
   }
   for (const id of ["coupe", "onyx"]) { const f = VOITURES.find((v) => v.id === id)!; assert.deepEqual(ecarts(profilPourVehicule(id, f.typeSon, "voiture", f).angles), [180, 180, 180, 180], id); }
 });
+
+test("voix : chaque moteur fait entendre autant d'explosions par cycle que sa fiche annonce de cylindres", () => {
+  for (const f of VOITURES) { const n = /(\d+) cyl/.exec(f.architecture)?.[1]; if (n && !f.electrique) assert.equal(profilPourVehicule(f.id, f.typeSon, "voiture", f).angles.length, Number(n), `${f.id} (${f.architecture})`); }
+});

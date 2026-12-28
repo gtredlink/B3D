@@ -5,11 +5,11 @@ import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
 import { CHROME, GRIS_NOIR, NOIR, ROUGE, VIF } from "./teintes.ts";
 
 const ORANGE = 0xe8780e;
-const rect = (a0: number, a1: number, b0: number, b1: number): Pt[] => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
-const cercle = (a: number, b: number, r: number, n = 14): Pt[] => Array.from({ length: n }, (_, i) => [a + r * Math.cos((i * 2 * Math.PI) / n), b + r * Math.sin((i * 2 * Math.PI) / n)] as Pt);
-const sombre = (coul: number, k: number) => new THREE.Color(coul).multiplyScalar(k).getHex();
+export const rect = (a0: number, a1: number, b0: number, b1: number): Pt[] => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
+export const cercle = (a: number, b: number, r: number, n = 14): Pt[] => Array.from({ length: n }, (_, i) => [a + r * Math.cos((i * 2 * Math.PI) / n), b + r * Math.sin((i * 2 * Math.PI) / n)] as Pt);
+export const sombre = (coul: number, k: number) => new THREE.Color(coul).multiplyScalar(k).getHex();
 /** Ruban collé 3 mm devant la tôle (côté x ≥ 0, avant la symétrie) : un joint long y coûte dix fois moins de triangles qu'une découpe. */
-function ruban(o: Outils, pts: readonly Pt[], e: number, coul: number, pas: number, point: (a: number, b: number, p: THREE.Vector3) => THREE.Vector3, nor: (a: number, b: number) => [number, number, number]) {
+export function ruban(o: Outils, pts: readonly Pt[], e: number, coul: number, pas: number, point: (a: number, b: number, p: THREE.Vector3) => THREE.Vector3, nor: (a: number, b: number) => [number, number, number]) {
   const { so, zPorte, zMontant } = o.ca, p = new THREE.Vector3(), S = (a: number, b: number) => { point(a, b, p); const n = nor(a, b); return [p.x + n[0] * 0.003, p.y + n[1] * 0.003, p.z + n[2] * 0.003, ...n, 0, 0, 0]; };
   for (let i = 0; i + 1 < pts.length; i++) {
     const [a, b] = [pts[i], pts[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), nx = (-dy / l) * e / 2, ny = (dx / l) * e / 2, n = Math.ceil(l / pas);
@@ -21,20 +21,20 @@ function ruban(o: Outils, pts: readonly Pt[], e: number, coul: number, pas: numb
   }
 }
 /** Joint sur le dessus, en [x, d]. */
-function filet(o: Outils, pts: readonly Pt[], e: number, coul: number) {
+export function filet(o: Outils, pts: readonly Pt[], e: number, coul: number) {
   const { c, carene } = o.ca; ruban(o, pts, e, coul, 0.09, (x, d, p) => carene.surDessus(c.zAv + d, Math.max(0, x), p), () => [0, 1, 0]);
 }
 /** Joint du flanc, en [d, y]. */
-function filetFlanc(o: Outils, pts: readonly Pt[], e: number, coul: number) {
+export function filetFlanc(o: Outils, pts: readonly Pt[], e: number, coul: number) {
   const { c, carene } = o.ca; ruban(o, pts, e, coul, 0.12, (d, y, p) => carene.surFlanc(c.zAv + d, y, p), () => [1, 0, 0]);
 }
 /** Joint ou lame d'une face, en [x, y]. */
-function filetFace(o: Outils, sens: number, pts: readonly Pt[], e: number, coul: number) {
+export function filetFace(o: Outils, sens: number, pts: readonly Pt[], e: number, coul: number) {
   const { carene } = o.ca, p0 = new THREE.Vector3(), z = (x: number, y: number) => carene.surFace(sens, Math.max(0, x), y, p0).z;
   ruban(o, pts, e, coul, 0.05, (x, y, p) => carene.surFace(sens, Math.max(0, x), y, p), (x, y) => { const h = 0.01, nx = -sens * (z(x + h, y) - z(Math.max(0, x - h), y)) / (2 * h), l = Math.hypot(nx, 1); return [nx / l, 0, sens / l]; });
 }
 /** Lame posée sur le dessus, de x0 à x1 des deux côtés, bord arrière relevé de `leve`. */
-function lame(o: Outils, d0: number, d1: number, x0: number, x1: number, dep: number, leve: number, mat: number, coul: number, n = 5) {
+export function lame(o: Outils, d0: number, d1: number, x0: number, x1: number, dep: number, leve: number, mat: number, coul: number, n = 5) {
   const { so, c, carene } = o.ca, p = new THREE.Vector3();
   const S = (x: number, d: number, h: number) => { carene.surDessus(c.zAv + d, Math.abs(x), p); return [x, p.y + h, c.zAv + d, 0, 1, 0, 0, 0, 0]; };
   for (const s of x0 > 0 ? [-1, 1] : [0]) for (let i = 0; i < n; i++) {
@@ -45,7 +45,7 @@ function lame(o: Outils, d0: number, d1: number, x0: number, x1: number, dep: nu
   }
 }
 /** Dérive découpée [d, y] qui prolonge le flanc : `x0` à la hauteur `y0`, rentrée de `pente` par mètre de hauteur. */
-function derive(o: Outils, pts: readonly Pt[], x0: number, y0: number, pente: number, ep: number, mat: number, coul: number) {
+export function derive(o: Outils, pts: readonly Pt[], x0: number, y0: number, pente: number, ep: number, mat: number, coul: number) {
   const { so, c } = o.ca;
   for (const s of [-1, 1]) {
     const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([d, y]) => new THREE.Vector2(-d, y))), { depth: ep, bevelEnabled: false }).rotateY(Math.PI / 2), v = g.getAttribute("position");
@@ -55,13 +55,13 @@ function derive(o: Outils, pts: readonly Pt[], x0: number, y0: number, pente: nu
   }
 }
 /** Feu rond en relief : cuvelage, verre, centre. */
-function feuRond(o: Outils, x: number, y: number, r: number, verre: number, mat: number, centre: number) {
+export function feuRond(o: Outils, x: number, y: number, r: number, verre: number, mat: number, centre: number) {
   const fin: Pt[] = rect(-0.1, 0.42, 0.4, 1);
   o.rond(1, x, y, r * 1.14, r * 1.14, M.LAQUE, 0x101114, 14, fin); o.rond(1, x, y, r, r, mat, verre, 14, fin);
   o.rond(1, x, y, r * 0.52, r * 0.52, M.LAQUE, sombre(verre, 0.45), 10, fin); o.rond(1, x, y, r * 0.42, r * 0.42, M.LAQUE, centre, 10, fin);
 }
 /** Tube d'échappement rond, couché vers l'arrière. */
-function tube(o: Outils, x: number, y: number, r: number, saillie: number, cotes: readonly number[]) {
+export function tube(o: Outils, x: number, y: number, r: number, saillie: number, cotes: readonly number[]) {
   const { so, carene } = o.ca, z = carene.surFace(1, Math.abs(x), y, new THREE.Vector3()).z;
   for (const s of cotes) {
     (o.ca.bouches ??= []).push(new THREE.Vector3(s * x, y, z + saillie));

@@ -122,7 +122,7 @@ test("voiture : une roue avant arrachée allonge le freinage", () => {
 });
 
 test("propulsion sans antipatinage : la dérive se tient gaz ouverts, sans tête-à-queue, et se referme en levant le pied", () => {
-  for (const f of VOITURES.filter((v) => v.transmission === "propulsion").filter((_, i) => i % 5 === 0)) for (const cote of [1, -1]) {
+  for (const f of VOITURES.filter((v) => v.transmission === "propulsion" && v.masse < 3500).filter((_, i) => i % 5 === 0)) for (const cote of [1, -1]) {
     const c = new Voiture(f), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }); Object.assign(c.aides, NIVEAUX.route.aides, { antipatinage: false }); c.placer(0, 0, 0, sol, 14); c.tempAv = c.tempAr = 65;
     let derive = 0, maxi = 0;
     for (let i = 0; i < 6500; i++) {

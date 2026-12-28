@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as THREE from "three";
+import { Camera } from "../src/camera.ts";
+import { MOTOS } from "../src/motos.ts";
+import { NIVEAUX } from "../src/physique/aides.ts";
+import { Moto } from "../src/physique/moto.ts";
+import type { LecteurSol } from "../src/physique/vehicule.ts";
+
+Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800 });
+const DT = 1 / 240, sol = (() => ({ hauteur: 0, mu: 1, roulement: 0.012 })) as unknown as LecteurSol, LEGERE = "mono125", LOURDE = "mammouth";
+const rouler = (id: string, direction: (t: number) => number, duree: number, voir: (m: Moto, t: number, i: number) => void) => {
+  const m = new Moto(MOTOS.find((f) => f.id === id)!); m.aides = { ...m.aides, ...NIVEAUX.route.aides }; m.placer(0, 0, 0, sol, 22);
+  for (let i = 0; i < duree / DT; i++) { m.pas({ gaz: 0.12, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: direction(i * DT), poids: 0 }, sol, DT); voir(m, i * DT, i); }
+  assert.equal(m.chute, false);
+};
+const ecart = (a: number[]) => { const g = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - g) ** 2, 0) / a.length) * 57.3; };
+const main = (t: number) => 0.45 + 0.06 * (Math.sin(31 * t) + 0.7 * Math.sin(52 * t + 1));
+
+test("moto : une main qui tremble ne secoue ni la machine ni la vue casque", () => {
+  for (const id of [LEGERE, LOURDE]) {
+    const c = new Camera(), caisse = new THREE.Object3D(), bascule: number[] = [], vue: number[] = []; c.vue = 2; caisse.rotation.order = "YXZ"; caisse.userData.oeil = [0, 0.95, 0.1]; let avant = 0;
+    rouler(id, main, 6, (m, t, i) => {
+      if (i % 4) return; caisse.position.set(m.x, m.y, m.z); caisse.rotation.set(m.tangage, -m.cap, -m.roulis); caisse.updateMatrixWorld(true); c.suivre(m, caisse, 4 * DT, () => 0);
+      const y = new THREE.Euler().setFromQuaternion(c.cam.quaternion, "YXZ").y; if (t > 3) { bascule.push(m.roulisV); vue.push(Math.atan2(Math.sin(y - avant), Math.cos(y - avant)) * 60); } avant = y;
+    });
+    assert.ok(ecart(bascule) < 3.2, /* sans filtre : le double ; plus filtré, les lacets ne passent plus (colMoto) */ `${id} : la moto tremble de ${ecart(bascule).toFixed(1)} °/s`); assert.ok(ecart(vue) < 2, `${id} : le regard tremble de ${ecart(vue).toFixed(1)} °/s`);
+  }
+});
+
+test("moto : elle bascule avec de l'inertie, plus lente si elle est lourde, sans devenir pataude", () => {
+  const temps = (id: string) => { const l: [number, number][] = []; rouler(id, (t) => (t > 0.5 ? 0.6 : 0), 4, (m, t) => l.push([t, Math.abs(m.roulis)])); const fin = l.at(-1)![1]; assert.ok(Math.max(...l.map((q) => q[1])) < fin * 1.12, `${id} : dépasse l'angle demandé`); return l.find((q) => q[1] > 0.9 * fin)![0] - 0.5; };
+  const a = temps(LEGERE), b = temps(LOURDE); assert.ok(a > 0.5 && a < 0.7, `${LEGERE} : ${a.toFixed(2)} s`); assert.ok(b > a && b < 0.8, `${LOURDE} : ${b.toFixed(2)} s`);
+});

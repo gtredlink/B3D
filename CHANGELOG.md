@@ -2,6 +2,30 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.20 (28 décembre 2026)
+
+- Motos : un peu plus d'inertie à la mise sur l'angle, davantage sur les plus lourdes, et une main qui tremble sur le stick ne secoue plus la machine. En vue casque, le regard ne rend plus les petites corrections.
+- Pluie : la tenue des voitures dépend maintenant de la gomme, de la largeur des pneus, du poids et de la vitesse. Une compacte moderne s'arrête un peu plus court qu'avant, une ancienne ou une voiture de piste en semi-lisses plus long. Les tout-terrain n'ont plus d'avantage sur bitume mouillé.
+- Carte deux fois plus grande : 239 km² de terres, autoroutes A2 et A3, et un maillage de petites routes, chemins de gravier et de terre : 459 km de routes, 309 carrefours.
+- Autoroutes à terre-plein central et bande d'arrêt d'urgence, 18 échangeurs avec bretelles, panneaux de sortie. Limitations françaises partout, sous la pluie aussi, suivies par les usagers, le GPS et le compteur.
+- Motos : dans un long virage gaz à fond, le pilote garde plus de marge et ne part plus à la faute. Les lacets de col se prennent sans balancer.
+- Motos, avec les aides : la roue arrière ne se bloque presque plus au freinage ni au rétrogradage, et se libère dès qu'on lâche le frein.
+- Quaranta : turbos un peu moins forts.
+- Un peu plus d'adhérence pour toutes les voitures et motos, sauf en Simulation pure.
+- Écran de démarrage animé avec le logo.
+- Usagers : allure proche des limitations, plus rapide ou plus lente selon le conducteur ; accélérations selon la puissance et le poids du véhicule ; les camions ralentissent en côte.
+- Quinze voitures redessinées.
+- Chaque marque a son emblème : fiches, menu, façades et totems des concessions.
+- Passants plus variés, en tenue d'été ; enfants accompagnés près de l'école.
+- Fourgons du réseau AD, thermique, électrique et ancien, à conduire, dans la circulation et devant les garages.
+- Véhicules garés tirés du catalogue ; tribunes de l'Autodrome et piste de karting animée.
+- Secours : une ambulance et deux camions de pompiers à conduire, avec sirène, lance à incendie et missions ; livrées taxi, ambulance et pompiers à l'atelier.
+- Régulateur de vitesse sur les véhicules qui en ont réellement un, adaptatif quand le vrai modèle l'est (distance réglable) : boutons à l'écran, touches 4 à 8, manette `Vue` tenue.
+- Quatre hybrides de plus, récupération réglable, conduite à une pédale sur les électriques ; plus d'embrayage sur les électriques et les hybrides.
+- Circulation : plus d'usager qui coupe la route d'un véhicule plus rapide ou d'en face en se rabattant.
+- Secours : deux-tons ou gyrophares seuls pour se faire laisser le passage, et barrage à l'arrêt pour bloquer une route ou un carrefour.
+- Bus : trois lignes et une tournée scolaire, bus urbain et car prêtés, arrêts décorés, voyageurs et écoliers qui montent et descendent.
+
 ## 0.1.19 (28 décembre 2026)
 
 - Boucle de l'Eifel : le jeu se figeait après 25 secondes de conduite. Corrigé, tout comme le même blocage possible quand la circulation est coupée.

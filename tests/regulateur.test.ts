@@ -1,0 +1,152 @@
+/** Régulateur de vitesse, simple et adaptatif : équipement des fiches, tenue d'allure, coupures, suivi, et rien vu à tort. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { creerLecteurVoie } from "../src/carte/voies.ts";
+import type { PointRoute, TronconRoute } from "../src/carte/types.ts";
+import { MOTOS } from "../src/motos.ts";
+import { Moto } from "../src/physique/moto.ts";
+import { AppuiLong, ECARTS, EQUIPEMENT, equipementDe, FREIN_MAX, Regulateur, vehiculeDevant } from "../src/physique/regulateur.ts";
+import { COMMANDES_NEUTRES, type Commandes, type Vehicule } from "../src/physique/vehicule.ts";
+import { Voiture } from "../src/physique/voiture.ts";
+import type { Usager } from "../src/trafic.ts";
+import { VOITURES, voitureParId } from "../src/voitures.ts";
+
+const plan = (pente = 0, mu = 1) => (_x: number, z: number) => ({ hauteur: -z * pente, mu, roulement: 0.012 });
+const creer = (g: string, id: string): Vehicule => g === "voiture" ? new Voiture(voitureParId(id)) : new Moto(MOTOS.find((m) => m.id === id)!);
+const DT = 1 / 60;
+interface Banc { v: Vehicule; r: Regulateur; c: Commandes; pas(cmd?: Partial<Commandes>, usagers?: Usager[]): void }
+function banc(g: string, id: string, kmh: number, sol = plan()): Banc {
+  const v = creer(g, id), r = new Regulateur(equipementDe(v.genre, id));
+  v.placer(0, 0, 0, sol, kmh / 3.6);
+  const b: Banc = { v, r, c: COMMANDES_NEUTRES, pas(cmd = {}, usagers = []) { b.c = r.conduire({ ...COMMANDES_NEUTRES, ...cmd }, v, DT, usagers); for (let k = 0; k < 16; k++) v.pas(b.c, sol); } };
+  for (let i = 0; i < 40; i++) b.pas({ gaz: 0.2 });
+  return b;
+}
+const usager = (x: number, z: number, cap: number, vit: number, plus: Partial<Usager> = {}) => ({ type: 0, x, z, cap, vit, vx: Math.sin(cap) * vit, vz: -Math.cos(cap) * vit, dl: 0.9, dL: 2.2, m: 1400, libre: 0, ...plus }) as Usager;
+
+test("régulateur : fiches existantes, équipement d'époque, rien sur les anciennes ni les petites motos", () => {
+  for (const [g, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) {
+    const ids = new Set(l.map((f) => f.id));
+    for (const [id, e] of Object.entries(EQUIPEMENT[g])) {
+      assert.ok(ids.has(id), `${g} ${id} : fiche inconnue`);
+      assert.ok(e.annee >= 1988, `${id} : trop ancienne`);
+      if (e.regulateur === "adaptatif") assert.ok(e.annee >= (g === "moto" ? 2020 : 1998), `${id} : adaptatif avant l'heure`);
+      assert.ok(e.min >= 30 && e.coupure < e.min && e.max > 100, id);
+      assert.equal(Boolean(e.arret), e.coupure === 0, `${id} : l'arrêt complet va avec une coupure à 0`);
+      if (g === "moto") assert.ok(!e.arret, `${id} : une moto ne s'arrête pas seule`);
+    }
+    for (const f of l) {
+      const e = equipementDe(g, f.id); assert.ok(["aucun", "simple", "adaptatif"].includes(e.regulateur));
+      if (f.categorie === "Classique" || f.categorie === "125") assert.equal(e.regulateur, "aucun", f.id);
+      if (g === "voiture" && (f as { hybride?: unknown }).hybride) assert.equal(e.regulateur, "adaptatif", f.id);
+    }
+  }
+});
+
+for (const [g, id] of [["voiture", "luciole"], ["voiture", "mistral"], ["voiture", "berline_l6"], ["voiture", "shizuku"], ["voiture", "electrique"], ["voiture", "colosse"], ["voiture", "baroudeur"], ["moto", "busard"], ["moto", "gerfaut"], ["moto", "hibou"], ["moto", "electrique"]])
+  for (const pente of [0, 0.05]) test(`régulateur : ${g} ${id} tient l'allure, pente ${pente * 100} %`, () => {
+    const b = banc(g, id, 90, plan(pente)); b.r.basculer(b.v, 0.2);
+    let ecart = 0, coup = 0, u = b.v.u;
+    for (let i = 0; i < 1500; i++) { b.pas(); if (i > 600) { ecart = Math.max(ecart, Math.abs(b.v.u * 3.6 - b.r.consigne)); coup = Math.max(coup, Math.abs(b.v.u - u) / DT); } u = b.v.u; }
+    assert.ok(b.r.actif, b.r.avis); assert.ok(ecart < 2, `écart ${ecart.toFixed(1)} km/h`); assert.ok(coup < 1.2, `à-coup ${coup.toFixed(1)} m/s²`);
+  });
+
+test("régulateur : consigne plus haute atteinte sans dépassement, puis dépassement au pied et retour", () => {
+  const b = banc("voiture", "berline_l6", 80); b.r.basculer(b.v, 0.2); b.r.consigne = 110;
+  let haut = 0; for (let i = 0; i < 1500; i++) { b.pas(); haut = Math.max(haut, b.v.u * 3.6); }
+  assert.ok(haut < 112.5 && b.v.u * 3.6 > 108.5, `${haut}`);
+  for (let i = 0; i < 240; i++) b.pas({ gaz: 0.8 });
+  assert.ok(b.r.actif && b.v.u * 3.6 > 116); for (let i = 0; i < 1800; i++) b.pas();
+  assert.ok(Math.abs(b.v.u * 3.6 - 110) < 2 && b.r.actif);
+});
+
+test("régulateur simple : ne freine jamais, même en descente", () => {
+  const b = banc("voiture", "luciole", 90, plan(-0.09)); b.r.basculer(b.v);
+  for (let i = 0; i < 900; i++) { b.pas(); assert.equal(Math.max(b.c.freinAvant, b.c.freinArriere), 0); }
+  assert.ok(b.r.actif);
+});
+
+test("régulateur : coupures, mémoire et reprise", () => {
+  const neuf = (g = "voiture", id = "coupe") => { const b = banc(g, id, 90); b.r.basculer(b.v, 0.2); for (let i = 0; i < 60; i++) b.pas(); assert.ok(b.r.actif); return b; };
+  for (const cmd of [{ freinAvant: 0.3 }, { freinArriere: 0.3 }, { embrayage: 1 }]) {
+    const b = neuf(), c = b.r.consigne; b.pas(cmd); assert.equal(b.r.actif, false); assert.equal(b.c.gaz, 0);
+    b.pas(); assert.match(b.r.reprendre(b.v), new RegExp(String(c))); assert.ok(b.r.actif);
+  }
+  let b = neuf(); b.v.u -= 4; b.pas(); assert.equal(b.r.actif, false); assert.match(b.r.avis, /choc/);
+  b = neuf(); b.v.rapport = 0; b.pas(); assert.equal(b.r.actif, false);
+  b = neuf("moto", "busard"); b.v.tomber("essai"); b.pas(); assert.equal(b.r.actif, false);
+  b = neuf(); for (let i = 0; i < 20; i++) { (b.v as unknown as { tcActif: number }).tcActif = 0.8; b.c = b.r.conduire(COMMANDES_NEUTRES, b.v, DT); } assert.match(b.r.avis, /adhérence/);
+  b = neuf("moto", "gerfaut"); b.v.roulis = 0.8; b.c = b.r.conduire(COMMANDES_NEUTRES, b.v, DT); assert.match(b.r.avis, /inclinaison/);
+});
+
+test("régulateur : seuils, absence, réglages et appui long", () => {
+  const lent = banc("voiture", "coupe", 20); assert.match(lent.r.basculer(lent.v), /30/); assert.equal(lent.r.actif, false);
+  const sans = banc("voiture", "chamois", 80); assert.match(sans.r.basculer(sans.v), /pas de régulateur/); assert.equal(sans.r.regler(5), "");
+  const r = new Regulateur(equipementDe("voiture", "coupe")); assert.equal(r.regler(5), ""); r.consigne = 87;
+  r.regler(5); assert.equal(r.consigne, 90); r.regler(5); assert.equal(r.consigne, 95); r.regler(-1); r.regler(-5); assert.equal(r.consigne, 90); r.consigne = 31; r.regler(-5); assert.equal(r.consigne, 30);
+  r.limite = 80; r.calerSurLimite(); assert.equal(r.consigne, 80);
+  const a = new AppuiLong(); let n = 0; for (const s of [1, 1, 1, 0]) n += a.suivre(s, 0.05); assert.equal(n, 5);
+  n = 0; for (let i = 0; i < 25; i++) n += a.suivre(-1, 0.05); n += a.suivre(0, 0.05); assert.ok(n <= -5 && n >= -7, `${n}`);
+});
+
+/** Suit un véhicule qui roule selon `allure(t)` ; rend l'écart le plus court et le freinage le plus fort. */
+function suivre(g: string, id: string, kmh: number, gap: number, allure: (t: number) => number, duree: number) {
+  const b = banc(g, id, kmh); b.r.basculer(b.v, 0.2); b.r.consigne = kmh;
+  const o = usager(0, b.v.z - gap - 2.2 - b.v.gabarit.demiLongueur, 0, allure(0)); let court = 1e9, frein = 0, u = b.v.u, a = 0, t = 0;
+  const avance = (dur: number) => { for (let i = 0; i < dur / DT; i++, t += DT) { o.vit = allure(t); o.vz = -o.vit; o.z -= o.vit * 0.016; b.pas({}, [o]); court = Math.min(court, b.v.z - o.z - 2.2 - b.v.gabarit.demiLongueur); a += ((u - b.v.u) / 0.016 - a) * DT / 0.25; if (b.v.u > 1) frein = Math.max(frein, a); /* lissé : une rétrogradation secoue 30 ms */ u = b.v.u; } };
+  avance(duree); return { b, o, avance, court: () => court, frein: () => frein, gap: () => b.v.z - o.z - 2.2 - b.v.gabarit.demiLongueur };
+}
+test("adaptatif : prend la distance réglée, la garde, puis réaccélère quand la voie se libère", () => {
+  for (const [g, id] of [["voiture", "berline_l6"], ["voiture", "shizuku"], ["voiture", "electrique"], ["moto", "gerfaut"]]) for (const k of [0, 2]) {
+    const s = suivre(g, id, 110, 90, () => 22, 0.1); s.b.r.ecart = k; s.avance(45);
+    assert.ok(Math.abs(s.b.v.u - 22) < 0.5, `${id} ${s.b.v.u}`); const t = s.gap() / s.b.v.u; assert.ok(Math.abs(t - ECARTS[k].t) < 0.45, `${id} : ${t.toFixed(2)} s`);
+    s.o.x = 40; s.avance(14); assert.ok(s.b.v.u * 3.6 > 100, `${id} relance ${s.b.v.u * 3.6}`);
+  }
+});
+test("adaptatif : celui de devant ralentit puis s'arrête, on s'arrête derrière lui sans le toucher, puis on repart", () => {
+  for (const id of ["berline_l6", "shizuku", "electrique", "mistral", "taxi_elec", "urus"]) {
+    const s = suivre("voiture", id, 90, 50, (t) => Math.max(0, 25 - Math.max(0, t - 5) * 2), 32);
+    assert.ok(s.b.r.actif, `${id} ${s.b.r.avis}`); assert.ok(s.b.v.u < 0.1, `${id} ${s.b.v.u}`); assert.ok(s.court() > 1.5 && s.court() < 8, `${id} : ${s.court()} m`);
+    assert.ok(s.frein() < FREIN_MAX.voiture + 0.3, `${id} freine à ${s.frein()}`); assert.ok(s.b.v.rapport > 0);
+    // Arrêt long : il attend un appui, puis repart.
+    s.o.z -= 40; s.avance(3); assert.ok(s.b.v.u < 0.1, id); s.b.r.reprendre(s.b.v); s.avance(6); assert.ok(s.b.v.u > 3, `${id} repart ${s.b.v.u}`);
+  }
+});
+test("adaptatif : freinage trop fort pour lui, il alerte et rend la main ; sans arrêt complet, il la rend à basse vitesse", () => {
+  const s = suivre("voiture", "berline_l6", 120, 40, () => 0, 0.6); assert.equal(s.b.r.actif, false); assert.ok(s.b.r.alerte); assert.match(s.b.r.avis, /Freinez/);
+  for (const [g, id] of [["voiture", "muscle_v8"], ["moto", "gerfaut"]]) {
+    const m = suivre(g, id, 80, 60, (t) => Math.max(3, 22 - t * 0.9), 25); assert.equal(m.b.r.actif, false, id); assert.ok(m.court() > 0.5, `${id} ${m.court()}`);
+  }
+});
+
+/** Route à deux voies faite de virages enchaînés, avec raccordements. */
+function sinueuse(): TronconRoute {
+  const points: PointRoute[] = []; let x = 0, z = 0, cap = 0;
+  for (let s = 0; s <= 2400; s += 4) { const k = 0.009 * Math.sin(s / 95); points.push({ x, z, y: 0, tx: Math.sin(cap), tz: -Math.cos(cap), courbure: k, devers: 0, s }); x += Math.sin(cap) * 4; z -= Math.cos(cap) * 4; cap += k * 4; }
+  return { id: "s", nom: "", zone: "", points, largeur: 7.4, voies: 2, sensUnique: false, vitesseMax: 80, surface: "bitume", niveau: 0, importance: 2 };
+}
+const sur = (r: TronconRoute, s: number, d: number) => { const p = r.points[Math.round(s / 4)]; return { x: p.x - p.tz * d, z: p.z + p.tx * d, cap: Math.atan2(p.tx, -p.tz) }; };
+test("adaptatif : suit sa voie dans les virages, sans voir celui d'en face ni la voie voisine", () => {
+  const r = sinueuse(), voie = creerLecteurVoie([r]); let vus = 0, total = 0;
+  for (let s = 100; s < 2100; s += 12) {
+    const p = sur(r, s, 1.85), v = { ...p, y: 0.5, u: 22, gabarit: { demiLongueur: 2.2, demiLargeur: 0.9, inertie: 1 } } as unknown as Vehicule;
+    for (const e of [20, 40, 70, 110]) {
+      const f = sur(r, s + e, -1.85), m = sur(r, s + e, 1.85), face = usager(f.x, f.z, f.cap + Math.PI, 22), voisin = usager(f.x, f.z, f.cap, 25), devant = usager(m.x, m.z, m.cap, 20);
+      assert.equal(vehiculeDevant(v, [face, voisin], voie), null, `à tort, s ${s}, ${e} m`);
+      if (e <= 40) assert.equal(vehiculeDevant(v, [face, usager(f.x, f.z, f.cap + Math.PI, 0)]), null, "sans la carte, jamais celui d'en face");
+      total++; if (vehiculeDevant(v, [face, voisin, devant], voie)?.usager === devant) vus++;
+    }
+  }
+  assert.ok(vus / total > 0.85, `vus ${vus}/${total}`);
+});
+
+test("manette : Vue tenue commande le régulateur, relâchée seule elle ouvre la carte", async () => {
+  const g = globalThis as Record<string, unknown>; g.addEventListener = () => {};
+  const pad = { id: "essai", mapping: "standard", index: 0, connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) };
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { getGamepads: () => [pad] } });
+  const { Entrees } = await import("../src/entrees.ts"), mobile = { actif: false, prendreActions: () => [] };
+  const e = new Entrees(mobile as never), poser = (...b: number[]) => { pad.timestamp++; pad.buttons.forEach((x, i) => { x.value = b.includes(i) ? 1 : 0; x.pressed = b.includes(i); }); e.lire(DT, true); return e.appuis(); };
+  poser(); assert.deepEqual(poser(8), []); assert.deepEqual(poser(), ["carte"]);
+  poser(8); assert.deepEqual(poser(8, 2), ["regul"]); assert.deepEqual(poser(8, 12), []); assert.equal(e.sensRegul, 1); assert.deepEqual(poser(8, 13), []); assert.equal(e.sensRegul, -1);
+  assert.deepEqual(poser(8, 14), ["regulReprise"]); assert.deepEqual(poser(8, 15), ["regulEcart"]); assert.deepEqual(poser(), []); assert.deepEqual(poser(12), ["livraisons"]); assert.equal(e.sensRegul, 0);
+});

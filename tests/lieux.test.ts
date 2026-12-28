@@ -9,6 +9,7 @@ import { Guide } from "../src/itineraire.ts";
 import { CHARGEURS } from "../src/langues.ts";
 import { GENRES, MOTIFS, MOTIF_PISTE, obstaclesLieu, PROFILS } from "../src/lieux.ts";
 import { construireFond } from "../src/modeleFonds.ts";
+import { silhouetteGaree } from "../src/modeleGares.ts";
 import { emportVehicule, GestionnaireLivraisons, RAYON_RELAIS, type MissionSauvee } from "../src/livraisons.ts";
 
 const mondes: { d: DonneesMonde; carte: Carte }[] = MONDES_PRETS.map((p) => { const d = genererMonde(p.graine, p.id, p.nom); return { d, carte: construireCarteMonde(d, () => false) }; });
@@ -117,6 +118,7 @@ test("fonds : moins de 15 000 triangles par lieu, voitures comprises, aucun volu
   decors.forEach((c, i) => { for (const f of fondsDe(c)) {
     const g = construireFond(f, c), ctx = `${mondes[i].d.id} ${f.l.id}`; let n = 0, bas = Infinity, haut = -Infinity;
     g.traverse((o) => { const p = (o as unknown as { geometry?: { getAttribute(k: string): { count: number; array: ArrayLike<number> } } }).geometry?.getAttribute("position"); if (!p) return; n += p.count / 3; for (let k = 1; k < p.array.length; k += 3) { bas = min(bas, p.array[k]); haut = max(haut, p.array[k]); } });
+    for (const a of autosFond(f)) n += (silhouetteGaree(a).getAttribute("position").count) / 3;
     assert.ok(n > 500 && n < 15000, `${ctx} : ${n} triangles`); assert.ok(Number.isFinite(bas + haut) && haut < 40 && abs(bas) < 8, `${ctx} : de ${bas} à ${haut} m`);
   } });
 });

@@ -10,6 +10,7 @@ import { ROADSTER } from "../src/motos.ts";
 import { COUPE } from "../src/voitures.ts";
 import { capPiste, lireSol, PISTE } from "../src/piste.ts";
 import { Trafic, TraficReseau, TYPES } from "../src/trafic.ts";
+import { VOITURES } from "../src/voitures.ts";
 
 const poser = (m: Moto | Voiture, i: number, d: number, vitesse = 0) => { const p = PISTE[i]; m.placer(p.x - p.tz * d, p.z + p.tx * d, capPiste(i), lireSol, vitesse); };
 
@@ -170,4 +171,13 @@ test("route bloquée par une épave : la file se forme, puis ils la contournent 
   }
   assert.ok(passes >= 12, `${passes} contournements en trois fois 90 s`);
   assert.deepEqual(accidents, []);
+});
+
+test("circulation : hybrides courantes, et surtout parmi les taxis", () => {
+  const hyb = new Set(VOITURES.filter((v) => v.hybride).map((v) => v.id)), somme = (l: typeof TYPES) => l.reduce((s, g) => s + g.part, 0);
+  const tout = somme(TYPES), h = TYPES.filter((g) => g.fiche && hyb.has(g.fiche)), taxis = TYPES.filter((g) => g.taxi);
+  assert.ok(somme(h) / tout > 0.1 && somme(h) / tout < 0.2, `hybrides ${(100 * somme(h) / tout).toFixed(1)} %`);
+  assert.ok(somme(taxis) / tout > 0.02 && somme(taxis) / tout < 0.06, `taxis ${(100 * somme(taxis) / tout).toFixed(1)} %`);
+  assert.ok(somme(taxis.filter((g) => h.includes(g))) / somme(taxis) >= 0.75, "trois taxis sur quatre sont hybrides");
+  for (const id of ["kotori", "minato", "hayama", "kazoku"]) assert.ok(h.some((g) => g.fiche === id), id);
 });

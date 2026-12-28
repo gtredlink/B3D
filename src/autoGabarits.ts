@@ -9,10 +9,11 @@
  * de la carrosserie) ; 3) écarts dans `SILHOUETTES` seulement si le profil type ne suffit pas ; 4) style (optiques, feux,
  * calandre, jantes) dans autoStyles.ts ; 5) `npm test`, puis comparer le profil à une vraie photo de côté.
  */
+import { NEZ_LOURDS } from "./voituresBus.ts";
 import type { Cotes, Mesures, Trace } from "./autoStyles.ts";
 
 export type TypeCaisse = "citadine" | "cubique" | "compacte" | "berline" | "berlineFuyante" | "break" | "breakCarre" | "monospace" | "suv" | "suvCoupe" | "franchisseur"
-  | "pickup" | "pickupMonolithe" | "fourgonnette" | "fourgon" | "coupe" | "muscle" | "moteurArriere" | "supercar" | "cabriolet" | "barquette" | "miniClassique" | "berlinetteClassique" | "coupeCarre" | "coupeLongCapot";
+  | "pickup" | "pickupMonolithe" | "fourgonnette" | "fourgonnetteHaute" | "fourgonCompact" | "fourgon" | "coupe" | "muscle" | "moteurArriere" | "supercar" | "cabriolet" | "barquette" | "miniClassique" | "berlinetteClassique" | "coupeCarre" | "coupeLongCapot";
 
 /** Cotes de profil d'un type ou écarts d'un modèle. */
 export type Silhouette = Partial<Omit<Trace, "optique" | "feu" | "calandre" | "jante" | "echappement">>;
@@ -83,6 +84,12 @@ export const GABARITS: Record<TypeCaisse, Gabarit> = {
   fourgonnette: g("fourgonnette de 4,4 m", 2.72, [2, 4], [2, 5],
     { ...ROUTE, corps: "fourgon", portes: 2, paf: 0.53, baie: 0.12, pb: 0.68, sommet: 0.6, chuteToit: 0.03, lunette: 0.14, nez: 0.49, capot: 0.615, ceintAv: 0.60, ceintAr: 0.615, pied: 0.63, queue: 0.62, caractAv: 0.46, caractAr: 0.49, garde: 0.17, tumble: 0.16, aAv: 0.36, nAv: 3.2, aAr: 0.14, nAr: 5, reculQueue: 0, reculJupe: 0.02, epaule: 0.025, rentre: 0.04, mToit: 5.4, cintrePB: 0.20, cintreLun: 0.03, jeuArche: 0.055, custode: 0.04, penteCustode: 0.12, elargAv: 0.008, elargAr: 0.008 },
     { empattement: [0.59, 0.66], assiette: [0.95, 1.08], roue: [0.33, 0.40], avant: [0.46, 0.58], baie: [0.0, 0.12], pareBrise: [36, 50], pavillon: [0.70, 0.95], cellule: [0.74, 0.88], malle: [0.005, 0.04], nez: [0.43, 0.54], capot: [0.58, 0.66], ceintureAv: [0.56, 0.64], ceintureAr: [0.57, 0.66], queue: [0.57, 0.67], ailes: [0, 0.02] }),
+  fourgonnetteHaute: g("fourgonnette tirée d'une citadine, caisse haute à l'arrière", 2.74, [2], [2, 2],
+    { ...ROUTE, corps: "fourgon", portes: 2, paf: 0.53, baie: 0.12, pb: 0.68, sommet: 0.6, chuteToit: 0.03, lunette: 0.14, nez: 0.49, capot: 0.615, ceintAv: 0.60, ceintAr: 0.615, pied: 0.63, queue: 0.62, caractAv: 0.46, caractAr: 0.49, garde: 0.17, tumble: 0.16, aAv: 0.36, nAv: 3.2, aAr: 0.14, nAr: 5, reculQueue: 0, reculJupe: 0.02, epaule: 0.025, rentre: 0.04, mToit: 5.4, cintrePB: 0.20, cintreLun: 0.03, jeuArche: 0.055, custode: 0.04, penteCustode: 0.12, elargAv: 0.008, elargAr: 0.008 },
+    { empattement: [0.64, 0.71], assiette: [0.86, 0.97], roue: [0.29, 0.35], avant: [0.46, 0.58], baie: [0.10, 0.20], pareBrise: [28, 42], pavillon: [0.60, 0.80], cellule: [0.66, 0.80], malle: [0.005, 0.05], nez: [0.40, 0.52], capot: [0.52, 0.60], ceintureAv: [0.48, 0.60], ceintureAr: [0.50, 0.62], queue: [0.50, 0.63], ailes: [0, 0.02] }),
+  fourgonCompact: g("fourgon compact de 5 m à toit bas", 3.27, [2], [2, 3],
+    { ...ROUTE, corps: "fourgon", portes: 2, paf: 0.44, baie: -0.06, pb: 0.66, sommet: 0.7, chuteToit: 0.02, lunette: 0.05, nez: 0.42, capot: 0.52, ceintAv: 0.505, ceintAr: 0.515, pied: 0.53, queue: 0.52, caractAv: 0.38, caractAr: 0.40, garde: 0.19, tumble: 0.05, aAv: 0.32, nAv: 3.4, aAr: 0.10, nAr: 6, reculQueue: 0, reculJupe: 0.02, epaule: 0.015, devers: 0.008, rentre: 0.03, mToit: 6.5, mMalle: 6, cintrePB: 0.18, cintreLun: 0.02, jeuArche: 0.06, custode: 0.02, penteCustode: 0.05, elargAv: 0.006, elargAr: 0.006 },
+    { empattement: [0.62, 0.69], assiette: [0.95, 1.06], roue: [0.33, 0.39], avant: [0.46, 0.56], baie: [-0.02, 0.08], pareBrise: [28, 42], pavillon: [0.80, 1.05], cellule: [0.74, 0.86], malle: [0.005, 0.04], nez: [0.40, 0.52], capot: [0.56, 0.65], ceintureAv: [0.53, 0.64], ceintureAr: [0.55, 0.65], queue: [0.55, 0.66], ailes: [0, 0.02] }),
   fourgon: g("grand fourgon tôlé", 3.50, [2], [2, 3],
     { ...ROUTE, corps: "fourgon", portes: 2, paf: 0.44, baie: -0.06, pb: 0.66, sommet: 0.7, chuteToit: 0.02, lunette: 0.05, nez: 0.42, capot: 0.52, ceintAv: 0.505, ceintAr: 0.515, pied: 0.53, queue: 0.52, caractAv: 0.38, caractAr: 0.40, garde: 0.19, tumble: 0.05, aAv: 0.32, nAv: 3.4, aAr: 0.10, nAr: 6, reculQueue: 0, reculJupe: 0.02, epaule: 0.015, devers: 0.008, rentre: 0.03, mToit: 6.5, mMalle: 6, cintrePB: 0.18, cintreLun: 0.02, jeuArche: 0.06, custode: 0.02, penteCustode: 0.05, elargAv: 0.006, elargAr: 0.006 },
     { empattement: [0.58, 0.66], assiette: [0.76, 0.95], roue: [0.26, 0.34], avant: [0.38, 0.52], baie: [-0.06, 0.06], pareBrise: [48, 64], pavillon: [0.85, 1.12], cellule: [0.78, 0.90], malle: [0.003, 0.04], nez: [0.36, 0.48], capot: [0.48, 0.57], ceintureAv: [0.46, 0.55], ceintureAr: [0.47, 0.56], queue: [0.47, 0.57], ailes: [0, 0.015] }),
@@ -123,7 +130,7 @@ const TYPES_CARROSSERIE: Record<string, TypeCaisse> = { citadine: "citadine", co
 const TYPES_MODELES: Record<string, TypeCaisse> = {
   puce: "cubique", electrique: "berlineFuyante", eclair_sr: "berlineFuyante", plaid: "berlineFuyante", taxi_elec: "berlineFuyante", fjord: "breakCarre", urus: "suvCoupe", eclair_y: "suvCoupe", foudre_x: "suvCoupe", monolithe: "pickupMonolithe",
   shizuku: "berlineFuyante", yamaneko: "suvCoupe",
-  facteur: "fourgonnette", stingray: "supercar", criquet: "barquette", chamois: "miniClassique", berlinette: "berlinetteClassique", hachi: "coupeCarre", groupeb: "coupeCarre", kitsune_240: "coupeLongCapot",
+  facteur: "fourgonnette", emissaire: "fourgonCompact", emissaire_elec: "fourgonCompact", musette: "fourgonnetteHaute", stingray: "supercar", criquet: "barquette", chamois: "miniClassique", berlinette: "berlinetteClassique", hachi: "coupeCarre", groupeb: "coupeCarre", kitsune_240: "coupeLongCapot",
 };
 export function typeDe(m: Mesures): TypeCaisse { return TYPES_MODELES[m.signature ?? ""] ?? TYPES_MODELES[m.id] ?? TYPES_CARROSSERIE[m.carrosserie] ?? "compacte"; }
 
@@ -143,6 +150,10 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   // Hybrides : flèche à pare-brise très couché et poupe haute ; coupé surélevé à ceinture montante
   shizuku: { corps: "bicorps", paf: 0.515, baie: 0.22, pb: 1.08, sommet: 0.14, finToit: -0.46, chuteToit: 0.06, lunette: 1.16, nez: 0.43, capot: 0.62, bombeCapot: 0.01, ceintAv: 0.605, ceintAr: 0.69, pied: 0.765, queue: 0.735, caractAv: 0.42, caractAr: 0.60, garde: 0.13, releveAr: 0.09, aAv: 0.62, nAv: 2.2, aAr: 0.40, nAr: 2.8, reculNez: 0.16, reculQueue: 0.02, tumble: 0.38, epaule: 0.05, elargAv: 0.016, elargAr: 0.028, bombeToit: 0.05, mCapot: 2.6, mToit: 3.0, custode: 0.55, penteCustode: 1.7, pince: 0.012 },
   yamaneko: { paf: 0.52, baie: 0.34, pb: 0.82, sommet: 0.26, finToit: -0.30, chuteToit: 0.15, lunette: 0.72, nez: 0.49, capot: 0.655, ceintAv: 0.625, ceintAr: 0.72, pied: 0.74, queue: 0.70, caractAv: 0.44, caractAr: 0.66, garde: 0.18, aAv: 0.54, nAv: 2.3, aAr: 0.46, nAr: 2.4, reculNez: 0.13, reculQueue: 0.03, tumble: 0.36, epaule: 0.07, jeuArche: 0.062, elargAv: 0.034, elargAr: 0.045, evase: 0.024, custode: 0.55, penteCustode: 1.9, troisGlaces: false, pince: 0.02 },
+  kotori: { paf: 0.56, baie: 0.24, pb: 0.80, sommet: 0.34, finToit: 0.02, chuteToit: 0.08, lunette: 0.33, nez: 0.48, capot: 0.645, ceintAv: 0.625, ceintAr: 0.69, pied: 0.70, queue: 0.67, caractAv: 0.45, caractAr: 0.60, aAv: 0.58, nAv: 2.3, aAr: 0.46, nAr: 2.5, tumble: 0.36, epaule: 0.06, elargAv: 0.026, elargAr: 0.034 },
+  minato: { paf: 0.48, baie: 0.40, pb: 0.88, sommet: 0.40, finToit: -0.10, chuteToit: 0.09, lunette: 0.52, nez: 0.47, capot: 0.65, ceintAv: 0.63, ceintAr: 0.68, pied: 0.70, queue: 0.67, caractAv: 0.46, caractAr: 0.59, aAv: 0.60, nAv: 2.3, aAr: 0.44, nAr: 2.6, tumble: 0.38, epaule: 0.055, elargAv: 0.022, elargAr: 0.03 },
+  hayama: { paf: 0.48, baie: 0.36, pb: 0.74, sommet: 0.44, chuteToit: 0.08, lunette: 0.38, nez: 0.575, capot: 0.685, bombeCapot: 0.008, ceintAv: 0.655, ceintAr: 0.695, pied: 0.70, queue: 0.68, caractAv: 0.54, caractAr: 0.60, garde: 0.20, aAv: 0.30, nAv: 3.6, aAr: 0.28, nAr: 3.6, reculNez: 0.05, epaule: 0.055, elargAv: 0.028, elargAr: 0.032 },
+  kazoku: { paf: 0.53, baie: 0.10, pb: 1.06, sommet: 0.56, chuteToit: 0.10, lunette: 0.40, nez: 0.46, capot: 0.625, ceintAv: 0.60, ceintAr: 0.66, pied: 0.67, queue: 0.65, caractAv: 0.45, caractAr: 0.57, garde: 0.14, aAv: 0.60, nAv: 2.3, aAr: 0.36, nAr: 3.0, tumble: 0.32 },
   // Compactes
   gti: { bombeAv: .10, paf: 0.535, baie: 0.32, pb: 0.82, nez: 0.455, capot: 0.668, lunette: 0.27, ceintAv: 0.622, ceintAr: 0.690, pied: 0.680, queue: 0.615, caractAv: 0.53, caractAr: 0.58, garde: 0.135, releveAv: 0.02, releveAr: 0.05, elargAv: 0.012, elargAr: 0.020, aAv: 0.60, nAv: 2.35, aAr: 0.44, nAr: 2.5, reculQueue: 0.05, reculNez: 0.10, tumble: 0.36, epaule: 0.055, rentre: 0.045, devers: 0.014 },
   gti7: { paf: 0.535, baie: 0.32, pb: 0.82, nez: 0.49, capot: 0.675, lunette: 0.27, ceintAv: 0.625, ceintAr: 0.692, pied: 0.684, queue: 0.625, caractAv: 0.52, caractAr: 0.565, garde: 0.15, releveAv: 0.02, releveAr: 0.05, elargAv: 0.008, elargAr: 0.014, aAv: 0.60, nAv: 2.35, aAr: 0.44, nAr: 2.5, reculQueue: 0.05, reculNez: 0.10, tumble: 0.36, epaule: 0.05, rentre: 0.045, devers: 0.014 },
@@ -189,6 +200,9 @@ export const SILHOUETTES: Record<string, Silhouette> = {
   "4x4": { portes: 4, paf: 0.375, baie: 0.67, pb: 0.37, lunette: 0.20, nez: 0.581, capot: 0.652, pied: 0.632, queue: 0.627, garde: 0.42, releveAv: 0, releveAr: 0.02, elargAv: 0, elargAr: 0, evase: 0.004, aAv: 0.08, nAv: 6.5, aAr: 0.05, nAr: 7, reculNez: 0, reculBas: 0, reculQueue: 0, reculJupe: 0, rentre: 0.02, tumble: 0.14, ceintAv: 0.627, ceintAr: 0.653 },
   mulet: { portes: 2, paf: 0.385, baie: 0.52, pb: 0.27, lunette: 0.20, nez: 0.588, capot: 0.673, pied: 0.638, queue: 0.618, garde: 0.36, releveAv: 0, releveAr: 0.02, elargAv: 0, elargAr: 0, evase: 0.004, aAv: 0.2, nAv: 4.5, aAr: 0.05, nAr: 7, reculNez: 0, reculBas: 0, reculQueue: 0, reculJupe: 0, rentre: 0.015, tumble: 0.12, ceintAv: 0.633, ceintAr: 0.638 },
   chamois: { paf: 0.483, baie: 0.25, pb: 0.36, lunette: 0.46, nez: 0.557, capot: 0.662, ceintAv: 0.627, ceintAr: 0.627, pied: 0.622, queue: 0.612, garde: 0.17, releveAv: 0.10, releveAr: 0.10, elargAv: 0.006, elargAr: 0.006, aAv: 0.22, nAv: 3.2, aAr: 0.18, nAr: 3.4, reculNez: 0, reculBas: 0.03, reculQueue: 0, reculJupe: 0.03 },
+  emissaire: { paf: 0.513, baie: 0.075, pb: 0.90, nez: 0.47, capot: 0.60, ceintAv: 0.575, ceintAr: 0.605, garde: 0.19, releveAv: 0.02, releveAr: 0.06, aAv: 0.42, nAv: 3.0, aAr: 0.16, nAr: 5.5, reculNez: 0.02, reculBas: 0.02, reculQueue: 0, reculJupe: 0.02, elargAv: 0.008, elargAr: 0.008 },
+  emissaire_elec: { paf: 0.513, baie: 0.075, pb: 0.90, nez: 0.47, capot: 0.60, ceintAv: 0.575, ceintAr: 0.605, garde: 0.19, releveAv: 0.02, releveAr: 0.06, aAv: 0.42, nAv: 3.0, aAr: 0.16, nAr: 5.5, reculNez: 0.02, reculBas: 0.02, reculQueue: 0, reculJupe: 0.02, elargAv: 0.008, elargAr: 0.008 },
+  musette: { paf: 0.523, baie: 0.434, pb: 0.564, nez: 0.45, capot: 0.555, ceintAv: 0.53, ceintAr: 0.555, garde: 0.18, releveAv: 0.02, releveAr: 0.08, aAv: 0.22, nAv: 4.4, aAr: 0.12, nAr: 6, reculNez: 0.02, reculBas: 0.02, reculQueue: 0, reculJupe: 0.02, elargAv: 0.006, elargAr: 0.004 },
   atelier: { paf: 0.455, baie: -0.06, pb: 0.75, nez: 0.397, capot: 0.501, ceintAv: 0.451, ceintAr: 0.460, garde: 0.21, releveAv: 0.02, releveAr: 0.06, aAv: 0.46, nAv: 2.8, reculNez: 0.02, reculBas: 0.02, reculQueue: 0, reculJupe: 0.02 },
   muscle_v8: { paf: 0.43, baie: 0.76, pb: 0.63, finToit: -0.36, lunette: 0.88, chuteToit: 0.07, nez: 0.547, capot: 0.689, ceintAv: 0.67, ceintAr: 0.709, pied: 0.734, queue: 0.709, caractAv: 0.561, caractAr: 0.591, garde: 0.15, releveAv: 0, releveAr: 0.05, elargAv: 0.018, elargAr: 0.030, evase: 0.012, aAv: 0.62, nAv: 2.4, aAr: 0.5, nAr: 2.8, reculNez: 0.06, reculBas: 0, reculQueue: 0, reculJupe: 0.05, tumble: 0.44, epaule: 0.07, cintrePB: 0.22, cintreLun: 0.12, bombeAv: 0.035, mCapot: 3.2, mToit: 3.4 },
   groupeb: { paf: 0.47, baie: 0.50, pb: 0.58, finToit: -0.36, lunette: 1.12, nez: 0.52, elargAv: 0.05, elargAr: 0.055, evase: 0.03, pied: 0.70, queue: 0.67, reculNez: 0, reculBas: -0.0, tumble: 0.32 },
@@ -256,8 +270,18 @@ export function proportions(m: Mesures, t: Trace, c: Cotes): Proportions {
   };
 }
 
+/** Véhicules de secours et autobus : dessinés à part (modeleSecours.ts), avec leurs propres bornes. */
+function controlerSecours(m: Mesures): string[] {
+  const out: string[] = [], ar = m.L - m.emp - NEZ_LOURDS[m.id], camion = m.r > 0.4;
+  if (ar < 0.6 || ar > m.emp * 0.6) out.push(`porte-à-faux arrière ${ar.toFixed(2)} m`);
+  const bus = m.L > 9; if (m.l > 2.55 || m.h > 3.4 || m.L > (bus ? 12.2 : 8)) out.push(`hors du gabarit routier (${bus ? "12,20" : "8"} × 2,55 × 3,40 m)`);
+  if (camion !== m.h > 2.9) out.push(`roue de ${m.r} m pour ${m.h} m de haut`);
+  return out;
+}
+
 /** Contrôle de cohérence : liste, en clair, tout ce qui sort du gabarit. Vide = conforme. */
 export function controler(m: Mesures, t: Trace, c: Cotes, places?: number): string[] {
+  if (NEZ_LOURDS[m.id]) return controlerSecours(m);
   const type = typeDe(m), G = GABARITS[type], p = proportions(m, t, c), out: string[] = [];
   for (const k of Object.keys(G.bornes) as (keyof Proportions)[]) {
     const [a, b] = G.bornes[k];

@@ -117,6 +117,8 @@ export interface MissionLivraison {
   /** Taxi : pourquoi le client voyage, et ce qui compte pour lui. */
   raison?: string;
   profil?: ProfilTaxi;
+  /** Bandeau à l'écran avant puis après la prise en charge, quand ce n'est ni un colis ni un client (missions de secours). */
+  etiquettes?: [string, string];
 }
 export interface DefiEco { cible: number; litres: number; metres: number }
 export const BONUS_ECO = 0.35;

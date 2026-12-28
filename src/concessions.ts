@@ -70,6 +70,14 @@ export function vendeursPour(km: number, fiches: Record<GenreConcession, readonl
   return out;
 }
 
+/** Succursales des terres lointaines : un vendeur sur trois, les réseaux multimarques d'abord, pour ne pas traverser toute la carte. */
+export function succursales(vendeurs: readonly Vendeur[]): Vendeur[] {
+  return (["voiture", "moto"] as const).flatMap((g) => {
+    const l = vendeurs.filter((v) => v.genre === g).sort((a, b) => b.marques.length - a.marques.length);
+    return l.slice(0, Math.ceil(l.length / 3)).map((v) => ({ ...v, id: `${v.id}-2`, nom: `${v.nom} II` }));
+  });
+}
+
 /** Parcelle : façade `plat` le long de la route, `biseau` d'entrée de chaque côté, `profondeur` revêtue, `axe` de la rive à l'aire d'arrêt. */
 export const PARCELLE = {
   voiture: { plat: 46, biseau: 7, profondeur: 31, axe: 11, bati: { x0: 10.4, x1: 19.4, demi: 14, h: 5.8 }, podium: { x: 13.6, z: 18.6, r: 2.9 } },

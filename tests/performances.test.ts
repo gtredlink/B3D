@@ -6,12 +6,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { VOITURES, voitureParId } from "../src/voitures.ts";
+import { VOITURES_EN_VENTE, voitureParId } from "../src/voitures.ts";
 import { appliquerPreparationVoiture } from "../src/garage.ts";
 import { REGLAGES } from "../src/voituresReglages.ts";
 
 const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
-const creer = (id: string, v = 0) => { const c = new Voiture(voitureParId(id)); c.consoFacteur = 0; c.placer(0, 0, 0, sol, v); return c; };
+const creer = (id: string, v = 0) => { const c = new Voiture(voitureParId(id)); c.consoFacteur = 0; c.aides = { ...c.aides, adherence: 1.08 }; c.placer(0, 0, 0, sol, v); return c; }; // réglage d'étalonnage : le niveau « Accessible » du jeu ajoute un peu de confort par-dessus
 
 /** id : 0-100 (s), vitesse maximale (km/h), 100-0 (m), accélération latérale (g). */
 const REELS: Record<string, [number, number, number, number]> = {
@@ -20,8 +20,11 @@ const REELS: Record<string, [number, number, number, number]> = {
   griffe19: [7.8, 206, 40, 0.82], tarn1800: [8.2, 187, 43, 0.79], grenadine16: [7.8, 215, 40, 0.86], isar23: [6.7, 235, 38, 0.87], isar343: [5.2, 250, 35.5, 0.95],
   kaminari: [5.1, 250, 35.5, 0.97], godai34: [4.9, 250, 35, 0.97], saetta: [6, 220, 38.5, 0.88], raiden: [5.9, 270, 37, 0.93],
   shizuku: [7.5, 178, 37, 0.86], yamaneko: [8.2, 180, 37.5, 0.84],
+  kotori: [9.7, 175, 38, 0.84], minato: [9.4, 180, 38, 0.84], hayama: [8.4, 180, 38, 0.82], kazoku: [11.3, 165, 39, 0.82],
   mistral: [8.5, 220, 36.5, 0.86],
   plaid: [2.4, 322, 35, 1.06], mulet: [12.8, 145, 44.2, 0.7], quaranta: [4.4, 321, 37, 1], belcanto: [4.7, 292, 37.4, 0.98], taxi_diesel: [10.2, 209, 37.5, 0.83], muscle_v8: [4.8, 250, 36.5, 0.95],
+  // Fourgons : deux relevés de 0 à 100 assez différents, on vise entre les deux ; freinage et tenue estimés, comme pour les autres utilitaires.
+  emissaire: [11.5, 182, 40, 0.75], emissaire_elec: [13.6, 130, 38.5, 0.75], musette: [18.5, 136, 43, 0.72],
 };
 
 function de0a100(id: string) { const c = creer(id); for (let i = 1; i < 30000; i++) { c.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol); if (c.u >= 100 / 3.6) return i / 1000; } return 99; }
@@ -54,7 +57,7 @@ for (const [id, [t, v, d, g]] of Object.entries(REELS)) test(`performances : ${i
 });
 
 test("performances : chaque voiture a son réglage, et le limiteur saute avec une préparation du moteur", () => {
-  assert.deepEqual(VOITURES.filter((f) => !REGLAGES[f.id]).map((f) => f.id), []);
+  assert.deepEqual(VOITURES_EN_VENTE.filter((f) => !REGLAGES[f.id]).map((f) => f.id), []);
   const f = voitureParId("berline_l6"); assert.equal(f.bride, 250);
   assert.equal(appliquerPreparationVoiture(f, { pieces: { moteur: 1 } } as never).bride, undefined);
 });

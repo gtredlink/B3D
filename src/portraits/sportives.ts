@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
 import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
 import { COUPES, optique992 } from "./coupes.ts";
+import { tube } from "./italiennes.ts";
 import { BLANC, CHROME, GRENAT, GRIS_NOIR, NOIR, ROUGE, VIF } from "./teintes.ts";
 
 const rect = (a0: number, a1: number, b0: number, b1: number): Pt[] => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
@@ -581,9 +582,9 @@ export const SPORTIVES: Record<string, Portrait> = {
     },
   },
   heritage: { archesPleines: true,
-    // Restauration à l'ancienne : phares ronds debout sur les ailes, pare-chocs fins, clignotants dessous, joncs chromés, poupe fuyante, deux sorties au centre.
+    // Restauration à l'ancienne : phares ronds couchés dans le bout des ailes, pare-chocs fins, clignotants dessous, joncs chromés, poupe fuyante, deux sorties au centre.
     profil: [[0, 0.500], [0.05, 0.560, 0.03], [0.25, 0.600, 0.1], [0.60, 0.672, 0.2], [0.95, 0.755, 0.2], [1.25, 0.850, 0.05], [1.55, 1.115, 0.15], [1.80, 1.240, 0.15], [2.12, 1.28, 0.3], [2.60, 1.225, 0.3], [3.05, 1.080, 0.3], [3.45, 0.945, 0.25], [3.78, 0.852, 0.2], [4.02, 0.788, 0.1], [4.15, 0.725, 0.05], [4.21, 0.640, 0.03], [4.25, 0.595]],
-    ceinture: [[0, 0.56], [0.05, 0.620, 0.03], [0.16, 0.700, 0.1], [0.45, 0.790, 0.3], [0.95, 0.850, 0.3], [1.40, 0.842, 0.3], [2.10, 0.845, 0.3], [2.70, 0.866, 0.3], [3.15, 0.872, 0.3], [3.60, 0.822, 0.3], [4.00, 0.740, 0.2], [4.17, 0.665, 0.05], [4.25, 0.585]],
+    ceinture: [[0, 0.56], [0.05, 0.620, 0.03], [0.16, 0.712, 0.1], [0.45, 0.814, 0.3], [0.95, 0.862, 0.3], [1.40, 0.844, 0.3], [2.10, 0.845, 0.3], [2.70, 0.866, 0.3], [3.15, 0.872, 0.3], [3.60, 0.822, 0.3], [4.00, 0.740, 0.2], [4.17, 0.665, 0.05], [4.25, 0.585]],
     vitres: [[1.38, 0.864], [1.60, 1.060], [1.80, 1.172], [2.12, 1.212], [2.47, 1.195], [2.78, 1.125], [3.02, 1.010], [3.08, 0.945], [3.00, 0.898], [2.30, 0.868]],
     montants: [[2.36, 2.28, 0.020]], porte: 2.42, jonc: CHROME,
     lunette: { dessus: [[-0.1, 1.80], [0.46, 1.76], [0.50, 1.10], [-0.1, 1.04]] },
@@ -594,8 +595,8 @@ export const SPORTIVES: Record<string, Portrait> = {
       zone(-1, { face: [[0.36, 0.468], [1.1, 0.468], [1.1, 0.562], [0.36, 0.562]], cote: bas }, M.CHROME, 0xb7bdc5);
       zone(-1, { face: [[0.415, 0.485], [0.565, 0.485], [0.565, 0.550], [0.415, 0.550]], cote: bas }, M.PHARE, BLANC);
       zone(-1, { face: [[0.575, 0.485], [1.1, 0.485], [1.1, 0.550], [0.575, 0.550]], cote: bas }, M.CLIGNO, 0xe8780e);
-      // Lame chromée d'une barrette à l'autre, pare-chocs peint à filet noir dessous.
-      zone(-1, { face: rect(-0.1, 0.36, 0.500, 0.556), cote: bas }, M.CHROME, 0xd3d8de);
+      // Nez peint d'une barrette à l'autre, joint de capot, pare-chocs à filet noir dessous.
+      trait(-1, [[-0.1, 0.548], [0.36, 0.548]], 0.006, M.PLASTIQUE, sombre(caisse, 0.35));
       trait(-1, [[-0.1, 0.448], [1.1, 0.448]], 0.016, M.LAQUE, NOIR, rect(-0.1, 0.58, 0.3, 0.6));
       // Prise fine sous le pare-chocs, antibrouillards, lèvre noire.
       zone(-1, { face: [[-0.1, 0.205], [0.56, 0.205], [0.60, 0.285], [-0.1, 0.285]] }, M.PLASTIQUE, NOIR);
@@ -623,7 +624,7 @@ export const SPORTIVES: Record<string, Portrait> = {
       cr.plaque(1, 0.405, 0.26, 0.056, P.PC_AR);
     },
     pieces: (o) => {
-      pharePot(o, 0.632, 0.716, 0.190, 0.103, 0.50, 0.80, 0.860);
+      pharePot(o, 0.632, 0.704, 0.240, 0.103, 0.64, 0.70, 0.866);
       // Butoirs chromés du pare-chocs arrière.
       for (const x of [0.345]) pave(o, x, 0.485, 4.245, 0.050, 0.190, 0.055, M.ALU, 0xd3d8de);
       for (const x of [0.065]) o.sortie(x, 0.235, 0.045, 0.07);
@@ -816,7 +817,7 @@ export const SPORTIVES: Record<string, Portrait> = {
       joue(o, 0.690, [[3.12, 0.94], [4.20, 0.90], [4.24, 1.235], [3.90, 1.200], [3.16, 1.060]], 0.020, M.PEINTURE, blanc); pave(o, 0.825, 1.225, 4.110, 0.020, 0.115, 0.320, M.PEINTURE, blanc, -0.20);
       // Bavettes.
       pave(o, 0.690, 0.185, 3.700, 0.260, 0.230, 0.012, M.PLASTIQUE, NOIR);
-      o.sortie(0.36, 0.235, 0.045, 0.03);
+      tube(o, 0.360, 0.235, 0.048, 0.050, [-1]);
     },
   },
   criquet: { archesPleines: true, sansPoignee: true,

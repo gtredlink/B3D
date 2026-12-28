@@ -38,7 +38,8 @@ export interface TronconRoute {
   largeur: number;
   voies: number;
   sensUnique: boolean;
-  vitesseMax: number; // km/h
+  /** Allure de la circulation, km/h : la limite légale (`limiteLegale`, `limites.ts`), ou moins sur une petite route. */
+  vitesseMax: number;
   surface: SurfaceRoute;
   /** 0 = au sol, > 0 = viaduc / pont, < 0 = galerie / tunnel. */
   niveau: number;
@@ -60,6 +61,15 @@ export interface TronconRoute {
    * interrompu sur les coupures [s0, s1] (bitumées, pour le demi-tour). Les voies sont décalées de `demi` de part et d'autre.
    */
   terrePlein?: { demi: number; coupures: { s0: number; s1: number }[] };
+  /** Vrai sur l'autoroute elle-même ; faux sur la voie express qui la termine. Absent ailleurs. */
+  autoroute?: boolean;
+  /** Bretelle d'échangeur, à sens unique : elle quitte l'autoroute ou y mène. */
+  bretelle?: "sortie" | "entree";
+  /** Relevés par `qualifierRoutes` : agglomération traversée, zone 30, route de lacets, bretelle à court rayon. */
+  agglo?: string;
+  zone30?: boolean;
+  sinueuse?: boolean;
+  serree?: boolean;
   /** Circuit fermé : ce qui varie point par point, et la place du tronçon dans le tour. */
   piste?: PisteRoute;
 }
@@ -126,6 +136,8 @@ export interface DonneesMonde {
   batiments: BatimentMonde[];
   stations: Station[];
   garages: Garage[];
+  /** Échangeurs d'autoroute, avec leur numéro de sortie. */
+  echangeurs?: { noeud: number; numero: string; bretelles: string[] }[];
   /** Concessions de marque et multimarques ; absentes de la piste et des cartes réelles. */
   concessions?: Concession[];
   relais: PointRelais[];
@@ -138,6 +150,8 @@ export interface DonneesMonde {
   longueurTotale: number;
   hauteurNaturelle: (x: number, z: number) => number;
   lireBiome: (x: number, z: number, y?: number) => Biome;
+  /** Nom de la terre lointaine où se trouve le point, s'il y en a une. */
+  nomTerre?: (x: number, z: number) => string | null;
   /** Carte réelle : compléments tirés des tuiles relevées. */
   reel?: ComplementReel;
 }
@@ -159,6 +173,9 @@ export interface PlanteMonde {
 /** Carrefour annoncé par un panneau à schéma. Angle d'un bras : 0 tout droit, positif à droite (rad), vu de qui arrive. */
 export interface SchemaCarrefour { giratoire: boolean; bras: { angle: number; nom: string }[] }
 
+export type TypePanneau = "B14" | "B33" | "B30" | "B51" | "C207" | "C208" | "B1" | "AB25" | "AB3a" | "A1a" | "A1b" | "J5" | "D";
+/** Du centre d'un panneau à deux mâts à chacun d'eux, m : lu par le rendu et par les collisions. */
+export const ecartMats = (fond?: string) => (fond === "agglo" || fond === "finAgglo" ? 0.8 : 1.5);
 /** Mobilier routier solide : une seule liste, lue par le rendu et par les collisions. */
 export interface DecorRoutier {
   bornes: { x: number; y: number; z: number; cap: number }[];
@@ -167,8 +184,10 @@ export interface DecorRoutier {
   piliers: { x: number; y: number; z: number; cap: number }[];
   /** Piles du viaduc, du fond (yBas) au dessous du tablier (yHaut). */
   piles: { x: number; z: number; yBas: number; yHaut: number; cap: number }[];
-  /** Panneaux de police : B14 (limitation, valeur en km/h), AB25 (giratoire), AB3a (cédez le passage). `cap` = sens de marche des usagers qui le lisent. */
-  panneaux: { x: number; y: number; z: number; cap: number; type: "B14" | "AB25" | "AB3a" | "A1a" | "A1b" | "J5" | "D"; valeur?: number; lignes?: string[]; fond?: "bleu" | "vert" | "blanc"; schema?: SchemaCarrefour }[];
+  /**
+   * Panneaux de police. Limitations : B14 (valeur en km/h), B33 (fin de limitation), B30 et B51 (entrée et fin de zone 30),
+   * C207 et C208 (début et fin d'autoroute) ; B1 : sens interdit ; type D à fond « agglo » ou « finAgglo » : entrée ou sortie d'agglomération. AB25 (giratoire), AB3a (cédez le passage). `cap` = sens de marche des usagers qui le lisent. */
+  panneaux: { x: number; y: number; z: number; cap: number; type: TypePanneau; valeur?: number; route?: string; lignes?: string[]; fond?: "bleu" | "vert" | "blanc" | "agglo" | "finAgglo"; schema?: SchemaCarrefour }[];
   /** Feux tricolores, à droite de la ligne d'arrêt. `cap` = sens de marche de qui le lit. */
   feux: { x: number; y: number; z: number; cap: number; noeud: number; groupe: 0 | 1 }[];
   /** Zébras des divergents et convergents : quadrilatères de peinture (4 sommets x, y, z à la suite). */

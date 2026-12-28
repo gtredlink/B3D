@@ -12,7 +12,7 @@ import { MARQUES } from "../src/marques.ts";
 import { MOTOS } from "../src/motos.ts";
 import { calquesVisibles, ciblesDe, disposer, type RepereCarte } from "../src/reperesCarte.ts";
 import { prixReprise, prixVehicule } from "../src/valeur.ts";
-import { VOITURES } from "../src/voitures.ts";
+import { VOITURES, VOITURES_EN_VENTE } from "../src/voitures.ts";
 
 const mondes = [...MONDES_PRETS.map((p) => genererMonde(p.graine, p.id, p.nom)), genererMonde(7), genererMonde(2024)].map((d) => ({ d, carte: construireCarteMonde(d) }));
 const grand = mondes.find((m) => m.d.id === "azur")!;
@@ -32,15 +32,20 @@ test("réseau AD : le plus nombreux, bien réparti, une génération ne change r
   assert.deepEqual(b.garages, a.garages); assert.deepEqual(b.concessions, a.concessions);
 });
 
-test("concessions : chaque marque du catalogue vendue une seule fois dans chaque monde, voitures et motos séparées", () => {
+test("concessions : chaque marque du catalogue vendue une seule fois dans chaque monde, voitures et motos séparées ; succursales dans les seules terres lointaines", () => {
+  const estSuccursale = (c: { id: string }) => c.id.endsWith("-2");
   for (const { d } of mondes) for (const genre of ["voiture", "moto"] as const) {
-    const fiches = genre === "moto" ? MOTOS : VOITURES, l = d.concessions!.filter((c) => c.genre === genre), vendues = l.flatMap((c) => c.marques);
+    const fiches = genre === "moto" ? MOTOS : VOITURES_EN_VENTE, l = d.concessions!.filter((c) => c.genre === genre && !estSuccursale(c)), vendues = l.flatMap((c) => c.marques);
     assert.deepEqual([...vendues].sort(), MARQUES[genre].map((m) => m.nom).filter((n) => fiches.some((f) => f.marque === n)).sort(), d.nom);
     assert.equal(l.reduce((s, c) => s + modelesDe(c, fiches).length, 0), fiches.length, `${d.nom} : tout modèle s'achète en concession`);
     for (const c of l) { const e = exposes(c, fiches); assert.ok(e.length >= 2 && e.length <= 4 && new Set(e).size === e.length && e.every((f) => c.marques.includes(f.marque!)), `${c.nom} : ${e.length} exposés`); }
   }
   assert.ok(grand.d.concessions!.filter((c) => c.marques.length === 1).length >= 18, "une concession par grande marque sur la grande île");
-  assert.equal(vendeursPour(400, { voiture: VOITURES, moto: MOTOS }).length, grand.d.concessions!.length);
+  assert.equal(vendeursPour(400, { voiture: VOITURES_EN_VENTE, moto: MOTOS }).length, grand.d.concessions!.filter((c) => !estSuccursale(c)).length);
+  const secondes = grand.d.concessions!.filter(estSuccursale);
+  assert.ok(secondes.length >= 8 && new Set(grand.d.concessions!.map((c) => c.nom)).size === grand.d.concessions!.length, `${secondes.length} succursales`);
+  for (const c of secondes) { const mere = grand.d.concessions!.find((q) => `${q.id}-2` === c.id)!; assert.deepEqual(c.marques, mere.marques); assert.ok(grand.d.nomTerre!(c.x, c.z), `${c.nom} hors des terres lointaines`); }
+  assert.ok(!mondes.some((m) => m !== grand && m.d.concessions!.some(estSuccursale)));
 });
 
 test("concessions : hors des routes, bâtiments, stations, garages, relais et lieux de taxi, au sol, regroupées près des villes ou des axes", () => {
@@ -111,7 +116,8 @@ test("accès direct : listes triées par distance, garage le plus proche selon l
 });
 
 test("arrivée par téléportation : sur l'aire, dans l'axe, garage à portée, sans mur ni véhicule, sur toutes les cartes", () => {
-  const long = Math.max(...VOITURES.map((f) => f.longueur)) / 2, large = Math.max(...VOITURES.map((f) => f.largeur)) / 2;
+  // Un autobus de douze mètres ne tient pas dans une baie : il arrive sur la route, comme quand la place est prise.
+  const L = VOITURES.filter((f) => !f.bus), long = Math.max(...L.map((f) => f.longueur)) / 2, large = Math.max(...L.map((f) => f.largeur)) / 2;
   for (const { d, carte } of mondes) {
     for (const g of [...d.garages, ...(d.concessions ?? []), ...d.stations]) {
       const p = pointArrivee(g, carte, [], large, long), ctx = `${d.nom} ${g.nom}`;

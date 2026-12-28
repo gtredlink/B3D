@@ -1,4 +1,5 @@
 /** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
+import { chargeAffichee } from "./panneauEnergie.ts";
 import { enseigneDe, garagesPour } from "./enseignes.ts";
 import { accrocher, prises, toucher } from "./acces.ts";
 import { type Cible, CALQUES, ciblesDe, dessinerReperes, disposer, type RepereCarte, type VueReperes } from "./reperesCarte.ts";
@@ -10,6 +11,7 @@ import type { Decouverte, Itineraire, Repere } from "./itineraire.ts";
 import { dessinerPicto, GENRES } from "./lieux.ts";
 import { estTaxi, type CapaciteEmport, type MissionLivraison } from "./livraisons.ts";
 import { borne } from "./physique/maths.ts";
+import type { Regulateur } from "./physique/regulateur.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 import type { Voiture } from "./physique/voiture.ts";
 import { stationProche } from "./stations.ts";
@@ -26,6 +28,9 @@ const GRIS = "#8c96a8";
 const POLICE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 export interface ContexteHud {
+  /** Limitation du tronçon où l'on roule, km/h ; rien sur un circuit ou hors de la route. */
+  limite?: number | null;
+  regulateur?: Regulateur;
   itineraire?: Itineraire | null;
   /** Repère posé par le joueur sur la grande carte. */
   repere?: Repere | null;
@@ -149,14 +154,14 @@ function tracerItineraire(c: CanvasRenderingContext2D, it: Itineraire | null | u
 /** La voiture hybride, sinon rien. */
 const hybride = (m: Vehicule) => (m.fiche as Voiture["fiche"]).hybride ? m as unknown as Voiture : null;
 /** « D3 » : mode de boîte puis rapport engagé ; en manuel, le rapport seul. Hybride à variation continue : « D ». */
-const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? "D" : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport || (m as { recul?: boolean }).recul ? "R" : "N";
+const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? (m.energie?.niveau ? "B" : "D") : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport || (m as { recul?: boolean }).recul ? "R" : "N";
 const etapeMission = (m: MissionLivraison) => {
   const prise = m.statut === "a_recuperer";
-  return estTaxi(m) ? (prise ? "CLIENT" : "DÉPOSER") : `${prise ? "PRISE" : "LIVRER"} [${m.taille}]`;
+  return m.etiquettes ? m.etiquettes[prise ? 0 : 1] : estTaxi(m) ? (prise ? "CLIENT" : "DÉPOSER") : `${prise ? "PRISE" : "LIVRER"} [${m.taille}]`;
 };
 /** Temps restant pour la prime de rapidité, puis état du colis ou confort des passagers. */
 const suiviMission = (m: MissionLivraison) => {
-  if (m.statut !== "en_cours") return "";
+  if (m.statut !== "en_cours" || !m.tempsCible) return "";
   const reste = Math.ceil(m.tempsCible - m.tempsEcoule);
   const temps = reste > 0 ? ` • ${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, "0")}` : " • hors délai";
   return `${temps}${estTaxi(m) ? ` • confort ${Math.round(m.integrite)}%` : m.fragile ? ` • ${Math.round(m.integrite)}%` : ""}`;
@@ -245,6 +250,8 @@ export class Hud {
     c.fillText("km/h", x + 156 * s, y + 84 * s);
 
     this.dessinerTemoinVe(m, x + 156 * s, y + 52 * s, s);
+    this.dessinerLimite(ctx.limite, m, x + 168 * s, y + 42 * s, 9.5 * s);
+    this.dessinerRegulateur(ctx.regulateur, x + 56 * s, y + 62 * s, s * 0.9);
     this.dessinerBatterie(m, x + 14 * s, x + 44 * s, y + 140 * s, 108 * s, s);
 
     const rapTxt = texteRapport(m);
@@ -464,6 +471,28 @@ export class Hud {
     c.restore();
   }
 
+  /** Consigne du régulateur, coin haut droit en (x, y) : verte s'il tient l'allure, grise en mémoire, avec la distance de l'adaptatif en petits traits. */
+  private dessinerRegulateur(r: Regulateur | undefined, x: number, y: number, dpr: number) {
+    if (!r?.present || (!r.actif && !r.consigne)) return;
+    const c = this.c, coul = r.alerte ? ROUGE : r.actif ? VERT : GRIS;
+    c.save(); c.fillStyle = coul; c.strokeStyle = coul; c.lineWidth = 1.5 * dpr; c.lineCap = "round";
+    c.font = `700 ${12 * dpr}px ${POLICE}`; c.textAlign = "right"; c.textBaseline = "alphabetic";
+    c.fillText(String(r.consigne), x, y + 10 * dpr);
+    const g = x - 33 * dpr; c.beginPath(); c.arc(g, y + 8 * dpr, 5 * dpr, Math.PI, 0); c.moveTo(g, y + 8 * dpr); c.lineTo(g + 3 * dpr, y + 5 * dpr); c.stroke();
+    if (r.adaptatif && r.actif) for (let i = 0; i <= 2; i++) { c.globalAlpha = i <= r.ecart ? 1 : 0.25; c.fillRect(x - 37 * dpr + i * 6 * dpr, y + 14 * dpr, 4 * dpr, 2.5 * dpr); }
+    if (r.devant) { c.globalAlpha = 1; rectArrondi(c, x - 12 * dpr, y + 13 * dpr, 11 * dpr, 5 * dpr, 1.5 * dpr); c.fill(); }
+    c.restore();
+  }
+  /** Limitation en vigueur : petit disque de panneau, estompé tant qu'on la respecte. */
+  private dessinerLimite(limite: number | null | undefined, m: Vehicule, x: number, y: number, r: number) {
+    if (!limite) return;
+    const c = this.c; c.save();
+    c.globalAlpha = m.vitesse * 3.6 > limite * 1.05 + 1 ? 1 : 0.62;
+    c.fillStyle = "#c9231e"; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#f6f4ee"; c.beginPath(); c.arc(x, y, r * 0.77, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#15171c"; c.font = `800 ${r * (limite > 99 ? 0.78 : 0.98)}px ${POLICE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(limite), x, y + r * 0.05);
+    c.restore();
+  }
   /** Témoin vert « EV » : roulage électrique seul d'une hybride. */
   private dessinerTemoinVe(m: Vehicule, x: number, y: number, dpr: number) {
     if (!hybride(m)?.modeVe) return;
@@ -494,7 +523,7 @@ export class Hud {
   private dessinerBatterie(m: Vehicule, x: number, bx: number, y: number, w: number, dpr: number) {
     const h = hybride(m);
     if (!h) return;
-    const c = this.c, charge = borne(h.batterie, 0, 1);
+    const c = this.c, charge = chargeAffichee(h.batterie);
     c.save();
     c.font = `700 ${8 * dpr}px ${POLICE}`;
     c.fillStyle = GRIS; c.textAlign = "left"; c.textBaseline = "middle";
@@ -604,6 +633,7 @@ export class Hud {
     c.font = `600 ${10 * dpr}px ${POLICE}`;
     c.textAlign = "left";
     c.fillText("km/h", cx + 86 * dpr, cy + 44 * dpr);
+    this.dessinerLimite(ctx.limite, m, cx + 97 * dpr, cy + 25.5 * dpr, 9 * dpr);
 
     // Rapport
     const rapTxt = texteRapport(m);
@@ -631,6 +661,7 @@ export class Hud {
     }
 
     this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 19 * dpr, dpr);
+    this.dessinerRegulateur(ctx.regulateur, cx + 128 * dpr, cy + 54 * dpr, dpr * 0.8);
     this.dessinerBatterie(m, fx, fx + 19 * dpr, cy + 46 * dpr, 47 * dpr, dpr);
 
     this.dessinerConso(m, ctx, cx + 12 * dpr, cx + cw - 10 * dpr, cy + 62 * dpr, dpr);
@@ -683,6 +714,7 @@ export class Hud {
     c.font = `600 ${10 * dpr}px ${POLICE}`;
     c.textAlign = "left";
     c.fillText("km/h", cx + 86 * dpr, cy + 50 * dpr);
+    this.dessinerLimite(ctx.limite, m, cx + 97 * dpr, cy + 30 * dpr, 9.5 * dpr);
 
     const rapTxt = texteRapport(m);
     c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
@@ -707,6 +739,7 @@ export class Hud {
     c.textAlign = "right";
     c.fillText(m.consoFacteur === 0 ? "∞" : m.panneSeche ? "VIDE" : `${Math.round(ratio * 100)}%`, cx + cw - 10 * dpr, cy + 72 * dpr);
     this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 26 * dpr, dpr);
+    this.dessinerRegulateur(ctx.regulateur, cx + 112 * dpr, cy + 90 * dpr, dpr * 0.8);
     this.dessinerBatterie(m, cx + 10 * dpr, cx + 34 * dpr, cy + 81 * dpr, cw - 82 * dpr, dpr);
     this.dessinerConso(m, ctx, cx + 10 * dpr, cx + cw - 10 * dpr, cy + 98 * dpr, dpr);
     c.restore();
@@ -1186,7 +1219,7 @@ export function dessinerGrandeCarte(
   // Fond mer / relief : une image par monde, calculée une fois, puis recadrée selon le zoom
   const cleFond = `${carte.id}:${carte.rayon}`;
   if (!cacheFondCarte || cacheFondCarte.cle !== cleFond) {
-    const off = document.createElement("canvas"), n = off.width = off.height = carte.estPiste ? 1 : 500;
+    const off = document.createElement("canvas"), n = off.width = off.height = carte.estPiste ? 1 : carte.rayon > 10_000 ? 640 : 500;
     const oc = off.getContext("2d")!, pas = (2 * carte.rayon) / n;
     if (!carte.estPiste) peindreBiomes(oc, carte, n, n, 1, (px) => px * pas - carte.rayon, (py) => py * pas - carte.rayon);
     cacheFondCarte = { cle: cleFond, canvas: off };

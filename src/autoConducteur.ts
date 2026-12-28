@@ -49,6 +49,33 @@ const gant = (F: Forge) => {
   F.de(lisere).tube([le(0.12), le(-0.16)], [0.0375, 0.0405], { n: 12, sub: 1 });
 };
 
+/** Longueurs de la cuisse et du tibia. */
+const CUISSE = 0.44, TIBIA = 0.42;
+/** Hanche, genou et cheville d'une jambe (`c` : -1 gauche, 1 droite) : talon au plancher, semelle vers la pédale, genou sous le volant. */
+export function articulations(h: Habitacle, hanche: P3, c: number) {
+  const H = new THREE.Vector3(...hanche), A = new THREE.Vector3(h.oeil[0] + h.pieds.x[c < 0 ? 0 : 1], h.pieds.sol + 0.095, h.pieds.z + (c < 0 ? 0.09 : 0.12));
+  const d = A.clone().sub(H), l = d.length(), plafond = h.posVolant.y - 0.24, G = new THREE.Vector3(); d.normalize();
+  // Genou sur le cercle des deux longueurs : il s'écarte, puis la jambe raccourcit un peu, tant qu'il touche le volant.
+  for (let i = 0; i < 9; i++) {
+    const k = Math.min(1.08, Math.max(i < 5 ? 0.84 : 0.84 - (i - 4) * 0.035, l / (CUISSE + TIBIA - 0.02))), a = CUISSE * k, b = TIBIA * k;
+    const x = Math.min(a, (l * l + a * a - b * b) / (2 * l)), haut = Math.sqrt(Math.max(0, a * a - x * x)), vers = new THREE.Vector3(c * (0.2 + 0.13 * Math.min(i, 4)), 1, 0);
+    vers.addScaledVector(d, -vers.dot(d)).normalize(); G.copy(H).addScaledVector(d, x).addScaledVector(vers, haut);
+    if (G.y <= plafond) break;
+  }
+  return { H, G, A };
+}
+function jambe(F: Forge, h: Habitacle, hanche: P3, c: number) {
+  const { H, G, A } = articulations(h, hanche, c), p = (u: THREE.Vector3, v: THREE.Vector3, t: number) => u.clone().lerp(v, t).toArray() as P3;
+  F.de(matiere(PANTALON, 0.8)).tube([p(H, G, 0), p(H, G, 0.35), p(H, G, 0.7), p(H, G, 1)], [0.088, 0.085, 0.072, 0.061], { n: 9, sub: 1 }).bille(0.061, p(G, G, 0), [1, 1, 1], [0, 0, 0], 8);
+  F.tube([p(G, A, 0), p(G, A, 0.3), p(G, A, 0.7), p(G, A, 1)], [0.059, 0.060, 0.047, 0.041], { n: 9, sub: 1 });
+  // Chaussure : tige, semelle claire, bout relevé vers la pédale.
+  const leve = c < 0 ? 0.45 : 0.55;
+  F.dans(new THREE.Matrix4().makeRotationX(leve).setPosition(A.x, A.y, A.z), () => {
+    F.de(matiere(NOIR, 0.6)).boite([0.078, 0.080, 0.105], [0, -0.032, 0.002]).galet([0.094, 0.058, 0.185], [0, -0.048, -0.105], [0.06, 0, 0], 0.026, 1);
+    F.de(matiere(0xb9bdc2, 0.7)).boite([0.096, 0.014, 0.250], [0, -0.079, -0.074]);
+  });
+}
+
 export class Conducteur {
   racine = new THREE.Group();
   private cache = new THREE.Group();
@@ -69,10 +96,10 @@ export class Conducteur {
     }), this.cache);
     const axe = new THREE.Vector3(cou[0] - bassin[0], cou[1] - bassin[1], cou[2] - bassin[2]), haut = Math.max(0.3, axe.length());
     buste.position.set(...bassin); buste.scale.set(1, haut, 1); buste.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axe.normalize());
-    for (const c of [-1, 1]) {
-      const j = maille(partagee("cuisse", (F) => { F.de(matiere(PANTALON, 0.8)); fuseau(F, 0.44, [0.088, 0.085, 0.072, 0.062]); }), this.cache);
-      j.position.set(bassin[0] + c * 0.1, bassin[1] - 0.03, bassin[2] - 0.04); j.rotation.set(0.12, -c * 0.1, 0);
-    }
+    // Jambes entières, d'un seul maillage : on les voit jusqu'aux pieds quand une portière manque.
+    const F = new Forge();
+    for (const c of [-1, 1]) jambe(F, h, [bassin[0] + c * 0.1, bassin[1] - 0.03, bassin[2] - 0.04], c);
+    maille(F.geometrie(), this.cache);
     this.racine.add(this.cache);
     const ep = new THREE.Vector3(...bassin).lerp(new THREE.Vector3(...cou), 0.8);
     for (const c of [-1, 1]) this.bras.push({

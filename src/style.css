@@ -550,6 +550,9 @@ input[type=range] { width: 100%; accent-color: var(--bleu); }
 .sr-carte:hover { background: #e2eaf2; }
 .sr-carte[aria-pressed="true"] { background: #fff9ec; border-color: #f5b83d; border-top-color: var(--teinte); box-shadow: 0 0 0 2px #f5b83d; }
 .sr-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.logo-boite { display: inline-flex; flex: none; vertical-align: middle; margin-right: .35em; line-height: 0; }
+.sr-tete .logo-boite { align-self: center; margin-right: 0; }
+.sr-tete strong { flex: 1; min-width: 0; }
 .sr-tete em { font-style: normal; font-size: .72rem; color: #526072; white-space: nowrap; }
 .sr-arch { font-size: .78rem; font-weight: 600; color: #334155; }
 .sr-texte { font-size: .78rem; font-weight: 400; color: #475569; flex: 1; }
@@ -687,3 +690,63 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 @media (max-width: 640px), (max-height: 480px) { .sr-photo { height: 92px; } .garage-vue { width: 126px; height: 70px; } }
 @media (max-width: 640px) { #garage .garage-entete { grid-template: "logo vue" auto "titre titre" auto "actions actions" auto / auto 1fr; } }
 .pastille.livree { width: 46px; border-radius: 16px; }
+
+/* Hybrides et électriques : mode, récupération, une pédale et flux d'énergie, au-dessus du compteur ou des pédales */
+#energie { position: fixed; right: 16px; bottom: 172px; display: flex; align-items: center; gap: 5px; padding: 3px 4px 3px 6px; border-radius: 11px; background: rgba(18, 22, 32, 0.62); }
+#energie[hidden], #energie button[hidden] { display: none; }
+#energie button { min-width: 38px; height: 28px; padding: 0 7px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 8px; background: rgba(18, 22, 32, 0.8); color: #c9d3df; font-size: .74rem; font-weight: 700; cursor: pointer; }
+#energie button.allume { color: #0d1a12; background: #7fd8a0; border-color: #7fd8a0; }
+#energie button[data-etat="ve"] { background: #4fd1ff; border-color: #4fd1ff; } #energie button[data-etat="power"] { background: #f5b83d; border-color: #f5b83d; }
+.energie-flux { display: grid; } .energie-flux svg { display: block; fill: none; stroke: #8b97a6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.energie-flux .lien { opacity: .35; } .energie-flux .fleche { visibility: hidden; } .energie-flux .niveau { fill: #4fd1ff; stroke: none; } .energie-flux .borne { fill: #8b97a6; stroke: none; }
+.essence .ess { stroke: #f5a13d; } .essence .ess .lien { opacity: 1; } .essence .ess .fleche { visibility: visible; }
+.sort .bat { stroke: #4fd1ff; } .entre .bat { stroke: #6fe08f; } .entre .niveau { fill: #6fe08f; } .sort .bat .lien, .entre .bat .lien { opacity: 1; } .sort .fleche.sort, .entre .fleche.entre { visibility: visible; }
+#energie.batterie .ess { display: none; } #energie.batterie svg { width: 56px; } 
+#tactile.orient-paysage #energie, #tactile.orient-portrait #energie { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 122px); }
+#tactile.orient-paysage #energie { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 112px); }
+#tactile.orient-paysage #energie.moto, #tactile.orient-portrait #energie.moto { margin-bottom: 58px; }
+#tactile.orient-paysage #energie button, #tactile.orient-portrait #energie button { min-width: 42px; height: 36px; }
+/* Secours : foyers restants, citerne et mode d'emploi de la lance */
+/* Le message, centré, ne passe pas sous le panneau du service en cours. */
+@media (min-width: 950px) { body:has(:is(#secours-hud, #bus-hud):not([hidden])) #message { max-width: calc(100vw - 660px); } }
+#secours-hud, #bus-hud { position: fixed; top: calc(max(12px, env(safe-area-inset-top, 0px)) + 100px); right: max(14px, env(safe-area-inset-right, 0px)); z-index: 6; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem .7rem; align-items: center; max-width: 290px; background: rgba(18, 22, 32, .88); color: #f5f7fa; border-radius: 12px; padding: .4rem .8rem; pointer-events: none; }
+#secours-hud[hidden], #bus-hud[hidden] { display: none; }
+#secours-hud .cuve { position: relative; width: 150px; height: 20px; border-radius: 10px; background: #2a3242; overflow: hidden; }
+#secours-hud .cuve i { position: absolute; inset: 0 auto 0 0; background: #2f86d6; }
+#secours-hud .cuve b { position: relative; display: block; text-align: center; font-size: .78rem; line-height: 20px; font-variant-numeric: tabular-nums; }
+#secours-hud .aide, #bus-hud .aide { font-size: .8rem; text-align: right; color: #cfd8e6; }
+#bus-hud strong { width: 100%; text-align: right; }
+#bus-hud .horaire { color: #7fe0a0; font-weight: 700; font-variant-numeric: tabular-nums; }
+#bus-hud .horaire.tard { color: #ffb454; }
+#bus-hud button { pointer-events: auto; border: 0; border-radius: 8px; padding: .35rem .7rem; background: #2a3242; color: #dfe7f2; font: inherit; font-size: .78rem; cursor: pointer; }
+/* Commandes de secours : leur propre rangée sous la barre, qui n'a plus de place pour elles. */
+.tactile-haut .tactile-secours { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+#tactile.orient-portrait .tactile-secours button { flex: none; padding: .25rem .6rem; }
+#tactile.orient-portrait .tactile-haut .tactile-secours { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 220px); left: max(10px, env(safe-area-inset-left, 0px)); transform: none; flex-direction: column; align-items: stretch; }
+#btn-bloquer[aria-pressed="true"] { background: #c8322b; color: #fff; }
+:is(#btn-secours, #btn-gyro)[aria-pressed="true"] { background: #1f5fd0; color: #fff; }
+
+/* Régulateur : même colonne que l'énergie, une rangée plus haut quand elle est là */
+#regul { position: fixed; right: 16px; bottom: 172px; display: flex; align-items: center; gap: 5px; padding: 3px 4px; border-radius: 11px; background: rgba(18, 22, 32, 0.62); }
+#energie:not([hidden]) ~ #regul { bottom: 212px; }
+#regul[hidden], #regul button[hidden] { display: none; }
+#regul button { min-width: 38px; height: 28px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 8px; background: rgba(18, 22, 32, 0.8); color: #c9d3df; font-size: .78rem; font-weight: 700; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+#regul button[data-b="plus"], #regul button[data-b="moins"] { font-size: 1.05rem; }
+#regul.actif button[data-b="regul"] { color: #0d1a12; background: #7fd8a0; border-color: #7fd8a0; }
+#regul.alerte button[data-b="regul"] { color: #fff; background: #ef4d3d; border-color: #ef4d3d; }
+#regul b:empty { display: none; }
+#regul svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#regul .auto { opacity: .35; } #regul.suit .auto { opacity: 1; fill: currentColor; }
+#regul .t2, #regul .t3 { opacity: .2; } #regul[data-ecart="2"] .t2, #regul[data-ecart="3"] .t2, #regul[data-ecart="3"] .t3 { opacity: 1; }
+#tactile.orient-paysage #regul, #tactile.orient-portrait #regul { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 122px); }
+#tactile.orient-paysage #regul { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 112px); }
+#tactile.orient-portrait #energie:not([hidden]) ~ #regul { bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 170px); }
+#tactile.orient-paysage #energie:not([hidden]) ~ #regul { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 160px); }
+#tactile.orient-paysage #regul.moto, #tactile.orient-portrait #regul.moto { margin-bottom: 58px; }
+#tactile.orient-paysage #regul button, #tactile.orient-portrait #regul button { min-width: 44px; height: 40px; }
+/* Téléphone debout : deux colonnes, pour laisser voir le véhicule */
+#tactile.orient-portrait #regul { display: grid; grid-template-columns: 1fr 1fr; direction: rtl; }
+#tactile.orient-portrait #regul[hidden] { display: none; }
+#tactile.orient-portrait #regul button { direction: ltr; }
+#tactile.orient-portrait #regul button[data-b="regul"] { order: -2; } #tactile.orient-portrait #regul button[data-b="ecart"], #tactile.orient-portrait #regul button[data-b="reprise"] { order: -1; }
+#tactile.orient-portrait #regul button[data-b="plus"] { order: 1; } #tactile.orient-portrait #regul button[data-b="moins"] { order: 2; }

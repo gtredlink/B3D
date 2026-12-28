@@ -1,5 +1,6 @@
 /** Sous-menu de choix du véhicule : genre, pays, catégories, recherche, tri et fiches comparables. */
 import { modelesDe } from "./concessions.ts";
+import { elementLogo } from "./logos.ts";
 import { MARQUES, marqueDe } from "./marques.ts";
 import { compterPays, correspond, DRAPEAUX, filtrer, paysDe, simple, type Genre } from "./pays.ts";
 import { prixVehicule } from "./valeur.ts";
@@ -108,6 +109,7 @@ function rendre() {
   $("sr-genres").hidden = $("sr-pays").hidden = !!chez; $("sr-categories").hidden = !!chez && tous.length < 7; $("sr-marque").hidden = !!chez && chez.marques.length < 2;
   document.querySelector<HTMLElement>(".showroom-boite")!.style.borderTop = chez ? `8px solid ${hex(chez.couleur)}` : "";
   if (chez) $("sr-titre").textContent = a ? `${chez.nom} : ${a.credits().toLocaleString("fr-FR")} € en poche` : chez.nom;
+  if (chez) $("sr-titre").prepend(...chez.marques.slice(0, 6).map((m) => elementLogo(m, 34)));
   if (a) {
     const n = [compter(a_moi), compter(portee)];
     $("sr-filtres").replaceChildren(
@@ -156,7 +158,7 @@ function rendre() {
     b.setAttribute("aria-pressed", String(genre === o.genreActif() && f.id === o.actif()));
     b.style.setProperty("--teinte", hex(f.visuel.couleur));
     const tete = document.createElement("span"), nom = document.createElement("strong"), cat = document.createElement("em");
-    tete.className = "sr-tete"; nom.textContent = f.nom; cat.textContent = f.categorie; tete.append(nom, cat);
+    tete.className = "sr-tete"; nom.textContent = f.nom; cat.textContent = f.categorie; tete.append(...(f.marque ? [elementLogo(f.marque, 26)] : []), nom, cat);
     const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = [marqueDe(genre, f.marque)?.pays, f.architecture].filter(Boolean).join(" • ");
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
     const photo = document.createElement("img");

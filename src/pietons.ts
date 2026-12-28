@@ -1,5 +1,5 @@
 import { HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR } from "./carte/mondeProcedural.ts";
-import type { TronconRoute } from "./carte/types.ts";
+import type { Biome, TronconRoute } from "./carte/types.ts";
 import { arreter, derive, flaner, humeur, tourner, type Humeur } from "./flanerie.ts";
 
 /**
@@ -7,12 +7,23 @@ import { arreter, derive, flaner, humeur, tourner, type Humeur } from "./flaneri
  * téléphone, et s'écartent toujours à temps d'un véhicule : personne n'est jamais renversé.
  * Position tenue en abscisse le long de la rue (`s`) et écart depuis la bordure (`lat`, vers les façades).
  */
+export type Age = "enfant" | "adulte" | "aine";
+/** Ce que l'endroit impose à la garde-robe. L'île est sur la côte d'Azur : l'été partout, sauf en altitude. */
+export type Milieu = "ville" | "plage" | "sport" | "travail" | "ferme" | "froid";
 export interface Tenue {
-  femme: boolean; taille: number; carrure: number; peau: number; cheveux: number;
-  coiffure: "court" | "long" | "chignon" | "casquette" | "chauve";
-  haut: number; bas: number; chaussures: number;
-  manches: "longues" | "courtes"; jambes: "pantalon" | "short" | "jupe" | "robe";
-  sac: "aucun" | "dos" | "main"; teinteSac: number; veste: boolean;
+  femme: boolean; age: Age; milieu: Milieu;
+  /** `ventre` : embonpoint, de 0 à 1. */
+  taille: number; carrure: number; ventre: number; peau: number; cheveux: number; barbe: boolean;
+  coiffure: "court" | "long" | "carre" | "chignon" | "queue" | "boucles" | "chauve";
+  couvre: "aucun" | "casquette" | "chapeau" | "bob" | "bonnet"; teinteCouvre: number; lunettes: boolean;
+  haut: number; col: number; rayures: number | null; manches: "longues" | "courtes" | "aucune";
+  /** Vêtement ouvert porté par-dessus, avec ou sans manches ; `bande` : rayure réfléchissante des gilets de travail. */
+  dessus: number | null; dessusManches: boolean; bande: number | null;
+  jambes: "pantalon" | "short" | "jupe" | "robe"; bas: number; ourlet: number; lisere: number;
+  pieds: "fermes" | "sandales" | "bottes"; chaussures: number; semelle: number;
+  sac: "aucun" | "dos" | "main" | "plage"; teinteSac: number; canne: boolean;
+  /** Sorti seulement quand il pleut. */
+  averse: "parapluie" | "coupevent" | "rien"; teinteAverse: number;
 }
 export interface Menace { x: number; z: number; vx: number; vz: number; cap: number; dl: number; dL: number }
 interface Trottoir { r: TronconRoute; c: number; i0: number; i1: number; s0: number; s1: number }
@@ -21,36 +32,98 @@ export interface Pieton extends Humeur {
   x: number; y: number; z: number; cap: number; phase: number; pose: "marche" | "telephone" | "discute" | "hele"; fuite: number; tenue: Tenue; k: number;
   /** Numéro propre, compagnon de marche (et son numéro : les places sont réutilisées), pas de côté en croisant quelqu'un, et droiture du dernier pas. */
   numero: number; avec?: Pieton; avecNo?: number; evite: number; veille: number; droit: number;
+  /** Côté de la main donnée (1 à droite, −1 à gauche), 0 sinon. */
+  main?: number;
+  /** Côté choisi pour s'écarter du véhicule qui arrive (1 : façades, −1 : bordure). */
+  refuge?: number;
 }
 
-const LAT_MIN = -0.8, LAT_MAX = 3.7, PRES = 28, LOIN = 150, OUBLI = 185;
-const PEAUX = [0xf0c9a8, 0xe3b48f, 0xd09a70, 0xa86f48, 0x7a4c30, 0x553422];
-const CHEVEUX = [0x1c1714, 0x33241a, 0x5a3b22, 0x8a5f33, 0xc49a58, 0x8f3f22, 0xa9a7a3];
-const HAUTS = [0xf2efe8, 0x23272f, 0x2f4f7d, 0x8c2f2f, 0x4d6b48, 0xd8a33c, 0x7c8790, 0xc96f52, 0x6b4a77, 0x9ec3d6, 0xe3b7bd, 0x3c7f86];
-const BAS = [0x2b3a55, 0x1f2229, 0x46566e, 0x8d7f69, 0x5b5f63, 0xc7b999, 0x3f4a3a];
-const ROBES = [0xb5423c, 0x2f5f8a, 0xe0b04a, 0x3f7d5f, 0x24262c, 0xd98aa0, 0xece6d8];
-const SOULIERS = [0x1b1b1e, 0xe9e7e2, 0x5b3a24, 0x9b2f2f, 0x34435c];
+/** Un enfant ne descend jamais du trottoir, même pour s'écarter. */
+const LAT_ENFANT = 0.3, LAT_MIN = -0.8, LAT_MAX = 3.7, PRES = 28, LOIN = 150, OUBLI = 185;
+const PEAUX = [0xf3d0b2, 0xecc19c, 0xe0ae86, 0xd09a70, 0xb9835a, 0x98643f, 0x7a4c30, 0x553422];
+const CHEVEUX = [0x1c1714, 0x2a1d16, 0x3d2919, 0x5a3b22, 0x7a5230, 0xa67a42, 0xcfa868, 0x8a4426];
+const GRIS = [0xe4e1db, 0xc3c0ba, 0x97948f];
+const CLAIRS = [0xf6f3ea, 0xf6f3ea, 0xece2cc, 0xb9d6e6, 0xf2c9c4, 0xf4dd9a, 0xbfdcc4, 0xd8cbe6];
+const VIFS = [0xe8604c, 0x1f8fb8, 0xf2b632, 0x2fa58c, 0xe07aa0, 0x3566b0, 0xf08a3c, 0x7fb84e, 0xc63f4e];
+const SOBRES = [0x24303f, 0x3d5a80, 0x6f7f6a, 0x8b8f94, 0x9c5a48, 0x2c2e33];
+const TOILES = [0xe8dcc0, 0xd3bf98, 0xb59f78, 0xf2efe6, 0x8fa9bd, 0x54708e, 0x2f4262, 0x7d8a6a, 0xc98a72];
+const JEANS = [0x3b5475, 0x2b3a55, 0x5d7796, 0x46566e];
+const PAILLES = [0xe6cd92, 0xd9b976, 0xf0e2bd];
+const TRAVAIL = [0x2f4f7d, 0x4a5058, 0x3f5c48, 0xe9e7e0];
 
-export function tirerTenue(h: () => number): Tenue {
-  const de = <T,>(t: readonly T[]) => t[Math.floor(h() * t.length)], femme = h() < 0.5, j = h(), c = h();
-  const jambes = femme ? (j < 0.24 ? "robe" : j < 0.42 ? "jupe" : j < 0.54 ? "short" : "pantalon") : j < 0.24 ? "short" : "pantalon";
-  const veste = jambes !== "short" && h() < 0.35;
-  return {
-    femme, jambes, veste, taille: femme ? 1.57 + h() * 0.18 : 1.68 + h() * 0.2, carrure: 0.92 + h() * 0.22, peau: de(PEAUX), cheveux: de(CHEVEUX),
-    coiffure: femme ? (c < 0.55 ? "long" : c < 0.78 ? "chignon" : c < 0.92 ? "court" : "casquette") : c < 0.7 ? "court" : c < 0.87 ? "casquette" : "chauve",
-    haut: jambes === "robe" ? de(ROBES) : de(HAUTS), bas: jambes === "jupe" ? de(ROBES) : de(BAS), chaussures: de(SOULIERS),
-    manches: veste || h() < 0.4 ? "longues" : "courtes", sac: h() < 0.2 ? "dos" : femme && h() < 0.4 ? "main" : "aucun", teinteSac: de(HAUTS),
+/** Tenue d'après l'endroit : `h` donne tout le hasard, la même suite rend la même personne. */
+export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age } = {}): Tenue {
+  const de = <T,>(t: readonly T[]) => t[Math.floor(h() * t.length)], ou = (p: number) => h() < p;
+  const femme = ou(0.5), a = h(), age = o.age ?? (a < 0.17 ? "aine" : "adulte"), enfant = age === "enfant", aine = age === "aine";
+  let milieu = o.milieu ?? "ville"; if (milieu === "ville" && !enfant) { const v = h(); if (v < 0.07) milieu = "travail"; else if (v < 0.16 && !aine) milieu = "sport"; else if (v < 0.25) milieu = "plage"; }
+  if (enfant && milieu === "travail") milieu = "ville";
+  const clairOuVif = () => de(ou(0.45) ? CLAIRS : ou(0.75) ? VIFS : SOBRES), c = h();
+  const t: Tenue = {
+    femme, age, milieu, taille: enfant ? 1.1 + h() * 0.38 : (femme ? 1.56 + h() * 0.2 : 1.67 + h() * 0.22) - (aine ? 0.05 : 0), carrure: 0.93 + h() * 0.16, ventre: enfant ? h() * 0.15 : h() * h() * (aine ? 0.9 : 0.75),
+    peau: de(PEAUX), cheveux: de(CHEVEUX), barbe: !femme && !enfant && ou(0.28),
+    coiffure: femme ? (c < 0.27 ? "long" : c < 0.46 ? "carre" : c < 0.62 ? "chignon" : c < 0.8 ? "queue" : c < 0.9 ? "boucles" : "court") : c < 0.76 ? "court" : c < 0.86 ? "boucles" : "chauve",
+    couvre: "aucun", teinteCouvre: de(PAILLES), lunettes: !enfant && ou(0.27), haut: clairOuVif(), col: 0, rayures: null, manches: ou(0.16) ? "aucune" : "courtes", dessus: null, dessusManches: true, bande: null,
+    jambes: "pantalon", bas: de(ou(0.25) ? JEANS : TOILES), ourlet: 0.85 + h() * 0.4, lisere: 0, pieds: ou(0.45) ? "sandales" : "fermes", chaussures: de([0xf0eee8, 0xe0d2b4, 0x8a5a3a, 0x3d5a80, 0xc65a48, 0x2b2b2e]), semelle: 0xe9e2d2,
+    sac: "aucun", teinteSac: de(ou(0.5) ? VIFS : TOILES), canne: aine && ou(0.28), averse: "rien", teinteAverse: de(VIFS),
   };
+  if (aine) { t.cheveux = de(GRIS); if (femme && t.coiffure === "long") t.coiffure = "carre"; if (!femme && ou(0.3)) t.coiffure = "chauve"; }
+  if (enfant && t.coiffure === "chauve") t.coiffure = "court";
+  const j = h(), k = h();
+  // Garde-robe d'été : le fond commun, que l'endroit corrige ensuite.
+  if (femme) t.jambes = j < 0.3 ? "robe" : j < 0.5 ? "jupe" : j < 0.76 ? "short" : "pantalon"; else t.jambes = j < (enfant ? 0.85 : aine ? 0.35 : 0.58) ? "short" : "pantalon";
+  t.couvre = k < 0.12 ? "chapeau" : k < (femme ? 0.17 : 0.3) ? "casquette" : k < (enfant ? 0.42 : 0.33) ? "bob" : "aucun";
+  if (t.couvre === "casquette" || t.couvre === "bob") t.teinteCouvre = clairOuVif();
+  if (ou(0.17)) { t.haut = 0xf6f3ea; t.rayures = de([0x24406e, 0x24406e, 0xc2453f]); if (ou(0.4)) t.manches = "longues"; }
+  else if (!enfant && ou(0.2)) { t.dessus = de(CLAIRS); t.dessusManches = ou(0.75); }
+  else if (t.jambes === "pantalon" && ou(0.35)) t.manches = "longues";
+  if (t.jambes === "jupe") t.bas = clairOuVif();
+  const s = h(); t.sac = s < 0.15 ? "dos" : femme && !enfant && s < 0.4 ? "main" : "aucun";
+  if (milieu === "plage") {
+    if (t.manches === "longues") t.manches = "courtes"; if (t.jambes === "pantalon") t.jambes = "short"; t.bas = clairOuVif(); t.pieds = "sandales"; if (ou(0.3)) t.manches = "aucune";
+    if (t.couvre === "aucun" && ou(0.45)) { t.couvre = ou(0.6) ? "chapeau" : "bob"; t.teinteCouvre = de(PAILLES); } if (!enfant && ou(0.4)) t.lunettes = true; if (!enfant && ou(0.5)) { t.sac = "plage"; t.teinteSac = de(PAILLES); }
+  } else if (milieu === "sport") {
+    t.haut = de(VIFS); t.rayures = null; t.dessus = null; t.manches = ou(0.4) ? "aucune" : "courtes"; t.jambes = "short"; t.bas = de(SOBRES); t.pieds = "fermes"; t.chaussures = de([0xf0eee8, ...VIFS]); t.semelle = 0xf6f6f4; t.sac = ou(0.3) ? "dos" : "aucun"; if (t.couvre !== "aucun") { t.couvre = "casquette"; t.teinteCouvre = de(CLAIRS); }
+  } else if (milieu === "travail") {
+    t.haut = de(TRAVAIL); t.rayures = null; t.jambes = "pantalon"; t.bas = ou(0.5) ? t.haut : de([0x4a5058, 0x2b3a55]); t.manches = ou(0.3) ? "longues" : "courtes"; t.dessus = ou(0.55) ? de([0xf2d21f, 0xf07a22]) : null; t.dessusManches = false; if (t.dessus !== null) t.bande = 0xe6e8ea;
+    t.couvre = ou(0.4) ? "casquette" : "aucun"; t.teinteCouvre = t.haut; t.pieds = "fermes"; t.chaussures = de([0x2b2b2e, 0x6b472e]); t.semelle = 0x222225; t.sac = "aucun"; t.canne = false;
+  } else if (milieu === "ferme") {
+    t.haut = de([0xb9d6e6, 0xf6f3ea, 0xb5483c, 0x54708e, 0x7d8a6a]); t.rayures = ou(0.4) ? de([0x24303f, 0xf6f3ea]) : null; t.manches = enfant || ou(0.5) ? "courtes" : "longues"; if (!enfant || t.jambes === "robe") t.jambes = enfant ? "short" : "pantalon"; t.bas = de([...JEANS, 0x7d6f52]);
+    t.dessus = !enfant && ou(0.3) ? de([0x6f5a3c, 0x5f6e4a]) : null; t.dessusManches = false; t.couvre = ou(0.45) ? "chapeau" : ou(0.45) ? "casquette" : "aucun"; t.teinteCouvre = t.couvre === "chapeau" ? de(PAILLES) : de(SOBRES); t.pieds = ou(0.6) ? "bottes" : "fermes"; t.chaussures = t.pieds === "bottes" ? de([0x3f5a3c, 0x2b2b2e]) : 0x6b472e; t.semelle = 0x222225; t.sac = "aucun";
+  } else if (milieu === "froid") {
+    t.haut = de([...SOBRES, 0xece2cc]); t.manches = "longues"; t.jambes = "pantalon"; t.bas = de([...JEANS, ...SOBRES]); t.dessus = de([...VIFS, ...SOBRES]); t.dessusManches = true; t.pieds = "fermes"; t.chaussures = de([0x6b472e, 0x2b2b2e, 0x4a5058]); t.semelle = 0x222225; t.couvre = ou(0.65) ? "bonnet" : "aucun"; t.teinteCouvre = clairOuVif(); if (t.sac !== "dos") t.sac = ou(0.35) ? "dos" : "aucun";
+  }
+  if (t.pieds === "sandales") { t.semelle = t.chaussures; t.chaussures = t.peau; }
+  if (t.jambes === "robe") { t.bas = t.haut; if (t.rayures === null && ou(0.4)) t.manches = "aucune"; }
+  t.lisere = (t.jambes === "robe" || t.jambes === "jupe") && ou(0.3) ? de(CLAIRS) : t.bas;
+  // Encolure : nue, col assorti ou contrasté.
+  t.col = milieu !== "froid" && ou(femme ? 0.5 : 0.2) ? t.peau : ou(0.2) ? 0xf6f3ea : t.haut;
+  if (t.canne && (t.sac === "main" || t.sac === "plage")) t.sac = "aucun";
+  // Enfants : tenues simples, genoux couverts, souvent le cartable.
+  if (enfant) { if (t.manches === "aucune") t.manches = "courtes"; t.ourlet = 1.02 + 0.1 * h(); t.col = t.haut; if (milieu === "ville" && ou(0.35)) { t.sac = "dos"; t.teinteSac = de(VIFS); } }
+  const r = h(); t.averse = r < 0.4 && !enfant && !t.canne && t.sac !== "main" && t.sac !== "plage" ? "parapluie" : r < 0.8 ? "coupevent" : "rien";
+  return t;
 }
+/** Milieu imposé par l'altitude : on se couvre dans la neige, souvent en montagne. */
+export const milieuDe = (b: Biome | undefined, h: () => number): Milieu => b === "neige" || (b === "montagne" && h() < 0.6) ? "froid" : "ville";
+/** Longueur du pas rapportée à celle d'un adulte de 1,75 m : un enfant trottine, une personne âgée fait de petits pas. */
+export const foulee = (t: Tenue) => (t.taille / 1.75) * (t.age === "aine" ? 0.8 : 1);
+/** Part des enfants dehors selon l'heure : personne la nuit ; à l'école, l'entrée, la sortie et les récréations. */
+export function enfantsDehors(heure: number, ecole = false): number {
+  const h = ((heure % 24) + 24) % 24, entre = (a: number, b: number) => h >= a && h < b; if (!ecole) return entre(7.5, 20.5) ? 1 : 0;
+  return entre(7.75, 9) || entre(16, 17.25) ? 1 : entre(10, 10.75) || entre(12, 13.5) ? 0.85 : entre(9, 16) ? 0.35 : entre(17.25, 18.5) ? 0.2 : 0;
+}
+export const rythme = (a: Age) => (a === "aine" ? 0.7 : 1);
 
 export class Pietons {
   readonly gens: Pieton[] = [];
   readonly trottoirs: Trottoir[] = [];
+  /** Heure du jeu et écoles : il y a plus d'enfants autour d'elles, surtout à l'entrée et à la sortie. */
+  heure = 12; ecoles: readonly { x: number; z: number }[] = [];
   private grille = new Map<string, number[]>();
-  private h: () => number; private sol: (x: number, z: number) => number; private attente = 0; private numero = 0;
+  private h: () => number; private sol: (x: number, z: number) => number; private attente = 0; private numero = 0; private biome?: (x: number, z: number) => Biome;
 
-  constructor(routes: readonly TronconRoute[], sol: (x: number, z: number) => number, hasard: () => number = Math.random) {
-    this.h = hasard; this.sol = sol;
+  constructor(routes: readonly TronconRoute[], sol: (x: number, z: number) => number, hasard: () => number = Math.random, biome?: (x: number, z: number) => Biome) {
+    this.biome = biome; this.h = hasard; this.sol = sol;
     for (const r of routes) for (const c of [-1, 1]) {
       const t = c > 0 ? r.trottoirD : r.trottoirG; if (!t) continue;
       for (let i = 0; i < t.length; i++) {
@@ -81,30 +154,33 @@ export class Pietons {
     return q;
   }
 
-  private naitre(x: number, z: number, effectif: number, dMin: number) {
+  private naitre(x: number, z: number, effectif: number, dMin: number, menaces: readonly Menace[]) {
     const cx = Math.floor(x / 100), cz = Math.floor(z / 100), proches = new Set<number>();
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const n of this.grille.get(cx + i + "," + (cz + j)) ?? []) proches.add(n);
     if (!proches.size) return;
     const t = [...proches][Math.floor(this.h() * proches.size)], T = this.trottoirs[t], s = T.s0 + 1.5 + this.h() * (T.s1 - T.s0 - 3);
+    const P0 = T.r.points[T.i0], habiller = (age?: Age) => tirerTenue(this.h, { age, milieu: milieuDe(this.biome?.(P0.x, P0.z), this.h) });
     const libre = () => { let p = this.gens.find((g) => !g.actif); if (!p && this.gens.length < effectif) this.gens.push((p = {} as Pieton)); return p; };
     const creer = (o: Partial<Pieton>) => {
-      const p = libre(); if (!p) return;
-      Object.assign(p, { actif: true, t, s, lat: 0.65 + this.h() * 1.05, sens: this.h() < 0.5 ? 1 : -1, allure: 1.05 + this.h() * 0.55, phase: this.h() * 6.28, pose: "marche", fuite: 0, tenue: tirerTenue(this.h), k: T.i0, numero: ++this.numero, avec: undefined, avecNo: 0, evite: 0, veille: this.h() * 0.4, droit: 1 }, humeur(this.h), o);
+      const p = libre(); if (!p) return; const tenue = o.tenue ?? habiller();
+      Object.assign(p, { actif: true, t, s, lat: 0.65 + this.h() * 1.05, sens: this.h() < 0.5 ? 1 : -1, allure: (1.05 + this.h() * 0.55) * rythme(tenue.age), phase: this.h() * 6.28, pose: "marche", fuite: 0, tenue, k: T.i0, numero: ++this.numero, avec: undefined, avecNo: 0, main: 0, refuge: 0, evite: 0, veille: this.h() * 0.4, droit: 1 }, humeur(this.h), o);
       p.voie = p.lat; p.vit = p.pose === "marche" ? p.allure : 0;
       const q = this.poser(p), d = Math.hypot(p.x - x, p.z - z);
-      if (d < dMin || d > LOIN || this.gens.some((g) => g !== p && g.actif && g.t === t && Math.abs(g.s - p.s) < 0.6 && Math.abs(g.lat - p.lat) < 0.5)) { p.actif = false; return; }
+      if (d < dMin || d > LOIN || menaces.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < 5 + 2.7 * Math.hypot(m.vx, m.vz)) || this.gens.some((g) => g !== p && g.actif && g.t === t && Math.abs(g.s - p.s) < 0.6 && Math.abs(g.lat - p.lat) < 0.5)) { p.actif = false; return; }
       p.cap = Math.atan2(q.tx * p.sens, -q.tz * p.sens); return p;
     };
-    const sorte = this.h();
-    if (sorte < 0.14) { if (creer({ pose: "discute", sens: 1, lat: 0.95, s: s - 0.42 })) creer({ pose: "discute", sens: -1, lat: 0.95, s: s + 0.42 }); }
+    const sorte = this.h(), ici = T.r.points.find((q) => q.s >= s) ?? P0, ecole = this.ecoles.some((e) => Math.hypot(e.x - ici.x, e.z - ici.z) < 170), enfants = enfantsDehors(this.heure) * (ecole ? 0.1 + 0.6 * enfantsDehors(this.heure, true) : 0.06);
+    // Un enfant marche toujours avec un adulte, du côté des façades.
+    if (this.h() < enfants) { const a = creer({ lat: 0.7 }); if (a) { a.allure *= 0.85; creer({ lat: 1.2, sens: a.sens, allure: a.allure, avec: a, avecNo: a.numero, tenue: habiller("enfant") }); } }
+    else if (sorte < 0.14) { if (creer({ pose: "discute", sens: 1, lat: 0.95, s: s - 0.42 })) creer({ pose: "discute", sens: -1, lat: 0.95, s: s + 0.42 }); }
     else if (sorte < 0.24) creer({ pose: "telephone", lat: 2.25 });
-    else if (sorte < 0.42) { const a = creer({ lat: 0.62 }); if (a) creer({ lat: 1.28, sens: a.sens, allure: a.allure, avec: a, avecNo: a.numero }); }
+    else if (sorte < 0.42) { const a = creer({ lat: 0.62 }); if (a) creer({ lat: 1.28, sens: a.sens, allure: a.allure, avec: a, avecNo: a.numero, tenue: habiller(a.tenue.age) }); }
     else creer({});
   }
 
   /** @param effectif nombre visé autour du joueur. */
   pas(dt: number, x: number, z: number, effectif: number, menaces: readonly Menace[]) {
-    let actifs = 0;
+    let actifs = 0; for (const p of this.gens) p.main = 0;
     for (const p of this.gens) {
       if (!p.actif) continue;
       if (Math.hypot(p.x - x, p.z - z) > OUBLI) { p.actif = false; continue; }
@@ -114,7 +190,7 @@ export class Pietons {
     if ((this.attente -= dt) > 0) return;
     this.attente = 0.15;
     const vide = actifs === 0;
-    for (let i = 0; i < (vide ? effectif * 2 : 2) && this.gens.reduce((n, g) => n + +g.actif, 0) < effectif; i++) this.naitre(x, z, effectif, vide ? 6 : PRES + 30);
+    for (let i = 0; i < (vide ? effectif * 2 : 2) && this.gens.reduce((n, g) => n + +g.actif, 0) < effectif; i++) this.naitre(x, z, effectif, vide ? 6 : PRES + 30, menaces);
   }
 
   /** Quelqu'un arrive en face ou traîne devant : léger pas de côté, puis retour à sa ligne. */
@@ -131,41 +207,49 @@ export class Pietons {
   private avancer(p: Pieton, dt: number, menaces: readonly Menace[]) {
     const T = this.trottoirs[p.t], q = this.repere(p);
     const marche = p.pose === "marche", chef = p.avec?.actif && p.avec.numero === p.avecNo && p.avec.t === p.t && marche ? p.avec : null;
+    const enfant = p.tenue.age === "enfant";
+    // Plus d'adulte à ses côtés (parti au loin) : l'enfant s'en va avec lui.
+    if (enfant && !(p.avec?.actif && p.avec.numero === p.avecNo)) { p.actif = false; return; }
     if (flaner(p, dt, this.h, marche) && !chef && this.h() < 0.16) p.sens = -p.sens;
     // À deux, on règle son pas sur l'autre : mêmes départs, mêmes arrêts, demi-tours ensemble.
     if (chef) { p.sens = chef.sens; p.pause = chef.pause; p.elan = chef.elan; if (p.pause > 0 && p.geste !== "telephone") p.vise = 0.9 * p.sens * T.c; }
     else if (marche) this.croiser(p, dt);
-    const voie = marche ? Math.max(0.45, Math.min(2.2, p.voie + (chef ? derive(chef, 0.2) : derive(p, 0.34)) + p.evite)) : p.voie;
+    const voie = marche ? Math.max(0.45, Math.min(2.2, p.voie + (chef ? derive(chef, enfant ? 0.34 : 0.2) : derive(p, 0.34)) + p.evite)) : p.voie;
     let vs = marche ? p.sens * p.allure * p.elan * p.droit : 0, vl = Math.max(-0.45, Math.min(0.45, (voie - p.lat) * 0.9)) * (marche ? Math.min(1, p.elan) : 1), urgent = false;
     if (chef) vs += Math.max(-0.8, Math.min(0.8, (chef.s + derive(p, 0.14) - p.s) * 1.1));
     if (p.pose !== "marche" && Math.abs(p.voie - p.lat) < 0.05) vl = 0;
     for (const m of menaces) {
-      const dx = p.x - m.x, dz = p.z - m.z; if (dx * dx + dz * dz > 2500) continue;
+      const dx = p.x - m.x, dz = p.z - m.z; if (dx * dx + dz * dz > (enfant ? 8100 : 2500)) continue;
       const v = Math.hypot(m.vx, m.vz), roule = v > 1.2;
       // Axe de la trajectoire (ou du véhicule arrêté), écart du piéton à cet axe.
       const ax = roule ? m.vx / v : Math.sin(m.cap), az = roule ? m.vz / v : -Math.cos(m.cap), long = dx * ax + dz * az, trav = dx * -az + dz * ax;
       const biais = Math.abs(ax * Math.sin(m.cap) - az * Math.cos(m.cap)), cote = Math.sqrt(Math.max(0, 1 - biais * biais));
-      const large = m.dl * biais + m.dL * cote, longueur = m.dL * biais + m.dl * cote, marge = large + (roule ? 0.65 : 0.6);
-      if (Math.abs(trav) >= marge || long < -longueur - 0.5 || long > longueur + (roule ? 1 + v * 1.9 : 2.2)) continue;
+      const large = m.dl * biais + m.dL * cote, longueur = m.dL * biais + m.dl * cote, marge = large + (roule ? 0.65 : 0.6) + (enfant ? 0.12 : 0);
+      if (Math.abs(trav) >= marge || long < -longueur - 0.5 || long > longueur + (roule ? 1 + v * (enfant ? 2.7 : 1.9) : 2.2)) continue;
       // Deux côtés possibles : le plus proche qui reste dans l'emprise.
-      let mieux: { ds: number; dl: number; d: number } | null = null;
+      let mieux: { ds: number; dl: number; d: number; bord?: number } | null = null;
       for (const w of [-1, 1]) {
-        const e = w * marge * 1.05 - trav, ex = -az * e, ez = ax * e, ds = ex * q.tx + ez * q.tz, dl = ex * q.nx + ez * q.nz;
-        if (p.lat + dl < LAT_MIN || p.lat + dl > LAT_MAX || p.s + ds < T.s0 || p.s + ds > T.s1) continue;
-        if (!mieux || Math.abs(e) < mieux.d) mieux = { ds, dl, d: Math.abs(e) };
+        const e = w * marge * 1.05 - trav, ex = -az * e, ez = ax * e, ds = ex * q.tx + ez * q.tz; let dl = ex * q.nx + ez * q.nz;
+        // Trottoir juste assez large : l'enfant se range tout au bord, et ne change pas d'avis en route.
+        const bord = w * (ax * q.nz - az * q.nx) > 0 ? 1 : -1, garde = enfant && roule && p.refuge === bord;
+        if (enfant) { const v = p.lat + dl, vise = Math.max(LAT_ENFANT, Math.min(LAT_MAX, v)); if (Math.abs(v - vise) < (garde ? 0.6 : 0.5)) dl = vise - p.lat; }
+        if (p.lat + dl < (enfant ? LAT_ENFANT : LAT_MIN) || p.lat + dl > LAT_MAX || p.s + ds < T.s0 || p.s + ds > T.s1) continue;
+        if (!mieux || garde || Math.abs(e) < mieux.d) mieux = { ds, dl, d: Math.abs(e), bord }; if (garde) break;
       }
       if (!mieux) mieux = { ds: (long >= 0 ? 1 : -1) * (ax * q.tx + az * q.tz) * 3, dl: 0, d: 3 };
+      if (roule) p.refuge = mieux.bord;
       const delai = roule ? Math.max(0.05, (long - longueur) / v - 0.25) : 0.7, f = Math.max(roule ? 1.6 : 0.8, Math.min(7, mieux.d / delai)) / Math.max(0.01, mieux.d), borne = Math.min(f, 1 / dt);
       // Devant un véhicule arrêté, on se décale d'abord et on n'avance qu'ensuite : sinon on frôle le pare-chocs en biais.
       vs = mieux.ds * borne + (roule ? 0 : vs * Math.min(1, Math.max(0, (Math.abs(long) - longueur - 0.5) / 1.5))); vl = mieux.dl * borne; urgent ||= roule; break;
     }
-    if (urgent) { p.fuite = 0.6; if (p.pose !== "marche") p.pose = "marche"; } else p.fuite = Math.max(0, p.fuite - dt);
-    p.s += vs * dt; p.lat += vl * dt;
+    if (urgent) { p.fuite = 0.6; if (p.pose !== "marche") p.pose = "marche"; } else if ((p.fuite = Math.max(0, p.fuite - dt)) === 0) p.refuge = 0;
+    p.s += vs * dt; p.lat += vl * dt; if (enfant) p.lat = Math.max(LAT_ENFANT, p.lat);
+    if (chef && enfant && !urgent && chef.fuite <= 0 && Math.abs(chef.s - p.s) < 0.4 && Math.abs(p.lat - chef.lat - 0.5) < 0.22) { p.main = -p.sens * T.c; chef.main = -p.main; }
     // Bout du trottoir : on s'y arrête un instant avant de rebrousser chemin.
     const bout = p.s < T.s0 + 0.8 ? 1 : p.s > T.s1 - 0.8 ? -1 : 0;
     if (bout) { p.s = Math.max(T.s0, Math.min(T.s1, p.s)); if (p.sens !== bout) { p.sens = bout; if (!urgent && marche && !chef) { arreter(p, 0.8 + this.h() * 3); p.elan = 0; } } }
     const v = Math.hypot(vs, vl); p.vit += (v - p.vit) * Math.min(1, dt * 8);
-    p.phase = (p.phase + (p.vit * dt * 6.283) / (0.9 + 0.35 * p.vit)) % 6.2832;
+    p.phase = (p.phase + (p.vit * dt * 6.283) / ((0.9 + 0.35 * p.vit) * foulee(p.tenue))) % 6.2832;
     // Arrêté, on garde le cap, sauf devant une vitrine ; en repartant, on se tourne avant d'avancer.
     const vitrine = p.pause > 0 && p.geste === "vitrine", fixe = p.pause > 0 && !vitrine && v < 0.3; p.droit = 1;
     if (!fixe) {

@@ -28,7 +28,7 @@ export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
   const v = (type: TypeSonMoteur, cylindres: number): Voix => ({ type, cylindres, cylindree, suralimente, compresseur });
   if (/électrique|bimoteur|trimoteur|moteurs/.test(a)) return { type: "elec", cylindres: 0, cylindree: 0, suralimente: false, compresseur: false };
   if (/2 temps/.test(a)) return /v-twin/.test(a) ? v("vtwin2t", 2) : v("mono2t", 1);
-  if (/diesel/.test(a)) return v("diesel", 4);
+  if (/diesel/.test(a)) return /6 cyl/.test(a) ? { ...v("diesel", 6), angles: [0, 120, 240, 360, 480, 600] } : v("diesel", 4);
   if (/w16/.test(a)) return v("w16", 16);
   if (/v12/.test(a)) return v("v12", 12);
   if (/v10/.test(a)) return v("v10", 10);

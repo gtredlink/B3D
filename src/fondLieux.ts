@@ -11,14 +11,14 @@ import type { Obstacle } from "./chocs.ts";
 import { centreObstacle } from "./chocs.ts";
 import type { Carte, DonneesMonde } from "./carte/types.ts";
 import { DECOR_LIEU, EMPRISE_LIEU, GENRES, type GenreLieu, type LieuTaxi } from "./lieux.ts";
-import { type Menace, type Pieton, tirerTenue } from "./pietons.ts";
+import { enfantsDehors, foulee, type Menace, milieuDe, type Milieu, type Pieton, rythme, tirerTenue } from "./pietons.ts";
 import { MONDES_PRETS } from "./carte/mondeProcedural.ts";
+import { type ModeleGare, tirerVehicule, type VehiculeGare } from "./gares.ts";
 import { FONDS_POSES } from "./carte/fondsPoses.ts";
 
 /** Rectangle du plan : u0, u1, w0, w1. */
 export type Rect = readonly [number, number, number, number];
 export type Matiere = "bitume" | "dalle" | "paves" | "gravier" | "sable" | "bois" | "herbe" | "cour";
-export type ModeleGare = "auto" | "taxi" | "fourgon" | "ambulance" | "campingcar" | "suv" | "pickup";
 /** Rangée de places : centre `u`, début `w0`, places de 2,5 m ; `pris` = numéros occupés. */
 export interface Parc { u: number; w0: number; n: number; pris: readonly number[]; modeles?: Partial<Record<number, ModeleGare>> }
 /** Passant : trajet parcouru dans les deux sens, ou pose fixe tournée vers `vers` (degrés, 0 = dos à la route). */
@@ -38,6 +38,38 @@ export interface Plan {
 }
 
 const BAT = "un bâtiment", MOB = "le mobilier du lieu", CLOTURE = "une clôture";
+/**
+ * Karting derrière la tribune de l'autodrome : axe de la piste (points de passage en repère du plan, courbe fermée), largeur, et enceinte.
+ * L'enceinte est pleine : les karts tournent sur un tracé calculé d'avance, personne ne peut les rencontrer.
+ */
+export const KARTING = {
+  largeur: 3.6,
+  axe: [[25.6, -12], [25.6, 0], [25.6, 14.6], [26.4, 16.6], [28.3, 17.5], [30.2, 16.6], [31, 14.6], [31, 8], [31, 2], [31.8, 0], [33.75, -0.9], [35.7, 0], [36.5, 2], [36.5, 8], [36.5, 14.4], [37.2, 16.6], [39.05, 17.2], [40.9, 16.6], [41.6, 14.4], [41.7, 5], [41.2, -1], [39.2, -5.5], [40.2, -10.5], [40.2, -14.2], [37.6, -16.8], [32.5, -16.6], [27.8, -15.8]] as readonly (readonly [number, number])[],
+  enceinte: [[22.3, 22.9, -20.2, 20.2], [44.1, 44.7, -20.2, 20.2], [22.3, 44.7, -20.8, -20.2], [22.3, 44.7, 20.2, 20.8]] as readonly Rect[],
+} as const;
+/** Point du tracé : position, direction unitaire, courbure signée et temps de passage (s). */
+export interface PointKart { u: number; w: number; du: number; dw: number; k: number; t: number }
+/** Tracé échantillonné tous les `pas` mètres environ, avec le temps d'un kart qui freine avant les virages et accélère en sortie. */
+export function tracerKarting(pas = 1): { pts: PointKart[]; tour: number } {
+  const A = KARTING.axe, n = A.length, brut: [number, number][] = [];
+  for (let i = 0; i < n; i++) { const [a, b, c, d] = [A[(i + n - 1) % n], A[i], A[(i + 1) % n], A[(i + 2) % n]]; for (let j = 0; j < 24; j++) { const t = j / 24, f = (q: 0 | 1) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t); brut.push([f(0), f(1)]); } }
+  const decouper = (B: [number, number][]) => {
+    const cum = [0]; for (let i = 1; i <= B.length; i++) { const a = B[i - 1], b = B[i % B.length]; cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    const N = Math.round(cum[B.length] / pas), e = cum[B.length] / N, P: [number, number][] = [];
+    for (let i = 0, j = 0; i < N; i++) { while (cum[j + 1] < i * e) j++; const k = (i * e - cum[j]) / (cum[j + 1] - cum[j]), a = B[j], b = B[(j + 1) % B.length]; P.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
+    return { P, N, e };
+  };
+  // Épingles arrondies : aucun virage plus serré que ce que braque un kart
+  const lisse = decouper(brut).P, m = lisse.length; for (let r = 0; r < 9; r++) { const Q = lisse.map(([u, w]) => [u, w]); for (let i = 0; i < m; i++) for (const q of [0, 1] as const) lisse[i][q] = Q[i][q] * 0.4 + (Q[(i + m - 1) % m][q] + Q[(i + 1) % m][q]) * 0.3; }
+  const { P, N, e } = decouper(lisse);
+  const pts: PointKart[] = P.map(([u, w], i) => { const a = P[(i + N - 1) % N], b = P[(i + 1) % N], l = Math.hypot(b[0] - a[0], b[1] - a[1]), c = (u - a[0]) * (b[1] - w) - (w - a[1]) * (b[0] - u); return { u, w, du: (b[0] - a[0]) / l, dw: (b[1] - a[1]) / l, k: c / (e * e * e), t: 0 }; });
+  // Vitesse tenable en virage (0,85 g), puis freinages et accélérations possibles, sur deux tours pour boucler
+  const V = pts.map((_, i) => { let c = 0; for (let j = -2; j <= 2; j++) c += pts[(i + j + N) % N].k / 5; return Math.min(14, Math.sqrt(8.3 / Math.max(0.01, Math.abs(c)))); });
+  for (let i = 2 * N; i > 0; i--) V[(i - 1) % N] = Math.min(V[(i - 1) % N], Math.sqrt(V[i % N] ** 2 + 2 * 6 * e)); for (let i = 0; i < 2 * N; i++) V[(i + 1) % N] = Math.min(V[(i + 1) % N], Math.sqrt(V[i % N] ** 2 + 2 * 3.2 * e));
+  let t = 0; pts.forEach((p, i) => { p.t = t; t += (2 * e) / (V[i] + V[(i + 1) % N]); });
+  return { pts, tour: t };
+}
+
 /** Petit commerce ou cabinet : quatre places devant, bâtiment de plain-pied. */
 const PETIT: Plan = {
   P: 20.5, w0: -9.5, w1: 9.5, acces: 5.6, entree: -2,
@@ -128,7 +160,7 @@ export const PLANS: Partial<Record<GenreLieu, Plan>> = {
     sols: [[[0, 10, -18, 18], "bitume"], [[10, 22, -18, 18], "cour"]],
     boites: [[[22, 31, -17, 13], BAT], [[10.4, 10.7, -18, -6], CLOTURE], [[10.4, 10.7, -2.4, 18], CLOTURE], [[15, 19.4, 8.6, 11], MOB]],
     parcs: [{ u: 7.4, w0: -17.5, n: 9, pris: [1, 4, 7] }],
-    gens: [{ pts: [[11.6, -4.2], [21, -4.2]], enfant: true }, { pts: [[13, -14], [18, -8]], enfant: true }, { pts: [[14, 2], [20, 5]], enfant: true }, { pts: [[13.4, 13], [20, 15]], enfant: true }, { pts: [[13, -8.6]], pose: "discute", vers: 90, enfant: true }, { pts: [[13, -7.8]], pose: "discute", vers: -90, enfant: true }, { pts: [[20.6, -10]], pose: "telephone", vers: 180 }],
+    gens: [{ pts: [[20.6, -10], [20.6, -2]] }, { pts: [[11.6, -3.4]], pose: "discute", vers: 90 }, { pts: [[11.6, -2.5]], pose: "discute", vers: -90 }, { pts: [[12.4, -5.2], [20, -5.2]], enfant: true }, { pts: [[13, -14], [18, -8]], enfant: true }, { pts: [[14, 2], [20, 5]], enfant: true }, { pts: [[13.4, 13], [20, 15]], enfant: true }, { pts: [[13, -8.6]], pose: "discute", vers: 90, enfant: true }, { pts: [[13, -7.8]], pose: "discute", vers: -90, enfant: true }, { pts: [[12.2, 3], [12.2, 12]], enfant: true }, { pts: [[19, -15], [14.5, -16.4]], enfant: true }],
   },
   cinema: {
     P: 27.4, w0: -16, w1: 16, acces: 12, entree: -3,
@@ -138,11 +170,12 @@ export const PLANS: Partial<Record<GenreLieu, Plan>> = {
     gens: [{ pts: [[12.6, -14], [12.6, 7]] }, { pts: [[2.5, 6.2], [14.4, 6.2]] }, { pts: [[14.6, -5]], pose: "discute", vers: 90 }, { pts: [[14.6, -4.1]], pose: "discute", vers: -90 }, { pts: [[14.8, 2]], pose: "telephone", vers: 180 }],
   },
   stade: {
-    P: 34, w0: -21, w1: 21, acces: 15.6, entree: -4,
-    sols: [[[0, 18.4, -21, 21], "bitume"], [[18.4, 23, -21, 12], "dalle"]],
-    boites: [[[23, 33, -20, 12], "la tribune"], [[20, 22.4, 14.6, 18], BAT]],
-    parcs: [{ u: 3.7, w0: -20, n: 13, pris: [0, 2, 3, 7, 10, 11] }, { u: 14.7, w0: -20, n: 13, pris: [1, 5, 6, 9] }],
-    gens: [{ pts: [[19.6, -19], [19.6, 10]] }, { pts: [[9.2, -16], [9.2, 9]] }, { pts: [[19.4, 13.4]], pose: "telephone", vers: 0 }, { pts: [[21, -8]], pose: "discute", vers: 90 }, { pts: [[21, -7.1]], pose: "discute", vers: -90 }],
+    // Parking, tribune dos à la route, puis le petit circuit de karting qu'elle regarde (`KARTING`), fermé par des boudins
+    P: 45, w0: -21, w1: 21, acces: 15.6, entree: -4,
+    sols: [[[0, 11.4, -21, 21], "bitume"], [[11.4, 22.2, -21, 21], "dalle"], [[22.2, 45, -21, 21], "herbe"]],
+    boites: [[[13, 20.6, -17, 9], "la tribune"], [[13.4, 15.8, 14.4, 17.8], BAT], ...KARTING.enceinte.map((r) => [r, "la barrière du karting"] as const)],
+    parcs: [{ u: 3.7, w0: -20, n: 13, pris: [0, 2, 3, 6, 8, 9, 11] }],
+    gens: [{ pts: [[12.1, -19], [12.1, 11]] }, { pts: [[12, 11.6], [21.5, 11.6]] }, { pts: [[8.6, -16], [8.6, 9]] }, { pts: [[12.6, 13.2]], pose: "telephone", vers: 0 }, { pts: [[21.4, -5]], pose: "discute", vers: 90 }, { pts: [[21.4, -4.1]], pose: "discute", vers: -90 }],
   },
   mairie: {
     P: 26, w0: -15, w1: 15, acces: 11, entree: -3,
@@ -200,22 +233,24 @@ export function solsFond(f: Fond): { r: Rect; m: Matiere }[] {
   return out;
 }
 
-export interface AutoGaree { u: number; w: number; deg: number; modele: ModeleGare; n: number }
-const COTES: Record<ModeleGare, readonly [number, number]> = { auto: [4.4, 1.82], taxi: [4.6, 1.82], suv: [4.45, 1.85], pickup: [5.3, 1.9], fourgon: [5.4, 1.98], ambulance: [5.4, 1.98], campingcar: [6.6, 2.25] };
-/** Voitures garées : celles des rangées (certaines en marche arrière) puis les autres. */
+export interface AutoGaree extends VehiculeGare { u: number; w: number; deg: number }
+/** Véhicules garés : ceux des rangées (certains en marche arrière) puis les autres. Deux voisins ne sont jamais le même modèle. */
 export function autosFond(f: Fond): AutoGaree[] {
   if (!f.plan) return [];
-  let n = Math.abs(Math.round(f.l.x * 3 + f.l.z * 7)) % 997; const out: AutoGaree[] = [];
-  for (const p of f.plan.parcs) for (const i of p.pris) out.push({ u: p.u, w: p.w0 + 2.5 * i + 1.25, deg: (i * 7 + n) % 3 ? 0 : 180, modele: p.modeles?.[i] ?? "auto", n: (n += 13) });
-  for (const [u, w, deg, modele] of f.plan.autos ?? []) out.push({ u, w, deg, modele, n: (n += 13) });
+  let n = Math.abs(Math.round(f.l.x * 3 + f.l.z * 7)) % 99991; const n0 = n % 997, out: AutoGaree[] = [];
+  const garer = (u: number, w: number, deg: number, modele: ModeleGare) => { out.push({ u, w, deg, ...tirerVehicule(modele, f.l.genre, (n += 13), out.slice(-3).map((a) => a.fiche)) }); };
+  for (const p of f.plan.parcs) for (const i of p.pris) garer(p.u, p.w0 + 2.5 * i + 1.25, (i * 7 + n0) % 3 ? 0 : 180, p.modeles?.[i] ?? "auto");
+  for (const [u, w, deg, modele] of f.plan.autos ?? []) garer(u, w, deg, modele);
   return out;
 }
+/** Les mêmes, en repère du monde. */
+export const placesFond = (f: Fond) => autosFond(f).map((a) => ({ ...a, ...pointFond(f, a.u, a.w), cap: capFond(f, a.deg) }));
 
 export function obstaclesFond(f: Fond): Obstacle[] {
   const out: Obstacle[] = [];
   const boite = (x: number, z: number, cap: number, dl: number, dL: number, nom: string) => { const p = mondeDe(f.l, x, z); out.push({ forme: "boite", x: p.x, z: p.z, cap, dl, dL, nom }); };
   for (const [[u0, u1, w0, w1], nom] of f.plan?.boites ?? []) boite(f.x0 + (u0 + u1) / 2, f.z0 + f.m * (w0 + w1) / 2, f.l.cap, (u1 - u0) / 2, (w1 - w0) / 2, nom);
-  for (const a of autosFond(f)) { const [L, l] = COTES[a.modele]; boite(f.x0 + a.u, f.z0 + f.m * a.w, capFond(f, a.deg), l / 2, L / 2, "une voiture garée"); }
+  for (const a of autosFond(f)) boite(f.x0 + a.u, f.z0 + f.m * a.w, capFond(f, a.deg), a.l / 2, a.L / 2, "une voiture garée");
   for (const [x0, x1, z0, z1] of f.etals) boite((x0 + x1) / 2, (z0 + z1) / 2, f.l.cap, (x1 - x0) / 2, (z1 - z0) / 2, "un étal");
   return out;
 }
@@ -375,7 +410,7 @@ export function habiller(carte: Carte, fonds: readonly Fond[], lieux: readonly F
     hauteurSol: (x, z, y) => { const h = carte.hauteurSol(x, z, y), s = solEn(x, z); return s ? dessus(x, z, h, s.d) : h; },
     lireSol: (x, z, y) => {
       const sol = carte.lireSol(x, z, y), s = solEn(x, z); if (!s || carte.bordRoute!(x, z) < 0) return sol;
-      const h = carte.hauteurSol(x, z, y), [sec, humide, roulement] = ADHERENCE[s.m]; return { ...sol, hauteur: dessus(x, z, h, s.d) + (s.m === "herbe" || s.m === "sable" ? sol.hauteur - h : 0), ...(s.m === "herbe" || s.m === "sable" ? tenue(s.m, pluie()) : { mu: pluie() ? humide : sec, roulement }) };
+      const h = carte.hauteurSol(x, z, y), [sec, humide, roulement] = ADHERENCE[s.m]; return { ...sol, hauteur: dessus(x, z, h, s.d) + (s.m === "herbe" || s.m === "sable" ? sol.hauteur - h : 0), ...(s.m === "herbe" || s.m === "sable" ? { eau: false, ...tenue(s.m, pluie()) } : { mu: pluie() ? humide : sec, roulement, eau: pluie() && roulement < 0.03 }) };
     },
     autour: (x, z) => {
       const l = carte.autour(x, z), ici = grille.get(cle(x, z)); if (!ici) return l;
@@ -389,6 +424,7 @@ export function habiller(carte: Carte, fonds: readonly Fond[], lieux: readonly F
   return out;
 }
 
+const MILIEUX: Partial<Record<GenreLieu, Milieu>> = { plage: "plage", stade: "sport" };
 /** Passants des lieux : quelques allers et retours lents et des poses, seulement près du joueur. Ils s'écartent des véhicules. */
 export class Flaneurs {
   readonly gens: Pieton[] = [];
@@ -396,12 +432,18 @@ export class Flaneurs {
   private fonds: readonly Fond[]; private carte: Carte; private ici: Fond | null = null; private obs: Obstacle[] = [];
   constructor(carte: Carte, fonds = fondsDe(carte)) { this.carte = carte; this.fonds = fonds; }
 
+  /** Milieu commun à ceux du lieu (gens des fermes) ; sinon d'après le lieu et l'altitude. */
+  milieu: Milieu | null = null;
+  /** Heure du jeu : pas d'enfant dehors la nuit, récréations et sorties à l'école. */
+  heure = 12;
+
   pas(dt: number, x: number, z: number, part: number, menaces: readonly Menace[]) {
     let f: Fond | null = null, d = 105;
     for (const q of this.fonds) { const e = Math.hypot(q.cx - x, q.cz - z) - q.r; if (e < (q === this.ici ? 125 : d)) { d = Math.min(d, e); f = q; } }
-    if (f !== this.ici) { this.ici = f; this.peupler(f); }
-    const n = Math.ceil(this.suivi.length * part);
-    this.suivi.forEach((s, i) => { s.g.actif = i < n; if (s.g.actif) this.avancer(s, dt, menaces); });
+    const avant = this.ici; if (f !== this.ici) { this.ici = f; this.peupler(f); }
+    const petits = this.suivi.filter((s) => s.p.enfant).length, n = Math.ceil((this.suivi.length - petits) * part), m = Math.ceil(petits * part * enfantsDehors(this.heure, f?.l.genre === "ecole")); let i = 0, k = 0;
+    // Un enfant n'apparaît ni ne disparaît sous les yeux du joueur.
+    this.suivi.forEach((s) => { if (!s.p.enfant) s.g.actif = i++ < n; else { const la = k++ < m; if (la !== s.g.actif && (f !== avant || Math.hypot(s.g.x - x, s.g.z - z) > 60)) s.g.actif = la; } if (s.g.actif) this.avancer(s, dt, menaces); });
   }
   private peupler(f: Fond | null) {
     this.suivi = []; this.gens.length = 0; if (!f) return;
@@ -409,9 +451,9 @@ export class Flaneurs {
     this.obs = obstaclesFond(f);
     const liste: readonly Passant[] = f.plan ? f.plan.gens : f.etals.map(([x0, , z0, z1], i) => ({ pts: [[x0 - 0.6 - f.x0, (z0 + z1) / 2 + (i % 2 ? 0.5 : -0.5)] as const], pose: i % 2 ? "discute" as const : "telephone" as const, vers: i % 2 ? 90 : 0 }));
     for (const p of liste) {
-      const tenue = tirerTenue(hasard); if (p.enfant) tenue.taille = 1.12 + hasard() * 0.22;
-      if (p.ete) { tenue.manches = "courtes"; tenue.veste = false; if (tenue.jambes === "pantalon") tenue.jambes = "short"; }
-      const [u, w] = p.pts[0], a = pointFond(f, u, w), g = { actif: true, t: 0, s: hasard() * 20, lat: 0, voie: 0, sens: (p.vers ?? 0) > 0 ? 1 : -1, allure: 0.75 + hasard() * 0.35, vit: 0, x: a.x, y: 0, z: a.z, cap: capFond(f, p.vers ?? 0), phase: hasard() * 6.28, pose: p.pose ?? "marche", fuite: 0, tenue, k: 0, droit: 1, ...humeur(hasard) } as Pieton;
+      const haut = milieuDe(this.carte.lireBiome?.(f.cx, f.cz), hasard), milieu = this.milieu ?? (p.ete ? "plage" : haut === "froid" ? haut : MILIEUX[f.l.genre] ?? haut);
+      const tenue = tirerTenue(hasard, { milieu, age: p.enfant ? "enfant" : undefined });
+      const [u, w] = p.pts[0], a = pointFond(f, u, w), g = { actif: true, t: 0, s: hasard() * 20, lat: 0, voie: 0, sens: (p.vers ?? 0) > 0 ? 1 : -1, allure: (0.75 + hasard() * 0.35) * rythme(tenue.age), vit: 0, x: a.x, y: 0, z: a.z, cap: capFond(f, p.vers ?? 0), phase: hasard() * 6.28, pose: p.pose ?? "marche", fuite: 0, tenue, k: 0, droit: 1, ...humeur(hasard) } as Pieton;
       const s = { f, p, g, k: 1, ...this.ecarter(f, p, 1) };
       // Déjà en chemin quand on arrive
       if (p.pts.length > 1) { const b = pointFond(f, ...p.pts[1]), q = hasard(); g.x += (b.x - g.x) * q; g.z += (b.z - g.z) * q; }
@@ -423,6 +465,11 @@ export class Flaneurs {
     const n = p.pts.length, q = pointFond(f, ...p.pts[n > 1 ? (k < n ? k : 2 * n - 2 - k) : 0]), dx = (this.h() - 0.5) * 0.7, dz = (this.h() - 0.5) * 0.7;
     return n < 2 || this.obs.some((o) => o.forme === "boite" && dansBoite(o, q.x + dx, q.z + dz, 0.4)) ? { dx: 0, dz: 0 } : { dx, dz };
   }
+  /** Un enfant reste dans la cour s'il y en a une, sinon hors des voies et des parkings. */
+  private permis(f: Fond, x: number, z: number) {
+    const q = localDe(f.l, x, z), u = q.x - f.x0, w = (q.z - f.z0) * f.m, dans = ([a, b, c, d]: Rect, m: number) => u > a + m && u < b - m && w > c + m && w < d - m, sols = f.plan?.sols ?? [], cour = sols.filter(([, m]) => m === "cour");
+    return cour.length ? cour.some(([r]) => dans(r, 0.3)) : !sols.some(([r, m]) => m === "bitume" && dans(r, 0)) && (this.carte.bordRoute?.(x, z) ?? 9) > 0.6;
+  }
   private avancer(s: Flaneurs["suivi"][number], dt: number, menaces: readonly Menace[]) {
     const { g, p, f } = s, marche = p.pts.length > 1; let vx = 0, vz = 0, urgent = false;
     if (flaner(g, dt, this.h, marche) && this.h() < 0.16) { s.k = (2 * p.pts.length - 2 - s.k + 1) % (2 * p.pts.length - 2); Object.assign(s, this.ecarter(f, p, s.k)); }
@@ -431,20 +478,27 @@ export class Flaneurs {
     if (d > (coin ? 0.45 : 0.15)) { const v = Math.min(g.allure * g.elan * g.droit, d / Math.max(dt, 1e-3)); vx = (dx / d) * v; vz = (dz / d) * v; }
     else if (n > 1) { if (!coin && g.pause <= 0) { arreter(g, 1.5 + this.h() * 6, this.h() < 0.3 ? "telephone" : "aucun"); g.elan = 0; } s.k = (s.k + 1) % (2 * n - 2); Object.assign(s, this.ecarter(f, p, s.k)); }
     for (const m of menaces) {
-      const ex = g.x - m.x, ez = g.z - m.z; if (ex * ex + ez * ez > 1600) continue;
+      const ex = g.x - m.x, ez = g.z - m.z; if (ex * ex + ez * ez > (p.enfant ? 8100 : 1600)) continue;
       // Couloir balayé par le véhicule : on en sort par le côté le plus proche qui ne soit pas un mur
       const v = Math.hypot(m.vx, m.vz), roule = v > 1, ax = roule ? m.vx / v : Math.sin(m.cap), az = roule ? m.vz / v : -Math.cos(m.cap), lo = ex * ax + ez * az, tr = ez * ax - ex * az, biais = Math.abs(ax * Math.cos(m.cap) + az * Math.sin(m.cap)), droit = Math.sqrt(Math.max(0, 1 - biais * biais));
-      const marge = m.dl * droit + m.dL * biais + 0.7, long = m.dL * droit + m.dl * biais;
-      if (Math.abs(tr) > marge || lo < -long - 0.5 || lo > long + 0.8 + v * 1.8) continue;
-      for (const c of tr >= 0 ? [1, -1] : [-1, 1]) {
-        const e = c * marge * 1.05 - tr, px = g.x - az * e, pz = g.z + ax * e;
-        if (this.obs.some((o) => o.forme === "boite" && dansBoite(o, px, pz, 0.25))) continue;
-        const v2 = Math.min(7, Math.max(1.4, Math.abs(e) / (roule ? Math.max(0.08, (lo - long) / v - 0.25) : 0.6))); vx = -az * Math.sign(e) * v2; vz = ax * Math.sign(e) * v2; urgent = roule; break;
+      const marge = m.dl * droit + m.dL * biais + (p.enfant ? 0.85 : 0.7), long = m.dL * droit + m.dl * biais;
+      if (lo < -long - 0.5 || lo > long + 0.8 + v * (p.enfant ? 2.7 : 1.8)) continue;
+      // Un enfant à l'abri au bord du couloir n'y remet pas les pieds avant que le véhicule soit passé.
+      if (p.enfant && roule && Math.abs(tr) > marge - 0.2 && Math.abs(tr) < marge + 0.8) { const va = (vz * ax - vx * az) * Math.sign(tr); if (va < 0) { vx += az * Math.sign(tr) * va; vz -= ax * Math.sign(tr) * va; } if (Math.abs(tr) < marge) urgent = true; if (Math.abs(tr) > m.dl * droit + m.dL * biais + 0.5) continue; }
+      if (Math.abs(tr) > marge) continue;
+      // Au pire, coincé dans un angle : une marge plus courte, ou de biais, plutôt que rester sur place.
+      const cotes = tr >= 0 ? [1, -1] : [-1, 1], essais = p.enfant ? [[1.05, 0], [1.05, -2.5], [1.05, 2.5], [0.8, 0], [0.8, -2.5], [0.8, 2.5], [0.8, 5]] : [[1.05, 0]];
+      issue: for (const [part, avance] of essais) for (const c of cotes) {
+        const e = c * marge * part - tr, px = g.x - az * e + ax * avance, pz = g.z + ax * e + az * avance;
+        if (this.obs.some((o) => o.forme === "boite" && dansBoite(o, px, pz, 0.25)) || (p.enfant && !this.permis(f, px, pz))) continue;
+        // Trop tard pour passer devant : mieux vaut ne plus bouger, si l'on n'est pas sur sa trajectoire.
+        if (p.enfant && c * tr < 0 && Math.abs(tr) > marge - 0.55 && Math.abs(e) / 7 > (lo - long) / Math.max(v, 1)) continue;
+        const l = Math.hypot(e, avance), v2 = Math.min(7, Math.max(1.4, l / (roule ? Math.max(0.08, (lo - long) / v - 0.25) : 0.6))); if (l > 1e-3) { vx = ((-az * e + ax * avance) / l) * v2; vz = ((ax * e + az * avance) / l) * v2; } urgent = roule; break issue;
       }
       break;
     }
     g.x += vx * dt; g.z += vz * dt; g.y = this.carte.hauteurSol(g.x, g.z);
-    const v = Math.hypot(vx, vz); g.vit += (v - g.vit) * Math.min(1, dt * 8); g.phase = (g.phase + (g.vit * dt * 6.283) / (0.9 + 0.35 * g.vit)) % 6.2832;
+    const v = Math.hypot(vx, vz); g.vit += (v - g.vit) * Math.min(1, dt * 8); g.phase = (g.phase + (g.vit * dt * 6.283) / ((0.9 + 0.35 * g.vit) * foulee(g.tenue))) % 6.2832;
     g.pose = v > 0.3 ? "marche" : p.pose ?? "marche";
     const vise = v > 0.4 ? Math.atan2(vx, -vz) : p.pose ? capFond(f, p.vers ?? 0) : g.pause > 0 || d < 0.3 ? g.cap : Math.atan2(dx, -dz);
     g.droit = tourner(g, vise, dt, urgent); if (urgent) g.droit = 1;

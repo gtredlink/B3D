@@ -1,4 +1,5 @@
 /** Circulation : piste d'essai (Trafic) et vraies cartes (TraficReseau). */
+import { limiteLegale } from "./carte/limites.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu, type FeuxNoeud } from "./carte/feux.ts";
 import type { TronconRoute } from "./carte/types.ts";
 import { COIN_AUTO, COIN_CARRE, COIN_MOTO, contactBoites, heurter, type Contact2D, type Corps } from "./physique/collisions.ts";
@@ -12,16 +13,24 @@ import { LONGUEUR, PISTE, projeter, surPiste } from "./piste.ts";
 
 export interface Gabarit { nom: string; modele: string; part: number; lourd?: boolean; L: number; l: number; h: number; m: number; vmax: number; accel: number;
   /** Véhicule du catalogue repris tel quel : voiture, ou moto si `deux`. */
-  fiche?: string; deux?: boolean }
+  fiche?: string; deux?: boolean;
+  /** Puissance maximale, W : elle borne l'accélération dès que l'allure monte, et l'allure des lourds en côte. */
+  puissance: number;
+  /** Enseigne sur le toit et livrée de taxi. */
+  taxi?: boolean;
+  /** Toujours à sa couleur de catalogue. */
+  livree?: boolean }
+/** Puissance maximale d'une fiche, W. */
+const watts = (f: { couple: readonly (readonly number[])[] }) => f.couple.reduce((m, [t, n]) => Math.max(m, (n * t * Math.PI) / 30), 0);
 /** Voiture du catalogue mise dans la circulation. */
-const auto = (id: string, part: number, vmax = 25, accel = 1.9): Gabarit => {
+const auto = (id: string, part: number, vmax = 25, accel = 1.9, taxi = false): Gabarit => {
   const f = VOITURES.find((v) => v.id === id)!;
-  return { nom: `une ${f.nom}`, modele: f.visuel.carrosserie, part, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, m: f.masse + 80, vmax, accel, fiche: id };
+  return { nom: taxi ? "un taxi" : `une ${f.nom}`, modele: f.visuel.carrosserie, taxi, part, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, m: f.masse + 80, vmax, accel, fiche: id, puissance: watts(f) };
 };
 /** Moto du catalogue et son pilote. */
 const deuxRoues = (id: string, part: number, accel = 2.8): Gabarit => {
   const f = MOTOS.find((m) => m.id === id)!;
-  return { nom: `une ${f.nom}`, modele: "moto", part, L: +(f.empattement + 0.62).toFixed(2), l: 0.8, h: 1.55, m: f.masse + f.pilote, vmax: 26, accel, fiche: id, deux: true };
+  return { nom: `une ${f.nom}`, modele: "moto", part, L: +(f.empattement + 0.62).toFixed(2), l: 0.8, h: 1.55, m: f.masse + f.pilote, vmax: 26, accel, fiche: id, deux: true, puissance: watts(f) };
 };
 export const TYPES: Gabarit[] = [
   // Voitures : toutes viennent du catalogue, telles qu'on peut les conduire. Les courantes d'abord, les belles à l'occasion.
@@ -30,29 +39,44 @@ export const TYPES: Gabarit[] = [
   auto("yamaneko", 7), auto("massif", 6), auto("eclair_y", 4, 26, 2.2), auto("foudre_x", 1, 27, 2.4), auto("fjord", 5), auto("tribu", 5, 24, 1.5), auto("avant_rs", 1, 28, 2.6),
   auto("facteur", 6, 23, 1.4), auto("atelier", 5, 22, 1.3), auto("baroudeur", 1, 25, 2), auto("mulet", 2, 23, 1.4), auto("4x4", 2, 23, 1.6),
   auto("mx", 2, 26, 2.2), auto("brise", 1, 26, 2.2), auto("coupe", 2, 27, 2.4), auto("isar343", 1, 28, 2.7), auto("kitsune_240", 0.5, 26, 2.2), auto("gt3rs", 0.6, 29, 3), auto("heritage", 0.4, 28, 2.8), auto("belcanto", 0.3, 29, 3),
-  auto("taxi_diesel", 1.5), auto("taxi_elec", 1.5),
+  // Hybrides : courantes en ville, et la plupart des taxis.
+  auto("kotori", 6, 24, 1.8), auto("hayama", 5), auto("minato", 3), auto("kazoku", 2, 24, 1.7),
+  auto("minato", 2, 25, 1.8, true), auto("shizuku", 1.5, 25, 1.8, true), auto("kazoku", 1.5, 24, 1.7, true), auto("taxi_diesel", 0.8, 25, 1.9, true), auto("taxi_elec", 0.8, 25, 1.9, true),
   // Utilitaires et lourds, sans équivalent à conduire
-  { nom: "un fourgon", modele: "fourgon", part: 5, L: 5.4, l: 1.98, h: 2.4, m: 2300, vmax: 22, accel: 1.2 },
-  { nom: "un camion", modele: "porteur", part: 4, L: 7.6, l: 2.35, h: 3.1, m: 8500, vmax: 19, accel: 0.7, lourd: true },
-  { nom: "un bus", modele: "bus", part: 3, L: 10.6, l: 2.5, h: 3.05, m: 11500, vmax: 18, accel: 0.8, lourd: true },
-  { nom: "un camping-car", modele: "campingcar", part: 2, L: 6.6, l: 2.25, h: 2.9, m: 3400, vmax: 20, accel: 0.9 },
+  { nom: "un fourgon", modele: "fourgon", part: 5, L: 5.4, l: 1.98, h: 2.4, m: 2300, vmax: 22, accel: 1.2, puissance: 96e3 },
+  { nom: "un camion", modele: "porteur", part: 4, L: 7.6, l: 2.35, h: 3.1, m: 8500, vmax: 19, accel: 0.7, puissance: 162e3, lourd: true },
+  { nom: "un bus", modele: "bus", part: 3, L: 10.6, l: 2.5, h: 3.05, m: 11500, vmax: 18, accel: 0.8, puissance: 210e3, lourd: true },
+  { nom: "un camping-car", modele: "campingcar", part: 2, L: 6.6, l: 2.25, h: 2.9, m: 3400, vmax: 20, accel: 0.9, puissance: 103e3 },
   deuxRoues("mesange_mt", 3), deuxRoues("chamois1200", 3), deuxRoues("mono125", 3, 1.8), deuxRoues("alouette350", 2, 2), deuxRoues("gt", 2), deuxRoues("supersport600", 2, 3.2),
+  // Tournées de livraison du réseau AD : peu courantes, l'ancienne fourgonnette encore moins.
+  { ...auto("emissaire", 3, 24, 1.5), nom: "un fourgon AD", livree: true }, { ...auto("emissaire_elec", 2, 24, 1.6), nom: "un fourgon AD électrique", livree: true }, { ...auto("musette", 0.6, 21, 1.1), nom: "une vieille fourgonnette AD", livree: true },
 ];
 /** Vitesse de pointe hors piste, m/s : chacun suit la limite de la route, sauf les véhicules lourds. */
 const VMAX_ROUTE = TYPES.map((g) => (g.lourd ? 25 : g.modele === "campingcar" ? 30 : Math.min(g.accel >= 2.4 ? 45 : 40, g.vmax * 1.6)));
 /** De 0 (familiale, utilitaire) à 1 (sportive) : ce que la voiture dit de son conducteur. */
 const SPORT = TYPES.map((g) => (g.lourd ? 0 : Math.max(0, Math.min(1, (g.accel - 1.7) / 1.1))));
+/** Traînée et roulement, m/s² à l'allure `v`. */
+const resistance = (g: Gabarit, v: number) => (0.6 * (g.deux ? 0.6 : g.lourd ? 0.62 * g.l * g.h : 0.32 * g.l * g.h) * v * v) / g.m + 0.1;
+/**
+ * Accélération dont un usager dispose, m/s² : son véhicule d'abord (puissance, masse, air, pente), son pied ensuite. `douceur` autour de 1 :
+ * un conducteur ordinaire n'emploie que la moitié de la puissance sur le plat, un pressé les trois quarts, un poids lourd presque tout.
+ */
+export function pousse(type: number, v: number, douceur: number, pente: number): number {
+  const g = TYPES[type], plein = (0.85 * g.puissance) / (g.m * Math.max(v, 3)), pied = g.lourd ? 0.9 : borne(0.5 * douceur ** 1.7, 0.28, 0.95), perte = resistance(g, v) + G * Math.max(-0.05, pente);
+  // En côte, on appuie davantage : le véhicule reste la limite, pas le pied.
+  return Math.min(Math.max(plein * pied, Math.min(plein * 0.9, perte + 0.35 * douceur)), plein) - perte;
+}
 /**
  * Conducteurs de la vraie vie. `hate` : rapport à la limitation ; `distance` : temps gardé derrière le précédent, s ; `nerf` : franchise des
  * accélérations et des freinages ; `double` : à partir de quelle part de son allure il double un plus lent ; `gauche` : part de la vie passée à gauche
  * quand il y a deux files ; `part` : présence, `sport` : attrait des voitures sportives sur ce genre de conducteur.
  */
 export const CONDUCTEURS = {
-  flaneur: { part: 13, sport: -0.75, hate: [0.72, 0.86], distance: [1.7, 2.6], nerf: [0.7, 0.9], double: 0.6, gauche: 0 },
-  tranquille: { part: 28, sport: -0.4, hate: [0.92, 0.99], distance: [1.6, 2.2], nerf: [0.8, 1], double: 0.8, gauche: 0.05 },
-  ordinaire: { part: 43, sport: 0, hate: [0.98, 1.05], distance: [1.2, 1.9], nerf: [0.9, 1.15], double: 0.88, gauche: 0.15 },
-  presse: { part: 13, sport: 1.6, hate: [1.12, 1.24], distance: [0.75, 1.1], nerf: [1.1, 1.3], double: 0.96, gauche: 0.6 },
-  sportif: { part: 3, sport: 7, hate: [1.2, 1.34], distance: [0.8, 1.2], nerf: [1.25, 1.45], double: 0.97, gauche: 0.6 },
+  flaneur: { part: 9, sport: -0.75, hate: [0.72, 0.86], distance: [1.7, 2.6], nerf: [0.7, 0.9], double: 0.6, gauche: 0 },
+  tranquille: { part: 26, sport: -0.4, hate: [0.92, 0.99], distance: [1.6, 2.2], nerf: [0.8, 1], double: 0.8, gauche: 0.05 },
+  ordinaire: { part: 45, sport: 0, hate: [0.98, 1.05], distance: [1.2, 1.9], nerf: [0.9, 1.15], double: 0.88, gauche: 0.15 },
+  presse: { part: 16, sport: 1.6, hate: [1.12, 1.24], distance: [0.75, 1.1], nerf: [1.1, 1.3], double: 0.96, gauche: 0.6 },
+  sportif: { part: 4, sport: 7, hate: [1.2, 1.34], distance: [0.8, 1.2], nerf: [1.25, 1.45], double: 0.97, gauche: 0.6 },
 } as const;
 export type Conducteur = keyof typeof CONDUCTEURS;
 /** Nombre de teintes proposées par modèle ; la palette est dans modeleVoiture.ts. */
@@ -328,10 +352,14 @@ interface Route {
   L: number;
   /** Vitesse conseillée en chaque point, freinage avant virage compris, dans les deux sens. */
   allures: [Float32Array, Float32Array];
+  /** Limite sous la pluie, m/s. */
+  humide: number;
   retrait: [number, number]; // distance entre le nœud et la ligne, au départ et à l'arrivée
 }
 
-export interface NoeudTrafic { id: number; x: number; z: number; rayon?: number; giratoire?: { rIlot: number; rExt: number }; feux?: FeuxNoeud }
+/** Route fermée au point `s` : on attend à `marge` mètres. `sens` : seul ce sens de marche s'arrête. */
+interface Coupure { route: number; s: number; marge: number; sens?: number }
+export interface NoeudTrafic { voie?: string; id: number; x: number; z: number; rayon?: number; giratoire?: { rIlot: number; rExt: number }; feux?: FeuxNoeud }
 
 const DECISION = 0.1;       // s entre deux décisions d'un conducteur
 /** Position des usagers en sommeil, hors du monde. */
@@ -350,6 +378,9 @@ function braquer(o: Usager) {
   else if (m) o.braquage = 0;
   o.capVu = o.cap; o.tourVu = o.tour;
 }
+/** Vrai si l'un passe sur un pont et l'autre dessous : ils ne se gênent pas. */
+interface Etage { x: number; z: number; y?: number }
+const autreEtage = (a: Etage, b: Etage) => a.y !== undefined && b.y !== undefined && Math.abs(a.y - b.y) > 4 + 0.12 * Math.hypot(a.x - b.x, a.z - b.z);
 const tourner = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
@@ -360,6 +391,8 @@ export class TraficReseau {
   private silence = 0;
   /** Part des usagers réellement en route, selon l'heure (`affluence`, heure.ts). Les autres s'en vont une fois hors de vue. */
   part = 1;
+  /** Il pleut : les limites baissent, et chacun ralentit. */
+  pluie = false;
   usagers: Usager[] = [];
   private etats: EtatReseau[] = [];
   private routes: Route[];
@@ -395,7 +428,7 @@ export class TraficReseau {
       // Bras court d'un giratoire : la ligne reste hors de l'anneau, quitte à occuper plus de la moitié du bras.
       const rond = (n: number | undefined) => Boolean(this.noeuds.get(n ?? -1)?.giratoire), part = rond(r.noeudDepart) && rond(r.noeudArrivee) ? 0.45 : 0.6;
       const max = (n: number | undefined) => Math.min(L * (rond(n) ? part : 0.3), 60);
-      return { r, L, allures: this.profil(r), retrait: [Math.min(max(r.noeudDepart), retrait(r.noeudDepart)), Math.min(max(r.noeudArrivee), retrait(r.noeudArrivee))] };
+      return { r, L, allures: this.profil(r), humide: (limiteLegale(r, true) ?? r.vitesseMax) / 3.6, retrait: [Math.min(max(r.noeudDepart), retrait(r.noeudDepart)), Math.min(max(r.noeudArrivee), retrait(r.noeudArrivee))] };
     });
     this.ecarterLignes(routes);
     this.routes.forEach(({ r }, route) => {
@@ -472,6 +505,7 @@ export class TraficReseau {
   private decalage(route: number, voie: number): number {
     const { r } = this.routes[route];
     if (r.sensUnique) return 0;
+    if (r.terrePlein) return r.terrePlein.demi + (voie ? 1.75 : 5.25);
     if (r.voies >= 4) return r.largeur * (voie ? 0.125 : 0.365);
     return borne(r.largeur * 0.24, 1.4, 2.6);
   }
@@ -580,7 +614,7 @@ export class TraficReseau {
       st.s = borne(o.sens > 0 ? c.s : ro.L - c.s, ro.retrait[o.sens > 0 ? 0 : 1], this.ligne(c.ri, o.sens) - 5);
       o.d = this.decalage(c.ri, st.voie);
       this.situer(o, st);
-      let libre = Infinity;
+      let libre = this.dansCoupure(i, 12) ? 0 : Infinity;
       for (let k = 0; k < this.usagers.length; k++) {
         if (k === i) continue;
         // Celui qui arrive lancé par derrière a besoin de place pour freiner.
@@ -625,9 +659,11 @@ export class TraficReseau {
   private forces = new Map<number, number>();
   private liberNoeuds(i: number) { for (const l of this.reserves.values()) l.delete(i); }
 
+  /** Pente de la route dans le sens de la marche. */
+  private pente(o: Usager, st: EtatReseau) { const ro = this.routes[st.route], [k] = this.indice(ro, o.sens, st.s), a = ro.r.points[k], b = ro.r.points[k + 1]; return b ? (o.sens * (b.y - a.y)) / Math.max(0.5, b.s - a.s) : 0; }
   private vitesseConseillee(i: number, o: Usager, st: EtatReseau): number {
     const ro = this.routes[st.route], [k, t] = this.indice(ro, o.sens, st.s), v = ro.allures[o.sens > 0 ? 0 : 1];
-    return Math.max(3, Math.min(VMAX_ROUTE[o.type], (v[k] + (v[k + 1] - v[k]) * t) * st.allure * (1 + 0.12 * this.folie) * (st.faute === "vite" ? 1.42 : 1) * this.empressement(i, v[k])) * (st.course ? 1.2 : 1));
+    return Math.max(3, Math.min(VMAX_ROUTE[o.type], Math.min(v[k] + (v[k + 1] - v[k]) * t, this.pluie ? ro.humide : Infinity) * st.allure * (1 + 0.12 * this.folie) * (st.faute === "vite" ? 1.42 : 1) * this.empressement(i, v[k])) * (st.course ? 1.2 : 1));
   }
   /** Donne à l'usager un conducteur tiré selon sa voiture : beaucoup de bons conducteurs, quelques flâneurs, quelques pressés, plutôt en sportive. */
   private tirerConducteur(i: number) {
@@ -639,7 +675,7 @@ export class TraficReseau {
     let a = this.alea() * poids.reduce((x, y) => x + y, 0), k = 0;
     while (k < noms.length - 1 && (a -= poids[k]) > 0) k++;
     const c = CONDUCTEURS[(st.genre = noms[k])], entre = ([x, y]: readonly [number, number]) => x + (y - x) * this.alea();
-    st.hate = entre(c.hate) * (1 + (c.hate[0] > 1.1 ? 0.12 : 0) * this.folie); st.intervalle = entre(c.distance); st.douceur = entre(c.nerf); st.allure = 1;
+    st.hate = (1 + (entre(c.hate) - 1) * (c.hate[0] > 1.1 ? 0.8 + 0.5 * SPORT[t] : 1)) * (1 + (c.hate[0] > 1.1 ? 0.12 : 0) * this.folie); st.intervalle = entre(c.distance); st.douceur = entre(c.nerf); st.allure = 1;
   }
   /** Pressé ou sportif d'un monde d'imprudents : c'est lui qui colle, zigzague, klaxonne et grille le feu. */
   private fonceur(i: number) { return this.folie > 0 && (this.etats[i].hate ?? 1) > 1.1; }
@@ -648,7 +684,8 @@ export class TraficReseau {
   /** Écart à la limitation, réservé aux portions rapides : personne ne sort de la route dans une épingle pour gagner deux secondes. */
   private empressement(i: number, v: number) {
     const st = this.etats[i], o = this.usagers[i]; if (this.erreurs <= 0) return 1;
-    let h = st.hate ?? 1;
+    // Personne ne tient son allure au kilomètre près : elle flotte de quelques pour cent, chacun à son rythme.
+    let h = (st.hate ?? 1) * (1 + 0.025 * Math.sin(this.temps * (0.06 + (i % 7) * 0.008) + i * 1.7));
     if (st.course) { const a = this.usagers[st.course.avec], devant = (a.x - o.x) * Math.sin(o.cap) - (a.z - o.z) * Math.cos(o.cap) > 0; h = (devant ? 1.5 : 1.36) / st.allure; }
     return h <= 1 ? h : 1 + (h - 1) * borne((v - 8) / 12, 0.2, 1);
   }
@@ -723,11 +760,11 @@ export class TraficReseau {
     const noter = (x: number, z: number, cap: number, dl: number, dL: number, vx: number, vz: number, qui: number) => {
       if (Math.abs(x - o.x) < portee + 12 && Math.abs(z - o.z) < portee + 12) proches.push({ x, z, cap, dl, dL, vx, vz, qui });
     };
-    noter(j.x, j.z, j.cap, gJ.demiLargeur, gJ.demiLongueur, j.u * sJ + j.v * cJ, -j.u * cJ + j.v * sJ, -1);
+    if (!autreEtage(o, j)) noter(j.x, j.z, j.cap, gJ.demiLargeur, gJ.demiLongueur, j.u * sJ + j.v * cJ, -j.u * cJ + j.v * sJ, -1);
     // Dans un carrefour, celui qui attend derrière sa ligne n'est pas un obstacle : il cède, on passe devant lui.
     const nd = st.engage ? this.noeudFin(st.route, o.sens) : undefined;
     const cede = (k: number) => { const e = this.etats[k], a = this.usagers[k]; return nd !== undefined && !e.engage && !a.libre && !a.deport && a.vit < 1 && this.noeudFin(e.route, a.sens) === nd && this.ligne(e.route, a.sens) - e.s < 40; };
-    this.usagers.forEach((a, k) => { if (k !== i && !(st.ignoreT > 0 && st.ignore === k) && !cede(k)) noter(a.x, a.z, a.cap, a.dl, a.dL, a.vx, a.vz, k); });
+    this.usagers.forEach((a, k) => { if (k !== i && !(st.ignoreT > 0 && st.ignore === k) && !cede(k) && !autreEtage(o, a)) noter(a.x, a.z, a.cap, a.dl, a.dL, a.vx, a.vz, k); });
     if (!proches.length) return null;
     const pas = 2.5;
     for (let av = 0; av <= portee + o.dL; av += pas) {
@@ -763,8 +800,8 @@ export class TraficReseau {
         const ca = Math.abs(Math.cos(cap - p.cap)), sa = Math.abs(Math.sin(cap - p.cap));
         return Math.abs(dx * s1 - dz * c1) < dL * ca + dl * sa + 2 && Math.abs(dx * c1 + dz * s1) < dl * ca + dL * sa + o.dl + 0.35;
       };
-      if (gene(j.x, j.z, j.cap, j.gabarit.demiLargeur, j.gabarit.demiLongueur)) return false;
-      if (this.usagers.some((a, k) => k !== i && gene(a.x, a.z, a.cap, a.dl, a.dL))) return false;
+      if (!autreEtage(o, j) && gene(j.x, j.z, j.cap, j.gabarit.demiLargeur, j.gabarit.demiLongueur)) return false;
+      if (this.usagers.some((a, k) => k !== i && !autreEtage(o, a) && gene(a.x, a.z, a.cap, a.dl, a.dL))) return false;
     }
     return true;
   }
@@ -799,11 +836,61 @@ export class TraficReseau {
 
   /** Le joueur roule en pleins phares, de jour comme de nuit. */
   appel = false;
+  /** Gyrophares et deux-tons du joueur : on l'entend venir, chacun se range et lui laisse le carrefour. */
+  sirene = false;
+  /** Gyrophares seuls : bien vus d'en face, tard dans le rétroviseur, et trois sur huit ne les remarquent pas ; le carrefour reste aux autres. */
+  gyro = false;
+  /** Route coupée (accident) : les deux sens attendent à `marge` mètres du point `s` du tronçon `route`. */
+  private coupure: Coupure | null = null;
+  /** Barrage tenu par le joueur, gyrophares allumés : un point de la route, ou toutes les entrées d'un carrefour. */
+  private barrage_: Coupure[] = [];
+  get barree() { return this.barrage_.length > 0; }
+  /** Ferme la route là où se tient le joueur. Qui est déjà passé, ou trop près pour s'arrêter, dégage. Vrai si une route était à portée. */
+  barrer(j: { x: number; z: number } | null, marge = 16): boolean {
+    this.barrage_ = []; if (!j) return true;
+    for (const n of this.noeuds.values()) {
+      const r = Math.max(n.rayon ?? 0, n.giratoire?.rExt ?? 0, 9); if (Math.hypot(n.x - j.x, n.z - j.z) > r) continue;
+      // Au carrefour : chaque branche s'arrête avant d'y entrer.
+      this.routes.forEach(({ r: q, L }, route) => { if (q.noeudDepart === n.id) this.barrage_.push({ route, s: 0, marge: r + 7, sens: -1 }); if (q.noeudArrivee === n.id) this.barrage_.push({ route, s: L, marge: r + 7, sens: 1 }); });
+      if (this.barrage_.length) return true;
+    }
+    let mieux = Infinity, ou: Coupure | null = null;
+    this.routes.forEach(({ r }, route) => { for (const p of r.points) { const d = Math.hypot(p.x - j.x, p.z - j.z); if (d < mieux && d < r.largeur / 2 + 9) { mieux = d; ou = { route, s: p.s, marge, sens: r.terrePlein ? ((j.z - p.z) * p.tx - (j.x - p.x) * p.tz >= 0 ? 1 : -1) : undefined }; } } }); // terre-plein : la chaussée d'en face continue
+    if (ou) this.barrage_ = [ou]; return ou !== null;
+  }
+  get coupee() { return this.coupure !== null; }
+  couper(c: { route: string; s: number; marge: number } | null, j?: { x: number; z: number }) {
+    const k = c ? this.routes.findIndex((r) => r.r.id === c.route) : -1;
+    this.coupure = c && k >= 0 ? { route: k, s: c.s, marge: c.marge } : null;
+    if (this.coupure && j) this.usagers.forEach((o, i) => { if (!o.libre && Math.abs(this.versCoupure(i)) < this.coupure!.marge + 4) this.repositionner(i, j.x, j.z); });
+  }
+  /** Distance (m) de l'usager au point coupé, dans son sens de marche ; Infinity ailleurs. */
+  private versCoupure(i: number, c = this.coupure): number {
+    const st = this.etats[i]; if (!c || st.route !== c.route || st.engage || st.sommeil > 0) return Infinity;
+    return (this.usagers[i].sens > 0 ? c.s : this.routes[c.route].L - c.s) - st.s;
+  }
+  private dansCoupure(i: number, plus: number): boolean {
+    return Boolean(this.coupure && Math.abs(this.versCoupure(i)) < this.coupure.marge + plus) || this.barrage_.some((c) => (!c.sens || c.sens === this.usagers[i].sens) && Math.abs(this.versCoupure(i, c)) < c.marge + plus);
+  }
+  /** Distance (m) à la première ligne d'arrêt devant lui, coupure ou barrage ; Infinity s'il n'y en a pas, ou s'il l'a passée. */
+  private ligneFermee(i: number): number {
+    const l = (c: Coupure) => { const q = !c.sens || c.sens === this.usagers[i].sens ? this.versCoupure(i, c) - c.marge - this.usagers[i].dL : Infinity; return q > -4 ? q : Infinity; };
+    let q = this.coupure ? l(this.coupure) : Infinity; for (const c of this.barrage_) q = Math.min(q, l(c)); return q;
+  }
+  /** Le joueur, deux-tons en marche, arrive à ce carrefour : seuls ceux qui sont devant lui, dans son sens, dégagent. */
+  private urgence(i: number, noeud: number, j: Vehicule): boolean {
+    const n = this.noeuds.get(noeud); if (!this.sirene || !n || j.vitesse < 2) return false;
+    const dx = n.x - j.x, dz = n.z - j.z, d = Math.hypot(dx, dz), s = Math.sin(j.cap), c = Math.cos(j.cap), o = this.usagers[i];
+    return d < 95 && dx * s - dz * c > -6 && !(Math.cos(o.cap - j.cap) > 0.6 && (o.x - j.x) * s - (o.z - j.z) * c > 0);
+  }
   /** Pleins phares du joueur dans le rétroviseur : même le plus têtu finit par comprendre, en deux à cinq secondes. */
   private ebloui(i: number, j: Vehicule): boolean {
     const o = this.usagers[i], st = this.etats[i], s = Math.sin(o.cap), c = Math.cos(o.cap), dx = j.x - o.x, dz = j.z - o.z, ecart = -(dx * s - dz * c);
-    const vu = this.appel && ecart > 0 && ecart < 75 && Math.abs(dx * c + dz * s) < 2.6 && Math.cos(j.cap - o.cap) > 0.8;
-    const seuil = 1.8 + ((i * 7919) % 8) * 0.4;
+    // Deux-tons : on l'entend de plus loin, en face aussi, et on réagit presque tout de suite.
+    const sens = Math.cos(j.cap - o.cap), feux = this.sirene || this.gyro, loin = this.sirene ? 1 : 0.5, distrait = !this.sirene && (i * 7919) % 8 > 4;
+    const entendu = feux && !distrait && (this.sirene || j.vitesse > 2) && Math.abs(dx * c + dz * s) < 9 && (sens > 0.7 ? ecart > -6 && ecart < 130 * loin : sens < -0.7 && ecart < 0 && ecart > -110);
+    const vu = entendu || (this.appel && ecart > 0 && ecart < 75 && Math.abs(dx * c + dz * s) < 2.6 && sens > 0.8);
+    const seuil = feux && !distrait ? (0.2 + ((i * 7919) % 8) * 0.12) : 1.8 + ((i * 7919) % 8) * 0.4;
     st.ebloui = vu ? Math.min(seuil + 1, (st.ebloui ?? 0) + DECISION) : Math.max(0, (st.ebloui ?? 0) - DECISION * 0.5);
     return st.ebloui > seuil;
   }
@@ -831,13 +918,14 @@ export class TraficReseau {
   /** Vrai si l'on peut se glisser dans la file décalée de `d` sans gêner qui y roule, compte tenu des vitesses. */
   private fileOuverte(i: number, d: number, j: Vehicule, presse = false): boolean {
     const o = this.usagers[i], st = this.etats[i], L = this.routes[st.route].L;
-    const autres = [...this.usagers.filter((_, k) => k !== i).map((a) => ({ x: a.x, z: a.z, dL: a.dL, v: a.vit })), { x: j.x, z: j.z, dL: j.gabarit.demiLongueur, v: j.vitesse }]
-      .filter((a) => Math.hypot(a.x - o.x, a.z - o.z) < 130);
+    const autres = [...this.usagers.filter((_, k) => k !== i).map((a) => ({ x: a.x, z: a.z, y: a.y, dL: a.dL, v: a.vit })), { x: j.x, z: j.z, y: j.y, dL: j.gabarit.demiLongueur, v: j.vitesse }]
+      .filter((a) => Math.hypot(a.x - o.x, a.z - o.z) < 130 && !autreEtage(o, a));
     if (!autres.length) return true;
     for (let q = -120; q <= 120; q += 4) {
       const s = st.s + q;
-      if (s < 0 || s > L) continue;
-      const p = this.surRoute(st.route, o.sens, s, d);
+      // Juste avant ou après le tronçon, la file se prolonge tout droit : qui arrive du tronçon précédent compte aussi.
+      const dedans = borne(s, 0, L), p = this.surRoute(st.route, o.sens, dedans, d), hors = s - dedans;
+      if (hors) { p.x += Math.sin(p.cap) * hors; p.z -= Math.cos(p.cap) * hors; }
       for (const a of autres) {
         if (Math.hypot(a.x - p.x, a.z - p.z) > 2.8) continue;
         const ecart = Math.abs(q) - 2 - a.dL - o.dL, rattrape = q > 0 ? o.vit - a.v : a.v - o.vit;
@@ -853,6 +941,7 @@ export class TraficReseau {
   /** Priorité : on ne s'engage que si aucune trajectoire déjà engagée ne coupe la nôtre. */
   /** `engages` : ne regarde que les véhicules déjà dans le carrefour, pour confirmer un accord au moment d'entrer. */
   private demanderPassage(i: number, noeud: number, p: Passage, j: Vehicule, engages = false, feu = false): boolean {
+    if (this.urgence(i, noeud, j)) return false;
     const st = this.etats[i], l = this.reserves.get(noeud) ?? new Set<number>();
     this.reserves.set(noeud, l);
     // Sur un giratoire, seul l'accès à l'anneau est en conflit : ensuite, on se suit.
@@ -874,17 +963,49 @@ export class TraficReseau {
       for (let n = 0; n < q.x.length; n++) if (q.s[n] >= debut && q.s[n] <= fin && gene(q.x[n], q.z[n], balayage)) return false;
     }
     const nd = this.noeuds.get(noeud), dJ = nd ? Math.hypot(j.x - nd.x, j.z - nd.z) : Infinity;
-    if (j.vitesse > 1 && dJ < 45) {
+    if (j.vitesse > 1 && dJ < 45 && !autreEtage(this.usagers[i], j)) {
       // Le joueur arrive ou traverse : on le laisse passer s'il coupe la trajectoire dans les 2,5 s.
       const s = Math.sin(j.cap), c = Math.cos(j.cap), o = this.usagers[i];
       const derriere = (o.x - j.x) * s - (o.z - j.z) * c > 0 && Math.cos(o.cap - j.cap) > 0.8;
       if (!derriere) for (let t = 0; t <= 2.5; t += 0.25) if (gene(j.x + (j.u * s + j.v * c) * t, j.z + (-j.u * c + j.v * s) * t, 3)) return false;
     }
+    // Courtoisie à un giratoire chargé : on laisse passer celui qui attend depuis longtemps sur une autre branche.
+    if (!engages && !feu && p.giratoire && st.attente < 12 && this.etats.some((e, k) => k !== i && e.attente > 22 && !e.engage && e.sommeil <= 0 && !this.usagers[k].libre && e.route !== st.route && this.noeudFin(e.route, this.usagers[k].sens) === noeud && this.ligne(e.route, this.usagers[k].sens) - e.s < 8)) return false;
     if (!this.sortieDegagee(i, noeud)) return false;
     if (feu) { if (!engages && p.angle < -0.45 && this.enFace(i, noeud)) return false; }
     else if (!engages && !p.giratoire && !this.prioritaire(this.usagers[i], st, noeud, p) && this.droiteOccupee(i, noeud)) return false;
     l.add(i);
     return true;
+  }
+
+  /** Entrée sur autoroute : le créneau visé dans la file de droite est-il libre quand on y arrivera ? */
+  private creneau(i: number, noeud: number, D: number, j: Vehicule): "libre" | "accelerer" | "attendre" {
+    const o = this.usagers[i], so = this.etats[i].sortie; if (!so) return "libre";
+    const P = this.etats[i].passage?.longueur ?? 70, v = Math.max(8, o.vit), t = (D + P * 0.6) / v;
+    let avis: "libre" | "accelerer" | "attendre" = "libre";
+    /** `lo` : place par rapport au nœud, négative avant ; `va` : vitesse. Tout se compare à l'instant où l'on change de file. */
+    const voir = (lo: number, va: number, dL: number) => {
+      if (lo < -330 || lo > 90) return;
+      const e = lo + va * t + P * 0.4, mini = dL + o.dL + 4;
+      if (e > mini + Math.max(0, v - va) * 2 || e < -mini - Math.max(0, va - v) * 2) return;
+      avis = avis === "attendre" || e > -mini * 0.4 ? "attendre" : "accelerer";
+    };
+    this.usagers.forEach((a, k) => {
+      const e = this.etats[k]; if (k === i || a.libre || e.sommeil > 0 || (e.voie === 1 && (e.engage || a.d < this.decalage(e.route, 0) - 2))) return; // file de gauche, une fois qu'il y est vraiment
+      if (e.engage) { if (e.sortie?.route === so.route && e.sortie.sens === so.sens) voir(e.s, a.vit, a.dL); return; }
+      if (this.routes[e.route].r.bretelle) return;
+      if (e.route === so.route && a.sens === so.sens) voir(e.s, a.vit, a.dL); else if (this.noeudFin(e.route, a.sens) === noeud && !(e.route === so.route)) voir(e.s - this.ligne(e.route, a.sens), a.vit, a.dL);
+    });
+    const B = this.surRoute(so.route, so.sens, 0, this.decalage(so.route, 0)), s = Math.sin(B.cap), c = Math.cos(B.cap), lo = (j.x - B.x) * s - (j.z - B.z) * c, la = (j.x - B.x) * c + (j.z - B.z) * s;
+    if (!autreEtage(o, j) && Math.cos(j.cap - B.cap) > 0.6 && Math.abs(la) < 1.9 + lo * lo * 0.0011) voir(lo, j.vitesse, j.gabarit.demiLongueur);
+    return avis;
+  }
+
+  /** Quelqu'un arrive par la bretelle d'entrée : celui qui roule à droite lui ouvre la file s'il le peut. */
+  private seGlisse(i: number): boolean {
+    const o = this.usagers[i], st = this.etats[i], n = this.noeudFin(st.route, o.sens); if (n === undefined || !this.noeuds.get(n)?.voie) return false;
+    const D = this.ligne(st.route, o.sens) - st.s; if (D > 420) return false;
+    return this.usagers.some((a, k) => { const e = this.etats[k]; return k !== i && !a.libre && e.sommeil <= 0 && this.routes[e.route].r.bretelle === "entree" && this.noeudFin(e.route, a.sens) === n && Math.cos(a.cap - o.cap) > 0.7 && this.ligne(e.route, a.sens) - e.s < 260; });
   }
 
   /** Celui qui se trompe passe quand même, sauf si le joueur est déjà juste devant. */
@@ -1099,13 +1220,20 @@ export class TraficReseau {
         st.passage = p;
         v0 = Math.min(v0, Math.sqrt((p.vmax * Math.min(1, st.allure)) ** 2 + 2 * 1.7 * Math.max(0, D)));
         if (D < 50 && Math.abs(p.angle) > 0.45) o.clignotant = p.angle > 0 ? 1 : -1;
+        const pleineVoie = this.noeuds.get(noeud)?.voie !== undefined, r0 = this.routes[st.route].r;
+        // Échangeur : l'autoroute file sans rien demander ; la bretelle d'entrée ajuste son allure pour trouver un créneau.
+        if (pleineVoie) {
+          if (!r0.bretelle) st.autorise = true;
+          else if (D < 150) { const c = this.creneau(i, noeud, D, j); st.autorise = c === "libre"; if (c === "attendre") v0 = Math.min(v0, Math.sqrt(9 ** 2 + 2 * 1.5 * Math.max(0, D - 25))); else if (c === "accelerer") v0 *= 1.12; if (c !== "libre" && D < 45) arret = Math.max(0.5, D - o.dL); }
+          if (D < 90 && r0.bretelle) o.clignotant = -1;
+        }
         const feu = this.feuDevant(o, st, noeud), prio = feu ? feu !== "rouge" : this.prioritaire(o, st, noeud, p);
         // Orange : on s'arrête si on le peut sans piler ; sinon on dégage. Rouge : personne ne franchit la ligne.
         const barre = feu !== null && feu !== "vert" && (D - o.dL > (o.vit * o.vit) / 6.4 || (feu === "rouge" && !st.autorise)) && !this.grille(i, feu, D);
         st.rouge = barre;
-        if (barre) { if (st.autorise) { st.autorise = false; this.reserves.get(noeud)?.delete(i); } arret = D - o.dL; }
+        if (pleineVoie) { /* réglé plus haut */ } else if (barre) { if (st.autorise) { st.autorise = false; this.reserves.get(noeud)?.delete(i); } arret = D - o.dL; }
         else if (!st.autorise && D - o.dL < (prio ? Math.max(20, o.vit * 5) : 24)) st.autorise = this.demanderPassage(i, noeud, p, j, false, feu !== null) || ((!feu || this.folie > 0) && this.force(i, noeud, D));
-        if (barre) { /* on attend le vert */ } else if (!st.autorise) {
+        if (pleineVoie || barre) { /* on attend le vert, ou un créneau */ } else if (!st.autorise) {
           arret = D - o.dL;
           if (!prio) v0 = Math.min(v0, Math.sqrt(6.5 ** 2 + 2 * 1.7 * Math.max(0, D)));
           // Blocage mutuel : après une longue attente, on s'avance au pas.
@@ -1120,6 +1248,8 @@ export class TraficReseau {
       }
     }
 
+    // Route coupée devant : on attend comme à un feu rouge, sans chercher à contourner.
+    if (this.coupure || this.barrage_.length) { const q = this.ligneFermee(i); if (q < 170) { arret = Math.min(arret, Math.max(0, q)); st.rouge = true; if (o.deport && q < 40) { o.deport = false; st.double = 0; } } }
     if (st.course) { const a = this.usagers[st.course.avec]; if ((st.course.reste -= o.vit * DECISION) <= 0 || a.libre || Math.hypot(a.x - o.x, a.z - o.z) > 350) st.course = null; }
     // Route rétrécie devant : il laisse passer celui d'en face qui attend depuis longtemps, puis reprend son tour.
     if (st.engage) st.cede = undefined;
@@ -1168,7 +1298,7 @@ export class TraficReseau {
     // Il a forcé le passage : il ne réagit qu'au dernier moment.
     if (st.faute === "priorite" && st.engage && chef && chef.qui >= 0 && chef.ecart > 5) frein *= 0.3;
     if (arret < portee) frein = Math.max(frein, (Math.max(0, o.vit * 0.5 + (o.vit * o.vit) / (2 * Math.sqrt(amax * confort)) + 0.6) / Math.max(0.3, arret + 0.4)) ** 2);
-    let acc = amax * (1 - (o.vit / Math.max(0.5, v0)) ** 4 - frein);
+    let acc = Math.min(amax * (1 - (o.vit / Math.max(0.5, v0)) ** 4 - frein), pousse(o.type, o.vit, st.douceur, st.engage ? 0 : this.pente(o, st)));
     if (o.vit > v0) acc = Math.max(acc, frein > 0.3 ? -8 : -2.4); // lever le pied n'est pas piler
     st.acc = borne(acc, TYPES[o.type].lourd ? -5.5 : -7.5, amax);
     if (st.geste?.frein) st.acc = Math.max(-7.5, Math.min(st.acc, -st.geste.frein));
@@ -1203,21 +1333,27 @@ export class TraficReseau {
     // Dans la file d'attente d'un obstacle, on a eu le temps de voir venir : arrivé devant, on ne marque plus d'arrêt.
     const enFile = !obstacle && !st.rouge && o.vit < 2.5 && !o.deport && chef && chef.ecart < 12 && this.barrage(o, j);
     o.bloque = (obstacle && o.vit < 1.5) || enFile ? Math.min(enFile ? 7 : Infinity, o.bloque + DECISION) : Math.max(0, o.bloque - DECISION * 0.5);
-    // Un joueur arrêté dans la file, ou à contresens, a droit au klaxon.
-    if (chef?.qui === -1 && !st.rouge && o.klaxon <= -REPOS_KLAXON && this.silence <= 0 && (o.bloque > PATIENCE_KLAXON || (chef.v < -4 && chef.ecart < 60))) { o.klaxon = 0.45; this.silence = SILENCE_KLAXON; }
+    // Un joueur arrêté dans la file, ou à contresens, a droit au klaxon ; pas un véhicule de secours en intervention.
+    if (chef?.qui === -1 && !this.sirene && !this.gyro && !st.rouge && o.klaxon <= -REPOS_KLAXON && this.silence <= 0 && (o.bloque > PATIENCE_KLAXON || (chef.v < -4 && chef.ecart < 60))) { o.klaxon = 0.45; this.silence = SILENCE_KLAXON; }
 
     // Le joueur traîne devant un fonceur : il klaxonne, collé derrière.
     if (chef?.qui === -1 && this.fonceur(i) && !st.rouge && chef.v > 3 && chef.v < v0 * 0.8 && chef.ecart < 6 + o.vit * 0.6 && o.klaxon <= -REPOS_KLAXON && this.silence <= 0) { o.klaxon = 0.4; this.silence = SILENCE_KLAXON; }
     const eblouit = this.ebloui(i, j);
     // Une seule file : il serre à droite et lève un peu le pied pour laisser doubler.
-    if (eblouit && this.files(st.route) < 2 && !st.geste && !o.deport && o.vit > 6) st.geste = { nom: "serre", t: 5, d: 0.6, v: 0.85, frein: 0 };
-    if (this.files(st.route) > 1 && !st.autorise) {
+    if (eblouit && (this.sirene || this.gyro) && this.files(st.route) < 2 && !o.deport) { if (o.vit > 1.5) st.geste = { nom: "serre", t: 2.5, d: 1.3, v: 0.35, frein: 0 }; }
+    else if (eblouit && this.files(st.route) < 2 && !st.geste && !o.deport && o.vit > 6) st.geste = { nom: "serre", t: 5, d: 0.6, v: 0.85, frein: 0 };
+    if (this.files(st.route) > 1 && (!st.autorise || D > 45)) {
       const lent = chef && chef.ecart < 25 + o.vit * 1.6 && chef.v < v0 * (st.genre ? CONDUCTEURS[st.genre].double : 0.88), place = D > 40 + o.vit * 3.5;
-      const sort = st.passage && Math.abs(st.passage.angle) > 0.45;
+      const quitte = st.sortie && this.routes[st.sortie.route].r.bretelle === "sortie", sort = quitte || (st.passage && Math.abs(st.passage.angle) > 0.45);
+      // Il sort bientôt : file de droite sans tarder ; trop tard, il continue tout droit.
+      if (quitte && st.voie === 1 && D < 700 && this.fileOuverte(i, this.decalage(st.route, 0), j, D < 250)) st.voie = 0;
+      if (quitte && D < 45 && (st.voie === 1 || Math.abs(o.d - normal) > 1)) { const n = this.noeudFin(st.route, o.sens), droit = (this.adjacence.get(n!) ?? []).find((q) => q.route !== st.route && !this.routes[q.route].r.bretelle); if (droit) { st.sortie = droit; st.passage = null; } }
+      if (quitte && D < 260 && st.voie === 0) o.clignotant = 1;
       // Un plus rapide arrive derrière : il se range dès qu'il a la place, quitte à suivre un moment la file de droite. Un sur huit fait la sourde oreille.
       const sourd = this.erreurs > 0 && (i * 7919) % 8 === 3;
       if (st.voie === 1) st.presse = eblouit || (!sourd && this.talonne(i, j)); else if (Math.abs(o.d - normal) < 0.3) st.presse = false;
-      if (st.voie === 0 && (lent || (o.bloque > 3 && chef && chef.v < 2)) && ((!sort && D > 220) || (o.bloque > 3 && D > 40)) && this.fileOuverte(i, this.decalage(st.route, 1), j, o.bloque > 3)) st.voie = 1;
+      if (st.voie === 0 && !sort && D > o.vit * 4 && this.seGlisse(i) && this.fileOuverte(i, this.decalage(st.route, 1), j)) st.voie = 1;
+      else if (st.voie === 0 && (lent || (o.bloque > 3 && chef && chef.v < 2)) && ((!sort && D > 220) || (o.bloque > 3 && D > 40)) && this.fileOuverte(i, this.decalage(st.route, 1), j, o.bloque > 3)) st.voie = 1;
       else if (st.voie === 1 && lent && !sort && D > 160 && this.fonceur(i) && this.fileLibre(i, this.decalage(st.route, 0), -7, 26 + o.vit, j)) st.voie = 0; // il double par la droite
       else if (st.voie === 1 && (place || (st.presse && D > 60)) && (sort || !lent || st.presse) && this.fileOuverte(i, this.decalage(st.route, 0), j, st.presse)) st.voie = 0;
     } else if (this.erreurs > 0 && !o.deport && !st.geste && !st.faute && chef && (chef.qui >= 0 || this.fonceur(i)) && !TYPES[o.type].lourd && o.vit > 8 && chef.v > 5 && chef.v < v0 * (st.course || this.fonceur(i) ? 0.96 : 0.85) && chef.ecart < 8 + o.vit && D > (this.fonceur(i) ? 190 : 260) && !this.routes[st.route].r.sensUnique
@@ -1248,7 +1384,7 @@ export class TraficReseau {
       if (st.double) st.double = Math.max(0, st.double - DECISION);
       const face = -this.decalage(st.route, 0) * 0.8;
       // Passé par l'accotement d'en face, il retraverse la voie opposée : elle doit être vide elle aussi.
-      if (this.fileLibre(i, normal, o.dL + 3, st.double ? 6 : 16, j) && !this.surprendrait(i, normal) && (st.evite > face - 1 || this.fileLibre(i, face, -8, 34, j)) && !(st.double && st.double > 9)) { o.deport = false; o.bloque = 0; st.double = 0; }
+      if (this.fileLibre(i, normal, o.dL + 3, st.double ? 6 : 16, j) && !this.surprendrait(i, normal) && (st.evite > face - 1 || this.fileLibre(i, face, -8, 80, j)) && !(st.double && st.double > 9)) { o.deport = false; o.bloque = 0; st.double = 0; }
       // Quelqu'un en face : il renonce et freine pour se remettre derrière.
       else if (st.double) { if (!this.voieLibre(i, st.evite, 70 + o.vit * 2, j)) st.acc = Math.min(st.acc, -5); }
       else st.acc = Math.min(st.acc, o.vit < 6 ? 1.2 : -1);
@@ -1266,7 +1402,7 @@ export class TraficReseau {
     if (!st.geste?.d) return d;
     // Pour éviter un face-à-face, il mord volontiers sur le bas-côté.
     if (st.geste.nom === "evite") return borne(d + st.geste.d, -this.routes[st.route].r.largeur / 2, this.routes[st.route].r.largeur / 2 - o.dl + 0.9);
-    return st.geste.d > 0 ? Math.max(d, Math.min(d + st.geste.d, this.routes[st.route].r.largeur / 2 - o.dl - 0.15)) : d + st.geste.d;
+    return st.geste.d > 0 ? Math.max(d, Math.min(d + st.geste.d, this.routes[st.route].r.largeur / 2 - o.dl + (this.sirene || this.gyro ? 0.35 : -0.15))) : d + st.geste.d;
   }
 
   private avancer(i: number, dt: number, j: Vehicule) {
@@ -1334,7 +1470,14 @@ export class TraficReseau {
     }
     if (this.erreurs > 0 && (this.prochainDuel -= dt * (0.5 + 0.5 * this.erreurs + 1.5 * this.folie)) <= 0) this.prochainDuel = this.lancerCourse(j) ? 70 + this.alea() * 80 : 4;
     if (this.erreurs > 0 && (this.prochaine -= dt * this.erreurs * (1 + 1.1 * this.folie)) <= 0) this.prochaine = this.commettreFaute(j) ? 30 + this.alea() * 50 : 2;
-    this.usagers.forEach((o, i) => { const st = this.etats[i]; if (o.libre || st.passage || st.sommeil > 0) return; const p = this.routes[st.route].r.points; o.pont = this.routes[st.route].r.niveau > 0; o.y = p[this.indice(this.routes[st.route], o.sens, st.s)[0]].y; });
+    this.usagers.forEach((o, i) => {
+      const st = this.etats[i]; if (o.libre || st.sommeil > 0) return;
+      const ro = this.routes[st.route], yEn = (r: Route, sens: number, s: number) => { const [k, t] = this.indice(r, sens, s), a = r.r.points[k], b = r.r.points[k + 1]; return a.y + (b.y - a.y) * t; };
+      if (!st.engage || !st.passage) { o.pont = ro.r.niveau > 0; o.y = yEn(ro, o.sens, st.s); return; }
+      // Dans un carrefour : de l'altitude de sa ligne à celle de la route où il ressort
+      const y0 = yEn(ro, o.sens, this.ligne(st.route, o.sens)), so = st.sortie, y1 = so ? yEn(this.routes[so.route], so.sens, this.routes[so.route].retrait[so.sens > 0 ? 0 : 1]) : y0;
+      o.pont = ro.r.niveau > 0 && (!so || this.routes[so.route].r.niveau > 0); o.y = y0 + (y1 - y0) * borne(st.s / Math.max(1, st.passage.longueur), 0, 1);
+    });
     // Deux conducteurs coincés nez à nez finissent par se faufiler, sans tôle froissée.
     heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers, (a, b) => {
       const p = this.etats[a], q = this.etats[b];

@@ -23,12 +23,12 @@ const REPERES: Record<string, readonly [number, number, number]> = {
   merle: [8000, 6000, 6], daytona: [12500, 11900, 6], libellule_400: [14500, 13000, 6], pelerin: [14500, 12500, 6], bonneville: [7400, 3750, 5],
   "4x4": [6400, 4800, 5], groupeb: [7500, 5500, 6], gransport: [8500, 7000, 7], tempete: [8500, 6750, 7], stingray: [8400, 6300, 8], vipere: [6000, 4800, 6], colosse: [6000, 4250, 10],
   hachi: [6600, 5200, 5], berlinette: [6000, 5000, 5], chamois: [5800, 3000, 4], kitsune_240: [5600, 4400, 5], fjord: [5400, 2500, 5], brise: [7000, 0, 6], kaminari: [5600, 4800, 6], onyx: [7000, 3700, 6], kitsune_370: [7000, 5200, 6], mulet: [6000, 4000, 5],
-  s16: [6000, 4100, 5], supercar: [0, 0, 7], corsaire: [0, 0, 7], sterling: [0, 0, 8], quadri: [0, 0, 8], m4: [0, 0, 8], berline_l6: [0, 0, 8], endurance: [0, 0, 8], riviera: [0, 0, 9], ambassade: [0, 0, 9], baroudeur: [0, 0, 10], facteur: [0, 0, 5], atelier: [0, 0, 6], heritage: [0, 0, 6],
+  s16: [6000, 4100, 5], supercar: [0, 0, 7], corsaire: [0, 0, 7], sterling: [0, 0, 8], quadri: [0, 0, 8], m4: [0, 0, 8], berline_l6: [0, 0, 8], endurance: [0, 0, 8], riviera: [0, 0, 9], ambassade: [0, 0, 9], baroudeur: [0, 0, 10], facteur: [0, 0, 5], atelier: [0, 0, 6], emissaire: [3750, 2000, 6], musette: [4600, 2000, 5], heritage: [0, 0, 6],
 };
 
 /** Anomalies de la fiche, en clair ; liste vide si tout se tient. */
 export function anomaliesFiche(f: Fiche): string[] {
-  const out: string[] = [], dire = (ok: boolean, t: string) => { if (!ok) out.push(t); }, moto = "pilote" in f && !("carrosserie" in f.visuel);
+  const out: string[] = [], dire = (ok: boolean, t: string) => { if (!ok) out.push(t); }, moto = "pilote" in f && !("carrosserie" in f.visuel), lourd = Boolean((f as FicheVoiture).secours?.eau || (f as FicheVoiture).bus);
   const p = pointe(f), nm = Math.max(...f.couple.map(([, n]) => n)), voix = voixDe(f.architecture, moto ? "moto" : "voiture"), elec = Boolean(f.electrique);
   f.couple.forEach(([t], i) => dire(!i || t > f.couple[i - 1][0], `courbe de couple non croissante en régime à ${t} tr/min`));
   dire(f.rapports.every((k, i) => !i || k < f.rapports[i - 1]), "rapports de boîte dans le désordre");
@@ -54,19 +54,20 @@ export function anomaliesFiche(f: Fiche): string[] {
     dire(f.ralenti > 500 && f.ralenti < f.rupteur * 0.25, `ralenti ${f.ralenti}`);
     if (voix.cylindree) {
       const l = voix.cylindree / 1000, turbo = voix.suralimente || voix.compresseur, deux = /2 temps/.test(f.architecture), diesel = /diesel/i.test(f.architecture);
-      const [n0, n1] = turbo || diesel ? [70, 270] : deux ? [90, 200] : [45, 125], [c0, c1] = turbo || diesel ? [35, 260] : deux ? [120, 300] : [25, 235];
+      const atmo = diesel && !turbo; // un diesel atmosphérique donne 55 à 75 N·m et 25 à 45 ch par litre
+      const [n0, n1] = atmo ? [50, 85] : turbo || diesel ? [70, 270] : deux ? [90, 200] : [45, 125], [c0, c1] = atmo ? [22, 50] : turbo || diesel ? [35, 260] : deux ? [120, 300] : [25, 235];
       dire(nm / l >= n0 && nm / l <= n1, `couple au litre ${(nm / l).toFixed(0)} N·m/L (attendu ${n0} à ${n1})`);
       dire(p.ch / l >= c0 && p.ch / l <= c1, `puissance au litre ${(p.ch / l).toFixed(0)} ch/L (attendu ${c0} à ${c1})`);
     }
   }
   const v = vitesses(f), haut = v.rapports[v.rapports.length - 1];
   if (!elec) dire(haut > v.air * 0.8, `dernier rapport trop court : rupteur à ${haut.toFixed(0)} km/h pour ${v.air.toFixed(0)} km/h possibles`);
-  if (!elec) dire(v.rapports[0] > (moto ? 38 : 28) && v.rapports[0] < (moto ? 175 : 140), `première : ${v.rapports[0].toFixed(0)} km/h au rupteur`);
+  if (!elec) dire(v.rapports[0] > (moto ? 38 : lourd ? 12 : 28) && v.rapports[0] < (moto ? 175 : 140), `première : ${v.rapports[0].toFixed(0)} km/h au rupteur`);
   if (moto) {
     const m = f as FicheMoto;
     dire(m.masse >= 90 && m.masse <= 430, `masse ${m.masse} kg`); dire(m.empattement >= 1.25 && m.empattement <= 1.75, `empattement ${m.empattement}`);
     dire(m.angleColonne > 0.37 && m.angleColonne < 0.6, `angle de colonne ${m.angleColonne}`); dire(m.chasse > 0.07 && m.chasse < 0.19, `chasse ${m.chasse}`);
-  } else { const q = f as FicheVoiture; dire(q.empattement / q.longueur > 0.5 && q.empattement / q.longueur < 0.75, `empattement ${q.empattement} pour ${q.longueur} m de long`); dire(q.masse > 380 && q.masse < 3600, `masse ${q.masse} kg`); }
-  if (!elec) dire(f.reservoir >= (moto ? 7 : 25) && f.reservoir <= (moto ? 30 : 140), `réservoir ${f.reservoir} L`);
+  } else { const q = f as FicheVoiture; dire(q.empattement / q.longueur > (q.bus ? 0.48 : 0.5) && q.empattement / q.longueur < 0.75, `empattement ${q.empattement} pour ${q.longueur} m de long`); dire(q.masse > 380 && q.masse < (lourd ? 14000 : 3600), `masse ${q.masse} kg`); }
+  if (!elec) dire(f.reservoir >= (moto ? 7 : 25) && f.reservoir <= (moto ? 30 : lourd ? 320 : 140), `réservoir ${f.reservoir} L`);
   return out;
 }

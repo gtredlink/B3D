@@ -4,10 +4,13 @@
  * - Une voix par architecture (mono, twins, 3, 4, 5, 6, 8, 10, 12 et 16 cylindres, diesel, électrique), déclinée pour chaque modèle
  * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
  */
+import { voixElectrique } from "./audio/electrique.ts";
+import { Sirene } from "./audio/sirene.ts";
+import type { RoleSecours } from "./voituresSecours.ts";
 import { aShifter } from "./petarades.ts";
 import { synthetiserImpact, type ForceImpact, type StyleImpact } from "./audio/impact.ts";
 import { CODE_WORKLET, profilPourVehicule, type FicheSonore, type ProfilMoteur } from "./audio/moteurDsp.ts";
-import { borne } from "./physique/maths.ts";
+import { borne, lisse } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 
 /** Dépassement admis avant la saturation du moteur. */
@@ -51,9 +54,14 @@ export class Son {
   private pneuF2!: BiquadFilterNode;
   private autre!: GainNode;
   private avertisseur!: GainNode;
+  private deuxTons?: Sirene;
+  /** Deux-tons du véhicule de secours conduit ; null : coupé. */
+  sirene: RoleSecours | null = null;
   private pompeGain!: GainNode;
+  /** Charge du moteur d'une hybride, lissée : il monte en voix sans marche. */
+  private chargeDouce = 0;
   private veGain!: GainNode;
-  private veOsc!: OscillatorNode;
+  private veOsc!: OscillatorNode; private veOsc2!: OscillatorNode; private veGain2!: GainNode;
   private bruitBuf!: AudioBuffer;
   private forceChoc = 0;
   private impacts = new Map<string, AudioBuffer[]>();
@@ -194,6 +202,7 @@ export class Son {
     this.avertisseur = c.createGain(); this.avertisseur.gain.value = 0;
     const k = c.createBiquadFilter(); k.type = "lowpass"; k.frequency.value = 1800;
     k.connect(this.avertisseur).connect(this.sortie);
+    this.deuxTons = new Sirene(c, this.sortie);
     for (const hz of [415, 523]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz; o.connect(k); o.start(); }
 
     // Pompe carburant
@@ -202,7 +211,8 @@ export class Son {
     const po = c.createOscillator(); po.type = "triangle"; po.frequency.value = 112;
     po.connect(pf).connect(this.pompeGain).connect(this.sortie); po.start();
 
-    // Hybride en électrique seul : un souffle grave et discret, sans sifflement
+    // Hybride : note grave du moteur électrique et sa quinte, à peine audible
+    this.veGain2 = c.createGain(); this.veGain2.gain.value = 0; this.veOsc2 = c.createOscillator(); this.veOsc2.type = "sine"; this.veOsc2.frequency.value = 180; this.veOsc2.connect(this.veGain2).connect(this.sortie); this.veOsc2.start();
     this.veGain = c.createGain(); this.veGain.gain.value = 0;
     this.veOsc = c.createOscillator(); this.veOsc.type = "sine"; this.veOsc.frequency.value = 160;
     this.veOsc.connect(this.veGain).connect(this.sortie); this.veOsc.start();
@@ -350,6 +360,7 @@ export class Son {
     v(this.sortie.gain, this.muet || pause || document.hidden ? 0 : 0.68 * borne(this.volume, 0, 1), 0.05);
     v(this.autre.gain, voisin, 0.08);
     v(this.avertisseur.gain, klaxon * 0.22, 0.01);
+    this.deuxTons?.suivre(t, this.sirene);
 
     // Changement de véhicule -> mise à jour du profil DSP et des formants d'échappement
     const cle = `${m.genre}:${m.fiche.id}`;
@@ -370,7 +381,9 @@ export class Son {
     }
 
     const p = this.profilActif!;
-    const charge = m.chute || m.panneSeche ? 0 : borne(gaz, 0, 1);
+    // Hybride : on entend la charge du moteur à essence, pas la pédale ; il apparaît et s'efface en fondu, sans bruit de démarreur.
+    const hybride = m.energie?.options.modes ? m as unknown as { chargeThermique: number } : null;
+    const charge = m.chute || m.panneSeche ? 0 : hybride ? (this.chargeDouce += (hybride.chargeThermique - this.chargeDouce) * 0.06) : borne(gaz, 0, 1);
     const dRpm = (this.dernierTours - m.tours) / dt;
     const decel = m.panneSeche ? 0 : borne(dRpm / 2200, 0, 1.5);
     this.dernierTours = m.tours;
@@ -411,11 +424,11 @@ export class Son {
     const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm));
     // Le timbre s'ouvre vite aux gaz et se referme doucement : pas de coupure brutale au lever de pied.
     v(this.filtreLP.frequency, borne(cutoff, 280, 6500), charge < 0.1 ? 0.15 : 0.06);
-    v(this.moteurGain.gain, m.panneSeche ? 0 : 0.72, 0.05);
+    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? 0.72 * lisse(450, 1050, m.tours) * (0.55 + 0.45 * charge) : 0.72, hybride ? 0.3 : 0.05);
 
-    const ve = Boolean((m as { modeVe?: boolean }).modeVe) && !m.panneSeche && !pause && !this.muet;
-    v(this.veOsc.frequency, 160 + Math.min(260, m.vitesse * 9), 0.1);
-    v(this.veGain.gain, ve ? Math.min(1, m.vitesse / 8) * (0.012 + 0.018 * charge) : 0, 0.15);
+    const ve = hybride && !pause && !this.muet && !m.panneSeche ? voixElectrique(m.vitesse, m.energie!.flux.roues, m.tours > 600) : null;
+    if (ve) { v(this.veOsc.frequency, ve.hz, 0.12); v(this.veOsc2.frequency, ve.hz2, 0.12); }
+    v(this.veGain.gain, ve?.gain ?? 0, 0.18); v(this.veGain2.gain, ve?.gain2 ?? 0, 0.18);
 
     // Sifflement de turbine turbo + compresseur mécanique proportionnel au régime
     v(this.turboOsc.frequency, (m.fiche.typeSon === "diesel" ? 1100 : voixTurbo > 1 ? 1000 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : voixTurbo > 1 ? 1500 : 1900), 0.12);

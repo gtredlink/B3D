@@ -236,6 +236,8 @@ export class Animaux {
       const f = 0.5 * Math.sin(v.tic * 0.23 + o.phase), tx = v.x + o.ox * (1 + f) + 2 * Math.sin(v.tic * 0.5 + o.retard * 9), ty = v.y + o.oy + 1.2 * Math.sin(v.tic * 0.7 + o.retard * 14), tz = v.z + o.oz * (1 - f) + 2 * Math.cos(v.tic * 0.43 + o.phase);
       const k = Math.min(1, dt * 1.6); let ax = Math.sin(v.cap) * v.vit + (tx - o.x) * 0.55, ay = (ty - o.y) * 0.8, az = -Math.cos(v.cap) * v.vit + (tz - o.z) * 0.55; const n = Math.hypot(ax, az), max = v.vit * 1.7; if (n > max) { ax *= max / n; az *= max / n; } ay = Math.max(-3, Math.min(4.6, ay));
       o.vx += (ax - o.vx) * k; o.vy += (ay - o.vy) * k; o.vz += (az - o.vz) * k; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+      // Terrain qui monte : l'envol suit la pente au lieu de la traverser
+      if (v.sorte === "corbeau") o.y = Math.max(o.y, this.c.facette(o.x, o.z) + Math.min(4, (v.fuite - o.retard) * 1.8));
       const e = ecart(Math.atan2(o.vx, -o.vz) - o.cap); o.cap += e * Math.min(1, dt * 5); o.roulis += (Math.max(-0.8, Math.min(0.8, e * 2.2)) - o.roulis) * Math.min(1, dt * 3); o.ouvert += (1 - o.ouvert) * Math.min(1, dt * 9); o.pique += (0 - o.pique) * Math.min(1, dt * 6);
       // Battre, puis planer : les grands planent plus ; en montant on bat toujours
       if ((o.plane -= dt) < -3.5) o.plane = v.sorte === "passereau" ? 0.4 * this.h() : v.sorte === "corbeau" ? 0.8 * this.h() : 2 + 5 * this.h(); const plane = o.plane > 0 && o.vy < 1.2;

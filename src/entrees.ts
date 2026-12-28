@@ -7,17 +7,21 @@ import type { Commandes } from "./physique/vehicule.ts";
 export const ACTIONS = {
   gaz: "Accélérer", frein: "Freiner (avant et arrière)", freinAr: "Frein arrière, ou frein à main", gauche: "Tourner à gauche", droite: "Tourner à droite",
   monter: "Rapport supérieur", descendre: "Rapport inférieur", embrayage: "Embrayage", avance: "Poids vers l'avant (stoppie)", recule: "Poids vers l'arrière (wheeling)",
-  vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle", carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", recommencer: "Recommencer le tour (circuit)", phares: "Pleins phares (la nuit)", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", pleinEcran: "Plein écran", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
+  vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle ; mode d'une hybride", retenue: "Récupération ou position B (hybride, électrique)", pedale: "Conduite à une pédale (électrique)",
+  regul: "Régulateur : tenir l'allure, couper", regulMoins: "Régulateur : moins vite (tenu : 1 km/h)", regulPlus: "Régulateur : plus vite (tenu : 1 km/h)", regulReprise: "Régulateur : reprendre la vitesse", regulEcart: "Régulateur adaptatif : distance",
+  carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", recommencer: "Recommencer le tour (circuit)", secours: "Gyrophares et deux-tons, ou lance à incendie", gyro: "Gyrophares seuls", bloquer: "Bloquer la circulation (secours, à l'arrêt)", phares: "Pleins phares (la nuit)", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", pleinEcran: "Plein écran", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
 } as const;
 export type Action = keyof typeof ACTIONS;
 
 // Codes physiques : « KeyW » est la touche Z d'un clavier français, « Semicolon » sa touche M.
-const DEFAUT: Record<Action, string[]> = {
+export const DEFAUT: Record<Action, string[]> = {
   gaz: ["ArrowUp", "KeyW"], frein: ["ArrowDown", "KeyS"], freinAr: ["Space"], gauche: ["ArrowLeft", "KeyA"], droite: ["ArrowRight", "KeyD"],
   monter: ["KeyE"], descendre: ["KeyQ"], embrayage: ["ShiftLeft"], avance: ["KeyF", "KeyI"], recule: ["KeyR", "KeyK"],
-  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], recommencer: ["KeyY"], pluie: ["KeyO"], phares: ["KeyX"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
+  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], retenue: ["Digit1"], pedale: ["Digit2"], regul: ["Digit4"], regulMoins: ["Digit5"], regulPlus: ["Digit6"], regulReprise: ["Digit7"], regulEcart: ["Digit8"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], recommencer: ["KeyY"], pluie: ["KeyO"], secours: ["Digit3"], gyro: ["Digit9"], bloquer: ["Digit0"], phares: ["KeyX"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
 };
 const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, carte: 8, menu: 9, boite: 10, recentrer: 11, livraisons: 12, garage: 13, vehicule: 14, phares: 15 };
+/** Bouton de la grande carte tenu : la croix et X commandent le régulateur. Relâché sans rien d'autre, il ouvre la carte. */
+const AVEC_CARTE: Partial<Record<Action, number>> = { regul: 2, regulPlus: 12, regulMoins: 13, regulReprise: 14, regulEcart: 15 };
 const CLE = "b3d.touches";
 const CLE_STICK = "b3d.stick.1";
 
@@ -44,6 +48,7 @@ export class Entrees {
   private file: Action[] = [];
   private avant: boolean[] = [];
   private vibre = 0;
+  private carteSeule = false; private padRegul = 0;
 
   constructor() {
     this.touches = structuredClone(DEFAUT);
@@ -83,6 +88,9 @@ export class Entrees {
   }
   private tenu(a: Action) { return this.touches[a].some((c) => this.bas.has(c)) ? 1 : 0; }
 
+  /** Sens du bouton + ou − du régulateur tenu en ce moment, au clavier ou à la manette. */
+  get sensRegul() { return this.tenu("regulPlus") - this.tenu("regulMoins") || this.padRegul; }
+
   /** Sensibilité du stick de direction, 0,5 à 1,6. */
   sensStick = (() => { try { return borne(Number(localStorage.getItem(CLE_STICK)) || 1, 0.5, 1.6); } catch { return 1; } })();
   reglerStick(v: number) { this.sensStick = borne(v, 0.5, 1.6); try { localStorage.setItem(CLE_STICK, String(this.sensStick)); } catch { /* stockage refusé */ } }
@@ -97,13 +105,20 @@ export class Entrees {
     const b = (i: number) => (this.enMenu ? 0 : p?.boutons[i] ?? 0), zone = (v = 0, m = 0.1) => (Math.abs(v) < m ? 0 : (v - Math.sign(v) * m) / (1 - m));
     if (p) {
       for (const [a, i] of Object.entries(BOUTONS) as [Action, number][]) {
-        const on = (p.boutons[i] ?? 0) > 0.5;
-        if (on && !this.avant[i] && (!this.enMenu || a === "menu")) this.file.push(a);
+        const on = (p.boutons[i] ?? 0) > 0.5, carte = !this.enMenu && (p.boutons[8] ?? 0) > 0.5;
+        if (a === "carte") {
+          if (on && !this.avant[i]) this.carteSeule = !this.enMenu;
+          else if (!on && this.avant[i] && this.carteSeule && !this.enMenu) this.file.push(a);
+        } else if (carte && Object.values(AVEC_CARTE).includes(i)) {
+          if (on && !this.avant[i]) { this.carteSeule = false; const r = (Object.keys(AVEC_CARTE) as Action[]).find((k) => AVEC_CARTE[k] === i)!; if (r !== "regulPlus" && r !== "regulMoins") this.file.push(r); }
+        } else if (on && !this.avant[i] && (!this.enMenu || a === "menu")) this.file.push(a);
         this.avant[i] = on;
         if (on) this.auPad = true;
       }
+      const tient = !this.enMenu && (p.boutons[8] ?? 0) > 0.5 ? 1 : 0;
+      this.padRegul = tient * (Number((p.boutons[12] ?? 0) > 0.5) - Number((p.boutons[13] ?? 0) > 0.5));
       if (Math.abs(p.axes[0] ?? 0) > 0.4 || (p.boutons[7] ?? 0) > 0.3) this.auPad = true;
-    } else this.auPad = false;
+    } else { this.auPad = false; this.padRegul = 0; }
     if (p && this.enMenu && !this.etaitMenu) this.gestes.armer(p);
     this.etaitMenu = this.enMenu;
     this.geste = p && this.enMenu ? this.gestes.lire(p, dt) : null;
@@ -117,8 +132,8 @@ export class Entrees {
     const gG = doserGachette(b(7)), gF = doserFrein(b(6));
     c.gaz = analog(Math.max(gG, mGaz), this.tenu("gaz"), c.gaz, 2.6, 7);
     // La pression monte en un quart de seconde : le poids a le temps de passer sur l'avant, la roue ne se bloque pas d'un coup.
-    c.freinAvant = gF > 0.01 || mFrein > 0.03 ? vers(c.freinAvant, Math.max(gF, mFrein * 0.94), 4, 9) : vers(c.freinAvant, frein * 0.92, 2.8, 8);
-    c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, frein * 0.35, gF * 0.25, mFrein * 0.35), 3, 9);
+    c.freinAvant = gF > 0.01 || mFrein > 0.03 ? vers(c.freinAvant, Math.max(gF, mFrein * 0.94), 4, 16) : vers(c.freinAvant, frein * 0.92, 2.8, 16);
+    c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, frein * 0.35, gF * 0.25, mFrein * 0.35), 3, 20); // au relâchement, l'arrière se libère tout de suite
     c.freinMain = vers(c.freinMain, Math.max(fAr, b(0), mFreinAr), 6, 9);
     c.embrayage = Math.max(b(1), this.tenu("embrayage")) > 0.5 ? 1 : vers(c.embrayage, 0, 1, 6);
     const x = doserStick(p?.axes[0] ?? 0, this.sensStick), k = this.tenu("droite") - this.tenu("gauche");

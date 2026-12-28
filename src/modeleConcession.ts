@@ -4,8 +4,9 @@ import { type Concession, exposes, HAIE, PARCELLE } from "./concessions.ts";
 import { Atelier, toon } from "./formes.ts";
 import { creerMotoExposition } from "./modeleMotoUsager.ts";
 import { creerExposition } from "./modeleVoiture.ts";
+import { dessinerLogo } from "./logos.ts";
 import { MOTOS } from "./motos.ts";
-import { VOITURES } from "./voitures.ts";
+import { VOITURES, VOITURES_EN_VENTE } from "./voitures.ts";
 
 /** Distances (m) : bâtiment construit puis libéré, modèles exposés construits puis libérés. */
 export const PORTEES = { bati: 700, oubli: 900, expo: 170, rangement: 260 } as const;
@@ -25,12 +26,20 @@ function textureConcession(c: Concession): THREE.CanvasTexture {
   };
   const fond = css(c.couleur), clair = css(c.accent), marque = c.marques.length === 1 ? c.marques[0] : c.nom, genre = c.genre === "moto" ? "MOTOS" : "AUTOMOBILES";
   x.textAlign = "center"; x.textBaseline = "middle";
-  x.fillStyle = fond; x.fillRect(0, 0, 512, 128); ecrire(marque, 256, 66, 84, 470, clair);
+  x.fillStyle = fond; x.fillRect(0, 0, 512, 128);
+  const seule = c.marques.length === 1 && dessinerLogo(x, marque, 14, 14, 100, clair); ecrire(marque, seule ? 312 : 256, 66, 84, seule ? 370 : 470, clair);
   x.fillStyle = fond; x.fillRect(0, 128, 128, 128); x.fillStyle = clair; x.fillRect(0, 236, 128, 20);
   const mots = marque.length > 11 && marque.includes(" ") ? [marque.slice(0, marque.lastIndexOf(" ")), marque.slice(marque.lastIndexOf(" ") + 1)] : [marque];
-  mots.forEach((m, i) => ecrire(m, 64, 176 + (i - (mots.length - 1) / 2) * 30, 34, 116, clair)); ecrire(genre, 64, 218, 14, 112, clair);
+  if (seule) { dessinerLogo(x, marque, 30, 132, 68, clair); ecrire(marque, 64, 212, 26, 118, clair); }
+  else {
+    mots.forEach((m, i) => ecrire(m, 64, 160 + (i - (mots.length - 1) / 2) * 26, 30, 116, clair));
+    const l = c.marques.slice(0, 6), t = Math.min(28, 112 / l.length - 3); l.forEach((m, i) => dessinerLogo(x, m, 64 + (i - (l.length - 1) / 2) * (t + 4) - t / 2, 189, t, clair));
+  } ecrire(genre, 64, seule ? 228 : 230, seule ? 10 : 12, 112, clair);
   x.fillStyle = "#f3f5f7"; x.fillRect(128, 128, 384, 128); x.fillStyle = fond; x.fillRect(128, 128, 384, 10);
-  ecrire(c.marques.length > 1 ? c.marques.join("  ") : genre, 320, 194, 40, 350, fond);
+  // Multimarque : l'emblème de chaque marque vendue ; sinon l'emblème et le genre.
+  const n = Math.min(c.marques.length, 8);
+  if (n > 1) { const pas = Math.min(88, 364 / n), t = Math.min(66, pas - 6); c.marques.slice(0, n).forEach((m, i) => { const cx = 320 + (i - (n - 1) / 2) * pas; dessinerLogo(x, m, cx - t / 2, 186 - t / 2, t); ecrire(m, cx, 238, 15, pas - 4, fond); }); }
+  else { dessinerLogo(x, marque, 146, 152, 88); ecrire(genre, 372, 197, 36, 250, fond); }
   const t = new THREE.CanvasTexture(toile); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
@@ -138,7 +147,7 @@ export class SuiviConcessions {
   private vues: Vue[]; private attente = 0; private hote: THREE.Group; private sol: (x: number, z: number) => number;
   constructor(hote: THREE.Group, l: readonly Concession[], sol: (x: number, z: number) => number) {
     this.hote = hote; this.sol = sol;
-    this.vues = l.map((c) => ({ c, bati: null, expo: [], attendus: (c.genre === "moto" ? exposes(c, MOTOS) : exposes(c, VOITURES)).map((f) => ({ genre: c.genre, id: f.id })) }));
+    this.vues = l.map((c) => ({ c, bati: null, expo: [], attendus: (c.genre === "moto" ? exposes(c, MOTOS) : exposes(c, VOITURES_EN_VENTE)).map((f) => ({ genre: c.genre, id: f.id })) }));
   }
   /** Une construction par image au plus, les modèles exposés espacés de quelques images. */
   suivre(x: number, z: number) {

@@ -1,7 +1,11 @@
+import { VOITURES_BUS } from "./voituresBus.ts";
+import { VOITURES_SECOURS, type Secours } from "./voituresSecours.ts";
 import { baptiser } from "./marques.ts";
 import type { FichePneu } from "./physique/pneu.ts";
+import { PNEUS } from "./pneusVoitures.ts";
 import type { SpecTurbo, TypeSonMoteur } from "./physique/vehicule.ts";
 import { voituresDerivees } from "./voituresPlus.ts";
+import type { Service } from "./livrees.ts";
 import { REGLAGES, regler } from "./voituresReglages.ts";
 
 export type StyleCarrosserie = "citadine" | "compacte" | "coupe" | "berline" | "muscle" | "rallye" | "supercar" | "gt3rs" | "4x4"
@@ -14,6 +18,8 @@ export interface VisuelVoiture {
   aileron?: boolean;
   /** Silhouette et signature lumineuse particulières, dessinées par modeleVoiture.ts. */
   signature?: "gti7" | "s16" | "mx" | "swift";
+  /** Livrée de service posée à l'atelier (voir livrees.ts). */
+  service?: Service;
   /** Lumineux de toit et filets de portière. */
   taxi?: boolean;
   jantes: number;
@@ -24,8 +30,10 @@ export interface Hybride {
   kW: number; thermiqueKW: number;  // moteur électrique et moteur à essence
   coupleNm: number;                 // couple maximal à l'arbre, avant la réduction
   reduction: number;                // rapport fixe entre cet arbre et les roues
-  batterieWh: number;               // capacité utile
+  batterieWh: number;               // capacité
+  batterieKW: number;               // ce que la batterie fournit ou accepte : puissance du système moins celle de l'essence
   seuilVe: number;                  // km/h : au-delà, le thermique entraîne dès qu'on accélère
+  boutonVe: number;                 // km/h : limite du mode électrique choisi au bouton
 }
 
 export interface FicheVoiture {
@@ -51,6 +59,10 @@ export interface FicheVoiture {
   /** Volume de chargement et places passagers, si différents de la règle générale. */
   emport?: { tailleMax: "S" | "M" | "L" | "XL"; emplacements: number; poidsMaxKg: number };
   passagers?: number;
+  /** Véhicule de secours : rôle, équipement et citerne (voir secours.ts). */
+  secours?: Secours;
+  /** Transport de voyageurs : places assises et debout (voir lignesBus.ts). */
+  bus?: { places: number };
   masse: number; pilote: number;     // kg
   empattement: number; voie: number; // m
   longueur: number; largeur: number;
@@ -339,9 +351,17 @@ export const VOITURE_ELEC: FicheVoiture = {
 export const VOITURES: readonly FicheVoiture[] = [
   CITADINE, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC,
   ...voituresDerivees({ CITADINE, GTI, COUPE, BERLINE_L6, MUSCLE_V8, RALLYE, GT3_RS, SUPERCAR, QUATRE4, VOITURE_ELEC }),
+  ...VOITURES_SECOURS,
+  ...VOITURES_BUS,
 ];
 
-for (const f of VOITURES) regler(f, REGLAGES[f.id]);
+/** Ce que vendent et exposent les concessions : les véhicules de secours et les autobus se prennent au garage, jamais en vitrine. */
+export const VOITURES_EN_VENTE: readonly FicheVoiture[] = VOITURES.filter((f) => !f.secours && !f.bus);
+
+for (const f of VOITURES) {
+  regler(f, REGLAGES[f.id]);
+  const p = PNEUS[f.id]; if (p) { f.pneuAvant = { ...f.pneuAvant, largeur: p[0], gomme: p[2] }; f.pneuArriere = { ...f.pneuArriere, largeur: p[1], gomme: p[2] }; }
+}
 
 baptiser("voiture", VOITURES);
 

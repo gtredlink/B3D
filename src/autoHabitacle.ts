@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { geometries, type Caisse, type Geometries } from "./autoCaisse.ts";
 import { M, P, Soupe } from "./autoCoque.ts";
+import { posteSecours } from "./modeleSecours.ts";
 import { interieurDe } from "./interieurs.ts";
 
 const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, ex = 1, ey = 1, ez = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(ex, ey, ez));
@@ -53,11 +54,14 @@ export interface Habitacle {
   oeil: [number, number, number];
   /** Dessous du pavillon au-dessus de la tête du conducteur (99 si découvert) ; assise du siège : hauteur et position. */
   toit: number; siege: [number, number];
+  /** Dessus du plancher et plan des pédales (z) ; écarts en x, depuis le siège, des pieds gauche et droit. */
+  pieds: { sol: number; z: number; x: [number, number] };
 }
 
 export interface OptionsHabitacle { places: number; sport: boolean; ancien: boolean; electrique: boolean; ecossais: boolean; meplat: boolean; fin: number }
 
 export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
+  if (ca.secours) return posteSecours(ca, geometries);
   const { t, c, m, carene } = ca, so = new Soupe(), lum = new Soupe(), it = interieurDe(m, o, ca.couleur), seg = o.fin >= 1 ? 2 : 1;
   const decouvert = t.corps === "cabriolet" || t.corps === "barquette";
   const barquette = t.corps === "barquette";
@@ -638,5 +642,6 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     fixe: gFixe.opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, yVol, zVol), inclVolant,
     aiguille: geometries(ai).opaque, cadrans, suralim, echelles, nuit: gNuit.opaque, oeil: [xC, yOeil, zOeil],
     toit: decouvert ? 99 : plafondBoite(zOeil - 0.06, zOeil + 0.2, Math.abs(xC) + 0.08), siege: [Math.max(yPl + 0.12, yOeil - 0.74), zSiege],
+    pieds: { sol: yPl + 0.02, z: zB - 0.02, x: [-0.12, Math.min(0.15, demiInt(zB - 0.02, yPl + 0.17, 0.1) - xC)] },
   };
 }

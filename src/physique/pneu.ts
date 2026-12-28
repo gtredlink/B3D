@@ -17,6 +17,22 @@ export interface FichePneu {
   long?: number;
   /** Voitures : adhérence à l'accélération, même rapport (pneu arrière large, chauffé, posé par le transfert de charge). `long` si absent. */
   motricite?: number;
+  /** Voitures : largeur (mm) et type de gomme, qui font la tenue sous la pluie (voir pneusVoitures.ts). */
+  largeur?: number; gomme?: Gomme;
+}
+
+/** Route : sculptures profondes, silice. Semi : presque lisse. Ancienne : gomme et dessin d'avant 1990. Terrain : gros pavés. Lourd : camions et bus. */
+export type Gomme = "route" | "sport" | "semi" | "ancienne" | "terrain" | "lourd";
+/** Tenue sur route mouillée à basse vitesse, rapportée à celle du sol, puis part perdue à grande vitesse quand l'eau n'est plus chassée. */
+const PLUIE: Record<Gomme, readonly [number, number]> = { route: [1.15, 0.2], sport: [1.12, 0.25], semi: [0.97, 0.38], ancienne: [0.97, 0.26], terrain: [1.0, 0.2], lourd: [1.1, 0.12] };
+
+/**
+ * Tenue du pneu sur une route mouillée, rapportée à l'adhérence du sol mouillé. `charge` : poids porté à l'arrêt (N) ; `vitesse` en m/s.
+ * Un pneu large et peu chargé flotte plus tôt : il a davantage d'eau à chasser et moins de poids pour le faire.
+ */
+export function tenueMouillee(p: FichePneu, charge: number, vitesse: number): number {
+  const [base, perte] = PLUIE[p.gomme ?? "route"], appui = charge / (p.largeur ?? 205), flotte = 27 * borne(appui / 17, 0.5, 2.2) ** 0.35;
+  return base * (1 - perte * lisse(0.45 * flotte, 1.55 * flotte, Math.abs(vitesse)));
 }
 
 export interface Effort {

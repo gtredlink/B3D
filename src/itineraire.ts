@@ -15,41 +15,63 @@ export function poserRepere(x: number, z: number, rayon: number, lieux: readonly
 }
 export const RAYON_ARRIVEE_REPERE = 28; // m
 
-interface Arete { vers: number; route: number; sens: 1 | -1; cout: number }
-interface Accroche { route: number; i: number; ecart: number }
+interface Accroche { route: number; i: number; ecart: number; d: number }
+/** Un tronçon parcouru dans un sens : c'est l'unité de calcul, pour ne jamais faire demi-tour sur une autoroute. */
+interface Arc { route: number; sens: 1 | -1; cout: number; vers: number }
 
 const longueurRoute = (r: TronconRoute) => r.points[r.points.length - 1].s - r.points[0].s;
 
-/** Plus court chemin en temps entre deux points, par les routes ouvertes. */
+/** Plus court chemin en temps entre deux points, par les routes ouvertes, dans le sens de circulation. */
 export class Guide {
   private routes: readonly TronconRoute[];
-  private graphe = new Map<number, Arete[]>();
+  private arcs: Arc[] = [];
+  private departs = new Map<number, number[]>();
+  /** x, z de chaque point de chaque route, et rang du premier point de chacune. */
+  private places: Float64Array;
+  private debuts: number[] = [];
 
   constructor(routes: readonly TronconRoute[]) {
     this.routes = routes;
+    this.places = new Float64Array(2 * routes.reduce((n, r) => n + r.points.length, 0));
+    let n = 0; for (const r of routes) { this.debuts.push(n); for (const p of r.points) { this.places[2 * n] = p.x; this.places[2 * n++ + 1] = p.z; } }
     routes.forEach((r, route) => {
       if (r.noeudDepart === undefined || r.noeudArrivee === undefined || r.points.length < 2) return;
       const cout = this.duree(route, longueurRoute(r));
-      this.relier(r.noeudDepart, { vers: r.noeudArrivee, route, sens: 1, cout });
-      if (!r.sensUnique) this.relier(r.noeudArrivee, { vers: r.noeudDepart, route, sens: -1, cout });
+      this.noter(r.noeudDepart, { route, sens: 1, cout, vers: r.noeudArrivee });
+      if (!r.sensUnique) this.noter(r.noeudArrivee, { route, sens: -1, cout, vers: r.noeudDepart });
     });
   }
 
-  private relier(n: number, a: Arete) { const l = this.graphe.get(n); if (l) l.push(a); else this.graphe.set(n, [a]); }
+  private noter(n: number, a: Arc) { const k = this.arcs.push(a) - 1, l = this.departs.get(n); if (l) l.push(k); else this.departs.set(n, [k]); }
   private duree(route: number, longueur: number) {
     const r = this.routes[route];
     return longueur / (r.vitesseMax / 3.6) * (r.id.startsWith("circuit") ? 4 : r.surface === "terre" || r.surface === "gravier" ? 1.6 : 1);
   }
 
   private accrocher(x: number, z: number): Accroche | null {
-    let mieux: Accroche | null = null;
-    this.routes.forEach((r, route) => {
-      for (let i = 0; i < r.points.length; i++) {
-        const p = r.points[i], ecart = Math.hypot(p.x - x, p.z - z);
-        if (!mieux || ecart < mieux.ecart) mieux = { route, i, ecart };
-      }
-    });
-    return mieux;
+    // Tous les points de la carte à la suite : lus à chaque recalcul du guidage, ils doivent l'être vite
+    const P = this.places; let k = -1, d2 = Infinity;
+    for (let i = 0; i < P.length; i += 2) { const dx = P[i] - x, dz = P[i + 1] - z, e = dx * dx + dz * dz; if (e < d2) { d2 = e; k = i / 2; } }
+    if (k < 0) return null;
+    let route = 0; while (route < this.debuts.length - 1 && this.debuts[route + 1] <= k) route++;
+    const i = k - this.debuts[route], p = this.routes[route].points[i];
+    return { route, i, ecart: Math.sqrt(d2), d: (z - p.z) * p.tx - (x - p.x) * p.tz };
+  }
+
+  /** Sens permis à cet endroit : un seul sur une bretelle ou le long d'un terre-plein, selon la chaussée où l'on se trouve. */
+  private sensEn(a: Accroche): (1 | -1)[] {
+    const r = this.routes[a.route];
+    return r.sensUnique ? [1] : r.terrePlein && Math.abs(a.d) > 0.5 ? [a.d > 0 ? 1 : -1] : [1, -1];
+  }
+
+  /** Peut-on enchaîner ces deux arcs ? Jamais de demi-tour sur une chaussée séparée ni au bout d'une bretelle. */
+  private enchaine(a: Arc, b: Arc): boolean {
+    const ra = this.routes[a.route], rb = this.routes[b.route];
+    if (a.route === b.route) return a.sens === b.sens;
+    if (!(ra.terrePlein && rb.terrePlein) && !ra.bretelle && !rb.bretelle) return true;
+    if (ra.bretelle === "sortie" || rb.bretelle === "entree") return true; // par le giratoire, tout est permis
+    const p = a.sens > 0 ? ra.points[ra.points.length - 1] : ra.points[0], q = b.sens > 0 ? rb.points[0] : rb.points[rb.points.length - 1];
+    return Math.hypot(p.x - q.x, p.z - q.z) > 90 || (p.tx * q.tx + p.tz * q.tz) * a.sens * b.sens > 0;
   }
 
   tracer(x0: number, z0: number, x1: number, z1: number): Itineraire | null {
@@ -61,37 +83,42 @@ export class Guide {
       return i <= k ? p.slice(i, k + 1) : p.slice(k, i + 1).reverse();
     };
     const finir = (morceaux: { x: number; z: number }[][]): Itineraire => {
-      const points = [...morceaux.flat().map((p) => ({ x: p.x, z: p.z })), { x: x1, z: z1 }];
+      const bruts = morceaux.flat(), points: { x: number; z: number }[] = [];
+      // Entre l'autoroute et une bretelle, le tracé change de file en biais sur quelques dizaines de mètres
+      for (const p of bruts) { const q = points[points.length - 1], n = q ? Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) / 20) : 1; for (let i = 1; i < n; i++) points.push({ x: q.x + ((p.x - q.x) * i) / n, z: q.z + ((p.z - q.z) * i) / n }); points.push({ x: p.x, z: p.z }); }
+      points.push({ x: x1, z: z1 });
       let longueur = 0;
       for (let i = 1; i < points.length; i++) longueur += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
       return { points, longueur };
     };
-    if (A.route === B.route && (!ra.sensUnique || B.i >= A.i)) return finir([troncon(A.route, A.i, B.i)]);
+    const sA = this.sensEn(A), sB = this.sensEn(B);
+    if (A.route === B.route && sA.some((s) => sB.includes(s) && (B.i - A.i) * s >= 0)) return finir([troncon(A.route, A.i, B.i)]);
+    if (A.route === B.route && Math.abs(B.i - A.i) < 3) return finir([[]]); // en face, de l'autre côté du terre-plein
 
-    const s = (r: TronconRoute, i: number) => r.points[i].s - r.points[0].s;
-    // Dijkstra : une trentaine de nœuds, une simple recherche du minimum suffit.
-    const cout = new Map<number, number>(), venu = new Map<number, { de: number; a: Arete } | null>(), faits = new Set<number>();
-    const ouvrir = (n: number | undefined, c: number) => { if (n !== undefined && c < (cout.get(n) ?? Infinity)) { cout.set(n, c); venu.set(n, null); } };
-    ouvrir(ra.noeudArrivee, this.duree(A.route, longueurRoute(ra) - s(ra, A.i)));
-    if (!ra.sensUnique) ouvrir(ra.noeudDepart, this.duree(A.route, s(ra, A.i)));
-    for (;;) {
-      let n = -1, c = Infinity;
-      for (const [k, v] of cout) if (!faits.has(k) && v < c) { n = k; c = v; }
-      if (n < 0) break;
-      faits.add(n);
-      for (const a of this.graphe.get(n) ?? []) if (c + a.cout < (cout.get(a.vers) ?? Infinity)) { cout.set(a.vers, c + a.cout); venu.set(a.vers, { de: n, a }); }
-    }
-    const parDebut = rb.noeudDepart !== undefined ? (cout.get(rb.noeudDepart) ?? Infinity) + this.duree(B.route, s(rb, B.i)) : Infinity;
-    const parFin = rb.noeudArrivee !== undefined && !rb.sensUnique ? (cout.get(rb.noeudArrivee) ?? Infinity) + this.duree(B.route, longueurRoute(rb) - s(rb, B.i)) : Infinity;
-    if (parDebut === Infinity && parFin === Infinity) return null;
-    let n = parDebut <= parFin ? rb.noeudDepart! : rb.noeudArrivee!;
-    const morceaux = [troncon(B.route, parDebut <= parFin ? 0 : rb.points.length - 1, B.i)];
-    for (let e = venu.get(n); e; e = venu.get(n)) {
-      const fin = this.routes[e.a.route].points.length - 1;
-      morceaux.unshift(e.a.sens > 0 ? troncon(e.a.route, 0, fin) : troncon(e.a.route, fin, 0));
-      n = e.de;
-    }
-    morceaux.unshift(troncon(A.route, A.i, n === ra.noeudArrivee && (ra.noeudDepart !== n || ra.sensUnique || s(ra, A.i) > longueurRoute(ra) / 2) ? ra.points.length - 1 : 0));
+    const s = (r: TronconRoute, i: number) => r.points[i].s - r.points[0].s, nA = this.arcs.length;
+    // Dijkstra sur les arcs. `de` : arc précédent, ou -1 / -2 pour un départ dans le sens du tracé ou à rebours.
+    const cout = new Float64Array(nA).fill(Infinity), de = new Int32Array(nA), tas: [number, number][] = [];
+    const pousser = (c: number, k: number) => { let i = tas.push([c, k]) - 1; for (; i > 0; ) { const p = (i - 1) >> 1; if (tas[p][0] <= c) break; tas[i] = tas[p]; i = p; } tas[i] = [c, k]; };
+    const tirer = () => { const haut = tas[0], e = tas.pop()!; if (tas.length) { let i = 0; for (;;) { let f = 2 * i + 1; if (f >= tas.length) break; if (f + 1 < tas.length && tas[f + 1][0] < tas[f][0]) f++; if (tas[f][0] >= e[0]) break; tas[i] = tas[f]; i = f; } tas[i] = e; } return haut; };
+    // Arrivée : le meilleur bout de tronçon qui atteint B
+    let fin = Infinity, arcFin = -3, sensFin: 1 | -1 = 1;
+    const essayer = (a: Arc, k: number, c: number) => {
+      for (const sens of sB) if ((sens > 0 ? rb.noeudDepart : rb.noeudArrivee) === a.vers) {
+        const b: Arc = { route: B.route, sens, cout: 0, vers: -1 }; if (!this.enchaine(a, b)) continue;
+        const t = c + this.duree(B.route, sens > 0 ? s(rb, B.i) : longueurRoute(rb) - s(rb, B.i)); if (t < fin) { fin = t; arcFin = k; sensFin = sens; }
+      }
+    };
+    const suivre = (a: Arc, k: number, c: number) => {
+      essayer(a, k, c);
+      for (const q of this.departs.get(a.vers) ?? []) { const b = this.arcs[q], t = c + b.cout; if (t < cout[q] && this.enchaine(a, b)) { cout[q] = t; de[q] = k; pousser(t, q); } }
+    };
+    for (const sens of sA) { const n = sens > 0 ? ra.noeudArrivee : ra.noeudDepart; if (n !== undefined) suivre({ route: A.route, sens, cout: 0, vers: n }, sens > 0 ? -1 : -2, this.duree(A.route, sens > 0 ? longueurRoute(ra) - s(ra, A.i) : s(ra, A.i))); }
+    while (tas.length) { const [c, k] = tirer(); if (c >= fin) break; if (c <= cout[k]) suivre(this.arcs[k], k, c); }
+    if (fin === Infinity) return null;
+    const morceaux = [troncon(B.route, sensFin > 0 ? 0 : rb.points.length - 1, B.i)];
+    let k = arcFin;
+    for (; k >= 0; k = de[k]) { const a = this.arcs[k], n = this.routes[a.route].points.length - 1; morceaux.unshift(a.sens > 0 ? troncon(a.route, 0, n) : troncon(a.route, n, 0)); }
+    morceaux.unshift(troncon(A.route, A.i, k === -1 ? ra.points.length - 1 : 0));
     return finir(morceaux);
   }
 }

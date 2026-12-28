@@ -326,7 +326,15 @@ const CALAGES: Record<string, Partial<ProfilMoteur>> = {
   twin360: { poids: [1, 0.96], ordres: [1.0, 2.0, 3.0, 4.0], ordresGain: [0.50, 0.30, 0.12, 0.06] },
   // V4 étroit à vilebrequin à 180° : ordres 1 et 3 absents, demi-ordres 1,5 et 2,5 rauques autour de l'ordre 2
   v4: { ordres: [0.5, 1.5, 2.0, 2.5], ordresGain: [0.26, 0.40, 0.38, 0.22] },
+  // Six-cylindres de poids lourd : une explosion tous les 120°, ordre 3 plein et régulier, claquement d'injection rond et étouffé par le carter
+  diesel: { poids: [1.1, 0.94, 1.05, 0.92, 1.07, 0.93], ordres: [0.5, 1.5, 3.0, 6.0], ordresGain: [0.14, 0.24, 0.52, 0.16], harmoniqueGain: 0.14, h3: 0.16, pulseGain: 0.7, claque: 0.38, grain: 0.22, souffle: 0.05, admission: 0.06, barkHz: 620, barkDb: 2, cutoffBase: 800, cutoffMax: 1700 },
 };
+/** Retouches propres à un modèle, appliquées à la voix de sa famille avant qu'elle ne soit déclinée. */
+const REGLAGES_VOIX: Record<string, Partial<ProfilMoteur>> = {
+  // Fourgon à injection moderne, cabine isolée : quatre coups presque égaux, ordre 2 rond, claquement feutré, rien de râpeux dans les tours
+  ambulance: { poids: [1.08, 0.93, 1.04, 0.95], freqDebut: 142, freqPot: 56, decay: 30, h2: 0.34, h3: 0.12, pulseGain: 0.74, ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.10, 0.14, 0.52, 0.12], harmoniqueGain: 0.10, claque: 0.34, grain: 0.22, souffle: 0.05, admission: 0.05, bodyHz: 78, barkHz: 560, barkDb: 1.5, cutoffBase: 750, cutoffMax: 1450 },
+};
+
 /** Boxer à collecteurs égaux : les deux bancs arrivent régulièrement au pot, il gronde sans le battement des collecteurs inégaux. */
 const BOXER_EGAL: Partial<ProfilMoteur> = { angles: [0, 180, 360, 540], poids: [1.06, 0.92, 1.03, 0.94], ordres: [1.0, 2.0, 3.0, 4.0], ordresGain: [0.22, 0.54, 0.10, 0.12] };
 
@@ -345,9 +353,23 @@ function asseoirGraves(p: ProfilMoteur, typeSon: TypeSonMoteur, genre: "moto" | 
   return basse < 0.02 ? p : { ...p, basse, basseHz: Math.max(33, Math.min(58, 47 * (400 / unitaire) ** 0.3)), bodyDb: p.bodyDb + 1.8 * gros * peu };
 }
 
+/**
+ * Moteur à cycle Atkinson d'une hybride : soupapes refermées tard, peu de pression à l'échappement, silencieux et capot bien isolés.
+ * Un ronron rond et lointain : coups adoucis, aucun éclat métallique, ni admission ni pétarade, aigus coupés tôt même à pleine charge.
+ */
+function feutrer(p: ProfilMoteur): ProfilMoteur {
+  return {
+    ...p, freqDebut: p.freqDebut * 0.86, freqPot: p.freqPot * 0.88, h2: p.h2 * 0.6, h3: p.h3 * 0.35, pulseGain: p.pulseGain * 0.42,
+    ordresGain: p.ordresGain.map((g, i) => g * [1.1, 0.8, 0.4, 0.2][i]), harmoniqueGain: p.harmoniqueGain * 0.4,
+    grain: 0.08, admission: 0, metal: 0, souffle: p.souffle * 0.3, pop: 0,
+    bodyDb: 3, barkHz: p.barkHz * 0.7, barkDb: -5, cutoffBase: 340, cutoffMax: 720, gain: p.gain * 0.47,
+  };
+}
+
 /** Profil acoustique d'un véhicule : réglé à la main pour les modèles de référence, décliné de son architecture pour les autres. */
 export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
   const p = asseoirGraves(profilDeBase(id, typeSon, genre, fiche), typeSon, genre, fiche);
+  if (fiche && /atkinson/i.test(fiche.architecture)) return feutrer(p);
   if (p.electrique || p.grain !== undefined) return p;
   // Voix sans réglage de grain propre : dosage selon l'architecture, timbre un peu plus ouvert.
   const grain = GRAIN[typeSon] ?? 0.3;
@@ -365,6 +387,7 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
   };
   const calage = fiche && voixDe(fiche.architecture, genre).angles;
   if (calage) Object.assign(p, CALAGES[`${typeSon}${calage.length === 2 ? calage[1] : ""}`], { angles: calage });
+  if (genre === "voiture" && REGLAGES_VOIX[id]) Object.assign(p, REGLAGES_VOIX[id]);
 
   if (genre === "moto") {
     switch (id) {
@@ -481,6 +504,9 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       return { ...p, elecFreq: 157, gain: 0.36 };
     case "onyx":
       return fiche ? decliner({ ...p, ...BOXER_EGAL, h2: 0.24, pulseGain: 0.66, pop: 0.45 }, id, typeSon, genre, fiche) : { ...p, ...BOXER_EGAL };
+    case "emissaire_elec":
+      // Utilitaire électrique : souffle rond, un cheveu au-dessus des berlines de même puissance
+      return { ...p, elecFreq: 178, gain: 0.34 };
     case "eclair_r2":
       return { ...p, elecFreq: 104, gain: 0.27 };
     case "isar343":
