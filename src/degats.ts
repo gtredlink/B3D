@@ -83,6 +83,8 @@ export function raclerDegats(e: EtatDegats, cote: number, toit: boolean, v: numb
 export const SEUIL_TOLE = 1.6;
 /** Choc encaissé à partir duquel une moto éclate en morceaux, m/s (160 km/h). En dessous : tôle pliée et quelques pièces perdues. */
 export const ECLATEMENT_MOTO = 160 / 3.6;
+/** Au-delà, la roue avant d'une moto reculée par le choc touche le moteur et freine, m/s encaissés (49 km/h). */
+export const FROTTEMENT_ROUE = 13.5;
 /** Robustesse : part du choc réellement encaissée par la mécanique. Un peu d'indulgence, pour que le jeu reste jouable après un accrochage. */
 export const ROBUSTESSE = 0.8;
 /** Au-delà, le choc casse les feux qu'il touche, m/s encaissés (environ 20 km/h). En dessous, on repart avec une bosse et ses phares. */
@@ -234,6 +236,8 @@ export function appliquerImpactDegats(
     if (intensite > 5.5) {
       e.tirage = borne(e.tirage + (xLocal >= 0 ? 1 : -1) * delta * 0.55, -1, 1);
     }
+    // Gros choc de face : la roue avant frotte contre le moteur dès 50 km/h environ, au plus fort vers 80. Un petit choc n'y touche pas.
+    if (zone === "avant" && choc > FROTTEMENT_ROUE) { roueTouchee = 0; e.roues[0] = borne(Math.hypot(e.roues[0], (choc - FROTTEMENT_ROUE) / 9), 0, 1); }
     if (!e.phareCasse && (intensite > 7.5 || e.avant > 0.45)) {
       e.phareCasse = true;
       phareBrise = true;

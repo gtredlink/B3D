@@ -6,7 +6,7 @@ import { Voiture } from "../src/physique/voiture.ts";
 import { VOITURES, voitureParId } from "../src/voitures.ts";
 
 const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
-const HYBRIDES = ["shizuku", "yamaneko", "kotori", "minato", "hayama", "kazoku"];
+const HYBRIDES = ["shizuku", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku"];
 const creer = (id: string, v = 0) => { const c = new Voiture(voitureParId(id)); c.placer(0, 0, 0, sol, v); return c; };
 function rouler(c: Voiture, s: number, cmd: Partial<Commandes>, suivi?: () => void) {
   for (let i = 0; i < s * 1000; i++) { c.pas({ ...COMMANDES_NEUTRES, ...cmd }, sol); suivi?.(); }
@@ -47,7 +47,9 @@ for (const id of HYBRIDES) {
   test(`hybride ${id} : le freinage recharge, la charge reste entre 0 et 1`, () => {
     const c = creer(id, 25); c.batterie = 0.5;
     rouler(c, 4, { freinAvant: 0.5 });
-    assert.ok(c.batterie > 0.52, `charge ${c.batterie}`);
+    // Énergie rendue, pas part de charge : les premières générations ont une plus grosse batterie, qui accepte moins de puissance.
+    const wh = (c.batterie - 0.5) * c.fiche.hybride!.batterieWh;
+    assert.ok(wh > 15, `${wh.toFixed(1)} Wh récupérés`);
     for (const [depart, cmd] of [[0.999, { freinAvant: 0.6 }], [0.001, { gaz: 1 }]] as const) {
       const v = creer(id, 30); v.batterie = depart;
       rouler(v, 6, cmd, () => assert.ok(v.batterie >= 0 && v.batterie <= 1));

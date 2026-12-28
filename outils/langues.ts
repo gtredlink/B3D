@@ -8,7 +8,7 @@ import { VOITURES } from "../src/voitures.ts";
 const racine = new URL("../", import.meta.url);
 const lire = (f: string) => readFileSync(new URL(f, racine), "utf8");
 // Fichiers qui écrivent du texte à l'écran.
-const SOURCES = ["vieBus", "lignesBus", "vieSecours", "interventions", "main", "showroom", "reperesCarte", "acces", "scenarios", "livraisons", "lieux", "garage", "usure", "valeur", "enseignes", "entrees", "mobile", "hud", "heure", "camera", "sauvegarde", "figures", "physique/aides", "physique/boite", "physique/energie", "panneauEnergie", "panneauRegulateur", "physique/regulateur", "physique/moto"];
+const SOURCES = ["vieBus", "lignesBus", "vieSecours", "interventions", "main", "showroom", "reperesCarte", "acces", "scenarios", "livraisons", "lieux", "garage", "usure", "valeur", "enseignes", "entrees", "mobile", "hud", "heure", "camera", "sauvegarde", "figures", "physique/aides", "physique/boite", "physique/energie", "panneauEnergie", "panneauRegulateur", "physique/regulateur", "physique/moto", "traficKarts"];
 const propres = new Set([...MOTOS, ...VOITURES].flatMap((f) => [f.nom, f.architecture, f.description, f.marque ?? ""]));
 // Noms propres, noms de touches, polices et panneau de mesures : laissés tels quels.
 for (const s of ["Col des Cimes", "Ligne droite A1", "Piste 4×4 / Trail", "Autodrome (Circuit)", "Garage AD", "C'est sûr", "Boulon & Fils", "La Clé de Douze", "Bielle Époque", "Bielles & Béquilles", "Segoe UI", "Space", "Semicolon", "Backspace", "Escape", "Enter", "Orientation", "Mouvement", "Accelerometer", "Ultra", "Burn", "Dérapage", "Wheeling", "Stoppie"]) propres.add(s);

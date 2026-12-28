@@ -1,4 +1,6 @@
 /** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
+import { texteAutonomie } from "./autonomie.ts";
+import { t } from "./langues.ts";
 import { chargeAffichee } from "./panneauEnergie.ts";
 import { enseigneDe, garagesPour } from "./enseignes.ts";
 import { accrocher, prises, toucher } from "./acces.ts";
@@ -31,6 +33,10 @@ export interface ContexteHud {
   /** Limitation du tronçon où l'on roule, km/h ; rien sur un circuit ou hors de la route. */
   limite?: number | null;
   regulateur?: Regulateur;
+  /** Consommation moyenne depuis la prise en main et kilomètres restants. */
+  trajet?: { moyenne: number | null; autonomie: number | null };
+  /** Kilométrage total du véhicule. */
+  kilometrage?: number | null;
   itineraire?: Itineraire | null;
   /** Repère posé par le joueur sur la grande carte. */
   repere?: Repere | null;
@@ -154,6 +160,8 @@ function tracerItineraire(c: CanvasRenderingContext2D, it: Itineraire | null | u
 /** La voiture hybride, sinon rien. */
 const hybride = (m: Vehicule) => (m.fiche as Voiture["fiche"]).hybride ? m as unknown as Voiture : null;
 /** « D3 » : mode de boîte puis rapport engagé ; en manuel, le rapport seul. Hybride à variation continue : « D ». */
+const texteKilometrage = (ctx: ContexteHud) => ctx.kilometrage == null ? "" : `${t("total")} ${ctx.kilometrage < 100 ? ctx.kilometrage.toFixed(1).replace(".", ",") : Math.floor(ctx.kilometrage).toLocaleString("fr-FR")} km`;
+const textesTrajet = (ctx: ContexteHud): [string, string] => [ctx.trajet?.moyenne != null ? `${t("moy.")} ${ctx.trajet.moyenne.toFixed(1).replace(".", ",")}` : "", ctx.trajet?.autonomie != null ? `${t("reste")} ${texteAutonomie(ctx.trajet.autonomie)}` : ""];
 const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? (m.energie?.niveau ? "B" : "D") : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport || (m as { recul?: boolean }).recul ? "R" : "N";
 const etapeMission = (m: MissionLivraison) => {
   const prise = m.statut === "a_recuperer";
@@ -301,10 +309,12 @@ export class Hud {
 
     c.font = `700 ${10.5 * s}px ${POLICE}`;
     c.textAlign = "right";
-    c.fillStyle = m.absActif > 0.05 ? OR : m.aides.abs ? GRIS : "rgba(255,255,255,0.2)";
+    c.fillStyle = m.absActif > 0.05 ? OR : m.abs ? GRIS : "rgba(255,255,255,0.2)";
     c.fillText("ABS", x + 252 * s, y + 107 * s);
-    c.fillStyle = m.tcActif > 0.08 ? OR : m.aides.antipatinage ? GRIS : "rgba(255,255,255,0.2)";
+    c.fillStyle = m.tcActif > 0.08 ? OR : m.tc ? GRIS : "rgba(255,255,255,0.2)";
     c.fillText("TC", x + 283 * s, y + 107 * s);
+    // Barré : le modèle ne l'a pas.
+    if (m.aides.origine) for (const [absent, droite, large] of [[!m.electronique.abs, 252, 23], [!m.electronique.tc, 283, 15]] as const) if (absent) { c.fillStyle = "rgba(255,255,255,0.55)"; c.fillRect(x + (droite - large - 1) * s, y + 102.6 * s, (large + 2) * s, 1.6 * s); }
 
     // Carburant / Batterie
     const ratio = m.consoFacteur === 0 ? 1 : borne(m.carburant / Math.max(0.1, m.capaciteReservoir), 0, 1);
@@ -338,6 +348,10 @@ export class Hud {
       c.textAlign = "right";
       c.fillText(m.vitesse > 1.5 ? `${m.consoInst.toFixed(1).replace(".", ",")} ${m.electrique ? "kWh" : "L/100"}` : `${m.consoHeure.toFixed(1).replace(".", ",")} ${m.electrique ? "kW" : "L/h"}`, x + 283 * s, y + 131 * s);
     }
+    const [moy, reste] = textesTrajet(ctx);
+    c.textAlign = "right"; c.font = `600 ${10 * s}px ${POLICE}`; c.fillStyle = GRIS;
+    c.fillText([moy, reste].filter(Boolean).join(" · "), x + 283 * s, y + 144 * s);
+    c.textAlign = "left"; c.fillText(texteKilometrage(ctx), x + 14 * s, y + 144 * s);
     c.restore();
 
     // --- Schéma de dégâts (visible dès qu'il y a un choc > 5 %)
@@ -516,6 +530,12 @@ export class Hud {
     const l = c.measureText(n).width;
     c.font = `600 ${9 * dpr}px ${POLICE}`; c.fillStyle = GRIS; c.fillText(u, xg + l + 3 * dpr, y);
     if (ctx.eco) { c.textAlign = "right"; c.font = `700 ${10 * dpr}px ${POLICE}`; c.fillStyle = ctx.ecoTenu === false ? ROUGE : VERT; c.fillText(ctx.eco, xd, y); }
+    else {
+      // Moyenne et autonomie côte à côte quand la place le permet, sinon l'une puis l'autre ; le kilométrage passe à son tour.
+      const [moy, reste] = textesTrajet(ctx); c.textAlign = "right"; c.font = `600 ${9 * dpr}px ${POLICE}`;
+      const libre = xd - xg - l - 46 * dpr, tout = [moy, reste].filter(Boolean).join(" · "), tour = Math.floor(performance.now() / 4000) % 4, km = texteKilometrage(ctx), regul = ctx.regulateur?.present && (ctx.regulateur.actif || ctx.regulateur.consigne);
+      c.fillText(km && tour === 3 ? km : !regul && c.measureText(tout).width < libre ? tout : moy && tour === 0 ? moy : reste || moy, xd, y);
+    }
     c.restore();
   }
 
@@ -818,7 +838,7 @@ export class Hud {
   private dessinerMinimapCompacte(m: Vehicule, ctx: ContexteHud, mx: number, my: number, taille: number, dpr: number) {
     const c = this.c;
     this.zoneMinimap = { x: mx / dpr, y: my / dpr, w: taille / dpr, h: taille / dpr };
-    const rayon = ctx.carte.estPiste ? 280 : 540;
+    const rayon = ctx.carte.circuit?.karting ? 110 : ctx.carte.estPiste ? 280 : 540;
     const echelle = taille / (2 * rayon);
     const cx = mx + taille / 2;
     const cy = my + taille / 2;
@@ -935,7 +955,7 @@ export class Hud {
     const my = Math.round(14 * dpr);
     this.zoneMinimap = { x: mx / dpr, y: my / dpr, w: taille / dpr, h: taille / dpr };
 
-    const rayon = ctx.carte.estPiste ? 280 : 580;
+    const rayon = ctx.carte.circuit?.karting ? 120 : ctx.carte.estPiste ? 280 : 580;
     const echelle = taille / (2 * rayon);
     const cx = mx + taille / 2;
     const cy = my + taille / 2;
@@ -1081,6 +1101,7 @@ function cadrerCarte(carte: Carte) {
   if (vueCarte.carte === carte) return;
   Object.assign(vueCarte, { carte, x: 0, z: 0, rayon: carte.rayon * 0.94, zoom: 1 });
   if (carte.estPiste) { Object.assign(vueCarte, { x: 715, z: -160, rayon: 880 }); return; }
+  if (carte.circuit?.karting) { const c = carte.circuit.points, X = c.points.map((q) => q.x), Z = c.points.map((q) => q.z), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z); Object.assign(vueCarte, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, rayon: Math.max(x1 - x0, z1 - z0) / 2 + 15 }); return; }
   if (carte.rayon < 6000) return;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const r of carte.routes) for (const p of r.points) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
@@ -1232,7 +1253,7 @@ export function dessinerGrandeCarte(
   if (!carte.estPiste) {
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
     c.drawImage(cacheFondCarte.canvas, toX(-carte.rayon), toY(-carte.rayon), 2 * carte.rayon * scale, 2 * carte.rayon * scale);
-    if (zoom > 1.4 && !vueCarte.geste) { c.fillStyle = mer; c.fillRect(0, 0, W, H); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
+    if ((zoom > 1.4 || carte.circuit?.karting) && !vueCarte.geste) { c.fillStyle = mer; c.fillRect(0, 0, W, H); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
   }
 
   // Réseau : bordures, puis chaussées, puis axes. Tracé route par route, les carrefours paraissaient coupés.

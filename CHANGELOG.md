@@ -2,6 +2,57 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.21 (28 décembre 2026)
+
+### Conduite, aides et réglages
+
+- Niveau Réaliste : chaque véhicule a l'électronique du vrai modèle à son époque, et rien de plus. Une supercar des années 80 roule sans ABS ni antipatinage, une compacte récente a tout. Ce qui manque est annoncé, barré au compteur et marqué « non équipé » dans le menu ; décocher « Équipement d'origine » le rend.
+- ABS : au freinage à fond, les roues ne crissent plus comme si elles étaient bloquées. On entend, et on sent dans la manette, le battement grave et rapide du système. Sans ABS, les roues bloquent et crissent.
+- Motos sans aides : au clavier, la main dose le frein juste avant le blocage ; gaz ouverts, la roue avant se lève sans retourner la moto.
+- Régulateur adaptatif : distances plus courtes (0,9 s, 1,5 s et 2,2 s), réactions plus vives quand celui de devant freine ou repart, et seulement les véhicules de votre voie. Un deux-roues est suivi où qu'il roule dans sa file.
+- Freinage d'urgence des voitures, seulement quand le régulateur adaptatif est enclenché ; il cède à un coup d'accélérateur franc.
+- Premier lancement : aides « Accessible », entretien et carburant réalistes, mini-carte dans le sens de la marche ; sur un téléphone, pédales à l'écran et direction au curseur. Une partie déjà commencée garde ses réglages.
+
+### Hybrides et électriques
+
+- Hybrides : les deux moteurs poussent ensemble dès une accélération moyenne ; la position B retient nettement plus, y compris à vive allure, et la dernière génération a trois forces de récupération.
+- Panneau des hybrides : il dit qui travaille (ÉLEC., ESSENCE, LES DEUX, CHARGE, RÉCUP.), avec la consommation électrique du moment, la charge et la capacité de la batterie.
+- Hybrides : voix électrique et moteur à essence plus présents, audibles sur un téléphone.
+- Électriques : trois niveaux de récupération nettement différents, montrés par des points (R ●●○), et une vraie conduite à une pédale (bouton 1P) qui freine plus fort que tous les niveaux et arrête la voiture sans toucher au frein.
+
+### Compteur
+
+- Tous les véhicules : consommation moyenne et autonomie restante au compteur.
+- Kilométrage du véhicule au compteur, et sur les fiches de votre garage.
+- Compteur kilométrique accélérable (×1 à ×100), à part de l'usure.
+
+### Véhicules
+
+- Nouvelle moto : Tournemire Butor 500, grosse monocylindre française des années 1930. Fourche à parallélogramme, arrière rigide, freins à tambour et ralenti qui se compte coup par coup.
+- Shizuku V redessinée, et deux générations de plus : Shizuku II (2004) et Shizuku III (2009), compteur au milieu de la planche, courantes en ville et chez les taxis.
+- Griffe 1.9 : ligne, face avant, feux, montant arrière, baguettes à liseré rouge, jantes à trous et habitacle à moquette rouge refaits.
+- Héritage 4.0 : profil refait. Pare-brise plus droit, cabine plus longue, toit qui descend d'une seule courbe jusqu'au bouclier.
+- Banquettes arrière à leur vraie largeur dans toutes les voitures, entre les garnitures et les passages de roue ; les coupés 2+2 et la Shizuku 2.0 ont maintenant la leur.
+
+### Karting
+
+- Karting des Trois Ormes (bac à sable) : piste de 1,5 km dans le sens horaire, avec barrières plastiques, piles de pneus, stands et terrasse. Un kart de location de 14 ch y est prêté : essieu rigide, freins à l'arrière seulement, embrayage centrifuge. Chrono par secteurs et meilleur tour gardé.
+- Jusqu'à 12 autres karts, avec le même châssis et la même mécanique que le vôtre : allure et conduite réglables, courses de 3, 5 ou 10 tours.
+
+### Accidents
+
+- Motos accidentées : de face, la fourche plie sous le té, la roue recule jusqu'au moteur et se voile, puis le cadre cède, selon la vitesse. De biais, la fourche se tord ; de côté ou de dos, guidon, bras oscillant et roue arrière se faussent. Après un gros choc, la roue avant frotte : la moto perd de l'allure mais repart toujours. Les motos de la circulation plient aussi.
+
+### Route, écran et site
+
+- Terre-plein des autoroutes en béton, sans herbe qui semblait gagner le bitume.
+- Téléportation par la carte : on arrive sur la chaussée visée, pont ou route du dessous, jamais caché sous un ouvrage. Une partie reprise à contresens sur une autoroute repart dans le bon sens.
+- Commandes tactiles : glisser le doigt en bas de l'écran, autour des pédales et des boutons, ne fait plus tourner la vue. Au centre, rien ne change.
+- Téléphone tenu droit : les six onglets du menu sont tous visibles ; « Commandes », avec les réglages du téléphone, était caché au bout d'une bande à faire défiler.
+- Écran tourné avec le bouton de rotation : le sens choisi est gardé au retour du menu.
+- Vue verrouillée : la vue libre reste dans le choix des vues et se tourne toujours au doigt ou à la souris.
+- Site : au lancement, la dernière version en ligne est chargée même si le navigateur avait gardé l'ancienne. Un onglet laissé ouvert prévient qu'une version plus récente existe.
+
 ## 0.1.20 (28 décembre 2026)
 
 - Motos : un peu plus d'inertie à la mise sur l'angle, davantage sur les plus lourdes, et une main qui tremble sur le stick ne secoue plus la machine. En vue casque, le regard ne rend plus les petites corrections.

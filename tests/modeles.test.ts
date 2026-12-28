@@ -1,4 +1,5 @@
 import { articulations, Conducteur } from "../src/autoConducteur.ts";
+import { anomaliesBanquette, mesurerBanquette, placesDe } from "../outils/banquettes.ts";
 import { borner, controler, typeDe } from "../src/autoGabarits.ts";
 import { coter, tracer } from "../src/autoStyles.ts";
 import { ModeleVoiture } from "../src/modeleVoiture.ts";
@@ -397,6 +398,17 @@ test("habitacle & feux : zéro traversée de coque et optiques visibles sur tout
   }
 });
 
+test("banquettes : d'une garniture à l'autre, sans traverser la caisse ni les passages de roue, sur tout le parc", () => {
+  const defauts: string[] = [], sans: string[] = [];
+  for (const f of VOITURES) {
+    const m = mesurerBanquette(f);
+    if (m) defauts.push(...anomaliesBanquette(f, m).map((a) => `${f.id} : ${a}`)); else if (placesDe(f) > 2) sans.push(f.id);
+  }
+  assert.deepEqual(defauts, []);
+  // Seule la spéciale de rallye roule vidée derrière les sièges.
+  assert.deepEqual(sans.filter((id) => !/ambulance|fpt|ccf|citybus|carscolaire/.test(id)), ["groupeb"]);
+});
+
 test("gabarits : chaque voiture respecte les proportions, les portes et les places de son type", () => {
   const defauts: string[] = [];
   for (const f of VOITURES) {
@@ -515,7 +527,7 @@ test("conducteur : jambes entières, du siège au plancher, genoux dans l'habita
 });
 
 test("sorties d'échappement : nombre cohérent avec le moteur et la fiche", () => {
-  const attendu: Record<string, number> = { griffe19: 2, tarn1800: 1, grenadine16: 1, isar23: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, yamaneko: 0, heritage: 2 };
+  const attendu: Record<string, number> = { griffe19: 2, tarn1800: 1, grenadine16: 1, isar23: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, shizuku2: 0, shizuku3: 0, yamaneko: 0, heritage: 2 };
   for (const [id, n] of Object.entries(attendu)) {
     const f = VOITURES.find((v) => v.id === id)!, ca = assembler({ id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
     assert.equal(ca.bouches?.length ?? 0, n, `${id} : sorties d'échappement`);

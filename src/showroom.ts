@@ -18,6 +18,8 @@ export interface OptionsShowroom {
   genre: Genre;
   genreActif: () => Genre;
   actif: () => string;
+  /** Compteur d'un véhicule déjà conduit ou possédé. */
+  kilometrage?: (genre: Genre, id: string) => number;
   choisir: (genre: Genre, id: string) => void;
   emport: (genre: Genre, id: string) => CapaciteEmport;
   fermer: () => void;
@@ -172,6 +174,7 @@ function rendre() {
     const prix = document.createElement("span"); prix.className = "sr-prix"; const somme = occ?.prix ?? prixVehicule(f), cle = `${genre}:${f.id}${occ ? ":occasion" : ""}`, enPoche = a?.credits() ?? 0;
     const mien = a_moi(genre, f), manque = somme - enPoche, dit = (n: number) => `${n.toLocaleString("fr-FR")} €`;
     prix.textContent = !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
+    const km = !occ && (mien || !a) ? Math.round(o.kilometrage?.(genre, f.id) ?? 0) : 0; if (km > 0) prix.textContent += ` · ${km.toLocaleString("fr-FR")} km`;
     b.classList.toggle("sr-ferme", !mien && manque > 0); b.classList.toggle("sr-confirme", aConfirmer === cle);
     b.append(prix);
     b.onclick = () => {

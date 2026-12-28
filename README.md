@@ -4,6 +4,12 @@ Jeu de conduite moto et voiture en 3D dans le navigateur (TypeScript, Three.js, 
 
 Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
+Au lancement, le site charge la dernière version en ligne, même si le navigateur a gardé l'ancienne. Un onglet laissé ouvert prévient quand une version plus récente existe.
+
+## Premier lancement
+
+Aides « Accessible », entretien et carburant réalistes, mini-carte dans le sens de la marche. Sur un écran tactile : pédales à l'écran et direction au curseur. Une partie déjà commencée garde ses réglages.
+
 ## Soutenir le projet
 
 <a href="https://ko-fi.com/damienc91"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Soutenir sur Ko-fi" height="30"></a>
@@ -16,17 +22,19 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Arrêts de taxi habités** : gare, supermarché, plage et autres lieux ont leur décor, leurs voitures garées et leurs passants.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Boucle de l'Eifel** (bac à sable seulement) : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer.
+- **Karting des Trois Ormes** (bac à sable seulement) : 1,5 km en sens horaire, kart de location 14 ch prêté sur place, jusqu'à 12 autres karts réglables (nombre, allure, conduite) et courses de 3, 5 ou 10 tours.
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté), primes de frôlement (plus on va vite, plus ça paie), de haute vitesse et de tonneau retombé sur ses roues, prime de découverte des routes. En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
 - **Bus et transport scolaire** : trois lignes publiques et une tournée scolaire (ramassage le matin, retour l'après-midi), bus urbain ou car prêté. On se range au quai, les portes s'ouvrent seules, on repart après la montée ; ponctualité et douceur sont primées, un arrêt manqué se passe d'un bouton. Les arrêts sont posés par règles (`src/lignesBus.ts`), jamais en coordonnées.
 - **Stations-service et garages AD** reliés par de vraies bretelles ; préparation mécanique et cosmétique.
-- **Entretien** : compteur kilométrique par véhicule, vidange, pneus, freins, amortisseurs et transmission à échéances réelles (×1 à ×1000 au choix, ou aucun). En retard, le véhicule perd en puissance, en freinage et en tenue de route.
+- **Entretien** : vidange, pneus, freins, amortisseurs et transmission à échéances réelles (réaliste par défaut, jusqu'à ×1000, ou aucun). En retard, le véhicule perd en puissance, en freinage et en tenue de route.
+- **Kilométrage et autonomie** : chaque véhicule garde son kilométrage, affiché au compteur et sur les fiches de votre garage, et accélérable à part de l'usure (×1 à ×100). Le compteur donne aussi la consommation moyenne et l'autonomie restante.
 - **Circulation de la vraie vie** : flâneurs sous la limite, pressés au-dessus, et parfois deux voitures qui se tirent la bourre sur quelques kilomètres.
 - **Garages et assurance** : réseau AD pour les voitures, concessions « Bielles & Béquilles » pour les motos ; véhicule hors service remorqué puis réparé, ou remplacé (occasion, neuf). Assurance à cotisation par journée de conduite, quatre niveaux de franchise, bonus-malus.
 - **Primes de pilotage** : frôler un véhicule rapporte selon la vitesse et la distance, les enchaîner multiplie la prime. L'essentiel de l'argent vient des missions ; **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
 - **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage.
 - **Choix du véhicule** : fiches comparables avec photo ; l'atelier montre le véhicule tel qu'il est, peinture et dégâts compris.
-- **Heure** : jour, soir, nuit ou cycle complet de 24 minutes, avec phares, feux et éclairage public.
+- **Heure** : jour, soir, nuit ou cycle complet (une heure par défaut), avec phares, feux et éclairage public.
 
 ## Modes de jeu
 
@@ -38,9 +46,11 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 ## Conduite
 
 - Physique maison à 1 000 pas par seconde : pneus, suspensions, transferts de charge, bordures de trottoir, adhérence par surface. Hors route, la terre sèche freine franchement ; mouillée, elle freine moins et fait glisser davantage. Le sable, lui, se tasse et porte mieux sous la pluie ; la rocaille change peu. Les pneus à crampons s'en sortent bien mieux. Les roues y projettent de la terre, de la boue, du sable ou de la neige selon l'endroit.
+- Niveaux d'aides : Arcade, Accessible, Réaliste et Simulation pure. En Réaliste, « Équipement d'origine » ne donne à chaque véhicule que l'électronique du modèle dont il s'inspire, à son époque (ABS, antipatinage, antidérapage, anticabrage). Ce qui manque est annoncé, barré au compteur et marqué « non équipé » dans le menu ; décochez la case pour l'avoir.
+- Freinage : sans ABS, les roues bloquent et crissent. Avec, un battement grave et rapide s'entend et se sent dans la manette. À moto sans aides, au clavier, la main dose le frein juste avant le blocage, et la roue avant se lève gaz ouverts sans retourner la moto.
 - Boîte automatique en modes **Éco / Route / Sport** (rapports selon la pression et la rapidité d'appui sur l'accélérateur) ou boîte **manuelle**.
-- **Hybrides et électriques** : une hybride n'a pas de rapports, son moteur à essence s'arrête et repart selon la demande et la charge, et la batterie vit entre 40 et 80 %. Petits boutons à droite, seulement sur les véhicules concernés : mode Électrique / Éco / Normal / Power, position B, niveau de récupération, conduite à une pédale, avec un schéma discret des échanges d'énergie. Réglage d'usine par défaut, mémorisé par véhicule. Motos électriques comprises quand elles proposent une récupération réglable.
-- Accidents : tôle déformée, roues voilées, pièces perdues, tonneaux, motard éjecté par une vraie simulation de corps articulé. Arbres, rochers, mobilier et bâtiments sont solides.
+- **Hybrides et électriques** : une hybride n’a pas de rapports, son moteur à essence s’arrête et repart selon la demande et la charge, les deux moteurs poussent ensemble dès une accélération moyenne, et la batterie vit entre 40 et 80 %. Petits boutons à droite, seulement sur les véhicules concernés : mode Électrique / Éco / Normal / Power, position B, niveau de récupération (montré par des points, R ●●○), conduite à une pédale (bouton 1P : elle freine plus fort que tous les niveaux et arrête la voiture), avec un schéma discret des échanges d'énergie. Sur une hybride, le panneau dit qui travaille (ÉLEC., ESSENCE, LES DEUX, CHARGE, RÉCUP.), avec la consommation électrique du moment, la charge et la capacité de la batterie. Réglage d'usine par défaut, mémorisé par véhicule. Motos électriques comprises quand elles proposent une récupération réglable.
+- Accidents : tôle déformée, roues voilées, pièces perdues, fourches et cadres de moto pliés selon la vitesse et l'angle du choc, tonneaux, motard éjecté par une vraie simulation de corps articulé. Arbres, rochers, mobilier et bâtiments sont solides.
 - Circulation : distances de sécurité, priorité à droite, cédez-le-passage aux giratoires, clignotants, feux de détresse, contournement d'un véhicule arrêté. Conducteurs prudents, réalistes ou imprudents : clignotants oubliés, angle mort quand on double à droite, dépassements risqués. Les imprudents klaxonnent, zigzaguent, doublent en face et grillent des feux. Face à un joueur à contresens, chacun réagit à sa façon : la plupart s'écartent, certains freinent tard ou se figent, quelques-uns paniquent ; à moto entre les files, beaucoup ouvrent le passage. Densité réglable jusqu'à « Ultra dense ».
 - Son moteur synthétisé en temps réel (`AudioWorklet`) à partir des vrais angles d'allumage : du mono au W16, diesel et électrique compris, avec une voix propre à chaque modèle. Gros turbos d'époque : souffle et refoulement. Sur les anciennes et les turbos, une flamme et son claquement de temps en temps, au lever de pied à haut régime ou en passant un rapport ; la Quaranta en crache à chaque lever de pied.
 - Route : panneaux de direction avec le schéma du giratoire ou du carrefour et ses destinations, triangles avant les virages serrés, chevrons sur les glissières.
@@ -49,10 +59,10 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (151)
+## Véhicules (159)
 
 <details>
-<summary>Motos (65)</summary>
+<summary>Motos (66)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -79,6 +89,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Shiranami Crécerelle 250 | Sportive 2 temps | V-twin 90° 2 temps 249 cm³ | 58 ch | 155 kg |
 | Harukaze Alouette 350 | Néo-rétro | Mono 350 cm³ longue course | 21 ch | 178 kg |
 | Redditch Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
+| Tournemire Butor 500 | Classique | Mono 500 cm³ longue course | 20 ch | 168 kg |
 | Redditch Mainate 450 | Roadster A2 | Mono 450 cm³ | 40 ch | 184 kg |
 | Redditch Rollier 650 | Café racer | Twin parallèle 650 · 270° | 47 ch | 212 kg |
 | Thornbury Saltway 900 | Classique | Twin parallèle 900 · 270° | 65 ch | 228 kg |
@@ -125,7 +136,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (86)</summary>
+<summary>Voitures (93)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -166,7 +177,9 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Nagihara Godai 34 | Coupé | 6 cyl ligne 2.6 biturbo • Intégrale | 330 ch | 1560 kg |
 | Aculeo Saetta Integrale | Classique | 4 cyl 2.0 16S Turbo • Intégrale | 210 ch | 1300 kg |
 | Harukaze Raiden V6 | Supercar | V6 3.0 atmo • Propulsion | 274 ch | 1370 kg |
-| Tsukimori Shizuku 2.0 | Compacte | 4 cyl 2.0 Atkinson hybride • Traction | 196 ch | 1455 kg |
+| Tsukimori Shizuku V 2.0 | Compacte | 4 cyl 2.0 Atkinson hybride • Traction | 196 ch | 1455 kg |
+| Tsukimori Shizuku II 1.5 | Compacte | 4 cyl 1.5 Atkinson hybride • Traction | 113 ch | 1300 kg |
+| Tsukimori Shizuku III 1.8 | Compacte | 4 cyl 1.8 Atkinson hybride • Traction | 136 ch | 1395 kg |
 | Tsukimori Yamaneko 2.0 | SUV | 4 cyl 2.0 Atkinson hybride • Traction | 184 ch | 1485 kg |
 | Tsukimori Kotori 1.5 | Citadine | 3 cyl 1.5 Atkinson hybride • Traction | 116 ch | 1125 kg |
 | Tsukimori Minato Break 1.8 | Taxi | 4 cyl 1.8 Atkinson hybride • Traction | 140 ch | 1410 kg |
@@ -215,6 +228,11 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Rovinska Bura électrique | Hypercar | 4 moteurs 1914 ch • Intégrale | 1914 ch | 2150 kg |
 | Pfalzer Boxer Biturbo | Sportive | Flat-6 3.6 biturbo hybride • Intégrale | 711 ch | 1725 kg |
 | Solvang Héritage 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 430 ch | 1250 kg |
+| Rochevert Vigie Ambulance | Secours | 4 cyl 2.3 turbo diesel • Traction | 165 ch | 2850 kg |
+| Rochevert Bastion 280 Pompe-tonne | Secours | 6 cyl 7.7 turbo diesel • Propulsion | 282 ch | 11200 kg |
+| Rochevert Garrigue 280 4×4 | Secours | 6 cyl 7.7 turbo diesel • Intégrale | 282 ch | 9300 kg |
+| Rochevert Agora 12 | Bus et cars | 6 cyl 7.7 turbo diesel • Propulsion | 299 ch | 12100 kg |
+| Rochevert Liaison 12 | Bus et cars | 6 cyl 7.7 turbo diesel • Propulsion | 299 ch | 12800 kg |
 
 </details>
 
@@ -249,7 +267,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 
 **Reculer à moto.** À l'arrêt, relâchez le frein puis appuyez de nouveau : le pilote pousse la moto en arrière avec les pieds. Un coup de gaz remet la première.
 
-**Régulateur de vitesse.** Ses boutons n'apparaissent que sur les véhicules qui en ont un. Il se coupe au frein, à l'embrayage, au point mort, sur une perte d'adhérence, une chute ou un choc ; l'accélérateur dépasse la consigne sans le couper. L'adaptatif garde ses distances et freine jusqu'à 3 m/s² (2 à moto) ; au-delà il affiche « Freinez ! » et rend la main. Certains suivent jusqu'à l'arrêt complet.
+**Régulateur de vitesse.** Ses boutons n'apparaissent que sur les véhicules qui en ont un. Il se coupe au frein, à l'embrayage, au point mort, sur une perte d'adhérence, une chute ou un choc ; l'accélérateur dépasse la consigne sans le couper. L'adaptatif garde ses distances et freine jusqu'à 3 m/s² (2 à moto) ; au-delà il affiche « Freinez ! » et rend la main. Sur une voiture, un freinage d'urgence prend alors le relais ; un coup d'accélérateur franc l'annule. Trois distances : 0,9, 1,5 et 2,2 s. Il ne regarde que les véhicules de votre voie, et suit un deux-roues où qu'il roule dans sa file. Certains suivent jusqu'à l'arrêt complet.
 
 **Mini-carte.** Nord en haut, ou orientée dans le sens de la marche (menu, onglet des réglages).
 
@@ -257,7 +275,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 
 **Faire glisser une voiture.** Sur une propulsion ou une intégrale, coupez « Antipatinage » dans le menu : gaz bien ouverts (ou un coup de frein à main), l'arrière part et se tient. Volant vers l'intérieur : plus d'angle ; volant droit : dérive douce ; pied levé : la voiture se remet en ligne. En conduite normale, elle reste sur ses pneus.
 
-**Vue intérieure et casque.** Le menu propose une tête qui suit le virage ou une vue fixe. « Vue verrouillée » empêche de déplacer la caméra par mégarde en touchant l'écran.
+**Vue intérieure et casque.** Le menu propose une tête qui suit le virage ou une vue fixe. « Vue verrouillée » empêche de déplacer la caméra par mégarde en touchant l'écran ; la vue libre, elle, se tourne toujours au doigt ou à la souris.
 
 Toutes les touches se modifient dans le menu.
 
@@ -281,9 +299,12 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 
 - Pilotage au choix dans le menu : **Auto**, **Accéléromètre** (HTTPS requis, autorisation demandée sur iOS), **Boutons**, **Désactivé**.
 - À l'accéléromètre, l'horizon suit l'écran ou reste de niveau quand on penche le téléphone.
+- Glisser le doigt en bas de l'écran, autour des pédales et des boutons, ne fait pas tourner la vue.
+- Les boutons d'énergie et de régulateur apparaissent sur les véhicules qui en sont équipés.
+- Le bouton de rotation garde le sens choisi au retour du menu.
 - Consommation instantanée toujours affichée ; pendant un défi éco, moyenne en vert ou en rouge face à la cible.
 - Direction au doigt : **flèches** ou **curseur** horizontal progressif.
-- Orientation **Auto**, **Paysage** ou **Portrait**. Glisser un doigt sur l'image pour regarder autour, pincer pour zoomer.
+- Orientation **Auto**, **Paysage** ou **Portrait**. Glisser un doigt sur l'image pour regarder autour, pincer pour zoomer (avec « Vue verrouillée », en vue libre seulement).
 
 ## Dessiner ou modifier un véhicule
 
@@ -300,9 +321,9 @@ Après tout ajout ou changement de forme, refaire sa miniature, serveur lancé :
 
 ## Structure
 
-- `src/physique/` : moto, voiture, pneus, boîte de vitesses, sol et bordures, collisions, corps articulé.
+- `src/physique/` : moto, voiture, pneus, boîte de vitesses, sol et bordures, collisions, corps articulé, aides et équipements d'origine, régulateur, énergie.
 - `src/carte/` : génération du monde, mémoire des mondes, rendu par tuiles.
-- `src/audio/` : voix moteur et synthèse `AudioWorklet`.
+- `src/audio/` : voix moteur et synthèse `AudioWorklet`, freinage et antiblocage.
 - `src/trafic.ts`, `src/itineraire.ts` : circulation et GPS.
 - `src/autoGabarits.ts` : types de carrosserie, proportions et bornes contrôlées par les tests. Lire son en-tête avant d'ajouter une voiture.
 - `src/motos.ts`, `src/motosPlus.ts`, `src/voitures.ts`, `src/voituresPlus.ts` : fiches techniques.
@@ -330,6 +351,17 @@ node outils/tourCircuit.ts voiture gti 8   # un conducteur simulé boucle un tou
 ```
 
 Le dossier brut contient `osm.json` (tiré d'un extrait régional par `outils/extraitOsm.ts`) et `dgm/` (relief au pas de 1 m, dalles `https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_<E>_<N>_1_rp_2025.tif` rangées sous le nom `E_N.tif`) ; il n'est pas dans le dépôt.
+
+### Karting des Trois Ormes : données et régénération
+
+Tracé inspiré d'une piste de location réelle, sous un nom inventé. Axe et largeur calés sur les voies d'OpenStreetMap (© les contributeurs, ODbL) et sur l'orthophotographie publique BD ORTHO ; relief RGE ALTI (© IGN, Licence Ouverte 2.0) [données modifiées]. Ces mentions s'affichent dans le menu et sur la grande carte ; elles doivent y rester. La liaison entre les deux demi-pistes n'est pas dans OpenStreetMap : elle est relevée sur la vue aérienne. La boucle mesure 1503 m à l'axe, pour 1600 m annoncés par l'exploitant.
+
+```sh
+node outils/carteKarting.ts        # relit outils/releves/karting.json, écarte les barrières de la piste, écrit public/cartes/karting/
+node outils/tourKart.ts 0.97 2     # pointe, reprise et freinage du kart, puis deux tours d'un pilote simulé
+```
+
+Le kart (`src/karts.ts`) reste hors du catalogue : ni vente, ni circulation. Ses particularités (`kart` dans la fiche) sont lues par `src/physique/voiture.ts` sans effet sur les voitures.
 
 ## Licence
 

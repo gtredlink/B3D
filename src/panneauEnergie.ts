@@ -3,6 +3,7 @@
  * niveau de récupération, une pédale, et un schéma discret de l'énergie. Rien pour les autres véhicules. Réglages mémorisés par véhicule.
  */
 import { MODES_ENERGIE, type Energie } from "./physique/energie.ts";
+import { t } from "./langues.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 
 export const CLE_ENERGIE = "b3d.energie.1";
@@ -20,6 +21,19 @@ export function sensFlux(e: Energie): { essence: boolean; batterie: "sort" | "en
   return { essence: e.flux.essence > 1.5, batterie: e.flux.batterie > 1.5 ? "sort" : e.flux.batterie < -1.5 ? "entre" : "" };
 }
 
+/** Qui fait avancer la voiture en ce moment, en un mot. */
+export function etatEnergie(e: Energie, tours: number): string {
+  const s = sensFlux(e);
+  return s.essence ? s.batterie === "sort" ? "LES DEUX" : s.batterie === "entre" ? "CHARGE" : "ESSENCE" : s.batterie === "entre" ? e.options.retenue[e.niveau].entraine && tours > 1200 ? "FREIN MOT." : "RÉCUP." : s.batterie === "sort" ? "ÉLEC." : "";
+}
+
+const nombre = (x: number, n = 1) => x.toFixed(n).replace(".", ",").replace("-", "−");
+/** Consommation électrique du moment (négative quand la batterie se recharge), puis charge et capacité. `kW` : débit lissé de la batterie. */
+export function chiffresEnergie(kW: number, vitesse: number, charge: number, capacite: number): [string, string] {
+  const v = Math.abs(vitesse) * 3.6, x = Math.abs(kW) < 0.05 ? 0 : kW;
+  return [v > 8 ? `${nombre(Math.max(-99, Math.min(99, (x / v) * 100)))} kWh/100` : `${nombre(x)} kW`, `${Math.round(charge * 100)} % · ${nombre(capacite, capacite < 10 ? 1 : 0)} kWh`];
+}
+
 export type BoutonEnergie = "mode" | "retenue" | "pedale";
 const SCHEMA = `<svg viewBox="0 0 92 22" width="92" height="22" aria-hidden="true"><g class="ess"><path class="lien" d="M20 11h15"/><path class="fleche" d="M27 7.5l4 3.5-4 3.5"/><path class="ico" d="M10 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z"/></g><g class="bat"><path class="lien" d="M57 11h11"/><path class="fleche sort" d="M65 7.5l-4 3.5 4 3.5"/><path class="fleche entre" d="M60 7.5l4 3.5-4 3.5"/><rect class="ico" x="71" y="5.5" width="17" height="11" rx="2.5"/><rect class="borne" x="88.5" y="9" width="2" height="4" rx="1"/><rect class="niveau" x="73" y="7.5" width="13" height="7" rx="1"/></g><circle class="roue" cx="46" cy="11" r="7"/><circle class="moyeu" cx="46" cy="11" r="2.2"/></svg>`;
 
@@ -28,11 +42,16 @@ export class PanneauEnergie {
   private boutons: Record<BoutonEnergie, HTMLButtonElement>;
   private schema: HTMLElement;
   private etat = "";
+  /** Mot sous le schéma, tenu une demi-seconde pour rester lisible. */
+  private mot = document.createElement("small");
+  private conso = document.createElement("small"); private capacite = document.createElement("small");
+  private kW = 0; private relu = 0;
+  private motDit = ""; private motDepuis = 0;
   private touches: Record<BoutonEnergie, string> = { mode: "", retenue: "", pedale: "" };
 
   constructor(parent: HTMLElement, appui: (b: BoutonEnergie) => void) {
     this.el = document.createElement("div"); this.el.id = "energie"; this.el.hidden = true;
-    this.schema = document.createElement("span"); this.schema.className = "energie-flux"; this.schema.innerHTML = SCHEMA; this.el.append(this.schema);
+    this.schema = document.createElement("span"); this.schema.className = "energie-flux"; this.schema.innerHTML = SCHEMA; this.schema.append(this.mot, this.conso, this.capacite); this.el.append(this.schema);
     const creer = (b: BoutonEnergie) => {
       const x = document.createElement("button"); x.type = "button"; let traite = false;
       // Au doigt posé, comme le reste des commandes ; le clic sert au clavier et aux téléphones qui n'envoient que lui.
@@ -53,19 +72,28 @@ export class PanneauEnergie {
     if (!e?.reglable) { if (this.etat !== "-") { this.etat = "-"; this.el.hidden = true; } return; }
     const h = (v as { batterie?: number }).batterie, s = sensFlux(e), hybride = Boolean(e.options.modes);
     const charge = hybride ? chargeAffichee(h ?? 0) : v.carburant / Math.max(0.1, v.capaciteReservoir), pas = Math.round(charge * 13);
+    const dit = hybride ? etatEnergie(e, v.tours) : "", ici = performance.now(); if (dit !== this.motDit && ici - this.motDepuis > 500) { this.motDit = dit; this.motDepuis = ici; this.mot.textContent = t(dit); }
+    this.kW += (e.flux.batterie - this.kW) * 0.08;
+    if (ici - this.relu > 300) {
+      this.relu = ici; const [a, b] = chiffresEnergie(this.kW, v.vitesse, charge, hybride ? (v.fiche as { hybride?: { batterieWh: number } }).hybride!.batterieWh / 1000 : v.capaciteReservoir);
+      if (this.conso.textContent !== a) this.conso.textContent = a; if (this.capacite.textContent !== b) this.capacite.textContent = b;
+      this.conso.classList.toggle("recharge", this.kW < -0.3);
+    }
     const etat = `${v.genre}${v.fiche.id}${e.mode}${e.niveau}${e.pedale}${s.essence}${s.batterie}${pas}`;
     if (etat === this.etat) return;
     this.etat = etat; this.el.hidden = false; this.el.className = `${v.genre} ${hybride ? "hybride" : "batterie"}${s.essence ? " essence" : ""}${s.batterie ? ` ${s.batterie}` : ""}`;
     this.schema.querySelector(".niveau")!.setAttribute("width", String(pas));
     const poser = (b: BoutonEnergie, montre: boolean, texte: string, titre: string, allume: boolean) => {
       const x = this.boutons[b]; x.hidden = !montre; if (!montre) return;
-      const t = this.touches[b] ? `${titre} (${this.touches[b]})` : titre;
+      const bulle = this.touches[b] ? `${titre} (${this.touches[b]})` : titre;
       if (x.textContent !== texte) x.textContent = texte;
-      x.title = t; x.setAttribute("aria-label", titre); x.classList.toggle("allume", allume); x.dataset.etat = b === "mode" ? e.mode : "";
+      x.title = bulle; x.setAttribute("aria-label", titre); x.classList.toggle("allume", allume); x.dataset.etat = b === "mode" ? e.mode : "";
     };
     const r = e.options.retenue[e.niveau];
     poser("mode", hybride, MODES_ENERGIE[e.mode].court, `Mode ${MODES_ENERGIE[e.mode].nom}`, e.mode !== "normal");
-    poser("retenue", e.options.retenue.length > 1, r.court, r.nom, e.niveau !== e.options.usine);
-    poser("pedale", Boolean(e.options.pedale), "1P", e.pedale ? "Conduite à une pédale active" : "Conduite à une pédale coupée", e.pedale);
+    // Des points pleins disent la force d'un coup d'œil ; en conduite à une pédale, le niveau ne joue plus.
+    const n = e.options.retenue.length, crans = n > 2 ? n - (["R0", "D"].includes(e.options.retenue[0].court) ? 1 : 0) : 0, pleins = crans - (n - 1 - e.niveau);
+    poser("retenue", n > 1, crans && r.court !== "D" ? `${r.court[0]} ${e.pedale ? "–" : "●".repeat(pleins) + "○".repeat(crans - pleins)}` : r.court, r.nom, !e.pedale && (crans ? pleins > 0 : e.niveau !== e.options.usine));
+    poser("pedale", Boolean(e.options.pedale), e.pedale ? "1P ON" : "1P OFF", e.pedale ? "Conduite à une pédale active" : "Conduite à une pédale coupée", e.pedale);
   }
 }

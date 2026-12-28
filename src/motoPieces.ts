@@ -1,7 +1,8 @@
 /** Partie cycle et mécanique des motos : roues, fourche, bras oscillant, moteur par architecture, échappement et cadre. */
 import * as THREE from "three";
-import { ACIER, ALU, CARBONE, CHROME, DISQUE, FONTE, Forge, GOMME, NOIRMAT, OR, PLASTIQUE, MIROIR, anodise, lisser, matiere, place, type Matiere, type P3 } from "./motoFormes.ts";
+import { ACIER, ALU, CARBONE, CHROME, DISQUE, FONTE, Forge, GOMME, NOIRBRILLANT, NOIRMAT, OR, PLASTIQUE, MIROIR, anodise, lisser, matiere, place, type Matiere, type P3 } from "./motoFormes.ts";
 import type { Gabarit } from "./motoGabarit.ts";
+import { COURBE, TE_BAS } from "./motoPli.ts";
 import { ficheTableau, vitres } from "./motoTableau.ts";
 
 const TAU = Math.PI * 2;
@@ -60,7 +61,11 @@ export function roue(G: Gabarit, avant: boolean) {
     } else for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; F.barre(pol(x, 0.03, a + 0.25), pol(x, ri + 0.004, a), 0.0075, 0.006, 4); }
     F.tour([[x - 0.004, 0.024], [x - 0.004, 0.04], [x + 0.004, 0.04], [x + 0.004, 0.024]], { seg: 14, vif: true });
   };
-  if (avant) for (const s of G.disques === 2 ? [-1, 1] : [G.coteDisque ?? -1]) disque(s * (l / 2 + 0.016), Math.min(G.rDisque, rin - 0.012));
+  if (avant && G.parallelogramme) {
+    // Tambour : flasque d'aluminium à droite, fond noir à gauche.
+    const d = l / 2 + 0.01, r0 = 0.092;
+    F.de(NOIRMAT).tour([[-d, 0.02], [-d, r0 * 0.8], [-d + 0.012, r0], [0, r0]], { seg: 22, vif: true }).de(ALU).tour([[0, r0], [0.012, r0], [0.014, r0 + 0.006], [0.024, r0 + 0.006], [d - 0.006, r0 * 0.93], [d, r0 * 0.6], [d + 0.004, 0.034], [d + 0.004, 0.014]], { seg: 22, vif: true });
+  } else if (avant) for (const s of G.disques === 2 ? [-1, 1] : [G.coteDisque ?? -1]) disque(s * (l / 2 + 0.016), Math.min(G.rDisque, rin - 0.012));
   else {
     const xh = xMoyeu(G);
     if (G.genre === "retro" && !G.disqueAr) F.de(ALU).tour([[xh - 0.07, 0.05], [xh - 0.065, 0.088], [xh - 0.02, 0.092], [xh - 0.012, 0.07], [xh - 0.008, 0.03]], { seg: 24, vif: true }); else disque(xh, G.genre === "custom" ? 0.13 : 0.115);
@@ -81,14 +86,19 @@ export const glace = (eps: number) => {
 /** Partie haute de la direction, dans le repère de la fourche (y le long de la colonne). */
 export function fourcheHaut(F: Forge, G: Gabarit) {
   const { xT, L, C, genre } = G, chr = classique(G), T = ficheTableau(G), tes = (chr && G.f.id !== "alouette350") || T.te === "alu" ? ALU : NOIRMAT, bouchon = T.bouchons === null ? anodise(0x2a2c33) : anodise(T.bouchons), [gx, gy, gz] = G.poignee;
-  F.de(tes).galet([2 * xT + 0.075, 0.028, 0.09], [0, 0.047, 0.012], [0, 0, 0], 0.012).galet([2 * xT + 0.072, 0.036, 0.085], [0, -0.165, 0.012], [0, 0, 0], 0.014);
+  const para = G.parallelogramme;
+  // Parallélogramme : deux pattes étroites sur la colonne, qui portent les biellettes et le haut du ressort.
+  if (para) F.de(NOIRBRILLANT).galet([0.13, 0.03, 0.075], [0, 0.047, 0.004], [0, 0, 0], 0.012).galet([0.13, 0.036, 0.07], [0, -0.165, 0.008], [0, 0, 0], 0.014).galet([0.036, 0.022, 0.075], [0, 0.047, -0.05], [0, 0, 0], 0.008, 2).barre([-0.062, PARA.haut[0], PARA.arriere[0]], [0.062, PARA.haut[0], PARA.arriere[0]], 0.012, 0.012, 10).barre([-0.062, PARA.bas[0], PARA.arriere[1]], [0.062, PARA.bas[0], PARA.arriere[1]], 0.012, 0.012, 10).de(ALU).barre([0, 0.06, 0.035], [0, 0.082, 0.035], 0.032, 0.026, 18);
+  else F.de(tes).galet([2 * xT + 0.075, 0.028, 0.09], [0, 0.047, 0.012], [0, 0, 0], 0.012).galet([2 * xT + 0.072, 0.036, 0.085], [0, -0.165, 0.012], [0, 0, 0], 0.014);
   F.de(ACIER).barre([0, -0.18, 0.035], [0, 0.07, 0.035], 0.016).de(chr ? CHROME : ALU).barre([0, 0.06, 0.035], [0, 0.072, 0.035], 0.02, 0.018, 8);
-  F.sym(() => {
+  // Anneaux serrés sous le té : c'est là que la fourche plie dans un choc (voir motoPli.ts).
+  const tube = (y0: number, y1: number, r: number, seg: number) => F.tour([y1, TE_BAS - COURBE, TE_BAS - COURBE / 2, TE_BAS, y0].map((y): P2 => [y, r]), { seg, p: [xT, 0, 0], rot: [0, 0, Math.PI / 2] }); // ouvert en haut : le bouchon le couvre
+  if (!para) F.sym(() => {
     if (G.inv) {
-      F.de(C.fourche).barre([xT, 0.068, 0], [xT, -L + 0.31, 0], 0.0275, 0.0275, 14).de(NOIRMAT).barre([xT, -L + 0.31, 0], [xT, -L + 0.292, 0], 0.029, 0.027, 14);
-      F.de(bouchon).barre([xT, 0.068, 0], [xT, 0.08, 0], 0.022, 0.018, 10);
+      F.de(C.fourche); tube(0.068, -L + 0.31, 0.0275, 12); F.de(NOIRMAT).barre([xT, -L + 0.31, 0], [xT, -L + 0.292, 0], 0.029, 0.027, 10);
+      F.de(bouchon).barre([xT, 0.068, 0], [xT, 0.08, 0], 0.0288, 0.018, 10);
     } else {
-      F.de(CHROME).barre([xT, 0.062, 0], [xT, -L + 0.2, 0], 0.0205, 0.0205, 12).de(ALU).barre([xT, 0.062, 0], [xT, 0.072, 0], 0.022, 0.017, 10);
+      F.de(CHROME); tube(0.062, -L + 0.2, 0.0205, 12); F.de(ALU).barre([xT, 0.062, 0], [xT, 0.072, 0], 0.022, 0.017, 10);
       if (G.soufflets) {
         // Soufflets de fourche.
         const p: P2[] = []; for (let i = 0; i <= 12; i++) p.push([-0.185 - (i / 12) * (L - 0.5), i % 2 ? 0.031 : 0.024]);
@@ -179,14 +189,26 @@ function ARC_GARDE_BOUE(G: Gabarit): [number, number] {
 export function fourcheBas(F: Forge, G: Gabarit, gardeBoue?: () => void) {
   const { xT, L, rAv: r, lAv: l, C, genre } = G, chr = classique(G), st = G.f.visuel.style;
   const fourreau = G.teintes?.fourreau ?? (chr ? (G.variante === "bobber" || G.f.id === "mammouth" || G.f.id === "alouette350" ? NOIRMAT : ALU) : st === "mt" ? matiere(0x26282d, 0.42, 0.6) : matiere(0x3a3d44, 0.4, 0.7));
-  F.sym(() => {
+  if (G.parallelogramme) {
+    // Fourche rigide triangulée : tube avant droit jusqu'à la biellette haute, tube arrière jusqu'à la basse, entretoises, le tout monte d'un bloc.
+    const h = (y: number) => L + y, [hy, hz] = PARA.haut, [by, bz] = PARA.bas, pont = by - 0.05, zp = (hz * h(pont)) / h(hy);
+    F.sym(() => {
+      F.de(NOIRBRILLANT).tube([[xT, 0, 0], [xT, h(by), bz], [xT, h(hy) + 0.012, hz - 0.002]], [0.0105, 0.0125, 0.011], { n: 10, sub: 3 }).tube([[xT, 0, 0.008], [xT, h(by) * 0.6, bz * 0.6 + 0.024], [xT, h(by) - 0.03, bz + 0.036], [xT, h(by) - 0.004, bz + 0.006]], 0.0098, { n: 10, sub: 3 });
+      F.galet([0.02, 0.062, 0.05], [xT, 0.006, 0.002], [0, 0, 0], 0.008, 2);
+      F.de(C.accent).barre([xT + 0.0115, 0.06, (bz * 0.06) / h(by)], [xT + 0.0118, h(by) - 0.02, bz * 0.965], 0.0016, 0.0016, 4);
+      F.de(ACIER).barre([xT - 0.012, h(hy), hz], [xT + 0.024, h(hy), hz], 0.0085, 0.0085, 10).barre([xT - 0.012, h(by), bz], [xT + 0.024, h(by), bz], 0.0085, 0.0085, 10);
+    });
+    F.de(NOIRBRILLANT).barre([-xT, h(hy), hz], [xT, h(hy), hz], 0.0095, 0.0095, 10).barre([-xT, h(pont), zp], [xT, h(pont), zp], 0.011, 0.011, 10).galet([0.05, 0.014, 0.05], [0, h(pont) + 0.012, zp], [0, 0, 0], 0.006, 1);
+    // Biellette de came et câble du tambour.
+    F.de(ACIER).barre([l / 2 + 0.018, 0.045, 0.045], [l / 2 + 0.02, 0.085, 0.07], 0.006, 0.005, 6).de(NOIRMAT).tube([[l / 2 + 0.02, 0.085, 0.07], [xT + 0.012, 0.22, 0.045], [xT + 0.012, h(by) - 0.02, bz + 0.03]], 0.0032, { n: 5, sub: 3 });
+  } else F.sym(() => {
     if (G.inv) F.de(CHROME).barre([xT, 0.05, 0], [xT, L - 0.25, 0], 0.0215, 0.0215, 12).de(fourreau).galet([0.05, 0.1, 0.062], [xT, 0.02, 0], [0, 0, 0], 0.016);
     else F.de(fourreau).barre([xT, -0.012, 0], [xT, 0.31, 0], 0.027, 0.03, 14).galet([0.045, 0.07, 0.06], [xT, 0.0, 0.004], [0, 0, 0], 0.016).de(GOMME).barre([xT, 0.31, 0], [xT, 0.325, 0], 0.031, 0.026, 12);
   });
   F.de(ACIER).barre([-xT - 0.028, 0, 0], [xT + 0.028, 0, 0], 0.011, 0.011, 10);
   // Étriers.
   const rd = Math.min(G.rDisque, r - 0.045 - 0.32 * l - 0.042), R = rd - 0.022, an = 0.42, coul = G.teintes?.etrier ?? (genre === "sport" || G.variante === "italien" ? OR : chr ? ALU : matiere(0x1a1b1f, 0.35, 0.5));
-  for (const s of G.disques === 2 ? [-1, 1] : [G.coteDisque ?? -1]) {
+  if (!G.parallelogramme) for (const s of G.disques === 2 ? [-1, 1] : [G.coteDisque ?? -1]) {
     const x = s * (l / 2 + 0.018);
     F.de(coul).galet([0.052, 0.092, 0.05], [x, R * Math.sin(an), R * Math.cos(an)], [-an, 0, 0], 0.014);
     F.de(fourreau).galet([0.02, 0.05, 0.07], [s * (xT - 0.012), R * Math.sin(an) * 0.9, R * Math.cos(an) * 0.55], [-an, 0, 0], 0.008, 2);
@@ -222,6 +244,12 @@ export function fourcheBas(F: Forge, G: Gabarit, gardeBoue?: () => void) {
 /** Bras oscillant, transmission et lèche-roue : origine au pivot, axe de roue en (0, yA, zA). */
 export function brasOscillant(F: Forge, G: Gabarit) {
   const yA = G.rAr - 0.4, zA = G.zAr - 0.17, xh = xMoyeu(G), xa = xh + 0.036, chr = classique(G), sport = G.genre === "sport", st = G.f.visuel.style;
+  if (G.rigide) {
+    // Pas de bras : l'axe, ses écrous et le pignon de sortie seulement, le triangle arrière appartient au cadre.
+    F.de(ACIER).barre([-xa - 0.022, yA, zA], [xa + 0.022, yA, zA], 0.011, 0.011, 10).barre([-xa - 0.018, yA, zA], [-xa - 0.004, yA, zA], 0.017, 0.017, 6).barre([xa + 0.004, yA, zA], [xa + 0.018, yA, zA], 0.017, 0.017, 6);
+    F.tour([[-xh - 0.004, 0.012], [-xh - 0.004, 0.03], [-xh + 0.004, 0.03], [-xh + 0.004, 0.012]], { seg: 12, vif: true, p: [0, 0, -0.075] }).barre([-xh - 0.006, 0, -0.075], [-0.06, 0, -0.075], 0.013, 0.013, 10);
+    return;
+  }
   const coul = G.teintes?.bras ? G.teintes.bras : chr || G.cadre === "berceau" ? NOIRMAT : st === "mt" ? matiere(0x34363c, 0.45, 0.6) : sport || G.genre === "gt" || st === "triple" ? ALU : matiere(0x2c2e34, 0.45, 0.6);
   const mono = G.monobras ?? (G.variante === "gs" || G.f.id === "panigale_v4" || G.f.id === "ouragan");
   if (mono) F.de(G.teintes?.bras ?? ALU).tube([[xa - 0.03, 0, -0.02], [xa - 0.01, yA * 0.5 + 0.01, zA * 0.5], [xa - 0.02, yA, zA - 0.05]], [0.05, 0.046, 0.05], { n: 14, sub: 3 }).tour([[0.07, 0.03], [0.06, 0.085], [0, 0.09], [-0.03, 0.07], [-0.035, 0.03]], { seg: 20, p: [xh - 0.02, yA, zA] });
@@ -287,6 +315,23 @@ function ressort(F: Forge, coul: Matiere, a: P3, b: P3, r: number, spires: numbe
   const n = spires * 8;
   for (let i = 0; i <= n; i++) { const t = i / n, an = t * spires * TAU; pts.push(va.clone().addScaledVector(d, 0.06 + t * 0.8).addScaledVector(u, Math.cos(an) * r).addScaledVector(w, Math.sin(an) * r).toArray() as P3); }
   F.de(coul).tube(pts, r * 0.2, { n: 5, sub: 1 });
+}
+
+/** Parallélogramme de la fourche, dans le repère de la colonne : axes avant (y, z) des biellettes haute et basse, abscisses de leurs axes arrière sur la colonne. */
+export const PARA = { haut: [0.03, -0.112], bas: [-0.158, -0.082], arriere: [-0.036, -0.006] } as const;
+/** Pièces mobiles de la fourche à parallélogramme : les quatre biellettes d'un bloc (cisaillées par `pencherBiellettes`), et le ressort tendu à chaque image. */
+export function parallelogramme(G: Gabarit) {
+  if (!G.parallelogramme) return null;
+  const F = new Forge(), R = new Forge(), x = G.xT - 0.019, zr = -0.075, y0 = PARA.bas[0] - 0.036, y1 = 0.038, l0 = y1 - y0;
+  F.sym(() => { for (const [[y, z], za] of [[PARA.haut, PARA.arriere[0]], [PARA.bas, PARA.arriere[1]]] as const) for (const xx of [x, G.xT + 0.018]) F.de(xx > G.xT ? CHROME : NOIRBRILLANT).barre([xx, y, z], [xx, y, za], 0.0075, 0.0075, 6).barre([xx - 0.007, y, z], [xx + 0.007, y, z], 0.013, 0.013, 8).barre([xx - 0.007, y, za], [xx + 0.007, y, za], 0.013, 0.013, 8); F.de(ACIER).barre([0.05, PARA.haut[0], PARA.arriere[0]], [G.xT + 0.024, PARA.haut[0], PARA.arriere[0]], 0.008, 0.008, 8).barre([0.05, PARA.bas[0], PARA.arriere[1]], [G.xT + 0.024, PARA.bas[0], PARA.arriere[1]], 0.008, 0.008, 8); });
+  const pts: P3[] = [], spires = 8; for (let i = 0; i <= spires * 7; i++) { const t = i / (spires * 7), a = t * spires * TAU, r = 0.017 + 0.011 * Math.sin(Math.PI * t); pts.push([Math.cos(a) * r, (t - 0.5) * l0, Math.sin(a) * r]); }
+  R.de(G.C.ressort).tube(pts, 0.0042, { n: 4, sub: 1 }).de(ACIER).barre([0, -l0 / 2, 0], [0, l0 / 2, 0], 0.006, 0.006, 8);
+  return { biellettes: F.geometrie(), ressort: R.geometrie(), bas: [0, y0, zr] as P3, haut: [0, y1, zr] as P3, l0 };
+}
+/** Biellettes inclinées d'une montée `e` de la roue : un cisaillement qui laisse leurs axes arrière en place. */
+export function pencherBiellettes(m: THREE.Object3D, e: number) {
+  const { haut: [hy, hz], bas: [by, bz], arriere: [ah, ab] } = PARA, kh = e / (ah - hz), kb = e / (ab - bz), k = (kh + kb) / 2, b = (ah * k - ab * k) / (hy - by), c = ah * k - b * hy;
+  m.matrixAutoUpdate = false; m.matrix.set(1, 0, 0, 0, 0, 1 + b, -k, c, 0, 0, 1, 0, 0, 0, 0, 1);
 }
 
 /** Paire d'amortisseurs arrière, modelée le long de y (ancrage haut en -l0/2) pour être tendue à chaque image entre le cadre et le bras. */
@@ -590,7 +635,8 @@ export function cadre(F: Forge, G: Gabarit, propre?: { principal?: () => void; b
   // Platines et repose-pieds, sélecteur et pédale de frein.
   const [px, py, pz] = G.pied, dz = G.platine ?? 0, platine = G.teintes?.platine ?? (chr ? CHROME : genre === "sport" ? ALU : matiere(0x2a2c31, 0.4, 0.6));
   F.sym(() => {
-    if (genre === "custom") F.de(CHROME).barre([0.12, py + 0.01, pz + 0.02], [px + 0.06, py, pz], 0.012, 0.012, 8);
+    if (G.rigide) void 0; // repose-pied tubulaire dessiné avec le cadre
+    else if (genre === "custom") F.de(CHROME).barre([0.12, py + 0.01, pz + 0.02], [px + 0.06, py, pz], 0.012, 0.012, 8);
     else F.de(platine).plaque([[pz - 0.06, py + 0.07], [pz + 0.02, py + 0.09], [pz + 0.05, py + 0.0], [pz + 0.0, py - 0.03], [0.2 + dz, 0.4], [0.15 + dz, 0.44]], 0.15, 0.012, 0.004);
     F.de(chr ? GOMME : ALU).barre([px - 0.055, py, pz], [px + 0.045, py, pz], 0.012, 0.012, 8);
     F.de(platine).tube([[px - 0.05, py - 0.005, pz - 0.01], [px - 0.045, py - 0.03, pz - 0.14], [px - 0.01, py - 0.03, pz - 0.15]], 0.006, { n: 6, sub: 2 });

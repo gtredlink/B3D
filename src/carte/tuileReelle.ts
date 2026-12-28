@@ -34,4 +34,20 @@ export interface TraceCircuit {
   aires: { genre: "station" | "garage"; i: number; cote: 1 | -1; nom: string }[];
   /** Passerelles au-dessus de la piste : x, z, cap (rad), longueur, largeur, altitude du tablier. */
   ponts: [number, number, number, number, number, number][];
+  /** Piste de karting : étroite, vibreurs courts, barrières basses et stands à la place des glissières routières. */
+  karting?: AmenagementKarting;
+}
+export type GenreBoite = "accueil" | "local" | "tente" | "auvent" | "hangar" | "boxes" | "pylone";
+/** Aménagements d'une piste de karting, lignes brisées x, z à la suite, en 1/10 m. */
+export interface AmenagementKarting {
+  /** Blocs plastiques de la clôture et des séparateurs, puis piles de pneus à l'extérieur des virages. */
+  barrieres: number[][]; pneus: number[][];
+  /** Surfaces hors tracé : voies fermées ou d'accès, bacs à gravier, zones peintes ; largeur (m) et axe. */
+  annexes: ["asphalte" | "gravier" | "peint", number, number[]][];
+  /** Bâtiments : genre, x, z (m), cap (°), largeur, profondeur, hauteur (m). */
+  boites: [GenreBoite, number, number, number, number, number, number][];
+  /** Emplacement des karts au repos devant les stands : x, z (m), cap (rad). */
+  stands: [number, number, number];
+  /** Places de la grille, de la première à la dernière : recul sur la ligne (m), écart à l'axe (m). */
+  grille: [number, number][];
 }

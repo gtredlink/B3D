@@ -6,6 +6,7 @@ import { PNEUS } from "./pneusVoitures.ts";
 import type { SpecTurbo, TypeSonMoteur } from "./physique/vehicule.ts";
 import { voituresDerivees } from "./voituresPlus.ts";
 import type { Service } from "./livrees.ts";
+import { KARTS } from "./karts.ts";
 import { REGLAGES, regler } from "./voituresReglages.ts";
 
 export type StyleCarrosserie = "citadine" | "compacte" | "coupe" | "berline" | "muscle" | "rallye" | "supercar" | "gt3rs" | "4x4"
@@ -34,6 +35,14 @@ export interface Hybride {
   batterieKW: number;               // ce que la batterie fournit ou accepte : puissance du système moins celle de l'essence
   seuilVe: number;                  // km/h : au-delà, le thermique entraîne dès qu'on accélère
   boutonVe: number;                 // km/h : limite du mode électrique choisi au bouton
+}
+
+/** Châssis de kart : ce qui le distingue d'une voiture dans le calcul. */
+export interface Kart {
+  /** Charge (N) qu'un radian de braquage retire à la roue arrière intérieure : l'essieu rigide ne tourne bien qu'une roue levée. */
+  delestage: number;
+  /** Régimes (tr/min) où l'embrayage centrifuge commence à mordre, puis tient sans glisser. */
+  embrayage: readonly [number, number];
 }
 
 export interface FicheVoiture {
@@ -87,6 +96,8 @@ export interface FicheVoiture {
   consoSpecifique: number;           // g/kWh
   /** Limiteur électronique de vitesse, km/h. Une préparation du moteur le lève. */
   bride?: number;
+  /** Kart : essieu arrière d'une pièce, embrayage centrifuge, sans suspension ; valeurs propres à ce châssis (voir physique/voiture.ts). */
+  kart?: Kart;
   doubleEmbrayage?: boolean;         // passages quasi sans coupure, et petit pet d'échappement à la montée
   pneuAvant: FichePneu; pneuArriere: FichePneu;
 }
@@ -365,4 +376,4 @@ for (const f of VOITURES) {
 
 baptiser("voiture", VOITURES);
 
-export const voitureParId = (id: string): FicheVoiture => VOITURES.find((v) => v.id === id) ?? COUPE;
+export const voitureParId = (id: string): FicheVoiture => VOITURES.find((v) => v.id === id) ?? KARTS.find((k) => k.id === id) ?? COUPE;

@@ -1,36 +1,10 @@
 /** Portraits des deux Indiennes modernes à l'allure d'autrefois : roadster monocylindre 450 et café racer bicylindre 650. */
 import { ACIER, CHROME, GOMME, NOIRMAT, anodise, matiere, place, type Matiere, type P3, type Section } from "../motoFormes.ts";
 import type { OutilsMoto, P2, PortraitMoto, Surface, Volume } from "../motoPortraits.ts";
-import { ARGENT, FEU, GRAPHITE, GRIS, JOUR, MOULE, NOIRVERNIS, OPTIQUE, TROU, bloc, dosseret, gardeBoueCourt, radiateur, repere } from "./commun.ts";
+import { ARGENT, FEU, GRAPHITE, GRIS, JOUR, MOULE, NOIRVERNIS, OPTIQUE, TROU, bloc, dosseret, flanc, gardeBoueCourt, radiateur, repere, serrer } from "./commun.ts";
 
 const NOIR = matiere(0x141518, 0.58, 0.25), POLI = matiere(0xc3c7cc, 0.24, 0.85), CARTER = matiere(0x1f2024, 0.5, 0.5);
 const tubes = (o: OutilsMoto, m: Matiere, l: [P3, P3, number?][]) => { o.F.de(m); o.sym(() => { for (const [a, b, r = 0.013] of l) o.F.barre(a, b, r, r, 10); }); };
-
-/** Points intermédiaires tous les 2 cm environ : un filet long suivrait la corde et s'enfoncerait dans le galbe. */
-const serrer = (l: P2[]): P2[] => l.flatMap((p, i) => { const q = l[i + 1]; if (!q) return [p]; const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.02); return Array.from({ length: n }, (_, k): P2 => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); });
-
-/** Ligne lissée point à point, sans dépassement (même règle que `corps`). */
-function ligne(p: readonly P2[]) {
-  const n = p.length, k = (i: number) => (p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0]);
-  const m = p.map((_, i) => { if (!i) return k(0); if (i === n - 1) return k(n - 2); const a = k(i - 1), b = k(i); return a * b <= 0 ? 0 : (2 * a * b) / (a + b); });
-  return (z: number) => {
-    if (z <= p[0][0]) return p[0][1]; if (z >= p[n - 1][0]) return p[n - 1][1];
-    let i = 0; while (i < n - 2 && p[i + 1][0] < z) i++;
-    const l = p[i + 1][0] - p[i][0], t = (z - p[i][0]) / l, u = t * t, w = u * t;
-    return (2 * w - 3 * u + 1) * p[i][1] + (w - 2 * u + t) * l * m[i] + (3 * u - 2 * w) * p[i + 1][1] + (w - u) * l * m[i + 1];
-  };
-}
-/** Flanc exact d'un volume de `corps`, pour y poser filets et bandes au millimètre ; `dessus` donne la hauteur du dos à l'abscisse x. */
-function flanc(v: Volume) {
-  const H = ligne(v.haut), B = ligne(v.bas), L = ligne(v.large), ex = 2 / (v.e ?? 2.8), wb = v.wb ?? 0.8, wt = v.wt ?? 0.75;
-  const h = (z: number, y: number) => {
-    const a = B(z), b = H(z), m = a + (b - a) * (v.ym ?? 0.5), t = Math.min(0.999, Math.abs(y > m ? (y - m) / (b - m) : (m - y) / (m - a))), s = t ** (1 / ex);
-    return L(z) * Math.sqrt(1 - s * s) ** ex * (1 + ((y > m ? wt : wb) - 1) * t * t);
-  };
-  const S: Surface = { axe: "x", sens: 1, h, n: (z, y) => [(h(z + 0.004, y) - h(z - 0.004, y)) / 0.008, (h(z, y + 0.004) - h(z, y - 0.004)) / 0.008] };
-  const dessus = (z: number, x: number) => { let a = (B(z) + H(z)) / 2, b = H(z); for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (h(z, m) > x) a = m; else b = m; } return a; };
-  return { S, dessus };
-}
 
 /** Réservoir en goutte du roadster : épaules hautes, flancs bombés, arrière plongeant sous la selle. */
 const GOUTTE: Volume = { haut: [[-0.47, 0.885], [-0.41, 0.95], [-0.29, 0.993], [-0.17, 0.975], [-0.06, 0.905], [0.03, 0.8], [0.07, 0.73]], bas: [[-0.47, 0.79], [-0.4, 0.705], [-0.3, 0.68], [-0.1, 0.682], [0.07, 0.69]], large: [[-0.47, 0.082], [-0.38, 0.137], [-0.24, 0.158], [-0.1, 0.138], [0.0, 0.105], [0.07, 0.085]], e: 2.5, wb: 0.72, wt: 0.62, ym: 0.42, n: 36, pas: 0.022 };

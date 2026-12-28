@@ -10,6 +10,12 @@ export const doserGachette = (v: number) => (v < 0.05 ? 0 : Math.min(1, (v - 0.0
 /** Stick vers direction : précis autour du centre, plein braquage en butée. `sens` : 0,5 calme, 1 normal, 1,6 vif. */
 export const doserStick = (v: number, sens = 1) => { const x = Math.min(1, Math.max(0, Math.abs(v) - 0.09) / 0.87); return Math.sign(v) * x ** (2.2 / sens); };
 /** Gâchette de frein : les quatre cinquièmes de la course dosent un freinage appuyé, seule la fin de course atteint la limite des pneus. */
+/**
+ * Frein au clavier sur un modèle sans antiblocage : la touche est tout ou rien, la main ne l'est pas. Elle va au plus fort de ce qui tient sans bloquer (`tenable`),
+ * puis, en voiture, se crispe si l'on insiste plus d'une seconde et demie : les roues finissent par bloquer. Relâcher un instant suffit à les libérer.
+ */
+export const doserTouche = (plein: number, tenable: number | null, tenue: number, voiture: boolean) =>
+  tenable === null ? plein : Math.min(plein, tenable + (voiture ? Math.max(0, tenue - 1.5) * 0.5 : 0));
 export const doserFrein = (v: number) => { const t = v < 0.05 ? 0 : Math.min(1, (v - 0.05) / 0.93); return 0.6 * t ** 1.25 + 0.4 * t ** 8; };
 const gachette = (v: number | undefined) => ((v ?? -1) + 1) / 2;
 

@@ -20,7 +20,7 @@ export function blocDe(architecture: string, type: string): Bloc {
     disposition, cylindres, turbos: /quadriturbo/.test(a) ? 4 : /biturbo/.test(a) ? 2 : /turbo/.test(a) ? 1 : 0, compresseur: /compresseur/.test(a),
     // Traction à moteur en ligne : le bloc est posé en travers, comme sur toutes les compactes.
     travers: disposition === "ligne" && cylindres <= 5 && !/propulsion/.test(a),
-    place: type === "supercar" ? "central" : type === "moteurArriere" || /arrière/.test(a) ? "arriere" : "avant",
+    place: type === "supercar" ? "central" : type.startsWith("moteurArriere") || /arrière/.test(a) ? "arriere" : "avant",
   };
 }
 

@@ -5,6 +5,7 @@
  * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
  */
 import { voixElectrique } from "./audio/electrique.ts";
+import { BattementAbs, bruitFrein } from "./audio/freinage.ts";
 import { Sirene } from "./audio/sirene.ts";
 import type { RoleSecours } from "./voituresSecours.ts";
 import { aShifter } from "./petarades.ts";
@@ -52,6 +53,7 @@ export class Son {
   private pneu!: GainNode;
   private pneuF1!: BiquadFilterNode;
   private pneuF2!: BiquadFilterNode;
+  private antiblocage?: BattementAbs;
   private autre!: GainNode;
   private avertisseur!: GainNode;
   private deuxTons?: Sirene;
@@ -193,6 +195,7 @@ export class Son {
     pSrc.connect(this.pneuF1).connect(this.pneu);
     pSrc.connect(this.pneuF2).connect(this.pneu);
     this.pneu.connect(this.sortie);
+    this.antiblocage = new BattementAbs(c, bruit, this.sortie);
 
     // Circulation voisine + klaxon
     this.autre = c.createGain(); this.autre.gain.value = 0;
@@ -424,7 +427,7 @@ export class Son {
     const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm));
     // Le timbre s'ouvre vite aux gaz et se referme doucement : pas de coupure brutale au lever de pied.
     v(this.filtreLP.frequency, borne(cutoff, 280, 6500), charge < 0.1 ? 0.15 : 0.06);
-    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? 0.72 * lisse(450, 1050, m.tours) * (0.55 + 0.45 * charge) : 0.72, hybride ? 0.3 : 0.05);
+    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? 0.72 * lisse(450, 1050, m.tours) * (0.7 + 0.5 * charge) : 0.72, hybride ? 0.3 : 0.05);
 
     const ve = hybride && !pause && !this.muet && !m.panneSeche ? voixElectrique(m.vitesse, m.energie!.flux.roues, m.tours > 600) : null;
     if (ve) { v(this.veOsc.frequency, ve.hz, 0.12); v(this.veOsc2.frequency, ve.hz2, 0.12); }
@@ -449,9 +452,10 @@ export class Son {
     v(this.roulF.frequency, 130 + m.vitesse * 4.5, 0.08);
     v(this.gravier.gain, horsBitume && m.vitesse > 1 ? borne(m.vitesse / 18, 0, 1) * 0.32 : 0, 0.06);
 
-    const g = Math.max(m.effortAv.usage, m.effortAr.usage);
-    v(this.pneuF1.frequency, 880 + borne(g - 0.6, 0, 1) * 240, 0.04);
-    v(this.pneuF2.frequency, 1520 + borne(g - 0.6, 0, 1) * 320, 0.04);
-    v(this.pneu.gain, m.chute ? (m.vitesse > 1 ? 0.22 : 0) : !horsBitume && m.vitesse > 2 ? borne((g - 0.68) * 0.85, 0, 0.36) : 0);
+    const f = bruitFrein(m);
+    v(this.pneuF1.frequency, f.bas, 0.04);
+    v(this.pneuF2.frequency, f.haut, 0.04);
+    this.antiblocage?.suivre(t, f, pause || this.muet || m.chute);
+    v(this.pneu.gain, m.chute ? (m.vitesse > 1 ? 0.22 : 0) : !horsBitume && m.vitesse > 2 ? f.crisse : 0);
   }
 }

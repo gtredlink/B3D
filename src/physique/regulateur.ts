@@ -39,7 +39,7 @@ export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<str
     berline_l6: complet(2019), m4: complet(2021), kitsune: complet(2022), "4x4": complet(2018), altair: complet(2021), avant_rs: complet(2019),
     quadri: complet(2020), endurance: complet(2020), urus: complet(2018), ambassade: complet(2016),
     mistral: complet(2017), gti7: complet(2013), gti: complet(2020), tribu: complet(2015), massif: complet(2016), taxi_elec: complet(2021), libellule: complet(2020),
-    shizuku: complet(2016), yamaneko: complet(2019), kotori: complet(2020), minato: complet(2019), hayama: complet(2019),
+    shizuku: complet(2023), shizuku2: simple(2006, { min: 40, coupure: 35 }), shizuku3: simple(2009, { min: 40, coupure: 35 }), yamaneko: complet(2019), kotori: complet(2020), minato: complet(2019), hayama: complet(2019),
     electrique: complet(2017, { max: 150 }), eclair_sr: complet(2017, { max: 150 }), eclair_y: complet(2020, { max: 150 }),
     plaid: complet(2021, { max: 150 }), foudre_x: complet(2016, { max: 150 }), monolithe: complet(2023, { max: 150 }),
   },
@@ -54,15 +54,20 @@ export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<str
 export const equipementDe = (genre: "moto" | "voiture", id: string): Equipement => EQUIPEMENT[genre][id] ?? SANS_REGULATEUR;
 
 /** Distances de l'adaptatif, en secondes derrière celui qui précède. */
-export const ECARTS = [{ nom: "Distance courte", t: 1.2 }, { nom: "Distance moyenne", t: 1.8 }, { nom: "Distance longue", t: 2.4 }] as const;
+export const ECARTS = [{ nom: "Distance courte", t: 0.9 }, { nom: "Distance moyenne", t: 1.5 }, { nom: "Distance longue", t: 2.2 }] as const;
 /** Freinage le plus fort que l'électronique se permet, m/s². */
 export const FREIN_MAX = { voiture: 3, moto: 2 } as const;
+/** Freinage d'urgence d'une voiture, quand l'adaptatif était enclenché et que son freinage ordinaire ne suffit plus, m/s². */
+export const URGENCE_MAX = 9;
 /** Angle (rad) au-delà duquel l'adaptatif d'une moto rend la main. */
 export const ANGLE_MAX = 0.7;
-const PORTEE = 160, LARGEUR_VOIE = 1.75, ARRET_COURT = 3;
+const PORTEE = 160, LARGEUR_VOIE = 1.5, ARRET_COURT = 3;
+/** Même voie : on s'y cherche sur presque toute sa largeur. Voie d'à côté : seulement celui qui mord franchement sur notre passage. */
+const MEME_VOIE = 2.4, MORD = 1.1;
 
 /** Où se trouve un point sur la route : `d` à droite du tracé, (tx, tz) sens du tracé. */
-export interface Situation { route: string; d: number; tx: number; tz: number }
+/** `voie` : rang de la voie de circulation, signé selon le côté du tracé. */
+export interface Situation { route: string; d: number; tx: number; tz: number; voie?: number }
 export type LecteurVoie = (x: number, z: number, y?: number, route?: string) => Situation | null;
 export interface Devant { gap: number; vit: number; usager: Usager }
 
@@ -84,7 +89,8 @@ export function vehiculeDevant(v: Vehicule, usagers: readonly Usager[], voie: Le
     if (la) {
       const sens = (cap: number, p: Situation) => Math.sin(cap) * p.tx - Math.cos(cap) * p.tz;
       if (!libre && sens(o.cap, la) * sens(v.cap, ici) < 0.2) continue; // il vient en face, ou il traverse
-      if (Math.abs(la.d - ici.d) > marge) continue;
+      const place = la.voie === undefined || ici.voie === undefined ? marge : (la.voie === ici.voie ? MEME_VOIE : Math.max(MORD, v.gabarit.demiLargeur + o.dl - 0.2)) + (o === suivi ? 0.3 : 0);
+      if (Math.abs(la.d - ici.d) > place) continue;
     } else {
       if (!libre && Math.cos(tourne) < 0.5) continue;
       if (Math.abs(dist * Math.sin(vue - (libre ? 0 : tourne / 2))) > marge) continue;
@@ -123,6 +129,8 @@ export class Regulateur {
   /** Limitation du tronçon, km/h, quand le jeu la connaîtra. */
   limite: number | null = null;
   private effort = 0; private accel = 0; private voulue = 0; private uAvant: number | null = null; private xAvant = 0; private zAvant = 0;
+  private urgence: Usager | null = null;
+  private vitDevant = 0; private accelDevant = 0; private suivi: Usager | null = null;
   private vu = 0; private perdu = 0; private glisse = 0; private tempsArret = 0; private final = 0; private invite = false;
 
   constructor(e: Equipement) { this.equipement = e; }
@@ -137,7 +145,7 @@ export class Regulateur {
     return "";
   }
   private lancer(v: Vehicule, gaz: number) {
-    this.actif = true; this.alerte = this.arrete = false; this.final = this.glisse = this.tempsArret = 0;
+    this.actif = true; this.urgence = null; this.alerte = this.arrete = false; this.final = this.glisse = this.tempsArret = 0;
     this.effort = gaz * autorite(v); this.uAvant = null; this.xAvant = v.x; this.zAvant = v.z; this.voulue = this.accel = v.accelLong;
   }
   /** Bouton principal : tient l'allure du moment, ou coupe. */
@@ -181,6 +189,12 @@ export class Regulateur {
     const saut = Math.hypot(v.x - this.xAvant, v.z - this.zAvant) > 8 + v.vitesse * dt * 2; this.xAvant = v.x; this.zAvant = v.z;
     if (dt <= 0) return cmd;
     const freine = Math.max(cmd.freinAvant, cmd.freinArriere, cmd.freinMain) > 0.05;
+    if (!this.actif && this.urgence) {
+      // Freinage d'urgence d'une voiture : lancé seulement par l'adaptatif enclenché, il va jusqu'au bout sauf si le conducteur accélère franchement.
+      const d = vehiculeDevant(v, usagers, voie, this.urgence), ecart = d ? v.u - d.vit : 0;
+      if (saut || !d || ecart < 0.3 || v.u < 0.3 || cmd.gaz > 0.5 || v.chute) { this.urgence = null; this.final = 0; }
+      else return this.freiner(cmd, v, borne((1.3 * ecart ** 2) / (2 * Math.max(0.3, d.gap - 1.5)), 4, URGENCE_MAX), 1);
+    }
     if (!this.actif) {
       // Main rendue en plein freinage : les freins restent serrés un instant, le temps que le conducteur appuie.
       if (this.final > 0) {
@@ -204,23 +218,29 @@ export class Regulateur {
     if (!this.actif) return cmd;
 
     this.accel += (du / dt - this.accel) * Math.min(1, dt / 0.2);
-    let voulue = borne(0.4 * (this.consigne / 3.6 - v.u), -1.2, 1.2), vif = 1.3;
+    let voulue = borne(0.4 * (this.consigne / 3.6 - v.u), -1.2, this.adaptatif ? 1.5 : 1.2), vif = this.adaptatif ? 2.2 : 1.3;
     if (this.adaptatif) {
       this.suivre(v, dt, usagers, voie);
       const d = this.devant;
       if (d) {
-        // Modèle du conducteur : il veut quelques mètres, un temps d'avance, et de quoi effacer l'écart de vitesse sans dépasser 2 m/s².
-        const approche = v.u - d.vit, but = 4 + ECARTS[this.ecart].t * v.u + Math.max(0, (v.u * approche) / (2 * Math.sqrt(1.2 * 2)));
-        const suit = 1.2 * (1 - (but / Math.max(0.5, d.gap)) ** 2);
-        if (suit < voulue) { voulue = Math.max(-max, suit); vif = suit < -1 ? 6 : 2.5; }
+        if (d.usager !== this.suivi) { this.suivi = d.usager; this.vitDevant = d.vit; this.accelDevant = 0; }
+        this.accelDevant += (borne((d.vit - this.vitDevant) / dt, -9, 5) - this.accelDevant) * Math.min(1, dt / 0.25); this.vitDevant = d.vit;
+        // Modèle du conducteur : quelques mètres, un temps d'avance, de quoi effacer l'écart de vitesse sans dépasser 2,2 m/s² ; et il imite
+        // aussitôt celui de devant quand il ralentit ou repart.
+        const approche = v.u - d.vit, but = 3 + ECARTS[this.ecart].t * v.u, vise = but + Math.max(-0.5 * but, (v.u * approche) / (2 * Math.sqrt(1.8 * 2.2)));
+        const proche = 1 - lisse(1.5, 3, d.gap / but);
+        let suit = 1.8 * (1 - (vise / Math.max(0.5, d.gap)) ** 2) + 0.6 * proche * borne(this.accelDevant, -3, 1.5);
+        // Derniers mètres derrière un véhicule arrêté : on finit de s'arrêter, sans ramper jusqu'à lui.
+        if (d.vit < 0.3 && v.u < 2 && d.gap < 5) suit = Math.min(suit, -0.7);
+        if (suit < voulue) { voulue = Math.max(-max, suit); vif = suit < -0.6 ? 8 : 4; }
         const besoin = approche > 0 ? approche ** 2 / (2 * Math.max(0.3, d.gap - 1)) : 0;
-        if (besoin > max * 1.08 && v.u > 2) { this.couper(); this.alerte = true; this.final = 2.5; this.avis = "Freinez !"; return this.freiner(cmd, v, max); }
+        if (besoin > max * 1.08 && v.u > 2) { this.couper(); this.alerte = true; this.final = 2.5; this.avis = "Freinez !"; if (v.genre === "voiture") this.urgence = d.usager; return this.freiner(cmd, v, max); }
       } else if (this.perdu > 0) voulue = Math.min(voulue, 0); // cible perdue dans un virage serré : on attend avant de relancer
       if (this.tenirArret(v, d, cmd, dt)) return { ...cmd, gaz: 0, freinAvant: 0.25, freinArriere: 0.25, freinMain: 1 };
     }
     // En virage appuyé, on ne relance pas.
     voulue = Math.min(voulue, 1.2 * (1 - lisse(2.5, 5, Math.abs(v.u * v.lacet))));
-    this.voulue += borne(voulue - this.voulue, -vif * dt, Math.min(vif, 1.6) * dt);
+    this.voulue += borne(voulue - this.voulue, -vif * dt, Math.min(vif, 2.6) * dt);
 
     const pleine = autorite(v), manque = this.voulue - this.accel, demande = this.effort + 0.35 * manque, gaz = borne(demande / pleine, 0, 1);
     if (cmd.gaz > gaz + 0.01 && cmd.gaz > 0.03) { this.voulue = Math.min(this.accel, 0); return cmd; } // le conducteur accélère lui-même : il passe devant, la consigne attend
@@ -229,20 +249,20 @@ export class Regulateur {
     return { ...cmd, gaz: Math.max(cmd.gaz, gaz) };
   }
 
-  private freiner(cmd: Commandes, v: Vehicule, decel: number): Commandes {
-    const f = borne(decel / autoriteFrein(v), 0, 0.6);
+  private freiner(cmd: Commandes, v: Vehicule, decel: number, plafond = 0.6): Commandes {
+    const f = borne(decel / autoriteFrein(v), 0, plafond);
     return { ...cmd, gaz: 0, freinAvant: Math.max(cmd.freinAvant, f), freinArriere: Math.max(cmd.freinArriere, v.genre === "moto" ? f * 0.4 : f) };
   }
 
-  /** Une cible compte après un quart de seconde dans la voie, tout de suite si elle est proche ; perdue, elle est oubliée après une demi-seconde. */
+  /** Une cible compte après un dixième de seconde dans la voie, tout de suite si elle est proche ; perdue, elle est oubliée après un tiers de seconde. */
   private suivre(v: Vehicule, dt: number, usagers: readonly Usager[], voie: LecteurVoie | null) {
     const d = vehiculeDevant(v, usagers, voie, this.devant?.usager ?? null);
     if (d) {
-      this.vu += dt; this.perdu = 1.2;
-      if (this.devant || this.vu > 0.25 || d.gap < v.u * 0.8) this.devant = d;
+      this.vu += dt; this.perdu = 0.7;
+      if (this.devant || this.vu > 0.1 || d.gap < v.u * 0.8) this.devant = d;
     } else {
       this.vu = 0; this.perdu = Math.max(0, this.perdu - dt);
-      if (this.devant && this.perdu < 0.7) this.devant = null;
+      if (this.devant && this.perdu < 0.37) this.devant = null;
     }
   }
 

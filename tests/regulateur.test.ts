@@ -8,7 +8,7 @@ import { Moto } from "../src/physique/moto.ts";
 import { AppuiLong, ECARTS, EQUIPEMENT, equipementDe, FREIN_MAX, Regulateur, vehiculeDevant } from "../src/physique/regulateur.ts";
 import { COMMANDES_NEUTRES, type Commandes, type Vehicule } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import type { Usager } from "../src/trafic.ts";
+import { TYPES, type Usager } from "../src/trafic.ts";
 import { VOITURES, voitureParId } from "../src/voitures.ts";
 
 const plan = (pente = 0, mu = 1) => (_x: number, z: number) => ({ hauteur: -z * pente, mu, roulement: 0.012 });
@@ -38,7 +38,7 @@ test("régulateur : fiches existantes, équipement d'époque, rien sur les ancie
     for (const f of l) {
       const e = equipementDe(g, f.id); assert.ok(["aucun", "simple", "adaptatif"].includes(e.regulateur));
       if (f.categorie === "Classique" || f.categorie === "125") assert.equal(e.regulateur, "aucun", f.id);
-      if (g === "voiture" && (f as { hybride?: unknown }).hybride) assert.equal(e.regulateur, "adaptatif", f.id);
+      if (g === "voiture" && (f as { hybride?: unknown }).hybride) assert.equal(e.regulateur, e.annee < 2012 ? "simple" : "adaptatif", f.id);
     }
   }
 });
@@ -117,6 +117,46 @@ test("adaptatif : freinage trop fort pour lui, il alerte et rend la main ; sans 
   for (const [g, id] of [["voiture", "muscle_v8"], ["moto", "gerfaut"]]) {
     const m = suivre(g, id, 80, 60, (t) => Math.max(3, 22 - t * 0.9), 25); assert.equal(m.b.r.actif, false, id); assert.ok(m.court() > 0.5, `${id} ${m.court()}`);
   }
+});
+
+test("adaptatif : distance courte vraiment courte, réaction vive au freinage de celui de devant, et relance sans attendre", () => {
+  for (const id of ["berline_l6", "shizuku", "electrique", "gti7"]) {
+    // Derrière un usager à 110 km/h, distance courte : moins de 35 m.
+    const s = suivre("voiture", id, 115, 45, () => 30.5, 0.1); s.b.r.ecart = 0; s.avance(30); assert.ok(s.gap() > 20 && s.gap() < 35, `${id} : ${s.gap().toFixed(0)} m à 110 km/h`);
+    // Il freine à 2 m/s² pendant 4 s : on ralentit autant, sans le toucher ni rendre la main.
+    let t = 0, vit = 30.5, reaction = Infinity; for (; t < 9; t += DT) { if (t < 4) vit -= 2 * DT; s.o.vit = vit; s.o.vz = -vit; s.o.z -= vit * DT; s.b.pas({}, [s.o]); if (s.b.v.accelLong < -0.6) reaction = Math.min(reaction, t); }
+    assert.ok(s.b.r.actif, id); assert.ok(reaction < 0.9, `${id} : freine après ${reaction.toFixed(2)} s`); assert.ok(s.gap() > 8, `${id} : ${s.gap().toFixed(1)} m`);
+  }
+});
+test("adaptatif : ne règle que sur sa voie, même décalé dans celle-ci, sur une chaussée à terre-plein", () => {
+  const r = { ...sinueuse(), voies: 4, largeur: 21.4, terrePlein: { demi: 1.5, coupures: [] } } as unknown as TronconRoute, voie = creerLecteurVoie([r]);
+  for (const s of [200, 700, 1300]) for (const [moi, autre, vu] of [[3.25, 6.75, false], [4.2, 5.9, false], [2.5, 4.3, true], [6.75, 3.25, false], [6.2, 7.4, true], [3.25, -3.25, false], [4.8, 5.4, true]] as const) {
+    const p = sur(r, s, moi), o = sur(r, s + 24, autre), v = { ...p, y: 0.5, u: 30, gabarit: { demiLongueur: 2.2, demiLargeur: 0.9, inertie: 1 } } as unknown as Vehicule;
+    assert.equal(vehiculeDevant(v, [usager(o.x, o.z, o.cap, 25)], voie) !== null, vu, `moi ${moi}, lui ${autre}, s ${s}`);
+  }
+});
+
+test("adaptatif : les deux-roues sont suivis comme les voitures, où qu'ils roulent dans la voie, par une voiture ou par une moto", () => {
+  const large = { ...sinueuse(), voies: 4, largeur: 21.4, terrePlein: { demi: 1.5, coupures: [] } } as unknown as TronconRoute, deux = sinueuse(), motos = TYPES.map((g, i) => [g, i] as const).filter(([g]) => g.deux);
+  assert.ok(motos.length > 3);
+  for (const [r, centre] of [[deux, 1.85], [large, 3.25], [large, 6.75]] as const) for (const [g, type] of motos) for (const [moi, lui] of [[0, 0], [-1, 1], [1, -1], [0, 1.2]]) for (const e of [16, 40]) {
+    const voie = creerLecteurVoie([r]), p = sur(r, 600, centre + moi), o = sur(r, 600 + e, centre + lui), v = { ...p, y: 0.5, u: 25, gabarit: { demiLongueur: 1.05, demiLargeur: 0.4, inertie: 1 } } as unknown as Vehicule;
+    assert.ok(vehiculeDevant(v, [usager(o.x, o.z, o.cap, 20, { type, dl: g.l / 2, dL: g.L / 2 })], voie), `${g.nom} à ${e} m, file ${centre}, moi ${moi}, lui ${lui}`);
+  }
+});
+
+test("adaptatif : à cheval sur l'axe, celui qu'on accrocherait est vu", () => {
+  const r = { ...sinueuse(), largeur: 6 } as TronconRoute, voie = creerLecteurVoie([r]), p = sur(r, 600, -0.06), o = sur(r, 624, 1.44), v = { ...p, y: 0.5, u: 20, gabarit: { demiLongueur: 2.2, demiLargeur: 0.9, inertie: 1 } } as unknown as Vehicule;
+  assert.ok(vehiculeDevant(v, [usager(o.x, o.z, o.cap, 15)], voie));
+});
+
+test("freinage d'urgence : seulement régulateur adaptatif enclenché, il évite l'arrêté qu'on découvre tard, et cède à l'accélérateur", () => {
+  for (const id of ["berline_l6", "gti7", "electrique", "shizuku"]) {
+    const s = suivre("voiture", id, 80, 42, () => 0, 5); assert.equal(s.b.r.actif, false); assert.ok(s.b.v.u < 1.5 && s.court() > 0.2, `${id} : ${s.court().toFixed(1)} m, ${(s.b.v.u * 3.6).toFixed(0)} km/h`);
+    // Le même obstacle sans régulateur, ou avec un régulateur simple : personne ne freine à la place du conducteur.
+    const libre = banc("voiture", id, 80), o = usager(0, libre.v.z - 46, 0, 0); for (let i = 0; i < 60; i++) { libre.pas({}, [o]); assert.equal(libre.c.freinAvant, 0, id); }
+  }
+  const s = suivre("voiture", "gti7", 80, 42, () => 0, 0.4); for (let i = 0; i < 60 && s.b.r.actif; i++) s.b.pas({}, [s.o]); s.b.pas({ gaz: 1 }, [s.o]); s.b.pas({ gaz: 1 }, [s.o]); assert.equal(s.b.c.freinAvant, 0);
 });
 
 /** Route à deux voies faite de virages enchaînés, avec raccordements. */

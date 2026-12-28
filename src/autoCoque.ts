@@ -44,6 +44,8 @@ export interface Plan {
   inclAv: (y: number) => number; inclAr: (y: number) => number;
   /** Rentrée du bas de caisse, rayon du bas, dévers jusqu'à la ceinture, épaule entre caractère et ceinture. */
   rentre: number; rBas: number; devers: number; epaule: number;
+  /** Pli de caisse : creux (m) juste sous la ligne de caractère, qui accroche une ombre tout le long du flanc. */
+  pli?: number;
   /** Inclinaison des vitres latérales (m par m), cintre du pare-brise et de la lunette vus de dessus. */
   tumble: number; cintre: (s: number) => number;
   /** Exposant du dessus : 2,5 = bombé, 6 = plat à rives marquées. */
@@ -53,6 +55,10 @@ export interface Plan {
   roues: { z: number; r: number; arche: number; elarg: number }[];
   /** Relief de l'arche. */
   evase: number;
+  /** Ailes rapportées : relief au bord de l'arche (m), portée du raccord (m), vrai = méplat carré au lieu d'un arrondi. */
+  ailes?: readonly [number, number, boolean?];
+  /** Creux et bosses du flanc : centre (z, y), demi-étendues, profondeur (négative = bosse), en mètres. */
+  creux?: readonly (readonly [number, number, number, number, number])[];
   /** Finesse du maillage (1 = joueur). */
   q: number;
 }
@@ -228,7 +234,7 @@ export class Carene {
   readonly p: Plan;
   /** Demi-largeur hors ailes. */
   readonly w0: number;
-  constructor(p: Plan) { this.p = p; this.w0 = p.l / 2 - Math.max(0, ...p.roues.map((r) => r.elarg)); }
+  constructor(p: Plan) { this.p = p; this.w0 = p.l / 2 - Math.max(0, ...p.roues.map((r) => r.elarg)) - (p.ailes?.[0] ?? 0) * 0.8; }
 
   /** Part de largeur restante dans les coins avant et arrière, 0 au bout. */
   coin(s: number) {
@@ -261,16 +267,22 @@ export class Carene {
     if (y < yk) {
       const t = (yk - y) / (yk - yb);
       r += p.rentre * k * t * t;
+      if (p.pli) r += p.pli * k * (1 - Math.exp(-(yk - y) / 0.045)) * (1 - t);
       if (y - yb < rb) r += rb - Math.sqrt(Math.max(0, rb * rb - (rb - (y - yb)) ** 2));
     } else {
       const t = (y - yk) / Math.max(1e-6, yc - yk);
       r += p.epaule * k * t * (0.35 + 0.65 * t);
     }
     let x = w - r;
+    for (const [z, h, rz, ry, prof] of p.creux ?? []) { const e = ((s - z) / rz) ** 2 + ((y - h) / ry) ** 2; if (e < 6) x -= prof * k * Math.exp(-e); }
     // Relief des arches : la tôle se soulève en approchant de la découpe.
     for (const a of p.roues) {
       const d = Math.hypot(s - a.z, y - a.r) - a.arche;
       if (d < 0.25) x += p.evase * k * Math.exp(-((Math.max(0, d) / 0.07) ** 2));
+      if (p.ailes) {
+        const [relief, portee, carre] = p.ailes, u = Math.max(0, carre ? Math.max(Math.abs(s - a.z) - a.arche - portee, y - a.r - a.arche - portee * 0.6) / 0.05 : d / portee);
+        if (u < 3) x += relief * k * Math.exp(-u * u);
+      }
     }
     return x;
   }
@@ -313,7 +325,7 @@ export class Carene {
     for (let i = 0; i < nb; i++) {
       const s = p.zAv + (i + 0.5) * pas, dy = Math.abs(p.toit(s + pas / 2) - p.toit(s - pas / 2)) / pas, dw = Math.abs(this.demi(s + pas / 2) - this.demi(s - pas / 2)) / pas;
       let w = 1 + Math.min(5, 1.6 * dy) + Math.min(16, 2.4 * dw);
-      for (const r of p.roues) if (Math.abs(Math.abs(s - r.z) - r.arche) < 0.07) w += 1.5;
+      for (const r of p.roues) { const e = Math.abs(s - r.z) - r.arche; if (Math.abs(e) < 0.07) w += 1.5; if (p.ailes && e > -0.02 && e < p.ailes[1] + 0.09) w += 2; }
       poids.push(poids[i] + w);
     }
     const total = poids[nb], n = Math.min(Math.round(72 * p.q), Math.round((10 * (p.zAr - p.zAv) + 18) * p.q)), out: number[] = [];

@@ -20,6 +20,7 @@
  */
 import type { Forge, Matiere, P3, Section } from "./motoFormes.ts";
 import type { Gabarit } from "./motoGabarit.ts";
+import { ANCETRES } from "./portraitsMoto/ancetre.ts";
 import { CLASSIQUES } from "./portraitsMoto/classiques.ts";
 import { ROADSTERS } from "./portraitsMoto/roadsters.ts";
 import { MOTARDS } from "./portraitsMoto/motards.ts";
@@ -78,5 +79,5 @@ export interface PortraitMoto {
   gardeBoue?: (o: OutilsMoto) => void;
 }
 
-const PORTRAITS: Record<string, PortraitMoto> = { ...SPORTIVES, ...DEUX_TEMPS, ...ROADSTERS, ...MOTARDS, ...TRAILS, ...CUSTOMS, ...ROUTIERES, ...LEGERS, ...CLASSIQUES };
+const PORTRAITS: Record<string, PortraitMoto> = { ...SPORTIVES, ...DEUX_TEMPS, ...ROADSTERS, ...MOTARDS, ...TRAILS, ...CUSTOMS, ...ROUTIERES, ...LEGERS, ...CLASSIQUES, ...ANCETRES };
 export const portraitMoto = (id: string): PortraitMoto | undefined => PORTRAITS[id];

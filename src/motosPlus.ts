@@ -77,6 +77,15 @@ const MODELES: readonly Modele[] = [
       ralenti: 1000, zoneRouge: 5800, rupteur: 6200, inertieMoteur: 0.024, primaire: 2.1, rapports: [3.07, 1.95, 1.41, 1.1, 0.9], finale: 2.5, coupleEmbrayage: 90,
     } },
   { ref: "MONO500", id: "hirondelle", nom: "Hirondelle 350", categorie: "Classique", architecture: "Mono 350 cm³ longue course", description: "Vingt chevaux, un poum-poum paisible et tout le temps devant soi.", ch: 20, masse: 186, regime: 0.92, finale: 1.12, visuel: { couleur: 0x5c1f2a, accent: 0xd8b25a }, plus: { scx: 0.6, freinAvant: 600, freinArriere: 440, empattement: 1.39, angleColonne: 0.46, chasse: 0.106, rayonAvant: 0.33, rayonArriere: 0.32, reservoir: 13 } },
+  // Grosse culbutée française de la fin des années 1930 : tambours, pneus étroits, arrière sans suspension, long couple dès le ralenti.
+  { ref: "MONO500", id: "butor500", nom: "Butor 500", categorie: "Classique", architecture: "Mono 500 cm³ longue course", description: "Grosse culbutée française des années 1930 : fourche à parallélogramme, arrière rigide et selle à ressorts. 20 ch, 34 N·m dès 2 600 tr/min et un poum-poum que l'on compte. Freins à tambour : anticipez.", ch: 20, masse: 168, grip: 0.9,
+    visuel: { couleur: 0x111113, accent: 0xc9a553, jantes: 0xd9dde2, piloteCouleur: 0x5a4632 },
+    plus: {
+      prix: 13500, freinMoteur: 1.7, empattement: 1.43, angleColonne: 0.47, chasse: 0.105, rayonAvant: 0.337, rayonArriere: 0.337, reservoir: 13, scx: 0.56, angleMax: 0.76, freinAvant: 470, freinArriere: 360,
+      raideurAvant: 19000, raideurArriere: 52000, amortAvant: 1150, amortArriere: 2300,
+      couple: [[0, 17], [700, 24], [1500, 31.5], [2600, 34], [3500, 32.8], [4200, 31.2], [4800, 29.3], [5200, 25], [5500, 20], [5800, 8]],
+      ralenti: 620, zoneRouge: 5100, rupteur: 5500, inertieMoteur: 0.042, primaire: 2.2, rapports: [2.75, 1.75, 1.26, 1], finale: 2.3, coupleEmbrayage: 95,
+    } },
   // Deux Indiennes modernes : puissance, couple, masse tous pleins faits, cotes, réservoir et pneus de la fiche technique ; chronos des essais publiés.
   { ref: "ROADSTER", id: "mainate", nom: "Mainate 450", categorie: "Roadster A2", architecture: "Mono 450 cm³", description: "Mono moderne à eau et double arbre : 40 ch, 40 N·m, un cadre peint, un compteur rond et la bonne humeur des petites routes.", ch: 40, masse: 184, grip: 0.98,
     visuel: { style: "roadster", couleur: 0xe9ebec, accent: 0x1c86ac, jantes: 0x1c86ac, piloteCouleur: 0x2b5f74 },

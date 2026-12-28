@@ -26,7 +26,7 @@ export function centreObstacle(o: Obstacle): { x: number; z: number; demi: numbe
   return { x: o.x, z: o.z, demi: o.r };
 }
 
-function testerObstacle(k: Corps, o: Obstacle, y?: number): Contact2D | null {
+export function testerObstacle(k: Corps, o: Obstacle, y?: number): Contact2D | null {
   if (y !== undefined) {
     if (o.yMin !== undefined && y < o.yMin) return null;
     if (o.yMax !== undefined && y > o.yMax) return null;
@@ -84,7 +84,7 @@ export function chocs(
     if (o.y !== undefined && Math.abs(o.y - j.y) > 2.5) continue; // sur le pont, ou dessous
     const c = contactBoites(k, o);
     if (!c) continue;
-    const vn = heurter(k, o, c); noter(vn, TYPES[o.type].nom, c, o);
+    const vn = heurter(k, o, c); noter(vn, o.nom ?? TYPES[o.type].nom, c, o);
     if (vn > 1) trafic.liberer(o);
   }
   for (const o of autour(k.x, k.z)) {

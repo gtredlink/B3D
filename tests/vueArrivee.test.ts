@@ -88,3 +88,10 @@ test("cadrage : véhicule et enseigne dans l'image et dégagés, à tous les gar
   assert.ok(mobiles / total > 0.95, `mouvement possible : ${mobiles} sur ${total}`);
   assert.ok(propres / total > 0.95, `${propres} sur ${total} : ${rates.join(" ; ")}`);
 });
+
+test("vue verrouillée : le doigt ne déplace plus les vues suivies, la vue libre reste proposée et se tourne", () => {
+  const c = new Camera(); c.verrouillee = true; const vues = Array.from({ length: 6 }, () => c.suivante("moto")); assert.ok(vues.includes("libre")); assert.equal(new Set(vues).size, 6);
+  while (c.suivante("moto") !== "libre"); c.tourner(0.5, 0.1); c.zoomer(1.5); const e = c.lireEtat(); assert.ok(e.a > 0.4 && e.zoom > 1.4);
+  c.verrouillee = true; assert.deepEqual(c.lireEtat(), e, "verrouiller ne quitte pas la vue libre"); c.rendreEtat(e); assert.equal(c.lireEtat().vue, e.vue);
+  c.suivante("moto"); c.tourner(0.5, 0); assert.equal(c.lireEtat().a, 0);
+});

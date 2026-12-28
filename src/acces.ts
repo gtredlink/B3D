@@ -46,7 +46,7 @@ export function placeLibre(x: number, z: number, cap: number, dl: number, dL: nu
  * Où poser le véhicule en arrivant à un lieu : au milieu de son aire, dans l'axe, sinon un peu avant ou après, à moins de 6 m pour rester
  * dans la baie. Sans place libre (ou lieu sans aire), la voie de droite de la route la plus proche.
  */
-export function pointArrivee(l: Destination, carte: Pick<Carte, "autour" | "recaler">, autres: readonly Corps[], dl: number, dL: number): { x: number; z: number; cap: number } {
+export function pointArrivee(l: Destination, carte: Pick<Carte, "autour" | "recaler">, autres: readonly Corps[], dl: number, dL: number): { x: number; z: number; cap: number; y?: number } {
   if (l.cap !== undefined) for (const lo of [0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6]) {
     const x = l.x + Math.sin(l.cap) * lo, z = l.z - Math.cos(l.cap) * lo;
     if (placeLibre(x, z, l.cap, dl + 0.15, dL + 0.15, carte.autour(x, z), autres)) return { x, z, cap: l.cap };

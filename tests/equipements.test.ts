@@ -1,0 +1,104 @@
+/** Électronique d'origine : table complète, effets au seul niveau Réaliste, blocage sans antiblocage, battement avec, et motos nues conduisibles. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { bruitFrein } from "../src/audio/freinage.ts";
+import { doserTouche } from "../src/manette.ts";
+import { MOTOS } from "../src/motos.ts";
+import { adopterOrigine, NIVEAUX, suivreAdherence } from "../src/physique/aides.ts";
+import { cadenceAbs, ELECTRONIQUE, electroniqueDe, manquesDe } from "../src/physique/equipements.ts";
+import { Moto } from "../src/physique/moto.ts";
+import { COMMANDES_NEUTRES, type Vehicule } from "../src/physique/vehicule.ts";
+import { Voiture } from "../src/physique/voiture.ts";
+import { VOITURES, voitureParId } from "../src/voitures.ts";
+
+const plat = (mu = 1) => () => ({ hauteur: 0, mu, roulement: 0.012, eau: mu < 0.8 || undefined }) as { hauteur: number; mu: number; roulement: number };
+const creer = (g: string, id: string, niveau: string, kmh: number, sol = plat()): Vehicule => {
+  const v = g === "moto" ? new Moto(MOTOS.find((m) => m.id === id)!) : new Voiture(voitureParId(id));
+  v.aides = { ...NIVEAUX[niveau].aides, boiteAuto: true }; v.placer(0, 0, 0, sol, kmh / 3.6); v.tempAv = v.tempAr = 60; return v;
+};
+const roueAv = (v: Vehicule) => v instanceof Voiture ? v.roues[0].w * v.fiche.rayonRoue : (v as Moto).roueAv * (v as Moto).fiche.rayonAvant;
+/** Freine et rend la part du temps roue avant bloquée, le crissement et le battement moyens, la distance. */
+function freiner(v: Vehicule, av: number, ar: number, sol = plat()) {
+  let n = 0, bloque = 0, crisse = 0, battement = 0, a = 0, b = 0; const z = v.z;
+  for (let i = 0; i < 9000 && v.u > 3 && !v.chute; i++) {
+    a = Math.min(av, a + 0.004); b = Math.min(ar, b + 0.003); v.pas({ ...COMMANDES_NEUTRES, freinAvant: a, freinArriere: b }, sol);
+    if (i < 300) continue; const s = bruitFrein(v); n++; crisse += s.crisse; battement += s.battement; if (roueAv(v) < 0.4 * v.u) bloque++;
+  }
+  return { bloque: bloque / n, crisse: crisse / n, battement: battement / n, distance: Math.abs(v.z - z) };
+}
+
+test("équipement : chaque fiche du parc est inscrite, chaque inscription existe, et les époques se tiennent", () => {
+  for (const [g, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) {
+    const ids = new Set<string>(l.map((f) => f.id));
+    for (const id of ids) assert.ok(ELECTRONIQUE[g][id], `${g} ${id} : à inscrire dans equipements.ts`);
+    for (const [id, e] of Object.entries(ELECTRONIQUE[g])) {
+      assert.ok(ids.has(id) || id === "kart390", `${g} ${id} : fiche inconnue`);
+      if (e.abs) assert.ok(e.annee >= (g === "moto" ? 1988 : 1978), `${id} : antiblocage avant l'heure`);
+      if (e.esp) assert.ok(g === "voiture" && e.abs && e.tc && e.annee >= 1995, `${id} : pas d'antidérapage sans le reste`);
+      if (e.cabrage) assert.ok(g === "moto" && e.tc && e.annee >= 2009, id);
+      if (g === "moto" && e.annee >= 2017 && !["gerboise", "supermotard"].includes(id)) assert.ok(e.abs, `${id} : obligatoire`);
+      if (g === "voiture" && e.annee >= 2014 && !["kart390", "ccf", "fpt", "citybus"].includes(id)) assert.ok(e.esp, `${id} : obligatoire`);
+    }
+  }
+  assert.equal(manquesDe("voiture", electroniqueDe("voiture", "gti7")), "");
+  assert.equal(manquesDe("voiture", electroniqueDe("voiture", "quaranta")), "Non équipé : ABS, antipatinage, antidérapage");
+});
+
+test("équipement : il ne joue qu'au niveau Réaliste, et l'ancien réglage Réaliste suit", () => {
+  for (const [n, x] of Object.entries(NIVEAUX)) {
+    assert.equal(x.aides.origine, n === "sport"); const v = creer("voiture", "quaranta", n, 50);
+    assert.equal(v.abs, n === "arcade" || n === "route"); assert.equal(v.tc, v.abs);
+  }
+  const v = creer("voiture", "quaranta", "sport", 50); v.aides.origine = false; assert.ok(v.abs && v.tc, "le joueur peut tout remettre");
+  const { origine: _, ...avant } = { ...NIVEAUX.sport.aides, stabilite: false, boiteAuto: true }, a = { ...NIVEAUX.route.aides, ...avant };
+  adopterOrigine(a, avant); assert.ok(a.origine && a.stabilite);
+  const perso = { ...avant, rattrapage: 0.9 }, b = { ...NIVEAUX.route.aides, ...perso }; adopterOrigine(b, perso); assert.ok(!b.origine && !b.stabilite);
+  // Partie de la 0.1.19 en Réaliste : adhérence d'alors, sans équipement d'origine.
+  const vieux = { ...avant, adherence: 1, boiteAuto: false }, c = { ...NIVEAUX.route.aides, ...vieux }; suivreAdherence(c); adopterOrigine(c, vieux); assert.deepEqual({ ...c, modeBoite: "sport" }, NIVEAUX.sport.aides);
+});
+
+for (const mu of [1, 0.65]) test(`freinage à fond, sol ${mu} : l'antiblocage bat sans bloquer ni crisser ; sans lui, les roues bloquent et crissent`, () => {
+  for (const [g, id] of [["voiture", "gti7"], ["voiture", "luciole"], ["moto", "sportive"], ["moto", "mono125"]]) {
+    const r = freiner(creer(g, id, "sport", 100, plat(mu)), 1, g === "moto" ? 0.35 : 1, plat(mu));
+    assert.ok(r.bloque < 0.03, `${id} : bloquée ${(r.bloque * 100).toFixed(0)} % du temps`); assert.ok(r.crisse < 0.03, `${id} : crisse ${r.crisse.toFixed(2)}`); assert.ok(r.battement > (g === "moto" ? 0.15 : 0.5), `${id} : battement ${r.battement.toFixed(2)}`);
+  }
+  const r = freiner(creer("voiture", "quaranta", "sport", 100, plat(mu)), 1, 1, plat(mu)), arcade = freiner(creer("voiture", "quaranta", "route", 100, plat(mu)), 1, 1, plat(mu));
+  assert.ok(r.bloque > 0.9 && r.crisse > 0.25 && r.battement === 0, JSON.stringify(r)); assert.ok(arcade.bloque < 0.05 && arcade.crisse < 0.05);
+});
+
+test("battement : 10 à 20 coups par seconde sur un modèle récent, plus lent sur un ancien ou un poids lourd", () => {
+  assert.ok(cadenceAbs(2020, 1400) >= 10 && cadenceAbs(2020, 1400) <= 20); assert.ok(cadenceAbs(1990, 1400) < cadenceAbs(2020, 1400)); assert.ok(cadenceAbs(2014, 12000) < cadenceAbs(1990, 1400));
+});
+
+test("frein à la touche sans antiblocage : juste avant le blocage, plus court que roues bloquées, et on finit par bloquer en voiture si l'on insiste", () => {
+  assert.equal(doserTouche(0.92, null, 9, true), 0.92); assert.equal(doserTouche(0.92, 0.5, 1, true), 0.5); assert.ok(doserTouche(0.92, 0.5, 2.5, true) > 0.9); assert.equal(doserTouche(0.92, 0.5, 5, false), 0.5);
+  for (const mu of [1, 0.65]) for (const [g, id] of [["voiture", "quaranta"], ["moto", "merle"], ["moto", "primadonna"], ["moto", "martinet125"], ["moto", "supersport600"], ["moto", "butor500"]]) {
+    const sol = plat(mu), v = creer(g, id, "sport", 90, sol), z = v.z; let a = 0, b = 0, bloque = 0;
+    for (let i = 0; i < 12000 && v.u > 3 && !v.chute; i++) {
+      const [tAv, tAr] = v.freinTenable; a += Math.max(-0.016, Math.min(0.0028, doserTouche(0.92, tAv, 0, g === "voiture") - a)); b += Math.max(-0.02, Math.min(0.003, Math.min(0.35, tAr) - b));
+      v.pas({ ...COMMANDES_NEUTRES, freinAvant: a, freinArriere: b }, sol); if (roueAv(v) < 0.6 * v.u) bloque++;
+    }
+    const d = Math.abs(v.z - z), decel = 25 ** 2 / 2 / d;
+    assert.equal(v.raisonChute, "", id); assert.ok(bloque < 150, `${id}, sol ${mu} : ${bloque} ms bloquée`); assert.ok(decel > (id === "butor500" ? 2 : mu < 1 ? 4 : 6), `${id}, sol ${mu} : ${decel.toFixed(1)} m/s²`);
+  }
+});
+
+test("motos nues : roue avant bloquée puis frein lâché, elle repart aussitôt et la moto tient debout", () => {
+  for (const id of ["merle", "primadonna", "martinet125", "supersport600"]) for (const mu of [1, 0.65]) {
+    const sol = plat(mu), m = creer("moto", id, "sport", 90, sol) as Moto; let a = 0, b = 0, bloquee = false, delai = 0;
+    for (let i = 0; i < 1500; i++) {
+      const k = i < 900 && !bloquee; if (!k && !delai) delai = i; a += Math.max(-0.016, Math.min(0.004, (k ? 1 : 0) - a)); b += Math.max(-0.02, Math.min(0.003, (k ? 0.25 : 0) - b));
+      m.pas({ ...COMMANDES_NEUTRES, freinAvant: a, freinArriere: b }, sol); if (roueAv(m) < 0.5 * m.u) bloquee = true;
+      if (!k && i > delai + 200) assert.ok(roueAv(m) > 0.93 * m.u && m.roueAr * m.fiche.rayonArriere > 0.93 * m.u, `${id}, sol ${mu} : encore freinée ${i - delai} ms après`);
+    }
+    assert.equal(m.raisonChute, "", id);
+  }
+});
+
+test("motos sans anticabrage : plein gaz, la roue se lève mais le poignet du pilote rend la main avant le retournement", () => {
+  for (const id of ["roadster", "chacal", "supermotard"]) {
+    const m = creer("moto", id, "sport", 0) as Moto; let g = 0, haut = 0;
+    for (let i = 0; i < 5000; i++) { g = Math.min(1, g + 0.0026); m.pas({ ...COMMANDES_NEUTRES, gaz: g }, plat()); haut = Math.max(haut, m.tangage); }
+    assert.equal(m.raisonChute, "", id); assert.ok(haut > 0.15 && haut < 0.8, `${id} : ${haut.toFixed(2)} rad`);
+  }
+});

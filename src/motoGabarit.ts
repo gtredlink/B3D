@@ -36,6 +36,8 @@ export interface Gabarit {
   teintes?: { frette?: Matiere; etrier?: Matiere; bras?: Matiere; couronne?: Matiere; platine?: Matiere; fourreau?: Matiere; lisere?: Matiere };
   /** Jante arrière d'une autre teinte, disque arrière sur une classique, rétroviseurs ronds sur tige haute, ancrages (y, z) des deux amortisseurs, recul de l'attache avant des platines. */
   janteAr?: Matiere; disqueAr?: boolean; retros?: { rond: boolean; h: number }; amorto?: { haut: [number, number]; bas: [number, number] }; platine?: number;
+  /** Machine d'avant-guerre : arrière sans suspension (axe tenu par le cadre), fourche à parallélogramme et freins à tambour. */
+  rigide?: boolean; parallelogramme?: boolean;
   /** Monobras à gauche ou à droite, quand le modèle en a un. */
   monobras?: boolean;
   cadre: "treillis" | "perimetrique" | "berceau" | "poutre";

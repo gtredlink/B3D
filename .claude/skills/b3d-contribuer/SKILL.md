@@ -38,6 +38,14 @@ description: Modifier B3D, jeu de moto et de voiture dans le navigateur (TypeScr
 - **Carte** : `carte/mondeProcedural.ts` (tracé), `carte/renduMonde.ts` (image). Les lieux existants ne bougent pas : des parties sauvegardées en dépendent.
 - **Circulation** : `trafic.ts` ; chocs `physique/collisions.ts` ; piétons et animaux `pietons.ts`, `animaux.ts`.
 - **Boucle de jeu et menus** : `main.ts` ; affichage de conduite `hud.ts`.
+- **Autoroutes et limites** : `carte/autoroutes.ts` (chaussées séparées, échangeurs ; test `carte.test.ts`), `carte/limites.ts` (`limiteLegale`, règle unique des limitations ; `autoroutes.test.ts`).
+- **Pneus** : `pneusVoitures.ts`, largeurs et gomme de chaque voiture (tenue sous la pluie) ; toute nouvelle voiture y a sa ligne (`adherence.test.ts`).
+- **Équipements d'origine et ABS** : `physique/equipements.ts`, électronique de chaque fiche et cadence d'antiblocage ; toute nouvelle fiche s'y inscrit. Son dans `audio/freinage.ts` (`equipements.test.ts`).
+- **Régulateur** : `physique/regulateur.ts`, équipement par fiche, suivi et freinage d'urgence (`regulateur.test.ts`).
+- **Énergie** : `physique/energie.ts`, modes, récupération, une pédale (`energie.test.ts`, `reglagesEnergie.test.ts`) ; `autonomie.ts`, consommation moyenne et autonomie (`autonomie.test.ts`).
+- **Karting** : `karts.ts`, `traficKarts.ts`, `courseKart.ts` (`kartLocation.test.ts`) ; piste `carte/karting.ts`, `carte/renduKarting.ts`.
+- **Motos pliées** : `motoPli.ts`, fourche et cadre (`modelesMoto.test.ts`).
+- **Site** : `miseAJour.ts`, chargement de la dernière version en ligne (`miseAJour.test.ts`).
 
 ## Pièges
 - Node lit le TypeScript directement : imports avec `.ts`, pas d'`enum`, pas de propriété déclarée dans un constructeur.

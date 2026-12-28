@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { angleDepuisAcceleration, angleDepuisOrientation, ControleMobile } from "../src/mobile.ts";
+import { angleDepuisAcceleration, angleDepuisOrientation, ControleMobile, viseCommande } from "../src/mobile.ts";
 
 test("angleDepuisOrientation : zéro gimbal lock et signe cohérent sur les 4 orientations", () => {
   // Portrait (0°) : incliner à droite (gamma > 0) -> angle > 0
@@ -180,4 +180,26 @@ test("inclinaison : précise au centre, rapide sur un vrai geste, et sans change
   m.mesurer("orientation", 28, "geste", 9000);
   let n = 0; while (m.directionAccelero(1 / 60) < doserInclinaison(28, 30) * 0.9 && n < 60) n++;
   assert.ok(n < 5, `${n} images`);
+});
+
+test("regard tactile : la bande des pédales et les abords des boutons ne font pas tourner la vue, le centre si", () => {
+  const c = (left: number, top: number, w: number, h: number) => ({ left, top, right: left + w, bottom: top + h }), H = 390, L = 844;
+  const pedales = [c(12, 316, 64, 64), c(80, 316, 64, 64), c(680, 276, 72, 104), c(760, 276, 72, 104)], autres = [c(780, 210, 42, 36)];
+  for (const [x, y] of [[40, 340], [160, 300], [L / 2, 370], [L / 2, 260], [700, 260], [760, 220]]) assert.ok(viseCommande(x, y, H, pedales, autres), `${x}, ${y}`);
+  for (const [x, y] of [[L / 2, 190], [200, 150], [600, 200]]) assert.ok(!viseCommande(x, y, H, pedales, autres), `${x}, ${y}`);
+  assert.ok(!viseCommande(L / 2, 380, H, [], []), "aucune commande affichée : toute l'image sert au regard");
+  assert.ok(!viseCommande(L / 2, H * 0.5, H, [c(0, 40, 60, 60)], []), "la bande ne monte pas au-delà de 45 %");
+});
+
+test("rotation au bouton : le paysage choisi est gardé au retour du menu, jusqu'à un autre choix", async () => {
+  const verrous: string[] = [], g = globalThis as Record<string, unknown>, avant = ["screen", "document", "innerWidth", "innerHeight"].map((k) => [k, Object.getOwnPropertyDescriptor(g, k)] as const);
+  const mettre = (k: string, value: unknown) => Object.defineProperty(g, k, { value, configurable: true, writable: true });
+  mettre("screen", { orientation: { angle: 0, lock: async (o: string) => { verrous.push(o); }, unlock: () => { verrous.push("libre"); } } }); mettre("document", { fullscreenElement: {}, documentElement: {}, exitFullscreen: async () => {} }); mettre("innerWidth", 390); mettre("innerHeight", 844);
+  try {
+    const m = new ControleMobile(); m.orientationMode = "auto";
+    await m.appliquerOrientation(); assert.equal(verrous.at(-1), "any", "sans rotation demandée, l'écran suit la main");
+    assert.equal(await m.pivoter(), true); await m.appliquerOrientation(); assert.equal(verrous.at(-1), "landscape", "retour du menu");
+    m.choisirOrientation("portrait"); assert.equal(verrous.at(-1), "portrait"); m.choisirOrientation("auto"); assert.equal(verrous.at(-1), "any");
+    await m.pivoter("landscape"); await m.basculerPleinEcran(); await m.appliquerOrientation(); assert.equal(verrous.at(-1), "any", "plein écran quitté : on oublie");
+  } finally { for (const [k, d] of avant) if (d) Object.defineProperty(g, k, d); else delete g[k]; }
 });

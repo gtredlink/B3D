@@ -5,6 +5,8 @@ import { Camera } from "../src/camera.ts";
 import { MOTOS } from "../src/motos.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
+import { appliquerImpactDegats, creerDegats } from "../src/degats.ts";
+import { horsService } from "../src/valeur.ts";
 import type { LecteurSol } from "../src/physique/vehicule.ts";
 
 Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800 });
@@ -31,4 +33,15 @@ test("moto : une main qui tremble ne secoue ni la machine ni la vue casque", () 
 test("moto : elle bascule avec de l'inertie, plus lente si elle est lourde, sans devenir pataude", () => {
   const temps = (id: string) => { const l: [number, number][] = []; rouler(id, (t) => (t > 0.5 ? 0.6 : 0), 4, (m, t) => l.push([t, Math.abs(m.roulis)])); const fin = l.at(-1)![1]; assert.ok(Math.max(...l.map((q) => q[1])) < fin * 1.12, `${id} : dépasse l'angle demandé`); return l.find((q) => q[1] > 0.9 * fin)![0] - 0.5; };
   const a = temps(LEGERE), b = temps(LOURDE); assert.ok(a > 0.5 && a < 0.7, `${LEGERE} : ${a.toFixed(2)} s`); assert.ok(b > a && b < 0.8, `${LOURDE} : ${b.toFixed(2)} s`);
+});
+
+test("roue avant serrée après un gros choc : toute moto repart sans tomber, un choc moyen ne la freine pas", () => {
+  const plat = () => ({ hauteur: 0, mu: 1, roulement: 0.012 });
+  for (const f of MOTOS) {
+    const moyen = creerDegats(); appliquerImpactDegats(moyen, 0.05, -1, 45 / 3.6, true); assert.equal(moyen.roues[0], 0);
+    const m = new Moto(f), d = creerDegats(); appliquerImpactDegats(d, 0.05, -1, 85 / 3.6, true); assert.ok(d.roues[0] > 0.9 && !horsService(d), `${f.id} : hors service à 85 km/h`); m.degats = d;
+    m.placer(0, 0, 0, plat, 0);
+    for (let i = 0; i < 6000; i++) m.pas({ gaz: 1, freinAvant: 0, freinArriere: 0, direction: 0, embrayage: 0, poids: 0 }, plat);
+    assert.ok(!m.chute && m.u * 3.6 > 25, `${f.id} : ${(m.u * 3.6).toFixed(0)} km/h en 6 s ${m.raisonChute}`);
+  }
 });

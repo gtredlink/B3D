@@ -6,7 +6,7 @@ import { adoucir, type Cadrage, DUREES, type EtatVue, melanger, oeilDe, type Pos
 
 const VUES = { moto: ["poursuite", "proche", "casque", "guidon", "libre", "poursuite lointaine"], voiture: ["poursuite", "proche", "intérieure", "capot", "libre", "poursuite lointaine"] };
 const LIBRE = 4, LOIN = 5;
-/** Ordre de défilement des vues. La vue libre reste la dernière : verrouillée, elle est sautée. */
+/** Ordre de défilement des vues, la vue libre en dernier. */
 const ORDRE = [0, LOIN, 1, 2, 3, LIBRE];
 
 /** Poursuite amortie d'une valeur mobile : ni retard quand elle file à vitesse constante, ni tremblement quand elle hésite. */
@@ -26,14 +26,14 @@ export class Camera {
   private glisse = new THREE.Vector3();
   private suivait = false;
 
-  suivante(genre: Vehicule["genre"]) { const i = ORDRE.indexOf(this.vue) + 1; this.vue = ORDRE[i >= ORDRE.length - (this.verrouillee ? 1 : 0) ? 0 : i]; this.cadrage = null; this.recentrer(); return VUES[genre][this.vue]; }
+  suivante(genre: Vehicule["genre"]) { const i = ORDRE.indexOf(this.vue) + 1; this.vue = ORDRE[i % ORDRE.length]; this.cadrage = null; this.recentrer(); return VUES[genre][this.vue]; }
   recaler() { this.neuf = true; this.fondu = null; }
 
   /** Cadre d'arrivée devant un garage (vueArrivee.ts) : la vue libre tourne autour de ce point, même verrouillée. */
   cadrage: Cadrage | null = null;
   private capRendu: number | null = null;
   lireEtat(): EtatVue { const { a, b, zoom, inactif } = this.regard; return { vue: this.vue, cap: this.cap, a, b, zoom, inactif }; }
-  rendreEtat(e: EtatVue) { if (this.verrou && e.vue === LIBRE) e = { ...e, vue: 0, a: 0, b: 0 }; this.vue = e.vue; Object.assign(this.regard, { a: e.a, b: e.b, zoom: e.zoom, inactif: e.inactif }); this.neuf = true; this.capRendu = e.vue === LIBRE ? e.cap : null; }
+  rendreEtat(e: EtatVue) { this.vue = e.vue; Object.assign(this.regard, { a: e.a, b: e.b, zoom: e.zoom, inactif: e.inactif }); this.neuf = true; this.capRendu = e.vue === LIBRE ? e.cap : null; }
   cadrer(c: Cadrage, depart: Pose | null = null, duree = 0) { this.cadrage = c; this.vue = LIBRE; this.recentrer(); this.fondu = null; this.mouvement = depart && duree > 0 ? { depart, t: 0, duree } : null; }
   /** Mouvement d'arrivée en cours, puis fondu de la pose affichée vers la vue suivie. */
   private mouvement: { depart: Pose; t: number; duree: number } | null = null;
@@ -55,22 +55,23 @@ export class Camera {
   teteMobile = true;
   /** Inclinaison du téléphone compensée par la vue, rad : l'horizon du jeu reste de niveau avec le vrai. 0 : il suit l'écran. */
   devers = 0;
-  /** Vue verrouillée : un doigt qui glisse sur l'écran ne la déplace plus, et la vue libre n'est plus proposée. Le stick droit de la manette reste actif. */
+  /** Vue verrouillée : un doigt qui glisse sur l'écran ne la déplace plus, sauf en vue libre, faite pour ça. Le stick droit de la manette reste actif. */
   private verrou = false;
   get verrouillee() { return this.verrou; }
-  set verrouillee(v: boolean) { this.verrou = v; if (!v) return; this.tenue = false; if (this.cadrage) return; if (this.vue === LIBRE) this.vue = 0; this.recentrer(); }
+  set verrouillee(v: boolean) { this.verrou = v; if (!v) return; this.tenue = false; if (!this.cadrage && this.vue !== LIBRE) this.recentrer(); }
+  private get fixe() { return this.verrou && !this.cadrage && this.vue !== LIBRE; }
   /** Vrai tant qu'un doigt ou la souris tient la vue. */
   tenue = false;
   tourner(da: number, db: number) {
     this.interrompre();
-    if (this.verrou && !this.cadrage) return;
+    if (this.fixe) return;
     const r = this.regard;
     r.a = Math.atan2(Math.sin(r.a + da), Math.cos(r.a + da));
     r.b = borne(r.b + db, this.interieure ? -0.7 : -0.3, this.interieure ? 0.7 : 1.35);
     if (this.interieure) r.a = borne(r.a, -2.6, 2.6);
     r.inactif = 0;
   }
-  zoomer(f: number) { this.interrompre(); if (this.verrou && !this.cadrage) return; this.regard.zoom = borne(this.regard.zoom * f, this.cadrage ? 0.35 : 0.55, this.cadrage ? 2 : this.vue === LIBRE ? 6 : 2.5); this.regard.inactif = 0; }
+  zoomer(f: number) { this.interrompre(); if (this.fixe) return; this.regard.zoom = borne(this.regard.zoom * f, this.cadrage ? 0.35 : 0.55, this.cadrage ? 2 : this.vue === LIBRE ? 6 : 2.5); this.regard.inactif = 0; }
   recentrer() { Object.assign(this.regard, { a: 0, b: 0, zoom: 1, inactif: 9 }); this.neuf = true; }
   secouer(intensite: number) { this.secousse = Math.max(this.secousse, borne(intensite / 16, 0.08, 0.95)); }
   get interieure() { return (this.vue === 2 || this.vue === 3) && !this.cible; }
@@ -122,14 +123,16 @@ export class Camera {
       const biais = borne((1 - Math.cos(r.a + this.stick * 2.7)) * 1.1 - 0.15, 0, 1), photo = libre ? 1 : biais * biais * (3 - 2 * biais), loin = 1 + 0.64 * photo;
       // Un véhicule haut ou long masquerait la route : la caméra monte et recule d'autant, et regarde par-dessus le toit.
       const haut = auto ? borne(((caisse.userData.hauteur as number | undefined) ?? 1.4) - 1.45, 0, 1.6) : 0, long = auto ? borne(2 * m.gabarit.demiLongueur - 4.6, 0, 3) : 0;
-      const d0 = r.zoom * loin * (haut * 1.5 + long * 0.5 + (pres ? 2.8 : large ? 8.2 : 4.5) + (auto ? 1.7 : 0) + (portrait ? 0.95 : 0) + this.recul * (large ? 0.11 : 0.07) + v * 0.008 - vif * (large ? 2.2 : 0.5)), d = d0 * Math.cos(r.b);
-      const h = 1 + this.hausse * 3.6 + haut * 1.75 + loin * ((pres ? 0.5 : large ? 2.9 : 1.5) + (auto ? 0.2 : 0) + (portrait ? 0.25 : 0)) - vif * (pres ? 0.1 : large ? 1.3 : 0.5);
+      // Kart : bien plus court qu'une voiture, la vue se rapproche et s'abaisse d'autant.
+      const petit = auto && m.gabarit.demiLongueur < 1.3 ? 1 : 0;
+      const d0 = r.zoom * loin * (haut * 1.5 + long * 0.5 + (pres ? 2.8 : large ? 8.2 : 4.5) + (auto ? 1.7 - 1.5 * petit : 0) + (portrait ? 0.95 : 0) + this.recul * (large ? 0.11 : 0.07) + v * 0.008 - vif * (large ? 2.2 : 0.5)), d = d0 * Math.cos(r.b);
+      const h = 1 + this.hausse * 3.6 + haut * 1.75 + loin * ((pres ? 0.5 : large ? 2.9 : 1.5) + (auto ? 0.2 - 0.3 * petit : 0) + (portrait ? 0.25 : 0)) - vif * (pres ? 0.1 : large ? 1.3 : 0.5);
       const sx = Math.sin(angle), cx = Math.cos(angle), x = m.x - sx * d, z = m.z + cx * d;
       c.position.set(x, Math.max(this.y + h + d0 * Math.sin(r.b), lireHauteur(x, z) + 0.5), z);
       c.up.set(cx * Math.sin(this.roulis * 0.12), 1, sx * Math.sin(this.roulis * 0.12)).normalize();
       // Au loin de l'axe, on regarde le véhicule lui-même et non la route devant lui.
       const av = 5 * Math.max(0, Math.cos(r.a + this.stick * 2.7)) * Math.max(0, 1 - Math.abs(r.b) * 1.5) * (libre ? 0.2 : 1);
-      c.lookAt(m.x + sx * av, this.y + (libre ? 1 : pres ? 1.2 : large ? 2.3 : 1.65) + vif * (large ? 0.6 : 0.3) + haut * 0.9, m.z - cx * av);
+      c.lookAt(m.x + sx * av, this.y + (libre ? 1 : pres ? 1.2 : large ? 2.3 : 1.65) - 0.5 * petit + vif * (large ? 0.6 : 0.3) + haut * 0.9, m.z - cx * av);
       const baseFov = (58 + v * 0.22 + vif * (pres ? 4 : large ? 15 : 9)) * (1 - photo) + 37.5 * photo;
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.45), baseFov, 92) : baseFov;
     } else {
@@ -162,7 +165,7 @@ export class Camera {
       c.position.copy(p);
       const garde = auto ? 1 : casque ? 0.45 : 0.85, penche = roulis * garde * Math.cos(r.a);
       c.up.set(0, 1, 0); c.rotation.order = "YXZ";
-      c.rotation.set(tangage * (casque ? 0.6 : 1) - (auto ? 0.07 : casque ? 0.32 : 0.11) + r.b, -(cap + (this.teteMobile ? borne(lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche);
+      c.rotation.set(tangage * (casque ? 0.6 : 1) - (auto ? (casque && m.gabarit.demiLongueur < 1.3 ? 0.24 : 0.07) : casque ? 0.32 : 0.11) + r.b, -(cap + (this.teteMobile ? borne(lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche);
       const baseFov = 68 + v * 0.16;
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.38), baseFov, 96) : baseFov;
     }

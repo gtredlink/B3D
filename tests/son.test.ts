@@ -185,8 +185,8 @@ test("voix : extraction de cylindrée et calage V-Twin 90° cohérents", async (
   assert.equal(voixDe("V-Twin 90° 1 012 cm³", "moto").type, "ltwin");
 });
 
-test("DSP mono 500 et 350 : les coups restent détachés à allure de route", () => {
-  for (const id of ["mono500", "alouette350"]) {
+test("DSP gros monos : les coups restent détachés à allure de route", () => {
+  for (const id of ["mono500", "alouette350", "butor500"]) {
     const s = new SyntheMoteur(SR, profilPourVehicule(id, "mono", "moto")), niveaux: number[] = [], trame = 400;
     for (let i = 0; i < 12000; i++) s.echantillon(2500, 0.6, 6400, 15, 0);
     for (let k = 0; k < 100; k++) niveaux.push(rms(Float32Array.from({ length: trame }, () => s.echantillon(2500, 0.6, 6400, 15, 0))));

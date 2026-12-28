@@ -7,6 +7,7 @@ import { mondeReel } from "./mondeReel.ts";
 export interface PositionMemo {
   x: number;
   z: number;
+  y?: number;
   cap: number;
   zone: string;
 }
@@ -77,7 +78,7 @@ export class MemoireMondes {
   sauverPosition(id: string, pos: PositionMemo) {
     const m = this.parId(id);
     if (!m) return;
-    m.dernierePos = { x: pos.x, z: pos.z, cap: pos.cap, zone: pos.zone };
+    m.dernierePos = { x: pos.x, z: pos.z, y: pos.y, cap: pos.cap, zone: pos.zone };
     m.dernierAcces = Date.now();
     this.sauver();
   }

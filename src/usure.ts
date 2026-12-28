@@ -10,6 +10,8 @@ export const ORGANES: Record<Organe, { nom: string; dire: string; voiture: numbe
 };
 export const LISTE_ORGANES = Object.keys(ORGANES) as Organe[];
 
+/** Kilomètres inscrits au compteur pour un kilomètre roulé. */
+export const COMPTEURS = [1, 2, 5, 10, 100] as const;
 export type Echelle = "aucun" | "x1" | "x2" | "x3" | "x5" | "x10" | "x100" | "x1000";
 export const ECHELLES: Record<Echelle, { nom: string; fois: number }> = {
   aucun: { nom: "Aucun", fois: 0 }, x1: { nom: "Réaliste", fois: 1 }, x2: { nom: "×2", fois: 2 }, x3: { nom: "×3", fois: 3 }, x5: { nom: "×5", fois: 5 }, x10: { nom: "×10", fois: 10 }, x100: { nom: "×100", fois: 100 }, x1000: { nom: "×1000", fois: 1000 },
@@ -38,8 +40,8 @@ export function lireCarnet(b: unknown): Carnet {
 /** Façon de conduire pendant la distance parcourue, chaque valeur de 0 à 1. */
 export interface Conduite { frein: number; regime: number; glisse: number; secousses: number }
 /** Ajoute `metres` parcourus. Conduite coulée : un peu mieux que les intervalles ; conduite brutale : deux à trois fois plus vite. */
-export function rouler(c: Carnet, metres: number, genre: "voiture" | "moto", fois: number, a: Conduite) {
-  c.km += metres / 1000;
+export function rouler(c: Carnet, metres: number, genre: "voiture" | "moto", fois: number, a: Conduite, compteur = 1) {
+  c.km += (metres / 1000) * compteur;
   if (!fois) return;
   const d = (metres / 1000) * fois, plus: Record<Organe, number> = { revision: 0.75 + 0.8 * a.regime ** 2, pneus: 0.8 + 2.4 * a.glisse, freins: 0.55 + 4 * a.frein, suspension: 0.85 + 2 * a.secousses, transmission: 0.8 + 0.8 * a.regime ** 2 };
   for (const k of LISTE_ORGANES) c.use[k] = Math.min(3, c.use[k] + (d * plus[k]) / ORGANES[k][genre]);

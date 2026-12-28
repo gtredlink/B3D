@@ -315,5 +315,5 @@ export function posteSecours(ca: Caisse, geometries: (so: Soupe) => { opaque: TH
   const pos = new THREE.Vector3(p.x, yB - 0.13, zB + 0.2); so.geo(new THREE.CylinderGeometry(0.035, 0.05, 0.36, 10), M.PLASTIQUE, NOIR, place(p.x, yB - 0.23, zB + 0.08, p.incl));
   ai.geo(new THREE.BoxGeometry(0.052, 0.004, 0.003), M.PLASTIQUE, 0xff5a2c, place(0.02, 0, 0)); ai.geo(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 12).rotateX(Math.PI / 2), M.PLASTIQUE, 0x0a0a0c);
   const f = geometries(so), n = geometries(lum);
-  return { pieds: { sol: p.plancher, z: zB - 0.12, x: [-0.14, 0.14] }, pieces: { fixe: f.pieces, nuit: n.pieces }, fixe: f.opaque, volant: geometries(vo).opaque, posVolant: pos, inclVolant: p.incl, aiguille: geometries(ai).opaque, cadrans, suralim: null, echelles: { tours: camion ? 3000 : 0, vitesse: camion ? 140 : 200 }, nuit: n.opaque, oeil: [p.x, p.oeil, p.zOeil], toit: p.toit, siege: [p.assise, zS] };
+  return { banquette: null, pieds: { sol: p.plancher, z: zB - 0.12, x: [-0.14, 0.14] }, pieces: { fixe: f.pieces, nuit: n.pieces }, fixe: f.opaque, volant: geometries(vo).opaque, posVolant: pos, inclVolant: p.incl, aiguille: geometries(ai).opaque, cadrans, suralim: null, echelles: { tours: camion ? 3000 : 0, vitesse: camion ? 140 : 200 }, nuit: n.opaque, oeil: [p.x, p.oeil, p.zOeil], toit: p.toit, siege: [p.assise, zS] };
 }

@@ -9,7 +9,7 @@ export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   // Citadines, compactes, familiales
   citadine: [195, 195, "route"], puce: [155, 155, "route"], luciole: [185, 185, "route"], libellule: [205, 225, "route"], colibri: [205, 205, "sport"], mistral: [205, 205, "route"],
   zephyr_r: [245, 245, "sport"], altair: [245, 245, "sport"], gti7: [225, 225, "sport"], gti: [235, 235, "sport"], s16: [195, 195, "route"], swift: [195, 195, "sport"],
-  shizuku: [195, 195, "route"], yamaneko: [225, 225, "route"], kotori: [185, 185, "route"], minato: [205, 205, "route"], hayama: [225, 225, "route"], kazoku: [205, 205, "route"],
+  shizuku: [195, 195, "route"], shizuku2: [185, 185, "route"], shizuku3: [195, 195, "route"], yamaneko: [225, 225, "route"], kotori: [185, 185, "route"], minato: [205, 205, "route"], hayama: [225, 225, "route"], kazoku: [205, 205, "route"],
   avant_rs: [285, 285, "sport"], tribu: [215, 215, "route"], massif: [235, 235, "route"], urus: [285, 325, "sport"],
   // Berlines, taxis, électriques
   berline_l6: [225, 255, "sport"], ambassade: [225, 225, "route"], quadri: [245, 285, "sport"], taxi_diesel: [225, 225, "route"], taxi_elec: [235, 255, "route"],

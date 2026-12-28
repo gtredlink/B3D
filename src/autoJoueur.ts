@@ -153,7 +153,7 @@ export class ModeleVoiture {
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
       roue.scale.x = cote;
-      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "4x4", "bronco68", "shizuku", "yamaneko"].includes(f.id), r.avant ? 1 : -1), OPAQUE, pivot, false);
+      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "4x4", "bronco68", "shizuku", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku"].includes(f.id), r.avant ? 1 : -1), OPAQUE, pivot, false);
       etrier.scale.x = cote; etrier.visible = f.id !== "bronco68"; // 1968 : pas d'étrier apparent
       this.roues.push({ pivot, roue, x, z: -r.a });
     }

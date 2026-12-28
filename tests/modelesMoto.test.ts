@@ -7,6 +7,9 @@ import { Moto } from "../src/physique/moto.ts";
 import { ToileTableau, echelles, ficheTableau, geometrieEcran, tailleToile, vitres } from "../src/motoTableau.ts";
 import { mesurerMoto } from "./mesuresMoto.ts";
 import { gabarit, type Gabarit, type Genre } from "../src/motoGabarit.ts";
+import { tubes } from "../src/motoFroissage.ts";
+import type { PliFourche } from "../src/motoPli.ts";
+import { ModeleMotoUsager } from "../src/modeleMotoUsager.ts";
 
 interface Lumiere { tris: number; aire: number; aireZ: number; boite: THREE.Box3 }
 interface MesureRoue { pos: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3 }
@@ -574,5 +577,67 @@ test("modèles moto : la lueur du phare est d'aplomb, posée devant l'optique, j
       assert.ok(a.y > 0.6 && a.y < 1.25 && a.z < -0.4, `${f.id} : lueur mal placée`);
     });
     assert.ok(n > 0, `${f.id} : phare sans lueur`); m.dispose();
+  }
+});
+
+type Dedans = { caisse: THREE.Group; pivot: THREE.Group; fourche: THREE.Group; bas: THREE.Group; rAv: THREE.Mesh; froissage: { mesurerJeu(): number; pliure: PliFourche; serrage: number } };
+/** Axe avant dans le repère de la caisse, moto posée au sol. */
+const axeAvant = (m: ModeleMoto, moto: Moto) => { m.suivre(moto, false, false); m.racine.updateMatrixWorld(true); const i = m as unknown as Dedans; return i.caisse.worldToLocal(i.rAv.getWorldPosition(new THREE.Vector3())); };
+
+test("choc frontal à moto : la roue recule avec la vitesse, touche le moteur vers 60 km/h, ne le traverse pas, et tout reste attaché", () => {
+  const ecarts: string[] = [], p = new THREE.Vector3(), q = new THREE.Vector3();
+  for (const f of MOTOS) {
+    const m = new ModeleMoto(f), moto = new Moto(f), i = m as unknown as Dedans; moto.y = f.cgHauteur;
+    const neuf = axeAvant(m, moto), jeu = i.froissage.mesurerJeu(), rangs = tubes((i.fourche.children[0] as THREE.Mesh).geometry); let avant = -1;
+    // Une fourche à parallélogramme n'a pas de tubes : elle plie d'une pièce.
+    assert.ok(rangs.size > 200 || (gabarit(f) as { parallelogramme?: boolean }).parallelogramme, `${f.id} : tubes de fourche introuvables`);
+    for (const kmh of [15, 35, 60, 75, 110, 150]) {
+      const lot = m.froisser(0.05, -1, 0, 1, kmh / 3.6), a = axeAvant(m, moto), r = a.z - neuf.z;
+      if (r < avant - 0.001) ecarts.push(`${f.id} : la roue recule moins à ${kmh} km/h`); avant = r;
+      if (kmh === 15 && (r > 0.03 || lot.length)) ecarts.push(`${f.id} : ${(r * 100).toFixed(0)} cm et ${lot.length} pièces à 15 km/h`);
+      if (kmh === 35 && (r < 0.11 || r > 0.2)) ecarts.push(`${f.id} : ${(r * 100).toFixed(0)} cm à 35 km/h`);
+      if (kmh === 60 && r < jeu) ecarts.push(`${f.id} : à 60 km/h la roue n'a pas atteint le moteur (${(r * 100).toFixed(0)} sur ${(jeu * 100).toFixed(0)} cm)`);
+      if (kmh < 130 && Math.abs(a.y - neuf.y) > 0.03) ecarts.push(`${f.id} : roue à ${((a.y - neuf.y) * 100).toFixed(0)} cm du sol à ${kmh} km/h`);
+      if (kmh >= 60 && kmh <= 110) {
+        // Rien de la caisse à plus de 2 cm dans le pneu écrasé : rayon de la roue mesuré par secteur.
+        const R = new Float32Array(72), P = i.rAv.geometry.getAttribute("position"), sect = (y: number, z: number) => Math.floor(((Math.atan2(y, z) + Math.PI) / (2 * Math.PI)) * 72) % 72;
+        for (let k = 0; k < P.count; k++) { const s = sect(P.getY(k), P.getZ(k)); R[s] = Math.max(R[s], Math.hypot(P.getY(k), P.getZ(k))); }
+        const inv = i.rAv.matrixWorld.clone().invert(), neufs = i.caisse.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && !!o.geometry.getAttribute("aMat")); let pire = 0;
+        for (const o of neufs) { const C = o.geometry.getAttribute("position"); for (let k = 0; k < C.count; k++) { q.fromBufferAttribute(C as THREE.BufferAttribute, k); if (q.z < a.z) continue; p.copy(q).applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (Math.abs(p.x) < 0.04) pire = Math.max(pire, R[sect(p.y, p.z)] - Math.hypot(p.y, p.z)); } }
+        if (pire > 0.03) ecarts.push(`${f.id} : la roue traverse la moto de ${(pire * 100).toFixed(1)} cm à ${kmh} km/h`);
+      }
+      // Les tubes hauts finissent dans l'axe des fourreaux.
+      const H = i.fourche.children[0] as THREE.Mesh, T = H.geometry.getAttribute("position"), inv = i.bas.matrixWorld.clone().invert(); let bas = Infinity, ex = 0;
+      const G = gabarit(f); for (const s of rangs) { p.fromBufferAttribute(T as THREE.BufferAttribute, s).applyMatrix4(H.matrixWorld).applyMatrix4(inv); if (p.y < bas) bas = p.y; if (p.y < 0.24 || p.y === bas) ex = Math.max(ex, Math.hypot(Math.abs(p.x) - G.xT, p.z)); }
+      if (rangs.size && (bas > 0.34 || ex > 0.036)) ecarts.push(`${f.id} : tube à ${(ex * 100).toFixed(1)} cm du fourreau, bout à ${(bas * 100).toFixed(0)} cm de l'axe (${kmh} km/h)`);
+      m.reparer();
+      if (axeAvant(m, moto).distanceTo(neuf) > 1e-6) ecarts.push(`${f.id} : roue mal replacée`);
+    }
+    m.dispose();
+  }
+  assert.deepEqual(ecarts, []);
+});
+
+test("choc de biais, de côté et de dos : fourche tordue du bon côté, bras oscillant faussé, réparation complète", () => {
+  for (const f of MOTOS) {
+    const m = new ModeleMoto(f), moto = new Moto(f), i = m as unknown as Dedans & { bras: THREE.Group; feuStop: THREE.Mesh }; moto.y = f.cgHauteur;
+    const neuf = axeAvant(m, moto), feu = i.feuStop.position.clone(), poses = () => { m.suivre(moto, false, false); m.racine.updateMatrixWorld(true); const l: number[] = []; m.racine.traverse((o) => l.push(...o.matrixWorld.elements)); return l; }, avant = poses();
+    m.froisser(-0.2, -0.9, 0.6, 0.8, 15); const g = axeAvant(m, moto).x - neuf.x; m.reparer();
+    m.froisser(0.2, -0.9, -0.6, 0.8, 15); const d = axeAvant(m, moto).x - neuf.x; m.reparer();
+    assert.ok(g > 0.02 && d < -0.02, `${f.id} : la roue doit partir à l'opposé du côté touché (${g.toFixed(2)}, ${d.toFixed(2)})`);
+    m.froisser(-0.35, 0.5, 1, 0, 15); m.suivre(moto, false, false); assert.ok(Math.abs(i.bras.rotation.y) > 0.05, `${f.id} : bras oscillant intact après un choc de côté`); m.reparer();
+    m.froisser(0, 1, 0, -1, 15); assert.ok(i.feuStop.position.z < feu.z - 0.03, `${f.id} : feu arrière resté en l'air`); m.reparer();
+    poses().forEach((x, k) => assert.ok(Math.abs(x - avant[k]) < 1e-6, `${f.id} : pièce mal replacée`));
+    m.dispose();
+  }
+});
+
+test("moto de la circulation : la fourche plie comme celle du joueur, puis se répare", () => {
+  for (const id of ["roadster", "sportive", "custom"]) {
+    const f = MOTOS.find((m) => m.id === id)!, u = new ModeleMotoUsager(f, 0, 0.8, f.empattement + 0.65), i = u as unknown as { roues: THREE.Mesh[]; penche: THREE.Group; avant: THREE.Mesh | null }, z = i.roues[0].position.z, n = i.penche.children.length;
+    u.deformer(0, -1, 0, 1, 1.4); const r = i.roues[0].position.z - z;
+    assert.ok(r > 0.15 && r < 0.5 && i.avant, `${id} : roue reculée de ${r.toFixed(2)} m`);
+    assert.ok([...i.avant!.geometry.getAttribute("position").array].every(Number.isFinite));
+    u.reparer(); assert.ok(i.roues[0].position.z === z && i.penche.children.length === n, `${id} : mal réparée`);
   }
 });

@@ -5,7 +5,7 @@ export interface Corps { x: number; z: number; cap: number; vx: number; vz: numb
   /** Coins rabattus : retrait en largeur puis en longueur, m. Une carrosserie n'est pas une caisse, et une moto finit en pointe. */
   coin?: readonly [number, number] }
 /** Mesurés sur les modèles : `.reprise/boites-usagers.mts`. */
-export const COIN_AUTO = [0.3, 0.2] as const, COIN_MOTO = [0.26, 0.6] as const, COIN_CARRE = [0.1, 0.08] as const;
+export const COIN_AUTO = [0.3, 0.2] as const, COIN_MOTO = [0.26, 0.6] as const, COIN_CARRE = [0.1, 0.08] as const, COIN_KART = [0.16, 0.16] as const;
 /** Normale dirigée de l'obstacle vers le corps. */
 export interface Contact2D { nx: number; nz: number; prof: number; px: number; pz: number }
 

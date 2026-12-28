@@ -4,6 +4,7 @@
  * canyon ocre, spéciale gravier, piste terre, stations, garages et points relais.
  */
 import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
+import { placeGrille, SolKarting } from "./karting.ts";
 import { altitudePiste, COURBURE_VIBREUR, creuxPiste, LARGEUR_VIBREUR, railsCircuit } from "./circuit.ts";
 import { brasA, estRevetu, trianglesCarrefour } from "./carrefours.ts";
 import { RECUL_LIGNE } from "./feux.ts";
@@ -1883,7 +1884,7 @@ const PRES_ROUTE = 16;
 const BANDE_CREUX = 14.5; // > diagonale d'une maille de terrain de 10 m
 
 export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => boolean = () => false): Carte {
-  const cellRoute = 45, reel = donnees.reel;
+  const cellRoute = 45, reel = donnees.reel, karting = reel?.trace.karting ? new SolKarting(reel.trace.karting) : null;
   // Carte réelle : relief déjà conforme aux routes et terrain à mailles de 5 m, donc raccords courts et creux minime.
   const PLAT = reel ? 1.6 : 4, RACCORD = reel ? 9 : 24, CREUX = reel ? CREUX_REEL : CREUX_TERRAIN, bandeCreux = reel ? 9.6 : BANDE_CREUX;
   const grilleRoutes = new Map<number, SegIndex[]>(), cleRoute = (cx: number, cz: number) => (cx + 4096) * 8192 + cz + 4096;
@@ -2147,13 +2148,15 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
         }
       }
       // Vibreurs de l'Autodrome : petites dents de ~2 cm au bord extérieur de la chaussée, en virage
-      if (best.route.id.startsWith("circuit-") && best.distBord <= LARGEUR_VIBREUR && Math.abs(best.route.points[best.sIdx].courbure) > (best.route.piste ? COURBURE_VIBREUR : 0.005) && !pl) {
+      if (best.route.id.startsWith("circuit-") && best.distBord <= (best.route.piste?.vibreurs?.largeur ?? LARGEUR_VIBREUR) && Math.abs(best.route.points[best.sIdx].courbure) > (best.route.piste ? best.route.piste.vibreurs?.courbure ?? COURBURE_VIBREUR : 0.005) && !pl) {
         return { hauteur: h + 0.02 * (0.5 + 0.5 * Math.sin((x + z) * 2.6)), mu: pluie ? 0.56 : 0.9, roulement: 0.02, eau: pluie };
       }
     }
     if (dansVille(x, z)) {
       return { hauteur: h, mu: pluie ? 0.62 : 0.90, roulement: 0.019, eau: pluie };
     }
+    const annexe = karting?.annexeEn(x, z);
+    if (annexe && (!best || best.distBord > 0)) return annexe === "gravier" ? { hauteur: h, mu: 0.6, roulement: 0.11 } : { hauteur: h, mu: pluie ? 0.6 : 0.95, roulement: 0.015, eau: pluie };
     if (best && best.distBord <= 2.4 && best.route.niveau === 0) {
       return { hauteur: h, mu: pluie ? 0.50 : 0.72, roulement: 0.032 };
     }
@@ -2445,7 +2448,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     if (!r.piste) decor.rails.push(...railsDeRoute(r, (x, z) => hauteurSol(x, z), (x, z) => devantAcces(x, z) || barre(x, z)));
   }
 
-  if (reel) decor.glissieres = railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute);
+  if (reel && !karting) decor.glissieres = railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute);
 
   // ===== Signalisation de direction, balises de divergent et zébras =====
   {
@@ -2600,6 +2603,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     obstacles.push({ forme: "segment", x1: s.x1, z1: s.z1, x2: s.x2, z2: s.z2, r: 0.22, nom: "le rail de sécurité" });
     if (s.chevron) obstacles.push({ x: (s.x1 + s.x2) / 2 - s.tz * s.cote * 0.7, z: (s.z1 + s.z2) / 2 + s.tx * s.cote * 0.7, r: 0.09, nom: "un panneau" });
   }
+  if (karting) obstacles.push(...karting.obstacles);
   for (const rl of donnees.relais) {
     // Palette, caisses et mât du point relais (modeleRelais : à droite de la zone de chargement)
     const sin = Math.sin(rl.cap), cos = Math.cos(rl.cap);
@@ -2775,8 +2779,8 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     hauteurSol: (x, z, y) => hauteurSol(x, z, undefined, y),
     lireSol,
     depart: () => donnees.departs[0],
-    recaler: (x, z) => {
-      const p = routeLaPlusProche(x, z);
+    recaler: (x, z, yRef) => {
+      const ici = projeterTout(x, z), p = (surTablier(ici.pont, yRef) ? ici.pont : yRef !== undefined && ici.pont ? ici.sol : null) ?? routeLaPlusProche(x, z);
       if (!p) return donnees.departs[0];
       const r = p.route, a = r.points[p.sIdx], b = r.points[p.sIdx + 1];
       // Point de l'axe le plus proche, puis voie de droite du sens de circulation du côté où l'on se trouvait
@@ -2793,14 +2797,23 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
         ax = q.x; az = q.z;
       }
       const tx = sCible !== sIci ? q.tx : p.tx, tz = sCible !== sIci ? q.tz : p.tz;
-      const dec = r.voies >= 4 ? 3.4 : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0;
+      const dec = r.voies >= 4 ? (r.terrePlein ? r.terrePlein.demi + 5.25 : r.largeur * 0.365) : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0;
       const sens = p.d >= 0 || r.piste || r.sensUnique ? 1 : -1; // un circuit et une bretelle ne se prennent que dans un sens
-      return { x: ax - tz * dec * sens, z: az + tx * dec * sens, cap: sens > 0 ? Math.atan2(tx, -tz) : Math.atan2(-tx, tz) };
+      const pose = { x: ax - tz * dec * sens, z: az + tx * dec * sens, cap: sens > 0 ? Math.atan2(tx, -tz) : Math.atan2(-tx, tz), y: sCible !== sIci ? q.y : melange(a.y, b.y, t), separee: Boolean(r.terrePlein || r.sensUnique) && Math.abs(p.d) < r.largeur / 2 + 0.5 };
+      const couvert = (px: number, pz: number) => { const h = projeterTout(px, pz).pont; return h !== null && h.route !== r; };
+      if (r.niveau > 0 || ![0, 6, -6].some((e) => couvert(pose.x + tx * e, pose.z + tz * e))) return pose;
+      // Sous un pont, la caméra et le joueur n'y voient rien : on se pose un peu plus loin, à découvert, sur la même chaussée.
+      const libres = r.points.filter((c) => Math.abs(c.s - sCible) < 160 && c.s > Math.min(rA, total / 2) && c.s < Math.max(total - rB, total / 2)).sort((m, c) => Math.abs(m.s - sCible) - Math.abs(c.s - sCible));
+      for (const c of libres) {
+        const px = c.x - c.tz * dec * sens, pz = c.z + c.tx * dec * sens;
+        if (![0, 9, -9].some((e) => couvert(px + c.tx * e, pz + c.tz * e))) return { ...pose, x: px, z: pz, y: c.y, cap: sens > 0 ? Math.atan2(c.tx, -c.tz) : Math.atan2(-c.tx, c.tz) };
+      }
+      return pose;
     },
     autour: around,
     zoneEn,
     estDansEau,
-    circuit: reel ? { points: reel.circuit, ligne: reel.circuit.points[reel.trace.ligne].s, secteurs: reel.trace.secteurs.map((i) => reel.circuit.points[i].s) } : undefined,
+    circuit: reel ? { points: reel.circuit, ligne: reel.circuit.points[reel.trace.ligne].s, secteurs: reel.trace.secteurs.map((i) => reel.circuit.points[i].s), karting: reel.trace.karting && { grille: reel.trace.karting.grille.map((g) => placeGrille(reel.circuit, reel.trace.ligne, g)) } } : undefined,
     mention: reel?.sources.join(" · "), horsZone: reel?.dehors, superficie: reel?.superficie,
     lireBiome: (x, z) => donnees.lireBiome(x, z),
     bordRoute,

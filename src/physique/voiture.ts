@@ -2,7 +2,7 @@
  * Dynamique d'une voiture à quatre roues, calculée 1000 fois par seconde.
  * Mêmes repères et mêmes pneus que la moto : chaque roue a sa charge, son glissement et sa vitesse.
  */
-import { COIN_AUTO, COIN_CARRE } from "./collisions.ts";
+import { COIN_AUTO, COIN_CARRE, COIN_KART } from "./collisions.ts";
 import { monterArete } from "./sol.ts";
 import { BoiteAuto } from "./boite.ts";
 import { creerEnergie } from "./energie.ts";
@@ -11,6 +11,7 @@ import type { FicheVoiture } from "../voitures.ts";
 import type { EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
+import { electroniqueDe } from "./equipements.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
 import { effetGlissade, effetTemperature, forcePneu, tenueMouillee, type Effort } from "./pneu.ts";
 import { COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, type Sol, type Vehicule } from "./vehicule.ts";
@@ -18,6 +19,8 @@ import { COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, 
 const RPM = 60 / (2 * Math.PI);
 /** Part de la puissance de la batterie que la voiture accepte de fournir seule avant de réveiller le thermique. */
 const SEUIL_VE = { eco: 0.7, normal: 0.55, power: 0.3 } as const;
+/** Part de sa puissance que la batterie ajoute au moteur à essence dès une accélération moyenne ; à fond, elle donne tout. */
+const APPOINT = { ve: 1, eco: 0.25, normal: 0.45, power: 0.75 } as const;
 /** Réponse de la pédale de chaque mode d'une hybride. */
 const PEDALE_HYBRIDE = { ve: "route", eco: "eco", normal: "route", power: "sport" } as const;
 const EFFORT_NUL: Effort = { fx: 0, fy: 0, usage: 0, part: 0 };
@@ -66,9 +69,10 @@ export class Voiture implements Vehicule {
   private boite = new BoiteAuto(); private dtBoite = 0;
   /** Modes, position B, récupération et une pédale ; nul si le modèle n'a rien de tout cela. */
   readonly energie;
+  readonly electronique;
   /** Vitesse de montée (m/s) la plus forte contre une bordure depuis la dernière lecture. */
   chocSol = 0;
-  /** Poids lourd : les efforts de butée, de différentiel et d'assistance, réglés pour une voiture, suivent la masse. 1 jusqu'à 3,6 t. */
+  /** Poids lourd ou kart : les efforts de butée, de différentiel et d'assistance, réglés pour une voiture, suivent la masse. 1 pour une voiture, jusqu'à 3,6 t. */
   private ech = 1;
   private freinRelache = true; // le frein a été relâché depuis l'arrêt : l'appui suivant demande la marche arrière
 
@@ -77,7 +81,8 @@ export class Voiture implements Vehicule {
   constructor(fiche: FicheVoiture) {
     this.fiche = fiche;
     this.energie = creerEnergie("voiture", fiche);
-    this.ech = fiche.masse > 3600 ? fiche.masse / 1800 : 1;
+    this.electronique = electroniqueDe("voiture", fiche.id);
+    this.ech = fiche.masse > 3600 ? fiche.masse / 1800 : fiche.kart ? ((fiche.masse + fiche.pilote) * fiche.rayonRoue) / 420 : 1;
     this.moteurBoite = { ...fiche, rupteur: fiche.typeSon === "diesel" ? Math.round(fiche.rupteur * 0.9) : fiche.rupteur, montee: passagesIdeaux(fiche) };
     const a = fiche.empattement - fiche.cgArriere, l = fiche.voie / 2;
     this.roues = ([[a, -l], [a, l], [-fiche.cgArriere, -l], [-fiche.cgArriere, l]] as const).map(([a, l]) => ({
@@ -99,7 +104,18 @@ export class Voiture implements Vehicule {
   get capaciteReservoir() { return this.fiche.reservoir; }
   get panneSeche() { return this.consoFacteur > 0 && this.carburant <= 1e-4; }
   get electrique() { return Boolean(this.fiche.electrique); }
-  get gabarit() { return { demiLargeur: this.fiche.largeur / 2, demiLongueur: this.fiche.longueur / 2, inertie: this.fiche.inertieLacet, coin: this.ech > 1 ? COIN_CARRE : COIN_AUTO }; }
+  get gabarit() { return { demiLargeur: this.fiche.largeur / 2, demiLongueur: this.fiche.longueur / 2, inertie: this.fiche.inertieLacet, coin: this.fiche.kart ? COIN_KART : this.ech > 1 ? COIN_CARRE : COIN_AUTO }; }
+  /** Aides réellement disponibles : le réglage du joueur, borné par l'équipement du modèle quand on le demande. */
+  get abs() { return this.aides.abs && (!this.aides.origine || this.electronique.abs); }
+  get tc() { return this.aides.antipatinage && (!this.aides.origine || this.electronique.tc); }
+  get esp() { return this.aides.stabilite && (!this.aides.origine || this.electronique.esp); }
+  get freinTenable(): readonly [number, number] {
+    const f = this.fiche, part = (a: number, p: typeof f.pneuAvant, couple: number, temp: number) => {
+      const r = this.roues[a], s = this.roues[a + 1], mu = p.mu * (p.long ?? 1) * Math.min(this.tenueSol(r), this.tenueSol(s)) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp);
+      return couple > 0 ? (0.96 * mu * Math.min(r.charge, s.charge) * f.rayonRoue) / (couple * this.entretien.frein) : 1;
+    }, tout = borne(Math.min(part(0, f.pneuAvant, f.freinAvant, this.tempAv), part(2, f.pneuArriere, f.freinArriere, this.tempAr)), 0.05, 1);
+    return [tout, tout];
+  }
   get chargeAv() { return this.roues[0].charge + this.roues[1].charge; }
   get chargeAr() { return this.roues[2].charge + this.roues[3].charge; }
   private pire(i: number): Effort { const a = this.roues[i], b = this.roues[i + 1]; return (a.charge > b.charge ? a : b).effort; }
@@ -112,7 +128,7 @@ export class Voiture implements Vehicule {
     return f.adherenceTerre && s.mu < 0.85 && s.roulement > 0.025 ? melange(s.mu, 0.90, f.adherenceTerre) : s.mu;
   }
   /** Voiture qu'on peut faire glisser de l'arrière à l'accélérateur : roues arrière motrices, antipatinage coupé. */
-  private get jouable() { return this.fiche.transmission !== "traction" && !this.aides.antipatinage && this.aides.equilibre; }
+  private get jouable() { return this.fiche.transmission !== "traction" && !this.tc && this.aides.equilibre; }
   /** Part de dérive entretenue (0 à 1). */
   derapage = 0;
   get glissade() { return this.vitesse > 3 ? Math.atan2(this.v, Math.abs(this.u)) : 0; }
@@ -124,6 +140,8 @@ export class Voiture implements Vehicule {
   }
 
   subirChoc(du: number, dv: number, _dw: number, intensite: number) {
+    // Kart : bas, large et ceinturé de pare-chocs ; il rebondit à plat et ne se retourne pas sur un contact.
+    if (this.fiche.kart) { this.roulisV += borne(-dv * 0.05, -0.5, 0.5); this.tangageV += borne(du * 0.05, -0.5, 0.5); if (intensite > 3) for (const r of this.roues) { r.derive *= 0.4; r.glis *= 0.4; } return; }
     this.roulisV += borne(-dv * 0.14, -1.8, 1.8);
     this.tangageV += borne(du * 0.12, -1.6, 1.6);
     // Choc très violent : la voiture décolle, et un coup de travers la retourne.
@@ -176,7 +194,7 @@ export class Voiture implements Vehicule {
   changerRapport(sens: 1 | -1) { const r = this.rapport; this.passer(sens); if (this.rapport !== r) this.boite.tenir(); }
 
   private passer(sens: 1 | -1) {
-    if (this.coupure > 0 || this.chute) return;
+    if (this.coupure > 0 || this.chute || this.fiche.kart) return;
     const r = this.rapport + sens, w = (this.roues[2].w + this.roues[3].w) / 2;
     if (r < -1 || r > (this.fiche.hybride ? 1 : this.fiche.rapports.length) || (r < 0 && this.u > 1.5) || (r > 0 && this.u < -1.5)) return;
     if (r > 0 && sens < 0 && w * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
@@ -243,7 +261,7 @@ export class Voiture implements Vehicule {
   pas(brut: Commandes, sol: LecteurSol, dt = PAS) {
     const f = this.fiche, m = this.masse, h = f.cgHauteur, b = f.cgArriere, a = f.empattement - b;
     const cmd = this.chute ? { ...COMMANDES_NEUTRES, freinAvant: 0.6, embrayage: 1 } : { ...this.inverser(brut, dt) };
-    if ((f.electrique || f.hybride) && !this.chute) cmd.embrayage = 0; // réducteur fixe ou variation continue : pas d'embrayage
+    if ((f.electrique || f.hybride || f.kart) && !this.chute) cmd.embrayage = 0; // réducteur fixe ou variation continue : pas d'embrayage
     if (this.energie && !this.chute) { const tenu = this.energie.tenirArret(this.u, cmd.gaz); if (tenu > cmd.freinAvant) cmd.freinAvant = tenu; }
     if (this.tonneau) { this.roulerSurLaCaisse(sol, dt); return; }
     this.diriger(cmd, dt);
@@ -267,7 +285,9 @@ export class Voiture implements Vehicule {
       const barre = (r.avant ? f.barreAvant : f.barreArriere) * (r.comp - autre.comp);
       r.stat = stat;
       const butee = Math.max(0, r.comp - 0.09) * 160000 * this.ech;
-      r.charge = r.comp < -0.02 - stat / k ? 0 : Math.max(0, stat + k * r.comp + barre + butee + amort * (r.compV > 0 ? 0.88 : 1.12) * r.compV);
+      // Kart : la chasse des roues avant vrille le châssis ; au braquage, l'avant intérieur s'appuie et l'arrière intérieur se déleste.
+      const vrille = f.kart ? f.kart.delestage * this.braquage * (r.l < 0 ? -1 : 1) * (r.avant ? 1 : -1) : 0;
+      r.charge = r.comp < -0.02 - (stat + Math.abs(vrille)) / k ? 0 : Math.max(0, stat + vrille + k * r.comp + barre + butee + amort * (r.compV > 0 ? 0.88 : 1.12) * r.compV);
     }
 
     // --- Pneus
@@ -357,7 +377,7 @@ export class Voiture implements Vehicule {
 
   /** Boîte automatique : un nouvel appui sur le frein, une fois à l'arrêt, enclenche la marche arrière. */
   private inverser(cmd: Commandes, dt: number): Commandes {
-    if (!this.aides.boiteAuto) return cmd;
+    if (!this.aides.boiteAuto && !this.fiche.kart) return cmd;
     const lent = Math.abs(this.u) < 0.6;
     if (this.rapport === 0 && cmd.gaz > 0.05 && this.coupure <= 0) this.rapport = 1; // le point mort n'est pas un piège
     if (!lent) this.freinRelache = false;
@@ -380,7 +400,7 @@ export class Voiture implements Vehicule {
       cible = cible * max + (Math.abs(g) > 0.05 ? (g - 0.05 * Math.sign(g)) * 0.85 : 0);
     } else cible *= max;
     cible = borne(cible + (this.degats ? this.degats.tirage * 0.14 : 0), -f.braquage, f.braquage);
-    const allure = (1.5 - 0.9 * lisse(8, 40, u)) * this.aides.vivacite * dt * (cible * this.braquage < 0 || Math.abs(cible) < Math.abs(this.braquage) ? 1.6 : 1);
+    const allure = (1.5 - 0.9 * lisse(8, 40, u)) * this.aides.vivacite * dt * (cible * this.braquage < 0 || Math.abs(cible) < Math.abs(this.braquage) ? 1.6 : 1) * (f.kart ? 1.7 : 1);
     this.braquage += borne(cible - this.braquage, -allure, allure);
   }
 
@@ -388,7 +408,7 @@ export class Voiture implements Vehicule {
   private stabiliser(cmd: Commandes) {
     for (const r of this.roues) r.frein = 0;
     this.stabActive = 0;
-    if (!this.aides.stabilite || this.u < 6 || this.chute || cmd.freinMain > 0.3 || this.derapage > 0 || (this.jouable && cmd.gaz > 0.65)) return;
+    if (!this.esp || this.u < 6 || this.chute || cmd.freinMain > 0.3 || this.derapage > 0 || (this.jouable && cmd.gaz > 0.65)) return;
     const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.entretien.adherence * this.tenueSol(this.roues[2]);
     const max = (mu * G * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + 0.0035 * this.u * this.u), -max, max);
     const ecart = this.lacet - voulu, survire = Math.abs(ecart) > 0.06 && ecart * this.lacet > 0;
@@ -433,7 +453,10 @@ export class Voiture implements Vehicule {
     if (this.thermique) {
       // Autour de 60 % de charge, l'équilibre ; en dessous l'essence recharge, au-dessus la batterie aide.
       const recharge = borne((0.6 - soc) * 90e3, -8e3, 12e3), sobre = soc < 0.68 ? 0.13 * maxi : 0;
-      cible = borne(Math.max(demande + recharge, sobre), 0, maxi);
+      // Les deux moteurs poussent ensemble quand on accélère ; à allure tenue, l'essence suffit et regarnit la batterie. Pied au plancher,
+      // l'essence monte tout de suite en régime : la batterie complète, elle ne la retient plus.
+      const appoint = fournit * APPOINT[e.mode] * lisse(0.18, 0.65, demande / maxi) * (1 - lisse(0.8, 1, gaz));
+      cible = borne(Math.max(demande + recharge - appoint, sobre), 0, maxi);
     }
     this.essence += (cible - this.essence) * Math.min(1, dt / (cible > this.essence ? 0.4 : 0.22));
     couple = Math.min(couple, ((recule ? Math.min(fournit, h.kW * 1000) : Math.min(this.essence, demande + 12e3) + fournit)) / w);
@@ -444,7 +467,7 @@ export class Voiture implements Vehicule {
     this.batterie = borne(soc + (flux * dt) / (h.batterieWh * 3600), 0, 1);
     e.flux.essence = this.essence / 1000; e.flux.batterie = -flux / 1000; e.flux.roues = (couple * w - Math.min(perdu, 99e3)) / 1000;
     // Lancé sans essence par la génératrice : frein moteur en B, batterie pleine en descente, ou allure trop haute pour le garder arrêté.
-    const lance = this.thermique || vide || recule ? 0 : e.niveau === 1 && v > 2 && gaz < 0.03 ? Math.min(3600, 1050 + 23 * kmh)
+    const lance = this.thermique || vide || recule ? 0 : e.options.retenue[e.niveau].entraine && v > 2 && gaz < 0.03 ? Math.min(3600, 1050 + 23 * kmh)
       : retenue > 0 && soc > 0.79 && v > 6 ? 1900 : kmh > h.seuilVe && !vide ? 1050 : 0;
     const part = this.essence / maxi, regime = this.thermique ? 1050 + ((f.zoneRouge ?? f.rupteur) - 1050) * part ** 0.92 : lance;
     this.regimeThermique += (regime - this.regimeThermique) * Math.min(1, dt / (regime > this.regimeThermique ? 0.5 : 0.3));
@@ -466,8 +489,8 @@ export class Voiture implements Vehicule {
     const wAv = (gaAv.w + drAv.w) / 2, wAr = (ga.w + dr.w) / 2;
     const w = trans === "traction" ? wAv : trans === "integrale" ? (wAv + wAr) / 2 : wAr;
     const demult = this.demult(this.rapport), entree = w * demult;
-    this.burn = Math.abs(this.u) < 3 && this.rapport > 0 && cmd.gaz > 0.3 && cmd.freinAvant > 0.3 && trans === "propulsion";
-    const patin = trans === "traction" ? Math.max(gaAv.glis, drAv.glis) : trans === "integrale" ? Math.max(gaAv.glis, drAv.glis, ga.glis, dr.glis) : Math.max(ga.glis, dr.glis);
+    this.burn = Math.abs(this.u) < 3 && this.rapport > 0 && cmd.gaz > 0.3 && cmd.freinAvant > 0.3 && trans === "propulsion" && !f.kart;
+    const patin = trans === "traction" ? Math.max(gaAv.glis, drAv.glis) : trans === "integrale" ? Math.max(gaAv.glis, drAv.glis, ga.glis, dr.glis) : f.kart ? Math.min(ga.glis, dr.glis) : Math.max(ga.glis, dr.glis); // essieu rigide : la roue délestée glisse toujours un peu en virage
     if (this.aides.boiteAuto && !hyb && f.rapports.length > 1 && this.rapport > 0 && this.coupure <= 0 && this.attente <= 0) {
       const sens = this.boite.choisir({
         regime: entree * RPM, rapport: this.rapport, demult: (r) => this.demult(r), gaz: cmd.gaz, frein: cmd.freinAvant,
@@ -476,8 +499,8 @@ export class Voiture implements Vehicule {
       this.dtBoite = 0;
       if (sens) { this.passer(sens); this.attente = this.aides.modeBoite === "sport" ? 0.26 : sens > 0 ? 0.5 : 0.36; }
     } else this.dtBoite += dt;
-    if (this.aides.antipatinage && !this.burn) {
-      const usageMoteur = trans === "traction" ? Math.max(gaAv.effort.usage, drAv.effort.usage) : trans === "integrale" ? Math.max(gaAv.effort.usage, drAv.effort.usage, ga.effort.usage, dr.effort.usage) : Math.max(ga.effort.usage, dr.effort.usage);
+    if (this.tc && !this.burn) {
+      const usageMoteur = trans === "traction" ? Math.max(gaAv.effort.usage, drAv.effort.usage) : trans === "integrale" ? Math.max(gaAv.effort.usage, drAv.effort.usage, ga.effort.usage, dr.effort.usage) : f.kart ? Math.min(ga.effort.usage, dr.effort.usage) : Math.max(ga.effort.usage, dr.effort.usage);
       const cible = borne(1 - Math.max(0, patin - 0.11) * 8 - Math.max(0, usageMoteur - 0.95) * 1.5 - this.stabActive * 0.6, 0.02, 1);
       this.modTc += borne(cible - this.modTc, -20 * dt, 7 * dt);
     } else this.modTc = 1;
@@ -491,6 +514,8 @@ export class Voiture implements Vehicule {
     let gaz = this.coupure > 0 && !continu ? 0 : (hyb ? BoiteAuto.pedale(cmd.gaz, PEDALE_HYBRIDE[this.energie!.mode]) : this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz) * melange(this.modTc, 1, 0.8 * lance * (1 - lisse(depart * 1.05, depart * 1.35, this.tours)));
     const t = this.tours;
     if (t > f.rupteur) gaz = 0;
+    // Pas de marche arrière sur un kart : on le recule au pas, comme en le poussant.
+    if (f.kart && this.rapport < 0) gaz *= 1 - lisse(1.2, 2.2, -this.u);
     if (f.bride) gaz *= 1 - lisse(f.bride - 2, f.bride + 1, this.u * 3.6);
     const vide = this.panneSeche || Boolean(this.degats?.moteurCasse);
     if (vide) gaz = 0;
@@ -548,6 +573,8 @@ export class Voiture implements Vehicule {
       const mord = melange(f.typeSon === "diesel" ? lisse(r0 * 1.2, r0 * 3.4, t) : lisse(r0, r0 * 4, t), lisse(depart * 0.62, depart * 1.3, t), lance);
       prise = Math.min(prise, entree * RPM > seuil ? 1 : cmd.gaz > 0.02 ? mord * 0.9 : lisse(r0 * 0.94, seuil, entree * RPM));
     }
+    // Embrayage centrifuge : seul le régime le ferme, le pilote n'y peut rien et le moteur ne cale pas.
+    if (f.kart) prise = lisse(f.kart.embrayage[0], f.kart.embrayage[1], t);
     if ((this.coupure > 0 && !continu) || this.rapport === 0) prise = 0;
     const nbMotrices = trans === "integrale" ? 4 : 2;
     // Antipatinage au départ : c'est l'embrayage qui dose, le moteur garde son régime.
@@ -568,7 +595,7 @@ export class Voiture implements Vehicule {
     this.absActif = 0;
     for (const r of this.roues) {
       let frein = this.entretien.frein * cmd.freinAvant * (r.avant ? f.freinAvant : this.burn ? 0 : f.freinArriere) + r.frein;
-      if (this.aides.abs && this.u > 1.5) {
+      if (this.abs && this.u > 1.5) {
         const cible = borne(1 - Math.max(0, -r.glis - 0.09) * 7 - Math.max(0, r.effort.usage - 0.97), 0.12, 1);
         // Moderne et discret : il relâche juste ce qu'il faut, sans à-coups.
         r.mod += borne(cible - r.mod, -16 * dt, 5 * dt); this.absActif = Math.max(this.absActif, frein > 50 ? 1 - r.mod : 0); frein *= r.mod;
@@ -579,6 +606,8 @@ export class Voiture implements Vehicule {
       r.w = Math.abs(libre) <= max ? 0 : libre - Math.sign(libre) * max;
       r.tour += r.w * dt;
     }
+    // Essieu arrière d'une seule pièce : les deux roues tournent toujours ensemble.
+    if (f.kart) ga.w = dr.w = (ga.w + dr.w) / 2;
   }
 }
 /** Régime où le rapport suivant pousse autant que le rapport engagé : pied au plancher, inutile d'aller au-delà. */

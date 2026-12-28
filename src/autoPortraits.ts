@@ -57,6 +57,14 @@ export interface Portrait {
   arcs?: readonly [number, number, number?][];
   /** Joint des boucliers avant et arrière : [y à l'arche, y au bout]. Remplace le joint montant générique. */
   bouclier?: readonly [readonly [number, number], readonly [number, number]];
+  /** Pli de caisse sous la ligne de caractère, en mètres de creux (0,010 à 0,016). */
+  pli?: number;
+  /** Ailes rapportées en relief : [relief, portée du raccord, vrai = méplat carré], en mètres. */
+  ailes?: readonly [number, number, boolean?];
+  /** Creux du flanc (négatif : bosse) : [d, y, demi-longueur, demi-hauteur, profondeur], fondus en cloche, en mètres. */
+  creux?: readonly (readonly [number, number, number, number, number])[];
+  /** Cintre du pare-brise vu de dessus : recul des côtés au pied et au sommet (m). Un pied plus cintré que le sommet redresse les montants. */
+  cintre?: readonly [number, number];
   /** Pas d'antenne de toit. */
   sansAntenne?: boolean;
   /** Trappes des phares escamotables sur le capot : [d avant, d arrière, x dedans, x dehors]. */

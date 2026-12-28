@@ -7,7 +7,8 @@ import type { Garage } from "../garage.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import type { Station } from "../stations.ts";
 import { LARGEUR_BASE, lireTrace, lisiere, tronconsCircuit, type PointsCircuit } from "./circuit.ts";
-import { codes, TAILLE_TUILE, type IndexReel, type TraceCircuit, type TuileReelle } from "./tuileReelle.ts";
+import { placeGrille } from "./karting.ts";
+import { type AmenagementKarting, codes, TAILLE_TUILE, type IndexReel, type TraceCircuit, type TuileReelle } from "./tuileReelle.ts";
 import type { BatimentMonde, Biome, DonneesMonde, PointDepart } from "./types.ts";
 
 /** Ce que les cartes réelles ajoutent au contrat commun ; sa présence règle aussi le terrain fin et les raccords serrés. */
@@ -22,9 +23,18 @@ export interface ComplementReel {
   dansBatiment(x: number, z: number, marge: number): boolean;
 }
 /** Cartes bonus, proposées en bac à sable seulement. L'identifiant commence par « reel- » (mémoire des positions). */
-export const MONDES_REELS = [{ id: "reel-eifel", dossier: "eifel", nom: "Boucle de l'Eifel", graine: 20832 }] as const;
+export const MONDES_REELS: readonly { id: string; dossier: string; nom: string; graine: number; mention: string }[] = [
+  { id: "reel-eifel", dossier: "eifel", nom: "Boucle de l'Eifel", graine: 20832, get mention() { return MENTION_REELLE; } },
+  { id: "reel-karting", dossier: "karting", nom: "Karting des Trois Ormes", graine: 1600, mention: "Karting des Trois Ormes : © les contributeurs d'OpenStreetMap (ODbL) ; orthophotographie et relief © IGN (BD ORTHO, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },
+];
 export const MENTION_REELLE = "Boucle de l'Eifel : © les contributeurs d'OpenStreetMap (ODbL) ; relief © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [données modifiées]";
 export const mondeReel = (id: string) => MONDES_REELS.find((m) => m.id === id);
+
+/** Clôture d'une piste de karting (m) : les trois premières barrières se suivent et font le tour. */
+export const contourKarting = (k: AmenagementKarting): [number, number][] => k.barrieres.slice(0, 3).flatMap((l) => Array.from({ length: l.length / 2 }, (_, i): [number, number] => [l[i * 2] / 10, l[i * 2 + 1] / 10]));
+export function dansContour(c: readonly [number, number][], x: number, z: number): boolean {
+  let d = false; for (let i = 0, j = c.length - 1; i < c.length; j = i++) if (c[i][1] > z !== c[j][1] > z && x < ((c[j][0] - c[i][0]) * (z - c[i][1])) / (c[j][1] - c[i][1]) + c[i][0]) d = !d; return d;
+}
 
 const hash = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123; return s - Math.floor(s); };
 const AIRE = { station: { prof: 12.5, plat: 22, biseau: 12, dec: 7.5 }, garage: { prof: 11.4, plat: 20, biseau: 12, dec: 8 } };
@@ -67,15 +77,20 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
     if (genre === "station") stations.push({ id: `st-circuit-${k}`, nom, x, z, cap: avant, marque: "Relais", prixEssence: 1.86 }); else garages.push({ id: `gar-circuit-${k}`, nom, x, z, cap: c > 0 ? avant : avant + Math.PI, propre: "ad", lieu: "la Boucle", specialite: "Toutes marques" });
   });
   habillerGarages(garages, false);
-  const depart = (id: string, nom: string, i: number): PointDepart => { const p = circuit.points[(i + n) % n]; return { id, nom, x: p.x, z: p.z, cap: Math.atan2(p.tx, -p.tz), zone: "Boucle de l'Eifel" }; }, m = (d: number) => Math.round(d / circuit.pas);
-  const departs = [depart("depart", "Départ arrêté", trace.ligne - m(9)), depart("lance", "Départ lancé", trace.ligne - m(900)), ...trace.portions.filter(([, nom]) => ["La Plongée", "La Vieille Mine", "La Cuvette", "La Grande Ligne Droite"].includes(nom)).map(([i, nom], k) => depart(`portion-${k}`, nom, i - m(60)))];
+  const depart = (id: string, nom: string, i: number): PointDepart => { const p = circuit.points[(i + n) % n]; return { id, nom, x: p.x, z: p.z, cap: Math.atan2(p.tx, -p.tz), zone: index.nom }; }, m = (d: number) => Math.round(d / circuit.pas);
+  const kart = trace.karting, departs = kart ? [
+    // Grille : première place, sur la ligne ; stands : parmi les karts au repos.
+    { ...depart("grille", "Grille de départ", trace.ligne), ...placeGrille(circuit, trace.ligne, kart.grille[0]) }, { ...depart("stands", "Stands", 0), x: kart.stands[0], z: kart.stands[1], cap: kart.stands[2] }, depart("lance", "Départ lancé", trace.ligne - m(260)),
+  ] : [depart("depart", "Départ arrêté", trace.ligne - m(9)), depart("lance", "Départ lancé", trace.ligne - m(900)), ...trace.portions.filter(([, nom]) => ["La Plongée", "La Vieille Mine", "La Cuvette", "La Grande Ligne Droite"].includes(nom)).map(([i, nom], k) => depart(`portion-${k}`, nom, i - m(60)))];
 
+  // Karting : ni arbre dans l'enceinte clôturée, ni contre une barrière ou un bâtiment.
+  const cloture = kart ? contourKarting(kart) : [], horsEnceinte = (x: number, z: number) => !kart || (!dansContour(cloture, x, z) && kart.barrieres.every((l) => { for (let i = 0; i < l.length; i += 2) if (Math.hypot(l[i] / 10 - x, l[i + 1] / 10 - z) < 3.5) return false; return true; }) && kart.boites.every(([, bx, bz, , l, p]) => Math.hypot(bx - x, bz - z) > Math.hypot(l, p) / 2 + 4) && kart.annexes.every(([, la, l]) => { for (let i = 0; i < l.length; i += 2) if (Math.hypot(l[i] / 10 - x, l[i + 1] / 10 - z) < la + 4) return false; return true; }));
   const pres = new Set<number>(); circuit.points.forEach((p) => { for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) pres.add(cle(Math.floor(p.x / 40) + a, Math.floor(p.z / 40) + b)); });
-  const aires = [...stations, ...garages], arbres = lisiere(circuit, (x, z) => codeSol(x, z) === codes.bois, (x, z) => !dansBatiment(x, z, 2.5) && !aires.some((a) => Math.hypot(a.x - x, a.z - z) < 24), hash);
+  const aires = [...stations, ...garages], arbres = lisiere(circuit, (x, z) => codeSol(x, z) === codes.bois, (x, z) => !dansBatiment(x, z, 2.5) && horsEnceinte(x, z) && !aires.some((a) => Math.hypot(a.x - x, a.z - z) < 24), hash);
   // Arbres isolés des haies et des prés, là où on les voit de la piste.
   for (const o of [...tuiles.keys()].sort().map(coin)) for (let j = 0; j < CASES; j++) for (let i = 0; i < CASES; i++) {
     const cx = o.x + i * C, cz = o.z + j * C, code = codeSol(cx + 5, cz + 5), h = hash(cx * 0.37, cz * 0.71); if (h > (code === codes.haie ? 0.3 : code === codes.dense || code === codes.pre ? 0.02 : 0) || !pres.has(cle(Math.floor(cx / 40), Math.floor(cz / 40)))) continue;
-    const x = cx + hash(cz, cx) * C, z = cz + hash(cx + 9, cz) * C; if (dansBatiment(x, z, 2.5) || aires.some((a) => Math.hypot(a.x - x, a.z - z) < 26)) continue;
+    const x = cx + hash(cz, cx) * C, z = cz + hash(cx + 9, cz) * C; if (dansBatiment(x, z, 2.5) || !horsEnceinte(x, z) || aires.some((a) => Math.hypot(a.x - x, a.z - z) < 26)) continue;
     arbres.push({ x, z, e: (code === codes.haie ? 0.9 : 1.5) + hash(x, z) * 0.7 });
   }
   const M = 40, cases = new Map<number, number[]>(); circuit.points.forEach((p, i) => { const k = cle(Math.floor(p.x / M), Math.floor(p.z / M)), l = cases.get(k); if (l) l.push(i); else cases.set(k, [i]); });

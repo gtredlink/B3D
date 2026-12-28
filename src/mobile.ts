@@ -116,6 +116,22 @@ export function doserInclinaison(ecart: number, plage: number): number {
   return Math.sign(ecart) * x ** 1.15;
 }
 
+interface Cadre { left: number; right: number; top: number; bottom: number }
+/**
+ * Un doigt posé là vise une commande, pas le décor : toute la bande basse, à hauteur des pédales, et les abords de chaque bouton.
+ * `pedales` : commandes du bas ; `autres` : boutons voisins. La bande ne dépasse jamais 45 % de l'écran, pour laisser le centre au regard.
+ */
+export function viseCommande(x: number, y: number, hauteur: number, pedales: Cadre[], autres: Cadre[]): boolean {
+  const haut = pedales.length ? Math.max(hauteur * 0.55, Math.min(...pedales.map((c) => c.top)) - 28) : Infinity;
+  return y >= haut || [...pedales, ...autres].some((c) => x > c.left - 36 && x < c.right + 36 && y > c.top - 36 && y < c.bottom + 36);
+}
+/** Le même contrôle sur l'écran tel qu'il est : seules comptent les commandes affichées. */
+export function zoneDesPouces(x: number, y: number): boolean {
+  const t = document.getElementById("tactile"); if (!t || t.hidden || t.classList.contains("bureau")) return false;
+  const cadres = (sel: string) => [...t.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((c) => c.width > 0 && c.height > 0);
+  return viseCommande(x, y, innerHeight, cadres(".pedale, .pedale-dir, .curseur-dir"), cadres(".pedale-mini, #tactile-rapports button, #energie button, #regul button"));
+}
+
 export class ControleMobile {
   curseur = false;
   /** Consigne du curseur de direction, ou null quand personne ne le tient. */
@@ -140,6 +156,8 @@ export class ControleMobile {
   private ecouteRot = false;
   private tRelative = -1e9;
   private ignorerRotation = false;
+  /** Sens choisi avec le bouton de rotation : gardé au retour du menu, jusqu'à une autre rotation, un choix du menu ou la sortie du plein écran. */
+  private tenue: "landscape" | "portrait" | null = null;
   private wakeLock: WakeLockSentinelLike | null = null;
 
   // États tactiles courants
@@ -183,7 +201,10 @@ export class ControleMobile {
       (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     try {
-      const lu = JSON.parse(localStorage.getItem(CLE_MOBILE) ?? "{}") as Partial<ReglageMobile>;
+      const texte = localStorage.getItem(CLE_MOBILE);
+      // Premier lancement sur un écran tactile : pédales à l'écran et direction au curseur ; l'inclinaison se choisit dans le menu.
+      if (texte === null && this.supportTactile) { this.mode = "tactile"; this.curseur = true; }
+      const lu = JSON.parse(texte ?? "{}") as Partial<ReglageMobile>;
       if (lu.mode && ["auto", "accelero", "tactile", "off"].includes(lu.mode)) this.mode = lu.mode;
       if (lu.orientationMode && ["auto", "paysage", "portrait"].includes(lu.orientationMode)) this.orientationMode = lu.orientationMode;
       this.horizonFixe = (lu as { horizonFixe?: boolean }).horizonFixe === true;
@@ -241,6 +262,9 @@ export class ControleMobile {
     );
   }
 
+  /** Choix fait dans le menu : il remplace la rotation demandée au bouton. */
+  choisirOrientation(o: OrientationMobile) { this.orientationMode = o; this.tenue = null; this.sauvegarder(); void this.appliquerOrientation(); }
+
   async appliquerOrientation() {
     if (typeof screen === "undefined") return;
     const o = (screen as Screen & { orientation?: ScreenOrientationLock }).orientation;
@@ -248,6 +272,7 @@ export class ControleMobile {
     try {
       if (this.orientationMode === "paysage" && o.lock) await o.lock("landscape");
       else if (this.orientationMode === "portrait" && o.lock) await o.lock("portrait");
+      else if (this.tenue && this.pleinEcran && o.lock) await o.lock(this.tenue);
       // « any » suit la main même si la rotation automatique du téléphone est coupée ; possible seulement en plein écran.
       else if (this.orientationMode === "auto" && this.pleinEcran && o.lock) await o.lock("any");
       else if (this.orientationMode === "auto" && o.unlock) o.unlock();
@@ -468,6 +493,7 @@ export class ControleMobile {
   async basculerPleinEcran() {
     const d = document as Document & { webkitExitFullscreen?: () => void }, r = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
     try {
+      if (this.pleinEcran) this.tenue = null;
       if (this.pleinEcran) await (d.exitFullscreen?.() ?? d.webkitExitFullscreen?.());
       else { await (r.requestFullscreen?.({ navigationUI: "hide" }) ?? r.webkitRequestFullscreen?.()); await this.appliquerOrientation(); }
       return true;
@@ -479,7 +505,7 @@ export class ControleMobile {
     if (this.orientationMode !== "auto") { this.orientationMode = "auto"; this.sauvegarder(); }
     if (!this.pleinEcran && !(await this.basculerPleinEcran())) return false;
     const o = (screen as Screen & { orientation?: ScreenOrientationLock }).orientation;
-    try { if (!o?.lock) return false; await o.lock(sens); return true; } catch { return false; }
+    try { if (!o?.lock) return false; await o.lock(sens); this.tenue = sens; return true; } catch { return false; }
   }
 
   /** Branche l'overlay tactile multi-touch dans le DOM. */
@@ -675,9 +701,7 @@ export class ControleMobile {
     pivot.addEventListener("click", () => void this.pivoter());
     conteneur.querySelector("#btn-passer-portrait")?.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      this.orientationMode = "portrait";
-      this.sauvegarder();
-      void this.appliquerOrientation();
+      this.choisirOrientation("portrait");
       this.synchroniserUi(false, true);
     });
     conteneur.querySelector("#btn-masquer-invite")?.addEventListener("pointerdown", (e) => {

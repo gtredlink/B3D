@@ -7,11 +7,12 @@
  * - `deux` : deux cadrans sous une casquette ronde ; `tunnels` : deux puits séparés ; `bloc` : casquette rectangulaire des années 80 ;
  * - `trois` : grand compte-tours central entre deux cadrans ; `cinq` : le même, encadré de quatre cadrans qui se chevauchent ;
  * - `dalle` : écran numérique plat ; `central` : tachymètre au milieu de la planche, compte-tours sur la colonne ;
+ * - `bandeau` : rien derrière le volant, bandeau numérique loin au milieu, au pied du pare-brise ;
  * - `feutre` : poste de course tendu de feutre : casquette galbée, tachymètre à gauche et compte-tours à droite encadrés de la température d'eau
  *   et de la pression de turbo, trois cadrans encastrés, aérateurs suspendus sous la planche, grille de vitesses, contre-portes nues à cordelette ;
  * - `ecran` : rien derrière le volant, les cadrans s'affichent dans l'écran central (qui doit être `horizontal` ou `vertical`).
  */
-export type Combine = "deux" | "tunnels" | "bloc" | "trois" | "cinq" | "dalle" | "central" | "feutre" | "ecran";
+export type Combine = "deux" | "tunnels" | "bloc" | "trois" | "cinq" | "dalle" | "central" | "bandeau" | "feutre" | "ecran";
 /** `continu` prolonge la dalle du combiné jusqu'au milieu de la planche. */
 export type Ecran = "aucun" | "tablette" | "horizontal" | "vertical" | "integre" | "continu";
 /** `aplati` : méplat en haut et en bas ; `demi` : demi-volant ouvert sur le dessus. */
@@ -28,12 +29,16 @@ export interface Interieur {
   /** Repère de couleur en haut de la jante (voitures de course). */
   repere: number | null;
   aerateurs: "ronds" | "rect" | "fente";
-  levier: "manuel" | "selecteur" | "rien";
+  levier: "manuel" | "selecteur" | "planche" | "pont" | "rien";
   decor: Decor; teinteDecor: number; hautDecor: number;
   /** Dessus et bas de planche, contre-portes, sièges, bourrelets des sièges. */
   planche: number; bas: number; portes: number; sellerie: number; bourrelets: number;
   /** Appuie-tête d'une autre teinte que l'assise. */
   tetes?: number;
+  /** Moquette, liseré des sièges et des contre-portes, appuie-tête à l'arrière (faux : aucun, comme sur les anciennes). */
+  tapis: number; lisere?: number; tetesAr?: boolean;
+  /** Faux : caisse de course vidée derrière les sièges. */
+  banquette?: false;
   /** Surpiqûres (planche et sièges). */
   piqure: number | null;
   /** Fond des cadrans, couronne colorée du compte-tours, éclairage de nuit. */
@@ -57,7 +62,7 @@ type Part = Partial<Interieur>;
 const BASE: Omit<Interieur, "teinteDecor"> = {
   combine: "deux", ecran: "integre", autoradio: true, auxiliaires: 0, volant: "trois", meplat: false, rayonVolant: 0.178, repere: null,
   aerateurs: "rect", levier: "manuel", decor: "alu", hautDecor: 0.018,
-  planche: NOIR, bas: ANTHRACITE, portes: ANTHRACITE, sellerie: ANTHRACITE, bourrelets: ANTHRACITE, piqure: null,
+  planche: NOIR, bas: ANTHRACITE, portes: ANTHRACITE, sellerie: ANTHRACITE, bourrelets: ANTHRACITE, tapis: 0x1a1b1e, piqure: null,
   fond: 0x0b0c0f, couronne: null, lueur: BLEU_NUIT, abaisse: 0,
 };
 
@@ -100,15 +105,15 @@ const MODELES: Record<string, Part> = {
   zephyr_r: { combine: "dalle", ecran: "tablette", portes: NOIR, aerateurs: "fente", decor: "alu", hautDecor: 0.024, piqure: 0xb5121b, sellerie: ROUGE, bourrelets: ROUGE, lueur: ROUGE_NUIT },
   altair: { combine: "dalle", ecran: "integre", volant: "aplati", decor: "carbone", hautDecor: 0.034, piqure: 0x7fb23a, bourrelets: NOIR, levier: "selecteur" },
   // Anciennes
-  chamois: { combine: "central", ecran: "aucun", volant: "deux", decor: "noir", hautDecor: 0.03, planche: 0x17181b, bas: 0x2b2522, sellerie: 0x5a1a1c, bourrelets: 0x5a1a1c, portes: 0x5a1a1c },
+  chamois: { tetesAr: false, combine: "central", ecran: "aucun", volant: "deux", decor: "noir", hautDecor: 0.03, planche: 0x17181b, bas: 0x2b2522, sellerie: 0x5a1a1c, bourrelets: 0x5a1a1c, portes: 0x5a1a1c },
   berlinette: { decor: "noir", hautDecor: 0.06, volant: "bois", rayonVolant: 0.175, sellerie: 0x17181b, bourrelets: 0x17181b, portes: 0x17181b, bas: 0x202125 },
-  bronco68: { combine: "tunnels", ecran: "aucun", volant: "bois", aerateurs: "ronds", decor: "alu", teinteDecor: 0x8e9298, hautDecor: 0.05, planche: 0x151619, bas: 0x1b1c1f, portes: 0x1b1c1f, sellerie: 0x17181b, bourrelets: 0x17181b, lueur: VERT_NUIT },
-  griffe19: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: 0x5a1a1e }, tarn1800: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: VERT_NUIT, sellerie: GRIS }, grenadine16: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: 0x26304a, couronne: null, fond: 0x1a2f6b },
+  bronco68: { tetesAr: false, combine: "tunnels", ecran: "aucun", volant: "bois", aerateurs: "ronds", decor: "alu", teinteDecor: 0x8e9298, hautDecor: 0.05, planche: 0x151619, bas: 0x1b1c1f, portes: 0x1b1c1f, sellerie: 0x17181b, bourrelets: 0x17181b, lueur: VERT_NUIT },
+  griffe19: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: 0x55585e, bourrelets: 0x1d1e21, tetes: 0x1d1e21, tetesAr: false, tapis: 0x72161b, lisere: 0xc8141c }, tarn1800: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: VERT_NUIT, sellerie: GRIS, tetesAr: false }, grenadine16: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: 0x26304a, couronne: null, fond: 0x1a2f6b, tetesAr: false },
   isar23: { combine: "deux", ecran: "aucun", auxiliaires: 0, decor: "noir", lueur: AMBRE, sellerie: ANTHRACITE }, isar343: { combine: "deux", ecran: "aucun", decor: "alu", lueur: AMBRE, sellerie: NOIR },
   kaminari: { combine: "trois", ecran: "aucun", decor: "noir", lueur: AMBRE, sellerie: NOIR }, godai34: { combine: "trois", ecran: "tablette", decor: "noir", lueur: ROUGE_NUIT, sellerie: ANTHRACITE },
   saetta: { combine: "bloc", ecran: "aucun", auxiliaires: 3, decor: "noir", planche: 0x232327, lueur: AMBRE, sellerie: SABLE }, raiden: { combine: "trois", ecran: "aucun", decor: "noir", lueur: AMBRE, sellerie: NOIR },
-  hachi: { combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", hautDecor: 0.024, planche: 0x232327, bas: 0x3a2c28, portes: 0x5a2a28, sellerie: 0x5a2a28, bourrelets: 0x232327, piqure: null, lueur: AMBRE },
-  groupeb: { combine: "bloc", ecran: "aucun", auxiliaires: 3, decor: "alu", hautDecor: 0.06, planche: 0x232327, sellerie: BRUN, bourrelets: NOIR, piqure: null, lueur: ROUGE_NUIT },
+  hachi: { tetesAr: false, combine: "bloc", ecran: "aucun", auxiliaires: 0, decor: "noir", hautDecor: 0.024, planche: 0x232327, bas: 0x3a2c28, portes: 0x5a2a28, sellerie: 0x5a2a28, bourrelets: 0x232327, piqure: null, lueur: AMBRE },
+  groupeb: { banquette: false, combine: "bloc", ecran: "aucun", auxiliaires: 3, decor: "alu", hautDecor: 0.06, planche: 0x232327, sellerie: BRUN, bourrelets: NOIR, piqure: null, lueur: ROUGE_NUIT },
   kitsune_240: { combine: "tunnels", auxiliaires: 3, ecran: "aucun", volant: "bois", rayonVolant: 0.185, aerateurs: "rect", decor: "noir", hautDecor: 0.024, piqure: null, sellerie: 0x17181b, bourrelets: 0x17181b, lueur: VERT_NUIT },
   // Cabriolets
   mx: { ecran: "aucun", decor: "noir", hautDecor: 0.024, sellerie: 0x232327, bourrelets: 0x232327, lueur: VERT_NUIT },
@@ -157,6 +162,8 @@ const MODELES: Record<string, Part> = {
   monolithe: { ...EPURE, volant: "aplati", decor: "noir", teinteDecor: 0x6f7277, hautDecor: 0.05, planche: 0x3a3c40, bas: GRIS, portes: GRIS, sellerie: GRIS, bourrelets: NOIR },
   // Hybrides : petit combiné numérique, grande tablette, sélecteur
   shizuku: { combine: "dalle", ecran: "tablette", volant: "aplati", aerateurs: "fente", decor: "noir", hautDecor: 0.024, levier: "selecteur", sellerie: 0x232428, bourrelets: GRIS, piqure: 0x35c4cc, lueur: BLANC_NUIT },
+  shizuku2: { combine: "bandeau", ecran: "integre", volant: "trois", aerateurs: "rect", decor: "noir", teinteDecor: 0x6f7378, hautDecor: 0.02, levier: "planche", planche: 0x55585c, bas: 0x8c8b84, portes: 0x8c8b84, sellerie: 0x8c8b84, bourrelets: 0x7b7a74, lueur: VERT_NUIT },
+  shizuku3: { combine: "bandeau", ecran: "integre", volant: "trois", aerateurs: "rect", decor: "noir", teinteDecor: 0x5b5f65, hautDecor: 0.024, levier: "pont", planche: 0x26282c, bas: 0x3d4046, portes: 0x3d4046, sellerie: 0x4a4d53, bourrelets: 0x3d4046, lueur: 0x6fd3ff },
   yamaneko: { combine: "deux", ecran: "tablette", aerateurs: "rect", decor: "noir", hautDecor: 0.034, levier: "selecteur", sellerie: ANTHRACITE, bourrelets: NOIR, piqure: 0x35c4cc, lueur: BLEU_NUIT },
   kotori: { combine: "deux", ecran: "tablette", aerateurs: "ronds", decor: "noir", hautDecor: 0.028, levier: "selecteur", sellerie: 0x232428, bourrelets: GRIS, piqure: 0x35c4cc, lueur: BLEU_NUIT },
   minato: { combine: "dalle", ecran: "tablette", aerateurs: "fente", decor: "noir", hautDecor: 0.024, levier: "selecteur", sellerie: 0x232428, bourrelets: NOIR, lueur: BLANC_NUIT },

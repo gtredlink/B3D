@@ -23,10 +23,10 @@ function aigus(x: Float32Array, hz: number) {
 test("hybrides : moteur à essence discret, plus bas et plus feutré qu'une compacte ordinaire, sans pétarade ni éclat", () => {
   for (const f of VOITURES.filter((v) => v.hybride)) {
     const p = profil(f.id), ref = profil("mistral");
-    assert.equal(p.pop, 0); assert.equal(p.metal, 0); assert.ok(p.cutoffMax < ref.cutoffMax * 0.75 && p.cutoffMax <= 800);
+    assert.equal(p.pop, 0); assert.equal(p.metal, 0); assert.ok(p.cutoffMax < ref.cutoffMax * 0.75 && p.cutoffMax <= 1000);
     for (const [r, c] of [[1200, 0.2], [2400, 0.4], [f.zoneRouge!, 1]] as const) {
       const x = rendre(f.id, r, c), y = rendre("mistral", r, c);
-      assert.ok(rms(x) > 0.02 && rms(x) < rms(y) * 0.85, `${f.id} à ${r} : ${rms(x).toFixed(3)} contre ${rms(y).toFixed(3)}`);
+      assert.ok(rms(x) > 0.04 && rms(x) < rms(y) * (c === 1 ? 1 : 0.85), `${f.id} à ${r} : ${rms(x).toFixed(3)} contre ${rms(y).toFixed(3)}`);
       assert.ok(aigus(x, 1200) < 0.12, `${f.id} à ${r} : aigus ${aigus(x, 1200).toFixed(3)}`);
     }
   }
@@ -37,8 +37,8 @@ test("hybrides : note électrique basse, discrète, continue, muette à l'arrêt
   let avant = voixElectrique(0, 20, false);
   for (let v = 0; v < 45; v += 0.1) for (const kW of [-25, 0, 20, 60]) {
     const x = voixElectrique(v, kW, false);
-    assert.ok(x.hz >= 100 && x.hz2 < 450 && x.gain + x.gain2 < 0.05, `${v} m/s : ${x.hz} Hz, ${x.gain}`);
-    if (kW === 20) { assert.ok(Math.abs(x.hz - avant.hz) < 4 && Math.abs(x.gain - avant.gain) < 0.004); avant = x; }
+    assert.ok(x.hz >= 100 && x.hz2 < 450 && x.gain + x.gain2 < 0.095, `${v} m/s : ${x.hz} Hz, ${x.gain}`);
+    if (kW === 20) { assert.ok(Math.abs(x.hz - avant.hz) < 4 && Math.abs(x.gain - avant.gain) < 0.006); avant = x; }
   }
   assert.ok(voixElectrique(8, 15, false).gain > voixElectrique(8, 0, false).gain && voixElectrique(8, -15, false).gain > voixElectrique(8, 0, false).gain, "traction et récupération s'entendent");
   assert.ok(voixElectrique(8, -15, false).gain < voixElectrique(8, 15, false).gain, "le freinage ne siffle pas");

@@ -483,6 +483,8 @@ export class GestionnaireGarage {
 
   /** Carnet du véhicule, modifiable sur place ; `garderCarnets` l'enregistre. */
   carnet(genre: GenreVehicule, id: string): Carnet { return ((this.etat.carnets ??= {})[this.cleVeh(genre, id)] ??= carnetNeuf()); }
+  /** Compteur d'un véhicule, sans lui ouvrir de carnet s'il n'a jamais roulé. */
+  kilometres(genre: GenreVehicule, id: string): number { return this.etat.carnets?.[this.cleVeh(genre, id)]?.km ?? 0; }
   garderCarnets() { this.sauver(); }
   /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
   remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { Object.assign(this.carnet(genre, id), c); this.sauver(); }

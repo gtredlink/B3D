@@ -817,6 +817,7 @@ export class DecorProcedural {
   private matRoutes: Record<SurfaceRoute, THREE.MeshStandardMaterial>;
   private matAutoroute: THREE.MeshStandardMaterial;
   private matAccotement: THREE.MeshStandardMaterial;
+  private matTerrePlein: THREE.MeshStandardMaterial;
   private matVibreur: THREE.MeshStandardMaterial;
   private matEsplanade: THREE.MeshStandardMaterial;
   private matTalus: THREE.MeshStandardMaterial;
@@ -922,6 +923,7 @@ export class DecorProcedural {
       map: texEsp, roughness: 0.90, metalness: 0.02,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     });
+    this.matTerrePlein = toon({ color: 0x74777a, roughness: 0.9, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.matAire = toon({ color: 0x444952, roughness: 0.76, metalness: 0.03, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.matAirePaves = toon({ color: 0xaba598, roughness: 0.88, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.matDecor = toon({ vertexColors: true, roughness: 0.76, metalness: 0.08 });
@@ -937,7 +939,7 @@ export class DecorProcedural {
     this.textures.push(texP);
     this.matPanneaux = new THREE.MeshStandardMaterial({ map: texP, alphaTest: 0.5, roughness: 0.55, metalness: 0.1 });
     this.materiauxDispose.push(this.matFacade, this.matRdc, this.matTetes, this.matMarquage, this.matPanneaux);
-    this.materiauxDispose.push(this.matAutoroute, this.matAccotement, this.matVibreur, this.matEsplanade, this.matAire, this.matAirePaves, this.matDecor);
+    this.materiauxDispose.push(this.matAutoroute, this.matAccotement, this.matTerrePlein, this.matVibreur, this.matEsplanade, this.matAire, this.matAirePaves, this.matDecor);
 
     // Géométries partagées pour la végétation par chunk
     const sapin = new Atelier().tube([0, 0, 0], [0, 1.8, 0], 0.28, 0x6b4a35, 0.20, 6);
@@ -1516,7 +1518,7 @@ export class DecorProcedural {
 
     for (const t of s.troncons) { if (t.r.piste) continue; yield* ajouterRuban(t.r, t.i0, t.i1); yield; }
 
-    // ===== Terre-plein central : bande stabilisée entre les deux chaussées, hors coupures et plateaux =====
+    // ===== Terre-plein central : bande de béton entre les deux chaussées (sans herbe : vue de loin, elle semblait gagner le bitume), hors coupures et plateaux =====
     for (const { r, i0, i1 } of s.troncons) {
       const tp = r.terrePlein;
       if (!tp) continue;
@@ -1526,7 +1528,7 @@ export class DecorProcedural {
       for (let i = i0; i < i1; i += 2) {
         const j = Math.min(nP - 1, i + 2), a = r.points[i], b = r.points[j];
         if (a.s < sDeb || b.s > sFin || tp.coupures.some((c) => b.s > c.s0 && a.s < c.s1)) continue;
-        ajoutBloc("accotement", a.x, a.z, quadRuban(
+        ajoutBloc("terrePlein", a.x, a.z, quadRuban(
           a.x + a.tz * tp.demi, a.y - a.devers * tp.demi + liftTp, a.z - a.tx * tp.demi, a.x - a.tz * tp.demi, a.y + a.devers * tp.demi + liftTp, a.z + a.tx * tp.demi,
           b.x + b.tz * tp.demi, b.y - b.devers * tp.demi + liftTp, b.z - b.tx * tp.demi, b.x - b.tz * tp.demi, b.y + b.devers * tp.demi + liftTp, b.z + b.tx * tp.demi,
           a.s / 6, b.s / 6));
@@ -1817,6 +1819,7 @@ export class DecorProcedural {
       let mat: THREE.Material;
       if (matCle === "autoroute") mat = this.matAutoroute;
       else if (matCle === "accotement") mat = this.matAccotement;
+      else if (matCle === "terrePlein") mat = this.matTerrePlein;
       else if (matCle === "vibreur") mat = this.matVibreur;
       else if (matCle === "talus") mat = this.matTalus;
       else if (matCle === "aire") mat = this.matAire;

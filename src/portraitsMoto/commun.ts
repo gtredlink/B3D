@@ -1,6 +1,6 @@
 /** Organes modernes partagés par les portraits : bloc moteur à carters boulonnés, radiateur, ligne d'échappement. */
 import { ACIER, GOMME, NOIRMAT, PLASTIQUE, matiere, place, type Forge, type Matiere, type P3 } from "../motoFormes.ts";
-import type { OutilsMoto, P2, Surface } from "../motoPortraits.ts";
+import type { OutilsMoto, P2, Surface, Volume } from "../motoPortraits.ts";
 
 export const TROU = matiere(0x050506, 0.9), GRIS = matiere(0x4a4d53, 0.42, 0.6), GRAPHITE = matiere(0x26282d, 0.5, 0.5), BRONZE = matiere(0x5e5347, 0.4, 0.6), ARGENT = matiere(0xb4b8be, 0.32, 0.6, 1), MOULE = matiere(0x7d8189, 0.45, 0.75), NOIRVERNIS = matiere(0x0d0e11, 0.2, 0.1, 1), OPTIQUE = matiere(0xdfe9f6, 0.08, 0.3, 1, 1.05), JOUR = matiere(0xf4f8ff, 0.3, 0, 0, 2.6), COLLECTEUR = matiere(0x8f7f6c, 0.3, 0.95), TITANE_MAT = matiere(0x8b857c, 0.42, 0.85), FEU = matiere(0x9c1114, 0.18, 0, 1, 0.35);
 
@@ -96,3 +96,29 @@ export function lame(F: Forge, m: Matiere, a: P3, b: P3, corde: number) {
 
 /** Cuvette creusée dans une surface : parois et fond, sous une ouverture de même contour (`trous` du panneau). */
 export const cuvette = (o: OutilsMoto, m: Matiere, contour: readonly P2[], S: Surface, prof: number) => o.peau(m, contour, S, { d: -prof, ep: -prof, pas: 0.07 });
+
+/** Points intermédiaires tous les 2 cm environ : un filet long suivrait la corde et s'enfoncerait dans le galbe. */
+export const serrer = (l: P2[]): P2[] => l.flatMap((p, i) => { const q = l[i + 1]; if (!q) return [p]; const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.02); return Array.from({ length: n }, (_, k): P2 => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); });
+
+/** Ligne lissée point à point, sans dépassement (même règle que `corps`). */
+function ligne(p: readonly P2[]) {
+  const n = p.length, k = (i: number) => (p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0]);
+  const m = p.map((_, i) => { if (!i) return k(0); if (i === n - 1) return k(n - 2); const a = k(i - 1), b = k(i); return a * b <= 0 ? 0 : (2 * a * b) / (a + b); });
+  return (z: number) => {
+    if (z <= p[0][0]) return p[0][1]; if (z >= p[n - 1][0]) return p[n - 1][1];
+    let i = 0; while (i < n - 2 && p[i + 1][0] < z) i++;
+    const l = p[i + 1][0] - p[i][0], t = (z - p[i][0]) / l, u = t * t, w = u * t;
+    return (2 * w - 3 * u + 1) * p[i][1] + (w - 2 * u + t) * l * m[i] + (3 * u - 2 * w) * p[i + 1][1] + (w - u) * l * m[i + 1];
+  };
+}
+/** Flanc exact d'un volume de `corps`, pour y poser filets et bandes au millimètre ; `dessus` donne la hauteur du dos à l'abscisse x. */
+export function flanc(v: Volume) {
+  const H = ligne(v.haut), B = ligne(v.bas), L = ligne(v.large), ex = 2 / (v.e ?? 2.8), wb = v.wb ?? 0.8, wt = v.wt ?? 0.75;
+  const h = (z: number, y: number) => {
+    const a = B(z), b = H(z), m = a + (b - a) * (v.ym ?? 0.5), t = Math.min(0.999, Math.abs(y > m ? (y - m) / (b - m) : (m - y) / (m - a))), s = t ** (1 / ex);
+    return L(z) * Math.sqrt(1 - s * s) ** ex * (1 + ((y > m ? wt : wb) - 1) * t * t);
+  };
+  const S: Surface = { axe: "x", sens: 1, h, n: (z, y) => [(h(z + 0.004, y) - h(z - 0.004, y)) / 0.008, (h(z, y + 0.004) - h(z, y - 0.004)) / 0.008] };
+  const dessus = (z: number, x: number) => { let a = (B(z) + H(z)) / 2, b = H(z); for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (h(z, m) > x) a = m; else b = m; } return a; };
+  return { S, dessus };
+}

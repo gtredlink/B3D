@@ -8,6 +8,8 @@ export const LARGEUR_BASE = 6.4;
 /** Courbure à partir de laquelle un virage reçoit des vibreurs (rayon de 170 m). */
 export const COURBURE_VIBREUR = 1 / 170;
 export const LARGEUR_VIBREUR = 0.95;
+/** Karting : seuls les vrais virages en ont, et ils sont étroits. */
+export const VIBREURS_KART = { courbure: 1 / 32, largeur: 0.6 };
 
 const cumuler = (v: readonly number[]) => { let s = 0; return v.map((q) => (s += q)); };
 const flou = (v: ArrayLike<number>, k: number) => { const n = v.length, o = new Float32Array(n); let s = 0; for (let j = -k; j <= k; j++) s += v[(j + n) % n]; for (let i = 0; i < n; i++) { o[i] = s / (2 * k + 1); s += v[(i + k + 1) % n] - v[(i - k + n) % n]; } return o; };
@@ -28,7 +30,7 @@ export function tronconsCircuit(t: TraceCircuit, c = lireTrace(t)): { routes: Tr
   t.portions.forEach(([i0, nom, v], k) => {
     const suite = (k + 1) % t.portions.length, i1 = suite ? t.portions[suite][0] : n, l = i1 - i0 + 1, de = (i: number) => (i0 + i) % n, s0 = c.points[i0].s;
     const points = Array.from({ length: l }, (_, i): PointRoute => ({ ...c.points[de(i)], s: i * c.pas })), demi = Float32Array.from({ length: l }, (_, i) => c.demi[de(i)]), creux = t.cuvettes.find((q) => q.i0 <= i1 && q.i1 >= i0);
-    const piste: PisteRoute = { i0, s0, demi, pentes: Float32Array.from({ length: l }, (_, i) => c.pentes[de(i)]) };
+    const piste: PisteRoute = { i0, s0, demi, pentes: Float32Array.from({ length: l }, (_, i) => c.pentes[de(i)]), ...(t.karting ? { vibreurs: VIBREURS_KART } : {}) };
     if (creux) piste.cuvette = { cote: creux.cote, d0: creux.d0, d1: creux.d1, pente: Float32Array.from({ length: l }, (_, i) => (creux.pente[i0 + i - creux.i0] ?? 0) / 1000) };
     const sur = () => Float32Array.from(demi, (d) => d - LARGEUR_BASE / 2);
     routes.push({ id: `circuit-${k}`, nom, zone: nom, points, largeur: LARGEUR_BASE, voies: 1, sensUnique: true, vitesseMax: v, surface: "bitume", niveau: 0, importance: 1, noeudDepart: k, noeudArrivee: suite, surLargeurD: sur(), surLargeurG: sur(), piste });

@@ -1,0 +1,43 @@
+/**
+ * Relevés de profil : points mesurés sur une photo de profil du vrai modèle, pour contrôler la silhouette du jeu.
+ * u = abscisse depuis l'essieu avant, en part d'empattement (négatif devant) ; v = hauteur au-dessus du sol, en part de la
+ * hauteur hors tout. Relever : contacts des deux roues au sol et haut du pavillon en pixels, puis chaque point de la ligne.
+ * Contrôle : `node outils/profils.ts [id]` ; test : tests/profils.test.ts.
+ */
+import { VOITURES } from "../src/voitures.ts";
+import { tracer, coter, planDe } from "../src/autoStyles.ts";
+import { portraitDe } from "../src/autoPortraits.ts";
+import { Carene } from "../src/autoCoque.ts";
+
+type P = readonly [number, number];
+export interface Releve {
+  /** Ligne du dessus sur l'axe, du pied de pare-brise au bout arrière. */
+  dessus: readonly P[];
+  /** Pied et sommet du pare-brise sur l'axe ; bas de lunette ; pied et sommet du montant central ; hauteur de ceinture au milieu de la porte. */
+  pareBrise?: readonly [P, P]; lunette?: P; montant?: readonly [P, P]; ceinture?: P;
+}
+export const RELEVES: Record<string, Releve> = {
+  heritage: {
+    dessus: [[0.249, 0.707], [0.456, 0.963], [0.603, 1.0], [0.744, 0.989], [0.876, 0.941], [0.967, 0.868], [1.040, 0.804], [1.140, 0.729], [1.184, 0.694], [1.265, 0.627], [1.346, 0.552]],
+    pareBrise: [[0.249, 0.707], [0.456, 0.963]], lunette: [1.140, 0.729], montant: [[0.748, 0.675], [0.803, 0.905]], ceinture: [0.60, 0.674],
+  },
+  gt3rs: { dessus: [[0.431, 0.945], [0.603, 1.0], [0.826, 0.936], [0.945, 0.861], [1.049, 0.807], [1.198, 0.727]] },
+};
+export interface Ecart { point: string; mesure: number; jeu: number; ecart: number }
+/** Écarts verticaux (part de la hauteur) entre le relevé et la voiture du jeu ; les abscisses de repères sont comparées ramenées à la hauteur. */
+export function comparer(id: string): Ecart[] {
+  const f = VOITURES.find((v) => v.id === id)!, r = RELEVES[id];
+  const m = { id: f.id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur!, emp: f.empattement, r: f.rayonRoue, electrique: Boolean(f.electrique) };
+  const t = tracer(m), c = coter(m, t), plan = planDe(m, t, c, 1), ca = new Carene(plan), p = portraitDe(m), out: Ecart[] = [];
+  const dit = (point: string, mesure: number, jeu: number) => out.push({ point, mesure, jeu, ecart: Math.abs(mesure - jeu) });
+  const haut = (u: number) => ca.surDessus(c.zEssAv + u * m.emp, 0).y / m.h, versH = (z: number) => (z - c.zEssAv) / m.h, k = m.emp / m.h;
+  for (const [u, v] of r.dessus) dit(`dessus à ${u}`, v, haut(u));
+  if (r.pareBrise) { dit("pied de pare-brise (recul)", r.pareBrise[0][0] * k, versH(c.zBaie)); dit("sommet de pare-brise (recul)", r.pareBrise[1][0] * k, versH(c.zHaut)); }
+  if (r.lunette && p?.lunette?.dessus) dit("bas de lunette (recul)", r.lunette[0] * k, versH(c.zAr - Math.min(...p.lunette.dessus.map((q) => q[1]))));
+  if (r.montant && p?.montants) { const [b, h] = p.montants[0], d0 = c.zEssAv - c.zAv; dit("pied du montant (recul)", r.montant[0][0] * k, (b - d0) / m.h); dit("sommet du montant (recul)", r.montant[1][0] * k, (h - d0) / m.h); }
+  if (r.ceinture) dit("ceinture", r.ceinture[1], ca.haut(c.zEssAv + r.ceinture[0] * m.emp) / m.h);
+  return out;
+}
+if (process.argv[1]?.endsWith("profils.ts")) for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(RELEVES)) {
+  console.log(id); for (const e of comparer(id)) console.log(`  ${e.ecart > 0.03 ? "✖" : "✔"} ${e.point.padEnd(32)} vrai ${e.mesure.toFixed(3)}  jeu ${e.jeu.toFixed(3)}  écart ${(e.ecart * 100).toFixed(1)} %`);
+}

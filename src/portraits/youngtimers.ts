@@ -6,11 +6,11 @@ import { cercle, derive, feuRond, filet, filetFace, filetFlanc, rect, sombre, tu
 import { BLANC, CHROME, GRENAT, GRIS_NOIR, NOIR, ROUGE, VIF } from "./teintes.ts";
 
 const ORANGE = 0xe8780e, BRUT = 0x1c1e22;
-/** Élargisseur en plastique brut autour des deux arches : couronne posée 3 mm devant l'aile, bien moins lourde qu'une découpe. */
-function elargisseurs(o: Outils, large: number, mat: number, coul: number, n = 18) {
+/** Élargisseur en plastique brut autour des deux arches : couronne posée 3 mm devant l'aile, bien moins lourde qu'une découpe. `pied` : hauteur où elle s'arrête (sinon le bas de caisse). */
+function elargisseurs(o: Outils, large: number, mat: number, coul: number, n = 18, pied = 0) {
   const { so, c, carene } = o.ca, p = new THREE.Vector3();
   for (const z0 of [c.zEssAv, c.zEssAr]) {
-    const a0 = Math.asin(Math.max(-0.95, (carene.p.bas(z0) - c.r) / c.arche)), S = (i: number, r: number, dx: number) => { const a = a0 + ((Math.PI - 2 * a0) * i) / n, z = z0 - Math.cos(a) * r, y = Math.max(carene.p.bas(z) + 0.008, c.r + Math.sin(a) * r); carene.surFlanc(z, y, p); return [p.x + dx, y, z, 1, 0, 0, 0, 0, 0]; };
+    const a0 = Math.asin(Math.max(-0.95, (Math.max(pied, carene.p.bas(z0)) - c.r) / c.arche)), S = (i: number, r: number, dx: number) => { const a = a0 + ((Math.PI - 2 * a0) * i) / n, z = z0 - Math.cos(a) * r, y = Math.max(carene.p.bas(z) + 0.008, c.r + Math.sin(a) * r); carene.surFlanc(z, y, p); return [p.x + dx, y, z, 1, 0, 0, 0, 0, 0]; };
     for (let i = 0; i < n; i++) { const A = S(i, c.arche - 0.004, 0.010), B = S(i + 1, c.arche - 0.004, 0.010), C = S(i + 1, c.arche + large, 0.003), D = S(i, c.arche + large, 0.003); so.facette(A, B, C, mat, coul); so.facette(A, C, D, mat, coul); }
   }
 }
@@ -25,48 +25,53 @@ function phareCarre(o: Outils, pts: readonly Pt[], coeur: readonly Pt[], bout: n
 }
 
 export const YOUNGTIMERS: Record<string, Portrait> = {
-  griffe19: { archesPleines: true, sansAntenne: true,
-    // Petite caisse nette : capot plongeant, ceinture droite, montant arrière épais à trois ouïes, plastiques noirs à liseré rouge.
-    profil: [[0, 0.690], [0.03, 0.745, 0.02], [0.12, 0.785, 0.06], [0.50, 0.848, 0.2], [1.034, 0.918, 0.04], [1.66, 1.312, 0.12], [2.05, 1.355, 0.3], [2.62, 1.345, 0.3], [3.04, 1.302, 0.08], [3.54, 0.925, 0.05], [3.66, 0.895, 0.03], [3.705, 0.80]],
-    ceinture: [[0, 0.700], [0.12, 0.770, 0.08], [0.50, 0.826, 0.2], [1.05, 0.872, 0.3], [2.00, 0.884, 0.4], [3.10, 0.902, 0.3], [3.58, 0.885, 0.1], [3.705, 0.79]],
-    vitres: [[1.190, 0.898], [1.690, 1.232], [1.82, 1.262], [2.30, 1.274], [2.74, 1.252], [2.83, 1.222], [2.965, 0.945], [2.94, 0.920], [1.90, 0.898]],
-    montants: [[2.285, 2.245, 0.028]], porte: 2.29, bouclier: [[0.600, 0.600], [0.585, 0.585]],
-    lunette: { dessus: [[-0.1, 0.625], [0.545, 0.610], [0.625, 0.205], [-0.1, 0.185]] },
+  griffe19: { archesPleines: true, levreBrute: true, sansAntenne: true,
+    // Petite caisse nette, relevée sur photos : capot plongeant, vitres basses, montant arrière épais, hayon d'une seule pente jusqu'aux feux, plastiques noirs à liseré rouge.
+    profil: [[0, 0.655], [0.025, 0.708, 0.02], [0.12, 0.742, 0.06], [0.50, 0.815, 0.2], [1.034, 0.908, 0.04], [1.69, 1.318, 0.12], [2.05, 1.355, 0.3], [2.62, 1.348, 0.3], [3.075, 1.303, 0.06], [3.50, 0.872, 0.10], [3.672, 0.722, 0.02], [3.705, 0.655]],
+    ceinture: [[0, 0.660], [0.12, 0.730, 0.06], [0.50, 0.798, 0.2], [1.05, 0.852, 0.3], [2.00, 0.866, 0.4], [3.10, 0.874, 0.3], [3.48, 0.846, 0.08], [3.66, 0.716, 0.03], [3.705, 0.650]],
+    vitres: [[1.215, 0.880], [1.700, 1.228], [1.83, 1.258], [2.30, 1.270], [2.76, 1.258], [2.845, 1.230], [2.910, 1.100], [2.918, 0.945], [2.880, 0.888], [1.90, 0.880]],
+    montants: [[2.385, 2.350, 0.026]], porte: 2.387, bouclier: [[0.545, 0.545], [0.545, 0.545]],
+    lunette: { dessus: [[-0.1, 0.612], [0.540, 0.598], [0.625, 0.205], [-0.1, 0.188]] },
     visage: (o) => {
-      const { zone, flanc, cr } = o, caisse = o.ca.couleur, joint = sombre(caisse, 0.3), rouge = 0xc8141c;
-      // Regard : calandre à trois lames entre deux blocs trapézoïdaux, clignotant orange au coin.
-      zone(-1, { face: [[-0.1, 0.612], [0.415, 0.612], [0.400, 0.722], [-0.1, 0.728]] }, M.PLASTIQUE, NOIR);
-      for (const y of [0.640, 0.668, 0.696]) filetFace(o, -1, [[0, y], [0.395, y]], 0.012, 0x4a4f57);
-      phareCarre(o, [[0.425, 0.612], [0.672, 0.612], [0.672, 0.718], [0.415, 0.724]], [[0.445, 0.626], [0.650, 0.626], [0.650, 0.704], [0.438, 0.708]], 0.20);
-      zone(-1, { face: [[0.680, 0.612], [1.1, 0.612], [1.1, 0.700], [0.680, 0.716]], cote: [[-0.1, 0.60], [0.20, 0.60], [0.15, 0.705], [-0.1, 0.72]] }, M.CLIGNO, ORANGE);
-      // Bouclier : bandeau noir à liseré rouge qui fait le tour, jupe de la teinte, longues-portées dans la prise basse.
-      const bandeau = (sens: number, y0: number, y1: number) => zone(sens, { cote: rect(-0.1, 0.40, y0, y1) }, M.PLASTIQUE, BRUT);
-      bandeau(-1, 0.485, 0.598); filetFace(o, -1, [[0, 0.566], [0.74, 0.566]], 0.011, rouge);
-      zone(-1, { face: [[-0.1, 0.225], [0.36, 0.225], [0.40, 0.350], [-0.1, 0.350]] }, M.PLASTIQUE, NOIR);
-      zone(-1, { face: rect(0.455, 0.655, 0.300, 0.380) }, M.PLASTIQUE, NOIR); zone(-1, { face: rect(0.468, 0.642, 0.312, 0.368) }, M.PHARE, 0xe2dfc8);
-      cr.plaque(-1, 0.500, 0.25, 0.052, P.PC_AV);
-      // Flanc : élargisseurs et baguette noirs, liseré rouge, répétiteur.
-      elargisseurs(o, 0.050, M.PLASTIQUE, BRUT);
-      filetFlanc(o, [[1.03, 0.4985], [2.78, 0.4985]], 0.093, BRUT); filetFlanc(o, [[1.06, 0.522], [2.76, 0.522]], 0.011, rouge);
-      zone(-1, { cote: rect(0.9, 2.9, 0.05, 0.215) }, M.PLASTIQUE, BRUT);
-      flanc(-1, rect(1.075, 1.135, 0.655, 0.690), M.CLIGNO, ORANGE);
-      // Montant arrière : trois ouïes inclinées.
-      for (let i = 0; i < 3; i++) { const y = 0.985 + i * 0.058, d = 3.055 - i * 0.030; zone(-1, { cote: [[d, y], [d + 0.150 - i * 0.012, y], [d + 0.140 - i * 0.012, y + 0.034], [d - 0.010, y + 0.034]], face: [[0.4, 0.9], [1.1, 0.9], [1.1, 1.3], [0.4, 1.3]] }, M.PLASTIQUE, NOIR); }
-      // Hayon : bandeau strié entre deux blocs rouges bordés d'orange.
-      const fin = rect(-0.1, 0.15, 0.4, 1.1);
-      zone(1, { face: rect(-0.1, 0.440, 0.668, 0.785) }, M.PLASTIQUE, 0x24272c);
-      for (const y of [0.692, 0.718, 0.744, 0.768]) filetFace(o, 1, [[0, y], [0.430, y]], 0.006, 0x3e434a);
-      zone(1, { face: rect(0.445, 1.1, 0.660, 0.792), cote: fin }, M.LAQUE, GRENAT);
-      zone(1, { face: rect(0.455, 0.668, 0.730, 0.784), cote: fin }, M.FEU, ROUGE); zone(1, { face: rect(0.455, 0.555, 0.668, 0.722), cote: fin }, M.CHROME, 0xd9d6d0); zone(1, { face: rect(0.563, 0.668, 0.668, 0.722), cote: fin }, M.FEU, VIF);
-      zone(1, { face: rect(0.676, 1.1, 0.730, 0.784), cote: fin }, M.CLIGNO, ORANGE); zone(1, { face: rect(0.676, 1.1, 0.668, 0.722), cote: fin }, M.FEU, ROUGE);
-      filetFace(o, 1, [[0, 0.640], [0.62, 0.640]], 0.007, joint);
-      bandeau(1, 0.470, 0.583); filetFace(o, 1, [[0, 0.552], [0.74, 0.552]], 0.011, rouge);
-      zone(1, { face: rect(-0.1, 1.1, 0.05, 0.300), cote: rect(-0.1, 0.40, 0, 0.300) }, M.PLASTIQUE, BRUT);
-      cr.plaque(1, 0.415, 0.25, 0.052, P.PC_AR);
+      const { zone, flanc, cr } = o, caisse = o.ca.couleur, rouge = 0xc8141c, B0 = 0.430, B1 = 0.545, YR = 0.492;
+      // Regard : trois lames de la teinte de caisse sur fond noir, entre deux blocs trapézoïdaux posés sur le bouclier ; clignotant orange au coin.
+      zone(-1, { face: [[-0.1, 0.548], [0.425, 0.548], [0.452, 0.692], [-0.1, 0.698]] }, M.PLASTIQUE, NOIR);
+      for (const y of [0.582, 0.622, 0.662]) filetFace(o, -1, [[0, y], [0.440, y]], 0.018, caisse);
+      phareCarre(o, [[0.430, 0.552], [0.678, 0.552], [0.678, 0.692], [0.458, 0.696]], [[0.452, 0.566], [0.658, 0.566], [0.658, 0.678], [0.474, 0.682]], 0.20);
+      zone(-1, { face: [[0.686, 0.552], [1.1, 0.552], [1.1, 0.680], [0.686, 0.692]], cote: [[-0.1, 0.54], [0.205, 0.54], [0.150, 0.690], [-0.1, 0.70]] }, M.CLIGNO, ORANGE);
+      // Bouclier : bandeau noir à liseré rouge qui fait le tour, jupe de la teinte, fente centrale, antibrouillards dans les coins.
+      const bandeau = (sens: number) => zone(sens, { cote: rect(-0.1, 0.40, B0, B1) }, M.PLASTIQUE, BRUT);
+      bandeau(-1); zone(-1, { cote: rect(-0.1, 0.36, YR - 0.006, YR + 0.006) }, M.PLASTIQUE, rouge);
+      zone(-1, { face: [[-0.1, 0.285], [0.40, 0.285], [0.43, 0.345], [-0.1, 0.345]] }, M.PLASTIQUE, NOIR);
+      zone(-1, { face: rect(0.510, 0.690, 0.312, 0.396) }, M.PLASTIQUE, NOIR); zone(-1, { face: rect(0.522, 0.678, 0.324, 0.384) }, M.PHARE, 0xe2dfc8);
+      cr.plaque(-1, 0.440, 0.25, 0.052, P.PC_AV);
+      // Flanc : élargisseurs qui meurent sur la baguette, large baguette noire, liseré rouge, bas de caisse de la teinte, répétiteur.
+      filetFlanc(o, [[1.00, (B0 + B1) / 2], [2.80, (B0 + B1) / 2]], B1 - B0, BRUT); filetFlanc(o, [[1.085, YR], [2.725, YR]], 0.012, rouge);
+      elargisseurs(o, 0.060, M.PLASTIQUE, BRUT, 18, B0);
+      zone(-1, { cote: rect(0.9, 2.9, 0.05, 0.205) }, M.PLASTIQUE, BRUT);
+      flanc(-1, rect(1.085, 1.145, 0.640, 0.672), M.CLIGNO, ORANGE);
+      // Montant arrière : deux cartouches noirs superposés, trait rouge au milieu.
+      const montant: readonly Pt[] = [[0.45, 0.7], [1.1, 0.7], [1.1, 1.1], [0.45, 1.1]];
+      for (const [d0, d1, y] of [[3.035, 3.205, 0.948], [3.020, 3.265, 0.884]] as const) {
+        zone(-1, { cote: [[d0, y], [d0 + 0.014, y - 0.021], [d1 - 0.014, y - 0.021], [d1, y], [d1 - 0.014, y + 0.021], [d0 + 0.014, y + 0.021]], face: montant }, M.PLASTIQUE, NOIR);
+        zone(-1, { cote: rect(d0 + 0.045, d1 - 0.045, y - 0.006, y + 0.006), face: montant }, M.PLASTIQUE, rouge);
+      }
+      // Hayon : bandeau noir strié entre deux blocs hauts, rouge et orange dessus, fumé dessous, posés sur le bouclier.
+      const fin = rect(-0.1, 0.105, 0.4, 1.1), Y0 = 0.550, Y1 = 0.704, YM = 0.606;
+      zone(1, { face: rect(-0.1, 0.525, 0.556, 0.698) }, M.PLASTIQUE, 0x202226);
+      for (const y of [0.584, 0.612, 0.640, 0.668]) filetFace(o, 1, [[0, y], [0.515, y]], 0.006, 0x3e434a);
+      zone(1, { face: rect(0.530, 1.1, Y0, Y1), cote: fin }, M.LAQUE, GRENAT);
+      zone(1, { face: rect(0.538, 0.672, YM + 0.004, Y1 - 0.006), cote: fin }, M.FEU, ROUGE); zone(1, { face: rect(0.680, 1.1, YM + 0.004, Y1 - 0.006), cote: fin }, M.CLIGNO, ORANGE);
+      zone(1, { face: rect(0.538, 0.606, Y0 + 0.006, YM - 0.004), cote: fin }, M.CHROME, 0xb9b4ae); zone(1, { face: rect(0.614, 1.1, Y0 + 0.006, YM - 0.004), cote: fin }, M.FEU, VIF);
+      bandeau(1); zone(1, { cote: rect(-0.1, 0.31, YR - 0.006, YR + 0.006) }, M.PLASTIQUE, rouge);
+      // Jupe de la teinte : plaque sous le bandeau, deux feux de brouillard rouges de part et d'autre.
+      zone(1, { face: rect(0.300, 0.430, 0.345, 0.402) }, M.PLASTIQUE, NOIR); zone(1, { face: rect(0.308, 0.422, 0.353, 0.394) }, M.FEU, ROUGE);
+      zone(1, { face: rect(-0.1, 1.1, 0.05, 0.225), cote: rect(-0.1, 0.40, 0, 0.225) }, M.PLASTIQUE, BRUT);
+      cr.plaque(1, 0.366, 0.25, 0.052, P.PC_AR);
     },
     pieces: (o) => {
-      o.visiere(3.00, 3.17, -0.018, 0.026, -0.03, M.PLASTIQUE, NOIR, 10);
-      tube(o, 0.330, 0.262, 0.026, 0.050, [-1]); tube(o, 0.392, 0.262, 0.026, 0.050, [-1]);
+      o.visiere(3.035, 3.125, -0.040, 0.016, -0.05, M.PLASTIQUE, NOIR, 10, 0.03);
+      tube(o, 0.360, 0.225, 0.024, 0.040, [-1]); tube(o, 0.418, 0.225, 0.024, 0.040, [-1]);
     },
   },
   tarn1800: { archesPleines: true, sansAntenne: true,

@@ -54,7 +54,7 @@ const MOTOS_A_FLAMMES: Record<string, SpecPetarades> = {};
 for (const id of ["quatuor750", "goeland900", "caravane750", "guepier600", "primadonna"]) MOTOS_A_FLAMMES[id] = CARBURATEURS;
 for (const id of ["sportive", "r1_cp4", "panigale_v4", "pelerin", "gypaete", "hobereau", "circaete", "aspic", "supersport600", "daytona", "hayase900", "triple", "guepard", "bourdon"]) MOTOS_A_FLAMMES[id] = SPORTIVE;
 MOTOS_A_FLAMMES.ouragan = { ...SPORTIVE, force: 0.5, chance: 0.22, passage: 0.18, flamme: 0.8 };
-for (const id of ["supermotard", "chacal", "hyper950", "mono500", "roadster", "autour", "merle", "vagabonde", "trail", "brightway", "fleetway", "coyote", "custom", "mammouth", "goliath"]) MOTOS_A_FLAMMES[id] = GROS_COUPS;
+for (const id of ["supermotard", "chacal", "hyper950", "mono500", "butor500", "roadster", "autour", "merle", "vagabonde", "trail", "brightway", "fleetway", "coyote", "custom", "mammouth", "goliath"]) MOTOS_A_FLAMMES[id] = GROS_COUPS;
 export const petaradesDe = (id: string): SpecPetarades | null => TEMPERAMENTS[id] ?? MOTOS_A_FLAMMES[id] ?? null;
 export const VOITURES_A_FLAMMES = Object.keys(TEMPERAMENTS), MOTOS_FLAMMES = Object.keys(MOTOS_A_FLAMMES);
 

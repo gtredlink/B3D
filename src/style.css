@@ -360,6 +360,8 @@ input[type=checkbox] { accent-color: var(--bleu); width: 1.05rem; height: 1.05re
 #manette { margin: 1rem 0 0; font-size: .82rem; color: #5a6577; }
 .curseur { display: grid; grid-template-columns: 1fr 7rem 4.6rem; align-items: center; gap: 6px; font-size: .84rem; }
 input[type=range] { width: 100%; accent-color: var(--bleu); }
+label.non-equipe { opacity: .62; }
+label.non-equipe em { margin-left: .5em; font-size: .85em; }
 #niveau { margin: .3rem 0 .25rem; font-size: .8rem; color: #5a6577; }
 
 /* --- Commandes tactiles mobiles --- */
@@ -697,7 +699,7 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #energie button { min-width: 38px; height: 28px; padding: 0 7px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 8px; background: rgba(18, 22, 32, 0.8); color: #c9d3df; font-size: .74rem; font-weight: 700; cursor: pointer; }
 #energie button.allume { color: #0d1a12; background: #7fd8a0; border-color: #7fd8a0; }
 #energie button[data-etat="ve"] { background: #4fd1ff; border-color: #4fd1ff; } #energie button[data-etat="power"] { background: #f5b83d; border-color: #f5b83d; }
-.energie-flux { display: grid; } .energie-flux svg { display: block; fill: none; stroke: #8b97a6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.energie-flux { display: grid; } .energie-flux small { min-width: 84px; font-variant-numeric: tabular-nums; height: 11px; font-size: .6rem; line-height: 11px; font-weight: 700; letter-spacing: .03em; text-align: center; white-space: nowrap; color: #c9d3df; } .energie-flux small:empty { display: none; } .energie-flux .recharge { color: #7fd8a0; } .energie-flux svg { margin: 0 auto; } .energie-flux svg { display: block; fill: none; stroke: #8b97a6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .energie-flux .lien { opacity: .35; } .energie-flux .fleche { visibility: hidden; } .energie-flux .niveau { fill: #4fd1ff; stroke: none; } .energie-flux .borne { fill: #8b97a6; stroke: none; }
 .essence .ess { stroke: #f5a13d; } .essence .ess .lien { opacity: 1; } .essence .ess .fleche { visibility: visible; }
 .sort .bat { stroke: #4fd1ff; } .entre .bat { stroke: #6fe08f; } .entre .niveau { fill: #6fe08f; } .sort .bat .lien, .entre .bat .lien { opacity: 1; } .sort .fleche.sort, .entre .fleche.entre { visibility: visible; }
@@ -728,7 +730,7 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 
 /* Régulateur : même colonne que l'énergie, une rangée plus haut quand elle est là */
 #regul { position: fixed; right: 16px; bottom: 172px; display: flex; align-items: center; gap: 5px; padding: 3px 4px; border-radius: 11px; background: rgba(18, 22, 32, 0.62); }
-#energie:not([hidden]) ~ #regul { bottom: 212px; }
+#energie:not([hidden]) ~ #regul { bottom: 240px; }
 #regul[hidden], #regul button[hidden] { display: none; }
 #regul button { min-width: 38px; height: 28px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 8px; background: rgba(18, 22, 32, 0.8); color: #c9d3df; font-size: .78rem; font-weight: 700; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 #regul button[data-b="plus"], #regul button[data-b="moins"] { font-size: 1.05rem; }
@@ -740,8 +742,8 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #regul .t2, #regul .t3 { opacity: .2; } #regul[data-ecart="2"] .t2, #regul[data-ecart="3"] .t2, #regul[data-ecart="3"] .t3 { opacity: 1; }
 #tactile.orient-paysage #regul, #tactile.orient-portrait #regul { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 122px); }
 #tactile.orient-paysage #regul { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 112px); }
-#tactile.orient-portrait #energie:not([hidden]) ~ #regul { bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 170px); }
-#tactile.orient-paysage #energie:not([hidden]) ~ #regul { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 160px); }
+#tactile.orient-portrait #energie:not([hidden]) ~ #regul { bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 190px); }
+#tactile.orient-paysage #energie:not([hidden]) ~ #regul { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 180px); }
 #tactile.orient-paysage #regul.moto, #tactile.orient-portrait #regul.moto { margin-bottom: 58px; }
 #tactile.orient-paysage #regul button, #tactile.orient-portrait #regul button { min-width: 44px; height: 40px; }
 /* Téléphone debout : deux colonnes, pour laisser voir le véhicule */
@@ -750,3 +752,6 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #tactile.orient-portrait #regul button { direction: ltr; }
 #tactile.orient-portrait #regul button[data-b="regul"] { order: -2; } #tactile.orient-portrait #regul button[data-b="ecart"], #tactile.orient-portrait #regul button[data-b="reprise"] { order: -1; }
 #tactile.orient-portrait #regul button[data-b="plus"] { order: 1; } #tactile.orient-portrait #regul button[data-b="moins"] { order: 2; }
+
+/* Téléphone tenu droit : tous les onglets visibles d'un coup, sur deux rangs, plutôt qu'une bande à faire défiler dont la fin passe inaperçue */
+@media (max-width: 640px) { .onglets { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .onglets button { padding: .5rem .2rem; font-size: .82rem; text-align: center; } }

@@ -1,5 +1,5 @@
 /** Clavier, manette et mobile (accéléromètre + tactile), vers les commandes du véhicule. */
-import { ChoixManette, doserFrein, doserGachette, doserStick, GestesMenu, tirerStick, type Geste, type Manette } from "./manette.ts";
+import { ChoixManette, doserFrein, doserTouche, doserGachette, doserStick, GestesMenu, tirerStick, type Geste, type Manette } from "./manette.ts";
 import { ControleMobile } from "./mobile.ts";
 import { borne } from "./physique/maths.ts";
 import type { Commandes } from "./physique/vehicule.ts";
@@ -99,7 +99,10 @@ export class Entrees {
     try { return this.choix.lire(navigator.getGamepads?.() ?? []); } catch { return null; /* accès refusé par la page hôte */ }
   }
 
-  lire(dt: number, voiture = false): Commandes {
+  /** Depuis combien de temps la touche de frein est tenue (s). */
+  private freinTenu = 0;
+  /** `tenable` : ce que les freins avant et arrière supportent sans bloquer, sur un modèle dépourvu d'antiblocage ; null sinon. */
+  lire(dt: number, voiture = false, tenable: readonly [number, number] | null = null): Commandes {
     const c = this.commandes, p = this.pad();
     this.manette = p?.id ?? ""; this.manetteStandard = !p || p.reconnue;
     const b = (i: number) => (this.enMenu ? 0 : p?.boutons[i] ?? 0), zone = (v = 0, m = 0.1) => (Math.abs(v) < m ? 0 : (v - Math.sign(v) * m) / (1 - m));
@@ -126,14 +129,15 @@ export class Entrees {
     const vers = (v: number, cible: number, monte: number, baisse: number) => v + borne(cible - v, -baisse * dt, monte * dt);
     const analog = (x: number, touche: number, val: number, m: number, d: number) => (x > 0.03 ? x : vers(val, touche, m, d));
     const frein = this.tenu("frein"), fAr = this.tenu("freinAr");
+    this.freinTenu = frein ? this.freinTenu + dt : 0;
     const mGaz = this.mobile.actif ? this.mobile.gaz : 0;
     const mFrein = this.mobile.actif ? this.mobile.frein : 0;
     const mFreinAr = this.mobile.actif ? this.mobile.freinAr : 0;
     const gG = doserGachette(b(7)), gF = doserFrein(b(6));
     c.gaz = analog(Math.max(gG, mGaz), this.tenu("gaz"), c.gaz, 2.6, 7);
     // La pression monte en un quart de seconde : le poids a le temps de passer sur l'avant, la roue ne se bloque pas d'un coup.
-    c.freinAvant = gF > 0.01 || mFrein > 0.03 ? vers(c.freinAvant, Math.max(gF, mFrein * 0.94), 4, 16) : vers(c.freinAvant, frein * 0.92, 2.8, 16);
-    c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, frein * 0.35, gF * 0.25, mFrein * 0.35), 3, 20); // au relâchement, l'arrière se libère tout de suite
+    c.freinAvant = gF > 0.01 || mFrein > 0.03 ? vers(c.freinAvant, Math.max(gF, mFrein * 0.94), 4, 16) : vers(c.freinAvant, frein && doserTouche(0.92, tenable?.[0] ?? null, this.freinTenu, voiture), 2.8, 16);
+    c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, Math.min(tenable?.[1] ?? 1, Math.max(frein * 0.35, gF * 0.25, mFrein * 0.35))), 3, 20); // au relâchement, l'arrière se libère tout de suite
     c.freinMain = vers(c.freinMain, Math.max(fAr, b(0), mFreinAr), 6, 9);
     c.embrayage = Math.max(b(1), this.tenu("embrayage")) > 0.5 ? 1 : vers(c.embrayage, 0, 1, 6);
     const x = doserStick(p?.axes[0] ?? 0, this.sensStick), k = this.tenu("droite") - this.tenu("gauche");
@@ -163,6 +167,14 @@ export class Entrees {
   private clavier(k: number, d: number, dt: number) {
     const allure = k === 0 || k * d < 0 ? 5.4 : Math.abs(d) < 0.78 ? 2.7 : 1.15;
     return d + borne(k - d, -allure * dt, allure * dt);
+  }
+
+  private coup = 0;
+  /** Battement de l'antiblocage dans la manette : de petits coups séparés, à la cadence du système, au lieu d'un ronflement. */
+  battre(force: number, cadence: number, t: number) {
+    if (force < 0.05 || t - this.coup < 0.92 / cadence) return;
+    this.coup = this.vibre = t;
+    this.pad()?.source.vibrationActuator?.playEffect?.("dual-rumble", { duration: Math.round(450 / cadence), strongMagnitude: borne(0.15 + 0.35 * force, 0, 1), weakMagnitude: 0.1 * force }).catch(() => {});
   }
 
   vibrer(fort: number, faible: number, t: number) {

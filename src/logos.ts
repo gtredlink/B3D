@@ -52,6 +52,8 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Tamarack: [[ROND, "#d9dee2"], ["M50 84V20", "#2c8f6b", 5], ["M50 34L36 24M50 34L64 24M50 50L30 36M50 50L70 36M50 66L28 50M50 66L72 50", "#2c8f6b", 5]], // mélèze
   Hawkridge: [["M50 3L90 26V74L50 97L10 74V26Z", "#2a2523"], ["M30 80C28 52 44 28 74 20C74 48 60 70 36 74Z", "#e08a3a"], ["M28 84L62 36M42 64H56M49 53H63", "#2a2523", 3.5]], // plume
   Zélane: [[CARRE, "#5b3fd1"], ["M26 28H74L42 62H76V74H24L56 40H26Z", "#e9e4ff"], ["M14 50H28M72 50H86", "#9df0d2", 5]], // zéphyr en Z
+  // ----- France (motos)
+  Tournemire: [[ROND, "#17181c"], ["M20 66A32 32 0 0 1 80 66", "#d8b25a", 5], ["M33 66A19 19 0 0 1 67 66", "#d8b25a", 4], ["M50 24L57 74H43Z", "#efe6cf"], ["M28 78H72", "#d8b25a", 5]], // jalon de géomètre et arcs de visée
   // ----- Royaume-Uni, Inde, Suède, Autriche
   Ashdown: [[ECU, "#1d4a34"], ["M50 82V40", "#e9dfc0", 5], ["M50 72Q30 74 30 60Q22 54 30 46Q26 34 38 32Q42 18 50 18Q58 18 62 32Q74 34 70 46Q78 54 70 60Q70 74 50 72Z", "#e9dfc0"], ["M50 86V32M50 60L38 50M50 60L62 50M50 46L42 38M50 46L58 38", "#1d4a34", 3]], // feuille de chêne
   Marlowe: [[GOUTTE, "#7a1f3d"], ["M34 82C34 56 44 34 66 24C68 46 60 62 42 70Z", "#f5e8d8"], ["M34 82L60 36", "#7a1f3d", 3], ["M26 82H60", "#f0b45a", 4.5]], // plume d'écrivain

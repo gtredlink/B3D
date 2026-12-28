@@ -110,6 +110,14 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
       so.geo(branche([[r0 * 1.45, r * 0.08, xf - 0.014, a], [r1 * 0.62, r * 0.145, xf - 0.008, a + 0.05], [r1 * 0.96, r * 0.165, xf + 0.001, a + 0.1]], ep * 0.85), M.ALU, couleur);
       so.geo(branche([[r0 * 1.5, r * 0.032, xf - 0.008, a + 0.01], [r1 * 0.65, r * 0.058, xf - 0.001, a + 0.05], [r1 * 0.96, r * 0.052, xf + 0.004, a + 0.09]], ep * 0.35), M.CHROME, 0xe4e8ed);
     }
+  } else if (style === "hublots") {
+    // Voile plein percé de huit trous ronds contre le rebord (15 pouces des petites sportives d'époque).
+    const n = fin >= 1 ? 10 : 6, voile = new THREE.Shape().absarc(0, 0, r1 + 0.004, 0, TAU, false), rt = r1 * 0.165;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, d0 = r1 * 0.775, trou = new THREE.Path(), pt = (k: number) => { const b = (k / n) * TAU, u = d0 + Math.cos(b) * rt * 1.08, w = Math.sin(b) * rt * 0.98; return new THREE.Vector2(u * Math.cos(a) - w * Math.sin(a), u * Math.sin(a) + w * Math.cos(a)); }; trou.setFromPoints(Array.from({ length: n }, (_, k) => pt(k))); voile.holes.push(trou); }
+    so.geo(new THREE.ExtrudeGeometry(voile, { depth: 0.016, bevelEnabled: false, curveSegments: seg / 2 }).rotateY(Math.PI / 2).translate(xf - 0.026, 0, 0), M.ALU, couleur);
+    so.geo(tour([[r1, xf - 0.032], [r0, xf - 0.034]], seg), M.PLASTIQUE, 0x0b0c0e);
+    so.geo(tour([[r1 + 0.006, xf - 0.010], [r1 * 0.985, xf - 0.002], [r1 * 0.955, xf - 0.010]], seg), M.ALU, 0xc3c8ce);
+    so.geo(tour([[r1 * 0.46, xf - 0.0095], [r0 * 1.75, xf - 0.002], [r0 * 1.5, xf - 0.010]], seg), M.ALU, couleur);
   } else if (style === "evasee") {
     // Cinq branches diamantées qui s'évasent vers le bord, flancs sombres.
     for (let i = 0; i < 5; i++) {
@@ -162,7 +170,7 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
     so.geo(tour([[r0 * 1.7, xf - 0.06], [r0 * 1.55, xf - 0.036], [r0 * 0.8, xf - 0.03], [0.001, xf - 0.03]], Math.min(seg, 18)), M.ALU, couleur);
     so.geo(tour([[r0 * 0.78, xf - 0.03], [r0 * 0.7, xf - 0.024], [0.001, xf - 0.023]], Math.min(seg, 14)), M.LAQUE, 0x17181b);
     if (fin >= 1) {
-      const nEcrous = style === "six" ? 6 : 5, rEcrou = r0 * 1.24;
+      const nEcrous = style === "six" ? 6 : style === "hublots" ? 4 : 5, rEcrou = r0 * 1.24;
       for (let i = 0; i < nEcrous; i++) {
         const a = (i / nEcrous) * TAU;
         so.geo(new THREE.CylinderGeometry(0.009, 0.009, 0.014, 6).rotateZ(Math.PI / 2).translate(xf - 0.031, Math.cos(a) * rEcrou, Math.sin(a) * rEcrou), M.CHROME, 0xd9dde2);

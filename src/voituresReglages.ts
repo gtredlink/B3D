@@ -100,6 +100,8 @@ export const REGLAGES: Record<string, Reglage> = {
   saetta: { ch: 210, avant: 0.57, grip: 0.87, long: 1.03, scx: 0.9 },
   raiden: { ch: 274, avant: 0.42, grip: 0.84, long: 1.0, motricite: 1.15, scx: 0.62 },
   shizuku: { ch: 196, avant: 0.6, grip: 0.9, long: 1.05, scx: 0.6, bride: 178 },
+  shizuku2: { ch: 113, avant: 0.6, grip: 0.84, long: 1.03, scx: 0.58, bride: 170 },
+  shizuku3: { ch: 136, avant: 0.61, grip: 0.86, long: 1.06, scx: 0.56, bride: 180 },
   yamaneko: { ch: 184, avant: 0.6, grip: 0.9, long: 1.05, scx: 0.72, bride: 180 },
   kotori: { ch: 116, avant: 0.62, grip: 0.87, long: 1.05, scx: 0.64, bride: 175 },
   minato: { ch: 140, avant: 0.6, grip: 0.88, long: 1.05, scx: 0.62, bride: 180 },

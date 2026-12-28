@@ -2,6 +2,7 @@
 import type { Entretien } from "../usure.ts";
 import type { Energie } from "./energie.ts";
 import type { Aides } from "./aides.ts";
+import type { Electronique } from "./equipements.ts";
 import type { Effort } from "./pneu.ts";
 
 export interface Sol {
@@ -48,6 +49,11 @@ export interface SpecTurbo { boost: number; tempsReponse: number; seuilRpm: numb
 export interface Vehicule {
   readonly genre: "moto" | "voiture";
   aides: Aides;
+  /** Équipement d'origine du modèle, et aides qui agissent vraiment en ce moment. */
+  readonly electronique: Electronique;
+  readonly abs: boolean; readonly tc: boolean;
+  /** Part de la pédale (ou des leviers) qui freine au plus fort sans bloquer, sur ce sol et à cet instant : [avant, arrière]. */
+  readonly freinTenable: readonly [number, number];
   vent: { x: number; z: number };
   chocSol: number;                 // m/s, montée la plus forte contre une bordure ; à remettre à zéro après lecture
   altitudeBase: number;

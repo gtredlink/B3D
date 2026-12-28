@@ -14,7 +14,7 @@ export interface OptionsEnergie {
   /** Modes d'une hybride, dans l'ordre du sélecteur. */
   modes?: readonly ModeEnergie[];
   /** Ralentissement au lever de pied, m/s², du plus faible au plus fort. Un seul niveau : rien à régler. */
-  retenue: readonly { nom: string; court: string; decel: number }[];
+  retenue: readonly { nom: string; court: string; decel: number; /** Le moteur à essence est entraîné sans carburant : frein moteur. */ entraine?: boolean }[];
   /** Niveau à la livraison. */
   usine: number;
   /** Conduite à une pédale jusqu'à l'arrêt complet, tenu par les freins ; `usine` : active à la livraison. */
@@ -25,12 +25,22 @@ export interface OptionsEnergie {
   freinMixte?: boolean;
 }
 
-const HYBRIDE = { modes: ["ve", "eco", "normal", "power"], retenue: [{ nom: "Position D", court: "D", decel: 0.45 }, { nom: "Position B, frein moteur", court: "B", decel: 1.1 }], usine: 0, kW: 29 } as const satisfies OptionsEnergie;
-/** Berlines et SUV électriques américains : récupération forte et arrêt complet d'origine, deux niveaux. */
-const MAINTIEN = { retenue: [{ nom: "Récupération réduite", court: "R1", decel: 0.9 }, { nom: "Récupération standard", court: "R2", decel: 1.8 }], usine: 1, pedale: { usine: true }, kW: 85 } as const satisfies OptionsEnergie;
-const TROIS = [{ nom: "Récupération faible", court: "R1", decel: 0.45 }, { nom: "Récupération moyenne", court: "R2", decel: 0.95 }, { nom: "Récupération forte", court: "R3", decel: 1.8 }] as const;
+/** Position B : la batterie prend ce qu'elle peut, le moteur à essence entraîné sans carburant dissipe le reste. Elle se sent aussi à 110 km/h. */
+const HYBRIDE = { modes: ["ve", "eco", "normal", "power"], retenue: [{ nom: "Position D", court: "D", decel: 0.45 }, { nom: "Position B, frein moteur", court: "B", decel: 1.45, entraine: true }], usine: 0, kW: 52 } as const satisfies OptionsEnergie;
+/** Dernière génération : en B, trois forces de récupération sans lancer le moteur, jamais jusqu'à l'arrêt complet. */
+const RENFORCEE = { ...HYBRIDE, retenue: [HYBRIDE.retenue[0], { nom: "Position B, récupération faible", court: "B1", decel: 1 }, { nom: "Position B, récupération moyenne", court: "B2", decel: 1.5 }, { nom: "Position B, récupération forte", court: "B3", decel: 2 }], kW: 62 } as const satisfies OptionsEnergie;
+/** Première génération : une seule touche électrique, pas encore d'Éco ni de Power. */
+const PREMIERES: Record<string, Partial<OptionsEnergie>> = { shizuku2: { modes: ["ve", "normal"] } };
+const RENFORCEES = new Set(["shizuku"]);
+/** Écarts francs d'un niveau à l'autre : on doit sentir le réglage au premier lever de pied. */
+const TROIS = [{ nom: "Récupération faible", court: "R1", decel: 0.5 }, { nom: "Récupération moyenne", court: "R2", decel: 1.2 }, { nom: "Récupération forte", court: "R3", decel: 2.1 }] as const;
+/** Berlines et SUV électriques américains : récupération forte et arrêt complet d'origine. */
+const MAINTIEN = { retenue: TROIS, usine: 2, pedale: { usine: true }, kW: 120 } as const satisfies OptionsEnergie;
+/** Conduite à une pédale, m/s² : plus fort que tous les niveaux, assez pour s'arrêter au feu sans toucher au frein. */
+export const UNE_PEDALE = 2.7;
 const COUPEE = { nom: "Récupération coupée", court: "R0", decel: 0.08 } as const;
-const MOTO = { retenue: TROIS, usine: 1, kW: 40 } as const satisfies OptionsEnergie;
+const TROIS_MOTO = [TROIS[0], { ...TROIS[1], decel: 1.05 }, { ...TROIS[2], decel: 1.8 }] as const;
+const MOTO = { retenue: TROIS_MOTO, usine: 1, kW: 40 } as const satisfies OptionsEnergie;
 
 /** Ce que chaque modèle propose dans la réalité. */
 const VOITURES: Record<string, OptionsEnergie> = {
@@ -44,10 +54,11 @@ const VOITURES: Record<string, OptionsEnergie> = {
   libellule: { retenue: TROIS, usine: 1, pedale: { usine: false }, kW: 60, freinMixte: true },
   nevada: { retenue: [COUPEE, ...TROIS], usine: 2, kW: 300, freinMixte: true },
 };
-const MOTOS: Record<string, OptionsEnergie> = { electrique: MOTO, etincelle: { ...MOTO, kW: 9 }, energica: { retenue: [COUPEE, ...TROIS], usine: 2, kW: 40 } };
+const MOTOS: Record<string, OptionsEnergie> = { electrique: MOTO, etincelle: { ...MOTO, kW: 9 }, energica: { retenue: [COUPEE, ...TROIS_MOTO], usine: 2, kW: 40 } };
 
+const hybride = (o: OptionsEnergie, masse: number): OptionsEnergie => ({ ...o, kW: o.kW * Math.max(1, masse / 1455) });
 export const optionsEnergie = (genre: "moto" | "voiture", f: { id: string; masse?: number; hybride?: unknown }): OptionsEnergie | null =>
-  (genre === "moto" ? MOTOS[f.id] : f.hybride ? { ...HYBRIDE, kW: HYBRIDE.kW * Math.max(1, (f.masse ?? 0) / 1455) } : VOITURES[f.id]) ?? null;
+  (genre === "moto" ? MOTOS[f.id] : f.hybride ? hybride({ ...(RENFORCEES.has(f.id) ? RENFORCEE : HYBRIDE), ...PREMIERES[f.id] }, f.masse ?? 0) : VOITURES[f.id]) ?? null;
 
 export interface ReglageEnergie { mode: ModeEnergie; niveau: number; pedale: boolean }
 
@@ -106,11 +117,15 @@ export class Energie {
     if (this.options.pedale && (sens > 0 ? !this.pedale && this.niveau === this.options.retenue.length - 1 : this.pedale)) return this.basculerPedale();
     return this.changerNiveau(sens);
   }
-  niveauSuivant(): string { this.niveau = (this.niveau + 1) % this.options.retenue.length; return this.options.retenue[this.niveau].nom; }
+  /** Bouton : niveau suivant. Une pédale est au-dessus de tous les niveaux : choisir un niveau la coupe, sinon l'appui ne changerait rien. */
+  niveauSuivant(): string {
+    this.niveau = this.pedale ? 0 : (this.niveau + 1) % this.options.retenue.length; this.pedale = false;
+    return this.options.retenue[this.niveau].nom;
+  }
   basculerPedale(): string {
     if (!this.options.pedale) return "";
     this.pedale = !this.pedale;
-    return this.pedale ? "Une pédale : arrêt complet au lever de pied" : "Une pédale coupée : la voiture finit sur son élan";
+    return this.pedale ? "Une pédale : arrêt complet au lever de pied" : `Une pédale coupée : ${this.options.retenue[this.niveau].nom.toLowerCase()}`;
   }
 
   /**
@@ -118,8 +133,8 @@ export class Energie {
    * une demi-seconde environ : ni à-coup, ni passagers secoués. `prise` : adhérence restante des roues motrices, 0 à 1.
    */
   retenir(u: number, pedale: number, masse: number, prise: number, dt: number): number {
-    const v = Math.abs(u), bas = this.pedale ? lisse(0.1, 1.2, v) : lisse(1, 5, v);
-    const cible = Math.min(this.options.retenue[this.niveau].decel, (this.options.kW * 1000) / (masse * Math.max(1, v))) * bas * (1 - lisse(0, 0.1, pedale)) * borne(prise, 0, 1);
+    const v = Math.abs(u), bas = this.pedale ? lisse(0.05, 0.7, v) : lisse(1, 5, v), voulu = this.pedale ? UNE_PEDALE : this.options.retenue[this.niveau].decel;
+    const cible = Math.min(voulu, (this.options.kW * 1000) / (masse * Math.max(1, v))) * bas * (1 - lisse(0, this.pedale ? 0.2 : 0.1, pedale)) * borne(prise, 0, 1);
     this.decel += borne(cible - this.decel, -9 * dt, 3.6 * dt);
     return this.decel;
   }

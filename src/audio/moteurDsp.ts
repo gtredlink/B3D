@@ -331,6 +331,7 @@ const CALAGES: Record<string, Partial<ProfilMoteur>> = {
 };
 /** Retouches propres à un modèle, appliquées à la voix de sa famille avant qu'elle ne soit déclinée. */
 const REGLAGES_VOIX: Record<string, Partial<ProfilMoteur>> = {
+  kart390: { bodyHz: 205, freqPot: 92, decay: 28, basse: 0.18, barkHz: 430, barkDb: 4.5, cutoffBase: 900, cutoffMax: 2300, h2: 0.3, h3: 0.13, pop: 0.4 }, // petit mono industriel à pot court : rond, un peu râpeux
   // Fourgon à injection moderne, cabine isolée : quatre coups presque égaux, ordre 2 rond, claquement feutré, rien de râpeux dans les tours
   ambulance: { poids: [1.08, 0.93, 1.04, 0.95], freqDebut: 142, freqPot: 56, decay: 30, h2: 0.34, h3: 0.12, pulseGain: 0.74, ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.10, 0.14, 0.52, 0.12], harmoniqueGain: 0.10, claque: 0.34, grain: 0.22, souffle: 0.05, admission: 0.05, bodyHz: 78, barkHz: 560, barkDb: 1.5, cutoffBase: 750, cutoffMax: 1450 },
 };
@@ -362,7 +363,7 @@ function feutrer(p: ProfilMoteur): ProfilMoteur {
     ...p, freqDebut: p.freqDebut * 0.86, freqPot: p.freqPot * 0.88, h2: p.h2 * 0.6, h3: p.h3 * 0.35, pulseGain: p.pulseGain * 0.42,
     ordresGain: p.ordresGain.map((g, i) => g * [1.1, 0.8, 0.4, 0.2][i]), harmoniqueGain: p.harmoniqueGain * 0.4,
     grain: 0.08, admission: 0, metal: 0, souffle: p.souffle * 0.3, pop: 0,
-    bodyDb: 3, barkHz: p.barkHz * 0.7, barkDb: -5, cutoffBase: 340, cutoffMax: 720, gain: p.gain * 0.47,
+    bodyDb: 3, barkHz: p.barkHz * 0.7, barkDb: -5, cutoffBase: 420, cutoffMax: 980, gain: p.gain * 0.6,
   };
 }
 
@@ -403,6 +404,9 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       case "alouette350":
         // Même longue course, coups un peu plus légers et plus feutrés : « poum poum poum » paisible
         return { ...p, freqDebut: 146, freqPot: 56, decay: 21, detache: 2.4, chute: 44, h2: 0.34, h3: 0.10, pulseGain: 1.32, ordresGain: [0.30, 0.40, 0.14, 0.08], harmoniqueGain: 0.07, souffle: 0.05, grain: 0.55, admission: 0.1, bodyHz: 80, bodyDb: 7.0, barkHz: 235, barkDb: 1.5, cutoffBase: 850, cutoffMax: 2100, pop: 0.7, gain: 0.88 };
+      case "butor500":
+        // Très longue course à gros volant, tube long : chaque coup part de bas, s'éteint avant le suivant, culbuterie à peine audible
+        return { ...p, freqDebut: 128, freqPot: 50, decay: 14, detache: 2.1, chute: 24, h2: 0.42, h3: 0.17, pulseGain: 1.45, ordresGain: [0.3, 0.38, 0.14, 0.08], harmoniqueGain: 0.09, souffle: 0.05, grain: 0.95, admission: 0.08, claque: 0.16, cames: 0.16, bodyHz: 88, bodyDb: 5.5, barkHz: 210, barkDb: 3.5, cutoffBase: 1300, cutoffMax: 1700, pop: 0.9, gain: 0.92 };
       case "mainate":
         // Mono 450 à eau, double arbre : coups plus secs et plus rapprochés que la longue course, timbre franc à l'accélération
         return { ...p, freqDebut: 150, freqPot: 68, decay: 24, detache: 2.0, chute: 40, h2: 0.34, h3: 0.15, pulseGain: 1.28, ordresGain: [0.30, 0.38, 0.2, 0.13], harmoniqueGain: 0.12, souffle: 0.055, grain: 0.62, admission: 0.16, bodyHz: 94, bodyDb: 6.4, barkHz: 365, barkDb: 3.4, cutoffBase: 900, cutoffMax: 2700, pop: 0.65, gain: 0.88 };

@@ -28,7 +28,7 @@ const VOITURES_DE: Record<Exclude<Enseigne, "motosJapon" | "motosEurope">, Recor
 };
 const MOTOS_DE: Record<"motosJapon" | "motosEurope", Record<string, string>> = {
   motosJapon: { Yukimori: "Japon", Harukaze: "Japon", Kazahiro: "Japon", Shiranami: "Japon" },
-  motosEurope: { Domenara: "Italie", Thornbury: "Royaume-Uni", Brennwald: "Allemagne", Karwendel: "Autriche", Högsund: "Suède", Adrasto: "Italie", Castelvero: "Italie", Redditch: "Inde", Hawkridge: "États-Unis", Zélane: "États-Unis", Estravolta: "Italie" },
+  motosEurope: { Domenara: "Italie", Thornbury: "Royaume-Uni", Brennwald: "Allemagne", Karwendel: "Autriche", Högsund: "Suède", Adrasto: "Italie", Castelvero: "Italie", Redditch: "Inde", Hawkridge: "États-Unis", Zélane: "États-Unis", Estravolta: "Italie", Tournemire: "France" },
 };
 const table = (d: Record<string, Record<string, string>>) => Object.entries(d).flatMap(([enseigne, l]) => Object.entries(l).map(([nom, pays]): Marque => ({ nom, pays, enseigne: enseigne as Enseigne })));
 export const MARQUES: Record<"voiture" | "moto", readonly Marque[]> = { voiture: table(VOITURES_DE), moto: table(MOTOS_DE) };
@@ -44,7 +44,7 @@ const NOMS_VOITURES: Record<string, string> = {
   baroudeur: "Fairbrook|Mesa Désert", colosse: "Fairbrook|Colosse V8", vipere: "Dunridge|Vandale 717", stingray: "Crestmore|Kestrel V8", "4x4": "Jackridge|Ridge V6",
   emissaire: "Pontvallier|Émissaire 2.0", emissaire_elec: "Pontvallier|Émissaire électrique", musette: "Cévenole|Musette 1.8 D",
   griffe19: "Pontvallier|Griffe 1.9", tarn1800: "Varnholt|Tarn 1800", grenadine16: "Rochevert|Grenadine 16S", isar23: "Brennwald|Isar 2.3 Homologation", isar343: "Brennwald|Isar Coupé 343", kaminari: "Tsukimori|Kaminari 3.0", godai34: "Nagihara|Godai 34", saetta: "Aculeo|Saetta Integrale", raiden: "Harukaze|Raiden V6",
-  shizuku: "Tsukimori|Shizuku 2.0", yamaneko: "Tsukimori|Yamaneko 2.0", kotori: "Tsukimori|Kotori 1.5", minato: "Tsukimori|Minato Break 1.8", hayama: "Tsukimori|Hayama 2.5", kazoku: "Tsukimori|Kazoku 7",
+  shizuku: "Tsukimori|Shizuku V 2.0", shizuku2: "Tsukimori|Shizuku II 1.5", shizuku3: "Tsukimori|Shizuku III 1.8", yamaneko: "Tsukimori|Yamaneko 2.0", kotori: "Tsukimori|Kotori 1.5", minato: "Tsukimori|Minato Break 1.8", hayama: "Tsukimori|Hayama 2.5", kazoku: "Tsukimori|Kazoku 7",
   hachi: "Tsukimori|Hachi 1600", coupe: "Tsukimori|Kumo 2.0", onyx: "Tsukimori|Onyx 2.4", mx: "Momijima|Soyo 1.6", brise: "Momijima|Soyo 2.0",
   rallye: "Shirogane|Arashi Turbo", kitsune: "Nagihara|Kitsune 400", kitsune_370: "Nagihara|Kitsune 370", kitsune_240: "Nagihara|Kitsune 240", godai: "Nagihara|Godai 570",
   swift: "Shiranami|Tsubame 1.6", mulet: "Shiranami|Mulet 4×4", berline_l6: "Brennwald|Isar L6", m4: "Brennwald|Isar Coupé 510", riviera: "Markstein|Kurfürst V8 Cabriolet",
@@ -67,7 +67,7 @@ const NOMS_MOTOS: Record<string, string> = {
   sportive: "Brennwald|Falke 1000", chamois1200: "Brennwald|Gämse 1200", mouflon: "Brennwald|Mufflon 1250", grue: "Brennwald|Kranich 1000", chacal: "Karwendel|Schakal 690",
   supermotard: "Högsund|Motard 450", aspic: "Adrasto|Aspide 1100", colibri125: "Castelvero|Colibri 125", hirondelle: "Redditch|Hirondelle 350", mainate: "Redditch|Mainate 450", rollier: "Redditch|Rollier 650", custom: "Hawkridge|Prairie 1200",
   coyote: "Hawkridge|Coyote 883", mammouth: "Hawkridge|Mammoth 1900", hibou: "Hawkridge|Owl 1800", electrique: "Zélane|Volute", etincelle: "Zélane|Étincelle 11 kW",
-  energica: "Estravolta|Eclissi",
+  energica: "Estravolta|Eclissi", butor500: "Tournemire|Butor 500",
 };
 
 /** Pose `nom` (complet), `marque` et `modele` sur les fiches ; une fiche oubliée garde son nom et se voit au test. */

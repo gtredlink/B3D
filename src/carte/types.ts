@@ -77,6 +77,8 @@ export interface TronconRoute {
 export interface PisteRoute {
   /** Rang et abscisse du premier point dans le tour. */
   i0: number; s0: number;
+  /** Vibreurs propres à ce circuit : courbure à partir de laquelle il y en a, et largeur. Sinon ceux d'un grand circuit. */
+  vibreurs?: { courbure: number; largeur: number };
   /** Demi-largeur de la chaussée (m) et pente de l'axe, par point. */
   demi: Float32Array; pentes: Float32Array;
   /** Bande intérieure relevée : pente ajoutée au dévers entre d0 et d1 mètres de l'axe, du côté `cote` (1 droite). */
@@ -220,14 +222,20 @@ export interface Carte {
   hauteurSol(x: number, z: number, y?: number): number;
   lireSol(x: number, z: number, y?: number): Sol;
   depart(): { x: number; z: number; cap: number };
-  recaler(x: number, z: number): { x: number; z: number; cap: number };
+  /**
+   * Place la plus proche sur une vraie route, dans le sens de circulation. `y` : altitude de cette chaussée, à garder pour s'y poser quand une
+   * autre passe dessus. `yRef` : étage où l'on se trouve ; sans lui, la chaussée du dessus l'emporte. `separee` : sens imposé (autoroute, bretelle).
+   */
+  recaler(x: number, z: number, yRef?: number): { x: number; z: number; cap: number; y?: number; separee?: boolean };
   autour(x: number, z: number): Obstacle[];
   zoneEn(x: number, z: number): string;
   estDansEau?(x: number, z: number): boolean;
   /** Sources à citer sur la grande carte. */
   readonly mention?: string;
   /** Circuit fermé à parcourir contre la montre, dans un seul sens. */
-  readonly circuit?: { points: PointsCircuit; ligne: number; secteurs: readonly number[] };
+  readonly circuit?: { points: PointsCircuit; ligne: number; secteurs: readonly number[];
+    /** Piste de karting : places de grille (x, z, cap), la première sur la ligne. On y prête un kart. */
+    karting?: { grille: readonly { x: number; z: number; cap: number }[] } };
   /** Surface relevée d'une carte réelle, en km². */
   readonly superficie?: number;
   /** Vrai hors de la zone relevée d'une carte réelle. */

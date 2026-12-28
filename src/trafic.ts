@@ -35,13 +35,13 @@ const deuxRoues = (id: string, part: number, accel = 2.8): Gabarit => {
 export const TYPES: Gabarit[] = [
   // Voitures : toutes viennent du catalogue, telles qu'on peut les conduire. Les courantes d'abord, les belles à l'occasion.
   auto("citadine", 10, 23, 1.6), auto("mistral", 10, 25, 1.8), auto("swift", 7, 23, 1.6), auto("luciole", 7, 23, 1.6), auto("colibri", 4), auto("libellule", 3, 23), auto("puce", 2, 22, 1.4), auto("s16", 3), auto("grenadine16", 2), auto("griffe19", 2), auto("tarn1800", 2), auto("chamois", 1, 22, 1.5),
-  auto("gti7", 4, 26, 2.2), auto("gti", 1, 27, 2.6), auto("shizuku", 6), auto("ambassade", 4), auto("berline_l6", 4, 27, 2.2), auto("eclair_sr", 4, 26, 2.4), auto("quadri", 1, 28, 2.6), auto("altair", 1, 28, 2.6),
+  auto("gti7", 4, 26, 2.2), auto("gti", 1, 27, 2.6), auto("shizuku", 2), auto("ambassade", 4), auto("berline_l6", 4, 27, 2.2), auto("eclair_sr", 4, 26, 2.4), auto("quadri", 1, 28, 2.6), auto("altair", 1, 28, 2.6),
   auto("yamaneko", 7), auto("massif", 6), auto("eclair_y", 4, 26, 2.2), auto("foudre_x", 1, 27, 2.4), auto("fjord", 5), auto("tribu", 5, 24, 1.5), auto("avant_rs", 1, 28, 2.6),
   auto("facteur", 6, 23, 1.4), auto("atelier", 5, 22, 1.3), auto("baroudeur", 1, 25, 2), auto("mulet", 2, 23, 1.4), auto("4x4", 2, 23, 1.6),
   auto("mx", 2, 26, 2.2), auto("brise", 1, 26, 2.2), auto("coupe", 2, 27, 2.4), auto("isar343", 1, 28, 2.7), auto("kitsune_240", 0.5, 26, 2.2), auto("gt3rs", 0.6, 29, 3), auto("heritage", 0.4, 28, 2.8), auto("belcanto", 0.3, 29, 3),
   // Hybrides : courantes en ville, et la plupart des taxis.
-  auto("kotori", 6, 24, 1.8), auto("hayama", 5), auto("minato", 3), auto("kazoku", 2, 24, 1.7),
-  auto("minato", 2, 25, 1.8, true), auto("shizuku", 1.5, 25, 1.8, true), auto("kazoku", 1.5, 24, 1.7, true), auto("taxi_diesel", 0.8, 25, 1.9, true), auto("taxi_elec", 0.8, 25, 1.9, true),
+  auto("kotori", 6, 24, 1.8), auto("hayama", 5), auto("minato", 3), auto("shizuku2", 2, 24, 1.7), auto("shizuku3", 3, 25, 1.8), auto("kazoku", 2, 24, 1.7),
+  auto("minato", 2, 25, 1.8, true), auto("shizuku2", 0.8, 24, 1.7, true), auto("shizuku3", 1.4, 25, 1.8, true), auto("shizuku", 0.3, 25, 1.8, true), auto("kazoku", 1, 24, 1.7, true), auto("taxi_diesel", 0.8, 25, 1.9, true), auto("taxi_elec", 0.8, 25, 1.9, true),
   // Utilitaires et lourds, sans équivalent à conduire
   { nom: "un fourgon", modele: "fourgon", part: 5, L: 5.4, l: 1.98, h: 2.4, m: 2300, vmax: 22, accel: 1.2, puissance: 96e3 },
   { nom: "un camion", modele: "porteur", part: 4, L: 7.6, l: 2.35, h: 3.1, m: 8500, vmax: 19, accel: 0.7, puissance: 162e3, lourd: true },
@@ -88,6 +88,8 @@ const VOIE = 2.25;
 
 export interface Usager extends Corps {
   type: number; teinte: number;
+  /** Nom donné dans les messages, si le véhicule ne vient pas de `TYPES` (kart). */
+  nom?: string;
   sens: 1 | -1; s: number; d: number; vit: number;
   freine: boolean; klaxon: number; bloque: number; deport: boolean;
   /** Secondes depuis un accident ; 0 = roule normalement. */

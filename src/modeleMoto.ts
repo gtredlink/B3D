@@ -6,7 +6,7 @@ import { Forge, matiereMoto, PHARE_MOTO, SEUIL_OPTIQUE, tendre, verreMoto, type 
 import { FlammesEchappement } from "./flammes.ts";
 import { petaradesDe } from "./petarades.ts";
 import { gabarit, type Gabarit } from "./motoGabarit.ts";
-import { amortisseurs, brasOscillant, cadre, chaine, echappement, fourcheBas, fourcheHaut, moteur, roue } from "./motoPieces.ts";
+import { amortisseurs, brasOscillant, cadre, chaine, echappement, fourcheBas, fourcheHaut, moteur, parallelogramme, pencherBiellettes, roue } from "./motoPieces.ts";
 import { geoHalos, HALO_MOTO } from "./autoMatieres.ts";
 import { habillage, phareFourche, trousse, type Habit } from "./motoHabillage.ts";
 import { portraitMoto } from "./motoPortraits.ts";
@@ -25,7 +25,7 @@ function pli(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, vers: T
   return a.clone().addScaledVector(ab, x).addScaledVector(n, h);
 }
 
-interface Pieces { bouches: THREE.Vector3[]; caisse: THREE.BufferGeometry; caisseVerre: THREE.BufferGeometry | null; fourche: THREE.BufferGeometry; fourcheVerre: THREE.BufferGeometry | null; bas: THREE.BufferGeometry; bras: THREE.BufferGeometry; roueAv: THREE.BufferGeometry; roueAr: THREE.BufferGeometry; chaine: ReturnType<typeof chaine>; amortos: ReturnType<typeof amortisseurs>; pilote: THREE.BufferGeometry; habit: Habit }
+interface Pieces { bouches: THREE.Vector3[]; caisse: THREE.BufferGeometry; caisseVerre: THREE.BufferGeometry | null; fourche: THREE.BufferGeometry; fourcheVerre: THREE.BufferGeometry | null; bas: THREE.BufferGeometry; bras: THREE.BufferGeometry; roueAv: THREE.BufferGeometry; roueAr: THREE.BufferGeometry; chaine: ReturnType<typeof chaine>; amortos: ReturnType<typeof amortisseurs>; para: ReturnType<typeof parallelogramme>; pilote: THREE.BufferGeometry; habit: Habit }
 /** Géométries des dernières motos construites : repeindre ou revenir sur un modèle ne refait pas le modelage (dispose() ne libère que la copie GPU). */
 const ATELIER = new Map<string, Pieces>();
 
@@ -42,7 +42,7 @@ function pieces(G: Gabarit, pivot: THREE.Matrix4): Pieces {
   // Un silencieux dessiné en deux tronçons ne crache que par le dernier.
   const bout = Math.max(...C.bouches.map((q) => q.z)), bouches = C.bouches.filter((q, i, t) => q.z > bout - 0.3 && t.findIndex((r) => r.distanceTo(q) < 0.02) === i);
   const p: Pieces = { bouches, caisse: C.geometrie(), caisseVerre: CV.triangles ? CV.geometrie() : null, fourche: H.geometrie(), fourcheVerre: HV.triangles ? HV.geometrie() : null, bas: B.geometrie(), bras: A.geometrie(),
-    roueAv: roue(G, true), roueAr: roue(G, false), chaine: chaine(G), amortos: amortisseurs(G), pilote: pilote(G, f.visuel.piloteCouleur ?? 0x2d4f7f), habit };
+    roueAv: roue(G, true), roueAr: roue(G, false), chaine: chaine(G), amortos: amortisseurs(G), para: parallelogramme(G), pilote: pilote(G, f.visuel.piloteCouleur ?? 0x2d4f7f), habit };
   ATELIER.set(cle, p);
   if (ATELIER.size > 6) ATELIER.delete(ATELIER.keys().next().value!);
   return p;
@@ -87,13 +87,14 @@ export class ModeleMoto {
   private f: FicheMoto;
   private g: Gabarit;
   private zAr: number;
-  private hPivot: number; private dPivot: number;
   private inclinaison: number;
   private angleBras = 0;
   private maillons: THREE.Texture | null = null;
   private avanceChaine = 0;
   private amortos: THREE.Mesh | null = null;
   private ancrages: { haut: P3; bas: P3; l0: number } | null = null;
+  /** Fourche à parallélogramme : biellettes et ressort, qui suivent la montée de la roue. */
+  private para: { biellettes: THREE.Mesh; ressort: THREE.Mesh; bas: P3; haut: P3; l0: number } | null = null;
   private torsionDegat = 0;
   private froissage: FroissageMoto;
   /** Flammes d'échappement, pour les motos qui en crachent. */
@@ -102,7 +103,7 @@ export class ModeleMoto {
   constructor(f: FicheMoto) {
     this.f = f;
     const G = this.g = gabarit(f), mat = matiereMoto(), verre = verreMoto();
-    this.zAr = G.zAr; this.hPivot = G.hPiv; this.dPivot = G.zPiv - G.zAv;
+    this.zAr = G.zAr;
     const poser = <T extends THREE.Object3D>(parent: THREE.Object3D, o: T) => { parent.add(o); return o; };
     const mailler = (parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material = mat) => {
       const o = new THREE.Mesh(g, m);
@@ -150,6 +151,7 @@ export class ModeleMoto {
     }
 
     this.fourche.add(this.bas);
+    if (P.para) this.para = { ...P.para, biellettes: mailler(this.fourche, P.para.biellettes), ressort: mailler(this.fourche, P.para.ressort) };
     abimables.push({ mesh: mailler(this.bas, P.bas), role: "bas" });
     this.rAv = mailler(this.bas, P.roueAv); abimables.push({ mesh: this.rAv, role: "roue" });
     for (const c of [-1, 1]) {
@@ -158,7 +160,6 @@ export class ModeleMoto {
       this.fourche.add(p); this.poignees.push(p);
     }
 
-    this.froissage = new FroissageMoto(this.caisse, abimables, this.poignees, (G.hPiv - f.rayonAvant) / Math.cos(f.angleColonne), this.pivot, f.rayonAvant, this.dPivot);
 
     this.bras.position.set(0, 0.40, 0.17); this.caisse.add(this.bras);
     mailler(this.bras, P.bras);
@@ -171,7 +172,8 @@ export class ModeleMoto {
       this.propres.push(t, mc);
     }
     if (P.amortos) { this.amortos = mailler(this.caisse, P.amortos.geo); this.ancrages = P.amortos; }
-    this.rAr = mailler(this.bras, P.roueAr);
+    this.rAr = mailler(this.bras, P.roueAr); this.rAr.rotation.order = "ZYX"; abimables.push({ mesh: this.rAr, role: "roueAr" });
+    this.froissage = new FroissageMoto({ caisse: this.caisse, pivot: this.pivot, fourche: this.fourche, bas: this.bas, bras: this.bras, roueAr: this.rAr, poignees: this.poignees, feu, L: (G.hPiv - f.rayonAvant) / Math.cos(f.angleColonne), avant: f.rayonAvant, arriere: f.rayonArriere }, abimables);
     this.rAr.position.set(0, f.rayonArriere - 0.40, this.zAr - 0.17);
 
     // Pilote : un maillage articulé dont les os sont posés à chaque image.
@@ -197,13 +199,13 @@ export class ModeleMoto {
 
   get repereCaisse() { return this.caisse; }
   /** Maillages que la circulation garde à part quand elle fige une moto. */
-  pourTrafic() { return { roues: [this.rAv, this.rAr], pilote: this.pilote.children.find((o) => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh, feuStop: this.feuStop }; }
+  pourTrafic() { return { roues: [this.rAv, this.rAr], pilote: this.pilote.children.find((o) => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh, feuStop: this.feuStop, fourche: this.fourche.children[0] as THREE.Mesh, bas: this.bas.children[0] as THREE.Mesh, L: (this.g.hPiv - this.f.rayonAvant) / Math.cos(this.f.angleColonne), jeu: () => this.froissage.mesurerJeu() }; }
 
   /** Cache le motard quand le pantin éjecté le remplace. */
   montrerPilote(v: boolean) { this.pilote.visible = v; }
 
   appliquerDegats(total: number) {
-    this.torsionDegat = Math.min(0.18, total * 0.16);
+    this.torsionDegat = Math.min(0.05, total * 0.05);
   }
   /** Choc à la vitesse équivalente `v` (m/s) : plie la moto et rend les pièces arrachées. */
   froisser(x: number, z: number, nx: number, nz: number, v: number): PieceMoto[] { return this.froissage.frapper(x, z, nx, nz, v); }
@@ -249,12 +251,17 @@ export class ModeleMoto {
     const enf = (c: number) => Math.min(0.10, Math.max(-0.07, c));
     this.fourche.rotation.y = -m.guidon;
     this.pivot.rotation.z = this.torsionDegat;
-    const e = f.angleColonne, dy = f.rayonAvant - this.hPivot, dz = -this.dPivot;
-    this.bas.position.set(0, dy * Math.cos(e) + dz * Math.sin(e) + enf(m.compAv) / Math.cos(e) + this.froissage.remontee, -dy * Math.sin(e) + dz * Math.cos(e) + this.froissage.recul);
-    this.froissage.noter();
-    this.rAv.rotation.x = -m.tourAv; this.rAr.rotation.x = -m.tourAr;
+    this.froissage.pliure.poser(this.bas, enf(m.compAv) / Math.cos(f.angleColonne));
+    // Serrée contre le moteur, la roue avant ne tourne plus.
+    if (this.froissage.serrage < 1) this.rAv.rotation.x = -m.tourAv;
+    this.rAr.rotation.x = -m.tourAr; this.rAr.rotation.y = this.froissage.travers * 0.5; this.rAr.rotation.z = this.froissage.travers; this.bras.rotation.y = this.froissage.bras;
+    if (this.para) {
+      const { biellettes, ressort, bas, haut, l0 } = this.para, monte = enf(m.compAv) / Math.cos(f.angleColonne) + this.froissage.pliure.rentree;
+      pencherBiellettes(biellettes, monte); tendre(ressort, V([bas[0], Math.min(bas[1] + monte, haut[1] - 0.04), bas[2]]), V(haut), l0);
+    }
     const lb = f.cgArriere - 0.17;
-    this.angleBras = -Math.atan(enf(m.compAr) / lb); this.bras.rotation.x = this.angleBras;
+    this.angleBras = this.g.rigide ? 0 : -Math.atan(enf(m.compAr) / lb); // arrière rigide : l'axe est tenu par le cadre
+    this.bras.rotation.x = this.angleBras;
     if (this.maillons) this.maillons.offset.x = -((m.tourAr * this.avanceChaine) % 1);
     if (this.amortos && this.ancrages) {
       // Les deux amortisseurs suivent le débattement : ancrage bas entraîné par le bras.

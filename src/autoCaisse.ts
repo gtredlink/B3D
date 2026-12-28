@@ -18,6 +18,8 @@ export interface Caisse {
   zPorte: number; zMontant: number; zPorteAr: number; o: Options;
   /** Bouts des tubes d'échappement, notés par qui les dessine : les flammes partent de là. */
   bouches?: THREE.Vector3[];
+  /** Demi-écart entre les coquilles des passages de roue arrière : une banquette tient dedans. */
+  coquilleAr?: number;
   /** Gyrophares, poste de conduite et lance d'un véhicule de secours ; un autobus n'en a que le poste. */
   secours?: EquipementSecours;
   /** Rampe bleue et lance posées par une livrée de service. */
@@ -37,6 +39,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   const decouvert = t.corps === "cabriolet" || t.corps === "barquette", barquette = t.corps === "barquette";
 
   // Passages de roue : découpe ronde, retour de tôle et coquille sombre (aucune sur une barquette : les roues sont hors de la caisse).
+  let xiAr: number | undefined;
   for (let ri = 0; ri < carene.p.roues.length; ri++) {
     const r = carene.p.roues[ri];
     if (t.corps === "barquette") continue;
@@ -45,6 +48,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     const yb = carene.p.bas(r.z), a0 = Math.asin(Math.min(0.95, Math.max(-0.95, (yb - r.r) / r.arche))), nb = Math.max(8, Math.round(18 * q)), 
       // Derrière, la coquille s'arrête au dos du pneu quand une banquette vient entre les roues.
       xi = Math.max(0.12, carene.demi(r.z) - (ri % 2 && r.z > 0 && t.corps !== "cabriolet" && !t.baroud ? 0.30 : 0.44));
+    if (ri % 2) xiAr = xi;
     const pt = new THREE.Vector3(), pf = portraitDe(m), pleine = Boolean(pf) && pf!.archesPleines !== false;
     let prec: number[][] | null = null;
     for (let i = 0; i <= nb; i++) {
@@ -233,7 +237,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
       if (so.m[k] === M.PEINTURE && ((so.v[k * 27 + 2] + so.v[k * 27 + 11] + so.v[k * 27 + 20]) / 3 > zCoup || so.n[k] === N.VITRE)) so.c[k] = 0x101827;
     }
   }
-  const ca: Caisse = { so, carene, t, c, m, couleur, zPorte, zMontant, zPorteAr, o };
+  const ca: Caisse = { so, carene, t, c, m, couleur, zPorte, zMontant, zPorteAr, o, coquilleAr: xiAr };
   faces(ca);
   so.miroir();
   accessoires(ca);

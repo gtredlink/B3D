@@ -15,7 +15,7 @@ const rouler = (v: Vehicule, s: number, cmd: Partial<Commandes> = {}, suivi?: ()
 const HYBRIDES = VOITURES.filter((f) => f.hybride);
 
 /** Moyennes relevées par des conducteurs, L/100 km (relevés de propriétaires des modèles visés ; kazoku : estimation, faute de relevé trouvé). */
-const REELLE: Record<string, number> = { shizuku: 5.1, yamaneko: 5.7, kotori: 4.2, minato: 5.4, hayama: 6.3, kazoku: 5.7 };
+const REELLE: Record<string, number> = { shizuku: 5.1, shizuku2: 5.1, shizuku3: 5.2, yamaneko: 5.7, kotori: 4.2, minato: 5.4, hayama: 6.3, kazoku: 5.7 };
 test("hybrides : consommation d'un parcours mixte à 15 % près des relevés, batterie dans sa plage", () => {
   assert.deepEqual(HYBRIDES.map((f) => f.id).sort(), Object.keys(REELLE).sort());
   for (const [id, reel] of Object.entries(REELLE)) {
@@ -44,8 +44,8 @@ test("hybrides : le mode électrique tient en ville, puis rend la main quand la 
     const doux = creer(f.id); doux.energie!.choisirMode("ve", doux.refusVe);
     rouler(doux, 9, { gaz: 0.3 }); assert.equal(doux.energie!.mode, "ve"); assert.equal(doux.tours, 0); assert.equal(doux.carburant, f.reservoir);
     for (const [v, cmd, raison] of [[creer(f.id, 55), { gaz: 0.6 }, "vitesse"], [creer(f.id, 30), { gaz: 1 }, "accélération"]] as const) {
-      v.energie!.choisirMode("eco"); v.energie!.choisirMode("ve"); rouler(v, 6, cmd);
-      assert.equal(v.energie!.mode, "eco", `${f.id} : retour au mode précédent`); assert.match(v.energie!.avis, new RegExp(raison));
+      const repos = f.id === "shizuku2" ? "normal" : "eco"; v.energie!.choisirMode(repos); v.energie!.choisirMode("ve"); rouler(v, 6, cmd);
+      assert.equal(v.energie!.mode, repos, `${f.id} : retour au mode précédent`); assert.match(v.energie!.avis, new RegExp(raison));
     }
     const vide = creer(f.id, 30); vide.batterie = 0.41; assert.match(vide.refusVe, /batterie/); assert.match(vide.energie!.choisirMode("ve", vide.refusVe), /indisponible/); assert.equal(vide.energie!.mode, "normal");
     assert.match(creer(f.id, 90).refusVe, /vitesse/);
@@ -55,10 +55,14 @@ test("hybrides : le mode électrique tient en ville, puis rend la main quand la 
 test("hybrides : Éco retarde le thermique, Power l'appelle plus tôt ; la position B retient davantage et fait tourner le moteur sans essence", () => {
   for (const f of HYBRIDES) {
     const allumage = (mode: "eco" | "normal" | "power") => { const v = creer(f.id); v.energie!.choisirMode(mode); let g = 0; while (g < 1 && v.modeVe) { rouler(v, 0.05, { gaz: g }); g += 0.004; } return g; };
-    const [e, n, p] = [allumage("eco"), allumage("normal"), allumage("power")]; assert.ok(e > n && n > p, `${f.id} : ${e} ${n} ${p}`);
+    // La première génération n'a que la touche électrique : ni Éco ni Power.
+    if (optionsEnergie("voiture", f)!.modes!.includes("eco")) { const [e, n, p] = [allumage("eco"), allumage("normal"), allumage("power")]; assert.ok(e > n && n > p, `${f.id} : ${e} ${n} ${p}`); }
     const lever = (niveau: number) => { const v = creer(f.id, 80); v.energie!.niveau = niveau; const c = v.carburant; rouler(v, 4); return { u: v.u * 3.6, tours: v.tours, bu: c - v.carburant, b: v.batterie }; };
+    // Position B classique : moteur entraîné. Dernière génération : la batterie seule retient.
+    const v0 = (id: string) => creer(id).energie!.options.retenue[1].entraine;
     const d = lever(0), b = lever(1);
-    assert.ok(b.u < d.u - 5, `${f.id} : B ${b.u.toFixed(0)} contre D ${d.u.toFixed(0)} km/h`); assert.ok(b.tours > 1500 && d.tours === 0); assert.equal(b.bu, 0); assert.ok(b.b > 0.6 && d.b > 0.6);
+    assert.ok(b.u < d.u - 5, `${f.id} : B ${b.u.toFixed(0)} contre D ${d.u.toFixed(0)} km/h`); // Au-dessus de son seuil électrique, une première génération garde le moteur entraîné au ralenti.
+    assert.ok((v0(f.id) ? b.tours > 1500 : b.tours === 0) && (d.tours === 0 || (d.u > f.hybride!.seuilVe * 0.93 && d.tours < b.tours)), `${f.id} : ${d.tours} tr/min à ${d.u.toFixed(0)} km/h`); assert.equal(b.bu, 0); assert.ok(b.b > 0.6 && d.b > 0.6);
   }
 });
 
@@ -94,7 +98,7 @@ test("réglages : seuls les modèles concernés en ont, les valeurs d'usine d'ab
   for (const f of VOITURES) assert.equal(optionsEnergie("voiture", f) !== null, Boolean(f.hybride || f.electrique), f.id);
   for (const f of MOTOS) assert.equal(optionsEnergie("moto", f) !== null, Boolean(f.electrique), f.id);
   assert.equal(new Voiture(voitureParId("mistral")).energie, null); assert.equal(new Voiture(voitureParId("eclair_roadster")).energie!.reglable, false);
-  const e = new Energie(optionsEnergie("voiture", voitureParId("shizuku"))!);
+  const e = new Energie(optionsEnergie("voiture", voitureParId("kotori"))!);
   assert.deepEqual(e.exporter(), { mode: "normal", niveau: 0, pedale: false });
   e.choisirMode("eco"); e.changerNiveau(1); e.choisirMode("ve"); assert.equal(e.changerNiveau(1), "");
   const copie = new Energie(e.options); copie.importer(JSON.parse(JSON.stringify(e.exporter()))); assert.deepEqual([copie.mode, copie.niveau], ["eco", 1]);
