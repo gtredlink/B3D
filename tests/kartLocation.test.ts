@@ -52,7 +52,7 @@ test("kart : un pilote boucle des tours valables, dans les temps réels publiés
 test("karts : le plateau tourne sans s'arrêter, sans sortir et sans épave", () => {
   for (const conduite of ["corrects", "dangereux"]) {
     const t = trafic(12, { conduite }), j = loin(), dep = t.pilotes.map((p) => p.progres(t.piste)); let pire = -9; for (let i = 0; i < 6000; i++) { t.pas(0.01, j); if (i % 20 === 0) for (const p of t.pilotes) pire = Math.max(pire, projeterCircuit(c, p.v.x, p.v.z).bord); }
-    const faits = t.pilotes.map((p, i) => p.progres(t.piste) - dep[i]); assert.ok(Math.min(...faits) > 500, `${conduite} : ${faits.map((f) => f.toFixed(0))}`); assert.ok(pire < 3, `${pire}`); assert.ok(t.pilotes.every((p) => !p.v.chute && Number.isFinite(p.v.x)));
+    assert.ok(t.usagers.every((u) => u.klaxon <= 0), "un kart n'a pas d'avertisseur"); const faits = t.pilotes.map((p, i) => p.progres(t.piste) - dep[i]); assert.ok(Math.min(...faits) > 500, `${conduite} : ${faits.map((f) => f.toFixed(0))}`); assert.ok(pire < 3, `${pire}`); assert.ok(t.pilotes.every((p) => !p.v.chute && Number.isFinite(p.v.x)));
   }
 });
 test("karts : personne sur la piste, ni gel ni erreur", () => { const t = trafic(0), j = kartPret(); for (let i = 0; i < 200; i++) t.pas(0.01, j); assert.equal(t.usagers.length, 0); t.regler(5, 0, 0); t.regler(0, 0, 0); t.degager(0, 0); t.pas(0.01, j); assert.equal(chocs(j, t, () => []), 0); });

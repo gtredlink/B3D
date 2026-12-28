@@ -2,6 +2,10 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.22 (28 décembre 2026)
+
+- Karting : plus de klaxon en continu près des autres karts. Un kart n'a pas d'avertisseur.
+
 ## 0.1.21 (28 décembre 2026)
 
 ### Conduite, aides et réglages

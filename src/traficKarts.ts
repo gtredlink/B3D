@@ -113,7 +113,7 @@ export class TraficKarts {
   private peupler(n: number) {
     n = Math.max(0, Math.min(KARTS_MAX, n)); while (this.pilotes.length < n) this.pilotes.push(this.creer(this.pilotes.length + 1)); this.pilotes.length = n; const [, bas, haut] = NIVEAUX_KARTS[this.allure] ?? NIVEAUX_KARTS.melange, [, a] = CONDUITES_KARTS[this.conduite] ?? CONDUITES_KARTS.corrects;
     this.pilotes.forEach((p, i) => { p.talent = bas + (haut - bas) * borne((i + this.alea()) / Math.max(1, n), 0, 1); p.audace = borne(a * (0.7 + 0.6 * this.alea()), 0, 1); p.v.aides.adherence = this.adherence; });
-    this.usagers = this.pilotes.map((p, i) => ({ ...corpsDe(p.v), type: TYPE_KART, teinte: i, nom: "un kart", sens: 1, s: 0, d: 0, vit: 0, freine: false, klaxon: 9, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0 }));
+    this.usagers = this.pilotes.map((p, i) => ({ ...corpsDe(p.v), type: TYPE_KART, teinte: i, nom: "un kart", sens: 1, s: 0, d: 0, vit: 0, freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0 }));
   }
   /** Karts répartis sur tout le tour, lancés, loin du joueur. */
   regler(n: number, x: number, z: number) {
