@@ -46,6 +46,8 @@ export interface Habitacle {
   volant: THREE.BufferGeometry; posVolant: THREE.Vector3; inclVolant: number;
   /** Aiguille, pivot à l'origine, pointe vers +x. */
   aiguille: THREE.BufferGeometry; cadrans: THREE.Vector3[];
+  /** Petit cadran vivant de pression de turbo ; pleine échelle du compte-tours (0 : le rupteur) et du tachymètre (km/h). */
+  suralim: THREE.Vector3 | null; echelles: { tours: number; vitesse: number };
   /** Éclairage de nuit : graduations, écran, liserés (matériau lumineux, couleurs de sommet). */
   nuit: THREE.BufferGeometry;
   oeil: [number, number, number];
@@ -95,6 +97,9 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     // Pare-brise presque droit (4×4, fourgons) : on recule le siège, sinon le volant finit à une main des yeux.
     zOeil = Math.max(c.zHaut + 0.3, Math.min(c.zHaut + 0.62, c.zBaie + (barquette ? 0.1 : 0.26) + 0.56));
   const NOIR = 0x121316, GARNI = it.portes, TAPIS = 0x1a1b1e, CUIR = it.sellerie, ALU = 0xb9bdc4;
+  const feutre = it.combine === "feutre";
+  const echelles = feutre ? { tours: 10000, vitesse: 360 } : { tours: 0, vitesse: 320 };
+  let suralim: THREE.Vector3 | null = null;
   const matDecor = it.decor === "alu" ? M.ALU : M.LAQUE;
 
   // Planche de bord et casquette bornées derrière la baie pour ne jamais traverser le pare-brise des nez courts.
@@ -116,7 +121,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   const xC = -Math.min(0.4, m.l * 0.205, Math.max(0.16, Math.min(demiSiege, demiPlanche) - largSiege * 0.5 - 0.04));
   const yCadMax = Math.min(decouvert ? yOeil - 0.18 : 99, plafondBoite(zCad - 0.04, zCad + 0.04, Math.abs(xC) + (barquette ? 0.1 : 0.16)) - (barquette ? 0.055 : 0.105));
   /** Demi-largeur du combiné, bornée par le flanc. */
-  const dw = Math.min({ deux: 0.165, tunnels: 0.155, bloc: 0.18, trois: 0.185, cinq: 0.212, dalle: 0.165, central: 0.085, ecran: 0 }[it.combine], demiInt(zCad, yB0, 0.1) - Math.abs(xC) - 0.03);
+  const dw = Math.min({ deux: 0.165, tunnels: 0.155, bloc: 0.18, trois: 0.185, cinq: 0.212, dalle: 0.165, central: 0.085, feutre: 0.175, ecran: 0 }[it.combine], demiInt(zCad, yB0, 0.1) - Math.abs(xC) - 0.03);
   const yCad = Math.max(yPl + 0.28, Math.min(yB0 + 0.055, yCadMax));
   const yB = Math.min(yB0, yCad - 0.058) - it.abaisse;
   const li = Math.min(m.l - 0.22, demiIntPlage(zAv + 0.08, zAr - 0.08, yPl + 0.06, 0.06) * 2);
@@ -129,6 +134,53 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   so.geo(new THREE.BoxGeometry(wTablier, hTablier, 0.04), M.TISSU, TAPIS, place(0, yPl + hTablier * 0.5, zAv + (barquette ? 0.02 : 0.12)));
   so.geo(galet(Math.min(0.2, wPlancher * 0.26), 0.15, Math.max(0.2, zAr - zAv - 0.35), 0.045, seg), M.PLASTIQUE, NOIR, place(0, yPl + 0.075, zm + 0.08));
 
+  // Combiné : deux vrais cadrans portent les aiguilles (compte-tours puis vitesse), quel que soit l'habillage ; strictement sous le pare-brise.
+  const cadrans: THREE.Vector3[] = [], clair = it.fond > 0x808080;
+  /** Cadran d'aiguille : fond, cerclage, graduations. `plat` : dessiné dans un écran. */
+  const cadran = (p: THREE.Vector3, r: number, tours: boolean, plat = false) => {
+    if (cadrans.length < 2) cadrans.push(p);
+    so.geo(new THREE.CircleGeometry(r, 26), M.LAQUE, plat ? 0x070a10 : it.fond, place(p.x, p.y, p.z - 0.004));
+    if (plat) so.geo(new THREE.RingGeometry(r * 0.95, r, 26), M.TISSU, it.lueur, place(p.x, p.y, p.z - 0.002));
+    else so.geo(new THREE.TorusGeometry(r, 0.0038, 5, 26), feutre ? M.PLASTIQUE : o.ancien ? M.CHROME : M.ALU, feutre ? 0x1f2024 : o.ancien ? 0xdfe3e8 : ALU, place(p.x, p.y, p.z - 0.002));
+    const couronne = tours && it.couronne !== null;
+    if (couronne) so.geo(new THREE.RingGeometry(r * 0.7, r * 0.96, 26), M.TISSU, it.couronne!, place(p.x, p.y, p.z - 0.002));
+    if (feutre) graduer(p, r, tours);
+    else for (let k = 0; k <= 8; k++) {
+      const a = 3.93 - (k / 8) * 4.71, rouge = tours && k >= 7, d = r * 0.83, mat = place(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + 0.003, 0, 0, a);
+      so.geo(new THREE.PlaneGeometry(r * 0.2, 0.0038), M.TISSU, rouge && !couronne ? 0xff4030 : couronne ? 0x101114 : clair ? 0x17181b : 0xe8edf4, mat);
+      lum.geo(new THREE.PlaneGeometry(r * 0.2, 0.004), 0, rouge ? 0xff4a36 : 0xdfe9ff, mat.clone().setPosition(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + 0.005));
+    }
+    lum.geo(new THREE.RingGeometry(r * 0.965, r * 1.01, 26), 0, it.lueur, place(p.x, p.y, p.z + 0.004));
+  };
+  /** Nombre en segments, comme sérigraphié : `h` hauteur des chiffres. */
+  const SEGMENTS = [0b1110111, 0b0010010, 0b1011101, 0b1011011, 0b0111010, 0b1101011, 0b1101111, 0b1010010, 0b1111111, 0b1111011];
+  const nombre = (x: number, y: number, z: number, n: number, haut: number, teinte: number) => {
+    const s = String(n), l = haut * 0.52, pas = haut * 0.78, e = haut * 0.15;
+    [...s].forEach((ch, i) => {
+      const cx = x + (i - (s.length - 1) / 2) * pas, m = SEGMENTS[Number(ch)];
+      [[0, haut / 2, 1], [-l / 2, haut / 4, 0], [l / 2, haut / 4, 0], [0, 0, 1], [-l / 2, -haut / 4, 0], [l / 2, -haut / 4, 0], [0, -haut / 2, 1]].forEach(([dx, dy, plat], b) => {
+        if (m & (64 >> b)) for (const [dest, dz] of [[so, 0], [lum, 0.002]] as const) dest.geo(new THREE.PlaneGeometry(plat ? l + e : e, plat ? e : haut / 2), dest === so ? M.TISSU : 0, teinte, place(cx + dx, y + dy, z + dz));
+      });
+    });
+  };
+  /** Cadran de course : graduations fines et chiffrées, zone rouge à sa vraie place. */
+  const graduer = (p: THREE.Vector3, r: number, tours: boolean) => {
+    const n = tours ? 20 : 18, rouge = 0.775;
+    for (let k = 0; k <= n; k++) {
+      const f = k / n, a = 3.93 - f * 4.71, grand = k % 2 === 0, l = r * (grand ? 0.15 : 0.09), d = r * 0.93 - l / 2, teinte = tours && f >= rouge ? 0xff4030 : 0xe8edf4;
+      for (const [dest, dz] of [[so, 0.003], [lum, 0.005]] as const) dest.geo(new THREE.PlaneGeometry(l, grand ? 0.0022 : 0.0014), dest === so ? M.TISSU : 0, teinte, place(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + dz, 0, 0, a));
+      if (tours ? grand : k % 3 === 0) nombre(p.x + Math.cos(a) * r * 0.63, p.y + Math.sin(a) * r * 0.63, p.z + 0.003, tours ? k / 2 : k * 20, tours ? 0.0085 : 0.0068, teinte);
+    }
+    if (tours) for (const [dest, dz] of [[so, 0.002], [lum, 0.004]] as const) dest.geo(new THREE.RingGeometry(r * 0.94, r * 0.975, 10, 1, 3.93 - 4.71, 4.71 * (1 - rouge)), dest === so ? M.TISSU : 0, 0xd8261c, place(p.x, p.y, p.z + dz));
+  };
+  /** Petit cadran secondaire (température, pression, montre), aiguille fixe. */
+  const petit = (x: number, y: number, z: number, r: number, angle: number | null) => {
+    so.geo(new THREE.CircleGeometry(r, 16), M.LAQUE, it.fond, place(x, y, z));
+    so.geo(new THREE.RingGeometry(r * 0.92, r * 1.06, 16), o.ancien ? M.CHROME : M.ALU, ALU, place(x, y, z + 0.002));
+    lum.geo(new THREE.RingGeometry(r * 0.94, r * 1.02, 16), 0, it.lueur, place(x, y, z + 0.005));
+    for (const a of [-0.5, 0.65, Math.PI / 2, 2.5, 3.64]) for (const [dest, dz] of [[so, 0.002], [lum, 0.005]] as const) dest.geo(new THREE.PlaneGeometry(r * 0.24, r * 0.08), dest === so ? M.TISSU : 0, clair ? 0x17181b : 0xdfe9ff, place(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75, z + dz, 0, 0, a));
+    if (angle !== null) for (const [dest, dz] of [[so, 0.003], [lum, 0.006]] as const) dest.geo(new THREE.PlaneGeometry(r * 0.8, r * 0.09), dest === so ? M.TISSU : 0, 0xff5a2c, place(x + Math.cos(angle) * r * 0.3, y + Math.sin(angle) * r * 0.3, z + dz, 0, 0, angle));
+  };
   // Planche de bord : volume galbé tendu d'une porte à l'autre, chaque sommet borné sous le pare-brise et dans les flancs.
   {
     const liDash = Math.max(0.36, demiPlanche * 2 - 0.04);
@@ -149,7 +201,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     for (let i = 0; i < nx; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     // Dessus sombre (sans reflet dans le pare-brise), bas de planche à la teinte de la garniture.
-    for (const haut of [true, false]) { const part = g.clone(); part.setIndex(idx.filter((_, k) => (Math.floor(k / 6) % (np - 1) < 3) === haut)); so.geo(part, M.PLASTIQUE, haut ? it.planche : it.bas); }
+    for (const haut of [true, false]) { const part = g.clone(); part.setIndex(idx.filter((_, k) => (Math.floor(k / 6) % (np - 1) < 3) === haut)); so.geo(part, feutre ? M.TISSU : M.PLASTIQUE, haut ? it.planche : it.bas); }
     // Bandeau décoratif et aérateurs bornés à la largeur réelle de la planche.
     const wBand = Math.max(0.3, Math.min(liDash * 0.92, demiInt(zB + 0.01, yB - 0.065, 0.1) * 2 - 0.04)), hBand = it.hautDecor;
     const yBand = Math.min(yB - 0.056 - hBand / 2, plafond(zB, wBand * 0.5) - 0.05 - hBand / 2);
@@ -161,11 +213,40 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       for (let i = 0; i < nx; i++) for (let k = 0; k < 3; k++) for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) pt(i + a, k + b);
       const b = new THREE.BufferGeometry(); b.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); b.computeVertexNormals(); dest.geo(b, mat, teinte);
     };
-    ruban(yBand - hBand / 2, yBand + hBand / 2, 0.006, matDecor, it.teinteDecor);
+    if (feutre) {
+      // Façade nue tendue de feutre : trois cadrans encastrés, deux boutons rotatifs, trois aérateurs suspendus, trappe vissée, rangée d'interrupteurs.
+      const zF = (x: number, dy: number) => zB - creuxDe(x) - Math.max(0, -dy - 0.02) * 0.11 + 0.004, yF = yB - 0.062;
+      [[-0.055, 2.3], [0.012, 1.2], [0.079, 2.0]].forEach(([x, a]) => {
+        const z = zF(x, -0.062);
+        so.geo(new THREE.TorusGeometry(0.029, 0.005, 6, 22), M.TISSU, 0x34353c, place(x, yF, z)); so.geo(new THREE.CircleGeometry(0.028, 22), M.PLASTIQUE, 0x050506, place(x, yF, z + 0.0005)); petit(x, yF, z + 0.002, 0.0235, a);
+      });
+      const xCle = xC + dw + 0.035; so.geo(new THREE.CylinderGeometry(0.017, 0.019, 0.014, 16).rotateX(Math.PI / 2), M.PLASTIQUE, 0x0c0d0f, place(xCle, yF - 0.03, zF(xCle, -0.09) + 0.004)); so.geo(new THREE.CircleGeometry(0.01, 14), M.ALU, ALU, place(xCle, yF - 0.03, zF(xCle, -0.09) + 0.0115));
+      [[-0.02, 0xd9a520], [0.026, 0x2f7fd8]].forEach(([x, teinte]) => {
+        const y = yB - 0.118, z = zB - creuxDe(x) - 0.012;
+        so.geo(new THREE.BoxGeometry(0.038, 0.034, 0.012), M.PLASTIQUE, 0x0c0d0f, place(x, y, z)); so.geo(new THREE.RingGeometry(0.0115, 0.0145, 14, 1, -0.6, 2.6), M.TISSU, teinte, place(x, y, z + 0.0065)); so.geo(new THREE.CylinderGeometry(0.0095, 0.0105, 0.016, 12).rotateX(Math.PI / 2), M.PLASTIQUE, 0x24262b, place(x, y, z + 0.013));
+      });
+      for (const x of [-0.07, 0.003, 0.076]) {
+        const y = yB - 0.178, z = zB - 0.03;
+        so.geo(new THREE.CylinderGeometry(0.034, 0.03, 0.09, 18, 1, true).rotateX(Math.PI / 2), M.PLASTIQUE, 0x101114, place(x, y, z)); so.geo(new THREE.TorusGeometry(0.0325, 0.0035, 5, 18), M.PLASTIQUE, 0x1b1c20, place(x, y, z + 0.045)); so.geo(new THREE.CircleGeometry(0.032, 18), M.PLASTIQUE, 0x050506, place(x, y, z + 0.03));
+        for (const dy of [-0.014, 0, 0.014]) so.geo(new THREE.BoxGeometry(0.058 - Math.abs(dy) * 0.8, 0.003, 0.012), M.PLASTIQUE, 0x26282d, place(x, y + dy, z + 0.036, 0.35));
+      }
+      // Trappe nue à la place de la boîte à gants : elle épouse le creux de la planche.
+      const g0 = 0.15, g1 = Math.min(liDash * 0.44, demiInt(zB, yF, 0.1) - 0.04), nG = 5;
+      if (g1 - g0 > 0.12) {
+        const p: number[] = [], P = (i: number, haut: boolean) => { const x = g0 + ((g1 - g0) * i) / nG; p.push(x, haut ? yB - 0.026 : yB - 0.108, zF(x, haut ? -0.026 : -0.108) + 0.006); };
+        for (let i = 0; i < nG; i++) { P(i, false); P(i + 1, false); P(i + 1, true); P(i, false); P(i + 1, true); P(i, true); }
+        const b = new THREE.BufferGeometry(); b.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); b.computeVertexNormals(); so.geo(b, M.TISSU, 0x3f4049);
+        for (const x of [g0 + 0.012, g1 - 0.012]) for (const dy of [-0.036, -0.098]) so.geo(new THREE.CircleGeometry(0.0042, 8), M.ALU, 0x8d929a, place(x, yB + dy, zF(x, dy) + 0.0085));
+      }
+      const xI = Math.max(-demiInt(zB, yB - 0.09, 0.1) + 0.03, xC - 0.2);
+      for (let i = 0; i < 4; i++) { const x = xI + i * 0.024; so.geo(new THREE.BoxGeometry(0.021, 0.036, 0.012), M.PLASTIQUE, 0x101114, place(x, yB - 0.1, zF(x, -0.1) + 0.002)); so.geo(new THREE.PlaneGeometry(0.009, 0.004), M.TISSU, 0xdfe3e8, place(x, yB - 0.092, zF(x, -0.1) + 0.0088)); }
+      // Deux bouches de dégivrage en dôme sur le dessus.
+      for (const x of [0.03, 0.27]) { const z = zB - 0.095 - creuxDe(x) * 0.5, y = Math.min(yB + 0.03, plafond(z, x) - 0.05); so.geo(new THREE.SphereGeometry(0.045, 14, 5, 0, Math.PI * 2, 0, 1.1).scale(1, 0.35, 0.8), M.PLASTIQUE, 0x26272c, place(x, y - 0.007, z)); }
+    } else ruban(yBand - hBand / 2, yBand + hBand / 2, 0.006, matDecor, it.teinteDecor);
     if (it.piqure !== null) ruban(yB - 0.0155, yB - 0.0137, 0.004, M.TISSU, it.piqure);
     // Aérateurs : jamais sous un écran encastré ou un autoradio.
     const yAer = (x: number, d: number) => Math.min(yB - 0.035, plafond(zB - 0.01, Math.abs(x) + 0.05) - 0.027 - d);
-    if (it.aerateurs === "fente") {
+    if (feutre) { /* dessinés plus haut */ } else if (it.aerateurs === "fente") {
       ruban(yB - 0.05, yB - 0.024, 0.004, M.PLASTIQUE, 0x08090a);
       ruban(yB - 0.039, yB - 0.036, 0.008, M.ALU, ALU);
     } else {
@@ -188,34 +269,9 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     const wGant = Math.min(0.34, Math.max(0.14, demiInt(zB - 0.08, yB - 0.2, 0.1) - Math.abs(xC) * 0.5));
     // Boîte à gants : couvercle plaqué sur le bas fuyant de la planche.
     const xGant = Math.min(demiInt(zB - 0.08, yB - 0.2, 0.1) - wGant * 0.5 - 0.02, -xC);
-    so.geo(galet(wGant, 0.1, 0.02, 0.008, 1), M.PLASTIQUE, it.bas, place(xGant, yB - 0.158, zB - 0.042 - creuxDe(xGant), 0.58));
+    if (!feutre) so.geo(galet(wGant, 0.1, 0.02, 0.008, 1), M.PLASTIQUE, it.bas, place(xGant, yB - 0.158, zB - 0.042 - creuxDe(xGant), 0.58));
   }
 
-  // Combiné : deux vrais cadrans portent les aiguilles (compte-tours puis vitesse), quel que soit l'habillage ; strictement sous le pare-brise.
-  const cadrans: THREE.Vector3[] = [], clair = it.fond > 0x808080;
-  /** Cadran d'aiguille : fond, cerclage, graduations. `plat` : dessiné dans un écran. */
-  const cadran = (p: THREE.Vector3, r: number, tours: boolean, plat = false) => {
-    if (cadrans.length < 2) cadrans.push(p);
-    so.geo(new THREE.CircleGeometry(r, 26), M.LAQUE, plat ? 0x070a10 : it.fond, place(p.x, p.y, p.z - 0.004));
-    if (plat) so.geo(new THREE.RingGeometry(r * 0.95, r, 26), M.TISSU, it.lueur, place(p.x, p.y, p.z - 0.002));
-    else so.geo(new THREE.TorusGeometry(r, 0.0038, 5, 26), o.ancien ? M.CHROME : M.ALU, o.ancien ? 0xdfe3e8 : ALU, place(p.x, p.y, p.z - 0.002));
-    const couronne = tours && it.couronne !== null;
-    if (couronne) so.geo(new THREE.RingGeometry(r * 0.7, r * 0.96, 26), M.TISSU, it.couronne!, place(p.x, p.y, p.z - 0.002));
-    for (let k = 0; k <= 8; k++) {
-      const a = 3.93 - (k / 8) * 4.71, rouge = tours && k >= 7, d = r * 0.83, mat = place(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + 0.003, 0, 0, a);
-      so.geo(new THREE.PlaneGeometry(r * 0.2, 0.0038), M.TISSU, rouge && !couronne ? 0xff4030 : couronne ? 0x101114 : clair ? 0x17181b : 0xe8edf4, mat);
-      lum.geo(new THREE.PlaneGeometry(r * 0.2, 0.004), 0, rouge ? 0xff4a36 : 0xdfe9ff, mat.clone().setPosition(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + 0.005));
-    }
-    lum.geo(new THREE.RingGeometry(r * 0.965, r * 1.01, 26), 0, it.lueur, place(p.x, p.y, p.z + 0.004));
-  };
-  /** Petit cadran secondaire (température, pression, montre), aiguille fixe. */
-  const petit = (x: number, y: number, z: number, r: number, angle: number) => {
-    so.geo(new THREE.CircleGeometry(r, 16), M.LAQUE, it.fond, place(x, y, z));
-    so.geo(new THREE.RingGeometry(r * 0.92, r * 1.06, 16), o.ancien ? M.CHROME : M.ALU, ALU, place(x, y, z + 0.002));
-    lum.geo(new THREE.RingGeometry(r * 0.94, r * 1.02, 16), 0, it.lueur, place(x, y, z + 0.005));
-    for (const a of [-0.5, 0.65, Math.PI / 2, 2.5, 3.64]) for (const [dest, dz] of [[so, 0.002], [lum, 0.005]] as const) dest.geo(new THREE.PlaneGeometry(r * 0.24, r * 0.08), dest === so ? M.TISSU : 0, clair ? 0x17181b : 0xdfe9ff, place(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75, z + dz, 0, 0, a));
-    for (const [dest, dz] of [[so, 0.003], [lum, 0.006]] as const) dest.geo(new THREE.PlaneGeometry(r * 0.8, r * 0.09), dest === so ? M.TISSU : 0, 0xff5a2c, place(x + Math.cos(angle) * r * 0.3, y + Math.sin(angle) * r * 0.3, z + dz, 0, 0, angle));
-  };
   /** Casquette ronde de demi-largeur `d`, ouverte vers le conducteur. */
   const casquette = (x: number, d: number, tube: number, haut = 0.096) => so.geo(new THREE.TorusGeometry(d, tube, 6, 16, Math.PI).scale(1, haut / d, 1.9), M.PLASTIQUE, 0x17181b, place(x, yCad - 0.022, zCad - 0.008));
   /** Petit affichage texte : trois barrettes. */
@@ -284,6 +340,18 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       so.geo(new THREE.CylinderGeometry(0.082, 0.09, 0.05, 24).rotateX(Math.PI / 2).scale(1.75, 1, 1), M.PLASTIQUE, 0x101114, place(xS, y, z - 0.032));
       cadran(new THREE.Vector3(xS, y, z), 0.064, false);
       for (const s of [-1, 1]) petit(xS + s * 0.1, y - 0.008, z - 0.003, 0.028, s < 0 ? 2.2 : 1);
+      break;
+    }
+    case "feutre": {
+      // Grande casquette galbée d'une pièce avec la planche, plus haute que large, qui retombe en pente douce.
+      const L = dw + 0.012, H = 0.088, arc = (l: number, h0: number, bas: number, n = 18) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * (1 - i / n), cs = Math.cos(a), sn = Math.sin(a); return new THREE.Vector2(Math.sign(cs) * Math.abs(cs) ** 0.62 * l, bas + (h0 - bas) * sn ** 0.62); });
+      const forme = new THREE.Shape([...arc(L + 0.012, H, -0.075), ...arc(L - 0.008, H - 0.014, -0.075).reverse()]);
+      so.geo(new THREE.ExtrudeGeometry(forme, { depth: 0.1, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelSegments: 1 }), M.TISSU, it.planche, place(xC, yCad, zCad - 0.052));
+      so.geo(new THREE.ShapeGeometry(new THREE.Shape(arc(L - 0.004, H - 0.01, -0.075))), M.PLASTIQUE, 0x0b0c0e, place(xC, yCad, zCad - 0.016));
+      const e = 0.057; cadran(en(e, 0.008), 0.053, true); cadran(en(-e, 0.008), 0.053, false);
+      petit(xC - 0.133, yCad - 0.036, zCad, 0.0235, 1.7); petit(xC + 0.133, yCad - 0.036, zCad, 0.0235, null); suralim = new THREE.Vector3(xC + 0.133, yCad - 0.036, zCad + 0.003);
+      // Témoins entre les deux grands cadrans.
+      [0x4fd08a, 0xff4a36, 0x3a7bff].forEach((teinte, i) => { const y = yCad + [0.058, -0.034, -0.046][i]; so.geo(new THREE.CircleGeometry(0.0052, 10), M.LAQUE, new THREE.Color(teinte).multiplyScalar(0.28).getHex(), place(xC, y, zCad)); });
       break;
     }
     case "ecran": break;
@@ -365,8 +433,16 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     }
   }
   so.geo(galet(Math.min(0.19, wPlancher * 0.24), 0.19, 0.32, 0.04, seg), M.PLASTIQUE, 0x1a1b1f, place(0, yPl + 0.19, zB + 0.1, -0.5));
-  if (it.ecran !== "horizontal" && it.ecran !== "vertical" && !it.centre) for (const x of [-0.045, 0.045]) { so.geo(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), M.ALU, ALU, place(x, yB - 0.188, zB - 0.056, 2.12)); lum.geo(new THREE.RingGeometry(0.02, 0.023, 14), 0, it.lueur, place(x, yB - 0.192, zB - 0.048, 0.55)); }
-  if (it.levier === "manuel") { so.geo(new THREE.CylinderGeometry(0.008, 0.01, 0.14, 8), M.ALU, ALU, place(0.0, yPl + 0.3, zOeil - 0.2, -0.2)); so.geo(new THREE.SphereGeometry(0.026, 12, 8), M.LAQUE, 0x0c0d0f, place(0, yPl + 0.375, zOeil - 0.215)); }
+  if (it.ecran !== "horizontal" && it.ecran !== "vertical" && !it.centre && !feutre) for (const x of [-0.045, 0.045]) { so.geo(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), M.ALU, ALU, place(x, yB - 0.188, zB - 0.056, 2.12)); lum.geo(new THREE.RingGeometry(0.02, 0.023, 14), 0, it.lueur, place(x, yB - 0.192, zB - 0.048, 0.55)); }
+  if (feutre) {
+    // Tunnel tendu de feutre, grille métallique à fentes, tige fine et boule noire, frein à main.
+    const zL = zOeil - 0.2, yT = yPl + 0.262, wT = Math.min(0.19, wPlancher * 0.25);
+    so.geo(galet(wT, 0.12, 0.5, 0.02, seg), M.TISSU, it.bas, place(0, yT - 0.063, zL + 0.06));
+    so.geo(new THREE.BoxGeometry(0.075, 0.006, 0.09), M.ALU, 0xc6cad0, place(0, yT, zL));
+    for (const x of [-0.022, 0, 0.022]) so.geo(new THREE.BoxGeometry(0.008, 0.0015, 0.066), M.PLASTIQUE, 0x08090a, place(x, yT + 0.0032, zL)); so.geo(new THREE.BoxGeometry(0.052, 0.0015, 0.008), M.PLASTIQUE, 0x08090a, place(0, yT + 0.0034, zL));
+    so.geo(new THREE.CylinderGeometry(0.0048, 0.0056, 0.14, 8), M.CHROME, 0xdfe3e8, place(0, yT + 0.07, zL + 0.004, 0.06)); so.geo(new THREE.SphereGeometry(0.021, 14, 10), M.LAQUE, 0x08090a, place(0, yT + 0.15, zL + 0.009));
+    so.geo(new THREE.CylinderGeometry(0.012, 0.014, 0.2, 8).rotateX(Math.PI / 2), M.PLASTIQUE, 0x141518, place(-wT * 0.36, yT + 0.03, zL + 0.2, 0.28));
+  } else if (it.levier === "manuel") { so.geo(new THREE.CylinderGeometry(0.008, 0.01, 0.14, 8), M.ALU, ALU, place(0.0, yPl + 0.3, zOeil - 0.2, -0.2)); so.geo(new THREE.SphereGeometry(0.026, 12, 8), M.LAQUE, 0x0c0d0f, place(0, yPl + 0.375, zOeil - 0.215)); }
   else if (it.levier === "selecteur") { so.geo(galet(0.045, 0.08, 0.06, 0.018, 1), M.LAQUE, 0x0c0d0f, place(0, yPl + 0.3, zOeil - 0.18, -0.25)); so.geo(new THREE.BoxGeometry(0.08, 0.008, 0.12), M.ALU, ALU, place(0, yPl + 0.258, zOeil - 0.18)); }
   else so.geo(new THREE.CylinderGeometry(0.028, 0.03, 0.016, 16), M.ALU, ALU, place(0, yPl + 0.262, zOeil - 0.18));
   so.geo(galet(Math.min(0.15, wPlancher * 0.2), 0.06, 0.28, 0.025, seg), M.TISSU, CUIR, place(0, yPl + 0.26, zOeil + 0.12));
@@ -449,8 +525,17 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     const xP = Math.max(0.22, demiIntPlage(z0, z1, yPl + hP * 0.5, 0.095) - 0.025);
     // Au droit de la roue arrière, seul le haut du panneau continue : sa garniture se verrait dans le passage de roue.
     const zArche = Math.max(z0 + 0.3, Math.min(z1, c.zEssAr - c.arche - 0.02)), yHaut = yPl + hP + 0.02, yArche = m.r + c.arche + 0.02;
-    so.geo(new THREE.BoxGeometry(0.045, hP, zArche - z0, 1, 4, 10), M.TISSU, GARNI, place(s * xP, yPl + hP * 0.5 + 0.02, (z0 + zArche) / 2));
+    so.geo(new THREE.BoxGeometry(0.045, hP, zArche - z0, 1, 4, 10), feutre ? M.LAQUE : M.TISSU, GARNI, place(s * xP, yPl + hP * 0.5 + 0.02, (z0 + zArche) / 2));
     if (z1 - zArche > 0.02 && yHaut - yArche > 0.03) so.geo(new THREE.BoxGeometry(0.045, yHaut - yArche, z1 - zArche + 0.02), M.TISSU, GARNI, place(s * xP, (yHaut + yArche) / 2, (zArche + z1) / 2 - 0.01));
+    if (feutre) {
+      // Contre-porte de composite nu : creux, cordelette en guise de poignée, manivelle de vitre.
+      const xF = s * (xP - 0.0235), zP = Math.min(z1 - 0.25, zOeil), yP = yPl + hP * 0.5;
+      so.geo(new THREE.BoxGeometry(0.003, hP * 0.42, 0.36), M.LAQUE, 0x121310, place(xF, yP, zP));
+      const p = [new THREE.Vector3(s * (xP - 0.028), yP - 0.06, zP + 0.15), new THREE.Vector3(s * (xP - 0.036), yP - 0.03, zP), new THREE.Vector3(s * (xP - 0.028), yP + 0.03, zP - 0.15)];
+      so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 8, 0.003, 5), M.TISSU, 0xc9ccd2, place(0, 0, 0));
+      so.geo(new THREE.BoxGeometry(0.012, 0.014, 0.09), M.PLASTIQUE, 0x141518, place(s * (xP - 0.036), yP + 0.02, zP - 0.24, 0.7)); so.geo(new THREE.CylinderGeometry(0.009, 0.009, 0.03, 8).rotateZ(Math.PI / 2), M.PLASTIQUE, 0x141518, place(s * (xP - 0.05), yP - 0.008, zP - 0.206));
+      continue;
+    }
     so.geo(galet(0.08, 0.045, (z1 - z0) * 0.52, 0.02, 1), M.TISSU, CUIR, place(s * (xP - 0.035), yPl + hP * 0.56, Math.min(z1 - 0.2, zOeil + 0.05)));
     so.geo(new THREE.BoxGeometry(0.012, 0.02, 0.085), M.ALU, ALU, place(s * (xP - 0.028), yPl + hP * 0.72, Math.max(z0 + 0.15, zOeil - 0.18)));
     so.geo(new THREE.BoxGeometry(0.01, Math.min(0.03, it.hautDecor), (z1 - z0) * 0.6), matDecor, it.teinteDecor, place(s * (xP - 0.022), yPl + hP * 0.84, zc));
@@ -516,12 +601,17 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     vo.geo(jante, bois ? M.LAQUE : M.TISSU, bois ? 0x6a3c1c : 0x101114);
     if (it.repere !== null) vo.geo(new THREE.BoxGeometry(0.012, aplati ? 0.012 : 0.033, 0.034), M.TISSU, it.repere, place(0, aplati ? R * 0.886 : R, 0));
   }
-  if (bois || o.ancien) vo.geo(new THREE.CylinderGeometry(0.034, 0.042, 0.03, 18).rotateX(Math.PI / 2), M.LAQUE, 0x0c0d0f, place(0, 0, 0.012));
+  if (feutre) {
+    // Moyeu plat à bouton jaune uni, six vis.
+    vo.geo(new THREE.CylinderGeometry(0.04, 0.046, 0.018, 20).rotateX(Math.PI / 2), M.PLASTIQUE, 0x141518, place(0, 0, 0.01)); vo.geo(new THREE.CylinderGeometry(0.0225, 0.0235, 0.01, 20).rotateX(Math.PI / 2), M.LAQUE, 0xe8b70c, place(0, 0, 0.022));
+    for (let i = 0; i < 6; i++) vo.geo(new THREE.CircleGeometry(0.0032, 8), M.ALU, ALU, place(Math.cos(i * 1.047 + 0.52) * 0.032, Math.sin(i * 1.047 + 0.52) * 0.032, 0.0195));
+  } else if (bois || o.ancien) vo.geo(new THREE.CylinderGeometry(0.034, 0.042, 0.03, 18).rotateX(Math.PI / 2), M.LAQUE, 0x0c0d0f, place(0, 0, 0.012));
   else vo.geo(galet(0.1, 0.075, 0.035, 0.025, 2), M.PLASTIQUE, 0x17181b, place(0, -0.005, 0.012));
   const branches = it.volant === "deux" || it.volant === "demi" ? [-0.06, Math.PI + 0.06] : [bois ? 0.2 : 0.12, Math.PI - (bois ? 0.2 : 0.12), -Math.PI / 2];
   for (const a of branches) {
     const bas = a === -Math.PI / 2, bout = bas && (it.meplat || it.volant === "aplati") ? R * 0.78 : R, l = bout - 0.032, d = 0.032 + l / 2 - 0.004;
-    if (bois || o.ancien) {
+    if (feutre) vo.geo(galet(l + 0.006, 0.036, 0.009, 0.004, 1), M.PLASTIQUE, 0x1a1b1f, place(Math.cos(a) * d, Math.sin(a) * d, 0.006, 0, 0, a));
+    else if (bois || o.ancien) {
       // Branche de tôle polie percée de trois trous.
       vo.geo(new THREE.BoxGeometry(l, 0.022, 0.006), M.ALU, 0xd3d7dd, place(Math.cos(a) * d, Math.sin(a) * d, 0.004, 0, 0, a));
       for (let k = 0; k < 3; k++) { const e = 0.062 + (k * (R - 0.09)) / 2.6; vo.geo(new THREE.CircleGeometry(0.0062 - k * 0.0008, 10), M.PLASTIQUE, 0x0a0a0c, place(Math.cos(a) * e, Math.sin(a) * e, 0.0078)); }
@@ -532,7 +622,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       vo.geo(new THREE.BoxGeometry(bas && it.branches ? 0.085 : bas ? 0.05 : 0.045, bas && it.branches ? 0.022 : 0.014, 0.004), metal ? M.ALU : M.LAQUE, metal ? ALU : 0x34373d, place(Math.cos(a) * (bas ? 0.09 : 0.08), Math.sin(a) * (bas ? 0.09 : 0.08), 0.016, 0, 0, a));
     }
   }
-  const ai = new Soupe(), L_AIG = it.combine === "ecran" || barquette ? 0.037 : it.combine === "cinq" || it.combine === "trois" || it.combine === "dalle" ? 0.043 : 0.047;
+  const ai = new Soupe(), L_AIG = it.combine === "ecran" || barquette ? 0.037 : it.combine === "cinq" || it.combine === "trois" || it.combine === "dalle" || feutre ? 0.043 : 0.047;
   ai.geo(new THREE.BoxGeometry(L_AIG, 0.004, 0.003), M.PLASTIQUE, 0xff5a2c, place(L_AIG / 2 - 0.0055, 0, 0));
   ai.geo(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 12).rotateX(Math.PI / 2), M.PLASTIQUE, 0x0a0a0c);
   const zVol = Math.max(zCad + (barquette ? 0.12 : 0.16), zOeil - 0.42);
@@ -546,7 +636,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   return {
     pieces: { fixe: gFixe.pieces, nuit: gNuit.pieces },
     fixe: gFixe.opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, yVol, zVol), inclVolant,
-    aiguille: geometries(ai).opaque, cadrans, nuit: gNuit.opaque, oeil: [xC, yOeil, zOeil],
+    aiguille: geometries(ai).opaque, cadrans, suralim, echelles, nuit: gNuit.opaque, oeil: [xC, yOeil, zOeil],
     toit: decouvert ? 99 : plafondBoite(zOeil - 0.06, zOeil + 0.2, Math.abs(xC) + 0.08), siege: [Math.max(yPl + 0.12, yOeil - 0.74), zSiege],
   };
 }

@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { Atelier } from "./formes.ts";
 import { ModelePietons } from "./modelePietons.ts";
+import { flaner, humeur } from "./flanerie.ts";
 import { type Pieton, tirerTenue } from "./pietons.ts";
 import { estTaxi, RAYON_RELAIS, type MissionLivraison, type PointRelais } from "./livraisons.ts";
 
@@ -81,6 +82,7 @@ export class BalisesLivraison {
   private gens: Pieton[] = [];
   private attendue = "";
 
+  private tClients = 0;
   constructor(scene: THREE.Scene) {
     const geoAnneau = new THREE.RingGeometry(RAYON_RELAIS * 0.68, RAYON_RELAIS * 0.82, 32).rotateX(-Math.PI / 2);
     const geoColonne = new THREE.CylinderGeometry(RAYON_RELAIS * 0.68, RAYON_RELAIS * 0.74, 34, 24, 1, true);
@@ -130,10 +132,12 @@ export class BalisesLivraison {
       // Devant l'abri, tournés vers la route ; aux relais (piste d'essai), entre la route et l'aire
       this.gens = r ? Array.from({ length: attente!.passagers }, (_, i) => {
         const la = bord ? bord + 0.42 : -2.6, lo = (bord ? 0.9 : -1.2) + i * (bord ? 0.62 : 0.8), x = r.x + Math.sin(r.cap) * lo + Math.cos(r.cap) * la, z = r.z - Math.cos(r.cap) * lo + Math.sin(r.cap) * la;
-        return { actif: true, x, y: hauteurSol(x, z), z, cap: r.cap + (bord ? -1 : 1) * Math.PI / 2, phase: 0, vit: 0, s: i * 2, sens: i % 2 ? 1 : -1, pose: i ? (["discute", "telephone", "discute"] as const)[i - 1] : "hele", tenue: tirerTenue(hasard) } as Pieton;
+        return { actif: true, x, y: hauteurSol(x, z), z, cap: r.cap + (bord ? -1 : 1) * Math.PI / 2, phase: 0, vit: 0, s: i * 2, sens: i % 2 ? 1 : -1, pose: i ? (["discute", "telephone", "discute"] as const)[i - 1] : "hele", tenue: tirerTenue(hasard), droit: 1, ...humeur(hasard) } as Pieton;
       }) : [];
       if (!this.gens.length) this.clients.suivre(this.gens, temps);
     }
+    const dt = Math.max(0, Math.min(0.1, temps - this.tClients)); this.tClients = temps;
+    for (const g of this.gens) flaner(g, dt, Math.random, false);
     if (this.gens.length) this.clients.suivre(this.gens, temps);
     for (let i = idx; i < MAX_BALISES; i++) {
       this.slots[i].groupe.visible = false;

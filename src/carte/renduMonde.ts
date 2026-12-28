@@ -5,6 +5,7 @@ import { Atelier, place, toon } from "../formes.ts";
 import type { Obstacle } from "../chocs.ts";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
 import { construireGarage } from "../modeleGarage.ts";
+import { DecorFonds } from "../modeleFonds.ts";
 import { construireLieux } from "../modeleLieux.ts";
 import { construireRelais } from "../modeleRelais.ts";
 import { construireStation } from "../modeleStation.ts";
@@ -12,6 +13,7 @@ import { borne, lisse, melange } from "../physique/maths.ts";
 import { brasA, brasIsole, coinsCarrefour, raccordsGiratoire, rayonAnneau, trianglesCarrefour } from "./carrefours.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
+import { DecorReel } from "./renduReel.ts";
 import type { SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 
 const TAILLE_CHUNK = 240;
@@ -487,17 +489,34 @@ class LotCassable {
 /** Côté (m) des tuiles dans lesquelles sont découpés les grands maillages fixes. */
 const TUILE = 1500;
 
+/** Quadrilatère de ruban (deux triangles) en attente d'assemblage : sans objet three.js, le chargement est bien plus court. */
+interface Quad { p: number[]; uv?: number[]; c?: number[] }
+function assemblerQuads(l: readonly Quad[]): THREE.BufferGeometry {
+  const n = l.length, pos = new Float32Array(n * 18), nor = new Float32Array(n * 18), uv = l[0].uv && new Float32Array(n * 12), col = l[0].c && new Float32Array(n * 18);
+  l.forEach((q, i) => {
+    const p = q.p; pos.set(p, i * 18); if (uv) uv.set(q.uv!, i * 12); if (col) col.set(q.c!, i * 18);
+    for (let t = 0; t < 18; t += 9) {
+      const ax = p[t + 3] - p[t], ay = p[t + 4] - p[t + 1], az = p[t + 5] - p[t + 2], bx = p[t + 6] - p[t], by = p[t + 7] - p[t + 1], bz = p[t + 8] - p[t + 2];
+      const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, d = Math.hypot(x, y, z) || 1;
+      for (let k = 0; k < 9; k += 3) { const o = i * 18 + t + k; nor[o] = x / d; nor[o + 1] = y / d; nor[o + 2] = z / d; }
+    }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  if (uv) g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); if (col) g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
 /**
  * Découpe un grand maillage fixe en tuiles, pour que la carte graphique n'ait à dessiner que celles qui sont devant la
  * caméra (ou sous la lumière). Les tuiles partagent les sommets du maillage d'origine : pas de copie, et une
  * retouche des sommets (`LotCassable`) reste visible.
  */
-function decouperEnTuiles(m: THREE.Mesh): THREE.Mesh[] {
+function decouperEnTuiles(m: THREE.Mesh, cote = TUILE): THREE.Mesh[] {
   const geo = m.geometry, pos = geo.getAttribute("position").array, idx = geo.getIndex()?.array;
   const nb = idx ? idx.length : pos.length / 3, tuiles = new Map<string, number[]>();
   for (let i = 0; i < nb; i += 3) {
     const a = idx ? idx[i] : i, b = idx ? idx[i + 1] : i + 1, c = idx ? idx[i + 2] : i + 2;
-    const cle = `${Math.floor(pos[a * 3] / TUILE)},${Math.floor(pos[a * 3 + 2] / TUILE)}`;
+    const cle = `${Math.floor(pos[a * 3] / cote)},${Math.floor(pos[a * 3 + 2] / cote)}`;
     const l = tuiles.get(cle);
     if (l) l.push(a, b, c); else tuiles.set(cle, [a, b, c]);
   }
@@ -667,6 +686,10 @@ const FEU_VIF = [0xff2a1c, 0xffa31a, 0x2dff86].map((c) => new THREE.Color(c)), F
 export class DecorProcedural {
   readonly groupe = new THREE.Group();
   private donnees: DonneesMonde;
+  /** Carte réelle : bâtiments, eaux et arbres à part ; terrain à mailles de 5 m. */
+  private reel: DecorReel | null = null;
+  private segChunk: number;
+  private grilleNoeuds = new Map<string, DonneesMonde["noeuds"]>();
   private carte: Carte;
   private zoneVille: ZoneRect;
   private matTerrain: THREE.MeshStandardMaterial;
@@ -720,6 +743,8 @@ export class DecorProcedural {
     this.donnees = donnees;
     this.carte = carte;
     this.zoneVille = empriseVille(donnees);
+    this.segChunk = donnees.reel ? 48 : SEG_CHUNK;
+    for (const nd of donnees.noeuds) { const r = (nd.rayon ?? 0) + 2; for (let i = Math.floor((nd.x - r) / 64); i <= Math.floor((nd.x + r) / 64); i++) for (let j = Math.floor((nd.z - r) / 64); j <= Math.floor((nd.z + r) / 64); j++) { const k = `${i},${j}`, l = this.grilleNoeuds.get(k); if (l) l.push(nd); else this.grilleNoeuds.set(k, [nd]); } }
 
     this.matTerrain = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -836,12 +861,13 @@ export class DecorProcedural {
     const matEau = creerEauShader();
     this.eau = new THREE.Mesh(geoEau, matEau);
     this.eau.position.y = 0;
+    this.eau.visible = !donnees.reel;
     this.groupe.add(this.eau);
     this.geometriesDispose.push(geoEau);
     this.materiauxDispose.push(matEau);
 
     this.construireHorizon();
-    this.construireEsplanadeVille();
+    if (!donnees.reel) this.construireEsplanadeVille();
     this.construireRoutesEtOuvrages();
     this.construireBatiments();
     this.construireStations();
@@ -851,7 +877,7 @@ export class DecorProcedural {
       if (!(m instanceof THREE.Mesh) || m instanceof THREE.InstancedMesh || m === this.eau) continue;
       const geo: THREE.BufferGeometry = m.geometry;
       if ((geo.getIndex() ?? geo.getAttribute("position")).count < 9000 || Array.isArray(m.material)) continue;
-      const tuiles = decouperEnTuiles(m);
+      const tuiles = decouperEnTuiles(m, donnees.reel ? 700 : TUILE);
       if (tuiles.length < 2) { for (const t of tuiles) t.geometry.dispose(); continue; }
       this.groupe.remove(m); this.geometriesDispose.push(geo); this.groupe.add(...tuiles);
     }
@@ -870,6 +896,7 @@ export class DecorProcedural {
   }
 
   private couleurTerrain(x: number, z: number, y: number, pente: number): [number, number, number] {
+    if (this.donnees.reel) return this.donnees.reel.couleurSol(x, z);
     const b = this.donnees.lireBiome(x, z, y);
     const base = COUL_BIOME[b];
     const varBruit = (hash2(x * 0.03, z * 0.03) - 0.5) * 0.055;
@@ -942,7 +969,7 @@ export class DecorProcedural {
   }
 
   private creerChunk(cx: number, cz: number): ChunkEnt {
-    const groupe = new THREE.Group();
+    const groupe = new THREE.Group(), SEG_CHUNK = this.segChunk;
     const x0 = cx * TAILLE_CHUNK, z0 = cz * TAILLE_CHUNK;
     const geo = new THREE.PlaneGeometry(TAILLE_CHUNK, TAILLE_CHUNK, SEG_CHUNK, SEG_CHUNK).rotateX(-Math.PI / 2);
     geo.translate(x0 + TAILLE_CHUNK / 2, 0, z0 + TAILLE_CHUNK / 2);
@@ -1022,7 +1049,7 @@ export class DecorProcedural {
 
   /** Vrai si (x, z) est sur le plateau d'un carrefour (marge en mètres au-delà du rayon). */
   private dansPlateau(x: number, z: number, marge = 0): boolean {
-    for (const nd of this.donnees.noeuds) {
+    for (const nd of this.grilleNoeuds.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) ?? []) {
       if (Math.hypot(x - nd.x, z - nd.z) < (nd.rayon ?? 0) + marge) return true;
     }
     return false;
@@ -1030,8 +1057,10 @@ export class DecorProcedural {
 
   private construireRoutesEtOuvrages() {
     const parBloc = new Map<string, THREE.BufferGeometry[]>();
-    const ajoutBloc = (cleMat: string, x: number, z: number, geo: THREE.BufferGeometry) => {
+    const quadsBloc = new Map<string, Quad[]>(), quadsTrottoirs: Quad[] = [];
+    const ajoutBloc = (cleMat: string, x: number, z: number, geo: THREE.BufferGeometry | Quad) => {
       const k = `${cleMat}:${Math.floor(x / TAILLE_BLOC)},${Math.floor(z / TAILLE_BLOC)}`;
+      if (!(geo instanceof THREE.BufferGeometry)) { const q = quadsBloc.get(k); if (q) q.push(geo); else quadsBloc.set(k, [geo]); if (!parBloc.has(k)) parBloc.set(k, []); return; }
       const l = parBloc.get(k); if (l) l.push(geo); else parBloc.set(k, [geo]);
     };
 
@@ -1048,19 +1077,16 @@ export class DecorProcedural {
       x2R: number, y2R: number, z2R: number,
       v0: number, v1: number,
       uScale = 1,
-    ) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute([
+    ): Quad => ({
+      p: [
         x1L, y1L, z1L, x1R, y1R, z1R, x2L, y2L, z2L,
         x1R, y1R, z1R, x2R, y2R, z2R, x2L, y2L, z2L,
-      ], 3));
-      g.setAttribute("uv", new THREE.Float32BufferAttribute([
+      ],
+      uv: [
         0, v0, uScale, v0, 0, v1,
         uScale, v0, uScale, v1, 0, v1,
-      ], 2));
-      g.computeVertexNormals();
-      return g;
-    };
+      ],
+    });
     /** Quadrilatère orienté vers le haut quel que soit le côté de la route. */
     const quadCote = (
       c: number,
@@ -1079,22 +1105,16 @@ export class DecorProcedural {
       x2R: number, y2R: number, z2R: number,
       c1: [number, number, number],
       c2: [number, number, number],
-    ) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(c > 0 ? [
+    ): Quad => ({
+      p: c > 0 ? [
         x1L, y1L, z1L, x1R, y1R, z1R, x2L, y2L, z2L,
         x1R, y1R, z1R, x2R, y2R, z2R, x2L, y2L, z2L,
       ] : [
         x1R, y1R, z1R, x1L, y1L, z1L, x2R, y2R, z2R,
         x1L, y1L, z1L, x2L, y2L, z2L, x2R, y2R, z2R,
-      ], 3));
-      g.setAttribute("color", new THREE.Float32BufferAttribute([
-        ...c1, ...c1, ...c2,
-        ...c1, ...c2, ...c2,
-      ], 3));
-      g.computeVertexNormals();
-      return g;
-    };
+      ],
+      c: [...c1, ...c1, ...c2, ...c1, ...c2, ...c2],
+    });
 
     const ajouterRuban = (r: TronconRoute) => {
       const demi = r.largeur / 2;
@@ -1103,7 +1123,7 @@ export class DecorProcedural {
       const estCircuit = r.id.startsWith("circuit-");
       const cleMat = r.surface === "bitume" && r.voies >= 4 ? "autoroute" : r.surface;
       const largAcc = estCircuit ? 2.2 : r.surface === "bitume" ? 1.5 : 0.9;
-      const largTalus = 15.0;
+      const largTalus = this.donnees.reel ? 6 : 15.0;
       const nPts = r.points.length;
       const total = r.points[nPts - 1].s;
       const nA = r.noeudDepart !== undefined ? noeuds[r.noeudDepart] : undefined;
@@ -1111,9 +1131,10 @@ export class DecorProcedural {
       const rA = (nA?.rayon ?? 0) + 0.5, rB = (nB?.rayon ?? 0) + 0.5;
       // Les rubans d'un même plateau sont coplanaires : la voie la plus importante passe au-dessus
       const lift0 = 0.018 + (5 - r.importance) * 0.003;
+      const PRES = this.donnees.reel ? 60 : 190;
       const horsPlateau = (p: { s: number }) => p.s >= rA && total - p.s >= rB;
-      const pres = (p: { s: number }) => p.s < rA + 190 || total - p.s < rB + 190;
-      let passageDebut = Boolean(this.donnees.noeuds[r.noeudDepart ?? -1]?.feux), passageFin = Boolean(this.donnees.noeuds[r.noeudArrivee ?? -1]?.feux);
+      const pres = (p: { s: number }) => p.s < rA + PRES || total - p.s < rB + PRES;
+      let passageDebut = Boolean(nA?.feux || nA?.voie), passageFin = Boolean(nB?.feux || nB?.voie);
 
       for (let i = 0; i < nPts - 1; i += pas) {
         const j = Math.min(nPts - 1, i + pas);
@@ -1140,16 +1161,16 @@ export class DecorProcedural {
           const hA = tab ? tab[i] : 0, hB = tab ? tab[j] : 0;
           if (hA <= 0 && hB <= 0) continue;
           const pt = (p: typeof a, d: number, h: number): [number, number, number] => [p.x - p.tz * d * c, p.y + h, p.z + p.tx * d * c];
-          const dI = demi, dB = demi + 0.3, dO = demi + LARGEUR_TROTTOIR;
+          const rive = this.donnees.reel ? -0.3 : 0, dI = demi, dB = demi + 0.3, dO = demi + LARGEUR_TROTTOIR;
           const face = (p1: [number, number, number], p2: [number, number, number], p3: [number, number, number], p4: [number, number, number], coul: number) => {
             // p1,p2 au point a (intérieur, extérieur) ; p3,p4 au point b
-            const g = c > 0 ? quadRuban(...p1, ...p2, ...p3, ...p4, 0, 1) : quadRuban(...p2, ...p1, ...p4, ...p3, 0, 1);
-            trottoirs.ajouter(g, coul);
+            const { p } = c > 0 ? quadRuban(...p1, ...p2, ...p3, ...p4, 0, 1) : quadRuban(...p2, ...p1, ...p4, ...p3, 0, 1), k = new THREE.Color(coul), t = [k.r, k.g, k.b];
+            quadsTrottoirs.push({ p, c: [...t, ...t, ...t, ...t, ...t, ...t] });
           };
           face(pt(a, dI, lift), pt(a, dI, hA), pt(b, dI, lift), pt(b, dI, hB), 0xa9a59b);      // face de bordure côté rue
           face(pt(a, dI, hA), pt(a, dB, hA), pt(b, dI, hB), pt(b, dB, hB), 0xb2aea4);          // pierre de bordure
           face(pt(a, dB, hA), pt(a, dO, hA), pt(b, dB, hB), pt(b, dO, hB), 0xd2cec5);          // dalle du trottoir
-          face(pt(a, dO, hA), pt(a, dO, 0), pt(b, dO, hB), pt(b, dO, 0), 0xa9a59b);            // rive côté façades
+          face(pt(a, dO, hA), pt(a, dO, rive), pt(b, dO, hB), pt(b, dO, rive), 0xa9a59b);            // rive côté façades
         }
 
         // Bords : surlargeur d'aire éventuelle, puis trottoir (ville) ou accotement + talus (hors ville)
@@ -1553,6 +1574,7 @@ export class DecorProcedural {
 
     for (const [key, geos] of parBloc) {
       const matCle = key.split(":")[0];
+      const quads = quadsBloc.get(key); if (quads) geos.push(assemblerQuads(quads));
       const merged = mergeGeometries(geos);
       for (const g of geos) g.dispose();
       if (!merged) continue;
@@ -1570,6 +1592,7 @@ export class DecorProcedural {
       this.groupe.add(m);
     }
 
+    if (quadsTrottoirs.length) { const m = new THREE.Mesh(assemblerQuads(quadsTrottoirs), this.matDecor); m.receiveShadow = true; this.groupe.add(m); }
     for (const at of [ouvrages, chevrons, trottoirs, mobilier]) {
       const geo = at.geometrie();
       if (!geo) continue;
@@ -1614,6 +1637,7 @@ export class DecorProcedural {
   }
 
   private construireBatiments() {
+    if (this.donnees.reel) { this.reel = new DecorReel(this.donnees, this.carte, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, bitume: this.matRoutes.bitume, arbre: this.geoArbreVille }); this.groupe.add(this.reel.groupe); return; }
     const ilots = new Map<number, { etages: Facades; rdc: Facades }>();
     const toits = new Atelier();
     let nbVille = 0;
@@ -1679,16 +1703,20 @@ export class DecorProcedural {
     this.ateliers = []; this.construireGarages();
   }
 
+  private fonds?: DecorFonds;
   private construireRelais() {
     for (const r of this.donnees.relais) {
       this.groupe.add(construireRelais(r, (x, z) => this.carte.hauteurSol(x, z)));
     }
     this.groupe.add(construireLieux(this.donnees.lieux, (x, z) => this.carte.hauteurSol(x, z)));
+    this.fonds = new DecorFonds(this.carte); this.groupe.add(this.fonds.groupe);
   }
 
   suivre(pos: THREE.Vector3, temps: number, toutCharger = false) {
     this.tick++;
     this.eau.material.uniforms.uTemps.value = temps;
+    this.reel?.suivre(pos.x, pos.z);
+    this.fonds?.suivre(pos.x, pos.z);
     const cx0 = Math.floor(pos.x / TAILLE_CHUNK);
     const cz0 = Math.floor(pos.z / TAILLE_CHUNK);
     let manquants = this.tick % 15 === 0 || toutCharger || cx0 !== this.dernierCx || cz0 !== this.dernierCz || this.resteACreer;
@@ -1811,6 +1839,7 @@ export class DecorProcedural {
     this.eau.material.uniforms.uNuit.value = nuit;
     if (astre) (this.eau.material.uniforms.uSoleil.value as THREE.Vector3).copy(astre).normalize();
     this.matFacade.emissiveIntensity = nuit * 0.8;
+    this.fonds?.mettreNuit(nuit);
     this.matRdc.emissiveIntensity = nuit * 0.3;
     const t = 0.42 + 0.58 * nuit;
     this.matTetes.color.setRGB(t, t * 0.94, t * 0.72);

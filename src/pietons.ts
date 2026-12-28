@@ -1,5 +1,6 @@
 import { HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR } from "./carte/mondeProcedural.ts";
 import type { TronconRoute } from "./carte/types.ts";
+import { arreter, derive, flaner, humeur, tourner, type Humeur } from "./flanerie.ts";
 
 /**
  * Piétons des villes : ils marchent sur les trottoirs autour du joueur, seuls ou à deux, s'arrêtent pour discuter ou lire leur
@@ -15,9 +16,11 @@ export interface Tenue {
 }
 export interface Menace { x: number; z: number; vx: number; vz: number; cap: number; dl: number; dL: number }
 interface Trottoir { r: TronconRoute; c: number; i0: number; i1: number; s0: number; s1: number }
-export interface Pieton {
+export interface Pieton extends Humeur {
   actif: boolean; t: number; s: number; lat: number; voie: number; sens: number; allure: number; vit: number;
   x: number; y: number; z: number; cap: number; phase: number; pose: "marche" | "telephone" | "discute" | "hele"; fuite: number; tenue: Tenue; k: number;
+  /** Numéro propre, compagnon de marche (et son numéro : les places sont réutilisées), pas de côté en croisant quelqu'un, et droiture du dernier pas. */
+  numero: number; avec?: Pieton; avecNo?: number; evite: number; veille: number; droit: number;
 }
 
 const LAT_MIN = -0.8, LAT_MAX = 3.7, PRES = 28, LOIN = 150, OUBLI = 185;
@@ -44,7 +47,7 @@ export class Pietons {
   readonly gens: Pieton[] = [];
   readonly trottoirs: Trottoir[] = [];
   private grille = new Map<string, number[]>();
-  private h: () => number; private sol: (x: number, z: number) => number; private attente = 0;
+  private h: () => number; private sol: (x: number, z: number) => number; private attente = 0; private numero = 0;
 
   constructor(routes: readonly TronconRoute[], sol: (x: number, z: number) => number, hasard: () => number = Math.random) {
     this.h = hasard; this.sol = sol;
@@ -86,7 +89,7 @@ export class Pietons {
     const libre = () => { let p = this.gens.find((g) => !g.actif); if (!p && this.gens.length < effectif) this.gens.push((p = {} as Pieton)); return p; };
     const creer = (o: Partial<Pieton>) => {
       const p = libre(); if (!p) return;
-      Object.assign(p, { actif: true, t, s, lat: 0.7 + this.h() * 0.55, sens: this.h() < 0.5 ? 1 : -1, allure: 1.05 + this.h() * 0.55, phase: this.h() * 6.28, pose: "marche", fuite: 0, tenue: tirerTenue(this.h), k: T.i0 }, o);
+      Object.assign(p, { actif: true, t, s, lat: 0.65 + this.h() * 1.05, sens: this.h() < 0.5 ? 1 : -1, allure: 1.05 + this.h() * 0.55, phase: this.h() * 6.28, pose: "marche", fuite: 0, tenue: tirerTenue(this.h), k: T.i0, numero: ++this.numero, avec: undefined, avecNo: 0, evite: 0, veille: this.h() * 0.4, droit: 1 }, humeur(this.h), o);
       p.voie = p.lat; p.vit = p.pose === "marche" ? p.allure : 0;
       const q = this.poser(p), d = Math.hypot(p.x - x, p.z - z);
       if (d < dMin || d > LOIN || this.gens.some((g) => g !== p && g.actif && g.t === t && Math.abs(g.s - p.s) < 0.6 && Math.abs(g.lat - p.lat) < 0.5)) { p.actif = false; return; }
@@ -95,7 +98,7 @@ export class Pietons {
     const sorte = this.h();
     if (sorte < 0.14) { if (creer({ pose: "discute", sens: 1, lat: 0.95, s: s - 0.42 })) creer({ pose: "discute", sens: -1, lat: 0.95, s: s + 0.42 }); }
     else if (sorte < 0.24) creer({ pose: "telephone", lat: 2.25 });
-    else if (sorte < 0.42) { const a = creer({ lat: 0.62 }); if (a) creer({ lat: 1.28, sens: a.sens, allure: a.allure }); }
+    else if (sorte < 0.42) { const a = creer({ lat: 0.62 }); if (a) creer({ lat: 1.28, sens: a.sens, allure: a.allure, avec: a, avecNo: a.numero }); }
     else creer({});
   }
 
@@ -114,9 +117,27 @@ export class Pietons {
     for (let i = 0; i < (vide ? effectif * 2 : 2) && this.gens.reduce((n, g) => n + +g.actif, 0) < effectif; i++) this.naitre(x, z, effectif, vide ? 6 : PRES + 30);
   }
 
+  /** Quelqu'un arrive en face ou traîne devant : léger pas de côté, puis retour à sa ligne. */
+  private croiser(p: Pieton, dt: number) {
+    if ((p.veille -= dt) > 0) return; p.veille = 0.35; let vise = 0;
+    for (const g of this.gens) {
+      if (g === p || !g.actif || g.t !== p.t || g.avec === p) continue;
+      const d = (g.s - p.s) * p.sens, e = p.lat - g.lat; if (d < 0.2 || d > 4 || Math.abs(e) > 0.75) continue;
+      vise = (Math.abs(e) > 0.08 ? Math.sign(e) : p.sens) * 0.6; break;
+    }
+    p.evite += (vise - p.evite) * (vise ? 0.6 : 0.25);
+  }
+
   private avancer(p: Pieton, dt: number, menaces: readonly Menace[]) {
     const T = this.trottoirs[p.t], q = this.repere(p);
-    let vs = p.pose === "marche" ? p.sens * p.allure : 0, vl = Math.max(-0.7, Math.min(0.7, (p.voie - p.lat) * 1.5)), urgent = false;
+    const marche = p.pose === "marche", chef = p.avec?.actif && p.avec.numero === p.avecNo && p.avec.t === p.t && marche ? p.avec : null;
+    if (flaner(p, dt, this.h, marche) && !chef && this.h() < 0.16) p.sens = -p.sens;
+    // À deux, on règle son pas sur l'autre : mêmes départs, mêmes arrêts, demi-tours ensemble.
+    if (chef) { p.sens = chef.sens; p.pause = chef.pause; p.elan = chef.elan; if (p.pause > 0 && p.geste !== "telephone") p.vise = 0.9 * p.sens * T.c; }
+    else if (marche) this.croiser(p, dt);
+    const voie = marche ? Math.max(0.45, Math.min(2.2, p.voie + (chef ? derive(chef, 0.2) : derive(p, 0.34)) + p.evite)) : p.voie;
+    let vs = marche ? p.sens * p.allure * p.elan * p.droit : 0, vl = Math.max(-0.45, Math.min(0.45, (voie - p.lat) * 0.9)) * (marche ? Math.min(1, p.elan) : 1), urgent = false;
+    if (chef) vs += Math.max(-0.8, Math.min(0.8, (chef.s + derive(p, 0.14) - p.s) * 1.1));
     if (p.pose !== "marche" && Math.abs(p.voie - p.lat) < 0.05) vl = 0;
     for (const m of menaces) {
       const dx = p.x - m.x, dz = p.z - m.z; if (dx * dx + dz * dz > 2500) continue;
@@ -140,12 +161,16 @@ export class Pietons {
     }
     if (urgent) { p.fuite = 0.6; if (p.pose !== "marche") p.pose = "marche"; } else p.fuite = Math.max(0, p.fuite - dt);
     p.s += vs * dt; p.lat += vl * dt;
-    if (p.s < T.s0 + 0.8) { p.s = Math.max(T.s0, p.s); p.sens = 1; } else if (p.s > T.s1 - 0.8) { p.s = Math.min(T.s1, p.s); p.sens = -1; }
+    // Bout du trottoir : on s'y arrête un instant avant de rebrousser chemin.
+    const bout = p.s < T.s0 + 0.8 ? 1 : p.s > T.s1 - 0.8 ? -1 : 0;
+    if (bout) { p.s = Math.max(T.s0, Math.min(T.s1, p.s)); if (p.sens !== bout) { p.sens = bout; if (!urgent && marche && !chef) { arreter(p, 0.8 + this.h() * 3); p.elan = 0; } } }
     const v = Math.hypot(vs, vl); p.vit += (v - p.vit) * Math.min(1, dt * 8);
     p.phase = (p.phase + (p.vit * dt * 6.283) / (0.9 + 0.35 * p.vit)) % 6.2832;
-    if (v > 0.3 || p.pose !== "marche") {
-      const vise = p.pose === "marche" ? Math.atan2(vs * q.tx + vl * q.nx, -(vs * q.tz + vl * q.nz)) : p.pose === "discute" ? Math.atan2(q.tx * p.sens, -q.tz * p.sens) : Math.atan2(-q.nx, q.nz);
-      const e = Math.atan2(Math.sin(vise - p.cap), Math.cos(vise - p.cap)); p.cap += e * Math.min(1, dt * (urgent ? 14 : 5));
+    // Arrêté, on garde le cap, sauf devant une vitrine ; en repartant, on se tourne avant d'avancer.
+    const vitrine = p.pause > 0 && p.geste === "vitrine", fixe = p.pause > 0 && !vitrine && v < 0.3; p.droit = 1;
+    if (!fixe) {
+      const vise = vitrine && v < 0.5 ? Math.atan2(q.nx, -q.nz) : p.pose === "marche" ? (v > 0.5 ? Math.atan2(vs * q.tx + vl * q.nx, -(vs * q.tz + vl * q.nz)) : Math.atan2(q.tx * p.sens, -q.tz * p.sens)) : p.pose === "discute" ? Math.atan2(q.tx * p.sens, -q.tz * p.sens) : Math.atan2(-q.nx, q.nz);
+      p.droit = tourner(p, vise, dt, urgent); if (urgent) p.droit = 1;
     }
     this.poser(p);
   }

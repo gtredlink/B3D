@@ -39,6 +39,23 @@ test("piétons : une voiture qui remonte le trottoir ne renverse personne, une v
   }
 });
 
+test("piétons : allures vivantes : pauses, regards, pas de côté glissé ni de volte-face instantanée", () => {
+  const { p, r } = ville(), av = new Map<object, { x: number; z: number; cap: number; no: number }>(); let n = 0, arret = 0, cote = 0, rot = 0; const tetes: number[] = [];
+  for (let i = 0; i < 60 * 60; i++) {
+    p.pas(1 / 60, r.x, r.z, 40, []);
+    for (const g of p.gens) {
+      const a = av.get(g); if (g.actif && g.pose === "marche" && a?.no === g.numero) {
+        n++; const dx = g.x - a.x, dz = g.z - a.z, v = Math.hypot(dx, dz) * 60, ecart = (b: number) => Math.abs(Math.atan2(Math.sin(b - g.cap), Math.cos(b - g.cap)));
+        if (v < 0.1) arret++; else if (v > 0.35 && ecart(Math.atan2(dx, -dz)) > 0.8) cote++;
+        rot = Math.max(rot, ecart(a.cap) * 60); tetes.push(Math.abs(g.tete));
+      }
+      av.set(g, { x: g.x, z: g.z, cap: g.cap, no: g.numero });
+    }
+  }
+  assert.ok(arret / n > 0.04 && arret / n < 0.4, `à l'arrêt ${(arret / n).toFixed(2)}`); assert.ok(cote / n < 0.01, `de côté ${(cote / n).toFixed(3)}`);
+  assert.ok(rot < 4, `rotation ${rot.toFixed(1)} rad/s`); assert.ok(Math.max(...tetes.slice(-5000)) > 0.25 && Math.max(...tetes.slice(-5000)) < 1.1);
+});
+
 test("piétons : hommes et femmes, tenues variées, modèle instancié borné", () => {
   const h = hasard(3), T = Array.from({ length: 200 }, () => tirerTenue(h)), f = T.filter((t) => t.femme).length;
   assert.ok(f > 70 && f < 130); assert.ok(new Set(T.map((t) => [t.jambes, t.coiffure, t.haut, t.bas, t.veste].join())).size > 150);

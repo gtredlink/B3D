@@ -149,7 +149,9 @@ function rendre() {
     tete.className = "sr-tete"; nom.textContent = f.nom; cat.textContent = f.categorie; tete.append(nom, cat);
     const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = [marqueDe(genre, f.marque)?.pays, f.architecture].filter(Boolean).join(" • ");
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
-    b.append(tete, arch, texte,
+    const photo = document.createElement("img");
+    photo.className = "sr-photo"; photo.alt = ""; photo.width = 360; photo.height = 200; photo.loading = "lazy"; photo.src = `miniatures/${genre}/${f.id}.webp`; photo.onerror = () => photo.remove();
+    b.append(photo, tete, arch, texte,
       jauge("Puissance", `${Math.round(ch)} ch`, Math.sqrt(ch / maxCh)),
       jauge("Poids/puissance", `${(f.masse / ch).toFixed(1).replace(".", ",")} kg/ch`, ref / (f.masse / ch) * 1.2),
       jauge("Emport", `${cap.tailleMax}, ${cap.poidsMaxKg} kg${genre === "voiture" && cap.passagers ? `, ${cap.passagers} pass.` : ""}`, Math.sqrt(cap.poidsMaxKg / (genre === "moto" ? 60 : 1300))),

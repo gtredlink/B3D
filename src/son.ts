@@ -12,6 +12,9 @@ import type { Vehicule } from "./physique/vehicule.ts";
 /** Dépassement admis avant la saturation du moteur. */
 const MARGE_SAT = 5;
 
+/** Courbe de saturation douce des détonations. */
+const SATURATION = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * 2.2));
+
 export class Son {
   muet = false;
   volume = 0.75;
@@ -255,6 +258,29 @@ export class Son {
    * Boîte à double embrayage : le « prrout » grave de l'échappement à la montée de rapport. L'allumage est coupé
    * quelques cycles : trois à cinq bouffées sourdes très rapprochées, de plus en plus faibles, dans la ligne d'échappement.
    */
+  /**
+   * Détonation dans l'échappement au lever de pied : un claquement très bref, puis le corps bas-médium de la ligne qui résonne et un coup grave.
+   * Écoutée face au refoulement des turbos, elle doit dominer ce souffle sans dépasser le moteur en charge.
+   */
+  petarade(force: number) {
+    if (!this.ctx || this.muet || force <= 0) return;
+    const c = this.ctx, t = c.currentTime + 0.004, h = 0.82 + Math.random() * 0.36, n = 0.2 + 0.5 * force, duree = 0.07 + 0.07 * force;
+    // Saturation douce : elle donne le grain d'une explosion ; un coup trop accordé sonnerait comme un tambour.
+    const sat = c.createWaveShaper(), sortie = c.createGain(); sat.curve = SATURATION; sortie.gain.value = 0.62 * n + 0.1; sat.connect(sortie).connect(this.sortie);
+    const coup = (t0: number, fort: number, longueur: number) => {
+      const s = c.createBufferSource(); s.buffer = this.bruitBuf;
+      const voie = (type: BiquadFilterType, freq: number, q: number, gain: number, fin: number) => {
+        const f = c.createBiquadFilter(), g = c.createGain(); f.type = type; f.Q.value = q; f.frequency.value = freq * h;
+        g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(gain * fort, t0 + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t0 + fin); s.connect(f).connect(g).connect(sat);
+      };
+      voie("lowpass", 1700, 0.5, 1.7, longueur * 0.4); voie("bandpass", 380, 0.8, 5, longueur); voie("bandpass", 140, 0.9, 12, longueur * 1.35);
+      s.start(t0, Math.random()); s.stop(t0 + longueur * 1.35 + 0.01);
+    };
+    coup(t, 0.75 + Math.random() * 0.5, duree);
+    // La flamme se propage dans la ligne : une réplique plus faible suit souvent, à quelques millièmes.
+    if (Math.random() < 0.6) coup(t + 0.014 + Math.random() * 0.022, 0.55, duree * 0.7);
+  }
+
   private petDsg(charge: number, regime: number) {
     if (!this.ctx || this.muet) return;
     const c = this.ctx, t0 = c.currentTime + 0.015, nb = 3 + Math.round(charge * 1.2 + regime), vol = 0.2 + 0.2 * charge;

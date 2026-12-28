@@ -1,5 +1,6 @@
 /** Contrats communs pour la piste d'essai et le grand monde ouvert procédural. */
 import type { FeuxNoeud } from "./feux.ts";
+import type { ComplementReel } from "./mondeReel.ts";
 import type { Obstacle } from "../chocs.ts";
 import type { Garage } from "../garage.ts";
 import type { LieuTaxi } from "../lieux.ts";
@@ -122,6 +123,8 @@ export interface DonneesMonde {
   longueurTotale: number;
   hauteurNaturelle: (x: number, z: number) => number;
   lireBiome: (x: number, z: number, y?: number) => Biome;
+  /** Carte réelle : compléments propres aux tuiles IGN + OpenStreetMap. */
+  reel?: ComplementReel;
 }
 
 /** Plante ou rocher semé dans une cellule de 48 m : même objet pour le rendu et pour la collision. */
@@ -181,6 +184,10 @@ export interface Carte {
   autour(x: number, z: number): Obstacle[];
   zoneEn(x: number, z: number): string;
   estDansEau?(x: number, z: number): boolean;
+  /** Altitude de l'eau en (x, z), si ce n'est pas la mer. */
+  niveauEau?(x: number, z: number): number | null;
+  /** Sources à citer sur la grande carte. */
+  readonly mention?: string;
   lireBiome?(x: number, z: number): Biome;
   /** Distance (m) au bord revêtu de la route au sol la plus proche, négative sur la chaussée ; Infinity au-delà de ~45 m. */
   bordRoute?(x: number, z: number, saufRouteId?: string): number;

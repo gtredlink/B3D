@@ -1,6 +1,22 @@
 # Installer B3D sur Steam Deck
 
-Comptez une seule installation ; ensuite, le jeu se lance depuis le mode Jeu et marche hors ligne.
+Comptez une seule installation ; ensuite, le jeu se lance depuis le mode Jeu et marche hors ligne. Gratuit, sans compte, sans mot de passe administrateur.
+
+**Pour essayer tout de suite sans rien installer** : <https://gtredlink.github.io/b3d/> dans un navigateur (téléphone, ordinateur ou Deck en mode Bureau).
+
+## Version rapide
+
+1. Bouton **Steam** → **Alimentation** → **Passer au Bureau**.
+2. Ouvrez **Konsole** (menu en bas à gauche → Système), collez ceci, puis Entrée :
+
+   ```sh
+   mkdir -p ~/Documents/Jeux && cd ~/Documents/Jeux && curl -fL -o B3D-linux-x64.AppImage https://github.com/gtredlink/B3D/releases/latest/download/B3D-linux-x64.AppImage && chmod +x B3D-linux-x64.AppImage && ./B3D-linux-x64.AppImage
+   ```
+
+   Le jeu se télécharge et s'ouvre. Fermez-le avec `Ctrl+Q`.
+3. Continuez à l'étape [« L'ajouter à Steam »](#3-lajouter-à-steam), puis [« Régler la manette »](#4-régler-la-manette).
+
+Pas de clavier branché ? **Steam + X** affiche celui de l'écran. Pour tout faire à la souris, suivez les étapes ci-dessous.
 
 ## 1. Télécharger
 
@@ -56,6 +72,7 @@ curl -fL -o B3D.nouveau https://github.com/gtredlink/B3D/releases/latest/downloa
 ## En cas de problème
 
 - **Le jeu ne s'ouvre pas** : revérifiez l'étape 2. Sinon, prenez `B3D-linux-x64.tar.gz`, clic droit → **Extraire**, et ajoutez à Steam le fichier `b3d` du dossier extrait.
+- **L'écran reste noir ou le fichier est refusé** : le téléchargement est sans doute incomplet, recommencez-le.
 - **La manette ne répond pas** : revoyez la disposition **Gamepad**, puis relancez le jeu.
 - **Le stick est trop vif ou trop mou** : menu → **Commandes** → **Sensibilité du stick**.
 - **Ça saccade** : menu → **Image** → **Fluide**, et **Circulation** → **Normale** ou moins. Dans le menu rapide (`…`) → **Performances**, limiter à 40 images/s donne souvent une conduite plus régulière.

@@ -58,6 +58,10 @@ export interface Usager extends Corps {
   freine: boolean; klaxon: number; bloque: number; deport: boolean;
   /** Secondes depuis un accident ; 0 = roule normalement. */
   libre: number;
+  /** Altitude de la chaussée suivie : distingue qui passe sur un pont de qui passe dessous. */
+  y?: number;
+  /** Roule sur un ouvrage. */
+  pont?: boolean;
   /** Secondes avant l'enlèvement de l'épave : une à deux minutes au premier choc, deux minutes pleines à chaque nouveau choc. */
   epave?: number;
   tour: number;
@@ -72,11 +76,13 @@ export interface Usager extends Corps {
   vol?: { roulis: number; w: number; y: number; vy: number; face?: number; coup?: number };
 }
 
+/** Écart d'altitude au-delà duquel deux véhicules ne sont pas sur la même chaussée, m. */
+export const ETAGE = 2.5;
 /** Chocs entre usagers : franc, il les envoie en glissade ; au pas, il les arrête. */
 function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, onChoc?: CallbackChocUsagers, tolere?: (i: number, k: number) => boolean) {
   for (let i = 0; i < usagers.length; i++) for (let k = i + 1; k < usagers.length; k++) {
     const a = usagers[i], b = usagers[k];
-    if (Math.hypot(a.x - b.x, a.z - b.z) > a.dL + b.dL + a.dl + b.dl + 0.5 || tolere?.(i, k)) continue;
+    if (Math.hypot(a.x - b.x, a.z - b.z) > a.dL + b.dL + a.dl + b.dl + 0.5 || (!a.pont !== !b.pont && Math.abs((a.y ?? 0) - (b.y ?? 0)) > ETAGE) || tolere?.(i, k)) continue;
     const c = contactBoites(a, b);
     if (!c) continue;
     const vn = heurter(a, b, c);
@@ -370,8 +376,10 @@ export class TraficReseau {
     };
     this.routes = ouvertes.map((r) => {
       const L = r.points[r.points.length - 1].s - r.points[0].s;
-      const max = Math.min(L * 0.3, 60);
-      return { r, L, allures: this.profil(r), retrait: [Math.min(max, retrait(r.noeudDepart)), Math.min(max, retrait(r.noeudArrivee))] };
+      // Bras court d'un giratoire : la ligne reste hors de l'anneau, quitte à occuper plus de la moitié du bras.
+      const rond = (n: number | undefined) => Boolean(this.noeuds.get(n ?? -1)?.giratoire), part = rond(r.noeudDepart) && rond(r.noeudArrivee) ? 0.45 : 0.6;
+      const max = (n: number | undefined) => Math.min(L * (rond(n) ? part : 0.3), 60);
+      return { r, L, allures: this.profil(r), retrait: [Math.min(max(r.noeudDepart), retrait(r.noeudDepart)), Math.min(max(r.noeudArrivee), retrait(r.noeudArrivee))] };
     });
     this.ecarterLignes(routes);
     this.routes.forEach(({ r }, route) => {
@@ -1242,6 +1250,7 @@ export class TraficReseau {
     }
     if (this.erreurs > 0 && (this.prochainDuel -= dt * (0.5 + 0.5 * this.erreurs)) <= 0) this.prochainDuel = this.lancerCourse(j) ? 70 + this.alea() * 80 : 4;
     if (this.erreurs > 0 && (this.prochaine -= dt * this.erreurs) <= 0) this.prochaine = this.commettreFaute(j) ? 30 + this.alea() * 50 : 2;
+    this.usagers.forEach((o, i) => { const st = this.etats[i]; if (o.libre || st.passage || st.sommeil > 0) return; const p = this.routes[st.route].r.points; o.pont = this.routes[st.route].r.niveau > 0; o.y = p[this.indice(this.routes[st.route], o.sens, st.s)[0]].y; });
     // Deux conducteurs coincés nez à nez finissent par se faufiler, sans tôle froissée.
     heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers, (a, b) => {
       const p = this.etats[a], q = this.etats[b];

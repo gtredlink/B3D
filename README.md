@@ -7,6 +7,8 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 ## Monde et contenu
 
 - **Grande Île d'Azur** (18,8 × 18,8 km mer comprise, ~157 km de routes, cinq ponts vers les terres de l'Est, le massif du Nord et l'île aux Mouettes, autres îles générées à la demande) : ville côtière dense (Port-Azur), circuit permanent, autoroute A1 et Grand Viaduc, col alpin en lacets, canyon, spéciale gravier et pistes de terre. 31 carrefours à plat, dont 23 giratoires.
+- **Cambrai, carte réelle** (essai, 5 × 5 km) : les vraies rues, le relief et les bâtiments, tirés de données ouvertes. Voir « Cartes réelles ».
+- **Arrêts de taxi habités** : gare, supermarché, plage et autres lieux ont leur décor, leurs voitures garées et leurs passants.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté), primes de frôlement (plus on va vite, plus ça paie), de haute vitesse et de tonneau retombé sur ses roues, prime de découverte des routes. En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Stations-service et garages AD** reliés par de vraies bretelles ; préparation mécanique et cosmétique.
@@ -15,6 +17,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - **Garages et assurance** : réseau AD pour les voitures, concessions « Bielles & Béquilles » pour les motos ; véhicule hors service remorqué puis réparé, ou remplacé (occasion, neuf). Assurance à cotisation par journée de conduite, quatre niveaux de franchise, bonus-malus.
 - **Primes de pilotage** : frôler un véhicule rapporte selon la vitesse et la distance, les enchaîner multiplie la prime. L'essentiel de l'argent vient des missions ; **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
 - **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage.
+- **Choix du véhicule** : fiches comparables avec photo ; l'atelier montre le véhicule tel qu'il est, peinture et dégâts compris.
 - **Heure** : jour, soir, nuit ou cycle complet de 24 minutes, avec phares, feux et éclairage public.
 
 ## Modes de jeu
@@ -30,15 +33,15 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 - Boîte automatique en modes **Éco / Route / Sport** (rapports selon la pression et la rapidité d'appui sur l'accélérateur) ou boîte **manuelle**.
 - Accidents : tôle déformée, roues voilées, pièces perdues, tonneaux, motard éjecté par une vraie simulation de corps articulé. Arbres, rochers, mobilier et bâtiments sont solides.
 - Circulation : distances de sécurité, priorité à droite, cédez-le-passage aux giratoires, clignotants, feux de détresse, contournement d'un véhicule arrêté. Conducteurs prudents, réalistes ou imprudents : clignotants oubliés, angle mort quand on double à droite, dépassements risqués. Densité réglable jusqu'à « Ultra dense ».
-- Son moteur synthétisé en temps réel (`AudioWorklet`) à partir des vrais angles d'allumage : du mono au W16, diesel et électrique compris, avec une voix propre à chaque modèle.
+- Son moteur synthétisé en temps réel (`AudioWorklet`) à partir des vrais angles d'allumage : du mono au W16, diesel et électrique compris, avec une voix propre à chaque modèle. Gros turbos d'époque : souffle et refoulement. Sur les anciennes et les turbos, une flamme et son claquement de temps en temps, au lever de pied à haut régime ou en passant un rapport ; la Quaranta en crache à chaque lever de pied.
 - Difficulté : Facile, Moyen, Difficile ou **Personnalisé** (gains, coût des accidents, part maximale perdue, et le choix d'activer ou non l'assurance, son refus en cas de trop de malus, la dépanneuse et l'hôpital). Elle fixe l'argent de départ, les gains et la part des réparations à votre charge ; la facture dépend de la valeur du véhicule et des dégâts.
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (142)
+## Véhicules (144)
 
 <details>
-<summary>Motos (63)</summary>
+<summary>Motos (65)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -65,6 +68,8 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
 | Shiranami Crécerelle 250 | Sportive 2 temps | V-twin 90° 2 temps 249 cm³ | 58 ch | 155 kg |
 | Harukaze Alouette 350 | Néo-rétro | Mono 350 cm³ longue course | 21 ch | 178 kg |
 | Redditch Hirondelle 350 | Classique | Mono 350 cm³ longue course | 20 ch | 186 kg |
+| Redditch Mainate 450 | Roadster A2 | Mono 450 cm³ | 40 ch | 184 kg |
+| Redditch Rollier 650 | Café racer | Twin parallèle 650 | 47 ch | 212 kg |
 | Thornbury Saltway 900 | Classique | Twin parallèle 900 | 65 ch | 228 kg |
 | Thornbury Fleetway 1200 | Roadster néo-rétro | Twin parallèle 1200 | 105 ch | 216 kg |
 | Thornbury Brightway 1200 | Café racer | Twin parallèle 1200 | 105 ch | 217 kg |
@@ -232,7 +237,7 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 À télécharger dans les [versions publiées](https://github.com/gtredlink/B3D/releases/latest) ; elle marche hors ligne.
 
 - **Linux et Steam Deck** : `B3D-linux-x64.AppImage` (Propriétés → autoriser l'exécution), ou `B3D-linux-x64.tar.gz` à décompresser, puis lancer `b3d`.
-- **Steam Deck** : [mode opératoire pas à pas](STEAM_DECK.md), de l'installation à la mise à jour.
+- **Steam Deck** : [mode opératoire pas à pas](STEAM_DECK.md), avec une version rapide en une commande.
 - **Windows** : `B3D-windows-x64.exe`, sans installation. Il n'est pas signé : Windows affiche un avertissement au premier lancement.
 
 `F11` bascule le plein écran, `Ctrl+Q` quitte, `--fenetre` démarre en fenêtre. Les sauvegardes sont séparées de celles du site. Construction : `npm run build`, puis `npm ci && npm run linux` dans `bureau/` ; un tag `v*` publie une version.
@@ -240,6 +245,7 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 ### Mobile
 
 - Pilotage au choix dans le menu : **Auto**, **Accéléromètre** (HTTPS requis, autorisation demandée sur iOS), **Boutons**, **Désactivé**.
+- Consommation instantanée toujours affichée ; pendant un défi éco, moyenne en vert ou en rouge face à la cible.
 - Direction au doigt : **flèches** ou **curseur** horizontal progressif.
 - Orientation **Auto**, **Paysage** ou **Portrait**. Glisser un doigt sur l'image pour regarder autour, pincer pour zoomer.
 
@@ -253,6 +259,8 @@ Quatre étapes, sans relire les gros fichiers de dessin :
 4. **Regarder une seule planche** pour valider la ligne, puis lancer `npm test`, qui refuse les mêmes défauts.
 
 Un accessoire s'accroche toujours à la coque (`carene.surDessus`, `surFlanc`, `surFace`), jamais à une cote libre : il suit alors les changements de proportions.
+
+Après tout ajout ou changement de forme, refaire sa miniature, serveur lancé : `npm run miniatures -- id` (sans `id` : celles qui manquent).
 
 ## Structure
 
@@ -275,6 +283,17 @@ npm run dev      # http://localhost:5180
 npm test
 npm run build
 ```
+
+## Cartes réelles
+
+La carte « Cambrai (carte réelle, essai) », 5 × 5 km, est tirée de données ouvertes lues le 27 décembre 2026, puis simplifiées :
+
+- © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), sous licence [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ;
+- IGN – BD TOPO® et RGE ALTI®, sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
+
+Les tuiles de `public/cartes/` sont une base de données dérivée d'OpenStreetMap : elles sont distribuées sous ODbL 1.0, à part de la licence du code. Stations, garages et relais y sont inventés.
+
+`node outils/carteReelle.ts cambrai <dossier de cache>` les reconstruit. Origine du repère : Lambert-93 E 716500, N 7008500 (x vers l'est, z vers le sud) ; une tuile de 1 km porte le nom de son coin sud-ouest, en kilomètres. Format : `src/carte/tuileReelle.ts`.
 
 ## Licence
 

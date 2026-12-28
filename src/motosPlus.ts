@@ -56,7 +56,7 @@ const MODELES: readonly Modele[] = [
       ralenti: 1400, zoneRouge: 10600, rupteur: 11000, inertieMoteur: 0.0045, primaire: 3.1, rapports: [2.75, 1.85, 1.4, 1.17, 1.01, 0.9], finale: 2.6, coupleEmbrayage: 80,
     } },
   { ref: "MONO125", id: "colibri125", nom: "Colibri 125", categorie: "125", architecture: "Mono 2 temps 125 cm³", description: "La petite Italienne qui se prend pour une grande : 34 ch à 12 000 tr/min, sept rapports et une plage utile large comme la main.", ch: 34, masse: 137, grip: 1.1,
-    visuel: { couleur: 0xc8141c, accent: 0xf0f1f3, jantes: 0xb9bdc4, piloteCouleur: 0xb3161c },
+    visuel: { couleur: 0xc8141c, accent: 0xf0f1f3, jantes: 0x2b2d32, piloteCouleur: 0xb3161c },
     plus: {
       freinMoteur: 0.35, empattement: 1.375, angleColonne: 0.436, chasse: 0.098, rayonAvant: 0.294, rayonArriere: 0.306, reservoir: 14, scx: 0.32, consoSpecifique: 440,
       couple: [[0, 5], [2500, 7.5], [5000, 9], [6800, 12.5], [8000, 17], [9200, 20.6], [10300, 21.6], [11200, 21.2], [12000, 19.9], [12500, 14], [13000, 6]],
@@ -77,6 +77,21 @@ const MODELES: readonly Modele[] = [
       ralenti: 1000, zoneRouge: 5800, rupteur: 6200, inertieMoteur: 0.024, primaire: 2.1, rapports: [3.07, 1.95, 1.41, 1.1, 0.9], finale: 2.5, coupleEmbrayage: 90,
     } },
   { ref: "MONO500", id: "hirondelle", nom: "Hirondelle 350", categorie: "Classique", architecture: "Mono 350 cm³ longue course", description: "Vingt chevaux, un poum-poum paisible et tout le temps devant soi.", ch: 20, masse: 186, regime: 0.92, finale: 1.12, visuel: { couleur: 0x5c1f2a, accent: 0xd8b25a }, plus: { scx: 0.6, freinAvant: 600, freinArriere: 440, empattement: 1.39, angleColonne: 0.46, chasse: 0.106, rayonAvant: 0.33, rayonArriere: 0.32, reservoir: 13 } },
+  // Deux Indiennes modernes : puissance, couple, masse tous pleins faits, cotes, réservoir et pneus de la fiche technique ; chronos des essais publiés.
+  { ref: "ROADSTER", id: "mainate", nom: "Mainate 450", categorie: "Roadster A2", architecture: "Mono 450 cm³", description: "Mono moderne à eau et double arbre : 40 ch, 40 N·m, un cadre peint, un compteur rond et la bonne humeur des petites routes.", ch: 40, masse: 184, grip: 0.98,
+    visuel: { style: "roadster", couleur: 0xe9ebec, accent: 0x1c86ac, jantes: 0x1c86ac, piloteCouleur: 0x2b5f74 },
+    plus: {
+      prix: 5690, freinMoteur: 1.15, empattement: 1.44, angleColonne: 0.38, chasse: 0.097, rayonAvant: 0.3, rayonArriere: 0.312, reservoir: 11, scx: 0.5, freinAvant: 820, freinArriere: 400, consoSpecifique: 285,
+      couple: [[0, 17], [1500, 29], [3000, 36], [4200, 38.8], [5500, 40], [6500, 39], [7400, 37], [8000, 35.1], [8500, 30], [9100, 13]],
+      ralenti: 1300, zoneRouge: 8400, rupteur: 8800, inertieMoteur: 0.012, primaire: 2.028, rapports: [3.08, 2.05, 1.53, 1.23, 1.06, 0.96], finale: 3, coupleEmbrayage: 90,
+    } },
+  { ref: "ROADSTER", id: "rollier", nom: "Rollier 650", categorie: "Café racer", architecture: "Twin parallèle 650", description: "Bracelets, selle à dosseret et deux silencieux chromés : un twin à air calé à 270°, 47 ch, 52 N·m, qui roule sa cadence boiteuse sans se presser.", ch: 47.4, masse: 212, grip: 0.96,
+    visuel: { style: "retro500", couleur: 0x96121b, accent: 0xf1efe8, jantes: 0x17181b, piloteCouleur: 0x2a2c31 },
+    plus: {
+      prix: 7690, freinMoteur: 1.1, empattement: 1.398, angleColonne: 0.419, chasse: 0.1, rayonAvant: 0.319, rayonArriere: 0.32, reservoir: 12.5, scx: 0.45, freinAvant: 880, freinArriere: 420, consoSpecifique: 280,
+      couple: [[0, 24], [1200, 34], [2500, 43], [4000, 50], [5150, 52.3], [6200, 50], [7250, 46], [7600, 40], [8000, 18]],
+      ralenti: 1200, zoneRouge: 7400, rupteur: 7700, inertieMoteur: 0.026, primaire: 2.051, rapports: [2.615, 1.813, 1.429, 1.19, 1.04, 0.962], finale: 2.533, coupleEmbrayage: 115,
+    } },
   { ref: "MONO500", id: "bonneville", nom: "Saltway 900", categorie: "Classique", architecture: "Twin parallèle 900", description: "Bicylindre néo-rétro : couple généreux et chromes assumés.", ch: 65, masse: 228, regime: 1.05, finale: 0.72, grip: 1.05, visuel: { couleur: 0x20435c, accent: 0xd8dce2 }, plus: { scx: 0.54, reservoir: 14, empattement: 1.45, angleColonne: 0.445, chasse: 0.104, rayonAvant: 0.315, rayonArriere: 0.315 } },
   // Les deux grandes sœurs 1200 calées à 270° : roadster et café racer. Puissance, couple, masse tous pleins faits, empattement, colonne et réservoir d'origine.
   { ref: "ROADSTER", id: "fleetway", nom: "Fleetway 1200", categorie: "Roadster néo-rétro", architecture: "Twin parallèle 1200", description: "La classique qui a pris des muscles : 112 N·m dès 4 250 tr/min, jantes à bâtons, double disque et deux silencieux noirs qui grondent.", ch: 105, masse: 216, grip: 1.04,

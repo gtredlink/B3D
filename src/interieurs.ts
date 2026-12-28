@@ -7,9 +7,11 @@
  * - `deux` : deux cadrans sous une casquette ronde ; `tunnels` : deux puits séparés ; `bloc` : casquette rectangulaire des années 80 ;
  * - `trois` : grand compte-tours central entre deux cadrans ; `cinq` : le même, encadré de quatre cadrans qui se chevauchent ;
  * - `dalle` : écran numérique plat ; `central` : tachymètre au milieu de la planche, compte-tours sur la colonne ;
+ * - `feutre` : poste de course tendu de feutre : casquette galbée, tachymètre à gauche et compte-tours à droite encadrés de la température d'eau
+ *   et de la pression de turbo, trois cadrans encastrés, aérateurs suspendus sous la planche, grille de vitesses, contre-portes nues à cordelette ;
  * - `ecran` : rien derrière le volant, les cadrans s'affichent dans l'écran central (qui doit être `horizontal` ou `vertical`).
  */
-export type Combine = "deux" | "tunnels" | "bloc" | "trois" | "cinq" | "dalle" | "central" | "ecran";
+export type Combine = "deux" | "tunnels" | "bloc" | "trois" | "cinq" | "dalle" | "central" | "feutre" | "ecran";
 /** `continu` prolonge la dalle du combiné jusqu'au milieu de la planche. */
 export type Ecran = "aucun" | "tablette" | "horizontal" | "vertical" | "integre" | "continu";
 /** `aplati` : méplat en haut et en bas ; `demi` : demi-volant ouvert sur le dessus. */
@@ -135,7 +137,7 @@ const MODELES: Record<string, Part> = {
   supercar: { ecran: "vertical", piqure: 0xf26419, bourrelets: 0xb04a14 },
   tempete: { ecran: "integre", volant: "aplati", piqure: 0x7fb23a, repere: 0x7fb23a, bourrelets: 0x4d6f24 },
   corsaire: { combine: "trois", ecran: "aucun", autoradio: false, couronne: 0xe6b422, aerateurs: "ronds", sellerie: ROUGE, bourrelets: NOIR, piqure: 0xb5121b },
-  quaranta: { combine: "deux", ecran: "aucun", autoradio: false, auxiliaires: 3, meplat: false, rayonVolant: 0.175, aerateurs: "ronds", levier: "manuel", decor: "noir", hautDecor: 0.018, planche: 0x3a3c41, bas: 0x303237, portes: 0x26282c, sellerie: 0xa81620, bourrelets: 0xa81620, piqure: null, lueur: AMBRE },
+  quaranta: { combine: "feutre", ecran: "aucun", autoradio: false, auxiliaires: 0, meplat: false, rayonVolant: 0.175, aerateurs: "ronds", levier: "manuel", decor: "noir", hautDecor: 0.018, planche: 0x5e606d, bas: 0x545661, portes: 0x2c2d25, sellerie: 0xb3151d, bourrelets: 0xb3151d, piqure: null, lueur: AMBRE },
   belcanto: { combine: "trois", ecran: "aucun", autoradio: true, auxiliaires: 3, meplat: false, rayonVolant: 0.185, aerateurs: "rect", levier: "manuel", decor: "noir", hautDecor: 0.018, bas: 0xa9703a, portes: 0xa9703a, sellerie: 0xb57a40, bourrelets: 0xb57a40, piqure: 0x8a5528, lueur: AMBRE },
   absolue: { combine: "trois", meplat: true, ecran: "aucun", autoradio: false, decor: "alu", hautDecor: 0.03, aerateurs: "fente", bas: 0x1f3c70, portes: 0x1f3c70, sellerie: 0x1f3c70, bourrelets: 0x1f3c70, piqure: 0xd9dadc, lueur: BLANC_NUIT },
   nevada: { ecran: "vertical", volant: "aplati", aerateurs: "fente", decor: "alu", hautDecor: 0.024, bas: 0x1d4a50, sellerie: 0x1d4a50, bourrelets: NOIR, piqure: 0x35c4cc },

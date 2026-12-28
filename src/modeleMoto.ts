@@ -63,7 +63,7 @@ export class ModeleMoto {
   private bas = new THREE.Group();
   private rAv: THREE.Mesh; private rAr: THREE.Mesh;
   private bras = new THREE.Group();
-  private pilote = new THREE.Group();
+  private pilote = new THREE.Group(); get occupants(): THREE.Object3D[] { return [this.pilote]; }
   private os: Record<string, THREE.Bone> = {};
   private squelette: THREE.Skeleton;
   private buste: THREE.Bone;

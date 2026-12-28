@@ -1,0 +1,157 @@
+/**
+ * Carte réelle : tuiles (format `tuileReelle.ts`) -> `DonneesMonde`. Fonction pure, sans DOM ni horloge ni hasard : elle peut
+ * tourner dans un Web Worker, et accepte un sous-ensemble de tuiles (une route coupée au bord s'arrête alors à ce bord).
+ */
+import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
+import type { Garage } from "../garage.ts";
+import type { PointRelais } from "../livraisons.ts";
+import { borne, lisse, melange } from "../physique/maths.ts";
+import type { Station } from "../stations.ts";
+import { codes, SURFACES, TAILLE_TUILE, type IndexReel, type TuileReelle } from "./tuileReelle.ts";
+import type { BatimentMonde, Biome, DonneesMonde, NoeudMonde, PointRoute, TronconRoute } from "./types.ts";
+
+export interface EauReelle { contour: [number, number][]; y: number; x0: number; x1: number; z0: number; z1: number }
+/** Ce que les cartes réelles ajoutent au contrat commun ; sa présence règle aussi le terrain fin et les raccords serrés. */
+export interface ComplementReel {
+  sources: string[]; centre: { x: number; z: number; nom: string };
+  eaux: EauReelle[];
+  /** Altitude de l'eau sous (x, z), ou null à terre. */
+  niveauEau(x: number, z: number): number | null;
+  zoneEn(x: number, z: number): string;
+  couleurSol(x: number, z: number): [number, number, number];
+  dansBatiment(x: number, z: number, marge: number): boolean;
+}
+export const MONDES_REELS = [{ id: "reel-cambrai", dossier: "cambrai", nom: "Cambrai (carte réelle, essai)", graine: 59122 }] as const;
+export const MENTION_REELLE = "© les contributeurs d'OpenStreetMap (ODbL), IGN – BD TOPO, RGE ALTI (Licence Ouverte 2.0), données lues le 27/12/2026";
+export const mondeReel = (id: string) => MONDES_REELS.find((m) => m.id === id);
+
+const hash = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123; return s - Math.floor(s); };
+const DEMI_TP = 1.5, AIRES = [{ prof: 12.5, plat: 22, biseau: 12, dec: 7.5 }, { prof: 11.4, plat: 20, biseau: 12, dec: 8 }, { prof: 5.6, plat: 12, biseau: 7, dec: 3.4 }];
+const BRIQUES = [0xb9694f, 0xa9583f, 0xc47c5e, 0x9c5442, 0xc98f6e], CLAIRS = [0xe9dcc2, 0xdccbb0, 0xe4e0d6, 0xd2d7da, 0xead9c0], PIERRES = [0xe6ddc8, 0xd9d2c2, 0xdfe1e2, 0xd8b9a0, 0xc99a80], TUILES = [0xa34a36, 0x8f4434, 0x4d5661, 0x59626d, 0x6a4a40], CULTURES: [number, number, number][] = [[0.47, 0.60, 0.29], [0.55, 0.66, 0.33], [0.55, 0.45, 0.33], [0.62, 0.52, 0.38], [0.42, 0.56, 0.27], [0.72, 0.66, 0.42], [0.50, 0.63, 0.35]];
+
+export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<string, TuileReelle>): DonneesMonde {
+  const { origine } = index, coin = (cle: string) => { const [e, n] = cle.split("_").map(Number); return { x: e * TAILLE_TUILE - origine.e, z: origine.n - (n + 1) * TAILLE_TUILE }; };
+  // ----- Relief et occupation du sol, par tuile -----
+  const PAS = 20, NB = TAILLE_TUILE / PAS + 1, CASES = 100, C = TAILLE_TUILE / CASES;
+  const xs = index.tuiles.map((k) => coin(k)), xMin = Math.min(...xs.map((c) => c.x)), zMin = Math.min(...xs.map((c) => c.z)), cote = index.cote;
+  const cartesH: (Float32Array | undefined)[] = [], cartesS: (Uint8Array | undefined)[] = []; let repli = 0, nbH = 0;
+  for (const [cle, t] of tuiles) {
+    const o = coin(cle), k = Math.round((o.z - zMin) / TAILLE_TUILE) * cote + Math.round((o.x - xMin) / TAILLE_TUILE), h = new Float32Array(NB * NB), s = new Uint8Array(CASES * CASES);
+    let v = 0; t.h.forEach((d, i) => { v += d; h[i] = v / 20; repli += v / 20; nbH++; }); let i = 0; for (const m of t.sol.matchAll(/(\d*)([a-z])/g)) { const n = Number(m[1] || 1); s.fill(m[2].charCodeAt(0) - 97, i, i + n); i += n; }
+    cartesH[k] = h; cartesS[k] = s;
+  }
+  repli /= nbH || 1;
+  const D = cote * TAILLE_TUILE;
+  const reliefBrut = (x: number, z: number) => {
+    const u = borne(x - xMin, 0, D - 0.01), w = borne(z - zMin, 0, D - 0.01), i = Math.floor(u / TAILLE_TUILE), j = Math.floor(w / TAILLE_TUILE), h = cartesH[j * cote + i]; if (!h) return repli;
+    const fx = (u - i * TAILLE_TUILE) / PAS, fz = (w - j * TAILLE_TUILE) / PAS, a = Math.min(NB - 2, Math.floor(fx)), b = Math.min(NB - 2, Math.floor(fz)), k = b * NB + a;
+    return melange(melange(h[k], h[k + 1], fx - a), melange(h[k + NB], h[k + NB + 1], fx - a), fz - b);
+  };
+  const codeSol = (x: number, z: number): number => { const u = x - xMin, w = z - zMin; if (u < 0 || w < 0 || u >= D || w >= D) return codes.champ; const i = Math.floor(u / TAILLE_TUILE), j = Math.floor(w / TAILLE_TUILE), s = cartesS[j * cote + i]; return s ? s[Math.floor((w - j * TAILLE_TUILE) / C) * CASES + Math.floor((u - i * TAILLE_TUILE) / C)] : codes.champ; };
+
+  // ----- Eaux -----
+  const eaux: EauReelle[] = [], grilleEau = new Map<number, EauReelle[]>(), cleEau = (x: number, z: number) => (Math.floor(x / 50) + 2000) * 5000 + Math.floor(z / 50) + 2000;
+  for (const [cle, t] of tuiles) { const o = coin(cle); for (const [y, ...r] of t.eaux) { const contour: [number, number][] = []; for (let i = 0; i < r.length; i += 2) contour.push([o.x + r[i] / 10, o.z + r[i + 1] / 10]); const X = contour.map((p) => p[0]), Z = contour.map((p) => p[1]), e: EauReelle = { contour, y: y / 100, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; eaux.push(e); for (let x = Math.floor(e.x0 / 50) * 50; x <= e.x1; x += 50) for (let z = Math.floor(e.z0 / 50) * 50; z <= e.z1; z += 50) { const k = cleEau(x + 1, z + 1), l = grilleEau.get(k); if (l) l.push(e); else grilleEau.set(k, [e]); } } }
+  const niveauEau = (x: number, z: number): number | null => {
+    for (const e of grilleEau.get(cleEau(x, z)) ?? []) { if (x < e.x0 || x > e.x1 || z < e.z0 || z > e.z1) continue; let d = false; const r = e.contour; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; if (d) return e.y - 0.45; }
+    return null;
+  };
+  const hauteurNaturelle = (x: number, z: number) => { const e = niveauEau(x, z); return e === null ? reliefBrut(x, z) : e - 1.4; };
+
+  // ----- Nœuds et routes -----
+  const noeuds: NoeudMonde[] = [], rang = new Map<string, number>(), nbBras = new Map<number, number>();
+  for (const [cle, t] of tuiles) { const o = coin(cle); for (const [id, x, z, y, r, anneau, feux, nom, bras] of t.noeuds) {
+    const i = noeuds.length, nd: NoeudMonde = { id: i, x: o.x + x / 100, z: o.z + z / 100, y: y / 100, nom: t.noms[nom], rayon: r / 10 }; rang.set(id, i); nbBras.set(i, bras);
+    if (anneau) { const m = anneau / 10; nd.giratoire = { rIlot: Math.max(3, m - 3.6), rExt: Math.max(m + 3.8, 10) }; } else if (bras < 3) { nd.voie = "passage"; nd.rayon = bras === 1 && Math.max(Math.abs(nd.x), Math.abs(nd.z)) < D / 2 - 5 ? 7 : 0; }
+    if (feux) nd.feux = { decalage: (i * 11.3) % 42, groupes: {} }; noeuds.push(nd);
+  } }
+  type Morceau = { r: TuileReelle["routes"][number]; t: TuileReelle; x: number; z: number };
+  const morceaux = new Map<string, Morceau[]>(); for (const [cle, t] of tuiles) { const o = coin(cle); for (const r of t.routes) { const l = morceaux.get(r[0]), m = { r, t, ...o }; if (l) l.push(m); else morceaux.set(r[0], [m]); } }
+  const routes: TronconRoute[] = [];
+  for (const [id, l] of morceaux) {
+    l.sort((a, b) => a.r[3] - b.r[3]);
+    // Suites de morceaux présents : la route entière si toutes ses tuiles sont là.
+    for (let d = 0; d < l.length; ) {
+      let f = d; while (f + 1 < l.length && l[f + 1].r[3] === l[f].r[3] + 1) f++;
+      const pts: PointRoute[] = []; for (let k = d; k <= f; k++) { let x = 0, y = 0, z = 0, vx = 0, vz = 0, vy = 0; const p = l[k].r[14]; for (let i = 0; i < p.length; i += 3) { if (i) { x += vx += p[i]; z += vz += p[i + 1]; y += vy += p[i + 2]; } else { x = p[0]; z = p[1]; y = p[2]; } if (k > d && i === 0) continue; pts.push({ x: l[k].x + x / 100, z: l[k].z + z / 100, y: y / 100, tx: 0, tz: -1, courbure: 0, devers: 0, s: 0 }); } }
+      const [, a, b, , nb, larg, voies, drap, vmax, surf, niveau, importance, nom, lieu] = l[d].r, debut = l[d].r[3] === 0, fin = l[f].r[3] === nb - 1, ville = id.startsWith("ville"), tp = (drap & 2) !== 0;
+      const route: TronconRoute = { id: debut && fin ? id : `${id}#${l[d].r[3]}`, nom: l[d].t.noms[nom], zone: l[d].t.noms[lieu], points: pts, largeur: larg / 10 + (tp ? 2.7 : 0), voies, sensUnique: (drap & 1) !== 0, vitesseMax: vmax, surface: SURFACES[surf], niveau, importance, noeudDepart: debut ? rang.get(a) : undefined, noeudArrivee: fin ? rang.get(b) : undefined };
+      if (tp) route.terrePlein = { demi: DEMI_TP, coupures: [] };
+      if (pts.length >= 3) { deriver(route, ville, noeuds[route.noeudDepart ?? -1]?.rayon ?? 0, noeuds[route.noeudArrivee ?? -1]?.rayon ?? 0); routes.push(route); }
+      d = f + 1;
+    }
+  }
+  const incidentes: TronconRoute[][] = noeuds.map(() => []); for (const r of routes) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) incidentes[n].push(r);
+  for (const r of routes) if (r.niveau > 0) { const c = (n: number | undefined) => (n !== undefined && incidentes[n].length > 2 ? noeuds[n].rayon ?? 0 : 0), a = c(r.noeudDepart), b = c(r.noeudArrivee); if (a || b) r.parapet = { s0: a, s1: r.points[r.points.length - 1].s - b }; }
+  // Feux : les deux bras les plus alignés passent ensemble, les autres après.
+  for (const nd of noeuds) if (nd.feux) {
+    const bras = incidentes[nd.id].map((r) => { const l = r.points, i = Math.min(l.length - 1, Math.max(1, Math.round((25 / l[l.length - 1].s) * (l.length - 1)))), p = r.noeudDepart === nd.id ? l[i] : l[l.length - 1 - i]; return { id: r.id, cap: Math.atan2(p.x - nd.x, nd.z - p.z) }; });
+    let axe = 0, pire = 2; for (const a of bras) for (const b of bras) { const c = Math.cos(a.cap - b.cap); if (c < pire) { pire = c; axe = a.cap; } }
+    nd.feux.groupes = Object.fromEntries(bras.map((b) => [b.id, Math.abs(Math.cos(b.cap - axe)) > 0.7 ? 0 : 1]));
+  }
+
+  // ----- Bâtiments -----
+  const batiments: BatimentMonde[] = [], grilleBat = new Map<number, BatimentMonde[]>(), cleBat = (x: number, z: number) => (Math.floor(x / 40) + 2000) * 5000 + Math.floor(z / 40) + 2000;
+  const choisir = <T,>(l: readonly T[], h: number) => l[Math.floor(h * l.length)];
+  for (const [cle, t] of tuiles) { const o = coin(cle), b = t.bat; for (let i = 0; i < b.length; i += 7) {
+    const x = o.x + b[i] / 10, z = o.z + b[i + 1] / 10, h = hash(x, z), h2 = hash(z, x), s = b[i + 6], dense = codeSol(x, z) === codes.dense;
+    const q: BatimentMonde = { x, z, cap: (b[i + 2] * Math.PI) / 180, largeur: b[i + 3] / 10, profondeur: b[i + 4] / 10, hauteur: b[i + 5] / 10, ilot: 0, style: s === 1 ? "immeuble" : s === 2 ? "hangar" : s === 3 || s === 4 ? "clocher" : "maison", mur: s === 2 ? choisir([0xcfd6d8, 0xb9c2c6, 0xdadcd8, 0xa9b3b8], h) : s >= 3 ? 0xe2d9c4 : s === 1 ? choisir(PIERRES, h) : h2 < (dense ? 0.5 : 0.72) ? choisir(BRIQUES, h) : choisir(CLAIRS, h), toit: s === 2 ? 0x7b858d : s >= 3 ? 0x4b5560 : choisir(TUILES, h2) };
+    batiments.push(q); const r = Math.hypot(q.largeur, q.profondeur) / 2; for (let a = Math.floor((x - r) / 40); a <= Math.floor((x + r) / 40); a++) for (let c = Math.floor((z - r) / 40); c <= Math.floor((z + r) / 40); c++) { const k = (a + 2000) * 5000 + c + 2000, l = grilleBat.get(k); if (l) l.push(q); else grilleBat.set(k, [q]); }
+  } }
+  const dansBatiment = (x: number, z: number, marge: number) => { for (const b of grilleBat.get(cleBat(x, z)) ?? []) { const c = Math.cos(b.cap), s = Math.sin(b.cap), dx = x - b.x, dz = z - b.z; if (Math.abs(dx * c + dz * s) < b.largeur / 2 + marge && Math.abs(-dx * s + dz * c) < b.profondeur / 2 + marge) return true; } return false; };
+
+  // ----- Stations, garages, relais : aire revêtue d'un seul côté de la chaussée -----
+  const stations: Station[] = [], garages: Garage[] = [], relais: PointRelais[] = [], parId = new Map(routes.map((r) => [r.id, r])), aires: { x: number; z: number; r: number }[] = [];
+  for (const [cle, t] of tuiles) t.services.forEach(([genre, idR, i, cote2, nom, extra], n) => {
+    const r = parId.get(idR), p = r?.points[i]; if (!r || !p) return; const a = AIRES[genre], nb = r.points.length, cleS = cote2 > 0 ? "surLargeurD" : "surLargeurG", tab = new Float32Array(nb), stab = new Uint8Array(nb);
+    for (let k = 0; k < nb; k++) { const e = a.prof * (1 - lisse(a.plat / 2, a.plat / 2 + a.biseau, Math.abs(r.points[k].s - p.s))); if (e > 0) { tab[k] = e; stab[k] = genre === 2 ? 1 : 0; } }
+    r[cleS] = tab; r.surLargeurStabilisee = stab;
+    const dec = r.largeur / 2 + a.dec, x = p.x - p.tz * dec * cote2, z = p.z + p.tx * dec * cote2, avant = Math.atan2(p.tx, -p.tz), cap = cote2 > 0 ? avant : avant + Math.PI, id = `${["st", "gar", "rel"][genre]}-${cle}-${n}`; aires.push({ x, z, r: genre === 2 ? 11 : 20 });
+    if (genre === 0) stations.push({ id, nom, x, z, cap: avant, marque: "Relais", prixEssence: Number(extra) || 1.86 });
+    else if (genre === 1) garages.push({ id, nom, x, z, cap, propre: extra as IdEnseigne, lieu: nom.replace(/^Garage AD /, ""), specialite: extra === "moto" ? "Motos toutes marques" : "Toutes marques" });
+    else relais.push({ id, nom, zone: r.zone, x, z, cap, difficulte: Number(extra) || 1 });
+  });
+  habillerGarages(garages, false);
+
+  // ----- Arbres : semés selon l'occupation du sol, hors chaussées, trottoirs, bâtiments et aires -----
+  const M = 4, nm = Math.ceil(D / M), masque = new Uint8Array(nm * nm);
+  for (const r of routes) { const R = r.largeur / 2 + (r.id.startsWith("ville") ? 3.4 : 3.2), k = Math.ceil(R / M); for (const p of r.points) { const i = Math.floor((p.x - xMin) / M), j = Math.floor((p.z - zMin) / M); for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) if (i + a >= 0 && j + b >= 0 && i + a < nm && j + b < nm && Math.hypot(xMin + (i + a + 0.5) * M - p.x, zMin + (j + b + 0.5) * M - p.z) < R + 2) masque[(j + b) * nm + i + a] = 1; } }
+  const arbres: { x: number; z: number; e: number }[] = [], CHANCE = [0.0008, 0.035, 0.012, 0.3, 0.3, 0];
+  for (let j = 0; j < D / C; j++) for (let i = 0; i < D / C; i++) {
+    const cx = xMin + i * C, cz = zMin + j * C, code = codeSol(cx + 5, cz + 5), h = hash(cx * 0.37, cz * 0.71); if (h > CHANCE[code]) continue;
+    const x = cx + hash(cz, cx) * C, z = cz + hash(cx + 9, cz) * C; if (masque[Math.min(nm - 1, Math.floor((z - zMin) / M)) * nm + Math.min(nm - 1, Math.floor((x - xMin) / M))] || dansBatiment(x, z, 2.2) || niveauEau(x, z) !== null || noeuds.some((n) => Math.abs(n.x - x) < 30 && Math.hypot(n.x - x, n.z - z) < (n.rayon ?? 0) + 2) || aires.some((a) => Math.hypot(a.x - x, a.z - z) < a.r)) continue;
+    arbres.push({ x, z, e: (code === codes.bois ? 1.25 : code === codes.haie ? 0.85 : 0.8) + hash(x, z) * 0.6 });
+  }
+
+  // ----- Ambiance -----
+  const lieux = index.lieux, zoneEn = (x: number, z: number) => { let n = index.nom, v = Infinity; for (const l of lieux) { const d = Math.hypot(l.x - x, l.z - z) * (l.nom === index.nom ? 0.6 : 1); if (l.rang === 1 && d < v) { v = d; n = l.nom; } } return n; };
+  const PARCELLE = 190, couleurChamp = (x: number, z: number) => { // parcelles : pavage de Voronoï étiré
+    const u = (x * 0.94 + z * 0.34) / PARCELLE, w = (z * 0.94 - x * 0.34) / (PARCELLE * 1.7), i = Math.floor(u), j = Math.floor(w); let d = Infinity, k = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = Math.abs(i + a + hash(i + a, j + b) - u) + Math.abs(j + b + hash(j + b, i + a) - w); if (q < d) { d = q; k = hash(i + a + 0.5, j + b + 0.5); } } return CULTURES[Math.floor(k * CULTURES.length)]; };
+  const couleurSol = (x: number, z: number): [number, number, number] => { const c = codeSol(x, z), v = (hash(Math.round(x / 5), Math.round(z / 5)) - 0.5) * 0.03, b: readonly number[] = c === codes.champ ? couleurChamp(x, z) : c === codes.jardin ? [0.47, 0.59, 0.33] : c === codes.dense ? [0.62, 0.60, 0.56] : c === codes.eau ? [0.33, 0.36, 0.28] : [0.33, 0.47, 0.25]; return [b[0] + v, b[1] + v, b[2] + v]; };
+  const lireBiome = (x: number, z: number): Biome => { const c = codeSol(x, z); return c === codes.eau ? "mer" : c === codes.bois || c === codes.haie ? "foret" : "plaine"; };
+  const c0 = lieux.find((l) => l.nom === index.nom) ?? { x: 0, z: 0 }, m = MONDES_REELS.find((q) => q.dossier === index.id);
+  const reel: ComplementReel = { sources: index.sources, centre: { x: c0.x, z: c0.z, nom: index.nom }, eaux, niveauEau, zoneEn, couleurSol, dansBatiment };
+  return {
+    id: m?.id ?? `reel-${index.id}`, nom: m?.nom ?? index.nom, graine: m?.graine ?? 1, rayon: D / 2, altitudeBase: 0, routes, batiments, arbres, stations, garages, relais, departs: index.departs, noeuds,
+    longueurTotale: routes.reduce((s, r) => s + r.points[r.points.length - 1].s, 0), hauteurNaturelle, lireBiome, reel, lieux: [],
+  };
+}
+
+/** Abscisses, tangentes, courbure et dévers d'un tracé à pas constant. */
+function deriver(r: TronconRoute, ville: boolean, rA: number, rB: number) {
+  const p = r.points, n = p.length; for (let i = 1; i < n; i++) p[i].s = p[i - 1].s + Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z); const L = p[n - 1].s;
+  for (let i = 0; i < n; i++) { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; p[i].tx = (b.x - a.x) / l; p[i].tz = (b.z - a.z) / l; }
+  for (let i = 0; i < n; i++) { const a = p[Math.max(0, i - 3)], b = p[Math.min(n - 1, i + 3)]; p[i].courbure = (a.tx * b.tz - a.tz * b.tx) / Math.max(2, b.s - a.s); }
+  if (ville || r.niveau) return;
+  const brut = p.map((q) => borne(-q.courbure * 2.2, -0.04, 0.04)), k = Math.max(2, Math.round((40 / L) * n)); p.forEach((q, i) => { let s = 0, c = 0; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) { s += brut[j]; c++; } q.devers = (s / c) * Math.min(lisse(rA, rA + 40, q.s), lisse(rB, rB + 40, L - q.s)); });
+}
+
+/** Une coupure brève sur un téléphone ne doit pas perdre toute la carte : chaque fichier a droit à un second essai. */
+const lireParReseau = async (c: string, reste = 1): Promise<unknown> => { try { const r = await fetch(c); if (!r.ok) throw new Error(`${r.status} ${c}`); return await r.json(); } catch (e) { if (!reste) throw e; await new Promise((f) => setTimeout(f, 600)); return lireParReseau(c, reste - 1); } };
+
+/** Lit l'index puis toutes ses tuiles. Toute erreur (réseau, format) est levée : l'appelant garde le monde courant. */
+export async function telechargerCarteReelle(dossier: string, lire: (chemin: string) => Promise<unknown> = (c) => lireParReseau(c)): Promise<DonneesMonde> {
+  const index = (await lire(`${dossier}/index.json`)) as IndexReel; if (index?.v !== 1 || !Array.isArray(index.tuiles)) throw new Error("index de carte illisible");
+  const l = await Promise.all(index.tuiles.map(async (k) => { const t = (await lire(`${dossier}/${k}.json`)) as TuileReelle; if (t?.v !== 1) throw new Error(`tuile ${k} illisible`); return [k, t] as const; }));
+  return convertirCarteReelle(index, new Map(l));
+}

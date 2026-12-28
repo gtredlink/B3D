@@ -81,6 +81,7 @@ export function chocs(
     if (vn > pire) { pire = vn; nom = n; px = c.px; pz = c.pz; nx = c.nx; nz = c.nz; usager = u; forme = f; }
   };
   for (const o of trafic.usagers) {
+    if (o.y !== undefined && Math.abs(o.y - j.y) > 2.5) continue; // sur le pont, ou dessous
     const c = contactBoites(k, o);
     if (!c) continue;
     const vn = heurter(k, o, c); noter(vn, TYPES[o.type].nom, c, o);

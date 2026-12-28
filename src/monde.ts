@@ -280,14 +280,19 @@ export class Monde {
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { pluie: { value: 0 }, nuit: { value: 0 }, lune: { value: 0 }, zenith: { value: new THREE.Vector3(.14, .38, .72) }, horizon: { value: new THREE.Vector3(.68, .81, .92) }, astre: { value: new THREE.Vector3(-.48, .79, .38) } },
       vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: `varying vec3 vP; uniform float pluie, nuit, lune; uniform vec3 zenith, horizon, astre;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*43758.5); }
-        float b(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+        // Bruit de gradient à raccord lisse (dérivées premières et secondes continues) : un bruit par cases laisse voir son quadrillage dans les nuages.
+        vec2 dir(vec2 i){ vec3 p = fract(vec3(i.xyx)*vec3(.1031,.1030,.0973)); p += dot(p, p.yzx+33.33); return fract((p.xx+p.yz)*p.zy)*2.-1.; }
+        float b(vec2 p){ vec2 i=floor(p), f=p-i, u=f*f*f*(f*(f*6.-15.)+10.); return .5+.62*mix(mix(dot(dir(i),f),dot(dir(i+vec2(1,0)),f-vec2(1,0)),u.x),mix(dot(dir(i+vec2(0,1)),f-vec2(0,1)),dot(dir(i+vec2(1,1)),f-vec2(1,1)),u.x),u.y); }
         vec2 r2(vec2 i){ vec3 p = fract(vec3(i.xyx)*vec3(.1031,.1030,.0973)); p += dot(p, p.yzx+33.33); return fract((p.xx+p.yz)*p.zy); }
         // Une étoile au plus par case, à une place, une taille et un éclat tirés au sort : jamais alignées.
         float etoiles(vec2 g, float part){ vec2 i = floor(g), a = r2(i), o = r2(i+71.7); float t = .09 + .2*a.y*a.y*a.y; return step(a.x, part) * smoothstep(t, t*.25, length(fract(g) - (.3 + .4*o))) * (.3 + .7*a.y*a.y); }
         void main(){ vec3 d = normalize(vP); float y = max(d.y, 0.);
           vec3 c = mix(horizon, zenith, pow(sqrt(y), .88));
-          vec2 q = d.xz/(y+.18); float n = b(q*1.2)*.52 + b(q*2.7)*.31 + b(q*6.2)*.17;
+          vec2 q = d.xz/(y+.18)*1.15; mat2 m = mat2(.8,.6,-.6,.8);
+          // Chaque octave est tournée : les axes du quadrillage ne s'additionnent plus.
+          q += (vec2(b(q*.7+5.2), b(q*.7+17.9))-.5)*1.1;
+          vec2 q2 = m*q*2.03+3.1, q3 = m*q2*2.11+7.7, q4 = m*q3*2.07+1.3;
+          float n = .5 + ((b(q)-.5)*.5 + (b(q2)-.5)*.27 + (b(q3)-.5)*.15 + (b(q4)-.5)*.08)*1.9;
           float a = smoothstep(.03,.20,y);
           float nuage = smoothstep(.52, .74, n) * a;
           vec2 g = d.xz/(y+.35); float et = etoiles(g*70., .035) + etoiles(mat2(.8,.6,-.6,.8)*g*113.+19., .03) * .7 + etoiles(mat2(.45,-.893,.893,.45)*g*31.+7., .012);
@@ -296,7 +301,7 @@ export class Monde {
           float s = max(dot(d, astre), 0.0);
           c += mix(vec3(1.,.94,.78) * (pow(s, 320.0) * 1.4 + pow(s, 18.0) * 0.16), vec3(.85,.9,1.) * (smoothstep(.99955,.9997,s) + pow(s, 160.) * .10), lune) * (1.0 - pluie * 0.9);
           c = mix(c, vec3(.36,.41,.47)*(0.82+n*.35)*(1.-nuit*.88), pluie*.94);
-          gl_FragColor = vec4(c,1.); }`,
+          gl_FragColor = vec4(c + (r2(gl_FragCoord.xy).x-.5)/200., 1.); }`,
     }));
     m.frustumCulled = false; m.renderOrder = -2;
     return m;

@@ -360,6 +360,12 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       case "alouette350":
         // Même longue course, coups un peu plus légers et plus feutrés : « poum poum poum » paisible
         return { ...p, freqDebut: 146, freqPot: 56, decay: 21, detache: 2.4, chute: 44, h2: 0.34, h3: 0.10, pulseGain: 1.32, ordresGain: [0.30, 0.40, 0.14, 0.08], harmoniqueGain: 0.07, souffle: 0.05, grain: 0.55, admission: 0.1, bodyHz: 80, bodyDb: 7.0, barkHz: 235, barkDb: 1.5, cutoffBase: 850, cutoffMax: 2100, pop: 0.7, gain: 0.88 };
+      case "mainate":
+        // Mono 450 à eau, double arbre : coups plus secs et plus rapprochés que la longue course, timbre franc à l'accélération
+        return { ...p, freqDebut: 150, freqPot: 68, decay: 24, detache: 2.0, chute: 40, h2: 0.34, h3: 0.15, pulseGain: 1.28, ordresGain: [0.30, 0.38, 0.2, 0.13], harmoniqueGain: 0.12, souffle: 0.055, grain: 0.62, admission: 0.16, bodyHz: 94, bodyDb: 6.4, barkHz: 365, barkDb: 3.4, cutoffBase: 900, cutoffMax: 2700, pop: 0.65, gain: 0.88 };
+      case "rollier":
+        // Twin 650 à air calé à 270° : « pom-pom… pom-pom » rond, plus léger que le 900, deux silencieux longs qui gardent les graves
+        return { ...p, poids: [1.1, 0.86], freqDebut: 132, freqPot: 63, decay: 20, detache: 1.8, chute: 41, h2: 0.34, h3: 0.11, pulseGain: 1.16, ordresGain: [0.42, 0.44, 0.2, 0.11], harmoniqueGain: 0.1, souffle: 0.055, grain: 0.6, admission: 0.12, bodyHz: 84, bodyDb: 7.6, barkHz: 300, barkDb: 3.0, cutoffBase: 800, cutoffMax: 2250, pop: 0.5, gain: 0.88 };
       case "roadster":
         // Twin 270° rauque et joueur
         return { ...p, freqDebut: 148, freqPot: 82, decay: 25, pop: 0.50 };

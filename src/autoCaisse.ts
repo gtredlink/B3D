@@ -13,6 +13,8 @@ export interface Caisse {
   so: Soupe; carene: Carene; t: Trace; c: Cotes; m: Mesures; couleur: number;
   /** Avant de la porte avant, montant central, arrière de la dernière porte. */
   zPorte: number; zMontant: number; zPorteAr: number; o: Options;
+  /** Bouts des tubes d'échappement, notés par qui les dessine : les flammes partent de là. */
+  bouches?: THREE.Vector3[];
 }
 
 /** Sommet de travail : 9 nombres. */

@@ -652,3 +652,18 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .garage-promo { display: flex; align-items: center; gap: 12px; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; background: rgba(217, 0, 13, .12); }
 .garage-promo img { width: 74px; }
 @media (max-width: 460px) { .dep-choix button { grid-template-columns: 68px 1fr auto; } .dep-choix img, .dep-choix b { width: 68px; } .dep-choix b { font-size: 12px; } }
+/* Sigle du réseau en tête du menu de garage */
+.garage-logo { flex: none; line-height: 0; }
+.garage-logo img { width: 92px; height: auto; }
+.garage-logo + div { flex: 1 1 170px; min-width: 0; }
+@media (max-width: 640px), (max-height: 480px) { .garage-logo img { width: 70px; } }
+
+/* Miniatures des véhicules : fiches et atelier */
+.sr-photo { width: 100%; height: 118px; object-fit: contain; pointer-events: none; }
+.garage-vue { grid-area: vue; justify-self: end; width: 176px; height: 98px; border-radius: 10px; background: #e4ebf3; }
+#garage .garage-entete { display: grid; grid-template: "logo titre vue" auto "logo actions vue" auto / auto 1fr auto; }
+#garage .garage-logo { grid-area: logo; }
+#garage .garage-logo + div { grid-area: titre; align-self: end; }
+#garage .garage-actions { grid-area: actions; align-self: start; }
+@media (max-width: 640px), (max-height: 480px) { .sr-photo { height: 92px; } .garage-vue { width: 126px; height: 70px; } }
+@media (max-width: 640px) { #garage .garage-entete { grid-template: "logo vue" auto "titre titre" auto "actions actions" auto / auto 1fr; } }

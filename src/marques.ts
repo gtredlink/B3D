@@ -63,7 +63,7 @@ const NOMS_MOTOS: Record<string, string> = {
   quatuor750: "Harukaze|Quatuor 750", caravane750: "Harukaze|Caravane 750", goeland900: "Kazahiro|Goéland 900", primadonna: "Domenara|Primadonna 900",
   bonneville: "Thornbury|Saltway 900", fleetway: "Thornbury|Fleetway 1200", brightway: "Thornbury|Brightway 1200", guepard: "Thornbury|Guépard 765", epervier: "Thornbury|Harrier 800", bourdon: "Thornbury|Bourdon 1200", daytona: "Thornbury|Sirocco 675",
   sportive: "Brennwald|Falke 1000", chamois1200: "Brennwald|Gämse 1200", mouflon: "Brennwald|Mufflon 1250", grue: "Brennwald|Kranich 1000", chacal: "Karwendel|Schakal 690",
-  supermotard: "Högsund|Motard 450", aspic: "Adrasto|Aspide 1100", colibri125: "Castelvero|Colibri 125", hirondelle: "Redditch|Hirondelle 350", custom: "Hawkridge|Prairie 1200",
+  supermotard: "Högsund|Motard 450", aspic: "Adrasto|Aspide 1100", colibri125: "Castelvero|Colibri 125", hirondelle: "Redditch|Hirondelle 350", mainate: "Redditch|Mainate 450", rollier: "Redditch|Rollier 650", custom: "Hawkridge|Prairie 1200",
   coyote: "Hawkridge|Coyote 883", mammouth: "Hawkridge|Mammoth 1900", hibou: "Hawkridge|Owl 1800", electrique: "Zélane|Volute", etincelle: "Zélane|Étincelle 11 kW",
   energica: "Estravolta|Eclissi",
 };

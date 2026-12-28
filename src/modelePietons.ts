@@ -73,10 +73,12 @@ export class ModelePietons {
   }
 
   private dessiner(p: Pieton, temps: number) {
-    const t = p.tenue, court = p.vit > 2.4, ample = Math.min(1, p.vit / 1.2) * (court ? 1.7 : 1), e = t.taille / 1.75, jupe = t.jambes === "jupe" || t.jambes === "robe";
+    const t = p.tenue, court = p.vit > 2.4, brut = Math.min(1, p.vit / 1.2) * (court ? 1.7 : 1), ample = brut * (court ? 1 : 0.86 + 0.28 * p.vif), e = t.taille / 1.75, jupe = t.jambes === "jupe" || t.jambes === "robe";
     const jambe = (c: number) => { const f = p.phase + (c > 0 ? 0 : Math.PI), h = 0.4 * Math.sin(f) * ample * (jupe && !court ? 0.75 : 1); return { h: h + (court ? 0.12 : 0.03), g: -(0.07 + Math.max(0, Math.cos(f)) * (court ? 0.95 : 0.72) * Math.min(1, ample)) }; };
     const J = [jambe(-1), jambe(1)], appui = Math.max(...J.map(({ h, g }) => CUISSE * Math.cos(h) + TIBIA * Math.cos(h + g))) + PIED;
-    this.o.position.set(p.x, p.y + (appui - HANCHE) * e, p.z); this.o.rotation.set(0, -p.cap, 0); this.o.scale.set(e * t.carrure, e, e * t.carrure); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1);
+    this.o.position.set(p.x, p.y + (appui - HANCHE) * e, p.z); 
+    // Debout, le poids passe d'une jambe à l'autre ; en marche, le corps balance et les épaules contrent le bassin.
+    const repos = 1 - Math.min(1, p.vit), pas = Math.sin(p.phase) * brut, berce = 0.022 * Math.sin(p.tic * (0.42 + 0.25 * p.vif) + p.decale) * repos + 0.018 * pas; this.o.rotation.set(0, -p.cap - 0.05 * pas, berce); this.o.scale.set(e * t.carrure, e, e * t.carrure); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1);
     const M = this.corps, dessus = t.veste ? t.teinteSac : t.haut;
     // Le bassin garde l'aplomb, le buste penche quand on court.
     this.mettre("bassin", M, jupe ? (t.jambes === "robe" ? t.haut : t.bas) : t.bas);
@@ -87,21 +89,25 @@ export class ModelePietons {
       const B = this.articuler(A, this.b, 0, -CUISSE, 0, J[i].g); this.mettre("tibia", B, nu ? t.peau : t.bas); this.mettre("soulier", B, t.chaussures);
     });
     const penche = court ? 0.16 : 0; if (penche) { this.articuler(M, this.b, 0, HANCHE, 0, -penche); this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); M.copy(this.b).multiply(this.o.matrix); }
+    this.o.position.set(0, 0, 0); this.o.rotation.set(0, 0.11 * pas, 0); this.o.updateMatrix(); M.multiply(this.o.matrix);
     this.mettre(t.femme ? "busteF" : "busteH", M, t.haut); if (t.veste) this.mettre("veste", M, dessus);
-    this.mettre("tete", M, t.peau); if (t.coiffure !== "chauve") this.mettre(t.coiffure, M, t.coiffure === "casquette" ? t.teinteSac : t.cheveux);
-    if (t.coiffure === "casquette" && t.femme) this.mettre("long", M, t.cheveux);
+    const auTel = p.pose === "telephone" || p.geste === "telephone", parle = p.pose === "discute" && Math.sin(p.tic * 0.31 + (p.sens > 0 ? 0 : Math.PI)) > 0;
+    // Tête tournée vers ce qu'on regarde, baissée sur le téléphone, qui acquiesce en écoutant.
+    const R = this.o.rotation.set(auTel ? -0.42 : p.pose === "discute" && !parle ? -0.05 - 0.05 * Math.max(0, Math.sin(p.tic * 2.3)) : 0, -(p.pose === "discute" ? p.tete * 0.35 : p.tete) - 0.06 * pas, 0, "YXZ"); this.o.position.set(0, -1.5, 0).applyEuler(R); this.o.position.y += 1.5; this.o.updateMatrix(); const T = this.b.multiplyMatrices(M, this.o.matrix); this.o.rotation.order = "XYZ";
+    this.mettre("tete", T, t.peau); if (t.coiffure !== "chauve") this.mettre(t.coiffure, T, t.coiffure === "casquette" ? t.teinteSac : t.cheveux);
+    if (t.coiffure === "casquette" && t.femme) this.mettre("long", T, t.cheveux);
     if (t.sac === "dos") this.mettre("dos", M, t.teinteSac);
     const xE = t.femme ? 0.15 : 0.178;
     [-1, 1].forEach((c, i) => {
-      let h = -J[i].h * 0.75, g = court ? 1.45 : 0.22 + 0.12 * ample, ecart = c * 0.09;
-      if (p.pose === "telephone" && c > 0) { h = 0.45; g = 1.35; ecart = -0.1; }
-      if (p.pose === "discute" && (c > 0) === (p.sens > 0)) { h = 0.25 + 0.18 * Math.sin(temps * 1.7 + p.s); g = 1.0 + 0.35 * Math.sin(temps * 2.6 + p.s); }
+      let h = -J[i].h * (court ? 0.75 : 0.45 + 0.5 * p.vif), g = court ? 1.45 : 0.18 + 0.1 * p.vif + 0.12 * ample, ecart = c * 0.09;
+      if (auTel && c > 0) { h = 0.45; g = 1.35; ecart = -0.1; }
+      if (p.pose === "discute" && (c > 0) === (p.sens > 0)) { const vie = parle ? 1 : 0.12; h = 0.12 + 0.13 * vie + 0.18 * vie * Math.sin(p.tic * 1.7 + p.decale); g = 0.45 + 0.55 * vie + 0.35 * vie * Math.sin(p.tic * 2.6 + p.decale); }
       if (p.pose === "hele" && c > 0) { h = 2.75 + 0.12 * Math.sin(temps * 3.2 + p.s); g = 0.25 + 0.2 * Math.sin(temps * 3.2 + p.s); ecart = 0.2; }
       const porte = t.sac === "main" && c < 0 && p.pose !== "discute"; if (porte) { h *= 0.3; g = 0.1; ecart = c * 0.13; }
       const A = this.articuler(M, this.a, c * xE, EPAULE - 0.035, 0, h, ecart); this.mettre("bras", A, dessus);
       const B = this.articuler(A, this.b, 0, -BRAS, 0, g); this.mettre("avant", B, t.manches === "longues" ? dessus : t.peau); this.mettre("main", B, t.peau);
       if (porte) this.mettre("cabas", B, t.teinteSac);
-      if (p.pose === "telephone" && c > 0) this.mettre("telephone", B, 0x15171c);
+      if (auTel && c > 0) this.mettre("telephone", B, 0x15171c);
     });
   }
   dispose() { for (const p of Object.values(this.pieces)) { p.geometry.dispose(); p.dispose(); } this.mat.dispose(); this.matTissu.dispose(); }

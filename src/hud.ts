@@ -38,6 +38,8 @@ export interface ContexteHud {
   compteur?: string;
   /** Défi d'éco-conduite en cours : « Éco 5,2 / 5,8 ». */
   eco?: string;
+  /** Défi éco en cours : la moyenne est-elle sous la cible ? */
+  ecoTenu?: boolean;
   credits?: number;
   degats?: EtatDegats;
   livraisons?: readonly MissionLivraison[];
@@ -486,6 +488,19 @@ export class Hud {
     c.restore();
   }
 
+  /** Mobile : consommation instantanée à gauche de la ligne et, pendant un défi éco, moyenne face à la cible à droite. */
+  private dessinerConso(m: Vehicule, ctx: ContexteHud, xg: number, xd: number, y: number, dpr: number) {
+    if (m.consoFacteur === 0 || m.panneSeche) return;
+    const c = this.c, v = m.vitesse > 1.5, n = (v ? m.consoInst : m.consoHeure).toFixed(1).replace(".", ","), u = m.electrique ? (v ? "kWh/100" : "kW") : v ? "L/100" : "L/h";
+    c.save();
+    c.textBaseline = "alphabetic"; c.textAlign = "left";
+    c.font = `700 ${11 * dpr}px ${POLICE}`; c.fillStyle = PAPIER; c.fillText(n, xg, y);
+    const l = c.measureText(n).width;
+    c.font = `600 ${9 * dpr}px ${POLICE}`; c.fillStyle = GRIS; c.fillText(u, xg + l + 3 * dpr, y);
+    if (ctx.eco) { c.textAlign = "right"; c.font = `700 ${10 * dpr}px ${POLICE}`; c.fillStyle = ctx.ecoTenu === false ? ROUGE : VERT; c.fillText(ctx.eco, xd, y); }
+    c.restore();
+  }
+
   /** Petite batterie d'une hybride, sous la jauge d'essence : libellé en (x, y), barre à partir de bx. */
   private dessinerBatterie(m: Vehicule, x: number, bx: number, y: number, w: number, dpr: number) {
     const h = hybride(m);
@@ -567,7 +582,7 @@ export class Hud {
 
     // 3. Bloc compteur plat en bas au centre (route 100 % dégagée)
     const cw = Math.min(290 * dpr, Math.max(190 * dpr, W - 270 * dpr));
-    const ch = 58 * dpr;
+    const ch = 72 * dpr;
     const cx = Math.round((W - cw) / 2);
     const cy = H - ch - 10 * dpr;
     c.save();
@@ -616,6 +631,8 @@ export class Hud {
     this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 19 * dpr, dpr);
     this.dessinerBatterie(m, fx, fx + 19 * dpr, cy + 46 * dpr, 47 * dpr, dpr);
 
+    this.dessinerConso(m, ctx, cx + 12 * dpr, cx + cw - 10 * dpr, cy + 62 * dpr, dpr);
+
     // Mini barre de grip AV / AR en bas du bloc
     const gAv = borne(m.effortAv.usage, 0, 1), gAr = borne(m.effortAr.usage, 0, 1);
     c.fillStyle = gAv > 0.92 ? ROUGE : gAv > 0.78 ? OR : VERT;
@@ -649,7 +666,7 @@ export class Hud {
 
     // Compteur compact en haut à droite sous la barre
     const cw = Math.min(186 * dpr, Math.max(150 * dpr, W - taille - 30 * dpr));
-    const ch = Math.round(88 * dpr);
+    const ch = Math.round(106 * dpr);
     const cx = W - cw - 10 * dpr;
     const cy = topY;
     c.save();
@@ -693,6 +710,7 @@ export class Hud {
     c.fillText(m.consoFacteur === 0 ? "∞" : m.panneSeche ? "VIDE" : `${Math.round(ratio * 100)}%`, cx + cw - 10 * dpr, cy + 72 * dpr);
     this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 26 * dpr, dpr);
     this.dessinerBatterie(m, cx + 10 * dpr, cx + 34 * dpr, cy + 81 * dpr, cw - 82 * dpr, dpr);
+    this.dessinerConso(m, ctx, cx + 10 * dpr, cx + cw - 10 * dpr, cy + 98 * dpr, dpr);
     c.restore();
 
     // Crédits sous le compteur
@@ -1161,12 +1179,14 @@ export function dessinerGrandeCarte(
     cacheFondCarte = { cle: cleFond, canvas: off };
   }
   c.setLineDash([]);
-  c.fillStyle = carte.estPiste ? "#3d5736" : "#184163";
+  // Carte réelle : réseau très dense, donc traits fins ; hors de la zone relevée, du gris et non la mer.
+  const dense = Boolean(carte.mention), mer = dense ? "#2b333e" : "#184163";
+  c.fillStyle = carte.estPiste ? "#3d5736" : mer;
   c.fillRect(0, 0, W, H);
   if (!carte.estPiste) {
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
     c.drawImage(cacheFondCarte.canvas, toX(-carte.rayon), toY(-carte.rayon), 2 * carte.rayon * scale, 2 * carte.rayon * scale);
-    if (zoom > 1.4 && !vueCarte.geste) { c.fillStyle = "#184163"; c.fillRect(0, 0, W, H); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
+    if (zoom > 1.4 && !vueCarte.geste) { c.fillStyle = mer; c.fillRect(0, 0, W, H); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
   }
 
   // Réseau : bordures, puis chaussées, puis axes. Tracé route par route, les carrefours paraissaient coupés.
@@ -1180,11 +1200,12 @@ export function dessinerGrandeCarte(
     const p = new Path2D();
     r.points.forEach((q, i) => { if (i === 0) p.moveTo(toX(q.x), toY(q.z)); else p.lineTo(toX(q.x), toY(q.z)); });
     const fin = carte.rayon > 6000 ? borne(0.6 + zoom * 0.2, 0.8, 1.6) : 1;
+    if (dense) return { r, p, l: (r.importance <= 2 || r.voies >= 4 ? 2.2 : 0.9) * dpr * borne(0.55 + zoom * 0.35, 0.8, 2.6) };
     return { r, p, l: Math.max(1.8 * dpr, (r.voies >= 4 ? 4.6 : r.importance <= 2 ? 3.4 : 2.6) * dpr * fin) };
   });
   c.lineCap = c.lineJoin = "round";
   c.strokeStyle = "#1b2432";
-  for (const t of reseau) { c.lineWidth = t.l + 2.2 * dpr; c.stroke(t.p); }
+  for (const t of reseau) { c.lineWidth = t.l + (dense ? 1 : 2.2) * dpr; c.stroke(t.p); }
   for (const t of reseau) {
     // Les ponts et tunnels se lisent en tirets.
     c.strokeStyle = teinte(t.r); c.lineWidth = t.l;
@@ -1210,12 +1231,17 @@ export function dessinerGrandeCarte(
   // Giratoires
   for (const nd of carte.noeuds ?? []) {
     if (!nd.giratoire) continue;
+    if (dense && zoom < 2) continue;
     c.beginPath(); c.arc(toX(nd.x), toY(nd.z), 4.2 * dpr, 0, Math.PI * 2);
     c.fillStyle = "#6a9145"; c.fill();
     c.strokeStyle = "#1b2432"; c.lineWidth = 4 * dpr; c.stroke();
     c.strokeStyle = "#ffffff"; c.lineWidth = 2.2 * dpr; c.stroke();
   }
   tracerItineraire(c, itineraire, toX, toY, 3.6 * dpr);
+  if (carte.mention) {
+    c.font = `500 ${11 * dpr}px ${POLICE}`; c.textAlign = "left"; const l = c.measureText(carte.mention).width;
+    c.fillStyle = "rgba(18,22,32,0.7)"; c.fillRect(0, H - 20 * dpr, l + 16 * dpr, 20 * dpr); c.fillStyle = "#f4f6fa"; c.fillText(carte.mention, 8 * dpr, H - 6 * dpr);
+  }
 
   // Fil d'Ariane parcouru (cliquable pour revenir en arrière)
   if (trace && trace.length > 1) {

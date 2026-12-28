@@ -3,9 +3,12 @@ import { test } from "node:test";
 import { centreObstacle } from "../src/chocs.ts";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import type { Carte, DonneesMonde } from "../src/carte/types.ts";
+import { FONDS_POSES } from "../src/carte/fondsPoses.ts";
+import { autosFond, avecFonds, chercherFonds, resumer, dansBoite, fondsDe, obstaclesFond, pointFond, solsFond } from "../src/fondLieux.ts";
 import { Guide } from "../src/itineraire.ts";
 import { CHARGEURS } from "../src/langues.ts";
 import { GENRES, MOTIFS, MOTIF_PISTE, obstaclesLieu, PROFILS } from "../src/lieux.ts";
+import { construireFond } from "../src/modeleFonds.ts";
 import { emportVehicule, GestionnaireLivraisons, RAYON_RELAIS, type MissionSauvee } from "../src/livraisons.ts";
 
 const mondes: { d: DonneesMonde; carte: Carte }[] = MONDES_PRETS.map((p) => { const d = genererMonde(p.graine, p.id, p.nom); return { d, carte: construireCarteMonde(d, () => false) }; });
@@ -64,6 +67,58 @@ test("placement : aire revêtue au ras de la route, décor hors chaussée, rien 
     for (const [liste, e] of [[d.stations, 55], [d.garages, 55], [d.relais, 40], [d.lieux.filter((q) => q !== l), 120]] as const)
       for (const q of liste) assert.ok(Math.hypot(q.x - l.x, q.z - l.z) > e, `${ctx} : trop près de ${q.nom}`);
   }
+});
+
+const decors = mondes.map(({ d, carte }) => avecFonds(carte, d));
+const enLieu = (l: { x: number; z: number; cap: number }, x: number, z: number) => { const s = Math.sin(l.cap), c = Math.cos(l.cap); return { x: l.x + c * x - s * z, z: l.z + s * x + c * z }; };
+
+test("fonds : un décor derrière chaque arrêt, posé au sol, hors des routes et de tout le reste, solide", () => {
+  mondes.forEach(({ d, carte }, i) => {
+    const deco = decors[i], fonds = fondsDe(deco);
+    assert.equal(deco.lieux, carte.lieux); assert.equal(deco.routes, carte.routes);
+    assert.deepEqual(fonds.map((f) => f.l.id), d.lieux.map((l) => l.id), `${d.id} : lieu sans décor`);
+    assert.deepEqual(fondsDe(avecFonds(carte, d)).map((f) => [f.l.id, f.x0, f.z0, f.m, f.zA]), fonds.map((f) => [f.l.id, f.x0, f.z0, f.m, f.zA]), "placement non déterministe");
+    for (const f of fonds) {
+      const ctx = `${d.id} ${f.l.id}`, obs = obstaclesFond(f);
+      assert.ok(f.plan || f.l.genre === "marche" || f.l.genre === "musee", `${ctx} : façade seule`);
+      if (f.plan) assert.ok(obs.some((o) => o.nom !== "une clôture") && autosFond(f).length >= 2 && f.plan.gens.length >= 3, `${ctx} : décor vide`);
+      // Revêtement : rien sur la chaussée, au-dessus du terrain rendu, sans marche ni eau
+      for (const { r } of solsFond(f)) for (let x = r[0] + 0.5; x < r[1]; x += 1.5) for (let z = r[2] + 0.5; z < r[3]; z += 1.5) {
+        const p = enLieu(f.l, x, z), h = deco.hauteurSol(p.x, p.z), brut = carte.hauteurSol(p.x, p.z);
+        if (x > f.x0) assert.ok(carte.bordRoute!(p.x, p.z) > 0, `${ctx} : sur la route`);
+        assert.ok(h >= brut - 1e-6 && h < brut + 1.2 && h > 0.4, `${ctx} : sol à ${h.toFixed(2)} pour ${brut.toFixed(2)}`);
+        const q = enLieu(f.l, x + 0.25, z); if (x + 0.7 < r[1]) assert.ok(Math.abs(deco.hauteurSol(q.x, q.z) - h) < 0.12, `${ctx} : marche dans le revêtement`);
+      }
+      for (const o of obs) {
+        assert.ok(o.forme === "boite"); const s = Math.sin(o.cap), c = Math.cos(o.cap), ici = deco.autour(o.x, o.z);
+        assert.ok(ici.some((q) => q.nom === o.nom && centreObstacle(q).x === o.x), `${ctx} : ${o.nom} sans collision`);
+        for (let a = -1; a <= 1; a += 0.25) for (let b = -1; b <= 1; b += 0.25) {
+          const x = o.x + s * o.dL * b + c * o.dl * a, z = o.z - c * o.dL * b + s * o.dl * a;
+          assert.ok(carte.bordRoute!(x, z) > 0.3, `${ctx} : ${o.nom} mord la chaussée`);
+          for (const t of d.batiments) { if (Math.abs(t.x - x) > 60 || Math.abs(t.z - z) > 60) continue; const st = Math.sin(t.cap), ct = Math.cos(t.cap), dx = x - t.x, dz = z - t.z; assert.ok(Math.abs(dx * ct + dz * st) > t.largeur / 2 || Math.abs(dx * st - dz * ct) > t.profondeur / 2, `${ctx} : ${o.nom} dans un immeuble`); }
+          for (const [liste, e] of [[d.stations, 16], [d.garages, 16], [d.relais, 8]] as const) for (const q of liste) assert.ok(Math.hypot(q.x - x, q.z - z) > e, `${ctx} : ${o.nom} contre ${q.nom}`);
+        }
+        for (const q of deco.autour(o.x, o.z)) if (q.forme === undefined) assert.ok(!dansBoite(o, q.x, q.z), `${ctx} : ${q.nom} dans ${o.nom}`);
+        for (const q of obs) if (q !== o && q.forme === "boite" && /voiture|étal/.test(o.nom)) assert.ok(!dansBoite(q, o.x, o.z, 0.8), `${ctx} : ${o.nom} dans ${q.nom}`);
+      }
+      // Les promeneurs ne traversent aucun mur, et la voie d'accès est libre
+      for (const g of f.plan?.gens ?? []) g.pts.forEach(([u, w], k) => { const [u2, w2] = g.pts[k + 1] ?? [u, w]; for (let t = 0; t <= 1; t += 0.05) { const p = pointFond(f, u + (u2 - u) * t, w + (w2 - w) * t); for (const o of obs) assert.ok(o.forme !== "boite" || !dansBoite(o, p.x, p.z, 0.15), `${ctx} : un passant dans ${o.nom} (${u}, ${w})`); } });
+      if (f.large) for (let x = f.xRoute + 0.5; x < f.x0 + 2; x += 0.5) { const p = enLieu(f.l, x, f.zA); for (const o of deco.autour(p.x, p.z)) if (o.forme === "boite") assert.ok(!dansBoite(o, p.x, p.z, 1), `${ctx} : ${o.nom} dans la voie d'accès`); else if (o.forme === undefined) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) > o.r + 1, `${ctx} : ${o.nom} dans la voie d'accès`); }
+    }
+  });
+});
+
+test("fonds : les places rangées d'avance sont celles que la recherche trouverait (sinon : node outils/poserFonds.ts)", () => {
+  for (const m of MONDES_PRETS) { const d = genererMonde(m.graine, m.id, m.nom); assert.deepEqual(JSON.parse(JSON.stringify(resumer(chercherFonds(construireCarteMonde(d), d), d))), JSON.parse(JSON.stringify(FONDS_POSES[m.id])), m.id); }
+});
+
+test("fonds : moins de 15 000 triangles par lieu, voitures comprises, aucun volume en l'air", () => {
+  const { min, max, abs } = Math;
+  decors.forEach((c, i) => { for (const f of fondsDe(c)) {
+    const g = construireFond(f, c), ctx = `${mondes[i].d.id} ${f.l.id}`; let n = 0, bas = Infinity, haut = -Infinity;
+    g.traverse((o) => { const p = (o as unknown as { geometry?: { getAttribute(k: string): { count: number; array: ArrayLike<number> } } }).geometry?.getAttribute("position"); if (!p) return; n += p.count / 3; for (let k = 1; k < p.array.length; k += 3) { bas = min(bas, p.array[k]); haut = max(haut, p.array[k]); } });
+    assert.ok(n > 500 && n < 15000, `${ctx} : ${n} triangles`); assert.ok(Number.isFinite(bas + haut) && haut < 40 && abs(bas) < 8, `${ctx} : de ${bas} à ${haut} m`);
+  } });
 });
 
 test("chaque lieu de la grande carte se rejoint par la route, et l'île d'origine garde les siens", () => {
@@ -143,6 +198,6 @@ test("prise et dépose : s'arrêter sur l'aire suffit, passer sur la route ne pr
 });
 
 test("textes : clients, raisons, genres et profils sont traduits partout", async () => {
-  const textes = [...MOTIFS, MOTIF_PISTE].flatMap((m) => [m.raison, ...m.clients.map((c) => c[0])]).concat(Object.values(GENRES).map((g) => g.nom), Object.values(PROFILS).flatMap((p) => [p.nom, `${p.accueil} → {0}`]), ["l'abri du taxi", "le mobilier du lieu"]);
+  const textes = [...MOTIFS, MOTIF_PISTE].flatMap((m) => [m.raison, ...m.clients.map((c) => c[0])]).concat(Object.values(GENRES).map((g) => g.nom), Object.values(PROFILS).flatMap((p) => [p.nom, `${p.accueil} → {0}`]), ["l'abri du taxi", "le mobilier du lieu", "Urgences", ...decors.flatMap((c) => fondsDe(c).flatMap(obstaclesFond).map((o) => o.nom))]);
   for (const [l, f] of Object.entries(CHARGEURS)) { const d = (await f()).default; assert.deepEqual([...new Set(textes)].filter((t) => !d[t]), [], l); }
 });

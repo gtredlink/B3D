@@ -28,10 +28,14 @@ export interface Gabarit {
   yC: number; zC: number;
   inv: boolean; rayons: boolean; branches: number; paires: boolean; crampons: boolean;
   disques: number; rDisque: number;
+  /** Côté du disque avant quand il est seul (-1 : gauche, par défaut). Frette pleine percée de trous ronds au lieu de branches. */
+  coteDisque?: 1 | -1; fretteAjouree?: boolean;
   /** Dessin des bâtons propre au modèle (voir motoPortraits.ts), à la place de `branches` et `paires`. */
   dessinJante?: Jante;
   /** Teintes mécaniques propres au modèle : araignées de disque, étriers, bras oscillant, couronne, platines, fourreaux bas. */
-  teintes?: { frette?: Matiere; etrier?: Matiere; bras?: Matiere; couronne?: Matiere; platine?: Matiere; fourreau?: Matiere };
+  teintes?: { frette?: Matiere; etrier?: Matiere; bras?: Matiere; couronne?: Matiere; platine?: Matiere; fourreau?: Matiere; lisere?: Matiere };
+  /** Jante arrière d'une autre teinte, disque arrière sur une classique, rétroviseurs ronds sur tige haute, ancrages (y, z) des deux amortisseurs, recul de l'attache avant des platines. */
+  janteAr?: Matiere; disqueAr?: boolean; retros?: { rond: boolean; h: number }; amorto?: { haut: [number, number]; bas: [number, number] }; platine?: number;
   /** Monobras à gauche ou à droite, quand le modèle en a un. */
   monobras?: boolean;
   cadre: "treillis" | "perimetrique" | "berceau" | "poutre";

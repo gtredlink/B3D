@@ -294,6 +294,39 @@ test("modèles moto : optiques et feux présents, visibles, non nuls et dans l'e
   }
 });
 
+/** Écarts antérieurs au contrôle, à reprendre un jour : une optique y est en partie noyée dans la coque ou dans une autre pièce. N'y rien ajouter. */
+const OPTIQUES_A_REPRENDRE = new Set(["supermotard", "r1_cp4", "electrique", "chamois1200", "autour", "bouquetin", "mouflon"]);
+
+test("modèles moto : aucune pièce opaque ne cache les optiques vues de face", () => {
+  const ecarts: string[] = [];
+  for (const f of MOTOS) {
+    if (OPTIQUES_A_REPRENDRE.has(f.id)) continue;
+    const m = new ModeleMoto(f), moto = new Moto(f), opaques: THREE.Vector3[][] = [], lentilles: { c: THREE.Vector3; aire: number }[] = [];
+    moto.y = f.cgHauteur; m.suivre(moto, false, true); m.racine.updateMatrixWorld(true);
+    m.racine.traverse((o) => {
+      const h = o as THREE.Mesh, mat = h.material as THREE.Material;
+      if (!h.isMesh || (h as THREE.SkinnedMesh).isSkinnedMesh || mat.transparent) return;
+      const p = h.geometry.getAttribute("position"), am = h.geometry.getAttribute("aMat"), ix = h.geometry.index, n = ix ? ix.count : p.count;
+      for (let k = 0; k < n; k += 3) {
+        const i = [0, 1, 2].map((j) => (ix ? ix.getX(k + j) : k + j)), t = i.map((q) => new THREE.Vector3().fromBufferAttribute(p, q).applyMatrix4(h.matrixWorld)), g = new THREE.Vector3().add(t[0]).add(t[1]).add(t[2]).divideScalar(3);
+        if (g.z > 0) continue;
+        if (am && am.getW(i[0]) >= 1) { const v = t[1].clone().sub(t[0]).cross(t[2].clone().sub(t[0])); if (v.z < -1e-7) lentilles.push({ c: g, aire: -v.z / 2 }); } else opaques.push(t);
+      }
+    });
+    let vue = 0, total = 0;
+    const avant = new THREE.Vector3(0, 0, -1), q = new THREE.Vector3(), ray = new THREE.Ray();
+    // Seules comptent les pièces placées devant l'ensemble des optiques.
+    const B = new THREE.Box3().setFromPoints(lentilles.map((l) => l.c)), devant = opaques.filter((t) => Math.min(t[0].z, t[1].z, t[2].z) < B.max.z && Math.min(t[0].x, t[1].x, t[2].x) <= B.max.x && Math.max(t[0].x, t[1].x, t[2].x) >= B.min.x && Math.min(t[0].y, t[1].y, t[2].y) <= B.max.y && Math.max(t[0].y, t[1].y, t[2].y) >= B.min.y);
+    for (const l of lentilles) {
+      total += l.aire; ray.set(l.c, avant);
+      if (!devant.some((t) => Math.min(t[0].z, t[1].z, t[2].z) < l.c.z && ray.intersectTriangle(t[0], t[1], t[2], false, q) && l.c.z - q.z > 0.0005)) vue += l.aire;
+    }
+    if (vue / total < 0.6) ecarts.push(`${f.id} : ${Math.round((100 * vue) / total)} % des optiques visibles de face`);
+    m.dispose();
+  }
+  assert.deepEqual(ecarts, []);
+});
+
 test("modèles moto : aucune pièce sous le sol, pneus dans le gabarit, géométries finies et budget sain", () => {
   assert.equal(analyses.length, MOTOS.length, "analyse des motos manquante");
   for (const a of analyses) {

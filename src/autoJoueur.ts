@@ -7,7 +7,9 @@ import { fondre } from "./motoFondue.ts";
 import { matiereMoto } from "./motoFormes.ts";
 import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
 import { Conducteur } from "./autoConducteur.ts";
-import { habitacle } from "./autoHabitacle.ts";
+import { habitacle, type Habitacle } from "./autoHabitacle.ts";
+import { FlammesEchappement } from "./flammes.ts";
+import { petaradesDe } from "./petarades.ts";
 import { AIGUILLE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
 import type { EtatDegats } from "./degats.ts";
@@ -57,7 +59,7 @@ export class ModeleVoiture {
   private zMid: number;
   private roues: { pivot: THREE.Group; roue: THREE.Mesh; x: number; z: number }[] = [];
   private feux: THREE.Mesh | null = null; private clignos: (THREE.Mesh | null)[] = [null, null];
-  private conducteur: Conducteur;
+  private conducteur: Conducteur; get occupants(): THREE.Object3D[] { return this.mannequin ? [this.conducteur.racine, this.mannequin] : [this.conducteur.racine]; }
   private volantRepos = new THREE.Vector3(); private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = [];
   corpsMesh: THREE.Mesh;
   private get corps() { return this.corpsMesh; }
@@ -75,6 +77,9 @@ export class ModeleVoiture {
   private ouverturePhares = 0;
   /** Optiques avant (fixes ou escamotables) et halos : sombres quand un choc a coupé le courant. */
   private projecteurs: THREE.Mesh[] = []; private halos: THREE.Mesh[] = [];
+  /** Flammes au lever de pied, pour les moteurs qui en crachent. */
+  flammes: FlammesEchappement | null = null;
+  private suralim: THREE.Mesh | null = null; private echelles: Habitacle["echelles"] = { tours: 0, vitesse: 320 };
   /** Coins éclairés (voir `CircuitFeux`). */
   feuxVivants = 15;
 
@@ -131,6 +136,9 @@ export class ModeleVoiture {
     this.interieur = [fixe, nuit];
     for (const [mesh, pieces] of [[fixe, h.pieces.fixe], [nuit, h.pieces.nuit]] as const) for (const [nom, p] of pieces) { const l = this.garnitures.get(nom) ?? []; l.push([mesh, p.opaque]); this.garnitures.set(nom, l); }
     for (const p of h.cadrans) { const a = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
+    this.echelles = h.echelles;
+    if (h.suralim) { const a = (this.suralim = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false)); a.position.set(h.suralim.x, h.suralim.y, h.suralim.z + 0.004); a.scale.setScalar(0.42); }
+    if (petaradesDe(f.id) && ca.bouches?.length) { this.flammes = new FlammesEchappement(ca.bouches); this.corpsGroupe.add(this.flammes.racine); }
     this.volant.userData.habitacle = true;
     this.volant.position.copy(h.posVolant); this.volantRepos = this.volant.position.clone(); this.volant.rotation.x = -h.inclVolant;
     maille(h.volant, OPAQUE, this.volant, false);
@@ -285,8 +293,9 @@ export class ModeleVoiture {
     }
     if (interieur) {
       const angle = (x: number) => 3.93 - Math.min(1.02, Math.max(0, x)) * 4.71;
-      this.aiguilles[0].rotation.z = angle(v.tours / v.fiche.rupteur);
-      this.aiguilles[1].rotation.z = angle((v.vitesse * 3.6) / 320);
+      this.aiguilles[0].rotation.z = angle(v.tours / (this.echelles.tours || v.fiche.rupteur));
+      this.aiguilles[1].rotation.z = angle((v.vitesse * 3.6) / this.echelles.vitesse);
+      if (this.suralim) this.suralim.rotation.z = angle(0.08 + v.pressionTurbo * 0.78);
     }
   }
 }

@@ -64,6 +64,7 @@ function feuRond(o: Outils, x: number, y: number, r: number, verre: number, mat:
 function tube(o: Outils, x: number, y: number, r: number, saillie: number, cotes: readonly number[]) {
   const { so, carene } = o.ca, z = carene.surFace(1, Math.abs(x), y, new THREE.Vector3()).z;
   for (const s of cotes) {
+    (o.ca.bouches ??= []).push(new THREE.Vector3(s * x, y, z + saillie));
     const T = (dz: number) => new THREE.Matrix4().makeTranslation(s * x, y, z + dz);
     so.geo(new THREE.CylinderGeometry(r, r, 0.14, 16, 1, true).rotateX(Math.PI / 2), M.CHROME, 0xb9bec5, T(saillie - 0.07));
     so.geo(new THREE.RingGeometry(r * 0.82, r, 16), M.CHROME, CHROME, T(saillie)); so.geo(new THREE.CircleGeometry(r * 0.84, 16), M.PLASTIQUE, 0x050506, T(saillie - 0.006));

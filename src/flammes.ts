@@ -1,0 +1,72 @@
+/**
+ * Flammes d'échappement : une langue bleue à la base, orange au bout, et un halo ; chaque détonation dure moins d'un dixième de seconde.
+ * La nuit, l'éclat déborde : lueur large autour des tubes, reflet sur la face arrière et tache chaude sur la route. Tout est peint en additif :
+ * aucune vraie lampe, donc aucun coût quand rien ne brûle.
+ */
+import * as THREE from "three";
+
+const MATIERE = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, toneMapped: false });
+/** Fuseau effilé vers +z, base à l'origine, longueur 1. */
+function langue(rayon: number, teintes: readonly (readonly [number, number])[]): THREE.BufferGeometry {
+  const g = new THREE.LatheGeometry([[0.55, 0], [1, 0.16], [0.85, 0.4], [0.42, 0.75], [0, 1]].map(([r, y]) => new THREE.Vector2(r * rayon, y)), 8).rotateX(Math.PI / 2), p = g.getAttribute("position"), col = new Float32Array(p.count * 3), a = new THREE.Color(), b = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getZ(i); let k = 0; while (k < teintes.length - 2 && z > teintes[k + 1][0]) k++;
+    a.set(teintes[k][1]).lerp(b.set(teintes[k + 1][1]), Math.min(1, Math.max(0, (z - teintes[k][0]) / (teintes[k + 1][0] - teintes[k][0])))).toArray(col, i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3)); return g;
+}
+/** Disque lumineux fondu du centre vers le bord, sans arête visible. */
+function eclat(rayon: number, teinte: number): THREE.BufferGeometry {
+  const g = new THREE.RingGeometry(0.001, rayon, 28, 7), p = g.getAttribute("position"), c = new Float32Array(p.count * 3), t = new THREE.Color(teinte);
+  for (let i = 0; i < p.count; i++) { const k = Math.max(0, 1 - Math.hypot(p.getX(i), p.getY(i)) / rayon) ** 2.2; c.set([t.r * k, t.g * k, t.b * k], i * 3); }
+  g.setAttribute("color", new THREE.BufferAttribute(c, 3)); return g;
+}
+let dedansNuit: THREE.BufferGeometry | null = null, sol: THREE.BufferGeometry | null = null;
+let dehors: THREE.BufferGeometry | null = null, dedans: THREE.BufferGeometry | null = null, lueur: THREE.BufferGeometry | null = null;
+
+export class FlammesEchappement {
+  racine = new THREE.Group();
+  /** Éclat de nuit : [autour des tubes, sur la route], une matière par voiture pour doser sa force. */
+  private nuit: { matiere: THREE.MeshBasicMaterial; lueur: THREE.Mesh; route: THREE.Mesh };
+  private feu = 0;
+  private jets: { groupe: THREE.Group; vie: number; duree: number; long: number }[] = [];
+  constructor(sorties: readonly THREE.Vector3[]) {
+    dehors ??= langue(0.05, [[0, 0x2a4cff], [0.3, 0xff7a1e], [0.7, 0xd23a08], [1, 0x000000]]);
+    dedans ??= langue(0.026, [[0, 0x9fc0ff], [0.35, 0xffe2a0], [1, 0x401000]]);
+    if (!lueur) {
+      lueur = new THREE.CircleGeometry(0.2, 16); const n = lueur.getAttribute("position").count, c = new Float32Array(n * 3); c.set([0.34, 0.13, 0.03]);
+      lueur.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    }
+    for (const s of sorties) {
+      const groupe = new THREE.Group(), halo = new THREE.Mesh(lueur, MATIERE); halo.position.z = 0.03;
+      groupe.add(new THREE.Mesh(dehors, MATIERE), new THREE.Mesh(dedans, MATIERE), halo);
+      groupe.position.copy(s); groupe.visible = false; this.racine.add(groupe);
+      this.jets.push({ groupe, vie: 0, duree: 1, long: 0 });
+    }
+    dedansNuit ??= eclat(0.95, 0xff8a34); sol ??= eclat(1.7, 0x8a3a10).rotateX(-Math.PI / 2);
+    const matiere = MATIERE.clone(), c = sorties.reduce((t, q) => t.add(q), new THREE.Vector3()).divideScalar(sorties.length), lueur2 = new THREE.Mesh(dedansNuit, matiere), route = new THREE.Mesh(sol, matiere);
+    // Le disque reste au-dessus de la route : il la couperait d'un trait net.
+    const yL = Math.max(c.y + 0.12, 0.42); lueur2.position.set(c.x, yL, c.z + 0.05); lueur2.scale.set(0.8 + Math.max(...sorties.map((q) => Math.abs(q.x - c.x))), (yL - 0.03) / 0.95, 1); route.position.set(c.x, 0.035, c.z + 0.6); route.scale.set(0.8, 1, 1);
+    lueur2.visible = route.visible = false; this.racine.add(lueur2, route); this.nuit = { matiere, lueur: lueur2, route };
+  }
+  /** Une détonation : une ou plusieurs sorties crachent, d'autant plus loin qu'elle est forte. */
+  cracher(force: number) {
+    this.feu = Math.max(this.feu, 0.2 + 0.8 * force);
+    const seule = force < 0.5 ? Math.floor(Math.random() * this.jets.length) : -1;
+    this.jets.forEach((j, i) => { if (seule < 0 || seule === i) { j.duree = j.vie = 0.06 + 0.05 * force; j.long = (0.16 + 0.42 * force) * (0.75 + Math.random() * 0.5); } });
+  }
+  /** @param nuit 0 en plein jour, 1 en pleine nuit. */
+  avancer(dt: number, nuit = 0) {
+    // La lueur s'éteint un peu après la flamme : l'œil garde l'éclat.
+    const e = this.feu * nuit; this.nuit.lueur.visible = this.nuit.route.visible = e > 0.02;
+    if (e > 0.02) this.nuit.matiere.color.setScalar(e * (0.85 + Math.random() * 0.3));
+    this.feu = Math.max(0, this.feu - dt * (2.5 + 9 * this.feu));
+    for (const j of this.jets) {
+      const g = j.groupe; g.visible = j.vie > 0; if (!g.visible) continue;
+      const k = j.vie / j.duree, e = Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * k));
+      const [d, i, h] = g.children; g.rotation.z = Math.random() * 6;
+      d.scale.set(0.7 + 0.5 * e, 0.7 + 0.5 * e, j.long * (0.5 + 0.5 * e)); i.scale.set(1, 1, j.long * 0.6 * e + 0.02); h.scale.setScalar(0.35 + j.long * 1.4 * e);
+      j.vie -= dt;
+    }
+  }
+}

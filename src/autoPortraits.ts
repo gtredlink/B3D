@@ -273,7 +273,8 @@ export class Outils {
   /** Sortie d'échappement ronde ou ovale. */
   sortie(x: number, y: number, r: number, recul = 0.02, etire = 1) {
     const { so, carene } = this.ca, p = carene.surFace(1, x, y, new THREE.Vector3());
-    for (const s of [-1, 1]) {
+    for (const s of x ? [-1, 1] : [1]) {
+      (this.ca.bouches ??= []).push(new THREE.Vector3(s * x, y, p.z + recul));
       const T = (dz: number) => new THREE.Matrix4().makeTranslation(s * x, y, p.z + dz);
       so.geo(new THREE.CylinderGeometry(r, r, 0.12, 18, 1, true).rotateX(Math.PI / 2).scale(etire, 1, 1), M.CHROME, CHROME, T(recul - 0.06));
       so.geo(new THREE.RingGeometry(r * 0.84, r, 18).scale(etire, 1, 1), M.CHROME, CHROME, T(recul));

@@ -91,10 +91,6 @@ function visage(F: Forge, id: string, bd: (pts: [number, number][][], m: Matiere
     centre([[0.082, 0.05], [0.09, 0.0], [0.08, -0.056]], NOIRBRILLANT, 0.016);
     centre([[0.07, 0.04], [0.077, 0.0], [0.068, -0.045]], REFLECTEUR, 0.021);
     centre([[0.066, 0.036], [0.073, 0.0], [0.064, -0.041]], LENTILLE, 0.025);
-  } else if (id === "colibri125") {
-    // Deux amandes basses et étirées, séparées par un bec peint.
-    paire([[[0.024, 0.024], [0.08, 0.036], [0.142, 0.05]], [[0.026, -0.03], [0.084, -0.026], [0.138, 0.012]]], NOIRBRILLANT, 0.015);
-    paire([[[0.032, 0.014], [0.08, 0.026], [0.13, 0.04]], [[0.034, -0.021], [0.084, -0.017], [0.127, 0.014]]], LENTILLE, 0.021);
   } else {
     // Large optique trapézoïdale à deux ampoules, partagée par un montant.
     centre([[0.1, 0.05], [0.125, 0.012], [0.094, -0.05]], NOIRBRILLANT, 0.015);
@@ -102,7 +98,7 @@ function visage(F: Forge, id: string, bd: (pts: [number, number][][], m: Matiere
   }
 }
 const ROUGE_COURSE = matiere(0xd0202a, 0.3, 0.1);
-const VISAGES = new Set(["martinet125", "colibri125", "crecerelle250"]);
+const VISAGES = new Set(["martinet125", "crecerelle250"]);
 
 /** Cache latéral triangulaire des classiques, plaqué sur la boucle du cadre. */
 const cacheLateral = (F: Forge, m: Matiere, hs: number, x: number, h = 0.15, z0 = 0.07, z1 = 0.31) =>
@@ -496,12 +492,11 @@ export function habillage(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4):
     const etrave = aProue(id); // tête de fourche et flancs propres à la moto (motoProues.ts)
     if (etrave) proue(trousse(F, V, G)); else {
     carenage(F, G, { w, yN, zN, k, haut: 0, bouche: VISAGES.has(id) ? 0 : id === "r1_cp4" ? 1.3 : id === "supersport600" ? 1.2 : 1,
-      flanc: v4 || r1 || vr === "compresseur" || id === "busard" || id === "colibri125" ? null : accent,
+      flanc: v4 || r1 || vr === "compresseur" || id === "busard" ? null : accent,
       sabot: v4 ? CARBONE : r1 || vr === "compresseur" || id === "libellule_400" ? NOIRMAT : hyper || st === "sportive" || id === "crecerelle250" ? accent : C.corps, plein: pt, fentes: v4 || hyper ? 2 : 1,
       filets: id === "ouragan" ? [[accent, [0.12, 0.05], [0.5, 0.36], 0.005], [accent, [0.95, 0.04], [0.86, 0.96], 0.006]]
         : id === "martinet125" ? [[accent, [0.44, 0.03], [0.44, 0.97], 0.034], [ROUGE_COURSE, [0.62, 0.03], [0.62, 0.97], 0.012]]
-        : id === "crecerelle250" ? [[accent, [0.2, 0.05], [0.66, 0.95], 0.045], [ROUGE_COURSE, [0.36, 0.05], [0.8, 0.95], 0.009]]
-        : id === "colibri125" ? [[BLANC, [0.86, 0.03], [0.86, 0.97], 0.006]] : [] });
+        : id === "crecerelle250" ? [[accent, [0.2, 0.05], [0.66, 0.95], 0.045], [ROUGE_COURSE, [0.36, 0.05], [0.8, 0.95], 0.009]] : [] });
     // Optiques acérées enveloppant le nez, signatures distinctes par sportive.
     const ptN = (x: number, y: number, d = 0): P3 => {
       // Surface avant réelle du nez (coque e=4.2..4.6) : légèrement reculée vers l'extérieur et sur le haut du front.
