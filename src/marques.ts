@@ -19,7 +19,7 @@ export const ENSEIGNES: Record<Enseigne, { nom: string; slogan: string; couleur:
 
 /** Marque → pays et enseigne qui la vend. Une marque de motos et de voitures a deux entrées (`Harukaze`, `Brennwald`, `Shiranami`). */
 const VOITURES_DE: Record<Exclude<Enseigne, "motosJapon" | "motosEurope">, Record<string, string>> = {
-  francaises: { Pontvallier: "France", Rochevert: "France", Arvenne: "France", Cévenole: "France" },
+  francaises: { Pontvallier: "France", Rochevert: "France", Arvenne: "France", Cévenole: "France", Dumbrava: "Roumanie" },
   allemandes: { Varnholt: "Allemagne", Arnfeld: "Allemagne", Brennwald: "Allemagne", Markstein: "Allemagne", Pfalzer: "Allemagne", Solvang: "États-Unis" },
   italiennes: { Fioravalle: "Italie", Leonazzi: "Italie", Arconati: "Italie", Aculeo: "Italie", Baronval: "France", Rovinska: "Croatie" },
   japonaises: { Tsukimori: "Japon", Harukaze: "Japon", Momijima: "Japon", Nagihara: "Japon", Shirogane: "Japon", Shiranami: "Japon" },
@@ -37,14 +37,14 @@ export const MARQUES: Record<"voiture" | "moto", readonly Marque[]> = { voiture:
 const NOMS_VOITURES: Record<string, string> = {
   citadine: "Varnholt|Piko 1.0", mistral: "Varnholt|Tarn 1.5", gti7: "Varnholt|Tarn Sport 220", gti: "Varnholt|Tarn X 320", tribu: "Varnholt|Tribu 7",
   massif: "Varnholt|Bergen 4×4", taxi_elec: "Varnholt|Elek Taxi", altair: "Arnfeld|Kobalt 400", avant_rs: "Arnfeld|Basalt Break 600", groupeb: "Arnfeld|Ur-Kobalt Spéciale",
-  luciole: "Pontvallier|Luciole 1.2", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", puce: "Harukaze|Mame 660",
+  luciole: "Pontvallier|Luciole 1.2", estuaire: "Pontvallier|Estuaire 1.6 D", belvedere: "Pontvallier|Belvédère 1.2", mirabelle: "Rochevert|Mirabelle 0.9", pastille: "Cévenole|Pastille 1.2", codru: "Dumbrava|Codru 0.9", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", puce: "Harukaze|Mame 660",
   ambulance: "Rochevert|Vigie Ambulance", fpt: "Rochevert|Bastion 280 Pompe-tonne", ccf: "Rochevert|Garrigue 280 4×4", citybus: "Rochevert|Agora 12", carscolaire: "Rochevert|Liaison 12",
   libellule: "Harukaze|Tonbo électrique", zephyr_r: "Harukaze|Hayate 330", colibri: "Aculeo|Colibri 165", quadri: "Arconati|Fortuna V6", chamois: "Marlowe|Chamois 1300",
   criquet: "Coldbrook|Criquet 2.0", sterling: "Ashdown|Sterling V8", fjord: "Vintersund|Fjord Break 2.3", bronco68: "Fairbrook|Palomino 68", muscle_v8: "Fairbrook|Palomino V8",
   baroudeur: "Fairbrook|Mesa Désert", colosse: "Fairbrook|Colosse V8", vipere: "Dunridge|Vandale 717", stingray: "Crestmore|Kestrel V8", "4x4": "Jackridge|Ridge V6",
   emissaire: "Pontvallier|Émissaire 2.0", emissaire_elec: "Pontvallier|Émissaire électrique", musette: "Cévenole|Musette 1.8 D",
   griffe19: "Pontvallier|Griffe 1.9", tarn1800: "Varnholt|Tarn 1800", grenadine16: "Rochevert|Grenadine 16S", isar23: "Brennwald|Isar 2.3 Homologation", isar343: "Brennwald|Isar Coupé 343", kaminari: "Tsukimori|Kaminari 3.0", godai34: "Nagihara|Godai 34", saetta: "Aculeo|Saetta Integrale", raiden: "Harukaze|Raiden V6",
-  shizuku: "Tsukimori|Shizuku V 2.0", shizuku2: "Tsukimori|Shizuku II 1.5", shizuku3: "Tsukimori|Shizuku III 1.8", yamaneko: "Tsukimori|Yamaneko 2.0", kotori: "Tsukimori|Kotori 1.5", minato: "Tsukimori|Minato Break 1.8", hayama: "Tsukimori|Hayama 2.5", kazoku: "Tsukimori|Kazoku 7",
+  shizuku: "Tsukimori|Shizuku V 2.0", shizuku_r: "Tsukimori|Shizuku V Rechargeable", shizuku2: "Tsukimori|Shizuku II 1.5", shizuku3: "Tsukimori|Shizuku III 1.8", yamaneko: "Tsukimori|Yamaneko 2.0", kotori: "Tsukimori|Kotori 1.5", minato: "Tsukimori|Minato Break 1.8", hayama: "Tsukimori|Hayama 2.5", kazoku: "Tsukimori|Kazoku 7",
   hachi: "Tsukimori|Hachi 1600", coupe: "Tsukimori|Kumo 2.0", onyx: "Tsukimori|Onyx 2.4", mx: "Momijima|Soyo 1.6", brise: "Momijima|Soyo 2.0",
   rallye: "Shirogane|Arashi Turbo", kitsune: "Nagihara|Kitsune 400", kitsune_370: "Nagihara|Kitsune 370", kitsune_240: "Nagihara|Kitsune 240", godai: "Nagihara|Godai 570",
   swift: "Shiranami|Tsubame 1.6", mulet: "Shiranami|Mulet 4×4", berline_l6: "Brennwald|Isar L6", m4: "Brennwald|Isar Coupé 510", riviera: "Markstein|Kurfürst V8 Cabriolet",

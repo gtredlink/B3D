@@ -13,6 +13,7 @@ import { creerEnergie } from "./energie.ts";
 import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
 import type { EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
+import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
 import type { FicheMoto } from "../motos.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
 import { electroniqueDe } from "./equipements.ts";
@@ -92,6 +93,7 @@ export class Moto implements Vehicule {
   degats: EtatDegats | null = null;
   /** Effets d'un entretien en retard : 1 partout quand le véhicule est suivi. */
   entretien: Entretien = ENTRETIEN_NEUF;
+  ennuis: Readonly<Ennuis> = SANS_ENNUI;
   private appuiAvant = 1;
   private enAir = 0;            // secondes depuis que la roue avant a quitté le sol
   private limite = 0.8;         // inclinaison que l'adhérence du moment permet de tenir
@@ -121,11 +123,13 @@ export class Moto implements Vehicule {
   }
 
   /** Aides réellement disponibles : le réglage du joueur, borné par l'équipement du modèle quand on le demande. */
-  get abs() { return this.aides.abs && (!this.aides.origine || this.electronique.abs); }
-  get tc() { return this.aides.antipatinage && (!this.aides.origine || this.electronique.tc); }
-  private get anticabrage() { return this.aides.antipatinage && (!this.aides.origine || this.electronique.cabrage); }
+  /** Des pneus usés évacuent mal l'eau. */
+  private eau(s: Sol) { return s.eau ? 1 - this.ennuis.pluie : 1; }
+  get abs() { return this.aides.abs && !this.ennuis.abs && (!this.aides.origine || this.electronique.abs); }
+  get tc() { return this.aides.antipatinage && !this.ennuis.motricite && (!this.aides.origine || this.electronique.tc); }
+  private get anticabrage() { return this.aides.antipatinage && !this.ennuis.motricite && (!this.aides.origine || this.electronique.cabrage); }
   get freinTenable(): readonly [number, number] {
-    const f = this.fiche, a = f.empattement - f.cgArriere, mu = this.aides.adherence * this.entretien.adherence;
+    const f = this.fiche, a = f.empattement - f.cgArriere, mu = this.aides.adherence * this.entretien.adherence * this.eau(this.solAv);
     // À l'avant, deux limites : le pneu, et le poids qui quitte la roue arrière.
     const av = Math.min(0.9 * f.pneuAvant.mu * this.solAv.mu * mu * effetTemperature(this.tempAv) * this.chargeAv, (0.8 * this.masse * G * a) / f.cgHauteur);
     const ar = 0.85 * f.pneuArriere.mu * this.solAr.mu * mu * effetTemperature(this.tempAr) * this.chargeAr;
@@ -199,7 +203,7 @@ export class Moto implements Vehicule {
     if (r < 1 || r > this.fiche.rapports.length) return;
     if (sens < 0 && this.roueAr * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
     this.rapport = r;
-    this.coupure = sens > 0 ? 0.09 : 0.14;
+    this.coupure = (sens > 0 ? 0.09 : 0.14) + this.ennuis.passage;
   }
 
   tomber(raison: string) {
@@ -285,9 +289,9 @@ export class Moto implements Vehicule {
     const amorti = 0.12 * lent;
     const muTerre = (muSol: number) => (f.adherenceTerre && muSol < 0.85 ? melange(muSol, 0.92, f.adherenceTerre) : muSol);
     this.effortAv = forcePneu(f.pneuAvant, nAv, this.glisAv + amorti * gAv, this.derAv + amorti * latAv,
-      this.roulis + this.devers + this.guidon * Math.sin(f.angleColonne), muTerre(this.solAv.mu) * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAv) * effetGlissade(gAv));
+      this.roulis + this.devers + this.guidon * Math.sin(f.angleColonne), muTerre(this.solAv.mu) * this.eau(this.solAv) * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAv) * effetGlissade(gAv));
     this.effortAr = forcePneu(f.pneuArriere, nAr, this.glisAr + amorti * gAr, this.derAr + amorti * vyAr,
-      this.roulis + this.devers, muTerre(this.solAr.mu) * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAr) * effetGlissade(gAr));
+      this.roulis + this.devers, muTerre(this.solAr.mu) * this.eau(this.solAr) * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAr) * effetGlissade(gAr));
     const { fx: fxAv, fy: fyAv } = this.effortAv, { fx: fxAr, fy: fyAr } = this.effortAr;
 
     // La traction de la chaîne pousse sur le bras oscillant : elle porte l'essentiel du transfert de charge, l'arrière ne s'écrase pas quand on ouvre.
@@ -458,8 +462,8 @@ export class Moto implements Vehicule {
     const possible = Math.atan((u * u) / (G * 2.7));
     const muTerre = (muSol: number) => (f.adherenceTerre && muSol < 0.85 ? melange(muSol, 0.92, f.adherenceTerre) : muSol);
     const mu = Math.min(
-      muTerre(this.solAv.mu) * f.pneuAvant.mu * effetTemperature(this.tempAv) * this.entretien.adherence,
-      muTerre(this.solAr.mu) * f.pneuArriere.mu * effetTemperature(this.tempAr) * this.entretien.adherence,
+      muTerre(this.solAv.mu) * this.eau(this.solAv) * f.pneuAvant.mu * effetTemperature(this.tempAv) * this.entretien.adherence,
+      muTerre(this.solAr.mu) * this.eau(this.solAr) * f.pneuArriere.mu * effetTemperature(this.tempAr) * this.entretien.adherence,
     ) * this.aides.adherence;
     // Les cale-pieds ne touchent que si l'on force à fond : en dessous, il reste trois degrés de garde.
     const garde = melange(0.055, 0, lisse(0.9, 1, Math.abs(versAngle)));
@@ -542,8 +546,8 @@ export class Moto implements Vehicule {
     if (f.vmaxBride) gaz *= 1 - lisse(f.vmaxBride - 3, f.vmaxBride, this.u * 3.6);
     const vide = this.panneSeche || Boolean(this.degats?.moteurCasse);
     if (vide) gaz = 0;
-    else if (!f.electrique && t < f.ralenti) gaz = Math.max(gaz, borne((f.ralenti - t) / 350, 0, 0.5));
-    const facDegats = this.entretien.puissance * (this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1);
+    else if (!f.electrique && t < f.ralenti * this.ennuis.ralenti) gaz = Math.max(gaz, borne((f.ralenti * this.ennuis.ralenti - t) / 350, 0, 0.5));
+    const facDegats = this.ennuis.gaz * this.entretien.puissance * (this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1);
     const facAlti = f.electrique ? 1 : (air / 1.2) ** 0.85;
     const coefFm = f.freinMoteur ?? 1;
     // Récupération réglée par le pilote : elle s'adoucit sur l'angle et lâche si la roue arrière glisse.
@@ -567,7 +571,7 @@ export class Moto implements Vehicule {
         if (e) { e.flux.roues = p / 1000; e.flux.batterie = debitBase * 3600; }
         this.carburant = borne(this.carburant - debitBase * this.consoFacteur * dt, 0, f.reservoir);
       } else {
-        debitBase = debitCarburant(profilConso(f, "moto"), coupleMoteur, this.moteur, gaz, this.rapport !== 0 && cmd.embrayage < 0.5 && this.u > 2);
+        debitBase = debitCarburant(profilConso(f, "moto"), coupleMoteur, this.moteur, gaz, this.rapport !== 0 && cmd.embrayage < 0.5 && this.u > 2) * this.ennuis.conso;
         this.carburant = Math.max(0, this.carburant - debitBase * this.consoFacteur * dt);
       }
       this.consoHeure += (Math.max(0, debitBase) * 3600 - this.consoHeure) * Math.min(1, 3 * dt);

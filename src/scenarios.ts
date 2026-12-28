@@ -162,6 +162,8 @@ export const CLE_MEDAILLES = "b3d.medailles.v1";
 /** Meilleurs résultats, gardés sur l'appareil. */
 export class Medailles {
   private storage: StockageSimple | null; private cle: string; private etat: Record<string, Palmares> = {};
+  /** Épreuves que cette version ne connaît pas : réécrites telles quelles. */
+  private autres: Record<string, unknown> = {};
   constructor(storage: StockageSimple | null, cle = CLE_MEDAILLES) {
     this.storage = storage; this.cle = cle;
     try {
@@ -170,6 +172,7 @@ export class Medailles {
         const p = (lu as Record<string, Partial<Palmares>>)[s.id];
         if (p && [0, 1, 2, 3].includes(p.medaille as number) && Number.isFinite(p.valeur)) this.etat[s.id] = { medaille: p.medaille!, valeur: p.valeur! };
       }
+      if (lu && typeof lu === "object" && !Array.isArray(lu)) this.autres = Object.fromEntries(Object.entries(lu).filter(([id]) => !SCENARIOS.some((s) => s.id === id)));
     } catch { /* palmarès illisible : on repart de zéro */ }
   }
   lire(id: string): Palmares | null { return this.etat[id] ?? null; }
@@ -183,7 +186,7 @@ export class Medailles {
     let prime = 0;
     for (let k = a + 1; k <= r.medaille; k++) prime += PRIMES_MEDAILLES[k];
     this.etat[s.id] = { medaille: Math.max(a, r.medaille), valeur: record ? r.valeur : avant!.valeur };
-    try { this.storage?.setItem(this.cle, JSON.stringify(this.etat)); } catch { /* stockage refusé */ }
+    try { this.storage?.setItem(this.cle, JSON.stringify({ ...this.autres, ...this.etat })); } catch { /* stockage refusé */ }
     return { prime, record };
   }
 }

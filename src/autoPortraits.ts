@@ -36,6 +36,7 @@ import { ITALIENNES } from "./portraits/italiennes.ts";
 import { ROBUSTES } from "./portraits/robustes.ts";
 import { SPORTIVES } from "./portraits/sportives.ts";
 import { HYBRIDES } from "./portraits/hybrides.ts";
+import { COURANTES } from "./portraits/courantes.ts";
 import { YOUNGTIMERS } from "./portraits/youngtimers.ts";
 import { CHROME, NOIR } from "./portraits/teintes.ts";
 
@@ -78,7 +79,15 @@ export interface Portrait {
   /** Aucun accessoire générique (rétroviseurs, poignées, barres de toit, marchepieds, roue de secours, antenne, baguettes) : `pieces` les dessine. */
   nu?: boolean;
   /** Porte : arrière de la porte avant (d). Poignées dessinées par le visage. */
-  porte?: number; sansPoignee?: boolean;
+  porte?: number; /** `arriere` : seule la poignée arrière manque (cachée dans le montant de vitre). */ sansPoignee?: boolean | "arriere";
+  /** Rétroviseurs noirs : [taille, recul depuis l'avant de la porte (m)]. */
+  retro?: readonly [number, number];
+  /** Bande de plastique noir autour des arches : largeur (m). */
+  lisereArche?: number;
+  /** Ligne de caractère, là où le flanc est le plus large : [d, y, raccord]. */
+  caractere?: readonly [number, number, number?][];
+  /** Recul de la face arrière selon la hauteur : [y, recul]. Creuse la poupe sous un becquet. */
+  poupe?: readonly [number, number][];
   /** Le jour entre la découpe de l'arche et sa coquille est fermé (un habitacle clair s'y voyait) ; `false` le rouvre. */
   archesPleines?: boolean;
   /** Bord d'arche en plastique brut, pour les ailes à élargisseur noir. */
@@ -296,6 +305,6 @@ export class Outils {
 }
 
 /** Tous les portraits, par famille. Un nouveau fichier de src/portraits/ s'ajoute ici. */
-export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES };
+export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES };
 
 export const portraitDe = (m: Pick<Mesures, "id" | "signature">): Portrait | undefined => PORTRAITS[m.signature ?? ""] ?? PORTRAITS[m.id];

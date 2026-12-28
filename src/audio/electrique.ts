@@ -10,6 +10,6 @@ export interface VoixElectrique { hz: number; hz2: number; gain: number; gain2: 
 export function voixElectrique(vitesse: number, kW: number, thermique: boolean): VoixElectrique {
   const v = Math.abs(vitesse), effort = borne(Math.abs(kW) / (kW < 0 ? 22 : 30), 0, 1);
   const hz = 105 + 175 * (1 - Math.exp(-v / 15));
-  const gain = lisse(0.2, 3, v) * (1 - 0.75 * lisse(12, 30, v)) * (0.020 + (kW < 0 ? 0.024 : 0.040) * Math.sqrt(effort)) * (thermique ? 0.5 : 1);
-  return { hz, hz2: hz * 1.5, gain, gain2: gain * 0.5 };
+  const gain = lisse(0.2, 3, v) * (1 - 0.68 * lisse(12, 30, v)) * (0.050 + (kW < 0 ? 0.040 : 0.070) * Math.sqrt(effort)) * (thermique ? 0.5 : 1);
+  return { hz, hz2: hz * 1.5, gain, gain2: gain * 0.7 };
 }

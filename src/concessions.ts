@@ -3,6 +3,7 @@
  * Données pures : le placement est dans `carte/implantations.ts`, le bâtiment dans `modeleConcession.ts`, l'achat dans `showroom.ts`.
  */
 import type { Obstacle } from "./chocs.ts";
+import { carnetOccasion, type Carnet, decote } from "./usure.ts";
 import { ENSEIGNES, MARQUES, type Enseigne } from "./marques.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
@@ -27,6 +28,7 @@ const ALLURES: Record<string, Allure> = {
   "voiture:Brennwald": [0x274a43, 0xd6c27a, "portique", `800 % ${DROITE}`],
   "voiture:Markstein": [0x23262c, 0xb9c4cf, "boite", `500 % ${SERIF}`],
   "voiture:Pontvallier": [0x2f4a86, 0xf0e6cf, "aile", `800 % ${DROITE}`],
+  "voiture:Rochevert": [0x23603f, 0xe9efd8, "boite", `700 % ${DROITE}`],
   "voiture:Fioravalle": [0x7d1f2d, 0xf1d9a7, "portique", `italic 700 % ${SERIF}`],
   "voiture:Leonazzi": [0x5b6b1f, 0xf2ead2, "aile", `italic 800 % ${DROITE}`],
   "voiture:Tsukimori": [0x5a3a6e, 0xf3c6cf, "boite", `800 % ${DROITE}`],
@@ -117,14 +119,19 @@ export function exposes<T extends Fiche>(c: Vendeur, fiches: readonly T[], max =
 
 /** Occasions renouvelées toutes les trente minutes : au plus une par concession, deux fois sur trois. */
 export const CRENEAU_OCCASION = 30 * 60_000;
-/** Part du prix neuf : toujours au-dessus de la reprise (65 %), sinon on gagnerait à revendre. */
-export const PART_OCCASION = [0.7, 0.8] as const;
-export interface Occasion { id: string; prix: number; graine: number }
+/** Part du prix neuf, d'une occasion fatiguée à une occasion soignée ; toujours au-dessus de ce que vaudrait la reprise une fois remise en état, sinon on gagnerait à revendre. */
+export const PART_OCCASION = [0.5, 0.8] as const;
+/** Prix plancher d'une occasion saine, part du neuf : au-dessus de la reprise (65 %) et de la cote en cas de perte (`COTE`, epave.ts). */
+export const PLANCHER_OCCASION = 0.72;
+export interface Occasion { id: string; prix: number; graine: number; carnet: Carnet }
 export function occasionDe(c: Vendeur, fiches: readonly Fiche[], prix: (f: Fiche) => number, t: number): Occasion | null {
   const l = modelesDe(c, fiches), h = hash(`${c.id}:${Math.floor(t / CRENEAU_OCCASION)}`);
   if (!l.length || h % 3 === 0) return null;
-  const f = l[(h >>> 4) % l.length], part = PART_OCCASION[0] + (PART_OCCASION[1] - PART_OCCASION[0]) * (((h >>> 12) % 100) / 100);
-  return { id: f.id, prix: Math.round((prix(f) * part) / 100) * 100, graine: h };
+  const f = l[(h >>> 4) % l.length], u = ((h >>> 12) % 100) / 100;
+  // Une sur deux est soignée ; les autres sont d'autant moins chères qu'elles sont fatiguées.
+  const fatigue = Math.max(0, u - 0.5) * 2, carnet = carnetOccasion(c.genre, tirages(h), fatigue), sain = 1 - Math.min(0.3, carnet.km / 600_000);
+  const part = Math.max(PLANCHER_OCCASION * sain, (PART_OCCASION[1] - 0.05 * u - (PART_OCCASION[1] - PART_OCCASION[0] - 0.05) * fatigue) * (0.4 + 0.6 * decote(carnet, 1) / sain));
+  return { id: f.id, prix: Math.round((prix(f) * part) / 100) * 100, graine: h, carnet };
 }
 /** Suite de nombres de 0 à 1 tirée d'une graine : le carnet d'une occasion ne change pas entre deux regards. */
 export function tirages(graine: number) { let g = graine >>> 0; return () => { g = (Math.imul(g, 1664525) + 1013904223) >>> 0; return g / 4294967296; }; }

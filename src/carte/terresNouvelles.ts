@@ -101,7 +101,7 @@ export function creerTerresNouvelles(fbm: (x: number, z: number, o?: number) => 
 export interface Traceur {
   N: NoeudMonde[];
   noeud: (nom: string, x: number, z: number, y?: number) => number;
-  route: (id: string, nom: string, zone: string, de: number, a: number, controle?: [number, number][], extra?: { largeur?: number; voies?: number; vmax?: number; surface?: SurfaceRoute; importance?: number; niveau?: number; bosseHorsPalier?: boolean; hauteurViaduc?: number; profil?: { palierA: number; palierB: number } }) => void;
+  route: (id: string, nom: string, zone: string, de: number, a: number, controle?: [number, number][], extra?: { rayonVise?: number; largeur?: number; voies?: number; vmax?: number; surface?: SurfaceRoute; importance?: number; niveau?: number; bosseHorsPalier?: boolean; hauteurViaduc?: number; profil?: { palierA: number; palierB: number } }) => void;
   relief: (x: number, z: number) => number;
   reliefLisse: (x: number, z: number) => number;
   lacets: (a: NoeudMonde, b: NoeudMonde, nb: number, amp: number) => [number, number][];
@@ -157,10 +157,11 @@ export function tracerTerresNouvelles(t: Traceur): TraceLointain {
   const c3 = culee("Culée des Coteaux", N[s3], N[14]), c4 = culee("Culée de la Plage", N[14], N[s3]);
   route("a2-rade", "Autoroute A2 (La Rade)", "Autoroute A2", 12, c1, [], A);
   pont("a2-pont-rade", "Viaduc de la Rade (A2)", c1, c2, 1, true);
-  route("a2-etang", "Autoroute A2 (Étang)", "Autoroute A2 — Grand Sud", c2, s1, [], A);
-  route("a2-plaine", "Autoroute A2 (Plaine)", "Autoroute A2 — Grand Sud", s1, s2, [[200, 7640]], A);
-  route("a2-coteaux", "Autoroute A2 (Coteaux)", "Autoroute A2 — Grand Sud", s2, s3, [[2650, 7960]], A);
-  route("a2-est", "Autoroute A2 (Côte Est)", "Autoroute A2 — Grand Sud", s3, c3, [], A);
+  // Trois échangeurs dans un angle : la place manque pour 600 m de rayon sans déplacer le carrefour, la vitesse y baisse (`zonesDeVitesse`).
+  route("a2-etang", "Autoroute A2 (Étang)", "Autoroute A2 — Grand Sud", c2, s1, [], { ...A, rayonVise: 290 });
+  route("a2-plaine", "Autoroute A2 (Plaine)", "Autoroute A2 — Grand Sud", s1, s2, [[200, 7640]], { ...A, rayonVise: 290 });
+  route("a2-coteaux", "Autoroute A2 (Coteaux)", "Autoroute A2 — Grand Sud", s2, s3, [[2650, 7960]], { ...A, rayonVise: 450 });
+  route("a2-est", "Autoroute A2 (Côte Est)", "Autoroute A2 — Grand Sud", s3, c3, [], { ...A, rayonVise: 450 });
   pont("a2-pont-plage", "Viaduc de la Plage (A2)", c3, c4, 1, true);
   route("a2-plage", "Autoroute A2 (Plage)", "Autoroute A2", c4, 14, [], A);
 
@@ -217,8 +218,8 @@ export function tracerTerresNouvelles(t: Traceur): TraceLointain {
   const k5 = culee("Culée des Mesas", N[x2], N[s0]), k6 = culee("Culée des Moulins", N[s0], N[x2]);
   route("a3-porte", "Autoroute A3 (Porte Ouest)", "Autoroute A3", 20, k1, [], A);
   pont("a3-pont-couchant", "Viaduc du Couchant (A3)", k1, k2, -1, true);
-  route("a3-montorage", "Autoroute A3 (Montorage)", "Autoroute A3 — Landes", k2, w1, [], A);
-  route("a3-landes", "Autoroute A3 (Landes)", "Autoroute A3 — Landes", w1, w2, [[-7330, 420]], A);
+  route("a3-montorage", "Autoroute A3 (Montorage)", "Autoroute A3 — Landes", k2, w1, [], { ...A, rayonVise: 260 });
+  route("a3-landes", "Autoroute A3 (Landes)", "Autoroute A3 — Landes", w1, w2, [[-7330, 420]], { ...A, rayonVise: 260 });
   route("a3-sud-landes", "Autoroute A3 (Landes Sud)", "Autoroute A3 — Landes", w2, k3, [], A);
   pont("a3-pont-mesas", "Grand Pont des Mesas (A3)", k3, k4, 1, true);
   route("a3-ocrelune", "Autoroute A3 (Ocrelune)", "Autoroute A3 — Mesas", k4, x1, [], A);

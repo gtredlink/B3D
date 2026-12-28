@@ -73,9 +73,9 @@ test("sauvegarde : aller-retour, fichier refusé, place insuffisante", () => {
   const a = new Memoire(); a.setItem("b3d.a", "{\"x\":1}"); a.setItem("autre", "secret");
   const t = exporterPartie(a); assert.ok(!t.includes("secret"));
   const b = new Memoire(); b.setItem("b3d.vieux", "1"); b.setItem("autre", "2");
-  assert.ok(importerPartie(b, t).ok); assert.deepEqual([...b.m.keys()].sort(), ["autre", "b3d.a"]);
-  for (const mauvais of ["", "{}", "null", "[1]", '{"format":"b3d-partie","version":1,"donnees":{"pirate":"1"}}', '{"format":"b3d-partie","version":1,"donnees":{"b3d.a":"{"}}', '{"format":"b3d-partie","version":9,"donnees":{"b3d.a":"1"}}']) assert.ok(!importerPartie(b, mauvais).ok, mauvais);
+  assert.ok(importerPartie(b, t).ok); assert.deepEqual([...b.m.keys()].sort(), ["autre", "b3d.a", "b3d.secours.1"], "la partie remplacée est mise de côté");
+  for (const mauvais of ["", "{}", "null", "[1]", '{"format":"b3d-partie","version":1,"donnees":{"pirate":"1"}}', '{"format":"b3d-partie","version":1,"donnees":{"b3d.garage.v1":"{"}}', '{"format":"b3d-partie","version":9,"donnees":{"b3d.a":"1"}}']) assert.ok(!importerPartie(b, mauvais).ok, mauvais);
   assert.equal(b.getItem("b3d.a"), "{\"x\":1}");
   b.plein = true; assert.ok(!importerPartie(b, '{"format":"b3d-partie","version":1,"donnees":{"b3d.z":"1","b3d.b":"2"}}').ok);
-  assert.deepEqual([...b.m.keys()].sort(), ["autre", "b3d.a"]);
+  assert.deepEqual([...b.m.keys()].sort(), ["autre", "b3d.a", "b3d.secours.1"]);
 });

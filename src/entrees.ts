@@ -7,8 +7,8 @@ import type { Commandes } from "./physique/vehicule.ts";
 export const ACTIONS = {
   gaz: "Accélérer", frein: "Freiner (avant et arrière)", freinAr: "Frein arrière, ou frein à main", gauche: "Tourner à gauche", droite: "Tourner à droite",
   monter: "Rapport supérieur", descendre: "Rapport inférieur", embrayage: "Embrayage", avance: "Poids vers l'avant (stoppie)", recule: "Poids vers l'arrière (wheeling)",
-  vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle ; mode d'une hybride", retenue: "Récupération ou position B (hybride, électrique)", pedale: "Conduite à une pédale (électrique)",
-  regul: "Régulateur : tenir l'allure, couper", regulMoins: "Régulateur : moins vite (tenu : 1 km/h)", regulPlus: "Régulateur : plus vite (tenu : 1 km/h)", regulReprise: "Régulateur : reprendre la vitesse", regulEcart: "Régulateur adaptatif : distance",
+  vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle ; mode d'une hybride", retenue: "Récupération ou position B (hybride, électrique)", pedale: "Conduite à une pédale (électrique), ou batterie et essence (hybride rechargeable)",
+  regul: "Régulateur : tenir l'allure, couper", regulMoins: "Régulateur : moins vite (tenu : 1 km/h)", regulPlus: "Régulateur : plus vite (tenu : 1 km/h)", regulReprise: "Régulateur : reprendre la vitesse", regulEcart: "Régulateur adaptatif : distance", voie: "Maintien de voie : activer, couper",
   carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", recommencer: "Recommencer le tour (circuit)", secours: "Gyrophares et deux-tons, ou lance à incendie", gyro: "Gyrophares seuls", bloquer: "Bloquer la circulation (secours, à l'arrêt)", phares: "Pleins phares (la nuit)", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", pleinEcran: "Plein écran", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", menu: "Réglages",
 } as const;
 export type Action = keyof typeof ACTIONS;
@@ -17,13 +17,22 @@ export type Action = keyof typeof ACTIONS;
 export const DEFAUT: Record<Action, string[]> = {
   gaz: ["ArrowUp", "KeyW"], frein: ["ArrowDown", "KeyS"], freinAr: ["Space"], gauche: ["ArrowLeft", "KeyA"], droite: ["ArrowRight", "KeyD"],
   monter: ["KeyE"], descendre: ["KeyQ"], embrayage: ["ShiftLeft"], avance: ["KeyF", "KeyI"], recule: ["KeyR", "KeyK"],
-  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], retenue: ["Digit1"], pedale: ["Digit2"], regul: ["Digit4"], regulMoins: ["Digit5"], regulPlus: ["Digit6"], regulReprise: ["Digit7"], regulEcart: ["Digit8"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], recommencer: ["KeyY"], pluie: ["KeyO"], secours: ["Digit3"], gyro: ["Digit9"], bloquer: ["Digit0"], phares: ["KeyX"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
+  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], retenue: ["Digit1"], pedale: ["Digit2"], regul: ["Digit4"], regulMoins: ["Digit5"], regulPlus: ["Digit6"], regulReprise: ["Digit7"], regulEcart: ["Digit8"], voie: ["Period"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], recommencer: ["KeyY"], pluie: ["KeyO"], secours: ["Digit3"], gyro: ["Digit9"], bloquer: ["Digit0"], phares: ["KeyX"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], menu: ["Escape"],
 };
 const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, carte: 8, menu: 9, boite: 10, recentrer: 11, livraisons: 12, garage: 13, vehicule: 14, phares: 15 };
 /** Bouton de la grande carte tenu : la croix et X commandent le régulateur. Relâché sans rien d'autre, il ouvre la carte. */
-const AVEC_CARTE: Partial<Record<Action, number>> = { regul: 2, regulPlus: 12, regulMoins: 13, regulReprise: 14, regulEcart: 15 };
+const AVEC_CARTE: Partial<Record<Action, number>> = { regul: 2, regulPlus: 12, regulMoins: 13, regulReprise: 14, regulEcart: 15, voie: 3 };
 const CLE = "b3d.touches";
 const CLE_STICK = "b3d.stick.1";
+
+/** Touches relues. Une action apparue depuis ne reprend pas une touche que le joueur avait donnée à une autre. */
+export function lireTouches(lu: unknown): Record<Action, string[]> {
+  const r = structuredClone(DEFAUT) as Record<string, string[]>;
+  const siennes = Object.entries(lu && typeof lu === "object" ? lu : {}).filter((e): e is [string, string[]] => Array.isArray(e[1]) && e[1].every((c) => typeof c === "string"));
+  const prises = new Set(siennes.flatMap(([, l]) => l)), dites = new Set(siennes.map(([a]) => a));
+  for (const a of Object.keys(r)) if (!dites.has(a)) r[a] = r[a].filter((c) => !prises.has(c));
+  return Object.assign(r, Object.fromEntries(siennes)) as Record<Action, string[]>;
+}
 
 export class Entrees {
   touches: Record<Action, string[]>;
@@ -52,7 +61,7 @@ export class Entrees {
 
   constructor() {
     this.touches = structuredClone(DEFAUT);
-    try { Object.assign(this.touches, JSON.parse(localStorage.getItem(CLE) ?? "{}")); } catch { /* réglage illisible : touches d'origine */ }
+    try { this.touches = lireTouches(JSON.parse(localStorage.getItem(CLE) ?? "{}")); } catch { /* réglage illisible : touches d'origine */ }
     addEventListener("keydown", (e) => {
       if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; f(e.code); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;

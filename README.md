@@ -21,7 +21,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Grande Île d'Azur** (24 × 24 km mer comprise, ~239 km² de terres, ~459 km de routes, 145 carrefours) : Port-Azur, circuit permanent, col alpin en lacets, canyon, spéciales gravier et pistes de terre ; autour, les terres de l'Est, le massif du Nord et l'île aux Mouettes, puis le Grand Sud (Belrive, étang, coteaux), les Salines, les Mesas, les Landes du Couchant (Montorage, Col des Vents) et le Bois-Noir (Col des Aiguilles). Trois autoroutes : l'A1 fait le tour de l'île d'origine, l'A2 boucle au sud, l'A3 relie l'ouest au sud.
 - **Arrêts de taxi habités** : gare, supermarché, plage et autres lieux ont leur décor, leurs voitures garées et leurs passants.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
-- **Boucle de l'Eifel** (bac à sable seulement) : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer.
+- **Boucle de l'Eifel** (bac à sable seulement) : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer. Trois départs : arrêté, lancé, ou « Tour touriste » depuis le parking (barrières, cônes, chrono du pont au portique sur 19,05 km, sortie vers le parking). Circulation en option, de légère à ultra dense, avec des pilotes prudents, réalistes ou imprudents.
 - **Karting des Trois Ormes** (bac à sable seulement) : 1,5 km en sens horaire, kart de location 14 ch prêté sur place, jusqu'à 12 autres karts réglables (nombre, allure, conduite) et courses de 3, 5 ou 10 tours.
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté), primes de frôlement (plus on va vite, plus ça paie), de haute vitesse et de tonneau retombé sur ses roues, prime de découverte des routes. En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
@@ -49,7 +49,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Niveaux d'aides : Arcade, Accessible, Réaliste et Simulation pure. En Réaliste, « Équipement d'origine » ne donne à chaque véhicule que l'électronique du modèle dont il s'inspire, à son époque (ABS, antipatinage, antidérapage, anticabrage). Ce qui manque est annoncé, barré au compteur et marqué « non équipé » dans le menu ; décochez la case pour l'avoir.
 - Freinage : sans ABS, les roues bloquent et crissent. Avec, un battement grave et rapide s'entend et se sent dans la manette. À moto sans aides, au clavier, la main dose le frein juste avant le blocage, et la roue avant se lève gaz ouverts sans retourner la moto.
 - Boîte automatique en modes **Éco / Route / Sport** (rapports selon la pression et la rapidité d'appui sur l'accélérateur) ou boîte **manuelle**.
-- **Hybrides et électriques** : une hybride n’a pas de rapports, son moteur à essence s’arrête et repart selon la demande et la charge, les deux moteurs poussent ensemble dès une accélération moyenne, et la batterie vit entre 40 et 80 %. Petits boutons à droite, seulement sur les véhicules concernés : mode Électrique / Éco / Normal / Power, position B, niveau de récupération (montré par des points, R ●●○), conduite à une pédale (bouton 1P : elle freine plus fort que tous les niveaux et arrête la voiture), avec un schéma discret des échanges d'énergie. Sur une hybride, le panneau dit qui travaille (ÉLEC., ESSENCE, LES DEUX, CHARGE, RÉCUP.), avec la consommation électrique du moment, la charge et la capacité de la batterie. Réglage d'usine par défaut, mémorisé par véhicule. Motos électriques comprises quand elles proposent une récupération réglable.
+- **Hybrides et électriques** : une hybride n’a pas de rapports, son moteur à essence s’arrête et repart selon la demande et la charge, les deux moteurs poussent ensemble dès une accélération moyenne, et la batterie vit entre 40 et 80 %. Petits boutons à droite, seulement sur les véhicules concernés : mode Électrique / Éco / Normal / Power, position B, niveau de récupération (montré par des points, R ●●○), conduite à une pédale (bouton 1P : elle freine plus fort que tous les niveaux et arrête la voiture), avec un schéma discret des échanges d'énergie. Sur une hybride, le panneau dit qui travaille (ÉLEC., ESSENCE, LES DEUX, CHARGE, RÉCUP.), avec la consommation électrique du moment, la charge et la capacité de la batterie. Réglage d'usine par défaut, mémorisé par véhicule. Une hybride rechargeable a un bouton de plus : EV (batterie seule), AUTO (essence au besoin), HV (charge conservée), CHG (recharge en roulant jusqu'à 80 %) ; elle se branche aux stations. Motos électriques comprises quand elles proposent une récupération réglable.
 - Accidents : tôle déformée, roues voilées, pièces perdues, fourches et cadres de moto pliés selon la vitesse et l'angle du choc, tonneaux, motard éjecté par une vraie simulation de corps articulé. Arbres, rochers, mobilier et bâtiments sont solides.
 - Circulation : distances de sécurité, priorité à droite, cédez-le-passage aux giratoires, clignotants, feux de détresse, contournement d'un véhicule arrêté. Conducteurs prudents, réalistes ou imprudents : clignotants oubliés, angle mort quand on double à droite, dépassements risqués. Les imprudents klaxonnent, zigzaguent, doublent en face et grillent des feux. Face à un joueur à contresens, chacun réagit à sa façon : la plupart s'écartent, certains freinent tard ou se figent, quelques-uns paniquent ; à moto entre les files, beaucoup ouvrent le passage. Densité réglable jusqu'à « Ultra dense ».
 - Son moteur synthétisé en temps réel (`AudioWorklet`) à partir des vrais angles d'allumage : du mono au W16, diesel et électrique compris, avec une voix propre à chaque modèle. Gros turbos d'époque : souffle et refoulement. Sur les anciennes et les turbos, une flamme et son claquement de temps en temps, au lever de pied à haut régime ou en passant un rapport ; la Quaranta en crache à chaque lever de pied.
@@ -59,7 +59,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (159)
+## Véhicules (160)
 
 <details>
 <summary>Motos (66)</summary>
@@ -136,7 +136,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (93)</summary>
+<summary>Voitures (94)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -150,6 +150,11 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Jackridge Ridge V6 | 4×4 | V6 3.6 • Intégrale | 285 ch | 2050 kg |
 | Tamarack Arc Intégrale | Électrique | Électrique • Intégrale | 440 ch | 1844 kg |
 | Harukaze Mame 660 | Citadine | 3 cyl 660 Turbo • Traction | 64 ch | 830 kg |
+| Pontvallier Estuaire 1.6 D | Compacte | 4 cyl 1.6 turbo diesel • Traction | 120 ch | 1310 kg |
+| Pontvallier Belvédère 1.2 | SUV | 3 cyl 1.2 Turbo • Traction | 130 ch | 1267 kg |
+| Rochevert Mirabelle 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1082 kg |
+| Cévenole Pastille 1.2 | Citadine | 3 cyl 1.2 • Traction | 82 ch | 1055 kg |
+| Dumbrava Codru 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1030 kg |
 | Pontvallier Luciole 1.2 | Citadine | 3 cyl 1.2 • Traction | 78 ch | 1000 kg |
 | Harukaze Tonbo électrique | Citadine | Électrique 136 ch • Traction | 136 ch | 1480 kg |
 | Aculeo Colibri 165 | Citadine | 4 cyl 1.4 Turbo • Traction | 165 ch | 1110 kg |
@@ -178,6 +183,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Aculeo Saetta Integrale | Classique | 4 cyl 2.0 16S Turbo • Intégrale | 210 ch | 1300 kg |
 | Harukaze Raiden V6 | Supercar | V6 3.0 atmo • Propulsion | 274 ch | 1370 kg |
 | Tsukimori Shizuku V 2.0 | Compacte | 4 cyl 2.0 Atkinson hybride • Traction | 196 ch | 1455 kg |
+| Tsukimori Shizuku V Rechargeable | Compacte | 4 cyl 2.0 Atkinson hybride rechargeable • Traction | 223 ch | 1590 kg |
 | Tsukimori Shizuku II 1.5 | Compacte | 4 cyl 1.5 Atkinson hybride • Traction | 113 ch | 1300 kg |
 | Tsukimori Shizuku III 1.8 | Compacte | 4 cyl 1.8 Atkinson hybride • Traction | 136 ch | 1395 kg |
 | Tsukimori Yamaneko 2.0 | SUV | 4 cyl 2.0 Atkinson hybride • Traction | 184 ch | 1485 kg |
@@ -244,7 +250,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | `E` / `A` | Passer / rétrograder un rapport |
 | `B` | Mode de boîte : Éco, Route, Sport, Manuelle ; sur une hybride : Électrique, Éco, Normal, Power |
 | `1` | Niveau de récupération suivant, ou position B d'une hybride (les palettes de la manette règlent aussi le niveau) |
-| `2` | Conduite à une pédale (électriques qui en ont une) |
+| `2` | Conduite à une pédale (électriques qui en ont une) ; source d'énergie d'une hybride rechargeable |
 | `4` | Régulateur de vitesse : tenir l'allure du moment, ou couper (véhicules qui en ont un) |
 | `5` / `6` | Consigne moins / plus haute de 5 km/h ; touche tenue : de 1 en 1 |
 | `7` | Reprendre la dernière vitesse demandée, ou repartir après un arrêt derrière un véhicule |
@@ -349,6 +355,10 @@ Tracé et abords : © les contributeurs d'OpenStreetMap, licence ODbL. Relief : 
 node outils/carteCircuit.ts dossier-brut   # relit l'extrait OSM et les dalles de relief, écrit public/cartes/eifel/
 node outils/tourCircuit.ts voiture gti 8   # un conducteur simulé boucle un tour (8 m/s² en virage)
 ```
+
+Circulation du circuit : `src/traficCircuit.ts` (pilotes, dépassements, fautes ; véhicules présents dans `PLATEAU`), `src/carte/trajectoire.ts` (ligne de moindre courbure et profil de vitesse) et `src/limitesVehicule.ts` (ce que chaque fiche permet : pneus, freins, moteur, air, pluie). `outils/tourCourse.ts` fait rouler la physique du joueur sur cette ligne et ce profil, pour vérifier les limites.
+
+Entrée des touristes : `src/carte/touriste.ts` (sol, obstacles, barrières, cônes, chrono : positions en mètres le long du tour et à droite de l'axe) et `src/carte/renduTouriste.ts` (dessin). Le portique, les couloirs et les bâtiments sont relevés sur l'orthophotographie publique du même fournisseur que le relief ; les cônes et les panneaux 130 et 30 sont placés au plus plausible. Après une régénération du tracé, relancer `tests/touriste.test.ts` : les abscisses en dépendent.
 
 Le dossier brut contient `osm.json` (tiré d'un extrait régional par `outils/extraitOsm.ts`) et `dgm/` (relief au pas de 1 m, dalles `https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_<E>_<N>_1_rp_2025.tif` rangées sous le nom `E_N.tif`) ; il n'est pas dans le dépôt.
 

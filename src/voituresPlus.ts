@@ -3,11 +3,12 @@
  * puis masse, dimensions et puissance redimensionnent inerties, suspensions, freins, pneus et transmission.
  */
 import { voixDe } from "./audio/voix.ts";
+import { COURANTES } from "./voituresCourantes.ts";
 import type { FicheVoiture, VisuelVoiture } from "./voitures.ts";
 
 type Reference = "CITADINE" | "GTI" | "COUPE" | "BERLINE_L6" | "MUSCLE_V8" | "RALLYE" | "GT3_RS" | "SUPERCAR" | "QUATRE4" | "VOITURE_ELEC";
 
-interface Modele {
+export interface Modele {
   ref: Reference;
   id: string; nom: string; categorie: string; architecture: string; description: string;
   ch: number; masse: number;
@@ -152,10 +153,16 @@ const MODELES: readonly Modele[] = [
       couple: [[0, 113.6], [1000, 176.1], [3000, 241.4], [5400, 284], [6200, 274.7], [7100, 271], [8200, 216.8], [8500, 122]] } },
   // --- Hybrides : `couple` est celui de l'ensemble, `hybride` la répartition entre les deux moteurs
   { ref: "GTI", id: "shizuku", nom: "Shizuku V 2.0", categorie: "Compacte", architecture: "4 cyl 2.0 Atkinson hybride • Traction", description: "La goutte d'eau : profil en flèche, feux en crochet et ligne rouge d'une aile à l'autre. En ville, elle roule à l'électricité.",
-    ch: 196, masse: 1455, L: 4.60, l: 1.78, h: 1.42, emp: 2.75, roue: 0.333, grip: 0.9, scx: 0.6, visuel: { carrosserie: "compacte", couleur: 0x9aa9b5, jantes: 0x7f868e },
+    ch: 196, masse: 1455, L: 4.60, l: 1.78, h: 1.42, emp: 2.75, roue: 0.339, grip: 0.9, scx: 0.6, visuel: { carrosserie: "compacte", couleur: 0x9aa9b5, jantes: 0x22252a },
     plus: { doubleEmbrayage: false, turbo: undefined, adherenceTerre: undefined, reservoir: 43, autobloquant: 8, ralenti: 900, zoneRouge: 5600, rupteur: 6000, consoSpecifique: 220, emport: FAMILIALE,
       hybride: { kW: 83, thermiqueKW: 112, coupleNm: 350, reduction: 7, batterieWh: 910, batterieKW: 32, seuilVe: 115, boutonVe: 60 },
       couple: [[0, 120], [1000, 190], [2000, 228], [3500, 242], [5600, 245.8], [6000, 224], [6300, 130]] } },
+  { ref: "GTI", id: "shizuku_r", nom: "Shizuku V Rechargeable", categorie: "Compacte", architecture: "4 cyl 2.0 Atkinson hybride rechargeable • Traction", description: "La même flèche, avec une prise : 13,6 kWh, une soixantaine de kilomètres sans essence et 223 ch quand les deux moteurs poussent. Branchez-la aux stations, ou rechargez en roulant.",
+    ch: 223, masse: 1590, L: 4.60, l: 1.782, h: 1.43, emp: 2.75, roue: 0.339, grip: 0.9, scx: 0.6, visuel: { carrosserie: "compacte", couleur: 0xd2a21c, jantes: 0x22252a },
+    plus: { doubleEmbrayage: false, turbo: undefined, adherenceTerre: undefined, reservoir: 40, autobloquant: 8, ralenti: 900, zoneRouge: 5600, rupteur: 6000, consoSpecifique: 220, emport: { tailleMax: "L", emplacements: 4, poidsMaxKg: 280 }, prix: 44_900,
+      hybride: { kW: 120, thermiqueKW: 112, coupleNm: 450, reduction: 7, batterieWh: 13_600, batterieKW: 52, seuilVe: 115, boutonVe: 135,
+        prise: { kW: 105, recupKW: 85, appelKW: 32, reserve: 0.2, reprise: 0.26, jusqua: 0.8, chargeKW: 16, tamponWh: 910 } },
+      couple: [[0, 137], [1000, 216], [2000, 259], [3500, 275], [5600, 279.7], [6000, 255], [6300, 148]] } },
   { ref: "GTI", id: "shizuku2", nom: "Shizuku II 1.5", categorie: "Compacte", architecture: "4 cyl 1.5 Atkinson hybride • Traction", description: "2004 : la première à en faire une habitude. Arche unique du nez au becquet, double vitre arrière et compteur au milieu : tous les chauffeurs de taxi l'ont eue.",
     ch: 113, masse: 1300, L: 4.45, l: 1.725, h: 1.49, emp: 2.70, roue: 0.31, grip: 0.86, scx: 0.58, visuel: { carrosserie: "compacte", couleur: 0xb4bfb7, jantes: ALU },
     plus: { doubleEmbrayage: false, turbo: undefined, adherenceTerre: undefined, reservoir: 45, autobloquant: 8, ralenti: 950, zoneRouge: 5000, rupteur: 5400, consoSpecifique: 232, emport: FAMILIALE, prix: 24_500,
@@ -282,7 +289,7 @@ const MODELES: readonly Modele[] = [
   { ref: "SUPERCAR", id: "corsaire", nom: "Corsaro V8", categorie: "Supercar", architecture: "V8 3.9 biturbo vilebrequin plat • Propulsion", description: "Berlinette à moteur central, 720 ch et précision de scalpel.",
     ch: 720, masse: 1435, L: 4.611, l: 1.979, h: 1.206, scx: 0.8, emp: 2.65, finale: 0.95, grip: 1.03, visuel: { carrosserie: "supercar", couleur: 0xc92a2a, jantes: ALU }, plus: { turbo: { boost: 0.8, tempsReponse: 0.3, seuilRpm: 3000 }, passagers: 1, emport: PETIT } },
   { ref: "SUPERCAR", id: "quaranta", nom: "Quaranta", categorie: "Supercar", architecture: "V8 2.9 biturbo vilebrequin plat • Propulsion", description: "Née en 1987 pour la route et taillée pour la course : 1 235 kg, 478 ch, aucune aide. Les turbos se font attendre, puis tout arrive d'un coup.",
-    ch: 478, masse: 1235, L: 4.358, l: 1.97, h: 1.124, scx: 0.72, emp: 2.45, roue: 0.325, regime: 0.87, visuel: { carrosserie: "supercar", couleur: 0xc4121a, aileron: true, jantes: 0xb9bfc8 }, plus: { ralenti: 1000, zoneRouge: 7400, rupteur: 7750, rapports: [2.77, 1.72, 1.23, 0.96, 0.77], finale: 3.35, marcheArriere: 2.6, turbo: { boost: 0.8, tempsReponse: 0.55, seuilRpm: 3600, voix: 3.8 }, appuiAero: 1.1, reservoir: 120, passagers: 1, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 25 }, prix: 400_000 } },
+    ch: 478, masse: 1235, L: 4.358, l: 1.97, h: 1.124, scx: 0.72, emp: 2.45, roue: 0.325, regime: 0.87, visuel: { carrosserie: "supercar", couleur: 0xc4121a, aileron: true, jantes: 0xb9bfc8 }, plus: { ralenti: 1000, zoneRouge: 7400, rupteur: 7750, rapports: [2.77, 1.72, 1.23, 0.96, 0.77], finale: 3.35, marcheArriere: 2.6, turbo: { boost: 0.8, tempsReponse: 0.55, seuilRpm: 3600, voix: 3.1, aigu: 0.0035 }, appuiAero: 1.1, reservoir: 120, passagers: 1, emport: { tailleMax: "S", emplacements: 1, poidsMaxKg: 25 }, prix: 400_000 } },
   { ref: "SUPERCAR", id: "belcanto", nom: "Belcanto Targa", categorie: "Supercar", architecture: "V8 3.5 40 soupapes vilebrequin plat • Propulsion", description: "Cinq soupapes par cylindre et 8 500 tr/min : la plus belle voix du parc. Toit noir amovible, six rapports à grille.",
     ch: 380, masse: 1450, L: 4.25, l: 1.90, h: 1.17, scx: 0.66, emp: 2.45, roue: 0.326, regime: 0.955, visuel: { carrosserie: "supercar", couleur: 0xe3b20c, jantes: 0xc3c9d1 }, plus: { couple: [[0, 130], [1500, 235], [3000, 295], [4500, 338], [6000, 363], [7200, 350], [8250, 323], [8600, 285], [8900, 180]], ralenti: 1000, zoneRouge: 8250, rupteur: 8500, rapports: [3.07, 2.16, 1.61, 1.27, 1.03, 0.84], finale: 3.56, marcheArriere: 2.9, turbo: undefined, appuiAero: 0.5, reservoir: 82, passagers: 1, emport: PETIT, prix: 130_000 } },
   { ref: "SUPERCAR", id: "tempete", nom: "Burrasca V12", categorie: "Supercar", architecture: "V12 6.5 atmo • Intégrale", description: "Lame de rasoir de 770 ch, hurlement à 8 700 tr/min.",
@@ -298,4 +305,4 @@ const MODELES: readonly Modele[] = [
     ch: 395, masse: 1250, L: 4.25, l: 1.80, h: 1.28, emp: 2.272, roue: 0.325, regime: 0.82, finale: 1.0, grip: 0.88, scx: 0.66, visuel: { carrosserie: "gt3rs", couleur: 0xd98a2b, jantes: ALU }, plus: { appuiAero: 0.15, reservoir: 65, passagers: 1, emport: PETIT } },
 ];
 
-export const voituresDerivees = (refs: Record<Reference, FicheVoiture>): FicheVoiture[] => MODELES.map((m) => deriver(refs[m.ref], m));
+export const voituresDerivees = (refs: Record<Reference, FicheVoiture>): FicheVoiture[] => [...MODELES, ...COURANTES].map((m) => deriver(refs[m.ref], m));

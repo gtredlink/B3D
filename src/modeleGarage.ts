@@ -1,6 +1,7 @@
 /** Modèle 3D HD d'un garage / atelier de préparation en bord de route. */
 import * as THREE from "three";
-import { Atelier, toon } from "./formes.ts";
+import { type Etapes, finir } from "./cadence.ts";
+import { AtelierEtale, toon } from "./formes.ts";
 import { ENSEIGNES, enseigneDe } from "./enseignes.ts";
 import type { Garage } from "./garage.ts";
 import { ANCIEN_AD, dessinerAncienLogoAd, dessinerLogoAd } from "./logoAd.ts";
@@ -48,7 +49,8 @@ function texturer(c: HTMLCanvasElement) {
 
 /** Façade d'un garage AD d'avant : crépi crème, auvent bleu, liseré rouge. */
 const FACADE_ANCIENNE = { murs: 0xe9e2cf, auvent: 0x1d3163, bandeau: 0xc62a30, portes: 0x7b8a9c };
-export function construireGarage(g: Garage, hauteurSol: (x: number, z: number) => number): THREE.Group {
+export const construireGarage = (g: Garage, hauteurSol: (x: number, z: number) => number): THREE.Group => finir(etapesGarage(g, hauteurSol));
+export function* etapesGarage(g: Garage, hauteurSol: (x: number, z: number) => number): Etapes<THREE.Group> {
   const grp = new THREE.Group();
   const y = hauteurSol(g.x, g.z);
   grp.position.set(g.x, y, g.z);
@@ -58,7 +60,7 @@ export function construireGarage(g: Garage, hauteurSol: (x: number, z: number) =
   grp.rotation.order = "YXZ";
   grp.rotation.set(pente, -g.cap, 0);
 
-  const a = new Atelier(), ad = enseigneDe(g) === "ad", E = ad && g.epoque ? { ...ENSEIGNES.ad, ...FACADE_ANCIENNE } : ENSEIGNES[enseigneDe(g)];
+  const a = new AtelierEtale(), ad = enseigneDe(g) === "ad", E = ad && g.epoque ? { ...ENSEIGNES.ad, ...FACADE_ANCIENNE } : ENSEIGNES[enseigneDe(g)];
   // Seuil béton sous l'atelier (la baie d'accueil est sur le bitume de la bretelle)
   a.boite([4.6, 0.5, 11.2], [5.2, -0.15, 0], 0x8d959e);
   // Marquage de la baie de stationnement centrée sur (0, 0)
@@ -95,7 +97,7 @@ export function construireGarage(g: Garage, hauteurSol: (x: number, z: number) =
   // Néons sous plafond
   for (const z of [-2.4, 2.4]) a.boite([4.0, 0.08, 0.36], [0, 4.76, z], 0xfff6d8);
 
-  grp.add(a.maillage());
+  grp.add(yield* a.monter());
 
   // Enseignes HD sur les deux façades (avant et arrière)
   const tex = textureEnseigne(g);

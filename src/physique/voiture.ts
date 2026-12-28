@@ -5,11 +5,12 @@
 import { COIN_AUTO, COIN_CARRE, COIN_KART } from "./collisions.ts";
 import { monterArete } from "./sol.ts";
 import { BoiteAuto } from "./boite.ts";
-import { creerEnergie } from "./energie.ts";
+import { creerEnergie, type SourceEnergie } from "./energie.ts";
 import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
-import type { FicheVoiture } from "../voitures.ts";
+import type { FicheVoiture, Hybride } from "../voitures.ts";
 import type { EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
+import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
 import { electroniqueDe } from "./equipements.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
@@ -18,11 +19,11 @@ import { COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, 
 
 const RPM = 60 / (2 * Math.PI);
 /** Part de la puissance de la batterie que la voiture accepte de fournir seule avant de réveiller le thermique. */
-const SEUIL_VE = { eco: 0.7, normal: 0.55, power: 0.3 } as const;
+const SEUIL_VE = { eco: 0.7, normal: 0.55, power: 0.3, sport: 0.3 } as const;
 /** Part de sa puissance que la batterie ajoute au moteur à essence dès une accélération moyenne ; à fond, elle donne tout. */
-const APPOINT = { ve: 1, eco: 0.25, normal: 0.45, power: 0.75 } as const;
+const APPOINT = { ve: 1, eco: 0.25, normal: 0.45, power: 0.75, sport: 0.75 } as const;
 /** Réponse de la pédale de chaque mode d'une hybride. */
-const PEDALE_HYBRIDE = { ve: "route", eco: "eco", normal: "route", power: "sport" } as const;
+const PEDALE_HYBRIDE = { ve: "route", eco: "eco", normal: "route", power: "sport", sport: "sport" } as const;
 const EFFORT_NUL: Effort = { fx: 0, fy: 0, usage: 0, part: 0 };
 const PLAT: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };
 
@@ -64,6 +65,7 @@ export class Voiture implements Vehicule {
   degats: EtatDegats | null = null;
   /** Effets d'un entretien en retard : 1 partout quand le véhicule est suivi. */
   entretien: Entretien = ENTRETIEN_NEUF;
+  ennuis: Readonly<Ennuis> = SANS_ENNUI;
   roues: Roue[];
   private modTc = 1; private coupure = 0; private attente = 0; private arret = 0;
   private boite = new BoiteAuto(); private dtBoite = 0;
@@ -89,6 +91,7 @@ export class Voiture implements Vehicule {
       a, l, avant: a > 0, w: 0, tour: 0, charge: 0, comp: 0, compV: 0, prevH: 0, pentX: 0, pentY: 0, stat: 0, surArete: false, derive: 0, glis: 0, effort: EFFORT_NUL, sol: PLAT, mod: 1, frein: 0 }));
     this.moteur = fiche.hybride ? 0 : fiche.ralenti / RPM;
     this.modeVe = Boolean(fiche.hybride);
+    if (fiche.hybride?.prise) this.batterie = 1;
     this.puissance = Math.max(...fiche.couple.map(([t, n]) => (t <= fiche.rupteur ? (n * t) / RPM : 0)));
     this.carburant = fiche.reservoir;
   }
@@ -96,19 +99,44 @@ export class Voiture implements Vehicule {
   /** Hybride : charge de la petite batterie (0 à 1) et roulage électrique seul, thermique coupé. */
   batterie = 0.6;
   modeVe = false;
+  /** Rechargeable : charge à tenir en hybride, et source d'énergie pour laquelle elle a été relevée. */
+  private tenue = 0; private sourceVue: SourceEnergie | null = null;
+  /** Rechargeable : roule-t-elle sur sa batterie, et énergie qui reste avant la réserve, kWh. Nul pour toutes les autres. */
+  get prise(): { ve: boolean; utiles: number } | null {
+    const h = this.fiche.hybride, p = h?.prise;
+    return p ? { ve: this.consoFacteur > 0 && this.carburant <= 1e-4 || this.electriqueVoulu, utiles: (Math.max(0, this.batterie - p.reserve) * h!.batterieWh) / 1000 } : null;
+  }
+  private get electriqueVoulu() { const s = this.energie!.sourceActive; return s === "ve" || s === "auto"; }
+  /** Rechargeable : ce qui empêche cette source en ce moment ; vide si elle est possible. */
+  refusSource(s: SourceEnergie): string {
+    const h = this.fiche.hybride, p = h?.prise;
+    if (!p) return "";
+    if (s === "ve" || s === "auto") return this.batterie < p.reprise ? "batterie à la réserve" : s === "ve" && Math.abs(this.u) * 3.6 > h!.boutonVe ? "vitesse trop élevée" : "";
+    return this.panneEssence ? "réservoir vide" : s === "charge" && this.batterie >= p.jusqua - 0.01 ? "batterie déjà chargée" : "";
+  }
+  /** Rechargeable à la borne : rend les kWh pris. */
+  brancher(kWh: number): number {
+    const h = this.fiche.hybride; if (!h?.prise) return 0;
+    // Contact coupé pour brancher : l'hybride et la recharge en roulant sont oubliés.
+    if (!this.electriqueVoulu && !this.energie!.repli) this.energie!.source = "ve";
+    const avant = this.batterie; this.batterie = Math.min(1, avant + (kWh * 1000) / h.batterieWh);
+    return ((this.batterie - avant) * h.batterieWh) / 1000;
+  }
   private thermique = false; private regimeThermique = 0; private essence = 0; private chargeForcee = false; private depuisBascule = 9; private puissance = 0;
   /** Compte-tours : sur une hybride, celui du moteur à essence (0 quand il est coupé), sans lien avec la vitesse. */
   get tours() { return this.fiche.hybride ? this.regimeThermique : this.moteur * RPM; }
   get vitesse() { return Math.hypot(this.u, this.v); }
   get masse() { return (this.fiche.electrique ? this.fiche.masse + this.fiche.pilote : this.fiche.masse + this.fiche.pilote - (this.fiche.reservoir - this.carburant) * 0.74) + this.masseCargaison; }
   get capaciteReservoir() { return this.fiche.reservoir; }
-  get panneSeche() { return this.consoFacteur > 0 && this.carburant <= 1e-4; }
+  private get panneEssence() { return this.consoFacteur > 0 && this.carburant <= 1e-4; }
+  /** Une rechargeable sans essence finit d'abord sa batterie. */
+  get panneSeche() { const p = this.fiche.hybride?.prise; return this.panneEssence && (!p || this.batterie <= p.reserve - 0.018); }
   get electrique() { return Boolean(this.fiche.electrique); }
   get gabarit() { return { demiLargeur: this.fiche.largeur / 2, demiLongueur: this.fiche.longueur / 2, inertie: this.fiche.inertieLacet, coin: this.fiche.kart ? COIN_KART : this.ech > 1 ? COIN_CARRE : COIN_AUTO }; }
   /** Aides réellement disponibles : le réglage du joueur, borné par l'équipement du modèle quand on le demande. */
-  get abs() { return this.aides.abs && (!this.aides.origine || this.electronique.abs); }
-  get tc() { return this.aides.antipatinage && (!this.aides.origine || this.electronique.tc); }
-  get esp() { return this.aides.stabilite && (!this.aides.origine || this.electronique.esp); }
+  get abs() { return this.aides.abs && !this.ennuis.abs && (!this.aides.origine || this.electronique.abs); }
+  get tc() { return this.aides.antipatinage && !this.ennuis.motricite && (!this.aides.origine || this.electronique.tc); }
+  get esp() { return this.aides.stabilite && !this.ennuis.motricite && (!this.aides.origine || this.electronique.esp); }
   get freinTenable(): readonly [number, number] {
     const f = this.fiche, part = (a: number, p: typeof f.pneuAvant, couple: number, temp: number) => {
       const r = this.roues[a], s = this.roues[a + 1], mu = p.mu * (p.long ?? 1) * Math.min(this.tenueSol(r), this.tenueSol(s)) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp);
@@ -124,7 +152,7 @@ export class Voiture implements Vehicule {
   /** Angle entre la direction du nez et la trajectoire. */
   /** Ce que le sol offre à cette roue : l'avantage des tout-terrain ne vaut que sur sol meuble, celui des pneus pluie que sur route mouillée. */
   private tenueSol(r: Voiture["roues"][number]) {
-    const f = this.fiche, s = r.sol; if (s.eau) return s.mu * tenueMouillee(r.avant ? f.pneuAvant : f.pneuArriere, r.stat, this.u);
+    const f = this.fiche, s = r.sol; if (s.eau) return s.mu * (1 - this.ennuis.pluie) * tenueMouillee(r.avant ? f.pneuAvant : f.pneuArriere, r.stat, this.u);
     return f.adherenceTerre && s.mu < 0.85 && s.roulement > 0.025 ? melange(s.mu, 0.90, f.adherenceTerre) : s.mu;
   }
   /** Voiture qu'on peut faire glisser de l'arrière à l'accélérateur : roues arrière motrices, antipatinage coupé. */
@@ -198,7 +226,7 @@ export class Voiture implements Vehicule {
     const r = this.rapport + sens, w = (this.roues[2].w + this.roues[3].w) / 2;
     if (r < -1 || r > (this.fiche.hybride ? 1 : this.fiche.rapports.length) || (r < 0 && this.u > 1.5) || (r > 0 && this.u < -1.5)) return;
     if (r > 0 && sens < 0 && w * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
-    this.rapport = r; this.coupure = this.fiche.doubleEmbrayage ? 0.05 : this.aides.modeBoite === "sport" ? 0.09 : 0.14;
+    this.rapport = r; this.coupure = this.fiche.doubleEmbrayage ? 0.05 : this.aides.modeBoite === "sport" ? 0.09 : 0.14; this.coupure += this.ennuis.passage;
   }
 
   /** Tonneau en cours : la caisse roule sur ses arêtes, sans suspension ni pneus. */
@@ -387,14 +415,17 @@ export class Voiture implements Vehicule {
     return this.rapport < 0 ? { ...cmd, gaz: cmd.freinAvant * 0.7, freinAvant: cmd.gaz } : cmd;
   }
 
+  /** Angle des roues au bout du volant à cette allure, rad : avec l'aide à l'équilibre, le pilote ne braque pas au-delà de ce que les pneus avant peuvent suivre. */
+  get butee(): number {
+    const f = this.fiche, u = Math.max(1, Math.abs(this.u)); if (!this.aides.equilibre) return f.braquage;
+    const mu = f.pneuAvant.mu * this.aides.adherence * this.entretien.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]));
+    // La marge est la dérive utile du pneu : au-delà, le volant ne fait plus que riper, et la moitié de la course ne servirait à rien à 90 km/h.
+    return Math.min(f.braquage, Math.atan((f.empattement * G * mu) / (u * u)) + melange(0.115, 0.045, lisse(6, 20, u)));
+  }
   private diriger(cmd: Commandes, dt: number) {
-    const f = this.fiche, u = Math.max(1, Math.abs(this.u));
-    let max = f.braquage, cible = borne(cmd.direction, -1, 1);
+    const f = this.fiche, u = Math.max(1, Math.abs(this.u)), max = this.butee;
+    let cible = borne(cmd.direction, -1, 1);
     if (this.aides.equilibre) {
-      // Le pilote ne braque pas au-delà de ce que les pneus avant peuvent suivre.
-      const mu = f.pneuAvant.mu * this.aides.adherence * this.entretien.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]));
-      // La marge est la dérive utile du pneu : au-delà, le volant ne fait plus que riper, et la moitié de la course ne servirait à rien à 90 km/h.
-      max = Math.min(max, Math.atan((f.empattement * G * mu) / (u * u)) + melange(0.115, 0.045, lisse(6, 20, u)));
       // En glissade, il laisse le volant revenir vers la trajectoire : c'est le contre-braquage.
       const g = this.u > 3 ? this.glissade : 0;
       cible = cible * max + (Math.abs(g) > 0.05 ? (g - 0.05 * Math.sign(g)) * 0.85 : 0);
@@ -427,6 +458,24 @@ export class Voiture implements Vehicule {
   }
 
   /**
+   * Hybride rechargeable : choisit entre batterie et essence. Rend la charge vue par `hybrider`, ramenée à celle d'une petite batterie quand la
+   * voiture roule en hybride, et si elle roule sur sa batterie. En électrique, rien ne réveille l'essence que la vitesse et, en automatique, le pied au plancher.
+   */
+  private gererPrise(h: Hybride, p: NonNullable<Hybride["prise"]>): { soc: number; ve: boolean } {
+    const e = this.energie!, b = this.batterie;
+    if (e.source === "charge" && b >= p.jusqua) { e.source = "hv"; e.avis = "Batterie à 80 % : hybride, charge conservée"; }
+    if (e.source !== this.sourceVue) { this.sourceVue = e.source; this.tenue = Math.max(p.reserve, b); }
+    const veut = e.source === "ve" || e.source === "auto";
+    if (!veut) e.repli = false;
+    else if (!e.repli && b < p.reserve) { e.repli = true; e.avis = "Batterie à la réserve : la voiture roule en hybride"; }
+    else if (e.repli && b > p.reprise) { e.repli = false; e.avis = "Batterie rechargée : retour en électrique"; }
+    e.pleine = lisse(0.95, 1, b);
+    if (this.panneEssence || this.electriqueVoulu) return { soc: 1, ve: true };
+    if (e.source === "charge") return { soc: 0.39, ve: false };
+    return { soc: borne(0.6 + ((b - (e.repli ? p.reserve : this.tenue)) * h.batterieWh) / p.tamponWh, 0, 1), ve: false };
+  }
+
+  /**
    * Hybride à répartition de puissance : un train épicycloïdal relie moteur à essence, génératrice et moteur électrique. Le régime du
    * thermique est donc libre et suit la seule puissance qu'on lui demande. Il s'arrête à faible demande (seuil selon le mode et la charge),
    * se remet en route dès que la batterie ne suffit plus, et tourne alors assez chargé pour rester sobre : l'excédent va en batterie.
@@ -434,7 +483,9 @@ export class Voiture implements Vehicule {
    */
   private hybrider(gaz: number, frein: number, retenue: number, etat: number, vide: boolean, dt: number) {
     const f = this.fiche, h = f.hybride!, e = this.energie!, w = Math.max(1, Math.abs(this.moteur)), v = Math.abs(this.u), kmh = v * 3.6, recule = this.rapport < 0;
-    const maxi = h.thermiqueKW * 1000, soc = this.batterie, fournit = h.batterieKW * 1000 * lisse(0.3, 0.42, soc);
+    const p = h.prise, { soc, ve } = p ? this.gererPrise(h, p) : { soc: this.batterie, ve: false }, sec = Boolean(p) && this.panneEssence;
+    const maxi = h.thermiqueKW * 1000, reste = p ? lisse(p.reserve - 0.02, p.reserve - 0.012, this.batterie) : lisse(0.3, 0.42, soc);
+    const fournit = (p ? p.kW : h.batterieKW) * 1000 * reste;
     let couple = gaz * Math.min(h.coupleNm, this.puissance / w) * etat;
     const demande = couple * w;
     this.depuisBascule += dt;
@@ -442,33 +493,35 @@ export class Voiture implements Vehicule {
       const raison = soc < 0.42 ? "batterie trop faible" : kmh > h.boutonVe + 5 ? "vitesse trop élevée" : gaz > 0.85 && v > 1 ? "accélération franche" : "";
       if (raison) e.interrompreVe(raison);
     }
-    const seuil = e.mode === "ve" ? Infinity : h.batterieKW * 1000 * SEUIL_VE[e.mode] * (0.45 + 0.55 * lisse(0.42, 0.58, soc));
+    const seuil = e.mode === "ve" ? Infinity : (p ? p.appelKW : h.batterieKW) * 1000 * SEUIL_VE[e.mode] * (0.45 + 0.55 * lisse(0.42, 0.58, soc));
     // Charge forcée : elle va au bout, sinon le moteur battrait la mesure à l'arrêt.
     this.chargeForcee = soc < 0.4 || (this.chargeForcee && soc < 0.5);
-    const marche = this.chargeForcee || (!recule && (demande > seuil || (kmh > h.seuilVe && gaz > 0.05 && e.mode !== "ve")));
-    const arret = !this.chargeForcee && (recule || (demande < seuil * 0.5 && (kmh < h.seuilVe - 8 || gaz < 0.02)));
-    const bascule = vide ? this.thermique : this.thermique ? arret && this.depuisBascule > 3.5 : marche && (this.depuisBascule > 1 || gaz > 0.8);
+    const pousse = ve && !sec && !recule && ((kmh > h.boutonVe && gaz > 0.05) || (e.source === "auto" && gaz > 0.85 && v > 1));
+    const marche = ve ? pousse : this.chargeForcee || (!recule && (demande > seuil || (kmh > h.seuilVe && gaz > 0.05 && e.mode !== "ve")));
+    const arret = ve ? !pousse && (recule || sec || e.source === "ve" || gaz < 0.5) && (kmh < h.boutonVe - 5 || gaz < 0.02 || sec) : !this.chargeForcee && (recule || (demande < seuil * 0.5 && (kmh < h.seuilVe - 8 || gaz < 0.02)));
+    const bascule = vide ? this.thermique : this.thermique ? arret && (this.depuisBascule > 3.5 || sec) : marche && (this.depuisBascule > 1 || gaz > 0.8);
     if (bascule) { this.thermique = !this.thermique; this.depuisBascule = 0; }
     let cible = 0; // puissance demandée au moteur à essence, W
     if (this.thermique) {
       // Autour de 60 % de charge, l'équilibre ; en dessous l'essence recharge, au-dessus la batterie aide.
-      const recharge = borne((0.6 - soc) * 90e3, -8e3, 12e3), sobre = soc < 0.68 ? 0.13 * maxi : 0;
+      const recharge = p && e.source === "charge" ? p.chargeKW * 1000 : borne((0.6 - soc) * 90e3, -8e3, 12e3), sobre = soc < 0.68 ? 0.13 * maxi : 0;
       // Les deux moteurs poussent ensemble quand on accélère ; à allure tenue, l'essence suffit et regarnit la batterie. Pied au plancher,
       // l'essence monte tout de suite en régime : la batterie complète, elle ne la retient plus.
-      const appoint = fournit * APPOINT[e.mode] * lisse(0.18, 0.65, demande / maxi) * (1 - lisse(0.8, 1, gaz));
+      const appoint = h.batterieKW * 1000 * reste * APPOINT[e.mode] * lisse(0.18, 0.65, demande / maxi) * (1 - lisse(0.8, 1, gaz));
       cible = borne(Math.max(demande + recharge - appoint, sobre), 0, maxi);
     }
     this.essence += (cible - this.essence) * Math.min(1, dt / (cible > this.essence ? 0.4 : 0.22));
     couple = Math.min(couple, ((recule ? Math.min(fournit, h.kW * 1000) : Math.min(this.essence, demande + 12e3) + fournit)) / w);
     // Batterie : ce que l'essence ne fournit pas en sort, l'excédent y rentre ; lever le pied et freiner la rechargent, dans la limite de ce qu'elle accepte.
-    const electrique = couple * w - this.essence, accepte = h.batterieKW * 1000 * (1 - lisse(0.74, 0.82, soc));
+    const electrique = couple * w - this.essence, accepte = p ? p.recupKW * 1000 * (1 - lisse(0.96, 1, this.batterie)) : h.batterieKW * 1000 * (1 - lisse(0.74, 0.82, soc));
     const perdu = v > 1.5 ? retenue * w + (2 * frein * (f.freinAvant + f.freinArriere) * v) / f.rayonRoue : 0, recup = Math.min(accepte, perdu);
     const flux = (electrique > 0 ? -electrique / 0.92 : Math.min(accepte, -electrique) * 0.9) + 0.85 * recup - (e.mode === "eco" ? 280 : 420);
-    this.batterie = borne(soc + (flux * dt) / (h.batterieWh * 3600), 0, 1);
+    // Une grosse batterie est une réserve d'énergie comme le réservoir : elle suit le réglage de consommation du jeu.
+    this.batterie = borne(this.batterie + ((p ? (vide ? 0 : flux * this.consoFacteur) : flux) * dt) / (h.batterieWh * 3600), 0, 1);
     e.flux.essence = this.essence / 1000; e.flux.batterie = -flux / 1000; e.flux.roues = (couple * w - Math.min(perdu, 99e3)) / 1000;
     // Lancé sans essence par la génératrice : frein moteur en B, batterie pleine en descente, ou allure trop haute pour le garder arrêté.
     const lance = this.thermique || vide || recule ? 0 : e.options.retenue[e.niveau].entraine && v > 2 && gaz < 0.03 ? Math.min(3600, 1050 + 23 * kmh)
-      : retenue > 0 && soc > 0.79 && v > 6 ? 1900 : kmh > h.seuilVe && !vide ? 1050 : 0;
+      : retenue > 0 && (p ? this.batterie > 0.97 : soc > 0.79) && v > 6 ? (p && e.niveau ? 2600 : 1900) : kmh > (ve ? h.boutonVe : h.seuilVe) && !vide ? 1050 : 0;
     const part = this.essence / maxi, regime = this.thermique ? 1050 + ((f.zoneRouge ?? f.rupteur) - 1050) * part ** 0.92 : lance;
     this.regimeThermique += (regime - this.regimeThermique) * Math.min(1, dt / (regime > this.regimeThermique ? 0.5 : 0.3));
     if (!regime && this.regimeThermique < 120) this.regimeThermique = 0;
@@ -510,7 +563,7 @@ export class Voiture implements Vehicule {
     const lance = this.aides.embrayageAuto && !sansEmbrayage && Math.abs(this.rapport) === 1 ? lisse(0.6, 0.95, cmd.gaz) * (1 - lisse(9, 14, Math.abs(this.u))) : 0;
     const depart = Math.max(f.rupteur * (f.typeSon === "diesel" ? 0.42 : 0.46), (f.turbo?.seuilRpm ?? 0) * 1.12);
     // Double embrayage : le rapport suivant est déjà engagé, la poussée ne s'arrête pas.
-    const continu = Boolean(f.doubleEmbrayage) && this.rapport > 1 && this.aides.boiteAuto;
+    const continu = Boolean(f.doubleEmbrayage) && this.ennuis.passage < 0.1 && this.rapport > 1 && this.aides.boiteAuto;
     let gaz = this.coupure > 0 && !continu ? 0 : (hyb ? BoiteAuto.pedale(cmd.gaz, PEDALE_HYBRIDE[this.energie!.mode]) : this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz) * melange(this.modTc, 1, 0.8 * lance * (1 - lisse(depart * 1.05, depart * 1.35, this.tours)));
     const t = this.tours;
     if (t > f.rupteur) gaz = 0;
@@ -519,7 +572,7 @@ export class Voiture implements Vehicule {
     if (f.bride) gaz *= 1 - lisse(f.bride - 2, f.bride + 1, this.u * 3.6);
     const vide = this.panneSeche || Boolean(this.degats?.moteurCasse);
     if (vide) gaz = 0;
-    else if (!sansEmbrayage && t < f.ralenti) gaz = Math.max(gaz, borne((f.ralenti - t) / 300, 0, 0.5));
+    else if (!sansEmbrayage && t < f.ralenti * this.ennuis.ralenti) gaz = Math.max(gaz, borne((f.ralenti * this.ennuis.ralenti - t) / 300, 0, 0.5));
     // Suralimentation turbo avec temps de réponse
     if (f.turbo && !vide) {
       // À allure stabilisée, le moteur respire presque comme un atmosphérique : la pression ne vient qu'en appuyant pour de bon.
@@ -536,7 +589,7 @@ export class Voiture implements Vehicule {
     const pertes = e ? retenue : sansEmbrayage
       ? (gaz < 0.05 && this.u > 2 && !vide ? 28 * coefFm : 0)
       : (14 + 0.0055 * t) * coefFm;
-    const facDegats = this.entretien.puissance * (this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1);
+    const facDegats = this.ennuis.gaz * this.entretien.puissance * (this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1);
     // Un filet de gaz au ralenti s'ajoute à ce qui tient déjà le moteur : même une 125 démarre sur un appui léger.
     if (!sansEmbrayage && gaz > 0.01 && t < 2.4 * f.ralenti && !this.panneSeche) {
       const tenue = pertes / (pertes + Math.max(1, table(f.couple, t)));
@@ -548,7 +601,7 @@ export class Voiture implements Vehicule {
     if (!vide && this.consoFacteur > 0) {
       let debitBase = 0;
       if (motrice) {
-        debitBase = motrice.debit;
+        debitBase = motrice.debit * this.ennuis.conso;
         this.carburant = Math.max(0, this.carburant - debitBase * this.consoFacteur * dt);
       } else if (f.electrique) {
         const freine = e?.options.freinMixte && this.u > 2 ? Math.min(e.options.kW * 1000, (2 * cmd.freinAvant * (f.freinAvant + f.freinArriere) * this.u) / f.rayonRoue) : 0;
@@ -557,7 +610,7 @@ export class Voiture implements Vehicule {
         if (e) { e.flux.roues = p / 1000; e.flux.batterie = debitBase * 3600; }
         this.carburant = borne(this.carburant - debitBase * this.consoFacteur * dt, 0, f.reservoir);
       } else {
-        debitBase = debitCarburant(profilConso(f, "voiture"), couple, this.moteur, gaz, this.rapport !== 0 && cmd.embrayage < 0.5 && this.u > 2);
+        debitBase = debitCarburant(profilConso(f, "voiture"), couple, this.moteur, gaz, this.rapport !== 0 && cmd.embrayage < 0.5 && this.u > 2) * this.ennuis.conso;
         this.carburant = Math.max(0, this.carburant - debitBase * this.consoFacteur * dt);
       }
       this.consoHeure += (Math.max(0, debitBase) * 3600 - this.consoHeure) * Math.min(1, 3 * dt);

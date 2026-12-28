@@ -1,18 +1,19 @@
 /** Rendu 3D par tuiles pour la Grande Île d'Azur (terrain, routes, ville, décor et végétation). */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { Atelier, place, toon } from "../formes.ts";
+import { Atelier, AtelierEtale, place, toon } from "../formes.ts";
 import type { Obstacle } from "../chocs.ts";
 import { DecorCampagne } from "../modeleCampagne.ts";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
+import { BUDGET_IMAGE, BUDGET_RETARD, type Etapes, fermer, finir, IMAGE, libre, mener, ouvrir } from "../cadence.ts";
 import { SuiviConcessions } from "../modeleConcession.ts";
 import { fourgonsDe } from "../fourgonsAd.ts";
-import { construireGarage } from "../modeleGarage.ts";
+import { construireGarage, etapesGarage } from "../modeleGarage.ts";
 import { DecorFonds } from "../modeleFonds.ts";
 import { Gares } from "../modeleGares.ts";
-import { construireLieux } from "../modeleLieux.ts";
-import { construireRelais } from "../modeleRelais.ts";
-import { construireStation } from "../modeleStation.ts";
+import { etapesLieux } from "../modeleLieux.ts";
+import { etapesRelais } from "../modeleRelais.ts";
+import { etapesStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import { brasA, brasIsole, coinsCarrefour, raccordsGiratoire, rayonAnneau, trianglesCarrefour } from "./carrefours.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
@@ -22,12 +23,13 @@ import { DecorReel } from "./renduReel.ts";
 import type { DecorRoutier, NoeudMonde, SchemaCarrefour, SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 import { ecartMats } from "./types.ts";
 
-const TAILLE_CHUNK = 240;
+export const TAILLE_CHUNK = 240;
+/** Points d'une coupe en travers d'un remblai d'échangeur, en mètres du bord de la chaussée : serrés tant que le profil tourne. */
+const PAS_REMBLAI = [1.5, 4, 6.5, 9, 11.5, 14, 17, 20, 23, 26, 32, 38], PAS_RAIDE = [...Array.from({ length: 20 }, (_, k) => 1.5 + k * 0.95), 22, 24.5, 28, 32, 38], PAS_TOUR = PAS_RAIDE.slice(0, 12);
+type Colonne = [number, number, number][];
 const SEG_CHUNK = 24; // pas de 10 m exactement
 const RAYON_ACTIF = 4;
 const MAX_CHUNKS_CACHE = 110;
-const MAX_CHUNKS_FRAME = 2;
-const BUDGET_CHUNKS_MS = 5;
 
 /** Matériau commun à tous les maillages d'Atelier (formes.ts) : il survit aux changements de monde. */
 const MATIERE_PARTAGEE = new Atelier().boite([1, 1, 1], [0, 0, 0], 0).maillage().material;
@@ -496,7 +498,9 @@ function dessinerSchema(ctx: CanvasRenderingContext2D, x: number, y: number, s: 
     for (const q of c) q.lignes.forEach((t, n) => ctx.fillText(t, k ? x + L - 12 : x + 12, q.y + (n - (q.lignes.length - 1) / 2) * h, L / 2 - bout - 26));
   });
 }
-export function textureDirection(panneaux: { lignes?: string[]; fond?: string; schema?: SchemaCarrefour }[]): THREE.CanvasTexture {
+type FaceDirection = { lignes?: string[]; fond?: string; schema?: SchemaCarrefour };
+export const textureDirection = (panneaux: FaceDirection[]): THREE.CanvasTexture => finir(etapesDirection(panneaux));
+function* etapesDirection(panneaux: FaceDirection[]): Etapes<THREE.CanvasTexture> {
   if (panneaux.length > PLACES_DIRECTION) throw new Error(`atlas des panneaux de direction : ${panneaux.length} pour ${PLACES_DIRECTION} places`);
   const { L } = CASE_DIRECTION, COLS = COLS_DIRECTION, pasV = CASE_DIRECTION.H;
   const c = document.createElement("canvas");
@@ -505,7 +509,7 @@ export function textureDirection(panneaux: { lignes?: string[]; fond?: string; s
   const ctx = c.getContext("2d")!;
   ctx.fillStyle = "#8d939b";
   ctx.fillRect(0, 0, c.width, c.height);
-  panneaux.forEach((p, i) => {
+  const dessiner = (p: FaceDirection, i: number) => {
     const x = (i % COLS) * L, y = Math.floor(i / COLS) * pasV, H = p.schema ? pasV : CASE_DIRECTION.lignes;
     const bleu = p.fond === "bleu", vert = p.fond === "vert";
     ctx.fillStyle = "#f6f4ee"; ctx.fillRect(x, y, L, H);
@@ -527,7 +531,8 @@ export function textureDirection(panneaux: { lignes?: string[]; fond?: string; s
       ctx.font = `700 ${t.length > 16 ? taille - 8 : taille}px system-ui, -apple-system, sans-serif`;
       ctx.fillText(t, x + L / 2, y + (H * (k + 1)) / (lignes.length + 1) + 1, L - 22);
     });
-  });
+  };
+  for (let i = 0; i < panneaux.length; i++) { dessiner(panneaux[i], i); yield; }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter;
@@ -584,6 +589,12 @@ class LotCassable {
 
 /** Côté (m) des tuiles dans lesquelles sont découpés les grands maillages fixes. */
 const TUILE = 1500;
+
+/** `mergeGeometries` par paquets de vingt : le gros du coût est dans le nombre de morceaux. Libère les morceaux. */
+function* reunir(l: THREE.BufferGeometry[]): Etapes<THREE.BufferGeometry | null> {
+  while (l.length > 20) { const s: THREE.BufferGeometry[] = []; for (let i = 0; i < l.length; i += 20) { const g = mergeGeometries(l.slice(i, i + 20)); if (g) s.push(g); for (let k = i; k < Math.min(l.length, i + 20); k++) l[k].dispose(); yield; } l = s; }
+  const g = l.length === 1 ? l[0] : mergeGeometries(l); if (l.length > 1) for (const q of l) q.dispose(); return g;
+}
 
 /** Quadrilatère de ruban (deux triangles) en attente d'assemblage : sans objet three.js, le chargement est bien plus court. */
 interface Quad { p: number[]; uv?: number[]; c?: number[] }
@@ -791,15 +802,18 @@ interface Secteur {
   batiments: BatimentMonde[]; arbres: { x: number; z: number; e: number }[];
   stations: DonneesMonde["stations"]; relais: DonneesMonde["relais"]; lieux: DonneesMonde["lieux"]; garages: number[];
   groupe: THREE.Group | null;
-  travail: Generator<void, void, void> | null;
+  travail: Etapes | null;
   /** Clés de ses éléments cassables dans `lotsMobilier`. */
   cles: string[];
 }
 const COTE_SECTEUR = 1500;
 /** La brume est complète à 3 600 m : au-delà rien n'est affiché, et plus loin encore le secteur est libéré. */
+/** Octets remis à la carte graphique en une image, au plus, quand un secteur entre en scène. */
+const ENVOI_MAX = 1.5e6;
+const poids = (o: THREE.Object3D) => { let n = 0; o.traverse((m) => { if (!(m instanceof THREE.Mesh)) return; if (m instanceof THREE.InstancedMesh) { n += m.instanceMatrix.array.byteLength; return; } for (const a of Object.values(m.geometry.attributes as Record<string, THREE.BufferAttribute>)) n += a.array.byteLength; }); return n; };
 const PORTEE_SECTEUR = 3650, OUBLI_SECTEUR = 4700;
 /** Au démarrage et après une téléportation, ce rayon est construit d'un coup ; le reste suit, quelques millisecondes par image. */
-const SECTEURS_DEMARRAGE = 1200, SECTEURS_IMMEDIATS = 250, BUDGET_SECTEUR_MS = 3, BUDGET_SECTEUR_PRES_MS = 9;
+const SECTEURS_DEMARRAGE = 1200, SECTEURS_IMMEDIATS = 250;
 
 const FEU_VIF = [0xff2a1c, 0xffa31a, 0x2dff86].map((c) => new THREE.Color(c)), FEU_ETEINT = [0x3a0c0a, 0x3a260a, 0x0a3018].map((c) => new THREE.Color(c));
 
@@ -1101,7 +1115,8 @@ export class DecorProcedural {
     }
   }
 
-  private creerChunk(cx: number, cz: number): ChunkEnt {
+  /** Bâtit une tuile de terrain et ses plantes, une rangée de points par étape. */
+  private *creerChunk(cx: number, cz: number): Etapes<ChunkEnt> {
     const groupe = new THREE.Group(), SEG_CHUNK = this.segChunk;
     const x0 = cx * TAILLE_CHUNK, z0 = cz * TAILLE_CHUNK;
     const geo = new THREE.PlaneGeometry(TAILLE_CHUNK, TAILLE_CHUNK, SEG_CHUNK, SEG_CHUNK).rotateX(-Math.PI / 2);
@@ -1111,8 +1126,9 @@ export class DecorProcedural {
     const nL = SEG_CHUNK + 1, pasG = TAILLE_CHUNK / SEG_CHUNK;
     const terrain = this.carte.hauteurTerrainRendu ?? this.carte.hauteurSol;
 
-    for (let i = 0; i < pos.count; i++) pos.setY(i, terrain(pos.getX(i), pos.getZ(i)));
+    yield; for (let i = 0; i < pos.count; i++) { if (i && i % (nL * 2) === 0) yield; pos.setY(i, terrain(pos.getX(i), pos.getZ(i))); }
     for (let i = 0; i < pos.count; i++) {
+      if (i % (nL * 2) === 0) yield;
       // Pente par différences finies sur la grille du chunk (aucun appel de relief supplémentaire)
       const ix = i % nL, iz = (i - ix) / nL;
       const iE = ix < nL - 1 ? i + 1 : i, iO = ix > 0 ? i - 1 : i, iS = iz < nL - 1 ? i + nL : i, iN = iz > 0 ? i - nL : i;
@@ -1121,7 +1137,7 @@ export class DecorProcedural {
       col[i * 3] = r; col[i * 3 + 1] = g; col[i * 3 + 2] = b;
     }
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    geo.computeVertexNormals();
+    yield; geo.computeVertexNormals(); yield;
     const mesh = new THREE.Mesh(geo, this.matTerrain);
     mesh.receiveShadow = true;
     groupe.add(mesh);
@@ -1138,6 +1154,7 @@ export class DecorProcedural {
     // Semis fourni par la carte : l'obstacle de chaque plante est exactement là où elle est affichée
     const nCell = TAILLE_CHUNK / pasVeg;
     if (this.carte.plante) for (let kx = 0; kx < nCell; kx++) for (let kz = 0; kz < nCell; kz++) {
+      if (kz === 0) yield;
       const pl = this.carte.plante(cx * nCell + kx, cz * nCell + kz);
       if (!pl) continue;
       // Pied et ombre posés sur la facette affichée, qui coupe les creux et les bosses entre deux points du maillage.
@@ -1153,7 +1170,7 @@ export class DecorProcedural {
       (pl.genre === "pin" ? matsPin : pl.genre === "arbre" ? matsArbre : pl.genre === "cypres" ? matsCypres : matsRoc).push(dummy.matrix.clone());
     }
 
-    const ims: THREE.InstancedMesh[] = [];
+    yield; const ims: THREE.InstancedMesh[] = [];
     const ajouterIm = (g: THREE.BufferGeometry, mats: THREE.Matrix4[]) => {
       if (mats.length === 0) return;
       const im = new THREE.InstancedMesh(g, this.matVeg, mats.length);
@@ -1173,6 +1190,27 @@ export class DecorProcedural {
 
     this.groupe.add(groupe);
     return { groupe, geoTerrain: geo, ims, vu: this.tick };
+  }
+
+  /**
+   * Coupe du sol depuis (x0, z0), au bord d'une chaussée, vers (ux, uz) : jusqu'au relief, ou jusqu'à la chaussée voisine, sous laquelle
+   * elle se glisse. Toutes les coupes ont le même nombre de points.
+   */
+  private coupeRemblai(id: string, x0: number, y0: number, z0: number, ux: number, uz: number, pas: readonly number[]): Colonne {
+    const l: Colonne = [[x0, y0 - 0.006, z0]]; let fini = false, avant = 0;
+    const en = (d: number) => [x0 + ux * d, z0 + uz * d] as const, pris = (x: number, z: number) => this.distanceRoute(x, z, id) < 0.05 || this.dansPlateau(x, z, 0.1);
+    for (const e of pas) {
+      if (fini) { l.push(l[l.length - 1]); continue; }
+      let d = e, [x, z] = en(d);
+      if (pris(x, z)) { // Bord exact de la chaussée voisine, puis un pan qui plonge dessous
+        let a = avant, b = d; for (let k = 0; k < 7; k++) { const m = (a + b) / 2; if (pris(...en(m))) b = m; else a = m; }
+        d = a; [x, z] = en(d); fini = true;
+      }
+      l.push([x, this.carte.hauteurSol(x, z, -1e9) - 0.03, z]); avant = d;
+      if (fini) { const [u, v] = en(d + 0.8); l.push([u, l[l.length - 1][1] - 0.35, v]); }
+    }
+    if (!fini) l.push(l[l.length - 1]);
+    return l;
   }
 
   /** Distance au bord revêtu de la route au sol la plus proche. */
@@ -1224,21 +1262,26 @@ export class DecorProcedural {
     for (const q of d.lieux) en(q).lieux.push(q);
   }
 
+  /** Marquages déjà calculés : une route traverse plusieurs secteurs. */
+  private marquages = new Map<TronconRoute, ReturnType<typeof marquagesDeRoute>>();
+
   /** Construit un secteur ; chaque `yield` est un endroit où l'on peut s'arrêter jusqu'à l'image suivante. */
-  private *batirSecteur(s: Secteur): Generator<void, void, void> {
+  private *batirSecteur(s: Secteur): Etapes {
     const groupe = new THREE.Group();
     s.cles = [];
     yield* this.construireRoutesEtOuvrages(s, groupe);
     yield* this.construireBatiments(s, groupe);
     const sol = (x: number, z: number) => this.carte.hauteurSol(x, z);
-    for (const q of s.stations) { groupe.add(construireStation(q, sol)); yield; }
-    for (const i of s.garages) { this.construireGarage(i, groupe); yield; }
-    for (const q of s.relais) { groupe.add(construireRelais(q, sol)); yield; }
-    if (s.lieux.length) groupe.add(construireLieux(s.lieux, sol));
+    for (const q of s.stations) { groupe.add(yield* etapesStation(q, sol)); yield; }
+    for (const i of s.garages) { const m = yield* etapesGarage(this.donnees.garages[i], sol); this.ateliers.set(i, m); groupe.add(m); yield; }
+    for (const q of s.relais) { groupe.add(yield* etapesRelais(q, sol)); yield; }
+    if (s.lieux.length) groupe.add(yield* etapesLieux(s.lieux, sol)); yield;
     // Le mobilier couché avant que le secteur soit libéré l'est toujours.
     for (const cle of this.geometriesAbattues.keys()) if (s.cles.includes(cle.replace("panneau:", "mat:"))) this.montrerMobilier(cle, false);
-    s.groupe = groupe; s.travail = null;
-    this.groupe.add(groupe);
+    // Mis en scène par paquets : la carte graphique reçoit au plus un ou deux mégaoctets par image.
+    const scene = (s.groupe = new THREE.Group()); this.groupe.add(scene); let octets = 0;
+    for (const o of [...groupe.children]) { scene.add(o); octets += poids(o); if (octets > ENVOI_MAX) { octets = 0; yield IMAGE; } }
+    s.travail = null;
   }
 
   private libererSecteur(s: Secteur) {
@@ -1266,16 +1309,13 @@ export class DecorProcedural {
       for (const s of this.secteurs.values()) {
         const d = dist(s);
         if (s.groupe) s.groupe.visible = d < PORTEE_SECTEUR;
-        if (d > OUBLI_SECTEUR) { if (s.groupe || s.travail) this.libererSecteur(s); } else if (!s.groupe && d < PORTEE_SECTEUR) attente.push([s, d]);
+        if (d > OUBLI_SECTEUR) { if (s.groupe || s.travail) this.libererSecteur(s); } else if ((!s.groupe || s.travail) && d < PORTEE_SECTEUR) attente.push([s, d]);
       }
       this.enAttente = attente.sort((a, b) => a[1] - b[1]).map((q) => q[0]);
     }
-    const t0 = performance.now();
     while (this.enAttente.length) {
-      const s = this.enAttente[0], d = dist(s), limite = d < rayon ? Infinity : rayon > SECTEURS_IMMEDIATS ? 0 : d < SECTEURS_DEMARRAGE ? BUDGET_SECTEUR_PRES_MS : BUDGET_SECTEUR_MS;
-      if (performance.now() - t0 >= limite) return;
-      s.travail ??= this.batirSecteur(s);
-      while (performance.now() - t0 < limite) if (s.travail.next().done) { this.enAttente.shift(); break; }
+      const s = this.enAttente[0], tout = dist(s) < rayon; if (!tout && (rayon > SECTEURS_IMMEDIATS || !libre())) return;
+      if (!mener((s.travail ??= this.batirSecteur(s)), tout)) return; this.enAttente.shift();
     }
   }
 
@@ -1293,7 +1333,7 @@ export class DecorProcedural {
     t[0].instanceMatrix.needsUpdate = true;
   }
 
-  private *construireRoutesEtOuvrages(s: Secteur, groupe: THREE.Group): Generator<void, void, void> {
+  private *construireRoutesEtOuvrages(s: Secteur, groupe: THREE.Group): Etapes {
     const dedans = (x: number, z: number) => x >= s.x0 && x < s.x0 + COTE_SECTEUR && z >= s.z0 && z < s.z0 + COTE_SECTEUR;
     const parBloc = new Map<string, THREE.BufferGeometry[]>();
     const quadsBloc = new Map<string, Quad[]>(), quadsTrottoirs: Quad[] = [];
@@ -1303,10 +1343,10 @@ export class DecorProcedural {
       const l = parBloc.get(k); if (l) l.push(geo); else parBloc.set(k, [geo]);
     };
 
-    const ouvrages = new Atelier();
-    const chevrons = new Atelier();
-    const trottoirs = new Atelier();
-    const mobilier = new Atelier();
+    const ouvrages = new AtelierEtale();
+    const chevrons = new AtelierEtale();
+    const trottoirs = new AtelierEtale();
+    const mobilier = new AtelierEtale();
     const noeuds = this.donnees.noeuds;
 
     const quadRuban = (
@@ -1355,8 +1395,15 @@ export class DecorProcedural {
       c: [...c1, ...c1, ...c2, ...c1, ...c2, ...c2],
     });
 
+    /** Tend le sol entre deux coupes voisines : accotement au bord de la chaussée, herbe au-delà. */
+    const tendre = (c: number, A: Colonne, B: Colonne, x: number, z: number, ca: [number, number, number], cb: [number, number, number], s0: number, s1: number, acc = true) => {
+      for (let k = 1; k < A.length; k++) {
+        const [p, q, u, v] = [A[k - 1], A[k], B[k - 1], B[k]]; if (p === q && u === v) break;
+        if (k === 1 && acc) ajoutBloc("accotement", x, z, quadCote(c, ...p, ...q, ...u, ...v, s0 / 6, s1 / 6)); else ajoutBloc("talus", x, z, quadTalus(c, ...p, ...q, ...u, ...v, ca, cb));
+      }
+    };
     const decor3d = this; // `this` ne traverse pas un générateur interne
-    const ajouterRuban = function* (r: TronconRoute, i0: number, i1: number): Generator<void, void, void> {
+    const ajouterRuban = function* (r: TronconRoute, i0: number, i1: number): Etapes {
       const demi = r.largeur / 2;
       const pas = 2;
       const estVille = estRueUrbaine(r.id);
@@ -1368,7 +1415,8 @@ export class DecorProcedural {
       const total = r.points[nPts - 1].s;
       const nA = r.noeudDepart !== undefined ? noeuds[r.noeudDepart] : undefined;
       const nB = r.noeudArrivee !== undefined ? noeuds[r.noeudArrivee] : undefined;
-      const rA = (nA?.rayon ?? 0) + 0.5, rB = (nB?.rayon ?? 0) + 0.5;
+      // Un simple raccord (rayon nul) n'a pas de plateau : accotement et talus y passent sans coupure
+      const rA = nA?.rayon ? nA.rayon + 0.5 : 0, rB = nB?.rayon ? nB.rayon + 0.5 : 0;
       // Les rubans d'un même plateau sont coplanaires : la voie la plus importante passe au-dessus
       const lift0 = 0.018 + (5 - r.importance) * 0.003;
       const PRES = 190;
@@ -1382,8 +1430,22 @@ export class DecorProcedural {
         if (libreAvant && p.s < rA + 14) passageDebut = true;
         if (libreAvant && total - n.s < rB + 12) passageFin = true;
       }
+const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Boolean(decor3d.carte.enRemblai?.(p.x, p.z, 60)), bord: [Colonne | null, Colonne | null] = [null, null];
+      /** Tout près du pont, le talus est haut et raide : coupes plus fines. */
+      const raide = (p: { x: number; z: number }) => Boolean(decor3d.carte.enRemblai?.(p.x, p.z, -430));
+      const coupe = (p: (typeof r.points)[number], c: number, d: number, y: number) => decor3d.coupeRemblai(r.id, p.x - p.tz * d * c, y, p.z + p.tx * d * c, -p.tz * c, p.tx * c, raide(p) ? PAS_RAIDE : PAS_REMBLAI);
+      // Bout de l'autoroute à la culée d'un pont : le remblai descend devant et tourne aux deux coins
+      if (r.terrePlein) for (const debut of [true, false]) {
+        const p = debut ? r.points[0] : r.points[nPts - 1], n = debut ? nA : nB; if ((debut ? i0 > 0 : i1 < nPts - 1) || !n || !nappe(p) || !decor3d.donnees.routes.some((q) => q.niveau > 0 && (q.noeudDepart === n.id || q.noeudArrivee === n.id))) continue;
+        const f = debut ? -1 : 1, ax = p.tx * f, az = p.tz * f, coul = decor3d.couleurTerrain(p.x, p.z, p.y, 0.12), cols: Colonne[] = [], y = (d: number) => p.y + p.devers * d + lift0 - 0.004; // d : mètres à droite dans le sens du tronçon
+        const poser = (d: number, ux: number, uz: number) => cols.push(decor3d.coupeRemblai(r.id, p.x - p.tz * d, y(d), p.z + p.tx * d, ux, uz, PAS_RAIDE));
+        for (let a = 90; a > 0; a -= 7.5) { const w = (a * Math.PI) / 180; poser(-demi, ax * Math.cos(w) + p.tz * Math.sin(w), az * Math.cos(w) - p.tx * Math.sin(w)); if (cols.length % 4 === 0) yield; }
+        for (let k = 0; k <= 16; k++) { poser(-demi + (k * r.largeur) / 16, ax, az); if (k % 4 === 0) yield; }
+        for (let a = 7.5; a <= 90; a += 7.5) { const w = (a * Math.PI) / 180; poser(demi, ax * Math.cos(w) - p.tz * Math.sin(w), az * Math.cos(w) + p.tx * Math.sin(w)); if (cols.length % 4 === 0) yield; }
+        for (let k = 1; k < cols.length; k++) { tendre(f, cols[k - 1], cols[k], p.x, p.z, coul, coul, 0, 1, false); if (k % 4 === 0) yield; }
+      }
       for (let i = i0; i < i1; i += pas) {
-        if ((i - i0) % 24 === 22) yield;
+        if ((i - i0) % 8 === 6) yield;
         const j = Math.min(nPts - 1, i + pas);
         const a = r.points[i], b = r.points[j];
         const lift = r.niveau > 0 ? 0.04 : lift0;
@@ -1445,6 +1507,21 @@ export class DecorProcedural {
           const dA2a = dAa + largAcc, dA2b = dAb + largAcc;
           const a2x = a.x - a.tz * dA2a * c, a2z = a.z + a.tx * dA2a * c, a2y = aEy - 0.03;
           const b2x = b.x - b.tz * dA2b * c, b2z = b.z + b.tx * dA2b * c, b2y = bEy - 0.03;
+          if (nappe(a)) { // Remblai d'échangeur : le sol visible suit en travers le profil où roulent les véhicules, jusqu'aux chaussées voisines
+            // Coupes tous les 11 m, resserrées dans les courbes et tout près d'une culée, où le remblai tourne
+            const n = decor3d.carte.enRemblai?.(a.x, a.z, -480) ? 6 : Math.abs(a.courbure) > 1 / 160 ? 2 : 1, ca = decor3d.couleurTerrain(a.x, a.z, a.y, 0.12), cb = decor3d.couleurTerrain(b.x, b.z, b.y, 0.12);
+            const fin = raide(b) ? PAS_RAIDE : PAS_REMBLAI; let A = bord[c > 0 ? 1 : 0];
+            if (A?.length !== fin.length + 2) A = decor3d.coupeRemblai(r.id, aEx, aEy, aEz, -a.tz * c, a.tx * c, fin);
+            for (let k = 1; k <= n; k++) {
+              const t = k / n, ux = melange(a.tx, b.tx, t), uz = melange(a.tz, b.tz, t), l = Math.hypot(ux, uz);
+              const B = k === n ? coupe(b, c, dAb, bEy) : decor3d.coupeRemblai(r.id, melange(aEx, bEx, t), melange(aEy, bEy, t), melange(aEz, bEz, t), (-uz / l) * c, (ux / l) * c, fin);
+              tendre(c, A, B, mx, mz, ca, cb, melange(a.s, b.s, (k - 1) / n), melange(a.s, b.s, t)); A = B;
+              if (n === 6 && k % 2 === 0) yield;
+            }
+            bord[c > 0 ? 1 : 0] = A;
+            if ((i - i0) % 8 === 6) yield;
+            continue;
+          }
           const proche = pres(a) || pres(b);
           if (!proche || (decor3d.distanceRoute(a2x, a2z, r.id) > 0.3 && decor3d.distanceRoute(b2x, b2z, r.id) > 0.3)) {
             ajoutBloc("accotement", mx, mz, quadCote(c, aEx, aEy - 0.006, aEz, a2x, a2y, a2z, bEx, bEy - 0.006, bEz, b2x, b2y, b2z, a.s / 6, b.s / 6));
@@ -1503,10 +1580,10 @@ export class DecorProcedural {
           // Boîtes inclinées selon la pente : tablier et parapets continus, sans marches
           const lg = Math.hypot(len, b.y - a.y), incl = new THREE.Euler(Math.atan2(b.y - a.y, len), -cap, 0, "YXZ");
           const pose = (x: number, y: number, z: number) => new THREE.Matrix4().makeRotationFromEuler(incl).setPosition(x, y, z);
-          ouvrages.ajouter(new THREE.BoxGeometry(r.largeur + 1.8, 1.4, lg), 0x9aa2aa, pose(mx, midY - 0.84, mz));
+          ouvrages.ajouterTard(() => new THREE.BoxGeometry(r.largeur + 1.8, 1.4, lg), 0x9aa2aa, pose(mx, midY - 0.84, mz));
           if (!r.parapet || (a.s >= r.parapet.s0 && b.s <= r.parapet.s1)) for (const c of [-1, 1]) {
             const dec = (demi + 0.65) * c;
-            ouvrages.ajouter(new THREE.BoxGeometry(0.48, 1.15, lg), 0xd8dce2, pose(mx + Math.cos(cap) * dec, midY + 0.56, mz + Math.sin(cap) * dec));
+            ouvrages.ajouterTard(() => new THREE.BoxGeometry(0.48, 1.15, lg), 0xd8dce2, pose(mx + Math.cos(cap) * dec, midY + 0.56, mz + Math.sin(cap) * dec));
           }
         } else if (r.niveau < 0 && i % 4 === 0 && libre) {
           // Galerie de montagne
@@ -1538,7 +1615,8 @@ export class DecorProcedural {
     // ===== Marquage horizontal : bandes de peinture en géométrie, fusionnées par bloc =====
     for (const r of new Set(s.troncons.map((t) => t.r))) {
       yield;
-      const bandes = marquagesDeRoute(r, noeuds);
+      let bandes = this.marquages.get(r); if (!bandes) this.marquages.set(r, (bandes = marquagesDeRoute(r, noeuds)));
+      yield; let faites = 0;
       if (bandes.length === 0) continue;
       const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1);
       const lift = (r.niveau > 0 ? 0.04 : 0.018 + (5 - r.importance) * 0.003) + 0.012;
@@ -1548,6 +1626,7 @@ export class DecorProcedural {
         return [melange(a.x, b.x, t) - tz * lat, melange(a.y, b.y, t) + melange(a.devers, b.devers, t) * lat + lift, melange(a.z, b.z, t) + tx * lat];
       };
       for (const m of bandes) {
+        if (++faites % 60 === 0) yield;
         const courbe = Math.abs(r.points[borne(Math.round(m.s0 / pasR), 0, n - 1)].courbure) > 0.006;
         const nb = Math.max(1, Math.ceil((m.s1 - m.s0) / (courbe ? 5.5 : 16.5)));
         for (let k = 0; k < nb; k++) {
@@ -1568,9 +1647,9 @@ export class DecorProcedural {
     const decor = this.carte.decor;
     if (decor) {
       // Chaque famille cassable est fusionnée à part, avec la plage de sommets de chaque élément (36 sommets par boîte)
-      const lot = (at: Atelier, plages: [number, number][], ombre = true): LotCassable | null => {
+      const matDecor = this.matDecor, lot = function* (at: AtelierEtale, plages: [number, number][], ombre = true): Etapes<LotCassable | null> {
         if (plages.length === 0) return null;
-        const m = new THREE.Mesh(at.geometrie(), this.matDecor);
+        const m = new THREE.Mesh(yield* at.fondre(), matDecor);
         m.castShadow = ombre;
         m.receiveShadow = true;
         groupe.add(m);
@@ -1578,7 +1657,7 @@ export class DecorProcedural {
       };
       const inscrire = (famille: string, rangs: readonly number[], l: LotCassable | null) => { if (l) rangs.forEach((i, j) => { this.lotsMobilier.set(`${famille}:${i}`, [l, j]); s.cles.push(`${famille}:${i}`); }); };
       yield;
-      const atBornes = new Atelier(), plBornes: [number, number][] = [];
+      const atBornes = new AtelierEtale(), plBornes: [number, number][] = [];
       s.bornes.forEach((rang, i) => {
         const b = decor.bornes[rang];
         atBornes.boite([0.14, 0.95, 0.08], [b.x, b.y + 0.42, b.z], 0xf0efe8, [0, -b.cap, 0]);
@@ -1586,9 +1665,9 @@ export class DecorProcedural {
         atBornes.boite([0.15, 0.16, 0.09], [b.x, b.y + 0.72, b.z], 0x1c1e24, [0, -b.cap, 0]);
         plBornes.push([i * 72, 72]);
       });
-      inscrire("borne", s.bornes, lot(atBornes, plBornes, false));
+      inscrire("borne", s.bornes, yield* lot(atBornes, plBornes, false));
       yield;
-      const atLampes = new Atelier(), plLampes: [number, number][] = [];
+      const atLampes = new AtelierEtale(), plLampes: [number, number][] = [];
       s.lampadaires.forEach((rang, i) => {
         const l = decor.lampadaires[rang];
         atLampes.boite([0.16, 6.2, 0.16], [l.x, l.y + 3.1, l.z], 0x3b424d);
@@ -1596,7 +1675,7 @@ export class DecorProcedural {
         atLampes.boite([1.4, 0.14, 0.24], [bx, l.y + 6.15, bz], 0x3b424d, [0, -l.cap, 0]);
         plLampes.push([i * 72, 72]);
       });
-      inscrire("lampadaire", s.lampadaires, lot(atLampes, plLampes));
+      inscrire("lampadaire", s.lampadaires, yield* lot(atLampes, plLampes));
       if (s.lampadaires.length > 0) {
         // Têtes lumineuses : un maillage instancié à part, éclairci la nuit
         const im = new THREE.InstancedMesh(this.geoTete, this.matTetes, s.lampadaires.length);
@@ -1616,14 +1695,15 @@ export class DecorProcedural {
       if (s.panneaux.length > 0) {
         // Faces des panneaux : un maillage et un atlas ; mâts fusionnés à part ; plages de sommets par panneau
         const f = new Facades();
-        const atMats = new Atelier(), plMats: [number, number][] = [], plFaces: [number, number][] = [], rangsFaces: number[] = [];
+        const atMats = new AtelierEtale(), plMats: [number, number][] = [], plFaces: [number, number][] = [], rangsFaces: number[] = [];
         let sMats = 0;
         const tuile = (col: number, lig: number): [number, number, number, number] => [col / COLS_POLICE, (col + 1) / COLS_POLICE, 1 - (lig + 1) / RANGS_POLICE, 1 - lig / RANGS_POLICE];
         // Un atlas par secteur ; s'il débordait, les panneaux en trop iraient sur un second atlas du même secteur.
         const tousD = s.panneaux.filter((i) => decor.panneaux[i].type === "D").map((i) => decor.panneaux[i]), atlas: { d: typeof tousD; faces: Facades; plages: [number, number][]; rangs: number[] }[] = [];
         for (let k = 0; k < tousD.length; k += PLACES_DIRECTION) atlas.push({ d: tousD.slice(k, k + PLACES_DIRECTION), faces: new Facades(), plages: [], rangs: [] });
         let iDir = 0;
-        for (const rang of s.panneaux) {
+        let nbP = 0; for (const rang of s.panneaux) {
+          if (++nbP % 8 === 0) yield;
           const p = decor.panneaux[rang];
           const sx = Math.sin(p.cap), sz = -Math.cos(p.cap); // sens de marche des usagers
           if (p.type === "D") {
@@ -1657,7 +1737,7 @@ export class DecorProcedural {
           rangsFaces.push(rang);
           plFaces.push([debut, 12]);
         }
-        inscrire("mat", s.panneaux, lot(atMats, plMats));
+        inscrire("mat", s.panneaux, yield* lot(atMats, plMats));
         if (!f.vide) {
           const mp = new THREE.Mesh(f.geometrie(), this.matPanneaux);
           mp.castShadow = true;
@@ -1665,7 +1745,8 @@ export class DecorProcedural {
           inscrire("face", rangsFaces, new LotCassable(mp, plFaces));
         }
         for (const { d, faces: fd, plages, rangs } of atlas) {
-          const texD = textureDirection(d);
+          yield;
+          const texD = yield* etapesDirection(d);
           const matD = new THREE.MeshStandardMaterial({ map: texD, roughness: 0.6, metalness: 0.05 });
           const md = new THREE.Mesh(fd.geometrie(), matD);
           md.castShadow = true;
@@ -1677,14 +1758,14 @@ export class DecorProcedural {
       for (const g of s.separateurs) {
         const lenG = Math.hypot(g.x2 - g.x1, g.z2 - g.z1) + 0.05, capG = Math.atan2(g.x2 - g.x1, -(g.z2 - g.z1)), inclG = Math.atan2(g.y2 - g.y1, lenG);
         const poseG = (h: number) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(inclG, -capG, 0, "YXZ")).setPosition((g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2 + h, (g.z1 + g.z2) / 2);
-        ouvrages.ajouter(new THREE.BoxGeometry(0.6, 0.5, lenG), 0xb9bdc2, poseG(0.25));
-        ouvrages.ajouter(new THREE.BoxGeometry(0.26, 0.36, lenG), 0xc9cdd1, poseG(0.66));
+        ouvrages.ajouterTard(() => new THREE.BoxGeometry(0.6, 0.5, lenG), 0xb9bdc2, poseG(0.25));
+        ouvrages.ajouterTard(() => new THREE.BoxGeometry(0.26, 0.36, lenG), 0xc9cdd1, poseG(0.66));
       }
       for (const p of s.piliers) ouvrages.boite([1.2, 7.0, 1.4], [p.x, p.y + 3.0, p.z], 0x8a8f96, [0, -p.cap, 0]);
       for (const p of s.piles) ouvrages.boite([2.0, p.yHaut - p.yBas, 2.4], [p.x, (p.yHaut + p.yBas) / 2, p.z], 0x9aa2aa, [0, -p.cap, 0]);
       let nbRails = 0;
       for (const seg of s.rails) {
-        if (++nbRails % 25 === 0) yield;
+        if (++nbRails % 8 === 0) yield;
         const rx = (seg.x1 + seg.x2) / 2, rz = (seg.z1 + seg.z2) / 2, ry = (seg.y1 + seg.y2) / 2;
         const capR = Math.atan2(seg.x2 - seg.x1, -(seg.z2 - seg.z1));
         ouvrages.ajouter(lisseGlissiere(seg), 0xc6ccd2);
@@ -1750,8 +1831,18 @@ export class DecorProcedural {
         const g = disque(rayon + 0.5, nd.x, nd.y + 0.012, nd.z), p = g.getAttribute("position"), c: number[] = [];
         for (let i = 0; i < p.count; i++) c.push(...this.couleurTerrain(p.getX(i), p.getZ(i), nd.y, 0.12));
         g.deleteAttribute("uv"); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); ajoutBloc("talus", nd.x, nd.z, g);
+        // Échangeur : le tour du plateau, entre deux bras, suit lui aussi le profil où roulent les véhicules
+        if (this.carte.enRemblai?.(nd.x, nd.z)) {
+          const coul = this.couleurTerrain(nd.x, nd.z, nd.y, 0.12), nb = Math.ceil((2 * Math.PI * rayon) / 2.4); let avant: Colonne | null = null;
+          for (let k = 0; k <= nb; k++) {
+            const a = (k / nb) * 2 * Math.PI, ux = Math.sin(a), uz = -Math.cos(a), x = nd.x + ux * (rayon + 0.15), z = nd.z + uz * (rayon + 0.15);
+            const col = this.distanceRoute(x, z) < 0 ? null : this.coupeRemblai("", x, nd.y, z, ux, uz, PAS_TOUR);
+            if (avant && col) tendre(1, avant, col, nd.x, nd.z, coul, coul, 0, 1, false);
+            avant = col; if (k % 6 === 5) yield;
+          }
+        }
       }
-      revetir(trianglesCarrefour(nd, incidentes));
+      yield; revetir(trianglesCarrefour(nd, incidentes)); yield;
       const peint = surf === "bitume";
       if (!nd.giratoire) {
         // Croisement : rives arrondies d'un bras à l'autre, cédez-le-passage sur les routes secondaires.
@@ -1770,19 +1861,21 @@ export class DecorProcedural {
       }
       const { rIlot, rExt } = nd.giratoire;
       { const g = disque(rayonAnneau(nd), nd.x, nd.y + 0.04, nd.z), p = g.getAttribute("position"), uv: number[] = []; for (let i = 0; i < p.count; i++) uv.push(p.getX(i) / 10, p.getZ(i) / 14); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); ajoutBloc(surf, nd.x, nd.z, g); }
+      yield;
       // Îlot central : bordure claire, pelouse bombée, trois arbustes
       // Couronne pavée basse (franchissable, même hauteur que la physique) puis massif central planté (obstacle)
-      ouvrages.ajouter(new THREE.CylinderGeometry(rIlot, rIlot, HAUTEUR_TROTTOIR, 28), 0xcfccc3, new THREE.Matrix4().makeTranslation(nd.x, nd.y + HAUTEUR_TROTTOIR / 2, nd.z));
+      ouvrages.ajouterTard(() => new THREE.CylinderGeometry(rIlot, rIlot, HAUTEUR_TROTTOIR, 28), 0xcfccc3, new THREE.Matrix4().makeTranslation(nd.x, nd.y + HAUTEUR_TROTTOIR / 2, nd.z));
       const rDome = rIlot - COURONNE_GIRATOIRE, profil = Array.from({ length: 11 }, (_, k) => new THREE.Vector2((rDome * (10 - k)) / 10, domeGiratoire(rIlot, (rDome * (10 - k)) / 10)));
-      ouvrages.ajouter(new THREE.LatheGeometry(profil, 28), 0x5d8f49, new THREE.Matrix4().makeTranslation(nd.x, nd.y + HAUTEUR_TROTTOIR + 0.01, nd.z));
+      ouvrages.ajouterTard(() => new THREE.LatheGeometry(profil, 28), 0x5d8f49, new THREE.Matrix4().makeTranslation(nd.x, nd.y + HAUTEUR_TROTTOIR + 0.01, nd.z));
       for (let k = 0; k < 3; k++) {
         const a = k * 2.1 + nd.id, d = rIlot * 0.38;
-        ouvrages.ajouter(new THREE.IcosahedronGeometry(0.42, 1), 0x2f5d38, new THREE.Matrix4().makeTranslation(nd.x + Math.cos(a) * d, nd.y + HAUTEUR_TROTTOIR + domeGiratoire(rIlot, d) + 0.12, nd.z + Math.sin(a) * d));
+        ouvrages.ajouterTard(() => new THREE.IcosahedronGeometry(0.42, 1), 0x2f5d38, new THREE.Matrix4().makeTranslation(nd.x + Math.cos(a) * d, nd.y + HAUTEUR_TROTTOIR + domeGiratoire(rIlot, d) + 0.12, nd.z + Math.sin(a) * d));
       }
+      yield;
       // Massif : couronne de lavande basse, que l'on peut traverser comme le reste du dôme.
       for (let k = 0; k < 14; k++) {
         const a = (k / 14) * Math.PI * 2, d = rDome * 0.68;
-        ouvrages.ajouter(new THREE.IcosahedronGeometry(0.3, 0), k % 2 ? 0x7d6aa8 : 0x9483bd, new THREE.Matrix4().makeTranslation(nd.x + Math.cos(a) * d, nd.y + HAUTEUR_TROTTOIR + domeGiratoire(rIlot, d) + 0.05, nd.z + Math.sin(a) * d));
+        ouvrages.ajouterTard(() => new THREE.IcosahedronGeometry(0.3, 0), k % 2 ? 0x7d6aa8 : 0x9483bd, new THREE.Matrix4().makeTranslation(nd.x + Math.cos(a) * d, nd.y + HAUTEUR_TROTTOIR + domeGiratoire(rIlot, d) + 0.05, nd.z + Math.sin(a) * d));
       }
       if (!peint) continue;
       const cercle = (r: number, a0: number, a1: number) => {
@@ -1791,7 +1884,7 @@ export class DecorProcedural {
       };
       filet(cercle(rIlot + 0.4, 0, Math.PI * 2), 0.15, 0);
       // Rive extérieure : arcs de raccord, puis anneau entre deux bras voisins.
-      const rac = raccordsGiratoire(nd, incidentes), R = rayonAnneau(nd), tour = (a: number) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      yield; const rac = raccordsGiratoire(nd, incidentes), R = rayonAnneau(nd), tour = (a: number) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       const pris = (a: number) => rac.some((q) => { const o = rac.find((w) => w.bras === q.bras && w.cote === -q.cote)!; return q.cote < 0 && tour(a - q.angle) < tour(o.angle - q.angle); });
       for (const q of rac) {
         if (!pris(q.angle + q.cote * 0.02)) filet(q.arc, 0.15, -q.cote * 0.3);
@@ -1813,8 +1906,7 @@ export class DecorProcedural {
       yield;
       const matCle = key.split(":")[0];
       const quads = quadsBloc.get(key); if (quads) geos.push(assemblerQuads(quads));
-      const merged = mergeGeometries(geos);
-      for (const g of geos) g.dispose();
+      yield; const merged = yield* reunir(geos);
       if (!merged) continue;
       let mat: THREE.Material;
       if (matCle === "autoroute") mat = this.matAutoroute;
@@ -1835,7 +1927,7 @@ export class DecorProcedural {
     for (const at of [ouvrages, chevrons, trottoirs, mobilier]) {
       if (at.vide) continue;
       yield;
-      const geo = at.geometrie();
+      const geo = yield* at.fondre();
       const m = new THREE.Mesh(geo, this.matDecor);
       m.castShadow = at !== trottoirs;
       m.receiveShadow = true;
@@ -1907,12 +1999,12 @@ export class DecorProcedural {
     this.circuit = new DecorCircuit(this.donnees, this.carte); this.groupe.add(this.reel.groupe, this.circuit.groupe);
   }
 
-  private *construireBatiments(s: Secteur, groupe: THREE.Group): Generator<void, void, void> {
-    const etages = new Facades(), rdc = new Facades(), toits = new Atelier(), seuls: THREE.BufferGeometry[] = [];
+  private *construireBatiments(s: Secteur, groupe: THREE.Group): Etapes {
+    const etages = new Facades(), rdc = new Facades(), toits = new AtelierEtale(), seuls: THREE.BufferGeometry[] = [];
     const poser = (geo: THREE.BufferGeometry, mat: THREE.Material) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; groupe.add(m); };
     let n = 0;
     for (const b of s.batiments) {
-      if (++n % 8 === 0) yield;
+      if (++n % 3 === 0) yield;
       const y = this.carte.hauteurSol(b.x, b.z);
       if (b.ilot !== undefined) { this.ajouterBatimentVille(etages, rdc, toits, b, y); continue; }
       // Bâtiments isolés : leurs pièces de même matière sont fondues en un seul maillage par secteur.
@@ -1921,10 +2013,10 @@ export class DecorProcedural {
       if (g.children.length) groupe.add(g);
     }
     if (n) yield;
-    if (seuls.length) { poser(mergeGeometries(seuls)!, MATIERE_PARTAGEE); for (const g of seuls) g.dispose(); yield; }
+    if (seuls.length) { poser((yield* reunir(seuls))!, MATIERE_PARTAGEE); yield; }
     if (!etages.vide) poser(etages.geometrie(), this.matFacade);
     if (!rdc.vide) poser(rdc.geometrie(), this.matRdc);
-    if (!toits.vide) { yield; poser(toits.geometrie(), this.matDecor); }
+    if (!toits.vide) { yield; poser(yield* toits.fondre(), this.matDecor); }
     // Arbres d'alignement et de placette : un seul maillage instancié par secteur
     if (s.arbres.length > 0) {
       yield;
@@ -1961,21 +2053,35 @@ export class DecorProcedural {
   /** Véhicules garés de toute la carte : lieux, fermes, garages. */
   private gares?: Gares;
   private construireRelais() {
-    this.fonds = new DecorFonds(this.carte, (this.gares ??= new Gares(this.carte))); this.gares.semer(fourgonsDe(this.donnees.garages)); this.groupe.add(this.fonds.groupe, this.gares.groupe);
+    this.fonds = new DecorFonds(this.carte, (this.gares ??= new Gares(this.carte))); this.gares.semer([...fourgonsDe(this.donnees.garages), ...(this.donnees.reel?.touriste?.garees ?? [])]); this.groupe.add(this.fonds.groupe, this.gares.groupe);
     if (this.campagne) this.groupe.add(this.campagne.groupe);
   }
 
   suivre(pos: THREE.Vector3, temps: number, toutCharger = false) {
-    this.tick++;
-    (this.concessions ??= new SuiviConcessions(this.groupe, this.donnees.concessions ?? [], (x, z) => this.carte.hauteurSol(x, z))).suivre(pos.x, pos.z);
+    this.tick++; const dx = pos.x - this.posX, dz = pos.z - this.posZ, dl = Math.hypot(dx, dz); this.posX = pos.x; this.posZ = pos.z;
+    if (dl > 0.05 && dl < 20) { this.dirX += (dx / dl - this.dirX) * 0.05; this.dirZ += (dz / dl - this.dirZ) * 0.05; }
+    if (!toutCharger) ouvrir(this.solManque < 3 || this.secteurProche < 2700 ? BUDGET_RETARD : BUDGET_IMAGE);
     // Les garages lointains, noyés dans la brume, ne sont pas dessinés.
     if (this.tick % 20 === 1 || toutCharger) this.ateliers.forEach((m, i) => { const g = this.donnees.garages[i]; m.visible = Math.hypot(g.x - pos.x, g.z - pos.z) < 1300; });
     this.eau.material.uniforms.uTemps.value = temps;
-    this.suivreSecteurs(pos.x, pos.z, toutCharger ? SECTEURS_DEMARRAGE : SECTEURS_IMMEDIATS);
-    this.reel?.suivre(pos.x, pos.z); this.circuit?.suivre(pos.x, pos.z);
-    this.fonds?.suivre(pos.x, pos.z, temps);
-    this.campagne?.suivre(pos.x, pos.z, toutCharger);
-    this.gares?.suivre(pos.x, pos.z);
+    this.reel?.suivre(pos.x, pos.z); this.circuit?.suivre(pos.x, pos.z, temps);
+    // Un seul budget pour tous : la route puis le sol dès qu'ils manquent un peu près, sinon chacun commence à son tour.
+    const equipes = [
+      () => this.suivreSecteurs(pos.x, pos.z, toutCharger ? SECTEURS_DEMARRAGE : SECTEURS_IMMEDIATS), () => this.suivreTerrain(pos, toutCharger), () => this.fonds?.suivre(pos.x, pos.z, temps, toutCharger),
+      () => this.campagne?.suivre(pos.x, pos.z, toutCharger), () => this.gares?.suivre(pos.x, pos.z), () => (this.concessions ??= new SuiviConcessions(this.groupe, this.donnees.concessions ?? [], (x, z) => this.carte.hauteurSol(x, z))).suivre(pos.x, pos.z),
+    ];
+    const n = equipes.length, premier = toutCharger || (this.secteurProche < SECTEURS_DEMARRAGE) ? 0 : this.solManque < 3.7 ? 1 : this.tick % n;
+    equipes[premier](); for (let i = 0; i < n; i++) if (i !== premier) equipes[i]();
+    if (!toutCharger) fermer();
+  }
+  private posX = 0; private posZ = 0; private dirX = 0; private dirZ = 0; private tuile: { k: string; etapes: Etapes<ChunkEnt> } | null = null;
+  /** Distance du premier secteur à bâtir. */
+  private get secteurProche() { const s = this.enAttente[0]; return s ? Math.hypot(Math.max(s.x0 - this.posX, 0, this.posX - s.x0 - COTE_SECTEUR), Math.max(s.z0 - this.posZ, 0, this.posZ - s.z0 - COTE_SECTEUR)) : Infinity; }
+  /** Éloignement, en tuiles, du plus proche morceau de terrain absent ; en mètres pour les secteurs. Lus par les essais. */
+  solManque = Infinity;
+  get secteurManque() { let m = Infinity; for (const s of this.secteurs.values()) if (!s.groupe || s.travail) m = Math.min(m, Math.hypot(Math.max(s.x0 - this.posX, 0, this.posX - s.x0 - COTE_SECTEUR), Math.max(s.z0 - this.posZ, 0, this.posZ - s.z0 - COTE_SECTEUR))); return m; }
+
+  private suivreTerrain(pos: THREE.Vector3, toutCharger: boolean) {
     const cx0 = Math.floor(pos.x / TAILLE_CHUNK);
     const cz0 = Math.floor(pos.z / TAILLE_CHUNK);
     let manquants = this.tick % 15 === 0 || toutCharger || cx0 !== this.dernierCx || cz0 !== this.dernierCz || this.resteACreer;
@@ -1994,13 +2100,16 @@ export class DecorProcedural {
         else aCreer.push({ cx, cz, d2: dx * dx + dz * dz, k });
       }
     }
-    aCreer.sort((a, b) => a.d2 - b.d2);
-    // Budget par image : au moins un chunk, puis tant que le temps consommé reste court ; les chunks voisins du joueur d'abord
-    const t0 = performance.now();
+    // Les plus proches d'abord ; à distance égale, devant avant derrière.
+    const rang = (c: { cx: number; cz: number; d2: number }) => Math.sqrt(c.d2) - 0.8 * ((c.cx - cx0) * this.dirX + (c.cz - cz0) * this.dirZ > 0 ? 1 : 0);
+    aCreer.sort((a, b) => rang(a) - rang(b)); this.solManque = aCreer.reduce((m, c) => Math.min(m, Math.sqrt(c.d2)), Infinity);
+    // Sous les roues, une tuile absente est bâtie sans attendre (téléportation) ; les autres avancent avec le budget de l'image.
+    if (this.tuile && !toutCharger) { const q = this.tuile, i = aCreer.findIndex((c) => c.k === q.k); if (i < 0) this.tuile = null; else if (aCreer[0].d2 > 2) aCreer.unshift(...aCreer.splice(i, 1)); } // celle qui est commencée se termine
     for (const c of aCreer) {
-      if (!toutCharger && crees >= 1 && (c.d2 > 2 ? performance.now() - t0 > BUDGET_CHUNKS_MS : crees >= MAX_CHUNKS_FRAME)) break;
-      this.chunks.set(c.k, this.creerChunk(c.cx, c.cz));
-      crees++;
+      const vite = toutCharger || (c.d2 <= 2 && crees < 1); if (!vite && !libre()) break;
+      if (this.tuile?.k !== c.k) this.tuile = { k: c.k, etapes: this.creerChunk(c.cx, c.cz) };
+      const r = mener(this.tuile.etapes, vite); if (!r) break;
+      this.tuile = null; this.chunks.set(c.k, r.fini); crees++;
     }
     this.resteACreer = crees < aCreer.length;
     manquants = this.resteACreer;
@@ -2022,6 +2131,7 @@ export class DecorProcedural {
    * autonome complète (mât, tête, face), origine au pied, déjà placée et orientée. Null si l'obstacle n'est pas du mobilier.
    */
   abattre(o: Obstacle): THREE.Object3D | null {
+    if (o.forme === "segment" && o.mobilier) return this.campagne?.abattre(o.mobilier.i) ?? null;
     const mob = o.forme === undefined || o.forme === "rond" ? o.mobilier : undefined, decor = this.carte.decor;
     if (!mob || !decor) return null;
     const cle = `${mob.famille}:${mob.i}`;
@@ -2068,6 +2178,7 @@ export class DecorProcedural {
 
   /** Remet en place un élément abattu (l'objet rendu par abattre est à retirer de la scène par l'appelant). */
   relever(o: Obstacle): void {
+    if (o.forme === "segment" && o.mobilier) { this.campagne?.relever(o.mobilier.i); return; }
     const mob = o.forme === undefined || o.forme === "rond" ? o.mobilier : undefined, decor = this.carte.decor;
     if (!mob || !decor) return;
     const cle = `${mob.famille}:${mob.i}`, geos = this.geometriesAbattues.get(cle);

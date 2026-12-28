@@ -1,0 +1,107 @@
+/**
+ * Maintien de voie : une caméra lit le marquage, le volant reçoit un petit couple borné. Deux familles, selon le modèle :
+ * « bord » ne pousse que près de la ligne, pour ramener dans la voie ; « centrage » suit le milieu. Le conducteur a toujours le dernier
+ * mot : dès que son geste ne va pas dans le même sens, l'aide s'efface, sans lutte.
+ */
+import { borne, lisse } from "./maths.ts";
+import type { TypeVoie } from "./regulateur.ts";
+
+/** Place dans la voie, vue dans le sens de la marche. */
+export interface VueVoie {
+  /** Écart au milieu de la voie, à droite positif, et demi-largeur de la voie, m. */
+  e: number; demi: number;
+  /** Écart de cap avec la route, rad, à droite positif. */
+  angle: number;
+  /** Courbure de la route un peu plus loin, 1/m, à droite positive. */
+  courbe: number;
+  /** Marquage lisible : ni carrefour, ni bretelle, ni petite route sans lignes. */
+  lisible: boolean;
+  /** Rang de la voie : son changement vaut changement de voie. */
+  rang: string;
+}
+/** Ce que l'aide sait du véhicule. `course` : angle des roues au bout du volant à cette allure, rad. */
+export interface EtatVoiture { u: number; lacet: number; empattement: number; demiLargeur: number; course: number }
+export interface Contexte { volant: number; frein: number; aveugle: boolean; panne: boolean }
+export type EtatVoie = "absent" | "coupe" | "attente" | "actif" | "corrige" | "panne";
+
+export const VOIE = {
+  /** Seuils de mise en marche et d'arrêt, m/s. */
+  marche: 60 / 3.6, arret: 55 / 3.6,
+  /** Plus fort effort demandé aux pneus, m/s², et plus grande part du volant : le conducteur l'emporte toujours. */
+  lateral: 2.2, volant: 0.4,
+  /** Geste du conducteur, en part du volant : au-dessous, bruit de capteur ou main posée ; au-dessus et contraire, l'aide s'efface. */
+  bruit: 0.05, desaccord: 0.18,
+  /** Secondes sans geste avant l'appel, puis avant l'arrêt. */
+  mains: 25, rendu: 10,
+} as const;
+
+export class MaintienVoie {
+  readonly type: TypeVoie | null;
+  /** Coupé ou non par le conducteur. */
+  voulu = true;
+  etat: EtatVoie = "absent";
+  /** « Reprenez le volant ». */
+  mains = false;
+  /** Message à montrer une fois ; à vider après lecture. */
+  avis = "";
+  private aide = 0; private integre = 0; private force = 0; private sansGeste = 0; private repos = 0; private rang = ""; private suivait = 0;
+  private corrige = false; private marche = false; private lache = false; private geste = 0; private filtre = 0;
+
+  constructor(type: TypeVoie | null) { this.type = type; }
+
+  basculer(): string {
+    if (!this.type) return "Ce véhicule n'a pas de maintien de voie";
+    this.voulu = !this.voulu; this.sansGeste = 0; this.lache = false;
+    return this.voulu ? "Maintien de voie activé" : "Maintien de voie coupé";
+  }
+
+  /** Volant réellement appliqué, de −1 à 1. À appeler une fois par image. */
+  conduire(c: Contexte, v: EtatVoiture, vue: VueVoie | null, dt: number): number {
+    if (!this.type) { this.etat = "absent"; return c.volant; }
+    if (dt <= 0) return borne(c.volant + this.aide, -1, 1);
+    this.horloge += dt;
+    this.filtre += (c.volant - this.filtre) * Math.min(1, dt / 0.12);
+    const tient = Math.abs(this.filtre) > VOIE.bruit || Math.abs(this.filtre - this.geste) > VOIE.bruit; this.geste += (this.filtre - this.geste) * Math.min(1, dt / 2);
+    this.marche = v.u > (this.marche ? VOIE.arret : VOIE.marche);
+    // Virage trop serré pour un petit couple : la caméra et le moteur de direction rendent la main avant la limite des pneus.
+    const serre = vue ? Math.abs(vue.courbe) * v.u * v.u > 3 || Math.abs(vue.angle) > 0.22 : false;
+    const raison = c.panne ? "panne" : c.aveugle ? "averse" : !vue || !vue.lisible ? "marquage" : serre ? "virage" : "";
+    if (!this.voulu || !this.marche || raison) {
+      if (this.voulu && this.marche && this.suivait > (c.panne ? 0 : 6) && raison) this.avertir(raison === "panne" ? "capteur défaillant" : raison === "averse" ? "l'averse cache les lignes" : raison === "virage" ? "virage trop serré" : "lignes perdues");
+      this.etat = c.panne ? "panne" : this.voulu ? "attente" : "coupe"; this.suivait = 0; this.mains = false; if (!this.marche || !this.voulu) { this.sansGeste = 0; this.lache = false; }
+      return this.rendre(c, dt);
+    }
+    // Mains sur le volant : un appel, puis l'aide se retire jusqu'au prochain geste.
+    this.sansGeste = tient ? 0 : this.sansGeste + dt; if (tient) this.lache = false;
+    if (this.sansGeste > VOIE.mains + VOIE.rendu && !this.lache) { this.lache = true; this.avertir("reprenez le volant"); }
+    this.mains = this.sansGeste > VOIE.mains;
+    if (this.lache) { this.etat = "attente"; this.suivait = 0; return this.rendre(c, dt); }
+
+    if (vue!.rang !== this.rang) { if (this.rang && this.suivait > 0) this.repos = 1; this.rang = vue!.rang; this.integre = 0; }
+    const u = v.u, e = vue!.e, derive = u * Math.sin(vue!.angle), libre = vue!.demi - v.demiLargeur;
+    // « Bord » : il entre en jeu quand la roue va atteindre la ligne, et ramène un peu à l'intérieur.
+    const marge = libre - Math.abs(e), sortant = derive * Math.sign(e);
+    if (this.type === "centrage") this.corrige = marge - sortant * 0.8 < 0.2;
+    else if (marge - Math.max(0, sortant) * 1.1 < 0.2) this.corrige = true;
+    else if (marge > 0.45 && Math.abs(sortant) < 0.1) this.corrige = false;
+    const agit = this.type === "centrage" || this.corrige, but = this.type === "centrage" ? 0 : Math.sign(e) * Math.max(0, libre - 0.55);
+
+    // Rattrapage amorti, d'autant plus doux qu'on va vite ; la courbe de la route est anticipée, le reste est appris du lacet mesuré.
+    const w = this.type === "centrage" ? 0.8 : 0.8, rappel = borne(-(w * w * (e - but) + 2 * w * derive), -1.2, 1.2), voulue = borne(vue!.courbe * u * u + rappel, -VOIE.lateral - 0.8, VOIE.lateral + 0.8) / (u * u);
+    if (agit) this.integre = borne(this.integre + (voulue * u - v.lacet) * 0.06 * dt * 5, -0.02, 0.02); else this.integre *= Math.exp(-dt / 0.5);
+    const cible = (Math.atan(voulue * (v.empattement + 0.0035 * u * u)) + this.integre) / Math.max(0.02, v.course);
+
+    // Geste franc et contraire, ou freinage appuyé : on cède aussitôt, et on attend un instant après.
+    if (c.frein > 0.45 || (Math.abs(c.volant) > 0.1 && Math.abs(c.volant - cible) > VOIE.desaccord)) this.repos = 0.8; else this.repos -= dt;
+    this.force = borne(this.force + (agit && this.repos <= 0 ? 1.4 : -7) * dt, 0, 1);
+    this.etat = this.repos > 0 ? "attente" : this.corrige ? "corrige" : "actif"; this.suivait += dt;
+    // L'aide complète le geste du conducteur au lieu de s'y ajouter : tourner avec elle ne fait pas tourner deux fois.
+    const part = lisse(0, 1, this.force) * borne(cible - c.volant, -VOIE.volant, VOIE.volant);
+    this.aide += borne(part - this.aide, -2.5 * dt, 2.5 * dt); if (this.repos > 0) this.aide *= Math.exp(-dt / 0.08);
+    return borne(c.volant + this.aide, -1, 1);
+  }
+  private rendre(c: Contexte, dt: number) { this.force = 0; this.corrige = false; this.integre *= Math.exp(-dt / 0.4); this.aide *= Math.exp(-dt / (Math.abs(c.volant) > 0.1 ? 0.08 : 0.35)); return borne(c.volant + this.aide, -1, 1); }
+  private dit = ""; private quand = -Infinity; private horloge = 0;
+  /** Une même raison n'est dite qu'une fois par minute de conduite. */
+  private avertir(r: string) { if (r === this.dit && this.horloge - this.quand < 60) return; this.dit = r; this.quand = this.horloge; this.avis = `Maintien de voie coupé : ${r}`; }
+}

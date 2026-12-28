@@ -7,10 +7,14 @@ export type Obstacle =
   | { forme?: "rond"; x: number; z: number; r: number; nom: string; yMin?: number; yMax?: number;
     /** Mobilier qui cède : énergie absorbée (J), masse (kg) et hauteur (m). */
     casse?: { energie: number; masse: number; hauteur: number };
-    mobilier?: { famille: "borne" | "lampadaire" | "panneau"; i: number };
+    mobilier?: { famille: "borne" | "lampadaire" | "panneau" | "cloture"; i: number };
     /** Déjà couché : ne gêne plus personne. */
     tombe?: boolean }
-  | { forme: "segment"; x1: number; z1: number; x2: number; z2: number; r: number; nom: string; yMin?: number; yMax?: number }
+  | { forme: "segment"; x1: number; z1: number; x2: number; z2: number; r: number; nom: string; yMin?: number; yMax?: number;
+    /** Bras de barrière en mousse : il arrête, mais le choc ressenti (m/s) ne dépasse jamais cette valeur. */
+    souple?: number;
+    /** Travée de clôture : elle cède comme un poteau. */
+    casse?: { energie: number; masse: number; hauteur: number }; mobilier?: { famille: "cloture"; i: number }; tombe?: boolean }
   | { forme: "boite"; x: number; z: number; cap: number; dl: number; dL: number; nom: string; yMin?: number; yMax?: number };
 
 export interface TraficChocable {
@@ -53,7 +57,7 @@ export interface InfoImpact {
  * Rend la vitesse perdue (m/s), ou -1 s'il tient bon.
  */
 export function faucher(k: Corps, o: Obstacle, c: Contact2D): number {
-  if (o.forme === "segment" || o.forme === "boite" || !o.casse) return -1;
+  if (o.forme === "boite" || !o.casse) return -1;
   const { energie, masse } = o.casse, s = k.vx * c.nx + k.vz * c.nz, vn = Math.abs(s);
   if (0.5 * k.m * vn * vn < energie) return -1;
   // Collision parfaitement inélastique avec le poteau, puis énergie de rupture.
@@ -99,7 +103,8 @@ export function chocs(
       onFauche?.(o, vx, vz, v);
       continue;
     }
-    noter(heurter(k, null, c, o.forme === "segment" ? 0.12 : 0.2, o.forme === "segment" ? 0.18 : 0.35), o.nom, c, undefined, formeDe(o));
+    const vn = heurter(k, null, c, o.forme === "segment" ? 0.12 : 0.2, o.forme === "segment" ? 0.18 : 0.35);
+    noter(o.forme === "segment" && o.souple !== undefined ? Math.min(vn, o.souple) : vn, o.nom, c, undefined, formeDe(o));
   }
   // Les véhicules du trafic déjà accidentés (libre > 0) rebondissent aussi contre le décor fixe.
   for (const o of trafic.usagers) {

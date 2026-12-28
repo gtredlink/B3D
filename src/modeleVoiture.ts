@@ -7,7 +7,7 @@ import { geoEscamotables } from "./autoDetails.ts";
 import { M, Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
 import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, PHARE_MORT, STOP, VERRE, vestirFeux } from "./autoMatieres.ts";
-import { geoRoue } from "./autoRoues.ts";
+import { geoRoue, rangerRoue } from "./autoRoues.ts";
 import { construireBus } from "./modeleBus.ts";
 import { construireUtilitaire } from "./modeleUtilitaire.ts";
 import { creerOmbreUsager } from "./ombres.ts";
@@ -58,6 +58,8 @@ interface ModeleBase {
   couleurJante: number;
   taxi?: boolean;
   yTaxi?: number;
+  /** Venues de l'usine : une roue, et les quatre en une géométrie pour un véhicule garé. */
+  roue?: THREE.BufferGeometry; roues?: THREE.BufferGeometry;
 }
 
 const bases = new Map<string, ModeleBase>();
@@ -111,8 +113,25 @@ export function creerUsager(type: number, teinte: number): UsagerVisible {
 
 /** Construit (et met en cache) une voiture ou un utilitaire du trafic avec la vraie architecture auto*. */
 function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBase {
-  const cle = `${type}-${teinteDe(type, teinte)}`, deja = expo ? undefined : bases.get(cle);
-  if (deja) return deja;
+  if (expo) { const b = expos.get(expo.id); if (b) { expos.delete(expo.id); return b; } return batirBase(type, teinte, expo); }
+  const cle = cleBase(type, teinte), deja = bases.get(cle); if (deja) return deja;
+  const b = batirBase(type, teinte); bases.set(cle, b); return b;
+}
+const cleBase = (type: number, teinte: number) => `${type}-${teinteDe(type, teinte)}`;
+/** Modèles d'exposition venus de l'usine, pris une seule fois. */
+const expos = new Map<string, ModeleBase>();
+// Guichet de l'usine (`usine.ts`) : fabriquer sans rien garder, savoir ce qui est prêt, ranger ce qui revient.
+export function fabriquerAuto(type: number, teinte: number, expo?: string): unknown {
+  const b = batirBase(type, teinte, expo ? VOITURES.find((f) => f.id === expo) : undefined), roue = geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5).clone();
+  return { ...b, roue, roues: quatreRoues(b, roue) }; // des copies : l'original reste en réserve quand les tampons partent
+}
+/** Les quatre roues d'un véhicule garé, en une géométrie. */
+function quatreRoues(b: ModeleBase, roue: THREE.BufferGeometry) {
+  const l: THREE.BufferGeometry[] = []; for (const z of [b.av, b.ar]) for (const s of [-1, 1]) l.push(s > 0 ? roue.clone().translate(b.voie / 2, b.rayon, z) : roue.clone().rotateY(Math.PI).translate(-b.voie / 2, b.rayon, z)); return mergeGeometries(l);
+}
+export const autoPrete = (type: number, teinte: number, expo?: string) => (expo ? expos.has(expo) : bases.has(cleBase(type, teinte)));
+export function deposerAuto(o: unknown, type: number, teinte: number, expo?: string) { const b = o as ModeleBase; if (b.roue) rangerRoue(b.roue, b.rayon, b.pneu, b.jante, b.couleurJante, 0.5); if (expo) expos.set(expo, b); else bases.set(cleBase(type, teinte), b); }
+function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBase {
   const g = expo ? gabaritExpo(expo) : TYPES[type], m = g.modele, taxi = expo ? estTaxi(expo.id) : Boolean(TYPES[type].taxi);
   const coul = expo ? expo.visuel.couleur : teinteDe(type, teinte);
   let b: ModeleBase;
@@ -146,12 +165,11 @@ function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBa
     b = {
       escamotables, geo, occupant, halo, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
       voie: Math.max(1.2, g.l - ca.t.pneu - 0.04), pneu: ca.t.pneu,
-      jante: ca.t.jante === "evasee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" ? "cinq" : ca.t.jante === "sept" ? "multi" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "hublots" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
-      couleurJante: ca.t.jante === "tole" ? 0x8a919b : 0xbcc2cc,
+      jante: ca.t.jante === "evasee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" ? "cinq" : ca.t.jante === "sept" ? "multi" : ca.t.jante === "eclats" ? "cinqDouble" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "hublots" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
+      couleurJante: ca.t.jante === "tole" ? 0x8a919b : ca.t.jante === "eclats" ? 0x6d737b : 0xbcc2cc,
       taxi, yTaxi,
     };
   }
-  if (!expo) bases.set(cle, b);
   return b;
 }
 
@@ -179,9 +197,7 @@ export function piecesGarees(v: Garee): PiecesGarees {
     const [d, n] = b.occupant, total = caisse.getAttribute("position").count, ix = new Uint32Array(total - n * 3); for (let i = 0; i < ix.length; i++) ix[i] = i < d * 3 ? i : i + n * 3;
     const g = new THREE.BufferGeometry(); for (const a of Object.keys(caisse.attributes)) g.setAttribute(a, caisse.getAttribute(a)); g.setIndex(new THREE.BufferAttribute(ix, 1)); caisse = g;
   }
-  const roue = geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5), roues: THREE.BufferGeometry[] = [];
-  for (const z of [b.av, b.ar]) for (const s of [-1, 1]) roues.push(s > 0 ? roue.clone().translate(b.voie / 2, b.rayon, z) : roue.clone().rotateY(Math.PI).translate(-b.voie / 2, b.rayon, z));
-  const p: PiecesGarees = { caisse, roues: mergeGeometries(roues), verre: b.geo.verre, feu: b.geo.feu, phare: b.geo.phare, clignos: b.geo.clignos };
+  const p: PiecesGarees = { caisse, roues: b.roues ?? quatreRoues(b, geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5)), verre: b.geo.verre, feu: b.geo.feu, phare: b.geo.phare, clignos: b.geo.clignos };
   garees.set(cle, p); return p;
 }
 

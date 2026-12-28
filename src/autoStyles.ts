@@ -7,7 +7,7 @@ export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | 
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "vedette" | "muscle60" | "boulonnee";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -97,6 +97,11 @@ const MODELES: Record<string, Part> = {
   puce: { optique: "rond", feu: "vertical", calandre: "fine", jante: "tole", pneu: 0.155, echappement: "simple", becquet: false },
   colibri: { optique: "rond", feu: "vertical", calandre: "basse", jante: "multi", pneu: 0.205, echappement: "double", becquet: false },
   libellule: { optique: "carre", feu: "vertical", calandre: "pleine", jante: "tirets", pneu: 0.205, echappement: "simple", becquet: false },
+  mirabelle: { optique: "felin", feu: "triangle", calandre: "fine", jante: "cinqDouble", pneu: 0.195, echappement: "simple" },
+  pastille: { optique: "rond", feu: "rond", calandre: "fine", jante: "cinq", pneu: 0.205, echappement: "simple" },
+  codru: { optique: "lame", feu: "vertical", calandre: "barres", jante: "turbine", pneu: 0.185, echappement: "simple" },
+  estuaire: { optique: "lame", feu: "triangle", calandre: "fine", jante: "cinqDouble", pneu: 0.205, echappement: "simple" },
+  belvedere: { optique: "felin", feu: "triangle", calandre: "nid", jante: "cinqDouble", pneu: 0.215, echappement: "simple", baroud: true, montantNoir: true },
   luciole: { optique: "felin", feu: "triangle", calandre: "fine", jante: "cinqDouble", pneu: 0.205, echappement: "simple", becquet: true },
   zephyr_r: { optique: "lame", feu: "lame", calandre: "nid", jante: "etoile", pneu: 0.245, echappement: "triple", becquet: false },
   altair: { optique: "lame", feu: "lame", calandre: "nid", jante: "cinqDouble", pneu: 0.235, becquet: false, echappement: "ovale" },
@@ -112,9 +117,10 @@ const MODELES: Record<string, Part> = {
   kaminari: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "cinq", pneu: 0.245, echappement: "simple" },
   godai34: { optique: "lame", feu: "quad_rond", calandre: "large", jante: "six", pneu: 0.245, echappement: "simple" },
   saetta: { optique: "rond", feu: "rect", calandre: "nid", jante: "cinq", pneu: 0.205, echappement: "simple" },
-  shizuku: { optique: "felin", feu: "bandeau", calandre: "basse", jante: "cinqDouble", pneu: 0.195, echappement: "simple", becquet: true, baroud: false },
+  shizuku: { optique: "felin", feu: "bandeau", calandre: "basse", jante: "eclats", pneu: 0.195, echappement: "simple", becquet: true, baroud: false },
+  shizuku_r: { optique: "felin", feu: "bandeau", calandre: "basse", jante: "eclats", pneu: 0.195, echappement: "simple", becquet: true, baroud: false },
   shizuku2: { optique: "felin", feu: "vertical", calandre: "basse", jante: "sept", pneu: 0.185, echappement: "simple", becquet: true, baroud: false },
-  shizuku3: { optique: "felin", feu: "vertical", calandre: "basse", jante: "cinqDouble", pneu: 0.195, echappement: "simple", becquet: true, baroud: false },
+  shizuku3: { optique: "felin", feu: "vertical", calandre: "basse", jante: "cinq", pneu: 0.195, echappement: "simple", becquet: true, baroud: false },
   yamaneko: { optique: "felin", feu: "triangle", calandre: "nid", jante: "cinqDouble", pneu: 0.225, echappement: "simple", becquet: true, baroud: true, montantNoir: true },
   kotori: { optique: "felin", feu: "triangle", calandre: "basse", jante: "cinqDouble", pneu: 0.195, echappement: "simple", becquet: true, montantNoir: true },
   minato: { optique: "lame", feu: "lame", calandre: "basse", jante: "multi", pneu: 0.205, echappement: "simple", becquet: true },
@@ -255,7 +261,7 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
     ? ligne([[c.zAv, aileAv], [zAileAv, aileAv, 0.12], [zPorteAv, t.ceintAv, 0.12], [(zPorteAv + c.zPied) / 2, (t.ceintAv + t.ceintAr) / 2 - 0.006, 0.5], [Math.min(c.zPied, c.zEssAr - c.arche * 0.85), t.ceintAr, 0.16], [c.zAr, aileAr]])
     : ligne([[c.zAv, t.ceintAv], [(c.zAv + c.zAr) / 2, (t.ceintAv + t.ceintAr) / 2, 0.5], [c.zAr, t.ceintAr]]);
   const bas = ligne([[c.zAv, t.garde + t.releveAv], [c.zEssAv - c.arche, t.garde, 0.2], [c.zEssAr + c.arche, t.garde, 0.2], [c.zAr, t.garde + t.releveAr]]);
-  const caractere = ligne([[c.zAv, t.caractAv - 0.03], [c.zEssAv, t.caractAv, 0.5], [c.zEssAr, t.caractAr, 0.5], [c.zAr, t.caractAr + 0.02]]);
+  const caractere = portrait?.caractere ? releve(portrait.caractere) : ligne([[c.zAv, t.caractAv - 0.03], [c.zEssAv, t.caractAv, 0.5], [c.zEssAr, t.caractAr, 0.5], [c.zAr, t.caractAr + 0.02]]);
   let mD = ligne([[c.zAv, t.mCapot], [c.zBaie, t.mCapot, 0.1], [c.zHaut, t.mToit, 0.2], [c.zFin, t.mToit, 0.2], [c.zPied, t.mMalle, 0.1], [c.zAr, t.mMalle]]);
   if (arcs) { const m0 = mD; mD = (z) => { const u = lisse(zArcs + 0.1, zArcs + 0.4, z); return m0(z) * (1 - u) + 8 * u; }; }
   const cintre = ligne([[c.zBaie - 0.5, 0], [c.zBaie - 0.1, portrait?.cintre?.[0] ?? t.cintrePB, 0.2], [c.zHaut, portrait?.cintre?.[1] ?? t.cintrePB * 0.9, 0.2], [c.zHaut + 0.5, 0, 0.2], [c.zFin - 0.5, 0, 0.2], [c.zFin, -t.cintreLun, 0.2], [c.zPied, -t.cintreLun, 0.15], [Math.max(c.zPied + 0.01, Math.min(c.zAr, c.zPied + 0.45)), 0]]);
@@ -267,7 +273,7 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
     zAv: c.zAv, zAr: c.zAr, l: t.corps === "barquette" ? m.l * LARGEUR_BARQUETTE : m.l, toit, chute, ceinture, bas, caractere,
     aAv: t.aAv, nAv: t.nAv, aAr: t.aAr, nAr: t.nAr,
     inclAv: ligne([[t.garde, t.reculBas], [t.garde + 0.14, 0, 0.06], [t.nez * 0.72, 0.01, 0.1], [t.nez, t.reculNez * 0.75, 0.05], [t.nez + 0.12, t.reculNez]]),
-    inclAr: ligne([[t.garde, t.reculJupe], [t.garde + 0.2, 0, 0.08], [t.queue * 0.8, 0.005, 0.1], [t.queue, t.reculQueue * 0.8], [t.queue + 0.4, t.reculQueue * 1.6]]),
+    inclAr: portrait?.poupe ? ligne(portrait.poupe.map(([y, d]) => [y, d, 0.03])) : ligne([[t.garde, t.reculJupe], [t.garde + 0.2, 0, 0.08], [t.queue * 0.8, 0.005, 0.1], [t.queue, t.reculQueue * 0.8], [t.queue + 0.4, t.reculQueue * 1.6]]),
     rentre: t.rentre, rBas: t.rBas, devers: t.devers, epaule: t.epaule, pli: portrait?.pli, ailes: portrait?.ailes, creux: portrait?.creux?.map(([d, y, rd, ry, p]) => [c.zAv + d, y, rd, ry, p] as const), tumble: t.tumble, cintre, mDessus: mD, pince,
     roues: [{ z: c.zEssAv, r: m.r, arche: c.arche, elarg: t.elargAv }, { z: c.zEssAr, r: m.r, arche: c.arche, elarg: t.elargAr }],
     evase: t.evase, q,

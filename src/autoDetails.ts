@@ -2191,12 +2191,12 @@ export function accessoires(ca: Caisse) {
   for (const s of portrait?.nu ? [] : [-1, 1]) {
     // Rétroviseur : pied, coquille galbée et miroir.
     if (t.corps !== "barquette") {
-      const z = ca.zPorte + 0.13, y = carene.haut(z) + 0.035;
+      const z = ca.zPorte + (portrait?.retro?.[1] ?? 0.13), y = carene.haut(z) + 0.035;
       carene.surFlanc(z, y - 0.05, p);
       const x = p.x - 0.015, coque = new THREE.SphereGeometry(1, seg, Math.max(6, seg - 4));
       const s16 = m.signature === "s16" || m.id === "s16";
-      const grosRetro = ["facteur", "atelier", "baroudeur", "colosse"].includes(m.id) ? 1.32 : ["4x4", "mulet"].includes(m.id) ? 1.15 : 1;
-      const retroNoir = ["4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier", "quadri", "avant_rs", "gti7", "zephyr_r", "gti", "altair", "m4", "vipere", "rallye", "citadine", "libellule", "luciole"].includes(m.id);
+      const grosRetro = ["facteur", "atelier", "baroudeur", "colosse"].includes(m.id) ? 1.32 : ["4x4", "mulet"].includes(m.id) ? 1.15 : portrait?.retro?.[0] ?? 1;
+      const retroNoir = ["4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier", "quadri", "avant_rs", "gti7", "zephyr_r", "gti", "altair", "m4", "vipere", "rallye", "citadine", "libellule", "luciole"].includes(m.id) || Boolean(portrait?.retro);
       const fin = ["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id);
       so.geo(new THREE.BoxGeometry(0.062, 0.026, 0.05), M.LAQUE, NOIR, place(new THREE.Vector3(s * (x + 0.03), y - 0.01, z + 0.005), [0, 0, s * 0.15]), P.RETRO);
       so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 || retroNoir || (h >>> 9) % 4 === 0 ? NOIR : couleur, place(new THREE.Vector3(s * (x + (s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro)), y + 0.028, z - 0.004), [0, s * 0.22, 0], s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro]), P.RETRO);
@@ -2215,7 +2215,7 @@ export function accessoires(ca: Caisse) {
       so.geo(new THREE.BoxGeometry(0.012, ancien ? 0.02 : 0.028, ancien ? 0.11 : 0.17), ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : couleur, place(new THREE.Vector3(s * (p.x + (ancien ? 0.012 : 0.004)), y, z)), P.PORTE);
       if (!ancien) so.geo(new THREE.BoxGeometry(0.004, 0.05, 0.2), M.PLASTIQUE, NOIR, place(new THREE.Vector3(s * (p.x - 0.0005), y, z)), P.PORTE);
     };
-    if (t.corps !== "barquette" && !portrait?.sansPoignee) { poignee(ca.zMontant - 0.16); if (t.portes === 4) poignee(ca.zPorteAr - 0.2); }
+    if (t.corps !== "barquette" && !portrait?.sansPoignee) { poignee(ca.zMontant - 0.16); if (t.portes === 4 && portrait?.sansPoignee !== "arriere") poignee(ca.zPorteAr - 0.2); }
     // Ouïes / écopes latérales d'aile avant sur les coupés et GT.
     if (portrait?.pieces) { /* ouïes dessinées par le portrait */
     } else if (m.id === "sterling") {

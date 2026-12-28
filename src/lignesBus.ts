@@ -60,7 +60,7 @@ export function poserQuai(carte: Carte, r: TronconRoute, sens: Sens, s: number, 
   for (const w of [-10, -5, 0, 3]) { const m = mondeDe(q0, 1.5, -w); if (!carte.autour(m.x, m.z).every(libre)) return null; }
   // Ni sur le terrain d'un lieu ou sa voie d'accès, ni devant une ferme ou un enclos.
   const coins = [[0.3, -QUAI.arriere], [0.3, 0], [0.3, QUAI.avant], [prof, -QUAI.arriere], [prof, -5], [prof, QUAI.avant]].map(([u, w]) => mondeDe(q0, u, -w)), camp = campagneDe(carte);
-  for (const f of [...fondsDe(carte), ...(camp?.fermes.map((g) => g.fond) ?? [])]) {
+  for (const f of [...fondsDe(carte), ...(camp ? [...camp.fermes, ...camp.habitations.maisons].map((g) => g.fond) : [])]) {
     if (Math.hypot(f.cx - q0.x, f.cz - q0.z) > f.r + 60) continue;
     for (const c of coins) { const l = localDe(f.l, c.x, c.z); if (f.plan && l.x > f.x0 - 1 && l.x < f.x0 + f.plan.P + 1 && Math.abs(l.z - f.z0 - (f.m * (f.plan.w0 + f.plan.w1)) / 2) < (f.plan.w1 - f.plan.w0) / 2 + 1) return null; if (f.large && l.x > f.xRoute - 1 && l.x < f.x0 + 1 && Math.abs(l.z - f.zA) < f.large / 2 + 1) return null; }
   }

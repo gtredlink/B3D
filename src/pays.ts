@@ -22,6 +22,7 @@ export const DRAPEAUX: Record<string, string> = {
   Inde: `${bandesH("#f93", "#fff", "#138808")}<circle cx="9" cy="6" r="1.5" fill="none" stroke="#008" stroke-width=".7"/>`,
   Italie: bandesV("#009246", "#fff", "#ce2b37"),
   Japon: `${fond("#fff")}<circle cx="9" cy="6" r="3.4" fill="#bc002d"/>`,
+  Roumanie: bandesV("#002b7f", "#fcd116", "#ce1126"),
   "Royaume-Uni": `${fond("#012169")}<path stroke="#fff" stroke-width="2.4" d="M0 0l18 12M18 0L0 12"/><path stroke="#c8102e" stroke-width=".9" d="M0 0l18 12M18 0L0 12"/><path stroke="#fff" stroke-width="4" d="M9 0v12M0 6h18"/><path stroke="#c8102e" stroke-width="2.4" d="M9 0v12M0 6h18"/>`,
   Suède: `${fond("#006aa7")}<path stroke="#fecc00" stroke-width="2.4" d="M6.5 0v12M0 6h18"/>`,
 };

@@ -10,6 +10,19 @@ export const ORGANES: Record<Organe, { nom: string; dire: string; voiture: numbe
 };
 export const LISTE_ORGANES = Object.keys(ORGANES) as Organe[];
 
+/** Électronique : calculateurs et capteurs. Seuls les véhicules qui en sont équipés peuvent tomber en panne (`pannes.ts`). */
+export type Elec = "abs" | "motricite" | "regulateur" | "camera";
+/** `voiture`, `moto` : durée de vie moyenne, km. `piece` + `part` du prix neuf, puis `main` : prix de la réparation. */
+export const ELECS: Record<Elec, { nom: string; dire: string; temoin: string; voiture: number; moto: number; piece: number; part: number; main: number }> = {
+  abs: { nom: "Capteurs et bloc ABS", dire: "Les roues peuvent se bloquer au freinage", temoin: "ABS", voiture: 220_000, moto: 90_000, piece: 140, part: 0.004, main: 110 },
+  motricite: { nom: "Calculateur de motricité", dire: "Plus d'aide contre le patinage et les dérapages", temoin: "Antipatinage", voiture: 240_000, moto: 100_000, piece: 220, part: 0.006, main: 130 },
+  regulateur: { nom: "Commande et capteurs du régulateur", dire: "Le régulateur lâche ou refuse de s'enclencher", temoin: "Régulateur", voiture: 200_000, moto: 90_000, piece: 180, part: 0.006, main: 120 },
+  camera: { nom: "Caméra du maintien de voie", dire: "Le maintien de voie lâche ou reste coupé", temoin: "Maintien de voie", voiture: 210_000, moto: 90_000, piece: 260, part: 0.007, main: 140 },
+};
+export const LISTE_ELECS = Object.keys(ELECS) as Elec[];
+/** `use` : part de la durée de vie écoulée. `mal` : 0 sain, au-delà la panne va et vient, 1 = franche. */
+export interface EtatElec { use: number; mal: number }
+
 /** Kilomètres inscrits au compteur pour un kilomètre roulé. */
 export const COMPTEURS = [1, 2, 5, 10, 100] as const;
 export type Echelle = "aucun" | "x1" | "x2" | "x3" | "x5" | "x10" | "x100" | "x1000";
@@ -22,42 +35,78 @@ export interface Carnet {
   km: number;
   /** Part de l'intervalle consommée : 1 = échéance atteinte, au-delà on est en retard. */
   use: Record<Organe, number>;
+  /** Âge et panne de chaque élément électronique ; une réparation ne remet à neuf que le sien. */
+  elec: Record<Elec, EtatElec>;
 }
-export const carnetNeuf = (): Carnet => ({ km: 0, use: { revision: 0, pneus: 0, freins: 0, suspension: 0, transmission: 0 } });
-/** Carnet d'un véhicule d'occasion : du kilométrage et des organes entamés, tous encore bons et réparables. */
-export function carnetOccasion(genre: "voiture" | "moto", h: () => number = Math.random): Carnet {
-  const c = carnetNeuf(); c.km = Math.round(genre === "moto" ? 9_000 + h() * 31_000 : 35_000 + h() * 95_000);
-  for (const k of LISTE_ORGANES) c.use[k] = 0.25 + h() * 0.5;
+export const carnetNeuf = (): Carnet => ({ km: 0, use: { revision: 0, pneus: 0, freins: 0, suspension: 0, transmission: 0 }, elec: { abs: { use: 0, mal: 0 }, motricite: { use: 0, mal: 0 }, regulateur: { use: 0, mal: 0 }, camera: { use: 0, mal: 0 } } });
+/**
+ * Carnet d'un véhicule d'occasion. `fatigue` 0 : révisé, organes entamés mais bons. `fatigue` 1 : fort kilométrage, des échéances dépassées,
+ * parfois une panne d'électronique déjà là, mais aussi des éléments refaits par l'ancien propriétaire.
+ */
+export function carnetOccasion(genre: "voiture" | "moto", h: () => number = Math.random, fatigue = 0): Carnet {
+  const c = carnetNeuf(); c.km = Math.round((genre === "moto" ? 9_000 + h() * 31_000 : 35_000 + h() * 95_000) * (1 + fatigue) + fatigue * (genre === "moto" ? 10_000 : 30_000));
+  for (const k of LISTE_ORGANES) c.use[k] = 0.25 + h() * 0.5 + 0.55 * fatigue;
+  for (const k of LISTE_ELECS) c.elec[k].use = (c.km / ELECS[k][genre]) * (0.9 + 0.3 * h());
+  if (fatigue > 0) {
+    // Un organe et un élément électronique refaits récemment, une fois sur deux ; un voyant déjà allumé de temps en temps.
+    if (h() < 0.5) c.use[LISTE_ORGANES[Math.floor(h() * LISTE_ORGANES.length)]] = 0.03 + 0.07 * h();
+    const a = Math.floor(h() * LISTE_ELECS.length); if (h() < 0.5) c.elec[LISTE_ELECS[a]].use = 0.02 + 0.06 * h();
+    if (h() < 0.5 * fatigue) c.elec[LISTE_ELECS[(a + 1) % LISTE_ELECS.length]].mal = 0.2 + h();
+  }
   return c;
 }
-/** Remet d'aplomb un carnet lu dans une sauvegarde, complet ou non. */
-export function lireCarnet(b: unknown): Carnet {
+/** Remet d'aplomb un carnet lu dans une sauvegarde, complet ou non. Champs et organes inconnus (version plus récente) sont gardés tels quels. */
+export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): Carnet {
   const c = carnetNeuf(), o = (b && typeof b === "object" ? b : {}) as Partial<Carnet>, bon = (x: unknown, max: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(max, Math.max(0, x)) : 0);
-  c.km = bon(o.km, 1e7); for (const k of LISTE_ORGANES) c.use[k] = bon(o.use?.[k], 3);
-  return c;
+  const use = o.use && typeof o.use === "object" ? o.use : {} as Partial<Carnet["use"]>;
+  c.km = bon(o.km, 1e7); for (const k of LISTE_ORGANES) c.use[k] = bon(use[k], 3);
+  // Ancienne sauvegarde : l'électronique a l'âge du compteur, sans panne.
+  const elec = o.elec && typeof o.elec === "object" ? o.elec : {} as Partial<Carnet["elec"]>;
+  for (const k of LISTE_ELECS) { const e = elec[k]; c.elec[k] = e && typeof e === "object" ? { use: bon(e.use, 3), mal: bon(e.mal, 1) } : { use: Math.min(1, c.km / ELECS[k][genre]), mal: 0 }; }
+  return { ...o, km: c.km, use: { ...use, ...c.use }, elec: { ...elec, ...c.elec } };
 }
 
 /** Façon de conduire pendant la distance parcourue, chaque valeur de 0 à 1. */
 export interface Conduite { frein: number; regime: number; glisse: number; secousses: number }
-/** Ajoute `metres` parcourus. Conduite coulée : un peu mieux que les intervalles ; conduite brutale : deux à trois fois plus vite. */
+/** Ajoute `metres` parcourus. Conduite coulée : un peu mieux que les intervalles ; conduite sportive : deux à cinq fois plus vite. */
 export function rouler(c: Carnet, metres: number, genre: "voiture" | "moto", fois: number, a: Conduite, compteur = 1) {
   c.km += (metres / 1000) * compteur;
   if (!fois) return;
-  const d = (metres / 1000) * fois, plus: Record<Organe, number> = { revision: 0.75 + 0.8 * a.regime ** 2, pneus: 0.8 + 2.4 * a.glisse, freins: 0.55 + 4 * a.frein, suspension: 0.85 + 2 * a.secousses, transmission: 0.8 + 0.8 * a.regime ** 2 };
+  const d = (metres / 1000) * fois, plus: Record<Organe, number> = { revision: 0.7 + 2.2 * a.regime ** 4, pneus: 0.8 + 1.5 * a.glisse + 5 * a.glisse ** 2, freins: 0.55 + 3 * a.frein + 5 * a.frein ** 2, suspension: 0.85 + 2 * a.secousses, transmission: 0.8 + 1.6 * a.regime ** 3 };
   for (const k of LISTE_ORGANES) c.use[k] = Math.min(3, c.use[k] + (d * plus[k]) / ORGANES[k][genre]);
+}
+
+/** Un mètre de gomme qui frotte use comme 500 m de route : un train de pneus tient quelques dizaines de kilomètres de dérapage. La transmission souffre aussi, bien moins. */
+const GOMME = 500, SECOUSSE = 25;
+/** Glissement des pneus : `metres` frottés, en dérive, roues bloquées ou patinage à l'arrêt. `dur` : 1 sur route, moins sur la terre. */
+export function deraper(c: Carnet, metres: number, genre: "voiture" | "moto", fois: number, dur = 1) {
+  if (!fois || !(metres > 0)) return;
+  const d = (metres / 1000) * fois * dur;
+  c.use.pneus = Math.min(3, c.use.pneus + (d * GOMME) / ORGANES.pneus[genre]); c.use.transmission = Math.min(3, c.use.transmission + (d * SECOUSSE) / ORGANES.transmission[genre]);
+}
+/** Vitesse de frottement des pneus, m/s : travers au-delà de la dérive normale d'un virage, ou roue qui tourne trop vite ou trop lentement. `roues` : vitesse de chaque bande de roulement. */
+export function frottement(u: number, v: number, roues: readonly number[]) {
+  const vit = Math.hypot(u, v), travers = Math.max(0, Math.atan2(Math.abs(v), Math.abs(u)) - 0.12) * vit * Math.min(1, Math.max(0, (vit - 3) / 3)); // braquée au pas, une voiture se met de biais sans frotter
+  return travers + Math.max(0, ...roues.map((w) => Math.abs(w - u) - 0.15 * Math.abs(u) - 0.8));
 }
 
 /** Multiplicateurs appliqués à la physique. */
 export interface Entretien { puissance: number; frein: number; adherence: number; amorti: number }
 export const ENTRETIEN_NEUF: Entretien = { puissance: 1, frein: 1, adherence: 1, amorti: 1 };
 /** Aucun effet jusqu'à l'échéance ; ensuite la baisse est progressive et atteint son plafond à deux fois l'intervalle. */
-export function effets(c: Carnet): Entretien {
+export function effets(c: Carnet, electrique = false): Entretien {
   const r = (k: Organe) => Math.min(1, Math.max(0, c.use[k] - 1));
-  return { puissance: (1 - 0.25 * r("revision")) * (1 - 0.12 * r("transmission")), frein: 1 - 0.3 * r("freins"), adherence: 1 - 0.18 * r("pneus"), amorti: 1 - 0.45 * r("suspension") };
+  return { puissance: (1 - (electrique ? 0 : 0.25) * r("revision")) * (1 - 0.12 * r("transmission")), frein: 1 - 0.3 * r("freins"), adherence: 1 - 0.18 * r("pneus"), amorti: 1 - 0.45 * r("suspension") };
 }
 /** Coût d'une intervention, arrondi à 10 €. */
 export const coutEntretien = (k: Organe, prix: number) => Math.round((ORGANES[k].fixe + ORGANES[k].part * prix) / 10) * 10;
 /** Kilomètres restants avant l'échéance au rythme de l'intervalle, négatif en cas de retard. */
 export const kmRestants = (c: Carnet, k: Organe, genre: "voiture" | "moto", fois: number) => (fois ? ((1 - c.use[k]) * ORGANES[k][genre]) / fois : Infinity);
 /** Décote à la revente : 1 à neuf, jusqu'à 0,55 pour un véhicule très roulé et mal suivi. `fois` rapproche le compteur de l'usure choisie. */
-export const decote = (c: Carnet, fois: number) => Math.max(0.55, 1 - Math.min(0.3, (c.km * Math.max(1, fois)) / 600_000) - 0.03 * LISTE_ORGANES.filter((k) => c.use[k] > 1).length);
+export const decote = (c: Carnet, fois: number) => Math.max(0.55, 1 - Math.min(0.3, (c.km * Math.max(1, fois)) / 600_000) - 0.03 * LISTE_ORGANES.filter((k) => c.use[k] > 1).length - 0.03 * LISTE_ELECS.filter((k) => c.elec[k].mal > 0).length);
+
+/** Prix d'une réparation d'électronique : pièce et main-d'œuvre, à la dizaine d'euros. */
+export const coutElec = (k: Elec, prix: number) => ({ piece: Math.round((ELECS[k].piece + ELECS[k].part * prix) / 10) * 10, main: ELECS[k].main });
+/** Part de main-d'œuvre dans le prix de chaque entretien. */
+const MAIN: Record<Organe, number> = { revision: 0.45, pneus: 0.2, freins: 0.4, suspension: 0.4, transmission: 0.55 };
+export function detailEntretien(k: Organe, prix: number) { const t = coutEntretien(k, prix), main = Math.round((t * MAIN[k]) / 10) * 10; return { piece: t - main, main }; }

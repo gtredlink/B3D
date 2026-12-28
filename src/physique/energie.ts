@@ -5,14 +5,21 @@
  */
 import { borne, lisse } from "./maths.ts";
 
-export type ModeEnergie = "ve" | "eco" | "normal" | "power";
+export type ModeEnergie = "ve" | "eco" | "normal" | "power" | "sport";
 export const MODES_ENERGIE: Record<ModeEnergie, { nom: string; court: string }> = {
-  ve: { nom: "Électrique", court: "EV" }, eco: { nom: "Éco", court: "ECO" }, normal: { nom: "Normal", court: "NOR" }, power: { nom: "Power", court: "PWR" },
+  ve: { nom: "Électrique", court: "EV" }, eco: { nom: "Éco", court: "ECO" }, normal: { nom: "Normal", court: "NOR" }, power: { nom: "Power", court: "PWR" }, sport: { nom: "Sport", court: "SPT" },
+};
+/** D'où vient l'énergie d'une hybride rechargeable : batterie seule, batterie puis essence au besoin, hybride à charge conservée, recharge en roulant. */
+export type SourceEnergie = "ve" | "auto" | "hv" | "charge";
+export const SOURCES_ENERGIE: Record<SourceEnergie, { nom: string; court: string }> = {
+  ve: { nom: "Tout électrique", court: "EV" }, auto: { nom: "Électrique, essence au besoin", court: "AUTO" }, hv: { nom: "Hybride, charge conservée", court: "HV" }, charge: { nom: "Recharge en roulant", court: "CHG" },
 };
 
 export interface OptionsEnergie {
   /** Modes d'une hybride, dans l'ordre du sélecteur. */
   modes?: readonly ModeEnergie[];
+  /** Hybride rechargeable : sources d'énergie au choix, dans l'ordre du bouton. */
+  sources?: readonly SourceEnergie[];
   /** Ralentissement au lever de pied, m/s², du plus faible au plus fort. Un seul niveau : rien à régler. */
   retenue: readonly { nom: string; court: string; decel: number; /** Le moteur à essence est entraîné sans carburant : frein moteur. */ entraine?: boolean }[];
   /** Niveau à la livraison. */
@@ -29,6 +36,8 @@ export interface OptionsEnergie {
 const HYBRIDE = { modes: ["ve", "eco", "normal", "power"], retenue: [{ nom: "Position D", court: "D", decel: 0.45 }, { nom: "Position B, frein moteur", court: "B", decel: 1.45, entraine: true }], usine: 0, kW: 52 } as const satisfies OptionsEnergie;
 /** Dernière génération : en B, trois forces de récupération sans lancer le moteur, jamais jusqu'à l'arrêt complet. */
 const RENFORCEE = { ...HYBRIDE, retenue: [HYBRIDE.retenue[0], { nom: "Position B, récupération faible", court: "B1", decel: 1 }, { nom: "Position B, récupération moyenne", court: "B2", decel: 1.5 }, { nom: "Position B, récupération forte", court: "B3", decel: 2 }], kW: 62 } as const satisfies OptionsEnergie;
+/** Rechargeable : le mode électrique a son propre bouton, et la grosse batterie retient plus longtemps à vive allure. */
+const RECHARGEABLE = { ...RENFORCEE, modes: ["eco", "normal", "sport"], sources: ["ve", "auto", "hv", "charge"], kW: 80 } as const satisfies OptionsEnergie;
 /** Première génération : une seule touche électrique, pas encore d'Éco ni de Power. */
 const PREMIERES: Record<string, Partial<OptionsEnergie>> = { shizuku2: { modes: ["ve", "normal"] } };
 const RENFORCEES = new Set(["shizuku"]);
@@ -58,15 +67,21 @@ const MOTOS: Record<string, OptionsEnergie> = { electrique: MOTO, etincelle: { .
 
 const hybride = (o: OptionsEnergie, masse: number): OptionsEnergie => ({ ...o, kW: o.kW * Math.max(1, masse / 1455) });
 export const optionsEnergie = (genre: "moto" | "voiture", f: { id: string; masse?: number; hybride?: unknown }): OptionsEnergie | null =>
-  (genre === "moto" ? MOTOS[f.id] : f.hybride ? hybride({ ...(RENFORCEES.has(f.id) ? RENFORCEE : HYBRIDE), ...PREMIERES[f.id] }, f.masse ?? 0) : VOITURES[f.id]) ?? null;
+  (genre === "moto" ? MOTOS[f.id] : f.hybride ? hybride({ ...((f.hybride as { prise?: unknown }).prise ? RECHARGEABLE : RENFORCEES.has(f.id) ? RENFORCEE : HYBRIDE), ...PREMIERES[f.id] }, f.masse ?? 0) : VOITURES[f.id]) ?? null;
 
-export interface ReglageEnergie { mode: ModeEnergie; niveau: number; pedale: boolean }
+export interface ReglageEnergie { mode: ModeEnergie; niveau: number; pedale: boolean; /** Nombre de niveaux du modèle à l'enregistrement. */ sur?: number; source?: SourceEnergie }
 
 export class Energie {
   readonly options: OptionsEnergie;
   mode: ModeEnergie = "normal";
   niveau: number;
   pedale: boolean;
+  /** Rechargeable : choix du conducteur ; électrique au démarrage. */
+  source: SourceEnergie = "ve";
+  /** Batterie à la réserve : la voiture roule en hybride d'elle-même, jusqu'à ce qu'elle soit assez rechargée. */
+  repli = false;
+  /** Batterie pleine : ce que la position B perd de sa force, 0 à 1. */
+  pleine = 0;
   /** Mode repris quand le mode électrique s'interrompt. */
   private avant: ModeEnergie = "normal";
   /** Message à montrer une fois au conducteur ; à vider après lecture. */
@@ -103,6 +118,21 @@ export class Energie {
     i = (i + 1) % l.length;
     return `${this.choisirMode(l[i])} (électrique : ${refus})`;
   }
+  /** Ce que la voiture fait vraiment : hybride quand la batterie est à la réserve, quoi que dise le bouton. */
+  get sourceActive(): SourceEnergie { return this.repli && this.source !== "charge" ? "hv" : this.source; }
+  /** Source suivante ; celles que `refus` écarte sont sautées, avec la raison de la première. */
+  sourceSuivante(refus: (s: SourceEnergie) => string): string {
+    const l = this.options.sources;
+    if (!l) return "";
+    const i = l.indexOf(this.sourceActive); let raison = "";
+    for (let k = 1; k < l.length; k++) {
+      const s = l[(i + k) % l.length], r = refus(s);
+      if (r) { raison ||= `${SOURCES_ENERGIE[s].court} : ${r}`; continue; }
+      this.source = s; this.repli = false;
+      return raison ? `${SOURCES_ENERGIE[s].nom} (${raison})` : SOURCES_ENERGIE[s].nom;
+    }
+    return raison;
+  }
   interrompreVe(raison: string) { if (this.mode === "ve") { this.mode = this.avant; this.avis = `Mode électrique interrompu : ${raison}`; } }
 
   /** Palettes : récupération plus forte ou plus faible. Rend le texte à afficher, vide si rien n'a changé. */
@@ -133,7 +163,7 @@ export class Energie {
    * une demi-seconde environ : ni à-coup, ni passagers secoués. `prise` : adhérence restante des roues motrices, 0 à 1.
    */
   retenir(u: number, pedale: number, masse: number, prise: number, dt: number): number {
-    const v = Math.abs(u), bas = this.pedale ? lisse(0.05, 0.7, v) : lisse(1, 5, v), voulu = this.pedale ? UNE_PEDALE : this.options.retenue[this.niveau].decel;
+    const v = Math.abs(u), bas = this.pedale ? lisse(0.05, 0.7, v) : lisse(1, 5, v), voulu = this.pedale ? UNE_PEDALE : this.options.retenue[this.niveau].decel * (this.niveau ? 1 - 0.4 * this.pleine : 1);
     const cible = Math.min(voulu, (this.options.kW * 1000) / (masse * Math.max(1, v))) * bas * (1 - lisse(0, this.pedale ? 0.2 : 0.1, pedale)) * borne(prise, 0, 1);
     this.decel += borne(cible - this.decel, -9 * dt, 3.6 * dt);
     return this.decel;
@@ -142,12 +172,15 @@ export class Energie {
   tenirArret(u: number, pedale: number): number { return this.pedale && pedale < 0.02 ? 0.35 * (1 - lisse(0.3, 0.9, Math.abs(u))) : 0; }
   oublier() { this.decel = 0; }
 
-  exporter(): ReglageEnergie { return { mode: this.mode === "ve" ? this.avant : this.mode, niveau: this.niveau, pedale: this.pedale }; }
-  /** Relit un réglage mémorisé ; toute valeur que ce modèle ne propose pas est ignorée. Le mode électrique ne survit pas à l'arrêt du contact. */
+  exporter(): ReglageEnergie { return { mode: this.mode === "ve" ? this.avant : this.mode, niveau: this.niveau, pedale: this.pedale, sur: this.options.retenue.length, ...(this.options.sources ? { source: this.source === "auto" ? "auto" as const : "ve" as const } : {}) }; }
+  /** Relit un réglage mémorisé ; toute valeur que ce modèle ne propose pas est ignorée. Le mode électrique ne survit pas à l'arrêt du contact ; sur une rechargeable, l'hybride et la recharge sont oubliés, l'automatique est gardé. */
   importer(r: unknown) {
     const l = (r ?? {}) as Partial<ReglageEnergie>;
     if (l.mode && l.mode !== "ve" && this.options.modes?.includes(l.mode)) this.mode = this.avant = l.mode;
-    if (Number.isInteger(l.niveau) && this.options.retenue[l.niveau!]) this.niveau = l.niveau!;
+    // Le modèle a gagné ou perdu des niveaux depuis : le plus fort reste le plus fort.
+    const n = this.options.retenue.length, k = l.sur !== undefined && l.sur > 1 && l.sur !== n && l.niveau === l.sur - 1 ? n - 1 : l.niveau;
+    if (Number.isInteger(k) && this.options.retenue[k!]) this.niveau = k!;
+    if (this.options.sources && l.source === "auto") this.source = "auto";
     if (typeof l.pedale === "boolean" && this.options.pedale) this.pedale = l.pedale;
   }
 }

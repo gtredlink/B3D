@@ -1,5 +1,6 @@
 /** Petits outils de modélisation : tout est assemblé en un seul maillage à couleurs par sommet. */
 import * as THREE from "three";
+import { type Etapes, finir } from "./cadence.ts";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -9,7 +10,9 @@ const MATIERE = toon({ vertexColors: true });
 export type P3 = [number, number, number];
 
 export class Atelier {
-  private parts: THREE.BufferGeometry[] = [];
+  protected parts: THREE.BufferGeometry[] = [];
+  /** Sommets déjà posés : repère d'une pièce dans la géométrie fusionnée. */
+  sommets = 0;
 
   ajouter(g: THREE.BufferGeometry, couleur: number, m?: THREE.Matrix4) {
     let h = g.index ? g.toNonIndexed() : g;
@@ -20,7 +23,7 @@ export class Atelier {
     net.setAttribute("position", h.getAttribute("position"));
     net.setAttribute("normal", h.getAttribute("normal"));
     net.setAttribute("color", new THREE.BufferAttribute(t, 3));
-    this.parts.push(net);
+    this.parts.push(net); this.sommets += n;
     return this;
   }
   boite(t: P3, p: P3, couleur: number, r: P3 = [0, 0, 0]) {
@@ -78,6 +81,35 @@ export class Atelier {
     const m = new THREE.Mesh(this.geometrie(), MATIERE);
     m.castShadow = m.receiveShadow = true;
     return m;
+  }
+}
+
+/** Atelier dont les pièces ne sont bâties qu'à la fin, quelques-unes par étape : un gros ouvrage ne fait sauter aucune image. */
+export class AtelierEtale extends Atelier {
+  private file: (() => void)[] = []; private direct = false;
+  private differer(f: () => void) { if (this.direct) f(); else this.file.push(f); return this; }
+  override ajouter(g: THREE.BufferGeometry, couleur: number, m?: THREE.Matrix4) { const M = this.direct ? m : m?.clone(); return this.differer(() => super.ajouter(g, couleur, M)); }
+  /** Comme `ajouter`, la pièce elle-même n'étant créée qu'à la fin. */
+  ajouterTard(faire: () => THREE.BufferGeometry, couleur: number, m?: THREE.Matrix4) { return this.differer(() => super.ajouter(faire(), couleur, m)); }
+  override boite(...a: Parameters<Atelier["boite"]>) { return this.differer(() => super.boite(...a)); }
+  override galet(...a: Parameters<Atelier["galet"]>) { return this.differer(() => super.galet(...a)); }
+  override bille(...a: Parameters<Atelier["bille"]>) { return this.differer(() => super.bille(...a)); }
+  override tube(...a: Parameters<Atelier["tube"]>) { return this.differer(() => super.tube(...a)); }
+  override rouleau(...a: Parameters<Atelier["rouleau"]>) { return this.differer(() => super.rouleau(...a)); }
+  override get vide() { return !this.file.length && super.vide; }
+  override geometrie() { return finir(this.fondre()); }
+  /** `maillage`, par étapes. */
+  *monter(): Etapes<THREE.Mesh> { const m = new THREE.Mesh(yield* this.fondre(), MATIERE); m.castShadow = m.receiveShadow = true; return m; }
+  /** Bâtit les pièces puis les fond en une géométrie : la même que `Atelier.geometrie`. */
+  *fondre(): Etapes<THREE.BufferGeometry> {
+    this.direct = true; let k = 0; for (const f of this.file) { f(); yield; } this.file = []; this.direct = false;
+    const g = new THREE.BufferGeometry(), n = this.sommets; if (!this.parts.length) return g;
+    for (const nom of ["position", "normal", "color"]) {
+      const t = new Float32Array(n * 3); let d = 0; k = 0; yield;
+      for (const p of this.parts) { const a = p.getAttribute(nom).array as Float32Array; t.set(a, d); d += a.length; if (++k % 60 === 0) yield; }
+      g.setAttribute(nom, new THREE.BufferAttribute(t, 3));
+    }
+    yield; g.computeBoundingSphere(); return g;
   }
 }
 

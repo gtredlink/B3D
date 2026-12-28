@@ -1,5 +1,5 @@
 /** Circulation : piste d'essai (Trafic) et vraies cartes (TraficReseau). */
-import { limiteLegale } from "./carte/limites.ts";
+import { limiteEn, limiteLegale } from "./carte/limites.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu, type FeuxNoeud } from "./carte/feux.ts";
 import type { TronconRoute } from "./carte/types.ts";
 import { COIN_AUTO, COIN_CARRE, COIN_MOTO, contactBoites, heurter, type Contact2D, type Corps } from "./physique/collisions.ts";
@@ -34,8 +34,8 @@ const deuxRoues = (id: string, part: number, accel = 2.8): Gabarit => {
 };
 export const TYPES: Gabarit[] = [
   // Voitures : toutes viennent du catalogue, telles qu'on peut les conduire. Les courantes d'abord, les belles à l'occasion.
-  auto("citadine", 10, 23, 1.6), auto("mistral", 10, 25, 1.8), auto("swift", 7, 23, 1.6), auto("luciole", 7, 23, 1.6), auto("colibri", 4), auto("libellule", 3, 23), auto("puce", 2, 22, 1.4), auto("s16", 3), auto("grenadine16", 2), auto("griffe19", 2), auto("tarn1800", 2), auto("chamois", 1, 22, 1.5),
-  auto("gti7", 4, 26, 2.2), auto("gti", 1, 27, 2.6), auto("shizuku", 2), auto("ambassade", 4), auto("berline_l6", 4, 27, 2.2), auto("eclair_sr", 4, 26, 2.4), auto("quadri", 1, 28, 2.6), auto("altair", 1, 28, 2.6),
+  auto("citadine", 10, 23, 1.6), auto("mistral", 10, 25, 1.8), auto("swift", 7, 23, 1.6), auto("luciole", 7, 23, 1.6), auto("mirabelle", 10, 23, 1.6), auto("estuaire", 9, 25, 1.8), auto("belvedere", 8, 25, 1.8), auto("pastille", 8, 23, 1.6), auto("codru", 8, 23, 1.6), auto("colibri", 4), auto("libellule", 3, 23), auto("puce", 2, 22, 1.4), auto("s16", 3), auto("grenadine16", 2), auto("griffe19", 2), auto("tarn1800", 2), auto("chamois", 1, 22, 1.5),
+  auto("gti7", 4, 26, 2.2), auto("gti", 1, 27, 2.6), auto("shizuku", 1.5), auto("shizuku_r", 0.5), auto("ambassade", 4), auto("berline_l6", 4, 27, 2.2), auto("eclair_sr", 4, 26, 2.4), auto("quadri", 1, 28, 2.6), auto("altair", 1, 28, 2.6),
   auto("yamaneko", 7), auto("massif", 6), auto("eclair_y", 4, 26, 2.2), auto("foudre_x", 1, 27, 2.4), auto("fjord", 5), auto("tribu", 5, 24, 1.5), auto("avant_rs", 1, 28, 2.6),
   auto("facteur", 6, 23, 1.4), auto("atelier", 5, 22, 1.3), auto("baroudeur", 1, 25, 2), auto("mulet", 2, 23, 1.4), auto("4x4", 2, 23, 1.6),
   auto("mx", 2, 26, 2.2), auto("brise", 1, 26, 2.2), auto("coupe", 2, 27, 2.4), auto("isar343", 1, 28, 2.7), auto("kitsune_240", 0.5, 26, 2.2), auto("gt3rs", 0.6, 29, 3), auto("heritage", 0.4, 28, 2.8), auto("belcanto", 0.3, 29, 3),
@@ -50,6 +50,9 @@ export const TYPES: Gabarit[] = [
   deuxRoues("mesange_mt", 3), deuxRoues("chamois1200", 3), deuxRoues("mono125", 3, 1.8), deuxRoues("alouette350", 2, 2), deuxRoues("gt", 2), deuxRoues("supersport600", 2, 3.2),
   // Tournées de livraison du réseau AD : peu courantes, l'ancienne fourgonnette encore moins.
   { ...auto("emissaire", 3, 24, 1.5), nom: "un fourgon AD", livree: true }, { ...auto("emissaire_elec", 2, 24, 1.6), nom: "un fourgon AD électrique", livree: true }, { ...auto("musette", 0.6, 21, 1.1), nom: "une vieille fourgonnette AD", livree: true },
+  // Vus seulement sur le circuit (`traficCircuit.ts`) : jamais tirés sur route.
+  auto("zephyr_r", 0, 28, 2.8), auto("m4", 0, 28, 2.8), auto("rallye", 0, 28, 2.8), auto("stingray", 0, 28, 2.8), auto("supercar", 0, 28, 2.8), auto("kitsune_370", 0, 28, 2.8), auto("kaminari", 0, 28, 2.8), auto("godai34", 0, 28, 2.8),
+  deuxRoues("sportive", 0, 3.2), deuxRoues("triple", 0, 3.2), deuxRoues("panigale_v4", 0, 3.2), deuxRoues("roadster", 0, 3.2), deuxRoues("hayase900", 0, 3.2), deuxRoues("hyper950", 0, 3.2),
 ];
 /** Vitesse de pointe hors piste, m/s : chacun suit la limite de la route, sauf les véhicules lourds. */
 const VMAX_ROUTE = TYPES.map((g) => (g.lourd ? 25 : g.modele === "campingcar" ? 30 : Math.min(g.accel >= 2.4 ? 45 : 40, g.vmax * 1.6)));
@@ -115,18 +118,20 @@ export interface Usager extends Corps {
 /** Écart d'altitude au-delà duquel deux véhicules ne sont pas sur la même chaussée, m. */
 export const ETAGE = 2.5;
 /** Chocs entre usagers : franc, il les envoie en glissade ; au pas, il les arrête. */
-function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, onChoc?: CallbackChocUsagers, tolere?: (i: number, k: number) => boolean) {
+export function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, onChoc?: CallbackChocUsagers, tolere?: (i: number, k: number) => boolean, froler?: (i: number, k: number) => void) {
   for (let i = 0; i < usagers.length; i++) for (let k = i + 1; k < usagers.length; k++) {
     const a = usagers[i], b = usagers[k];
     if (Math.hypot(a.x - b.x, a.z - b.z) > a.dL + b.dL + a.dl + b.dl + 0.5 || (!a.pont !== !b.pont && Math.abs((a.y ?? 0) - (b.y ?? 0)) > ETAGE) || tolere?.(i, k)) continue;
     const c = contactBoites(a, b);
     if (!c) continue;
     const vn = heurter(a, b, c);
-    if (vn > 0.4 || a.libre > 0 || b.libre > 0) {
-      if (vn > 0.4 || !a.libre) liberer(a);
-      if (vn > 0.4 || !b.libre) liberer(b);
+    const seuil = froler ? 1.2 : 0.4; // `froler` : deux pilotes qui se touchent à peine continuent
+    if (vn > seuil || a.libre > 0 || b.libre > 0) {
+      if (vn > seuil || !a.libre) liberer(a);
+      if (vn > seuil || !b.libre) liberer(b);
       if (vn > 0.8) onChoc?.(a, b, c, vn);
-    } else {
+    } else if (froler) froler(i, k);
+    else {
       a.vit = Math.min(a.vit, 0.4);
       b.vit = Math.min(b.vit, 0.4);
     }
@@ -136,7 +141,7 @@ function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, onChoc?
 /** Demi-hauteur d'une caisse posée au sol selon son roulis : sur ses roues, sur le flanc, sur le toit. */
 const portee = (r: number, l: number, h: number) => Math.abs(Math.sin(r)) * l + Math.abs(Math.cos(r)) * h - h;
 /** Un usager frappé fort de côté part en tonneau : la tôle accroche, la caisse tourne tant qu'elle glisse en travers. */
-function volerUsager(o: Usager, dt: number) {
+export function volerUsager(o: Usager, dt: number) {
   const s = Math.sin(o.cap), c = Math.cos(o.cap), lat = o.vx * c + o.vz * s;
   if (!o.vol) {
     if (o.libre > 0.02 || TYPES[o.type].lourd || TYPES[o.type].deux || Math.abs(lat) < 7.5) return;
@@ -172,7 +177,7 @@ const VITESSES = ([1, -1] as const).map((sens) => {
 /** Klaxon : attente avant le premier coup, repos d'un même conducteur, et silence imposé à tous entre deux coups (s). */
 const PATIENCE_KLAXON = 7, REPOS_KLAXON = 30, SILENCE_KLAXON = 12;
 
-const EPAVE_MAX = 120, dureeEpave = (t: number) => 60 + 60 * t;
+export const EPAVE_MAX = 120, dureeEpave = (t: number) => 60 + 60 * t;
 /** Épaves gardées en même temps au plus : au-delà, les plus anciennes partent dès qu'on ne les voit plus, pour que la circulation continue. */
 const EPAVES_MAX = 8;
 /**
@@ -463,7 +468,7 @@ export class TraficReseau {
   }
 
   private profil(r: TronconRoute): [Float32Array, Float32Array] {
-    const n = r.points.length, base = r.points.map((p) => Math.min(r.vitesseMax / 3.6, Math.sqrt(LATERAL / Math.max(1e-4, Math.abs(p.courbure)))));
+    const n = r.points.length, base = r.points.map((p) => Math.min((r.hameaux ? Math.min(r.vitesseMax, limiteEn(r, p.s) ?? 999) : r.vitesseMax) / 3.6, Math.sqrt(LATERAL / Math.max(1e-4, Math.abs(p.courbure)))));
     const passe = (pas: 1 | -1) => {
       const v = Float32Array.from(base);
       for (let k = 1; k < n; k++) {
@@ -1225,9 +1230,9 @@ export class TraficReseau {
         const pleineVoie = this.noeuds.get(noeud)?.voie !== undefined, r0 = this.routes[st.route].r;
         // Échangeur : l'autoroute file sans rien demander ; la bretelle d'entrée ajuste son allure pour trouver un créneau.
         if (pleineVoie) {
-          if (!r0.bretelle) st.autorise = true;
+          if (!r0.bretelle || r0.acces) st.autorise = true;
           else if (D < 150) { const c = this.creneau(i, noeud, D, j); st.autorise = c === "libre"; if (c === "attendre") v0 = Math.min(v0, Math.sqrt(9 ** 2 + 2 * 1.5 * Math.max(0, D - 25))); else if (c === "accelerer") v0 *= 1.12; if (c !== "libre" && D < 45) arret = Math.max(0.5, D - o.dL); }
-          if (D < 90 && r0.bretelle) o.clignotant = -1;
+          if (D < 90 && r0.bretelle && !r0.acces) o.clignotant = -1;
         }
         const feu = this.feuDevant(o, st, noeud), prio = feu ? feu !== "rouge" : this.prioritaire(o, st, noeud, p);
         // Orange : on s'arrête si on le peut sans piler ; sinon on dégage. Rouge : personne ne franchit la ligne.

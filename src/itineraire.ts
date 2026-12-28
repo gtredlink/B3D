@@ -45,7 +45,9 @@ export class Guide {
   private noter(n: number, a: Arc) { const k = this.arcs.push(a) - 1, l = this.departs.get(n); if (l) l.push(k); else this.departs.set(n, [k]); }
   private duree(route: number, longueur: number) {
     const r = this.routes[route];
-    return longueur / (r.vitesseMax / 3.6) * (r.id.startsWith("circuit") ? 4 : r.surface === "terre" || r.surface === "gravier" ? 1.6 : 1);
+    // Hameaux traversés à 50, au prorata d'un parcours partiel
+    let lent = 0; for (const h of r.hameaux ?? []) lent += (h.s1 - h.s0) * Math.max(0, 3.6 / 50 - 3.6 / r.vitesseMax); lent *= longueur / (r.points[r.points.length - 1].s || 1);
+    return lent + longueur / (r.vitesseMax / 3.6) * (r.id.startsWith("circuit") ? 4 : r.surface === "terre" || r.surface === "gravier" ? 1.6 : 1);
   }
 
   private accrocher(x: number, z: number): Accroche | null {
@@ -147,6 +149,8 @@ export class Decouverte {
   private nb = new Map<string, number>();
   private total = 0;
   private vues = 0;
+  /** Routes que cette version de la carte n'a pas : gardées telles quelles. */
+  private autres: Record<string, number[]> = {};
 
   constructor(routes: readonly TronconRoute[], sauvee?: unknown) {
     const connus = (sauvee && typeof sauvee === "object" ? sauvee : {}) as Record<string, unknown>;
@@ -163,6 +167,7 @@ export class Decouverte {
         if (l) l.push(o); else this.grille.set(cle, [o]);
       }
     }
+    for (const [id, l] of Object.entries(connus)) if (!this.cases.has(id) && Array.isArray(l)) this.autres[id] = l;
   }
 
   get part() { return this.total ? this.vues / this.total : 0; }
@@ -178,5 +183,5 @@ export class Decouverte {
   }
 
   vue(id: string, distance: number) { return this.cases.get(id)?.has(Math.min((this.nb.get(id) ?? 1) - 1, Math.floor(distance / PAS_DECOUVERTE))) ?? false; }
-  exporter(): Record<string, number[]> { return Object.fromEntries([...this.cases].filter(([, s]) => s.size).map(([id, s]) => [id, [...s]])); }
+  exporter(): Record<string, number[]> { return { ...this.autres, ...Object.fromEntries([...this.cases].filter(([, s]) => s.size).map(([id, s]) => [id, [...s]])) }; }
 }

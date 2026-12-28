@@ -1,11 +1,13 @@
 /** Décor 3D du fond des lieux (`fondLieux.ts`) : bâtiments, parkings, enseignes (véhicules garés : `modeleGares.ts`). Trois maillages par lieu, construits à l'approche. */
 import * as THREE from "three";
+import { type Etapes, finir, mener } from "./cadence.ts";
 import type { Carte } from "./carte/types.ts";
-import { Atelier, type P3, toon } from "./formes.ts";
+import { Atelier, AtelierEtale, type P3, toon } from "./formes.ts";
 import { autosFond, type Fond, fondsDe, KARTING, type Matiere, placesFond, pointFond, tracerKarting, type Rect, solsFond } from "./fondLieux.ts";
 import { dessinerPicto, GENRES, type GenreLieu } from "./lieux.ts";
 import { t as tr } from "./langues.ts";
-import { type Gares, silhouetteGaree } from "./modeleGares.ts";
+import type { Gares } from "./modeleGares.ts";
+import { preparer } from "./usine.ts";
 
 const BLANC = 0xf3f1ea, CREME = 0xe9dfc8, PIERRE = 0xd2c6ad, BETON = 0xb9bbb8, METAL = 0x3a4350, GRIS = 0xaab0b6, SOMBRE = 0x23272f, BOIS = 0x9a6b3f, VERT = 0x4f8a3c, HAIE = 0x3f7236, ROUGE = 0xc8372d, JAUNE = 0xf2b632, BLEU = 0x2b6cb0, TUILE = 0xa9553b, ARDOISE = 0x4b535e, VITRE = 0x8fb4c2, NUIT = 0x33414a;
 export const TEINTES: Record<Matiere, number> = { bitume: 0x4c5159, dalle: 0xc3c0b6, paves: 0xb5ab98, gravier: 0xa3947a, sable: 0xe2cd9a, bois: 0xa87c50, herbe: 0x6c9a4b, cour: 0x6f7f8c };
@@ -19,7 +21,7 @@ interface Panneau { texte: string; fond: string; encre: string; picto?: GenreLie
 
 /** Outils de construction dans le repère du plan : u vers le fond, w le long de la route, y au-dessus du plancher courant. */
 export class Chantier {
-  readonly a = new Atelier(); readonly s = new Atelier(); readonly v = new Atelier();
+  readonly a = new AtelierEtale(); readonly s = new AtelierEtale(); readonly v = new AtelierEtale();
   readonly panneaux: Panneau[] = []; readonly posPan: number[][] = [];
   /** Plancher courant. */
   y = 0;
@@ -31,18 +33,20 @@ export class Chantier {
   private p(u: number, y: number, w: number): P3 { return [this.f.x0 + u, this.y + y, this.f.z0 + this.f.m * w]; }
   b(t: P3, u: number, y: number, w: number, c: number, r: P3 = [0, 0, 0]) { this.a.boite(t, this.p(u, y, w), c, [r[0] * this.f.m, r[1] * this.f.m, r[2]]); return this; }
   t(a: P3, b: P3, r: number, c: number, r2 = r, n = 7) { this.a.tube(this.p(...a), this.p(...b), r, c, r2, n); return this; }
-  boule(r: number, u: number, y: number, w: number, c: number, e: P3 = [1, 1, 1], detail = 1) { this.a.ajouter(new THREE.IcosahedronGeometry(r, detail), c, new THREE.Matrix4().makeTranslation(...this.p(u, y, w)).scale(new THREE.Vector3(...e))); return this; }
-  cone(r: number, h: number, u: number, y: number, w: number, c: number, n = 8, tour = 0) { this.a.ajouter(new THREE.ConeGeometry(r, h, n), c, new THREE.Matrix4().makeRotationY(tour).setPosition(...this.p(u, y + h / 2, w))); return this; }
+  boule(r: number, u: number, y: number, w: number, c: number, e: P3 = [1, 1, 1], detail = 1) { this.a.ajouterTard(() => new THREE.IcosahedronGeometry(r, detail), c, new THREE.Matrix4().makeTranslation(...this.p(u, y, w)).scale(new THREE.Vector3(...e))); return this; }
+  cone(r: number, h: number, u: number, y: number, w: number, c: number, n = 8, tour = 0) { this.a.ajouterTard(() => new THREE.ConeGeometry(r, h, n), c, new THREE.Matrix4().makeRotationY(tour).setPosition(...this.p(u, y + h / 2, w))); return this; }
   /** Bloc dont le plancher est de plain-pied avec sa façade : descend assez pour ne jamais laisser de jour dans la pente. */
   mur(R: Rect, h: number, c: number, socle = 0x8f8a80) {
     const [u0, u1, w0, w1] = R; let haut = -1e9, bas = 1e9; for (const u of [u0, (u0 + u1) / 2, u1]) for (const w of [w0, (w0 + w1) / 2, w1]) { const y = this.sol(u, w); if (u === u0) haut = Math.max(haut, y); bas = Math.min(bas, y); }
     this.y = haut + 0.05; const d = haut - bas + 0.5;
     this.b([u1 - u0, h, w1 - w0], (u0 + u1) / 2, h / 2, (w0 + w1) / 2, c); if (socle) this.b([u1 - u0 + 0.12, d + 0.4, w1 - w0 + 0.12], (u0 + u1) / 2, 0.4 - (d + 0.4) / 2, (w0 + w1) / 2, socle); return this;
   }
-  private quad(l: Atelier, P: P3[], n: P3, c: number) {
+  private quad(l: AtelierEtale, P: P3[], n: P3, c: number) {
     if (l === this.v) this.verre = true;
-    const [a, b, d] = [P[0], P[1], P[2]].map((q) => new THREE.Vector3(...q)), k = b.clone().sub(a).cross(d.clone().sub(a)).dot(new THREE.Vector3(...n)) > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(k.flatMap((i) => P[i]), 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(k.flatMap(() => n), 3)); l.ajouter(g, c);
+    l.ajouterTard(() => {
+      const [a, b, d] = [P[0], P[1], P[2]].map((q) => new THREE.Vector3(...q)), k = b.clone().sub(a).cross(d.clone().sub(a)).dot(new THREE.Vector3(...n)) > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], g = new THREE.BufferGeometry();
+          g.setAttribute("position", new THREE.Float32BufferAttribute(k.flatMap((i) => P[i]), 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(k.flatMap(() => n), 3));return g;
+    }, c);
   }
   /** Coins d'un rectangle posé sur une face, `e` devant elle : `q` = position le long de la face. */
   private coins(face: Face, au: number, q: number, y: number, l: number, h: number, e: number): { P: P3[]; n: P3 } {
@@ -112,20 +116,22 @@ export class Chantier {
 }
 
 /** Petit circuit de karting : piste, vibreurs aux cordes, boudins d'enceinte, piles de pneus, portique et karts à l'arrêt. */
-function karting(k: Chantier) {
+function* karting(k: Chantier): Etapes {
   const { pts } = tracerKarting(1.2), n = pts.length, d = KARTING.largeur / 2, A = 0x3f4247;
   const bande = (i: number, e0: number, e1: number, c: number, leve: number) => {
     const P = [pts[i], pts[(i + 1) % n]], q = P.flatMap((p) => [e0, e1].map((e) => [p.u - p.dw * e, p.w + p.du * e] as const)); k.ruban([q[0], q[1], q[3], q[2]], c, leve);
   };
   for (let i = 0; i < n; i++) {
-    const c = pts[i].k, dehors = c > 0 ? -1 : 1; bande(i, -d, d, A, 0.05); for (const s of [-1, 1]) bande(i, s * (d - 0.16), s * (d - 0.04), 0xe9e9e4, 0.06);
+    if (i % 6 === 5) yield; const c = pts[i].k, dehors = c > 0 ? -1 : 1; bande(i, -d, d, A, 0.05); for (const s of [-1, 1]) bande(i, s * (d - 0.16), s * (d - 0.04), 0xe9e9e4, 0.06);
     // Vibreur à la corde des virages, et en sortie de l'autre côté
     if (Math.abs(c) > 0.09) bande(i, -dehors * d, -dehors * (d + 0.5), i % 2 ? ROUGE : BLANC, 0.07); if (Math.abs(pts[(i + n - 5) % n].k) > 0.12) bande(i, dehors * d, dehors * (d + 0.42), i % 2 ? ROUGE : BLANC, 0.065);
   }
+  yield;
   // Ligne d'arrivée à damier et grille, sous le portique, devant la tribune
   for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { const u = 25.6 - d + 0.2 + i * 0.4, w = -4 + j * 0.4; k.ruban([[u, w], [u + 0.4, w], [u + 0.4, w + 0.4], [u, w + 0.4]], (i + j) % 2 ? 0x17181b : 0xf1f1ee, 0.07); }
   for (let i = 0; i < 4; i++) { const u = 25.6 + (i % 2 ? 0.8 : -0.8), w = -5.4 - i * 1.7; k.ruban([[u - 0.55, w], [u + 0.55, w], [u + 0.55, w + 0.1], [u - 0.55, w + 0.1]], 0xf1f1ee, 0.07); }
   k.au(25.6, -3.8); for (const u of [23.4, 27.9]) k.b([0.18, 3.4, 0.18], u, 1.6, -3.8, SOMBRE); k.b([4.9, 0.6, 0.22], 25.65, 3.4, -3.8, ROUGE); for (let i = 0; i < 10; i++) for (const f of ["g", "d"] as const) k.plaque(f, -3.8, 23.5 + i * 0.48, 3.14, 0.24, 0.24, i % 2 ? SOMBRE : BLANC, 0.13); for (let i = 0; i < 5; i++) k.b([0.16, 0.16, 0.06], 24.7 + i * 0.45, 2.98, -3.94, 0xe03a2e);
+  yield;
   // Boudins rouges et blancs tout autour, piles de pneus au bout des lignes droites
   for (const [u0, u1, w0, w1] of KARTING.enceinte) { const lon = w1 - w0 > u1 - u0, L = lon ? w1 - w0 : u1 - u0, m = Math.round(L / 2.4); for (let i = 0; i < m; i++) { const a = ((i + 0.5) * L) / m, u = lon ? (u0 + u1) / 2 : u0 + a, w = lon ? w0 + a : (w0 + w1) / 2; k.au(u, w).b(lon ? [0.6, 0.72, L / m - 0.06] : [L / m - 0.06, 0.72, 0.6], u, 0.3, w, i % 2 ? ROUGE : BLANC); } }
   for (const [u, w, a] of [[25.6, 19.5, 0], [28.3, 19.6, 0], [36.4, 19.6, 0], [39.4, 19.6, 0], [33.7, -3.4, 0], [43.4, -12.5, 1], [38.5, -19.4, 0], [28.6, 8, 1], [34, 12, 1]] as const) for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = u + (a ? 0 : (i - 1.5) * 0.6), y = w + (a ? (i - 1.5) * 0.6 : 0); k.au(x, y).t([x, j * 0.26, y], [x, 0.24 + j * 0.26, y], 0.3, (i + j) % 3 ? 0x1b1c1f : [ROUGE, BLANC][j], 0.3, 7); }
@@ -171,7 +177,7 @@ export class Karts {
 }
 
 // --- Un décor par genre
-const BATIR: Partial<Record<GenreLieu, (k: Chantier) => void>> = {
+const BATIR: Partial<Record<GenreLieu, (k: Chantier) => void | Etapes>> = {
   supermarche: (k) => {
     const R: Rect = [26, 43.5, -18.5, 9], nom = k.f.l.nom.replace(/^Supermarché (du |de la |de l'|de |des )?/, "").toUpperCase();
     k.mur(R, 6.4, 0xe6e4dc).terrasse(R, 6.4, 0xc2562a);
@@ -351,20 +357,20 @@ const BATIR: Partial<Record<GenreLieu, (k: Chantier) => void>> = {
     k.b([1.6, 7.6, 0.5], 14.6, 7.4, 8.2, 0xd8b04a).b([1.3, 7.2, 0.54], 14.6, 7.4, 8.2, 0x8a1f3d); for (let i = 0; i < 5; i++) for (const f of ["g", "d"] as const) k.vitre(f, f === "g" ? 7.93 : 8.47, 14.6, 4.4 + i * 1.35, 0.8, 0.8, 0xffe07a, 0.02, -1);
     for (const w of [-14, 7.4]) k.arbre(12.4, w, 0.85); k.lampe(1.3, 6.4, 5.5).lampe(1.3, -15.4, 5.5); for (const w of [-12, 5]) k.banc(11.6, w - 0.4, true);
   },
-  stade: (k) => {
+  stade: function* (k) {
     // Tribune dos à la route : haut mur de façade à l'enseigne, gradins qui descendent vers le karting, toit en porte-à-faux, public
-    const G0 = 13, W = 26, wc = -4; k.mur([G0, 20.6, -17, 9], 1.1, 0xa7adb3); const yb = k.y;
-    for (let i = 0; i < 6; i++) { const u1 = 20.6 - i * 1.15; k.b([u1 - G0, 0.55, W - 0.1], (u1 + G0) / 2, 1.1 + i * 0.55 + 0.27, wc, i % 2 ? 0x9da3ab : 0xb3b8be); for (let q = 0; q < 7; q++) if (q !== 3) k.b([0.42, 0.36, 3.1], u1 - 0.72, 1.83 + i * 0.55, -15.1 + q * 3.7, (q + i) % 3 ? [ROUGE, 0x2b6cb0][q % 2] : BLANC); }
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) k.b([0.58, 0.28, 1.1], 20.2 - i * 1.15 - j * 0.5, 1.2 + i * 0.55 + j * 0.28, wc, 0xd8dbdf); // escalier central
-    for (let i = 0; i < 16; i++) { const n = (i * 7 + 3) % 6, w = -15.8 + ((i * 53) % 236) / 10, u = 19.75 - n * 1.15, c = [ROUGE, JAUNE, BLEU, BLANC, 0x3f7d5f, 0xd98aa0][i % 6]; if (Math.abs(w - wc) < 1.2) continue; k.b([0.34, 0.62, 0.44], u, 2.3 + n * 0.55, w, c).b([0.5, 0.16, 0.38], u + 0.28, 2.04 + n * 0.55, w, 0x2f3b52).b([0.14, 0.46, 0.34], u + 0.5, 1.78 + n * 0.55, w, 0x2f3b52).boule(0.15, u + 0.02, 2.8 + n * 0.55, w, [0xe0b08c, 0x8d5a3c, 0xf0c8a4][i % 3], [1, 1.15, 1], 0); }
-    k.b([0.35, 9.4, W], G0 + 0.17, 4.7, wc, 0xe4e6e8).b([0.42, 1.5, W + 0.06], G0 + 0.17, 0.75, wc, 0x2b2f38).b([0.4, 0.5, W + 0.1], G0 + 0.17, 5.6, wc, ROUGE);
-    for (const w of [-16.6, -8.3, 0.3, 8.6]) k.b([0.4, 9.3, 0.4], G0 + 0.4, 4.65, w, 0x2b2f38).b([8.6, 0.32, 0.26], G0 + 4.3, 9.5, w, 0x2b2f38, [0, 0, 0.07]).b([0.14, 4.4, 0.14], G0 + 2.2, 7.85, w, 0x2b2f38, [0, 0, -0.9]);
-    k.b([9.4, 0.2, W + 1], G0 + 4.4, 9.85, wc, BLANC, [0, 0, 0.07]).b([0.26, 0.75, W + 1], G0 + 9.0, 10.15, wc, ROUGE);
-    k.enseigne("a", G0, wc, 6.6, 15, 1.35, k.f.l.nom, 0x2b2f38, 0xffffff, "stade"); for (const w of [-14, -4, 6]) k.vitre("a", G0, w, 0.05, 2.2, 2.3, SOMBRE, 0.05, METAL); for (const w of [-10.5, -7.5, -0.5, 2.5]) k.vitre("a", G0, w, 2.9, 2.2, 1.5, VITRE, 0.05, METAL);
+    yield; const G0 = 13, W = 26, wc = -4; k.mur([G0, 20.6, -17, 9], 1.1, 0xa7adb3); const yb = k.y;
+    yield; for (let i = 0; i < 6; i++) { const u1 = 20.6 - i * 1.15; k.b([u1 - G0, 0.55, W - 0.1], (u1 + G0) / 2, 1.1 + i * 0.55 + 0.27, wc, i % 2 ? 0x9da3ab : 0xb3b8be); for (let q = 0; q < 7; q++) if (q !== 3) k.b([0.42, 0.36, 3.1], u1 - 0.72, 1.83 + i * 0.55, -15.1 + q * 3.7, (q + i) % 3 ? [ROUGE, 0x2b6cb0][q % 2] : BLANC); }
+    yield; for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) k.b([0.58, 0.28, 1.1], 20.2 - i * 1.15 - j * 0.5, 1.2 + i * 0.55 + j * 0.28, wc, 0xd8dbdf); // escalier central
+    yield; for (let i = 0; i < 16; i++) { const n = (i * 7 + 3) % 6, w = -15.8 + ((i * 53) % 236) / 10, u = 19.75 - n * 1.15, c = [ROUGE, JAUNE, BLEU, BLANC, 0x3f7d5f, 0xd98aa0][i % 6]; if (Math.abs(w - wc) < 1.2) continue; k.b([0.34, 0.62, 0.44], u, 2.3 + n * 0.55, w, c).b([0.5, 0.16, 0.38], u + 0.28, 2.04 + n * 0.55, w, 0x2f3b52).b([0.14, 0.46, 0.34], u + 0.5, 1.78 + n * 0.55, w, 0x2f3b52).boule(0.15, u + 0.02, 2.8 + n * 0.55, w, [0xe0b08c, 0x8d5a3c, 0xf0c8a4][i % 3], [1, 1.15, 1], 0); }
+    yield; k.b([0.35, 9.4, W], G0 + 0.17, 4.7, wc, 0xe4e6e8).b([0.42, 1.5, W + 0.06], G0 + 0.17, 0.75, wc, 0x2b2f38).b([0.4, 0.5, W + 0.1], G0 + 0.17, 5.6, wc, ROUGE);
+    yield; for (const w of [-16.6, -8.3, 0.3, 8.6]) k.b([0.4, 9.3, 0.4], G0 + 0.4, 4.65, w, 0x2b2f38).b([8.6, 0.32, 0.26], G0 + 4.3, 9.5, w, 0x2b2f38, [0, 0, 0.07]).b([0.14, 4.4, 0.14], G0 + 2.2, 7.85, w, 0x2b2f38, [0, 0, -0.9]);
+    yield; k.b([9.4, 0.2, W + 1], G0 + 4.4, 9.85, wc, BLANC, [0, 0, 0.07]).b([0.26, 0.75, W + 1], G0 + 9.0, 10.15, wc, ROUGE);
+    yield; k.enseigne("a", G0, wc, 6.6, 15, 1.35, k.f.l.nom, 0x2b2f38, 0xffffff, "stade"); for (const w of [-14, -4, 6]) k.vitre("a", G0, w, 0.05, 2.2, 2.3, SOMBRE, 0.05, METAL); for (const w of [-10.5, -7.5, -0.5, 2.5]) k.vitre("a", G0, w, 2.9, 2.2, 1.5, VITRE, 0.05, METAL);
     // Guichet du karting au passage, drapeaux à damier
-    const G: Rect = [13.4, 15.8, 14.4, 17.8]; k.mur(G, 2.8, ROUGE).terrasse(G, 2.8, BLANC, 0.3).vitre("a", 13.4, 16.1, 1.1, 2.4, 1.1, 0xf0dcae, 0.05, BLANC).enseigne("a", 13.1, 16.1, 3.1, 3.2, 0.7, "KARTING", 0x2b2f38, 0xffe9b8, undefined, 0.12);
-    for (const [u, w] of [[12, -20.4], [21.7, 12.4], [1, 12.2]]) { k.au(u, w).t([u, -0.2, w], [u, 7, w], 0.06, GRIS); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) k.plaque("a", u, w + 0.25 + i * 0.32, 5.6 + j * 0.32, 0.32, 0.32, (i + j) % 2 ? SOMBRE : BLANC, 0.02).plaque("r", u, w + 0.25 + i * 0.32, 5.6 + j * 0.32, 0.32, 0.32, (i + j) % 2 ? SOMBRE : BLANC, 0.02); }
-    karting(k); k.y = yb; k.haie(0.1, 0.7, -20.6, 11, 0.6).lampe(8.8, -20.6, 7).lampe(8.8, 12.4, 7);
+    yield; const G: Rect = [13.4, 15.8, 14.4, 17.8]; k.mur(G, 2.8, ROUGE).terrasse(G, 2.8, BLANC, 0.3).vitre("a", 13.4, 16.1, 1.1, 2.4, 1.1, 0xf0dcae, 0.05, BLANC).enseigne("a", 13.1, 16.1, 3.1, 3.2, 0.7, "KARTING", 0x2b2f38, 0xffe9b8, undefined, 0.12);
+    yield; for (const [u, w] of [[12, -20.4], [21.7, 12.4], [1, 12.2]]) { k.au(u, w).t([u, -0.2, w], [u, 7, w], 0.06, GRIS); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) k.plaque("a", u, w + 0.25 + i * 0.32, 5.6 + j * 0.32, 0.32, 0.32, (i + j) % 2 ? SOMBRE : BLANC, 0.02).plaque("r", u, w + 0.25 + i * 0.32, 5.6 + j * 0.32, 0.32, 0.32, (i + j) % 2 ? SOMBRE : BLANC, 0.02); }
+    yield* karting(k); yield; k.y = yb; k.haie(0.1, 0.7, -20.6, 11, 0.6).lampe(8.8, -20.6, 7).lampe(8.8, 12.4, 7);
   },
   mairie: (k) => {
     const R: Rect = [14, 25, -13, 7]; k.mur(R, 8.4, 0xeadfc6, PIERRE).b([11.5, 0.5, 20.6], 19.5, 8.4, -3, PIERRE).b([10.4, 2.4, 19.4], 19.5, 9.8, -3, ARDOISE).b([8.6, 0.8, 17.4], 19.5, 11.3, -3, ARDOISE);
@@ -446,17 +452,18 @@ export function textureEnseignes(P: readonly Panneau[]): THREE.Texture | null {
 }
 
 /** Construit le fond d'un lieu : sol, volumes, vitrages, enseignes. */
-export function construireFond(f: Fond, carte: Carte): THREE.Group {
+export const construireFond = (f: Fond, carte: Carte): THREE.Group => finir(etapesFond(f, carte));
+export function* etapesFond(f: Fond, carte: Carte): Etapes<THREE.Group> {
   const k = new Chantier(f, carte), g = new THREE.Group(); g.position.set(f.l.x, k.y0, f.l.z); g.rotation.y = -f.l.cap;
   solsFond(f).forEach(({ r, m }, i) => k.nappe(r, TEINTES[m], i ? 0.004 * i : 0.002));
   if (f.plan) {
     for (const p of f.plan.parcs) if (f.plan.sols[0][1] === "bitume") for (let i = 0; i <= p.n; i++) k.peint(p.u - 2.4, p.u + 2.4, p.w0 + i * 2.5 - 0.05, p.w0 + i * 2.5 + 0.05);
-    BATIR[f.l.genre]?.(k);
+    yield; const parties = BATIR[f.l.genre]?.(k); if (parties) yield* parties; yield;
     if (f.passage) arche(k);
   } else habillerFacade(k);
   const poser = (geo: THREE.BufferGeometry | null, mat: THREE.Material, ombre: boolean) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = ombre; m.receiveShadow = true; g.add(m); };
-  if (f.plan) poser(k.s.geometrie(), MAT_SOL, false);
-  poser(k.a.geometrie(), MAT, true); if (k.verre) poser(k.v.geometrie(), MAT_VITRE, false);
+  yield; if (f.plan) { poser(yield* k.s.fondre(), MAT_SOL, false); yield; }
+  poser(yield* k.a.fondre(), MAT, true); yield; if (k.verre) poser(yield* k.v.fondre(), MAT_VITRE, false);
   if (k.panneaux.length) {
     const uv: number[] = [], N = k.panneaux.length; k.panneaux.forEach((_, i) => { const v0 = 1 - (i + 0.98) / N, v1 = 1 - (i + 0.02) / N; uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1); });
     const e = new THREE.BufferGeometry(); e.setAttribute("position", new THREE.Float32BufferAttribute(k.posPan.flat(), 3)); e.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.add(new THREE.Mesh(e, new THREE.MeshBasicMaterial({ map: textureEnseignes(k.panneaux), side: THREE.DoubleSide })));
@@ -465,20 +472,26 @@ export function construireFond(f: Fond, carte: Carte): THREE.Group {
 }
 
 const VUE = 520, OUBLI = 640;
-/** Fonds d'un monde : construits un par image, le plus proche d'abord, cachés au loin. */
+/** Fonds d'un monde : construits un à la fois, par étapes, le plus proche d'abord, cachés au loin. */
 export class DecorFonds {
   readonly groupe = new THREE.Group(); private faits = new Map<Fond, readonly [THREE.Group, THREE.Group]>(); private carte: Carte; private gares: Gares;
-  constructor(carte: Carte, gares: Gares) { this.carte = carte; this.gares = gares; for (const f of fondsDe(carte)) for (const a of autosFond(f)) silhouetteGaree(a); } // silhouettes prêtes d'avance : pas d'à-coup en approchant
-  private karts = new Map<Fond, Karts>();
+  constructor(carte: Carte, gares: Gares) { this.carte = carte; this.gares = gares; preparer(fondsDe(carte).flatMap((f) => autosFond(f).map((v) => ({ genre: "silhouette", v }) as const))); } // silhouettes demandées d'avance
+  private karts = new Map<Fond, Karts>(); private chantier: { f: Fond; etapes: Etapes<THREE.Group> } | null = null;
   /** `temps` : horloge du monde, pour ce qui bouge. */
-  suivre(x: number, z: number, temps = 0) {
+  suivre(x: number, z: number, temps = 0, tout = false) {
     for (const k of this.karts.values()) k.suivre(x, z, temps);
     let proche: Fond | null = null, dp = VUE;
     for (const f of fondsDe(this.carte)) {
       const d = Math.hypot(f.cx - x, f.cz - z), g = this.faits.get(f);
       if (g) { const v = d < (g[0].visible ? OUBLI : VUE); g[0].visible = g[1].visible = v; } else if (d < dp) { dp = d; proche = f; }
     }
-    if (proche) { const g = construireFond(proche, this.carte); this.faits.set(proche, [g, this.gares.ajouter(placesFond(proche))]); this.groupe.add(g); if (proche.l.genre === "stade" && proche.plan) { const k = new Karts(proche, this.carte); this.karts.set(proche, k); this.groupe.add(k.groupe); } }
+    if (proche && !this.chantier) this.chantier = { f: proche, etapes: this.elever(proche) };
+    const c = this.chantier, r = c && mener(c.etapes, tout); if (!c || !r) return;
+    this.chantier = null; this.groupe.add(r.fini); this.faits.set(c.f, [r.fini, this.gares.ajouter(placesFond(c.f), !tout)]);
+  }
+  private *elever(f: Fond): Etapes<THREE.Group> {
+    const g = yield* etapesFond(f, this.carte); if (f.l.genre !== "stade" || !f.plan) return g;
+    yield; geoKart(true); yield; geoKart(false); yield; const k = new Karts(f, this.carte); this.karts.set(f, k); this.groupe.add(k.groupe); return g;
   }
   mettreNuit(nuit: number) { MAT_VITRE.emissiveIntensity = nuit * 0.75; }
 }

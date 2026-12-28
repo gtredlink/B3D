@@ -1,7 +1,7 @@
 /** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
 import { texteAutonomie } from "./autonomie.ts";
 import { t } from "./langues.ts";
-import { chargeAffichee } from "./panneauEnergie.ts";
+import { chargeVisible } from "./panneauEnergie.ts";
 import { enseigneDe, garagesPour } from "./enseignes.ts";
 import { accrocher, prises, toucher } from "./acces.ts";
 import { type Cible, CALQUES, ciblesDe, dessinerReperes, disposer, type RepereCarte, type VueReperes } from "./reperesCarte.ts";
@@ -34,7 +34,7 @@ export interface ContexteHud {
   limite?: number | null;
   regulateur?: Regulateur;
   /** Consommation moyenne depuis la prise en main et kilomètres restants. */
-  trajet?: { moyenne: number | null; autonomie: number | null };
+  trajet?: { moyenne: number | null; autonomie: number | null; /** Rechargeable : part de l'autonomie faite sur la batterie, km. */ batterie?: number | null };
   /** Kilométrage total du véhicule. */
   kilometrage?: number | null;
   itineraire?: Itineraire | null;
@@ -113,6 +113,7 @@ function tracerRoutes(c: CanvasRenderingContext2D, ctx: ContexteHud, m: { x: num
       couleur: rt.voies >= 4 ? "#f0c35a" : rt.niveau > 0 ? "#e6d8a2" : rt.surface === "bitume" ? "#cbd3de" : rt.surface === "paves" ? "#b4afa5" : "#c4a77d",
     });
   }
+  for (const l of ctx.carte.touriste?.voies ?? []) { if (Math.abs(l[0].x - m.x) > portee + 160 || Math.abs(l[0].z - m.z) > portee + 160) continue; const p = new Path2D(); l.forEach((q, i) => (i ? p.lineTo(X(q.x), Y(q.z)) : p.moveTo(X(q.x), Y(q.z)))); traces.push({ p, l: Math.max(1.8 * dpr, 4 * echelle), couleur: "#aeb8c6", importance: 3 }); }
   const ronds = (ctx.carte.noeuds ?? []).filter((n) => n.giratoire && Math.abs(n.x - m.x) < portee && Math.abs(n.z - m.z) < portee);
   const rond = (n: (typeof ronds)[number], l: number, couleur: string) => {
     const g = n.giratoire!;
@@ -161,7 +162,7 @@ function tracerItineraire(c: CanvasRenderingContext2D, it: Itineraire | null | u
 const hybride = (m: Vehicule) => (m.fiche as Voiture["fiche"]).hybride ? m as unknown as Voiture : null;
 /** « D3 » : mode de boîte puis rapport engagé ; en manuel, le rapport seul. Hybride à variation continue : « D ». */
 const texteKilometrage = (ctx: ContexteHud) => ctx.kilometrage == null ? "" : `${t("total")} ${ctx.kilometrage < 100 ? ctx.kilometrage.toFixed(1).replace(".", ",") : Math.floor(ctx.kilometrage).toLocaleString("fr-FR")} km`;
-const textesTrajet = (ctx: ContexteHud): [string, string] => [ctx.trajet?.moyenne != null ? `${t("moy.")} ${ctx.trajet.moyenne.toFixed(1).replace(".", ",")}` : "", ctx.trajet?.autonomie != null ? `${t("reste")} ${texteAutonomie(ctx.trajet.autonomie)}` : ""];
+const textesTrajet = (ctx: ContexteHud): [string, string] => [ctx.trajet?.moyenne != null ? `${t("moy.")} ${ctx.trajet.moyenne.toFixed(1).replace(".", ",")}` : "", ctx.trajet?.autonomie != null ? `${(ctx.trajet.batterie ?? 0) >= 0.5 ? "" : `${t("reste")} `}${texteAutonomie(ctx.trajet.autonomie, ctx.trajet.batterie)}` : ""];
 const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? (m.energie?.niveau ? "B" : "D") : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport || (m as { recul?: boolean }).recul ? "R" : "N";
 const etapeMission = (m: MissionLivraison) => {
   const prise = m.statut === "a_recuperer";
@@ -543,7 +544,7 @@ export class Hud {
   private dessinerBatterie(m: Vehicule, x: number, bx: number, y: number, w: number, dpr: number) {
     const h = hybride(m);
     if (!h) return;
-    const c = this.c, charge = chargeAffichee(h.batterie);
+    const c = this.c, charge = chargeVisible(h);
     c.save();
     c.font = `700 ${8 * dpr}px ${POLICE}`;
     c.fillStyle = GRIS; c.textAlign = "left"; c.textBaseline = "middle";

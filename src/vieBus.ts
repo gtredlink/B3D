@@ -29,7 +29,7 @@ const etat = (v: Vehicule, acceleration = 0): EtatBus => ({ x: v.x, z: v.z, cap:
 const minutes = (s: number) => { const t = Math.round(Math.abs(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 const placesDe = (v: Vehicule) => (v.genre === "voiture" ? (v.fiche as FicheVoiture).bus?.places ?? 0 : 0);
 /** Temps de calcul accordé par image à la préparation des lignes, ms. */
-const BUDGET = 4;
+const BUDGET = 2;
 
 export class VieBus {
   encours: DeroulementBus | null = null; lignes: Ligne[] = []; dessertes: Desserte[] = []; private hote: HoteBus; private carte: Carte | null = null; private res: ReseauBus | null = null; private calcul: Generator<void, Ligne[]> | null = null;

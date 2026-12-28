@@ -7,7 +7,7 @@ import { matiereMoto, verreMoto } from "./motoFormes.ts";
 import { fondre } from "./motoFondue.ts";
 import { tubes } from "./motoFroissage.ts";
 import { ovaliser, plat, PliFourche, reculRoue, torsion, voile } from "./motoPli.ts";
-import type { FicheMoto } from "./motos.ts";
+import { type FicheMoto, MOTOS } from "./motos.ts";
 import { creerOmbreUsager } from "./ombres.ts";
 import { Moto } from "./physique/moto.ts";
 
@@ -24,9 +24,20 @@ interface Figee {
 const figees = new Map<string, Figee>();
 
 const CASQUES = [0x1b1d22, 0xb92f2a, 0xd9dbde, 0x274a8c, 0xe08a1e, 0x5b626b, 0x2f6b4a];
+const rangTeinte = (f: FicheMoto, teinte: number) => (teinte % 2 ? 1 + ((f.masse | 0) % 4) : 0), ficheMoto = (id: string) => MOTOS.find((m) => m.id === id)!, cleMoto = (f: FicheMoto, teinte: number) => `${f.id}-${rangTeinte(f, teinte)}`;
+/** Motos d'exposition venues de l'usine, prises une seule fois. */
+const expos = new Map<string, Figee>();
+// Guichet de l'usine (`usine.ts`)
+export const fabriquerMoto = (id: string, teinte: number): unknown => batir(ficheMoto(id), teinte);
+export const motoPrete = (id: string, teinte: number, expo: boolean) => figees.has(cleMoto(ficheMoto(id), teinte)) || (expo && expos.has(id));
+export function deposerMoto(o: unknown, id: string, teinte: number, expo: boolean) { if (expo) expos.set(id, o as Figee); else figees.set(cleMoto(ficheMoto(id), teinte), o as Figee); }
 function figer(f: FicheMoto, teinte: number, garder = true): Figee {
-  const k = teinte % 2 ? 1 + ((f.masse | 0) % 4) : 0, cle = `${f.id}-${k}`, deja = figees.get(cle);
-  if (deja) return deja;
+  const cle = cleMoto(f, teinte), deja = figees.get(cle); if (deja) return deja;
+  if (!garder) { const e = expos.get(f.id); if (e) { expos.delete(f.id); return e; } return batir(f, teinte); }
+  const r = batir(f, teinte); figees.set(cle, r); return r;
+}
+function batir(f: FicheMoto, teinte: number): Figee {
+  const k = rangTeinte(f, teinte);
   const veste = VESTES[k], couleur = PEINTURES[k] || f.visuel.couleur, fiche = { ...f, visuel: { ...f.visuel, couleur, piloteCouleur: veste, casque: CASQUES[(k + (f.masse | 0)) % CASQUES.length] } };
   const modele = new ModeleMoto(fiche), m = new Moto(fiche);
   m.x = m.z = m.cap = 0; m.y = f.cgHauteur; m.u = 16; // en route : les pieds sont sur les repose-pieds
@@ -61,7 +72,6 @@ function figer(f: FicheMoto, teinte: number, garder = true): Figee {
     roues: roues.map((o) => { const p = lieu(o), g = fondre([o], dz).translate(-p.x, -p.y, -p.z); g.userData.partage = true; return { geo: g, y: p.y, z: p.z }; }),
     feu, halo, lueur, clignos: [deux(-1), deux(1)], couleur, veste, r: f.rayonArriere,
   };
-  if (garder) figees.set(cle, r);
   return r;
 }
 

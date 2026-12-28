@@ -54,8 +54,9 @@ export function anomaliesFiche(f: Fiche): string[] {
     dire(f.ralenti > 500 && f.ralenti < f.rupteur * 0.25, `ralenti ${f.ralenti}`);
     if (voix.cylindree) {
       const l = voix.cylindree / 1000, turbo = voix.suralimente || voix.compresseur, deux = /2 temps/.test(f.architecture), diesel = /diesel/i.test(f.architecture);
+      const prise = Boolean((f as FicheVoiture).hybride?.prise); // la fiche donne le couple des deux moteurs réunis, et l'électrique d'une rechargeable est le plus fort
       const atmo = diesel && !turbo; // un diesel atmosphérique donne 55 à 75 N·m et 25 à 45 ch par litre
-      const [n0, n1] = atmo ? [50, 85] : turbo || diesel ? [70, 270] : deux ? [90, 200] : [45, 125], [c0, c1] = atmo ? [22, 50] : turbo || diesel ? [35, 260] : deux ? [120, 300] : [25, 235];
+      const [n0, n1] = atmo ? [50, 85] : turbo || diesel ? [70, 270] : deux ? [90, 200] : [45, prise ? 165 : 125], [c0, c1] = atmo ? [22, 50] : turbo || diesel ? [35, 260] : deux ? [120, 300] : [25, 235];
       dire(nm / l >= n0 && nm / l <= n1, `couple au litre ${(nm / l).toFixed(0)} N·m/L (attendu ${n0} à ${n1})`);
       dire(p.ch / l >= c0 && p.ch / l <= c1, `puissance au litre ${(p.ch / l).toFixed(0)} ch/L (attendu ${c0} à ${c1})`);
     }

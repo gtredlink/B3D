@@ -1,0 +1,53 @@
+/** Devis de l'atelier : ce que le diagnostic a trouvé, ligne par ligne, avec son prix. Logique pure ; l'affichage est dans `main.ts`. */
+import { remiser } from "./enseignes.ts";
+import { type Carnet, coutElec, detailEntretien, type Elec, ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
+import { aPrelever, type Difficulte, type Facture } from "./valeur.ts";
+
+export type Urgence = "maintenant" | "bientot" | "attendre";
+export const URGENCES: Record<Urgence, string> = { maintenant: "À faire maintenant", bientot: "À faire bientôt", attendre: "Peut attendre" };
+export interface LigneDevis {
+  cle: Organe | Elec | "choc";
+  nom: string; etat: string; effet: string;
+  piece: number; main: number;
+  /** Retiré par le tarif du garage, et pris en charge par l'assurance ou la difficulté. */
+  remise: number; assurance: number;
+  prix: number;
+  urgence: Urgence;
+}
+export interface Demande {
+  carnet: Carnet; elecs: readonly Elec[]; electrique: boolean; sansEmbrayage: boolean;
+  /** Prix neuf du véhicule. */
+  neuf: number;
+  facture: Facture; credits: number; difficulte: Difficulte;
+  tarifs: { reparation: number; entretien: number };
+}
+/** Nom d'un organe pour ce véhicule : ni vidange ni embrayage sur une électrique. */
+export const nomElement = (k: Organe | Elec, electrique: boolean, sansEmbrayage: boolean) => (k in ELECS ? ELECS[k as Elec].nom : k === "revision" && electrique ? "Révision" : k === "transmission" && sansEmbrayage ? "Transmission" : ORGANES[k as Organe].nom);
+/** Part de main-d'œuvre d'une réparation de choc. */
+const MAIN_CHOC = 0.4;
+
+export function etablirDevis(d: Demande): LigneDevis[] {
+  const l: LigneDevis[] = [];
+  if (d.facture.total > 0) {
+    // Le prélèvement suit l'assurance, la difficulté et le tarif du garage : le devis annonce exactement ce qui sera payé.
+    const plein = aPrelever(d.facture, d.credits, d.difficulte), prix = aPrelever(d.facture, d.credits, d.difficulte, d.tarifs.reparation), main = Math.round((d.facture.total * MAIN_CHOC) / 10) * 10;
+    l.push({ cle: "choc", nom: "Réparation du choc", etat: `Touché : ${d.facture.lignes.map((x) => x.nom).join(", ")}`, effet: "Tenue de route, moteur ou carrosserie touchés", piece: d.facture.total - main, main, remise: plein - prix, assurance: d.facture.total - plein, prix, urgence: "maintenant" });
+  }
+  const ligne = (cle: Organe | Elec, etat: string, effet: string, p: { piece: number; main: number }, urgence: Urgence) => {
+    const total = p.piece + p.main, prix = remiser(total, d.tarifs.entretien);
+    l.push({ cle, nom: nomElement(cle, d.electrique, d.sansEmbrayage), etat, effet, ...p, remise: total - prix, assurance: 0, prix, urgence });
+  };
+  for (const k of LISTE_ORGANES) {
+    const u = d.carnet.use[k]; if (u < 0.4) continue;
+    ligne(k, u >= 1 ? "Échéance dépassée" : `Usé à ${Math.round(u * 100)} %`, k === "revision" && d.electrique ? "Liquides et filtre d'habitacle à remplacer" : ORGANES[k].dire, detailEntretien(k, d.neuf), u >= 1 ? "maintenant" : u >= 0.8 ? "bientot" : "attendre");
+  }
+  for (const k of d.elecs) {
+    const e = d.carnet.elec[k]; if (e.mal <= 0 && e.use < 1) continue;
+    ligne(k, e.mal >= 1 ? "En panne" : e.mal > 0 ? "Panne qui va et vient" : "Pièce âgée, encore bonne", ELECS[k].dire, coutElec(k, d.neuf), e.mal >= 1 ? "maintenant" : e.mal > 0 ? "bientot" : "attendre");
+  }
+  const rang = { maintenant: 0, bientot: 1, attendre: 2 };
+  return l.sort((a, b) => rang[a.urgence] - rang[b.urgence]);
+}
+export const totalDevis = (l: readonly LigneDevis[], choix: ReadonlySet<string>) => l.reduce((s, x) => s + (choix.has(x.cle) ? x.prix : 0), 0);
+/** Lignes cochées d'avance : tout ce qui presse. */
+export const choixConseille = (l: readonly LigneDevis[]) => new Set<string>(l.filter((x) => x.urgence !== "attendre").map((x) => x.cle));

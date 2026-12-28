@@ -363,7 +363,7 @@ function feutrer(p: ProfilMoteur): ProfilMoteur {
     ...p, freqDebut: p.freqDebut * 0.86, freqPot: p.freqPot * 0.88, h2: p.h2 * 0.6, h3: p.h3 * 0.35, pulseGain: p.pulseGain * 0.42,
     ordresGain: p.ordresGain.map((g, i) => g * [1.1, 0.8, 0.4, 0.2][i]), harmoniqueGain: p.harmoniqueGain * 0.4,
     grain: 0.08, admission: 0, metal: 0, souffle: p.souffle * 0.3, pop: 0,
-    bodyDb: 3, barkHz: p.barkHz * 0.7, barkDb: -5, cutoffBase: 420, cutoffMax: 980, gain: p.gain * 0.6,
+    bodyDb: 3, barkHz: p.barkHz * 0.7, barkDb: -5, cutoffBase: 540, cutoffMax: 1000, gain: p.gain * 0.6,
   };
 }
 
@@ -595,7 +595,7 @@ export class SyntheMoteur {
       this.gearPhase = (this.gearPhase + (fBase * 2.48) / this.sr) % 1;
       const onduleur = Math.sin(this.elecPhase * 6.2831853) * 0.65;
       const reducteur = Math.sin(this.gearPhase * 6.2831853) * 0.08;
-      const env = Math.min(1, vitesse / 12) * (0.28 + 0.72 * charge);
+      const env = Math.min(1, vitesse / 12) * (0.42 + 0.58 * charge);
       return (onduleur + reducteur) * env * p.gain;
     }
 

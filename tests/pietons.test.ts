@@ -142,26 +142,35 @@ test("enfants : toujours avec un adulte, jamais hors du trottoir, jamais touché
 test("cour d'école : les enfants n'en sortent pas et un véhicule qui y fonce ne touche personne", () => {
   const deco = avecFonds(carte, donnees), f = fondsDe(deco).find((q) => q.l.genre === "ecole")!; assert.ok(f.plan);
   const [r] = f.plan!.sols.find(([, m]) => m === "cour")!, murs = obstaclesFond(f), local = (x: number, z: number) => { const s = Math.sin(f.l.cap), c = Math.cos(f.l.cap), dx = x - f.l.x, dz = z - f.l.z; return [c * dx + s * dz - f.x0, (c * dz - s * dx - f.z0) * f.m]; };
-  let vus = 0;
-  for (const vitesse of [0, 5, 12, 22, 35]) for (let angle = 0; angle < 6; angle++) {
-    const F = new Flaneurs(deco, [f]); F.heure = 16.5; for (let i = 0; i < 120 + angle * 40; i++) F.pas(1 / 60, f.cx, f.cz, 1, []);
-    const petits = F.gens.filter((g) => g.actif && g.tenue.age === "enfant"); vus = Math.max(vus, petits.length);
-    for (const cible of petits) {
-      const a = angle * 1.05 + 0.3, dx = Math.sin(a), dz = -Math.cos(a), recul = vitesse * 2.6 + 5, m: Menace = { x: cible.x - dx * recul, z: cible.z - dz * recul, vx: dx * vitesse, vz: dz * vitesse, cap: a, dl: 0.95, dL: 2.3 };
-      const dessus = new Set(petits.filter((e) => e !== cible && Math.hypot(e.x - m.x, e.z - m.z) < 5 + vitesse));
-      for (let i = 0; i < 60 * (vitesse ? (1.6 * recul) / vitesse : 3); i++) {
-        m.x += m.vx / 60; m.z += m.vz / 60; F.pas(1 / 60, f.cx, f.cz, 1, [m]);
-        for (const e of petits) {
-          const [u, w] = local(e.x, e.z); assert.ok(u > r[0] && u < r[1] && w > r[2] && w < r[3], `enfant hors de la cour (${u.toFixed(1)}, ${w.toFixed(1)})`);
-          assert.ok(!murs.some((o) => o.forme === "boite" && dansBoite(o, e.x, e.z)), "enfant dans un mur");
-          if (!dessus.has(e)) assert.ok(!touche(m, e.x, e.z), `${vitesse} m/s, angle ${a.toFixed(1)} : enfant touché à (${u.toFixed(1)}, ${w.toFixed(1)})`);
+  // Graines fixes pour rendre le test reproductible (4 reproduisait l'entrée dans une clôture).
+  const random = Math.random;
+  try {
+    for (const graine of [1, 4, 7]) {
+      Math.random = hasard(graine);
+      let vus = 0;
+      for (const vitesse of [0, 5, 12, 22, 35]) for (let angle = 0; angle < 6; angle++) {
+        const F = new Flaneurs(deco, [f]); F.heure = 16.5; for (let i = 0; i < 120 + angle * 40; i++) F.pas(1 / 60, f.cx, f.cz, 1, []);
+        const petits = F.gens.filter((g) => g.actif && g.tenue.age === "enfant"); vus = Math.max(vus, petits.length);
+        for (const cible of petits) {
+          const a = angle * 1.05 + 0.3, dx = Math.sin(a), dz = -Math.cos(a), recul = vitesse * 2.6 + 5, m: Menace = { x: cible.x - dx * recul, z: cible.z - dz * recul, vx: dx * vitesse, vz: dz * vitesse, cap: a, dl: 0.95, dL: 2.3 };
+          const dessus = new Set(petits.filter((e) => e !== cible && Math.hypot(e.x - m.x, e.z - m.z) < 5 + vitesse));
+          for (let i = 0; i < 60 * (vitesse ? (1.6 * recul) / vitesse : 3); i++) {
+            m.x += m.vx / 60; m.z += m.vz / 60; F.pas(1 / 60, f.cx, f.cz, 1, [m]);
+            for (const e of petits) {
+              const [u, w] = local(e.x, e.z); assert.ok(u > r[0] && u < r[1] && w > r[2] && w < r[3], `graine ${graine} : enfant hors de la cour (${u.toFixed(1)}, ${w.toFixed(1)})`);
+              assert.ok(!murs.some((o) => o.forme === "boite" && dansBoite(o, e.x, e.z)), `graine ${graine} : enfant dans un mur`);
+              if (!dessus.has(e)) assert.ok(!touche(m, e.x, e.z), `graine ${graine} : ${vitesse} m/s, angle ${a.toFixed(1)} : enfant touché à (${u.toFixed(1)}, ${w.toFixed(1)})`);
+            }
+          }
+          for (let i = 0; i < 45; i++) F.pas(1 / 60, f.cx, f.cz, 1, []);
         }
       }
-      for (let i = 0; i < 45; i++) F.pas(1 / 60, f.cx, f.cz, 1, []);
+      assert.ok(vus >= 6, `graine ${graine} : ${vus} enfants dans la cour`);
     }
+    const F = new Flaneurs(deco, [f]); F.heure = 23; F.pas(1 / 60, f.cx, f.cz, 1, []); assert.ok(F.gens.every((g) => !g.actif || g.tenue.age !== "enfant"), "cour habitée la nuit");
+  } finally {
+    Math.random = random;
   }
-  assert.ok(vus >= 6, `${vus} enfants dans la cour`);
-  const F = new Flaneurs(deco, [f]); F.heure = 23; F.pas(1 / 60, f.cx, f.cz, 1, []); assert.ok(F.gens.every((g) => !g.actif || g.tenue.age !== "enfant"), "cour habitée la nuit");
 });
 
 test("dépannage : véhicule cassé reconnu, prix selon la distance, jamais plus que le portefeuille", () => {

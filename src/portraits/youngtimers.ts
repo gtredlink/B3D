@@ -156,6 +156,7 @@ export const YOUNGTIMERS: Record<string, Portrait> = {
     pieces: (o) => { o.visiere(3.05, 3.215, -0.020, 0.028, -0.03, M.PEINTURE, o.ca.couleur, 10); tube(o, 0.430, 0.255, 0.032, 0.050, [1]); },
   },
   isar23: { archesPleines: true, sansAntenne: true,
+    ailes: [0.048, 0.07, true],
     // Berline de course homologuée : nez vertical à quatre phares ronds, ailes carrées, jupes, malle rehaussée et aileron en arche.
     profil: [[0, 0.690], [0.02, 0.765, 0.015], [0.10, 0.805, 0.05], [0.60, 0.862, 0.25], [1.405, 0.930, 0.05], [2.01, 1.272, 0.12], [2.40, 1.320, 0.3], [2.78, 1.312, 0.25], [3.04, 1.262, 0.12], [3.55, 0.992, 0.07], [3.95, 0.978, 0.1], [4.24, 0.965, 0.03], [4.345, 0.87]],
     ceinture: [[0, 0.695], [0.10, 0.785, 0.06], [0.60, 0.838, 0.25], [1.40, 0.875, 0.4], [2.40, 0.888, 0.4], [3.30, 0.912, 0.3], [3.95, 0.915, 0.2], [4.24, 0.895, 0.04], [4.345, 0.83]],
@@ -177,10 +178,9 @@ export const YOUNGTIMERS: Record<string, Portrait> = {
       filetFace(o, -1, [[0, 0.192], [0.79, 0.192]], 0.010, joint);
       cr.plaque(-1, 0.450, 0.26, 0.054, P.PC_AV);
       // Ailes carrées : méplat au-dessus de chaque roue, jupe basse, baguette fine.
-      const { c } = o.ca, ombre = sombre(caisse, 0.62);
-      for (const z of [c.zEssAv - c.zAv, c.zEssAr - c.zAv]) filetFlanc(o, [[z - 0.40, 0.680], [z - 0.32, 0.742], [z + 0.32, 0.742], [z + 0.42, 0.660]], 0.012, ombre);
-      zone(-1, { cote: [[1.17, 0.05], [2.98, 0.05], [2.98, 0.205], [1.17, 0.205]] }, M.PEINTURE, ombre); filetFlanc(o, [[1.16, 0.262], [2.98, 0.262]], 0.007, joint);
-      filetFlanc(o, [[1.17, 0.560], [2.96, 0.560]], 0.016, BRUT);
+      const ombre = sombre(caisse, 0.62);
+      zone(-1, { cote: [[1.17, 0.05], [2.98, 0.05], [2.98, 0.205], [1.17, 0.205]] }, M.PEINTURE, ombre); filetFlanc(o, [[1.26, 0.262], [2.78, 0.262]], 0.007, joint);
+      filetFlanc(o, [[1.26, 0.560], [2.78, 0.560]], 0.016, BRUT);
       flanc(-1, rect(1.205, 1.265, 0.652, 0.684), M.CLIGNO, ORANGE);
       // Feux horizontaux à étage : orange dehors, rouge, blanc dedans ; malle à arête haute.
       zone(1, { face: rect(0.400, 1.1, 0.655, 0.812), cote: fin }, M.LAQUE, GRENAT);

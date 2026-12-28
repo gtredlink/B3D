@@ -7,8 +7,15 @@
  */
 import type { Obstacle } from "./chocs.ts";
 import { centreObstacle } from "./chocs.ts";
+import { CHAMPS_POSES } from "./carte/champsPoses.ts";
+import { MONDES_PRETS } from "./carte/mondeProcedural.ts";
+import { alea } from "./hasard.ts";
+import { avecChamps, type Champs, semerChamps } from "./champs.ts";
+import { avecChemins } from "./chemins.ts";
+import { avecHameaux, type Habitations, placerHabitations } from "./habitations.ts";
+import { PLAN_FERME } from "./planFerme.ts";
 import type { Biome, Carte, DonneesMonde, PointRoute, TronconRoute } from "./carte/types.ts";
-import { type Fond, facettes, fondsDe, habiller, localDe, mondeDe, type Plan, type Repere, retenirFonds } from "./fondLieux.ts";
+import { type Fond, facettes, fondsDe, habiller, localDe, mondeDe, type Rect, type Repere, retenirFonds } from "./fondLieux.ts";
 
 export interface Rond { x: number; z: number; r: number }
 export type Espece = "vache" | "mouton" | "cheval";
@@ -21,35 +28,18 @@ export interface Massif extends Rond { graine: number; phases: readonly [number,
 export interface Peuplement { n: number; t: Float32Array; buissons: Float32Array; nb: number; lisiere: Float32Array; nl: number; fini: boolean }
 export const PAS_ARBRE = 7, OUVERTURE = 5.5;
 
-export interface Campagne { fermes: readonly Ferme[]; enclos: readonly Enclos[]; massifs: readonly Massif[]; facette: (x: number, z: number) => number; /** Arbres d'un massif, semés au besoin : `ms` borne le travail de cet appel. */ peuplement(m: Massif, ms?: number): Peuplement; /** Massif qui couvre le point, et sa profondeur (0 en lisière, 1 au cœur). */ foret(x: number, z: number): { m: Massif; k: number } | null; /** Arbre de forêt à moins de `r` mètres. */ tronc(x: number, z: number, r: number): { x: number; z: number } | null }
+export interface Campagne { champs: Champs; habitations: Habitations; fermes: readonly Ferme[]; enclos: readonly Enclos[]; massifs: readonly Massif[]; facette: (x: number, z: number) => number; /** Arbres d'un massif, semés au besoin : `ms` borne le travail de cet appel. */ peuplement(m: Massif, ms?: number): Peuplement; /** Massif qui couvre le point, et sa profondeur (0 en lisière, 1 au cœur). */ foret(x: number, z: number): { m: Massif; k: number } | null; /** Arbre de forêt à moins de `r` mètres. */ tronc(x: number, z: number, r: number): { x: number; z: number } | null }
 
 const CAMPAGNES = new WeakMap<Carte, Campagne>();
 export const campagneDe = (c: Carte): Campagne | null => CAMPAGNES.get(c) ?? null;
 
-export function alea(graine: number) {
-  let a = graine >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+export { alea };
 
 /** Écarte les terrains (fermes, enclos, massifs) trop près de points occupés : garages, concessions, arrêts… */
 export const ecarter = <T extends Rond>(terrains: readonly T[], occupes: readonly { x: number; z: number; r?: number }[], marge = 12): T[] =>
   terrains.filter((t) => !occupes.some((o) => Math.hypot(o.x - t.x, o.z - t.z) < t.r + (o.r ?? 30) + marge));
 
-/** Cour ouverte sur la route : maison à gauche, grange au fond, hangar à droite, silo et ballots. */
-export const PLAN_FERME: Plan = {
-  P: 41, w0: -21, w1: 21, acces: 0, entree: 0,
-  sols: [[[0, 27, -10.5, 13], "gravier"]],
-  boites: [
-    [[6, 14, -20, -11], "un bâtiment"], [[27.4, 39.5, -13, 6], "un bâtiment"], [[7, 20, 13.8, 20.6], "un bâtiment"],
-    [[29.8, 34.2, 9.6, 14], "le silo"], [[23, 26.4, 14, 20.4], "les ballots de paille"], [[17.6, 21.6, 7.4, 9.8], "le tracteur"], [[16.4, 20.6, -13.6, -12.2], "les ballots de paille"],
-  ],
-  parcs: [], autos: [[10, -8.6, 90, "pickup"]],
-  gens: [
-    { pts: [[4, -3], [15, -4.6], [25.6, -5], [25.6, 4]] }, { pts: [[15.6, 11], [22.6, 11.4], [22.8, 5.4]] },
-    { pts: [[15.4, -9.4]], pose: "discute", vers: 90 }, { pts: [[15.4, -8.5]], pose: "discute", vers: -90 }, { pts: [[8, 4], [13, 10], [6, 10]], enfant: true },
-  ],
-  pente: 0.13,
-};
+export { PLAN_FERME };
 
 const rayonTerrain = (f: { x0: number; x1: number; z0: number; z1: number }) => Math.hypot(f.x1 - f.x0, f.z1 - f.z0) / 2;
 const ESPECES: Partial<Record<Biome, readonly Espece[]>> = { plaine: ["vache", "vache", "mouton", "cheval"], cote: ["mouton", "mouton", "cheval"], foret: ["cheval", "vache"], montagne: ["vache", "mouton"], canyon: ["cheval", "mouton"] };
@@ -63,9 +53,10 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
   if (d.reel || !carte.bordRoute) return carte;
   const h = alea(d.graine * 7919 + 0xca3b), bord = carte.bordRoute, lieux = fondsDe(carte), facette = facettes(carte);
   const prendre = <T extends { x: number; z: number }>(l: readonly T[] | undefined, r: number | ((o: T) => number)): Rond[] => (l ?? []).map((o) => ({ x: o.x, z: o.z, r: typeof r === "number" ? r : r(o) }));
+  const ronds = prendre(d.batiments, (b) => Math.hypot(b.largeur, b.profondeur) / 2 + 5), carrefours = prendre(d.noeuds, (n) => (n.rayon ?? 12) + 32), larges = new Set([...ronds, ...carrefours]);
   const pris: Rond[] = [
     ...prendre(d.stations, 34), ...prendre(d.garages, 34), ...prendre(d.concessions ?? [], 46), ...prendre(d.relais, 22), ...prendre(d.lieux, 22), ...lieux.map((f) => ({ x: f.cx, z: f.cz, r: f.r + 3 })),
-    ...prendre(d.batiments, (b) => Math.hypot(b.largeur, b.profondeur) / 2 + 5), ...prendre(d.departs, 40), ...prendre(d.noeuds, (n) => (n.rayon ?? 12) + 32), ...occupes.map((o) => ({ x: o.x, z: o.z, r: o.r ?? 30 })),
+    ...ronds, ...prendre(d.departs, 40), ...carrefours, ...occupes.map((o) => ({ x: o.x, z: o.z, r: o.r ?? 30 })),
   ];
   // Ouvrages et circuit : rien de semé dessous ni dans les dégagements
   const ouvrages: Rond[] = [];
@@ -136,6 +127,13 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
     if (bon) massifs.push({ x: c.x, z: c.z, r: R * 1.4, graine: g, phases: ph, essences: [E[0], E[1]], part: E[2] });
   }
 
+  // ===== Maisons, hameaux et chemins : tirages à part, sur les places restées libres =====
+  const habitations = placerHabitations(carte, d, {
+    h: alea(d.graine * 104729 + 0x7a11), pluie, facette, libre, ranger, fermes, ronds: [...pris.filter((o) => !larges.has(o)), ...prendre(d.noeuds, (n) => (n.rayon ?? 12) + 5), ...ouvrages],
+    pris: [...fermes.map((f) => ({ l: f.fond.l, rect: [0, f.fond.x0 + f.fond.plan!.P, PLAN_FERME.w0, PLAN_FERME.w1] as Rect })), ...enclos.map((e) => ({ l: e.l, rect: [e.x0, e.x1, e.z0, e.z1] as Rect }))],
+  });
+  fermes.push(...habitations.fermes); const { reseau } = habitations;
+
   // ===== Forêts : arbres semés à l'approche, les mêmes pour le rendu et les chocs =====
   const grilleM = new Map<number, Massif[]>(), caseM = (x: number, z: number) => cle(Math.floor(x / 200), Math.floor(z / 200));
   for (const m of massifs) for (let i = Math.floor((m.x - m.r) / 200); i <= Math.floor((m.x + m.r) / 200); i++) for (let j = Math.floor((m.z - m.r) / 200); j <= Math.floor((m.z + m.r) / 200); j++) { const k = cle(i, j), l = grilleM.get(k); if (l) l.push(m); else grilleM.set(k, [m]); }
@@ -143,17 +141,26 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
   const profondeur = (m: Massif, x: number, z: number) => { const dx = x - m.x, dz = z - m.z, a = Math.atan2(dz, dx), [p, q, s] = m.phases; return 1 - Math.hypot(dx, dz) / ((m.r / 1.4) * (1 + 0.2 * Math.sin(2 * a + p) + 0.12 * Math.sin(3 * a + q) + 0.07 * Math.sin(7 * a + s))); };
   const RES = { m: null as unknown as Massif, k: 0 };
   const foret = (x: number, z: number) => { for (const m of grilleM.get(caseM(x, z)) ?? []) { const k = profondeur(m, x, z); if (k > 0) { RES.m = m; RES.k = k; return RES; } } return null; };
+  // Champs autour des habitations, une fois les forêts connues
+  const cote = (c: number) => c + (h2() < 0.5 ? 0 : Math.PI / 2), h2 = alea(d.graine * 60013 + 0xc4a3), champs = semerChamps(carte, {
+    h: h2, graine: d.graine * 7331 + 0x51ab, poses: MONDES_PRETS.some((m) => m.id === d.id && m.graine === d.graine) ? CHAMPS_POSES[d.id] ?? null : null, reseau, facette, foret: (x, z) => foret(x, z) !== null, sites: [
+      ...fermes.map((f) => ({ x: f.x, z: f.z, cap: cote(f.fond.l.cap), n: 4 })), ...habitations.hameaux.map((q) => ({ x: q.x, z: q.z, cap: cote(q.maisons[0].fond.l.cap), n: 4 })),
+      ...habitations.maisons.filter((m) => m.acces === "chemin").map((m) => ({ x: m.x, z: m.z, cap: cote(m.fond.l.cap), n: m.graine % 3 ? 1 : 2 })),
+    ] });
 
   interface Etat { p: Peuplement; ligne: number; N: number; h: () => number; pts: { x: number; z: number; recul: number }[]; pris: Rond[] }
   const etats = new Map<Massif, Etat>(), troncs = new Map<number, Obstacle[]>(), caseT = (x: number, z: number) => (Math.floor(x / 24) + 4096) * 8192 + Math.floor(z / 24) + 4096;
+  // Points de route rangés par cases de 400 m : un massif ne relit pas toute l'île
+  const routesPar = new Map<number, [TronconRoute, number][]>(); for (const r of d.routes) for (let i = 0; i < r.points.length; i += 2) { const p = r.points[i], k = Math.floor(p.x / 400) * 8192 + Math.floor(p.z / 400), l = routesPar.get(k); if (l) l.push([r, i]); else routesPar.set(k, [[r, i]]); }
   const peuplement = (m: Massif, ms = Infinity): Peuplement => {
     let e = etats.get(m);
     if (!e) {
       // Recul des arbres : 13 m du bord, plus là où la route tourne, pour voir loin dans le virage
-      const pts: Etat["pts"] = []; for (const r of d.routes) for (let i = 0; i < r.points.length; i += 2) { const p = r.points[i]; if (Math.hypot(p.x - m.x, p.z - m.z) < m.r + 60) pts.push({ x: p.x, z: p.z, recul: r.largeur / 2 + 13 + Math.min(20, Math.max(0, Math.abs(p.courbure) * 1100 - 5)) }); }
+      const pts: Etat["pts"] = [], R = m.r + 60; for (let i = Math.floor((m.x - R) / 400); i <= Math.floor((m.x + R) / 400); i++) for (let j = Math.floor((m.z - R) / 400); j <= Math.floor((m.z + R) / 400); j++) for (const [r, k] of routesPar.get(i * 8192 + j) ?? []) { const p = r.points[k]; if (Math.hypot(p.x - m.x, p.z - m.z) < R) pts.push({ x: p.x, z: p.z, recul: r.largeur / 2 + 13 + Math.min(20, Math.max(0, Math.abs(p.courbure) * 1100 - 5)) }); }
       const N = Math.ceil((2 * m.r) / PAS_ARBRE), p = { n: 0, t: new Float32Array(N * N * 7), buissons: new Float32Array(260 * 5), nb: 0, lisiere: new Float32Array(120 * 2), nl: 0, fini: false };
       etats.set(m, (e = { p, ligne: 0, N, h: alea(m.graine), pts, pris: [] }));
       for (const f of fermes) if (Math.hypot(f.x - m.x, f.z - m.z) < f.r + m.r) e.pris.push(f);
+      for (const f of habitations.maisons) if (Math.hypot(f.x - m.x, f.z - m.z) < f.r + m.r) e.pris.push(f);
       for (const f of enclos) if (Math.hypot(f.x - m.x, f.z - m.z) < f.r + m.r) e.pris.push(f);
       for (const o of pris) if (Math.hypot(o.x - m.x, o.z - m.z) < o.r + m.r) e.pris.push(o);
     }
@@ -170,6 +177,7 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
         let bon = true; for (const o of e.pris) if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + 3) ** 2) { bon = false; break; }
         if (bon) for (const o of e.pts) { const D = (o.x - x) ** 2 + (o.z - z) ** 2, R = arbre ? o.recul : o.recul - 3; if (D < R * R) { bon = false; break; } }
         if (!bon || bord(x, z) < (arbre ? 13 : 10)) continue;
+        const ch = reseau.pres(x, z); if (ch && ch.hors < (arbre ? 2.2 : 1.4)) continue;
         const y = facette(x, z); if (y < 3.4) continue;
         if (!arbre) { if (p.nb < 260) { p.buissons.set([x, y - 0.1, z, 0.55 + 0.75 * b, c], p.nb++ * 5); } if (k < 0.12 && p.nl < 120) p.lisiere.set([x, z], p.nl++ * 2); continue; }
         let gene = false; for (let i = -1; i <= 1 && !gene; i++) for (let w = -1; w <= 1; w++) { const v = carte.plante?.(Math.floor(x / 48) + i, Math.floor(z / 48) + w); if (v && (v.x - x) ** 2 + (v.z - z) ** 2 < 16) { gene = true; break; } } if (gene) continue;
@@ -183,8 +191,8 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
 
   const tronc = (x: number, z: number, r: number) => { for (let i = -1; i <= 1; i += 2) for (let j = -1; j <= 1; j += 2) for (const o of troncs.get(caseT(x + i * r, z + j * r)) ?? []) { const q = o as Rond; if ((q.x - x) ** 2 + (q.z - z) ** 2 < r * r) return q; } return null; };
   // ===== Carte habillée =====
-  const base = habiller(carte, fermes.map((f) => f.fond), lieux, pluie);
-  const clos = enclos.map((e) => ({ e, obs: obstaclesEnclos(e) })), grilleE = new Map<number, typeof clos>();
+  const base = avecChamps(avecHameaux(avecChemins(habiller(carte, [...fermes, ...habitations.maisons].map((f) => f.fond), lieux, pluie), reseau, facette, pluie), d, habitations.hameaux), champs, pluie);
+  const clos = enclos.map((e, i) => ({ e, obs: obstaclesEnclos(e, i) })), grilleE = new Map<number, typeof clos>();
   for (const c of clos) for (let i = Math.floor((c.e.x - c.e.r - 10) / 200); i <= Math.floor((c.e.x + c.e.r + 10) / 200); i++) for (let j = Math.floor((c.e.z - c.e.r - 10) / 200); j <= Math.floor((c.e.z + c.e.r + 10) / 200); j++) { const k = cle(i, j), l = grilleE.get(k); if (l) l.push(c); else grilleE.set(k, [c]); }
   const dansClos = (x: number, z: number, marge: number) => { for (const { e } of grilleE.get(caseM(x, z)) ?? []) { const p = localDe(e.l, x, z); if (p.x > e.x0 - marge && p.x < e.x1 + marge && p.z > e.z0 - marge && p.z < e.z1 + marge) return true; } return false; };
   const out: Carte = {
@@ -199,7 +207,7 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
     plante: base.plante && ((ix, iz) => { const p = base.plante!(ix, iz); return p && dansClos(p.x, p.z, 2) ? null : p; }),
   };
   retenirFonds(out, lieux);
-  CAMPAGNES.set(out, { fermes, enclos, massifs, facette, peuplement, foret, tronc });
+  CAMPAGNES.set(out, { champs, habitations, fermes, enclos, massifs, facette, peuplement, foret, tronc });
   return out;
 }
 
@@ -211,9 +219,14 @@ export function cotesEnclos(e: Enclos): { murs: [number, number, number, number]
 /** Abri et abreuvoir, dans un coin du fond : centre et demi-emprises. */
 export const COINS = { ABRI: { x: 3, z: 5, dx: 1.9, dz: 3.2 }, AUGE: { x: 1.5, z: 5, dx: 0.45, dz: 1.3 } } as const;
 export const abriEnclos = (e: Enclos) => ({ ...COINS.ABRI, x: e.x1 - COINS.ABRI.x, z: e.z0 + COINS.ABRI.z }), auge = (e: Enclos) => ({ ...COINS.AUGE, x: e.x0 + COINS.AUGE.x, z: e.z1 - COINS.AUGE.z });
-export function obstaclesEnclos(e: Enclos): Obstacle[] {
-  const { murs, battant } = cotesEnclos(e), out: Obstacle[] = [];
-  for (const [x1, z1, x2, z2] of [...murs, battant]) { const a = mondeDe(e.l, x1, z1), b = mondeDe(e.l, x2, z2); out.push({ forme: "segment", x1: a.x, z1: a.z, x2: b.x, z2: b.z, r: 0.12, nom: "une clôture" }); }
+/** Travées d'une clôture, dans l'ordre du décor : chacune cède seule. */
+export const traveesEnclos = (e: Enclos): [number, number, number, number][] => cotesEnclos(e).murs.flatMap(([x1, z1, x2, z2]) => { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, z2 - z1) / 3.4)); return Array.from({ length: n }, (_, i): [number, number, number, number] => [x1 + ((x2 - x1) * i) / n, z1 + ((z2 - z1) * i) / n, x1 + ((x2 - x1) * (i + 1)) / n, z1 + ((z2 - z1) * (i + 1)) / n]); });
+/** Rang d'une travée dans toute l'île : `rang de l'enclos × 1000 + travée`. */
+export const TRAVEES = 1000;
+export function obstaclesEnclos(e: Enclos, rang = 0): Obstacle[] {
+  const { battant } = cotesEnclos(e), out: Obstacle[] = [];
+  const seg = ([x1, z1, x2, z2]: readonly number[]) => { const a = mondeDe(e.l, x1, z1), b = mondeDe(e.l, x2, z2); return { forme: "segment" as const, x1: a.x, z1: a.z, x2: b.x, z2: b.z, r: 0.12, nom: "une clôture" }; };
+  traveesEnclos(e).forEach((t, i) => out.push({ ...seg(t), casse: { energie: 1900, masse: 14, hauteur: 1.1 }, mobilier: { famille: "cloture", i: rang * TRAVEES + i } })); out.push(seg(battant));
   for (const q of [abriEnclos(e), auge(e)]) { const p = mondeDe(e.l, q.x, q.z); out.push({ forme: "boite", x: p.x, z: p.z, cap: e.l.cap, dl: q.dx, dL: q.dz, nom: "une clôture" }); }
   return out;
 }

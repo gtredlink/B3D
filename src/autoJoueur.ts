@@ -149,11 +149,11 @@ export class ModeleVoiture {
       const large = t.pneu + (!r.avant && ["supercar", "gt3rs", "muscle"].includes(vis.carrosserie) ? 0.03 : 0);
       const x = t.corps === "barquette"
         ? cote * (f.largeur / 2 - t.pneu * 0.5)
-        : (() => { const fleur = ca.carene.demi(zr) + t.evase * 0.8 - large / 2 - (["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(ca.m.id) ? 0.014 : 0.008); return cote * Math.min(fleur, Math.max(fleur - 0.035, Math.abs(r.l))); })();
+        : (() => { const fleur = ca.carene.demi(zr) + t.evase * 0.8 - large / 2 - (["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(ca.m.id) ? 0.022 : 0.008); return cote * Math.min(fleur, Math.max(fleur - 0.035, Math.abs(r.l))); })();
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
       roue.scale.x = cote;
-      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "4x4", "bronco68", "shizuku", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku"].includes(f.id), r.avant ? 1 : -1), OPAQUE, pivot, false);
+      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "estuaire", "belvedere", "4x4", "bronco68", "shizuku", "shizuku_r", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku"].includes(f.id), r.avant ? 1 : -1), OPAQUE, pivot, false);
       etrier.scale.x = cote; etrier.visible = f.id !== "bronco68"; // 1968 : pas d'étrier apparent
       this.roues.push({ pivot, roue, x, z: -r.a });
     }

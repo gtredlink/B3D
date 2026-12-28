@@ -66,7 +66,7 @@ test("récupération : chaque niveau se sent, et une pédale arrête la voiture 
 test("panneau : consommation électrique signée, charge et capacité de la batterie, et les deux moteurs ensemble", () => {
   assert.deepEqual(chiffresEnergie(15, 100 / 3.6, 0.58, 0.91), ["15,0 kWh/100", "58 % · 0,9 kWh"]);
   assert.equal(chiffresEnergie(-20, 50 / 3.6, 0.5, 60)[0], "−40,0 kWh/100"); assert.equal(chiffresEnergie(0.42, 0, 0.5, 60)[0], "0,4 kW");
-  for (const f of VOITURES.filter((x) => x.hybride)) {
+  for (const f of VOITURES.filter((x) => x.hybride && !x.hybride.prise)) {
     const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.012 }), v = new Voiture(f); v.placer(0, 0, 0, sol, 70 / 3.6); v.batterie = 0.6;
     const vus = new Set<string>(); for (const gaz of [0.05, 0.6, 1, 0]) for (let i = 0; i < 5000; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz }, sol); if (i > 3000) vus.add(etatEnergie(v.energie!, v.tours)); if (i === 2900 && gaz === 0.6) assert.ok(v.energie!.flux.batterie > 3 && v.energie!.flux.essence > 10, `${f.id} : la batterie épaule l'essence dès une accélération moyenne`); }
     assert.ok(vus.has("LES DEUX") && vus.has("RÉCUP."), `${f.id} : ${[...vus]}`);

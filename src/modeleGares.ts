@@ -8,22 +8,28 @@ import { Carene, M, N } from "./autoCoque.ts";
 import { CLIGNO_ETEINT, ENVERS, FEU_MORT, OPAQUE, PHARE_MORT, VERRE } from "./autoMatieres.ts";
 import { coter, planDe, tracer } from "./autoStyles.ts";
 import type { Carte } from "./carte/types.ts";
+import { type Etapes, finir, libre, mener } from "./cadence.ts";
 import { Atelier, toon } from "./formes.ts";
 import { QUALITE, type VehiculeGare } from "./gares.ts";
-import { couleurGaree, garePrete, piecesGarees } from "./modeleVoiture.ts";
+import { autoPrete, couleurGaree, garePrete, piecesGarees } from "./modeleVoiture.ts";
 import { creerOmbreUsager } from "./ombres.ts";
+import { type Commande, prete } from "./usine.ts";
 import { VOITURES } from "./voitures.ts";
 
 export interface PlaceGaree extends VehiculeGare { x: number; z: number; cap: number }
 const BLANC = 0xf3f1ea, SOMBRE = 0x23272f, NUIT = 0x33414a, ROUGE = 0xc8372d;
 const MAT = toon({ vertexColors: true, roughness: 0.78, metalness: 0.04 });
+export { MAT as MAT_SILHOUETTE };
 
 /** Grand logo des flancs : distance au bout avant, hauteur, largeur. */
 const TRIANGLES: Record<string, readonly [number, number, number]> = { emissaire: [4.12, 1.44, 0.8], emissaire_elec: [4.12, 1.44, 0.8], musette: [3.06, 1.38, 0.66] };
 const SILHOUETTES = new Map<string, THREE.BufferGeometry>();
+const cleSilhouette = (v: VehiculeGare) => `${v.fiche ?? v.type}-${couleurGaree(v)}-${v.sorte}`;
+export const silhouettePrete = (v: VehiculeGare) => SILHOUETTES.has(cleSilhouette(v));
+export function deposerSilhouette(v: VehiculeGare, g: THREE.BufferGeometry) { SILHOUETTES.set(cleSilhouette(v), g); }
 /** Silhouette lointaine, avant vers −z, posée en y = 0 : 500 à 800 triangles. */
 export function silhouetteGaree(v: VehiculeGare): THREE.BufferGeometry {
-  const couleur = couleurGaree(v), cle = `${v.fiche ?? v.type}-${couleur}-${v.sorte}`, deja = SILHOUETTES.get(cle); if (deja) return deja;
+  const couleur = couleurGaree(v), cle = cleSilhouette(v), deja = SILHOUETTES.get(cle); if (deja) return deja;
   const f = VOITURES.find((q) => q.id === v.fiche), { L, l, h } = v, a = new Atelier(); let coque: THREE.BufferGeometry | null = null;
   let zAv = -L * 0.3, zAr = L * 0.3, r = f?.rayonRoue ?? 0.35;
   if (!f) {
@@ -94,28 +100,39 @@ export class Gares {
   constructor(carte: Pick<Carte, "hauteurSol">) { this.sol = (x, z) => carte.hauteurSol(x, z); }
   /** Nombre de vrais modèles en scène. */
   get vrais() { let n = 0; for (const p of this.places) if (p.vrai) n++; return n; }
-  /** Pose des véhicules, en silhouette d'abord. Le groupe rendu se cache et se retire d'un bloc. */
-  ajouter(liste: readonly PlaceGaree[]): THREE.Group {
-    const groupe = new THREE.Group(); if (!liste.length) return groupe;
+  /** Lots dont les silhouettes ne sont pas encore posées. */
+  private chantiers: { groupe: THREE.Group; liste: readonly PlaceGaree[]; pret: boolean; etapes: Etapes }[] = [];
+  /** Pose des véhicules, en silhouette d'abord. Le groupe rendu se cache et se retire d'un bloc. `etale` : rempli au fil des images suivantes. */
+  ajouter(liste: readonly PlaceGaree[], etale = false): THREE.Group {
+    const groupe = new THREE.Group(); if (!liste.length) return groupe; this.groupe.add(groupe);
+    const etapes = this.remplir(groupe, liste); if (etale) this.chantiers.push({ groupe, liste, pret: false, etapes }); else finir(etapes); return groupe;
+  }
+  private *remplir(groupe: THREE.Group, liste: readonly PlaceGaree[]): Etapes {
     const o = liste[0], y0 = this.sol(o.x, o.z), inv = new THREE.Matrix4().makeTranslation(-o.x, -y0, -o.z), geos: THREE.BufferGeometry[] = [], places: Omit<Place, "lot">[] = []; let debut = 0;
     groupe.position.set(o.x, y0, o.z);
-    for (const v of liste) { const mat = poserGaree(v, this.sol).premultiply(inv), g = silhouetteGaree(v).clone().applyMatrix4(mat), n = g.getAttribute("position").count; geos.push(g); places.push({ v, mat, debut, n, vrai: null }); debut += n; }
-    const geo = mergeGeometries(geos), ix = new Uint32Array(debut); for (let i = 0; i < debut; i++) ix[i] = i; geo.setIndex(new THREE.BufferAttribute(ix, 1));
+    for (const v of liste) { const mat = poserGaree(v, this.sol).premultiply(inv), g = silhouetteGaree(v).clone().applyMatrix4(mat), n = g.getAttribute("position").count; geos.push(g); places.push({ v, mat, debut, n, vrai: null }); debut += n; yield; }
+    const geo = mergeGeometries(geos); yield; const ix = new Uint32Array(debut); for (let i = 0; i < debut; i++) ix[i] = i; geo.setIndex(new THREE.BufferAttribute(ix, 1));
     const maille = new THREE.Mesh(geo, MAT), lot: Lot = { groupe, maille, places: [] }; maille.castShadow = maille.receiveShadow = true; groupe.add(maille);
     for (const p of places) { const e = { ...p, lot }; lot.places.push(e); this.places.push(e); }
-    this.groupe.add(groupe); return groupe;
   }
-  retirer(groupe: THREE.Group) { for (const p of this.places) if (p.lot.groupe === groupe) { if (p.vrai) this.ranger(p); p.lot.maille.geometry.dispose(); } this.places = this.places.filter((p) => p.lot.groupe !== groupe); this.groupe.remove(groupe); }
-  /** Les plus proches deviennent de vrais véhicules, un seul bâti toutes les quelques images. */
+  retirer(groupe: THREE.Group) { this.chantiers = this.chantiers.filter((c) => c.groupe !== groupe); for (const p of this.places) if (p.lot.groupe === groupe) { if (p.vrai) this.ranger(p); p.lot.maille.geometry.dispose(); } this.places = this.places.filter((p) => p.lot.groupe !== groupe); this.groupe.remove(groupe); }
+  /** Les plus proches deviennent de vrais véhicules, un seul posé toutes les quelques images. */
   suivre(x: number, z: number) {
+    const lot = this.chantiers[0];
+    if (lot) {
+      if (!lot.pret) { lot.pret = true; for (const v of lot.liste) if (!prete({ genre: "silhouette", v }, Math.hypot(v.x - x, v.z - z) * 0.1)) lot.pret = false; }
+      if (!lot.pret) { this.chantiers.push(this.chantiers.shift()!); } else if (mener(lot.etapes)) this.chantiers.shift();
+    }
     if (this.attente > 0) this.attente--;
     if (this.tic++ % 4) return;
-    for (const s of this.semis) { const e = Math.hypot(s.v.x - x, s.v.z - z); if (!s.lot && e < 420) s.lot = this.ajouter([s.v]); else if (s.lot && e > 480) { this.retirer(s.lot); s.lot = null; } }
+    for (const s of this.semis) { const e = Math.hypot(s.v.x - x, s.v.z - z); if (!s.lot && e < 420) s.lot = this.ajouter([s.v], true); else if (s.lot && e > 480) { this.retirer(s.lot); s.lot = null; } }
     const { n, portee } = BORNES_GARES[QUALITE.niveau], d = (p: Place) => Math.hypot(p.v.x - x, p.v.z - z), pres = this.places.filter((p) => p.lot.groupe.visible && d(p) < portee + (p.vrai ? 12 : 0)).sort((a, b) => d(a) - (a.vrai ? 3 : 0) - d(b) + (b.vrai ? 3 : 0)).slice(0, n), garde = new Set(pres);
     for (const p of this.places) if (p.vrai) { if (!garde.has(p)) this.ranger(p); else for (const o of p.vrai.userData.detail as THREE.Object3D[]) o.visible = d(p) < PRES; }
     if (this.attente > 0) return;
-    const manquants = pres.filter((q) => !q.vrai), p = manquants.find((q) => garePrete(q.v)) ?? manquants[0]; if (!p) return;
-    this.attente = garePrete(p.v) ? 6 : 45; // une carrosserie neuve coûte une image longue : jamais deux de suite, et celles qui existent déjà passent d'abord
+    // Les absents sont tous demandés à l'usine ; le premier prêt est posé.
+    const commande = (g: PlaceGaree): Commande => (g.type >= 0 ? { genre: "auto", type: g.type, teinte: g.teinte } : { genre: "expo", id: g.fiche! }), manquants = pres.filter((q) => !q.vrai && (garePrete(q.v) || prete(commande(q.v), d(q))));
+    const p = manquants.find((q) => garePrete(q.v)) ?? manquants[0]; if (!p || !libre()) return;
+    this.attente = garePrete(p.v) || autoPrete(p.v.type, p.v.teinte, p.v.type < 0 ? p.v.fiche! : undefined) ? 6 : 45; // une carrosserie neuve coûte une image longue : jamais deux de suite, et celles qui existent déjà passent d'abord
     const { racine, detail } = vraiModele(p.v); racine.matrixAutoUpdate = false; racine.matrix.copy(p.mat); racine.userData.detail = detail; for (const o of detail) o.visible = d(p) < PRES;
     p.vrai = racine; p.lot.groupe.add(racine); this.montrer(p, false);
   }

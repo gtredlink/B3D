@@ -37,6 +37,8 @@ export class Son {
 
   private turboOsc!: OscillatorNode;
   private turboGain!: GainNode;
+  private turboAigu!: OscillatorNode;
+  private turboAiguGain!: GainNode;
   private dernierTurbo = 0;
   /** Une décharge par lever de pied : réarmée en remettant les gaz. */
   private turboArme = false;
@@ -85,9 +87,12 @@ export class Son {
     comp.ratio.value = 4;
     comp.attack.value = 0.015; // plus court, il suivrait la forme de l'onde grave et la salirait
     // Butée douce : moteur, vent et choc ensemble dépassent la pleine échelle, que la carte son couperait net.
-    const butee = c.createWaveShaper(), demi = c.createGain(); demi.gain.value = 0.5; butee.oversample = "2x";
+    const butee = c.createWaveShaper(), demi = c.createGain(); butee.oversample = "2x";
     butee.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 2, m = Math.abs(x); return m < 0.7 ? x : Math.sign(x) * (0.7 + 0.27 * Math.tanh((m - 0.7) / 0.27)); });
-    this.sortie.connect(comp).connect(demi).connect(butee).connect(c.destination);
+    // Volume général : x1,65 pour les casques peu sensibles. Le limiteur retient les scènes chargées avant la butée. Mesure : .reprise/volume.mjs.
+    const ampli = c.createGain(), limite = c.createDynamicsCompressor(); ampli.gain.value = 1.7; demi.gain.value = 0.395;
+    limite.threshold.value = -4; limite.knee.value = 3; limite.ratio.value = 20; limite.attack.value = 0.004; limite.release.value = 0.2;
+    this.sortie.connect(comp).connect(ampli).connect(limite).connect(demi).connect(butee).connect(c.destination);
 
     // Chaîne moteur : [worklet ou fallback] -> Body -> Bark -> LowPass -> Sat -> Gain -> Sortie
     this.filtreBody = c.createBiquadFilter();
@@ -148,6 +153,9 @@ export class Son {
     this.turboGain.gain.value = 0;
     this.turboOsc.connect(this.turboGain).connect(this.sortie);
     this.turboOsc.start();
+    // Gros turbos : un filet d'aigu posé sur le sifflement, à peine audible seul.
+    this.turboAigu = c.createOscillator(); this.turboAigu.type = "sine"; this.turboAiguGain = c.createGain(); this.turboAiguGain.gain.value = 0;
+    this.turboAigu.connect(this.turboAiguGain).connect(this.sortie); this.turboAigu.start();
 
     this.compOsc = c.createOscillator();
     this.compOsc.type = "triangle";
@@ -214,7 +222,7 @@ export class Son {
     const po = c.createOscillator(); po.type = "triangle"; po.frequency.value = 112;
     po.connect(pf).connect(this.pompeGain).connect(this.sortie); po.start();
 
-    // Hybride : note grave du moteur électrique et sa quinte, à peine audible
+    // Hybride : note grave du moteur électrique et sa quinte, légères mais audibles
     this.veGain2 = c.createGain(); this.veGain2.gain.value = 0; this.veOsc2 = c.createOscillator(); this.veOsc2.type = "sine"; this.veOsc2.frequency.value = 180; this.veOsc2.connect(this.veGain2).connect(this.sortie); this.veOsc2.start();
     this.veGain = c.createGain(); this.veGain.gain.value = 0;
     this.veOsc = c.createOscillator(); this.veOsc.type = "sine"; this.veOsc.frequency.value = 160;
@@ -427,7 +435,7 @@ export class Son {
     const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm));
     // Le timbre s'ouvre vite aux gaz et se referme doucement : pas de coupure brutale au lever de pied.
     v(this.filtreLP.frequency, borne(cutoff, 280, 6500), charge < 0.1 ? 0.15 : 0.06);
-    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? 0.72 * lisse(450, 1050, m.tours) * (0.7 + 0.5 * charge) : 0.72, hybride ? 0.3 : 0.05);
+    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? (this.workletPret ? 2.15 : 0.9) * lisse(450, 1050, m.tours) * (0.95 + 0.15 * charge) : 0.72, hybride ? 0.3 : 0.05);
 
     const ve = hybride && !pause && !this.muet && !m.panneSeche ? voixElectrique(m.vitesse, m.energie!.flux.roues, m.tours > 600) : null;
     if (ve) { v(this.veOsc.frequency, ve.hz, 0.12); v(this.veOsc2.frequency, ve.hz2, 0.12); }
@@ -438,6 +446,8 @@ export class Son {
     v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) * voixTurbo ** 1.9 : 0, 0.12);
     v(this.turboAirF.frequency, 700 + m.pressionTurbo * 1500, 0.12);
     v(this.turboAir.gain, voixTurbo > 1 && m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 1.5 * 0.26 * (voixTurbo - 1) : 0, 0.12);
+    v(this.turboAigu.frequency, 2000 + m.pressionTurbo * 2300, 0.12);
+    v(this.turboAiguGain.gain, m.fiche.turbo?.aigu && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * m.fiche.turbo.aigu : 0, 0.15);
     const aCompresseur = /compresseur/i.test(m.fiche.architecture);
     v(this.compOsc.frequency, 900 + fracRpm * 3400, 0.04);
     v(this.compGain.gain, aCompresseur && !pause && !this.muet && !m.panneSeche ? charge * fracRpm * 0.011 : 0, 0.05);

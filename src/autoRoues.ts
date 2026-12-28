@@ -53,7 +53,7 @@ function tour(profil: [number, number][], seg: number, dehors = true): THREE.Buf
 }
 
 /** Branche : prisme effilé du moyeu à la jante, face visible vers +x. Sections [rayon, demi-largeur, x de la face, angle]. */
-function branche(sections: [number, number, number, number][], ep: number): THREE.BufferGeometry {
+function branche(sections: [number, number, number, number][], ep: number, face = false): THREE.BufferGeometry {
   const pos: number[] = [], idx: number[] = [];
   sections.forEach(([r, w, x, a]) => {
     const c = Math.cos(a), s = Math.sin(a);
@@ -62,7 +62,8 @@ function branche(sections: [number, number, number, number][], ep: number): THRE
   });
   for (let i = 0; i < sections.length - 1; i++) {
     const a = i * 4, b = a + 4;
-    idx.push(a, b + 1, a + 1, a, b, b + 1, a + 2, b, a, a + 2, b + 2, b, a + 1, b + 3, a + 3, a + 1, b + 1, b + 3);
+    idx.push(a, b + 1, a + 1, a, b, b + 1); if (face) continue; // simple face usinée posée sur une branche : ni chants ni dos
+    idx.push(a + 2, b, a, a + 2, b + 2, b, a + 1, b + 3, a + 3, a + 1, b + 1, b + 3);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
@@ -70,13 +71,17 @@ function branche(sections: [number, number, number, number][], ep: number): THRE
   return plat;
 }
 
-const cache = new Map<string, THREE.BufferGeometry>();
+const cache = new Map<string, THREE.BufferGeometry>(), cleRoue = (r: number, l: number, style: Jante, couleur: number, fin: number, ancien: boolean) => `${r.toFixed(3)}|${l.toFixed(3)}|${style}|${couleur}|${fin}|${ancien}`;
+/** Range une roue bâtie ailleurs (`usine.ts`). */
+export function rangerRoue(g: THREE.BufferGeometry, r: number, l: number, style: Jante, couleur: number, fin = 1, ancien = false) { const c = cleRoue(r, l, style, couleur, fin, ancien); if (!cache.has(c)) cache.set(c, g); }
 
+/** Part de la jante dans la roue : un pneu large de sportive a le flanc mince, celui d'une citadine reste haut. */
+const jantePart = (l: number) => Math.min(0.76, Math.max(0.66, 0.67 + (l - 0.195) * 1.4));
 /** Roue complète d'axe X, face visible vers +x. `fin` : 1 pour le joueur, moins pour la circulation. */
 export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin = 1, ancien = false): THREE.BufferGeometry {
-  const cle = `${r.toFixed(3)}|${l.toFixed(3)}|${style}|${couleur}|${fin}|${ancien}`, deja = cache.get(cle);
+  const cle = cleRoue(r, l, style, couleur, fin, ancien), deja = cache.get(cle);
   if (deja) return deja;
-  const so = new Soupe(), seg = fin >= 1 ? 32 : 16, d = l / 2, rj = r * (ancien || style === "tole" ? 0.6 : style === "six" ? 0.6 : 0.69), GOMME = 0x131315;
+  const so = new Soupe(), seg = fin >= 1 ? 32 : 16, d = l / 2, rj = r * (ancien || style === "tole" || style === "six" ? 0.6 : style === "eclats" ? 0.76 : jantePart(l)), GOMME = 0x131315;
   // Pneu : flanc intérieur, épaule, bande de roulement rainurée, épaule, flanc extérieur bombé.
   const e = Math.min(0.03, (r - rj) * 0.35);
   const bande: [number, number][] = fin >= 1
@@ -88,7 +93,7 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
   so.geo(tour([[rj, d * 0.84], [rj + 0.004, d * 0.9], [rj - 0.012, d * 0.9], [rj - 0.02, d * 0.7]], seg), M.ALU, couleur);
   so.geo(tour([[rj - 0.02, d * 0.7], [rj - 0.035, -d * 0.6], [r * 0.2, -d * 0.6]], seg), M.ALU, fonce);
   // Disque de frein derrière les branches.
-  if (fin >= 1) so.geo(tour([[r * 0.2, d * 0.12], [rj * 0.8, d * 0.12], [rj * 0.8, d * 0.02]], 28, false), M.FONTE, 0x8d9197);
+  if (fin >= 1 && style !== "eclats") so.geo(tour([[r * 0.2, d * 0.12], [rj * 0.8, d * 0.12], [rj * 0.8, d * 0.02]], 28, false), M.FONTE, 0x8d9197);
   const xf = d * 0.8, r0 = r * 0.13, r1 = rj - 0.012, ep = Math.max(0.02, l * 0.12), TAU = Math.PI * 2;
   const rayons = (n: number, w0: number, w1: number, creux: number, vrille = 0, dec = 0) => {
     for (let i = 0; i < n; i++) {
@@ -148,6 +153,13 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
     // Voile noir ajouré, dix tirets clairs près du bord.
     so.geo(tour([[r1 + 0.012, xf - 0.010], [r1 * 0.94, xf - 0.004], [r0, xf - 0.020]], seg), M.LAQUE, 0x15171b);
     for (let i = 0; i < 10; i++) so.geo(branche([[r1 * 0.60, r * 0.018, xf + 0.002, (i / 10) * TAU], [r1 * 0.90, r * 0.018, xf + 0.006, (i / 10) * TAU]], 0.008), M.ALU, 0xe6e9ed);
+  } else if (style === "eclats") {
+    // Grandes roues à flanc bas : dix lames noires brisées près du bord, une sur deux plus large, face usinée ; fond noir plein, qui cache le disque.
+    so.geo(tour([[r1 + 0.01, xf - 0.040], [r0, xf - 0.056]], Math.min(seg, 20)), M.PLASTIQUE, 0x0d0e10);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU, k = i % 2 ? 0.6 : 1, sec = (dx: number, w: number): [number, number, number, number][] => [[r0, r * 0.036 * w, xf - 0.026 + dx, a], [r1 * 0.62, r * 0.046 * w, xf - 0.012 + dx, a + 0.02], [r1, r * 0.066 * w, xf - 0.001 + dx, a + 0.13]];
+      so.geo(branche(sec(0, 1.25), ep), M.LAQUE, 0x15171b); so.geo(branche(sec(0.003, k), 0, true), M.ALU, 0xd3d7dc);
+    }
   } else if (style === "sept") rayons(7, r * 0.062, r * 0.052, 0.030);
   else if (style === "muscle60") {
     // Années 60 : cinq branches grises galbées, large bord poli et cabochon chromé.
@@ -187,7 +199,7 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
 export function geoEtrier(r: number, l: number, sportif: boolean, sens: number): THREE.BufferGeometry {
   const cle = `e${r.toFixed(3)}|${l.toFixed(3)}|${sportif}|${sens}`, deja = cache.get(cle);
   if (deja) return deja;
-  const so = new Soupe(), rj = r * 0.69;
+  const so = new Soupe(), rj = r * jantePart(l);
   const g0 = new THREE.BoxGeometry(0.05, rj * 0.62, rj * 0.3).translate(l * 0.1, 0, sens * rj * 0.66);
   so.geo(g0, M.LAQUE, sportif ? 0xc8161c : 0x3a3d44);
   const g = geometries(so).opaque;

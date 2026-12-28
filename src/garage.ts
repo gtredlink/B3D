@@ -2,15 +2,16 @@
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
+import { lirePerte, type Perte } from "./epave.ts";
 import { type IdEnseigne, remiser } from "./enseignes.ts";
-import { carnetNeuf, lireCarnet, type Carnet, type Organe } from "./usure.ts";
+import { carnetNeuf, lireCarnet, LISTE_ELECS, type Carnet, type Elec, type Organe } from "./usure.ts";
 import { DIFFICULTES, type Assurance } from "./valeur.ts";
 import { lirePolice, type Police } from "./assurance.ts";
 import type { StockageSimple } from "./carte/memoire.ts";
 import type { Obstacle } from "./chocs.ts";
 import type { EtatDegats } from "./degats.ts";
-import type { FicheMoto } from "./motos.ts";
-import type { FicheVoiture } from "./voitures.ts";
+import { MOTOS, type FicheMoto } from "./motos.ts";
+import { VOITURES, type FicheVoiture } from "./voitures.ts";
 import { SERVICES, servicesDe, type Service } from "./livrees.ts";
 
 export interface Garage {
@@ -175,6 +176,19 @@ export function creerPreparationVide(): PreparationVehicule {
   };
 }
 
+/** Préparation relue dans une sauvegarde : ce qui manque ou ne se lit pas est d'origine, ce qui est inconnu est gardé. */
+export function lirePreparation(x: unknown): PreparationVehicule {
+  const v = creerPreparationVide(), p = (x && typeof x === "object" ? x : {}) as Partial<PreparationVehicule>;
+  const niveaux = (o: unknown) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([, n]) => typeof n === "number" && Number.isFinite(n)));
+  const teinte = (c: unknown) => (typeof c === "number" && Number.isFinite(c) ? c : null), teintes = (l: unknown) => (Array.isArray(l) ? l.filter((c): c is number => teinte(c) !== null) : []);
+  return {
+    ...p, pieces: { ...v.pieces, ...niveaux(p.pieces) }, debloque: { ...v.debloque, ...niveaux(p.debloque) },
+    couleur: teinte(p.couleur), jantes: teinte(p.jantes), accent: p.accent === "aucun" ? "aucun" : teinte(p.accent), aileron: typeof p.aileron === "boolean" ? p.aileron : null,
+    couleursAchetees: teintes(p.couleursAchetees), jantesAchetees: teintes(p.jantesAchetees), accentsAchetes: teintes(p.accentsAchetes), aileronAchete: p.aileronAchete === true,
+    ...(p.servicesAchetes === undefined ? {} : { servicesAchetes: Array.isArray(p.servicesAchetes) ? p.servicesAchetes : [] }),
+  };
+}
+
 const FAC_MOTEUR = [1, 1.08, 1.17, 1.28] as const;
 const FAC_MOTEUR_ELEC = [1, 1.10, 1.20, 1.32] as const;
 const ADD_RUPTEUR = [0, 300, 600, 1000] as const;
@@ -295,7 +309,7 @@ export function appliquerPreparationVoiture(base: FicheVoiture, prep?: Preparati
   if (!base.electrique && nTur > 0) {
     if (turbo) {
       turbo = {
-        boost: Math.min(2.2, turbo.boost + ADD_BOOST[nTur]),
+        ...turbo, boost: Math.min(2.2, turbo.boost + ADD_BOOST[nTur]),
         tempsReponse: Math.max(0.16, turbo.tempsReponse * (1 - 0.14 * nTur)),
         seuilRpm: Math.max(1800, turbo.seuilRpm - 150 * nTur),
       };
@@ -364,7 +378,12 @@ interface EtatGarageStocke {
   police?: Police;
   /** Kilométrage et usure, « genre:id ». */
   carnets?: Record<string, Carnet>;
+  /** Véhicule détruit, pas encore remplacé. */
+  perte?: Perte;
 }
+
+/** Véhicules que cette version sait construire. */
+const CONNUS = new Set([...MOTOS.map((m) => `moto:${m.id}`), ...VOITURES.map((v) => `voiture:${v.id}`)]);
 
 export const CLE_GARAGE = "b3d.garage.v1";
 export const CREDITS_DEPART: number = DIFFICULTES.moyen.somme;
@@ -406,12 +425,15 @@ export class GestionnaireGarage {
       const brut = this.storage.getItem(this.cle);
       if (!brut) return;
       const p = JSON.parse(brut) as Partial<EtatGarageStocke>;
-      if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.round(p.credits));
+      if (!p || typeof p !== "object") return;
+      Object.assign(this.etat, p, { credits: CREDITS_DEPART, depart: undefined, preparations: {}, police: undefined, carnets: undefined });
+      if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.round(p.credits)));
       if (typeof p.depart === "number" && Number.isFinite(p.depart)) this.etat.depart = Math.max(0, Math.min(CREDITS_MAX, Math.round(p.depart)));
       this.etat.possedes = Array.isArray(p.possedes) ? p.possedes.filter((c): c is string => typeof c === "string") : undefined;
       if (p.police) this.etat.police = lirePolice(p.police);
-      if (p.carnets && typeof p.carnets === "object") this.etat.carnets = Object.fromEntries(Object.entries(p.carnets).map(([k, c]) => [k, lireCarnet(c)]));
-      if (p.preparations && typeof p.preparations === "object") this.etat.preparations = p.preparations;
+      if (p.carnets && typeof p.carnets === "object") this.etat.carnets = Object.fromEntries(Object.entries(p.carnets).map(([k, c]) => [k, lireCarnet(c, k.startsWith("moto") ? "moto" : "voiture")]));
+      if (p.preparations && typeof p.preparations === "object") this.etat.preparations = Object.fromEntries(Object.entries(p.preparations).map(([k, x]) => [k, lirePreparation(x)]));
+      this.etat.perte = lirePerte(p.perte) ?? undefined;
     } catch { /* données invalides : valeurs par défaut */ }
   }
 
@@ -421,6 +443,9 @@ export class GestionnaireGarage {
       this.storage.setItem(this.cle, JSON.stringify(this.etat));
     } catch { /* quota plein */ }
   }
+
+  /** La partie vient d'être remplacée sur l'appareil : plus rien ne s'écrit jusqu'au rechargement. */
+  geler() { this.storage = null; }
 
   private cleVeh(genre: GenreVehicule, id: string) {
     return `${genre}:${id}`;
@@ -455,9 +480,12 @@ export class GestionnaireGarage {
     this.sauver();
   }
   possede(genre: GenreVehicule, id: string) { return this.illimite || (this.etat.possedes ?? []).includes(this.cleVeh(genre, id)); }
+  /** Achetés, mais absents de cette version du jeu : gardés dans la sauvegarde, sans être proposés. */
+  get inconnus(): string[] { return (this.etat.possedes ?? []).filter((c) => !CONNUS.has(c)); }
+  offrir(genre: GenreVehicule, id: string) { if (!this.possede(genre, id)) { (this.etat.possedes ??= []).push(this.cleVeh(genre, id)); this.sauver(); } }
   /** Véhicules achetés, dans l'ordre d'achat. */
   get parc(): { genre: GenreVehicule; id: string }[] {
-    return (this.etat.possedes ?? []).map((c) => { const i = c.indexOf(":"); return { genre: c.slice(0, i) as GenreVehicule, id: c.slice(i + 1) }; });
+    return (this.etat.possedes ?? []).filter((c) => CONNUS.has(c)).map((c) => { const i = c.indexOf(":"); return { genre: c.slice(0, i) as GenreVehicule, id: c.slice(i + 1) }; });
   }
   nouvellePartie(montant: number): number {
     this.etat = { credits: 0, preparations: {}, possedes: [] };
@@ -467,13 +495,29 @@ export class GestionnaireGarage {
     if (this.possede(genre, id)) return { ok: true };
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     (this.etat.possedes ??= []).push(this.cleVeh(genre, id));
+    delete this.etat.carnets?.[this.cleVeh(genre, id)];
     this.sauver();
     return { ok: true };
   }
+  /** Véhicule détruit et pas encore remplacé : le joueur attend un taxi. */
+  get perte(): Perte | null { return (!this.illimite && this.etat.perte) || null; }
+  /** Le véhicule détruit quitte le garage avec ses pièces, même si c'est le dernier ; remboursement et frais sont réglés. */
+  perdreVehicule(p: Perte): boolean {
+    const cle = this.cleVeh(p.genre, p.id), l = this.etat.possedes ?? [];
+    if (this.illimite || !l.includes(cle)) return false;
+    this.etat.possedes = l.filter((c) => c !== cle);
+    delete this.etat.preparations[cle]; delete this.etat.carnets?.[cle];
+    this.etat.credits = Math.max(0, this.etat.credits + p.assurance + p.aide - p.enlevement - p.hopital);
+    this.etat.perte = p;
+    this.sauver();
+    return true;
+  }
+  /** Le joueur a de nouveau un véhicule. */
+  oublierPerte() { delete this.etat.perte; this.sauver(); }
   /** Vend un véhicule et ses pièces. Le dernier ne se vend pas : on ne finit jamais à pied. */
   vendreVehicule(genre: GenreVehicule, id: string, prix: number): boolean {
     const cle = this.cleVeh(genre, id), l = this.etat.possedes ?? [];
-    if (this.illimite || l.length < 2 || !l.includes(cle)) return false;
+    if (this.illimite || this.parc.length < 2 || !l.includes(cle)) return false;
     this.etat.possedes = l.filter((c) => c !== cle);
     delete this.etat.preparations[cle]; delete this.etat.carnets?.[cle];
     this.etat.credits += Math.max(0, Math.round(prix));
@@ -488,10 +532,12 @@ export class GestionnaireGarage {
   garderCarnets() { this.sauver(); }
   /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
   remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { Object.assign(this.carnet(genre, id), c); this.sauver(); }
-  /** Paie et remet un organe à neuf. */
-  entretenir(genre: GenreVehicule, id: string, organe: Organe, prix: number): { ok: boolean; raison?: string } {
+  /** Paie et remet à neuf un organe ou un élément électronique, et lui seul. */
+  entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec, prix: number): { ok: boolean; raison?: string } {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
-    this.carnet(genre, id).use[organe] = 0; this.sauver();
+    const c = this.carnet(genre, id), e = LISTE_ELECS.find((k) => k === organe);
+    if (e) c.elec[e] = { use: 0, mal: 0 }; else c.use[organe as Organe] = 0;
+    this.sauver();
     return { ok: true };
   }
 
@@ -514,10 +560,6 @@ export class GestionnaireGarage {
     const cle = this.cleVeh(genre, id);
     if (!this.etat.preparations[cle]) {
       this.etat.preparations[cle] = creerPreparationVide();
-    } else {
-      const p = this.etat.preparations[cle];
-      if (p.pieces.emport === undefined) p.pieces.emport = 0;
-      if (p.debloque.emport === undefined) p.debloque.emport = 0;
     }
     return this.etat.preparations[cle];
   }

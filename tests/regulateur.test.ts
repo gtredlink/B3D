@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { creerLecteurVoie } from "../src/carte/voies.ts";
 import type { PointRoute, TronconRoute } from "../src/carte/types.ts";
 import { MOTOS } from "../src/motos.ts";
+import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { AppuiLong, ECARTS, EQUIPEMENT, equipementDe, FREIN_MAX, Regulateur, vehiculeDevant } from "../src/physique/regulateur.ts";
 import { COMMANDES_NEUTRES, type Commandes, type Vehicule } from "../src/physique/vehicule.ts";
@@ -189,4 +190,26 @@ test("manette : Vue tenue commande le régulateur, relâchée seule elle ouvre l
   poser(); assert.deepEqual(poser(8), []); assert.deepEqual(poser(), ["carte"]);
   poser(8); assert.deepEqual(poser(8, 2), ["regul"]); assert.deepEqual(poser(8, 12), []); assert.equal(e.sensRegul, 1); assert.deepEqual(poser(8, 13), []); assert.equal(e.sensRegul, -1);
   assert.deepEqual(poser(8, 14), ["regulReprise"]); assert.deepEqual(poser(8, 15), ["regulEcart"]); assert.deepEqual(poser(), []); assert.deepEqual(poser(12), ["livraisons"]); assert.equal(e.sensRegul, 0);
+});
+
+/** Tour de piste en courbe régulière, relevée vers l'intérieur : le conducteur tient la trajectoire, le régulateur tient l'allure. Rend sa coupure, ou "". */
+function enCourbe(g: string, id: string, R: number, kmh: number, devers: number, pluie: boolean, duree: number): string {
+  const v = creer(g, id), r = new Regulateur(equipementDe(v.genre, id)), sol = (x: number, z: number) => ({ hauteur: (Math.hypot(x - R, z) - R) * devers, mu: pluie ? 0.65 : 1, roulement: 0.015, eau: pluie });
+  const u = Math.min(kmh, r.equipement.max) / 3.6; v.placer(0, 0, 0, sol, u); Object.assign(v.aides, NIVEAUX.route.aides, { boiteAuto: true });
+  let cap = v.cap, large = 0; // écart au large, que le conducteur reprend au volant
+  for (let i = 0; i < duree / DT; i++) {
+    const a = Math.atan2(v.z, v.x - R), av = (v.genre === "moto" ? 4 + v.u * 0.75 : 4 + v.u * 0.45) / R, dx = R + Math.cos(a + av) * R - v.x, dz = Math.sin(a + av) * R - v.z, e0 = Math.atan2(dx, -dz) - v.cap - (v.genre === "moto" ? (Math.sin(v.cap - cap) / DT) * 0.15 : 0);
+    const k = (2 * Math.sin(Math.atan2(Math.sin(e0), Math.cos(e0)))) / Math.hypot(dx, dz), direction = Math.max(-1, Math.min(1, (v.genre === "moto" ? (v.u * v.u * k) / 9.5 : ((k * (2.6 + 0.0035 * v.u * v.u)) / 0.5) * (1 + v.u / 28)) + large)); cap = v.cap;
+    large = Math.max(0, Math.min(0.4, large + (Math.hypot(v.x - R, v.z) - R) * 0.25 * DT));
+    if (i === 150) { r.basculer(v, 0.25); r.consigne = u * 3.6; } // une fois dans la courbe
+    const c = r.conduire({ ...COMMANDES_NEUTRES, direction, gaz: i < 150 ? Math.max(0, Math.min(1, 0.2 + (u - v.u) * 0.4)) : 0 }, v, DT); for (let q = 0; q < 16; q++) v.pas(c, sol);
+    if (v.chute) return "chute"; if (i > 151 && !r.actif) return r.avis || "coupé"; if (Math.abs(Math.hypot(v.x - R, v.z) - R) > 3) return `écart ${(Math.hypot(v.x - R, v.z) - R).toFixed(1)} m`;
+  }
+  return "";
+}
+test("régulateur : à la vitesse affichée, aucune courbe du réseau ne le coupe, sur le sec comme sous la pluie", () => {
+  for (const g of ["voiture", "moto"] as const) for (const id of Object.keys(EQUIPEMENT[g])) {
+    // Autoroute à 130 (110 sous la pluie) dans son rayon le plus court, puis la courbe d'une bretelle à 70
+    for (const [R, sec, eau, devers] of [[600, 130, 110, 0.045], [92, 70, 70, 0]] as const) for (const pluie of [false, true]) assert.equal(enCourbe(g, id, R, pluie ? eau : sec, devers, pluie, 7), "", `${id}, rayon ${R} m, ${pluie ? "pluie" : "sec"}`);
+  }
 });

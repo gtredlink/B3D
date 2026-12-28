@@ -11,7 +11,7 @@ import { appliquerPreparationVoiture } from "../src/garage.ts";
 import { REGLAGES } from "../src/voituresReglages.ts";
 
 const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
-const creer = (id: string, v = 0) => { const c = new Voiture(voitureParId(id)); c.consoFacteur = 0; c.aides = { ...c.aides, adherence: 1.08 }; c.placer(0, 0, 0, sol, v); return c; }; // réglage d'étalonnage : le niveau « Accessible » du jeu ajoute un peu de confort par-dessus
+const creer = (id: string, v = 0) => { const c = new Voiture(voitureParId(id)); c.consoFacteur = 0; if (c.energie?.options.sources) c.energie.source = "auto"; c.aides = { ...c.aides, adherence: 1.08 }; c.placer(0, 0, 0, sol, v); return c; }; // réglage d'étalonnage : le niveau « Accessible » du jeu ajoute un peu de confort par-dessus
 
 /** id : 0-100 (s), vitesse maximale (km/h), 100-0 (m), accélération latérale (g). */
 const REELS: Record<string, [number, number, number, number]> = {
@@ -19,8 +19,10 @@ const REELS: Record<string, [number, number, number, number]> = {
   gt3rs: [3.3, 296, 29.5, 1.2], altair: [3.7, 290, 35.2, 1], m4: [3.8, 290, 33.6, 1.02], electrique: [4.4, 233, 36.5, 0.92],
   griffe19: [7.8, 206, 40, 0.82], tarn1800: [8.2, 187, 43, 0.79], grenadine16: [7.8, 215, 40, 0.86], isar23: [6.7, 235, 38, 0.87], isar343: [5.2, 250, 35.5, 0.95],
   kaminari: [5.1, 250, 35.5, 0.97], godai34: [4.9, 250, 35, 0.97], saetta: [6, 220, 38.5, 0.88], raiden: [5.9, 270, 37, 0.93],
-  shizuku: [7.5, 178, 37, 0.86], shizuku2: [10.9, 170, 43, 0.8], shizuku3: [10.4, 180, 41, 0.82], yamaneko: [8.2, 180, 37.5, 0.84],
+  shizuku: [7.5, 178, 37, 0.86], shizuku_r: [6.8, 177, 36.6, 0.86], shizuku2: [10.9, 170, 43, 0.8], shizuku3: [10.4, 180, 41, 0.82], yamaneko: [8.2, 180, 37.5, 0.84],
   kotori: [9.7, 175, 38, 0.84], minato: [9.4, 180, 38, 0.84], hayama: [8.4, 180, 38, 0.82], kazoku: [11.3, 165, 39, 0.82],
+  estuaire: [9.7, 196, 37.5, 0.85], belvedere: [9.1, 198, 37.5, 0.84],
+  mirabelle: [13.1, 180, 39, 0.82], pastille: [14, 170, 39, 0.81], codru: [11.6, 175, 40.5, 0.79],
   mistral: [8.5, 220, 36.5, 0.86],
   plaid: [2.4, 322, 35, 1.06], mulet: [12.8, 145, 44.2, 0.7], quaranta: [4.4, 321, 37, 1], belcanto: [4.7, 292, 37.4, 0.98], taxi_diesel: [10.2, 209, 37.5, 0.83], muscle_v8: [4.8, 250, 36.5, 0.95],
   // Fourgons : deux relevés de 0 à 100 assez différents, on vise entre les deux ; freinage et tenue estimés, comme pour les autres utilitaires.

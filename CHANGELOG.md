@@ -2,6 +2,41 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.23 (28 décembre 2026)
+
+- Sauvegarde en fichier : une partie enregistrée après avoir choisi sa langue à la main se reprend enfin (elle était refusée depuis la 0.1.14, même par la version qui l'avait écrite).
+- Reprendre un fichier : il est contrôlé dès qu'on le choisit, avant toute confirmation. La partie remplacée est mise de côté, et « Revenir à la partie d'avant » la rend.
+- Onglet Partie : « Effacer la partie en cours », en deux temps, pour la partie normale ou le bac à sable seulement. L'autre mode et les réglages restent, et « Annuler l'effacement » ramène tout.
+- Le bac à sable a maintenant sa propre position et ses propres chronos.
+- Fichier d'une version plus récente du jeu : ce que cette version ne connaît pas est signalé et gardé tel quel, au lieu de disparaître à la première écriture. Un véhicule inconnu reste dans la sauvegarde.
+- Une sauvegarde abîmée ou incomplète n'empêche plus le jeu de démarrer ni d'enregistrer les missions. Quand l'appareil refuse de garder la partie, l'onglet Partie le dit.
+- Commandes : une action ajoutée par une mise à jour ne prend plus une touche que vous aviez donnée à une autre.
+- Les derniers mètres roulés comptent au carnet d'entretien quand on ferme le jeu.
+- Voitures européennes plus fidèles : avants plus droits, optiques et lunettes à la bonne taille (Tarn, Piko, Colibri, Tribu 7), ailes élargies, hanches et flancs creusés sur les sportives.
+- Toutes les voitures : vitres plus sombres de dehors, jantes plus grandes, joints de tôle plus fins, passages de roue sans filet noir.
+- Shizuku V reprise sur photos : flanc lisse au seul pli montant, vitrage en pointe, optiques en C, poupe creusée sous le becquet, arches noires, poignées arrière cachées et grandes roues à lames noires et usinées. Shizuku II et III : bas de caisse peint, jantes et trappe à essence.
+- Véhicule irréparable, en partie normale : un choc à très haute vitesse (144 km/h encaissés en voiture, 160 à moto) détruit le véhicule, qui quitte le garage. Direction l'hôpital, avec le compte rendu des frais et du remboursement selon l'assurance, puis un taxi au choix : une concession, une occasion du moment ou un autre de vos véhicules. Sans argent ni autre véhicule, une vieille occasion permet toujours de repartir. Un véhicule très abîmé mais réparable part toujours en dépanneuse.
+- Boucle de l'Eifel : départ « Tour touriste » depuis le parking de l'entrée. Barrières à lecteur de carte, chicane de cônes, chrono du pont au portique (19,05 km, meilleurs temps à part), puis sortie vers le parking ou passage direct pour un autre tour. La touche `Y` ramène au dernier départ choisi.
+- Boucle de l'Eifel : d'autres pilotes si on le souhaite, de quelques-uns à une foule, réglés à part de la grande carte (personne par défaut). Autos et motos du catalogue suivent la trajectoire de course, chacune dans ses propres limites, du débutant à l'habitué très rapide. Les plus lents serrent à droite et laissent passer ; quelques-uns oublient les usages. Drapeau jaune avant un véhicule arrêté.
+- Campagne : hameaux, fermes et maisons isolées, reliés par des chemins de terre où l'on roule vraiment.
+- Champs de cultures variées le long des routes, pâturages clôturés et tracteurs au travail. Une clôture heurtée cède comme un poteau.
+- Écoles : un enfant qui s'écarte d'un véhicule ne traverse plus une clôture.
+- Traductions : une trentaine d'erreurs corrigées en anglais, allemand, espagnol, italien et portugais.
+- Atelier : fini la liste d'entretien affichée d'emblée. On voit le compteur et les voyants allumés, on demande un diagnostic gratuit, puis on reçoit un devis ligne par ligne : état, effet sur la conduite, pièces et main-d'œuvre, urgence, remise et part de l'assurance. On coche ce qu'on veut, on accepte ou on refuse sans rien payer. Après un remorquage, la réparation passe par le même devis. En bac à sable, tout se remet à neuf d'un appui.
+- Pannes et ratés : un véhicule fatigué ou mal entretenu montre des signes avant de lâcher. ABS, antipatinage et régulateur vont et viennent puis tombent en panne, le moteur rate quelques coups et consomme plus, la boîte passe lentement et craque parfois, la pédale de frein s'allonge, les pneus usés tiennent moins bien sous la pluie. Un voyant prévient toujours, une aide ne lâche jamais en plein freinage ni en virage, et on peut toujours rejoindre un garage. Rien n'arrive à un véhicule entretenu ; chaque élément réparé repart à neuf, lui seul.
+- Occasions : l'annonce donne le kilométrage, ce qui est à prévoir et ce qui a été refait, et le prix suit. Les moins chères ont beaucoup roulé et tombent plus souvent en panne.
+- Kotori, Minato, Hayama, Kazoku et Yamaneko : silhouettes, vitrages, face avant et feux redessinés.
+- Maintien de voie, sur les seules voitures dont le vrai modèle l'avait : les unes ramènent dans la voie au bord de la ligne, les autres suivent le milieu. À partir de 60 km/h sur une route marquée, un petit couple au volant qui cède dès que vous braquez, freinez fort ou changez de voie. Il rend la main sous l'averse, en virage serré, aux carrefours, et demande de garder les mains sur le volant. Bouton près du régulateur, touche « : » (« . » sur un clavier américain), Y avec le bouton de la carte tenu à la manette, ou réglage du menu.
+- Autoroutes adaptées à leur vitesse : courbes de 600 m de rayon au moins à 130, relevées vers l'intérieur, et bosses arrondies à l'entrée des ponts, où la voiture s'allégeait au point de couper le régulateur. Trois échangeurs trop anguleux passent à 110, dont deux à 90 ensuite, panneaux à l'appui ; les bretelles d'entrée se prennent à 70, puis 90.
+- Virages serrés annoncés aussi sur les petites routes revêtues.
+- Échangeurs : le sol affiché suit celui où l'on roule, sur les remblais, entre les bretelles et au pied des ponts ; on ne s'y enfonce plus.
+- Usure : la conduite sportive use nettement plus les pneus, les freins, le moteur et la transmission. Les dérapages, les roues bloquées et les burns mangent les pneus à vue d'œil.
+- Quaranta : turbos moins forts, avec un filet de sifflement aigu par-dessus.
+- Nouvelle voiture : Tsukimori Shizuku V Rechargeable, 223 ch et batterie de 13,6 kWh, une soixantaine de kilomètres sans essence. Un bouton choisit la source : tout électrique (jusqu'à 135 km/h), automatique, hybride à charge conservée, recharge en roulant. Batterie à la réserve, elle roule en hybride et repasse en électrique après une longue descente. Aux stations, elle fait le plein et se recharge ; le compteur donne l'autonomie électrique et l'essence.
+- Cinq voitures de tous les jours, nombreuses dans la circulation : Mirabelle 0.9, Pastille 1.2 et ses coussins de porte, Codru 0.9 d'une nouvelle marque roumaine (Dumbrava), Estuaire 1.6 D et Belvédère 1.2.
+- Hybrides : le moteur à essence s'entend enfin, un peu en dessous d'une compacte ordinaire. Un léger chant électrique accompagne les hybrides et les électriques.
+- Volume général augmenté d'un peu plus de moitié, sans saturer les chocs ni les moteurs à fond.
+
 ## 0.1.22 (28 décembre 2026)
 
 - Karting : plus de klaxon en continu près des autres karts. Un kart n'a pas d'avertisseur.

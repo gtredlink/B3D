@@ -25,7 +25,7 @@ export function parcourir(v: Voiture, etapes: readonly { kmh: number; metres: nu
     if (e.arret) { I = 0.1; while (v.u > 0.2) pas(0, 0.16); for (let i = 0; i < 15 / PAS; i++) pas(0, 0.12); }
   }
   // Ce qui manque ou s'ajoute dans la batterie d'une hybride se paie en essence, au rendement du groupe.
-  const h = v.fiche.hybride, dette = h ? ((b0 - v.batterie) * h.batterieWh) / (0.33 * 8900) : 0;
+  const h = v.fiche.hybride?.prise && v.prise!.ve ? undefined : v.fiche.hybride, dette = h ? ((b0 - v.batterie) * h.batterieWh) / (0.33 * 8900) : 0;
   return { litres: c0 - v.carburant + dette, metres };
 }
 export const TRONCONS: Record<Tronçon, { kmh: number; metres: number; arret?: boolean }[]> = {
@@ -43,6 +43,15 @@ export function consommation(id: string, prepare?: (v: Voiture) => void) {
     l[t] = (r.litres / r.metres) * 1e5; mixte += PARTS[t] * l[t];
   }
   return { ...l, mixte, batterie: [min, max] as const };
+}
+/** Rechargeable sur sa batterie : kilomètres faits de la charge pleine à la réserve, sur le même mélange de parcours. */
+export function autonomieElectrique(id: string) {
+  let kWh = 0; const f = voitureParId(id), h = f.hybride!;
+  for (const t of Object.keys(TRONCONS) as Tronçon[]) {
+    const v = new Voiture(f); v.placer(0, 0, 0, sol, t === "ville" ? 0 : 20);
+    const b = v.batterie, r = parcourir(v, TRONCONS[t]); kWh += (PARTS[t] * (b - v.batterie) * h.batterieWh) / r.metres;
+  }
+  return { km: ((1 - h.prise!.reserve) * h.batterieWh) / kWh / 1000, kWh100: kWh * 100 };
 }
 if (process.argv[1]?.endsWith("parcours.ts")) for (const id of process.argv.slice(2)) {
   const c = consommation(id);

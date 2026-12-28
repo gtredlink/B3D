@@ -12,7 +12,8 @@ import { VOITURES, voitureParId } from "../src/voitures.ts";
 const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.012 });
 const creer = (id: string, kmh = 0) => { const v = new Voiture(voitureParId(id)); v.placer(0, 0, 0, sol, kmh / 3.6); return v; };
 const rouler = (v: Vehicule, s: number, cmd: Partial<Commandes> = {}, suivi?: () => void) => { for (let i = 0; i < s * 1000; i++) { v.pas({ ...COMMANDES_NEUTRES, ...cmd }, sol); suivi?.(); } };
-const HYBRIDES = VOITURES.filter((f) => f.hybride);
+/** Hybrides simples ; les rechargeables ont leurs propres contrôles (rechargeable.test.ts). */
+const HYBRIDES = VOITURES.filter((f) => f.hybride && !f.hybride.prise);
 
 /** Moyennes relevées par des conducteurs, L/100 km (relevés de propriétaires des modèles visés ; kazoku : estimation, faute de relevé trouvé). */
 const REELLE: Record<string, number> = { shizuku: 5.1, shizuku2: 5.1, shizuku3: 5.2, yamaneko: 5.7, kotori: 4.2, minato: 5.4, hayama: 6.3, kazoku: 5.7 };
@@ -99,10 +100,10 @@ test("réglages : seuls les modèles concernés en ont, les valeurs d'usine d'ab
   for (const f of MOTOS) assert.equal(optionsEnergie("moto", f) !== null, Boolean(f.electrique), f.id);
   assert.equal(new Voiture(voitureParId("mistral")).energie, null); assert.equal(new Voiture(voitureParId("eclair_roadster")).energie!.reglable, false);
   const e = new Energie(optionsEnergie("voiture", voitureParId("kotori"))!);
-  assert.deepEqual(e.exporter(), { mode: "normal", niveau: 0, pedale: false });
+  assert.deepEqual(e.exporter(), { mode: "normal", niveau: 0, pedale: false, sur: e.options.retenue.length });
   e.choisirMode("eco"); e.changerNiveau(1); e.choisirMode("ve"); assert.equal(e.changerNiveau(1), "");
   const copie = new Energie(e.options); copie.importer(JSON.parse(JSON.stringify(e.exporter()))); assert.deepEqual([copie.mode, copie.niveau], ["eco", 1]);
-  for (const faux of [null, 3, { mode: "turbo", niveau: 9, pedale: true }, { niveau: 0.5 }, { mode: "ve" }]) { const x = new Energie(e.options); x.importer(faux); assert.deepEqual(x.exporter(), { mode: "normal", niveau: 0, pedale: false }); }
+  for (const faux of [null, 3, { mode: "turbo", niveau: 9, pedale: true }, { niveau: 0.5 }, { mode: "ve" }]) { const x = new Energie(e.options); x.importer(faux); assert.deepEqual(x.exporter(), { mode: "normal", niveau: 0, pedale: false, sur: 2 }); }
   assert.equal(new Moto(motoParId("energica")).energie!.options.retenue.length, 4);
 });
 

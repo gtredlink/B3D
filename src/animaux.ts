@@ -98,7 +98,7 @@ export class Animaux {
   }
   private sauvage: Droit = (x, z) => this.sauvagePermis(x, z);
   private sauvagePermis(x: number, z: number, plus = 0) { return this.carte.bordRoute!(x, z) > RECUL_ROUTE + plus && this.c.facette(x, z) > 2.5 && !this.clos(x, z); }
-  private clos(x: number, z: number) { for (const t of this.troupeaux) if (Math.hypot(t.e.x - x, t.e.z - z) < t.e.r + 1) return true; for (const f of this.c.fermes) if (Math.hypot(f.x - x, f.z - z) < f.r + 2) return true; return false; }
+  private clos(x: number, z: number) { for (const t of this.troupeaux) if (Math.hypot(t.e.x - x, t.e.z - z) < t.e.r + 1) return true; for (const f of this.c.fermes) if (Math.hypot(f.x - x, f.z - z) < f.r + 2) return true; for (const f of this.c.habitations.maisons) if (Math.hypot(f.x - x, f.z - z) < f.r + 2) return true; return false; }
   private pencher(b: Bete) { const L = CARRURE[b.espece].L * 0.7 * b.e, s = Math.sin(b.cap) * L, c = Math.cos(b.cap) * L; b.pente = Math.atan2(this.c.facette(b.x + s, b.z - c) - this.c.facette(b.x - s, b.z + c), 2 * L); }
 
   // ===== Esquive =====

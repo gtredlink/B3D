@@ -1,6 +1,7 @@
 /** Décor des lieux du taxi : place marquée au sol, abri et panneau à pictogramme, puis un petit élément propre au genre. Deux maillages par lieu. */
 import * as THREE from "three";
-import { Atelier, type P3 } from "./formes.ts";
+import { type Etapes, finir } from "./cadence.ts";
+import { Atelier, AtelierEtale, type P3 } from "./formes.ts";
 import { DECOR_LIEU, dessinerPicto, GENRES, type GenreLieu, type LieuTaxi } from "./lieux.ts";
 
 const BOIS = 0x9a6b3f, METAL = 0x3a4350, GRIS = 0xb9bdc2, BLANC = 0xf3f1ea, VITRE = 0xa9cdd8, VERT = 0x4f8a3c, ROUGE = 0xc8372d, JAUNE = 0xf2b632, BLEU = 0x2b6cb0, SOMBRE = 0x22262e;
@@ -155,11 +156,12 @@ function geoPanneaux(i: number, lignes: number, poses: { x: number; y: number; z
 }
 
 /** Décor de tous les lieux d'un monde ; les obstacles correspondants viennent de `obstaclesLieu`. */
-export function construireLieux(lieux: readonly LieuTaxi[], hauteurSol: (x: number, z: number) => number): THREE.Group {
+export const construireLieux = (lieux: readonly LieuTaxi[], hauteurSol: (x: number, z: number) => number): THREE.Group => finir(etapesLieux(lieux, hauteurSol));
+export function* etapesLieux(lieux: readonly LieuTaxi[], hauteurSol: (x: number, z: number) => number): Etapes<THREE.Group> {
   const tout = new THREE.Group(); if (!lieux.length) return tout;
   const { mat, lignes } = atlasPanneaux(lieux), { recul, abri, element } = DECOR_LIEU;
-  lieux.forEach((l, i) => {
-    const g = new THREE.Group(), y0 = hauteurSol(l.x, l.z), s = Math.sin(l.cap), c = Math.cos(l.cap), G = GENRES[l.genre], a = new Atelier();
+  for (const [i, l] of lieux.entries()) {
+    yield; const g = new THREE.Group(), y0 = hauteurSol(l.x, l.z), s = Math.sin(l.cap), c = Math.cos(l.cap), G = GENRES[l.genre], a = new AtelierEtale();
     g.position.set(l.x, y0, l.z); g.rotation.y = -l.cap;
     const sol = (x: number, z: number) => hauteurSol(l.x + c * x - s * z, l.z + s * x + c * z) - y0;
     // Emplacement peint : il épouse la pente, tronçon par tronçon
@@ -178,9 +180,9 @@ export function construireLieux(lieux: readonly LieuTaxi[], hauteurSol: (x: numb
     o.b([0.05, 1.0, 2.5], [0.6, 1.72, -0.7], GRIS); o.b([0.04, 0.8, 2.5], [0.6, 0.72, -0.7], VITRE); o.b([0.9, 1.7, 0.04], [0.12, 1.2, -2.0], VITRE); o.b([1.5, 0.09, 2.95], [0, 2.36, -0.7], G.teinte, [0, 0, -0.05]); o.b([1.54, 0.05, 2.99], [0, 2.43, -0.7], BLANC, [0, 0, -0.05]); o.banc(0.28, -0.7, 2.0);
     o.t([0, 0, 1.75], [0, 2.6, 1.75], 0.06, METAL); o.b([2.06, 1.06, 0.08], [0, 3.05, 1.75], METAL);
     const xE = l.bord + recul + G.dl; ELEMENTS[l.genre](outils(a, xE, socle(xE, element.z, G.dl, G.dL), element.z));
-    g.add(a.maillage());
+    g.add(yield* a.monter());
     const pan = new THREE.Mesh(geoPanneaux(i, lignes, [{ x: xA, y: yA + 3.05, z: zA + 1.80, l: 2, ry: 0 }, { x: xA, y: yA + 3.05, z: zA + 1.70, l: 2, ry: Math.PI }, { x: xA + 0.56, y: yA + 1.72, z: zA - 0.7, l: 1.9, ry: -Math.PI / 2 }]), mat);
     g.add(pan); tout.add(g);
-  });
+  }
   return tout;
 }

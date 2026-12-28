@@ -1,6 +1,7 @@
 /** Décors 3D des points relais colis et balises lumineuses animées des livraisons actives. */
 import * as THREE from "three";
-import { Atelier } from "./formes.ts";
+import { type Etapes, finir } from "./cadence.ts";
+import { AtelierEtale } from "./formes.ts";
 import { ModelePietons } from "./modelePietons.ts";
 import { flaner, humeur } from "./flanerie.ts";
 import { type Pieton, tirerTenue } from "./pietons.ts";
@@ -30,12 +31,13 @@ function texturePanneauRelais(nom: string): THREE.CanvasTexture {
 }
 
 /** Petit décor non bloquant d'un point relais : zone marquée + caisses/palette hors voie + panneau. */
-export function construireRelais(r: PointRelais, hauteurSol: (x: number, z: number) => number): THREE.Group {
+export const construireRelais = (r: PointRelais, hauteurSol: (x: number, z: number) => number): THREE.Group => finir(etapesRelais(r, hauteurSol));
+export function* etapesRelais(r: PointRelais, hauteurSol: (x: number, z: number) => number): Etapes<THREE.Group> {
   const g = new THREE.Group();
   g.position.set(r.x, hauteurSol(r.x, r.z), r.z);
   g.rotation.y = -r.cap;
 
-  const a = new Atelier();
+  const a = new AtelierEtale();
   // Zone de chargement peinte au sol (bordure discrète)
   a.boite([3.8, 0.03, 0.16], [0, 0.03, -2.8], 0x3bc6c9);
   a.boite([3.8, 0.03, 0.16], [0, 0.03, 2.8], 0x3bc6c9);
@@ -49,7 +51,7 @@ export function construireRelais(r: PointRelais, hauteurSol: (x: number, z: numb
   a.boite([0.65, 0.55, 0.65], [3.2, 1.25, -0.5], 0xd4ae78);
   // Mât du panneau
   a.boite([0.14, 2.9, 0.14], [3.4, 1.45, -1.85], 0x2c3645);
-  g.add(a.maillage());
+  g.add(yield* a.monter());
 
   const mat = new THREE.MeshBasicMaterial({ map: texturePanneauRelais(r.nom) });
   const av = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.78), mat);

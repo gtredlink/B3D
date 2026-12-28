@@ -1,5 +1,6 @@
 /** Ce que le jeu attend d'un véhicule, à deux ou à quatre roues. */
 import type { Entretien } from "../usure.ts";
+import type { Ennuis } from "../pannes.ts";
 import type { Energie } from "./energie.ts";
 import type { Aides } from "./aides.ts";
 import type { Electronique } from "./equipements.ts";
@@ -15,6 +16,8 @@ export interface Sol {
   gras?: boolean;
   /** Revêtement dur couvert d'eau : la gomme, la largeur du pneu et la vitesse comptent (`tenueMouillee`, pneu.ts). */
   eau?: boolean;
+  /** Champ cultivé : terre brune, quel que soit le biome. */
+  champ?: boolean;
   /**
    * Arête franche la plus proche (bordure de trottoir, îlot). `d` : distance signée, positive côté bas ;
    * `h` : hauteur de la marche ; (nx, nz) : direction unitaire vers le côté haut.
@@ -44,6 +47,8 @@ export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "cp4" 
 export interface SpecTurbo { boost: number; tempsReponse: number; seuilRpm: number
   /** Présence sonore : 1 pour un turbo moderne étouffé ; au-delà de 2, gros turbo d'époque qui souffle, siffle et refoule. */
   voix?: number;
+  /** Filet de sifflement aigu ajouté par-dessus, très faible (gain). */
+  aigu?: number;
 }
 
 export interface Vehicule {
@@ -73,6 +78,8 @@ export interface Vehicule {
   consoInst: number;               // L/100 km ou kWh/100 km
   /** Effets d'un entretien en retard. */
   entretien: Entretien;
+  /** Pannes et ratés du moment. */
+  ennuis: Readonly<Ennuis>;
   consoHeure: number;              // L/h ou kW
   consoFacteur: number;            // 0 = infini, 1 = réaliste
   readonly panneSeche: boolean;

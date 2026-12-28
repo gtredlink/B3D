@@ -93,6 +93,11 @@ const MODELES: Record<string, Part> = {
   // Citadines
   puce: { ecran: "aucun", decor: "caisse", hautDecor: 0.055, planche: 0x3a3630, bas: SABLE, portes: SABLE, sellerie: SABLE, bourrelets: BEIGE, volant: "deux", lueur: AMBRE },
   citadine: { ecran: "integre", meplat: true, hautDecor: 0.065, piqure: 0xb5121b, sellerie: GRIS, bourrelets: NOIR, lueur: BLANC_NUIT },
+  mirabelle: { combine: "deux", ecran: "integre", aerateurs: "ronds", decor: "noir", hautDecor: 0.040, sellerie: GRIS, bourrelets: NOIR, meplat: true, piqure: 0xb9c0c8, lueur: BLANC_NUIT },
+  pastille: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "caisse", hautDecor: 0.055, sellerie: GRIS_CLAIR, bourrelets: GRIS, piqure: 0xb5533a, lueur: BLANC_NUIT },
+  codru: { combine: "deux", ecran: "aucun", autoradio: true, aerateurs: "ronds", decor: "noir", hautDecor: 0.030, planche: 0x34363b, bas: 0x4a4c51, portes: 0x44464b, sellerie: 0x3c3f45, bourrelets: 0x2b2d31, lueur: AMBRE },
+  estuaire: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "noir", hautDecor: 0.022, rayonVolant: 0.166, volant: "aplati", sellerie: GRIS, bourrelets: NOIR, piqure: 0xb9c0c8, lueur: BLANC_NUIT },
+  belvedere: { combine: "dalle", ecran: "tablette", aerateurs: "fente", decor: "carbone", hautDecor: 0.034, rayonVolant: 0.165, volant: "aplati", sellerie: ANTHRACITE, bourrelets: NOIR, piqure: 0x7fc4e8, lueur: BLANC_NUIT },
   luciole: { combine: "dalle", decor: "carbone", hautDecor: 0.034, largeEcran: 1.12, sellerie: GRIS_CLAIR, bourrelets: NOIR, rayonVolant: 0.165, volant: "aplati", piqure: 0xc6d63a, lueur: BLANC_NUIT },
   libellule: { combine: "dalle", ecran: "continu", volant: "deux", aerateurs: "fente", decor: "bois", teinteDecor: 0x9a7448, hautDecor: 0.05, bas: GRIS_CLAIR, portes: GRIS_CLAIR, sellerie: GRIS_CLAIR, bourrelets: GRIS_CLAIR, levier: "rien" },
   colibri: { combine: "deux", auxiliaires: 1, ecran: "integre", decor: "caisse", hautDecor: 0.09, aerateurs: "ronds", meplat: true, sellerie: ROUGE, bourrelets: NOIR, piqure: 0xb5121b, lueur: BLANC_NUIT },
@@ -162,6 +167,7 @@ const MODELES: Record<string, Part> = {
   monolithe: { ...EPURE, volant: "aplati", decor: "noir", teinteDecor: 0x6f7277, hautDecor: 0.05, planche: 0x3a3c40, bas: GRIS, portes: GRIS, sellerie: GRIS, bourrelets: NOIR },
   // Hybrides : petit combiné numérique, grande tablette, sélecteur
   shizuku: { combine: "dalle", ecran: "tablette", volant: "aplati", aerateurs: "fente", decor: "noir", hautDecor: 0.024, levier: "selecteur", sellerie: 0x232428, bourrelets: GRIS, piqure: 0x35c4cc, lueur: BLANC_NUIT },
+  shizuku_r: { combine: "dalle", ecran: "tablette", volant: "aplati", aerateurs: "fente", decor: "noir", hautDecor: 0.024, levier: "selecteur", sellerie: 0x232428, bourrelets: GRIS, piqure: 0x35c4cc, lueur: BLANC_NUIT },
   shizuku2: { combine: "bandeau", ecran: "integre", volant: "trois", aerateurs: "rect", decor: "noir", teinteDecor: 0x6f7378, hautDecor: 0.02, levier: "planche", planche: 0x55585c, bas: 0x8c8b84, portes: 0x8c8b84, sellerie: 0x8c8b84, bourrelets: 0x7b7a74, lueur: VERT_NUIT },
   shizuku3: { combine: "bandeau", ecran: "integre", volant: "trois", aerateurs: "rect", decor: "noir", teinteDecor: 0x5b5f65, hautDecor: 0.024, levier: "pont", planche: 0x26282c, bas: 0x3d4046, portes: 0x3d4046, sellerie: 0x4a4d53, bourrelets: 0x3d4046, lueur: 0x6fd3ff },
   yamaneko: { combine: "deux", ecran: "tablette", aerateurs: "rect", decor: "noir", hautDecor: 0.034, levier: "selecteur", sellerie: ANTHRACITE, bourrelets: NOIR, piqure: 0x35c4cc, lueur: BLEU_NUIT },

@@ -19,12 +19,16 @@ export interface EtatRavitaillement {
   station: Station | null;
   enCours: boolean;
   litresAjoutes: number;
+  /** Hybride rechargeable branchée pendant le plein. */
+  kWhAjoutes: number;
   coutAjoute: number;
   pleinFait: boolean;
 }
 
 export const RAYON_STATION = 5.5;
 export const DEBIT_POMPE = 2.2; // L/s
+/** Hybride rechargeable, kWh/s de jeu : chargeur bien plus modeste que celui d'une électrique (6,5), une batterie vide se remplit le temps d'un plein. */
+export const DEBIT_PRISE = 0.7;
 
 /** Prix moyens en France, décembre 2026 : SP95-E10 et gazole en €/L, recharge publique en €/kWh. */
 export const PRIX_ENERGIE = { essence: 1.9, gazole: 1.94, kWh: 0.43 };
@@ -74,22 +78,25 @@ export function obstaclesStation(s: Station): Obstacle[] {
 export function ravitailler(v: Vehicule, stations: readonly Station[], dt: number): EtatRavitaillement {
   const proche = stationProche(v.x, v.z, stations);
   if (!proche || proche.dist > RAYON_STATION) {
-    return { enZone: false, station: null, enCours: false, litresAjoutes: 0, coutAjoute: 0, pleinFait: false };
+    return { enZone: false, station: null, enCours: false, litresAjoutes: 0, kWhAjoutes: 0, coutAjoute: 0, pleinFait: false };
   }
   const s = proche.station;
-  const plein = v.carburant >= v.capaciteReservoir - 0.05;
+  const h = v as Vehicule & { batterie?: number; brancher?(kWh: number): number; fiche: { hybride?: { prise?: unknown } } };
+  const branchee = Boolean(h.fiche.hybride?.prise), charge = () => !branchee || h.batterie! >= 0.999;
+  const plein = v.carburant >= v.capaciteReservoir - 0.05 && charge();
   if (plein || v.vitesse >= 0.8 || v.chute) {
-    return { enZone: true, station: s, enCours: false, litresAjoutes: 0, coutAjoute: 0, pleinFait: plein };
+    return { enZone: true, station: s, enCours: false, litresAjoutes: 0, kWhAjoutes: 0, coutAjoute: 0, pleinFait: plein };
   }
   const debit = v.electrique ? 6.5 : DEBIT_POMPE;
-  const litresAjoutes = v.remplir(debit * dt);
+  const litresAjoutes = v.remplir(debit * dt), kWhAjoutes = branchee ? h.brancher!(DEBIT_PRISE * dt) : 0;
   const prix = prixEnergie(v, s);
   return {
     enZone: true,
     station: s,
-    enCours: litresAjoutes > 0,
+    enCours: litresAjoutes + kWhAjoutes > 0,
     litresAjoutes,
-    coutAjoute: litresAjoutes * prix,
-    pleinFait: v.carburant >= v.capaciteReservoir - 0.05,
+    kWhAjoutes,
+    coutAjoute: litresAjoutes * prix + (kWhAjoutes ? kWhAjoutes * PRIX_ENERGIE.kWh * ((s.prixEssence ?? PRIX_ENERGIE.essence) / PRIX_ENERGIE.essence) : 0),
+    pleinFait: v.carburant >= v.capaciteReservoir - 0.05 && charge(),
   };
 }

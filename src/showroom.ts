@@ -4,6 +4,8 @@ import { elementLogo } from "./logos.ts";
 import { MARQUES, marqueDe } from "./marques.ts";
 import { compterPays, correspond, DRAPEAUX, filtrer, paysDe, simple, type Genre } from "./pays.ts";
 import { prixVehicule } from "./valeur.ts";
+import { nomElement } from "./devis.ts";
+import { bilanCarnet, elecsDe } from "./pannes.ts";
 import type { Carnet } from "./usure.ts";
 import type { CapaciteEmport } from "./livraisons.ts";
 import type { FicheMoto } from "./motos.ts";
@@ -29,6 +31,12 @@ export interface OptionsShowroom {
   chez?: { nom: string; marques: readonly string[]; couleur: number; occasion?: OccasionOfferte | null };
 }
 
+/** Annonce d'une occasion : ce que l'acheteur voit avant de payer. */
+export function annonce(genre: Genre, f: FicheMoto | FicheVoiture, c: Carnet): string {
+  const e = Boolean((f as FicheVoiture).electrique), h = e || Boolean((f as FicheVoiture).hybride), { fatigues, refaits } = bilanCarnet(c, genre, elecsDe(genre, f.id));
+  const noms = (l: typeof fatigues) => l.map((k) => nomElement(k, e, h).toLowerCase()).join(", ").replace("abs", "ABS");
+  return [`Occasion, ${c.km.toLocaleString("fr-FR")} km`, fatigues.length ? `À prévoir : ${noms(fatigues)}` : "Révisée, pièces entamées mais bonnes", ...(refaits.length ? [`Refait récemment : ${noms(refaits)}`] : [])].join(" • ");
+}
 const $ = (id: string) => document.getElementById(id)!;
 const puissance = (f: FicheMoto | FicheVoiture) => f.couple.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
@@ -165,7 +173,7 @@ function rendre() {
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
     const photo = document.createElement("img");
     photo.className = "sr-photo"; photo.alt = ""; photo.width = 360; photo.height = 200; photo.loading = "lazy"; photo.src = `miniatures/${genre}/${f.id}.webp`; photo.onerror = () => photo.remove();
-    if (occ) { b.classList.add("sr-occasion"); cat.textContent = "Occasion"; texte.textContent = `Occasion, ${occ.carnet.km.toLocaleString("fr-FR")} km. Révisée, avec des pièces déjà entamées.`; }
+    if (occ) { b.classList.add("sr-occasion"); cat.textContent = "Occasion"; texte.textContent = annonce(genre, f, occ.carnet); }
     b.append(photo, tete, arch, texte,
       jauge("Puissance", `${Math.round(ch)} ch`, Math.sqrt(ch / maxCh)),
       jauge("Poids/puissance", `${(f.masse / ch).toFixed(1).replace(".", ",")} kg/ch`, ref / (f.masse / ch) * 1.2),

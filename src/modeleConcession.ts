@@ -1,10 +1,12 @@
 /** Bâtiment des concessions (verre, enseigne, parking, podium) et suivi à l'approche : rien n'existe au loin, un seul objet construit par image. */
 import * as THREE from "three";
 import { type Concession, exposes, HAIE, PARCELLE } from "./concessions.ts";
-import { Atelier, toon } from "./formes.ts";
+import { type Etapes, finir, libre, mener } from "./cadence.ts";
+import { AtelierEtale, toon } from "./formes.ts";
 import { creerMotoExposition } from "./modeleMotoUsager.ts";
 import { creerExposition } from "./modeleVoiture.ts";
 import { dessinerLogo } from "./logos.ts";
+import { prete } from "./usine.ts";
 import { MOTOS } from "./motos.ts";
 import { VOITURES, VOITURES_EN_VENTE } from "./voitures.ts";
 
@@ -56,14 +58,15 @@ function panneaux(l: { p: [number, number, number]; t: [number, number]; ry: num
 }
 
 /** Repère du groupe : x vers le fond de la parcelle, z vers l'arrière du cap, origine au milieu du parking. */
-export function construireConcession(c: Concession, hauteurSol: (x: number, z: number) => number): THREE.Group {
+export const construireConcession = (c: Concession, hauteurSol: (x: number, z: number) => number): THREE.Group => finir(etapesConcession(c, hauteurSol));
+function* etapesConcession(c: Concession, hauteurSol: (x: number, z: number) => number): Etapes<THREE.Group> {
   const g = new THREE.Group(), P = PARCELLE[c.genre], { x0, x1, demi: D, h: H } = P.bati, moto = c.genre === "moto", rive = -P.axe, clair = c.accent, fonce = c.couleur;
   // Posée sur sa parcelle : elle en suit la pente, comme les garages.
   const s = Math.sin(c.cap), k = Math.cos(c.cap), y = (la: number, lo: number) => hauteurSol(c.x + k * la + s * lo, c.z + s * la - k * lo);
   g.position.set(c.x, y(0, 0), c.z); g.rotation.order = "YXZ";
   g.rotation.set(Math.atan2(y(0, 12) - y(0, -12), 24), -c.cap, Math.atan2(y(P.podium.x, 0) - y(-4, 0), P.podium.x + 4));
 
-  const a = new Atelier(), blanc = 0xe9ecee, gris = 0x8b939b, mur = melanger(0xe4e6e6, fonce, 0.12), prof = x1 - x0, xm = (x0 + x1) / 2;
+  const a = new AtelierEtale(), blanc = 0xe9ecee, gris = 0x8b939b, mur = melanger(0xe4e6e6, fonce, 0.12), prof = x1 - x0, xm = (x0 + x1) / 2;
   // ----- Sol : soubassement, trottoir de vitrine, places peintes, aire d'arrêt -----
   a.boite([prof + 0.6, 1, D * 2 + 0.6], [xm, -0.38, 0], gris);
   a.boite([1.5, 0.16, D * 2 + 0.6], [x0 - 0.9, 0.04, 0], 0xc4c9cc);
@@ -72,6 +75,7 @@ export function construireConcession(c: Concession, hauteurSol: (x: number, z: n
   const zp = moto ? 5 : 8;
   for (const z of [-zp, zp]) a.boite([3.4, 0.02, 0.14], [-1.4, 0.06, z], clair);
   for (const x of [-3.1, 0.3]) a.boite([0.14, 0.02, zp * 2], [x, 0.06, 0], clair);
+  yield;
   // ----- Haie basse, drapeaux et totem côté route ; deux accès, un à chaque bout -----
   const xh = rive + HAIE.recul, dh = HAIE.demi[c.genre];
   a.boite([1.3, 0.24, dh * 2 + 0.7], [xh, 0.08, 0], 0xb9bcb8);
@@ -79,6 +83,7 @@ export function construireConcession(c: Concession, hauteurSol: (x: number, z: n
   for (const z of [-dh * 0.2, dh * 0.22, dh * 0.64]) { a.tube([xh, 0.2, z], [xh, 6.2, z], 0.055, 0xd5d9dc, 0.035, 6); a.boite([0.03, 2.9, 0.85], [xh, 4.6, z + 0.47], z > dh * 0.4 ? clair : fonce); a.boite([0.04, 0.5, 0.85], [xh, 3.35, z + 0.47], z > dh * 0.4 ? fonce : clair); }
   const zt = -dh * 0.72;
   a.boite([0.42, 5.6, 1.9], [xh, 2.8, zt], fonce); a.boite([0.5, 0.35, 2.05], [xh, 5.75, zt], clair);
+  yield;
   // ----- Volume : mur du fond, pignons, poteaux fins, toit propre à la marque -----
   a.boite([0.3, H, D * 2], [x1 - 0.15, H / 2, 0], mur);
   for (const e of [-1, 1]) { a.boite([prof * 0.42, H, 0.3], [x1 - prof * 0.21, H / 2, e * (D - 0.15)], mur); a.boite([0.22, H, 0.22], [x0 + 0.11, H / 2, e * (D - 0.11)], fonce); }
@@ -104,23 +109,24 @@ export function construireConcession(c: Concession, hauteurSol: (x: number, z: n
   }
   // Podium extérieur
   const o = P.podium; a.ajouter(new THREE.CylinderGeometry(o.r, o.r + 0.12, 0.3, 28).translate(o.x, 0.15, o.z), fonce); a.ajouter(new THREE.CylinderGeometry(o.r - 0.12, o.r - 0.12, 0.06, 28).translate(o.x, 0.31, o.z), blanc);
-  g.add(a.maillage());
+  yield; g.add(yield* a.monter()); yield;
 
   // ----- Hall éclairé : sol clair, mur d'accent, comptoir, salon, rampes lumineuses -----
-  const b = new Atelier();
+  const b = new AtelierEtale();
   b.boite([prof - 0.4, 0.06, D * 2 - 0.4], [xm, 0.15, 0], 0xd9dcdd); b.boite([prof - 0.4, 0.06, D * 2 - 0.4], [xm, H - 0.1, 0], 0xf1f2f0);
   b.boite([0.08, H - 0.4, D * 2 - 0.6], [x1 - 0.36, H / 2, 0], 0xdfe3e4); b.boite([0.1, H - 0.4, D * 0.7], [x1 - 0.42, H / 2, 0], fonce);
   b.boite([0.8, 1.05, 3], [x1 - 1.6, 0.68, D * 0.22], blanc); b.boite([0.9, 0.08, 3.1], [x1 - 1.6, 1.22, D * 0.22], clair);
   for (const z of [-D * 0.5, -D * 0.38]) { b.galet([0.8, 0.45, 0.8], [x1 - 1.5, 0.4, z], clair, [0, 0, 0], 0.1); b.galet([0.2, 0.8, 0.8], [x1 - 1.1, 0.6, z], clair, [0, 0, 0], 0.08); }
   for (const x of [x0 + 1.8, x0 + prof * 0.55]) b.boite([0.18, 0.06, D * 1.8], [x, H - 0.16, 0], 0xffffff);
-  const hall = new THREE.Mesh(b.geometrie(), HALL); hall.receiveShadow = true; g.add(hall);
+  const hall = new THREE.Mesh(yield* b.fondre(), HALL); hall.receiveShadow = true; g.add(hall);
 
   // ----- Verre : façade et retours -----
-  const v = new Atelier();
+  const v = new AtelierEtale();
   v.boite([0.05, H - 0.25, D * 2 - 0.3], [x0 + 0.05, H / 2, 0], 0xffffff);
   for (const e of [-1, 1]) v.boite([prof * 0.58 - 0.2, H - 0.25, 0.05], [x0 + prof * 0.29, H / 2, e * (D - 0.08)], 0xffffff);
-  const verre = new THREE.Mesh(v.geometrie(), VITRE); verre.renderOrder = 3; g.add(verre);
+  const verre = new THREE.Mesh(yield* v.fondre(), VITRE); verre.renderOrder = 3; g.add(verre);
 
+  yield;
   // ----- Enseignes -----
   const F = -Math.PI / 2, haut = c.style === "aile" ? H - 0.65 : c.style === "portique" ? H + 1.05 : H - 0.75, xf = c.style === "portique" ? x0 - 1.18 : x0 - 0.1, le = moto ? 6.4 : 9;
   const he = c.style === "portique" ? 1.05 : 1.3;
@@ -141,7 +147,7 @@ export function placesExposition(genre: Concession["genre"], n: number): [number
   return [...Array.from({ length: dedans }, (_, i): [number, number, number, number] => [x, (i - (dedans - 1) / 2) * (B.demi * 0.62), 0.18, 0.95]), [o.x, o.z, 0.34, 1.15]];
 }
 
-interface Vue { c: Concession; bati: THREE.Group | null; expo: { racine: THREE.Group; liberer: () => void }[]; attendus: { genre: Concession["genre"]; id: string }[] }
+interface Vue { travail?: Etapes<THREE.Group>; c: Concession; bati: THREE.Group | null; expo: { racine: THREE.Group; liberer: () => void }[]; attendus: { genre: Concession["genre"]; id: string }[] }
 /** Construit et libère les concessions selon la distance du joueur. */
 export class SuiviConcessions {
   private vues: Vue[]; private attente = 0; private hote: THREE.Group; private sol: (x: number, z: number) => number;
@@ -149,7 +155,7 @@ export class SuiviConcessions {
     this.hote = hote; this.sol = sol;
     this.vues = l.map((c) => ({ c, bati: null, expo: [], attendus: (c.genre === "moto" ? exposes(c, MOTOS) : exposes(c, VOITURES_EN_VENTE)).map((f) => ({ genre: c.genre, id: f.id })) }));
   }
-  /** Une construction par image au plus, les modèles exposés espacés de quelques images. */
+  /** Un bâtiment à la fois, par étapes ; les modèles exposés espacés de quelques images. */
   suivre(x: number, z: number) {
     if (this.attente > 0) this.attente--;
     let proche: Vue | null = null, d0 = Infinity;
@@ -162,8 +168,9 @@ export class SuiviConcessions {
       if (d < d0 && (d < PORTEES.bati && !v.bati || d <= ici && v.expo.length < v.attendus.length)) { proche = v; d0 = d; }
     }
     if (!proche || (proche.bati && this.attente > 0)) return;
-    if (!proche.bati) { proche.bati = construireConcession(proche.c, this.sol); this.hote.add(proche.bati); return; }
-    const i = proche.expo.length, { genre, id } = proche.attendus[i], m = genre === "moto" ? creerMotoExposition(MOTOS.find((f) => f.id === id)!) : creerExposition(VOITURES.find((f) => f.id === id)!);
+    if (!proche.bati) { const r = mener((proche.travail ??= etapesConcession(proche.c, this.sol))); if (r) { this.hote.add((proche.bati = r.fini)); proche.travail = undefined; } return; }
+    const i = proche.expo.length, { genre, id } = proche.attendus[i]; if (!prete({ genre: genre === "moto" ? "motoExpo" : "expo", id }, d0 + i) || !libre()) return;
+    const m = genre === "moto" ? creerMotoExposition(MOTOS.find((f) => f.id === id)!) : creerExposition(VOITURES.find((f) => f.id === id)!);
     const [px, pz, py, angle] = placesExposition(genre, proche.attendus.length)[i];
     m.racine.position.set(px, py, pz); m.racine.rotation.y = angle; if (py < 0.3) m.racine.traverse((o) => { o.castShadow = false; }); proche.bati.add(m.racine); proche.expo.push(m); this.attente = 12;
   }

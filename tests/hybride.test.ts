@@ -80,7 +80,8 @@ test("hybride : en ville, moins de 65 % de la consommation d'une compacte essenc
 });
 
 test("hybride : les autres voitures sont inchangées", () => {
-  assert.deepEqual(VOITURES.filter((f) => f.hybride).map((f) => f.id).sort(), [...HYBRIDES].sort());
+  // Les rechargeables ont leurs propres contrôles : rechargeable.test.ts.
+  assert.deepEqual(VOITURES.filter((f) => f.hybride && !f.hybride.prise).map((f) => f.id).sort(), [...HYBRIDES].sort());
   const c = creer("mistral");
   rouler(c, 3, { gaz: 0.5 });
   assert.equal(c.modeVe, false); assert.equal(c.batterie, 0.6); assert.ok(c.tours >= c.fiche.ralenti * 0.9);

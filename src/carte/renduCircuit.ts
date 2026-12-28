@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { balisesFreinage, COURBURE_VIBREUR, creuxPiste, LARGEUR_BASE, LARGEUR_VIBREUR, type PointsCircuit, VIBREURS_KART } from "./circuit.ts";
 import { DecorKarting } from "./renduKarting.ts";
 import { codes } from "./tuileReelle.ts";
+import { DecorTouriste } from "./renduTouriste.ts";
 import type { Carte, DonneesMonde } from "./types.ts";
 
 type P = readonly [number, number, number];
@@ -37,7 +38,10 @@ export class DecorCircuit {
   private blocs: { x: number; z: number; r: number; portee: number; o: THREE.Object3D }[] = [];
   private dx = Infinity; private dz = Infinity;
 
+  private touriste?: DecorTouriste;
+
   constructor(donnees: DonneesMonde, carte: Carte) {
+    const aire = donnees.reel!.touriste; if (aire) { this.touriste = new DecorTouriste(aire, carte); this.groupe.add(this.touriste.groupe); }
     const { circuit: c, trace } = donnees.reel!, n = c.points.length, vibreur = trace.karting ? VIBREURS_KART : { courbure: COURBURE_VIBREUR, largeur: LARGEUR_VIBREUR };
     const enrobe = this.matiere({ map: textureEnrobe(false), roughness: 0.8 }, -1), beton = this.matiere({ map: textureEnrobe(true), roughness: 0.85 }, -2), bords = this.matiere({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), surface = this.matiere({ vertexColors: true, roughness: 0.8 }, -1), feuillage = this.matiere({ vertexColors: true, roughness: 0.95, flatShading: true });
     // Ce que chaque tronçon sait de lui-même, ramené au tour complet
@@ -121,5 +125,5 @@ export class DecorCircuit {
     }
   }
 
-  suivre(x: number, z: number) { this.karting?.suivre(x, z); if (Math.hypot(x - this.dx, z - this.dz) < 40) return; this.dx = x; this.dz = z; for (const b of this.blocs) b.o.visible = Math.hypot(b.x - x, b.z - z) - b.r < b.portee; }
+  suivre(x: number, z: number, temps = 0) { this.touriste?.suivre(x, z, temps); this.karting?.suivre(x, z); if (Math.hypot(x - this.dx, z - this.dz) < 40) return; this.dx = x; this.dz = z; for (const b of this.blocs) b.o.visible = Math.hypot(b.x - x, b.z - z) - b.r < b.portee; }
 }

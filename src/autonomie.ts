@@ -1,4 +1,4 @@
-/** Consommation moyenne et autonomie restante du véhicule en main, thermique, électrique ou hybride (l'essence seule pour une hybride). */
+/** Consommation moyenne et autonomie restante du véhicule en main, thermique, électrique ou hybride (l'essence seule pour une hybride ; batterie et essence, comptées à part, pour une rechargeable). */
 import { borne } from "./physique/maths.ts";
 import { debitCarburant, profilConso, type FicheConso } from "./physique/consommation.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
@@ -8,16 +8,18 @@ const MEMOIRE = 12_000;
 /** Poids de l'estimation de départ, en mètres déjà parcourus : une valeur crédible dès le premier tour de roue. */
 const AMORCE = 3_000;
 
+interface Prise { ve: boolean; utiles: number }
+const priseDe = (v: Vehicule) => (v as { prise?: Prise | null }).prise ?? null;
 /** Consommation d'un trajet tranquille, L ou kWh aux 100 km : trois quarts à 80 km/h, relances comprises. */
-export function consoType(v: Vehicule): number {
+export function consoType(v: Vehicule, electrique = v.electrique): number {
   const f = v.fiche as { scx?: number; masse: number; hybride?: unknown }, moto = v.genre === "moto";
   const force = 0.6 * (f.scx ?? (moto ? 0.36 : 0.68)) * 22.2 ** 2 + f.masse * 9.81 * (moto ? 0.022 : 0.016), kWh = force / 36;
-  if (!v.electrique && !f.hybride) {
+  if (!electrique && !f.hybride) {
     // Moteur au tiers de son régime maximal, faible charge : c'est là que grosses cylindrées et petits moteurs se séparent.
     const w = v.fiche.rupteur * 0.33 * (Math.PI / 30);
     return (debitCarburant(profilConso(v.fiche as unknown as FicheConso, v.genre), (force * 22.2) / 0.9 / w, w, 0.3, false) / 22.2) * 1e5 * 1.15;
   }
-  return v.electrique ? kWh / 0.85 + 1 : (kWh / 8.9) / (f.hybride ? 0.36 : 0.25) + (moto ? 0.4 : 1);
+  return electrique ? kWh / 0.85 + 1 : (kWh / 8.9) / (f.hybride ? 0.36 : 0.25) + (moto ? 0.4 : 1);
 }
 
 export class Trajet {
@@ -25,16 +27,24 @@ export class Trajet {
   private dernier = 0;
   private m = 0; private e = 0;
   private mRecent = 0; private eRecent = 0;
+  /** Rechargeable : énergie vue la dernière fois, puis mètres et kWh récents sur la batterie seule. */
+  private derniereCharge = 0; private mVe = 0; private eVe = 0;
 
   /** À chaque image, après la physique. `metres` : distance parcourue depuis la dernière. */
   suivre(v: Vehicule, metres: number) {
+    const p = priseDe(v), dB = p ? this.derniereCharge - p.utiles : 0; if (p) this.derniereCharge = p.utiles;
     const id = `${v.genre}:${v.fiche.id}`; // l'atelier refait l'objet : c'est toujours le même véhicule, son trajet continue
-    if (id !== this.de) { this.de = id; this.dernier = v.carburant; this.m = this.e = 0; this.mRecent = AMORCE; this.eRecent = (consoType(v) * AMORCE) / 1e5; return; }
+    if (id !== this.de) { this.de = id; this.dernier = v.carburant; this.m = this.e = 0; this.mRecent = AMORCE; this.eRecent = (consoType(v) * AMORCE) / 1e5; this.mVe = AMORCE; this.eVe = p ? (consoType(v, true) * AMORCE) / 1e5 : 0; return; }
     const dE = this.dernier - v.carburant; this.dernier = v.carburant;
     // Un plein, une recharge à la borne ou un réglage du menu ne sont pas de la conduite ; la récupération, si.
     if (v.consoFacteur <= 0 || !(metres >= 0) || metres > 20 || Math.abs(dE) > v.capaciteReservoir * 0.004 || (dE < 0 && (!v.electrique || metres < 0.001))) return;
     const e = dE / v.consoFacteur, oubli = Math.exp(-metres / MEMOIRE);
     this.m += metres; this.e += e;
+    if (p?.ve) {
+      // Sur batterie, rien n'est appris de l'essence ; arrêtée à la borne, la voiture ne récupère pas.
+      if (v.vitesse > 0.8 && Math.abs(dB) < 0.05) { this.mVe = this.mVe * oubli + metres; this.eVe = this.eVe * oubli + dB / v.consoFacteur; }
+      return;
+    }
     this.mRecent = this.mRecent * oubli + metres; this.eRecent = this.eRecent * oubli + e;
   }
   /** L ou kWh aux 100 km depuis la prise en main ; null tant que le trajet est trop court pour compter. */
@@ -43,8 +53,19 @@ export class Trajet {
   autonomie(v: Vehicule): number | null {
     if (v.consoFacteur <= 0) return null;
     if (v.panneSeche) return 0;
+    return this.surEssence(v) + (this.surBatterie(v) ?? 0);
+  }
+  /** Rechargeable : kilomètres possibles avant la réserve de la batterie ; null pour les autres. */
+  surBatterie(v: Vehicule): number | null {
+    const p = priseDe(v);
+    if (!p || v.consoFacteur <= 0) return null;
+    return (p.utiles / (Math.max(consoType(v, true) * 0.4, (this.eVe / this.mVe) * 1e5) * v.consoFacteur)) * 100;
+  }
+  private surEssence(v: Vehicule): number {
     const conso = Math.max(consoType(v) * 0.3, (this.eRecent / this.mRecent) * 1e5);
     return (v.carburant / (conso * v.consoFacteur)) * 100;
   }
 }
-export const texteAutonomie = (km: number) => `${km < 10 ? km.toFixed(1).replace(".", ",") : km < 100 ? Math.round(km) : Math.round(km / 5) * 5} km`;
+const enKm = (km: number) => `${km < 10 ? km.toFixed(1).replace(".", ",") : km < 100 ? Math.round(km) : Math.round(km / 5) * 5}`;
+/** `batterie` : part électrique du total, montrée à part tant qu'elle compte. */
+export const texteAutonomie = (km: number, batterie: number | null = null) => (batterie !== null && batterie >= 0.5 ? `EV ${enKm(batterie)} + ${enKm(Math.max(0, km - batterie))} km` : `${enKm(km)} km`);

@@ -470,6 +470,19 @@ export class Flaneurs {
     const q = localDe(f.l, x, z), u = q.x - f.x0, w = (q.z - f.z0) * f.m, dans = ([a, b, c, d]: Rect, m: number) => u > a + m && u < b - m && w > c + m && w < d - m, sols = f.plan?.sols ?? [], cour = sols.filter(([, m]) => m === "cour");
     return cour.length ? cour.some(([r]) => dans(r, 0.3)) : !sols.some(([r, m]) => m === "bitume" && dans(r, 0)) && (this.carte.bordRoute?.(x, z) ?? 9) > 0.6;
   }
+  /** Vrai si le point tombe dans une boîte d'obstacle (avec marge). */
+  private dansObstacle(x: number, z: number, marge = 0) {
+    return this.obs.some((o) => o.forme === "boite" && dansBoite(o, x, z, marge));
+  }
+  /** Vrai si la ligne droite d'esquive coupe une boîte ou sort de la zone permise d'un enfant. */
+  private trajetBloque(f: Fond, enfant: boolean, x0: number, z0: number, x1: number, z1: number) {
+    const rester = enfant && this.permis(f, x0, z0), n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.35));
+    for (let i = 1; i <= n; i++) {
+      const k = i / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k;
+      if (this.dansObstacle(x, z, i === n ? 0.25 : 0.1) || ((i === n ? enfant : rester) && !this.permis(f, x, z))) return true;
+    }
+    return false;
+  }
   private avancer(s: Flaneurs["suivi"][number], dt: number, menaces: readonly Menace[]) {
     const { g, p, f } = s, marche = p.pts.length > 1; let vx = 0, vz = 0, urgent = false;
     if (flaner(g, dt, this.h, marche) && this.h() < 0.16) { s.k = (2 * p.pts.length - 2 - s.k + 1) % (2 * p.pts.length - 2); Object.assign(s, this.ecarter(f, p, s.k)); }
@@ -488,15 +501,20 @@ export class Flaneurs {
       if (Math.abs(tr) > marge) continue;
       // Au pire, coincé dans un angle : une marge plus courte, ou de biais, plutôt que rester sur place.
       const cotes = tr >= 0 ? [1, -1] : [-1, 1], essais = p.enfant ? [[1.05, 0], [1.05, -2.5], [1.05, 2.5], [0.8, 0], [0.8, -2.5], [0.8, 2.5], [0.8, 5]] : [[1.05, 0]];
+      let trouve = false;
       issue: for (const [part, avance] of essais) for (const c of cotes) {
         const e = c * marge * part - tr, px = g.x - az * e + ax * avance, pz = g.z + ax * e + az * avance;
-        if (this.obs.some((o) => o.forme === "boite" && dansBoite(o, px, pz, 0.25)) || (p.enfant && !this.permis(f, px, pz))) continue;
+        if (this.trajetBloque(f, Boolean(p.enfant), g.x, g.z, px, pz)) continue;
         // Trop tard pour passer devant : mieux vaut ne plus bouger, si l'on n'est pas sur sa trajectoire.
         if (p.enfant && c * tr < 0 && Math.abs(tr) > marge - 0.55 && Math.abs(e) / 7 > (lo - long) / Math.max(v, 1)) continue;
-        const l = Math.hypot(e, avance), v2 = Math.min(7, Math.max(1.4, l / (roule ? Math.max(0.08, (lo - long) / v - 0.25) : 0.6))); if (l > 1e-3) { vx = ((-az * e + ax * avance) / l) * v2; vz = ((ax * e + az * avance) / l) * v2; } urgent = roule; break issue;
+        const l = Math.hypot(e, avance), v2 = Math.min(7, Math.max(1.4, l / (roule ? Math.max(0.08, (lo - long) / v - 0.25) : 0.6))); if (l > 1e-3) { vx = ((-az * e + ax * avance) / l) * v2; vz = ((ax * e + az * avance) / l) * v2; } urgent = roule; trouve = true; break issue;
       }
+      if (p.enfant && !trouve) { vx = 0; vz = 0; }
       break;
     }
+    // Empêche tout pas (glissade au bord du couloir ou retour vers l'étape) d'entrer dans une boîte ou de quitter la cour.
+    const nx = g.x + vx * dt, nz = g.z + vz * dt, mPas = this.dansObstacle(g.x, g.z, 0.1) ? 0 : 0.1;
+    if (this.dansObstacle(nx, nz, mPas) || (p.enfant && this.permis(f, g.x, g.z) && !this.permis(f, nx, nz))) { vx = 0; vz = 0; }
     g.x += vx * dt; g.z += vz * dt; g.y = this.carte.hauteurSol(g.x, g.z);
     const v = Math.hypot(vx, vz); g.vit += (v - g.vit) * Math.min(1, dt * 8); g.phase = (g.phase + (g.vit * dt * 6.283) / ((0.9 + 0.35 * g.vit) * foulee(g.tenue))) % 6.2832;
     g.pose = v > 0.3 ? "marche" : p.pose ?? "marche";

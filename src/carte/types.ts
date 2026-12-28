@@ -2,6 +2,7 @@
 import type { FeuxNoeud } from "./feux.ts";
 import type { PointsCircuit } from "./circuit.ts";
 import type { ComplementReel } from "./mondeReel.ts";
+import type { AireTouriste } from "./touriste.ts";
 import type { Obstacle } from "../chocs.ts";
 import type { Concession } from "../concessions.ts";
 import type { Garage } from "../garage.ts";
@@ -65,11 +66,17 @@ export interface TronconRoute {
   autoroute?: boolean;
   /** Bretelle d'échangeur, à sens unique : elle quitte l'autoroute ou y mène. */
   bretelle?: "sortie" | "entree";
+  /** Première partie d'une bretelle d'entrée, dans sa courbe : on n'est pas encore à la vitesse de l'autoroute. */
+  acces?: boolean;
+  /** Autoroute : limite abaissée par une courbe, km/h. */
+  limite?: number;
   /** Relevés par `qualifierRoutes` : agglomération traversée, zone 30, route de lacets, bretelle à court rayon. */
   agglo?: string;
   zone30?: boolean;
   sinueuse?: boolean;
   serree?: boolean;
+  /** Hameaux traversés : 50 km/h entre les plaques, d'une abscisse à l'autre (`limiteEn`). */
+  hameaux?: { nom: string; s0: number; s1: number }[];
   /** Circuit fermé : ce qui varie point par point, et la place du tronçon dans le tour. */
   piste?: PisteRoute;
 }
@@ -200,6 +207,8 @@ export interface DecorRoutier {
   separateurs: { x1: number; z1: number; y1: number; x2: number; z2: number; y2: number }[];
   /** Glissières : un segment entre deux poteaux ; `n1`, `n2` = normales vers la chaussée, `deb` et `fin` = extrémités enterrées. */
   rails: SegmentRail[];
+  /** Plages des glissières par tronçon, et si elles viennent de `railsPoses.ts`. */
+  railsPoses?: { empreinte: string; plages: Readonly<Record<string, readonly [readonly number[], readonly number[]]>>; rejoue: boolean };
 }
 
 export interface Carte {
@@ -236,6 +245,8 @@ export interface Carte {
   readonly circuit?: { points: PointsCircuit; ligne: number; secteurs: readonly number[];
     /** Piste de karting : places de grille (x, z, cap), la première sur la ligne. On y prête un kart. */
     karting?: { grille: readonly { x: number; z: number; cap: number }[] } };
+  /** Accès des tours touristes : parking, barrières, cônes. */
+  readonly touriste?: AireTouriste;
   /** Surface relevée d'une carte réelle, en km². */
   readonly superficie?: number;
   /** Vrai hors de la zone relevée d'une carte réelle. */
@@ -245,6 +256,8 @@ export interface Carte {
   bordRoute?(x: number, z: number, saufRouteId?: string): number;
   /** Altitude d'un sommet du terrain rendu : sol physique, abaissé sous les chaussées et l'esplanade. */
   hauteurTerrainRendu?(x: number, z: number): number;
+  /** Vrai aux abords d'un échangeur ou d'une culée d'autoroute : remblais hauts, que le rendu suit de près. */
+  enRemblai?(x: number, z: number, marge?: number): boolean;
   /** Têtes lumineuses des lampadaires, pour l'éclairage de nuit. */
   lampadaires?: readonly { x: number; y: number; z: number; /** Abattu : n'éclaire plus. */ eteint?: boolean }[];
   /** Grille carrée du relief lointain (n × n sommets sur `taille` mètres, centrée en 0), toujours sous les chaussées. */

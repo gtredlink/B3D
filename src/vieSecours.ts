@@ -12,6 +12,7 @@ import type { MissionLivraison } from "./livraisons.ts";
 import { gabaritEpave, ModeleIntervention } from "./modeleIntervention.ts";
 import type { Commandes, Vehicule } from "./physique/vehicule.ts";
 import type { Trafic, TraficReseau } from "./trafic.ts";
+import type { TraficCircuit } from "./traficCircuit.ts";
 import { convient, equipementDe } from "./livrees.ts";
 import { type FicheVoiture, VOITURES } from "./voitures.ts";
 import type { Secours } from "./voituresSecours.ts";
@@ -26,7 +27,7 @@ export interface HoteSecours {
   /** Rend le véhicule prêté. */
   rendre(): void;
   prete(): boolean;
-  trafic(): Trafic | TraficReseau;
+  trafic(): Trafic | TraficReseau | TraficCircuit;
 }
 const nomDe = (id: string) => VOITURES.find((f) => f.id === id)!.nom;
 /** Équipement de secours du véhicule conduit, ou null. */

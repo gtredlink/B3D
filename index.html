@@ -49,6 +49,7 @@
   <button id="btn-garage" type="button" aria-label="Ouvrir le garage" hidden>Garage</button>
   <div id="tactile" hidden></div>
   <div id="message" role="status"></div>
+  <div id="voyants" class="garage-voyants" hidden></div>
   <div id="jauge-wheeling" hidden aria-hidden="true"><i></i><b></b></div>
   <pre id="mesures" hidden></pre>
   <div id="grande-carte" role="dialog" aria-label="Grande carte interactive" hidden>
@@ -79,12 +80,15 @@
         </div>
         <div class="garage-actions">
           <span id="garage-credits" class="badge-credits">1 500 €</span>
-          <button id="garage-reparer" type="button">Réparer (0 €)</button>
           <button id="fermer-garage" type="button" class="principal-petit">Sortir (G)</button>
         </div>
         <canvas id="garage-vue" class="garage-vue" width="360" height="200" aria-hidden="true"></canvas>
       </div>
       <div id="garage-promo" class="garage-promo" hidden></div>
+      <section id="garage-atelier" class="garage-atelier" aria-label="État du véhicule">
+        <div class="atelier-etat"><strong id="garage-km"></strong><div id="garage-voyants" class="garage-voyants"></div><button id="garage-reparer" type="button" class="principal-petit">Diagnostic</button></div>
+        <div id="garage-devis" class="garage-devis" aria-live="polite"></div>
+      </section>
       <div class="colonnes garage-cols">
         <div>
           <h3>Pièces performance</h3>
@@ -93,9 +97,6 @@
           <div id="garage-stats" class="garage-stats"></div>
         </div>
         <div>
-          <h3>Entretien</h3>
-          <p id="garage-km" class="info-discret"></p>
-          <div id="garage-entretien" class="garage-entretien"></div>
           <div id="garage-livrees-bloc" hidden><h3>Livrées complètes</h3><div id="garage-livrees" class="palette"></div></div>
           <h3>Peinture carrosserie</h3>
           <div id="garage-peinture" class="palette"></div>
@@ -166,6 +167,7 @@
     <div class="panneau fin-boite campagne-boite">
       <h2 class="garage-titre">Nouvelle partie</h2>
       <p>Choisissez votre budget. Tout s'achète avec, votre premier véhicule compris ; les autres se débloquent avec l'argent gagné.</p>
+      <div class="choix"><button id="campagne-avant" type="button" hidden>Revenir à la partie d'avant</button></div>
       <div id="campagne-budgets" class="campagne-budgets"></div>
       <h3>Personnalisé</h3>
       <div id="campagne-perso" class="perso"></div>
@@ -264,9 +266,11 @@
         <div>
           <h2>Sauvegarde</h2>
           <p class="info-discret">La partie se garde toute seule sur cet appareil, dans ce navigateur ou cette application. Un fichier permet de la mettre à l'abri ou de la reprendre ailleurs.</p>
-          <div class="choix"><button id="sauver-fichier" type="button">Enregistrer dans un fichier</button><button id="ouvrir-fichier" type="button">Reprendre un fichier</button></div>
+          <div class="choix"><button id="sauver-fichier" type="button">Enregistrer dans un fichier</button><button id="ouvrir-fichier" type="button">Reprendre un fichier</button><button id="partie-avant" type="button" hidden>Revenir à la partie d'avant</button></div>
           <input id="fichier-partie" type="file" accept=".json,application/json" hidden />
           <p id="sauvegarde-info" class="info-discret" role="status"></p>
+          <div class="choix"><button id="effacer-partie" type="button">Effacer la partie en cours</button><button id="effacer-non" type="button" hidden>Ne rien effacer</button></div>
+          <p id="effacer-info" class="info-discret" role="status"></p>
         </div>
       </div>
       <div class="colonnes" id="onglet-image" role="tabpanel" hidden>

@@ -16,7 +16,8 @@ export interface TourRange {
   /** Code de temps à partager. */
   code?: string;
 }
-export interface PlanCircuit { id: string; longueur: number; ligne: number; secteurs: readonly number[] }
+/** `arrivee` : fin du chrono quand elle n'est pas sur la ligne de départ (tour touriste, du pont au portique). */
+export interface PlanCircuit { id: string; longueur: number; ligne: number; secteurs: readonly number[]; arrivee?: number }
 export type EvenementTour =
   | { genre: "depart" }
   | { genre: "secteur"; rang: number; temps: number; ecart: number | null }
@@ -31,11 +32,13 @@ export class ChronoCircuit {
   passages: number[] = [];
   /** Écart au meilleur tour au dernier passage (s). */
   dernierEcart: number | null = null;
+  /** Temps du dernier parcours fini (s), quand l'arrivée n'est pas la ligne de départ. */
+  dernier: number | null = null;
   plan: PlanCircuit; private prec: number | null = null; private recul = 0;
   constructor(plan: PlanCircuit) { this.plan = plan; }
 
   /** Chute, dépannage, téléportation : le tour s'arrête là, il faut repasser la ligne. */
-  abandonner() { this.enTour = false; this.temps = 0; this.valide = true; this.passages = []; this.dernierEcart = null; this.prec = null; this.recul = 0; }
+  abandonner() { this.dernier = null; this.enTour = false; this.temps = 0; this.valide = true; this.passages = []; this.dernierEcart = null; this.prec = null; this.recul = 0; }
 
   /** `s` : abscisse dans le tour (m) ; `bord` : distance au bord de la chaussée, négative dessus ; `marge` : avance plausible en `dt`. */
   avancer(dt: number, s: number, bord: number, marge: number, vehicule: string, jour: string): EvenementTour[] {
@@ -52,14 +55,16 @@ export class ChronoCircuit {
       if (!(avant < b && avant + d >= b) || this.passages.length !== k) return;
       const t = this.temps - depuis(b); this.passages.push(t); this.dernierEcart = this.meilleur ? t - this.meilleur.secteurs[k] / 1000 : null; out.push({ genre: "secteur", rang: k + 1, temps: t, ecart: this.dernierEcart });
     });
-    if (avant + d >= L && r < L / 2) {
-      const reste = depuis(L);
-      if (this.enTour) {
+    const boucle = this.plan.arrivee === undefined, fin = boucle ? L : (((this.plan.arrivee! - ligne) % L) + L) % L, ligneVue = avant + d >= L && r < L / 2;
+    if (ligneVue || (!boucle && this.enTour && avant < fin && avant + d >= fin)) {
+      const reste = depuis(ligneVue ? L : fin);
+      if (this.enTour && (boucle || !ligneVue)) {
         const t = this.temps - reste, complet = this.passages.length === bornes.length, ecart = this.meilleur ? t - this.meilleur.temps / 1000 : null, bon = this.valide && complet, record = bon && (ecart === null || ecart < 0);
         const tour: TourRange | null = bon ? { v: 1, circuit: this.plan.id, vehicule, temps: Math.round(t * 1000), secteurs: [...this.passages, t].map((q) => Math.round(q * 1000)), date: jour } : null;
         if (record) this.meilleur = tour; out.push({ genre: "tour", tour, temps: t, record, ecart });
       } else out.push({ genre: "depart" });
-      this.enTour = true; this.valide = true; this.temps = reste; this.passages = []; this.dernierEcart = null; this.recul = 0;
+      if (this.enTour && !ligneVue) this.dernier = this.temps - reste;
+      this.enTour = ligneVue; this.valide = true; this.temps = ligneVue ? reste : 0; this.passages = []; this.dernierEcart = null; this.recul = 0;
     }
     return out;
   }
@@ -76,13 +81,16 @@ export function projeterCircuit(c: PointsCircuit, x: number, z: number, depuis =
 export const tempsTexte = (t: number, dec = 1): string => { const u = 10 ** dec, q = Math.round(t * u) / u, m = Math.floor(q / 60); return `${m}:${(q - m * 60).toFixed(dec).padStart(3 + dec, "0").replace(".", ",")}`; };
 export const ecartTexte = (e: number): string => `${e < 0 ? "−" : "+"}${Math.abs(e).toFixed(2).replace(".", ",")}`;
 
+/** Tour touriste : rangé à part du tour complet, sous son propre identifiant de circuit. */
+export const planTouriste = (id: string, longueur: number, secteurs: readonly number[], pont: number, portique: number): PlanCircuit => ({ id: `${id}/touriste`, longueur, ligne: pont, arrivee: portique, secteurs });
+
 export const CLE_CHRONOS = "b3d.chronos.v1";
 interface Stockage { getItem(k: string): string | null; setItem(k: string, v: string): void }
 type Rangement = Record<string, Record<string, TourRange>>;
-const lire = (s: Stockage | null): Rangement => { try { const r = JSON.parse(s?.getItem(CLE_CHRONOS) ?? "{}"); return r && typeof r === "object" && !Array.isArray(r) ? r : {}; } catch { return {}; } };
-export function meilleurTour(s: Stockage | null, circuit: string, vehicule: string): TourRange | null { const t = lire(s)[circuit]?.[vehicule]; return t && t.v === 1 && Number.isFinite(t.temps) && Array.isArray(t.secteurs) ? t : null; }
+const lire = (s: Stockage | null, cle: string): Rangement => { try { const r = JSON.parse(s?.getItem(cle) ?? "{}"); return r && typeof r === "object" && !Array.isArray(r) ? r : {}; } catch { return {}; } };
+export function meilleurTour(s: Stockage | null, circuit: string, vehicule: string, cle = CLE_CHRONOS): TourRange | null { const t = lire(s, cle)[circuit]?.[vehicule]; return t && t.v === 1 && Number.isFinite(t.temps) && Array.isArray(t.secteurs) ? t : null; }
 /** Range un tour s'il bat celui du même véhicule sur le même circuit. */
-export function rangerTour(s: Stockage | null, t: TourRange): boolean {
-  const avant = meilleurTour(s, t.circuit, t.vehicule); if (avant && avant.temps <= t.temps) return false;
-  const r = lire(s); (r[t.circuit] ??= {})[t.vehicule] = t; try { s?.setItem(CLE_CHRONOS, JSON.stringify(r)); return true; } catch { return false; }
+export function rangerTour(s: Stockage | null, t: TourRange, cle = CLE_CHRONOS): boolean {
+  const avant = meilleurTour(s, t.circuit, t.vehicule, cle); if (avant && avant.temps <= t.temps) return false;
+  const r = lire(s, cle); r[t.circuit] = { ...r[t.circuit], [t.vehicule]: t }; try { s?.setItem(cle, JSON.stringify(r)); return true; } catch { return false; }
 }

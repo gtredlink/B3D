@@ -32,7 +32,7 @@ const formule = (x: unknown, defaut: Assurance): Assurance => (typeof x === "str
 export function lirePolice(p: unknown, defaut: Assurance = "franchise"): Police {
   const q = (p && typeof p === "object" ? p : {}) as Partial<Police>, f = formule(q.formule, defaut);
   if (q.refus === true && estAssure(f)) return lirePolice({ ...q, formule: "aucune", prochaine: "aucune" }, "aucune");
-  return { formule: f, prochaine: formule(q.prochaine, f), coef: nombre(q.coef, COEF.min, COEF.max, 1), temps: nombre(q.temps, 0, JOURNEE, 0), metres: nombre(q.metres, 0, 1e9, 0), sinistres: Math.floor(nombre(q.sinistres, 0, 1e6, 0)), refus: q.refus === true };
+  return { ...q, formule: f, prochaine: formule(q.prochaine, f), coef: nombre(q.coef, COEF.min, COEF.max, 1), temps: nombre(q.temps, 0, JOURNEE, 0), metres: nombre(q.metres, 0, 1e9, 0), sinistres: Math.floor(nombre(q.sinistres, 0, 1e6, 0)), refus: q.refus === true };
 }
 export const estAssure = (a: Assurance) => ASSURANCES[a].prime > 0;
 

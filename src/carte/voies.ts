@@ -1,6 +1,7 @@
 /** Place d'un point en travers de la route, d'après les tracés de la carte : dit au régulateur adaptatif qui roule dans sa voie. */
-import type { LecteurVoie } from "../physique/regulateur.ts";
-import type { TronconRoute } from "./types.ts";
+import type { LecteurVoie, Situation } from "../physique/regulateur.ts";
+import type { VueVoie } from "../physique/maintienVoie.ts";
+import type { NoeudMonde, TronconRoute } from "./types.ts";
 
 const MAILLE = 32, LARGEUR = 3.5;
 /** Rang de la voie : 1 à partir du milieu, positif à droite du tracé ; 0 sur une chaussée à une seule file. */
@@ -26,6 +27,34 @@ export function creerLecteurVoie(routes: readonly TronconRoute[]): LecteurVoie {
     const p = routes[r].points[k], px = x - p.x, pz = z - p.z, l = Math.hypot(p.tx, p.tz) || 1, d = (px * -p.tz + pz * p.tx) / l;
     // Au bout du tracé ou à côté de la chaussée, la place en travers ne veut plus rien dire.
     if (Math.abs((px * p.tx + pz * p.tz) / l) > 8 || Math.abs(d) > routes[r].largeur / 2 + 1.5) return null;
-    return { route: routes[r].id, d, tx: p.tx / l, tz: p.tz / l, voie: rangVoie(routes[r], d) };
+    return { route: routes[r].id, d, tx: p.tx / l, tz: p.tz / l, voie: rangVoie(routes[r], d), s: p.s, trace: { r: routes[r], k } };
   };
+}
+
+const ecart = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Milieu et demi-largeur de la voie où l'on roule, `a` mètres à droite de l'axe ; nul si la chaussée n'a pas de voies marquées. Mêmes places que les lignes peintes (`marquagesDeRoute`). */
+export function voieMarquee(r: TronconRoute, a: number): { centre: number; demi: number } | null {
+  if (r.surface !== "bitume" || r.piste || r.bretelle || r.sensUnique || r.voies <= 1 || a < 0) return null;
+  if (r.voies >= 4) {
+    const base = r.terrePlein ? r.terrePlein.demi : 0, demi = r.terrePlein ? LARGEUR / 2 : r.largeur / 8, i = Math.min(1, Math.floor((a - base) / (2 * demi)));
+    return i < 0 ? null : { centre: base + demi * (2 * i + 1), demi };
+  }
+  return r.largeur < 6.4 ? null : { centre: (r.largeur / 2 - 0.2) / 2, demi: (r.largeur / 2 - 0.2) / 2 };
+}
+/** Ce que voit la caméra du maintien de voie : place dans la voie, cap et courbe de la route un peu plus loin. */
+export function vueVoie(p: Situation | null, noeuds: readonly NoeudMonde[], x: number, z: number, cap: number, u: number): VueVoie | null {
+  if (!p?.trace) return null;
+  const { r, k } = p.trace, P = r.points, n = P.length, q = P[k], sens = Math.sin(cap) * p.tx - Math.cos(cap) * p.tz >= 0 ? 1 : -1;
+  const capDe = (i: number) => Math.atan2(P[i].tx, -P[i].tz), courbe = (i: number) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); return b > a ? ecart(capDe(b) - capDe(a)) / Math.max(0.5, P[b].s - P[a].s) : 0; };
+  // Entre deux points du tracé, la route suit un arc : sans cette correction, la place sauterait à chaque point.
+  const l = (x - q.x) * p.tx + (z - q.z) * p.tz, c = courbe(k), d = (p.d - (c * l * l) / 2) * sens, v = voieMarquee(r, d);
+  const angle = ecart(cap - (capDe(k) + c * l) - (sens < 0 ? Math.PI : 0)), s = q.s + l;
+  // Un peu d'avance : le volant et la caisse mettent un instant à répondre. Plus loin, on guette le virage trop serré.
+  const point = (m: number) => { let i = k; const but = s + sens * m; while (sens > 0 ? i < n - 1 && P[i].s < but : i > 0 && P[i].s > but) i += sens; return i; };
+  const pres = point(u * 0.35), loin = point(u * 1.3); let fort = 0, somme = 0, nb = 0;
+  for (let i = k; sens > 0 ? i <= loin : i >= loin; i += sens) { const g = courbe(i); if (Math.abs(g) > Math.abs(fort)) fort = g; }
+  for (let i = Math.max(0, pres - 1); i <= Math.min(n - 1, pres + 1); i++) { somme += courbe(i); nb++; }
+  const rayon = (i: number | undefined) => noeuds[i ?? -1]?.rayon ?? 0, total = P[n - 1].s, reste = sens > 0 ? total - rayon(r.noeudArrivee) - s : s - rayon(r.noeudDepart), depuis = sens > 0 ? s - rayon(r.noeudDepart) : total - rayon(r.noeudArrivee) - s;
+  const serre = Math.abs(fort) * u * u > 3 ? fort : 0;
+  return { e: v ? d - v.centre : 0, demi: v?.demi ?? 0, angle, courbe: serre ? serre * sens : (somme / Math.max(1, nb)) * sens, lisible: Boolean(v) && reste > 2 + u * 0.5 && depuis > 3, rang: `${r.id}:${sens}:${v?.centre.toFixed(1)}` };
 }

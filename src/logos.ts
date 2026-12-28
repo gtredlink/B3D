@@ -18,6 +18,7 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Arvenne: [[ROND, "#1d3f73"], ["M16 74L38 36H60L84 74Z", "#e6ebf2"], ["M38 36H60L55 46L49 41L44 49Z", "#e4572e"], ["M49 28Q40 20 50 12", "#e6ebf2", 5]], // volcan
   Baronval: [[GOUTTE, "#1b2d5c"], ["M26 72L22 44L37 56L50 36L63 56L78 44L74 72Z", "#dcc27a"], [cercle(4, 22, 40) + cercle(4, 50, 31) + cercle(4, 78, 40), "#f5ecd0"]], // couronne de baron
   Cévenole: [[poly(8, 48, Math.PI / 8), "#4b6a34"], ["M50 20C60 30 82 40 80 60C78 78 64 82 50 82C36 82 22 78 20 60C18 40 40 30 50 20Z", "#7a4322"], ["M24 68C36 60 64 60 76 68C70 79 60 82 50 82C40 82 30 79 24 68Z", "#e3c79a"], ["M50 22V12M34 48Q38 40 45 36", "#e3c79a", 4]], // châtaigne
+  Dumbrava: [[ARCHE, "#31493a"], ["M50 20L66 44H58L74 66H54V84H46V66H26L42 44H34Z", "#dfe8d2"], ["M14 84H86V91H14Z", "#c9a45a"]], // clairière
   // ----- Allemagne
   Varnholt: [[CARRE, "#24506e"], ["M50 12L69 38H60L77 60H57V82H43V60H23L40 38H31Z", "#d8edf4"], ["M50 12L69 38H60L77 60H57V82H50Z", "#9fd3e6"]], // sapin
   Arnfeld: [[LARGE, "#33373d"], ["M50 80V34", "#e0793a", 5], [[0, 1, 2].map((k) => `M50 ${74 - k * 15}Q30 ${70 - k * 15} 29 ${54 - k * 15}Q46 ${56 - k * 15} 50 ${74 - k * 15}ZM50 ${74 - k * 15}Q70 ${70 - k * 15} 71 ${54 - k * 15}Q54 ${56 - k * 15} 50 ${74 - k * 15}Z`).join(""), "#f0b48a"]], // épi

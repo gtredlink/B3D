@@ -6,7 +6,7 @@ import type { LieuTaxi } from "../lieux.ts";
 import type { TronconRoute } from "./types.ts";
 
 /** Ce que la règle regarde d'une route. */
-export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree">;
+export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "acces" | "limite" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree">;
 
 /** Sections larges et dégagées où le département a rétabli le 90. */
 export const SECTIONS_90: ReadonlySet<string> = new Set([
@@ -23,11 +23,17 @@ export function limiteLegale(r: RouteLimitee, pluie = false): number | null {
   if (estCircuit(r.id)) return null;
   if (r.zone30) return 30;
   if (r.agglo) return 50;
-  if (r.bretelle === "sortie") return r.serree ? 50 : 70;
-  if (r.autoroute || r.bretelle === "entree") return pluie ? 110 : 130;
+  if (r.bretelle === "sortie" || r.acces) return r.serree ? 50 : 70;
+  if (r.autoroute || r.bretelle === "entree") return Math.min(r.limite ?? 130, pluie ? 110 : 130);
   if (r.terrePlein) return r.autoroute === false ? LIMITE_FIN_AUTOROUTE : pluie ? 100 : 110;
   if (r.sinueuse) return 70;
   return SECTIONS_90.has(tronc(r.id)) && !pluie ? 90 : 80;
+}
+
+/** Limite à l'abscisse `s` : la même, ramenée à 50 dans la traversée d'un hameau. */
+export function limiteEn(r: RouteLimitee & Pick<TronconRoute, "hameaux">, s: number, pluie = false): number | null {
+  const l = limiteLegale(r, pluie);
+  return l !== null && r.hameaux?.some((h) => s > h.s0 && s < h.s1) ? Math.min(l, 50) : l;
 }
 
 /** Nom de l'agglomération où passe une route, d'après sa zone (« Port-Azur — Nord », « Vieux Port-Azur (Dalles) »). */

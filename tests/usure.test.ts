@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carnetNeuf, coutEntretien, decote, effets, ENTRETIEN_NEUF, kmRestants, lireCarnet, LISTE_ORGANES, rouler } from "../src/usure.ts";
+import { carnetNeuf, coutEntretien, decote, effets, ENTRETIEN_NEUF, kmRestants, lireCarnet, LISTE_ORGANES, deraper, frottement, rouler } from "../src/usure.ts";
 import { BONUS_ECO, GestionnaireLivraisons } from "../src/livraisons.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
 import { Voiture } from "../src/physique/voiture.ts";
@@ -44,4 +44,12 @@ test("défi d'éco-conduite : sobre, bonus versé ; gourmand, aucun malus ; gard
     const f = g.mettreAJour(m.arrivee.x, m.arrivee.z, 0, 0.1).find((e) => e.type === "livree"); assert.ok(f?.type === "livree"); return { f, base: m.recompenseBase };
   };
   const bon = course(3), rate = course(20); assert.equal(bon.f.bonusEco, Math.round(bon.base * BONUS_ECO)); assert.equal(rate.f.bonusEco, 0); assert.ok(rate.f.gain >= rate.base);
+});
+
+test("conduite sportive et dérapages : l'usure suit la façon de conduire", () => {
+  const a = carnetNeuf(), b = carnetNeuf(); rouler(a, 1e6, "voiture", 1, CALME); rouler(b, 1e6, "voiture", 1, { frein: 0.5, regime: 0.9, glisse: 0.7, secousses: 0.1 });
+  for (const [k, n] of [["pneus", 4], ["freins", 2.5], ["revision", 2], ["transmission", 1.6]] as const) assert.ok(b.use[k] > a.use[k] * n, `${k} : ×${(b.use[k] / a.use[k]).toFixed(1)}`);
+  assert.equal(frottement(30, 0.6, [30.5, 30.8]), 0, "virage ou accélération propres"); assert.equal(frottement(2.8, 0.9, [2.8]), 0, "demi-tour au pas"); assert.ok(frottement(20, 9, [20]) > 5, "travers"); assert.ok(frottement(25, 0, [0]) > 18, "roues bloquées"); assert.ok(frottement(0, 0, [15]) > 13, "burn");
+  const d = carnetNeuf(); deraper(d, 1000, "voiture", 1); assert.ok(d.use.pneus > 0.008 && d.use.pneus < 0.05, `${d.use.pneus}`); assert.ok(d.use.transmission > 0 && d.use.transmission < d.use.pneus / 5);
+  const e = carnetNeuf(); deraper(e, 1000, "voiture", 0); assert.equal(e.use.pneus, 0);
 });

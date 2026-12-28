@@ -656,13 +656,22 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #tactile.bureau .tactile-haut button:hover { background: rgba(48, 60, 88, 0.92); }
 
 /* Entretien au garage et défi d'éco-conduite */
-.garage-entretien { display: grid; gap: .4rem; }
-.entretien-ligne { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 .6rem; padding: .45rem .6rem .6rem; border-radius: .5rem; background: #e6eef6; overflow: hidden; }
-.entretien-ligne span { grid-row: 2; font-size: .8rem; opacity: .75; } .entretien-ligne button { grid-row: 1 / 3; grid-column: 2; min-width: 5.5rem; }
-.entretien-ligne i { position: absolute; left: 0; bottom: 0; height: 3px; background: #51c878; } .entretien-ligne.bientot i { background: #f2b53c; } .entretien-ligne.retard i { background: #e5484d; } .entretien-ligne.retard span { color: #b4232a; font-weight: 600; opacity: 1; }
 .badge-eco { padding: .1rem .45rem; border-radius: .4rem; font-size: .78rem; background: #d3efdc; color: #14613a; font-weight: 600; }
 
 /* Dépannage : une carte par garage proposé */
+.garage-atelier { margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: #e6eef6; }
+.atelier-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .atelier-etat button { margin-left: auto; min-width: 9rem; min-height: 44px; } .atelier-etat button[hidden], #voyants[hidden] { display: none; }
+.garage-voyants { display: flex; flex-wrap: wrap; gap: 5px; } .garage-voyants span { padding: .2rem .55rem; border-radius: 6px; background: #2a2119; color: #ffb02e; font: 700 .78rem system-ui, sans-serif; }
+#voyants { position: fixed; z-index: 4; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); justify-content: center; pointer-events: none; }
+@media (max-width: 600px) { #voyants { left: 8px; bottom: auto; top: 40%; transform: none; flex-direction: column; align-items: flex-start; } }
+@media (max-height: 500px) { #voyants { bottom: auto; top: calc(54px + env(safe-area-inset-top)); } }
+.garage-devis { display: grid; gap: 6px; margin-top: 8px; } .garage-devis p { margin: 6px 0 0; } .devis-controle { font-weight: 600; }
+.devis-ligne { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 2px 10px; padding: 8px 10px; text-align: left; background: #fff; color: #1b2533; border-left: 4px solid #8fa3b8; }
+.devis-ligne.maintenant { border-left-color: #e5484d; } .devis-ligne.bientot { border-left-color: #f2b53c; } .devis-ligne[aria-checked="false"] .devis-info, .devis-ligne[aria-checked="false"] .devis-prix { opacity: .55; }
+.devis-ligne > i { width: 22px; height: 22px; border: 2px solid #4a5b6e; border-radius: 5px; display: grid; place-items: center; font: 800 15px/1 system-ui, sans-serif; } .devis-ligne[aria-checked="true"] > i { background: #2563b0; border-color: #2563b0; color: #fff; } .devis-ligne[aria-checked="true"] > i::before { content: "✓"; }
+.devis-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; } .devis-info em { font: 700 .74rem system-ui, sans-serif; opacity: .85; } .devis-info span { flex-basis: 100%; font-size: .84rem; font-weight: 500; } .devis-info small { opacity: .75; } .devis-info .devis-moins { color: #17723b; opacity: 1; }
+.devis-ligne.maintenant em { color: #b4232a; } .devis-prix { font: 800 1.05rem system-ui, sans-serif; white-space: nowrap; }
+.devis-pied { display: flex; gap: 8px; position: sticky; bottom: -16px; padding: 6px 0 16px; background: #e6eef6; } .devis-pied button { min-height: 46px; } .devis-pied .devis-accepter { flex: 1; } .devis-pied .devis-accepter:disabled { opacity: .6; }
 .dep-choix { display: grid; gap: 10px; margin: 10px 0; }
 .dep-choix button { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 4px 12px; min-height: 76px; padding: 10px 12px; text-align: left; }
 .dep-choix img, .dep-choix b { grid-row: 1 / 4; width: 92px; }
@@ -676,6 +685,21 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .garage-promo { display: flex; align-items: center; gap: 12px; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; background: rgba(217, 0, 13, .12); }
 .garage-promo img { width: 74px; }
 @media (max-width: 460px) { .dep-choix button { grid-template-columns: 68px 1fr auto; } .dep-choix img, .dep-choix b { width: 68px; } .dep-choix b { font-size: 12px; } }
+/* Véhicule détruit : compte rendu de l'hôpital et choix du taxi */
+#depannage .panneau { max-height: 94dvh; overflow: auto; }
+#depannage:has(.dep-bilan) { animation: nuit 1.4s ease-out; }
+@keyframes nuit { from { background: #05070c; } 45% { background: #05070c; } }
+@media (prefers-reduced-motion: reduce) { #depannage:has(.dep-bilan) { animation: none; } }
+.dep-bilan p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: .3rem 0; border-bottom: 1px solid rgba(20, 30, 50, .14); }
+.dep-bilan strong { white-space: nowrap; font-variant-numeric: tabular-nums; } .dep-bilan .gain strong { color: #1f6b3b; } .dep-bilan .total { font-size: 1.12em; border-bottom: 0; }
+.dep-choix h3 { margin: .3rem 0 -.2rem; font-size: 1rem; }
+.dep-choix button.dep-simple { display: block; min-height: 44px; text-align: center; }
+.dep-choix button:not(.principal) .promo { color: #b3202a; }
+@media (min-width: 700px) and (max-height: 520px) {
+  #depannage:has(.dep-bilan, .dep-choix > :nth-child(4)) .fin-boite { width: min(780px, 100%); }
+  .dep-choix:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; } .dep-choix h3 { grid-column: 1 / -1; }
+  .dep-bilan { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+}
 /* Sigle du réseau en tête du menu de garage */
 .garage-logo { flex: none; line-height: 0; }
 .garage-logo img { width: 92px; height: auto; }
@@ -698,7 +722,7 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #energie[hidden], #energie button[hidden] { display: none; }
 #energie button { min-width: 38px; height: 28px; padding: 0 7px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 8px; background: rgba(18, 22, 32, 0.8); color: #c9d3df; font-size: .74rem; font-weight: 700; cursor: pointer; }
 #energie button.allume { color: #0d1a12; background: #7fd8a0; border-color: #7fd8a0; }
-#energie button[data-etat="ve"] { background: #4fd1ff; border-color: #4fd1ff; } #energie button[data-etat="power"] { background: #f5b83d; border-color: #f5b83d; }
+#energie button[data-etat="ve"] { background: #4fd1ff; border-color: #4fd1ff; } #energie button[data-etat="auto"] { background: #8fb8ff; border-color: #8fb8ff; } #energie button[data-etat="charge"] { background: #6fe08f; border-color: #6fe08f; } #energie button:is([data-etat="power"], [data-etat="sport"]) { background: #f5b83d; border-color: #f5b83d; }
 .energie-flux { display: grid; } .energie-flux small { min-width: 84px; font-variant-numeric: tabular-nums; height: 11px; font-size: .6rem; line-height: 11px; font-weight: 700; letter-spacing: .03em; text-align: center; white-space: nowrap; color: #c9d3df; } .energie-flux small:empty { display: none; } .energie-flux .recharge { color: #7fd8a0; } .energie-flux svg { margin: 0 auto; } .energie-flux svg { display: block; fill: none; stroke: #8b97a6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .energie-flux .lien { opacity: .35; } .energie-flux .fleche { visibility: hidden; } .energie-flux .niveau { fill: #4fd1ff; stroke: none; } .energie-flux .borne { fill: #8b97a6; stroke: none; }
 .essence .ess { stroke: #f5a13d; } .essence .ess .lien { opacity: 1; } .essence .ess .fleche { visibility: visible; }
@@ -737,6 +761,8 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #regul.actif button[data-b="regul"] { color: #0d1a12; background: #7fd8a0; border-color: #7fd8a0; }
 #regul.alerte button[data-b="regul"] { color: #fff; background: #ef4d3d; border-color: #ef4d3d; }
 #regul b:empty { display: none; }
+#regul[data-voie="attente"] button[data-b="voie"] svg { opacity: .5; } #regul[data-voie="coupe"] button[data-b="voie"] { opacity: .5; text-decoration: line-through; } #regul[data-voie="coupe"] button[data-b="voie"] .g, #regul[data-voie="coupe"] button[data-b="voie"] .d { stroke-dasharray: 2 4; }
+#regul[data-voie="actif"] button[data-b="voie"] { color: #7fd8a0; border-color: #7fd8a0; } #regul[data-voie="corrige"] button[data-b="voie"], #regul[data-voie="mains"] button[data-b="voie"] { color: #20160a; background: #ffb02e; border-color: #ffb02e; } #regul[data-voie="panne"] button[data-b="voie"] { color: #ffb02e; border-color: #ffb02e; }
 #regul svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #regul .auto { opacity: .35; } #regul.suit .auto { opacity: 1; fill: currentColor; }
 #regul .t2, #regul .t3 { opacity: .2; } #regul[data-ecart="2"] .t2, #regul[data-ecart="3"] .t2, #regul[data-ecart="3"] .t3 { opacity: 1; }

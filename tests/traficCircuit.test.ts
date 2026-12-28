@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { construireCarteMonde } from "../src/carte/mondeProcedural.ts";
+import { telechargerCarteReelle } from "../src/carte/mondeReel.ts";
+import { appuiEn } from "../src/carte/trajectoire.ts";
+import { poussee } from "../src/limitesVehicule.ts";
+import { G } from "../src/physique/maths.ts";
+import { Voiture } from "../src/physique/voiture.ts";
+import { TYPES } from "../src/trafic.ts";
+import { PLATEAU, TraficCircuit } from "../src/traficCircuit.ts";
+import { voitureParId } from "../src/voitures.ts";
+import { roulerCourse } from "../outils/tourCourse.ts";
+
+const carte = construireCarteMonde(await telechargerCarteReelle("public/cartes/eifel", async (f) => JSON.parse(readFileSync(f, "utf8"))), () => false), c = carte.circuit!.points, n = c.points.length, L = n * c.pas;
+const creer = (erreurs = 0, cones = false, pluie = false) => { const t = new TraficCircuit({ points: c, mouille: () => pluie, cones: () => cones }); t.erreurs = erreurs; return t; };
+const type = (id: string) => TYPES.findIndex((g) => g.fiche === id && !g.taxi);
+/** Un joueur posé sur la piste, et de quoi le faire avancer à vitesse constante. */
+const joueur = (s: number, d = 0, v = 0) => { const j = new Voiture(voitureParId("gti")), i = Math.round(s / c.pas) % n, p = c.points[i]; j.x = p.x - p.tz * d; j.z = p.z + p.tx * d; j.cap = Math.atan2(p.tx, -p.tz); j.u = v; return j; };
+/** Remplace le plateau par les véhicules voulus : [id, abscisse, niveau, options]. */
+const plateau = (t: TraficCircuit, l: [string, number, number, object?][], j: Voiture) => { t.regler(l.length, j.x, j.z); l.forEach(([id, s, niveau, o], k) => { const g = TYPES[type(id)]; Object.assign(t.usagers[k], { type: type(id), dl: g.l / 2, dL: g.L / 2, m: g.m, vit: 0 }); Object.assign(t.etats[k].pilote, { niveau, part: 0.7 + 0.27 * niveau, pied: 1, distance: 1, bouche: false, colle: false, droite: false, tard: false, rabat: false }, o); }); l.forEach(([, s], k) => t.poser(k, s)); };
+
+test("circuit, circulation : la trajectoire reste sur la piste et adoucit les virages", () => {
+  const t = creer().trajectoire; let ligne = 0, axe = 0; for (let i = 0; i < n; i++) { assert.ok(Math.abs(t.d[i]) <= c.demi[i] - 1.1, `point ${i}`); ligne += t.k[i] ** 2; axe += t.axe[i] ** 2; } assert.ok(ligne < axe * 0.8, `${ligne / axe}`);
+});
+test("circuit, circulation : jamais au-delà des pneus, des freins ni du moteur de chaque véhicule", () => {
+  const t = creer(1), j = joueur(6000, 0, 30); t.regler(24, j.x, j.z); const av = t.usagers.map((o) => o.vit), dt = 0.01; let s = 6000;
+  for (let k = 0; k < 9000; k++) {
+    s += 30 * dt; const p = c.points[Math.round(s / c.pas) % n]; j.x = p.x - p.tz * 2.6; j.z = p.z + p.tx * 2.6; j.cap = Math.atan2(p.tx, -p.tz); const place = t.usagers.map((o) => o.s); t.pas(dt, j);
+    t.usagers.forEach((o, q) => { const st = t.etats[q], saut = Math.abs(o.s - place[q]) > 5, v0 = av[q]; av[q] = o.vit; if (o.libre || saut) return; const { l } = t.allure(o.type), i = st.i, a = (o.vit - v0) / dt, pente = G * c.pentes[i], N = appuiEn(l, Math.max(t.trajectoire.bosse[i], t.trajectoire.bosse[(i + n - 1) % n]), v0 * v0) / G;
+      assert.ok(a <= poussee(l, v0) - pente + 0.15, `${TYPES[o.type].nom} pousse à ${a.toFixed(2)} m/s² à ${v0.toFixed(0)} m/s`); if (v0 > 0.5) assert.ok(-a <= l.frein * N + l.air * v0 * v0 + pente + 0.3, `${TYPES[o.type].nom} freine à ${(-a).toFixed(1)}`);
+      const lat = Math.abs(o.vit * o.w + G * c.points[i].devers); // un virage relevé porte une part de l'effort
+      if (Math.abs(o.d) < c.demi[i]) assert.ok(lat < l.lat * N * G * 1.12 + 1, `${TYPES[o.type].nom} : ${lat.toFixed(1)} m/s² en virage à ${o.s.toFixed(0)} m, permis ${(l.lat * N * G).toFixed(1)}`); });
+  }
+});
+for (const [genre, id] of [["voiture", "gti"], ["moto", "roadster"]] as const) test(`circuit, circulation : ce que fait un pilote parfait en ${id}, la physique du joueur le fait aussi (de 2 à 9 km)`, () => {
+  const t = creer(), j = joueur(0, 60), v = t.allure(type(id)).ligne.map((x) => x * 0.97), dt = 0.02; plateau(t, [[id, 1000, 1]], j); const o = t.usagers[0]; let T = 0, T0 = 0;
+  while (o.s < 9000 && T < 400) { const p = c.points[t.etats[0].i]; j.x = p.x - p.tz * 60; j.z = p.z + p.tx * 60; t.pas(dt, j); T += dt; if (o.s < 2000) T0 = T; }
+  let R = 0, R0 = 0; const b = roulerCourse(carte, genre, id, { d: t.trajectoire.d, k: t.trajectoire.k, v }, 330, (_, s) => { if (s < 9000) R += 0.01; if (s < 2000) R0 = R; });
+  assert.equal(b.chute, "temps écoulé"); assert.ok(b.metres > 9000); assert.ok(b.bordMax < 1, `${b.bordMax} m au-delà du bord`); // le vibreur au plus : la pelouse commence à 1,6 m
+  const pilote = T - T0, physique = R - R0; assert.ok(pilote > physique * 0.97 && pilote < physique * 1.05, `pilote ${pilote.toFixed(1)} s, physique ${physique.toFixed(1)} s`);
+});
+test("circuit, circulation : des niveaux variés, et chacun son véhicule", () => {
+  const t = creer(1), j = joueur(3000); t.regler(40, j.x, j.z); const l = t.etats.map((e) => e.pilote.niveau); assert.ok(Math.min(...l) < 0.25 && Math.max(...l) > 0.85); assert.ok(new Set(t.usagers.map((o) => o.type)).size > 12); for (const id of Object.keys(PLATEAU)) assert.ok(type(id) >= 0, id);
+  t.changerErreurs(0); assert.ok(t.etats.every((e) => !e.pilote.bouche && !e.pilote.colle)); t.changerErreurs(3); assert.ok(t.etats.filter((e) => e.pilote.bouche || e.pilote.droite || e.pilote.colle).length > 12);
+});
+test("circuit, circulation : le plus lent se range à droite, le plus rapide passe à gauche, sans se toucher", () => {
+  const t = creer(), j = joueur(1000, 60); let S = 18250; plateau(t, [["citadine", S + 130, 0], ["gt3rs", S, 1]], j); const [lent, vite] = t.usagers; let clignote = false, cote = 0, touche = 0;
+  for (let k = 0; k < 4000; k++) { const p = c.points[t.etats[1].i]; j.x = p.x - p.tz * 60; j.z = p.z + p.tx * 60; t.pas(0.01, j, () => { touche++; }); if (lent.clignotant === 1) clignote = true; if (Math.abs(lent.s - vite.s) < 1.5) cote = vite.d - lent.d; if (vite.s > lent.s + 40) break; }
+  assert.ok(vite.s > lent.s + 30, `écart ${vite.s - lent.s}`); assert.ok(clignote, "clignotant à droite"); assert.ok(cote < -(lent.dl + vite.dl), `passé à ${cote} m`); assert.equal(touche, 0);
+});
+test("circuit, circulation : on laisse aussi passer le joueur, sauf qui bouche", () => {
+  for (const bouche of [false, true]) { const t = creer(), S = 18250, j = joueur(S - 25, -2.4, 30); plateau(t, [["citadine", S, 0.1, { bouche }]], j); const o = t.usagers[0]; let max = -9; for (let k = 0; k < 500; k++) { const s = o.s - 12, i = Math.round(s / c.pas), p = c.points[i]; j.x = p.x + p.tz * 2.4; j.z = p.z - p.tx * 2.4; j.cap = Math.atan2(p.tx, -p.tz); j.u = o.vit + 1; t.pas(0.01, j); max = Math.max(max, o.d); } assert.ok(bouche ? max < 1.8 : max > 2.2, `${bouche} ${max}`); }
+});
+test("circuit, circulation : derrière un accident, drapeau jaune, on ralentit et on contourne", () => {
+  const t = creer(), S = 18500, j = joueur(S, 2, 0); plateau(t, [["m4", S - 420, 0.9]], j); const o = t.usagers[0]; let lent = 99, jaune = false; for (let k = 0; k < 3000 && o.s < S + 60; k++) { t.pas(0.01, j); if (t.dangers.length) jaune = true; if (Math.abs(o.s - S) < 60) lent = Math.min(lent, o.vit); assert.equal(o.libre, 0); } assert.ok(jaune && o.s > S + 50, `à ${o.s}`); const v = t.allure(o.type).ligne[Math.round(S / c.pas)]; assert.ok(lent < v * 0.8 && lent > 5, `${lent}`);
+});
+test("circuit, circulation : dense et imprudente dix minutes, sans gel ni valeur folle ; fautes et retours", () => {
+  const t = creer(3), j = joueur(2000); t.regler(40, j.x, j.z); let fautes = 0, chocs = 0, s = 2000; for (let k = 0; k < 30000; k++) { s = (s + 34 * 0.02) % L; const p = c.points[Math.round(s / c.pas) % n]; j.x = p.x; j.z = p.z; j.cap = Math.atan2(p.tx, -p.tz); j.u = 34; t.pas(0.02, j, () => { chocs++; }); if (k % 50 === 0) for (const [i, o] of t.usagers.entries()) { assert.ok(Number.isFinite(o.x + o.z + o.vit + o.cap), TYPES[o.type].nom); if (t.etats[i].faute) fautes++; } }
+  assert.ok(fautes > 5, `${fautes} fautes`); assert.ok(chocs < 200, `${chocs} chocs`);
+  t.regler(0, j.x, j.z); t.pas(0.02, j); assert.equal(t.usagers.length, 0); assert.equal(t.jaune(), null); t.regler(3, j.x, j.z); t.regler(0, j.x, j.z); t.degager(j.x, j.z);
+});
+test("circuit, circulation : l'entrée des touristes se passe au pas, entre les cônes, sans en toucher un", () => {
+  const t = creer(0, true), j = joueur(1000, 60), aire = carte.touriste!; aire.poserCones(true); plateau(t, [["m4", 18300, 0.9], ["tribu", 18200, 0.2]], j); let vmax = 0;
+  for (let k = 0; k < 16000; k++) { const p = c.points[t.etats[1].i]; j.x = p.x - p.tz * 70; j.z = p.z + p.tx * 70; t.pas(0.01, j); for (const o of t.usagers) if (o.s > 19060 && o.s < 19540) { vmax = Math.max(vmax, o.vit); const si = Math.sin(o.cap), co = Math.cos(o.cap); for (const q of aire.cones) { const dx = q.x - o.x, dz = q.z - o.z, av = Math.abs(dx * si - dz * co), la = Math.abs(dx * co + dz * si); assert.ok(av > o.dL || la > o.dl + 0.1, `cône à ${q.s} m, ${q.d}`); } } if (t.usagers[1].s > 19600) break; }
+  aire.poserCones(false); assert.ok(t.usagers[1].s > 19600); assert.ok(vmax < 14, `${vmax}`);
+});
+test("circuit, circulation : sous la pluie, tout le monde lève le pied", () => { const a = creer().allure(type("gt3rs")), b = creer(0, false, true).allure(type("gt3rs")); assert.ok(b.l.lat < a.l.lat * 0.75 && b.l.frein < a.l.frein * 0.75); for (let i = 0; i < n; i += 97) assert.ok(b.ligne[i] <= a.ligne[i] + 1e-3); });

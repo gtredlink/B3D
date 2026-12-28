@@ -2,12 +2,17 @@
  * Régulateur de vitesse, simple ou adaptatif. `EQUIPEMENT` dit, fiche par fiche, ce que porte le modèle dont elle s'inspire, à son millésime,
  * de série ou en option courante. Une fiche absente n'en a pas. Le conducteur électronique passe par les mêmes pédales que le joueur :
  * il ne peut rien que le moteur et les freins ne puissent faire.
+ * `voie` : notices et catalogues de l'époque. Laissés sans : les modèles qui n'ont qu'une alerte sonore ou un vibreur, et ceux dont la fonction
+ * n'est arrivée qu'après leur millésime (monolithe). Moins sûrs : endurance et urus (contenu exact du pack), puce (selon finition).
  */
+import type { TronconRoute } from "../carte/types.ts";
 import type { Usager } from "../trafic.ts";
 import { borne, lisse, table } from "./maths.ts";
 import type { Commandes, Vehicule } from "./vehicule.ts";
 
 export type TypeRegulateur = "aucun" | "simple" | "adaptatif";
+/** Maintien de voie : ramène dans la voie au bord de la ligne, ou suit le milieu (`maintienVoie.ts`). */
+export type TypeVoie = "bord" | "centrage";
 export interface Equipement {
   regulateur: TypeRegulateur;
   /** Première année du modèle à avoir reçu ce régulateur. */
@@ -21,6 +26,8 @@ export interface Equipement {
   arret?: boolean;
   /** Rapport le plus bas accepté. */
   rapport?: number;
+  /** Maintien de voie du modèle à son millésime, de série ou en option courante. Une simple alerte sonore ne compte pas. */
+  voie?: TypeVoie;
 }
 export const SANS_REGULATEUR: Equipement = { regulateur: "aucun", annee: 0, min: 0, max: 0, coupure: 0 };
 const simple = (annee: number, plus: Partial<Equipement> = {}): Equipement => ({ regulateur: "simple", annee, min: 30, max: 200, coupure: 25, ...plus });
@@ -30,18 +37,18 @@ const complet = (annee: number, plus: Partial<Equipement> = {}) => adaptatif(ann
 
 export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<string, Equipement> } = {
   voiture: {
-    citadine: simple(2018), luciole: simple(2012), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), mulet: simple(2018),
+    citadine: simple(2018), luciole: simple(2012), mirabelle: simple(2014), estuaire: simple(2014), belvedere: simple(2020), pastille: simple(2018), codru: simple(2014), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), mulet: simple(2018),
     rallye: simple(2008), kitsune_370: simple(2009), godai: simple(2009), isar343: simple(2001), kaminari: simple(1993), raiden: simple(1990),
     gt3rs: simple(2018), gransport: simple(2017), sterling: simple(2018), stingray: simple(2022), vipere: simple(2015), riviera: simple(2016),
-    baroudeur: simple(2019), eclair_roadster: simple(2008),
+    baroudeur: simple(2019, { voie: "bord" }), eclair_roadster: simple(2008),
     // Boîte manuelle : la distance est tenue, mais jamais jusqu'à l'arrêt.
-    zephyr_r: adaptatif(2022), muscle_v8: adaptatif(2018, { coupure: 20 }), puce: adaptatif(2020), colosse: adaptatif(2022), kazoku: adaptatif(2015, { min: 40, coupure: 35 }),
-    berline_l6: complet(2019), m4: complet(2021), kitsune: complet(2022), "4x4": complet(2018), altair: complet(2021), avant_rs: complet(2019),
-    quadri: complet(2020), endurance: complet(2020), urus: complet(2018), ambassade: complet(2016),
-    mistral: complet(2017), gti7: complet(2013), gti: complet(2020), tribu: complet(2015), massif: complet(2016), taxi_elec: complet(2021), libellule: complet(2020),
-    shizuku: complet(2023), shizuku2: simple(2006, { min: 40, coupure: 35 }), shizuku3: simple(2009, { min: 40, coupure: 35 }), yamaneko: complet(2019), kotori: complet(2020), minato: complet(2019), hayama: complet(2019),
-    electrique: complet(2017, { max: 150 }), eclair_sr: complet(2017, { max: 150 }), eclair_y: complet(2020, { max: 150 }),
-    plaid: complet(2021, { max: 150 }), foudre_x: complet(2016, { max: 150 }), monolithe: complet(2023, { max: 150 }),
+    zephyr_r: adaptatif(2022, { voie: "centrage" }), muscle_v8: adaptatif(2018, { coupure: 20, voie: "bord" }), puce: adaptatif(2020, { voie: "centrage" }), colosse: adaptatif(2022, { voie: "bord" }), kazoku: adaptatif(2015, { min: 40, coupure: 35 }),
+    berline_l6: complet(2019, { voie: "centrage" }), m4: complet(2021, { voie: "centrage" }), kitsune: complet(2022), "4x4": complet(2018), altair: complet(2021, { voie: "centrage" }), avant_rs: complet(2019, { voie: "centrage" }),
+    quadri: complet(2020, { voie: "centrage" }), endurance: complet(2020, { voie: "bord" }), urus: complet(2018, { voie: "centrage" }), ambassade: complet(2016, { voie: "centrage" }),
+    mistral: complet(2017, { voie: "bord" }), gti7: complet(2013, { voie: "bord" }), gti: complet(2020, { voie: "centrage" }), tribu: complet(2015, { voie: "bord" }), massif: complet(2016, { voie: "bord" }), taxi_elec: complet(2021, { voie: "centrage" }), libellule: complet(2020, { voie: "centrage" }),
+    shizuku: complet(2023, { voie: "centrage" }), shizuku_r: complet(2023, { voie: "centrage" }), shizuku2: simple(2006, { min: 40, coupure: 35 }), shizuku3: simple(2009, { min: 40, coupure: 35 }), yamaneko: complet(2019, { voie: "centrage" }), kotori: complet(2020, { voie: "centrage" }), minato: complet(2019, { voie: "centrage" }), hayama: complet(2019, { voie: "centrage" }),
+    electrique: complet(2017, { max: 150, voie: "centrage" }), eclair_sr: complet(2017, { max: 150, voie: "centrage" }), eclair_y: complet(2020, { max: 150, voie: "centrage" }),
+    plaid: complet(2021, { max: 150, voie: "centrage" }), foudre_x: complet(2016, { max: 150, voie: "centrage" }), monolithe: complet(2023, { max: 150 }),
   },
   moto: {
     triple: simple(2024, { min: 40, coupure: 35, rapport: 3 }), hayase900: simple(2025, { min: 40, coupure: 35, rapport: 3 }), gt: simple(2013), sportive: simple(2019),
@@ -66,8 +73,8 @@ const PORTEE = 160, LARGEUR_VOIE = 1.5, ARRET_COURT = 3;
 const MEME_VOIE = 2.4, MORD = 1.1;
 
 /** Où se trouve un point sur la route : `d` à droite du tracé, (tx, tz) sens du tracé. */
-/** `voie` : rang de la voie de circulation, signé selon le côté du tracé. */
-export interface Situation { route: string; d: number; tx: number; tz: number; voie?: number }
+/** `voie` : rang de la voie de circulation, signé selon le côté du tracé. `s` : abscisse du point le plus proche sur la route. */
+export interface Situation { /** Tronçon et rang du point le plus proche, pour le maintien de voie. */ trace?: { r: TronconRoute; k: number }; route: string; d: number; tx: number; tz: number; voie?: number; s?: number }
 export type LecteurVoie = (x: number, z: number, y?: number, route?: string) => Situation | null;
 export interface Devant { gap: number; vit: number; usager: Usager }
 
@@ -140,6 +147,7 @@ export class Regulateur {
   private refus(v: Vehicule): string {
     const e = this.equipement;
     if (!this.present) return "Ce véhicule n'a pas de régulateur";
+    if (v.ennuis?.regulateur) return "Régulateur en panne";
     if (v.chute || v.panneSeche || v.rapport < 1 || v.u * 3.6 < e.min - 0.5) return `Régulateur : à partir de ${e.min} km/h`;
     if (e.rapport && v.rapport < e.rapport) return `Régulateur : à partir du rapport ${e.rapport}`;
     return "";
@@ -208,6 +216,7 @@ export class Regulateur {
     this.glisse = v.absActif > 0.2 || v.tcActif > 0.35 ? this.glisse + dt : 0;
     if (saut) this.couper(); // véhicule replacé ailleurs
     else if (v.chute) this.couper("chute");
+    else if (v.ennuis?.regulateur) this.couper("capteur défaillant");
     else if (Math.abs(du) > 1.2 + 14 * dt) this.couper("choc");
     else if (freine || cmd.embrayage > 0.5) this.couper();
     else if (v.rapport < 1) this.couper("point mort");

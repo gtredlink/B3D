@@ -7,6 +7,7 @@ import type { Garage } from "../garage.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import type { Station } from "../stations.ts";
 import { LARGEUR_BASE, lireTrace, lisiere, tronconsCircuit, type PointsCircuit } from "./circuit.ts";
+import { AireTouriste } from "./touriste.ts";
 import { placeGrille } from "./karting.ts";
 import { type AmenagementKarting, codes, TAILLE_TUILE, type IndexReel, type TraceCircuit, type TuileReelle } from "./tuileReelle.ts";
 import type { BatimentMonde, Biome, DonneesMonde, PointDepart } from "./types.ts";
@@ -15,6 +16,8 @@ import type { BatimentMonde, Biome, DonneesMonde, PointDepart } from "./types.ts
 export interface ComplementReel {
   sources: string[]; superficie: number; centre: { x: number; z: number; nom: string };
   circuit: PointsCircuit; trace: TraceCircuit;
+  /** Parking, barrières et voies d'accès des tours touristes. */
+  touriste?: AireTouriste;
   /** Hors des tuiles de la carte. */
   dehors(x: number, z: number): boolean;
   zoneEn(x: number, z: number): string;
@@ -66,10 +69,14 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
     const x = o.x + b[i] / 10, z = o.z + b[i + 1] / 10, h = hash(x, z), s = b[i + 6], q: BatimentMonde = { x, z, cap: (b[i + 2] * Math.PI) / 180, largeur: b[i + 3] / 10, profondeur: b[i + 4] / 10, hauteur: b[i + 5] / 10, ilot: 0, style: s === 1 ? "immeuble" : s === 2 ? "hangar" : "maison", mur: choisir(s === 2 ? HANGARS : MURS, h), toit: s === 2 ? 0x7b858d : choisir(TUILES, hash(z, x)) };
     batiments.push(q); const r = Math.hypot(q.largeur, q.profondeur) / 2; for (let a = Math.floor((x - r) / 40); a <= Math.floor((x + r) / 40); a++) for (let c = Math.floor((z - r) / 40); c <= Math.floor((z + r) / 40); c++) { const l = grille.get(cle(a, c)); if (l) l.push(q); else grille.set(cle(a, c), [q]); }
   } }
-  const dansBatiment = (x: number, z: number, marge: number) => (grille.get(cle(Math.floor(x / 40), Math.floor(z / 40))) ?? []).some((b) => { const c = Math.cos(b.cap), s = Math.sin(b.cap), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c + dz * s) < b.largeur / 2 + marge && Math.abs(-dx * s + dz * c) < b.profondeur / 2 + marge; });
+  const circuit = lireTrace(trace), touriste = index.id === "eifel" ? new AireTouriste(circuit) : undefined;
+  const dansBatiment = (x: number, z: number, marge: number) => (touriste !== undefined && touriste.bord(x, z) < marge + 3) || (grille.get(cle(Math.floor(x / 40), Math.floor(z / 40))) ?? []).some((b) => { const c = Math.cos(b.cap), s = Math.sin(b.cap), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c + dz * s) < b.largeur / 2 + marge && Math.abs(-dx * s + dz * c) < b.profondeur / 2 + marge; });
+
+  // Les bâtiments de l'entrée sont redessinés avec leur parking.
+  if (touriste) for (let i = batiments.length - 1; i >= 0; i--) if (touriste.bord(batiments[i].x, batiments[i].z) < 0) batiments.splice(i, 1);
 
   // ----- Piste, aire d'essais, départs -----
-  const circuit = lireTrace(trace), { routes, noeuds } = tronconsCircuit(trace, circuit), n = circuit.points.length, stations: Station[] = [], garages: Garage[] = [];
+  const { routes, noeuds } = tronconsCircuit(trace, circuit), n = circuit.points.length, stations: Station[] = [], garages: Garage[] = [];
   trace.aires.forEach(({ genre, i, cote: c, nom }, k) => {
     const r = routes.find((q) => i >= q.piste!.i0 && i < q.piste!.i0 + q.points.length - 1)!, p = circuit.points[i], a = AIRE[genre], tab = (c > 0 ? r.surLargeurD : r.surLargeurG) as Float32Array, s = p.s - r.piste!.s0;
     r.points.forEach((q, j) => { tab[j] = r.piste!.demi[j] - LARGEUR_BASE / 2 + a.prof * (1 - lisse(a.plat / 2, a.plat / 2 + a.biseau, Math.abs(q.s - s))); });
@@ -81,7 +88,7 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
   const kart = trace.karting, departs = kart ? [
     // Grille : première place, sur la ligne ; stands : parmi les karts au repos.
     { ...depart("grille", "Grille de départ", trace.ligne), ...placeGrille(circuit, trace.ligne, kart.grille[0]) }, { ...depart("stands", "Stands", 0), x: kart.stands[0], z: kart.stands[1], cap: kart.stands[2] }, depart("lance", "Départ lancé", trace.ligne - m(260)),
-  ] : [depart("depart", "Départ arrêté", trace.ligne - m(9)), depart("lance", "Départ lancé", trace.ligne - m(900)), ...trace.portions.filter(([, nom]) => ["La Plongée", "La Vieille Mine", "La Cuvette", "La Grande Ligne Droite"].includes(nom)).map(([i, nom], k) => depart(`portion-${k}`, nom, i - m(60)))];
+  ] : [depart("depart", "Départ arrêté", trace.ligne - m(9)), depart("lance", "Départ lancé", trace.ligne - m(900)), ...(touriste ? [{ id: "touriste", nom: "Tour touriste", ...touriste.depart(), zone: index.nom }] : []), ...trace.portions.filter(([, nom]) => ["La Plongée", "La Vieille Mine", "La Cuvette", "La Grande Ligne Droite"].includes(nom)).map(([i, nom], k) => depart(`portion-${k}`, nom, i - m(60)))];
 
   // Karting : ni arbre dans l'enceinte clôturée, ni contre une barrière ou un bâtiment.
   const cloture = kart ? contourKarting(kart) : [], horsEnceinte = (x: number, z: number) => !kart || (!dansContour(cloture, x, z) && kart.barrieres.every((l) => { for (let i = 0; i < l.length; i += 2) if (Math.hypot(l[i] / 10 - x, l[i + 1] / 10 - z) < 3.5) return false; return true; }) && kart.boites.every(([, bx, bz, , l, p]) => Math.hypot(bx - x, bz - z) > Math.hypot(l, p) / 2 + 4) && kart.annexes.every(([, la, l]) => { for (let i = 0; i < l.length; i += 2) if (Math.hypot(l[i] / 10 - x, l[i + 1] / 10 - z) < la + 4) return false; return true; }));
@@ -98,7 +105,7 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
 
   const couleurSol = (x: number, z: number): [number, number, number] => { const v = (hash(Math.round(x / 5), Math.round(z / 5)) - 0.5) * 0.035 + (hash(Math.floor(x / 160), Math.floor(z / 120)) - 0.5) * 0.05, b = TEINTES[codeSol(x, z)]; return [b[0] + v, b[1] + v, b[2] + v * 0.6]; };
   const lireBiome = (x: number, z: number): Biome => (codeSol(x, z) === codes.bois ? "foret" : "plaine"), fiche = MONDES_REELS.find((q) => q.dossier === index.id), c0 = circuit.points[trace.ligne];
-  const reel: ComplementReel = { sources: index.sources, superficie: index.tuiles.length, centre: { x: c0.x, z: c0.z, nom: index.nom }, circuit, trace, dehors, zoneEn: () => index.nom, couleurSol, codeSol, dansBatiment };
+  const reel: ComplementReel = { touriste, sources: index.sources, superficie: index.tuiles.length, centre: { x: c0.x, z: c0.z, nom: index.nom }, circuit, trace, dehors, zoneEn: () => index.nom, couleurSol, codeSol, dansBatiment };
   return { id: fiche?.id ?? `reel-${index.id}`, nom: index.nom, graine: fiche?.graine ?? 1, rayon: D / 2, altitudeBase: 0, routes, batiments, arbres: arbres.filter((a) => loinDePiste(a.x, a.z) || a.pin !== undefined), stations, garages, relais: [], departs, noeuds, longueurTotale: n * circuit.pas, hauteurNaturelle, lireBiome, reel, lieux: [] };
 }
 

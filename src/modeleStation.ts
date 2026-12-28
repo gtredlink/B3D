@@ -1,6 +1,7 @@
 /** Modèle 3D d'une station-service avec auvent, pompes, marquage et totem de prix. */
 import * as THREE from "three";
-import { Atelier, toon } from "./formes.ts";
+import { type Etapes, finir } from "./cadence.ts";
+import { AtelierEtale, toon } from "./formes.ts";
 import type { Station } from "./stations.ts";
 
 function textureTotem(station: Station): THREE.CanvasTexture {
@@ -34,7 +35,8 @@ function textureTotem(station: Station): THREE.CanvasTexture {
   return t;
 }
 
-export function construireStation(s: Station, hauteurSol: (x: number, z: number) => number): THREE.Group {
+export const construireStation = (s: Station, hauteurSol: (x: number, z: number) => number): THREE.Group => finir(etapesStation(s, hauteurSol));
+export function* etapesStation(s: Station, hauteurSol: (x: number, z: number) => number): Etapes<THREE.Group> {
   const g = new THREE.Group();
   const y = hauteurSol(s.x, s.z);
   g.position.set(s.x, y, s.z);
@@ -44,7 +46,7 @@ export function construireStation(s: Station, hauteurSol: (x: number, z: number)
   g.rotation.order = "YXZ";
   g.rotation.set(pente, -s.cap, 0);
 
-  const a = new Atelier();
+  const a = new AtelierEtale();
   // Zone d'arrêt peinte en jaune autour de (0, 0)
   a.boite([3.2, 0.015, 0.14], [0, 0.045, -2.5], 0xf2b53c);
   a.boite([3.2, 0.015, 0.14], [0, 0.045, 2.5], 0xf2b53c);
@@ -84,7 +86,7 @@ export function construireStation(s: Station, hauteurSol: (x: number, z: number)
   // Panneau lumineux vert au sol
   a.boite([0.6, 0.6, 0.6], [3.5, 0.32, 5.2], 0x39404e);
 
-  const maille = a.maillage();
+  const maille = yield* a.monter();
   g.add(maille);
 
   const tex = textureTotem(s);

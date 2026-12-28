@@ -1,5 +1,6 @@
 /** Contrôles mobiles : accéléromètre sans gimbal lock, mode paysage/portrait et commandes tactiles. */
 import { borne } from "./physique/maths.ts";
+import { lireObjet } from "./sauvegarde.ts";
 
 export type ModeMobile = "auto" | "accelero" | "tactile" | "off";
 export type OrientationMobile = "auto" | "paysage" | "portrait";
@@ -201,10 +202,9 @@ export class ControleMobile {
       (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     try {
-      const texte = localStorage.getItem(CLE_MOBILE);
       // Premier lancement sur un écran tactile : pédales à l'écran et direction au curseur ; l'inclinaison se choisit dans le menu.
-      if (texte === null && this.supportTactile) { this.mode = "tactile"; this.curseur = true; }
-      const lu = JSON.parse(texte ?? "{}") as Partial<ReglageMobile>;
+      if (localStorage.getItem(CLE_MOBILE) === null && this.supportTactile) { this.mode = "tactile"; this.curseur = true; }
+      const lu = lireObjet(localStorage, CLE_MOBILE) as Partial<ReglageMobile>;
       if (lu.mode && ["auto", "accelero", "tactile", "off"].includes(lu.mode)) this.mode = lu.mode;
       if (lu.orientationMode && ["auto", "paysage", "portrait"].includes(lu.orientationMode)) this.orientationMode = lu.orientationMode;
       this.horizonFixe = (lu as { horizonFixe?: boolean }).horizonFixe === true;
@@ -219,6 +219,7 @@ export class ControleMobile {
       localStorage.setItem(
         CLE_MOBILE,
         JSON.stringify({
+          ...lireObjet(localStorage, CLE_MOBILE),
           mode: this.mode,
           orientationMode: this.orientationMode,
           sensibilite: this.sensibilite, horizonFixe: this.horizonFixe,

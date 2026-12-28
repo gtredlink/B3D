@@ -37,8 +37,8 @@ test("hybrides : note électrique basse, discrète, continue, muette à l'arrêt
   let avant = voixElectrique(0, 20, false);
   for (let v = 0; v < 45; v += 0.1) for (const kW of [-25, 0, 20, 60]) {
     const x = voixElectrique(v, kW, false);
-    assert.ok(x.hz >= 100 && x.hz2 < 450 && x.gain + x.gain2 < 0.095, `${v} m/s : ${x.hz} Hz, ${x.gain}`);
-    if (kW === 20) { assert.ok(Math.abs(x.hz - avant.hz) < 4 && Math.abs(x.gain - avant.gain) < 0.006); avant = x; }
+    assert.ok(x.hz >= 100 && x.hz2 < 450 && x.gain + x.gain2 < 0.21, `${v} m/s : ${x.hz} Hz, ${x.gain}`);
+    if (kW === 20) { assert.ok(Math.abs(x.hz - avant.hz) < 4 && Math.abs(x.gain - avant.gain) < 0.012); avant = x; }
   }
   assert.ok(voixElectrique(8, 15, false).gain > voixElectrique(8, 0, false).gain && voixElectrique(8, -15, false).gain > voixElectrique(8, 0, false).gain, "traction et récupération s'entendent");
   assert.ok(voixElectrique(8, -15, false).gain < voixElectrique(8, 15, false).gain, "le freinage ne siffle pas");

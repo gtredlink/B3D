@@ -45,6 +45,8 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     if (t.corps === "barquette") continue;
     so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche, flanc, (k) => { so.m[k] = M.VIDE; });
     if (t.baroud) so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche - 0.065, flanc, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; });
+    const lisere = portraitDe(m)?.lisereArche;
+    if (lisere) so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche - lisere, flanc, (k) => { if (so.m[k] !== M.VIDE) { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; } });
     const yb = carene.p.bas(r.z), a0 = Math.asin(Math.min(0.95, Math.max(-0.95, (yb - r.r) / r.arche))), nb = Math.max(8, Math.round(18 * q)), 
       // Derrière, la coquille s'arrête au dos du pneu quand une banquette vient entre les roues.
       xi = Math.max(0.12, carene.demi(r.z) - (ri % 2 && r.z > 0 && t.corps !== "cabriolet" && !t.baroud ? 0.30 : 0.44));
@@ -61,7 +63,8 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
         const A = prec, B = cour, brute = t.baroud || pf?.levreBrute, lip = brute ? M.PLASTIQUE : M.PEINTURE, cl = brute ? BRUT : couleur, plat = (n: number[]) => [n[0], n[1], n[2], 1, 0, 0, 0, 0, 0];
         so.facette(A[0], A[1], B[1], lip, cl); so.facette(A[0], B[1], B[0], lip, cl);
         so.facette(A[1], A[2], B[2], M.PLASTIQUE, NOIR); so.facette(A[1], B[2], B[1], M.PLASTIQUE, NOIR);
-        if (pleine) { so.facette(A[4], A[1], B[1], M.PLASTIQUE, NOIR); so.facette(A[4], B[1], B[4], M.PLASTIQUE, NOIR); }
+        // Le retour part du bord même de la découpe, dans la teinte de l'aile : pas de filet noir entre les deux.
+        if (pleine) { so.facette(A[4], A[0], B[0], lip, cl); so.facette(A[4], B[0], B[4], lip, cl); }
         so.facette(plat(A[3]), plat(A[2]), plat(B[2]), M.PLASTIQUE, NOIR);
       }
       prec = cour;
@@ -74,7 +77,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   const zPorte = ouv ? c.zAv + ouv[0] : Math.max(c.zEssAv + c.arche + 0.07, c.zBaie - 0.14), finPortes = ouv ? c.zAv + ouv[2] : Math.min(c.zEssAr - c.arche + 0.14, t.corps === "pickup" ? c.zFin + 0.02 : 1e9);
   const s16 = m.signature === "s16" || m.id === "s16";
   const zMontant = ouv ? c.zAv + ouv[1] : portraitDe(m)?.porte ? c.zAv + portraitDe(m)!.porte! : t.portes === 4 ? zPorte + (finPortes - zPorte) * 0.53 : Math.min(finPortes - 0.12, zPorte + Math.min(1.22, m.emp * 0.47) + (s16 ? 0.14 : 0)), zPorteAr = t.portes === 4 ? finPortes : zMontant;
-  const pente = t.pb / Math.max(0.2, m.h - t.capot), JEU = 0.0045;
+  const pente = t.pb / Math.max(0.2, m.h - t.capot), JEU = 0.0041;
   const porte = (z0: number, z1: number, avant: boolean) => {
     so.ouvrant([(k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1, (k) => 0.05 - v()[k + 7]], flanc, JEU, (k) => { so.p[k] = P.PORTE; });
     if (!decouvert) so.ouvrant([(k) => z0 + (avant ? pente * v()[k + 7] : 0) - v()[k + 6], (k) => v()[k + 6] - z1], vitre, JEU, (k) => { so.p[k] = P.PORTE; });

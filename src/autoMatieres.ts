@@ -29,11 +29,12 @@ export const OPAQUE = new THREE.MeshPhysicalMaterial({
 });
 /** Envers de la tôle, vu par les vitres et les ouvrants arrachés (reculé en profondeur pour ne jamais traverser la tôle froissée). */
 export const ENVERS = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.95, metalness: 0, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
-/** Vu de l'intérieur, on regarde la route et non la vitre : elle s'efface presque ; de dehors, elle garde ses reflets. */
-export function eclaircirVitres(dedans: boolean) { VERRE.opacity = dedans ? 0.3 : 1; }
+/** Vu de l'intérieur, on regarde la route et non la vitre : elle s'efface presque ; de dehors, elle garde ses reflets et assombrit l'habitacle comme en vrai. */
+const VITRE_DEHORS = 1.7;
+export function eclaircirVitres(dedans: boolean) { VERRE.opacity = dedans ? 0.3 : VITRE_DEHORS; }
 /** Vitrage : teinte et opacité par sommet (une vitre étoilée blanchit, une vitre brisée disparaît). */
 export const VERRE = new THREE.MeshPhysicalMaterial({
-  vertexColors: true, transparent: true, roughness: 0.07, metalness: 0, envMapIntensity: 1.15, depthWrite: false, side: THREE.DoubleSide,
+  vertexColors: true, transparent: true, opacity: VITRE_DEHORS, roughness: 0.07, metalness: 0, envMapIntensity: 1.15, depthWrite: false, side: THREE.DoubleSide,
   specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.06,
 });
 /** Feux arrière : sombres au repos, vifs au freinage ; la nuit relève le repos (feux de position). */

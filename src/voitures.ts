@@ -35,6 +35,16 @@ export interface Hybride {
   batterieKW: number;               // ce que la batterie fournit ou accepte : puissance du système moins celle de l'essence
   seuilVe: number;                  // km/h : au-delà, le thermique entraîne dès qu'on accélère
   boutonVe: number;                 // km/h : limite du mode électrique choisi au bouton
+  /** Hybride rechargeable. Charges de 0 à 1 ; en hybride, elle vit autour de la charge à tenir comme une petite batterie de `tamponWh`. */
+  prise?: {
+    kW: number; recupKW: number;    // batterie seule : ce qu'elle fournit, ce qu'elle accepte
+    appelKW: number;                // en hybride, puissance de batterie qui sert à décider du réveil de l'essence
+    reserve: number;                // en dessous, plus de mode électrique : la voiture roule en hybride
+    reprise: number;                // rechargée jusque-là, elle repasse en électrique
+    jusqua: number;                 // fin de la recharge en roulant
+    chargeKW: number;               // puissance de cette recharge
+    tamponWh: number;
+  };
 }
 
 /** Châssis de kart : ce qui le distingue d'une voiture dans le calcul. */

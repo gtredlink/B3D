@@ -6,6 +6,8 @@ import { accrocher, garageDirect, parDistance, placeLibre, pointArrivee, prises,
 import { RECULS, villesDe } from "../src/carte/implantations.ts";
 import { construireCarteMonde, estRueUrbaine, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import type { Carte } from "../src/carte/types.ts";
+import { COTE } from "../src/epave.ts";
+import { carnetNeuf, decote, LISTE_ORGANES } from "../src/usure.ts";
 import { concessionSous, exposes, modelesDe, obstaclesConcession, occasionDe, PARCELLE, surParking, vendeursPour, versMonde } from "../src/concessions.ts";
 import { RAYON_GARAGE } from "../src/garage.ts";
 import { MARQUES } from "../src/marques.ts";
@@ -74,12 +76,14 @@ test("concessions : hors des routes, bâtiments, stations, garages, relais et li
 });
 
 test("occasion : un modèle de la maison, moins chère que le neuf, jamais rentable à la revente", () => {
-  let vues = 0;
+  let vues = 0; const fatiguees: number[] = [], soignees: number[] = [], moy = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
   for (const c of grand.d.concessions!) for (let k = 0; k < 12; k++) {
     const l = c.genre === "moto" ? MOTOS : VOITURES, o = occasionDe(c, l, prixVehicule, k * 30 * 60_000); if (!o) continue; vues++;
-    const f = l.find((q) => q.id === o.id)!; assert.ok(c.marques.includes(f.marque!)); assert.ok(o.prix < prixVehicule(f) * 0.82 && o.prix > prixReprise(prixVehicule(f)), `${f.nom} : ${o.prix}`);
+    const f = l.find((q) => q.id === o.id)!; assert.ok(c.marques.includes(f.marque!)); // Même remise en état à neuf, elle ne se revend pas plus cher qu'achetée.
+    const remis = { ...carnetNeuf(), km: o.carnet.km }; assert.ok(o.prix > prixVehicule(f) * COTE * decote(remis, 1), `${f.nom} : la casser rapporterait`); assert.ok(o.prix < prixVehicule(f) * 0.82 && o.prix > prixReprise(prixVehicule(f)) * decote(remis, 1), `${f.nom} : ${o.prix}`);
+    const lasse = LISTE_ORGANES.filter((k) => o.carnet.use[k] >= 0.9).length; (lasse >= 2 ? fatiguees : lasse ? [] : soignees).push(o.prix / prixVehicule(f));
   }
-  assert.ok(vues > 100);
+  assert.ok(vues > 100); assert.ok(fatiguees.length > 10 && soignees.length > 40 && moy(fatiguees) < moy(soignees) - 0.12, `${moy(fatiguees).toFixed(2)} contre ${moy(soignees).toFixed(2)}`);
 });
 
 const toiles = [[892, 640], [366, 620], [820, 250]] as const;

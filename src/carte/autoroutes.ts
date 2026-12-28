@@ -7,6 +7,7 @@
  *
  * Repère d'un échangeur : `u` mètres le long de l'autoroute (négatif avant le nœud), `v` mètres à droite de l'axe.
  */
+import { RAYON_BOSSE, RAYON_BOSSE_BRETELLE, arrondirProfil, deversAutoroute, zonesDeVitesse } from "./courbes.ts";
 import type { NoeudMonde, PointRoute, TronconRoute } from "./types.ts";
 
 export const DEMI_TERRE_PLEIN = 1.5;
@@ -18,6 +19,8 @@ export const LARGEUR_AUTOROUTE = 2 * (RIVE_AUTOROUTE + LARGEUR_BAU);
 export const LARGEUR_BRETELLE = 5.6;
 /** Hauteur du tablier au-dessus du giratoire, demi-longueur du pont, et distance où l'autoroute a retrouvé son niveau. */
 const HAUTEUR = 6.8, DEMI_PONT = 60, PIED = 262;
+/** Partie du pont qui reste plate, au-dessus du milieu du giratoire. */
+const PLATEAU_PONT = 14;
 /** Musoir (la bretelle quitte la voie de décélération), nœud de pleine voie, début du biseau. */
 const MUSOIR = 330, NOEUD = 400, PLEINE = 470, BISEAU = 545;
 /** Surlargeur d'une voie de décélération ou d'insertion : elle mord sur la bande d'arrêt d'urgence. */
@@ -106,6 +109,39 @@ function pivoter(b: Bras, n: NoeudMonde, angle: number) {
   reglerTrace(b.r.points); b.cap = tourner(b.cap + angle);
 }
 
+/** Une autoroute garde son dévers en passant un nœud : il suit la courbe, sans le palier d'un carrefour à niveau. */
+function joindreDevers(a: Bras, b: Bras) {
+  const cote = (q: Bras, versNoeud: boolean) => { const L = long(q.r), l = q.r.points.map((p) => ({ p, d: q.arrive ? L - p.s : p.s, s: q.arrive === versNoeud ? 1 : -1 })).filter((e) => e.d < 260); return q.arrive === versNoeud ? l : l.reverse(); };
+  const A = cote(a, true), B = cote(b, false), l = [...A, ...B.slice(1)]; let v = l.map((e) => deversAutoroute(e.p.courbure * e.s));
+  for (let t = 0; t < 2; t++) { const u = v; v = u.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - 8); j <= Math.min(u.length - 1, i + 8); j++) { s += u[j]; n++; } return s / n; }); }
+  const deja = l.map((e) => e.p.devers * e.s);
+  l.forEach((e, i) => { const w = 1 - lisse(90, 170, e.d); e.p.devers = (v[i] * w + deja[i] * (1 - w)) * e.s; });
+  B[0].p.devers = v[A.length - 1] * B[0].s;
+}
+
+/** Coupe une bretelle d'entrée à la sortie de sa courbe : 70 dans la courbe, 90 pour prendre de la vitesse avant l'insertion. */
+const ALLURE_INSERTION = 90, RAYON_INSERTION = 200;
+function couperEntree(r: TronconRoute, noeuds: NoeudMonde[]): TronconRoute[] {
+  const L = long(r); let i = 0; r.points.forEach((p, k) => { if (p.s < L - 130 && Math.abs(p.courbure) > 1 / RAYON_INSERTION) i = k; });
+  while (i < r.points.length - 1 && r.points[i].s < 60) i++;
+  const p = r.points[i], id = noeuds.length; noeuds.push({ id, x: p.x, z: p.z, y: p.y, nom: `${r.zone} : fin de courbe`, voie: "passage", rayon: 0 });
+  return [morceau(r, 0, i, r.noeudDepart!, id, r.id, { acces: true }), morceau(r, i, r.points.length - 1, id, r.noeudArrivee!, `${r.id}~2`, { limite: ALLURE_INSERTION })];
+}
+
+/** Coupe les autoroutes là où une courbe abaisse la limite : le premier morceau garde l'identifiant. */
+function poserLimites(routes: TronconRoute[], noeuds: NoeudMonde[]) {
+  for (const [r, zones] of zonesDeVitesse(routes)) {
+    const L = r.points.length, a = { ...r }, bornes = zones.map((z) => (z.s1 >= long(r) ? L - 1 : a.points.findIndex((p) => p.s >= z.s1))); let i0 = 0, n0 = r.noeudDepart!;
+    zones.forEach((z, k) => {
+      const i1 = bornes[k], fin = k === zones.length - 1, n1 = fin ? a.noeudArrivee! : noeuds.length, p = a.points[i1];
+      if (!fin) noeuds.push({ id: n1, x: p.x, z: p.z, y: p.y, nom: `${a.nom} : ${z.limite} puis ${zones[k + 1].limite} km/h`, voie: "passage", rayon: 0 });
+      const q = zones.length === 1 ? a : morceau(a, i0, i1, n0, n1, k ? `${a.id}~${k + 1}` : a.id); if (z.limite < 130) q.limite = z.limite;
+      if (k) routes.push(q); else { for (const cle of ["surLargeurD", "surLargeurG", "surLargeurStabilisee"] as const) if (!q[cle]) delete r[cle]; Object.assign(r, q); }
+      i0 = i1; n0 = n1;
+    });
+  }
+}
+
 export interface Echangeur { noeud: number; numero: string; bretelles: string[] }
 
 /**
@@ -125,6 +161,8 @@ function echangeur(routes: TronconRoute[], noeuds: NoeudMonde[], n: NoeudMonde, 
     const lever = (pied: number) => y0.map((y, i) => y + HAUTEUR * (1 - lisse(DEMI_PONT, pied, d(r.points[i])))), pente = (y: number[]) => y.reduce((m, v, i) => (i && d(r.points[i]) < 560 ? Math.max(m, Math.abs(v - y[i - 1]) / (r.points[i].s - r.points[i - 1].s)) : m), 0);
     let leve = lever(PIED); for (const pied of [330, 400, 470, 540]) if (pente(leve) > PENTE_RAMPE && pied < L - 12) { const l = lever(pied); if (pente(l) < pente(leve)) leve = l; }
     adoucir(r.points, leve, (i) => d(r.points[i]) <= DEMI_PONT || d(r.points[i]) >= Math.min(600, L - 6), PENTE_RAMPE);
+    // Entrée et sortie du pont s'arrondissent : à 130 km/h, la voiture ne doit pas s'alléger au sommet
+    arrondirProfil(r.points.map((p) => p.s), leve, (i) => d(r.points[i]) <= PLATEAU_PONT || d(r.points[i]) >= Math.min(700, L - 6), RAYON_BOSSE, PENTE_RAMPE);
     // Voies de décélération (vers le nœud) et d'insertion (depuis le nœud), de part et d'autre
     for (const cle2 of ["surLargeurD", "surLargeurG"] as const) {
       const sur = Float32Array.from(r[cle2] ?? new Float32Array(r.points.length));
@@ -140,8 +178,8 @@ function echangeur(routes: TronconRoute[], noeuds: NoeudMonde[], n: NoeudMonde, 
       const lat = (u: number) => RIVE_AUTOROUTE + VOIE / 2 + 23.5 * (1 - lisse(150, musoir, u));
       let q: PointRoute | null = null;
       for (let i = im; i >= 0 && i < r.points.length && d(r.points[i]) >= 78; i += ordre) {
-        const p = r.points[i], v = lat(d(p)) * sgn, f = lisse(PIED, musoir, d(p));
-        q = { x: p.x - p.tz * v, z: p.z + p.tx * v, y: y0[i] + (leve[i] - y0[i]) * lisse(110, PIED, d(p)) + p.devers * v * f, tx: 0, tz: 0, courbure: 0, devers: p.devers * ordre * f, s: 0 }; pts.push(d(p) >= PIED ? q : { ...q, libre: true });
+        const p = r.points[i], v = lat(d(p)) * sgn, contre = 1 - lisse(6, 12, Math.abs(v) - RIVE_AUTOROUTE - VOIE / 2), f = Math.max(contre, lisse(170, PIED, d(p))); // même plan que l'autoroute tant qu'elle la touche
+        q = { x: p.x - p.tz * v, z: p.z + p.tx * v, y: y0[i] + (leve[i] - y0[i]) * Math.max(contre, lisse(110, PIED, d(p))) + p.devers * v * f, tx: 0, tz: 0, courbure: 0, devers: p.devers * ordre * f, s: 0 }; pts.push(d(p) >= PIED || contre > 0.9 ? q : { ...q, libre: true });
       }
       // Dernière courbe : de la parallèle à l'autoroute au rayon du giratoire
       const fin = pts[pts.length - 1], av = pts[pts.length - 2], lt = Math.hypot(fin.x - av.x, fin.z - av.z) || 1, axe = Math.atan2(r.points[indiceA(br, 70)].x - n.x, n.z - r.points[indiceA(br, 70)].z);
@@ -153,7 +191,7 @@ function echangeur(routes: TronconRoute[], noeuds: NoeudMonde[], n: NoeudMonde, 
       reglerTrace(pts);
       // Tant que la bretelle touche encore l'autoroute, elle en garde l'altitude ; sur le plateau du giratoire, elle est plate
       const colle = pts.filter((p) => !p.libre).length, loin = (i: number) => (sortie ? i : pts.length - 1 - i) < colle || Math.hypot(pts[i].x - n.x, pts[i].z - n.z) < 36;
-      const h = pts.map((p) => p.y); adoucir(pts, h, loin, PENTE_BRETELLE); pts.forEach((p, i) => { p.y = h[i]; delete p.libre; });
+      const h = pts.map((p) => p.y); adoucir(pts, h, loin, PENTE_BRETELLE); for (const R of [RAYON_BOSSE_BRETELLE, 250]) { const essai = [...h], fait = arrondirProfil(pts.map((p) => p.s), essai, loin, R, R > 250 ? PENTE_BRETELLE : PENTE_RAMPE); if (fait || R === 250) { essai.forEach((v, i) => { h[i] = v; }); break; } } pts.forEach((p, i) => { p.y = h[i]; delete p.libre; });
       const id = `${cle}-${sortie ? "sortie" : "entree"}-${s < 0 ? "a" : "b"}`;
       bretelles.push(id);
       ajouts.push({ id, nom: sortie ? `Sortie ${numero} ${nom}` : `Entrée ${prefixe(r.id).toUpperCase()} ${nom}`, zone, points: pts, largeur: LARGEUR_BRETELLE, voies: 1, sensUnique: true, vitesseMax: sortie ? 70 : 90, surface: "bitume", niveau: 0, importance: 2, noeudDepart: sortie ? -1 - s : n.id, noeudArrivee: sortie ? n.id : -1 - s, bretelle: sortie ? "sortie" : "entree" });
@@ -177,7 +215,7 @@ function echangeur(routes: TronconRoute[], noeuds: NoeudMonde[], n: NoeudMonde, 
   reglerTrace(points);
   ajouts.push({ ...da, id: `${cle}-pont`, nom: `Pont : ${nom}`, zone, points, niveau: 1, noeudDepart: bouts[0].culee, noeudArrivee: bouts[1].culee, surLargeurD: undefined, surLargeurG: undefined, surLargeurStabilisee: undefined });
   for (const { br } of cotes) { const i = routes.indexOf(br.r), g = (br as unknown as { garde: TronconRoute }).garde; for (const cle2 of ["surLargeurD", "surLargeurG", "surLargeurStabilisee"] as const) if (!g[cle2]) delete routes[i][cle2]; Object.assign(routes[i], g); }
-  routes.push(...ajouts);
+  routes.push(...ajouts.flatMap((t) => (t.bretelle === "entree" ? couperEntree(t, noeuds) : [t])));
   n.nom = `Giratoire — ${nom}`;
   return { noeud: n.id, numero, bretelles };
 }
@@ -188,17 +226,19 @@ export function amenagerAutoroutes(routes: TronconRoute[], noeuds: NoeudMonde[])
   for (let k = 0; k < n0; k++) {
     const n = noeuds[k], bras = brasDe(routes, n), grands = bras.filter((b) => b.r.voies >= 4); if (!grands.length) continue;
     const autres = bras.filter((b) => b.r.voies < 4);
-    if (grands.length === 2 && !autres.length) { n.voie = "passage"; n.rayon = 0; delete n.giratoire; continue; }
+    if (grands.length === 2 && !autres.length) { joindreDevers(grands[0], grands[1]); n.voie = "passage"; n.rayon = 0; delete n.giratoire; continue; }
     // L'axe qui passe dessus : deux bras de la même autoroute, sinon les plus alignés
     let a = grands[0], b = grands[1], mieux = Infinity;
     for (const p of grands) for (const q of grands) if (p !== q && (p.arrive || !q.arrive)) { const e = Math.abs(Math.cos((p.cap - q.cap) / 2)) + (prefixe(p.r.id) === prefixe(q.r.id) ? 0 : 1) + (p.arrive && !q.arrive ? 0 : 0.01); if (e < mieux) { mieux = e; a = p; b = q; } }
     for (const f of grands) if (f !== a && f !== b) finirAutoroute(routes, noeuds, f, n);
+    joindreDevers(a, b);
     for (const x of brasDe(routes, n)) {
       if (x.r === a.r || x.r === b.r) continue;
       for (const m of [a, b]) { const e = tourner(x.cap - m.cap); if (Math.abs(e) < ANGLE_BRAS) pivoter(x, n, Math.sign(e) * (ANGLE_BRAS - Math.abs(e))); }
     }
     out.push(echangeur(routes, noeuds, n, a, b, String(++numero)));
   }
+  poserLimites(routes, noeuds);
   return out;
 }
 

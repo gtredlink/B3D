@@ -96,7 +96,7 @@ export function factureReparation(d: EtatDegats, prix: number, assurance: Assura
   ].map((l) => ({ nom: l.nom, cout: Math.round(l.cout / 10) * 10 })).filter((l) => l.cout > 0);
   let total = lignes.reduce((s, l) => s + l.cout, 0);
   const epave = total > prix * SEUIL_EPAVE;
-  if (epave) { total = Math.round((prix * 0.8) / 10) * 10; lignes = [{ nom: "véhicule détruit, remplacé", cout: total }]; }
+  if (epave) { total = Math.round((prix * 0.8) / 10) * 10; lignes = [{ nom: "caisse et mécanique remplacées", cout: total }]; }
   const F = ASSURANCES[assurance], franchise = F.fixe + prix * F.part;
   const aPayer = Math.round((Math.min(total, franchise) + Math.max(0, total - franchise) * F.reste) / 10) * 10;
   return { total, aPayer, epave, lignes };
