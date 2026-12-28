@@ -79,7 +79,7 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
   const { routes, noeuds } = tronconsCircuit(trace, circuit), n = circuit.points.length, stations: Station[] = [], garages: Garage[] = [];
   trace.aires.forEach(({ genre, i, cote: c, nom }, k) => {
     const r = routes.find((q) => i >= q.piste!.i0 && i < q.piste!.i0 + q.points.length - 1)!, p = circuit.points[i], a = AIRE[genre], tab = (c > 0 ? r.surLargeurD : r.surLargeurG) as Float32Array, s = p.s - r.piste!.s0;
-    r.points.forEach((q, j) => { tab[j] = r.piste!.demi[j] - LARGEUR_BASE / 2 + a.prof * (1 - lisse(a.plat / 2, a.plat / 2 + a.biseau, Math.abs(q.s - s))); });
+    r.points.forEach((q, j) => { tab[j] = Math.max(tab[j], r.piste!.demi[j] - LARGEUR_BASE / 2 + a.prof * (1 - lisse(a.plat / 2, a.plat / 2 + a.biseau, Math.abs(q.s - s)))); });
     const d = (circuit.demi[i] + a.dec) * c, x = p.x - p.tz * d, z = p.z + p.tx * d, avant = Math.atan2(p.tx, -p.tz);
     if (genre === "station") stations.push({ id: `st-circuit-${k}`, nom, x, z, cap: avant, marque: "Relais", prixEssence: 1.86 }); else garages.push({ id: `gar-circuit-${k}`, nom, x, z, cap: c > 0 ? avant : avant + Math.PI, propre: "ad", lieu: "la Boucle", specialite: "Toutes marques" });
   });

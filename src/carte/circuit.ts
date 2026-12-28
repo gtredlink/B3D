@@ -24,6 +24,49 @@ export function lireTrace(t: TraceCircuit): PointsCircuit {
   return { points, pas, demi: Float32Array.from(dm, (v) => v / 100), pentes: Float32Array.from(points, (_, i) => (Y[(i + 1) % n] - Y[(i + n - 1) % n]) / (2 * pas)) };
 }
 
+/** Construit un `PointsCircuit` uniforme depuis une boucle de tronçons (ex. Autodrome d'Azur). */
+export function pointsCircuitBoucle(routes: readonly TronconRoute[], pas = 2): PointsCircuit | null {
+  if (!routes.length) return null;
+  const bruts: { x: number; z: number; y: number; devers: number; demi: number }[] = [];
+  for (const r of routes) {
+    const pts = r.points, demi = r.largeur / 2;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i];
+      if (bruts.length && Math.hypot(p.x - bruts[bruts.length - 1].x, p.z - bruts[bruts.length - 1].z) < 0.05) continue;
+      bruts.push({ x: p.x, z: p.z, y: p.y, devers: p.devers, demi });
+    }
+  }
+  const m = bruts.length; if (m < 8) return null;
+  const cumul = new Float64Array(m + 1);
+  for (let i = 0; i < m; i++) { const a = bruts[i], b = bruts[(i + 1) % m]; cumul[i + 1] = cumul[i] + Math.hypot(b.x - a.x, b.z - a.z); }
+  const total = cumul[m], n = Math.max(12, Math.round(total / pas)), h = total / n;
+  const points: PointRoute[] = [], demi = new Float32Array(n), pentes = new Float32Array(n);
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const s = i * h; while (k < m - 1 && cumul[k + 1] < s) k++;
+    const a = bruts[k], b = bruts[(k + 1) % m], seg = Math.max(1e-6, cumul[k + 1] - cumul[k]), t = (s - cumul[k]) / seg;
+    points.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: a.y + (b.y - a.y) * t, tx: 0, tz: 0, courbure: 0, devers: a.devers + (b.devers - a.devers) * t, s });
+    demi[i] = a.demi + (b.demi - a.demi) * t;
+  }
+  for (let i = 0; i < n; i++) {
+    const p = points[(i + n - 1) % n], q = points[(i + 1) % n], l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    points[i].tx = (q.x - p.x) / l; points[i].tz = (q.z - p.z) / l;
+    pentes[i] = (q.y - p.y) / (2 * h);
+  }
+  for (let i = 0; i < n; i++) { const p = points[(i + n - 3) % n], q = points[(i + 3) % n]; points[i].courbure = (p.tx * q.tz - p.tz * q.tx) / (6 * h); }
+  return { points, demi, pentes, pas: h };
+}
+
+/** Enveloppe une boucle déjà échantillonnée uniformément (ex. piste d'essai) en `PointsCircuit`. */
+export function pointsCircuitPiste(pts: readonly PointRoute[], largeur: number): PointsCircuit {
+  const n = pts.length, pas = n > 1 ? pts[1].s - pts[0].s : 2;
+  const points = pts.map((p): PointRoute => ({ ...p }));
+  const demi = new Float32Array(n); demi.fill(largeur / 2);
+  const pentes = new Float32Array(n);
+  for (let i = 0; i < n; i++) pentes[i] = (points[(i + 1) % n].y - points[(i + n - 1) % n].y) / (2 * pas);
+  return { points, demi, pentes, pas };
+}
+
 /** Tronçons du circuit, un par portion nommée ; le dernier rejoint le premier. */
 export function tronconsCircuit(t: TraceCircuit, c = lireTrace(t)): { routes: TronconRoute[]; noeuds: NoeudMonde[] } {
   const n = c.points.length, routes: TronconRoute[] = [], noeuds: NoeudMonde[] = t.portions.map(([i, nom], id) => ({ id, x: c.points[i].x, z: c.points[i].z, y: c.points[i].y, nom, rayon: 0, voie: "passage" }));

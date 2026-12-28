@@ -7,6 +7,8 @@ export type OrientationMobile = "auto" | "paysage" | "portrait";
 export type EtatCapteur = "inactif" | "attente" | "actif" | "refuse" | "indispo" | "https";
 
 interface ReglageMobile {
+  /** Gaz et frein sur un seul curseur vertical, au lieu de deux pédales. */
+  curseurGaz: boolean;
   /** Direction au doigt : flèches, ou curseur horizontal progressif. */
   curseur: boolean;
   mode: ModeMobile;
@@ -117,6 +119,12 @@ export function doserInclinaison(ecart: number, plage: number): number {
   return Math.sign(ecart) * x ** 1.15;
 }
 
+/** Position du doigt sur le curseur vertical (1 en haut, -1 en bas) : gaz au-dessus du centre, frein au-dessous, rien autour du zéro. */
+export function doserGazFrein(y: number): { gaz: number; frein: number } {
+  const a = Math.min(1, Math.abs(y)), morte = 0.07, v = a < morte ? 0 : ((a - morte) / (1 - morte)) ** 1.2;
+  return { gaz: y > 0 ? v : 0, frein: y < 0 ? v : 0 };
+}
+
 interface Cadre { left: number; right: number; top: number; bottom: number }
 /**
  * Un doigt posé là vise une commande, pas le décor : toute la bande basse, à hauteur des pédales, et les abords de chaque bouton.
@@ -130,11 +138,12 @@ export function viseCommande(x: number, y: number, hauteur: number, pedales: Cad
 export function zoneDesPouces(x: number, y: number): boolean {
   const t = document.getElementById("tactile"); if (!t || t.hidden || t.classList.contains("bureau")) return false;
   const cadres = (sel: string) => [...t.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((c) => c.width > 0 && c.height > 0);
-  return viseCommande(x, y, innerHeight, cadres(".pedale, .pedale-dir, .curseur-dir"), cadres(".pedale-mini, #tactile-rapports button, #energie button, #regul button"));
+  return viseCommande(x, y, innerHeight, cadres(".pedale, .pedale-dir, .curseur-dir, .curseur-gaz"), cadres(".pedale-mini, #tactile-rapports button, #energie button, #regul button"));
 }
 
 export class ControleMobile {
   curseur = false;
+  curseurGaz = false;
   /** Consigne du curseur de direction, ou null quand personne ne le tient. */
   dirCurseur: number | null = null;
   mode: ModeMobile = "auto";
@@ -176,6 +185,7 @@ export class ControleMobile {
   private elFreinArG: HTMLElement | null = null;
   private elFreinArD: HTMLElement | null = null;
   private elDir: HTMLElement | null = null;
+  private elCurseurGaz: HTMLElement | null = null;
   private elCurseur: HTMLElement | null = null;
   private elFreinBlocG: HTMLElement | null = null;
   private elFreinBlocD: HTMLElement | null = null;
@@ -186,6 +196,7 @@ export class ControleMobile {
   private elJaugeFreinD: HTMLElement | null = null;
   private elInvite: HTMLElement | null = null;
 
+  private lacherGazFrein = () => {};
   private ptrGaz = new Map<number, number>();
   private ptrFrein = new Map<number, number>();
   private ptrFreinAr = new Set<number>();
@@ -210,6 +221,7 @@ export class ControleMobile {
       this.horizonFixe = (lu as { horizonFixe?: boolean }).horizonFixe === true;
       if (typeof lu.sensibilite === "number" && Number.isFinite(lu.sensibilite)) this.sensibilite = borne(lu.sensibilite, 16, 50);
       if (typeof lu.curseur === "boolean") this.curseur = lu.curseur;
+      if (typeof lu.curseurGaz === "boolean") this.curseurGaz = lu.curseurGaz;
       if (typeof lu.inverser === "boolean") this.inverser = lu.inverser;
     } catch { /* ignoré */ }
   }
@@ -225,6 +237,7 @@ export class ControleMobile {
           sensibilite: this.sensibilite, horizonFixe: this.horizonFixe,
           inverser: this.inverser,
           curseur: this.curseur,
+          curseurGaz: this.curseurGaz,
         }),
       );
     } catch { /* ignoré */ }
@@ -562,6 +575,7 @@ export class ControleMobile {
           <span class="jauge" id="jauge-gaz"></span>
           <span class="libelle">GAZ</span>
         </button>
+        <div class="curseur-gaz" id="curseur-gaz" role="slider" aria-orientation="vertical" aria-label="Gaz et frein" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" hidden><b>GAZ</b><b>FREIN</b><em></em><i></i><span></span></div>
       </div>
       <div id="invite-paysage" class="invite-paysage" role="status" hidden>
         <div class="invite-paysage-boite">
@@ -613,9 +627,10 @@ export class ControleMobile {
       return borne(1 - (y - r.top) / Math.max(1, r.height), 0.28, 1);
     };
 
+    let axe = doserGazFrein(0);
     const majPedales = () => {
-      this.gaz = this.ptrGaz.size ? Math.max(...this.ptrGaz.values()) : 0;
-      this.frein = this.ptrFrein.size ? Math.max(...this.ptrFrein.values()) : 0;
+      this.gaz = Math.max(0, axe.gaz, ...this.ptrGaz.values());
+      this.frein = Math.max(0, axe.frein, ...this.ptrFrein.values());
       this.freinAr = this.ptrFreinAr.size ? 1 : 0;
       this.wheeling = this.ptrWheeling.size > 0;
       this.dirBouton = (this.ptrDroite.size ? 1 : 0) - (this.ptrGauche.size ? 1 : 0);
@@ -629,6 +644,25 @@ export class ControleMobile {
       if (this.elJaugeFreinG) this.elJaugeFreinG.style.height = hf;
       if (this.elJaugeFreinD) this.elJaugeFreinD.style.height = hf;
     };
+
+    this.elCurseurGaz = conteneur.querySelector("#curseur-gaz");
+    {
+      const el = this.elCurseurGaz!, bouton = el.querySelector("span")!, trait = el.querySelector("em")!;
+      let doigt = -1;
+      const placer = (y: number, demi: number) => {
+        axe = doserGazFrein(-y / demi); bouton.style.transform = `translateY(${y}px)`;
+        trait.style.height = `${Math.abs(y)}px`; trait.style.transform = y < 0 ? "translateY(-100%)" : "none"; trait.style.background = y < 0 ? "var(--vert)" : "var(--rouge)";
+        el.setAttribute("aria-valuenow", String(Math.round((axe.gaz - axe.frein) * 100))); majPedales();
+      };
+      const lire = (e: PointerEvent) => { const r = el.getBoundingClientRect(), demi = r.height / 2 - 30; placer(borne(e.clientY - r.top - r.height / 2, -demi, demi), demi); };
+      const lacher = () => { doigt = -1; el.classList.remove("actif"); placer(0, 1); };
+      this.lacherGazFrein = lacher;
+      el.addEventListener("pointerdown", (e) => { e.preventDefault(); if (doigt >= 0) return; doigt = e.pointerId; el.setPointerCapture(doigt); el.classList.add("actif"); lire(e); });
+      el.addEventListener("pointermove", (e) => { if (e.pointerId === doigt) lire(e); });
+      const fin = (e: PointerEvent) => { if (e.pointerId === doigt) lacher(); };
+      el.addEventListener("pointerup", fin); el.addEventListener("pointercancel", fin); el.addEventListener("lostpointercapture", fin);
+      document.addEventListener("visibilitychange", () => { if (document.hidden) lacher(); });
+    }
 
     const lierPedale = (el: HTMLElement | null, map: Map<number, number>) => {
       if (!el) return;
@@ -769,8 +803,15 @@ export class ControleMobile {
     if (this.elDir) this.elDir.hidden = accel || this.curseur;
     if (this.elCurseur) this.elCurseur.hidden = accel || !this.curseur;
     if (accel || !this.curseur) this.dirCurseur = null;
-    if (this.elFreinBlocG) this.elFreinBlocG.hidden = !accel;
-    if (this.elFreinBlocD) this.elFreinBlocD.hidden = accel;
+    // Curseur unique : il remplace les deux pédales, le frein arrière ou à main reste à côté.
+    const axe = this.curseurGaz, visible = this.elCurseurGaz && !this.elCurseurGaz.hidden;
+    this.elZone.classList.toggle("gaz-curseur", axe);
+    if (visible && !axe) this.lacherGazFrein();
+    if (this.elCurseurGaz) this.elCurseurGaz.hidden = !axe;
+    if (this.elGaz) this.elGaz.hidden = axe;
+    if (this.elFreinD) this.elFreinD.hidden = axe;
+    if (this.elFreinBlocG) this.elFreinBlocG.hidden = axe || !accel;
+    if (this.elFreinBlocD) this.elFreinBlocD.hidden = !axe && accel;
     if (this.elCalibrer) this.elCalibrer.hidden = !accel;
     if (this.elRapports) this.elRapports.hidden = boiteAuto;
     if (this.elInvite) this.elInvite.hidden = !this.doitTournerEnPaysage;

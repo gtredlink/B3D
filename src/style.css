@@ -429,6 +429,20 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 .curseur-dir.actif { border-color: #f5b83d; }
 .curseur-dir.actif span { background: #f5b83d; }
 #tactile.orient-portrait .curseur-dir { width: min(44vw, 200px); }
+/* Gaz et frein sur un seul curseur vertical : zéro au centre */
+.curseur-gaz {
+  position: relative; width: 76px; height: clamp(170px, 56dvh, 250px); overflow: hidden; pointer-events: auto; touch-action: none; user-select: none;
+  background: rgba(18, 22, 32, 0.72); border: 2px solid rgba(255, 255, 255, 0.45); border-radius: 38px;
+}
+.curseur-gaz[hidden], .pedale[hidden] { display: none; }
+.curseur-gaz b { position: absolute; left: 0; right: 0; top: 12px; text-align: center; font-size: .74rem; color: var(--papier); opacity: .8; pointer-events: none; }
+.curseur-gaz b + b { top: auto; bottom: 12px; }
+.curseur-gaz em { position: absolute; left: 0; right: 0; top: 50%; height: 0; opacity: .55; }
+.curseur-gaz i { position: absolute; top: 50%; left: 12px; right: 12px; height: 2px; margin-top: -1px; background: rgba(255, 255, 255, 0.5); }
+.curseur-gaz span { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--papier); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+.curseur-gaz.actif { border-color: #f5b83d; }
+.curseur-gaz.actif span { background: #f5b83d; }
+#tactile.orient-portrait .curseur-gaz { height: min(34dvh, 250px); }
 .pedale-dir {
   width: 68px;
   height: 68px;
@@ -516,7 +530,7 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 #tactile.orient-portrait .pedale { width: 70px; height: 112px; }
 #tactile.orient-portrait .pedale-dir { width: 62px; height: 66px; }
 #tactile.orient-portrait .pedale-mini { width: 44px; height: 44px; font-size: .78rem; }
-#tactile.orient-portrait.mode-boutons .tactile-frein-droite .pedale-mini { display: none; }
+#tactile.orient-portrait.mode-boutons:not(.gaz-curseur) .tactile-frein-droite .pedale-mini { display: none; }
 
 /* Invite de rotation quand le mode paysage est choisi sur un écran tenu verticalement */
 .invite-paysage {
@@ -786,3 +800,7 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 
 /* Téléphone tenu droit : tous les onglets visibles d'un coup, sur deux rangs, plutôt qu'une bande à faire défiler dont la fin passe inaperçue */
 @media (max-width: 640px) { .onglets { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .onglets button { padding: .5rem .2rem; font-size: .82rem; text-align: center; } }
+
+/* Curseur de gaz et frein : les boutons du régulateur, de l'énergie et du wheeling se rangent à sa gauche */
+#tactile.gaz-curseur:not(.bureau) #energie, #tactile.gaz-curseur:not(.bureau) #regul { right: calc(max(12px, env(safe-area-inset-right, 0px)) + 86px); }
+#tactile.gaz-curseur .tactile-droite .pedale-wheeling { right: 84px; bottom: 112px; }

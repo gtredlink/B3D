@@ -85,7 +85,7 @@ const ecarts = (v: number[]) => v.map((q, i) => (i ? q - v[i - 1] : q)), mm = [X
 const trace: TraceCircuit = {
   v: 1, pts: Array.from({ length: N * 3 }, (_, k) => dd[k % 3][Math.floor(k / 3)]), devers: ecarts(ds.map((d) => Math.round(d * 1000))), demi: ecarts(demi.map((d) => Math.round(d * 100))),
   cuvettes: cuv.map(({ i0, i1, cote, d0, d1, pente }) => ({ i0, i1, cote, d0, d1, pente })), portions: PORTIONS.map(([s, nom, v]) => [iDe(s), nom, v]), ligne: iDe(LIGNE), secteurs: SECTEURS.map(iDe),
-  aires: [{ genre: "station", i: iDe(42), cote: 1, nom: "Station du Départ" }, { genre: "garage", i: iDe(42), cote: -1, nom: "Garage AD de la Boucle" }], ponts,
+  aires: [{ genre: "station", i: iDe(18978), cote: 1, nom: "Station de la Sortie" }, { genre: "garage", i: iDe(19085), cote: 1, nom: "Garage AD de la Boucle" }], ponts,
 };
 /** Relief adouci sur 10 m : les talus nets sont repris par les accotements de la piste. */
 const doux = (x: number, z: number) => { let s = 0, n = 0; for (let a = -4; a <= 4; a += 4) for (let b = -4; b <= 4; b += 4) { const y = sol(x + a, z + b); if (y === y) { s += y; n++; } } return n ? s / n : NaN; };

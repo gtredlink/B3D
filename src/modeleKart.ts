@@ -126,7 +126,7 @@ export class CorpsKart {
     for (const [z, avant] of [[AXE_AV, true], [AXE_AR, false]] as const) for (const c of [-1, 1]) { const pivot = new THREE.Group(); pivot.position.set(c * VOIE, R, z); this.groupe.add(pivot); this.roues.push({ pivot, avant, roue: maille(garde(avant ? "avant" : "arriere", () => roueKart(avant ? 0.12 : 0.19)), pivot) }); }
     this.volant.position.copy(VOLANT); this.volant.rotation.x = -INCLI; this.groupe.add(this.volant); maille(garde("volant", volant), this.volant);
     this.feu = new THREE.Mesh(garde("feu", () => new THREE.BoxGeometry(0.16, 0.035, 0.02)), STOP_ETEINT); this.feu.position.set(0, 0.6, 0.578); this.groupe.add(this.feu);
-    for (const c of [-1, 1]) this.bras.push({ c, haut: maille(garde(`haut${k}`, () => os(BRAS, 0.062, 0.048, l.tenue))), bas: maille(geoAvantBras(l.tenue, true)), main: maille(geoGant(true)) });
+    for (const c of [-1, 1]) this.bras.push({ c, haut: maille(garde(`haut${k}`, () => os(BRAS, 0.062, 0.048, l.tenue))), bas: maille(geoAvantBras(l.tenue)), main: maille(geoGant(true)) });
     for (const b of this.bras) { b.main.material = b.bas.material = matiereMoto(); b.main.scale.x = b.c; }
     this.poser({ braquage: 0, tour: 0, freine: false, interieur: false });
   }
@@ -144,7 +144,7 @@ export class CorpsKart {
     const a = -p.braquage * 2.2; if (Math.abs(a - this.angle) < 0.004) return; this.angle = a;
     this.volant.children[0].rotation.z = a; this.m.makeRotationX(-INCLI).setPosition(VOLANT); const Z = new THREE.Vector3(0, 0, -1);
     for (const b of this.bras) {
-      const q = poseBras(this.m, RAYON, new THREE.Vector3(b.c * EPAULE[0], EPAULE[1], EPAULE[2]), b.c, a);
+      const q = poseBras(this.m, RAYON, new THREE.Vector3(b.c * EPAULE[0], EPAULE[1], EPAULE[2]), b.c, a, -INCLI);
       b.main.position.copy(q.main); b.main.quaternion.copy(q.rotation);
       b.haut.position.copy(q.epaule); b.haut.quaternion.setFromUnitVectors(Z, q.coude.clone().sub(q.epaule).normalize()); b.haut.scale.z = q.etire;
       b.bas.position.copy(q.coude); b.bas.quaternion.setFromUnitVectors(Z, q.poignet.clone().sub(q.coude).normalize()); b.bas.scale.z = q.etire;

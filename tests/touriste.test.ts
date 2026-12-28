@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { construireCarteMonde } from "../src/carte/mondeProcedural.ts";
 import { telechargerCarteReelle } from "../src/carte/mondeReel.ts";
 import { DRAPEAUX, PANNEAUX, PEAGE, PONT_CHRONO, PORTIQUE_CHRONO } from "../src/carte/touriste.ts";
-import { chocs } from "../src/chocs.ts";
+import { chocs, testerObstacle } from "../src/chocs.ts";
 import { ChronoCircuit, CLE_CHRONOS, meilleurTour, planTouriste, projeterCircuit, rangerTour, type EvenementTour } from "../src/chrono.ts";
 import { MOTOS } from "../src/motos.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
@@ -73,4 +73,10 @@ for (const [nom, v] of [["voiture", () => new Voiture(voitureParId("gti"))], ["m
 test("tour touriste : les cônes tombent sans freiner et se remettent en place", () => {
   aire.poserCones(true); const c = aire.cones[4], v = new Voiture(voitureParId("gti")); v.placer(c.x0, c.z0, aire.cap(c.s), carte.lireSol, 12); const u = v.vitesse; aire.suivre(0.016, v); assert.ok(c.couche > 0); assert.equal(v.vitesse, u); for (let k = 0; k < 200; k++) aire.suivre(0.02, v); assert.ok(Math.hypot(c.x - c.x0, c.z - c.z0) > 1 && c.vx === 0);
   aire.poserCones(false); assert.equal(c.couche, 0); assert.equal(c.x, c.x0);
+});
+
+test("tour touriste : la pompe puis le garage AD sont à droite en fin de tour, avant la voie du parking, et accessibles", () => {
+  const c = carte.circuit!.points, ou = (q: { x: number; z: number }) => { let m = Infinity, k = 0; c.points.forEach((p, i) => { const e = Math.hypot(p.x - q.x, p.z - q.z); if (e < m) { m = e; k = i; } }); const p = c.points[k]; return { s: p.s, d: (q.x - p.x) * -p.tz + (q.z - p.z) * p.tx }; };
+  const a = ou(carte.stations[0]), b = ou(carte.garages[0]); assert.ok(a.s > PORTIQUE_CHRONO + 500 && a.s < b.s && b.s < 19150, `${a.s} ${b.s}`); assert.ok(a.d > 6 && b.d > 6);
+  for (const q of [carte.stations[0], carte.garages[0]]) for (const o of carte.autour(q.x, q.z)) assert.ok(!testerObstacle({ x: q.x, z: q.z, cap: q.cap, vx: 0, vz: 0, w: 0, m: 1400, I: 2000, dl: 0.95, dL: 2.2 }, o, q.y + 0.5), o.nom);
 });

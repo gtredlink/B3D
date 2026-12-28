@@ -210,6 +210,7 @@ export function creerCartePiste(autour: (x: number, z: number) => Obstacle[]): C
     hauteurSol: (x, z) => hauteurSol(x, z),
     lireSol,
     depart: dep,
+    surPlace: () => null, // la piste a son propre repérage (`placer`, main.ts)
     recaler: (x, z) => {
       const i = projeter(x, z)?.index ?? 0;
       const p = PISTE[(i + PISTE.length) % PISTE.length];

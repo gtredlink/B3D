@@ -108,13 +108,14 @@ import { ChronoCircuit, CLE_CHRONOS, ecartTexte, meilleurTour, planTouriste, typ
 import { spectateursTouriste } from "./spectateurs.ts";
 import { PEAGE, PONT_CHRONO, PORTIQUE_CHRONO } from "./carte/touriste.ts";
 import { flaner } from "./flanerie.ts";
-import { creerCartePiste, LONGUEUR, mettrePluie, mouille, PISTE, projeter } from "./piste.ts";
+import { creerCartePiste, LARGEUR as LARGEUR_PISTE, LONGUEUR, mettrePluie, mouille, PISTE, projeter } from "./piste.ts";
+import { pointsCircuitBoucle, pointsCircuitPiste, type PointsCircuit } from "./carte/circuit.ts";
 import { Rendu, type Qualite } from "./rendu.ts";
 import { photographier } from "./vignette.ts";
 import { Son } from "./son.ts";
 import { matiereObstacle, type MatiereChoc } from "./audio/froissement.ts";
 import { ravitailler } from "./stations.ts";
-import { Trafic, TraficReseau, TYPES } from "./trafic.ts";
+import { Trafic, TraficReseau, TYPES, type Usager } from "./trafic.ts";
 import { CONDUITES_KARTS, NIVEAUX_KARTS, TraficKarts } from "./traficKarts.ts";
 import { CourseKart, TOURS_COURSE } from "./courseKart.ts";
 import { KART_LOCATION, LIVREES_KART } from "./karts.ts";
@@ -192,6 +193,22 @@ const cartePiste = creerCartePiste(monde.autour);
 let carteActive: Carte = cartePiste;
 const traficPiste = new Trafic();
 let traficActif: Trafic | TraficReseau | TraficKarts | TraficCircuit = traficPiste;
+/** Pilotes additionnels sur l'Autodrome d'Azur et la piste d'essai (0 par défaut). */
+let pilotesPiste: TraficCircuit | null = null;
+let pointsCircuitSecondaire: PointsCircuit | null = null;
+let tousUsagers: Usager[] = [];
+function syncUsagers() {
+  const p = pilotesPiste?.usagers;
+  tousUsagers = p && p.length ? [...traficActif.usagers, ...p] : traficActif.usagers;
+  if (usagers.length !== tousUsagers.length) {
+    usagers.forEach((m) => m && retirerModele(m.racine));
+    usagers = tousUsagers.map(() => null);
+  }
+}
+function libererUsager(o: Usager) {
+  if (pilotesPiste && pilotesPiste.usagers.includes(o)) pilotesPiste.liberer(o);
+  else traficActif.liberer(o);
+}
 
 // --- Réglages persistants
 const CLE = "b3d.reglages.1";
@@ -379,15 +396,15 @@ const CONDUITES_CIRCUIT: Record<string, string> = {
   realistes: "Du débutant à l'habitué très rapide, quelques fautes, et de rares pilotes qui oublient les usages.",
   imprudents: "Beaucoup bouchent le passage, collent, doublent à droite, freinent tard et se rabattent court. Attendez-vous à des sorties de piste.",
 };
-let circulationCircuit: string = PILOTES[lus.circulationCircuit] !== undefined ? lus.circulationCircuit : "aucune", conduiteCircuit: string = CONDUITES[lus.conduiteCircuit] ? lus.conduiteCircuit : "realistes";
-const drapeauJaune = new DrapeauJaune(); monde.scene.add(drapeauJaune.groupe); let jauneVu = -1;
+let circulationCircuit: string = lus.roulage && PILOTES[lus.circulationCircuit] !== undefined ? lus.circulationCircuit : "normale", circulationPiste: string = PILOTES[lus.circulationPiste] !== undefined ? lus.circulationPiste : "aucune", conduiteCircuit: string = CONDUITES[lus.conduiteCircuit] ? lus.conduiteCircuit : "realistes";
+const drapeauJaune = new DrapeauJaune(); monde.scene.add(drapeauJaune.groupe); let jauneVu = -1; let bleuVu = -1;
 const CONSOS: Record<string, [string, number]> = { infini: ["Infini", 0], realiste: ["Réaliste (×1)", 1], rapide: ["Rapide (×3)", 3], intense: ["Intense (×6)", 6] };
 let consoCle: string = CONSOS[lus.conso] ? lus.conso : "realiste";
 moto.consoFacteur = voiture.consoFacteur = CONSOS[consoCle][1];
 if (typeof lus.volume === "number" && Number.isFinite(lus.volume)) son.volume = borne(lus.volume, 0, 1);
 let v: Vehicule = lus.vehicule === "voiture" ? voiture : moto;
 if (garageStore.ancienne) garageStore.convertir([["moto", moto.fiche.id], ["voiture", voiture.fiche.id]]);
-rendu.regler(style); debris.fluide = style === "fluide"; monde.permettreEclaireurs(style !== "fluide"); monde.preparerReflets(rendu.gl);
+rendu.regler(style); debris.fluide = style === "fluide"; monde.permettreEclaireurs(style !== "fluide"); monde.ombresLointaines(style === "ultra"); monde.preparerReflets(rendu.gl);
 /** Averses occasionnelles de la partie normale ; un choix « Sèche » ou « Mouillée » les remplace. */
 let averses = lus.averses !== false;
 const meteo = new Meteo(lus.prochaineAverse);
@@ -505,7 +522,7 @@ const garder = () => {
   if (partieRemplacee) return;
   try {
     localStorage.setItem(CLE, JSON.stringify({
-      ...lusTels, aides, boites: memoireBoite, grip: 1, style, conduite, mode, onglet, circulationCircuit, conduiteCircuit,
+      ...lusTels, aides, boites: memoireBoite, grip: 1, style, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: true, conduiteCircuit,
       circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, cycleLent: true, teteMobile: camera.teteMobile, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, compteurFois, karts: reglageKarts,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
@@ -611,7 +628,7 @@ let motardSuivant = 0;
 const TENDRE = 1.25;
 /** Abîme un usager touché en (px, pz) à `vn` m/s encaissés : tôle froissée, pièces arrachées, fumée, motard jeté. */
 function blesserUsager(i: number, px: number, pz: number, nx: number, nz: number, vn: number) {
-  const o = traficActif.usagers[i], m = usagers[i]; if (!o || !m || vn < SEUIL_TOLE * 0.7) return;
+  const o = tousUsagers[i], m = usagers[i]; if (!o || !m || vn < SEUIL_TOLE * 0.7) return;
   const s = Math.sin(o.cap), c = Math.cos(o.cap), dx = px - o.x, dz = pz - o.z, x = dx * c + dz * s, z = -(dx * s - dz * c), ax = nx * c + nz * s, az = -(nx * s - nz * c);
   if (vn >= (m.moto ? ECLATEMENT_MOTO : 38)) m.pulveriser(x, z, ax, az, vn); else m.deformer(x, z, ax, az, enfoncementChoc(SEUIL_TOLE + 0.2 + vn * TENDRE));
   const pres = Math.hypot(o.x - v.x, o.z - v.z) < 140, h = () => Math.random() - 0.5;
@@ -653,7 +670,19 @@ function reglerCirculation(c: string) {
     traficActif.regler(epreuve ? n : Math.max(n, Math.min(36, Math.round(n * 1.3))), v.x, v.z);
   }
   frolements.vider();
-  provisoires.vider(); usagers = traficActif.usagers.map(() => null); // modelés un par image dans montrerCirculation, sans figer l'écran
+  if (pilotesPiste) { pilotesPiste.erreurs = CONDUITES[conduiteCircuit][1]; pilotesPiste.regler(epreuve ? 0 : PILOTES[circulationPiste], v.x, v.z); }
+  provisoires.vider(); usagers = [];
+  syncUsagers(); // modelés un par image dans montrerCirculation, sans figer l'écran
+  garder();
+}
+function reglerPilotesPiste(c: string) {
+  circulationPiste = c;
+  if (!pilotesPiste) return;
+  pilotesPiste.erreurs = CONDUITES[conduiteCircuit][1];
+  pilotesPiste.regler(epreuve ? 0 : PILOTES[c], v.x, v.z);
+  frolements.vider();
+  usagers.forEach((m) => m && retirerModele(m.racine)); usagers = []; provisoires.vider();
+  syncUsagers();
   garder();
 }
 function montrerCirculation() {
@@ -663,7 +692,7 @@ function montrerCirculation() {
   animerMotards(dtVu);
   // Un modèle posé par image au plus ; en attendant que l'usine l'ait bâti, sa silhouette roule à sa place.
   let pose = battre() % 8 > 0 && !aise();
-  traficActif.usagers.forEach((o, i) => {
+  tousUsagers.forEach((o, i) => {
     let m = usagers[i];
     if (!m && prete(commandeUsager(o.type, o.teinte), Math.min(1e5, Math.hypot(o.x - v.x, o.z - v.z))) && !pose) { m = usagers[i] = creerUsager(o.type, o.teinte); monde.scene.add(m.racine); pose = true; }
     provisoires.montrer(i, m ? null : o, v.x, v.z, hSol); if (!m) return;
@@ -860,6 +889,7 @@ function lireVu(x: number, z: number, y = etageVu(x, z)) { return carteActive.li
 function placerPoint(x: number, z: number, cap: number, vitesse = 0, y?: number) {
   if (traficActif instanceof Trafic) traficActif.degager(projeter(x, z)?.s ?? 0);
   else traficActif.degager(x, z);
+  pilotesPiste?.degager(x, z);
   v.altitudeBase = carteActive.altitudeBase;
   v.placer(x, z, cap, (a, b) => carteActive.lireSol(a, b, y === undefined ? undefined : y + 0.5), vitesse);
   rangerPantin();
@@ -880,7 +910,7 @@ function placerDepart(p?: PointDepart) {
 
 function placer(i: number, vitesse = 0) {
   if (!carteActive.estPiste) {
-    const rec = carteActive.recaler(v.x, v.z, v.y);
+    const rec = carteActive.surPlace(v.x, v.z, v.y, v.cap) ?? carteActive.recaler(v.x, v.z, v.y);
     placerPoint(rec.x, rec.z, rec.cap, vitesse, rec.y);
     return;
   }
@@ -952,6 +982,9 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
   if (kart) { traficActif = new TraficKarts(carte.circuit!.points, donnees.reel!.trace.ligne, (x, z) => carte.lireSol(x, z), carte.autour); vueKarts = new VueKarts(monde.scene); }
   else if (carte.circuit) traficActif = new TraficCircuit({ points: carte.circuit.points, mouille: () => mouille, cones: () => Boolean(carte.touriste?.enPlace) });
   else { const reseau = new TraficReseau(carte.routes, carte.noeuds); reseau.erreurs = CONDUITES[conduite][1]; traficActif = reseau; }
+  const boucleAuto = !carte.circuit ? ["circuit-stands", "circuit-esses", "circuit-chicane"].map((id) => carte.routes.find((r) => r.id === id)).filter((r): r is NonNullable<typeof r> => Boolean(r)) : [];
+  pointsCircuitSecondaire = boucleAuto.length === 3 ? pointsCircuitBoucle(boucleAuto, 2) : null;
+  pilotesPiste = pointsCircuitSecondaire ? new TraficCircuit({ points: pointsCircuitSecondaire, mouille: () => mouille }) : null;
   // Circuit : ni passants, ni missions ; le chrono, et d'autres pilotes si on le demande.
   pietons = carte.circuit ? null : new Pietons(carte.routes, (x, z) => carte.hauteurSol(x, z, -1e9), Math.random, carte.lireBiome && ((x, z) => carte.lireBiome!(x, z))); if (pietons) pietons.ecoles = (carte.lieux ?? []).filter((l) => l.genre === "ecole"); flaneurs = carte.circuit ? null : new Flaneurs(carte); campagne.installer(carte.circuit ? null : carte); departTour = null;
   spectateurs = carte.touriste ? spectateursTouriste(carte.touriste) : [];
@@ -1003,13 +1036,13 @@ function prendreKart() { if (carteActive.circuit?.karting && prendreService(KART
 function reglerKarts() {
   if (!(traficActif instanceof TraficKarts)) return;
   courseKart = null; Object.assign(traficActif, { attente: false, allure: reglageKarts.allure, conduite: reglageKarts.conduite, adherence: aides.adherence, livreeJoueur: reglageKarts.livree });
-  usagers.forEach((m) => m && retirerModele(m.racine)); usagers = []; provisoires.vider(); frolements.vider(); traficActif.regler(reglageKarts.nombre, v.x, v.z); garder();
+  usagers.forEach((m) => m && retirerModele(m.racine)); usagers = []; provisoires.vider(); frolements.vider(); traficActif.regler(reglageKarts.nombre, v.x, v.z); syncUsagers(); garder();
 }
 /** Départ arrêté : le joueur part en fond de grille. */
 function lancerCourse(tours: number) {
   const g = carteActive.circuit?.karting?.grille; if (!g || !(traficActif instanceof TraficKarts)) return;
   prendreKart(); if (!auKart()) return; if (!reglageKarts.nombre) reglageKarts.nombre = 5;
-  reglerKarts(); const n = reglageKarts.nombre, p = g[n]; traficActif.aligner(n, g, n); placerPoint(p.x, p.z, p.cap, 0); v.carburant = v.capaciteReservoir;
+  reglerKarts(); const n = reglageKarts.nombre, p = g[n]; traficActif.aligner(n, g, n); syncUsagers(); placerPoint(p.x, p.z, p.cap, 0); v.carburant = v.capaciteReservoir;
   courseKart = new CourseKart(tours, carteActive.circuit!.points.points.length * carteActive.circuit!.points.pas); mettrePause(false); dire(`Course en ${tours} tours, ${n + 1} karts`, 1.6);
 }
 const progresKarts = () => traficActif instanceof TraficKarts ? traficActif.pilotes.map((p) => ({ nom: p.rang, progres: p.progres((traficActif as TraficKarts).piste) })) : [];
@@ -1050,6 +1083,8 @@ function activerPiste() {
   effets.vider();
   debris.vider();
   courseKart = null; vueKarts?.vider(); vueKarts = null; traficActif = traficPiste;
+  pointsCircuitSecondaire = pointsCircuitPiste(PISTE, LARGEUR_PISTE);
+  pilotesPiste = new TraficCircuit({ points: pointsCircuitSecondaire, mouille: () => mouille });
   livraisons.definirRelais(cartePiste.relais);
   reprendreMissions();
   departTour = null; placerDepart();
@@ -1203,7 +1238,7 @@ function basculerGrandeCarte(ouvrir?: boolean) {
 let carteTeleporte = true;
 const teleportationPermise = () => mode === "bac" || carteActive.estPiste;
 function dessinerCarte() {
-  teleporterDepuisCarte = dessinerGrandeCarte($("canvas-grande-carte") as HTMLCanvasElement, carteActive, v, traficActif.usagers, traceMonde, enService() ? enMission() : livraisons.actives, itineraire, decouverte, repere);
+  teleporterDepuisCarte = dessinerGrandeCarte($("canvas-grande-carte") as HTMLCanvasElement, carteActive, v, tousUsagers, traceMonde, enService() ? enMission() : livraisons.actives, itineraire, decouverte, repere);
   const tele = teleportationPermise() && carteTeleporte;
   $("carte-aide").textContent = tele ? "Appui : se téléporter • molette ou pincement : agrandir" : repere ? "Glissez le repère pour le déplacer, touchez-le pour l'effacer" : "Appui : poser un repère, le GPS y mène • molette ou pincement : agrandir";
   $("carte-effacer").hidden = !repere;
@@ -1279,7 +1314,7 @@ function montrerLieu(l: Destination, mode: "saut" | "roule" | "fixe", avant?: Et
 /** Pose le véhicule à l'arrêt sur l'aire du lieu, dans l'axe, prêt à ouvrir le garage. */
 function teleporterA(l: Destination) {
   if (teleportationBloquee()) return;
-  const g = v.gabarit, p = pointArrivee(l, carteActive, traficActif.usagers, g.demiLargeur, g.demiLongueur);
+  const g = v.gabarit, p = pointArrivee(l, carteActive, tousUsagers, g.demiLargeur, g.demiLongueur);
   arrivee.oublier(camera); const avant = camera.lireEtat();
   placerPoint(p.x, p.z, p.cap, 0, p.y);
   // Pas de menu d'office : on arrive sur la vue d'ensemble, un bouton permet d'entrer.
@@ -1906,7 +1941,7 @@ function reguler(cmd: Commandes, dt: number): Commandes {
   if (pas && regul.consigne) { const t = regul.regler(pas); if (t && !regul.actif) dire(t, 1.2, "regulateur"); }
   if (!regul.present) return cmd;
   if (regul.adaptatif && regul.actif && voieDe !== carteActive) { voieDe = carteActive; lireVoie = lecteurDe(carteActive); }
-  const c = regul.conduire(cmd, v, dt, traficActif.usagers, lireVoie);
+  const c = regul.conduire(cmd, v, dt, tousUsagers, lireVoie);
   if (regul.avis) { if (regul.alerte) dire(regul.avis, 2.5, "choc", "rouge"); else dire(regul.avis, 2.2, "regulateur", "orange"); if (regul.alerte) entrees.vibrer(1, 1, temps); regul.avis = ""; }
   return c;
 }
@@ -1976,7 +2011,7 @@ function suivreArrivee(dt: number, gaz: number) {
 function entrerConcession(c: Concession) { if (!arrivee.active) montrerLieu(c, "fixe"); camera.interrompre(); mettrePause(true); $("menu").hidden = true; montrerShowroom(c); }
 /** Le véhicule choisi attend sur l'aire de la concession, pas au milieu de la route. */
 function garerDevant(c: Concession) {
-  const g = v.gabarit, p = pointArrivee(c, carteActive, traficActif.usagers, g.demiLargeur, g.demiLongueur);
+  const g = v.gabarit, p = pointArrivee(c, carteActive, tousUsagers, g.demiLargeur, g.demiLongueur);
   placerPoint(p.x, p.z, p.cap); concessionVisitee = c;
 }
 const occasionChez = (c: Concession) => (mode === "bac" ? null : occasionDe(c, c.genre === "moto" ? MOTOS : VOITURES_EN_VENTE, prixVehicule, Date.now()));
@@ -2319,7 +2354,7 @@ function menu() {
   montrerOnglet();
   if (effacementAConfirmer) { effacementAConfirmer = false; montrerSauvegarde(); } // le texte lu ne vaut que pour le mode où on l'a lu
   $("epreuve-recommencer").hidden = $("epreuve-quitter").hidden = !epreuve;
-  $("ouvrir-garage-menu").hidden = epreuve !== null; $("ouvrir-livraisons-menu").hidden = epreuve !== null || Boolean(carteActive.circuit); $("bloc-circulation").hidden = Boolean(carteActive.circuit?.karting); if (!carteActive.circuit?.karting) $("bloc-karts").hidden = true;
+  $("ouvrir-garage-menu").hidden = epreuve !== null; $("ouvrir-livraisons-menu").hidden = epreuve !== null || Boolean(carteActive.circuit); $("bloc-circulation").hidden = Boolean(carteActive.circuit?.karting); $("bloc-pilotes").hidden = pilotesPiste === null || epreuve !== null; if (!carteActive.circuit?.karting) $("bloc-karts").hidden = true;
   $("rouler").textContent = epreuve ? "Reprendre" : "Rouler";
   $("modes").replaceChildren(...(Object.keys(MODES) as Mode[]).map((m) => { const b = document.createElement("button"); b.type = "button"; b.textContent = MODES[m][0]; b.setAttribute("aria-pressed", String(m === mode)); b.onclick = () => { changerMode(m); menu(); }; return b; }));
   $("mode-info").textContent = MODES[mode][1];
@@ -2431,6 +2466,11 @@ function menu() {
   $("circulation").replaceChildren(...Object.keys(CIRCULATIONS).map((c) => bouton(CIRCULATIONS[c][0], c === (surCircuit ? circulationCircuit : circulation), () => reglerCirculation(c))));
   $("conduites").replaceChildren(...Object.keys(CONDUITES).map((c) => bouton(CONDUITES[c][0], c === (surCircuit ? conduiteCircuit : conduite), () => { if (surCircuit) conduiteCircuit = c; else conduite = c; if (traficActif instanceof TraficReseau || traficActif instanceof TraficCircuit) traficActif.changerErreurs(CONDUITES[c][1]); garder(); })));
   $("conduite-info").textContent = surCircuit ? CONDUITES_CIRCUIT[conduiteCircuit] : CONDUITES[conduite][2] + (traficActif instanceof TraficReseau ? "" : " Sans effet sur la piste d'essai.");
+  if (pilotesPiste && epreuve === null) {
+    $("pilotes-densite").replaceChildren(...Object.keys(CIRCULATIONS).map((c) => bouton(CIRCULATIONS[c][0], c === circulationPiste, () => reglerPilotesPiste(c))));
+    $("pilotes-conduite").replaceChildren(...Object.keys(CONDUITES).map((c) => bouton(CONDUITES[c][0], c === conduiteCircuit, () => { conduiteCircuit = c; pilotesPiste?.changerErreurs(CONDUITES[c][1]); garder(); })));
+    $("pilotes-info").textContent = CONDUITES_CIRCUIT[conduiteCircuit];
+  }
   $("heures").replaceChildren(...(Object.keys(MODES_HEURE) as ModeHeure[]).map((m) => bouton(MODES_HEURE[m].nom, m === modeHeure, () => reglerHeure(m))));
   $("bloc-cycle").hidden = modeHeure !== "cycle";
   $("cycle-info").textContent = `Durée d'une journée complète. Il est ${texteHeure(heure)}.`;
@@ -2471,6 +2511,9 @@ function menu() {
     // Le curseur remplace l'inclinaison : on quitte le mode automatique, qui la choisirait.
     if (c && mob.mode === "auto") mob.mode = "tactile";
     mob.sauvegarder(); mob.synchroniserUi(pause, aides.boiteAuto);
+  })));
+  $("mobile-pedales").replaceChildren(...([[false, "Gaz et frein : pédales"], [true, "Gaz et frein : curseur"]] as const).map(([c, nom]) => bouton(nom, mob.curseurGaz === c, () => {
+    mob.curseurGaz = c; mob.sauvegarder(); mob.synchroniserUi(pause, aides.boiteAuto);
   })));
   $("mobile-orientations").replaceChildren(...(Object.keys(ORIENTATIONS_MOBILE) as OrientationMobile[]).map((or) => bouton(ORIENTATIONS_MOBILE[or], mob.orientationMode === or, () => {
     mob.choisirOrientation(or); mob.synchroniserUi(pause, aides.boiteAuto);
@@ -2526,7 +2569,7 @@ function menu() {
   }));
 }
 
-function changerStyle(s: Qualite) { style = s; rendu.regler(s); debris.fluide = s === "fluide"; monde.permettreEclaireurs(s !== "fluide"); garder(); }
+function changerStyle(s: Qualite) { style = s; rendu.regler(s); debris.fluide = s === "fluide"; monde.permettreEclaireurs(s !== "fluide"); monde.ombresLointaines(s === "ultra"); garder(); }
 function pluie(val: boolean) { mettrePluie(val); monde.mettrePluie(val); if (traficActif instanceof TraficReseau) traficActif.pluie = val; }
 let menuOuvertA = -1e9;
 function mettrePause(val: boolean) {
@@ -2668,10 +2711,33 @@ const enTouriste = () => departTour?.id === "touriste";
 const CONSIGNE_TOURISTE = "Tour touriste : descendez vers la barrière, à droite. Le chrono part sous le pont";
 /** Fin de tour touriste annoncée une fois par passage. */
 let sortieAnnoncee = false;
-/** Drapeau jaune : annoncé une fois par danger, et agité au bord de la piste. */
+/** Drapeaux jaune et bleu : annoncés une fois par événement, et agités au bord de la piste. */
 function suivreDrapeau() {
-  const q = traficActif instanceof TraficCircuit ? traficActif.jaune() : null; drapeauJaune.suivre(q?.s ?? null, carteActive.circuit?.points, carteActive.hauteurSol, temps);
-  if (!q) jauneVu = -1; else if (jauneVu < 0 || Math.abs(q.s - jauneVu) > 150) { jauneVu = q.s; dire("Drapeau jaune : véhicule arrêté devant, levez le pied", 3); }
+  let source: TraficCircuit | TraficKarts | null = null;
+  let pts: PointsCircuit | undefined = carteActive.circuit?.points;
+  let reculJ = 130, reculB = -110;
+  if (traficActif instanceof TraficCircuit) source = traficActif;
+  else if (traficActif instanceof TraficKarts) { source = traficActif; reculJ = 35; reculB = -25; }
+  else if (pilotesPiste && pointsCircuitSecondaire && pilotesPiste.usagers.length && Math.abs(projeterCircuit(pointsCircuitSecondaire, v.x, v.z).bord) < 35) {
+    source = pilotesPiste; pts = pointsCircuitSecondaire;
+  }
+  const j = source ? source.jaune() : null;
+  if (j) {
+    drapeauJaune.suivre(j.s, pts, carteActive.hauteurSol, temps, "jaune", reculJ);
+    bleuVu = -1;
+    if (jauneVu < 0 || Math.abs(j.s - jauneVu) > 150) { jauneVu = j.s; dire("Drapeau jaune : véhicule arrêté devant, levez le pied", 3); }
+    return;
+  }
+  jauneVu = -1;
+  const b = source ? source.bleu(courseKart ? courseKart.tour - 1 : 0) : null;
+  if (b && pts) {
+    const sJ = projeterCircuit(pts, v.x, v.z, rangTour).s;
+    drapeauJaune.suivre(sJ, pts, carteActive.hauteurSol, temps, "bleu", reculB);
+    if (bleuVu < 0 || Math.abs(b.s - bleuVu) > 150) { bleuVu = b.s; dire("Drapeau bleu : pilote plus rapide derrière, facilitez le passage", 3); }
+    return;
+  }
+  bleuVu = -1;
+  drapeauJaune.suivre(null, pts, carteActive.hauteurSol, temps);
 }
 function suivreTouriste(dt: number) {
   const a = carteActive.touriste; if (!a) return;
@@ -2862,33 +2928,32 @@ function avancer(dt: number) {
     if (++choc >= pasChoc) {
       choc = 0;
       dtTrafic += pasChoc * PAS;
-      if (dtTrafic >= 0.0099 || reste < pasChoc * PAS) { traficActif.pas(dtTrafic, v, (ua, ub, c, vn) => {
-        const y = hSol(c.px, c.pz) + 0.45;
-        const abimer = (u: typeof ua, nSign: number) => {
-          const idx = traficActif.usagers.indexOf(u);
-          const mU = usagers[idx];
-          if (!mU) return;
-          // Le plus léger des deux encaisse le plus.
-          blesserUsager(idx, c.px, c.pz, c.nx * nSign, c.nz * nSign, vn * partChoc(u.m, (u === ua ? ub : ua).m));
-        };
-        abimer(ua, 1);
-        abimer(ub, -1);
-        if (vn > 3.0) {
-          const nb = Math.min(18, Math.ceil(vn * 0.9));
-          for (let n = 0; n < nb; n++) {
-            effets.souffler(c.px, y, c.pz, [(Math.random() - 0.5) * 8, 1.6 + Math.random() * 4, (Math.random() - 0.5) * 8], ETINCELLE);
+      if (dtTrafic >= 0.0099 || reste < pasChoc * PAS) {
+        const onChocU = (ua: Usager, ub: Usager, c: { px: number; pz: number; nx: number; nz: number }, vn: number) => {
+          const y = hSol(c.px, c.pz) + 0.45;
+          const abimer = (u: Usager, nSign: number) => {
+            const idx = tousUsagers.indexOf(u);
+            const mU = usagers[idx];
+            if (!mU) return;
+            blesserUsager(idx, c.px, c.pz, c.nx * nSign, c.nz * nSign, vn * partChoc(u.m, (u === ua ? ub : ua).m));
+          };
+          abimer(ua, 1);
+          abimer(ub, -1);
+          if (vn > 3.0) {
+            const nb = Math.min(18, Math.ceil(vn * 0.9));
+            for (let n = 0; n < nb; n++) effets.souffler(c.px, y, c.pz, [(Math.random() - 0.5) * 8, 1.6 + Math.random() * 4, (Math.random() - 0.5) * 8], ETINCELLE);
           }
-        }
-        if (vn >= 32) {
-          debris.pulveriser(c.px, y, c.pz, (ua.vx + ub.vx) * 0.5, (ua.vz + ub.vz) * 0.5, vn, 0x8d96a3, true);
-        } else if (vn > 4.5) {
-          debris.projeter(c.px, y, c.pz, (ua.vx + ub.vx) * 0.5, (ua.vz + ub.vz) * 0.5, vn, 0x8d96a3, true);
-        }
-        const dist = Math.hypot(c.px - v.x, c.pz - v.z);
-        if (dist < 80) son.choc(vn * Math.max(0, 1 - dist / 80), enKart ? "plastique" : { matiere: "voiture", verre: vn > 13 });
-      }); dtTrafic = 0; }
+          if (vn >= 32) debris.pulveriser(c.px, y, c.pz, (ua.vx + ub.vx) * 0.5, (ua.vz + ub.vz) * 0.5, vn, 0x8d96a3, true);
+          else if (vn > 4.5) debris.projeter(c.px, y, c.pz, (ua.vx + ub.vx) * 0.5, (ua.vz + ub.vz) * 0.5, vn, 0x8d96a3, true);
+          const dist = Math.hypot(c.px - v.x, c.pz - v.z);
+          if (dist < 80) son.choc(vn * Math.max(0, 1 - dist / 80), enKart ? "plastique" : { matiere: "voiture", verre: vn > 13 });
+        };
+        traficActif.pas(dtTrafic, v, onChocU);
+        if (pilotesPiste?.usagers.length) pilotesPiste.pas(dtTrafic, v, onChocU, traficActif.usagers);
+        dtTrafic = 0;
+      }
       const vnDebris = roulerDebris(); if (vnDebris > fort) fort = vnDebris;
-      const vn = chocs(v, traficActif, carteActive.autour, (info) => {
+      const vn = chocs(v, { usagers: tousUsagers, liberer: libererUsager }, carteActive.autour, (info) => {
         // Kart : la ceinture de pare-chocs encaisse, sans tôle à plier ni pièce à perdre.
         if (auKart()) { if (info.vn > 1.5) camera.secouer(borne(info.vn / 9, 0.08, 0.9)); return; }
         const y = hSol(info.px, info.pz) + 0.45;
@@ -3008,14 +3073,14 @@ function avancer(dt: number) {
         }
 
         if (info.usager && vnU > SEUIL_TOLE) {
-          const idxU = traficActif.usagers.indexOf(info.usager);
+          const idxU = tousUsagers.indexOf(info.usager);
           const mU = usagers[idxU];
           if (mU) {
             blesserUsager(idxU, info.px, info.pz, -info.nx, -info.nz, vnU);
             if (vnU >= 40) debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
           }
         }
-      }, faucherMobilier, (o, c, vn) => blesserUsager(traficActif.usagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn), (vt, nom, forme) => {
+      }, faucherMobilier, (o, c, vn) => blesserUsager(tousUsagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn), (vt, nom, forme) => {
         if (vt > frottiVitesse) {
           frottiVitesse = vt;
           const mat = matiereObstacle(nom, forme, v === moto);
@@ -3086,7 +3151,7 @@ function avancer(dt: number) {
       pantin.avancer(dte, {
         sol: solVu,
         autour: carteActive.autour,
-        boites: traficActif.usagers.map((o) => ({ x: o.x, z: o.z, cap: o.cap, dl: o.dl, dL: o.dL, h: o.nom ? 0.9 : TYPES[o.type].h, vx: o.vx, vz: o.vz })),
+        boites: tousUsagers.map((o) => ({ x: o.x, z: o.z, cap: o.cap, dl: o.dl, dL: o.dL, h: o.nom ? 0.9 : TYPES[o.type].h, vx: o.vx, vz: o.vz })),
       });
       camera.cible = pantin.centre();
     }
@@ -3177,7 +3242,7 @@ function avancer(dt: number) {
   suivreReseau();
   montrerJaugeWheeling();
   // Conduire ne rapporte rien en soi : l'argent vient des missions et des épreuves. Les frôlements ne comptent que dans leur épreuve.
-  if (epreuve && !auKart() && frolements.suivre(v, traficActif.usagers, temps)) epreuve.frole();
+  if (epreuve && !auKart() && frolements.suivre(v, tousUsagers, temps)) epreuve.frole();
   if (epreuve) suivreEpreuve(dte);
   suivreCourseKart(dt);
   chronometrer(dt); suivreTouriste(dte); suivreDrapeau();
@@ -3261,7 +3326,7 @@ function image(t: number) {
   if (traficActif instanceof TraficReseau) traficActif.appel = pleinPhare && (vivants & 3) !== 0;
   if (modeHeure !== "jour") monde.eclairer(v.x, v.y, v.z, v.cap, v.gabarit.demiLongueur + 0.1, carteActive.lampadaires ?? [], temps, vivants & 3);
   if (modeHeure !== "jour") {
-    const l = traficActif.usagers;
+    const l = tousUsagers;
     monde.eclairerParAutres(monde.nuit > 0.02 ? eclaireurs(l, v.x, v.z, 2, (o) => Boolean((usagers[l.indexOf(o)]?.feuxVivants ?? 0) & 3)).map((e) => ({ ...e, y: solVu(e.o.x, e.o.z) })) : []);
   }
   monde.suivre(pos, camera.cam.position, vit, temps);
@@ -3280,7 +3345,7 @@ function image(t: number) {
       carte: carteActive, regulateur: regul, trajet: { moyenne: trajet.moyenne, autonomie: trajet.autonomie(v), batterie: trajet.surBatterie(v) }, kilometrage: epreuve || pret ? null : garageStore.carnet(v.genre, v.fiche.id).km, limite: epreuve || carteActive.estPiste ? null : limiteVue,
       itineraire,
       repere: epreuve ? null : repere,
-      usagers: traficActif.usagers,
+      usagers: tousUsagers,
       tactileActif: entrees.mobile.actif,
       orientationMobile: entrees.mobile.orientationEffective,
       acceleroActif: entrees.mobile.utiliseAccelero, carteTournante,
@@ -3296,7 +3361,7 @@ function image(t: number) {
     },
   );
   let voisin = 0, klaxon = 0;
-  for (const o of traficActif.usagers) {
+  for (const o of tousUsagers) {
     const d = Math.hypot(o.x - v.x, o.z - v.z), p = Math.max(0, 1 - d / 45);
     voisin = Math.max(voisin, p * p * (0.08 + o.vit * 0.02));
     if (o.klaxon > 0) klaxon = Math.max(klaxon, p);

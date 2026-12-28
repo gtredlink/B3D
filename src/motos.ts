@@ -341,7 +341,7 @@ export const R1_CP4: FicheMoto = {
 export const PANIGALE_V4: FicheMoto = {
   id: "panigale_v4", nom: "Corsa V4", categorie: "Superbike", architecture: "V4 90° 1 103 cm³",
   description: "V4 à 90° de 215 ch à allumages groupés, ailerons biplans carbone, freinage puissant et partie-cycle affûtée.",
-  typeSon: "v4", freinMoteur: 0.90, appuiAero: 0.24,
+  typeSon: "v4", freinMoteur: 0.90, appuiAero: 0.09,
   visuel: { style: "v4", couleur: 0xc81c1c, accent: 0x1c1f26, jantes: 0xc99c38, piloteCouleur: 0xb81c1c },
   masse: 195, pilote: 80,
   empattement: 1.469, cgHauteur: 0.58, cgArriere: 0.71,

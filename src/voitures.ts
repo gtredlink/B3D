@@ -68,6 +68,7 @@ export interface FicheVoiture {
   description: string;
   typeSon: TypeSonMoteur;
   freinMoteur: number;
+  /** Appui aérodynamique, S.Cz en m². Chiffre annoncé en kg à une vitesse donnée : kg × 9,81 / (0,6 × (km/h ÷ 3,6)²). 2,15 = 860 kg à 285 km/h. */
   appuiAero?: number;
   adherenceTerre?: number;
   turbo?: SpecTurbo;
@@ -297,7 +298,7 @@ export const GT3_RS: FicheVoiture = {
 export const SUPERCAR: FicheVoiture = {
   id: "supercar", nom: "Novillo V10", categorie: "Supercar", architecture: "V10 5.2 • Propulsion",
   description: "Moteur central hurlant jusqu'à 8 900 tr/min, appui aéro massif et plus de 325 km/h.",
-  typeSon: "v10", freinMoteur: 0.95, appuiAero: 1.4,
+  typeSon: "v10", freinMoteur: 0.95, appuiAero: 0.8,
   visuel: { carrosserie: "supercar", couleur: 0xf26419, aileron: true, jantes: 0x1d2028, hauteur: 1.165 },
   passagers: 1,
   masse: 1370, pilote: 75,

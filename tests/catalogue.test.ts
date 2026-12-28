@@ -60,7 +60,7 @@ test("catalogue motos : vraies différences physiques entre architectures", () =
   const road = new Moto(ROADSTER);
   road.placer(0, 0, 0, plat(), 70);
   for (let i = 0; i < 600; i++) road.pas({ ...COMMANDES_NEUTRES, embrayage: 1 }, plat());
-  assert.ok((v4.chargeAv + v4.chargeAr) - v4.masse * 9.81 > (road.chargeAv + road.chargeAr) - road.masse * 9.81 + 400);
+  assert.ok((v4.chargeAv + v4.chargeAr) - v4.masse * 9.81 > (road.chargeAv + road.chargeAr) - road.masse * 9.81 + 90);
 
   // Électrique : aucune perte de puissance à 2 800 m d'altitude
   const eMer = vitesseApres(MOTO_ELEC, 0);

@@ -39,6 +39,9 @@ export interface Roue {
   frein: number;          // freinage ajouté par l'antidérapage, N.m
 }
 
+/** Part de l'adhérence du pneu qu'une pédale à fond atteint à haute vitesse. */
+const MORSURE = 0.88;
+
 export class Voiture implements Vehicule {
   readonly genre = "voiture";
   fiche: FicheVoiture;
@@ -63,6 +66,8 @@ export class Voiture implements Vehicule {
   /** Part des gaz laissée par l'antidérapage. */
   private coupeEsp = 1;
   burn = false;
+  /** Réduction de traînée aérodynamique en aspiration (0 à 0,26). */
+  aspiration = 0;
   pressionTurbo = 0;
   degats: EtatDegats | null = null;
   /** Effets d'un entretien en retard : 1 partout quand le véhicule est suivi. */
@@ -139,6 +144,17 @@ export class Voiture implements Vehicule {
   get abs() { return this.aides.abs && !this.ennuis.abs && (!this.aides.origine || this.electronique.abs); }
   get tc() { return this.aides.antipatinage && !this.ennuis.motricite && (!this.aides.origine || this.electronique.tc); }
   get esp() { return this.aides.stabilite && !this.ennuis.motricite && (!this.aides.origine || this.electronique.esp); }
+  /**
+   * Couple de freinage disponible à cette allure, avant et arrière, rapporté au maximum. Lancée, une voiture ne bloque pas ses roues sur sol sec et plat : la garniture mord moins
+   * sur un disque qui file, l'air charge les pneus, et la roue garde son élan. En ralentissant, la même pédale mord davantage : il faut la relâcher peu à peu, sinon ça bloque.
+   * La référence est le pneu sec sous sa charge normale : une bosse qui déleste, la pluie, la terre ou un pneu usé font donc toujours bloquer, même vite.
+   */
+  private get mordant(): readonly [number, number] {
+    const f = this.fiche, k = lisse(18, 36, Math.abs(this.u)); if (!k || !f.freinAvant) return [1, 1];
+    const P = (f.masse + f.pilote) * G * this.charge, mu = Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * this.aides.adherence, plonge = (MORSURE * mu * f.cgHauteur) / f.empattement, av = f.cgArriere / f.empattement;
+    const part = (p: number, pneu: typeof f.pneuAvant, couple: number) => couple > 0 ? melange(1, Math.min(1, (MORSURE * pneu.mu * (pneu.long ?? 1) * this.aides.adherence * P * Math.max(0.12, p) * f.rayonRoue) / (2 * couple)), k) : 1;
+    return [part(av + plonge * 0.9, f.pneuAvant, f.freinAvant), part((1 - av - plonge) * 0.86, f.pneuArriere, f.freinArriere)];
+  }
   get freinTenable(): readonly [number, number] {
     const f = this.fiche, part = (a: number, p: typeof f.pneuAvant, couple: number, temp: number) => {
       const r = this.roues[a], s = this.roues[a + 1], mu = p.mu * (p.long ?? 1) * Math.min(this.tenueSol(r), this.tenueSol(s)) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp);
@@ -194,7 +210,7 @@ export class Voiture implements Vehicule {
     this.y = ar + ((av - ar) * f.cgArriere) / f.empattement + f.cgHauteur;
     this.derapage = 0;
     for (const r of this.roues) { r.w = vitesse / f.rayonRoue; r.derive = r.glis = r.frein = 0; r.mod = 1; }
-    this.modTc = 1; this.coupure = this.attente = this.arret = this.pressionTurbo = 0;
+    this.modTc = 1; this.coupure = this.attente = this.arret = this.pressionTurbo = this.aspiration = 0;
     this.freinRelache = true;
     this.energie?.oublier(); this.essence = 0; this.chargeForcee = false;
     this.boite.oublier(); this.dtBoite = 0;
@@ -365,7 +381,7 @@ export class Voiture implements Vehicule {
     const vxAir = this.u - (this.vent.x * s - this.vent.z * c);
     const vlAir = this.v - (this.vent.x * c + this.vent.z * s);
     const va = Math.hypot(vxAir, vlAir);
-    const airX = -0.5 * air * f.scx * va * vxAir, airY = -0.5 * air * f.scx * 2.2 * va * vlAir;
+    const airX = -0.5 * air * f.scx * (1 - this.aspiration) * va * vxAir, airY = -0.5 * air * f.scx * 2.2 * va * vlAir;
     const roulant = Math.sign(this.u) * lisse(0, 0.3, Math.abs(this.u)) * resist;
     this.accelLong = (sx + airX - roulant - m * G * Math.sin(this.penteLong)) / m;
     this.accelLat = (sy + airY - m * G * Math.sin(this.devers)) / m;
@@ -422,8 +438,10 @@ export class Voiture implements Vehicule {
     const f = this.fiche, u = Math.max(1, Math.abs(this.u)); if (!this.aides.equilibre) return f.braquage;
     const mu = f.pneuAvant.mu * this.aides.adherence * this.entretien.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]));
     // La marge est la dérive utile du pneu : au-delà, le volant ne fait plus que riper, et la moitié de la course ne servirait à rien à 90 km/h.
-    return Math.min(f.braquage, Math.atan((f.empattement * G * mu) / (u * u)) + melange(0.115, 0.045, lisse(6, 20, u)));
+    return Math.min(f.braquage, Math.atan((f.empattement * G * mu * this.charge) / (u * u)) + melange(0.115, 0.045, lisse(6, 20, u)));
   }
+  /** Charge sur les pneus rapportée au poids : au-dessus de 1 quand l'air plaque la voiture (carré de la vitesse). Le volant et l'antidérapage en tiennent compte, sinon l'appui ne servirait à rien. */
+  private get charge() { const f = this.fiche; return f.appuiAero ? 1 + (0.6 * f.appuiAero * this.u * this.u) / ((f.masse + f.pilote) * G) : 1; }
   private diriger(cmd: Commandes, dt: number) {
     const f = this.fiche, u = Math.max(1, Math.abs(this.u)), max = this.butee;
     let cible = borne(cmd.direction, -1, 1);
@@ -446,7 +464,7 @@ export class Voiture implements Vehicule {
     this.stabActive = 0;
     if (!this.esp || this.u < 6 || this.chute || cmd.freinMain > 0.3 || this.derapage > 0 || (this.jouable && cmd.gaz > 0.65)) return;
     const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.entretien.adherence * this.tenueSol(this.roues[2]);
-    const max = (mu * G * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + 0.0035 * this.u * this.u), -max, max);
+    const max = (mu * G * this.charge * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + 0.0035 * this.u * this.u), -max, max);
     const ecart = this.lacet - voulu, survire = Math.abs(ecart) > 0.06 && ecart * this.lacet > 0;
     const sousvire = !survire && Math.abs(voulu) > 0.12 && ecart * voulu < 0 && Math.abs(ecart) > 0.05 + 0.22 * Math.abs(voulu) ? Math.abs(ecart) - 0.05 - 0.22 * Math.abs(voulu) : 0;
     const glisse = Math.max(0, Math.abs(this.glissade) - 0.09);
@@ -657,8 +675,9 @@ export class Voiture implements Vehicule {
     const tracAv = trans === "traction" ? coupleTotal / 2 : trans === "integrale" ? (coupleTotal * partAv) / 2 : 0;
     const tracAr = trans === "propulsion" ? coupleTotal / 2 : trans === "integrale" ? (coupleTotal * (1 - partAv)) / 2 : 0;
     this.absActif = 0;
+    const [mordAv, mordAr] = this.mordant;
     for (const r of this.roues) {
-      let frein = this.entretien.frein * cmd.freinAvant * (r.avant ? f.freinAvant : this.burn ? 0 : f.freinArriere) + r.frein;
+      let frein = this.entretien.frein * cmd.freinAvant * (r.avant ? f.freinAvant * mordAv : this.burn ? 0 : f.freinArriere * mordAr) + r.frein;
       if (this.abs && this.u > 1.5) {
         const cible = borne(1 - Math.max(0, -r.glis - 0.09) * 7 - Math.max(0, r.effort.usage - 0.97), 0.12, 1);
         // Moderne et discret : il relâche juste ce qu'il faut, sans à-coups.

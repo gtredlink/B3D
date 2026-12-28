@@ -235,6 +235,8 @@ export interface Carte {
    * Place la plus proche sur une vraie route, dans le sens de circulation. `y` : altitude de cette chaussée, à garder pour s'y poser quand une
    * autre passe dessus. `yRef` : étage où l'on se trouve ; sans lui, la chaussée du dessus l'emporte. `separee` : sens imposé (autoroute, bretelle).
    */
+  /** Remise en route au plus près : même endroit sur la chaussée, sens de marche de `cap`, voie de droite. Null quand aucune route n'est proche. */
+  surPlace(x: number, z: number, y: number, cap: number): { x: number; z: number; cap: number; y: number } | null;
   recaler(x: number, z: number, yRef?: number): { x: number; z: number; cap: number; y?: number; separee?: boolean };
   autour(x: number, z: number): Obstacle[];
   zoneEn(x: number, z: number): string;

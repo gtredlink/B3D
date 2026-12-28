@@ -128,6 +128,13 @@ export class Moto implements Vehicule {
   get abs() { return this.aides.abs && !this.ennuis.abs && (!this.aides.origine || this.electronique.abs); }
   get tc() { return this.aides.antipatinage && !this.ennuis.motricite && (!this.aides.origine || this.electronique.tc); }
   private get anticabrage() { return this.aides.antipatinage && !this.ennuis.motricite && (!this.aides.origine || this.electronique.cabrage); }
+  /** Même principe qu'en voiture (`Voiture.mordant`) : lancé sur sol sec et plat, le levier à fond ne bloque pas ; il faut le relâcher en ralentissant. */
+  private get mordant(): readonly [number, number] {
+    const f = this.fiche, k = lisse(16, 30, Math.abs(this.u)); if (!k) return [1, 1];
+    const P = this.masse * G, g = Math.min(0.9 * f.pneuAvant.mu * this.aides.adherence, (0.8 * (f.empattement - f.cgArriere)) / f.cgHauteur), transfert = (g * f.cgHauteur) / f.empattement, av = f.cgArriere / f.empattement;
+    const part = (charge: number, mu: number, rayon: number, couple: number) => couple > 0 ? melange(1, Math.min(1, (0.88 * mu * this.aides.adherence * P * charge * rayon) / couple), k) : 1;
+    return [part(Math.min(1, av + transfert), f.pneuAvant.mu, f.rayonAvant, f.freinAvant), part(Math.max(0.06, 0.85 * (1 - av - transfert)), f.pneuArriere.mu, f.rayonArriere, f.freinArriere)];
+  }
   get freinTenable(): readonly [number, number] {
     const f = this.fiche, a = f.empattement - f.cgArriere, mu = this.aides.adherence * this.entretien.adherence * this.eau(this.solAv);
     // À l'avant, deux limites : le pneu, et le poids qui quitte la roue arrière.
@@ -606,7 +613,8 @@ export class Moto implements Vehicule {
     if (this.coupure > 0 && ecart > 0 && this.rapport > 1 && !vide) this.moteur -= ecart * Math.min(1, dt / 0.025);
 
     // Freins, avec antiblocage éventuel
-    let av = cmd.freinAvant * f.freinAvant * this.entretien.frein, ar = cmd.freinArriere * f.freinArriere * this.entretien.frein;
+    const [mordAv, mordAr] = this.mordant;
+    let av = cmd.freinAvant * f.freinAvant * mordAv * this.entretien.frein, ar = cmd.freinArriere * f.freinArriere * mordAr * this.entretien.frein;
     if (this.burn) ar = 0;
     const cabrage = this.tangage - this.penteLong;
     if (this.abs && this.u > 1.5) {

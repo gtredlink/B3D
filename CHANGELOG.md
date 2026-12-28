@@ -2,6 +2,19 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.26 (28 décembre 2026)
+
+- Téléphone : gaz et frein sur un seul curseur vertical, au choix dans le menu (Commandes). Zéro au centre, on pousse vers le haut pour accélérer et vers le bas pour freiner, de façon progressive.
+- Boucle de l'Eifel : la station et le garage AD sont en fin de tour touriste, à droite, juste avant la voie du parking.
+- Vue intérieure : retour aux mains et aux bras d'avant la 0.1.24, dans les voitures comme en kart.
+- Remise en route : on repart à l'endroit de l'incident, sur la bonne voie et dans son sens de marche, même dans un carrefour, un giratoire ou sous un pont. Avant, on pouvait se retrouver plusieurs dizaines de mètres plus loin.
+- Mode Ultra : les ombres portées s'affichent jusqu'à 170 m, au lieu d'apparaître à quelques mètres du véhicule.
+- Boucle de l'Eifel : circulation normale par défaut, à un vrai rythme de journée de roulage. Les pilotes vont de moyens à bons, un sur dix est très bon et exploite son véhicule à fond ; chacun a sa trajectoire selon son niveau.
+- Boucle de l'Eifel : quand vous arrivez nettement plus vite, on se range à droite, clignotant mis, avant que vous ne soyez là, en ligne droite surtout. De rares étourdis restent sur leur trajectoire.
+- Appui aérodynamique : le volant et l'antidérapage laissent enfin profiter de l'adhérence en plus à haute vitesse (Boxer Piste 4.0 : environ un cinquième de mieux à 180 km/h). Valeurs revues d'après les chiffres publiés pour les supercars et une moto à ailerons.
+- Freinage, autos et motos : à haute vitesse sur route sèche, la pédale à fond ne bloque plus les roues, avec ou sans antiblocage. Elles bloquent quand l'allure tombe et qu'on garde toute la pression : il faut relâcher peu à peu, comme en vrai. Pluie, terre ou bosse qui déleste font toujours bloquer.
+- Pilotes de circuit (`src/pilotes.ts`) : IA commune à la Boucle de l'Eifel, au karting, à l'Autodrome d'Azur et à la piste d'essai (personne par défaut sur ces deux derniers, sans changer la circulation ni les épreuves). Points de freinage variables et petites erreurs avec rattrapage, aspiration en ligne droite, attaque préparée au freinage avec abandon si la place manque, défense d'un seul changement de ligne en course, clignotant à droite en roulage libre, place laissée au joueur, drapeaux jaune et bleu, tempérament stable à majorité de bons conducteurs (prudents / réalistes / imprudents) et aucun klaxon sur circuit.
+
 ## 0.1.25 (28 décembre 2026)
 
 - Motos : virages serrés plus faciles. Sous 50 km/h, stick poussé au-delà de la mi-course, la moto se couche plus vite et tourne nettement plus court ; les petites corrections et la conduite rapide ne changent pas.

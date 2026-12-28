@@ -8,7 +8,7 @@ import { placeGrille, SolKarting } from "./karting.ts";
 import { altitudePiste, COURBURE_VIBREUR, creuxPiste, LARGEUR_VIBREUR, railsCircuit } from "./circuit.ts";
 import { brasA, estRevetu, trianglesCarrefour } from "./carrefours.ts";
 import { RECUL_LIGNE } from "./feux.ts";
-import { centreObstacle, type Obstacle } from "../chocs.ts";
+import { centreObstacle, testerObstacle, type Obstacle } from "../chocs.ts";
 import { obstaclesConcession, succursales, type Vendeur, vendeursPour } from "../concessions.ts";
 import { marquerAnciennes } from "../fourgonsAd.ts";
 import { obstaclesGarage, type Garage } from "../garage.ts";
@@ -2825,6 +2825,30 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     hauteurSol: (x, z, y) => hauteurSol(x, z, undefined, y),
     lireSol,
     depart: () => donnees.departs[0],
+    surPlace: (x, z, y, cap) => {
+      const libre = (q: { x: number; z: number; cap: number; y: number }) => !around(q.x, q.z).some((o) => testerObstacle({ x: q.x, z: q.z, cap: q.cap, vx: 0, vz: 0, w: 0, m: 1400, I: 2000, dl: 1.1, dL: 2.6 }, o, q.y + 0.5));
+      if (aire?.dedans(x, z)) { const q = { x, z, cap, y: hauteurSol(x, z, undefined, y + 0.5) }; return libre(q) ? q : null; }
+      const vers = (tx: number, tz: number) => Math.atan2(tx, -tz), face = (tx: number, tz: number) => (tx * Math.sin(cap) - tz * Math.cos(cap) >= 0 ? 1 : -1);
+      // Giratoire : même angle, au milieu de l'anneau, dans le sens de rotation.
+      for (const g of donnees.noeuds) {
+        if (!g.giratoire || Math.abs(g.y - y) > 3) continue; const d = Math.hypot(x - g.x, z - g.z); if (d > g.giratoire.rExt + 1) continue;
+        const R = borne(d, g.giratoire.rIlot + 2.2, g.giratoire.rExt - 2.2), t0 = d < 0.1 ? 0 : Math.atan2(z - g.z, x - g.x);
+        for (let k = 0; k < 12; k++) { const t = t0 - (k * 5) / R, q = { x: g.x + Math.cos(t) * R, z: g.z + Math.sin(t) * R, cap: vers(Math.sin(t), -Math.cos(t)), y: g.y }; if (libre(q)) return q; }
+      }
+      const ici = projeterTout(x, z), p = (surTablier(ici.pont, y) ? ici.pont : ici.pont ? ici.sol : null) ?? routeLaPlusProche(x, z); if (!p) return null;
+      const r = p.route, P = r.points, a = P[p.sIdx], b = P[p.sIdx + 1], dx = b.x - a.x, dz = b.z - a.z, t = borne(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), s0 = melange(a.s, b.s, t);
+      if (Math.abs(p.d) > r.largeur / 2 + 30) return null;
+      const sens = r.piste || r.sensUnique ? 1 : r.terrePlein ? (p.d >= 0 ? 1 : -1) : face(p.tx, p.tz), marge = Math.max(0, r.largeur / 2 - 1.7);
+      // Circuit et bretelle : on garde son écart à l'axe. Ailleurs, la voie de droite du sens où l'on roulait.
+      const dec = r.piste || r.sensUnique ? borne(p.d, -marge, marge) : (r.voies >= 4 ? (r.terrePlein ? r.terrePlein.demi + 5.25 : r.largeur * 0.365) : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0) * sens;
+      const L = P[P.length - 1].s;
+      for (let k = 0; k < 13; k++) {
+        const s = borne(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5, 0, L); let i = Math.min(p.sIdx, P.length - 2); while (i > 0 && P[i].s > s) i--; while (i < P.length - 2 && P[i + 1].s < s) i++;
+        const m = P[i], n = P[i + 1], u = borne((s - m.s) / (n.s - m.s || 1), 0, 1), tx = melange(m.tx, n.tx, u), tz = melange(m.tz, n.tz, u), q = { x: melange(m.x, n.x, u) - tz * dec, z: melange(m.z, n.z, u) + tx * dec, cap: vers(tx * sens, tz * sens), y: melange(m.y, n.y, u) };
+        if (libre(q)) return q;
+      }
+      return null;
+    },
     recaler: (x, z, yRef) => {
       if (aire?.dedans(x, z)) return aire.depart();
       const ici = projeterTout(x, z), p = (surTablier(ici.pont, yRef) ? ici.pont : yRef !== undefined && ici.pont ? ici.sol : null) ?? routeLaPlusProche(x, z);

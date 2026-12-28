@@ -149,6 +149,12 @@ test("curseur de direction : neutre au centre, progressif, franc au bout, symét
   let av = 0; for (let x = 0; x <= 1; x += 0.01) { const y = doserCurseur(x); assert.ok(y >= av && Math.abs(y + doserCurseur(-x)) < 1e-12); av = y; }
 });
 
+test("curseur gaz et frein : rien au centre, gaz en haut, frein en bas, jamais les deux, progressif", async () => {
+  const { doserGazFrein } = await import("../src/mobile.ts");
+  assert.deepEqual(doserGazFrein(0.05), { gaz: 0, frein: 0 }); assert.deepEqual(doserGazFrein(1), { gaz: 1, frein: 0 }); assert.deepEqual(doserGazFrein(-1), { gaz: 0, frein: 1 });
+  let av = -1; for (let y = -1; y <= 1; y += 0.01) { const q = doserGazFrein(y), v = q.gaz - q.frein; assert.ok(q.gaz * q.frein === 0 && v >= av - 1e-9 && v - av < 0.03 + (y < -0.99 ? 1 : 0)); av = v; }
+});
+
 test("capteurs : une source figée ou muette est remplacée par celle qui bouge vraiment", () => {
   const m = new ControleMobile();
   m.mode = "accelero"; m.sensibilite = 30;

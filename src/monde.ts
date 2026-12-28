@@ -4,6 +4,7 @@ import { Atelier, place, toon, type P3 } from "./formes.ts";
 import type { DecorProcedural } from "./carte/renduMonde.ts";
 import { etatCiel, type EtatCiel } from "./heure.ts";
 import { centreObstacle, type Obstacle } from "./chocs.ts";
+import { SunLight } from "three/addons/lights/SunLight.js";
 import { placerOmbreSol, semerOmbresSol } from "./ombres.ts";
 import { obstaclesGarage } from "./garage.ts";
 import { construireGarage } from "./modeleGarage.ts";
@@ -51,6 +52,9 @@ function dessinerFaisceau(route: boolean): THREE.DataTexture {
   return tex;
 }
 
+/** Distance d'affichage des ombres portées en Ultra, en mètres. */
+const PORTEE_OMBRES = 170;
+
 export class Monde {
   scene = new THREE.Scene();
   obstacles: Obstacle[] = [];
@@ -60,6 +64,8 @@ export class Monde {
   private groupePiste = new THREE.Group();
   private decorProcedural: DecorProcedural | null = null;
   private soleil = new THREE.DirectionalLight(0xfff0d2, 2.9);
+  /** Soleil du mode Ultra : deux cartes d'ombres emboîtées qui suivent le regard, au lieu d'un carré de 28 m autour du véhicule. */
+  private soleilLoin: SunLight | null = null;
   private ciel = new THREE.HemisphereLight(0xbcd8ff, 0x7c8a5a, 1.12);
   private dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private loin = new THREE.Group();
@@ -264,10 +270,21 @@ export class Monde {
     }
   }
 
+  /** Ombres portées jusqu'à `PORTEE_OMBRES` (Ultra) ou autour du véhicule seulement. Une seule des deux lumières est dans la scène : le changement recompile les matières. */
+  ombresLointaines(oui: boolean) {
+    if (oui === Boolean(this.soleilLoin)) return;
+    if (!oui) { this.soleilLoin!.removeFromParent(); this.soleilLoin!.dispose(); this.soleilLoin = null; this.scene.add(this.soleil, this.soleil.target); return; }
+    const s = this.soleilLoin = new SunLight(this.soleil.color, this.soleil.intensity); s.castShadow = true;
+    s.shadow.mapSize.set(3072, 3072); s.shadow.camera.far = PORTEE_OMBRES; s.shadow.camera.near = 1;
+    s.shadow.bias = -0.0003; s.shadow.normalBias = 0.03; s.shadow.radius = 1.6;
+    this.soleil.removeFromParent(); this.soleil.target.removeFromParent(); this.scene.add(s);
+  }
+
   suivre(p: THREE.Vector3, cam: THREE.Vector3, vitesse: THREE.Vector3, t: number) {
     // L'ombre avance au pas exact d'un texel (28 m / 2048 = 1,36 cm) pour zéro scintillement ni décollement.
     const q = 28 / 2048, x = Math.round(p.x / q) * q, z = Math.round(p.z / q) * q, y = Math.round(p.y / q) * q;
     this.soleil.target.position.set(x, y, z); const a = this.etat.astre; this.soleil.position.set(x + a[0] * 78, y + a[1] * 78, z + a[2] * 78);
+    if (this.soleilLoin) { this.soleilLoin.position.set(a[0], a[1], a[2]); this.soleilLoin.color.copy(this.soleil.color); this.soleilLoin.intensity = this.soleil.intensity; }
     this.loin.position.set(cam.x, 0, cam.z);
     this.decorProcedural?.suivre(p, t);
     if (this.pluie.visible) {
