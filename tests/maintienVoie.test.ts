@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PointRoute, TronconRoute } from "../src/carte/types.ts";
-import { creerLecteurVoie, voieMarquee, vueVoie } from "../src/carte/voies.ts";
+import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural.ts";
+import { creerLecteurVoie, creerOeil, voieMarquee, vueVoie } from "../src/carte/voies.ts";
 import { MOTOS } from "../src/motos.ts";
 import { elecsDe } from "../src/pannes.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
@@ -87,10 +88,33 @@ test("il lâche en le disant : averse, panne, virage serré, petite allure, carr
   const c = rouler({ id: "shizuku", r: droit, panne: (t) => t > 8, secondes: 11 }); assert.deepEqual(fin(c), ["panne", true]); assert.equal(c.avis.length, 1);
   assert.ok(rouler({ id: "shizuku", r: droit, kmh: 50, e0: 0.5, secondes: 5 }).suite.every((x) => x.aide === 0));
   const s = rouler({ id: "shizuku", r: route([[500, 0], [60, 1 / 120], [200, 1 / 120]]), kmh: 100, secondes: 18 }); assert.ok(s.avis.some((x) => /virage trop serré/.test(x)), s.avis.join());
-  const r = route([[600, 0]], { noeudArrivee: 0, noeudDepart: 1 }), lire = creerLecteurVoie([r]), n = [{ rayon: 20 }, { rayon: 20 }] as never, vue = (z: number) => vueVoie(lire(5, z, 0), n, 5, z, 0, 30)!; assert.ok(vue(-300).lisible && !vue(-575).lisible && !vue(-15).lisible);
+  const r = route([[600, 0]], { noeudArrivee: 0, noeudDepart: 1, terrePlein: undefined, voies: 2, largeur: 7.4 }), lire = creerLecteurVoie([r]), n = [{ rayon: 20 }, { rayon: 20 }] as never, vue = (z: number) => vueVoie(lire(1.8, z, 0), n, 1.8, z, 0, 30)!; assert.ok(vue(-300).lisible && !vue(-575).lisible && !vue(-15).lisible);
 });
 
 test("mains sur le volant : un appel, puis il rend la main ; un geste le remet en route", () => {
   const q = rouler({ id: "electrique", r: route([[3000, 0]]), kmh: 100, secondes: 46, volant: (t) => (t > 42 && t < 42.6 ? 0.09 : 0) }), a = (t: number) => q.suite.find((x) => x.t >= t)!;
   assert.ok(!a(20).mains && a(28).mains); assert.equal(a(38).etat, "attente"); assert.equal(a(45).etat, "actif"); assert.ok(q.avis.includes("Maintien de voie coupé : reprenez le volant"));
+});
+
+test("autoroutes de la carte, mains posées : ni sortie prise pour la route, ni lâcher aux raccords, dans les deux voies et les deux sens", () => {
+  const m = genererMonde(42, "azur", "A"), carte = construireCarteMonde(m, () => false), lire = creerLecteurVoie(m.routes);
+  for (const [id, depart, place, sens] of [["gti7", "a1-est", 6.75, 1], ["gti7", "a1-droite", 3.25, 1], ["shizuku", "a1-est-sud", 3.25, -1], ["gti7", "a1-phare", 6.75, -1]] as const) {
+    const n = `${id} ${depart} ${place} ${sens}`, r = m.routes.find((x) => x.id === depart)!, p = r.points[sens > 0 ? 8 : r.points.length - 9], v = new Voiture(fiche(id)), a = new MaintienVoie(equipementDe("voiture", id).voie!), oeil = creerOeil(lire), sol = (x: number, z: number) => carte.lireSol(x, z, v.y);
+    Object.assign(v.aides, NIVEAUX.sport.aides, { boiteAuto: true, embrayageAuto: true }); v.altitudeBase = carte.altitudeBase; v.y = p.y;
+    v.placer(p.x - sens * place * p.tz, p.z + sens * place * p.tx, Math.atan2(sens * p.tx, -sens * p.tz), (x, z) => carte.lireSol(x, z, p.y), 130 / 3.6);
+    let reste = 0, pire = 0; const routes = new Set<string>();
+    for (let t = 0; t < 60; t += 1 / 60) {
+      const s = oeil(v.x, v.z, v.y, v.cap); assert.ok(s?.trace, `${n} : hors de la route à ${t.toFixed(0)} s`); assert.ok(!s.trace.r.bretelle, `${n} : parti sur ${s.route}`); routes.add(s.route);
+      pire = Math.max(pire, Math.abs(Math.abs(s.d) - place)); const vue = vueVoie(s, m.noeuds ?? [], v.x, v.z, v.cap, v.u);
+      const volant = a.conduire({ volant: t % 12 < 0.4 ? 0.07 : 0, frein: 0, aveugle: false, panne: false }, { u: v.u, lacet: v.lacet, empattement: v.fiche.empattement, demiLargeur: v.gabarit.demiLargeur, course: v.butee }, vue, 1 / 60);
+      const gaz = Math.max(0, Math.min(1, 0.3 + (s.trace.r.vitesseMax / 3.6 - v.u) * 0.5)); reste += 1 / 60; for (; reste >= PAS; reste -= PAS) v.pas({ ...COMMANDES_NEUTRES, gaz, direction: volant }, sol);
+    }
+    assert.ok(routes.size > 1, `${n} : aucun raccord franchi`); assert.equal(a.avis, "", n); assert.ok(pire < 1.3, `${n} : ${pire.toFixed(2)} m du milieu`);
+  }
+});
+
+test("un choc coupe le maintien de voie jusqu'à ce qu'on le remette", () => {
+  const a = new MaintienVoie("centrage"), vue = { e: 0.3, demi: 1.75, angle: 0, courbe: 0, lisible: true, rang: 1, centre: 3.25 }, v = { u: 30, lacet: 0, empattement: 2.6, demiLargeur: 0.9, course: 0.1 }, c = { volant: 0, frein: 0, aveugle: false, panne: false };
+  const rouler = () => { for (let i = 0; i < 90; i++) a.conduire(c, v, vue, 1 / 60); return a.etat; };
+  assert.equal(rouler(), "actif"); a.heurter(); assert.equal(rouler(), "coupe"); assert.match(a.basculer(), /activé/); assert.equal(rouler(), "actif");
 });

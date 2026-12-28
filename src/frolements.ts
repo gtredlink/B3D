@@ -25,9 +25,6 @@ export class Frolements {
     for (const p of this.enCours.values()) p.touche = true;
   }
 
-  /** Coefficient de la série en cours, repris par la prime de vitesse. */
-  coefficient(temps: number) { return temps - this.dernier <= DELAI_SERIE ? Math.min(4, 1 + 0.3 * Math.max(0, this.serie - 1)) : 1; }
-
   vider() { this.enCours.clear(); this.serie = 0; }
 
   suivre(v: Vehicule, usagers: readonly Usager[], temps: number): Frolement | null {
@@ -65,26 +62,5 @@ export class Frolements {
       if (!meilleur || gain > meilleur.gain) meilleur = { gain, ecart: p.ecart, serie: this.serie };
     }
     return meilleur;
-  }
-}
-
-/** Rouler vite paie, à la seconde et de plus en plus ; les frôlements enchaînés multiplient la prime. */
-export class HauteVitesse {
-  static readonly SEUIL = 36; // m/s, 130 km/h
-  private duree = 0; private cumul = 0; private pointe = 0;
-
-  annuler() { this.duree = this.cumul = this.pointe = 0; }
-
-  /** Rend la prime quand on repasse sous le seuil, ou toutes les 15 s de pointe continue. */
-  suivre(v: Vehicule, coefficient: number, dt: number): { gain: number; duree: number; pointe: number } | null {
-    const vit = v.u, vite = vit > HauteVitesse.SEUIL && !v.chute;
-    if (vite) {
-      this.duree += dt; this.pointe = Math.max(this.pointe, vit);
-      this.cumul += (1.2 + (vit - HauteVitesse.SEUIL) * 0.16) * coefficient * dt;
-      if (this.duree < 15) return null;
-    }
-    const fin = this.duree >= 3 && !v.chute ? { gain: Math.round(this.cumul), duree: this.duree, pointe: this.pointe } : null;
-    this.annuler();
-    return fin;
   }
 }

@@ -18,6 +18,7 @@ import type { Vehicule } from "./physique/vehicule.ts";
 import type { Voiture } from "./physique/voiture.ts";
 import { stationProche } from "./stations.ts";
 import type { Usager } from "./trafic.ts";
+import { temoinsAides } from "./temoins.ts";
 
 const PAPIER = "#f3f5f8";
 const ENCRE = "rgba(18, 22, 32, 0.80)";
@@ -180,6 +181,8 @@ export class Hud {
   private c: CanvasRenderingContext2D;
   private toile: HTMLCanvasElement;
   zoneMinimap = { x: 0, y: 0, w: 0, h: 0 };
+  /** Bas des lignes écrites sous la mini-carte, px : les messages se posent là, hors du champ de vision. */
+  basMinimap = 0;
 
   constructor(toile: HTMLCanvasElement) {
     this.toile = toile;
@@ -310,12 +313,13 @@ export class Hud {
 
     c.font = `700 ${10.5 * s}px ${POLICE}`;
     c.textAlign = "right";
-    c.fillStyle = m.absActif > 0.05 ? OR : m.abs ? GRIS : "rgba(255,255,255,0.2)";
-    c.fillText("ABS", x + 252 * s, y + 107 * s);
-    c.fillStyle = m.tcActif > 0.08 ? OR : m.tc ? GRIS : "rgba(255,255,255,0.2)";
-    c.fillText("TC", x + 283 * s, y + 107 * s);
-    // Barré : le modèle ne l'a pas.
-    if (m.aides.origine) for (const [absent, droite, large] of [[!m.electronique.abs, 252, 23], [!m.electronique.tc, 283, 15]] as const) if (absent) { c.fillStyle = "rgba(255,255,255,0.55)"; c.fillRect(x + (droite - large - 1) * s, y + 102.6 * s, (large + 2) * s, 1.6 * s); }
+    // Comme au combiné : gris en veille, clignotant quand l'aide travaille, orange fixe si on l'a coupée, barré si le modèle ne l'a pas.
+    for (const t of temoinsAides(m, performance.now())) {
+      const [droite, large] = t.nom === "ABS" ? [m.genre === "voiture" ? 230 : 252, 23] : t.nom === "ESP" ? [258, 21] : [283, 15];
+      c.fillStyle = t.etat === "agit" ? (t.allume ? OR : "rgba(255,255,255,0.12)") : t.etat === "coupe" ? "#c98a1c" : t.etat === "veille" ? GRIS : "rgba(255,255,255,0.2)";
+      c.fillText(t.nom, x + droite * s, y + 107 * s);
+      if (t.etat === "absent") { c.fillStyle = "rgba(255,255,255,0.55)"; c.fillRect(x + (droite - large - 1) * s, y + 102.6 * s, (large + 2) * s, 1.6 * s); }
+    }
 
     // Carburant / Batterie
     const ratio = m.consoFacteur === 0 ? 1 : borne(m.carburant / Math.max(0.1, m.capaciteReservoir), 0, 1);
@@ -496,6 +500,12 @@ export class Hud {
     const g = x - 33 * dpr; c.beginPath(); c.arc(g, y + 8 * dpr, 5 * dpr, Math.PI, 0); c.moveTo(g, y + 8 * dpr); c.lineTo(g + 3 * dpr, y + 5 * dpr); c.stroke();
     if (r.adaptatif && r.actif) for (let i = 0; i <= 2; i++) { c.globalAlpha = i <= r.ecart ? 1 : 0.25; c.fillRect(x - 37 * dpr + i * 6 * dpr, y + 14 * dpr, 4 * dpr, 2.5 * dpr); }
     if (r.devant) { c.globalAlpha = 1; rectArrondi(c, x - 12 * dpr, y + 13 * dpr, 11 * dpr, 5 * dpr, 1.5 * dpr); c.fill(); }
+    c.restore();
+  }
+  /** Petits écrans : seuls les témoins ABS, ESP et TC allumés, empilés à gauche de la vitesse. */
+  private dessinerAides(m: Vehicule, x: number, y: number, taille: number, dpr: number) {
+    const c = this.c; c.save(); c.font = `800 ${taille * dpr}px ${POLICE}`; c.textAlign = "left"; c.textBaseline = "alphabetic"; let k = 0;
+    for (const t of temoinsAides(m, performance.now())) if (t.etat === "agit" || (t.etat === "coupe" && t.nom !== "ABS")) { c.fillStyle = t.etat === "coupe" ? "#c98a1c" : t.allume ? OR : "rgba(255,255,255,0.12)"; c.fillText(t.nom, x, y + k++ * (taille + 1.5) * dpr); }
     c.restore();
   }
   /** Limitation en vigueur : petit disque de panneau, estompé tant qu'on la respecte. */
@@ -682,6 +692,7 @@ export class Hud {
     }
 
     this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 19 * dpr, dpr);
+    this.dessinerAides(m, cx + 11 * dpr, cy + 26 * dpr, 8.5, dpr);
     this.dessinerRegulateur(ctx.regulateur, cx + 128 * dpr, cy + 54 * dpr, dpr * 0.8);
     this.dessinerBatterie(m, fx, fx + 19 * dpr, cy + 46 * dpr, 47 * dpr, dpr);
 
@@ -760,6 +771,7 @@ export class Hud {
     c.textAlign = "right";
     c.fillText(m.consoFacteur === 0 ? "∞" : m.panneSeche ? "VIDE" : `${Math.round(ratio * 100)}%`, cx + cw - 10 * dpr, cy + 72 * dpr);
     this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 26 * dpr, dpr);
+    this.dessinerAides(m, cx + 7 * dpr, cy + 29 * dpr, 7.5, dpr);
     this.dessinerRegulateur(ctx.regulateur, cx + 112 * dpr, cy + 90 * dpr, dpr * 0.8);
     this.dessinerBatterie(m, cx + 10 * dpr, cx + 34 * dpr, cy + 81 * dpr, cw - 82 * dpr, dpr);
     this.dessinerConso(m, ctx, cx + 10 * dpr, cx + cw - 10 * dpr, cy + 98 * dpr, dpr);
@@ -903,6 +915,7 @@ export class Hud {
     c.strokeText(txt, mx + 2 * dpr, my + taille + 13 * dpr);
     c.fillStyle = PAPIER;
     c.fillText(txt, mx + 2 * dpr, my + taille + 13 * dpr);
+    this.basMinimap = (my + taille) / dpr + 20;
     c.restore();
   }
 
@@ -1083,7 +1096,9 @@ export class Hud {
       c.strokeText(gDist, mx + 2 * dpr, pyInfo);
       c.fillStyle = "#68b0ff";
       c.fillText(gDist, mx + 2 * dpr, pyInfo);
+      pyInfo += 17 * dpr;
     }
+    this.basMinimap = pyInfo / dpr - 8;
     if (!ctx.tactileActif) {
       c.fillStyle = "rgba(255,255,255,0.6)";
       c.font = `600 ${10 * dpr}px ${POLICE}`;

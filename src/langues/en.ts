@@ -106,7 +106,7 @@ const en: Record<string, string> = {
   // Menu dynamique
   "Partie normale": "Career",
   "Bac à sable": "Sandbox",
-  "Livraisons, taxi, figures et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "Deliveries, taxi rides, stunts and events earn money to buy and tune your vehicles. Accidents cost money.",
+  "Livraisons, taxi et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "Deliveries, taxi rides and events earn money to buy and tune your vehicles. Accidents cost money.",
   "Tous les véhicules sont débloqués, les pièces et peintures sont offertes, les accidents ne coûtent rien et rien ne se gagne. Votre partie normale reste intacte.": "All vehicles are unlocked, parts and paint are free, accidents cost nothing and nothing is earned. Your career stays untouched.",
   "Piste d'essai": "Test track",
   "Ligne de départ": "Start line",
@@ -161,8 +161,8 @@ const en: Record<string, string> = {
   "Manuelle": "Manual",
   "Pilotage assisté (équilibre à moto, volant en voiture)": "Riding assist (bike balance, car steering)",
   "ABS": "ABS",
-  "Antipatinage et anticabrage": "Traction and wheelie control",
-  "Antidérapage (voiture)": "Stability control (car)",
+  "Antipatinage (TC) et anticabrage": "TC: Traction and wheelie control",
+  "Antidérapage ESP (voiture)": "ESP: Stability control (car)",
   "Boîte automatique": "Automatic gearbox",
   "Embrayage automatique": "Automatic clutch",
   "Rattrapage des glissades": "Slide recovery",
@@ -1249,6 +1249,8 @@ const en: Record<string, string> = {
   "panne": "out of energy",
   "inclinaison": "lean angle",
   "vitesse trop basse": "speed too low",
+  "Freinage d'urgence": "Emergency braking",
+  "Choc : aides à la conduite coupées": "Impact: driving aids off",
   "Freinez !": "Brake!",
   "Reprise ou accélérateur pour repartir": "Resume or throttle to move off",
   // Bus

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chocs, type Obstacle } from "../src/chocs.ts";
+import { chocs, testerObstacle, type Obstacle } from "../src/chocs.ts";
 import { appliquerImpactDegats, creerDegats, enfoncementChoc, reparerDegats } from "../src/degats.ts";
 import { contactBoiteFixe, contactBoites, contactSegment, corpsDe, heurter } from "../src/physique/collisions.ts";
 import { Moto } from "../src/physique/moto.ts";
@@ -166,4 +166,25 @@ test("mobilier : un poteau cède et freine à peine, un arbre arrête, un choc l
   assert.equal(essai(3, mat(lampe)).fauche, 0);
   const b = essai(18, mat({ energie: 400, masse: 3, hauteur: 1 }), true);
   assert.equal(b.fauche, 1); assert.equal(b.chute, false);
+});
+
+test("carte : tout séparateur, rail et parapet dessiné arrête une voiture, sur les ponts comme au sol, et rien n'arrête qui passe dessous", async () => {
+  const { construireCarteMonde, genererMonde } = await import("../src/carte/mondeProcedural.ts"), d = genererMonde(42, "azur", "A"), carte = construireCarteMonde(d, () => false), decor = carte.decor!;
+  const bute = (x: number, z: number, y: number, cap: number) => { const k = { x, z, cap, vx: 0, vz: 0, w: 0, m: 1400, I: 2400, dl: 0.9, dL: 2.1 }; return carte.autour(x, z).some((o) => !("casse" in o && o.casse) && o.forme === "segment" && testerObstacle(k, o, y)); };
+  const rates: string[] = []; let n = 0;
+  const voir = (nom: string, s: { x1: number; z1: number; x2: number; z2: number }, y: number) => { for (const t of [0.1, 0.5, 0.9]) { const x = s.x1 + (s.x2 - s.x1) * t, z = s.z1 + (s.z2 - s.z1) * t; n++; if (!bute(x, z, y + 0.5, Math.atan2(s.x2 - s.x1, -(s.z2 - s.z1)))) rates.push(`${nom} ${x.toFixed(0)},${z.toFixed(0)} y ${y.toFixed(1)}`); } };
+  for (const g of decor.separateurs) voir("séparateur", g, (g.y1 + g.y2) / 2);
+  for (const g of [...decor.rails, ...decor.glissieres]) voir("rail", g, carte.hauteurSol(g.x1, g.z1, g.y1 + 1));
+  for (const r of d.routes) if (r.niveau > 0) for (let i = 0; i + 2 < r.points.length; i += 2) for (const c of [-1, 1]) {
+    const a = r.points[i], b = r.points[i + 2], l = (r.largeur / 2 + 0.65) * c; if (r.parapet && (a.s < r.parapet.s0 || b.s > r.parapet.s1)) continue;
+    voir(`parapet ${r.id}`, { x1: a.x - a.tz * l, z1: a.z + a.tx * l, x2: b.x - b.tz * l, z2: b.z + b.tx * l }, (a.y + b.y) / 2 + a.devers * l);
+  }
+  assert.ok(n > 5000, `${n}`); assert.deepEqual(rates.slice(0, 12), [], `${rates.length} sur ${n}`);
+  // Le séparateur d'un pont ne gêne pas la route du dessous
+  for (const r of d.routes) if (r.niveau > 0 && r.terrePlein) { const p = r.points[r.points.length >> 1]; if (p.y - carte.hauteurSol(p.x, p.z, -1e9) > 5) assert.ok(!bute(p.x, p.z, carte.hauteurSol(p.x, p.z, -1e9) + 0.5, 0), r.id); }
+});
+
+test("séparateur central pris de biais à 130 : la voiture reste de son côté", () => {
+  const rail: Obstacle[] = [{ forme: "segment", x1: 0, z1: -400, x2: 0, z2: 100, r: 0.32, nom: "le séparateur central" }];
+  for (const [cap, u] of [[0.1, 36], [0.5, 36], [1.2, 36], [0.8, 60]]) { const j = new Voiture(COUPE), t = new Trafic(); j.placer(-4, 10, cap, plat, u); for (let i = 0; i < 3000; i++) { j.pas(COMMANDES_NEUTRES, plat); if (i % 16 === 0) chocs(j, t, () => rail); assert.ok(j.x < 0.1, `traversé à ${u} m/s, angle ${cap}`); } }
 });

@@ -2627,21 +2627,21 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     }
   }
   // Mobilier cassable : il cède sous le choc (énergie en J, masse en kg, hauteur en m) et DecorProcedural sait l'abattre
-  decor.bornes.forEach((b, i) => obstacles.push({ x: b.x, z: b.z, r: 0.09, nom: "une borne", casse: { energie: 400, masse: 3, hauteur: 1.0 }, mobilier: { famille: "borne", i } }));
-  decor.lampadaires.forEach((l, i) => obstacles.push({ x: l.x, z: l.z, r: 0.14, nom: "un lampadaire", casse: { energie: 14000, masse: 120, hauteur: 6.2 }, mobilier: { famille: "lampadaire", i } }));
+  decor.bornes.forEach((b, i) => obstacles.push({ x: b.x, z: b.z, pose: b.y, r: 0.09, nom: "une borne", casse: { energie: 400, masse: 3, hauteur: 1.0 }, mobilier: { famille: "borne", i } }));
+  decor.lampadaires.forEach((l, i) => obstacles.push({ x: l.x, z: l.z, pose: l.y, r: 0.14, nom: "un lampadaire", casse: { energie: 14000, masse: 120, hauteur: 6.2 }, mobilier: { famille: "lampadaire", i } }));
   decor.panneaux.forEach((p, i) => {
-    if (p.type === "J5") { obstacles.push({ x: p.x, z: p.z, r: 0.3, nom: "une balise", casse: { energie: 1000, masse: 10, hauteur: 1.45 }, mobilier: { famille: "panneau", i } }); return; }
-    if (p.type !== "D") { obstacles.push({ x: p.x, z: p.z, r: 0.07, nom: "un panneau", casse: { energie: 6000, masse: 25, hauteur: 2.6 }, mobilier: { famille: "panneau", i } }); return; }
+    if (p.type === "J5") { obstacles.push({ x: p.x, z: p.z, pose: p.y, r: 0.3, nom: "une balise", casse: { energie: 1000, masse: 10, hauteur: 1.45 }, mobilier: { famille: "panneau", i } }); return; }
+    if (p.type !== "D") { obstacles.push({ x: p.x, z: p.z, pose: p.y, r: 0.07, nom: "un panneau", casse: { energie: 6000, masse: 25, hauteur: 2.6 }, mobilier: { famille: "panneau", i } }); return; }
     // Panneau de direction : deux mâts écartés de 1,5 m de part et d'autre du centre ; l'ensemble tombe d'un bloc
     const cx = Math.cos(p.cap) * ecartMats(p.fond), cz = Math.sin(p.cap) * ecartMats(p.fond);
-    for (const k of [1, -1]) obstacles.push({ x: p.x + cx * k, z: p.z + cz * k, r: 0.09, nom: "un panneau", casse: { energie: 12000, masse: 60, hauteur: 4.2 }, mobilier: { famille: "panneau", i } });
+    for (const k of [1, -1]) obstacles.push({ x: p.x + cx * k, z: p.z + cz * k, pose: p.y, r: 0.09, nom: "un panneau", casse: { energie: 12000, masse: 60, hauteur: 4.2 }, mobilier: { famille: "panneau", i } });
   });
   for (const f of decor.feux) obstacles.push({ x: f.x, z: f.z, r: 0.1, nom: "un feu tricolore" });
-  for (const g of decor.separateurs) obstacles.push({ forme: "segment", x1: g.x1, z1: g.z1, x2: g.x2, z2: g.z2, r: 0.32, nom: "le séparateur central" });
+  for (const g of decor.separateurs) obstacles.push({ forme: "segment", x1: g.x1, z1: g.z1, x2: g.x2, z2: g.z2, r: 0.32, nom: "le séparateur central", pose: Math.min(g.y1, g.y2) });
   for (const p of decor.piliers) obstacles.push({ x: p.x, z: p.z, r: 0.75, nom: "un pilier de la galerie" });
   for (const p of decor.piles) obstacles.push({ x: p.x, z: p.z, r: 1.4, nom: "une pile du viaduc", yMax: p.yHaut });
   for (const s of [...decor.rails, ...decor.glissieres]) {
-    obstacles.push({ forme: "segment", x1: s.x1, z1: s.z1, x2: s.x2, z2: s.z2, r: 0.22, nom: "le rail de sécurité" });
+    obstacles.push({ forme: "segment", x1: s.x1, z1: s.z1, x2: s.x2, z2: s.z2, r: 0.22, nom: "le rail de sécurité", pose: s.y1 });
     if (s.chevron) obstacles.push({ x: (s.x1 + s.x2) / 2 - s.tz * s.cote * 0.7, z: (s.z1 + s.z2) / 2 + s.tx * s.cote * 0.7, r: 0.09, nom: "un panneau" });
   }
   if (karting) obstacles.push(...karting.obstacles);
@@ -2668,7 +2668,9 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   for (const o of obstacles) {
     if (o.yMin !== undefined || o.yMax !== undefined) continue;
     const c = centreObstacle(o), pont = projeterTout(c.x, c.z).pont;
-    if (pont) o.yMax = surfaceDe(pont) - 1.5;
+    if (!pont) continue;
+    // Posé sur le tablier même (séparateur, borne, lampadaire, panneau) : il ne gêne que ceux qui passent dessus
+    if (o.pose !== undefined && o.pose > surfaceDe(pont) - 1) o.yMin = o.pose - 1.2; else o.yMax = surfaceDe(pont) - 1.5;
   }
 
   const cellObs = 24;

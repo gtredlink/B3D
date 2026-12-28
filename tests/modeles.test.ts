@@ -1,4 +1,4 @@
-import { articulations, Conducteur } from "../src/autoConducteur.ts";
+import { ANGLE_VOLANT, angleVolant, articulations, Conducteur, POIGNET } from "../src/autoConducteur.ts";
 import { anomaliesBanquette, mesurerBanquette, placesDe } from "../outils/banquettes.ts";
 import { borner, controler, typeDe } from "../src/autoGabarits.ts";
 import { coter, tracer } from "../src/autoStyles.ts";
@@ -503,11 +503,39 @@ test("conducteur : casque sous le pavillon et dans les vitres, mains au volant, 
       assert.ok(carene.vitre(p.z, p.y) - Math.abs(p.x) > 0.02, `${f.id} : casque dans la vitre`);
     }
     for (const a of [-1.2, 0, 1.2]) {
-      r.tenir(a, false);
+      r.tenir(a * (ANGLE_VOLANT / 1.2), false);
       for (const b of r.bras) assert.ok(Math.max(b.haut.scale.z, b.bas.scale.z) < 1.15, `${f.id} : bras étiré`);
     }
     assert.ok(r.cache.visible); r.tenir(0, true);
     assert.ok(!r.cache.visible && r.bras[0].haut.visible, `${f.id} : seuls les bras restent visibles en vue intérieure`);
+  }
+});
+
+test("conducteur : mains à 9 h 15 qui suivent le volant jusqu'en butée, bras qui croisent sans se couper", () => {
+  assert.ok(Math.abs(angleVolant(10) + ANGLE_VOLANT) < 1e-3 && Math.abs(angleVolant(0.01) + 0.06) < 1e-3, "volant affiché : démultiplié au centre, borné en butée");
+  const fil = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number) => Array.from({ length: 11 }, (_, i) => ({ p: a.clone().lerp(b, i / 10), r: r0 + ((r1 - r0) * i) / 10 }));
+  const ecart = (x: ReturnType<typeof fil>, y: ReturnType<typeof fil>) => Math.min(...x.flatMap((i) => y.map((j) => i.p.distanceTo(j.p) - i.r - j.r)));
+  for (const f of COQUES) {
+    const m = new ModeleVoiture(new Voiture(f)) as any, r = m.conducteur, R = r.rayon;
+    let avant: THREE.Vector3[] | null = null;
+    for (let i = 0; i <= 76; i++) {
+      const a = -ANGLE_VOLANT + (i * ANGLE_VOLANT) / 38; r.tenir(a, true);
+      const retour = r.volant.clone().multiply(new THREE.Matrix4().makeRotationZ(a)).invert(), points: THREE.Vector3[] = [];
+      const [g, d] = r.bras.map((b: any) => {
+        const main = b.main.position.clone().applyMatrix4(retour);
+        assert.ok(main.distanceTo(new THREE.Vector3(b.cote * R, 0, 0)) < 0.002, `${f.id} : main hors de 9 h 15 à ${a.toFixed(2)} rad`);
+        const coude = new THREE.Vector3(0, 0, -0.29 * b.haut.scale.z).applyQuaternion(b.haut.quaternion).add(b.haut.position);
+        const poignet = new THREE.Vector3(0, 0, -0.27 * b.bas.scale.z).applyQuaternion(b.bas.quaternion).add(b.bas.position);
+        const attache = new THREE.Vector3(b.cote * POIGNET[0], POIGNET[1], POIGNET[2]).applyQuaternion(b.main.quaternion).add(b.main.position);
+        assert.ok(coude.distanceTo(b.bas.position) < 0.002 && poignet.distanceTo(attache) < 0.002, `${f.id} : bras désarticulé`);
+        assert.ok(b.haut.scale.z < 1.3, `${f.id} : bras étiré de ${b.haut.scale.z.toFixed(2)}`);
+        points.push(coude, poignet, b.haut.position.clone());
+        return { bas: fil(coude, poignet, 0.043, 0.029), haut: fil(b.haut.position, coude, 0.06, 0.043) };
+      });
+      assert.ok(Math.min(ecart(g.bas, d.bas), ecart(g.bas, d.haut), ecart(d.bas, g.haut)) > 0.02, `${f.id} : bras qui se traversent à ${a.toFixed(2)} rad`);
+      if (avant) points.forEach((p, k) => assert.ok(p.distanceTo(avant![k]) < 0.03, `${f.id} : saut du bras à ${a.toFixed(2)} rad`));
+      avant = points;
+    }
   }
 });
 

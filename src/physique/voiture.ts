@@ -60,6 +60,8 @@ export class Voiture implements Vehicule {
   tempAv = 50; tempAr = 50;
   accelLong = 0; accelLat = 0;
   absActif = 0; tcActif = 0; frottement = 0; stabActive = 0;
+  /** Part des gaz laissée par l'antidérapage. */
+  private coupeEsp = 1;
   burn = false;
   pressionTurbo = 0;
   degats: EtatDegats | null = null;
@@ -435,7 +437,10 @@ export class Voiture implements Vehicule {
     this.braquage += borne(cible - this.braquage, -allure, allure);
   }
 
-  /** Antidérapage : freine une seule roue pour ramener le lacet vers ce que demande le volant. */
+  /**
+   * Antidérapage : compare le lacet mesuré à celui que demandent l'angle du volant et l'allure, borné par l'adhérence, et freine une seule roue pour les
+   * rapprocher. Survirage : roue avant extérieure. Sous-virage : roue arrière intérieure. Dans les deux cas le moteur lève aussi le pied (`rouler`).
+   */
   private stabiliser(cmd: Commandes) {
     for (const r of this.roues) r.frein = 0;
     this.stabActive = 0;
@@ -443,7 +448,12 @@ export class Voiture implements Vehicule {
     const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.entretien.adherence * this.tenueSol(this.roues[2]);
     const max = (mu * G * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + 0.0035 * this.u * this.u), -max, max);
     const ecart = this.lacet - voulu, survire = Math.abs(ecart) > 0.06 && ecart * this.lacet > 0;
+    const sousvire = !survire && Math.abs(voulu) > 0.12 && ecart * voulu < 0 && Math.abs(ecart) > 0.05 + 0.22 * Math.abs(voulu) ? Math.abs(ecart) - 0.05 - 0.22 * Math.abs(voulu) : 0;
     const glisse = Math.max(0, Math.abs(this.glissade) - 0.09);
+    if (sousvire > 0 && glisse < 0.05) {
+      const force = borne(sousvire * 5000, 0, 900) * this.ech;
+      this.roues[voulu > 0 ? 3 : 2].frein = force; this.stabActive = borne(force / (600 * this.ech), 0, 1); return;
+    }
     if (!survire && glisse === 0) return;
     const force = borne((survire ? Math.abs(ecart) - 0.06 : 0) * 6000 + glisse * 9000, 0, 1700) * this.ech;
     // Lacet vers la droite trop fort : on freine la roue avant gauche, et inversement.
@@ -554,17 +564,18 @@ export class Voiture implements Vehicule {
     } else this.dtBoite += dt;
     if (this.tc && !this.burn) {
       const usageMoteur = trans === "traction" ? Math.max(gaAv.effort.usage, drAv.effort.usage) : trans === "integrale" ? Math.max(gaAv.effort.usage, drAv.effort.usage, ga.effort.usage, dr.effort.usage) : f.kart ? Math.min(ga.effort.usage, dr.effort.usage) : Math.max(ga.effort.usage, dr.effort.usage);
-      const cible = borne(1 - Math.max(0, patin - 0.11) * 8 - Math.max(0, usageMoteur - 0.95) * 1.5 - this.stabActive * 0.6, 0.02, 1);
+      const cible = borne(1 - Math.max(0, patin - 0.11) * 8 - Math.max(0, usageMoteur - 0.95) * 1.5, 0.02, 1);
       this.modTc += borne(cible - this.modTc, -20 * dt, 7 * dt);
     } else this.modTc = 1;
-    this.tcActif = Math.max(1 - this.modTc, this.stabActive);
+    this.tcActif = 1 - this.modTc;
+    this.coupeEsp += borne(1 - 0.6 * this.stabActive - this.coupeEsp, -20 * dt, 7 * dt);
 
     // Départ pied au plancher en première : on lance le moteur au régime où il tire, au lieu de l'étouffer juste au-dessus du ralenti.
     const lance = this.aides.embrayageAuto && !sansEmbrayage && Math.abs(this.rapport) === 1 ? lisse(0.6, 0.95, cmd.gaz) * (1 - lisse(9, 14, Math.abs(this.u))) : 0;
     const depart = Math.max(f.rupteur * (f.typeSon === "diesel" ? 0.42 : 0.46), (f.turbo?.seuilRpm ?? 0) * 1.12);
     // Double embrayage : le rapport suivant est déjà engagé, la poussée ne s'arrête pas.
     const continu = Boolean(f.doubleEmbrayage) && this.ennuis.passage < 0.1 && this.rapport > 1 && this.aides.boiteAuto;
-    let gaz = this.coupure > 0 && !continu ? 0 : (hyb ? BoiteAuto.pedale(cmd.gaz, PEDALE_HYBRIDE[this.energie!.mode]) : this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz) * melange(this.modTc, 1, 0.8 * lance * (1 - lisse(depart * 1.05, depart * 1.35, this.tours)));
+    let gaz = this.coupure > 0 && !continu ? 0 : (hyb ? BoiteAuto.pedale(cmd.gaz, PEDALE_HYBRIDE[this.energie!.mode]) : this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz) * Math.min(this.coupeEsp, 1) * melange(this.modTc, 1, 0.8 * lance * (1 - lisse(depart * 1.05, depart * 1.35, this.tours)));
     const t = this.tours;
     if (t > f.rupteur) gaz = 0;
     // Pas de marche arrière sur un kart : on le recule au pas, comme en le poussant.

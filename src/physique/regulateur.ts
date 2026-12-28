@@ -61,11 +61,23 @@ export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<str
 export const equipementDe = (genre: "moto" | "voiture", id: string): Equipement => EQUIPEMENT[genre][id] ?? SANS_REGULATEUR;
 
 /** Distances de l'adaptatif, en secondes derrière celui qui précède. */
-export const ECARTS = [{ nom: "Distance courte", t: 0.9 }, { nom: "Distance moyenne", t: 1.5 }, { nom: "Distance longue", t: 2.2 }] as const;
+export const ECARTS = [{ nom: "Distance courte", t: 0.4 }, { nom: "Distance moyenne", t: 0.65 }, { nom: "Distance longue", t: 1 }] as const;
 /** Freinage le plus fort que l'électronique se permet, m/s². */
 export const FREIN_MAX = { voiture: 3, moto: 2 } as const;
-/** Freinage d'urgence d'une voiture, quand l'adaptatif était enclenché et que son freinage ordinaire ne suffit plus, m/s². */
+/**
+ * Freinage d'urgence d'une voiture, adaptatif enclenché, par paliers comme sur les vraies : l'alerte d'abord (l'adaptatif freine toujours à son
+ * maximum), puis un freinage partiel, puis le freinage plein tenu jusqu'au bout. Chaque palier se déclenche sur le ralentissement qu'il
+ * faudrait pour éviter le choc (m/s²), ou sur le temps qui en sépare (s).
+ */
 export const URGENCE_MAX = 9;
+export const PALIERS = { partiel: { besoin: 4.2, decel: 5 }, plein: { besoin: 5.6, temps: 0.9 } } as const;
+/** Montée de la pression, m/s² par seconde. */
+const MONTEE = 32;
+/** Pied qui effleure le frein : sous `leger` rien, au-delà il faut tenir `tenue` seconde ; au-dessus de `franc`, coupure immédiate. */
+const PEDALE = { leger: 0.12, franc: 0.3, tenue: 0.18 } as const;
+/** Reprise de l'adaptatif selon la boîte, m/s² : douce en Éco, normale en Route et en manuelle, vive en Sport sans aller au plein gaz. */
+export const REPRISES = { eco: 0.9, route: 1.5, sport: 2.7, manuelle: 1.5 } as const;
+const repriseDe = (v: Vehicule) => REPRISES[v.energie?.options.modes ? ({ ve: "route", eco: "eco", normal: "route", power: "sport", sport: "sport" } as const)[v.energie.mode] : v.aides.boiteAuto ? v.aides.modeBoite : "manuelle"];
 /** Angle (rad) au-delà duquel l'adaptatif d'une moto rend la main. */
 export const ANGLE_MAX = 0.7;
 const PORTEE = 160, LARGEUR_VOIE = 1.5, ARRET_COURT = 3;
@@ -136,7 +148,7 @@ export class Regulateur {
   /** Limitation du tronçon, km/h, quand le jeu la connaîtra. */
   limite: number | null = null;
   private effort = 0; private accel = 0; private voulue = 0; private uAvant: number | null = null; private xAvant = 0; private zAvant = 0;
-  private urgence: Usager | null = null;
+  private urgence: Usager | null = null; private pression = 0; private aveugle = 0; private repit = 0; private evite = 0; private appuiFrein = 0;
   private vitDevant = 0; private accelDevant = 0; private suivi: Usager | null = null;
   private vu = 0; private perdu = 0; private glisse = 0; private tempsArret = 0; private final = 0; private invite = false;
 
@@ -153,7 +165,7 @@ export class Regulateur {
     return "";
   }
   private lancer(v: Vehicule, gaz: number) {
-    this.actif = true; this.urgence = null; this.alerte = this.arrete = false; this.final = this.glisse = this.tempsArret = 0;
+    this.actif = true; this.urgence = null; this.appuiFrein = this.pression = 0; this.alerte = this.arrete = false; this.final = this.glisse = this.tempsArret = 0;
     this.effort = gaz * autorite(v); this.uAvant = null; this.xAvant = v.x; this.zAvant = v.z; this.voulue = this.accel = v.accelLong;
   }
   /** Bouton principal : tient l'allure du moment, ou coupe. */
@@ -186,6 +198,9 @@ export class Regulateur {
     this.consigne = borne(this.limite, this.equipement.min, this.equipement.max);
     return `Régulateur : ${this.consigne} km/h`;
   }
+  get enUrgence() { return this.urgence !== null; }
+  /** Tout s'arrête sans message, freinage d'urgence compris : choc. */
+  arreter() { this.couper(); this.urgence = null; this.pression = 0; }
   couper(raison = "") {
     if (this.actif && raison) this.avis = `Régulateur coupé : ${raison}`;
     this.actif = this.arrete = this.alerte = false; this.devant = null; this.vu = this.perdu = this.final = 0;
@@ -196,24 +211,30 @@ export class Regulateur {
     const du = this.uAvant === null ? 0 : v.u - this.uAvant; this.uAvant = v.u;
     const saut = Math.hypot(v.x - this.xAvant, v.z - this.zAvant) > 8 + v.vitesse * dt * 2; this.xAvant = v.x; this.zAvant = v.z;
     if (dt <= 0) return cmd;
-    const freine = Math.max(cmd.freinAvant, cmd.freinArriere, cmd.freinMain) > 0.05;
-    if (!this.actif && this.urgence) {
-      // Freinage d'urgence d'une voiture : lancé seulement par l'adaptatif enclenché, il va jusqu'au bout sauf si le conducteur accélère franchement.
-      const d = vehiculeDevant(v, usagers, voie, this.urgence), ecart = d ? v.u - d.vit : 0;
-      if (saut || !d || ecart < 0.3 || v.u < 0.3 || cmd.gaz > 0.5 || v.chute) { this.urgence = null; this.final = 0; }
-      else return this.freiner(cmd, v, borne((1.3 * ecart ** 2) / (2 * Math.max(0.3, d.gap - 1.5)), 4, URGENCE_MAX), 1);
+    const pied = Math.max(cmd.freinAvant, cmd.freinArriere, cmd.freinMain), appui = pied > PEDALE.leger;
+    this.appuiFrein = appui ? this.appuiFrein + dt : 0;
+    const freine = pied > PEDALE.franc || this.appuiFrein > PEDALE.tenue;
+    this.repit = Math.max(0, this.repit - dt); this.evite = Math.abs(cmd.direction) > 0.7 && v.u > 6 ? this.evite + dt : 0;
+    if (this.urgence) {
+      // Freinage plein : il va jusqu'au bout, même si le conducteur freine aussi. Un coup d'accélérateur ou de volant franc le lève.
+      const d = vehiculeDevant(v, usagers, voie, this.urgence); this.aveugle = d ? 0 : this.aveugle + dt;
+      const repris = cmd.gaz > 0.5 || this.evite > 0.2;
+      if (saut || v.chute || repris || this.aveugle > 0.3 || v.u < 0.3 || (d && v.u - d.vit < 0.3)) {
+        this.urgence = null; this.pression = 0; this.repit = repris ? 2 : 0; this.final = !saut && !repris && v.u < 1.5 ? 2 : 0; this.alerte = false;
+      } else { this.pression = Math.min(URGENCE_MAX, this.pression + MONTEE * dt); return this.freiner(cmd, v, this.pression, 1); }
     }
     if (!this.actif) {
-      // Main rendue en plein freinage : les freins restent serrés un instant, le temps que le conducteur appuie.
+      // Arrêté par le freinage d'urgence : les freins restent serrés deux secondes, le temps que le conducteur reprenne la main.
       if (this.final > 0) {
         this.final -= dt;
-        if (freine || cmd.gaz > 0.05 || v.u < 1.5 || v.chute) this.final = 0;
+        if (freine || cmd.gaz > 0.05 || v.chute) this.final = 0;
         else return this.freiner(cmd, v, FREIN_MAX[v.genre] * Math.min(1, this.final / 0.6));
       }
       return cmd;
     }
     const e = this.equipement, max = FREIN_MAX[v.genre], kmh = v.u * 3.6;
-    this.glisse = v.absActif > 0.2 || v.tcActif > 0.35 ? this.glisse + dt : 0;
+    // Un petit à-coup d'antiblocage sur une bosse ne compte pas, ni celui que provoque un freinage d'urgence.
+    this.glisse = !this.alerte && (v.absActif > 0.35 || Math.max(v.tcActif, v.stabActive ?? 0) > 0.5) ? this.glisse + dt : 0;
     if (saut) this.couper(); // véhicule replacé ailleurs
     else if (v.chute) this.couper("chute");
     else if (v.ennuis?.regulateur) this.couper("capteur défaillant");
@@ -221,13 +242,14 @@ export class Regulateur {
     else if (freine || cmd.embrayage > 0.5) this.couper();
     else if (v.rapport < 1) this.couper("point mort");
     else if (v.panneSeche) this.couper("panne");
-    else if (this.glisse > 0.15) this.couper("adhérence");
+    else if (this.glisse > 0.5) this.couper("adhérence");
     else if (v.genre === "moto" && this.adaptatif && Math.abs(v.roulis) > ANGLE_MAX) this.couper("inclinaison");
     else if (!e.arret && kmh < e.coupure) this.couper("vitesse trop basse");
     if (!this.actif) return cmd;
 
     this.accel += (du / dt - this.accel) * Math.min(1, dt / 0.2);
-    let voulue = borne(0.4 * (this.consigne / 3.6 - v.u), -1.2, this.adaptatif ? 1.5 : 1.2), vif = this.adaptatif ? 2.2 : 1.3;
+    const reprise = this.adaptatif ? repriseDe(v) : 1.2, allant = reprise / 1.5;
+    let voulue = borne(0.4 * Math.max(1, allant) * (this.consigne / 3.6 - v.u), -1.2, reprise), vif = this.adaptatif ? 2.2 * allant : 1.3;
     if (this.adaptatif) {
       this.suivre(v, dt, usagers, voie);
       const d = this.devant;
@@ -236,20 +258,33 @@ export class Regulateur {
         this.accelDevant += (borne((d.vit - this.vitDevant) / dt, -9, 5) - this.accelDevant) * Math.min(1, dt / 0.25); this.vitDevant = d.vit;
         // Modèle du conducteur : quelques mètres, un temps d'avance, de quoi effacer l'écart de vitesse sans dépasser 2,2 m/s² ; et il imite
         // aussitôt celui de devant quand il ralentit ou repart.
-        const approche = v.u - d.vit, but = 3 + ECARTS[this.ecart].t * v.u, vise = but + Math.max(-0.5 * but, (v.u * approche) / (2 * Math.sqrt(1.8 * 2.2)));
+        const approche = v.u - d.vit, but = 2.4 + ECARTS[this.ecart].t * v.u, vise = but + Math.max(-0.5 * but, (v.u * approche) / (2 * Math.sqrt(1.8 * 2.2)));
         const proche = 1 - lisse(1.5, 3, d.gap / but);
-        let suit = 1.8 * (1 - (vise / Math.max(0.5, d.gap)) ** 2) + 0.6 * proche * borne(this.accelDevant, -3, 1.5);
+        let suit = 1.8 * Math.max(1, allant) * (1 - (vise / Math.max(0.5, d.gap)) ** 2) + 0.6 * proche * borne(this.accelDevant, -3, 1.5);
         // Derniers mètres derrière un véhicule arrêté : on finit de s'arrêter, sans ramper jusqu'à lui.
         if (d.vit < 0.3 && v.u < 2 && d.gap < 5) suit = Math.min(suit, -0.7);
         if (suit < voulue) { voulue = Math.max(-max, suit); vif = suit < -0.6 ? 8 : 4; }
         const besoin = approche > 0 ? approche ** 2 / (2 * Math.max(0.3, d.gap - 1)) : 0;
-        if (besoin > max * 1.08 && v.u > 2) { this.couper(); this.alerte = true; this.final = 2.5; this.avis = "Freinez !"; if (v.genre === "voiture") this.urgence = d.usager; return this.freiner(cmd, v, max); }
-      } else if (this.perdu > 0) voulue = Math.min(voulue, 0); // cible perdue dans un virage serré : on attend avant de relancer
+const temps = approche > 0 ? d.gap / approche : 99;
+        if (besoin > max * 1.08 && v.u > 2) { if (!this.alerte) this.avis = "Freinez !"; this.alerte = true; } else if (besoin < max * 0.6) this.alerte = false;
+        if (v.genre === "voiture" && v.u > 1.5 && !this.repit && cmd.gaz < 0.5) {
+          const { partiel, plein } = PALIERS;
+          if (besoin > plein.besoin || (temps < plein.temps && besoin > partiel.besoin)) {
+            this.pression = Math.max(this.pression, max); this.couper(); this.alerte = true; this.urgence = d.usager; this.aveugle = 0; this.avis = "Freinage d'urgence";
+            return this.freiner(cmd, v, this.pression, 1);
+          }
+          if (besoin > partiel.besoin || (this.pression > 0 && besoin > max * 0.8)) {
+            this.pression = Math.min(partiel.decel, Math.max(this.pression, max) + MONTEE * dt); this.voulue = this.accel; this.effort = -this.pression;
+            return this.freiner(cmd, v, this.pression, 1);
+          }
+        }
+        this.pression = 0;
+      } else if (this.alerte = false, this.pression = 0, this.perdu > 0) voulue = Math.min(voulue, 0); // cible perdue dans un virage serré : on attend avant de relancer
       if (this.tenirArret(v, d, cmd, dt)) return { ...cmd, gaz: 0, freinAvant: 0.25, freinArriere: 0.25, freinMain: 1 };
     }
     // En virage appuyé, on ne relance pas.
-    voulue = Math.min(voulue, 1.2 * (1 - lisse(2.5, 5, Math.abs(v.u * v.lacet))));
-    this.voulue += borne(voulue - this.voulue, -vif * dt, Math.min(vif, 2.6) * dt);
+    voulue = Math.min(voulue, Math.min(1.8, 1.2 * Math.max(1, allant)) * (1 - lisse(2.5, 5, Math.abs(v.u * v.lacet))));
+    this.voulue += borne(voulue - this.voulue, -vif * dt, Math.min(vif, 4) * dt);
 
     const pleine = autorite(v), manque = this.voulue - this.accel, demande = this.effort + 0.35 * manque, gaz = borne(demande / pleine, 0, 1);
     if (cmd.gaz > gaz + 0.01 && cmd.gaz > 0.03) { this.voulue = Math.min(this.accel, 0); return cmd; } // le conducteur accélère lui-même : il passe devant, la consigne attend

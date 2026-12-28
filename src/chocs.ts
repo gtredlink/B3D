@@ -4,18 +4,18 @@ import type { Vehicule } from "./physique/vehicule.ts";
 import { TYPES, type Usager } from "./trafic.ts";
 
 export type Obstacle =
-  | { forme?: "rond"; x: number; z: number; r: number; nom: string; yMin?: number; yMax?: number;
+  | { forme?: "rond"; x: number; z: number; r: number; nom: string; yMin?: number; yMax?: number; /** Altitude du pied, pour distinguer ce qui est sur un pont de ce qui est dessous. */ pose?: number;
     /** Mobilier qui cède : énergie absorbée (J), masse (kg) et hauteur (m). */
     casse?: { energie: number; masse: number; hauteur: number };
     mobilier?: { famille: "borne" | "lampadaire" | "panneau" | "cloture"; i: number };
     /** Déjà couché : ne gêne plus personne. */
     tombe?: boolean }
-  | { forme: "segment"; x1: number; z1: number; x2: number; z2: number; r: number; nom: string; yMin?: number; yMax?: number;
+  | { forme: "segment"; x1: number; z1: number; x2: number; z2: number; r: number; nom: string; yMin?: number; yMax?: number; pose?: number;
     /** Bras de barrière en mousse : il arrête, mais le choc ressenti (m/s) ne dépasse jamais cette valeur. */
     souple?: number;
     /** Travée de clôture : elle cède comme un poteau. */
     casse?: { energie: number; masse: number; hauteur: number }; mobilier?: { famille: "cloture"; i: number }; tombe?: boolean }
-  | { forme: "boite"; x: number; z: number; cap: number; dl: number; dL: number; nom: string; yMin?: number; yMax?: number };
+  | { forme: "boite"; x: number; z: number; cap: number; dl: number; dL: number; nom: string; yMin?: number; yMax?: number; pose?: number };
 
 export interface TraficChocable {
   usagers: Usager[];

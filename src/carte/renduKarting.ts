@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { geoKartRepos } from "../modeleKart.ts";
 import { toon } from "../formes.ts";
-import type { PointsCircuit } from "./circuit.ts";
+import { type PointsCircuit, VIBREURS_KART } from "./circuit.ts";
 import { Faces } from "./renduCircuit.ts";
 import type { TraceCircuit } from "./tuileReelle.ts";
 import type { Carte } from "./types.ts";
@@ -33,9 +33,11 @@ export class DecorKarting {
 
     // Surfaces annexes : rubans posés sur le sol, resserrés à un mètre pour en suivre les bosses ; ils passent sous la piste.
     const fond = new Faces();
+    /** Au droit d'un vibreur, l'enrobé annexe passe dessous ; ailleurs il rejoint le bord de piste, par-dessus l'herbe de l'accotement. */
+    const sousVibreur = (x: number, z: number) => { const b = carte.bordRoute?.(x, z) ?? 9; if (b >= 0.7) return false; if (b < -0.1) return true; let m = Infinity, k = 0; c.points.forEach((p, i) => { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < m) { m = e; k = i; } }); const n = c.points.length; for (let q = -2; q <= 2; q++) if (Math.abs(c.points[(k + q + n) % n].courbure) > VIBREURS_KART.courbure) return true; return false; };
     for (const [genre, larg, l] of [...k.annexes].sort((a, b) => ["gravier", "peint", "asphalte"].indexOf(a[0]) - ["gravier", "peint", "asphalte"].indexOf(b[0]))) {
       const rang: [number, number, number, number][] = [[l[0] / 10, l[1] / 10, (l[2] - l[0]) / 10, (l[3] - l[1]) / 10]]; long(l, 1, (x, z, tx, tz) => rang.push([x, z, tx, tz])); { const n = l.length; rang.push([l[n - 2] / 10, l[n - 1] / 10, (l[n - 2] - l[n - 4]) / 10, (l[n - 1] - l[n - 3]) / 10]); }
-      const cols = Math.max(2, Math.round(larg)), dy = genre === "asphalte" ? 0.014 : genre === "peint" ? 0.01 : 0.006, en = (r: (typeof rang)[number], u: number): P => { const L = Math.hypot(r[2], r[3]) || 1, d = (u / cols - 0.5) * larg, x = r[0] - (r[3] / L) * d, z = r[1] + (r[2] / L) * d; return [x, sol(x, z) + ((carte.bordRoute?.(x, z) ?? 9) < 0.7 ? -0.05 : dy), z]; }; // sous les vibreurs, pas au travers
+      const cols = Math.max(2, Math.round(larg)), dy = genre === "asphalte" ? 0.014 : genre === "peint" ? 0.01 : 0.006, en = (r: (typeof rang)[number], u: number): P => { const L = Math.hypot(r[2], r[3]) || 1, d = (u / cols - 0.5) * larg, x = r[0] - (r[3] / L) * d, z = r[1] + (r[2] / L) * d; return [x, sol(x, z) + (sousVibreur(x, z) ? -0.05 : dy), z]; }; // sous les vibreurs, pas au travers
       for (let i = 0; i + 1 < rang.length; i++) for (let u = 0; u < cols; u++) { const a = en(rang[i], u), b = en(rang[i], u + 1), c2 = en(rang[i + 1], u), d = en(rang[i + 1], u + 1), mx = (a[0] + d[0]) / 2, mz = (a[2] + d[2]) / 2; if ((carte.bordRoute?.(mx, mz) ?? 9) < -0.6) continue; fond.quad(a, b, c2, d, TEINTES[genre]); }
     }
     poser(fond, plat);
@@ -44,7 +46,7 @@ export class DecorKarting {
     const peint = new Faces(), sur = (i: number, a: number, d: number, dy = 0.036): P => { const n = c.points.length, p = c.points[((Math.round(i) % n) + n) % n]; return [p.x + p.tx * a - p.tz * d, p.y + p.devers * d + dy, p.z + p.tz * a + p.tx * d]; };
     const barre = (i: number, a0: number, a1: number, d0: number, d1: number, t = BLANC) => peint.quad(sur(i, a0, d0), sur(i, a0, d1), sur(i, a1, d0), sur(i, a1, d1), t);
     for (const [recul, ecart] of k.grille) { const i = trace.ligne - (recul - 1.25) / c.pas; barre(i, -0.12, 0, ecart - 0.85, ecart + 0.85); for (const s of [-1, 1]) barre(i, -0.75, -0.12, ecart + s * 0.85 - (s > 0 ? 0.1 : 0), ecart + s * 0.85 + (s < 0 ? 0.1 : 0)); }
-    for (const av of [16, 60]) { const i = trace.ligne + av / c.pas; barre(i, -1.6, 0.4, -0.12, 0.12); peint.quad(sur(i, 0.4, -0.5), sur(i, 0.4, 0.5), sur(i, 1.5, -0.01), sur(i, 1.5, 0.01), BLANC); }
+    for (const av of [14, 44]) { const i = trace.ligne + av / c.pas; barre(i, -1.6, 0.4, -0.12, 0.12); peint.quad(sur(i, 0.4, -0.5), sur(i, 0.4, 0.5), sur(i, 1.5, -0.01), sur(i, 1.5, 0.01), BLANC); }
     poser(peint, marque);
 
     const f = new Faces();

@@ -56,6 +56,8 @@ export interface Habitacle {
   fixe: THREE.BufferGeometry;
   /** Volant, centré sur son moyeu, dans son plan (il tourne autour de z). */
   volant: THREE.BufferGeometry; posVolant: THREE.Vector3; inclVolant: number;
+  /** Rayon de la jante à 9 h 15, là où se posent les mains. */
+  jante: number;
   /** Aiguille, pivot à l'origine, pointe vers +x. */
   aiguille: THREE.BufferGeometry; cadrans: THREE.Vector3[];
   /** Petit cadran vivant de pression de turbo ; pleine échelle du compte-tours (0 : le rupteur) et du tachymètre (km/h). */
@@ -721,7 +723,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   const gFixe = geometries(so), gNuit = geometries(lum);
   return {
     pieces: { fixe: gFixe.pieces, nuit: gNuit.pieces },
-    fixe: gFixe.opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, yVol, zVol), inclVolant,
+    fixe: gFixe.opaque, volant: geometries(vo).opaque, posVolant: new THREE.Vector3(xC, yVol, zVol), inclVolant, jante: it.volant === "demi" ? 0.172 : R,
     aiguille: geometries(ai).opaque, cadrans, suralim, echelles, nuit: gNuit.opaque, oeil: [xC, yOeil, zOeil],
     toit: decouvert ? 99 : plafondBoite(zOeil - 0.06, zOeil + 0.2, Math.abs(xC) + 0.08), siege: [Math.max(yPl + 0.12, yOeil - 0.74), zSiege],
     pieds: { sol: yPl + 0.02, z: zB - 0.02, x: [-0.12, Math.min(0.15, demiInt(zB - 0.02, yPl + 0.17, 0.1) - xC)] },

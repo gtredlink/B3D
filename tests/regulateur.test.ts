@@ -70,13 +70,13 @@ test("régulateur simple : ne freine jamais, même en descente", () => {
 test("régulateur : coupures, mémoire et reprise", () => {
   const neuf = (g = "voiture", id = "coupe") => { const b = banc(g, id, 90); b.r.basculer(b.v, 0.2); for (let i = 0; i < 60; i++) b.pas(); assert.ok(b.r.actif); return b; };
   for (const cmd of [{ freinAvant: 0.3 }, { freinArriere: 0.3 }, { embrayage: 1 }]) {
-    const b = neuf(), c = b.r.consigne; b.pas(cmd); assert.equal(b.r.actif, false); assert.equal(b.c.gaz, 0);
+    const b = neuf(), c = b.r.consigne; for (let i = 0; i < 12; i++) b.pas(cmd); assert.equal(b.r.actif, false); assert.equal(b.c.gaz, 0);
     b.pas(); assert.match(b.r.reprendre(b.v), new RegExp(String(c))); assert.ok(b.r.actif);
   }
   let b = neuf(); b.v.u -= 4; b.pas(); assert.equal(b.r.actif, false); assert.match(b.r.avis, /choc/);
   b = neuf(); b.v.rapport = 0; b.pas(); assert.equal(b.r.actif, false);
   b = neuf("moto", "busard"); b.v.tomber("essai"); b.pas(); assert.equal(b.r.actif, false);
-  b = neuf(); for (let i = 0; i < 20; i++) { (b.v as unknown as { tcActif: number }).tcActif = 0.8; b.c = b.r.conduire(COMMANDES_NEUTRES, b.v, DT); } assert.match(b.r.avis, /adhérence/);
+  b = neuf(); for (let i = 0; i < 40; i++) { (b.v as unknown as { tcActif: number }).tcActif = 0.8; b.c = b.r.conduire(COMMANDES_NEUTRES, b.v, DT); } assert.match(b.r.avis, /adhérence/);
   b = neuf("moto", "gerfaut"); b.v.roulis = 0.8; b.c = b.r.conduire(COMMANDES_NEUTRES, b.v, DT); assert.match(b.r.avis, /inclinaison/);
 });
 
@@ -100,7 +100,7 @@ function suivre(g: string, id: string, kmh: number, gap: number, allure: (t: num
 test("adaptatif : prend la distance réglée, la garde, puis réaccélère quand la voie se libère", () => {
   for (const [g, id] of [["voiture", "berline_l6"], ["voiture", "shizuku"], ["voiture", "electrique"], ["moto", "gerfaut"]]) for (const k of [0, 2]) {
     const s = suivre(g, id, 110, 90, () => 22, 0.1); s.b.r.ecart = k; s.avance(45);
-    assert.ok(Math.abs(s.b.v.u - 22) < 0.5, `${id} ${s.b.v.u}`); const t = s.gap() / s.b.v.u; assert.ok(Math.abs(t - ECARTS[k].t) < 0.45, `${id} : ${t.toFixed(2)} s`);
+    assert.ok(Math.abs(s.b.v.u - 22) < 0.5, `${id} ${s.b.v.u}`); const t = s.gap() / s.b.v.u; assert.ok(Math.abs(t - ECARTS[k].t) < 0.25, `${id} : ${t.toFixed(2)} s`);
     s.o.x = 40; s.avance(14); assert.ok(s.b.v.u * 3.6 > 100, `${id} relance ${s.b.v.u * 3.6}`);
   }
 });
@@ -113,20 +113,31 @@ test("adaptatif : celui de devant ralentit puis s'arrête, on s'arrête derrièr
     s.o.z -= 40; s.avance(3); assert.ok(s.b.v.u < 0.1, id); s.b.r.reprendre(s.b.v); s.avance(6); assert.ok(s.b.v.u > 3, `${id} repart ${s.b.v.u}`);
   }
 });
-test("adaptatif : freinage trop fort pour lui, il alerte et rend la main ; sans arrêt complet, il la rend à basse vitesse", () => {
-  const s = suivre("voiture", "berline_l6", 120, 40, () => 0, 0.6); assert.equal(s.b.r.actif, false); assert.ok(s.b.r.alerte); assert.match(s.b.r.avis, /Freinez/);
+test("adaptatif : freinage trop fort pour lui, il alerte sans se couper ; sans arrêt complet, il rend la main à basse vitesse", () => {
+  // Il faut 3,5 à 4 m/s² : il freine à son maximum, prévient, et reste enclenché.
+  const s = suivre("voiture", "berline_l6", 110, 58, () => 9.5, 0.4); assert.ok(s.b.r.alerte); assert.match(s.b.r.avis, /Freinez/); assert.ok(s.b.r.actif); s.avance(0.3); assert.ok(s.b.c.freinAvant > 0.1);
   for (const [g, id] of [["voiture", "muscle_v8"], ["moto", "gerfaut"]]) {
     const m = suivre(g, id, 80, 60, (t) => Math.max(3, 22 - t * 0.9), 25); assert.equal(m.b.r.actif, false, id); assert.ok(m.court() > 0.5, `${id} ${m.court()}`);
   }
 });
 
+test("régulateur : un doigt posé sur la gâchette de frein ou un à-coup bref d'antiblocage ne le coupe pas, un vrai appui si", () => {
+  for (const id of ["gti7", "berline_l6", "luciole"]) {
+    const b = banc("voiture", id, 90); b.r.basculer(b.v, 0.2);
+    for (let i = 0; i < 120; i++) b.pas({ freinAvant: 0.1, freinArriere: 0.03 }); assert.ok(b.r.actif, `${id} : effleuré`);
+    for (let i = 0; i < 6; i++) b.pas({ freinAvant: 0.22 }); b.pas(); assert.ok(b.r.actif, `${id} : tapé un dixième de seconde`);
+    for (let i = 0; i < 18; i++) { (b.v as unknown as { absActif: number }).absActif = 0.8; b.c = b.r.conduire(COMMANDES_NEUTRES, b.v, DT); } assert.ok(b.r.actif, `${id} : bosse`);
+    for (let i = 0; i < 15; i++) b.pas({ freinAvant: 0.22 }); assert.equal(b.r.actif, false, `${id} : appui tenu`);
+  }
+});
+
 test("adaptatif : distance courte vraiment courte, réaction vive au freinage de celui de devant, et relance sans attendre", () => {
   for (const id of ["berline_l6", "shizuku", "electrique", "gti7"]) {
-    // Derrière un usager à 110 km/h, distance courte : moins de 35 m.
-    const s = suivre("voiture", id, 115, 45, () => 30.5, 0.1); s.b.r.ecart = 0; s.avance(30); assert.ok(s.gap() > 20 && s.gap() < 35, `${id} : ${s.gap().toFixed(0)} m à 110 km/h`);
+    // Derrière un usager à 110 km/h, distance courte : une quinzaine de mètres.
+    const s = suivre("voiture", id, 115, 45, () => 30.5, 0.1); s.b.r.ecart = 0; s.avance(30); assert.ok(s.gap() > 12 && s.gap() < 21, `${id} : ${s.gap().toFixed(0)} m à 110 km/h`);
     // Il freine à 2 m/s² pendant 4 s : on ralentit autant, sans le toucher ni rendre la main.
     let t = 0, vit = 30.5, reaction = Infinity; for (; t < 9; t += DT) { if (t < 4) vit -= 2 * DT; s.o.vit = vit; s.o.vz = -vit; s.o.z -= vit * DT; s.b.pas({}, [s.o]); if (s.b.v.accelLong < -0.6) reaction = Math.min(reaction, t); }
-    assert.ok(s.b.r.actif, id); assert.ok(reaction < 0.9, `${id} : freine après ${reaction.toFixed(2)} s`); assert.ok(s.gap() > 8, `${id} : ${s.gap().toFixed(1)} m`);
+    assert.ok(s.b.r.actif, id); assert.ok(reaction < 0.9, `${id} : freine après ${reaction.toFixed(2)} s`); assert.ok(s.gap() > 5, `${id} : ${s.gap().toFixed(1)} m`);
   }
 });
 test("adaptatif : ne règle que sur sa voie, même décalé dans celle-ci, sur une chaussée à terre-plein", () => {
@@ -151,13 +162,19 @@ test("adaptatif : à cheval sur l'axe, celui qu'on accrocherait est vu", () => {
   assert.ok(vehiculeDevant(v, [usager(o.x, o.z, o.cap, 15)], voie));
 });
 
-test("freinage d'urgence : seulement régulateur adaptatif enclenché, il évite l'arrêté qu'on découvre tard, et cède à l'accélérateur", () => {
+test("freinage d'urgence : seulement régulateur adaptatif enclenché, il évite l'arrêté qu'on découvre tard", () => {
   for (const id of ["berline_l6", "gti7", "electrique", "shizuku"]) {
     const s = suivre("voiture", id, 80, 42, () => 0, 5); assert.equal(s.b.r.actif, false); assert.ok(s.b.v.u < 1.5 && s.court() > 0.2, `${id} : ${s.court().toFixed(1)} m, ${(s.b.v.u * 3.6).toFixed(0)} km/h`);
+    assert.ok(s.frein() > 6, `${id} : freine à ${s.frein().toFixed(1)}`);
     // Le même obstacle sans régulateur, ou avec un régulateur simple : personne ne freine à la place du conducteur.
     const libre = banc("voiture", id, 80), o = usager(0, libre.v.z - 46, 0, 0); for (let i = 0; i < 60; i++) { libre.pas({}, [o]); assert.equal(libre.c.freinAvant, 0, id); }
   }
-  const s = suivre("voiture", "gti7", 80, 42, () => 0, 0.4); for (let i = 0; i < 60 && s.b.r.actif; i++) s.b.pas({}, [s.o]); s.b.pas({ gaz: 1 }, [s.o]); s.b.pas({ gaz: 1 }, [s.o]); assert.equal(s.b.c.freinAvant, 0);
+});
+test("freinage d'urgence : jusqu'au bout même si l'on freine un peu, levé par l'accélérateur ou un coup de volant", () => {
+  const lance = () => { const s = suivre("voiture", "gti7", 80, 42, () => 0, 0.05); for (let i = 0; i < 60 && s.b.r.actif; i++) s.b.pas({}, [s.o]); for (let i = 0; i < 15; i++) s.b.pas({}, [s.o]); return s; };
+  let s = lance(); s.b.pas({ freinAvant: 0.2 }, [s.o]); const fort = s.b.c.freinAvant; assert.ok(fort > 0.3, `${fort}`);
+  s = lance(); for (let i = 0; i < 3; i++) s.b.pas({ gaz: 1 }, [s.o]); assert.equal(s.b.c.freinAvant, 0);
+  s = lance(); for (let i = 0; i < 20; i++) s.b.pas({ direction: 1 }, [s.o]); assert.equal(s.b.c.freinAvant, 0);
 });
 
 /** Route à deux voies faite de virages enchaînés, avec raccordements. */
@@ -211,5 +228,12 @@ test("régulateur : à la vitesse affichée, aucune courbe du réseau ne le coup
   for (const g of ["voiture", "moto"] as const) for (const id of Object.keys(EQUIPEMENT[g])) {
     // Autoroute à 130 (110 sous la pluie) dans son rayon le plus court, puis la courbe d'une bretelle à 70
     for (const [R, sec, eau, devers] of [[600, 130, 110, 0.045], [92, 70, 70, 0]] as const) for (const pluie of [false, true]) assert.equal(enCourbe(g, id, R, pluie ? eau : sec, devers, pluie, 7), "", `${id}, rayon ${R} m, ${pluie ? "pluie" : "sec"}`);
+  }
+});
+
+test("adaptatif : la reprise suit la boîte, douce en Éco, vive en Sport, normale en Route et en manuelle", () => {
+  for (const id of ["gti7", "berline_l6"]) {
+    const gain = (auto: boolean, mode: "eco" | "route" | "sport") => { const b = banc("voiture", id, 70); Object.assign(b.v.aides = { ...b.v.aides }, { boiteAuto: auto, modeBoite: mode }); b.r.basculer(b.v, 0.2); b.r.consigne = 110; for (let i = 0; i < 40; i++) b.pas(); const u = b.v.u; for (let i = 0; i < 150; i++) b.pas(); assert.ok(b.r.actif, b.r.avis); return (b.v.u - u) / 2.4; };
+    const e = gain(true, "eco"), r = gain(true, "route"), s = gain(true, "sport"); assert.ok(e < r * 0.8 && s > r * 1.35, `${id} : ${e.toFixed(2)} ${r.toFixed(2)} ${s.toFixed(2)}`);
   }
 });

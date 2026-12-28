@@ -6,7 +6,7 @@ import type { Soupe } from "./autoCoque.ts";
 import { fondre } from "./motoFondue.ts";
 import { matiereMoto } from "./motoFormes.ts";
 import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
-import { Conducteur } from "./autoConducteur.ts";
+import { angleVolant, Conducteur } from "./autoConducteur.ts";
 import { habitacle, type Habitacle } from "./autoHabitacle.ts";
 import { FlammesEchappement } from "./flammes.ts";
 import { equipementDe } from "./livrees.ts";
@@ -311,8 +311,8 @@ export class ModeleVoiture {
       this.escamotables.rotation.x = (this.ouverturePhares - 1) * 0.95;
       this.escamotables.visible = this.ouverturePhares > 0.03;
     }
-    (this.volant.children[0] as THREE.Object3D).rotation.z = -v.braquage * 6;
-    this.conducteur.tenir(-v.braquage * 6, interieur);
+    (this.volant.children[0] as THREE.Object3D).rotation.z = angleVolant(v.braquage);
+    this.conducteur.tenir(angleVolant(v.braquage), interieur);
     // Gros choc : le volant recule et le conducteur est écrasé avec l'habitacle. En vue intérieure, seuls ses bras se voient et reculent.
     const t = this.toleFaite, fort = !!t && !!this.mannequin && t.pire > CHOC_CONDUCTEUR, p = this.volantRepos;
     if (fort) t.deplacement(p.x, p.y, p.z, TMP, 0); else TMP.set(0, 0, 0);

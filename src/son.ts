@@ -303,9 +303,9 @@ export class Son {
     if (Math.random() < 0.6) coup(t + 0.014 + Math.random() * 0.022, 0.55, duree * 0.7);
   }
 
-  private petDsg(charge: number, regime: number) {
+  private petDsg(charge: number, regime: number, volume = 1) {
     if (!this.ctx || this.muet) return;
-    const c = this.ctx, t0 = c.currentTime + 0.015, nb = 3 + Math.round(charge * 1.2 + regime), vol = 0.2 + 0.2 * charge;
+    const c = this.ctx, t0 = c.currentTime + 0.015, nb = 3 + Math.round(charge * 1.2 + regime), vol = (0.2 + 0.2 * charge) * volume;
     const ligne = c.createBiquadFilter(); ligne.type = "lowpass"; ligne.frequency.value = 900; ligne.Q.value = 0.8;
     const creux = c.createBiquadFilter(); creux.type = "peaking"; creux.frequency.value = 190; creux.Q.value = 1.4; creux.gain.value = 7;
     ligne.connect(creux).connect(this.sortie);
@@ -334,7 +334,7 @@ export class Son {
     if (!variantes) {
       variantes = [1, 2, 3].map((k) => {
         // Stéréo subtile : même coup grave centré, froissement/débris légèrement décorrélés (sommation mono propre).
-        const baseG = k + force * 10 + (style === "sol" ? 100 : style === "poteau" ? 200 : 0);
+        const baseG = k + force * 10 + (style === "sol" ? 100 : style === "poteau" ? 200 : style === "plastique" ? 300 : style === "eraflure" ? 400 : 0);
         const l = synthetiserImpact(c.sampleRate, force, baseG, style);
         const r = synthetiserImpact(c.sampleRate, force, baseG + 37, style);
         const b = c.createBuffer(2, l.length, c.sampleRate);
@@ -352,7 +352,7 @@ export class Son {
     // Plus c'est violent, plus c'est grave et riche.
     s.playbackRate.value = (1.06 - borne(intensite / 40, 0, 0.2)) * (0.94 + Math.random() * 0.12);
     f.type = "lowpass"; f.frequency.value = 2200 + borne(intensite / 14, 0, 1) * 2600;
-    g.gain.value = borne(0.38 + intensite / 9, 0.38, 1.75);
+    g.gain.value = borne(0.38 + intensite / 9, 0.38, 1.75) * (style === "plastique" ? 0.62 : style === "eraflure" ? 0.42 : 1);
     s.connect(f).connect(g).connect(this.sortie); s.start();
   }
 
@@ -402,7 +402,7 @@ export class Son {
     const voixTurbo = m.fiche.turbo?.voix ?? 1;
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {
-      if (!pause && charge > 0.3 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && m.tours > m.fiche.rupteur * 0.28 && (m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage) this.petDsg(charge, borne(m.tours / m.fiche.rupteur, 0, 1));
+      if (!pause && charge > 0.3 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && m.tours > m.fiche.rupteur * 0.28 && (m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage) this.petDsg(charge, borne(m.tours / m.fiche.rupteur, 0, 1), m.fiche.id === "gti7" ? 0.7 : 1);
       if (!pause && !m.panneSeche && p.pop > 0.35 && !aShifter(m.fiche) && m.tours > m.fiche.rupteur * 0.48) {
         this.worklet?.port.postMessage({ type: "pop", force: 0.45 + p.pop * 0.4 });
       }

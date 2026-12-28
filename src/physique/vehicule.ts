@@ -56,7 +56,7 @@ export interface Vehicule {
   aides: Aides;
   /** Équipement d'origine du modèle, et aides qui agissent vraiment en ce moment. */
   readonly electronique: Electronique;
-  readonly abs: boolean; readonly tc: boolean;
+  readonly abs: boolean; readonly tc: boolean; readonly esp?: boolean;
   /** Part de la pédale (ou des leviers) qui freine au plus fort sans bloquer, sur ce sol et à cet instant : [avant, arrière]. */
   readonly freinTenable: readonly [number, number];
   vent: { x: number; z: number };
@@ -72,6 +72,8 @@ export interface Vehicule {
   chargeAv: number; chargeAr: number;
   accelLong: number; accelLat: number;
   absActif: number; tcActif: number; frottement: number;
+  /** Voiture : force de l'intervention de l'antidérapage, 0 à 1. */
+  stabActive?: number;
   burn: boolean;
   carburant: number;               // L ou kWh si électrique
   readonly capaciteReservoir: number; // L ou kWh

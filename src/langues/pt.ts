@@ -106,7 +106,7 @@ const pt: Record<string, string> = {
   // Menu dynamique
   "Partie normale": "Jogo normal",
   "Bac à sable": "Modo livre",
-  "Livraisons, taxi, figures et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "Entregas, táxi, acrobacias e provas dão dinheiro para comprar e preparar veículos. Os acidentes custam.",
+  "Livraisons, taxi et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "Entregas, táxi e provas dão dinheiro para comprar e preparar veículos. Os acidentes custam.",
   "Tous les véhicules sont débloqués, les pièces et peintures sont offertes, les accidents ne coûtent rien et rien ne se gagne. Votre partie normale reste intacte.": "Todos os veículos estão desbloqueados, peças e pintura são grátis, os acidentes não custam e nada se ganha. O jogo normal fica intacto.",
   "Piste d'essai": "Pista de testes",
   "Ligne de départ": "Linha de partida",
@@ -161,8 +161,8 @@ const pt: Record<string, string> = {
   "Manuelle": "Manual",
   "Pilotage assisté (équilibre à moto, volant en voiture)": "Condução assistida (equilíbrio na mota, volante no carro)",
   "ABS": "ABS",
-  "Antipatinage et anticabrage": "Controlo de tração e anticavalinho",
-  "Antidérapage (voiture)": "Controlo de estabilidade (carro)",
+  "Antipatinage (TC) et anticabrage": "TC: Controlo de tração e anticavalinho",
+  "Antidérapage ESP (voiture)": "ESP: Controlo de estabilidade (carro)",
   "Boîte automatique": "Caixa automática",
   "Embrayage automatique": "Embraiagem automática",
   "Rattrapage des glissades": "Correção de derrapagens",
@@ -1249,6 +1249,8 @@ const pt: Record<string, string> = {
   "panne": "sem energia",
   "inclinaison": "inclinação",
   "vitesse trop basse": "velocidade demasiado baixa",
+  "Freinage d'urgence": "Travagem de emergência",
+  "Choc : aides à la conduite coupées": "Choque: ajudas à condução desligadas",
   "Freinez !": "Trave!",
   "Reprise ou accélérateur pour repartir": "Retomar ou acelerador para arrancar",
   // Bus

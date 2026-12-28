@@ -19,35 +19,73 @@ const partagee = (nom: string, modeler: (F: Forge) => void) => {
   if (!g) { const F = new Forge(); modeler(F); g = F.geometrie(); g.userData.partage = true; cache.set(nom, g); }
   return g;
 };
+/** Casque intégral du jeu, à écran bleu irisé : blanc pour le joueur au volant, d'autres teintes sur la piste de karting. */
+export const geoCasque = (base = BLANC, bande = BLANC, flanc = BLANC) => partagee(`casque${base}-${bande}-${flanc}`, (F) => casque(F, "route", base, bande, flanc, true));
 const fuseau = (F: Forge, l: number, r: number[]) => F.tube(r.map((_, i) => [0, 0, -(l * i) / (r.length - 1)] as P3), r, { n: 10, sub: 2 });
 
 /** Attache du poignet dans le repère de la main droite. */
-const POIGNET: P3 = [0.040, -0.046, 0.062];
+export const POIGNET: P3 = [0.038, -0.030, 0.042];
 /**
  * Main droite gantée qui serre la jante. Repère : jante selon y au travers de l'origine, x vers l'extérieur du volant, z vers le conducteur.
- * La gauche en est le miroir.
+ * La gauche en est le miroir. Les doigts passent derrière la jante et s'y arrêtent : rien ne revient côté conducteur.
  */
-const gant = (F: Forge) => {
-  const cuir = matiere(0xd3d6da, 0.62), dos = matiere(0x2b2f37, 0.7), lisere = matiere(0x9a2328, 0.6);
-  // Main légèrement tournée autour de la jante : le dos se montre au conducteur.
-  F.dans(new THREE.Matrix4().makeRotationY(-0.3), () => {
-    F.de(cuir).galet([0.032, 0.090, 0.072], [0.033, 0, 0.014], [0, 0.12, 0], 0.015, 2);
-    F.de(dos).galet([0.010, 0.060, 0.040], [0.0475, 0.002, 0.018], [0, 0.12, 0], 0.005, 1);
-    for (let i = 0; i < 4; i++) {
-      // Index en haut, auriculaire en bas : plus court et plus fin. Phalanges enroulées derrière la jante, bout revenu à l'intérieur.
-      const y = 0.0345 - i * 0.0228, r = [0.0118, 0.0122, 0.0118, 0.0104][i], f = [0.97, 1, 0.98, 0.9][i];
-      F.de(cuir).tube([[0.040, y, -0.008], [0.037, y, -0.028], [0.018, y, -0.040 * f], [-0.006, y, -0.038 * f], [-0.026 * f, y, -0.022], [-0.030 * f, y, 0.000], [-0.024 * f, y, 0.014]], [r, r * 1.04, r, r, r * 0.97, r * 0.92, r * 0.8], { n: 7, sub: 1 });
-      F.bille(r * 0.81, [-0.024 * f, y, 0.014], [1, 1, 1], [0, 0, 0], 7);
-      F.de(dos).bille(r * 1.05, [0.0445, y, -0.010], [0.8, 0.85, 1.1], [0, 0, 0], 6);
-    }
-  });
-  // Pouce : base charnue, puis couché le long de la jante vers le haut.
-  F.de(cuir).tube([[0.030, -0.016, 0.040], [0.020, 0.012, 0.041], [0.006, 0.040, 0.034], [-0.003, 0.060, 0.026], [-0.006, 0.076, 0.021]], [0.019, 0.018, 0.0145, 0.0125, 0.0102], { n: 8, sub: 2 }).bille(0.0103, [-0.006, 0.076, 0.021], [1, 1, 1], [0, 0, 0], 9);
-  // Poignet et manchette à liseré rouge, dans le prolongement de l'avant-bras.
-  const le = (k: number): P3 => [POIGNET[0] - 0.004 * k, POIGNET[1] + 0.030 * k, POIGNET[2] - 0.030 * k];
-  F.tube([[0.031, -0.004, 0.026], le(0.6), le(-0.5)], [0.027, 0.030, 0.0435], { n: 12, sub: 2 });
-  F.de(lisere).tube([le(0.12), le(-0.16)], [0.0375, 0.0405], { n: 12, sub: 1 });
+const gant = (F: Forge, peau: number, revers: number) => {
+  const cuir = matiere(peau, 0.62), dos = matiere(revers, 0.7);
+  // Doigts : quatre boudins jointifs en arc autour de la jante, index en haut, auriculaire plus fin.
+  for (let i = 0; i < 4; i++) {
+    const y = 0.030 - i * 0.020, r = [0.0112, 0.0115, 0.011, 0.0098][i];
+    F.de(cuir).tube([0.05, 0.6, 1.2, 1.75].map((t) => [Math.cos(t) * 0.027 - y * y * 2.8, y, -Math.sin(t) * 0.027] as P3), [r, r, r * 0.95, r * 0.8], { n: 6, sub: 1 });
+  }
+  // Paume et dos de main d'une pièce, sur le quart extérieur avant ; la plaque sombre marque le dos.
+  F.de(cuir).galet([0.022, 0.084, 0.046], [0.025, -0.001, 0.010], [0, -0.55, 0], 0.01, 1);
+  F.de(dos).galet([0.007, 0.052, 0.018], [0.0345, 0, 0.016], [0, -0.55, 0], 0.004, 1);
+  // Pouce posé sur le dessus de la jante, vers l'intérieur.
+  F.de(cuir).tube([[0.026, -0.022, 0.026], [0.012, -0.004, 0.028], [0.001, 0.013, 0.025], [-0.005, 0.029, 0.020]], [0.015, 0.012, 0.011, 0.0095], { n: 6, sub: 1 }).bille(0.0095, [-0.005, 0.029, 0.020], [1, 1, 1], [0, 0, 0], 6);
+  // Talon de la main jusqu'à la rotule du poignet : la manchette, elle, suit l'avant-bras.
+  F.tube([[0.024, -0.012, 0.016], POIGNET], [0.022, 0.025], { n: 8, sub: 1 }).bille(0.025, POIGNET, [1, 1, 1], [0, 0, 0], 8);
 };
+/** Gant partagé ; clair à dos sombre par défaut, `sombre` pour le karting. */
+export const geoGant = (sombre = false) => partagee(sombre ? "gantSombre" : "gant", (F) => gant(F, sombre ? 0x2c2f37 : 0xd3d6da, sombre ? 0x141519 : 0x2b2f37));
+/** Avant-bras terminé par la manchette du gant, le long de −z. */
+export const geoAvantBras = (veste: number, sombre = false, long = AVANT) => partagee(`avant${veste}-${sombre}-${long}`, (F) => {
+  F.de(matiere(veste, 0.6)); fuseau(F, long - 0.02, [0.037, 0.035, 0.029, 0.025]);
+  F.de(matiere(sombre ? 0x2c2f37 : 0xd3d6da, 0.62)).tube([[0, 0, -(long - 0.066)], [0, 0, -(long - 0.004)]], [0.032, 0.027], { n: 10, sub: 1 });
+  if (!sombre) F.de(matiere(0x9a2328, 0.6)).tube([[0, 0, -(long - 0.064)], [0, 0, -(long - 0.052)]], [0.033, 0.0315], { n: 10, sub: 1 });
+});
+
+/** Angle maximal affiché du volant : au-delà, des bras tenant 9 h 15 ne suivent plus. */
+export const ANGLE_VOLANT = 2.1;
+/** Angle affiché du volant pour des roues braquées de `braquage` : démultiplié de 6 au centre, adouci vers les butées. L'aspect seulement. */
+export const angleVolant = (braquage: number) => -ANGLE_VOLANT * Math.tanh((6 * braquage) / ANGLE_VOLANT);
+
+/** Bras d'un côté (`c` : -1 gauche, 1 droite), mains à 9 h 15 sur la jante de rayon `rayon`, volant tourné de `angle`. */
+export function poseBras(volant: THREE.Matrix4, rayon: number, repos: THREE.Vector3, c: number, angle: number) {
+  const tour = volant.clone().multiply(new THREE.Matrix4().makeRotationZ(angle));
+  const main = new THREE.Vector3(c * rayon, 0, 0).applyMatrix4(tour), rotation = new THREE.Quaternion().setFromRotationMatrix(tour);
+  const poignet = new THREE.Vector3(c * POIGNET[0], POIGNET[1], POIGNET[2]).applyQuaternion(rotation).add(main);
+  // `u` : la main monte, son bras passe par-dessus ; `w` : elle descend, son bras passe dessous.
+  const lisse = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+  const u = lisse((c * angle) / ANGLE_VOLANT), w = lisse((-c * angle) / ANGLE_VOLANT), k = CROISE;
+  const epaule = new THREE.Vector3(repos.x + c * (k.dessus[0] * u + k.dessous[0] * w), repos.y + k.dessus[1] * u + k.dessous[1] * w, repos.z + k.dessus[2] * u + k.dessous[2] * w);
+  // Bras trop court : l'épaule suit la main, comme on décolle le dos du siège.
+  const vise = poignet.clone().sub(epaule); epaule.addScaledVector(vise.normalize(), Math.max(0, Math.min(0.1, poignet.distanceTo(epaule) - (BRAS + AVANT - 0.01))));
+  const d = poignet.clone().sub(epaule), l = d.length(), etire = Math.max(1, l / (BRAS + AVANT - 0.01));
+  // Coude : sur le cercle des deux longueurs, vers le bas et l'extérieur.
+  const x = (l * l + (BRAS * etire) ** 2 - (AVANT * etire) ** 2) / (2 * l), h = Math.sqrt(Math.max(0, (BRAS * etire) ** 2 - x * x)); d.normalize();
+  const vers = new THREE.Vector3(c * (0.45 + k.dessus[3] * u + k.dessous[3] * w), -1 + k.dessus[4] * u + k.dessous[4] * w, k.dessus[5] * u + k.dessous[5] * w);
+  vers.addScaledVector(d, -vers.dot(d)).normalize();
+  const coude = epaule.clone().addScaledVector(d, x).addScaledVector(vers, h);
+  return { main, rotation, poignet, coude, epaule, etire };
+}
+/** Croisement des bras : déplacement de l'épaule (x vers l'extérieur, y, z) et du coude (idem), bras de dessus et de dessous. */
+const CROISE = { dessus: [0.05, -0.04, 0.02, 0.35, -0.2, 0], dessous: [-0.06, 0.06, 0.06, 1.2, 1.2, -1.2] };
+
+/** Épaules et cou du conducteur de cet habitacle, et repère de son volant. */
+export function poste(h: Habitacle) {
+  const t = centreTete(h.oeil, h.toit), cou: P3 = [t[0], t[1] - 0.15, t[2] + 0.06], bassin: P3 = [t[0], h.siege[0] + 0.13, h.siege[1] + 0.06];
+  const ep = new THREE.Vector3(...bassin).lerp(new THREE.Vector3(...cou), 0.8);
+  return { t, cou, bassin, epaules: [-1, 1].map((c) => new THREE.Vector3(ep.x + c * 0.18, ep.y, ep.z)), volant: new THREE.Matrix4().makeRotationX(-h.inclVolant).setPosition(h.posVolant) };
+}
 
 /** Longueurs de la cuisse et du tibia. */
 const CUISSE = 0.44, TIBIA = 0.42;
@@ -87,8 +125,8 @@ export class Conducteur {
 
   constructor(h: Habitacle) {
     const mat = matiereMoto(), maille = (g: THREE.BufferGeometry, p: THREE.Object3D) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
-    const t = centreTete(h.oeil, h.toit), cou: P3 = [t[0], t[1] - 0.15, t[2] + 0.06], bassin: P3 = [t[0], h.siege[0] + 0.13, h.siege[1] + 0.06];
-    this.tete = maille(partagee("casque", (F) => casque(F, "route", BLANC, BLANC, BLANC, true)), this.cache); this.tete.position.set(...t);
+    const { t, cou, bassin, epaules, volant } = poste(h);
+    this.tete = maille(geoCasque(), this.cache); this.tete.position.set(...t);
     // Buste modelé debout, haut de 1 : il s'étire du bassin au cou.
     const buste = maille(partagee("buste", (F) => {
       F.dans(new THREE.Matrix4().makeRotationX(-Math.PI / 2), () => F.de(matiere(VESTE, 0.6)).coque([[-0.12, -0.1, 0.1, 0.15, 3], [0.1, -0.105, 0.11, 0.158, 3], [0.45, -0.1, 0.12, 0.168, 3], [0.75, -0.095, 0.125, 0.195, 3], [0.9, -0.075, 0.09, 0.15, 3], [1, -0.055, 0.06, 0.07, 2.6]], { n: 18, sub: 3 }));
@@ -101,35 +139,28 @@ export class Conducteur {
     for (const c of [-1, 1]) jambe(F, h, [bassin[0] + c * 0.1, bassin[1] - 0.03, bassin[2] - 0.04], c);
     maille(F.geometrie(), this.cache);
     this.racine.add(this.cache);
-    const ep = new THREE.Vector3(...bassin).lerp(new THREE.Vector3(...cou), 0.8);
     for (const c of [-1, 1]) this.bras.push({
-      cote: c, epaule: new THREE.Vector3(ep.x + c * 0.18, ep.y, ep.z),
-      haut: maille(partagee("bras", (F) => { F.de(matiere(VESTE, 0.6)); fuseau(F, BRAS, [0.066, 0.06, 0.052, 0.047]); F.bille(0.066, [0, 0, 0], [1, 1, 1], [0, 0, 0], 8).bille(0.047, [0, 0, -BRAS], [1, 1, 1], [0, 0, 0], 8); }), this.racine),
-      bas: maille(partagee("avant", (F) => { F.de(matiere(VESTE, 0.6)); fuseau(F, AVANT, [0.047, 0.047, 0.039, 0.031]); }), this.racine),
-      main: maille(partagee("gant", gant), this.racine),
+      cote: c, epaule: epaules[(c + 1) / 2],
+      haut: maille(partagee("bras", (F) => { F.de(matiere(VESTE, 0.6)); fuseau(F, BRAS, [0.056, 0.049, 0.042, 0.037]); F.bille(0.056, [0, 0, 0], [1, 1, 1], [0, 0, 0], 8).bille(0.037, [0, 0, -BRAS], [1, 1, 1], [0, 0, 0], 8); }), this.racine),
+      bas: maille(geoAvantBras(VESTE), this.racine),
+      main: maille(geoGant(), this.racine),
     });
     for (const b of this.bras) b.main.scale.x = b.cote;
-    h.volant.computeBoundingBox(); this.rayon = h.volant.boundingBox!.max.x - 0.012;
-    this.volant.makeRotationX(-h.inclVolant).setPosition(h.posVolant);
+    this.rayon = h.jante; this.volant = volant;
     this.tenir(0, false);
   }
 
   /** Mains au volant tourné de `angle` ; en vue intérieure, seuls les bras restent visibles. */
   tenir(angle: number, interieur: boolean) {
     this.cache.visible = !interieur;
-    const a = Math.max(-1.2, Math.min(1.2, angle));
-    if (Math.abs(a - this.angle) < 0.004) return;
-    this.angle = a; this.tete.rotation.set(0, a * 0.18, 0);
+    if (Math.abs(angle - this.angle) < 0.004) return;
+    this.angle = angle; this.tete.rotation.set(0, angle * 0.11, 0);
+    const Z = new THREE.Vector3(0, 0, -1);
     for (const b of this.bras) {
-      const t = (b.cote > 0 ? 0.12 : Math.PI - 0.12) + a, main = new THREE.Vector3(Math.cos(t) * this.rayon, Math.sin(t) * this.rayon, 0.012).applyMatrix4(this.volant);
-      b.main.position.copy(main); b.main.rotation.set(-0.36, 0, t - (b.cote > 0 ? 0 : Math.PI)); b.main.updateMatrix();
-      const poignet = new THREE.Vector3(...POIGNET).applyMatrix4(b.main.matrix), d = poignet.clone().sub(b.epaule), l = d.length(), k = Math.max(1, l / (BRAS + AVANT - 0.01));
-      // Coude : sur le cercle des deux longueurs, vers le bas et l'extérieur.
-      const x = (l * l + (BRAS * k) ** 2 - (AVANT * k) ** 2) / (2 * l), h = Math.sqrt(Math.max(0, (BRAS * k) ** 2 - x * x)); d.normalize();
-      const vers = new THREE.Vector3(b.cote * 0.45, -1, 0); vers.addScaledVector(d, -vers.dot(d)).normalize();
-      const coude = b.epaule.clone().addScaledVector(d, x).addScaledVector(vers, h), Z = new THREE.Vector3(0, 0, -1);
-      b.haut.position.copy(b.epaule); b.haut.quaternion.setFromUnitVectors(Z, coude.clone().sub(b.epaule).normalize()); b.haut.scale.z = k;
-      b.bas.position.copy(coude); b.bas.quaternion.setFromUnitVectors(Z, poignet.clone().sub(coude).normalize()); b.bas.scale.z = k;
+      const p = poseBras(this.volant, this.rayon, b.epaule, b.cote, angle);
+      b.main.position.copy(p.main); b.main.quaternion.copy(p.rotation);
+      b.haut.position.copy(p.epaule); b.haut.quaternion.setFromUnitVectors(Z, p.coude.clone().sub(p.epaule).normalize()); b.haut.scale.z = p.etire;
+      b.bas.position.copy(p.coude); b.bas.quaternion.setFromUnitVectors(Z, p.poignet.clone().sub(p.coude).normalize()); b.bas.scale.z = p.etire;
     }
   }
 }

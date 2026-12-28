@@ -1,7 +1,9 @@
 /** Kart de location : châssis ceinturé de pare-chocs, pilote casqué, volant et bras qui suivent les roues avant. Avant vers −z, sol en y = 0. */
 import * as THREE from "three";
 import type { FlammesEchappement } from "./flammes.ts";
+import { geoAvantBras, geoCasque, geoGant, poseBras } from "./autoConducteur.ts";
 import { Atelier, type P3, toon } from "./formes.ts";
+import { matiereMoto } from "./motoFormes.ts";
 import type { ModeleVoiture } from "./autoJoueur.ts";
 import { KART_LOCATION, LIVREES_KART, type LivreeKart } from "./karts.ts";
 import type { Voiture } from "./physique/voiture.ts";
@@ -10,10 +12,10 @@ import type { TraficKarts } from "./traficKarts.ts";
 /** Ce que le jeu attend d'une voiture du joueur, kart compris. */
 export type ModeleAuto = Pick<ModeleVoiture, keyof ModeleVoiture>;
 
-const NOIR = 0x17181b, GOMME = 0x1d1e21, TUBE = 0x8a9098, FONTE = 0x4c5158, SEMELLE = 0x2a2c31, GANT = 0x202228;
+const NOIR = 0x17181b, GOMME = 0x1d1e21, TUBE = 0x8a9098, FONTE = 0x4c5158, SEMELLE = 0x2a2c31;
 const MAT = toon({ vertexColors: true, roughness: 0.55, metalness: 0.08 }), STOP = new THREE.MeshBasicMaterial({ color: 0xff3a2a, toneMapped: false }), STOP_ETEINT = toon({ color: 0x4a1512 });
 /** Poste de pilotage : centre du volant et son inclinaison, épaule, tête. */
-const VOLANT = new THREE.Vector3(0, 0.53, -0.2), INCLI = 0.72, RAYON = 0.15, EPAULE: P3 = [0.19, 0.64, 0.3], TETE: P3 = [0, 0.9, 0.31], BRAS = 0.3, AVANT = 0.28;
+const VOLANT = new THREE.Vector3(0, 0.53, -0.2), INCLI = 0.72, RAYON = 0.15, EPAULE: P3 = [0.19, 0.64, 0.3], TETE: P3 = [0, 0.9, 0.31], BRAS = 0.29;
 const AXE_AV = -(KART_LOCATION.empattement - KART_LOCATION.cgArriere), AXE_AR = KART_LOCATION.cgArriere, VOIE = KART_LOCATION.voie / 2, R = KART_LOCATION.rayonRoue;
 
 /** Chiffres en barrettes, lisibles de loin : a haut, b c droite, d bas, e f gauche, g milieu. */
@@ -24,24 +26,45 @@ function numero(a: Atelier, n: number, m: THREE.Matrix4, h: number, c: number) {
 }
 const pose = (p: P3, r: P3 = [0, 0, 0]) => new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, "YXZ")), new THREE.Vector3(1, 1, 1));
 
+type P2 = readonly [number, number];
+/** Pièce moulée : contour vu de dessus (x, z), arrondi, monté de `h` depuis `y` avec des arêtes adoucies. `pente` : montée par mètre vers l'arrière. */
+function moule(a: Atelier, contour: readonly P2[], y: number, h: number, bord: number, couleur: number, leger: boolean, tension = 0.35, pente = 0) {
+  const courbe = new THREE.CatmullRomCurve3(contour.map(([x, z]) => new THREE.Vector3(x, z, 0)), true, "catmullrom", tension), c = courbe.getPoints(contour.length * (leger ? 2 : 4)).slice(0, -1).map((q) => new THREE.Vector2(q.x, q.y)), b = Math.min(bord, h * 0.48);
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(c), { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: leger ? 1 : 3, curveSegments: 1 }).rotateX(Math.PI / 2).translate(0, y + h - b, 0);
+  if (pente) { const q = g.getAttribute("position"); for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + q.getZ(i) * pente); g.computeVertexNormals(); }
+  a.ajouter(g, couleur);
+}
+/** Plaque dressée, contour (x, y) épaissi, posée par `m`. */
+function plaque(a: Atelier, contour: readonly P2[], e: number, couleur: number, m: THREE.Matrix4, leger: boolean) { const b = e * 0.4; a.ajouter(new THREE.ExtrudeGeometry(new THREE.Shape(new THREE.CatmullRomCurve3(contour.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, "catmullrom", 0.3).getPoints(contour.length * (leger ? 2 : 4)).slice(0, -1).map((q) => new THREE.Vector2(q.x, q.y))), { depth: e - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1 }).translate(0, 0, -e / 2 + b), couleur, m); }
+const miroir = (l: readonly P2[], c: number): P2[] => (c > 0 ? [...l] : l.map(([x, z]) => [-x, z] as const).reverse());
+/** Contours vus de dessus. Bouclier en arc, qui s'efface devant les roues ; pontons galbés ; arrière qui enveloppe les pneus. */
+const NEZ: P2[] = [[-0.6, -0.7], [-0.66, -0.8], [-0.56, -0.92], [-0.3, -0.985], [0, -1.0], [0.3, -0.985], [0.56, -0.92], [0.66, -0.8], [0.6, -0.7], [0.4, -0.735], [0.2, -0.76], [-0.2, -0.76], [-0.4, -0.735]];
+const PONTON: P2[] = [[0.4, -0.45], [0.55, -0.49], [0.665, -0.44], [0.705, -0.2], [0.705, 0.1], [0.69, 0.3], [0.62, 0.345], [0.47, 0.31], [0.4, 0.2], [0.385, -0.2]];
+const ARRIERE: P2[] = [[-0.68, 0.66], [-0.7, 0.82], [-0.64, 0.95], [-0.4, 1.0], [0, 1.005], [0.4, 1.0], [0.64, 0.95], [0.7, 0.82], [0.68, 0.66], [0.63, 0.66], [0.6, 0.84], [0.35, 0.885], [0, 0.89], [-0.35, 0.885], [-0.6, 0.84], [-0.63, 0.66]];
+const enfler = (l: readonly P2[], e: number, cx = 0, cz = 0): P2[] => l.map(([x, z]) => [x + Math.sign(x - cx) * Math.min(e, Math.abs(x - cx)), z + Math.sign(z - cz) * Math.min(e, Math.abs(z - cz))] as const);
+
 /** Vu de loin ou garé : des boîtes à la place des bords arrondis, trois fois moins de faces. */
 class AtelierLeger extends Atelier { galet(t: P3, p: P3, couleur: number, r: P3 = [0, 0, 0]) { return this.boite(t, p, couleur, r); } }
 function chassis(l: LivreeKart, leger = false): THREE.BufferGeometry {
   const a = leger ? new AtelierLeger() : new Atelier(), { fond: F, accent: A } = l;
   a.boite([0.66, 0.02, 1.15], [0, 0.055, -0.2], 0x6f757d); for (const c of [-1, 1]) a.tube([c * 0.33, 0.07, -0.72], [c * 0.3, 0.07, 0.72], 0.016, TUBE).tube([c * 0.33, 0.07, AXE_AV], [c * (VOIE - 0.09), R, AXE_AV], 0.014, TUBE);
-  // Ceinture de protection continue : boudin de caoutchouc, puis pontons, bouclier et arrière en plastique.
+  // Ceinture de protection : carrosserie moulée, et jonc noir tout autour, là où les karts se touchent.
+  moule(a, NEZ, 0.085, 0.15, 0.04, F, leger); moule(a, enfler(NEZ, 0.012, 0, -0.8), 0.125, 0.06, 0.02, NOIR, leger);
+  moule(a, [[-0.3, -0.7], [-0.36, -0.86], [-0.2, -0.945], [0, -0.955], [0.2, -0.945], [0.36, -0.86], [0.3, -0.7], [0, -0.66]], 0.215, 0.06, 0.028, A, leger, 0.35, 0);
   for (const c of [-1, 1]) {
-    a.galet([0.05, 0.13, 0.98], [c * 0.685, 0.17, -0.08], NOIR, [0, 0, 0], 0.022).galet([0.26, 0.17, 0.8], [c * 0.545, 0.17, -0.08], F, [0, 0, 0], 0.05).galet([0.2, 0.03, 0.56], [c * 0.55, 0.262, -0.08], A, [0, 0, c * -0.12], 0.012);
-    a.galet([0.05, 0.13, 0.34], [c * 0.6, 0.17, -0.71], NOIR, [0, c * -0.62, 0], 0.022).galet([0.05, 0.13, 0.36], [c * 0.62, 0.19, 0.6], NOIR, [0, c * 0.32, 0], 0.022);
-    numero(a, l.numero, pose([c * 0.7 + c * 0.006, 0.178, -0.08], [0, c * (Math.PI / 2), 0]), 0.09, 0xf4f2ea);
+    moule(a, miroir(PONTON, c), 0.075, 0.17, 0.045, F, leger); moule(a, miroir(enfler(PONTON, 0.012, 0.55, -0.07), c), 0.12, 0.065, 0.02, NOIR, leger);
+    moule(a, miroir([[0.45, -0.36], [0.58, -0.4], [0.64, -0.3], [0.655, 0.05], [0.62, 0.24], [0.5, 0.22], [0.44, 0]], c), 0.225, 0.045, 0.02, A, leger);
+    numero(a, l.numero, pose([c * 0.722, 0.153, -0.06], [0, c * (Math.PI / 2), 0]), 0.055, 0xf4f2ea);
   }
-  a.galet([1.0, 0.14, 0.05], [0, 0.17, -0.985], NOIR, [0, 0, 0], 0.022).galet([1.04, 0.17, 0.24], [0, 0.17, -0.85], F, [0, 0, 0], 0.06).galet([0.5, 0.05, 0.2], [0, 0.262, -0.84], A, [0.16, 0, 0], 0.02);
-  a.galet([1.26, 0.15, 0.06], [0, 0.2, 0.975], NOIR, [0, 0, 0], 0.026).galet([1.16, 0.12, 0.12], [0, 0.2, 0.9], F, [0, 0, 0], 0.03); for (const c of [-1, 1]) a.tube([c * 0.28, 0.09, 0.68], [c * 0.4, 0.19, 0.9], 0.016, TUBE);
+  moule(a, ARRIERE, 0.13, 0.15, 0.03, NOIR, leger, 0.3); moule(a, [[-0.56, 0.88], [-0.52, 0.955], [0, 0.985], [0.52, 0.955], [0.56, 0.88], [0, 0.9]], 0.26, 0.04, 0.018, F, leger); for (const c of [-1, 1]) a.tube([c * 0.28, 0.09, 0.68], [c * 0.4, 0.19, 0.9], 0.016, TUBE);
   // Protège-colonne et sa plaque de numéro, colonne, réservoir entre les jambes
-  a.galet([0.3, 0.36, 0.035], [0, 0.36, -0.46], F, [0.42, 0, 0], 0.015).boite([0.22, 0.2, 0.012], [0, 0.369, -0.481], 0xf4f2ea, [0.42, 0, 0]); numero(a, l.numero, pose([0, 0.374, -0.49], [0, Math.PI, 0]).multiply(pose([0, 0, 0], [-0.42, 0, 0])), 0.125, 0x15171b);
+  plaque(a, [[-0.15, 0.17], [-0.17, 0.05], [-0.13, -0.12], [-0.09, -0.2], [0.09, -0.2], [0.13, -0.12], [0.17, 0.05], [0.15, 0.17], [0, 0.205]], 0.03, F, pose([0, 0.37, -0.46], [0.42, 0, 0]), leger);
+  a.boite([0.21, 0.19, 0.012], [0, 0.369, -0.481], 0xf4f2ea, [0.42, 0, 0]); numero(a, l.numero, pose([0, 0.374, -0.49], [0, Math.PI, 0]).multiply(pose([0, 0, 0], [-0.42, 0, 0])), 0.125, 0x15171b);
   a.tube([0, 0.1, -0.58], VOLANT.toArray() as P3, 0.012, TUBE).galet([0.2, 0.18, 0.2], [0, 0.16, -0.33], 0xd9d6cc, [0, 0, 0], 0.03).rouleau(0.03, 0.03, [0, 0.262, -0.33], NOIR, 10);
-  // Baquet
-  a.galet([0.4, 0.05, 0.36], [0, 0.115, 0.14], NOIR, [0.12, 0, 0], 0.02).galet([0.4, 0.5, 0.05], [0, 0.36, 0.44], NOIR, [0.38, 0, 0], 0.022); for (const c of [-1, 1]) a.galet([0.035, 0.24, 0.44], [c * 0.205, 0.22, 0.26], NOIR, [0.18, 0, 0], 0.015);
+  // Baquet : coque d'une pièce, flancs échancrés qui remontent jusqu'aux épaules
+  a.galet([0.38, 0.04, 0.36], [0, 0.112, 0.14], 0x26282d, [0.12, 0, 0], 0.018).galet([0.38, 0.52, 0.04], [0, 0.37, 0.435], 0x26282d, [0.36, 0, 0], 0.018);
+  // Contour en (z, y) : la plaque tourne d'un quart de tour, son x devient −z.
+  for (const c of [-1, 1]) plaque(a, [[0.03, 0.085], [0.04, 0.2], [-0.1, 0.25], [-0.24, 0.31], [-0.4, 0.5], [-0.5, 0.63], [-0.56, 0.6], [-0.47, 0.38], [-0.34, 0.12], [-0.2, 0.075]], 0.03, NOIR, pose([c * 0.2, 0, 0], [0, Math.PI / 2, 0]), leger);
   // Moteur à droite du siège : bloc à ailettes, lanceur, filtre, échappement couché derrière ; couronne sur l'essieu.
   a.galet([0.24, 0.24, 0.26], [0.4, 0.24, 0.32], FONTE, [0, 0, 0], 0.03).rouleau(0.115, 0.08, [0.55, 0.27, 0.32], 0xb63a2e, 16).rouleau(0.05, 0.02, [0.595, 0.27, 0.32], NOIR, 10).galet([0.17, 0.12, 0.18], [0.38, 0.42, 0.34], NOIR, [0, 0, 0], 0.03); for (let i = 0; i < 4; i++) a.boite([0.2, 0.012, 0.2], [0.36, 0.2 + i * 0.045, 0.52], 0x7c828a);
   a.tube([0.34, 0.26, 0.6], [0.2, 0.25, 0.72], 0.022, 0x9b8f84).ajouter(new THREE.CylinderGeometry(0.062, 0.062, 0.4, 12), 0xa9adb3, pose([-0.02, 0.26, 0.75], [0, 0, Math.PI / 2])).tube([-0.21, 0.26, 0.75], [-0.29, 0.25, 0.79], 0.018, 0x5d6168);
@@ -52,14 +75,15 @@ function chassis(l: LivreeKart, leger = false): THREE.BufferGeometry {
   for (const c of [-1, 1]) { const h: P3 = [c * 0.1, 0.19, 0.12], g: P3 = [c * 0.2, 0.36, -0.29], p: P3 = [c * 0.17, 0.15, -0.63]; a.tube(h, g, 0.085, l.tenue, 0.064, 10).bille(0.066, g, l.tenue).tube(g, p, 0.06, l.tenue, 0.044, 10).galet([0.09, 0.09, 0.24], [p[0], p[1] + 0.02, p[2] - 0.06], SEMELLE, [0.5, 0, 0], 0.03); }
   return a.geometrie();
 }
-/** Buste et casque, cachés en vue casque. */
+/** Buste, caché en vue casque : combinaison, col, empiècements de couleur aux épaules et ceinture. */
 function pilote(l: LivreeKart): THREE.BufferGeometry {
-  const a = new Atelier(), [x, y, z] = TETE;
+  const a = new Atelier();
   a.tube([0, 0.17, 0.2], [0, 0.42, 0.3], 0.15, l.tenue, 0.17, 14).tube([0, 0.42, 0.3], [0, 0.66, 0.335], 0.17, l.tenue, 0.13, 14).bille(0.13, [0, 0.66, 0.33], l.tenue, [1.5, 0.6, 0.85]).tube([0, 0.68, 0.33], [0, 0.78, 0.325], 0.062, NOIR);
-  a.boite([0.1, 0.3, 0.02], [0, 0.52, 0.158], l.accent, [0.16, 0, 0]);
-  a.bille(0.148, [x, y, z], l.casque, [0.92, 1, 1.08]).bille(0.12, [x, y - 0.065, z - 0.068], l.casque, [0.92, 0.72, 0.95]).bille(0.142, [x, y + 0.012, z - 0.022], 0x0d0f13, [0.9, 0.42, 1.06]).boite([0.035, 0.012, 0.25], [x, y + 0.146, z + 0.01], l.accent).boite([0.16, 0.012, 0.05], [x, y + 0.075, z - 0.13], l.accent, [0.5, 0, 0]);
+  for (const c of [-1, 1]) a.bille(0.074, [c * 0.165, 0.672, 0.325], l.accent, [1.05, 0.72, 1.02]); a.tube([0, 0.5, 0.311], [0, 0.545, 0.32], 0.1665, l.accent, 0.1575, 14).ajouter(new THREE.TorusGeometry(0.072, 0.02, 6, 14), l.tenue, pose([0, 0.735, 0.328], [Math.PI / 2, 0, 0]));
   return a.geometrie();
 }
+/** Casque vu de loin : une coque et sa visière. */
+const casqueLoin = (c: number) => garde(`casqueLoin${c}`, () => new Atelier().bille(0.14, [0, 0, 0], c, [0.9, 1, 1.08]).bille(0.128, [0, 0.012, -0.03], 0x1a5fd8, [0.9, 0.42, 1.0]).geometrie());
 function roueKart(l: number): THREE.BufferGeometry {
   const a = new Atelier();
   a.ajouter(new THREE.LatheGeometry([[0.066, -l / 2], [0.108, -l / 2], [R - 0.008, -l / 2 + 0.012], [R, -l / 2 + 0.03], [R, l / 2 - 0.03], [R - 0.008, l / 2 - 0.012], [0.108, l / 2], [0.066, l / 2]].map(([r, y]) => new THREE.Vector2(r, y)), 20), GOMME, new THREE.Matrix4().makeRotationZ(Math.PI / 2));
@@ -71,7 +95,7 @@ function volant(): THREE.BufferGeometry {
   return a.geometrie();
 }
 /** Os modelé le long de −z depuis l'origine. */
-const os = (l: number, r0: number, r1: number, c: number, main = false) => { const a = new Atelier().tube([0, 0, 0], [0, 0, -l], r0, c, r1, 9).bille(r0, [0, 0, 0], c); if (main) a.bille(0.044, [0, 0, -l], GANT, [0.9, 1, 1.15]); return a.geometrie(); };
+const os = (l: number, r0: number, r1: number, c: number) => new Atelier().tube([0, 0, 0], [0, 0, -l], r0, c, r1, 9).bille(r0, [0, 0, 0], c).geometrie();
 
 const CACHE = new Map<string, THREE.BufferGeometry>();
 const garde = (k: string, f: () => THREE.BufferGeometry) => { let g = CACHE.get(k); if (!g) { g = f(); g.userData.partage = true; CACHE.set(k, g); } return g; };
@@ -92,32 +116,38 @@ export interface PoseKart { braquage: number; tour: number; freine: boolean; int
 export class CorpsKart {
   readonly groupe = new THREE.Group();
   private buste: THREE.Mesh; private roues: { pivot: THREE.Group; roue: THREE.Mesh; avant: boolean }[] = []; private volant = new THREE.Group(); private feu: THREE.Mesh;
-  private bras: { c: number; haut: THREE.Mesh; bas: THREE.Mesh }[] = []; private angle = NaN; private m = new THREE.Matrix4(); private rang: number; private leger = false;
-  constructor(rang: number) {
+  private bras: { c: number; haut: THREE.Mesh; bas: THREE.Mesh; main: THREE.Mesh }[] = []; private angle = NaN; private m = new THREE.Matrix4(); private rang: number; private leger = false;
+  private tete: THREE.Mesh; private casques: [THREE.BufferGeometry, THREE.BufferGeometry];
+  /** `joueur` : casque tout blanc, comme dans les autres véhicules ; sinon mêmes casques aux couleurs de la livrée. */
+  constructor(rang: number, joueur = false) {
     const k = this.rang = rang % LIVREES_KART.length, l = LIVREES_KART[k], maille = (g: THREE.BufferGeometry, p: THREE.Object3D = this.groupe) => { const o = new THREE.Mesh(g, MAT); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
     maille(garde(`chassis${k}`, () => chassis(l))); this.buste = maille(garde(`pilote${k}`, () => pilote(l)));
+    this.casques = [joueur ? geoCasque() : geoCasque(l.casque, l.accent, l.fond), casqueLoin(joueur ? 0xf3f5f7 : l.casque)]; this.tete = maille(this.casques[0]); this.tete.material = matiereMoto(); this.tete.position.set(...TETE); this.tete.rotation.x = -0.06;
     for (const [z, avant] of [[AXE_AV, true], [AXE_AR, false]] as const) for (const c of [-1, 1]) { const pivot = new THREE.Group(); pivot.position.set(c * VOIE, R, z); this.groupe.add(pivot); this.roues.push({ pivot, avant, roue: maille(garde(avant ? "avant" : "arriere", () => roueKart(avant ? 0.12 : 0.19)), pivot) }); }
     this.volant.position.copy(VOLANT); this.volant.rotation.x = -INCLI; this.groupe.add(this.volant); maille(garde("volant", volant), this.volant);
     this.feu = new THREE.Mesh(garde("feu", () => new THREE.BoxGeometry(0.16, 0.035, 0.02)), STOP_ETEINT); this.feu.position.set(0, 0.6, 0.578); this.groupe.add(this.feu);
-    for (const c of [-1, 1]) this.bras.push({ c, haut: maille(garde(`haut${k}`, () => os(BRAS, 0.062, 0.048, l.tenue))), bas: maille(garde(`bas${k}`, () => os(AVANT, 0.048, 0.034, l.tenue, true))) });
+    for (const c of [-1, 1]) this.bras.push({ c, haut: maille(garde(`haut${k}`, () => os(BRAS, 0.062, 0.048, l.tenue))), bas: maille(geoAvantBras(l.tenue, true)), main: maille(geoGant(true)) });
+    for (const b of this.bras) { b.main.material = b.bas.material = matiereMoto(); b.main.scale.x = b.c; }
     this.poser({ braquage: 0, tour: 0, freine: false, interieur: false });
   }
   /** Au loin : châssis simplifié et plus d'ombre portée. */
   alleger(oui: boolean) {
     if (oui === this.leger) return; this.leger = oui; const k = this.rang;
     (this.groupe.children[0] as THREE.Mesh).geometry = oui ? garde(`leger${k}`, () => chassis(LIVREES_KART[k], true)) : garde(`chassis${k}`, () => chassis(LIVREES_KART[k]));
+    this.tete.geometry = this.casques[oui ? 1 : 0]; this.tete.material = oui ? MAT : matiereMoto();
     this.groupe.traverse((o) => { if (o !== this.feu) o.castShadow = !oui; });
   }
   poser(p: PoseKart) {
-    this.buste.visible = !p.interieur; this.feu.material = p.freine ? STOP : STOP_ETEINT;
+    this.buste.visible = this.tete.visible = !p.interieur; this.feu.material = p.freine ? STOP : STOP_ETEINT;
     for (const r of this.roues) { r.roue.rotation.x = -p.tour; if (r.avant) r.pivot.rotation.y = -p.braquage; }
     // Direction très directe : un peu plus d'un quart de tour de volant d'une butée à l'autre.
     const a = -p.braquage * 2.2; if (Math.abs(a - this.angle) < 0.004) return; this.angle = a;
     this.volant.children[0].rotation.z = a; this.m.makeRotationX(-INCLI).setPosition(VOLANT); const Z = new THREE.Vector3(0, 0, -1);
     for (const b of this.bras) {
-      const t = (b.c > 0 ? 0.1 : Math.PI - 0.1) + a, main = new THREE.Vector3(Math.cos(t) * RAYON, Math.sin(t) * RAYON, 0.01).applyMatrix4(this.m), ep = new THREE.Vector3(b.c * EPAULE[0], EPAULE[1], EPAULE[2]), d = main.clone().sub(ep), L = d.length(), k = Math.max(1, L / (BRAS + AVANT - 0.01));
-      const x = (L * L + (BRAS * k) ** 2 - (AVANT * k) ** 2) / (2 * L), h = Math.sqrt(Math.max(0, (BRAS * k) ** 2 - x * x)); d.normalize(); const vers = new THREE.Vector3(b.c * 0.8, -1, 0); vers.addScaledVector(d, -vers.dot(d)).normalize(); const coude = ep.clone().addScaledVector(d, x).addScaledVector(vers, h);
-      b.haut.position.copy(ep); b.haut.quaternion.setFromUnitVectors(Z, coude.clone().sub(ep).normalize()); b.haut.scale.z = k; b.bas.position.copy(coude); b.bas.quaternion.setFromUnitVectors(Z, main.sub(coude).normalize()); b.bas.scale.z = k;
+      const q = poseBras(this.m, RAYON, new THREE.Vector3(b.c * EPAULE[0], EPAULE[1], EPAULE[2]), b.c, a);
+      b.main.position.copy(q.main); b.main.quaternion.copy(q.rotation);
+      b.haut.position.copy(q.epaule); b.haut.quaternion.setFromUnitVectors(Z, q.coude.clone().sub(q.epaule).normalize()); b.haut.scale.z = q.etire;
+      b.bas.position.copy(q.coude); b.bas.quaternion.setFromUnitVectors(Z, q.poignet.clone().sub(q.coude).normalize()); b.bas.scale.z = q.etire;
     }
   }
 }
@@ -127,7 +157,7 @@ export class ModeleKart implements ModeleAuto {
   racine = new THREE.Group(); repereCaisse = new THREE.Group(); corpsMesh: THREE.Mesh; flammes: FlammesEchappement | null = null; gyrophares = null; lance = null; feuxVivants = 15; occupants: THREE.Object3D[] = [];
   private corps: CorpsKart;
   constructor(v: Voiture, rang = 0) {
-    this.corps = new CorpsKart(rang); this.repereCaisse.add(this.corps.groupe); this.repereCaisse.rotation.order = "YXZ"; this.racine.add(this.repereCaisse); this.corpsMesh = this.corps.groupe.children[0] as THREE.Mesh;
+    this.corps = new CorpsKart(rang, true); this.repereCaisse.add(this.corps.groupe); this.repereCaisse.rotation.order = "YXZ"; this.racine.add(this.repereCaisse); this.corpsMesh = this.corps.groupe.children[0] as THREE.Mesh;
     // Vue casque basse, les yeux juste derrière la visière ; vue avant au ras du bouclier.
     Object.assign(this.repereCaisse.userData, { hauteur: v.fiche.visuel.hauteur, oeil: [0, TETE[1] + 0.01, TETE[2] - 0.1], capot: [0, 0.6, -0.8] });
   }

@@ -106,7 +106,7 @@ const de: Record<string, string> = {
   // Menu dynamique
   "Partie normale": "Karriere",
   "Bac à sable": "Sandbox",
-  "Livraisons, taxi, figures et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "Lieferungen, Taxifahrten, Stunts und Prüfungen bringen Geld für Kauf und Tuning. Unfälle kosten.",
+  "Livraisons, taxi et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "Lieferungen, Taxifahrten und Prüfungen bringen Geld für Kauf und Tuning. Unfälle kosten.",
   "Tous les véhicules sont débloqués, les pièces et peintures sont offertes, les accidents ne coûtent rien et rien ne se gagne. Votre partie normale reste intacte.": "Alle Fahrzeuge sind frei, Teile und Lack gratis, Unfälle kosten nichts und es gibt nichts zu verdienen. Deine Karriere bleibt unberührt.",
   "Piste d'essai": "Teststrecke",
   "Ligne de départ": "Startlinie",
@@ -161,8 +161,8 @@ const de: Record<string, string> = {
   "Manuelle": "Manuell",
   "Pilotage assisté (équilibre à moto, volant en voiture)": "Fahrassistent (Balance am Motorrad, Lenkung im Auto)",
   "ABS": "ABS",
-  "Antipatinage et anticabrage": "Traktions- und Wheelie-Kontrolle",
-  "Antidérapage (voiture)": "Stabilitätskontrolle (Auto)",
+  "Antipatinage (TC) et anticabrage": "TC: Traktions- und Wheelie-Kontrolle",
+  "Antidérapage ESP (voiture)": "ESP: Stabilitätskontrolle (Auto)",
   "Boîte automatique": "Automatikgetriebe",
   "Embrayage automatique": "Automatikkupplung",
   "Rattrapage des glissades": "Rutsch-Korrektur",
@@ -1249,6 +1249,8 @@ const de: Record<string, string> = {
   "panne": "keine Energie",
   "inclinaison": "Schräglage",
   "vitesse trop basse": "Tempo zu niedrig",
+  "Freinage d'urgence": "Notbremsung",
+  "Choc : aides à la conduite coupées": "Aufprall: Fahrhilfen aus",
   "Freinez !": "Bremsen!",
   "Reprise ou accélérateur pour repartir": "Wiederaufnahme oder Gas zum Anfahren",
   // Bus

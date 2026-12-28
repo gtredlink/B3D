@@ -38,7 +38,9 @@ export class BattementAbs {
   constructor(c: BaseAudioContext, bruit: () => AudioNode, sortie: AudioNode) {
     this.niveau = c.createGain(); this.niveau.gain.value = 0; this.niveau.connect(sortie);
     const hache = c.createGain(); hache.gain.value = 0; hache.connect(this.niveau);
-    this.rythme = c.createOscillator(); this.rythme.frequency.value = 15;
+    this.rythme = c.createOscillator(); this.rythme.frequency.value = 27;
+    // Les roues ne sont jamais tout à fait en phase : la cadence flotte un peu
+    for (const [hz, g] of [[3.7, 2.2], [6.1, 1.6]] as const) { const o = c.createOscillator(), n = c.createGain(); o.frequency.value = hz; n.gain.value = g; o.connect(n).connect(this.rythme.frequency); o.start(); }
     const forme = c.createWaveShaper(); forme.curve = COUP_ABS; this.rythme.connect(forme).connect(hache.gain); this.rythme.start();
     for (const [hz, g] of [[58, 0.5], [116, 0.32], [174, 0.2]] as const) { const o = c.createOscillator(), n = c.createGain(); o.frequency.value = hz; n.gain.value = g; o.connect(n).connect(hache); o.start(); }
     const filtre = (type: BiquadFilterType, hz: number, q: number, g: number) => { const f = c.createBiquadFilter(), n = c.createGain(); f.type = type; f.frequency.value = hz; f.Q.value = q; n.gain.value = g; bruit().connect(f).connect(n).connect(hache); };

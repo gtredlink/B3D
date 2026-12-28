@@ -1,0 +1,33 @@
+import type { ModeBoite } from "./physique/boite.ts";
+
+/**
+ * Boîte d'origine : quelques voitures ne se conduisent qu'en automatique, quel que soit le niveau de difficulté.
+ * Le choix fait au volant de l'une d'elles lui reste propre ; les autres véhicules gardent le réglage commun.
+ */
+export type ChoixBoite = ModeBoite | "manuelle";
+export const AUTO_DORIGINE: ReadonlySet<string> = new Set(["gti7"]);
+const CHOIX: readonly string[] = ["eco", "route", "sport", "manuelle"];
+const estChoix = (x: unknown): x is ChoixBoite => typeof x === "string" && CHOIX.includes(x);
+
+export class MemoireBoite {
+  /** Véhicule en cours, réglage des véhicules ordinaires, réglages propres aux voitures à boîte automatique. */
+  id = ""; commun: ChoixBoite | null = null; propres: Record<string, ChoixBoite> = {};
+
+  /** Relit une sauvegarde ; toute valeur inconnue est ignorée. */
+  lire(x: any) {
+    if (typeof x?.id === "string") this.id = x.id;
+    if (estChoix(x?.commun)) this.commun = x.commun;
+    for (const id of AUTO_DORIGINE) if (estChoix(x?.propres?.[id])) this.propres[id] = x.propres[id];
+    return this;
+  }
+  /** Le joueur vient de choisir une boîte. */
+  noter(choix: ChoixBoite) { if (AUTO_DORIGINE.has(this.id)) this.propres[this.id] = choix; else this.commun = choix; }
+  /** Changement de véhicule : `actuelle` est la boîte en service, le résultat celle à enclencher. */
+  prendre(id: string, actuelle: ChoixBoite): ChoixBoite {
+    if (id === this.id) return actuelle;
+    this.noter(actuelle); this.id = id;
+    return AUTO_DORIGINE.has(id) ? this.propres[id] ?? "route" : this.commun ?? actuelle;
+  }
+  /** Nouveau niveau de difficulté : il règle les véhicules ordinaires, pas une boîte automatique d'origine. */
+  niveau(choix: ChoixBoite): ChoixBoite { this.commun = choix; return AUTO_DORIGINE.has(this.id) ? this.propres[this.id] ?? "route" : choix; }
+}

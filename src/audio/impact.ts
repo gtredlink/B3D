@@ -6,7 +6,7 @@
  * - Rebonds de débris décroissants et raclement de soubassement
  */
 export type ForceImpact = 0 | 1 | 2;
-export type StyleImpact = "choc" | "sol" | "poteau";
+export type StyleImpact = "choc" | "sol" | "poteau" | "plastique" | "eraflure";
 
 const REGLAGES = [
   { duree: 0.38, vagues: 1, craq: 8, rebonds: 0, racle: 0.0, grave: 0.92 },
@@ -16,7 +16,7 @@ const REGLAGES = [
 
 export function synthetiserImpact(sr: number, force: ForceImpact, graine: number, style: StyleImpact = "choc"): Float32Array<ArrayBuffer> {
   const r = REGLAGES[force];
-  const duree = style === "sol" ? Math.min(0.75, r.duree * 0.72) : style === "poteau" ? Math.min(1.05, r.duree * 0.85) : r.duree;
+  const duree = style === "sol" ? Math.min(0.75, r.duree * 0.72) : style === "poteau" ? Math.min(1.05, r.duree * 0.85) : style === "plastique" ? 0.34 + 0.07 * force : style === "eraflure" ? 0.42 + 0.1 * force : r.duree;
   const n = Math.floor(duree * sr), x = new Float32Array(n);
   let g = Math.abs(Math.floor(graine * 7919 + 17)) % 2147483647 || 1;
   const alea = () => (g = (g * 16807) % 2147483647) / 2147483647;
@@ -91,6 +91,16 @@ export function synthetiserImpact(sr: number, force: ForceImpact, graine: number
     souffle(0.003, 390, 0.45, 0.006, 0.065 + 0.025 * force, 2.2, 0.5);
     souffle(0.006, 860, 0.5, 0.008, 0.05 + 0.025 * force, 1.5, 0.65);
     if (force > 0) souffle(0.035, 580, 0.55, 0.015, 0.08 + 0.05 * force, 1.35, 0.82);
+  } else if (style === "plastique") {
+    // Kart contre bloc ou pare-chocs : coup mat et court d'une caisse creuse, claque du plastique, petit rebond. Ni tôle ni verre.
+    coupGrave(0, 165, 92, 0.016, 0.038, 0.62 + 0.12 * force);
+    souffle(0, 235, 1.3, 0.004, 0.042 + 0.01 * force, 3.0, 0.2); souffle(0.002, 470, 1.1, 0.003, 0.03, 2.2, 0.35); pli(0, 1050, 620, 1.1, 0.014, 1.5, 0.002);
+    const tb = 0.095 + alea() * 0.03; souffle(tb, 300, 1.2, 0.004, 0.028, 0.9 + 0.25 * force, 0.3); pli(tb, 760, 480, 1.1, 0.012, 0.55, 0.002);
+    if (force > 0) souffle(0.03, 760, 0.7, 0.03, 0.07, 0.55 * force, 0.85);
+  } else if (style === "eraflure") {
+    // Frottement contre les protections : la gomme et le plastique raclent par saccades, sans souffle aigu.
+    coupGrave(0, 150, 95, 0.014, 0.024, 0.22); souffle(0, 260, 1.1, 0.006, 0.035, 1.1, 0.4);
+    souffle(0.004, 620, 0.9, 0.025, 0.095 + 0.03 * force, 2.4, 0.92); souffle(0.01, 1150, 0.9, 0.03, 0.075 + 0.025 * force, 1.25, 0.95);
   } else if (style === "poteau") {
     // Choc tubulaire creux non-musical (Q modéré, amorti vite) + chute/rebonds du mât.
     coupGrave(0, 210, 82, 0.018, 0.055, 0.72 * r.grave);

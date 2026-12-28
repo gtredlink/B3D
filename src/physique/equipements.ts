@@ -78,7 +78,7 @@ export function manquesDe(genre: "moto" | "voiture", e: Electronique): string {
 }
 
 /**
- * Cadence de l'antiblocage, en coups par seconde. Une centrale actuelle travaille entre 10 et 20 fois par seconde ; celles des années 80 et 90,
- * à trois ou quatre électrovannes lentes, nettement moins, et un frein à air de poids lourd moins encore.
+ * Cadence de l'antiblocage, en coups par seconde. Chaque roue fait quelques cycles par seconde, mais la pression y remonte
+ * par petites marches et les roues ne battent pas ensemble : on entend un grelottement serré. Plus lent sur les centrales des années 80 et 90, plus encore sur un frein à air de poids lourd.
  */
-export const cadenceAbs = (annee: number, masse: number): number => (masse > 7000 ? 6 : annee && annee < 2000 ? 9 : 15);
+export const cadenceAbs = (annee: number, masse: number): number => (masse > 7000 ? 10 : annee && annee < 2000 ? 17 : 27);

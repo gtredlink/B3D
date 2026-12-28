@@ -1196,6 +1196,22 @@ export class DecorProcedural {
    * Coupe du sol depuis (x0, z0), au bord d'une chaussée, vers (ux, uz) : jusqu'au relief, ou jusqu'à la chaussée voisine, sous laquelle
    * elle se glisse. Toutes les coupes ont le même nombre de points.
    */
+  private ponts: { r: TronconRoute; x0: number; x1: number; z0: number; z1: number }[] | null = null;
+  /** Dessous du tablier de pont à la verticale de (x, z), sinon l'infini : ni remblai de culée ni talus de bretelle ne doivent percer la chaussée. */
+  private sousTablier(x: number, z: number): number {
+    this.ponts ??= this.donnees.routes.filter((r) => r.niveau > 0).map((r) => { const X = r.points.map((q) => q.x), Z = r.points.map((q) => q.z), m = r.largeur; return { r, x0: Math.min(...X) - m, x1: Math.max(...X) + m, z0: Math.min(...Z) - m, z1: Math.max(...Z) + m }; });
+    let bas = Infinity;
+    for (const { r, x0, x1, z0, z1 } of this.ponts) {
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+      const P = r.points; let m = 900, k = -1;
+      for (let i = 0; i < P.length; i++) { const e = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (e < m) { m = e; k = i; } }
+      if (k < 0) continue;
+      const q = P[k], lat = (x - q.x) * -q.tz + (z - q.z) * q.tx, long = (x - q.x) * q.tx + (z - q.z) * q.tz;
+      if (Math.abs(lat) < r.largeur / 2 + 0.9 && (k > 0 || long > -0.2) && (k < P.length - 1 || long < 0.2)) bas = Math.min(bas, q.y + q.devers * lat - 0.35);
+    }
+    return bas;
+  }
+
   private coupeRemblai(id: string, x0: number, y0: number, z0: number, ux: number, uz: number, pas: readonly number[]): Colonne {
     const l: Colonne = [[x0, y0 - 0.006, z0]]; let fini = false, avant = 0;
     const en = (d: number) => [x0 + ux * d, z0 + uz * d] as const, pris = (x: number, z: number) => this.distanceRoute(x, z, id) < 0.05 || this.dansPlateau(x, z, 0.1);
@@ -1206,7 +1222,7 @@ export class DecorProcedural {
         let a = avant, b = d; for (let k = 0; k < 7; k++) { const m = (a + b) / 2; if (pris(...en(m))) b = m; else a = m; }
         d = a; [x, z] = en(d); fini = true;
       }
-      l.push([x, this.carte.hauteurSol(x, z, -1e9) - 0.03, z]); avant = d;
+      l.push([x, Math.min(this.carte.hauteurSol(x, z, -1e9) - 0.03, this.sousTablier(x, z)), z]); avant = d;
       if (fini) { const [u, v] = en(d + 0.8); l.push([u, l[l.length - 1][1] - 0.35, v]); }
     }
     if (!fini) l.push(l[l.length - 1]);
@@ -1438,6 +1454,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       if (r.terrePlein) for (const debut of [true, false]) {
         const p = debut ? r.points[0] : r.points[nPts - 1], n = debut ? nA : nB; if ((debut ? i0 > 0 : i1 < nPts - 1) || !n || !nappe(p) || !decor3d.donnees.routes.some((q) => q.niveau > 0 && (q.noeudDepart === n.id || q.noeudArrivee === n.id))) continue;
         const f = debut ? -1 : 1, ax = p.tx * f, az = p.tz * f, coul = decor3d.couleurTerrain(p.x, p.z, p.y, 0.12), cols: Colonne[] = [], y = (d: number) => p.y + p.devers * d + lift0 - 0.004; // d : mètres à droite dans le sens du tronçon
+        // Le pont descend ou penche plus vite que le haut du remblai : sous le tablier, l'herbe reste toujours plus basse que la chaussée.
         const poser = (d: number, ux: number, uz: number) => cols.push(decor3d.coupeRemblai(r.id, p.x - p.tz * d, y(d), p.z + p.tx * d, ux, uz, PAS_RAIDE));
         for (let a = 90; a > 0; a -= 7.5) { const w = (a * Math.PI) / 180; poser(-demi, ax * Math.cos(w) + p.tz * Math.sin(w), az * Math.cos(w) - p.tx * Math.sin(w)); if (cols.length % 4 === 0) yield; }
         for (let k = 0; k <= 16; k++) { poser(-demi + (k * r.largeur) / 16, ax, az); if (k % 4 === 0) yield; }
@@ -1578,12 +1595,12 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         // ===== Grand Viaduc : tablier épais, parapets et piles =====
         if (r.niveau > 0) {
           // Boîtes inclinées selon la pente : tablier et parapets continus, sans marches
-          const lg = Math.hypot(len, b.y - a.y), incl = new THREE.Euler(Math.atan2(b.y - a.y, len), -cap, 0, "YXZ");
+          const lg = Math.hypot(len, b.y - a.y), incl = new THREE.Euler(Math.atan2(b.y - a.y, len), -cap, Math.atan((a.devers + b.devers) / 2), "YXZ"); // penché comme la chaussée relevée
           const pose = (x: number, y: number, z: number) => new THREE.Matrix4().makeRotationFromEuler(incl).setPosition(x, y, z);
           ouvrages.ajouterTard(() => new THREE.BoxGeometry(r.largeur + 1.8, 1.4, lg), 0x9aa2aa, pose(mx, midY - 0.84, mz));
           if (!r.parapet || (a.s >= r.parapet.s0 && b.s <= r.parapet.s1)) for (const c of [-1, 1]) {
             const dec = (demi + 0.65) * c;
-            ouvrages.ajouterTard(() => new THREE.BoxGeometry(0.48, 1.15, lg), 0xd8dce2, pose(mx + Math.cos(cap) * dec, midY + 0.56, mz + Math.sin(cap) * dec));
+            ouvrages.ajouterTard(() => new THREE.BoxGeometry(0.48, 1.15, lg), 0xd8dce2, pose(mx + Math.cos(cap) * dec, midY + ((a.devers + b.devers) / 2) * dec + 0.56, mz + Math.sin(cap) * dec));
           }
         } else if (r.niveau < 0 && i % 4 === 0 && libre) {
           // Galerie de montagne
@@ -1829,6 +1846,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       if (enVille) trottoirs.ajouter(new THREE.CircleGeometry(rayon - 0.3, 36).rotateX(-Math.PI / 2), 0xc6c5c1, new THREE.Matrix4().makeTranslation(nd.x, nd.y + 0.015, nd.z));
       else {
         const g = disque(rayon + 0.5, nd.x, nd.y + 0.012, nd.z), p = g.getAttribute("position"), c: number[] = [];
+        for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), this.sousTablier(p.getX(i), p.getZ(i))));
         for (let i = 0; i < p.count; i++) c.push(...this.couleurTerrain(p.getX(i), p.getZ(i), nd.y, 0.12));
         g.deleteAttribute("uv"); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); ajoutBloc("talus", nd.x, nd.z, g);
         // Échangeur : le tour du plateau, entre deux bras, suit lui aussi le profil où roulent les véhicules
@@ -1836,7 +1854,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
           const coul = this.couleurTerrain(nd.x, nd.z, nd.y, 0.12), nb = Math.ceil((2 * Math.PI * rayon) / 2.4); let avant: Colonne | null = null;
           for (let k = 0; k <= nb; k++) {
             const a = (k / nb) * 2 * Math.PI, ux = Math.sin(a), uz = -Math.cos(a), x = nd.x + ux * (rayon + 0.15), z = nd.z + uz * (rayon + 0.15);
-            const col = this.distanceRoute(x, z) < 0 ? null : this.coupeRemblai("", x, nd.y, z, ux, uz, PAS_TOUR);
+            const col = this.distanceRoute(x, z) < 0 ? null : this.coupeRemblai("", x, Math.min(nd.y, this.sousTablier(x, z)), z, ux, uz, PAS_TOUR);
             if (avant && col) tendre(1, avant, col, nd.x, nd.z, coul, coul, 0, 1, false);
             avant = col; if (k % 6 === 5) yield;
           }

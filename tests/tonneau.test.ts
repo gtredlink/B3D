@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Frolements, HauteVitesse } from "../src/frolements.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { creerDegats, raclerDegats } from "../src/degats.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
@@ -49,15 +48,6 @@ test("trafic : une voiture percutée de travers à grande vitesse se retourne et
   let max = 0; for (let i = 0; i < 1000; i++) { t.pas(0.01, j); if (o.vol) max = Math.max(max, Math.abs(o.vol.roulis)); }
   assert.ok(max > 1.4, `roulis ${max}`);
   assert.ok(o.vol && Math.abs(Math.sin(2 * o.vol.roulis)) < 0.1, "elle doit reposer à plat sur une face");
-});
-
-test("haute vitesse : rien sous 130 km/h, davantage quand on va plus vite, rien après une chute", () => {
-  const rouler = (u: number, s: number, chute = false) => { const h = new HauteVitesse(); let g = 0; for (let i = 0; i < s * 60; i++) g += h.suivre({ u, chute } as never, 1, 1 / 60)?.gain ?? 0; return g + (h.suivre({ u: 10, chute } as never, 1, 1 / 60)?.gain ?? 0); };
-  assert.equal(rouler(35, 60), 0);
-  assert.ok(rouler(40, 60) > 60 && rouler(70, 60) > 2 * rouler(40, 60));
-  assert.equal(rouler(60, 60, true), 0);
-  assert.ok(rouler(70, 60) < 600, "la vitesse seule ne doit pas remplacer les livraisons");
-  assert.equal(new Frolements().coefficient(0), 1);
 });
 
 test("tonneau : chaque tour cogne le toit et les flancs, les dégâts montent avec la violence", () => {

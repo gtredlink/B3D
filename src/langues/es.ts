@@ -106,7 +106,7 @@ const es: Record<string, string> = {
   // Menu dynamique
   "Partie normale": "Partida normal",
   "Bac à sable": "Modo libre",
-  "Livraisons, taxi, figures et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "El reparto, el taxi, las acrobacias y las pruebas dan dinero para comprar y preparar vehículos. Los accidentes cuestan.",
+  "Livraisons, taxi et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "El reparto, el taxi y las pruebas dan dinero para comprar y preparar vehículos. Los accidentes cuestan.",
   "Tous les véhicules sont débloqués, les pièces et peintures sont offertes, les accidents ne coûtent rien et rien ne se gagne. Votre partie normale reste intacte.": "Todos los vehículos están desbloqueados, piezas y pintura son gratis, los accidentes no cuestan y no se gana nada. Tu partida normal no cambia.",
   "Piste d'essai": "Pista de pruebas",
   "Ligne de départ": "Línea de salida",
@@ -161,8 +161,8 @@ const es: Record<string, string> = {
   "Manuelle": "Manual",
   "Pilotage assisté (équilibre à moto, volant en voiture)": "Pilotaje asistido (equilibrio en moto, volante en coche)",
   "ABS": "ABS",
-  "Antipatinage et anticabrage": "Control de tracción y anticaballito",
-  "Antidérapage (voiture)": "Control de estabilidad (coche)",
+  "Antipatinage (TC) et anticabrage": "TC: Control de tracción y anticaballito",
+  "Antidérapage ESP (voiture)": "ESP: Control de estabilidad (coche)",
   "Boîte automatique": "Cambio automático",
   "Embrayage automatique": "Embrague automático",
   "Rattrapage des glissades": "Corrección de derrapes",
@@ -1249,6 +1249,8 @@ const es: Record<string, string> = {
   "panne": "sin energía",
   "inclinaison": "inclinación",
   "vitesse trop basse": "velocidad demasiado baja",
+  "Freinage d'urgence": "Frenada de emergencia",
+  "Choc : aides à la conduite coupées": "Choque: ayudas a la conducción desactivadas",
   "Freinez !": "¡Frene!",
   "Reprise ou accélérateur pour repartir": "Reanudar o acelerador para arrancar",
   // Bus

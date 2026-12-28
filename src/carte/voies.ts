@@ -41,6 +41,19 @@ export function voieMarquee(r: TronconRoute, a: number): { centre: number; demi:
   }
   return r.largeur < 6.4 ? null : { centre: (r.largeur / 2 - 0.2) / 2, demi: (r.largeur / 2 - 0.2) / 2 };
 }
+/**
+ * La caméra garde des yeux la chaussée qu'elle suit : à hauteur d'une sortie d'autoroute, la bretelle toute proche ne la détourne pas. Elle ne
+ * la quitte qu'au bout du tracé, une fois sorti de la chaussée, ou quand la voiture tourne franchement.
+ */
+export function creerOeil(lire: LecteurVoie): (x: number, z: number, y: number | undefined, cap: number) => Situation | null {
+  let route: string | undefined;
+  return (x, z, y, cap) => {
+    const meme = route === undefined ? null : lire(x, z, y, route);
+    const s = meme && Math.abs(Math.sin(cap) * meme.tx - Math.cos(cap) * meme.tz) > 0.94 ? meme : lire(x, z, y);
+    route = s?.trace && !s.trace.r.bretelle ? s.route : undefined;
+    return s;
+  };
+}
 /** Ce que voit la caméra du maintien de voie : place dans la voie, cap et courbe de la route un peu plus loin. */
 export function vueVoie(p: Situation | null, noeuds: readonly NoeudMonde[], x: number, z: number, cap: number, u: number): VueVoie | null {
   if (!p?.trace) return null;
@@ -56,5 +69,6 @@ export function vueVoie(p: Situation | null, noeuds: readonly NoeudMonde[], x: n
   for (let i = Math.max(0, pres - 1); i <= Math.min(n - 1, pres + 1); i++) { somme += courbe(i); nb++; }
   const rayon = (i: number | undefined) => noeuds[i ?? -1]?.rayon ?? 0, total = P[n - 1].s, reste = sens > 0 ? total - rayon(r.noeudArrivee) - s : s - rayon(r.noeudDepart), depuis = sens > 0 ? s - rayon(r.noeudDepart) : total - rayon(r.noeudArrivee) - s;
   const serre = Math.abs(fort) * u * u > 3 ? fort : 0;
-  return { e: v ? d - v.centre : 0, demi: v?.demi ?? 0, angle, courbe: serre ? serre * sens : (somme / Math.max(1, nb)) * sens, lisible: Boolean(v) && reste > 2 + u * 0.5 && depuis > 3, rang: `${r.id}:${sens}:${v?.centre.toFixed(1)}` };
+  return { e: v ? d - v.centre : 0, demi: v?.demi ?? 0, angle, courbe: serre ? serre * sens : (somme / Math.max(1, nb)) * sens, // Sur une autoroute à terre-plein, les lignes courent d'un tronçon à l'autre sans s'interrompre.
+    lisible: Boolean(v) && ((r.voies >= 4 && Boolean(r.terrePlein)) || (reste > 2 + u * 0.5 && depuis > 3)), rang: r.voies >= 4 ? Math.abs(rangVoie(r, d)) > 1 ? 2 : 1 : 0, centre: v?.centre ?? 0 };
 }

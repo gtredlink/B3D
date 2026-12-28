@@ -106,7 +106,7 @@ const it: Record<string, string> = {
   // Menu dynamique
   "Partie normale": "Partita normale",
   "Bac à sable": "Sandbox",
-  "Livraisons, taxi, figures et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "Consegne, taxi, acrobazie e prove fanno guadagnare soldi per comprare e preparare i veicoli. Gli incidenti costano.",
+  "Livraisons, taxi et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent.": "Consegne, taxi e prove fanno guadagnare soldi per comprare e preparare i veicoli. Gli incidenti costano.",
   "Tous les véhicules sont débloqués, les pièces et peintures sont offertes, les accidents ne coûtent rien et rien ne se gagne. Votre partie normale reste intacte.": "Tutti i veicoli sono sbloccati, pezzi e vernici sono gratis, gli incidenti non costano e non si guadagna nulla. La partita normale resta intatta.",
   "Piste d'essai": "Pista di prova",
   "Ligne de départ": "Linea di partenza",
@@ -161,8 +161,8 @@ const it: Record<string, string> = {
   "Manuelle": "Manuale",
   "Pilotage assisté (équilibre à moto, volant en voiture)": "Guida assistita (equilibrio in moto, sterzo in auto)",
   "ABS": "ABS",
-  "Antipatinage et anticabrage": "Controllo trazione e antimpennata",
-  "Antidérapage (voiture)": "Controllo stabilità (auto)",
+  "Antipatinage (TC) et anticabrage": "TC: Controllo trazione e antimpennata",
+  "Antidérapage ESP (voiture)": "ESP: Controllo stabilità (auto)",
   "Boîte automatique": "Cambio automatico",
   "Embrayage automatique": "Frizione automatica",
   "Rattrapage des glissades": "Recupero sbandate",
@@ -1249,6 +1249,8 @@ const it: Record<string, string> = {
   "panne": "senza energia",
   "inclinaison": "inclinazione",
   "vitesse trop basse": "velocità troppo bassa",
+  "Freinage d'urgence": "Frenata d'emergenza",
+  "Choc : aides à la conduite coupées": "Urto: aiuti alla guida disattivati",
   "Freinez !": "Frena!",
   "Reprise ou accélérateur pour repartir": "Ripresa o acceleratore per ripartire",
   // Bus

@@ -153,7 +153,7 @@ test("bruits de choc : coup franc, énergie grave, aucune note tenue (plus de cl
   const { synthetiserImpact } = await import("../src/audio/impact.ts");
   const sr = 24000;
   // Ce que rend un haut-parleur de téléphone (au-dessus de 300 Hz) : tous les styles et forces.
-  for (const style of ["choc", "sol", "poteau"] as const) for (const force of [0, 1, 2] as const) for (const graine of [1, 2, 3]) {
+  for (const style of ["choc", "sol", "poteau", "plastique", "eraflure"] as const) for (const force of [0, 1, 2] as const) for (const graine of [1, 2, 3]) {
     const t0 = performance.now(), x = synthetiserImpact(sr, force, graine + force * 10, style), ms = performance.now() - t0;
     assert.ok(x.every(Number.isFinite) && ms < 400, `${style} force ${force} : ${ms.toFixed(0)} ms`);
     const energie = (a: number, b: number) => { let e = 0; for (let i = Math.floor(a * sr); i < Math.min(x.length, b * sr); i++) e += x[i] * x[i]; return e; };

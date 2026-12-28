@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bruitFrein } from "../src/audio/freinage.ts";
 import { doserTouche } from "../src/manette.ts";
+import { temoinsAides } from "../src/temoins.ts";
 import { MOTOS } from "../src/motos.ts";
 import { adopterOrigine, NIVEAUX, suivreAdherence } from "../src/physique/aides.ts";
 import { cadenceAbs, ELECTRONIQUE, electroniqueDe, manquesDe } from "../src/physique/equipements.ts";
@@ -67,7 +68,7 @@ for (const mu of [1, 0.65]) test(`freinage à fond, sol ${mu} : l'antiblocage ba
 });
 
 test("battement : 10 à 20 coups par seconde sur un modèle récent, plus lent sur un ancien ou un poids lourd", () => {
-  assert.ok(cadenceAbs(2020, 1400) >= 10 && cadenceAbs(2020, 1400) <= 20); assert.ok(cadenceAbs(1990, 1400) < cadenceAbs(2020, 1400)); assert.ok(cadenceAbs(2014, 12000) < cadenceAbs(1990, 1400));
+  assert.ok(cadenceAbs(2020, 1400) >= 22 && cadenceAbs(2020, 1400) <= 32); assert.ok(cadenceAbs(1990, 1400) < cadenceAbs(2020, 1400)); assert.ok(cadenceAbs(2014, 12000) < cadenceAbs(1990, 1400));
 });
 
 test("frein à la touche sans antiblocage : juste avant le blocage, plus court que roues bloquées, et on finit par bloquer en voiture si l'on insiste", () => {
@@ -100,5 +101,27 @@ test("motos sans anticabrage : plein gaz, la roue se lève mais le poignet du pi
     const m = creer("moto", id, "sport", 0) as Moto; let g = 0, haut = 0;
     for (let i = 0; i < 5000; i++) { g = Math.min(1, g + 0.0026); m.pas({ ...COMMANDES_NEUTRES, gaz: g }, plat()); haut = Math.max(haut, m.tangage); }
     assert.equal(m.raisonChute, "", id); assert.ok(haut > 0.15 && haut < 0.8, `${id} : ${haut.toFixed(2)} rad`);
+  }
+});
+
+test("antidérapage : il freine l'avant extérieur en survirage, l'arrière intérieur en sous-virage, réduit les gaz et fait clignoter ESP", () => {
+  const sol = () => ({ hauteur: 0, mu: 0.45, roulement: 0.015 }), essai = (esp: boolean, sousvire: boolean) => {
+    const v = new Voiture(voitureParId("gti7")!); v.placer(0, 0, 0, sol, 25); v.tempAv = v.tempAr = 70; Object.assign(v.aides, NIVEAUX.sport.aides, { origine: false, stabilite: esp, rattrapage: 0, equilibre: false });
+    let roue = -1, ailleurs = 0, max = 0; if (!sousvire) v.lacet = 0.9;
+    for (let i = 0; i < 1500; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz: 0.3, direction: sousvire ? 0.5 : 0.02 }, sol); const f = v.roues.map((r) => r.frein), k = f.indexOf(Math.max(...f)); if (f[k] > 0) { if (roue < 0) roue = k; if (f.filter((x) => x > 0).length > 1) ailleurs++; } max = Math.max(max, v.stabActive); if (i === 200 && !sousvire) break; }
+    return { roue, ailleurs, max, glissade: Math.abs(v.glissade), v };
+  };
+  const s = essai(true, false), u = essai(true, true), n = essai(false, true);
+  assert.equal(s.roue, 0, "tête-à-queue à droite : avant gauche"); assert.equal(u.roue, 3, "sous-virage à droite : arrière droite"); assert.equal(s.ailleurs + u.ailleurs, 0); assert.ok(s.max > 0.3 && u.max > 0.1); assert.equal(n.max, 0);
+  const etat = (v: Voiture, ms: number) => temoinsAides(v, ms).find((t) => t.nom === "ESP")!; s.v.stabActive = 1;
+  assert.deepEqual([0, 110, 220].map((t) => etat(s.v, 11000 + t).allume), [true, false, true].map((x) => (Math.floor(11000 / 110) % 2 === 0) === x)); s.v.aides.stabilite = false; s.v.stabActive = 0; assert.equal(etat(s.v, 20000).etat, "coupe");
+});
+
+test("antidérapage : silencieux en conduite normale sur le sec", () => {
+  const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+  for (const id of ["gti7", "berline_l6", "citadine"]) for (const [u, d] of [[14, 0.4], [25, 0.15], [36, 0.06]]) {
+    const v = new Voiture(voitureParId(id)!); v.placer(0, 0, 0, sol, u); v.tempAv = v.tempAr = 70; Object.assign(v.aides, NIVEAUX.sport.aides, { origine: false }); let agit = 0;
+    for (let i = 0; i < 3000; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz: v.u < u ? 0.4 : 0.1, direction: d * Math.min(1, i / 400) }, sol); if (v.stabActive > 0.08) agit++; }
+    assert.ok(agit < 60, `${id} à ${u} m/s : ${agit} ms`);
   }
 });

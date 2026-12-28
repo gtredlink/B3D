@@ -2,8 +2,27 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.23 (28 décembre 2026)
+## 0.1.24 (28 décembre 2026)
 
+- Tarn Sport 220 : boîte à double embrayage en automatique d'origine, à tous les niveaux, avec son « prrout » discret au passage des rapports. Le choix d'une autre boîte est retenu pour elle seule.
+- Messages en jeu : fini les annonces de frôlement, de figure, de haute vitesse, de découverte et de gros impact. Ces primes disparaissent aussi : l'argent vient des missions et des épreuves. Les messages utiles, plus petits, se posent sous la mini-carte. Ceux des aides à la conduite prennent l'allure d'un combiné, avec un pictogramme : rouge pour freiner, orange quand une aide se coupe ou demande les mains sur le volant.
+- Régulateur : un doigt posé sur la gâchette de frein ou un à-coup d'antiblocage sur une bosse ne le coupe plus.
+- Régulateur adaptatif : distances nettement plus courtes (0,4 s, 0,65 s et 1 s), une quinzaine de mètres à 110 km/h sur la plus courte.
+- Régulateur adaptatif : la reprise suit la boîte, douce en Éco, normale en Route et en manuelle, vive en Sport.
+- Un choc coupe toutes les aides à la conduite ; on les remet soi-même.
+- Ponts d'autoroute relevés en virage : plus d'herbe en travers de la chaussée ni de béton sur la voie, comme à la Porte Ouest de l'A1.
+- Séparateur central des ponts d'autoroute : on ne passe plus à travers, comme à l'Échangeur Port. Tous les séparateurs, rails et parapets de la carte sont désormais contrôlés un par un.
+- Antidérapage (ESP) complété : il freine la roue avant extérieure quand l'arrière part, la roue arrière intérieure quand l'avant élargit, et lève le pied à votre place. ESP et TC clignotent quand ils travaillent et restent orange si on les a coupés dans les aides à la conduite.
+- ABS : battement nettement plus rapide et un peu irrégulier.
+- Karting des Trois Ormes : karts redessinés (carrosserie moulée, jonc de protection, vrai baquet), casque intégral à écran bleu pour tout le monde, blanc pour vous et aux couleurs du kart pour les autres. Départ et arrivée devant les boxes, herbe corrigée au bord de l'enrobé. Chocs au son de plastique creux, frottements qui raclent : plus de tôle ni de coup de canon.
+- B3D veut dire « Balade 3D » : c'est écrit au démarrage et à côté de la version.
+- Maintien de voie fiabilisé sur autoroute : il ne prend plus une bretelle de sortie pour la route, ne lâche plus aux raccords, et ramène dans sa voie une voiture qui a franchi la ligne sans coup de volant.
+- Freinage d'urgence par paliers : alerte pendant que le régulateur freine encore, freinage partiel, puis freinage plein tenu jusqu'à l'arrêt ou jusqu'à l'allure de celui qui précède. Un coup d'accélérateur ou de volant franc le lève.
+- Vue intérieure : mains à 9 h 15 fixes sur la jante, bras qui se croisent en braquant et gants plus simples.
+
+## 0.1.23
+
+- Vue intérieure : mains gantées redessinées, tenues à 9 h 15 et qui tournent avec le volant sans glisser, bras qui se croisent quand on braque fort (voitures et karts).
 - Sauvegarde en fichier : une partie enregistrée après avoir choisi sa langue à la main se reprend enfin (elle était refusée depuis la 0.1.14, même par la version qui l'avait écrite).
 - Reprendre un fichier : il est contrôlé dès qu'on le choisit, avant toute confirmation. La partie remplacée est mise de côté, et « Revenir à la partie d'avant » la rend.
 - Onglet Partie : « Effacer la partie en cours », en deux temps, pour la partie normale ou le bac à sable seulement. L'autre mode et les réglages restent, et « Annuler l'effacement » ramène tout.

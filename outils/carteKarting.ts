@@ -12,7 +12,7 @@ interface Releve {
 }
 const sortie = process.argv[2] ?? "public/cartes/karting", R = JSON.parse(fs.readFileSync(new URL("./releves/karting.json", import.meta.url), "utf8")) as Releve;
 /** Portions nommées : distance depuis le premier point du relevé (m), vitesse indicative (km/h). */
-const PORTIONS: [number, string, number][] = [[0, "Ligne de Départ", 75], [98, "Épingle du Club", 45], [232, "La Descente", 65], [312, "Le Bas des Ormes", 65], [388, "La Grande Boucle", 60], [525, "Le Couloir", 60], [610, "Les Esses du Bois", 50], [715, "Épingle du Raccord", 40], [800, "La Louche", 40], [862, "La Grande Diagonale", 80], [1030, "Virage du Portail", 45], [1085, "Ligne des Boxes", 70], [1178, "Le Tire-Bouchon", 40], [1325, "Le Retour", 65], [1398, "Le Double Droit", 55]];
+const PORTIONS: [number, string, number][] = [[0, "Grande Ligne Droite", 75], [98, "Épingle du Club", 45], [232, "La Descente", 65], [312, "Le Bas des Ormes", 65], [388, "La Grande Boucle", 60], [525, "Le Couloir", 60], [610, "Les Esses du Bois", 50], [715, "Épingle du Raccord", 40], [800, "La Louche", 40], [862, "La Grande Diagonale", 80], [1030, "Virage du Portail", 45], [1085, "Ligne de Départ", 70], [1178, "Le Tire-Bouchon", 40], [1325, "Le Retour", 65], [1398, "Le Double Droit", 55]];
 
 // ----- Axe rééchantillonné au pas constant -----
 const n0 = R.axe.length / 4, brut = Array.from({ length: n0 }, (_, i) => [0, 1, 2, 3].map((k) => R.axe[i * 4 + k] / 100)), cumul = [0];
