@@ -300,8 +300,10 @@ export class ModeleMoto {
       tendre(this.os["bras" + n], ep, coude, MEMBRES.bras); tendre(this.os["avant" + n], coude, main, MEMBRES.avant);
       this.os["coude" + n].position.copy(coude); this.os["main" + n].position.copy(main); this.os["main" + n].rotation.x = G.eps * 0.6;
       const pied = V([c * G.pied[0], G.pied[1], G.pied[2]]);
-      const arret = m.vitesse < 0.8 && c < 0 && !m.chute;
-      if (arret) pied.set(custom ? -0.3 : -0.34, 0.06, custom ? 0.14 : 0.12);
+      const pas = m.recul && !m.chute, arret = !m.chute && (pas || (m.vitesse < 0.8 && c < 0));
+      if (arret) pied.set(c * (custom ? 0.3 : 0.34), 0.06, custom ? 0.14 : 0.12);
+      // Il recule à petits pas : un pied pousse vers l'avant pendant que l'autre, levé, repart en arrière.
+      if (pas) { const p = m.foulee + (c > 0 ? Math.PI : 0); pied.z += -0.16 * Math.cos(p); pied.y += 0.07 * Math.max(0, -Math.sin(p)); }
       const cheville = pied.clone().add(V([0, 0.045, 0.05]));
       const genou = pli(ha, cheville, MEMBRES.cuisse, MEMBRES.tibia, custom
         ? V([c * (0.45 + (c * cote > 0 ? 0.45 * Math.abs(cote) : 0)), 0.35, -1])

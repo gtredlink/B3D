@@ -1,10 +1,10 @@
-/** Décor propre aux cartes réelles : bâtiments en tuiles compactes, eaux, arbres et raquettes d'impasse. */
+/** Décor propre aux cartes réelles : bâtiments en tuiles compactes et arbres posés un par un. */
 import * as THREE from "three";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
-import type { Carte, DonneesMonde } from "./types.ts";
+import type { DonneesMonde } from "./types.ts";
 
-export interface MatieresReelles { facade: THREE.Material; rdc: THREE.Material; decor: THREE.Material; vegetation: THREE.Material; bitume: THREE.Material; arbre: THREE.BufferGeometry }
-const TUILE = 500, PORTEE_BATI = 1300, PORTEE_ARBRES = 500, TRAVEE = 3.2, ETAGE = 3, RDC = 3.5;
+export interface MatieresReelles { facade: THREE.Material; rdc: THREE.Material; decor: THREE.Material; vegetation: THREE.Material; arbre: THREE.BufferGeometry; pin: THREE.BufferGeometry }
+const TUILE = 250, PORTEE_BATI = 1300, PORTEE_ARBRES = 620, TRAVEE = 2.7, ETAGE = 2.8, RDC = 3.5;
 
 /** Maillage indexé à attributs courts : 28 octets par sommet. */
 class Lot {
@@ -25,8 +25,8 @@ export class DecorReel {
   private tuiles: { x: number; z: number; bati: THREE.Object3D[]; arbres: THREE.Object3D[] }[] = [];
   private dx = Infinity; private dz = Infinity;
 
-  constructor(donnees: DonneesMonde, carte: Carte, m: MatieresReelles) {
-    const par = new Map<string, { x: number; z: number; murs: Lot; rdc: Lot; toits: Lot; arbres: { x: number; z: number; e: number }[] }>();
+  constructor(donnees: DonneesMonde, m: MatieresReelles) {
+    const par = new Map<string, { x: number; z: number; murs: Lot; rdc: Lot; toits: Lot; arbres: { x: number; z: number; e: number; pin?: boolean }[] }>();
     const tuile = (x: number, z: number) => { const i = Math.floor(x / TUILE), j = Math.floor(z / TUILE), k = `${i},${j}`; let t = par.get(k); if (!t) par.set(k, (t = { x: (i + 0.5) * TUILE, z: (j + 0.5) * TUILE, murs: new Lot(), rdc: new Lot(), toits: new Lot(), arbres: [] })); return t; };
     for (const b of donnees.batiments) {
       const t = tuile(b.x, b.z), c = Math.cos(b.cap), s = Math.sin(b.cap), hl = b.largeur / 2, hp = b.profondeur / 2, k = Math.abs(Math.round(b.x * 7 + b.z * 13));
@@ -53,21 +53,14 @@ export class DecorReel {
     const couronne = rayonCouronne(m.arbre), pose = new THREE.Object3D();
     for (const t of par.values()) {
       const bati = [t.murs.maillage(m.facade), t.rdc.maillage(m.rdc), t.toits.maillage(m.decor)].filter((o) => o !== null) as THREE.Object3D[], arbres: THREE.Object3D[] = [];
-      if (t.arbres.length) {
-        const im = new THREE.InstancedMesh(m.arbre, m.vegetation, t.arbres.length), ys = t.arbres.map((a) => donnees.hauteurNaturelle(a.x, a.z));
-        t.arbres.forEach((a, i) => { pose.position.set(a.x, ys[i] - 0.15, a.z); pose.rotation.set(0, (a.x * 7 + a.z * 3) % 6.28, 0); pose.scale.setScalar(a.e); pose.updateMatrix(); im.setMatrixAt(i, pose.matrix); }); im.castShadow = true; im.computeBoundingSphere();
-        arbres.push(im, semerOmbresSol(t.arbres.map((a, i) => placerOmbreSol(a.x, ys[i], a.z, couronne * a.e * 1.2))));
+      for (const pin of [false, true]) {
+        const l = t.arbres.filter((a) => Boolean(a.pin) === pin); if (!l.length) continue;
+        const im = new THREE.InstancedMesh(pin ? m.pin : m.arbre, m.vegetation, l.length), ys = l.map((a) => donnees.hauteurNaturelle(a.x, a.z));
+        l.forEach((a, i) => { pose.position.set(a.x, ys[i] - 0.3, a.z); pose.rotation.set(0, (a.x * 7 + a.z * 3) % 6.28, 0); pose.scale.setScalar(a.e); pose.updateMatrix(); im.setMatrixAt(i, pose.matrix); }); im.castShadow = true; im.computeBoundingSphere();
+        arbres.push(im, semerOmbresSol(l.map((a, i) => placerOmbreSol(a.x, ys[i], a.z, couronne * a.e * 1.2))));
       }
       this.groupe.add(...bati, ...arbres); this.tuiles.push({ x: t.x, z: t.z, bati, arbres });
     }
-    // Eaux : nappes planes, un maillage par plan d'eau et par tuile.
-    const eau = new THREE.MeshStandardMaterial({ color: 0x3d6274, roughness: 0.12, metalness: 0.25 });
-    for (const e of donnees.reel!.eaux) { const g = new THREE.ShapeGeometry(new THREE.Shape(e.contour.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, e.y - 0.45, 0), o = new THREE.Mesh(g, eau); o.receiveShadow = true; this.groupe.add(o); }
-    // Raquettes : le demi-tour en bout d'impasse est revêtu, comme le lit la physique.
-    const nb = new Map<number, number>(); for (const r of donnees.routes) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) nb.set(n, (nb.get(n) ?? 0) + 1);
-    const lot = new Lot(); for (const n of donnees.noeuds) if (nb.get(n.id) === 1 && n.rayon) { const c = Array.from({ length: 20 }, (_, i) => { const a = (-i / 20) * Math.PI * 2; return [n.x + Math.cos(a) * n.rayon!, n.y + 0.02, n.z + Math.sin(a) * n.rayon!]; }); lot.face(c, [0, 1, 0], 0xffffff, c.flatMap((q) => [q[0] / 10, q[2] / 14])); }
-    const r = lot.maillage(m.bitume); if (r) { r.castShadow = false; this.groupe.add(r); }
-    void carte;
   }
 
   /** Cache ce qui est trop loin pour se voir derrière les façades. */

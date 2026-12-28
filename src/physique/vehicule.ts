@@ -9,6 +9,8 @@ export interface Sol {
   mu: number;
   /** Résistance au roulement. */
   roulement: number;
+  /** Terre détrempée : la roue glisse dessus au lieu de s'y enfoncer, elle freine donc moins que sur le sec. */
+  gras?: boolean;
   /**
    * Arête franche la plus proche (bordure de trottoir, îlot). `d` : distance signée, positive côté bas ;
    * `h` : hauteur de la marche ; (nx, nz) : direction unitaire vers le côté haut.
@@ -77,7 +79,7 @@ export interface Vehicule {
     typeSon: TypeSonMoteur; electrique?: boolean; turbo?: SpecTurbo;
   };
   /** Encombrement au sol et inertie, pour les chocs. */
-  readonly gabarit: { demiLargeur: number; demiLongueur: number; inertie: number };
+  readonly gabarit: { demiLargeur: number; demiLongueur: number; inertie: number; coin?: readonly [number, number] };
   placer(x: number, z: number, cap: number, sol: LecteurSol, vitesse?: number): void;
   pas(cmd: Commandes, sol: LecteurSol, dt?: number): void;
   changerRapport(sens: 1 | -1): void;

@@ -1,13 +1,17 @@
 /** Chocs dans le plan du sol : boîtes orientées, segments de rail, obstacles ronds, échange de quantité de mouvement. */
 import type { Vehicule } from "./vehicule.ts";
 
-export interface Corps { x: number; z: number; cap: number; vx: number; vz: number; w: number; m: number; I: number; dl: number; dL: number }
+export interface Corps { x: number; z: number; cap: number; vx: number; vz: number; w: number; m: number; I: number; dl: number; dL: number;
+  /** Coins rabattus : retrait en largeur puis en longueur, m. Une carrosserie n'est pas une caisse, et une moto finit en pointe. */
+  coin?: readonly [number, number] }
+/** Mesurés sur les modèles : `.reprise/boites-usagers.mts`. */
+export const COIN_AUTO = [0.3, 0.2] as const, COIN_MOTO = [0.26, 0.6] as const, COIN_CARRE = [0.1, 0.08] as const;
 /** Normale dirigée de l'obstacle vers le corps. */
 export interface Contact2D { nx: number; nz: number; prof: number; px: number; pz: number }
 
 export function corpsDe(v: Vehicule): Corps {
   const s = Math.sin(v.cap), c = Math.cos(v.cap), g = v.gabarit;
-  return { x: v.x, z: v.z, cap: v.cap, vx: v.u * s + v.v * c, vz: -v.u * c + v.v * s, w: v.lacet, m: v.masse, I: g.inertie, dl: g.demiLargeur, dL: g.demiLongueur };
+  return { x: v.x, z: v.z, cap: v.cap, vx: v.u * s + v.v * c, vz: -v.u * c + v.v * s, w: v.lacet, m: v.masse, I: g.inertie, dl: g.demiLargeur, dL: g.demiLongueur, coin: g.coin };
 }
 export function rendre(v: Vehicule, k: Corps) {
   const s = Math.sin(v.cap), c = Math.cos(v.cap);
@@ -16,11 +20,15 @@ export function rendre(v: Vehicule, k: Corps) {
 
 const coins = (k: Corps): [number, number][] => {
   const s = Math.sin(k.cap), c = Math.cos(k.cap);
-  return ([[1, 1], [1, -1], [-1, -1], [-1, 1]] as const).map(([a, l]) => [k.x + s * a * k.dL + c * l * k.dl, k.z - c * a * k.dL + s * l * k.dl]);
+  const en = (a: number, l: number): [number, number] => [k.x + s * a + c * l, k.z - c * a + s * l], [r, R] = k.coin ?? [0, 0], { dL, dl } = k;
+  if (!k.coin) return [en(dL, dl), en(dL, -dl), en(-dL, -dl), en(-dL, dl)];
+  return [en(dL - R, dl), en(dL, dl - r), en(dL, r - dl), en(dL - R, -dl), en(R - dL, -dl), en(-dL, r - dl), en(-dL, dl - r), en(R - dL, dl)];
 };
 const dedans = (k: Corps, x: number, z: number) => {
   const s = Math.sin(k.cap), c = Math.cos(k.cap), dx = x - k.x, dz = z - k.z;
-  return Math.abs(dx * s - dz * c) <= k.dL + 0.02 && Math.abs(dx * c + dz * s) <= k.dl + 0.02;
+  const lo = Math.abs(dx * s - dz * c), la = Math.abs(dx * c + dz * s);
+  if (lo > k.dL + 0.02 || la > k.dl + 0.02) return false;
+  return !k.coin || (lo - k.dL + k.coin[1]) / k.coin[1] + (la - k.dl + k.coin[0]) / k.coin[0] <= 1.04;
 };
 
 function intersecterSegments(
@@ -41,9 +49,15 @@ export function contactBoites(a: Corps, b: Corps): Contact2D | null {
   const dx = a.x - b.x, dz = a.z - b.z, portee = Math.hypot(a.dl, a.dL) + Math.hypot(b.dl, b.dL);
   if (dx * dx + dz * dz > portee * portee) return null;
   let prof = Infinity, nx = 0, nz = 0;
-  for (const cap of [a.cap, a.cap + Math.PI / 2, b.cap, b.cap + Math.PI / 2]) {
+  // Faces, puis pans coupés des coins : deux corps qui se frôlent par l'angle ne se touchent pas.
+  const axes = [a.cap, a.cap + Math.PI / 2, b.cap, b.cap + Math.PI / 2];
+  for (const k of [a, b]) if (k.coin) { const t = Math.atan2(k.coin[1], k.coin[0]); axes.push(k.cap + t, k.cap - t); }
+  for (const cap of axes) {
     const ex = Math.sin(cap), ez = -Math.cos(cap);
-    const r = (k: Corps) => k.dL * Math.abs(Math.sin(k.cap) * ex - Math.cos(k.cap) * ez) + k.dl * Math.abs(Math.cos(k.cap) * ex + Math.sin(k.cap) * ez);
+    const r = (k: Corps) => {
+      const l = Math.abs(Math.sin(k.cap) * ex - Math.cos(k.cap) * ez), t = Math.abs(Math.cos(k.cap) * ex + Math.sin(k.cap) * ez);
+      return k.coin ? Math.max(k.dL * l + (k.dl - k.coin[0]) * t, (k.dL - k.coin[1]) * l + k.dl * t) : k.dL * l + k.dl * t;
+    };
     const d = dx * ex + dz * ez, p = r(a) + r(b) - Math.abs(d);
     if (p <= 0) return null;
     if (p < prof) { prof = p; const s = d < 0 ? -1 : 1; nx = ex * s; nz = ez * s; }
@@ -52,10 +66,10 @@ export function contactBoites(a: Corps, b: Corps): Contact2D | null {
   const pts: [number, number][] = [...ca.filter(([x, z]) => dedans(b, x, z)), ...cb.filter(([x, z]) => dedans(a, x, z))];
   if (pts.length === 0) {
     // Cas T-bone / croisement : intersections arête-arête.
-    for (let i = 0; i < 4; i++) {
-      const [ax1, az1] = ca[i], [ax2, az2] = ca[(i + 1) % 4];
-      for (let j = 0; j < 4; j++) {
-        const [bx1, bz1] = cb[j], [bx2, bz2] = cb[(j + 1) % 4];
+    for (let i = 0; i < ca.length; i++) {
+      const [ax1, az1] = ca[i], [ax2, az2] = ca[(i + 1) % ca.length];
+      for (let j = 0; j < cb.length; j++) {
+        const [bx1, bz1] = cb[j], [bx2, bz2] = cb[(j + 1) % cb.length];
         const hit = intersecterSegments(ax1, az1, ax2, az2, bx1, bz1, bx2, bz2);
         if (hit) pts.push(hit);
       }

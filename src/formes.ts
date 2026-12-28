@@ -72,6 +72,7 @@ export class Atelier {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     return this.ajouter(g, couleur);
   }
+  get vide() { return !this.parts.length; }
   geometrie() { return mergeGeometries(this.parts)!; }
   maillage() {
     const m = new THREE.Mesh(this.geometrie(), MATIERE);

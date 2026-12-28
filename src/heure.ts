@@ -10,6 +10,13 @@ export const DUREES_CYCLE: readonly [minutes: number, nom: string][] = [[6, "TrÃ
 export const avancerHeure = (h: number, dt: number, minutesParJour = 24) => (h + (dt * 24) / (minutesParJour * 60)) % 24;
 export const texteHeure = (h: number) => { const m = Math.floor(h * 60) % 1440; return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
 
+/** Affluence sur les routes selon l'heure : creux de la nuit, pointes de 8 h et de 17 h 30, petit pic de midi. 1 au plus fort. */
+const AFFLUENCE: readonly (readonly [heure: number, part: number])[] = [[0, 0.2], [2, 0.12], [4.5, 0.12], [6, 0.4], [7.5, 0.95], [8.5, 1], [10, 0.7], [11.5, 0.72], [12.5, 0.85], [14, 0.7], [16, 0.85], [17.5, 1], [18.5, 0.95], [20, 0.6], [22, 0.35], [24, 0.2]];
+export function affluence(heure: number): number {
+  const h = ((heure % 24) + 24) % 24, i = AFFLUENCE.findIndex(([a]) => a > h), [a, p] = AFFLUENCE[i - 1], [b, q] = AFFLUENCE[i];
+  return melange(p, q, lisse(a, b, h));
+}
+
 type C3 = [number, number, number];
 export interface EtatCiel {
   /** 0 en plein jour, 1 en pleine nuit : allume phares, lampadaires et fenÃªtres. */

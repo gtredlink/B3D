@@ -45,7 +45,7 @@ const TEMPERAMENTS: Record<string, SpecPetarades> = {
   quaranta: COURSE, groupeb: { ...VIEUX_TURBO, chauffe: 1.5, force: 0.95, chance: 0.9, coups: 7, repos: 2, rupteur: 2.5, flamme: 1 },
   kaminari: VIEUX_TURBO, godai34: VIEUX_TURBO, saetta: VIEUX_TURBO, rallye: { ...VIEUX_TURBO, chance: 0.4 },
   berlinette: CARBURATEURS, bronco68: { ...CARBURATEURS, force: 0.5 }, kitsune_240: CARBURATEURS, tarn1800: CARBURATEURS, chamois: { ...CARBURATEURS, chance: 0.25, coups: 1 },
-  hachi: { ...CARBURATEURS, chance: 0.25 }, griffe19: { ...CARBURATEURS, chance: 0.22 }, isar23: { ...CARBURATEURS, chance: 0.25 }, heritage: { ...CARBURATEURS, chance: 0.3 },
+  hachi: { ...CARBURATEURS, chance: 0.25 }, griffe19: { ...CARBURATEURS, chance: 0.22 }, isar23: { ...CARBURATEURS, chance: 0.25 }, heritage: ATMO,
   zephyr_r: MODERNE, altair: MODERNE, gti: MODERNE, m4: MODERNE, kitsune: MODERNE, godai: MODERNE, quadri: MODERNE, avant_rs: MODERNE, corsaire: MODERNE, sterling: MODERNE, endurance: MODERNE, urus: MODERNE, vipere: MODERNE,
   isar343: ATMO, gt3rs: ATMO, supercar: ATMO, gransport: ATMO, tempete: ATMO, belcanto: ATMO, stingray: ATMO, muscle_v8: ATMO, kitsune_370: { ...ATMO, chance: 0.1 },
 };
@@ -57,6 +57,17 @@ MOTOS_A_FLAMMES.ouragan = { ...SPORTIVE, force: 0.5, chance: 0.22, passage: 0.18
 for (const id of ["supermotard", "chacal", "hyper950", "mono500", "roadster", "autour", "merle", "vagabonde", "trail", "brightway", "fleetway", "coyote", "custom", "mammouth", "goliath"]) MOTOS_A_FLAMMES[id] = GROS_COUPS;
 export const petaradesDe = (id: string): SpecPetarades | null => TEMPERAMENTS[id] ?? MOTOS_A_FLAMMES[id] ?? null;
 export const VOITURES_A_FLAMMES = Object.keys(TEMPERAMENTS), MOTOS_FLAMMES = Object.keys(MOTOS_A_FLAMMES);
+
+/** Motos à commande de boîte assistée : on monte les rapports gaz ouverts, l'allumage coupé quelques centièmes. Les autos à double embrayage au tempérament vif le font aussi ; les autres gardent leur seul « prrout » (`petDsg`, son.ts). */
+const SHIFTERS = new Set(["sportive", "r1_cp4", "panigale_v4", "triple", "guepard", "hyper950", "chacal", "autour", "bourdon", "epervier", "mouflon", "grue", "gypaete", "circaete", "aspic", "ouragan", "busard", "goliath", "hayase700", "hayase900", "libellule_400"]);
+export const aShifter = (f: { id: string; doubleEmbrayage?: boolean }) => SHIFTERS.has(f.id) || Boolean(f.doubleEmbrayage && TEMPERAMENTS[f.id]);
+/** Claquement de la coupure d'allumage au passage du rapport supérieur, 0 à 1 : rien sur un filet de gaz, sec à pleine charge près du rupteur. */
+export function claquementShifter(gaz: number, regime: number, alea = 0.5): number {
+  const g = Math.min(1, Math.max(0, (gaz - 0.2) / 0.8)), r = Math.min(1, Math.max(0, (regime - 0.25) / 0.7));
+  return g <= 0 || r <= 0 ? 0 : Math.min(1, (0.1 + 0.9 * g * r ** 1.4) * (0.85 + 0.3 * alea));
+}
+/** Une flamme accompagne parfois un passage franc, échappement brûlant. */
+export const flammeShifter = (force: number, chaleur: number, alea: number) => force > 0.55 && chaleur > 0.6 && alea < 0.14;
 
 /** Régimes, en part du rupteur : armement en charge, lever de pied qui déclenche, fin de salve. */
 export const SEUILS_PETARADES = { charge: 0.55, lever: 0.5, fin: 0.36, butee: 0.975 } as const;

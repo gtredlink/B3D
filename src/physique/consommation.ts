@@ -7,11 +7,6 @@
 import { borne, lisse } from "./maths.ts";
 import { voixDe } from "../audio/voix.ts";
 
-/** Cylindrées (cm³) des modèles dont la description ne la donne pas. */
-const CYLINDREES: Record<string, number> = {
-  citadine: 1000, coupe: 2000, berline_l6: 2998, rallye: 2457, mistral: 1498, zephyr_r: 1996, altair: 2480, groupeb: 2110, m4: 2993,
-  ambassade: 1991, tribu: 1498, massif: 1984, baroudeur: 1996, colosse: 5200,
-};
 /** À carburateur : rendement d'époque, mélange riche, et pas de coupure au lever de pied. */
 const CARBURATEUR = new Set(["chamois", "berlinette", "bronco68", "kitsune_240"]);
 
@@ -37,7 +32,7 @@ export function profilConso(f: FicheConso, genre: "moto" | "voiture"): ProfilCon
   if (!p) {
     const v = voixDe(f.architecture, genre), diesel = v.type === "diesel", deuxTemps = v.type.endsWith("2t"), carburateur = CARBURATEUR.has(f.id);
     // Sans cylindrée connue : celle qu'il faut pour ce couple (100 N·m par litre, 160 en suralimenté)
-    const cm3 = CYLINDREES[f.id] ?? (v.cylindree || Math.max(...f.couple.map((c) => c[1])) / (v.suralimente || v.compresseur ? 0.16 : 0.1));
+    const cm3 = (v.cylindree || Math.max(...f.couple.map((c) => c[1])) / (v.suralimente || v.compresseur ? 0.16 : 0.1));
     // `consoSpecifique` est celle du meilleur point, frottements compris (environ 12 %) ; un diesel fait 18 % de mieux.
     const gParKwh = f.consoSpecifique * (diesel ? 0.82 : 1) * (carburateur ? 1.2 : 1) * 0.88;
     p = { balayage: cm3 * 1e-6 / (deuxTemps ? 2 * Math.PI : 4 * Math.PI), parLitre: (3.6e6 * (diesel ? 835 : 745)) / gParKwh, accessoires: genre === "voiture" ? 500 : 80 + 0.12 * cm3, diesel, carburateur, deuxTemps, ralenti: f.ralenti };

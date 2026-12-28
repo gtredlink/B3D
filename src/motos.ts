@@ -178,7 +178,7 @@ export const ROADSTER: FicheMoto = {
   raideurAvant: 19000, raideurArriere: 24000,
   amortAvant: 1500, amortArriere: 1900,
   scx: 0.40,
-  couple: [[0, 30], [1500, 50], [3000, 63], [5000, 72], [7000, 80], [8500, 82], [10000, 77], [11000, 66], [12000, 45]],
+  couple: [[0, 32], [1500, 53], [3000, 66], [5000, 75], [6500, 83], [7750, 86], [8500, 84.8], [9250, 82.8], [10200, 73], [11000, 60], [12000, 38]],
   ralenti: 1300, zoneRouge: 10500, rupteur: 11500, inertieMoteur: 0.022,
   primaire: 1.75, rapports: [2.85, 2.05, 1.62, 1.35, 1.17, 1.04], finale: 2.75,
   freinAvant: 1050, freinArriere: 420, coupleEmbrayage: 150,
@@ -214,7 +214,7 @@ export const TRAIL: FicheMoto = {
 
 /** 6. Custom V-Twin 1200 cm³ : basse, lourde, empattement long, couple gras sans effet dragster. */
 export const CUSTOM: FicheMoto = {
-  id: "custom", nom: "Prairie 1200", categorie: "Custom", architecture: "V-Twin 1 200 cm³",
+  id: "custom", nom: "Prairie 1200", categorie: "Custom", architecture: "V-Twin 45° 1 200 cm³",
   description: "V-Twin 45° coupleux et posé, assise basse, commandes avancées et gros grondement grave.",
   typeSon: "vtwin", freinMoteur: 1.45,
   visuel: { style: "custom", couleur: 0x262934, accent: 0xb4bcc8, jantes: 0xc2c8d2, piloteCouleur: 0x3b3532 },

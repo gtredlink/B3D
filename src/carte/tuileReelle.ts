@@ -1,32 +1,37 @@
 /**
- * Format des cartes réelles : `index.json` et une tuile `est_nord.json` par kilomètre Lambert-93 (coin sud-ouest, en km).
- * Repère du jeu : x = est − origine.e, z = origine.n − nord, en mètres ; l'origine est fixe pour toute la carte.
- * Dans une tuile, x et z partent de son coin nord-ouest. Longueurs en cm (routes, nœuds), dm (bâtiments, eaux) ; altitudes en cm.
- * Identifiants globaux et stables : nœud = « est_nord » en mètres Lambert-93, route = plus petit identifiant IGN de ses tronçons.
+ * Format des cartes réelles : `index.json`, une tuile `est_nord.json` par kilomètre (coin sud-ouest, en km, UTM 32 nord) et le tracé
+ * `circuit.json`. Repère du jeu : x = est − origine.e, z = origine.n − nord, en mètres ; l'origine est au centre du cadre carré.
  */
 export const TAILLE_TUILE = 1000;
-export const codes = { champ: 0, jardin: 1, dense: 2, bois: 3, haie: 4, eau: 5 } as const;
-export const SURFACES = ["bitume", "paves", "gravier", "terre"] as const;
+export const codes = { champ: 0, pre: 1, dense: 2, bois: 3, haie: 4 } as const;
 export interface TuileReelle {
   v: 1;
   /** Relief tous les 20 m, bords compris (51 × 51), en 1/20 m, écarts successifs, du nord au sud. */
   h: number[];
   /** Occupation du sol, cases de 10 m (100 × 100), codée par répétitions : « 12a » = douze cases de code 0. */
   sol: string;
-  noms: string[];
-  /** id, x, z, y, rayon du plateau (dm), rayon moyen d'anneau (dm, 0 = croisement), feux, nom, nombre de bras. */
-  noeuds: [string, number, number, number, number, number, 0 | 1, number, number][];
-  /** id, nœud de départ, d'arrivée, rang du morceau, nombre de morceaux, largeur (dm), voies, drapeaux (1 sens unique, 2 terre-plein), km/h, surface, niveau, importance, nom, lieu, points x z y : le premier, puis des écarts d'écarts (pas constant, donc petits nombres). */
-  routes: [string, string, string, number, number, number, number, number, number, number, number, number, number, number, number[]][];
-  /** Par bâtiment : x, z, cap (°), largeur, profondeur, hauteur (dm), style (0 maison, 1 immeuble, 2 hangar, 3 tour, 4 église). */
+  /** Par bâtiment : x, z depuis le coin nord-ouest (dm), cap (°), largeur, profondeur, hauteur (dm), style (0 maison, 1 immeuble, 2 hangar). */
   bat: number[];
-  /** Altitude (cm), puis contour. */
-  eaux: number[][];
-  /** Genre (0 station, 1 garage, 2 relais), route, rang du point, côté, nom, complément. */
-  services: [0 | 1 | 2, string, number, 1 | -1, string, string][];
 }
 export interface IndexReel {
   v: 1; id: string; nom: string; origine: { e: number; n: number }; cote: number; tuiles: string[]; sources: string[];
-  departs: { id: string; nom: string; zone: string; x: number; z: number; cap: number }[];
-  lieux: { nom: string; x: number; z: number; rang: number }[];
+  /** Relief grossier (m) de tout le cadre, du nord au sud : l'horizon au-delà des tuiles. */
+  loin: { pas: number; h: number[] };
+}
+/** Tracé fermé d'un circuit, à pas constant, dans le sens de la course ; le dernier point précède le premier. */
+export interface TraceCircuit {
+  v: 1;
+  /** x, z, y en mm : premier point, puis écarts, puis écarts d'écarts. */
+  pts: number[];
+  /** Dévers (‰, positif si la droite est plus haute) et demi-largeur (cm), par point, en écarts successifs. */
+  devers: number[]; demi: number[];
+  /** Virages en cuvette : points i0..i1, côté du creux (1 droite), pente ajoutée (‰) entre d0 et d1 mètres de l'axe. */
+  cuvettes: { i0: number; i1: number; cote: 1 | -1; d0: number; d1: number; pente: number[] }[];
+  /** Portions nommées : premier point, nom, vitesse indicative (km/h). */
+  portions: [number, string, number][];
+  /** Ligne de départ et d'arrivée, puis fins de secteur (points). */
+  ligne: number; secteurs: number[];
+  aires: { genre: "station" | "garage"; i: number; cote: 1 | -1; nom: string }[];
+  /** Passerelles au-dessus de la piste : x, z, cap (rad), longueur, largeur, altitude du tablier. */
+  ponts: [number, number, number, number, number, number][];
 }

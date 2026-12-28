@@ -562,32 +562,47 @@ function fumee() {
   return m;
 }
 
-/** Traces de gomme et fumée. */
+/** Grains pleins : mottes, boue, gravillons. */
+function grains() {
+  const m = new THREE.PointsMaterial({ size: 0.085, vertexColors: true, alphaTest: 0.5 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <logdepthbuf_vertex>", "gl_PointSize = clamp(gl_PointSize * (0.6 + 0.8 * fract(float(gl_VertexID) * 0.618)), 1.5, 16.0);\n#include <logdepthbuf_vertex>");
+    s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\nif (length(gl_PointCoord - 0.5) > 0.5) discard;");
+  };
+  return m;
+}
+const GOMME = new THREE.Color(0x17181d);
+
+/** Traces de gomme et de terre, fumée, poussière, mottes. */
 export class Effets {
   private traces: THREE.InstancedMesh; private iT = 0;
   private points: THREE.Points; private vie: Float32Array; private vit: Float32Array; private iP = 0;
   private N = 420; private derniers: P3[] = [];
+  /** Mottes de terre et éclaboussures de boue : grains pleins qui retombent. */
+  private mottes: THREE.Points; private M = 260; private iM = 0; private vieM = new Float32Array(260); private vitM = new Float32Array(260 * 3);
   constructor(scene: THREE.Scene) {
     this.traces = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 0.5).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x17181d, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 1400);
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 1400);
     this.traces.frustumCulled = false; this.traces.count = 0; scene.add(this.traces);
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.N * 3).fill(-999), 3));
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.N * 3), 3));
     this.vie = new Float32Array(this.N); this.vit = new Float32Array(this.N * 3);
     this.points = new THREE.Points(g, fumee());
     this.points.frustumCulled = false; scene.add(this.points);
+    const gm = new THREE.BufferGeometry(); gm.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.M * 3).fill(-999), 3)); gm.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.M * 3), 3));
+    this.mottes = new THREE.Points(gm, grains()); this.mottes.frustumCulled = false; scene.add(this.mottes);
   }
   /** Une même roue ne remarque pas deux fois le même endroit. Posée au-dessus de la chaussée affichée (jusqu'à 4 cm plus haute que le sol physique), sinon la trace disparaît près de la caméra. */
-  trace(x: number, y: number, z: number, cap: number, roue: number) {
+  trace(x: number, y: number, z: number, cap: number, roue: number, couleur = GOMME) {
     const p = this.derniers[roue]; if (p && Math.hypot(p[0] - x, p[2] - z) < 0.3) return; this.derniers[roue] = [x, y, z];
-    this.traces.setMatrixAt(this.iT, place([x, y + 0.05, z], [0, -cap, 0]));
+    this.traces.setMatrixAt(this.iT, place([x, y + 0.05, z], [0, -cap, 0])); this.traces.setColorAt(this.iT, couleur); this.traces.instanceColor!.needsUpdate = true;
     this.iT = (this.iT + 1) % 1400; this.traces.count = Math.max(this.traces.count, this.iT); this.traces.instanceMatrix.needsUpdate = true;
   }
   vider() {
     this.iT = 0;
     this.traces.count = 0;
     this.derniers = [];
-    this.vie.fill(0);
+    this.vie.fill(0); this.vieM.fill(0); (this.mottes.geometry.getAttribute("position").array as Float32Array).fill(-999); this.mottes.geometry.getAttribute("position").needsUpdate = true;
     const p = this.points.geometry.getAttribute("position");
     for (let i = 0; i < this.N; i++) p.setY(i, -999);
     p.needsUpdate = true;
@@ -597,7 +612,22 @@ export class Effets {
     this.points.geometry.getAttribute("position").setXYZ(i, x, y, z); couleur.toArray(this.points.geometry.getAttribute("color").array as Float32Array, i * 3);
     this.points.geometry.getAttribute("color").needsUpdate = true; this.vit.set(v, i * 3);
   }
-  avancer(dt: number) {
+  /** Motte projetée par une roue : elle suit une cloche et disparaît en touchant le sol. */
+  projeter(x: number, y: number, z: number, v: P3, couleur: THREE.Color) {
+    const i = this.iM, g = this.mottes.geometry, teinte = 0.8 + Math.random() * 0.35; this.iM = (i + 1) % this.M; this.vieM[i] = 1.2; this.vitM.set(v, i * 3);
+    g.getAttribute("position").setXYZ(i, x, y, z); g.getAttribute("color").setXYZ(i, couleur.r * teinte, couleur.g * teinte, couleur.b * teinte); g.getAttribute("color").needsUpdate = true;
+  }
+  private retomber(dt: number, sol: (x: number, z: number) => number) {
+    const p = this.mottes.geometry.getAttribute("position"), w = this.vitM; let actif = false;
+    for (let i = 0; i < this.M; i++) if (this.vieM[i] > 0) {
+      actif = true; const k = i * 3, x = p.getX(i) + w[k] * dt, y = p.getY(i) + w[k + 1] * dt, z = p.getZ(i) + w[k + 2] * dt; w[k + 1] -= 9.81 * dt; this.vieM[i] -= dt;
+      // Le sol n'est relu qu'en fin de chute
+      if (this.vieM[i] <= 0 || (w[k + 1] < -1 && y < sol(x, z))) { this.vieM[i] = 0; p.setY(i, -999); } else p.setXYZ(i, x, y, z);
+    }
+    if (actif) p.needsUpdate = true;
+  }
+  avancer(dt: number, sol: (x: number, z: number) => number) {
+    this.retomber(dt, sol);
     const p = this.points.geometry.getAttribute("position");
     for (let i = 0; i < this.N; i++) if (this.vie[i] > 0) {
       this.vie[i] -= dt;

@@ -17,6 +17,7 @@ import { NIVEAUX, type Aides } from "./aides.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
 import { Pilote, amortiDirection } from "./pilote.ts";
 import { effetGlissade, effetTemperature, forcePneu, type Effort } from "./pneu.ts";
+import { COIN_MOTO } from "./collisions.ts";
 import { COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, type Sol, type Vehicule } from "./vehicule.ts";
 
 export { COMMANDES_NEUTRES, PAS, type Commandes, type LecteurSol, type Sol };
@@ -82,6 +83,9 @@ export class Moto implements Vehicule {
   private modAbsAv = 1; private modAbsAr = 1; private modTc = 1;
 
   burn = false;
+  /** Le pilote recule la moto avec les pieds, moteur au point mort ; `foulee` : avancement de la marche, rad. */
+  recul = false; foulee = 0;
+  private freinRelache = false; private arret = 0; private poussee = 0;
   /** Dégâts partagés avec le jeu : moteur cassé, puissance réduite, guidon tordu. */
   degats: EtatDegats | null = null;
   /** Effets d'un entretien en retard : 1 partout quand le véhicule est suivi. */
@@ -116,7 +120,7 @@ export class Moto implements Vehicule {
   get panneSeche() { return this.consoFacteur > 0 && this.carburant <= 1e-4; }
   get pressionTurbo() { return 0; }
   get electrique() { return Boolean(this.fiche.electrique); }
-  get gabarit() { return { demiLargeur: 0.36, demiLongueur: 1.02, inertie: 1e6 }; } // un choc ne la fait pas pivoter : elle rebondit ou tombe
+  get gabarit() { return { demiLargeur: 0.36, demiLongueur: 1.02, inertie: 1e6, coin: COIN_MOTO }; } // un choc ne la fait pas pivoter : elle rebondit ou tombe
 
   remplir(litres: number): number {
     const ajout = Math.max(0, Math.min(litres, this.fiche.reservoir - this.carburant));
@@ -156,6 +160,7 @@ export class Moto implements Vehicule {
     this.pilote.oublier();
     this.boite.oublier(); this.dtBoite = 0;
     this.chute = false; this.raisonChute = ""; this.tempsChute = 0;
+    this.recul = this.freinRelache = false; this.arret = this.poussee = 0;
     this.rapport = 1;
     if (vitesse > 1) {
       while (this.rapport < f.rapports.length && this.roueAr * this.demult(this.rapport) * RPM > f.rupteur * 0.57) this.rapport++;
@@ -184,9 +189,32 @@ export class Moto implements Vehicule {
     this.chute = true; this.raisonChute = raison; this.tempsChute = 0;
   }
 
+  /** Comme en voiture : un nouvel appui sur le frein, une fois à l'arrêt, fait reculer. Le pilote pousse au sol tant qu'on appuie ; les gaz remettent la première. */
+  private pousserAuPied(cmd: Commandes, dt: number): Commandes {
+    this.poussee = 0;
+    if (this.rapport !== 0) this.recul = false;
+    const lent = Math.abs(this.u) < 0.5;
+    if (!this.recul) {
+      if (!lent || this.chute) this.freinRelache = false; else if (cmd.freinAvant < 0.1) this.freinRelache = true;
+      this.arret = lent && !this.chute && this.freinRelache && cmd.freinAvant > 0.3 && cmd.gaz < 0.1 ? this.arret + dt : 0;
+      if (this.arret < 0.25) return cmd;
+      this.recul = true; this.rapport = 0; this.arret = 0;
+    }
+    if (this.chute || cmd.gaz > 0.05) { this.recul = this.freinRelache = false; if (!this.chute) this.rapport = 1; return cmd; }
+    if (cmd.freinAvant < 0.12) return { ...cmd, freinAvant: 0.25, freinArriere: 0.6 }; // il pose les pieds
+    // Petits pas : la poussée vient à chaque appui de pied. 260 N au plus, une forte pente l'arrête.
+    this.foulee += Math.max(0.35, Math.abs(this.u)) * dt * 6;
+    const allure = -(0.75 + 0.3 * Math.abs(Math.sin(this.foulee))) * melange(0.6, 1, cmd.freinAvant);
+    this.poussee = borne((allure - this.u) * this.masse * 2.5, -260, 160);
+    // La pente emporte la moto, dans un sens ou dans l'autre : il serre le frein pour rester au pas.
+    const file = Math.max(allure - 0.15 - this.u, this.u - 0.1), retenue = borne(file * 1.6, 0, 0.8);
+    return { ...cmd, freinAvant: retenue, freinArriere: retenue, gaz: 0, poids: 0 };
+  }
+
   pas(cmd: Commandes, sol: LecteurSol, dt = PAS) {
+    const demande = cmd; cmd = this.pousserAuPied(cmd, dt);
     // À l'arrêt, le pilote garde le pied sur le frein : la moto ne repart pas toute seule dans la pente.
-    if (this.aides.equilibre && cmd.gaz < 0.02 && Math.abs(this.u) < 0.7 && cmd.freinArriere < 0.6) cmd = { ...cmd, freinArriere: 0.6, freinAvant: Math.max(cmd.freinAvant, 0.25) };
+    if (cmd === demande && this.aides.equilibre && cmd.gaz < 0.02 && Math.abs(this.u) < 0.7 && cmd.freinArriere < 0.6) cmd = { ...cmd, freinArriere: 0.6, freinAvant: Math.max(cmd.freinAvant, 0.25) };
     const f = this.fiche, m = this.masse;
     const b = f.cgArriere, a = f.empattement - b, h = f.cgHauteur;
     const sc = Math.sin(this.cap), cc = Math.cos(this.cap);
@@ -257,7 +285,7 @@ export class Moto implements Vehicule {
     // --- Bilan dans le plan du sol
     // Terrain meuble (herbe, sable, neige) : le pneu s'enfonce et la moto se freine, bien moins avec des crampons.
     const mou = this.mou = Math.max(lisse(0.045, 0.075, this.solAv.roulement), lisse(0.045, 0.075, this.solAr.roulement)) * (1 - 0.85 * (f.adherenceTerre ?? 0));
-    const enfonce = mou * (0.07 + 0.05 * lisse(4, 18, Math.abs(this.u)));
+    const enfonce = mou * (this.solAr.gras ? 0.4 : 1) * (0.07 + 0.05 * lisse(4, 18, Math.abs(this.u)));
     const roulement = -Math.sign(this.u) * lisse(0, 0.3, Math.abs(this.u))
       * (nAv * (this.solAv.roulement + enfonce) + nAr * (this.solAr.roulement + enfonce));
     let frot = 0;
@@ -266,7 +294,7 @@ export class Moto implements Vehicule {
     if (depasse > 0) frot = Math.min(depasse * 9000, 0.35 * m * G);
     const pAv = Math.min(nAv, 1.8 * statAv), pAr = Math.min(nAr, 1.8 * statAr), bordLong = pAv * arAv.long + pAr * arAr.long;
     const sommeX = fxAv * cd - fyAv * sd + fxAr + airLong + roulement - m * G * Math.sin(this.penteLong)
-      - frot * 0.4 * Math.sign(this.u) - bordLong;
+      - frot * 0.4 * Math.sign(this.u) - bordLong + this.poussee;
     const bordAv = -pAv * arAv.lat, bordAr = -pAr * arAr.lat;
     const pneusY = fxAv * sd + fyAv * cd + fyAr + bordAv + bordAr;
     const sommeY = pneusY + airLat - m * G * Math.sin(this.devers);
@@ -382,6 +410,10 @@ export class Moto implements Vehicule {
 
   /** Couple au guidon : direct sans aide, ou calculé pour atteindre l'angle voulu avec l'aide. */
   private piloter(cmd: Commandes, dt: number) {
+    if (this.recul) { // au pas en arrière, on tourne le guidon à la main, moto droite
+      this.angleVoulu = 0; this.decalagePilote *= Math.exp(-4 * dt);
+      this.coupleGuidon = borne(-90 * (this.guidon - borne(cmd.direction, -1, 1) * 0.5), -30, 30) - 5 * this.guidonV; return;
+    }
     const f = this.fiche, u = Math.max(Math.abs(this.u), 1);
     const versAngle = borne(cmd.direction, -1, 1);
     const cibleCorps = this.aides.equilibre
@@ -438,7 +470,7 @@ export class Moto implements Vehicule {
     const demult = this.demult(this.rapport);
     const entree = this.roueAr * demult;
 
-    if (this.aides.boiteAuto && f.rapports.length > 1 && this.coupure <= 0 && this.attente <= 0) {
+    if (this.aides.boiteAuto && !this.recul && f.rapports.length > 1 && this.coupure <= 0 && this.attente <= 0) {
       const sens = this.boite.choisir({
         // En wheeling, on tient le rapport : passer la vitesse ferait retomber la roue.
         regime: entree * RPM, rapport: this.rapport, demult: (r) => this.demult(r), gaz: cmd.poids < -0.3 ? 1 : cmd.gaz, frein: cmd.freinAvant,

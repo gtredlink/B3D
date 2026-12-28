@@ -1,5 +1,6 @@
 /** Contrats communs pour la piste d'essai et le grand monde ouvert procédural. */
 import type { FeuxNoeud } from "./feux.ts";
+import type { PointsCircuit } from "./circuit.ts";
 import type { ComplementReel } from "./mondeReel.ts";
 import type { Obstacle } from "../chocs.ts";
 import type { Concession } from "../concessions.ts";
@@ -59,6 +60,17 @@ export interface TronconRoute {
    * interrompu sur les coupures [s0, s1] (bitumées, pour le demi-tour). Les voies sont décalées de `demi` de part et d'autre.
    */
   terrePlein?: { demi: number; coupures: { s0: number; s1: number }[] };
+  /** Circuit fermé : ce qui varie point par point, et la place du tronçon dans le tour. */
+  piste?: PisteRoute;
+}
+
+export interface PisteRoute {
+  /** Rang et abscisse du premier point dans le tour. */
+  i0: number; s0: number;
+  /** Demi-largeur de la chaussée (m) et pente de l'axe, par point. */
+  demi: Float32Array; pentes: Float32Array;
+  /** Bande intérieure relevée : pente ajoutée au dévers entre d0 et d1 mètres de l'axe, du côté `cote` (1 droite). */
+  cuvette?: { cote: 1 | -1; d0: number; d1: number; pente: Float32Array };
 }
 
 export interface PointDepart {
@@ -122,11 +134,11 @@ export interface DonneesMonde {
   departs: PointDepart[];
   noeuds: NoeudMonde[];
   /** Arbres d'alignement et de placette de Port-Azur (e = échelle). */
-  arbres?: { x: number; z: number; e: number }[];
+  arbres?: { x: number; z: number; e: number; pin?: boolean }[];
   longueurTotale: number;
   hauteurNaturelle: (x: number, z: number) => number;
   lireBiome: (x: number, z: number, y?: number) => Biome;
-  /** Carte réelle : compléments propres aux tuiles IGN + OpenStreetMap. */
+  /** Carte réelle : compléments tirés des tuiles relevées. */
   reel?: ComplementReel;
 }
 
@@ -162,6 +174,8 @@ export interface DecorRoutier {
   /** Zébras des divergents et convergents : quadrilatères de peinture (4 sommets x, y, z à la suite). */
   zebras: number[][];
   /** Séparateur central en béton des 2×2 voies (segments le long de l'axe, hors coupures et carrefours). */
+  /** Glissières d'un circuit : mêmes segments que `rails`, dessinées d'un ruban continu. */
+  glissieres: SegmentRail[];
   separateurs: { x1: number; z1: number; y1: number; x2: number; z2: number; y2: number }[];
   /** Glissières : un segment entre deux poteaux ; `n1`, `n2` = normales vers la chaussée, `deb` et `fin` = extrémités enterrées. */
   rails: SegmentRail[];
@@ -191,10 +205,14 @@ export interface Carte {
   autour(x: number, z: number): Obstacle[];
   zoneEn(x: number, z: number): string;
   estDansEau?(x: number, z: number): boolean;
-  /** Altitude de l'eau en (x, z), si ce n'est pas la mer. */
-  niveauEau?(x: number, z: number): number | null;
   /** Sources à citer sur la grande carte. */
   readonly mention?: string;
+  /** Circuit fermé à parcourir contre la montre, dans un seul sens. */
+  readonly circuit?: { points: PointsCircuit; ligne: number; secteurs: readonly number[] };
+  /** Surface relevée d'une carte réelle, en km². */
+  readonly superficie?: number;
+  /** Vrai hors de la zone relevée d'une carte réelle. */
+  horsZone?(x: number, z: number): boolean;
   lireBiome?(x: number, z: number): Biome;
   /** Distance (m) au bord revêtu de la route au sol la plus proche, négative sur la chaussée ; Infinity au-delà de ~45 m. */
   bordRoute?(x: number, z: number, saufRouteId?: string): number;

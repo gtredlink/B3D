@@ -122,6 +122,24 @@ export const COULEURS_ACCENT: readonly { nom: string; hex: number }[] = [
   { nom: "Bleu", hex: 0x2b6cb0 },
 ];
 
+/** Livrées complètes de certaines motos : peinture, filets et jantes pensés ensemble, vendues d'un bloc. */
+export interface Livree { nom: string; couleur: number; accent: number; jantes: number }
+export const PRIX_LIVREE = 700;
+export const LIVREES: Record<string, readonly Livree[]> = {
+  mainate: [{ nom: "Jaune et violet", couleur: 0xf0b51c, accent: 0x4b2f7d, jantes: 0x4b2f7d }, { nom: "Bleu électrique", couleur: 0x1f49b6, accent: 0xe6e8ea, jantes: 0x1a1b1f }, { nom: "Noir et or", couleur: 0x17181b, accent: 0xc9a13b, jantes: 0xb08a35 }, { nom: "Fumée", couleur: 0x8b9095, accent: 0x1c1d21, jantes: 0x1a1b1f }],
+  rollier: [{ nom: "Vert anglais", couleur: 0x173f2d, accent: 0xd1a54a, jantes: 0x17181b }, { nom: "Bleu course", couleur: 0x18407e, accent: 0xf1efe8, jantes: 0x17181b }, { nom: "Noir filets or", couleur: 0x15161a, accent: 0xc9a13b, jantes: 0x17181b }],
+  triple: [{ nom: "Nuit cyan", couleur: 0x25282d, accent: 0x5fd3dc, jantes: 0x47c3cf }, { nom: "Gris orage", couleur: 0x8d949c, accent: 0xe8432a, jantes: 0xd63a22 }],
+  mesange_mt: [{ nom: "Bleu course", couleur: 0x1a3fa8, accent: 0x15171b, jantes: 0x2456d6 }, { nom: "Gris orage", couleur: 0x8d949c, accent: 0xe8432a, jantes: 0xd63a22 }],
+  supersport600: [{ nom: "Blanc et rouge", couleur: 0xf0f1f3, accent: 0xc8202a, jantes: 0xc9a13b }, { nom: "Noir et or", couleur: 0x15171b, accent: 0xc9a13b, jantes: 0xc9a13b }],
+  r1_cp4: [{ nom: "Blanc et rouge", couleur: 0xf0f1f3, accent: 0xc8202a, jantes: 0x17181b }, { nom: "Noir et or", couleur: 0x15171b, accent: 0xc9a13b, jantes: 0xc9a13b }],
+  sportive: [{ nom: "Blanc, bleu et or", couleur: 0xf0f1f3, accent: 0x1f4fa0, jantes: 0xc9a13b }, { nom: "Noir mat", couleur: 0x1b1c20, accent: 0xc8202a, jantes: 0xc8202a }],
+  panigale_v4: [{ nom: "Blanc, jantes rouges", couleur: 0xeff0f2, accent: 0xc4141b, jantes: 0xc4141b }, { nom: "Noir et rouge", couleur: 0x1a1b1f, accent: 0xc4141b, jantes: 0x1a1b1f }],
+  vagabonde: [{ nom: "Rouge et blanc", couleur: 0xb51e23, accent: 0xf1efe8, jantes: 0x1b1d21 }, { nom: "Noir et jaune", couleur: 0x1b1c20, accent: 0xf2b417, jantes: 0x1b1d21 }],
+  hirondelle: [{ nom: "Noir filets or", couleur: 0x15161a, accent: 0xc9a13b, jantes: 0xc3c8ce }, { nom: "Vert kaki", couleur: 0x565c40, accent: 0xe9e7dc, jantes: 0x1b1c20 }],
+  bonneville: [{ nom: "Rouge et argent", couleur: 0x9d1b22, accent: 0xd8dce2, jantes: 0xc3c8ce }, { nom: "Vert et crème", couleur: 0x1c4a36, accent: 0xf1e9d2, jantes: 0xc3c8ce }],
+  custom: [{ nom: "Orange et noir", couleur: 0xc4551b, accent: 0x15161a, jantes: 0x1b1c20 }, { nom: "Bleu et crème", couleur: 0x21406b, accent: 0xf1e9d2, jantes: 0xc3c8ce }],
+};
+
 export interface PreparationVehicule {
   pieces: Record<CategoriePiece, number>;
   /** Niveau max acheté (0..3) par catégorie : redescendre et remonter reste gratuit. */
@@ -210,7 +228,7 @@ export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehi
       ...base.visuel,
       couleur: typeof prep.couleur === "number" ? prep.couleur : base.visuel.couleur,
       jantes: typeof prep.jantes === "number" ? prep.jantes : base.visuel.jantes,
-      accent: typeof prep.accent === "number" ? prep.accent : base.visuel.accent,
+      accent: typeof prep.accent === "number" ? prep.accent : typeof prep.couleur === "number" ? accentAssorti(base.visuel, prep.couleur) : base.visuel.accent,
     },
     masse: Math.round(base.masse * fm),
     inertieRoulis: base.inertieRoulis * fm,
@@ -233,6 +251,24 @@ export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehi
     pneuAvant: { ...base.pneuAvant, mu: base.pneuAvant.mu * fMu, derive: base.pneuAvant.derive * fDer, glissement: base.pneuAvant.glissement * fDer },
     pneuArriere: { ...base.pneuArriere, mu: base.pneuArriere.mu * fMu, derive: base.pneuArriere.derive * fDer, glissement: base.pneuArriere.glissement * fDer },
   };
+}
+
+/** Écart visible entre deux teintes, 0 à 1 (la clarté compte le plus). */
+export function ecartTeintes(a: number, b: number): number {
+  const d = (s: number) => (((a >> s) & 255) - ((b >> s) & 255)) / 255, r = d(16), v = d(8), l = d(0);
+  return Math.min(1, Math.hypot(0.62 * r, 0.85 * v, 0.42 * l) + 0.35 * Math.abs(0.3 * r + 0.59 * v + 0.11 * l));
+}
+const ACCENTS_SECOURS = [0xf1efe8, 0x17191d, 0xc4141b, 0xd1a54a] as const;
+/**
+ * Décor d'une moto repeinte : la livrée d'origine garde ses filets et ses deux tons. S'ils se confondent avec la nouvelle peinture,
+ * ils prennent la teinte qui tranche, au lieu de laisser un réservoir uni. Un modèle uni d'origine le reste.
+ */
+export function accentAssorti(origine: { couleur: number; accent: number }, couleur: number): number {
+  if (origine.accent === origine.couleur) return couleur;
+  const requis = Math.min(0.3, 0.8 * ecartTeintes(origine.couleur, origine.accent));
+  if (ecartTeintes(couleur, origine.accent) >= requis) return origine.accent;
+  // La teinte d'origine du réservoir passe dans les filets si elle tranche : la livrée s'inverse.
+  return ecartTeintes(couleur, origine.couleur) > 0.35 ? origine.couleur : ACCENTS_SECOURS.find((c) => ecartTeintes(couleur, c) > 0.45) ?? 0xf1efe8;
 }
 
 /** Applique une préparation à une fiche voiture SANS muter l'objet d'origine. */
@@ -497,6 +533,20 @@ export class GestionnaireGarage {
     prep.pieces[cat] = n;
     if (n > (prep.debloque[cat] ?? 0)) prep.debloque[cat] = n;
     this.sauver();
+    return { ok: true };
+  }
+
+  /** Le décor complet est-il déjà payé, pièce par pièce ou d'un bloc ? */
+  livreeAcquise(genre: GenreVehicule, id: string, l: Livree) {
+    const p = this.preparation(genre, id); return p.couleursAchetees.includes(l.couleur) && p.accentsAchetes.includes(l.accent) && p.jantesAchetees.includes(l.jantes);
+  }
+  acheterLivree(genre: GenreVehicule, id: string, l: Livree): { ok: boolean; raison?: string } {
+    const p = this.preparation(genre, id), prix = remiser(PRIX_LIVREE, this.tarif);
+    if (!this.livreeAcquise(genre, id, l)) {
+      if (!this.depenser(prix)) return { ok: false, raison: `Crédits insuffisants (${prix} €)` };
+      for (const [liste, v] of [[p.couleursAchetees, l.couleur], [p.accentsAchetes, l.accent], [p.jantesAchetees, l.jantes]] as const) if (!liste.includes(v)) liste.push(v);
+    }
+    p.couleur = l.couleur; p.accent = l.accent; p.jantes = l.jantes; this.sauver();
     return { ok: true };
   }
 

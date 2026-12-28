@@ -17,6 +17,15 @@ export function vitesses(f: Fiche) {
   return { rapports, air: v * 3.6 };
 }
 
+/** Repères relevés sur les moteurs d'origine : [régime de puissance maxi, régime de couple maxi, nombre de rapports] ; 0 : non contrôlé. Un réglage de chronos ne doit pas les déplacer. */
+const REPERES: Record<string, readonly [number, number, number]> = {
+  moineau: [12500, 10000, 6], gerboise: [0, 0, 6], roadster: [9250, 7750, 6], epervier: [9000, 8050, 6], bourdon: [10750, 9000, 6], mouflon: [7750, 6250, 6], busard: [9500, 7200, 6], grue: [11000, 9250, 6],
+  merle: [8000, 6000, 6], daytona: [12500, 11900, 6], libellule_400: [14500, 13000, 6], pelerin: [14500, 12500, 6], bonneville: [7400, 3750, 5],
+  "4x4": [6400, 4800, 5], groupeb: [7500, 5500, 6], gransport: [8500, 7000, 7], tempete: [8500, 6750, 7], stingray: [8400, 6300, 8], vipere: [6000, 4800, 6], colosse: [6000, 4250, 10],
+  hachi: [6600, 5200, 5], berlinette: [6000, 5000, 5], chamois: [5800, 3000, 4], kitsune_240: [5600, 4400, 5], fjord: [5400, 2500, 5], brise: [7000, 0, 6], kaminari: [5600, 4800, 6], onyx: [7000, 3700, 6], kitsune_370: [7000, 5200, 6], mulet: [6000, 4000, 5],
+  s16: [6000, 4100, 5], supercar: [0, 0, 7], corsaire: [0, 0, 7], sterling: [0, 0, 8], quadri: [0, 0, 8], m4: [0, 0, 8], berline_l6: [0, 0, 8], endurance: [0, 0, 8], riviera: [0, 0, 9], ambassade: [0, 0, 9], baroudeur: [0, 0, 10], facteur: [0, 0, 5], atelier: [0, 0, 6], heritage: [0, 0, 6],
+};
+
 /** Anomalies de la fiche, en clair ; liste vide si tout se tient. */
 export function anomaliesFiche(f: Fiche): string[] {
   const out: string[] = [], dire = (ok: boolean, t: string) => { if (!ok) out.push(t); }, moto = "pilote" in f && !("carrosserie" in f.visuel);
@@ -25,14 +34,27 @@ export function anomaliesFiche(f: Fiche): string[] {
   dire(f.rapports.every((k, i) => !i || k < f.rapports[i - 1]), "rapports de boîte dans le désordre");
   // Chiffres annoncés dans le texte : ils doivent être ceux de la courbe. Pour caler les chronos sans mentir sur la puissance : `annonce` (voituresReglages.ts).
   const texte = /(\d[\d \u202f\u00a0]{1,4}) ?(?:ch\b|chevaux)/.exec(`${f.architecture} ${f.description}`); if (texte) texte[1] = texte[1].replace(/\D/g, "");
-  if (texte) dire(Math.abs(p.ch / Number(texte[1]) - 1) < 0.04, `description : ${texte[1]} ch, courbe : ${p.ch.toFixed(0)} ch`);
+  if (texte) dire(Math.abs(p.ch / Number(texte[1]) - 1) < 0.025, `description : ${texte[1]} ch, courbe : ${p.ch.toFixed(0)} ch`);
   const cou = /(\d{2,4}) ?N·m/.exec(f.description); if (cou) dire(Math.abs(nm / Number(cou[1]) - 1) < 0.13, `description : ${cou[1]} N·m, courbe : ${nm.toFixed(0)} N·m`);
+  const rep = REPERES[f.id], tNm = f.couple.find(([, n]) => n === nm)![0];
+  if (rep) {
+    if (rep[0]) dire(Math.abs(p.tours / rep[0] - 1) < 0.03, `puissance maxi à ${p.tours} tr/min au lieu de ${rep[0]}`);
+    if (rep[1]) dire(Math.abs(tNm / rep[1] - 1) < 0.03, `couple maxi à ${tNm} tr/min au lieu de ${rep[1]}`);
+    dire(f.rapports.length === rep[2], `${f.rapports.length} rapports au lieu de ${rep[2]}`);
+  }
   if (!elec) {
+    // Le son, la consommation et la voix se déduisent de l'architecture : elle doit dire la cylindrée, et le calage quand il change le timbre.
+    dire(voix.cylindree > 0, "architecture sans cylindrée");
+    if (/v-?twin/i.test(f.architecture)) dire(/\d\d°/.test(f.architecture), "V-twin sans angle (45°, 52°, 90°…)");
+    else if (/v4/i.test(f.architecture)) dire(/v4 \d\d°/i.test(f.architecture), "V4 sans angle (« V4 90° »)");
+    else if (/twin/i.test(f.architecture)) dire(/(180|270|360)°|cp2/i.test(f.architecture), "bicylindre sans calage (180°, 270°, 360°)");
+    dire(tNm <= p.tours, `couple maxi à ${tNm} tr/min, après la puissance maxi (${p.tours})`);
+    dire(p.tours <= f.rupteur * 0.985, `puissance maxi à ${p.tours} tr/min, collée au rupteur (${f.rupteur})`);
     dire(p.tours <= f.rupteur, `puissance maxi à ${p.tours} tr/min, au-delà du rupteur (${f.rupteur})`);
     dire(f.ralenti > 500 && f.ralenti < f.rupteur * 0.25, `ralenti ${f.ralenti}`);
     if (voix.cylindree) {
       const l = voix.cylindree / 1000, turbo = voix.suralimente || voix.compresseur, deux = /2 temps/.test(f.architecture), diesel = /diesel/i.test(f.architecture);
-      const [n0, n1] = turbo || diesel ? [70, 270] : deux ? [90, 200] : [45, 136], [c0, c1] = turbo || diesel ? [35, 260] : deux ? [120, 300] : [25, 235];
+      const [n0, n1] = turbo || diesel ? [70, 270] : deux ? [90, 200] : [45, 125], [c0, c1] = turbo || diesel ? [35, 260] : deux ? [120, 300] : [25, 235];
       dire(nm / l >= n0 && nm / l <= n1, `couple au litre ${(nm / l).toFixed(0)} N·m/L (attendu ${n0} à ${n1})`);
       dire(p.ch / l >= c0 && p.ch / l <= c1, `puissance au litre ${(p.ch / l).toFixed(0)} ch/L (attendu ${c0} à ${c1})`);
     }

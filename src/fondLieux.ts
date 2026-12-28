@@ -5,6 +5,7 @@
  * Repère d'un plan : `u` s'éloigne de la route depuis le devant du terrain, `w` court le long de la route.
  * Rien ici ne touche au réseau routier : la voie d'accès n'est qu'un sol carrossable.
  */
+import { tenue } from "./physique/terrains.ts";
 import { arreter, flaner, humeur, tourner } from "./flanerie.ts";
 import type { Obstacle } from "./chocs.ts";
 import { centreObstacle } from "./chocs.ts";
@@ -181,9 +182,10 @@ export interface Fond {
   cx: number; cz: number; r: number;
 }
 
+export interface Repere { x: number; z: number; cap: number }
 /** Repère du lieu → monde. */
-const mondeDe = (l: LieuTaxi, x: number, z: number) => { const s = Math.sin(l.cap), c = Math.cos(l.cap); return { x: l.x + c * x - s * z, z: l.z + s * x + c * z }; };
-const localDe = (l: LieuTaxi, x: number, z: number) => { const s = Math.sin(l.cap), c = Math.cos(l.cap), dx = x - l.x, dz = z - l.z; return { x: c * dx + s * dz, z: c * dz - s * dx }; };
+export const mondeDe = (l: Repere, x: number, z: number) => { const s = Math.sin(l.cap), c = Math.cos(l.cap); return { x: l.x + c * x - s * z, z: l.z + s * x + c * z }; };
+export const localDe = (l: Repere, x: number, z: number) => { const s = Math.sin(l.cap), c = Math.cos(l.cap), dx = x - l.x, dz = z - l.z; return { x: c * dx + s * dz, z: c * dz - s * dx }; };
 export const pointFond = (f: Fond, u: number, w: number) => mondeDe(f.l, f.x0 + u, f.z0 + f.m * w);
 /** Cap (rad) d'une direction du plan donnée en degrés. */
 export const capFond = (f: Fond, deg: number) => { const a = (deg * Math.PI) / 180, s = Math.sin(f.l.cap), c = Math.cos(f.l.cap), x = Math.cos(a), z = f.m * Math.sin(a); return Math.atan2(c * x - s * z, -(s * x + c * z)); };
@@ -325,7 +327,7 @@ function placer(l: LieuTaxi, d: DonneesMonde, carte: Carte, poses: readonly Fond
 }
 
 /** Maille de 10 m du terrain affiché (`creerChunk`, renduMonde.ts) : hauteur de la facette en (x, z). */
-function facettes(carte: Carte) {
+export function facettes(carte: Carte) {
   const noeuds = new Map<number, number>(), h = (i: number, j: number) => { const k = (i + 4096) * 8192 + j + 4096; let y = noeuds.get(k); if (y === undefined) noeuds.set(k, (y = (carte.hauteurTerrainRendu ?? carte.hauteurSol)(i * 10, j * 10))); return y; };
   return (x: number, z: number) => {
     const i = Math.floor(x / 10), j = Math.floor(z / 10), u = x / 10 - i, w = z / 10 - j;
@@ -336,6 +338,7 @@ function facettes(carte: Carte) {
 
 const FONDS = new WeakMap<Carte, readonly Fond[]>();
 export const fondsDe = (c: Carte): readonly Fond[] => FONDS.get(c) ?? [];
+export const retenirFonds = (c: Carte, fonds: readonly Fond[]) => { FONDS.set(c, fonds); };
 const ADHERENCE: Record<Matiere, readonly [number, number, number]> = { bitume: [1, 0.65, 0.015], dalle: [0.88, 0.6, 0.02], paves: [0.88, 0.58, 0.022], cour: [0.95, 0.62, 0.016], gravier: [0.68, 0.5, 0.04], bois: [0.8, 0.45, 0.025], sable: [0.46, 0.42, 0.17], herbe: [0.52, 0.35, 0.125] };
 const EPAISSEUR = 0.05;
 
@@ -350,6 +353,11 @@ export function chercherFonds(carte: Carte, donnees: DonneesMonde): Fond[] {
 export function avecFonds(carte: Carte, donnees: DonneesMonde, pluie: () => boolean = () => false): Carte {
   if (donnees.reel || !carte.lieux.length) return carte;
   const fonds = relire(donnees) ?? chercherFonds(carte, donnees);
+  return habiller(carte, fonds, fonds, pluie);
+}
+
+/** Carte habillée des terrains `fonds` : sols, obstacles, arbres écartés. `lieux` : ceux que `fondsDe` rendra (décor et passants des arrêts). */
+export function habiller(carte: Carte, fonds: readonly Fond[], lieux: readonly Fond[], pluie: () => boolean): Carte {
   const facette = facettes(carte), infos = fonds.map((f) => ({ f, sols: solsFond(f), obs: obstaclesFond(f).map((o) => ({ o, ...centreObstacle(o) })), R: Math.max(f.r, Math.hypot(f.cx - f.l.x, f.cz - f.l.z) + 40) }));
   // Repérage rapide : la plupart des appels sont loin de tout lieu
   const grille = new Map<string, typeof infos>(), cle = (x: number, z: number) => `${Math.floor(x / 128)},${Math.floor(z / 128)}`;
@@ -367,7 +375,7 @@ export function avecFonds(carte: Carte, donnees: DonneesMonde, pluie: () => bool
     hauteurSol: (x, z, y) => { const h = carte.hauteurSol(x, z, y), s = solEn(x, z); return s ? dessus(x, z, h, s.d) : h; },
     lireSol: (x, z, y) => {
       const sol = carte.lireSol(x, z, y), s = solEn(x, z); if (!s || carte.bordRoute!(x, z) < 0) return sol;
-      const h = carte.hauteurSol(x, z, y), [sec, humide, roulement] = ADHERENCE[s.m]; return { ...sol, hauteur: dessus(x, z, h, s.d) + (s.m === "herbe" || s.m === "sable" ? sol.hauteur - h : 0), mu: pluie() ? humide : sec, roulement };
+      const h = carte.hauteurSol(x, z, y), [sec, humide, roulement] = ADHERENCE[s.m]; return { ...sol, hauteur: dessus(x, z, h, s.d) + (s.m === "herbe" || s.m === "sable" ? sol.hauteur - h : 0), ...(s.m === "herbe" || s.m === "sable" ? tenue(s.m, pluie()) : { mu: pluie() ? humide : sec, roulement }) };
     },
     autour: (x, z) => {
       const l = carte.autour(x, z), ici = grille.get(cle(x, z)); if (!ici) return l;
@@ -377,7 +385,7 @@ export function avecFonds(carte: Carte, donnees: DonneesMonde, pluie: () => bool
     },
     plante: carte.plante && ((ix, iz) => { const p = carte.plante!(ix, iz); return p && interdit(p.x, p.z) ? null : p; }),
   };
-  FONDS.set(out, fonds);
+  FONDS.set(out, lieux);
   return out;
 }
 
@@ -386,7 +394,7 @@ export class Flaneurs {
   readonly gens: Pieton[] = [];
   private suivi: { f: Fond; p: Passant; g: Pieton; k: number; dx: number; dz: number }[] = []; private h: () => number = Math.random;
   private fonds: readonly Fond[]; private carte: Carte; private ici: Fond | null = null; private obs: Obstacle[] = [];
-  constructor(carte: Carte) { this.carte = carte; this.fonds = fondsDe(carte); }
+  constructor(carte: Carte, fonds = fondsDe(carte)) { this.carte = carte; this.fonds = fonds; }
 
   pas(dt: number, x: number, z: number, part: number, menaces: readonly Menace[]) {
     let f: Fond | null = null, d = 105;

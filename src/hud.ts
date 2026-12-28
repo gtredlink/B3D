@@ -35,6 +35,8 @@ export interface ContexteHud {
   enRavitaillement: boolean;
   orientationMobile?: "paysage" | "portrait";
   acceleroActif?: boolean;
+  /** Mini-carte orientée dans le sens de la marche ; sinon le nord reste en haut. */
+  carteTournante?: boolean;
   inclinaison?: number;
   /** Suite de la pastille d'argent : kilométrage, bonus de vitesse. */
   compteur?: string;
@@ -42,6 +44,8 @@ export interface ContexteHud {
   eco?: string;
   /** Défi éco en cours : la moyenne est-elle sous la cible ? */
   ecoTenu?: boolean;
+  /** Circuit : temps du tour en grand, puis écart et meilleur tour. */
+  chrono?: { temps: string; valide: boolean; ecart: string; meilleur: string };
   credits?: number;
   degats?: EtatDegats;
   livraisons?: readonly MissionLivraison[];
@@ -67,8 +71,9 @@ const boites = new WeakMap<object, { x0: number; x1: number; z0: number; z1: num
  * Réseau autour du joueur. Toutes les bordures d'abord, puis toutes les chaussées : les carrefours restent ouverts.
  * Le dernier point de chaque route est toujours tracé, sinon elle s'arrêterait avant la jonction.
  */
-function tracerRoutes(c: CanvasRenderingContext2D, ctx: ContexteHud, m: { x: number; z: number }, cx: number, cy: number, echelle: number, taille: number, dpr: number) {
-  const portee = taille / 2 / echelle + 40, pas = ctx.carte.estPiste ? 6 : 3;
+function tracerRoutes(c: CanvasRenderingContext2D, ctx: ContexteHud, m: { x: number; z: number }, cx: number, cy: number, echelle: number, taille: number, dpr: number, tourne = 0) {
+  c.save(); c.translate(cx, cy); c.rotate(tourne); c.translate(-cx, -cy);
+  const portee = (taille / 2 / echelle) * (tourne ? 1.42 : 1) + 40, pas = ctx.carte.estPiste ? 6 : 3;
   const X = (x: number) => cx + (x - m.x) * echelle, Y = (z: number) => cy + (z - m.z) * echelle;
   const traces: { p: Path2D; l: number; couleur: string; importance: number }[] = [];
   for (const rt of ctx.carte.routes) {
@@ -112,8 +117,10 @@ function tracerRoutes(c: CanvasRenderingContext2D, ctx: ContexteHud, m: { x: num
   for (const t of traces) { c.strokeStyle = t.couleur; c.lineWidth = t.l; c.stroke(t.p); }
   for (const n of ronds) rond(n, 2 * dpr, "#cbd3de");
   tracerItineraire(c, ctx.itineraire, X, Y, 3.4 * dpr);
-  if (ctx.repere) dessinerRepere(c, X(ctx.repere.x), Y(ctx.repere.z), 0.75 * dpr);
+  c.restore();
+  if (ctx.repere) { const [dx, dy] = tourner2(X(ctx.repere.x) - cx, Y(ctx.repere.z) - cy, tourne); dessinerRepere(c, cx + dx, cy + dy, 0.75 * dpr); }
 }
+const tourner2 = (x: number, y: number, a: number): [number, number] => (a ? [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)] : [x, y]);
 
 /** Épingle du repère, pointe posée sur (x, y). */
 function dessinerRepere(c: CanvasRenderingContext2D, x: number, y: number, u: number) {
@@ -142,7 +149,7 @@ function tracerItineraire(c: CanvasRenderingContext2D, it: Itineraire | null | u
 /** La voiture hybride, sinon rien. */
 const hybride = (m: Vehicule) => (m.fiche as Voiture["fiche"]).hybride ? m as unknown as Voiture : null;
 /** « D3 » : mode de boîte puis rapport engagé ; en manuel, le rapport seul. Hybride à variation continue : « D ». */
-const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? "D" : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport ? "R" : "N";
+const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? "D" : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport || (m as { recul?: boolean }).recul ? "R" : "N";
 const etapeMission = (m: MissionLivraison) => {
   const prise = m.statut === "a_recuperer";
   return estTaxi(m) ? (prise ? "CLIENT" : "DÉPOSER") : `${prise ? "PRISE" : "LIVRER"} [${m.taille}]`;
@@ -242,7 +249,7 @@ export class Hud {
 
     const rapTxt = texteRapport(m);
     c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
-    c.font = `700 ${42 * s}px ${POLICE}`;
+    c.font = `700 ${(rapTxt.length > 2 ? 31 : 42) * s}px ${POLICE}`;
     c.textAlign = "center";
     c.fillText(rapTxt, x + 236 * s, y + 84 * s);
 
@@ -394,6 +401,8 @@ export class Hud {
       c.fillText(txtC, bx + bw / 2, by + bh / 2 + 0.5 * dpr);
       c.restore();
 
+      if (ctx.chrono) this.dessinerChrono(ctx.chrono, W - 14 * dpr, by + bh + 8 * dpr, dpr);
+
       // Suivi compact des livraisons actives & emport sous les crédits
       if (ctx.capacite) {
         let ly = by + bh + 8 * dpr;
@@ -517,6 +526,18 @@ export class Hud {
     return zoneRouge;
   }
 
+  /** Temps du tour, écart au dernier passage et meilleur tour ; rend la hauteur occupée. */
+  private dessinerChrono(t: NonNullable<ContexteHud["chrono"]>, droite: number, y: number, dpr: number): number {
+    const c = this.c;
+    const { temps, valide, ecart, meilleur } = t, l = 172 * dpr, h = (meilleur || !valide ? 62 : 42) * dpr, x = droite - l;
+    c.save(); rectArrondi(c, x, y, l, h, 10 * dpr); c.fillStyle = ENCRE; c.fill(); c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke(); c.textBaseline = "middle";
+    c.textAlign = "left"; c.font = `700 ${23 * dpr}px ${POLICE}`; c.fillStyle = valide ? PAPIER : ROUGE; c.fillText(temps, x + 12 * dpr, y + 22 * dpr);
+    c.textAlign = "right"; c.font = `700 ${15 * dpr}px ${POLICE}`; c.fillStyle = ecart.startsWith("+") ? ROUGE : VERT; if (valide) c.fillText(ecart, x + l - 12 * dpr, y + 23 * dpr);
+    if (meilleur || !valide) { c.textAlign = "left"; c.font = `600 ${12 * dpr}px ${POLICE}`; c.fillStyle = valide ? "#d5deea" : ROUGE; c.fillText(valide ? meilleur : "Tour non valable", x + 12 * dpr, y + 47 * dpr); }
+    c.restore();
+    return h;
+  }
+
   private dessinerHudPaysage(m: Vehicule, ctx: ContexteHud, W: number, H: number, dpr: number) {
     const c = this.c;
     // 1. Minimap compacte en haut à gauche + 1 ligne statut
@@ -540,6 +561,7 @@ export class Hud {
       c.restore();
       ry += bh + 5 * dpr;
     }
+    if (ctx.chrono) ry += this.dessinerChrono(ctx.chrono, W - 12 * dpr, ry + 18 * dpr, dpr * 0.9) + 23 * dpr;
     if (ctx.livraisons && ctx.livraisons.length > 0) {
       c.save();
       c.font = `600 ${10 * dpr}px ${POLICE}`;
@@ -703,6 +725,7 @@ export class Hud {
       c.restore();
       ry += 25 * dpr;
     }
+    if (ctx.chrono) ry += this.dessinerChrono(ctx.chrono, W - 10 * dpr, ry, dpr * 0.85) + 5 * dpr;
 
     if (ctx.livraisons && ctx.livraisons.length > 0) {
       const liv = ctx.livraisons[0];
@@ -732,17 +755,24 @@ export class Hud {
 
   }
 
-  private dessinerServices(m: Vehicule, ctx: ContexteHud, cx: number, cy: number, echelle: number, taille: number, dpr: number) {
+  /** Carte tournante : un N au bord du cadre garde le repère du nord. */
+  private dessinerNord(cx: number, cy: number, bord: number, tourne: number, dpr: number) {
+    const c = this.c, [x, y] = tourner2(0, -1, tourne), k = bord / Math.max(Math.abs(x), Math.abs(y));
+    c.fillStyle = "rgba(14, 22, 34, 0.8)"; c.beginPath(); c.arc(cx + x * k, cy + y * k, 7 * dpr, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#ff8a7a"; c.font = `800 ${9 * dpr}px ${POLICE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("N", cx + x * k, cy + y * k + 0.5 * dpr);
+  }
+
+  private dessinerServices(m: Vehicule, ctx: ContexteHud, cx: number, cy: number, echelle: number, taille: number, dpr: number, tourne: number) {
     const c = this.c;
     // Garages et concessions en vue ; hors du cadre, seul le garage AD le plus proche reste au bord.
     const adProche = garageProche(m.x, m.z, ctx.carte.garages.filter((g) => enseigneDe(g) === "ad"))?.garage, bord = taille / 2 - 10 * dpr;
     for (const k of ctx.carte.concessions ?? []) {
-      const dx = (k.x - m.x) * echelle, dy = (k.z - m.z) * echelle; if (Math.abs(dx) > bord || Math.abs(dy) > bord) continue;
+      const [dx, dy] = tourner2((k.x - m.x) * echelle, (k.z - m.z) * echelle, tourne); if (Math.abs(dx) > bord || Math.abs(dy) > bord) continue;
       c.fillStyle = CALQUES.concessions.teinte; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(cx + dx + Math.cos((i * Math.PI) / 3) * 5.5 * dpr, cy + dy + Math.sin((i * Math.PI) / 3) * 5.5 * dpr); c.closePath(); c.fill();
       c.strokeStyle = "#fff"; c.lineWidth = 1.2 * dpr; c.stroke();
     }
     for (const g of ctx.carte.garages) {
-      const dx = (g.x - m.x) * echelle, dy = (g.z - m.z) * echelle, ad = enseigneDe(g) === "ad";
+      const [dx, dy] = tourner2((g.x - m.x) * echelle, (g.z - m.z) * echelle, tourne), ad = enseigneDe(g) === "ad";
       if ((Math.abs(dx) > bord || Math.abs(dy) > bord) && g !== adProche) continue;
       const px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord), t = ad ? 7 : 5.5;
       c.fillStyle = ad ? CALQUES.ad.teinte : CALQUES.garages.teinte;
@@ -768,27 +798,27 @@ export class Hud {
     rectArrondi(c, mx + 2 * dpr, my + 2 * dpr, taille - 4 * dpr, taille - 4 * dpr, 10 * dpr);
     c.clip();
 
-    tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr);
+    const tourne = ctx.carteTournante ? -m.cap : 0, vers = (o: { x: number; z: number }) => tourner2((o.x - m.x) * echelle, (o.z - m.z) * echelle, tourne);
+    tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr, tourne);
 
     for (const st of ctx.carte.stations) {
-      const px = cx + borne((st.x - m.x) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
-      const py = cy + borne((st.z - m.z) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
+      const [dx, dy] = vers(st), bord = taille / 2 - 8 * dpr, px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord);
       c.fillStyle = VERT; c.beginPath(); c.arc(px, py, 3.8 * dpr, 0, Math.PI * 2); c.fill();
     }
-    this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr);
+    this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr, tourne);
     if (ctx.livraisons) {
       for (const liv of ctx.livraisons) {
         const estPrise = liv.statut === "a_recuperer";
         const cible = estPrise ? liv.depart : liv.arrivee;
-        const px = cx + borne((cible.x - m.x) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
-        const py = cy + borne((cible.z - m.z) * echelle, -taille / 2 + 8 * dpr, taille / 2 - 8 * dpr);
+        const [dx, dy] = vers(cible), bord = taille / 2 - 8 * dpr, px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord);
         c.fillStyle = estPrise ? CYAN : OR; c.beginPath(); c.arc(px, py, 4.5 * dpr, 0, Math.PI * 2); c.fill();
       }
     }
 
+    if (tourne) this.dessinerNord(cx, cy, taille / 2 - 9 * dpr, tourne, dpr);
     c.save();
     c.translate(cx, cy);
-    c.rotate(m.cap);
+    c.rotate(m.cap + tourne);
     c.fillStyle = OR;
     c.beginPath();
     c.moveTo(0, -6.5 * dpr); c.lineTo(4.5 * dpr, 5 * dpr); c.lineTo(0, 2.8 * dpr); c.lineTo(-4.5 * dpr, 5 * dpr);
@@ -885,13 +915,13 @@ export class Hud {
     rectArrondi(c, mx + 2 * dpr, my + 2 * dpr, taille - 4 * dpr, taille - 4 * dpr, 12 * dpr);
     c.clip();
 
-    tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr);
+    const tourne = ctx.carteTournante ? -m.cap : 0, vers = (o: { x: number; z: number }) => tourner2((o.x - m.x) * echelle, (o.z - m.z) * echelle, tourne);
+    tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr, tourne);
 
     // Trafic proche
     c.fillStyle = "rgba(255,255,255,0.8)";
     for (const o of ctx.usagers) {
-      const px = cx + (o.x - m.x) * echelle;
-      const py = cy + (o.z - m.z) * echelle;
+      const [dx, dy] = vers(o), px = cx + dx, py = cy + dy;
       if (Math.abs(px - cx) < taille / 2 && Math.abs(py - cy) < taille / 2) {
         c.beginPath();
         c.arc(px, py, 2.2 * dpr, 0, Math.PI * 2);
@@ -901,8 +931,7 @@ export class Hud {
 
     // Stations-service
     for (const s of ctx.carte.stations) {
-      const px = cx + borne((s.x - m.x) * echelle, -taille / 2 + 10 * dpr, taille / 2 - 10 * dpr);
-      const py = cy + borne((s.z - m.z) * echelle, -taille / 2 + 10 * dpr, taille / 2 - 10 * dpr);
+      const [dx, dy] = vers(s), bord = taille / 2 - 10 * dpr, px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord);
       c.fillStyle = VERT;
       c.beginPath();
       c.arc(px, py, 5 * dpr, 0, Math.PI * 2);
@@ -912,15 +941,14 @@ export class Hud {
       c.stroke();
     }
 
-    this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr);
+    this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr, tourne);
 
     // Objectifs de livraisons actives (P cyan pour prise, ★ or pour livraison)
     if (ctx.livraisons) {
       for (const liv of ctx.livraisons) {
         const estPrise = liv.statut === "a_recuperer";
         const cible = estPrise ? liv.depart : liv.arrivee;
-        const px = cx + borne((cible.x - m.x) * echelle, -taille / 2 + 11 * dpr, taille / 2 - 11 * dpr);
-        const py = cy + borne((cible.z - m.z) * echelle, -taille / 2 + 11 * dpr, taille / 2 - 11 * dpr);
+        const [dx, dy] = vers(cible), bord = taille / 2 - 11 * dpr, px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord);
         c.fillStyle = estPrise ? CYAN : OR;
         c.beginPath();
         c.arc(px, py, 6.5 * dpr, 0, Math.PI * 2);
@@ -937,9 +965,10 @@ export class Hud {
     }
 
     // Flèche joueur
+    if (tourne) this.dessinerNord(cx, cy, taille / 2 - 9 * dpr, tourne, dpr);
     c.save();
     c.translate(cx, cy);
-    c.rotate(m.cap);
+    c.rotate(m.cap + tourne);
     c.fillStyle = OR;
     c.beginPath();
     c.moveTo(0, -8 * dpr);
@@ -1024,14 +1053,14 @@ function cadrerCarte(carte: Carte) {
   for (const r of carte.routes) for (const p of r.points) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   Object.assign(vueCarte, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, rayon: Math.max(x1 - x0, z1 - z0) / 2 + 650 });
 }
-const TEINTES_BIOME: Record<string, string> = { mer: "#184163", cote: "#dbc998", plaine: "#6a9145", foret: "#3c6936", canyon: "#b56c46", montagne: "#7b7872", neige: "#e7edf4" };
+const TEINTES_BIOME: Record<string, string> = { mer: "#184163", cote: "#8fae62", plaine: "#6a9145", foret: "#3c6936", canyon: "#b56c46", montagne: "#7b7872", neige: "#e7edf4", vide: "#2b333e" };
 /** Relief de la carte, par cases de `pas` pixels ; les cases voisines de même nature sont peintes d'un seul trait. */
 function peindreBiomes(c: CanvasRenderingContext2D, carte: Carte, W: number, H: number, pas: number, X: (px: number) => number, Z: (py: number) => number) {
   if (!carte.lireBiome) return;
   for (let py = 0; py < H; py += pas) {
     let debut = 0, avant = "mer";
     for (let px = 0; ; px += pas) {
-      const b = px < W ? carte.lireBiome(X(px + pas / 2), Z(py + pas / 2)) : "";
+      const wx = X(px + pas / 2), wz = Z(py + pas / 2), b = px >= W ? "" : carte.horsZone?.(wx, wz) ? "vide" : carte.lireBiome(wx, wz);
       if (b === avant) continue;
       if (px > debut) { c.fillStyle = TEINTES_BIOME[avant] ?? TEINTES_BIOME.plaine; c.fillRect(debut, py, px - debut, pas); }
       if (px >= W) break;

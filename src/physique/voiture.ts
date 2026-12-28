@@ -2,6 +2,7 @@
  * Dynamique d'une voiture à quatre roues, calculée 1000 fois par seconde.
  * Mêmes repères et mêmes pneus que la moto : chaque roue a sa charge, son glissement et sa vitesse.
  */
+import { COIN_AUTO } from "./collisions.ts";
 import { monterArete } from "./sol.ts";
 import { BoiteAuto } from "./boite.ts";
 import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
@@ -87,7 +88,7 @@ export class Voiture implements Vehicule {
   get capaciteReservoir() { return this.fiche.reservoir; }
   get panneSeche() { return this.consoFacteur > 0 && this.carburant <= 1e-4; }
   get electrique() { return Boolean(this.fiche.electrique); }
-  get gabarit() { return { demiLargeur: this.fiche.largeur / 2, demiLongueur: this.fiche.longueur / 2, inertie: this.fiche.inertieLacet }; }
+  get gabarit() { return { demiLargeur: this.fiche.largeur / 2, demiLongueur: this.fiche.longueur / 2, inertie: this.fiche.inertieLacet, coin: COIN_AUTO }; }
   get chargeAv() { return this.roues[0].charge + this.roues[1].charge; }
   get chargeAr() { return this.roues[2].charge + this.roues[3].charge; }
   private pire(i: number): Effort { const a = this.roues[i], b = this.roues[i + 1]; return (a.charge > b.charge ? a : b).effort; }
@@ -254,6 +255,8 @@ export class Voiture implements Vehicule {
     const lent = 0.12 * (1 - lisse(1, 5, Math.abs(this.u)));
     const carrossage = (this.roulis + this.devers) * 0.35;
     let sx = 0, sy = 0, mz = 0, mroul = 0, mtang = 0, charge = 0, resist = 0;
+    // Terre meuble : la roue s'enfonce et la voiture ralentit franchement, surtout lancée ; au pas, elle peut toujours repartir.
+    const enfonce = 0.13 * lisse(5, 15, Math.abs(this.u)) * (1 - 0.6 * (f.adherenceTerre ?? 0));
     let dTempAv = 0, dTempAr = 0;
     for (const r of this.roues) {
       const dir = r.avant ? (Math.abs(this.braquage) > 1e-4 ? Math.atan(f.empattement / (f.empattement / Math.tan(this.braquage) - r.l)) : 0) : 0;
@@ -282,7 +285,7 @@ export class Voiture implements Vehicule {
         r.surArete = true;
       } else r.surArete = false;
       sx += X + bx; sy += Y + by; mz += r.a * (Y + by) - r.l * (X + bx); mroul -= r.charge * r.l; mtang += r.charge * r.a; charge += r.charge;
-      resist += r.charge * (r.sol.roulement + (usure >= 0.98 ? 0.3 : usure > 0.25 ? 0.09 * usure : 0));
+      resist += r.charge * (r.sol.roulement + enfonce * lisse(0.045, 0.075, r.sol.roulement) * (r.sol.gras ? 0.35 : 1) + (usure >= 0.98 ? 0.3 : usure > 0.25 ? 0.09 * usure : 0));
       const dT = ((Math.abs(fx * g) + Math.abs(fy * lat) + 0.006 * r.charge * this.vitesse) / 9000 - (temp - 20) * (0.0015 + 0.0001 * this.vitesse)) * dt / 2;
       if (r.avant) dTempAv += dT; else dTempAr += dT;
     }

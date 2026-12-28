@@ -4,6 +4,7 @@
  * - Une voix par architecture (mono, twins, 3, 4, 5, 6, 8, 10, 12 et 16 cylindres, diesel, électrique), déclinée pour chaque modèle
  * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
  */
+import { aShifter } from "./petarades.ts";
 import { synthetiserImpact, type ForceImpact, type StyleImpact } from "./audio/impact.ts";
 import { CODE_WORKLET, profilPourVehicule, type FicheSonore, type ProfilMoteur } from "./audio/moteurDsp.ts";
 import { borne } from "./physique/maths.ts";
@@ -262,11 +263,11 @@ export class Son {
    * Détonation dans l'échappement au lever de pied : un claquement très bref, puis le corps bas-médium de la ligne qui résonne et un coup grave.
    * Écoutée face au refoulement des turbos, elle doit dominer ce souffle sans dépasser le moteur en charge.
    */
-  petarade(force: number) {
+  petarade(force: number, volume = 1) {
     if (!this.ctx || this.muet || force <= 0) return;
     const c = this.ctx, t = c.currentTime + 0.004, h = 0.82 + Math.random() * 0.36, n = 0.2 + 0.5 * force, duree = 0.07 + 0.07 * force;
     // Saturation douce : elle donne le grain d'une explosion ; un coup trop accordé sonnerait comme un tambour.
-    const sat = c.createWaveShaper(), sortie = c.createGain(); sat.curve = SATURATION; sortie.gain.value = 0.62 * n + 0.1; sat.connect(sortie).connect(this.sortie);
+    const sat = c.createWaveShaper(), sortie = c.createGain(); sat.curve = SATURATION; sortie.gain.value = (0.62 * n + 0.1) * volume; sat.connect(sortie).connect(this.sortie);
     const coup = (t0: number, fort: number, longueur: number) => {
       const s = c.createBufferSource(); s.buffer = this.bruitBuf;
       const voie = (type: BiquadFilterType, freq: number, q: number, gain: number, fin: number) => {
@@ -378,7 +379,7 @@ export class Son {
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {
       if (!pause && charge > 0.3 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && m.tours > m.fiche.rupteur * 0.28 && (m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage) this.petDsg(charge, borne(m.tours / m.fiche.rupteur, 0, 1));
-      if (!pause && !m.panneSeche && p.pop > 0.35 && m.tours > m.fiche.rupteur * 0.48) {
+      if (!pause && !m.panneSeche && p.pop > 0.35 && !aShifter(m.fiche) && m.tours > m.fiche.rupteur * 0.48) {
         this.worklet?.port.postMessage({ type: "pop", force: 0.45 + p.pop * 0.4 });
       }
       if (m.fiche.turbo && this.dernierTurbo > 0.35 && !pause) { this.dumpValve(this.dernierTurbo, voixTurbo); this.turboArme = false; }

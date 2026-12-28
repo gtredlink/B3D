@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Atelier, place, toon } from "../formes.ts";
 import type { Obstacle } from "../chocs.ts";
+import { DecorCampagne } from "../modeleCampagne.ts";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
 import { SuiviConcessions } from "../modeleConcession.ts";
 import { construireGarage } from "../modeleGarage.ts";
@@ -14,6 +15,7 @@ import { borne, lisse, melange } from "../physique/maths.ts";
 import { brasA, brasIsole, coinsCarrefour, raccordsGiratoire, rayonAnneau, trianglesCarrefour } from "./carrefours.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
+import { DecorCircuit } from "./renduCircuit.ts";
 import { DecorReel } from "./renduReel.ts";
 import type { SchemaCarrefour, SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 
@@ -51,13 +53,16 @@ const TAILLE_BLOC = 700;
 
 const COUL_BIOME: Record<Biome, [number, number, number]> = {
   mer: [0.16, 0.34, 0.42],
-  cote: [0.86, 0.80, 0.60],
-  plaine: [0.49, 0.65, 0.31],
-  foret: [0.30, 0.49, 0.25],
+  cote: [0.21, 0.34, 0.095], // campagne verte ; le sable (`SABLE`) ne borde que l'eau
+  plaine: [0.20, 0.35, 0.085],
+  foret: [0.13, 0.25, 0.07],
   canyon: [0.76, 0.48, 0.30],
   montagne: [0.54, 0.53, 0.50],
   neige: [0.94, 0.96, 0.99],
 };
+
+/** Plage : une bande au ras de l'eau, puis l'herbe reprend. */
+const SABLE = [0.68, 0.58, 0.38] as const, HAUT_PLAGE = [2.6, 5] as const;
 
 function hash2(x: number, z: number) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
@@ -155,12 +160,13 @@ function textureAccotement(): THREE.CanvasTexture {
   c.width = 128;
   c.height = 128;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#b5a589";
+  // Terre et gravillons gagnés par l'herbe, comme sur un vrai bas-côté
+  ctx.fillStyle = "#8c8763";
   ctx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 2400; i++) {
-    const v = 148 + Math.floor(Math.random() * 44);
-    ctx.fillStyle = `rgb(${v + 12},${v + 2},${v - 18})`;
-    ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+  for (let i = 0; i < 2600; i++) {
+    const herbe = Math.random() < 0.55, v = Math.floor(Math.random() * 40);
+    ctx.fillStyle = herbe ? `rgb(${92 + v},${122 + v},${58 + v * 0.6})` : `rgb(${130 + v},${120 + v},${96 + v})`;
+    ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, herbe ? 4 : 2);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -729,6 +735,7 @@ export class DecorProcedural {
   private donnees: DonneesMonde;
   /** Carte réelle : bâtiments, eaux et arbres à part ; terrain à mailles de 5 m. */
   private reel: DecorReel | null = null;
+  private circuit: DecorCircuit | null = null;
   private segChunk: number;
   private grilleNoeuds = new Map<string, DonneesMonde["noeuds"]>();
   private carte: Carte;
@@ -764,6 +771,7 @@ export class DecorProcedural {
   private geometriesAbattues = new Map<string, THREE.BufferGeometry[]>();
   private matriceNulle = new THREE.Matrix4().makeScale(0, 0, 0);
   private matriceTmp = new THREE.Matrix4();
+  private geoPinSobre: THREE.BufferGeometry;
   private geoArbreVille: THREE.BufferGeometry;
   private dernierCx = Infinity;
   private dernierCz = Infinity;
@@ -893,7 +901,9 @@ export class DecorProcedural {
       .tube([0, 0, 0], [0, 2.7, 0], 0.2, 0x6f5140, 0.14, 5)
       .ajouter(new THREE.IcosahedronGeometry(2.1, 0), 0x5f9446, place([0, 4.3, 0], [0, 0, 0], [1, 0.9, 1]))
       .geometrie();
-    this.geometriesDispose.push(this.geoPin, this.geoArbre, this.geoCypres, this.geoRoc, this.geoArbreVille);
+    this.geoPinSobre = new Atelier().tube([0, 0, 0], [0, 1.4, 0], 0.22, 0x5c4433, 0.16, 5)
+      .ajouter(new THREE.ConeGeometry(2.1, 4.2, 6).translate(0, 3.2, 0), 0x2f5a37).ajouter(new THREE.ConeGeometry(1.4, 4.4, 6).translate(0, 6.2, 0), 0x3b6b42).geometrie();
+    this.geometriesDispose.push(this.geoPinSobre, this.geoPin, this.geoArbre, this.geoCypres, this.geoRoc, this.geoArbreVille);
     this.materiauxDispose.push(this.matVeg);
 
     // Mer animée : dépasse le monde d'au moins la portée du brouillard
@@ -907,6 +917,7 @@ export class DecorProcedural {
     this.geometriesDispose.push(geoEau);
     this.materiauxDispose.push(matEau);
 
+    this.campagne = new DecorCampagne(carte);
     this.construireHorizon();
     if (!donnees.reel) this.construireEsplanadeVille();
     this.construireRoutesEtOuvrages();
@@ -942,6 +953,11 @@ export class DecorProcedural {
     const base = COUL_BIOME[b];
     const varBruit = (hash2(x * 0.03, z * 0.03) - 0.5) * 0.055;
     let r = base[0] + varBruit, g = base[1] + varBruit, bl = base[2] + varBruit * 0.8;
+    if (b === "cote" || b === "plaine" || b === "foret") {
+      // Prés plus gras ou plus secs, par larges nappes : l'herbe n'est pas un tapis uni
+      const n = Math.sin(x * 0.011 + Math.sin(z * 0.007) * 2.1) * Math.sin(z * 0.013 + Math.sin(x * 0.006) * 1.8), sec = Math.max(0, n), gras = Math.max(0, -n);
+      r *= 1 + 0.30 * sec - 0.22 * gras; g *= 1 + 0.10 * sec - 0.12 * gras; bl *= 1 + 0.12 * sec - 0.15 * gras;
+    }
     if (y > 16 && pente > 0.44) {
       const k = lisse(0.44, 0.76, pente);
       const rock = b === "canyon" ? [0.60, 0.36, 0.24] : [0.49, 0.48, 0.46];
@@ -949,12 +965,14 @@ export class DecorProcedural {
       g = melange(g, rock[1], k);
       bl = melange(bl, rock[2], k);
     }
-    if (y > 0.5 && y < 19) {
-      const k = lisse(8, 19, y);
-      r = melange(COUL_BIOME.cote[0], r, k);
-      g = melange(COUL_BIOME.cote[1], g, k);
-      bl = melange(COUL_BIOME.cote[2], bl, k);
+    // La limite de la plage ondule : pas de courbe de niveau tracée à la règle
+    const plage = y + Math.sin(x * 0.043 + Math.sin(z * 0.031) * 1.7) * 0.7;
+    if (y > 0 && plage < HAUT_PLAGE[1]) {
+      const k = lisse(HAUT_PLAGE[0], HAUT_PLAGE[1], plage);
+      r = melange(SABLE[0], r, k); g = melange(SABLE[1], g, k); bl = melange(SABLE[2], bl, k);
     }
+    const litiere = this.campagne?.litiere(x, z) ?? 0;
+    if (litiere) { r = melange(r, 0.062, litiere); g = melange(g, 0.085, litiere); bl = melange(bl, 0.034, litiere); }
     return [borne(r, 0, 1), borne(g, 0, 1), borne(bl, 0, 1)];
   }
 
@@ -1164,7 +1182,7 @@ export class DecorProcedural {
       const estCircuit = r.id.startsWith("circuit-");
       const cleMat = r.surface === "bitume" && r.voies >= 4 ? "autoroute" : r.surface;
       const largAcc = estCircuit ? 2.2 : r.surface === "bitume" ? 1.5 : 0.9;
-      const largTalus = this.donnees.reel ? 6 : 15.0;
+      const largTalus = 15.0;
       const nPts = r.points.length;
       const total = r.points[nPts - 1].s;
       const nA = r.noeudDepart !== undefined ? noeuds[r.noeudDepart] : undefined;
@@ -1172,7 +1190,7 @@ export class DecorProcedural {
       const rA = (nA?.rayon ?? 0) + 0.5, rB = (nB?.rayon ?? 0) + 0.5;
       // Les rubans d'un même plateau sont coplanaires : la voie la plus importante passe au-dessus
       const lift0 = 0.018 + (5 - r.importance) * 0.003;
-      const PRES = this.donnees.reel ? 60 : 190;
+      const PRES = 190;
       const horsPlateau = (p: { s: number }) => p.s >= rA && total - p.s >= rB;
       const pres = (p: { s: number }) => p.s < rA + PRES || total - p.s < rB + PRES;
       let passageDebut = Boolean(nA?.feux || nA?.voie), passageFin = Boolean(nB?.feux || nB?.voie);
@@ -1202,7 +1220,7 @@ export class DecorProcedural {
           const hA = tab ? tab[i] : 0, hB = tab ? tab[j] : 0;
           if (hA <= 0 && hB <= 0) continue;
           const pt = (p: typeof a, d: number, h: number): [number, number, number] => [p.x - p.tz * d * c, p.y + h, p.z + p.tx * d * c];
-          const rive = this.donnees.reel ? -0.3 : 0, dI = demi, dB = demi + 0.3, dO = demi + LARGEUR_TROTTOIR;
+          const rive = 0, dI = demi, dB = demi + 0.3, dO = demi + LARGEUR_TROTTOIR;
           const face = (p1: [number, number, number], p2: [number, number, number], p3: [number, number, number], p4: [number, number, number], coul: number) => {
             // p1,p2 au point a (intérieur, extérieur) ; p3,p4 au point b
             const { p } = c > 0 ? quadRuban(...p1, ...p2, ...p3, ...p4, 0, 1) : quadRuban(...p2, ...p1, ...p4, ...p3, 0, 1), k = new THREE.Color(coul), t = [k.r, k.g, k.b];
@@ -1310,7 +1328,7 @@ export class DecorProcedural {
 
     };
 
-    for (const r of this.donnees.routes) ajouterRuban(r);
+    for (const r of this.donnees.routes) if (!r.piste) ajouterRuban(r);
 
     // ===== Terre-plein central : bande stabilisée entre les deux chaussées, hors coupures et plateaux =====
     for (const r of this.donnees.routes) {
@@ -1637,6 +1655,7 @@ export class DecorProcedural {
 
     if (quadsTrottoirs.length) { const m = new THREE.Mesh(assemblerQuads(quadsTrottoirs), this.matDecor); m.receiveShadow = true; this.groupe.add(m); }
     for (const at of [ouvrages, chevrons, trottoirs, mobilier]) {
+      if (at.vide) continue;
       const geo = at.geometrie();
       if (!geo) continue;
       const m = new THREE.Mesh(geo, this.matDecor);
@@ -1680,7 +1699,10 @@ export class DecorProcedural {
   }
 
   private construireBatiments() {
-    if (this.donnees.reel) { this.reel = new DecorReel(this.donnees, this.carte, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, bitume: this.matRoutes.bitume, arbre: this.geoArbreVille }); this.groupe.add(this.reel.groupe); return; }
+    if (this.donnees.reel) {
+      this.reel = new DecorReel(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, arbre: this.geoArbreVille, pin: this.geoPinSobre });
+      this.circuit = new DecorCircuit(this.donnees, this.carte); this.groupe.add(this.reel.groupe, this.circuit.groupe); return;
+    }
     const ilots = new Map<number, { etages: Facades; rdc: Facades }>();
     const toits = new Atelier();
     let nbVille = 0;
@@ -1748,12 +1770,14 @@ export class DecorProcedural {
   }
 
   private fonds?: DecorFonds;
+  private campagne?: DecorCampagne;
   private construireRelais() {
     for (const r of this.donnees.relais) {
       this.groupe.add(construireRelais(r, (x, z) => this.carte.hauteurSol(x, z)));
     }
     this.groupe.add(construireLieux(this.donnees.lieux, (x, z) => this.carte.hauteurSol(x, z)));
     this.fonds = new DecorFonds(this.carte); this.groupe.add(this.fonds.groupe);
+    if (this.campagne) this.groupe.add(this.campagne.groupe);
   }
 
   suivre(pos: THREE.Vector3, temps: number, toutCharger = false) {
@@ -1762,8 +1786,9 @@ export class DecorProcedural {
     // Les garages lointains, noyés dans la brume, ne sont pas dessinés.
     if (this.tick % 20 === 1 || toutCharger) this.ateliers.forEach((m, i) => { const g = this.donnees.garages[i]; m.visible = Math.hypot(g.x - pos.x, g.z - pos.z) < 1300; });
     this.eau.material.uniforms.uTemps.value = temps;
-    this.reel?.suivre(pos.x, pos.z);
+    this.reel?.suivre(pos.x, pos.z); this.circuit?.suivre(pos.x, pos.z);
     this.fonds?.suivre(pos.x, pos.z);
+    this.campagne?.suivre(pos.x, pos.z, toutCharger);
     const cx0 = Math.floor(pos.x / TAILLE_CHUNK);
     const cz0 = Math.floor(pos.z / TAILLE_CHUNK);
     let manquants = this.tick % 15 === 0 || toutCharger || cx0 !== this.dernierCx || cz0 !== this.dernierCz || this.resteACreer;

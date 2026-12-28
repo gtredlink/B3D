@@ -1,4 +1,5 @@
 /** Piste d'essai : une boucle vallonnée. Le même calcul sert à l'image et à la physique. */
+import { tenue } from "./physique/terrains.ts";
 import type { Obstacle } from "./chocs.ts";
 import type { Carte } from "./carte/types.ts";
 import type { Garage } from "./garage.ts";
@@ -172,7 +173,7 @@ export function lireSol(x: number, z: number): Sol {
     return { hauteur: h + 0.012 + 0.01 * Math.sin(p!.s * 5), mu: mouille ? 0.56 : 0.9, roulement: 0.02 };
   if (a < bord + ACCOTEMENT) // bas-côté en grave compactée
     return { hauteur: h + 0.006 * Math.sin(x * 2.3) * Math.sin(z * 2.1), mu: mouille ? 0.5 : 0.74, roulement: 0.03 };
-  return { hauteur: h + 0.02 * Math.sin(x * 1.7) * Math.sin(z * 1.9) - 0.02, mu: mouille ? 0.35 : 0.52, roulement: 0.125 };
+  return { hauteur: h + 0.02 * Math.sin(x * 1.7) * Math.sin(z * 1.9) - 0.02, ...tenue("herbe", mouille) };
 }
 
 export function creerCartePiste(autour: (x: number, z: number) => Obstacle[]): Carte {

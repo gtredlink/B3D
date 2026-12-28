@@ -686,3 +686,4 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #garage .garage-actions { grid-area: actions; align-self: start; }
 @media (max-width: 640px), (max-height: 480px) { .sr-photo { height: 92px; } .garage-vue { width: 126px; height: 70px; } }
 @media (max-width: 640px) { #garage .garage-entete { grid-template: "logo vue" auto "titre titre" auto "actions actions" auto / auto 1fr; } }
+.pastille.livree { width: 46px; border-radius: 16px; }

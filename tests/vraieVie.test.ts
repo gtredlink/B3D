@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import type { Vehicule } from "../src/physique/vehicule.ts";
-import { TraficReseau } from "../src/trafic.ts";
+import { type Conducteur, TraficReseau, TYPES } from "../src/trafic.ts";
 
 const m0 = MONDES_PRETS.find((m) => m.id === "azur") ?? MONDES_PRETS[0], carte = genererMonde(m0.graine, { etendue: true } as never);
 type Prive = { etats: { hate?: number; course?: { reste: number; avec: number } | null; allure: number }[] };
@@ -25,4 +25,24 @@ test("vraie vie : flâneurs, pressés et duels se mêlent aux autres, sans caram
 });
 test("vraie vie : conducteurs prudents, personne ne dépasse ni ne fait la course", () => {
   const r = vivre(26, 0, 60); assert.equal(r.duels, 0); assert.equal(r.presses, 0); assert.equal(r.lents, 0);
+});
+test("vraie vie : une majorité de bons conducteurs, des lents à droite, des pressés plutôt en sportive", () => {
+  const n = carte.noeuds.find((q) => q.id === 13)!, t = new TraficReseau(carte.routes, carte.noeuds), p = t as unknown as { etats: { genre?: Conducteur; hate: number; intervalle: number; voie: number }[] };
+  const compte: Record<string, number> = {}; let total = 0, sport = 0, sportVif = 0, sage = 0, sageVif = 0;
+  t.erreurs = 1;
+  for (let e = 0; e < 40; e++) {
+    t.regler(60, n.x + 60, n.z + 60);
+    t.usagers.forEach((o, k) => {
+      const g = TYPES[o.type], st = p.etats[k];
+      if (g.lourd) { assert.equal(st.genre, undefined); assert.equal(st.voie, 0, "un poids lourd apparaît à droite"); return; }
+      total++; compte[st.genre!] = (compte[st.genre!] ?? 0) + 1;
+      const vif = st.genre === "presse" || st.genre === "sportif" ? 1 : 0;
+      if (g.accel >= 2.4) { sport++; sportVif += vif; } else if (g.accel <= 1.7) { sage++; sageVif += vif; }
+      if (st.genre === "flaneur") { assert.ok(st.hate < 0.9 && st.intervalle > 1.6); assert.equal(st.voie, 0, "un flâneur roule à droite"); }
+    });
+  }
+  const part = (g: Conducteur) => (compte[g] ?? 0) / total, dire = JSON.stringify(compte);
+  assert.ok(part("ordinaire") + part("tranquille") > 0.6, dire); assert.ok(part("flaneur") > 0.06 && part("flaneur") < 0.2, dire);
+  assert.ok(part("presse") > 0.07 && part("presse") < 0.24, dire); assert.ok(part("sportif") > 0.01 && part("sportif") < 0.09, dire);
+  assert.ok(sportVif / sport > 1.8 * (sageVif / sage), `sportives ${(sportVif / sport).toFixed(2)}, familiales ${(sageVif / sage).toFixed(2)}`);
 });

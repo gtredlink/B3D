@@ -280,3 +280,18 @@ test("DSP gros mono et gros twins : assise vibrante sous 60 Hz, au rythme des ex
   for (const id of ["mono500", "mesange_mt", "hibou", "bonneville"]) assert.ok(sousGrave(id, 0.4, false) - sousGrave(id, 0.4, true) > 4, `${id} : pas assez de graves`);
   assert.equal(profilPourVehicule("supersport600", "i4", "moto", MOTOS.find((m) => m.id === "supersport600")).basse, undefined);
 });
+
+test("voix : le calage annoncé donne les bons intervalles d'allumage (V4 étroits, bicylindres à 180, 270 et 360°, boxers à collecteurs égaux)", async () => {
+  const { voixDe } = await import("../src/audio/voix.ts"), ecarts = (a: readonly number[]) => a.map((x, i) => (i + 1 < a.length ? a[i + 1] : a[0] + 720) - x);
+  assert.deepEqual(ecarts(voixDe("V4 65° 1 099 cm³", "moto").angles!), [180, 245, 180, 115]);
+  assert.deepEqual(ecarts(voixDe("V4 70° 1 198 cm³", "moto").angles!), [180, 250, 180, 110]);
+  assert.deepEqual(ecarts(voixDe("Twin 180° 249 cm³", "moto").angles!), [180, 540]);
+  assert.deepEqual(ecarts(voixDe("Twin 360° 650 cm³", "moto").angles!), [360, 360]);
+  assert.equal(voixDe("Twin 900 · 270°", "moto").angles, undefined); assert.equal(voixDe("V4 90° 1 103 cm³", "moto").angles, undefined);
+  assert.equal(voixDe("V-Twin 52° 742 cm³ · 270°", "moto").type, "ltwin");
+  // Ce que joue vraiment chaque véhicule : le calage écrit sur sa fiche
+  for (const [genre, liste] of [["moto", MOTOS], ["voiture", VOITURES]] as const) for (const f of liste) {
+    const a = voixDe(f.architecture, genre).angles; if (a) assert.deepEqual(profilPourVehicule(f.id, f.typeSon, genre, f).angles, a, f.id);
+  }
+  for (const id of ["coupe", "onyx"]) { const f = VOITURES.find((v) => v.id === id)!; assert.deepEqual(ecarts(profilPourVehicule(id, f.typeSon, "voiture", f).angles), [180, 180, 180, 180], id); }
+});

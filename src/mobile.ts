@@ -186,6 +186,7 @@ export class ControleMobile {
       const lu = JSON.parse(localStorage.getItem(CLE_MOBILE) ?? "{}") as Partial<ReglageMobile>;
       if (lu.mode && ["auto", "accelero", "tactile", "off"].includes(lu.mode)) this.mode = lu.mode;
       if (lu.orientationMode && ["auto", "paysage", "portrait"].includes(lu.orientationMode)) this.orientationMode = lu.orientationMode;
+      this.horizonFixe = (lu as { horizonFixe?: boolean }).horizonFixe === true;
       if (typeof lu.sensibilite === "number" && Number.isFinite(lu.sensibilite)) this.sensibilite = borne(lu.sensibilite, 16, 50);
       if (typeof lu.curseur === "boolean") this.curseur = lu.curseur;
       if (typeof lu.inverser === "boolean") this.inverser = lu.inverser;
@@ -199,7 +200,7 @@ export class ControleMobile {
         JSON.stringify({
           mode: this.mode,
           orientationMode: this.orientationMode,
-          sensibilite: this.sensibilite,
+          sensibilite: this.sensibilite, horizonFixe: this.horizonFixe,
           inverser: this.inverser,
           curseur: this.curseur,
         }),
@@ -416,6 +417,11 @@ export class ControleMobile {
     this.directionCourante = 0;
   }
 
+  /** Inclinaison réelle du téléphone par rapport au neutre, rad, positive quand on penche à droite ; 0 sans capteur actif. */
+  get penche() { return this.utiliseAccelero && this.capteurEtat === "actif" ? borne(((this.angleLisse - this.angleNeutre) * Math.PI) / 180, -1, 1) : 0; }
+  /** Option : la vue compense l'inclinaison du téléphone et l'horizon reste de niveau. */
+  horizonFixe = false;
+  private angleLisse = 0;
   /** Degrés d'écart à la position neutre, dans le sens choisi. */
   private ecartNeutre() { return (this.angleBrut - this.angleNeutre) * (this.inverser ? -1 : 1); }
 
@@ -424,6 +430,7 @@ export class ControleMobile {
       this.directionCourante = 0;
       return 0;
     }
+    this.angleLisse += (this.angleBrut - this.angleLisse) * (1 - Math.exp(-18 * dt));
     const cible = doserInclinaison(this.ecartNeutre(), this.sensibilite);
     // Un tremblement est lissé, un vrai geste passe presque sans retard.
     const vif = borne(Math.abs(cible - this.angleFiltre) / 0.12, 0, 1);

@@ -10,11 +10,11 @@ import { t as tr } from "./langues.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const BLANC = 0xf3f1ea, CREME = 0xe9dfc8, PIERRE = 0xd2c6ad, BETON = 0xb9bbb8, METAL = 0x3a4350, GRIS = 0xaab0b6, SOMBRE = 0x23272f, BOIS = 0x9a6b3f, VERT = 0x4f8a3c, HAIE = 0x3f7236, ROUGE = 0xc8372d, JAUNE = 0xf2b632, BLEU = 0x2b6cb0, TUILE = 0xa9553b, ARDOISE = 0x4b535e, VITRE = 0x8fb4c2, NUIT = 0x33414a;
-const TEINTES: Record<Matiere, number> = { bitume: 0x4c5159, dalle: 0xc3c0b6, paves: 0xb5ab98, gravier: 0xa3947a, sable: 0xe2cd9a, bois: 0xa87c50, herbe: 0x6c9a4b, cour: 0x6f7f8c };
+export const TEINTES: Record<Matiere, number> = { bitume: 0x4c5159, dalle: 0xc3c0b6, paves: 0xb5ab98, gravier: 0xa3947a, sable: 0xe2cd9a, bois: 0xa87c50, herbe: 0x6c9a4b, cour: 0x6f7f8c };
 
-const MAT = toon({ vertexColors: true, roughness: 0.78, metalness: 0.04 });
-const MAT_SOL = toon({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-const MAT_VITRE = toon({ vertexColors: true, roughness: 0.18, metalness: 0.35, emissive: 0xffcf86, emissiveIntensity: 0 });
+export const MAT = toon({ vertexColors: true, roughness: 0.78, metalness: 0.04 });
+export const MAT_SOL = toon({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+export const MAT_VITRE = toon({ vertexColors: true, roughness: 0.18, metalness: 0.35, emissive: 0xffcf86, emissiveIntensity: 0 });
 
 // --- Véhicules garés : silhouette des voitures de la circulation, sans habitacle ni détail
 const COULEURS = [0xe8eaed, 0xb9bfc7, 0x5e6570, 0x20242c, 0x2f5f9a, 0x4b779b, 0x9c2832, 0xc8372d, 0x3d6b52, 0x8e7d63, 0xd69b27];
@@ -60,7 +60,7 @@ type Face = "a" | "r" | "g" | "d";
 interface Panneau { texte: string; fond: string; encre: string; picto?: GenreLieu; L: number; H: number }
 
 /** Outils de construction dans le repère du plan : u vers le fond, w le long de la route, y au-dessus du plancher courant. */
-class Chantier {
+export class Chantier {
   readonly a = new Atelier(); readonly s = new Atelier(); readonly v = new Atelier();
   readonly panneaux: Panneau[] = []; readonly posPan: number[][] = [];
   /** Plancher courant. */

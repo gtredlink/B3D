@@ -81,7 +81,7 @@ export interface FicheVoiture {
 
 /** 1. Citadine 3 cyl Turbo traction : légère, vive, roulis marqué. */
 export const CITADINE: FicheVoiture = {
-  id: "citadine", nom: "Piko 1.0", categorie: "Citadine", architecture: "3 cyl Turbo • Traction",
+  id: "citadine", nom: "Piko 1.0", categorie: "Citadine", architecture: "3 cyl 1.0 Turbo • Traction",
   description: "Compacte légère à 3 cylindres turbo. Souple, joueuse et économique en carburant.",
   typeSon: "triple", freinMoteur: 0.9,
   turbo: { boost: 0.5, tempsReponse: 0.35, seuilRpm: 2200 },
@@ -132,11 +132,11 @@ export const GTI: FicheVoiture = {
   pneuArriere: { mu: 1.10, derive: 24, carrossage: 0, glissement: 22, relaxation: 0.25, chargeRef: 3200 },
 };
 
-/** 3. Coupé propulsion 4 cyl atmo (référence d'origine, paramètres physiques inchangés). */
+/** 3. Coupé propulsion à quatre cylindres à plat atmosphérique (référence d'origine, paramètres physiques inchangés). */
 export const COUPE: FicheVoiture = {
-  id: "coupe", nom: "Kumo 2.0", categorie: "Coupé", architecture: "4 cyl Atmo • Propulsion",
+  id: "coupe", nom: "Kumo 2.0", categorie: "Coupé", architecture: "Boxer 4 2.0 Atmo • Propulsion",
   description: "Équilibre naturel 52/48, direction transparente et dérives progressives à la pédale.",
-  typeSon: "i4", freinMoteur: 1.0,
+  typeSon: "boxer", freinMoteur: 1.0,
   visuel: { carrosserie: "coupe", couleur: 0xf0a830, aileron: true, jantes: 0xb4bcc8, hauteur: 1.285 },
   masse: 1240, pilote: 75,
   empattement: 2.57, voie: 1.533, longueur: 4.24, largeur: 1.775,
@@ -159,9 +159,10 @@ export const COUPE: FicheVoiture = {
 
 /** 4. Berline rapide 6 cyl en ligne propulsion : allonge veloutée et grande stabilité. */
 export const BERLINE_L6: FicheVoiture = {
-  id: "berline_l6", nom: "Isar L6", categorie: "Berline", architecture: "6 cyl ligne • Propulsion",
+  id: "berline_l6", nom: "Isar L6", categorie: "Berline", architecture: "6 cyl ligne 3.0 Turbo • Propulsion",
   description: "Sonorité feutrée du 6 en ligne, empattement long et relances généreuses à tout régime.",
   typeSon: "l6", freinMoteur: 1.0,
+  turbo: { boost: 0.7, tempsReponse: 0.32, seuilRpm: 2300 },
   visuel: { carrosserie: "berline", couleur: 0x3f6e59, jantes: 0xc2c8d2, hauteur: 1.435 },
   masse: 1560, pilote: 75,
   empattement: 2.851, voie: 1.589, longueur: 4.709, largeur: 1.827,
@@ -209,7 +210,7 @@ export const MUSCLE_V8: FicheVoiture = {
 
 /** 6. Rallye 4 cyl Boxer Turbo intégrale : reine des cols mouillés et du gravier. */
 export const RALLYE: FicheVoiture = {
-  id: "rallye", nom: "Arashi Turbo", categorie: "Rallye", architecture: "Boxer 4 Turbo • Intégrale",
+  id: "rallye", nom: "Arashi Turbo", categorie: "Rallye", architecture: "Boxer 4 2.5 Turbo • Intégrale",
   description: "Motricité intégrale sous la pluie et sur gravier, boost franc dès 2 500 tr/min.",
   typeSon: "boxer", freinMoteur: 1.1, adherenceTerre: 0.45,
   turbo: { boost: 0.85, tempsReponse: 0.38, seuilRpm: 2500 },
@@ -287,7 +288,7 @@ export const SUPERCAR: FicheVoiture = {
 
 /** 9. Tout-terrain 4×4 V6 : lourd, haut perché, débattements souples, passe partout. */
 export const QUATRE4: FicheVoiture = {
-  id: "4x4", nom: "Ridge V6", categorie: "4×4", architecture: "V6 3.5 • Intégrale",
+  id: "4x4", nom: "Ridge V6", categorie: "4×4", architecture: "V6 3.6 • Intégrale",
   description: "Garde au sol relevée, pneus tout-terrain et 78 L de réservoir pour explorer hors bitume.",
   typeSon: "v6", freinMoteur: 1.25, adherenceTerre: 0.65,
   visuel: { carrosserie: "4x4", couleur: 0x6b7c54, jantes: 0x39404e, hauteur: 1.84 },

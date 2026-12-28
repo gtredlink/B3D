@@ -79,11 +79,14 @@ function construireLourd(modele: string, L: number, l: number, h: number, coul: 
   };
 }
 
+/** Taxi : lumineux de toit et filet, teinte de la compagnie. */
+const estTaxi = (id?: string) => Boolean(id?.startsWith("taxi"));
 const ficheDe = (type: number) => (TYPES[type].fiche && !TYPES[type].deux ? VOITURES.find((v) => v.id === TYPES[type].fiche) : undefined);
 /** Voiture du catalogue : une fois sur deux sa couleur d'origine, sinon une teinte courante. */
 function teinteDe(type: number, teinte: number) {
   const g = TYPES[type], f = ficheDe(type);
-  return g.modele === "taxi" && !f ? 0x1e242c : f ? [f.visuel.couleur, TEINTES[0], f.visuel.couleur, TEINTES[2], TEINTES[5], TEINTES[3]][teinte % 6] : TEINTES[teinte % TEINTES.length];
+  if (estTaxi(g.fiche)) return f!.visuel.couleur;
+  return f ? [f.visuel.couleur, TEINTES[0], f.visuel.couleur, TEINTES[2], TEINTES[5], TEINTES[3]][teinte % 6] : TEINTES[teinte % TEINTES.length];
 }
 
 const gabaritExpo = (f: FicheVoiture): Pick<(typeof TYPES)[number], "modele" | "L" | "l" | "h" | "fiche"> => ({ fiche: f.id, modele: f.visuel.carrosserie, L: f.longueur, l: f.largeur, h: f.visuel.hauteur });
@@ -111,13 +114,13 @@ function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBa
   if (!g.fiche && (m === "porteur" || m === "bus" || m === "campingcar" || m === "fourgon")) {
     b = construireLourd(m, g.L, g.l, g.h, coul);
   } else {
-    const carr = m === "fourgonnette" ? "fourgon" : m === "taxi" ? "berline" : m;
+    const carr = m === "fourgonnette" ? "fourgon" : m;
     const f = expo ?? ficheDe(type), vis = f?.visuel;
     const emp = f ? f.empattement : g.L * (m === "fourgon" ? 0.61 : m === "pickup" ? 0.60 : 0.58);
     const r = f ? f.rayonRoue : g.h > 1.7 ? 0.35 : g.L < 4 ? 0.30 : 0.325;
     const ca = assembler(
       f ? { id: f.id, carrosserie: vis!.carrosserie, signature: vis!.signature, L: g.L, l: g.l, h: g.h, emp, r, electrique: f.electrique, moteur: f.architecture } : { id: `${m}_${teinte}`, carrosserie: carr, L: g.L, l: g.l, h: g.h, emp, r },
-      coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron } : { taxi: m === "taxi" },
+      coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron, taxi: estTaxi(f.id) } : {},
     );
     if (!expo) conducteurTrafic(ca.so, ca, teinte + type);
     const geo = geometries(ca.so);
@@ -126,7 +129,7 @@ function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBa
     }
     const halo = geoHalos(centres(geo.phare, -0.04), centres(geo.feu, 0.04), ca.c.zAv);
     halo.userData.partage = true;
-    const yTaxi = m === "taxi" ? ca.carene.surDessus(ca.c.zSommet, 0, new THREE.Vector3()).y + 0.055 : undefined;
+    const yTaxi = estTaxi(f?.id) ? ca.carene.surDessus(ca.c.zSommet, 0, new THREE.Vector3()).y + 0.055 : undefined;
     // Phares escamotables : une pièce à part, sortie la nuit seulement.
     const esc = geoEscamotables(ca);
     let escamotables: ModeleBase["escamotables"];
@@ -140,7 +143,7 @@ function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBa
       voie: Math.max(1.2, g.l - ca.t.pneu - 0.04), pneu: ca.t.pneu,
       jante: ca.t.jante === "evasee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" ? "cinq" : ca.t.jante === "sept" ? "multi" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
       couleurJante: ca.t.jante === "tole" ? 0x8a919b : 0xbcc2cc,
-      taxi: m === "taxi", yTaxi,
+      taxi: estTaxi(f?.id), yTaxi,
     };
   }
   if (!expo) bases.set(cle, b);

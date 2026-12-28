@@ -10,6 +10,8 @@ export interface Voix {
   suralimente: boolean;
   /** Compresseur mécanique (sifflement linéaire au régime, échappement ouvert). */
   compresseur: boolean;
+  /** Calage propre à ce moteur, quand il diffère de celui de sa famille : angles d'allumage sur deux tours (0 à 720°). */
+  angles?: number[];
 }
 
 export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
@@ -37,11 +39,13 @@ export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
   if (/flat-6/.test(a)) return v("flat6", 6);
   if (/6 cyl/.test(a)) return v("l6", 6);
   if (/5 cyl/.test(a)) return v("l5", 5);
-  if (/v4/.test(a)) return v("v4", 4);
+  // V4 à manetons décalés de 180° : deux explosions à un demi-tour par rangée, la seconde rangée suit de l'angle du V. Le V à 90° à manetons à 70° (allumages groupés) est le cas de base.
+  if (/v4/.test(a)) { const V = Number(/v4 (\d\d)°/.exec(a)?.[1] ?? 90); return V === 90 ? v("v4", 4) : { ...v("v4", 4), angles: [0, 180, 360 + V, 540 + V] }; }
   if (/crossplane/.test(a)) return v("cp4", 4);
   if (/boxer/.test(a)) return genre === "moto" ? v("boxer2", 2) : v("boxer", 4);
-  if (/v-twin/.test(a)) return /90°/.test(a) || (cylindree > 850 && cylindree < 1000 && !/883/.test(propre)) ? v("ltwin", 2) : v("vtwin", 2);
-  if (/twin/.test(a)) return v("twin", 2);
+  if (/v-twin/.test(a)) return /90°|270°/.test(a) || (cylindree > 850 && cylindree < 1000 && !/883/.test(propre)) ? v("ltwin", 2) : v("vtwin", 2);
+  // Bicylindre en ligne : 270° par défaut ; à 180°, deux coups rapprochés puis un long vide ; à 360°, un coup par tour.
+  if (/twin/.test(a)) { const c = Number(/(180|360)°/.exec(a)?.[1] ?? 270); return c === 270 ? v("twin", 2) : { ...v("twin", 2), angles: [0, c] }; }
   if (/3 cyl/.test(a)) return v("triple", 3);
   if (/mono/.test(a)) return v("mono", 1);
   return v("i4", 4);

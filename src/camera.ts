@@ -46,6 +46,8 @@ export class Camera {
   stick = 0;
   /** Vues intérieure et casque : la tête se tourne vers la sortie du virage. Sinon le regard reste dans l'axe du véhicule. */
   teteMobile = true;
+  /** Inclinaison du téléphone compensée par la vue, rad : l'horizon du jeu reste de niveau avec le vrai. 0 : il suit l'écran. */
+  devers = 0;
   /** Vue verrouillée : un doigt qui glisse sur l'écran ne la déplace plus, et la vue libre n'est plus proposée. Le stick droit de la manette reste actif. */
   private verrou = false;
   get verrouillee() { return this.verrou; }
@@ -162,6 +164,7 @@ export class Camera {
       c.position.x += Math.sin(t * 71) * a; c.position.y += Math.sin(t * 89 + 1) * a; c.position.z += Math.sin(t * 63 + 2) * a;
       this.secousse *= Math.exp(-9 * dt);
     } else this.secousse = 0;
+    if (this.devers && !libre) c.rotateZ(-this.devers);
     c.updateProjectionMatrix(); c.updateMatrixWorld();
   }
 }

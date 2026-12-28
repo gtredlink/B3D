@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MOTOS_FLAMMES, petaradesDe, Petarades, VOITURES_A_FLAMMES } from "../src/petarades.ts";
+import { aShifter, claquementShifter, flammeShifter, MOTOS_FLAMMES, petaradesDe, Petarades, VOITURES_A_FLAMMES } from "../src/petarades.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
@@ -88,4 +88,11 @@ test("pétarades : échappement froid, rien ; la plupart des coups d'une moto ne
   const T = petaradesDe("mono500")!, p = new Petarades(tirage(77)); let vus = 0, coups = 0;
   for (let i = 0; i < 60 * 1200; i++) if (p.suivre(1 / 60, 1, 0.99, true, T) > 0) { coups++; if (p.visible) vus++; }
   assert.ok(coups > 100 && vus / coups > 0.2 && vus / coups < 0.42, `${vus}/${coups}`);
+});
+test("shifter : le claquement suit les gaz et le régime, la flamme reste rare", () => {
+  assert.equal(claquementShifter(0.1, 0.9), 0); assert.equal(claquementShifter(1, 0.2), 0);
+  assert.ok(claquementShifter(1, 0.95) > 2 * claquementShifter(0.5, 0.95) * 0.9 && claquementShifter(1, 0.95) > 2 * claquementShifter(1, 0.55));
+  for (const id of ["mono500", "custom", "colibri125", "quatuor750"]) assert.ok(!aShifter({ id }), id);
+  for (const id of ["triple", "r1_cp4", "panigale_v4"]) assert.ok(MOTOS_FLAMMES.includes(id) && aShifter({ id }), id);
+  assert.ok(aShifter({ id: "gt3rs", doubleEmbrayage: true }) && !aShifter({ id: "berline_l6", doubleEmbrayage: true })); assert.ok(!flammeShifter(1, 0.2, 0) && !flammeShifter(0.3, 1, 0) && flammeShifter(1, 1, 0.05) && !flammeShifter(1, 1, 0.5));
 });

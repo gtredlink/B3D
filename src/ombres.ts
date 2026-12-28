@@ -94,6 +94,13 @@ export function semerOmbresSol(matrices: THREE.Matrix4[]): THREE.InstancedMesh {
   im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.renderOrder = 1;
   return im;
 }
+/** Taches d'ombre déplacées à chaque image (bêtes), même matière que celles des arbres. */
+export function ombresSolMobiles(max: number): THREE.InstancedMesh { const im = semerOmbresSol(Array.from({ length: max }, () => new THREE.Matrix4())); im.count = 0; im.visible = false; im.frustumCulled = false; return im; }
+const eOmbre = new THREE.Euler(0, 0, 0, "YXZ"), qOmbre = new THREE.Quaternion(), pOmbre = new THREE.Vector3(), tOmbre = new THREE.Vector3(), mOmbre = new THREE.Matrix4();
+/** Tache ovale en (x, y, z) : demi-longueur dans le sens de `cap`, demi-largeur, pente du sol. */
+export function placerOmbre(im: THREE.InstancedMesh, i: number, x: number, y: number, z: number, long: number, large: number, cap: number, pente: number) {
+  im.setMatrixAt(i, mOmbre.compose(pOmbre.set(x, y + 0.06, z), qOmbre.setFromEuler(eOmbre.set(pente, -cap, 0, "YXZ")), tOmbre.set(large, 1, long)));
+}
 /** Rayon de la couronne d'un arbre, vu du dessus. */
 export function rayonCouronne(g: THREE.BufferGeometry): number {
   if (!g.boundingBox) g.computeBoundingBox();
