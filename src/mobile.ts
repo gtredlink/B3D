@@ -135,8 +135,9 @@ export function doserInclinaison(ecart: number, plage: number): number {
 
 /** Position du doigt sur le curseur vertical (1 en haut, -1 en bas) : gaz au-dessus du centre, frein au-dessous, rien autour du zéro. */
 export function doserGazFrein(y: number): { gaz: number; frein: number } {
-  const a = Math.min(1, Math.abs(y)), morte = 0.07, v = a < morte ? 0 : ((a - morte) / (1 - morte)) ** 1.2;
-  return { gaz: y > 0 ? v : 0, frein: y < 0 ? v : 0 };
+  const a = Math.min(1, Math.abs(y)), morte = 0.07, v = a < morte ? 0 : (a - morte) / (1 - morte);
+  // Le frein mord plus tôt que les gaz : à mi-course, plus de la moitié de la pression, comme un vrai levier.
+  return { gaz: y > 0 ? v ** 1.2 : 0, frein: y < 0 ? v ** 0.85 : 0 };
 }
 
 interface Cadre { left: number; right: number; top: number; bottom: number }

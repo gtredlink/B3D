@@ -104,6 +104,8 @@ export interface FicheVoiture {
   coupleEmbrayage: number;
   freinAvant: number; freinArriere: number; freinMain: number; // N.m par roue
   braquage: number;                  // rad, aux roues
+  /** Train arrière qui pivote au lever de pied en courbe, de 0 (absent : il suit) à 1 (il passe devant si on lâche tout à la limite). */
+  trainMobile?: number;
   autobloquant: number;              // N.m par rad/s d'écart entre les roues motrices
   transmission: "propulsion" | "traction" | "integrale";
   reservoir: number;                 // L (ou kWh si électrique)

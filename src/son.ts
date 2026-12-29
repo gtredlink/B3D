@@ -7,8 +7,7 @@
 import { BruitsUsure, type Fatigue, releverAllure, SANS_BRUIT } from "./audio/usure.ts";
 import { voixElectrique } from "./audio/electrique.ts";
 import { BattementAbs, bruitFrein } from "./audio/freinage.ts";
-import { Sirene } from "./audio/sirene.ts";
-import type { RoleSecours } from "./voituresSecours.ts";
+import { type RoleSirene, Sirene } from "./audio/sirene.ts";
 import { Talon } from "./audio/talon.ts";
 import { filtreHabitacle, isolation } from "./audio/habitacle.ts";
 import { siffleTurbo, souffleTurbo, voixTurbo } from "./audio/voix.ts";
@@ -86,7 +85,7 @@ export class Son {
   private avertisseur!: GainNode;
   private deuxTons?: Sirene;
   /** Deux-tons du véhicule de secours conduit ; null : coupé. */
-  sirene: RoleSecours | null = null;
+  sirene: RoleSirene | null = null;
   private pompeGain!: GainNode;
   /** Charge du moteur d'une hybride, lissée : il monte en voix sans marche. */
   private chargeDouce = 0;
@@ -384,6 +383,13 @@ export class Son {
     g.gain.value = 0; o.type = h.type = "sine"; o.frequency.value = 740; h.frequency.value = 1110; n.gain.value = 0.3; o.connect(g); h.connect(n).connect(g); g.connect(this.sortie);
     for (let k = 0; k < 3; k++) { const d = t + 0.01 + k * 0.17; g.gain.setTargetAtTime(0.16, d, 0.008); g.gain.setTargetAtTime(0, d + 0.09, 0.015); }
     o.onended = () => g.disconnect(); o.start(t); h.start(t); o.stop(t + 0.7); h.stop(t + 0.7);
+  }
+  /** Boîtier d'alerte : deux notes douces, bien moins pressantes que l'alerte de collision. */
+  signaler() {
+    if (!this.ctx || this.muet) return;
+    const c = this.ctx, t = c.currentTime, g = c.createGain(), o = c.createOscillator(); g.gain.value = 0; o.type = "sine"; o.connect(g).connect(this.sortie);
+    [523, 659].forEach((f, k) => { const d = t + 0.01 + k * 0.16; o.frequency.setValueAtTime(f, d); g.gain.setTargetAtTime(0.11, d, 0.012); g.gain.setTargetAtTime(0, d + 0.1, 0.03); });
+    o.onended = () => g.disconnect(); o.start(t); o.stop(t + 0.7);
   }
   choc(intensite: number, opt: StyleImpact | OptionsChoc = "choc") {
     if (!this.ctx || this.muet || intensite < 0.5 || this.voixChocs >= MAX_VOIX_CHOCS) return;

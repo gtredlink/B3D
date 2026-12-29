@@ -156,3 +156,16 @@ test("transfert de charge : freiner en braquant fait partir l'arrière, d'autant
     assert.ok(derive(id, 1, 0, false, 130) < 0.5, `${id} : freinage droit`);
   }
 });
+
+test("lever de pied en courbe : l'arrière d'une vieille traction sportive passe devant près de la limite et reste rattrapable ; les autres se contentent de resserrer", () => {
+  const lever = (id: string, part: number) => {
+    const v = creer("voiture", id, "sport", 90) as Voiture; v.aides = { ...v.aides, stabilite: false }; const vise = part * v.fiche.pneuAvant.mu * 9.81; let d = 0, m = 0;
+    for (let i = 0; i < 6500; i++) {
+      if (i < 5000) d = Math.max(0, Math.min(1, d + (vise - Math.abs(v.accelLat)) * 0.00012));
+      v.pas({ ...COMMANDES_NEUTRES, direction: d, gaz: i < 5000 ? Math.max(0, Math.min(1, 0.25 + (25 - v.u) * 0.5)) : 0 }, plat()); if (i >= 5000) m = Math.max(m, Math.abs(v.glissade) * 57.3);
+    }
+    return m;
+  };
+  for (const id of ["griffe19", "berlinette"]) { const calme = lever(id, 0.6), limite = lever(id, 0.92); assert.ok(calme < 3 && limite > 6 && limite < 25, `${id} : ${calme.toFixed(1)}° puis ${limite.toFixed(1)}°`); }
+  for (const id of ["isar343", "kitsune_370", "brise"]) { const x = lever(id, 0.92); assert.ok(x < 5, `${id} : ${x.toFixed(1)}°`); }
+});

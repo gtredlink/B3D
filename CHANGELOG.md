@@ -2,6 +2,15 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.43 (30 décembre 2026)
+
+- Police et radars fixes, en partie normale : deux options de l'onglet Partie, coupées au départ, à activer ou couper à tout moment. Quatre radars sur l'île, chacun annoncé par un panneau, avec flash et amende. La police surveille le bord des routes, prend en chasse les excès de vitesse et vous contrôle : amende, fourrière, jusqu'à la confiscation du véhicule en récidive.
+- Permis à points sur le barème français : les points reviennent en conduisant proprement ou en payant un stage. À zéro, le pilote passe une minute à l'auto-école. Les deux options coupées, il n'y a pas de permis à points.
+- Boîtier d'alerte : il prévient des zones de danger et des véhicules accidentés. L'abonnement se prend sous l'assurance et se paie avec elle.
+- Lever le pied en pleine courbe fait pivoter les sportives à moteur arrière et les petites tractions joueuses, comme en vrai ; en appui tranquille, elles restent stables.
+- Téléphone et tablette : le curseur mord plus tôt côté frein, à moto comme en voiture. À mi-course, il donne la moitié de la pression ; le freinage maximal ne change pas.
+- Le défi en cours s'affiche sous les boutons du haut : ils le recouvraient.
+
 ## 0.1.42 (29 décembre 2026)
 
 - Un véhicule fatigué s'entend, selon ce qui est usé : cliquetis d'un vieux moteur (plus marqué à froid), cognement en charge quand la vidange est oubliée, crissement puis raclement des plaquettes au freinage, « cloc » des trains roulants sur les bosses, ronronnement de roulement, claquement de cardan roues braquées, chaîne détendue à moto, grondement de pneus usés, courroie qui couine au départ à froid, échappement percé, boîte (ou réducteur d'électrique) qui chante. Une électrique n'a aucun bruit de moteur à essence. Le bruit s'installe peu à peu et disparaît à la réparation.

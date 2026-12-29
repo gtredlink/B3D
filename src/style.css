@@ -627,6 +627,8 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .epreuve .ep-paliers { grid-column: 1 / -1; font-size: .74rem; color: #5a6577; font-weight: 500; }
 .epreuve[data-medaille="1"] { border-left-color: #b07a45; } .epreuve[data-medaille="2"] { border-left-color: #9aa5b1; } .epreuve[data-medaille="3"] { border-left-color: #e0ac1f; }
 #epreuve-hud { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: .8rem; align-items: baseline; background: rgba(18, 22, 32, 0.84); color: var(--papier); padding: .4rem .9rem; border-radius: 10px; pointer-events: none; white-space: nowrap; font-size: .86rem; }
+/* La barre de boutons occupe le haut de l'écran : le défi se lit juste dessous. */
+body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 50px); }
 #epreuve-hud[hidden], #compte[hidden], #epreuve-fin[hidden], #depannage[hidden], #garage-promo[hidden], #campagne[hidden] { display: none; }
 #ep-valeur { font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 #ep-seuil { color: #f5b83d; font-variant-numeric: tabular-nums; }
@@ -702,6 +704,15 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .garage-promo img { width: 74px; }
 @media (max-width: 460px) { .dep-choix button { grid-template-columns: 68px 1fr auto; } .dep-choix img, .dep-choix b { width: 68px; } .dep-choix b { font-size: 12px; } }
 /* Véhicule détruit : compte rendu de l'hôpital et choix du taxi */
+#flash { position: fixed; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; z-index: 9; }
+#flash.vu { animation: flash-radar .45s ease-out; }
+@keyframes flash-radar { from { opacity: var(--eclat, .55); } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #flash { --eclat: .3; } }
+#auto-ecole { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(14, 18, 28, 0.72); padding: 12px; z-index: 12; }
+#auto-ecole[hidden], #bloc-permis[hidden], #bloc-police[hidden], #bloc-boitier[hidden] { display: none; }
+#auto-ecole .panneau { width: min(700px, 100%); max-height: 94dvh; overflow: auto; }
+#ecole-toile { display: block; width: 100%; height: min(56vw, 58dvh, 390px); border-radius: 10px; margin: .5rem 0; }
+.dep-choix b.police { background: #1c3f94; color: #f7f8fa; font: 800 17px system-ui, sans-serif; }
 #depannage .panneau { max-height: 94dvh; overflow: auto; }
 #depannage:has(.dep-bilan) { animation: nuit 1.4s ease-out; }
 @keyframes nuit { from { background: #05070c; } 45% { background: #05070c; } }

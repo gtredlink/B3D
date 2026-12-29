@@ -202,6 +202,10 @@
       </div>
     </div>
   </div>
+  <div id="flash" aria-hidden="true"></div>
+  <div id="auto-ecole" role="dialog" aria-label="Auto-école" hidden>
+    <div class="panneau"><h2 class="garage-titre">Permis invalidé</h2><p class="info-discret">Plus aucun point. Votre pilote repasse son code à l'auto-école : encore un peu de patience.</p><canvas id="ecole-toile"></canvas><div class="actions-menu"><button id="ecole-menu" type="button">Menu</button></div></div>
+  </div>
   <div id="depannage" role="dialog" aria-label="Choix du dépannage" hidden>
     <div class="panneau fin-boite">
       <h2 id="dep-titre" class="garage-titre">Véhicule hors service</h2>
@@ -277,6 +281,9 @@
           <div class="choix"><button id="nouvelle-partie" type="button">Nouvelle partie…</button></div>
           <div id="bloc-assurance"><h2>Assurance</h2><div id="assurances" class="choix"></div><p id="assurance-info" class="info-discret"></p><p id="assurance-tarif" class="info-discret"></p>
           <p class="info-discret">La cotisation se paie toutes les 30 minutes de conduite. Une journée sans accident la baisse de 5 %, chaque accident pris en charge la monte de 25 %. Avec trop de malus, plus aucun assureur ne vous accepte.</p></div>
+          <div id="bloc-boitier"><h2>Boîtier d'alerte</h2><div id="boitier" class="choix"></div><p class="info-discret">Il prévient des zones de danger, où un contrôle est possible, et des véhicules accidentés. L'abonnement se paie avec l'assurance et s'arrête quand vous voulez.</p></div>
+          <div id="bloc-police"><h2>Police et radars</h2><div id="police" class="choix"></div><p class="info-discret">À activer ou couper à tout moment. Radars fixes : annoncés par un panneau, flash et amende. Police : contrôle au bord de la route, jusqu'à la confiscation du véhicule.</p>
+          <div id="bloc-permis"><p id="permis-info"></p><div id="permis-stage" class="choix"></div><p id="stage-info" class="info-discret"></p></div></div>
         </div>
         <div>
           <h2>Sauvegarde</h2>

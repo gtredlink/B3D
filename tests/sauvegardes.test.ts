@@ -41,6 +41,7 @@ for (const f of figees) test(`sauvegarde ${f} : tout est repris`, () => {
   const c = g.carnet("moto", "roadster"); assert.ok(Object.values(c.use).every(Number.isFinite));
   if (n >= 12) { assert.equal(c.km, 1234.5); assert.equal(c.use.pneus, 0.62); }
   if (n >= 14) assert.deepEqual([g.police.formule, g.police.coef, g.police.sinistres], ["franchise", 1.25, 1]);
+  if (n >= 43) assert.deepEqual([g.permis.points, g.permis.boitier, g.permis.abonne], [7, true, true]); else assert.deepEqual([g.permis.points, g.permis.abonne], [12, false]);
   if (n >= 5) { const b = new GestionnaireGarage(s); b.utiliser(`${CLE_GARAGE}.bac`, true); assert.equal(b.preparation("voiture", "supercar").pieces.turbo, 3); }
   // Carte : position sur la chaussée d'aujourd'hui, îles retirées mises à part
   const m = new MemoireMondes(s), azur = m.dernier(false)!, p = azur.dernierePos!; assert.equal(azur.id, "azur");
@@ -129,12 +130,12 @@ test("stockage plein ou refusé : la partie en place reste entière", () => {
 });
 
 test("version plus récente : ce qui est inconnu traverse une session sans se perdre", () => {
-  const futur = { credits: 500, possedes: ["moto:roadster", "voiture:vaisseau"], permis: ["B"], preparations: { "moto:roadster": { pieces: { moteur: 1, nitro: 2 }, debloque: {}, stickers: ["a"] } }, carnets: { "moto:roadster": { km: 10, use: { pneus: 0.5, courroie: 0.3 }, factures: [1] } }, police: { formule: "franchise", coef: 1.1, protection: true } };
+  const futur = { credits: 500, possedes: ["moto:roadster", "voiture:vaisseau"], brevets: ["B"], preparations: { "moto:roadster": { pieces: { moteur: 1, nitro: 2 }, debloque: {}, stickers: ["a"] } }, carnets: { "moto:roadster": { km: 10, use: { pneus: 0.5, courroie: 0.3 }, factures: [1] } }, police: { formule: "franchise", coef: 1.1, protection: true } };
   const s = appareil({ "b3d.garage.v1": JSON.stringify(futur), "b3d.mondes.v1": JSON.stringify({ mondes: [{ id: "lune", graine: 3, nom: "Lune", dernierAcces: 9e15, dernierePos: { x: 1, z: 2 } }, { id: "azur", graine: 42, nom: "Île", dernierAcces: 5 }] }), "b3d.medailles.v1": '{"volante":{"medaille":3,"valeur":1}}' });
   const g = new GestionnaireGarage(s); g.ajouterCredits(1); g.carnet("moto", "roadster").km += 5; g.garderCarnets();
   assert.deepEqual(g.parc, [{ genre: "moto", id: "roadster" }]); assert.deepEqual(g.inconnus, ["voiture:vaisseau"]); assert.equal(g.vendreVehicule("moto", "roadster", 10), false, "le seul véhicule utilisable ne se vend pas");
   const lu = lireObjet(s, "b3d.garage.v1") as typeof futur;
-  assert.deepEqual(lu.possedes, futur.possedes); assert.deepEqual(lu.permis, ["B"]); assert.equal(lu.preparations["moto:roadster"].pieces.nitro, 2); assert.deepEqual(lu.preparations["moto:roadster"].stickers, ["a"]);
+  assert.deepEqual(lu.possedes, futur.possedes); assert.deepEqual(lu.brevets, ["B"]); assert.equal(lu.preparations["moto:roadster"].pieces.nitro, 2); assert.deepEqual(lu.preparations["moto:roadster"].stickers, ["a"]);
   assert.equal(lu.carnets["moto:roadster"].use.courroie, 0.3); assert.deepEqual(lu.carnets["moto:roadster"].factures, [1]); assert.equal(lu.carnets["moto:roadster"].km, 15); assert.equal(lu.police.protection, true);
   const m = new MemoireMondes(s); assert.equal(m.dernier()!.id, "azur"); m.sauverPosition("azur", { x: 1, z: 1, cap: 0, zone: "" }); assert.ok(s.getItem("b3d.mondes.v1")!.includes("Lune"));
   new Medailles(s).noter(SCENARIOS[0], { medaille: 1, valeur: 5 }); assert.ok(s.getItem("b3d.medailles.v1")!.includes("volante"));

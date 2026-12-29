@@ -16,6 +16,16 @@ export const AIDE: readonly Rubrique[] = [
     "Colis fragiles et passagers n'aiment ni les chocs ni les freinages brusques. Un gros colis demande un véhicule qui a la place.",
     "Les épreuves, dans Jouer, prêtent le véhicule et versent une prime par médaille.",
   ] },
+  { titre: "Police et radars", actions: ["menu"], texte: [
+    "En partie normale, l'onglet Partie active les radars fixes et la police, ensemble ou séparément, et les coupe quand vous voulez. Les deux coupés, il n'y a plus de permis à points.",
+    "Un panneau annonce chaque radar fixe. Trop vite, il flashe : amende et points retirés aussitôt.",
+    "Gyrophare bleu derrière vous : ralentissez, rangez-vous et restez à l'arrêt. Fuir coûte six points et une forte amende.",
+    "À 50 km/h de trop ou après une fuite, le véhicule part en fourrière. En récidive, il est confisqué, sauf si c'est votre dernier.",
+  ] },
+  { titre: "Permis et boîtier d'alerte", actions: ["menu"], texte: [
+    "Les points reviennent en roulant sans infraction, ou avec un stage payé dans l'onglet Partie. À zéro, une minute d'auto-école, puis un permis à six points.",
+    "Le boîtier d'alerte, par abonnement, prévient des zones de danger et des accidents.",
+  ] },
   { titre: "Carte et GPS", actions: ["carte"], texte: [
     "Touchez la grande carte pour poser un repère : le GPS trace la route.",
     "Les filtres montrent stations, garages, vendeurs et relais ; la liste les range du plus proche au plus loin.",

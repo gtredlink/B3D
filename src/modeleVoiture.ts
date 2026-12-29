@@ -93,7 +93,7 @@ function teinteDe(type: number, teinte: number) {
   return f ? [f.visuel.couleur, TEINTES[0], f.visuel.couleur, TEINTES[2], TEINTES[5], TEINTES[3]][teinte % 6] : TEINTES[teinte % TEINTES.length];
 }
 
-const gabaritExpo = (f: FicheVoiture): Pick<(typeof TYPES)[number], "modele" | "L" | "l" | "h" | "fiche"> => ({ fiche: f.id, modele: f.visuel.carrosserie, L: f.longueur, l: f.largeur, h: f.visuel.hauteur });
+export const gabaritExpo = (f: FicheVoiture): Pick<(typeof TYPES)[number], "modele" | "L" | "l" | "h" | "fiche"> => ({ fiche: f.id, modele: f.visuel.carrosserie, L: f.longueur, l: f.largeur, h: f.visuel.hauteur });
 /** Voiture d'exposition : le modèle léger de la circulation, sans conducteur, feux éteints. `liberer` rend ses géométries, qui ne sont partagées avec personne. */
 export function creerExposition(f: FicheVoiture): { racine: THREE.Group; liberer: () => void } {
   const m = new ModeleUsager(0, 0, f); m.casserFeux(15); m.freiner(false);

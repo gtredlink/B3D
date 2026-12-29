@@ -352,7 +352,9 @@ export class Voiture implements Vehicule {
     const labour = 0.30 * lisse(2, 9, Math.abs(this.u));
     let dTempAv = 0, dTempAr = 0;
     // Train arrière qui se soulève : la roue perd son carrossage et sa pince, et tient moins bien en travers que son seul poids ne le dit. Freiner en braquant fait donc partir l'arrière, plus ou moins fort selon le geste.
-    const delest = 1 - this.legerete * borne(1 - (this.roues[2].charge + this.roues[3].charge) / Math.max(1, this.roues[2].stat + this.roues[3].stat) - 0.04, 0, 0.6);
+    const leger = 1 - (this.roues[2].charge + this.roues[3].charge) / Math.max(1, this.roues[2].stat + this.roues[3].stat);
+    // Certaines (vieilles tractions sportives, moteur arrière) y sont sensibles dès le lever de pied : leur train arrière prend de l'angle au premier délestage.
+    const delest = 1 - Math.max(this.legerete * borne(leger - 0.04, 0, 0.6), 2.6 * (f.trainMobile ?? 0) * borne(leger - 0.012, 0, 0.055) * (1 - lisse(0.02, 0.15, cmd.freinAvant)));
     for (const r of this.roues) {
       const dir = r.avant ? (Math.abs(braque) > 1e-4 ? Math.atan(f.empattement / (f.empattement / Math.tan(braque) - r.l)) : 0) : 0;
       const cd = Math.cos(dir), sd = Math.sin(dir);
@@ -450,7 +452,7 @@ export class Voiture implements Vehicule {
     const base = f.categorie === "Piste" ? 0.0005 : /Supercar|Hypercar/.test(f.categorie) ? 0.0009 : /Sportive|GT|Coupé|Cabriolet|Rallye/.test(f.categorie) ? 0.0013 : /Utilitaire|Bus|Secours|4×4/.test(f.categorie) ? 0.0028 : /Classique|Muscle/.test(f.categorie) ? 0.0022 : 0.0018;
     return base + (f.transmission === "traction" ? 0.0007 : f.transmission === "integrale" ? 0.0003 : 0);
   }
-  /** Gradient de sous-virage (rad par m/s²) en appui modéré : souplesse du train avant, plus l'écart de dérive des pneus. Contrôlé par tests/equilibre.test.ts. */
+  /** Gradient de sous-virage (rad par m/s²) en appui modéré : souplesse du train avant, plus l'écart de dérive des pneus. */
   get sousVirage(): number { return this.fiche.kart ? 0.0035 : this.souplesse + 0.0008; } // kart : essieu arrière rigide, il tire tout droit
 
   /** Angle des roues au bout du volant à cette allure, rad : avec l'aide à l'équilibre, le pilote ne braque pas au-delà de ce que les pneus avant peuvent suivre. */

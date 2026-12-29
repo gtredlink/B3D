@@ -67,6 +67,10 @@ import { dessinerLogoAd } from "./logoAd.ts";
 import { avecFonds, Flaneurs } from "./fondLieux.ts";
 import { avecCampagne } from "./campagne.ts";
 import { VieCampagne } from "./vieCampagne.ts";
+import { ViePolice } from "./viePolice.ts";
+import { avancerPermis, BOITIER, ECOLE, etudier, faireStage, fraisFourriere, POINTS, REFUS, retirer, sanctionner, STAGE, stagePossible } from "./permis.ts";
+import type { EvenementPolice } from "./police.ts";
+import { dessinerAutoEcole } from "./autoEcole.ts";
 import type { ChocGibier } from "./gibier.ts";
 import { ModelePietons } from "./modelePietons.ts";
 import { Pietons, type Menace } from "./pietons.ts";
@@ -112,7 +116,7 @@ import { garageDirect, parDistance, pointArrivee, texteDistance, type Destinatio
 import { cadrer, departMouvement, type EtatVue, VueArrivee } from "./vueArrivee.ts";
 import { type Calque, type Cible, CALQUES, calquesVisibles, ciblesDe } from "./reperesCarte.ts";
 import { ouvrirShowroom, showroomOuvert } from "./showroom.ts";
-import { initLangues } from "./langues.ts";
+import { initLangues, t as traduit } from "./langues.ts";
 import { borne } from "./physique/maths.ts";
 import { Moto, zoneVerte } from "./physique/moto.ts";
 import { Pantin } from "./physique/pantin.ts";
@@ -177,7 +181,7 @@ function animerPassants(dt: number) {
   if (dt > 0) { pietons.pas(Math.min(0.05, dt), v.x, v.z, Math.round(PASSANTS[style] * part), menaces); flaneurs?.pas(Math.min(0.05, dt), v.x, v.z, part, menaces); }
   campagne.pas(Math.min(0.05, dt), v.x, v.z, menaces, style, part, monde.nuit, heure);
   bus.image(dt, temps, v, part, menaces);
-  modelePietons.suivre(flaneurs?.gens.length || campagne.gens.length || bus.gens.length ? [...bus.gens, ...pietons.gens, ...(flaneurs?.gens ?? []), ...campagne.gens] : pietons.gens, temps, mouille);
+  modelePietons.suivre(flaneurs?.gens.length || campagne.gens.length || bus.gens.length || police.gens.length ? [...police.gens, ...bus.gens, ...pietons.gens, ...(flaneurs?.gens ?? []), ...campagne.gens] : pietons.gens, temps, mouille);
 }
 function rangerPantin() {
   pantin.arreter();
@@ -438,6 +442,8 @@ rendu.regler(style); debris.fluide = style === "fluide"; monde.permettreEclaireu
 /** Averses occasionnelles de la partie normale ; un choix « Sèche » ou « Mouillée » les remplace. */
 let averses = lus.averses !== false;
 const meteo = new Meteo(lus.prochaineAverse);
+/** Partie normale : radars fixes et police, à activer ou couper à tout moment. Les deux coupés, plus de permis à points. */
+let radarsFixes = lus.radarsFixes === true, policeActive = lus.police === true;
 const averseActive = () => averses && mode === "carriere";
 let meteoGardee = 0;
 function suivreMeteo(dt: number) {
@@ -484,8 +490,17 @@ function suivreAssurance(dt: number, m: number) {
   const p = garageStore.police, avant = p.coef, refus = p.refus; if (!avancerPolice(p, dt, m)) return;
   const prix = cotisation(p.formule, prixActif(), p.coef, difficulte, garageStore.credits); garageStore.depenser(prix); garageStore.garderPolice();
   if (refus && !p.refus) dire("Les assureurs vous acceptent de nouveau", 5);
-  if (estAssure(p.formule)) dire(`Assurance : −${euros(prix)} pour la journée • ${texteCoef(p.coef)}${p.coef < avant ? " • Journée sans accident" : ""}`, 5);
+  const boitier = preleverBoitier();
+  if (boitier && !estAssure(p.formule)) dire(boitier, 5);
+  if (estAssure(p.formule)) dire(`${boitier ? `${boitier} • ` : ""}Assurance : −${euros(prix)} pour la journée • ${texteCoef(p.coef)}${p.coef < avant ? " • Journée sans accident" : ""}`, 5);
 }
+/** Abonnement du boîtier d'alerte : prélevé avec la cotisation d'assurance, résilié si le compte est vide. */
+function preleverBoitier(): string {
+  const q = garageStore.permis; if (!q.abonne) return "";
+  if (!garageStore.depenser(BOITIER.abonnement)) { q.abonne = false; garageStore.garderPermis(); return "Boîtier d'alerte : abonnement résilié, compte insuffisant"; }
+  return `Boîtier d'alerte : −${euros(BOITIER.abonnement)}`;
+}
+let jourBoitier = 0;
 const trajet = new Trajet();
 /** Pannes du véhicule conduit : électronique présente, ratés en cours et voyants allumés. */
 const pannes = new Pannes();
@@ -524,6 +539,8 @@ function suivreRoute(dt: number) {
   if (!v.chute && dt < 0.2) deraper(c, frottement(v.u, v.v, v === moto ? [moto.chargeAv > 0 ? moto.roueAv * moto.fiche.rayonAvant : v.u, moto.chargeAr > 0 ? moto.roueAr * moto.fiche.rayonArriere : v.u] : voiture.roues.filter((r) => r.charge > 0).map((r) => r.w * voiture.fiche.rayonRoue)) * dt, v.genre, ECHELLES[echelleUsure].fois, lireVu(v.x, v.z).mu < 0.75 ? 0.2 : 1);
   if (m > 0 && m < 20) {
     if (!garageStore.illimite && regles().assurance) suivreAssurance(dt, m);
+    // Sans assurance dans les règles choisies, l'abonnement garde le même rythme.
+    else if (!garageStore.illimite && (jourBoitier += dt) >= JOURNEE) { jourBoitier = 0; const t = preleverBoitier(); if (t) dire(t, 4); }
     rouler(c, m, v.genre, ECHELLES[echelleUsure].fois, { frein: borne(-v.accelLong / 9, 0, 1), regime: borne(v.tours / v.fiche.rupteur, 0, 1), glisse: borne((Math.abs(v.accelLat) - 3) / 7, 0, 1), secousses: lireVu(v.x, v.z).mu < 0.8 ? 0.7 : 0.05 }, compteurFois, fiabiliteDe(v.genre, v.fiche.id));
     for (const o of garageStore.suivreAnnonces(dt)) dire(`Offre reçue pour ${(o.genre === "moto" ? motoParId(o.id) : voitureParId(o.id)).nom} : voir Mes véhicules`, 5);
     livraisons.consommer((v.consoHeure * dt) / 3600 / (v.electrique ? 4 : 1), m);
@@ -560,7 +577,7 @@ const garder = () => {
   try {
     localStorage.setItem(CLE, JSON.stringify({
       ...lusTels, aides, boites: memoireBoite, grip: 1, style: allege ? styleChoisi : style, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: true, conduiteCircuit,
-      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, cycleLent: true, teteMobile: camera.teteMobile, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, compteurFois, karts: reglageKarts,
+      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, cycleLent: true, teteMobile: camera.teteMobile, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), radarsFixes, police: policeActive, averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, compteurFois, karts: reglageKarts,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
 };
@@ -806,6 +823,67 @@ function rapatrier() {
   const d = devisDepannage()[0]; blesse = false; chocGrave = -Infinity; $("depannage").hidden = true;
   if (d) garageStore.depenser(d.cout);
 }
+// --- Radars fixes, police et permis à points (permis.ts, police.ts, viePolice.ts)
+const police = new ViePolice(monde.scene, {
+  flasher: (k, limite) => {
+    const s = sanctionner(k, limite, garageStore.permis.recidive > 0); if (!s) return;
+    const f = $("flash"); f.classList.remove("vu"); void f.offsetWidth; f.classList.add("vu");
+    const paye = infliger(s.amende, s.points, s.delit); dire(`Flashé à ${Math.round(k)} km/h, retenu ${limite + s.exces} pour ${limite} : ${texteSanction(paye, s.points)}`, 7);
+  },
+  evenement: (e) => evenementPolice(e), prevenir: (t) => { dire(t, 4); son.signaler(); },
+  limite: (p) => { const r = carteActive.routes.find((q) => q.id === p.route); return (r && limiteEn(r, p.s, mouille)) ?? p.limite; },
+  sol: (x, z) => solVu(x, z), route: () => lireVoie?.(v.x, v.z, v.y)?.route as string | undefined,
+});
+const permisEnJeu = () => mode === "carriere" && (radarsFixes || policeActive) && !epreuve && !pret && !enService() && !enExploration;
+const texteSanction = (paye: number, points: number) => `−${euros(paye)}${points ? `, −${points} point${points > 1 ? "s" : ""} (reste ${garageStore.permis.points} sur ${garageStore.permis.max})` : ", aucun point retiré"}`;
+/** Prélève l'amende, dans la limite de l'argent disponible, et retire les points. Rend le montant payé. */
+function infliger(amende: number, points: number, delit: boolean): number {
+  const paye = Math.min(garageStore.credits, amende); garageStore.depenser(paye); retirer(garageStore.permis, points, delit); garageStore.garderPermis(); return paye;
+}
+/** Excès de vitesse relevé par la patrouille, fuite comprise. En France, un même contrôle ne coûte jamais plus de huit points. */
+function bilanPolice() {
+  const { mesure, limite, refus } = police.patrouille, recidive = garageStore.permis.recidive > 0, s = sanctionner(mesure, limite, recidive);
+  return { mesure, limite, refus, recidive, exces: s?.exces ?? 0, amende: (s?.amende ?? 0) + (refus ? REFUS.amende : 0), points: Math.min(8, (s?.points ?? 0) + (refus ? REFUS.points : 0)), grave: refus || Boolean(s?.delit) };
+}
+function evenementPolice(e: EvenementPolice) {
+  if (e === "ordre") { dire("Police : rangez-vous sur le côté et arrêtez-vous", 7); return; }
+  if (e === "refus") { dire("Refus d'obtempérer : arrêtez-vous immédiatement", 6); return; }
+  const b = bilanPolice();
+  if (e === "perdu") { const paye = infliger(b.amende, b.points, true); dire(`Vous avez semé la police, mais votre plaque est relevée : ${texteSanction(paye, b.points)}`, 8); return; }
+  // Le dernier véhicule n'est jamais confisqué : il part en fourrière, sinon la partie serait bloquée.
+  const saisi = b.grave && b.recidive && garageStore.parc.length > 1, frais = b.grave && !saisi ? fraisFourriere() : 0, nom = v.fiche.nom, passe = b.exces ? `Mesuré à ${Math.round(b.mesure)} km/h, retenu ${b.limite + b.exces} pour une limite de ${b.limite}.` : "Vous n'avez pas obéi à l'ordre d'arrêt.";
+  vueDepannage("Contrôle de police", `${passe}${b.refus && b.exces ? " Vous avez aussi refusé d'obtempérer." : ""}${b.recidive && b.grave ? " Vous êtes en récidive." : ""}`, [
+    carteDepannage(saisi ? "Remettre les clés" : frais ? "Payer l'amende et la fourrière" : "Payer l'amende et repartir", [
+      [b.points ? `Retrait de ${b.points} point${b.points > 1 ? "s" : ""} sur ${garageStore.permis.points}` : "Aucun point retiré"],
+      ...(saisi ? [[`Véhicule confisqué : ${nom}`] as [string]] : frais ? [[`Véhicule immobilisé, à reprendre au garage : ${euros(frais)}`] as [string]] : []),
+    ], euros(b.amende + frais), balise("b", "POLICE", "police"), () => {
+      $("depannage").hidden = true; const paye = infliger(b.amende, b.points, b.grave), dette = Math.min(garageStore.credits, frais); garageStore.depenser(dette); police.patrouille.conclure();
+      if (!b.grave) { dire(`Amende : ${texteSanction(paye, b.points)}`, 5); return; }
+      const perdues = perdreCargaison(), g = [...garagesPour(carteActive.garages, v.genre)].sort((p, q) => Math.hypot(p.x - v.x, p.z - v.z) - Math.hypot(q.x - v.x, q.z - v.z))[0];
+      if (saisi && garageStore.vendreVehicule(v.genre, v.fiche.id, 0)) { reparerVehicule(v, true); assurerVehicule(); }
+      abandonnerTour(); if (g) placerPoint(g.x, g.z, g.cap); sauverPositionCourante(); garder();
+      dire(`${saisi ? `Véhicule confisqué : ${nom}` : "Véhicule récupéré à la fourrière"} • ${texteSanction(paye + dette, b.points)}${perdues.length ? " • Mission perdue" : ""}`, 8);
+    }, true)]);
+}
+function suivrePolice(dt: number) {
+  const jeu = permisEnJeu(), q = garageStore.permis, bon = carteActive === carteSurveillee; if (!bon) { carteSurveillee = carteActive; police.installer(enExploration ? null : carteActive); }
+  police.pas(Math.min(0.05, dt), v, { radars: jeu && radarsFixes, police: jeu && policeActive && traficActif instanceof TraficReseau, boitier: mode === "carriere" && q.abonne, accidents: tousUsagers.filter((o) => o.libre > 2), usagers: tousUsagers });
+  if (traficActif instanceof TraficReseau && police.patrouille.surRoute) traficActif.betes = [...traficActif.betes, police.patrouille];
+  if (jeu && v.vitesse > 1) {
+    const rendus = avancerPermis(q, dt); if (rendus > 0) { garageStore.garderPermis(); dire(`Permis : ${rendus} point${rendus > 1 ? "s" : ""} récupéré${rendus > 1 ? "s" : ""}, ${q.points} sur ${q.max}`, 5); }
+    if ((permisGarde += dt) > 60) { permisGarde = 0; garageStore.garderPermis(); }
+  }
+}
+let carteSurveillee: Carte | null = null, permisGarde = 0;
+/** Zéro point : la partie attend une minute que le pilote repasse son code. */
+function suivreEcole(dt: number) {
+  const e = $("auto-ecole"), q = garageStore.permis, oui = q.ecole > 0 && permisEnJeu() && !pause && !["depannage", "campagne", "showroom", "garage", "livraisons", "grande-carte", "menu"].some((id) => !$(id).hidden);
+  if (e.hidden === oui) { e.hidden = !oui; if (oui) dire("", 0); }
+  if (!oui) return;
+  const c = $("ecole-toile") as HTMLCanvasElement, d = Math.min(2, devicePixelRatio || 1), W = Math.round(c.clientWidth * d), H = Math.round(c.clientHeight * d); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  if (W && H) dessinerAutoEcole(c.getContext("2d")!, W, H, q.ecole, traduit);
+  if (etudier(q, Math.min(0.25, dt))) { e.hidden = true; garageStore.garderPermis(); placer(projeter(v.x, v.z)?.index ?? 0); dire(`Permis retrouvé : ${q.points} points, période probatoire`, 6); }
+}
 const euroKm = (m: number) => `${(m / 1000).toFixed(1).replace(".", ",")} km`;
 /** La dépanneuse remplace « repartir » : partie normale, hors épreuve et hors véhicule prêté. */
 const depanneuse = () => !(epreuve || pret || garageStore.illimite || garageStore.perte || !regles().remorquage);
@@ -841,6 +919,11 @@ function emblemeGarage(g: Garage): HTMLElement {
   const id = enseigneDe(g), E = ENSEIGNES[id]; if (id === "ad") return imageAd();
   const m = balise("b", E.nom); m.style.background = hexCss(E.auvent); m.style.color = hexCss(E.bandeau); return m;
 }
+/** Le client ou le colis à bord ne suit pas un véhicule remorqué ou saisi. Rend les missions perdues. */
+function perdreCargaison() {
+  const l = livraisons.actives.filter((m) => m.statut === "en_cours"); for (const m of l) livraisons.abandonner(m.id);
+  if (l.length) { v.masseCargaison = livraisons.masseTotaleEnCours(); sauverMissions(); } return l;
+}
 /** Dépose le véhicule réparé ou remplacé devant le garage ; remorquage, atelier et, au besoin, hôpital et taxi facturés. */
 function depanner(d: Devis, suite: Suite) {
   const genre = v === moto ? "moto" : "voiture", credits = garageStore.credits, soins = blesse;
@@ -860,9 +943,7 @@ function depanner(d: Devis, suite: Suite) {
   const taxi = soins ? coutHopital(d.metres, garageStore.credits) : 0; garageStore.depenser(taxi);
   blesse = false; chocGrave = -Infinity; abandonnerTour(); attenteDepannage = suite === "reparer" ? DELAI_DEPANNAGE : 0;
   const entrer = () => { $("depannage").hidden = true; if (suite === "reparer") { basculerGarage(true, d.garage); diagnostiquer(); } };
-  // Le client ou le colis à bord ne fait pas le voyage en dépanneuse.
-  const perdues = livraisons.actives.filter((m) => m.statut === "en_cours"); for (const m of perdues) livraisons.abandonner(m.id);
-  if (perdues.length) { v.masseCargaison = livraisons.masseTotaleEnCours(); sauverMissions(); }
+  const perdues = perdreCargaison();
   placerPoint(d.garage.x, d.garage.z, d.garage.cap); sauverPositionCourante();
   const bilan = `${d.garage.nom} • Remorquage ${euroKm(d.metres)} ${d.cout ? `−${euros(d.cout)}` : "offert"} • ${texte}${perdues.length ? " • Mission perdue" : ""}`;
   if (!soins) { entrer(); dire(bilan, 6); return; }
@@ -2362,6 +2443,19 @@ function revendre(genre: "moto" | "voiture", id: string) {
     },
   };
 }
+/** Police, radars, permis et boîtier d'alerte, dans l'onglet Partie. */
+function menuPermis() {
+  const q = garageStore.permis, bouton = (t: string, on: boolean | null, f: () => void, actif = true) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; if (on !== null) b.setAttribute("aria-pressed", String(on)); b.disabled = !actif; b.onclick = () => { f(); garageStore.garderPermis(); garder(); menu(); }; return b; };
+  $("police").replaceChildren(bouton("Radars fixes", radarsFixes, () => { radarsFixes = !radarsFixes; }), bouton("Police", policeActive, () => { policeActive = !policeActive; }));
+  const suivi = radarsFixes || policeActive; $("bloc-permis").hidden = !suivi;
+  $("permis-info").textContent = q.ecole > 0 ? "Permis invalidé : une minute d'auto-école vous attend dès que vous reprenez la route." : `Permis : ${q.points} points sur ${q.max}${q.max < POINTS ? " (période probatoire)" : ""}${q.recidive > 0 ? " • Récidive en cas de nouveau grand excès" : ""}`;
+  $("permis-stage").replaceChildren(bouton(`Stage de récupération : +${STAGE.points} points, ${euros(STAGE.prix)}`, null, () => { if (stagePossible(q, garageStore.credits) && garageStore.depenser(STAGE.prix)) { faireStage(q); dire(`Stage effectué : ${q.points} points sur ${q.max}`, 4); } }, stagePossible(q, garageStore.credits)));
+  $("stage-info").textContent = q.stage > 0 ? `Prochain stage possible dans ${Math.ceil(q.stage / 60)} min de conduite.` : q.points >= q.max ? "Tous vos points sont là : aucun stage à faire." : "Le stage se règle ici, sans avoir à le suivre. Rouler sans infraction rend aussi des points.";
+  $("boitier").replaceChildren(q.boitier
+    ? bouton(q.abonne ? "Abonné" : `S'abonner : ${euros(BOITIER.abonnement)} par journée`, q.abonne, () => { if (q.abonne) q.abonne = false; else if (garageStore.depenser(BOITIER.abonnement)) q.abonne = true; else dire("Pas assez d'argent", 2); })
+    : bouton(`Acheter et s'abonner : ${euros(BOITIER.prix)}, puis ${euros(BOITIER.abonnement)} par journée`, null, () => { if (garageStore.depenser(BOITIER.prix + BOITIER.abonnement)) q.boitier = q.abonne = true; }, garageStore.credits >= BOITIER.prix + BOITIER.abonnement));
+}
+$("ecole-menu").onclick = () => mettrePause(true);
 // --- Nouvelle partie
 let campagneAConfirmer = -1;
 const sansVehicule = () => !garageStore.illimite && !epreuve && garageStore.parc.length === 0 && !garageStore.perte;
@@ -2769,7 +2863,7 @@ function menu() {
   })));
   $("argent").replaceChildren(...(Object.keys(DIFFICULTES) as Difficulte[]).map((d) => bouton(DIFFICULTES[d].nom, difficulte === d, () => { difficulte = d; reglesChangees(); garder(); })));
   $("perso").hidden = difficulte !== "libre"; if (difficulte === "libre") $("perso").replaceChildren(...champsPerso(() => { reglesChangees(); garder(); menu(); }));
-  $("bloc-assurance").hidden = !regles().assurance;
+  $("bloc-assurance").hidden = !regles().assurance; $("bloc-boitier").hidden = $("bloc-police").hidden = mode !== "carriere"; if (mode === "carriere") menuPermis();
   $("nouvelle-partie").onclick = () => ouvrirCampagne();
   $("argent-info").textContent = `Vous avez ${euros(garageStore.credits)}. ${DIFFICULTES[difficulte].dire}`;
   $("usures").replaceChildren(...(Object.keys(ECHELLES) as Echelle[]).map((k) => bouton(ECHELLES[k].nom, k === echelleUsure, () => { echelleUsure = k; garder(); })));
@@ -3204,7 +3298,7 @@ function mesurerConfort(dt: number) {
 /** Réglages déjà relus pour ce véhicule. */
 let energieSuivie: Vehicule["energie"] = null, regulNomme: unknown = null;
 /** Panneau ouvert au premier plan, s'il y en a un. */
-const panneauOuvert = () => ["epreuve-fin", "depannage", "campagne", "showroom", "garage", "livraisons", "grande-carte", "menu"].map((id) => $(id)).find((e) => !e.hidden) ?? null;
+const panneauOuvert = () => ["epreuve-fin", "auto-ecole", "depannage", "campagne", "showroom", "garage", "livraisons", "grande-carte", "menu"].map((id) => $(id)).find((e) => !e.hidden) ?? null;
 function naviguerManette() {
   if (entrees.mobile.manetteEnMain !== entrees.auPad) {
     entrees.mobile.manetteEnMain = entrees.auPad;
@@ -3225,7 +3319,7 @@ function avancer(dt: number) {
   let cmd = entrees.lire(dt, v === voiture, aides.origine && aides.abs && !v.abs ? v.freinTenable : null, v.vitesse);
   { const l = entrees.appuis(); if (l.length) camera.interrompre(); l.forEach(agir); }
   naviguerManette();
-  if (pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("epreuve-fin").hidden || !$("depannage").hidden) { son.racler(0, false); return; }
+  if (pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("epreuve-fin").hidden || !$("auto-ecole").hidden || !$("depannage").hidden) { son.racler(0, false); return; }
   if (carteManque) return; // lieu réel : la simulation attend la suite de la carte
   entrees.mobile.synchroniserUi(pause, aides.boiteAuto);
   // Compte à rebours : on peut faire chauffer le moteur, pas partir.
@@ -3255,7 +3349,7 @@ function avancer(dt: number) {
   // Vitesse d'avant le choc : c'est celle que garde le motard.
   const vxLibre = v.u * Math.sin(v.cap) + v.v * Math.cos(v.cap), vzLibre = -v.u * Math.cos(v.cap) + v.v * Math.sin(v.cap);
   const tombait = v.chute;
-  suivreGibier(dte);
+  suivreGibier(dte); suivrePolice(dte);
   while (reste >= PAS) {
     v.pas(cmd, lireVu); reste -= PAS;
     const pasChoc = v.vitesse > 50 ? 1 : v.vitesse > 25 ? 2 : 5;
@@ -3427,7 +3521,7 @@ function avancer(dt: number) {
       };
       const choqueBete = campagne.gibier?.heurter(v);
       if (choqueBete) { vnBete = choqueBete.degats; surImpact({ px: choqueBete.px, pz: choqueBete.pz, nx: choqueBete.nx, nz: choqueBete.nz, vn: choqueBete.degats, nom: choqueBete.esp === "biche" ? "une biche" : "un sanglier" }, choqueBete); }
-      let vn = chocs(v, { usagers: tousUsagers, liberer: libererUsager }, carteActive.autour, surImpact, faucherMobilier, (o, c, vn) => blesserUsager(tousUsagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn), (vt, nom, forme) => {
+      let vn = chocs(v, { usagers: tousUsagers, liberer: libererUsager }, (x, z) => police.autour(carteActive.autour(x, z), x, z), surImpact, faucherMobilier, (o, c, vn) => blesserUsager(tousUsagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn), (vt, nom, forme) => {
         if (vt > frottiVitesse) {
           frottiVitesse = vt;
           const mat = matiereObstacle(nom, forme, v === moto);
@@ -3653,6 +3747,7 @@ function image(t: number) {
   else ombreVoiture.suivre(v.x, v.z, v.cap, solYOmbre, degagOmbre, v.penteLong, v.devers, 0, mouille);
   modele.racine.updateMatrixWorld(true);
   camera.stick = pause ? 0 : entrees.regard + secours.regard(dt, v); camera.hausse = secours.hausse;
+  police.image(temps, monde.nuit); suivreEcole(dt);
   secours.image(temps, v, modeleVoiture, monde.nuit); entrees.mobile.afficherSecours(secours.bouton(v), secours.sirene, secours.gyro, secours.peutBloquer(v), secours.bloque);
   entrees.mobile.afficherBoite(v.energie?.options.modes ? MODES_ENERGIE[v.energie.mode].court : aides.boiteAuto ? MODES_BOITE[aides.modeBoite].lettre : "M");
   if (v.energie !== energieSuivie) {
@@ -3721,7 +3816,7 @@ function image(t: number) {
     voisin = Math.max(voisin, p * p * (0.08 + o.vit * 0.02));
     if (o.klaxon > 0) klaxon = Math.max(klaxon, p);
   }
-  son.sirene = secours.deuxTons ? secoursDe(v)?.role ?? null : null;
+  son.sirene = secours.deuxTons ? secoursDe(v)?.role ?? null : police.sirene ? "police" : null;
   son.interieur = camera.interieure && (camera.vue === 2 || v === moto); // depuis le capot, on entend le dehors
   const fatigue = epreuve || pret ? SANS_BRUIT : fatigueDe(garageStore.carnet(v.genre, v.fiche.id), v.genre, ECHELLES[echelleUsure].fois, Boolean(v.electrique)), tole = bruitsTole(degatsActifs());
   son.fatigue = { ...fatigue, ...tole, fuite: v.electrique ? 0 : Math.max(fatigue.fuite, tole.fuite) };
@@ -3796,7 +3891,7 @@ if (import.meta.env.DEV) Object.assign(window, {
     aides, changerVehicule, selectionnerMoto, selectionnerVoiture, MOTOS, VOITURES,
     reglerCirculation, activerMonde, chargerMondeMemo, activerPiste, basculerGrandeCarte, basculerLivraisons, basculerGarage, memoire, livraisons, garageStore,
     get v() { return v; }, get regul() { return regul; }, autonome,
-    camera, arrivee, secours, bus, agir, teleporterA, lieuxSurCarte, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, PISTE, projeter,
+    camera, arrivee, secours, bus, police, agir, teleporterA, lieuxSurCarte, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, PISTE, projeter,
     lireSol: (x: number, z: number) => lireVu(x, z),
     get repere() { return repere; },
     get tour() { return tour; }, recommencerTour, changerMode,

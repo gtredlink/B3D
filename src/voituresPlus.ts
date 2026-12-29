@@ -19,6 +19,8 @@ export interface Modele {
   /** Démultiplication finale par rapport à la référence. */
   finale?: number;
   grip?: number;
+  /** Train arrière qui pivote au lever de pied (voir `FicheVoiture`). */
+  trainMobile?: number;
   scx?: number;
   cg?: number;        // hauteur du centre de gravité, m
   visuel: Omit<VisuelVoiture, "hauteur">;
@@ -42,6 +44,7 @@ function deriver(origine: FicheVoiture, m: Modele): FicheVoiture {
     ...b,
     id: m.id, nom: m.nom, categorie: m.categorie, architecture: m.architecture, description: m.description,
     visuel: { ...m.visuel, hauteur: m.h },
+    trainMobile: m.trainMobile,
     masse: m.masse, empattement: m.emp, voie: arrondi(b.voie * fv, 3), longueur: m.L, largeur: m.l,
     cgHauteur: m.cg ?? arrondi(b.cgHauteur * (0.4 + 0.6 * (m.h / b.visuel.hauteur)), 3), cgArriere: arrondi(b.cgArriere * fe, 3),
     inertieRoulis: Math.round(b.inertieRoulis * fm * fv * fv), inertieTangage: Math.round(b.inertieTangage * fm * fe * fe), inertieLacet: Math.round(b.inertieLacet * fm * fe * fe),
@@ -90,7 +93,7 @@ const MODELES: readonly Modele[] = [
   // --- Sportives anciennes
   { ref: "CITADINE", id: "chamois", nom: "Chamois 1300", categorie: "Classique", architecture: "4 cyl 1.3 atmo • Traction", description: "Petite légende des rallyes : 690 kg, roues aux quatre coins, sensations garanties.",
     ch: 78, masse: 690, L: 3.054, l: 1.41, h: 1.346, emp: 2.036, roue: 0.255, regime: 1.02, grip: 0.93, scx: 0.8, visuel: { carrosserie: "classique", couleur: 0x2f6b46, bandes: BLANC, jantes: ALU }, plus: { turbo: undefined, reservoir: 34, emport: PETIT } },
-  { ref: "COUPE", id: "berlinette", nom: "Berlinette 1600", categorie: "Classique", architecture: "4 cyl 1.6 • Propulsion arrière", description: "Moteur arrière et 715 kg : reine du Col des Cimes, à mener en glisse.",
+  { ref: "COUPE", id: "berlinette", trainMobile: 0.7, nom: "Berlinette 1600", categorie: "Classique", architecture: "4 cyl 1.6 • Propulsion arrière", description: "Moteur arrière et 715 kg : reine du Col des Cimes, à mener en glisse.",
     ch: 138, masse: 715, L: 3.85, l: 1.55, h: 1.13, scx: 0.544, emp: 2.1, roue: 0.30, grip: 0.92, visuel: { carrosserie: "classique", couleur: 0x1d5bbf, jantes: ALU }, plus: { cgArriere: 0.93, emport: PETIT, passagers: 1 } },
   { ref: "COUPE", id: "berlinette250", nom: "Berlinette 250", categorie: "Coupé", architecture: "4 cyl 1.8 Turbo central arrière • Propulsion", description: "Coupé deux places tout aluminium de 1 103 kg : 1.8 turbo central arrière de 252 ch, 320 N·m, double embrayage 7 rapports et agilité de berlinette.",
     ch: 252, masse: 1103, L: 4.18, l: 1.798, h: 1.252, emp: 2.419, roue: 0.317, scx: 0.621, grip: 1.05, visuel: { carrosserie: "coupe", couleur: 0x1655bd, jantes: 0xc5ccd4 },
@@ -144,7 +147,7 @@ const MODELES: readonly Modele[] = [
   { ref: "BERLINE_L6", id: "kitsune_240", nom: "Kitsune 240", categorie: "Classique", architecture: "6 cyl ligne 2.4 • Propulsion", description: "L'aïeule de 1970 : capot interminable, une tonne tout rond et un six en ligne à carburateurs qui chante jusqu'à 7 000 tours.",
     ch: 151, masse: 1045, L: 4.14, l: 1.63, h: 1.285, emp: 2.305, roue: 0.31, finale: 1.12, grip: 0.84, scx: 0.70, visuel: { carrosserie: "coupe", couleur: 0xd9641e, jantes: ALU }, plus: { emport: PETIT, reservoir: 60, passagers: 1 } },
   // --- Mythiques et populaires : cotes, masses, puissances et étagements relevés sur les fiches d'usine des modèles d'inspiration
-  { ref: "CITADINE", id: "griffe19", nom: "Griffe 1.9", categorie: "Classique", architecture: "4 cyl 1.9 atmo • Traction", description: "La sacrée numéro des années 80 : 130 ch, 880 kg, et un arrière qui passe devant si on lève le pied au mauvais moment.",
+  { ref: "CITADINE", id: "griffe19", trainMobile: 1, nom: "Griffe 1.9", categorie: "Classique", architecture: "4 cyl 1.9 atmo • Traction", description: "La sacrée numéro des années 80 : 130 ch, 880 kg, et un arrière qui passe devant si on lève le pied au mauvais moment.",
     ch: 130, masse: 880, L: 3.705, l: 1.572, h: 1.355, emp: 2.42, roue: 0.283, grip: 0.88, scx: 0.62, visuel: { carrosserie: "citadine", couleur: 0xb3141c, jantes: 0x8f959d },
     plus: { doubleEmbrayage: false, turbo: undefined, reservoir: 50, autobloquant: 8, ralenti: 850, zoneRouge: 6400, rupteur: 6800, rapports: [2.92, 1.85, 1.36, 1.07, 0.87], finale: 3.69, emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 },
       couple: [[0, 64.4], [1000, 99.8], [2600, 136.8], [4750, 161], [6000, 152.2], [6800, 121.7], [7100, 68.5]] } },
@@ -311,7 +314,7 @@ const MODELES: readonly Modele[] = [
     ch: 136, masse: 1040, L: 3.89, l: 1.70, h: 1.51, emp: 2.43, roue: 0.30, grip: 1.05, scx: 0.79, visuel: { carrosserie: "citadine", couleur: 0xf0c419, jantes: ANTHRACITE, signature: "swift" },
     plus: { turbo: undefined, reservoir: 42, zoneRouge: 7000, rupteur: 7300, rapports: [3.62, 2.21, 1.56, 1.22, 1.0, 0.81], emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 110 },
       couple: [[0, 58], [1000, 98], [2000, 130], [3000, 147], [4400, 160], [5500, 152], [6900, 138.4], [7300, 115], [7600, 70]] } },
-  { ref: "COUPE", id: "mx", nom: "Soyo 1.6", categorie: "Cabriolet", architecture: "4 cyl 1.6 16S • Propulsion", description: "Phares escamotables, 955 kg, boîte courte et capote pliée : le sourire à 80 km/h.",
+  { ref: "COUPE", id: "mx", trainMobile: 0.3, nom: "Soyo 1.6", categorie: "Cabriolet", architecture: "4 cyl 1.6 16S • Propulsion", description: "Phares escamotables, 955 kg, boîte courte et capote pliée : le sourire à 80 km/h.",
     ch: 115, masse: 955, L: 3.98, l: 1.68, h: 1.23, emp: 2.27, roue: 0.29, grip: 0.92, scx: 0.79, visuel: { carrosserie: "cabriolet", couleur: 0xc0202a, jantes: ALU, signature: "mx" },
     plus: { reservoir: 45, zoneRouge: 7000, rupteur: 7200, emport: PETIT, passagers: 1, rapports: [3.14, 1.89, 1.33, 1.0, 0.81],
       couple: [[0, 52], [1000, 88], [2000, 112], [3000, 122], [4000, 128], [5500, 135], [6500, 124.3], [7000, 108], [7400, 70]] } },
@@ -396,7 +399,7 @@ const MODELES: readonly Modele[] = [
   // Identifiant d'origine conservé : les parties sauvegardées le connaissent.
   { ref: "GT3_RS", id: "endurance", nom: "Boxer Biturbo", categorie: "Sportive", architecture: "Flat-6 3.6 biturbo hybride • Intégrale", description: "La grande routière de la famille : 711 ch, quatre roues motrices, ailes élargies à prises d'air. Tout va très vite, sans jamais hausser le ton.",
     ch: 711, masse: 1725, L: 4.55, l: 1.90, h: 1.30, emp: 2.45, regime: 0.80, finale: 0.98, grip: 1.03, scx: 0.70, visuel: { carrosserie: "gt3rs", couleur: 0x39424e, jantes: ANTHRACITE }, plus: { transmission: "integrale", doubleEmbrayage: true, appuiAero: 0.7, turbo: { boost: 1.0, tempsReponse: 0.16, seuilRpm: 2000 }, freinMoteur: 0.9, reservoir: 63, passagers: 1, emport: PETIT } },
-  { ref: "GT3_RS", id: "heritage", nom: "Héritage 4.0", categorie: "Sportive", architecture: "Flat-6 4.0 Atmo • Propulsion", description: "Une sportive des années 90 entièrement refaite à la main : 1 250 kg, six cylindres à plat atmosphérique, carrosserie en carbone et poupe fuyante.",
+  { ref: "GT3_RS", id: "heritage", trainMobile: 0.9, nom: "Héritage 4.0", categorie: "Sportive", architecture: "Flat-6 4.0 Atmo • Propulsion", description: "Une sportive des années 90 entièrement refaite à la main : 1 250 kg, six cylindres à plat atmosphérique, carrosserie en carbone et poupe fuyante.",
     ch: 395, masse: 1250, L: 4.25, l: 1.80, h: 1.28, emp: 2.272, roue: 0.325, regime: 0.90, finale: 1.0, grip: 0.88, scx: 0.66, visuel: { carrosserie: "gt3rs", couleur: 0xd98a2b, jantes: ALU }, plus: { appuiAero: 0.15, reservoir: 65, passagers: 1, emport: PETIT } },
 ];
 
