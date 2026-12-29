@@ -1,4 +1,5 @@
 /** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
+import { placer, type Zone } from "./agencement.ts";
 import { texteAutonomie } from "./autonomie.ts";
 import { t } from "./langues.ts";
 import { chargeVisible } from "./panneauEnergie.ts";
@@ -186,6 +187,12 @@ export class Hud {
   basMinimap = 0;
   /** Bas de la pile d'informations en haut à droite, sur téléphone (px CSS). */
   basDroite = 44;
+  /** Place de chaque bloc dessiné, px CSS : tout ce qui se pose par-dessus la route s'écarte de ces zones. */
+  zones: Record<string, Zone> = {};
+  /** Boutons, curseurs et panneaux affichés par-dessus la toile (relevés par `main.ts`). */
+  occupes: (Zone & { id: string })[] = [];
+  private placeDegats: Zone | null = null;
+  private glisse = { x: 0, y: 0, t: 0 };
 
   constructor(toile: HTMLCanvasElement) {
     this.toile = toile;
@@ -198,10 +205,10 @@ export class Hud {
     const H = Math.round(innerHeight * dpr);
     if (this.toile.width !== W || this.toile.height !== H) {
       this.toile.width = W;
-      this.toile.height = H;
+      this.toile.height = H; this.placeDegats = null; // téléphone tourné, fenêtre agrandie : on repart de la place préférée
     }
     const c = this.c;
-    c.clearRect(0, 0, W, H);
+    c.clearRect(0, 0, W, H); this.zones = {};
 
     if (ctx.tactileActif) {
       const orient = ctx.orientationMobile ?? (H > W ? "portrait" : "paysage");
@@ -366,9 +373,8 @@ export class Hud {
     c.restore();
 
     // --- Schéma de dégâts (visible dès qu'il y a un choc > 5 %)
-    if (ctx.degats && ctx.degats.total > 0.05) {
-      this.dessinerDegats(ctx.degats, m.genre === "voiture", x - 94 * s, y + h - 114 * s, s);
-    }
+    this.noter("compteur", x, y, l, h);
+    this.poserDegats(ctx, m.genre === "voiture", 1, dpr, [[(x - 94 * s) / dpr, (y + h) / dpr - 114], [(x + l) / dpr - 82, y / dpr - 126]]);
 
     // --- Inclinomètre / g-mètre
     if (!ctx.tactileActif) {
@@ -630,7 +636,7 @@ export class Hud {
     this.dessinerMinimapCompacte(m, ctx, mx, my, taille, dpr);
 
     // 2. Crédits + emport + livraisons en haut à droite
-    let ry = (W < 880 * dpr ? 52 : 10) * dpr; // sous la rangée de boutons quand l'écran est étroit
+    const hautInfos = (W < 880 * dpr ? 52 : 10) * dpr; let ry = hautInfos; // sous la rangée de boutons quand l'écran est étroit
     // Un colis en cours prend la place de l'argent : on ne lit pas les deux en roulant, et les boutons restent hors de la route.
     if (ctx.credits !== undefined && !ctx.livraisons?.length) {
       const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} €`) + (ctx.compteur ?? "");
@@ -665,7 +671,7 @@ export class Hud {
       }
       c.restore();
     }
-    this.basDroite = ry / dpr + 3;
+    this.basDroite = ry / dpr + 3; if (ry > hautInfos) this.noter("infos", W - 200 * dpr, hautInfos, 188 * dpr, ry - hautInfos);
 
     // 3. Bloc compteur plat en bas au centre (route 100 % dégagée)
     const cw = Math.min(290 * dpr, Math.max(190 * dpr, W - 270 * dpr));
@@ -674,7 +680,7 @@ export class Hud {
     const ligne = !embarque || Boolean(ctx.eco) || Boolean(ctx.regulateur?.present && (ctx.regulateur.actif || ctx.regulateur.consigne));
     const ote = embarque ? 12 * dpr : 0, ch = 72 * dpr - ote - (ligne ? 0 : 14 * dpr);
     const bg = ctx.bande ? ctx.bande.g * dpr + 8 * dpr : 0, bd = ctx.bande ? ctx.bande.d * dpr - 8 * dpr : W;
-    const volet = bd - bg >= cw + 112 * dpr && ctx.trajet ? 112 * dpr : 0, lt = cw + volet, k = borne((bd - bg) / lt, 0.6, 1);
+    const volet = bd - bg >= cw + 112 * dpr && ctx.trajet ? 112 * dpr : 0, lt = cw + volet, k = borne((bd - bg) / lt, 0.55, 1);
     const cx = 0, X0 = Math.round(Math.max(bg, Math.min(bd - lt * k, (W - lt * k) / 2))), Y0 = H - ch * k - 10 * dpr;
     c.save(); c.translate(X0, Y0); c.scale(k, k);
     rectArrondi(c, cx, 0, lt, ch, 12 * dpr);
@@ -740,10 +746,10 @@ export class Hud {
       this.dessinerJaugeInclinaison(W, H, ctx.inclinaison ?? 0, dpr);
     }
 
-    if (ctx.degats && ctx.degats.total > 0.05) {
-      // À côté du compteur s'il y a la place, sinon au-dessus du curseur de direction
-      const loge = X0 - bg > 58 * dpr; this.dessinerDegats(ctx.degats, m.genre === "voiture", loge ? X0 - 50 * dpr : 16 * dpr, loge ? Y0 - 4 * dpr : H - 146 * dpr, dpr * 0.54);
-    }
+    this.noter("compteur", X0, Y0, lt * k, ch * k);
+    // À côté du compteur, puis au-dessus, puis au-dessus du curseur de direction, puis sous la mini-carte.
+    const x0 = X0 / dpr, y0 = Y0 / dpr, x1 = (X0 + lt * k) / dpr, hd = 114 * 0.54;
+    this.poserDegats(ctx, m.genre === "voiture", 0.54, dpr, [[x0 - 50, innerHeight - hd - 10], [x1 + 6, innerHeight - hd - 10], [16, innerHeight - 146], [x0, y0 - hd - 6], [x1 - 44, y0 - hd - 6], [12, this.basMinimap]]);
 
   }
 
@@ -848,9 +854,9 @@ export class Hud {
       this.dessinerJaugeInclinaison(W, H, ctx.inclinaison ?? 0, dpr);
     }
 
-    if (ctx.degats && ctx.degats.total > 0.05) {
-      this.dessinerDegats(ctx.degats, m.genre === "voiture", 10 * dpr, topY + taille + 24 * dpr, dpr * 0.56);
-    }
+    this.noter("compteur", cx, cy, cw, ch); if (ry > cy + ch + 6 * dpr) this.noter("infos", W - 190 * dpr, cy + ch, 190 * dpr, ry - cy - ch);
+    // Sous les boutons rangés le long de la mini-carte, sinon au-dessus du curseur de direction, sinon à droite.
+    const hd = 114 * 0.56; this.poserDegats(ctx, m.genre === "voiture", 0.56, dpr, [[10, this.basMinimap], [62, this.basMinimap], [10, innerHeight - hd - 90], [innerWidth - 56, this.basDroite]]);
 
   }
 
@@ -953,8 +959,19 @@ export class Hud {
     c.strokeText(txt, mx + 2 * dpr, my + taille + 13 * dpr);
     c.fillStyle = PAPIER;
     c.fillText(txt, mx + 2 * dpr, my + taille + 13 * dpr);
-    this.basMinimap = (my + taille) / dpr + 20;
+    this.basMinimap = (my + taille) / dpr + 20; this.noter("carte", mx, my, taille, taille + 18 * dpr);
     c.restore();
+  }
+
+  private noter(nom: string, x: number, y: number, w: number, h: number) { const k = devicePixelRatio || 1; this.zones[nom] = { x: x / k, y: y / k, w: w / k, h: h / k }; }
+
+  /** Schéma des dégâts à la première place libre ; s'il doit céder la sienne, il glisse au lieu de sauter. */
+  private poserDegats(ctx: ContexteHud, estVoiture: boolean, echelle: number, dpr: number, departs: [number, number][]) {
+    if (!ctx.degats || ctx.degats.total <= 0.05) { this.placeDegats = null; return; }
+    const w = 82 * echelle, h = 114 * echelle, neuf = !this.placeDegats, t = performance.now(), g = this.glisse;
+    const z = this.placeDegats = placer(departs.map(([x, y]) => ({ x, y, w, h })), [...Object.values(this.zones), ...this.occupes], { w: innerWidth, h: innerHeight }, this.placeDegats);
+    const k = neuf ? 1 : 1 - Math.exp(-Math.min(0.1, (t - g.t) / 1000) * 14); g.t = t; g.x += (z.x - g.x) * k; g.y += (z.y - g.y) * k;
+    this.zones.degats = z; this.dessinerDegats(ctx.degats, estVoiture, g.x * dpr, g.y * dpr, echelle * dpr);
   }
 
   private dessinerDegats(d: EtatDegats, estVoiture: boolean, x: number, y: number, s: number) {
@@ -1136,7 +1153,7 @@ export class Hud {
       c.fillText(gDist, mx + 2 * dpr, pyInfo);
       pyInfo += 17 * dpr;
     }
-    this.basMinimap = pyInfo / dpr - 8;
+    this.basMinimap = pyInfo / dpr - 8; this.noter("carte", mx, my, taille, pyInfo - 10 * dpr - my);
     c.restore();
   }
 }

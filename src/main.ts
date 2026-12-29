@@ -1,3 +1,4 @@
+import { placer as placerZone, type Zone } from "./agencement.ts";
 import { AIDE, BOUTON_ECRAN } from "./aide.ts";
 import { regrouper } from "./familles.ts";
 import { paletteUsine } from "./teintesUsine.ts";
@@ -223,8 +224,14 @@ const cartePiste = creerCartePiste(monde.autour);
 let carteActive: Carte = cartePiste;
 const traficPiste = new Trafic();
 let traficActif: Trafic | TraficReseau | TraficKarts | TraficCircuit = traficPiste;
-/** Pilotes additionnels sur l'Autodrome d'Azur et la piste d'essai (0 par défaut). */
+/** Pilotes additionnels sur l'Autodrome d'Azur et la piste d'essai. */
 let pilotesPiste: TraficCircuit | null = null;
+let pisteVue = false, pisteVueA = -1;
+/** Joueur à moins de 1,2 km de la piste : au-delà, les pilotes de l'autodrome attendent sans rien coûter. Revu deux fois par seconde. */
+function pisteEnVue() {
+  if (Math.abs(temps - pisteVueA) > 0.5) { pisteVueA = temps; pisteVue = pointsCircuitSecondaire !== null && projeterCircuit(pointsCircuitSecondaire, v.x, v.z).bord < 1200; }
+  return pisteVue;
+}
 let pointsCircuitSecondaire: PointsCircuit | null = null;
 let tousUsagers: Usager[] = [];
 function syncUsagers() {
@@ -423,14 +430,14 @@ const CONDUITES: Record<string, [string, number, string]> = {
 };
 let conduite: string = CONDUITES[lus.conduite] ? lus.conduite : "realistes";
 let circulation: string = CIRCULATIONS[lus.circulation] ? lus.circulation : "normale";
-/** Sur un circuit, réglages à part : personne par défaut, pour un tour chronométré propre. Pilotes présents autour du joueur, sur 2,9 km. */
+/** Sur un circuit, réglages à part, normale par défaut (`roulage: 2` : choix faits depuis, les anciens repartent de là). Pilotes présents autour du joueur, sur 2,9 km. */
 const PILOTES: Record<string, number> = { aucune: 0, legere: 6, normale: 13, dense: 24, ultra: 40 };
 const CONDUITES_CIRCUIT: Record<string, string> = {
   prudents: "Ils connaissent les usages : les plus lents serrent à droite et laissent passer.",
   realistes: "Du débutant à l'habitué très rapide, quelques fautes, et de rares pilotes qui oublient les usages.",
   imprudents: "Beaucoup bouchent le passage, collent, doublent à droite, freinent tard et se rabattent court. Attendez-vous à des sorties de piste.",
 };
-let circulationCircuit: string = lus.roulage && PILOTES[lus.circulationCircuit] !== undefined ? lus.circulationCircuit : "normale", circulationPiste: string = PILOTES[lus.circulationPiste] !== undefined ? lus.circulationPiste : "aucune", conduiteCircuit: string = CONDUITES[lus.conduiteCircuit] ? lus.conduiteCircuit : "realistes";
+let circulationCircuit: string = lus.roulage === 2 && PILOTES[lus.circulationCircuit] !== undefined ? lus.circulationCircuit : "normale", circulationPiste: string = lus.roulage === 2 && PILOTES[lus.circulationPiste] !== undefined ? lus.circulationPiste : "normale", conduiteCircuit: string = CONDUITES[lus.conduiteCircuit] ? lus.conduiteCircuit : "realistes";
 const drapeauJaune = new DrapeauJaune(); monde.scene.add(drapeauJaune.groupe); let jauneVu = -1; let bleuVu = -1;
 const CONSOS: Record<string, [string, number]> = { infini: ["Infini", 0], realiste: ["Réaliste (×1)", 1], rapide: ["Rapide (×3)", 3], intense: ["Intense (×6)", 6] };
 let consoCle: string = CONSOS[lus.conso] ? lus.conso : "realiste";
@@ -576,7 +583,7 @@ const garder = () => {
   if (partieRemplacee) return;
   try {
     localStorage.setItem(CLE, JSON.stringify({
-      ...lusTels, aides, boites: memoireBoite, grip: 1, style: allege ? styleChoisi : style, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: true, conduiteCircuit,
+      ...lusTels, aides, boites: memoireBoite, grip: 1, style: allege ? styleChoisi : style, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: 2, conduiteCircuit,
       circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, cycleLent: true, teteMobile: camera.teteMobile, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), radarsFixes, police: policeActive, averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, compteurFois, karts: reglageKarts,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
@@ -1423,6 +1430,21 @@ function montrerJaugeWheeling() {
   for (const [nom, x] of [["--a", bas], ["--b", haut], ["--c", eq + 0.03], ["--x", cabre]] as const) jaugeWheeling.style.setProperty(nom, pc(x));
 }
 /** Le message suit la mini-carte, dont la taille et la place changent avec l'écran, la vue et le nombre de lignes dessous. */
+/** Commandes et panneaux affichés par-dessus la route, en pixels de la toile. Relevé quatre fois par seconde seulement : mesurer la page coûte. */
+const SURIMPRESSION = "#tactile button, #tactile .curseur-dir, #tactile .curseur-gaz, #energie, #voyants, #epreuve-hud, #jauge-wheeling, body > #btn-menu, body > #btn-plein, body > #btn-livraisons, body > #btn-garage";
+let releve = 0, placeDefi: Zone | null = null, placeMessage: Zone | null = null;
+const occupesSauf = (...ids: string[]) => [...Object.entries(hud.zones).filter(([n]) => !ids.includes(n)).map(([, z]) => z), ...hud.occupes.filter((o) => !ids.includes(o.id))];
+const ecranLibre = () => ({ w: innerWidth, h: innerHeight });
+function releverSurimpression(t: number) {
+  if (t < releve) return; releve = t + 250;
+  const h = $("hud").getBoundingClientRect(), defi = $("epreuve-hud"); hud.occupes = [];
+  for (const e of document.querySelectorAll<HTMLElement>(SURIMPRESSION)) { const r = e.getBoundingClientRect(); if (r.width && r.height) hud.occupes.push({ id: e.id, x: r.left - h.left, y: r.top - h.top, w: r.width, h: r.height }); }
+  // Le défi en cours reste au milieu, sous les boutons ; il descend sous ce qui occupe déjà la place.
+  if (defi.hidden) { placeDefi = null; return; }
+  const w = defi.offsetWidth, haut = entrees.mobile.actif || !$("tactile").hidden ? 52 : 12;
+  placeDefi = placerZone([(innerWidth - w) / 2, 62, 8].map((x) => ({ x, y: haut, w, h: defi.offsetHeight })), occupesSauf("epreuve-hud", "degats"), ecranLibre());
+  defi.style.top = `${Math.round(h.top + placeDefi.y)}px`; defi.style.left = `${Math.round(h.left + placeDefi.x + w / 2)}px`;
+}
 function placerMessage() {
   const h = $("hud").getBoundingClientRect(), z = hud.zoneMinimap, m = $("message"); if (!z.h) return;
   const s = document.documentElement.style, vus = $("voyants"); let y = h.top + hud.basMinimap;
@@ -1430,10 +1452,14 @@ function placerMessage() {
   if (innerWidth < innerHeight) for (const b of document.querySelectorAll<HTMLElement>(".tactile-haut .tactile-secours, #btn-plein-tactile, #btn-pivoter")) { const r = b.getBoundingClientRect(); if (r.height && r.left < h.left + z.x + z.w && r.bottom > y - 4) y = r.bottom + 6; }
   // Le bouton des aides prend la première place ; voyants et messages se rangent dessous, rangée dépliée comprise.
   const panneau = $("panneau-aides"); s.setProperty("--aides-y", `${Math.round(y)}px`); if (panneau.offsetHeight) y += panneau.offsetHeight + 6;
-  const dy = vus.hidden ? 0 : vus.offsetHeight + 6;
-  s.setProperty("--message-x", `${Math.round(h.left + z.x)}px`); s.setProperty("--message-l", `${Math.round(z.w)}px`); s.setProperty("--voyants-y", `${Math.round(y)}px`); s.setProperty("--message-y", `${Math.round(y + dy)}px`);
+  s.setProperty("--message-x", `${Math.round(h.left + z.x)}px`); s.setProperty("--message-l", `${Math.round(z.w)}px`); s.setProperty("--voyants-y", `${Math.round(y)}px`);
   // Vue embarquée ou petit écran : cartouche réduit à la largeur de la mini-carte, pour laisser la route et le montant du pare-brise dégagés.
   m.classList.toggle("serre", camera.interieure || innerHeight < 560 || innerWidth < 620);
+  if (!m.offsetHeight || !m.textContent) return;
+  // Sous les voyants, sinon à leur droite, sinon à côté de la mini-carte : jamais sur une commande ni sur les dégâts.
+  const w = m.offsetWidth, mh = m.offsetHeight, x0 = z.x, bas = y - h.top, cote = vus.hidden ? 0 : vus.offsetWidth + 8;
+  placeMessage = placerZone([[x0, bas + (vus.hidden ? 0 : vus.offsetHeight + 6)], [x0 + cote, bas], [x0 + z.w + 8, z.y], [(innerWidth - w) / 2, 60], [innerWidth * 0.55, 60]].map(([x, y]) => ({ x, y, w, h: mh })), occupesSauf(), ecranLibre(), placeMessage);
+  m.style.left = `${Math.round(h.left + placeMessage.x)}px`; m.style.top = `${Math.round(h.top + placeMessage.y)}px`;
 }
 function dire(t: string, duree = 1.8, temoin?: Temoin, niveau?: Niveau) {
   const m = $("message");
@@ -3377,7 +3403,7 @@ function avancer(dt: number) {
           if (dist < 80) son.choc(vn * Math.max(0, 1 - dist / 80), enKart ? "plastique" : { matiere: "voiture", verre: vn > 13 });
         };
         traficActif.pas(dtTrafic, v, onChocU);
-        if (pilotesPiste?.usagers.length) pilotesPiste.pas(dtTrafic, v, onChocU, traficActif.usagers);
+        if (pilotesPiste?.usagers.length && pisteEnVue()) pilotesPiste.pas(dtTrafic, v, onChocU, traficActif.usagers);
         dtTrafic = 0;
       }
       const vnDebris = roulerDebris(); if (vnDebris > fort) fort = vnDebris;
@@ -3787,6 +3813,7 @@ function image(t: number) {
     const g = v.gabarit; photographier(rendu.gl, modele.racine, { x: v.x, z: v.z, ySol: v.y - v.fiche.cgHauteur, cap: v.cap, demiLongueur: g.demiLongueur, demiLargeur: g.demiLargeur, hauteur: v === voiture ? voiture.fiche.visuel.hauteur : 1.4 }, $("garage-vue") as HTMLCanvasElement, modele.occupants, 0xe4ebf3);
   }
   rendu.dessiner(monde.scene, camera.cam, mouille);
+  releverSurimpression(performance.now());
   hud.dessiner(
     v, cmd.gaz, Math.max(cmd.freinAvant, cmd.freinArriere),
     carteActive.estPiste ? texteTour() : carteActive.nom,
@@ -3895,7 +3922,7 @@ if (import.meta.env.DEV) Object.assign(window, {
     lireSol: (x: number, z: number) => lireVu(x, z),
     get repere() { return repere; },
     get tour() { return tour; }, recommencerTour, changerMode,
-    dire, voyantsEssai: (l: Voyant[]) => { voyantsForces = l; },
+    dire, hud, voyantsEssai: (l: Voyant[]) => { voyantsForces = l; },
     etat: () => ({ ips, msPhys, chrono: tour?.temps ?? 0, meilleur: (tour?.meilleur?.temps ?? 0) / 1000, pause, degats: degatsActifs() }),
   },
 });

@@ -272,7 +272,7 @@ export class ControleMobile {
     if (!this.actif || !this.elZone) return null;
     if (Math.abs(temps - this.bandeA) < 0.25) return this.bande;
     this.bandeA = temps; let g = 0, d = innerWidth; const milieu = innerWidth / 2;
-    for (const e of this.elZone.querySelectorAll(".curseur-dir, .curseur-gaz, .pedale, .pedale-mini")) {
+    for (const e of this.elZone.querySelectorAll(".curseur-dir, .curseur-gaz, .pedale, .pedale-mini, .tactile-rapports button")) {
       const r = e.getBoundingClientRect(); if (!r.width || r.bottom < innerHeight - 70) continue;
       if (r.left < milieu && r.left < innerWidth - r.right) g = Math.max(g, r.right); else d = Math.min(d, r.left);
     }

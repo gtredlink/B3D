@@ -2,6 +2,12 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.44 (30 décembre 2026)
+
+- Affichage : rien ne se recouvre plus, même avec tout à l'écran. Dégâts, messages et défi en cours prennent la première place libre et s'écartent des boutons, des voyants et du compteur. En portrait, le schéma des dégâts n'est plus caché ; en paysage, les boutons de rapports ne couvrent plus le compteur.
+- Boîtes à double embrayage : le « prrout » du passage de rapport ressort nettement mieux.
+- Circuits et autodrome : circulation normale par défaut. Ce réglage repart de là une fois pour tout le monde ; il se change toujours dans l'onglet Monde.
+
 ## 0.1.43 (30 décembre 2026)
 
 - Police et radars fixes, en partie normale : deux options de l'onglet Partie, coupées au départ, à activer ou couper à tout moment. Quatre radars sur l'île, chacun annoncé par un panneau, avec flash et amende. La police surveille le bord des routes, prend en chasse les excès de vitesse et vous contrôle : amende, fourrière, jusqu'à la confiscation du véhicule en récidive.

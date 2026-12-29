@@ -55,7 +55,7 @@ export class PanneauAides {
   }
 
   private ouvrir(oui: boolean) {
-    this.ouvert = oui; this.etat = ""; this.tete.setAttribute("aria-expanded", String(oui));
+    this.ouvert = oui; this.etat = ""; this.tete.setAttribute("aria-expanded", String(oui)); this.el.classList.toggle("ouvert", oui);
     if (!oui && this.el.contains(document.activeElement) && document.activeElement !== this.tete) this.tete.focus();
   }
 

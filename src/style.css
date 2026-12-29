@@ -626,7 +626,7 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .epreuve .ep-record { font-size: .79rem; font-weight: 700; }
 .epreuve .ep-paliers { grid-column: 1 / -1; font-size: .74rem; color: #5a6577; font-weight: 500; }
 .epreuve[data-medaille="1"] { border-left-color: #b07a45; } .epreuve[data-medaille="2"] { border-left-color: #9aa5b1; } .epreuve[data-medaille="3"] { border-left-color: #e0ac1f; }
-#epreuve-hud { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: .8rem; align-items: baseline; background: rgba(18, 22, 32, 0.84); color: var(--papier); padding: .4rem .9rem; border-radius: 10px; pointer-events: none; white-space: nowrap; font-size: .86rem; }
+#epreuve-hud { transition: top .2s ease; position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: .8rem; align-items: baseline; background: rgba(18, 22, 32, 0.84); color: var(--papier); padding: .4rem .9rem; border-radius: 10px; pointer-events: none; white-space: nowrap; font-size: .86rem; }
 /* La barre de boutons occupe le haut de l'écran : le défi se lit juste dessous. */
 body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 50px); }
 #epreuve-hud[hidden], #compte[hidden], #epreuve-fin[hidden], #depannage[hidden], #garage-promo[hidden], #campagne[hidden] { display: none; }
@@ -869,7 +869,7 @@ body:has(#menu:not([hidden])) #message { visibility: hidden; }
 #fermer-garage { min-height: 34px; }
 @media (max-width: 640px) { .piece-niveaux button { font-size: .66rem; letter-spacing: -.01em; padding-inline: 0; } }
 /* Une fenêtre ouverte : le message passe en bas, au milieu, sans couvrir les titres ni les boutons. */
-body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden])) #message { top: auto; right: auto; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); max-width: min(86vw, 460px); z-index: 60; }
+body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden])) #message { top: auto !important; right: auto; bottom: max(14px, env(safe-area-inset-bottom)); left: 50% !important; transform: translateX(-50%); max-width: min(86vw, 460px); z-index: 60; }
 
 /* États et prix d'un modèle, dépliés sous sa fiche */
 .sr-etats { display: grid; gap: 5px; }
@@ -922,6 +922,9 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 #panneau-aides { position: fixed; z-index: 4; top: var(--aides-y, 190px); left: var(--message-x, max(12px, env(safe-area-inset-left, 0px))); display: flex; gap: 4px; }
 #panneau-aides[hidden], #tactile #panneau-aides button[hidden] { display: none; }
 #tactile #panneau-aides button { position: relative; display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 44px; height: 44px; padding: 0 5px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 10px; background: rgba(18, 22, 32, 0.72); color: #c9d3df; font-size: .6rem; font-weight: 700; line-height: 1.1; cursor: pointer; }
+/* Téléphone tenu droit : dépliées, les aides passent sous leur bouton, la droite de la rangée est au régulateur. */
+#panneau-aides { pointer-events: none; } #panneau-aides button { pointer-events: auto; }
+#tactile.orient-portrait #panneau-aides.ouvert { flex-wrap: wrap; width: calc(100vw - 20px); } #tactile.orient-portrait #panneau-aides.ouvert .aides-tete { margin-right: calc(100% - 44px); }
 #panneau-aides svg { display: block; }
 #tactile #panneau-aides button[aria-pressed="true"] { color: #0d1a12; background: #7fd8a0; border-color: #7fd8a0; }
 #tactile #panneau-aides button.absente { opacity: .72; }
@@ -931,7 +934,7 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 /* Portrait, boîte manuelle : + et − au-dessus des commandes de droite, jamais sur la barre de direction */
 #tactile.orient-portrait .tactile-rapports { position: absolute; right: 0; bottom: calc(100% + 10px); flex-direction: row-reverse; }
 #tactile.orient-portrait.gaz-curseur .tactile-rapports { right: 84px; bottom: 136px; flex-direction: column; }
-@media (max-width: 380px) { #tactile.orient-portrait .tactile-haut { gap: 3px; } #tactile.orient-portrait .tactile-haut button { font-size: .68rem; padding: .25rem .1rem; min-inline-size: 30px; } }
+@media (max-width: 380px) { #tactile #panneau-aides button { padding: 0 2px; font-size: .56rem; } #tactile.orient-portrait .tactile-haut { gap: 3px; } #tactile.orient-portrait .tactile-haut button { font-size: .68rem; padding: .25rem .1rem; min-inline-size: 30px; } }
 
 /* --- Onglet Aide */
 #onglet-aide[hidden] { display: none; }
