@@ -1132,7 +1132,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   // Profil en long des autoroutes : bosses et creux arrondis d'un tronçon à l'autre, les carrefours gardent leur hauteur
   for (const [axe] of options.autoroutes === false ? [] : axesAutoroute) {
     const suite = axe.map((idA) => routes.find((r) => r.id === idA)!).filter(Boolean), pts = suite.flatMap((r) => r.points), bouts = suite.flatMap((r) => { const L = r.points[r.points.length - 1].s; return r.points.map((p) => ({ n: p.s < L / 2 ? N[r.noeudDepart!] : N[r.noeudArrivee!], d: Math.min(p.s, L - p.s) })); });
-    const passage = (n: NoeudMonde) => brasDe(n.id).every((sp) => sp.voies >= 4) && brasDe(n.id).length === 2;
+    const passages = new Map<NoeudMonde, boolean>(), passage = (n: NoeudMonde) => { let q = passages.get(n); if (q === undefined) { const b = brasDe(n.id); passages.set(n, (q = b.length === 2 && b.every((sp) => sp.voies >= 4))); } return q; };
     // Les deux points confondus d'un raccord n'en font qu'un
     const garde = pts.map((p, i) => i === 0 || Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) > 0.5), rang: number[] = []; let c = -1; garde.forEach((g) => rang.push(g ? ++c : c));
     const s = [0], y: number[] = [], fixes: boolean[] = [];
@@ -1857,7 +1857,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   // Préparateurs et vendeurs d'occasion : derniers posés, sur les routes telles qu'elles seront. Les parcelles déjà ouvertes se lisent sur les surlargeurs.
   const parcs: Parc[] = [];
   if (options.tardifs !== false) {
-    occupe.clear(); for (const r of routes) occupe.set(r.id, Uint8Array.from(r.points, (_, i) => ((r.surLargeurD?.[i] ?? 0) > 0 || (r.surLargeurG?.[i] ?? 0) > 0 ? 1 : 0)));
+    occupe.clear(); for (const r of routes) { const o = new Uint8Array(r.points.length), D = r.surLargeurD, G = r.surLargeurG; if (D || G) for (let i = 0; i < o.length; i++) if ((D?.[i] ?? 0) > 0 || (G?.[i] ?? 0) > 0) o[i] = 1; occupe.set(r.id, o); }
     parcs.push(...implanterTardifs({ routes, ici: routes, noeuds: N, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, concessions, longueurTotale / 1000));
   }
   habillerGarages(garages, false);

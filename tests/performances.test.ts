@@ -15,7 +15,7 @@ const creer = (id: string, v = 0) => { const c = new Voiture(voitureParId(id)); 
 
 /** id : 0-100 (s), vitesse maximale (km/h), 100-0 (m), accélération latérale (g). */
 const REELS: Record<string, [number, number, number, number]> = {
-  gti7: [6.4, 244, 35.5, 0.92], citadine: [8.8, 196, 37, 0.85], s16: [8.2, 210, 39, 0.85], berlinette: [7, 210, 44, 0.82], berlinette250: [4.5, 250, 34.5, 0.99], braise: [6.4, 170, 37.5, 0.91], fleuret430: [3.3, 290, 33.5, 1.22], sylphe: [5.9, 202, 37, 0.98], alcyon: [4.3, 290, 34, 1.05], bramwell_s: [3.4, 325, 32.5, 1.12], belgrave: [3.6, 325, 34.5, 1.05],
+  gti7: [6.4, 244, 35.5, 0.92], citadine: [8.8, 196, 37, 0.85], s16: [8.2, 210, 39, 0.85], berlinette: [7, 210, 44, 0.82], berlinette250: [4.5, 250, 34.5, 0.99], braise: [6.4, 170, 37.5, 0.91], fleuret430: [3.3, 290, 33.5, 1.22], sylphe: [5.9, 202, 37, 0.98], alcyon: [4.3, 290, 34, 1.05], bramwell_s: [3.4, 325, 32.5, 1.12], belgrave: [3.6, 325, 34.5, 1.05], tirreno_s: [4.9, 295, 35.0, 0.98], sirio_v6: [2.9, 325, 32.5, 1.08],
   gt3rs: [3.3, 296, 29.5, 1.2], altair: [3.7, 290, 35.2, 1], m4: [3.8, 290, 33.6, 1.02], electrique: [4.4, 233, 36.5, 0.92],
   griffe19: [7.8, 206, 40, 0.82], tarn1800: [8.2, 187, 43, 0.79], tarn16s: [8.0, 208, 41, 0.82], tarn28: [7.6, 225, 39, 0.85], tarn32: [6.6, 247, 36.5, 0.91], grenadine16: [7.8, 215, 40, 0.86], isar23: [6.7, 235, 38, 0.87], isar343: [5.2, 250, 35.5, 0.95],
   kaminari: [5.1, 250, 35.5, 0.97], godai34: [4.9, 250, 35, 0.97], saetta: [6, 220, 38.5, 0.88], raiden: [5.9, 270, 37, 0.93],
@@ -27,6 +27,7 @@ const REELS: Record<string, [number, number, number, number]> = {
   plaid: [2.4, 322, 35, 1.06], arc_perf: [3.1, 261, 34, 1.0], mulet: [12.8, 145, 44.2, 0.7], quaranta: [4.4, 321, 37, 1], belcanto: [4.7, 292, 37.4, 0.98], cantata: [5.8, 280, 44, 0.85], taxi_diesel: [10.2, 209, 37.5, 0.83], muscle_v8: [4.8, 250, 36.5, 0.95],
   // Fourgons : deux relevés de 0 à 100 assez différents, on vise entre les deux ; freinage et tenue estimés, comme pour les autres utilitaires.
   emissaire: [11.5, 182, 40, 0.75], emissaire_elec: [13.6, 130, 38.5, 0.75], musette: [18.5, 136, 43, 0.72],
+  abisko: [6.9, 245, 39, 0.84], solvik: [11.8, 174, 44, 0.74], nordmark: [6.9, 180, 36.5, 0.82],
 };
 
 function de0a100(id: string) { const c = creer(id); for (let i = 1; i < 30000; i++) { c.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol); if (c.u >= 100 / 3.6) return i / 1000; } return 99; }

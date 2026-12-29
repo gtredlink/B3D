@@ -658,6 +658,46 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
         bodyHz: 80, bodyDb: 5.8, barkHz: 440, barkDb: 4.4,
         cutoffBase: 460, cutoffMax: 2350, pop: 0.78, gain: 0.76,
       };
+    case "abisko": {
+      // 5 cyl 2.3 turbo de 1995 : battement rauque d'ordre 2,5 et touche métallique mesurée sous 1 500 Hz
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      return { ...d, poids: [1.12, 0.90, 1.07, 0.87, 1.04], ordres: [0.5, 2.5, 5.0, 7.5], ordresGain: [0.22, 0.64, 0.30, 0.12], grain: 0.40, admission: 0.16, metal: 1.05, metalHz: 1020, metalSeuil: 0.45, bodyHz: 118, bodyDb: 5.2, barkHz: 680, barkDb: 4.8, souffle: 0.075, cutoffBase: 500, cutoffMax: 2450, pop: 0.55 };
+    }
+    case "solvik": {
+      // 4 cyl 1.8 à deux carburateurs des années 60 : rond, chaleureux, légère aspiration
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      return { ...d, carbus: 0.65, admission: 0.26, grain: 0.34, metal: 0.40, metalHz: 960, souffle: 0.06, cutoffBase: 460, cutoffMax: 2250, pop: 0.32 };
+    }
+    case "nordmark": {
+      // 4 cyl 2.0 turbo micro-hybride récent : feutré et propre, sans pétarade
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      return { ...d, pop: 0, souffle: 0.06, grain: 0.22, metal: 0.25, cutoffBase: 380, cutoffMax: 1850, barkDb: 2.2 };
+    }
+    case "tirreno_s":
+      // V8 4.7 atmosphérique à vilebrequin en croix : grave, charnu et chaleureux en bas, puis chantant et ouvert vers 7 500 tr/min sans stridence ni souffle.
+      return {
+        ...p,
+        angles: [0, 90, 180, 270, 360, 450, 540, 630],
+        poids: [1.20, 0.78, 0.82, 1.16, 0.79, 1.19, 1.12, 0.81],
+        cames: 0.16,
+        freqDebut: 138, freqPot: 72, decay: 25, chute: 24, h2: 0.32, h3: 0.16, pulseGain: 0.72,
+        ordres: [1.5, 2.0, 4.0, 6.0], ordresGain: [0.18, 0.36, 0.66, 0.24], harmoniqueGain: 0.56,
+        grain: 0.32, admission: 0.24, souffle: 0.045, metal: 1.05, metalHz: 1120, metalSeuil: 0.52,
+        bodyHz: 92, bodyDb: 6.2, barkHz: 760, barkDb: 5.4,
+        cutoffBase: 540, cutoffMax: 3350, pop: 0.82, gain: 0.75,
+      };
+    case "sirio_v6":
+      // V6 3.0 90° biturbo central arrière : tendu, plein et musical jusqu'à 8 000 tr/min, souffle contenu, aucune stridence.
+      return {
+        ...p,
+        angles: [0, 120, 240, 360, 480, 600],
+        poids: [1.16, 0.82, 1.14, 0.84, 1.15, 0.83],
+        freqDebut: 162, freqPot: 88, decay: 29, h2: 0.30, h3: 0.16, pulseGain: 0.66,
+        ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.42, 0.52, 0.28, 0.18], harmoniqueGain: 0.46,
+        grain: 0.34, admission: 0.20, souffle: 0.050, metal: 0.85, metalHz: 1140, metalSeuil: 0.56,
+        bodyHz: 112, bodyDb: 5.4, barkHz: 720, barkDb: 4.8,
+        cutoffBase: 540, cutoffMax: 2950, pop: 0.72, gain: 0.74,
+      };
     default:
       return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
   }

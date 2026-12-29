@@ -34,7 +34,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run tests
-        run: npm test
+        # Les échecs ressortent en annotations : lisibles sans ouvrir le journal.
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee tests.log || { grep -E -A9 "^ *not ok|^✖" tests.log | grep -E "not ok|✖|location:|error:|Error" | cut -c1-300 | head -10 | sed 's/^/::error::/'; exit 1; }
       - name: Build
         run: npm run build
       - name: Check site deploy token

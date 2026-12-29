@@ -43,11 +43,11 @@ const SPORTIVE: SpecPetarades = { ...ROUTE, force: 0.34, chance: 0.14, coups: 2,
 const GROS_COUPS: SpecPetarades = { ...ROUTE, force: 0.32, chance: 0.3, coups: 2, passage: 0.04, repos: 8, rupteur: 0.35, flamme: 0.3 };
 const TEMPERAMENTS: Record<string, SpecPetarades> = {
   quaranta: COURSE, groupeb: { ...VIEUX_TURBO, chauffe: 1.5, force: 0.95, chance: 0.9, coups: 7, repos: 2, rupteur: 2.5, flamme: 1 },
-  kaminari: VIEUX_TURBO, godai34: VIEUX_TURBO, saetta: VIEUX_TURBO, rallye: { ...VIEUX_TURBO, chance: 0.4 },
-  berlinette250: MODERNE, alcyon: { ...MODERNE, chance: 0.14, coups: 1, passage: 0.12, flamme: 0.45 }, fleuret430: { ...ATMO, force: 0.44, chance: 0.22, coups: 2, passage: 0.14, flamme: 0.65 }, sylphe: { ...ATMO, force: 0.28, chance: 0.12, coups: 1, passage: 0.04, flamme: 0.35 }, cantata: { ...CARBURATEURS, force: 0.42, chance: 0.4, coups: 2 }, berlinette: CARBURATEURS, bronco68: { ...CARBURATEURS, force: 0.5 }, kitsune_240: CARBURATEURS, tarn1800: CARBURATEURS, chamois: { ...CARBURATEURS, chance: 0.25, coups: 1 },
+  kaminari: VIEUX_TURBO, godai34: VIEUX_TURBO, saetta: VIEUX_TURBO, rallye: { ...VIEUX_TURBO, chance: 0.4 }, abisko: { ...VIEUX_TURBO, force: 0.48, chance: 0.25, coups: 2, passage: 0.14, repos: 7, flamme: 0.45 },
+  berlinette250: MODERNE, alcyon: { ...MODERNE, chance: 0.14, coups: 1, passage: 0.12, flamme: 0.45 }, fleuret430: { ...ATMO, force: 0.44, chance: 0.22, coups: 2, passage: 0.14, flamme: 0.65 }, sylphe: { ...ATMO, force: 0.28, chance: 0.12, coups: 1, passage: 0.04, flamme: 0.35 }, cantata: { ...CARBURATEURS, force: 0.42, chance: 0.4, coups: 2 }, berlinette: CARBURATEURS, solvik: { ...CARBURATEURS, force: 0.34, chance: 0.25, coups: 1, flamme: 0.35 }, bronco68: { ...CARBURATEURS, force: 0.5 }, kitsune_240: CARBURATEURS, tarn1800: CARBURATEURS, chamois: { ...CARBURATEURS, chance: 0.25, coups: 1 },
   hachi: { ...CARBURATEURS, chance: 0.25 }, griffe19: { ...CARBURATEURS, chance: 0.22 }, tarn16s: { ...CARBURATEURS, chance: 0.22 }, isar23: { ...CARBURATEURS, chance: 0.25 }, heritage: ATMO,
-  zephyr_r: MODERNE, altair: MODERNE, gti: MODERNE, m4: MODERNE, kitsune: MODERNE, godai: MODERNE, quadri: MODERNE, avant_rs: MODERNE, corsaire: MODERNE, sterling: MODERNE, bramwell_s: { ...MODERNE, force: 0.52, chance: 0.35, coups: 3, passage: 0.28, repos: 5.5, flamme: 0.45 }, belgrave: { ...MODERNE, force: 0.42, chance: 0.20, coups: 2, passage: 0.22, repos: 7, flamme: 0.35 }, endurance: MODERNE, urus: MODERNE, vipere: MODERNE,
-  isar343: ATMO, gt3rs: ATMO, supercar: ATMO, gransport: ATMO, tempete: ATMO, belcanto: ATMO, stingray: ATMO, muscle_v8: ATMO, kitsune_370: { ...ATMO, chance: 0.1 }, tarn28: { ...ATMO, chance: 0.12 }, tarn32: ATMO,
+  zephyr_r: MODERNE, altair: MODERNE, gti: MODERNE, m4: MODERNE, kitsune: MODERNE, godai: MODERNE, quadri: MODERNE, avant_rs: MODERNE, corsaire: MODERNE, sterling: MODERNE, bramwell_s: { ...MODERNE, force: 0.52, chance: 0.35, coups: 3, passage: 0.28, repos: 5.5, flamme: 0.45 }, belgrave: { ...MODERNE, force: 0.42, chance: 0.20, coups: 2, passage: 0.22, repos: 7, flamme: 0.35 }, sirio_v6: { ...MODERNE, force: 0.48, chance: 0.28, coups: 2, passage: 0.26, repos: 6, flamme: 0.42 }, endurance: MODERNE, urus: MODERNE, vipere: MODERNE,
+  isar343: ATMO, gt3rs: ATMO, supercar: ATMO, gransport: ATMO, tempete: ATMO, belcanto: ATMO, stingray: ATMO, muscle_v8: ATMO, tirreno_s: { ...ATMO, force: 0.52, chance: 0.34, coups: 3, passage: 0.22, repos: 6, flamme: 0.50 }, kitsune_370: { ...ATMO, chance: 0.1 }, tarn28: { ...ATMO, chance: 0.12 }, tarn32: ATMO,
 };
 /** Motos : carburateurs d'époque, sportives, gros monos et bicylindres. Les petites cylindrées, les routières et les deux-temps restent sages. */
 const MOTOS_A_FLAMMES: Record<string, SpecPetarades> = {};
@@ -58,6 +58,8 @@ for (const id of ["supermotard", "chacal", "hyper950", "mono500", "butor500", "r
 const TEMPERAMENTS_SPORT: Record<string, SpecPetarades> = {
   bramwell_s: { ...MODERNE, force: 0.68, chance: 0.72, coups: 4, passage: 0.35, repos: 2.5, flamme: 0.55 },
   belgrave: { ...MODERNE, force: 0.50, chance: 0.36, coups: 3, passage: 0.26, repos: 4.5, flamme: 0.40 },
+  tirreno_s: { ...ATMO, force: 0.64, chance: 0.62, coups: 4, passage: 0.30, repos: 3.0, flamme: 0.55 },
+  sirio_v6: { ...MODERNE, force: 0.60, chance: 0.52, coups: 3, passage: 0.32, repos: 3.5, flamme: 0.50 },
 };
 export const petaradesDe = (id: string, sport = false): SpecPetarades | null => (sport ? TEMPERAMENTS_SPORT[id] : undefined) ?? TEMPERAMENTS[id] ?? MOTOS_A_FLAMMES[id] ?? null;
 export const VOITURES_A_FLAMMES = Object.keys(TEMPERAMENTS), MOTOS_FLAMMES = Object.keys(MOTOS_A_FLAMMES);

@@ -60,6 +60,7 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Marlowe: [[GOUTTE, "#7a1f3d"], ["M34 82C34 56 44 34 66 24C68 46 60 62 42 70Z", "#f5e8d8"], ["M34 82L60 36", "#7a1f3d", 3], ["M26 82H60", "#f0b45a", 4.5]], // plume d'écrivain
   Coldbrook: [[LARGE, "#1f5868"], ["M50 22C60 38 68 46 68 58A18 18 0 0 1 32 58C32 46 40 38 50 22Z", "#d9f1f4"], ["M42 60A9 9 0 0 0 51 68", "#1f5868", 4]], // goutte d'eau
   Larkmoor: [[poly(8, 48, Math.PI / 8), "#18422b"], ["M14 68Q34 52 54 62T86 58V78Q50 92 14 78Z", "#2b6b45"], ["M50 76V28M50 56L36 42M50 56L64 42M50 42L40 32M50 42L60 32", "#efd044", 5], [cercle(5, 50, 22), "#efd044"]], // bruyère sur lande
+  Montaldi: [[ROND, "#16294a"], [cercle(9, 62, 34), "#e8b04a"], ["M12 72L38 34L52 56L62 44L88 72Z", "#c8ced6"], ["M38 34L45 45L38 50L31 44Z", "#ffffff"], ["M20 80Q50 70 80 80", "#e8b04a", 4]], // deux sommets au soleil couchant
   Thornbury: [[ROND, "#3b4a34"], ["M22 74C34 56 40 40 78 24", "#e7d8ae", 6], ["M38 56L28 44L46 46ZM54 40L50 24L63 34ZM46 48L60 58L42 57ZM62 35L78 42L60 43Z", "#e7d8ae"]], // rameau d'épines
   Redditch: [[CARRE, "#7a2a1c"], ["M78 18L30 78L24 82L28 74Z", "#f3e6c8"], ["M70 26C92 44 60 52 66 66C70 78 84 74 86 82", "#e9b44c", 4]], // aiguille et fil
   Vintersund: [[poly(6, 47), "#1f3f66"], [autour(6, (p) => `M50 50L${p(36)}M${p(24)}L${p(33, 0.32)}M${p(24)}L${p(33, -0.32)}`), "#e8f3fb", 4.5]], // flocon

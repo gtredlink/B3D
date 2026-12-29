@@ -459,3 +459,21 @@ test("DSP Ashdown V8 : bramwell_s et belgrave ont un V8 en croix distinct de ste
     for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i] - s.echantillon(4500, 0.9, x.f.rupteur, 35, 0)) < 1e-3, `${x.f.id} diverge à ${i}`);
   }
 });
+
+test("DSP Montaldi : tirreno_s (V8 4.7 atmo en croix, grave puis chantant) et sirio_v6 (V6 3.0 biturbo 120°), souffle bas et parité worklet", () => {
+  const get = (id: string) => { const f = VOITURES.find((v) => v.id === id)!; return { f, p: profilPourVehicule(id, f.typeSon, "voiture", f) }; };
+  const ts = get("tirreno_s"), sv = get("sirio_v6");
+  assert.deepEqual(ts.p.angles, [0, 90, 180, 270, 360, 450, 540, 630]);
+  assert.ok(ts.p.ordres.includes(4.0) && ts.p.ordres.includes(6.0) && ts.p.cutoffMax >= 3100 && ts.p.souffle <= 0.055);
+  assert.deepEqual(sv.p.angles, [0, 120, 240, 360, 480, 600]);
+  assert.ok(sv.p.ordres.includes(1.5) && sv.p.ordres.includes(3.0) && sv.p.souffle <= 0.055);
+  let Processeur: any;
+  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (_: string, c: unknown) => { Processeur = c; });
+  for (const x of [ts, sv]) {
+    const s = new SyntheMoteur(SR, x.p), w = new Processeur(), out = new Float32Array(4800);
+    w.port.onmessage({ data: { type: "profil", profil: x.p } });
+    w.rpm = w.targetRpm = 5000; w.charge = w.targetCharge = 0.9; w.rupteur = x.f.rupteur; w.vitesse = w.targetVitesse = 35;
+    w.process([], [[out]]);
+    for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i] - s.echantillon(5000, 0.9, x.f.rupteur, 35, 0)) < 1e-3, `${x.f.id} diverge à ${i}`);
+  }
+});

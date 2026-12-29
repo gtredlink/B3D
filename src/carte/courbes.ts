@@ -16,22 +16,22 @@ const PAS = 14, ETENDUE = 9;
 export const DEVERS_MAX = 0.05;
 export const deversAutoroute = (courbure: number) => Math.max(-DEVERS_MAX, Math.min(DEVERS_MAX, -courbure * DEVERS_MAX * RAYON_130));
 
-/** Résout (raideur · D²ᵀD² + rappel) p = rappel · p0, points `fixe` imposés : matrice à cinq diagonales, élimination directe. */
-function flechir(p0: Float64Array, rappel: Float64Array, fixe: Uint8Array): Float64Array {
-  const n = p0.length, a = new Float64Array(n * 5), b = new Float64Array(n); // a[i*5 + 2 + (j - i)]
+/** Résout (raideur · D²ᵀD² + rappel) p = rappel · p0, en x et en z d'un coup, points `fixe` imposés : matrice à cinq diagonales, élimination directe. */
+function flechir(p0: Float64Array, q0: Float64Array, rappel: Float64Array, fixe: Uint8Array): [Float64Array, Float64Array] {
+  const n = p0.length, a = new Float64Array(n * 5), b = new Float64Array(n), e = new Float64Array(n); // a[i*5 + 2 + (j - i)]
   for (let i = 0; i < n; i++) {
-    b[i] = rappel[i] * p0[i];
+    b[i] = rappel[i] * p0[i]; e[i] = rappel[i] * q0[i];
     const g = i >= 2 ? 1 : 0, c = i >= 1 && i < n - 1 ? 1 : 0, d = i < n - 2 ? 1 : 0; // différences secondes centrées avant, sur et après le point
     a[i * 5] = g; a[i * 5 + 1] = -2 * (g + c); a[i * 5 + 2] = rappel[i] + g + 4 * c + d; a[i * 5 + 3] = -2 * (c + d); a[i * 5 + 4] = d;
   }
-  for (let i = 0; i < n; i++) if (fixe[i]) { for (let d = 0; d < 5; d++) a[i * 5 + d] = 0; a[i * 5 + 2] = 1; b[i] = p0[i]; }
+  for (let i = 0; i < n; i++) if (fixe[i]) { for (let d = 0; d < 5; d++) a[i * 5 + d] = 0; a[i * 5 + 2] = 1; b[i] = p0[i]; e[i] = q0[i]; }
   for (let i = 0; i < n; i++) for (let j = i + 1; j <= Math.min(n - 1, i + 2); j++) {
     const f = a[j * 5 + 2 + i - j] / a[i * 5 + 2]; if (!f) continue;
     for (let c = i; c <= Math.min(n - 1, i + 2); c++) a[j * 5 + 2 + c - j] -= f * a[i * 5 + 2 + c - i];
-    b[j] -= f * b[i];
+    b[j] -= f * b[i]; e[j] -= f * e[i];
   }
-  for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let j = i + 1; j <= Math.min(n - 1, i + 2); j++) s -= a[i * 5 + 2 + j - i] * b[j]; b[i] = s / a[i * 5 + 2]; }
-  return b;
+  for (let i = n - 1; i >= 0; i--) { let s = b[i], t = e[i]; for (let j = i + 1; j <= Math.min(n - 1, i + 2); j++) { const f = a[i * 5 + 2 + j - i]; s -= f * b[j]; t -= f * e[j]; } b[i] = s / a[i * 5 + 2]; e[i] = t / a[i * 5 + 2]; }
+  return [b, e];
 }
 
 type Plan = [number, number][];
@@ -67,7 +67,7 @@ export function adoucirAxe(troncons: readonly Plan[], boucle: boolean, rayons: r
     for (let i = 0; i < n; i++) if (trop[i]) rappel[i] *= 0.72;
     // La raideur ne change pas d'un coup : le rappel varie au plus d'un tiers par pas
     for (let i = 1; i < n; i++) rappel[i] = Math.min(rappel[i], rappel[i - 1] * 1.45); for (let i = n - 2; i >= 0; i--) rappel[i] = Math.min(rappel[i], rappel[i + 1] * 1.45);
-    x = flechir(x0, rappel, fixe); z = flechir(z0, rappel, fixe);
+    [x, z] = flechir(x0, z0, rappel, fixe);
   }
   return troncons.map((_, k) => { const a = debuts[k + decal], b = debuts[k + decal + 1] ?? n - 1, out: Plan = []; for (let i = a; i <= b; i++) out.push([x[i], z[i]]); return out; });
 }
@@ -87,22 +87,26 @@ export function arrondirProfil(s: ArrayLike<number>, y: Float64Array | number[],
     for (let q = 1; q < l.length; q++) { const a = l[q - 1], b = l[q], da = Y[q - 1] - avant[q - 1], db = Y[q] - avant[q]; for (let i = a + 1; i <= b; i++) if (m[i]) y[i] += da + ((db - da) * (s[i] - s[a])) / (s[b] - s[a]); }
   }
   // Seuls les points qui viennent de bouger, et leurs voisins, sont revus
-  let vif = new Uint8Array(n).fill(1);
+  let vif = new Uint8Array(n).fill(1), suite = new Uint8Array(n), i0 = 1, i1 = n - 1;
+  const inv = new Float64Array(n), mi = new Float64Array(n); for (let i = 1; i < n; i++) { inv[i] = 1 / (s[i] - s[i - 1]); if (i < n - 1) mi[i] = (s[i + 1] - s[i - 1]) / 2; }
   for (let t = 0; t < 1200; t++) {
-    const suite = new Uint8Array(n); let bouge = false;
-    const marquer = (i: number) => { bouge = true; for (let j = Math.max(1, i - 3); j <= Math.min(n - 1, i + 3); j++) suite[j] = 1; };
-    for (let q = 1; q < n; q++) {
-      const i = t % 2 ? n - q : q; if (!vif[i]) continue;
-      const a = 1 / (s[i] - s[i - 1]), dp = y[i] - y[i - 1], raide = Math.abs(dp) - pente / a, w = m[i] + m[i - 1];
-      if (raide > 2e-3 / a && w) { const d = (Math.sign(dp) * raide) / w; y[i] -= d * m[i]; y[i - 1] += d * m[i - 1]; marquer(i); }
-      if (i === n - 1) continue;
-      const b = 1 / (s[i + 1] - s[i]), c = (s[i + 1] - s[i - 1]) / 2, e = (y[i + 1] - y[i]) * b - (y[i] - y[i - 1]) * a, trop = Math.abs(e) - k * c;
-      if (trop <= 0.03 * k * c) continue;
-      const u = a * a * m[i - 1] + (a + b) ** 2 * m[i] + b * b * m[i + 1]; if (!u) continue;
-      const l = (-Math.sign(e) * trop * 1.5) / u; y[i - 1] += l * a * m[i - 1]; y[i] -= l * (a + b) * m[i]; y[i + 1] += l * b * m[i + 1]; marquer(i);
+    let bas = n, haut = 0; const pas = t % 2 ? -1 : 1;
+    // Un point marqué pendant le passage n'est revu qu'au suivant
+    for (let i = pas > 0 ? i0 : i1; i >= i0 && i <= i1; i += pas) {
+      if (!vif[i]) continue;
+      const a = inv[i], dp = y[i] - y[i - 1], raide = Math.abs(dp) - pente / a, w = m[i] + m[i - 1]; let bouge = false;
+      if (raide > 2e-3 / a && w) { const d = (Math.sign(dp) * raide) / w; y[i] -= d * m[i]; y[i - 1] += d * m[i - 1]; bouge = true; }
+      if (i < n - 1) {
+        const b = inv[i + 1], c = mi[i], e = (y[i + 1] - y[i]) * b - (y[i] - y[i - 1]) * a, trop = Math.abs(e) - k * c;
+        if (trop > 0.03 * k * c) {
+          const u = a * a * m[i - 1] + (a + b) ** 2 * m[i] + b * b * m[i + 1];
+          if (u) { const l = (-Math.sign(e) * trop * 1.5) / u; y[i - 1] += l * a * m[i - 1]; y[i] -= l * (a + b) * m[i]; y[i + 1] += l * b * m[i + 1]; bouge = true; }
+        }
+      }
+      if (bouge) { const j0 = Math.max(1, i - 3), j1 = Math.min(n - 1, i + 3); for (let j = j0; j <= j1; j++) suite[j] = 1; if (j0 < bas) bas = j0; if (j1 > haut) haut = j1; }
     }
-    if (!bouge) return true;
-    vif = suite;
+    if (!haut) return true;
+    vif.fill(0, i0, i1 + 1); [vif, suite] = [suite, vif]; i0 = bas; i1 = haut;
   }
   return false;
 }
@@ -122,7 +126,10 @@ export function zonesDeVitesse(routes: readonly TronconRoute[]): Map<TronconRout
   for (const r of autos) for (const p of r.points) { const v = permise(p.courbure); if (v < 130) serres.push({ x: p.x, z: p.z, v }); }
   for (const r of autos) {
     const L = r.points[r.points.length - 1].s, zones: Zone[] = [];
-    const limite = (p: PointRoute) => { let l = 130; for (const q of serres) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < AVANCE) l = Math.min(l, q.v); else if (d < AVANCE + PALIER && q.v < 110) l = Math.min(l, 110); } return l; };
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; const loin = AVANCE + PALIER;
+    for (const p of r.points) { x0 = Math.min(x0, p.x - loin); x1 = Math.max(x1, p.x + loin); z0 = Math.min(z0, p.z - loin); z1 = Math.max(z1, p.z + loin); }
+    const pres = serres.filter((q) => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1);
+    const limite = (p: PointRoute) => { let l = 130; for (const q of pres) { const dx = q.x - p.x, dz = q.z - p.z, d = dx * dx + dz * dz; if (d < AVANCE * AVANCE) l = Math.min(l, q.v); else if (d < loin * loin && q.v < 110) l = Math.min(l, 110); if (l <= 90) break; } return l; };
     for (const p of r.points) { const l = limite(p), z = zones[zones.length - 1]; if (z?.limite === l) z.s1 = p.s; else zones.push({ s0: z ? z.s1 : 0, s1: p.s, limite: l }); }
     // Une zone trop courte pour son panneau se fond dans la voisine si la courbe le permet, sinon elle s'allonge
     for (let i = 0; zones.length > 1 && i < zones.length; ) {

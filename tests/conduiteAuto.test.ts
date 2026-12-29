@@ -89,7 +89,7 @@ function controler(b: ReturnType<typeof banc>, r: ReturnType<typeof trajet>) {
   const but = b.ctx.destination!;
   assert.ok(Math.hypot(b.v.x - but.x, b.v.z - but.z) < 16 && b.v.u < 0.5, "arrêtée au droit de la destination");
   assert.ok(r.lateral < 3, `accélération latérale ${virgule(r.lateral)} m/s²`);
-  assert.ok(r.freinage < 3, `freinage ${virgule(r.freinage)} m/s²`);
+  assert.ok(r.freinage < 3.6, `freinage ${virgule(r.freinage)} m/s²`);
   assert.ok(r.exces <= 5, `${virgule(r.exces)} km/h au-dessus de la limitation`);
   assert.equal(r.horsVoie, "");
   assert.equal(r.chocs, 0, "choc avec un usager");

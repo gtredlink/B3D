@@ -191,3 +191,10 @@ test("marques : chaque véhicule a sa marque inventée, un nom unique, et jamais
     assert.ok(!noms.has(f.nom), `nom en double : ${f.nom}`); noms.add(f.nom);
   }
 });
+
+test("aucune vraie marque de véhicule dans le code, commentaires compris", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs"), racine = new URL("../src/", import.meta.url), trouves: string[] = [];
+  const marques = /\b(volkswagen|audi|bmw|mercedes|porsche|peugeot|renault|citro[eë]n|dacia|ferrari|lamborghini|maserati|mclaren|bugatti|rimac|toyota|honda|mazda|nissan|datsun|subaru|suzuki|chevrolet|dodge|tesla|aston martin|lotus|volvo|yamaha|kawasaki|ducati|triumph|ktm|husqvarna|aprilia|cagiva|harley)\b/i;
+  for (const f of readdirSync(racine, { recursive: true }) as string[]) if (f.endsWith(".ts") && !f.startsWith("langues")) readFileSync(new URL(f, racine), "utf8").split("\n").forEach((l, i) => { const m = l.match(marques); if (m) trouves.push(`${f}:${i + 1} ${m[0]}`); });
+  assert.deepEqual(trouves, []);
+});

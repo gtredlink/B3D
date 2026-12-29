@@ -294,7 +294,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.050, x1 - 0.008, (u) => yBas(0.86 + 0.14 * u) + 0.008, (u) => yBas(0.86 + 0.14 * u) + 0.026, 0.019, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - 0.04; yPhHaut = cy + 0.055;
     } else if (m.id === "fjord") {
-      // Volvo 240 : double phare rond dans un boîtier noir rectangulaire, cerclage chrome.
+      // Fjord : double phare rond dans un boîtier noir rectangulaire, cerclage chrome.
       const cy = Math.min(maxYAv - 0.105, yN - 0.115);
       patch(-1, W * 0.47, W * 0.90, cy - 0.088, cy + 0.088, 0.008, M.PLASTIQUE, NOIR, 0, 6, 2);
       for (const cx of [W * 0.59, W * 0.79] as const) {
@@ -497,7 +497,7 @@ export function faces(ca: Caisse) {
       patchDessus(0.21, 0.255, zS1 + 0.03, zS1 + 0.13, 0.009, M.PLASTIQUE, BRUT, P.CAPOT, 3, 1);
       patchDessus(0.31, 0.355, zS1 + 0.03, zS1 + 0.13, 0.009, M.PLASTIQUE, BRUT, P.CAPOT, 3, 1);
     } else if (m.id === "absolue") {
-      // Bugatti Chiron : rangée de 4 diodes carrées par côté sous un fin bandeau chromé.
+      // Absolue : rangée de 4 diodes carrées par côté sous un fin bandeau chromé.
       const cy = Math.min(maxYAv - 0.062, yN - 0.085), x0 = W * 0.46, x1 = W * 0.91;
       patch(-1, x0, x1, (u) => cy - 0.028 + u * 0.018, (u) => cy + 0.028 + u * 0.018, 0.009, M.LAQUE, NOIR, 0, 8, 2);
       const pas = (x1 - x0 - 0.036) / 4;
@@ -518,7 +518,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.05, x1 - 0.012, (u) => yA(1) - 0.026 + 0.004 * u, (u) => yA(1) - 0.012 + 0.004 * u, 0.014, M.CLIGNO, 0, 0, 2, 1);
       xPhIn = x0; yPhBas = cy - 0.03; yPhHaut = cy + 0.03;
     } else if (m.id === "nevada") {
-      // Rimac Nevera : bandeau LED horizontal effilé et crochet extérieur.
+      // Nevada : bandeau LED horizontal effilé et crochet extérieur.
       const cy = Math.min(maxYAv - 0.07, yN - 0.085), x0 = W * 0.44, x1 = W * 0.90;
       const yA = (u: number) => cy + 0.014 - u * 0.022;
       patch(-1, x0, x1, (u) => yA(u) - 0.028, (u) => yA(u) + 0.030, 0.009, M.LAQUE, NOIR, 0, 8, 2);
@@ -815,7 +815,7 @@ export function faces(ca: Caisse) {
       patch(-1, x1 - 0.055, x1 - 0.01, (u) => ySl(0.9 + 0.1 * u) - 0.025, (u) => ySl(0.9 + 0.1 * u) + 0.025, 0.018, M.CLIGNO, 0, 0, 1, 1);
       xPhIn = x0 - 0.04; yPhBas = cy - hh; yPhHaut = cy + hh + 0.04;
     } else if (o === "quad_led") {
-      // Bugatti Chiron : bandeau noir fin abritant 4 carrés LED nets.
+      // Absolue : bandeau noir fin abritant 4 carrés LED nets.
       const x0 = W * 0.42, x1 = W * 0.89, cy = Math.min(maxYAv - 0.07, yN - 0.09), hh = 0.046;
       patch(-1, x0, x1, cy - hh, cy + hh, 0.009, M.LAQUE, NOIR, 0, 8, 2);
       for (let i = 0; i < 4; i++) {
@@ -920,7 +920,7 @@ export function faces(ca: Caisse) {
     patch(-1, W * 0.58, W * 0.86, yL0 + (yL1 - yL0) * 0.45 - 0.008, yL0 + (yL1 - yL0) * 0.45 + 0.008, 0.015, M.LAQUE, 0x24272e, P.PC_AV, 5, 1);
     patch(-1, W * 0.52, W * 0.88, yB, yB + 0.038, 0.020, M.ALU, ARGENT, P.PC_AV, 6, 1);
   } else if (m.id === "fjord") {
-    // Volvo 240 : calandre rectangulaire noire à barettes chromées, encadrement chrome, pare-chocs chrome.
+    // Fjord : calandre rectangulaire noire à barettes chromées, encadrement chrome, pare-chocs chrome.
     const y0 = Math.max(yInf0 + 0.20, yPhBas - 0.05), y1 = yPhHaut + 0.01;
     patch(-1, 0, W * 0.44, y0 - 0.018, y1 + 0.018, 0.010, M.CHROME, CHROME, 0, 5, 2);
     patch(-1, 0, W * 0.42, y0, y1, 0.014, M.PLASTIQUE, 0x0c0d10, 0, 5, 2);
@@ -1128,7 +1128,7 @@ export function faces(ca: Caisse) {
     patch(-1, W * 0.57, W * 0.85, yB + 0.075 + (y1 - yB - 0.095) * 0.52 - 0.007, yB + 0.075 + (y1 - yB - 0.095) * 0.52 + 0.007, 0.016, M.LAQUE, 0x20232a, P.PC_AV, 5, 1);
     xPhIn = Math.max(xPhIn, w1 + 0.02); yPhBas = y0; yPhHaut = y1;
   } else if (m.id === "absolue") {
-    // Bugatti Chiron : fer à cheval chromé central, large et haut, fond noir et montants plongeant dans le bouclier.
+    // Absolue : fer à cheval chromé central, large et haut, fond noir et montants plongeant dans le bouclier.
     const yTop = Math.min(maxYAv - 0.022, yN - 0.004), yFer0 = yB + 0.06, hw = W * 0.165, yc = yTop - hw, ep = 0.020;
     patch(-1, 0, hw - ep, yFer0, yc, 0.010, M.PLASTIQUE, NOIR, 0, 4, 5);
     disque(-1, 0, yc, hw - ep, hw - ep, 0.010, M.PLASTIQUE, NOIR, 0, 22);
@@ -1143,7 +1143,7 @@ export function faces(ca: Caisse) {
     // Barrettes horizontales sombres dans la bouche.
     for (const yy of [yFer0 + 0.06, yFer0 + 0.11]) patch(-1, 0, hw - ep - 0.008, yy - 0.006, yy + 0.006, 0.014, M.PLASTIQUE, 0x26282e, 0, 4, 1);
   } else if (m.id === "nevada" || m.id === "eclair_r2") {
-    // Rimac Nevera et Roadster II : nez fermé lisse (pas de calandre), entrées d'air traitées en bouclier bas.
+    // Nevada et Roadster II : nez fermé lisse (pas de calandre), entrées d'air traitées en bouclier bas.
   } else if (m.id === "corsaire" || m.id === "endurance" || m.id === "heritage") {
     // F8 / 911 : pas de grille haute, grandes prises d'air basses.
   } else if (m.signature === "s16" || m.id === "s16") {
@@ -1281,7 +1281,7 @@ export function faces(ca: Caisse) {
     patch(-1, 0, W * 0.19, (u) => yBot + 0.018 + (yTop - yBot - 0.025) * u * 0.85, () => yTop - 0.014, 0.015, M.PLASTIQUE, NOIR, 0, 4, 2);
     patch(-1, W * 0.28, W * 0.84, yB + 0.08, yB + 0.24, 0.009, M.PLASTIQUE, NOIR, P.PC_AV, 5, 2);
   } else if (cal === "fer") {
-    // Arche fer à cheval Bugatti Chiron compacte sous la ligne de capot.
+    // Arche fer à cheval Absolue compacte sous la ligne de capot.
     const yTop = Math.min(maxYAv - 0.03, yPhHaut), yBot = Math.max(yB + 0.08, yPhBas - 0.16);
     const hy = Math.min(0.115, Math.max(0.065, (yTop - yBot) * 0.44)), cy = yBot + hy;
     disque(-1, 0, cy, W * 0.175 + 0.016, hy + 0.016, 0.010, M.CHROME, CHROME, 0, 22);
@@ -1428,7 +1428,7 @@ export function faces(ca: Caisse) {
     patch(-1, W * 0.46, W * 0.90, (u) => yL0 + 0.045, (u) => yL0 + 0.050 + 0.085 * u, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 7, 2);
     patch(-1, 0, W * 0.40, yL0 + 0.050, yL0 + 0.072, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 6, 1);
   } else if (m.id === "nevada") {
-    // Rimac Nevera : large bouche pleine largeur à deux lames horizontales + entrées d'air verticales aux coins.
+    // Nevada : large bouche pleine largeur à deux lames horizontales + entrées d'air verticales aux coins.
     const yL0 = yB + 0.045, yL1 = Math.min(yPhBas - 0.04, yB + 0.285);
     if (yL1 - yL0 > 0.05) {
       patch(-1, 0, W * 0.66, (u) => yL0 + 0.02 * u * u, (u) => yL1 - 0.02 * u * u, 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 9, 2);
@@ -1438,7 +1438,7 @@ export function faces(ca: Caisse) {
     // Deux prises d'air d'extraction sur le capot.
     for (const [xa, xb] of [[0.12, 0.24], [0.30, 0.40]] as const) patchDessus(W * xa, W * xb, c.zBaie - 0.42, c.zBaie - 0.20, 0.006, M.LAQUE, NOIR, P.CAPOT, 3, 1);
   } else if (m.id === "absolue") {
-    // Bugatti Chiron : deux grandes entrées d'air latérales à double lame chromée de part et d'autre du fer à cheval.
+    // Absolue : deux grandes entrées d'air latérales à double lame chromée de part et d'autre du fer à cheval.
     const yL0 = yB + 0.055, yL1 = Math.min(yPhBas - 0.06, yB + 0.25);
     if (yL1 - yL0 > 0.05) {
       patch(-1, W * 0.30, W * 0.84, (u) => yL0 + 0.015 * u, (u) => yL1 - 0.02 * (1 - u), 0.008, M.PLASTIQUE, NOIR, P.PC_AV, 9, 2);
@@ -1587,7 +1587,7 @@ export function faces(ca: Caisse) {
     bandeR(x1 - 0.09, x1 - 0.02, cyR - 0.018, cyR + 0.018, M.CLIGNO, 0, 0.017);
     bandeR(0, W * 0.90, cyR - 0.006, cyR + 0.006, M.FEU, ROUGE, 0.013);
   } else if (m.id === "fjord") {
-    // Volvo 240 : feux verticaux hauts (rouge, ambre, recul), cadre chromé.
+    // Fjord : feux verticaux hauts (rouge, ambre, recul), cadre chromé.
     const x0 = W * 0.70, x1 = W * 0.90, y0 = yJ + 0.22, y1 = Math.min(maxYR - 0.03, yQ - 0.04);
     patch(1, x0 - 0.008, x1 + 0.006, y0 - 0.008, y1 + 0.008, 0.008, M.CHROME, 0x9aa2ac, 0, 4, 3);
     patch(1, x0, x1, y0, y1, 0.013, M.FEU, ROUGE, 0, 4, 3);
@@ -1771,7 +1771,7 @@ export function faces(ca: Caisse) {
     louvres(0.02, W * 0.40, c.zPied + 0.03, c.zAr - 0.24, 5, 0x0b0c0e, 0, 0.012);
   } else if (m.id === "absolue" || m.id === "nevada" || m.id === "eclair_r2" || m.id === "endurance") {
     if (m.id === "absolue") {
-      // Bugatti Chiron : bandeau LED fin pleine largeur, extrémités arrondies, fond noir laqué.
+      // Absolue : bandeau LED fin pleine largeur, extrémités arrondies, fond noir laqué.
       patch(1, 0, W * 0.93, cyR - 0.046, cyR + 0.046, 0.008, M.LAQUE, NOIR, 0, 12, 1);
       patch(1, 0, W * 0.90, cyR - 0.012, cyR + 0.012, 0.016, M.FEU, ROUGE_VIF, 0, 12, 1);
       patch(1, 0, W * 0.90, cyR - 0.004, cyR + 0.004, 0.019, M.FEU, 0xff5a5a, 0, 12, 1);
@@ -1789,7 +1789,7 @@ export function faces(ca: Caisse) {
       patch(1, W * 0.52, W * 0.64, cyR - 0.022, cyR - 0.011, 0.016, M.FEU, RECUL, 0, 2, 1);
       patch(1, 0, W * 0.80, (u) => yJ + 0.05, (u) => yJ + 0.17 - 0.05 * u * u, 0.010, M.LAQUE, NOIR, P.PC_AR, 10, 2);
     } else if (m.id === "nevada") {
-      // Rimac Nevera : bandeau rouge pleine largeur, grille noire basse et diffuseur à ailettes.
+      // Nevada : bandeau rouge pleine largeur, grille noire basse et diffuseur à ailettes.
       patch(1, 0, W * 0.92, cyR - 0.040, cyR + 0.040, 0.008, M.LAQUE, NOIR, 0, 12, 1);
       patch(1, 0, W * 0.90, cyR - 0.014, cyR + 0.014, 0.016, M.FEU, ROUGE_VIF, 0, 12, 1);
       patch(1, W * 0.76, W * 0.86, cyR - 0.030, cyR - 0.008, 0.018, M.CLIGNO, 0, 0, 2, 1);

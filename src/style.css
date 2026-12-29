@@ -430,10 +430,7 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 .curseur-dir span { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--papier); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 .curseur-dir.actif { border-color: #f5b83d; }
 .curseur-dir.actif span { background: #f5b83d; }
-/* Paysage : toute la largeur que laissent le compteur, logé à côté (`bandeLibre`), et les commandes de droite ; barre plus fine pour laisser voir la route */
-#tactile.orient-paysage .curseur-dir { --bords: calc(env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)); width: clamp(200px, calc(100vw - 318px - var(--bords)), 640px); height: 60px; }
-#tactile.orient-paysage .curseur-dir span { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
-#tactile.orient-paysage:not(.gaz-curseur) .curseur-dir { width: clamp(190px, calc(100vw - 394px - var(--bords)), 560px); }
+/* Paysage : barre courte (30 % de l'écran, 250 px au plus), la version large gênait la conduite ; le compteur se loge à côté (`bandeLibre`) */
 #tactile.orient-paysage .tactile-frein-droite .pedale-mini { margin-bottom: 84px; }
 /* Portrait : toute la largeur laissée libre par les commandes de droite, un pouce a besoin de course pour doser */
 #tactile.orient-portrait .curseur-dir { width: max(150px, calc(100vw - 190px)); }

@@ -2,7 +2,14 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.31 (29 décembre 2026)
+## 0.1.32 (29 décembre 2026)
+
+- Trois suédoises chez Vintersund : Abisko Break 2.3 Turbo (1995, 5 cyl 2.3 turbo 240 ch, traction, break carré jaune pâle), Solvik Coupé 1.8 (années 60, coupé 2+2 100 ch, propulsion, chromes et ailerons fins) et Nordmark 2.0 (SUV 2.0 turbo micro-hybride 250 ch, intégrale, feux en T couché, présent en circulation). Vintersund ouvre sa concession.
+- Deux italiennes chez Montaldi : Tirreno S 4.7 (coupé grand tourisme 4 places, V8 4.7 atmosphérique de 440 ch, calandre ovale à barrettes, trois ouïes d'aile, boîte robotisée arrière et voix grave puis chantante) et Sirio V6 (supercar lisse à coque carbone et portes en élytre, V6 3.0 biturbo central arrière de 630 ch et deux sorties hautes), vendues chez Scuderia Riviera.
+- Téléphone en paysage : la barre de direction retrouve sa taille d'avant, plus courte.
+- Chargement : la carte se calcule environ un quart plus vite.
+
+## 0.1.31
 
 - Conduite autonome : sur autoroute chargée, elle déboîte plus tôt, sans ralentir derrière le véhicule lent ni hésiter entre les deux files, et renonce si quelqu'un arrive à gauche.
 - Téléphone en paysage : logo et boutons du menu sur une seule rangée, bien plus de place pour les réglages ; légende de la carte lisible en entier.
