@@ -246,7 +246,14 @@ test("DSP moteur : le processeur audio joue exactement la même chose que la cla
   for (let i = 0; i < outC.length; i++) assert.ok(Math.abs(outC[i] - sc.echantillon(5500, 0.85, f.rupteur, 30, 0)) < 1e-3, `cantata diverge à l'échantillon ${i}`);
 });
 
-test("DSP cantata : V12 à 60°, grain des deux bancs (ordre 3 presque au niveau de l'ordre 6), sans raie étroite forte > 1 500 Hz", () => {
+test("trois cylindres de grande série : sourds, sans éclat métallique ni râpe de sportive", () => {
+  for (const id of ["belvedere", "tarn7_10", "tarn7_10a", "mirabelle", "codru", "luciole", "pastille"]) {
+    const f = VOITURES.find((v) => v.id === id)!, p = profilPourVehicule(id, f.typeSon, "voiture", f);
+    assert.ok((p.metal ?? 0) <= 0.4 && (p.grain ?? 0) <= 0.3 && p.pop === 0 && p.cutoffMax <= 1400, `${id} : voix trop sportive`);
+  }
+});
+
+test("DSP cantata : V12 à 60°, ordres 4,5 et 7,5 des collecteurs de trois comme sur les enregistrements, sans raie étroite forte > 1 500 Hz", () => {
   const f = VOITURES.find((v) => v.id === "cantata")!, p = profilPourVehicule("cantata", f.typeSon, "voiture", f);
   assert.deepEqual(p.angles, Array.from({ length: 12 }, (_, i) => i * 60));
   assert.ok((p.carbus ?? 0) > 0, "admission carburateurs active");
@@ -265,16 +272,19 @@ test("DSP cantata : V12 à 60°, grain des deux bancs (ordre 3 presque au niveau
     for (let i = 0; i < Math.floor(sr / 3); i++) sortie();
     const N = 8192, x = Float32Array.from({ length: N }, sortie);
     const mag = (fq: number) => { let re = 0, im = 0; const w = (2 * Math.PI * fq) / sr; for (let i = 0; i < N; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N); re += x[i] * h * Math.cos(w * i); im -= x[i] * h * Math.sin(w * i); } return Math.hypot(re, im) / (N / 4); };
-    const o3 = mag((rpm / 60) * 3), o6 = mag((rpm / 60) * 6), o12 = mag((rpm / 60) * 12);
+    const o3 = mag((rpm / 60) * 3), o45 = mag((rpm / 60) * 4.5), o75 = mag((rpm / 60) * 7.5), o9 = mag((rpm / 60) * 9), o6 = mag((rpm / 60) * 6), o12 = mag((rpm / 60) * 12);
     let maxH = 0; for (let fq = 1525; fq <= 6000; fq += 35) maxH = Math.max(maxH, mag(fq));
-    return { rms: rms(x), o3, o6, o12, maxH };
+    return { rms: rms(x), o3, o45, o6, o75, o9, o12, maxH };
   };
   const niveaux: number[] = [];
   for (const rpm of [3500, 4500, 5500, 6500, 7500, 7900]) {
     const m = mesurer(rpm);
     niveaux.push(m.rms);
-    assert.ok(m.o3 > m.o6 * 0.45 && m.o3 < m.o6 * 1.6 && m.o6 > m.o12 * 1.3, `cantata ${rpm} tr/min : ordres 3 et 6 de même force, sinon elle sonne comme une monoplace moderne ou un six cylindres (o3=${m.o3.toFixed(3)}, o6=${m.o6.toFixed(3)}, o12=${m.o12.toFixed(3)})`);
-    assert.ok(m.o12 > m.o6 * 0.1, `cantata ${rpm} tr/min : ordre 12 trop faible`);
+    const haut = m.o6, db = (v: number) => 20 * Math.log10(v / haut);
+    assert.ok(m.o6 > m.o9 && db(m.o3) < -4, `cantata ${rpm} tr/min : ordre 6 en tête, ordre 3 en retrait (${db(m.o6).toFixed(1)} et ${db(m.o3).toFixed(1)} dB)`);
+    for (const [n, v] of [["4,5", m.o45], ["7,5", m.o75]] as const) assert.ok(db(v) > -18 && db(v) < (n === "4,5" ? 3 : -3), `cantata ${rpm} tr/min : ordre ${n} à ${db(v).toFixed(1)} dB (relevé à −8 ; l'ordre 4,5 est monté exprès pour un timbre plus grave)`);
+    // Jugé trop aigu à l'oreille en 0.1.37 : sur les enregistrements, presque rien ne dépasse 1 200 Hz.
+    assert.ok(m.o12 > m.o6 * 0.03 && m.o12 < m.o6 * 0.45, `cantata ${rpm} tr/min : ordre 12 à ${(20 * Math.log10(m.o12 / m.o6)).toFixed(1)} dB`);
     if (rpm >= 7500) assert.ok(m.maxH < m.o6 * 0.25, `cantata ${rpm} tr/min : raie > 1 500 Hz trop forte (${(20 * Math.log10(m.maxH / m.o6)).toFixed(1)} dB)`);
   }
   assert.ok(niveaux[4] > niveaux[0] * 1.4, `cantata : la montée doit s'amplifier (${niveaux[0].toFixed(2)} → ${niveaux[4].toFixed(2)})`);

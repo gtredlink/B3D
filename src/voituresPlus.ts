@@ -397,7 +397,7 @@ const MODELES: readonly Modele[] = [
   { ref: "GT3_RS", id: "endurance", nom: "Boxer Biturbo", categorie: "Sportive", architecture: "Flat-6 3.6 biturbo hybride • Intégrale", description: "La grande routière de la famille : 711 ch, quatre roues motrices, ailes élargies à prises d'air. Tout va très vite, sans jamais hausser le ton.",
     ch: 711, masse: 1725, L: 4.55, l: 1.90, h: 1.30, emp: 2.45, regime: 0.80, finale: 0.98, grip: 1.03, scx: 0.70, visuel: { carrosserie: "gt3rs", couleur: 0x39424e, jantes: ANTHRACITE }, plus: { transmission: "integrale", doubleEmbrayage: true, appuiAero: 0.7, turbo: { boost: 1.0, tempsReponse: 0.16, seuilRpm: 2000 }, freinMoteur: 0.9, reservoir: 63, passagers: 1, emport: PETIT } },
   { ref: "GT3_RS", id: "heritage", nom: "Héritage 4.0", categorie: "Sportive", architecture: "Flat-6 4.0 Atmo • Propulsion", description: "Une sportive des années 90 entièrement refaite à la main : 1 250 kg, six cylindres à plat atmosphérique, carrosserie en carbone et poupe fuyante.",
-    ch: 395, masse: 1250, L: 4.25, l: 1.80, h: 1.28, emp: 2.272, roue: 0.325, regime: 0.82, finale: 1.0, grip: 0.88, scx: 0.66, visuel: { carrosserie: "gt3rs", couleur: 0xd98a2b, jantes: ALU }, plus: { appuiAero: 0.15, reservoir: 65, passagers: 1, emport: PETIT } },
+    ch: 395, masse: 1250, L: 4.25, l: 1.80, h: 1.28, emp: 2.272, roue: 0.325, regime: 0.90, finale: 1.0, grip: 0.88, scx: 0.66, visuel: { carrosserie: "gt3rs", couleur: 0xd98a2b, jantes: ALU }, plus: { appuiAero: 0.15, reservoir: 65, passagers: 1, emport: PETIT } },
 ];
 
 export const voituresDerivees = (refs: Record<Reference, FicheVoiture>): FicheVoiture[] => [...MODELES, ...COURANTES].map((m) => deriver(refs[m.ref], m));

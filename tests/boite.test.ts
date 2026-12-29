@@ -38,6 +38,12 @@ for (const genre of ["auto", "moto"] as const) {
     assert.ok(regime("eco", 0.35) < regime("route", 0.35) && regime("route", 0.35) < regime("sport", 0.35), MODES.map((m) => regime(m, 0.35).toFixed(0)).join(", "));
   });
 
+  if (genre === "auto") test("boîte auto (auto) : en Route, pied léger, elle monte tôt sans pomper entre deux rapports", () => {
+    const vus: number[] = []; let r = 1, retours = 0;
+    essai(genre, "route", 1, 25, () => ({ gaz: 0.25 }), (_t, v) => { if (v.rapport > r) vus.push(v.tours); if (v.rapport < r) retours++; r = v.rapport; });
+    assert.ok(vus.length >= 3 && Math.max(...vus) < 2900, vus.map((x) => x.toFixed(0)).join(", ")); assert.equal(retours, 0);
+  });
+
   test(`boîte auto (${genre}) : à vitesse stable elle ne cherche pas ses rapports`, () => {
     for (const m of MODES) for (const v of [14, 25, 36]) {
       const { v: fin } = essai(genre, m, v, 6, tenir(v));

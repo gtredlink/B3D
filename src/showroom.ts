@@ -284,7 +284,7 @@ function rendre() {
     tete.className = "sr-tete"; nom.textContent = plusieurs ? `${f.marque ?? ""} ${f.famille!.nom}`.trim() : f.nom; cat.textContent = f.categorie; tete.append(...(f.marque ? [elementLogo(f.marque, 26)] : []), nom, cat);
     const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = [marqueDe(genre, f.marque)?.pays, f.architecture, `Fiabilité ${motFiabilite(fiabiliteDe(genre, f.id))}`, auCatalogue(genre, f.id) ? "" : "D'occasion seulement"].filter(Boolean).join(" • ");
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
-    if (plusieurs) texte.prepend(`${groupe.length} versions, ${motorisations(groupe).length} moteurs. `, "");
+    if (plusieurs) { const sport = motorisations(groupe.filter((x) => x.famille?.sport)); texte.prepend(`${groupe.length} versions, ${motorisations(groupe).length} moteurs${sport.length ? `, dont ${sport.join(" et ")}` : ""}. `, ""); }
     const photo = document.createElement("img");
     photo.className = "sr-photo"; photo.alt = ""; photo.width = 360; photo.height = 200; photo.loading = "lazy"; photo.src = `miniatures/${genre}/${f.id}.webp`; photo.onerror = () => photo.remove();
     if (occ) { b.classList.add("sr-occasion"); cat.textContent = "Occasion"; texte.textContent = occ.texte ? [`Occasion, ${occ.carnet.km.toLocaleString("fr-FR")} km`, ...occ.texte].join(" • ") : annonce(genre, f, occ.carnet); }

@@ -142,3 +142,17 @@ test("pneus : la gomme se plaint avant de lâcher, et le crissement ne vient qu'
     assert.equal(calme, 0, `${id} : muet en appui tranquille`); assert.ok(avertie > 0, `${id} : aucun avertissement`);
   }
 });
+
+test("transfert de charge : freiner en braquant fait partir l'arrière, d'autant plus que le geste est vif ; l'antidérapage le retient, et droit la voiture reste droite", () => {
+  const derive = (id: string, frein: number, volant: number, esp: boolean, kmh = 90) => {
+    const v = creer("voiture", id, "sport", kmh) as Voiture; v.aides = { ...v.aides, stabilite: esp }; let m = 0;
+    for (let i = 0; i < 2600; i++) { v.pas({ ...COMMANDES_NEUTRES, freinAvant: i < 1600 ? frein : 0, direction: i > 300 ? volant : 0 }, plat()); if (v.u > 4) m = Math.max(m, Math.abs(v.glissade) * 57.3); }
+    return m;
+  };
+  for (const id of ["isar343", "kitsune_370", "brise", "gti7", "muscle_v8"]) {
+    const seul = derive(id, 0, 0.5, false), doux = derive(id, 0.15, 0.3, false), vif = derive(id, 0.5, 1, false), aide = derive(id, 0.5, 1, true);
+    assert.ok(seul < 3 && doux < 5, `${id} : tient en conduite normale (${seul.toFixed(1)}, ${doux.toFixed(1)})`);
+    assert.ok(vif > 10 && vif < 50, `${id} : l'arrière part (${vif.toFixed(1)}°)`); assert.ok(aide < 13 && aide < vif, `${id} : antidérapage ${aide.toFixed(1)}° contre ${vif.toFixed(1)}°`);
+    assert.ok(derive(id, 1, 0, false, 130) < 0.5, `${id} : freinage droit`);
+  }
+});

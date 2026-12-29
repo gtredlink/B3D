@@ -1128,6 +1128,7 @@ const en: Record<string, string> = {
   "Position B, récupération forte": "B position, high regeneration",
   "reste": "left",
   "total": "total",
+  "conso": "use",
   "Téléphone et tablette": "Phone and tablet",
   "Compteur kilométrique": "Odometer",
   "Kilomètres inscrits au compteur pour un kilomètre roulé. L'usure se règle à part, juste au-dessus.": "Kilometres added to the odometer for each kilometre driven. Wear is set separately, just above.",

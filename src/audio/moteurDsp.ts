@@ -672,16 +672,19 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       return { ...d, freqDebut: d.freqDebut * 1.06, freqPot: d.freqPot * 1.05, pulseGain: 0.54, ordresGain: [0.13, 0.56, 0.34, 0.11], harmoniqueGain: 0.34, grain: 0.32, admission: 0.24, bodyDb: d.bodyDb - 0.8, barkHz: 980, barkDb: 3.0, cutoffBase: Math.max(d.cutoffBase, 640), cutoffMax: 3450, metal: 0.65, metalHz: 1220, metalSeuil: 0.56, pop: 0.35 };
     }
     case "cantata":
-      // V12 3.0 à 60° et six carburateurs double corps : le grain de `kitsune_370` une octave plus haut. Chaque banc de six a sa note : l'ordre 3 presque aussi fort que l'ordre 6, l'ordre 9 derrière. Un ordre 6 seul sonne comme une monoplace moderne
+      // V12 3.0 à 60° et six carburateurs double corps, calé sur les ordres relevés dans de vrais enregistrements de V12 trois litres du début des années 60
+      // (`.reprise/v12.mts`) : l'ordre 6 porte la note, l'ordre 9 le suit de près, et les collecteurs de trois cylindres ajoutent les ordres 4,5 et 7,5 à −8 dB.
+      // Le timbre reste grave et plein (`.reprise/timbre.mts`) : sur les enregistrements, presque rien ne dépasse 1 200 Hz.
+      // C'est ce peigne serré qui déchire l'air ; sans lui on entend une monoplace moderne, et un ordre 3 trop fort sonne comme un six cylindres.
       return {
         ...p,
-        poids: [1.20, 0.78, 1.15, 0.80, 1.18, 0.76, 1.16, 0.79, 1.19, 0.77, 1.14, 0.81],
+        poids: [1.26, 0.80, 1.10, 0.84, 1.25, 0.81, 1.09, 0.85, 1.27, 0.79, 1.11, 0.83],
         cames: 0.18,
-        freqDebut: 205, freqPot: 122, decay: 40, h2: 0.28, h3: 0.17, pulseGain: 0.60,
-        ordres: [3.0, 6.0, 9.0, 12.0], ordresGain: [0.50, 0.58, 0.30, 0.08], harmoniqueGain: 0.46,
-        grain: 0.24, admission: 0.26, carbus: 0.7, souffle: 0.035, metal: 1.1, metalHz: 1220,
-        bodyHz: 175, bodyDb: 3.5, barkHz: 900, barkDb: 4.8,
-        cutoffBase: 820, cutoffMax: 3100, pop: 0.72, gain: 0.68,
+        freqDebut: 205, freqPot: 122, decay: 40, h2: 0.18, h3: 0.06, pulseGain: 0.36,
+        ordres: [3.0, 4.5, 6.0, 7.5, 9.0, 10.5, 12.0], ordresGain: [0.26, 0.44, 0.44, 0.18, 0.12, 0.05, 0.05], harmoniqueGain: 0.60,
+        grain: 0.24, admission: 0.26, carbus: 0.7, souffle: 0.035, metal: 0.4, metalHz: 850,
+        bodyHz: 200, bodyDb: 4.5, barkHz: 520, barkDb: 6,
+        cutoffBase: 520, cutoffMax: 1050, pop: 0.72, gain: 0.68,
       };
     case "fleuret430":
       // V6 3.5 à compresseur central arrière, ligne titane : rauque et plein, aucune stridence.
@@ -802,6 +805,17 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
       return { ...d, poids: [1.06, 0.94, 1.05, 0.95], freqDebut: 186, freqPot: 102, decay: 29, ordresGain: [0.18, 0.52, 0.26, 0.09], harmoniqueGain: 0.30, grain: 0.34, admission: 0.14, claque: 0.08, metal: 0.28, metalHz: 880, bodyHz: 136, bodyDb: 3.6, barkHz: 690, barkDb: 2.6, cutoffBase: 510, cutoffMax: 1780, souffle: 0.05, pop: 0.05 };
     }
+    case "belvedere":
+    case "tarn7_10":
+    case "tarn7_10a":
+    case "mirabelle":
+    case "codru":
+    case "luciole":
+    case "pastille": {
+      // Trois cylindres de grande série : ronronnement sourd derrière un gros silencieux, ni éclat métallique ni râpe
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      return { ...d, pulseGain: 0.55, ordresGain: [0.14, 0.5, 0.2, 0.06], harmoniqueGain: 0.22, grain: 0.2, admission: 0.05, souffle: 0.06, metal: 0.25, barkHz: 430, barkDb: 1, cutoffBase: 420, cutoffMax: 1150, pop: 0, gain: 0.62 };
+    }
     case "noisette": {
       // 3 cyl 1.0 atmosphérique vif : rythme trois cylindres joyeux sans stridence
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
@@ -831,7 +845,7 @@ export class SyntheMoteur {
   private seed = 2463534242;
   private voix: VoixPot[] = Array.from({ length: 4 }, () => ({ env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20, amp: 0, att: 1 }));
   private nextVoix = 0;
-  private ordPhases: number[] = [0, 0, 0, 0];
+  private ordPhases: number[] = [0, 0, 0, 0, 0, 0, 0, 0];
   private bruitLp1 = 0;
   private bruitLp2 = 0;
   private ruptPhase = 0; private ruptPas = 1; private tubeA = 0; private tubeA2 = 0; private tubeB = 0; private tubeB2 = 0;
@@ -1066,7 +1080,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
       { env: 0, phase: 0, freq: 80, freqFin: 60, decay: 20, att: 1 }
     ];
     this.nextVoix = 0;
-    this.ordPhases = [0, 0, 0, 0];
+    this.ordPhases = [0, 0, 0, 0, 0, 0, 0, 0];
     this.bruitLp1 = 0;
     this.bruitLp2 = 0;
     this.ruptPhase = 0; this.ruptPas = 1; this.tubeA = this.tubeA2 = this.tubeB = this.tubeB2 = 0;

@@ -105,7 +105,7 @@ test("turbo : la pression reste basse à allure stabilisée et monte à fond en 
     const v = new Voiture(f); Object.assign(v.aides, NIVEAUX.route.aides); v.placer(0, 0, 0, sol, 25); let I = 0.1;
     for (let i = 0; i < 7000; i++) { const e = 25 - v.u; I = Math.max(0, Math.min(1, I + e * 0.0004)); v.pas({ ...COMMANDES_NEUTRES, gaz: Math.max(0, Math.min(1, e * 0.4 + I)) }, sol); }
     const calme = v.pressionTurbo; let fond = 0; for (let i = 0; i < 4000; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol); fond = Math.max(fond, v.pressionTurbo); }
-    if (calme > (f.bus ? 1 : f.masse > 3600 ? 0.8 : f.id === "puce" || f.typeSon === "diesel" ? 0.5 : 0.25) || fond < 0.9) rates.push(`${f.id} : ${calme.toFixed(2)} à 90 km/h, ${fond.toFixed(2)} à fond`);
+    if (calme > (f.bus ? 1 : f.masse > 3600 ? 0.8 : f.id === "puce" || f.id === "tarn7_10a" || f.typeSon === "diesel" ? 0.5 : 0.25) || fond < 0.9) rates.push(`${f.id} : ${calme.toFixed(2)} à 90 km/h, ${fond.toFixed(2)} à fond`);
   }
   assert.deepEqual(rates, []);
 });

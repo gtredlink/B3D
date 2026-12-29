@@ -19,7 +19,7 @@ export function decrirePassage(p: Passage) {
   const g = borne(p.charge), r = borne((p.regime - 0.15) / 0.8), feux = (p.tours * p.cylindres) / 120;
   return {
     duree: (0.30 - 0.16 * g ** 0.7) * (1.12 - 0.3 * r) * (p.moto ? 0.62 : 1),
-    force: g < 0.06 ? 0 : ((p.moto ? 0.48 : 0.62) + (p.moto ? 0.44 : 0.34) * g ** 1.3) * (0.5 + 0.5 * r ** 1.2),
+    force: g < 0.06 ? 0 : p.moto ? (0.48 + 0.44 * g ** 1.3) * (0.5 + 0.5 * r ** 1.2) : (0.42 + 0.56 * g ** 0.6) * (0.6 + 0.4 * r),
     cadence: feux / Math.max(1, Math.round(feux / (p.moto ? 74 : 62))),
     haut: (p.moto ? 280 : 510) + (p.moto ? 240 : 340) * g * (0.35 + 0.65 * r),
   };

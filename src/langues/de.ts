@@ -1128,6 +1128,7 @@ const de: Record<string, string> = {
   "Position B, récupération forte": "Stellung B, starke Rekuperation",
   "reste": "Rest",
   "total": "gesamt",
+  "conso": "Verbr.",
   "Téléphone et tablette": "Smartphone und Tablet",
   "Compteur kilométrique": "Kilometerzähler",
   "Kilomètres inscrits au compteur pour un kilomètre roulé. L'usure se règle à part, juste au-dessus.": "Kilometer auf dem Zähler pro gefahrenem Kilometer. Der Verschleiß wird direkt darüber eingestellt.",

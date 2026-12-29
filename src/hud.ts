@@ -540,7 +540,7 @@ export class Hud {
   }
 
   /** Mobile : consommation instantanée à gauche de la ligne et, pendant un défi éco, moyenne face à la cible à droite. */
-  private dessinerConso(m: Vehicule, ctx: ContexteHud, xg: number, xd: number, y: number, dpr: number) {
+  private dessinerConso(m: Vehicule, ctx: ContexteHud, xg: number, xd: number, y: number, dpr: number, detail = false) {
     if (m.consoFacteur === 0 || m.panneSeche) return;
     const c = this.c, v = m.vitesse > 1.5, n = (v ? m.consoInst : m.consoHeure).toFixed(1).replace(".", ","), u = m.electrique ? (v ? "kWh/100" : "kW") : v ? "L/100" : "L/h";
     c.save();
@@ -549,12 +549,27 @@ export class Hud {
     const l = c.measureText(n).width;
     c.font = `600 ${9 * dpr}px ${POLICE}`; c.fillStyle = GRIS; c.fillText(u, xg + l + 3 * dpr, y);
     if (ctx.eco) { c.textAlign = "right"; c.font = `700 ${10 * dpr}px ${POLICE}`; c.fillStyle = ctx.ecoTenu === false ? ROUGE : VERT; c.fillText(ctx.eco, xd, y); }
-    else {
+    else if (!detail) {
       // Moyenne et autonomie côte à côte quand la place le permet, sinon l'une puis l'autre ; le kilométrage passe à son tour.
       const [moy, reste] = textesTrajet(ctx); c.textAlign = "right"; c.font = `600 ${9 * dpr}px ${POLICE}`;
       const libre = xd - xg - l - 46 * dpr, tout = [moy, reste].filter(Boolean).join(" · "), tour = Math.floor(performance.now() / 4000) % 4, km = texteKilometrage(ctx), regul = ctx.regulateur?.present && (ctx.regulateur.actif || ctx.regulateur.consigne);
       c.fillText(km && tour === 3 ? km : !regul && c.measureText(tout).width < libre ? tout : moy && tour === 0 ? moy : reste || moy, xd, y);
     }
+    c.restore();
+  }
+
+  /** Volet du compteur en paysage quand la largeur le permet : moyenne, autonomie et kilométrage total toujours lisibles, plus la consommation si la ligne du bas est masquée. */
+  private dessinerTrajet(m: Vehicule, ctx: ContexteHud, x: number, y: number, l: number, h: number, dpr: number, conso: boolean) {
+    const c = this.c, [moy, reste] = textesTrajet(ctx), roule = m.vitesse > 1.5, lignes: string[] = [];
+    if (conso && m.consoFacteur !== 0 && !m.panneSeche) lignes.push(`${t("conso")} ${(roule ? m.consoInst : m.consoHeure).toFixed(1).replace(".", ",")}`);
+    for (const texte of [conso ? "" : moy, reste, texteKilometrage(ctx)]) if (texte) lignes.push(texte);
+    c.save(); c.fillStyle = "rgba(255,255,255,0.14)"; c.fillRect(x, y + 8 * dpr, dpr, h - 16 * dpr); c.textBaseline = "middle";
+    const pas = Math.min(18 * dpr, (h - 8 * dpr) / Math.max(1, lignes.length)), y0 = y + h / 2 - (pas * (lignes.length - 1)) / 2;
+    lignes.forEach((texte, i) => {
+      const k = texte.indexOf(" "), titre = [t("moy."), t("reste"), t("total"), t("conso")].includes(texte.slice(0, k)) ? texte.slice(0, k) : "";
+      c.font = `600 ${9.5 * dpr}px ${POLICE}`; c.fillStyle = GRIS; c.textAlign = "left"; c.fillText(titre, x + 9 * dpr, y0 + i * pas);
+      c.font = `700 ${11 * dpr}px ${POLICE}`; c.fillStyle = PAPIER; c.textAlign = "right"; c.fillText(titre ? texte.slice(k + 1) : texte, x + l - 10 * dpr, y0 + i * pas, l - (titre ? 46 : 18) * dpr);
+    });
     c.restore();
   }
 
@@ -658,10 +673,11 @@ export class Hud {
     // la ligne du bas ne revient que pour un défi éco ou une vitesse de consigne.
     const ligne = !embarque || Boolean(ctx.eco) || Boolean(ctx.regulateur?.present && (ctx.regulateur.actif || ctx.regulateur.consigne));
     const ote = embarque ? 12 * dpr : 0, ch = 72 * dpr - ote - (ligne ? 0 : 14 * dpr);
-    const bg = ctx.bande ? ctx.bande.g * dpr + 8 * dpr : 0, bd = ctx.bande ? ctx.bande.d * dpr - 8 * dpr : W, k = borne((bd - bg) / cw, 0.6, 1);
-    const cx = 0, X0 = Math.round(Math.max(bg, Math.min(bd - cw * k, (W - cw * k) / 2))), Y0 = H - ch * k - 10 * dpr;
+    const bg = ctx.bande ? ctx.bande.g * dpr + 8 * dpr : 0, bd = ctx.bande ? ctx.bande.d * dpr - 8 * dpr : W;
+    const volet = bd - bg >= cw + 112 * dpr && ctx.trajet ? 112 * dpr : 0, lt = cw + volet, k = borne((bd - bg) / lt, 0.6, 1);
+    const cx = 0, X0 = Math.round(Math.max(bg, Math.min(bd - lt * k, (W - lt * k) / 2))), Y0 = H - ch * k - 10 * dpr;
     c.save(); c.translate(X0, Y0); c.scale(k, k);
-    rectArrondi(c, cx, 0, cw, ch, 12 * dpr);
+    rectArrondi(c, cx, 0, lt, ch, 12 * dpr);
     c.fillStyle = embarque ? "rgba(18, 22, 32, 0.55)" : ENCRE; c.fill();
     c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke();
 
@@ -709,7 +725,8 @@ export class Hud {
     this.dessinerRegulateur(ctx.regulateur, cx + 128 * dpr, cy + 54 * dpr, dpr * 0.8);
     this.dessinerBatterie(m, fx, fx + 19 * dpr, cy + 46 * dpr, 47 * dpr, dpr);
 
-    if (ligne) this.dessinerConso(m, ctx, cx + 12 * dpr, cx + cw - 10 * dpr, cy + 62 * dpr, dpr);
+    if (ligne) this.dessinerConso(m, ctx, cx + 12 * dpr, cx + cw - 10 * dpr, cy + 62 * dpr, dpr, volet > 0);
+    if (volet) this.dessinerTrajet(m, ctx, cx + cw, 0, volet, ch, dpr, !ligne);
 
     // Mini barre de grip AV / AR en bas du bloc
     const gAv = borne(m.effortAv.usage, 0, 1), gAr = borne(m.effortAr.usage, 0, 1);

@@ -169,6 +169,8 @@ export class Voiture implements Vehicule {
   private pire(i: number): Effort { const a = this.roues[i], b = this.roues[i + 1]; return (a.charge > b.charge ? a : b).effort; }
   get effortAv() { return this.pire(0); }
   get effortAr() { return this.pire(2); }
+  /** Part de tenue latérale que perd l'arrière quand il se déleste : une traction légère de l'arrière pivote déjà d'elle-même, une propulsion bien assise en a besoin. */
+  private get legerete() { const f = this.fiche; return f.kart || this.ech > 1 ? 0 : melange(0.12, 0.7, lisse(0.38, 0.5, 1 - f.cgArriere / f.empattement)); }
   /** Angle entre la direction du nez et la trajectoire. */
   /** Ce que le sol offre à cette roue : l'avantage des tout-terrain ne vaut que sur sol meuble, celui des pneus pluie que sur route mouillée. */
   private tenueSol(r: Voiture["roues"][number]) {
@@ -349,6 +351,8 @@ export class Voiture implements Vehicule {
     const enfonce = 0.13 * lisse(5, 15, Math.abs(this.u)) * (1 - 0.6 * (f.adherenceTerre ?? 0));
     const labour = 0.30 * lisse(2, 9, Math.abs(this.u));
     let dTempAv = 0, dTempAr = 0;
+    // Train arrière qui se soulève : la roue perd son carrossage et sa pince, et tient moins bien en travers que son seul poids ne le dit. Freiner en braquant fait donc partir l'arrière, plus ou moins fort selon le geste.
+    const delest = 1 - this.legerete * borne(1 - (this.roues[2].charge + this.roues[3].charge) / Math.max(1, this.roues[2].stat + this.roues[3].stat) - 0.04, 0, 0.6);
     for (const r of this.roues) {
       const dir = r.avant ? (Math.abs(braque) > 1e-4 ? Math.atan(f.empattement / (f.empattement / Math.tan(braque) - r.l)) : 0) : 0;
       const cd = Math.cos(dir), sd = Math.sin(dir);
@@ -363,6 +367,7 @@ export class Voiture implements Vehicule {
       const usure = this.degats?.roues[this.roues.indexOf(r)] ?? 0, etatRoue = usure >= 0.98 ? 0.38 : 1 - 0.22 * usure;
       r.effort = forcePneu(p, r.charge, r.glis + lent * g, r.derive + lent * lat, carrossage,
         muSol * etatRoue * this.aides.adherence * this.entretien.adherence * effetTemperature(temp) * effetGlissade(Math.hypot(g, lat)));
+      if (!r.avant) r.effort.fy *= delest;
       const enLigne = r.effort.fx * this.u > 0 ? p.motricite ?? p.long : p.long; if (enLigne) r.effort.fx *= enLigne;
       const { fx, fy } = r.effort, X = fx * cd - fy * sd, Y = fx * sd + fy * cd;
       // Contre une bordure, l'appui du sol n'est plus vertical : il repousse la roue.
@@ -691,8 +696,14 @@ export class Voiture implements Vehicule {
     const tracAr = trans === "propulsion" ? coupleTotal / 2 : trans === "integrale" ? (coupleTotal * (1 - partAv)) / 2 : 0;
     this.absActif = 0;
     const [mordAv, mordAr] = this.mordant;
+    // Répartiteur (électronique depuis la fin des années 90, hydraulique sur un moteur arrière) : à freinage modéré, l'arrière prend sa part selon le poids qu'il porte à cet instant, et l'avant garde de quoi tourner. Pied au plancher, l'antiblocage décide seul.
+    let plusAr = 0;
+    if (this.abs && (this.electronique.annee >= 1998 || f.cgArriere < 0.45 * f.empattement) && f.freinAvant > 0 && f.freinArriere > 0) {
+      const av = f.freinAvant * mordAv, ar = f.freinArriere * mordAr, poids = this.chargeAr / Math.max(1, this.chargeAv + this.chargeAr);
+      plusAr = Math.max(0, (av + ar) * poids - ar) * (1 - lisse(0.7, 0.95, cmd.freinAvant));
+    }
     for (const r of this.roues) {
-      let frein = this.entretien.frein * cmd.freinAvant * (r.avant ? f.freinAvant * mordAv : this.burn ? 0 : f.freinArriere * mordAr) + r.frein;
+      let frein = this.entretien.frein * cmd.freinAvant * (r.avant ? f.freinAvant * mordAv - plusAr : this.burn ? 0 : f.freinArriere * mordAr + plusAr) + r.frein;
       if (this.abs && this.u > 1.5) {
         const cible = borne(1 - Math.max(0, -r.glis - 0.09) * 7 - Math.max(0, r.effort.usage - 0.97), 0.12, 1);
         // Moderne et discret : il relâche juste ce qu'il faut, sans à-coups.

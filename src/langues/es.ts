@@ -1128,6 +1128,7 @@ const es: Record<string, string> = {
   "Position B, récupération forte": "Posición B, regeneración alta",
   "reste": "quedan",
   "total": "total",
+  "conso": "cons.",
   "Téléphone et tablette": "Teléfono y tableta",
   "Compteur kilométrique": "Cuentakilómetros",
   "Kilomètres inscrits au compteur pour un kilomètre roulé. L'usure se règle à part, juste au-dessus.": "Kilómetros que suma el cuentakilómetros por cada kilómetro recorrido. El desgaste se ajusta aparte, justo arriba.",

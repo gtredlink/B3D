@@ -1128,6 +1128,7 @@ const it: Record<string, string> = {
   "Position B, récupération forte": "Posizione B, recupero forte",
   "reste": "restano",
   "total": "totale",
+  "conso": "cons.",
   "Téléphone et tablette": "Telefono e tablet",
   "Compteur kilométrique": "Contachilometri",
   "Kilomètres inscrits au compteur pour un kilomètre roulé. L'usure se règle à part, juste au-dessus.": "Chilometri aggiunti al contatore per ogni chilometro percorso. L'usura si regola a parte, qui sopra.",

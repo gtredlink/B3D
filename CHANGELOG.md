@@ -2,7 +2,20 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.37 (29 décembre 2026)
+## 0.1.38 (29 décembre 2026)
+
+- Trois cylindres de grande série (1.2 et 1.0 turbo, 0.9, 1.2) : son sourd et discret, sans éclat métallique.
+- V12 classique : timbre plus grave et plus plein, nettement moins aigu dans les tours.
+- Transferts de charge : freiner en donnant un coup de volant déleste l'arrière et le fait glisser, plus ou moins fort selon le geste, la voiture et ses aides. Le freinage se répartit entre l'avant et l'arrière selon le poids porté à cet instant.
+- Boîte automatique en Route : avec peu de gaz, elle passe le rapport supérieur bien plus tôt.
+- Son : V12 de Cantata recalé sur de vrais enregistrements de V12 trois litres des années 60, avec la note de chaque collecteur de trois cylindres.
+- Choix du véhicule : la fiche d'un modèle à plusieurs moteurs annonce ses versions sportives.
+- Boîte automatique : à moto, même assouplissement, un peu plus haut dans les tours.
+- Héritage 4.0 : le six à plat prend 8 100 tr/min, au lieu de 7 400.
+- Boîtes à double embrayage sportives : le coup grave au passage de rapport s'entend franchement, surtout à mi-gaz.
+- Téléphone en paysage : consommation, moyenne, autonomie et kilométrage total affichés ensemble quand la largeur le permet.
+
+## 0.1.37
 
 - Pneus : on entend la gomme peiner avant qu'elle ne lâche. Une plainte grave monte dès quatre cinquièmes de l'adhérence en virage, puis vient le crissement ; la manette frémit légèrement en même temps.
 - Sons : six en ligne d'Isar 343 et de Kitsune 240 adoucis, sans grésillement ; V12 de Cantata au grain plus rauque, chaque banc de six s'entend. Turbo des compactes bien plus discret, sans souffle d'aspirateur. Vue intérieure plus feutrée : moins d'aigus et moins de résonance d'échappement.

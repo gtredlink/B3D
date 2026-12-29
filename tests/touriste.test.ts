@@ -65,9 +65,9 @@ for (const [nom, v] of [["voiture", () => new Voiture(voitureParId("gti"))], ["m
     for (let k = 0; k < 60; k++) aire.suivre(0.1, n); assert.ok(aire.bras.every((b) => b.ouverture === 0 && b.etat === "ferme"), "les bras redescendent");
   });
   test(`tour touriste : une barrière fermée arrête une ${nom} sans la casser`, () => {
-    aire.bras.forEach((b) => Object.assign(b, { etat: "ferme", ouverture: 0 })); const m = v(); Object.assign(m.aides, NIVEAUX.route.aides, { boiteAuto: true }); const [x, z] = aire.en(19335, 15); m.placer(x, z, aire.cap(19340), carte.lireSol, 14); let pire = 0, loin = 0;
-    for (let i = 0; i < 4000 && !m.chute; i++) { m.pas({ ...COMMANDES_NEUTRES, gaz: 0.1 }, carte.lireSol); if (i % 16 === 0) pire = Math.max(pire, chocs(m, { usagers: [], liberer: () => {} }, carte.autour)); loin = Math.max(loin, aire.lire(m.x, m.z)?.s ?? 0); }
-    assert.ok(!m.chute, m.raisonChute); assert.ok(pire > 0.3 && pire <= 1.2, `choc ressenti ${pire}`); assert.ok(loin < PEAGE.s, `passé à ${loin}`);
+    aire.bras.forEach((b) => Object.assign(b, { etat: "ferme", ouverture: 0 })); const m = v(); Object.assign(m.aides, NIVEAUX.route.aides, { boiteAuto: true }); const [x, z] = aire.en(19335, 15); m.placer(x, z, aire.cap(19340), carte.lireSol, 14); let rebond = 0, pire = 0, loin = 0;
+    for (let i = 0; i < 4000 && !m.chute; i++) { m.pas({ ...COMMANDES_NEUTRES, gaz: 0.1 }, carte.lireSol); if (i % 16 === 0) chocs(m, { usagers: [], liberer: () => {} }, carte.autour, (c) => { if (c.nom === "la barrière") pire = Math.max(pire, c.vn); else rebond = Math.max(rebond, c.vn); }); loin = Math.max(loin, aire.lire(m.x, m.z)?.s ?? 0); }
+    assert.ok(!m.chute, m.raisonChute); assert.ok(pire > 0.3 && pire <= 1.2, `choc ressenti ${pire}`); assert.ok(rebond < 7, `rebond contre l'îlot du couloir ${rebond}`); assert.ok(loin < PEAGE.s, `passé à ${loin}`);
   });
 }
 test("tour touriste : les cônes tombent sans freiner et se remettent en place", () => {

@@ -13,9 +13,13 @@ export const MODES_BOITE: Record<ModeBoite, { nom: string; lettre: string }> = {
 const LOIS: Record<ModeBoite, { monte: [number, number]; baisse: [number, number]; lache: number; courbe: number }> = {
   // Éco : passages très tôt, et même pied au plancher on reste sous 60 % de la plage (sauf en côte).
   eco: { monte: [0.18, 0.58], baisse: [0.05, 0.26], lache: 0.9, courbe: 1.7 },
-  route: { monte: [0.34, 0.955], baisse: [0.13, 0.47], lache: 2.4, courbe: 1.15 },
+  // Route : pied léger, elle passe vers 2 000 à 2 500 tr/min ; la moitié de la pédale la mène vers 3 500.
+  route: { monte: [0.13, 0.955], baisse: [0.12, 0.47], lache: 1.6, courbe: 1.37 },
   sport: { monte: [0.60, 0.975], baisse: [0.34, 0.62], lache: 4, courbe: 0.8 },
 };
+
+/** À moto, le moteur a moins de couple en bas : on le garde un peu plus haut. */
+const ROUTE_MOTO: (typeof LOIS)[ModeBoite] = { monte: [0.27, 0.955], baisse: [0.13, 0.47], lache: 2, courbe: 1.25 };
 
 export interface EtatBoite {
   regime: number;         // tr/min côté roues, embrayage collé
@@ -53,7 +57,7 @@ export class BoiteAuto {
   static pedale(gaz: number, mode: ModeBoite) { return mode === "eco" ? gaz ** 1.35 : mode === "sport" ? gaz ** 0.75 : gaz; }
 
   choisir(e: EtatBoite, m: Moteur, mode: ModeBoite, dt: number): -1 | 0 | 1 {
-    const loi = LOIS[mode], n = m.rapports.length;
+    const loi = mode === "route" && !m.montee ? ROUTE_MOTO : LOIS[mode], n = m.rapports.length;
     this.lent += (e.gaz - this.lent) * Math.min(1, dt / 0.12);
     this.pente += (e.pente - this.pente) * Math.min(1, dt / 0.7);
     const vif = (e.gaz - this.lent) / 0.12, pente = this.pente;
