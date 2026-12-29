@@ -793,6 +793,13 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #regul b:empty { display: none; }
 #regul[data-voie="attente"] button[data-b="voie"] svg { opacity: .5; } #regul[data-voie="coupe"] button[data-b="voie"] { opacity: .5; text-decoration: line-through; } #regul[data-voie="coupe"] button[data-b="voie"] .g, #regul[data-voie="coupe"] button[data-b="voie"] .d { stroke-dasharray: 2 4; }
 #regul[data-voie="actif"] button[data-b="voie"] { color: #7fd8a0; border-color: #7fd8a0; } #regul[data-voie="corrige"] button[data-b="voie"], #regul[data-voie="mains"] button[data-b="voie"] { color: #20160a; background: #ffb02e; border-color: #ffb02e; } #regul[data-voie="panne"] button[data-b="voie"] { color: #ffb02e; border-color: #ffb02e; }
+/* Steam Deck et petits écrans d'ordinateur : cibles plus grosses pour le doigt */
+@media (max-height: 900px) {
+  #tactile.bureau #regul button, #tactile.bureau #energie button { min-width: 54px; height: 44px; padding: 0 10px; font-size: 1rem; }
+  #tactile.bureau #regul button svg { transform: scale(1.35); margin: 0 4px; }
+  #tactile.bureau #regul button[data-b="plus"], #tactile.bureau #regul button[data-b="moins"] { font-size: 1.4rem; }
+  #tactile.bureau #energie:not([hidden]) ~ #regul { bottom: 232px; }
+}
 #regul svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #regul[data-auto="actif"] button[data-b="autonome"] { color: #07131f; background: #4fd1ff; border-color: #4fd1ff; } #regul[data-auto="alerte"] button[data-b="autonome"] { color: #fff; background: #ef4d3d; border-color: #ef4d3d; animation: clignote-auto 0.6s steps(2, start) infinite; } @keyframes clignote-auto { to { opacity: .35; } }
 #regul .auto { opacity: .35; } #regul.suit .auto { opacity: 1; fill: currentColor; }

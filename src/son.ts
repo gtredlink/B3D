@@ -8,6 +8,8 @@ import { voixElectrique } from "./audio/electrique.ts";
 import { BattementAbs, bruitFrein } from "./audio/freinage.ts";
 import { Sirene } from "./audio/sirene.ts";
 import type { RoleSecours } from "./voituresSecours.ts";
+import { Talon } from "./audio/talon.ts";
+import { decrirePassage, synthetiserPassage, type Passage } from "./audio/passage.ts";
 import { aShifter } from "./petarades.ts";
 import { type MatiereKart, synthetiserKart } from "./audio/chocKart.ts";
 import { intensiteChoc, synthetiserFroissement, synthetiserRaclement, synthetiserVerre, type MatiereChoc } from "./audio/froissement.ts";
@@ -76,6 +78,8 @@ export class Son {
   private pompeGain!: GainNode;
   /** Charge du moteur d'une hybride, lissée : il monte en voix sans marche. */
   private chargeDouce = 0;
+  private readonly talon = new Talon();
+  private retenue = 0;
   private veGain!: GainNode;
   private veOsc!: OscillatorNode; private veOsc2!: OscillatorNode; private veGain2!: GainNode;
   private bruitBuf!: AudioBuffer;
@@ -313,10 +317,6 @@ export class Son {
   }
 
   /**
-   * Boîte à double embrayage : le « prrout » grave de l'échappement à la montée de rapport. L'allumage est coupé
-   * quelques cycles : trois à cinq bouffées sourdes très rapprochées, de plus en plus faibles, dans la ligne d'échappement.
-   */
-  /**
    * Détonation dans l'échappement au lever de pied : un claquement très bref, puis le corps bas-médium de la ligne qui résonne et un coup grave.
    * Écoutée face au refoulement des turbos, elle doit dominer ce souffle sans dépasser le moteur en charge.
    */
@@ -339,23 +339,12 @@ export class Son {
     if (Math.random() < 0.6) coup(t + 0.014 + Math.random() * 0.022, 0.55, duree * 0.7);
   }
 
-  private petDsg(charge: number, regime: number, volume = 1) {
-    if (!this.ctx || this.muet) return;
-    const c = this.ctx, t0 = c.currentTime + 0.015, nb = 3 + Math.round(charge * 1.2 + regime), vol = (0.2 + 0.2 * charge) * volume;
-    const ligne = c.createBiquadFilter(); ligne.type = "lowpass"; ligne.frequency.value = 900; ligne.Q.value = 0.8;
-    const creux = c.createBiquadFilter(); creux.type = "peaking"; creux.frequency.value = 190; creux.Q.value = 1.4; creux.gain.value = 7;
-    ligne.connect(creux).connect(this.sortie);
-    const souffle = c.createBufferSource(), sg = c.createGain(); souffle.buffer = this.bruitBuf; sg.gain.setValueAtTime(0, t0); souffle.connect(sg).connect(ligne);
-    let t = t0;
-    for (let k = 0; k < nb; k++) {
-      const f = vol * Math.pow(0.8, k) * (0.85 + Math.random() * 0.3), o = c.createOscillator(), g = c.createGain();
-      o.type = "triangle"; o.frequency.setValueAtTime(175 - k * 8, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.03);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(f, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.042);
-      o.connect(g).connect(ligne); o.start(t); o.stop(t + 0.045);
-      sg.gain.setValueAtTime(0.0001, t); sg.gain.linearRampToValueAtTime(f * 0.7, t + 0.003); sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
-      t += 0.026 + Math.random() * 0.006;
-    }
-    souffle.start(t0, Math.random()); souffle.stop(t + 0.04);
+  /** Rapport monté gaz ouverts : bouffées graves de la ligne d'origine, moteur retenu le temps de la coupure (`audio/passage.ts`). */
+  private passer(p: Passage, volume = 1) {
+    const { duree, force } = decrirePassage(p); this.retenue = duree;
+    if (!this.ctx || this.muet || force <= 0) return;
+    const c = this.ctx, d = synthetiserPassage(c.sampleRate, p), b = c.createBuffer(1, d.length, c.sampleRate), s = c.createBufferSource(), g = c.createGain();
+    b.copyToChannel(d, 0); s.buffer = b; g.gain.value = 0.44 * volume; s.connect(g).connect(this.sortie); s.onended = () => g.disconnect(); s.start();
   }
 
   private creerTamponStereo(c: AudioContext, l: Float32Array, r: Float32Array): AudioBuffer {
@@ -490,7 +479,8 @@ export class Son {
     const p = this.profilActif!;
     // Hybride : on entend la charge du moteur à essence, pas la pédale ; il apparaît et s'efface en fondu, sans bruit de démarreur.
     const hybride = m.energie?.options.modes ? m as unknown as { chargeThermique: number } : null;
-    const charge = m.chute || m.panneSeche ? 0 : hybride ? (this.chargeDouce += (hybride.chargeThermique - this.chargeDouce) * 0.06) : borne(gaz, 0, 1);
+    let charge = m.chute || m.panneSeche ? 0 : hybride ? (this.chargeDouce += (hybride.chargeThermique - this.chargeDouce) * 0.06) : borne(gaz, 0, 1);
+    const toursAvant = Math.max(m.tours, this.dernierTours), assiste = aShifter(m.fiche) || Boolean((m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage);
     const dRpm = (this.dernierTours - m.tours) / dt;
     const decel = m.panneSeche ? 0 : borne(dRpm / 2200, 0, 1.5);
     this.dernierTours = m.tours;
@@ -498,8 +488,11 @@ export class Son {
     const voixTurbo = m.fiche.turbo?.voix ?? 1;
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {
-      if (!pause && charge > 0.3 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && m.tours > m.fiche.rupteur * 0.28 && (m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage) this.petDsg(charge, borne(m.tours / m.fiche.rupteur, 0, 1), m.fiche.id === "gti7" ? 0.7 : 1);
-      if (!pause && !m.panneSeche && p.pop > 0.35 && !aShifter(m.fiche) && m.tours > m.fiche.rupteur * 0.48) {
+      if (!pause && !m.panneSeche && !p.electrique && m.fiche.typeSon !== "diesel" && charge >= 0.06 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && assiste)
+        this.passer({ moto: m.genre === "moto", cylindres: p.angles.length * (p.bande ? 2 : 1), tours: toursAvant, regime: toursAvant / m.fiche.rupteur, charge }, m.fiche.id === "gti7" ? 0.8 : 1);
+      const descend = !!p.talon && m.rapport > 0 && m.rapport < this.dernierRapport;
+      if (descend && !pause && !m.panneSeche) this.talon.declencher(p.talon!, m.tours / m.fiche.rupteur, p.talonDuree);
+      if (!descend && !pause && !m.panneSeche && p.pop > 0.35 && !assiste && m.tours > m.fiche.rupteur * 0.48) {
         this.worklet?.port.postMessage({ type: "pop", force: 0.45 + p.pop * 0.4 });
       }
       if (m.fiche.turbo && this.dernierTurbo > 0.35 && !pause) { this.dumpValve(this.dernierTurbo, voixTurbo); this.turboArme = false; }
@@ -511,11 +504,15 @@ export class Son {
     else if (this.turboArme && charge < 0.12) { this.turboArme = false; if (m.fiche.turbo && !pause && this.dernierTurbo > 0.42) this.dumpValve(this.dernierTurbo, voixTurbo); }
     this.dernierTurbo = m.pressionTurbo;
 
+    // Allumage retenu pendant le passage : le moteur s'efface un instant, puis reprend.
+    if (this.retenue > 0) { this.retenue -= dt; charge *= 0.3; }
+    // Coup de gaz au rétrogradage
+    const entendu = this.talon.suivre(dt, charge, m.tours, m.fiche.rupteur); charge = entendu.charge;
     // Mise à jour du DSP moteur
     if (this.workletPret && this.worklet) {
       this.worklet.port.postMessage({
         type: "etat",
-        rpm: m.panneSeche ? 0 : m.tours,
+        rpm: m.panneSeche ? 0 : entendu.tours,
         charge,
         rupteur: m.fiche.rupteur,
         vitesse: m.vitesse,
@@ -528,7 +525,7 @@ export class Son {
 
     // Ouverture dynamique du filtre passe-bas selon régime et charge
     const fracRpm = borne(m.tours / Math.max(1, m.fiche.rupteur), 0, 1.1);
-    const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm));
+    const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm)) * (p.came && charge > 0.3 ? 0.82 + 0.36 * lisse(p.came - 0.01, p.came + 0.02, fracRpm) : 1);
     // Le timbre s'ouvre vite aux gaz et se referme doucement : pas de coupure brutale au lever de pied.
     v(this.filtreLP.frequency, borne(cutoff, 280, 6500), charge < 0.1 ? 0.15 : 0.06);
     v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? (this.workletPret ? 1.65 : 0.7) * lisse(450, 1050, m.tours) * (0.95 + 0.15 * charge) : 0.72, hybride ? 0.3 : 0.05);

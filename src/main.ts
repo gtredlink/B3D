@@ -82,7 +82,7 @@ import { ecrireMessage, svgVoyant, type Niveau, type Temoin } from "./temoins.ts
 import { AppuiLong, equipementDe, Regulateur, type LecteurVoie } from "./physique/regulateur.ts";
 import { creerLecteurVoie, creerOeil, vueVoie } from "./carte/voies.ts";
 import { MaintienVoie } from "./physique/maintienVoie.ts";
-import { ConduiteAuto, MODELES_AUTONOMES, NOM_CONDUITE_AUTO } from "./physique/conduiteAuto.ts";
+import { ALLURES, ConduiteAuto, MODELES_AUTONOMES, NOM_CONDUITE_AUTO } from "./physique/conduiteAuto.ts";
 import { Trajet } from "./autonomie.ts";
 import { garderEnergie, PanneauEnergie, rappelerEnergie, type BoutonEnergie } from "./panneauEnergie.ts";
 import { MODES_ENERGIE } from "./physique/energie.ts";
@@ -1975,7 +1975,13 @@ function tenirVoie(cmd: Commandes, dt: number): Commandes {
   return direction === cmd.direction ? cmd : { ...cmd, direction };
 }
 /** Conduite autonome supervisée : elle prend le pas sur le régulateur et le maintien de voie, qui attendent leur tour. */
-const autonome = new ConduiteAuto();
+const autonome = new ConduiteAuto(), CLE_ALLURE = "b3d.allureAuto";
+{ const k = ALLURES.findIndex((a) => a.id === stockage?.getItem(CLE_ALLURE)); if (k >= 0) autonome.allure = k; }
+/** Allure de la conduite autonome : plus vive, plus posée, ou la suivante. Retenue d'une partie à l'autre. */
+function changerAllure(pas = 0) {
+  dire(autonome.changerAllure(pas), 1.6, "volant");
+  try { stockage?.setItem(CLE_ALLURE, ALLURES[autonome.allure].id); } catch { /* stockage refusé */ }
+}
 /** Le régulateur tenait une allure quand elle s'est mise en marche. */
 let regulAvant = false;
 const autonomeEquipee = () => v === voiture && garageStore.autonomeAcquise(voiture.fiche.id);
@@ -2815,6 +2821,8 @@ function agir(a: Action) {
   else if (a === "gyro") secours.basculerGyro(v);
   else if (a === "bloquer") secours.bloquer(v);
   else if (a === "autonome") basculerAutonome();
+  else if (autonome.active && a === "regulEcart") changerAllure();
+  else if (autonome.active && (a === "regulPlus" || a === "regulMoins")) changerAllure(a === "regulPlus" ? 1 : -1);
   else if (autonome.active && (a.startsWith("regul") || a === "voie")) dire("Conduite autonome en cours", 1.4);
   else if (a.startsWith("regul")) reglerRegul(a);
   else if (a === "voie") basculerVoie();
@@ -3409,7 +3417,8 @@ function avancer(dt: number) {
   if (monte && shifter && !v.panneSeche && !v.chute) {
     // Régime d'avant le passage : la mesure de l'instant a déjà chuté.
     const coup = claquementShifter(entrees.commandes.gaz, regimePetarades, Math.random());
-    if (coup > 0) { son.petarade(0.7 * coup, 0.3 + 0.45 * coup); if (petards && flammeShifter(coup, petarades.chaleur, Math.random())) cracheur?.cracher(petards.force * (0.5 + 0.4 * coup)); }
+    // Le son du passage vient de `son.ts` ; ici, seulement la rare flamme et sa détonation.
+    if (petards && flammeShifter(coup, petarades.chaleur, Math.random())) { son.petarade(0.7 * coup, 0.3 + 0.45 * coup); cracheur?.cracher(petards.force * (0.5 + 0.4 * coup)); }
   }
   regimePetarades = v.tours / v.fiche.rupteur;
   if (petards) {
@@ -3463,8 +3472,8 @@ function image(t: number) {
   }
   if (v.energie?.avis) { dire(v.energie.avis, 2.4); v.energie.avis = ""; }
   panneauEnergie.suivre(v);
-  if (regulDe !== regulNomme) { regulNomme = regulDe; const t = (a: Action) => nomTouche(entrees.touches[a][0]); panneauRegul.nommerTouches({ regul: t("regul"), moins: t("regulMoins"), plus: t("regulPlus"), reprise: t("regulReprise"), voie: t("voie"), ecart: t("regulEcart"), autonome: t("autonome") }); }
-  suivreLimite(); panneauRegul.suivre(regul, v === moto, v === moto ? "absent" : maintien.etat, maintien.mains, !autonomeEquipee() ? "absent" : !autonome.active ? "eteint" : autonome.etat === "rappel" || autonome.etat === "alerte" || autonome.etat === "arret" ? "alerte" : "actif");
+  if (regulDe !== regulNomme) { regulNomme = regulDe; const t = (a: Action) => nomTouche(entrees.touches[a][0]); panneauRegul.nommerTouches({ regul: t("regul"), moins: t("regulMoins"), plus: t("regulPlus"), reprise: t("regulReprise"), voie: t("voie"), ecart: t("regulEcart"), autonome: t("autonome"), allure: t("regulEcart") }); }
+  suivreLimite(); panneauRegul.suivre(regul, v === moto, v === moto ? "absent" : maintien.etat, maintien.mains, !autonomeEquipee() ? "absent" : !autonome.active ? "eteint" : autonome.etat === "rappel" || autonome.etat === "alerte" || autonome.etat === "arret" ? "alerte" : "actif", ALLURES[autonome.allure]);
   camera.devers = entrees.mobile.horizonFixe ? entrees.mobile.penche : 0;
   camera.suivre(v, modele.repereCaisse, dt, solVu);
   montrerCirculation();

@@ -139,7 +139,7 @@ const MODELES: readonly Modele[] = [
     ch: 112, masse: 840, L: 3.815, l: 1.63, h: 1.39, emp: 2.4, roue: 0.281, grip: 0.86, scx: 0.68, visuel: { carrosserie: "citadine", couleur: 0xaeb4b8, jantes: 0x9aa0a8 },
     plus: { doubleEmbrayage: false, turbo: undefined, reservoir: 40, autobloquant: 8, ralenti: 850, zoneRouge: 6300, rupteur: 6700, rapports: [3.45, 2.12, 1.44, 1.13, 0.91], finale: 3.65, emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 },
       couple: [[0, 61.2], [1000, 94.9], [1900, 130], [3500, 153], [4600, 142.8], [5800, 135.6], [6700, 108.5], [7000, 61]] } },
-  { ref: "CITADINE", id: "tarn16s", nom: "Tarn II 16S", categorie: "Classique", architecture: "4 cyl 1.8 16S atmo • Traction", description: "Seconde génération à seize soupapes : caisse arrondie, quatre phares ronds cerclés de rouge, 139 ch et un moteur qui chante jusqu'à 7 200 tr/min.",
+  { ref: "CITADINE", id: "tarn16s", nom: "Tarn II 16S", categorie: "Classique", architecture: "4 cyl 1.8 16S atmo • Traction", description: "Seconde génération à seize soupapes : caisse carrée, quatre phares ronds cerclés de rouge, 139 ch et un moteur qui chante jusqu'à 7 200 tr/min.",
     ch: 139, masse: 960, L: 3.985, l: 1.665, h: 1.40, emp: 2.475, roue: 0.292, grip: 0.88, scx: 0.68, visuel: { carrosserie: "citadine", couleur: 0xdce0e2, jantes: 0xb8bec6 },
     plus: { doubleEmbrayage: false, turbo: undefined, reservoir: 55, autobloquant: 10, ralenti: 900, zoneRouge: 6800, rupteur: 7200, rapports: [3.45, 1.94, 1.37, 1.03, 0.85], finale: 3.67, emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 },
       couple: [[0, 62], [1000, 102], [2200, 134], [3500, 152], [4600, 168], [5500, 165], [6100, 160], [6800, 144], [7200, 128], [7500, 72]] } },

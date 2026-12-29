@@ -22,30 +22,6 @@ function bande(o: Outils, d0: number, d1: number, x0: number, x1: number, dep: n
 /** Bas de caisse d'un essieu à l'autre. */
 const jupe = (o: Outils, d0: number, d1: number, y: number, mat: number = M.LAQUE, coul = GRIS_NOIR) => o.flanc(-1, [[d0, 0.02], [d1, 0.02], [d1, y], [d0, y]], mat, coul);
 
-/** Phare rond dressé au bout de l'aile : verre et cercle inclinés de `t`, aile couleur caisse qui monte sans bosse jusqu'à la hauteur `crete`, `L` plus loin. */
-function pharePot(o: Outils, x: number, y: number, d: number, r: number, t: number, L: number, crete: number) {
-  const { so, c, couleur } = o.ca;
-  for (const s of [-1, 1]) {
-    const pose = new THREE.Matrix4().makeTranslation(s * x, y, c.zAv + d).multiply(new THREE.Matrix4().makeRotationY(-s * 0.12)).multiply(new THREE.Matrix4().makeRotationX(t));
-    const g = new THREE.CylinderGeometry(1, 1, 1, 20, 6, true), v = g.getAttribute("position"), q = new THREE.Vector3();
-    for (let i = 0; i < v.count; i++) { const u = 0.5 - v.getY(i), k = r * 1.08 * Math.sqrt(Math.max(0, 1 - u * u)); q.set(v.getX(i) * k, v.getZ(i) * k, 0).applyMatrix4(pose); const h0 = y + r * 1.08 * Math.cos(t); v.setXYZ(i, q.x, q.y + (h0 - y) - k * Math.cos(t) + (crete - h0) * u * (2 - u), q.z + L * u); }
-    g.computeVertexNormals(); so.geo(g, M.PEINTURE, couleur, new THREE.Matrix4());
-    const poser = (h: THREE.BufferGeometry, mat: number, coul: number, dz: number) => so.geo(h, mat, coul, pose.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, dz)));
-    // Cerclage chromé fin, réflecteur creux et clair, projecteur au fond, reflet sur le verre.
-    const bol = (rayon: number, fond: number, mat: number, coul: number, dz: number) => {
-      const b = new THREE.SphereGeometry(1, 16, 3, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(rayon, rayon, fond), ix = b.index!;
-      for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, a); }
-      const n = b.getAttribute("normal"); for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
-      poser(b, mat, coul, dz);
-    };
-    poser(new THREE.TorusGeometry(r, r * 0.09, 4, 20), M.CHROME, CHROME, 0);
-    bol(r * 0.94, r * 0.22, M.CHROME, 0xe4ebf4, -0.006);
-    poser(new THREE.TorusGeometry(r * 0.50, r * 0.07, 3, 14), M.CHROME, 0x59636f, 0.002);
-    poser(new THREE.SphereGeometry(r * 0.40, 12, 3, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 1, 0.55), M.PHARE, 0x6e95bd, 0.010);
-    poser(new THREE.CircleGeometry(r * 0.12, 10).rotateY(Math.PI), M.PHARE, 0xf4f8ff, -0.016);
-    poser(new THREE.TorusGeometry(r * 0.72, r * 0.035, 4, 12, Math.PI * 0.45).rotateZ(Math.PI * 0.28), M.CHROME, 0xffffff, -0.012);
-  }
-}
 /** Arête du nez : la tôle avance de `a` sur l'axe à la hauteur `y0`, et la ligne remonte en V de `pente` par mètre vers les phares. */
 function areteNez(o: Outils, a: number, y0: number, pente: number, demi: number, haut: number) {
   const { so, c } = o.ca;
@@ -649,6 +625,9 @@ export const SPORTIVES: Record<string, Portrait> = {
       zone(-1, { face: [[0.64, 0.210], [0.80, 0.220], [0.80, 0.290], [0.66, 0.285]] }, M.PLASTIQUE, NOIR);
       zone(-1, { cote: [[-0.1, 0.02], [0.56, 0.02], [0.56, 0.150], [-0.1, 0.165]] }, M.PLASTIQUE, NOIR);
       cr.plaque(-1, 0.345, 0.26, 0.050, P.PC_AV);
+      // Phares ronds taillés dans la pointe des ailes : vus de face un cercle, de profil la ligne même de l'aile. Cerclage, verre clair, réflecteur, lentille.
+      const lit: Pt[] = rect(-0.1, 0.42, 0.5, 0.95), verre = (r: number, mat: number, coul: number, dx = 0, dy = 0) => zone(-1, { face: cercle(0.590 + dx, 0.700 + dy, r, 22), cote: lit }, mat, coul);
+      verre(0.112, M.CHROME, CHROME); verre(0.099, M.LAQUE, 0x2a3038); verre(0.094, M.PHARE, 0xc3d0de); verre(0.060, M.CHROME, 0x68737f); verre(0.053, M.PHARE, 0x7f9fbe); verre(0.026, M.PHARE, 0xf4f8ff, 0.004, 0.006);
       // Capot : joints du phare au coin du pare-brise, bouchon de réservoir noir au milieu, grille au pied du pare-brise.
       zone(-1, { dessus: [[0.376, 0.14], [0.383, 0.14], [0.462, 1.44], [0.454, 1.44]] }, M.PLASTIQUE, NOIR);
       const bouchon = (r: number) => Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return [Math.cos(a) * r, 0.95 + Math.sin(a) * r] as Pt; });
@@ -672,7 +651,6 @@ export const SPORTIVES: Record<string, Portrait> = {
       cr.plaque(1, 0.405, 0.26, 0.056, P.PC_AR);
     },
     pieces: (o) => {
-      pharePot(o, 0.585, 0.722, 0.200, 0.112, 0.42, 0.26, 0.852);
       // Butoirs chromés du pare-chocs arrière.
       for (const x of [0.345]) pave(o, x, 0.470, 4.205, 0.050, 0.170, 0.055, M.ALU, 0xd3d8de);
       for (const x of [0.065]) o.sortie(x, 0.235, 0.045, 0.07);

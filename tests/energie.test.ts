@@ -81,7 +81,7 @@ test("électriques : chaque niveau retient plus que le précédent, sans à-coup
   for (const neuf of tous) {
     const id = neuf().fiche.id, o = neuf().energie!.options; assert.ok(o, `${id} sans options`);
     const r = o.retenue.map((_, i) => { const v = neuf(); v.placer(0, 0, 0, sol, 60 / 3.6); return ralentir(v, i); });
-    r.forEach((x, i) => { assert.ok(i === 0 || x.d > r[i - 1].d + 0.1, `${id} niveau ${i} : ${x.d.toFixed(2)}`); assert.ok(x.d < 2.5, `${id} : ${x.d.toFixed(2)} m/s²`); if (o.retenue[i].decel > 0.4) assert.ok(x.gain > 0, `${id} niveau ${i} ne recharge pas`); assert.ok(x.pire < 0.3, `${id} : à-coup ${x.pire.toFixed(2)}`); });
+    r.forEach((x, i) => { assert.ok(i === 0 || x.d > r[i - 1].d + 0.1, `${id} niveau ${i} : ${x.d.toFixed(2)}`); assert.ok(x.d < 2.9, `${id} : ${x.d.toFixed(2)} m/s²`); if (o.retenue[i].decel > 0.4) assert.ok(x.gain > 0, `${id} niveau ${i} ne recharge pas`); assert.ok(x.pire < 0.3, `${id} : à-coup ${x.pire.toFixed(2)}`); });
   }
 });
 

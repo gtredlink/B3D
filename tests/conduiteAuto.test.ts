@@ -5,7 +5,7 @@ import { limiteEn } from "../src/carte/limites.ts";
 import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural.ts";
 import { creerLecteurVoie } from "../src/carte/voies.ts";
 import { GestionnaireGarage, PRIX_CONDUITE_AUTO } from "../src/garage.ts";
-import { ConduiteAuto, MODELES_AUTONOMES, SUPERVISION, type ContexteAuto } from "../src/physique/conduiteAuto.ts";
+import { ConduiteAuto, ALLURES, MODELES_AUTONOMES, SUPERVISION, type ContexteAuto } from "../src/physique/conduiteAuto.ts";
 import { COMMANDES_NEUTRES, PAS, type Commandes } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { TraficReseau, type Usager } from "../src/trafic.ts";
@@ -209,6 +209,17 @@ test("conduite autonome : refus hors route, à contresens ou caméra en panne", 
   b.v.cap = cap + Math.PI; assert.match(b.auto.engager(b.v, b.ctx), /contresens|route/);
   b.v.cap = cap; b.v.x = x + 300; b.v.z = z + 300; assert.match(b.auto.engager(b.v, b.ctx), /route/);
   assert.equal(b.auto.active, false);
+});
+
+test("conduite autonome : cinq allures, de la plus posée à la plus pressée, sans jamais s'éloigner de la limitation", () => {
+  const vit: number[] = [];
+  for (let k = 0; k < ALLURES.length; k++) {
+    const b = banc("autoroute", null, 0, "electrique", 100); b.auto.allure = k; assert.equal(b.auto.engager(b.v, b.ctx), "");
+    while (b.t < 24) b.pas(); vit.push(b.v.u * 3.6);
+  }
+  for (let k = 1; k < vit.length; k++) assert.ok(vit[k] > vit[k - 1] + 0.8, `allures : ${vit.map(virgule).join(" / ")} km/h`);
+  assert.ok(vit[4] - vit[2] < 14 && vit[2] - vit[0] < 9, vit.map(virgule).join(" / "));
+  const a = new ConduiteAuto(); assert.equal(a.changerAllure(), "Allure vive"); a.changerAllure(1); assert.equal(a.changerAllure(1), "Allure pressée"); assert.equal(a.changerAllure(), "Allure prudente"); assert.equal(a.changerAllure(-1), "Allure prudente");
 });
 
 test("conduite autonome : rappel, réponse d'un bref appui, puis alerte et arrêt doux sans réponse", () => {

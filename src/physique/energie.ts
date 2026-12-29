@@ -42,27 +42,27 @@ const RECHARGEABLE = { ...RENFORCEE, modes: ["eco", "normal", "sport"], sources:
 const PREMIERES: Record<string, Partial<OptionsEnergie>> = { shizuku2: { modes: ["ve", "normal"] } };
 const RENFORCEES = new Set(["shizuku"]);
 /** Écarts francs d'un niveau à l'autre : on doit sentir le réglage au premier lever de pied. */
-const TROIS = [{ nom: "Récupération faible", court: "R1", decel: 0.5 }, { nom: "Récupération moyenne", court: "R2", decel: 1.2 }, { nom: "Récupération forte", court: "R3", decel: 2.1 }] as const;
+const TROIS = [{ nom: "Récupération faible", court: "R1", decel: 0.5 }, { nom: "Récupération moyenne", court: "R2", decel: 1.2 }, { nom: "Récupération forte", court: "R3", decel: 2.5 }] as const;
 /** Berlines et SUV électriques américains : récupération forte et arrêt complet d'origine. */
-const MAINTIEN = { retenue: TROIS, usine: 2, pedale: { usine: true }, kW: 120 } as const satisfies OptionsEnergie;
-/** Conduite à une pédale, m/s² : plus fort que tous les niveaux, assez pour s'arrêter au feu sans toucher au frein. */
+const MAINTIEN = { retenue: TROIS, usine: 2, pedale: { usine: true }, kW: 150 } as const satisfies OptionsEnergie;
+/** Conduite à une pédale, m/s² (environ 0,27 g) : assez pour s'arrêter au feu sans toucher au frein. Mesures publiées : 0,19 à 0,21 g sur des berlines américaines en mode standard, 0,25 à 0,30 g pour les plus fermes ; au-delà de 100 km/h la puissance récupérable limite. */
 export const UNE_PEDALE = 2.7;
 const COUPEE = { nom: "Récupération coupée", court: "R0", decel: 0.08 } as const;
-const TROIS_MOTO = [TROIS[0], { ...TROIS[1], decel: 1.05 }, { ...TROIS[2], decel: 1.8 }] as const;
+const TROIS_MOTO = [TROIS[0], { ...TROIS[1], decel: 1.3 }, { ...TROIS[2], decel: 2.5 }] as const;
 const MOTO = { retenue: TROIS_MOTO, usine: 1, kW: 40 } as const satisfies OptionsEnergie;
 
 /** Ce que chaque modèle propose dans la réalité. */
 const VOITURES: Record<string, OptionsEnergie> = {
-  electrique: MAINTIEN, eclair_sr: MAINTIEN, arc_perf: MAINTIEN, eclair_y: MAINTIEN, plaid: MAINTIEN, foudre_x: MAINTIEN, monolithe: MAINTIEN, eclair_r2: MAINTIEN,
+  electrique: MAINTIEN, eclair_sr: MAINTIEN, arc_perf: MAINTIEN, eclair_y: MAINTIEN, plaid: { ...MAINTIEN, kW: 220 }, foudre_x: { ...MAINTIEN, kW: 210 }, monolithe: { ...MAINTIEN, kW: 260 }, eclair_r2: MAINTIEN,
   // Premier roadster : récupération franche, sans aucun réglage.
   eclair_roadster: { retenue: [{ nom: "Récupération", court: "", decel: 1.5 }], usine: 0, kW: 40 },
   // Roue libre en D, retenue en B, jamais jusqu'à l'arrêt.
   taxi_elec: { retenue: [{ nom: "Position D, roue libre", court: "D", decel: 0.12 }, { nom: "Position B, récupération", court: "B", decel: 1.3 }], usine: 0, kW: 100, freinMixte: true },
   emissaire_elec: { retenue: [{ nom: "Position D, roue libre", court: "D", decel: 0.12 }, { nom: "Position B, récupération", court: "B", decel: 1.2 }], usine: 0, kW: 100, freinMixte: true },
   // Petite citadine : palettes au volant et bouton « une pédale ».
-  libellule: { retenue: TROIS, usine: 1, pedale: { usine: false }, kW: 60, freinMixte: true },
+  libellule: { retenue: TROIS, usine: 1, pedale: { usine: false }, kW: 85, freinMixte: true },
   // Petite sportive électrique : cinq niveaux (roue libre à forte récupération) et arrêt à une pédale.
-  braise: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 75, freinMixte: true },
+  braise: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 105, freinMixte: true },
   nevada: { retenue: [COUPEE, ...TROIS], usine: 2, kW: 300, freinMixte: true },
 };
 const MOTOS: Record<string, OptionsEnergie> = { electrique: MOTO, etincelle: { ...MOTO, kW: 9 }, energica: { retenue: [COUPEE, ...TROIS_MOTO], usine: 2, kW: 40 } };
@@ -91,6 +91,9 @@ export class Energie {
   /** Puissances du moment, kW : moteur à essence, batterie (positive quand elle se vide), roues (négative en récupération). */
   flux = { essence: 0, batterie: 0, roues: 0 };
   private decel = 0;
+  private plafond = Infinity; private plafondReste = 0;
+  /** Une aide au volant tient la pédale : pas plus de `max` m/s² au lever de pied, le temps qu'elle le redemande. */
+  moderer(max: number) { this.plafond = max; this.plafondReste = 0.15; }
 
   constructor(options: OptionsEnergie) {
     this.options = options;
@@ -166,8 +169,9 @@ export class Energie {
    */
   retenir(u: number, pedale: number, masse: number, prise: number, dt: number): number {
     const v = Math.abs(u), bas = this.pedale ? lisse(0.05, 0.7, v) : lisse(1, 5, v), voulu = this.pedale ? UNE_PEDALE : this.options.retenue[this.niveau].decel * (this.niveau ? 1 - 0.4 * this.pleine : 1);
-    const cible = Math.min(voulu, (this.options.kW * 1000) / (masse * Math.max(1, v))) * bas * (1 - lisse(0, this.pedale ? 0.2 : 0.1, pedale)) * borne(prise, 0, 1);
-    this.decel += borne(cible - this.decel, -9 * dt, 3.6 * dt);
+    const cible = Math.min(voulu, this.plafond, (this.options.kW * 1000) / (masse * Math.max(1, v))) * bas * (1 - lisse(0, this.pedale ? 0.2 : 0.1, pedale)) * borne(prise, 0, 1);
+    if ((this.plafondReste -= dt) <= 0) this.plafond = Infinity;
+    this.decel += borne(cible - this.decel, -9 * dt, 5 * dt);
     return this.decel;
   }
   /** Une pédale : à l'arrêt, les freins tiennent la voiture, même en côte. */

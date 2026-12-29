@@ -2,7 +2,17 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.32 (29 décembre 2026)
+## 0.1.33 (29 décembre 2026)
+
+- Véhicules électriques : la conduite à une pédale freine aussi fort au-dessus de 90 km/h qu'en ville, où elle ne change pas ; niveaux forts de récupération plus francs.
+- Conduite autonome : cinq allures au choix, prudente, douce, normale, vive et pressée. Elles règlent la vitesse, le confort en virage et l'envie de doubler. Bouton à côté du volant, touche 8 ou croix de la manette.
+- Écrans de console portable : boutons d'aide à la conduite et de récupération plus gros.
+- Sons : grain des six et douze cylindres étendu à la Cantata 62, à la Dodici 800, à la Burrasca V12, aux six cylindres de sport et aux flat-six.
+- Rétrogradages : les moteurs d'exception donnent leur coup de gaz, bref avec un double embrayage, ample au talon-pointe, puis continuent de chanter au frein moteur.
+- Rapports montés gaz ouverts, boîtes à double embrayage et motos à commande assistée : bruit d'échappement d'origine, plus grave, long et feutré sur un filet de gaz, court et plein à pleine charge.
+- Héritage 4.0 : phares ronds taillés dans l'aile, qui en suivent la forme. Tarn 1800 et Tarn II 16S : caisses nettement plus carrées.
+
+## 0.1.32
 
 - Trois suédoises chez Vintersund : Abisko Break 2.3 Turbo (1995, 5 cyl 2.3 turbo 240 ch, traction, break carré jaune pâle), Solvik Coupé 1.8 (années 60, coupé 2+2 100 ch, propulsion, chromes et ailerons fins) et Nordmark 2.0 (SUV 2.0 turbo micro-hybride 250 ch, intégrale, feux en T couché, présent en circulation). Vintersund ouvre sa concession.
 - Deux italiennes chez Montaldi : Tirreno S 4.7 (coupé grand tourisme 4 places, V8 4.7 atmosphérique de 440 ch, calandre ovale à barrettes, trois ouïes d'aile, boîte robotisée arrière et voix grave puis chantante) et Sirio V6 (supercar lisse à coque carbone et portes en élytre, V6 3.0 biturbo central arrière de 630 ch et deux sorties hautes), vendues chez Scuderia Riviera.

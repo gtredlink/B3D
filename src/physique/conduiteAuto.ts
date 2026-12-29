@@ -23,10 +23,33 @@ export const SUPERVISION = {
   frein: { leger: 0.12, franc: 0.3, tenue: 0.18 },
 } as const;
 
-/** Accélérations visées, m/s² : en virage, au freinage prévu, au plus fort en conduite ordinaire. */
-const LATERAL = 2.1, FREIN_PREVU = 1.4, FREIN_DOUX = 2.8, FREIN_URGENCE = 8.5;
-/** Marge sous la limitation, km/h. */
-const SOUS_LIMITE = 2;
+/** Au plus fort en conduite ordinaire, puis en urgence, m/s². */
+const FREIN_DOUX = 2.8, FREIN_URGENCE = 8.5;
+
+/**
+ * Allures au choix du conducteur, de la plus posée à la plus pressée : elles règlent la vitesse, le confort et l'envie de doubler,
+ * jamais les priorités, les feux ni le freinage d'urgence.
+ */
+export interface AllureAuto {
+  id: string; nom: string; court: string;
+  /** Écart à la limitation, km/h, et au plus en part de celle-ci. */
+  ecart: number;
+  /** Accélérations, m/s² : en virage, au freinage prévu. */
+  lateral: number; prevu: number;
+  /** Temps gardé derrière qui précède, s. */
+  temps: number;
+  /** Double qui roule `gene` m/s moins vite que voulu, après `patience` secondes ; reste `gauche` secondes sur la file de gauche une fois dégagée. */
+  gene: number; patience: number; gauche: number;
+  /** Accélérateur au plus. */
+  gaz: number;
+}
+export const ALLURES: readonly AllureAuto[] = [
+  { id: "prudente", nom: "Allure prudente", court: "PRUD", ecart: -8, lateral: 1.6, prevu: 1.2, temps: 1.8, gene: 8, patience: 4, gauche: 0.8, gaz: 0.35 },
+  { id: "douce", nom: "Allure douce", court: "DOUCE", ecart: -4, lateral: 1.85, prevu: 1.3, temps: 1.5, gene: 5, patience: 2.5, gauche: 1, gaz: 0.5 },
+  { id: "normale", nom: "Allure normale", court: "NORM", ecart: -2, lateral: 2.1, prevu: 1.4, temps: 1.25, gene: 3, patience: 1.2, gauche: 1.5, gaz: 1 },
+  { id: "vive", nom: "Allure vive", court: "VIVE", ecart: 5, lateral: 2.5, prevu: 1.7, temps: 1.1, gene: 2, patience: 0.8, gauche: 2.5, gaz: 1 },
+  { id: "pressee", nom: "Allure pressée", court: "PRESS", ecart: 10, lateral: 2.9, prevu: 2, temps: 1, gene: 1.2, patience: 0.5, gauche: 4, gaz: 1 },
+];
 const PAS_TRACE = 2.5, AVANCE = 450, PAQUET = 12;
 
 export interface ContexteAuto {
@@ -59,6 +82,14 @@ export class ConduiteAuto {
   get trace(): readonly { x: number; z: number }[] { return this.points; }
   /** Ce que le pilote vise en ce moment (m/s) et la place visée en travers de la route. */
   vise = 0;
+  /** Allure choisie : rang dans `ALLURES`, normale à la livraison. */
+  allure = 2;
+  private get mode(): AllureAuto { return ALLURES[this.allure] ?? ALLURES[2]; }
+  /** Allure voisine, ou la suivante en boucle avec `pas` nul. La trajectoire est refaite au pas suivant : ses vitesses en dépendent. */
+  changerAllure(pas = 0): string {
+    const n = ALLURES.length; this.allure = pas ? borne(this.allure + pas, 0, n - 1) : (this.allure + 1) % n; this.refaire = true; return this.mode.nom;
+  }
+  private refaire = false;
   private points: Point[] = [];
   private croisements: Croisement[] = [];
   private ici = 0;
@@ -168,15 +199,15 @@ export class ConduiteAuto {
       const lent = voisins.some((o) => { const e = place(o); return Math.abs(e.la) < 1.8 && e.lo > -(demi + o.dL + 4 + u * 0.4) && e.lo < 60 + u * 3.2 && e.vo < Math.min(P.v, limite) - 2; });
       // Une fois à gauche on y reste un moment : pas d'aller-retour pour un trou de quelques secondes.
       this.aGauche = lent ? 0 : this.aGauche + dt;
-      if (!files || reste < 260 + u * 6 || this.aGauche > 1.5) this.rentrer();
+      if (!files || reste < 260 + u * 6 || this.aGauche > this.mode.gauche) this.rentrer();
       return;
     }
     const o = this.meneur; if (!o || this.etat === "arret" || Math.abs(this.decale) > 0.3) { this.derriere = 0; return; }
     if (files) {
-      const gene = this.vMeneur < Math.min(P.v, limite) - 3 && this.precede < 40 + u * 3;
+      const gene = this.vMeneur < Math.min(P.v, limite) - this.mode.gene && this.precede < 40 + u * 3;
       this.derriere = gene ? this.derriere + dt : 0;
       const gauche = r.terrePlein ? -3.5 : -0.24 * r.largeur;
-      if (this.derriere > 1.2 && reste > 500 + u * 8 && libre(gauche, Math.max(40, this.precede + 20))) { this.ecartVise = gauche; this.aGauche = 0; this.double = o; if (u < 3 && this.vMeneur < 0.5) this.contourne = o; }
+      if (this.derriere > this.mode.patience && reste > 500 + u * 8 && libre(gauche, Math.max(40, this.precede + 20))) { this.ecartVise = gauche; this.aGauche = 0; this.double = o; if (u < 3 && this.vMeneur < 0.5) this.contourne = o; }
       return;
     }
     // Immobilisé depuis un moment, et pas dans la file d'un feu ou d'un carrefour.
@@ -216,13 +247,13 @@ export class ConduiteAuto {
     const a = P[k - 2], b = P[k], c = P[n], l = (b.s - a.s + (c.s - b.s)) / 2;
     const vire = Math.abs(tourner(Math.atan2(c.x - b.x, -(c.z - b.z)) - Math.atan2(b.x - a.x, -(b.z - a.z))));
     // Dans un virage serré, le volant arrive toujours un peu tard : on y va d'autant plus doucement.
-    if (vire > 0.02 && l > 1) b.v = Math.min(b.v, Math.sqrt(((l / vire < 25 ? 1.5 : LATERAL) * l) / vire));
+    if (vire > 0.02 && l > 1) b.v = Math.min(b.v, Math.sqrt(((l / vire < 25 ? Math.min(1.5, this.mode.lateral) : this.mode.lateral) * l) / vire));
   }
 
   private limiteDe(route: number, sens: 1 | -1, s: number, pluie: boolean): number {
     const r = this.trafic!.troncon(route), P = r.points, L = P[P.length - 1].s - P[0].s;
     const l = limiteEn(r, P[0].s + (sens > 0 ? s : L - s), pluie) ?? r.vitesseMax;
-    return (l - SOUS_LIMITE) / 3.6;
+    return (l + Math.min(this.mode.ecart, l * 0.1)) / 3.6;
   }
 
   /** La route en cours, de `de` jusqu'à la ligne d'arrêt, ou jusqu'à la destination si elle y est. */
@@ -337,8 +368,8 @@ export class ConduiteAuto {
     };
     const retenir = (gap: number, vo: number) => {
       // Trois mètres à l'arrêt, puis un temps et quart derrière celui qui roule ; moins pendant qu'on déboîte, la file de gauche étant libre.
-      const libre = gap - 3 - (this.double && this.decale - this.ecartVise > 0.5 ? 0.4 : 1.25) * vo;
-      vMax = Math.min(vMax, libre > 0 ? Math.sqrt(vo * vo + 2 * FREIN_PREVU * libre) : Math.max(0, vo + libre * 0.35));
+      const libre = gap - 3 - (this.double && this.decale - this.ecartVise > 0.5 ? 0.4 : this.mode.temps) * vo;
+      vMax = Math.min(vMax, libre > 0 ? Math.sqrt(vo * vo + 2 * this.mode.prevu * libre) : Math.max(0, vo + libre * 0.35));
       if (v.u > vo + 0.5) besoin = Math.max(besoin, (v.u - vo) ** 2 / (2 * Math.max(0.4, gap - 1.5)));
     };
     for (const o of usagers) {
@@ -379,7 +410,7 @@ export class ConduiteAuto {
       if (D > 300) break;
       const inv: Invite = { route: c.route, sens: c.sens, attente: c.attente, suite: c.suite, passage: c.passage, x: v.x, z: v.z, y: v.y, cap: v.cap, vit: v.u, dl: v.gabarit.demiLargeur, dL: demi };
       // Visée un bon mètre avant la ligne : la voiture finit toujours par glisser un peu au-delà.
-      const arret = Math.sqrt(2 * FREIN_PREVU * Math.max(0, D - 2));
+      const arret = Math.sqrt(2 * this.mode.prevu * Math.max(0, D - 2));
       if (c.pleineVoie) {
         if (c.insertion && D < 150) {
           const avis = ctx.trafic.creneauPour(inv, c.noeud, D);
@@ -391,7 +422,7 @@ export class ConduiteAuto {
       }
       // Quelqu'un attend devant à la même ligne : le passage est à lui. Le demander à sa place le bloquerait, et nous derrière.
       if (this.precede < D) { c.accorde = false; vMax = Math.min(vMax, arret); break; }
-      const feu = ctx.trafic.feuPour(c.route, c.noeud), decide = Math.max(22, (v.u * v.u) / (2 * FREIN_PREVU) + 8);
+      const feu = ctx.trafic.feuPour(c.route, c.noeud), decide = Math.max(22, (v.u * v.u) / (2 * this.mode.prevu) + 8);
       // Au rouge, jamais ; à l'orange, seulement si l'on ne pourrait plus s'arrêter sans piler.
       const barre = feu !== null && feu !== "vert" && (D > (v.u * v.u) / 5.6 || (feu === "rouge" && !c.accorde));
       if (barre) c.accorde = false;
@@ -401,7 +432,7 @@ export class ConduiteAuto {
         c.accorde = oui || (c.accorde && D < (v.u * v.u) / 5);
       }
       // Un carrefour sans feu s'aborde au ralenti, prêt à s'arrêter.
-      if (!feu) vMax = Math.min(vMax, Math.sqrt(7.5 ** 2 + 2 * FREIN_PREVU * Math.max(0, D)));
+      if (!feu) vMax = Math.min(vMax, Math.sqrt(7.5 ** 2 + 2 * this.mode.prevu * Math.max(0, D)));
       if (barre || !c.accorde) {
         vMax = Math.min(vMax, D > -1.5 ? arret : Infinity);
         if (v.u < 0.5 && D < 6) c.attente += dt;
@@ -428,7 +459,8 @@ export class ConduiteAuto {
 
     // La destination a changé : on repart. Effacée à l'approche (arrivée au repère), elle reste.
     const b = ctx.destination;
-    if (b ? !this.but || Math.hypot(b.x - this.but.x, b.z - this.but.z) > 3 : this.but !== null && Math.hypot(this.but.x - v.x, this.but.z - v.z) > 80) {
+    if (this.refaire || (b ? !this.but || Math.hypot(b.x - this.but.x, b.z - this.but.z) > 3 : this.but !== null && Math.hypot(this.but.x - v.x, this.but.z - v.z) > 80)) {
+      this.refaire = false;
       this.but = b ? { x: b.x, z: b.z } : null;
       const r = this.planifier(v, ctx);
       if (r) { this.couper(r); return cmd; }
@@ -455,8 +487,8 @@ export class ConduiteAuto {
 
     // Allure : la plus basse de tout ce qui l'impose, en freinant d'avance.
     let vise = Infinity;
-    const loin = sIci + 60 + (v.u * v.u) / FREIN_PREVU;
-    for (let i = this.ici; i < P.length && P[i].s < loin; i++) vise = Math.min(vise, Math.sqrt(P[i].v ** 2 + 2 * FREIN_PREVU * Math.max(0, P[i].s - sIci - 1)));
+    const loin = sIci + 60 + (v.u * v.u) / this.mode.prevu;
+    for (let i = this.ici; i < P.length && P[i].s < loin; i++) vise = Math.min(vise, Math.sqrt(P[i].v ** 2 + 2 * this.mode.prevu * Math.max(0, P[i].s - sIci - 1)));
     if (this.fin) vise = Math.min(vise, Math.sqrt(2 * 1.2 * Math.max(0, this.fin.s - sIci)));
     this.precede = Infinity; this.meneur = null;
     const obs = this.obstacles(v, ctx.usagers, sIci);
@@ -489,7 +521,7 @@ export class ConduiteAuto {
     const direction = borne(Math.atan(courbure * (fiche.empattement + 0.0035 * v.u * v.u)) / Math.max(0.02, butee), -1, 1);
 
     // Volant très braqué : on ne relance pas avant la sortie du virage.
-    if (Math.abs(courbure) > 0.02) vise = Math.min(vise, Math.sqrt((LATERAL + 0.2) / Math.abs(courbure)));
+    if (Math.abs(courbure) > 0.02) vise = Math.min(vise, Math.sqrt((this.mode.lateral + 0.2) / Math.abs(courbure)));
     this.vise = vise;
 
     // Pédales : la distance derrière qui précède est tenue par l'adaptatif, les virages et les lignes par le freinage prévu.
@@ -506,7 +538,7 @@ export class ConduiteAuto {
     const r = this.regul.conduire(neutre, v, dt, this.contourne || this.double ? ctx.usagers.filter((o) => o !== this.contourne && o !== this.double) : ctx.usagers, ctx.voie);
     this.regul.avis = "";
     const trop = v.u - vise;
-    let decel = trop > 0.25 ? Math.min(FREIN_DOUX, (trop > 0.8 ? FREIN_PREVU * 0.7 : 0) + trop * 0.8) : 0;
+    let decel = trop > 0.25 ? Math.min(FREIN_DOUX, (trop > 0.8 ? this.mode.prevu * 0.7 : 0) + trop * 0.8) : 0;
     const urgent = obs.besoin > FREIN_DOUX;
     if (urgent) decel = Math.min(FREIN_URGENCE, obs.besoin + 1.2);
     else if (obs.besoin > 1.6) decel = Math.max(decel, obs.besoin);
@@ -516,7 +548,8 @@ export class ConduiteAuto {
     if (this.frein < 0.05) this.pedale = 0;
     else this.pedale = borne(this.pedale + ((this.frein + this.accel) * 2.5 * dt) / autorite, 0, (this.frein * 1.2) / autorite);
     const freinage = Math.max(urgent ? borne(this.frein / autorite, 0, 1) : this.pedale, r.freinAvant);
-    let gaz = freinage > 0.005 || trop > 0.4 ? 0 : r.gaz;
+    v.energie?.moderer(Math.max(2.2, this.frein));
+    let gaz = freinage > 0.005 || trop > 0.4 ? 0 : Math.min(this.mode.gaz, r.gaz);
     // Depuis l'arrêt, un filet de gaz pour décoller.
     if (freinage <= 0.005 && v.u < 2 && vise > 1) gaz = Math.max(gaz, 0.12);
     // L'accélérateur du conducteur passe devant, sauf quand la voiture doit ralentir.
