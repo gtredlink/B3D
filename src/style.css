@@ -921,3 +921,15 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 #tactile.orient-portrait .tactile-rapports { position: absolute; right: 0; bottom: calc(100% + 10px); flex-direction: row-reverse; }
 #tactile.orient-portrait.gaz-curseur .tactile-rapports { right: 84px; bottom: 136px; flex-direction: column; }
 @media (max-width: 380px) { #tactile.orient-portrait .tactile-haut { gap: 3px; } #tactile.orient-portrait .tactile-haut button { font-size: .68rem; padding: .25rem .1rem; min-inline-size: 30px; } }
+
+/* --- Onglet Aide */
+#onglet-aide[hidden] { display: none; }
+.aide-rubrique { border-bottom: 1px solid var(--pale); padding: .2rem 0; }
+.aide-rubrique summary { min-height: 44px; display: flex; align-items: center; gap: .4rem; }
+.aide-rubrique summary h2 { margin: 0; }
+.aide-rubrique p { margin: .1rem 0 .6rem; max-width: 72ch; line-height: 1.45; }
+.aide-touches { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; margin-bottom: .7rem; font-size: .88rem; }
+.aide-touches > span { display: inline-flex; align-items: center; gap: .35rem; }
+.aide-touches kbd { font: inherit; font-weight: 700; padding: .1rem .5rem; border-radius: 6px; background: var(--pale); }
+.aide-touches .aide-pad { background: #245ca0; color: #fff; }
+@media (max-width: 640px) and (orientation: portrait) { #menu .onglets { grid-template-columns: repeat(4, 1fr); } #menu .onglets button { font-size: .74rem; padding: .4rem .1rem; white-space: normal; } }

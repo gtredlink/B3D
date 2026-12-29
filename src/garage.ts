@@ -2,6 +2,7 @@
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
+import { anneeCourante } from "./courbeCote.ts";
 import { type Annonce, avancerAnnonce, lireAnnonce, publier } from "./revente.ts";
 import { choixUsine, type ChoixUsine } from "./teintesUsine.ts";
 import { lirePerte, type Perte } from "./epave.ts";
@@ -518,7 +519,7 @@ export class GestionnaireGarage {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     (this.etat.possedes ??= []).push(this.cleVeh(genre, id));
     delete this.etat.carnets?.[this.cleVeh(genre, id)];
-    if (!this.illimite) this.carnet(genre, id).paye = Math.max(0, Math.round(prix));
+    if (!this.illimite) Object.assign(this.carnet(genre, id), { paye: Math.max(0, Math.round(prix)), annee: anneeCourante() });
     this.peindreUsine(genre, id, usine ?? { couleur: null, jantes: null });
     this.sauver();
     return { ok: true };
@@ -584,7 +585,7 @@ export class GestionnaireGarage {
   kilometres(genre: GenreVehicule, id: string): number { return this.etat.carnets?.[this.cleVeh(genre, id)]?.km ?? 0; }
   garderCarnets() { this.sauver(); }
   /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
-  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.trafique; Object.assign(a, c); this.sauver(); }
+  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.trafique; delete a.annee; Object.assign(a, c); this.sauver(); }
   /** Paie et remet à neuf un organe ou un élément électronique, et lui seul. */
   entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec, prix: number): { ok: boolean; raison?: string } {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };

@@ -1,0 +1,62 @@
+/** Onglet Aide : ce qu'on peut faire dans le jeu et comment. Textes courts, traduits comme le reste (`langues/`) ; les commandes viennent des touches du joueur. */
+import type { Action } from "./entrees.ts";
+
+export interface Rubrique { titre: string; actions: readonly Action[]; texte: readonly string[] }
+/** Nom du bouton affiché à l'écran, sur un appareil tactile. */
+export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", carte: "Carte", livraisons: "Colis", camera: "Vue", recentrer: "◎", monter: "+", descendre: "−" };
+export const AIDE: readonly Rubrique[] = [
+  { titre: "Premiers pas", actions: ["menu", "carte"], texte: [
+    "Choisissez un véhicule dans Jouer, puis Rouler. Le menu met toujours le jeu en pause.",
+    "En partie normale, l'argent se gagne et se dépense. En bac à sable, tout est offert et rien ne se gagne : idéal pour essayer.",
+    "Trop difficile ? L'onglet Conduite règle les aides, l'onglet Partie la difficulté.",
+  ] },
+  { titre: "Gagner de l'argent", actions: ["livraisons"], texte: [
+    "La liste des missions propose colis, taxi, bus et secours. Rendez-vous au départ indiqué et arrêtez-vous dans la balise.",
+    "Vous pouvez prendre plusieurs missions ; le GPS suit celle que vous choisissez.",
+    "Colis fragiles et passagers n'aiment ni les chocs ni les freinages brusques. Un gros colis demande un véhicule qui a la place.",
+    "Les épreuves, dans Jouer, prêtent le véhicule et versent une prime par médaille.",
+  ] },
+  { titre: "Carte et GPS", actions: ["carte"], texte: [
+    "Touchez la grande carte pour poser un repère : le GPS trace la route.",
+    "Les filtres montrent stations, garages, vendeurs et relais ; la liste les range du plus proche au plus loin.",
+  ] },
+  { titre: "Acheter et revendre", actions: [], texte: [
+    "Un modèle s'achète neuf ou d'occasion. L'occasion coûte moins cher, mais regardez l'année, les kilomètres et ce qui est à prévoir.",
+    "Un véhicule neuf perd environ 20 % dès sa sortie du garage. Ensuite, son prix dépend de l'âge, des kilomètres et de l'état.",
+    "Pour vendre : liste des véhicules, « Mes véhicules ». La reprise est payée tout de suite ; l'annonce rapporte plus, mais l'offre arrive en roulant.",
+  ] },
+  { titre: "Entretien, pannes et préparation", actions: ["garage"], texte: [
+    "Pneus, freins, vidange et autres pièces s'usent. En retard d'entretien, le véhicule freine et tient moins bien.",
+    "Un voyant s'allume ? Arrêtez-vous à un garage AD, ou à une concession pour une moto : diagnostic, devis, puis vous choisissez.",
+    "Puissance, pneus sport, peinture et livrées se font chez les préparateurs.",
+  ] },
+  { titre: "Carburant et recharge", actions: [], texte: [
+    "Arrêtez-vous à une pompe ou à une borne : le plein se fait tout seul. La station la plus proche est indiquée sous la mini-carte.",
+    "Rouler calmement économise beaucoup : le compteur affiche la consommation et l'autonomie.",
+  ] },
+  { titre: "Accident et dépannage", actions: ["repartir"], texte: [
+    "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage AD annonce ses prix.",
+    "L'assurance, dans Partie, paie une part des réparations. Les accidents font monter votre malus, donc la cotisation.",
+  ] },
+  { titre: "Boîte de vitesses et aides", actions: ["boite", "monter", "descendre"], texte: [
+    "La boîte automatique a trois caractères : Éco, Route et Sport. En manuelle, c'est vous qui passez les rapports.",
+    "ABS, antipatinage et antidérapage se coupent en roulant, sous la mini-carte. Sans eux, dosez vos gestes.",
+    "Freiner fort en braquant allège l'arrière, qui peut partir en glisse. Freinez droit, puis tournez.",
+  ] },
+  { titre: "Régulateur et conduite autonome", actions: ["regul", "autonome"], texte: [
+    "Les boutons n'apparaissent que sur les véhicules équipés. Freiner coupe le régulateur ; accélérer le dépasse sans le couper.",
+    "La conduite autonome suit le GPS, mais reste sous votre surveillance : un geste sur la direction quand elle le demande.",
+  ] },
+  { titre: "À moto", actions: ["freinAr"], texte: [
+    "Freinez avant le virage, puis penchez. Le frein arrière seul stabilise à basse vitesse.",
+    "Pour reculer : à l'arrêt, relâchez le frein puis appuyez de nouveau.",
+  ] },
+  { titre: "Vues, phares et circulation", actions: ["camera", "recentrer", "phares"], texte: [
+    "Changez de vue en roulant ; en vue libre, faites glisser pour regarder autour.",
+    "Un appel de phares invite celui qui traîne devant à se ranger.",
+    "L'onglet Monde règle la circulation, l'heure, la pluie et la carte ; les circuits sont en bac à sable.",
+  ] },
+  { titre: "Sauvegarde", actions: [], texte: [
+    "La partie s'enregistre toute seule sur cet appareil. Pour la reprendre ailleurs, enregistrez-la dans un fichier depuis l'onglet Partie.",
+  ] },
+];

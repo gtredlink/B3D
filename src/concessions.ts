@@ -3,7 +3,7 @@
  * Données pures : le placement est dans `carte/implantations.ts`, le bâtiment dans `modeleConcession.ts`, l'achat dans `showroom.ts`.
  */
 import type { Obstacle } from "./chocs.ts";
-import { prixAuKm, kmAuRang, reperesDe } from "./courbeCote.ts";
+import { facteurAge, prixAuKm, kmAuRang, reperesDe, tirerAnnee } from "./courbeCote.ts";
 import { carnetOccasion, type Carnet, LISTE_ELECS } from "./usure.ts";
 import { ENSEIGNES, MARQUES, type Enseigne } from "./marques.ts";
 import type { FicheMoto } from "./motos.ts";
@@ -142,7 +142,8 @@ function tirerOccasion(f: Fiche, genre: GenreConcession, h: number, prix: (f: Fi
 function coter(f: Fiche, genre: GenreConcession, h: number, base: number, carnet: Carnet, rang: number, etat: number): Occasion {
   const c = reperesDe(genre, f.id, base), avant = carnet.km, pas = base < 10_000 ? 50 : 100;
   carnet.km = Math.max(5_100, Math.round(kmAuRang(c, rang))); for (const e of LISTE_ELECS) carnet.elec[e].use = Math.min(1.4, carnet.elec[e].use * Math.min(2, carnet.km / Math.max(1, avant)));
-  const p = Math.min(base * 0.97, Math.round((prixAuKm(c, carnet.km) * etat) / pas) * pas);
+  carnet.annee = tirerAnnee(genre, f.id, carnet.km);
+  const p = Math.min(base * 0.97, Math.round((prixAuKm(c, carnet.km) * facteurAge(genre, f.id, carnet.annee, carnet.km) * etat) / pas) * pas);
   // Ni la reprise (65 %) ni le remboursement après une perte (70 %) ne dépassent ce qu'on a payé.
   carnet.plafond = Math.min(1, (0.95 * p) / (0.7 * base));
   return { id: f.id, prix: Math.round(p), graine: h, carnet };

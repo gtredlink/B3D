@@ -2,6 +2,12 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.41 (29 décembre 2026)
+
+- Nouvel onglet Aide dans le menu : premiers pas, argent, carte, achat et revente, entretien, carburant, dépannage, boîte et aides, régulateur, moto, vues, sauvegarde ; chaque commande avec sa touche, son bouton de manette ou d'écran.
+- Un véhicule neuf perd environ 20 % de sa valeur dès sa sortie du garage ; ensuite son prix suit la cote selon l'âge, le kilométrage et l'état.
+- Occasions : l'année de mise en circulation est affichée et compte dans le prix.
+
 ## 0.1.40 (29 décembre 2026)
 
 - Revente : tout véhicule du garage se vend depuis « Mes véhicules », sans avoir à le conduire. Reprise payée tout de suite, ou annonce à un particulier, mieux payée : les offres arrivent pendant que vous roulez. Prix selon le kilométrage, l'état, les pannes, l'entretien et la préparation.

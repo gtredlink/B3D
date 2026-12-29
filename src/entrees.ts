@@ -22,6 +22,9 @@ export const DEFAUT: Record<Action, string[]> = {
 const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, carte: 8, menu: 9, boite: 10, recentrer: 11, livraisons: 12, garage: 13, vehicule: 14, phares: 15 };
 /** Bouton de la grande carte tenu : la croix et X commandent le régulateur. Relâché sans rien d'autre, il ouvre la carte. */
 const AVEC_CARTE: Partial<Record<Action, number>> = { regul: 2, regulPlus: 12, regulMoins: 13, regulReprise: 14, regulEcart: 15, voie: 3, autonome: 11 };
+const NOMS_PAD = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Vue", "Menu", "L3", "R3", "✛ ↑", "✛ ↓", "✛ ←", "✛ →"];
+/** Bouton de manette d'une action, vide si elle n'en a pas. */
+export const nomManette = (a: Action) => (BOUTONS[a] !== undefined ? NOMS_PAD[BOUTONS[a]] : AVEC_CARTE[a] !== undefined ? `Vue + ${NOMS_PAD[AVEC_CARTE[a]]}` : "");
 const CLE = "b3d.touches";
 const CLE_STICK = "b3d.stick.1";
 

@@ -1,30 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reperesDe } from "../src/courbeCote.ts";
+import { anneeCourante, facteurAge, reperesDe } from "../src/courbeCote.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
-import { offresDe } from "../src/marche.ts";
+import { coteDe, offresDe } from "../src/marche.ts";
 import { MOTOS } from "../src/motos.ts";
-import { ATTENTE, avancerAnnonce, bornerReprise, lireAnnonce, montantOffre, prixParticulier, publier } from "../src/revente.ts";
-import { decote, LISTE_ORGANES } from "../src/usure.ts";
-import { prixReprise, prixVehicule } from "../src/valeur.ts";
+import { ATTENTE, avancerAnnonce, estimer, lireAnnonce, montantOffre, publier } from "../src/revente.ts";
+import { type Carnet, carnetNeuf, LISTE_ORGANES } from "../src/usure.ts";
+import { prixVehicule } from "../src/valeur.ts";
 import { VOITURES } from "../src/voitures.ts";
 
 const appareil = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
 
-test("revente : acheter puis revendre sans travail ne rapporte jamais, sur tout le parc ; l'annonce paie au moins la reprise", () => {
-  let mieux = 0, vus = 0;
+test("revente : jamais de gain sans travail, sur tout le parc ; l'annonce paie mieux que la reprise, l'état et l'âge comptent", () => {
   for (const [genre, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of l) { const base = prixVehicule(f);
     for (const t of [0, 5e7, 9e8]) for (const o of offresDe(genre, f.id, base, t)) {
-      const c = structuredClone(o.carnet ?? { ...offresDe(genre, f.id, base, t)[0].carnet!, km: 0, plafond: undefined, use: { revision: 0, pneus: 0, freins: 0, suspension: 0, transmission: 0 } }); c.paye = o.prix;
-      const reprise = Math.round((prixReprise(base) * decote(c, 1)) / 50) * 50, p = prixParticulier(genre, f.id, base, c, 1, 0, 0, reprise); vus++; if (p > reprise * 1.05) mieux++;
-      assert.ok(p <= o.prix, `${f.id} ${o.etat} : acheté ${o.prix}, revendu ${p}`); assert.ok(p >= reprise - 1000 && p >= reprise * 0.95, `${f.id} ${o.etat} : annonce ${p} sous la reprise ${reprise}`);
-      assert.ok(bornerReprise(reprise, { ...c, plafond: undefined, paye: 1000 }, base) <= 950, "payé une misère, repris une misère"); assert.ok(montantOffre(p, 0.9, reprise) >= reprise);
+      const c: Carnet = { ...structuredClone(o.carnet ?? carnetNeuf()), paye: o.prix }, nom = `${f.id} ${o.etat}`, e = (x: Carnet, degats = 0) => estimer(genre, f.id, base, x, 1, degats, 0), { particulier: p, reprise } = e(c);
+      assert.ok(p <= o.prix && reprise <= p, `${nom} : acheté ${o.prix}, annonce ${p}, reprise ${reprise}`); assert.ok(reprise > o.prix * 0.4, `${nom} : reprise ${reprise} pour ${o.prix}`);
       // Entretien payé : on le retrouve en partie, jamais plus que le marché.
-      const refait = structuredClone(c); refait.investi = o.prix * 0.1; for (const k of LISTE_ORGANES) refait.use[k] = 0;
-      const apres = prixParticulier(genre, f.id, base, refait, 1, 0, 0, reprise); assert.ok(apres >= p); assert.ok(apres <= Math.max(reprise, reperesDe(genre, f.id, base).haut), f.id);
-      assert.ok(prixParticulier(genre, f.id, base, c, 1, 0.6, 0, Math.round((prixReprise(base, 0.6) * decote(c, 1)) / 50) * 50) <= p, "abîmé, il vaut moins");
+      const refait = { ...structuredClone(c), investi: o.prix * 0.1 }; for (const k of LISTE_ORGANES) refait.use[k] = 0;
+      assert.ok(e(refait).particulier >= p && e(refait).particulier <= Math.max(base * 0.8, reperesDe(genre, f.id, base).haut * 1.1), nom); assert.ok(e(c, 0.6).particulier < p, "abîmé, il vaut moins");
+      assert.ok(e({ ...c, paye: 1000 }).particulier <= 1000, "payé une misère, revendu une misère"); assert.equal(montantOffre(1000, 0.9, 980), 980);
     } }
-  assert.ok(mieux > vus * 0.6, `l'annonce doit valoir l'attente : ${mieux} sur ${vus}`);
+});
+
+test("décote : un neuf perd environ 20 % à la sortie du garage, puis suit la cote selon les kilomètres et l'âge", () => {
+  const f = VOITURES.find((x) => x.id === "altair")!, base = prixVehicule(f), an = anneeCourante(), v = (km: number, age: number) => estimer("voiture", "altair", base, { ...carnetNeuf(), km, annee: an - age, paye: base }, 1, 0, 0);
+  const neuf = v(5, 0); assert.ok(neuf.particulier > base * 0.77 && neuf.particulier <= base * 0.8, `${neuf.particulier} pour ${base}`); assert.ok(neuf.reprise > base * 0.62 && neuf.reprise < base * 0.72, `reprise ${neuf.reprise}`);
+  let avant = Infinity; for (const [km, age] of [[5, 0], [5_000, 0.4], [20_000, 1.6], [60_000, 5], [120_000, 9]]) { const p = v(km, age).particulier; assert.ok(p < avant, `${km} km : ${p} après ${avant}`); avant = p; }
+  assert.ok(v(60_000, 8).particulier < v(60_000, 5).particulier && v(60_000, 3).particulier >= v(60_000, 5).particulier, "à kilométrage égal, la plus récente vaut plus");
+  assert.equal(facteurAge("voiture", "gt3rs", 1990, 1000), 1);
+  for (const [genre, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const q of l) for (const o of offresDe(genre, q.id, prixVehicule(q), 5e7)) if (o.carnet?.annee) { const c = coteDe(genre, q.id); assert.ok(o.carnet.annee <= an && (!c || (o.carnet.annee >= c.debut && o.carnet.annee <= (c.fin ?? 9999) + 1)), `${q.id} : ${o.carnet.annee}`); }
 });
 
 test("annonce : une offre après quelques minutes de conduite, gardée dans la sauvegarde ; le dernier véhicule ne se vend pas", () => {

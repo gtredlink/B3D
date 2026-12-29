@@ -3,7 +3,7 @@
  * jusqu'au « restauré à neuf » (compteur à zéro, aucune panne ; l'usure revient ensuite comme sur les autres).
  */
 import { COTES, type Cote } from "./cotes.ts";
-import { reperesDe } from "./courbeCote.ts";
+import { facteurAge, reperesDe, tirerAnnee } from "./courbeCote.ts";
 import { graineDe, tirages } from "./concessions.ts";
 import { carnetNeuf, carnetOccasion, ELECS, LISTE_ELECS, type Carnet } from "./usure.ts";
 
@@ -11,7 +11,7 @@ type Genre = "voiture" | "moto";
 export type Etat = "neuf" | "restaure" | "belle" | "correcte" | "fatiguee";
 export interface Offre { id: string; etat: Etat; prix: number; /** Absent : neuf. */ carnet?: Carnet }
 export const ETATS: Record<Etat, { nom: string; dire: string }> = {
-  neuf: { nom: "Neuf", dire: "Compteur à zéro" },
+  neuf: { nom: "Neuf", dire: "Compteur à zéro, mais environ 20 % de valeur en moins dès la sortie du garage" },
   restaure: { nom: "Restaurée à neuf", dire: "Tout refait, compteur remis à zéro, aucune panne en vue" },
   belle: { nom: "Très belle", dire: "Suivie, peu roulé, rien à prévoir" },
   correcte: { nom: "Correcte", dire: "Kilométrage normal, un peu d'entretien à venir" },
@@ -35,13 +35,19 @@ export function offresDe(genre: Genre, id: string, base: number, t: number): Off
     const h = tirages((graine ^ Math.imul(k, 0x9e3779b1)) >>> 0), jeu = 0.94 + 0.12 * h(), carnet = carnetOccasion(genre, h, fatigue);
     carnet.km = Math.round(km * (2 - jeu)); for (const e of LISTE_ELECS) carnet.elec[e].use = Math.min(1.4, (carnet.km / ELECS[e][genre]) * (0.9 + 0.3 * h()));
     if (etat === "belle") for (const o of Object.keys(carnet.use) as (keyof Carnet["use"])[]) carnet.use[o] *= 0.6;
-    const p = rond(prix * jeu); carnet.plafond = plafondDe(p, base);
+    carnet.annee = tirerAnnee(genre, id, carnet.km);
+    const p = rond(prix * jeu * facteurAge(genre, id, carnet.annee, carnet.km)); carnet.plafond = plafondDe(p, base);
     return { id, etat, prix: p, carnet };
   };
   const l = [occasion("fatiguee", c.bas, c.kmBas, 1, 1), occasion("correcte", c.moyen, Math.sqrt(c.kmBas * Math.max(1, c.kmHaut)), 0.25, 2)];
-  if (auNeuf) return [...l, { id, etat: "neuf", prix: base }];
+  if (auNeuf) return ranger([...l, { id, etat: "neuf", prix: base }], base);
   const refait = carnetNeuf(); refait.plafond = plafondDe(base, base);
-  return [...l, occasion("belle", c.haut, c.kmHaut, 0, 3), { id, etat: "restaure", prix: base, carnet: refait }];
+  return ranger([...l, occasion("belle", c.haut, c.kmHaut, 0, 3), { id, etat: "restaure", prix: base, carnet: refait }], base);
+}
+/** L'âge tiré au hasard ne renverse pas l'ordre des états : chacun reste moins cher que le suivant. */
+function ranger(l: Offre[], base: number): Offre[] {
+  for (let i = l.length - 2; i >= 0; i--) if (l[i].prix > l[i + 1].prix * 0.97) { l[i].prix = rond(l[i + 1].prix * 0.95); if (l[i].carnet) l[i].carnet!.plafond = plafondDe(l[i].prix, base); }
+  return l;
 }
 /** Ni la reprise (65 %) ni le remboursement après une perte (70 %) ne dépassent ce qu'on a payé. */
 const plafondDe = (prix: number, base: number) => Math.min(1, (0.95 * prix) / (0.7 * base));

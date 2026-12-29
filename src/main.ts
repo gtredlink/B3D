@@ -1,3 +1,4 @@
+import { AIDE, BOUTON_ECRAN } from "./aide.ts";
 import { regrouper } from "./familles.ts";
 import { paletteUsine } from "./teintesUsine.ts";
 import { elementLogo } from "./logos.ts";
@@ -22,10 +23,10 @@ import type { Carte, PointDepart } from "./carte/types.ts";
 import { centreObstacle, chocs, type InfoImpact } from "./chocs.ts";
 import { SystemeDebris } from "./debris.ts";
 import { CircuitFeux, eclaircirVitres } from "./autoMatieres.ts";
-import { bornerReprise, prixParticulier } from "./revente.ts";
+import { estimer } from "./revente.ts";
 import { COMPTEURS, carnetNeuf, carnetOccasion, decote, ECHELLES, type Echelle, effets as effetsUsure, ENTRETIEN_NEUF, LISTE_ELECS, LISTE_ORGANES, type Organe, deraper, frottement, rouler } from "./usure.ts";
 import { appliquerImpactDegats, creerDegats, heurterPareBrise, ECLATEMENT_MOTO, enfoncementChoc, feuxTouches, ROBUSTESSE, SEUIL_TOLE, raclerDegats, reparerDegats } from "./degats.ts";
-import { ACTIONS, Entrees, type Action } from "./entrees.ts";
+import { ACTIONS, Entrees, type Action, nomManette } from "./entrees.ts";
 import {
   CLE_GARAGE,
   appliquerPreparationMoto,
@@ -2315,10 +2316,10 @@ function montrerShowroom(chez?: Concession, sures?: ReturnType<typeof occasionsS
     achat: mode === "bac" ? undefined : {
       credits: () => garageStore.credits, possede: (g, id) => garageStore.possede(g, id), premier: () => garageStore.parc.length === 0 && !garageStore.perte,
       acheter: (g, id, occ, prix, usine) => {
-        const f = g === "moto" ? motoParId(id) : voitureParId(id), res = garageStore.acheterVehicule(g, id, occ?.prix ?? prix ?? prixVehicule(f), usine);
+        const f = g === "moto" ? motoParId(id) : voitureParId(id), premier = garageStore.parc.length === 0, res = garageStore.acheterVehicule(g, id, occ?.prix ?? prix ?? prixVehicule(f), usine);
         if (res.ok && usine) aRefaire = true;
         if (res.ok && occ) { garageStore.remplacerCarnet(g, id, occ.carnet); bosses = occ.bosses ?? 0; }
-        dire(res.ok ? `${f.nom} est à vous` : res.raison!, 2.2);
+        if (res.ok && premier) dire(`${f.nom} est à vous. Pour bien débuter : Menu, onglet Aide`, 6); else dire(res.ok ? `${f.nom} est à vous` : res.raison!, 2.2);
         return res.ok;
       },
       payer: (prix) => garageStore.depenser(prix),
@@ -2344,13 +2345,13 @@ function assurerVehicule() {
   }
   if (k.genre === "moto") selectionnerMoto(k.id); else selectionnerVoiture(k.id);
 }
-/** Prix de reprise d'un véhicule du garage : kilomètres et entretien compris, et dégâts pour celui qu'on conduit. */
+/** Ce que rapporte un véhicule du garage ; les dégâts comptent pour celui qu'on conduit. */
 function revendre(genre: "moto" | "voiture", id: string) {
   if (garageStore.parc.length < 2 || !garageStore.possede(genre, id)) return null;
   const f = genre === "moto" ? motoParId(id) : voitureParId(id), actif = v.genre === genre && v.fiche.id === id, degats = actif ? degatsActifs().total : 0, c = garageStore.carnet(genre, id), { fois } = ECHELLES[echelleUsure], base = prixVehicule(f);
-  const reprise = bornerReprise(Math.round((prixReprise(base, degats) * decote(c, fois)) / 50) * 50, c, base);
+  const { reprise, particulier: estime } = estimer(genre, id, base, c, fois, degats, garageStore.valeurPieces(genre, id));
   return {
-    reprise, estime: prixParticulier(genre, id, base, c, fois, degats, garageStore.valeurPieces(genre, id), reprise), annonce: garageStore.annonce(genre, id), annoncer: (oui: boolean) => garageStore.annoncer(genre, id, oui),
+    reprise, estime, annonce: garageStore.annonce(genre, id), annoncer: (oui: boolean) => garageStore.annoncer(genre, id, oui),
     vendre: (prix: number) => {
       if (!garageStore.vendreVehicule(genre, id, prix)) return;
       if (actif) { reparerVehicule(v, true); assurerVehicule(); } garder(); dire(`${f.nom} vendu ${euros(prix)}`, 2.5);
@@ -2419,7 +2420,7 @@ $("campagne-fichier").onclick = () => $("ouvrir-fichier").click();
 $("campagne-bac").onclick = () => { $("campagne").hidden = true; changerMode("bac"); menu(); };
 
 // --- Onglets
-const ONGLETS = { jouer: "Jouer", monde: "Monde", conduite: "Conduite", partie: "Partie", image: "Image et son", commandes: "Commandes" } as const;
+const ONGLETS = { jouer: "Jouer", monde: "Monde", conduite: "Conduite", partie: "Partie", image: "Image et son", commandes: "Commandes", aide: "Aide" } as const;
 type Onglet = keyof typeof ONGLETS;
 let onglet: Onglet = lus.onglet in ONGLETS ? lus.onglet : "jouer";
 /** Pendant une épreuve, le véhicule, le monde et la partie sont fixés. */
@@ -2427,6 +2428,27 @@ const ongletsVisibles = () => (Object.keys(ONGLETS) as Onglet[]).filter((o) => !
 function changerOnglet(o: Onglet) {
   onglet = o; garder(); montrerOnglet();
   ($("menu").querySelector(".panneau") as HTMLElement).scrollTop = 0;
+}
+/** Rubriques d'aide, la première ouverte ; chaque commande avec sa touche du moment et son bouton de manette. */
+function montrerAide() {
+  const p = $("onglet-aide"), ouvertes = new Set([...p.querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.rubrique)), vide = !p.childElementCount;
+  p.replaceChildren(...AIDE.map((r, i) => {
+    const d = document.createElement("details"), s = document.createElement("summary"), h = document.createElement("h2"); d.className = "aide-rubrique"; d.dataset.rubrique = String(i); d.open = vide ? i === 0 : ouvertes.has(String(i));
+    h.textContent = r.titre; s.append(h); d.append(s, ...r.texte.map((t) => { const q = document.createElement("p"); q.textContent = t; return q; }));
+    if (r.actions.length) {
+      const l = document.createElement("div"); l.className = "aide-touches";
+      for (const a of r.actions) {
+        // Au doigt, le bouton de l'écran remplace la touche ; la manette ne se montre là que si elle est branchée.
+        const tactile = entrees.mobile.supportTactile, touche = entrees.touches[a][0], ecran = tactile ? BOUTON_ECRAN[a] ?? "" : touche ? nomTouche(touche) : "", pad = tactile && !entrees.manette ? "" : nomManette(a);
+        if (!ecran && !pad) continue;
+        const z = document.createElement("span"), n = document.createElement("span"); n.textContent = ACTIONS[a]; z.append(n);
+        for (const [nom, classe] of [[ecran, ""], [pad, "aide-pad"]]) if (nom) { const k = document.createElement("kbd"); k.className = classe; k.textContent = nom; z.append(k); }
+        l.append(z);
+      }
+      d.append(l);
+    }
+    return d;
+  }));
 }
 function montrerOnglet() {
   const l = ongletsVisibles(), actif = l.includes(onglet) ? onglet : l[0];
@@ -2437,6 +2459,7 @@ function montrerOnglet() {
     return b;
   }));
   for (const o of Object.keys(ONGLETS)) $(`onglet-${o}`).hidden = o !== actif;
+  if (actif === "aide") montrerAide();
 }
 
 const MODES: Record<Mode, [string, string]> = {
