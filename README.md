@@ -23,6 +23,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Boucle de l'Eifel** (bac à sable seulement) : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer. Trois départs : arrêté, lancé, ou « Tour touriste » depuis le parking (barrières, cônes, chrono du pont au portique sur 19,05 km, sortie vers le parking). Circulation en option, de légère à ultra dense, avec des pilotes prudents, réalistes ou imprudents.
 - **Karting des Trois Ormes** (bac à sable seulement) : 1,5 km en sens horaire, kart de location 14 ch prêté sur place, jusqu'à 12 autres karts réglables (nombre, allure, conduite) et courses de 3, 5 ou 10 tours.
+- **Circuit du Vermandois** (bac à sable seulement) : 2,6 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements herbe et gravier, piles de pneus, paddock et ombrières ; départs arrêté, lancé et dans les stands, chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
+- **Circuit du Tardenois** (bac à sable seulement) : 3,3 km en sens horaire dans le sud de l'Aisne, relief vallonné (~30 m de dénivelé), dégagements herbe et gravier, piles de pneus, voie des stands et bâtiments proches ; départs arrêté, lancé et dans les stands, chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté). En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
 - **Bus et transport scolaire** : trois lignes publiques et une tournée scolaire (ramassage le matin, retour l'après-midi), bus urbain ou car prêté. On se range au quai, les portes s'ouvrent seules, on repart après la montée ; ponctualité et douceur sont primées, un arrêt manqué se passe d'un bouton. Les arrêts sont posés par règles (`src/lignesBus.ts`), jamais en coordonnées.
@@ -163,6 +165,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Arnfeld Kobalt 400 | Compacte | 5 cyl 2.5 Turbo 400 ch • Intégrale | 398 ch | 1575 kg |
 | Marlowe Chamois 1300 | Classique | 4 cyl 1.3 atmo • Traction | 76 ch | 690 kg |
 | Arvenne Berlinette 1600 | Classique | 4 cyl 1.6 • Propulsion arrière | 125 ch | 715 kg |
+| Arvenne Berlinette 250 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 252 ch | 1103 kg |
+| Arvenne Braise 220 | Citadine | Électrique 220 ch • Traction | 220 ch | 1479 kg |
 | Fairbrook Palomino 68 | Classique | V8 6.4 • Propulsion | 285 ch | 1580 kg |
 | Tsukimori Hachi 1600 | Classique | 4 cyl 1.6 16S • Propulsion | 124 ch | 940 kg |
 | Arnfeld Ur-Kobalt Spéciale | Classique | 5 cyl 2.1 Turbo 480 ch • Intégrale | 480 ch | 1090 kg |
@@ -373,6 +377,15 @@ node outils/tourKart.ts 0.97 2     # pointe, reprise et freinage du kart, puis d
 ```
 
 Le kart (`src/karts.ts`) reste hors du catalogue : ni vente, ni circulation. Ses particularités (`kart` dans la fiche) sont lues par `src/physique/voiture.ts` sans effet sur les voitures.
+
+### Circuits du Vermandois et du Tardenois : données et régénération
+
+Deux petits circuits réels proposés sous un nom inventé : tracé et bâtiments proches tirés d'OpenStreetMap (© les contributeurs, ODbL), bacs à gravier, pneus et aménagements de paddock calés sur l'orthophotographie publique BD ORTHO, relief RGE ALTI au pas de 1 m via Géoplateforme (© IGN, Licence Ouverte 2.0) [données modifiées]. Ces mentions s'affichent dans le menu et doivent y rester. Longueurs mesurées à l'axe après lissage : **2 600 m** pour le Circuit du Vermandois (configuration complète de 2014, ~2 700 m annoncés, écart −3,7 %) et **3 297 m** pour le Circuit du Tardenois (~3 500 m annoncés, écart −5,8 %).
+
+```sh
+node outils/carteCircuit.ts --profil=vermandois --telecharger cache-vermandois public/cartes/vermandois
+node outils/carteCircuit.ts --profil=tardenois --telecharger cache-tardenois public/cartes/tardenois
+```
 
 ## Licence
 

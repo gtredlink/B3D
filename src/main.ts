@@ -77,7 +77,7 @@ import { OmbreContact } from "./ombres.ts";
 import { naviguer } from "./manette.ts";
 import { affluence, avancerHeure, DUREES_CYCLE, MODES_HEURE, texteHeure, type ModeHeure } from "./heure.ts";
 import { PanneauRegulateur } from "./panneauRegulateur.ts";
-import { ecrireMessage, type Niveau, type Temoin } from "./temoins.ts";
+import { ecrireMessage, svgVoyant, type Niveau, type Temoin } from "./temoins.ts";
 import { AppuiLong, equipementDe, Regulateur, type LecteurVoie } from "./physique/regulateur.ts";
 import { creerLecteurVoie, creerOeil, vueVoie } from "./carte/voies.ts";
 import { MaintienVoie } from "./physique/maintienVoie.ts";
@@ -91,7 +91,7 @@ import { MODES_BOITE, type ModeBoite } from "./physique/boite.ts";
 import { AUTO_DORIGINE, MemoireBoite } from "./boiteOrigine.ts";
 import { type Concession, concessionSous, occasionDe } from "./concessions.ts";
 import { choixConseille, etablirDevis, type LigneDevis, nomElement, totalDevis, URGENCES } from "./devis.ts";
-import { elecsDe, NOMS_VOYANTS, Pannes, presser, SANS_ENNUI, vieillir, type Voyant, voyantsDe } from "./pannes.ts";
+import { elecsDe, NOMS_VOYANTS, VOYANTS_ROUGES, Pannes, presser, SANS_ENNUI, vieillir, type Voyant, voyantsDe } from "./pannes.ts";
 import { irreparable, pertePossible, reglerPerte } from "./epave.ts";
 import { creerVueEpave } from "./vueEpave.ts";
 import { garageDirect, parDistance, pointArrivee, texteDistance, type Destination } from "./acces.ts";
@@ -468,17 +468,17 @@ function suivrePannes(dt: number, m: number) {
   if (m > 0 && m < 20) vieillir(c, m, v.genre, fois, elecs);
   v.ennuis = pannes.suivre(dt, c, { gaz: pedales.gaz, frein: Math.max(pedales.freinAvant, pedales.freinArriere, pedales.freinMain), lateral: v.accelLat, rapport: v.rapport, electrique: v.electrique, sansBoite: sansEmbrayage(v.fiche), elecs });
   if (pannes.craque) { son.choc(0.6, { matiere: "sol" }); entrees.vibrer(0.3, 0.6, temps); }
-  voyants = voyantsDe(c, elecs, v.electrique);
+  const abime = degatsActifs(); voyants = voyantsDe(c, elecs, v.electrique, abime.moteurCasse || abime.avant > 0.45);
   const cle = `${v.fiche.id}:${voyants.join()}`;
   if (cle !== voyantsDits && !equipementQuand && temps > equipementFin) {
     const deja = voyantsDits.startsWith(`${v.fiche.id}:`) ? voyantsDits : "", neufs = voyants.filter((k) => !deja.includes(k)); voyantsDits = cle;
     if (neufs.length) dire(`Voyant allumé : ${neufs.map((k) => NOMS_VOYANTS[k]).join(", ")}. Faites faire un diagnostic au garage`, 4);
   }
 }
-let voyantsVus = "";
+let voyantsVus = "", voyantsForces: Voyant[] | null = null; // forcés : essais d'affichage en développement
 function afficherVoyants() {
-  const cle = pause || panneauOuvert() ? "" : voyants.join(); if (cle === voyantsVus) return;
-  voyantsVus = cle; $("voyants").hidden = !cle; $("voyants").replaceChildren(...(cle ? voyants.map((k) => balise("span", NOMS_VOYANTS[k])) : []));
+  if (voyantsForces) voyants = voyantsForces; const cle = pause || panneauOuvert() ? "" : voyants.join(); if (cle === voyantsVus) return;
+  voyantsVus = cle; $("voyants").hidden = !cle; $("voyants").replaceChildren(...(cle ? voyants.map((k) => { const e = balise("span", ""); e.innerHTML = svgVoyant(k); e.title = NOMS_VOYANTS[k]; e.setAttribute("aria-label", `Voyant ${NOMS_VOYANTS[k]}`); if (VOYANTS_ROUGES.includes(k)) e.className = "rouge"; return e; }) : [])); placerMessage();
 }
 function suivreRoute(dt: number) {
   trajet.suivre(v, v.chute ? 0 : v.vitesse * dt);
@@ -1199,7 +1199,7 @@ function reconstruireVehiculeActif() {
   syncCargaison();
 }
 
-let finMessage = 0;
+let finMessage = 0, hautDroite = 0;
 /** Jauge affichée roue avant levée : curseur = cabrage, vert = zone à tenir, rouge = derrière le point d'équilibre. */
 const jaugeWheeling = $("jauge-wheeling");
 function montrerJaugeWheeling() {
@@ -1212,7 +1212,13 @@ function montrerJaugeWheeling() {
 /** Le message suit la mini-carte, dont la taille et la place changent avec l'écran, la vue et le nombre de lignes dessous. */
 function placerMessage() {
   const h = $("hud").getBoundingClientRect(), z = hud.zoneMinimap, m = $("message"); if (!z.h) return;
-  m.style.setProperty("--message-x", `${Math.round(h.left + z.x)}px`); m.style.setProperty("--message-y", `${Math.round(h.top + hud.basMinimap)}px`);
+  const s = document.documentElement.style, vus = $("voyants"); let y = h.top + hud.basMinimap;
+  // Téléphone tenu droit : quelques boutons descendent sous la mini-carte, on passe dessous.
+  if (innerWidth < innerHeight) for (const b of document.querySelectorAll<HTMLElement>(".tactile-haut .tactile-secours, #btn-plein-tactile, #btn-pivoter")) { const r = b.getBoundingClientRect(); if (r.height && r.left < h.left + z.x + z.w && r.bottom > y - 4) y = r.bottom + 6; }
+  const dy = vus.hidden ? 0 : vus.offsetHeight + 6;
+  s.setProperty("--message-x", `${Math.round(h.left + z.x)}px`); s.setProperty("--message-l", `${Math.round(z.w)}px`); s.setProperty("--voyants-y", `${Math.round(y)}px`); s.setProperty("--message-y", `${Math.round(y + dy)}px`);
+  // Vue embarquée ou petit écran : cartouche réduit à la largeur de la mini-carte, pour laisser la route et le montant du pare-brise dégagés.
+  m.classList.toggle("serre", camera.interieure || innerHeight < 560 || innerWidth < 620);
 }
 function dire(t: string, duree = 1.8, temoin?: Temoin, niveau?: Niveau) {
   const m = $("message");
@@ -1552,8 +1558,23 @@ function rendreLivraisons() {
   };
   $("liv-bus").replaceChildren(...bus.panneau(() => v, rendreLivraisons, () => { basculerLivraisons(false); mettrePause(false); }));
   $("liv-secours").replaceChildren(...secours.panneau(v, rendreLivraisons, () => { basculerLivraisons(false); mettrePause(false); }));
-  $("liv-taxis").replaceChildren(...livraisons.taxis.map(carteOffre));
-  $("liv-offres").replaceChildren(...livraisons.offres.map(carteOffre));
+  // Ce que le véhicule peut prendre d'abord : une moto ne voit pas en tête les colis XL.
+  const possibles = (l: readonly MissionLivraison[]) => [...l].sort((a, b) => Number(peutEmbarquer(b, livraisons.actives, cap).ok) - Number(peutEmbarquer(a, livraisons.actives, cap).ok));
+  $("liv-taxis").replaceChildren(...possibles(livraisons.taxis).map(carteOffre));
+  $("liv-offres").replaceChildren(...possibles(livraisons.offres).map(carteOffre));
+  trierMissions();
+}
+
+/** Une famille de missions à la fois : les colis étaient tout en bas d'une longue liste. */
+const ONGLETS_MISSIONS = [["offres", "Colis"], ["taxis", "Taxi"], ["bus", "Bus"], ["secours", "Secours"]] as const;
+let ongletMissions: (typeof ONGLETS_MISSIONS)[number][0] = "offres";
+function trierMissions() {
+  $("liv-onglets").replaceChildren(...ONGLETS_MISSIONS.map(([k, nom]) => {
+    const b = document.createElement("button"), actif = k === ongletMissions; $(`liv-${k}`).hidden = !actif;
+    b.type = "button"; b.textContent = `${nom} (${$(`liv-${k}`).children.length})`; b.setAttribute("aria-pressed", String(actif));
+    b.onclick = () => { ongletMissions = k; trierMissions(); $("liv-onglets").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(); };
+    return b;
+  }));
 }
 
 $("fermer-livraisons").onclick = () => basculerLivraisons(false);
@@ -2834,6 +2855,15 @@ function effetsRoues(dt: number) {
       effets.souffler(k.x, y, k.z, vers, EAU);
     }
   });
+  // Erreurs des pilotes de circuit : fumée et gomme laissée sur la piste.
+  if (traficActif instanceof TraficCircuit) traficActif.usagers.forEach((o, q) => {
+    if (!((o.glisse ?? 0) > 0.25) || Math.hypot(o.x - v.x, o.z - v.z) > 160) return;
+    const so = Math.sin(o.cap), co = Math.cos(o.cap), recule = (o.lacet ? -0.62 : 0.62) * o.dL;
+    for (const cote of [-0.8, 0.8]) {
+      const x = o.x + so * recule + co * cote * o.dl, z = o.z - co * recule + so * cote * o.dl, y = solVu(x, z);
+      effets.trace(x, y, z, o.cap, 100 + q * 2 + (cote > 0 ? 1 : 0)); if (h() < 0.6 * o.glisse!) effets.souffler(x, y + 0.1, z, [h() - 0.5, 0.6 + h(), h() - 0.5], mouille ? EAU : FUMEE);
+    }
+  });
   if (v.frottement > 0 && v.vitesse > 4) {
     const q = 0.25 * Math.sign(v.roulis), x = v.x + c * q, z = v.z + s * q;
     effets.souffler(x, solVu(x, z) + 0.05, z, [h() - 0.5, 0.6, h() - 0.5], ETINCELLE);
@@ -3322,7 +3352,7 @@ function image(t: number) {
   allumerFeux(monde.nuit);
   if (traficActif instanceof TraficReseau) monde.mettreFeux(traficActif.temps);
   monde.pleinPhare = pleinPhare; entrees.mobile.afficherPhares(true, pleinPhare);
-  if (traficActif instanceof TraficReseau) traficActif.appel = pleinPhare && (vivants & 3) !== 0;
+  if (traficActif instanceof TraficReseau || traficActif instanceof TraficCircuit) traficActif.appel = pleinPhare && (vivants & 3) !== 0;
   if (modeHeure !== "jour") monde.eclairer(v.x, v.y, v.z, v.cap, v.gabarit.demiLongueur + 0.1, carteActive.lampadaires ?? [], temps, vivants & 3);
   if (modeHeure !== "jour") {
     const l = tousUsagers;
@@ -3378,7 +3408,8 @@ function image(t: number) {
     // La première mesure peut arriver après l'ouverture du menu : la barre de test apparaît alors d'elle-même.
     if (d && entrees.mobile.capteurEtat === "actif" && $("mobile-jauge-tilt").hidden) menu();
   }
-  if (finMessage && t <= finMessage) placerMessage();
+  if ((finMessage && t <= finMessage) || !$("voyants").hidden) placerMessage();
+  if (hud.basDroite !== hautDroite) { hautDroite = hud.basDroite; document.documentElement.style.setProperty("--haut-droite", `${Math.round(hautDroite + $("hud").getBoundingClientRect().top)}px`); }
   if (finMessage && t > finMessage) { $("message").classList.remove("vu"); finMessage = 0; }
   if ((telemetrie += dt) > 0.1) {
     telemetrie = 0;
@@ -3434,6 +3465,7 @@ if (import.meta.env.DEV) Object.assign(window, {
     camera, arrivee, secours, bus, agir, teleporterA, lieuxSurCarte, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, PISTE, projeter,
     lireSol: (x: number, z: number) => lireVu(x, z),
     get tour() { return tour; }, recommencerTour, changerMode,
+    dire, voyantsEssai: (l: Voyant[]) => { voyantsForces = l; },
     etat: () => ({ ips, msPhys, chrono: tour?.temps ?? 0, meilleur: (tour?.meilleur?.temps ?? 0) / 1000, pause, degats: degatsActifs() }),
   },
 });

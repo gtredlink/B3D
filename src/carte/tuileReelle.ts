@@ -36,8 +36,19 @@ export interface TraceCircuit {
   ponts: [number, number, number, number, number, number][];
   /** Piste de karting : étroite, vibreurs courts, barrières basses et stands à la place des glissières routières. */
   karting?: AmenagementKarting;
+  /** Petits circuits auto-moto : bacs à gravier, piles de pneus, voie des stands, paddock et bâtiments proches. */
+  abords?: AbordsCircuit;
 }
 export type GenreBoite = "accueil" | "local" | "tente" | "auvent" | "hangar" | "boxes" | "pylone";
+export interface AbordsCircuit {
+  pneus: number[][];
+  barrieres?: number[][];
+  annexes: ["asphalte" | "gravier" | "peint", number, number[]][];
+  boites: [GenreBoite, number, number, number, number, number, number][];
+  stands: [number, number, number];
+  /** Plages où la glissière routière s'ouvre (accès stands ou bac à gravier) : [s0, s1, cote]. */
+  ouvertures?: [number, number, 1 | -1][];
+}
 /** Aménagements d'une piste de karting, lignes brisées x, z à la suite, en 1/10 m. */
 export interface AmenagementKarting {
   /** Blocs plastiques de la clôture et des séparateurs, puis piles de pneus à l'extérieur des virages. */

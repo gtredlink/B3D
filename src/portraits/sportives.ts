@@ -31,8 +31,19 @@ function pharePot(o: Outils, x: number, y: number, d: number, r: number, t: numb
     for (let i = 0; i < v.count; i++) { const u = 0.5 - v.getY(i), k = r * 1.08 * Math.sqrt(Math.max(0, 1 - u * u)); q.set(v.getX(i) * k, v.getZ(i) * k, 0).applyMatrix4(pose); const h0 = y + r * 1.08 * Math.cos(t); v.setXYZ(i, q.x, q.y + (h0 - y) - k * Math.cos(t) + (crete - h0) * u * (2 - u), q.z + L * u); }
     g.computeVertexNormals(); so.geo(g, M.PEINTURE, couleur, new THREE.Matrix4());
     const poser = (h: THREE.BufferGeometry, mat: number, coul: number, dz: number) => so.geo(h, mat, coul, pose.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, dz)));
-    poser(new THREE.TorusGeometry(r, r * 0.085, 6, 22), M.CHROME, CHROME, 0);
-    poser(new THREE.CircleGeometry(r * 0.95, 20).rotateY(Math.PI), M.CHROME, 0x9aa5b2, -0.004); poser(new THREE.CircleGeometry(r * 0.74, 18).rotateY(Math.PI), M.PHARE, 0xdfe6ee, -0.007); poser(new THREE.CircleGeometry(r * 0.26, 12).rotateY(Math.PI), M.CHROME, 0xb8c1cc, -0.010);
+    // Cerclage chromé fin, réflecteur creux et clair, projecteur au fond, reflet sur le verre.
+    const bol = (rayon: number, fond: number, mat: number, coul: number, dz: number) => {
+      const b = new THREE.SphereGeometry(1, 16, 3, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(rayon, rayon, fond), ix = b.index!;
+      for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, a); }
+      const n = b.getAttribute("normal"); for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+      poser(b, mat, coul, dz);
+    };
+    poser(new THREE.TorusGeometry(r, r * 0.09, 4, 20), M.CHROME, CHROME, 0);
+    bol(r * 0.94, r * 0.22, M.CHROME, 0xe4ebf4, -0.006);
+    poser(new THREE.TorusGeometry(r * 0.50, r * 0.07, 3, 14), M.CHROME, 0x59636f, 0.002);
+    poser(new THREE.SphereGeometry(r * 0.40, 12, 3, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 1, 0.55), M.PHARE, 0x6e95bd, 0.010);
+    poser(new THREE.CircleGeometry(r * 0.12, 10).rotateY(Math.PI), M.PHARE, 0xf4f8ff, -0.016);
+    poser(new THREE.TorusGeometry(r * 0.72, r * 0.035, 4, 12, Math.PI * 0.45).rotateZ(Math.PI * 0.28), M.CHROME, 0xffffff, -0.012);
   }
 }
 /** Arête du nez : la tôle avance de `a` sur l'axe à la hauteur `y0`, et la ligne remonte en V de `pente` par mètre vers les phares. */
@@ -593,8 +604,9 @@ export const SPORTIVES: Record<string, Portrait> = {
   heritage: { archesPleines: true,
     pli: 0.006,
     ailes: [0.034, 0.11],
+    torpilles: { crete: [[0, 0.48], [0.08, 0.545], [0.17, 0.63, 0.06], [0.30, 0.79, 0.09], [0.45, 0.875, 0.12], [0.75, 0.925, 0.25], [1.10, 0.955, 0.3], [1.55, 0.955]], ecart: [[0, 0.57], [0.6, 0.585, 0.3], [1.55, 0.66]], pied: 0.165, retombee: 0.10 },
     // Restauration à l'ancienne : phares ronds couchés dans le bout des ailes, pare-chocs fins, clignotants dessous, joncs chromés, poupe fuyante, deux sorties au centre.
-    profil: [[0, 0.500], [0.04, 0.580, 0.03], [0.15, 0.655, 0.08], [0.55, 0.752, 0.25], [1.05, 0.840, 0.25], [1.476, 0.905, 0.04], [1.947, 1.232, 0.10], [2.28, 1.280, 0.30], [2.60, 1.266, 0.35], [2.90, 1.205, 0.35], [3.15, 1.106, 0.30], [3.36, 1.002, 0.25], [3.60, 0.888, 0.25], [3.83, 0.785, 0.2], [4.02, 0.694, 0.12], [4.14, 0.625, 0.05], [4.21, 0.560, 0.03], [4.25, 0.480]],
+    profil: [[0, 0.500], [0.04, 0.580, 0.03], [0.15, 0.655, 0.08], [0.55, 0.722, 0.25], [1.05, 0.800, 0.3], [1.476, 0.905, 0.04], [1.947, 1.232, 0.10], [2.28, 1.280, 0.30], [2.60, 1.266, 0.35], [2.90, 1.205, 0.35], [3.15, 1.106, 0.30], [3.36, 1.002, 0.25], [3.60, 0.888, 0.25], [3.83, 0.785, 0.2], [4.02, 0.694, 0.12], [4.14, 0.625, 0.05], [4.21, 0.560, 0.03], [4.25, 0.480]],
     ceinture: [[0, 0.50], [0.10, 0.572, 0.05], [0.285, 0.632, 0.04], [0.350, 0.765, 0.03], [0.42, 0.815, 0.08], [0.75, 0.848, 0.3], [1.18, 0.864, 0.3], [1.75, 0.862, 0.3], [2.40, 0.860, 0.3], [2.95, 0.866, 0.3], [3.35, 0.862, 0.25], [3.65, 0.808, 0.25], [3.95, 0.700, 0.2], [4.14, 0.605, 0.05], [4.25, 0.47]],
     vitres: [[1.720, 0.880], [2.010, 1.168], [2.14, 1.200], [2.45, 1.200], [2.72, 1.172], [2.92, 1.112], [3.09, 1.022], [3.205, 0.935], [3.20, 0.898], [3.12, 0.878]],
     montants: [[2.625, 2.735, 0.024], [1.965, 2.075, 0.008]], porte: 2.62, jonc: CHROME, cintre: [0.25, 0.08],
@@ -603,21 +615,24 @@ export const SPORTIVES: Record<string, Portrait> = {
       const { zone, trait, flanc, cr } = o, caisse = o.ca.couleur;
       // Barrette sous les phares : veilleuse blanche, clignotant orange qui tourne sur l'aile.
       const bas: Pt[] = rect(-0.1, 0.46, 0.4, 0.7);
-      zone(-1, { face: [[0.36, 0.468], [1.1, 0.468], [1.1, 0.562], [0.36, 0.562]], cote: bas }, M.CHROME, 0xb7bdc5);
-      zone(-1, { face: [[0.415, 0.485], [0.565, 0.485], [0.565, 0.550], [0.415, 0.550]], cote: bas }, M.PHARE, BLANC);
-      zone(-1, { face: [[0.575, 0.485], [1.1, 0.485], [1.1, 0.550], [0.575, 0.550]], cote: bas }, M.CLIGNO, 0xe8780e);
+      zone(-1, { face: [[0.355, 0.478], [1.1, 0.478], [1.1, 0.592], [0.355, 0.592]], cote: bas }, M.CHROME, 0xb7bdc5);
+      zone(-1, { face: [[0.368, 0.490], [0.522, 0.490], [0.522, 0.580], [0.368, 0.580]], cote: bas }, M.PHARE, 0xe4ecf6);
+      zone(-1, { face: [[0.534, 0.490], [1.1, 0.490], [1.1, 0.580], [0.534, 0.580]], cote: bas }, M.CLIGNO, 0xe8780e);
+      // Strie du verre.
+      for (const x of [0.445]) zone(-1, { face: rect(x, x + 0.006, 0.492, 0.578), cote: bas }, M.CHROME, 0xa9b4c2);
       // Nez peint d'une barrette à l'autre, joint de capot, pare-chocs à filet noir dessous.
-      trait(-1, [[-0.1, 0.548], [0.36, 0.548]], 0.006, M.PLASTIQUE, sombre(caisse, 0.35));
-      trait(-1, [[-0.1, 0.448], [1.1, 0.448]], 0.016, M.LAQUE, NOIR, rect(-0.1, 0.58, 0.3, 0.6));
+      trait(-1, [[-0.1, 0.448], [1.1, 0.448]], 0.008, M.PLASTIQUE, sombre(caisse, 0.45), rect(-0.1, 0.58, 0.3, 0.6));
       // Prise fine sous le pare-chocs, antibrouillards, lèvre noire.
       zone(-1, { face: [[-0.1, 0.205], [0.56, 0.205], [0.60, 0.285], [-0.1, 0.285]] }, M.PLASTIQUE, NOIR);
       zone(-1, { face: [[0.64, 0.210], [0.80, 0.220], [0.80, 0.290], [0.66, 0.285]] }, M.PLASTIQUE, NOIR);
       zone(-1, { cote: [[-0.1, 0.02], [0.56, 0.02], [0.56, 0.150], [-0.1, 0.165]] }, M.PLASTIQUE, NOIR);
       cr.plaque(-1, 0.345, 0.26, 0.050, P.PC_AV);
-      // Capot : deux arêtes, bouchon de réservoir au milieu, grille d'auvent.
-      zone(-1, { dessus: [[0.30, 0.10], [0.312, 0.10], [0.53, 1.20], [0.515, 1.20]] }, M.PEINTURE, sombre(caisse, 0.55));
-      zone(-1, { dessus: Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return [Math.cos(a) * 0.070, 0.80 + Math.sin(a) * 0.055] as Pt; }) }, M.LAQUE, 0x1a1c20);
-      zone(-1, { dessus: [[-0.1, 1.10], [0.24, 1.10], [0.24, 1.14], [-0.1, 1.14]] }, M.PLASTIQUE, NOIR);
+      // Capot : joints du phare au coin du pare-brise, bouchon de réservoir noir au milieu, grille au pied du pare-brise.
+      zone(-1, { dessus: [[0.376, 0.14], [0.383, 0.14], [0.462, 1.44], [0.454, 1.44]] }, M.PLASTIQUE, NOIR);
+      const bouchon = (r: number) => Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return [Math.cos(a) * r, 0.95 + Math.sin(a) * r] as Pt; });
+      zone(-1, { dessus: bouchon(0.078) }, M.CHROME, 0xd3d8de); zone(-1, { dessus: bouchon(0.060) }, M.PLASTIQUE, 0x050506);
+      zone(-1, { dessus: [[-0.1, 1.29], [0.30, 1.29], [0.30, 1.37], [-0.1, 1.37]] }, M.PLASTIQUE, NOIR);
+      for (const d of [1.324]) zone(-1, { dessus: [[-0.1, d], [0.28, d], [0.28, d + 0.01], [-0.1, d + 0.01]] }, M.CHROME, 0x8b929b);
       flanc(-1, [[1.26, 0.170], [2.86, 0.170], [2.86, 0.186], [1.26, 0.186]], M.CHROME, 0xb7bdc5); jupe(o, 1.26, 2.86, 0.160, M.PLASTIQUE, NOIR);
       // Grille moteur au pied de la lunette.
       zone(1, { dessus: [[-0.1, 0.65], [0.40, 0.65], [0.38, 0.46], [-0.1, 0.44]] }, M.PLASTIQUE, NOIR);
@@ -635,7 +650,7 @@ export const SPORTIVES: Record<string, Portrait> = {
       cr.plaque(1, 0.405, 0.26, 0.056, P.PC_AR);
     },
     pieces: (o) => {
-      pharePot(o, 0.650, 0.694, 0.318, 0.104, 0.42, 0.50, 0.834);
+      pharePot(o, 0.585, 0.722, 0.200, 0.112, 0.42, 0.26, 0.852);
       // Butoirs chromés du pare-chocs arrière.
       for (const x of [0.345]) pave(o, x, 0.470, 4.205, 0.050, 0.170, 0.055, M.ALU, 0xd3d8de);
       for (const x of [0.065]) o.sortie(x, 0.235, 0.045, 0.07);

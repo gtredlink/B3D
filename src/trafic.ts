@@ -38,7 +38,7 @@ export const TYPES: Gabarit[] = [
   auto("gti7", 4, 26, 2.2), auto("tarn32", 0.8, 27, 2.5), auto("gti", 1, 27, 2.6), auto("shizuku", 1.5), auto("shizuku_r", 0.5), auto("ambassade", 4), auto("berline_l6", 4, 27, 2.2), auto("eclair_sr", 4, 26, 2.4), auto("quadri", 1, 28, 2.6), auto("altair", 1, 28, 2.6),
   auto("yamaneko", 7), auto("massif", 6), auto("eclair_y", 4, 26, 2.2), auto("foudre_x", 1, 27, 2.4), auto("fjord", 5), auto("tribu", 5, 24, 1.5), auto("avant_rs", 1, 28, 2.6),
   auto("facteur", 6, 23, 1.4), auto("atelier", 5, 22, 1.3), auto("baroudeur", 1, 25, 2), auto("mulet", 2, 23, 1.4), auto("4x4", 2, 23, 1.6),
-  auto("mx", 2, 26, 2.2), auto("brise", 1, 26, 2.2), auto("coupe", 2, 27, 2.4), auto("isar343", 1, 28, 2.7), auto("kitsune_240", 0.5, 26, 2.2), auto("gt3rs", 0.6, 29, 3), auto("heritage", 0.4, 28, 2.8), auto("belcanto", 0.3, 29, 3), auto("cantata", 0.05, 28, 2.7),
+  auto("berlinette250", 0.6, 28, 2.7), auto("braise", 0.8, 26, 2.3), auto("mx", 2, 26, 2.2), auto("brise", 1, 26, 2.2), auto("coupe", 2, 27, 2.4), auto("isar343", 1, 28, 2.7), auto("kitsune_240", 0.5, 26, 2.2), auto("gt3rs", 0.6, 29, 3), auto("heritage", 0.4, 28, 2.8), auto("belcanto", 0.3, 29, 3), auto("cantata", 0.05, 28, 2.7),
   // Hybrides : courantes en ville, et la plupart des taxis.
   auto("kotori", 6, 24, 1.8), auto("hayama", 5), auto("minato", 3), auto("shizuku2", 2, 24, 1.7), auto("shizuku3", 3, 25, 1.8), auto("kazoku", 2, 24, 1.7),
   auto("minato", 2, 25, 1.8, true), auto("shizuku2", 0.8, 24, 1.7, true), auto("shizuku3", 1.4, 25, 1.8, true), auto("shizuku", 0.3, 25, 1.8, true), auto("kazoku", 1, 24, 1.7, true), auto("taxi_diesel", 0.8, 25, 1.9, true), auto("taxi_elec", 0.8, 25, 1.9, true),
@@ -105,6 +105,8 @@ export interface Usager extends Corps {
   epave?: number;
   tour: number;
   biais: number; // rad, nez tourné pendant un écart
+  /** Pneus qui glissent (0 à 1) : fumée et traces. `lacet` : nez en travers pendant une virgule, rad. */
+  glisse?: number; lacet?: number;
   /** Roues avant (rad, positif à droite), déduites du virage réellement décrit ; repères de la dernière mesure. */
   braquage?: number; capVu?: number; tourVu?: number;
   /** -1 à gauche, 1 à droite, 0 éteint. */

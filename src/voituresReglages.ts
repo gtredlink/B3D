@@ -176,6 +176,8 @@ export const REGLAGES: Record<string, Reglage> = {
   puce: { annonce: 64, nm: 97.5, plein: 2600, ch: 60, grip: 0.876, long: 1.039, bride: 140 },
   mistral: { annonce: 150, croisiere: 2450, ch: 140, nm: 234, plein: 1700, avant: 0.6, grip: 0.923, long: 1.146, scx: 0.628 },
   berlinette: { annonce: 125, boite: 5, regimes: [6700, 7000], courbe: [[0, 60], [1000, 95], [2500, 132], [4000, 146], [5000, 150], [6000, 146.3], [6600, 128], [7000, 110], [7400, 65]], ch: 121, grip: 0.984, long: 0.88, scx: 0.53 },
+  berlinette250: { ch: 252, nm: 320, plein: 2000, avant: 0.44, grip: 0.98, long: 1.04, motricite: 1.12, scx: 0.621, bride: 250, doubleEmbrayage: true },
+  braise: { ch: 220, nm: 300, avant: 0.57, grip: 0.93, long: 0.955, motricite: 1.35, scx: 0.72, bride: 170 },
   brise: { annonce: 183, courbe: [[0, 95], [1000, 145], [2500, 190], [4000, 205], [5500, 199], [7000, 184.6], [7500, 160], [7800, 105]], ch: 177, avant: 0.52, grip: 0.994, long: 0.991, scx: 0.68 },
   kitsune: { annonce: 405, croisiere: 2300, ch: 372, nm: 437, plein: 1900, avant: 0.55, grip: 0.926, long: 1.027, motricite: 1.13, bride: 250, doubleEmbrayage: true },
   godai: { annonce: 570, ch: 638, nm: 713, plein: 3000, avant: 0.54, grip: 0.892, long: 1.02, scx: 0.97, doubleEmbrayage: true },

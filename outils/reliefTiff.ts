@@ -21,8 +21,17 @@ export function lireDalle(chemin: string): Dalle {
   const h = new Float32Array(L * H); bandes.forEach((d, k) => { const n = Math.min(lig, H - k * lig), o = decompresserLzw(b.subarray(d, d + tailles[k]), n * L * 4), v = new Int32Array(o.buffer); if (t.get(317)?.[0] === 2) for (let y = 0; y < n; y++) for (let x = 1; x < L; x++) v[y * L + x] += v[y * L + x - 1]; h.set(new Float32Array(o.buffer), k * lig * L); });
   return { e: ref[3], n: ref[4], cote: L, h };
 }
-/** Longitude et latitude (ETRS89) vers UTM 32 nord, en mètres. */
-export function utm32(lat: number, lon: number): [number, number] {
-  const f = 1 / 298.257222101, n = f / (2 - f), r = Math.PI / 180, l = (lon - 9) * r, q = (2 * Math.sqrt(n)) / (1 + n), s = Math.sin(lat * r), t = Math.sinh(Math.atanh(s) - q * Math.atanh(q * s)), xi = Math.atan2(t, Math.cos(l)), et = Math.atanh(Math.sin(l) / Math.sqrt(1 + t * t)), A = (6378137 / (1 + n)) * (1 + (n * n) / 4 + n ** 4 / 64);
+/** Lecture d'un relief float32 little-endian brut (`image/x-bil;bits=32`, IGN WMS-R, nord → sud, ouest → est). */
+export function lireBil(chemin: string, e: number, n: number, cote = 1000): Dalle {
+  const b = fs.readFileSync(chemin);
+  if (b.length !== cote * cote * 4) throw new Error(`taille de dalle BIL inattendue (${b.length}) : ${chemin}`);
+  const h = new Float32Array(cote * cote);
+  for (let i = 0; i < h.length; i++) h[i] = b.readFloatLE(i * 4);
+  return { e, n, cote, h };
+}
+/** Longitude et latitude (WGS84 / ETRS89) vers UTM nord, en mètres (zone 31 : Aisne ; zone 32 : Eifel). */
+export function utm(lat: number, lon: number, zone = 32): [number, number] {
+  const f = 1 / 298.257222101, n = f / (2 - f), r = Math.PI / 180, l = (lon - (zone * 6 - 183)) * r, q = (2 * Math.sqrt(n)) / (1 + n), s = Math.sin(lat * r), t = Math.sinh(Math.atanh(s) - q * Math.atanh(q * s)), xi = Math.atan2(t, Math.cos(l)), et = Math.atanh(Math.sin(l) / Math.sqrt(1 + t * t)), A = (6378137 / (1 + n)) * (1 + (n * n) / 4 + n ** 4 / 64);
   let E = et, N = xi; [n / 2 - (2 * n * n) / 3 + (5 * n ** 3) / 16, (13 * n * n) / 48 - (3 * n ** 3) / 5, (61 * n ** 3) / 240].forEach((a, j) => { const k = 2 * (j + 1); E += a * Math.cos(k * xi) * Math.sinh(k * et); N += a * Math.sin(k * xi) * Math.cosh(k * et); }); return [500000 + 0.9996 * A * E, 0.9996 * A * N];
 }
+export const utm32 = (lat: number, lon: number): [number, number] => utm(lat, lon, 32);

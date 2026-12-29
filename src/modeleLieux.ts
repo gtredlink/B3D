@@ -1,7 +1,7 @@
 /** Décor des lieux du taxi : place marquée au sol, abri et panneau à pictogramme, puis un petit élément propre au genre. Deux maillages par lieu. */
 import * as THREE from "three";
 import { type Etapes, finir } from "./cadence.ts";
-import { Atelier, AtelierEtale, type P3 } from "./formes.ts";
+import { Atelier, AtelierEtale, type P3, enseigne } from "./formes.ts";
 import { DECOR_LIEU, dessinerPicto, GENRES, type GenreLieu, type LieuTaxi } from "./lieux.ts";
 
 const BOIS = 0x9a6b3f, METAL = 0x3a4350, GRIS = 0xb9bdc2, BLANC = 0xf3f1ea, VITRE = 0xa9cdd8, VERT = 0x4f8a3c, ROUGE = 0xc8372d, JAUNE = 0xf2b632, BLEU = 0x2b6cb0, SOMBRE = 0x22262e;
@@ -142,7 +142,7 @@ function atlasPanneaux(lieux: readonly LieuTaxi[]) {
     textes.forEach((s, k) => c.fillText(s, x + 178, y + 50 + (k - (textes.length - 1) / 2) * 32));
   });
   const t = new THREE.CanvasTexture(toile); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
-  return { mat: new THREE.MeshBasicMaterial({ map: t }), lignes };
+  return { mat: enseigne(t), lignes };
 }
 
 /** Géométrie des trois panneaux d'un lieu : deux sur le mât (chaque sens de la route), un au fond de l'abri. */

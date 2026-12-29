@@ -183,6 +183,8 @@ export class Hud {
   zoneMinimap = { x: 0, y: 0, w: 0, h: 0 };
   /** Bas des lignes écrites sous la mini-carte, px : les messages se posent là, hors du champ de vision. */
   basMinimap = 0;
+  /** Bas de la pile d'informations en haut à droite, sur téléphone (px CSS). */
+  basDroite = 44;
 
   constructor(toile: HTMLCanvasElement) {
     this.toile = toile;
@@ -214,6 +216,7 @@ export class Hud {
     const h = 148 * s;
     const x = W - l - 16 * dpr;
     const y = H - h - 16 * dpr;
+    const yc = hybride(m) ? y - 6 * s : y; // jauge de carburant remontée pour loger la batterie
 
     c.save();
     rectArrondi(c, x, y, l, h, 14 * s);
@@ -264,7 +267,7 @@ export class Hud {
     this.dessinerTemoinVe(m, x + 156 * s, y + 52 * s, s);
     this.dessinerLimite(ctx.limite, m, x + 168 * s, y + 42 * s, 9.5 * s);
     this.dessinerRegulateur(ctx.regulateur, x + 56 * s, y + 62 * s, s * 0.9);
-    this.dessinerBatterie(m, x + 14 * s, x + 44 * s, y + 140 * s, 108 * s, s);
+    this.dessinerBatterie(m, x + 14 * s, x + 44 * s, y + 134 * s, 108 * s, s);
 
     const rapTxt = texteRapport(m);
     c.fillStyle = m.tours >= zoneRouge ? ROUGE : OR;
@@ -330,13 +333,13 @@ export class Hud {
     c.font = `700 ${11 * s}px ${POLICE}`;
     c.textAlign = "left";
     c.fillStyle = clignote ? ROUGE : GRIS;
-    c.fillText(m.electrique ? "BAT" : "ESS", x + 14 * s, y + 131 * s);
+    c.fillText(m.electrique ? "BAT" : "ESS", x + 14 * s, yc + 131 * s);
     c.fillStyle = "rgba(255,255,255,0.12)";
-    rectArrondi(c, x + 44 * s, y + 123 * s, 108 * s, 8 * s, 4 * s);
+    rectArrondi(c, x + 44 * s, yc + 123 * s, 108 * s, 8 * s, 4 * s);
     c.fill();
     if (ratio > 0.01) {
       c.fillStyle = coulCarb;
-      rectArrondi(c, x + 44 * s, y + 123 * s, 108 * s * ratio, 8 * s, 4 * s);
+      rectArrondi(c, x + 44 * s, yc + 123 * s, 108 * s * ratio, 8 * s, 4 * s);
       c.fill();
     }
     const infoCarb = m.consoFacteur === 0
@@ -347,16 +350,16 @@ export class Hud {
           ? `${Math.round(ratio * 100)} %`
           : `${m.carburant.toFixed(1).replace(".", ",")} L`;
     c.fillStyle = m.panneSeche || clignote ? ROUGE : PAPIER;
-    c.fillText(infoCarb, x + 160 * s, y + 131 * s);
+    c.fillText(infoCarb, x + 160 * s, yc + 131 * s);
     if (m.consoFacteur > 0 && !m.panneSeche) {
       c.fillStyle = GRIS;
       c.textAlign = "right";
-      c.fillText(m.vitesse > 1.5 ? `${m.consoInst.toFixed(1).replace(".", ",")} ${m.electrique ? "kWh" : "L/100"}` : `${m.consoHeure.toFixed(1).replace(".", ",")} ${m.electrique ? "kW" : "L/h"}`, x + 283 * s, y + 131 * s);
+      c.fillText(m.vitesse > 1.5 ? `${m.consoInst.toFixed(1).replace(".", ",")} ${m.electrique ? "kWh" : "L/100"}` : `${m.consoHeure.toFixed(1).replace(".", ",")} ${m.electrique ? "kW" : "L/h"}`, x + 283 * s, yc + 131 * s);
     }
     const [moy, reste] = textesTrajet(ctx);
     c.textAlign = "right"; c.font = `600 ${10 * s}px ${POLICE}`; c.fillStyle = GRIS;
-    c.fillText([moy, reste].filter(Boolean).join(" · "), x + 283 * s, y + 144 * s);
-    c.textAlign = "left"; c.fillText(texteKilometrage(ctx), x + 14 * s, y + 144 * s);
+    c.fillText([moy, reste].filter(Boolean).join(" · "), x + 283 * s, y + (hybride(m) ? 146 : 144) * s);
+    c.textAlign = "left"; c.fillText(texteKilometrage(ctx), x + 14 * s, y + (hybride(m) ? 146 : 144) * s);
     c.restore();
 
     // --- Schéma de dégâts (visible dès qu'il y a un choc > 5 %)
@@ -641,6 +644,7 @@ export class Hud {
       }
       c.restore();
     }
+    this.basDroite = ry / dpr + 3;
 
     // 3. Bloc compteur plat en bas au centre (route 100 % dégagée)
     const cw = Math.min(290 * dpr, Math.max(190 * dpr, W - 270 * dpr));
@@ -809,7 +813,9 @@ export class Hud {
       c.fillStyle = estPrise ? CYAN : OR; c.textAlign = "right"; c.textBaseline = "middle";
       c.fillText(line, W - 17 * dpr, ry + 9.5 * dpr);
       c.restore();
+      ry += 22 * dpr;
     }
+    this.basDroite = ry / dpr + 3;
 
     if (ctx.acceleroActif) {
       this.dessinerJaugeInclinaison(W, H, ctx.inclinaison ?? 0, dpr);
@@ -851,7 +857,7 @@ export class Hud {
   private dessinerMinimapCompacte(m: Vehicule, ctx: ContexteHud, mx: number, my: number, taille: number, dpr: number) {
     const c = this.c;
     this.zoneMinimap = { x: mx / dpr, y: my / dpr, w: taille / dpr, h: taille / dpr };
-    const rayon = ctx.carte.circuit?.karting ? 110 : ctx.carte.estPiste ? 280 : 540;
+    const rayon = ctx.carte.circuit?.karting ? 110 : ctx.carte.circuit && ctx.carte.rayon < 4000 ? 240 : ctx.carte.estPiste ? 280 : 540;
     const echelle = taille / (2 * rayon);
     const cx = mx + taille / 2;
     const cy = my + taille / 2;
@@ -969,7 +975,7 @@ export class Hud {
     const my = Math.round(14 * dpr);
     this.zoneMinimap = { x: mx / dpr, y: my / dpr, w: taille / dpr, h: taille / dpr };
 
-    const rayon = ctx.carte.circuit?.karting ? 120 : ctx.carte.estPiste ? 280 : 580;
+    const rayon = ctx.carte.circuit?.karting ? 120 : ctx.carte.circuit && ctx.carte.rayon < 4000 ? 260 : ctx.carte.estPiste ? 280 : 580;
     const echelle = taille / (2 * rayon);
     const cx = mx + taille / 2;
     const cy = my + taille / 2;
@@ -1117,7 +1123,7 @@ function cadrerCarte(carte: Carte) {
   if (vueCarte.carte === carte) return;
   Object.assign(vueCarte, { carte, x: 0, z: 0, rayon: carte.rayon * 0.94, zoom: 1 });
   if (carte.estPiste) { Object.assign(vueCarte, { x: 715, z: -160, rayon: 880 }); return; }
-  if (carte.circuit?.karting) { const c = carte.circuit.points, X = c.points.map((q) => q.x), Z = c.points.map((q) => q.z), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z); Object.assign(vueCarte, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, rayon: Math.max(x1 - x0, z1 - z0) / 2 + 15 }); return; }
+  if (carte.circuit && (carte.circuit.karting || carte.rayon < 4000)) { const c = carte.circuit.points, X = c.points.map((q) => q.x), Z = c.points.map((q) => q.z), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z), m = carte.circuit.karting ? 15 : 60; Object.assign(vueCarte, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, rayon: Math.max(x1 - x0, z1 - z0) / 2 + m }); return; }
   if (carte.rayon < 6000) return;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const r of carte.routes) for (const p of r.points) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
@@ -1269,7 +1275,7 @@ export function dessinerGrandeCarte(
   if (!carte.estPiste) {
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
     c.drawImage(cacheFondCarte.canvas, toX(-carte.rayon), toY(-carte.rayon), 2 * carte.rayon * scale, 2 * carte.rayon * scale);
-    if ((zoom > 1.4 || carte.circuit?.karting) && !vueCarte.geste) { c.fillStyle = mer; c.fillRect(0, 0, W, H); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
+    if ((zoom > 1.4 || carte.circuit?.karting || (carte.circuit && carte.rayon < 4000)) && !vueCarte.geste) { c.fillStyle = mer; c.fillRect(0, 0, W, H); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
   }
 
   // Réseau : bordures, puis chaussées, puis axes. Tracé route par route, les carrefours paraissaient coupés.

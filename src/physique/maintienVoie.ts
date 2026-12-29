@@ -30,7 +30,7 @@ export const VOIE = {
   /** Plus fort effort demandé aux pneus, m/s², et plus grande part du volant : le conducteur l'emporte toujours. */
   lateral: 2.6, volant: 0.4,
   /** Geste du conducteur, en part du volant : au-dessous, bruit de capteur ou main posée ; au-dessus et contraire, l'aide s'efface. */
-  bruit: 0.05, desaccord: 0.18,
+  bruit: 0.05, reponse: 0.08, desaccord: 0.18,
   /** Secondes sans geste avant l'appel, puis avant l'arrêt. */
   mains: 25, rendu: 10,
 } as const;
@@ -66,6 +66,8 @@ export class MaintienVoie {
     this.horloge += dt;
     this.filtre += (c.volant - this.filtre) * Math.min(1, dt / 0.12);
     const tient = Math.abs(this.filtre) > VOIE.bruit || Math.abs(this.filtre - this.geste) > VOIE.bruit; this.geste += (this.filtre - this.geste) * Math.min(1, dt / 2);
+    // Une simple pression brève sur la direction suffit à répondre à l'appel, même pendant que l'aide attend des lignes.
+    if (tient || Math.abs(c.volant) > VOIE.reponse) { this.sansGeste = 0; this.lache = false; }
     this.marche = v.u > (this.marche ? VOIE.arret : VOIE.marche);
     // Virage trop serré pour un petit couple : la caméra et le moteur de direction rendent la main avant la limite des pneus.
     const serre = vue ? Math.abs(vue.courbe) * v.u * v.u > 3.4 || Math.abs(vue.angle) > 0.22 : false;
@@ -76,7 +78,7 @@ export class MaintienVoie {
       return this.rendre(c, dt);
     }
     // Mains sur le volant : un appel, puis l'aide se retire jusqu'au prochain geste.
-    this.sansGeste = tient ? 0 : this.sansGeste + dt; if (tient) this.lache = false;
+    this.sansGeste += dt;
     if (this.sansGeste > VOIE.mains + VOIE.rendu && !this.lache) { this.lache = true; this.avertir("reprenez le volant"); }
     this.mains = this.sansGeste > VOIE.mains;
     if (this.lache) { this.etat = "attente"; this.suivait = 0; return this.rendre(c, dt); }

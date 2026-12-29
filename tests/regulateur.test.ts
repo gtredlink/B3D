@@ -237,3 +237,17 @@ test("adaptatif : la reprise suit la boîte, douce en Éco, vive en Sport, norma
     const e = gain(true, "eco"), r = gain(true, "route"), s = gain(true, "sport"); assert.ok(e < r * 0.8 && s > r * 1.35, `${id} : ${e.toFixed(2)} ${r.toFixed(2)} ${s.toFixed(2)}`);
   }
 });
+
+test("adaptatif : sur un échangeur, celui qui passe sous le pont ou dessus n'est jamais pris pour celui de devant", () => {
+  const r = sinueuse(), voie = creerLecteurVoie([r]);
+  for (let s = 100; s < 2100; s += 40) for (const e of [15, 30, 60, 100]) for (const dy of [-7, 7]) {
+    const p = sur(r, s, 1.85), v = { ...p, y: 0.5, u: 30, gabarit: { demiLongueur: 2.2, demiLargeur: 0.9, inertie: 1 } } as unknown as Vehicule, x = p.x + Math.sin(p.cap) * e, z = p.z - Math.cos(p.cap) * e;
+    assert.equal(vehiculeDevant(v, [usager(x, z, p.cap + 0.3, 3, { y: 0.5 + dy })], voie), null, `s ${s}, ${e} m, ${dy} m`);
+  }
+});
+
+test("freinage d'urgence : pas pour celui que l'on dépasse déjà ni pour celui qui sort, mais toujours pour celui qui est en face du capot", () => {
+  const r = { ...sinueuse(), voies: 4, largeur: 21.4, terrePlein: { demi: 1.5, coupures: [] } } as unknown as TronconRoute, voie = creerLecteurVoie([r]);
+  const essai = (moi: number, angle: number, lui: number, sort: number) => { const p = sur(r, 600, moi), o = sur(r, 624, lui); return vehiculeDevant({ ...p, cap: p.cap + angle, y: 0.5, u: 34, gabarit: { demiLongueur: 2.2, demiLargeur: 0.9, inertie: 1 } } as unknown as Vehicule, [usager(o.x, o.z, o.cap + sort, 20)], voie); };
+  assert.equal(essai(6.7, 0, 6.7, 0)?.evite, false); assert.equal(essai(5.2, -0.04, 7.3, 0)?.evite ?? true, true, "dépassement engagé"); assert.equal(essai(6.7, 0, 8.2, 0.08)?.evite ?? true, true, "il sort");
+});

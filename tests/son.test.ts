@@ -412,3 +412,11 @@ test("DSP V6 étroit : ordre 3 dominant, distinct du V6 et du 6 en ligne, sans r
   const p32 = profilPourVehicule("tarn32", f32.typeSon, "voiture", f32);
   assert.ok(p32.bodyHz < p.bodyHz && p32.freqPot < p.freqPot, `tarn32 pas plus grave que tarn28`);
 });
+
+test("DSP six en ligne : l'éclat métallique de la référence (isar343, validée à l'oreille) se retrouve sur kitsune_240, sans note de quatre cylindres", () => {
+  const SR = 44100, mesure = (id: string, part: number) => {
+    const f = VOITURES.find((v) => v.id === id)!, rpm = f.rupteur * part, x = generer(id, f.typeSon, "voiture", rpm, 1, f.rupteur, 25, 0, 24000).subarray(12000), o = (k: number) => energieBande(x, SR, (k * rpm) / 60 - 6, (k * rpm) / 60 + 6, 2);
+    return { eclat: energieBande(x, SR, 800, 2200, 3) / energieBande(x, SR, 60, 3000, 3), deux: o(2) / (o(3) + o(6)) };
+  };
+  for (const part of [0.45, 0.65, 0.88]) { const ref = mesure("isar343", part), k = mesure("kitsune_240", part); if (process.env.VOIR) console.log(part, ref, k); assert.ok(k.eclat > ref.eclat * 0.55, `à ${part} du rupteur : éclat ${k.eclat.toFixed(3)} contre ${ref.eclat.toFixed(3)}`); assert.ok(k.deux < Math.max(0.1, ref.deux * 1.5), `à ${part} : ordre 2 ${k.deux.toFixed(3)} contre ${ref.deux.toFixed(3)}`); }
+});

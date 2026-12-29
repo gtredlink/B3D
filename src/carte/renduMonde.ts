@@ -1528,7 +1528,8 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             // Coupes tous les 11 m, resserrées dans les courbes et tout près d'une culée, où le remblai tourne
             const n = decor3d.carte.enRemblai?.(a.x, a.z, -480) ? 6 : Math.abs(a.courbure) > 1 / 160 ? 2 : 1, ca = decor3d.couleurTerrain(a.x, a.z, a.y, 0.12), cb = decor3d.couleurTerrain(b.x, b.z, b.y, 0.12);
             const fin = raide(b) ? PAS_RAIDE : PAS_REMBLAI; let A = bord[c > 0 ? 1 : 0];
-            if (A?.length !== fin.length + 2) A = decor3d.coupeRemblai(r.id, aEx, aEy, aEz, -a.tz * c, a.tx * c, fin);
+            // La coupe gardée ne vaut que si elle vient du segment voisin : après des segments sautés, elle tendrait une nappe d'herbe par-dessus la route.
+            if (A?.length !== fin.length + 2 || Math.hypot(A[0][0] - aEx, A[0][2] - aEz) > 0.5) A = decor3d.coupeRemblai(r.id, aEx, aEy, aEz, -a.tz * c, a.tx * c, fin);
             for (let k = 1; k <= n; k++) {
               const t = k / n, ux = melange(a.tx, b.tx, t), uz = melange(a.tz, b.tz, t), l = Math.hypot(ux, uz);
               const B = k === n ? coupe(b, c, dAb, bEy) : decor3d.coupeRemblai(r.id, melange(aEx, bEx, t), melange(aEy, bEy, t), melange(aEz, bEz, t), (-uz / l) * c, (ux / l) * c, fin);

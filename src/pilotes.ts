@@ -6,7 +6,7 @@ import { borne, lisse } from "./physique/maths.ts";
 
 export type NiveauConduite = "prudents" | "realistes" | "imprudents";
 export type ModeCircuit = "libre" | "course";
-export type GenreErreur = "freinTard" | "corde" | "large" | "sortie" | "arret";
+export type GenreErreur = "freinTard" | "corde" | "large" | "sortie" | "arret" | "virgule";
 
 /** Tempérament stable d'un pilote sur circuit. */
 export interface Temperament {
@@ -33,6 +33,12 @@ export interface EtatPilote {
   decalFrein: number;
   /** Se range à droite (s restantes). */
   cede: number;
+  /** Rétroviseur : secondes avant le prochain coup d'œil, et secondes pendant lesquelles on sait qu'un autre arrive. */
+  regard: number; vu: number;
+  /** Depuis combien de temps le même est derrière sans vraiment aller plus vite (s). */
+  talonne: number;
+  /** Appel de phares remarqué (s restantes). */
+  appele: number;
   /** Dépassement ou attaque en cours (s restantes) et côté (-1 gauche, +1 droite). */
   double: number; cote: -1 | 1; envie: number;
   /** Attaque préparée au freinage. */
@@ -56,6 +62,8 @@ export interface VoisinPiste {
   double: boolean;
   tours?: number;
   estJoueur?: boolean;
+  /** Appels de phares ou pleins phares. */
+  phares?: boolean;
 }
 
 export interface DangerPiste { s: number; d: number }
@@ -133,6 +141,9 @@ export interface DecisionPilote {
   pris: boolean;
 }
 
+/** Au-dessous de cet écart de vitesse (m/s, environ 18 km/h), celui de devant garde sa trajectoire. */
+const ECART_FRANC = 5;
+
 /** Normalise un réglage numérique ou textuel en niveau de conduite. */
 export function niveauDe(e: number | string): NiveauConduite {
   if (typeof e === "string") {
@@ -151,7 +162,7 @@ export function ecartBoucle(a: number, b: number, L: number): number {
 
 export function creerEtatPilote(): EtatPilote {
   return {
-    rythme: 1, decalFrein: 0, cede: 0, double: 0, cote: -1, envie: 0,
+    rythme: 1, decalFrein: 0, cede: 0, regard: 0, vu: 0, talonne: 0, appele: 0, double: 0, cote: -1, envie: 0,
     attaque: false, defenseCote: 0, defenseFaite: false, defenseRepos: 0,
     drapeauBleu: false, aspiration: 0, faute: null, fauteT: 0, rattrapage: 0,
     virage: false, hors: false,
@@ -170,6 +181,16 @@ export function styleLigne(niveau: number, rang: number): { ampleur: number; ava
   const q = lisse(0.2, 0.92, niveau);
   return { ampleur: 0.5 + 0.5 * q, avance: (rang % 3 === 2 ? -9 : 12) * (1 - q) };
 }
+
+/** Temps d'une glissade de l'arrière rattrapée au contre-braquage (s). */
+export const DUREE_VIRGULE = 1.7;
+/** Lacet d'une virgule, de 0 à 1 vers l'intérieur puis un petit rappel de l'autre côté, `reste` secondes avant la fin. */
+export const lacetVirgule = (reste: number): number => { const u = 1 - reste / DUREE_VIRGULE; return u <= 0 || u >= 1 ? 0 : Math.sin(2 * Math.PI * u ** 0.8) * (1 - u) ** 0.8 * 1.45; };
+
+/** Le rare pilote qui a vu et ne se rangera pas, appels de phares ou non. */
+export const refuse = (t: Temperament): boolean => t.bouche && t.agressivite > (t.conduite === "imprudents" ? 0.8 : 0.5);
+/** Temps passé derrière quelqu'un à allure voisine avant qu'il ne laisse passer de lui-même (s). */
+export const patienceDe = (t: Temperament): number => 14 + 26 * t.agressivite;
 
 /** Tire un tempérament stable : majorité de bons conducteurs, rares fautifs en réalistes. */
 export function tirerTemperament(
@@ -257,7 +278,9 @@ export function deciderPilote(
   }
 
   // 2. Drapeau bleu en course, et cession à droite en roulage libre.
-  let presse = false, bleu = false, procheCote = false, rivalAttaque = false;
+  // Dans un virage ou à son entrée, on regarde la route : le rétroviseur attend la sortie.
+  const occupe = virage || Math.abs(kIci) > params.seuilVirage || !!st.faute;
+  let presse = false, arriveVite = false, talonne = false, phares = false, bleu = false, procheCote = false, rivalAttaque = false;
   for (let q = 0; q < voisins.length; q++) {
     const a = voisins[q], dS = ecartBoucle(moi.s, a.s, L);
     const ec = dS - moi.dL - a.dL;
@@ -271,14 +294,27 @@ export function deciderPilote(
     if (mode === "libre") {
       const temps = ec / Math.max(1, a.v);
       // Gros écart de vitesse : le rétroviseur prévient plus tôt, on est rangé avant que l'autre n'arrive.
-      const dv = a.v - moi.v, vite = dv > 1.5 && ec / Math.max(0.5, dv) < 4.5 + 3 * lisse(5, 15, dv);
+      const dv = a.v - moi.v, vite = dv > ECART_FRANC && ec / Math.max(0.5, dv) < 4.5 + 3 * lisse(5, 15, dv);
       const colle = ec < 6 + 0.7 * a.v && (a.qui < 0 ? a.v > moi.v - 0.7 : a.double || a.v > moi.v + 0.8);
-      if (temps < 6 && (vite || colle)) presse = true;
+      if (temps < 6 && vite) arriveVite = true;
+      if (temps < 6 && colle) talonne = true;
+      if (a.phares && ec > -moi.dL && ec < 90 && dv > -1.5) phares = true;
     }
   }
-  st.drapeauBleu = bleu || (mode === "libre" && presse && !temp.bouche && !zoneCones && st.double <= 0);
-  const peutCeder = mode === "course" ? bleu : (presse && !temp.bouche);
-  if (peutCeder && !zoneCones && st.double <= 0 && (kv < params.seuilVirageCede || st.cede > 0)) {
+  if (mode === "libre") {
+    st.vu = Math.max(0, st.vu - dt); st.appele = Math.max(0, st.appele - dt);
+    st.talonne = talonne ? st.talonne + dt : Math.max(0, st.talonne - dt * 2);
+    // L'étourdi ne regarde jamais derrière lui ; les autres d'autant plus souvent qu'ils ont de l'aisance.
+    if (occupe) st.regard = 0.4 + 0.9 * (1 - temp.niveau);
+    else if ((st.regard -= dt) <= 0) { st.regard = 0.7 + 1.1 * (1 - temp.niveau); if (!temp.bouche && (arriveVite || talonne)) st.vu = 3; }
+    // Les phares attirent l'œil, bien moins en plein virage ; remarqués là, ils font se ranger à la sortie.
+    if (phares && st.appele < 4 && alea() < 1 - Math.exp(-dt * (occupe ? 0.35 : 2.2) * (temp.bouche ? 0.35 : 1))) st.appele = 6;
+    const engage = st.cede > 0 && (arriveVite || talonne);
+    presse = !refuse(temp) && (engage || (st.vu > 0 && (arriveVite || (talonne && st.talonne > patienceDe(temp)))) || (st.appele > 0 && (arriveVite || talonne || phares)));
+  }
+  st.drapeauBleu = bleu || (mode === "libre" && presse && !zoneCones && st.double <= 0);
+  const peutCeder = mode === "course" ? bleu : presse;
+  if (peutCeder && !zoneCones && st.double <= 0 && ((kv < params.seuilVirageCede && (mode === "course" || !occupe)) || st.cede > 0)) {
     st.cede = Math.max(st.cede, 1.4);
     if (bleu) st.defenseCote = 0;
   }
@@ -389,16 +425,17 @@ export function deciderPilote(
     const proba = temp.conduite === "prudents" ? 0 : (0.012 + 0.03 * (1 - temp.niveau)) * (temp.conduite === "realistes" ? 1 : 1.8);
     if (proba > 0 && !st.faute && !zoneCones && !danger && !procheCote && alea() < proba) {
       const h = alea();
-      if (params.autoriseSortie && h < 0.07) { st.faute = "sortie"; st.fauteT = 5; }
-      else if (h < 0.36) { st.faute = "freinTard"; st.fauteT = 2.4; }
-      else if (h < 0.68) { st.faute = "large"; st.fauteT = 2.6; }
+      if (params.autoriseSortie && h < 0.05) { st.faute = "sortie"; st.fauteT = 5; }
+      else if (params.autoriseSortie && h < 0.3) { st.faute = "virgule"; st.fauteT = DUREE_VIRGULE + 0.5 + 0.9 * alea(); }
+      else if (h < 0.5) { st.faute = "freinTard"; st.fauteT = 2.4; }
+      else if (h < 0.74) { st.faute = "large"; st.fauteT = 2.6; }
       else { st.faute = "corde"; st.fauteT = 2.6; }
     }
   }
   st.virage = virage;
   multFrein = 1 + st.decalFrein * 2.5;
   if (st.rattrapage > 0) plafond = Math.min(plafond, vLibre * (0.95 + 0.03 * (1 - st.rattrapage / 1.2)));
-  if (st.faute && !(pris && (st.faute === "large" || st.faute === "corde" || st.faute === "freinTard"))) {
+  if (st.faute && !(pris && (st.faute === "large" || st.faute === "corde" || st.faute === "freinTard" || st.faute === "virgule"))) {
     const sens = Math.sign(kAxe) || 1;
     if (st.faute === "freinTard") {
       if (st.fauteT > 1.6) { multFrein = 1.04; }
@@ -409,6 +446,9 @@ export function deciderPilote(
     } else if (st.faute === "corde") {
       vise = borne(ligneIci - sens * params.ampFaute * 0.75, gauche, droite) - ligneIci;
       plafond = Math.min(plafond, vLibre * 0.95);
+    } else if (st.faute === "virgule") {
+      // L'arrière décroche à la remise des gaz : on lève le pied, la voiture s'élargit un peu.
+      if (st.fauteT < DUREE_VIRGULE) { vise = borne(ligneIci - sens * params.ampFaute * 0.45, gauche, droite) - ligneIci; plafond = Math.min(plafond, vLibre * 0.88); }
     } else {
       const bas = st.faute === "arret" ? 0 : 6;
       if (!st.hors) { st.hors = true; st.cote = sens > 0 ? -1 : 1; }

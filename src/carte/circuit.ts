@@ -10,6 +10,8 @@ export const COURBURE_VIBREUR = 1 / 170;
 export const LARGEUR_VIBREUR = 0.95;
 /** Karting : seuls les vrais virages en ont, et ils sont étroits. */
 export const VIBREURS_KART = { courbure: 1 / 32, largeur: 0.6 };
+/** Petits circuits auto-moto : vibreurs marqués sur les virages serrés seulement. */
+export const VIBREURS_PETIT_CIRCUIT = { courbure: 1 / 120, largeur: 0.95 };
 
 const cumuler = (v: readonly number[]) => { let s = 0; return v.map((q) => (s += q)); };
 const flou = (v: ArrayLike<number>, k: number) => { const n = v.length, o = new Float32Array(n); let s = 0; for (let j = -k; j <= k; j++) s += v[(j + n) % n]; for (let i = 0; i < n; i++) { o[i] = s / (2 * k + 1); s += v[(i + k + 1) % n] - v[(i - k + n) % n]; } return o; };
@@ -73,7 +75,7 @@ export function tronconsCircuit(t: TraceCircuit, c = lireTrace(t)): { routes: Tr
   t.portions.forEach(([i0, nom, v], k) => {
     const suite = (k + 1) % t.portions.length, i1 = suite ? t.portions[suite][0] : n, l = i1 - i0 + 1, de = (i: number) => (i0 + i) % n, s0 = c.points[i0].s;
     const points = Array.from({ length: l }, (_, i): PointRoute => ({ ...c.points[de(i)], s: i * c.pas })), demi = Float32Array.from({ length: l }, (_, i) => c.demi[de(i)]), creux = t.cuvettes.find((q) => q.i0 <= i1 && q.i1 >= i0);
-    const piste: PisteRoute = { i0, s0, demi, pentes: Float32Array.from({ length: l }, (_, i) => c.pentes[de(i)]), ...(t.karting ? { vibreurs: VIBREURS_KART } : {}) };
+    const piste: PisteRoute = { i0, s0, demi, pentes: Float32Array.from({ length: l }, (_, i) => c.pentes[de(i)]), ...(t.karting ? { vibreurs: VIBREURS_KART } : t.abords ? { vibreurs: VIBREURS_PETIT_CIRCUIT } : {}) };
     if (creux) piste.cuvette = { cote: creux.cote, d0: creux.d0, d1: creux.d1, pente: Float32Array.from({ length: l }, (_, i) => (creux.pente[i0 + i - creux.i0] ?? 0) / 1000) };
     const sur = () => Float32Array.from(demi, (d) => d - LARGEUR_BASE / 2);
     routes.push({ id: `circuit-${k}`, nom, zone: nom, points, largeur: LARGEUR_BASE, voies: 1, sensUnique: true, vitesseMax: v, surface: "bitume", niveau: 0, importance: 1, noeudDepart: k, noeudArrivee: suite, surLargeurD: sur(), surLargeurG: sur(), piste });
@@ -100,12 +102,13 @@ export function reculRails(c: PointsCircuit, cote: 1 | -1): Float32Array {
 }
 
 /** Glissières continues des deux côtés, ouvertes au droit des aires. Un pan recule jusqu'à la piste voisine : il est retiré. */
-export function railsCircuit(c: PointsCircuit, routes: readonly TronconRoute[], sol: (x: number, z: number) => number, bord: (x: number, z: number) => number): SegmentRail[] {
+export function railsCircuit(c: PointsCircuit, routes: readonly TronconRoute[], sol: (x: number, z: number) => number, bord: (x: number, z: number) => number, ouvertures?: readonly [number, number, 1 | -1][]): SegmentRail[] {
   const out: SegmentRail[] = [], n = c.points.length, PAS = 2, sur = [new Float32Array(n), new Float32Array(n)];
+  const ouverte = (i: number, cote: 1 | -1) => { if (!ouvertures?.length) return false; const s = c.points[i].s; return ouvertures.some(([s0, s1, q]) => q === cote && (s0 <= s1 ? s >= s0 && s <= s1 : s >= s0 || s <= s1)); };
   for (const r of routes) if (r.piste) for (let i = 0; i < r.points.length - 1; i++) { sur[0][r.piste.i0 + i] = r.surLargeurG![i] + LARGEUR_BASE / 2 - r.piste.demi[i]; sur[1][r.piste.i0 + i] = r.surLargeurD![i] + LARGEUR_BASE / 2 - r.piste.demi[i]; }
   for (const cote of [-1, 1] as const) {
     const recul = reculRails(c, cote), aire = sur[cote > 0 ? 1 : 0], en = (i: number) => { const p = c.points[i], d = (c.demi[i] + recul[i]) * cote; return [p.x - p.tz * d, p.z + p.tx * d] as const; };
-    const ok = Array.from({ length: Math.floor(n / PAS) }, (_, k) => { const i = k * PAS, j = (i + PAS) % n; return aire[i] <= 0.01 && aire[j] <= 0.01 && [i, j].every((q) => bord(...en(q)) > recul[q] - 0.5); });
+    const ok = Array.from({ length: Math.floor(n / PAS) }, (_, k) => { const i = k * PAS, j = (i + PAS) % n; return !ouverte(i, cote) && !ouverte(j, cote) && aire[i] <= 0.01 && aire[j] <= 0.01 && [i, j].every((q) => bord(...en(q)) > recul[q] - 0.5); });
     ok.forEach((v, k) => {
       if (!v) return; const i = k * PAS, j = (i + PAS) % n, p = c.points[i], q = c.points[j], [x1, z1] = en(i), [x2, z2] = en(j), m = ok.length;
       out.push({ x1, z1, y1: sol(x1, z1), x2, z2, y2: sol(x2, z2), n1: [p.tz * cote, -p.tx * cote], n2: [q.tz * cote, -q.tx * cote], deb: !ok[(k + m - 1) % m], fin: !ok[(k + 1) % m], tx: p.tx, tz: p.tz, cote, chevron: -p.courbure * cote > 0.0095 && k % 4 === 0 });

@@ -1,7 +1,7 @@
 /** Modèle 3D HD d'un garage / atelier de préparation en bord de route. */
 import * as THREE from "three";
 import { type Etapes, finir } from "./cadence.ts";
-import { AtelierEtale, toon } from "./formes.ts";
+import { AtelierEtale, toon, enseigne } from "./formes.ts";
 import { ENSEIGNES, enseigneDe } from "./enseignes.ts";
 import type { Garage } from "./garage.ts";
 import { ANCIEN_AD, dessinerAncienLogoAd, dessinerLogoAd } from "./logoAd.ts";
@@ -101,7 +101,7 @@ export function* etapesGarage(g: Garage, hauteurSol: (x: number, z: number) => n
 
   // Enseignes HD sur les deux façades (avant et arrière)
   const tex = textureEnseigne(g);
-  const matSign = new THREE.MeshBasicMaterial({ map: tex });
+  const matSign = enseigne(tex);
   const signAv = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), matSign);
   signAv.position.set(1.2, 5.85, 5.55);
   const signAr = signAv.clone();
@@ -116,7 +116,7 @@ export function* etapesGarage(g: Garage, hauteurSol: (x: number, z: number) => n
   bord2.position.z = -5.46;
   grp.add(bord, bord2);
   // Totem sur l'atelier, face aux deux sens de circulation.
-  const totem = new THREE.MeshBasicMaterial({ map: textureTotem(g) }), mat = toon({ color: E.auvent }), caisson = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.9, 0.34), mat), mats = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6, 0.3), mat);
+  const totem = enseigne(textureTotem(g)), mat = toon({ color: E.auvent }), caisson = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.9, 0.34), mat), mats = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6, 0.3), mat);
   caisson.position.set(5.4, 7.9, 0); mats.position.set(5.4, 5.9, 0); caisson.castShadow = true; grp.add(caisson, mats);
   for (const c of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), totem); f.position.set(5.4, 7.9, c * 0.18); if (c < 0) f.rotation.y = Math.PI; grp.add(f); }
 

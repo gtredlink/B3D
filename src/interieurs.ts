@@ -118,6 +118,7 @@ const MODELES: Record<string, Part> = {
   belvedere: { combine: "dalle", ecran: "tablette", aerateurs: "fente", decor: "carbone", hautDecor: 0.034, rayonVolant: 0.165, volant: "aplati", sellerie: ANTHRACITE, bourrelets: NOIR, piqure: 0x7fc4e8, lueur: BLANC_NUIT },
   luciole: { combine: "dalle", decor: "carbone", hautDecor: 0.034, largeEcran: 1.12, sellerie: GRIS_CLAIR, bourrelets: NOIR, rayonVolant: 0.165, volant: "aplati", piqure: 0xc6d63a, lueur: BLANC_NUIT },
   libellule: { combine: "dalle", ecran: "continu", volant: "deux", aerateurs: "fente", decor: "bois", teinteDecor: 0x9a7448, hautDecor: 0.05, bas: GRIS_CLAIR, portes: GRIS_CLAIR, sellerie: GRIS_CLAIR, bourrelets: GRIS_CLAIR, levier: "rien" },
+  braise: { combine: "dalle", ecran: "continu", meplat: true, repere: 0x2f7fe0, aerateurs: "fente", decor: "alu", teinteDecor: 0x3b4048, hautDecor: 0.032, sellerie: 0x1e2c48, bourrelets: NOIR, piqure: 0x2f7fe0, levier: "rien", lueur: BLEU_NUIT },
   colibri: { combine: "deux", auxiliaires: 1, ecran: "integre", decor: "caisse", hautDecor: 0.09, aerateurs: "ronds", meplat: true, sellerie: ROUGE, bourrelets: NOIR, piqure: 0xb5121b, lueur: BLANC_NUIT },
   s16: { ecran: "aucun", aerateurs: "ronds", decor: "alu", hautDecor: 0.03, fond: 0xdcdcd6, sellerie: ANTHRACITE, bourrelets: ROUGE, lueur: AMBRE },
   swift: { combine: "tunnels", ecran: "integre", centre: "haut", branches: true, meplat: true, aerateurs: "ronds", decor: "noir", hautDecor: 0.03, piqure: 0xb5121b, couronne: 0xa31621, sellerie: ANTHRACITE, bourrelets: NOIR, lueur: ROUGE_NUIT },
@@ -147,6 +148,7 @@ const MODELES: Record<string, Part> = {
   eclair_roadster: { combine: "deux", ecran: "aucun", decor: "carbone", hautDecor: 0.045, rayonVolant: 0.165, levier: "selecteur", portes: ROUGE, sellerie: ROUGE, bourrelets: 0x17181b, tetes: 0x17181b, lueur: BLANC_NUIT },
   // Coupés et GT
   coupe: { decor: "alu", aerateurs: "ronds", hautDecor: 0.024, piqure: 0xf0a830, combine: "trois", lueur: BLANC_NUIT },
+  berlinette250: { combine: "dalle", ecran: "tablette", meplat: true, repere: 0x1f6feb, aerateurs: "rect", decor: "carbone", hautDecor: 0.036, sellerie: 0x17181b, bourrelets: 0x17181b, portes: NOIR, piqure: 0x1f6feb, levier: "rien", lueur: BLEU_NUIT, banquette: false },
   onyx: { combine: "trois", aerateurs: "ronds", hautDecor: 0.024, sellerie: 0x1d1e22, bourrelets: 0x1d1e22, piqure: 0xd9dadc, lueur: ROUGE_NUIT },
   rallye: { meplat: true, sellerie: 0x17181b, bourrelets: ROUGE },
   kitsune: { combine: "dalle", auxiliaires: 3, aerateurs: "ronds", repere: 0xb5121b, piqure: 0xe6b422, meplat: true, lueur: BLANC_NUIT },

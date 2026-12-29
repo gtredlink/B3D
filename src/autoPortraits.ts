@@ -38,6 +38,7 @@ import { ROBUSTES } from "./portraits/robustes.ts";
 import { SPORTIVES } from "./portraits/sportives.ts";
 import { HYBRIDES } from "./portraits/hybrides.ts";
 import { COURANTES } from "./portraits/courantes.ts";
+import { ARVENNE } from "./portraits/arvenne.ts";
 import { YOUNGTIMERS } from "./portraits/youngtimers.ts";
 import { CHROME, NOIR } from "./portraits/teintes.ts";
 
@@ -63,6 +64,8 @@ export interface Portrait {
   pli?: number;
   /** Ailes rapportées en relief : [relief, portée du raccord, vrai = méplat carré], en mètres. */
   ailes?: readonly [number, number, boolean?];
+  /** Ailes avant en torpille, au-dessus d'un capot bas : crête [d, y, raccord], écart à l'axe [d, x, raccord], largeur du raccord au capot, retombée vers la rive (m). */
+  torpilles?: { crete: readonly [number, number, number?][]; ecart: readonly [number, number, number?][]; pied: number; retombee: number };
   /** Creux du flanc (négatif : bosse) : [d, y, demi-longueur, demi-hauteur, profondeur], fondus en cloche, en mètres. */
   creux?: readonly (readonly [number, number, number, number, number])[];
   /** Cintre du pare-brise vu de dessus : recul des côtés au pied et au sommet (m). Un pied plus cintré que le sommet redresse les montants. */
@@ -306,6 +309,6 @@ export class Outils {
 }
 
 /** Tous les portraits, par famille. Un nouveau fichier de src/portraits/ s'ajoute ici. */
-export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES };
+export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES, ...ARVENNE };
 
 export const portraitDe = (m: Pick<Mesures, "id" | "signature">): Portrait | undefined => PORTRAITS[m.signature ?? ""] ?? PORTRAITS[m.id];

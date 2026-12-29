@@ -2,6 +2,24 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.28 (29 décembre 2026)
+
+- Missions rangées par onglets (Colis, Taxi, Bus, Secours), les colis en premier : ils étaient tout en bas de la liste. Celles que votre véhicule peut prendre passent en tête.
+- Deux petits circuits en bac à sable, relevés sur le terrain : Circuit du Vermandois (2,6 km, presque plat) et Circuit du Tardenois (3,3 km, vallonné). Stands, bacs à gravier, chrono en trois secteurs et autres pilotes en option.
+- Deux françaises : Arvenne Berlinette 250 (coupé 1.8 turbo à moteur central arrière, 252 ch, 1 103 kg) et Arvenne Braise 220 (citadine sportive électrique, 220 ch, 52 kWh). Arvenne ouvre sa concession.
+- Boucle de l'Eifel : à allure voisine, les autres gardent leur trajectoire. Rattrapés en virage, ils ne vous voient qu'à la sortie. Un appel de phares ou les pleins phares aident, sauf avec de rares têtus.
+- Boucle de l'Eifel : quelques erreurs de pilotage qui se voient, rares et presque toujours rattrapées : arrière qui part et contre-braquage, freinage raté roues fumantes, corde manquée, sortie large.
+- Kitsune 240 : voix refaite. Les deux collecteurs de trois donnent la râpe métallique du six en ligne, au lieu d'un son rond de quatre cylindres.
+- Vue guidon : œil reculé d'environ 15 cm, à mi-chemin entre les deux réglages précédents. On retrouve le guidon et les rétroviseurs, sans morceau de casque.
+- Enseignes des garages, concessions, stations et arrêts : plus de scintillement de loin.
+- Hybrides : moteur thermique un peu plus discret et moins sportif de timbre, surtout sur la Shizuku II et la Kotori.
+- Solvang Héritage 4.0 : avant refait, ailes en crête, grands phares ronds, capot creusé et clignotants.
+- Autoroute A1 Nord-Est : une nappe d'herbe recouvrait la chaussée sur près de 200 m avant le Cap des Glaciers ; elle a disparu.
+- Régulateur adaptatif : plus de freinage d'urgence pour un véhicule qui passe sous le pont ou dessus aux échangeurs, ni pour celui que l'on est déjà en train de dépasser.
+- Maintien de voie : une demi-seconde sur la direction suffit pour répondre à « Gardez les mains sur le volant ».
+- Voyants de panne en pictogrammes sous la mini-carte (moteur, freins, pneus, ABS, motricité, régulateur, caméra), à faire diagnostiquer au garage.
+- Affichage : au téléphone, les aides et l'énergie passent en haut à droite, hors de la route ; messages plus petits en vue embarquée et sur petit écran.
+
 ## 0.1.27 (29 décembre 2026)
 
 - Boxer Piste 4.0 : poste de conduite redessiné, avec volant à molettes et repère jaune, compte-tours central gradué jusqu'à 10 entre deux écrans, planche basse, chronomètre, baquets en carbone à harnais rouges et arceau.

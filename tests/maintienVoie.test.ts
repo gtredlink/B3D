@@ -118,3 +118,8 @@ test("un choc coupe le maintien de voie jusqu'à ce qu'on le remette", () => {
   const rouler = () => { for (let i = 0; i < 90; i++) a.conduire(c, v, vue, 1 / 60); return a.etat; };
   assert.equal(rouler(), "actif"); a.heurter(); assert.equal(rouler(), "coupe"); assert.match(a.basculer(), /activé/); assert.equal(rouler(), "actif");
 });
+
+test("mains sur le volant : une demi-seconde sur la direction répond à l'appel et le compte repart de zéro", () => {
+  const q = rouler({ id: "electrique", r: route([[3000, 0]]), kmh: 100, secondes: 40, volant: (t) => (t > 28 && t < 28.5 ? Math.min(1, (t - 28) * 3.4) * 0.12 : 0) }), a = (t: number) => q.suite.find((x) => x.t >= t)!;
+  assert.ok(a(27.5).mains); assert.ok(q.suite.every((x) => x.t < 28.4 || !x.mains)); assert.equal(q.avis.length, 0, q.avis.join());
+});

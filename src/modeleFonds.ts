@@ -466,7 +466,7 @@ export function* etapesFond(f: Fond, carte: Carte): Etapes<THREE.Group> {
   poser(yield* k.a.fondre(), MAT, true); yield; if (k.verre) poser(yield* k.v.fondre(), MAT_VITRE, false);
   if (k.panneaux.length) {
     const uv: number[] = [], N = k.panneaux.length; k.panneaux.forEach((_, i) => { const v0 = 1 - (i + 0.98) / N, v1 = 1 - (i + 0.02) / N; uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1); });
-    const e = new THREE.BufferGeometry(); e.setAttribute("position", new THREE.Float32BufferAttribute(k.posPan.flat(), 3)); e.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.add(new THREE.Mesh(e, new THREE.MeshBasicMaterial({ map: textureEnseignes(k.panneaux), side: THREE.DoubleSide })));
+    const e = new THREE.BufferGeometry(); e.setAttribute("position", new THREE.Float32BufferAttribute(k.posPan.flat(), 3)); e.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.add(new THREE.Mesh(e, new THREE.MeshBasicMaterial({ map: textureEnseignes(k.panneaux), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })));
   }
   return g;
 }

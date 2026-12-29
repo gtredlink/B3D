@@ -11,7 +11,7 @@ import { MOTOS } from "./motos.ts";
 import { borne, G, lisse } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 import {
-  creerEtatPilote, deciderPilote, drapeauBleuDe, drapeauJauneDe, ecartBoucle,
+  creerEtatPilote, deciderPilote, DUREE_VIRGULE, lacetVirgule, drapeauBleuDe, drapeauJauneDe, ecartBoucle,
   niveauPilote, PARAMS_CIRCUIT, styleLigne, tirerTemperament,
   type DangerPiste, type DecisionPilote, type EtatPilote, type GenreErreur,
   type ModeCircuit, type MoiPiste, type Temperament, type VoisinPiste,
@@ -40,6 +40,8 @@ interface Etat {
   faute: GenreErreur | null; fauteT: number; virage: boolean; tic: number; vise: number; plafond: number; hors: boolean;
   tenu: number | null;
   multFrein: number;
+  /** Côté du virage où l'arrière a décroché. */
+  sens?: number;
   ia: EtatPilote;
   all?: AllureCache;
   allPluie?: boolean;
@@ -58,6 +60,8 @@ const [ZONE0, ZONE1] = [PASSAGE[0][0], PASSAGE[PASSAGE.length - 1][0]], PAS_ZONE
 
 export class TraficCircuit {
   usagers: Usager[] = []; erreurs = 0; mode: ModeCircuit;
+  /** Le joueur fait des appels de phares ou roule pleins phares. */
+  appel = false;
   /** Endroits où l'on agite le drapeau jaune : véhicule arrêté ou accidenté sur la piste ou au bord. */
   dangers: DangerPiste[] = [];
   readonly etats: Etat[] = []; readonly longueur: number; private trace?: Trajectoire;
@@ -232,6 +236,7 @@ export class TraficCircuit {
   private remplirVoisins(k: number) {
     const o = this.usagers[k], out = this._voisins; out.length = 0;
     const j = this.joueur, large = this.c.demi[this.rangJ] ?? 4;
+    j.phares = this.appel;
     if (Math.abs(j.d) < large + 1.2 && Math.abs(this.ecart(j.s, o.s)) < 320) out.push(j);
     const us = this.usagers, et = this.etats;
     for (let q = 0; q < us.length; q++) {
@@ -312,11 +317,22 @@ export class TraficCircuit {
     const o = this.usagers[k], st = this.etats[k], c = this.c, i = st.i, p = c.points[i], b = c.points[(i + 1) % this.n], t = borne((o.s - p.s) / c.pas, 0, 1), L0 = this.ligneDe(k, i), L1 = this.ligneDe(k, i + 1);
     let tx = p.tx + (b.tx - p.tx) * t, tz = p.tz + (b.tz - p.tz) * t; const h = Math.hypot(tx, tz); tx /= h; tz /= h;
     o.d = L0 + (L1 - L0) * t + st.e; o.x = p.x + (b.x - p.x) * t - tz * o.d; o.z = p.z + (b.z - p.z) * t + tx * o.d; o.y = p.y + (b.y - p.y) * t;
-    const pente = ((L1 - this.ligneDe(k, i + this.n - 1)) * (1 - t) + (this.ligneDe(k, i + 2) - L0) * t) / (2 * c.pas), derive = Math.atan(pente / Math.max(0.5, 1 - p.courbure * o.d) + (o.vit > 1 ? st.ev / o.vit : 0)), cap = Math.atan2(tx, -tz) + derive;
-    if (dt > 0) o.w = Math.atan2(Math.sin(cap - o.cap), Math.cos(cap - o.cap)) / dt;
-    o.biais = derive; o.cap = cap; o.vx = Math.sin(cap) * o.vit; o.vz = -Math.cos(cap) * o.vit;
-    o.tour += (o.vit * dt) / 0.32; o.braquage = borne(Math.atan(this.trajectoire.k[i] * o.dL * 1.25), -0.5, 0.5);
+    const pente = ((L1 - this.ligneDe(k, i + this.n - 1)) * (1 - t) + (this.ligneDe(k, i + 2) - L0) * t) / (2 * c.pas), derive = Math.atan(pente / Math.max(0.5, 1 - p.courbure * o.d) + (o.vit > 1 ? st.ev / o.vit : 0)), cap = Math.atan2(tx, -tz) + derive, avant = o.lacet ?? 0;
+    this.glissade(k);
+    if (dt > 0) o.w = Math.atan2(Math.sin(cap - o.cap + avant), Math.cos(cap - o.cap + avant)) / dt;
+    o.biais = derive; o.cap = cap + o.lacet!; o.vx = Math.sin(cap) * o.vit; o.vz = -Math.cos(cap) * o.vit;
+    o.tour += (o.vit * dt) / 0.32; o.braquage = borne(Math.atan(this.trajectoire.k[i] * o.dL * 1.25) - o.lacet! * 1.3, -0.5, 0.5);
   }
+  /** Erreurs qui se voient : arrière qui part puis contre-braquage, ou roues bloquées au freinage raté. */
+  private glissade(k: number) {
+    const o = this.usagers[k], ia = this.etats[k].ia, moto = Boolean(TYPES[o.type].deux), vif = lisse(8, 18, o.vit);
+    o.lacet = 0; o.glisse = 0;
+    if (ia.faute === "virgule") {
+      const f = lacetVirgule(ia.fauteT); // un pilote sûr de lui rattrape plus tôt
+      o.lacet = this.sensVirgule(k) * f * (moto ? 0.1 : 0.34 - 0.12 * this.etats[k].pilote.niveau) * vif; o.glisse = Math.min(1, Math.abs(f) * 1.4) * vif;
+    } else if (ia.faute === "freinTard" && o.freine) o.glisse = 0.7 * vif;
+  }
+  private sensVirgule(k: number) { const st = this.etats[k]; if (st.ia.fauteT > DUREE_VIRGULE - 0.1 || !st.sens) st.sens = Math.sign(this.trajectoire.axe[st.i]) || 1; return st.sens; }
   /** Personne n'arrive dans les six secondes : on peut revenir sur la piste. */
   private voieLibre(k: number) {
     const o = this.usagers[k], V = this.remplirVoisins(k);

@@ -61,6 +61,8 @@ const VOITURES: Record<string, OptionsEnergie> = {
   emissaire_elec: { retenue: [{ nom: "Position D, roue libre", court: "D", decel: 0.12 }, { nom: "Position B, récupération", court: "B", decel: 1.2 }], usine: 0, kW: 100, freinMixte: true },
   // Petite citadine : palettes au volant et bouton « une pédale ».
   libellule: { retenue: TROIS, usine: 1, pedale: { usine: false }, kW: 60, freinMixte: true },
+  // Petite sportive électrique : cinq niveaux (roue libre à forte récupération) et arrêt à une pédale.
+  braise: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 75, freinMixte: true },
   nevada: { retenue: [COUPEE, ...TROIS], usine: 2, kW: 300, freinMixte: true },
 };
 const MOTOS: Record<string, OptionsEnergie> = { electrique: MOTO, etincelle: { ...MOTO, kW: 9 }, energica: { retenue: [COUPEE, ...TROIS_MOTO], usine: 2, kW: 40 } };

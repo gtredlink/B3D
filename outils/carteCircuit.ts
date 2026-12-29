@@ -1,46 +1,235 @@
 /**
  * Construit une carte de circuit réel : tracé et abords OpenStreetMap, relief laser public au pas de 1 m.
  *   node outils/extraitOsm.ts <extrait régional.osm.pbf> <sud,ouest,nord,est> <cache>/osm.json
- *   node outils/carteCircuit.ts <cache> [dossier de sortie]
- * `<cache>/dgm/est_nord.tif` : dalles de relief de 1 km (adresse et licence : README, « Boucle de l'Eifel »).
+ *   node outils/carteCircuit.ts [--profil=eifel|vermandois|tardenois] [--telecharger] <cache> [dossier de sortie]
+ * `<cache>/dgm/` : dalles de relief de 1 km (GeoTIFF `.tif` pour l'Eifel, float32 brut `.bil` IGN WMS-R pour l'Aisne).
  */
 import fs from "node:fs";
 import path from "node:path";
-import { lireDalle, utm32 } from "./reliefTiff.ts";
-import { codes, TAILLE_TUILE, type IndexReel, type TraceCircuit, type TuileReelle } from "../src/carte/tuileReelle.ts";
+import { lireBil, lireDalle, utm, type Dalle } from "./reliefTiff.ts";
+import { codes, type AbordsCircuit, type IndexReel, type TraceCircuit, type TuileReelle } from "../src/carte/tuileReelle.ts";
 
-const E0 = 350, N0 = 5576, COTE = 10, PAS = 2, RELATION = 38566, DEPART = "T13", MARGE = 800;
-const PORTIONS: [number, string, number][] = [[0, "Ligne droite du Départ", 180], [228, "Esses de la Haute Forêt", 120], [1403, "Les Grands Chênes", 120], [1997, "Crête de l'Envol", 180], [3028, "La Croix Blanche", 200], [3784, "Virage du Comte", 100], [4167, "La Plongée", 200], [5028, "La Forêt Basse", 110], [5530, "Le Pré aux Merles", 150], [6239, "Descente du Moulin", 100], [7677, "Le Pont du Village", 140], [8568, "La Vieille Mine", 130], [9330, "Le Grand Chaudron", 190], [11159, "Montée du Cloître", 120], [12041, "La Cuvette", 70], [12193, "Le Haut Sommet", 110], [13311, "Côte aux Genêts", 130], [14204, "Virages de la Fontaine", 120], [14877, "Le Jardin des Bosses", 160], [15903, "Les Grands S", 180], [16337, "Queue d'Aronde", 110], [16828, "La Petite Cuvette", 80], [17208, "Virage des Trois Croix", 140], [17897, "La Grande Ligne Droite", 260], [20062, "La Compression", 200], [20352, "Chicane du Retour", 90]];
-const SECTEURS = [5028, 9330, 14204], LIGNE = 125;
-const CUVETTES = [{ s0: 12035, s1: 12215, cote: -1 as const, d0: 1.5, d1: 5.2 }, { s0: 16985, s1: 17078, cote: -1 as const, d0: 1.5, d1: 4 }];
+type Pt = { lat: number; lon: number };
+type Objet = { type: string; id: number; tags: Record<string, string>; nodes?: number[]; geometry?: (Pt | null)[]; members?: { ref: number; role: string; geometry: (Pt | null)[] }[] };
+type Brut = { x: number; z: number; l: number; pont: boolean };
+type LigneAbord = [number, number][];
+type AnnexeDef = ["asphalte" | "gravier" | "peint", number, LigneAbord];
+type BoiteDef = AbordsCircuit["boites"][number];
 
-const [cache, sortie = "public/cartes/eifel"] = process.argv.slice(2); if (!cache) throw new Error("usage : node outils/carteCircuit.ts <cache> [sortie]");
-const OE = (E0 + COTE / 2) * 1000, ON = (N0 + COTE / 2) * 1000, borne = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+interface Profil {
+  id: string; nom: string; sortie: string; zone: number; e0: number; n0: number; cote: number; marge: number; sigma: number;
+  sources: string[];
+  bbox?: [number, number, number, number];
+  dalles?: [number, number, number, number];
+  assembler: (osm: Objet[], voies: Map<number, Objet>, enXZ: (g: (Pt | null)[]) => [number, number][]) => Brut[];
+  demi?: (courbure: number, brutL: number) => number;
+  portions: [number, string, number][]; ligne: number; secteurs: number[];
+  cuvettes: { s0: number; s1: number; cote: 1 | -1; d0: number; d1: number }[];
+  aires: { genre: "station" | "garage"; s: number; cote: 1 | -1; nom: string }[];
+  surfacesPlus?: { c: number; pts: [number, number][] }[];
+  abords?: {
+    pneus: LigneAbord[]; barrieres?: LigneAbord[]; annexes: AnnexeDef[]; boites: BoiteDef[];
+    stands: [number, number, number]; ouvertures: [number, number, 1 | -1][];
+  };
+}
 
-// ----- Relief : lecture bilinéaire des dalles de 1 m -----
-const dalles = new Map<number, Float32Array>(); for (const f of fs.readdirSync(path.join(cache, "dgm"))) { const d = lireDalle(path.join(cache, "dgm", f)); dalles.set(Math.round(d.e / 1000) * 10000 + Math.round(d.n / 1000) - 1, d.h); }
+const lisse = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const enBrut = (pts: [number, number][], l = 9, pont = false): Brut[] => pts.map(([x, z]) => ({ x, z, l, pont }));
+const SOURCES_IGN = ["© les contributeurs d'OpenStreetMap (ODbL)", "orthophotographie et relief © IGN, BD ORTHO et RGE ALTI, Licence Ouverte 2.0 [données modifiées]"];
+
+const PROFILS: Record<string, Profil> = {
+  eifel: {
+    id: "eifel", nom: "Boucle de l'Eifel", sortie: "public/cartes/eifel", zone: 32, e0: 350, n0: 5576, cote: 10, marge: 800, sigma: 6,
+    sources: ["© les contributeurs d'OpenStreetMap (ODbL)", "Relief : © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [données modifiées]"],
+    assembler: (osm, voies, enXZ) => {
+      const membres = osm.find((e) => e.type === "relation" && e.id === 38566)!.members!.map((m) => voies.get(m.ref)!), parDebut = new Map(membres.map((m) => [m.nodes![0], m]));
+      const brut: Brut[] = [], premier = membres.find((m) => m.tags.name === "T13")!; let voie = premier;
+      do { brut.push(...enXZ(voie.geometry!.slice(0, -1)).map(([x, z]) => ({ x, z, l: Number(voie.tags.width) || 8, pont: Boolean(voie.tags.bridge) }))); voie = parDebut.get(voie.nodes!.at(-1)!)!; } while (voie && voie !== premier);
+      if (!voie) throw new Error("tracé non fermé");
+      return brut;
+    },
+    portions: [[0, "Ligne droite du Départ", 180], [228, "Esses de la Haute Forêt", 120], [1403, "Les Grands Chênes", 120], [1997, "Crête de l'Envol", 180], [3028, "La Croix Blanche", 200], [3784, "Virage du Comte", 100], [4167, "La Plongée", 200], [5028, "La Forêt Basse", 110], [5530, "Le Pré aux Merles", 150], [6239, "Descente du Moulin", 100], [7677, "Le Pont du Village", 140], [8568, "La Vieille Mine", 130], [9330, "Le Grand Chaudron", 190], [11159, "Montée du Cloître", 120], [12041, "La Cuvette", 70], [12193, "Le Haut Sommet", 110], [13311, "Côte aux Genêts", 130], [14204, "Virages de la Fontaine", 120], [14877, "Le Jardin des Bosses", 160], [15903, "Les Grands S", 180], [16337, "Queue d'Aronde", 110], [16828, "La Petite Cuvette", 80], [17208, "Virage des Trois Croix", 140], [17897, "La Grande Ligne Droite", 260], [20062, "La Compression", 200], [20352, "Chicane du Retour", 90]],
+    ligne: 125, secteurs: [5028, 9330, 14204],
+    cuvettes: [{ s0: 12035, s1: 12215, cote: -1, d0: 1.5, d1: 5.2 }, { s0: 16985, s1: 17078, cote: -1, d0: 1.5, d1: 4 }],
+    aires: [{ genre: "station", s: 18978, cote: 1, nom: "Station de la Sortie" }, { genre: "garage", s: 19085, cote: 1, nom: "Garage AD de la Boucle" }],
+  },
+  // Circuit du Vermandois (tracé complet 2014 près de Saint-Quentin, sens horaire)
+  vermandois: {
+    id: "vermandois", nom: "Circuit du Vermandois", sortie: "public/cartes/vermandois", zone: 31, e0: 513, n0: 5509, cote: 4, marge: 800, sigma: 5,
+    sources: SOURCES_IGN,
+    bbox: [49.736, 3.184, 49.764, 3.228], dalles: [513, 516, 5509, 5512],
+    assembler: (_osm, voies, enXZ) => {
+      const wM = voies.get(157894444)!, wL = voies.get(454727244)!, wC = voies.get(454727245)!;
+      const i84 = wM.nodes!.indexOf(wC.nodes!.at(-1)!), iL2 = wL.nodes!.indexOf(wC.nodes![0]), i93 = wM.nodes!.indexOf(wL.nodes!.at(-1)!);
+      const geo = [...wM.geometry!.slice(0, i84), ...[...wC.geometry!].reverse().slice(0, -1), ...wL.geometry!.slice(iL2, -1), ...wM.geometry!.slice(i93, -1)];
+      return enBrut(enXZ(geo), 9);
+    },
+    demi: (k) => 4.5 + 0.5 * lisse(0.006, 0.02, Math.abs(k)),
+    portions: [[0, "Virage de la Plaine", 110], [290, "Chicane de l'Est", 85], [470, "Virage des Stands", 95], [640, "Épingle du Sud", 60], [835, "Montée du Bois", 130], [1160, "Crochet Intérieur", 70], [1480, "Descente du Hangar", 125], [1860, "Grande Épingle Ouest", 65], [2110, "Ligne de l'Aérodrome", 190]],
+    ligne: 2320, secteurs: [600, 1480], cuvettes: [], aires: [],
+    // Colline boisée centrale visible sur BD ORTHO (absente d'OSM)
+    surfacesPlus: [{ c: codes.bois, pts: [[-58, 12], [-30, 35], [-40, 88], [-78, 148], [-115, 200], [-192, 275], [-255, 342], [-286, 336], [-275, 280], [-235, 210], [-185, 130], [-128, 60], [-88, 22]] }],
+    abords: {
+      annexes: [
+        // Voie des stands (OSM 157894439) + raccord retour piste
+        ["asphalte", 7, [[209.4, 108], [211.5, 128.1], [200.6, 138.8], [184.5, 145.8], [171.3, 153.6], [148, 159.5], [136, 165]]],
+        // Paddock bitumé principal
+        ["asphalte", 64, [[236, 248], [336, 266]]],
+        ["asphalte", 28, [[198, 162], [224, 224]]],
+        // Bacs à gravier (relevés BD ORTHO)
+        ["gravier", 32, [[-116, -226], [-88, -206], [-84, -180]]],
+        ["gravier", 16, [[-182, -142], [-162, -135]]],
+        ["gravier", 18, [[-98, -82], [-66, -42]]],
+        ["gravier", 20, [[4, -24], [44, 20]]],
+        ["gravier", 22, [[146, 10], [182, 58]]],
+        ["gravier", 20, [[222, 154], [254, 188]]],
+        ["gravier", 18, [[44, 178], [36, 220]]],
+        ["gravier", 30, [[-422, 318], [-352, 326]]],
+      ],
+      pneus: [
+        [[-132, -240], [-88, -224], [-68, -192]],
+        [[-192, -152], [-156, -144]],
+        [[-110, -90], [-84, -64]],
+        [[18, -32], [58, 12]],
+        [[146, 20], [178, 66]],
+        [[234, 146], [268, 182]],
+        [[28, 176], [22, 224]],
+        [[-440, 336], [-338, 344]],
+      ],
+      boites: [
+        // Bâtiment principal accueil/stands (emprise OSM 454725284)
+        ["accueil", 210, 283, 12, 16, 10, 8.5],
+        // Local technique / boxes paddock ouest
+        ["boxes", 236, 271, 12, 10, 22, 4.6],
+        ["boxes", 247, 217, 12, 10, 18, 4.4],
+        // Quatre ombrières parallèles du paddock est (BD ORTHO)
+        ["auvent", 301, 230, 104, 9.5, 55, 4.0],
+        ["auvent", 298, 246, 104, 9.5, 55, 4.0],
+        ["auvent", 295, 262, 104, 9.5, 55, 4.0],
+        ["auvent", 292, 279, 104, 9.5, 55, 4.0],
+      ],
+      stands: [189, 143.5, Math.atan2(168 - 189, -(162 - 143.5))],
+      // Ouvertures de glissière côté gauche (paddock / stands et grands bacs à gravier)
+      ouvertures: [[470, 610, -1], [1950, 2120, -1], [2560, 100, -1]],
+    },
+  },
+  // Circuit du Tardenois (tracé complet dans le sud de l'Aisne, sens horaire)
+  tardenois: {
+    id: "tardenois", nom: "Circuit du Tardenois", sortie: "public/cartes/tardenois", zone: 31, e0: 536, n0: 5438, cote: 3, marge: 800, sigma: 5,
+    sources: SOURCES_IGN,
+    bbox: [49.095, 3.492, 49.120, 3.524], dalles: [536, 538, 5438, 5440],
+    assembler: (_osm, voies, enXZ) => enBrut(enXZ(voies.get(164152811)!.geometry!.slice(0, -1)), 10),
+    demi: (k) => 5.0 + 1.0 * lisse(0.006, 0.022, Math.abs(k)),
+    portions: [[0, "Virage des Stands", 90], [290, "Ligne Droite Principale", 175], [585, "Virage du Nord", 105], [760, "Descente de l'Est", 145], [1005, "Épingle de l'Est", 65], [1180, "Courbe Rapide", 130], [1395, "Virage du Vallon", 80], [1600, "Entrée de la Parabole", 120], [1855, "La Parabole", 75], [2115, "Grand Droit du Bois", 150], [2425, "Esses du Milieu", 85], [2740, "Épingle du Fond", 70], [2950, "Chicane du Retour", 95], [3120, "Dernier Virage", 85]],
+    ligne: 380, secteurs: [1480, 2580], cuvettes: [], aires: [],
+    abords: {
+      annexes: [
+        // Voie des stands (OSM 164152809)
+        ["asphalte", 8, [[-392.2, 122.3], [-434.9, 145.7], [-459.4, 157.2], [-468.5, 156.4], [-534.9, 120], [-540.9, 110.1], [-540.7, 85.1], [-536.9, 71.3], [-478.2, -24.9], [-472.1, -31.8], [-436.3, -72.5], [-406.9, -109.4]]],
+        // Paddock bitumé principal
+        ["asphalte", 28, [[-528, 72], [-476, -18]]],
+        // Bacs à gravier (relevés BD ORTHO)
+        ["gravier", 24, [[-327, -503], [-292, -501]]],
+        ["gravier", 22, [[49, -299], [61, -262]]],
+        ["gravier", 22, [[-30, -174], [-17, -134]]],
+        ["gravier", 18, [[-110, -151], [-99, -122]]],
+        ["gravier", 16, [[-188, 72], [-172, 98]]],
+        ["gravier", 20, [[-395, -76], [-392, -44]]],
+      ],
+      pneus: [
+        [[-340, -516], [-280, -514]],
+        [[60, -310], [72, -252]],
+        [[-18, -186], [-6, -124]],
+        [[-96, -156], [-86, -120]],
+        [[-174, 66], [-158, 106]],
+        [[-407, -86], [-404, -36]],
+      ],
+      boites: [
+        // Bâtiment principal accueil/paddock (sud-ouest, face à l'aire bitumée)
+        ["accueil", -560, 38, 28, 12, 32, 6.2],
+        // Boxes / hangar technique attenant
+        ["boxes", -546, 8, 28, 11, 20, 4.4],
+      ],
+      stands: [-532, 62, Math.atan2(-478.2 - -532, -(-24.9 - 62))],
+      // Ouvertures de glissière côté gauche (entrée/sortie des stands et grands bacs à gravier extérieurs)
+      ouvertures: [[3250, 70, -1], [250, 345, -1], [570, 680, -1], [980, 1080, -1]],
+    },
+  },
+};
+
+// ----- Arguments CLI -----
+const bruts = process.argv.slice(2), flags = bruts.filter((a) => a.startsWith("--")), pos = bruts.filter((a) => !a.startsWith("--"));
+const nomProfil = flags.find((a) => a.startsWith("--profil="))?.slice(9) ?? "eifel", telecharger = flags.includes("--telecharger");
+const P = PROFILS[nomProfil]; if (!P) throw new Error(`profil inconnu : ${nomProfil} (${Object.keys(PROFILS).join(", ")})`);
+const [cache, sortie = P.sortie] = pos; if (!cache) throw new Error("usage : node outils/carteCircuit.ts [--profil=...] [--telecharger] <cache> [sortie]");
+const OE = (P.e0 + P.cote / 2) * 1000, ON = (P.n0 + P.cote / 2) * 1000, PAS = 2, borne = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+// ----- Téléchargement sobre (Overpass + IGN WMS-R) -----
+async function assurerDonnees() {
+  fs.mkdirSync(path.join(cache, "dgm"), { recursive: true });
+  const osmPath = path.join(cache, "osm.json");
+  if (!fs.existsSync(osmPath)) {
+    if (!P.bbox) throw new Error(`osm.json manquant dans ${cache}`);
+    const [S, O, N, E] = P.bbox, q = `[out:json][timeout:30];(way["highway"](${S},${O},${N},${E});way["building"](${S},${O},${N},${E});way["landuse"](${S},${O},${N},${E});way["natural"](${S},${O},${N},${E});way["leisure"](${S},${O},${N},${E});way["amenity"](${S},${O},${N},${E});relation["landuse"](${S},${O},${N},${E});relation["natural"](${S},${O},${N},${E}););out body geom;`;
+    let ok = false;
+    for (let essai = 0; essai < 3 && !ok; essai++) {
+      const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "User-Agent": "B3D-CircuitBuilder/1.0", "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ data: q }) });
+      if (r.ok) { fs.writeFileSync(osmPath, await r.text()); ok = true; }
+      else { console.warn(`Overpass HTTP ${r.status}, nouvel essai…`); await new Promise((f) => setTimeout(f, 2500 * (essai + 1))); }
+    }
+    if (!ok) throw new Error("Overpass inaccessible");
+    console.log(`osm.json téléchargé (${(fs.statSync(osmPath).size / 1e6).toFixed(2)} Mo)`);
+  }
+  if (P.dalles) {
+    const [e0, e1, n0, n1] = P.dalles;
+    for (let e = e0; e <= e1; e++) for (let n = n0; n <= n1; n++) {
+      const p = path.join(cache, "dgm", `${e}_${n}.bil`); if (fs.existsSync(p)) continue;
+      const url = `https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&STYLES=&CRS=EPSG:326${P.zone}&BBOX=${e * 1000},${n * 1000},${(e + 1) * 1000},${(n + 1) * 1000}&WIDTH=1000&HEIGHT=1000&FORMAT=image/x-bil;bits=32`;
+      let ok = false;
+      for (let essai = 0; essai < 3 && !ok; essai++) {
+        try {
+          const r = await fetch(url, { headers: { "User-Agent": "B3D-CircuitBuilder/1.0" }, signal: AbortSignal.timeout(20000) });
+          if (!r.ok) { console.warn(`IGN WMS HTTP ${r.status} pour ${e}_${n}, essai ${essai + 1}`); await new Promise((f) => setTimeout(f, 1500)); continue; }
+          const buf = Buffer.from(await r.arrayBuffer());
+          if (buf.length !== 1000 * 1000 * 4) { console.warn(`dalle BIL invalide (${buf.length}) pour ${e}_${n}`); continue; }
+          fs.writeFileSync(p, buf); ok = true;
+        } catch (err) { console.warn(`IGN WMS timeout/erreur ${e}_${n}, essai ${essai + 1}:`, (err as Error).message); await new Promise((f) => setTimeout(f, 1500)); }
+      }
+      if (!ok) throw new Error(`dalle IGN indisponible : ${e}_${n}`);
+    }
+    console.log(`dalles IGN prêtes (${(e1 - e0 + 1) * (n1 - n0 + 1)})`);
+  }
+}
+if (telecharger) await assurerDonnees();
+
+// ----- Relief : lecture bilinéaire des dalles de 1 m (GeoTIFF .tif ou BIL .bil) -----
+const dalles = new Map<number, Float32Array>();
+for (const f of fs.readdirSync(path.join(cache, "dgm"))) {
+  const full = path.join(cache, "dgm", f); let d: Dalle;
+  if (f.endsWith(".tif")) d = lireDalle(full);
+  else if (f.endsWith(".bil")) { const [e, n] = path.basename(f, ".bil").split("_").map(Number); d = lireBil(full, e * 1000, (n + 1) * 1000); }
+  else continue;
+  dalles.set(Math.round(d.e / 1000) * 10000 + Math.round(d.n / 1000) - 1, d.h);
+}
 const px = (i: number, j: number) => { const d = dalles.get(Math.floor(i / 1000) * 10000 + Math.floor(j / 1000)), v = d ? d[(999 - (j % 1000)) * 1000 + (i % 1000)] : NaN; return v > -1000 ? v : NaN; };
 const sol = (x: number, z: number) => { const e = OE + x - 0.5, n = ON - z - 0.5, i = Math.floor(e), j = Math.floor(n), a = e - i, b = n - j; return (px(i, j) * (1 - a) + px(i + 1, j) * a) * (1 - b) + (px(i, j + 1) * (1 - a) + px(i + 1, j + 1) * a) * b; };
 
-// ----- Tracé : les tronçons à sens unique de la relation, enchaînés, puis rééchantillonnés et lissés -----
-type Objet = { type: string; id: number; tags: Record<string, string>; nodes?: number[]; geometry?: ({ lat: number; lon: number } | null)[]; members?: { ref: number; role: string; geometry: ({ lat: number; lon: number } | null)[] }[] };
+// ----- Tracé : assemblage, rééchantillonnage et lissage -----
 const osm = (JSON.parse(fs.readFileSync(path.join(cache, "osm.json"), "utf8")) as { elements: Objet[] }).elements, voies = new Map(osm.filter((e) => e.type === "way").map((e) => [e.id, e]));
-const enXZ = (g: ({ lat: number; lon: number } | null)[]): [number, number][] => g.flatMap((p) => { if (!p) return []; const [e, n] = utm32(p.lat, p.lon); return [[e - OE, ON - n] as [number, number]]; });
-const membres = osm.find((e) => e.type === "relation" && e.id === RELATION)!.members!.map((m) => voies.get(m.ref)!), parDebut = new Map(membres.map((m) => [m.nodes![0], m]));
-const brut: { x: number; z: number; l: number; pont: boolean }[] = [], premier = membres.find((m) => m.tags.name === DEPART)!; let voie = premier;
-do { brut.push(...enXZ(voie.geometry!.slice(0, -1)).map(([x, z]) => ({ x, z, l: Number(voie.tags.width) || 8, pont: Boolean(voie.tags.bridge) }))); voie = parDebut.get(voie.nodes!.at(-1)!)!; } while (voie && voie !== premier);
-if (!voie) throw new Error("tracé non fermé");
+const enXZ = (g: (Pt | null)[]): [number, number][] => g.flatMap((p) => { if (!p) return []; const [e, n] = utm(p.lat, p.lon, P.zone); return [[e - OE, ON - n] as [number, number]]; });
+const brut = P.assembler(osm, voies, enXZ);
 const cumul = [0]; brut.forEach((p, i) => { const q = brut[(i + 1) % brut.length]; cumul.push(cumul[i] + Math.hypot(q.x - p.x, q.z - p.z)); });
 const gauss = (v: ArrayLike<number>, sigma: number): number[] => { const k = Math.ceil((sigma * 3) / PAS), w = Array.from({ length: 2 * k + 1 }, (_, i) => Math.exp(-(((i - k) * PAS) ** 2) / (2 * sigma * sigma))), S = w.reduce((a, b) => a + b), n = v.length; return Array.from({ length: n }, (_, i) => { let s = 0; for (let j = 0; j <= 2 * k; j++) s += w[j] * v[(i + j - k + n) % n]; return s / S; }); };
 /** Lissage sans rétrécissement des courbes (la seconde passe rend ce que la première a mangé). */
 const fin = (v: ArrayLike<number>, s: number) => { const a = gauss(v, s), b = gauss(a, s); return a.map((q, i) => 2 * q - b[i]); };
-const couper = (P: { x: number; z: number }[], c: number[], N: number) => { const L = c[c.length - 1], l: [number, number, number][] = []; for (let k = 0, i = 0; k < N; k++) { const s = (k * L) / N; while (c[i + 1] < s) i++; const a = P[i], b = P[(i + 1) % P.length], t = (s - c[i]) / (c[i + 1] - c[i]); l.push([a.x + t * (b.x - a.x), a.z + t * (b.z - a.z), i]); } return l; };
-const N = Math.round(cumul[brut.length] / PAS), r0 = couper(brut, cumul, N), lx = fin(r0.map((p) => p[0]), 6), lz = fin(r0.map((p) => p[1]), 6);
+const couper = (pts: { x: number; z: number }[], c: number[], N: number) => { const L = c[c.length - 1], l: [number, number, number][] = []; for (let k = 0, i = 0; k < N; k++) { const s = (k * L) / N; while (c[i + 1] < s) i++; const a = pts[i], b = pts[(i + 1) % pts.length], t = (s - c[i]) / (c[i + 1] - c[i]); l.push([a.x + t * (b.x - a.x), a.z + t * (b.z - a.z), i]); } return l; };
+const N = Math.round(cumul[brut.length] / PAS), r0 = couper(brut, cumul, N), lx = fin(r0.map((p) => p[0]), P.sigma), lz = fin(r0.map((p) => p[1]), P.sigma);
 const lisse0 = lx.map((x, i) => ({ x, z: lz[i] })), c2 = [0]; lisse0.forEach((p, i) => { const q = lisse0[(i + 1) % N]; c2.push(c2[i] + Math.hypot(q.x - p.x, q.z - p.z)); });
-const r1 = couper(lisse0, c2, N), X = r1.map((p) => p[0]), Z = r1.map((p) => p[1]), pas = c2[N] / N, iDe = (s: number) => Math.round(s / pas) % N;
+const r1 = couper(lisse0, c2, N), X = r1.map((p) => p[0]), Z = r1.map((p) => p[1]), pas = c2[N] / N, iDe = (s: number) => ((Math.round(s / pas) % N) + N) % N;
 const T = X.map((_, i) => { const a = (i + N - 1) % N, b = (i + 1) % N, l = Math.hypot(X[b] - X[a], Z[b] - Z[a]); return [(X[b] - X[a]) / l, (Z[b] - Z[a]) / l]; });
-const demi = gauss(r0.map((p) => brut[p[2]].l / 2), 12);
-const cuv = CUVETTES.map((c) => ({ ...c, i0: iDe(c.s0), i1: iDe(c.s1), pente: [] as number[] })), dansCuv = (i: number) => cuv.find((c) => i >= c.i0 && i <= c.i1);
+const courbure = X.map((_, i) => { const a = (i + N - 3) % N, b = (i + 3) % N; return (T[a][0] * T[b][1] - T[a][1] * T[b][0]) / (6 * pas); });
+const demi = gauss(r0.map((p, i) => (P.demi ? P.demi(courbure[i], brut[p[2]].l) : brut[p[2]].l / 2)), 12);
+const cuv = P.cuvettes.map((c) => ({ ...c, i0: iDe(c.s0), i1: iDe(c.s1), pente: [] as number[] })), dansCuv = (i: number) => cuv.find((c) => i >= c.i0 && i <= c.i1);
 
 // ----- Altitude et dévers : droite ajustée sur la chaussée mesurée ; sous nos propres ponts le relief manque, on interpole -----
 const pont = new Uint8Array(N); r0.forEach((p, i) => { if (brut[p[2]].pont) for (let k = -7; k <= 7; k++) pont[(i + k + N) % N] = 1; });
@@ -59,13 +248,15 @@ for (const c of cuv) {
 }
 
 // ----- Occupation du sol, bâtiments, passerelles -----
-const tuiles = new Set<string>(); for (let i = 0; i < N; i += 20) for (let a = -MARGE; a <= MARGE; a += 200) for (let b = -MARGE; b <= MARGE; b += 200) if (Math.hypot(a, b) <= MARGE) tuiles.add(`${Math.floor((X[i] + a + OE) / 1000)}_${Math.floor((ON - Z[i] - b) / 1000)}`);
-const NC = COTE * 100, raster = new Uint8Array(NC * NC).fill(codes.pre), D = COTE * 1000 / 2;
+const tuiles = new Set<string>(); for (let i = 0; i < N; i += 20) for (let a = -P.marge; a <= P.marge; a += 200) for (let b = -P.marge; b <= P.marge; b += 200) if (Math.hypot(a, b) <= P.marge) tuiles.add(`${Math.floor((X[i] + a + OE) / 1000)}_${Math.floor((ON - Z[i] - b) / 1000)}`);
+const NC = P.cote * 100, raster = new Uint8Array(NC * NC).fill(codes.pre), D = (P.cote * 1000) / 2;
 const remplir = (anneaux: [number, number][][], code: number) => { let z0 = Infinity, z1 = -Infinity; for (const a of anneaux) for (const p of a) { z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } for (let j = Math.max(0, Math.floor((z0 + D) / 10)); j <= Math.min(NC - 1, Math.floor((z1 + D) / 10)); j++) { const z = j * 10 + 5 - D, xs: number[] = []; for (const a of anneaux) for (let i = 0, k = a.length - 1; i < a.length; k = i++) if (a[i][1] > z !== a[k][1] > z) xs.push(((a[k][0] - a[i][0]) * (z - a[i][1])) / (a[k][1] - a[i][1]) + a[i][0]); xs.sort((p, q) => p - q); for (let k = 0; k + 1 < xs.length; k += 2) for (let i = Math.max(0, Math.ceil((xs[k] + D) / 10 - 0.5)); i <= Math.min(NC - 1, Math.floor((xs[k + 1] + D) / 10 - 0.5)); i++) raster[j * NC + i] = code; } };
 const CODE = (t: Record<string, string>) => (t.landuse === "forest" || t.natural === "wood" ? codes.bois : t.natural === "scrub" ? codes.haie : t.landuse === "farmland" ? codes.champ : t.landuse === "residential" || t.landuse === "commercial" || t.landuse === "industrial" ? codes.dense : -1);
 const surfaces = osm.flatMap((e) => { const c = CODE(e.tags); if (c < 0 || e.type === "node") return []; if (e.type === "way") return [{ c, a: [enXZ(e.geometry!)] }]; const brins = e.members!.map((m) => enXZ(m.geometry)).filter((b) => b.length > 1), a: [number, number][][] = []; while (brins.length) { const b = brins.pop()!; for (let k = 0; k < brins.length; k++) { const q = b.at(-1)!, r = brins[k], mm = (u: [number, number], v: [number, number]) => Math.hypot(u[0] - v[0], u[1] - v[1]) < 0.5; if (mm(q, r[0])) b.push(...brins.splice(k, 1)[0].slice(1)); else if (mm(q, r.at(-1)!)) b.push(...brins.splice(k, 1)[0].reverse().slice(1)); else continue; k = -1; } a.push(b); } return [{ c, a }]; });
 for (const c of [codes.dense, codes.champ, codes.haie, codes.bois]) for (const s of surfaces) if (s.c === c) remplir(s.a, c);
 for (const e of osm) if (e.type === "way" && (e.tags.landuse === "meadow" || e.tags.landuse === "grass" || e.tags.natural === "grassland")) remplir([enXZ(e.geometry!)], codes.pre);
+for (const s of P.surfacesPlus ?? []) remplir([s.pts], s.c);
+
 const grille = new Map<number, number[]>(), cle = (x: number, z: number) => Math.floor((x + D) / 50) * 1000 + Math.floor((z + D) / 50); X.forEach((x, i) => { const k = cle(x, Z[i]), l = grille.get(k); if (l) l.push(i); else grille.set(k, [i]); });
 /** Point de la piste le plus proche, à moins de `R` mètres. */
 const pres = (x: number, z: number, R: number) => { let m = R, i = -1; const q = Math.ceil(R / 50); for (let a = -q; a <= q; a++) for (let b = -q; b <= q; b++) for (const k of grille.get(cle(x + a * 50, z + b * 50)) ?? []) { const d = Math.hypot(X[k] - x, Z[k] - z); if (d < m) { m = d; i = k; } } return { d: m, i }; };
@@ -80,12 +271,26 @@ for (const e of osm) if (e.type === "way" && e.tags.building && e.tags.building 
 const ponts: TraceCircuit["ponts"] = [];
 for (const e of osm) if (e.type === "way" && e.tags.bridge && e.tags.highway && e.tags.highway !== "raceway") { const p = enXZ(e.geometry!); for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), m = Math.max(1, Math.round(l)); let fait = false; for (let k = 0; k <= m && !fait; k++) { const x = p[i - 1][0] + ((p[i][0] - p[i - 1][0]) * k) / m, z = p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * k) / m, g = pres(x, z, 1.2); if (g.i >= 0 && !pont[g.i]) { ponts.push([+X[g.i].toFixed(1), +Z[g.i].toFixed(1), +Math.atan2(p[i][0] - p[i - 1][0], -(p[i][1] - p[i - 1][1])).toFixed(3), Math.round(demi[g.i] * 2 + 16), /path|foot|track/.test(e.tags.highway) ? 3 : 8, +(ys[g.i] + 6.2).toFixed(1)]); fait = true; } } if (fait) break; } }
 
+// ----- Abords des petits circuits : lignes écartées de la piste pour garantir la garde -----
+const bordPiste = (x: number, z: number) => { const g = pres(x, z, 60); if (g.i < 0) return { m: 60, ux: 0, uz: 0 }; const d = g.d || 1; return { m: g.d - demi[g.i], ux: (x - X[g.i]) / d, uz: (z - Z[g.i]) / d }; };
+const ecarter = (l: LigneAbord, garde: number) => {
+  const out: number[] = []; for (let i = 0; i + 1 < l.length; i++) { const [x0, z0] = l[i], [x1, z1] = l[i + 1], m = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2)); for (let k = i ? 1 : 0; k <= m; k++) { let x = x0 + ((x1 - x0) * k) / m, z = z0 + ((z1 - z0) * k) / m; for (let e = 0; e < 6; e++) { const b = bordPiste(x, z); if (b.m >= garde) break; x += b.ux * (garde - b.m + 0.05); z += b.uz * (garde - b.m + 0.05); } out.push(Math.round(x * 10), Math.round(z * 10)); } } return out;
+};
+const abords: AbordsCircuit | undefined = P.abords && {
+  pneus: P.abords.pneus.map((l) => ecarter(l, 2.2)),
+  ...(P.abords.barrieres ? { barrieres: P.abords.barrieres.map((l) => ecarter(l, 2.2)) } : {}),
+  annexes: P.abords.annexes.map(([g, la, l]) => [g, la, l.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)])]),
+  boites: P.abords.boites,
+  stands: P.abords.stands,
+  ouvertures: P.abords.ouvertures,
+};
+
 // ----- Écriture -----
 const ecarts = (v: number[]) => v.map((q, i) => (i ? q - v[i - 1] : q)), mm = [X, Z, ys].map((v) => v.map((q) => Math.round(q * 1000))), dd = mm.map((v) => v.map((q, i) => (i === 0 ? q : i === 1 ? q - v[0] : q - 2 * v[i - 1] + v[i - 2])));
 const trace: TraceCircuit = {
   v: 1, pts: Array.from({ length: N * 3 }, (_, k) => dd[k % 3][Math.floor(k / 3)]), devers: ecarts(ds.map((d) => Math.round(d * 1000))), demi: ecarts(demi.map((d) => Math.round(d * 100))),
-  cuvettes: cuv.map(({ i0, i1, cote, d0, d1, pente }) => ({ i0, i1, cote, d0, d1, pente })), portions: PORTIONS.map(([s, nom, v]) => [iDe(s), nom, v]), ligne: iDe(LIGNE), secteurs: SECTEURS.map(iDe),
-  aires: [{ genre: "station", i: iDe(18978), cote: 1, nom: "Station de la Sortie" }, { genre: "garage", i: iDe(19085), cote: 1, nom: "Garage AD de la Boucle" }], ponts,
+  cuvettes: cuv.map(({ i0, i1, cote, d0, d1, pente }) => ({ i0, i1, cote, d0, d1, pente })), portions: P.portions.map(([s, nom, v]) => [iDe(s), nom, v]), ligne: iDe(P.ligne), secteurs: P.secteurs.map(iDe),
+  aires: P.aires.map(({ genre, s, cote, nom }) => ({ genre, i: iDe(s), cote, nom })), ponts, ...(abords ? { abords } : {}),
 };
 /** Relief adouci sur 10 m : les talus nets sont repris par les accotements de la piste. */
 const doux = (x: number, z: number) => { let s = 0, n = 0; for (let a = -4; a <= 4; a += 4) for (let b = -4; b <= 4; b += 4) { const y = sol(x + a, z + b); if (y === y) { s += y; n++; } } return n ? s / n : NaN; };
@@ -95,9 +300,9 @@ for (const k of [...tuiles].sort()) {
   let s = ""; const j0 = Math.round((z0 + D) / 10), i0 = Math.round((x0 + D) / 10); for (let q = 0, d = 0; q <= 10000; q++) { const v = (p: number) => raster[(j0 + Math.floor(p / 100)) * NC + i0 + (p % 100)]; if (q === 10000 || v(q) !== v(d)) { s += (q - d > 1 ? q - d : "") + String.fromCharCode(97 + v(d)); d = q; } }
   ecrire(`${k}.json`, { v: 1, h: ecarts(h), sol: s, bat: batis.get(k) ?? [] } satisfies TuileReelle);
 }
-const PL = 250, nl = (COTE * 1000) / PL + 1, loin: number[] = []; for (let j = 0; j < nl; j++) for (let i = 0; i < nl; i++) loin.push(Math.round(doux(borne(i * PL - D, 6 - D, D - 6), borne(j * PL - D, 6 - D, D - 6)))); if (loin.some(Number.isNaN)) throw new Error("relief lointain incomplet");
+const PL = 250, nl = (P.cote * 1000) / PL + 1, loin: number[] = []; for (let j = 0; j < nl; j++) for (let i = 0; i < nl; i++) loin.push(Math.round(doux(borne(i * PL - D, 6 - D, D - 6), borne(j * PL - D, 6 - D, D - 6)))); if (loin.some(Number.isNaN)) throw new Error("relief lointain incomplet");
 ecrire("circuit.json", trace);
-ecrire("index.json", { v: 1, id: "eifel", nom: "Boucle de l'Eifel", origine: { e: OE, n: ON }, cote: COTE, tuiles: [...tuiles].sort(), sources: ["© les contributeurs d'OpenStreetMap (ODbL)", "Relief : © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [données modifiées]"], loin: { pas: PL, h: loin } } satisfies IndexReel);
-const pentes = ys.map((y, i) => (ys[(i + 10) % N] - y) / (10 * pas));
-console.log(`${(N * pas / 1000).toFixed(3)} km, ${N} points, altitude ${Math.min(...ys).toFixed(0)} à ${Math.max(...ys).toFixed(0)} m, pentes ${(Math.min(...pentes) * 100).toFixed(1)} à ${(Math.max(...pentes) * 100).toFixed(1)} %, dévers ${(Math.min(...ds) * 100).toFixed(1)} à ${(Math.max(...ds) * 100).toFixed(1)} %, écart au relevé ${(rms * 100).toFixed(1)} cm ; cuvettes ${cuv.map((c) => Math.max(...c.pente) / 10 + " %").join(", ")}`);
+ecrire("index.json", { v: 1, id: P.id, nom: P.nom, origine: { e: OE, n: ON }, cote: P.cote, tuiles: [...tuiles].sort(), sources: P.sources, loin: { pas: PL, h: loin } } satisfies IndexReel);
+const pentes = ys.map((y, i) => (ys[(i + 10) % N] - y) / (10 * pas)), aire = X.reduce((s, x, i) => { const j = (i + 1) % N; return s + x * Z[j] - Z[i] * X[j]; }, 0) / 2;
+console.log(`${P.nom} : ${(N * pas / 1000).toFixed(3)} km, ${N} points, ${aire > 0 ? "horaire" : "ANTIHORAIRE"}, largeur ${(2 * Math.min(...demi)).toFixed(1)}–${(2 * Math.max(...demi)).toFixed(1)} m, altitude ${Math.min(...ys).toFixed(0)}–${Math.max(...ys).toFixed(0)} m, pentes ${(Math.min(...pentes) * 100).toFixed(1)}–${(Math.max(...pentes) * 100).toFixed(1)} %, dévers ${(Math.min(...ds) * 100).toFixed(1)}–${(Math.max(...ds) * 100).toFixed(1)} %, écart ${(rms * 100).toFixed(1)} cm${cuv.length ? ` ; cuvettes ${cuv.map((c) => Math.max(...c.pente) / 10 + " %").join(", ")}` : ""}`);
 console.log(`${tuiles.size} tuiles, ${nbBat} bâtiments, ${ponts.length} passerelles, ${(octets / 1e6).toFixed(2)} Mo`);

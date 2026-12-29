@@ -376,18 +376,22 @@ function asseoirGraves(p: ProfilMoteur, typeSon: TypeSonMoteur, genre: "moto" | 
  * Un ronron rond et lointain : coups adoucis, aucun éclat métallique, ni admission ni pétarade, aigus coupés tôt même à pleine charge.
  */
 function feutrer(p: ProfilMoteur): ProfilMoteur {
+  // Coups adoucis et poids égalisés : c'est leur relief qui donnait un air sportif.
   return {
-    ...p, freqDebut: p.freqDebut * 0.86, freqPot: p.freqPot * 0.88, h2: p.h2 * 0.6, h3: p.h3 * 0.35, pulseGain: p.pulseGain * 0.42,
-    ordresGain: p.ordresGain.map((g, i) => g * [1.1, 0.8, 0.4, 0.2][i]), harmoniqueGain: p.harmoniqueGain * 0.4,
-    grain: 0.08, admission: 0, metal: 0, souffle: p.souffle * 0.3, pop: 0,
-    bodyDb: 3, barkHz: p.barkHz * 0.7, barkDb: -5, cutoffBase: 540, cutoffMax: 1000, gain: p.gain * 0.6,
+    ...p, poids: p.poids.map((x) => 1 + (x - 1) * 0.5), freqDebut: p.freqDebut * 0.82, freqPot: p.freqPot * 0.85, h2: p.h2 * 0.5, h3: p.h3 * 0.22, pulseGain: p.pulseGain * 0.36,
+    ordresGain: p.ordresGain.map((g, i) => g * [1, 0.85, 0.34, 0.12][i]), harmoniqueGain: p.harmoniqueGain * 0.4,
+    grain: 0.03, admission: 0, metal: 0, souffle: p.souffle * 0.3, pop: 0,
+    bodyDb: 3, barkHz: p.barkHz * 0.7, barkDb: -6, cutoffBase: 520, cutoffMax: 860, gain: p.gain * 0.6,
   };
 }
+
+/** Petits moteurs qui montent haut sous la variation continue : ramenés au niveau des autres hybrides. */
+const HYBRIDES_SONORES: Record<string, number> = { shizuku2: 0.88, kotori: 0.85, shizuku3: 0.95, hayama: 0.88 };
 
 /** Profil acoustique d'un véhicule : réglé à la main pour les modèles de référence, décliné de son architecture pour les autres. */
 export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
   const p = asseoirGraves(profilDeBase(id, typeSon, genre, fiche), typeSon, genre, fiche);
-  if (fiche && /atkinson/i.test(fiche.architecture)) return feutrer(p);
+  if (fiche && /atkinson/i.test(fiche.architecture)) { const q = feutrer(p); return { ...q, gain: q.gain * (HYBRIDES_SONORES[id] ?? 1) }; }
   if (p.electrique || p.grain !== undefined) return p;
   // Voix sans réglage de grain propre : dosage selon l'architecture, timbre un peu plus ouvert.
   const grain = GRAIN[typeSon] ?? 0.3;
@@ -538,14 +542,16 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
     case "emissaire_elec":
       // Utilitaire électrique : souffle rond, un cheveu au-dessus des berlines de même puissance
       return { ...p, elecFreq: 178, gain: 0.34 };
+    case "braise":
+      return { ...p, elecFreq: 152, gain: 0.36 };
     case "eclair_r2":
       return { ...p, elecFreq: 104, gain: 0.27 };
     case "isar343":
       // Six en ligne 3,2 atmosphérique à six papillons et deux collecteurs de trois : feutré en bas, puis râpe cuivrée (ordres 1,5 et 4,5 entre les ordres 3 et 6) et plainte métallique vers 8 000 tr/min
       return { ...p, poids: [1.12, 0.93, 1.06, 0.87, 1.09, 0.90], freqDebut: 204, freqPot: 116, decay: 33, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.22, 0.56, 0.24, 0.34], harmoniqueGain: 0.36, souffle: 0.05, grain: 0.42, admission: 0.2, metal: 2.4, metalHz: 1250, bodyHz: 146, bodyDb: 4.5, barkHz: 880, barkDb: 5.0, cutoffBase: 820, cutoffMax: 3700, pop: 0.42, gain: 0.72 };
     case "kitsune_240":
-      // 2,4 litres à deux carburateurs (1970) : montée lisse et pleine (ordres 3 et 6), admission rauque, éclat métallique léger au-dessus de 4 500 tr/min
-      return { ...p, freqDebut: 192, freqPot: 110, decay: 31, h2: 0.24, h3: 0.12, pulseGain: 0.48, ordresGain: [0.06, 0.64, 0.46, 0.10], harmoniqueGain: 0.50, souffle: 0.09, grain: 0.34, admission: 0.36, bodyHz: 134, bodyDb: 4.8, barkHz: 800, barkDb: 4.6, cutoffBase: 720, cutoffMax: 3450, metal: 1.15, metalHz: 1220, metalSeuil: 0.60, pop: 0.58, gain: 0.92 };
+      // Six en ligne 2,4 à carburateurs (1970), deux collecteurs de trois : même recette que `isar343`, la référence, en plus ancien : ligne libre, admission rauque, râpe des ordres 1,5 et 4,5 présente plus tôt. Un ordre 3 seul s'entend comme un quatre cylindres.
+      return { ...p, poids: [1.11, 0.92, 1.06, 0.88, 1.09, 0.90], freqDebut: 196, freqPot: 112, decay: 32, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.18, 0.52, 0.30, 0.36], harmoniqueGain: 0.38, souffle: 0.05, grain: 0.46, admission: 0.32, bodyHz: 140, bodyDb: 4.4, barkHz: 900, barkDb: 5.2, cutoffBase: 820, cutoffMax: 3600, metal: 2.4, metalHz: 1250, pop: 0.58, gain: 0.8 };
     case "kitsune_370": {
       // V6 3,7 atmo : timbre cuivré en trompette, grave en bas et cri rauque dans les tours
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;

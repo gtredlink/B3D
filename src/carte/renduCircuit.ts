@@ -1,6 +1,6 @@
 /** Rendu d'un circuit : rubans continus (chaussée, cuvettes, vibreurs, accotements, glissières), repères, départ et massifs forestiers. */
 import * as THREE from "three";
-import { balisesFreinage, COURBURE_VIBREUR, creuxPiste, LARGEUR_BASE, LARGEUR_VIBREUR, type PointsCircuit, VIBREURS_KART } from "./circuit.ts";
+import { balisesFreinage, COURBURE_VIBREUR, creuxPiste, LARGEUR_BASE, LARGEUR_VIBREUR, type PointsCircuit, VIBREURS_KART, VIBREURS_PETIT_CIRCUIT } from "./circuit.ts";
 import { DecorKarting } from "./renduKarting.ts";
 import { codes } from "./tuileReelle.ts";
 import { DecorTouriste } from "./renduTouriste.ts";
@@ -42,7 +42,7 @@ export class DecorCircuit {
 
   constructor(donnees: DonneesMonde, carte: Carte) {
     const aire = donnees.reel!.touriste; if (aire) { this.touriste = new DecorTouriste(aire, carte); this.groupe.add(this.touriste.groupe); }
-    const { circuit: c, trace } = donnees.reel!, n = c.points.length, vibreur = trace.karting ? VIBREURS_KART : { courbure: COURBURE_VIBREUR, largeur: LARGEUR_VIBREUR };
+    const { circuit: c, trace } = donnees.reel!, n = c.points.length, vibreur = trace.karting ? VIBREURS_KART : trace.abords ? VIBREURS_PETIT_CIRCUIT : { courbure: COURBURE_VIBREUR, largeur: LARGEUR_VIBREUR };
     const enrobe = this.matiere({ map: textureEnrobe(false), roughness: 0.8 }, -1), beton = this.matiere({ map: textureEnrobe(true), roughness: 0.85 }, -2), bords = this.matiere({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), surface = this.matiere({ vertexColors: true, roughness: 0.8 }, -1), feuillage = this.matiere({ vertexColors: true, roughness: 0.95, flatShading: true });
     // Ce que chaque tronçon sait de lui-même, ramené au tour complet
     const route = new Array<number>(n); donnees.routes.forEach((r, k) => { for (let i = 0; i < r.points.length - 1; i++) route[r.piste!.i0 + i] = k; });
@@ -101,7 +101,7 @@ export class DecorCircuit {
     // Passerelles au-dessus de la piste
     for (const [x, z, cap, long, larg, y] of trace.ponts) { const f = new Faces(), tx = Math.sin(cap), tz = -Math.cos(cap); f.boite(x, y - 0.9, z, tx, tz, long, larg, 0.9, 0xb4b2aa); for (const s of [-1, 1]) { f.boite(x - (tz * s * larg) / 2, y, z + (tx * s * larg) / 2, tx, tz, long, 0.15, 1.1, 0x8d939b); const px = x + (tx * s * (long - 1.6)) / 2, pz = z + (tz * s * (long - 1.6)) / 2, ys = carte.hauteurSol(px, pz) - 1; f.boite(px, ys, pz, tx, tz, 1.4, larg * 0.8, Math.max(0.2, y - 0.9 - ys), 0x9d9b94); } const g = f.maillage(bords)!; g.castShadow = true; this.ajouter(g, x, z, 1800); }
     this.massifs(donnees, c, feuillage);
-    if (trace.karting) { this.karting = new DecorKarting(trace, c, carte); this.groupe.add(this.karting.groupe); }
+    if (trace.karting || trace.abords) { this.karting = new DecorKarting(trace, c, carte); this.groupe.add(this.karting.groupe); }
   }
   readonly karting: DecorKarting | null = null;
 

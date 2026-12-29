@@ -1911,7 +1911,7 @@ const REMBLAI = 620;
 const BANDE_CREUX = 14.5; // > diagonale d'une maille de terrain de 10 m
 
 export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => boolean = () => false): Carte {
-  const cellRoute = 45, reel = donnees.reel, karting = reel?.trace.karting ? new SolKarting(reel.trace.karting) : null, aire = reel?.touriste;
+  const cellRoute = 45, reel = donnees.reel, estKart = Boolean(reel?.trace.karting), amg = reel?.trace.karting ?? reel?.trace.abords, karting = amg ? new SolKarting(amg) : null, aire = reel?.touriste;
   // Carte réelle : relief déjà conforme aux routes et terrain à mailles de 5 m, donc raccords courts et creux minime.
   const PLAT = reel ? 1.6 : 4, RACCORD = reel ? 9 : 24, CREUX = reel ? CREUX_REEL : CREUX_TERRAIN, bandeCreux = reel ? 9.6 : BANDE_CREUX;
   const grilleRoutes = new Map<number, SegIndex[]>(), cleRoute = (cx: number, cz: number) => (cx + 4096) * 8192 + cz + 4096;
@@ -2487,7 +2487,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     if (!r.piste) decor.rails.push(...railsDeRoute(r, (x, z) => hauteurSol(x, z), (x, z) => devantAcces(x, z) || barre(x, z), ranges && (ranges[r.id] ?? [[], []]), ranges ? undefined : (p) => { if (p[0].length + p[1].length) plagesRails[r.id] = p; }));
   }
 
-  if (reel && !karting) decor.glissieres = railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute);
+  if (reel && !estKart) decor.glissieres = railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute, reel.trace.abords?.ouvertures);
 
   // ===== Signalisation de direction, balises de divergent et zébras =====
   {

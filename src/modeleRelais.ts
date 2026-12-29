@@ -1,7 +1,7 @@
 /** Décors 3D des points relais colis et balises lumineuses animées des livraisons actives. */
 import * as THREE from "three";
 import { type Etapes, finir } from "./cadence.ts";
-import { AtelierEtale } from "./formes.ts";
+import { AtelierEtale, enseigne } from "./formes.ts";
 import { ModelePietons } from "./modelePietons.ts";
 import { flaner, humeur } from "./flanerie.ts";
 import { type Pieton, tirerTenue } from "./pietons.ts";
@@ -53,7 +53,7 @@ export function* etapesRelais(r: PointRelais, hauteurSol: (x: number, z: number)
   a.boite([0.14, 2.9, 0.14], [3.4, 1.45, -1.85], 0x2c3645);
   g.add(yield* a.monter());
 
-  const mat = new THREE.MeshBasicMaterial({ map: texturePanneauRelais(r.nom) });
+  const mat = enseigne(texturePanneauRelais(r.nom));
   const av = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.78), mat);
   av.position.set(3.4, 3.05, -1.76);
   const ar = av.clone();

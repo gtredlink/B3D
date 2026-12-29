@@ -57,6 +57,8 @@ export interface Plan {
   evase: number;
   /** Ailes rapportées : relief au bord de l'arche (m), portée du raccord (m), vrai = méplat carré au lieu d'un arrondi. */
   ailes?: readonly [number, number, boolean?];
+  /** Ailes avant en torpille : hauteur et écart à l'axe de la crête, largeur du raccord au capot, retombée jusqu'à la rive, part (0 à 1) selon la station. */
+  torpilles?: { y: (s: number) => number; x: (s: number) => number; pied: number; retombee: number; part: (s: number) => number };
   /** Creux et bosses du flanc : centre (z, y), demi-étendues, profondeur (négative = bosse), en mètres. */
   creux?: readonly (readonly [number, number, number, number, number])[];
   /** Finesse du maillage (1 = joueur). */
@@ -251,8 +253,15 @@ export class Carene {
     for (const r of p.roues) w += r.elarg * Math.exp(-(((s - r.z) / (r.arche * 1.5)) ** 2));
     return w * this.coin(s);
   }
-  rive(s: number) { const p = this.p; return p.toit(s - p.cintre(s)) - p.chute(s) * this.coin(s); }
-  haut(s: number) { return Math.min(this.p.ceinture(s), this.rive(s)); }
+  rive(s: number) {
+    const p = this.p, t = p.torpilles, axe = p.toit(s - p.cintre(s)), y = axe - p.chute(s) * this.coin(s), k = t ? t.part(s) : 0;
+    return k > 0 ? y + (Math.max(t!.y(s) - t!.retombee, axe - 0.02) - y) * k : y;
+  }
+  haut(s: number) {
+    const c = this.p.ceinture(s), r = this.rive(s), t = this.p.torpilles;
+    // Sur un nez à torpilles, le flanc monte jusqu'à la rive : pas de gorge entre l'aile et son épaule.
+    return Math.min(t && r > c ? c + (r - c) * t.part(s) : c, r);
+  }
   /** Décalage en z d'un point de la station s à la hauteur y (faces avant et arrière inclinées). */
   decal(s: number, y: number) {
     const p = this.p, a = Math.max(0, 1 - (s - p.zAv) / p.aAv), b = Math.max(0, 1 - (p.zAr - s) / p.aAr);
@@ -293,9 +302,18 @@ export class Carene {
   }
   /** Hauteur du dessus (capot, pare-brise, pavillon, lunette, malle) à l'abscisse x. */
   dessus(s: number, x: number) {
-    const p = this.p, yr = this.rive(s), xr = this.vitre(s, yr), q = xr > 1e-5 ? Math.min(1, Math.abs(x) / xr) : 1, m = p.mDessus(s);
-    const axe = p.toit(s - p.cintre(s) * q * q);
-    return yr + (axe - yr) * Math.pow(Math.max(0, 1 - Math.pow(q, m)), 1 / m);
+    const yr = this.rive(s), xr = this.vitre(s, yr);
+    return this.galbe(s, xr > 1e-5 ? Math.min(1, Math.abs(x) / xr) : 1, yr, xr);
+  }
+  /** Même hauteur, repérée par la part q de la demi-largeur à la rive (0 sur l'axe, 1 à la rive). */
+  galbe(s: number, q: number, yr: number, xr: number) {
+    const p = this.p, axe = p.toit(s - p.cintre(s) * q * q), y = yr + (axe - yr) * Math.pow(Math.max(0, 1 - Math.pow(q, p.mDessus(s))), 1 / p.mDessus(s)), t = p.torpilles, k = t ? t.part(s) : 0;
+    if (!(k > 0)) return y;
+    // Capot plat et bas entre deux crêtes rondes : pied concave côté capot, épaule en quart d'ellipse côté dehors.
+    const xc = Math.max(0, Math.min(t!.x(s), xr - 0.07)), yc = Math.max(t!.y(s), axe), a = xr * q;
+    // Au bout du nez, sans largeur, le dessus reste un segment de la rive à l'axe (sans quoi un jour s'ouvre).
+    const h = a < xc ? axe + (yc - axe) * (1 - lisse(0, t!.pied, xc - a)) : yr + (yc - yr) * Math.pow(Math.max(0, 1 - Math.pow(Math.max(0, xr > 1e-5 ? (a - xc) / (xr - xc) : q), 2)), 0.6);
+    return y + (h - y) * k;
   }
   /** Point du flanc (ou du vitrage au-dessus de la ceinture) à la cote z réelle et à la hauteur y. */
   surFlanc(z: number, y: number, cible = new THREE.Vector3()) {
@@ -326,6 +344,8 @@ export class Carene {
       const s = p.zAv + (i + 0.5) * pas, dy = Math.abs(p.toit(s + pas / 2) - p.toit(s - pas / 2)) / pas, dw = Math.abs(this.demi(s + pas / 2) - this.demi(s - pas / 2)) / pas;
       let w = 1 + Math.min(5, 1.6 * dy) + Math.min(16, 2.4 * dw);
       for (const r of p.roues) { const e = Math.abs(s - r.z) - r.arche; if (Math.abs(e) < 0.07) w += 1.5; if (p.ailes && e > -0.02 && e < p.ailes[1] + 0.09) w += 2; }
+      // Nez à torpilles : la crête monte vite sous le phare.
+      if (p.torpilles && s - p.zAv < 0.5) w += 3;
       poids.push(poids[i] + w);
     }
     const total = poids[nb], n = Math.min(Math.round(72 * p.q), Math.round((10 * (p.zAr - p.zAv) + 18) * p.q)), out: number[] = [];
@@ -342,9 +362,9 @@ export class Carene {
   /** Maille la demi-coque (x ≥ 0) dans une soupe. Paramètres par sommet : flanc (s, y − bas, ceinture − y), vitre (s, y − ceinture, rive − y), dessus (s, s cintré, rive − x). */
   mailler(couleur: number): Soupe {
     const p = this.p, S = this.stations(), ns = S.length, PAS = 9;
-    const nU = 2, nF1 = Math.max(4, Math.round(6 * p.q)), nF2 = Math.max(2, Math.round(3 * p.q)), nG = Math.max(2, Math.round(4 * p.q)), nT = Math.max(4, Math.round(8 * p.q));
+    const nU = 2, nF1 = Math.max(4, Math.round(6 * p.q)), nF2 = Math.max(2, Math.round(3 * p.q)), nG = Math.max(2, Math.round(4 * p.q)), nT = Math.max(4, Math.round(8 * p.q)), nC = p.torpilles ? Math.max(8, Math.round(14 * p.q)) : nT;
     // Bandes : dessous, flanc bas, flanc haut, vitre, dessus ; les rangs de jonction sont doublés pour garder une arête.
-    const bandes = [{ n: nU, nappe: N.DESSOUS }, { n: nF1, nappe: N.FLANC }, { n: nF2, nappe: N.FLANC }, { n: nG, nappe: N.VITRE }, { n: nT, nappe: N.DESSUS }];
+    const bandes = [{ n: nU, nappe: N.DESSOUS }, { n: nF1, nappe: N.FLANC }, { n: nF2, nappe: N.FLANC }, { n: nG, nappe: N.VITRE }, { n: nC, nappe: N.DESSUS }];
     const so = new Soupe();
     const rangee = (s: number): Float32Array[] => {
       const yb = p.bas(s), yc = this.haut(s), yr = this.rive(s), w = this.demi(s);
@@ -363,11 +383,12 @@ export class Carene {
       a = new Float32Array((nG + 1) * PAS);
       for (let j = 0; j <= nG; j++) { const y = yc + ((yr - yc) * j) / nG; pt(a, j, this.vitre(s, y), y, y - yc, yr - y); }
       out.push(a);
-      a = new Float32Array((nT + 1) * PAS);
-      const xr = this.vitre(s, yr), m = p.mDessus(s), ci = p.cintre(s);
-      for (let j = 0; j <= nT; j++) {
-        const u = j / nT, q = 1 - u * (0.55 + 0.45 * u), x = xr * q, axe = p.toit(s - ci * q * q);
-        pt(a, j, x, yr + (axe - yr) * Math.pow(Math.max(0, 1 - Math.pow(q, m)), 1 / m), s - ci * q * q, xr - x);
+      a = new Float32Array((nC + 1) * PAS);
+      const xr = this.vitre(s, yr), ci = p.cintre(s);
+      for (let j = 0; j <= nC; j++) {
+        // Avec des crêtes, les rangs sont répartis presque également pour les suivre.
+        const u = j / nC, q = 1 - u * (p.torpilles && p.torpilles.part(s) > 0 ? 0.85 + 0.15 * u : 0.55 + 0.45 * u), x = xr * q;
+        pt(a, j, x, this.galbe(s, q, yr, xr), s - ci * q * q, xr - x);
       }
       out.push(a);
       return out;
@@ -386,6 +407,11 @@ export class Carene {
         if (l < 1e-10) { nx = b === 0 || b === 4 ? 0 : 1; ny = b === 0 ? -1 : b === 4 ? 1 : 0; nz = 0; } else { nx /= l; ny /= l; nz /= l; }
         a[o + 3] = nx; a[o + 4] = ny; a[o + 5] = nz;
       }
+    }
+    // Nez à torpilles : la face avant passe d'une nappe à l'autre, on en fond les normales pour un bouclier lisse.
+    if (p.torpilles) for (let i = 0; i < ns && S[i] < p.zAv + 0.45; i++) for (const [b, c] of [[1, 2], [2, 4]]) {
+      const u = R[i][b], v = R[i][c], o = bandes[b].n * PAS, n = [u[o + 3] + v[3], u[o + 4] + v[4], u[o + 5] + v[5]], l = Math.hypot(n[0], n[1], n[2]) || 1;
+      if (Math.hypot(u[o] - v[0], u[o + 1] - v[1]) < 0.012) for (let k = 0; k < 3; k++) u[o + 3 + k] = v[3 + k] = n[k] / l;
     }
     const aire = (u: Float32Array, i0: number, v: Float32Array, i1: number, w: Float32Array, i2: number) => {
       const ax = v[i1] - u[i0], ay = v[i1 + 1] - u[i0 + 1], az = v[i1 + 2] - u[i0 + 2], bx = w[i2] - u[i0], by = w[i2 + 1] - u[i0 + 1], bz = w[i2 + 2] - u[i0 + 2];

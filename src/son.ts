@@ -523,7 +523,7 @@ export class Son {
     const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm));
     // Le timbre s'ouvre vite aux gaz et se referme doucement : pas de coupure brutale au lever de pied.
     v(this.filtreLP.frequency, borne(cutoff, 280, 6500), charge < 0.1 ? 0.15 : 0.06);
-    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? (this.workletPret ? 2.15 : 0.9) * lisse(450, 1050, m.tours) * (0.95 + 0.15 * charge) : 0.72, hybride ? 0.3 : 0.05);
+    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? (this.workletPret ? 1.65 : 0.7) * lisse(450, 1050, m.tours) * (0.95 + 0.15 * charge) : 0.72, hybride ? 0.3 : 0.05);
 
     const ve = hybride && !pause && !this.muet && !m.panneSeche ? voixElectrique(m.vitesse, m.energie!.flux.roues, m.tours > 600) : null;
     if (ve) { v(this.veOsc.frequency, ve.hz, 0.12); v(this.veOsc2.frequency, ve.hz2, 0.12); }

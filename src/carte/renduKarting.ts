@@ -15,52 +15,58 @@ const BLANC = 0xf1efe8, METAL = 0x6d747d, VITRE = 0x31414e, ROUGE = 0xc8352c;
 export class DecorKarting {
   readonly groupe = new THREE.Group();
   constructor(trace: TraceCircuit, c: PointsCircuit, carte: Carte) {
-    const k = trace.karting!, sol = (x: number, z: number) => carte.hauteurSol(x, z), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), HAUT = new THREE.Vector3(0, 1, 0), UN = new THREE.Vector3(1, 1, 1);
-    const couleurs = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide }), plat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), marque = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const estKart = Boolean(trace.karting), k = (trace.karting ?? trace.abords)!, sol = (x: number, z: number) => carte.hauteurSol(x, z), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), HAUT = new THREE.Vector3(0, 1, 0), UN = new THREE.Vector3(1, 1, 1);
+    const decPlat = estKart ? -1 : -2;
+    const couleurs = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide }), plat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: decPlat, polygonOffsetUnits: decPlat }), marque = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const poser = (f: Faces, m: THREE.Material, ombre = false) => { const g = f.maillage(m); if (!g) return; g.castShadow = ombre; this.groupe.add(g); };
     const instancier = (g: THREE.BufferGeometry, m: THREE.Material, l: { m: THREE.Matrix4; c?: number }[], ombre = true) => { if (!l.length) return; const o = new THREE.InstancedMesh(g, m, l.length), t = new THREE.Color(); l.forEach((e, i) => { o.setMatrixAt(i, e.m); if (e.c !== undefined) o.setColorAt(i, t.set(e.c)); }); o.castShadow = ombre; o.receiveShadow = true; o.computeBoundingSphere(); this.groupe.add(o); };
     /** Points tous les `pas` mètres le long d'une ligne brisée, avec leur direction. */
     const long = (l: readonly number[], pas: number, f: (x: number, z: number, tx: number, tz: number, i: number) => void) => { let reste = pas / 2, i = 0; for (let q = 0; q + 3 < l.length; q += 2) { const x0 = l[q] / 10, z0 = l[q + 1] / 10, dx = l[q + 2] / 10 - x0, dz = l[q + 3] / 10 - z0, L = Math.hypot(dx, dz) || 1; for (; reste <= L; reste += pas) f(x0 + (dx * reste) / L, z0 + (dz * reste) / L, dx / L, dz / L, i++); reste -= L; } };
 
-    // Blocs plastiques lestés, deux bleus puis un blanc puis un jaune, comme au bord des vraies pistes
+    // Blocs lestés : bleus/blanc/jaune au karting, muret béton rouge/blanc sur les petits circuits
     const profil = new THREE.Shape([[-0.26, 0], [0.26, 0], [0.24, 0.16], [0.13, 0.36], [0.1, H_BLOC], [-0.1, H_BLOC], [-0.13, 0.36], [-0.24, 0.16]].map(([x, y]) => new THREE.Vector2(x, y))), bloc = new THREE.ExtrudeGeometry(profil, { depth: BLOC - 0.06, bevelEnabled: false }).translate(0, 0, -(BLOC - 0.06) / 2), blocs: { m: THREE.Matrix4; c: number }[] = [];
-    for (const l of k.barrieres) long(l, BLOC, (x, z, tx, tz, i) => { Q.setFromAxisAngle(HAUT, Math.atan2(tx, tz)); blocs.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, sol(x, z) - 0.05, z), Q, UN), c: [0x2f62a8, 0x2f62a8, 0xe9e7de, 0xe8bd32][i % 4] }); });
+    for (const l of k.barrieres ?? []) long(l, BLOC, (x, z, tx, tz, i) => { Q.setFromAxisAngle(HAUT, Math.atan2(tx, tz)); blocs.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, sol(x, z) - 0.05, z), Q, UN), c: estKart ? [0x2f62a8, 0x2f62a8, 0xe9e7de, 0xe8bd32][i % 4] : i % 2 ? 0xc8352c : 0xe9e7de }); });
     instancier(bloc, toon({ roughness: 0.6, metalness: 0 }), blocs);
     // Piles de trois pneus liées entre elles, couvertes d'une bande blanche ou rouge par endroits
     const pneu = new THREE.LatheGeometry([[0.17, 0.02], [0.29, 0], [0.33, 0.05], [0.33, 0.17], [0.29, 0.22], [0.17, 0.2]].map(([r, y]) => new THREE.Vector2(r, y)), 9), pneus: { m: THREE.Matrix4; c: number }[] = [];
     for (const l of k.pneus) long(l, 0.64, (x, z, _tx, _tz, i) => { const y = sol(x, z); for (let j = 0; j < 3; j++) pneus.push({ m: new THREE.Matrix4().makeRotationY(i * 1.7 + j).setPosition(x, y + j * 0.215 - 0.02, z), c: j === 1 && i % 6 < 3 ? (i % 12 < 6 ? 0xe9e7de : ROUGE) : 0x1f2023 }); });
     instancier(pneu, toon({ roughness: 0.9, metalness: 0 }), pneus);
 
-    // Surfaces annexes : rubans posés sur le sol, resserrés à un mètre pour en suivre les bosses ; ils passent sous la piste.
+    // Surfaces annexes : rubans posés sur le sol, resserrés pour en suivre les bosses ; ils passent sous la piste.
     const fond = new Faces();
     /** Au droit d'un vibreur, l'enrobé annexe passe dessous ; ailleurs il rejoint le bord de piste, par-dessus l'herbe de l'accotement. */
     const sousVibreur = (x: number, z: number) => { const b = carte.bordRoute?.(x, z) ?? 9; if (b >= 0.7) return false; if (b < -0.1) return true; let m = Infinity, k = 0; c.points.forEach((p, i) => { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < m) { m = e; k = i; } }); const n = c.points.length; for (let q = -2; q <= 2; q++) if (Math.abs(c.points[(k + q + n) % n].courbure) > VIBREURS_KART.courbure) return true; return false; };
     for (const [genre, larg, l] of [...k.annexes].sort((a, b) => ["gravier", "peint", "asphalte"].indexOf(a[0]) - ["gravier", "peint", "asphalte"].indexOf(b[0]))) {
-      const rang: [number, number, number, number][] = [[l[0] / 10, l[1] / 10, (l[2] - l[0]) / 10, (l[3] - l[1]) / 10]]; long(l, 1, (x, z, tx, tz) => rang.push([x, z, tx, tz])); { const n = l.length; rang.push([l[n - 2] / 10, l[n - 1] / 10, (l[n - 2] - l[n - 4]) / 10, (l[n - 1] - l[n - 3]) / 10]); }
-      const cols = Math.max(2, Math.round(larg)), dy = genre === "asphalte" ? 0.014 : genre === "peint" ? 0.01 : 0.006, en = (r: (typeof rang)[number], u: number): P => { const L = Math.hypot(r[2], r[3]) || 1, d = (u / cols - 0.5) * larg, x = r[0] - (r[3] / L) * d, z = r[1] + (r[2] / L) * d; return [x, sol(x, z) + (sousVibreur(x, z) ? -0.05 : dy), z]; }; // sous les vibreurs, pas au travers
+      const rang: [number, number, number, number][] = [[l[0] / 10, l[1] / 10, (l[2] - l[0]) / 10, (l[3] - l[1]) / 10]]; long(l, estKart ? 1 : 2, (x, z, tx, tz) => rang.push([x, z, tx, tz])); { const n = l.length; rang.push([l[n - 2] / 10, l[n - 1] / 10, (l[n - 2] - l[n - 4]) / 10, (l[n - 1] - l[n - 3]) / 10]); }
+      const cols = estKart ? Math.max(2, Math.round(larg)) : Math.max(2, Math.ceil(larg / 2.5)), dy = genre === "asphalte" ? (estKart ? 0.014 : 0.025) : genre === "peint" ? 0.01 : (estKart ? 0.006 : 0.018), en = (r: (typeof rang)[number], u: number): P => { const L = Math.hypot(r[2], r[3]) || 1, d = (u / cols - 0.5) * larg, x = r[0] - (r[3] / L) * d, z = r[1] + (r[2] / L) * d; return [x, sol(x, z) + ((estKart ? sousVibreur(x, z) : (carte.bordRoute?.(x, z) ?? 9) < 0.7) ? -0.05 : dy), z]; }; // sous les vibreurs, pas au travers
       for (let i = 0; i + 1 < rang.length; i++) for (let u = 0; u < cols; u++) { const a = en(rang[i], u), b = en(rang[i], u + 1), c2 = en(rang[i + 1], u), d = en(rang[i + 1], u + 1), mx = (a[0] + d[0]) / 2, mz = (a[2] + d[2]) / 2; if ((carte.bordRoute?.(mx, mz) ?? 9) < -0.6) continue; fond.quad(a, b, c2, d, TEINTES[genre]); }
     }
     poser(fond, plat);
 
-    // Grille : un crochet blanc par place ; flèches de sens sur la ligne droite
-    const peint = new Faces(), sur = (i: number, a: number, d: number, dy = 0.036): P => { const n = c.points.length, p = c.points[((Math.round(i) % n) + n) % n]; return [p.x + p.tx * a - p.tz * d, p.y + p.devers * d + dy, p.z + p.tz * a + p.tx * d]; };
-    const barre = (i: number, a0: number, a1: number, d0: number, d1: number, t = BLANC) => peint.quad(sur(i, a0, d0), sur(i, a0, d1), sur(i, a1, d0), sur(i, a1, d1), t);
-    for (const [recul, ecart] of k.grille) { const i = trace.ligne - (recul - 1.25) / c.pas; barre(i, -0.12, 0, ecart - 0.85, ecart + 0.85); for (const s of [-1, 1]) barre(i, -0.75, -0.12, ecart + s * 0.85 - (s > 0 ? 0.1 : 0), ecart + s * 0.85 + (s < 0 ? 0.1 : 0)); }
-    for (const av of [14, 44]) { const i = trace.ligne + av / c.pas; barre(i, -1.6, 0.4, -0.12, 0.12); peint.quad(sur(i, 0.4, -0.5), sur(i, 0.4, 0.5), sur(i, 1.5, -0.01), sur(i, 1.5, 0.01), BLANC); }
-    poser(peint, marque);
-
     const f = new Faces();
-    // Portique de la ligne : deux mâts, une poutre à damier et cinq feux
-    { const i = trace.ligne, p = c.points[i], e = c.demi[i] + 2.6, q = (a: number, d: number, y: number): P => [p.x + p.tx * a - p.tz * d, p.y + y, p.z + p.tz * a + p.tx * d]; for (const s of [-1, 1]) { const [x, , z] = q(0, e * s, 0); f.boite(x, sol(x, z) - 0.4, z, p.tx, p.tz, 0.22, 0.22, 5.2, METAL); } f.boite(p.x, p.y + 4.1, p.z, p.tx, p.tz, 0.3, e * 2 + 0.2, 0.7, 0x1f3a68); const m = Math.round((e * 2) / 0.35); for (const a of [-0.17, 0.17]) for (let u = 0; u < m; u++) for (const l of [0, 1]) if ((u + l) % 2) { const d0 = -e + (u / m) * e * 2, d1 = d0 + (e * 2) / m; f.quad(q(a, d0, 4.42 + l * 0.17), q(a, d1, 4.42 + l * 0.17), q(a, d0, 4.59 + l * 0.17), q(a, d1, 4.59 + l * 0.17), BLANC); } for (let u = 0; u < 5; u++) { const [x, y, z] = q(-0.2, (u - 2) * 0.5, 3.72); f.boite(x, y, z, p.tx, p.tz, 0.12, 0.3, 0.32, 0x15171b); f.boite(x - p.tx * 0.07, y + 0.06, z - p.tz * 0.07, p.tx, p.tz, 0.03, 0.2, 0.2, 0x8e1f1a); } }
+    if (trace.karting) {
+      // Grille : un crochet blanc par place ; flèches de sens sur la ligne droite
+      const peint = new Faces(), sur = (i: number, a: number, d: number, dy = 0.036): P => { const n = c.points.length, p = c.points[((Math.round(i) % n) + n) % n]; return [p.x + p.tx * a - p.tz * d, p.y + p.devers * d + dy, p.z + p.tz * a + p.tx * d]; };
+      const barre = (i: number, a0: number, a1: number, d0: number, d1: number, t = BLANC) => peint.quad(sur(i, a0, d0), sur(i, a0, d1), sur(i, a1, d0), sur(i, a1, d1), t);
+      for (const [recul, ecart] of trace.karting.grille) { const i = trace.ligne - (recul - 1.25) / c.pas; barre(i, -0.12, 0, ecart - 0.85, ecart + 0.85); for (const s of [-1, 1]) barre(i, -0.75, -0.12, ecart + s * 0.85 - (s > 0 ? 0.1 : 0), ecart + s * 0.85 + (s < 0 ? 0.1 : 0)); }
+      for (const av of [14, 44]) { const i = trace.ligne + av / c.pas; barre(i, -1.6, 0.4, -0.12, 0.12); peint.quad(sur(i, 0.4, -0.5), sur(i, 0.4, 0.5), sur(i, 1.5, -0.01), sur(i, 1.5, 0.01), BLANC); }
+      poser(peint, marque);
+      // Portique de la ligne : deux mâts, une poutre à damier et cinq feux
+      { const i = trace.ligne, p = c.points[i], e = c.demi[i] + 2.6, q = (a: number, d: number, y: number): P => [p.x + p.tx * a - p.tz * d, p.y + y, p.z + p.tz * a + p.tx * d]; for (const s of [-1, 1]) { const [x, , z] = q(0, e * s, 0); f.boite(x, sol(x, z) - 0.4, z, p.tx, p.tz, 0.22, 0.22, 5.2, METAL); } f.boite(p.x, p.y + 4.1, p.z, p.tx, p.tz, 0.3, e * 2 + 0.2, 0.7, 0x1f3a68); const m = Math.round((e * 2) / 0.35); for (const a of [-0.17, 0.17]) for (let u = 0; u < m; u++) for (const l of [0, 1]) if ((u + l) % 2) { const d0 = -e + (u / m) * e * 2, d1 = d0 + (e * 2) / m; f.quad(q(a, d0, 4.42 + l * 0.17), q(a, d1, 4.42 + l * 0.17), q(a, d0, 4.59 + l * 0.17), q(a, d1, 4.59 + l * 0.17), BLANC); } for (let u = 0; u < 5; u++) { const [x, y, z] = q(-0.2, (u - 2) * 0.5, 3.72); f.boite(x, y, z, p.tx, p.tz, 0.12, 0.3, 0.32, 0x15171b); f.boite(x - p.tx * 0.07, y + 0.06, z - p.tz * 0.07, p.tx, p.tz, 0.03, 0.2, 0.2, 0x8e1f1a); } }
+    }
     for (const [genre, x, z, cap, l, p, h] of k.boites) this.batir(f, genre, x, z, (cap * Math.PI) / 180, l, p, h, sol);
-    // Karts au repos en épi sous l'auvent et de l'autre côté de la voie ; la place du joueur reste libre
-    const [sx, sz, sc] = k.stands, parRang = new Map<number, THREE.Matrix4[]>(), tx = Math.sin(sc), tz = -Math.cos(sc);
-    for (let i = 0; i < 10; i++) { const u = (i % 5 - 2) * 2.1, w = i < 5 ? 4.6 : -4.8, x = sx + tx * u - tz * w, z = sz + tz * u + tx * w; Q.setFromAxisAngle(HAUT, -(sc + (i < 5 ? -0.85 : 0.85))); M.compose(new THREE.Vector3(x, sol(x, z) + 0.015, z), Q, UN); const r = (i + 1) % 5, m = parRang.get(r); if (m) m.push(M.clone()); else parRang.set(r, [M.clone()]); }
-    for (const [r, l] of parRang) instancier(geoKartRepos(r), toon({ vertexColors: true, roughness: 0.55, metalness: 0.08 }), l.map((m) => ({ m })));
+    const [sx, sz, sc] = k.stands;
+    if (estKart) {
+      // Karts au repos en épi sous l'auvent et de l'autre côté de la voie ; la place du joueur reste libre
+      const parRang = new Map<number, THREE.Matrix4[]>(), tx = Math.sin(sc), tz = -Math.cos(sc);
+      for (let i = 0; i < 10; i++) { const u = (i % 5 - 2) * 2.1, w = i < 5 ? 4.6 : -4.8, x = sx + tx * u - tz * w, z = sz + tz * u + tx * w; Q.setFromAxisAngle(HAUT, -(sc + (i < 5 ? -0.85 : 0.85))); M.compose(new THREE.Vector3(x, sol(x, z) + 0.015, z), Q, UN); const r = (i + 1) % 5, m = parRang.get(r); if (m) m.push(M.clone()); else parRang.set(r, [M.clone()]); }
+      for (const [r, l] of parRang) instancier(geoKartRepos(r), toon({ vertexColors: true, roughness: 0.55, metalness: 0.08 }), l.map((m) => ({ m })));
+    }
     poser(f, couleurs, true);
-    this.centre = [sx * 0.3, sz * 0.3];
+    if (estKart) { this.centre = [sx * 0.3, sz * 0.3]; this.portee = PORTEE * 2; }
+    else { let ax = 0, az = 0; for (const p of c.points) { ax += p.x; az += p.z; } this.centre = [ax / c.points.length, az / c.points.length]; this.portee = 1800; }
   }
-  private centre: [number, number];
+  private centre: [number, number]; private portee: number;
 
   private batir(f: Faces, genre: string, x: number, z: number, cap: number, l: number, p: number, h: number, sol: (x: number, z: number) => number) {
     // `l` : largeur, à droite du cap ; `p` : profondeur, le long du cap.
@@ -87,5 +93,5 @@ export class DecorKarting {
     for (let i = 0; i < 10; i++) bloc(-p * 0.35 - 0.2 - i * 0.32, d0, y + hT - 0.22 - (i + 1) * 0.27, 0.36, 1.6, 0.1, 0xa87c50);
   }
 
-  suivre(x: number, z: number) { this.groupe.visible = Math.hypot(x - this.centre[0], z - this.centre[1]) < PORTEE * 2; }
+  suivre(x: number, z: number) { this.groupe.visible = Math.hypot(x - this.centre[0], z - this.centre[1]) < this.portee; }
 }

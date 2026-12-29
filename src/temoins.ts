@@ -2,6 +2,7 @@
  * Témoins des aides à la conduite, dans l'esprit d'un combiné : pictogramme lumineux et couleur du code usuel (rouge : agir tout de suite,
  * orange : une aide s'efface ou demande quelque chose, vert : elle est en service, blanc : simple information). Dessins faits pour le jeu.
  */
+import type { Voyant } from "./pannes.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 
 export type Temoin = "choc" | "volant" | "voie" | "regulateur";
@@ -15,6 +16,17 @@ const DESSINS: Record<Temoin, string> = {
 };
 export const TEMOINS = Object.keys(DESSINS) as Temoin[];
 export const svgTemoin = (t: Temoin) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DESSINS[t]}</svg>`;
+
+/** Voyants de panne, sous la mini-carte : dessins du jeu, dans les codes usuels. */
+const PANNES: Record<Voyant, string> = {
+  moteur: '<path d="M6 10h2.5l1.6-2.4h5.4V10h2.2l1.3 1.6v5.2h-2.4l-1.4 1.8H9.4L7.4 16.4H6z"/><path d="M12.6 7.6V5.4M10.2 5.4H15M3.6 10.4v5.4M3.6 13.2H6M21 11.4v5.4"/>',
+  freins: '<circle cx="12" cy="12" r="6.2"/><path d="M4.6 5.6a9.8 9.8 0 0 0 0 12.8M19.4 5.6a9.8 9.8 0 0 1 0 12.8M12 8.6v4.2M12 15.4v.1"/>',
+  pneus: '<path d="M7.4 4.6c-3.4 3.6-3.4 9.8 0 13.4h9.2c3.4-3.6 3.4-9.8 0-13.4"/><path d="M8.6 18v2M12 18v2M15.4 18v2M12 7.4v5M12 15v.1"/>',
+  abs: '<circle cx="12" cy="12" r="6.6"/><path d="M4 5.4a10.4 10.4 0 0 0 0 13.2M20 5.4a10.4 10.4 0 0 1 0 13.2"/><text x="12" y="14.2" text-anchor="middle" font-size="6" font-weight="800" fill="currentColor" stroke="none">ABS</text>',
+  motricite: '<path d="M7 11.6V9l1.4-3.4h7.2L17 9v2.6z"/><path d="M8.6 11.6v1.6M15.4 11.6v1.6M8 15c2.6 1.4-2.4 3 0 5.4M16 15c2.6 1.4-2.4 3 0 5.4"/>',
+  regulateur: DESSINS.regulateur, camera: DESSINS.voie,
+};
+export const svgVoyant = (k: Voyant) => svgTemoin("choc").replace(DESSINS.choc, PANNES[k]);
 
 /** Écrit le message, avec son témoin s'il vient d'une aide à la conduite. */
 export function ecrireMessage(m: HTMLElement, texte: string, temoin?: Temoin, niveau: Niveau = "blanc") {

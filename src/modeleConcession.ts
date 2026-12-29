@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { type Concession, exposes, HAIE, PARCELLE } from "./concessions.ts";
 import { type Etapes, finir, libre, mener } from "./cadence.ts";
-import { AtelierEtale, toon } from "./formes.ts";
+import { AtelierEtale, toon, enseigne } from "./formes.ts";
 import { creerMotoExposition } from "./modeleMotoUsager.ts";
 import { creerExposition } from "./modeleVoiture.ts";
 import { dessinerLogo } from "./logos.ts";
@@ -137,7 +137,7 @@ function* etapesConcession(c: Concession, hauteurSol: (x: number, z: number) => 
     { p: [xh, 4.1, zt - 0.96], t: [0.4, 1.86], ry: Math.PI, u: [0.02, 0.92, 0.04, 0.99] },
     { p: [x1 + 0.02, H * 0.62, 0], t: [he * 4, he], ry: -F, u: [0, 0, 1, 0.5] },
     ...[-1, 1].map((e) => ({ p: [x1 - prof * 0.21, H * 0.62, e * (D + 0.02)] as [number, number, number], t: [prof * 0.4, prof * 0.133] as [number, number], ry: e > 0 ? 0 : Math.PI, u: [0.25, 0.5, 1, 1] as [number, number, number, number] })),
-  ]), new THREE.MeshBasicMaterial({ map: textureConcession(c) })));
+  ]), enseigne(textureConcession(c))));
   return g;
 }
 

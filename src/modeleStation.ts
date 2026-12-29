@@ -1,7 +1,7 @@
 /** Modèle 3D d'une station-service avec auvent, pompes, marquage et totem de prix. */
 import * as THREE from "three";
 import { type Etapes, finir } from "./cadence.ts";
-import { AtelierEtale, toon } from "./formes.ts";
+import { AtelierEtale, toon, enseigne } from "./formes.ts";
 import type { Station } from "./stations.ts";
 
 function textureTotem(station: Station): THREE.CanvasTexture {
@@ -90,7 +90,7 @@ export function* etapesStation(s: Station, hauteurSol: (x: number, z: number) =>
   g.add(maille);
 
   const tex = textureTotem(s);
-  const matTotem = new THREE.MeshBasicMaterial({ map: tex });
+  const matTotem = enseigne(tex);
   const faceAv = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.78), matTotem);
   faceAv.position.set(3.5, 2.35, 5.32);
   const faceAr = faceAv.clone();

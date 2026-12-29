@@ -124,3 +124,6 @@ export function tendre(m: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3) {
   m.quaternion.setFromUnitVectors(HAUT, d.divideScalar(l));
   m.scale.set(1, l, 1);
 }
+
+/** Image collée à quelques millimètres d'un caisson : tirée vers l'œil, sinon les deux surfaces se disputent les mêmes pixels au-delà de 150 m et l'enseigne scintille. */
+export const enseigne = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });

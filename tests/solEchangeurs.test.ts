@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pageFictive, releverSol } from "../outils/solVisible.ts";
+import { ecartEn, pageFictive, releverSol, solDessine } from "../outils/solVisible.ts";
 import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural.ts";
 
 pageFictive();
@@ -33,5 +33,13 @@ test("sol des véhicules : sur chaque voie d'autoroute, bretelle et route sous u
         const h = carte.hauteurSol(x, z, y); assert.ok(Math.abs(h - y) < 0.45, `${r.id} s=${a.s.toFixed(0)}, à ${lat.toFixed(1)} m : ${(h - y).toFixed(2)} m d'un coup`); y = h;
       }
     }
+  }
+});
+
+test("sol visible : aucune nappe d'herbe tendue par-dessus l'A1 entre la Corniche des Sapins et le Cap des Glaciers", async () => {
+  const r = d.routes.find((q) => q.id === "a1-glaciers")!;
+  for (const s of [900, 1000]) {
+    const p = r.points.reduce((m, q) => (Math.abs(q.s - s) < Math.abs(m.s - s) ? q : m)), sol = await solDessine(d, carte, p.x, p.z, 60);
+    for (const q of r.points) if (Math.hypot(q.x - p.x, q.z - p.z) < 50) for (const e of [-9, -4, 0, 4, 9]) { const x = q.x - q.tz * e, z = q.z + q.tx * e; assert.ok(ecartEn(sol, x, z, carte.hauteurSol(x, z)).enfonce < 0.15, `s ${q.s.toFixed(0)}, à ${e} m`); }
   }
 });

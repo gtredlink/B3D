@@ -204,7 +204,7 @@ test("pilotes : drapeau bleu, clignotant à droite et zéro klaxon sur karting",
   const jLoin = joueurSur(cEifel, 18250, 60, 0);
   poserPlateau(t, cEifel, [["citadine", 18380, 0], ["gt3rs", 18250, 1]], jLoin);
   let clig = false;
-  for (let k = 0; k < 3000; k++) {
+  for (let k = 0; k < 7000; k++) {
     const p = cEifel.points[t.etats[1].i]; jLoin.x = p.x - p.tz * 60; jLoin.z = p.z + p.tx * 60;
     t.pas(0.01, jLoin);
     if (t.usagers[0].clignotant === 1) { clig = true; break; }

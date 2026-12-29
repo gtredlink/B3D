@@ -37,7 +37,7 @@ const complet = (annee: number, plus: Partial<Equipement> = {}) => adaptatif(ann
 
 export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<string, Equipement> } = {
   voiture: {
-    citadine: simple(2018), luciole: simple(2012), mirabelle: simple(2014), estuaire: simple(2014), belvedere: simple(2020), pastille: simple(2018), codru: simple(2014), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), mulet: simple(2018),
+    berlinette250: simple(2017), citadine: simple(2018), luciole: simple(2012), mirabelle: simple(2014), estuaire: simple(2014), belvedere: simple(2020), pastille: simple(2018), codru: simple(2014), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), mulet: simple(2018),
     rallye: simple(2008), kitsune_370: simple(2009), godai: simple(2009), isar343: simple(2001), tarn32: simple(2002), kaminari: simple(1993), raiden: simple(1990),
     gt3rs: simple(2018), gransport: simple(2017), sterling: simple(2018), stingray: simple(2022), vipere: simple(2015), riviera: simple(2016),
     baroudeur: simple(2019, { voie: "bord" }), eclair_roadster: simple(2008),
@@ -45,7 +45,7 @@ export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<str
     zephyr_r: adaptatif(2022, { voie: "centrage" }), muscle_v8: adaptatif(2018, { coupure: 20, voie: "bord" }), puce: adaptatif(2020, { voie: "centrage" }), colosse: adaptatif(2022, { voie: "bord" }), kazoku: adaptatif(2015, { min: 40, coupure: 35 }),
     berline_l6: complet(2019, { voie: "centrage" }), m4: complet(2021, { voie: "centrage" }), kitsune: complet(2022), "4x4": complet(2018), altair: complet(2021, { voie: "centrage" }), avant_rs: complet(2019, { voie: "centrage" }),
     quadri: complet(2020, { voie: "centrage" }), endurance: complet(2020, { voie: "bord" }), urus: complet(2018, { voie: "centrage" }), ambassade: complet(2016, { voie: "centrage" }),
-    mistral: complet(2017, { voie: "bord" }), gti7: complet(2013, { voie: "bord" }), gti: complet(2020, { voie: "centrage" }), tribu: complet(2015, { voie: "bord" }), massif: complet(2016, { voie: "bord" }), taxi_elec: complet(2021, { voie: "centrage" }), libellule: complet(2020, { voie: "centrage" }),
+    mistral: complet(2017, { voie: "bord" }), gti7: complet(2013, { voie: "bord" }), gti: complet(2020, { voie: "centrage" }), tribu: complet(2015, { voie: "bord" }), massif: complet(2016, { voie: "bord" }), taxi_elec: complet(2021, { voie: "centrage" }), libellule: complet(2020, { voie: "centrage" }), braise: complet(2024, { voie: "centrage" }),
     shizuku: complet(2023, { voie: "centrage" }), shizuku_r: complet(2023, { voie: "centrage" }), shizuku2: simple(2006, { min: 40, coupure: 35 }), shizuku3: simple(2009, { min: 40, coupure: 35 }), yamaneko: complet(2019, { voie: "centrage" }), kotori: complet(2020, { voie: "centrage" }), minato: complet(2019, { voie: "centrage" }), hayama: complet(2019, { voie: "centrage" }),
     electrique: complet(2017, { max: 150, voie: "centrage" }), eclair_sr: complet(2017, { max: 150, voie: "centrage" }), eclair_y: complet(2020, { max: 150, voie: "centrage" }),
     plaid: complet(2021, { max: 150, voie: "centrage" }), foudre_x: complet(2016, { max: 150, voie: "centrage" }), monolithe: complet(2023, { max: 150 }),
@@ -88,7 +88,7 @@ const MEME_VOIE = 2.4, MORD = 1.1;
 /** `voie` : rang de la voie de circulation, signé selon le côté du tracé. `s` : abscisse du point le plus proche sur la route. */
 export interface Situation { /** Tronçon et rang du point le plus proche, pour le maintien de voie. */ trace?: { r: TronconRoute; k: number }; route: string; d: number; tx: number; tz: number; voie?: number; s?: number }
 export type LecteurVoie = (x: number, z: number, y?: number, route?: string) => Situation | null;
-export interface Devant { gap: number; vit: number; usager: Usager }
+export interface Devant { gap: number; vit: number; usager: Usager; /** Le choc n'aura pas lieu : on sera passé à côté (dépassement engagé, voiture qui sort). */ evite?: boolean }
 
 const ecartAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /**
@@ -98,24 +98,33 @@ const ecartAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function vehiculeDevant(v: Vehicule, usagers: readonly Usager[], voie: LecteurVoie | null = null, suivi: Usager | null = null): Devant | null {
   const s = Math.sin(v.cap), c = Math.cos(v.cap), ici = voie?.(v.x, v.z, v.y) ?? null;
   let mieux: Devant | null = null;
+  // Pente de la chaussée devant soi : elle dit à quelle altitude roule celui qui précède, et écarte qui passe sur le pont ou dessous.
+  const P = ici?.trace?.r.points, i = ici?.trace?.k ?? 0, p0 = P?.[Math.max(0, i - 1)], p1 = P?.[Math.min(P.length - 1, i + 1)];
+  const pente = p0 && p1 && p1.s > p0.s ? ((p1.y - p0.y) / (p1.s - p0.s)) * (s * ici!.tx - c * ici!.tz >= 0 ? 1 : -1) : null;
   for (const o of usagers) {
     const dx = o.x - v.x, dz = o.z - v.z, dist = Math.hypot(dx, dz);
     if (dist > PORTEE || dist < 0.5 || Math.abs((o.y ?? v.y) - v.y) > 4 + dist * 0.12) continue;
     const vue = Math.atan2(dx * c + dz * s, dx * s - dz * c);
     if (Math.abs(vue) > 0.9) continue;
+    let cote = 0, glisse = 0; // place de l'autre en travers de la route, et vitesse à laquelle elle change
     const libre = o.libre > 0, tourne = ecartAngle(o.cap - v.cap), marge = LARGEUR_VOIE + (o === suivi ? 0.35 : 0);
     const la = ici && voie!(o.x, o.z, o.y, ici.route);
     if (la) {
       const sens = (cap: number, p: Situation) => Math.sin(cap) * p.tx - Math.cos(cap) * p.tz;
       if (!libre && sens(o.cap, la) * sens(v.cap, ici) < 0.2) continue; // il vient en face, ou il traverse
       const place = la.voie === undefined || ici.voie === undefined ? marge : (la.voie === ici.voie ? MEME_VOIE : Math.max(MORD, v.gabarit.demiLargeur + o.dl - 0.2)) + (o === suivi ? 0.3 : 0);
-      if (Math.abs(la.d - ici.d) > place) continue;
+      cote = la.d - ici.d; if (Math.abs(cote) > place) continue;
+      const travers = (cap: number, u: number, q: Situation) => u * (-Math.sin(cap) * q.tz - Math.cos(cap) * q.tx);
+      glisse = (libre ? 0 : travers(o.cap, o.vit, la)) - travers(v.cap, v.u, ici);
     } else {
+      if (pente !== null && Math.abs((o.y ?? v.y) - v.y - pente * dist) > Math.min(4.5, 2 + dist * 0.04)) continue;
       if (!libre && Math.cos(tourne) < 0.5) continue;
       if (Math.abs(dist * Math.sin(vue - (libre ? 0 : tourne / 2))) > marge) continue;
     }
     const gap = dist - v.gabarit.demiLongueur - o.dL;
-    if (!mieux || gap < mieux.gap) mieux = { gap, vit: libre ? Math.max(0, o.vx * s - o.vz * c) : Math.max(0, o.vit), usager: o };
+    if (mieux && gap >= mieux.gap) continue;
+    const vit = libre ? Math.max(0, o.vx * s - o.vz * c) : Math.max(0, o.vit), delai = v.u > vit ? borne(gap / (v.u - vit), 0, 1.5) : 0;
+    mieux = { gap, vit, usager: o, evite: Math.abs(cote + glisse * delai) > v.gabarit.demiLargeur + o.dl + 0.15 };
   }
   return mieux;
 }
@@ -267,7 +276,7 @@ export class Regulateur {
         const besoin = approche > 0 ? approche ** 2 / (2 * Math.max(0.3, d.gap - 1)) : 0;
 const temps = approche > 0 ? d.gap / approche : 99;
         if (besoin > max * 1.08 && v.u > 2) { if (!this.alerte) this.avis = "Freinez !"; this.alerte = true; } else if (besoin < max * 0.6) this.alerte = false;
-        if (v.genre === "voiture" && v.u > 1.5 && !this.repit && cmd.gaz < 0.5) {
+        if (v.genre === "voiture" && v.u > 1.5 && !this.repit && cmd.gaz < 0.5 && !d.evite) {
           const { partiel, plein } = PALIERS;
           if (besoin > plein.besoin || (temps < plein.temps && besoin > partiel.besoin)) {
             this.pression = Math.max(this.pression, max); this.couper(); this.alerte = true; this.urgence = d.usager; this.aveugle = 0; this.avis = "Freinage d'urgence";

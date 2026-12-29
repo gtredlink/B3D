@@ -8,7 +8,7 @@ import { poussee } from "../src/limitesVehicule.ts";
 import { G } from "../src/physique/maths.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { TYPES } from "../src/trafic.ts";
-import { niveauPilote } from "../src/pilotes.ts";
+import { niveauPilote, PARAMS_CIRCUIT, refuse, tirerTemperament } from "../src/pilotes.ts";
 import { PLATEAU, TraficCircuit } from "../src/traficCircuit.ts";
 import { voitureParId } from "../src/voitures.ts";
 import { roulerCourse } from "../outils/tourCourse.ts";
@@ -47,11 +47,30 @@ test("circuit, circulation : des niveaux variés, et chacun son véhicule", () =
 });
 test("circuit, circulation : le plus lent se range à droite, le plus rapide passe à gauche, sans se toucher", () => {
   const t = creer(), j = joueur(1000, 60); let S = 18250; plateau(t, [["citadine", S + 130, 0], ["gt3rs", S, 1]], j); const [lent, vite] = t.usagers; let clignote = false, cote = 0, touche = 0;
-  for (let k = 0; k < 4000; k++) { const p = c.points[t.etats[1].i]; j.x = p.x - p.tz * 60; j.z = p.z + p.tx * 60; t.pas(0.01, j, () => { touche++; }); if (lent.clignotant === 1) clignote = true; if (Math.abs(lent.s - vite.s) < 1.5) cote = vite.d - lent.d; if (vite.s > lent.s + 40) break; }
+  for (let k = 0; k < 7000; k++) { const p = c.points[t.etats[1].i]; j.x = p.x - p.tz * 60; j.z = p.z + p.tx * 60; t.pas(0.01, j, () => { touche++; }); if (lent.clignotant === 1) clignote = true; if (Math.abs(lent.s - vite.s) < 1.5) cote = vite.d - lent.d; if (vite.s > lent.s + 40) break; }
   assert.ok(vite.s > lent.s + 30, `écart ${vite.s - lent.s}`); assert.ok(clignote, "clignotant à droite"); assert.ok(cote < -(lent.dl + vite.dl), `passé à ${cote} m`); assert.equal(touche, 0);
 });
-test("circuit, circulation : on laisse aussi passer le joueur, sauf qui bouche", () => {
-  for (const bouche of [false, true]) { const t = creer(), S = 18250, j = joueur(S - 25, -2.4, 30); plateau(t, [["citadine", S, 0.1, { bouche }]], j); const o = t.usagers[0]; let max = -9; for (let k = 0; k < 500; k++) { const s = o.s - 12, i = Math.round(s / c.pas), p = c.points[i]; j.x = p.x + p.tz * 2.4; j.z = p.z - p.tx * 2.4; j.cap = Math.atan2(p.tx, -p.tz); j.u = o.vit + 1; t.pas(0.01, j); max = Math.max(max, o.d); } assert.ok(bouche ? max < 1.8 : max > 2.2, `${bouche} ${max}`); }
+/** Un joueur suit de près, à allure voisine ; rend l'instant où l'autre se range (s), ou 99. */
+const suivre = (o0: object, phares: boolean, duree: number, S = 18250) => {
+  const t = creer(), j = joueur(S - 14, 0, 30); plateau(t, [["citadine", S, 0.5, o0]], j); const o = t.usagers[0]; t.appel = phares;
+  for (let k = 0; k < duree * 100; k++) { const s = o.s - 12, i = Math.round(s / c.pas), p = c.points[i]; j.x = p.x + p.tz * 1.5; j.z = p.z - p.tx * 1.5; j.cap = Math.atan2(p.tx, -p.tz); j.u = o.vit + 1; t.pas(0.01, j); if (t.etats[0].ia.cede > 0) return k / 100; } return 99;
+};
+test("circuit, circulation : à allure voisine on garde sa place ; un appel de phares décide, sauf le rare têtu", () => {
+  assert.equal(suivre({ agressivite: 0.3 }, false, 10), 99, "personne ne se range d'emblée"); assert.ok(suivre({ agressivite: 0.3 }, true, 10) < 6, "les phares aident");
+  assert.equal(suivre({ agressivite: 0.6, bouche: true, conduite: "realistes" }, true, 25), 99, "le têtu ne bouge pas"); assert.ok(suivre({ agressivite: 0.3, bouche: true, conduite: "realistes" }, true, 25) < 20, "l'étourdi finit par voir");
+  let g = 9; const h = () => (g = (g * 16807) % 2147483647) / 2147483647, l = Array.from({ length: 4000 }, () => tirerTemperament(h, { conduite: 1 })), tetus = l.filter(refuse).length / l.length; assert.ok(tetus > 0.01 && tetus < 0.06, `${tetus}`);
+});
+test("circuit, circulation : rattrapé en plein virage, on ne voit l'autre qu'à la sortie", () => {
+  const t = creer(), T = t.trajectoire, courbe = (i: number) => Math.abs(T.k[(i + n) % n]) > PARAMS_CIRCUIT.seuilVirage; let i0 = 0, m = 0; for (let i = 0, l = 0; i < n; i++) { l = courbe(i) ? l + 1 : 0; if (l > m) { m = l; i0 = i - l + 1; } } // le plus long virage du tour
+  const S = (i0 + 6) * c.pas, j = joueur(S - 60, 0, 45); plateau(t, [["citadine", S, 0.5]], j); const o = t.usagers[0]; let dedans = 0;
+  for (let k = 0; k < 2000 && courbe(t.etats[0].i); k++) { const i = Math.round((o.s - 25) / c.pas), p = c.points[(i + n) % n]; j.x = p.x; j.z = p.z; j.cap = Math.atan2(p.tx, -p.tz); j.u = o.vit + 9; t.pas(0.01, j); dedans++; assert.equal(o.clignotant, 0, `clignotant après ${k / 100} s de virage`); }
+  assert.ok(dedans > 100, `${dedans}`);
+});
+test("circuit, circulation : des erreurs visibles, mais rares, et rattrapées", () => {
+  const t = creer(1), j = joueur(2000, 60); t.regler(40, j.x, j.z); const etait = t.etats.map(() => null as string | null), vus: Record<string, number> = {}; let metres = 0, travers = 0;
+  for (let k = 0; k < 20000; k++) { const p = c.points[t.etats[0].i]; j.x = p.x - p.tz * 60; j.z = p.z + p.tx * 60; t.pas(0.02, j); t.etats.forEach((e, q) => { const f = e.ia.faute, o = t.usagers[q]; if (f && f !== etait[q]) vus[f] = (vus[f] ?? 0) + 1; etait[q] = f; metres += o.vit * 0.02; travers = Math.max(travers, Math.abs(o.lacet ?? 0)); }); }
+  const parTour = Object.entries(vus).filter(([f]) => f !== "arret").reduce((a, [, x]) => a + x, 0) / (metres / L); if (process.env.VOIR) console.log(vus, "par tour", parTour.toFixed(2), "tours", (metres / L).toFixed(0), "travers", travers.toFixed(2));
+  assert.ok(vus.virgule > 0 && vus.freinTard > 0 && travers > 0.1 && travers < 0.45); assert.ok(parTour > 0.3 && parTour < 3, `${parTour}`); assert.ok((vus.sortie ?? 0) / (metres / L) < 0.2);
 });
 test("circuit, circulation : on arrive bien plus vite en ligne droite, l'autre est déjà rangé à droite, clignotant mis ; l'étourdi garde sa ligne", () => {
   for (const bouche of [false, true]) {

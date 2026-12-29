@@ -37,7 +37,7 @@ export const MARQUES: Record<"voiture" | "moto", readonly Marque[]> = { voiture:
 const NOMS_VOITURES: Record<string, string> = {
   citadine: "Varnholt|Piko 1.0", mistral: "Varnholt|Tarn 1.5", gti7: "Varnholt|Tarn Sport 220", gti: "Varnholt|Tarn X 320", tribu: "Varnholt|Tribu 7",
   massif: "Varnholt|Bergen 4×4", taxi_elec: "Varnholt|Elek Taxi", altair: "Arnfeld|Kobalt 400", avant_rs: "Arnfeld|Basalt Break 600", groupeb: "Arnfeld|Ur-Kobalt Spéciale",
-  luciole: "Pontvallier|Luciole 1.2", estuaire: "Pontvallier|Estuaire 1.6 D", belvedere: "Pontvallier|Belvédère 1.2", mirabelle: "Rochevert|Mirabelle 0.9", pastille: "Cévenole|Pastille 1.2", codru: "Dumbrava|Codru 0.9", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", puce: "Harukaze|Mame 660",
+  luciole: "Pontvallier|Luciole 1.2", estuaire: "Pontvallier|Estuaire 1.6 D", belvedere: "Pontvallier|Belvédère 1.2", mirabelle: "Rochevert|Mirabelle 0.9", pastille: "Cévenole|Pastille 1.2", codru: "Dumbrava|Codru 0.9", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", berlinette250: "Arvenne|Berlinette 250", braise: "Arvenne|Braise 220", puce: "Harukaze|Mame 660",
   ambulance: "Rochevert|Vigie Ambulance", fpt: "Rochevert|Bastion 280 Pompe-tonne", ccf: "Rochevert|Garrigue 280 4×4", citybus: "Rochevert|Agora 12", carscolaire: "Rochevert|Liaison 12",
   libellule: "Harukaze|Tonbo électrique", zephyr_r: "Harukaze|Hayate 330", colibri: "Aculeo|Colibri 165", quadri: "Arconati|Fortuna V6", chamois: "Marlowe|Chamois 1300",
   criquet: "Coldbrook|Criquet 2.0", sterling: "Ashdown|Sterling V8", fjord: "Vintersund|Fjord Break 2.3", bronco68: "Fairbrook|Palomino 68", muscle_v8: "Fairbrook|Palomino V8",

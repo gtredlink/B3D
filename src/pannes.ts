@@ -36,13 +36,16 @@ export function vieillir(c: Carnet, metres: number, genre: Genre, fois: number, 
   return neuve;
 }
 
-export type Voyant = Elec | "moteur" | "freins";
-export const NOMS_VOYANTS: Record<Voyant, string> = { abs: ELECS.abs.temoin, motricite: ELECS.motricite.temoin, regulateur: ELECS.regulateur.temoin, camera: ELECS.camera.temoin, moteur: "Moteur", freins: "Freins" };
+export type Voyant = Elec | "moteur" | "freins" | "pneus";
+/** Voyants rouges : à faire voir sans attendre. */
+export const VOYANTS_ROUGES: readonly Voyant[] = ["freins"];
+export const NOMS_VOYANTS: Record<Voyant, string> = { abs: ELECS.abs.temoin, motricite: ELECS.motricite.temoin, regulateur: ELECS.regulateur.temoin, camera: ELECS.camera.temoin, moteur: "Moteur", freins: "Freins", pneus: "Pneus" };
 /** Voyants allumés au tableau de bord. */
-export function voyantsDe(c: Carnet, elecs: readonly Elec[], electrique: boolean): Voyant[] {
+export function voyantsDe(c: Carnet, elecs: readonly Elec[], electrique: boolean, moteurTouche = false): Voyant[] {
   const l: Voyant[] = elecs.filter((k) => c.elec[k].mal > 0);
-  if (!electrique && retard(c, "revision") > 0.1) l.push("moteur");
+  if (moteurTouche || (!electrique && retard(c, "revision") > 0.1)) l.push("moteur");
   if (retard(c, "freins") > 0.1) l.push("freins");
+  if (retard(c, "pneus") > 0.1) l.push("pneus");
   return l;
 }
 

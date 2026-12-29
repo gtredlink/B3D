@@ -72,6 +72,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 .livraisons-boite h3 { margin: .8rem 0 .4rem; font-size: .86rem; text-transform: uppercase; letter-spacing: .04em; color: var(--bleu); }
 .liv-liste { display: flex; flex-direction: column; gap: 8px; }
 .liv-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.liv-grille[hidden] { display: none; }
+#liv-onglets { margin: .8rem 0 .6rem; }
 .liv-carte { background: #edf2f7; border-radius: 12px; padding: .65rem .75rem; border: 1px solid #d5dde7; display: flex; flex-direction: column; gap: 6px; }
 .liv-carte.active { background: #fff9ec; border-color: #f5b83d; }
 .liv-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
@@ -683,9 +685,11 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .garage-atelier { margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: #e6eef6; }
 .atelier-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .atelier-etat button { margin-left: auto; min-width: 9rem; min-height: 44px; } .atelier-etat button[hidden], #voyants[hidden] { display: none; }
 .garage-voyants { display: flex; flex-wrap: wrap; gap: 5px; } .garage-voyants span { padding: .2rem .55rem; border-radius: 6px; background: #2a2119; color: #ffb02e; font: 700 .78rem system-ui, sans-serif; }
-#voyants { position: fixed; z-index: 4; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); justify-content: center; pointer-events: none; }
-@media (max-width: 600px) { #voyants { left: 8px; bottom: auto; top: 40%; transform: none; flex-direction: column; align-items: flex-start; } }
-@media (max-height: 500px) { #voyants { bottom: auto; top: calc(54px + env(safe-area-inset-top)); } }
+/* Voyants de panne : une rangée de pictogrammes sous la mini-carte, les messages passent dessous. */
+#voyants { position: fixed; z-index: 4; top: var(--voyants-y, 190px); left: var(--message-x, max(12px, env(safe-area-inset-left, 0px))); max-width: max(120px, var(--message-l, 160px)); gap: 4px; pointer-events: none; }
+#voyants span { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; background: rgba(12, 15, 21, .78); color: #ffae1a; } #voyants span.rouge { color: #ff3b30; }
+#voyants svg { width: 21px; height: 21px; filter: drop-shadow(0 0 3px currentColor); }
+#message.serre { max-width: clamp(132px, var(--message-l, 160px), 200px); padding: .28rem .45rem; font-size: .74rem; line-height: 1.18; background: rgba(12, 15, 21, .7); } #message.serre.temoin { gap: .4rem; box-shadow: none; } #message.serre.temoin svg { width: 21px; height: 21px; }
 .garage-devis { display: grid; gap: 6px; margin-top: 8px; } .garage-devis p { margin: 6px 0 0; } .devis-controle { font-weight: 600; }
 .devis-ligne { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 2px 10px; padding: 8px 10px; text-align: left; background: #fff; color: #1b2533; border-left: 4px solid #8fa3b8; }
 .devis-ligne.maintenant { border-left-color: #e5484d; } .devis-ligne.bientot { border-left-color: #f2b53c; } .devis-ligne[aria-checked="false"] .devis-info, .devis-ligne[aria-checked="false"] .devis-prix { opacity: .55; }
@@ -749,9 +753,6 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .essence .ess { stroke: #f5a13d; } .essence .ess .lien { opacity: 1; } .essence .ess .fleche { visibility: visible; }
 .sort .bat { stroke: #4fd1ff; } .entre .bat { stroke: #6fe08f; } .entre .niveau { fill: #6fe08f; } .sort .bat .lien, .entre .bat .lien { opacity: 1; } .sort .fleche.sort, .entre .fleche.entre { visibility: visible; }
 #energie.batterie .ess { display: none; } #energie.batterie svg { width: 56px; } 
-#tactile.orient-paysage #energie, #tactile.orient-portrait #energie { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 122px); }
-#tactile.orient-paysage #energie { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 112px); }
-#tactile.orient-paysage #energie.moto, #tactile.orient-portrait #energie.moto { margin-bottom: 58px; }
 #tactile.orient-paysage #energie button, #tactile.orient-portrait #energie button { min-width: 42px; height: 36px; }
 /* Secours : foyers restants, citerne et mode d'emploi de la lance */
 #secours-hud, #bus-hud { position: fixed; top: calc(max(12px, env(safe-area-inset-top, 0px)) + 100px); right: max(14px, env(safe-area-inset-right, 0px)); z-index: 6; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem .7rem; align-items: center; max-width: 290px; background: rgba(18, 22, 32, .88); color: #f5f7fa; border-radius: 12px; padding: .4rem .8rem; pointer-events: none; }
@@ -785,22 +786,14 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #regul svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #regul .auto { opacity: .35; } #regul.suit .auto { opacity: 1; fill: currentColor; }
 #regul .t2, #regul .t3 { opacity: .2; } #regul[data-ecart="2"] .t2, #regul[data-ecart="3"] .t2, #regul[data-ecart="3"] .t3 { opacity: 1; }
-#tactile.orient-paysage #regul, #tactile.orient-portrait #regul { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 122px); }
-#tactile.orient-paysage #regul { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 112px); }
-#tactile.orient-portrait #energie:not([hidden]) ~ #regul { bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 190px); }
-#tactile.orient-paysage #energie:not([hidden]) ~ #regul { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 180px); }
-#tactile.orient-paysage #regul.moto, #tactile.orient-portrait #regul.moto { margin-bottom: 58px; }
+/* Téléphone : aides et énergie en haut à droite, sous l'argent, le chrono et les missions ; ni la route ni le combiné ne sont cachés. */
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau) :is(#regul, #energie) { right: max(10px, env(safe-area-inset-right, 0px)); bottom: auto; top: var(--haut-droite, 44px); background: rgba(12, 15, 21, .45); }
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau):has(#regul:not([hidden])) #energie { top: calc(var(--haut-droite, 44px) + 48px); }
+#tactile.orient-portrait #regul { gap: 3px; } #tactile.orient-portrait #regul button { min-width: 40px; padding: 0 5px; }
 #tactile.orient-paysage #regul button, #tactile.orient-portrait #regul button { min-width: 44px; height: 40px; }
-/* Téléphone debout : deux colonnes, pour laisser voir le véhicule */
-#tactile.orient-portrait #regul { display: grid; grid-template-columns: 1fr 1fr; direction: rtl; }
-#tactile.orient-portrait #regul[hidden] { display: none; }
-#tactile.orient-portrait #regul button { direction: ltr; }
-#tactile.orient-portrait #regul button[data-b="regul"] { order: -2; } #tactile.orient-portrait #regul button[data-b="ecart"], #tactile.orient-portrait #regul button[data-b="reprise"] { order: -1; }
-#tactile.orient-portrait #regul button[data-b="plus"] { order: 1; } #tactile.orient-portrait #regul button[data-b="moins"] { order: 2; }
 
 /* Téléphone tenu droit : tous les onglets visibles d'un coup, sur deux rangs, plutôt qu'une bande à faire défiler dont la fin passe inaperçue */
 @media (max-width: 640px) { .onglets { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .onglets button { padding: .5rem .2rem; font-size: .82rem; text-align: center; } }
 
-/* Curseur de gaz et frein : les boutons du régulateur, de l'énergie et du wheeling se rangent à sa gauche */
-#tactile.gaz-curseur:not(.bureau) #energie, #tactile.gaz-curseur:not(.bureau) #regul { right: calc(max(12px, env(safe-area-inset-right, 0px)) + 86px); }
+/* Curseur de gaz et frein : le bouton du wheeling se range à sa gauche */
 #tactile.gaz-curseur .tactile-droite .pedale-wheeling { right: 84px; bottom: 112px; }

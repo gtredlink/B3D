@@ -115,7 +115,7 @@
     <div class="panneau livraisons-boite">
       <div class="garage-entete">
         <div>
-          <h2 class="garage-titre">Livraisons, taxi et secours</h2>
+          <h2 class="garage-titre">Missions</h2>
           <p id="liv-capacite" class="info-discret"></p>
         </div>
         <div class="garage-actions">
@@ -126,14 +126,11 @@
       </div>
       <h3>En cours</h3>
       <div id="liv-actives" class="liv-liste"></div>
-      <h3>Bus : lignes et transport scolaire</h3>
-      <div id="liv-bus" class="liv-liste liv-grille"></div>
-      <h3>Secours : ambulance et pompiers</h3>
-      <div id="liv-secours" class="liv-liste liv-grille"></div>
-      <h3>Courses de taxi</h3>
-      <div id="liv-taxis" class="liv-liste liv-grille"></div>
-      <h3>Colis à livrer</h3>
+      <div id="liv-onglets" class="choix"></div>
       <div id="liv-offres" class="liv-liste liv-grille"></div>
+      <div id="liv-taxis" class="liv-liste liv-grille" hidden></div>
+      <div id="liv-bus" class="liv-liste liv-grille" hidden></div>
+      <div id="liv-secours" class="liv-liste liv-grille" hidden></div>
     </div>
   </div>
   <div id="showroom" role="dialog" aria-label="Choix du véhicule" hidden>
@@ -206,7 +203,7 @@
         <button id="rouler" class="principal">Rouler</button>
         <button id="epreuve-recommencer" type="button" hidden>Recommencer l'épreuve</button>
         <button id="epreuve-quitter" type="button" hidden>Quitter l'épreuve</button>
-        <button id="ouvrir-livraisons-menu" type="button" class="btn-liv-menu">Livraisons et taxi (L)</button>
+        <button id="ouvrir-livraisons-menu" type="button" class="btn-liv-menu">Missions : colis, taxi, bus, secours (L)</button>
         <button id="ouvrir-garage-menu" type="button" class="btn-garage-menu">Atelier &amp; Tuning</button>
         <button id="plein-menu" type="button">Plein écran</button>
         <button id="plein-paysage" type="button" hidden>Plein écran paysage</button>

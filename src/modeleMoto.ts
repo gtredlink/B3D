@@ -55,6 +55,8 @@ function foyers(g: THREE.BufferGeometry): THREE.Vector3[] {
   const c = s.flatMap((v, k) => (n[k] ? [new THREE.Vector3(v.x / n[k], v.y / n[k], av - 0.015)] : []));
   return c.length === 2 && c[1].x - c[0].x < 0.12 ? [c[0].add(c[1]).multiplyScalar(0.5)] : c;
 }
+/** Vue guidon : recul de l'œil derrière la position la plus proche du compteur (m). */
+const RECUL_GUIDON = 0.16;
 
 export class ModeleMoto {
   racine = new THREE.Group();
@@ -300,10 +302,12 @@ export class ModeleMoto {
     this.casque.scale.copy(vueCasque ? NUL : UN);
     // Position des yeux dans le repère de la caisse, à la disposition de la caméra embarquée (même convention que les voitures).
     this.caisse.userData.oeil = [this.casque.position.x, this.casque.position.y + 0.025, this.casque.position.z - 0.06];
-    // Vue guidon : derrière le compteur, qui reste en bas de l'écran, et jamais plus en arrière que les poignées : tout le corps du pilote est derrière l'œil.
+    // Vue guidon : derrière le compteur, qui reste en bas de l'écran, et devant la tête : tout le corps du pilote est derrière l'œil.
     if (!this.caisse.userData.guidon) {
       const pg = this.poignees.map(local), e = this.ecran ? local(this.ecran) : new THREE.Vector3(0, pg[0].y + 0.1, pg[0].z - 0.25), z = Math.min(e.z + 0.34, (pg[0].z + pg[1].z) / 2 + 0.05);
-      this.caisse.userData.guidon = [0, Math.max(e.y + (e.z < z ? (z - e.z) * 0.5 : 0) + 0.02, (pg[0].y + pg[1].y) / 2 + 0.13), z];
+      // Recul : à mi-chemin entre le nez sur le compteur et la tête du pilote, sans que casque ni épaules passent devant l'œil.
+      const zr = Math.max(z, Math.min(z + RECUL_GUIDON, this.casque.position.z - 0.14, milieu.z - 0.12));
+      this.caisse.userData.guidon = [0, Math.max(e.y + (e.z < z ? (z - e.z) * 0.5 : 0) + 0.02, (pg[0].y + pg[1].y) / 2 + 0.13) + (zr - z) * 0.3, zr];
     }
     [["G", -1, e0, h0, this.poignees[0]], ["D", 1, e1, h1, this.poignees[1]]].forEach((t) => {
       const [n, c, ep, ha, po] = t as [string, number, THREE.Vector3, THREE.Vector3, THREE.Object3D];

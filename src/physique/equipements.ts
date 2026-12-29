@@ -44,7 +44,7 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     // L'antidérapage est obligatoire en Europe sur les voitures neuves depuis 2014.
     luciole: [2012, TOUT], coupe: [2012, TOUT], swift: [2012, TOUT], colibri: [2012, TOUT], gti7: [2013, TOUT], facteur: [2013, TOUT], tribu: [2015, TOUT], brise: [2018, TOUT], vipere: [2015, TOUT], kazoku: [2015, TOUT],
     massif: [2016, TOUT], ambassade: [2016, TOUT], quadri: [2016, TOUT], riviera: [2016, TOUT], absolue: [2016, TOUT], supercar: [2016, TOUT], godai: [2017, TOUT], mistral: [2017, TOUT], gransport: [2017, TOUT],
-    mirabelle: [2012, TOUT], codru: [2012, TOUT], pastille: [2013, TOUT], estuaire: [2013, TOUT], belvedere: [2013, TOUT],
+    berlinette250: [2017, TOUT], braise: [2024, TOUT], mirabelle: [2012, TOUT], codru: [2012, TOUT], pastille: [2013, TOUT], estuaire: [2013, TOUT], belvedere: [2013, TOUT],
     electrique: [2017, TOUT], eclair_sr: [2017, TOUT], muscle_v8: [2018, TOUT], "4x4": [2018, TOUT], sterling: [2018, TOUT], urus: [2018, TOUT], tempete: [2018, TOUT], mulet: [2018, TOUT], emissaire: [2018, TOUT], citadine: [2018, TOUT], atelier: [2018, TOUT],
     berline_l6: [2019, TOUT], avant_rs: [2019, TOUT], corsaire: [2019, TOUT], baroudeur: [2019, TOUT], yamaneko: [2019, TOUT], minato: [2019, TOUT], hayama: [2019, TOUT], ambulance: [2019, TOUT],
     gti: [2020, TOUT], libellule: [2020, TOUT], eclair_y: [2020, TOUT], puce: [2020, TOUT], emissaire_elec: [2020, TOUT], kotori: [2020, TOUT], endurance: [2020, TOUT],
