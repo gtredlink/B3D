@@ -2,6 +2,7 @@
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
+import { type Annonce, avancerAnnonce, lireAnnonce, publier } from "./revente.ts";
 import { choixUsine, type ChoixUsine } from "./teintesUsine.ts";
 import { lirePerte, type Perte } from "./epave.ts";
 import { type IdEnseigne, remiser } from "./enseignes.ts";
@@ -397,6 +398,8 @@ interface EtatGarageStocke {
   carnets?: Record<string, Carnet>;
   /** Véhicule détruit, pas encore remplacé. */
   perte?: Perte;
+  /** Véhicules mis en vente auprès des particuliers, « genre:id ». */
+  annonces?: Record<string, Annonce>;
 }
 
 /** Véhicules que cette version sait construire. */
@@ -443,11 +446,12 @@ export class GestionnaireGarage {
       if (!brut) return;
       const p = JSON.parse(brut) as Partial<EtatGarageStocke>;
       if (!p || typeof p !== "object") return;
-      Object.assign(this.etat, p, { credits: CREDITS_DEPART, depart: undefined, preparations: {}, police: undefined, carnets: undefined });
+      Object.assign(this.etat, p, { credits: CREDITS_DEPART, depart: undefined, preparations: {}, police: undefined, carnets: undefined, annonces: undefined });
       if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.round(p.credits)));
       if (typeof p.depart === "number" && Number.isFinite(p.depart)) this.etat.depart = Math.max(0, Math.min(CREDITS_MAX, Math.round(p.depart)));
       this.etat.possedes = Array.isArray(p.possedes) ? p.possedes.filter((c): c is string => typeof c === "string") : undefined;
       if (p.police) this.etat.police = lirePolice(p.police);
+      if (p.annonces && typeof p.annonces === "object") this.etat.annonces = Object.fromEntries(Object.entries(p.annonces).flatMap(([k, a]) => { const l = lireAnnonce(a); return l ? [[k, l]] : []; }));
       if (p.carnets && typeof p.carnets === "object") this.etat.carnets = Object.fromEntries(Object.entries(p.carnets).map(([k, c]) => [k, lireCarnet(c, k.startsWith("moto") ? "moto" : "voiture")]));
       if (p.preparations && typeof p.preparations === "object") this.etat.preparations = Object.fromEntries(Object.entries(p.preparations).map(([k, x]) => [k, lirePreparation(x)]));
       this.etat.perte = lirePerte(p.perte) ?? undefined;
@@ -514,6 +518,7 @@ export class GestionnaireGarage {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     (this.etat.possedes ??= []).push(this.cleVeh(genre, id));
     delete this.etat.carnets?.[this.cleVeh(genre, id)];
+    if (!this.illimite) this.carnet(genre, id).paye = Math.max(0, Math.round(prix));
     this.peindreUsine(genre, id, usine ?? { couleur: null, jantes: null });
     this.sauver();
     return { ok: true };
@@ -547,10 +552,30 @@ export class GestionnaireGarage {
     const cle = this.cleVeh(genre, id), l = this.etat.possedes ?? [];
     if (this.illimite || this.parc.length < 2 || !l.includes(cle)) return false;
     this.etat.possedes = l.filter((c) => c !== cle);
-    delete this.etat.preparations[cle]; delete this.etat.carnets?.[cle];
+    delete this.etat.preparations[cle]; delete this.etat.carnets?.[cle]; delete this.etat.annonces?.[cle];
     this.etat.credits += Math.max(0, Math.round(prix));
     this.sauver();
     return true;
+  }
+
+  annonce(genre: GenreVehicule, id: string): Annonce | undefined { return this.etat.annonces?.[this.cleVeh(genre, id)]; }
+  /** Met en vente auprès des particuliers, attend une autre offre, ou retire l'annonce. */
+  annoncer(genre: GenreVehicule, id: string, oui: boolean) {
+    const cle = this.cleVeh(genre, id);
+    if (oui && this.possede(genre, id)) (this.etat.annonces ??= {})[cle] = publier(); else delete this.etat.annonces?.[cle];
+    this.sauver();
+  }
+  /** Temps de conduite qui passe : véhicules pour lesquels une offre vient d'arriver. */
+  suivreAnnonces(dt: number): { genre: GenreVehicule; id: string }[] {
+    const l = this.etat.annonces; if (!l || this.illimite) return [];
+    const neuves = this.parc.filter((p) => { const a = l[this.cleVeh(p.genre, p.id)]; return a && avancerAnnonce(a, dt); });
+    if (neuves.length) this.sauver();
+    return neuves;
+  }
+  /** Ce qu'ont coûté les pièces de préparation débloquées, sans remise. */
+  valeurPieces(genre: GenreVehicule, id: string): number {
+    const d = this.etat.preparations[this.cleVeh(genre, id)]?.debloque ?? {};
+    return CATEGORIES_PIECES.reduce((s, c) => { let t = 0; for (let n = 1; n <= (d[c.id] ?? 0); n++) t = Math.max(t, c.prix[n] ?? 0); return s + t; }, 0) * (genre === "moto" ? FACTEUR_PRIX_MOTO : 1);
   }
 
   /** Carnet du véhicule, modifiable sur place ; `garderCarnets` l'enregistre. */
@@ -566,6 +591,7 @@ export class GestionnaireGarage {
     const c = this.carnet(genre, id), e = LISTE_ELECS.find((k) => k === organe);
     if (e) c.elec[e] = { use: 0, mal: 0 }; else c.use[organe as Organe] = 0;
     if (organe === "revision") { delete c.sursis; delete c.cale; }
+    if (prix > 0) c.investi = (c.investi ?? 0) + prix;
     this.sauver();
     return { ok: true };
   }

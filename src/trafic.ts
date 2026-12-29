@@ -1,4 +1,5 @@
 /** Circulation : piste d'essai (Trafic) et vraies cartes (TraficReseau). */
+import { estRueUrbaine } from "./carte/largeurs.ts";
 import { limiteEn, limiteLegale } from "./carte/limites.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu, type FeuxNoeud } from "./carte/feux.ts";
 import type { TronconRoute } from "./carte/types.ts";
@@ -548,7 +549,8 @@ export class TraficReseau {
     if (r.sensUnique) return 0;
     if (r.terrePlein) return r.terrePlein.demi + (voie ? 1.75 : 5.25);
     if (r.voies >= 4) return r.largeur * (voie ? 0.125 : 0.365);
-    return borne(r.largeur * 0.24, 1.4, 2.6);
+    // En campagne, au milieu de la voie marquée ou un peu à droite : un camion tient entre l'axe et la rive.
+    return estRueUrbaine(r.id) ? borne(r.largeur * 0.24, 1.4, 2.6) : borne(r.largeur * 0.24, 1.4, 2.05);
   }
 
   private noeudFin(route: number, sens: number) { const { r } = this.routes[route]; return sens > 0 ? r.noeudArrivee : r.noeudDepart; }

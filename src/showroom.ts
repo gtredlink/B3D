@@ -1,4 +1,5 @@
 /** Sous-menu de choix du véhicule : genre, pays, catégories, recherche, tri et fiches comparables. */
+import { type Annonce, montantOffre } from "./revente.ts";
 import { modelesDe } from "./concessions.ts";
 import { elementLogo } from "./logos.ts";
 import { MARQUES, marqueDe } from "./marques.ts";
@@ -39,7 +40,9 @@ export interface OptionsShowroom {
   /** Bac à sable : pose la teinte et les jantes choisies avant de prendre le volant. */
   peindre?: (genre: Genre, id: string, choix: ChoixUsine) => void;
   /** Campagne : argent en poche et véhicules achetés. Absent en bac à sable, où tout est débloqué. */
-  achat?: { credits: () => number; possede: (genre: Genre, id: string) => boolean; acheter: (genre: Genre, id: string, occasion?: OccasionOfferte, prix?: number, usine?: ChoixUsine) => boolean; premier: () => boolean; payer?: (prix: number) => boolean };
+  achat?: { credits: () => number; possede: (genre: Genre, id: string) => boolean; acheter: (genre: Genre, id: string, occasion?: OccasionOfferte, prix?: number, usine?: ChoixUsine) => boolean; premier: () => boolean; payer?: (prix: number) => boolean;
+    /** Revente depuis « Mes véhicules » ; `null` pour le dernier, qu'on garde. */
+    revente?: (genre: Genre, id: string) => { reprise: number; estime: number; annonce?: Annonce; vendre: (prix: number) => void; annoncer: (oui: boolean) => void } | null };
   /** En concession : seulement les modèles de ces marques, et l'occasion du moment. */
   /** Premier achat : petites annonces d'occasion, moins chères que le neuf. */
   annonces?: (genre: Genre) => readonly OccasionOfferte[];
@@ -377,13 +380,31 @@ function rendre() {
     if (fait) bloc.append(rapport("Au contrôle", ctl.constat));
     return bloc;
   };
+  /** Mes véhicules : sous la fiche, la reprise tout de suite ou l'annonce à un particulier. */
+  const aRevendre = (f: FicheMoto | FicheVoiture, fiche: HTMLElement): HTMLElement => {
+    const dit = (n: number) => `${n.toLocaleString("fr-FR")} €`;
+    const r = vue === "miens" && !chez ? a?.revente?.(genre, f.id) : null; if (!r) return fiche;
+    const bloc = document.createElement("div"), actions = document.createElement("div"); bloc.className = "sr-offre"; actions.className = "sr-verifs"; bloc.append(fiche, actions);
+    const action = (nom: string, id: string, faire: () => void, confirmer = false) => {
+      const b = document.createElement("button"), k = `${id}:${genre}:${f.id}`; b.type = "button"; b.dataset.verif = k; b.textContent = confirmer && aConfirmer === k ? `Touchez encore : ${nom}` : nom; b.classList.toggle("sr-confirme", confirmer && aConfirmer === k);
+      b.onclick = () => { if (confirmer && aConfirmer !== k) aConfirmer = k; else { aConfirmer = ""; faire(); } rendre(); document.querySelector<HTMLElement>(`#sr-liste [data-verif="${k}"]`)?.focus(); };
+      actions.append(b);
+    };
+    const an = r.annonce, offre = an?.offre === undefined ? 0 : montantOffre(r.estime, an.offre, r.reprise), utile = r.estime > r.reprise * 1.03;
+    if (offre) { action(`Accepter ${dit(offre)}`, "accepter", () => r.vendre(offre), true); action("Refuser", "refuser", () => r.annoncer(true)); }
+    else if (an) action("Retirer l'annonce", "retirer", () => r.annoncer(false));
+    else if (utile) action(`Annonce : environ ${dit(r.estime)}`, "annonce", () => r.annoncer(true));
+    action(`Reprise : ${dit(r.reprise)}`, "reprise", () => r.vendre(r.reprise), true);
+    const p = document.createElement("p"); p.className = "sr-vente"; p.textContent = offre ? "Un particulier vous fait une offre." : an ? "En vente : une offre viendra pendant que vous roulez." : !utile ? "" : "Reprise : payée tout de suite. Annonce : mieux payée, il faut attendre une offre."; bloc.append(p);
+    return bloc;
+  };
   // L'occasion du moment en tête, tant qu'on ne possède pas déjà le modèle.
   const occ = chez?.occasion, fOcc = occ && liste.find((f) => f.id === occ.id && !a_moi(genre, f));
   const offres = annonces.flatMap((x) => { const f = liste.find((q) => q.id === x.id); return f ? [carte(f, x)] : []; });
   const lot = chez?.lot, aVendre = lot ? liste.filter((f) => !a_moi(genre, f)) : [];
   // Premier achat : trois occasions en tête de liste, toutes dans leur onglet.
   const montrees = lot ? aVendre.map((f) => offre(f, lot.find((x) => x.id === f.id)!)) : vue === "occasions" ? offres : [...(occ && fOcc ? [carte(fOcc, occ)] : []), ...offres.slice(0, 3),
-    ...range.map(({ l }) => { const g = famille(l[0]); const f = montree(g, l); return etoilee(f, carte(f, undefined, g)); })];
+    ...range.map(({ l }) => { const g = famille(l[0]); const f = montree(g, l); return aRevendre(f, etoilee(f, carte(f, undefined, g))); })];
   $("sr-liste").replaceChildren(...montrees);
   if (lot && !aVendre.length) { const p = document.createElement("p"); p.className = "liv-vide"; p.textContent = "Tout est vendu : repassez dans une demi-heure."; $("sr-liste").replaceChildren(p); }
   else if (!montrees.length) {

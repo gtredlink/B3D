@@ -45,6 +45,8 @@ export interface Carnet {
   cale?: boolean;
   /** Kilomètres effacés du compteur par un vendeur indélicat ; un diagnostic les retrouve. */
   trafique?: number;
+  /** Prix d'achat, puis entretien payé depuis : bornes du prix de revente (`revente.ts`). */
+  paye?: number; investi?: number;
 }
 export const carnetNeuf = (): Carnet => ({ km: 0, use: { revision: 0, pneus: 0, freins: 0, suspension: 0, transmission: 0 }, elec: { abs: { use: 0, mal: 0 }, motricite: { use: 0, mal: 0 }, regulateur: { use: 0, mal: 0 }, camera: { use: 0, mal: 0 } } });
 /**
@@ -74,6 +76,7 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
   if (o.plafond !== undefined) c.plafond = Math.min(1, bon(o.plafond, 1)) || undefined;
   if (o.sursis !== undefined) c.sursis = bon(o.sursis, 1e4);
   if (o.trafique !== undefined) c.trafique = bon(o.trafique, 1e7);
+  if (o.paye !== undefined) o.paye = bon(o.paye, 1e9); if (o.investi !== undefined) o.investi = bon(o.investi, 1e9);
   return { ...o, ...(o.plafond === undefined ? {} : { plafond: c.plafond }), ...(o.sursis === undefined ? {} : { sursis: c.sursis }), ...(o.trafique === undefined ? {} : { trafique: c.trafique }), km: c.km, use: { ...use, ...c.use }, elec: { ...elec, ...c.elec } };
 }
 

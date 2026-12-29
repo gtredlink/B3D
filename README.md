@@ -35,7 +35,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Garages et assurance** : réseau AD pour les voitures, concessions « Bielles & Béquilles » pour les motos ; véhicule hors service remorqué puis réparé, ou remplacé (occasion, neuf). Assurance à cotisation par journée de conduite, quatre niveaux de franchise, bonus-malus.
 - **Où aller** : la Boîte à Fracas pour la préparation, la peinture et les livrées ; les garages AD pour l'entretien, la réparation et des occasions révisées ; trois vendeurs douteux pour des prix bas et de mauvaises surprises (essai gratuit, contrôle payant).
 - **Tout l'argent vient des missions et des épreuves** ; **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
-- **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage.
+- **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage. Plusieurs missions à la fois, une seule suivie par le GPS, au choix.
+- **Revente** depuis « Mes véhicules » : reprise immédiate, ou annonce à un particulier, mieux payée mais à attendre.
 - **Choix du véhicule** : fiches comparables avec photo ; l'atelier montre le véhicule tel qu'il est, peinture et dégâts compris.
 - **Heure** : jour, soir, nuit ou cycle complet (une heure par défaut), avec phares, feux et éclairage public.
 

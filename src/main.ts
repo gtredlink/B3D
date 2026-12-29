@@ -22,6 +22,7 @@ import type { Carte, PointDepart } from "./carte/types.ts";
 import { centreObstacle, chocs, type InfoImpact } from "./chocs.ts";
 import { SystemeDebris } from "./debris.ts";
 import { CircuitFeux, eclaircirVitres } from "./autoMatieres.ts";
+import { bornerReprise, prixParticulier } from "./revente.ts";
 import { COMPTEURS, carnetNeuf, carnetOccasion, decote, ECHELLES, type Echelle, effets as effetsUsure, ENTRETIEN_NEUF, LISTE_ELECS, LISTE_ORGANES, type Organe, deraper, frottement, rouler } from "./usure.ts";
 import { appliquerImpactDegats, creerDegats, heurterPareBrise, ECLATEMENT_MOTO, enfoncementChoc, feuxTouches, ROBUSTESSE, SEUIL_TOLE, raclerDegats, reparerDegats } from "./degats.ts";
 import { ACTIONS, Entrees, type Action } from "./entrees.ts";
@@ -521,6 +522,7 @@ function suivreRoute(dt: number) {
   if (m > 0 && m < 20) {
     if (!garageStore.illimite && regles().assurance) suivreAssurance(dt, m);
     rouler(c, m, v.genre, ECHELLES[echelleUsure].fois, { frein: borne(-v.accelLong / 9, 0, 1), regime: borne(v.tours / v.fiche.rupteur, 0, 1), glisse: borne((Math.abs(v.accelLat) - 3) / 7, 0, 1), secousses: lireVu(v.x, v.z).mu < 0.8 ? 0.7 : 0.05 }, compteurFois, fiabiliteDe(v.genre, v.fiche.id));
+    for (const o of garageStore.suivreAnnonces(dt)) dire(`Offre reçue pour ${(o.genre === "moto" ? motoParId(o.id) : voitureParId(o.id)).nom} : voir Mes véhicules`, 5);
     livraisons.consommer((v.consoHeure * dt) / 3600 / (v.electrique ? 4 : 1), m);
     kmGardes += m / 1000;
     if (kmGardes > 0.5) { kmGardes = 0; garageStore.garderCarnets(); }
@@ -2320,6 +2322,7 @@ function montrerShowroom(chez?: Concession, sures?: ReturnType<typeof occasionsS
         return res.ok;
       },
       payer: (prix) => garageStore.depenser(prix),
+      revente: revendre,
     },
   });
 }
@@ -2341,16 +2344,18 @@ function assurerVehicule() {
   }
   if (k.genre === "moto") selectionnerMoto(k.id); else selectionnerVoiture(k.id);
 }
-let venteAConfirmer = "";
-/** Prix de reprise du véhicule conduit : dégâts, kilomètres et entretien compris. */
-const repriseActif = () => { const f = v === voiture ? voiture.fiche : moto.fiche; return Math.round((prixReprise(prixVehicule(f), degatsActifs().total) * decote(garageStore.carnet(v.genre, f.id), ECHELLES[echelleUsure].fois)) / 50) * 50; };
-function vendreActif() {
-  const f = v === voiture ? voiture.fiche : moto.fiche, genre = v.genre, prix = repriseActif();
-  if (garageStore.parc.length < 2) { dire("C'est votre seul véhicule : achetez-en un autre d'abord", 2.6); return; }
-  if (venteAConfirmer !== f.id) { venteAConfirmer = f.id; dire(`Touchez encore pour vendre ${f.nom}, pièces comprises, ${euros(prix)}`, 3.5); return; }
-  venteAConfirmer = "";
-  if (!garageStore.vendreVehicule(genre, f.id, prix)) return;
-  reparerVehicule(v, true); assurerVehicule(); garder(); dire(`Vendu ${euros(prix)}`, 2.5);
+/** Prix de reprise d'un véhicule du garage : kilomètres et entretien compris, et dégâts pour celui qu'on conduit. */
+function revendre(genre: "moto" | "voiture", id: string) {
+  if (garageStore.parc.length < 2 || !garageStore.possede(genre, id)) return null;
+  const f = genre === "moto" ? motoParId(id) : voitureParId(id), actif = v.genre === genre && v.fiche.id === id, degats = actif ? degatsActifs().total : 0, c = garageStore.carnet(genre, id), { fois } = ECHELLES[echelleUsure], base = prixVehicule(f);
+  const reprise = bornerReprise(Math.round((prixReprise(base, degats) * decote(c, fois)) / 50) * 50, c, base);
+  return {
+    reprise, estime: prixParticulier(genre, id, base, c, fois, degats, garageStore.valeurPieces(genre, id), reprise), annonce: garageStore.annonce(genre, id), annoncer: (oui: boolean) => garageStore.annoncer(genre, id, oui),
+    vendre: (prix: number) => {
+      if (!garageStore.vendreVehicule(genre, id, prix)) return;
+      if (actif) { reparerVehicule(v, true); assurerVehicule(); } garder(); dire(`${f.nom} vendu ${euros(prix)}`, 2.5);
+    },
+  };
 }
 // --- Nouvelle partie
 let campagneAConfirmer = -1;
@@ -2671,7 +2676,6 @@ function menu() {
     bouton(mode === "bac" ? `Choisir un véhicule (${regrouper(MOTOS).length + regrouper(VOITURES).length})` : `Garage et achat (${garageStore.parc.length} sur ${MOTOS.length + VOITURES.length})`, false, () => montrerShowroom()),
     ...(aMoi("moto") ? [bouton(`Moto : ${aMoi("moto")}`, v === moto, () => { if (v !== moto) changerVehicule(moto); })] : []),
     ...(aMoi("voiture") ? [bouton(`Voiture : ${aMoi("voiture")}`, v === voiture, () => { if (v !== voiture) changerVehicule(voiture); })] : []),
-    ...(mode === "bac" || epreuve || garageStore.parc.length < 2 ? [] : [bouton(`Vendre (${euros(repriseActif())})`, false, vendreActif)]),
   );
   const f = v === moto ? moto.fiche : voiture.fiche;
   const res = f.electrique ? `${f.reservoir} kWh` : `${f.reservoir} L`;

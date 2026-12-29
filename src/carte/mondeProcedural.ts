@@ -19,6 +19,7 @@ import { tenue, terrainDe } from "../physique/terrains.ts";
 import { equilibrer, implanter, implanterTardifs } from "./implantations.ts";
 import { creerTerresNouvelles, DEMI_TERRES_NOUVELLES, EQUIPEMENTS_LOINTAINS, tracerTerresNouvelles, type TraceLointain } from "./terresNouvelles.ts";
 import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../lieux.ts";
+import { estRueUrbaine, riveDe } from "./largeurs.ts";
 import { amenagerAutoroutes, RIVE_AUTOROUTE, SURLARGEUR } from "./autoroutes.ts";
 import { RAYON_BOSSE, adoucirAxe, arrondirProfil, deversAutoroute } from "./courbes.ts";
 import { limiteLegale, qualifierRoutes } from "./limites.ts";
@@ -58,7 +59,7 @@ const RAYON_PROCHE = 9400;
 /** Jusqu'où le monde est construit. Chaque étape garde la précédente à l'identique : 0 île d'origine, 1 terres proches, 2 terres lointaines. */
 type Etape = 0 | 1 | 2;
 /** Rue de ville (Port-Azur « ville- », Saint-Clair « ville2- ») : trottoirs, lampadaires, arbres, passages piétons. */
-export const estRueUrbaine = (id: string) => id.startsWith("ville");
+export { estRueUrbaine };
 export const ALTITUDE_VILLE = 20.0;
 
 /** Emprise rectangulaire de l'esplanade urbaine de Port-Azur (en coordonnées monde, centrée sur la grille). */
@@ -3232,8 +3233,8 @@ export function marquagesDeRoute(r: TronconRoute, noeuds: readonly NoeudMonde[])
     }
   }
   if (!ville) {
-    tirets(3, 3.5, demi - 0.2, 3 * u);
-    tirets(3, 3.5, -(demi - 0.2), 3 * u);
+    tirets(3, 3.5, riveDe(r), 3 * u);
+    tirets(3, 3.5, -riveDe(r), 3 * u);
   }
   return out;
 }

@@ -847,6 +847,7 @@ body:has(#menu:not([hidden])) #message { visibility: hidden; }
 .sr-offre { display: flex; flex-direction: column; gap: 6px; }
 .sr-offre > .sr-carte { height: auto; }
 .sr-verifs { display: flex; gap: 6px; }
+.sr-vente { margin: 0; font-size: .78rem; opacity: .8; }
 .sr-verifs button { flex: 1; min-height: 44px; font-size: .8rem; padding: .4rem .5rem; }
 .sr-rapport { font-size: .8rem; background: #fff6df; border-left: 5px solid #b77b00; border-radius: 8px; padding: .45rem .6rem; color: var(--encre); }
 .sr-rapport p { margin: .2rem 0 0; }

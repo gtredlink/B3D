@@ -2,6 +2,12 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.40 (29 décembre 2026)
+
+- Revente : tout véhicule du garage se vend depuis « Mes véhicules », sans avoir à le conduire. Reprise payée tout de suite, ou annonce à un particulier, mieux payée : les offres arrivent pendant que vous roulez. Prix selon le kilométrage, l'état, les pannes, l'entretien et la préparation.
+- Arbres des rues et des places à leur taille réelle : 6 à 8 m le long des rues, plus hauts sur les places, houppier au-dessus des passants et des panneaux.
+- Routes de campagne : voies de 3,5 m au plus, comme en vrai ; le reste de la chaussée devient un accotement revêtu. La circulation et le maintien de voie suivent ces lignes.
+
 ## 0.1.39 (29 décembre 2026)
 
 - Arrêt brutal, surtout sur téléphone : le jeu repart avec une image allégée pour cette partie, récupère l'affichage 3D quand la carte graphique lâche, et l'écran de démarrage dit quoi faire si le chargement s'éternise.

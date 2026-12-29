@@ -882,6 +882,8 @@ export class DecorProcedural {
   private matriceTmp = new THREE.Matrix4();
   private geoPinSobre!: THREE.BufferGeometry;
   private geoArbreVille!: THREE.BufferGeometry;
+  /** Lieux réels : planté à une échelle plus grande. */
+  private geoArbreReel!: THREE.BufferGeometry;
   private dernierCx = Infinity;
   private dernierCz = Infinity;
   private resteACreer = false;
@@ -1008,13 +1010,18 @@ export class DecorProcedural {
     this.geoRoc = geoRoc;
 
     this.matVeg = toon({ vertexColors: true, roughness: 0.88, metalness: 0.02 });
+    // Arbre d'alignement : 6 à 8 m le long des rues, une douzaine sur les places ; le houppier commence au-dessus des passants et des panneaux.
     this.geoArbreVille = new Atelier()
+      .tube([0, 0, 0], [0, 4.7, 0], 0.22, 0x6f5140, 0.15, 5)
+      .ajouter(new THREE.IcosahedronGeometry(2.1, 0), 0x5f9446, place([0, 6.7, 0], [0, 0, 0], [1, 1.35, 1]))
+      .geometrie();
+    this.geoArbreReel = new Atelier()
       .tube([0, 0, 0], [0, 2.7, 0], 0.2, 0x6f5140, 0.14, 5)
       .ajouter(new THREE.IcosahedronGeometry(2.1, 0), 0x5f9446, place([0, 4.3, 0], [0, 0, 0], [1, 0.9, 1]))
       .geometrie();
     this.geoPinSobre = new Atelier().tube([0, 0, 0], [0, 1.4, 0], 0.22, 0x5c4433, 0.16, 5)
       .ajouter(new THREE.ConeGeometry(2.1, 4.2, 6).translate(0, 3.2, 0), 0x2f5a37).ajouter(new THREE.ConeGeometry(1.4, 4.4, 6).translate(0, 6.2, 0), 0x3b6b42).geometrie();
-    this.geometriesDispose.push(this.geoPinSobre, this.geoPin, this.geoArbre, this.geoCypres, this.geoRoc, this.geoArbreVille);
+    this.geometriesDispose.push(this.geoPinSobre, this.geoPin, this.geoArbre, this.geoCypres, this.geoRoc, this.geoArbreVille, this.geoArbreReel);
     this.materiauxDispose.push(this.matVeg);
 
     // Mer animée : dépasse le monde d'au moins la portée du brouillard
@@ -2042,14 +2049,14 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   *etapesExplo(): Etapes {
     this.construireFeux(); this.repartirSecteurs();
     for (const s of this.secteurs.values()) yield* this.batirSecteur(s);
-    this.explo = new DecorExplo(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, bitume: this.matRoutes.bitume, arbre: this.geoArbreVille });
+    this.explo = new DecorExplo(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, bitume: this.matRoutes.bitume, arbre: this.geoArbreReel });
     this.groupe.add(this.explo.groupe); yield* this.explo.etapes();
   }
   /** Façades et arbres lointains masqués. */
   cadrer(x: number, z: number) { this.explo?.suivre(x, z); }
 
   private construireReel() {
-    this.reel = new DecorReel(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, arbre: this.geoArbreVille, pin: this.geoPinSobre });
+    this.reel = new DecorReel(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, arbre: this.geoArbreReel, pin: this.geoPinSobre });
     this.circuit = new DecorCircuit(this.donnees, this.carte); this.groupe.add(this.reel.groupe, this.circuit.groupe);
   }
 

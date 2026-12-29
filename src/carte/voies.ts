@@ -1,6 +1,7 @@
 /** Place d'un point en travers de la route, d'après les tracés de la carte : dit au régulateur adaptatif qui roule dans sa voie. */
 import type { LecteurVoie, Situation } from "../physique/regulateur.ts";
 import type { VueVoie } from "../physique/maintienVoie.ts";
+import { riveDe } from "./largeurs.ts";
 import type { NoeudMonde, TronconRoute } from "./types.ts";
 
 const MAILLE = 32, LARGEUR = 3.5;
@@ -39,7 +40,7 @@ export function voieMarquee(r: TronconRoute, a: number): { centre: number; demi:
     const base = r.terrePlein ? r.terrePlein.demi : 0, demi = r.terrePlein ? LARGEUR / 2 : r.largeur / 8, i = Math.min(1, Math.floor((a - base) / (2 * demi)));
     return i < 0 ? null : { centre: base + demi * (2 * i + 1), demi };
   }
-  return r.largeur < 6.4 ? null : { centre: (r.largeur / 2 - 0.2) / 2, demi: (r.largeur / 2 - 0.2) / 2 };
+  return r.largeur < 6.4 ? null : { centre: riveDe(r) / 2, demi: riveDe(r) / 2 };
 }
 /**
  * La caméra garde des yeux la chaussée qu'elle suit : à hauteur d'une sortie d'autoroute, la bretelle toute proche ne la détourne pas. Elle ne
