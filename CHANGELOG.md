@@ -2,6 +2,13 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.34 (29 décembre 2026)
+
+- Cinq voitures courantes : Pontvallier Versant 1.5 D (SUV familial diesel 130 ch), Dumbrava Plai 1.5 D (SUV robuste diesel 115 ch), Fornace Biglia 1.2 (citadine rétro italienne 69 ch, nouvelle marque Fornace), Rochevert Rainette 1.2 (mini monovolume de 1993, regard de grenouille, 55 ch) et Cévenole Noisette 1.0 (micro-citadine cinq portes à hayon vitré, 68 ch) ; Cévenole ouvre sa concession.
+- Trois motos autrichiennes chez Karwendel : Wolf 1290 (roadster, V-twin 75° de 180 ch, phare fendu, treillis orange, monobras), Fuchs 390 (roadster A2, mono de 44 ch et 149 kg, treillis bicolore orange et blanc, jantes orange) et Gipfel 990 (trail rallye, V-twin 75° de 115 ch, double phare superposé, grand réservoir latéral, jantes à rayons et double silencieux haut). Karwendel ouvre sa concession.
+- Récupération forte ramenée à 0,23 g, bien distincte de la conduite à une pédale.
+- Motos : freinée jusqu'à l'arrêt en plein demi-tour, la moto se redresse sur la jambe du pilote. Quatre modèles pouvaient se coucher.
+
 ## 0.1.33 (29 décembre 2026)
 
 - Véhicules électriques : la conduite à une pédale freine aussi fort au-dessus de 90 km/h qu'en ville, où elle ne change pas ; niveaux forts de récupération plus francs.

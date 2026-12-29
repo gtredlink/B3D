@@ -19,7 +19,7 @@ export function vitesses(f: Fiche) {
 
 /** Repères relevés sur les moteurs d'origine : [régime de puissance maxi, régime de couple maxi, nombre de rapports] ; 0 : non contrôlé. Un réglage de chronos ne doit pas les déplacer. */
 const REPERES: Record<string, readonly [number, number, number]> = {
-  butor500: [4800, 2600, 4], moineau: [12500, 10000, 6], gerboise: [0, 0, 6], roadster: [9250, 7750, 6], epervier: [9000, 8050, 6], bourdon: [10750, 9000, 6], mouflon: [7750, 6250, 6], busard: [9500, 7200, 6], grue: [11000, 9250, 6],
+  butor500: [4800, 2600, 4], moineau: [12500, 10000, 6], gerboise: [0, 0, 6], roadster: [9250, 7750, 6], epervier: [9000, 8050, 6], bourdon: [10750, 9000, 6], mouflon: [7750, 6250, 6], busard: [9500, 7200, 6], grue: [11000, 9250, 6], loup1290: [9500, 8000, 6], renard390: [9500, 7000, 6], gipfel990: [8750, 6750, 6],
   merle: [8000, 6000, 6], daytona: [12500, 11900, 6], libellule_400: [14500, 13000, 6], pelerin: [14500, 12500, 6], bonneville: [7400, 3750, 5],
   "4x4": [6400, 4800, 5], groupeb: [7500, 5500, 6], gransport: [8500, 7000, 7], tempete: [8500, 6750, 7], stingray: [8400, 6300, 8], vipere: [6000, 4800, 6], colosse: [6000, 4250, 10],
   hachi: [6600, 5200, 5], berlinette: [6000, 5000, 5], cantata: [7500, 5500, 5], chamois: [5800, 3000, 4], kitsune_240: [5600, 4400, 5], fjord: [5400, 2500, 5], brise: [7000, 0, 6], kaminari: [5600, 4800, 6], onyx: [7000, 3700, 6], kitsune_370: [7000, 5200, 6], mulet: [6000, 4000, 5],

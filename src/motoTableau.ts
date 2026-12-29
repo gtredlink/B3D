@@ -93,6 +93,9 @@ const PARTICULIERS: Record<string, Reglage> = {
   supermotard: { ...POSITIF, type: "lcd", l: 0.104, h: 0.06, fond: "#c2a86a" },
   gerboise: { ...POSITIF, type: "lcd", l: 0.104, h: 0.06 },
   chacal: { type: "barre", l: 0.116, h: 0.07, vif: "#ff8a2a", bouchons: 0xf3761f },
+  loup1290: { type: "barre", l: 0.148, h: 0.084, vif: "#ff7a1a", te: "alu", bouchons: 0xf3761f },
+  renard390: { type: "barre", l: 0.138, h: 0.078, vif: "#ff8a2a", te: "alu", bouchons: 0xf3761f },
+  gipfel990: { ...POSITIF, type: "aiguille", fond: "#d8a86a", aiguille: "#e85d1a", y: 0.155, z: -0.095, te: "alu", bouchons: 0xf3761f },
   hyper950: { type: "arc", y: 0.135, z: -0.072, vif: "#ff5a4a", bouchons: 0xc79a3c },
   // Rétro et customs.
   mono500: { type: "rond2", cerclage: "noir" },

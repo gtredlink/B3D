@@ -14,7 +14,7 @@ const FIABILITES: Record<"voiture" | "moto", Record<string, number>> = {
     swift: 0.72, mx: 0.95, taxi_diesel: 0.95, taxi_elec: 1.04, ambassade: 1.08, quadri: 1.28, plaid: 1.18, eclair_sr: 1.12, arc_perf: 1.15, eclair_y: 1.25, foudre_x: 1.32, 
     monolithe: 1.5, eclair_roadster: 1.15, eclair_r2: 1, avant_rs: 1.2, fjord: 0.78, tribu: 0.88, massif: 0.9, urus: 1.05, mulet: 0.7, baroudeur: 1.32, 
     colosse: 1.15, facteur: 0.9, atelier: 0.85, emissaire: 1.22, emissaire_elec: 0.92, musette: 0.82, corsaire: 1.05, quaranta: 1.2, belcanto: 1.38, cantata: 1.18, 
-    tempete: 1.25, absolue: 1.02, nevada: 1.08, endurance: 0.68, heritage: 0.93, mirabelle: 0.96, pastille: 1.35, codru: 1.02, estuaire: 1.08, belvedere: 1.48, tirreno_s: 1.24, sirio_v6: 1.12, 
+    tempete: 1.25, absolue: 1.02, nevada: 1.08, endurance: 0.68, heritage: 0.93, mirabelle: 0.96, pastille: 1.35, codru: 1.02, estuaire: 1.08, belvedere: 1.48, versant: 1.32, plai: 0.94, biglia: 0.88, rainette: 0.86, noisette: 0.8, tirreno_s: 1.24, sirio_v6: 1.12, 
     ambulance: 0.98, fpt: 0.96, ccf: 0.98, citybus: 0.98, carscolaire: 0.99,
   },
   moto: {
@@ -24,7 +24,7 @@ const FIABILITES: Record<"voiture" | "moto", Record<string, number>> = {
     guepard: 0.92, chamois1200: 1.25, vagabonde: 1.05, merle: 1.18, autour: 1.05, epervier: 0.9, bourdon: 1.04, bouquetin: 0.65, mouflon: 1.15, coyote: 0.96, 
     mammouth: 1.05, hibou: 1.22, libellule_400: 0.9, daytona: 1.08, gerfaut: 0.88, pelerin: 0.82, gypaete: 0.78, hobereau: 0.8, circaete: 0.82, aspic: 1.08, 
     ouragan: 0.94, busard: 0.72, cigogne: 0.65, grue: 1.12, hayase700: 0.7, hayase900: 0.84, nobushi600: 0.8, guepier600: 0.7, fauvette650: 0.8, quatuor750: 0.88, 
-    goeland900: 0.96, primadonna: 1.38, caravane750: 0.78, goliath: 0.96, etincelle: 1.32, energica: 1.02,
+    goeland900: 0.96, primadonna: 1.38, caravane750: 0.78, goliath: 0.96, etincelle: 1.32, energica: 1.02, loup1290: 1.16, renard390: 1.18, gipfel990: 1.15,
   },
 };
 export const FIABILITE_BORNES = [0.6, 1.6] as const;

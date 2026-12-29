@@ -21,7 +21,7 @@ export const ENSEIGNES: Record<Enseigne, { nom: string; slogan: string; couleur:
 const VOITURES_DE: Record<Exclude<Enseigne, "motosJapon" | "motosEurope">, Record<string, string>> = {
   francaises: { Pontvallier: "France", Rochevert: "France", Arvenne: "France", Cévenole: "France", Dumbrava: "Roumanie" },
   allemandes: { Varnholt: "Allemagne", Arnfeld: "Allemagne", Brennwald: "Allemagne", Markstein: "Allemagne", Pfalzer: "Allemagne", Solvang: "États-Unis" },
-  italiennes: { Fioravalle: "Italie", Leonazzi: "Italie", Arconati: "Italie", Aculeo: "Italie", Montaldi: "Italie", Baronval: "France", Rovinska: "Croatie" },
+  italiennes: { Fioravalle: "Italie", Leonazzi: "Italie", Arconati: "Italie", Aculeo: "Italie", Fornace: "Italie", Montaldi: "Italie", Baronval: "France", Rovinska: "Croatie" },
   japonaises: { Tsukimori: "Japon", Harukaze: "Japon", Momijima: "Japon", Nagihara: "Japon", Shirogane: "Japon", Shiranami: "Japon" },
   americaines: { Fairbrook: "États-Unis", Crestmore: "États-Unis", Dunridge: "États-Unis", Jackridge: "États-Unis", Tamarack: "États-Unis" },
   britanniques: { Ashdown: "Royaume-Uni", Marlowe: "Royaume-Uni", Coldbrook: "Royaume-Uni", Larkmoor: "Royaume-Uni", Vintersund: "Suède" },
@@ -37,9 +37,9 @@ export const MARQUES: Record<"voiture" | "moto", readonly Marque[]> = { voiture:
 const NOMS_VOITURES: Record<string, string> = {
   citadine: "Varnholt|Piko 1.0", mistral: "Varnholt|Tarn 1.5", gti7: "Varnholt|Tarn Sport 220", gti: "Varnholt|Tarn X 320", tribu: "Varnholt|Tribu 7",
   massif: "Varnholt|Bergen 4×4", taxi_elec: "Varnholt|Elek Taxi", altair: "Arnfeld|Kobalt 400", avant_rs: "Arnfeld|Basalt Break 600", groupeb: "Arnfeld|Ur-Kobalt Spéciale",
-  luciole: "Pontvallier|Luciole 1.2", estuaire: "Pontvallier|Estuaire 1.6 D", belvedere: "Pontvallier|Belvédère 1.2", mirabelle: "Rochevert|Mirabelle 0.9", pastille: "Cévenole|Pastille 1.2", codru: "Dumbrava|Codru 0.9", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", berlinette250: "Arvenne|Berlinette 250", braise: "Arvenne|Braise 220", puce: "Harukaze|Mame 660",
+  luciole: "Pontvallier|Luciole 1.2", estuaire: "Pontvallier|Estuaire 1.6 D", belvedere: "Pontvallier|Belvédère 1.2", versant: "Pontvallier|Versant 1.5 D", mirabelle: "Rochevert|Mirabelle 0.9", rainette: "Rochevert|Rainette 1.2", pastille: "Cévenole|Pastille 1.2", noisette: "Cévenole|Noisette 1.0", codru: "Dumbrava|Codru 0.9", plai: "Dumbrava|Plai 1.5 D", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", berlinette250: "Arvenne|Berlinette 250", braise: "Arvenne|Braise 220", puce: "Harukaze|Mame 660",
   ambulance: "Rochevert|Vigie Ambulance", fpt: "Rochevert|Bastion 280 Pompe-tonne", ccf: "Rochevert|Garrigue 280 4×4", citybus: "Rochevert|Agora 12", carscolaire: "Rochevert|Liaison 12",
-  libellule: "Harukaze|Tonbo électrique", zephyr_r: "Harukaze|Hayate 330", colibri: "Aculeo|Colibri 165", quadri: "Arconati|Fortuna V6", chamois: "Marlowe|Chamois 1300",
+  libellule: "Harukaze|Tonbo électrique", zephyr_r: "Harukaze|Hayate 330", colibri: "Aculeo|Colibri 165", biglia: "Fornace|Biglia 1.2", quadri: "Arconati|Fortuna V6", chamois: "Marlowe|Chamois 1300",
   criquet: "Coldbrook|Criquet 2.0", fleuret430: "Larkmoor|Fleuret 430", sylphe: "Larkmoor|Sylphe 1.8", alcyon: "Larkmoor|Alcyon V6", sterling: "Ashdown|Sterling V8", bramwell_s: "Ashdown|Bramwell S", belgrave: "Ashdown|Belgrave GT", fjord: "Vintersund|Fjord Break 2.3", abisko: "Vintersund|Abisko Break 2.3 Turbo", solvik: "Vintersund|Solvik Coupé 1.8", nordmark: "Vintersund|Nordmark 2.0", bronco68: "Fairbrook|Palomino 68", muscle_v8: "Fairbrook|Palomino V8",
   baroudeur: "Fairbrook|Mesa Désert", colosse: "Fairbrook|Colosse V8", vipere: "Dunridge|Vandale 717", stingray: "Crestmore|Kestrel V8", "4x4": "Jackridge|Ridge V6",
   emissaire: "Pontvallier|Émissaire 2.0", emissaire_elec: "Pontvallier|Émissaire électrique", musette: "Cévenole|Musette 1.8 D",
@@ -66,6 +66,7 @@ const NOMS_MOTOS: Record<string, string> = {
   quatuor750: "Harukaze|Quatuor 750", caravane750: "Harukaze|Caravane 750", goeland900: "Kazahiro|Goéland 900", primadonna: "Domenara|Primadonna 900",
   bonneville: "Thornbury|Saltway 900", fleetway: "Thornbury|Fleetway 1200", brightway: "Thornbury|Brightway 1200", guepard: "Thornbury|Guépard 765", epervier: "Thornbury|Harrier 800", bourdon: "Thornbury|Bourdon 1200", daytona: "Thornbury|Sirocco 675",
   sportive: "Brennwald|Falke 1000", chamois1200: "Brennwald|Gämse 1200", mouflon: "Brennwald|Mufflon 1250", grue: "Brennwald|Kranich 1000", chacal: "Karwendel|Schakal 690",
+  loup1290: "Karwendel|Wolf 1290", renard390: "Karwendel|Fuchs 390", gipfel990: "Karwendel|Gipfel 990",
   supermotard: "Högsund|Motard 450", aspic: "Adrasto|Aspide 1100", colibri125: "Castelvero|Colibri 125", hirondelle: "Redditch|Hirondelle 350", mainate: "Redditch|Mainate 450", rollier: "Redditch|Rollier 650", custom: "Hawkridge|Prairie 1200",
   coyote: "Hawkridge|Coyote 883", mammouth: "Hawkridge|Mammoth 1900", hibou: "Hawkridge|Owl 1800", electrique: "Zélane|Volute", etincelle: "Zélane|Étincelle 11 kW",
   energica: "Estravolta|Eclissi", butor500: "Tournemire|Butor 500",

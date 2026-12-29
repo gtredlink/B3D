@@ -344,10 +344,11 @@ export class Moto implements Vehicule {
       coupleRoulis += mou * lisse(4, 22, Math.abs(this.u)) * m * 1.5 * (Math.sin(d * 0.42) + 0.7 * Math.sin(d * 0.97 + 1.3)) * (0.35 + 0.65 * lisse(0.05, 0.4, Math.abs(this.roulis)) + 0.5 * cmd.freinAvant);
     }
     coupleRoulis -= Math.sign(this.roulis) * frot * 0.45;
+    // Arrêtée braquée à fond, la moto se redresse sur la jambe au lieu de se coucher.
     // Pied au sol à l'arrêt. L'aide à l'équilibre le prolonge jusqu'à 30 km/h : à cette allure, une vraie moto se rattrape d'un coup de guidon ou de botte.
     const pied = 1 - (this.aides.equilibre ? lisse(2.5, 8.5, Math.abs(this.u)) : lisse(0.5, 2, Math.abs(this.u)));
     if (pied > 0) {
-      const cible = this.aides.equilibre ? this.angleVoulu * melange(0.6, 1, lisse(1.5, 4, Math.abs(this.u))) : 0, force = this.aides.equilibre ? Math.max(900, m * G * k * 0.75) : 900;
+      const cible = this.aides.equilibre ? this.angleVoulu * melange(0.2, 1, lisse(0.4, 4, Math.abs(this.u))) : 0, force = this.aides.equilibre ? Math.max(900, m * G * k * 0.9) : 900;
       coupleRoulis += pied * borne(-3200 * (this.roulis - cible) - 520 * this.roulisV, -force, force);
     }
     // Roue avant en l'air, plus de guidon pour se rattraper : l'aide tient la moto droite et suit la direction en douceur.

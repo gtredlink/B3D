@@ -46,6 +46,31 @@ const MODELES: readonly Modele[] = [
   { ref: "MONO125", id: "grillon", nom: "Sora 300", categorie: "Roadster A2", architecture: "Mono 300 cm³", description: "Le gabarit d'une 125, le double de couple. Parfaite en ville.", ch: 31, masse: 146, regime: 1.02, finale: 0.8, visuel: { couleur: 0xf26419, accent: 0x1d2028, jantes: 0x1d2028 }, plus: { scx: 0.43, inertieMoteur: 0.006, freinAvant: 520, freinArriere: 340, rayonAvant: 0.30, rayonArriere: 0.312 } },
   { ref: "SUPERMOTARD", id: "gerboise", nom: "Gerboise 250", categorie: "Tout-terrain", architecture: "Mono 250 cm³", description: "Enduro légère à crampons : le gravier et la terre sont son terrain.", ch: 42, masse: 116, regime: 1.35, finale: 1.12, grip: 0.92, visuel: { couleur: 0x1c4fa3, accent: 0xf4efe2, jantes: 0x1d2028 }, plus: { rapports: [2.42, 1.97, 1.64, 1.39, 1.18, 1.02], scx: 0.55, adherenceTerre: 0.8, empattement: 1.475, angleColonne: 0.47, chasse: 0.115, rayonAvant: 0.36, rayonArriere: 0.34, reservoir: 7.5 } },
   { ref: "SUPERMOTARD", id: "chacal", nom: "Schakal 690", categorie: "Supermotard", architecture: "Mono 690 cm³", description: "Le gros mono qui lève à chaque vitesse. Terreur des épingles.", ch: 74, masse: 160, visuel: { couleur: 0xf3761f, accent: 0x1a1c22, jantes: 0x1a1c22 }, plus: { scx: 0.57, couple: [[0, 26], [1500, 44], [3000, 58], [4500, 68], [6500, 73.5], [7500, 69.5], [8000, 65], [8600, 52], [9200, 28]], zoneRouge: 8500, rupteur: 8800, primaire: 2.194, rapports: [2.5, 1.75, 1.333, 1.095, 0.957, 0.87], finale: 2.625, empattement: 1.47, angleColonne: 0.46, chasse: 0.107, rayonAvant: 0.305, rayonArriere: 0.315, reservoir: 13.5 } },
+  // Trois autrichiennes : gros roadster V-twin à 75°, petit roadster mono léger et trail rallye à phares superposés.
+  { ref: "TRIPLE", id: "loup1290", nom: "Wolf 1290", categorie: "Roadster+", architecture: "V-Twin 75° 1 301 cm³", description: "Gros V-twin à 75° de 180 ch dans un treillis orange, monobras et phare fendu : 140 N·m et une rage brute à chaque rotation de la poignée.", ch: 180, masse: 200, grip: 1.07,
+    visuel: { style: "roadster", couleur: 0xf3761f, accent: 0x161b26, jantes: 0x1a1c22, piloteCouleur: 0x1d1f24 },
+    plus: {
+      couple: [[0, 56], [1500, 92], [3000, 114], [4500, 125], [6000, 134], [8000, 140], [9000, 137], [9500, 133.1], [10200, 112], [10800, 62]],
+      ralenti: 1350, zoneRouge: 10200, rupteur: 10500, inertieMoteur: 0.026, freinMoteur: 1.25,
+      primaire: 1.90, rapports: [2.50, 1.88, 1.50, 1.25, 1.08, 0.96], finale: 2.235, coupleEmbrayage: 240,
+      empattement: 1.497, angleColonne: 0.433, chasse: 0.108, rayonAvant: 0.300, rayonArriere: 0.326, reservoir: 16, scx: 0.405, freinAvant: 1280, freinArriere: 450,
+    } },
+  { ref: "ROADSTER", id: "renard390", nom: "Fuchs 390", categorie: "Roadster A2", architecture: "Mono 373 cm³", description: "149 kg, 44 ch et un treillis bicolore : un monocylindre vif qui grimpe à 9 500 tr/min et enchaîne les virages comme un vélo.", ch: 44, masse: 149, grip: 0.96,
+    visuel: { style: "roadster", couleur: 0xf3761f, accent: 0xf2f2ee, jantes: 0xf3761f, piloteCouleur: 0x262930 },
+    plus: {
+      couple: [[0, 14], [1500, 22], [3000, 28], [5000, 33.5], [7000, 37], [8200, 35.5], [9500, 32.5], [10100, 27], [10700, 12]],
+      ralenti: 1500, zoneRouge: 10000, rupteur: 10500, inertieMoteur: 0.008, freinMoteur: 1.20,
+      primaire: 2.667, rapports: [2.667, 1.857, 1.421, 1.143, 0.957, 0.840], finale: 3.00, coupleEmbrayage: 95,
+      empattement: 1.357, cgHauteur: 0.60, cgArriere: 0.67, angleColonne: 0.436, chasse: 0.095, rayonAvant: 0.293, rayonArriere: 0.306, reservoir: 13.4, scx: 0.42, consoSpecifique: 265, freinAvant: 780, freinArriere: 360,
+    } },
+  { ref: "TRAIL", id: "gipfel990", nom: "Gipfel 990", categorie: "Trail rallye", architecture: "V-Twin 75° 999 cm³", description: "Né des pistes du désert : V-twin à 75° de 115 ch, double réservoir latéral de 22 litres, phares superposés, grandes roues à rayons et deux silencieux hauts.", ch: 115, masse: 224, grip: 0.98,
+    visuel: { style: "trail", couleur: 0x181a1f, accent: 0xf3761f, jantes: 0x181a1f, piloteCouleur: 0x262930 },
+    plus: {
+      couple: [[0, 40], [1500, 66], [3000, 82], [4500, 91], [5500, 96], [6750, 100], [7800, 97], [8750, 92.3], [9300, 78], [9900, 42]],
+      ralenti: 1350, zoneRouge: 9300, rupteur: 9600, inertieMoteur: 0.024, freinMoteur: 1.30, adherenceTerre: 0.72,
+      primaire: 1.914, rapports: [2.75, 2.05, 1.62, 1.33, 1.14, 1.00], finale: 2.625, coupleEmbrayage: 180,
+      empattement: 1.570, cgHauteur: 0.66, cgArriere: 0.77, angleColonne: 0.464, chasse: 0.119, rayonAvant: 0.348, rayonArriere: 0.334, reservoir: 22, scx: 0.56, freinAvant: 1020, freinArriere: 450,
+    } },
   { ref: "SUPERMOTARD", id: "hyper950", nom: "Acrobata 950", categorie: "Supermotard", architecture: "V-Twin 90° 937 cm³", description: "Supermotard XXL de 114 ch : roue avant facultative.", ch: 114, masse: 200, visuel: { couleur: 0xc81c1c, accent: 0xf4efe2, jantes: 0x1c1f26 }, plus: { scx: 0.47, inertieMoteur: 0.02, couple: [[0, 35], [1500, 62], [3000, 80], [5000, 88], [7250, 96], [8200, 93], [9000, 89], [9600, 72], [10200, 40]], zoneRouge: 9300, rupteur: 9800, primaire: 1.848, rapports: [2.467, 1.765, 1.4, 1.182, 1.043, 0.958], finale: 2.69, reservoir: 14, empattement: 1.493, angleColonne: 0.43, chasse: 0.095, rayonAvant: 0.305, rayonArriere: 0.316 } },
   // Deux-temps des années 90 : rien sous 6 000 tr/min, puis tout arrive d'un coup ; presque pas de frein moteur.
   { ref: "MONO125", id: "martinet125", nom: "Martinet 125", categorie: "125", architecture: "Mono 2 temps 125 cm³", description: "Deux-temps des années 90 : creux en bas, puis la soupape s'ouvre à 7 000 tr/min et ça part.", ch: 26, masse: 120, grip: 1.05,

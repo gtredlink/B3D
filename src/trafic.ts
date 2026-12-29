@@ -34,7 +34,7 @@ const deuxRoues = (id: string, part: number, accel = 2.8): Gabarit => {
 };
 export const TYPES: Gabarit[] = [
   // Voitures : toutes viennent du catalogue, telles qu'on peut les conduire. Les courantes d'abord ; anciennes et sportives de loin en loin, exclusives ou très chères : moins d'une sur cent (test « on croise surtout »).
-  auto("citadine", 10, 23, 1.6), auto("mistral", 10, 25, 1.8), auto("swift", 7, 23, 1.6), auto("luciole", 7, 23, 1.6), auto("mirabelle", 10, 23, 1.6), auto("estuaire", 9, 25, 1.8), auto("belvedere", 8, 25, 1.8), auto("pastille", 8, 23, 1.6), auto("codru", 8, 23, 1.6), auto("colibri", 4), auto("libellule", 3, 23), auto("puce", 2, 22, 1.4), auto("s16", 1.5), auto("grenadine16", 1), auto("griffe19", 1), auto("tarn1800", 1), auto("tarn16s", 0.8, 25, 2.0), auto("tarn28", 0.7, 26, 2.2), auto("chamois", 0.6, 22, 1.5),
+  auto("citadine", 10, 23, 1.6), auto("mistral", 10, 25, 1.8), auto("swift", 7, 23, 1.6), auto("luciole", 7, 23, 1.6), auto("mirabelle", 10, 23, 1.6), auto("estuaire", 9, 25, 1.8), auto("belvedere", 8, 25, 1.8), auto("pastille", 8, 23, 1.6), auto("codru", 8, 23, 1.6), auto("versant", 8, 25, 1.7), auto("plai", 8, 24, 1.6), auto("biglia", 7, 22, 1.4), auto("rainette", 5, 21, 1.3), auto("noisette", 6, 22, 1.4), auto("colibri", 4), auto("libellule", 3, 23), auto("puce", 2, 22, 1.4), auto("s16", 1.5), auto("grenadine16", 1), auto("griffe19", 1), auto("tarn1800", 1), auto("tarn16s", 0.8, 25, 2.0), auto("tarn28", 0.7, 26, 2.2), auto("chamois", 0.6, 22, 1.5),
   auto("gti7", 4, 26, 2.2), auto("tarn32", 0.5, 27, 2.5), auto("gti", 0.8, 27, 2.6), auto("shizuku", 1.5), auto("shizuku_r", 0.5), auto("ambassade", 4), auto("berline_l6", 4, 27, 2.2), auto("eclair_sr", 4, 26, 2.4), auto("arc_perf", 0.6, 27, 2.6), auto("quadri", 0.35, 28, 2.6), auto("altair", 0.4, 28, 2.6),
   auto("yamaneko", 7), auto("massif", 6), auto("nordmark", 2, 25, 2.0), auto("eclair_y", 4, 26, 2.2), auto("foudre_x", 0.3, 27, 2.4), auto("fjord", 5), auto("abisko", 0.5, 27, 2.4), auto("tribu", 5, 24, 1.5), auto("avant_rs", 0.35, 28, 2.6),
   auto("facteur", 6, 23, 1.4), auto("atelier", 5, 22, 1.3), auto("baroudeur", 1, 25, 2), auto("mulet", 2, 23, 1.4), auto("4x4", 2, 23, 1.6),
@@ -47,7 +47,7 @@ export const TYPES: Gabarit[] = [
   { nom: "un camion", modele: "porteur", part: 4, L: 7.6, l: 2.35, h: 3.1, m: 8500, vmax: 19, accel: 0.7, puissance: 162e3, lourd: true },
   { nom: "un bus", modele: "bus", part: 3, L: 10.6, l: 2.5, h: 3.05, m: 11500, vmax: 18, accel: 0.8, puissance: 210e3, lourd: true },
   { nom: "un camping-car", modele: "campingcar", part: 2, L: 6.6, l: 2.25, h: 2.9, m: 3400, vmax: 20, accel: 0.9, puissance: 103e3 },
-  deuxRoues("mesange_mt", 3), deuxRoues("chamois1200", 3), deuxRoues("mono125", 3, 1.8), deuxRoues("alouette350", 2, 2), deuxRoues("gt", 2), deuxRoues("supersport600", 2, 3.2),
+  deuxRoues("mesange_mt", 3), deuxRoues("chamois1200", 3), deuxRoues("mono125", 3, 1.8), deuxRoues("alouette350", 2, 2), deuxRoues("gt", 2), deuxRoues("supersport600", 2, 3.2), deuxRoues("renard390", 1.0, 2.3), deuxRoues("gipfel990", 0.25, 2.8), deuxRoues("loup1290", 0.1, 3.2),
   // Tournées de livraison du réseau AD : peu courantes, l'ancienne fourgonnette encore moins.
   { ...auto("emissaire", 3, 24, 1.5), nom: "un fourgon AD", livree: true }, { ...auto("emissaire_elec", 2, 24, 1.6), nom: "un fourgon AD électrique", livree: true }, { ...auto("musette", 0.6, 21, 1.1), nom: "une vieille fourgonnette AD", livree: true },
   // Vus seulement sur le circuit (`traficCircuit.ts`) : jamais tirés sur route.

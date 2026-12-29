@@ -17,7 +17,7 @@ test("véhicules garés : du catalogue, toujours les mêmes, variés, jamais deu
     for (const v of a) { const q = VOITURES.find((x) => x.id === v.fiche); assert.ok(q || v.type >= 0, "véhicule inconnu"); if (q) { vus.add(q.id); assert.deepEqual([v.L, v.l, v.h], [q.longueur, q.largeur, q.visuel.hauteur]); } }
     const rangs = a.slice(0, f.plan!.parcs.reduce((n, r) => n + r.pris.length, 0)); for (let i = 1; i < rangs.length; i++) if (rangs[i].fiche !== "taxi_diesel" && rangs[i].fiche !== "atelier") assert.notEqual(rangs[i].fiche, rangs[i - 1].fiche, `${f.l.nom} : deux fois ${rangs[i].fiche}`);
   }
-  assert.ok(vus.size >= 12 && vus.size <= 26, `${vus.size} modèles`);
+  assert.ok(vus.size >= 12 && vus.size <= 30, `${vus.size} modèles`);
 });
 
 test("obstacles aux cotes du véhicule réel, posés au même endroit que lui", () => {

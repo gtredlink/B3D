@@ -477,3 +477,28 @@ test("DSP Montaldi : tirreno_s (V8 4.7 atmo en croix, grave puis chantant) et si
     for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i] - s.echantillon(5000, 0.9, x.f.rupteur, 35, 0)) < 1e-3, `${x.f.id} diverge à ${i}`);
   }
 });
+
+test("DSP Karwendel : V-twins 75° (285°/435°) loup1290 et gipfel990, mono renard390, souffle bas et parité worklet", async () => {
+  const { voixDe } = await import("../src/audio/voix.ts");
+  assert.deepEqual(voixDe("V-Twin 75° 1 301 cm³", "moto").angles, [0, 285]);
+  assert.deepEqual(voixDe("V-Twin 75° 999 cm³", "moto").angles, [0, 285]);
+  const get = (id: string) => { const f = MOTOS.find((m) => m.id === id)!; return { f, p: profilPourVehicule(id, f.typeSon, "moto", f) }; };
+  const l = get("loup1290"), g = get("gipfel990"), r = get("renard390");
+  for (const x of [l, g]) {
+    assert.deepEqual(x.p.angles, [0, 285]);
+    assert.ok(x.p.souffle <= 0.06 && x.p.cutoffMax <= 2500, `${x.f.id} hors bornes souffle/cutoff`);
+  }
+  assert.deepEqual(r.p.angles, [0]);
+  assert.ok(r.p.souffle <= 0.06 && r.p.cutoffMax <= 2500, "renard390 hors bornes souffle/cutoff");
+  assert.ok(l.p.bodyHz < g.p.bodyHz && g.p.bodyHz < r.p.bodyHz, "fondamentales étagées par cylindrée");
+  assert.ok(l.p.pop > g.p.pop && g.p.pop > r.p.pop, "caractère distinct entre les trois Karwendel");
+  let Processeur: any;
+  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (_: string, c: unknown) => { Processeur = c; });
+  for (const x of [l, g, r]) {
+    const s = new SyntheMoteur(SR, x.p), w = new Processeur(), out = new Float32Array(4800);
+    w.port.onmessage({ data: { type: "profil", profil: x.p } });
+    w.rpm = w.targetRpm = 5500; w.charge = w.targetCharge = 0.9; w.rupteur = x.f.rupteur; w.vitesse = w.targetVitesse = 30;
+    w.process([], [[out]]);
+    for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i] - s.echantillon(5500, 0.9, x.f.rupteur, 30, 0)) < 1e-3, `${x.f.id} diverge à ${i}`);
+  }
+});

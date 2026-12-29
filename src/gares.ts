@@ -19,13 +19,13 @@ export interface VehiculeGare {
 }
 
 /** Modèles qu'on s'attend à voir garés là. Pris parmi ceux de la circulation : leur carrosserie est souvent déjà construite. */
-const COURANTS = ["citadine", "swift", "gti7", "s16", "fjord", "nordmark", "tribu", "massif", "luciole", "facteur", "eclair_y"], SPORTIFS = ["s16", "gti7", "mx", "coupe", "avant_rs", "altair", "gt3rs", "swift"], CHICS = ["berline_l6", "altair", "avant_rs", "eclair_sr", "arc_perf", "massif", "nordmark", "mx", "eclair_y", "tribu"];
+const COURANTS = ["citadine", "swift", "gti7", "s16", "fjord", "nordmark", "tribu", "massif", "luciole", "facteur", "eclair_y", "versant", "plai", "biglia", "rainette", "noisette"], SPORTIFS = ["s16", "gti7", "mx", "coupe", "avant_rs", "altair", "gt3rs", "swift"], CHICS = ["berline_l6", "altair", "avant_rs", "eclair_sr", "arc_perf", "massif", "nordmark", "mx", "eclair_y", "tribu"];
 const PAR_LIEU: Partial<Record<GenreLieu, readonly string[]>> = {
   hotel: CHICS, bureaux: CHICS, mairie: ["berline_l6", "eclair_sr", "facteur", "luciole", "fjord"], cinema: [...COURANTS, "mx", "coupe"],
   restaurant: ["berline_l6", "fjord", "tribu", "mx", "swift", "massif", "s16", "eclair_sr", "citadine"], stade: SPORTIFS, panorama: ["mx", "massif", "fjord", "coupe", "tribu", "swift"],
   plage: ["swift", "fjord", "mx", "tribu", "citadine", "massif", "luciole"], port: ["facteur", "fjord", "massif", "citadine"], refuge: ["massif", "fjord"], quartier: COURANTS,
 };
-const FIXES: Partial<Record<ModeleGare, readonly string[]>> = { taxi: ["taxi_diesel"], fourgon: ["atelier"], ambulance: ["atelier"], suv: ["massif", "nordmark", "4x4"], pickup: ["baroudeur"] };
+const FIXES: Partial<Record<ModeleGare, readonly string[]>> = { taxi: ["taxi_diesel"], fourgon: ["atelier"], ambulance: ["atelier"], suv: ["massif", "nordmark", "plai", "4x4"], pickup: ["baroudeur"] };
 
 const tirer = (graine: number, sel: number) => { let h = Math.imul(graine ^ sel, 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); return (h ^ (h >>> 13)) >>> 0; };
 const TYPE_DE = new Map(TYPES.map((g, i) => [g.fiche ?? g.modele, i]));

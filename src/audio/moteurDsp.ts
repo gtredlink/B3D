@@ -484,6 +484,15 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       case "primadonna":
         // Superbike des années 90, deux pots sous la selle : plus grave, plus sec et plus ouvert que les V-twins modernes
         return { ...p, poids: [1.18, 0.92], freqDebut: 122, freqPot: 62, decay: 22, detache: 1.8, chute: 38, h2: 0.38, h3: 0.2, pulseGain: 1.3, ordresGain: [0.42, 0.44, 0.24, 0.12], harmoniqueGain: 0.1, souffle: 0.06, grain: 0.7, admission: 0.18, bodyHz: 88, bodyDb: 7.5, barkHz: 480, barkDb: 5.5, cutoffBase: 900, cutoffMax: 2900, pop: 0.95, gain: 0.85 };
+      case "loup1290":
+        // Gros V-twin 75° 1 301 cm³ (285° / 435°) : coups épais, râpe grave et franche, jamais stridente ni soufflante.
+        return { ...p, angles: [0, 285], poids: [1.14, 0.90], freqDebut: 118, freqPot: 58, decay: 21, detache: 1.75, chute: 36, h2: 0.36, h3: 0.17, pulseGain: 1.24, ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.42, 0.44, 0.24, 0.12], harmoniqueGain: 0.12, souffle: 0.055, grain: 0.72, admission: 0.20, bodyHz: 78, bodyDb: 8.2, barkHz: 460, barkDb: 4.8, cutoffBase: 760, cutoffMax: 2450, pop: 0.88, gain: 0.85 };
+      case "gipfel990":
+        // V-twin 75° 999 cm³ de trail rallye (285° / 435°) : double pot haut, voix sèche et grave, un peu plus haute que la 1290.
+        return { ...p, angles: [0, 285], poids: [1.12, 0.92], freqDebut: 132, freqPot: 68, decay: 24, detache: 1.75, chute: 36, h2: 0.34, h3: 0.15, pulseGain: 1.18, ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.40, 0.44, 0.24, 0.11], harmoniqueGain: 0.12, souffle: 0.055, grain: 0.64, admission: 0.16, bodyHz: 88, bodyDb: 7.4, barkHz: 520, barkDb: 4.2, cutoffBase: 720, cutoffMax: 2350, pop: 0.78, gain: 0.85 };
+      case "renard390":
+        // Mono 373 cm³ vif et nerveux : coups secs et propres, sans aigu agressif.
+        return { ...p, angles: [0], poids: [1], freqDebut: 164, freqPot: 78, decay: 27, detache: 2.0, chute: 40, h2: 0.30, h3: 0.14, pulseGain: 1.18, ordres: [0.5, 1.0, 1.5, 2.0], ordresGain: [0.32, 0.38, 0.18, 0.12], harmoniqueGain: 0.13, souffle: 0.05, grain: 0.58, admission: 0.14, bodyHz: 104, bodyDb: 6.0, barkHz: 430, barkDb: 3.2, cutoffBase: 780, cutoffMax: 2200, pop: 0.42, gain: 0.86 };
       case "custom":
         // V-twin 45° à maneton unique : deux explosions serrées (315°), un vide (405°). Le « po-ta-to » du gros cruiser américain.
         return { ...p, ...V45, poids: [1.18, 0.80] };
@@ -747,6 +756,31 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
         bodyHz: 112, bodyDb: 5.4, barkHz: 720, barkDb: 4.8,
         cutoffBase: 540, cutoffMax: 2950, pop: 0.72, gain: 0.74,
       };
+    case "versant": {
+      // 4 cyl 1.5 turbo diesel moderne bien isolé : claquement discret, grave rond et feutré
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      return { ...d, freqDebut: 132, freqPot: 58, decay: 29, claque: 0.28, grain: 0.18, souffle: 0.045, bodyHz: 84, barkHz: 510, barkDb: 1.6, cutoffBase: 620, cutoffMax: 1380, pop: 0 };
+    }
+    case "plai": {
+      // 4 cyl 1.5 turbo diesel plus rustique : claquement plus franc, timbre plus mécanique
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      return { ...d, freqDebut: 148, freqPot: 65, decay: 31, claque: 0.42, grain: 0.28, souffle: 0.055, bodyHz: 94, barkHz: 610, barkDb: 2.3, cutoffBase: 720, cutoffMax: 1620, pop: 0 };
+    }
+    case "biglia": {
+      // 4 cyl 1.2 8S atmosphérique doux : rond et alerte sans agressivité
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      return { ...d, freqDebut: 205, freqPot: 118, decay: 33, ordresGain: [0.14, 0.56, 0.28, 0.08], harmoniqueGain: 0.34, grain: 0.22, admission: 0.10, metal: 0.22, metalHz: 920, bodyHz: 150, bodyDb: 3.0, barkHz: 780, barkDb: 2.0, cutoffBase: 480, cutoffMax: 1920, souffle: 0.045, pop: 0 };
+    }
+    case "rainette": {
+      // 4 cyl 1.2 culbuté à chaîne (1993) : timbre léger, granuleux et rétro
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      return { ...d, poids: [1.06, 0.94, 1.05, 0.95], freqDebut: 186, freqPot: 102, decay: 29, ordresGain: [0.18, 0.52, 0.26, 0.09], harmoniqueGain: 0.30, grain: 0.34, admission: 0.14, claque: 0.08, metal: 0.28, metalHz: 880, bodyHz: 136, bodyDb: 3.6, barkHz: 690, barkDb: 2.6, cutoffBase: 510, cutoffMax: 1780, souffle: 0.05, pop: 0.05 };
+    }
+    case "noisette": {
+      // 3 cyl 1.0 atmosphérique vif : rythme trois cylindres joyeux sans stridence
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      return { ...d, freqDebut: 198, freqPot: 114, decay: 32, ordresGain: [0.15, 0.54, 0.32, 0.10], harmoniqueGain: 0.34, grain: 0.28, admission: 0.14, metal: 0.30, metalHz: 980, bodyHz: 144, bodyDb: 3.4, barkHz: 710, barkDb: 2.6, cutoffBase: 520, cutoffMax: 2050, souffle: 0.05, pop: 0 };
+    }
     default:
       return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
   }

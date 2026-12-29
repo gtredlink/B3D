@@ -31,6 +31,7 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Leonazzi: [[poly(6, 47), "#5b6b1f"], ["M26 70C40 66 52 54 74 26C70 48 58 66 40 76Z", "#f2ead2"], ["M24 56C34 52 44 44 58 24C56 40 46 54 32 62Z", "#c9d46a"]], // deux lames de vent
   Arconati: [[ECU, "#5c2136"], ["M34 20Q74 48 34 78", "#efd8b8", 6], ["M34 20V78", "#efd8b8", 2.5], ["M24 49H70", "#e9a13b", 5], ["M66 39L82 49L66 59Z", "#e9a13b"]], // arc et flèche
   Aculeo: [[poly(6, 47, Math.PI / 6), "#c98a12"], ["M50 88L36 44Q50 34 64 44Z", "#241c10"], ["M30 34Q50 20 70 34L66 41Q50 30 34 41Z", "#241c10"], ["M39 56Q50 49 61 56", "#ffd766", 4]], // dard
+  Fornace: [[CARRE, "#a83226"], ["M20 80V44A30 30 0 0 1 80 44V80Z", "#f4ead5"], ["M34 80V54A16 16 0 0 1 66 54V80Z", "#f0a830"], ["M14 78H86V86H14Z", "#5c1f19"]], // four à voûte
   Domenara: [[ARCHE, "#8f2338"], ["M22 66A28 30 0 0 1 78 66Z", "#f4efe6"], ["M18 70H82V78H18Z", "#f4efe6"], ["M50 36V20", "#f4efe6", 5], ["M50 40V66M36 44Q32 54 33 66M64 44Q68 54 67 66", "#8f2338", 3]], // dôme
   Adrasto: [["M50 3L90 26V74L50 97L10 74V26Z", "#1f2430"], ["M50 14L64 48L50 62L36 48Z", "#e23b4e"], ["M50 64V88M36 56L50 70L64 56", "#cdd3df", 5]], // fer de lance
   Castelvero: [[CARRE, "#8a1c22"], ["M18 78V42H28V50H38V30H46V38H54V30H62V50H72V42H82V78Z", "#f2e2bd"], ["M44 78V66A6 6 0 0 1 56 66V78Z", "#8a1c22"]], // château

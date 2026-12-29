@@ -29,6 +29,7 @@ const ALLURES: Record<string, Allure> = {
   "voiture:Markstein": [0x23262c, 0xb9c4cf, "boite", `500 % ${SERIF}`],
   "voiture:Pontvallier": [0x2f4a86, 0xf0e6cf, "aile", `800 % ${DROITE}`],
   "voiture:Rochevert": [0x23603f, 0xe9efd8, "boite", `700 % ${DROITE}`],
+  "voiture:Cévenole": [0x4b6a34, 0xe3c79a, "aile", `700 % ${DROITE}`],
   "voiture:Arvenne": [0x1d3f73, 0xe6ebf2, "aile", `italic 800 % ${DROITE}`],
   "voiture:Ashdown": [0x153c2e, 0xd9c79e, "portique", `italic 700 % ${SERIF}`],
   "voiture:Fioravalle": [0x7d1f2d, 0xf1d9a7, "portique", `italic 700 % ${SERIF}`],
@@ -47,6 +48,7 @@ const ALLURES: Record<string, Allure> = {
   "moto:Domenara": [0x8f2338, 0xf4efe6, "portique", `italic 700 % ${SERIF}`],
   "moto:Thornbury": [0x3b4a34, 0xe7d8ae, "sheds", `600 % ${SERIF}`],
   "moto:Brennwald": [0x3e4650, 0x9ad0c2, "portique", `800 % ${DROITE}`],
+  "moto:Karwendel": [0x22252a, 0xf3761f, "aile", `800 % ${DROITE}`],
   "moto:Hawkridge": [0x2a2523, 0xe08a3a, "sheds", `800 % ${SERIF}`],
 };
 const STYLES: StyleConcession[] = ["boite", "aile", "portique", "sheds"];

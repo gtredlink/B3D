@@ -42,7 +42,7 @@ const RECHARGEABLE = { ...RENFORCEE, modes: ["eco", "normal", "sport"], sources:
 const PREMIERES: Record<string, Partial<OptionsEnergie>> = { shizuku2: { modes: ["ve", "normal"] } };
 const RENFORCEES = new Set(["shizuku"]);
 /** Écarts francs d'un niveau à l'autre : on doit sentir le réglage au premier lever de pied. */
-const TROIS = [{ nom: "Récupération faible", court: "R1", decel: 0.5 }, { nom: "Récupération moyenne", court: "R2", decel: 1.2 }, { nom: "Récupération forte", court: "R3", decel: 2.5 }] as const;
+const TROIS = [{ nom: "Récupération faible", court: "R1", decel: 0.5 }, { nom: "Récupération moyenne", court: "R2", decel: 1.2 }, { nom: "Récupération forte", court: "R3", decel: 2.25 }] as const;
 /** Berlines et SUV électriques américains : récupération forte et arrêt complet d'origine. */
 const MAINTIEN = { retenue: TROIS, usine: 2, pedale: { usine: true }, kW: 150 } as const satisfies OptionsEnergie;
 /** Conduite à une pédale, m/s² (environ 0,27 g) : assez pour s'arrêter au feu sans toucher au frein. Mesures publiées : 0,19 à 0,21 g sur des berlines américaines en mode standard, 0,25 à 0,30 g pour les plus fermes ; au-delà de 100 km/h la puissance récupérable limite. */

@@ -183,6 +183,15 @@ test("jamais frustrant : ni un wheeling un peu tordu ni une manœuvre lente ne m
   }
 });
 
+test("demi-tour lent freiné : aucune moto du parc ne se couche à l'arrêt, le pilote pose le pied", () => {
+  const sol = plat();
+  for (const f of MOTOS) {
+    const m = new Moto(f); Object.assign(m.aides, NIVEAUX.route.aides); m.placer(0, 0, 0, sol, 7); m.tempAv = m.tempAr = 60;
+    for (let i = 0; i < 3000 && !m.chute; i++) { const t = i / 1000; m.pas({ ...COMMANDES_NEUTRES, direction: 1, freinAvant: t > 1 && t < 2.5 ? 0.5 : 0 }, sol); }
+    assert.ok(!m.chute && Math.abs(m.roulis) * DEG < 25, `${f.nom} : ${(m.roulis * DEG).toFixed(0)}° à l'arrêt ${m.raisonChute}`);
+  }
+});
+
 test("wheeling : zone verte posée pour un joueur ordinaire, et la moto y tourne encore", () => {
   const sol = plat();
   /** `reaction` en ms ; `anticipe` = part de la vitesse de tangage que le joueur prend en compte. */

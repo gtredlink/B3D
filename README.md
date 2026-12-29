@@ -62,10 +62,10 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (182)
+## Véhicules (190)
 
 <details>
-<summary>Motos (66)</summary>
+<summary>Motos (69)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -135,11 +135,14 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Yukimori Goliath 1200 | Power cruiser | V4 70° 1 198 cm³ | 145 ch | 283 kg |
 | Zélane Étincelle 11 kW | Électrique | Électrique 11 kW | 24 ch | 142 kg |
 | Estravolta Eclissi | Électrique | Électrique 171 ch | 173 ch | 258 kg |
+| Karwendel Wolf 1290 | Roadster+ | V-Twin 75° 1 301 cm³ | 180 ch | 200 kg |
+| Karwendel Fuchs 390 | Roadster A2 | Mono 373 cm³ | 44 ch | 149 kg |
+| Karwendel Gipfel 990 | Trail rallye | V-Twin 75° 999 cm³ | 115 ch | 224 kg |
 
 </details>
 
 <details>
-<summary>Voitures (116)</summary>
+<summary>Voitures (121)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -155,6 +158,11 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Harukaze Mame 660 | Citadine | 3 cyl 660 Turbo • Traction | 64 ch | 830 kg |
 | Pontvallier Estuaire 1.6 D | Compacte | 4 cyl 1.6 turbo diesel • Traction | 120 ch | 1310 kg |
 | Pontvallier Belvédère 1.2 | SUV | 3 cyl 1.2 Turbo • Traction | 130 ch | 1267 kg |
+| Pontvallier Versant 1.5 D | SUV | 4 cyl 1.5 turbo diesel • Traction | 130 ch | 1417 kg |
+| Dumbrava Plai 1.5 D | SUV | 4 cyl 1.5 turbo diesel • Traction | 115 ch | 1320 kg |
+| Fornace Biglia 1.2 | Citadine | 4 cyl 1.2 • Traction | 69 ch | 865 kg |
+| Rochevert Rainette 1.2 | Citadine | 4 cyl 1.2 • Traction | 55 ch | 790 kg |
+| Cévenole Noisette 1.0 | Citadine | 3 cyl 1.0 • Traction | 68 ch | 805 kg |
 | Rochevert Mirabelle 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1082 kg |
 | Cévenole Pastille 1.2 | Citadine | 3 cyl 1.2 • Traction | 82 ch | 1055 kg |
 | Dumbrava Codru 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1030 kg |

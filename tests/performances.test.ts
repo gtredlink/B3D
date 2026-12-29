@@ -21,8 +21,8 @@ const REELS: Record<string, [number, number, number, number]> = {
   kaminari: [5.1, 250, 35.5, 0.97], godai34: [4.9, 250, 35, 0.97], saetta: [6, 220, 38.5, 0.88], raiden: [5.9, 270, 37, 0.93],
   shizuku: [7.5, 178, 37, 0.86], shizuku_r: [6.8, 177, 36.6, 0.86], shizuku2: [10.9, 170, 43, 0.8], shizuku3: [10.4, 180, 41, 0.82], yamaneko: [8.2, 180, 37.5, 0.84],
   kotori: [9.7, 175, 38, 0.84], minato: [9.4, 180, 38, 0.84], hayama: [8.4, 180, 38, 0.82], kazoku: [11.3, 165, 39, 0.82],
-  estuaire: [9.7, 196, 37.5, 0.85], belvedere: [9.1, 198, 37.5, 0.84],
-  mirabelle: [13.1, 180, 39, 0.82], pastille: [14, 170, 39, 0.81], codru: [11.6, 175, 40.5, 0.79],
+  estuaire: [9.7, 196, 37.5, 0.85], belvedere: [9.1, 198, 37.5, 0.84], versant: [10.8, 192, 37.5, 0.83], plai: [10.5, 181, 39, 0.79],
+  mirabelle: [13.1, 180, 39, 0.82], pastille: [14, 170, 39, 0.81], codru: [11.6, 175, 40.5, 0.79], biglia: [12.9, 160, 38.5, 0.80], rainette: [13.8, 150, 42.5, 0.77], noisette: [13.5, 158, 39.5, 0.80],
   mistral: [8.5, 220, 36.5, 0.86],
   plaid: [2.4, 322, 35, 1.06], arc_perf: [3.1, 261, 34, 1.0], mulet: [12.8, 145, 44.2, 0.7], quaranta: [4.4, 321, 37, 1], belcanto: [4.7, 292, 37.4, 0.98], cantata: [5.8, 280, 44, 0.85], taxi_diesel: [10.2, 209, 37.5, 0.83], muscle_v8: [4.8, 250, 36.5, 0.95],
   // Fourgons : deux relevés de 0 à 100 assez différents, on vise entre les deux ; freinage et tenue estimés, comme pour les autres utilitaires.

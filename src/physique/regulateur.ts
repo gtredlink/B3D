@@ -37,12 +37,12 @@ const complet = (annee: number, plus: Partial<Equipement> = {}) => adaptatif(ann
 
 export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<string, Equipement> } = {
   voiture: {
-    berlinette250: simple(2017), citadine: simple(2018), luciole: simple(2012), mirabelle: simple(2014), estuaire: simple(2014), belvedere: simple(2020), pastille: simple(2018), codru: simple(2014), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), mulet: simple(2018),
+    berlinette250: simple(2017), citadine: simple(2018), luciole: simple(2012), mirabelle: simple(2014), estuaire: simple(2014), belvedere: simple(2020), plai: simple(2018), pastille: simple(2018), codru: simple(2014), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), mulet: simple(2018),
     rallye: simple(2008), kitsune_370: simple(2009), godai: simple(2009), isar343: simple(2001), tarn32: simple(2002), abisko: simple(1995), kaminari: simple(1993), raiden: simple(1990),
     gt3rs: simple(2018), gransport: simple(2017), sterling: simple(2018), stingray: simple(2022), vipere: simple(2015), riviera: simple(2016), tirreno_s: simple(2008), sirio_v6: simple(2020),
     baroudeur: simple(2019, { voie: "bord" }), eclair_roadster: simple(2008),
     // Boîte manuelle : la distance est tenue, mais jamais jusqu'à l'arrêt.
-    zephyr_r: adaptatif(2022, { voie: "centrage" }), alcyon: adaptatif(2022), muscle_v8: adaptatif(2018, { coupure: 20, voie: "bord" }), puce: adaptatif(2020, { voie: "centrage" }), colosse: adaptatif(2022, { voie: "bord" }), kazoku: adaptatif(2015, { min: 40, coupure: 35 }),
+    zephyr_r: adaptatif(2022, { voie: "centrage" }), alcyon: adaptatif(2022), muscle_v8: adaptatif(2018, { coupure: 20, voie: "bord" }), versant: adaptatif(2018, { voie: "bord" }), puce: adaptatif(2020, { voie: "centrage" }), colosse: adaptatif(2022, { voie: "bord" }), kazoku: adaptatif(2015, { min: 40, coupure: 35 }),
     berline_l6: complet(2019, { voie: "centrage" }), m4: complet(2021, { voie: "centrage" }), kitsune: complet(2022), "4x4": complet(2018), altair: complet(2021, { voie: "centrage" }), avant_rs: complet(2019, { voie: "centrage" }),
     quadri: complet(2020, { voie: "centrage" }), endurance: complet(2020, { voie: "bord" }), urus: complet(2018, { voie: "centrage" }), ambassade: complet(2016, { voie: "centrage" }),
     mistral: complet(2017, { voie: "bord" }), gti7: complet(2013, { voie: "bord" }), gti: complet(2020, { voie: "centrage" }), tribu: complet(2015, { voie: "bord" }), massif: complet(2016, { voie: "bord" }), nordmark: complet(2024, { voie: "centrage" }), taxi_elec: complet(2021, { voie: "centrage" }), libellule: complet(2020, { voie: "centrage" }), braise: complet(2024, { voie: "centrage" }), bramwell_s: complet(2025, { voie: "centrage" }), belgrave: complet(2023, { voie: "centrage" }),
@@ -52,7 +52,7 @@ export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<str
   },
   moto: {
     triple: simple(2024, { min: 40, coupure: 35, rapport: 3 }), hayase900: simple(2025, { min: 40, coupure: 35, rapport: 3 }), gt: simple(2013), sportive: simple(2019),
-    epervier: simple(2015), bourdon: simple(2021), chamois1200: simple(2013), mouflon: simple(2018), grue: simple(2020),
+    epervier: simple(2015), bourdon: simple(2021), chamois1200: simple(2013), mouflon: simple(2018), grue: simple(2020), loup1290: simple(2020, { min: 40, coupure: 35, rapport: 3 }),
     mammouth: simple(2023), hibou: simple(2016), circaete: simple(2021), aspic: simple(2017), busard: simple(2021, { min: 31, rapport: 2 }), cigogne: simple(2001),
     electrique: simple(2019), energica: simple(2018),
     gerfaut: adaptatif(2021, { max: 160 }),
