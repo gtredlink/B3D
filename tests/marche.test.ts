@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CRENEAU_OCCASION } from "../src/concessions.ts";
+import { COTES } from "../src/cotes.ts";
+import { COTE } from "../src/epave.ts";
+import { auCatalogue, offresDe } from "../src/marche.ts";
+import { MOTOS } from "../src/motos.ts";
+import { decote } from "../src/usure.ts";
+import { prixReprise, prixVehicule } from "../src/valeur.ts";
+import { VOITURES } from "../src/voitures.ts";
+
+const PARC = [...VOITURES.map((f) => ["voiture", f] as const), ...MOTOS.map((f) => ["moto", f] as const)];
+
+test("marché : états du moins cher au plus cher, jamais neuf pour un modèle arrêté, et aucun gain à revendre ni à casser", () => {
+  for (const [genre, f] of PARC) for (let k = 0; k < 6; k++) {
+    const base = prixVehicule(f), l = offresDe(genre, f.id, base, k * CRENEAU_OCCASION), ctx = `${f.nom} ${l.map((o) => `${o.etat} ${o.prix}`).join(", ")}`;
+    assert.deepEqual(l, offresDe(genre, f.id, base, k * CRENEAU_OCCASION));
+    assert.deepEqual(l.map((o) => o.etat), auCatalogue(genre, f.id) ? ["fatiguee", "correcte", "neuf"] : ["fatiguee", "correcte", "belle", "restaure"], ctx);
+    for (let i = 1; i < l.length; i++) assert.ok(l[i].prix > l[i - 1].prix, ctx);
+    for (const o of l) if (o.carnet) {
+      const d = decote(o.carnet, 1); assert.ok(prixReprise(base) * d <= o.prix && base * COTE * d <= o.prix, `${ctx} : revendre rapporterait (${o.etat})`);
+      if (o.etat === "restaure") assert.ok(o.carnet.km === 0 && Object.values(o.carnet.use).every((u) => u === 0) && Object.values(o.carnet.elec).every((e) => !e.mal), ctx);
+    }
+    const km = l.filter((o) => o.carnet && o.etat !== "restaure").map((o) => o.carnet!.km); for (let i = 1; i < km.length; i++) assert.ok(km[i] < km[i - 1], `${ctx} : ${km}`);
+  }
+});
+
+test("marché : chaque cote désigne un véhicule du catalogue et se tient", () => {
+  for (const [genre, table] of Object.entries(COTES)) for (const [id, c] of Object.entries(table)) {
+    assert.ok(PARC.some(([g, f]) => g === genre && f.id === id), `${id} inconnu`);
+    assert.ok(c.bas > 0 && c.bas < c.moyen && c.moyen < c.haut && c.kmHaut < c.kmBas && (c.neuf === null ? c.fin !== null : c.neuf > c.moyen), `${id} : ${JSON.stringify(c)}`);
+  }
+});

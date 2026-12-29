@@ -360,8 +360,10 @@ export class Hud {
     }
     const [moy, reste] = textesTrajet(ctx);
     c.textAlign = "right"; c.font = `600 ${10 * s}px ${POLICE}`; c.fillStyle = GRIS;
-    c.fillText([moy, reste].filter(Boolean).join(" · "), x + 283 * s, y + (hybride(m) ? 146 : 144) * s);
-    c.textAlign = "left"; c.fillText(texteKilometrage(ctx), x + 14 * s, y + (hybride(m) ? 146 : 144) * s);
+    // La petite batterie d'une hybride occupe la place du kilométrage : il passe à son tour, à droite.
+    const km = texteKilometrage(ctx), hyb = !!hybride(m);
+    c.fillText(hyb && km && Math.floor(performance.now() / 4000) % 3 === 2 ? km : [moy, reste].filter(Boolean).join(" · "), x + 283 * s, y + 144 * s);
+    if (!hyb) { c.textAlign = "left"; c.fillText(km, x + 14 * s, y + 144 * s); }
     c.restore();
 
     // --- Schéma de dégâts (visible dès qu'il y a un choc > 5 %)
@@ -697,7 +699,7 @@ export class Hud {
       rectArrondi(c, fx, cy + 34 * dpr, 66 * dpr * ratio, 6 * dpr, 3 * dpr); c.fill();
     }
 
-    this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 19 * dpr, dpr);
+    this.dessinerTemoinVe(m, cx + 7 * dpr, cy + 28 * dpr, dpr);
     this.dessinerAides(m, cx + 11 * dpr, cy + 26 * dpr, 8.5, dpr);
     this.dessinerRegulateur(ctx.regulateur, cx + 128 * dpr, cy + 54 * dpr, dpr * 0.8);
     this.dessinerBatterie(m, fx, fx + 19 * dpr, cy + 46 * dpr, 47 * dpr, dpr);
@@ -777,7 +779,7 @@ export class Hud {
     c.fillStyle = m.panneSeche ? ROUGE : PAPIER;
     c.textAlign = "right";
     c.fillText(m.consoFacteur === 0 ? "∞" : m.panneSeche ? "VIDE" : `${Math.round(ratio * 100)}%`, cx + cw - 10 * dpr, cy + 72 * dpr);
-    this.dessinerTemoinVe(m, cx + 86 * dpr, cy + 26 * dpr, dpr);
+    this.dessinerTemoinVe(m, cx + 7 * dpr, cy + 33 * dpr, dpr);
     this.dessinerAides(m, cx + 7 * dpr, cy + 29 * dpr, 7.5, dpr);
     this.dessinerRegulateur(ctx.regulateur, cx + 112 * dpr, cy + 90 * dpr, dpr * 0.8);
     this.dessinerBatterie(m, cx + 10 * dpr, cx + 34 * dpr, cy + 81 * dpr, cw - 82 * dpr, dpr);

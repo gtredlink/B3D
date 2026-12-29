@@ -4,6 +4,7 @@ import { elementLogo } from "./logos.ts";
 import { MARQUES, marqueDe } from "./marques.ts";
 import { compterPays, correspond, DRAPEAUX, filtrer, paysDe, simple, type Genre } from "./pays.ts";
 import { prixVehicule } from "./valeur.ts";
+import { auCatalogue, ETATS, offresDe, type Offre } from "./marche.ts";
 import { fiabiliteDe, motFiabilite } from "./fiabilite.ts";
 import { nomElement } from "./devis.ts";
 import { bilanCarnet, elecsDe } from "./pannes.ts";
@@ -53,7 +54,13 @@ const puissance = (f: FicheMoto | FicheVoiture) => f.couple.reduce((m, [t, n]) =
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
 let options: OptionsShowroom | null = null;
-let genre: Genre = "voiture", categorie = "", marque = "", pays = "", branche = false, vue: "tous" | "miens" | "portee" | "occasions" = "tous", aConfirmer = "";
+let genre: Genre = "voiture", categorie = "", marque = "", pays = "", branche = false, vue: "tous" | "miens" | "portee" | "occasions" = "tous", aConfirmer = "", ouverte = "", quand = 0;
+/** Tri gardé d'une visite à l'autre. */
+const CLE_TRI = "b3d.showroom.tri";
+
+/** Offres d'un modèle au moment de l'ouverture : elles ne changent pas pendant qu'on hésite. */
+const offresModele = (g: Genre, f: FicheMoto | FicheVoiture): Offre[] => offresDe(g, f.id, prixVehicule(f), quand);
+const des = (g: Genre, f: FicheMoto | FicheVoiture) => Math.min(...offresModele(g, f).map((x) => x.prix));
 
 export const showroomOuvert = () => options !== null;
 
@@ -68,10 +75,12 @@ export function ouvrirShowroom(o: OptionsShowroom | null) {
   if (!branche) {
     branche = true;
     $("sr-recherche").oninput = rendre;
-    $("sr-tri").onchange = rendre;
+    const tri = $("sr-tri") as HTMLSelectElement; let garde = ""; try { garde = localStorage.getItem(CLE_TRI) ?? ""; } catch { /* stockage refusé */ }
+    if ([...tri.options].some((q) => q.value === garde)) tri.value = garde;
+    tri.onchange = () => { try { localStorage.setItem(CLE_TRI, tri.value); } catch { /* stockage refusé */ } rendre(); };
     $("fermer-showroom").onclick = () => ouvrirShowroom(null);
   }
-  genre = o.genre; categorie = ""; marque = ""; pays = ""; aConfirmer = ""; vue = o.achat?.premier() && !o.chez ? "portee" : "tous";
+  genre = o.genre; categorie = ""; marque = ""; pays = ""; aConfirmer = ""; ouverte = ""; quand = Date.now(); vue = o.achat?.premier() && !o.chez ? "portee" : "tous";
   ($("sr-recherche") as HTMLInputElement).value = "";
   rendre();
   // En concession, on commence en haut : l'occasion du moment s'y trouve.
@@ -124,7 +133,7 @@ function rendre() {
     bouton(`Voitures (${o.voitures.length})`, genre === "voiture", () => { genre = "voiture"; categorie = ""; marque = ""; }),
     bouton(`Motos (${o.motos.length})`, genre === "moto", () => { genre = "moto"; categorie = ""; marque = ""; }),
   );
-  const a = o.achat, a_moi = (g: Genre, f: FicheMoto | FicheVoiture) => !a || a.possede(g, f.id), portee = (g: Genre, f: FicheMoto | FicheVoiture) => !a || (!a.possede(g, f.id) && prixVehicule(f) <= a.credits());
+  const a = o.achat, a_moi = (g: Genre, f: FicheMoto | FicheVoiture) => !a || a.possede(g, f.id), portee = (g: Genre, f: FicheMoto | FicheVoiture) => !a || (!a.possede(g, f.id) && des(g, f) <= a.credits());
   const compter = (test: typeof a_moi) => o.voitures.filter((f) => test("voiture", f)).length + o.motos.filter((f) => test("moto", f)).length;
   $("fermer-showroom").hidden = a?.premier() ?? false;
   $("sr-titre").textContent = a ? `${a.premier() ? "Votre premier véhicule" : "Véhicules"} : ${a.credits().toLocaleString("fr-FR")} € en poche` : "Choisir un véhicule";
@@ -171,21 +180,28 @@ function rendre() {
     .filter((f) => vue === "tous" || vue === "occasions" || (vue === "miens" ? a_moi : portee)(genre, f))
     .sort((a, b) => tri === "marque" ? (a.marque ?? "").localeCompare(b.marque ?? "", "fr") || prixVehicule(a) - prixVehicule(b)
       : tri === "puissance" ? puissance(b) - puissance(a)
-      : tri === "prix" || vue === "portee" && tri === "categorie" ? prixVehicule(a) - prixVehicule(b)
+      : tri === "prix" || vue === "portee" && tri === "categorie" ? (o.achat ? des(genre, a) - des(genre, b) : prixVehicule(a) - prixVehicule(b))
       : tri === "masse" ? a.masse - b.masse
       : tri === "ratio" ? a.masse / puissance(a) - b.masse / puissance(b)
       : tri === "emport" ? emport(b).poidsMaxKg - emport(a).poidsMaxKg
       : ordre.indexOf(a.categorie) - ordre.indexOf(b.categorie));
 
   const maxCh = genre === "moto" ? 235 : 1000, ref = genre === "moto" ? 1 : 1.6;
-  const carte = (f: FicheMoto | FicheVoiture, occ?: OccasionOfferte) => {
+  const acheter = (f: FicheMoto | FicheVoiture, occ?: OccasionOfferte) => {
+    const premier = a!.premier();
+    if (!a!.acheter(genre, f.id, occ)) { rendre(); return; }
+    o.choisir(genre, f.id);
+    if (premier || chez) { ouvrirShowroom(null); return; }
+    vue = "miens"; rendre();
+  };
+  const carte = (f: FicheMoto | FicheVoiture, occ?: OccasionOfferte): HTMLElement => {
     const ch = puissance(f), cap = emport(f), b = document.createElement("button");
     b.type = "button"; b.className = "sr-carte";
     b.setAttribute("aria-pressed", String(genre === o.genreActif() && f.id === o.actif()));
     b.style.setProperty("--teinte", hex(f.visuel.couleur));
     const tete = document.createElement("span"), nom = document.createElement("strong"), cat = document.createElement("em");
     tete.className = "sr-tete"; nom.textContent = f.nom; cat.textContent = f.categorie; tete.append(...(f.marque ? [elementLogo(f.marque, 26)] : []), nom, cat);
-    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = [marqueDe(genre, f.marque)?.pays, f.architecture, `Fiabilité ${motFiabilite(fiabiliteDe(genre, f.id))}`].filter(Boolean).join(" • ");
+    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = [marqueDe(genre, f.marque)?.pays, f.architecture, `Fiabilité ${motFiabilite(fiabiliteDe(genre, f.id))}`, auCatalogue(genre, f.id) ? "" : "Plus produite"].filter(Boolean).join(" • ");
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
     const photo = document.createElement("img");
     photo.className = "sr-photo"; photo.alt = ""; photo.width = 360; photo.height = 200; photo.loading = "lazy"; photo.src = `miniatures/${genre}/${f.id}.webp`; photo.onerror = () => photo.remove();
@@ -195,26 +211,37 @@ function rendre() {
       jauge("Poids/puissance", `${(f.masse / ch).toFixed(1).replace(".", ",")} kg/ch`, ref / (f.masse / ch) * 1.2),
       jauge("Emport", `${cap.tailleMax}, ${cap.poidsMaxKg} kg${genre === "voiture" && cap.passagers ? `, ${cap.passagers} pass.` : ""}`, Math.sqrt(cap.poidsMaxKg / (genre === "moto" ? 60 : 1300))),
     );
-    const prix = document.createElement("span"); prix.className = "sr-prix"; const somme = occ?.prix ?? prixVehicule(f), cle = `${genre}:${f.id}${occ ? ":occasion" : ""}`, enPoche = a?.credits() ?? 0;
+    const prix = document.createElement("span"); prix.className = "sr-prix"; const choix = !!a && !occ && !a_moi(genre, f), somme = occ?.prix ?? (choix ? des(genre, f) : prixVehicule(f)), cle = `${genre}:${f.id}${occ ? ":occasion" : ""}`, enPoche = a?.credits() ?? 0;
     const mien = a_moi(genre, f), manque = somme - enPoche, dit = (n: number) => `${n.toLocaleString("fr-FR")} €`;
-    prix.textContent = !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
+    prix.textContent = !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : choix ? `Dès ${dit(somme)}${manque > 0 ? `, il manque ${dit(manque)}` : ""}` : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
     const km = !occ && (mien || !a) ? Math.round(o.kilometrage?.(genre, f.id) ?? 0) : 0; if (km > 0) prix.textContent += ` · ${km.toLocaleString("fr-FR")} km`;
     b.classList.toggle("sr-ferme", !mien && manque > 0); b.classList.toggle("sr-confirme", aConfirmer === cle);
     b.append(prix);
     b.onclick = () => {
+      if (choix) { ouverte = ouverte === cle ? "" : cle; aConfirmer = ""; rendre(); if (ouverte) document.querySelector("#sr-liste .sr-etats")?.scrollIntoView({ block: innerHeight < 480 ? "start" : "nearest" }); return; }
       if (a && !mien) {
         if (manque > 0) return;
         if (aConfirmer !== cle) { aConfirmer = cle; rendre(); return; }
-        aConfirmer = "";
-        const premier = a.premier();
-        if (!a.acheter(genre, f.id, occ)) { rendre(); return; }
-        o.choisir(genre, f.id);
-        if (premier || chez) { ouvrirShowroom(null); return; }
-        vue = "miens";
+        aConfirmer = ""; acheter(f, occ); return;
       } else { o.choisir(genre, f.id); if (chez) { ouvrirShowroom(null); return; } }
       rendre();
     };
-    return b;
+    if (choix) b.setAttribute("aria-expanded", String(ouverte === cle));
+    if (!choix || ouverte !== cle) return b;
+    const bloc = document.createElement("div"), liste = document.createElement("div"); bloc.className = "sr-offre"; liste.className = "sr-etats"; bloc.append(b, liste);
+    for (const x of offresModele(genre, f)) {
+      const l = document.createElement("button"), k = `${cle}:${x.etat}`, titre = document.createElement("strong"), texte2 = document.createElement("span"), p = document.createElement("em"), il = x.prix - enPoche;
+      l.type = "button"; l.dataset.etat = x.etat; l.disabled = il > 0; titre.textContent = ETATS[x.etat].nom;
+      texte2.textContent = !x.carnet || x.etat === "restaure" ? ETATS[x.etat].dire : annonce(genre, f, x.carnet).replace("Occasion, ", "");
+      p.textContent = aConfirmer === k ? `Touchez encore pour acheter (${dit(x.prix)})` : il > 0 ? `${dit(x.prix)}, il manque ${dit(il)}` : dit(x.prix); l.classList.toggle("sr-confirme", aConfirmer === k);
+      l.append(titre, texte2, p);
+      l.onclick = () => {
+        if (aConfirmer !== k) { aConfirmer = k; rendre(); document.querySelector<HTMLElement>(`#sr-liste [data-etat="${x.etat}"]`)?.focus(); return; }
+        aConfirmer = ""; ouverte = ""; acheter(f, x.carnet ? { id: f.id, prix: x.prix, carnet: x.carnet } : undefined);
+      };
+      liste.append(l);
+    }
+    return bloc;
   };
   /** Chez un vendeur douteux : sous l'annonce, l'essai et le contrôle avant achat. */
   const offre = (f: FicheMoto | FicheVoiture, occ: OccasionOfferte): HTMLElement => {

@@ -37,6 +37,9 @@ function banc(depart: string, but: string | null, nb = 0, id = "electrique", kmh
   return b;
 }
 
+/** Largeur ajoutée par une voie de sortie ou d'insertion, à cet endroit. */
+const voieEnPlus = (r: (typeof carte.routes)[number], s: number) => { const i = Math.max(0, r.points.findIndex((p) => p.s >= s)); return Math.max(r.surLargeurD?.[i] ?? 0, r.surLargeurG?.[i] ?? 0); };
+
 /** Vrai si les deux carrosseries se chevauchent nettement. */
 function touche(v: Voiture, o: Usager) {
   const dx = o.x - v.x, dz = o.z - v.z, ca = Math.abs(Math.cos(o.cap - v.cap)), sa = Math.abs(Math.sin(o.cap - v.cap));
@@ -73,7 +76,7 @@ function trajet(b: ReturnType<typeof banc>, duree = 320) {
       const limite = s.s! > 40 && s.s! < L - 40 ? limiteEn(route, s.s!, false) : null;
       if (limite) r.exces = Math.max(r.exces, b.v.u * 3.6 - limite);
       if (s.s! > 45 && s.s! < L - 45 && !route.sensUnique && !route.bretelle && Math.abs(Math.sin(b.v.cap) * s.tx - Math.cos(b.v.cap) * s.tz) > 0.97
-        && (s.d * sens < 0.2 || Math.abs(s.d) > route.largeur / 2 - b.v.gabarit.demiLargeur + 0.3)) r.horsVoie = `${route.id} à ${virgule(s.d * sens)} m de l'axe`;
+        && (s.d * sens < 0.2 || Math.abs(s.d) > route.largeur / 2 + voieEnPlus(route, s.s!) - b.v.gabarit.demiLargeur + 0.3)) r.horsVoie = `${route.id} à ${virgule(s.d * sens)} m de l'axe`;
     }
     // Celui qui passe sous le pont n'est pas un choc.
     for (const o of b.trafic.usagers) if (Math.abs((o.y ?? b.v.y) - b.v.y) < 2.5 && Math.abs(o.x - b.v.x) < 14 && Math.abs(o.z - b.v.z) < 14 && touche(b.v, o)) r.chocs++;
@@ -115,17 +118,54 @@ test("conduite autonome : sans destination elle suit la route, et la limitation 
   assert.ok(vite > 120 && vite <= 135, `${virgule(vite)} km/h`);
 });
 
-test("conduite autonome : arrêt derrière un véhicule immobile", () => {
+/** Un usager de banc posé sur la trajectoire, `loin` mètres devant, à `lat` mètres à droite de la file ; `suivre` le fait avancer le long d'elle. */
+function poser(b: ReturnType<typeof banc>, loin: number, lat = 0, vit = 0, face = false) {
+  const a = b.auto as unknown as { points: { x: number; z: number; s: number }[]; ici: number }; let s = a.points[a.ici].s + loin;
+  const o = { type: 0, y: b.v.y, vit, dl: 0.9, dL: 2.2, m: 1400, libre: vit ? 0 : 1 } as Usager;
+  const suivre = (dt: number) => {
+    s += vit * dt * (face ? -1 : 1);
+    const i = Math.max(1, a.points.findIndex((p) => p.s > s)), p = a.points[i - 1], q = a.points[i], l = q.s - p.s, tx = (q.x - p.x) / l, tz = (q.z - p.z) / l, k = s - p.s, f = face ? -1 : 1;
+    o.x = p.x + tx * k - tz * lat; o.z = p.z + tz * k + tx * lat; o.cap = Math.atan2(tx * f, -tz * f); o.vx = tx * vit * f; o.vz = tz * vit * f; o.y = b.v.y;
+  };
+  suivre(0); return { o, suivre };
+}
+const ecartDe = (b: ReturnType<typeof banc>) => (b.auto as unknown as { decale: number }).decale;
+/** Fait rouler la scène en surveillant les chocs. */
+function rouler(b: ReturnType<typeof banc>, l: ReturnType<typeof poser>[], jusque: () => boolean, duree: number) {
+  const fin = b.t + duree; b.ctx.usagers = l.map((q) => q.o);
+  while (b.t < fin && !jusque()) { b.pas(b.auto.etat === "rappel" ? { direction: 0.3 } : {}); for (const q of l) { q.suivre(DT); assert.ok(!touche(b.v, q.o), `choc à ${virgule(b.v.u * 3.6)} km/h, t = ${virgule(b.t)}`); } assert.ok(b.auto.active, b.avis.join(" ; ")); }
+  return b.t < fin;
+}
+const devantLui = (b: ReturnType<typeof banc>, o: Usager) => (b.v.x - o.x) * Math.sin(b.v.cap) - (b.v.z - o.z) * Math.cos(b.v.cap);
+
+test("conduite autonome : arrêt derrière deux véhicules qui barrent l'autoroute", () => {
   const b = banc("autoroute", null);
   assert.equal(b.auto.engager(b.v, b.ctx), "");
   while (b.t < 25) b.pas();
-  const a = b.auto as unknown as { points: { x: number; z: number; s: number }[]; ici: number };
-  const i = a.points.findIndex((p) => p.s > a.points[a.ici].s + 160), p = a.points[i], q = a.points[i + 1];
-  const arret = { type: 0, x: p.x, z: p.z, y: b.v.y, cap: Math.atan2(q.x - p.x, -(q.z - p.z)), vit: 0, vx: 0, vz: 0, dl: 0.9, dL: 2.2, m: 1400, libre: 1 } as Usager;
-  b.ctx.usagers = [arret];
-  while (b.t < 60) { b.pas(b.auto.etat === "rappel" ? { direction: 0.3 } : {}); assert.ok(!touche(b.v, arret), `choc à ${virgule(b.v.u * 3.6)} km/h`); }
-  const libre = Math.hypot(arret.x - b.v.x, arret.z - b.v.z) - b.v.gabarit.demiLongueur - arret.dL;
-  assert.ok(b.auto.active && b.v.u < 0.3 && libre > 0.5 && libre < 7, `à ${virgule(libre)} m, ${virgule(b.v.u * 3.6)} km/h`);
+  const l = [poser(b, 160), poser(b, 160, -3.5)]; rouler(b, l, () => false, 35);
+  const libre = Math.hypot(l[0].o.x - b.v.x, l[0].o.z - b.v.z) - b.v.gabarit.demiLongueur - 2.2;
+  assert.ok(b.v.u < 0.3 && libre > 0.5 && libre < 7, `à ${virgule(libre)} m, ${virgule(b.v.u * 3.6)} km/h`);
+});
+
+test("conduite autonome : sur autoroute, elle double un véhicule lent puis se rabat, et attend si la gauche est prise", () => {
+  const b = banc("autoroute", null); assert.equal(b.auto.engager(b.v, b.ctx), "");
+  while (b.t < 25) b.pas();
+  const lent = poser(b, 130, 0, 22);
+  assert.ok(rouler(b, [lent], () => ecartDe(b) < -3, 25), "passe à gauche");
+  assert.ok(rouler(b, [lent], () => devantLui(b, lent.o) > 15 && Math.abs(ecartDe(b)) < 0.2, 40), "double et se rabat");
+  // Un autre lent, et quelqu'un à sa hauteur dans la file de gauche : on reste derrière.
+  const deux = [poser(b, 130, 0, 22), poser(b, 125, -3.5, 22)]; rouler(b, deux, () => false, 15);
+  assert.ok(Math.abs(ecartDe(b)) < 0.2 && b.v.u < 25, `écart ${virgule(ecartDe(b))}, ${virgule(b.v.u * 3.6)} km/h`);
+});
+
+test("conduite autonome : sur une route à double sens, elle contourne un véhicule immobilisé quand personne n'arrive en face", () => {
+  const b = banc("corniche-est", null); assert.equal(b.auto.engager(b.v, b.ctx), "");
+  while (b.t < 8) b.pas();
+  const panne = poser(b, 70), face = poser(b, 270, -4, 11, true);
+  // Il arrive en face : on attend. Puis la voie est libre.
+  rouler(b, [panne, face], () => devantLui(b, face.o) > 4, 60);
+  assert.ok(devantLui(b, panne.o) < 0, "n'a pas doublé face à celui qui arrive");
+  assert.ok(rouler(b, [panne], () => devantLui(b, panne.o) > 8 && Math.abs(ecartDe(b)) < 0.3, 40), `contourné : ${virgule(devantLui(b, panne.o))} m, écart ${virgule(ecartDe(b))}, ${b.avis.join(" ; ")}`);
 });
 
 test("conduite autonome : le conducteur reprend la main aussitôt", () => {
@@ -180,7 +220,9 @@ test("conduite autonome : rappel, réponse d'un bref appui, puis alerte et arrê
 test("conduite autonome : une option payante, sur les seules électriques prévues, sans casser les anciennes sauvegardes", () => {
   const ids = new Set(VOITURES.map((f) => f.id));
   for (const id of MODELES_AUTONOMES) { assert.ok(ids.has(id), id); assert.ok((voitureParId(id) as { electrique?: unknown }).electrique, id); }
-  assert.ok(!MODELES_AUTONOMES.has("eclair_roadster"));
+  // Toute la gamme, présente et à venir, sauf le premier roadster, trop ancien pour en avoir les caméras.
+  const gamme = (voitureParId("plaid") as { marque?: string }).marque; assert.ok(gamme);
+  for (const f of VOITURES) if ((f as { marque?: string }).marque === gamme) assert.equal(MODELES_AUTONOMES.has(f.id), f.id !== "eclair_roadster", f.id);
   const coffre = new Map<string, string>(), stock = { getItem: (k: string) => coffre.get(k) ?? null, setItem: (k: string, x: string) => { coffre.set(k, x); } };
   // Partie d'avant l'option : rien n'est acquis, rien n'est ajouté à la préparation relue.
   coffre.set("essai", JSON.stringify({ credits: 9000, preparations: { "voiture:plaid": { pieces: { moteur: 1 } } } }));

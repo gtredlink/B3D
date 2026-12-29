@@ -147,9 +147,22 @@ export class DecorCircuit {
     const h = (i: number, j: number, k: number) => { const s = Math.sin(i * 12.9898 + j * 78.233 + k * 37.7) * 43758.5453; return s - Math.floor(s); }, cache = new Map<number, number>(), haut = (i: number, j: number) => { const k = j * (N + 1) + i; let y = cache.get(k); if (y === undefined) cache.set(k, (y = donnees.hauteurNaturelle(i * P - D, j * P - D) + 10.5 + h(i, j, 1) * 5)); return y; };
     const T = MASSIF / P; for (let tj = 0; tj < N / T; tj++) for (let ti = 0; ti < N / T; ti++) {
       const f = new Faces(), s = (i: number, j: number): P => [i * P - D + (h(i, j, 2) - 0.5) * 7, haut(i, j), j * P - D + (h(i, j, 3) - 0.5) * 7], pied = (i: number, j: number): P => { const q = s(i, j); return [q[0], donnees.hauteurNaturelle(q[0], q[2]) - 0.5, q[2]]; };
+      // Lisière : deux houppiers bombés par maille, clairs en tête et sombres au pied, plutôt qu'un pan de mur.
+      const lisiere = (A: readonly [number, number], B: readonly [number, number], di: number, dj: number, clair: readonly number[], sombre: readonly number[], pin: boolean) => {
+        const a = pied(...A), b = pied(...B), a1 = s(...A), b1 = s(...B), g = A[0] * 3 + B[0] * 5 + di, r = A[1] * 3 + B[1] * 5 + dj, n = 2;
+        const en = (t: number, y: number, sort: number): P => { const x = a[0] + (b[0] - a[0]) * t + di * sort, z = a[2] + (b[2] - a[2]) * t + dj * sort, bas = donnees.hauteurNaturelle(x, z) - 0.5, haut = a1[1] + (b1[1] - a1[1]) * t; return [x, y <= 0 ? bas : bas + (haut - bas) * y, z]; };
+        for (let q = 0; q < n; q++) {
+          const e0 = q / n, e1 = (q + 1) / n, m0 = (e0 + e1) / 2 + (h(g, r, 6 + q) - 0.5) * 0.14, gros = 2.6 + h(g, r, 8 + q) * 2.6, cime = 1.05 + h(g, r, 10 + q) * (pin ? 0.38 : 0.2), ton = 0.88 + h(g, r, 12 + q) * 0.26;
+          const c0 = sombre.map((u) => u * ton), c1 = clair.map((u, w) => (u * 0.6 + sombre[w] * 0.4) * ton), c2 = clair.map((u) => u * ton * 1.08), ventre = pin ? 0.2 : 0.45, tete = en(m0, cime, pin ? 0.2 : gros * 0.35);
+          const cote = (t: number, u: number, gt: number, gu: number) => { f.quad(en(t, 0, gt * 0.55), en(u, 0, gu * 0.55), en(t, ventre, gt), en(u, ventre, gu), c0, c1); };
+          cote(e0, m0, 0, gros); cote(m0, e1, gros, 0);
+          f.quad(en(e0, ventre, 0), en(m0, ventre, gros), en(e0, 1, 0), tete, c1, c2); f.quad(en(m0, ventre, gros), en(e1, ventre, 0), tete, en(e1, 1, 0), c1, c2);
+          f.quad(en(e1, 1, 0), en(e0, 1, 0), tete, tete, clair, c2); // dos de la cime
+        }
+      };
       for (let j = tj * T; j < (tj + 1) * T; j++) for (let i = ti * T; i < (ti + 1) * T; i++) {
         if (!bois(i, j)) continue; const v = h(i, j, 4) * 0.05, pin = h(i >> 2, j >> 2, 5) > 0.5, k = pin ? [0.13 + v, 0.24 + v, 0.13 + v * 0.6] : [0.19 + v, 0.31 + v, 0.12 + v * 0.6], o = [k[0] * 0.55, k[1] * 0.55, k[2] * 0.55]; f.quad(s(i, j + 1), s(i + 1, j + 1), s(i, j), s(i + 1, j), k);
-        if (!bois(i, j - 1)) f.quad(pied(i + 1, j), pied(i, j), s(i + 1, j), s(i, j), o, k); if (!bois(i, j + 1)) f.quad(pied(i, j + 1), pied(i + 1, j + 1), s(i, j + 1), s(i + 1, j + 1), o, k); if (!bois(i - 1, j)) f.quad(pied(i, j), pied(i, j + 1), s(i, j), s(i, j + 1), o, k); if (!bois(i + 1, j)) f.quad(pied(i + 1, j + 1), pied(i + 1, j), s(i + 1, j + 1), s(i + 1, j), o, k);
+        for (const [di, dj, a, b, c, d] of [[0, -1, 1, 0, 0, 0], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1], [1, 0, 1, 1, 1, 0]] as const) if (!bois(i + di, j + dj)) lisiere([i + a, j + b], [i + c, j + d], di, dj, k, o, pin);
       }
       this.ajouter(f.maillage(m), (ti + 0.5) * MASSIF - D, (tj + 0.5) * MASSIF - D, PORTEE_MASSIF);
     }

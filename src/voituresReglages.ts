@@ -145,7 +145,7 @@ export const REGLAGES: Record<string, Reglage> = {
   eclair_sr: { masse: 1700, nm: 458, avant: 0.47, grip: 0.879, long: 1.07, bride: 225 },
   eclair_roadster: { masse: 1235, nm: 538, avant: 0.36, grip: 0.913, long: 0.955, bride: 201 },
   tribu: { croisiere: 2450, masse: 1540, ch: 151, nm: 252, plein: 1700, avant: 0.58, grip: 0.943, long: 1.132, scx: 0.758 },
-  baroudeur: { annonce: 213, boite: 10, masse: 2400, ch: 192, grip: 0.836, long: 1.028, bride: 170, finale: 1.05 },
+  baroudeur: { annonce: 213, courbe: [[0, 212], [900, 320], [1400, 465], [1750, 500], [2000, 500], [2800, 465], [3600, 416], [4100, 349], [4600, 198], [4900, 94]], boite: 10, masse: 2400, ch: 192, grip: 0.836, long: 1.028, bride: 170, finale: 1.05 },
   corsaire: { boite: 7, regimes: [7950, 8050], annonce: 720, ch: 679, nm: 726, plein: 3000, avant: 0.415, grip: 0.937, long: 0.981, motricite: 1.17, scx: 0.889, doubleEmbrayage: true },
   quaranta: { grip: 0.897, long: 0.914, ch: 482, nm: 582, plein: 4000, avant: 0.42, motricite: 0.894, scx: 0.696 },
   belcanto: { annonce: 380, grip: 0.889, long: 0.927, ch: 398, avant: 0.43, scx: 0.717 },

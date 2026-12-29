@@ -81,7 +81,7 @@ const jantePart = (l: number) => Math.min(0.76, Math.max(0.66, 0.67 + (l - 0.195
 export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin = 1, ancien = false): THREE.BufferGeometry {
   const cle = cleRoue(r, l, style, couleur, fin, ancien), deja = cache.get(cle);
   if (deja) return deja;
-  const so = new Soupe(), seg = fin >= 1 ? 32 : 16, d = l / 2, rj = r * (ancien || style === "tole" || style === "six" ? 0.6 : style === "eclats" || style === "vrille" ? 0.76 : jantePart(l)), GOMME = 0x131315;
+  const so = new Soupe(), seg = fin >= 1 ? 32 : 16, d = l / 2, rj = r * (ancien || style === "tole" || style === "six" || style === "crampons" ? 0.62 : style === "eclats" || style === "vrille" ? 0.76 : jantePart(l)), GOMME = 0x131315;
   // Pneu : flanc intérieur, épaule, bande de roulement rainurée, épaule, flanc extérieur bombé.
   const e = Math.min(0.03, (r - rj) * 0.35);
   const bande: [number, number][] = fin >= 1
@@ -176,6 +176,18 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
       so.geo(branche(sec(0, 1), ep), M.LAQUE, couleur); if (i % 2 === 0) so.geo(branche(sec(0.003, 0.36), 0, true), M.ALU, 0x9aa2ad);
     }
     so.geo(tour([[r1 + 0.012, xf + 0.004], [r1 * 0.95, xf - 0.006]], seg), M.LAQUE, couleur);
+  } else if (style === "crampons") {
+    // Tout-terrain : six branches doubles noires, large rebord, et des pavés saillants sur les épaules du pneu.
+    so.geo(tour([[r1 + 0.012, xf + 0.004], [r1 * 0.90, xf - 0.006], [r1 * 0.84, xf - 0.040]], seg), M.ALU, couleur);
+    for (let i = 0; i < 6; i++) for (const k of [-1, 1]) {
+      const a = (i / 6) * TAU;
+      so.geo(branche([[r0, r * 0.050, xf - 0.040, a + k * 0.14], [r1 * 0.9, r * 0.050, xf - 0.010, a + k * 0.17]], ep), M.ALU, couleur);
+    }
+    const n = fin >= 1 ? 15 : 10;
+    for (const s of [1]) for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU, h = i % 2 ? 0.062 : 0.045;
+      so.geo(new THREE.BoxGeometry(0.030, h, (TAU * r * 0.55) / n).translate(0, r - h / 2 - 0.002, 0).rotateX(a).translate(s * (d - 0.008), 0, 0), M.GOMME, 0x1d1d20);
+    }
   } else if (style === "sept") rayons(7, r * 0.062, r * 0.052, 0.030);
   else if (style === "muscle60") {
     // Années 60 : cinq branches grises galbées, large bord poli et cabochon chromé.

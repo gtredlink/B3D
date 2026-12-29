@@ -1,0 +1,46 @@
+/**
+ * Ce qu'on peut acheter d'un modèle et à quel prix. Encore au catalogue : neuf ou d'occasion. Plus produit : d'occasion seulement, dans quatre états,
+ * jusqu'au « restauré à neuf » (compteur à zéro, aucune panne ; l'usure revient ensuite comme sur les autres).
+ */
+import { COTES, type Cote } from "./cotes.ts";
+import { graineDe, tirages } from "./concessions.ts";
+import { carnetNeuf, carnetOccasion, ELECS, LISTE_ELECS, type Carnet } from "./usure.ts";
+
+type Genre = "voiture" | "moto";
+export type Etat = "neuf" | "restaure" | "belle" | "correcte" | "fatiguee";
+export interface Offre { id: string; etat: Etat; prix: number; /** Absent : neuf. */ carnet?: Carnet }
+export const ETATS: Record<Etat, { nom: string; dire: string }> = {
+  neuf: { nom: "Neuf", dire: "Compteur à zéro" },
+  restaure: { nom: "Restaurée à neuf", dire: "Tout refait, compteur remis à zéro, aucune panne en vue" },
+  belle: { nom: "Très belle", dire: "Suivie, peu roulé, rien à prévoir" },
+  correcte: { nom: "Correcte", dire: "Kilométrage normal, un peu d'entretien à venir" },
+  fatiguee: { nom: "Fatiguée", dire: "Roulante mais usée, révisions à faire" },
+};
+/** Une restauration complète coûte plus que la plus belle des occasions. */
+const RESTAURATION = 1.25;
+const rond = (p: number) => { const n = p < 10_000 ? 50 : p < 100_000 ? 100 : p < 1_000_000 ? 1000 : 10_000; return Math.round(p / n) * n; };
+
+export const coteDe = (genre: Genre, id: string): Cote | undefined => COTES[genre][id];
+/** Prix d'un exemplaire sans défaut, compteur à zéro : neuf, ou restauré s'il n'est plus produit. Base des réparations, de l'assurance et de la reprise. */
+export const prixDeBase = (c: Cote) => c.neuf ?? rond(c.haut * RESTAURATION);
+/** Encore vendu neuf. Sans cote connue, on le suppose. */
+export const auCatalogue = (genre: Genre, id: string) => { const c = coteDe(genre, id); return !c || c.neuf !== null; };
+
+/** Offres d'un modèle, de la moins chère à la plus chère. `base` : `prixVehicule`. `t` : les annonces se renouvellent toutes les demi-heures. */
+export function offresDe(genre: Genre, id: string, base: number, t: number): Offre[] {
+  const graine = graineDe(`marche:${id}`, t);
+  const c = coteDe(genre, id) ?? { neuf: base, bas: base * 0.42, moyen: base * 0.62, haut: base * 0.8, kmBas: genre === "moto" ? 60_000 : 160_000, kmHaut: genre === "moto" ? 6_000 : 25_000 };
+  const occasion = (etat: Etat, prix: number, km: number, fatigue: number, k: number): Offre => {
+    const h = tirages((graine ^ Math.imul(k, 0x9e3779b1)) >>> 0), jeu = 0.94 + 0.12 * h(), carnet = carnetOccasion(genre, h, fatigue);
+    carnet.km = Math.round(km * (2 - jeu)); for (const e of LISTE_ELECS) carnet.elec[e].use = Math.min(1.4, (carnet.km / ELECS[e][genre]) * (0.9 + 0.3 * h()));
+    if (etat === "belle") for (const o of Object.keys(carnet.use) as (keyof Carnet["use"])[]) carnet.use[o] *= 0.6;
+    const p = rond(prix * jeu); carnet.plafond = plafondDe(p, base);
+    return { id, etat, prix: p, carnet };
+  };
+  const l = [occasion("fatiguee", c.bas, c.kmBas, 1, 1), occasion("correcte", c.moyen, Math.sqrt(c.kmBas * Math.max(1, c.kmHaut)), 0.25, 2)];
+  if (c.neuf !== null) return [...l, { id, etat: "neuf", prix: base }];
+  const refait = carnetNeuf(); refait.plafond = plafondDe(base, base);
+  return [...l, occasion("belle", c.haut, c.kmHaut, 0, 3), { id, etat: "restaure", prix: base, carnet: refait }];
+}
+/** Ni la reprise (65 %) ni le remboursement après une perte (70 %) ne dépassent ce qu'on a payé. */
+const plafondDe = (prix: number, base: number) => Math.min(1, (0.95 * prix) / (0.7 * base));

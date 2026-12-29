@@ -3442,7 +3442,7 @@ function image(t: number) {
   if (v === moto) modeleMoto.suivre(moto, freine, camera.interieure);
   else {
     modeleVoiture.suivre(voiture, freine && voiture.rapport >= 0, camera.interieure);
-    modeleVoiture.clignoter(v === voiture && (regul.detresse || autonome.detresse) && temps % 0.7 < 0.38 ? 2 : 0);
+    modeleVoiture.clignoter(v === voiture && temps % 0.7 < 0.38 ? (regul.detresse || autonome.detresse ? 2 : autonome.active ? autonome.clignotant : 0) : 0);
     eclaircirVitres(camera.interieure);
     modeleVoiture.taxiOccupe(livraisons.actives.some((m) => m.statut === "en_cours" && estTaxi(m)));
   }

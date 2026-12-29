@@ -2,7 +2,17 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.29 (29 décembre 2026)
+## 0.1.30 (29 décembre 2026)
+
+- Conduite autonome aussi sur la Tamarack Arc Performance, oubliée à sa sortie. Elle double sur les routes à plusieurs files puis se rabat, contourne un véhicule en panne ou accidenté quand personne n'arrive en face, met ses clignotants et s'arrête mieux avant la ligne.
+- Circuits : les lisières de forêt au loin ont la forme d'arbres serrés, au lieu de grands murs verts.
+- Trois américaines redessinées, dehors et dedans : Crestmore Kestrel V8 (écope latérale creusée, hanches larges, console à rangée de touches), Fairbrook Palomino V8 (grande calandre, épaules marquées, double casquette) et Fairbrook Mesa Désert (bouclier à sabot, arceau, pneus à crampons, 500 N·m).
+- Atelier : l'argent et le bouton « Sortir » restent visibles quand on fait défiler les pièces, les messages ne couvrent plus le titre, « Compétition » tient dans son bouton au téléphone.
+- Vendeurs d'occasion douteux : présentation de l'essai et du contrôle rétablie hors du mode paysage au téléphone.
+- Hybrides : le témoin « EV » ne recouvre plus la limitation au téléphone, ni le kilométrage la jauge de batterie sur grand écran.
+- Achat : une fiche se déplie sur les exemplaires à vendre, neuf, correct ou fatigué, chacun avec son prix, son kilométrage et ses travaux à prévoir. Tri mémorisé, filtres resserrés au téléphone.
+
+## 0.1.29
 
 - Premier achat d'une partie normale : onglet « Occasions » avec quatorze petites annonces par famille, dans votre budget. Kilométrage et pièces fatiguées sont annoncés avant de payer.
 - Kotori 1.5 redessinée : capot court, hanches marquées, phares en amande, grande bouche noire, feux reliés par un bandeau, roues de 17 pouces.

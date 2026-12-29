@@ -68,7 +68,7 @@ export interface Interieur {
   /** Style de levier / sélecteur de boîte. */
   pommeau?: "balle" | "double" | "bascule" | "sport" | "tringlerie";
   /** Habillage spécifique de génération (sans effet sur les autres voitures). */
-  facade?: "g1" | "g2" | "g3" | "g4" | "g7" | "g8";
+  facade?: "g1" | "g2" | "g3" | "g4" | "g7" | "g8" | "cloison" | "basculeurs" | "franchisseur";
 }
 
 const NOIR = 0x1c1d21, ANTHRACITE = 0x2a2c31, GRIS = 0x4a4d53, GRIS_CLAIR = 0x8b8d8f, BEIGE = 0x9c8462, SABLE = 0xb7a88c, FAUVE = 0x8a4b22, COGNAC = 0x6e3a1c, BLANC = 0xd8d8d4, ROUGE = 0x8e1420, BRUN = 0x4a3426;
@@ -161,9 +161,9 @@ const MODELES: Record<string, Part> = {
   gransport: { combine: "trois", ecran: "aucun", autoradio: false, couronne: 0xe6b422, meplat: true, aerateurs: "ronds", decor: "carbone", hautDecor: 0.045, bas: FAUVE, portes: FAUVE, sellerie: FAUVE, bourrelets: FAUVE, piqure: 0xe6d9b8, levier: "rien", lueur: BLANC_NUIT },
   sterling: { combine: "dalle", meplat: true, decor: "noir", hautDecor: 0.045, bas: COGNAC, portes: COGNAC, sellerie: COGNAC, bourrelets: COGNAC, piqure: 0xe6d9b8, levier: "rien" },
   // Américaines
-  muscle_v8: { combine: "tunnels", ecran: "integre", aerateurs: "ronds", decor: "alu", hautDecor: 0.05, sellerie: 0x1b1c1f, bourrelets: 0x1b1c1f, piqure: 0xd9dadc, levier: "manuel" },
+  muscle_v8: { facade: "basculeurs", combine: "tunnels", ecran: "integre", aerateurs: "ronds", decor: "alu", hautDecor: 0.062, moyeu: "rond", pommeau: "balle", sellerie: 0x2a2b30, bourrelets: 0x111214, piqure: 0xd9dadc, lisere: 0xb9bdc4, levier: "manuel", lueur: 0x3f9bff, ambiance: 0x3f9bff },
   vipere: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "noir", hautDecor: 0.03, meplat: true, planche: 0x1a1b1e, sellerie: 0x1b1c1f, bourrelets: 0x1b1c1f, portes: 0x1b1c1f, piqure: 0xb9bdc4, fond: 0xd6d6d0, lueur: ROUGE_NUIT, couronne: null, levier: "selecteur" },
-  stingray: { combine: "dalle", volant: "aplati", aerateurs: "fente", decor: "carbone", hautDecor: 0.034, sellerie: 0x17181b, bourrelets: 0xb8901c, piqure: 0xe6b422, levier: "rien" },
+  stingray: { facade: "cloison", combine: "dalle", ecran: "tablette", oriente: true, volant: "aplati", meplat: true, moyeu: "rond", palettes: true, rayonVolant: 0.170, repere: null, aerateurs: "fente", decor: "carbone", hautDecor: 0.034, sellerie: 0x8a1c20, bourrelets: 0x17181b, portes: 0x2a1416, bas: 0x17181b, piqure: 0xe6b422, levier: "rien", banquette: false, lueur: 0xff5a3c },
   // Moteur arrière et supersportives
   gt3rs: { poste: "piste", rayonVolant: 0.176, ecran: "integre", decor: "carbone", repere: 0xe6b422, piqure: 0xb5121b, bourrelets: ROUGE, levier: "selecteur" },
   endurance: { combine: "dalle", ecran: "integre", decor: "alu", hautDecor: 0.024, meplat: false, bas: COGNAC, portes: COGNAC, sellerie: COGNAC, bourrelets: COGNAC, piqure: 0xd9dadc, levier: "selecteur" },
@@ -208,7 +208,7 @@ const MODELES: Record<string, Part> = {
   urus: { combine: "dalle", ecran: "vertical", meplat: true, aerateurs: "rect", decor: "carbone", hautDecor: 0.045, sellerie: 0x17181b, bourrelets: 0xb8901c, piqure: 0xe6b422 },
   mulet: { combine: "bloc", ecran: "tablette", decor: "noir", aerateurs: "ronds", hautDecor: 0.034, planche: 0x1d1e21, bas: 0x232428, portes: 0x232428, sellerie: 0x3a3b3f, bourrelets: 0x2a2b2f, lueur: AMBRE, levier: "manuel" },
   "4x4": { combine: "deux", ecran: "integre", aerateurs: "ronds", decor: "alu", teinteDecor: 0x6f747b, hautDecor: 0.024, sellerie: 0x26272a, bourrelets: 0x1d1e21, lueur: VERT_NUIT },
-  baroudeur: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "alu", teinteDecor: 0x55595f, hautDecor: 0.05, sellerie: 0x1f2023, bourrelets: 0x8b8d8f, piqure: 0x4f7fd0, repere: 0xb5121b, levier: "selecteur" },
+  baroudeur: { facade: "franchisseur", combine: "deux", ecran: "integre", aerateurs: "rect", decor: "alu", teinteDecor: 0x55595f, hautDecor: 0.05, moyeu: "rond", branches: true, palettes: true, sellerie: 0x26282d, bourrelets: 0x3c4048, piqure: 0x4f7fd0, lisere: 0x4f7fd0, repere: 0xb5121b, levier: "selecteur" },
   colosse: { combine: "dalle", piqure: 0xf26419, bourrelets: 0xb04a14, repere: 0xf26419 },
   tribu: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "alu", teinteDecor: 0x6b6470, hautDecor: 0.04, planche: NOIR, bas: ANTHRACITE, portes: ANTHRACITE, sellerie: 0x6a5f57, bourrelets: 0x1f2023, lueur: BLANC_NUIT },
   facteur: { combine: "deux", ecran: "aucun", aerateurs: "ronds", decor: "alu", teinteDecor: 0xa9adb2, hautDecor: 0.034, planche: 0x3b3d42, bas: 0x6c6d70, portes: 0x5b5c60, sellerie: 0x77756f, bourrelets: 0x5f5e5a, lueur: AMBRE },

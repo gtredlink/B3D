@@ -369,6 +369,8 @@ export const SPORTIVES: Record<string, Portrait> = {
     vitres: [[1.513, 0.794], [1.814, 0.980], [2.075, 1.090], [2.337, 1.130], [2.648, 1.113], [2.919, 1.055], [3.080, 0.987], [3.000, 0.950], [2.497, 0.862], [1.844, 0.788]],
     montants: [[2.618, 2.538, 0.050]], porte: 2.698, sansPoignee: true,
     lunette: { dessus: [[-0.100, 1.871], [0.500, 1.811], [0.440, 1.188], [0.280, 0.923], [-0.100, 0.879]] },
+    // Grande écope creusée derrière la portière, hanches arrière larges.
+    ailes: [0.022, 0.09], creux: [[2.96, 0.60, 0.34, 0.17, 0.085], [2.30, 0.50, 0.55, 0.10, 0.030], [3.80, 0.70, 0.40, 0.14, -0.022]], pli: 0.012,
     visage: (o) => {
       const { zone, trait, flanc, cr } = o, caisse = o.ca.couleur;
       // Optique : lame étroite dedans, large et relevée dehors, trait de jour au bord haut.
@@ -377,13 +379,14 @@ export const SPORTIVES: Record<string, Portrait> = {
       zone(-1, { face: [[0.535, 0.548], [0.835, 0.615], [0.963, 0.690], [0.963, 0.735], [0.856, 0.712]], cote }, M.PHARE, 0x555d68);
       trait(-1, [[0.460, 0.552], [0.856, 0.722], [1.006, 0.758]], 0.018, M.PHARE, BLANC, cote);
       for (const [x, y] of [[0.68, 0.618], [0.79, 0.660]] as const) zone(-1, { face: [[x - 0.035, y - 0.020], [x + 0.030, y - 0.006], [x + 0.036, y + 0.024], [x - 0.022, y + 0.010]], cote }, M.PHARE, BLANC);
-      // Bouche en trapèze large et deux grandes prises rectangulaires, séparées par des lames obliques.
-      const coin: Pt[] = [[-0.1, 0.05], [0.34, 0.05], [0.26, 0.46], [-0.1, 0.46]];
-      zone(-1, { face: [[-0.100, 0.200], [0.428, 0.200], [0.589, 0.325], [0.535, 0.345], [-0.100, 0.330]] }, M.PLASTIQUE, NOIR);
-      zone(-1, { face: [[0.599, 0.205], [0.899, 0.215], [0.995, 0.250], [0.995, 0.410], [0.749, 0.385], [0.589, 0.352], [0.642, 0.320]], cote: coin }, M.PLASTIQUE, NOIR);
-      zone(-1, { face: [[-0.100, 0.330], [0.535, 0.345], [0.995, 0.410], [0.995, 0.428], [0.535, 0.366], [-0.100, 0.348]], cote: coin }, M.LAQUE, NOIR);
-      trait(-1, [[0.663, 0.290], [0.963, 0.310]], 0.006, M.LAQUE, 0x3b4048, coin);
-      zone(-1, { cote: [[-0.1, 0.02], [0.60, 0.02], [0.60, 0.160], [-0.1, 0.140]] }, M.LAQUE, GRIS_NOIR);
+      // Face de piste : bouche centrale basse, deux très grandes prises d'angle à lames, joues peintes en biais entre elles.
+      const coin: Pt[] = [[-0.1, 0.05], [0.36, 0.05], [0.28, 0.50], [-0.1, 0.50]];
+      zone(-1, { face: [[-0.100, 0.175], [0.440, 0.175], [0.560, 0.305], [0.500, 0.350], [-0.100, 0.335]] }, M.PLASTIQUE, NOIR);
+      for (const y of [0.225, 0.280]) trait(-1, [[-0.1, y], [0.47, y]], 0.008, M.LAQUE, 0x3b4048);
+      zone(-1, { face: [[0.610, 0.180], [0.960, 0.185], [1.060, 0.250], [1.060, 0.455], [0.770, 0.430], [0.575, 0.355], [0.655, 0.300]], cote: coin }, M.PLASTIQUE, NOIR);
+      for (const y of [0.245, 0.310, 0.375]) trait(-1, [[0.66, y], [1.04, y + 0.022]], 0.008, M.LAQUE, 0x3b4048, coin);
+      zone(-1, { face: [[0.575, 0.375], [0.770, 0.450], [1.060, 0.477], [1.060, 0.497], [0.770, 0.470], [0.560, 0.392]], cote: coin }, M.LAQUE, NOIR);
+      zone(-1, { cote: [[-0.1, 0.02], [0.60, 0.02], [0.60, 0.165], [-0.1, 0.145]] }, M.LAQUE, GRIS_NOIR);
       // Arête du nez en V, d'un phare à l'autre : la tôle est avancée dans `pieces`.
       trait(-1, [[-0.100, 0.470], [0.000, 0.470], [0.471, 0.536]], 0.007, M.PEINTURE, sombre(caisse, 0.6));
       cr.plaque(-1, 0.265, 0.26, 0.050, P.PC_AV);
@@ -396,7 +399,7 @@ export const SPORTIVES: Record<string, Portrait> = {
       flanc(-1, [[2.799, 0.720], [3.080, 0.700], [3.261, 0.500], [3.221, 0.440], [3.080, 0.480]], M.LAQUE, NOIR);
       flanc(-1, [[2.819, 0.745], [3.000, 0.752], [3.181, 0.690], [3.281, 0.520], [3.201, 0.480], [3.060, 0.585]], M.PLASTIQUE, NOIR);
       flanc(-1, [[3.221, 0.440], [3.080, 0.480], [2.718, 0.300], [2.698, 0.270]], M.PEINTURE, sombre(caisse, 0.5));
-      jupe(o, 1.392, 3.341, 0.165);
+      jupe(o, 1.392, 3.341, 0.205);
       // Lunette moteur cadrée de noir.
       zone(1, { dessus: [[-0.100, 1.951], [0.642, 1.871], [0.567, 1.168], [0.353, 0.835], [-0.100, 0.791]] }, M.LAQUE, NOIR);
       // Feux : deux crochets rouges par côté dans un cadre noir anguleux, prises d'air dessous.
@@ -409,16 +412,35 @@ export const SPORTIVES: Record<string, Portrait> = {
       zone(1, { face: [[0.535, 0.565], [0.920, 0.580], [1.100, 0.600], [1.100, 0.680], [0.920, 0.665], [0.578, 0.650]], cote: rect(-0.1, 0.30, 0.4, 0.8) }, M.PLASTIQUE, NOIR);
       trait(1, [[-0.100, 0.790], [0.321, 0.790]], 0.012, M.PEINTURE, sombre(caisse, 0.45));
       zone(1, { face: [[-0.100, 0.050], [1.100, 0.050], [1.100, 0.480], [0.899, 0.430], [0.589, 0.470], [-0.100, 0.455]], cote: [[-0.1, 0], [0.50, 0], [0.36, 0.48], [-0.1, 0.50]] }, M.LAQUE, GRIS_NOIR);
-      zone(1, { face: [[-0.100, 0.200], [0.310, 0.200], [0.268, 0.330], [-0.100, 0.330]] }, M.PLASTIQUE, NOIR);
-      for (const x of [0.36, 0.52, 0.68]) zone(1, { face: rect(x - 0.012, x + 0.012, 0.05, 0.26) }, M.LAQUE, 0x4a5059);
+      // Encadrement unique des quatre sorties centrales.
+      zone(1, { face: [[-0.100, 0.190], [0.300, 0.190], [0.335, 0.265], [0.290, 0.345], [-0.100, 0.345]] }, M.PLASTIQUE, NOIR);
+      for (const x of [0.42, 0.57, 0.72]) zone(1, { face: rect(x - 0.012, x + 0.012, 0.05, 0.26) }, M.LAQUE, 0x4a5059);
       zone(1, { face: [[0.663, 0.395], [0.942, 0.405], [0.942, 0.422], [0.685, 0.412]] }, M.FEU, 0xa3121c);
       cr.plaque(1, 0.665, 0.26, 0.056, P.PC_AR);
     },
     pieces: (o) => {
+      const { so, c, carene, couleur } = o.ca, pt = new THREE.Vector3();
       areteNez(o, 0.075, 0.470, 0.15, 0.62, 0.115);
       for (const d of [3.020, 3.221, 3.422]) bande(o, d, d + 0.05, 0.02, 0.32, 0.012, M.LAQUE, NOIR, 0.10, 3);
-      o.aile(4.338, 4.646, 1.070, 0.942, 0.022, M.LAQUE, NOIR, [0.42], 0.96, 0.004);
-      for (const x of [0.075, 0.185]) o.sortie(x, 0.265, 0.050, 0.05);
+      // Lame avant noire débordante et ses deux dérives d'angle.
+      const bord: THREE.Vector2[] = [];
+      for (let i = -8; i <= 8; i++) { const x = (i / 8) * 0.93, z = carene.surFace(-1, Math.abs(x), 0.16, pt).z; bord.push(new THREE.Vector2(x, -(z - 0.045 * (1 - 0.4 * (i / 8) ** 2)))); }
+      for (let i = 8; i >= -8; i--) { const x = (i / 8) * 0.90, z = carene.surFace(-1, Math.abs(x), 0.16, pt).z; bord.push(new THREE.Vector2(x, -(z + 0.14))); }
+      so.geo(new THREE.ExtrudeGeometry(new THREE.Shape(bord), { depth: 0.022, bevelEnabled: false }).rotateX(-Math.PI / 2), M.PLASTIQUE, 0x17181b, new THREE.Matrix4().makeTranslation(0, 0.108, 0), P.PC_AV);
+      for (const s of [-1, 1]) {
+        so.geo(new THREE.BoxGeometry(0.018, 0.14, 0.24), M.PLASTIQUE, 0x17181b, new THREE.Matrix4().makeTranslation(s * 0.925, 0.175, carene.surFace(-1, 0.90, 0.17, pt).z + 0.07), P.PC_AV);
+        // Lame couleur caisse qui barre l'écope, coiffe noire au-dessus.
+        const p = carene.surFlanc(c.zAv + 3.00, 0.60, pt);
+        so.geo(new THREE.BoxGeometry(0.050, 0.36, 0.055), M.PEINTURE, couleur, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.55, 0, s * -0.05)).setPosition(s * (p.x + 0.035), 0.60, c.zAv + 2.99), P.AUCUN);
+      }
+      // Aileron noir mat sur deux jambes, dérives aux extrémités.
+      o.aile(4.330, 4.640, 1.110, 0.900, 0.024, M.PLASTIQUE, 0x141518, [], 1, 0.006);
+      for (const s of [-1, 1]) {
+        const y = carene.surDessus(c.zAv + 4.45, 0.46, pt).y;
+        so.geo(new THREE.BoxGeometry(0.030, 1.095 - y, 0.12), M.PLASTIQUE, 0x141518, new THREE.Matrix4().makeRotationX(0.45).setPosition(s * 0.46, (1.095 + y) / 2, c.zAv + 4.45), P.AILERON);
+        so.geo(new THREE.BoxGeometry(0.018, 0.105, 0.33), M.PLASTIQUE, 0x141518, new THREE.Matrix4().makeTranslation(s * 0.900, 1.088, c.zAv + 4.49), P.AILERON);
+      }
+      for (const x of [0.070, 0.190]) o.sortie(x, 0.268, 0.052, 0.05);
     },
   },
   sterling: { archesPleines: true,

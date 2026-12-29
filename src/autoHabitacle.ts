@@ -4,6 +4,7 @@ import { geometries, type Caisse, type Geometries } from "./autoCaisse.ts";
 import { M, P, Soupe } from "./autoCoque.ts";
 import { posteSecours } from "./modeleSecours.ts";
 import { interieurDe } from "./interieurs.ts";
+import { signature } from "./habitacleSignatures.ts";
 import { arceauPiste, baquetPiste, combinePiste, type Outils, planchePiste, portePiste, volantPiste } from "./habitaclePiste.ts";
 
 const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, ex = 1, ey = 1, ez = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(ex, ey, ez));
@@ -634,6 +635,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   // Console entre les sièges : elle porte le levier et l'accoudoir.
   so.geo(new THREE.BoxGeometry(Math.min(0.12, wPlancher * 0.17), 0.12, 0.26), M.PLASTIQUE, NOIR, place(0, yPl + 0.18, zOeil + 0.12)); so.geo(new THREE.BoxGeometry(Math.min(0.11, wPlancher * 0.16), 0.17, 0.14), M.PLASTIQUE, NOIR, place(0, yPl + 0.17, zOeil - 0.18));
   }
+
+  if (!piste) signature(it.facade, outils, { xC, yCad, zCad, dw, zB, yB, yPl, zOeil });
 
   // Sièges : assise, dossier galbé à bourrelets, appuie-tête — strictement bornés sous le pavillon/lunette et dans les flancs.
   const appuiTete = (x: number, y: number, z: number, h: number, incl: number) => {

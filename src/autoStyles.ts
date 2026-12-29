@@ -7,7 +7,7 @@ export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | 
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille" | "crampons";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -146,7 +146,7 @@ const MODELES: Record<string, Part> = {
   godai: { pneu: 0.285, montantNoir: true, optique: "felin", feu: "quad_rond", calandre: "large", jante: "multi", echappement: "quad" },
   gransport: { pneu: 0.285, optique: "felin", feu: "quad_rond", calandre: "basse", jante: "vedette", echappement: "quad" },
   sterling: { pneu: 0.285, optique: "lame", feu: "bandeau", calandre: "ovale", jante: "multi", echappement: "quad" },
-  muscle_v8: { pneu: 0.275, jante: "multi", echappement: "quad", calandre: "nid", feu: "tribar", optique: "tribar", priseCapot: false, becquet: true },
+  muscle_v8: { pneu: 0.275, jante: "croisillon", echappement: "quad", calandre: "nid", feu: "tribar", optique: "tribar", priseCapot: false, becquet: true },
   vipere: { pneu: 0.305, priseCapot: true, optique: "quad_rond", feu: "racetrack", calandre: "large", jante: "cinqDouble", echappement: "quad" },
   stingray: { pneu: 0.295, optique: "c8", feu: "c8", calandre: "basse", jante: "vedette", echappement: "central", becquet: true },
   gt3rs: { pneu: 0.305, optique: "oval911", feu: "bandeau", calandre: "basse", jante: "croisillon", echappement: "central" },
@@ -181,7 +181,7 @@ const MODELES: Record<string, Part> = {
   urus: { optique: "y_led", feu: "y_led", calandre: "nid", jante: "multi", pneu: 0.295, baroud: false, echappement: "quad", becquet: true },
   mulet: { optique: "rond", feu: "vertical", calandre: "barres", jante: "fourche", pneu: 0.195, baroud: true, roueSecours: true },
   colosse: { optique: "c_clamp", feu: "vertical", calandre: "large", jante: "six", pneu: 0.315, baroud: false, echappement: "double" },
-  baroudeur: { optique: "c_clamp", feu: "vertical", calandre: "large", jante: "six", pneu: 0.285, baroud: false, echappement: "double" },
+  baroudeur: { optique: "c_clamp", feu: "vertical", calandre: "large", jante: "crampons", pneu: 0.285, baroud: false, echappement: "double" },
   facteur: { optique: "lame", feu: "vertical", calandre: "barres", jante: "tole", pneu: 0.205, echappement: "simple" },
   emissaire: { optique: "lame", feu: "vertical", calandre: "large", jante: "tole", pneu: 0.215, echappement: "simple" },
   emissaire_elec: { optique: "lame", feu: "vertical", calandre: "pleine", jante: "tole", pneu: 0.215 },

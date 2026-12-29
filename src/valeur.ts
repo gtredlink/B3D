@@ -1,13 +1,16 @@
 /** Valeur des véhicules et coût des accidents : une rayure de supercar coûte plus cher qu'une citadine à refaire. */
 import type { EtatDegats } from "./degats.ts";
+import { coteDe, prixDeBase } from "./marche.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
 type Fiche = FicheMoto | FicheVoiture;
 const chevaux = (f: Fiche) => f.couple.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
 
-/** Prix neuf estimé, en euros : gabarit, puissance rapportée à la masse et catégorie. */
+/** Prix à l'état neuf, en euros : celui du marché (`cotes.ts`), sinon une estimation d'après le gabarit, la puissance rapportée à la masse et la catégorie. */
 export function prixVehicule(f: Fiche): number {
+  const cote = coteDe("carrosserie" in f.visuel ? "voiture" : "moto", f.id);
+  if (cote) return prixDeBase(cote);
   if (f.prix) return f.prix;
   const ch = chevaux(f), rapport = ch / (f.masse / 1000);
   if (!("carrosserie" in f.visuel)) {

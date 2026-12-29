@@ -12,7 +12,7 @@ import type { Commandes, Vehicule } from "./vehicule.ts";
 
 export const NOM_CONDUITE_AUTO = "Conduite autonome supervisée";
 /** Modèles qui la proposent, en option au garage. */
-export const MODELES_AUTONOMES: ReadonlySet<string> = new Set(["electrique", "plaid", "foudre_x", "monolithe", "eclair_sr", "eclair_y", "eclair_r2"]);
+export const MODELES_AUTONOMES: ReadonlySet<string> = new Set(["electrique", "arc_perf", "plaid", "foudre_x", "monolithe", "eclair_sr", "eclair_y", "eclair_r2"]);
 
 export const SUPERVISION = {
   /** Secondes de route sans geste avant le rappel, puis avant l'alerte, puis avant le ralentissement. */
@@ -46,7 +46,7 @@ interface Point { x: number; z: number; s: number; v: number; route: number; car
 interface Croisement {
   s: number; sFin: number; noeud: number; route: number; sens: 1 | -1; suite: { route: number; sens: 1 | -1 }; passage: Passage;
   /** Divergence ou insertion d'autoroute : ni ligne ni priorité. */
-  pleineVoie: boolean; insertion: boolean; engage: boolean; accorde: boolean; attente: number;
+  pleineVoie: boolean; insertion: boolean; tourne: -1 | 0 | 1; giratoire: boolean; engage: boolean; accorde: boolean; attente: number;
 }
 
 const tourner = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -77,6 +77,12 @@ export class ConduiteAuto {
   get active() { return this.etat !== "coupee"; }
   /** Place libre jusqu'au premier véhicule sur la trajectoire (m). */
   private precede = Infinity;
+  /** Qui l'on suit : le plus proche sur la trajectoire, et son allure (m/s). */
+  private meneur: Usager | null = null; private vMeneur = 0;
+  /** Écart visé avec la file de droite : 0 pour y rester ou y revenir, négatif à gauche pour dépasser ou contourner. */
+  private ecartVise = 0; private derriere = 0; private contourne: Usager | null = null;
+  /** -1 à gauche, 1 à droite, 0 éteint. */
+  clignotant: -1 | 0 | 1 = 0;
   private abandon = false;
   /** Arrêt faute de réponse du conducteur : feux de détresse jusqu'à ce qu'il reprenne la main. */
   get detresse() { return this.abandon && this.active; }
@@ -114,16 +120,71 @@ export class ConduiteAuto {
     if (v.rapport < 0) return "en marche arrière";
     this.trafic = ctx.trafic; this.but = ctx.destination ? { x: ctx.destination.x, z: ctx.destination.z } : null;
     const r = this.planifier(v, ctx); if (r) return r;
-    this.etat = "active"; this.gestes = 0; this.base = volant; this.appui = 0; this.frein = 0; this.pedale = 0; this.accel = 0; this.integre = 0; this.arrete = 0; this.avis = [];
+    this.etat = "active"; this.gestes = 0; this.base = volant; this.appui = 0; this.frein = 0; this.pedale = 0; this.accel = 0; this.integre = 0; this.arrete = 0; this.avis = []; this.rentrer(); this.clignotant = 0;
     this.xAvant = v.x; this.zAvant = v.z; this.uAvant = v.u; this.regul.arreter(); this.regul.ecart = 2;
     return "";
   }
 
   couper(raison = "") {
     if (!this.active) return;
-    this.etat = "coupee"; this.points = []; this.croisements = []; this.fin = null; this.regul.arreter(); this.trafic?.reserver(null);
+    this.etat = "coupee"; this.points = []; this.croisements = []; this.fin = null; this.clignotant = 0; this.rentrer(); this.regul.arreter(); this.trafic?.reserver(null);
     if (raison) this.dire(`Conduite autonome coupée : ${raison}. Reprenez la main`, "orange", 3.5);
   }
+
+  private rentrer() { this.ecartVise = 0; this.derriere = 0; this.contourne = null; }
+
+  /**
+   * Dépassement sur une route à plusieurs files, et contournement d'un véhicule immobilisé ailleurs. Tourne après `obstacles`, qui dit qui l'on suit.
+   * On n'engage rien près d'un carrefour ou d'une sortie, ni sans place à gauche : à la moindre gêne, on reste derrière.
+   */
+  private doubler(v: Vehicule, usagers: readonly Usager[], sIci: number, dt: number) {
+    const P = this.points[this.ici], t = this.trafic!, r = t.troncon(P.route), demi = v.gabarit.demiLongueur, files = !!r.terrePlein || (r.voies >= 4 && !r.sensUnique);
+    // Prochain endroit où il faut être à droite : ligne, sortie ou arrivée. Les raccords d'autoroute sans bifurcation n'en sont pas.
+    const suivant = this.croisements.find((c) => c.sFin > sIci && (!c.pleineVoie || !!t.troncon(c.suite.route).bretelle || !t.troncon(c.suite.route).terrePlein));
+    const reste = Math.min(suivant ? suivant.s - sIci : Infinity, this.fin ? this.fin.s - sIci : Infinity), u = v.u;
+    /** Place d'un usager par rapport à nous : devant (m), et en travers depuis notre file de droite (m). */
+    const place = (o: Usager) => {
+      const lo = (o.x - v.x) * Math.sin(v.cap) - (o.z - v.z) * Math.cos(v.cap), q = this.en(sIci + Math.max(-20, lo)), base = (o.z - q.z) * Math.sin(q.cap) + (o.x - q.x) * Math.cos(q.cap) + this.decale;
+      return { lo, la: base, vo: o.vx * Math.sin(q.cap) - o.vz * Math.cos(q.cap) };
+    };
+    const voisins = usagers.filter((o) => Math.abs((o.y ?? v.y) - v.y) < 4 && Math.abs(o.x - v.x) < 180 && Math.abs(o.z - v.z) < 180);
+    /** Rien dans la bande qui commence à `lat`, ni devant, ni à côté, ni qui arrive de derrière. */
+    const libre = (lat: number, devant: number, sauf?: Usager) => !voisins.some((o) => {
+      if (o === sauf) return false;
+      const e = place(o); if (Math.abs(e.la - lat) > v.gabarit.demiLargeur + o.dl + 0.7) return false;
+      const jeu = Math.abs(e.lo) - demi - o.dL;
+      return e.lo > 0 ? jeu < devant && e.vo < u + 1 : jeu < 6 + Math.max(0, e.vo - u) * 4.5;
+    });
+    if (this.ecartVise < 0) {
+      if (this.contourne) {
+        const o = this.contourne, e = place(o);
+        // Passé, reparti ou enlevé : on se rabat.
+        if (!usagers.includes(o) || e.lo < -(demi + o.dL + 2.5) || Math.abs(e.vo) > 2) this.rentrer();
+        return;
+      }
+      const lent = voisins.some((o) => { const e = place(o); return Math.abs(e.la) < 1.8 && e.lo > -(demi + o.dL + 4 + u * 0.4) && e.lo < 45 + u * 1.5 && e.vo < u + 1; });
+      if (!files || reste < 260 + u * 6 || !lent) this.rentrer();
+      return;
+    }
+    const o = this.meneur; if (!o || this.etat === "arret" || Math.abs(this.decale) > 0.3) { this.derriere = 0; return; }
+    const limite = this.limiteDe(P.route, this.sensDe(P.route), 0, false);
+    if (files) {
+      const gene = this.vMeneur < Math.min(P.v, limite) - 3 && this.precede < 25 + u * 2.2;
+      this.derriere = gene ? this.derriere + dt : 0;
+      const gauche = r.terrePlein ? -3.5 : -0.24 * r.largeur;
+      if (this.derriere > 1.2 && reste > 500 + u * 8 && libre(gauche, 40 + u * 1.5)) { this.ecartVise = gauche; if (u < 3 && this.vMeneur < 0.5) this.contourne = o; }
+      return;
+    }
+    // Immobilisé depuis un moment, et pas dans la file d'un feu ou d'un carrefour.
+    this.derriere = this.vMeneur < 0.3 && u < 0.6 && this.precede < 10 ? this.derriere + dt : 0;
+    const file = voisins.some((q) => { if (q === o) return false; const e = place(q); return Math.abs(e.la) < 1.6 && e.lo > 0 && e.lo < 30; });
+    if (this.derriere < 5 || r.sensUnique || file || reste < 45) return;
+    const e = place(o), ecart = e.la - o.dl - v.gabarit.demiLargeur - 0.7, enFace = voisins.some((q) => { if (q === o) return false; const f = place(q); return f.lo > -4 && f.lo < 150 && f.la < -0.5 && f.vo < 1; });
+    // La chaussée doit être assez large pour passer sans mordre le bas-côté d'en face.
+    if (ecart > -0.2 || t.voieDroite(P.route) + ecart - v.gabarit.demiLargeur < -r.largeur / 2 + 0.2 || enFace || !libre(ecart, 25, o)) return;
+    this.ecartVise = ecart; this.contourne = o; this.dire("Véhicule arrêté : la voiture le contourne", "blanc", 2.5);
+  }
+  private sensDe(route: number): 1 | -1 { return this.croisements.find((c) => c.route === route)?.sens ?? this.sens; }
 
   /** Repart de la place actuelle : itinéraire vers la destination s'il y en a une, sinon la route. */
   private planifier(v: Vehicule, ctx: ContexteAuto): string {
@@ -201,7 +262,9 @@ export class ConduiteAuto {
       const suite = this.choisir(), noeud = t.noeudAuBout(this.route, this.sens);
       if (!suite || !noeud) { this.fin = { s: dernier.s, texte: this.etapes ? "La suite de l'itinéraire n'est pas praticable : reprenez la main" : "Fin de la route : reprenez la main" }; return; }
       const passage = t.trajet(this.route, this.sens, suite), pleineVoie = noeud.voie !== undefined, r = t.troncon(this.route);
-      const c: Croisement = { s: dernier.s, sFin: 0, noeud: noeud.id, route: this.route, sens: this.sens, suite, passage, pleineVoie, insertion: pleineVoie && r.bretelle === "entree" && !r.acces, engage: false, accorde: false, attente: 0 };
+      const c: Croisement = { s: dernier.s, sFin: 0, noeud: noeud.id, route: this.route, sens: this.sens, suite, passage, pleineVoie, insertion: pleineVoie && r.bretelle === "entree" && !r.acces, engage: false, accorde: false, attente: 0, tourne: 0, giratoire: !!noeud.giratoire };
+      const n0 = passage.x.length - 1, a0 = Math.atan2(passage.x[1] - passage.x[0], -(passage.z[1] - passage.z[0])), a1 = Math.atan2(passage.x[n0] - passage.x[n0 - 1], -(passage.z[n0] - passage.z[n0 - 1])), vire = tourner(a1 - a0);
+      c.tourne = pleineVoie ? (t.troncon(suite.route).bretelle && !r.bretelle ? 1 : r.bretelle === "entree" ? -1 : 0) : Math.abs(vire) > 0.6 ? (vire > 0 ? 1 : -1) : 0;
       const v = Math.min(passage.vmax, this.limiteDe(this.route, this.sens, t.bornesDe(this.route, this.sens).ligne, ctx.pluie), this.limiteDe(suite.route, suite.sens, t.bornesDe(suite.route, suite.sens).debut, ctx.pluie));
       for (let i = 1; i < passage.x.length; i++) {
         const n = Math.max(1, Math.ceil((passage.s[i] - passage.s[i - 1]) / PAS_TRACE));
@@ -278,11 +341,13 @@ export class ConduiteAuto {
       const dx = o.x - v.x, dz = o.z - v.z;
       if (Math.abs(dx) > portee + 20 || Math.abs(dz) > portee + 20 || Math.abs((o.y ?? v.y) - v.y) > 4 + Math.hypot(dx, dz) * 0.1) continue;
       // Nez, milieu et queue : un car qui tourne dépasse de la file bien avant que son milieu n'y soit.
+      // Un véhicule en panne ou accidenté : on s'arrête plus loin, pour pouvoir le contourner.
+      const recul = o.libre > 0 || o.detresse ? 2.5 : 0;
       const bout = Math.max(0, o.dL - o.dl), so = Math.sin(o.cap), co = -Math.cos(o.cap);
       for (const k of bout > 0.3 ? [-1, 0, 1] : [0]) {
         const q = surTrace(o.x + so * bout * k, o.z + co * bout * k, v.gabarit.demiLargeur + o.dl + 0.3);
-        if (q && q.s > sIci + 0.5) this.precede = Math.min(this.precede, q.s - sIci - demi - o.dl);
-        if (q && q.s > sIci + 0.5) retenir(q.s - sIci - demi - o.dl, Math.max(0, o.vx * q.tx + o.vz * q.tz));
+        if (q && q.s > sIci + 0.5 && q.s - sIci - demi - o.dl < this.precede) { this.precede = q.s - sIci - demi - o.dl; this.meneur = o; this.vMeneur = o.vx * q.tx + o.vz * q.tz; }
+        if (q && q.s > sIci + 0.5) retenir(q.s - sIci - demi - o.dl - recul, Math.max(0, o.vx * q.tx + o.vz * q.tz));
       }
       // Celui qui traverse à un carrefour : là où il sera quand on y passera. Ailleurs, sa ligne droite ne dit rien de la route qu'il suit.
       const vit = Math.hypot(o.vx, o.vz);
@@ -310,7 +375,7 @@ export class ConduiteAuto {
       if (D > 300) break;
       const inv: Invite = { route: c.route, sens: c.sens, attente: c.attente, suite: c.suite, passage: c.passage, x: v.x, z: v.z, y: v.y, cap: v.cap, vit: v.u, dl: v.gabarit.demiLargeur, dL: demi };
       // Visée un bon mètre avant la ligne : la voiture finit toujours par glisser un peu au-delà.
-      const arret = Math.sqrt(2 * FREIN_PREVU * Math.max(0, D - 1.4));
+      const arret = Math.sqrt(2 * FREIN_PREVU * Math.max(0, D - 2));
       if (c.pleineVoie) {
         if (c.insertion && D < 150) {
           const avis = ctx.trafic.creneauPour(inv, c.noeud, D);
@@ -389,8 +454,9 @@ export class ConduiteAuto {
     const loin = sIci + 60 + (v.u * v.u) / FREIN_PREVU;
     for (let i = this.ici; i < P.length && P[i].s < loin; i++) vise = Math.min(vise, Math.sqrt(P[i].v ** 2 + 2 * FREIN_PREVU * Math.max(0, P[i].s - sIci - 1)));
     if (this.fin) vise = Math.min(vise, Math.sqrt(2 * 1.2 * Math.max(0, this.fin.s - sIci)));
-    this.precede = Infinity;
+    this.precede = Infinity; this.meneur = null;
     const obs = this.obstacles(v, ctx.usagers, sIci);
+    this.doubler(v, ctx.usagers, sIci, dt);
     vise = Math.min(vise, obs.v, this.carrefours(v, ctx, sIci, dt));
     // Le carrefour accordé, ou en cours de traversée, est annoncé à la circulation.
     const pris = this.croisements.find((c) => !c.pleineVoie && c.sFin > sIci - v.gabarit.demiLongueur && (c.engage || c.accorde) && c.s - sIci < 25);
@@ -399,16 +465,22 @@ export class ConduiteAuto {
     if (vise < 0.4) vise = 0;
 
     // Volant : on vise un point devant soi ; une voiture restée sur la file de gauche n'en revient que si la droite est libre.
-    if (Math.abs(this.decale) > 0.05 && v.u > 3 && !this.points[this.ici].carrefour) {
-      const sc = Math.sin(v.cap), cc = Math.cos(v.cap);
-      const genant = ctx.usagers.some((o) => { const dx = o.x - v.x, dz = o.z - v.z, lo = dx * sc - dz * cc, la = dx * cc + dz * sc; return lo > -25 && lo < 25 && Math.abs(la + this.decale) < 2.2; });
-      if (!genant) this.decale -= borne(this.decale, -0.9 * dt, 0.9 * dt);
+    const vers = this.ecartVise - this.decale;
+    if (vers !== 0 && (v.u > 3 || this.contourne) && !this.points[this.ici].carrefour) {
+      const sc = Math.sin(v.cap), cc = Math.cos(v.cap), loinDevant = 12 + v.u * 0.6;
+      const genant = vers > 0 && ctx.usagers.some((o) => { const dx = o.x - v.x, dz = o.z - v.z, lo = dx * sc - dz * cc, la = dx * cc + dz * sc; return o !== this.contourne && lo > -(v.gabarit.demiLongueur + o.dL + 4) && lo < loinDevant && la > 0.8 && Math.abs(la - vers) < 2.2; });
+      const pas = (this.contourne ? 2.5 : 0.9) * dt; if (!genant) this.decale += borne(vers, -pas, pas);
     }
-    const avance = borne(3 + 0.55 * v.u, 4.5, 26), but = this.en(sIci + avance), pres = this.en(sIci);
+    const virage = this.croisements.find((c) => c.sFin > sIci && (c.tourne || c.giratoire) && c.s - sIci < (c.pleineVoie ? 160 : 45));
+    this.clignotant = Math.abs(vers) > 0.6 ? (vers < 0 ? -1 : 1) : virage ? (virage.giratoire ? (virage.engage && sIci > (virage.s + virage.sFin) / 2 ? 1 : virage.tourne) : virage.tourne) : 0;
+    const pres = this.en(sIci), aPrendre = this.contourne ? Math.abs((v.z - pres.z) * Math.sin(pres.cap) + (v.x - pres.x) * Math.cos(pres.cap)) : 0;
+    // Contournement : volant à fond et au pas tant que l'écart n'est pas pris.
+    if (this.contourne) vise = Math.min(vise, aPrendre > 0.7 ? 1.6 : 5);
+    const avance = aPrendre > 0.7 ? 2.6 : borne(3 + 0.55 * v.u, 4.5, 26), but = this.en(sIci + avance);
     const dx = but.x - v.x, dz = but.z - v.z, angle = Math.atan2(dx * Math.cos(v.cap) + dz * Math.sin(v.cap), dx * Math.sin(v.cap) - dz * Math.cos(v.cap));
     const travers = (v.z - pres.z) * Math.sin(pres.cap) + (v.x - pres.x) * Math.cos(pres.cap);
     if (v.u > 3) this.integre = borne(this.integre - travers * dt * 0.0012, -0.012, 0.012);
-    const courbure = (2 * Math.sin(angle)) / Math.max(3, Math.hypot(dx, dz)) + this.integre;
+    const courbure = (2 * Math.sin(angle)) / Math.max(aPrendre > 0.7 ? 1 : 3, Math.hypot(dx, dz)) + this.integre;
     const fiche = v.fiche as unknown as { empattement: number; braquage: number }, butee = (v as unknown as { butee?: number }).butee ?? fiche.braquage;
     const direction = borne(Math.atan(courbure * (fiche.empattement + 0.0035 * v.u * v.u)) / Math.max(0.02, butee), -1, 1);
 
@@ -427,7 +499,7 @@ export class ConduiteAuto {
     this.regul.consigne = Math.max(1, vise * 3.6);
     const neutre = { ...cmd, gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction };
     if (!this.regul.actif && !this.regul.enUrgence) { if (!this.regul.reprendre(v, 0)) this.regul.couper(); }
-    const r = this.regul.conduire(neutre, v, dt, ctx.usagers, ctx.voie);
+    const r = this.regul.conduire(neutre, v, dt, this.contourne ? ctx.usagers.filter((o) => o !== this.contourne) : ctx.usagers, ctx.voie);
     this.regul.avis = "";
     const trop = v.u - vise;
     let decel = trop > 0.25 ? Math.min(FREIN_DOUX, (trop > 0.8 ? FREIN_PREVU * 0.7 : 0) + trop * 0.8) : 0;
