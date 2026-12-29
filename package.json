@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "vehicule": "node outils/vehicules.ts",
     "miniatures": "node outils/miniatures.mjs",
-    "test": "node --test --test-concurrency=3 tests/*.test.ts"
+    "test": "node --import ./tests/graine.ts --test --test-concurrency=3 tests/*.test.ts"
   },
   "dependencies": {
     "@fontsource/vt323": "^6.0.0",

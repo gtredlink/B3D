@@ -46,7 +46,7 @@ const TEMPERAMENTS: Record<string, SpecPetarades> = {
   kaminari: VIEUX_TURBO, godai34: VIEUX_TURBO, saetta: VIEUX_TURBO, rallye: { ...VIEUX_TURBO, chance: 0.4 },
   berlinette250: MODERNE, alcyon: { ...MODERNE, chance: 0.14, coups: 1, passage: 0.12, flamme: 0.45 }, fleuret430: { ...ATMO, force: 0.44, chance: 0.22, coups: 2, passage: 0.14, flamme: 0.65 }, sylphe: { ...ATMO, force: 0.28, chance: 0.12, coups: 1, passage: 0.04, flamme: 0.35 }, cantata: { ...CARBURATEURS, force: 0.42, chance: 0.4, coups: 2 }, berlinette: CARBURATEURS, bronco68: { ...CARBURATEURS, force: 0.5 }, kitsune_240: CARBURATEURS, tarn1800: CARBURATEURS, chamois: { ...CARBURATEURS, chance: 0.25, coups: 1 },
   hachi: { ...CARBURATEURS, chance: 0.25 }, griffe19: { ...CARBURATEURS, chance: 0.22 }, tarn16s: { ...CARBURATEURS, chance: 0.22 }, isar23: { ...CARBURATEURS, chance: 0.25 }, heritage: ATMO,
-  zephyr_r: MODERNE, altair: MODERNE, gti: MODERNE, m4: MODERNE, kitsune: MODERNE, godai: MODERNE, quadri: MODERNE, avant_rs: MODERNE, corsaire: MODERNE, sterling: MODERNE, endurance: MODERNE, urus: MODERNE, vipere: MODERNE,
+  zephyr_r: MODERNE, altair: MODERNE, gti: MODERNE, m4: MODERNE, kitsune: MODERNE, godai: MODERNE, quadri: MODERNE, avant_rs: MODERNE, corsaire: MODERNE, sterling: MODERNE, bramwell_s: { ...MODERNE, force: 0.52, chance: 0.35, coups: 3, passage: 0.28, repos: 5.5, flamme: 0.45 }, belgrave: { ...MODERNE, force: 0.42, chance: 0.20, coups: 2, passage: 0.22, repos: 7, flamme: 0.35 }, endurance: MODERNE, urus: MODERNE, vipere: MODERNE,
   isar343: ATMO, gt3rs: ATMO, supercar: ATMO, gransport: ATMO, tempete: ATMO, belcanto: ATMO, stingray: ATMO, muscle_v8: ATMO, kitsune_370: { ...ATMO, chance: 0.1 }, tarn28: { ...ATMO, chance: 0.12 }, tarn32: ATMO,
 };
 /** Motos : carburateurs d'époque, sportives, gros monos et bicylindres. Les petites cylindrées, les routières et les deux-temps restent sages. */
@@ -55,7 +55,11 @@ for (const id of ["quatuor750", "goeland900", "caravane750", "guepier600", "prim
 for (const id of ["sportive", "r1_cp4", "panigale_v4", "pelerin", "gypaete", "hobereau", "circaete", "aspic", "supersport600", "daytona", "hayase900", "triple", "guepard", "bourdon"]) MOTOS_A_FLAMMES[id] = SPORTIVE;
 MOTOS_A_FLAMMES.ouragan = { ...SPORTIVE, force: 0.5, chance: 0.22, passage: 0.18, flamme: 0.8 };
 for (const id of ["supermotard", "chacal", "hyper950", "mono500", "butor500", "roadster", "autour", "merle", "vagabonde", "trail", "brightway", "fleetway", "coyote", "custom", "mammouth", "goliath"]) MOTOS_A_FLAMMES[id] = GROS_COUPS;
-export const petaradesDe = (id: string): SpecPetarades | null => TEMPERAMENTS[id] ?? MOTOS_A_FLAMMES[id] ?? null;
+const TEMPERAMENTS_SPORT: Record<string, SpecPetarades> = {
+  bramwell_s: { ...MODERNE, force: 0.68, chance: 0.72, coups: 4, passage: 0.35, repos: 2.5, flamme: 0.55 },
+  belgrave: { ...MODERNE, force: 0.50, chance: 0.36, coups: 3, passage: 0.26, repos: 4.5, flamme: 0.40 },
+};
+export const petaradesDe = (id: string, sport = false): SpecPetarades | null => (sport ? TEMPERAMENTS_SPORT[id] : undefined) ?? TEMPERAMENTS[id] ?? MOTOS_A_FLAMMES[id] ?? null;
 export const VOITURES_A_FLAMMES = Object.keys(TEMPERAMENTS), MOTOS_FLAMMES = Object.keys(MOTOS_A_FLAMMES);
 
 /** Motos à commande de boîte assistée : on monte les rapports gaz ouverts, l'allumage coupé quelques centièmes. Les autos à double embrayage au tempérament vif le font aussi ; les autres gardent leur seul « prrout » (`petDsg`, son.ts). */

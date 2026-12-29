@@ -3403,7 +3403,7 @@ function avancer(dt: number) {
   noterTrace();
   if ((timerMemo += dt) >= 3) { timerMemo = 0; releverMobilier(); sauverPositionCourante(); }
   effetsRoues(dte);
-  const petards = petaradesDe(v.fiche.id);
+  const petards = petaradesDe(v.fiche.id, !aides.boiteAuto || aides.modeBoite === "sport");
   if (v !== vehiculePetarades) { vehiculePetarades = v; petarades.refroidir(); rapportPetarades = v.rapport; }
   const monte = v.rapport > rapportPetarades && rapportPetarades > 0, shifter = aShifter(v.fiche), cracheur = (v === moto ? modeleMoto : modeleVoiture).flammes;
   if (monte && shifter && !v.panneSeche && !v.chute) {

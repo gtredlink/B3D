@@ -234,6 +234,12 @@ const MODELES: readonly Modele[] = [
     ch: 800, masse: 1630, L: 4.66, l: 1.97, h: 1.28, scx: 0.83, emp: 2.72, regime: 1.22, grip: 1.14, finale: 0.88, visuel: { carrosserie: "coupe", couleur: 0xa3121f, jantes: ALU }, plus: { appuiAero: 0.9, emport: PETIT, passagers: 1 } },
   { ref: "MUSCLE_V8", id: "sterling", nom: "Sterling V8", categorie: "GT", architecture: "V8 4.0 biturbo • Propulsion", description: "L'élégance britannique avec la voix d'un orage.",
     ch: 535, masse: 1605, L: 4.465, l: 1.942, h: 1.273, emp: 2.704, grip: 1.08, finale: 0.9, visuel: { carrosserie: "coupe", couleur: 0x1f5c3e, jantes: NOIR }, plus: { emport: PETIT, passagers: 1 } },
+  { ref: "MUSCLE_V8", id: "bramwell_s", nom: "Bramwell S", categorie: "Sportive", architecture: "V8 4.0 biturbo • Propulsion", description: "Coupé deux places aux ailes musclées : V8 4.0 biturbo de 680 ch et 800 N·m, capot ajouré, becquet arrière et quatre sorties rageuses.",
+    ch: 680, masse: 1670, L: 4.495, l: 1.980, h: 1.275, emp: 2.705, roue: 0.348, grip: 1.12, finale: 0.92, scx: 0.72, visuel: { carrosserie: "coupe", couleur: 0x8e969e, aileron: true, jantes: 0x22252a },
+    plus: { prix: 225000, reservoir: 73, ralenti: 680, zoneRouge: 6800, rupteur: 7000, appuiAero: 0.22, turbo: { boost: 1.2, tempsReponse: 0.26, seuilRpm: 1900 }, emport: PETIT, passagers: 1 } },
+  { ref: "MUSCLE_V8", id: "belgrave", nom: "Belgrave GT", categorie: "GT", architecture: "V8 4.0 biturbo • Propulsion", description: "Grand coupé 2+2 à l'interminable capot : V8 4.0 biturbo de 680 ch et 800 N·m, habitacle cuir et souffle souverain.",
+    ch: 680, masse: 1788, L: 4.725, l: 1.980, h: 1.295, emp: 2.805, roue: 0.350, grip: 1.09, finale: 0.90, scx: 0.72, visuel: { carrosserie: "coupe", couleur: 0x0f4938, jantes: 0xc4cad2 },
+    plus: { prix: 240000, reservoir: 78, ralenti: 650, zoneRouge: 6800, rupteur: 7100, appuiAero: 0.08, turbo: { boost: 1.1, tempsReponse: 0.28, seuilRpm: 1950 }, emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 110 }, passagers: 3 } },
   // --- Muscle
   { ref: "MUSCLE_V8", id: "vipere", nom: "Vandale 717", categorie: "Muscle", architecture: "V8 6.2 compresseur • Propulsion", description: "717 ch sur les roues arrière. Doser l'accélérateur n'est pas facultatif.",
     ch: 717, masse: 1995, L: 5.027, l: 1.923, h: 1.461, scx: 0.923, emp: 2.946, roue: 0.355, grip: 1.05, finale: 0.8, visuel: { carrosserie: "muscle", couleur: 0x583a8a, bandes: NOIR, aileron: true, jantes: NOIR } },

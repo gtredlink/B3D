@@ -62,7 +62,7 @@ export class BattementAbs {
   suivre(t: number, b: BruitFrein, muet: boolean, sec = 1) {
     this.rythme.frequency.setTargetAtTime(b.cadence, t, 0.05);
     this.niveau.gain.setTargetAtTime(muet ? 0 : b.battement * 0.34, t, b.battement > 0.05 ? 0.025 : 0.07);
-    this.cri.gain.setTargetAtTime(muet ? 0 : b.battement * CRI_ABS * sec, t, 0.03);
+    this.cri.gain.setTargetAtTime(muet ? 0 : b.battement * CRI_ABS * sec * (b.cadence < 20 ? 0.68 : 1), t, 0.03);
     if (b.battement < 0.05) { this.suivant = 0; return; }
     if (t < this.suivant - 0.02) return;
     const T = 1 / b.cadence, d = Math.max(t, this.suivant), haut = 0.94 + 0.12 * Math.random();

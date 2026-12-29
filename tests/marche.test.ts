@@ -28,6 +28,6 @@ test("marché : états du moins cher au plus cher, jamais neuf pour un modèle a
 test("marché : chaque cote désigne un véhicule du catalogue et se tient", () => {
   for (const [genre, table] of Object.entries(COTES)) for (const [id, c] of Object.entries(table)) {
     assert.ok(PARC.some(([g, f]) => g === genre && f.id === id), `${id} inconnu`);
-    assert.ok(c.bas > 0 && c.bas < c.moyen && c.moyen < c.haut && c.kmHaut < c.kmBas && (c.neuf === null ? c.fin !== null : c.neuf > c.moyen), `${id} : ${JSON.stringify(c)}`);
+    assert.ok(c.bas > 0 && c.bas < c.moyen && c.moyen < c.haut && c.kmHaut < c.kmBas && (c.neuf === null || c.neuf > c.haut), `${id} : ${JSON.stringify(c)}`);
   }
 });

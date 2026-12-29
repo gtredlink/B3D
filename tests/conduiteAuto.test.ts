@@ -158,6 +158,17 @@ test("conduite autonome : sur autoroute, elle double un véhicule lent puis se r
   assert.ok(Math.abs(ecartDe(b)) < 0.2 && b.v.u < 25, `écart ${virgule(ecartDe(b))}, ${virgule(b.v.u * 3.6)} km/h`);
 });
 
+test("conduite autonome : autoroute chargée, elle double sans choc ni aller-retour entre les files", () => {
+  const b = banc("autoroute", null, 45, "arc_perf", 100); assert.equal(b.auto.engager(b.v, b.ctx), "");
+  const vise = () => (b.auto as unknown as { ecartVise: number }).ecartVise; let avant = 0, quand = -9, n = 0;
+  while (b.t < 75) {
+    b.pas(b.auto.etat === "rappel" ? { direction: 0.3 } : {}); assert.ok(b.auto.active, b.avis.join(" ; "));
+    if (vise() !== avant) { assert.ok(b.t - quand > 1, `change d'avis en ${virgule(b.t - quand)} s, t = ${virgule(b.t)}`); quand = b.t; avant = vise(); n++; }
+    for (const o of b.trafic.usagers) assert.ok(Math.abs((o.y ?? b.v.y) - b.v.y) > 2.5 || !touche(b.v, o), `choc, t = ${virgule(b.t)}`);
+  }
+  assert.ok(n >= 1 && n <= 8, `${n} changements`);
+});
+
 test("conduite autonome : sur une route à double sens, elle contourne un véhicule immobilisé quand personne n'arrive en face", () => {
   const b = banc("corniche-est", null); assert.equal(b.auto.engager(b.v, b.ctx), "");
   while (b.t < 8) b.pas();

@@ -1,3 +1,4 @@
+import { coteDe } from "../src/marche.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chocs } from "../src/chocs.ts";
@@ -184,6 +185,6 @@ test("circulation : hybrides courantes, et surtout parmi les taxis", () => {
 });
 
 test("on croise surtout des modèles courants : les exclusifs restent très rares", () => {
-  const S = TYPES.reduce((s, g) => s + g.part, 0), part = (f: (p: number) => boolean) => TYPES.reduce((s, g) => { const v = g.fiche && !g.deux && VOITURES.find((q) => q.id === g.fiche); return s + (v && f(prixVehicule(v)) ? g.part : 0); }, 0) / S;
+  const S = TYPES.reduce((s, g) => s + g.part, 0), part = (f: (p: number) => boolean) => TYPES.reduce((s, g) => { const v = g.fiche && !g.deux && VOITURES.find((q) => q.id === g.fiche); return s + (v && f(coteDe("voiture", v.id)?.neuf ?? coteDe("voiture", v.id)?.moyen ?? prixVehicule(v)) ? g.part : 0); }, 0) / S;
   assert.ok(part((p) => p > 90e3) < 0.012, `${(100 * part((p) => p > 90e3)).toFixed(2)} % de plus de 90 000 €`); assert.ok(part((p) => p < 45e3) > 0.72, `${(100 * part((p) => p < 45e3)).toFixed(0)} % de courantes`);
 });

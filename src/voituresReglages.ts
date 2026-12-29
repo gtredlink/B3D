@@ -119,6 +119,8 @@ export const REGLAGES: Record<string, Reglage> = {
   criquet: { annonce: 263, masse: 530, ch: 282, avant: 0.46, grip: 1.125, long: 0.861, motricite: 1.5, scx: 0.983 },
   kitsune_240: { annonce: 132, boite: 5, regimes: [6800, 7000], courbe: [[0, 85], [1000, 125], [2500, 163], [4400, 178], [5000, 174], [5600, 165.6], [6500, 136], [7000, 112], [7400, 65]], ch: 127, grip: 0.905, long: 0.941, scx: 0.73 },
   sterling: { boite: 8, masse: 1630, ch: 509, nm: 684, plein: 2100, avant: 0.49, grip: 0.946, long: 1.002, motricite: 1.117, scx: 0.795, doubleEmbrayage: true },
+  bramwell_s: { boite: 8, croisiere: 2050, masse: 1670, ch: 680, nm: 800, plein: 2100, avant: 0.50, grip: 1.04, long: 0.91, motricite: 1.13, scx: 0.90, doubleEmbrayage: true },
+  belgrave: { boite: 8, croisiere: 2000, masse: 1788, ch: 680, nm: 800, plein: 2100, avant: 0.52, grip: 0.99, long: 0.91, motricite: 1.15, scx: 0.86, doubleEmbrayage: true },
   gti: { annonce: 320, croisiere: 2550, ch: 294, avant: 0.58, grip: 0.961, long: 1.061, bride: 250 },
   taxi_diesel: { annonce: 136, ch: 139, grip: 0.887, long: 1.13, scx: 0.659 },
   plaid: { nm: 2113, avant: 0.48, grip: 0.92, long: 0.914, motricite: 1.032, bride: 322 },

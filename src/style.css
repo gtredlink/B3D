@@ -834,6 +834,14 @@ body:has(#menu:not([hidden])) #message { visibility: hidden; }
   #carte-legende { flex-direction: column; overflow: hidden auto; min-height: 0; } #carte-legende button { min-height: 32px !important; }
   #plein-paysage { display: none; }
 }
+/* Paysage au téléphone : logo et boutons sur une seule rangée, les réglages gagnent la moitié de l'écran */
+@media (max-height: 500px) and (orientation: landscape) {
+  #menu .panneau { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; column-gap: .9rem; padding-top: .7rem; } #menu .panneau > * { grid-column: 1 / -1; }
+  #menu .panneau > header { grid-column: 1; margin: 0; } #menu .panneau > .actions-menu { grid-column: 2; margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; } #menu .actions-menu button { white-space: nowrap; }
+  #menu header p { display: none; } #menu header h1 { margin: 0; display: grid; } #menu header .logo { width: 62px; height: auto; } #menu header small { font-size: .56rem !important; text-align: center; }
+  #menu .onglets { margin-top: .3rem; top: -.7rem; } #menu .choix + .choix { margin-top: 7px; }
+  #carte-legende button { white-space: normal; text-align: left; line-height: 1.15; }
+}
 /* Vendeur douteux : essai et contrôle sous chaque annonce */
 .sr-offre { display: flex; flex-direction: column; gap: 6px; }
 .sr-offre > .sr-carte { height: auto; }

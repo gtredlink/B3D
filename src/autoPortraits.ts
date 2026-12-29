@@ -40,6 +40,7 @@ import { HYBRIDES } from "./portraits/hybrides.ts";
 import { COURANTES } from "./portraits/courantes.ts";
 import { ARVENNE } from "./portraits/arvenne.ts";
 import { LARKMOOR } from "./portraits/larkmoor.ts";
+import { ASHDOWN } from "./portraits/ashdown.ts";
 import { YOUNGTIMERS } from "./portraits/youngtimers.ts";
 import { CHROME, NOIR } from "./portraits/teintes.ts";
 
@@ -310,6 +311,6 @@ export class Outils {
 }
 
 /** Tous les portraits, par famille. Un nouveau fichier de src/portraits/ s'ajoute ici. */
-export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES, ...ARVENNE, ...LARKMOOR };
+export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES, ...ARVENNE, ...LARKMOOR, ...ASHDOWN };
 
 export const portraitDe = (m: Pick<Mesures, "id" | "signature">): Portrait | undefined => PORTRAITS[m.signature ?? ""] ?? PORTRAITS[m.id];

@@ -96,3 +96,11 @@ test("shifter : le claquement suit les gaz et le régime, la flamme reste rare",
   for (const id of ["triple", "r1_cp4", "panigale_v4"]) assert.ok(MOTOS_FLAMMES.includes(id) && aShifter({ id }), id);
   assert.ok(aShifter({ id: "gt3rs", doubleEmbrayage: true }) && !aShifter({ id: "berline_l6", doubleEmbrayage: true })); assert.ok(!flammeShifter(1, 0.2, 0) && !flammeShifter(0.3, 1, 0) && flammeShifter(1, 1, 0.05) && !flammeShifter(1, 1, 0.5));
 });
+
+test("pétarades mode sport : bramwell_s et belgrave ont des retours plus francs en sport qu'en mode route", () => {
+  for (const id of ["bramwell_s", "belgrave"]) {
+    const route = petaradesDe(id, false)!, sport = petaradesDe(id, true)!;
+    assert.ok(sport.force > route.force && sport.chance > route.chance && sport.repos < route.repos, id);
+  }
+  assert.ok(petaradesDe("bramwell_s", true)!.chance >= 0.7);
+});

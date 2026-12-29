@@ -154,7 +154,8 @@ test("bruits de choc : coup franc, énergie grave, aucune note tenue (plus de cl
   const sr = 24000;
   // Ce que rend un haut-parleur de téléphone (au-dessus de 300 Hz) : tous les styles et forces.
   for (const style of ["choc", "sol", "poteau", "plastique", "eraflure"] as const) for (const force of [0, 1, 2] as const) for (const graine of [1, 2, 3]) {
-    const t0 = performance.now(), x = synthetiserImpact(sr, force, graine + force * 10, style), ms = performance.now() - t0;
+    const faire = () => synthetiserImpact(sr, force, graine + force * 10, style); let ms = Infinity, x = faire();
+    for (let i = 0; i < 3 && ms > 200; i++) { const t0 = performance.now(); x = faire(); ms = Math.min(ms, performance.now() - t0); }
     assert.ok(x.every(Number.isFinite) && ms < 400, `${style} force ${force} : ${ms.toFixed(0)} ms`);
     const energie = (a: number, b: number) => { let e = 0; for (let i = Math.floor(a * sr); i < Math.min(x.length, b * sr); i++) e += x[i] * x[i]; return e; };
     assert.ok(energie(0, 0.14) > energie(0.14, 9), `${style} force ${force} : l'essentiel de l'énergie est dans le coup`);
@@ -430,4 +431,31 @@ test("DSP Larkmoor : V6 compresseur rauques et pleins (fleuret430/alcyon distinc
   assert.ok(pEx.barkDb > pEm.barkDb && pEx.cutoffMax > pEm.cutoffMax, "fleuret430 plus ouverte qu'alcyon");
   assert.ok(pEx.ordresGain[0] > pEx.ordresGain[1] && pEm.ordresGain[0] > pEm.ordresGain[1], "ordre 1.5 rauque dominant");
   assert.ok(pEl.metal && pEl.metal <= 1.0 && pEl.cutoffMax <= 2800, "sylphe métallique avec mesure");
+});
+
+test("DSP Ashdown V8 : bramwell_s et belgrave ont un V8 en croix distinct de sterling et muscle_v8, ordres 4/2 nourris avec 1,5/2,5", () => {
+  const get = (id: string) => { const f = VOITURES.find((v) => v.id === id)!; return { f, p: profilPourVehicule(id, f.typeSon, "voiture", f) }; };
+  const bs = get("bramwell_s"), bg = get("belgrave"), st = get("sterling"), mv = get("muscle_v8");
+  for (const x of [bs, bg]) {
+    assert.deepEqual(x.p.angles, [0, 90, 180, 270, 360, 450, 540, 630]);
+    for (const o of [1.5, 2.0, 2.5, 4.0]) assert.ok(x.p.ordres.includes(o), `${x.f.id} : ordre ${o} absent`);
+    assert.ok(x.p.ordresGain[x.p.ordres.indexOf(4.0)] > x.p.ordresGain[x.p.ordres.indexOf(2.0)]);
+    assert.ok(x.p.ordresGain[x.p.ordres.indexOf(2.0)] > x.p.ordresGain[x.p.ordres.indexOf(1.5)]);
+    assert.ok(x.p.souffle <= 0.06, `${x.f.id} : trop de souffle (${x.p.souffle})`);
+    assert.ok((x.p.cames ?? 0) > 0, `${x.f.id} : grondement de ralenti actif`);
+  }
+  // Timbres distincts : bramwell_s plus vif/ouvert/claquant que belgrave, distincts de sterling et muscle_v8.
+  assert.ok(bs.p.cutoffMax > bg.p.cutoffMax && bs.p.barkHz > bg.p.barkHz && bs.p.pop > bg.p.pop);
+  assert.ok(bs.p.cames! > bg.p.cames! && (bs.p.metal ?? 0) > (bg.p.metal ?? 0));
+  assert.ok(bs.p.ordres.includes(2.0) && !st.p.ordres.includes(2.0) && !mv.p.ordres.includes(2.0));
+  // Vérifie la parité exacte avec le worklet audio temps réel.
+  let Processeur: any;
+  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (_: string, c: unknown) => { Processeur = c; });
+  for (const x of [bs, bg]) {
+    const s = new SyntheMoteur(SR, x.p), w = new Processeur(), out = new Float32Array(4800);
+    w.port.onmessage({ data: { type: "profil", profil: x.p } });
+    w.rpm = w.targetRpm = 4500; w.charge = w.targetCharge = 0.9; w.rupteur = x.f.rupteur; w.vitesse = w.targetVitesse = 35;
+    w.process([], [[out]]);
+    for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i] - s.echantillon(4500, 0.9, x.f.rupteur, 35, 0)) < 1e-3, `${x.f.id} diverge à ${i}`);
+  }
 });

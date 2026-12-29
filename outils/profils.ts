@@ -26,6 +26,8 @@ export const RELEVES: Record<string, Releve> = {
   fleuret430: { dessus: [[0.083, 0.69], [0.247, 0.85], [0.429, 0.979], [0.585, 1], [0.737, 0.97], [0.914, 0.846], [1.083, 0.8], [1.26, 0.775]] },
   sylphe: { dessus: [[0.19, 0.685], [0.417, 0.974], [0.451, 0.974], [0.738, 0.767], [0.93, 0.758], [1.147, 0.736]] },
   alcyon: { dessus: [[0.094, 0.675], [0.265, 0.853], [0.436, 0.984], [0.591, 1], [0.751, 0.967], [0.925, 0.849], [1.092, 0.8], [1.252, 0.771]] },
+  bramwell_s: { dessus: [[0.388, 0.839], [0.525, 0.976], [0.640, 1.000], [0.823, 0.957], [1.002, 0.816], [1.177, 0.733]] },
+  belgrave: { dessus: [[0.413, 0.826], [0.549, 0.973], [0.687, 1.000], [0.879, 0.961], [1.047, 0.819], [1.228, 0.730]] },
 };
 export interface Ecart { point: string; mesure: number; jeu: number; ecart: number }
 /** Écarts verticaux (part de la hauteur) entre le relevé et la voiture du jeu ; les abscisses de repères sont comparées ramenées à la hauteur. */

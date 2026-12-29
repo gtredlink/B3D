@@ -146,6 +146,8 @@ const MODELES: Record<string, Part> = {
   godai: { pneu: 0.285, montantNoir: true, optique: "felin", feu: "quad_rond", calandre: "large", jante: "multi", echappement: "quad" },
   gransport: { pneu: 0.285, optique: "felin", feu: "quad_rond", calandre: "basse", jante: "vedette", echappement: "quad" },
   sterling: { pneu: 0.285, optique: "lame", feu: "bandeau", calandre: "ovale", jante: "multi", echappement: "quad" },
+  bramwell_s: { pneu: 0.305, optique: "lame", feu: "bandeau", calandre: "large", jante: "fourche", echappement: "quad", becquet: true },
+  belgrave: { pneu: 0.305, optique: "lame", feu: "lame", calandre: "large", jante: "etoile", echappement: "double", becquet: false },
   muscle_v8: { pneu: 0.275, jante: "croisillon", echappement: "quad", calandre: "nid", feu: "tribar", optique: "tribar", priseCapot: false, becquet: true },
   vipere: { pneu: 0.305, priseCapot: true, optique: "quad_rond", feu: "racetrack", calandre: "large", jante: "cinqDouble", echappement: "quad" },
   stingray: { pneu: 0.295, optique: "c8", feu: "c8", calandre: "basse", jante: "vedette", echappement: "central", becquet: true },

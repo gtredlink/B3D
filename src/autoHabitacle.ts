@@ -600,7 +600,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     so.geo(galet(0.038, 0.042, 0.042, 0.018, 1), M.LAQUE, it.facade === "g4" ? 0xbec3ca : 0x15161a, place(0, yPl + 0.362, zL - 0.014, -0.16));
     so.geo(new THREE.RingGeometry(0.01, 0.014, 12), M.CHROME, 0xd8dce2, place(0, yPl + 0.384, zL - 0.018, -Math.PI / 2));
   } else if (it.pommeau === "tringlerie") {
-    // Berceau ajouré en aluminium usiné et tringlerie apparente (façon Exige V6 / Emira manuelle).
+    // Berceau ajouré en aluminium usiné et tringlerie apparente.
     const zL = zOeil - 0.19, yB0 = yPl + 0.256;
     so.geo(new THREE.BoxGeometry(0.115, 0.010, 0.195), M.PLASTIQUE, 0x0e0f12, place(0, yB0, zL));
     for (const s of [-1, 1]) so.geo(new THREE.BoxGeometry(0.012, 0.036, 0.195), M.ALU, ALU, place(s * 0.052, yB0 + 0.020, zL));

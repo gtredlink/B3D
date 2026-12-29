@@ -2,7 +2,16 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.30 (29 décembre 2026)
+## 0.1.31 (29 décembre 2026)
+
+- Conduite autonome : sur autoroute chargée, elle déboîte plus tôt, sans ralentir derrière le véhicule lent ni hésiter entre les deux files, et renonce si quelqu'un arrive à gauche.
+- Téléphone en paysage : logo et boutons du menu sur une seule rangée, bien plus de place pour les réglages ; légende de la carte lisible en entier.
+- Traductions complétées dans les cinq langues.
+- Prix : tout le parc suit le marché français, neuf ou d'occasion. Un modèle arrêté ne se vend plus neuf : fatigué, correct, très beau ou restauré à neuf. Au-delà du million, les prix sont resserrés pour rester atteignables.
+- Sons : la Kitsune 240 plus métallique et moins ronde, la Kotori plus sage, crissements des anciens antiblocages adoucis.
+- Deux anglaises chez Ashdown : Bramwell S (coupé sportif 2 places, V8 4.0 biturbo de 680 ch et 800 N·m, 1 670 kg, capot ajouré, becquet et quatre sorties) et Belgrave GT (grand coupé 2+2, V8 4.0 biturbo de 680 ch et 800 N·m, 1 788 kg, habitacle cuir), chacune dotée de sa voix V8 dédiée ; Ashdown ouvre sa concession.
+
+## 0.1.30
 
 - Conduite autonome aussi sur la Tamarack Arc Performance, oubliée à sa sortie. Elle double sur les routes à plusieurs files puis se rabat, contourne un véhicule en panne ou accidenté quand personne n'arrive en face, met ses clignotants et s'arrête mieux avant la ligne.
 - Circuits : les lisières de forêt au loin ont la forme d'arbres serrés, au lieu de grands murs verts.

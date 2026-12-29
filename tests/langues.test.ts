@@ -6,6 +6,8 @@ import { VOITURES } from "../src/voitures.ts";
 
 const dicos = Object.fromEntries(await Promise.all(Object.entries(CHARGEURS).map(async ([c, f]) => [c, (await f()).default]))) as Record<keyof typeof CHARGEURS, Dictionnaire>;
 const codes = Object.keys(dicos) as (keyof typeof CHARGEURS)[];
+/** Un « s » du pluriel français, collé au mot (« médaille{1} »), peut manquer dans la traduction. */
+const sansPluriel = (s: string) => s.replace(/(?<=\p{L})\{\d\}/gu, "");
 const trous = (s: string) => [...s.matchAll(/\{\d\}/g)].map((m) => m[0]).sort().join();
 
 test("un dictionnaire par langue, hors français", () => assert.deepEqual([...codes, "fr"].sort(), [...LANGUES].sort()));
@@ -17,7 +19,7 @@ test("mêmes clés, mêmes gabarits, aucune traduction vide", () => {
     assert.deepEqual(Object.keys(dicos[c]).sort(), cles, c);
     for (const [k, v] of Object.entries(dicos[c])) {
       assert.ok(v.trim(), `${c} vide : ${k}`);
-      assert.equal(trous(v), trous(k), `${c} : ${k}`);
+      assert.ok(trous(v) === trous(k) || trous(v) === trous(sansPluriel(k)), `${c} : ${k}`);
     }
   }
 });

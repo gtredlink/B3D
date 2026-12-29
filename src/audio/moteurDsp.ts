@@ -391,7 +391,7 @@ const HYBRIDES_SONORES: Record<string, number> = { shizuku2: 0.88, kotori: 0.85,
 /** Profil acoustique d'un véhicule : réglé à la main pour les modèles de référence, décliné de son architecture pour les autres. */
 export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
   const p = asseoirGraves(profilDeBase(id, typeSon, genre, fiche), typeSon, genre, fiche);
-  if (fiche && /atkinson/i.test(fiche.architecture)) { const q = feutrer(p); return { ...q, gain: q.gain * (HYBRIDES_SONORES[id] ?? 1) }; }
+  if (fiche && /atkinson/i.test(fiche.architecture)) { const q = feutrer(p); if (id === "kotori") { q.barkDb -= 2; q.cutoffMax *= 0.84; } return { ...q, gain: q.gain * (HYBRIDES_SONORES[id] ?? 1) }; }
   if (p.electrique || p.grain !== undefined) return p;
   // Voix sans réglage de grain propre : dosage selon l'architecture, timbre un peu plus ouvert.
   const grain = GRAIN[typeSon] ?? 0.3;
@@ -551,7 +551,7 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       return { ...p, poids: [1.12, 0.93, 1.06, 0.87, 1.09, 0.90], freqDebut: 204, freqPot: 116, decay: 33, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.22, 0.56, 0.24, 0.34], harmoniqueGain: 0.36, souffle: 0.05, grain: 0.42, admission: 0.2, metal: 2.4, metalHz: 1250, bodyHz: 146, bodyDb: 4.5, barkHz: 880, barkDb: 5.0, cutoffBase: 820, cutoffMax: 3700, pop: 0.42, gain: 0.72 };
     case "kitsune_240":
       // Six en ligne 2,4 à carburateurs (1970), deux collecteurs de trois : même recette que `isar343`, la référence, en plus ancien : ligne libre, admission rauque, râpe des ordres 1,5 et 4,5 présente plus tôt. Un ordre 3 seul s'entend comme un quatre cylindres.
-      return { ...p, poids: [1.11, 0.92, 1.06, 0.88, 1.09, 0.90], freqDebut: 196, freqPot: 112, decay: 32, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.18, 0.52, 0.30, 0.36], harmoniqueGain: 0.38, souffle: 0.05, grain: 0.46, admission: 0.32, bodyHz: 140, bodyDb: 4.4, barkHz: 900, barkDb: 5.2, cutoffBase: 820, cutoffMax: 3600, metal: 2.4, metalHz: 1250, pop: 0.58, gain: 0.8 };
+      return { ...p, poids: [1.11, 0.92, 1.06, 0.88, 1.09, 0.90], freqDebut: 196, freqPot: 112, decay: 32, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.18, 0.52, 0.30, 0.36], harmoniqueGain: 0.38, souffle: 0.05, grain: 0.46, admission: 0.32, bodyHz: 140, bodyDb: 3, barkHz: 900, barkDb: 5.2, cutoffBase: 820, cutoffMax: 3900, metal: 3, metalHz: 1420, pop: 0.58, gain: 0.8 };
     case "kitsune_370": {
       // V6 3,7 atmo : timbre cuivré en trompette, grave en bas et cri rauque dans les tours
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
@@ -631,6 +631,32 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
         grain: 0.34, admission: 0.22, souffle: 0.06, metal: 0.85, metalHz: 1150, metalSeuil: 0.52,
         bodyHz: 148, bodyDb: 4.0, barkHz: 880, barkDb: 3.8,
         cutoffBase: 620, cutoffMax: 2600, pop: 0.40, gain: 0.74,
+      };
+    case "bramwell_s":
+      // V8 4.0 biturbo à vilebrequin en croix (sportive) : grave, gras et claquant, ordres 4 et 2 nourris avec 1,5 et 2,5 en irrégularité, ralenti grondeur, montée chaude et pleine.
+      return {
+        ...p,
+        angles: [0, 90, 180, 270, 360, 450, 540, 630],
+        poids: [1.24, 0.72, 0.78, 1.18, 0.74, 1.22, 1.14, 0.76],
+        cames: 0.28,
+        freqDebut: 128, freqPot: 64, decay: 24, chute: 26, h2: 0.36, h3: 0.17, pulseGain: 0.78,
+        ordres: [1.5, 2.0, 2.5, 4.0], ordresGain: [0.24, 0.44, 0.20, 0.64], harmoniqueGain: 0.54,
+        grain: 0.42, admission: 0.18, souffle: 0.050, metal: 0.65, metalHz: 980, metalSeuil: 0.44,
+        bodyHz: 88, bodyDb: 6.0, barkHz: 540, barkDb: 5.5,
+        cutoffBase: 560, cutoffMax: 2850, pop: 1.0, gain: 0.76,
+      };
+    case "belgrave":
+      // V8 4.0 biturbo à vilebrequin en croix (grand tourisme) : plus baryton, velouté et profond, distinct de bramwell_s, sterling et muscle_v8.
+      return {
+        ...p,
+        angles: [0, 90, 180, 270, 360, 450, 540, 630],
+        poids: [1.16, 0.80, 0.84, 1.13, 0.81, 1.15, 1.09, 0.84],
+        cames: 0.14,
+        freqDebut: 114, freqPot: 58, decay: 21, chute: 20, h2: 0.32, h3: 0.13, pulseGain: 0.70,
+        ordres: [1.5, 2.0, 2.5, 4.0], ordresGain: [0.18, 0.50, 0.14, 0.58], harmoniqueGain: 0.50,
+        grain: 0.28, admission: 0.14, souffle: 0.042, metal: 0.28, metalHz: 860, metalSeuil: 0.52,
+        bodyHz: 80, bodyDb: 5.8, barkHz: 440, barkDb: 4.4,
+        cutoffBase: 460, cutoffMax: 2350, pop: 0.78, gain: 0.76,
       };
     default:
       return fiche ? decliner(p, id, typeSon, genre, fiche) : p;

@@ -364,10 +364,10 @@ export function phareFourche(F: Forge, V: Forge, G: Gabarit) {
         });
       } else {
         // Supermotards : masque compact et regard LED, garde-boue haut.
-        const ktm = id === "chacal";
+        const chacal = id === "chacal";
         becHaut(0.2);
-        F.de(C.corps).coque([[-0.225, -0.145, -0.065, 0.038, 3.4, 0.6, 0.95, 0.5], [-0.185, -0.16, -0.035, 0.085, 4, 0.65, 0.9, 0.5], [-0.105, -0.15, -0.03, 0.105, 4, 0.75, 0.85, 0.5], [-0.04, -0.12, -0.05, 0.06, 3.4, 0.85, 0.9, 0.5]], { n: 20, sub: 4, facette: ktm ? (u, v) => u > 0.35 && u < 0.78 && Math.abs(v - 0.25) < 0.14 ? NOIRMAT : null : (u, v) => u > 0.12 && u < 0.32 && Math.abs(v - 0.25) < 0.2 ? C.accent : null });
-        if (ktm) {
+        F.de(C.corps).coque([[-0.225, -0.145, -0.065, 0.038, 3.4, 0.6, 0.95, 0.5], [-0.185, -0.16, -0.035, 0.085, 4, 0.65, 0.9, 0.5], [-0.105, -0.15, -0.03, 0.105, 4, 0.75, 0.85, 0.5], [-0.04, -0.12, -0.05, 0.06, 3.4, 0.85, 0.9, 0.5]], { n: 20, sub: 4, facette: chacal ? (u, v) => u > 0.35 && u < 0.78 && Math.abs(v - 0.25) < 0.14 ? NOIRMAT : null : (u, v) => u > 0.12 && u < 0.32 && Math.abs(v - 0.25) < 0.2 ? C.accent : null });
+        if (chacal) {
           F.sym(() => {
             F.de(NOIRBRILLANT).galet([0.07, 0.032, 0.02], [0.05, -0.095, -0.2], [0.12, 0, 0.4], 0.01, 2);
             F.de(LENTILLE).galet([0.052, 0.018, 0.012], [0.05, -0.095, -0.211], [0.12, 0, 0.4], 0.006, 1);

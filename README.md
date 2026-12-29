@@ -62,7 +62,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (164)
+## Véhicules (177)
 
 <details>
 <summary>Motos (66)</summary>
@@ -139,7 +139,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (98)</summary>
+<summary>Voitures (111)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -203,6 +203,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Nagihara Godai 570 | Coupé | V6 3.8 biturbo • Intégrale | 570 ch | 1720 kg |
 | Fioravalle Dodici 800 | GT | V12 6.5 atmo • Propulsion | 800 ch | 1630 kg |
 | Ashdown Sterling V8 | GT | V8 4.0 biturbo • Propulsion | 509 ch | 1630 kg |
+| Ashdown Bramwell S | Sportive | V8 4.0 biturbo • Propulsion | 680 ch | 1670 kg |
+| Ashdown Belgrave GT | GT | V8 4.0 biturbo • Propulsion | 680 ch | 1788 kg |
 | Dunridge Vandale 717 | Muscle | V8 6.2 compresseur • Propulsion | 717 ch | 1995 kg |
 | Crestmore Kestrel V8 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 670 ch | 1660 kg |
 | Varnholt Tarn Sport 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
