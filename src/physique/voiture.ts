@@ -599,7 +599,7 @@ export class Voiture implements Vehicule {
     // Pas de marche arrière sur un kart : on le recule au pas, comme en le poussant.
     if (f.kart && this.rapport < 0) gaz *= 1 - lisse(1.2, 2.2, -this.u);
     if (f.bride) gaz *= 1 - lisse(f.bride - 2, f.bride + 1, this.u * 3.6);
-    const vide = this.panneSeche || Boolean(this.degats?.moteurCasse);
+    const vide = this.panneSeche || Boolean(this.degats?.moteurCasse || this.ennuis.cale);
     if (vide) gaz = 0;
     else if (!sansEmbrayage && t < f.ralenti * this.ennuis.ralenti) gaz = Math.max(gaz, borne((f.ralenti * this.ennuis.ralenti - t) / 300, 0, 0.5));
     // Suralimentation turbo avec temps de réponse

@@ -3,6 +3,7 @@
  * Données pures ; le décor est dans `modeleHabitations.ts`. Tirages à part : fermes, prés et forêts déjà semés ne bougent pas.
  * Plan d'un terrain : u s'éloigne de l'entrée, w la longe (comme dans `fondLieux.ts`).
  */
+import { RAPPELS_CAMPAGNE } from "./carte/reperesCampagne.ts";
 import type { Ferme } from "./campagne.ts";
 import { type Chemin, libreDeSolide, Reseau } from "./chemins.ts";
 import { CHEMINS_POSES } from "./carte/cheminsPoses.ts";
@@ -107,7 +108,7 @@ export function placerHabitations(carte: Carte, d: DonneesMonde, T: Terrain): Ha
   const ampleur = total / 1000;
 
   // ===== Hameaux : 4 à 12 maisons de part et d'autre d'une route =====
-  const panneauxRoute = new Map<string, { x: number; z: number }[]>(); for (const p of carte.decor?.panneaux ?? []) if (p.route && p.type !== "D") { const l = panneauxRoute.get(p.route); if (l) l.push(p); else panneauxRoute.set(p.route, [p]); }
+  const panneauxRoute = new Map<string, { x: number; z: number }[]>(); for (const [x, z, route] of RAPPELS_CAMPAGNE) { const l = panneauxRoute.get(route); if (l) l.push({ x, z }); else panneauxRoute.set(route, [{ x, z }]); }
   const viseHameaux = Math.min(NOMS.length, Math.round(ampleur / 17)); let nHaut = 0, nBas = 0;
   for (let essai = 0; essai < viseHameaux * 60 && hameaux.length < viseHameaux; essai++) {
     const { r, i, p } = auBord(), but = 4 + Math.floor(h() * 9), L = r.points[r.points.length - 1].s, B = d.lireBiome(p.x, p.z), S = SORTES[B]; if (!S || p.s < 190 || L - p.s < 190) continue;
@@ -191,6 +192,9 @@ export function avecHameaux(carte: Carte, d: DonneesMonde, hameaux: readonly Ham
       for (let e = 0; e < 100; e += 5) {
         const o = P[Math.max(0, Math.min(P.length - 1, Math.round(((s + vers * e) / L) * (P.length - 1))))], sur = (c > 0 ? r.surLargeurD : r.surLargeurG)?.[P.indexOf(o)] ?? 0, lat = (r.largeur / 2 + sur + 2.6) * c, x = o.x - o.tz * lat, z = o.z + o.tx * lat;
         if (!libreDeSolide(carte.autour(x, z), x, z, 1.6) || carte.bordRoute!(x, z) < 1.4 || panneaux.some((k) => Math.hypot(k.x - x, k.z - z) < 4)) continue;
+        // Une grande plaque ne se cache pas derrière un autre panneau, ni ne le cache
+        const vers_ = Math.atan2(o.tx, -o.tz) + (c > 0 ? 0 : Math.PI);
+        if (panneaux.some((k) => (k.type === "D" || p.type === "D") && Math.cos(k.cap - vers_) > 0.8 && Math.hypot(k.x - x, k.z - z) < 30)) continue;
         const i = panneaux.length, cap = Math.atan2(o.tx, -o.tz) + (c > 0 ? 0 : Math.PI); panneaux.push({ x, y: carte.hauteurSol(x, z), z, cap, route: r.id, ...p });
         const m = p.type === "D" ? [-1, 1] : [0]; for (const k of m) { const ob: Obstacle = { x: x + Math.cos(cap) * ecartMats(p.fond) * k, z: z + Math.sin(cap) * ecartMats(p.fond) * k, r: p.type === "D" ? 0.09 : 0.07, nom: "un panneau", casse: { energie: p.type === "D" ? 12000 : 6000, masse: p.type === "D" ? 60 : 25, hauteur: 2.6 }, mobilier: { famille: "panneau", i } }; const t = cle(ob.x, ob.z), l = neufs.get(t); if (l) l.push(ob); else neufs.set(t, [ob]); }
         return;

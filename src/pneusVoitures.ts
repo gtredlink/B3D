@@ -13,13 +13,13 @@ export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   avant_rs: [285, 285, "sport"], tribu: [215, 215, "route"], massif: [235, 235, "route"], urus: [285, 325, "sport"],
   // Berlines, taxis, électriques
   berline_l6: [225, 255, "sport"], ambassade: [225, 225, "route"], quadri: [245, 285, "sport"], taxi_diesel: [225, 225, "route"], taxi_elec: [235, 255, "route"],
-  electrique: [235, 235, "sport"], plaid: [265, 295, "sport"], eclair_sr: [235, 235, "route"], eclair_y: [255, 275, "sport"], foudre_x: [265, 285, "sport"], monolithe: [285, 285, "terrain"], eclair_roadster: [175, 225, "sport"],
+  electrique: [235, 235, "sport"], plaid: [265, 295, "sport"], eclair_sr: [235, 235, "route"], arc_perf: [235, 275, "sport"], eclair_y: [255, 275, "sport"], foudre_x: [265, 285, "sport"], monolithe: [285, 285, "terrain"], eclair_roadster: [175, 225, "sport"],
   // Coupés, cabriolets, GT
-  coupe: [215, 215, "sport"], berlinette250: [205, 235, "sport"], onyx: [215, 215, "sport"], muscle_v8: [255, 275, "sport"], rallye: [245, 245, "sport"], brise: [205, 205, "sport"], mx: [185, 185, "route"], riviera: [245, 275, "sport"], criquet: [185, 205, "semi"],
+  coupe: [215, 215, "sport"], berlinette250: [205, 235, "sport"], onyx: [215, 215, "sport"], muscle_v8: [255, 275, "sport"], rallye: [245, 245, "sport"], brise: [205, 205, "sport"], mx: [185, 185, "route"], riviera: [245, 275, "sport"], criquet: [185, 205, "semi"], sylphe: [185, 205, "sport"], alcyon: [245, 295, "sport"],
   kitsune: [255, 275, "sport"], kitsune_370: [245, 275, "sport"], isar343: [225, 255, "sport"], kaminari: [235, 255, "sport"], godai34: [245, 245, "sport"], m4: [275, 285, "sport"], godai: [255, 285, "sport"],
   gransport: [275, 315, "sport"], sterling: [255, 295, "sport"], vipere: [275, 275, "sport"], stingray: [275, 345, "sport"],
   // Supercars et sportives
-  gt3rs: [265, 325, "semi"], supercar: [245, 305, "sport"], corsaire: [245, 305, "sport"], quaranta: [245, 335, "sport"], belcanto: [225, 265, "sport"], tempete: [255, 355, "sport"], raiden: [205, 225, "sport"],
+  gt3rs: [265, 325, "semi"], fleuret430: [215, 285, "semi"], supercar: [245, 305, "sport"], corsaire: [245, 305, "sport"], quaranta: [245, 335, "sport"], belcanto: [225, 265, "sport"], tempete: [255, 355, "sport"], raiden: [205, 225, "sport"],
   absolue: [285, 355, "sport"], nevada: [275, 315, "sport"], eclair_r2: [265, 325, "sport"], endurance: [255, 315, "sport"], heritage: [245, 295, "sport"],
   // Classiques
   chamois: [145, 145, "ancienne"], berlinette: [165, 165, "ancienne"], bronco68: [195, 195, "ancienne"], hachi: [185, 185, "ancienne"], groupeb: [225, 225, "sport"], kitsune_240: [175, 175, "ancienne"], griffe19: [185, 185, "ancienne"],

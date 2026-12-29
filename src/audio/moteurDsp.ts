@@ -599,6 +599,39 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
         bodyHz: 185, bodyDb: 4.0, barkHz: 820, barkDb: 4.0,
         cutoffBase: 760, cutoffMax: 2300, pop: 0.72, gain: 0.68,
       };
+    case "fleuret430":
+      // V6 3.5 à compresseur central arrière, ligne titane : rauque et plein, aucune stridence.
+      return {
+        ...p,
+        poids: [1.20, 0.76, 1.16, 0.80, 1.18, 0.76],
+        freqDebut: 152, freqPot: 84, decay: 27, h2: 0.34, h3: 0.16, pulseGain: 0.74,
+        ordres: [1.5, 3.0, 4.5, 7.5], ordresGain: [0.54, 0.42, 0.28, 0.04], harmoniqueGain: 0.38,
+        grain: 0.36, admission: 0.22, souffle: 0.065, metal: 0.75, metalHz: 1080, metalSeuil: 0.55,
+        bodyHz: 108, bodyDb: 6.2, barkHz: 620, barkDb: 5.2,
+        cutoffBase: 640, cutoffMax: 2550, pop: 0.72, gain: 0.76,
+      };
+    case "alcyon":
+      // V6 3.5 à compresseur GT : même famille, un peu plus rond et feutré en bas.
+      return {
+        ...p,
+        poids: [1.16, 0.82, 1.14, 0.84, 1.15, 0.82],
+        freqDebut: 144, freqPot: 80, decay: 26, h2: 0.32, h3: 0.14, pulseGain: 0.68,
+        ordres: [1.5, 3.0, 4.5, 7.5], ordresGain: [0.50, 0.44, 0.26, 0.04], harmoniqueGain: 0.38,
+        grain: 0.30, admission: 0.18, souffle: 0.06, metal: 0.55, metalHz: 1040, metalSeuil: 0.62,
+        bodyHz: 100, bodyDb: 6.0, barkHz: 560, barkDb: 4.5,
+        cutoffBase: 580, cutoffMax: 2350, pop: 0.48, gain: 0.74,
+      };
+    case "sylphe":
+      // Petit 4 cyl 1.8 atmosphérique léger et vif, métal discret dans les tours.
+      return {
+        ...p,
+        poids: [1.06, 0.94, 1.05, 0.95],
+        freqDebut: 204, freqPot: 112, decay: 33, h2: 0.24, h3: 0.13, pulseGain: 0.58,
+        ordres: [1.0, 2.0, 4.0, 6.0], ordresGain: [0.16, 0.56, 0.32, 0.08], harmoniqueGain: 0.36,
+        grain: 0.34, admission: 0.22, souffle: 0.06, metal: 0.85, metalHz: 1150, metalSeuil: 0.52,
+        bodyHz: 148, bodyDb: 4.0, barkHz: 880, barkDb: 3.8,
+        cutoffBase: 620, cutoffMax: 2600, pop: 0.40, gain: 0.74,
+      };
     default:
       return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
   }

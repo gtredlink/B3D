@@ -42,12 +42,12 @@ export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<str
     gt3rs: simple(2018), gransport: simple(2017), sterling: simple(2018), stingray: simple(2022), vipere: simple(2015), riviera: simple(2016),
     baroudeur: simple(2019, { voie: "bord" }), eclair_roadster: simple(2008),
     // Boîte manuelle : la distance est tenue, mais jamais jusqu'à l'arrêt.
-    zephyr_r: adaptatif(2022, { voie: "centrage" }), muscle_v8: adaptatif(2018, { coupure: 20, voie: "bord" }), puce: adaptatif(2020, { voie: "centrage" }), colosse: adaptatif(2022, { voie: "bord" }), kazoku: adaptatif(2015, { min: 40, coupure: 35 }),
+    zephyr_r: adaptatif(2022, { voie: "centrage" }), alcyon: adaptatif(2022), muscle_v8: adaptatif(2018, { coupure: 20, voie: "bord" }), puce: adaptatif(2020, { voie: "centrage" }), colosse: adaptatif(2022, { voie: "bord" }), kazoku: adaptatif(2015, { min: 40, coupure: 35 }),
     berline_l6: complet(2019, { voie: "centrage" }), m4: complet(2021, { voie: "centrage" }), kitsune: complet(2022), "4x4": complet(2018), altair: complet(2021, { voie: "centrage" }), avant_rs: complet(2019, { voie: "centrage" }),
     quadri: complet(2020, { voie: "centrage" }), endurance: complet(2020, { voie: "bord" }), urus: complet(2018, { voie: "centrage" }), ambassade: complet(2016, { voie: "centrage" }),
     mistral: complet(2017, { voie: "bord" }), gti7: complet(2013, { voie: "bord" }), gti: complet(2020, { voie: "centrage" }), tribu: complet(2015, { voie: "bord" }), massif: complet(2016, { voie: "bord" }), taxi_elec: complet(2021, { voie: "centrage" }), libellule: complet(2020, { voie: "centrage" }), braise: complet(2024, { voie: "centrage" }),
     shizuku: complet(2023, { voie: "centrage" }), shizuku_r: complet(2023, { voie: "centrage" }), shizuku2: simple(2006, { min: 40, coupure: 35 }), shizuku3: simple(2009, { min: 40, coupure: 35 }), yamaneko: complet(2019, { voie: "centrage" }), kotori: complet(2020, { voie: "centrage" }), minato: complet(2019, { voie: "centrage" }), hayama: complet(2019, { voie: "centrage" }),
-    electrique: complet(2017, { max: 150, voie: "centrage" }), eclair_sr: complet(2017, { max: 150, voie: "centrage" }), eclair_y: complet(2020, { max: 150, voie: "centrage" }),
+    electrique: complet(2017, { max: 150, voie: "centrage" }), eclair_sr: complet(2017, { max: 150, voie: "centrage" }), arc_perf: complet(2024, { max: 150, voie: "centrage" }), eclair_y: complet(2020, { max: 150, voie: "centrage" }),
     plaid: complet(2021, { max: 150, voie: "centrage" }), foudre_x: complet(2016, { max: 150, voie: "centrage" }), monolithe: complet(2023, { max: 150 }),
   },
   moto: {
@@ -70,9 +70,13 @@ export const FREIN_MAX = { voiture: 3, moto: 2 } as const;
  * faudrait pour éviter le choc (m/s²), ou sur le temps qui en sépare (s).
  */
 export const URGENCE_MAX = 9;
-export const PALIERS = { partiel: { besoin: 4.2, decel: 5 }, plein: { besoin: 5.6, temps: 0.9 } } as const;
-/** Montée de la pression, m/s² par seconde. */
-const MONTEE = 32;
+export const PALIERS = { partiel: { besoin: 4.2, decel: 5, avant: 4.5 }, plein: { besoin: 5.6, temps: 0.9, avant: 3 } } as const;
+/** Montée de la pression, m/s² par seconde ; et relâchement, une fois calé sur celui de devant : la voiture ne se cabre pas d'un coup. */
+const MONTEE = 32, RELACHE = 14;
+/** La caméra confirme l'obstacle pendant ce temps avant de freiner fort (s). */
+const CONFIRME = 0.1;
+/** Freinage que la chaussée permet, m/s² (8,5 sous la pluie, mesuré) : sur un sol glissant, les paliers viennent plus tôt. */
+const adherence = (v: Vehicule) => borne(13 * Math.min(1, ...v.contacts().map((k) => k.sol.mu)), 3.5, URGENCE_MAX);
 /** Pied qui effleure le frein : sous `leger` rien, au-delà il faut tenir `tenue` seconde ; au-dessus de `franc`, coupure immédiate. */
 const PEDALE = { leger: 0.12, franc: 0.3, tenue: 0.18 } as const;
 /** Reprise de l'adaptatif selon la boîte, m/s² : douce en Éco, normale en Route et en manuelle, vive en Sport sans aller au plein gaz. */
@@ -130,12 +134,12 @@ export function vehiculeDevant(v: Vehicule, usagers: readonly Usager[], voie: Le
 }
 
 /** Accélération que donne la pédale enfoncée sur le rapport engagé, m/s² : la même demande donne le même effort sur une citadine et une supercar. */
-function autorite(v: Vehicule): number {
+export function autorite(v: Vehicule): number {
   const f = v.fiche as unknown as { couple: readonly (readonly [number, number])[]; rayonRoue?: number; rayonArriere?: number }, r = f.rayonRoue ?? f.rayonArriere ?? 0.3;
   const d = Math.abs((v as unknown as { demult(r: number): number }).demult(v.rapport)) || 5;
   return borne((table(f.couple, Math.max(v.fiche.rupteur * 0.15, ((v.u / r) * d * 60) / (2 * Math.PI))) * d) / (r * v.masse), 0.5, 12);
 }
-function autoriteFrein(v: Vehicule): number {
+export function autoriteFrein(v: Vehicule): number {
   const f = v.fiche as unknown as { freinAvant: number; freinArriere: number; rayonRoue?: number; rayonAvant?: number };
   return borne(v.genre === "voiture" ? (2 * (f.freinAvant + f.freinArriere)) / (f.rayonRoue! * v.masse) : f.freinAvant / (f.rayonAvant! * v.masse), 4, 30);
 }
@@ -158,6 +162,8 @@ export class Regulateur {
   limite: number | null = null;
   private effort = 0; private accel = 0; private voulue = 0; private uAvant: number | null = null; private xAvant = 0; private zAvant = 0;
   private urgence: Usager | null = null; private pression = 0; private aveugle = 0; private repit = 0; private evite = 0; private appuiFrein = 0;
+  private bete: (() => number | null) | null = null;
+  private vuDepuis = 0; private relache = 0; private aide: Usager | null = null; private feux = 0;
   private vitDevant = 0; private accelDevant = 0; private suivi: Usager | null = null;
   private vu = 0; private perdu = 0; private glisse = 0; private tempsArret = 0; private final = 0; private invite = false;
 
@@ -207,9 +213,18 @@ export class Regulateur {
     this.consigne = borne(this.limite, this.equipement.min, this.equipement.max);
     return `Régulateur : ${this.consigne} km/h`;
   }
-  get enUrgence() { return this.urgence !== null; }
+  get enUrgence() { return this.urgence !== null || this.bete !== null; }
+  /** Obstacle vu par la caméra hors véhicules (gros gibier), adaptatif enclenché : freinage d'urgence tant que `gap` rend une distance. */
+  freinerPour(v: Vehicule, gap: () => number | null) {
+    if (!this.actif || !this.adaptatif || v.genre !== "voiture") return;
+    this.couper(); this.alerte = true; this.avis = "Freinage d'urgence"; this.bete = gap; this.pression = 0;
+  }
+  /** Feux de détresse : allumés par un freinage d'urgence plein, jusqu'à ce que le conducteur reparte. */
+  get detresse() { return this.feux > 0; }
+  /** Le conducteur freine face à un choc imminent, mais pas assez : la voiture complète. */
+  get assiste() { return this.aide !== null; }
   /** Tout s'arrête sans message, freinage d'urgence compris : choc. */
-  arreter() { this.couper(); this.urgence = null; this.pression = 0; }
+  arreter() { this.couper(); this.urgence = this.aide = this.bete = null; this.pression = this.relache = 0; }
   couper(raison = "") {
     if (this.actif && raison) this.avis = `Régulateur coupé : ${raison}`;
     this.actif = this.arrete = this.alerte = false; this.devant = null; this.vu = this.perdu = this.final = 0;
@@ -224,13 +239,41 @@ export class Regulateur {
     this.appuiFrein = appui ? this.appuiFrein + dt : 0;
     const freine = pied > PEDALE.franc || this.appuiFrein > PEDALE.tenue;
     this.repit = Math.max(0, this.repit - dt); this.evite = Math.abs(cmd.direction) > 0.7 && v.u > 6 ? this.evite + dt : 0;
+    this.feux = cmd.gaz > 0.3 || v.chute ? 0 : Math.max(0, this.feux - dt);
+    if (this.bete) {
+      const gap = this.bete(), repris = cmd.gaz > 0.5 || this.evite > 0.2;
+      if (saut || v.chute || repris || gap === null || v.u < 0.3) {
+        const arret = !saut && !repris && !v.chute && v.u < 1.5;
+        if (arret) { this.avis = "Arrêt d'urgence : reprenez la main"; this.final = 2; }
+        this.relache = arret || saut || repris || v.chute ? 0 : this.pression;
+        this.bete = null; this.pression = 0; this.alerte = false;
+      } else {
+        this.pression = Math.min(adherence(v), this.pression + MONTEE * dt); if (this.pression >= 5.5) this.feux = 5;
+        return this.freiner(cmd, v, this.pression, 1);
+      }
+    }
     if (this.urgence) {
+      if (this.pression >= 5.5) this.feux = 5;
       // Freinage plein : il va jusqu'au bout, même si le conducteur freine aussi. Un coup d'accélérateur ou de volant franc le lève.
       const d = vehiculeDevant(v, usagers, voie, this.urgence); this.aveugle = d ? 0 : this.aveugle + dt;
       const repris = cmd.gaz > 0.5 || this.evite > 0.2;
       if (saut || v.chute || repris || this.aveugle > 0.3 || v.u < 0.3 || (d && v.u - d.vit < 0.3)) {
+        if (!saut && !repris && !v.chute && v.u < 1.5) this.avis = "Arrêt d'urgence : reprenez la main";
+        this.relache = saut || repris || v.chute || v.u < 1.5 ? 0 : Math.min(this.pression, adherence(v));
         this.urgence = null; this.pression = 0; this.repit = repris ? 2 : 0; this.final = !saut && !repris && v.u < 1.5 ? 2 : 0; this.alerte = false;
-      } else { this.pression = Math.min(URGENCE_MAX, this.pression + MONTEE * dt); return this.freiner(cmd, v, this.pression, 1); }
+      } else { 
+        // Le frein se dose sur la place qui reste, avec de la réserve : on s'arrête à deux ou trois mètres, pas à dix.
+        const a = d ? v.u - d.vit : 0, vise = d ? borne((1.15 * a ** 2) / (2 * Math.max(0.3, d.gap - 2.5)), 6, URGENCE_MAX) : this.pression; this.pression += borne(vise - this.pression, -RELACHE * dt, MONTEE * dt);
+        return this.freiner(cmd, v, this.pression, 1); }
+    }
+    if (this.aide) {
+      const d = vehiculeDevant(v, usagers, voie, this.aide), approche = d ? v.u - d.vit : 0;
+      if (saut || v.chute || !d || !appui || cmd.gaz > 0.3 || this.evite > 0.2 || approche < 0.3) this.aide = null;
+      else return this.freiner(cmd, v, Math.min(adherence(v), (1.2 * approche ** 2) / (2 * Math.max(0.3, d.gap - 1.5))), 1);
+    }
+    if (this.relache > 0) {
+      this.relache = cmd.gaz > 0.05 || v.chute || saut ? 0 : this.relache - RELACHE * dt;
+      if (this.relache > 0) return this.freiner(cmd, v, this.relache, 1);
     }
     if (!this.actif) {
       // Arrêté par le freinage d'urgence : les freins restent serrés deux secondes, le temps que le conducteur reprenne la main.
@@ -248,7 +291,11 @@ export class Regulateur {
     else if (v.chute) this.couper("chute");
     else if (v.ennuis?.regulateur) this.couper("capteur défaillant");
     else if (Math.abs(du) > 1.2 + 14 * dt) this.couper("choc");
-    else if (freine || cmd.embrayage > 0.5) this.couper();
+    else if (freine || cmd.embrayage > 0.5) {
+      // Il freine parce que ça presse : l'aide au freinage prend la suite si son pied ne suffit pas.
+      const d = this.devant, a = d ? v.u - d.vit : 0; if (freine && v.genre === "voiture" && this.adaptatif && d && !d.evite && a > 1 && a ** 2 / (2 * Math.max(0.3, d.gap - 1)) > max * 0.9) this.aide = d.usager;
+      this.couper();
+    }
     else if (v.rapport < 1) this.couper("point mort");
     else if (v.panneSeche) this.couper("panne");
     else if (this.glisse > 0.5) this.couper("adhérence");
@@ -263,7 +310,8 @@ export class Regulateur {
       this.suivre(v, dt, usagers, voie);
       const d = this.devant;
       if (d) {
-        if (d.usager !== this.suivi) { this.suivi = d.usager; this.vitDevant = d.vit; this.accelDevant = 0; }
+        if (d.usager !== this.suivi) { this.suivi = d.usager; this.vitDevant = d.vit; this.accelDevant = this.vuDepuis = 0; }
+        this.vuDepuis += dt;
         this.accelDevant += (borne((d.vit - this.vitDevant) / dt, -9, 5) - this.accelDevant) * Math.min(1, dt / 0.25); this.vitDevant = d.vit;
         // Modèle du conducteur : quelques mètres, un temps d'avance, de quoi effacer l'écart de vitesse sans dépasser 2,2 m/s² ; et il imite
         // aussitôt celui de devant quand il ralentit ou repart.
@@ -274,15 +322,15 @@ export class Regulateur {
         if (d.vit < 0.3 && v.u < 2 && d.gap < 5) suit = Math.min(suit, -0.7);
         if (suit < voulue) { voulue = Math.max(-max, suit); vif = suit < -0.6 ? 8 : 4; }
         const besoin = approche > 0 ? approche ** 2 / (2 * Math.max(0.3, d.gap - 1)) : 0;
-const temps = approche > 0 ? d.gap / approche : 99;
+        const temps = approche > 0 ? d.gap / approche : 99;
         if (besoin > max * 1.08 && v.u > 2) { if (!this.alerte) this.avis = "Freinez !"; this.alerte = true; } else if (besoin < max * 0.6) this.alerte = false;
-        if (v.genre === "voiture" && v.u > 1.5 && !this.repit && cmd.gaz < 0.5 && !d.evite) {
-          const { partiel, plein } = PALIERS;
-          if (besoin > plein.besoin || (temps < plein.temps && besoin > partiel.besoin)) {
+        if (v.genre === "voiture" && v.u > 1.5 && !this.repit && cmd.gaz < 0.5 && !d.evite && this.vuDepuis >= CONFIRME) {
+          const { partiel, plein } = PALIERS, sol = borne(adherence(v) / 8, 0.6, 1);
+          if ((besoin > plein.besoin * sol && temps < plein.avant / sol) || (temps < plein.temps && besoin > partiel.besoin * sol)) {
             this.pression = Math.max(this.pression, max); this.couper(); this.alerte = true; this.urgence = d.usager; this.aveugle = 0; this.avis = "Freinage d'urgence";
             return this.freiner(cmd, v, this.pression, 1);
           }
-          if (besoin > partiel.besoin || (this.pression > 0 && besoin > max * 0.8)) {
+          if ((besoin > partiel.besoin * sol && temps < partiel.avant / sol) || (this.pression > 0 && besoin > max * 0.8)) {
             this.pression = Math.min(partiel.decel, Math.max(this.pression, max) + MONTEE * dt); this.voulue = this.accel; this.effort = -this.pression;
             return this.freiner(cmd, v, this.pression, 1);
           }

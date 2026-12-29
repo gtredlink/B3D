@@ -19,7 +19,7 @@ export interface VehiculeGare {
 }
 
 /** Modèles qu'on s'attend à voir garés là. Pris parmi ceux de la circulation : leur carrosserie est souvent déjà construite. */
-const COURANTS = ["citadine", "swift", "gti7", "s16", "fjord", "tribu", "massif", "luciole", "facteur", "eclair_y"], SPORTIFS = ["s16", "gti7", "mx", "coupe", "avant_rs", "altair", "gt3rs", "swift"], CHICS = ["berline_l6", "altair", "avant_rs", "eclair_sr", "massif", "mx", "eclair_y", "tribu"];
+const COURANTS = ["citadine", "swift", "gti7", "s16", "fjord", "tribu", "massif", "luciole", "facteur", "eclair_y"], SPORTIFS = ["s16", "gti7", "mx", "coupe", "avant_rs", "altair", "gt3rs", "swift"], CHICS = ["berline_l6", "altair", "avant_rs", "eclair_sr", "arc_perf", "massif", "mx", "eclair_y", "tribu"];
 const PAR_LIEU: Partial<Record<GenreLieu, readonly string[]>> = {
   hotel: CHICS, bureaux: CHICS, mairie: ["berline_l6", "eclair_sr", "facteur", "luciole", "fjord"], cinema: [...COURANTS, "mx", "coupe"],
   restaurant: ["berline_l6", "fjord", "tribu", "mx", "swift", "massif", "s16", "eclair_sr", "citadine"], stade: SPORTIFS, panorama: ["mx", "massif", "fjord", "coupe", "tribu", "swift"],

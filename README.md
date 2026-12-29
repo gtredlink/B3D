@@ -28,11 +28,12 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté). En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
 - **Bus et transport scolaire** : trois lignes publiques et une tournée scolaire (ramassage le matin, retour l'après-midi), bus urbain ou car prêté. On se range au quai, les portes s'ouvrent seules, on repart après la montée ; ponctualité et douceur sont primées, un arrêt manqué se passe d'un bouton. Les arrêts sont posés par règles (`src/lignesBus.ts`), jamais en coordonnées.
-- **Stations-service et garages AD** reliés par de vraies bretelles ; préparation mécanique et cosmétique.
+- **Stations-service et garages AD** reliés par de vraies bretelles ; entretien et réparation. La préparation (pièces, peinture, livrées) se fait à La Boîte à Fracas.
 - **Entretien** : vidange, pneus, freins, amortisseurs et transmission à échéances réelles (réaliste par défaut, jusqu'à ×1000, ou aucun). En retard, le véhicule perd en puissance, en freinage et en tenue de route.
 - **Kilométrage et autonomie** : chaque véhicule garde son kilométrage, affiché au compteur et sur les fiches de votre garage, et accélérable à part de l'usure (×1 à ×100). Le compteur donne aussi la consommation moyenne et l'autonomie restante.
 - **Circulation de la vraie vie** : flâneurs sous la limite, pressés au-dessus, et parfois deux voitures qui se tirent la bourre sur quelques kilomètres.
 - **Garages et assurance** : réseau AD pour les voitures, concessions « Bielles & Béquilles » pour les motos ; véhicule hors service remorqué puis réparé, ou remplacé (occasion, neuf). Assurance à cotisation par journée de conduite, quatre niveaux de franchise, bonus-malus.
+- **Où aller** : la Boîte à Fracas pour la préparation, la peinture et les livrées ; les garages AD pour l'entretien, la réparation et des occasions révisées ; trois vendeurs douteux pour des prix bas et de mauvaises surprises (essai gratuit, contrôle payant).
 - **Tout l'argent vient des missions et des épreuves** ; **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
 - **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage.
 - **Choix du véhicule** : fiches comparables avec photo ; l'atelier montre le véhicule tel qu'il est, peinture et dégâts compris.
@@ -61,7 +62,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (161)
+## Véhicules (164)
 
 <details>
 <summary>Motos (66)</summary>
@@ -138,7 +139,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (95)</summary>
+<summary>Voitures (98)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -173,6 +174,9 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Momijima Soyo 2.0 | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 183 ch | 1030 kg |
 | Markstein Kurfürst V8 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 478 ch | 1850 kg |
 | Coldbrook Criquet 2.0 | Cabriolet | 4 cyl 2.0 • Propulsion | 263 ch | 530 kg |
+| Larkmoor Fleuret 430 | Piste | V6 3.5 compresseur central arrière • Propulsion | 436 ch | 1095 kg |
+| Larkmoor Sylphe 1.8 | Cabriolet | 4 cyl 1.8 atmo central arrière • Propulsion | 120 ch | 735 kg |
+| Larkmoor Alcyon V6 | Coupé | V6 3.5 compresseur central arrière • Propulsion | 405 ch | 1405 kg |
 | Tsukimori Onyx 2.4 | Coupé | Boxer 4 2.4 • Propulsion | 234 ch | 1275 kg |
 | Nagihara Kitsune 400 | Coupé | V6 3.0 biturbo • Propulsion | 405 ch | 1570 kg |
 | Nagihara Kitsune 370 | Coupé | V6 3.7 atmo • Propulsion | 332 ch | 1500 kg |
@@ -279,6 +283,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 **Reculer à moto.** À l'arrêt, relâchez le frein puis appuyez de nouveau : le pilote pousse la moto en arrière avec les pieds. Un coup de gaz remet la première.
 
 **Régulateur de vitesse.** Ses boutons n'apparaissent que sur les véhicules qui en ont un. Il se coupe au frein, à l'embrayage, au point mort, sur une perte d'adhérence, une chute ou un choc ; l'accélérateur dépasse la consigne sans le couper. L'adaptatif garde ses distances et freine jusqu'à 3 m/s² (2 à moto) ; au-delà il affiche « Freinez ! » et rend la main. Sur une voiture, un freinage d'urgence prend alors le relais ; un coup d'accélérateur franc l'annule. Trois distances : 0,9, 1,5 et 2,2 s. Il ne regarde que les véhicules de votre voie, et suit un deux-roues où qu'il roule dans sa file. Certains suivent jusqu'à l'arrêt complet.
+
+**Conduite autonome supervisée.** Option payante du garage sur les Tamarack, offerte en bac à sable. Bouton volant, touche W (clavier français), ou bouton carte tenu et clic du stick droit à la manette. La voiture suit le GPS vers le repère ou la mission, sinon la route, et respecte limitations, feux, priorités, ronds-points et insertions. Elle demande un geste sur la direction toutes les 30 s ; sans réponse, elle s'arrête en feux de détresse. Frein, coup de volant ou choc rendent la main. Elle ne contourne pas un véhicule arrêté et refuse les pistes, les épreuves et le hors-route. Code : `src/physique/conduiteAuto.ts`.
 
 **Mini-carte.** Nord en haut, ou orientée dans le sens de la marche (menu, onglet des réglages).
 

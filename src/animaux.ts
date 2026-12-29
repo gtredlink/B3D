@@ -8,7 +8,7 @@ import type { Carte } from "./carte/types.ts";
 import { mondeDe } from "./fondLieux.ts";
 import type { Menace } from "./pietons.ts";
 
-export type Animal = Espece | "chevreuil" | "lapin";
+export type Animal = Espece | "chevreuil" | "lapin" | "biche" | "sanglier"; // les deux derniers : `gibier.ts`
 export interface Bete {
   espece: Animal; x: number; y: number; z: number; cap: number; vit: number; phase: number; e: number; robe: number; tic: number; vif: number;
   etat: "broute" | "marche" | "regarde" | "couche" | "fuite"; reste: number;
@@ -21,6 +21,7 @@ export interface Bete {
 export const CARRURE: Record<Animal, { L: number; l: number; marche: number; fuite: number }> = {
   vache: { L: 1.15, l: 0.36, marche: 0.7, fuite: 5.5 }, cheval: { L: 1.15, l: 0.32, marche: 0.95, fuite: 8 }, mouton: { L: 0.6, l: 0.27, marche: 0.55, fuite: 5 },
   chevreuil: { L: 0.6, l: 0.17, marche: 0.8, fuite: 10.5 }, lapin: { L: 0.2, l: 0.09, marche: 0.7, fuite: 7.5 },
+  biche: { L: 0.85, l: 0.24, marche: 1, fuite: 8.5 }, sanglier: { L: 0.7, l: 0.27, marche: 0.9, fuite: 6 },
 };
 export type SorteOiseau = "mouette" | "corbeau" | "passereau" | "rapace";
 export interface Oiseau { sorte: SorteOiseau; x: number; y: number; z: number; vx: number; vy: number; vz: number; cap: number; roulis: number; /** Battement (rad) et ouverture des ailes (0 repliées). */ aile: number; ouvert: number; phase: number; plane: number; retard: number; ox: number; oy: number; oz: number; pique: number; e: number }

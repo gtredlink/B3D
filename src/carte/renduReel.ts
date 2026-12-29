@@ -30,8 +30,8 @@ export class DecorReel {
     const tuile = (x: number, z: number) => { const i = Math.floor(x / TUILE), j = Math.floor(z / TUILE), k = `${i},${j}`; let t = par.get(k); if (!t) par.set(k, (t = { x: (i + 0.5) * TUILE, z: (j + 0.5) * TUILE, murs: new Lot(), rdc: new Lot(), toits: new Lot(), arbres: [] })); return t; };
     for (const b of donnees.batiments) {
       const t = tuile(b.x, b.z), c = Math.cos(b.cap), s = Math.sin(b.cap), hl = b.largeur / 2, hp = b.profondeur / 2, k = Math.abs(Math.round(b.x * 7 + b.z * 13));
-      const P = (a: number, d: number, y: number) => [b.x + c * a - s * d, y, b.z + s * a + c * d], sols = [[-hl, -hp], [hl, -hp], [hl, hp], [-hl, hp]].map(([a, d]) => { const q = P(a, d, 0); return donnees.hauteurNaturelle(q[0], q[2]); });
-      const y0 = Math.min(...sols) - 0.4, sol = sols.reduce((v, q) => v + q, 0) / 4, plat = b.style === "immeuble" || b.style === "hangar", clocher = b.style === "clocher" && Math.max(hl, hp) < 5.5, boutique = b.style === "immeuble" && b.hauteur > 6.5 && donnees.reel!.couleurSol(b.x, b.z)[0] > 0.58, haut = sol + b.hauteur, yR = boutique ? sol + RDC : y0;
+      const P = (a: number, d: number, y: number) => [b.x + c * a - s * d, y, b.z + s * a + c * d], sols = [[-hl, -hp], [hl, -hp], [hl, hp], [-hl, hp], [0, 0]].map(([a, d]) => { const q = P(a, d, 0); return donnees.hauteurNaturelle(q[0], q[2]); });
+      const yMin = Math.min(...sols), yMax = Math.max(...sols), y0 = yMin - 0.6, sol = sols.reduce((v, q) => v + q, 0) / sols.length, plat = b.style === "immeuble", clocher = b.style === "clocher" && Math.max(hl, hp) < 5.5, boutique = b.style === "immeuble" && b.hauteur > 6.5 && donnees.reel!.couleurSol(b.x, b.z)[0] > 0.58, haut = Math.max(sol + b.hauteur, yMax + Math.max(2.4, b.hauteur * 0.55)), yR = boutique ? sol + RDC : y0;
       const etages = Math.max(1, Math.round((haut - yR) / ETAGE)), v0 = ((k >> 3) % 8) / 8, v1 = v0 + etages / 8, lisse = b.style === "hangar" || b.style === "clocher";
       ([[0, -1, hl, -hp], [0, 1, hl, hp], [1, 0, hp, hl], [-1, 0, hp, -hl]] as const).forEach(([na, nd, demi, dec], f) => {
         // Sommets dans le sens direct vu de l'extérieur.
@@ -41,10 +41,11 @@ export class DecorReel {
         if (boutique) { const s0 = ((k + f) % 4) / 4, s1 = s0 + Math.max(1, Math.round((demi * 2) / 6.4)) / 4; t.rdc.face([g(-1, y0), g(1, y0), g(1, yR), g(-1, yR)], n, 0xffffff, [s0, 0, s1, 0, s1, 1, s0, 1]); }
       });
       if (clocher) { const y = haut + Math.max(4, hl * 2.6), S = [P(-hl, -hp, haut), P(-hl, hp, haut), P(hl, hp, haut), P(hl, -hp, haut)], n = [[-1, 0], [0, 1], [1, 0], [0, -1]]; S.forEach((q, i) => t.toits.face([q, S[(i + 1) % 4], P(0, 0, y)], [(c * n[i][0] - s * n[i][1]) * 0.9, 0.4, (s * n[i][0] + c * n[i][1]) * 0.9], b.toit)); }
-      else if (plat) t.toits.face([P(-hl, hp, haut), P(hl, hp, haut), P(hl, -hp, haut), P(-hl, -hp, haut)], [0, 1, 0], b.style === "hangar" ? b.toit : 0x7a7d80);
+      else if (plat) t.toits.face([P(-hl, hp, haut), P(hl, hp, haut), P(hl, -hp, haut), P(-hl, -hp, haut)], [0, 1, 0], 0x7a7d80);
       else {
-        // Toit à deux pans, faîtage parallèle à la rue ; débord de 25 cm.
-        const y = haut + Math.min(b.style === "clocher" ? 9 : 3.6, hp * (b.style === "clocher" ? 1.1 : 0.75)), o = 0.25, L = Math.hypot(hp, y - haut), ny = hp / L, nd = (y - haut) / L, bas = haut - (o * (y - haut)) / hp;
+        // Toit à deux pans, faîtage parallèle à la grande longueur ; pente douce sur les hangars, débord de 25 cm.
+        const penteH = b.style === "clocher" ? Math.min(9, hp * 1.1) : b.style === "hangar" ? Math.min(2.2, hp * 0.22) : Math.min(3.6, hp * 0.75);
+        const y = haut + penteH, o = 0.25, L = Math.hypot(hp, y - haut), ny = hp / L, nd = (y - haut) / L, bas = haut - (o * (y - haut)) / hp;
         for (const e of [1, -1]) { const q = [P(-hl * e, (hp + o) * e, bas), P(hl * e, (hp + o) * e, bas), P(hl * e, 0, y), P(-hl * e, 0, y)]; t.toits.face(q, [-s * nd * e, ny, c * nd * e], b.toit); }
         for (const e of [1, -1]) t.toits.face([P(hl * e, hp * e, haut), P(hl * e, -hp * e, haut), P(hl * e, 0, y)], [c * e, 0, s * e], b.mur);
       }

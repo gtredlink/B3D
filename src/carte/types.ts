@@ -5,6 +5,7 @@ import type { ComplementReel } from "./mondeReel.ts";
 import type { AireTouriste } from "./touriste.ts";
 import type { Obstacle } from "../chocs.ts";
 import type { Concession } from "../concessions.ts";
+import type { Parc } from "../parcs.ts";
 import type { Garage } from "../garage.ts";
 import type { LieuTaxi } from "../lieux.ts";
 import type { PointRelais } from "../livraisons.ts";
@@ -149,6 +150,8 @@ export interface DonneesMonde {
   echangeurs?: { noeud: number; numero: string; bretelles: string[] }[];
   /** Concessions de marque et multimarques ; absentes de la piste et des cartes réelles. */
   concessions?: Concession[];
+  /** Vendeurs d'occasion peu regardants. */
+  parcs?: Parc[];
   relais: PointRelais[];
   /** Lieux de prise et de dépose des clients du taxi. */
   lieux: LieuTaxi[];
@@ -182,7 +185,7 @@ export interface PlanteMonde {
 /** Carrefour annoncé par un panneau à schéma. Angle d'un bras : 0 tout droit, positif à droite (rad), vu de qui arrive. */
 export interface SchemaCarrefour { giratoire: boolean; bras: { angle: number; nom: string }[] }
 
-export type TypePanneau = "B14" | "B33" | "B30" | "B51" | "C207" | "C208" | "B1" | "AB25" | "AB3a" | "A1a" | "A1b" | "J5" | "D";
+export type TypePanneau = "B14" | "B33" | "B30" | "B51" | "C207" | "C208" | "B1" | "AB25" | "AB3a" | "A1a" | "A1b" | "A13a" | "A15b" | "J5" | "D";
 /** Du centre d'un panneau à deux mâts à chacun d'eux, m : lu par le rendu et par les collisions. */
 export const ecartMats = (fond?: string) => (fond === "agglo" || fond === "finAgglo" ? 0.8 : 1.5);
 /** Mobilier routier solide : une seule liste, lue par le rendu et par les collisions. */
@@ -195,7 +198,7 @@ export interface DecorRoutier {
   piles: { x: number; z: number; yBas: number; yHaut: number; cap: number }[];
   /**
    * Panneaux de police. Limitations : B14 (valeur en km/h), B33 (fin de limitation), B30 et B51 (entrée et fin de zone 30),
-   * C207 et C208 (début et fin d'autoroute) ; B1 : sens interdit ; type D à fond « agglo » ou « finAgglo » : entrée ou sortie d'agglomération. AB25 (giratoire), AB3a (cédez le passage). `cap` = sens de marche des usagers qui le lisent. */
+   * C207 et C208 (début et fin d'autoroute) ; B1 : sens interdit ; type D à fond « agglo » ou « finAgglo » : entrée ou sortie d'agglomération. AB25 (giratoire), AB3a (cédez le passage), A13a (enfants, près d'une école), A15b (passage d'animaux sauvages). `cap` = sens de marche des usagers qui le lisent. */
   panneaux: { x: number; y: number; z: number; cap: number; type: TypePanneau; valeur?: number; route?: string; lignes?: string[]; fond?: "bleu" | "vert" | "blanc" | "agglo" | "finAgglo"; schema?: SchemaCarrefour }[];
   /** Feux tricolores, à droite de la ligne d'arrêt. `cap` = sens de marche de qui le lit. */
   feux: { x: number; y: number; z: number; cap: number; noeud: number; groupe: 0 | 1 }[];
@@ -221,6 +224,7 @@ export interface Carte {
   readonly stations: readonly Station[];
   readonly garages: readonly Garage[];
   readonly concessions?: readonly Concession[];
+  readonly parcs?: readonly Parc[];
   readonly relais: readonly PointRelais[];
   /** Lieux du taxi ; vide sur la piste d'essai, où les courses vont d'un relais à l'autre. */
   readonly lieux: readonly LieuTaxi[];

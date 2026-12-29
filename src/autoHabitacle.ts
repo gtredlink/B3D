@@ -267,6 +267,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       for (const x of [0.03, 0.27]) { const z = zB - 0.095 - creuxDe(x) * 0.5, y = Math.min(yB + 0.03, plafond(z, x) - 0.05); so.geo(new THREE.SphereGeometry(0.045, 14, 5, 0, Math.PI * 2, 0, 1.1).scale(1, 0.35, 0.8), M.PLASTIQUE, 0x26272c, place(x, y - 0.007, z)); }
     } else ruban(yBand - hBand / 2, yBand + hBand / 2, 0.006, matDecor, it.teinteDecor);
     if (it.piqure !== null) ruban(yB - 0.0155, yB - 0.0137, 0.004, M.TISSU, it.piqure);
+    // Planche épurée à éclairage d'ambiance : un fil de lumière d'une portière à l'autre.
+    if (it.epure && it.ambiance !== undefined) ruban(yB - 0.012, yB - 0.006, 0.009, 0, it.ambiance, lum);
     // Bandeau lumineux continu de la génération 8, et filet rouge côté passager de la génération 1 (hors bloc compteur).
     if (it.facade === "g8" && it.ambiance !== undefined) ruban(yB - 0.056, yB - 0.050, 0.007, 0, it.ambiance, lum);
     if (it.facade === "g1" && it.lisere !== undefined) {
@@ -596,6 +598,20 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     so.geo(new THREE.CylinderGeometry(0.008, 0.01, 0.085, 8), M.ALU, 0xb9bdc4, place(0, yPl + 0.315, zL - 0.006, -0.16));
     so.geo(galet(0.038, 0.042, 0.042, 0.018, 1), M.LAQUE, it.facade === "g4" ? 0xbec3ca : 0x15161a, place(0, yPl + 0.362, zL - 0.014, -0.16));
     so.geo(new THREE.RingGeometry(0.01, 0.014, 12), M.CHROME, 0xd8dce2, place(0, yPl + 0.384, zL - 0.018, -Math.PI / 2));
+  } else if (it.pommeau === "tringlerie") {
+    // Berceau ajouré en aluminium usiné et tringlerie apparente (façon Exige V6 / Emira manuelle).
+    const zL = zOeil - 0.19, yB0 = yPl + 0.256;
+    so.geo(new THREE.BoxGeometry(0.115, 0.010, 0.195), M.PLASTIQUE, 0x0e0f12, place(0, yB0, zL));
+    for (const s of [-1, 1]) so.geo(new THREE.BoxGeometry(0.012, 0.036, 0.195), M.ALU, ALU, place(s * 0.052, yB0 + 0.020, zL));
+    for (const dz of [-0.092, 0.092]) so.geo(new THREE.BoxGeometry(0.116, 0.032, 0.012), M.ALU, ALU, place(0, yB0 + 0.018, zL + dz));
+    // Deux tringles longitudinales en acier chromé et axe transversal de sélection.
+    for (const sx of [-0.020, 0.022]) so.geo(new THREE.CylinderGeometry(0.005, 0.005, 0.22, 8).rotateX(Math.PI / 2), M.CHROME, 0xd8dde4, place(sx, yB0 + 0.024, zL + 0.015));
+    so.geo(new THREE.CylinderGeometry(0.006, 0.006, 0.095, 8).rotateZ(Math.PI / 2), M.CHROME, 0xd8dde4, place(0, yB0 + 0.030, zL));
+    so.geo(new THREE.SphereGeometry(0.018, 12, 8), M.ALU, 0xc3c8cf, place(0, yB0 + 0.030, zL));
+    // Tige usinée apparente sans soufflet et pommeau sphérique en aluminium.
+    so.geo(new THREE.CylinderGeometry(0.007, 0.009, 0.115, 8), M.CHROME, 0xdfe4ea, place(0, yB0 + 0.086, zL - 0.012, -0.18));
+    so.geo(new THREE.SphereGeometry(0.025, 14, 10), M.ALU, 0xcdd2d8, place(0, yB0 + 0.148, zL - 0.024));
+    so.geo(new THREE.CircleGeometry(0.011, 12), M.LAQUE, 0x15161a, place(0, yB0 + 0.171, zL - 0.026, -1.35));
   } else if (feutre) {
     // Tunnel tendu de feutre, grille métallique à fentes, tige fine et boule noire, frein à main.
     const zL = zOeil - 0.2, yT = yPl + 0.262, wT = Math.min(0.19, wPlancher * 0.25);

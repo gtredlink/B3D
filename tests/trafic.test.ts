@@ -11,6 +11,7 @@ import { COUPE } from "../src/voitures.ts";
 import { capPiste, lireSol, PISTE } from "../src/piste.ts";
 import { Trafic, TraficReseau, TYPES } from "../src/trafic.ts";
 import { VOITURES } from "../src/voitures.ts";
+import { prixVehicule } from "../src/valeur.ts";
 
 const poser = (m: Moto | Voiture, i: number, d: number, vitesse = 0) => { const p = PISTE[i]; m.placer(p.x - p.tz * d, p.z + p.tx * d, capPiste(i), lireSol, vitesse); };
 
@@ -180,4 +181,9 @@ test("circulation : hybrides courantes, et surtout parmi les taxis", () => {
   assert.ok(somme(taxis) / tout > 0.02 && somme(taxis) / tout < 0.06, `taxis ${(100 * somme(taxis) / tout).toFixed(1)} %`);
   assert.ok(somme(taxis.filter((g) => h.includes(g))) / somme(taxis) >= 0.75, "trois taxis sur quatre sont hybrides");
   for (const id of ["kotori", "minato", "hayama", "kazoku"]) assert.ok(h.some((g) => g.fiche === id), id);
+});
+
+test("on croise surtout des modèles courants : les exclusifs restent très rares", () => {
+  const S = TYPES.reduce((s, g) => s + g.part, 0), part = (f: (p: number) => boolean) => TYPES.reduce((s, g) => { const v = g.fiche && !g.deux && VOITURES.find((q) => q.id === g.fiche); return s + (v && f(prixVehicule(v)) ? g.part : 0); }, 0) / S;
+  assert.ok(part((p) => p > 90e3) < 0.012, `${(100 * part((p) => p > 90e3)).toFixed(2)} % de plus de 90 000 €`); assert.ok(part((p) => p < 45e3) > 0.72, `${(100 * part((p) => p < 45e3)).toFixed(0)} % de courantes`);
 });

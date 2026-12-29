@@ -7,7 +7,7 @@ export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | 
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -109,6 +109,9 @@ const MODELES: Record<string, Part> = {
   chamois: { optique: "rond", feu: "vertical", calandre: "barres", jante: "tole", pneu: 0.16, echappement: "simple", montantNoir: false },
   berlinette: { optique: "quad_rond", feu: "rect", calandre: "basse", jante: "six", pneu: 0.175, echappement: "simple", becquet: false },
   berlinette250: { optique: "quad_rond", feu: "lame", calandre: "basse", jante: "fourche", pneu: 0.220, echappement: "central", becquet: false },
+  fleuret430: { optique: "felin", feu: "rond", calandre: "basse", jante: "cinqDouble", pneu: 0.265, echappement: "central", becquet: false },
+  sylphe: { optique: "rond", feu: "quad_rond", calandre: "ovale", jante: "cinq", pneu: 0.200, echappement: "double", becquet: false },
+  alcyon: { optique: "lame", feu: "lame", calandre: "basse", jante: "etoile", pneu: 0.285, echappement: "double", becquet: false },
   braise: { optique: "carre", feu: "vertical", calandre: "pleine", jante: "eclats", pneu: 0.225, echappement: "simple", becquet: true },
   bronco68: { optique: "rond", feu: "tribar", calandre: "large", jante: "muscle60", pneu: 0.225, echappement: "double", becquet: false },
   griffe19: { optique: "rect", feu: "rect", calandre: "barres", jante: "hublots", pneu: 0.185, echappement: "double", becquet: true },
@@ -127,7 +130,7 @@ const MODELES: Record<string, Part> = {
   shizuku2: { optique: "felin", feu: "vertical", calandre: "basse", jante: "sept", pneu: 0.185, echappement: "simple", becquet: true, baroud: false },
   shizuku3: { optique: "felin", feu: "vertical", calandre: "basse", jante: "cinq", pneu: 0.195, echappement: "simple", becquet: true, baroud: false },
   yamaneko: { optique: "felin", feu: "triangle", calandre: "nid", jante: "cinqDouble", pneu: 0.225, echappement: "simple", becquet: true, baroud: true, montantNoir: true },
-  kotori: { optique: "felin", feu: "triangle", calandre: "basse", jante: "cinqDouble", pneu: 0.195, echappement: "simple", becquet: true, montantNoir: true },
+  kotori: { optique: "felin", feu: "triangle", calandre: "basse", jante: "bicolore", pneu: 0.215, echappement: "simple", becquet: true },
   minato: { optique: "lame", feu: "lame", calandre: "basse", jante: "multi", pneu: 0.205, echappement: "simple", becquet: true },
   hayama: { optique: "lame", feu: "lame", calandre: "large", jante: "cinqDouble", pneu: 0.225, echappement: "simple", becquet: true, baroud: true },
   kazoku: { optique: "felin", feu: "vertical", calandre: "fine", jante: "turbine", pneu: 0.205, echappement: "simple", becquet: true },
@@ -161,6 +164,7 @@ const MODELES: Record<string, Part> = {
   berline_l6: { optique: "ange", feu: "lame", calandre: "double", jante: "etoile", pneu: 0.235, echappement: "double" },
   ambassade: { optique: "rect", feu: "lame", calandre: "barres", jante: "multi", pneu: 0.235, echappement: "double" },
   eclair_sr: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.235 },
+  arc_perf: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "vrille", pneu: 0.235, becquet: false },
   eclair_y: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.255, baroud: true },
   foudre_x: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.275, baroud: false, becquet: true },
   monolithe: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "etoile", pneu: 0.285, baroud: true },

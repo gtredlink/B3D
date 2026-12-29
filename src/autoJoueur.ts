@@ -156,7 +156,7 @@ export class ModeleVoiture {
     const sportif = f.freinAvant > 2000 || Boolean(f.appuiAero), ancien = vis.carrosserie === "classique" || f.id === "heritage" || f.id === "kitsune_240" || f.id === "cantata";
     for (const r of v.roues) {
       const pivot = new THREE.Group(), cote = Math.sign(r.l) || 1, zr = -r.a - this.zMid;
-      const large = t.pneu + (!r.avant && ["supercar", "gt3rs", "muscle"].includes(vis.carrosserie) ? 0.03 : 0);
+      const large = t.pneu + (r.avant ? 0 : f.id === "arc_perf" ? 0.04 : ["supercar", "gt3rs", "muscle"].includes(vis.carrosserie) ? 0.03 : 0);
       const x = t.corps === "barquette"
         ? cote * (f.largeur / 2 - t.pneu * 0.5)
         : (() => { const fleur = ca.carene.demi(zr) + t.evase * 0.8 - large / 2 - (["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(ca.m.id) ? 0.022 : 0.008); return cote * Math.min(fleur, Math.max(fleur - 0.035, Math.abs(r.l))); })();

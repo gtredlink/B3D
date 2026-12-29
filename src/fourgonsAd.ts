@@ -50,7 +50,7 @@ export const fourgonsDe = (garages: readonly Garage[]) => (FOURGONS.get(garages)
 /** Carte avec les fourgons en obstacles, sans arbre à leur place. */
 export function avecFourgons(carte: Carte, d: DonneesMonde): Carte {
   if (d.reel || !carte.bordRoute) return carte;
-  const bord = carte.bordRoute, l = d.garages.filter((g) => g.propre !== "moto").map((g) => placerFourgon(g, (x, z) => carte.hauteurSol(x, z), bord, carte.autour)), grille = new Map<string, { f: FourgonGare; o: Obstacle }[]>(), C = 64, cle = (x: number, z: number) => `${Math.floor(x / C)},${Math.floor(z / C)}`;
+  const bord = carte.bordRoute, l = d.garages.filter((g) => g.propre !== "moto" && g.propre !== "fracas").map((g) => placerFourgon(g, (x, z) => carte.hauteurSol(x, z), bord, carte.autour)), grille = new Map<string, { f: FourgonGare; o: Obstacle }[]>(), C = 64, cle = (x: number, z: number) => `${Math.floor(x / C)},${Math.floor(z / C)}`;
   FOURGONS.set(d.garages, l);
   for (const f of l) { const o = obstacleFourgon(f); for (const k of new Set([-10, 10].flatMap((a) => [-10, 10].map((b) => cle(f.x + a, f.z + b))))) { const q = grille.get(k); if (q) q.push({ f, o }); else grille.set(k, [{ f, o }]); } }
   const dessus = (x: number, z: number) => (grille.get(cle(x, z)) ?? []).some(({ f }) => Math.hypot(f.x - x, f.z - z) < 4.6);

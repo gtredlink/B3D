@@ -5,6 +5,7 @@
 import { type Concession, PARCELLE, type Vendeur } from "../concessions.ts";
 import type { Garage } from "../garage.ts";
 import type { LieuTaxi } from "../lieux.ts";
+import { MARCHANDS, type Parc } from "../parcs.ts";
 import type { PointRelais } from "../livraisons.ts";
 import type { Station } from "../stations.ts";
 import type { BatimentMonde, NoeudMonde, TronconRoute } from "./types.ts";
@@ -45,7 +46,8 @@ export function villesDe(routes: readonly TronconRoute[], rueUrbaine: (id: strin
   return l.sort((a, b) => b.n - a.n);
 }
 
-export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number): Concession[] {
+/** Recherche d'emplacements libres et ouverture des parcelles, communes à tout ce qui se pose après coup. */
+function outiller(c: Chantier) {
   const { routes, ici, noeuds, occupe } = c, CASE = 80;
   // Points de toutes les routes, un sur trois (une quinzaine de mètres au plus), rangés par case.
   const grille = new Map<number, { x: number; z: number; r: TronconRoute; demi: number }[]>(), cle = (x: number, z: number) => (Math.floor(x / CASE) + 2048) * 4096 + Math.floor(z / CASE) + 2048;
@@ -96,14 +98,20 @@ export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number)
     return { x: q.x, z: q.z, cap: Math.atan2(p.tx, -p.tz) + (q.cote > 0 ? 0 : Math.PI) };
   };
 
-  // ----- Garages AD : chaque nouveau au plus loin des autres, donc dans les vides de la carte -----
-  const noms = new Set(c.garages.map((g) => g.lieu)), voulus = Math.round(km / KM_PAR_AD) - c.garages.filter((g) => g.propre === "ad").length;
+  const noms = new Set(c.garages.map((g) => g.lieu));
   /** Nom de la route ; déjà pris, il est complété par la direction du garage qui le porte vers celui-ci. */
   const nommer = (q: Place) => {
     const base = lieuDe(q.r), autre = c.garages.find((g) => g.lieu === base), dx = q.x - (autre?.x ?? 0), dz = q.z - (autre?.z ?? 0);
     const cotes = Math.abs(dx) > Math.abs(dz) ? [dx > 0 ? "Est" : "Ouest", dz > 0 ? "Sud" : "Nord"] : [dz > 0 ? "Sud" : "Nord", dx > 0 ? "Est" : "Ouest"];
     return [base, ...cotes.filter((s) => !base.endsWith(s)).map((s) => `${base} ${s}`), `${base} Centre`, ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${base} ${n}`)].find((n) => !noms.has(n)) ?? base;
   };
+  return { chercher, batir, nommer, noms, point };
+}
+
+export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number): Concession[] {
+  const { ici } = c, { chercher, batir, nommer, noms, point } = outiller(c);
+  // ----- Garages AD : chaque nouveau au plus loin des autres, donc dans les vides de la carte -----
+  const voulus = Math.round(km / KM_PAR_AD) - c.garages.filter((g) => g.propre === "ad").length;
   if (voulus > 0) {
     const deja = c.garages.filter((g) => g.id.startsWith("gar-ad-")).length;
     // `d` : distance au garage AD le plus proche ; `t` : au garage le plus proche, toutes enseignes confondues.
@@ -158,6 +166,43 @@ export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number)
       prises.push(q);
       out.push({ ...v, ...batir(place, g), lieu: lieuDe(q.r) });
     }
+  }
+  return out;
+}
+
+/** La ville d'origine de la carte, dont les rues sont tracées en premier : c'est là que commence la partie. */
+function villeDepart(c: Chantier): { x: number; z: number; nom: string } | null {
+  const r = c.routes.find((q) => c.rueUrbaine(q.id)), p = r?.points[r.points.length >> 1]; if (!r || !p) return null;
+  const v = villesDe(c.routes, c.rueUrbaine).reduce((a, q) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? q : a));
+  return { x: v.x, z: v.z, nom: r.zone.split(" — ")[0] };
+}
+
+/** Une adresse de préparation pour tant de kilomètres de routes, entre deux et cinq par carte. */
+export const KM_PAR_TUNING = 90;
+/**
+ * Préparateurs et vendeurs d'occasion, posés une fois routes, petites routes et échangeurs définitifs : rien d'existant ne bouge.
+ * Préparateurs : le premier borde la ville de départ, le deuxième le circuit s'il y en a un, les suivants s'écartent au plus des autres.
+ * Vendeurs : trois sur une grande carte, deux sur une petite, le premier aux abords de la ville de départ, les autres au loin.
+ */
+export function implanterTardifs(c: Chantier, concessions: readonly Concession[], km: number): Parc[] {
+  const { chercher, batir, nommer, noms, point } = outiller(c), ville = villeDepart(c), d = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+  // Une seule recherche, à la taille de la plus grande parcelle : elle convient à toutes les autres et ne coûte qu'une fois.
+  const libres = chercher(gabaritDe("voiture"), 90, 40).filter((q) => q.r.largeur >= 6.4 && concessions.every((o) => d(o, q) > 150)), pris: { x: number; z: number }[] = [];
+  const meilleure = (note: (q: Place) => number) => { let m: Place | null = null, n = -Infinity; for (const q of libres) { if (pris.some((p) => d(p, q) < 250)) continue; const v = note(q); if (v > n) { n = v; m = q; } } if (m) pris.push(m); return m; };
+  const loin = (q: Place, l: readonly { x: number; z: number }[]) => Math.min(6000, ...l.map((o) => d(o, q)));
+  const piste = c.routes.filter((r) => r.id.startsWith("circuit-")).map((r) => r.points[r.points.length >> 1]), centre = piste.length ? { x: piste.reduce((t, p) => t + p.x, 0) / piste.length, z: piste.reduce((t, p) => t + p.z, 0) / piste.length } : null;
+  const n = Math.max(2, Math.min(5, Math.round(km / KM_PAR_TUNING))), poses: Place[] = [], out: Parc[] = [];
+  for (let k = 0; k < n; k++) {
+    const but = k === 0 ? ville : k === 1 ? centre : null, q = meilleure((e) => (loin(e, poses) < 900 ? -Infinity : but ? -d(e, but) : loin(e, poses)));
+    if (!q) break;
+    // Le nom de la ville ou du circuit peut servir à deux enseignes différentes.
+    const lieu = (k === 0 ? ville?.nom : k === 1 && centre ? "Autodrome" : undefined) ?? nommer(q);
+    poses.push(q); noms.add(lieu);
+    c.garages.push({ id: `gar-tun-${k}`, nom: "", specialite: "Préparation autos et motos", ...batir({ ...q, ...point(q, 0, GABARIT_AD.axe) }, GABARIT_AD), propre: "fracas", lieu });
+  }
+  for (const m of MARCHANDS.slice(0, km >= 130 ? 3 : 2)) {
+    const g = gabaritDe(m.genre), q = meilleure((e) => (loin(e, out) < 900 ? -Infinity : !out.length && ville ? -Math.max(1200, d(e, ville)) : loin(e, out) - 0.3 * loin(e, c.garages)));
+    if (q) out.push({ ...m, ...batir({ ...q, ...point(q, 0, g.axe) }, g), lieu: lieuDe(q.r) });
   }
   return out;
 }

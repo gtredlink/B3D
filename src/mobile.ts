@@ -261,6 +261,18 @@ export class ControleMobile {
     return this.capteurEtat === "actif";
   }
 
+  private bande: { g: number; d: number } | null = null; private bandeA = -1;
+  /** Place libre en bas de l'écran entre les commandes de gauche et de droite (px), relue quatre fois par seconde. */
+  bandeLibre(temps: number): { g: number; d: number } | null {
+    if (!this.actif || !this.elZone) return null;
+    if (Math.abs(temps - this.bandeA) < 0.25) return this.bande;
+    this.bandeA = temps; let g = 0, d = innerWidth; const milieu = innerWidth / 2;
+    for (const e of this.elZone.querySelectorAll(".curseur-dir, .curseur-gaz, .pedale, .pedale-dir, .pedale-mini")) {
+      const r = e.getBoundingClientRect(); if (!r.width || r.bottom < innerHeight - 70) continue;
+      if (r.left < milieu && r.left < innerWidth - r.right) g = Math.max(g, r.right); else d = Math.min(d, r.left);
+    }
+    return (this.bande = { g, d });
+  }
   get orientationEffective(): "paysage" | "portrait" {
     if (this.orientationMode === "paysage") return "paysage";
     if (this.orientationMode === "portrait") return "portrait";
@@ -603,7 +615,7 @@ export class ControleMobile {
       let doigt = -1;
       const placer = (x: number) => { bouton.style.transform = `translateX(${x}px)`; };
       const lire = (e: PointerEvent) => {
-        const r = el.getBoundingClientRect(), demi = r.width / 2 - 30, x = borne(e.clientX - r.left - r.width / 2, -demi, demi);
+        const r = el.getBoundingClientRect(), demi = r.width / 2 - bouton.offsetWidth / 2 - 2, x = borne(e.clientX - r.left - r.width / 2, -demi, demi);
         this.dirCurseur = doserCurseur(x / demi);
         el.setAttribute("aria-valuenow", String(Math.round(this.dirCurseur * 100)));
         placer(x);

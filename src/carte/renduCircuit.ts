@@ -1,9 +1,11 @@
 /** Rendu d'un circuit : rubans continus (chaussée, cuvettes, vibreurs, accotements, glissières), repères, départ et massifs forestiers. */
 import * as THREE from "three";
-import { balisesFreinage, COURBURE_VIBREUR, creuxPiste, LARGEUR_BASE, LARGEUR_VIBREUR, type PointsCircuit, VIBREURS_KART, VIBREURS_PETIT_CIRCUIT } from "./circuit.ts";
+import { balisesFreinage, COURBURE_VIBREUR, creuxPiste, LARGEUR_BASE, LARGEUR_VIBREUR, reculRails, type PointsCircuit, VIBREURS_KART, VIBREURS_PETIT_CIRCUIT } from "./circuit.ts";
 import { DecorKarting } from "./renduKarting.ts";
+import { SolKarting } from "./karting.ts";
 import { codes } from "./tuileReelle.ts";
 import { DecorTouriste } from "./renduTouriste.ts";
+import { zonesGrillages } from "../spectateurs.ts";
 import type { Carte, DonneesMonde } from "./types.ts";
 
 type P = readonly [number, number, number];
@@ -53,6 +55,7 @@ export class DecorCircuit {
     const rails = new Map<number, (typeof glissieres)[number][]>(), glissieres = carte.decor?.glissieres ?? [], balises = trace.karting ? [] : balisesFreinage(c);
     { let k = 0; const l = c.points; for (const s of glissieres) { let m = Infinity, b = k; for (let q = -6; q <= 40; q++) { const i = (k + q + n) % n, d = Math.hypot(l[i].x - s.x1, l[i].z - s.z1); if (d < m && l[i].tx * s.tx + l[i].tz * s.tz > 0.9) { m = d; b = i; } } if (m > 14) for (let i = 0; i < n; i += 2) { const d = Math.hypot(l[i].x - s.x1, l[i].z - s.z1); if (d < m) { m = d; b = i; } } k = b; const g = Math.floor(b / BLOC), t = rails.get(g); if (t) t.push(s); else rails.set(g, [s]); } }
 
+    const annexes = trace.abords && new SolKarting(trace.abords), sousAnnexe = new WeakSet<P>();
     for (let b = 0; b * BLOC < n; b++) {
       const i0 = b * BLOC, i1 = Math.min(n, i0 + BLOC), f = new Faces(), pos: number[] = [], uv: number[] = [], idx: number[] = [], posB: number[] = [], uvB: number[] = [], idxB: number[] = [], aire = new Faces();
       for (let k = i0; k <= i1; k++) {
@@ -68,10 +71,14 @@ export class DecorCircuit {
             const mi = (u: P, v: P, t: number): P => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t, u[2] + (v[2] - u[2]) * t], a = en(i, wA, 0.03), e = en(j, wB, 0.03), a2 = auSol(i, wA + vibreur.largeur * cote, 0.045), e2 = auSol(j, wB + vibreur.largeur * cote, 0.045); quad(f, mi(a, e, h), mi(a2, e2, h), mi(a, e, h + 0.5), mi(a2, e2, h + 0.5), h ? 0xf1efe8 : 0xc8352c);
           }
           // Accotement : suit le sol de la physique, puis plonge sous le terrain qui prend le relais ; coupé net devant une piste voisine.
-          if (k % 2) continue; const j2 = (k + 2) % n, wC = (c.demi[j2] + extra(j2, cote)) * cote, vib = eA <= 0.02 && [i, j].some((q) => Math.abs(c.points[q].courbure) > vibreur.courbure), d0 = vib ? vibreur.largeur - 0.05 : 0, ps = [0, 1.4, 3.2, 5.4, 8, 11.5]; let a = auSol(i, wA + d0 * cote, -0.012), e = auSol(j2, wC + d0 * cote, -0.012);
+          if (k % 2) continue; const j2 = (k + 2) % n, wC = (c.demi[j2] + extra(j2, cote)) * cote, vib = eA <= 0.02 && [i, j].some((q) => Math.abs(c.points[q].courbure) > vibreur.courbure), d0 = vib ? vibreur.largeur - 0.05 : 0, ps = [0, 1.4, 2.3, 3.2, 4.3, 5.4, 6.7, 8, 11.5]; let a = auSol(i, wA + d0 * cote, -0.012), e = auSol(j2, wC + d0 * cote, -0.012);
           for (let q = 1; q < ps.length; q++) {
-            const dA = wA + ps[q] * cote, dB = wC + ps[q] * cote, bas = q === ps.length - 1 ? -0.7 : 0.005, a2 = auSol(i, dA, bas), e2 = auSol(j2, dB, bas); if (carte.bordRoute!(a2[0], a2[2]) < ps[q] - 0.7 || carte.bordRoute!(e2[0], e2[2]) < ps[q] - 0.7) break;
-            const v = (((k * 7919 + q * 104729) % 97) / 97 - 0.5) * 0.03, s = donnees.reel!.couleurSol(a2[0], a2[2]), g = [0.19, 0.34, 0.08].map((u, w) => (q < 3 ? u : u + (s[w] - u) * Math.min(1, (q - 2) / 3))).map((u) => u + v); quad(f, a, a2, e, e2, g); a = a2; e = e2;
+            const dA = wA + ps[q] * cote, dB = wC + ps[q] * cote, bas = q === ps.length - 1 ? -0.7 : 0.005, a2 = auSol(i, dA, bas), e2 = auSol(j2, dB, bas);
+            // Coupé seulement devant une autre chaussée : à l'intérieur d'une épingle, l'herbe va jusqu'au bout, sinon le terrain abaissé se voit.
+            if (carte.bordRoute!(a2[0], a2[2]) < 0.3 || carte.bordRoute!(e2[0], e2[2]) < 0.3) break;
+            // Sous un bac à gravier ou un enrobé annexe, l'herbe passe dessous.
+            if (annexes) for (const s of [a, e, a2, e2]) if (!sousAnnexe.has(s) && annexes.annexeEn(s[0], s[2])) { sousAnnexe.add(s); (s as unknown as number[])[1] -= 0.07; }
+            const v = (((k * 7919 + q * 104729) % 97) / 97 - 0.5) * 0.03, s = donnees.reel!.couleurSol(a2[0], a2[2]), g = [0.19, 0.34, 0.08].map((u, w) => (ps[q] <= 3.2 ? u : u + (s[w] - u) * Math.min(1, (ps[q] - 3.2) / 8.3))).map((u) => u + v); quad(f, a, a2, e, e2, g); a = a2; e = e2;
           }
         }
       }
@@ -93,14 +100,37 @@ export class DecorCircuit {
     }
 
     // Ligne de départ : damier au sol et portique
-    { const i = trace.ligne, p = c.points[i], w = c.demi[i], f = new Faces(), sol = new Faces(), nb = Math.round(w * 2 / 0.6), larg = (w * 2) / nb, q = (a: number, d: number, dy: number): P => [p.x + p.tx * a - p.tz * d, p.y + p.devers * d + dy, p.z + p.tz * a + p.tx * d];
-      for (let k = 0; k < nb; k++) for (const l of [0, 1]) sol.quad(q(l * 0.6, -w + k * larg, 0.04), q(l * 0.6, -w + (k + 1) * larg, 0.04), q((l + 1) * 0.6, -w + k * larg, 0.04), q((l + 1) * 0.6, -w + (k + 1) * larg, 0.04), (k + l) % 2 ? 0x15171b : 0xf4f3ee);
+    { const i = trace.ligne, p = c.points[i], w = c.demi[i], f = new Faces(), sol = new Faces(), nb = Math.round(w * 2 / 0.6), larg = (w * 2) / nb, q = (a: number, d: number, dy: number): P => [p.x + p.tx * a - p.tz * d, p.y + p.devers * d + dy, p.z + p.tz * a + p.tx * d], peint = (a: number, d: number): P => q(a, d, c.pentes[i] * a + 0.045), plat = (a: number, d: number, y: number): P => q(a, d, y - p.devers * d);
+      for (let k = 0; k < nb; k++) for (const l of [0, 1]) sol.quad(peint(l * 0.6, -w + k * larg), peint(l * 0.6, -w + (k + 1) * larg), peint((l + 1) * 0.6, -w + k * larg), peint((l + 1) * 0.6, -w + (k + 1) * larg), (k + l) % 2 ? 0x15171b : 0xf4f3ee);
       if (!trace.karting) { const e = w + 4.4; for (const s of [-1, 1]) { const [x, y, z] = auSol(i, e * s); f.boite(x, y - 0.6, z, p.tx, p.tz, 0.5, 0.5, 7.4, 0xd8dce2); } f.boite(p.x, p.y + 5.6, p.z, p.tx, p.tz, 0.5, e * 2 + 0.5, 1.3, 0x1f3a68);
-      const m = Math.round((e * 2) / 0.5); for (const av of [-0.27, 0.27]) for (let k = 0; k < m; k++) for (const l of [0, 1]) if ((k + l) % 2) { const d = -e + (k / m) * e * 2; f.quad(q(av, d, 6.4 + l * 0.25), q(av, d + (e * 2) / m, 6.4 + l * 0.25), q(av, d, 6.65 + l * 0.25), q(av, d + (e * 2) / m, 6.65 + l * 0.25), 0xf4f3ee); } }
+      const m = Math.round((e * 2) / 0.5); // Le damier est d'aplomb comme la poutre (ni dévers ni pente), sur ses deux faces, noir et blanc.
+      for (const av of [-0.27, 0.27]) for (let k = 0; k < m; k++) for (const l of [0, 1]) { const d = -e + (k / m) * e * 2; f.quad(plat(av, d, 6.34 + l * 0.25), plat(av, d + (e * 2) / m, 6.34 + l * 0.25), plat(av, d, 6.59 + l * 0.25), plat(av, d + (e * 2) / m, 6.59 + l * 0.25), (k + l) % 2 ? 0xf4f3ee : 0x15171b); } }
       for (const o of [f, sol]) { const g = o.maillage(bords); if (!g) continue; g.castShadow = o === f; this.ajouter(g, p.x, p.z, 1500); } }
     // Passerelles au-dessus de la piste
     for (const [x, z, cap, long, larg, y] of trace.ponts) { const f = new Faces(), tx = Math.sin(cap), tz = -Math.cos(cap); f.boite(x, y - 0.9, z, tx, tz, long, larg, 0.9, 0xb4b2aa); for (const s of [-1, 1]) { f.boite(x - (tz * s * larg) / 2, y, z + (tx * s * larg) / 2, tx, tz, long, 0.15, 1.1, 0x8d939b); const px = x + (tx * s * (long - 1.6)) / 2, pz = z + (tz * s * (long - 1.6)) / 2, ys = carte.hauteurSol(px, pz) - 1; f.boite(px, ys, pz, tx, tz, 1.4, larg * 0.8, Math.max(0.2, y - 0.9 - ys), 0x9d9b94); } const g = f.maillage(bords)!; g.castShadow = true; this.ajouter(g, x, z, 1800); }
     this.massifs(donnees, c, feuillage);
+    if (!trace.karting) {
+      const zones = zonesGrillages(carte, donnees);
+      if (zones.length) {
+        const R = [reculRails(c, -1), reculRails(c, 1)], grillage = new THREE.MeshStandardMaterial({ color: 0x6f7a80, transparent: true, opacity: 0.32, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide, depthWrite: false });
+        for (const z of zones) {
+          const p = c.points[z.i], d = (c.demi[z.i] + R[z.cote > 0 ? 1 : 0][z.i] + 1.4) * z.cote, f = new Faces(), voile: number[] = [], segs = Math.max(1, Math.round(z.long / 3));
+          const pt = (t: number, dy: number): P => { const ds = (t - 0.5) * z.long, x = p.x + p.tx * ds - p.tz * d, zz = p.z + p.tz * ds + p.tx * d; return [x, carte.hauteurSol(x, zz) + dy, zz]; };
+          for (let k = 0; k <= segs; k++) {
+            const [x, y, zz] = pt(k / segs, 0); f.boite(x, y - 0.2, zz, p.tx, p.tz, 0.06, 0.06, 2.0, 0x46604f);
+            if (k < segs) {
+              const A = pt(k / segs, 0.1), B = pt((k + 1) / segs, 0.1), C = pt(k / segs, 1.8), D = pt((k + 1) / segs, 1.8);
+              voile.push(...A, ...B, ...C, ...B, ...D, ...C);
+              for (const yL of [0.1, 1.8]) f.quad(pt(k / segs, yL - 0.03), pt(k / segs, yL + 0.03), pt((k + 1) / segs, yL - 0.03), pt((k + 1) / segs, yL + 0.03), 0x46604f);
+            }
+          }
+          const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(voile, 3)); g.computeVertexNormals();
+          const cx = p.x - p.tz * d, cz = p.z + p.tx * d;
+          this.ajouter(f.maillage(bords), cx, cz, PORTEE_BORD);
+          this.ajouter(new THREE.Mesh(g, grillage), cx, cz, PORTEE_BORD);
+        }
+      }
+    }
     if (trace.karting || trace.abords) { this.karting = new DecorKarting(trace, c, carte); this.groupe.add(this.karting.groupe); }
   }
   readonly karting: DecorKarting | null = null;

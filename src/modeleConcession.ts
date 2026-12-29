@@ -4,7 +4,10 @@ import { type Concession, exposes, HAIE, PARCELLE } from "./concessions.ts";
 import { type Etapes, finir, libre, mener } from "./cadence.ts";
 import { AtelierEtale, toon, enseigne } from "./formes.ts";
 import { creerMotoExposition } from "./modeleMotoUsager.ts";
+import { construireParc } from "./modeleParc.ts";
 import { creerExposition } from "./modeleVoiture.ts";
+import { annoncesDe, type Parc, placesParc } from "./parcs.ts";
+import { prixVehicule } from "./valeur.ts";
 import { dessinerLogo } from "./logos.ts";
 import { prete } from "./usine.ts";
 import { MOTOS } from "./motos.ts";
@@ -148,12 +151,13 @@ export function placesExposition(genre: Concession["genre"], n: number): [number
 }
 
 interface Vue { travail?: Etapes<THREE.Group>; c: Concession; bati: THREE.Group | null; expo: { racine: THREE.Group; liberer: () => void }[]; attendus: { genre: Concession["genre"]; id: string }[] }
+const estParc = (c: Concession): c is Parc => "slogan" in c;
 /** Construit et libère les concessions selon la distance du joueur. */
 export class SuiviConcessions {
   private vues: Vue[]; private attente = 0; private hote: THREE.Group; private sol: (x: number, z: number) => number;
   constructor(hote: THREE.Group, l: readonly Concession[], sol: (x: number, z: number) => number) {
     this.hote = hote; this.sol = sol;
-    this.vues = l.map((c) => ({ c, bati: null, expo: [], attendus: (c.genre === "moto" ? exposes(c, MOTOS) : exposes(c, VOITURES_EN_VENTE)).map((f) => ({ genre: c.genre, id: f.id })) }));
+    this.vues = l.map((c) => ({ c, bati: null, expo: [], attendus: estParc(c) ? annoncesDe(c, c.genre === "moto" ? MOTOS : VOITURES_EN_VENTE, prixVehicule, Date.now()).map((a) => ({ genre: c.genre, id: a.id })) : (c.genre === "moto" ? exposes(c, MOTOS) : exposes(c, VOITURES_EN_VENTE)).map((f) => ({ genre: c.genre, id: f.id })) }));
   }
   /** Un bâtiment à la fois, par étapes ; les modèles exposés espacés de quelques images. */
   suivre(x: number, z: number) {
@@ -168,10 +172,14 @@ export class SuiviConcessions {
       if (d < d0 && (d < PORTEES.bati && !v.bati || d <= ici && v.expo.length < v.attendus.length)) { proche = v; d0 = d; }
     }
     if (!proche || (proche.bati && this.attente > 0)) return;
-    if (!proche.bati) { const r = mener((proche.travail ??= etapesConcession(proche.c, this.sol))); if (r) { this.hote.add((proche.bati = r.fini)); proche.travail = undefined; } return; }
+    if (!proche.bati) {
+      // Un parc d'occasion est petit : il se construit d'un bloc.
+      if (estParc(proche.c)) { this.hote.add((proche.bati = construireParc(proche.c, this.sol))); return; }
+      const r = mener((proche.travail ??= etapesConcession(proche.c, this.sol))); if (r) { this.hote.add((proche.bati = r.fini)); proche.travail = undefined; } return;
+    }
     const i = proche.expo.length, { genre, id } = proche.attendus[i]; if (!prete({ genre: genre === "moto" ? "motoExpo" : "expo", id }, d0 + i) || !libre()) return;
     const m = genre === "moto" ? creerMotoExposition(MOTOS.find((f) => f.id === id)!) : creerExposition(VOITURES.find((f) => f.id === id)!);
-    const [px, pz, py, angle] = placesExposition(genre, proche.attendus.length)[i];
+    const parc = estParc(proche.c) ? placesParc(genre)[i] : null, [px, pz, py, angle] = parc ? [parc[0], parc[1], 0.05, Math.PI / 2] : placesExposition(genre, proche.attendus.length)[i];
     m.racine.position.set(px, py, pz); m.racine.rotation.y = angle; if (py < 0.3) m.racine.traverse((o) => { o.castShadow = false; }); proche.bati.add(m.racine); proche.expo.push(m); this.attente = 12;
   }
   nuit(n: number) { HALL.emissiveIntensity = 0.05 + n * 0.5; }

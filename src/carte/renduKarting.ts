@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { geoKartRepos } from "../modeleKart.ts";
 import { toon } from "../formes.ts";
-import { type PointsCircuit, VIBREURS_KART } from "./circuit.ts";
+import { type PointsCircuit, VIBREURS_KART, VIBREURS_PETIT_CIRCUIT } from "./circuit.ts";
+import { GARDE_GRAVIER } from "./karting.ts";
 import { Faces } from "./renduCircuit.ts";
 import type { TraceCircuit } from "./tuileReelle.ts";
 import type { Carte } from "./types.ts";
@@ -35,11 +36,27 @@ export class DecorKarting {
     // Surfaces annexes : rubans posés sur le sol, resserrés pour en suivre les bosses ; ils passent sous la piste.
     const fond = new Faces();
     /** Au droit d'un vibreur, l'enrobé annexe passe dessous ; ailleurs il rejoint le bord de piste, par-dessus l'herbe de l'accotement. */
-    const sousVibreur = (x: number, z: number) => { const b = carte.bordRoute?.(x, z) ?? 9; if (b >= 0.7) return false; if (b < -0.1) return true; let m = Infinity, k = 0; c.points.forEach((p, i) => { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < m) { m = e; k = i; } }); const n = c.points.length; for (let q = -2; q <= 2; q++) if (Math.abs(c.points[(k + q + n) % n].courbure) > VIBREURS_KART.courbure) return true; return false; };
+    const vib = estKart ? VIBREURS_KART : VIBREURS_PETIT_CIRCUIT;
+    const sousVibreur = (x: number, z: number) => { const b = carte.bordRoute?.(x, z) ?? 9; if (b >= (estKart ? 0.7 : vib.largeur)) return false; if (b < (estKart ? -0.1 : 0.02)) return true; let m = Infinity, k = 0; c.points.forEach((p, i) => { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < m) { m = e; k = i; } }); const n = c.points.length; for (let q = -2; q <= 2; q++) if (Math.abs(c.points[(k + q + n) % n].courbure) > vib.courbure) return true; return false; };
     for (const [genre, larg, l] of [...k.annexes].sort((a, b) => ["gravier", "peint", "asphalte"].indexOf(a[0]) - ["gravier", "peint", "asphalte"].indexOf(b[0]))) {
       const rang: [number, number, number, number][] = [[l[0] / 10, l[1] / 10, (l[2] - l[0]) / 10, (l[3] - l[1]) / 10]]; long(l, estKart ? 1 : 2, (x, z, tx, tz) => rang.push([x, z, tx, tz])); { const n = l.length; rang.push([l[n - 2] / 10, l[n - 1] / 10, (l[n - 2] - l[n - 4]) / 10, (l[n - 1] - l[n - 3]) / 10]); }
-      const cols = estKart ? Math.max(2, Math.round(larg)) : Math.max(2, Math.ceil(larg / 2.5)), dy = genre === "asphalte" ? (estKart ? 0.014 : 0.025) : genre === "peint" ? 0.01 : (estKart ? 0.006 : 0.018), en = (r: (typeof rang)[number], u: number): P => { const L = Math.hypot(r[2], r[3]) || 1, d = (u / cols - 0.5) * larg, x = r[0] - (r[3] / L) * d, z = r[1] + (r[2] / L) * d; return [x, sol(x, z) + ((estKart ? sousVibreur(x, z) : (carte.bordRoute?.(x, z) ?? 9) < 0.7) ? -0.05 : dy), z]; }; // sous les vibreurs, pas au travers
-      for (let i = 0; i + 1 < rang.length; i++) for (let u = 0; u < cols; u++) { const a = en(rang[i], u), b = en(rang[i], u + 1), c2 = en(rang[i + 1], u), d = en(rang[i + 1], u + 1), mx = (a[0] + d[0]) / 2, mz = (a[2] + d[2]) / 2; if ((carte.bordRoute?.(mx, mz) ?? 9) < -0.6) continue; fond.quad(a, b, c2, d, TEINTES[genre]); }
+      // Sur les circuits auto-moto : mailles d'un mètre (un bord plongé sous la piste ne tire pas tout le ruban sous l'herbe), et l'enrobé rejoint la piste hors des vibreurs.
+      const cols = estKart ? Math.max(2, Math.round(larg)) : Math.max(2, Math.ceil(larg / 1.2)), dy = genre === "asphalte" ? (estKart ? 0.014 : 0.025) : genre === "peint" ? 0.01 : (estKart ? 0.006 : 0.018);
+      // Le gravier ne passe pas sous la piste par une pente : son bord est ramené net à un mètre de la chaussée.
+      const sommet = (x: number, z: number): P => {
+        if (!estKart && genre === "gravier") { for (let essai = 0; essai < 3; essai++) { const b = carte.bordRoute?.(x, z) ?? 9; if (b >= GARDE_GRAVIER - 0.02) break; let m = Infinity, q = c.points[0]; for (const p of c.points) { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < m) { m = e; q = p; } } const sens = (x - q.x) * -q.tz + (z - q.z) * q.tx >= 0 ? 1 : -1, pousse = (GARDE_GRAVIER - b) * sens; x -= q.tz * pousse; z += q.tx * pousse; } return [x, sol(x, z) + dy, z]; }
+        return [x, sol(x, z) + (sousVibreur(x, z) ? -0.05 : dy), z];
+      };
+      // Le gravier ramené au bord ne doit jamais enjamber un coin de piste : centre et milieux des côtés restent dehors.
+      const dehors = (a: P, b: P) => (carte.bordRoute?.((a[0] + b[0]) / 2, (a[2] + b[2]) / 2) ?? 9) >= GARDE_GRAVIER - 0.5;
+      const quad = (a: P, b: P, c2: P, d: P) => { if (!estKart && genre === "gravier" ? [[a, d], [b, c2], [a, b], [a, c2], [b, d], [c2, d]].every(([u, v]) => dehors(u, v)) : (carte.bordRoute?.((a[0] + d[0]) / 2, (a[2] + d[2]) / 2) ?? 9) >= -0.6) fond.quad(a, b, c2, d, TEINTES[genre]); };
+      const en = (r: (typeof rang)[number], u: number): P => { const L = Math.hypot(r[2], r[3]) || 1, d = (u / cols - 0.5) * larg; return sommet(r[0] - (r[3] / L) * d, r[1] + (r[2] / L) * d); }; // sous les vibreurs, pas au travers
+      for (let i = 0; i + 1 < rang.length; i++) for (let u = 0; u < cols; u++) quad(en(rang[i], u), en(rang[i], u + 1), en(rang[i + 1], u), en(rang[i + 1], u + 1));
+      // Bouts arrondis, comme la surface que sentent les roues.
+      if (!estKart) for (const [r, sens] of [[rang[0], -1], [rang[rang.length - 1], 1]] as const) {
+        const cap = Math.atan2(r[3] * sens, r[2] * sens), anneaux = Math.ceil(larg / 2.4), q = (i: number, j: number) => { const a = cap - Math.PI / 2 + (j / 12) * Math.PI, d = ((i / anneaux) * larg) / 2; return sommet(r[0] + Math.cos(a) * d, r[1] + Math.sin(a) * d); };
+        for (let i = 0; i < anneaux; i++) for (let j = 0; j < 12; j++) quad(q(i, j), q(i, j + 1), q(i + 1, j), q(i + 1, j + 1));
+      }
     }
     poser(fond, plat);
 

@@ -122,11 +122,59 @@ function berlineArc(kx: number, ky: number, lame: boolean): Portrait {
   };
 }
 
+/** Berline restylée affûtée : nez plongeant à lames effilées et entrées d'air verticales, feux en C sur le coffre, becquet et diffuseur sombres. */
+const arcPerf: Portrait = {
+  profil: [[0, 0.545], [0.05, 0.615, 0.03], [0.18, 0.690, 0.07], [0.36, 0.755, 0.1], [0.60, 0.818, 0.12], [0.86, 0.868, 0.12], [1.14, 0.912, 0.05], [1.45, 1.092, 0.15], [1.68, 1.208, 0.12], [1.92, 1.303, 0.12], [2.16, 1.370, 0.12], [2.45, 1.413, 0.15], [2.82, 1.430, 0.2], [3.18, 1.420, 0.2], [3.58, 1.372, 0.2], [3.90, 1.294, 0.15], [4.18, 1.206, 0.15], [4.42, 1.128, 0.1], [4.62, 1.088, 0.03], [4.72, 1.075]],
+  ceinture: [[0, 0.57], [0.30, 0.755, 0.2], [0.75, 0.862, 0.3], [1.40, 0.912, 0.3], [2.60, 0.950, 0.5], [3.45, 1.015, 0.3], [4.15, 1.040, 0.3], [4.72, 1.02]],
+  vitres: [[1.46, 0.930], [1.69, 1.085], [1.913, 1.215], [2.135, 1.290], [2.414, 1.325], [2.75, 1.336], [3.05, 1.330], [3.416, 1.296], [3.694, 1.224], [3.90, 1.135], [3.86, 1.105], [3.62, 1.045], [2.60, 0.966]],
+  montants: [[2.50, 2.60, 0.062], [3.50, 3.53, 0.009]], sansPoignee: true, archesPleines: true,
+  visage: (o) => {
+    const { zone, trait, cr } = o;
+    pavillonVitre(o);
+    // Optiques effilées : amande fumée très plate qui file sur l'aile, trait de jour sur le bord bas et pointe qui remonte.
+    const face: Pt[] = [[0.45, 0.606], [0.62, 0.592], [0.84, 0.634], [1.05, 0.685], [1.05, 0.775], [0.80, 0.728], [0.62, 0.676], [0.47, 0.628]], cote: Pt[] = [[-0.1, 0.4], [0.36, 0.4], [0.56, 0.745], [0.54, 0.775], [-0.1, 0.775]];
+    zone(-1, { face, cote }, M.LAQUE, 0x15191f);
+    trait(-1, [[0.465, 0.612], [0.62, 0.605], [0.84, 0.650], [0.95, 0.692]], 0.019, M.PHARE, BLANC, cote);
+    zone(-1, { face: [[0.63, 0.628], [0.74, 0.646], [0.75, 0.682], [0.64, 0.664]] }, M.PHARE, 0xc9d0d8);
+    zone(-1, { face: [[0.755, 0.652], [0.855, 0.674], [0.865, 0.712], [0.765, 0.690]] }, M.PHARE, 0xc9d0d8);
+    zone(-1, { cote: [[0.44, 0.690], [0.52, 0.715], [0.52, 0.724], [0.44, 0.699]], face: [[0.6, 0], [1.05, 0], [1.05, 1], [0.6, 1]] }, M.CLIGNO, 0);
+    // Bouclier lisse, sans antibrouillards : une fente verticale inclinée à chaque coin, son creux souligné, bouche basse et lame.
+    zone(-1, { face: [[0.735, 0.250], [0.795, 0.255], [0.858, 0.500], [0.825, 0.498]], cote: [[-0.1, 0.1], [0.38, 0.1], [0.34, 0.6], [-0.1, 0.6]] }, M.PLASTIQUE, NOIR);
+    // Creux en pointe au pied de la fente.
+    zone(-1, { face: [[0.610, 0.255], [0.735, 0.250], [0.770, 0.345]] }, M.LAQUE, GRIS_NOIR);
+    trait(-1, [[0.60, 0.290], [0.745, 0.375], [0.825, 0.500]], 0.006, M.PLASTIQUE, 0x8a9099);
+    zone(-1, { face: [[-0.1, 0.175], [0.64, 0.180], [0.56, 0.262], [-0.1, 0.268]] }, M.PLASTIQUE, NOIR);
+    trait(-1, [[-0.1, 0.220], [0.58, 0.222]], 0.007, M.PLASTIQUE, LAME);
+    zone(-1, { face: [[-0.1, 0.05], [1.05, 0.05], [1.05, 0.150], [-0.1, 0.150]] }, M.LAQUE, NOIR);
+    cr.plaque(-1, 0.385, 0.26, 0.056, P.PC_AV);
+    // Feux d'un seul tenant : un C ouvert vers le centre, grand bras haut effilé, montant extérieur, bras bas court.
+    const cR: Pt[] = [[-0.1, 0.70], [0.14, 0.78], [0.34, 0.935], [0.31, 0.99], [-0.1, 0.99]];
+    zone(1, { face: [[0.40, 0.938], [0.60, 0.905], [0.66, 0.822], [1.05, 0.800], [1.05, 0.990], [0.62, 0.975]], cote: cR }, M.LAQUE, FUME);
+    trait(1, [[0.420, 0.940], [0.62, 0.955], [0.82, 0.962], [0.875, 0.935], [0.875, 0.858], [0.835, 0.832], [0.64, 0.836]], 0.030, M.FEU, ECLAT, cR);
+    zone(1, { cote: [[0.17, 0.83], [0.20, 0.83], [0.31, 0.94], [0.28, 0.94]], face: [[0.6, 0.7], [1.05, 0.7], [1.05, 1], [0.6, 1]] }, M.FEU, ECLAT);
+    trait(1, [[0.70, 0.898], [0.82, 0.900]], 0.022, M.FEU, GRENAT);
+    zone(1, { face: [[0.70, 0.866], [0.80, 0.866], [0.80, 0.874], [0.70, 0.874]] }, M.CLIGNO, 0);
+    // Découpe de la malle et du bouclier.
+    trait(1, [[-0.1, 0.565], [0.55, 0.575], [0.665, 0.625], [0.70, 0.800]], 0.008, M.PLASTIQUE, NOIR);
+    cr.plaque(1, 0.680, 0.26, 0.056, P.PC_AR);
+    // Diffuseur sombre remontant dans les coins, dérives et réflecteurs.
+    zone(1, { face: [[-0.1, 0.05], [0.88, 0.05], [0.86, 0.270], [0.72, 0.365], [-0.1, 0.375]] }, M.LAQUE, 0x0b0c0e);
+    for (const x of [0.14, 0.36]) zone(1, { face: [[x - 0.010, 0.08], [x + 0.010, 0.08], [x + 0.010, 0.255], [x - 0.010, 0.255]] }, M.PLASTIQUE, LAME);
+    trait(1, [[-0.1, 0.265], [0.62, 0.262], [0.76, 0.310]], 0.010, M.PLASTIQUE, LAME);
+    zone(1, { face: [[0.46, 0.322], [0.70, 0.326], [0.70, 0.348], [0.46, 0.344]] }, M.FEU, SOURD);
+    poignee(o, 2.33, 0.838, true); poignee(o, 3.33, 0.888, true); camera(o, 1.12, 0.738);
+    // Bas de caisse sombre entre les roues.
+    o.flanc(-1, [[1.30, 0.12], [3.50, 0.12], [3.50, 0.215], [1.30, 0.215]], M.PLASTIQUE, GRIS_NOIR);
+  },
+  pieces: (o) => o.visiere(4.50, 4.70, 0.034, 0.018, 0.68, M.LAQUE, NOIR, 14, 0.10),
+};
+
 export const ELECTRIQUES: Record<string, Portrait> = {
   // Tôle plane : le dessin propre est dans autoDetails.ts, ici seulement les passages de roue fermés et les portes sans poignée.
   monolithe: { archesPleines: true, sansPoignee: true },
   electrique: berlineArc(1, 1, false),
   eclair_sr: berlineArc(1, 1, false),
+  arc_perf: arcPerf,
   taxi_elec: berlineArc(4.80 / 4.72, 1.47 / 1.44, true),
   eclair_y: {
     // Même visage un étage plus haut : pavillon en coquille d'œuf, hayon court à becquet, arches et bas de caisse noirs.

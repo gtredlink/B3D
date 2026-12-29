@@ -10,7 +10,7 @@ export interface TuileReelle {
   h: number[];
   /** Occupation du sol, cases de 10 m (100 × 100), codée par répétitions : « 12a » = douze cases de code 0. */
   sol: string;
-  /** Par bâtiment : x, z depuis le coin nord-ouest (dm), cap (°), largeur, profondeur, hauteur (dm), style (0 maison, 1 immeuble, 2 hangar). */
+  /** Par bâtiment : x, z depuis le coin nord-ouest (dm), cap (°), largeur, profondeur, hauteur (dm), style (0 maison, 1 immeuble, 2 hangar, 3 clocher). */
   bat: number[];
 }
 export interface IndexReel {

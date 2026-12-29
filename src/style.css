@@ -430,7 +430,15 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 .curseur-dir span { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--papier); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 .curseur-dir.actif { border-color: #f5b83d; }
 .curseur-dir.actif span { background: #f5b83d; }
-#tactile.orient-portrait .curseur-dir { width: min(44vw, 200px); }
+/* Paysage : toute la largeur que laissent le compteur, logé à côté (`bandeLibre`), et les commandes de droite ; barre plus fine pour laisser voir la route */
+#tactile.orient-paysage .curseur-dir { --bords: calc(env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)); width: clamp(200px, calc(100vw - 318px - var(--bords)), 640px); height: 60px; }
+#tactile.orient-paysage .curseur-dir span { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+#tactile.orient-paysage:not(.gaz-curseur) .curseur-dir { width: clamp(190px, calc(100vw - 394px - var(--bords)), 560px); }
+#tactile.orient-paysage .tactile-frein-droite .pedale-mini { margin-bottom: 84px; }
+/* Portrait : toute la largeur laissée libre par les commandes de droite, un pouce a besoin de course pour doser */
+#tactile.orient-portrait .curseur-dir { width: max(150px, calc(100vw - 190px)); }
+#tactile.orient-portrait .curseur-dir span { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+#tactile.orient-portrait.gaz-curseur .curseur-dir { width: max(150px, calc(100vw - 114px)); }
 /* Gaz et frein sur un seul curseur vertical : zéro au centre */
 .curseur-gaz {
   position: relative; width: 76px; height: clamp(170px, 56dvh, 250px); overflow: hidden; pointer-events: auto; touch-action: none; user-select: none;
@@ -725,6 +733,11 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
   .dep-choix:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; } .dep-choix h3 { grid-column: 1 / -1; }
   .dep-bilan { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
 }
+.garage-occasions { width: 100%; margin: 0 0 .7rem; } .garage-occasions[hidden] { display: none; }
+/* Atelier : ce que cette enseigne ne fait pas est remplacé par le chemin vers la bonne adresse */
+[data-atelier][hidden], .garage-orienter[hidden] { display: none; }
+.garage-orienter { display: grid; gap: .5rem; margin: .4rem 0 .8rem; padding: .8rem .9rem; border-radius: 10px; background: #ece7fb; border-left: 6px solid #5b3fa6; }
+.garage-orienter p { margin: 0; }
 /* Sigle du réseau en tête du menu de garage */
 .garage-logo { flex: none; line-height: 0; }
 .garage-logo img { width: 92px; height: auto; }
@@ -784,6 +797,7 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #regul[data-voie="attente"] button[data-b="voie"] svg { opacity: .5; } #regul[data-voie="coupe"] button[data-b="voie"] { opacity: .5; text-decoration: line-through; } #regul[data-voie="coupe"] button[data-b="voie"] .g, #regul[data-voie="coupe"] button[data-b="voie"] .d { stroke-dasharray: 2 4; }
 #regul[data-voie="actif"] button[data-b="voie"] { color: #7fd8a0; border-color: #7fd8a0; } #regul[data-voie="corrige"] button[data-b="voie"], #regul[data-voie="mains"] button[data-b="voie"] { color: #20160a; background: #ffb02e; border-color: #ffb02e; } #regul[data-voie="panne"] button[data-b="voie"] { color: #ffb02e; border-color: #ffb02e; }
 #regul svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#regul[data-auto="actif"] button[data-b="autonome"] { color: #07131f; background: #4fd1ff; border-color: #4fd1ff; } #regul[data-auto="alerte"] button[data-b="autonome"] { color: #fff; background: #ef4d3d; border-color: #ef4d3d; animation: clignote-auto 0.6s steps(2, start) infinite; } @keyframes clignote-auto { to { opacity: .35; } }
 #regul .auto { opacity: .35; } #regul.suit .auto { opacity: 1; fill: currentColor; }
 #regul .t2, #regul .t3 { opacity: .2; } #regul[data-ecart="2"] .t2, #regul[data-ecart="3"] .t2, #regul[data-ecart="3"] .t3 { opacity: 1; }
 /* Téléphone : aides et énergie en haut à droite, sous l'argent, le chrono et les missions ; ni la route ni le combiné ne sont cachés. */
@@ -797,3 +811,32 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 
 /* Curseur de gaz et frein : le bouton du wheeling se range à sa gauche */
 #tactile.gaz-curseur .tactile-droite .pedale-wheeling { right: 84px; bottom: 112px; }
+/* Portrait : frein arrière et wheeling au-dessus du long curseur de direction, jamais dessus */
+#tactile.orient-portrait.gaz-curseur .tactile-frein-droite .pedale-mini { margin-bottom: 84px; }
+#tactile:is(.orient-portrait, .orient-paysage).gaz-curseur .tactile-droite .pedale-wheeling { bottom: 142px; }
+
+/* Écran tactile d'ordinateur ou de console : cibles assez hautes pour le doigt même quand une souris ou une manette est là */
+@media (any-pointer: coarse) { #menu button, #grande-carte button, #livraisons button, #garage button, #showroom button, #depannage button { min-height: 38px; } }
+/* Une fenêtre ouverte passe devant les messages de conduite */
+body:has(#menu:not([hidden])) #message { visibility: hidden; }
+/* Portrait : en-tête du menu sur trois rangées au lieu de cinq, réglages visibles d'emblée */
+@media (max-width: 520px) and (orientation: portrait) {
+  #menu header { display: flex; align-items: center; gap: .7rem; margin-bottom: .6rem; } #menu header h1 { margin: 0; display: grid; } #menu header .logo { width: 82px; height: auto; } #menu header small { font-size: .62rem !important; text-align: center; } #menu header p { margin: 0; font-size: .82rem; line-height: 1.3; }
+  #menu .actions-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } #menu .actions-menu button { padding: .45rem .5rem; font-size: .86rem; } #menu .actions-menu #rouler { grid-column: 1 / -1; font-size: 1.05rem; }
+  #menu .onglets button { padding: .4rem .3rem; min-height: 40px; }
+  #livraisons .garage-actions { width: 100%; flex-wrap: nowrap; } #livraisons .garage-actions > * { white-space: nowrap; padding-inline: .6rem; font-size: .84rem; } #livraisons .garage-actions > :last-child { margin-left: auto; }
+}
+/* Grande carte : tout l'écran utile ; en paysage au téléphone, commandes à gauche et carte sur toute la hauteur */
+.carte-boite { width: min(1240px, 100%); height: min(100%, 940px); }
+@media (max-height: 500px) and (orientation: landscape) {
+  .carte-boite { padding: .5rem; display: grid; grid-template: auto minmax(0, 1fr) / 178px minmax(0, 1fr); gap: 6px 8px; } .carte-zone { grid-area: 1 / 2 / 3 / 3; }
+  .carte-entete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; } .carte-entete button { min-height: 36px !important; } #carte-titre { font-size: .8rem; line-height: 1.2; } #fermer-carte { order: -1; }
+  #carte-legende { flex-direction: column; overflow: hidden auto; min-height: 0; } #carte-legende button { min-height: 32px !important; }
+  #plein-paysage { display: none; }
+/* Vendeur douteux : essai et contrôle sous chaque annonce */
+.sr-offre { display: flex; flex-direction: column; gap: 6px; }
+.sr-offre > .sr-carte { height: auto; }
+.sr-verifs { display: flex; gap: 6px; }
+.sr-verifs button { flex: 1; min-height: 44px; font-size: .8rem; padding: .4rem .5rem; }
+.sr-rapport { font-size: .8rem; background: #fff6df; border-left: 5px solid #b77b00; border-radius: 8px; padding: .45rem .6rem; color: var(--encre); }
+.sr-rapport p { margin: .2rem 0 0; }

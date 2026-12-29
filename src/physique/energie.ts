@@ -53,7 +53,7 @@ const MOTO = { retenue: TROIS_MOTO, usine: 1, kW: 40 } as const satisfies Option
 
 /** Ce que chaque modèle propose dans la réalité. */
 const VOITURES: Record<string, OptionsEnergie> = {
-  electrique: MAINTIEN, eclair_sr: MAINTIEN, eclair_y: MAINTIEN, plaid: MAINTIEN, foudre_x: MAINTIEN, monolithe: MAINTIEN, eclair_r2: MAINTIEN,
+  electrique: MAINTIEN, eclair_sr: MAINTIEN, arc_perf: MAINTIEN, eclair_y: MAINTIEN, plaid: MAINTIEN, foudre_x: MAINTIEN, monolithe: MAINTIEN, eclair_r2: MAINTIEN,
   // Premier roadster : récupération franche, sans aucun réglage.
   eclair_roadster: { retenue: [{ nom: "Récupération", court: "", decel: 1.5 }], usine: 0, kW: 40 },
   // Roue libre en D, retenue en B, jamais jusqu'à l'arrêt.

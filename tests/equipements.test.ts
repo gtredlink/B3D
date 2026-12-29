@@ -1,7 +1,7 @@
 /** Électronique d'origine : table complète, effets au seul niveau Réaliste, blocage sans antiblocage, battement avec, et motos nues conduisibles. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bruitFrein } from "../src/audio/freinage.ts";
+import { bruitFrein, COUP_ABS, CREUX_ABS, prochainCri } from "../src/audio/freinage.ts";
 import { doserTouche } from "../src/manette.ts";
 import { temoinsAides } from "../src/temoins.ts";
 import { MOTOS } from "../src/motos.ts";
@@ -124,4 +124,10 @@ test("antidérapage : silencieux en conduite normale sur le sec", () => {
     for (let i = 0; i < 3000; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz: v.u < u ? 0.4 : 0.1, direction: d * Math.min(1, i / 400) }, sol); if (v.stabActive > 0.08) agit++; }
     assert.ok(agit < 60, `${id} à ${u} m/s : ${agit} ms`);
   }
+});
+
+test("antiblocage : la gomme crie un silence sur deux ou trois, jamais pendant le coup", () => {
+  const l = Array.from({ length: 400 }, (_, k) => prochainCri(() => ((k * 7919) % 400) / 400)), moy = l.reduce((a, b) => a + b, 0) / l.length;
+  assert.ok(l.every((n) => n === 2 || n === 3) && moy > 2.3 && moy < 2.7);
+  COUP_ABS.forEach((c, i) => assert.ok(c * CREUX_ABS[i] === 0, "coup et crissement se chevauchent"));
 });

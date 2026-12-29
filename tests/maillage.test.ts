@@ -4,7 +4,7 @@ import { GENRES_MAILLAGE, MAILLAGE } from "../src/carte/maillage.ts";
 import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural.ts";
 
 // Les autoroutes prennent leur forme après le maillage : on compare sans elles.
-const avant = genererMonde(42, "azur", "A", { maillage: false, autoroutes: false }), d = genererMonde(42, "azur", "A", { autoroutes: false }), carte = construireCarteMonde(d, () => false);
+const avant = genererMonde(42, "azur", "A", { maillage: false, autoroutes: false, tardifs: false }), d = genererMonde(42, "azur", "A", { autoroutes: false, tardifs: false }), carte = construireCarteMonde(d, () => false);
 const neuves = d.routes.filter((r) => r.id.startsWith("m-")), long = (r: (typeof d.routes)[number]) => r.points[r.points.length - 1].s;
 
 test("maillage : rien d'existant ne bouge, ni équipement, ni bâtiment, ni carrefour, ni tracé", () => {

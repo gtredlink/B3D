@@ -182,6 +182,8 @@ export class Camera {
       this.secousse *= Math.exp(-9 * dt);
     } else this.secousse = 0;
     if (this.devers && !libre) c.rotateZ(-this.devers);
+    // Plan proche aussi loin que la vue le permet : hors de l'habitacle, la profondeur est alors cinq à sept fois plus fine et rien ne scintille au loin
+    c.near = this.interieure ? 0.12 : borne(Math.hypot(c.position.x - m.x, c.position.y - m.y, c.position.z - m.z) * 0.2, 0.12, 0.8);
     c.updateProjectionMatrix(); c.updateMatrixWorld();
   }
 }

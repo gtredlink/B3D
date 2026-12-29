@@ -61,8 +61,8 @@ export function semerChamps(carte: Carte, V: Voisins): Champs {
       if (dedans(p, u, w) < -0.5) continue; if (y < 4.4 || pris(q.x, q.z) || V.foret(q.x, q.z)) return null; bas = Math.min(bas, y); haut = Math.max(haut, y);
     }
     if (haut - bas > 10) return null;
-    // La lisière d'un bois passe entre les mailles : contrôle serré
-    for (let u = -a; u <= a; u += 3) for (let w = -b; w <= b; w += 3) if (dedans(p, u, w) >= -0.5) { const q = mondeDe(l, u, w); if (V.foret(q.x, q.z)) return null; }
+    // Une lisière, un bord de route ou un chemin passent entre les mailles : contrôle serré
+    for (let u = -a; u <= a; u += 3) for (let w = -b; w <= b; w += 3) if (dedans(p, u, w) >= -0.5) { const q = mondeDe(l, u, w); if (V.foret(q.x, q.z) || pris(q.x, q.z)) return null; }
     // Desservie : route, chemin ou autre parcelle à moins de quelques mètres d'un bord
     for (let k = 0; k < 4 && !acces; k++) for (let t = 0.1; t < 1 && !acces; t += 0.2) { const [ax, az] = coins[k], [bx, bz] = coins[(k + 1) & 3], q = mondeDe(l, (ax + (bx - ax) * t) * 1.08, (az + (bz - az) * t) * 1.1); acces = carte.bordRoute!(q.x, q.z) < 14 || (R.pres(q.x, q.z)?.hors ?? 99) < 6 || parcelles.some((o) => { if (Math.hypot(o.x - q.x, o.z - q.z) > o.r + 8) return false; const v = localDe(o.l, q.x, q.z); return dedans(o, v.x, v.z) > -7; }); }
     return acces ? p : null;
@@ -83,7 +83,7 @@ export function semerChamps(carte: Carte, V: Voisins): Champs {
   // Un tracteur pour cinq parcelles environ, là où l'on peut passer entre les rangs
   for (const p of parcelles) {
     const t = h(), k = h(), m = h(), g = h(), long = p.x1 - p.x0, large = p.z1 - p.z0; if (t > 0.34 || CULTURES[p.culture].arbre || p.culture === "vigne" || p.culture === "mais" || p.culture === "tournesol") continue;
-    const outil = p.culture === "labour" ? (k < 0.6 ? "charrue" : "semoir") : p.culture === "chaume" ? "remorque" : "pulverisateur", rayon = 6, demi = long * 0.36 - rayon, roule = m < 0.6 && demi > 10 && large > 34 && p.culture === "labour", w = (g - 0.5) * large * 0.3;
+    const outil = p.culture === "labour" ? (k < 0.6 ? "charrue" : "semoir") : p.culture === "chaume" ? "remorque" : "pulverisateur", rayon = 6, demi = long * 0.36 - rayon, roule = m < 0.9 && demi > 10 && large > 34 && p.culture === "labour", w = (g - 0.5) * large * 0.3;
     const e: Engin = { p, modele: Math.floor(k * 997) % 3, outil, teinte: Math.floor(g * 997) % 4, x: 0, z: 0, cap: 0, vit: 0, s: g * 100, boucle: roule ? { cx: 0, cz: 0, demi, rayon } : null };
     if (roule) placerEngin(e); else { const q = mondeDe(p.l, (g - 0.5) * long * 0.5, w); if ((bottes.get(p) ?? []).some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 7)) continue; Object.assign(e, q, { cap: p.l.cap + Math.PI / 2 }); }
     engins.push(e);

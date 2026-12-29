@@ -7,8 +7,8 @@ import { RECULS, villesDe } from "../src/carte/implantations.ts";
 import { construireCarteMonde, estRueUrbaine, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import type { Carte } from "../src/carte/types.ts";
 import { COTE } from "../src/epave.ts";
-import { carnetNeuf, decote, LISTE_ORGANES } from "../src/usure.ts";
-import { concessionSous, exposes, modelesDe, obstaclesConcession, occasionDe, PARCELLE, surParking, vendeursPour, versMonde } from "../src/concessions.ts";
+import { carnetNeuf, decote, lireCarnet, LISTE_ORGANES } from "../src/usure.ts";
+import { concessionSous, CRENEAU_OCCASION, exposes, modelesDe, obstaclesConcession, occasionDe, occasionsDepart, PARCELLE, surParking, vendeursPour, versMonde } from "../src/concessions.ts";
 import { RAYON_GARAGE } from "../src/garage.ts";
 import { MARQUES } from "../src/marques.ts";
 import { MOTOS } from "../src/motos.ts";
@@ -148,4 +148,20 @@ test("carte : un repère isolé se prend au doigt, une route entre deux repères
   const l = prises([{ x: 100, y: 100, r: 9, point: false, n: "a" }, { x: 130, y: 100, r: 9, point: false, n: "b" }, { x: 300, y: 100, r: 9, point: false, n: "c" }, { x: 400, y: 100, r: 3, point: true, n: "p" }], 1);
   assert.equal(toucher(l, 100, 108)!.n, "a"); assert.equal(toucher(l, 115, 100), null); assert.equal(toucher(l, 100, 117), null);
   assert.equal(toucher(l, 300, 116)!.n, "c"); assert.equal(toucher(l, 400, 100), null);
+});
+
+test("premier achat : des occasions dans le budget, dont des modèles trop chers neufs, stables d'un regard à l'autre", () => {
+  for (const [genre, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const budget of [5_000, 15_000, 25_000]) for (const t of [0, 7, 99]) {
+    const o = occasionsDepart(genre, l, prixVehicule, budget, t * CRENEAU_OCCASION), neuf = (id: string) => prixVehicule(l.find((f) => f.id === id)!);
+    assert.ok(o.length >= 5, `${genre}, ${budget} € : ${o.length} annonces`); assert.ok(o.every((x) => x.prix <= budget && x.prix < neuf(x.id) && x.carnet.km > 5_000));
+    assert.ok(o.some((x) => neuf(x.id) > budget), `${genre}, ${budget} € : rien de mieux qu'en neuf`); assert.equal(new Set(o.map((x) => x.id)).size, o.length);
+    assert.deepEqual(o, occasionsDepart(genre, l, prixVehicule, budget, t * CRENEAU_OCCASION));
+  }
+});
+test("premier achat : une voiture en bout de course ne se revend jamais avec bénéfice, même remise en état", () => {
+  for (let t = 0; t < 40; t++) for (const x of occasionsDepart("voiture", VOITURES, prixVehicule, 5_000, t * CRENEAU_OCCASION)) {
+    const neuf = prixVehicule(VOITURES.find((f) => f.id === x.id)!), remis = { ...x.carnet, use: carnetNeuf().use, elec: carnetNeuf().elec };
+    assert.ok(prixReprise(neuf, 0) * decote(remis, 1) < x.prix && neuf * COTE * decote(remis, 1) < x.prix, x.id);
+    assert.equal(lireCarnet(JSON.parse(JSON.stringify(x.carnet))).plafond, x.carnet.plafond);
+  }
 });

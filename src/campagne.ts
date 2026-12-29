@@ -5,6 +5,7 @@
  * Tirages à part (graine dérivée) : ni les routes, ni les lieux, ni le semis d'arbres existant n'en dépendent.
  * Repère d'un terrain : x s'éloigne de la route depuis le bord de la chaussée, z la longe.
  */
+import { EMPRISES_CAMPAGNE } from "./carte/reperesCampagne.ts";
 import type { Obstacle } from "./chocs.ts";
 import { centreObstacle } from "./chocs.ts";
 import { CHAMPS_POSES } from "./carte/champsPoses.ts";
@@ -12,6 +13,7 @@ import { MONDES_PRETS } from "./carte/mondeProcedural.ts";
 import { alea } from "./hasard.ts";
 import { avecChamps, type Champs, semerChamps } from "./champs.ts";
 import { avecChemins } from "./chemins.ts";
+import { avecPanneauxGibier } from "./panneauxGibier.ts";
 import { avecHameaux, type Habitations, placerHabitations } from "./habitations.ts";
 import { PLAN_FERME } from "./planFerme.ts";
 import type { Biome, Carte, DonneesMonde, PointRoute, TronconRoute } from "./carte/types.ts";
@@ -55,7 +57,7 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
   const prendre = <T extends { x: number; z: number }>(l: readonly T[] | undefined, r: number | ((o: T) => number)): Rond[] => (l ?? []).map((o) => ({ x: o.x, z: o.z, r: typeof r === "number" ? r : r(o) }));
   const ronds = prendre(d.batiments, (b) => Math.hypot(b.largeur, b.profondeur) / 2 + 5), carrefours = prendre(d.noeuds, (n) => (n.rayon ?? 12) + 32), larges = new Set([...ronds, ...carrefours]);
   const pris: Rond[] = [
-    ...prendre(d.stations, 34), ...prendre(d.garages, 34), ...prendre(d.concessions ?? [], 46), ...prendre(d.relais, 22), ...prendre(d.lieux, 22), ...lieux.map((f) => ({ x: f.cx, z: f.cz, r: f.r + 3 })),
+    ...prendre(d.stations, 34), ...prendre(d.garages, 34), ...prendre(d.concessions ?? [], 46), ...prendre(d.parcs ?? [], 46), ...prendre(d.relais, 22), ...prendre(d.lieux, 22), ...lieux.map((f) => ({ x: f.cx, z: f.cz, r: f.r + 3 })),
     ...ronds, ...prendre(d.departs, 40), ...carrefours, ...occupes.map((o) => ({ x: o.x, z: o.z, r: o.r ?? 30 })),
   ];
   // Ouvrages et circuit : rien de semé dessous ni dans les dégagements
@@ -91,7 +93,8 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
   };
   /** Rien de solide sur l'accès : glissière, borne, panneau. */
   const accesLibre = (l: Repere, large: number) => {
-    for (const x of [1, 5, 9]) { const p = mondeDe(l, x, 0); for (const o of carte.autour(p.x, p.z)) { if (o.forme === undefined && (o.nom === "un arbre" || o.nom === "un rocher")) continue; const n = o.forme === "segment" ? 6 : 0; for (let i = 0; i <= n; i++) { const q = o.forme === "segment" ? localDe(l, o.x1 + ((o.x2 - o.x1) * i) / n, o.z1 + ((o.z2 - o.z1) * i) / n) : localDe(l, o.x, o.z); if (q.x > -1 && q.x < 12 && Math.abs(q.z) < large / 2 + 0.7) return false; } } }
+    if (EMPRISES_CAMPAGNE.some(([px, pz]) => { const q = localDe(l, px, pz); return q.x > -1 && q.x < 12 && Math.abs(q.z) < large / 2 + 0.7; })) return false;
+    for (const x of [1, 5, 9]) { const p = mondeDe(l, x, 0); for (const o of carte.autour(p.x, p.z)) { if (("mobilier" in o && o.mobilier?.famille === "panneau") || (o.forme === undefined && (o.nom === "un arbre" || o.nom === "un rocher"))) continue; const n = o.forme === "segment" ? 6 : 0; for (let i = 0; i <= n; i++) { const q = o.forme === "segment" ? localDe(l, o.x1 + ((o.x2 - o.x1) * i) / n, o.z1 + ((o.z2 - o.z1) * i) / n) : localDe(l, o.x, o.z); if (q.x > -1 && q.x < 12 && Math.abs(q.z) < large / 2 + 0.7) return false; } } }
     return true;
   };
   const biomeEn = (x: number, z: number) => d.lireBiome(x, z);
@@ -191,7 +194,19 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
 
   const tronc = (x: number, z: number, r: number) => { for (let i = -1; i <= 1; i += 2) for (let j = -1; j <= 1; j += 2) for (const o of troncs.get(caseT(x + i * r, z + j * r)) ?? []) { const q = o as Rond; if ((q.x - x) ** 2 + (q.z - z) ** 2 < r * r) return q; } return null; };
   // ===== Carte habillée =====
-  const base = avecChamps(avecHameaux(avecChemins(habiller(carte, [...fermes, ...habitations.maisons].map((f) => f.fond), lieux, pluie), reseau, facette, pluie), d, habitations.hameaux), champs, pluie);
+  const base = avecChamps(avecPanneauxGibier(avecHameaux(avecChemins(habiller(carte, [...fermes, ...habitations.maisons].map((f) => f.fond), lieux, pluie), reseau, facette, pluie), d, habitations.hameaux), d, (x, z) => foret(x, z) !== null), champs, pluie);
+  // Un panneau tombé au débouché d'un chemin recule de quelques mètres le long de sa route, mât compris
+  base.decor?.panneaux.forEach((q, i) => {
+    if (!((reseau.pres(q.x, q.z)?.hors ?? 9) < 0.3)) return;
+    const mats = base.autour(q.x, q.z).filter((o) => "mobilier" in o && o.mobilier?.famille === "panneau" && o.mobilier.i === i);
+    for (const e of [4, -4, 7, -7, 10]) {
+      const dx = -Math.sin(q.cap) * e, dz = Math.cos(q.cap) * e;
+      if ((reseau.pres(q.x + dx, q.z + dz)?.hors ?? 9) < 0.5 || base.bordRoute!(q.x + dx, q.z + dz) < 0.5) continue;
+      q.x += dx; q.z += dz; q.y = base.hauteurSol(q.x, q.z, q.y + 0.5);
+      for (const o of mats) if (o.forme === undefined) { o.x += dx; o.z += dz; }
+      break;
+    }
+  });
   const clos = enclos.map((e, i) => ({ e, obs: obstaclesEnclos(e, i) })), grilleE = new Map<number, typeof clos>();
   for (const c of clos) for (let i = Math.floor((c.e.x - c.e.r - 10) / 200); i <= Math.floor((c.e.x + c.e.r + 10) / 200); i++) for (let j = Math.floor((c.e.z - c.e.r - 10) / 200); j <= Math.floor((c.e.z + c.e.r + 10) / 200); j++) { const k = cle(i, j), l = grilleE.get(k); if (l) l.push(c); else grilleE.set(k, [c]); }
   const dansClos = (x: number, z: number, marge: number) => { for (const { e } of grilleE.get(caseM(x, z)) ?? []) { const p = localDe(e.l, x, z); if (p.x > e.x0 - marge && p.x < e.x1 + marge && p.z > e.z0 - marge && p.z < e.z1 + marge) return true; } return false; };

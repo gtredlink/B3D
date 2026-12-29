@@ -420,3 +420,14 @@ test("DSP six en ligne : l'éclat métallique de la référence (isar343, valid�
   };
   for (const part of [0.45, 0.65, 0.88]) { const ref = mesure("isar343", part), k = mesure("kitsune_240", part); if (process.env.VOIR) console.log(part, ref, k); assert.ok(k.eclat > ref.eclat * 0.55, `à ${part} du rupteur : éclat ${k.eclat.toFixed(3)} contre ${ref.eclat.toFixed(3)}`); assert.ok(k.deux < Math.max(0.1, ref.deux * 1.5), `à ${part} : ordre 2 ${k.deux.toFixed(3)} contre ${ref.deux.toFixed(3)}`); }
 });
+
+test("DSP Larkmoor : V6 compresseur rauques et pleins (fleuret430/alcyon distinctes), petit 1.8 vif et maîtrisé (sylphe)", () => {
+  const fEx = VOITURES.find((v) => v.id === "fleuret430")!, fEm = VOITURES.find((v) => v.id === "alcyon")!, fEl = VOITURES.find((v) => v.id === "sylphe")!;
+  assert.equal(fEx.typeSon, "v6"); assert.equal(fEm.typeSon, "v6"); assert.equal(fEl.typeSon, "i4");
+  const pEx = profilPourVehicule("fleuret430", fEx.typeSon, "voiture", fEx);
+  const pEm = profilPourVehicule("alcyon", fEm.typeSon, "voiture", fEm);
+  const pEl = profilPourVehicule("sylphe", fEl.typeSon, "voiture", fEl);
+  assert.ok(pEx.barkDb > pEm.barkDb && pEx.cutoffMax > pEm.cutoffMax, "fleuret430 plus ouverte qu'alcyon");
+  assert.ok(pEx.ordresGain[0] > pEx.ordresGain[1] && pEm.ordresGain[0] > pEm.ordresGain[1], "ordre 1.5 rauque dominant");
+  assert.ok(pEl.metal && pEl.metal <= 1.0 && pEl.cutoffMax <= 2800, "sylphe métallique avec mesure");
+});

@@ -1,7 +1,9 @@
 /** Guidage GPS et routes découvertes, calculés sur le réseau routier du monde actif. */
 import type { TronconRoute } from "./carte/types.ts";
 
-export interface Itineraire { points: { x: number; z: number }[]; longueur: number }
+export interface Etape { route: string; sens: 1 | -1 }
+/** `etapes` : les tronçons suivis, dans l'ordre et dans leur sens, pour qui doit les conduire (`conduiteAuto.ts`). */
+export interface Itineraire { points: { x: number; z: number }[]; longueur: number; etapes?: Etape[] }
 
 /** Repère posé par le joueur : le GPS y mène. */
 export interface Repere { x: number; z: number; nom: string }
@@ -50,10 +52,12 @@ export class Guide {
     return lent + longueur / (r.vitesseMax / 3.6) * (r.id.startsWith("circuit") ? 4 : r.surface === "terre" || r.surface === "gravier" ? 1.6 : 1);
   }
 
-  private accrocher(x: number, z: number): Accroche | null {
+  private accrocher(x: number, z: number, seule?: string): Accroche | null {
     // Tous les points de la carte à la suite : lus à chaque recalcul du guidage, ils doivent l'être vite
     const P = this.places; let k = -1, d2 = Infinity;
-    for (let i = 0; i < P.length; i += 2) { const dx = P[i] - x, dz = P[i + 1] - z, e = dx * dx + dz * dz; if (e < d2) { d2 = e; k = i / 2; } }
+    const rang = seule === undefined ? -1 : this.routes.findIndex((r) => r.id === seule);
+    const i0 = rang < 0 ? 0 : 2 * this.debuts[rang], i1 = rang < 0 ? P.length : i0 + 2 * this.routes[rang].points.length;
+    for (let i = i0; i < i1; i += 2) { const dx = P[i] - x, dz = P[i + 1] - z, e = dx * dx + dz * dz; if (e < d2) { d2 = e; k = i / 2; } }
     if (k < 0) return null;
     let route = 0; while (route < this.debuts.length - 1 && this.debuts[route + 1] <= k) route++;
     const i = k - this.debuts[route], p = this.routes[route].points[i];
@@ -76,8 +80,9 @@ export class Guide {
     return Math.hypot(p.x - q.x, p.z - q.z) > 90 || (p.tx * q.tx + p.tz * q.tz) * a.sens * b.sens > 0;
   }
 
-  tracer(x0: number, z0: number, x1: number, z1: number): Itineraire | null {
-    const A = this.accrocher(x0, z0), B = this.accrocher(x1, z1);
+  /** `depart` : tronçon et sens imposés au départ, pour qui ne peut pas faire demi-tour. */
+  tracer(x0: number, z0: number, x1: number, z1: number, depart?: Etape): Itineraire | null {
+    const A = depart ? this.accrocher(x0, z0, depart.route) : this.accrocher(x0, z0), B = this.accrocher(x1, z1);
     if (!A || !B) return null;
     const ra = this.routes[A.route], rb = this.routes[B.route];
     const troncon = (route: number, i: number, k: number) => {
@@ -93,9 +98,10 @@ export class Guide {
       for (let i = 1; i < points.length; i++) longueur += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
       return { points, longueur };
     };
-    const sA = this.sensEn(A), sB = this.sensEn(B);
-    if (A.route === B.route && sA.some((s) => sB.includes(s) && (B.i - A.i) * s >= 0)) return finir([troncon(A.route, A.i, B.i)]);
-    if (A.route === B.route && Math.abs(B.i - A.i) < 3) return finir([[]]); // en face, de l'autre côté du terre-plein
+    const sA = depart ? [depart.sens] : this.sensEn(A), sB = this.sensEn(B), etape = (route: number, sens: 1 | -1): Etape => ({ route: this.routes[route].id, sens });
+    const direct = A.route === B.route ? sA.find((s) => sB.includes(s) && (B.i - A.i) * s >= 0) : undefined;
+    if (direct) return { ...finir([troncon(A.route, A.i, B.i)]), etapes: [etape(A.route, direct)] };
+    if (A.route === B.route && Math.abs(B.i - A.i) < 3) return { ...finir([[]]), etapes: [etape(A.route, sA[0])] }; // en face, de l'autre côté du terre-plein
 
     const s = (r: TronconRoute, i: number) => r.points[i].s - r.points[0].s, nA = this.arcs.length;
     // Dijkstra sur les arcs. `de` : arc précédent, ou -1 / -2 pour un départ dans le sens du tracé ou à rebours.
@@ -119,9 +125,11 @@ export class Guide {
     if (fin === Infinity) return null;
     const morceaux = [troncon(B.route, sensFin > 0 ? 0 : rb.points.length - 1, B.i)];
     let k = arcFin;
-    for (; k >= 0; k = de[k]) { const a = this.arcs[k], n = this.routes[a.route].points.length - 1; morceaux.unshift(a.sens > 0 ? troncon(a.route, 0, n) : troncon(a.route, n, 0)); }
+    const etapes = [etape(B.route, sensFin)];
+    for (; k >= 0; k = de[k]) { const a = this.arcs[k], n = this.routes[a.route].points.length - 1; etapes.unshift(etape(a.route, a.sens)); morceaux.unshift(a.sens > 0 ? troncon(a.route, 0, n) : troncon(a.route, n, 0)); }
+    etapes.unshift(etape(A.route, k === -1 ? 1 : -1));
     morceaux.unshift(troncon(A.route, A.i, k === -1 ? ra.points.length - 1 : 0));
-    return finir(morceaux);
+    return { ...finir(morceaux), etapes };
   }
 }
 

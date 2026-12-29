@@ -68,7 +68,7 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
   // ----- Bâtiments -----
   const batiments: BatimentMonde[] = [], grille = new Map<number, BatimentMonde[]>(), cle = (a: number, b: number) => (a + 2000) * 5000 + b + 2000, choisir = <T,>(l: readonly T[], h: number) => l[Math.floor(h * l.length)];
   for (const [k, t] of tuiles) { const o = coin(k), b = t.bat; for (let i = 0; i < b.length; i += 7) {
-    const x = o.x + b[i] / 10, z = o.z + b[i + 1] / 10, h = hash(x, z), s = b[i + 6], q: BatimentMonde = { x, z, cap: (b[i + 2] * Math.PI) / 180, largeur: b[i + 3] / 10, profondeur: b[i + 4] / 10, hauteur: b[i + 5] / 10, ilot: 0, style: s === 1 ? "immeuble" : s === 2 ? "hangar" : "maison", mur: choisir(s === 2 ? HANGARS : MURS, h), toit: s === 2 ? 0x7b858d : choisir(TUILES, hash(z, x)) };
+    const x = o.x + b[i] / 10, z = o.z + b[i + 1] / 10, h = hash(x, z), s = b[i + 6], q: BatimentMonde = { x, z, cap: (b[i + 2] * Math.PI) / 180, largeur: b[i + 3] / 10, profondeur: b[i + 4] / 10, hauteur: b[i + 5] / 10, ilot: 0, style: s === 1 ? "immeuble" : s === 2 ? "hangar" : s === 3 ? "clocher" : "maison", mur: choisir(s === 2 ? HANGARS : MURS, h), toit: s === 2 ? 0x7b858d : choisir(TUILES, hash(z, x)) };
     batiments.push(q); const r = Math.hypot(q.largeur, q.profondeur) / 2; for (let a = Math.floor((x - r) / 40); a <= Math.floor((x + r) / 40); a++) for (let c = Math.floor((z - r) / 40); c <= Math.floor((z + r) / 40); c++) { const l = grille.get(cle(a, c)); if (l) l.push(q); else grille.set(cle(a, c), [q]); }
   } }
   const circuit = lireTrace(trace), touriste = index.id === "eifel" ? new AireTouriste(circuit) : undefined;

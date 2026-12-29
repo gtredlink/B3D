@@ -24,7 +24,7 @@ const PLATEAU_PONT = 14;
 /** Musoir (la bretelle quitte la voie de décélération), nœud de pleine voie, début du biseau. */
 const MUSOIR = 330, NOEUD = 400, PLEINE = 470, BISEAU = 545;
 /** Surlargeur d'une voie de décélération ou d'insertion : elle mord sur la bande d'arrêt d'urgence. */
-const SURLARGEUR = VOIE - LARGEUR_BAU + 0.7;
+export const SURLARGEUR = VOIE - LARGEUR_BAU + 0.7;
 /** Angle d'arrivée des bretelles sur le giratoire, et écart mini des autres bras avec l'axe de l'autoroute. */
 /** Pentes visées : rampe de l'autoroute, bretelle. */
 const PENTE_RAMPE = 0.078, PENTE_BRETELLE = 0.068;

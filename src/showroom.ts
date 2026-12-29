@@ -4,6 +4,7 @@ import { elementLogo } from "./logos.ts";
 import { MARQUES, marqueDe } from "./marques.ts";
 import { compterPays, correspond, DRAPEAUX, filtrer, paysDe, simple, type Genre } from "./pays.ts";
 import { prixVehicule } from "./valeur.ts";
+import { fiabiliteDe, motFiabilite } from "./fiabilite.ts";
 import { nomElement } from "./devis.ts";
 import { bilanCarnet, elecsDe } from "./pannes.ts";
 import type { Carnet } from "./usure.ts";
@@ -13,7 +14,13 @@ import type { FicheVoiture } from "./voitures.ts";
 
 type Tri = "categorie" | "marque" | "prix" | "puissance" | "masse" | "ratio" | "emport";
 
-export interface OccasionOfferte { id: string; prix: number; carnet: Carnet }
+export interface OccasionOfferte {
+  id: string; prix: number; carnet: Carnet;
+  /** Texte du vendeur, à la place du bilan honnête. */
+  texte?: readonly string[]; bosses?: number;
+  /** Vendeur douteux : ce que l'on sent à l'essai, gratuit, et ce que dit le contrôle payant. */
+  essai?: readonly string[]; controle?: { prix: number; constat: readonly string[] };
+}
 export interface OptionsShowroom {
   motos: readonly FicheMoto[];
   voitures: readonly FicheVoiture[];
@@ -26,9 +33,13 @@ export interface OptionsShowroom {
   emport: (genre: Genre, id: string) => CapaciteEmport;
   fermer: () => void;
   /** Campagne : argent en poche et véhicules achetés. Absent en bac à sable, où tout est débloqué. */
-  achat?: { credits: () => number; possede: (genre: Genre, id: string) => boolean; acheter: (genre: Genre, id: string, occasion?: OccasionOfferte) => boolean; premier: () => boolean };
+  achat?: { credits: () => number; possede: (genre: Genre, id: string) => boolean; acheter: (genre: Genre, id: string, occasion?: OccasionOfferte) => boolean; premier: () => boolean; payer?: (prix: number) => boolean };
   /** En concession : seulement les modèles de ces marques, et l'occasion du moment. */
-  chez?: { nom: string; marques: readonly string[]; couleur: number; occasion?: OccasionOfferte | null };
+  /** Premier achat : petites annonces d'occasion, moins chères que le neuf. */
+  annonces?: (genre: Genre) => readonly OccasionOfferte[];
+  chez?: { nom: string; marques: readonly string[]; couleur: number; occasion?: OccasionOfferte | null;
+    /** Vendeur d'occasions : ces véhicules-là et rien d'autre. */
+    lot?: readonly OccasionOfferte[] };
 }
 
 /** Annonce d'une occasion : ce que l'acheteur voit avant de payer. */
@@ -42,7 +53,7 @@ const puissance = (f: FicheMoto | FicheVoiture) => f.couple.reduce((m, [t, n]) =
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
 let options: OptionsShowroom | null = null;
-let genre: Genre = "voiture", categorie = "", marque = "", pays = "", branche = false, vue: "tous" | "miens" | "portee" = "tous", aConfirmer = "";
+let genre: Genre = "voiture", categorie = "", marque = "", pays = "", branche = false, vue: "tous" | "miens" | "portee" | "occasions" = "tous", aConfirmer = "";
 
 export const showroomOuvert = () => options !== null;
 
@@ -95,10 +106,13 @@ function jauge(nom: string, valeur: string, part: number) {
   return l;
 }
 
+/** Essais et contrôles déjà faits sur les annonces du moment. */
+const verifies = new Set<string>();
+
 function rendre() {
   if (!options) return;
   const o = options;
-  const chez = o.chez, tous: readonly (FicheMoto | FicheVoiture)[] = chez ? modelesDe(chez, (genre === "moto" ? o.motos : o.voitures) as readonly (FicheMoto | FicheVoiture)[]) : genre === "moto" ? o.motos : o.voitures;
+  const chez = o.chez, tous: readonly (FicheMoto | FicheVoiture)[] = chez?.lot ? ((genre === "moto" ? o.motos : o.voitures) as readonly (FicheMoto | FicheVoiture)[]).filter((f) => chez.lot!.some((x) => x.id === f.id)) : chez ? modelesDe(chez, (genre === "moto" ? o.motos : o.voitures) as readonly (FicheMoto | FicheVoiture)[]) : genre === "moto" ? o.motos : o.voitures;
   const cherche = simple(($("sr-recherche") as HTMLInputElement).value.trim()), tri = ($("sr-tri") as HTMLSelectElement).value as Tri;
   // Rien dans cette famille mais un résultat dans l'autre : on y passe, plutôt que d'afficher une liste vide.
   const trouve = (f: FicheMoto | FicheVoiture) => correspond(f, cherche);
@@ -120,11 +134,13 @@ function rendre() {
   document.querySelector<HTMLElement>(".showroom-boite")!.style.borderTop = chez ? `8px solid ${hex(chez.couleur)}` : "";
   if (chez) $("sr-titre").textContent = a ? `${chez.nom} : ${a.credits().toLocaleString("fr-FR")} € en poche` : chez.nom;
   if (chez) $("sr-titre").prepend(...chez.marques.slice(0, 6).map((m) => elementLogo(m, 34)));
+  const annonces = a?.premier() && !chez ? o.annonces?.(genre) ?? [] : []; if (vue === "occasions" && !annonces.length) vue = "tous";
   if (a) {
     const n = [compter(a_moi), compter(portee)];
     $("sr-filtres").replaceChildren(
       bouton("Tout voir", vue === "tous", () => { vue = "tous"; }),
       ...(a.premier() ? [] : [bouton(`Mes véhicules (${n[0]})`, vue === "miens", () => { vue = "miens"; })]),
+      ...(annonces.length ? [bouton(`Occasions (${annonces.length})`, vue === "occasions", () => { vue = "occasions"; })] : []),
       bouton(`À ma portée (${n[1]})`, vue === "portee", () => { vue = "portee"; }),
     );
   }
@@ -152,7 +168,7 @@ function rendre() {
 
   const ordre = [...comptes.keys()], emport = (f: FicheMoto | FicheVoiture) => o.emport(genre, f.id);
   const liste = filtrer(genre, tous, { categorie, marque, pays, cherche })
-    .filter((f) => vue === "tous" || (vue === "miens" ? a_moi : portee)(genre, f))
+    .filter((f) => vue === "tous" || vue === "occasions" || (vue === "miens" ? a_moi : portee)(genre, f))
     .sort((a, b) => tri === "marque" ? (a.marque ?? "").localeCompare(b.marque ?? "", "fr") || prixVehicule(a) - prixVehicule(b)
       : tri === "puissance" ? puissance(b) - puissance(a)
       : tri === "prix" || vue === "portee" && tri === "categorie" ? prixVehicule(a) - prixVehicule(b)
@@ -169,11 +185,11 @@ function rendre() {
     b.style.setProperty("--teinte", hex(f.visuel.couleur));
     const tete = document.createElement("span"), nom = document.createElement("strong"), cat = document.createElement("em");
     tete.className = "sr-tete"; nom.textContent = f.nom; cat.textContent = f.categorie; tete.append(...(f.marque ? [elementLogo(f.marque, 26)] : []), nom, cat);
-    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = [marqueDe(genre, f.marque)?.pays, f.architecture].filter(Boolean).join(" • ");
+    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = [marqueDe(genre, f.marque)?.pays, f.architecture, `Fiabilité ${motFiabilite(fiabiliteDe(genre, f.id))}`].filter(Boolean).join(" • ");
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
     const photo = document.createElement("img");
     photo.className = "sr-photo"; photo.alt = ""; photo.width = 360; photo.height = 200; photo.loading = "lazy"; photo.src = `miniatures/${genre}/${f.id}.webp`; photo.onerror = () => photo.remove();
-    if (occ) { b.classList.add("sr-occasion"); cat.textContent = "Occasion"; texte.textContent = annonce(genre, f, occ.carnet); }
+    if (occ) { b.classList.add("sr-occasion"); cat.textContent = "Occasion"; texte.textContent = occ.texte ? [`Occasion, ${occ.carnet.km.toLocaleString("fr-FR")} km`, ...occ.texte].join(" • ") : annonce(genre, f, occ.carnet); }
     b.append(photo, tete, arch, texte,
       jauge("Puissance", `${Math.round(ch)} ch`, Math.sqrt(ch / maxCh)),
       jauge("Poids/puissance", `${(f.masse / ch).toFixed(1).replace(".", ",")} kg/ch`, ref / (f.masse / ch) * 1.2),
@@ -200,10 +216,38 @@ function rendre() {
     };
     return b;
   };
+  /** Chez un vendeur douteux : sous l'annonce, l'essai et le contrôle avant achat. */
+  const offre = (f: FicheMoto | FicheVoiture, occ: OccasionOfferte): HTMLElement => {
+    const c = carte(f, occ); if (!occ.controle) return c;
+    const cle = `${genre}:${f.id}:${occ.prix}`, ctl = occ.controle, bloc = document.createElement("div"), actions = document.createElement("div");
+    bloc.className = "sr-offre"; actions.className = "sr-verifs";
+    const action = (nom: string, id: string, faire: () => void) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = nom; b.dataset.verif = `${id}:${cle}`;
+      b.onclick = () => { faire(); rendre(); document.querySelector<HTMLElement>(`#sr-liste [data-verif="${id}:${cle}"]`)?.focus(); };
+      actions.append(b); return b;
+    };
+    const rapport = (titre: string, lignes: readonly string[]) => {
+      const z = document.createElement("div"), t = document.createElement("strong"); z.className = "sr-rapport"; t.textContent = titre; z.append(t);
+      for (const l of lignes) { const p = document.createElement("p"); p.textContent = l; z.append(p); }
+      return z;
+    };
+    action("Essayer", "essai", () => { verifies.add(`essai:${cle}`); }).setAttribute("aria-pressed", String(verifies.has(`essai:${cle}`)));
+    const fait = verifies.has(`controle:${cle}`), b = action(fait ? "Contrôle fait" : `Contrôle : ${ctl.prix.toLocaleString("fr-FR")} €`, "controle", () => { if (!verifies.has(`controle:${cle}`) && a?.payer?.(ctl.prix)) verifies.add(`controle:${cle}`); });
+    b.disabled = !fait && (a?.credits() ?? 0) < ctl.prix;
+    bloc.append(c, actions);
+    if (verifies.has(`essai:${cle}`)) bloc.append(rapport("À l'essai", occ.essai ?? []));
+    if (fait) bloc.append(rapport("Au contrôle", ctl.constat));
+    return bloc;
+  };
   // L'occasion du moment en tête, tant qu'on ne possède pas déjà le modèle.
   const occ = chez?.occasion, fOcc = occ && liste.find((f) => f.id === occ.id && !a_moi(genre, f));
-  $("sr-liste").replaceChildren(...(occ && fOcc ? [carte(fOcc, occ)] : []), ...liste.map((f) => carte(f)));
-  if (!liste.length) {
+  const offres = annonces.flatMap((x) => { const f = liste.find((q) => q.id === x.id); return f ? [carte(f, x)] : []; });
+  const lot = chez?.lot, aVendre = lot ? liste.filter((f) => !a_moi(genre, f)) : [];
+  // Premier achat : trois occasions en tête de liste, toutes dans leur onglet.
+  const montrees = lot ? aVendre.map((f) => offre(f, lot.find((x) => x.id === f.id)!)) : vue === "occasions" ? offres : [...(occ && fOcc ? [carte(fOcc, occ)] : []), ...offres.slice(0, 3), ...liste.map((f) => carte(f))];
+  $("sr-liste").replaceChildren(...montrees);
+  if (lot && !aVendre.length) { const p = document.createElement("p"); p.className = "liv-vide"; p.textContent = "Tout est vendu : repassez dans une demi-heure."; $("sr-liste").replaceChildren(p); }
+  else if (!montrees.length) {
     const p = document.createElement("p"); p.className = "liv-vide"; p.textContent = vue === "portee" ? "Rien à ce prix ici : regardez l'autre famille, ou gagnez encore un peu." : "Aucun véhicule ne correspond.";
     const b = document.createElement("button");
     b.type = "button"; b.className = "principal-petit sr-effacer"; b.textContent = "Effacer les filtres"; b.onclick = effacer;

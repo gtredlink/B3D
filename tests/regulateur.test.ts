@@ -251,3 +251,24 @@ test("freinage d'urgence : pas pour celui que l'on dépasse déjà ni pour celui
   const essai = (moi: number, angle: number, lui: number, sort: number) => { const p = sur(r, 600, moi), o = sur(r, 624, lui); return vehiculeDevant({ ...p, cap: p.cap + angle, y: 0.5, u: 34, gabarit: { demiLongueur: 2.2, demiLargeur: 0.9, inertie: 1 } } as unknown as Vehicule, [usager(o.x, o.z, o.cap + sort, 20)], voie); };
   assert.equal(essai(6.7, 0, 6.7, 0)?.evite, false); assert.equal(essai(5.2, -0.04, 7.3, 0)?.evite ?? true, true, "dépassement engagé"); assert.equal(essai(6.7, 0, 8.2, 0.08)?.evite ?? true, true, "il sort");
 });
+
+test("freinage d'urgence : aide au freinage quand le pied ne suffit pas, détresse allumée, arrêt tenu et annoncé", () => {
+  for (const id of ["berline_l6", "gti7", "electrique"]) {
+    // Le conducteur appuie un peu dès l'alerte : la voiture complète et s'arrête avant l'obstacle.
+    const s = suivre("voiture", id, 90, 70, () => 0, 0.05); let aide = false, t = 0;
+    for (; t < 8 && s.b.v.u > 0.3; t += DT) { s.b.pas(s.b.r.alerte || aide || s.b.r.assiste ? { freinAvant: 0.32, freinArriere: 0.32 } : {}, [s.o]); aide ||= s.b.r.assiste; }
+    assert.ok(s.gap() > 0.2, `${id} : ${s.gap().toFixed(1)} m`);
+    const u = suivre("voiture", id, 80, 42, () => 0, 0.05); let feux = false, dit = "", tenu = 0;
+    for (t = 0; t < 7; t += DT) { u.b.pas({}, [u.o]); feux ||= u.b.r.detresse; if (u.b.r.avis) { dit = u.b.r.avis; u.b.r.avis = ""; } if (u.b.v.u < 0.3 && u.b.c.freinAvant > 0.02) tenu += DT; }
+    assert.ok(feux && /reprenez la main/.test(dit) && tenu > 1.2, `${id} : ${feux}, « ${dit} », tenu ${tenu.toFixed(1)} s`);
+    u.b.pas({ gaz: 0.6 }, []); assert.equal(u.b.r.detresse, false, "éteints en repartant");
+  }
+});
+test("freinage d'urgence : une fausse image d'un instant ne fait pas piler, et le relâchement est progressif", () => {
+  const b = banc("voiture", "berline_l6", 110); b.r.basculer(b.v, 0.2); for (let i = 0; i < 60; i++) b.pas();
+  for (let i = 0; i < 4; i++) b.pas({}, [usager(0, b.v.z - 34, 0, 0)]); assert.equal(b.r.enUrgence, false); for (let i = 0; i < 90; i++) b.pas(); assert.ok(b.r.actif, "régulateur toujours là");
+  // Celui de devant pile puis repart : le frein se relâche en plusieurs images, pas d'un coup.
+  const s = suivre("voiture", "berline_l6", 90, 26, (t) => (t < 1.6 ? Math.max(4, 25 - 14 * t) : 14), 0.05); let avant = 0, saut = 0;
+  for (let t = 0.05; t < 6; t += DT) { s.o.vit = t < 1.6 ? Math.max(4, 25 - 14 * t) : 14; s.o.vz = -s.o.vit; s.o.z -= s.o.vit * DT; s.b.pas({}, [s.o]); saut = Math.max(saut, avant - s.b.c.freinAvant); avant = s.b.c.freinAvant; }
+  assert.ok(s.gap() > 0.2 && saut < 0.12, `${s.gap().toFixed(1)} m, frein lâché de ${saut.toFixed(2)} en une image`);
+});

@@ -66,7 +66,7 @@ export interface Interieur {
   /** Palettes de changement de rapport derrière les branches horizontales. */
   palettes?: boolean;
   /** Style de levier / sélecteur de boîte. */
-  pommeau?: "balle" | "double" | "bascule" | "sport";
+  pommeau?: "balle" | "double" | "bascule" | "sport" | "tringlerie";
   /** Habillage spécifique de génération (sans effet sur les autres voitures). */
   facade?: "g1" | "g2" | "g3" | "g4" | "g7" | "g8";
 }
@@ -145,6 +145,9 @@ const MODELES: Record<string, Part> = {
   brise: { combine: "trois", ecran: "tablette", decor: "caisse", hautDecor: 0.024, sellerie: FAUVE, bourrelets: FAUVE, piqure: 0xb5121b, lueur: BLANC_NUIT },
   riviera: { combine: "dalle", ecran: "tablette", decor: "alu", hautDecor: 0.034, meplat: true, bas: SABLE, portes: SABLE, sellerie: SABLE, bourrelets: SABLE, levier: "rien", piqure: 0xd9dadc },
   criquet: { combine: "deux", ecran: "aucun", decor: "carbone", hautDecor: 0.06, rayonVolant: 0.14, repere: 0xf26419, sellerie: 0x17181b, bourrelets: 0x17181b, piqure: 0xf26419, lueur: ROUGE_NUIT },
+  sylphe: { combine: "deux", ecran: "aucun", autoradio: false, auxiliaires: 0, volant: "trois", meplat: false, rayonVolant: 0.160, aerateurs: "ronds", levier: "manuel", pommeau: "sport", decor: "alu", teinteDecor: 0xb6bcc4, hautDecor: 0.045, planche: 0x1b1c20, bas: 0x9ca2aa, portes: 0x9ca2aa, sellerie: 0x1c1d21, bourrelets: 0x1c1d21, tapis: 0x8f959d, banquette: false, piqure: null, lueur: VERT_NUIT },
+  fleuret430: { combine: "deux", ecran: "aucun", autoradio: false, auxiliaires: 0, volant: "trois", meplat: true, rayonVolant: 0.162, repere: 0xefd044, aerateurs: "ronds", levier: "manuel", pommeau: "tringlerie", decor: "alu", teinteDecor: 0x9aa0a8, hautDecor: 0.032, planche: 0x16171a, bas: 0x26282e, portes: 0x202227, sellerie: 0x17181b, bourrelets: 0x17181b, tapis: 0x6f757d, banquette: false, piqure: 0xefd044, lueur: 0xff5a2c },
+  alcyon: { combine: "dalle", ecran: "tablette", volant: "trois", meplat: true, rayonVolant: 0.168, repere: 0xe6b422, aerateurs: "fente", levier: "manuel", pommeau: "tringlerie", decor: "alu", teinteDecor: 0x4a4f57, hautDecor: 0.026, planche: 0x18191d, bas: 0x24262c, portes: 0x22242a, sellerie: 0x1b1c20, bourrelets: 0x18191d, banquette: false, piqure: 0xe6b422, lueur: BLANC_NUIT },
   eclair_roadster: { combine: "deux", ecran: "aucun", decor: "carbone", hautDecor: 0.045, rayonVolant: 0.165, levier: "selecteur", portes: ROUGE, sellerie: ROUGE, bourrelets: 0x17181b, tetes: 0x17181b, lueur: BLANC_NUIT },
   // Coupés et GT
   coupe: { decor: "alu", aerateurs: "ronds", hautDecor: 0.024, piqure: 0xf0a830, combine: "trois", lueur: BLANC_NUIT },
@@ -183,6 +186,7 @@ const MODELES: Record<string, Part> = {
   // Électriques
   electrique: { ...NU, bas: BLANC, portes: BLANC, sellerie: BLANC, bourrelets: BLANC },
   eclair_sr: { ...NU, bas: ANTHRACITE, portes: ANTHRACITE, sellerie: 0x17181b, bourrelets: 0x17181b },
+  arc_perf: { ...NU, decor: "carbone", teinteDecor: undefined, bas: ANTHRACITE, portes: ANTHRACITE, sellerie: 0x17181b, bourrelets: 0x17181b, piqure: 0xb5121b, ambiance: 0xd8232c },
   eclair_y: { ...NU, teinteDecor: 0x5b4634, portes: GRIS, sellerie: GRIS, bourrelets: GRIS },
   plaid: { ...NU, combine: "dalle", volant: "demi", decor: "carbone", teinteDecor: undefined, hautDecor: 0.034, portes: ANTHRACITE, sellerie: 0x17181b, bourrelets: 0x17181b },
   foudre_x: { ...NU, combine: "dalle", volant: "aplati", teinteDecor: 0x4b2f1f, hautDecor: 0.034, bas: SABLE, portes: SABLE, sellerie: SABLE, bourrelets: SABLE },

@@ -368,6 +368,14 @@ export class Son {
     return b;
   }
 
+  /** Alerte de collision : trois notes brèves et rondes, assez graves pour ne pas percer les oreilles. */
+  alerter() {
+    if (!this.ctx || this.muet) return;
+    const c = this.ctx, t = c.currentTime, g = c.createGain(), o = c.createOscillator(), h = c.createOscillator(), n = c.createGain();
+    g.gain.value = 0; o.type = h.type = "sine"; o.frequency.value = 740; h.frequency.value = 1110; n.gain.value = 0.3; o.connect(g); h.connect(n).connect(g); g.connect(this.sortie);
+    for (let k = 0; k < 3; k++) { const d = t + 0.01 + k * 0.17; g.gain.setTargetAtTime(0.16, d, 0.008); g.gain.setTargetAtTime(0, d + 0.09, 0.015); }
+    o.onended = () => g.disconnect(); o.start(t); h.start(t); o.stop(t + 0.7); h.stop(t + 0.7);
+  }
   choc(intensite: number, opt: StyleImpact | OptionsChoc = "choc") {
     if (!this.ctx || this.muet || intensite < 0.5 || this.voixChocs >= MAX_VOIX_CHOCS) return;
     const now = performance.now();
@@ -553,7 +561,7 @@ export class Son {
     const f = bruitFrein(m);
     v(this.pneuF1.frequency, f.bas, 0.04);
     v(this.pneuF2.frequency, f.haut, 0.04);
-    this.antiblocage?.suivre(t, f, pause || this.muet || m.chute);
+    this.antiblocage?.suivre(t, f, pause || this.muet || m.chute, horsBitume ? 0 : borne((Math.min(1, ...contacts.map((k) => k.sol.mu)) - 0.55) / 0.3, 0, 1));
     v(this.pneu.gain, m.chute ? (m.vitesse > 1 ? 0.22 : 0) : !horsBitume && m.vitesse > 2 ? f.crisse : 0);
   }
 }

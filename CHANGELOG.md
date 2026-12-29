@@ -2,6 +2,29 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.29 (29 décembre 2026)
+
+- Premier achat d'une partie normale : onglet « Occasions » avec quatorze petites annonces par famille, dans votre budget. Kilométrage et pièces fatiguées sont annoncés avant de payer.
+- Kotori 1.5 redessinée : capot court, hanches marquées, phares en amande, grande bouche noire, feux reliés par un bandeau, roues de 17 pouces.
+- Fiabilité propre à chaque modèle, d'après les classements publics (contrôle technique, dépannage, enquêtes) : elle joue sur la fréquence des pannes et un peu sur l'entretien, et elle est écrite sur chaque fiche. Un véhicule neuf et suivi ne tombe pas en panne.
+- ABS : de légers crissements de pneu entre les battements, une fois sur deux ou trois, plus discrets sous la pluie.
+- Téléphone : curseur de direction adapté à la largeur de l'écran, bien plus long en portrait comme en paysage.
+- Autoroutes : voies d'insertion et de décélération peintes comme en France (séparation large et discontinue, rive qui suit le biseau, flèches de rabattement et de sortie, zébra au musoir) ; les bretelles ne tracent plus de ligne dans la voie lente.
+- Freinage d'urgence affiné : obstacle confirmé avant de freiner fort, freinage dosé pour s'arrêter à quelques mètres, freinage complété si vous freinez trop peu, relâchement progressif, feux de détresse, signal sonore et arrêt tenu jusqu'à la reprise en main.
+- Échangeurs : plus de fil d'herbe en travers de l'autoroute à l'entrée des ponts, ni de tranchée au bord des bretelles près des giratoires ; l'accotement s'efface en pointe.
+- Vues extérieures : bâtiments, toits et enseignes ne scintillent presque plus au loin.
+- Trois anglaises : Larkmoor Fleuret 430 (V6 3.5 à compresseur central arrière, 436 ch, 1 095 kg, aileron, lame avant, prise d'air de toit et tringlerie apparente), Sylphe 1.8 (roadster 735 kg, 120 ch, sans aides) et Alcyon V6 (coupé 405 ch, 1 405 kg). Larkmoor ouvre sa concession.
+- La nuit, très rarement, une biche ou des sangliers traversent une route de forêt. Leurs yeux brillent dans les phares, un appel de phares peut les faire fuir. Les voitures récentes à caméra freinent parfois, souvent tard. Panneaux de passage d'animaux aux lisières. La circulation freine aussi pour elles.
+- Confort : menu du téléphone plus compact, réglages visibles d'emblée ; boutons plus hauts sur écran tactile, Steam Deck compris ; garages AD regroupés quand la carte est vue de loin ; plus de message par-dessus le menu.
+- Circulation : anciennes, sportives et surtout modèles de luxe nettement plus rares, comme sur nos routes.
+- Nouvelle berline électrique : Tamarack Arc Performance, 535 ch, transmission intégrale, optiques effilées, bouclier lisse à entrées d'air verticales, jantes de 20 pouces et étriers rouges.
+- Conduite autonome supervisée, en option à 7 500 € sur les Tamarack (offerte en bac à sable) : elle suit le GPS vers votre repère ou votre mission, respecte limitations, feux, priorités, ronds-points et insertions, et s'arrête à destination. Il faut rester attentif : sans réponse, elle s'arrête avec les feux de détresse. Bouton volant à l'écran, touche W, ou bouton carte + clic du stick droit à la manette.
+- La Boîte à Fracas, cinq ateliers de préparation (autos et motos) : pièces, peinture et livrées se font là. Les garages AD gardent l'entretien, la réparation et des occasions révisées, et vous guident vers l'atelier le plus proche.
+- Trois vendeurs d'occasion pas toujours francs : prix très bas, mais un défaut passé sous silence ou un compteur trafiqué. « Essayer » est gratuit et donne des indices ; le contrôle payant dit tout. L'état revient à la normale une fois les réparations faites.
+- Circulation : une voiture arrêtée pile sur la ligne d'un feu repart au vert ; elle pouvait y rester et bloquer la file. Après un échangeur, on ne se rabat plus devant quelqu'un qui arrive vite.
+- Signalisation relue panneau par panneau : cédez-le-passage là où la circulation cède vraiment, distances exactes, vrais noms de lieux, sorties d'autoroute annoncées, écoles signalées, plus de panneau caché ou planté dans un mur.
+- Circuits revus sur le terrain : Boucle de l'Eifel avec ses vrais bâtiments (519) et des spectateurs aux abords ; Vermandois et Tardenois avec bacs à gravier, pneus, paddocks et voie des stands à leur place. Accotements au ras des roues, bacs nets, damiers visibles. Les pilotes ne filent plus loin dans l'herbe après un écart.
+
 ## 0.1.28 (29 décembre 2026)
 
 - Missions rangées par onglets (Colis, Taxi, Bus, Secours), les colis en premier : ils étaient tout en bas de la liste. Celles que votre véhicule peut prendre passent en tête.

@@ -43,3 +43,13 @@ test("sol visible : aucune nappe d'herbe tendue par-dessus l'A1 entre la Cornich
     for (const q of r.points) if (Math.hypot(q.x - p.x, q.z - p.z) < 50) for (const e of [-9, -4, 0, 4, 9]) { const x = q.x - q.tz * e, z = q.z + q.tx * e; assert.ok(ecartEn(sol, x, z, carte.hauteurSol(x, z)).enfonce < 0.15, `s ${q.s.toFixed(0)}, à ${e} m`); }
   }
 });
+
+test("sol visible : au bord du plateau d'un giratoire d'échangeur, l'herbe rejoint la chaussée sans tranchée", async () => {
+  for (const id of ["e21-sortie-a", "e13-sortie-b"]) {
+    const r = d.routes.find((q) => q.id === id)!, nd = d.noeuds[r.noeudArrivee!], L = r.points.at(-1)!.s, sol = await solDessine(d, carte, nd.x, nd.z, 60);
+    for (let i = 1; i < r.points.length; i++) for (const t of [0, 0.25, 0.5, 0.75]) {
+      const a = r.points[i - 1], b = r.points[i], reste = L - a.s - (b.s - a.s) * t; if (reste > nd.rayon + 12 || reste < nd.rayon + 0.6) continue;
+      const l = r.largeur / 2 + 0.2, x = a.x + (b.x - a.x) * t - a.tz * l, z = a.z + (b.z - a.z) * t + a.tx * l, e = ecartEn(sol, x, z, carte.hauteurSol(x, z)); assert.ok(e.vide < 0.15, `${id}, à ${reste.toFixed(1)} m du nœud : ${e.vide.toFixed(2)} m de vide`);
+    }
+  }
+});

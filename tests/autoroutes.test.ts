@@ -8,7 +8,7 @@ import type { TronconRoute } from "../src/carte/types.ts";
 import { Guide } from "../src/itineraire.ts";
 import { TraficReseau } from "../src/trafic.ts";
 
-const d = genererMonde(42, "azur", "A"), carte = construireCarteMonde(d, () => false), nus = genererMonde(42, "azur", "A", { autoroutes: false });
+const d = genererMonde(42, "azur", "A", { tardifs: false }), carte = construireCarteMonde(d, () => false), nus = genererMonde(42, "azur", "A", { autoroutes: false, tardifs: false });
 const long = (r: TronconRoute) => r.points[r.points.length - 1].s, autos = d.routes.filter((r) => r.autoroute), bretelles = d.routes.filter((r) => r.bretelle);
 const bras = (n: number) => d.routes.filter((r) => r.noeudDepart === n || r.noeudArrivee === n);
 

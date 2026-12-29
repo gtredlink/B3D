@@ -2,7 +2,7 @@
 import { texteAutonomie } from "./autonomie.ts";
 import { t } from "./langues.ts";
 import { chargeVisible } from "./panneauEnergie.ts";
-import { enseigneDe, garagesPour } from "./enseignes.ts";
+import { enseigneDe, estTuning, garagesPour } from "./enseignes.ts";
 import { accrocher, prises, toucher } from "./acces.ts";
 import { type Cible, CALQUES, ciblesDe, dessinerReperes, disposer, type RepereCarte, type VueReperes } from "./reperesCarte.ts";
 import type { Carte } from "./carte/types.ts";
@@ -46,6 +46,8 @@ export interface ContexteHud {
   tactileActif: boolean;
   enRavitaillement: boolean;
   orientationMobile?: "paysage" | "portrait";
+  /** En paysage, bande libre en bas de l'écran entre les commandes au doigt (px CSS) : le compteur s'y loge. */
+  bande?: { g: number; d: number } | null;
   acceleroActif?: boolean;
   /** Mini-carte orientée dans le sens de la marche ; sinon le nord reste en haut. */
   carteTournante?: boolean;
@@ -610,7 +612,7 @@ export class Hud {
     this.dessinerMinimapCompacte(m, ctx, mx, my, taille, dpr);
 
     // 2. Crédits + emport + livraisons en haut à droite
-    let ry = 10 * dpr;
+    let ry = (W < 880 * dpr ? 52 : 10) * dpr; // sous la rangée de boutons quand l'écran est étroit
     if (ctx.credits !== undefined) {
       const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} €`) + (ctx.compteur ?? "");
       c.save();
@@ -649,9 +651,9 @@ export class Hud {
     // 3. Bloc compteur plat en bas au centre (route 100 % dégagée)
     const cw = Math.min(290 * dpr, Math.max(190 * dpr, W - 270 * dpr));
     const ch = 72 * dpr;
-    const cx = Math.round((W - cw) / 2);
-    const cy = H - ch - 10 * dpr;
-    c.save();
+    const bg = ctx.bande ? ctx.bande.g * dpr + 8 * dpr : 0, bd = ctx.bande ? ctx.bande.d * dpr - 8 * dpr : W, k = borne((bd - bg) / cw, 0.6, 1);
+    const cx = 0, cy = 0, X0 = Math.round(Math.max(bg, Math.min(bd - cw * k, (W - cw * k) / 2))), Y0 = H - ch * k - 10 * dpr;
+    c.save(); c.translate(X0, Y0); c.scale(k, k);
     rectArrondi(c, cx, cy, cw, ch, 12 * dpr);
     c.fillStyle = ENCRE; c.fill();
     c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke();
@@ -714,8 +716,9 @@ export class Hud {
       this.dessinerJaugeInclinaison(W, H, ctx.inclinaison ?? 0, dpr);
     }
 
-    if (ctx.degats && ctx.degats.total > 0.05 && cx > 72 * dpr) {
-      this.dessinerDegats(ctx.degats, m.genre === "voiture", cx - 50 * dpr, cy - 4 * dpr, dpr * 0.54);
+    if (ctx.degats && ctx.degats.total > 0.05) {
+      // À côté du compteur s'il y a la place, sinon au-dessus du curseur de direction
+      const loge = X0 - bg > 58 * dpr; this.dessinerDegats(ctx.degats, m.genre === "voiture", loge ? X0 - 50 * dpr : 16 * dpr, loge ? Y0 - 4 * dpr : H - 146 * dpr, dpr * 0.54);
     }
 
   }
@@ -843,13 +846,18 @@ export class Hud {
       c.fillStyle = CALQUES.concessions.teinte; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(cx + dx + Math.cos((i * Math.PI) / 3) * 5.5 * dpr, cy + dy + Math.sin((i * Math.PI) / 3) * 5.5 * dpr); c.closePath(); c.fill();
       c.strokeStyle = "#fff"; c.lineWidth = 1.2 * dpr; c.stroke();
     }
+    for (const k of ctx.carte.parcs ?? []) {
+      const [dx, dy] = tourner2((k.x - m.x) * echelle, (k.z - m.z) * echelle, tourne); if (Math.abs(dx) > bord || Math.abs(dy) > bord) continue;
+      c.fillStyle = CALQUES.occasions.teinte; c.strokeStyle = "#fff"; c.lineWidth = 1.2 * dpr; c.beginPath(); c.arc(cx + dx, cy + dy, 6 * dpr, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = "#fff"; c.font = `800 ${8.5 * dpr}px ${POLICE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("€", cx + dx, cy + dy + 0.5 * dpr);
+    }
     for (const g of ctx.carte.garages) {
       const [dx, dy] = tourner2((g.x - m.x) * echelle, (g.z - m.z) * echelle, tourne), ad = enseigneDe(g) === "ad";
       if ((Math.abs(dx) > bord || Math.abs(dy) > bord) && g !== adProche) continue;
       const px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord), t = ad ? 7 : 5.5;
-      c.fillStyle = ad ? CALQUES.ad.teinte : CALQUES.garages.teinte;
+      c.fillStyle = ad ? CALQUES.ad.teinte : estTuning(g) ? CALQUES.tuning.teinte : CALQUES.garages.teinte;
       rectArrondi(c, px - t * dpr, py - t * dpr, 2 * t * dpr, 2 * t * dpr, 3 * dpr); c.fill();
-      c.strokeStyle = ad ? "#fff" : enseigneDe(g) === "moto" ? "#ff9a3c" : "#cfe0f2"; c.lineWidth = 1.3 * dpr; c.stroke();
+      c.strokeStyle = ad ? "#fff" : enseigneDe(g) === "moto" ? "#ff9a3c" : estTuning(g) ? "#b6ff3a" : "#cfe0f2"; c.lineWidth = 1.3 * dpr; c.stroke();
       if (ad) { c.fillStyle = "#fff"; c.font = `italic 900 ${8.5 * dpr}px ${POLICE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("AD", px, py + 0.5 * dpr); }
     }
   }

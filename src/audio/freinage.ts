@@ -1,6 +1,6 @@
 /**
  * Bruit des pneus et de l'antiblocage, déduit de ce que font vraiment les roues. Sans antiblocage, une roue bloquée crisse, d'une voix basse et tenue.
- * Avec, elle ne se bloque pas : on entend la pompe et les électrovannes battre dans la caisse (`cadenceAbs`), et la gomme gémir à peine.
+ * Avec, elle ne se bloque pas : on entend la pompe et les électrovannes battre dans la caisse (`cadenceAbs`), et la gomme crier brièvement entre deux coups, une fois sur deux ou trois.
  */
 import { borne, lisse, melange } from "../physique/maths.ts";
 import { cadenceAbs } from "../physique/equipements.ts";
@@ -32,9 +32,17 @@ export function bruitFrein(v: Lu): BruitFrein {
 /** Une bosse douce par période, puis un silence : ni clic ni souffle continu. */
 export const COUP_ABS = Float32Array.from({ length: 513 }, (_, i) => Math.max(0, i / 256 - 1) ** 1.5);
 
+/** Niveau des crissements brefs : sous le battement, au-dessus du roulement. */
+const CRI_ABS = 0.3;
+/** L'inverse : une bosse au milieu du silence entre deux coups. */
+export const CREUX_ABS = Float32Array.from({ length: 513 }, (_, i) => Math.max(0, 1 - i / 256) ** 1.2);
+/** Périodes d'attente avant le prochain crissement bref : la gomme crie un silence sur deux ou sur trois, jamais en cadence régulière. */
+export const prochainCri = (h: () => number = Math.random) => (h() < 0.5 ? 2 : 3);
+
 /** Nœuds sonores du battement : corps grave, bruit d'eau étouffé et gémissement discret de la gomme, tous hachés à la même cadence. */
 export class BattementAbs {
   private readonly rythme: OscillatorNode; private readonly niveau: GainNode;
+  private readonly cri: GainNode; private readonly choix: GainNode; private readonly voix: BiquadFilterNode[] = []; private suivant = 0;
   constructor(c: BaseAudioContext, bruit: () => AudioNode, sortie: AudioNode) {
     this.niveau = c.createGain(); this.niveau.gain.value = 0; this.niveau.connect(sortie);
     const hache = c.createGain(); hache.gain.value = 0; hache.connect(this.niveau);
@@ -45,9 +53,21 @@ export class BattementAbs {
     for (const [hz, g] of [[58, 0.5], [116, 0.32], [174, 0.2]] as const) { const o = c.createOscillator(), n = c.createGain(); o.frequency.value = hz; n.gain.value = g; o.connect(n).connect(hache); o.start(); }
     const filtre = (type: BiquadFilterType, hz: number, q: number, g: number) => { const f = c.createBiquadFilter(), n = c.createGain(); f.type = type; f.frequency.value = hz; f.Q.value = q; n.gain.value = g; bruit().connect(f).connect(n).connect(hache); };
     filtre("lowpass", 260, 0.7, 0.5); filtre("bandpass", 560, 3, 0.5);
+    // Crissements brefs entre les coups : deux bandes de gomme, ouvertes par le creux de la même cadence et par un tirage (`suivre`).
+    this.cri = c.createGain(); this.cri.gain.value = 0; this.cri.connect(sortie);
+    const creux = c.createGain(), forme2 = c.createWaveShaper(); creux.gain.value = 0; creux.connect(this.cri); forme2.curve = CREUX_ABS; this.rythme.connect(forme2).connect(creux.gain);
+    this.choix = c.createGain(); this.choix.gain.value = 0; this.choix.connect(creux);
+    for (const [hz, q, g] of [[800, 6, 1], [1230, 7, 0.45]] as const) { const f = c.createBiquadFilter(), n = c.createGain(); f.type = "bandpass"; f.frequency.value = hz; f.Q.value = q; n.gain.value = g; bruit().connect(f).connect(n).connect(this.choix); this.voix.push(f); }
   }
-  suivre(t: number, b: BruitFrein, muet: boolean) {
+  suivre(t: number, b: BruitFrein, muet: boolean, sec = 1) {
     this.rythme.frequency.setTargetAtTime(b.cadence, t, 0.05);
     this.niveau.gain.setTargetAtTime(muet ? 0 : b.battement * 0.34, t, b.battement > 0.05 ? 0.025 : 0.07);
+    this.cri.gain.setTargetAtTime(muet ? 0 : b.battement * CRI_ABS * sec, t, 0.03);
+    if (b.battement < 0.05) { this.suivant = 0; return; }
+    if (t < this.suivant - 0.02) return;
+    const T = 1 / b.cadence, d = Math.max(t, this.suivant), haut = 0.94 + 0.12 * Math.random();
+    this.voix[0].frequency.setTargetAtTime(800 * haut, d, 0.005); this.voix[1].frequency.setTargetAtTime(1230 * haut, d, 0.005);
+    this.choix.gain.setTargetAtTime(0.75 + 0.25 * Math.random(), d, 0.004); this.choix.gain.setTargetAtTime(0, d + T, 0.004);
+    this.suivant = d + T * prochainCri();
   }
 }

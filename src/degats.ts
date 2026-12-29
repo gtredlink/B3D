@@ -155,6 +155,13 @@ function ajouterImpactPareBrise(vs: EtatVitres, xLocal: number, intensite: numbe
   vs.pareBrise = 1;
 }
 
+/** Quelque chose retombe sur le pare-brise : étoilé s'il est feuilleté, givré s'il est trempé. Faux si rien ne change. */
+export function heurterPareBrise(e: EtatDegats, xLocal: number, v: number, annee = 2020, pays = ""): boolean {
+  const vs = e.vitres; if (vs.pareBrise >= 2 || vs.impacts.length >= 3) return false;
+  if (typeVerre("pareBrise", annee, pays) === "feuillete") ajouterImpactPareBrise(vs, xLocal, v, Math.round(v * 100) + 29); else vs.pareBrise = 1;
+  return true;
+}
+
 /** Une arête de la caisse cogne le sol pendant un tonneau, à `v` m/s. Rend les vitres nouvellement éclatées. */
 export function raclerDegats(e: EtatDegats, cote: number, toit: boolean, v: number, annee = 2020, pays = ""): NomVitre[] {
   const f = borne((v - 0.8) / 9, 0, 1), zone = cote < 0 ? "gauche" : "droite";

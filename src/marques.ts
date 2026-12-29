@@ -24,7 +24,7 @@ const VOITURES_DE: Record<Exclude<Enseigne, "motosJapon" | "motosEurope">, Recor
   italiennes: { Fioravalle: "Italie", Leonazzi: "Italie", Arconati: "Italie", Aculeo: "Italie", Baronval: "France", Rovinska: "Croatie" },
   japonaises: { Tsukimori: "Japon", Harukaze: "Japon", Momijima: "Japon", Nagihara: "Japon", Shirogane: "Japon", Shiranami: "Japon" },
   americaines: { Fairbrook: "États-Unis", Crestmore: "États-Unis", Dunridge: "États-Unis", Jackridge: "États-Unis", Tamarack: "États-Unis" },
-  britanniques: { Ashdown: "Royaume-Uni", Marlowe: "Royaume-Uni", Coldbrook: "Royaume-Uni", Vintersund: "Suède" },
+  britanniques: { Ashdown: "Royaume-Uni", Marlowe: "Royaume-Uni", Coldbrook: "Royaume-Uni", Larkmoor: "Royaume-Uni", Vintersund: "Suède" },
 };
 const MOTOS_DE: Record<"motosJapon" | "motosEurope", Record<string, string>> = {
   motosJapon: { Yukimori: "Japon", Harukaze: "Japon", Kazahiro: "Japon", Shiranami: "Japon" },
@@ -40,7 +40,7 @@ const NOMS_VOITURES: Record<string, string> = {
   luciole: "Pontvallier|Luciole 1.2", estuaire: "Pontvallier|Estuaire 1.6 D", belvedere: "Pontvallier|Belvédère 1.2", mirabelle: "Rochevert|Mirabelle 0.9", pastille: "Cévenole|Pastille 1.2", codru: "Dumbrava|Codru 0.9", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", berlinette250: "Arvenne|Berlinette 250", braise: "Arvenne|Braise 220", puce: "Harukaze|Mame 660",
   ambulance: "Rochevert|Vigie Ambulance", fpt: "Rochevert|Bastion 280 Pompe-tonne", ccf: "Rochevert|Garrigue 280 4×4", citybus: "Rochevert|Agora 12", carscolaire: "Rochevert|Liaison 12",
   libellule: "Harukaze|Tonbo électrique", zephyr_r: "Harukaze|Hayate 330", colibri: "Aculeo|Colibri 165", quadri: "Arconati|Fortuna V6", chamois: "Marlowe|Chamois 1300",
-  criquet: "Coldbrook|Criquet 2.0", sterling: "Ashdown|Sterling V8", fjord: "Vintersund|Fjord Break 2.3", bronco68: "Fairbrook|Palomino 68", muscle_v8: "Fairbrook|Palomino V8",
+  criquet: "Coldbrook|Criquet 2.0", fleuret430: "Larkmoor|Fleuret 430", sylphe: "Larkmoor|Sylphe 1.8", alcyon: "Larkmoor|Alcyon V6", sterling: "Ashdown|Sterling V8", fjord: "Vintersund|Fjord Break 2.3", bronco68: "Fairbrook|Palomino 68", muscle_v8: "Fairbrook|Palomino V8",
   baroudeur: "Fairbrook|Mesa Désert", colosse: "Fairbrook|Colosse V8", vipere: "Dunridge|Vandale 717", stingray: "Crestmore|Kestrel V8", "4x4": "Jackridge|Ridge V6",
   emissaire: "Pontvallier|Émissaire 2.0", emissaire_elec: "Pontvallier|Émissaire électrique", musette: "Cévenole|Musette 1.8 D",
   griffe19: "Pontvallier|Griffe 1.9", tarn1800: "Varnholt|Tarn 1800", tarn16s: "Varnholt|Tarn II 16S", tarn28: "Varnholt|Tarn III V6", tarn32: "Varnholt|Tarn IV 3.2", grenadine16: "Rochevert|Grenadine 16S", isar23: "Brennwald|Isar 2.3 Homologation", isar343: "Brennwald|Isar Coupé 343", kaminari: "Tsukimori|Kaminari 3.0", godai34: "Nagihara|Godai 34", saetta: "Aculeo|Saetta Integrale", raiden: "Harukaze|Raiden V6",
@@ -51,7 +51,7 @@ const NOMS_VOITURES: Record<string, string> = {
   taxi_diesel: "Markstein|Kontor Diesel Taxi", ambassade: "Markstein|Kontor 197", atelier: "Markstein|Kasten 2.2", gransport: "Fioravalle|Dodici 800", corsaire: "Fioravalle|Corsaro V8",
   quaranta: "Fioravalle|Quaranta", belcanto: "Fioravalle|Belcanto Targa", cantata: "Fioravalle|Cantata 62", supercar: "Leonazzi|Novillo V10", tempete: "Leonazzi|Burrasca V12", urus: "Leonazzi|Bisonte V8",
   absolue: "Baronval|Absolue W16", nevada: "Rovinska|Bura électrique", gt3rs: "Pfalzer|Boxer Piste 4.0", endurance: "Pfalzer|Boxer Biturbo", heritage: "Solvang|Héritage 4.0",
-  electrique: "Tamarack|Arc Intégrale", eclair_sr: "Tamarack|Arc Propulsion", eclair_y: "Tamarack|Arc Cross", plaid: "Tamarack|Foudre Triphase", foudre_x: "Tamarack|Foudre Cross",
+  electrique: "Tamarack|Arc Intégrale", eclair_sr: "Tamarack|Arc Propulsion", arc_perf: "Tamarack|Arc Performance", eclair_y: "Tamarack|Arc Cross", plaid: "Tamarack|Foudre Triphase", foudre_x: "Tamarack|Foudre Cross",
   monolithe: "Tamarack|Monolithe", eclair_roadster: "Tamarack|Éclair", eclair_r2: "Tamarack|Éclair II",
 };
 const NOMS_MOTOS: Record<string, string> = {

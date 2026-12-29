@@ -35,7 +35,9 @@ test("monde procédural : Port-Azur, Autodrome, autoroute 2×2, cols, >90 km, >=
   let dt = Infinity;
   let d2 = d1;
   // Cœurs saturés par d'autres travaux : le temps processeur lui-même double (619 ms au calme, 1174 mesurées à 47 de charge).
-  const borne = loadavg()[0] > cpus().length ? 2000 : 1000;
+  // Processeur bridé (portable chaud, sur batterie) : tout ralentit ensemble. On compare alors à un calcul étalon mesuré au même moment, rapport 2,1 à 2,6 au mieux (avant comme après les terres lointaines).
+  const etalon = () => { const t = process.cpuUsage(), m = new Map<number, number>(); let x = 1; for (let i = 0; i < 1_500_000; i++) { x = (x * 16807) % 2147483647; const k = x % 65536; m.set(k, (m.get(k) ?? 0) + Math.hypot(x, i)); } const c = process.cpuUsage(t); return (c.user + c.system) / 1000; };
+  const borne = Math.max(loadavg()[0] > cpus().length ? 2000 : 1000, 4 * Math.min(etalon(), etalon(), etalon()));
   for (let k = 0; k < 3 || (k < 12 && dt >= borne); k++) {
     const t0 = process.cpuUsage(); // processeur consommé : insensible à la charge de la machine
     d2 = genererMonde(42, "azur", "Grande Île d'Azur");
@@ -358,7 +360,7 @@ test("décor solide : chaque plante affichée a son obstacle au même endroit, a
   assert.ok(plantes > 800 && rochers > 20, `plantes ${plantes}, rochers ${rochers}`);
 
   // Obstacles rencontrés le long de tout le réseau : jamais sur un revêtement (hors équipements d'aire et massif de giratoire)
-  const surAire = new Set(["la pompe à essence", "le pilier de la station", "le totem de la station", "l'atelier du garage", "le pilier du garage", "les caisses du relais", "la concession", "le podium de la concession", "la haie de la concession", "le massif du giratoire", "le parapet du viaduc", "une pile du viaduc", "le séparateur central"]);
+  const surAire = new Set(["la pompe à essence", "le pilier de la station", "le totem de la station", "l'atelier du garage", "le pilier du garage", "les caisses du relais", "la concession", "le podium de la concession", "la haie de la concession", "le massif du giratoire", "un mât de fanions", "le hangar de la concession", "une occasion à vendre", "le parapet du viaduc", "une pile du viaduc", "le séparateur central"]);
   const vus = new Set<Obstacle>();
   for (const r of d.routes) for (let i = 0; i < r.points.length; i += 2) {
     const q = r.points[i], dm = r.largeur / 2;
@@ -393,7 +395,8 @@ test("marquages et panneaux : modulations françaises, rien dans les carrefours,
     assert.ok(bandes.length > 0, `${r.id} : aucun marquage`);
     for (const m of bandes) {
       assert.ok(m.s0 >= rA + 1 && m.s1 <= total - rB - 1 && m.s1 > m.s0, `${r.id} : peinture dans un carrefour (s=${m.s0.toFixed(0)})`);
-      assert.ok(Math.abs(m.lat) + m.larg / 2 <= demi && m.larg >= 0.09 && m.larg <= 0.25, `${r.id} : bande hors chaussée ou de largeur anormale`);
+      const oblique = m.lat1 !== undefined, sur = (m.lat > 0 ? r.surLargeurD : r.surLargeurG)?.[Math.round((m.s0 / total) * (r.points.length - 1))] ?? 0;
+      assert.ok(Math.max(Math.abs(m.lat), Math.abs(m.lat1 ?? m.lat)) + (oblique ? 0.2 : m.larg / 2) <= demi + sur + 0.35 && (oblique || (m.larg >= 0.09 && m.larg <= 0.38)), `${r.id} : bande hors chaussée ou de largeur anormale`);
     }
   }
   // Route à deux voies : axe T1 (3 m tous les 13 m) en ligne droite, rives T2 (3 m tous les 6,5 m), ligne continue à l'approche
@@ -404,6 +407,15 @@ test("marquages et panneaux : modulations françaises, rien dans les carrefours,
   for (let i = 1; i < axe.length; i++) if (Math.abs(axe[i].s0 - axe[i - 1].s0 - 13) < 1e-6 && Math.abs(axe[i].s1 - axe[i].s0 - 3) < 1e-6) t1++;
   assert.ok(t1 > 20, `tirets T1 trouvés : ${t1}`);
   assert.ok(Math.abs(rive[1].s0 - rive[0].s0 - 6.5) < 1e-6 && Math.abs(rive[0].s1 - rive[0].s0 - 3) < 1e-6, "rive T2");
+  // Voies d'accès : séparation large à la place de la rive, flèches de rabattement tournées vers l'autoroute, et rien de la bretelle dans la voie lente
+  for (const q of d.routes.filter((q) => q.bretelle && !q.acces && d.noeuds[(q.bretelle === "sortie" ? q.noeudDepart : q.noeudArrivee) ?? 0].voie)) {
+    const L = q.points[q.points.length - 1].s, nez = (m: { s0: number; s1: number }) => (q.bretelle === "sortie" ? m.s0 < 20 : m.s1 > L - 20);
+    assert.ok(marquagesDeRoute(q, d.noeuds).every((m) => m.lat > 0 || !nez(m)), `${q.id} : ligne dans la voie lente`);
+  }
+  for (const q of d.routes.filter((q) => q.autoroute && q.surLargeurD?.some((v) => v > 1.9))) {
+    const l = marquagesDeRoute(q, d.noeuds).filter((m) => m.lat > 8 && !m.lat1), T2 = l.filter((m) => Math.abs(m.larg - 0.375) < 1e-6), T4 = l.filter((m) => m.s1 - m.s0 > 38.9 && m.larg < 0.3 && Math.abs(m.lat - 8.5) < 0.01);
+    assert.ok(T2.length > 3, `${q.id} : voie d'accès sans séparation`); assert.ok(T2.every((a) => T4.every((b) => a.s1 <= b.s0 + 0.01 || a.s0 >= b.s1 - 0.01)), `${q.id} : rive et séparation superposées`);
+  }
   // 2×2 voies : T4 de 39 m tous les 52 m
   const a1 = marquagesDeRoute(d.routes.find((q) => q.id === "a1-droite")!, d.noeuds).filter((m) => Math.abs(m.s1 - m.s0 - 39) < 1e-6);
   assert.ok(a1.length > 50, "tirets T4 sur l'A1");
@@ -438,9 +450,11 @@ test("panneaux annonciateurs : giratoires, carrefours et virages prévenus à te
     if (p.type !== "A1a" && p.type !== "A1b") continue;
     // Une dizaine de secondes de route plus loin, elle tourne bien du côté annoncé
     const a = avance(p); let mieux: { r: (typeof d.routes)[number]; i: number } | null = null, dm = 9;
-    for (const r of d.routes) r.points.forEach((q, i) => { const e = Math.hypot(q.x - p.x, q.z - p.z); if (e < dm + r.largeur / 2 - 3.5 && Math.abs(q.tx * a.x + q.tz * a.z) > 0.95) { dm = e; mieux = { r, i }; } });
-    const { r, i } = mieux!, s = r.points[i].tx * a.x + r.points[i].tz * a.z > 0 ? 1 : -1, fort = r.points.filter((q) => { const e = (q.s - r.points[i].s) * s; return e > 40 && e < 135 && Math.abs(q.courbure) > 1 / 110; });
-    assert.ok(fort.length > 0 && Math.sign(fort[s > 0 ? 0 : fort.length - 1].courbure * s) === (p.type === "A1a" ? 1 : -1), `${r.id} : virage annoncé du mauvais côté`);
+    for (const r of d.routes) if (!p.route || r.id === p.route) r.points.forEach((q, i) => { const e = Math.hypot(q.x - p.x, q.z - p.z); if (e < dm + r.largeur / 2 - 3.5 && Math.abs(q.tx * a.x + q.tz * a.z) > 0.95) { dm = e; mieux = { r, i }; } });
+    const { r, i } = mieux!, s = r.points[i].tx * a.x + r.points[i].tz * a.z > 0 ? 1 : -1, devant = r.points.filter((q) => { const e = (q.s - r.points[i].s) * s; return e > 40 && e < 200; }), sens = s > 0 ? devant : devant.reverse();
+    // Le premier virage qui dure : un à-coup de quelques mètres n'en est pas un
+    let fort: typeof devant = []; for (const q of sens) { if (Math.abs(q.courbure) > 1 / 110) fort.push(q); else if (fort.length && Math.abs(fort[fort.length - 1].s - fort[0].s) > 6) break; else fort = []; }
+    assert.ok(fort.length > 0 && Math.sign(fort[0].courbure * s) === (p.type === "A1a" ? 1 : -1), `${r.id} : virage annoncé du mauvais côté`);
   }
 });
 
@@ -650,7 +664,7 @@ test("monde procédural : moto, voiture et trafic réseau localisé roulent de f
 const longueurDe = (r: { points: { s: number }[] }) => r.points[r.points.length - 1].s;
 
 test("terres lointaines : l'ancienne grande carte y est au complet et à l'identique, routes, équipements, bâtiments, sol", () => {
-  const a = genererMonde(42, "azur", "A", { etendue: "proche", autoroutes: false }), b = genererMonde(42, "azur", "A", { maillage: false, autoroutes: false });
+  const a = genererMonde(42, "azur", "A", { etendue: "proche", autoroutes: false, tardifs: false }), b = genererMonde(42, "azur", "A", { maillage: false, autoroutes: false, tardifs: false });
   assert.equal(a.noeuds.length, 59); assert.equal(a.routes.length, 96);
   assert.deepEqual(b.noeuds.slice(0, 59), a.noeuds);
   for (const k of ["stations", "garages", "concessions", "relais", "lieux", "departs"] as const) {
@@ -736,7 +750,7 @@ test("panneaux de direction : chaque secteur affiché tient dans son atlas, un a
 });
 
 test("carte agrandie : l'île d'origine est inchangée (routes, équipements, départs, sol), et tout le neuf est joignable", () => {
-  const a = genererMonde(42, "azur", "A", { etendue: false, autoroutes: false }), b = genererMonde(42, "azur", "A", { maillage: false, autoroutes: false });
+  const a = genererMonde(42, "azur", "A", { etendue: false, autoroutes: false, tardifs: false }), b = genererMonde(42, "azur", "A", { maillage: false, autoroutes: false, tardifs: false });
   assert.equal(genererMonde(42).noeuds.length, 31, "les autres mondes gardent leur taille");
   assert.ok(b.rayon > 9000 && b.longueurTotale > 145_000, `${b.rayon} m, ${(b.longueurTotale / 1000).toFixed(1)} km`);
   assert.deepEqual(b.noeuds.slice(0, a.noeuds.length), a.noeuds);

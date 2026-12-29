@@ -13,6 +13,7 @@ import type { EtatDegats } from "./degats.ts";
 import { MOTOS, type FicheMoto } from "./motos.ts";
 import { VOITURES, type FicheVoiture } from "./voitures.ts";
 import { SERVICES, servicesDe, type Service } from "./livrees.ts";
+import { MODELES_AUTONOMES } from "./physique/conduiteAuto.ts";
 
 export interface Garage {
   id: string;
@@ -92,6 +93,7 @@ export const PRIX_PEINTURE = 450;
 export const PRIX_JANTES = 300;
 export const PRIX_ACCENT = 200;
 export const PRIX_AILERON = 600;
+export const PRIX_CONDUITE_AUTO = 7500;
 
 export const COULEURS_PEINTURE: readonly { nom: string; hex: number }[] = [
   { nom: "Rouge Corsa", hex: 0xc92a2a },
@@ -159,6 +161,8 @@ export interface PreparationVehicule {
   /** Livrée de service portée, et celles déjà payées (absents des parties d'avant). */
   service?: Service | null;
   servicesAchetes?: Service[];
+  /** Option de conduite autonome supervisée, sur les modèles qui la proposent. */
+  autonome?: boolean;
 }
 
 export function creerPreparationVide(): PreparationVehicule {
@@ -185,6 +189,7 @@ export function lirePreparation(x: unknown): PreparationVehicule {
     ...p, pieces: { ...v.pieces, ...niveaux(p.pieces) }, debloque: { ...v.debloque, ...niveaux(p.debloque) },
     couleur: teinte(p.couleur), jantes: teinte(p.jantes), accent: p.accent === "aucun" ? "aucun" : teinte(p.accent), aileron: typeof p.aileron === "boolean" ? p.aileron : null,
     couleursAchetees: teintes(p.couleursAchetees), jantesAchetees: teintes(p.jantesAchetees), accentsAchetes: teintes(p.accentsAchetes), aileronAchete: p.aileronAchete === true,
+    ...(p.autonome === undefined ? {} : { autonome: p.autonome === true }),
     ...(p.servicesAchetes === undefined ? {} : { servicesAchetes: Array.isArray(p.servicesAchetes) ? p.servicesAchetes : [] }),
   };
 }
@@ -475,7 +480,7 @@ export class GestionnaireGarage {
   get ancienne() { return !this.illimite && this.etat.possedes === undefined; }
   /** Garde au joueur d'une ancienne partie ses véhicules du moment et tous ceux qu'il a préparés. */
   convertir(actuels: readonly [GenreVehicule, string][]) {
-    const prepares = Object.entries(this.etat.preparations).filter(([, p]) => Object.values(p.debloque ?? {}).some((n) => n > 0) || p.couleursAchetees?.length || p.jantesAchetees?.length || p.accentsAchetes?.length || p.aileronAchete || p.servicesAchetes?.length).map(([c]) => c);
+    const prepares = Object.entries(this.etat.preparations).filter(([, p]) => Object.values(p.debloque ?? {}).some((n) => n > 0) || p.couleursAchetees?.length || p.jantesAchetees?.length || p.accentsAchetes?.length || p.aileronAchete || p.servicesAchetes?.length || p.autonome).map(([c]) => c);
     this.etat.possedes = [...new Set([...actuels.map(([g, id]) => this.cleVeh(g, id)), ...prepares])];
     this.sauver();
   }
@@ -531,12 +536,13 @@ export class GestionnaireGarage {
   kilometres(genre: GenreVehicule, id: string): number { return this.etat.carnets?.[this.cleVeh(genre, id)]?.km ?? 0; }
   garderCarnets() { this.sauver(); }
   /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
-  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { Object.assign(this.carnet(genre, id), c); this.sauver(); }
+  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.trafique; Object.assign(a, c); this.sauver(); }
   /** Paie et remet à neuf un organe ou un élément électronique, et lui seul. */
   entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec, prix: number): { ok: boolean; raison?: string } {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     const c = this.carnet(genre, id), e = LISTE_ELECS.find((k) => k === organe);
     if (e) c.elec[e] = { use: 0, mal: 0 }; else c.use[organe as Organe] = 0;
+    if (organe === "revision") { delete c.sursis; delete c.cale; }
     this.sauver();
     return { ok: true };
   }
@@ -585,6 +591,17 @@ export class GestionnaireGarage {
     prep.pieces[cat] = n;
     if (n > (prep.debloque[cat] ?? 0)) prep.debloque[cat] = n;
     this.sauver();
+    return { ok: true };
+  }
+
+  /** La voiture a-t-elle la conduite autonome ? Achetée, ou offerte en bac à sable. */
+  autonomeAcquise(id: string) { return MODELES_AUTONOMES.has(id) && (this.illimite || this.preparation("voiture", id).autonome === true); }
+  acheterAutonome(id: string): { ok: boolean; raison?: string } {
+    if (!MODELES_AUTONOMES.has(id)) return { ok: false, raison: "Ce véhicule ne propose pas cette option" };
+    if (this.autonomeAcquise(id)) return { ok: true };
+    const prix = remiser(PRIX_CONDUITE_AUTO, this.tarif);
+    if (!this.depenser(prix)) return { ok: false, raison: `Crédits insuffisants (${prix.toLocaleString("fr-FR")} €)` };
+    this.preparation("voiture", id).autonome = true; this.sauver();
     return { ok: true };
   }
 

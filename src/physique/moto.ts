@@ -557,7 +557,7 @@ export class Moto implements Vehicule {
     const t = this.tours;
     if (t > f.rupteur) gaz = 0;
     if (f.vmaxBride) gaz *= 1 - lisse(f.vmaxBride - 3, f.vmaxBride, this.u * 3.6);
-    const vide = this.panneSeche || Boolean(this.degats?.moteurCasse);
+    const vide = this.panneSeche || Boolean(this.degats?.moteurCasse || this.ennuis.cale);
     if (vide) gaz = 0;
     else if (!f.electrique && t < f.ralenti * this.ennuis.ralenti) gaz = Math.max(gaz, borne((f.ralenti * this.ennuis.ralenti - t) / 350, 0, 0.5));
     const facDegats = this.ennuis.gaz * this.entretien.puissance * (this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1);

@@ -5,6 +5,8 @@ import type { AmenagementKarting } from "./tuileReelle.ts";
 
 type Genre = AmenagementKarting["annexes"][number][0];
 const CASE = 12;
+/** Circuits auto-moto : une bande d'herbe d'un mètre sépare toujours le gravier du bord de piste. */
+export const GARDE_GRAVIER = 1;
 export class SolKarting {
   readonly obstacles: Obstacle[] = [];
   private cases = new Map<number, { g: Genre; r2: number; x0: number; z0: number; dx: number; dz: number; l2: number }[]>();

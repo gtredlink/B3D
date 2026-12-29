@@ -1,0 +1,33 @@
+/**
+ * Fiabilité relative des modèles : fréquence de pannes comparée à la moyenne de leur catégorie (1). Tirée des classements publics de contrôle
+ * technique, de dépannage et d'enquêtes auprès des propriétaires ; resserrée vers 1 quand la donnée porte sur la marque ou l'époque.
+ * Un véhicule neuf et entretenu ne tombe pas en panne, quel que soit son coefficient (`tauxPanne`, pannes.ts).
+ */
+const FIABILITES: Record<"voiture" | "moto", Record<string, number>> = {
+  voiture: {
+    citadine: 0.8, coupe: 0.9, berline_l6: 0.85, muscle_v8: 0.95, rallye: 1.35, gt3rs: 0.65, supercar: 0.85, "4x4": 1.25, electrique: 1.15, puce: 0.82, 
+    luciole: 1.28, libellule: 0.9, colibri: 1.05, mistral: 0.85, zephyr_r: 0.82, altair: 0.95, chamois: 1.28, berlinette: 1.2, berlinette250: 1.05, braise: 1, 
+    bronco68: 1.12, hachi: 0.92, groupeb: 1.3, brise: 0.72, riviera: 1.15, criquet: 1.1, onyx: 1.15, kitsune: 1.04, kitsune_370: 0.94, kitsune_240: 1.08, 
+    griffe19: 1.15, tarn1800: 1.05, tarn16s: 1, tarn28: 1.15, tarn32: 1.18, grenadine16: 1.2, isar23: 1.22, isar343: 1.38, kaminari: 0.88, godai34: 1.08, 
+    saetta: 1.5, raiden: 0.88, shizuku: 0.68, shizuku_r: 0.74, shizuku2: 0.65, shizuku3: 0.82, yamaneko: 0.78, kotori: 0.7, minato: 0.65, hayama: 0.68, 
+    kazoku: 0.72, m4: 0.9, godai: 1.04, gransport: 1.15, sterling: 1.12, vipere: 1.22, stingray: 1.1, gti7: 0.9, gti: 1.22, s16: 1.18, 
+    swift: 0.72, mx: 0.95, taxi_diesel: 0.95, taxi_elec: 1.04, ambassade: 1.08, quadri: 1.28, plaid: 1.18, eclair_sr: 1.12, arc_perf: 1.15, eclair_y: 1.25, foudre_x: 1.32, 
+    monolithe: 1.5, eclair_roadster: 1.15, eclair_r2: 1, avant_rs: 1.2, fjord: 0.78, tribu: 0.88, massif: 0.9, urus: 1.05, mulet: 0.7, baroudeur: 1.32, 
+    colosse: 1.15, facteur: 0.9, atelier: 0.85, emissaire: 1.22, emissaire_elec: 0.92, musette: 0.82, corsaire: 1.05, quaranta: 1.2, belcanto: 1.38, cantata: 1.18, 
+    tempete: 1.25, absolue: 1.02, nevada: 1.08, endurance: 0.68, heritage: 0.93, mirabelle: 0.96, pastille: 1.35, codru: 1.02, estuaire: 1.08, belvedere: 1.48, 
+    ambulance: 0.98, fpt: 0.96, ccf: 0.98, citybus: 0.98, carscolaire: 0.99,
+  },
+  moto: {
+    mono125: 0.8, supermotard: 1.38, mono500: 0.93, roadster: 1.15, trail: 1.05, custom: 0.98, triple: 0.78, supersport600: 0.88, sportive: 1.12, r1_cp4: 0.89, 
+    panigale_v4: 1.18, gt: 0.68, electrique: 1.35, moineau: 0.84, grillon: 0.8, gerboise: 1.1, chacal: 1.25, hyper950: 1.12, martinet125: 1.18, colibri125: 1.45, 
+    crecerelle250: 1.28, alouette350: 0.78, hirondelle: 0.92, butor500: 1.3, mainate: 0.95, rollier: 0.88, bonneville: 0.98, fleetway: 1, brightway: 1, mesange_mt: 0.65, 
+    guepard: 0.92, chamois1200: 1.25, vagabonde: 1.05, merle: 1.18, autour: 1.05, epervier: 0.9, bourdon: 1.04, bouquetin: 0.65, mouflon: 1.15, coyote: 0.96, 
+    mammouth: 1.05, hibou: 1.22, libellule_400: 0.9, daytona: 1.08, gerfaut: 0.88, pelerin: 0.82, gypaete: 0.78, hobereau: 0.8, circaete: 0.82, aspic: 1.08, 
+    ouragan: 0.94, busard: 0.72, cigogne: 0.65, grue: 1.12, hayase700: 0.7, hayase900: 0.84, nobushi600: 0.8, guepier600: 0.7, fauvette650: 0.8, quatuor750: 0.88, 
+    goeland900: 0.96, primadonna: 1.38, caravane750: 0.78, goliath: 0.96, etincelle: 1.32, energica: 1.02,
+  },
+};
+export const FIABILITE_BORNES = [0.6, 1.6] as const;
+export const fiabiliteDe = (genre: "voiture" | "moto", id: string): number => FIABILITES[genre][id] ?? 1;
+/** Mot donné à l'acheteur. */
+export const motFiabilite = (c: number) => (c < 0.76 ? "excellente" : c < 0.92 ? "bonne" : c < 1.1 ? "moyenne" : c < 1.28 ? "en retrait" : "délicate");

@@ -59,6 +59,7 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Ashdown: [[ECU, "#1d4a34"], ["M50 82V40", "#e9dfc0", 5], ["M50 72Q30 74 30 60Q22 54 30 46Q26 34 38 32Q42 18 50 18Q58 18 62 32Q74 34 70 46Q78 54 70 60Q70 74 50 72Z", "#e9dfc0"], ["M50 86V32M50 60L38 50M50 60L62 50M50 46L42 38M50 46L58 38", "#1d4a34", 3]], // feuille de chêne
   Marlowe: [[GOUTTE, "#7a1f3d"], ["M34 82C34 56 44 34 66 24C68 46 60 62 42 70Z", "#f5e8d8"], ["M34 82L60 36", "#7a1f3d", 3], ["M26 82H60", "#f0b45a", 4.5]], // plume d'écrivain
   Coldbrook: [[LARGE, "#1f5868"], ["M50 22C60 38 68 46 68 58A18 18 0 0 1 32 58C32 46 40 38 50 22Z", "#d9f1f4"], ["M42 60A9 9 0 0 0 51 68", "#1f5868", 4]], // goutte d'eau
+  Larkmoor: [[poly(8, 48, Math.PI / 8), "#18422b"], ["M14 68Q34 52 54 62T86 58V78Q50 92 14 78Z", "#2b6b45"], ["M50 76V28M50 56L36 42M50 56L64 42M50 42L40 32M50 42L60 32", "#efd044", 5], [cercle(5, 50, 22), "#efd044"]], // bruyère sur lande
   Thornbury: [[ROND, "#3b4a34"], ["M22 74C34 56 40 40 78 24", "#e7d8ae", 6], ["M38 56L28 44L46 46ZM54 40L50 24L63 34ZM46 48L60 58L42 57ZM62 35L78 42L60 43Z", "#e7d8ae"]], // rameau d'épines
   Redditch: [[CARRE, "#7a2a1c"], ["M78 18L30 78L24 82L28 74Z", "#f3e6c8"], ["M70 26C92 44 60 52 66 66C70 78 84 74 86 82", "#e9b44c", 4]], // aiguille et fil
   Vintersund: [[poly(6, 47), "#1f3f66"], [autour(6, (p) => `M50 50L${p(36)}M${p(24)}L${p(33, 0.32)}M${p(24)}L${p(33, -0.32)}`), "#e8f3fb", 4.5]], // flocon

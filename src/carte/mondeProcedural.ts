@@ -4,23 +4,25 @@
  * canyon ocre, spéciale gravier, piste terre, stations, garages et points relais.
  */
 import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
-import { placeGrille, SolKarting } from "./karting.ts";
+import { GARDE_GRAVIER, placeGrille, SolKarting } from "./karting.ts";
 import { altitudePiste, COURBURE_VIBREUR, creuxPiste, LARGEUR_VIBREUR, railsCircuit } from "./circuit.ts";
 import { brasA, estRevetu, trianglesCarrefour } from "./carrefours.ts";
 import { RECUL_LIGNE } from "./feux.ts";
 import { centreObstacle, testerObstacle, type Obstacle } from "../chocs.ts";
+import { obstaclesParc, type Parc } from "../parcs.ts";
 import { obstaclesConcession, succursales, type Vendeur, vendeursPour } from "../concessions.ts";
 import { marquerAnciennes } from "../fourgonsAd.ts";
 import { obstaclesGarage, type Garage } from "../garage.ts";
 import { MOTOS } from "../motos.ts";
 import { VOITURES_EN_VENTE } from "../voitures.ts";
 import { tenue, terrainDe } from "../physique/terrains.ts";
-import { implanter } from "./implantations.ts";
+import { implanter, implanterTardifs } from "./implantations.ts";
 import { creerTerresNouvelles, DEMI_TERRES_NOUVELLES, EQUIPEMENTS_LOINTAINS, tracerTerresNouvelles, type TraceLointain } from "./terresNouvelles.ts";
 import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../lieux.ts";
-import { amenagerAutoroutes } from "./autoroutes.ts";
+import { amenagerAutoroutes, RIVE_AUTOROUTE, SURLARGEUR } from "./autoroutes.ts";
 import { RAYON_BOSSE, adoucirAxe, arrondirProfil, deversAutoroute } from "./courbes.ts";
 import { limiteLegale, qualifierRoutes } from "./limites.ts";
+import { brasCedants, creerMasque, distancesRoutieres, gabaritPanneau, nomTechnique } from "./signalisation.ts";
 import { GENRES_MAILLAGE, MAILLAGE, type Maillage } from "./maillage.ts";
 import type { PointRelais } from "../livraisons.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
@@ -588,6 +590,8 @@ export interface OptionsMonde {
   terrePlein?: boolean;
   /** `false` : autoroutes à chaussée unique et carrefours à niveau, comme avant les échangeurs (tests de comparaison). */
   autoroutes?: boolean;
+  /** Préparateurs et vendeurs d'occasion, posés en tout dernier ; `false` : le monde d'avant, pour comparer. */
+  tardifs?: boolean;
   /** Échangeur dénivelé à l'Échangeur Sud (N13) : l'A1 passe sur un pont, quatre bretelles à sens unique rejoignent un giratoire au sol. */
   echangeurs?: boolean;
   /** Terres nouvelles autour de l'île d'origine (défaut : le seul monde « azur »). `false` ne génère que l'île d'origine, « proche » s'arrête aux terres de l'Est et du Nord : à chaque fois à l'identique, ce que vérifient les tests. */
@@ -1850,13 +1854,20 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   else terrassement.completer([], new Map());
   // Les autoroutes prennent leur forme définitive en dernier : chaussées séparées, un échangeur à chaque carrefour.
   const echangeurs = etape > 1 && options.autoroutes !== false ? amenagerAutoroutes(routes, N) : [];
+  // Préparateurs et vendeurs d'occasion : derniers posés, sur les routes telles qu'elles seront. Les parcelles déjà ouvertes se lisent sur les surlargeurs.
+  const parcs: Parc[] = [];
+  if (options.tardifs !== false) {
+    occupe.clear(); for (const r of routes) occupe.set(r.id, Uint8Array.from(r.points, (_, i) => ((r.surLargeurD?.[i] ?? 0) > 0 || (r.surLargeurG?.[i] ?? 0) > 0 ? 1 : 0)));
+    parcs.push(...implanterTardifs({ routes, ici: routes, noeuds: N, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, concessions, longueurTotale / 1000));
+  }
+  habillerGarages(garages, false);
   qualifierRoutes(routes, lieux);
   // Tous les points sous la même forme : la carte les lit des millions de fois, et un mélange de formes la ralentit de moitié.
   for (const r of routes) r.points = r.points.map((p) => ({ x: p.x, z: p.z, y: p.y, tx: p.tx, tz: p.tz, courbure: p.courbure, devers: p.devers, s: p.s }));
 
   return {
     id, nom, graine, rayon: [RAYON_MONDE, RAYON_PROCHE, RAYON_ETENDU][etape], altitudeBase: 0,
-    routes, batiments, arbres, stations, garages, concessions, relais, lieux, departs, noeuds, longueurTotale, echangeurs,
+    routes, batiments, arbres, stations, garages, concessions, parcs, relais, lieux, departs, noeuds, longueurTotale, echangeurs,
     hauteurNaturelle, lireBiome, nomTerre,
   };
 }
@@ -2185,7 +2196,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       return { hauteur: h, mu: pluie ? 0.62 : 0.90, roulement: 0.019, eau: pluie };
     }
     const annexe = karting?.annexeEn(x, z);
-    if (annexe && (!best || best.distBord > 0)) return annexe === "gravier" ? { hauteur: h, mu: 0.6, roulement: 0.11 } : { hauteur: h, mu: pluie ? 0.6 : 0.95, roulement: 0.015, eau: pluie };
+    if (annexe && (!best || best.distBord > (annexe === "gravier" && !estKart ? GARDE_GRAVIER : 0))) return annexe === "gravier" ? { hauteur: h, mu: 0.6, roulement: 0.11 } : { hauteur: h, mu: pluie ? 0.6 : 0.95, roulement: 0.015, eau: pluie };
     if (best && best.distBord <= 2.4 && best.route.niveau === 0) {
       return { hauteur: h, mu: pluie ? 0.50 : 0.72, roulement: 0.032 };
     }
@@ -2318,19 +2329,42 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   // Devant ces lieux, jamais de glissière : on doit pouvoir y entrer
   const acces = [
     ...donnees.stations.map((q) => ({ x: q.x, z: q.z, r: 34 })), ...donnees.garages.map((q) => ({ x: q.x, z: q.z, r: 30 })),
-    ...(donnees.concessions ?? []).map((q) => ({ x: q.x, z: q.z, r: 46 })),
-    ...donnees.relais.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...donnees.lieux.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...(reel ? [] : donnees.batiments.map((q) => ({ x: q.x, z: q.z, r: 16 }))),
-  ];
+    ...[...(donnees.concessions ?? []), ...(donnees.parcs ?? [])].map((q) => ({ x: q.x, z: q.z, r: 46 })),
+    ...donnees.relais.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...donnees.lieux.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...(reel ? [] : donnees.batiments.map((q) => ({ x: q.x, z: q.z, r: 16, bati: Math.hypot(q.largeur, q.profondeur) / 2 + 1 }))),
+  ] as { x: number; z: number; r: number; bati?: number }[];
   // Rangés par cases de 40 m : les glissières interrogent ces milliers de lieux à chaque travée.
   const casesAcces = new Map<number, typeof acces>(), caseDe = (ix: number, iz: number) => ix * 65536 + iz;
   for (const q of acces) for (let ix = Math.floor((q.x - q.r) / 40); ix <= Math.floor((q.x + q.r) / 40); ix++) for (let iz = Math.floor((q.z - q.r) / 40); iz <= Math.floor((q.z + q.r) / 40); iz++) {
     const l = casesAcces.get(caseDe(ix, iz)); if (l) l.push(q); else casesAcces.set(caseDe(ix, iz), [q]);
   }
   const devantAcces = (x: number, z: number) => casesAcces.get(caseDe(Math.floor(x / 40), Math.floor(z / 40)))?.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < q.r * q.r) ?? false;
+  // Un panneau, lui, se plante au bord du terrain : les entrées revêtues sont déjà des surlargeurs, seuls le bâtiment et le cœur d'un équipement lui sont fermés
+  const devantEntree = (x: number, z: number) => casesAcces.get(caseDe(Math.floor(x / 40), Math.floor(z / 40)))?.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (q.bati ?? q.r / 2) ** 2) ?? false;
   const empreinte = empreinteRails(donnees), ranges = RAILS_POSES[donnees.id]?.empreinte === empreinte ? RAILS_POSES[donnees.id].plages : undefined, plagesRails: Record<string, PlagesRails> = {};
   const decor: DecorRoutier = { bornes: [], lampadaires: [], piliers: [], piles: [], panneaux: [], feux: [], separateurs: [], zebras: [], rails: [], glissieres: [], railsPoses: { empreinte, plages: ranges ?? plagesRails, rejoue: ranges !== undefined } };
   const bouts = donnees.noeuds.map(() => [] as TronconRoute[]);
   for (const r of donnees.routes) for (const k of [r.noeudDepart, r.noeudArrivee]) if (k !== undefined) bouts[k]?.push(r);
+  const masque = creerMasque(donnees.arbres ?? [], donnees.batiments);
+  type Plaque = Parameters<typeof gabaritPanneau>[0] & { x: number; y: number; z: number; cap: number };
+  /** Vrai si la plaque `o` coupe le regard qui va de (ex, ey, ez) à (x, cy, z). */
+  const coupeVue = (o: Plaque, ex: number, ey: number, ez: number, x: number, cy: number, z: number) => {
+    const nx = Math.sin(o.cap), nz = -Math.cos(o.cap), den = (x - ex) * nx + (z - ez) * nz, u = Math.abs(den) < 1e-6 ? -1 : ((o.x - ex) * nx + (o.z - ez) * nz) / den;
+    if (u <= 0.05 || u >= 0.985) return false;
+    const mx = ex + (x - ex) * u, mz = ez + (z - ez) * u, h = ey + (cy - ey) * u, g = gabaritPanneau(o);
+    return Math.abs((mx - o.x) * Math.cos(o.cap) + (mz - o.z) * Math.sin(o.cap)) < g.l && h > o.y + g.y0 && h < o.y + g.y1;
+  };
+  /** Vrai si la plaque `p` se voit du volant à 40 m (25 m en ville) sur la route `r`, sens `c`, depuis l'abscisse `s`, malgré `autres`. */
+  const enVue = (r: TronconRoute, c: number, s: number, p: Plaque, autres: readonly Plaque[] = decor.panneaux) => {
+    const loin = r.agglo ? 25 : 40, n = r.points.length, total = r.points[n - 1].s, se = s - c * loin, q = r.points[borne(Math.round(se / (total / (n - 1))), 0, n - 1)], hors = se - borne(se, 0, total);
+    const lat = (r.terrePlein ? r.terrePlein.demi + 5.25 : r.sensUnique ? 0 : r.largeur / 4) * c, ex = q.x + q.tx * hors - q.tz * lat, ez = q.z + q.tz * hors + q.tx * lat, ey = q.y + 1.2, g = gabaritPanneau(p), cy = p.y + (g.y0 + g.y1) / 2;
+    return !masque(ex, ez, ey, p.x, p.z, cy, p.y) && !autres.some((o) => o !== p && Math.hypot(o.x - p.x, o.z - p.z) <= loin && coupeVue(o, ex, ey, ez, p.x, cy, p.z));
+  };
+  /** Vrai si la plaque d'un panneau posé là, large de 2 × `demi`, entre dans le feuillage d'un arbre planté. */
+  const dansArbre = (x: number, z: number, cap: number, demi: number) => {
+    const c = Math.cos(cap), sn = Math.sin(cap);
+    return [-demi, 0, demi].some((k) => masque.arbresPres(x + c * k, z + sn * k).some((a) => { const u = borne((a.x - x) * c + (a.z - z) * sn, -demi, demi); return Math.hypot(a.x - x - c * u, a.z - z - sn * u) < 1.3 * a.e; }));
+  };
+  type Pose = { type: TypePanneau; valeur?: number; lignes?: string[]; fond?: "agglo" | "finAgglo" };
   /** À l'entrée d'un tronçon, dans chaque sens permis : ce qui change par rapport aux routes d'où l'on vient, et le rappel après un carrefour. */
   const signalerLimites = (r: TronconRoute, rA: number, rB: number) => {
     const limite = limiteLegale(r); if (limite === null || r.piste) return;
@@ -2339,7 +2373,6 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       const k = (c > 0 ? r.noeudDepart : r.noeudArrivee) ?? -1, nd = donnees.noeuds[k], ro = c > 0 ? rA : rB;
       const avant = (bouts[k] ?? []).filter((q) => q !== r && !(q.sensUnique && q.noeudArrivee !== k) && !(r.bretelle === "sortie" && !q.terrePlein) && !(r.terrePlein && q.bretelle === "sortie") && limiteLegale(q) !== null);
       const change = avant.some((q) => limiteLegale(q) !== limite), noms = new Set(avant.map((q) => q.agglo)), quitte = [...noms].find((a) => a && a !== r.agglo);
-      type Pose = { type: TypePanneau; valeur?: number; lignes?: string[]; fond?: "agglo" | "finAgglo" };
       const poses: Pose[] = [], B14: Pose = { type: "B14", valeur: limite };
       if (r.agglo) {
         if (avant.length === 0 || avant.some((q) => q.agglo !== r.agglo)) poses.push({ type: "D", lignes: [r.agglo], fond: "agglo" });
@@ -2359,15 +2392,23 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       // Le premier au plus près, les suivants 35 m plus loin ; on cherche une place libre au bord.
       let s0 = r.agglo || quitte ? 16 : Math.min(75, total * 0.22);
       for (const pose of poses) {
-        for (let e = s0; e < Math.min(total - rA - rB, 420); e += 6) {
+        // La première place libre d'où il se voit ; à défaut, la première place libre.
+        let cache: { e: number; p: (typeof decor.panneaux)[number] } | null = null, mis: number | null = null;
+        // En ville, la plaque peut se serrer un peu vers la bordure ou le fond du trottoir pour passer entre deux arbres
+        const retraits = r.agglo && pose.type === "D" ? [1.9, 1.35, 2.4] : [r.agglo ? 0.95 : pose.type === "D" ? 2.6 : 2.7];
+        for (let e = s0; mis === null && e < Math.min(total - rA - rB, 420) && !(cache && e > cache.e + 90); e += 6) for (const retrait of retraits) {
           const s = c > 0 ? ro + e : total - ro - e, i = borne(Math.round(s / (total / (n - 1))), 0, n - 1), p = r.points[i], sur = c > 0 ? r.surLargeurD : r.surLargeurG;
           // Sur un ouvrage : contre le parapet ; en ville : au bord du trottoir
-          const lat = (demi + (sur ? sur[i] : 0) + (r.niveau > 0 ? 0.45 : r.agglo ? (pose.type === "D" ? 1.9 : 0.95) : pose.type === "D" ? 2.6 : 2.7)) * c, x = p.x - p.tz * lat, z = p.z + p.tx * lat;
-          if (dansPlateau(x, z, 0.6) || (sur && sur[i] > 8) || (r.niveau === 0 && bordRoute(x, z) < (r.agglo ? 0.5 : 0.9)) || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 5) || decor.lampadaires.some((q) => Math.hypot(q.x - x, q.z - z) < 1.5)) continue;
-          if (pose.type === "D" && devantAcces(x, z) && e < 60) continue;
-          decor.panneaux.push({ x, y: r.niveau > 0 ? p.y : hauteurSol(x, z, undefined, p.y + 0.5), z, cap: Math.atan2(p.tx, -p.tz) + (c > 0 ? 0 : Math.PI), route: r.id, ...pose });
-          s0 = e + (r.agglo ? 14 : 35); break;
+          const lat = (demi + (sur ? sur[i] : 0) + (r.niveau > 0 ? 0.3 : retrait)) * c, x = p.x - p.tz * lat, z = p.z + p.tx * lat;
+          if (dansPlateau(x, z, 0.6) || (sur && sur[i] > 8) || (r.niveau === 0 && bordRoute(x, z) < (r.agglo ? 0.5 : 0.9)) || (pose.type === "D" && r.agglo && [-0.8, 0.8].some((k) => bordRoute(x + Math.cos(Math.atan2(p.tx, -p.tz)) * k, z + Math.sin(Math.atan2(p.tx, -p.tz)) * k) < 0.3)) || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 5) || decor.lampadaires.some((q) => Math.hypot(q.x - x, q.z - z) < 1.5)) continue;
+          if (pose.type === "D" && devantEntree(x, z) && e < 60) continue;
+          const y = r.niveau > 0 ? p.y : hauteurSol(x, z, undefined, p.y + 0.5), pan = { x, y, z, cap: Math.atan2(p.tx, -p.tz) + (c > 0 ? 0 : Math.PI), route: r.id, ...pose };
+          if (dansArbre(x, z, pan.cap, gabaritPanneau(pose).l)) continue;
+          if (enVue(r, c, p.s, pan)) { decor.panneaux.push(pan); mis = e; break; }
+          cache ??= { e, p: pan };
         }
+        if (mis === null && cache) { decor.panneaux.push(cache.p); mis = cache.e; }
+        if (mis !== null) s0 = mis + (r.agglo ? 14 : 35);
       }
     }
     // Sens interdit : aux deux bords, en haut de la bretelle de sortie, vu de qui voudrait y entrer
@@ -2378,6 +2419,18 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       break;
     }
   };
+  // Cédez-le-passage à la ligne, posé avant tout le reste : giratoires, et routes secondaires là où la peinture les fait céder
+  if (!reel) for (const nd of donnees.noeuds) for (const r of nd.giratoire ? bouts[nd.id].filter((q) => !q.sensUnique || q.noeudArrivee === nd.id) : brasCedants(nd, bouts[nd.id])) {
+    const n = r.points.length, total = r.points[n - 1].s, c = r.noeudArrivee === nd.id ? 1 : -1;
+    if (r.surface !== "bitume" || r.piste || r.id.startsWith("circuit-") || total < 40) continue;
+    for (const recul of [3, 5, 1, 8, 12, 16, 22, 28, 36]) {
+      const s = c > 0 ? total - (nd.rayon ?? 0) - recul : (nd.rayon ?? 0) + recul, i = borne(Math.round(s / (total / (n - 1))), 0, n - 1), p = r.points[i], sur = (c > 0 ? r.surLargeurD : r.surLargeurG)?.[i] ?? 0;
+      const lat = (r.largeur / 2 + sur + (r.niveau > 0 ? 0.3 : r.agglo ? 0.9 : 1.6)) * c, x = p.x - p.tz * lat, z = p.z + p.tx * lat;
+      if (sur > 8 || (r.niveau === 0 && bordRoute(x, z) < 0.5) || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 4)) continue;
+      decor.panneaux.push({ x, y: r.niveau > 0 ? p.y : hauteurSol(x, z, undefined, p.y + 0.5), z, cap: Math.atan2(p.tx, -p.tz) + (c > 0 ? 0 : Math.PI), type: "AB3a", route: r.id });
+      break;
+    }
+  }
   for (const r of donnees.routes) {
     const demi = r.largeur / 2, n = r.points.length, total = r.points[n - 1].s;
     const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
@@ -2417,8 +2470,8 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       }
     }
     // Panneaux : limitation après chaque carrefour, annonce de giratoire puis cédez-le-passage à l'approche
-    if (r.niveau === 0 && !estVille && r.surface === "bitume" && !r.id.startsWith("circuit-") && total > 320) {
-      const poser = (sDepuisNoeud: number, versFin: boolean, type: "AB25" | "AB3a" | "A1a" | "A1b"): boolean => {
+    if (r.niveau === 0 && !estVille && r.surface === "bitume" && !r.id.startsWith("circuit-") && total > 260) {
+      const poser = (sDepuisNoeud: number, versFin: boolean, type: "AB25" | "A1a" | "A1b"): boolean => {
         // versFin : usagers roulant dans le sens des s croissants (panneau à leur droite, côté d > 0)
         if (r.sensUnique && !versFin) return false;
         const s = versFin ? sDepuisNoeud : total - sDepuisNoeud;
@@ -2430,29 +2483,31 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
         const lat = (demi + largAcc + 1.2) * c;
         const x = p.x - p.tz * lat, z = p.z + p.tx * lat;
         if (dansPlateau(x, z, 1) || bordRoute(x, z) < 0.9) return false;
-        if (type[0] === "A" && type !== "AB3a" && (devantAcces(x, z) || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 9))) return false;
-        decor.panneaux.push({ x, y: hauteurSol(x, z), z, cap: Math.atan2(p.tx, -p.tz) + (versFin ? 0 : Math.PI), type });
+        if ((devantEntree(x, z) || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 9))) return false;
+        decor.panneaux.push({ x, y: hauteurSol(x, z), z, cap: Math.atan2(p.tx, -p.tz) + (versFin ? 0 : Math.PI), type, route: r.id });
         return true;
       };
-      // Dangers annoncés d'aussi loin que la vitesse le demande, plus près si la place manque
-      const annonces = (r.vitesseMax >= 80 ? [140, 120, 100, 80, 55] : [100, 80, 55]).filter((e) => e < total * 0.5);
+      // Hors agglomération, un danger s'annonce à 150 m environ, plus près si la place manque
+      const annonces = [150, 135, 165, 120, 105, 90, 75, 60, 180, 195, 50].filter((e) => e < total * 0.6);
       const ndA = donnees.noeuds[r.noeudDepart ?? -1], ndB = donnees.noeuds[r.noeudArrivee ?? -1];
-      if (ndB?.giratoire) { annonces.some((e) => poser(total - rB - e, true, "AB25")); poser(total - rB - 3, true, "AB3a"); }
-      if (ndA?.giratoire) { annonces.some((e) => poser(total - rA - e, false, "AB25")); poser(total - rA - 3, false, "AB3a"); }
+      if (ndB?.giratoire) annonces.some((e) => poser(total - rB - e, true, "AB25"));
+      if (ndA?.giratoire) annonces.some((e) => poser(total - rA - e, false, "AB25"));
       // Virages serrés : triangle « virage à droite » ou « à gauche » dans chaque sens ; la glissière porte déjà les chevrons
-      if ((limiteLegale(r) ?? 0) >= 70) {
+      if (total > 320 && (limiteLegale(r) ?? 0) >= 70) {
         const virages: { s0: number; s1: number; droite: boolean }[] = [];
         for (let i = 0, k = -1; i < n; i++) {
           const serre = Math.abs(r.points[i].courbure) > COURBURE_ANNONCEE && i < n - 1;
           if (serre && k < 0) k = i;
-          else if (!serre && k >= 0) { if (r.points[i].s - r.points[k].s > 14) virages.push({ s0: r.points[k].s, s1: r.points[i].s, droite: r.points[(i + k) >> 1].courbure > 0 }); k = -1; }
+          else if (!serre && k >= 0) { if (r.points[i].s - r.points[k].s > 12) virages.push({ s0: r.points[k].s, s1: r.points[i].s, droite: r.points[(i + k) >> 1].courbure > 0 }); k = -1; }
         }
         for (const versFin of [true, false]) {
-          let dernier = -Infinity;
+          let dernier = -Infinity, libre = 0;
           for (const w of versFin ? virages : [...virages].reverse()) {
-            const entree = versFin ? w.s0 : total - w.s1;
+            const entree = versFin ? w.s0 : total - w.s1, depuis = libre;
+            libre = versFin ? w.s1 : total - w.s0;
             if (entree - dernier < 150) continue; // une suite de virages ne s'annonce qu'une fois
-            if ([110, 95, 80, 65, 50].some((e) => entree - e > (versFin ? rA : rB) + 25 && poser(entree - e, versFin, w.droite === versFin ? "A1a" : "A1b"))) dernier = entree;
+            // Entre le panneau et le virage qu'il annonce, aucun autre virage
+            if ([150, 135, 165, 120, 110, 95, 80, 65, 50].some((e) => entree - e > Math.max(depuis, (versFin ? rA : rB) + 20) && poser(entree - e, versFin, w.droite === versFin ? "A1a" : "A1b"))) dernier = entree;
           }
         }
       }
@@ -2487,6 +2542,21 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     if (!r.piste) decor.rails.push(...railsDeRoute(r, (x, z) => hauteurSol(x, z), (x, z) => devantAcces(x, z) || barre(x, z), ranges && (ranges[r.id] ?? [[], []]), ranges ? undefined : (p) => { if (p[0].length + p[1].length) plagesRails[r.id] = p; }));
   }
 
+  // École : « endroit fréquenté par les enfants » 50 m avant, dans les deux sens
+  if (!reel) for (const ecole of donnees.lieux.filter((l) => l.genre === "ecole")) {
+    let r: TronconRoute | null = null, k = 0, dm = 20;
+    for (const q of donnees.routes) q.points.forEach((p, i) => { const d = Math.hypot(p.x - ecole.x, p.z - ecole.z); if (d < dm && q.niveau === 0) { r = q; k = i; dm = d; } });
+    if (!r) continue;
+    const route = r as TronconRoute, n = route.points.length, total = route.points[n - 1].s;
+    for (const c of route.sensUnique ? [1] : [1, -1]) for (const avant of [50, 60, 42, 70, 34, 80]) {
+      const s = route.points[k].s - c * avant; if (s < 0 || s > total) continue;
+      const i = borne(Math.round(s / (total / (n - 1))), 0, n - 1), p = route.points[i], lat = (route.largeur / 2 + (route.agglo ? 0.95 : 2.2)) * c, x = p.x - p.tz * lat, z = p.z + p.tx * lat;
+      if (dansPlateau(x, z, 0.6) || bordRoute(x, z) < 0.5 || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 5) || decor.lampadaires.some((q) => Math.hypot(q.x - x, q.z - z) < 1.5) || !enVue(route, c, p.s, { type: "A13a", x, z, y: hauteurSol(x, z, undefined, p.y + 0.5), cap: Math.atan2(p.tx, -p.tz) + (c > 0 ? 0 : Math.PI) })) continue;
+      decor.panneaux.push({ x, y: hauteurSol(x, z, undefined, p.y + 0.5), z, cap: Math.atan2(p.tx, -p.tz) + (c > 0 ? 0 : Math.PI), type: "A13a", route: route.id });
+      break;
+    }
+  }
+
   if (reel && !estKart) decor.glissieres = railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute, reel.trace.abords?.ouvertures);
 
   // ===== Signalisation de direction, balises de divergent et zébras =====
@@ -2507,6 +2577,22 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       for (let file = [c0]; file.length;) { const suite: number[] = []; for (const u of file) for (const b of bras[u]) if (loin[u] + b.l < loin[b.vers] - 0.01) { loin[b.vers] = loin[u] + b.l; versVille.set(b.vers, b.r.id); suite.push(b.vers); } file = suite; }
     }
     const nomCourt = (nom: string) => court(nom).replace(/^.* — /, "").replace(/^Giratoire (de |des |du )?(l'|la |le )?/, "").replace(/^Avenue\b/, "Av.").replace(/^Boulevard\b/, "Bd").replace(/^Rue (de la |de l'|des |du |de )?/, "");
+    /** Destination d'un bras : l'agglomération où il mène, sinon le prochain lieu qui porte un vrai nom, en allant tout droit ; l'autoroute pour une bretelle. */
+    const destination = (nd: NoeudMonde, premier: (typeof bras)[number][number]): string => {
+      let b = premier, de = nd.id;
+      for (let k = 0; k < 24; k++) {
+        if (b.r.bretelle || b.r.terrePlein) return `Autoroute ${/\b[Aa](\d)/.exec(b.r.bretelle ? b.r.nom : b.r.id)?.[0].toUpperCase() ?? "A1"}`;
+        // La ville elle-même n'est donnée qu'au bras le plus court (`versVille`) : ses autres rues se nomment par le quartier
+        if (b.r.agglo && b.r.agglo !== ville) return b.r.agglo;
+        const but = donnees.noeuds[b.vers];
+        if (!nomTechnique(but.nom) && (bras[b.vers].length !== 2 || /^[^:]+$/.test(but.nom) && !but.voie)) return nomCourt(but.nom);
+        const suite = bras[b.vers].filter((q) => q.r !== b.r && !(q.r.sensUnique && !q.depart));
+        if (!suite.length || b.vers === nd.id) break;
+        const ux = but.x - donnees.noeuds[de].x, uz = but.z - donnees.noeuds[de].z, droit = (q: (typeof suite)[number]) => { const v = donnees.noeuds[q.vers]; return ((v.x - but.x) * ux + (v.z - but.z) * uz) / (Math.hypot(v.x - but.x, v.z - but.z) || 1); };
+        de = b.vers; b = suite.reduce((m, q) => (droit(q) > droit(m) ? q : m));
+      }
+      return ville;
+    };
     /** Schéma du carrefour vu de qui arrive par `r` ; null s'il n'y a rien à choisir. */
     const schemaDe = (nd: NoeudMonde, r: TronconRoute): SchemaCarrefour | null => {
       const tous = bras[nd.id] ?? [], cap = (b: (typeof tous)[number]) => {
@@ -2518,28 +2604,35 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       for (const b of tous) {
         if (b === ici || (b.r.sensUnique && !b.depart)) continue;
         const e = cap(b) - arrivee;
-        // On nomme le prochain vrai carrefour, pas les raccords de route (culée, digue, entrée de galerie…)
-        let but = b.vers, par = b.r;
-        for (let k = 0; k < 12 && bras[but].length === 2; k++) { const suite = bras[but].find((q) => q.r !== par); if (!suite || suite.vers === nd.id) break; but = suite.vers; par = suite.r; }
-        out.push({ angle: Math.atan2(Math.sin(e), Math.cos(e)), nom: versVille.get(nd.id) === b.r.id ? ville : nomCourt(donnees.noeuds[but].nom) });
+        // La ville ne s'indique que par un bras : les autres qui y ramènent aussi sont pour « Autres directions »
+        const vers = versVille.get(nd.id) === b.r.id, but = vers ? ville : destination(nd, b);
+        out.push({ angle: Math.atan2(Math.sin(e), Math.cos(e)), nom: !vers && but === ville && versVille.has(nd.id) ? "Autres directions" : but });
       }
       return out.length >= (nd.giratoire ? 1 : 2) && out.length <= 5 ? { giratoire: Boolean(nd.giratoire), bras: out.sort((a, b) => a.angle - b.angle) } : null;
+    };
+    const entrees = new Map<string, number[]>([[ville, [(centre as NoeudMonde).id]]]);
+    for (const r of donnees.routes) if (r.agglo && r.agglo !== ville) entrees.set(r.agglo, [...(entrees.get(r.agglo) ?? []), r.noeudDepart!, r.noeudArrivee!]);
+    const depuis = distancesRoutieres(donnees.routes);
+    /** Distance par la route d'un nœud à une agglomération (au centre pour la ville), m. */
+    const parRoute = (n: number, nom: string): number => {
+      const d = depuis(n), l = Math.min(...(entrees.get(nom) ?? []).map((q) => d.get(q) ?? Infinity));
+      return Number.isFinite(l) ? l : Math.hypot(centre.x - donnees.noeuds[n].x, centre.z - donnees.noeuds[n].z);
     };
     /** Agglomérations les plus proches d'un échangeur par les petites routes : deux au plus, avec leur distance. */
     const destinations = (n: number, sauf: string[]): string[] => {
       const d = new Map([[n, 0]]), file = [n], vues: string[] = [];
       while (file.length && vues.length < 2) {
         file.sort((a, b) => d.get(b)! - d.get(a)!); const u = file.pop()!; if (d.get(u)! > 9000) break;
-        const a = bras[u].map((b) => b.r.agglo).find((q) => q); if (a && !vues.some((q) => q.startsWith(a))) vues.push(`${a}  ` + km(Math.max(100, d.get(u)!)));
+        const a = bras[u].map((b) => b.r.agglo).find((q) => q); if (a && !vues.includes(a)) vues.push(a);
         for (const b of bras[u]) { const t = d.get(u)! + b.l; if (!b.r.terrePlein && !b.r.bretelle && !sauf.includes(b.r.id) && t < (d.get(b.vers) ?? Infinity)) { d.set(b.vers, t); if (!file.includes(b.vers)) file.push(b.vers); } }
       }
-      return vues.length ? vues : [`${ville}  ` + km(Math.hypot(centre.x - donnees.noeuds[n].x, centre.z - donnees.noeuds[n].z))];
+      return vues.length ? vues : [ville];
     };
     for (const r of donnees.routes) {
       if (r.niveau !== 0 || r.surface !== "bitume" || estRueUrbaine(r.id) || r.id.startsWith("circuit-") || r.sensUnique) continue;
       const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1), demi = r.largeur / 2;
       if (total < 320 && !r.terrePlein) continue;
-      const fond = r.voies >= 4 ? "bleu" : r.importance <= 2 ? "vert" : "blanc";
+      const fond = r.voies >= 4 ? ("bleu" as const) : r.importance <= 2 ? ("vert" as const) : ("blanc" as const);
       for (const versFin of [true, false]) {
         const nd = donnees.noeuds[(versFin ? r.noeudArrivee : r.noeudDepart) ?? -1];
         if (!nd || nd.voie === "insertion" || nd.voie === "passage" || (total < 320 && nd.voie !== "divergence")) continue;
@@ -2549,14 +2642,20 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
         const schema = nd.voie ? null : schemaDe(nd, r), c = versFin ? 1 : -1, sur = c > 0 ? r.surLargeurD : r.surLargeurG;
         if (total < 520 && !schema && nd.voie !== "divergence") continue;
         // Grand panneau à 170 m du carrefour ; un peu plus loin ou plus près si un accès, une route ou un autre panneau gêne
-        let place: { x: number; z: number; p: PointRoute; sAvant: number } | null = null;
-        for (const e of nd.voie ? [0, 30, -30, 60, -60, -90, -120, 90, 120, 160, 200] : [0, 15, -15, 30, -30, 45, -45, 60, -60]) {
+        type Emplacement = { x: number; z: number; p: PointRoute; sAvant: number };
+        let place = null as Emplacement | null, cachee = null as Emplacement | null;
+        for (const e of nd.voie ? [0, 30, -30, 60, -60, -90, -120, 90, 120, 160, 200, -140, -160, -180] : [0, 15, -15, 30, -30, 45, -45, 60, -60]) {
           const sAvant = (nd.rayon ?? 0) + (nd.voie ? 230 : Math.min(170, total * 0.42)) + e; if (sAvant > amont) continue;
           const i = borne(Math.round((versFin ? total - sAvant : sAvant) / pasR), 0, n - 1), p = r.points[i], lat = (demi + (sur ? sur[i] : 0) + 4.4) * c, x = p.x - p.tz * lat, z = p.z + p.tx * lat;
           if (sur && sur[i] > 14) continue; // derrière une concession, personne ne le lirait
-          if (dansPlateau(x, z, 2) || bordRoute(x, z) < 2.2 || (!nd.voie && (devantAcces(x, z) || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 9)))) continue;
-          place = { x, z, p, sAvant }; break;
+          if (dansPlateau(x, z, 2) || bordRoute(x, z) < 2.2 || (!nd.voie && (devantEntree(x, z) || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 9)))) continue;
+          const neuf = { type: "D" as const, fond, ...(schema ? { schema } : {}), x, z, y: hauteurSol(x, z, undefined, p.y + 0.5), cap: Math.atan2(p.tx, -p.tz) + (versFin ? 0 : Math.PI) };
+          // Ni caché, ni cachant : les panneaux déjà posés sur cette route dans le même sens restent visibles
+          const gene = decor.panneaux.some((o) => o.route === r.id && Math.hypot(o.x - x, o.z - z) < 40 && Math.cos(o.cap - neuf.cap) > 0.8 && !enVue(r, c, r.points.reduce((m, q) => (Math.hypot(q.x - o.x, q.z - o.z) < Math.hypot(m.x - o.x, m.z - o.z) ? q : m)).s, o, [neuf]));
+          if (!gene && enVue(r, c, p.s, neuf)) { place = { x, z, p, sAvant }; break; }
+          cachee ??= { x, z, p, sAvant };
         }
+        place ??= cachee;
         if (!place) continue;
         const { x, z, p, sAvant } = place;
         let lignes: string[];
@@ -2567,13 +2666,16 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
           // Le sens concerné est celui pour lequel la bretelle part vers l'avant
           const pS = sortie.points[Math.min(sortie.points.length - 1, 6)];
           if ((pS.x - nd.x) * p.tx * c + (pS.z - nd.z) * p.tz * c < 0) continue;
-          if (numero) lignes = [`SORTIE ${numero}`, nomCourt(cible.nom).slice(0, 26), ...destinations(cible.id, [r.id])];
-          else lignes = ["SORTIE", court(cible.nom).replace(/^Giratoire de l'/, ""), `${ville}  ` + km(Math.hypot(centre.x - cible.x, centre.z - cible.z))];
+          const jusqua = (a: string) => `${a}  ` + km(sAvant + parRoute(nd.id, a));
+          if (numero) lignes = [`SORTIE ${numero}`, nomCourt(cible.nom).slice(0, 26), ...destinations(cible.id, [r.id]).map(jusqua)];
+          else lignes = ["SORTIE", court(cible.nom).replace(/^Giratoire de l'/, ""), jusqua(ville)];
         } else {
-          lignes = [court(nd.nom) + "  " + km(sAvant)];
-          if (nd.id > 8) lignes.push(`${ville}  ` + km(Math.hypot(centre.x - nd.x, centre.z - nd.z)));
+          // Seul un lieu qui a un nom s'annonce ; les raccords du tracé n'en ont pas
+          lignes = nomTechnique(nd.nom) || nd.nom.includes(" / ") ? [] : [nomCourt(nd.nom) + "  " + km(sAvant)];
+          if (nd.id > 8) lignes.push(`${ville}  ` + km(sAvant + parRoute(nd.id, ville)));
+          if (!lignes.length && !schema) continue;
         }
-        decor.panneaux.push({ x, y: hauteurSol(x, z), z, cap: Math.atan2(p.tx, -p.tz) + (versFin ? 0 : Math.PI), type: "D", lignes, fond, ...(schema ? { schema } : {}) });
+        decor.panneaux.push({ x, y: hauteurSol(x, z), z, cap: Math.atan2(p.tx, -p.tz) + (versFin ? 0 : Math.PI), type: "D", route: r.id, lignes, fond, ...(schema ? { schema } : {}) });
       }
     }
     // Bretelles : zébra dans le nez entre la section courante et la bretelle, balise J5 à la pointe
@@ -2583,7 +2685,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
         const nd = donnees.noeuds[(auDepart ? r.noeudDepart : r.noeudArrivee) ?? -1];
         if (!nd?.voie) continue;
         const pts = auDepart ? r.points : [...r.points].reverse();
-        let pose = false, k = 0;
+        let pose = false;
         for (let i = 2; i < pts.length && i < 40; i++) {
           const p = pts[i];
           let meilleur: Hit | null = null;
@@ -2591,22 +2693,39 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
           if (!meilleur) break;
           const cote = meilleur.d >= 0 ? 1 : -1, bordA1 = cote > 0 ? meilleur.demiD : meilleur.demiG;
           const vide = Math.abs(meilleur.d) - bordA1 - r.largeur / 2;
+          // Zébra du musoir : seulement là où l'enrobé est continu, de la rive de l'autoroute à celle de la bretelle
+          const auto = meilleur.route.autoroute, rive = auto ? RIVE_AUTOROUTE : bordA1 - 0.15, nez = Math.abs(meilleur.d) - rive - (r.largeur / 2 - 0.2);
+          if (nez > (auto ? 0.7 : 0.4) && vide < (auto ? 0.3 : 2)) {
+            const y = surfaceDe(meilleur) + 0.035, vx = (cote * meilleur.tz), vz = (-cote * meilleur.tx), av = (p.tx * meilleur.tx + p.tz * meilleur.tz) >= 0 ? 1 : -1;
+            const vers = auDepart === (r.bretelle === "sortie") ? av : -av;
+            for (const t of [0, 2.75]) {
+              const o = Math.abs(meilleur.d) - rive - 0.2, q = r.largeur / 2 + 0.05, X = (l: number, m: number) => [p.x + vx * l + meilleur!.tx * m * vers, p.z + vz * l + meilleur!.tz * m * vers] as const, inc = (o - q) * 0.9;
+              const [ax, az] = X(o, t), [bx, bz] = X(q, t + inc), [cx, cz] = X(q, t + inc + 0.6), [dx, dz] = X(o, t + 0.6);
+              decor.zebras.push([ax, y, az, bx, y, bz, cx, y, cz, dx, y, dz]);
+            }
+          }
           if (vide < 0.25) continue;
           if (vide > 5.5) {
-            if (!pose) { pose = true; const dn = r.largeur / 2 + vide / 2, jx = p.x + (meilleur.d >= 0 ? meilleur.tz : -meilleur.tz) * dn, jz = p.z - (meilleur.d >= 0 ? meilleur.tx : -meilleur.tx) * dn; decor.panneaux.push({ x: jx, y: hauteurSol(jx, jz), z: jz, cap: Math.atan2(meilleur.tx, -meilleur.tz) + (auDepart === (cote > 0) ? 0 : Math.PI), type: "J5" }); }
+            if (!pose) { pose = true; const dn = r.largeur / 2 + vide / 2, jx = p.x + (meilleur.d >= 0 ? meilleur.tz : -meilleur.tz) * dn, jz = p.z - (meilleur.d >= 0 ? meilleur.tx : -meilleur.tx) * dn; decor.panneaux.push({ x: jx, y: hauteurSol(jx, jz), z: jz, cap: Math.atan2(meilleur.tx, -meilleur.tz) + (auDepart === (cote > 0) ? 0 : Math.PI), type: "J5", route: r.id }); }
             break;
           }
-          if (k++ % 1 !== 0) continue;
-          // Bande oblique du bord de l'A1 au bord intérieur de la bretelle
-          const ax = p.x + (meilleur.d >= 0 ? meilleur.tz : -meilleur.tz) * (Math.abs(meilleur.d) - bordA1 - 0.15), az = p.z - (meilleur.d >= 0 ? meilleur.tx : -meilleur.tx) * (Math.abs(meilleur.d) - bordA1 - 0.15);
-          const bx = p.x + (meilleur.d >= 0 ? meilleur.tz : -meilleur.tz) * (r.largeur / 2 + 0.15), bz = p.z - (meilleur.d >= 0 ? meilleur.tx : -meilleur.tx) * (r.largeur / 2 + 0.15);
-          const ex = meilleur.tx * 0.55, ez = meilleur.tz * 0.55, gx = meilleur.tx * 1.6, gz = meilleur.tz * 1.6;
-          const y = surfaceDe(meilleur) + 0.035;
-          decor.zebras.push([ax, y, az, bx + gx, y, bz + gz, bx + gx + ex, y, bz + gz + ez, ax + ex, y, az + ez]);
         }
       }
     }
   }
+
+  // Un panneau tombé sur une glissière passe derrière elle ; la borne qui gêne un mât s'efface
+  const mats = (p: (typeof decor.panneaux)[number]) => (p.type === "D" ? [-ecartMats(p.fond), ecartMats(p.fond)] : [0]).map((k) => ({ x: p.x + Math.cos(p.cap) * k, z: p.z + Math.sin(p.cap) * k }));
+  const casesRails = new Map<string, SegmentRail[]>(), caseR = (x: number, z: number) => `${Math.floor(x / 40)},${Math.floor(z / 40)}`;
+  for (const g of decor.rails) { const k = caseR(g.x1, g.z1), l = casesRails.get(k); if (l) l.push(g); else casesRails.set(k, [g]); }
+  const dansRail = (x: number, z: number) => [-40, 0, 40].some((a) => [-40, 0, 40].some((b) => casesRails.get(caseR(x + a, z + b))?.some((g) => { const ux = g.x2 - g.x1, uz = g.z2 - g.z1, t = borne(((x - g.x1) * ux + (z - g.z1) * uz) / (ux * ux + uz * uz || 1), 0, 1); return Math.hypot(x - g.x1 - ux * t, z - g.z1 - uz * t) < 0.3; }) ?? false));
+  if (!reel) for (const p of decor.panneaux) for (let k = 0; k < 2 && mats(p).some((m) => dansRail(m.x, m.z)); k++) {
+    // Vers la droite de qui le lit, c'est-à-dire loin de la chaussée
+    p.x += Math.cos(p.cap) * 0.6; p.z += Math.sin(p.cap) * 0.6; p.y = hauteurSol(p.x, p.z, undefined, p.y + 0.5);
+  }
+  const casesMats = new Map<number, { x: number; z: number }[]>(), caseM = (i: number, j: number) => i * 65536 + j;
+  for (const p of decor.panneaux) for (const m of mats(p)) { const k = caseM(Math.floor(m.x), Math.floor(m.z)), l = casesMats.get(k); if (l) l.push(m); else casesMats.set(k, [m]); }
+  decor.bornes = decor.bornes.filter((b) => { const x = Math.floor(b.x), z = Math.floor(b.z); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (casesMats.get(caseM(x + i, z + j))?.some((m) => Math.hypot(m.x - b.x, m.z - b.z) < 0.6)) return false; return true; });
 
   // ===== Obstacles fixes =====
   const obstacles: Obstacle[] = [];
@@ -2663,6 +2782,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   for (const s of donnees.stations) obstacles.push(...obstaclesStation(s));
   for (const g of donnees.garages) obstacles.push(...obstaclesGarage(g));
   for (const c of donnees.concessions ?? []) obstacles.push(...obstaclesConcession(c));
+  for (const p of donnees.parcs ?? []) obstacles.push(...obstaclesParc(p));
 
   // Sous un ouvrage, les obstacles du sol ne concernent pas les usagers du tablier
   for (const o of obstacles) {
@@ -2817,6 +2937,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     stations: donnees.stations,
     garages: donnees.garages,
     concessions: donnees.concessions ?? [],
+    parcs: donnees.parcs ?? [],
     relais: donnees.relais,
     lieux: donnees.lieux,
     routes: donnees.routes,
@@ -2961,8 +3082,54 @@ export function railsDeRoute(r: TronconRoute, sol: (x: number, z: number) => num
   return out;
 }
 
-/** Bande de peinture au sol : de s0 à s1 le long du tracé, centrée à `lat` mètres à droite de l'axe, large de `larg`. */
-export interface MarquageRoute { s0: number; s1: number; lat: number; larg: number }
+/** Bande de peinture au sol : de s0 à s1 le long du tracé, centrée à `lat` mètres à droite de l'axe, large de `larg` ; `lat1` et `larg1` à l'autre bout si elle est oblique ou en pointe. */
+export interface MarquageRoute { s0: number; s1: number; lat: number; larg: number; lat1?: number; larg1?: number }
+
+/** Voie d'accès le long de l'autoroute : largeur de peinture à peinture, et biseau au-delà duquel elle n'est plus une voie. */
+const VOIE_ACCES = 3.5;
+/**
+ * Voies de décélération et d'insertion d'un côté de l'autoroute (`c`), telles qu'elles sont peintes en France : séparation T2 large (5u, 3 m / 3,5 m)
+ * à la place de la rive, continue au droit du musoir, rive continue qui suit le biseau, flèches de rabattement avant la fin de la voie
+ * d'insertion et flèches de sortie dans la voie de décélération. Rend les plages où la rive ordinaire s'interrompt.
+ */
+function voiesAcces(r: TronconRoute, c: number, sMin: number, sMax: number, poser: (m: MarquageRoute) => void): [number, number][] {
+  const sur = c > 0 ? r.surLargeurD : r.surLargeurG, P = r.points, n = P.length, u = 0.075, plages: [number, number][] = [];
+  if (!sur || !r.terrePlein || !r.autoroute) return plages;
+  const f = (i: number) => (r.surLargeurStabilisee?.[i] ? 0 : Math.min(1, sur[i] / SURLARGEUR)), rampe = /-rampe-/.test(r.id), rive = r.terrePlein.demi + 7;
+  for (let i = 0; i < n; i++) {
+    if (f(i) < 0.05) continue;
+    let j = i; while (j + 1 < n && f(j + 1) >= 0.05) j++;
+    let a = i, b = j; while (a < j && f(a) < 0.97) a++; while (b > a && f(b) < 0.97) b--;
+    const pleinA = P[a].s, pleinB = P[b].s, bordA = i === 0, bordB = j === n - 1;
+    if (pleinB - pleinA > 30) {
+      // Un bout qui n'est ni un biseau ni la fin du tronçon est le musoir : la bretelle prend le relais, sa rive aussi.
+      const biseauA = !bordA && !rampe, biseauB = !bordB && !rampe, de = Math.max(sMin, biseauA ? P[i].s : pleinA), fin = Math.min(sMax, biseauB ? P[j].s : pleinB);
+      plages.push([Math.max(sMin, pleinA - (biseauA ? 25 : 0)), Math.min(sMax, pleinB + (biseauB ? 25 : 0))]);
+      const [ta, tb] = plages[plages.length - 1], large = (k: number) => sur[k] > SURLARGEUR * 1.15; // une aire : la limite n'est plus une rive
+      const contA = rampe && !bordA ? 22 : 0, contB = rampe && !bordB ? 22 : 0;
+      if (contA) poser({ s0: ta, s1: ta + contA, lat: c * rive, larg: 5 * u });
+      if (contB) poser({ s0: tb - contB, s1: tb, lat: c * rive, larg: 5 * u });
+      for (let s = ta + contA + (contA ? 3.5 : 0); s + 3 <= tb - contB; s += 6.5) poser({ s0: s, s1: s + 3, lat: c * rive, larg: 5 * u });
+      const lat = (k: number) => c * (rive + VOIE_ACCES * f(k));
+      for (let k = i; k < j; k++) {
+        if (large(k) || large(k + 1)) continue;
+        const s0 = Math.max(de, P[k].s), s1 = Math.min(fin, P[k + 1].s); if (s1 - s0 < 0.3) continue;
+        poser({ s0, s1, lat: lat(k), lat1: lat(k + 1), larg: 3 * u });
+      }
+      // Flèches, dans le sens de la marche : `m` = avancée depuis le début de la flèche
+      const milieu = rive + VOIE_ACCES / 2, trait = (o: number, m0: number, m1: number, l0: number, l1: number, e0: number, e1 = e0) => {
+        if (Math.min(o + c * m0, o + c * m1) < sMin || Math.max(o + c * m0, o + c * m1) > sMax) return;
+        poser(c > 0 ? { s0: o + m0, s1: o + m1, lat: l0, lat1: l1, larg: e0, larg1: e1 } : { s0: o - m1, s1: o - m0, lat: -l1, lat1: -l0, larg: e1, larg1: e0 });
+      };
+      const fleche = (o: number, vers: number) => { trait(o, 0, 3.4, milieu - vers * 0.7, milieu - vers * 0.7, 0.3); trait(o, 3.4, 6.6, milieu - vers * 0.7, milieu + vers * 0.5, 0.32); trait(o, 6.4, 9, milieu + vers * 0.44, milieu + vers * 1.1, 1.35, 0.02); };
+      const libre = (s: number) => { const k = Math.round((s / P[n - 1].s) * (n - 1)); return k >= a && k <= b && !large(k); };
+      if (c > 0 ? biseauB : biseauA) { const o = c > 0 ? pleinB : pleinA; for (const recul of [8, 34, 64]) if (libre(o - c * recul)) fleche(o - c * recul, -1); }
+      if (c > 0 ? biseauA : biseauB) { const o = c > 0 ? pleinA : pleinB; for (const suite of [6, 44]) if (libre(o + c * (suite + 9))) fleche(o + c * suite, 1); }
+    }
+    i = j;
+  }
+  return plages;
+}
 
 /**
  * Marquage horizontal d'un tronçon selon les modulations françaises : axe T1 (3 m / 10 m), ligne d'avertissement T3
@@ -3005,8 +3172,20 @@ export function marquagesDeRoute(r: TronconRoute, noeuds: readonly NoeudMonde[])
       for (let k = 0; k + 1 < bornesS.length; k += 2) ligne(c * (tp.demi + 0.2), 3 * u, bornesS[k], bornesS[k + 1]);
       for (const cp of tp.coupures) tirets(3, 3.5, c * (tp.demi + 0.2), 3 * u, cp.s0 - 1, cp.s1 + 1);
       tirets(3, 10, c * (tp.demi + 3.5), 2 * u);
-      tirets(39, 13, c * Math.min(demi - 0.15, tp.demi + 7.0), 3 * u);
+      // La rive s'efface devant la séparation d'une voie d'accès
+      let de = sMin; const rive = c * Math.min(demi - 0.15, tp.demi + 7.0);
+      for (const [a, b] of voiesAcces(r, c, sMin, sMax, (m) => out.push(m)).sort((x, y) => x[0] - y[0])) { tirets(39, 13, rive, 3 * u, de, a); de = b; }
+      tirets(39, 13, rive, 3 * u, de);
     }
+    return out;
+  }
+  if (r.bretelle && !r.acces && noeuds[(r.bretelle === "sortie" ? r.noeudDepart : r.noeudArrivee) ?? -1]?.voie) {
+    // Au musoir, la bretelle recouvre l'autoroute : sa rive gauche ne commence qu'une fois sortie de la voie lente, sa rive droite prolonge celle de la voie d'accès.
+    const pas = 4, sortie = r.bretelle === "sortie", c0 = sortie ? sMin : sMax, sens = sortie ? 1 : -1, NEZ = 24;
+    const droite = (x: number) => melange(VOIE_ACCES / 2, demi - 0.2, lisse(0, NEZ, x));
+    for (let x = 0; x < NEZ; x += pas) { const a = c0 + sens * x, b = c0 + sens * (x + pas); out.push(sortie ? { s0: a, s1: b, lat: droite(x), lat1: droite(x + pas), larg: 0.225 } : { s0: b, s1: a, lat: droite(x + pas), lat1: droite(x), larg: 0.225 }); }
+    ligne(demi - 0.2, 0.225, sortie ? sMin + NEZ : sMin, sortie ? sMax : sMax - NEZ);
+    ligne(-(demi - 0.2), 0.225, sortie ? sMin + NEZ : sMin, sortie ? sMax : sMax - NEZ);
     return out;
   }
   if (r.sensUnique || r.voies <= 1) {

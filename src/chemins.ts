@@ -2,6 +2,7 @@
  * Petits chemins de terre : ils relient chaque habitation isolée à la route la plus proche, et quelques-unes entre elles.
  * Données pures. Le tracé suit le relief sur une maille de 5 m : la pente et une légère ondulation du coût le font tourner.
  */
+import { EMPRISES_CAMPAGNE } from "./carte/reperesCampagne.ts";
 import type { Obstacle } from "./chocs.ts";
 import type { Carte, DonneesMonde, TronconRoute } from "./carte/types.ts";
 import { facettes, localDe, type Rect, type Repere } from "./fondLieux.ts";
@@ -177,7 +178,9 @@ export class Reseau {
 
 /** Aucun obstacle fixe à moins de `r` : les plantes semées sont ignorées, elles s'écartent des chemins. */
 export function libreDeSolide(l: readonly Obstacle[], x: number, z: number, r: number): boolean {
+  if (EMPRISES_CAMPAGNE.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < r + pr)) return false;
   for (const o of l) {
+    if ("mobilier" in o && o.mobilier?.famille === "panneau") continue;
     if (o.forme === "segment") { const dx = o.x2 - o.x1, dz = o.z2 - o.z1, t = Math.max(0, Math.min(1, ((x - o.x1) * dx + (z - o.z1) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(o.x1 + dx * t - x, o.z1 + dz * t - z) < r + o.r) return false; }
     else if (o.forme === "boite") { const s = Math.sin(o.cap), c = Math.cos(o.cap), dx = o.x - x, dz = o.z - z; if (Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - o.dl), Math.max(0, Math.abs(dx * s - dz * c) - o.dL)) < r) return false; }
     else if (o.nom !== "un arbre" && o.nom !== "un rocher" && Math.hypot(o.x - x, o.z - z) < r + o.r) return false;

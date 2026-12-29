@@ -24,14 +24,14 @@ export const risque = (c: Carnet, elecs: readonly Elec[]) => elecs.reduce((s, k)
 const KM_RATES = 2500;
 
 /** Vieillit l'électronique et tire les pannes. Rend l'élément qui vient de lâcher, s'il y en a un. */
-export function vieillir(c: Carnet, metres: number, genre: Genre, fois: number, elecs: readonly Elec[], h: () => number = Math.random): Elec | null {
+export function vieillir(c: Carnet, metres: number, genre: Genre, fois: number, elecs: readonly Elec[], h: () => number = Math.random, fiab = 1): Elec | null {
   const km = (metres / 1000) * fois; let neuve: Elec | null = null;
   if (!(km > 0)) return null;
   for (const k of LISTE_ELECS) {
     const e = c.elec[k]; e.use = Math.min(3, e.use + km / ELECS[k][genre]);
     if (!elecs.includes(k)) continue;
     if (e.mal > 0) e.mal = Math.min(1, e.mal + km / KM_RATES);
-    else { const t = tauxPanne(c, k); if (t > 0 && h() < 1 - Math.exp((-t * km) / 1000)) { e.mal = 0.01; neuve = k; } }
+    else { const t = tauxPanne(c, k) * fiab; if (t > 0 && h() < 1 - Math.exp((-t * km) / 1000)) { e.mal = 0.01; neuve = k; } }
   }
   return neuve;
 }
@@ -61,7 +61,21 @@ export interface Ennuis {
   course: number;
   /** Adhérence perdue sur l'eau. */
   pluie: number;
+  /** Moteur calé, il ne repart pas : dépanneuse. */
+  cale?: boolean;
 }
+
+/**
+ * Décompte avant qu'un moteur jamais révisé cale, sur les seuls véhicules qui en portent un (vendeurs peu regardants).
+ * Faire la révision l'annule. Jamais en virage ni au freinage. Rend vrai à l'instant où le moteur cale.
+ */
+export function userSursis(c: Carnet, metres: number, calme: boolean): boolean {
+  if (c.sursis === undefined || c.cale || !(metres > 0) || retard(c, "revision") <= 0) return false;
+  c.sursis -= metres / 1000; if (c.sursis > 0 || !calme) return false;
+  c.cale = true; return true;
+}
+/** Le dépanneur le fait repartir : quelques kilomètres de répit, même si l'on refuse le devis. */
+export function relancer(c: Carnet, h: () => number = Math.random) { if (!c.cale) return; delete c.cale; c.sursis = 8 + 10 * h(); }
 export const SANS_ENNUI: Readonly<Ennuis> = Object.freeze({ abs: false, motricite: false, regulateur: false, camera: false, gaz: 1, ralenti: 1, conso: 1, passage: 0, course: 0, pluie: 0 });
 /** Pédale à longue course : il faut appuyer plus, et tout le freinage reste au bout. */
 export const presser = (x: number, course: number) => x * (1 - course * (1 - x));

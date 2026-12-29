@@ -15,8 +15,9 @@ import { etapesLieux } from "../modeleLieux.ts";
 import { etapesRelais } from "../modeleRelais.ts";
 import { etapesStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
-import { brasA, brasIsole, coinsCarrefour, raccordsGiratoire, rayonAnneau, trianglesCarrefour } from "./carrefours.ts";
+import { brasA, coinsCarrefour, raccordsGiratoire, rayonAnneau, trianglesCarrefour } from "./carrefours.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
+import { brasCedants, gabaritPanneau } from "./signalisation.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
 import { DecorCircuit } from "./renduCircuit.ts";
 import { DecorReel } from "./renduReel.ts";
@@ -383,7 +384,7 @@ const COLS_POLICE = 8, RANGS_POLICE = 4;
 const CASES_POLICE: Record<string, readonly [number, number]> = {
   B14_50: [0, 0], B14_70: [1, 0], B14_80: [2, 0], B14_90: [3, 0], B14_110: [0, 1], B14_130: [1, 1], AB25: [2, 1], AB3a: [3, 1],
   dosRond: [0, 2], dosTriangle: [1, 2], dosPointe: [2, 2], J5: [3, 2], dosCarre: [0, 3], A1a: [1, 3], A1b: [2, 3],
-  B14_30: [4, 0], B14_100: [5, 0], B33_50: [6, 0], B33_70: [7, 0], B33_90: [4, 1], B33_110: [5, 1], B30: [6, 1], B51: [7, 1], B1: [4, 2], C207: [5, 2], C208: [6, 2],
+  B14_30: [4, 0], B14_100: [5, 0], B33_50: [6, 0], B33_70: [7, 0], B33_90: [4, 1], B33_110: [5, 1], B30: [6, 1], B51: [7, 1], B1: [4, 2], C207: [5, 2], C208: [6, 2], A15b: [3, 3], A13a: [4, 3],
 };
 /** Plaque d'entrée ou de sortie d'agglomération : plus petite et plus basse qu'un panneau de direction. */
 const estPlaque = (p: { fond?: string }) => p.fond === "agglo" || p.fond === "finAgglo";
@@ -446,6 +447,25 @@ export function texturePanneaux(): THREE.CanvasTexture {
     const x = col * T + T / 2, y = 3 * T; ctx.strokeStyle = ctx.fillStyle = "#15171c"; ctx.lineWidth = 9; ctx.lineCap = "butt"; ctx.beginPath(); ctx.moveTo(x - s * 9, y + 104); ctx.lineTo(x - s * 9, y + 86); ctx.quadraticCurveTo(x - s * 9, y + 72, x + s * 5, y + 66); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x + s * 19, y + 60); ctx.lineTo(x + s * 1, y + 54); ctx.lineTo(x + s * 9, y + 76); ctx.closePath(); ctx.fill();
   }
+  // A15b : passage d'animaux sauvages, un cerf qui bondit
+  {
+    const [col, lig] = CASES_POLICE.A15b; triangle(col, lig, "#c9231e", "#f6f4ee", false);
+    const x = 0, y = 0; ctx.save(); ctx.translate(col * T + T / 2, lig * T + 85); ctx.scale(0.75, 0.75); ctx.translate(-2, -78); ctx.fillStyle = ctx.strokeStyle = "#15171c"; ctx.lineCap = "round";
+    const forme = (p: readonly number[]) => { ctx.beginPath(); for (let i = 0; i < p.length; i += 2) ctx.lineTo(x + p[i], y + p[i + 1]); ctx.closePath(); ctx.fill(); };
+    const trait = (l: number, p: readonly number[]) => { ctx.lineWidth = l; ctx.beginPath(); for (let i = 0; i < p.length; i += 2) ctx.lineTo(x + p[i], y + p[i + 1]); ctx.stroke(); };
+    forme([-19, 89, -8, 78, 6, 74, 12, 62, 20, 62, 17, 79, 6, 88, -12, 94]); forme([11, 64, 14, 56, 22, 55, 28, 63, 20, 66]);
+    trait(5, [-16, 90, -26, 96, -25, 104]); trait(4, [-11, 91, -17, 101, -13, 105]); trait(5, [8, 85, 20, 88, 26, 82]); trait(4, [4, 87, 14, 95, 22, 93]);
+    trait(3, [15, 57, 9, 46, 1, 44]); trait(3, [10, 50, 14, 43]); trait(3, [19, 56, 22, 46, 18, 40]); trait(3, [21, 49, 28, 45]); ctx.restore();
+  }
+  // A13a : deux enfants qui traversent en courant
+  { const [col, lig] = CASES_POLICE.A13a; triangle(col, lig, "#c9231e", "#f6f4ee", false);
+    ctx.strokeStyle = ctx.fillStyle = "#15171c"; ctx.lineCap = "round"; ctx.lineWidth = 6;
+    for (const [dx, k] of [[-13, 1], [15, 0.76]] as const) {
+      const x = col * T + T / 2 + dx, pied = lig * T + 102, h = 50 * k, trait = (a: number, b: number, c: number, d: number) => { ctx.beginPath(); ctx.moveTo(x + a * k, pied - b * k); ctx.lineTo(x + c * k, pied - d * k); ctx.stroke(); };
+      ctx.beginPath(); ctx.arc(x + 4 * k, pied - h, 6 * k, 0, Math.PI * 2); ctx.fill();
+      trait(2, 40, -2, 22); trait(-2, 22, 10, 12); trait(10, 12, 9, 2); trait(-2, 22, -10, 3); trait(1, 36, 12, 28); trait(1, 36, -12, 30);
+    }
+    ctx.lineCap = "butt"; }
   rond(0, 2, "#8d939b", "#8d939b");
   triangle(1, 2, "#8d939b", "#8d939b", false);
   triangle(2, 2, "#8d939b", "#8d939b", true);
@@ -484,7 +504,7 @@ function dessinerSchema(ctx: CanvasRenderingContext2D, x: number, y: number, s: 
     ctx.beginPath(); ctx.moveTo(px + ux * 15, py + uy * 15); ctx.lineTo(px - uy * 12, py + ux * 12); ctx.lineTo(px + uy * 12, py - ux * 12); ctx.closePath(); ctx.fill();
     if (Math.abs(b.angle) < 0.5 && !enHaut) { enHaut = true; ctx.textAlign = "center"; police([b.nom], L - 24, 26); ctx.fillText(b.nom, cx, y + 27, L - 24); continue; }
     // Coupé en deux lignes équilibrées si le nom est long
-    const mots = b.nom.split(" "), coupes = mots.slice(1).map((_, k) => [mots.slice(0, k + 1).join(" "), mots.slice(k + 1).join(" ")]);
+    const mots = b.nom.split(/(?<=[ -])/), coupes = mots.slice(1).map((_, k) => [mots.slice(0, k + 1).join("").trim(), mots.slice(k + 1).join("")]);
     cotes[ux < 0 ? 0 : 1].push({ lignes: b.nom.length > 9 && coupes.length ? coupes.reduce((a, c) => (Math.max(...c.map((t) => t.length)) < Math.max(...a.map((t) => t.length)) ? c : a)) : [b.nom], y: py });
   }
   // Une même taille des deux côtés ; les noms suivent l'ordre des flèches et s'écartent pour ne jamais se recouvrir
@@ -525,7 +545,8 @@ function* etapesDirection(panneaux: FaceDirection[]): Etapes<THREE.CanvasTexture
     ctx.fillStyle = bleu || vert ? "#f6f4ee" : "#15171c";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     if (p.schema) return dessinerSchema(ctx, x, y, p.schema, bleu || vert ? "#f6f4ee" : "#15171c");
-    const lignes = p.lignes ?? [];
+    // Un nom trop long pour tenir avec sa distance passe au-dessus d'elle
+    const lignes = (p.lignes ?? []).flatMap((t) => (t.length > 21 && t.includes("  ") && p.lignes!.length < 3 ? t.split("  ") : [t]));
     lignes.forEach((t, k) => {
       const taille = lignes.length >= 3 ? 32 : 40;
       ctx.font = `700 ${t.length > 16 ? taille - 8 : taille}px system-ui, -apple-system, sans-serif`;
@@ -1412,10 +1433,13 @@ export class DecorProcedural {
     });
 
     /** Tend le sol entre deux coupes voisines : accotement au bord de la chaussée, herbe au-delà. */
-    const tendre = (c: number, A: Colonne, B: Colonne, x: number, z: number, ca: [number, number, number], cb: [number, number, number], s0: number, s1: number, acc = true) => {
+    const tendre = (c: number, A: Colonne, B: Colonne, x: number, z: number, ca: [number, number, number], cb: [number, number, number], s0: number, s1: number, acc = true, w0 = 1, w1 = 1) => {
       for (let k = 1; k < A.length; k++) {
         const [p, q, u, v] = [A[k - 1], A[k], B[k - 1], B[k]]; if (p === q && u === v) break;
-        if (k === 1 && acc) ajoutBloc("accotement", x, z, quadCote(c, ...p, ...q, ...u, ...v, s0 / 6, s1 / 6)); else ajoutBloc("talus", x, z, quadTalus(c, ...p, ...q, ...u, ...v, ca, cb));
+        if (k === 1 && acc) { // Près d'un carrefour l'accotement s'effile (largeurs `w0`, `w1` de 0 à 1) et l'herbe prend le relais
+          const mi = (a: Colonne[number], b: Colonne[number], w: number): Colonne[number] => (w >= 1 ? b : [melange(a[0], b[0], w), melange(a[1], b[1], w), melange(a[2], b[2], w)]), m = mi(p, q, w0), o = mi(u, v, w1);
+          ajoutBloc("accotement", x, z, quadCote(c, ...p, ...m, ...u, ...o, s0 / 6, s1 / 6)); if (w0 < 1 || w1 < 1) ajoutBloc("talus", x, z, quadTalus(c, ...m, ...q, ...o, ...v, ca, cb));
+        } else ajoutBloc("talus", x, z, quadTalus(c, ...p, ...q, ...u, ...v, ca, cb));
       }
     };
     const decor3d = this; // `this` ne traverse pas un générateur interne
@@ -1455,9 +1479,9 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         const p = debut ? r.points[0] : r.points[nPts - 1], n = debut ? nA : nB; if ((debut ? i0 > 0 : i1 < nPts - 1) || !n || !nappe(p) || !decor3d.donnees.routes.some((q) => q.niveau > 0 && (q.noeudDepart === n.id || q.noeudArrivee === n.id))) continue;
         const f = debut ? -1 : 1, ax = p.tx * f, az = p.tz * f, coul = decor3d.couleurTerrain(p.x, p.z, p.y, 0.12), cols: Colonne[] = [], y = (d: number) => p.y + p.devers * d + lift0 - 0.004; // d : mètres à droite dans le sens du tronçon
         // Le pont descend ou penche plus vite que le haut du remblai : sous le tablier, l'herbe reste toujours plus basse que la chaussée.
-        const poser = (d: number, ux: number, uz: number) => cols.push(decor3d.coupeRemblai(r.id, p.x - p.tz * d, y(d), p.z + p.tx * d, ux, uz, PAS_RAIDE));
+        const poser = (d: number, ux: number, uz: number, bas = 0) => cols.push(decor3d.coupeRemblai(r.id, p.x - p.tz * d, y(d) - bas, p.z + p.tx * d, ux, uz, PAS_RAIDE));
         for (let a = 90; a > 0; a -= 7.5) { const w = (a * Math.PI) / 180; poser(-demi, ax * Math.cos(w) + p.tz * Math.sin(w), az * Math.cos(w) - p.tx * Math.sin(w)); if (cols.length % 4 === 0) yield; }
-        for (let k = 0; k <= 16; k++) { poser(-demi + (k * r.largeur) / 16, ax, az); if (k % 4 === 0) yield; }
+        for (let k = 0; k <= 16; k++) { poser(-demi + (k * r.largeur) / 16, ax, az, k > 0 && k < 16 ? 0.06 : 0); if (k % 4 === 0) yield; }
         for (let a = 7.5; a <= 90; a += 7.5) { const w = (a * Math.PI) / 180; poser(demi, ax * Math.cos(w) - p.tz * Math.sin(w), az * Math.cos(w) + p.tx * Math.sin(w)); if (cols.length % 4 === 0) yield; }
         for (let k = 1; k < cols.length; k++) { tendre(f, cols[k - 1], cols[k], p.x, p.z, coul, coul, 0, 1, false); if (k % 4 === 0) yield; }
       }
@@ -1479,7 +1503,9 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         const libre = horsPlateau(a) && horsPlateau(b);
 
         // Chaussée principale
-        ajoutBloc(cleMat, mx, mz, quadRuban(axL, ayL, azL, axR, ayR, azR, bxL, byL, bzL, bxR, byR, bzR, v0, v1));
+        // Le tablier d'un pont mord un peu sur la route : pas de fil d'herbe entre les deux
+        const m0 = r.niveau > 0 && i === 0 ? 0.4 : 0, m1 = r.niveau > 0 && j === nPts - 1 ? 0.4 : 0;
+        ajoutBloc(cleMat, mx, mz, quadRuban(axL - a.tx * m0, ayL, azL - a.tz * m0, axR - a.tx * m0, ayR, azR - a.tz * m0, bxL + b.tx * m1, byL, bzL + b.tz * m1, bxR + b.tx * m1, byR, bzR + b.tz * m1, v0, v1));
 
         // Trottoirs : hauteurs par point fournies par la carte (les mêmes que lit la physique), fondues aux extrémités
         if (estVille && r.niveau === 0) for (const c of [-1, 1]) {
@@ -1508,47 +1534,48 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
           const dAa = demi + eA, dAb = demi + eB;
           const a1x = a.x - a.tz * demi * c, a1z = a.z + a.tx * demi * c, a1y = (c > 0 ? ayR : ayL) - 0.004;
           const b1x = b.x - b.tz * demi * c, b1z = b.z + b.tx * demi * c, b1y = (c > 0 ? byR : byL) - 0.004;
-          const aEx = a.x - a.tz * dAa * c, aEz = a.z + a.tx * dAa * c, aEy = a.y + c * a.devers * dAa + lift - 0.004;
-          const bEx = b.x - b.tz * dAb * c, bEz = b.z + b.tx * dAb * c, bEy = b.y + c * b.devers * dAb + lift - 0.004;
+          let aEx = a.x - a.tz * dAa * c, aEz = a.z + a.tx * dAa * c, aEy = a.y + c * a.devers * dAa + lift - 0.004;
+          let bEx = b.x - b.tz * dAb * c, bEz = b.z + b.tx * dAb * c, bEy = b.y + c * b.devers * dAb + lift - 0.004;
           if (eA > 0 || eB > 0) {
             const stab = Boolean(r.surLargeurStabilisee && (r.surLargeurStabilisee[i] || r.surLargeurStabilisee[j]));
             ajoutBloc(stab ? "accotement" : "aire", mx, mz, quadCote(c, a1x, a1y, a1z, aEx, aEy, aEz, b1x, b1y, b1z, bEx, bEy, bEz, a.s / 6, b.s / 6));
           }
-          if (!libre) continue;
-
-          if (estVille) {
-            continue;
-          }
+          if (estVille) continue;
+          // Seule la part hors du plateau reçoit accotement et talus ; coupée net au bord du plateau, sans laisser voir le terrain creusé.
+          const dt = b.s - a.s || 1, t0 = Math.max(0, (rA - a.s) / dt), t1 = Math.min(1, (total - rB - a.s) / dt); if (t0 >= t1) continue;
+          const en = (t: number, p: typeof a): typeof a => (t === 0 || t === 1 ? p : { ...p, x: melange(a.x, b.x, t), y: melange(a.y, b.y, t), z: melange(a.z, b.z, t), tx: melange(a.tx, b.tx, t), tz: melange(a.tz, b.tz, t), devers: melange(a.devers, b.devers, t), s: melange(a.s, b.s, t) });
+          const A0 = en(t0, a), B0 = en(t1, b), effile = (s: number) => Math.min(1, rA ? Math.max(0, s - rA) / 8 : 1, rB ? Math.max(0, total - rB - s) / 8 : 1), wa = effile(A0.s), wb = effile(B0.s);
+          if (t0 > 0 || t1 < 1) [aEx, aEy, aEz, bEx, bEy, bEz] = [melange(aEx, bEx, t0), melange(aEy, bEy, t0), melange(aEz, bEz, t0), melange(aEx, bEx, t1), melange(aEy, bEy, t1), melange(aEz, bEz, t1)];
 
           // Accotement stabilisé
-          const dA2a = dAa + largAcc, dA2b = dAb + largAcc;
-          const a2x = a.x - a.tz * dA2a * c, a2z = a.z + a.tx * dA2a * c, a2y = aEy - 0.03;
-          const b2x = b.x - b.tz * dA2b * c, b2z = b.z + b.tx * dA2b * c, b2y = bEy - 0.03;
-          if (nappe(a)) { // Remblai d'échangeur : le sol visible suit en travers le profil où roulent les véhicules, jusqu'aux chaussées voisines
+          const dA2a = dAa + largAcc * wa, dA2b = dAb + largAcc * wb;
+          const a2x = A0.x - A0.tz * dA2a * c, a2z = A0.z + A0.tx * dA2a * c, a2y = aEy - 0.03;
+          const b2x = B0.x - B0.tz * dA2b * c, b2z = B0.z + B0.tx * dA2b * c, b2y = bEy - 0.03;
+          if (nappe(A0)) { // Remblai d'échangeur : le sol visible suit en travers le profil où roulent les véhicules, jusqu'aux chaussées voisines
             // Coupes tous les 11 m, resserrées dans les courbes et tout près d'une culée, où le remblai tourne
-            const n = decor3d.carte.enRemblai?.(a.x, a.z, -480) ? 6 : Math.abs(a.courbure) > 1 / 160 ? 2 : 1, ca = decor3d.couleurTerrain(a.x, a.z, a.y, 0.12), cb = decor3d.couleurTerrain(b.x, b.z, b.y, 0.12);
-            const fin = raide(b) ? PAS_RAIDE : PAS_REMBLAI; let A = bord[c > 0 ? 1 : 0];
+            const n = decor3d.carte.enRemblai?.(A0.x, A0.z, -480) ? 6 : Math.abs(A0.courbure) > 1 / 160 ? 2 : 1, ca = decor3d.couleurTerrain(A0.x, A0.z, A0.y, 0.12), cb = decor3d.couleurTerrain(B0.x, B0.z, B0.y, 0.12);
+            const fin = raide(B0) ? PAS_RAIDE : PAS_REMBLAI; let A = bord[c > 0 ? 1 : 0];
             // La coupe gardée ne vaut que si elle vient du segment voisin : après des segments sautés, elle tendrait une nappe d'herbe par-dessus la route.
-            if (A?.length !== fin.length + 2 || Math.hypot(A[0][0] - aEx, A[0][2] - aEz) > 0.5) A = decor3d.coupeRemblai(r.id, aEx, aEy, aEz, -a.tz * c, a.tx * c, fin);
+            if (A?.length !== fin.length + 2 || Math.hypot(A[0][0] - aEx, A[0][2] - aEz) > 0.5) A = decor3d.coupeRemblai(r.id, aEx, aEy, aEz, -A0.tz * c, A0.tx * c, fin);
             for (let k = 1; k <= n; k++) {
-              const t = k / n, ux = melange(a.tx, b.tx, t), uz = melange(a.tz, b.tz, t), l = Math.hypot(ux, uz);
-              const B = k === n ? coupe(b, c, dAb, bEy) : decor3d.coupeRemblai(r.id, melange(aEx, bEx, t), melange(aEy, bEy, t), melange(aEz, bEz, t), (-uz / l) * c, (ux / l) * c, fin);
-              tendre(c, A, B, mx, mz, ca, cb, melange(a.s, b.s, (k - 1) / n), melange(a.s, b.s, t)); A = B;
+              const t = k / n, ux = melange(A0.tx, B0.tx, t), uz = melange(A0.tz, B0.tz, t), l = Math.hypot(ux, uz);
+              const B = k === n ? coupe(B0, c, dAb, bEy) : decor3d.coupeRemblai(r.id, melange(aEx, bEx, t), melange(aEy, bEy, t), melange(aEz, bEz, t), (-uz / l) * c, (ux / l) * c, fin);
+              tendre(c, A, B, mx, mz, ca, cb, melange(A0.s, B0.s, (k - 1) / n), melange(A0.s, B0.s, t), true, melange(wa, wb, (k - 1) / n), melange(wa, wb, t)); A = B;
               if (n === 6 && k % 2 === 0) yield;
             }
             bord[c > 0 ? 1 : 0] = A;
             if ((i - i0) % 8 === 6) yield;
             continue;
           }
-          const proche = pres(a) || pres(b);
+          const proche = pres(A0) || pres(B0);
           if (!proche || (decor3d.distanceRoute(a2x, a2z, r.id) > 0.3 && decor3d.distanceRoute(b2x, b2z, r.id) > 0.3)) {
-            ajoutBloc("accotement", mx, mz, quadCote(c, aEx, aEy - 0.006, aEz, a2x, a2y, a2z, bEx, bEy - 0.006, bEz, b2x, b2y, b2z, a.s / 6, b.s / 6));
+            ajoutBloc("accotement", mx, mz, quadCote(c, aEx, aEy - 0.006, aEz, a2x, a2y, a2z, bEx, bEy - 0.006, bEz, b2x, b2y, b2z, A0.s / 6, B0.s / 6));
           } else continue;
 
           // Talus : rejoint le sol physique 15 m plus loin, puis plonge sous le terrain qui prend le relais
           const dTa = dA2a + largTalus, dTb = dA2b + largTalus;
-          const a3x = a.x - a.tz * dTa * c, a3z = a.z + a.tx * dTa * c;
-          const b3x = b.x - b.tz * dTb * c, b3z = b.z + b.tx * dTb * c;
+          const a3x = A0.x - A0.tz * dTa * c, a3z = A0.z + A0.tx * dTa * c;
+          const b3x = B0.x - B0.tz * dTb * c, b3z = B0.z + B0.tx * dTb * c;
           if (proche) {
             let coupe = false;
             for (const f of [0.35, 0.7, 1]) {
@@ -1559,8 +1586,8 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
           }
           const a3y = decor3d.carte.hauteurSol(a3x, a3z) - CREUX_TERRAIN - 0.08;
           const b3y = decor3d.carte.hauteurSol(b3x, b3z) - CREUX_TERRAIN - 0.08;
-          const cA = decor3d.couleurTerrain(a.x, a.z, a.y, 0.12);
-          const cB = decor3d.couleurTerrain(b.x, b.z, b.y, 0.12);
+          const cA = decor3d.couleurTerrain(A0.x, A0.z, A0.y, 0.12);
+          const cB = decor3d.couleurTerrain(B0.x, B0.z, B0.y, 0.12);
           ajoutBloc("talus", mx, mz, quadTalus(c, a2x, a2y, a2z, a3x, a3y, a3z, b2x, b2y, b2z, b3x, b3y, b3z, cA, cB));
         }
 
@@ -1649,8 +1676,9 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         const nb = Math.max(1, Math.ceil((m.s1 - m.s0) / (courbe ? 5.5 : 16.5)));
         for (let k = 0; k < nb; k++) {
           const sa = melange(m.s0, m.s1, k / nb), sb = melange(m.s0, m.s1, (k + 1) / nb);
-          const aG = en(sa, m.lat - m.larg / 2); if (!dedans(aG[0], aG[2])) continue;
-          const aD = en(sa, m.lat + m.larg / 2), bG = en(sb, m.lat - m.larg / 2), bD = en(sb, m.lat + m.larg / 2);
+          const la = melange(m.lat, m.lat1 ?? m.lat, k / nb), lb = melange(m.lat, m.lat1 ?? m.lat, (k + 1) / nb), ea = melange(m.larg, m.larg1 ?? m.larg, k / nb) / 2, eb = melange(m.larg, m.larg1 ?? m.larg, (k + 1) / nb) / 2;
+          const aG = en(sa, la - ea); if (!dedans(aG[0], aG[2])) continue;
+          const aD = en(sa, la + ea), bG = en(sb, lb - eb), bD = en(sb, lb + eb);
           ajoutBloc("marquage", aG[0], aG[2], quadRuban(...aG, ...aD, ...bG, ...bD, 0, 1));
         }
       }
@@ -1727,11 +1755,11 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
           if (p.type === "D") {
             // Panneau de direction : 3,4 × 1,7 m sur deux mâts
             const dx = Math.cos(p.cap) * ecartMats(p.fond), dz = Math.sin(p.cap) * ecartMats(p.fond), plaque = estPlaque(p), { d: directions, faces: fd, plages: plDir, rangs: rangsDir } = atlas[Math.floor(iDir / PLACES_DIRECTION)], i = iDir++ % PLACES_DIRECTION;
-            const hautMat = p.schema && p.fond === "bleu" ? 5.1 : plaque ? 2.5 : 4.2;
+            const gab = gabaritPanneau(p), hautMat = plaque ? 2.5 : gab.y1;
             for (const k of [-1, 1]) atMats.boite([0.14, hautMat, 0.14], [p.x + dx * k, p.y + hautMat / 2, p.z + dz * k], 0x8d939b);
             plMats.push([sMats, 72]); sMats += 72;
             // À schéma : 4,2 × 2,5 m, 5,6 × 3,4 m sur autoroute, pour lire les destinations en roulant
-            const u0 = (i % COLS_DIRECTION) / COLS_DIRECTION, rangs = rangsDirection(directions.length), v1 = 1 - Math.floor(i / COLS_DIRECTION) / rangs, haut = p.schema ? 1 : CASE_DIRECTION.lignes / CASE_DIRECTION.H, grand = p.schema && p.fond === "bleu", dl = grand ? 2.8 : p.schema ? 2.1 : plaque ? 1.1 : 1.7, y1 = p.y + (grand ? 5.1 : plaque ? 2.55 : 4.2), y0 = y1 - (p.schema ? dl * 1.2 : dl), debut = fd.nbSommets;
+            const u0 = (i % COLS_DIRECTION) / COLS_DIRECTION, rangs = rangsDirection(directions.length), v1 = 1 - Math.floor(i / COLS_DIRECTION) / rangs, haut = p.schema ? 1 : CASE_DIRECTION.lignes / CASE_DIRECTION.H, dl = gab.l, y1 = p.y + gab.y1, y0 = p.y + gab.y0, debut = fd.nbSommets;
             fd.mur(p.x - sx * 0.09, p.z - sz * 0.09, -sx, -sz, dl, y0, y1, u0, u0 + 1 / COLS_DIRECTION, v1 - haut / rangs, v1, 0xffffff);
             fd.mur(p.x + sx * 0.09, p.z + sz * 0.09, sx, sz, dl, y0, y1, 7.6 / 8, 7.9 / 8, 0.01, 0.03, 0xffffff);
             rangsDir.push(rang);
@@ -1745,7 +1773,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             f.mur(p.x + sx * 0.06, p.z + sz * 0.06, sx, sz, 0.35, p.y + 0.75, p.y + 1.45, ...tuile(...CASES_POLICE.dosCarre), 0xffffff);
           } else {
             const disque = p.type === "B14" || p.type === "B33" || p.type === "B1", carre = p.type === "B30" || p.type === "B51" || p.type[0] === "C";
-            const yc = p.y + (p.type === "AB3a" ? 1.75 : carre ? 2.2 : 2.05), demiP = disque ? 0.5 : carre ? (p.type[0] === "C" ? 0.75 : 0.6) : 0.58;
+            const gab = gabaritPanneau(p), yc = p.y + (gab.y0 + gab.y1) / 2, demiP = gab.l;
             atMats.boite([0.08, yc + 0.4 - p.y, 0.08], [p.x, (p.y + yc + 0.4) / 2, p.z], 0x8d939b);
             const [u0, u1, v0, v1] = tuile(...casePolice(p)), [d0, d1, e0, e1] = tuile(...CASES_POLICE[disque ? "dosRond" : carre ? "dosCarre" : p.type === "AB3a" ? "dosPointe" : "dosTriangle"]);
             f.mur(p.x - sx * 0.06, p.z - sz * 0.06, -sx, -sz, demiP, yc - demiP, yc + demiP, u0, u1, v0, v1, 0xffffff);
@@ -1865,9 +1893,9 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       const peint = surf === "bitume";
       if (!nd.giratoire) {
         // Croisement : rives arrondies d'un bras à l'autre, cédez-le-passage sur les routes secondaires.
-        const bras = incidentes.map((r) => brasA(nd, r, rayon)), premier = Math.min(...incidentes.map((r) => r.importance));
+        const bras = incidentes.map((r) => brasA(nd, r, rayon));
         if (peint && !enVille) for (const c of coinsCarrefour(nd, bras)) filet(c, 0.15, -0.3);
-        if (!nd.feux && peint) for (const r of incidentes) if (r.importance > premier || (incidentes.length === 3 && premier === Math.max(...incidentes.map((q) => q.importance)) && r === brasIsole(bras))) {
+        if (peint) for (const r of brasCedants(nd, incidentes)) {
           for (let d = 0.6; d < r.largeur / 2 - 0.2; d += 1) bande(r, rayon - 0.4, -d, 0.5, 0.5);
         }
         if (nd.feux) for (const r of incidentes) {
@@ -2087,7 +2115,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     // Un seul budget pour tous : la route puis le sol dès qu'ils manquent un peu près, sinon chacun commence à son tour.
     const equipes = [
       () => this.suivreSecteurs(pos.x, pos.z, toutCharger ? SECTEURS_DEMARRAGE : SECTEURS_IMMEDIATS), () => this.suivreTerrain(pos, toutCharger), () => this.fonds?.suivre(pos.x, pos.z, temps, toutCharger),
-      () => this.campagne?.suivre(pos.x, pos.z, toutCharger), () => this.gares?.suivre(pos.x, pos.z), () => (this.concessions ??= new SuiviConcessions(this.groupe, this.donnees.concessions ?? [], (x, z) => this.carte.hauteurSol(x, z))).suivre(pos.x, pos.z),
+      () => this.campagne?.suivre(pos.x, pos.z, toutCharger), () => this.gares?.suivre(pos.x, pos.z), () => (this.concessions ??= new SuiviConcessions(this.groupe, [...(this.donnees.concessions ?? []), ...(this.donnees.parcs ?? [])], (x, z) => this.carte.hauteurSol(x, z))).suivre(pos.x, pos.z),
     ];
     const n = equipes.length, premier = toutCharger || (this.secteurProche < SECTEURS_DEMARRAGE) ? 0 : this.solManque < 3.7 ? 1 : this.tick % n;
     equipes[premier](); for (let i = 0; i < n; i++) if (i !== premier) equipes[i]();

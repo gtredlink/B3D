@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
+import * as THREE from "three";
 import { roulerTour } from "../outils/tourCircuit.ts";
 import { balisesFreinage, reculRails } from "../src/carte/circuit.ts";
 import { MemoireMondes } from "../src/carte/memoire.ts";
 import { construireCarteMonde } from "../src/carte/mondeProcedural.ts";
 import { MONDES_REELS, telechargerCarteReelle } from "../src/carte/mondeReel.ts";
+import { DecorReel } from "../src/carte/renduReel.ts";
 import { projeterCircuit } from "../src/chrono.ts";
 import { TraficReseau } from "../src/trafic.ts";
 import { Moto } from "../src/physique/moto.ts";
@@ -40,6 +42,34 @@ test("circuit : virages en cuvette relevés d'environ 30 %, même à cheval sur 
   for (const q of t.cuvettes) { const i = q.i0 + q.pente.indexOf(Math.max(...q.pente)), h = (d: number) => carte.hauteurSol(...au(i, d * q.cote), P[i].y), pente = (h(q.d0 + 0.2) - h(q.d1 - 0.2)) / (q.d1 - q.d0 - 0.4); assert.ok(pente > 0.22 && pente < 0.4, `pente ${pente} au point ${i}`); }
 });
 test("circuit : repères de freinage, départ, station et garage", () => { assert.ok(balisesFreinage(c).length >= 30); assert.equal(carte.departs.length > 0, true); assert.equal(carte.stations.length, 1); assert.equal(carte.garages.length, 1); assert.ok(carte.circuit && carte.circuit.secteurs.length === 3); assert.match(carte.mention ?? "", /OpenStreetMap.*GeoBasis-DE \/ LVermGeoRP.*dl-de\/by-2-0/); });
+test("circuit : bâtiments hors dégagements, orientés et posés sur le relief", () => {
+  const R = [reculRails(c, -1), reculRails(c, 1)], touriste = donnees.reel!.touriste!;
+  assert.ok(donnees.batiments.length > 400);
+  for (const b of donnees.batiments) {
+    assert.ok(b.hauteur > 0 && b.largeur >= b.profondeur - 0.15, `dimensions ${b.largeur}x${b.profondeur} h=${b.hauteur}`);
+    const co = Math.cos(b.cap), si = Math.sin(b.cap), hl = b.largeur / 2, hp = b.profondeur / 2;
+    for (const [u, v] of [[0, 0], [-hl, -hp], [hl, -hp], [hl, hp], [-hl, hp]] as const) {
+      const x = b.x + co * u - si * v, z = b.z + si * u + co * v, y = donnees.hauteurNaturelle(x, z), p = projeterCircuit(c, x, z);
+      const lat = (x - P[p.i].x) * -P[p.i].tz + (z - P[p.i].z) * P[p.i].tx;
+      assert.ok(Number.isFinite(y), `relief invalide en ${x},${z}`);
+      assert.ok(p.bord - R[lat > 0 ? 1 : 0][p.i] >= 1.8, `bâtiment trop proche du rail en ${x.toFixed(1)},${z.toFixed(1)}`);
+      assert.ok(touriste.bord(x, z) > 0, `bâtiment dans l'aire touriste en ${x.toFixed(1)},${z.toFixed(1)}`);
+    }
+  }
+  // Vérifie que le rendu ancre chaque bâtiment sous le coin le plus bas et garde la toiture au-dessus du coin le plus haut.
+  const mat = new THREE.MeshBasicMaterial(), box = new THREE.BoxGeometry(1, 1, 1);
+  const decor = new DecorReel(donnees, { facade: mat, rdc: mat, decor: mat, vegetation: mat, arbre: box, pin: box });
+  let minY = Infinity, maxY = -Infinity;
+  decor.groupe.traverse((o) => {
+    if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) {
+      const pos = o.geometry.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    }
+  });
+  const ys = donnees.batiments.map((b) => donnees.hauteurNaturelle(b.x, b.z));
+  assert.ok(minY < Math.min(...ys) && maxY > Math.max(...ys) + 3, `plage Y rendu [${minY.toFixed(1)}, ${maxY.toFixed(1)}]`);
+  mat.dispose(); box.dispose();
+});
 test("circuit : données légères", () => { const poids = readdirSync(DOSSIER).reduce((s, f) => s + statSync(`${DOSSIER}/${f}`).size, 0); assert.ok(poids < 800e3, `${poids} octets`); });
 test("circuit : la partie normale ne reprend jamais sur le circuit", () => {
   const m = new Map<string, string>(), s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }, memo = new MemoireMondes(s), { id, nom, graine } = MONDES_REELS[0];

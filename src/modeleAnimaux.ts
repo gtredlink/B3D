@@ -49,8 +49,21 @@ const BETES: Record<Animal, Squelette> = {
     corps: fondre(corps([[-0.14, 0.13, 0.05, 0.055], [-0.03, 0.14, 0.07, 0.075], [0.09, 0.13, 0.085, 0.09], [0.17, 0.11, 0.05, 0.055]], 7), mis(petit(0.03, 0.03, 0.05, 0xffffff, 5), 0, 0.14, 0.19)),
     tete: fondre(corps([[0.03, 0.02, 0.045, 0.045], [-0.04, 0.05, 0.05, 0.052], [-0.11, 0.035, 0.026, 0.028]], 6), ...[-1, 1].map((s) => mis(corps([[0, 0, 0.014, 0.008], [0.06, 0, 0.018, 0.008], [0.12, 0, 0.005, 0.004]], 4), s * 0.022, 0.09, -0.02, -1.25, s * 0.25))),
     patte: patte(0.03, 0.016, 0.09, 0xe4ddd2) }) },
+  // Biche : plus grande et plus haute que le chevreuil, long cou, grandes oreilles, miroir clair à la croupe, sans bois
+  biche: { cou: [1.2, -0.55], hanche: 0.84, x: 0.13, av: -0.46, ar: 0.5, L: 0.84, brout: 1.6, geos: () => ({
+    corps: fondre(corps([[-0.7, 1.08, 0.1, 0.16], [-0.54, 1.05, 0.2, 0.27], [-0.12, 1.03, 0.22, 0.26], [0.34, 1.09, 0.22, 0.26], [0.6, 1.14, 0.18, 0.22], [0.72, 1.13, 0.09, 0.14]], 9, (_x, y, z) => (z > 0.66 ? 0xfff0d8 : y < 0.86 ? 0xeadcc8 : 0xffffff)), mis(petit(0.035, 0.03, 0.13, 0xfff6e8), 0, 1.12, 0.77, 1.2)),
+    tete: fondre(corps([[0.08, -0.08, 0.11, 0.18], [-0.12, 0.14, 0.075, 0.13], [-0.27, 0.36, 0.062, 0.09]], 8), corps([[-0.18, 0.42, 0.06, 0.068], [-0.3, 0.41, 0.074, 0.08], [-0.48, 0.34, 0.042, 0.047], [-0.56, 0.32, 0.028, 0.032]], 8, (_x, _y, z) => (z < -0.51 ? 0x1c1613 : z < -0.45 ? 0xf1e4cd : 0xffffff)),
+      ...[-1, 1].flatMap((s) => [mis(corps([[0, 0, 0.035, 0.018], [0.11, 0, 0.05, 0.018], [0.23, 0, 0.006, 0.006]], 5, uni(0xd8c4a8)), s * 0.06, 0.47, -0.22, -1.15, s * 0.75), mis(petit(0.014, 0.016, 0.022, 0x14110f, 4), s * 0.07, 0.43, -0.34)])),
+    patte: patte(0.078, 0.027, 0.84, 0x221b17) }) },
+  // Sanglier : trapu, épaules hautes, hure longue au groin plat, crête de soies, pattes courtes
+  sanglier: { cou: [0.66, -0.42], hanche: 0.4, x: 0.15, av: -0.3, ar: 0.36, L: 0.4, brout: 0.6, geos: () => ({
+    corps: fondre(corps([[-0.55, 0.68, 0.17, 0.2], [-0.4, 0.69, 0.27, 0.32], [-0.14, 0.66, 0.28, 0.33], [0.18, 0.6, 0.25, 0.27], [0.46, 0.58, 0.21, 0.23], [0.6, 0.58, 0.09, 0.11]], 9, (_x, y) => (y > 0.8 ? 0xb9b0a6 : y < 0.45 ? 0x8a8078 : 0xffffff)),
+      mis(corps([[-0.45, 0, 0.012, 0.02], [-0.2, 0.05, 0.035, 0.09], [0.2, 0, 0.025, 0.06], [0.45, -0.07, 0.008, 0.015]], 5, uni(0x2a221d)), 0, 0.96, -0.05, 0.08), mis(corps([[0, 0, 0.022, 0.022], [0.22, 0, 0.008, 0.008]], 4, uni(0x2a221d)), 0, 0.68, 0.57, 1.0)),
+    tete: fondre(corps([[0.1, 0, 0.21, 0.25], [-0.1, 0.02, 0.17, 0.21], [-0.28, -0.04, 0.11, 0.13], [-0.46, -0.1, 0.065, 0.072], [-0.5, -0.11, 0.062, 0.066]], 8, (_x, _y, z) => (z < -0.3 ? 0x8f847a : 0xffffff)), corps([[-0.49, -0.11, 0.07, 0.066], [-0.53, -0.11, 0.07, 0.066]], 8, uni(0x6d5752)),
+      ...[-1, 1].flatMap((s) => [mis(corps([[0, 0, 0.05, 0.022], [0.07, 0, 0.038, 0.016], [0.13, 0, 0.005, 0.004]], 4, uni(0x4a3d34)), s * 0.12, 0.17, -0.04, -1.3, s * 0.55), mis(petit(0.013, 0.013, 0.018, 0x0c0a09, 4), s * 0.12, 0.08, -0.22), mis(corps([[0, 0, 0.012, 0.012], [0.07, 0, 0.003, 0.003]], 4, uni(0xe8dfc8)), s * 0.072, -0.13, -0.4, -1.1, s * 0.6)])),
+    patte: patte(0.085, 0.035, 0.4, 0x14100e) }) },
 };
-const ROBES: Record<Animal, readonly number[]> = { vache: [0xf4efe6, 0xf4efe6, 0xa8683c, 0xc98e55, 0xe6d3b0, 0x4a3830], cheval: [0x7a4a2c, 0x9a6236, 0x4b3326, 0xcfc8bd, 0xb58a56, 0x2f2825], mouton: [0xeee8da, 0xe4dcca, 0xf3efe5, 0xd8cdb8], chevreuil: [0xa9713f, 0x9a6638, 0xb27c49], lapin: [0x9b8468, 0x86725c, 0xb29a7c] };
+const ROBES: Record<Animal, readonly number[]> = { vache: [0xf4efe6, 0xf4efe6, 0xa8683c, 0xc98e55, 0xe6d3b0, 0x4a3830], cheval: [0x7a4a2c, 0x9a6236, 0x4b3326, 0xcfc8bd, 0xb58a56, 0x2f2825], mouton: [0xeee8da, 0xe4dcca, 0xf3efe5, 0xd8cdb8], chevreuil: [0xa9713f, 0x9a6638, 0xb27c49], lapin: [0x9b8468, 0x86725c, 0xb29a7c], biche: [0x6e4526, 0x65472f, 0x77502f], sanglier: [0x1f1916, 0x191615, 0x261d18] };
 const TEINTES: Record<SorteOiseau, number> = { mouette: 0xf4f5f6, corbeau: 0x1d1e24, passereau: 0x4a4038, rapace: 0x6e4e34 }, TAILLES: Record<SorteOiseau, number> = { mouette: 1.05, corbeau: 0.86, passereau: 0.42, rapace: 1.5 };
 
 type Lot = Record<"corps" | "tete" | "patte", THREE.InstancedMesh>;
@@ -98,5 +111,21 @@ export class ModeleAnimaux {
     if (q.sorte === "mouette") this.c.setHex(0xc4cad0);
     for (const s of [-1, 1]) { o.position.set(s * 0.03, 0.03, -0.02); o.rotation.set(0, s * (1 - q.ouvert) * -1.35, s * (q.aile * q.ouvert - (1 - q.ouvert) * 0.35), "YXZ"); o.scale.set(s * (0.45 + 0.55 * q.ouvert), 1, 1); o.updateMatrix(); this.mettre(this.aile, B.multiplyMatrices(M, o.matrix)); }
     o.scale.set(1, 1, 1);
+  }
+}
+
+/** Yeux d'une bête qui renvoient les phares : points d'une taille fixe à l'écran, visibles de très loin, hors brouillard. */
+export class YeuxGibier {
+  readonly points: THREE.Points; private l: number[] = [];
+  constructor(max = 12) {
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xd8ffb0, size: 2.5, sizeAttenuation: false, fog: false, toneMapped: false })); this.points.frustumCulled = false; this.points.visible = false;
+  }
+  /** `lire` remplit [x, y, z, …] ; `null` sans phares ou de jour. */
+  suivre(lire: ((out: number[]) => number[]) | null) {
+    const a = this.points.geometry.getAttribute("position") as THREE.BufferAttribute, l = lire ? lire(this.l) : [], n = Math.min(a.count, l.length / 3);
+    this.points.visible = n > 0; if (!n) return;
+    for (let i = 0; i < n * 3; i++) (a.array as Float32Array)[i] = l[i];
+    a.needsUpdate = true; this.points.geometry.setDrawRange(0, n);
   }
 }

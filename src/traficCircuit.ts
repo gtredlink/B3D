@@ -22,7 +22,7 @@ import { voitureParId } from "./voitures.ts";
 /** Présence de chaque véhicule : surtout des sportives, quelques autos de tous les jours, une familiale égarée. */
 export const PLATEAU: Readonly<Record<string, number>> = {
   gti: 8, gti7: 6, zephyr_r: 7, gt3rs: 8, m4: 6, isar343: 5, mx: 5, coupe: 5, rallye: 4, brise: 3, heritage: 3, avant_rs: 3, quadri: 3, altair: 3, stingray: 2, supercar: 2, belcanto: 1, kitsune_370: 2, kaminari: 2, godai34: 1, s16: 2, griffe19: 2, swift: 2,
-  berline_l6: 2, citadine: 2, fjord: 1, eclair_sr: 1, tribu: 1,
+  berline_l6: 2, citadine: 2, fjord: 1, eclair_sr: 1, arc_perf: 1, tribu: 1,
   supersport600: 4, sportive: 4, triple: 3, panigale_v4: 2, roadster: 2, hayase900: 2, gt: 1, hyper950: 1,
 };
 /** Autos ordinaires : leurs conducteurs découvrent le circuit. */
@@ -308,7 +308,8 @@ export class TraficCircuit {
     const maxi = Math.min(pousseEff, long - roule) - pente, mini = -Math.min(l.frein * (N / G) * q * (herbe ? 0.4 : 1), Infinity) - l.air * v * v - pente, a = borne((vise - v) / 0.25, Math.min(mini, maxi), maxi);
     o.freine = a < -roule - pente - 0.6 || v < 0.3; o.vit = Math.max(0, v + a * dt); o.klaxon = 0;
     // Glissement d'un côté à l'autre : souple, et borné par ce qui reste d'adhérence.
-    const large = ia.hors ? c.demi[i] + 1.15 : Math.max(0.1, c.demi[i] - o.dl - 0.12), L0 = this.ligneDe(k, i), but = borne(st.tenu ?? L0 + st.vise, -large, large) - L0, L1 = this.ligneDe(k, i + 1), tenu = st.tenu !== null, glisse = tenu ? (-(L1 - L0) / c.pas) * v : 0, ramene = tenu ? (-(L1 - 2 * L0 + this.ligneDe(k, i + this.n - 1)) / c.pas ** 2) * v * v : 0, reste = Math.max(0.5, Math.min(2.8, Math.sqrt(Math.max(0, adh * adh - lat * lat)) * 0.45)), w = v < 4 ? 0.6 : tenu ? 1.9 : 1.5, pris = v * v * t.k[i] + G * P.devers, fa = borne(ramene + borne(w * w * (but - st.e) - 2 * w * (st.ev - glisse), -reste, reste), Math.min(0, -adh - pris), Math.max(0, adh - pris));
+    // S'il file vers l'extérieur de la piste, il se rattrape plus fermement, toujours dans la limite des pneus.
+    const large = ia.hors ? c.demi[i] + 1.15 : Math.max(0.1, c.demi[i] - o.dl - 0.12), L0 = this.ligneDe(k, i), but = borne(st.tenu ?? L0 + st.vise, -large, large) - L0, L1 = this.ligneDe(k, i + 1), tenu = st.tenu !== null, glisse = tenu ? (-(L1 - L0) / c.pas) * v : 0, ramene = tenu ? (-(L1 - 2 * L0 + this.ligneDe(k, i + this.n - 1)) / c.pas ** 2) * v * v : 0, file = !ia.hors && st.ev * (o.d + st.ev * 1.5) > 0 && Math.abs(o.d + st.ev * 1.5) > c.demi[i], reste = file ? Math.max(4, adh * 0.6) : Math.max(0.5, Math.min(2.8, Math.sqrt(Math.max(0, adh * adh - lat * lat)) * 0.45)), w = v < 4 ? 0.6 : tenu ? 1.9 : 1.5, pris = v * v * t.k[i] + G * P.devers, fa = borne(ramene + borne(w * w * (but - st.e) - 2 * w * (st.ev - glisse), -reste, reste), Math.min(0, -adh - pris), Math.max(0, adh - pris));
     st.ev = v < 0.4 ? 0 : borne(st.ev + fa * dt, -0.16 * v, 0.16 * v); st.e += st.ev * dt;
     const moyen = (v + o.vit) / 2, s = o.s + (Math.sqrt(Math.max(0, moyen * moyen - st.ev * st.ev)) * dt) / Math.max(0.5, 1 - P.courbure * o.d);
     o.s = s >= this.longueur ? s - this.longueur : s; st.i = this.rang(o.s); this.situer(k, dt);

@@ -59,10 +59,11 @@ export class Trajet {
   surBatterie(v: Vehicule): number | null {
     const p = priseDe(v);
     if (!p || v.consoFacteur <= 0) return null;
-    return (p.utiles / (Math.max(consoType(v, true) * 0.4, (this.eVe / this.mVe) * 1e5) * v.consoFacteur)) * 100;
+    const type = consoType(v, true), conso = this.mVe ? Math.max(type * 0.4, (this.eVe / this.mVe) * 1e5) : type;
+    return (p.utiles / (conso * v.consoFacteur)) * 100;
   }
   private surEssence(v: Vehicule): number {
-    const conso = Math.max(consoType(v) * 0.3, (this.eRecent / this.mRecent) * 1e5);
+    const type = consoType(v), conso = this.mRecent ? Math.max(type * 0.3, (this.eRecent / this.mRecent) * 1e5) : type; // jeu repris en pause : rien n'a encore roulé
     return (v.carburant / (conso * v.consoFacteur)) * 100;
   }
 }
