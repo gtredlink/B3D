@@ -54,3 +54,13 @@ export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
   if (/mono/.test(a)) return v("mono", 1);
   return v("i4", 4);
 }
+
+/**
+ * Force du turbo à l'oreille : 1 pour un petit moteur courant, bientôt 2 pour une grosse sportive. Elle se déduit de la fiche, donc de la motorisation
+ * choisie ; seule une fiche au son particulier (gros turbo d'époque sans soupape) la fixe elle-même, au-delà de 2. 0 sans turbo.
+ */
+export function voixTurbo(f: { architecture: string; typeSon?: string; turbo?: { boost: number; voix?: number }; couple: readonly (readonly [number, number])[] }): number {
+  if (!f.turbo) return 0; if (f.turbo.voix) return f.turbo.voix;
+  const ch = Math.max(...f.couple.map(([n, c]) => (n * c) / 7023.5)), arriere = /arrière|flat-6/i.test(f.architecture), diesel = f.typeSon === "diesel";
+  return diesel ? Math.min(1.5, 0.9 + ch / 500) : Math.min(1.95, 1.12 + Math.max(0, ch - 90) / 640 + (arriere ? 0.3 : 0));
+}

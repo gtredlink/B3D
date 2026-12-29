@@ -7,8 +7,17 @@ const appui = (b: GamepadButton | undefined) => (b ? (b.value > 0 ? b.value : b.
 
 /** Course de gâchette vers dose de gaz ou de frein : petite zone morte, puis début doux et fond avant la butée. */
 export const doserGachette = (v: number) => (v < 0.05 ? 0 : Math.min(1, (v - 0.05) / 0.9) ** 1.35);
-/** Stick vers direction : précis autour du centre, plein braquage en butée. `sens` : 0,5 calme, 1 normal, 1,6 vif. */
-export const doserStick = (v: number, sens = 1) => { const x = Math.min(1, Math.max(0, Math.abs(v) - 0.09) / 0.87); return Math.sign(v) * x ** (2.2 / sens); };
+/** Part d'assagissement de la direction selon l'allure (m/s) : 0 jusqu'à 25 km/h, 1 dès 130. Une vraie direction s'alourdit et une moto résiste par l'effet de ses roues ; un stick, non. */
+export const assagir = (u: number) => { const t = Math.min(1, Math.max(0, (Math.abs(u) - 7) / 29)); return t * t * (3 - 2 * t); };
+/**
+ * Stick vers direction : précis autour du centre, plein braquage en butée à toute allure. `sens` : 0,5 calme, 1 normal, 1,6 vif.
+ * Vive en manœuvre, la réponse se calme autour du centre à mesure que l'on va vite.
+ */
+export const doserStick = (v: number, sens = 1, u = 0) => { const x = Math.min(1, Math.max(0, Math.abs(v) - 0.1) / 0.86); return Math.sign(v) * x ** ((2.1 + 0.8 * assagir(u)) / sens); };
+/** Curseur tactile et inclinaison : même principe, plus léger, le geste étant déjà ample. */
+export const calmerDirection = (x: number, u: number) => Math.sign(x) * Math.abs(x) ** (1 + 0.3 * assagir(u));
+/** Vitesse de la main (1/s) vers le braquage puis au retour, à la manette. */
+export const mainStick = (sens: number, u: number): [number, number] => [(3.6 + 2 * sens) * (1 - 0.4 * assagir(u)), 7 * (1 - 0.15 * assagir(u))];
 /** Gâchette de frein : les quatre cinquièmes de la course dosent un freinage appuyé, seule la fin de course atteint la limite des pneus. */
 /**
  * Frein au clavier sur un modèle sans antiblocage : la touche est tout ou rien, la main ne l'est pas. Elle va au plus fort de ce qui tient sans bloquer (`tenable`),

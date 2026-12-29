@@ -57,7 +57,7 @@ const PROFILS: Record<string, Profil> = {
     portions: [[0, "Ligne droite du Départ", 180], [228, "Esses de la Haute Forêt", 120], [1403, "Les Grands Chênes", 120], [1997, "Crête de l'Envol", 180], [3028, "La Croix Blanche", 200], [3784, "Virage du Comte", 100], [4167, "La Plongée", 200], [5028, "La Forêt Basse", 110], [5530, "Le Pré aux Merles", 150], [6239, "Descente du Moulin", 100], [7677, "Le Pont du Village", 140], [8568, "La Vieille Mine", 130], [9330, "Le Grand Chaudron", 190], [11159, "Montée du Cloître", 120], [12041, "La Cuvette", 70], [12193, "Le Haut Sommet", 110], [13311, "Côte aux Genêts", 130], [14204, "Virages de la Fontaine", 120], [14877, "Le Jardin des Bosses", 160], [15903, "Les Grands S", 180], [16337, "Queue d'Aronde", 110], [16828, "La Petite Cuvette", 80], [17208, "Virage des Trois Croix", 140], [17897, "La Grande Ligne Droite", 260], [20062, "La Compression", 200], [20352, "Chicane du Retour", 90]],
     ligne: 125, secteurs: [5028, 9330, 14204],
     cuvettes: [{ s0: 12035, s1: 12215, cote: -1, d0: 1.5, d1: 5.2 }, { s0: 16985, s1: 17078, cote: -1, d0: 1.5, d1: 4 }],
-    aires: [{ genre: "station", s: 18978, cote: 1, nom: "Station de la Sortie" }, { genre: "garage", s: 19085, cote: 1, nom: "Garage AD de la Boucle" }],
+    aires: [{ genre: "station", s: 18978, cote: 1, nom: "Station de la Sortie" }, { genre: "garage", s: 19085, cote: 1, nom: "Stands" }],
   },
   // Circuit du Vermandois (tracé complet 2014 près de Saint-Quentin, sens horaire)
   vermandois: {

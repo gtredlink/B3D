@@ -152,8 +152,9 @@ export class Energie {
     if (this.options.pedale && (sens > 0 ? !this.pedale && this.niveau === this.options.retenue.length - 1 : this.pedale)) return this.basculerPedale();
     return this.changerNiveau(sens);
   }
-  /** Bouton : niveau suivant. Une pédale est au-dessus de tous les niveaux : choisir un niveau la coupe, sinon l'appui ne changerait rien. */
+  /** Bouton unique : niveau suivant, puis la conduite à une pédale après le plus fort, puis retour au plus faible. */
   niveauSuivant(): string {
+    if (this.options.pedale && !this.pedale && this.niveau === this.options.retenue.length - 1) return this.basculerPedale();
     this.niveau = this.pedale ? 0 : (this.niveau + 1) % this.options.retenue.length; this.pedale = false;
     return this.options.retenue[this.niveau].nom;
   }
@@ -175,7 +176,7 @@ export class Energie {
     return this.decel;
   }
   /** Une pédale : à l'arrêt, les freins tiennent la voiture, même en côte. */
-  tenirArret(u: number, pedale: number): number { return this.pedale && pedale < 0.02 ? 0.35 * (1 - lisse(0.3, 0.9, Math.abs(u))) : 0; }
+  tenirArret(u: number, pedale: number): number { return this.pedale && pedale < 0.02 ? (this.plafond < Infinity ? 0.1 : 0.35) * (1 - lisse(0.3, 0.9, Math.abs(u))) : 0; }
   oublier() { this.decel = 0; }
 
   exporter(): ReglageEnergie { return { mode: this.mode === "ve" ? this.avant : this.mode, niveau: this.niveau, pedale: this.pedale, sur: this.options.retenue.length, ...(this.options.sources ? { source: this.source === "auto" ? "auto" as const : "ve" as const } : {}) }; }

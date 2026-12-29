@@ -96,7 +96,7 @@ export interface Vehicule {
   readonly fiche: {
     id: string; nom: string; categorie: string; architecture: string; description: string;
     masse: number; cgHauteur: number; rupteur: number; zoneRouge?: number;
-    typeSon: TypeSonMoteur; electrique?: boolean; turbo?: SpecTurbo;
+    typeSon: TypeSonMoteur; electrique?: boolean; turbo?: SpecTurbo; couple: readonly (readonly [number, number])[];
   };
   /** Encombrement au sol et inertie, pour les chocs. */
   readonly gabarit: { demiLargeur: number; demiLongueur: number; inertie: number; coin?: readonly [number, number] };

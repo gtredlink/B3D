@@ -51,8 +51,8 @@ const TEMPERAMENTS: Record<string, SpecPetarades> = {
 };
 /** Motos : carburateurs d'époque, sportives, gros monos et bicylindres. Les petites cylindrées, les routières et les deux-temps restent sages. */
 const MOTOS_A_FLAMMES: Record<string, SpecPetarades> = {};
-for (const id of ["quatuor750", "goeland900", "caravane750", "guepier600", "primadonna"]) MOTOS_A_FLAMMES[id] = CARBURATEURS;
-for (const id of ["sportive", "r1_cp4", "panigale_v4", "pelerin", "gypaete", "hobereau", "circaete", "aspic", "supersport600", "daytona", "hayase900", "triple", "guepard", "bourdon", "milan900"]) MOTOS_A_FLAMMES[id] = SPORTIVE;
+for (const id of ["quatuor750", "goeland900", "caravane750", "guepier600", "primadonna", "cormoran750", "albatros1100"]) MOTOS_A_FLAMMES[id] = CARBURATEURS;
+for (const id of ["sportive", "r1_cp4", "panigale_v4", "pelerin", "gypaete", "hobereau", "circaete", "aspic", "supersport600", "daytona", "hayase900", "triple", "guepard", "bourdon", "milan900", "tiercelet650"]) MOTOS_A_FLAMMES[id] = SPORTIVE;
 MOTOS_A_FLAMMES.ouragan = { ...SPORTIVE, force: 0.5, chance: 0.22, passage: 0.18, flamme: 0.8 };
 for (const id of ["supermotard", "chacal", "loup1290", "gipfel990", "hyper950", "mono500", "butor500", "roadster", "autour", "merle", "vagabonde", "trail", "brightway", "fleetway", "coyote", "custom", "mammouth", "goliath", "luchs1200"]) MOTOS_A_FLAMMES[id] = GROS_COUPS;
 const TEMPERAMENTS_SPORT: Record<string, SpecPetarades> = {

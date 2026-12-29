@@ -71,6 +71,8 @@ const NOMS_MOTOS: Record<string, string> = {
   coyote: "Hawkridge|Coyote 883", mammouth: "Hawkridge|Mammoth 1900", hibou: "Hawkridge|Owl 1800", electrique: "Zélane|Volute", etincelle: "Zélane|Étincelle 11 kW",
   energica: "Estravolta|Eclissi", butor500: "Tournemire|Butor 500",
   nagare560: "Yukimori|Nagare 560", milan900: "Kazahiro|Milan 900", courlis500: "Harukaze|Courlis 500", luchs1200: "Brennwald|Luchs 1200",
+  sapajou125: "Harukaze|Sapajou 125", lutin125: "Harukaze|Lutin 125", tiercelet650: "Harukaze|Tiercelet 650",
+  cormoran750: "Shiranami|Cormoran 750", albatros1100: "Shiranami|Albatros 1100", sterne800: "Shiranami|Sterne 800", fulmar800: "Shiranami|Fulmar 800",
 };
 
 /** Pose `nom` (complet), `marque` et `modele` sur les fiches ; une fiche oubliée garde son nom et se voit au test. */

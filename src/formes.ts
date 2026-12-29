@@ -76,7 +76,8 @@ export class Atelier {
     return this.ajouter(g, couleur);
   }
   get vide() { return !this.parts.length; }
-  geometrie() { return mergeGeometries(this.parts)!; }
+  /** Null (malgré le type) si rien n'a été ajouté : une tuile de lieu réel peut n'avoir ni pont ni trottoir. */
+  geometrie() { return this.parts.length ? mergeGeometries(this.parts)! : (null as unknown as THREE.BufferGeometry); }
   maillage() {
     const m = new THREE.Mesh(this.geometrie(), MATIERE);
     m.castShadow = m.receiveShadow = true;

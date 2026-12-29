@@ -63,12 +63,14 @@ export function anomaliesFiche(f: Fiche): string[] {
   }
   const v = vitesses(f), haut = v.rapports[v.rapports.length - 1];
   if (!elec) dire(haut > v.air * 0.8, `dernier rapport trop court : rupteur à ${haut.toFixed(0)} km/h pour ${v.air.toFixed(0)} km/h possibles`);
-  if (!elec) dire(v.rapports[0] > (moto ? 38 : lourd ? 12 : 28) && v.rapports[0] < (moto ? 175 : 140), `première : ${v.rapports[0].toFixed(0)} km/h au rupteur`);
+  // Les minis à roues de 12 pouces (rayon sous 26 cm) sont plus courtes, au réservoir plus petit et à la première plus courte.
+  const mini = moto && f.rayonArriere < 0.26;
+  if (!elec) dire(v.rapports[0] > (mini ? 34 : moto ? 38 : lourd ? 12 : 28) && v.rapports[0] < (moto ? 175 : 140), `première : ${v.rapports[0].toFixed(0)} km/h au rupteur`);
   if (moto) {
     const m = f as FicheMoto;
-    dire(m.masse >= 90 && m.masse <= 430, `masse ${m.masse} kg`); dire(m.empattement >= 1.25 && m.empattement <= 1.75, `empattement ${m.empattement}`);
+    dire(m.masse >= 90 && m.masse <= 430, `masse ${m.masse} kg`); dire(m.empattement >= (mini ? 1.14 : 1.25) && m.empattement <= 1.75, `empattement ${m.empattement}`);
     dire(m.angleColonne > 0.37 && m.angleColonne < 0.6, `angle de colonne ${m.angleColonne}`); dire(m.chasse > 0.07 && m.chasse < 0.19, `chasse ${m.chasse}`);
   } else { const q = f as FicheVoiture; dire(q.empattement / q.longueur > (q.bus ? 0.48 : 0.5) && q.empattement / q.longueur < 0.75, `empattement ${q.empattement} pour ${q.longueur} m de long`); dire(q.masse > 380 && q.masse < (lourd ? 14000 : 3600), `masse ${q.masse} kg`); }
-  if (!elec) dire(f.reservoir >= (moto ? 7 : 25) && f.reservoir <= (moto ? 30 : lourd ? 320 : 140), `réservoir ${f.reservoir} L`);
+  if (!elec) dire(f.reservoir >= (mini ? 5 : moto ? 7 : 25) && f.reservoir <= (moto ? 30 : lourd ? 320 : 140), `réservoir ${f.reservoir} L`);
   return out;
 }

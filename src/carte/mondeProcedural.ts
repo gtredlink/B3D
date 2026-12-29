@@ -69,8 +69,8 @@ export interface ZoneRect {
   zMax: number;
 }
 
-export function empriseVille(donnees: Pick<DonneesMonde, "noeuds" | "reel">): ZoneRect {
-  if (donnees.reel) return { xMin: 1e7, xMax: 1e7, zMin: 1e7, zMax: 1e7 }; // pas d'esplanade
+export function empriseVille(donnees: Pick<DonneesMonde, "noeuds" | "reel" | "explo">): ZoneRect {
+  if (donnees.reel || donnees.explo) return { xMin: 1e7, xMax: 1e7, zMin: 1e7, zMax: 1e7 }; // pas d'esplanade
   const n0 = donnees.noeuds[0];
   const n8 = donnees.noeuds[8];
   if (!n0 || !n8) return { xMin: -660, xMax: 660, zMin: 560, zMax: 1840 };
@@ -126,11 +126,6 @@ function creerBruit(seed: number) {
     return s / norm;
   };
   return { fbm, bruit2 };
-}
-
-function catmull(a: number, b: number, c: number, d: number, t: number) {
-  const t2 = t * t, t3 = t2 * t;
-  return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
 }
 
 /** Crée le relief multi-biomes continu de l'île (~121 km²) avec plateau plat urbain, Autodrome et baie du Viaduc. */
@@ -1923,9 +1918,14 @@ const REMBLAI = 620;
 const BANDE_CREUX = 14.5; // > diagonale d'une maille de terrain de 10 m
 
 export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => boolean = () => false): Carte {
+  const g = etapesCarteMonde(donnees, estMouille); for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** La même construction, par petites étapes : la zone glissante en fait quelques-unes par image, sans figer l'écran. */
+export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boolean = () => false): Generator<void, Carte> {
+  const explo = donnees.explo;
   const cellRoute = 45, reel = donnees.reel, estKart = Boolean(reel?.trace.karting), amg = reel?.trace.karting ?? reel?.trace.abords, karting = amg ? new SolKarting(amg) : null, aire = reel?.touriste;
   // Carte réelle : relief déjà conforme aux routes et terrain à mailles de 5 m, donc raccords courts et creux minime.
-  const PLAT = reel ? 1.6 : 4, RACCORD = reel ? 9 : 24, CREUX = reel ? CREUX_REEL : CREUX_TERRAIN, bandeCreux = reel ? 9.6 : BANDE_CREUX;
+  const serre = Boolean(reel || explo), PLAT = serre ? 1.6 : 4, RACCORD = serre ? 9 : 24, CREUX_BASE = serre ? CREUX_REEL : CREUX_TERRAIN, bandeBase = serre ? 9.6 : BANDE_CREUX;
   const grilleRoutes = new Map<number, SegIndex[]>(), cleRoute = (cx: number, cz: number) => (cx + 4096) * 8192 + cz + 4096;
   const profonde = (r: TronconRoute, i: number) => { for (const t of [r.surLargeurD, r.surLargeurG]) if (t) for (let k = Math.max(0, i - 14); k <= i + 14 && k < t.length; k++) if (t[k] > 14) return true; return false; };
   donnees.routes.forEach((r, rIdx) => {
@@ -2220,7 +2220,8 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
 
   // Trottoirs : une travée (2 points) porte un trottoir si elle est hors plateau, hors bretelle et loin de toute autre chaussée
   for (const r of donnees.routes) {
-    if (!estRueUrbaine(r.id) || r.niveau !== 0) continue;
+    yield;
+    if (r.voisine || !estRueUrbaine(r.id) || r.niveau !== 0) continue;
     const n = r.points.length, total = r.points[n - 1].s, demi = r.largeur / 2;
     const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
     for (const c of [-1, 1]) {
@@ -2249,11 +2250,12 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   const remblais = donnees.noeuds.filter((n) => culees.has(n.id) && donnees.routes.some((r) => r.terrePlein && r.niveau === 0 && (r.noeudDepart === n.id || r.noeudArrivee === n.id))).map((n) => ({ x: n.x, z: n.z }));
   const enRemblai = (x: number, z: number, marge = 0) => remblais.some((n) => Math.abs(n.x - x) < REMBLAI + marge && Math.abs(n.z - z) < REMBLAI + marge);
   /** Sommet du terrain rendu : sol physique, abaissé partout où une maille peut passer sous une chaussée. */
-  const hauteurTerrainRendu = (x: number, z: number): number => {
-    const res = projeterTout(x, z);
+  const hauteurTerrainRendu = (x: number, z: number, maille = 0): number => {
+    // Mailles lâches (terrain lointain des tuiles) : le creux s'élargit d'autant.
+    const res = projeterTout(x, z), bandeCreux = maille ? Math.max(bandeBase, maille * 1.42) : bandeBase, CREUX = maille ? Math.max(CREUX_BASE, maille * 0.03) : CREUX_BASE;
     const sol = hauteurSol(x, z, res, -Infinity); // toujours le sol, jamais le tablier d'un ouvrage
     let y = sol, plafond = Infinity;
-    for (const h of res.near) {
+    for (const h of maille > 15 ? res.tous.values() : res.near) {
       if (h.route.niveau > 0 || h.distBord >= bandeCreux) continue;
       const s = surfaceDe(h);
       if (s < plafond) plafond = s;
@@ -2288,7 +2290,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     for (let jz = 0; jz < n; jz++) for (let ix = 0; ix < n; ix++) {
       const x = -TAILLE_HORIZON / 2 + ix * pas, z = -TAILLE_HORIZON / 2 + jz * pas;
       const h = donnees.hauteurNaturelle(x, z), res = projeterTout(x, z);
-      ys[jz * n + ix] = (res.best || dansVille(x, z, 30) ? Math.min(h, hauteurSol(x, z, res)) : h) - (reel ? 4 : 12); // loin de tout, le relief seul
+      ys[jz * n + ix] = (res.best || dansVille(x, z, 30) ? Math.min(h, hauteurSol(x, z, res)) : h) - (serre ? 4 : 12); // loin de tout, le relief seul
     }
     // Là où l'interpolation à 140 m passerait à moins de 8 m sous une chaussée, on abaisse les 4 sommets de la seule
     // maille concernée, et seulement de ce qui manque : le relief lointain reste en place partout ailleurs.
@@ -2299,7 +2301,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       const fx = lx - ix, fz = lz - jz, k = jz * n + ix;
       const a = ys[k], b = ys[k + 1], c = ys[k + n], e = ys[k + n + 1];
       const h = fx + fz <= 1 ? a + fx * (b - a) + fz * (c - a) : e + (1 - fx) * (c - e) + (1 - fz) * (b - e);
-      const trop = h - (y - (reel ? 3 : 8));
+      const trop = h - (y - (serre ? 3 : 8));
       if (trop > 0) { ys[k] -= trop; ys[k + 1] -= trop; ys[k + n] -= trop; ys[k + n + 1] -= trop; }
     };
     for (let passe = 0; passe < 3; passe++) {
@@ -2331,7 +2333,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   const acces = [
     ...donnees.stations.map((q) => ({ x: q.x, z: q.z, r: 34 })), ...donnees.garages.map((q) => ({ x: q.x, z: q.z, r: 30 })),
     ...[...(donnees.concessions ?? []), ...(donnees.parcs ?? [])].map((q) => ({ x: q.x, z: q.z, r: 46 })),
-    ...donnees.relais.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...donnees.lieux.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...(reel ? [] : donnees.batiments.map((q) => ({ x: q.x, z: q.z, r: 16, bati: Math.hypot(q.largeur, q.profondeur) / 2 + 1 }))),
+    ...donnees.relais.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...donnees.lieux.map((q) => ({ x: q.x, z: q.z, r: 22 })), ...(serre ? [] : donnees.batiments.map((q) => ({ x: q.x, z: q.z, r: 16, bati: Math.hypot(q.largeur, q.profondeur) / 2 + 1 }))),
   ] as { x: number; z: number; r: number; bati?: number }[];
   // Rangés par cases de 40 m : les glissières interrogent ces milliers de lieux à chaque travée.
   const casesAcces = new Map<number, typeof acces>(), caseDe = (ix: number, iz: number) => ix * 65536 + iz;
@@ -2386,7 +2388,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
         else {
           // Sortie d'agglomération : le 80 revient de lui-même. Après une section limitée : fin de limitation. Sinon, rappel sur les vraies routes.
           const autres = new Set(avant.filter((q) => !q.agglo && !q.bretelle).map((q) => limiteLegale(q)!)), une = autres.size === 1 ? [...autres][0] : 0;
-          if (limite === 80 && !quitte && une && une !== 80 && une < 130) poses.push({ type: "B33", valeur: une });
+          if (limite === 80 && !quitte && [50, 70, 90, 110].includes(une)) poses.push({ type: "B33", valeur: une });
           else if (limite !== 80 ? change || r.importance <= 3 : (change && !quitte) || (!quitte && avant.length > 1 && r.surface === "bitume" && r.importance <= 3 && total > 320)) poses.push(B14);
         }
       }
@@ -2433,6 +2435,8 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     }
   }
   for (const r of donnees.routes) {
+    if (r.voisine) continue;
+    yield;
     const demi = r.largeur / 2, n = r.points.length, total = r.points[n - 1].s;
     const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
     const estVille = estRueUrbaine(r.id), largAcc = r.id.startsWith("circuit-") ? 2.2 : r.surface === "bitume" ? 1.5 : 0.9;
@@ -2561,10 +2565,10 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   if (reel && !estKart) decor.glissieres = railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute, reel.trace.abords?.ouvertures);
 
   // ===== Signalisation de direction, balises de divergent et zébras =====
-  {
+  if (donnees.noeuds.length) {
     const court = (nom: string) => nom.replace(/\s*\(.*\)\s*/g, "").trim();
     const km = (m: number) => (m < 950 ? `${Math.max(100, Math.round(m / 100) * 100)} m` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0).replace(".", ",")} km`);
-    const centre = reel?.centre ?? donnees.noeuds[4], ville = reel?.centre.nom ?? "Port-Azur";
+    const centre = reel?.centre ?? explo?.centre ?? donnees.noeuds[4], ville = reel?.centre.nom ?? explo?.centre.nom ?? "Port-Azur";
     // Bras à prendre, à chaque carrefour, pour rejoindre la ville : plus court chemin depuis elle
     const bras = donnees.noeuds.map(() => [] as { r: TronconRoute; depart: boolean; vers: number; l: number }[]);
     for (const r of donnees.routes) {
@@ -2630,7 +2634,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
       return vues.length ? vues : [ville];
     };
     for (const r of donnees.routes) {
-      if (r.niveau !== 0 || r.surface !== "bitume" || estRueUrbaine(r.id) || r.id.startsWith("circuit-") || r.sensUnique) continue;
+      if (r.voisine || r.niveau !== 0 || r.surface !== "bitume" || estRueUrbaine(r.id) || r.id.startsWith("circuit-") || r.sensUnique) continue;
       const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1), demi = r.largeur / 2;
       if (total < 320 && !r.terrePlein) continue;
       const fond = r.voies >= 4 ? ("bleu" as const) : r.importance <= 2 ? ("vert" as const) : ("blanc" as const);
@@ -2681,7 +2685,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     }
     // Bretelles : zébra dans le nez entre la section courante et la bretelle, balise J5 à la pointe
     for (const r of donnees.routes) {
-      if (!r.sensUnique || reel) continue;
+      if (!r.sensUnique || serre) continue;
       for (const auDepart of [true, false]) {
         const nd = donnees.noeuds[(auDepart ? r.noeudDepart : r.noeudArrivee) ?? -1];
         if (!nd?.voie) continue;
@@ -2731,7 +2735,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
   // ===== Obstacles fixes =====
   const obstacles: Obstacle[] = [];
   for (const r of donnees.routes) {
-    if (r.niveau <= 0) continue;
+    if (r.niveau <= 0 || r.voisine) continue;
     const demi = r.largeur / 2;
     for (let i = 0; i < r.points.length - 1; i += 2) {
       const a = r.points[i], b = r.points[Math.min(r.points.length - 1, i + 2)];
@@ -2796,7 +2800,9 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
 
   const cellObs = 24;
   const grilleObs = new Map<string, Obstacle[]>();
+  let tour = 0;
   for (const o of obstacles) {
+    if (++tour % 400 === 0) yield;
     const { x, z, demi } = centreObstacle(o);
     const x0 = Math.floor((x - demi) / cellObs), x1 = Math.floor((x + demi) / cellObs);
     const z0 = Math.floor((z - demi) / cellObs), z1 = Math.floor((z + demi) / cellObs);
@@ -2818,6 +2824,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const res = projeterTout(x, z);
     if (res.best && res.best.distBord < 20) return res.best.route.zone;
     if (reel) return reel.zoneEn(x, z);
+    if (explo) return explo.zoneEn(x, z);
     if (dansVille(x, z)) return "Port-Azur";
     const b = donnees.lireBiome(x, z);
     if (x * x + z * z > 5600 * 5600 && donnees.rayon > RAYON_MONDE) {
@@ -2864,7 +2871,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     const c = cachePlantes.get(cle);
     if (c) return c;
     const semer = (): PlanteMonde | null => {
-      if (reel) return null; // arbres déjà posés un par un
+      if (serre) return null; // arbres déjà posés un par un
       const bx = ix * PAS_VEG + 24, bz = iz * PAS_VEG + 24;
       const x = bx + (hash2(bx, bz) - 0.5) * PAS_VEG * 0.8;
       const z = bz + (hash2(bz + 17, bx - 13) - 0.5) * PAS_VEG * 0.8;
@@ -3007,7 +3014,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
     zoneEn,
     estDansEau,
     circuit: reel ? { points: reel.circuit, ligne: reel.circuit.points[reel.trace.ligne].s, secteurs: reel.trace.secteurs.map((i) => reel.circuit.points[i].s), karting: reel.trace.karting && { grille: reel.trace.karting.grille.map((g) => placeGrille(reel.circuit, reel.trace.ligne, g)) } } : undefined,
-    touriste: aire, mention: reel?.sources.join(" · "), horsZone: reel?.dehors, superficie: reel?.superficie,
+    touriste: aire, mention: (reel ?? explo)?.sources.join(" · "), horsZone: reel?.dehors, superficie: reel?.superficie,
     lireBiome: (x, z) => donnees.lireBiome(x, z),
     bordRoute,
     hauteurTerrainRendu, enRemblai,

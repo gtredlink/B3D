@@ -17,7 +17,7 @@ const REPERES: Record<string, [number, number, number]> = {
   fleetway: [3.6, 217, 39.5], brightway: [3.6, 220, 39.5], mainate: [6.4, 155, 41.6], rollier: [6.4, 167, 43],
   supersport600: [3.5, 262, 38.5], busard: [3.0, 295, 40.6], gt: [3.3, 245, 42], electrique: [3.8, 194, 41],
   loup1290: [2.9, 280, 39], renard390: [5.5, 168, 40], gipfel990: [3.8, 211, 42],
-  nagare560: [6.5, 167, 41], milan900: [3.2, 234, 40], courlis500: [6.1, 170, 40.5], luchs1200: [3.6, 218, 39.8],
+  nagare560: [6.5, 167, 41], milan900: [3.2, 234, 40], courlis500: [6.1, 170, 40.5], cormoran750: [3.6, 235, 42], albatros1100: [3.2, 252, 41], sterne800: [3.7, 215, 40], fulmar800: [3.7, 225, 40], tiercelet650: [3.8, 232, 39.8], luchs1200: [3.6, 218, 39.8],
 };
 
 function lancer(m: Moto, vitesse: number) {

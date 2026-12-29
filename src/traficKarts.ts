@@ -157,7 +157,6 @@ export class PiloteKart {
   }
 }
 
-export interface EtatKart { v: Voiture; livree: number }
 export class TraficKarts {
   usagers: Usager[] = []; pilotes: PiloteKart[] = [];
   readonly piste: Piste; private sol: LecteurSol; private autour: (x: number, z: number) => Obstacle[];

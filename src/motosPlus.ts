@@ -292,6 +292,63 @@ const MODELES: readonly Modele[] = [
       ralenti: 1100, zoneRouge: 8400, rupteur: 8800, inertieMoteur: 0.034, primaire: 1.737, rapports: [2.375, 1.696, 1.296, 1.065, 0.939, 0.848], finale: 2.91,
       couple: [[0, 48], [1200, 78], [2500, 98], [4000, 108], [5000, 113], [6000, 116], [7250, 106.6], [8000, 92], [8600, 68], [9100, 34]],
     } },
+  // Sept japonaises : deux minis à roues de 12 pouces, les deux premières sportives « cul carré », la paire de 776 cm³ et la 650 à quatre cylindres carénée.
+  { ref: "MONO125", id: "sapajou125", nom: "Sapajou 125", categorie: "125", architecture: "Mono 125 cm³", description: "Mini rétro à gros pneus ballon de 12 pouces : selle épaisse, pot haut chromé, un sourire à chaque feu rouge.", ch: 9.4, masse: 104, grip: 0.96,
+    visuel: { style: "retro500", couleur: 0xf2b418, accent: 0xeceae2, jantes: 0x17181b, piloteCouleur: 0x3b4a5c },
+    plus: {
+      empattement: 1.155, cgHauteur: 0.58, cgArriere: 0.56, angleColonne: 0.436, chasse: 0.082, rayonAvant: 0.248, rayonArriere: 0.256, arrondiPneu: 0.056, angleMax: 0.82, inertieRoueAvant: 0.14, inertieRoueArriere: 0.2,
+      reservoir: 5.6, scx: 0.46, consoSpecifique: 260, freinMoteur: 0.65, freinAvant: 380, freinArriere: 220, coupleEmbrayage: 45,
+      ralenti: 1400, zoneRouge: 8200, rupteur: 8800, inertieMoteur: 0.006, primaire: 3.35, rapports: [2.5, 1.65, 1.29, 1.045, 0.875], finale: 2.71,
+      couple: [[0, 5], [1500, 8.6], [3500, 10.4], [5500, 11], [6750, 9.8], [7500, 8.6], [8500, 6.6], [9200, 4]],
+    } },
+  { ref: "MONO125", id: "lutin125", nom: "Lutin 125", categorie: "125", architecture: "Mono 125 cm³", description: "Mini roadster sur jantes de 12 pouces : 103 kg, fourche inversée, cinq rapports. La moto d'atelier que toute une génération prépare.", ch: 9.8, masse: 103,
+    visuel: { style: "125", couleur: 0xc61f24, accent: 0x17181b, jantes: 0x17181b, piloteCouleur: 0x2b3038 },
+    plus: {
+      empattement: 1.2, cgHauteur: 0.575, cgArriere: 0.585, angleColonne: 0.436, chasse: 0.082, rayonAvant: 0.236, rayonArriere: 0.243, arrondiPneu: 0.054, angleMax: 0.86, inertieRoueAvant: 0.14, inertieRoueArriere: 0.2,
+      reservoir: 6, scx: 0.43, consoSpecifique: 250, freinMoteur: 0.65, freinAvant: 400, freinArriere: 220, coupleEmbrayage: 45,
+      ralenti: 1400, zoneRouge: 8600, rupteur: 9200, inertieMoteur: 0.006, primaire: 3.35, rapports: [2.5, 1.65, 1.29, 1.045, 0.875], finale: 2.53,
+      couple: [[0, 5], [1500, 8.2], [3500, 10], [5750, 10.5], [7250, 9.5], [8000, 8.4], [9000, 6.4], [9600, 4]],
+    } },
+  { ref: "SPORTIVE", id: "cormoran750", nom: "Cormoran 750", categorie: "Youngtimer sportive", architecture: "4 cyl 749 cm³ air-huile", description: "1985 : la première des courses-répliques de série. Cadre aluminium, 176 kg à sec, 100 ch refroidis à l'air et à l'huile, flancs droits et cul carré.", ch: 100, masse: 199, grip: 0.9,
+    visuel: { style: "sportive", couleur: 0xeef0f2, accent: 0x1d3f9c, jantes: 0x17181b, piloteCouleur: 0x1d3f9c },
+    plus: {
+      appuiAero: 0, empattement: 1.43, cgHauteur: 0.6, cgArriere: 0.7, angleColonne: 0.454, chasse: 0.107, rayonAvant: 0.317, rayonArriere: 0.327, angleMax: 0.86, vmaxBride: undefined,
+      reservoir: 19, scx: 0.36, consoSpecifique: 290, freinMoteur: 0.9, freinAvant: 900, freinArriere: 380, coupleEmbrayage: 140,
+      ralenti: 1300, zoneRouge: 11000, rupteur: 11500, inertieMoteur: 0.016, primaire: 1.744, rapports: [2.857, 2.052, 1.652, 1.4, 1.227, 1.095], finale: 2.93,
+      couple: [[0, 20], [2000, 36], [4000, 49], [6000, 60], [8000, 70], [9000, 70.5], [10500, 67], [11000, 61], [12000, 35]],
+    } },
+  { ref: "SPORTIVE", id: "albatros1100", nom: "Albatros 1100", categorie: "Youngtimer sportive", architecture: "4 cyl 1 052 cm³ air-huile", description: "1986 : la recette de la 750 en grand. 130 ch à air et huile, cinq rapports seulement tant le couple suffit, et plus de 260 km/h.", ch: 130, masse: 224, grip: 0.92,
+    visuel: { style: "sportive", couleur: 0x1f47a6, accent: 0xeef0f2, jantes: 0x17181b, piloteCouleur: 0x20242c },
+    plus: {
+      appuiAero: 0, empattement: 1.46, cgHauteur: 0.6, cgArriere: 0.72, angleColonne: 0.454, chasse: 0.116, rayonAvant: 0.317, rayonArriere: 0.334, angleMax: 0.85, vmaxBride: undefined,
+      reservoir: 19, scx: 0.37, consoSpecifique: 295, freinMoteur: 1.0, freinAvant: 1000, freinArriere: 400, coupleEmbrayage: 180,
+      ralenti: 1200, zoneRouge: 10000, rupteur: 10500, inertieMoteur: 0.022, primaire: 1.565, rapports: [2.385, 1.632, 1.25, 1.045, 0.913], finale: 3.0,
+      couple: [[0, 38], [2000, 68], [4000, 86], [6000, 97], [8000, 103], [9500, 96.5], [10000, 87], [10800, 55]],
+    } },
+  { ref: "ROADSTER", id: "sterne800", nom: "Sterne 800", categorie: "Roadster", architecture: "Twin 270° 776 cm³", description: "Roadster bicylindre de 83 ch calé à 270° : couple franc dès les bas régimes, optiques hexagonales empilées et queue effilée.", ch: 83, masse: 202, grip: 1.02,
+    visuel: { style: "roadster", couleur: 0x1666c4, accent: 0x16171a, jantes: 0x1a4f9e, piloteCouleur: 0x22262e },
+    plus: {
+      empattement: 1.465, cgHauteur: 0.61, cgArriere: 0.72, angleColonne: 0.436, chasse: 0.104, rayonAvant: 0.30, rayonArriere: 0.315,
+      reservoir: 14, scx: 0.43, consoSpecifique: 240, freinMoteur: 1.05, freinAvant: 1080, freinArriere: 420, coupleEmbrayage: 130,
+      ralenti: 1300, zoneRouge: 9500, rupteur: 10000, inertieMoteur: 0.018, primaire: 1.675, rapports: [3.071, 2.2, 1.7, 1.416, 1.23, 1.107], finale: 2.764,
+      couple: [[0, 30], [1500, 50], [3000, 66], [4500, 73], [6800, 78], [8500, 68.6], [9500, 57], [10400, 30]],
+    } },
+  { ref: "SUPERSPORT600", id: "fulmar800", nom: "Fulmar 800", categorie: "Sport-GT", architecture: "Twin 270° 776 cm³", description: "La Sterne 800 habillée pour la route : même bicylindre de 83 ch, carénage complet et bracelets sages.", ch: 83, masse: 205, grip: 1.03,
+    visuel: { style: "supersport", couleur: 0x1456c8, accent: 0x16171a, jantes: 0xc4c8ce, piloteCouleur: 0x1c2744 },
+    plus: {
+      empattement: 1.465, cgHauteur: 0.6, cgArriere: 0.715, angleColonne: 0.436, chasse: 0.104, rayonAvant: 0.30, rayonArriere: 0.315,
+      reservoir: 14, scx: 0.36, consoSpecifique: 240, freinMoteur: 1.05, freinAvant: 1080, freinArriere: 420, coupleEmbrayage: 130,
+      ralenti: 1300, zoneRouge: 9500, rupteur: 10000, inertieMoteur: 0.018, primaire: 1.675, rapports: [3.071, 2.2, 1.7, 1.416, 1.23, 1.107], finale: 2.764,
+      couple: [[0, 30], [1500, 50], [3000, 66], [4500, 73], [6800, 78], [8500, 68.6], [9500, 57], [10400, 30]],
+    } },
+  { ref: "SUPERSPORT600", id: "tiercelet650", nom: "Tiercelet 650", categorie: "Supersport", architecture: "4 cyl 649 cm³", description: "Sportive de tous les jours : quatre cylindres de 95 ch qui montent à 12 000 tr/min, double optique à LED et quatre collecteurs à l'air libre.", ch: 95, masse: 211, grip: 1.04,
+    visuel: { style: "supersport", couleur: 0xc4161c, accent: 0xe9e9ec, jantes: 0x18191c, piloteCouleur: 0x26282e },
+    plus: {
+      empattement: 1.45, cgHauteur: 0.6, cgArriere: 0.71, angleColonne: 0.445, chasse: 0.101, rayonAvant: 0.30, rayonArriere: 0.315,
+      reservoir: 15.4, scx: 0.355, consoSpecifique: 255, freinMoteur: 0.9, freinAvant: 1150, freinArriere: 420, coupleEmbrayage: 120,
+      ralenti: 1300, zoneRouge: 12000, rupteur: 12600, inertieMoteur: 0.012, primaire: 1.69, rapports: [3.071, 2.353, 1.889, 1.56, 1.37, 1.214], finale: 2.8,
+      couple: [[0, 22], [1500, 36], [3000, 45], [5000, 52], [7000, 57], [9500, 63], [11000, 60], [12000, 55.6], [13000, 40]],
+    } },
 ];
 
 export const motosDerivees = (refs: Record<Reference, FicheMoto>): FicheMoto[] => MODELES.map((m) => deriver(refs[m.ref], m));

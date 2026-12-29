@@ -6,7 +6,7 @@ import type { LieuTaxi } from "../lieux.ts";
 import type { TronconRoute } from "./types.ts";
 
 /** Ce que la règle regarde d'une route. */
-export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "acces" | "limite" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree">;
+export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "acces" | "limite" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree" | "affichee">;
 
 /** Sections larges et dégagées où le département a rétabli le 90. */
 export const SECTIONS_90: ReadonlySet<string> = new Set([
@@ -21,6 +21,8 @@ export const estCircuit = (id: string) => id.startsWith("circuit-") || id.starts
 /** Limite en km/h, par temps sec ou de pluie ; `null` sur un circuit fermé, où rien ne s'applique. */
 export function limiteLegale(r: RouteLimitee, pluie = false): number | null {
   if (estCircuit(r.id)) return null;
+  // Lieu réel : la limite relevée sur place (ou celle du genre de voie), abaissée sous la pluie comme le veut la règle.
+  if (r.affichee) return pluie ? (r.affichee >= 130 ? 110 : r.affichee >= 110 ? 100 : r.affichee >= 90 ? 80 : r.affichee) : r.affichee;
   if (r.zone30) return 30;
   if (r.agglo) return 50;
   if (r.bretelle === "sortie" || r.acces) return r.serree ? 50 : 70;

@@ -53,3 +53,9 @@ description: Modifier B3D, jeu de moto et de voiture dans le navigateur (TypeScr
 - Tout hasard qui touche la carte ou les tests part d'une graine.
 - Les tests de durée échouent sur une machine chargée : les relancer seuls avant de chercher un défaut.
 - Ni secret, ni nom de personne, ni chemin personnel dans un fichier du dépôt.
+
+## Avant de proposer un changement
+
+- `node outils/readme.ts --ecrire` met à jour les tableaux de véhicules du README ; `tests/readme.test.ts` échoue s'ils sont périmés ou si une ligne du journal est répétée d'une version à l'autre.
+- Un nouveau son extérieur se branche sur le bus `dehors` de `src/son.ts`, étouffé en vue intérieure (`src/audio/habitacle.ts`).
+- Une nouvelle clé de stockage `b3d.*` se déclare dans `tests/sauvegardes.test.ts`.

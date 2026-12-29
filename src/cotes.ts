@@ -202,5 +202,12 @@ export const COTES: Record<"voiture" | "moto", Readonly<Record<string, Cote>>> =
     "milan900": { debut: 2020, fin: null, neuf: 9999, bas: 6200, moyen: 7400, haut: 8700, kmBas: 40000, kmHaut: 3000 },
     "courlis500": { debut: 2019, fin: 2023, neuf: null, bas: 4300, moyen: 5300, haut: 6300, kmBas: 55000, kmHaut: 5000 },
     "luchs1200": { debut: 2014, fin: 2023, neuf: null, bas: 7600, moyen: 10200, haut: 13500, kmBas: 55000, kmHaut: 4000 },
+    "sapajou125": { debut: 2018, fin: null, neuf: 4449, bas: 2900, moyen: 3600, haut: 4200, kmBas: 30000, kmHaut: 1500 },
+    "lutin125": { debut: 2014, fin: null, neuf: 4149, bas: 2000, moyen: 3000, haut: 3900, kmBas: 35000, kmHaut: 2000 },
+    "cormoran750": { debut: 1985, fin: 1987, neuf: null, bas: 4500, moyen: 6500, haut: 9500, kmBas: 55000, kmHaut: 15000, collection: true },
+    "albatros1100": { debut: 1986, fin: 1988, neuf: null, bas: 4200, moyen: 6200, haut: 9000, kmBas: 60000, kmHaut: 18000, collection: true },
+    "sterne800": { debut: 2023, fin: null, neuf: 8999, bas: 6300, moyen: 7300, haut: 8300, kmBas: 25000, kmHaut: 2000 },
+    "fulmar800": { debut: 2024, fin: null, neuf: 9899, bas: 7500, moyen: 8500, haut: 9300, kmBas: 20000, kmHaut: 1500 },
+    "tiercelet650": { debut: 2019, fin: null, neuf: 9949, bas: 5800, moyen: 7600, haut: 8900, kmBas: 45000, kmHaut: 2000 },
   },
 };

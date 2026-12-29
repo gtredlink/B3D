@@ -61,6 +61,7 @@ test("récupération : chaque niveau se sent, et une pédale arrête la voiture 
     const p = lever(id, 0, true); assert.ok(p < 0.9 * t[2], `${id}, une pédale : ${p.toFixed(1)} s contre ${t[2].toFixed(1)} s`); assert.ok(fin < 0.5, `${id} : roule encore à ${fin.toFixed(1)} km/h`);
   }
   const e = new Energie(optionsEnergie("voiture", voitureParId("electrique"))!); assert.ok(e.pedale); e.niveauSuivant(); assert.ok(!e.pedale && e.niveau === 0, "choisir un niveau coupe la conduite à une pédale");
+  const suite: string[] = []; for (let i = 0; i < 4; i++) { suite.push(e.pedale ? "1P" : e.options.retenue[e.niveau].court); e.niveauSuivant(); } assert.deepEqual(suite, ["R1", "R2", "R3", "1P"], "un seul bouton, une pédale en dernier cran"); assert.ok(!e.pedale && e.niveau === 0);
 });
 
 test("panneau : consommation électrique signée, charge et capacité de la batterie, et les deux moteurs ensemble", () => {

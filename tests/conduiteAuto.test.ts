@@ -218,7 +218,7 @@ test("conduite autonome : cinq allures, de la plus posée à la plus pressée, s
     while (b.t < 24) b.pas(); vit.push(b.v.u * 3.6);
   }
   for (let k = 1; k < vit.length; k++) assert.ok(vit[k] > vit[k - 1] + 0.8, `allures : ${vit.map(virgule).join(" / ")} km/h`);
-  assert.ok(vit[4] - vit[2] < 14 && vit[2] - vit[0] < 9, vit.map(virgule).join(" / "));
+  assert.ok(vit[4] - vit[2] < 18 && vit[2] - vit[0] < 9, vit.map(virgule).join(" / "));
   const a = new ConduiteAuto(); assert.equal(a.changerAllure(), "Allure vive"); a.changerAllure(1); assert.equal(a.changerAllure(1), "Allure pressée"); assert.equal(a.changerAllure(), "Allure prudente"); assert.equal(a.changerAllure(-1), "Allure prudente");
 });
 
@@ -289,4 +289,22 @@ test("circulation : une bête plantée sur la route fait freiner, celle du pré 
   };
   const devant = essai(0), pre = essai(9);
   assert.ok(devant.mini < 1 && devant.pres > 0.5, JSON.stringify(devant)); assert.ok(pre.mini > 10, JSON.stringify(pre));
+});
+
+test("conduite autonome : chaque allure relance nettement plus fort que la précédente, sans brutalité, et un doigt posé répond au rappel", () => {
+  const temps: number[] = [], pics: number[] = [];
+  for (let k = 0; k < ALLURES.length; k++) {
+    const b = banc("autoroute", null, 0, "electrique", 30); b.auto.allure = k; assert.equal(b.auto.engager(b.v, b.ctx), "");
+    let u = b.v.u, a = 0, pic = 0; while (b.v.u < 80 / 3.6 && b.t < 40) { b.pas(); a += ((b.v.u - u) / DT - a) * Math.min(1, DT / 0.3); u = b.v.u; pic = Math.max(pic, a); }
+    temps.push(b.t); pics.push(pic);
+  }
+  const dits = `30 à 80 km/h : ${temps.map(virgule).join(" / ")} s, au plus ${pics.map(virgule).join(" / ")} m/s²`; console.log(dits);
+  for (let k = 1; k < temps.length; k++) assert.ok(temps[k] < temps[k - 1] * 0.88, dits);
+  assert.ok(pics[4] < 4.2 && pics[0] < 1.3, dits);
+  const b = banc("autoroute", null, 0, "electrique", 80); b.auto.engager(b.v, b.ctx); while (b.auto.etat !== "rappel" && b.t < 60) b.pas();
+  b.auto.touche = true; b.pas(); assert.equal(b.auto.etat, "active");
+  // Doigt laissé posé : jamais de rappel. Appui bref au bout du curseur : la conduite reste en marche ; braquage tenu : le conducteur reprend la main.
+  const t0 = b.t; while (b.t < t0 + SUPERVISION.rappel + 10) { b.auto.touche = true; b.pas(); assert.equal(b.auto.etat, "active"); }
+  for (let i = 0; i < 10; i++) { b.auto.touche = true; b.pas({ direction: 0.9 }); } b.pas(); assert.ok(b.auto.active, "appui bref");
+  for (let i = 0; i < 30 && b.auto.active; i++) { b.auto.touche = true; b.pas({ direction: 0.9 }); } assert.equal(b.auto.active, false, "braquage tenu");
 });

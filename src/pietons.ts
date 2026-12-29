@@ -1,3 +1,4 @@
+import type { Obstacle } from "./chocs.ts";
 import { HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR } from "./carte/mondeProcedural.ts";
 import type { Biome, TronconRoute } from "./carte/types.ts";
 import { arreter, derive, flaner, humeur, tourner, type Humeur } from "./flanerie.ts";
@@ -26,7 +27,11 @@ export interface Tenue {
   averse: "parapluie" | "coupevent" | "rien"; teinteAverse: number;
 }
 export interface Menace { x: number; z: number; vx: number; vz: number; cap: number; dl: number; dL: number }
-interface Trottoir { r: TronconRoute; c: number; i0: number; i1: number; s0: number; s1: number }
+interface Trottoir { r: TronconRoute; c: number; i0: number; i1: number; s0: number; s1: number;
+  /** Passage côté façades, tous les `MAILLE` mètres : jusqu'où l'on peut marcher (m depuis la bordure), 0 si c'est bouché. Troncs et poteaux : (s, lat, rayon). */
+  fond?: Float32Array; troncs?: { s: number; lat: number; r: number }[] }
+/** Ce qui gêne un passant autour d'un point. */
+export type Autour = (x: number, z: number) => readonly Obstacle[];
 export interface Pieton extends Humeur {
   actif: boolean; t: number; s: number; lat: number; voie: number; sens: number; allure: number; vit: number;
   x: number; y: number; z: number; cap: number; phase: number; pose: "marche" | "telephone" | "discute" | "hele"; fuite: number; tenue: Tenue; k: number;
@@ -39,7 +44,13 @@ export interface Pieton extends Humeur {
 }
 
 /** Un enfant ne descend jamais du trottoir, même pour s'écarter. */
-const LAT_ENFANT = 0.3, LAT_MIN = -0.8, LAT_MAX = 3.7, PRES = 28, LOIN = 150, OUBLI = 185;
+/** Distance (m) d'un point au bord d'un obstacle. */
+const distanceObstacle = (o: Obstacle, x: number, z: number): number => {
+  if (o.forme === "segment") { const u = o.x2 - o.x1, w = o.z2 - o.z1, t = Math.max(0, Math.min(1, ((x - o.x1) * u + (z - o.z1) * w) / (u * u + w * w || 1))); return Math.hypot(x - o.x1 - u * t, z - o.z1 - w * t) - o.r; }
+  if (o.forme === "boite") { const c = Math.cos(o.cap), s = Math.sin(o.cap), dx = x - o.x, dz = z - o.z; return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - o.dl), Math.max(0, Math.abs(dx * s - dz * c) - o.dL)); }
+  return Math.hypot(x - o.x, z - o.z) - o.r;
+};
+const LAT_ENFANT = 0.3, LAT_MIN = -0.8, LAT_MAX = 3.7, MAILLE = 1.5, FACADE = 2.75, FOND_MAX = 5.4, PRES = 28, LOIN = 150, OUBLI = 185;
 const PEAUX = [0xf3d0b2, 0xecc19c, 0xe0ae86, 0xd09a70, 0xb9835a, 0x98643f, 0x7a4c30, 0x553422];
 const CHEVEUX = [0x1c1714, 0x2a1d16, 0x3d2919, 0x5a3b22, 0x7a5230, 0xa67a42, 0xcfa868, 0x8a4426];
 const GRIS = [0xe4e1db, 0xc3c0ba, 0x97948f];
@@ -120,10 +131,10 @@ export class Pietons {
   /** Heure du jeu et écoles : il y a plus d'enfants autour d'elles, surtout à l'entrée et à la sortie. */
   heure = 12; ecoles: readonly { x: number; z: number }[] = [];
   private grille = new Map<string, number[]>();
-  private h: () => number; private sol: (x: number, z: number) => number; private attente = 0; private numero = 0; private biome?: (x: number, z: number) => Biome;
+  private h: () => number; private sol: (x: number, z: number) => number; private attente = 0; private numero = 0; private biome?: (x: number, z: number) => Biome; private autour?: Autour;
 
-  constructor(routes: readonly TronconRoute[], sol: (x: number, z: number) => number, hasard: () => number = Math.random, biome?: (x: number, z: number) => Biome) {
-    this.biome = biome; this.h = hasard; this.sol = sol;
+  constructor(routes: readonly TronconRoute[], sol: (x: number, z: number) => number, hasard: () => number = Math.random, biome?: (x: number, z: number) => Biome, autour?: Autour) {
+    this.autour = autour; this.biome = biome; this.h = hasard; this.sol = sol;
     for (const r of routes) for (const c of [-1, 1]) {
       const t = c > 0 ? r.trottoirD : r.trottoirG; if (!t) continue;
       for (let i = 0; i < t.length; i++) {
@@ -136,7 +147,30 @@ export class Pietons {
       }
     }
   }
+  /** Zone glissante : reprend les passants d'avant, chacun sur son trottoir. */
+  reprendre(avant: Pietons): this {
+    const cle = (t: Trottoir) => `${t.r.id},${t.c},${t.i0}`, rang = new Map(this.trottoirs.map((t, i) => [cle(t), i]));
+    for (const g of avant.gens) { const t = rang.get(cle(avant.trottoirs[g.t])); if (t === undefined) g.actif = false; else { g.t = t; this.gens.push(g); } }
+    return this;
+  }
   private cle(x: number, z: number) { return Math.floor(x / 100) + "," + Math.floor(z / 100); }
+
+  /** Relève une fois le passage entre les arbres et les façades : c'est là que l'on marche le plus volontiers. */
+  private relever(T: Trottoir) {
+    const n = Math.max(1, Math.ceil((T.s1 - T.s0) / MAILLE) + 1), brut = new Float32Array(n), vus = new Set<Obstacle>(), P = T.r.points, demi = T.r.largeur / 2; T.fond = new Float32Array(n); T.troncs = [];
+    if (!this.autour) return; let k = T.i0;
+    for (let i = 0; i < n; i++) {
+      const s = Math.min(T.s1, T.s0 + i * MAILLE); while (k < T.i1 - 1 && P[k + 1].s < s) k++;
+      const a = P[k], b = P[k + 1], f = (s - a.s) / Math.max(0.01, b.s - a.s), nx = -a.tz * T.c, nz = a.tx * T.c, x0 = a.x + (b.x - a.x) * f, z0 = a.z + (b.z - a.z) * f, sol0 = a.y + (b.y - a.y) * f;
+      const gene = this.autour(x0 + nx * (demi + 3), z0 + nz * (demi + 3));
+      for (const o of gene) if ((o.forme === undefined || o.forme === "rond") && !vus.has(o)) { const lat = (o.x - x0) * nx + (o.z - z0) * nz - demi, ds = (o.x - x0) * a.tx + (o.z - z0) * a.tz; if (Math.abs(ds) <= MAILLE && lat > -0.3 && lat < FOND_MAX + 1) { vus.add(o); T.troncs.push({ s: s + ds, lat, r: o.r }); } }
+      for (let l = FACADE; l <= FOND_MAX + 0.01; l += 0.3) { const x = x0 + nx * (demi + l), z = z0 + nz * (demi + l); if (Math.abs(this.sol(x, z) - sol0) > 0.3 || gene.some((o) => distanceObstacle(o, x, z) < 0.5)) break; brut[i] = l; }
+    }
+    // On se rabat un peu avant ce qui avance sur le passage : le plus étroit à quatre mètres à la ronde.
+    const R = Math.round(4 / MAILLE); for (let i = 0; i < n; i++) { let m = Infinity; for (let j = Math.max(0, i - R); j <= Math.min(n - 1, i + R); j++) m = Math.min(m, brut[j]); T.fond[i] = m; }
+  }
+  /** Jusqu'où l'on peut marcher vers les façades à cette abscisse ; 0 sans passage. */
+  private fond(t: number, s: number): number { const T = this.trottoirs[t]; if (!T.fond) this.relever(T); return T.fond![Math.max(0, Math.min(T.fond!.length - 1, Math.round((s - T.s0) / MAILLE)))]; }
 
   /** Repère de la rue à l'abscisse du piéton. */
   private repere(p: Pieton) {
@@ -151,6 +185,8 @@ export class Pietons {
     const q = this.repere(p), l = q.demi + p.lat;
     p.x = q.x + q.nx * l; p.z = q.z + q.nz * l;
     p.y = p.lat > 0.1 && p.lat < LARGEUR_TROTTOIR - 0.1 ? q.y + HAUTEUR_TROTTOIR : this.sol(p.x, p.z);
+    // Rive du trottoir : le pied monte ou descend la marche en une demi-foulée, sans saut.
+    const e = p.lat - LARGEUR_TROTTOIR; if (e > -0.15 && e < 0.15) { const l2 = q.demi + LARGEUR_TROTTOIR + 0.2, bas = this.sol(q.x + q.nx * l2, q.z + q.nz * l2); p.y = q.y + HAUTEUR_TROTTOIR + (bas - q.y - HAUTEUR_TROTTOIR) * ((e + 0.15) / 0.3); }
     return q;
   }
 
@@ -161,9 +197,11 @@ export class Pietons {
     const t = [...proches][Math.floor(this.h() * proches.size)], T = this.trottoirs[t], s = T.s0 + 1.5 + this.h() * (T.s1 - T.s0 - 3);
     const P0 = T.r.points[T.i0], habiller = (age?: Age) => tirerTenue(this.h, { age, milieu: milieuDe(this.biome?.(P0.x, P0.z), this.h) });
     const libre = () => { let p = this.gens.find((g) => !g.actif); if (!p && this.gens.length < effectif) this.gens.push((p = {} as Pieton)); return p; };
+    // Deux sur trois longent les façades, derrière les arbres ; les autres restent sur le trottoir, devant.
+    const F = this.fond(t, s), facade = F >= FACADE + 0.25 && this.h() < 0.68, voie = (l: number) => (facade ? Math.min(F - 0.2, FACADE + 0.15 + l * (F - FACADE) * 0.75) : l);
     const creer = (o: Partial<Pieton>) => {
       const p = libre(); if (!p) return; const tenue = o.tenue ?? habiller();
-      Object.assign(p, { actif: true, t, s, lat: 0.65 + this.h() * 1.05, sens: this.h() < 0.5 ? 1 : -1, allure: (1.05 + this.h() * 0.55) * rythme(tenue.age), phase: this.h() * 6.28, pose: "marche", fuite: 0, tenue, k: T.i0, numero: ++this.numero, avec: undefined, avecNo: 0, main: 0, refuge: 0, evite: 0, veille: this.h() * 0.4, droit: 1 }, humeur(this.h), o);
+      Object.assign(p, { actif: true, t, s, lat: facade ? voie(this.h()) : 0.65 + this.h() * 1.05, sens: this.h() < 0.5 ? 1 : -1, allure: (1.05 + this.h() * 0.55) * rythme(tenue.age), phase: this.h() * 6.28, pose: "marche", fuite: 0, tenue, k: T.i0, numero: ++this.numero, avec: undefined, avecNo: 0, main: 0, refuge: 0, evite: 0, veille: this.h() * 0.4, droit: 1 }, humeur(this.h), o);
       p.voie = p.lat; p.vit = p.pose === "marche" ? p.allure : 0;
       const q = this.poser(p), d = Math.hypot(p.x - x, p.z - z);
       if (d < dMin || d > LOIN || menaces.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < 5 + 2.7 * Math.hypot(m.vx, m.vz)) || this.gens.some((g) => g !== p && g.actif && g.t === t && Math.abs(g.s - p.s) < 0.6 && Math.abs(g.lat - p.lat) < 0.5)) { p.actif = false; return; }
@@ -171,10 +209,10 @@ export class Pietons {
     };
     const sorte = this.h(), ici = T.r.points.find((q) => q.s >= s) ?? P0, ecole = this.ecoles.some((e) => Math.hypot(e.x - ici.x, e.z - ici.z) < 170), enfants = enfantsDehors(this.heure) * (ecole ? 0.1 + 0.6 * enfantsDehors(this.heure, true) : 0.06);
     // Un enfant marche toujours avec un adulte, du côté des façades.
-    if (this.h() < enfants) { const a = creer({ lat: 0.7 }); if (a) { a.allure *= 0.85; creer({ lat: 1.2, sens: a.sens, allure: a.allure, avec: a, avecNo: a.numero, tenue: habiller("enfant") }); } }
-    else if (sorte < 0.14) { if (creer({ pose: "discute", sens: 1, lat: 0.95, s: s - 0.42 })) creer({ pose: "discute", sens: -1, lat: 0.95, s: s + 0.42 }); }
-    else if (sorte < 0.24) creer({ pose: "telephone", lat: 2.25 });
-    else if (sorte < 0.42) { const a = creer({ lat: 0.62 }); if (a) creer({ lat: 1.28, sens: a.sens, allure: a.allure, avec: a, avecNo: a.numero, tenue: habiller(a.tenue.age) }); }
+    if (this.h() < enfants) { const l = facade && F > FACADE + 0.85 ? FACADE + 0.1 : 0.7, a = creer({ lat: l }); if (a) { a.allure *= 0.85; creer({ lat: l + 0.5, sens: a.sens, allure: a.allure, avec: a, avecNo: a.numero, tenue: habiller("enfant") }); } }
+    else if (sorte < 0.14) { if (creer({ pose: "discute", sens: 1, lat: facade ? voie(0.6) : 0.95, s: s - 0.42 })) creer({ pose: "discute", sens: -1, lat: facade ? voie(0.6) : 0.95, s: s + 0.42 }); }
+    else if (sorte < 0.24) creer({ pose: "telephone", lat: facade ? voie(1) : 2.25 });
+    else if (sorte < 0.42) { const l = facade && F > FACADE + 0.95 ? FACADE + 0.1 : 0.62, a = creer({ lat: l }); if (a) creer({ lat: l + 0.66, sens: a.sens, allure: a.allure, avec: a, avecNo: a.numero, tenue: habiller(a.tenue.age) }); }
     else creer({});
   }
 
@@ -205,7 +243,7 @@ export class Pietons {
   }
 
   private avancer(p: Pieton, dt: number, menaces: readonly Menace[]) {
-    const T = this.trottoirs[p.t], q = this.repere(p);
+    const T = this.trottoirs[p.t], q = this.repere(p), max = Math.max(LAT_MAX, this.fond(p.t, p.s));
     const marche = p.pose === "marche", chef = p.avec?.actif && p.avec.numero === p.avecNo && p.avec.t === p.t && marche ? p.avec : null;
     const enfant = p.tenue.age === "enfant";
     // Plus d'adulte à ses côtés (parti au loin) : l'enfant s'en va avec lui.
@@ -214,10 +252,18 @@ export class Pietons {
     // À deux, on règle son pas sur l'autre : mêmes départs, mêmes arrêts, demi-tours ensemble.
     if (chef) { p.sens = chef.sens; p.pause = chef.pause; p.elan = chef.elan; if (p.pause > 0 && p.geste !== "telephone") p.vise = 0.9 * p.sens * T.c; }
     else if (marche) this.croiser(p, dt);
-    const voie = marche ? Math.max(0.45, Math.min(2.2, p.voie + (chef ? derive(chef, enfant ? 0.34 : 0.2) : derive(p, 0.34)) + p.evite)) : p.voie;
+    const F = this.fond(p.t, p.s), derriere = p.voie > FACADE - 0.1 && F >= FACADE;
+    // Passage bouché devant les façades : on revient le long de la bordure, puis on y retourne.
+    const base = p.voie > FACADE - 0.1 && !derriere ? 0.7 + (p.voie - FACADE) * 0.3 : p.voie;
+    const voie = marche ? Math.max(derriere ? FACADE - 0.05 : 0.45, Math.min(derriere ? F : 1.95, base + (chef ? derive(chef, enfant ? 0.34 : 0.2) : derive(p, 0.34)) + p.evite)) : p.voie;
     let vs = marche ? p.sens * p.allure * p.elan * p.droit : 0, vl = Math.max(-0.45, Math.min(0.45, (voie - p.lat) * 0.9)) * (marche ? Math.min(1, p.elan) : 1), urgent = false;
     if (chef) vs += Math.max(-0.8, Math.min(0.8, (chef.s + derive(p, 0.14) - p.s) * 1.1));
     if (p.pose !== "marche" && Math.abs(p.voie - p.lat) < 0.05) vl = 0;
+    // Tronc, lampadaire ou panneau devant soi : on passe à côté.
+    if (marche) for (const o of T.troncs!) {
+      const ds = o.s - p.s, e = p.lat - o.lat, large = o.r + 0.42; if (Math.abs(ds) > 1.8 || Math.abs(e) >= large) continue;
+      const w = Math.abs(e) > 0.05 ? Math.sign(e) : -1; vl = w * Math.max(0.35, Math.min(0.9, (large - Math.abs(e)) * 2.2)); if (Math.abs(ds) < large + 0.15 && ds * vs > 0) vs *= Math.max(0, (Math.abs(e) - o.r - 0.1) / 0.3); break;
+    }
     for (const m of menaces) {
       const dx = p.x - m.x, dz = p.z - m.z; if (dx * dx + dz * dz > (enfant ? 8100 : 2500)) continue;
       const v = Math.hypot(m.vx, m.vz), roule = v > 1.2;
@@ -232,8 +278,8 @@ export class Pietons {
         const e = w * marge * 1.05 - trav, ex = -az * e, ez = ax * e, ds = ex * q.tx + ez * q.tz; let dl = ex * q.nx + ez * q.nz;
         // Trottoir juste assez large : l'enfant se range tout au bord, et ne change pas d'avis en route.
         const bord = w * (ax * q.nz - az * q.nx) > 0 ? 1 : -1, garde = enfant && roule && p.refuge === bord;
-        if (enfant) { const v = p.lat + dl, vise = Math.max(LAT_ENFANT, Math.min(LAT_MAX, v)); if (Math.abs(v - vise) < (garde ? 0.6 : 0.5)) dl = vise - p.lat; }
-        if (p.lat + dl < (enfant ? LAT_ENFANT : LAT_MIN) || p.lat + dl > LAT_MAX || p.s + ds < T.s0 || p.s + ds > T.s1) continue;
+        if (enfant) { const v = p.lat + dl, vise = Math.max(LAT_ENFANT, Math.min(max, v)); if (Math.abs(v - vise) < (garde ? 0.6 : 0.5)) dl = vise - p.lat; }
+        if (p.lat + dl < (enfant ? LAT_ENFANT : LAT_MIN) || p.lat + dl > max || p.s + ds < T.s0 || p.s + ds > T.s1) continue;
         if (!mieux || garde || Math.abs(e) < mieux.d) mieux = { ds, dl, d: Math.abs(e), bord }; if (garde) break;
       }
       if (!mieux) mieux = { ds: (long >= 0 ? 1 : -1) * (ax * q.tx + az * q.tz) * 3, dl: 0, d: 3 };

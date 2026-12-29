@@ -77,7 +77,7 @@ const MONTEE = 32, RELACHE = 14;
 /** La caméra confirme l'obstacle pendant ce temps avant de freiner fort (s). */
 const CONFIRME = 0.1;
 /** Freinage que la chaussée permet, m/s² (8,5 sous la pluie, mesuré) : sur un sol glissant, les paliers viennent plus tôt. */
-const adherence = (v: Vehicule) => borne(13 * Math.min(1, ...v.contacts().map((k) => k.sol.mu)), 3.5, URGENCE_MAX);
+export const adherence = (v: Vehicule) => borne(13 * Math.min(1, ...v.contacts().map((k) => k.sol.mu)), 3.5, URGENCE_MAX);
 /** Pied qui effleure le frein : sous `leger` rien, au-delà il faut tenir `tenue` seconde ; au-dessus de `franc`, coupure immédiate. */
 const PEDALE = { leger: 0.12, franc: 0.3, tenue: 0.18 } as const;
 /** Reprise de l'adaptatif selon la boîte, m/s² : douce en Éco, normale en Route et en manuelle, vive en Sport sans aller au plein gaz. */
@@ -145,6 +145,9 @@ export function autoriteFrein(v: Vehicule): number {
   return borne(v.genre === "voiture" ? (2 * (f.freinAvant + f.freinArriere)) / (f.rayonRoue! * v.masse) : f.freinAvant / (f.rayonAvant! * v.masse), 4, 30);
 }
 
+/** Conduite autonome : montée de l'accélération, m/s³, et poussée gardée en plus pour la côte et l'air, m/s². */
+const ELAN_MONTEE = 2.6, RESERVE = 2.5;
+
 export class Regulateur {
   readonly equipement: Equipement;
   actif = false;
@@ -180,6 +183,8 @@ export class Regulateur {
     if (e.rapport && v.rapport < e.rapport) return `Régulateur : à partir du rapport ${e.rapport}`;
     return "";
   }
+  /** Accélération voulue par la conduite autonome, m/s², à la place de celle du mode de conduite. */
+  elan: number | null = null;
   private lancer(v: Vehicule, gaz: number) {
     this.actif = true; this.urgence = null; this.appuiFrein = this.pression = 0; this.alerte = this.arrete = false; this.final = this.glisse = this.tempsArret = 0;
     this.effort = gaz * autorite(v); this.uAvant = null; this.xAvant = v.x; this.zAvant = v.z; this.voulue = this.accel = v.accelLong;
@@ -305,7 +310,7 @@ export class Regulateur {
     if (!this.actif) return cmd;
 
     this.accel += (du / dt - this.accel) * Math.min(1, dt / 0.2);
-    const reprise = this.adaptatif ? repriseDe(v) : 1.2, allant = reprise / 1.5;
+    const reprise = this.adaptatif ? this.elan ?? repriseDe(v) : 1.2, allant = reprise / 1.5;
     let voulue = borne(0.4 * Math.max(1, allant) * (this.consigne / 3.6 - v.u), -1.2, reprise), vif = this.adaptatif ? 2.2 * allant : 1.3;
     if (this.adaptatif) {
       this.suivre(v, dt, usagers, voie);
@@ -338,18 +343,21 @@ export class Regulateur {
         }
         this.pression = 0;
       } else if (this.alerte = false, this.pression = 0, this.perdu > 0) voulue = Math.min(voulue, 0); // cible perdue dans un virage serré : on attend avant de relancer
-      if (this.tenirArret(v, d, cmd, dt)) return { ...cmd, gaz: 0, freinAvant: 0.25, freinArriere: 0.25, freinMain: 1 };
+      if (this.tenirArret(v, d, cmd, dt)) return { ...cmd, gaz: 0, freinAvant: 0.25, freinArriere: 0.25, freinMain: Math.min(1, this.tempsArret * 2) };
     }
     // En virage appuyé, on ne relance pas.
-    voulue = Math.min(voulue, Math.min(1.8, 1.2 * Math.max(1, allant)) * (1 - lisse(2.5, 5, Math.abs(v.u * v.lacet))));
-    this.voulue += borne(voulue - this.voulue, -vif * dt, Math.min(vif, 4) * dt);
+    voulue = Math.min(voulue, ((this.adaptatif && this.elan) || Math.min(1.8, 1.2 * Math.max(1, allant))) * (1 - lisse(2.5, 5, Math.abs(v.u * v.lacet))));
+    this.voulue += borne(voulue - this.voulue, -vif * dt, Math.min(vif, this.elan === null ? 4 : ELAN_MONTEE) * dt);
 
     const pleine = autorite(v), manque = this.voulue - this.accel, demande = this.effort + 0.35 * manque, gaz = borne(demande / pleine, 0, 1);
     if (cmd.gaz > gaz + 0.01 && cmd.gaz > 0.03) { this.voulue = Math.min(this.accel, 0); return cmd; } // le conducteur accélère lui-même : il passe devant, la consigne attend
-    this.effort = borne(this.effort + 1.7 * manque * dt, this.adaptatif ? -max * 1.4 : -0.25, pleine);
+    this.effort = borne(this.effort + 1.7 * manque * dt, this.adaptatif ? -max * 1.4 : -0.25, this.elan === null ? pleine : Math.min(pleine, Math.max(0, this.voulue) + RESERVE));
     if (this.adaptatif && demande < -0.3) return this.freiner(cmd, v, Math.min(max * 1.3, -demande - 0.3));
     return { ...cmd, gaz: Math.max(cmd.gaz, gaz) };
   }
+
+  /** Une autre aide freine : l'effort demandé au moteur retombe au lieu de grimper contre elle, sinon les roues patinent dès qu'elle relâche. */
+  ceder(dt: number) { this.effort = Math.min(this.effort, Math.max(0, this.effort - 6 * dt)); this.voulue = Math.min(this.voulue, borne(this.accel, -1.2, 0)); }
 
   private freiner(cmd: Commandes, v: Vehicule, decel: number, plafond = 0.6): Commandes {
     const f = borne(decel / autoriteFrein(v), 0, plafond);

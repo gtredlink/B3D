@@ -37,7 +37,7 @@ export function chiffresEnergie(kW: number, vitesse: number, charge: number, cap
   return [v > 8 ? `${nombre(Math.max(-99, Math.min(99, (x / v) * 100)))} kWh/100` : `${nombre(x)} kW`, `${Math.round(charge * 100)} % · ${nombre(capacite, capacite < 20 ? 1 : 0)} kWh`];
 }
 
-export type BoutonEnergie = "source" | "mode" | "retenue" | "pedale";
+export type BoutonEnergie = "source" | "mode" | "retenue";
 const SCHEMA = `<svg viewBox="0 0 92 22" width="92" height="22" aria-hidden="true"><g class="ess"><path class="lien" d="M20 11h15"/><path class="fleche" d="M27 7.5l4 3.5-4 3.5"/><path class="ico" d="M10 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z"/></g><g class="bat"><path class="lien" d="M57 11h11"/><path class="fleche sort" d="M65 7.5l-4 3.5 4 3.5"/><path class="fleche entre" d="M60 7.5l4 3.5-4 3.5"/><rect class="ico" x="71" y="5.5" width="17" height="11" rx="2.5"/><rect class="borne" x="88.5" y="9" width="2" height="4" rx="1"/><rect class="niveau" x="73" y="7.5" width="13" height="7" rx="1"/></g><circle class="roue" cx="46" cy="11" r="7"/><circle class="moyeu" cx="46" cy="11" r="2.2"/></svg>`;
 
 export class PanneauEnergie {
@@ -50,7 +50,7 @@ export class PanneauEnergie {
   private conso = document.createElement("small"); private capacite = document.createElement("small");
   private kW = 0; private relu = 0;
   private motDit = ""; private motDepuis = 0;
-  private touches: Record<BoutonEnergie, string> = { source: "", mode: "", retenue: "", pedale: "" };
+  private touches: Record<BoutonEnergie, string> = { source: "", mode: "", retenue: "" };
 
   constructor(parent: HTMLElement, appui: (b: BoutonEnergie) => void) {
     this.el = document.createElement("div"); this.el.id = "energie"; this.el.hidden = true;
@@ -62,7 +62,7 @@ export class PanneauEnergie {
       x.addEventListener("click", () => { if (traite) traite = false; else appui(b); });
       this.el.append(x); return x;
     };
-    this.boutons = { source: creer("source"), mode: creer("mode"), retenue: creer("retenue"), pedale: creer("pedale") };
+    this.boutons = { source: creer("source"), mode: creer("mode"), retenue: creer("retenue") };
     parent.append(this.el);
   }
 
@@ -96,9 +96,8 @@ export class PanneauEnergie {
     const src = SOURCES_ENERGIE[e.sourceActive];
     poser("source", Boolean(e.options.sources), src.court, src.nom, e.sourceActive !== "hv");
     poser("mode", hybride, MODES_ENERGIE[e.mode].court, `Mode ${MODES_ENERGIE[e.mode].nom}`, e.mode !== "normal");
-    // Des points pleins disent la force d'un coup d'œil ; en conduite à une pédale, le niveau ne joue plus.
+    // Des points pleins disent la force d'un coup d'œil ; la conduite à une pédale est le dernier cran.
     const n = e.options.retenue.length, crans = n > 2 ? n - (["R0", "D"].includes(e.options.retenue[0].court) ? 1 : 0) : 0, pleins = crans - (n - 1 - e.niveau);
-    poser("retenue", n > 1, crans && r.court !== "D" ? `${r.court[0]} ${e.pedale ? "–" : "●".repeat(pleins) + "○".repeat(crans - pleins)}` : r.court, r.nom, !e.pedale && (crans ? pleins > 0 : e.niveau !== e.options.usine));
-    poser("pedale", Boolean(e.options.pedale), e.pedale ? "1P ON" : "1P OFF", e.pedale ? "Conduite à une pédale active" : "Conduite à une pédale coupée", e.pedale);
+    poser("retenue", n > 1 || Boolean(e.options.pedale), e.pedale ? "1P" : crans && r.court !== "D" ? `${r.court[0]} ${"●".repeat(pleins)}${"○".repeat(crans - pleins)}` : r.court, e.pedale ? "Conduite à une pédale active" : r.nom, e.pedale || (crans ? pleins > 0 : e.niveau !== e.options.usine));
   }
 }

@@ -208,3 +208,13 @@ test("premier achat : une voiture en bout de course ne se revend jamais avec bé
     assert.equal(lireCarnet(JSON.parse(JSON.stringify(x.carnet))).plafond, x.carnet.plafond);
   }
 });
+
+test("circuits : jamais de garage AD, des stands partout, même au bac à sable", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs"), { telechargerCarteReelle } = await import("../src/carte/mondeReel.ts"), { enseigneDe, estStands, garagesPour, habillerGarages } = await import("../src/enseignes.ts");
+  for (const c of readdirSync("public/cartes")) {
+    const d = await telechargerCarteReelle(`public/cartes/${c}`, async (f) => JSON.parse(readFileSync(f, "utf8")));
+    for (const bac of [false, true]) { habillerGarages(d.garages, bac); assert.ok(!d.garages.some((g) => enseigneDe(g) === "ad" || /\bAD\b/.test(g.nom)), c); }
+    if (c === "eifel") { assert.equal(d.garages.filter(estStands).length, 1); for (const g of ["moto", "voiture"] as const) assert.equal(garagesPour(d.garages, g)[0].nom, "Stands"); }
+    assert.ok(d.departs.some((x) => x.id === "stands"), `${c} : retour aux stands possible`);
+  }
+});

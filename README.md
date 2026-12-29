@@ -43,6 +43,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 
 - **Partie normale** : l'argent se gagne et se dépense, trois niveaux de difficulté et un mode personnalisé. Une averse passe de temps en temps (moins de cinq minutes par heure de jeu) ; onglet Monde, « Route », pour l'empêcher.
 - **Bac à sable** : pièces et peintures offertes, accidents gratuits, sauvegarde séparée de la partie normale.
+- **Explorer un lieu réel** (bêta, bac à sable) : un lieu cherché par son nom, ses coordonnées ou sur une carte, et ses vraies routes (IGN et OpenStreetMap). Europe de l'Ouest, connexion nécessaire.
+- **Favoris** : une étoile sur chaque fiche de véhicule et un filtre ; la liste suit la sauvegarde en fichier.
 - **Épreuves** : dix défis d'une à cinq minutes (pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
 - **Sauvegarde** : automatique sur l'appareil ; onglet Partie du menu pour l'enregistrer dans un fichier et la reprendre ailleurs.
 
@@ -62,12 +64,10 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (195)
+## Véhicules (202)
 
 <details>
-<summary>Motos (73)</summary>
-
-<details>
+<summary>Motos (80)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -88,6 +88,9 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Harukaze Sora 300 | Roadster A2 | Mono 300 cm³ | 31 ch | 146 kg |
 | Yukimori Gerboise 250 | Tout-terrain | Mono 250 cm³ | 42 ch | 116 kg |
 | Karwendel Schakal 690 | Supermotard | Mono 690 cm³ | 74 ch | 160 kg |
+| Karwendel Wolf 1290 | Roadster+ | V-Twin 75° 1 301 cm³ | 180 ch | 200 kg |
+| Karwendel Fuchs 390 | Roadster A2 | Mono 373 cm³ | 44 ch | 149 kg |
+| Karwendel Gipfel 990 | Trail rallye | V-Twin 75° 999 cm³ | 115 ch | 224 kg |
 | Domenara Acrobata 950 | Supermotard | V-Twin 90° 937 cm³ | 114 ch | 200 kg |
 | Yukimori Martinet 125 | 125 | Mono 2 temps 125 cm³ | 26 ch | 120 kg |
 | Castelvero Colibri 125 | 125 | Mono 2 temps 125 cm³ | 34 ch | 137 kg |
@@ -137,13 +140,17 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Yukimori Goliath 1200 | Power cruiser | V4 70° 1 198 cm³ | 145 ch | 283 kg |
 | Zélane Étincelle 11 kW | Électrique | Électrique 11 kW | 24 ch | 142 kg |
 | Estravolta Eclissi | Électrique | Électrique 171 ch | 173 ch | 258 kg |
-| Karwendel Wolf 1290 | Roadster+ | V-Twin 75° 1 301 cm³ | 180 ch | 200 kg |
-| Karwendel Fuchs 390 | Roadster A2 | Mono 373 cm³ | 44 ch | 149 kg |
-| Karwendel Gipfel 990 | Trail rallye | V-Twin 75° 999 cm³ | 115 ch | 224 kg |
 | Yukimori Nagare 560 | Maxi-scooter | Twin 360° 562 cm³ | 48 ch | 220 kg |
 | Kazahiro Milan 900 | Roadster | 4 cyl 948 cm³ | 125 ch | 212 kg |
 | Harukaze Courlis 500 | Trail | Twin 180° 471 cm³ | 48 ch | 199 kg |
 | Brennwald Luchs 1200 | Roadster néo-rétro | Boxer 1 170 cm³ | 110 ch | 221 kg |
+| Harukaze Sapajou 125 | 125 | Mono 125 cm³ | 9 ch | 104 kg |
+| Harukaze Lutin 125 | 125 | Mono 125 cm³ | 10 ch | 103 kg |
+| Shiranami Cormoran 750 | Youngtimer sportive | 4 cyl 749 cm³ air-huile | 100 ch | 199 kg |
+| Shiranami Albatros 1100 | Youngtimer sportive | 4 cyl 1 052 cm³ air-huile | 131 ch | 224 kg |
+| Shiranami Sterne 800 | Roadster | Twin 270° 776 cm³ | 83 ch | 202 kg |
+| Shiranami Fulmar 800 | Sport-GT | Twin 270° 776 cm³ | 83 ch | 205 kg |
+| Harukaze Tiercelet 650 | Supersport | 4 cyl 649 cm³ | 95 ch | 211 kg |
 
 </details>
 
@@ -162,16 +169,6 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Jackridge Ridge V6 | 4×4 | V6 3.6 • Intégrale | 285 ch | 2050 kg |
 | Tamarack Arc Intégrale | Électrique | Électrique • Intégrale | 440 ch | 1844 kg |
 | Harukaze Mame 660 | Citadine | 3 cyl 660 Turbo • Traction | 64 ch | 830 kg |
-| Pontvallier Estuaire 1.6 D | Compacte | 4 cyl 1.6 turbo diesel • Traction | 120 ch | 1310 kg |
-| Pontvallier Belvédère 1.2 | SUV | 3 cyl 1.2 Turbo • Traction | 130 ch | 1267 kg |
-| Pontvallier Versant 1.5 D | SUV | 4 cyl 1.5 turbo diesel • Traction | 130 ch | 1417 kg |
-| Dumbrava Plai 1.5 D | SUV | 4 cyl 1.5 turbo diesel • Traction | 115 ch | 1320 kg |
-| Fornace Biglia 1.2 | Citadine | 4 cyl 1.2 • Traction | 69 ch | 865 kg |
-| Rochevert Rainette 1.2 | Citadine | 4 cyl 1.2 • Traction | 55 ch | 790 kg |
-| Cévenole Noisette 1.0 | Citadine | 3 cyl 1.0 • Traction | 68 ch | 805 kg |
-| Rochevert Mirabelle 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1082 kg |
-| Cévenole Pastille 1.2 | Citadine | 3 cyl 1.2 • Traction | 82 ch | 1055 kg |
-| Dumbrava Codru 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1030 kg |
 | Pontvallier Luciole 1.2 | Citadine | 3 cyl 1.2 • Traction | 78 ch | 1000 kg |
 | Harukaze Tonbo électrique | Citadine | Électrique 136 ch • Traction | 136 ch | 1480 kg |
 | Aculeo Colibri 165 | Citadine | 4 cyl 1.4 Turbo • Traction | 165 ch | 1110 kg |
@@ -198,6 +195,9 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Nagihara Kitsune 240 | Classique | 6 cyl ligne 2.4 • Propulsion | 132 ch | 1045 kg |
 | Pontvallier Griffe 1.9 | Classique | 4 cyl 1.9 atmo • Traction | 130 ch | 880 kg |
 | Varnholt Tarn 1800 | Classique | 4 cyl 1.8 atmo • Traction | 112 ch | 840 kg |
+| Varnholt Tarn II 16S | Classique | 4 cyl 1.8 16S atmo • Traction | 139 ch | 960 kg |
+| Varnholt Tarn III V6 | Classique | V6 étroit 15° 2.8 12S atmo • Traction | 174 ch | 1155 kg |
+| Varnholt Tarn IV 3.2 | Compacte | V6 étroit 15° 3.2 24S atmo • Intégrale | 241 ch | 1477 kg |
 | Rochevert Grenadine 16S | Classique | 4 cyl 2.0 16S atmo • Traction | 149 ch | 990 kg |
 | Brennwald Isar 2.3 Homologation | Classique | 4 cyl 2.3 16S atmo • Propulsion | 197 ch | 1200 kg |
 | Brennwald Isar Coupé 343 | Coupé | 6 cyl ligne 3.2 atmo • Propulsion | 343 ch | 1570 kg |
@@ -235,6 +235,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Arconati Fortuna V6 | Berline | V6 2.9 biturbo • Propulsion | 510 ch | 1620 kg |
 | Tamarack Foudre Triphase | Électrique | Trimoteur 1020 ch • Intégrale | 1020 ch | 2160 kg |
 | Tamarack Arc Propulsion | Électrique | Électrique 283 ch • Propulsion | 283 ch | 1700 kg |
+| Tamarack Arc Performance | Électrique | Bimoteur électrique 535 ch • Intégrale | 535 ch | 1851 kg |
 | Tamarack Arc Cross | Électrique | Électrique 384 ch • Intégrale | 384 ch | 1995 kg |
 | Tamarack Foudre Cross | Électrique | Trimoteur électrique 1020 ch • Intégrale | 1020 ch | 2455 kg |
 | Tamarack Monolithe | Électrique | Trimoteur électrique 845 ch • Intégrale | 845 ch | 3100 kg |
@@ -265,6 +266,16 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Rovinska Bura électrique | Hypercar | 4 moteurs 1914 ch • Intégrale | 1914 ch | 2150 kg |
 | Pfalzer Boxer Biturbo | Sportive | Flat-6 3.6 biturbo hybride • Intégrale | 711 ch | 1725 kg |
 | Solvang Héritage 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 430 ch | 1250 kg |
+| Rochevert Mirabelle 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1082 kg |
+| Cévenole Pastille 1.2 | Citadine | 3 cyl 1.2 • Traction | 82 ch | 1055 kg |
+| Dumbrava Codru 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1030 kg |
+| Pontvallier Estuaire 1.6 D | Compacte | 4 cyl 1.6 turbo diesel • Traction | 120 ch | 1310 kg |
+| Pontvallier Belvédère 1.2 | SUV | 3 cyl 1.2 Turbo • Traction | 130 ch | 1267 kg |
+| Pontvallier Versant 1.5 D | SUV | 4 cyl 1.5 turbo diesel • Traction | 130 ch | 1417 kg |
+| Dumbrava Plai 1.5 D | SUV | 4 cyl 1.5 turbo diesel • Traction | 115 ch | 1320 kg |
+| Fornace Biglia 1.2 | Citadine | 4 cyl 1.2 • Traction | 69 ch | 865 kg |
+| Rochevert Rainette 1.2 | Citadine | 4 cyl 1.2 • Traction | 55 ch | 790 kg |
+| Cévenole Noisette 1.0 | Citadine | 3 cyl 1.0 • Traction | 68 ch | 805 kg |
 | Rochevert Vigie Ambulance | Secours | 4 cyl 2.3 turbo diesel • Traction | 165 ch | 2850 kg |
 | Rochevert Bastion 280 Pompe-tonne | Secours | 6 cyl 7.7 turbo diesel • Propulsion | 282 ch | 11200 kg |
 | Rochevert Garrigue 280 4×4 | Secours | 6 cyl 7.7 turbo diesel • Intégrale | 282 ch | 9300 kg |
@@ -314,7 +325,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 
 **Faire glisser une voiture.** Sur une propulsion ou une intégrale, coupez « Antipatinage » dans le menu : gaz bien ouverts (ou un coup de frein à main), l'arrière part et se tient. Volant vers l'intérieur : plus d'angle ; volant droit : dérive douce ; pied levé : la voiture se remet en ligne. En conduite normale, elle reste sur ses pneus.
 
-**Vue intérieure et casque.** Le menu propose une tête qui suit le virage ou une vue fixe. « Vue verrouillée » empêche de déplacer la caméra par mégarde en touchant l'écran ; la vue libre, elle, se tourne toujours au doigt ou à la souris.
+**Vue intérieure et casque.** Le son du dehors y est un peu étouffé et le vent plus discret, selon la voiture. Le menu propose une tête qui suit le virage ou une vue fixe. « Vue verrouillée » empêche de déplacer la caméra par mégarde en touchant l'écran ; la vue libre, elle, se tourne toujours au doigt ou à la souris.
 
 Toutes les touches se modifient dans le menu.
 

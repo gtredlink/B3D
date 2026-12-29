@@ -4,18 +4,18 @@ import { Atelier, toon } from "../formes.ts";
 import { creerMotoExposition } from "../modeleMotoUsager.ts";
 import { MOTOS } from "../motos.ts";
 import { Faces } from "./renduCircuit.ts";
-import { type AireTouriste, CLOTURES, DRAPEAUX, GLISSIERES, GUICHET, KIOSQUE, type Motif, MURET, PANNEAUX, PARASOLS, PAVILLON, PEAGE, PLACES, PONT_CHRONO, PORTAIL, PORTIQUE_CHRONO, RESTAURANT, TERRASSE, TOTEM } from "./touriste.ts";
+import { type AireTouriste, CLOTURES, DRAPEAUX, FERMETURES, GLISSIERES, GUICHET, KIOSQUE, type Motif, MURET, PANNEAUX, PARASOLS, PAVILLON, PEAGE, PLACES, PONT_CHRONO, PORTAIL, PORTIQUE_CHRONO, RESTAURANT, TERRASSE, TOTEM } from "./touriste.ts";
 import type { Carte } from "./types.ts";
 
 type P = [number, number, number];
 type Affiche = Motif | "depart" | "arrivee" | "resto" | "billets" | "totem";
-const ROUGE = 0xc8352c, BLANC = 0xf4f3ee, ACIER = 0x8f979f, ENROBE = 0x51555c, PEINTURE = 0xe9e8e2, PORTEE = 900, PORTEE_MOTOS = 150;
+const ROUGE = 0xc8352c, BLANC = 0xf4f3ee, ACIER = 0x8f979f, PEINTURE = 0xe9e8e2, PORTEE = 900, PORTEE_MOTOS = 150;
 /** Dos des affiches : un point gris de l'atlas. */
 const DOS = [980 / 1024, 1 - 60 / 1024] as const;
 /** Atlas 1024 × 1024 : ronds de 128 en haut, bandeaux de 512 × 128 dessous. [x, y, l, h]. */
 const CASES: Record<Affiche, [number, number, number, number]> = {
   130: [0, 0, 128, 128], 90: [128, 0, 128, 128], 70: [256, 0, 128, 128], 50: [384, 0, 128, 128], 30: [512, 0, 128, 128], fin: [640, 0, 128, 128],
-  depart: [0, 128, 512, 128], arrivee: [512, 128, 512, 128], ralentir: [0, 256, 512, 128], sortie: [512, 256, 512, 128], suivant: [0, 384, 512, 128], cartes: [512, 384, 512, 128], resto: [0, 512, 512, 128], billets: [512, 512, 512, 128], totem: [0, 640, 512, 256],
+  depart: [0, 128, 512, 128], arrivee: [512, 128, 512, 128], ralentir: [0, 256, 512, 128], sortie: [512, 256, 512, 128], ferme: [0, 384, 512, 128], cartes: [512, 384, 512, 128], resto: [0, 512, 512, 128], billets: [512, 512, 512, 128], totem: [0, 640, 512, 256],
 };
 function atlas(): THREE.CanvasTexture {
   const t = document.createElement("canvas"); t.width = t.height = 1024; const c = t.getContext("2d")!; c.textAlign = "center"; c.textBaseline = "middle";
@@ -33,7 +33,7 @@ function atlas(): THREE.CanvasTexture {
     else { c.strokeStyle = encre; c.lineWidth = 5; c.strokeRect(x + 6, y + 6, w - 12, h - 12); }
     c.fillStyle = encre; l.forEach((q, i) => { police(l.length > 1 ? (h * 0.72) / l.length : 62); c.fillText(q, x + w / 2, y + (h * (i + 0.5 + (l.length > 1 ? 0.12 * (l.length / 2 - i - 0.5) : 0))) / l.length + 3, w - m * 2 - 8); });
   };
-  bandeau("depart", "#1f3a68", "#f4f3ee", ["DÉPART CHRONO"], true); bandeau("arrivee", "#1f3a68", "#f4f3ee", ["ARRIVÉE CHRONO"], true); bandeau("ralentir", "#f2c230", "#16181c", ["FIN DE TOUR", "RALENTIR"]); bandeau("sortie", "#1f5fae", "#f4f3ee", ["SORTIE • PARKING  ➜"]); bandeau("suivant", "#1f5fae", "#f4f3ee", ["↑  TOUR SUIVANT"]);
+  bandeau("depart", "#1f3a68", "#f4f3ee", ["DÉPART CHRONO"], true); bandeau("arrivee", "#1f3a68", "#f4f3ee", ["ARRIVÉE CHRONO"], true); bandeau("ralentir", "#f2c230", "#16181c", ["FIN DE TOUR", "RALENTIR"]); bandeau("sortie", "#1f5fae", "#f4f3ee", ["SORTIE • PARKING  ➜"]); bandeau("ferme", "#c9231e", "#f4f3ee", ["PISTE BARRÉE  ➜"]);
   bandeau("cartes", "#f4f3ee", "#1f3a68", ["PRÉPAREZ", "VOTRE CARTE"]); bandeau("resto", "#7d1f1a", "#f7ecd4", ["LA TABLE DU TOUR"]); bandeau("billets", "#1f3a68", "#f4f3ee", ["BILLETS • ACCUEIL"]); bandeau("totem", "#c8352c", "#f4f3ee", ["BOUCLE", "DE L'EIFEL", "20,8 km"]);
   const x = new THREE.CanvasTexture(t); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; return x;
 }
@@ -115,6 +115,8 @@ export class DecorTouriste {
       const rond = p.motif in CASES && CASES[p.motif][2] === 128, l = rond ? 0.95 : p.tour ? 2.4 : 3.2, h = rond ? 0.95 : p.tour ? 0.6 : p.motif === "sortie" ? 0.8 : 1.3, y0 = natif(p.s, p.d)[1], bas = p.tour ? 0.7 : 1.7, q = p.tour ? { at: atTour, t: texTour } : pres(p.s, p.d);
       for (const o of rond ? [0] : [-l * 0.36, l * 0.36]) q.at.ajouter(new THREE.CylinderGeometry(0.04, 0.04, bas + h + 0.4, 6), ACIER, ici(p.s + 0.06, p.d + o, (bas + h) / 2 - 0.2, 0, y0)); affiche(p.motif, p.s, p.d, bas, l, h, 0, q.t, y0);
     }
+    // Barrières de chantier rouge et blanc, bout à bout en travers de la piste.
+    for (const q of FERMETURES) for (let d = q.d0 + 0.6; d < q.d1; d += 1.24) { const at = atTour, m = (dy: number, o = 0) => ici(q.s, d + o, dy); at.ajouter(new THREE.BoxGeometry(1.2, 0.26, 0.46), 0x8d9096, m(0.13)); for (let k = 0; k < 4; k++) at.ajouter(new THREE.BoxGeometry(0.3, 0.62, 0.3), k % 2 ? BLANC : 0xc9231e, m(0.57, -0.45 + k * 0.3)); at.ajouter(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 8), 0xf2a030, m(0.95)); }
     { const s = PORTIQUE_CHRONO, q = pres(s, 0), y0 = a.hauteurEn(s, 0), poutre = (d0: number, y: number, d1: number, y1: number, ds: number, r: number) => { const [x, z] = a.en(s + ds, d0), [x1, z1] = a.en(s + ds, d1); q.at.tube([x, y0 + y, z], [x1, y0 + y1, z1], r, 0xc2c8ce, r, 6); };
       for (const ds of [-0.45, 0.45]) { for (const y of [5.7, 6.7]) poutre(-9.7, y, 9.7, y, ds, 0.07); for (const d of [-9.7, 9.7]) { const y = natif(s, d)[1] - y0 - 0.5; poutre(d, y, d, 6.7, ds, 0.11); } for (let k = 0; k < 14; k++) { const d = -9.7 + k * 1.386; poutre(d, k % 2 ? 6.7 : 5.7, d + 1.386, k % 2 ? 5.7 : 6.7, ds, 0.035); } }
       affiche("arrivee", s - 0.6, 0, 5.55, 9, 1.35, 0, q.t, y0); }

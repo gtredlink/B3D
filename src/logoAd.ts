@@ -1,5 +1,4 @@
 /** Sigle AD tracé à la main : triangle rouge à bord chromé pointe en bas, lettres italiques claires cernées de noir. Largeur `w`, hauteur ≈ 0,52 w. */
-export const RAPPORT_LOGO = 0.52;
 type P = [number, number];
 /** Points d'une courbe de Bézier cubique, sans son départ. */
 const courbe = (a: P, b: P, c: P, d: P, n = 7): P[] => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, u = 1 - t, k = (j: 0 | 1) => u * u * u * a[j] + 3 * u * u * t * b[j] + 3 * u * t * t * c[j] + t * t * t * d[j]; return [k(0), k(1)]; });

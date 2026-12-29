@@ -237,7 +237,8 @@ test("modèles moto : gabarits et proportions cohérents avec la fiche (roues, e
     assert.ok(G.hs >= hsMin && G.hs <= hsMax, `${f.id} (${G.genre}) : hauteur de selle ${G.hs.toFixed(2)} m hors plage ${hsMin}–${hsMax}`);
     const [gMin, gMax] = GARDE[G.genre];
     assert.ok(a.minYCarrosserie >= gMin && a.minYCarrosserie <= gMax, `${f.id} (${G.genre}) : garde au sol ${a.minYCarrosserie.toFixed(3)} m hors plage ${gMin}–${gMax}`);
-    const [rMin, rMax] = RAYON[G.genre];
+    // Les minis à jantes de 12 pouces ont leurs propres roues.
+    const [rMin, rMax] = ["sapajou125", "lutin125"].includes(f.id) ? [0.23, 0.27] : RAYON[G.genre];
     for (const [nom, rayon] of [["avant", f.rayonAvant], ["arrière", f.rayonArriere]] as const) {
       assert.ok(rayon >= rMin && rayon <= rMax, `${f.id} : rayon de roue ${nom} ${rayon} m hors plage ${rMin}–${rMax}`);
     }

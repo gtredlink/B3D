@@ -15,7 +15,7 @@ export function lireObjet(s: Pick<Stockage, "getItem"> | null, cle: string): Rec
 /** Mode de jeu, tel qu'il s'ajoute aux clés : partie normale ou bac à sable. */
 export type Suffixe = "" | ".bac";
 /** Ce qui appartient à la partie d'un mode ; toutes les autres clés sont des réglages, communs aux deux. */
-export const CLES_PARTIE = ["b3d.garage.v1", "b3d.missions.1", "b3d.decouverte.1", "b3d.repere.1", "b3d.medailles.v1", "b3d.mondes.v1", "b3d.chronos.v1"] as const;
+export const CLES_PARTIE = ["b3d.garage.v1", "b3d.missions.1", "b3d.decouverte.1", "b3d.repere.1", "b3d.medailles.v1", "b3d.mondes.v1", "b3d.chronos.v1", "b3d.lieux.v1"] as const;
 /** Jusqu'à la 0.1.21, positions et chronos étaient communs aux deux modes : le bac à sable en reçoit sa copie une fois. */
 export function separerModes(s: Stockage | null) {
   try { for (const k of ["b3d.mondes.v1", "b3d.chronos.v1"]) { const v = s?.getItem(k); if (v && s!.getItem(`${k}.bac`) === null) s!.setItem(`${k}.bac`, v); } } catch { /* refusé ou plein : le bac à sable repart de son départ */ }

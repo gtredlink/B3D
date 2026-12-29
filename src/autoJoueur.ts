@@ -95,7 +95,7 @@ export class ModeleVoiture {
   corpsMesh: THREE.Mesh;
   private get corps() { return this.corpsMesh; }
   private verre: THREE.Mesh | null = null; private optiques: THREE.Mesh | null = null;
-  private geo: Geometries; private caisse: Caisse;
+  private geo: Geometries; /** Lue par les tests du conducteur. */ private caisse: Caisse;
   private toleFaite: Froisseur | null = null;
   private interieur: THREE.Mesh[] = [];
   /** Garnitures de porte, par pièce : elles partent avec la porte. */
@@ -130,7 +130,7 @@ export class ModeleVoiture {
     this.zMid = (avPhys + arPhys) / 2;
     this.corpsGroupe.position.z = this.zMid;
     c.add(this.corpsGroupe);
-    const ca = (this.caisse = assembler({ id: f.id, carrosserie: vis.carrosserie, signature: vis.signature, L: f.longueur, l: f.largeur, h: vis.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique, moteur: f.architecture }, vis.couleur, 1, { bandes: vis.bandes, aileron: vis.aileron, taxi: vis.taxi, service: vis.service }));
+    const ca = this.caisse = assembler({ id: f.id, carrosserie: vis.carrosserie, signature: vis.signature, L: f.longueur, l: f.largeur, h: vis.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique, moteur: f.architecture }, vis.couleur, 1, { bandes: vis.bandes, aileron: vis.aileron, taxi: vis.taxi, service: vis.service });
     const g = (this.geo = geometries(ca.so)), t = ca.t;
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D = this.corpsGroupe, ombre = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = ombre; o.receiveShadow = ombre; p.add(o); return o; };
     this.corpsMesh = maille(g.opaque, OPAQUE);
@@ -307,6 +307,12 @@ export class ModeleVoiture {
     }
   }
 
+  /** Modèle remplacé : sa matière de vitres abîmées ne doit plus être tenue à jour à chaque image (`eclaircirVitres`). */
+  liberer() {
+    if (!this.matVitre) return;
+    if (this.verre) this.verre.material = VERRE;
+    this.matVitre.liberer(); this.matVitre.material.dispose(); this.matVitre = null;
+  }
   reparer() {
     this.toleFaite?.reparer();
     this.retirees.clear();

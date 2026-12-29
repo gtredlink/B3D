@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ChoixManette, doserFrein, doserGachette, doserStick, GestesMenu, normaliser, tirerStick, voisine } from "../src/manette.ts";
+import { calmerDirection, ChoixManette, doserFrein, doserGachette, doserStick, GestesMenu, mainStick, normaliser, tirerStick, voisine } from "../src/manette.ts";
 
 const pad = (o: { index?: number; mapping?: string; axes?: number[]; b?: Record<number, number>; n?: number; id?: string } = {}) => ({
   id: o.id ?? "pad", index: o.index ?? 0, connected: true, mapping: o.mapping ?? "standard", axes: o.axes ?? [0, 0, 0, 0],
@@ -45,6 +45,11 @@ test("manette : gâchettes progressives, stick précis au centre et plein en but
   assert.ok(doserGachette(0.3) > 0.1 && doserGachette(0.3) < 0.3 && doserGachette(0.7) > doserGachette(0.4));
   assert.equal(doserStick(0.05), 0); assert.equal(doserStick(-1), -1);
   assert.ok(doserStick(0.4) < 0.15 && doserStick(0.4, 1.6) > doserStick(0.4) && doserStick(0.4, 0.5) < doserStick(0.4));
+  // Plus on va vite, plus le centre est calme ; la butée donne toujours tout, et la réponse reste croissante.
+  for (const s of [0.5, 1, 1.6]) for (let v = 0.2; v < 0.95; v += 0.05) for (const [lent, vite] of [[3, 20], [20, 40]]) assert.ok(doserStick(v, s, vite) < doserStick(v, s, lent) && doserStick(v + 0.05, s, vite) > doserStick(v, s, vite));
+  assert.ok(doserStick(0.3, 1, 36) < 0.025 && doserStick(0.5, 1, 36) < 0.2 && doserStick(0.5) > 0.18); assert.equal(doserStick(1, 1, 60), 1); assert.equal(doserStick(0.09), 0);
+  assert.equal(calmerDirection(1, 50), 1); assert.equal(calmerDirection(-0.5, 0), -0.5); assert.ok(calmerDirection(0.5, 40) > 0.38 && calmerDirection(0.5, 40) < 0.5);
+  assert.ok(mainStick(1, 40)[0] < mainStick(1, 0)[0] && mainStick(1, 40)[1] > 5, "le retour au centre reste prompt");
   // Lever la roue : seulement au-delà des trois quarts de la course vers soi.
   assert.equal(tirerStick(0.74), 0); assert.equal(tirerStick(-1), 0); assert.ok(tirerStick(0.76) > 0.5); assert.equal(tirerStick(1), 1);
 });

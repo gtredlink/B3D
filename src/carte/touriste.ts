@@ -34,16 +34,22 @@ export const PLACES: { s: number; d: number; travers: boolean }[] = [
   ...[19324.4, 19337, 19350, 19365.4].flatMap((s) => Array.from({ length: 8 }, (_, i) => ({ s, d: 36.6 + i * 2.8, travers: false }))),
 ];
 const MOTOS_GAREES = ["roadster", "hyper950", "supersport600", "guepier600", "trail"] as const;
-/** Cônes d'un tour touriste : la moitié droite mène à la sortie, la gauche reste ouverte pour enchaîner ; puis deux chicanes après la barrière. */
+/** Un tour touriste finit toujours par le parking : une file de cônes rabat toute la piste vers la voie de droite, puis des barrières la ferment d'un bord à l'autre
+ * jusqu'après le péage. Une fois la barrière passée, la voie d'accès débouche librement et trois biais courts, qui avancent vers le passage ouvert, font serpenter. */
+const RABAT: readonly SD[] = [[19072, -5.7], [19168, 0.4], [19188, 3.2], [19206, 6.6], [19221, 7.1]];
 export const CONES: readonly SD[] = [
-  ...Array.from({ length: 8 }, (_, i): SD => [19078 + i * 7, -5.4 + i * 0.28]), ...Array.from({ length: 13 }, (_, i): SD => [19112 + i * 9, 0.4 + Math.min(5, Math.max(0, i - 6) * 1.1)]),
-  ...Array.from({ length: 5 }, (_, i): SD => [19396 + i * 6, 5.9]), ...[-5.4, -4, -2.6, -1.2, 0.2].map((d): SD => [19431, d]), ...[5.4, 4, 2.6, 1.2, -0.2].map((d): SD => [19469, d]), ...[-5.4, -4, -2.6, -1.2, 0.2].map((d): SD => [19507, d]),
+  ...Array.from({ length: 24 }, (_, i): SD => { const s = 19072 + i * 6.45; let k = 0; while (k < RABAT.length - 2 && RABAT[k + 1][0] < s) k++; const [a, b] = [RABAT[k], RABAT[k + 1]]; return [s, a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0])]; }),
+  ...([[19440, -1], [19492, 1], [19544, -1]] as const).flatMap(([s, c]) => Array.from({ length: 4 }, (_, i): SD => [s + i * 4, c * (5.6 - i * 1.1)])),
 ];
-export type Motif = "130" | "90" | "70" | "50" | "30" | "fin" | "ralentir" | "sortie" | "suivant" | "cartes";
+/** Barrières de chantier en travers de la piste, en tour touriste : de part et d'autre du tronçon fermé. */
+export const FERMETURES = [{ s: 19225, d0: -6.4, d1: 7.2 }, { s: 19388, d0: -6.4, d1: 7.2 }] as const;
+/** Allure de la file dans la voie de sortie, puis au péage (m/s). */
+export const VOIE_TOURISTE: readonly (readonly [s: number, d: number, v: number])[] = [[18980, 0, 30], [19070, 1, 19], [19130, 2.6, 14], [19175, 4.6, 10], [19203, 10.6, 8.3], [19222, 11.3, 8.3], [19320, 11.3, 8.3], [19344, 11.3, 2.6], [19362, 11.3, 3], [19384, 12.4, 7], [19403, 8.9, 8.3], [19422, 5.4, 9], [19446, 2.6, 12.5], [19498, -2.6, 12.5], [19550, 2.6, 12.5], [19610, 0.5, 12.5]];
+export type Motif = "130" | "90" | "70" | "50" | "30" | "fin" | "ralentir" | "sortie" | "ferme" | "cartes";
 /** Panneaux face aux conducteurs. Limitations après le portique et au pont du village : celles de la carte publique ; 130 et 30 : usage rapporté. */
 export const PANNEAUX: readonly { s: number; d: number; motif: Motif; tour?: boolean }[] = [
   ...([[7682, "90"], [7874, "70"], [8049, "50"], [18270, "130"], [18684, "90"], [18936, "70"], [19057, "50"], [19186, "30"]] as const).map(([s, motif]) => ({ s, d: s > 19180 ? 12.4 : s < 9000 ? 8.4 : 9.9, motif })),
-  { s: 8174, d: 8.4, motif: "fin" }, { s: 18400, d: 10.4, motif: "ralentir" }, { s: 19020, d: 10.4, motif: "sortie" }, { s: 19106, d: 0.4, motif: "suivant", tour: true }, { s: 19331, d: 8.6, motif: "cartes" },
+  { s: 8174, d: 8.4, motif: "fin" }, { s: 18400, d: 10.4, motif: "ralentir" }, { s: 19020, d: 10.4, motif: "sortie" }, { s: 19186, d: 1.2, motif: "ferme", tour: true }, { s: 19224.4, d: 0, motif: "ferme", tour: true }, { s: 19331, d: 8.6, motif: "cartes" },
 ];
 
 /** Montée douce du parking vers l'entrée, mesurée sur le relief : 1,2 m à 45 m de l'axe, 2,2 m à 66 m. */
@@ -61,7 +67,7 @@ export class AireTouriste {
   /** Tour touriste choisi : les cônes sont posés. Un tour complet garde toute la piste. */
   enPlace = false; bouge = true;
   readonly voies: readonly (readonly { x: number; z: number }[])[];
-  private centre: { x: number; z: number };
+  private centre: { x: number; z: number }; private fermetures: Obstacle[];
 
   constructor(c: PointsCircuit) {
     this.c = c; const m = this.en(19310, 40); this.centre = { x: m[0], z: m[1] }; this.voies = VOIES.map((l) => l.map(([s, d]) => { const [x, z] = this.en(s, d); return { x, z }; }));
@@ -80,6 +86,7 @@ export class AireTouriste {
     });
     MOTOS_GAREES.forEach((id, i) => { const s = 19294.5 + i * 1.5, [x, z] = this.en(s, 31.9), cap = this.cap(s) - Math.PI / 2 + 0.25; this.motos.push({ id, x, z, cap }); this.obstacles.push({ forme: "boite", x, z, cap, dl: 0.3, dL: 1, nom: "une moto garée" }); });
     this.bras = PEAGE.couloirs.map((_, k) => { const [x1, z1] = this.en(PEAGE.s, PEAGE.ilots[k]), [x2, z2] = this.en(PEAGE.s, PEAGE.ilots[k + 1]); return { couloir: k, ouverture: 0, etat: "ferme", attente: 0, obstacle: { forme: "segment", x1, z1, x2, z2, r: 0.08, nom: "la barrière", souple: 1.2 } }; });
+    this.fermetures = FERMETURES.map((f) => { const [x1, z1] = this.en(f.s, f.d0), [x2, z2] = this.en(f.s, f.d1); return { forme: "segment", x1, z1, x2, z2, r: 0.25, nom: "la barrière de chantier" }; });
     this.cones = CONES.map(([s, d]) => { const [x, z] = this.en(s, d), y = this.hauteurEn(s, d); return { s, d, x, z, y, x0: x, z0: z, vx: 0, vz: 0, h: 0, vh: 0, couche: 0 }; });
   }
 
@@ -116,18 +123,19 @@ export class AireTouriste {
   sol(x: number, z: number): { y: number; poids: number; dist: number } | null { const q = this.lire(x, z); if (!q) return null; const dist = this.dist(q.s, q.d); return dist > 11 ? null : { y: this.hauteur(q.i, q.t, q.d), poids: 1 - lisse(1.6, 9, dist), dist }; }
 
   depart() { const [s, d] = DEPART_SD, [x, z] = this.en(s, d); return { x, z, cap: this.cap(s) - Math.PI / 2 }; }
-  /** Obstacles mobiles : les bras baissés. */
-  fermes(): Obstacle[] { return this.bras.filter((b) => b.ouverture < 0.6).map((b) => b.obstacle); }
+  /** Obstacles mobiles : les bras baissés, et la piste barrée pendant un tour touriste. */
+  fermes(): Obstacle[] { const l = this.bras.filter((b) => b.ouverture < 0.6).map((b) => b.obstacle); return this.enPlace ? l.concat(this.fermetures) : l; }
   poserCones(oui: boolean) { this.enPlace = oui; this.bouge = true; for (const q of this.cones) Object.assign(q, { x: q.x0, z: q.z0, vx: 0, vz: 0, h: 0, vh: 0, couche: 0 }); }
 
   /** Barrières et cônes pendant `dt` secondes. Rend vrai quand une carte vient d'être acceptée. */
-  suivre(dt: number, v: Mobile): boolean {
-    let accepte = false; const q = this.lire(v.x, v.z), L = v.gabarit.demiLongueur;
+  suivre(dt: number, v: Mobile, autres: readonly Mobile[] = []): boolean {
+    let accepte = false; const q = this.lire(v.x, v.z), L = v.gabarit.demiLongueur, places = autres.map((o) => ({ o, q: this.lire(o.x, o.z), L: o.gabarit.demiLongueur }));
     for (const b of this.bras) {
       // Présent dans le couloir, du bon côté : le bras se lève après lecture ; il attend que tout le véhicule soit passé pour redescendre.
-      const ici = q !== null && Math.abs(q.d - PEAGE.couloirs[b.couloir]) < 1.75, e = q ? PEAGE.s - q.s : 0, devant = ici && e > 0 && e - L < 7.5 && Math.cos(v.cap - this.cap(PEAGE.s)) > 0.5, dessous = ici && Math.abs(e) < L + 1.6;
-      if (b.etat === "ferme" && devant && v.vitesse < 9) { b.etat = "lecture"; b.attente = 0.45; }
-      else if (b.etat === "lecture" && (b.attente -= dt) <= 0) { b.etat = "leve"; b.attente = 1.2; accepte = true; }
+      const lire = (m: Mobile, q: { s: number; d: number } | null, L: number) => { const ici = q !== null && Math.abs(q.d - PEAGE.couloirs[b.couloir]) < 1.75, e = q ? PEAGE.s - q.s : 0; return { devant: ici && e > 0 && e - L < 7.5 && Math.cos(m.cap - this.cap(PEAGE.s)) > 0.5 && m.vitesse < 9, dessous: ici && Math.abs(e) < L + 1.6 }; };
+      const moi = lire(v, q, L), eux = places.map((p) => lire(p.o, p.q, p.L)), devant = moi.devant || eux.some((p) => p.devant), dessous = moi.dessous || eux.some((p) => p.dessous);
+      if (b.etat === "ferme" && devant) { b.etat = "lecture"; b.attente = 0.45; }
+      else if (b.etat === "lecture" && (b.attente -= dt) <= 0) { b.etat = "leve"; b.attente = 1.2; accepte ||= moi.devant; }
       else if (b.etat === "leve") { if (devant || dessous) b.attente = 1.2; else if ((b.attente -= dt) <= 0) b.etat = "ferme"; }
       const vise = b.etat === "leve" ? 1 : 0; if (b.ouverture !== vise) b.ouverture = vise ? Math.min(1, b.ouverture + dt / 0.9) : Math.max(0, b.ouverture - dt / 1.4);
     }

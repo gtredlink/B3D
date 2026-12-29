@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { assembler, geometries, type Geometries } from "./autoCaisse.ts";
 import { conducteurTrafic } from "./autoConducteur.ts";
 import { geoEscamotables } from "./autoDetails.ts";
-import { M, Soupe } from "./autoCoque.ts";
+import { Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
 import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, PHARE_MORT, STOP, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoRoue, rangerRoue } from "./autoRoues.ts";
@@ -42,11 +42,7 @@ const TEINTES = [
   0xd69b27, // ocre moutarde
 ];
 
-const NOIR = 0x0b0c0e, BRUT = 0x1d1e21, VITRE = 0x10181c, ROUGE = 0xc4161c, BLANC = 0xf4f6f8, CHROME = 0xdfe3e8;
 const TAXI_SIGNE = new THREE.MeshBasicMaterial({ color: 0xf4c430, toneMapped: false });
-const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(
-  new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1),
-);
 
 interface ModeleBase {
   geo: Geometries;

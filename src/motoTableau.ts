@@ -92,6 +92,13 @@ const PARTICULIERS: Record<string, Reglage> = {
   grue: { type: "barre", y: 0.183, l: 0.178, h: 0.1, vif: "#ff5648" },
   nagare560: { type: "barre", l: 0.178, h: 0.095, vif: "#4aa8ff", visiere: true, y: 0.165, z: -0.095 },
   courlis500: { ...NEGATIF, type: "lcd", l: 0.132, h: 0.072, y: 0.155, z: -0.095, visiere: true },
+  sterne800: { type: "barre", l: 0.155, h: 0.09, vif: "#4aa8ff", te: "alu" },
+  fulmar800: { type: "barre", l: 0.155, h: 0.09, vif: "#4aa8ff", y: 0.165, z: -0.095, visiere: true },
+  tiercelet650: { type: "barre", l: 0.15, h: 0.088, vif: "#ff5648", y: 0.165, z: -0.095, visiere: true },
+  cormoran750: { type: "rond2", cerclage: "noir", cadran: "#15171b", aiguille: "#e85d1a", y: 0.13, z: -0.06 },
+  albatros1100: { type: "rond2", cerclage: "noir", cadran: "#101418", aiguille: "#c4271b", y: 0.13, z: -0.06 },
+  sapajou125: { ...NEGATIF, type: "epure", l: 0.09, h: 0.09 },
+  lutin125: { ...NEGATIF, type: "lcd", l: 0.11, h: 0.06 },
   // Monos sportifs et tout-terrain.
   supermotard: { ...POSITIF, type: "lcd", l: 0.104, h: 0.06, fond: "#c2a86a" },
   gerboise: { ...POSITIF, type: "lcd", l: 0.104, h: 0.06 },

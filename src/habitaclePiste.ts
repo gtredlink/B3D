@@ -186,7 +186,8 @@ export function planchePiste(o: Outils, d: { zAv: number; zB: number; yB: number
 export function volantPiste(o: Outils, vo: Soupe, R: number) {
   const { place, galet } = o;
   vo.geo(new THREE.TorusGeometry(R, 0.0168, 6, 24), M.TISSU, RACE);
-  vo.geo(new THREE.TorusGeometry(R, 0.0175, 8, 3, 0.13), M.TISSU, JAUNE, place(0, 0, 0, 0, 0, PI / 2 - 0.065));
+  // Mêmes facettes que la jante : elle ne perce pas le repère.
+  vo.geo(new THREE.TorusGeometry(R, 0.0186, 6, 2, 0.13), M.TISSU, JAUNE, place(0, 0, 0, 0, 0, PI / 2 - 0.065));
   vo.geo(new THREE.TorusGeometry(R - 0.015, 0.001, 3, 24), M.TISSU, COUTURE, place(0, 0, 0.0085));
   for (const s of [-1, 1]) {
     // Palettes derrière la jante, au-dessus des branches.

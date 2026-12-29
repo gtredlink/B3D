@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { creerDegats } from "../src/degats.ts";
-import { PrimesFigures } from "../src/figures.ts";
 import { ECART_FROLEMENT, Frolements } from "../src/frolements.ts";
 import { aPrelever, factureReparation, prixVehicule } from "../src/valeur.ts";
 import { MOTOS } from "../src/motos.ts";
@@ -113,10 +112,3 @@ test("frôlement : payé si proche, rapide et sans contact ; plus près rapporte
   assert.ok(croiser(0.3, 25, f, usager(), 5) > croiser(0.3), "la série doit payer davantage");
 });
 
-test("primes de figures : pas deux fois la même en moins de 30 s", () => {
-  const p = new PrimesFigures();
-  assert.ok(p.prime("Wheeling : 2 s", 0) > 0);
-  assert.equal(p.prime("Wheeling : 3 s", 12), 0);
-  assert.ok(p.prime("Burn", 12) > 0);
-  assert.ok(p.prime("Wheeling : 1 s", 31) > 0);
-});

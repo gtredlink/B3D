@@ -7,6 +7,7 @@ import { ModeleVoiture } from "../src/modeleVoiture.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { VOITURES } from "../src/voitures.ts";
 import { atlasVitres, preparerVitres } from "../src/vitres.ts";
+import { eclaircirVitres, VERRE } from "../src/autoMatieres.ts";
 
 test("vitres : nature feuilleté vs trempé selon la vitre, le millésime et le pays", () => {
   assert.equal(typeVerre("pareBrise", 2013, "Allemagne"), "feuillete");
@@ -135,4 +136,20 @@ test("vitres : atlas partagé majoritairement clair, zéro triangle ajouté sur 
   preparerVitres(g);
   assert.equal(g.getAttribute("position").count, nAvant);
   assert.ok(g.getAttribute("aVitreUv") && g.getAttribute("aVitreId"));
+});
+
+test("vitres : un modèle remplacé ne suit plus la vue intérieure", () => {
+  const f = VOITURES.find((v) => v.id === "hayama")!, m = new ModeleVoiture(new Voiture(f)), d = creerDegats(), avant = VERRE.opacity;
+  appliquerImpactDegats(d, 0, -2.0, 8.5, false, { annee: 2018, pays: "France", graine: 7 });
+  m.montrerDegats(d, f.largeur, f.longueur);
+  const verre = (m as unknown as { verre: THREE.Mesh }).verre, abimee = verre.material as THREE.Material;
+  assert.notEqual(abimee, VERRE, "une vitre touchée prend sa propre matière");
+  try {
+    eclaircirVitres(true); assert.equal(abimee.opacity, VERRE.opacity, "tant que le modèle sert, sa vitre s'éclaircit avec les autres");
+    m.liberer(); assert.equal(verre.material, VERRE);
+    eclaircirVitres(false); assert.notEqual(abimee.opacity, VERRE.opacity, "la matière d'un modèle retiré restait tenue à jour à chaque image");
+    // Le modèle ressert sans dommage : une nouvelle matière, de nouveau suivie.
+    m.montrerDegats(d, f.largeur, f.longueur); assert.notEqual(verre.material, abimee); assert.equal((verre.material as THREE.Material).opacity, VERRE.opacity);
+    m.liberer();
+  } finally { VERRE.opacity = avant; }
 });

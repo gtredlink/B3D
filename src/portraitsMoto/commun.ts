@@ -122,3 +122,8 @@ export function flanc(v: Volume) {
   const dessus = (z: number, x: number) => { let a = (B(z) + H(z)) / 2, b = H(z); for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (h(z, m) > x) a = m; else b = m; } return a; };
   return { S, dessus };
 }
+
+/** Remonte ou abaisse la colonne (petites roues, châssis propre) : pivot, longueur de fourche et avant du réservoir suivent. */
+export function colonneA(G: OutilsMoto["G"], h: number) {
+  G.hPiv = h; G.zPiv = G.zAv + (h - G.rAv) * Math.tan(G.eps); G.L = (h - G.rAv) / Math.cos(G.eps); G.zT = G.zPiv + 0.07;
+}

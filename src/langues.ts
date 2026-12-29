@@ -50,7 +50,6 @@ export function definirDictionnaire(l: Langue, d: Dictionnaire) {
   langue = l; dico = l === "fr" ? {} : d; memoire.clear();
   gabarits = Object.entries(dico).filter(([c]) => /\{\d\}/.test(c)).map(([c, v]) => compiler(c, v)).sort((a, b) => b.poids - a.poids);
 }
-export const langueActive = () => langue;
 
 const connu = (s: string) => (Object.hasOwn(dico, s) ? dico[s] : undefined);
 

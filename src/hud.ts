@@ -2,7 +2,7 @@
 import { texteAutonomie } from "./autonomie.ts";
 import { t } from "./langues.ts";
 import { chargeVisible } from "./panneauEnergie.ts";
-import { enseigneDe, estTuning, garagesPour } from "./enseignes.ts";
+import { enseigneDe, estStands, estTuning, garagesPour } from "./enseignes.ts";
 import { accrocher, prises, toucher } from "./acces.ts";
 import { type Cible, CALQUES, ciblesDe, dessinerReperes, disposer, type RepereCarte, type VueReperes } from "./reperesCarte.ts";
 import type { Carte } from "./carte/types.ts";
@@ -10,9 +10,8 @@ import type { EtatDegats } from "./degats.ts";
 import { garageProche } from "./garage.ts";
 import { MODES_BOITE } from "./physique/boite.ts";
 import type { Decouverte, Itineraire, Repere } from "./itineraire.ts";
-import { dessinerPicto, GENRES } from "./lieux.ts";
 import { estTaxi, type CapaciteEmport, type MissionLivraison } from "./livraisons.ts";
-import { borne } from "./physique/maths.ts";
+import { borne, lisse } from "./physique/maths.ts";
 import type { Regulateur } from "./physique/regulateur.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 import type { Voiture } from "./physique/voiture.ts";
@@ -207,7 +206,7 @@ export class Hud {
     if (ctx.tactileActif) {
       const orient = ctx.orientationMobile ?? (H > W ? "portrait" : "paysage");
       if (orient === "portrait") this.dessinerHudPortrait(m, ctx, W, H, dpr);
-      else this.dessinerHudPaysage(m, ctx, W, H, dpr);
+      else this.dessinerHudPaysage(m, ctx, W, H, dpr, interieur);
       return;
     }
 
@@ -380,6 +379,8 @@ export class Hud {
       const g = m.accelLat / 9.81;
       const ang = auto ? borne(g * 0.8, -1.05, 1.05) : m.roulis;
       c.save();
+      // Rien à lire en ligne droite : la jauge apparaît avec le virage.
+      c.globalAlpha = lisse(0.06, 0.16, Math.abs(ang));
       c.lineWidth = 3 * dpr;
       c.lineCap = "round";
       c.strokeStyle = ENCRE;
@@ -402,7 +403,7 @@ export class Hud {
       c.fillStyle = PAPIER;
       c.fillText(d, cx, cy - 28 * dpr);
       if (tour) {
-        c.textAlign = "left";
+        c.globalAlpha = 1; c.textAlign = "left";
         c.font = `600 ${15 * dpr}px ${POLICE}`;
         c.strokeText(tour, 16 * dpr, H - 18 * dpr);
         c.fillText(tour, 16 * dpr, H - 18 * dpr);
@@ -437,7 +438,7 @@ export class Hud {
       if (ctx.chrono) this.dessinerChrono(ctx.chrono, W - 14 * dpr, by + bh + 8 * dpr, dpr);
 
       // Suivi compact des livraisons actives & emport sous les crédits
-      if (ctx.capacite) {
+      if (ctx.capacite && (ctx.eco || ctx.slotsUtilises || ctx.livraisons?.length)) {
         let ly = by + bh + 8 * dpr;
         const capTxt = `${ctx.eco ? `${ctx.eco} · ` : ""}Colis ${ctx.slotsUtilises ?? 0}/${ctx.capacite.emplacements} · ${Math.round(ctx.poidsActuel ?? 0)}/${ctx.capacite.poidsMaxKg} kg (${ctx.capacite.tailleMax})`;
         c.save();
@@ -605,7 +606,7 @@ export class Hud {
     return h;
   }
 
-  private dessinerHudPaysage(m: Vehicule, ctx: ContexteHud, W: number, H: number, dpr: number) {
+  private dessinerHudPaysage(m: Vehicule, ctx: ContexteHud, W: number, H: number, dpr: number, embarque = false) {
     const c = this.c;
     // 1. Minimap compacte en haut à gauche + 1 ligne statut
     const taille = Math.round(96 * dpr);
@@ -615,7 +616,8 @@ export class Hud {
 
     // 2. Crédits + emport + livraisons en haut à droite
     let ry = (W < 880 * dpr ? 52 : 10) * dpr; // sous la rangée de boutons quand l'écran est étroit
-    if (ctx.credits !== undefined) {
+    // Un colis en cours prend la place de l'argent : on ne lit pas les deux en roulant, et les boutons restent hors de la route.
+    if (ctx.credits !== undefined && !ctx.livraisons?.length) {
       const txtC = (ctx.credits === Infinity ? "Bac à sable" : `${ctx.credits.toLocaleString("fr-FR")} €`) + (ctx.compteur ?? "");
       c.save();
       c.font = `700 ${12 * dpr}px ${POLICE}`;
@@ -652,15 +654,18 @@ export class Hud {
 
     // 3. Bloc compteur plat en bas au centre (route 100 % dégagée)
     const cw = Math.min(290 * dpr, Math.max(190 * dpr, W - 270 * dpr));
-    const ch = 72 * dpr;
+    // Vue embarquée : le tableau de bord du véhicule donne déjà le régime. Cartouche bas et plus clair pour le laisser voir ;
+    // la ligne du bas ne revient que pour un défi éco ou une vitesse de consigne.
+    const ligne = !embarque || Boolean(ctx.eco) || Boolean(ctx.regulateur?.present && (ctx.regulateur.actif || ctx.regulateur.consigne));
+    const ote = embarque ? 12 * dpr : 0, ch = 72 * dpr - ote - (ligne ? 0 : 14 * dpr);
     const bg = ctx.bande ? ctx.bande.g * dpr + 8 * dpr : 0, bd = ctx.bande ? ctx.bande.d * dpr - 8 * dpr : W, k = borne((bd - bg) / cw, 0.6, 1);
-    const cx = 0, cy = 0, X0 = Math.round(Math.max(bg, Math.min(bd - cw * k, (W - cw * k) / 2))), Y0 = H - ch * k - 10 * dpr;
+    const cx = 0, X0 = Math.round(Math.max(bg, Math.min(bd - cw * k, (W - cw * k) / 2))), Y0 = H - ch * k - 10 * dpr;
     c.save(); c.translate(X0, Y0); c.scale(k, k);
-    rectArrondi(c, cx, cy, cw, ch, 12 * dpr);
-    c.fillStyle = ENCRE; c.fill();
+    rectArrondi(c, cx, 0, cw, ch, 12 * dpr);
+    c.fillStyle = embarque ? "rgba(18, 22, 32, 0.55)" : ENCRE; c.fill();
     c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke();
 
-    const zoneRouge = this.dessinerBarreRpm(m, cx + 10 * dpr, cy + 7 * dpr, cw - 20 * dpr, 7 * dpr, 28, dpr);
+    const cy = -ote, zoneRouge = embarque ? m.fiche.zoneRouge ?? m.fiche.rupteur * 0.9 : this.dessinerBarreRpm(m, cx + 10 * dpr, cy + 7 * dpr, cw - 20 * dpr, 7 * dpr, 28, dpr);
 
     // Vitesse
     c.fillStyle = PAPIER;
@@ -704,14 +709,14 @@ export class Hud {
     this.dessinerRegulateur(ctx.regulateur, cx + 128 * dpr, cy + 54 * dpr, dpr * 0.8);
     this.dessinerBatterie(m, fx, fx + 19 * dpr, cy + 46 * dpr, 47 * dpr, dpr);
 
-    this.dessinerConso(m, ctx, cx + 12 * dpr, cx + cw - 10 * dpr, cy + 62 * dpr, dpr);
+    if (ligne) this.dessinerConso(m, ctx, cx + 12 * dpr, cx + cw - 10 * dpr, cy + 62 * dpr, dpr);
 
     // Mini barre de grip AV / AR en bas du bloc
     const gAv = borne(m.effortAv.usage, 0, 1), gAr = borne(m.effortAr.usage, 0, 1);
     c.fillStyle = gAv > 0.92 ? ROUGE : gAv > 0.78 ? OR : VERT;
-    c.fillRect(cx + 12 * dpr, cy + ch - 5 * dpr, (cw * 0.42) * gAv, 2.5 * dpr);
+    c.fillRect(cx + 12 * dpr, ch - 5 * dpr, (cw * 0.42) * gAv, 2.5 * dpr);
     c.fillStyle = gAr > 0.92 ? ROUGE : gAr > 0.78 ? OR : VERT;
-    c.fillRect(cx + cw * 0.52, cy + ch - 5 * dpr, (cw * 0.42) * gAr, 2.5 * dpr);
+    c.fillRect(cx + cw * 0.52, ch - 5 * dpr, (cw * 0.42) * gAr, 2.5 * dpr);
     c.restore();
 
     if (ctx.acceleroActif) {
@@ -781,7 +786,7 @@ export class Hud {
     c.fillText(m.consoFacteur === 0 ? "∞" : m.panneSeche ? "VIDE" : `${Math.round(ratio * 100)}%`, cx + cw - 10 * dpr, cy + 72 * dpr);
     this.dessinerTemoinVe(m, cx + 7 * dpr, cy + 33 * dpr, dpr);
     this.dessinerAides(m, cx + 7 * dpr, cy + 29 * dpr, 7.5, dpr);
-    this.dessinerRegulateur(ctx.regulateur, cx + 112 * dpr, cy + 90 * dpr, dpr * 0.8);
+    this.dessinerRegulateur(ctx.regulateur, cx + 107 * dpr, cy + 90 * dpr, dpr * 0.8);
     this.dessinerBatterie(m, cx + 10 * dpr, cx + 34 * dpr, cy + 81 * dpr, cw - 82 * dpr, dpr);
     this.dessinerConso(m, ctx, cx + 10 * dpr, cx + cw - 10 * dpr, cy + 98 * dpr, dpr);
     c.restore();
@@ -1108,19 +1113,13 @@ export class Hud {
     }
     const gp = garageProche(m.x, m.z, garagesPour(ctx.carte.garages, m.genre));
     if (gp && gp.dist < 450) {
-      const gDist = `Garage ${Math.round(gp.dist)} m`;
+      const gDist = estStands(gp.garage) ? `Stands ${Math.round(gp.dist)} m` : `Garage ${Math.round(gp.dist)} m`;
       c.strokeText(gDist, mx + 2 * dpr, pyInfo);
       c.fillStyle = "#68b0ff";
       c.fillText(gDist, mx + 2 * dpr, pyInfo);
       pyInfo += 17 * dpr;
     }
     this.basMinimap = pyInfo / dpr - 8;
-    if (!ctx.tactileActif) {
-      c.fillStyle = "rgba(255,255,255,0.6)";
-      c.font = `600 ${10 * dpr}px ${POLICE}`;
-      c.textAlign = "right";
-      c.fillText("M : carte", mx + taille - 8 * dpr, my + taille - 7 * dpr);
-    }
     c.restore();
   }
 }
@@ -1128,10 +1127,13 @@ export class Hud {
 let cacheFondCarte: { cle: string; canvas: HTMLCanvasElement } | null = null;
 
 /** Cadrage de la grande carte : centré sur le réseau, puis agrandi à la molette ou au pincement et déplacé en glissant. */
-const vueCarte = { carte: null as Carte | null, x: 0, z: 0, rayon: 1, zoom: 1, geste: false };
+const vueCarte = { carte: null as Carte | null, version: 0 as number | undefined, x: 0, z: 0, rayon: 1, zoom: 1, geste: false };
 function cadrerCarte(carte: Carte) {
-  if (vueCarte.carte === carte) return;
-  Object.assign(vueCarte, { carte, x: 0, z: 0, rayon: carte.rayon * 0.94, zoom: 1 });
+  if (vueCarte.carte === carte && vueCarte.version === carte.version) return;
+  // Zone glissante : la carte a changé sous la même vue ; le zoom reste, le centre suit le joueur.
+  if (vueCarte.carte === carte && carte.centre) { Object.assign(vueCarte, { version: carte.version }); return; }
+  Object.assign(vueCarte, { carte, version: carte.version, x: 0, z: 0, rayon: carte.rayon * 0.94, zoom: 1, ...carte.centre?.() });
+  if (carte.centre) return;
   if (carte.estPiste) { Object.assign(vueCarte, { x: 715, z: -160, rayon: 880 }); return; }
   if (carte.circuit && (carte.circuit.karting || carte.rayon < 4000)) { const c = carte.circuit.points, X = c.points.map((q) => q.x), Z = c.points.map((q) => q.z), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z), m = carte.circuit.karting ? 15 : 60; Object.assign(vueCarte, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, rayon: Math.max(x1 - x0, z1 - z0) / 2 + m }); return; }
   if (carte.rayon < 6000) return;
@@ -1158,7 +1160,7 @@ function peindreBiomes(c: CanvasRenderingContext2D, carte: Carte, W: number, H: 
   for (let py = 0; py < H; py += pas) {
     let debut = 0, avant = "mer";
     for (let px = 0; ; px += pas) {
-      const wx = X(px + pas / 2), wz = Z(py + pas / 2), b = px >= W ? "" : carte.horsZone?.(wx, wz) ? "vide" : carte.lireBiome(wx, wz);
+      const wx = X(px + pas / 2), wz = Z(py + pas / 2), b = px >= W ? "" : carte.horsZone?.(wx, wz) || carte.enAttente?.(wx, wz) ? "vide" : carte.lireBiome(wx, wz);
       if (b === avant) continue;
       if (px > debut) { c.fillStyle = TEINTES_BIOME[avant] ?? TEINTES_BIOME.plaine; c.fillRect(debut, py, px - debut, pas); }
       if (px >= W) break;
@@ -1282,11 +1284,11 @@ export function dessinerGrandeCarte(
   const toY = (wz: number) => cy + (wz - offZ) * scale;
 
   // Fond mer / relief : une image par monde, calculée une fois, puis recadrée selon le zoom
-  const cleFond = `${carte.id}:${carte.rayon}`;
+  const cleFond = `${carte.id}:${carte.rayon}:${carte.version ?? 0}`, fond = carte.centre?.() ?? { x: 0, z: 0 };
   if (!cacheFondCarte || cacheFondCarte.cle !== cleFond) {
     const off = document.createElement("canvas"), n = off.width = off.height = carte.estPiste ? 1 : carte.rayon > 10_000 ? 640 : 500;
     const oc = off.getContext("2d")!, pas = (2 * carte.rayon) / n;
-    if (!carte.estPiste) peindreBiomes(oc, carte, n, n, 1, (px) => px * pas - carte.rayon, (py) => py * pas - carte.rayon);
+    if (!carte.estPiste) peindreBiomes(oc, carte, n, n, 1, (px) => px * pas - carte.rayon + fond.x, (py) => py * pas - carte.rayon + fond.z);
     cacheFondCarte = { cle: cleFond, canvas: off };
   }
   c.setLineDash([]);
@@ -1296,7 +1298,7 @@ export function dessinerGrandeCarte(
   c.fillRect(0, 0, W, H);
   if (!carte.estPiste) {
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
-    c.drawImage(cacheFondCarte.canvas, toX(-carte.rayon), toY(-carte.rayon), 2 * carte.rayon * scale, 2 * carte.rayon * scale);
+    c.drawImage(cacheFondCarte.canvas, toX(fond.x - carte.rayon), toY(fond.z - carte.rayon), 2 * carte.rayon * scale, 2 * carte.rayon * scale);
     if ((zoom > 1.4 || carte.circuit?.karting || (carte.circuit && carte.rayon < 4000)) && !vueCarte.geste) { c.fillStyle = mer; c.fillRect(0, 0, W, H); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
   }
 

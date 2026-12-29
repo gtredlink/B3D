@@ -44,6 +44,8 @@ export class MaintienVoie {
   mains = false;
   /** Message à montrer une fois ; à vider après lecture. */
   avis = "";
+  /** Doigt posé sur la direction tactile. */
+  touche = false;
   private aide = 0; private integre = 0; private force = 0; private sansGeste = 0; private repos = 0; private rang = -1; private decale = 0; private dernierGeste = 99; private suivait = 0;
   private corrige = false; private marche = false; private lache = false; private geste = 0; private filtre = 0;
 
@@ -65,7 +67,8 @@ export class MaintienVoie {
     if (dt <= 0) return borne(c.volant + this.aide, -1, 1);
     this.horloge += dt;
     this.filtre += (c.volant - this.filtre) * Math.min(1, dt / 0.12);
-    const tient = Math.abs(this.filtre) > VOIE.bruit || Math.abs(this.filtre - this.geste) > VOIE.bruit; this.geste += (this.filtre - this.geste) * Math.min(1, dt / 2);
+    const tient = this.touche || Math.abs(this.filtre) > VOIE.bruit || Math.abs(this.filtre - this.geste) > VOIE.bruit; this.geste += (this.filtre - this.geste) * Math.min(1, dt / 2);
+    this.touche = false;
     // Une simple pression brève sur la direction suffit à répondre à l'appel, même pendant que l'aide attend des lignes.
     if (tient || Math.abs(c.volant) > VOIE.reponse) { this.sansGeste = 0; this.lache = false; }
     this.marche = v.u > (this.marche ? VOIE.arret : VOIE.marche);

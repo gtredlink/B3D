@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { type Etapes, finir, libre, mener } from "./cadence.ts";
 import { abriEnclos, auge, type Campagne, campagneDe, cotesEnclos, type Enclos, type Essence, type Ferme, type Massif, OUVERTURE, type Peuplement, TRAVEES } from "./campagne.ts";
 import type { Carte } from "./carte/types.ts";
-import { mondeDe, placesFond, pointFond, type Rect, solsFond } from "./fondLieux.ts";
+import { mondeDe, placesFond, type Rect, solsFond } from "./fondLieux.ts";
 import { Atelier, place, type P3, toon } from "./formes.ts";
 import type { Parcelle } from "./champs.ts";
 import { DecorChamps, etapesParcelle } from "./modeleChamps.ts";

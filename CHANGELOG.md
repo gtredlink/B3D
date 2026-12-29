@@ -2,6 +2,27 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.36 (29 décembre 2026)
+
+- Direction selon l'allure, en voiture comme à moto : vive en manœuvre, elle se calme autour du centre à mesure que l'on va vite, et la main va moins brusquement d'un côté à l'autre. Au stick (surtout), au curseur tactile et à l'inclinaison ; le plein braquage reste disponible en butée. Zone centrale du stick moins sensible d'office.
+- Ville : la plupart des passants marchent entre les arbres et les façades, les autres le long de la bordure, en contournant troncs et poteaux.
+- Vue intérieure : le moteur et la route s'entendent un peu étouffés, avec moins de vent, selon la voiture (peu dans un cabriolet ou une voiture de piste, davantage dans une berline). À moto, seul le casque adoucit le son.
+- Véhicules favoris : une étoile sur chaque fiche et un filtre « Favoris », communs à la partie normale et au bac à sable, emportés par la sauvegarde en fichier.
+- Boucle de l'Eifel, tour touriste : la piste est barrée en fin de tour. Tout le monde, circulation comprise, passe par la voie du parking et le péage avant de repartir.
+- Boîtes à double embrayage : le « prrout » au passage de rapport s'entend enfin, y compris sur un haut-parleur de téléphone ; toujours grave et d'origine.
+- Bruits d'air (vent, souffle de turbo) baissés d'environ 15 %.
+- Turbos : leur présence à l'oreille se déduit de la motorisation (puissance, position du moteur, diesel). Les grosses sportives biturbo soufflent et sifflent franchement, davantage encore en vue intérieure.
+- Conduite autonome : plus de roues qui patinent ni de freinage sec, même en allure pressée et en mode Sport. Le moteur ne pousse plus contre les freins, l'accélération monte progressivement et l'arrêt se finit en douceur. L'allure pressée roule nettement plus vite que la vive.
+- Boxer Piste 4.0 : pare-brise, vitres latérales, toit et chute arrière recalés sur une photo de profil, rétroviseur reculé, repère jaune du volant net.
+- Boucle de l'Eifel : les cônes à la sortie du parking montrent le passage au lieu de le barrer.
+- Affichage en conduite allégé et sans superposition : en vue embarquée sur téléphone, compteur plus bas et plus clair qui laisse voir le tableau de bord ; boutons d'aides et d'énergie jamais sur le curseur de gaz ; informations en double retirées ; jauge de g ou d'inclinaison visible seulement en virage ; barre du haut décalée de la mini-carte sur petit écran.
+- Électriques : un seul bouton pour la récupération, faible, moyenne, forte, puis une pédale en dernier cran. Une place de gagnée à l'écran.
+- Conduite autonome : chaque allure accélère vraiment à sa façon, de la plus posée (30 à 80 km/h en 16 s environ) à la plus pressée (5 s environ). Les trois plus rapides relançaient toutes pareil.
+- L'appel à tenir le volant s'efface dès que l'on répond ; toucher la commande de direction suffit, et la garder en main évite tout rappel.
+- Circuits : après un accident ou une panne sèche, « repartir » propose le retour aux stands (dépannage, réparation et plein) ou le retour sur la piste. Plus de garage de réseau sur la Boucle de l'Eifel : ce sont les stands.
+- Sept motos japonaises : deux minis à roues de 12 pouces (Sapajou 125 et Lutin 125), les deux premières sportives à arrière carré (Cormoran 750 et Albatros 1100), le bicylindre de 776 cm³ nu et caréné (Sterne 800 et Fulmar 800) et la Tiercelet 650 à quatre cylindres.
+- Explorer un lieu réel (bêta), au bac à sable : lieu cherché par son nom (bouton), par ses coordonnées ou désigné sur une carte ; on roule sur les vraies routes (IGN et OpenStreetMap), avec circulation, carrefours à feux, giratoires, ponts et limitations. Relief précis en France, approximatif ailleurs en Europe de l'Ouest. Cartes gardées sur l'appareil (jusqu'à 500 Mo, 200 Mo sur téléphone, bouton pour vider) et rejouables hors ligne. © contributeurs OpenStreetMap (ODbL), IGN.
+
 ## 0.1.35 (29 décembre 2026)
 
 - Harukaze Sorano 2000 : roadster deux places à moteur central avant (4 cyl 2.0 16S atmosphérique à deux profils de cames, 240 ch à 8 300 tr/min, 208 N·m à 7 500 tr/min, zone rouge à 9 000 tr/min, propulsion, boîte manuelle 6, autobloquant), long capot plat, optiques en amande, feux ronds jumeaux, combiné numérique en arc et gros bouton rouge de démarrage ; vendue chez Sakura Motors.

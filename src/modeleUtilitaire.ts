@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { teteTrafic } from "./autoConducteur.ts";
 import { M, Soupe } from "./autoCoque.ts";
 
-const NOIR = 0x0c0e11, BRUT = 0x1b1d21, BLANC = 0xeef0f1, ROUGE = 0xc4161c, ALU = 0xc3c8ce, VERRE_PHARE = 0xdde4ea;
+const NOIR = 0x0c0e11, BRUT = 0x1b1d21, ROUGE = 0xc4161c, ALU = 0xc3c8ce, VERRE_PHARE = 0xdde4ea;
 const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z);
 
 export interface CoteLourd { L: number; l: number; h: number }

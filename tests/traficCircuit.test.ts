@@ -7,6 +7,7 @@ import { appuiEn } from "../src/carte/trajectoire.ts";
 import { poussee } from "../src/limitesVehicule.ts";
 import { G } from "../src/physique/maths.ts";
 import { Voiture } from "../src/physique/voiture.ts";
+import { PEAGE } from "../src/carte/touriste.ts";
 import { TYPES } from "../src/trafic.ts";
 import { niveauPilote, PARAMS_CIRCUIT, refuse, tirerTemperament } from "../src/pilotes.ts";
 import { PLATEAU, TraficCircuit } from "../src/traficCircuit.ts";
@@ -94,9 +95,19 @@ test("circuit, circulation : dense et imprudente dix minutes, sans gel ni valeur
   assert.ok(fautes > 5, `${fautes} fautes`); assert.ok(chocs < 200, `${chocs} chocs`);
   t.regler(0, j.x, j.z); t.pas(0.02, j); assert.equal(t.usagers.length, 0); assert.equal(t.jaune(), null); t.regler(3, j.x, j.z); t.regler(0, j.x, j.z); t.degager(j.x, j.z);
 });
-test("circuit, circulation : l'entrée des touristes se passe au pas, entre les cônes, sans en toucher un", () => {
-  const t = creer(0, true), j = joueur(1000, 60), aire = carte.touriste!; aire.poserCones(true); plateau(t, [["m4", 18300, 0.9], ["tribu", 18200, 0.2]], j); let vmax = 0;
-  for (let k = 0; k < 16000; k++) { const p = c.points[t.etats[1].i]; j.x = p.x - p.tz * 70; j.z = p.z + p.tx * 70; t.pas(0.01, j); for (const o of t.usagers) if (o.s > 19060 && o.s < 19540) { vmax = Math.max(vmax, o.vit); const si = Math.sin(o.cap), co = Math.cos(o.cap); for (const q of aire.cones) { const dx = q.x - o.x, dz = q.z - o.z, av = Math.abs(dx * si - dz * co), la = Math.abs(dx * co + dz * si); assert.ok(av > o.dL || la > o.dl + 0.1, `cône à ${q.s} m, ${q.d}`); } } if (t.usagers[1].s > 19600) break; }
-  aire.poserCones(false); assert.ok(t.usagers[1].s > 19600); assert.ok(vmax < 14, `${vmax}`);
+test("circuit, circulation : en tour touriste la piste est barrée, la file passe par la voie du parking et le péage, sans rien toucher", () => {
+  const j = joueur(1000, 60), aire = carte.touriste!; aire.poserCones(true); const t = new TraficCircuit({ points: c, mouille: () => false, cones: () => true, passage: () => aire.bras[0].ouverture > 0.8 }); plateau(t, [["m4", 18300, 0.9], ["tribu", 18200, 0.2], ["gti", 18120, 0.6]], j); let vmax = 0, dansLaVoie = 0;
+  const fermes = aire.fermes().filter((o) => o.nom === "la barrière de chantier"); assert.equal(fermes.length, 2);
+  for (let k = 0; k < 22000; k++) {
+    const dernier = t.usagers.reduce((m, o) => Math.min(m, o.s), L), p = c.points[t.etats[1].i]; j.x = p.x - p.tz * 70; j.z = p.z + p.tx * 70; t.pas(0.01, j);
+    aire.suivre(0.01, { x: j.x, z: j.z, vitesse: 0, u: 0, v: 0, cap: 0, gabarit: { demiLongueur: 2, demiLargeur: 0.9 } }, t.usagers.map((o) => ({ x: o.x, z: o.z, vitesse: o.vit, u: o.vit, v: 0, cap: o.cap, gabarit: { demiLongueur: o.dL, demiLargeur: o.dl } })));
+    for (const o of t.usagers) if (o.s > 19060 && o.s < 19600) {
+      if (o.s > 19080) vmax = Math.max(vmax, o.vit); const si = Math.sin(o.cap), co = Math.cos(o.cap); if (o.s > 19226 && o.s < 19387) { dansLaVoie++; assert.ok(o.d - o.dl > 7.7 && o.d + o.dl < 14.3, `${o.s} : ${o.d}`); }
+      if (Math.abs(o.s + o.dL - PEAGE.s) < 0.3) assert.ok(aire.bras[0].ouverture > 0.6, "bras touché");
+      for (const q of aire.cones) { const dx = q.x - o.x, dz = q.z - o.z, av = Math.abs(dx * si - dz * co), la = Math.abs(dx * co + dz * si); assert.ok(av > o.dL || la > o.dl + 0.1, `cône à ${q.s} m, ${q.d} ; ${o.s} ${o.d}`); }
+    }
+    if (dernier > 19660) break;
+  }
+  aire.poserCones(false); assert.ok(t.usagers.every((o) => o.s > 19660), t.usagers.map((o) => o.s.toFixed(0)).join()); assert.ok(vmax < 20 && dansLaVoie > 1000, `${vmax}`); assert.equal(aire.fermes().some((o) => o.nom === "la barrière de chantier"), false);
 });
 test("circuit, circulation : sous la pluie, tout le monde lève le pied", () => { const a = creer().allure(type("gt3rs")), b = creer(0, false, true).allure(type("gt3rs")); assert.ok(b.l.lat < a.l.lat * 0.75 && b.l.frein < a.l.frein * 0.75); for (let i = 0; i < n; i += 97) assert.ok(b.ligne[i] <= a.ligne[i] + 1e-3); });

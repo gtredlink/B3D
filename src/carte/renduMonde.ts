@@ -21,6 +21,7 @@ import { brasCedants, gabaritPanneau } from "./signalisation.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
 import { DecorCircuit } from "./renduCircuit.ts";
 import { DecorReel } from "./renduReel.ts";
+import { DecorExplo } from "./explo/renduExplo.ts";
 import type { DecorRoutier, NoeudMonde, SchemaCarrefour, SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 import { ecartMats } from "./types.ts";
 
@@ -848,23 +849,23 @@ export class DecorProcedural {
   private grilleNoeuds = new Map<string, DonneesMonde["noeuds"]>();
   private carte: Carte;
   private zoneVille: ZoneRect;
-  private matTerrain: THREE.MeshStandardMaterial;
-  private matRoutes: Record<SurfaceRoute, THREE.MeshStandardMaterial>;
-  private matAutoroute: THREE.MeshStandardMaterial;
-  private matAccotement: THREE.MeshStandardMaterial;
-  private matTerrePlein: THREE.MeshStandardMaterial;
-  private matVibreur: THREE.MeshStandardMaterial;
-  private matEsplanade: THREE.MeshStandardMaterial;
-  private matTalus: THREE.MeshStandardMaterial;
-  private matAire: THREE.MeshStandardMaterial;
-  private matAirePaves: THREE.MeshStandardMaterial;
-  private matDecor: THREE.MeshStandardMaterial;
-  private matFacade: THREE.MeshStandardMaterial;
-  private matMarquage: THREE.MeshStandardMaterial;
-  private matPanneaux: THREE.MeshStandardMaterial;
-  private matRdc: THREE.MeshStandardMaterial;
-  private matTetes: THREE.MeshBasicMaterial;
-  private matTeteEteinte: THREE.MeshStandardMaterial;
+  protected matTerrain!: THREE.MeshStandardMaterial;
+  private matRoutes!: Record<SurfaceRoute, THREE.MeshStandardMaterial>;
+  private matAutoroute!: THREE.MeshStandardMaterial;
+  private matAccotement!: THREE.MeshStandardMaterial;
+  private matTerrePlein!: THREE.MeshStandardMaterial;
+  private matVibreur!: THREE.MeshStandardMaterial;
+  private matEsplanade!: THREE.MeshStandardMaterial;
+  private matTalus!: THREE.MeshStandardMaterial;
+  private matAire!: THREE.MeshStandardMaterial;
+  private matAirePaves!: THREE.MeshStandardMaterial;
+  private matDecor!: THREE.MeshStandardMaterial;
+  private matFacade!: THREE.MeshStandardMaterial;
+  private matMarquage!: THREE.MeshStandardMaterial;
+  private matPanneaux!: THREE.MeshStandardMaterial;
+  private matRdc!: THREE.MeshStandardMaterial;
+  private matTetes!: THREE.MeshBasicMaterial;
+  private matTeteEteinte!: THREE.MeshStandardMaterial;
   // Mobilier cassable : lots fusionnés avec plages par élément
   /** Clé « borne:12 », « lampadaire:3 », « mat:5 » ou « face:5 » : lot fusionné du secteur chargé, et rang dans ce lot. */
   private lotsMobilier = new Map<string, [LotCassable, number]>();
@@ -879,29 +880,30 @@ export class DecorProcedural {
   private geometriesAbattues = new Map<string, THREE.BufferGeometry[]>();
   private matriceNulle = new THREE.Matrix4().makeScale(0, 0, 0);
   private matriceTmp = new THREE.Matrix4();
-  private geoPinSobre: THREE.BufferGeometry;
-  private geoArbreVille: THREE.BufferGeometry;
+  private geoPinSobre!: THREE.BufferGeometry;
+  private geoArbreVille!: THREE.BufferGeometry;
   private dernierCx = Infinity;
   private dernierCz = Infinity;
   private resteACreer = false;
-  private matVeg: THREE.MeshStandardMaterial;
-  private geoPin: THREE.BufferGeometry;
-  private geoArbre: THREE.BufferGeometry;
-  private geoCypres: THREE.BufferGeometry;
-  private geoRoc: THREE.BufferGeometry;
+  private matVeg!: THREE.MeshStandardMaterial;
+  private geoPin!: THREE.BufferGeometry;
+  private geoArbre!: THREE.BufferGeometry;
+  private geoCypres!: THREE.BufferGeometry;
+  private geoRoc!: THREE.BufferGeometry;
   private textures: THREE.Texture[] = [];
-  private eau: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private eau!: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private chunks = new Map<string, ChunkEnt>();
   private tick = 0;
   private geometriesDispose: THREE.BufferGeometry[] = [];
   private materiauxDispose: THREE.Material[] = [];
 
-  constructor(donnees: DonneesMonde, carte: Carte) {
+  constructor(donnees: DonneesMonde, carte: Carte, partage?: DecorProcedural) {
     this.donnees = donnees;
     this.carte = carte;
     this.zoneVille = empriseVille(donnees);
-    this.segChunk = donnees.reel ? 48 : SEG_CHUNK;
+    this.segChunk = donnees.reel || donnees.explo ? 48 : SEG_CHUNK;
     for (const nd of donnees.noeuds) { const r = (nd.rayon ?? 0) + 2; for (let i = Math.floor((nd.x - r) / 64); i <= Math.floor((nd.x + r) / 64); i++) for (let j = Math.floor((nd.z - r) / 64); j <= Math.floor((nd.z + r) / 64); j++) { const k = `${i},${j}`, l = this.grilleNoeuds.get(k); if (l) l.push(nd); else this.grilleNoeuds.set(k, [nd]); } }
+    if (partage) { this.partage = partage; for (const k of Object.keys(partage)) if (/^(mat|geo)[A-Z]/.test(k)) (this as unknown as Record<string, unknown>)[k] = (partage as unknown as Record<string, unknown>)[k]; return; }
 
     this.matTerrain = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -1021,14 +1023,14 @@ export class DecorProcedural {
     const matEau = creerEauShader();
     this.eau = new THREE.Mesh(geoEau, matEau);
     this.eau.position.y = 0;
-    this.eau.visible = !donnees.reel;
+    this.eau.visible = !donnees.reel && !donnees.explo;
     this.groupe.add(this.eau);
     this.geometriesDispose.push(geoEau);
     this.materiauxDispose.push(matEau);
 
     this.campagne = new DecorCampagne(carte, (this.gares = new Gares(carte)));
     this.construireHorizon();
-    if (!donnees.reel) this.construireEsplanadeVille();
+    if (!donnees.reel && !donnees.explo) this.construireEsplanadeVille();
     this.geometriesDispose.push(this.geoTete);
     this.construireFeux();
     if (donnees.reel) this.construireReel();
@@ -1038,7 +1040,7 @@ export class DecorProcedural {
       if (!(m instanceof THREE.Mesh) || m instanceof THREE.InstancedMesh || m === this.eau) continue;
       const geo: THREE.BufferGeometry = m.geometry;
       if ((geo.getIndex() ?? geo.getAttribute("position")).count < 9000 || Array.isArray(m.material)) continue;
-      const tuiles = decouperEnTuiles(m, donnees.reel ? 700 : TUILE);
+      const tuiles = decouperEnTuiles(m, donnees.reel || donnees.explo ? 700 : TUILE);
       if (tuiles.length < 2) { for (const t of tuiles) t.geometry.dispose(); continue; }
       this.groupe.remove(m); this.geometriesDispose.push(geo); this.groupe.add(...tuiles);
     }
@@ -1047,17 +1049,9 @@ export class DecorProcedural {
     this.suivre(new THREE.Vector3(dep.x, 0, dep.z), 0, true);
   }
 
-  private dansZoneVille(x: number, z: number, marge = 0): boolean {
-    return (
-      x >= this.zoneVille.xMin - marge &&
-      x <= this.zoneVille.xMax + marge &&
-      z >= this.zoneVille.zMin - marge &&
-      z <= this.zoneVille.zMax + marge
-    );
-  }
-
   private couleurTerrain(x: number, z: number, y: number, pente: number): [number, number, number] {
     if (this.donnees.reel) return this.donnees.reel.couleurSol(x, z);
+    if (this.donnees.explo) return this.donnees.explo.couleurSol(x, z);
     const b = this.donnees.lireBiome(x, z, y);
     const base = COUL_BIOME[b];
     const varBruit = (hash2(x * 0.03, z * 0.03) - 0.5) * 0.055;
@@ -1274,6 +1268,7 @@ export class DecorProcedural {
   private repartirSecteurs() {
     const d = this.donnees, decor = this.carte.decor, en = (q: { x: number; z: number }) => this.secteurEn(q.x, q.z);
     for (const r of d.routes) {
+      if (r.voisine) continue;
       let dernier: Secteur | null = null;
       for (let i = 0; i < r.points.length - 1; i += 2) {
         const j = Math.min(r.points.length - 1, i + 2), a = r.points[i], b = r.points[j], s = this.secteurEn((a.x + b.x) / 2, (a.z + b.z) / 2);
@@ -1281,7 +1276,7 @@ export class DecorProcedural {
         dernier = s;
       }
     }
-    for (const nd of d.noeuds) en(nd).noeuds.push(nd);
+    for (const nd of d.noeuds) if (!nd.voisin) en(nd).noeuds.push(nd);
     if (decor) {
       decor.bornes.forEach((q, i) => en(q).bornes.push(i));
       decor.lampadaires.forEach((q, i) => en(q).lampadaires.push(i));
@@ -1292,7 +1287,7 @@ export class DecorProcedural {
       for (const q of decor.piles) en(q).piles.push(q);
       for (const q of decor.rails) this.secteurEn(q.x1, q.z1).rails.push(q);
     }
-    if (!d.reel) { for (const b of d.batiments) en(b).batiments.push(b); for (const q of d.arbres ?? []) en(q).arbres.push(q); }
+    if (!d.reel && !d.explo) { for (const b of d.batiments) en(b).batiments.push(b); for (const q of d.arbres ?? []) en(q).arbres.push(q); }
     for (const q of d.stations) en(q).stations.push(q);
     d.garages.forEach((q, i) => en(q).garages.push(i));
     for (const q of d.relais) en(q).relais.push(q);
@@ -2041,6 +2036,18 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     toits.ajouter(toit, b.toit, new THREE.Matrix4().makeTranslation(b.x, haut + ht / 2, b.z));
   }
 
+  private partage?: DecorProcedural;
+  private explo: DecorExplo | null = null;
+  /** Tuile d'un lieu réel : routes et ouvrages par secteurs comme partout, puis bâtiments, arbres et eaux. Rien n'est construit avant. */
+  *etapesExplo(): Etapes {
+    this.construireFeux(); this.repartirSecteurs();
+    for (const s of this.secteurs.values()) yield* this.batirSecteur(s);
+    this.explo = new DecorExplo(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, bitume: this.matRoutes.bitume, arbre: this.geoArbreVille });
+    this.groupe.add(this.explo.groupe); yield* this.explo.etapes();
+  }
+  /** Façades et arbres lointains masqués. */
+  cadrer(x: number, z: number) { this.explo?.suivre(x, z); }
+
   private construireReel() {
     this.reel = new DecorReel(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, arbre: this.geoArbreVille, pin: this.geoPinSobre });
     this.circuit = new DecorCircuit(this.donnees, this.carte); this.groupe.add(this.reel.groupe, this.circuit.groupe);
@@ -2270,13 +2277,15 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   /** Libère toutes les ressources GPU du monde : chunks, routes, ouvrages, bâtiments, stations, garages, relais, lieux. */
   dispose() {
     this.concessions?.vider();
+    // Tuile d'une zone glissante : ce qu'elle emprunte ne lui appartient pas.
+    const communs = new Set<unknown>(this.partage ? [...Object.values(this.partage), ...Object.values(this.partage.matRoutes), ...this.partage.materiauxDispose] : []);
     const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>(), texs = new Set<THREE.Texture>();
     this.groupe.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       geos.add(m.geometry);
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
-        if (materiauPartage(mat)) continue;
+        if (materiauPartage(mat) || communs.has(mat)) continue;
         mats.add(mat);
         const map = (mat as THREE.MeshStandardMaterial).map;
         if (map) texs.add(map);
@@ -2286,7 +2295,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     for (const g of this.geometriesDispose) geos.add(g);
     for (const m of this.materiauxDispose) mats.add(m);
     for (const t of this.textures) texs.add(t);
-    for (const g of geos) g.dispose();
+    for (const g of geos) if (!communs.has(g)) g.dispose();
     for (const m of mats) m.dispose();
     for (const t of texs) t.dispose();
     for (const geos of this.geometriesAbattues.values()) for (const g of geos) g.dispose();

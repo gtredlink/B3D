@@ -2,7 +2,7 @@ import type { Organe } from "./usure.ts";
 import type { Garage } from "./garage.ts";
 
 /** Réseaux de garages. AD (voitures) : tarifs réseau et promotions ; les autres enseignes sont inventées et toujours au plein tarif, sans remise ni promotion (choix voulu). Le remorquage se paie à la distance, au même tarif partout : le plus proche est le moins cher, sauf promotion AD. Les motos vont dans leurs propres concessions, multimarques. */
-export type IdEnseigne = "ad" | "boulon" | "virage" | "douze" | "bielle" | "moto" | "fracas";
+export type IdEnseigne = "ad" | "boulon" | "virage" | "douze" | "bielle" | "moto" | "fracas" | "stands";
 /** `organes` : coefficient propre à une intervention (freins, vidange…), électronique sous `elec`. */
 export interface Tarifs { reparation: number; remorquage: number; entretien: number; pieces: number; organes?: Partial<Record<Organe | "elec", number>> }
 export interface Enseigne {
@@ -19,11 +19,12 @@ export const ENSEIGNES: Record<IdEnseigne, Enseigne> = {
   bielle: { nom: "Bielle Époque", devise: "Anciennes et modernes", tarifs: PLEIN, murs: 0xe9dfe0, auvent: 0x5b2333, bandeau: 0xd9b36c, portes: 0x74384a },
   moto: { nom: "Bielles & Béquilles", devise: "Concession moto multimarque", tarifs: PLEIN, murs: 0x3b4048, auvent: 0x191b20, bandeau: 0xff8a1f, portes: 0x5a616c },
   fracas: { nom: "La Boîte à Fracas", devise: "Préparation autos et motos", tarifs: PLEIN, murs: 0x2a2440, auvent: 0x15121f, bandeau: 0xb6ff3a, portes: 0x5b3fa6 },
+  stands: { nom: "Stands", devise: "Réparation et plein", tarifs: PLEIN, murs: 0xdfe3e6, auvent: 0x27313d, bandeau: 0xffc933, portes: 0x55616e },
 };
 
-/** Donne à chaque garage son enseigne et son nom ; dans le bac à sable, tous les garages auto sont au réseau AD. */
+/** Donne à chaque garage son enseigne et son nom ; dans le bac à sable, tous les garages auto sont au réseau AD, sauf celui des circuits (jamais de réseau AD sur un circuit). */
 export function habillerGarages(garages: readonly Garage[], bac: boolean) {
-  for (const g of garages) { if (!g.propre) continue; g.enseigne = bac && g.propre !== "moto" && g.propre !== "fracas" ? "ad" : g.propre; g.nom = `${ENSEIGNES[g.enseigne].nom} ${g.lieu ?? ""}`.trim(); }
+  for (const g of garages) { if (!g.propre) continue; g.enseigne = bac && g.propre !== "moto" && g.propre !== "fracas" && g.propre !== "stands" ? "ad" : g.propre; g.nom = `${ENSEIGNES[g.enseigne].nom} ${g.lieu ?? ""}`.trim(); }
 }
 export const enseigneDe = (g: Garage | null | undefined): IdEnseigne => g?.enseigne ?? "ad";
 
@@ -32,6 +33,8 @@ export function garagesPour(garages: readonly Garage[], genre: "moto" | "voiture
   const reparent = garages.filter((g) => !estTuning(g)), l = reparent.filter((g) => (enseigneDe(g) === "moto") === (genre === "moto"));
   return l.length ? l : reparent.length ? reparent : garages;
 }
+/** Stands de circuit : on y répare et on y fait le plein. */
+export const estStands = (g: Garage | null | undefined) => enseigneDe(g) === "stands";
 /** La Boîte à Fracas prépare autos et motos ; elle n'entretient ni ne répare. */
 export const estTuning = (g: Garage | null | undefined) => enseigneDe(g) === "fracas";
 /** Tous les ateliers où ce véhicule peut entrer : entretien d'un côté, préparation de l'autre. */

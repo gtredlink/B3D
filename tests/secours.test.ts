@@ -86,6 +86,8 @@ test("secours : route coupée, les deux sens attendent à distance et repartent 
 test("barrage : la circulation des deux sens s'arrête avant le véhicule, sans choc ni klaxon, et repart ensuite", () => {
   const t = new TraficReseau([droite()]), j = joueur(1.9, 0, 0); t.regler(16, 0, 0); t.gyro = true;
   for (let i = 0; i < 20 / 0.01; i++) { j.x = -40; t.pas(0.01, j); } // la circulation s'installe
+  // Le joueur du test apparaît d'un coup dans la voie : on attend que personne n'arrive dessus de trop près pour freiner.
+  for (let i = 0; i < 6000 && t.usagers.some((o) => !o.libre && o.sens * o.z < 12 && o.sens * o.z > -75 || Math.abs(o.z) < 12); i++) t.pas(0.01, j);
   j.x = 1.9; assert.ok(t.barrer(j)); let chocs = 0, klaxons = 0, tard = 0;
   for (let i = 0; i < 80 / 0.01; i++) { t.pas(0.01, j, () => chocs++); if (i > 1500) { klaxons += Number(t.usagers.some((o) => o.klaxon > 0)); tard = Math.max(tard, t.usagers.filter((o) => !o.libre && Math.abs(o.z) < 13 && Math.abs(o.x) < 20).length); } }
   assert.equal(tard, 0, "quelqu'un a forcé le barrage"); assert.equal(chocs, 0); assert.equal(klaxons, 0, "on ne klaxonne pas les secours");

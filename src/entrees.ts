@@ -1,5 +1,5 @@
 /** Clavier, manette et mobile (accéléromètre + tactile), vers les commandes du véhicule. */
-import { ChoixManette, doserFrein, doserTouche, doserGachette, doserStick, GestesMenu, tirerStick, type Geste, type Manette } from "./manette.ts";
+import { calmerDirection, ChoixManette, doserFrein, doserTouche, doserGachette, doserStick, GestesMenu, mainStick, tirerStick, type Geste, type Manette } from "./manette.ts";
 import { ControleMobile } from "./mobile.ts";
 import { borne } from "./physique/maths.ts";
 import type { Commandes } from "./physique/vehicule.ts";
@@ -111,7 +111,8 @@ export class Entrees {
   /** Depuis combien de temps la touche de frein est tenue (s). */
   private freinTenu = 0;
   /** `tenable` : ce que les freins avant et arrière supportent sans bloquer, sur un modèle dépourvu d'antiblocage ; null sinon. */
-  lire(dt: number, voiture = false, tenable: readonly [number, number] | null = null): Commandes {
+  /** `u` : vitesse (m/s), qui calme la direction analogique. */
+  lire(dt: number, voiture = false, tenable: readonly [number, number] | null = null, u = 0): Commandes {
     const c = this.commandes, p = this.pad();
     this.manette = p?.id ?? ""; this.manetteStandard = !p || p.reconnue;
     const b = (i: number) => (this.enMenu ? 0 : p?.boutons[i] ?? 0), zone = (v = 0, m = 0.1) => (Math.abs(v) < m ? 0 : (v - Math.sign(v) * m) / (1 - m));
@@ -149,12 +150,12 @@ export class Entrees {
     c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, Math.min(tenable?.[1] ?? 1, Math.max(frein * 0.35, gF * 0.25, mFrein * 0.35))), 3, 20); // au relâchement, l'arrière se libère tout de suite
     c.freinMain = vers(c.freinMain, Math.max(fAr, b(0), mFreinAr), 6, 9);
     c.embrayage = Math.max(b(1), this.tenu("embrayage")) > 0.5 ? 1 : vers(c.embrayage, 0, 1, 6);
-    const x = doserStick(p?.axes[0] ?? 0, this.sensStick), k = this.tenu("droite") - this.tenu("gauche");
+    const x = doserStick(p?.axes[0] ?? 0, this.sensStick, u), [aller, retour] = mainStick(this.sensStick, u), k = this.tenu("droite") - this.tenu("gauche");
     // La main ne va pas d'une butée à l'autre en un éclair : le mouvement est lissé, plus vite au retour qu'à l'aller.
-    if (x !== 0 || (p && this.auPad && k === 0 && Math.abs(c.direction) > 0.01)) c.direction = vers(c.direction, x, x > c.direction && x > 0 ? 3.6 + 2 * this.sensStick : 7, x < c.direction && x < 0 ? 3.6 + 2 * this.sensStick : 7);
+    if (x !== 0 || (p && this.auPad && k === 0 && Math.abs(c.direction) > 0.01)) c.direction = vers(c.direction, x, x > c.direction && x > 0 ? aller : retour, x < c.direction && x < 0 ? aller : retour);
     else if (k !== 0) c.direction = voiture ? vers(c.direction, k, 3.4, 3.4) : this.clavier(k, c.direction, dt);
-    else if (this.mobile.actif && this.mobile.dirCurseur !== null) c.direction = vers(c.direction, this.mobile.dirCurseur, 7, 7);
-    else if (this.mobile.utiliseAccelero) c.direction = this.mobile.directionAccelero(dt);
+    else if (this.mobile.actif && this.mobile.dirCurseur !== null) c.direction = vers(c.direction, calmerDirection(this.mobile.dirCurseur, u), 7, 7);
+    else if (this.mobile.utiliseAccelero) c.direction = calmerDirection(this.mobile.directionAccelero(dt), u);
     else if (this.mobile.actif && this.mobile.dirBouton !== 0) {
       c.direction = voiture ? vers(c.direction, this.mobile.dirBouton, 3.4, 3.4) : this.clavier(this.mobile.dirBouton, c.direction, dt);
     } else c.direction = voiture ? vers(c.direction, 0, 3.4, 3.4) : this.clavier(0, c.direction, dt);

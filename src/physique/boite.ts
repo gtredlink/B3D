@@ -47,6 +47,8 @@ export class BoiteAuto {
   tenir(duree = 5) { this.manuel = duree; }
 
   /** Réponse de la pédale : douce en éco, vive en sport, pleine puissance au plancher dans tous les cas. */
+  /** Enfoncement qui donne cette part de la poussée, quel que soit le mode : une aide dose la poussée, pas la pédale. */
+  static enfoncement(part: number, mode: ModeBoite) { return part <= 0 ? 0 : mode === "eco" ? part ** (1 / 1.35) : mode === "sport" ? part ** (1 / 0.75) : part; }
   static pedale(gaz: number, mode: ModeBoite) { return mode === "eco" ? gaz ** 1.35 : mode === "sport" ? gaz ** 0.75 : gaz; }
 
   choisir(e: EtatBoite, m: Moteur, mode: ModeBoite, dt: number): -1 | 0 | 1 {

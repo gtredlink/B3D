@@ -26,6 +26,7 @@ const FIABILITES: Record<"voiture" | "moto", Record<string, number>> = {
     ouragan: 0.94, busard: 0.72, cigogne: 0.65, grue: 1.12, hayase700: 0.7, hayase900: 0.84, nobushi600: 0.8, guepier600: 0.7, fauvette650: 0.8, quatuor750: 0.88, 
     goeland900: 0.96, primadonna: 1.38, caravane750: 0.78, goliath: 0.96, etincelle: 1.32, energica: 1.02, loup1290: 1.16, renard390: 1.18, gipfel990: 1.15,
     nagare560: 0.78, milan900: 0.72, courlis500: 0.65, luchs1200: 0.86,
+    sapajou125: 0.66, lutin125: 0.66, cormoran750: 0.92, albatros1100: 0.88, sterne800: 0.72, fulmar800: 0.72, tiercelet650: 0.66,
   },
 };
 export const FIABILITE_BORNES = [0.6, 1.6] as const;

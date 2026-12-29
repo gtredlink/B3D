@@ -1,6 +1,6 @@
 /** Décor des lieux du taxi : place marquée au sol, abri et panneau à pictogramme, puis un petit élément propre au genre. Deux maillages par lieu. */
 import * as THREE from "three";
-import { type Etapes, finir } from "./cadence.ts";
+import type { Etapes } from "./cadence.ts";
 import { Atelier, AtelierEtale, type P3, enseigne } from "./formes.ts";
 import { DECOR_LIEU, dessinerPicto, GENRES, type GenreLieu, type LieuTaxi } from "./lieux.ts";
 
@@ -156,7 +156,6 @@ function geoPanneaux(i: number, lignes: number, poses: { x: number; y: number; z
 }
 
 /** Décor de tous les lieux d'un monde ; les obstacles correspondants viennent de `obstaclesLieu`. */
-export const construireLieux = (lieux: readonly LieuTaxi[], hauteurSol: (x: number, z: number) => number): THREE.Group => finir(etapesLieux(lieux, hauteurSol));
 export function* etapesLieux(lieux: readonly LieuTaxi[], hauteurSol: (x: number, z: number) => number): Etapes<THREE.Group> {
   const tout = new THREE.Group(); if (!lieux.length) return tout;
   const { mat, lignes } = atlasPanneaux(lieux), { recul, abri, element } = DECOR_LIEU;

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CODE_WORKLET, profilPourVehicule, SyntheMoteur } from "../src/audio/moteurDsp.ts";
-import { voixDe } from "../src/audio/voix.ts";
+import { filtreHabitacle, isolation } from "../src/audio/habitacle.ts";
+import { voixDe, voixTurbo } from "../src/audio/voix.ts";
 import { MOTOS } from "../src/motos.ts";
 import { VOITURES } from "../src/voitures.ts";
 
@@ -501,4 +502,20 @@ test("DSP Karwendel : V-twins 75° (285°/435°) loup1290 et gipfel990, mono ren
     w.process([], [[out]]);
     for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i] - s.echantillon(5500, 0.9, x.f.rupteur, 30, 0)) < 1e-3, `${x.f.id} diverge à ${i}`);
   }
+});
+
+test("turbo : il s'entend sur tout moteur qui en a un, jamais sur un atmosphérique, et plus fort sur une grosse sportive", () => {
+  const force = (id: string) => voixTurbo(VOITURES.find((f) => f.id === id)!);
+  for (const f of [...VOITURES, ...MOTOS]) {
+    assert.equal(Boolean(f.turbo), /turbo/i.test(f.architecture), `${f.id} : « ${f.architecture} » et la fiche se contredisent`);
+    const s = voixTurbo(f); assert.ok(f.turbo ? s > 1 && s <= 4 : s === 0, `${f.id} : ${s}`);
+    if (f.turbo && !f.turbo.voix) assert.ok(s < 2, `${f.id} : le refoulement des gros turbos anciens se demande dans la fiche`);
+  }
+  assert.ok(force("endurance") > 1.8 && force("endurance") > force("gti7") && force("gti7") > force("citadine"));
+});
+
+test("vue intérieure : son un peu étouffé et vent réduit, selon la voiture ; rien ne change dehors", () => {
+  const iso = (id: string) => isolation("voiture", VOITURES.find((f) => f.id === id)!); assert.deepEqual(filtreHabitacle(0), { coupure: 18000, aigus: -0, niveau: 1, vent: 1 });
+  assert.ok(iso("mx") < iso("gt3rs") && iso("gt3rs") < iso("s16") && iso("s16") < iso("berline_l6"), "cabriolet, piste, citadine, berline");
+  for (const [g, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of l) { const i = isolation(g, f), q = filtreHabitacle(i); assert.ok(i >= 0 && i <= 1, f.id); assert.ok(q.niveau > 0.75 && q.coupure >= 4800 && q.vent >= 0.5, `${f.id} : étouffé, jamais éteint`); if (g === "moto") assert.ok(i < 0.3, f.id); }
 });

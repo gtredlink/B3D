@@ -223,6 +223,12 @@ export class GestionnaireLivraisons {
     this.rafraichirOffres();
   }
 
+  /** Zone glissante : les points proches changent, les missions en cours restent. Les offres dont un bout a disparu sont remplacées. */
+  glisser(relais: readonly PointRelais[]) {
+    this.relais = relais; const ici = new Set(relais.map((r) => r.id)), garder = (m: MissionLivraison) => ici.has(m.depart.id) && ici.has(m.arrivee.id);
+    this.offres = this.offres.filter(garder); this.taxis = this.taxis.filter(garder); this.completerOffres();
+  }
+
   private creerOffre(tailleForcee?: TailleColis): MissionLivraison | null {
     if (this.relais.length < 2) return null;
     const iDep = Math.floor(this.alea() * this.relais.length);

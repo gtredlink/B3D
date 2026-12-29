@@ -9,6 +9,8 @@ import { BattementAbs, bruitFrein } from "./audio/freinage.ts";
 import { Sirene } from "./audio/sirene.ts";
 import type { RoleSecours } from "./voituresSecours.ts";
 import { Talon } from "./audio/talon.ts";
+import { filtreHabitacle, isolation } from "./audio/habitacle.ts";
+import { voixTurbo } from "./audio/voix.ts";
 import { decrirePassage, synthetiserPassage, type Passage } from "./audio/passage.ts";
 import { aShifter } from "./petarades.ts";
 import { type MatiereKart, synthetiserKart } from "./audio/chocKart.ts";
@@ -51,9 +53,15 @@ export class Son {
 
   private turboOsc!: OscillatorNode;
   private turboGain!: GainNode;
+  /** Vue intérieure : dans la voiture, le souffle et le sifflement du turbo ressortent davantage. */
+  interieur = false;
+  /** Tout ce qui vient du dehors ou de la mécanique ; en vue intérieure, la carrosserie en retient une part. Alertes, sifflement du turbo et freins passent à côté. */
+  private dehors!: BiquadFilterNode; private aigus!: BiquadFilterNode; private isole!: GainNode; private isolement = 0; private ficheIso: unknown = null;
   private turboAigu!: OscillatorNode;
   private turboAiguGain!: GainNode;
   private dernierTurbo = 0;
+  /** Fiche dont la force du turbo a été lue : elle change avec le véhicule ou sa motorisation. */
+  private ficheTurbo: unknown = null; private voixTurbo = 1;
   /** Une décharge par lever de pied : réarmée en remettant les gaz. */
   private turboArme = false;
   private turboAir!: GainNode;
@@ -106,6 +114,9 @@ export class Son {
     const c = (this.ctx = new AudioContext());
     this.sortie = c.createGain();
     this.sortie.gain.value = 0;
+    this.dehors = c.createBiquadFilter(); this.dehors.type = "lowpass"; this.dehors.frequency.value = 18000; this.dehors.Q.value = 0.5;
+    this.aigus = c.createBiquadFilter(); this.aigus.type = "highshelf"; this.aigus.frequency.value = 1500; this.aigus.gain.value = 0; this.isole = c.createGain();
+    this.dehors.connect(this.aigus).connect(this.isole).connect(this.sortie);
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
@@ -140,12 +151,12 @@ export class Son {
     this.moteurGain.gain.value = 0.65;
     // Assise grave, puis deux échos très courts, un par oreille : la voix reste au centre, l'espace s'ouvre autour.
     const assise = c.createBiquadFilter(); assise.type = "lowshelf"; assise.frequency.value = 120; assise.gain.value = 4.5;
-    this.filtreBody.connect(this.filtreBark).connect(this.filtreLP).connect(marge).connect(sat).connect(assise).connect(this.moteurGain).connect(this.sortie);
+    this.filtreBody.connect(this.filtreBark).connect(this.filtreLP).connect(marge).connect(sat).connect(assise).connect(this.moteurGain).connect(this.dehors);
     for (const [cote, retard, niveau] of [[-1, 0.013, 0.3], [1, 0.019, 0.28], [-1, 0.047, 0.13], [1, 0.061, 0.12]] as const) {
       const d = c.createDelay(0.1), h = c.createBiquadFilter(), g = c.createGain(), pan = c.createStereoPanner();
       // Les graves restent au centre : en mono, sur un téléphone, rien ne s'annule.
       d.delayTime.value = retard; h.type = "bandpass"; h.frequency.value = 650; h.Q.value = 0.45; g.gain.value = niveau; pan.pan.value = cote * 0.85;
-      this.moteurGain.connect(d).connect(h).connect(g).connect(pan).connect(this.sortie);
+      this.moteurGain.connect(d).connect(h).connect(g).connect(pan).connect(this.dehors);
     }
 
     // Chargement du processeur AudioWorklet via Blob URL autonome
@@ -202,22 +213,22 @@ export class Son {
     // Souffle d'admission des gros turbos : l'air aspiré, sous le sifflement
     this.turboAir = c.createGain(); this.turboAir.gain.value = 0;
     this.turboAirF = c.createBiquadFilter(); this.turboAirF.type = "bandpass"; this.turboAirF.Q.value = 2.2;
-    bruit().connect(this.turboAirF).connect(this.turboAir).connect(this.sortie);
+    bruit().connect(this.turboAirF).connect(this.turboAir).connect(this.dehors);
 
     // Vent
     this.vent = c.createGain(); this.vent.gain.value = 0;
     this.ventF = c.createBiquadFilter(); this.ventF.type = "bandpass"; this.ventF.Q.value = 0.5;
-    bruit().connect(this.ventF).connect(this.vent).connect(this.sortie);
+    bruit().connect(this.ventF).connect(this.vent).connect(this.dehors);
 
     // Roulement bitume continu
     this.roul = c.createGain(); this.roul.gain.value = 0;
     this.roulF = c.createBiquadFilter(); this.roulF.type = "lowpass"; this.roulF.frequency.value = 180;
-    bruit().connect(this.roulF).connect(this.roul).connect(this.sortie);
+    bruit().connect(this.roulF).connect(this.roul).connect(this.dehors);
 
     // Gravier / herbe
     this.gravier = c.createGain(); this.gravier.gain.value = 0;
     const gf = c.createBiquadFilter(); gf.type = "bandpass"; gf.frequency.value = 620; gf.Q.value = 0.9;
-    bruit().connect(gf).connect(this.gravier).connect(this.sortie);
+    bruit().connect(gf).connect(this.gravier).connect(this.dehors);
 
     // Crissement de pneus double bande (son beaucoup plus organique)
     this.pneu = c.createGain(); this.pneu.gain.value = 0;
@@ -226,31 +237,31 @@ export class Son {
     const pSrc = bruit();
     pSrc.connect(this.pneuF1).connect(this.pneu);
     pSrc.connect(this.pneuF2).connect(this.pneu);
-    this.pneu.connect(this.sortie);
+    this.pneu.connect(this.dehors);
     this.antiblocage = new BattementAbs(c, bruit, this.sortie);
 
     // Circulation voisine + klaxon
     this.autre = c.createGain(); this.autre.gain.value = 0;
     const a = c.createBiquadFilter(); a.type = "lowpass"; a.frequency.value = 380;
-    bruit().connect(a).connect(this.autre).connect(this.sortie);
+    bruit().connect(a).connect(this.autre).connect(this.dehors);
 
     this.avertisseur = c.createGain(); this.avertisseur.gain.value = 0;
     const k = c.createBiquadFilter(); k.type = "lowpass"; k.frequency.value = 1800;
-    k.connect(this.avertisseur).connect(this.sortie);
-    this.deuxTons = new Sirene(c, this.sortie);
+    k.connect(this.avertisseur).connect(this.dehors);
+    this.deuxTons = new Sirene(c, this.dehors);
     for (const hz of [415, 523]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz; o.connect(k); o.start(); }
 
     // Pompe carburant
     this.pompeGain = c.createGain(); this.pompeGain.gain.value = 0;
     const pf = c.createBiquadFilter(); pf.type = "lowpass"; pf.frequency.value = 260;
     const po = c.createOscillator(); po.type = "triangle"; po.frequency.value = 112;
-    po.connect(pf).connect(this.pompeGain).connect(this.sortie); po.start();
+    po.connect(pf).connect(this.pompeGain).connect(this.dehors); po.start();
 
     // Hybride : note grave du moteur électrique et sa quinte, légères mais audibles
-    this.veGain2 = c.createGain(); this.veGain2.gain.value = 0; this.veOsc2 = c.createOscillator(); this.veOsc2.type = "sine"; this.veOsc2.frequency.value = 180; this.veOsc2.connect(this.veGain2).connect(this.sortie); this.veOsc2.start();
+    this.veGain2 = c.createGain(); this.veGain2.gain.value = 0; this.veOsc2 = c.createOscillator(); this.veOsc2.type = "sine"; this.veOsc2.frequency.value = 180; this.veOsc2.connect(this.veGain2).connect(this.dehors); this.veOsc2.start();
     this.veGain = c.createGain(); this.veGain.gain.value = 0;
     this.veOsc = c.createOscillator(); this.veOsc.type = "sine"; this.veOsc.frequency.value = 160;
-    this.veOsc.connect(this.veGain).connect(this.sortie); this.veOsc.start();
+    this.veOsc.connect(this.veGain).connect(this.dehors); this.veOsc.start();
 
     // Raclements continus (barrière métallique et bitume/tonneau), bouclés et pilotés par la vitesse.
     const creerBoucleRacle = (matiere: "metal" | "sol", graine: number, freq: number) => {
@@ -296,7 +307,7 @@ export class Son {
     f.frequency.exponentialRampToValueAtTime(750, t + 0.22);
     const g = c.createGain();
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.018 * intensite, t + 0.03);
+    g.gain.linearRampToValueAtTime(0.018 * intensite * voix, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     s.connect(f).connect(g).connect(this.sortie);
     s.start(t); s.stop(t + 0.26);
@@ -324,7 +335,7 @@ export class Son {
     if (!this.ctx || this.muet || force <= 0) return;
     const c = this.ctx, t = c.currentTime + 0.004, h = 0.82 + Math.random() * 0.36, n = 0.2 + 0.5 * force, duree = 0.07 + 0.07 * force;
     // Saturation douce : elle donne le grain d'une explosion ; un coup trop accordé sonnerait comme un tambour.
-    const sat = c.createWaveShaper(), sortie = c.createGain(); sat.curve = SATURATION; sortie.gain.value = (0.62 * n + 0.1) * volume; sat.connect(sortie).connect(this.sortie);
+    const sat = c.createWaveShaper(), sortie = c.createGain(); sat.curve = SATURATION; sortie.gain.value = (0.62 * n + 0.1) * volume; sat.connect(sortie).connect(this.dehors);
     const coup = (t0: number, fort: number, longueur: number) => {
       const s = c.createBufferSource(); s.buffer = this.bruitBuf;
       const voie = (type: BiquadFilterType, freq: number, q: number, gain: number, fin: number) => {
@@ -344,7 +355,7 @@ export class Son {
     const { duree, force } = decrirePassage(p); this.retenue = duree;
     if (!this.ctx || this.muet || force <= 0) return;
     const c = this.ctx, d = synthetiserPassage(c.sampleRate, p), b = c.createBuffer(1, d.length, c.sampleRate), s = c.createBufferSource(), g = c.createGain();
-    b.copyToChannel(d, 0); s.buffer = b; g.gain.value = 0.44 * volume; s.connect(g).connect(this.sortie); s.onended = () => g.disconnect(); s.start();
+    b.copyToChannel(d, 0); s.buffer = b; g.gain.value = 0.8 * volume; s.connect(g).connect(this.dehors); s.onended = () => g.disconnect(); s.start();
   }
 
   private creerTamponStereo(c: AudioContext, l: Float32Array, r: Float32Array): AudioBuffer {
@@ -400,7 +411,7 @@ export class Son {
     g.gain.value = borne(0.2 + intensiteChoc(intensite) * 0.52, 0.2, 0.72) * (matiere === "eraflure" ? 0.7 : 1);
     this.voixChocs++;
     s.onended = () => { this.voixChocs = Math.max(0, this.voixChocs - 1); };
-    s.connect(f).connect(g).connect(this.sortie); s.start();
+    s.connect(f).connect(g).connect(this.dehors); s.start();
   }
 
   /** Petit tintement d'éclats de verre isolé (éclatement d'une vitre). */
@@ -420,7 +431,7 @@ export class Son {
     g.gain.value = borne(0.14 + intensite * 0.14, 0.14, 0.28);
     this.voixChocs++;
     s.onended = () => { this.voixChocs = Math.max(0, this.voixChocs - 1); };
-    s.connect(g).connect(this.sortie); s.start();
+    s.connect(g).connect(this.dehors); s.start();
   }
 
   /** Frottement continu le long d'une barrière (metal=true) ou au sol (metal=false). S'arrête net dès que actif=false. */
@@ -485,27 +496,31 @@ export class Son {
     const decel = m.panneSeche ? 0 : borne(dRpm / 2200, 0, 1.5);
     this.dernierTours = m.tours;
 
-    const voixTurbo = m.fiche.turbo?.voix ?? 1;
+    if (this.ficheTurbo !== m.fiche) { this.ficheTurbo = m.fiche; this.voixTurbo = voixTurbo(m.fiche); }
+    const voixT = this.voixTurbo, cabine = this.interieur && m.genre === "voiture" ? 1.4 : 1;
+    if (this.ficheIso !== m.fiche) { this.ficheIso = m.fiche; this.isolement = isolation(m.genre, m.fiche as Parameters<typeof isolation>[1]); }
+    const filtre = filtreHabitacle(this.interieur ? this.isolement : 0);
+    v(this.dehors.frequency, filtre.coupure, 0.08); v(this.aigus.gain, filtre.aigus, 0.08); v(this.isole.gain, filtre.niveau, 0.08);
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {
       if (!pause && !m.panneSeche && !p.electrique && m.fiche.typeSon !== "diesel" && charge >= 0.06 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && assiste)
-        this.passer({ moto: m.genre === "moto", cylindres: p.angles.length * (p.bande ? 2 : 1), tours: toursAvant, regime: toursAvant / m.fiche.rupteur, charge }, m.fiche.id === "gti7" ? 0.8 : 1);
+        this.passer({ moto: m.genre === "moto", cylindres: p.angles.length * (p.bande ? 2 : 1), tours: toursAvant, regime: toursAvant / m.fiche.rupteur, charge });
       const descend = !!p.talon && m.rapport > 0 && m.rapport < this.dernierRapport;
       if (descend && !pause && !m.panneSeche) this.talon.declencher(p.talon!, m.tours / m.fiche.rupteur, p.talonDuree);
       if (!descend && !pause && !m.panneSeche && p.pop > 0.35 && !assiste && m.tours > m.fiche.rupteur * 0.48) {
         this.worklet?.port.postMessage({ type: "pop", force: 0.45 + p.pop * 0.4 });
       }
-      if (m.fiche.turbo && this.dernierTurbo > 0.35 && !pause) { this.dumpValve(this.dernierTurbo, voixTurbo); this.turboArme = false; }
+      if (m.fiche.turbo && this.dernierTurbo > 0.35 && !pause) { this.dumpValve(this.dernierTurbo, voixT); this.turboArme = false; }
       this.dernierRapport = m.rapport;
     }
 
     // Dump valve au lever de gaz sur moteur turbo
     if (charge > 0.4) this.turboArme = true;
-    else if (this.turboArme && charge < 0.12) { this.turboArme = false; if (m.fiche.turbo && !pause && this.dernierTurbo > 0.42) this.dumpValve(this.dernierTurbo, voixTurbo); }
+    else if (this.turboArme && charge < 0.12) { this.turboArme = false; if (m.fiche.turbo && !pause && this.dernierTurbo > 0.42) this.dumpValve(this.dernierTurbo, voixT); }
     this.dernierTurbo = m.pressionTurbo;
 
     // Allumage retenu pendant le passage : le moteur s'efface un instant, puis reprend.
-    if (this.retenue > 0) { this.retenue -= dt; charge *= 0.3; }
+    if (this.retenue > 0) { this.retenue -= dt; charge *= 0.22; }
     // Coup de gaz au rétrogradage
     const entendu = this.talon.suivre(dt, charge, m.tours, m.fiche.rupteur); charge = entendu.charge;
     // Mise à jour du DSP moteur
@@ -535,10 +550,10 @@ export class Son {
     v(this.veGain.gain, ve?.gain ?? 0, 0.18); v(this.veGain2.gain, ve?.gain2 ?? 0, 0.18);
 
     // Sifflement de turbine turbo + compresseur mécanique proportionnel au régime
-    v(this.turboOsc.frequency, (m.fiche.typeSon === "diesel" ? 1100 : voixTurbo > 1 ? 1000 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : voixTurbo > 1 ? 1500 : 1900), 0.12);
-    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) * voixTurbo ** 1.9 : 0, 0.12);
+    v(this.turboOsc.frequency, (m.fiche.typeSon === "diesel" ? 1100 : voixT > 1 ? 1000 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : voixT > 1 ? 1500 : 1900), 0.12);
+    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) * voixT ** 1.9 * cabine : 0, 0.12);
     v(this.turboAirF.frequency, 700 + m.pressionTurbo * 1500, 0.12);
-    v(this.turboAir.gain, voixTurbo > 1 && m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 1.5 * 0.26 * (voixTurbo - 1) : 0, 0.12);
+    v(this.turboAir.gain, voixT > 1 && m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 1.5 * 0.22 * (voixT - 1) : 0, 0.12);
     v(this.turboAigu.frequency, 2000 + m.pressionTurbo * 2300, 0.12);
     v(this.turboAiguGain.gain, m.fiche.turbo?.aigu && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * m.fiche.turbo.aigu : 0, 0.15);
     const aCompresseur = /compresseur/i.test(m.fiche.architecture);
@@ -546,7 +561,7 @@ export class Son {
     v(this.compGain.gain, aCompresseur && !pause && !this.muet && !m.panneSeche ? charge * fracRpm * 0.011 : 0, 0.05);
 
     // Vent, roulement bitume, gravier/herbe et crissement double-bande
-    v(this.vent.gain, borne((m.vitesse / 62) ** 2, 0, 1) * 0.07, 0.1);
+    v(this.vent.gain, borne((m.vitesse / 62) ** 2, 0, 1) * 0.059 * filtre.vent, 0.1);
     v(this.ventF.frequency, 240 + m.vitesse * 9, 0.1);
 
     const contacts = m.contacts();

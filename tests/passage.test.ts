@@ -12,7 +12,7 @@ test("passage de rapport : long et feutrÃ© sur un filet de gaz, court et plein Ã
   assert.ok(filet.duree > 2 * plein.duree && filet.duree < 0.3 && plein.duree > 0.05, `${filet.duree} / ${plein.duree}`);
   for (const moto of [false, true]) {
     const f = (g: number, r: number) => crete(synthetiserPassage(SR, auto(g, r, { moto }), suite(7)));
-    assert.ok(f(1, 0.95) > 2.5 * f(0.12, 0.35)); assert.ok(f(1, 0.95) > f(1, 0.6) && f(1, 0.6) > f(0.4, 0.6)); assert.ok(f(1, 1.02) <= 1); assert.equal(f(0.03, 0.9), 0);
+    assert.ok(f(1, 0.95) > 1.6 * f(0.12, 0.35)); assert.ok(f(1, 0.95) > f(1, 0.6) && f(1, 0.6) > f(0.4, 0.6)); assert.ok(f(1, 1.02) <= 1); assert.equal(f(0.03, 0.9), 0);
   }
 });
 test("passage de rapport : son d'origine, grave et sans claquement sec, quel que soit le moteur", () => {

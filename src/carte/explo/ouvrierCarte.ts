@@ -1,0 +1,10 @@
+/** Web Worker : réseau, cache et conversion des cartes réelles, hors du fil d'affichage. */
+import { CacheTuiles, magasinNavigateur } from "./cacheTuiles.ts";
+import { lecteur } from "./sourcesReelles.ts";
+import { TuilesEnDirect } from "./tuilesEnDirect.ts";
+
+let s: TuilesEnDirect | null = null;
+onmessage = (e: MessageEvent<{ cles: string[]; oubliees: string[]; centre?: [number, number]; max?: number }>) => {
+  s ??= new TuilesEnDirect(lecteur(), typeof indexedDB === "undefined" ? null : new CacheTuiles(magasinNavigateur(), e.data.max), (m) => postMessage(m));
+  s.demander(e.data.cles, e.data.oubliees, e.data.centre);
+};

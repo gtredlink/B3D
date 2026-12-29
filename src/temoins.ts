@@ -14,7 +14,6 @@ const DESSINS: Record<Temoin, string> = {
   voie: '<path d="M4.4 3 1.6 21M19.6 3l2.8 18" stroke-dasharray="4.2 2.6"/><path d="M7.4 18v-4l1.5-4h6.2l1.5 4v4z"/><path d="M8.6 14h6.8"/>',
   regulateur: '<path d="M4.2 18.4a9 9 0 1 1 15.6 0"/><path d="m12 14 4.4-4.6"/><path d="M6 13H4.6M7.8 8.4l-1-1M12 6.6V5.2M19.4 13H18"/><path d="m21.8 4.2-3 .2 1.6 2.6z" fill="currentColor"/>',
 };
-export const TEMOINS = Object.keys(DESSINS) as Temoin[];
 export const svgTemoin = (t: Temoin) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DESSINS[t]}</svg>`;
 
 /** Voyants de panne, sous la mini-carte : dessins du jeu, dans les codes usuels. */

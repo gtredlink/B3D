@@ -33,6 +33,8 @@ export interface PointRoute {
 }
 
 export interface TronconRoute {
+  /** Zone glissante : route d'une tuile voisine, qui compte pour le sol et les raccords ; sa propre tuile la dessine. */
+  voisine?: boolean;
   id: string;
   nom: string;
   zone: string;
@@ -76,6 +78,8 @@ export interface TronconRoute {
   zone30?: boolean;
   sinueuse?: boolean;
   serree?: boolean;
+  /** Lieu réel : limitation relevée, km/h. */
+  affichee?: number;
   /** Hameaux traversés : 50 km/h entre les plaques, d'une abscisse à l'autre (`limiteEn`). */
   hameaux?: { nom: string; s0: number; s1: number }[];
   /** Circuit fermé : ce qui varie point par point, et la place du tronçon dans le tour. */
@@ -117,6 +121,9 @@ export interface BatimentMonde {
 }
 
 export interface NoeudMonde {
+  /** Lieu réel : identifiant commun à toutes les tuiles ; `voisin` : carrefour d'une tuile voisine. */
+  cle?: string;
+  voisin?: boolean;
   id: number;
   x: number;
   z: number;
@@ -137,6 +144,10 @@ export interface NoeudMonde {
 }
 
 export interface DonneesMonde {
+  /** Lieu réel exploré : compléments d'une tuile (absent des autres cartes). */
+  explo?: import("./explo/donneesTuile.ts").ComplementExplo;
+  /** Une seule tuile d'une zone glissante : coin nord-ouest et côté. */
+  tuile?: { x: number; z: number; cote: number };
   id: string;
   nom: string;
   graine: number;
@@ -261,7 +272,11 @@ export interface Carte {
   /** Distance (m) au bord revêtu de la route au sol la plus proche, négative sur la chaussée ; Infinity au-delà de ~45 m. */
   bordRoute?(x: number, z: number, saufRouteId?: string): number;
   /** Altitude d'un sommet du terrain rendu : sol physique, abaissé sous les chaussées et l'esplanade. */
-  hauteurTerrainRendu?(x: number, z: number): number;
+  hauteurTerrainRendu?(x: number, z: number, maille?: number): number;
+  /** Zone glissante : centre de la grande carte, numéro qui change quand la zone glisse, et suite pas encore là. */
+  centre?(): { x: number; z: number };
+  readonly version?: number;
+  enAttente?(x: number, z: number): boolean;
   /** Vrai aux abords d'un échangeur ou d'une culée d'autoroute : remblais hauts, que le rendu suit de près. */
   enRemblai?(x: number, z: number, marge?: number): boolean;
   /** Têtes lumineuses des lampadaires, pour l'éclairage de nuit. */

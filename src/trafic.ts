@@ -48,6 +48,7 @@ export const TYPES: Gabarit[] = [
   { nom: "un bus", modele: "bus", part: 3, L: 10.6, l: 2.5, h: 3.05, m: 11500, vmax: 18, accel: 0.8, puissance: 210e3, lourd: true },
   { nom: "un camping-car", modele: "campingcar", part: 2, L: 6.6, l: 2.25, h: 2.9, m: 3400, vmax: 20, accel: 0.9, puissance: 103e3 },
   deuxRoues("mesange_mt", 3), deuxRoues("nagare560", 4, 2.3), deuxRoues("milan900", 3.5, 3.0), deuxRoues("courlis500", 3, 2.2), deuxRoues("luchs1200", 1.5, 2.9), deuxRoues("chamois1200", 3), deuxRoues("mono125", 3, 1.8), deuxRoues("alouette350", 2, 2), deuxRoues("gt", 2), deuxRoues("supersport600", 2, 3.2), deuxRoues("renard390", 1.0, 2.3), deuxRoues("gipfel990", 0.25, 2.8), deuxRoues("loup1290", 0.1, 3.2),
+  deuxRoues("tiercelet650", 3, 2.9), deuxRoues("sterne800", 2, 2.7), deuxRoues("fulmar800", 0.8, 2.7), deuxRoues("lutin125", 0.7, 1.5), deuxRoues("sapajou125", 0.4, 1.4), deuxRoues("cormoran750", 0.05, 3.0), deuxRoues("albatros1100", 0.05, 3.2),
   // Tournées de livraison du réseau AD : peu courantes, l'ancienne fourgonnette encore moins.
   { ...auto("emissaire", 3, 24, 1.5), nom: "un fourgon AD", livree: true }, { ...auto("emissaire_elec", 2, 24, 1.6), nom: "un fourgon AD électrique", livree: true }, { ...auto("musette", 0.6, 21, 1.1), nom: "une vieille fourgonnette AD", livree: true },
   // Vus seulement sur le circuit (`traficCircuit.ts`) : jamais tirés sur route.
@@ -410,7 +411,7 @@ export class TraficReseau {
   pluie = false;
   usagers: Usager[] = [];
   private etats: EtatReseau[] = [];
-  private routes: Route[];
+  private routes: Route[] = [];
   private adjacence = new Map<number, SortieNoeud[]>();
   private noeuds = new Map<number, NoeudTrafic>();
   private passages = new Map<string, Passage>();
@@ -427,7 +428,28 @@ export class TraficReseau {
   private graine = 29;
   private alea() { this.graine = (this.graine * 16807) % 2147483647; return this.graine / 2147483647; }
 
-  constructor(routes: readonly TronconRoute[], noeuds: readonly NoeudTrafic[] = []) {
+  private profils = new WeakMap<TronconRoute, [Float32Array, Float32Array]>();
+
+  constructor(routes: readonly TronconRoute[], noeuds: readonly NoeudTrafic[] = []) { this.poser(routes, noeuds); }
+
+  /**
+   * Zone glissante : le réseau change autour du joueur, les usagers restent. Leurs routes se retrouvent par identifiant ;
+   * seuls ceux dont la route n'existe plus sont replacés.
+   */
+  remplacer(routes: readonly TronconRoute[], noeuds: readonly NoeudTrafic[], xJ: number, zJ: number) {
+    const avant = this.routes.map((q) => q.r.id);
+    this.adjacence.clear(); this.noeuds.clear(); this.passages.clear(); this.serres.clear(); this.semis = [];
+    this.poser(routes, noeuds);
+    const rang = new Map(this.routes.map((q, i) => [q.r.id, i]));
+    this.etats.forEach((st, i) => {
+      const r = rang.get(avant[st.route]), so = st.sortie ? rang.get(avant[st.sortie.route]) : undefined, o = this.usagers[i];
+      if (r !== undefined && (!st.sortie || so !== undefined)) { st.route = r; if (st.sortie) st.sortie = { route: so!, sens: st.sortie.sens }; else if (!o.libre && !(st.sommeil > 0)) this.choisirSortie(o, st); return; }
+      if (r !== undefined && !st.engage) { st.route = r; this.liberNoeuds(i); this.choisirSortie(o, st); return; }
+      st.route = 0; st.sortie = null; st.passage = null; st.engage = false; if (this.routes.length && !o.libre) this.repositionner(i, xJ, zJ);
+    });
+  }
+
+  private poser(routes: readonly TronconRoute[], noeuds: readonly NoeudTrafic[]) {
     for (const n of noeuds) this.noeuds.set(n.id, n);
     // Ni piste terre, ni spéciale gravier, ni circuit : ce sont des terrains de jeu, pas des routes ouvertes.
     const ouvertes = routes.filter((r) => r.points.length >= 3 && r.largeur >= 4.5 && r.surface !== "terre" && r.surface !== "gravier" && !r.id.startsWith("circuit"));
@@ -443,7 +465,7 @@ export class TraficReseau {
       // Bras court d'un giratoire : la ligne reste hors de l'anneau, quitte à occuper plus de la moitié du bras.
       const rond = (n: number | undefined) => Boolean(this.noeuds.get(n ?? -1)?.giratoire), part = rond(r.noeudDepart) && rond(r.noeudArrivee) ? 0.45 : 0.6;
       const max = (n: number | undefined) => Math.min(L * (rond(n) ? part : 0.3), 60);
-      return { r, L, allures: this.profil(r), humide: (limiteLegale(r, true) ?? r.vitesseMax) / 3.6, retrait: [Math.min(max(r.noeudDepart), retrait(r.noeudDepart)), Math.min(max(r.noeudArrivee), retrait(r.noeudArrivee))] };
+      return { r, L, allures: this.profils.get(r) ?? this.profils.set(r, this.profil(r)).get(r)!, humide: (limiteLegale(r, true) ?? r.vitesseMax) / 3.6, retrait: [Math.min(max(r.noeudDepart), retrait(r.noeudDepart)), Math.min(max(r.noeudArrivee), retrait(r.noeudArrivee))] };
     });
     this.ecarterLignes(routes);
     this.routes.forEach(({ r }, route) => {
@@ -460,11 +482,13 @@ export class TraficReseau {
 
   /** Recule chaque ligne jusqu'au point où les chaussées voisines, en angle aigu, ne se chevauchent plus. */
   private ecarterLignes(toutes: readonly TronconRoute[]) {
+    const parNoeud = new Map<number, TronconRoute[]>();
+    for (const r of toutes) for (const n of new Set([r.noeudDepart, r.noeudArrivee])) if (n !== undefined) { const l = parNoeud.get(n); if (l) l.push(r); else parNoeud.set(n, [r]); }
     for (const ro of this.routes) for (const bout of [0, 1] as const) {
       const n = bout ? ro.r.noeudArrivee : ro.r.noeudDepart;
       if (n === undefined || !ro.retrait[bout]) continue;
       const nd = ro.r.points[bout ? ro.r.points.length - 1 : 0];
-      const voisins = toutes.filter((r) => r !== ro.r && (r.noeudDepart === n || r.noeudArrivee === n))
+      const voisins = (parNoeud.get(n) ?? []).filter((r) => r !== ro.r)
         .map((r) => ({ demi: (r.largeur + ro.r.largeur) / 2 + 0.6, pts: r.points.filter((p) => Math.hypot(p.x - nd.x, p.z - nd.z) < 130) }));
       const max = Math.min(110, ro.L * 0.35);
       for (; ro.retrait[bout] < max; ro.retrait[bout] += 3) {

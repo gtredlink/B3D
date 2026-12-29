@@ -4,6 +4,7 @@
  * Repère : `s` le long du tour, `d` en mètres à droite de l'axe. Aucun klaxon sur circuit.
  */
 import type { PointsCircuit } from "./carte/circuit.ts";
+import { PEAGE, VOIE_TOURISTE } from "./carte/touriste.ts";
 import { allures, appuiEn, tracer, type Trajectoire } from "./carte/trajectoire.ts";
 import { projeterCircuit } from "./chrono.ts";
 import { limitesMoto, limitesVoiture, poussee, type Limites } from "./limitesVehicule.ts";
@@ -48,15 +49,21 @@ interface Etat {
 }
 export interface EntreeCircuit {
   points: PointsCircuit; mouille: () => boolean;
-  /** Cônes de l'entrée en place : la file passe au pas entre eux. */
+  /** Tour touriste : piste barrée, la file passe par la voie du parking et le péage. */
   cones?: () => boolean;
+  /** Le bras du couloir de droite est levé. */
+  passage?: () => boolean;
   mode?: ModeCircuit;
 }
 
 const AVANT = 1300, ARRIERE = 850, DECISION = 0.1;
-/** Passage entre les cônes de l'entrée : [abscisse, écart à l'axe]. Hors de là, la trajectoire normale reprend. */
-const PASSAGE: readonly (readonly [number, number])[] = [[18980, 0], [19070, -0.6], [19130, -1.6], [19215, -2.4], [19400, -1], [19431, 3.2], [19469, -3.2], [19507, 3.2], [19560, 0.5]];
-const [ZONE0, ZONE1] = [PASSAGE[0][0], PASSAGE[PASSAGE.length - 1][0]], PAS_ZONE = 12.5;
+/** Tour touriste : la file quitte la piste, passe la voie du parking puis le péage, et revient. Hors de là, la trajectoire normale reprend. */
+const PASSAGE = VOIE_TOURISTE, [ZONE0, ZONE1] = [PASSAGE[0][0], PASSAGE[PASSAGE.length - 1][0]];
+/** Entre ces deux abscisses, la file roule hors de la piste. */
+const [HORS0, HORS1] = [19160, 19432], BARRE = PEAGE.s - 1.6;
+const tronconDe = (s: number) => { let k = 0; while (k < PASSAGE.length - 2 && PASSAGE[k + 1][0] < s) k++; return k; };
+/** Allure de la file à l'abscisse `s`, freinage doux compris. */
+const allureZone = (s: number) => { const k = tronconDe(s), a = PASSAGE[k], b = PASSAGE[k + 1], u = borne((s - a[0]) / (b[0] - a[0]), 0, 1); return Math.sqrt(a[2] ** 2 + (b[2] ** 2 - a[2] ** 2) * u); };
 
 export class TraficCircuit {
   usagers: Usager[] = []; erreurs = 0; mode: ModeCircuit;
@@ -197,6 +204,8 @@ export class TraficCircuit {
   }
 
   // --- Trajectoire suivie, passage entre les cônes compris
+  /** Demi-largeur roulable : dans la voie du parking, la file sort de la piste. */
+  private demi(i: number) { const s = i * this.c.pas; return this.o.cones?.() && s > HORS0 && s < HORS1 ? 14 : this.c.demi[i]; }
   private enZone(s: number) { return Boolean(this.o.cones?.()) && s > ZONE0 && s < ZONE1; }
   /** Trajectoire idéale vue par ce pilote : les moins habiles coupent moins et se placent trop tôt ou trop tard. */
   private ligneDe(k: number, i: number): number {
@@ -210,9 +219,8 @@ export class TraficCircuit {
     const idx = i % this.n, d = this.trajectoire.d[idx];
     if (!this.o.cones?.()) return d;
     const s = idx * this.c.pas; if (s <= ZONE0 || s >= ZONE1) return d;
-    let k = 0; while (PASSAGE[k + 1][0] < s) k++;
-    const [s0, d0] = k ? PASSAGE[k] : [ZONE0, this.trajectoire.d[this.rang(ZONE0)]];
-    const [s1, d1] = k + 2 < PASSAGE.length ? PASSAGE[k + 1] : [ZONE1, this.trajectoire.d[this.rang(ZONE1)]];
+    const k = tronconDe(s), d0 = k ? PASSAGE[k][1] : this.trajectoire.d[this.rang(ZONE0)], s0 = PASSAGE[k][0], s1 = PASSAGE[k + 1][0];
+    const d1 = k + 2 < PASSAGE.length ? PASSAGE[k + 1][1] : this.trajectoire.d[this.rang(ZONE1)];
     return d0 + (d1 - d0) * lisse(s0, s1, s);
   }
   /** Vitesse que ce pilote vise ici : virage et freinages de son véhicule, à sa mesure. */
@@ -225,9 +233,11 @@ export class TraficCircuit {
     if (Math.abs(st.e) > 0.5 || st.tenu !== null) v = Math.min(v, a.axe[i] * (Math.abs(st.e) > 2 ? 0.96 : 1));
     v *= Math.min(1, p.part * st.ia.rythme * (p.tard ? 1.02 : 1));
     if (this.o.cones?.()) {
-      const reste = ZONE0 + 60 - o.s;
-      if (this.enZone(o.s) && reste < 0) v = Math.min(v, PAS_ZONE);
-      else if (reste > -1 && reste < 700) v = Math.min(v, Math.sqrt(PAS_ZONE ** 2 + 2 * 3.2 * Math.max(0, reste)));
+      const reste = ZONE0 - o.s, nez = BARRE - o.s - o.dL;
+      if (this.enZone(o.s)) v = Math.min(v, allureZone(o.s));
+      else if (reste > -1 && reste < 700) v = Math.min(v, Math.sqrt(PASSAGE[0][2] ** 2 + 2 * 3.2 * Math.max(0, reste)));
+      // Bras baissé : arrêt devant, sans jamais le toucher.
+      if (nez > -0.5 && nez < 40 && this.o.passage?.() === false) v = Math.min(v, Math.sqrt(2 * 1.5 * Math.max(0, nez - 0.6)));
     }
     return v;
   }
@@ -235,7 +245,7 @@ export class TraficCircuit {
   // --- Décisions, dix fois par seconde
   private remplirVoisins(k: number) {
     const o = this.usagers[k], out = this._voisins; out.length = 0;
-    const j = this.joueur, large = this.c.demi[this.rangJ] ?? 4;
+    const j = this.joueur, large = this.rangJ < 0 ? 4 : this.demi(this.rangJ);
     j.phares = this.appel;
     if (Math.abs(j.d) < large + 1.2 && Math.abs(this.ecart(j.s, o.s)) < 320) out.push(j);
     const us = this.usagers, et = this.etats;
@@ -264,7 +274,7 @@ export class TraficCircuit {
       dangers: this.dangers,
       params: PARAMS_CIRCUIT,
       longueur: this.longueur,
-      demi: this.c.demi[i],
+      demi: this.demi(i),
       ligneIci: this.ligneDe(k, i),
       kIci: t.k[i],
       kAvant: t.k[iAvant],
@@ -301,7 +311,7 @@ export class TraficCircuit {
       st.faute = ia.faute; st.fauteT = ia.fauteT; st.hors = ia.hors;
     }
     // Appui latéral déjà pris par le virage ; le reste sert à freiner ou à pousser.
-    const herbe = Math.abs(o.d) > c.demi[i] + 0.2, k0 = Math.abs(st.e) > 1 ? t.axe[i] : t.k[i], N = appuiEn(l, t.bosse[i], v * v), adh = l.lat * N * (herbe ? 0.42 : 1), lat = Math.abs(v * v * k0 + G * P.devers), q = Math.sqrt(Math.max(0.04, 1 - Math.min(1, lat / adh) ** 2));
+    const herbe = Math.abs(o.d) > this.demi(i) + 0.2, k0 = Math.abs(st.e) > 1 ? t.axe[i] : t.k[i], N = appuiEn(l, t.bosse[i], v * v), adh = l.lat * N * (herbe ? 0.42 : 1), lat = Math.abs(v * v * k0 + G * P.devers), q = Math.sqrt(Math.max(0.04, 1 - Math.min(1, lat / adh) ** 2));
     const vise = Math.min(this.voulue(k), st.plafond), pente = G * c.pentes[i], moteur = poussee(l, v), roule = l.air * v * v + 0.015 * G, long = l.lat * N * (herbe ? 0.42 : 1) * q;
     const aspi = ia.aspiration, piedEff = Math.min(1, st.pilote.pied + 0.18 * aspi);
     const pousseEff = ia.cede > 0 ? moteur * 0.5 : Math.min(moteur + 0.12, moteur * piedEff + aspi * l.air * v * v);
@@ -309,10 +319,10 @@ export class TraficCircuit {
     o.freine = a < -roule - pente - 0.6 || v < 0.3; o.vit = Math.max(0, v + a * dt); o.klaxon = 0;
     // Glissement d'un côté à l'autre : souple, et borné par ce qui reste d'adhérence.
     // S'il file vers l'extérieur de la piste, il se rattrape plus fermement, toujours dans la limite des pneus.
-    const large = ia.hors ? c.demi[i] + 1.15 : Math.max(0.1, c.demi[i] - o.dl - 0.12), L0 = this.ligneDe(k, i), but = borne(st.tenu ?? L0 + st.vise, -large, large) - L0, L1 = this.ligneDe(k, i + 1), tenu = st.tenu !== null, glisse = tenu ? (-(L1 - L0) / c.pas) * v : 0, ramene = tenu ? (-(L1 - 2 * L0 + this.ligneDe(k, i + this.n - 1)) / c.pas ** 2) * v * v : 0, file = !ia.hors && st.ev * (o.d + st.ev * 1.5) > 0 && Math.abs(o.d + st.ev * 1.5) > c.demi[i], reste = file ? Math.max(4, adh * 0.6) : Math.max(0.5, Math.min(2.8, Math.sqrt(Math.max(0, adh * adh - lat * lat)) * 0.45)), w = v < 4 ? 0.6 : tenu ? 1.9 : 1.5, pris = v * v * t.k[i] + G * P.devers, fa = borne(ramene + borne(w * w * (but - st.e) - 2 * w * (st.ev - glisse), -reste, reste), Math.min(0, -adh - pris), Math.max(0, adh - pris));
+    const large = ia.hors ? this.demi(i) + 1.15 : Math.max(0.1, this.demi(i) - o.dl - 0.12), L0 = this.ligneDe(k, i), but = borne(st.tenu ?? L0 + st.vise, -large, large) - L0, L1 = this.ligneDe(k, i + 1), tenu = st.tenu !== null, glisse = tenu ? (-(L1 - L0) / c.pas) * v : 0, ramene = tenu ? (-(L1 - 2 * L0 + this.ligneDe(k, i + this.n - 1)) / c.pas ** 2) * v * v : 0, file = !ia.hors && st.ev * (o.d + st.ev * 1.5) > 0 && Math.abs(o.d + st.ev * 1.5) > this.demi(i), reste = file ? Math.max(4, adh * 0.6) : Math.max(0.5, Math.min(2.8, Math.sqrt(Math.max(0, adh * adh - lat * lat)) * 0.45)), w = v < 4 ? 0.6 : tenu ? 1.9 : 1.5, pris = v * v * t.k[i] + G * P.devers, fa = borne(ramene + borne(w * w * (but - st.e) - 2 * w * (st.ev - glisse), -reste, reste), Math.min(0, -adh - pris), Math.max(0, adh - pris));
     st.ev = v < 0.4 ? 0 : borne(st.ev + fa * dt, -0.16 * v, 0.16 * v); st.e += st.ev * dt;
     // Écarté de sa trajectoire quand celle-ci change de bord : il longe le vibreur au lieu de finir dans l'herbe.
-    if (!ia.faute && !ia.hors) { const bord = c.demi[i] + 1.1; const d = L0 + st.e; if (Math.abs(d) > bord) st.e -= Math.sign(d) * Math.min(Math.abs(d) - bord, 0.16 * v * dt); }
+    if (!ia.faute && !ia.hors) { const bord = this.demi(i) + 1.1; const d = L0 + st.e; if (Math.abs(d) > bord) st.e -= Math.sign(d) * Math.min(Math.abs(d) - bord, 0.16 * v * dt); }
     const moyen = (v + o.vit) / 2, s = o.s + (Math.sqrt(Math.max(0, moyen * moyen - st.ev * st.ev)) * dt) / Math.max(0.5, 1 - P.courbure * o.d);
     o.s = s >= this.longueur ? s - this.longueur : s; st.i = this.rang(o.s); this.situer(k, dt);
   }

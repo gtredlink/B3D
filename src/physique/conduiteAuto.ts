@@ -6,8 +6,9 @@
 import { limiteEn } from "../carte/limites.ts";
 import { Guide, type Etape } from "../itineraire.ts";
 import type { Invite, Passage, TraficReseau, Usager } from "../trafic.ts";
+import { BoiteAuto } from "./boite.ts";
 import { borne } from "./maths.ts";
-import { autoriteFrein, Regulateur, type LecteurVoie } from "./regulateur.ts";
+import { adherence, autoriteFrein, Regulateur, type LecteurVoie } from "./regulateur.ts";
 import type { Commandes, Vehicule } from "./vehicule.ts";
 
 export const NOM_CONDUITE_AUTO = "Conduite autonome supervisée";
@@ -17,8 +18,8 @@ export const MODELES_AUTONOMES: ReadonlySet<string> = new Set(["electrique", "ar
 export const SUPERVISION = {
   /** Secondes de route sans geste avant le rappel, puis avant l'alerte, puis avant le ralentissement. */
   rappel: 30, reponse: 8, alerte: 6,
-  /** Volant : au-delà de `geste` autour de sa position, le conducteur répond ; au-delà de `franc`, il reprend la main. */
-  geste: 0.1, franc: 0.55,
+  /** Volant : au-delà de `geste` autour de sa position, le conducteur répond ; au-delà de `franc`, il reprend la main ; au toucher, après `prise` secondes. */
+  geste: 0.1, franc: 0.55, prise: 0.3,
   /** Frein : au-delà de `franc` tout de suite, au-delà de `leger` s'il est tenu. */
   frein: { leger: 0.12, franc: 0.3, tenue: 0.18 },
 } as const;
@@ -33,22 +34,22 @@ const FREIN_DOUX = 2.8, FREIN_URGENCE = 8.5;
 export interface AllureAuto {
   id: string; nom: string; court: string;
   /** Écart à la limitation, km/h, et au plus en part de celle-ci. */
-  ecart: number;
+  ecart: number; part?: number;
   /** Accélérations, m/s² : en virage, au freinage prévu. */
   lateral: number; prevu: number;
   /** Temps gardé derrière qui précède, s. */
   temps: number;
   /** Double qui roule `gene` m/s moins vite que voulu, après `patience` secondes ; reste `gauche` secondes sur la file de gauche une fois dégagée. */
   gene: number; patience: number; gauche: number;
-  /** Accélérateur au plus. */
-  gaz: number;
+  /** Accélération voulue en relançant, m/s² : ressentis d'essais, aucun constructeur ne la publie. */
+  elan: number;
 }
 export const ALLURES: readonly AllureAuto[] = [
-  { id: "prudente", nom: "Allure prudente", court: "PRUD", ecart: -8, lateral: 1.6, prevu: 1.2, temps: 1.8, gene: 8, patience: 4, gauche: 0.8, gaz: 0.35 },
-  { id: "douce", nom: "Allure douce", court: "DOUCE", ecart: -4, lateral: 1.85, prevu: 1.3, temps: 1.5, gene: 5, patience: 2.5, gauche: 1, gaz: 0.5 },
-  { id: "normale", nom: "Allure normale", court: "NORM", ecart: -2, lateral: 2.1, prevu: 1.4, temps: 1.25, gene: 3, patience: 1.2, gauche: 1.5, gaz: 1 },
-  { id: "vive", nom: "Allure vive", court: "VIVE", ecart: 5, lateral: 2.5, prevu: 1.7, temps: 1.1, gene: 2, patience: 0.8, gauche: 2.5, gaz: 1 },
-  { id: "pressee", nom: "Allure pressée", court: "PRESS", ecart: 10, lateral: 2.9, prevu: 2, temps: 1, gene: 1.2, patience: 0.5, gauche: 4, gaz: 1 },
+  { id: "prudente", nom: "Allure prudente", court: "PRUD", ecart: -8, lateral: 1.6, prevu: 1.2, temps: 1.8, gene: 8, patience: 4, gauche: 0.8, elan: 0.9 },
+  { id: "douce", nom: "Allure douce", court: "DOUCE", ecart: -4, lateral: 1.85, prevu: 1.3, temps: 1.5, gene: 5, patience: 2.5, gauche: 1, elan: 1.3 },
+  { id: "normale", nom: "Allure normale", court: "NORM", ecart: -2, lateral: 2.1, prevu: 1.4, temps: 1.25, gene: 3, patience: 1.2, gauche: 1.5, elan: 1.9 },
+  { id: "vive", nom: "Allure vive", court: "VIVE", ecart: 5, lateral: 2.5, prevu: 1.7, temps: 1.1, gene: 2, patience: 0.8, gauche: 2.5, elan: 2.7 },
+  { id: "pressee", nom: "Allure pressée", court: "PRESS", ecart: 15, part: 0.15, lateral: 2.9, prevu: 2, temps: 1, gene: 1.2, patience: 0.5, gauche: 4, elan: 3.6 },
 ];
 const PAS_TRACE = 2.5, AVANCE = 450, PAQUET = 12;
 
@@ -94,7 +95,7 @@ export class ConduiteAuto {
   private croisements: Croisement[] = [];
   private ici = 0;
   private fin: { s: number; texte: string } | null = null;
-  private route = 0; private sens: 1 | -1 = 1; private sDebut = 0;
+  private route = 0; private sens: 1 | -1 = 1;
   private etapes: Etape[] | null = null;
   private but: { x: number; z: number } | null = null;
   private decale = 0;
@@ -103,6 +104,8 @@ export class ConduiteAuto {
   private guide: Guide | null = null; private guideDe: TraficReseau | null = null;
   private regul = new Regulateur({ regulateur: "adaptatif", annee: 0, min: 0, max: 250, coupure: 0, arret: true });
   private gestes = 0; private base = 0; private appui = 0; private frein = 0; private pedale = 0; private accel = 0; private integre = 0; private arrete = 0;
+  /** Filet de gaz au démarrage, qui monte doucement. */
+  private decolle = 0;
   private xAvant = 0; private zAvant = 0; private uAvant = 0;
 
   get active() { return this.etat !== "coupee"; }
@@ -225,7 +228,7 @@ export class ConduiteAuto {
   private planifier(v: Vehicule, ctx: ContexteAuto): string {
     const t = ctx.trafic, a = this.accrocher(v, t);
     if (typeof a === "string") return a;
-    this.route = a.route; this.sens = a.sens; this.sDebut = a.s; this.decale = a.d - t.voieDroite(a.route);
+    this.route = a.route; this.sens = a.sens; this.decale = a.d - t.voieDroite(a.route);
     this.etapes = null; this.fin = null; this.points = []; this.croisements = []; this.ici = 0;
     if (this.but) {
       if (this.guideDe !== t) { this.guideDe = t; this.guide = new Guide(Array.from({ length: t.nbRoutes }, (_, i) => t.troncon(i))); }
@@ -253,7 +256,7 @@ export class ConduiteAuto {
   private limiteDe(route: number, sens: 1 | -1, s: number, pluie: boolean): number {
     const r = this.trafic!.troncon(route), P = r.points, L = P[P.length - 1].s - P[0].s;
     const l = limiteEn(r, P[0].s + (sens > 0 ? s : L - s), pluie) ?? r.vitesseMax;
-    return (l + Math.min(this.mode.ecart, l * 0.1)) / 3.6;
+    return (l + Math.min(this.mode.ecart, l * (this.mode.part ?? 0.1))) / 3.6;
   }
 
   /** La route en cours, de `de` jusqu'à la ligne d'arrêt, ou jusqu'à la destination si elle y est. */
@@ -444,6 +447,8 @@ export class ConduiteAuto {
     return vMax;
   }
 
+  /** Doigt posé sur la direction tactile : il répond au rappel, même sans tourner. */
+  touche = false; private braque = 0;
   /** Commandes appliquées au véhicule. `cmd` : celles du conducteur, qui garde toujours le dernier mot. À appeler une fois par image. */
   conduire(cmd: Commandes, v: Vehicule, dt: number, ctx: ContexteAuto): Commandes {
     if (!this.active || dt <= 0) return cmd;
@@ -452,9 +457,12 @@ export class ConduiteAuto {
     this.xAvant = v.x; this.zAvant = v.z; this.uAvant = v.u;
     const F = SUPERVISION.frein, pied = Math.max(cmd.freinAvant, cmd.freinArriere, cmd.freinMain);
     this.appui = pied > F.leger ? this.appui + dt : 0;
-    const geste = Math.abs(cmd.direction - this.base) > SUPERVISION.geste;
+    const geste = this.touche || Math.abs(cmd.direction - this.base) > SUPERVISION.geste;
+    // Poser le doigt n'importe où sur la direction répond sans reprendre la main : il faut braquer franchement et le tenir un instant.
+    this.braque = Math.abs(cmd.direction) > SUPERVISION.franc ? this.braque + dt : 0;
+    const repris = this.braque > (this.touche ? SUPERVISION.prise : 0); this.touche = false;
     this.base += (cmd.direction - this.base) * Math.min(1, dt / 2);
-    const raison = saut ? "véhicule déplacé" : v.chute || choc ? "choc" : v.ennuis?.camera ? "caméra en panne" : v.panneSeche ? "batterie vide" : pied > F.franc || this.appui > F.tenue ? "freinage" : Math.abs(cmd.direction) > SUPERVISION.franc ? "volant repris" : v.rapport < 0 ? "marche arrière" : ctx.trafic !== this.trafic ? "carte changée" : "";
+    const raison = saut ? "véhicule déplacé" : v.chute || choc ? "choc" : v.ennuis?.camera ? "caméra en panne" : v.panneSeche ? "batterie vide" : pied > F.franc || this.appui > F.tenue ? "freinage" : repris ? "volant repris" : v.rapport < 0 ? "marche arrière" : ctx.trafic !== this.trafic ? "carte changée" : "";
     if (raison) { this.couper(raison); return cmd; }
 
     // La destination a changé : on repart. Effacée à l'approche (arrivée au repère), elle reste.
@@ -528,11 +536,13 @@ export class ConduiteAuto {
     if (vise === 0 && v.u < 0.35) {
       this.regul.arreter(); this.frein = 0; this.pedale = 0; this.arrete += dt;
       if (this.fin && this.fin.s - sIci < 6 && this.arrete > 0.4) { this.etat = "arrive"; this.dire(this.fin.texte, "vert", 4); }
-      else if (this.etat === "arret") { this.etat = "arrive"; this.dire("Conduite autonome arrêtée : reprenez la main", "rouge", 6); }
-      return { ...cmd, gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: Math.min(1, 0.25 + this.arrete * 1.5), direction };
+      else if (this.etat === "arret" && this.arrete > 0.4) { this.etat = "arrive"; this.dire("Conduite autonome arrêtée : reprenez la main", "rouge", 6); }
+      // Les derniers centimètres se finissent au pied, sans à-coup ; le frein de parking prend la suite une fois arrêté.
+      const pied = Math.min(0.12, 1 / autoriteFrein(v)); this.decolle = 0;
+      return { ...cmd, gaz: 0, freinAvant: pied, freinArriere: pied, freinMain: borne((this.arrete - 0.4) * 1.5, 0, 1), direction };
     }
     this.arrete = 0;
-    this.regul.consigne = Math.max(1, vise * 3.6);
+    this.regul.consigne = Math.max(1, vise * 3.6); this.regul.elan = Math.min(this.mode.elan, adherence(v) * 0.42);
     const neutre = { ...cmd, gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction };
     if (!this.regul.actif && !this.regul.enUrgence) { if (!this.regul.reprendre(v, 0)) this.regul.couper(); }
     const r = this.regul.conduire(neutre, v, dt, this.contourne || this.double ? ctx.usagers.filter((o) => o !== this.contourne && o !== this.double) : ctx.usagers, ctx.voie);
@@ -549,9 +559,11 @@ export class ConduiteAuto {
     else this.pedale = borne(this.pedale + ((this.frein + this.accel) * 2.5 * dt) / autorite, 0, (this.frein * 1.2) / autorite);
     const freinage = Math.max(urgent ? borne(this.frein / autorite, 0, 1) : this.pedale, r.freinAvant);
     v.energie?.moderer(Math.max(2.2, this.frein));
-    let gaz = freinage > 0.005 || trop > 0.4 ? 0 : Math.min(this.mode.gaz, r.gaz);
+    let gaz = r.gaz;
+    if (freinage > 0.005 || trop > 0.4) { gaz = 0; this.regul.ceder(dt); }
     // Depuis l'arrêt, un filet de gaz pour décoller.
-    if (freinage <= 0.005 && v.u < 2 && vise > 1) gaz = Math.max(gaz, 0.12);
+    if (freinage <= 0.005 && v.u < 2 && vise > 1) gaz = Math.max(gaz, this.decolle = Math.min(0.12, this.decolle + 0.25 * dt));
+    if (v.aides.boiteAuto) gaz = BoiteAuto.enfoncement(gaz, v.aides.modeBoite);
     // L'accélérateur du conducteur passe devant, sauf quand la voiture doit ralentir.
     if (cmd.gaz > gaz && freinage <= 0.005 && trop < 1 && this.etat !== "arret") gaz = cmd.gaz;
     return { ...neutre, gaz, freinAvant: freinage, freinArriere: freinage };

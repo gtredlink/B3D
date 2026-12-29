@@ -351,11 +351,6 @@ button:focus-visible { outline: 3px solid var(--rouge); outline-offset: 2px; }
 .departs-liste button:hover { background: #d4e0ed; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 .choix button[aria-pressed="true"] { background: var(--bleu); color: #fff; }
-.grille-modeles { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 6px; margin-top: 6px; }
-.grille-modeles button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: .42rem .58rem; line-height: 1.15; }
-.grille-modeles button .nom-modele { font-size: .88rem; font-weight: 700; }
-.grille-modeles button .arch-modele { font-size: .74rem; font-weight: 500; opacity: .76; }
-.grille-modeles button[aria-pressed="true"] { background: var(--bleu); color: #fff; }
 .fiche-vehicule {
   margin: .45rem 0 0;
   padding: .5rem .7rem;
@@ -808,9 +803,20 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 #regul[data-auto="actif"] button[data-b="autonome"] { color: #07131f; background: #4fd1ff; border-color: #4fd1ff; } #regul[data-auto="alerte"] button[data-b="autonome"] { color: #fff; background: #ef4d3d; border-color: #ef4d3d; animation: clignote-auto 0.6s steps(2, start) infinite; } @keyframes clignote-auto { to { opacity: .35; } }
 #regul .auto { opacity: .35; } #regul.suit .auto { opacity: 1; fill: currentColor; }
 #regul .t2, #regul .t3 { opacity: .2; } #regul[data-ecart="2"] .t2, #regul[data-ecart="3"] .t2, #regul[data-ecart="3"] .t3 { opacity: 1; }
+/* Téléphone : la charge et la puissance sont déjà au compteur. Une électrique n'a qu'un bouton, sur la rangée des aides ; une hybride garde sa rangée, à gauche du curseur de gaz. */
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau) .energie-flux small:not(:first-of-type) { display: none; }
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau) #energie.batterie .energie-flux { display: none; }
+/* Paysage étroit : la rangée de boutons commence après la mini-carte */
+@media (max-width: 760px) { #tactile.orient-paysage .tactile-haut { left: calc(116px + env(safe-area-inset-left, 0px)); right: 8px; transform: none; max-width: none; gap: 4px; justify-content: space-between; } #tactile.orient-paysage .tactile-haut button { padding-inline: .5rem; } }
 /* Téléphone : aides et énergie en haut à droite, sous l'argent, le chrono et les missions ; ni la route ni le combiné ne sont cachés. */
 #tactile:is(.orient-paysage, .orient-portrait):not(.bureau) :is(#regul, #energie) { right: max(10px, env(safe-area-inset-right, 0px)); bottom: auto; top: var(--haut-droite, 44px); background: rgba(12, 15, 21, .45); }
-#tactile:is(.orient-paysage, .orient-portrait):not(.bureau):has(#regul:not([hidden])) #energie { top: calc(var(--haut-droite, 44px) + 48px); }
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau) #energie { top: var(--energie-y, 92px); }
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau):not(.regul-large):has(#regul:not([hidden])) #energie.batterie { top: var(--haut-droite, 44px); right: calc(max(10px, env(safe-area-inset-right, 0px)) + var(--regul-l, 148px) + 6px); }
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau).aides-cote #regul, #tactile:is(.orient-paysage, .orient-portrait):not(.bureau).energie-cote #energie { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 84px); }
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau).aides-cote:not(.regul-large):has(#regul:not([hidden])) #energie.batterie { right: calc(max(10px, env(safe-area-inset-right, 0px)) + var(--regul-l, 148px) + 90px); }
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau) #regul { flex-wrap: wrap; justify-content: flex-end; max-width: 360px; padding: 0; background: none; }
+#tactile:is(.orient-paysage, .orient-portrait):not(.bureau).aides-cote #regul { max-width: 156px; }
+#tactile.orient-portrait:not(.bureau):not(.aides-cote) #regul { max-width: calc(100vw - 166px); }
 #tactile.orient-portrait #regul { gap: 3px; } #tactile.orient-portrait #regul button { min-width: 40px; padding: 0 5px; }
 #tactile.orient-paysage #regul button, #tactile.orient-portrait #regul button { min-width: 44px; height: 40px; }
 
@@ -851,6 +857,9 @@ body:has(#menu:not([hidden])) #message { visibility: hidden; }
   #carte-legende button { white-space: normal; text-align: left; line-height: 1.15; }
 }
 /* Vendeur douteux : essai et contrôle sous chaque annonce */
+.sr-case { position: relative; display: grid; }
+.sr-etoile { position: absolute; top: 10px; right: 6px; width: 42px; height: 42px; min-height: 0; padding: 0; display: grid; place-items: center; font-size: 1.35rem; line-height: 1; border: 0; border-radius: 50%; background: #ffffffd9; color: #5b6675; box-shadow: 0 1px 4px #0003; }
+.sr-etoile[aria-pressed="true"] { color: #c98500; background: #fff; }
 .sr-offre { display: flex; flex-direction: column; gap: 6px; }
 .sr-offre > .sr-carte { height: auto; }
 .sr-verifs { display: flex; gap: 6px; }
@@ -881,8 +890,16 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
   #sr-filtres, #sr-genres, #sr-pays { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #showroom :is(#sr-filtres, #sr-genres, #sr-pays) button { flex: none; font-size: .78rem; padding: .3rem .6rem; min-height: 38px; }
 }
 @media (max-height: 480px) { .showroom-boite { gap: 5px; padding: .5rem .8rem; } }
-@media (min-width: 641px) { .sr-offre:has(.sr-etats) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(232px, 320px) minmax(0, 1fr); gap: 8px; align-items: start; } .sr-etats { align-content: start; } }
+@media (min-width: 641px) { .sr-large { grid-column: 1 / -1; } .sr-large .sr-etoile { right: auto; left: calc(min(320px, 40%) - 48px); } .sr-offre:has(.sr-etats) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(232px, 320px) minmax(0, 1fr); gap: 8px; align-items: start; } .sr-etats { align-content: start; } }
 @media (max-height: 480px) and (min-width: 641px) {
   .showroom-boite .garage-entete { flex-wrap: nowrap; padding-bottom: .2rem; gap: 8px; } .showroom-boite .garage-titre { font-size: .86rem; flex: 1 1 0; line-height: 1.2; } .showroom-boite .garage-actions { flex-wrap: nowrap; gap: 6px; }
   #sr-recherche { width: 8.5rem; } :is(#sr-tri, #sr-marque) { width: 9rem; } #showroom .choix button { min-height: 32px; font-size: .74rem; padding: .2rem .55rem; } #showroom .sr-rangee, #sr-categories { margin: 0; }
 }
+
+/* Explorer un lieu réel : recherche, carte, chargement et mentions. */
+.explo-forme input { flex: 1 1 12rem; min-width: 0; min-height: 44px; font-size: 16px; } .explo-forme button { min-height: 44px; }
+.explo-carte canvas { display: block; width: 100%; max-width: 512px; aspect-ratio: 4 / 3; border-radius: 10px; touch-action: none; cursor: crosshair; }
+.explo-charge { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 40; width: min(22rem, 88vw); padding: 12px 14px; border-radius: 12px; background: rgba(20, 24, 30, 0.92); color: #f2f1ea; text-align: center; }
+.explo-charge p { margin: 0 0 8px; } .explo-charge progress { width: 100%; } .explo-charge button { min-height: 40px; margin-top: 8px; padding: 0 18px; }
+.explo-charge[hidden], .explo-mention[hidden] { display: none; }
+.explo-mention { position: fixed; left: 50%; bottom: 1px; transform: translateX(-50%); margin: 0; z-index: 5; max-width: 96vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }

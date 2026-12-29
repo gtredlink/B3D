@@ -99,10 +99,10 @@ const VUE_ENGIN = 420;
 
 /** Plants, bottes et tracteurs autour du joueur. Les nappes sont bâties avec les autres terrains (`DecorCampagne`). */
 export class DecorChamps {
-  readonly groupe = new THREE.Group(); private C: Champs; private carte: Carte; private facette: (x: number, z: number) => number;
+  readonly groupe = new THREE.Group(); private C: Champs; private facette: (x: number, z: number) => number;
   private lots = new Map<Culture, { im: THREE.InstancedMesh; x: number; z: number; n: Niveau | null }>(); private engins = new Map<Engin, { g: THREE.Group; s: number }>(); private bottes: THREE.InstancedMesh | null = null; private tour = 0; private liste: Culture[];
   constructor(C: Champs, carte: Carte, facette: (x: number, z: number) => number) {
-    this.C = C; this.carte = carte; this.facette = facette; this.liste = [...new Set(C.parcelles.map((p) => p.culture))].filter((c) => CULTURES[c].plant > 0);
+    this.C = C; this.facette = facette; this.liste = [...new Set(C.parcelles.map((p) => p.culture))].filter((c) => CULTURES[c].plant > 0);
     for (const c of new Set(C.parcelles.map((p) => p.culture))) matiere(c); // images des nappes tirées au démarrage, pas en roulant
     const B = [...C.bottes.values()].flat(); if (!B.length) return;
     const a = new Atelier(); a.tube([-0.6, 0.8, 0], [0.6, 0.8, 0], 0.8, 0xd9b45c, 0.8, 14).tube([-0.61, 0.8, 0], [0.61, 0.8, 0], 0.45, 0xc49e48, 0.45, 10); const im = (this.bottes = new THREE.InstancedMesh(a.geometrie(), MAT_PLANT, B.length)), M = new THREE.Matrix4(); B.forEach((b, i) => im.setMatrixAt(i, M.makeRotationY(-b.cap).setPosition(b.x, facette(b.x, b.z), b.z))); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.groupe.add(im);

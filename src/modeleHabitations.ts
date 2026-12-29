@@ -10,7 +10,7 @@ import { type Maison, TRAITS } from "./habitations.ts";
 import { Chantier, MAT, MAT_SOL, MAT_VITRE } from "./modeleFonds.ts";
 
 const ENDUITS = [0xf1e3c6, 0xe9d0a6, 0xe8bf95, 0xf4eadb, 0xddb98f, 0xe6c7a8], TUILES = [0xc4744c, 0xb8633f, 0xcb8459, 0xb06a4a], VOLETS = [0x7f9bb5, 0x6f8f6a, 0x8f4b3b, 0x9db6a5, 0x55779a, 0xa58a5e];
-const PIERRE = 0xcbbd9f, PIERRE2 = 0xb7a98b, BOIS = 0x8a6242, BLANC = 0xf3f1ea, SOMBRE = 0x23272f, GAZON = 0x79a653, EAU = 0x4fb3cf, METAL = 0x5c6670;
+const PIERRE = 0xcbbd9f, PIERRE2 = 0xb7a98b, BOIS = 0x8a6242, BLANC = 0xf3f1ea, GAZON = 0x79a653, EAU = 0x4fb3cf, METAL = 0x5c6670;
 
 /** Couleurs d'une maison : tirées de sa graine, les mêmes de près et de loin. */
 export function couleursDe(q: { sorte: Maison["sorte"]; graine: number }) {

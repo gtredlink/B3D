@@ -11,19 +11,37 @@ import { creerDegats } from "../src/degats.ts";
 
 const P = MONDES_PRETS[0], donnees = genererMonde(P.graine, P.id, P.nom), carte = construireCarteMonde(donnees);
 const hasard = (g: number) => () => ((g = (Math.imul(g, 1664525) + 1013904223) >>> 0) / 4294967296);
-const ville = () => { const p = new Pietons(carte.routes, carte.hauteurSol, hasard(3)), centre = p.trottoirs.filter((t) => { const q = t.r.points[t.i0]; return Math.hypot(q.x, q.z) < 700; }), t = centre[Math.floor(centre.length / 3)], r = t.r.points[(t.i0 + t.i1) >> 1]; return { p, t, r }; };
+const ville = () => { const p = new Pietons(carte.routes, carte.hauteurSol, hasard(3), undefined, carte.autour), centre = p.trottoirs.filter((t) => { const q = t.r.points[t.i0]; return Math.hypot(q.x, q.z) < 700; }), t = centre[Math.floor(centre.length / 3)], r = t.r.points[(t.i0 + t.i1) >> 1]; return { p, t, r }; };
 
 test("piétons : la ville se peuple, ils marchent sur les trottoirs sans jamais aller sur la chaussée", () => {
   const { p, r } = ville(); assert.ok(p.trottoirs.length > 20);
   for (let i = 0; i < 60 * 40; i++) {
     p.pas(1 / 60, r.x, r.z, 40, []);
     if (i % 60 === 0) for (const g of p.gens) if (g.actif) {
-      assert.ok(g.lat > 0.3 && g.lat < LARGEUR_TROTTOIR, `écart ${g.lat}`); assert.ok(carte.bordRoute!(g.x, g.z) > 0.2, "piéton sur la chaussée");
-      assert.ok(Math.abs(g.y - carte.hauteurSol(g.x, g.z, g.y)) < 0.06, `pieds à ${(g.y - carte.hauteurSol(g.x, g.z, g.y)).toFixed(2)} m du sol`);
+      assert.ok(g.lat > 0.3 && g.lat < 5.6, `écart ${g.lat}`); assert.ok(carte.bordRoute!(g.x, g.z) > 0.2, "piéton sur la chaussée");
+      if (Math.abs(g.lat - LARGEUR_TROTTOIR) > 0.16) assert.ok(Math.abs(g.y - carte.hauteurSol(g.x, g.z, g.y)) < 0.06, `pieds à ${(g.y - carte.hauteurSol(g.x, g.z, g.y)).toFixed(2)} m du sol`);
     }
   }
   assert.ok(p.gens.filter((g) => g.actif).length >= 30); assert.ok(new Set(p.gens.map((g) => g.pose)).size === 3);
   p.pas(1 / 60, 9000, 9000, 40, []); assert.equal(p.gens.filter((g) => g.actif).length, 0, "oubliés au loin");
+});
+
+test("piétons : la plupart passent entre les arbres et les façades, quelques-uns devant, et personne ne traverse un tronc ni un mur", () => {
+  let facade = 0, devant = 0, n = 0, dedans = 0;
+  for (const g0 of [3, 8]) {
+    const { t } = ville(), p = new Pietons(carte.routes, carte.hauteurSol, hasard(g0), undefined, carte.autour), r = t.r.points[(t.i0 + t.i1) >> 1];
+    for (let i = 0; i < 60 * 40; i++) {
+      p.pas(1 / 60, r.x, r.z, 60, []); if (i % 30) continue;
+      for (const g of p.gens) if (g.actif) {
+        n++; if (g.lat > 2.4) facade++; else if (g.lat < 1.7) devant++;
+        for (const o of carte.autour(g.x, g.z)) {
+          const d = o.forme === "segment" ? 9 : o.forme === "boite" ? (() => { const c = Math.cos(o.cap), s = Math.sin(o.cap), dx = g.x - o.x, dz = g.z - o.z; return Math.max(Math.abs(dx * c + dz * s) - o.dl, Math.abs(dx * s - dz * c) - o.dL); })() : Math.hypot(g.x - o.x, g.z - o.z) - o.r;
+          if (d < 0.1) dedans++;
+        }
+      }
+    }
+  }
+  assert.ok(facade / n > 0.5 && facade / n < 0.85, `façades ${(facade / n).toFixed(2)}`); assert.ok(devant / n > 0.12, `bordure ${(devant / n).toFixed(2)}`); assert.ok(dedans / n < 0.001, `${dedans} fois dans un obstacle sur ${n}`);
 });
 
 test("piétons : une voiture qui remonte le trottoir ne renverse personne, une voiture garée est contournée", () => {
@@ -114,7 +132,7 @@ test("enfants : toujours avec un adulte, jamais hors du trottoir, jamais touché
   const ecoles = donnees.lieux.filter((l) => l.genre === "ecole"); assert.ok(ecoles.length);
   let duos = 0, mains = 0, suivis = 0;
   for (const vitesse of [0, 5, 14, 25, 40]) for (const cote of [-0.7, 0, 0.7]) {
-    const p = new Pietons(carte.routes, carte.hauteurSol, hasard(21 + vitesse), carte.lireBiome && ((x, z) => carte.lireBiome!(x, z))); p.heure = 8.25; p.ecoles = ecoles;
+    const p = new Pietons(carte.routes, carte.hauteurSol, hasard(21 + vitesse), carte.lireBiome && ((x, z) => carte.lireBiome!(x, z)), carte.autour); p.heure = 8.25; p.ecoles = ecoles;
     for (let i = 0; i < 240; i++) p.pas(1 / 60, ecoles[0].x, ecoles[0].z, 44, []);
     assert.ok(p.gens.filter((g) => g.actif).length <= 44);
     const petits = () => p.gens.filter((g) => g.actif && g.tenue.age === "enfant"); duos = Math.max(duos, petits().length);

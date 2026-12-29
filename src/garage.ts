@@ -148,6 +148,13 @@ export const LIVREES: Record<string, readonly Livree[]> = {
   milan900: [{ nom: "Blanc et vert", couleur: 0xeef1f3, accent: 0x3ea828, jantes: 0x1a1c20 }, { nom: "Rouge et noir", couleur: 0xb81e24, accent: 0x1a1c20, jantes: 0x1a1c20 }],
   courlis500: [{ nom: "Rouge rallye", couleur: 0xb52424, accent: 0x1a1c20, jantes: 0x1c1e22 }, { nom: "Noir mat", couleur: 0x1d1f24, accent: 0x3a3e46, jantes: 0x1c1e22 }],
   luchs1200: [{ nom: "Aluminium brossé", couleur: 0x1a1c20, accent: 0xd0d4da, jantes: 0x1a1c20 }, { nom: "Bleu et blanc", couleur: 0x1c4488, accent: 0xedeef0, jantes: 0x1a1c20 }],
+  sapajou125: [{ nom: "Jaune banane", couleur: 0xf2b418, accent: 0xeceae2, jantes: 0x17181b }, { nom: "Rouge et argent", couleur: 0xc0222a, accent: 0xe2e4e6, jantes: 0x17181b }, { nom: "Noir", couleur: 0x17181c, accent: 0xb9bdc2, jantes: 0x17181b }],
+  lutin125: [{ nom: "Rouge et noir", couleur: 0xc61f24, accent: 0x17181b, jantes: 0x17181b }, { nom: "Jaune", couleur: 0xf0c21c, accent: 0x17181b, jantes: 0x17181b }, { nom: "Gris mat", couleur: 0x6f747a, accent: 0x17181b, jantes: 0x17181b }],
+  cormoran750: [{ nom: "Blanc et bleu", couleur: 0xeef0f2, accent: 0x1d3f9c, jantes: 0x17181b }, { nom: "Rouge et noir", couleur: 0xc4242a, accent: 0x17181c, jantes: 0x17181b }],
+  albatros1100: [{ nom: "Bleu et blanc", couleur: 0x1f47a6, accent: 0xeef0f2, jantes: 0x17181b }, { nom: "Noir et rouge", couleur: 0x17181c, accent: 0xc4242a, jantes: 0x17181b }],
+  sterne800: [{ nom: "Bleu", couleur: 0x1666c4, accent: 0x16171a, jantes: 0x1a4f9e }, { nom: "Gris ivoire", couleur: 0xd9dad3, accent: 0x16171a, jantes: 0xc99c38 }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0x3a3e46, jantes: 0x1a1c20 }],
+  fulmar800: [{ nom: "Bleu", couleur: 0x1456c8, accent: 0x16171a, jantes: 0xc4c8ce }, { nom: "Jaune pâle", couleur: 0xe6e07a, accent: 0x16171a, jantes: 0x1a1c20 }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0x3a3e46, jantes: 0x1a1c20 }],
+  tiercelet650: [{ nom: "Rouge et noir", couleur: 0xc4161c, accent: 0xe9e9ec, jantes: 0x18191c }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0xc4161c, jantes: 0x18191c }],
 };
 
 export interface PreparationVehicule {
