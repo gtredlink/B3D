@@ -96,6 +96,8 @@ import { garderEnergie, PanneauEnergie, rappelerEnergie, type BoutonEnergie } fr
 import { MODES_ENERGIE } from "./physique/energie.ts";
 import { AIDES_EQUIPEMENT, adopterOrigine, suivreAdherence, NIVEAUX, type Aides } from "./physique/aides.ts";
 import { cadenceAbs, manquesDe } from "./physique/equipements.ts";
+import { bruitsTole, oublierChoc, SEUIL_ORGANES, userParChoc } from "./usureChoc.ts";
+import { fatigueDe, SANS_BRUIT } from "./audio/usure.ts";
 import { bruitFrein } from "./audio/freinage.ts";
 import { MODES_BOITE, type ModeBoite } from "./physique/boite.ts";
 import { AUTO_DORIGINE, MemoireBoite } from "./boiteOrigine.ts";
@@ -767,6 +769,7 @@ let teleporterDepuisCarte: ((cx: number, cy: number) => { x: number; z: number }
 const euros = (x: number) => `${x.toLocaleString("fr-FR")} €`;
 
 /** Répare et facture selon les dégâts. Rend le texte de la facture, vide si le véhicule était intact. */
+let dernierOrgane = -Infinity;
 function reparerVehicule(w: Vehicule, offert = false, remise = 1): string {
   blesse = false;
   const f = factureReparation(w === voiture ? degatsVoiture : degatsMoto, prixVehicule(w === voiture ? voiture.fiche : moto.fiche), formule());
@@ -780,6 +783,7 @@ function reparerVehicule(w: Vehicule, offert = false, remise = 1): string {
     reparerDegats(degatsMoto);
     modeleMoto.reparer();
   }
+  if (!epreuve && !pret && garageStore.possede(w.genre, w.fiche.id)) oublierChoc(garageStore.carnet(w.genre, w.fiche.id));
   if (!f.total || gratuit) return "";
   const detail = [...f.lignes].sort((a, b) => b.cout - a.cout).slice(0, 3).map((l) => `${l.nom} ${euros(l.cout)}`).join(", ");
   const reste = f.total - paye, couvert = estAssure(formule()) ? "assurance" : "offert", malus = regles().assurance && declarer(garageStore.police, f, regles().resiliation); if (malus) garageStore.garderPolice();
@@ -1835,7 +1839,7 @@ function ligneDevis(l: LigneDevis, maj: () => void) {
 function rendreAtelier() {
   const c = garageStore.carnet(v.genre, v.fiche.id), b = $("garage-reparer") as HTMLButtonElement, zone = $("garage-devis"), actif = ECHELLES[echelleUsure].fois > 0;
   // Le diagnostic retrouve les kilomètres effacés par un vendeur indélicat.
-  $("garage-km").textContent = `Compteur : ${c.km < 100 ? c.km.toFixed(1).replace(".", ",") : Math.round(c.km).toLocaleString("fr-FR")} km${c.trafique && devis ? ` · Trafiqué : environ ${Math.round(c.km + c.trafique).toLocaleString("fr-FR")} km réels` : ""}`;
+  $("garage-km").textContent = `Compteur : ${c.km < 100 ? c.km.toFixed(1).replace(".", ",") : Math.round(c.km).toLocaleString("fr-FR")} km`;
   const choc = factureReparation(degatsActifs(), prixVehicule(v === voiture ? voiture.fiche : moto.fiche), formule()).total > 0, allumes = actif ? voyantsDe(c, elecsDe(v.genre, v.fiche.id), v.electrique) : [];
   $("garage-voyants").replaceChildren(...(choc ? [balise("span", "Véhicule accidenté")] : []), ...(allumes.length ? allumes.map((k) => balise("span", `Voyant ${NOMS_VOYANTS[k]}`)) : choc ? [] : [balise("small", "Aucun voyant allumé")]));
   if (garageStore.illimite) { b.textContent = estStands(garageActif) ? "Réparer et faire le plein" : "Tout remettre à neuf"; b.disabled = false; b.hidden = false; b.onclick = remettreANeuf; zone.replaceChildren(); return; }
@@ -3308,6 +3312,11 @@ function avancer(dt: number) {
         const avantChoc = degatsActifs().total, res = appliquerImpactDegats(degatsActifs(), xLoc, zLoc, vnJ, estMoto, estMoto ? undefined : { annee: voiture.electronique.annee, pays: paysDe("voiture", voiture.fiche) });
         if (irreparable(v.genre, vnJ, avantChoc)) perdreVehicule();
         if (vnJ >= CHOC_GRAVE[v.genre] && !epreuve && !pret && !garageStore.illimite && regles().hopital && regles().remorquage) chocGrave = temps;
+        if (!epreuve && !pret && ECHELLES[echelleUsure].fois && temps - dernierOrgane > 0.8 && garageStore.possede(v.genre, v.fiche.id) && !horsService(degatsActifs())) {
+          const casse = userParChoc(garageStore.carnet(v.genre, v.fiche.id), v.genre, { vn: vnJ, x: xLoc, z: zLoc, demiLongueur: v.gabarit.demiLongueur }, v.electrique);
+          if (vnJ >= SEUIL_ORGANES) dernierOrgane = temps;
+          if (casse) dire(`Choc : ${nomElement(casse, v.electrique, sansEmbrayage(v.fiche))} à faire contrôler`, 3);
+        }
         epreuve?.choc(info.vn);
         secours.choc(info.vn); bus.choc(info.vn);
         const alertesColis = epreuve || enService() ? [] : livraisons.subirChocCargaison(info.vn);
@@ -3714,6 +3723,8 @@ function image(t: number) {
   }
   son.sirene = secours.deuxTons ? secoursDe(v)?.role ?? null : null;
   son.interieur = camera.interieure && (camera.vue === 2 || v === moto); // depuis le capot, on entend le dehors
+  const fatigue = epreuve || pret ? SANS_BRUIT : fatigueDe(garageStore.carnet(v.genre, v.fiche.id), v.genre, ECHELLES[echelleUsure].fois, Boolean(v.electrique)), tole = bruitsTole(degatsActifs());
+  son.fatigue = { ...fatigue, ...tole, fuite: v.electrique ? 0 : Math.max(fatigue.fuite, tole.fuite) };
   son.suivre(v, v.rapport < 0 ? cmd.freinAvant : v.ennuis.gaz < 1 ? Math.max(cmd.gaz * v.ennuis.gaz, Math.min(cmd.gaz, 0.14)) : cmd.gaz, pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("epreuve-fin").hidden || !$("depannage").hidden, voisin, klaxon);
   if (pause && !$("mobile-jauge-tilt").hidden) {
     const val = entrees.mobile.inclinaisonInstant();

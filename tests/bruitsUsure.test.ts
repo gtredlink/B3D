@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { creerDegats } from "../src/degats.ts";
+import { etablirDevis } from "../src/devis.ts";
+import { bruitsTole, exposes, oublierChoc, userParChoc } from "../src/usureChoc.ts";
+import { lireCarnet } from "../src/usure.ts";
+import { type Allure, bruitsUsure, Clocs, fatigueDe, SANS_BRUIT, synthetiserCloc } from "../src/audio/usure.ts";
+import { type Carnet, carnetNeuf, type Organe } from "../src/usure.ts";
+import { tirages } from "../src/concessions.ts";
+
+const carnet = (km: number, use: Partial<Record<Organe, number>> = {}): Carnet => { const c = carnetNeuf(); c.km = km; Object.assign(c.use, use); return c; };
+const A: Allure = { moto: false, vitesse: 14, tours: 1800, gaz: 0.3, freine: 0, travers: 0, braque: 0, rayon: 0.31, traction: true, cylindres: 4, depuis: 300 };
+
+test("bruits d'usure : silence sur un véhicule suivi ; chaque organe a le sien, qui s'installe et part à la réparation", () => {
+  for (const g of ["voiture", "moto"] as const) assert.ok(Object.values(fatigueDe(carnet(20_000, { revision: 0.8, pneus: 0.8, freins: 0.8, suspension: 0.8, transmission: 0.8 }), g, 1)).every((x) => x === 0), `${g} suivie : muette`);
+  assert.equal(fatigueDe(carnet(900_000, { freins: 3 }), "voiture", 0), SANS_BRUIT, "sans usure, sans bruit");
+  const lien: [Organe, "bielle" | "ferraille" | "cloc" | "cardan" | "pneus"][] = [["revision", "bielle"], ["freins", "ferraille"], ["suspension", "cloc"], ["transmission", "cardan"], ["pneus", "pneus"]];
+  for (const [o, b] of lien) { let avant = -1; for (const u of [0.5, 1.3, 1.6, 1.9, 3]) { const x = fatigueDe(carnet(30_000, { [o]: u }), "voiture", 1)[b]; assert.ok(x >= avant, `${b} progressif`); avant = x; } assert.ok(avant > 0.4, b); }
+  const vieux = fatigueDe(carnet(300_000), "voiture", 1).moteur, neglige = fatigueDe(carnet(300_000, { revision: 1.8 }), "voiture", 1).moteur;
+  assert.ok(vieux > 0.2 && neglige > vieux * 1.5, `vieux ${vieux}, négligé ${neglige}`); assert.equal(fatigueDe(carnet(300_000, { revision: 3 }), "voiture", 1, true).moteur, 0, "un moteur électrique ne claque pas");
+});
+
+test("bruits d'usure : au bon moment seulement", () => {
+  const tout = { moteur: 1, bielle: 1, temoin: 1, ferraille: 1, cloc: 1, roulement: 1, cardan: 1, pneus: 1, frotte: 1, tole: 1, courroie: 1, fuite: 1, boite: 1 }, b = (a: Partial<Allure>) => bruitsUsure(tout, { ...A, ...a });
+  assert.equal(b({}).ferraille, 0); assert.ok(b({ freine: 4 }).ferraille > 0.7); assert.equal(b({ freine: 0.9 }).ferraille, 0, "le frein moteur ne racle pas"); assert.equal(b({ freine: 4, vitesse: 0 }).ferraille, 0);
+  assert.equal(b({}).claque, 0); assert.ok(b({ braque: 0.4, vitesse: 5, gaz: 0.5 }).claque > 0.5); assert.equal(b({ braque: 0.4, vitesse: 5, gaz: 0.5, traction: false }).claque, 0, "propulsion : pas de cardan avant");
+  assert.ok(b({ depuis: 0 }).cliquetis > 0 && bruitsUsure({ ...tout, moteur: 0.5 }, { ...A, depuis: 0 }).cliquetis > bruitsUsure({ ...tout, moteur: 0.5 }, A).cliquetis * 1.3, "plus marqué à froid");
+  assert.equal(b({ tours: 0 }).cliquetis, 0); assert.ok(b({ gaz: 1 }).cogne > b({ gaz: 0 }).cogne * 2, "cogne en charge"); assert.equal(b({ tours: 3000 }).cadenceVilebrequin, 50);
+  assert.equal(b({ vitesse: 0 }).ronron, 0); assert.ok(b({ vitesse: 30, travers: 5 }).ronron > b({ vitesse: 30 }).ronron);
+});
+
+test("cloc de suspension : sur les bosses, de temps en temps, jamais sur route lisse ni en rafale", () => {
+  const compter = (f: number, bosse: number) => { const g = new Clocs(), h = tirages(5); let n = 0, dernier = -9, court = 9; for (let i = 0; i < 60 * 60; i++) { const c = bosse * Math.sin(i * 0.21); if (g.suivre(f, [c, c * 0.8, 0, 0], 1 / 60, h) > 0) { n++; court = Math.min(court, i / 60 - dernier); dernier = i / 60; } } return { n, court }; };
+  assert.equal(compter(0, 0.05).n, 0); assert.equal(compter(1, 0.003).n, 0); const a = compter(0.3, 0.05), b = compter(1, 0.05); assert.ok(b.n > a.n && a.n > 3 && b.n < 120, `${a.n} puis ${b.n} par minute`); assert.ok(b.court > 0.28);
+  const g = new Clocs(); g.suivre(1, [0, 0], 0.016); assert.equal(g.suivre(1, [0.3, 0.3], 0.016, () => 0), 0, "réapparition : pas de bruit");
+  const s = synthetiserCloc(48_000, false, tirages(3)), crete = s.reduce((m, x) => Math.max(m, Math.abs(x)), 0); assert.ok(crete > 0.3 && crete < 1); assert.ok(Math.abs(s[s.length - 1]) < 0.01 && Math.abs(s[0]) < 0.01, "sans clic");
+});
+
+test("choc léger : la pièce touchée s'use d'un coup et s'entend, la réparation remet tout comme avant sans la facturer deux fois", () => {
+  const c = carnet(20_000, { revision: 0.3, pneus: 0.3, freins: 0.3, suspension: 0.3, transmission: 0.3 }), avant = { ...c.use }, p = { vn: 6, x: -0.85, z: -1.3, demiLongueur: 2.1 };
+  assert.equal(userParChoc(c, "voiture", { ...p, vn: 2.5 }), null); assert.deepEqual(c.use, avant, "à 9 km/h, rien");
+  assert.equal(userParChoc(c, "voiture", p, false, () => 0), "suspension"); assert.ok(c.use.suspension > 1.1 && c.use.transmission > 0.4 && c.use.freins === 0.3); assert.ok(fatigueDe(c, "voiture", 1).cloc > 0.05, "on l'entend");
+  assert.equal(userParChoc(c, "voiture", p, false, () => 1), null, "déjà annoncé");
+  assert.deepEqual(lireCarnet(JSON.parse(JSON.stringify(c))).choc, c.choc);
+  const d = { carnet: c, elecs: [], electrique: false, sansEmbrayage: false, neuf: 20_000, credits: 9_000, difficulte: "moyen" as const, tarifs: { reparation: 1, entretien: 1, organes: {} } };
+  const avec = etablirDevis({ ...d, facture: { total: 500, aPayer: 500, lignes: [{ nom: "Aile", cout: 500 }] } as never }), sans = etablirDevis({ ...d, facture: { total: 0, aPayer: 0, lignes: [] } as never });
+  assert.ok(!avec.some((l) => l.cle === "suspension") && avec.find((l) => l.cle === "choc")!.etat.includes("Amortisseurs")); assert.equal(sans.find((l) => l.cle === "suspension")!.etat, "Abîmé par un choc");
+  oublierChoc(c); for (const k of Object.keys(avant) as Organe[]) assert.ok(Math.abs(c.use[k] - avant[k]) < 1e-9, k); assert.equal(c.choc, undefined);
+  assert.equal(exposes("moto", { ...p, z: -1 })[0], "suspension"); assert.equal(exposes("voiture", { ...p, z: 2.1 })[1], "transmission");
+  const e = carnet(1000); for (let i = 0; i < 20; i++) userParChoc(e, "voiture", { ...p, z: -2.1, vn: 9 }, true, () => 0); assert.equal(e.use.revision, 0, "électrique : pas de vidange abîmée"); assert.ok(Object.values(e.use).every((x) => x <= 3));
+});
+
+test("tôle froissée : l'aile frotte et la caisse bat, plus rien une fois réparé ; une roue perdue ne frotte pas", () => {
+  const d = creerDegats(); assert.deepEqual(bruitsTole(d), { frotte: 0, fuite: 0, tole: 0 }); d.roues[0] = 0.5; d.avant = 0.35; const b = bruitsTole(d); assert.ok(b.frotte > 0.6 && b.tole > 0.4, JSON.stringify(b)); d.roues[0] = 1; assert.equal(bruitsTole(d).frotte, 0);
+});
+
+test("courroie, échappement, boîte : la courroie se tait une fois chaude, l'électrique ne garde que les bruits de roulage et de réducteur", () => {
+  const f = fatigueDe(carnet(400_000, { revision: 3, transmission: 3, freins: 2, suspension: 3, pneus: 3 }), "voiture", 1), e = fatigueDe(carnet(400_000, { revision: 3, transmission: 3, freins: 2, suspension: 3, pneus: 3 }), "voiture", 1, true);
+  assert.ok(f.courroie > 0.9 && f.fuite > 0.5 && f.boite > 0.9); for (const k of ["moteur", "bielle", "courroie", "fuite"] as const) assert.equal(e[k], 0, `électrique : ${k}`); assert.ok(e.boite > 0.9 && e.cloc > 0.9 && e.ferraille > 0.9 && e.roulement > 0.9);
+  assert.ok(bruitsUsure(f, { ...A, depuis: 1 }).courroie > 0.5); assert.equal(bruitsUsure(f, A).courroie, 0); assert.ok(bruitsUsure(f, { ...A, gaz: 1 }).fuite > 1.5 * bruitsUsure(f, { ...A, gaz: 0 }).fuite); assert.equal(bruitsUsure(f, { ...A, tours: 3000 }).cadenceFuite, 100);
+  const l = bruitsUsure(f, { ...A, vitesse: 8 }).hzBoite, r = bruitsUsure(f, { ...A, vitesse: 25 }).hzBoite; assert.ok(r > l * 2 && bruitsUsure(f, { ...A, vitesse: 80 }).hzBoite <= 950); assert.equal(fatigueDe(carnet(100, { revision: 3 }), "moto", 1).courroie, 0);
+});

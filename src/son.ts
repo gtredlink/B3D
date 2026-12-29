@@ -4,6 +4,7 @@
  * - Une voix par architecture (mono, twins, 3, 4, 5, 6, 8, 10, 12 et 16 cylindres, diesel, électrique), déclinée pour chaque modèle
  * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
  */
+import { BruitsUsure, type Fatigue, releverAllure, SANS_BRUIT } from "./audio/usure.ts";
 import { voixElectrique } from "./audio/electrique.ts";
 import { BattementAbs, bruitFrein } from "./audio/freinage.ts";
 import { Sirene } from "./audio/sirene.ts";
@@ -78,6 +79,9 @@ export class Son {
   private pneuF1!: BiquadFilterNode;
   private pneuF2!: BiquadFilterNode;
   private antiblocage?: BattementAbs;
+  private usure?: BruitsUsure; private rouleDepuis = 0;
+  /** Bruits de fatigue du véhicule conduit (`audio/usure.ts`). */
+  fatigue: Fatigue = SANS_BRUIT;
   private autre!: GainNode;
   private avertisseur!: GainNode;
   private deuxTons?: Sirene;
@@ -243,6 +247,7 @@ export class Son {
     const plainteBas = c.createBiquadFilter(); plainteBas.type = "bandpass"; plainteBas.frequency.value = 170; plainteBas.Q.value = 4;
     pSrc.connect(this.plainteF).connect(this.plainte); pSrc.connect(plainteBas).connect(this.plainte); this.plainte.connect(this.sortie);
     this.antiblocage = new BattementAbs(c, bruit, this.sortie);
+    this.usure = new BruitsUsure(c, bruit, this.dehors, this.sortie);
 
     // Circulation voisine + klaxon
     this.autre = c.createGain(); this.autre.gain.value = 0;
@@ -476,7 +481,7 @@ export class Son {
     // Changement de véhicule -> mise à jour du profil DSP et des formants d'échappement
     const cle = `${m.genre}:${m.fiche.id}`;
     if (cle !== this.vehiculeActif) {
-      this.vehiculeActif = cle;
+      this.vehiculeActif = cle; this.rouleDepuis = 0;
       const profil = profilPourVehicule(m.fiche.id, m.fiche.typeSon, m.genre, m.fiche as unknown as FicheSonore);
       this.profilActif = profil;
       this.dernierRapport = m.rapport;
@@ -578,6 +583,8 @@ export class Son {
     v(this.roulF.frequency, 130 + m.vitesse * 4.5, 0.08);
     v(this.gravier.gain, horsBitume && m.vitesse > 1 ? borne(m.vitesse / 18, 0, 1) * 0.32 : 0, 0.06);
 
+    if (!pause) this.rouleDepuis += dt;
+    const r = releverAllure(m, gaz, this.rouleDepuis); this.usure?.suivre(t, dt, m.panneSeche ? { ...this.fatigue, moteur: 0, bielle: 0, courroie: 0, fuite: 0 } : this.fatigue, r.allure, r.comp, pause || this.muet || m.chute);
     const f = bruitFrein(m);
     v(this.pneuF1.frequency, f.bas, 0.04);
     v(this.pneuF2.frequency, f.haut, 0.04);

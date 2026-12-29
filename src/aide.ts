@@ -27,6 +27,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Entretien, pannes et préparation", actions: ["garage"], texte: [
     "Pneus, freins, vidange et autres pièces s'usent. En retard d'entretien, le véhicule freine et tient moins bien.",
+    "Écoutez aussi : « cloc » sur les bosses, suspension ; raclement au freinage, plaquettes ; cliquetis du moteur, âge ou vidange en retard.",
     "Un voyant s'allume ? Arrêtez-vous à un garage AD, ou à une concession pour une moto : diagnostic, devis, puis vous choisissez.",
     "Puissance, pneus sport, peinture et livrées se font chez les préparateurs.",
   ] },

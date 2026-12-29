@@ -585,12 +585,12 @@ export class GestionnaireGarage {
   kilometres(genre: GenreVehicule, id: string): number { return this.etat.carnets?.[this.cleVeh(genre, id)]?.km ?? 0; }
   garderCarnets() { this.sauver(); }
   /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
-  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.trafique; delete a.annee; Object.assign(a, c); this.sauver(); }
+  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.annee; delete a.choc; Object.assign(a, c); this.sauver(); }
   /** Paie et remet à neuf un organe ou un élément électronique, et lui seul. */
   entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec, prix: number): { ok: boolean; raison?: string } {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     const c = this.carnet(genre, id), e = LISTE_ELECS.find((k) => k === organe);
-    if (e) c.elec[e] = { use: 0, mal: 0 }; else c.use[organe as Organe] = 0;
+    if (e) c.elec[e] = { use: 0, mal: 0 }; else { c.use[organe as Organe] = 0; delete c.choc?.[organe as Organe]; }
     if (organe === "revision") { delete c.sursis; delete c.cale; }
     if (prix > 0) c.investi = (c.investi ?? 0) + prix;
     this.sauver();

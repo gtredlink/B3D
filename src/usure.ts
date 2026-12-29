@@ -43,12 +43,12 @@ export interface Carnet {
   sursis?: number;
   /** Moteur calé : le véhicule attend la dépanneuse. */
   cale?: boolean;
-  /** Kilomètres effacés du compteur par un vendeur indélicat ; un diagnostic les retrouve. */
-  trafique?: number;
   /** Prix d'achat, puis entretien payé depuis : bornes du prix de revente (`revente.ts`). */
   paye?: number; investi?: number;
   /** Mise en circulation, en années ; absente sur une ancienne sauvegarde. */
   annee?: number;
+  /** Usure ajoutée par les chocs, retirée quand on les répare (`usureChoc.ts`). */
+  choc?: Partial<Record<Organe, number>>;
 }
 export const carnetNeuf = (): Carnet => ({ km: 0, use: { revision: 0, pneus: 0, freins: 0, suspension: 0, transmission: 0 }, elec: { abs: { use: 0, mal: 0 }, motricite: { use: 0, mal: 0 }, regulateur: { use: 0, mal: 0 }, camera: { use: 0, mal: 0 } } });
 /**
@@ -77,10 +77,12 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
   for (const k of LISTE_ELECS) { const e = elec[k]; c.elec[k] = e && typeof e === "object" ? { use: bon(e.use, 3), mal: bon(e.mal, 1) } : { use: Math.min(1, c.km / ELECS[k][genre]), mal: 0 }; }
   if (o.plafond !== undefined) c.plafond = Math.min(1, bon(o.plafond, 1)) || undefined;
   if (o.sursis !== undefined) c.sursis = bon(o.sursis, 1e4);
-  if (o.trafique !== undefined) c.trafique = bon(o.trafique, 1e7);
+  // Anciennes parties : un compteur pouvait avoir été rajeuni ; il retrouve ses vrais kilomètres.
+  const vieux = o as { trafique?: unknown }; if (vieux.trafique !== undefined) { c.km = Math.round(c.km + bon(vieux.trafique, 1e7)); delete vieux.trafique; }
+  if (o.choc !== undefined) { const x = o.choc && typeof o.choc === "object" ? o.choc : {}, l = LISTE_ORGANES.filter((k) => bon(x[k], 3) > 0); if (l.length) o.choc = Object.fromEntries(l.map((k) => [k, bon(x[k], 3)])); else delete o.choc; }
   if (o.annee !== undefined && !(typeof o.annee === "number" && o.annee > 1900 && o.annee < 2200)) delete o.annee;
   if (o.paye !== undefined) o.paye = bon(o.paye, 1e9); if (o.investi !== undefined) o.investi = bon(o.investi, 1e9);
-  return { ...o, ...(o.plafond === undefined ? {} : { plafond: c.plafond }), ...(o.sursis === undefined ? {} : { sursis: c.sursis }), ...(o.trafique === undefined ? {} : { trafique: c.trafique }), km: c.km, use: { ...use, ...c.use }, elec: { ...elec, ...c.elec } };
+  return { ...o, ...(o.plafond === undefined ? {} : { plafond: c.plafond }), ...(o.sursis === undefined ? {} : { sursis: c.sursis }), km: c.km, use: { ...use, ...c.use }, elec: { ...elec, ...c.elec } };
 }
 
 /** Façon de conduire pendant la distance parcourue, chaque valeur de 0 à 1. */

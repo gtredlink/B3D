@@ -7,7 +7,7 @@ import { villesDe } from "../src/carte/implantations.ts";
 import { concessionSous, occasionsSures } from "../src/concessions.ts";
 import { ateliersPour, entretienIci, estTuning, garagesPour, habillerGarages, preparationIci } from "../src/enseignes.ts";
 import { MOTOS } from "../src/motos.ts";
-import { annoncesDe, MARCHANDS, TRAFIQUE } from "../src/parcs.ts";
+import { annoncesDe, MARCHANDS } from "../src/parcs.ts";
 import { relancer, userSursis } from "../src/pannes.ts";
 import { ciblesDe } from "../src/reperesCarte.ts";
 import { carnetNeuf, decote, lireCarnet, LISTE_ORGANES } from "../src/usure.ts";
@@ -55,7 +55,7 @@ test("lieux accessibles : on se gare sur l'aire, sans mur ni route au travers ; 
 });
 
 test("annonces douteuses : petit prix, rien à gagner à la revente, chaque défaut retrouvable, jamais de quoi ruiner", () => {
-  let vues = 0, trafiquees = 0, tues = 0, honnetes = 0;
+  let vues = 0, tues = 0, honnetes = 0;
   for (const m of MARCHANDS) for (let k = 0; k < 200; k++) {
     const fiches = m.genre === "moto" ? MOTOS : VOITURES_EN_VENTE, l = annoncesDe(m, fiches, prixVehicule, k * 30 * 60_000); assert.deepEqual(l, annoncesDe(m, fiches, prixVehicule, k * 30 * 60_000 + 5)); assert.equal(new Set(l.map((a) => a.id)).size, 3);
     for (const a of l) {
@@ -68,11 +68,10 @@ test("annonces douteuses : petit prix, rien à gagner à la revente, chaque déf
       assert.ok(a.fatigues.length >= 1 && a.fatigues.length <= 4 && a.essai.length >= 1, ctx);
       for (const o of LISTE_ORGANES) assert.ok(a.carnet.use[o] < 1.7, `${ctx} ${o} ${a.carnet.use[o]}`);
       assert.ok(a.controle.prix >= 40 && a.controle.prix <= Math.max(40, neuf * 0.005), ctx);
-      assert.equal(a.texte.includes(TRAFIQUE), Boolean(a.carnet.trafique), ctx); if (a.carnet.trafique) { trafiquees++; assert.ok(a.controle.constat[0].startsWith("Compteur trafiqué")); }
-      if (a.texte.length - 1 < a.fatigues.length + (a.bosses ? 1 : 0)) tues++; if (!a.carnet.trafique && !a.carnet.sursis) honnetes++;
+      if (a.texte.length - 1 < a.fatigues.length + (a.bosses ? 1 : 0)) tues++; if (!a.carnet.sursis) honnetes++;
     }
   }
-  assert.equal(vues, 1800); assert.ok(trafiquees > vues * 0.2 && trafiquees < vues * 0.5 && tues > vues * 0.15 && honnetes > vues * 0.3, `${trafiquees} ${tues} ${honnetes}`);
+  assert.equal(vues, 1800); assert.ok(tues > vues * 0.15 && honnetes > vues * 0.3, `${tues} ${honnetes}`);
 });
 
 test("occasions d'un garage AD : deux voitures révisées, plus chères que chez un vendeur douteux, jamais rentables", () => {
@@ -81,15 +80,15 @@ test("occasions d'un garage AD : deux voitures révisées, plus chères que chez
     for (const o of l) {
       const neuf = prixVehicule(VOITURES_EN_VENTE.find((f) => f.id === o.id)!);
       assert.ok(o.prix > reperesDe("voiture", o.id, neuf).bas && o.prix > prixReprise(neuf) * decote(o.carnet, 1), `${o.id} ${o.prix} ${neuf}`);
-      assert.ok(LISTE_ORGANES.every((x) => o.carnet.use[x] < 0.8) && !o.carnet.sursis && !o.carnet.trafique && Object.values(o.carnet.elec).every((e) => !e.mal), o.id);
+      assert.ok(LISTE_ORGANES.every((x) => o.carnet.use[x] < 0.8) && !o.carnet.sursis && Object.values(o.carnet.elec).every((e) => !e.mal), o.id);
     }
   }
 });
 
 test("moteur capricieux : cale au calme seulement, repart avec le dépanneur, guéri par la révision, et la sauvegarde s'en souvient", () => {
-  const c = carnetNeuf(); c.use.revision = 1.3; c.sursis = 1; c.trafique = 90_000;
+  const c = carnetNeuf(); c.use.revision = 1.3; c.sursis = 1; Object.assign(c, { km: 60_000, trafique: 90_000 });
   assert.ok(!userSursis(c, 2000, false) && !c.cale, "jamais en virage ni au freinage"); assert.ok(userSursis(c, 1, true) && c.cale);
   relancer(c, () => 0); assert.ok(!c.cale && c.sursis === 8);
-  const lu = lireCarnet(JSON.parse(JSON.stringify(c))); assert.equal(lu.sursis, 8); assert.equal(lu.trafique, 90_000);
+  const lu = lireCarnet(JSON.parse(JSON.stringify(c))); assert.equal(lu.sursis, 8); assert.equal(lu.km, 150_000, "ancien compteur rajeuni : vrais kilomètres");
   c.use.revision = 0; assert.ok(!userSursis(c, 20_000, true), "révisé : plus jamais");
 });

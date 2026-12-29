@@ -1,6 +1,7 @@
 /** Devis de l'atelier : ce que le diagnostic a trouvé, ligne par ligne, avec son prix. Logique pure ; l'affichage est dans `main.ts`. */
 import { remiser, tarifOrgane, type Tarifs } from "./enseignes.ts";
 import { type Carnet, coutElec, detailEntretien, type Elec, ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
+import { sansChoc } from "./usureChoc.ts";
 import { aPrelever, type Difficulte, type Facture } from "./valeur.ts";
 
 export type Urgence = "maintenant" | "bientot" | "attendre";
@@ -31,15 +32,16 @@ export function etablirDevis(d: Demande): LigneDevis[] {
   if (d.facture.total > 0) {
     // Le prélèvement suit l'assurance, la difficulté et le tarif du garage : le devis annonce exactement ce qui sera payé.
     const plein = aPrelever(d.facture, d.credits, d.difficulte), prix = aPrelever(d.facture, d.credits, d.difficulte, d.tarifs.reparation), main = Math.round((d.facture.total * MAIN_CHOC) / 10) * 10;
-    l.push({ cle: "choc", nom: "Réparation du choc", etat: `Touché : ${d.facture.lignes.map((x) => x.nom).join(", ")}`, effet: "Tenue de route, moteur ou carrosserie touchés", piece: d.facture.total - main, main, remise: plein - prix, assurance: d.facture.total - plein, prix, urgence: "maintenant" });
+    l.push({ cle: "choc", nom: "Réparation du choc", etat: `Touché : ${[...d.facture.lignes.map((x) => x.nom), ...LISTE_ORGANES.filter((k) => d.carnet.choc?.[k]).map((k) => nomElement(k, d.electrique, d.sansEmbrayage))].join(", ")}`, effet: "Tenue de route, moteur ou carrosserie touchés", piece: d.facture.total - main, main, remise: plein - prix, assurance: d.facture.total - plein, prix, urgence: "maintenant" });
   }
   const ligne = (cle: Organe | Elec, etat: string, effet: string, p: { piece: number; main: number }, urgence: Urgence) => {
     const total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, cle in ELECS ? "elec" : cle as Organe));
     l.push({ cle, nom: nomElement(cle, d.electrique, d.sansEmbrayage), etat, effet, ...p, remise: total - prix, assurance: 0, prix, urgence });
   };
   for (const k of LISTE_ORGANES) {
-    const u = d.carnet.use[k]; if (u < 0.4) continue;
-    ligne(k, u >= 1 ? "Échéance dépassée" : `Usé à ${Math.round(u * 100)} %`, k === "revision" && d.electrique ? "Liquides et filtre d'habitacle à remplacer" : ORGANES[k].dire, detailEntretien(k, d.neuf), u >= 1 ? "maintenant" : u >= 0.8 ? "bientot" : "attendre");
+    // Les pièces abîmées par le choc sont comprises dans sa réparation.
+    const u = d.facture.total > 0 ? sansChoc(d.carnet, k) : d.carnet.use[k]; if (u < 0.4) continue;
+    ligne(k, u >= 1 ? d.carnet.choc?.[k] && !d.facture.total ? "Abîmé par un choc" : "Échéance dépassée" : `Usé à ${Math.round(u * 100)} %`, k === "revision" && d.electrique ? "Liquides et filtre d'habitacle à remplacer" : ORGANES[k].dire, detailEntretien(k, d.neuf), u >= 1 ? "maintenant" : u >= 0.8 ? "bientot" : "attendre");
   }
   for (const k of d.elecs) {
     const e = d.carnet.elec[k]; if (e.mal <= 0 && e.use < 1) continue;

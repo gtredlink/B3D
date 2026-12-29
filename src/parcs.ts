@@ -1,5 +1,5 @@
 /**
- * Vendeurs d'occasion peu regardants : petits prix, annonces enjolivées, parfois un compteur trafiqué ou un défaut passé sous silence.
+ * Vendeurs d'occasion peu regardants : petits prix, annonces enjolivées, parfois un défaut passé sous silence.
  * Des indices honnêtes (prix, mention, essai) et un contrôle payant ; la revente est bornée par `Carnet.plafond` : rien à gagner. Données pures ; le lieu est dans `modeleParc.ts`, le placement dans `carte/implantations.ts`.
  */
 import type { Obstacle } from "./chocs.ts";
@@ -55,7 +55,6 @@ const INDICES: Partial<Record<Organe | Elec, string>> = {
   regulateur: "Régulateur présent, il travaille quand il veut",
 };
 const VOYANT = "Un voyant allumé, sûrement rien", BOSSES = "Carrosserie avec du vécu, aucune bosse ne se ressemble", DEMARRAGE = "Démarre au quart de tour, les bons jours";
-export const TRAFIQUE = "Petit kilométrage, certifié par mon beau-frère";
 const ACCROCHES = ["Ancien propriétaire soigneux, d'après lui", "Toujours dormi dehors, elle est habituée", "Petit prix pour partir vite, elle aussi", "Première main depuis la quatrième"];
 /** Ce que l'on sent en faisant le tour du pâté de maisons ; l'électronique ne se voit qu'à son voyant. */
 const ESSAI: Record<Organe, string> = {
@@ -65,7 +64,6 @@ const ESSAI: Record<Organe, string> = {
   suspension: "Après chaque bosse, ça rebondit trois fois",
   transmission: "Les rapports craquent en montant",
 };
-const LUSTRE = { voiture: "Volant lustré et siège creusé : pour si peu de kilomètres ?", moto: "Poignées lisses et selle creusée : pour si peu de kilomètres ?" };
 
 export const ANNONCES_PAR_PARC = 3;
 /** Annonces du moment : des occasions en bout de course, et ce que le vendeur en dit. */
@@ -78,18 +76,16 @@ export function annoncesDe(p: Pick<Vendeur, "id" | "genre">, fiches: readonly Fi
     ordre.forEach((k, i) => { c.use[k] = i < aFaire ? Math.max(1.15, c.use[k]) : Math.min(0.75, c.use[k]); });
     elecs.filter((k) => c.elec[k].mal > 0).slice(1).forEach((k) => { c.elec[k].mal = 0; });
     const uses = LISTE_ORGANES.filter((k) => c.use[k] > 1), pannes = elecs.filter((k) => c.elec[k].mal > 0), fatigues: (Organe | Elec)[] = [...uses, ...pannes];
-    // Une fois sur deux, un défaut est passé sous silence ; une fois sur trois, le compteur a été rajeuni.
+    // Une fois sur deux, un défaut est passé sous silence.
     const tu = fatigues.length > 1 && h() < 0.5 ? fatigues[Math.floor(h() * fatigues.length)] : null;
-    if (h() < 0.35) { const vrai = c.km; c.km = Math.round((vrai * (0.4 + 0.2 * h())) / 100) * 100; c.trafique = vrai - c.km; }
     // Révision oubliée : le moteur finira parfois par refuser de repartir, bien après le premier garage.
     if (uses.includes("revision") && h() < 0.5) c.sursis = 12 + 18 * h();
     const bosses = h() < 0.6 ? 0.08 + h() * 0.1 : 0;
-    const texte = [ACCROCHES[Math.floor(h() * ACCROCHES.length)], ...(c.trafique ? [TRAFIQUE] : []), ...fatigues.filter((k) => k !== tu).map((k) => INDICES[k] ?? VOYANT), ...(c.sursis ? [DEMARRAGE] : []), ...(bosses ? [BOSSES] : [])];
-    const essai = [...uses.map((k) => ESSAI[k]), ...(pannes.length ? ["Un voyant reste allumé au tableau de bord"] : []), ...(c.trafique ? [LUSTRE[p.genre]] : [])];
+    const texte = [ACCROCHES[Math.floor(h() * ACCROCHES.length)], ...fatigues.filter((k) => k !== tu).map((k) => INDICES[k] ?? VOYANT), ...(c.sursis ? [DEMARRAGE] : []), ...(bosses ? [BOSSES] : [])];
+    const essai = [...uses.map((k) => ESSAI[k]), ...(pannes.length ? ["Un voyant reste allumé au tableau de bord"] : [])];
     const e = Boolean(f.electrique), noms = fatigues.map((k) => nomElement(k, e, false).toLowerCase()).join(", ").replace("abs", "ABS");
     const travaux = uses.reduce((s, k) => s + coutEntretien(k, neuf), 0) + pannes.reduce((s, k) => { const x = coutElec(k, neuf); return s + x.piece + x.main; }, 0);
     const constat = [
-      c.trafique ? `Compteur trafiqué : environ ${(c.km + c.trafique).toLocaleString("fr-FR")} km réels` : "Compteur sincère",
       `À prévoir : ${noms}`, `Remise en état : environ ${travaux.toLocaleString("fr-FR")} €`,
       ...(c.sursis ? ["Sans révision, ce moteur finira par caler"] : []),
     ];

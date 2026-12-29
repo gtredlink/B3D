@@ -2,6 +2,12 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.42 (29 décembre 2026)
+
+- Un véhicule fatigué s'entend, selon ce qui est usé : cliquetis d'un vieux moteur (plus marqué à froid), cognement en charge quand la vidange est oubliée, crissement puis raclement des plaquettes au freinage, « cloc » des trains roulants sur les bosses, ronronnement de roulement, claquement de cardan roues braquées, chaîne détendue à moto, grondement de pneus usés, courroie qui couine au départ à froid, échappement percé, boîte (ou réducteur d'électrique) qui chante. Une électrique n'a aucun bruit de moteur à essence. Le bruit s'installe peu à peu et disparaît à la réparation.
+- Un choc léger laisse des traces même quand le véhicule roule encore : selon l'endroit touché, suspension, freins, transmission, pneus ou refroidissement s'usent d'un coup et s'entendent, l'aile froissée frotte contre le pneu et la tôle bat. La réparation du choc comprend ces pièces.
+- Plus de compteurs trafiqués chez les vendeurs d'occasion : les kilomètres affichés sont les vrais, y compris sur les véhicules déjà achetés.
+
 ## 0.1.41 (29 décembre 2026)
 
 - Nouvel onglet Aide dans le menu : premiers pas, argent, carte, achat et revente, entretien, carburant, dépannage, boîte et aides, régulateur, moto, vues, sauvegarde ; chaque commande avec sa touche, son bouton de manette ou d'écran.
