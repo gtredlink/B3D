@@ -20,7 +20,7 @@ export function accueilImage(): void {
 export function accueilErreur(texte: string): void {
   if (!ecran?.isConnected || images > 2) return;
   ecran.querySelector(".piste")?.remove();
-  const p = ecran.querySelector("p") ?? ecran.appendChild(document.createElement("p")); p.textContent = texte;
+  ecran.querySelector("p.long")?.remove(); const p = ecran.querySelector("p") ?? ecran.appendChild(document.createElement("p")); p.textContent = texte;
 }
 
 /** Panne répétée en pleine partie : un message clair vaut mieux qu'une image figée. Toucher recharge. */

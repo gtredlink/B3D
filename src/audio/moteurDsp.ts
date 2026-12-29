@@ -672,19 +672,18 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       return { ...d, freqDebut: d.freqDebut * 1.06, freqPot: d.freqPot * 1.05, pulseGain: 0.54, ordresGain: [0.13, 0.56, 0.34, 0.11], harmoniqueGain: 0.34, grain: 0.32, admission: 0.24, bodyDb: d.bodyDb - 0.8, barkHz: 980, barkDb: 3.0, cutoffBase: Math.max(d.cutoffBase, 640), cutoffMax: 3450, metal: 0.65, metalHz: 1220, metalSeuil: 0.56, pop: 0.35 };
     }
     case "cantata":
-      // V12 3.0 à 60° et six carburateurs double corps, calé sur les ordres relevés dans de vrais enregistrements de V12 trois litres du début des années 60
-      // (`.reprise/v12.mts`) : l'ordre 6 porte la note, l'ordre 9 le suit de près, et les collecteurs de trois cylindres ajoutent les ordres 4,5 et 7,5 à −8 dB.
-      // Le timbre reste grave et plein (`.reprise/timbre.mts`) : sur les enregistrements, presque rien ne dépasse 1 200 Hz.
-      // C'est ce peigne serré qui déchire l'air ; sans lui on entend une monoplace moderne, et un ordre 3 trop fort sonne comme un six cylindres.
+      // V12 3.0 à 60° et six carburateurs double corps. L'ordre 6 porte la note, avec les ordres 9 et 12 au-dessus : c'est leur empilement qui fait entendre douze cylindres.
+      // Les ordres 4,5 et 7,5 des collecteurs de trois ne donnent qu'un grain, à −10 dB et au-dessous (relevés au ralenti dans de vrais enregistrements : −6 à −22 dB).
+      // Plus forts, l'oreille cale la note sur l'ordre 1,5 et entend un quatre cylindres : contrôle `.reprise/hauteur.mts`, avec `.reprise/timbre.mts` pour l'aigu.
       return {
         ...p,
-        poids: [1.26, 0.80, 1.10, 0.84, 1.25, 0.81, 1.09, 0.85, 1.27, 0.79, 1.11, 0.83],
+        poids: [1.11, 0.94, 1.06, 0.89, 1.08, 0.92, 1.09, 0.93, 1.04, 0.88, 1.10, 0.95],
         cames: 0.18,
-        freqDebut: 205, freqPot: 122, decay: 40, h2: 0.18, h3: 0.06, pulseGain: 0.36,
-        ordres: [3.0, 4.5, 6.0, 7.5, 9.0, 10.5, 12.0], ordresGain: [0.26, 0.44, 0.44, 0.18, 0.12, 0.05, 0.05], harmoniqueGain: 0.60,
-        grain: 0.24, admission: 0.26, carbus: 0.7, souffle: 0.035, metal: 0.4, metalHz: 850,
-        bodyHz: 200, bodyDb: 4.5, barkHz: 520, barkDb: 6,
-        cutoffBase: 520, cutoffMax: 1050, pop: 0.72, gain: 0.68,
+        freqDebut: 205, freqPot: 122, decay: 40, h2: 0.18, h3: 0.07, pulseGain: 0.30,
+        ordres: [3.0, 4.5, 6.0, 7.5, 9.0, 12.0, 18.0], ordresGain: [0.28, 0.18, 0.54, 0.13, 0.31, 0.21, 0.08], harmoniqueGain: 0.62,
+        grain: 0.34, admission: 0.26, carbus: 1.1, souffle: 0.035, metal: 0.7, metalHz: 820,
+        bodyHz: 230, bodyDb: 5, barkHz: 610, barkDb: 5.5,
+        cutoffBase: 620, cutoffMax: 1250, pop: 0.72, gain: 0.54,
       };
     case "fleuret430":
       // V6 3.5 à compresseur central arrière, ligne titane : rauque et plein, aucune stridence.

@@ -3,6 +3,7 @@ import { paletteUsine } from "./teintesUsine.ts";
 import { elementLogo } from "./logos.ts";
 import { paysDe } from "./pays.ts";
 import { chargerDerniereVersion, nouvelleVersion } from "./miseAJour.ts";
+import { surveillerContexte, Temoin as TemoinArret, veiller } from "./secoursDemarrage.ts";
 import { accueilAffiche, accueilErreur, accueilImage, jeuFige } from "./accueil.ts";
 import { terrainDe, type Terrain } from "./physique/terrains.ts";
 import type { Obstacle } from "./chocs.ts";
@@ -100,7 +101,7 @@ import { type Concession, concessionSous, occasionDe, occasionsDepart, occasions
 import { choixConseille, etablirDevis, type LigneDevis, nomElement, totalDevis, URGENCES } from "./devis.ts";
 import { fiabiliteDe } from "./fiabilite.ts";
 import { annoncesDe, type Parc } from "./parcs.ts";
-import { elecsDe, NOMS_VOYANTS, VOYANTS_ROUGES, Pannes, relancer, userSursis, presser, SANS_ENNUI, vieillir, type Voyant, voyantsDe } from "./pannes.ts";
+import { elecsDe, direVoyant, NOMS_VOYANTS, panneFranche, VOYANTS_ROUGES, Pannes, relancer, userSursis, presser, SANS_ENNUI, vieillir, type Voyant, voyantsDe } from "./pannes.ts";
 import { irreparable, pertePossible, reglerPerte } from "./epave.ts";
 import { creerVueEpave } from "./vueEpave.ts";
 import { garageDirect, parDistance, pointArrivee, texteDistance, type Destination } from "./acces.ts";
@@ -309,12 +310,12 @@ function suivreReseau() {
   if (carteActive.circuit?.karting) return;
   const paliers = decouverte?.passer(v.x, v.z) ?? 0;
   if (paliers > 0 || temps > prochaineSauvegarde) { prochaineSauvegarde = temps + 15; sauverDecouverte(); }
-  const m = enService() ? enMission()[0] : livraisons.actives.find((x) => x.statut === "en_cours") ?? livraisons.actives[0];
+  const m = enService() ? enMission()[0] : livraisons.suivie;
   if (repere && Math.hypot(repere.x - v.x, repere.z - v.z) < RAYON_ARRIVEE_REPERE) { dire(`Arrivé : ${repere.nom}`, 2.2); changerRepere(null); return; }
   // Le repère du joueur passe avant la mission ; sans lui, le GPS mène à la mission en cours.
   const cible = repere ?? (m ? (m.statut === "en_cours" ? m.arrivee : m.depart) : null);
   if (!cible) { itineraire = null; cibleGuide = ""; return; }
-  const cle = repere ? `repere${repere.x},${repere.z}` : `${m.id}${cible.nom}${m.statut}`;
+  const cle = repere ? `repere${repere.x},${repere.z}` : `${m?.id}${cible.nom}${m?.statut}`;
   const ecart = itineraire ? avancerItineraire(itineraire, v.x, v.z) : Infinity;
   if (cle !== cibleGuide || (ecart > 70 && temps > prochainGuide)) {
     cibleGuide = cle; prochainGuide = temps + 3;
@@ -400,7 +401,11 @@ const ombreMoto = new OmbreContact("moto", 1.12, 2.35);
 const ombreVoiture = new OmbreContact("voiture", voiture.fiche.largeur * 1.14, voiture.fiche.longueur * 1.07);
 monde.scene.add(modeleMoto.racine, modeleVoiture.racine, ombreMoto.mesh, ombreVoiture.mesh);
 moto.aides = voiture.aides = aides;
-let style: Qualite = ["fluide", "hd", "ultra"].includes(lus.style) ? lus.style : "hd";
+const temoinArret = new TemoinArret(stockage); veiller(temoinArret);
+const styleChoisi: Qualite = ["fluide", "hd", "ultra"].includes(lus.style) ? lus.style : "hd";
+/** Après un arrêt brutal, l'image est allégée pour cette partie ; le réglage du joueur est gardé. */
+let allege = temoinArret.brutal && styleChoisi !== "fluide";
+let style: Qualite = allege ? "fluide" : styleChoisi;
 const CIRCULATIONS: Record<string, [string, number]> = { aucune: ["Aucune", 0], legere: ["Légère", 10], normale: ["Normale", 23], dense: ["Dense", 28], ultra: ["Ultra dense", 60] };
 /** Tempérament des conducteurs du monde ouvert (TraficReseau.erreurs). */
 const CONDUITES: Record<string, [string, number, string]> = {
@@ -495,10 +500,11 @@ function suivrePannes(dt: number, m: number) {
   if (calable() && c.cale) v.ennuis = { ...v.ennuis, cale: true };
   if (pannes.craque) { son.choc(0.6, { matiere: "sol" }); entrees.vibrer(0.3, 0.6, temps); }
   const abime = degatsActifs(); voyants = voyantsDe(c, elecs, v.electrique, abime.moteurCasse || abime.avant > 0.45);
-  const cle = `${v.fiche.id}:${voyants.join()}`;
+  // « abs » puis « abs! » : la panne passagère, puis la panne franche, chacune annoncée une fois.
+  const etats = voyants.map((k) => (panneFranche(c, k) ? `${k}!` : k)), cle = `${v.fiche.id}:${etats.join()}`;
   if (cle !== voyantsDits && !equipementQuand && temps > equipementFin) {
-    const deja = voyantsDits.startsWith(`${v.fiche.id}:`) ? voyantsDits : "", neufs = voyants.filter((k) => !deja.includes(k)); voyantsDits = cle;
-    if (neufs.length) dire(`Voyant allumé : ${neufs.map((k) => NOMS_VOYANTS[k]).join(", ")}. Faites faire un diagnostic au garage`, 4);
+    const deja = voyantsDits.startsWith(`${v.fiche.id}:`) ? voyantsDits.slice(v.fiche.id.length + 1).split(",") : [], neufs = voyants.filter((_, i) => !deja.includes(etats[i]) && !deja.includes(`${etats[i]}!`)); voyantsDits = cle;
+    if (neufs.length) dire(neufs.length === 1 ? direVoyant(c, neufs[0]) : `Voyant allumé : ${neufs.map((k) => NOMS_VOYANTS[k]).join(", ")}. Faites faire un diagnostic au garage`, 5);
   }
 }
 let voyantsVus = "", voyantsForces: Voyant[] | null = null; // forcés : essais d'affichage en développement
@@ -548,7 +554,7 @@ const garder = () => {
   if (partieRemplacee) return;
   try {
     localStorage.setItem(CLE, JSON.stringify({
-      ...lusTels, aides, boites: memoireBoite, grip: 1, style, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: true, conduiteCircuit,
+      ...lusTels, aides, boites: memoireBoite, grip: 1, style: allege ? styleChoisi : style, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: true, conduiteCircuit,
       circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, dureeCycle, cycleLent: true, teteMobile: camera.teteMobile, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, compteurFois, karts: reglageKarts,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
@@ -1352,8 +1358,8 @@ function dire(t: string, duree = 1.8, temoin?: Temoin, niveau?: Niveau) {
 let finAppel = 0;
 function appelerMains(t: string, duree: number, niveau?: Niveau) { dire(t, duree, "volant", niveau); finAppel = finMessage; }
 function effacerAppel() { if (finAppel && finMessage === finAppel) { $("message").classList.remove("vu"); finMessage = 0; } finAppel = 0; }
-/** La commande de direction est tenue : doigt sur le curseur ou les boutons, touche ou stick, même à peine poussé. L'inclinaison du téléphone, elle, bouge toujours un peu et ne prouve rien. */
-const doigtVolant = () => entrees.mobile.actif && (entrees.mobile.dirCurseur !== null || entrees.mobile.dirBouton !== 0) || !(entrees.mobile.actif && entrees.mobile.utiliseAccelero) && Math.abs(entrees.commandes.direction) > 0.02;
+/** La commande de direction est tenue : doigt sur le curseur, touche ou stick, même à peine poussé. L'inclinaison du téléphone, elle, bouge toujours un peu et ne prouve rien. */
+const doigtVolant = () => entrees.mobile.actif && entrees.mobile.dirCurseur !== null || !(entrees.mobile.actif && entrees.mobile.utiliseAccelero) && Math.abs(entrees.commandes.direction) > 0.02;
 
 // --- Grande carte interactive
 function basculerGrandeCarte(ouvrir?: boolean) {
@@ -1635,7 +1641,12 @@ function rendreLivraisons() {
         sauverMissions();
         rendreLivraisons();
       };
-      card.append(head, badges, ...badgesTaxi(m, badges), tr, ab);
+      const suivie = livraisons.suivie?.id === m.id, sv = document.createElement("button");
+      sv.type = "button"; sv.textContent = suivie ? "Suivie par le GPS" : "Suivre avec le GPS"; sv.disabled = suivie && !repere; sv.setAttribute("aria-pressed", String(suivie));
+      // Choisir une mission lève le repère posé sur la carte : il passerait devant.
+      sv.onclick = () => { livraisons.suivre(m.id); changerRepere(null); sauverMissions(); rendreLivraisons(); };
+      if (suivie) card.classList.add("suivie");
+      card.append(head, badges, ...badgesTaxi(m, badges), tr, sv, ab);
       return card;
     }));
   }
@@ -1671,8 +1682,9 @@ function rendreLivraisons() {
     btn.textContent = !resTest.ok ? "Indisponible avec ce véhicule" : estTaxi(m) ? "Prendre la course" : "Accepter la livraison";
     btn.disabled = !resTest.ok;
     btn.onclick = () => {
-      const r = livraisons.accepter(m.id, cap);
+      const premiere = !livraisons.actives.length, r = livraisons.accepter(m.id, cap);
       if (!r.ok) { dire(r.raison ?? "Emport insuffisant", 2.2); return; }
+      if (premiere) { livraisons.suivre(m.id); changerRepere(null); }
       v.masseCargaison = livraisons.masseTotaleEnCours();
       dire(`${estTaxi(m) ? "Client à prendre" : "Colis à récupérer"} : ${m.depart.nom}${m.raison ? ` • ${m.raison}` : ""}`, 2.4);
       sauverMissions();
@@ -2112,7 +2124,7 @@ const autonomeEquipee = () => v === voiture && garageStore.autonomeAcquise(voitu
 function contexteAutonome() {
   if (voieDe !== carteActive) { voieDe = carteActive; lireVoie = lecteurDe(carteActive); }
   // Vers le repère du joueur ou la mission en cours, comme le GPS ; sans eux, la route.
-  const m = enService() ? enMission()[0] : livraisons.actives.find((x) => x.statut === "en_cours") ?? livraisons.actives[0];
+  const m = enService() ? enMission()[0] : livraisons.suivie;
   const destination = repere ?? (m ? (m.statut === "en_cours" ? m.arrivee : m.depart) : null);
   // Les bêtes qui traversent comptent comme des obstacles ordinaires.
   const betes = campagne.gibier?.betes ?? [], usagers = betes.length ? [...tousUsagers, ...betes.map((b) => ({ x: b.x, z: b.z, y: b.y, cap: b.cap, vx: Math.sin(b.cap) * b.vit, vz: -Math.cos(b.cap) * b.vit, dl: 0.4, dL: 0.8 }) as Usager)] : tousUsagers;
@@ -2232,7 +2244,7 @@ const CURSEURS: Record<Curseur, { nom: string; min: number; max: number; pas: nu
   chocs: { nom: "Choc moto encaissé sans chute", min: 2, max: 25, pas: 0.5, dire: (x) => `${Math.round(x * 3.6)} km/h` },
 };
 const STYLES: Record<Qualite, string> = { fluide: "Fluide", hd: "HD", ultra: "Ultra" };
-const MODES_MOBILE: Record<ModeMobile, string> = { auto: "Auto", accelero: "Accéléromètre", tactile: "Boutons", off: "Désactivé" };
+const MODES_MOBILE: Record<ModeMobile, string> = { auto: "Auto", accelero: "Accéléromètre", tactile: "Curseur", off: "Désactivé" };
 const ORIENTATIONS_MOBILE: Record<OrientationMobile, string> = { auto: "Auto", paysage: "Paysage", portrait: "Portrait" };
 const AZERTY: Record<string, string> = { KeyW: "Z", KeyA: "Q", KeyQ: "A", KeyZ: "W", Semicolon: "M", Period: ":" };
 const nomTouche = (c: string) => ({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Space: "Espace", ShiftLeft: "Maj gauche", Backspace: "Retour arrière", Escape: "Échap" } as Record<string, string>)[c]
@@ -2330,8 +2342,10 @@ function assurerVehicule() {
   if (k.genre === "moto") selectionnerMoto(k.id); else selectionnerVoiture(k.id);
 }
 let venteAConfirmer = "";
+/** Prix de reprise du véhicule conduit : dégâts, kilomètres et entretien compris. */
+const repriseActif = () => { const f = v === voiture ? voiture.fiche : moto.fiche; return Math.round((prixReprise(prixVehicule(f), degatsActifs().total) * decote(garageStore.carnet(v.genre, f.id), ECHELLES[echelleUsure].fois)) / 50) * 50; };
 function vendreActif() {
-  const f = v === voiture ? voiture.fiche : moto.fiche, genre = v.genre, prix = Math.round((prixReprise(prixVehicule(f), degatsActifs().total) * decote(garageStore.carnet(genre, f.id), ECHELLES[echelleUsure].fois)) / 50) * 50;
+  const f = v === voiture ? voiture.fiche : moto.fiche, genre = v.genre, prix = repriseActif();
   if (garageStore.parc.length < 2) { dire("C'est votre seul véhicule : achetez-en un autre d'abord", 2.6); return; }
   if (venteAConfirmer !== f.id) { venteAConfirmer = f.id; dire(`Touchez encore pour vendre ${f.nom}, pièces comprises, ${euros(prix)}`, 3.5); return; }
   venteAConfirmer = "";
@@ -2657,7 +2671,7 @@ function menu() {
     bouton(mode === "bac" ? `Choisir un véhicule (${regrouper(MOTOS).length + regrouper(VOITURES).length})` : `Garage et achat (${garageStore.parc.length} sur ${MOTOS.length + VOITURES.length})`, false, () => montrerShowroom()),
     ...(aMoi("moto") ? [bouton(`Moto : ${aMoi("moto")}`, v === moto, () => { if (v !== moto) changerVehicule(moto); })] : []),
     ...(aMoi("voiture") ? [bouton(`Voiture : ${aMoi("voiture")}`, v === voiture, () => { if (v !== voiture) changerVehicule(voiture); })] : []),
-    ...(mode === "bac" || epreuve || garageStore.parc.length < 2 ? [] : [bouton(`Vendre (${euros(prixReprise(prixVehicule(v === voiture ? voiture.fiche : moto.fiche), degatsActifs().total))})`, false, vendreActif)]),
+    ...(mode === "bac" || epreuve || garageStore.parc.length < 2 ? [] : [bouton(`Vendre (${euros(repriseActif())})`, false, vendreActif)]),
   );
   const f = v === moto ? moto.fiche : voiture.fiche;
   const res = f.electrique ? `${f.reservoir} kWh` : `${f.reservoir} L`;
@@ -2785,12 +2799,6 @@ function menu() {
     if (mob.mode === "accelero" || (mob.mode === "auto" && mob.supportTactile)) void mob.activerCapteurs().then(() => { if (pause) menu(); });
     mob.synchroniserUi(pause, aides.boiteAuto);
   })));
-  $("mobile-direction").replaceChildren(...([[false, "Direction : flèches"], [true, "Direction : curseur"]] as const).map(([c, nom]) => bouton(nom, mob.curseur === c, () => {
-    mob.curseur = c;
-    // Le curseur remplace l'inclinaison : on quitte le mode automatique, qui la choisirait.
-    if (c && mob.mode === "auto") mob.mode = "tactile";
-    mob.sauvegarder(); mob.synchroniserUi(pause, aides.boiteAuto);
-  })));
   $("mobile-pedales").replaceChildren(...([[false, "Gaz et frein : pédales"], [true, "Gaz et frein : curseur"]] as const).map(([c, nom]) => bouton(nom, mob.curseurGaz === c, () => {
     mob.curseurGaz = c; mob.sauvegarder(); mob.synchroniserUi(pause, aides.boiteAuto);
   })));
@@ -2848,7 +2856,7 @@ function menu() {
   }));
 }
 
-function changerStyle(s: Qualite) { style = s; rendu.regler(s); debris.fluide = s === "fluide"; monde.permettreEclaireurs(s !== "fluide"); monde.ombresLointaines(s === "ultra"); garder(); }
+function changerStyle(s: Qualite) { allege = false; style = s; rendu.regler(s); debris.fluide = s === "fluide"; monde.permettreEclaireurs(s !== "fluide"); monde.ombresLointaines(s === "ultra"); garder(); }
 function pluie(val: boolean) { mettrePluie(val); monde.mettrePluie(val); if (traficActif instanceof TraficReseau) traficActif.pluie = val; }
 let menuOuvertA = -1e9;
 function mettrePause(val: boolean) {
@@ -3729,6 +3737,8 @@ accueilAffiche().then(async () => {
   if (mondeInitial) chargerMondeMemo(mondeInitial);
   else activerMonde(MONDES_PRETS[0].graine, MONDES_PRETS[0].id, MONDES_PRETS[0].nom);
   assurerVehicule();
+  if (allege) dire("Le jeu s'était arrêté brusquement : image allégée pour cette partie (réglage dans Image et son)", 7);
+  surveillerContexte(rendu.gl.domElement, () => { temoinArret.panne = true; temoinArret.poser(); jeuFige("L'affichage 3D s'est arrêté. Touchez ici pour recharger : votre progression est gardée."); }, () => { rendu.ajuster(); monde.refaireReflets(rendu.gl); });
   let ratees = 0; // une erreur isolée passe à l'image suivante ; répétée, le jeu serait figé sans un mot
   rendu.gl.setAnimationLoop((t) => {
     try { image(t); ratees = 0; accueilImage(); }

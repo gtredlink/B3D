@@ -363,7 +363,7 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 - Les boutons d'énergie et de régulateur apparaissent sur les véhicules qui en sont équipés.
 - Le bouton de rotation garde le sens choisi au retour du menu.
 - Consommation instantanée toujours affichée ; pendant un défi éco, moyenne en vert ou en rouge face à la cible.
-- Direction au doigt : **flèches** ou **curseur** horizontal progressif.
+- Direction au doigt : **curseur** horizontal progressif.
 - Orientation **Auto**, **Paysage** ou **Portrait**. Glisser un doigt sur l'image pour regarder autour, pincer pour zoomer (avec « Vue verrouillée », en vue libre seulement).
 
 ## Dessiner ou modifier un véhicule

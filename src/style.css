@@ -76,6 +76,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 #liv-onglets { margin: .8rem 0 .6rem; }
 .liv-carte { background: #edf2f7; border-radius: 12px; padding: .65rem .75rem; border: 1px solid #d5dde7; display: flex; flex-direction: column; gap: 6px; }
 .liv-carte.active { background: #fff9ec; border-color: #f5b83d; }
+.liv-carte.suivie { border-width: 2px; border-color: #1f5a9e; }
 .liv-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .liv-gain { font-weight: 800; color: #1f6b3b; font-size: .95rem; }
 .liv-badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: .74rem; }
@@ -225,7 +226,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   .carte-entete button { padding: .3rem .5rem; font-size: .74rem; }
   #carte-lieux .cl-rangee .cl-nom { flex-basis: 100%; }
 }
-@media (pointer: coarse) and (orientation: portrait) { #btn-garage { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); white-space: nowrap; } }
+@media (pointer: coarse) and (orientation: portrait) { #btn-garage { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); left: 12px; transform: none; white-space: nowrap; } }
+/* Petit téléphone couché : au-dessus des boutons + et − de la boîte manuelle */
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 740px) { #btn-garage { bottom: 126px; } }
 #carte-legende { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
 #carte-legende button { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; min-height: 32px; padding: .2rem .65rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35); background: #263246; color: #f4f6fa; font-size: .8rem; font-weight: 600; }
 #carte-legende button i { width: 11px; height: 11px; border-radius: 3px; background: var(--teinte); box-shadow: 0 0 0 1.5px #fff; }
@@ -417,8 +420,7 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
   gap: 8px;
   align-items: flex-start;
 }
-.tactile-dir { display: flex; gap: 10px; }
-.tactile-dir[hidden], .tactile-frein-gauche[hidden], .tactile-frein-droite[hidden] { display: none; }
+.tactile-frein-gauche[hidden], .tactile-frein-droite[hidden] { display: none; }
 /* Direction progressive au pouce */
 .curseur-dir {
   position: relative; width: min(30vw, 250px); height: 72px; pointer-events: auto; touch-action: none; user-select: none;
@@ -449,15 +451,6 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 .curseur-gaz.actif { border-color: #f5b83d; }
 .curseur-gaz.actif span { background: #f5b83d; }
 #tactile.orient-portrait .curseur-gaz { height: min(34dvh, 250px); }
-.pedale-dir {
-  width: 68px;
-  height: 68px;
-  background: rgba(18, 22, 32, 0.72);
-  color: var(--papier);
-  border: 2px solid rgba(255, 255, 255, 0.45);
-  border-radius: 14px;
-  font-size: 1.5rem;
-}
 .tactile-frein-gauche, .tactile-frein-droite { display: flex; gap: 8px; align-items: flex-end; }
 .tactile-droite {
   position: fixed;
@@ -502,7 +495,7 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 .pedale-gaz .jauge { background: var(--vert); }
 .pedale-frein .jauge { background: var(--rouge); }
 .pedale .libelle { position: relative; z-index: 1; font-size: .92rem; font-weight: 700; }
-.pedale.actif, .pedale-dir.actif, .pedale-mini.actif { border-color: #f5b83d; background: rgba(18, 22, 32, 0.9); }
+.pedale.actif, .pedale-mini.actif { border-color: #f5b83d; background: rgba(18, 22, 32, 0.9); }
 .pedale-mini {
   width: 48px;
   height: 48px;
@@ -515,7 +508,6 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 
 /* Mode paysage : pédales basses et compactes sur les bords pour dégager la vue */
 #tactile.orient-paysage .pedale { width: 72px; height: 104px; }
-#tactile.orient-paysage .pedale-dir { width: 64px; height: 64px; }
 #tactile.orient-paysage .tactile-haut { top: max(8px, env(safe-area-inset-top, 0px)); }
 #tactile.orient-paysage .tactile-gauche,
 #tactile.orient-paysage .tactile-droite { bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
@@ -534,7 +526,6 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
   min-block-size: 40px;
 }
 #tactile.orient-portrait .pedale { width: 70px; height: 112px; }
-#tactile.orient-portrait .pedale-dir { width: 62px; height: 66px; }
 #tactile.orient-portrait .pedale-mini { width: 44px; height: 44px; font-size: .78rem; }
 #tactile.orient-portrait.mode-boutons:not(.gaz-curseur) .tactile-frein-droite .pedale-mini { display: none; }
 
@@ -925,3 +916,7 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 #panneau-aides button.absente span { text-decoration: line-through; }
 #panneau-aides button.absente::after { content: ""; position: absolute; left: 8px; right: 8px; top: 20px; height: 3px; border-radius: 2px; background: #ff6b5c; transform: rotate(-24deg); }
 #panneau-aides.coupee .aides-tete i { position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; border-radius: 50%; background: #ffae1a; box-shadow: 0 0 0 1.5px #10151c; }
+/* Portrait, boîte manuelle : + et − au-dessus des commandes de droite, jamais sur la barre de direction */
+#tactile.orient-portrait .tactile-rapports { position: absolute; right: 0; bottom: calc(100% + 10px); flex-direction: row-reverse; }
+#tactile.orient-portrait.gaz-curseur .tactile-rapports { right: 84px; bottom: 136px; flex-direction: column; }
+@media (max-width: 380px) { #tactile.orient-portrait .tactile-haut { gap: 3px; } #tactile.orient-portrait .tactile-haut button { font-size: .68rem; padding: .25rem .1rem; min-inline-size: 30px; } }

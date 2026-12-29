@@ -12,7 +12,8 @@ export function gabaritPanneau(p: Pick<PanneauPose, "type" | "fond" | "schema">)
   }
   if (p.type === "J5") return { l: 0.35, y0: 0.75, y1: 1.45 };
   const disque = p.type === "B14" || p.type === "B33" || p.type === "B1", carre = p.type === "B30" || p.type === "B51" || p.type[0] === "C";
-  const l = disque ? 0.5 : carre ? (p.type[0] === "C" ? 0.75 : 0.6) : 0.58, yc = p.type === "AB3a" ? 1.75 : carre ? 2.2 : 2.05;
+  // Gamme normale à grande des panneaux français : disque 0,85 à 1,05 m, triangle 1 à 1,25 m, carré 0,7 à 1,05 m.
+  const l = disque ? 0.45 : carre ? (p.type[0] === "C" ? 0.525 : 0.45) : 0.52, yc = p.type === "AB3a" ? 1.75 : carre ? 2.2 : 2.05;
   return { l, y0: yc - l, y1: yc + l };
 }
 

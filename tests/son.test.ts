@@ -253,7 +253,7 @@ test("trois cylindres de grande série : sourds, sans éclat métallique ni râp
   }
 });
 
-test("DSP cantata : V12 à 60°, ordres 4,5 et 7,5 des collecteurs de trois comme sur les enregistrements, sans raie étroite forte > 1 500 Hz", () => {
+test("DSP cantata : V12 à 60°, ordre 6 en tête sous les ordres 9 et 12, ordres 4,5 et 7,5 des collecteurs en simple grain, sans raie étroite forte > 1 500 Hz", () => {
   const f = VOITURES.find((v) => v.id === "cantata")!, p = profilPourVehicule("cantata", f.typeSon, "voiture", f);
   assert.deepEqual(p.angles, Array.from({ length: 12 }, (_, i) => i * 60));
   assert.ok((p.carbus ?? 0) > 0, "admission carburateurs active");
@@ -282,9 +282,8 @@ test("DSP cantata : V12 à 60°, ordres 4,5 et 7,5 des collecteurs de trois comm
     niveaux.push(m.rms);
     const haut = m.o6, db = (v: number) => 20 * Math.log10(v / haut);
     assert.ok(m.o6 > m.o9 && db(m.o3) < -4, `cantata ${rpm} tr/min : ordre 6 en tête, ordre 3 en retrait (${db(m.o6).toFixed(1)} et ${db(m.o3).toFixed(1)} dB)`);
-    for (const [n, v] of [["4,5", m.o45], ["7,5", m.o75]] as const) assert.ok(db(v) > -18 && db(v) < (n === "4,5" ? 3 : -3), `cantata ${rpm} tr/min : ordre ${n} à ${db(v).toFixed(1)} dB (relevé à −8 ; l'ordre 4,5 est monté exprès pour un timbre plus grave)`);
-    // Jugé trop aigu à l'oreille en 0.1.37 : sur les enregistrements, presque rien ne dépasse 1 200 Hz.
-    assert.ok(m.o12 > m.o6 * 0.03 && m.o12 < m.o6 * 0.45, `cantata ${rpm} tr/min : ordre 12 à ${(20 * Math.log10(m.o12 / m.o6)).toFixed(1)} dB`);
+    for (const [n, v] of [["4,5", m.o45], ["7,5", m.o75]] as const) assert.ok(db(v) > -26 && db(v) < -7, `cantata ${rpm} tr/min : ordre ${n} à ${db(v).toFixed(1)} dB (au-dessus de −7, on entend un quatre cylindres)`);
+    assert.ok(m.o12 > m.o6 * 0.1 && m.o12 < m.o6, `cantata ${rpm} tr/min : ordre 12 à ${(20 * Math.log10(m.o12 / m.o6)).toFixed(1)} dB`);
     if (rpm >= 7500) assert.ok(m.maxH < m.o6 * 0.25, `cantata ${rpm} tr/min : raie > 1 500 Hz trop forte (${(20 * Math.log10(m.maxH / m.o6)).toFixed(1)} dB)`);
   }
   assert.ok(niveaux[4] > niveaux[0] * 1.4, `cantata : la montée doit s'amplifier (${niveaux[0].toFixed(2)} → ${niveaux[4].toFixed(2)})`);

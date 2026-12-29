@@ -7,7 +7,7 @@ export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | 
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille" | "crampons" | "octave" | "galbee";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "ramure" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille" | "crampons" | "octave" | "galbee";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -130,7 +130,7 @@ const MODELES: Record<string, Part> = {
   tarn32: { optique: "double", feu: "rect", calandre: "barres", jante: "multi", pneu: 0.225, echappement: "double", becquet: true },
   grenadine16: { optique: "rect", feu: "rect", calandre: "fine", jante: "multi", pneu: 0.185, echappement: "simple", becquet: true },
   isar23: { optique: "double", feu: "rect", calandre: "double", jante: "croisillon", pneu: 0.225, echappement: "double" },
-  isar343: { optique: "ange", feu: "lame", calandre: "double", jante: "croisillon", pneu: 0.245, echappement: "quad" },
+  isar343: { optique: "ange", feu: "lame", calandre: "double", jante: "ramure", pneu: 0.245, echappement: "quad" },
   kaminari: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "cinq", pneu: 0.245, echappement: "simple" },
   godai34: { optique: "lame", feu: "quad_rond", calandre: "large", jante: "six", pneu: 0.245, echappement: "simple" },
   saetta: { optique: "rond", feu: "rect", calandre: "nid", jante: "cinq", pneu: 0.205, echappement: "simple" },
@@ -301,7 +301,7 @@ export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
     inclAv: ligne([[t.garde, t.reculBas], [t.garde + 0.14, 0, 0.06], [t.nez * 0.72, 0.01, 0.1], [t.nez, t.reculNez * 0.75, 0.05], [t.nez + 0.12, t.reculNez]]),
     inclAr: portrait?.poupe ? ligne(portrait.poupe.map(([y, d]) => [y, d, 0.03])) : ligne([[t.garde, t.reculJupe], [t.garde + 0.2, 0, 0.08], [t.queue * 0.8, 0.005, 0.1], [t.queue, t.reculQueue * 0.8], [t.queue + 0.4, t.reculQueue * 1.6]]),
     torpilles: portrait?.torpilles && { y: releve(portrait.torpilles.crete), x: releve(portrait.torpilles.ecart), pied: portrait.torpilles.pied, retombee: portrait.torpilles.retombee, part: (s: number) => 1 - lisse(c.zBaie - 0.10, c.zBaie + 0.03, s) },
-    rentre: t.rentre, rBas: t.rBas, devers: t.devers, epaule: t.epaule, pli: portrait?.pli, ailes: portrait?.ailes, creux: portrait?.creux?.map(([d, y, rd, ry, p]) => [c.zAv + d, y, rd, ry, p] as const), tumble: t.tumble, cintre, mDessus: mD, pince,
+    rentre: t.rentre, rBas: t.rBas, devers: t.devers, epaule: t.epaule, pli: portrait?.pli, ailes: portrait?.ailes, dome: portrait?.dome && ((s: number, x: number) => { const b = portrait.dome!, e = s - c.zAv; return b.haut * lisse(b.d[0], b.d[1], e) * (1 - lisse(b.d[2], b.d[3], e)) * (1 - lisse(b.dedans, b.dehors, x)); }), creux: portrait?.creux?.map(([d, y, rd, ry, p]) => [c.zAv + d, y, rd, ry, p] as const), tumble: t.tumble, cintre, mDessus: mD, pince,
     roues: [{ z: c.zEssAv, r: m.r, arche: c.arche, elarg: t.elargAv }, { z: c.zEssAr, r: m.r, arche: c.arche, elarg: t.elargAr }],
     evase: t.evase, q,
   };

@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CLE_TEMOIN, surveillerContexte, Temoin } from "../src/secoursDemarrage.ts";
+
+const memoire = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
+
+test("arrêt brutal : reconnu au lancement suivant seulement si la page n'a pas été quittée ou cachée", () => {
+  const s = memoire(); const a = new Temoin(s); assert.equal(a.brutal, false); assert.equal(s.getItem(CLE_TEMOIN), "1");
+  const b = new Temoin(s); assert.equal(b.brutal, true); b.lever();
+  assert.equal(new Temoin(s).brutal, false);
+  assert.equal(new Temoin(null).brutal, false);
+  assert.equal(new Temoin({ ...s, getItem: () => { throw new Error("refusé"); } }).brutal, false);
+});
+
+test("carte graphique perdue : message seulement si elle ne revient pas", async () => {
+  const essai = async (revient: boolean) => {
+    const t = new EventTarget(); let perdu = 0, revenu = 0; surveillerContexte(t, () => perdu++, () => revenu++, 15);
+    const e = new Event("webglcontextlost", { cancelable: true }); t.dispatchEvent(e); assert.ok(e.defaultPrevented, "sans quoi le navigateur ne la rend jamais");
+    if (revient) t.dispatchEvent(new Event("webglcontextrestored")); await new Promise((ok) => setTimeout(ok, 40)); return [perdu, revenu];
+  };
+  assert.deepEqual(await essai(true), [0, 1]); assert.deepEqual(await essai(false), [1, 0]);
+});

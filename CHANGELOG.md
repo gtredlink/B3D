@@ -2,6 +2,17 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.39 (29 décembre 2026)
+
+- Arrêt brutal, surtout sur téléphone : le jeu repart avec une image allégée pour cette partie, récupère l'affichage 3D quand la carte graphique lâche, et l'écran de démarrage dit quoi faire si le chargement s'éternise.
+- Panneaux de signalisation ramenés aux tailles françaises réelles : ils étaient jusqu'à moitié trop grands.
+- V12 de Cantata entièrement repris : douze cylindres bien audibles, voix pleine, râpe d'admission des carburateurs. En 0.1.38, il sonnait comme un quatre cylindres.
+- Téléphone : la direction se fait en inclinant l'appareil ou au curseur horizontal ; les flèches sont retirées. En portrait et en boîte manuelle, les boutons + et − ne recouvrent plus la barre de direction.
+- Isar 343 : extérieur redessiné et poste de conduite à elle.
+- Pannes : le voyant qui s'allume dit si l'aide se coupe par moments ou si elle ne marche plus.
+- Revente : le bouton annonce le prix réel, kilomètres et entretien compris.
+- Missions : une seule est suivie à la fois, au choix dans la liste. Le GPS y mène tout seul, à la prise puis à la livraison, et passe ensuite à la plus proche.
+
 ## 0.1.38 (29 décembre 2026)
 
 - Trois cylindres de grande série (1.2 et 1.0 turbo, 0.9, 1.2) : son sourd et discret, sans éclat métallique.

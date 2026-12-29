@@ -249,55 +249,91 @@ export const COUPES: Record<string, Portrait> = {
     pieces: (o) => { o.visiere(4.60, 4.775, 0.020, 0.018, 0.72, M.LAQUE, NOIR, 14, 0.05); o.sortie(0.385, 0.262, 0.050, 0.03); o.sortie(0.505, 0.266, 0.050, 0.03); },
   },
   isar343: {
-    pli: 0.013,
-    // Coupé six cylindres du début des années 2000 : capot bombé, ailes gonflées, vitrage en virgule, optiques qui montent vers l'aile, feux en L et quatre tubes ronds.
-    profil: [[0, 0.590], [0.03, 0.665, 0.03], [0.13, 0.735, 0.08], [0.42, 0.828, 0.2], [0.95, 0.915, 0.3], [1.43, 0.962, 0.05], [2.14, 1.298, 0.18], [2.55, 1.372, 0.4], [3.08, 1.340, 0.3], [3.40, 1.258, 0.2], [3.90, 1.078, 0.10], [4.30, 1.058, 0.05], [4.415, 1.066, 0.02], [4.44, 1.010, 0.02], [4.492, 0.90]],
-    ceinture: [[0, 0.62], [0.20, 0.765, 0.2], [0.72, 0.880, 0.3], [1.50, 0.915, 0.4], [2.60, 0.930, 0.4], [3.50, 0.972, 0.3], [4.10, 0.975, 0.2], [4.492, 0.90]],
-    vitres: [[1.66, 0.945], [2.16, 1.232], [2.32, 1.284], [2.60, 1.306], [2.92, 1.290], [3.18, 1.226], [3.40, 1.125], [3.52, 1.035], [3.51, 1.000], [3.42, 0.982], [2.70, 0.956]],
-    montants: [[2.76, 2.71, 0.028]], porte: 2.79, jonc: NOIR,
-    bouclier: [[0.560, 0.572], [0.560, 0.572]],
+    pli: 0.010, basPorte: 0.282,
+    // Coupé six cylindres du début des années 2000 : capot à dôme, ailes gonflées, vitrage en virgule, optiques qui montent vers l'aile, feux en L et quatre tubes ronds.
+    profil: [[0, 0.600], [0.02, 0.690, 0.02], [0.085, 0.748, 0.05], [0.42, 0.836, 0.2], [0.90, 0.910, 0.3], [1.32, 0.956, 0.05], [2.15, 1.318, 0.18], [2.55, 1.372, 0.4], [3.08, 1.340, 0.3], [3.40, 1.258, 0.2], [3.90, 1.078, 0.10], [4.30, 1.058, 0.05], [4.415, 1.066, 0.02], [4.44, 1.010, 0.02], [4.492, 0.90]],
+    ceinture: [[0, 0.62], [0.20, 0.775, 0.2], [0.72, 0.885, 0.3], [1.50, 0.915, 0.4], [2.60, 0.930, 0.4], [3.50, 0.972, 0.3], [4.10, 0.975, 0.2], [4.492, 0.90]],
+    caractere: [[0, 0.660], [0.75, 0.790, 0.3], [2.40, 0.835, 0.5], [3.60, 0.862, 0.4], [4.492, 0.850]],
+    dome: { dedans: 0.225, dehors: 0.36, haut: 0.022, d: [0.16, 0.62, 1.02, 1.32] },
+    vitres: [[1.485, 0.936], [2.02, 1.238], [2.22, 1.292], [2.55, 1.310], [2.92, 1.292], [3.18, 1.228], [3.36, 1.148], [3.47, 1.070], [3.515, 1.022], [3.51, 0.996], [3.45, 0.982], [2.70, 0.954]],
+    montants: [[2.69, 2.765, 0.026]], porte: 2.73, jonc: NOIR, sansPoignee: true, cintre: [0.26, 0.20],
+    bouclier: [[0.566, 0.566], [0.552, 0.552]],
     visage: (o) => {
-      const { zone, trait, rond, flanc, cr } = o, caisse = o.ca.couleur;
-      // Optiques : base droite posée sur le bouclier, pointe basse près des naseaux, dessus qui remonte ; clignotant blanc dans l'angle.
-      const phare: Pt[] = [[0.375, 0.600], [0.50, 0.588], [0.70, 0.592], [1.1, 0.612], [1.1, 0.790], [0.80, 0.752], [0.62, 0.722], [0.44, 0.682], [0.385, 0.650]], cote: Pt[] = [[-0.1, 0.5], [0.40, 0.590], [0.455, 0.650], [0.42, 0.745], [0.30, 0.765], [-0.1, 0.765]];
-      zone(-1, { face: phare, cote }, M.LAQUE, 0x23272d);
-      zone(-1, { face: [[0.405, 0.614], [0.735, 0.606], [0.735, 0.722], [0.62, 0.702], [0.44, 0.664]], cote }, M.PHARE, 0x4c545f);
-      zone(-1, { face: [[0.755, 0.606], [1.1, 0.624], [1.1, 0.776], [0.80, 0.740], [0.755, 0.728]], cote }, M.PHARE, 0xc4ccd4);
-      zone(-1, { face: [[0.79, 0.626], [1.1, 0.640], [1.1, 0.668], [0.79, 0.654]], cote }, M.CLIGNO, 0);
-      for (const [x, r] of [[0.655, 0.050], [0.515, 0.040]] as const) { rond(-1, x, 0.650, r, r, M.CHROME, 0xb9c0c8, 12, cote); rond(-1, x, 0.650, r * 0.72, r * 0.72, M.PHARE, BLANC, 12, cote); }
-      // Naseaux larges et bas, cerclés de chrome, barrettes verticales.
-      const naseau = (k: number): Pt[] => ([[0.030, 0.596], [0.060, 0.582], [0.250, 0.584], [0.292, 0.606], [0.308, 0.668], [0.285, 0.712], [0.225, 0.724], [0.070, 0.722], [0.030, 0.704]] as Pt[]).map(([x, y]) => [0.168 + (x - 0.168) * k, 0.653 + (y - 0.653) * k] as Pt);
-      zone(-1, { face: naseau(1) }, M.CHROME, CHROME); zone(-1, { face: naseau(0.86) }, M.PLASTIQUE, NOIR);
-      for (let x = 0.072; x < 0.28; x += 0.042) trait(-1, [[x, 0.602], [x + 0.004, 0.706]], 0.008, M.CHROME, 0x7d858f);
-      // Bouclier : bouche centrale en trapèze, deux niches à antibrouillard rond, lèvre de la teinte.
-      trait(-1, [[-0.1, 0.572], [1.1, 0.572]], 0.007, M.PLASTIQUE, NOIR, [[-0.1, 0.4], [0.40, 0.4], [0.40, 0.7], [-0.1, 0.7]]);
-      zone(-1, { face: [[-0.1, 0.245], [0.330, 0.245], [0.400, 0.300], [0.455, 0.425], [0.300, 0.405], [-0.1, 0.400]] }, M.PLASTIQUE, NOIR);
-      for (const y of [0.30, 0.35]) trait(-1, [[-0.1, y], [0.36, y]], 0.006, M.LAQUE, 0x31353c);
-      zone(-1, { face: [[0.545, 0.300], [0.770, 0.315], [0.785, 0.400], [0.575, 0.398]] }, M.PLASTIQUE, NOIR);
-      rond(-1, 0.705, 0.356, 0.038, 0.036, M.CHROME, 0xaab1ba, 12); rond(-1, 0.705, 0.356, 0.029, 0.028, M.PHARE, 0xdfe5ea, 10);
-      zone(-1, { face: [[-0.1, 0.1], [0.78, 0.1], [0.80, 0.158], [-0.1, 0.165]] }, M.PLASTIQUE, GRIS_NOIR);
-      cr.plaque(-1, 0.478, 0.26, 0.056, P.PC_AV);
-      // Ouïe d'aile à trois lames, baguette de porte, bas de caisse.
-      flanc(-1, [[1.015, 0.712], [1.225, 0.732], [1.215, 0.792], [1.025, 0.772]], M.CHROME, 0xaeb5be); flanc(-1, [[1.025, 0.720], [1.216, 0.738], [1.208, 0.784], [1.034, 0.765]], M.LAQUE, NOIR);
-      for (const y of [0.732, 0.751]) flanc(-1, [[1.030, y], [1.212, y + 0.017], [1.212, y + 0.025], [1.030, y + 0.008]], M.CHROME, 0x9aa1ab);
-      zone(-1, { cote: [[1.22, 0.548], [3.02, 0.560], [3.02, 0.566], [1.22, 0.554]] }, M.LAQUE, NOIR);
-      // Feux en L couché : bloc haut sur l'aile, coiffé de cristal, retour rouge sur la malle.
-      const cf: Pt[] = [[-0.1, 0.5], [0.33, 0.605], [0.30, 0.700], [0.20, 0.880], [-0.1, 0.900]];
-      const aile: Pt[] = [[0.640, 0.604], [1.1, 0.596], [1.1, 0.872], [0.735, 0.872], [0.690, 0.770]], malle: Pt[] = [[0.430, 0.612], [0.632, 0.606], [0.672, 0.748], [0.480, 0.742], [0.445, 0.690]];
-      zone(1, { face: aile, cote: cf }, M.LAQUE, 0x4a090d); zone(1, { face: malle, cote: cf }, M.LAQUE, 0x4a090d);
-      zone(1, { face: [[0.654, 0.614], [1.1, 0.606], [1.1, 0.752], [0.698, 0.752]], cote: cf }, M.FEU, ROUGE);
-      zone(1, { face: [[0.700, 0.764], [1.1, 0.764], [1.1, 0.862], [0.742, 0.862]], cote: cf }, M.PHARE, 0xd3d8dd);
-      zone(1, { face: [[0.728, 0.792], [1.1, 0.792], [1.1, 0.828], [0.740, 0.828]], cote: cf }, M.CLIGNO, 0);
-      zone(1, { face: [[0.450, 0.622], [0.624, 0.616], [0.646, 0.696], [0.462, 0.690]], cote: cf }, M.FEU, ROUGE); zone(1, { face: [[0.468, 0.704], [0.650, 0.710], [0.659, 0.736], [0.486, 0.732]], cote: cf }, M.PHARE, 0xb9c0c7);
-      // Malle : découpe, creux de plaque et sa poignée.
-      trait(1, [[0.636, 0.590], [0.688, 0.765], [0.735, 0.885], [0.700, 1.02]], 0.007, M.PLASTIQUE, NOIR);
-      trait(1, [[-0.1, 0.588], [1.1, 0.588]], 0.009, M.PLASTIQUE, NOIR, [[-0.1, 0.4], [0.45, 0.4], [0.45, 0.7], [-0.1, 0.7]]);
-      zone(1, { face: [[-0.1, 0.782], [0.350, 0.782], [0.372, 0.800], [0.352, 0.822], [-0.1, 0.826]] }, M.PEINTURE, caisse); trait(1, [[-0.1, 0.780], [0.355, 0.780]], 0.010, M.LAQUE, NOIR);
-      cr.plaque(1, 0.695, 0.26, 0.056, P.PC_AR);
-      // Bouclier à arête, échancrures des sorties.
-      zone(1, { face: [[-0.1, 0.05], [0.86, 0.05], [0.84, 0.185], [0.50, 0.195], [0.485, 0.272], [0.245, 0.272], [0.230, 0.195], [-0.1, 0.195]] }, M.PLASTIQUE, GRIS_NOIR);
+      const { zone, trait, flanc, cr } = o;
+      // Optiques : base en deux vagues posée sur le bouclier, pointe basse près des naseaux, dessus qui remonte jusqu'au bout arrondi sur l'aile.
+      const phare: Pt[] = [[0.352, 0.606], [0.372, 0.594], [0.450, 0.584], [0.540, 0.583], [0.580, 0.590], [0.625, 0.582], [0.740, 0.584], [1.1, 0.612], [1.1, 0.806], [0.86, 0.780], [0.74, 0.757], [0.62, 0.736], [0.51, 0.716], [0.425, 0.699], [0.402, 0.690], [0.386, 0.672]];
+      const cote: Pt[] = [[-0.1, 0.5], [0.30, 0.582], [0.385, 0.600], [0.425, 0.628], [0.436, 0.668], [0.424, 0.706], [0.390, 0.738], [0.32, 0.762], [-0.1, 0.79]];
+      zone(-1, { face: phare, cote }, M.LAQUE, 0x101216);
+      const dedans: Pt[] = [[0.374, 0.608], [0.460, 0.595], [0.742, 0.597], [0.752, 0.745], [0.62, 0.715], [0.51, 0.703], [0.430, 0.687], [0.408, 0.678], [0.396, 0.664]];
+      zone(-1, { face: dedans, cote }, M.LAQUE, 0x353b44);
+      // Bout transparent, ampoule orange au fond.
+      const bout: Pt[] = [[-0.1, 0.52], [0.30, 0.594], [0.372, 0.610], [0.410, 0.634], [0.421, 0.668], [0.411, 0.700], [0.380, 0.728], [0.31, 0.750], [-0.1, 0.778]];
+      zone(-1, { face: [[0.764, 0.602], [1.1, 0.622], [1.1, 0.795], [0.86, 0.768], [0.776, 0.752]], cote: bout }, M.LAQUE, 0xa3adb8);
+      zone(-1, { face: [[0.79, 0.5], [1.1, 0.5], [1.1, 0.9], [0.79, 0.9]], cote: cercle(0.300, 0.682, 0.022, 10) }, M.CLIGNO, 0);
+      for (const [x, y, r] of [[0.664, 0.657, 0.060], [0.522, 0.643, 0.049]] as const) {
+        cr.disque(-1, x, y, r, r, 0.0030, M.LAQUE, 0x14171b, 0, 16); cr.anneau(-1, x, y, r * 0.90, r * 0.90, r, r, 0.0045, M.CHROME, 0xd3d8de, 0, 16);
+        cr.disque(-1, x, y, r * 0.82, r * 0.82, 0.0070, M.PHARE, 0x9fb0c2, 0, 16); cr.disque(-1, x, y + r * 0.06, r * 0.46, r * 0.42, 0.0150, M.PHARE, BLANC, 0, 14);
+      }
+      // Naseaux larges aux angles ronds, filet de chrome, barrettes verticales serrées.
+      const naseau = (rx: number, ry: number): Pt[] => Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), n = c < 0 ? 0.52 : 0.68; return [0.163 + Math.sign(c) * Math.abs(c) ** n * rx, 0.655 + Math.sign(s) * Math.abs(s) ** 0.62 * ry] as Pt; });
+      zone(-1, { face: naseau(0.146, 0.077) }, M.CHROME, CHROME); zone(-1, { face: naseau(0.134, 0.065) }, M.PLASTIQUE, 0x08090a);
+      for (let i = 0; i < 8; i++) { const x = 0.163 + (i - 3.5) * 0.031, h = 0.056 - 0.010 * (Math.abs(i - 3.5) / 3.5) ** 4; cr.barre(-1, x, 0.655 - h, x, 0.655 + h, 0.0038, 0.0045, M.CHROME, 0x6d747d, 0, 2); }
+      // Bouclier : bouche centrale en trapèze, deux prises à antibrouillard rond, lèvre de la teinte.
+      cr.barre(-1, 0, 0.566, 0.72, 0.566, 0.0035, 0.003, M.PLASTIQUE, NOIR, 0, 12);
+      zone(-1, { face: [[-0.1, 0.225], [0.290, 0.225], [0.330, 0.240], [0.415, 0.372], [0.424, 0.398], [0.410, 0.414], [-0.1, 0.414]] }, M.PLASTIQUE, NOIR);
+      for (const y of [0.268, 0.311, 0.354]) cr.barre(-1, 0, y, 0.325 + (y - 0.268) * 0.55, y, 0.003, 0.004, M.LAQUE, 0x343941, 0, 5);
+      zone(-1, { face: [[0.525, 0.304], [0.540, 0.294], [0.765, 0.300], [0.800, 0.318], [0.806, 0.372], [0.782, 0.402], [0.565, 0.396], [0.546, 0.384]], cote: [[-0.1, 0], [0.40, 0], [0.40, 0.6], [-0.1, 0.6]] }, M.PLASTIQUE, NOIR);
+      cr.disque(-1, 0.738, 0.350, 0.042, 0.042, 0.003, M.CHROME, 0x8d949d, 0, 18); cr.disque(-1, 0.738, 0.350, 0.035, 0.035, 0.0045, M.LAQUE, 0x7d8893, 0, 16); cr.disque(-1, 0.738, 0.353, 0.015, 0.015, 0.0055, M.LAQUE, 0xcfd6dd, 0, 10);
+      cr.plaque(-1, 0.484, 0.26, 0.056, P.PC_AV);
+      // Ouïe d'aile à trois lames.
+      flanc(-1, [[1.138, 0.7], [1.348, 0.722], [1.337, 0.786], [1.15, 0.764]], M.CHROME, 0xaeb5be); flanc(-1, [[1.148, 0.709], [1.338, 0.729], [1.329, 0.778], [1.158, 0.757]], M.LAQUE, NOIR);
+      // Prise d'air au pied du pare-brise.
+      zone(-1, { dessus: [[-0.1, 1.235], [0.30, 1.220], [0.30, 1.252], [-0.1, 1.268]] }, M.PLASTIQUE, NOIR);
+      // Feux en L couché : bloc haut qui tourne sur l'aile, coiffé de cristal, retour rouge sur la malle.
+      const cf: Pt[] = [[-0.1, 0.5], [0.28, 0.594], [0.322, 0.612], [0.328, 0.645], [0.300, 0.705], [0.245, 0.775], [0.180, 0.836], [0.115, 0.868], [-0.1, 0.892]];
+      const ci: Pt[] = [[-0.1, 0.5], [0.27, 0.604], [0.308, 0.618], [0.314, 0.645], [0.288, 0.698], [0.236, 0.766], [0.174, 0.824], [0.110, 0.856], [-0.1, 0.880]];
+      zone(1, { face: [[0.640, 0.600], [1.1, 0.594], [1.1, 0.886], [0.80, 0.878], [0.742, 0.866], [0.690, 0.755]], cote: cf }, M.LAQUE, 0x2c0709);
+      zone(1, { face: [[0.430, 0.622], [0.446, 0.606], [0.630, 0.602], [0.674, 0.736], [0.664, 0.748], [0.476, 0.742], [0.458, 0.728]], cote: cf }, M.LAQUE, 0x2c0709);
+      zone(1, { face: [[0.652, 0.608], [1.1, 0.602], [1.1, 0.752], [0.698, 0.752]], cote: ci }, M.FEU, 0xa8111b);
+      zone(1, { face: [[0.704, 0.762], [1.1, 0.762], [1.1, 0.876], [0.80, 0.868], [0.750, 0.856]], cote: ci }, M.LAQUE, 0xb9c0c7);
+      zone(1, { face: cercle(0.782, 0.806, 0.02, 10), cote: ci }, M.CLIGNO, 0);
+      cr.disque(1, 0.752, 0.680, 0.048, 0.050, 0.004, M.FEU, 0xd01a26, 0, 18); cr.disque(1, 0.752, 0.680, 0.032, 0.034, 0.0055, M.FEU, VIF, 0, 16);
+      zone(1, { face: [[0.442, 0.624], [0.452, 0.614], [0.622, 0.610], [0.647, 0.688], [0.462, 0.684]], cote: cf }, M.FEU, 0xa8111b);
+      zone(1, { face: [[0.465, 0.692], [0.650, 0.696], [0.661, 0.734], [0.482, 0.731], [0.469, 0.722]], cote: cf }, M.LAQUE, 0xa9b1b9);
+      // Malle : découpe, ombre sous la poignée ; bouclier à jupe rapportée.
+      for (const [x0, y0, x1, y1] of [[0.632, 0.580, 0.682, 0.752], [0.682, 0.752, 0.738, 0.885], [0.738, 0.885, 0.720, 0.985]]) cr.barre(1, x0, y0, x1, y1, 0.003, 0.003, M.PLASTIQUE, NOIR, 0, 5);
+      cr.barre(1, 0, 0.580, 0.634, 0.580, 0.003, 0.003, M.PLASTIQUE, NOIR, 0, 10); cr.barre(1, 0, 0.552, 0.72, 0.552, 0.0035, 0.003, M.PLASTIQUE, NOIR, 0, 12);
+      trait(1, [[-0.1, 0.786], [0.352, 0.786]], 0.012, M.LAQUE, 0x111317);
+      cr.plaque(1, 0.700, 0.26, 0.056, P.PC_AR);
+      for (const [x0, y0, x1, y1] of [[0.574, 0.168, 0.560, 0.292], [0.560, 0.292, 0.540, 0.314], [0.540, 0.314, 0, 0.318]]) cr.barre(1, x0, y0, x1, y1, 0.0025, 0.003, M.PLASTIQUE, NOIR, 0, 6);
+      zone(1, { face: [[-0.1, 0.05], [0.88, 0.05], [0.86, 0.168], [0.500, 0.180], [0.482, 0.250], [0.462, 0.264], [0.268, 0.264], [0.248, 0.250], [0.232, 0.180], [-0.1, 0.180]] }, M.PLASTIQUE, GRIS_NOIR);
     },
-    pieces: (o) => { o.visiere(4.24, 4.425, 0.004, 0.016, 0.66, M.PEINTURE, o.ca.couleur, 14, 0.05); o.sortie(0.318, 0.222, 0.040, 0.045); o.sortie(0.412, 0.222, 0.040, 0.045); },
+    pieces: (o) => {
+      const { so, carene, c, couleur } = o.ca, v = new THREE.Vector3();
+      /** Bourrelet de la teinte tendu sur le flanc, de d0 à d1 : `bord(d)` donne le bas et le haut, `e` la saillie ; bouts fondus dans la tôle. */
+      const bourrelet = (d0: number, d1: number, y0: number, y1: number, e: number, piece: number, n = 8) => {
+        const S: [number, number][] = [[0, -0.003], [0.18, 1], [0.82, 1], [1, -0.003]], col = (i: number) => { const u = i / n, z = c.zAv + d0 + (d1 - d0) * u, k = i === 0 || i === n ? 0 : 1; return S.map(([t, r]) => { const y = y0 + (y1 - y0) * t; carene.surFlanc(z, y, v); return [v.x + (r > 0 ? r * e * k : r), y, z]; }); };
+        const N0: [number, number][] = [[0.5, -0.86], [1, 0], [0.5, 0.86]];
+        for (let i = 0; i < n; i++) { const A = col(i), B = col(i + 1); for (let k = 0; k < 3; k++) for (const s of [-1, 1]) { const q = (p: number[]) => [s * p[0], p[1], p[2], s * N0[k][0], N0[k][1], 0, 0, 0, 0]; so.facette(q(A[k]), q(A[k + 1]), q(B[k + 1]), M.PEINTURE, couleur, piece); so.facette(q(A[k]), q(B[k + 1]), q(B[k]), M.PEINTURE, couleur, piece); } }
+      };
+      // Baguettes de porte et d'aile, bas de caisse galbé d'une roue à l'autre.
+      bourrelet(1.425, 2.720, 0.545, 0.580, 0.012, P.PORTE, 5); bourrelet(2.740, 3.060, 0.550, 0.585, 0.012, 0, 2); bourrelet(1.180, 1.405, 0.544, 0.579, 0.012, 0, 2);
+      bourrelet(1.150, 3.140, 0.140, 0.262, 0.026, 0, 6);
+      // Lames claires de l'ouïe d'aile.
+      for (const y of [0.722, 0.742]) for (const s of [-1, 1]) { const q = [[1.156, 0], [1.332, 0.0185], [1.332, 0.0265], [1.156, 0.008]].map(([d, h]) => { carene.surFlanc(c.zAv + d, y + h, v); return [s * (v.x + 0.008), y + h, v.z, s, 0, 0, 0, 0, 0]; }); so.facette(q[0], q[1], q[2], M.CHROME, 0x9aa1ab); so.facette(q[0], q[2], q[3], M.CHROME, 0x9aa1ab); }
+      // Poignées à palette de la teinte sur leur cuvette ronde.
+      for (const s of [-1, 1]) {
+        const z = c.zAv + 2.60; carene.surFlanc(z, 0.812, v); const T = (x: number, y: number, dz: number, ex: number, ey: number, ez: number) => new THREE.Matrix4().compose(new THREE.Vector3(s * (v.x + x), y, z + dz), new THREE.Quaternion(), new THREE.Vector3(ex, ey, ez));
+        so.geo(new THREE.SphereGeometry(1, 8, 4), M.PLASTIQUE, NOIR, T(-0.004, 0.803, -0.012, 0.009, 0.026, 0.040), P.PORTE);
+        so.geo(new THREE.SphereGeometry(1, 8, 6), M.PEINTURE, couleur, T(0.012, 0.815, 0, 0.012, 0.0135, 0.088), P.PORTE);
+      }
+      // Poignée de malle : barre galbée au-dessus de la plaque.
+      { const n = 10, bar = (i: number) => { const x = -0.355 + (0.71 * i) / n, k = Math.sqrt(Math.max(0, 1 - Math.abs(x / 0.355) ** 6)); carene.surFace(1, Math.abs(x), 0.806, v); return [x, v.z, k]; };
+        const S: [number, number, number, number][] = [[-0.012, -0.004, -0.9, 0.4], [-0.009, 0.020, -0.3, 0.95], [0.010, 0.018, 0.5, 0.86], [0.020, -0.004, 0.95, 0.3]];
+        for (let i = 0; i < n; i++) { const A = bar(i), B = bar(i + 1), q = (p: number[], k: number) => [p[0], 0.804 + S[k][0] * p[2], p[1] + (S[k][1] > 0 ? S[k][1] * p[2] : S[k][1]), 0, S[k][2], S[k][3], 0, 0, 0]; for (let k = 0; k < 3; k++) { so.facette(q(A, k), q(A, k + 1), q(B, k + 1), M.PEINTURE, couleur, P.COFFRE); so.facette(q(A, k), q(B, k + 1), q(B, k), M.PEINTURE, couleur, P.COFFRE); } } }
+      o.visiere(4.27, 4.415, 0.006, 0.014, 0.64, M.PEINTURE, couleur, 14, 0.07);
+      o.sortie(0.318, 0.212, 0.041, 0.045); o.sortie(0.412, 0.212, 0.041, 0.045);
+    },
   },
   hachi: {
     // Petit coupé anguleux à deux tons : capot plat, optiques rentrées, montant de caisse entre les vitres, hayon en pente droite.

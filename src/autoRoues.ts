@@ -136,6 +136,13 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
       const a = (i / 5) * TAU, sec = (d: number): [number, number, number, number][] => [[r0, r * 0.045, xf - 0.026 + d, a + k * 0.10], [r1 * 0.5, r * 0.034, xf - 0.012 + d, a + k * 0.10], [r1, r * 0.034, xf - 0.001 + d, a + k * 0.36]];
       so.geo(branche(sec(0), ep), M.LAQUE, 0x15171b); so.geo(branche(sec(0.004), 0.003), M.ALU, 0xd3d7dc);
     }
+  } else if (style === "ramure") {
+    // Dix fins rayons argentés qui se dédoublent à mi-hauteur et rejoignent le bord.
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU, m = r0 + (r1 - r0) * 0.46;
+      so.geo(branche([[r0, r * 0.034, xf - 0.030, a], [m, r * 0.027, xf - 0.012, a]], ep), M.ALU, couleur);
+      for (const k of [-1, 1]) so.geo(branche([[m - r * 0.03, r * 0.017, xf - 0.0125, a + k * 0.03], [r1, r * 0.019, xf - 0.001, a + k * 0.165]], ep), M.ALU, couleur);
+    }
   } else if (style === "bicolore") {
     // Cinq branches doubles noires à face usinée étroite, sur fond noir : la jante alu à deux tons des citadines.
     so.geo(tour([[r1 + 0.01, xf - 0.040], [r0, xf - 0.056]], Math.min(seg, 20)), M.PLASTIQUE, 0x0d0e10);

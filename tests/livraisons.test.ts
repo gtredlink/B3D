@@ -125,3 +125,14 @@ test("physique cargaison : Trail + 55 kg et 4×4 + 480 kg restent stables et plu
   for (let i = 0; i < 3000; i++) v.pas({ ...COMMANDES_NEUTRES, gaz: 0.35, direction: Math.sin(i / 600) * 0.4 }, plat);
   assert.equal(v.chute, false, `4x4 chargé retourné : ${v.raisonChute}`);
 });
+
+test("mission suivie : une seule à la fois, au choix du joueur, puis la plus proche quand elle est finie, gardée dans la sauvegarde", () => {
+  const cap = { tailleMax: "XL", emplacements: 20, poidsMaxKg: 5000, passagers: 0 } as const, g = new GestionnaireLivraisons();
+  g.definirRelais(RELAIS_TEST); assert.equal(g.suivie, undefined);
+  for (const m of g.offres.slice(0, 3)) assert.ok(g.accepter(m.id, cap as never).ok);
+  const [a, b] = g.actives; g.suivre(b.id); assert.equal(g.suivie, b);
+  g.mettreAJour(a.depart.x + 200, a.depart.z, 20, 0.1); assert.equal(g.suivie, b, "elle ne change pas en route");
+  const h = new GestionnaireLivraisons(); h.definirRelais(RELAIS_TEST); h.restaurer(g.exporter()); assert.equal(h.suivie!.titre, b.titre); assert.equal(h.suivie!.depart.id, b.depart.id);
+  g.abandonner(b.id); const s = g.suivie!, loin = (m: typeof s) => Math.hypot(m.depart.x - a.depart.x - 200, m.depart.z - a.depart.z);
+  assert.ok(s !== b && g.actives.every((m) => loin(s) <= loin(m)));
+});

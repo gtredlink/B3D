@@ -72,6 +72,8 @@ export interface Portrait {
   ailes?: readonly [number, number, boolean?];
   /** Ailes avant en torpille, au-dessus d'un capot bas : crête [d, y, raccord], écart à l'axe [d, x, raccord], largeur du raccord au capot, retombée vers la rive (m). */
   torpilles?: { crete: readonly [number, number, number?][]; ecart: readonly [number, number, number?][]; pied: number; retombee: number };
+  /** Dôme de capot : plat jusqu'à `dedans`, retombé à `dehors` (écarts à l'axe), relief `haut`, montée puis descente [d, d, d, d] (m). */
+  dome?: { dedans: number; dehors: number; haut: number; d: readonly [number, number, number, number] };
   /** Creux du flanc (négatif : bosse) : [d, y, demi-longueur, demi-hauteur, profondeur], fondus en cloche, en mètres. */
   creux?: readonly (readonly [number, number, number, number, number])[];
   /** Cintre du pare-brise vu de dessus : recul des côtés au pied et au sommet (m). Un pied plus cintré que le sommet redresse les montants. */

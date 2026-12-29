@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { tirages } from "../src/concessions.ts";
 import { choixConseille, type Demande, etablirDevis, totalDevis } from "../src/devis.ts";
 import { MOTOS } from "../src/motos.ts";
-import { bilanCarnet, elecsDe, type Instant, Pannes, presser, risque, SANS_ENNUI, tauxPanne, vieillir, voyantsDe } from "../src/pannes.ts";
+import { bilanCarnet, direVoyant, elecsDe, type Instant, panneFranche, Pannes, presser, risque, SANS_ENNUI, tauxPanne, vieillir, voyantsDe } from "../src/pannes.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { equipementDe, Regulateur } from "../src/physique/regulateur.ts";
@@ -108,4 +108,9 @@ test("devis : vide au neuf ; montants justes, remise et assurance comprises ; se
 test("annonce d'occasion : le bilan montre ce qui est fatigué et ce qui a été refait", () => {
   const c = carnetNeuf(); c.km = 180_000; for (const k of LISTE_ORGANES) c.use[k] = 0.6; for (const k of TOUT) c.elec[k].use = 0.8; c.use.pneus = 1.1; c.use.freins = 0.05; c.elec.abs = { use: 0.05, mal: 0 }; c.elec.motricite.mal = 0.5;
   assert.deepEqual(bilanCarnet(c, "voiture", TOUT), { fatigues: ["pneus", "motricite"], refaits: ["freins", "abs"] }); assert.deepEqual(bilanCarnet(carnetNeuf(), "voiture", TOUT), { fatigues: [], refaits: [] });
+});
+
+test("voyant : le message distingue la coupure passagère de la panne franche", () => {
+  const c = carnetNeuf(); c.elec.regulateur.mal = 0.3; assert.equal(panneFranche(c, "regulateur"), false); assert.match(direVoyant(c, "regulateur"), /coupures passagères/);
+  c.elec.regulateur.mal = 1; assert.equal(panneFranche(c, "regulateur"), true); assert.match(direVoyant(c, "regulateur"), /ne marche plus/);
 });

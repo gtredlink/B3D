@@ -9,8 +9,6 @@ export type EtatCapteur = "inactif" | "attente" | "actif" | "refuse" | "indispo"
 interface ReglageMobile {
   /** Gaz et frein sur un seul curseur vertical, au lieu de deux pédales. */
   curseurGaz: boolean;
-  /** Direction au doigt : flèches, ou curseur horizontal progressif. */
-  curseur: boolean;
   mode: ModeMobile;
   orientationMode: OrientationMobile;
   sensibilite: number; // angle (degrés) pour braquage maximal
@@ -154,11 +152,10 @@ export function viseCommande(x: number, y: number, hauteur: number, pedales: Cad
 export function zoneDesPouces(x: number, y: number): boolean {
   const t = document.getElementById("tactile"); if (!t || t.hidden || t.classList.contains("bureau")) return false;
   const cadres = (sel: string) => [...t.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((c) => c.width > 0 && c.height > 0);
-  return viseCommande(x, y, innerHeight, cadres(".pedale, .pedale-dir, .curseur-dir, .curseur-gaz"), cadres(".pedale-mini, #tactile-rapports button, #energie button, #regul button"));
+  return viseCommande(x, y, innerHeight, cadres(".pedale, .curseur-dir, .curseur-gaz"), cadres(".pedale-mini, #tactile-rapports button, #energie button, #regul button"));
 }
 
 export class ControleMobile {
-  curseur = false;
   curseurGaz = false;
   /** Consigne du curseur de direction, ou null quand personne ne le tient. */
   dirCurseur: number | null = null;
@@ -189,7 +186,6 @@ export class ControleMobile {
   gaz = 0;
   frein = 0;
   freinAr = 0;
-  dirBouton = 0;
   private actions: string[] = [];
 
   private elZone: HTMLElement | null = null;
@@ -198,7 +194,6 @@ export class ControleMobile {
   private elFreinD: HTMLElement | null = null;
   private elFreinArG: HTMLElement | null = null;
   private elFreinArD: HTMLElement | null = null;
-  private elDir: HTMLElement | null = null;
   private elCurseurGaz: HTMLElement | null = null;
   private elCurseur: HTMLElement | null = null;
   private elFreinBlocG: HTMLElement | null = null;
@@ -214,8 +209,6 @@ export class ControleMobile {
   private ptrGaz = new Map<number, number>();
   private ptrFrein = new Map<number, number>();
   private ptrFreinAr = new Set<number>();
-  private ptrGauche = new Set<number>();
-  private ptrDroite = new Set<number>();
 
   constructor() {
     this.supportTactile =
@@ -227,7 +220,7 @@ export class ControleMobile {
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     try {
       // Premier lancement sur un écran tactile : pédales à l'écran et direction, gaz et frein aux curseurs ; l'inclinaison se choisit dans le menu.
-      if (localStorage.getItem(CLE_MOBILE) === null && this.supportTactile) { this.mode = "tactile"; this.curseur = true; }
+      if (localStorage.getItem(CLE_MOBILE) === null && this.supportTactile) this.mode = "tactile";
       // Les deux curseurs sont le réglage de base au doigt ; un choix déjà enregistré l'emporte.
       this.curseurGaz = this.supportTactile;
       const lu = lireObjet(localStorage, CLE_MOBILE) as Partial<ReglageMobile>;
@@ -235,7 +228,6 @@ export class ControleMobile {
       if (lu.orientationMode && ["auto", "paysage", "portrait"].includes(lu.orientationMode)) this.orientationMode = lu.orientationMode;
       this.horizonFixe = (lu as { horizonFixe?: boolean }).horizonFixe === true;
       if (typeof lu.sensibilite === "number" && Number.isFinite(lu.sensibilite)) this.sensibilite = borne(lu.sensibilite, 16, 50);
-      if (typeof lu.curseur === "boolean") this.curseur = lu.curseur;
       if (typeof lu.curseurGaz === "boolean") this.curseurGaz = lu.curseurGaz;
       if (typeof lu.inverser === "boolean") this.inverser = lu.inverser;
     } catch { /* ignoré */ }
@@ -251,7 +243,6 @@ export class ControleMobile {
           orientationMode: this.orientationMode,
           sensibilite: this.sensibilite, horizonFixe: this.horizonFixe,
           inverser: this.inverser,
-          curseur: this.curseur,
           curseurGaz: this.curseurGaz,
         }),
       );
@@ -280,7 +271,7 @@ export class ControleMobile {
     if (!this.actif || !this.elZone) return null;
     if (Math.abs(temps - this.bandeA) < 0.25) return this.bande;
     this.bandeA = temps; let g = 0, d = innerWidth; const milieu = innerWidth / 2;
-    for (const e of this.elZone.querySelectorAll(".curseur-dir, .curseur-gaz, .pedale, .pedale-dir, .pedale-mini")) {
+    for (const e of this.elZone.querySelectorAll(".curseur-dir, .curseur-gaz, .pedale, .pedale-mini")) {
       const r = e.getBoundingClientRect(); if (!r.width || r.bottom < innerHeight - 70) continue;
       if (r.left < milieu && r.left < innerWidth - r.right) g = Math.max(g, r.right); else d = Math.min(d, r.left);
     }
@@ -459,7 +450,7 @@ export class ControleMobile {
     // Garde l'horizon (0°) comme neutre par défaut : aucun décalage si le téléphone bouge au clic sur Rouler.
     this.angleNeutre = 0;
     this.directionCourante = 0;
-    // « actif » seulement à la première mesure reçue : d'ici là, les flèches tactiles restent affichées.
+    // « actif » seulement à la première mesure reçue : d'ici là, le curseur reste affiché.
     if (!this.recuCapteur) this.capteurEtat = "attente";
 
     const reponses = await Promise.all(demandes);
@@ -567,10 +558,6 @@ export class ControleMobile {
         <button type="button" id="btn-plein-tactile" aria-label="Plein écran" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
       </div>
       <div class="tactile-gauche">
-        <div class="tactile-dir" id="tactile-dir">
-          <button type="button" class="pedale-dir" data-dir="-1" aria-label="Tourner à gauche">◀</button>
-          <button type="button" class="pedale-dir" data-dir="1" aria-label="Tourner à droite">▶</button>
-        </div>
         <div class="curseur-dir" id="curseur-dir" role="slider" aria-label="Direction" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" hidden><i></i><span></span></div>
         <div class="tactile-frein-gauche" id="tactile-frein-g" hidden>
           <button type="button" class="pedale pedale-frein" id="pedale-frein-g" aria-label="Freiner">
@@ -615,7 +602,6 @@ export class ControleMobile {
     this.elFreinD = conteneur.querySelector("#pedale-frein-d");
     this.elFreinArG = conteneur.querySelector("#pedale-ar-g");
     this.elFreinArD = conteneur.querySelector("#pedale-ar-d");
-    this.elDir = conteneur.querySelector("#tactile-dir");
     this.elCurseur = conteneur.querySelector("#curseur-dir");
     {
       const el = this.elCurseur!, bouton = el.querySelector("span")!;
@@ -653,7 +639,6 @@ export class ControleMobile {
       this.gaz = Math.max(0, axe.gaz, ...this.ptrGaz.values());
       this.frein = Math.max(0, axe.frein, ...this.ptrFrein.values());
       this.freinAr = this.ptrFreinAr.size ? 1 : 0;
-      this.dirBouton = (this.ptrDroite.size ? 1 : 0) - (this.ptrGauche.size ? 1 : 0);
       this.elGaz?.classList.toggle("actif", this.gaz > 0);
       this.elFreinG?.classList.toggle("actif", this.frein > 0);
       this.elFreinD?.classList.toggle("actif", this.frein > 0);
@@ -725,8 +710,6 @@ export class ControleMobile {
     };
     lierBoutonTenu(this.elFreinArG, this.ptrFreinAr);
     lierBoutonTenu(this.elFreinArD, this.ptrFreinAr);
-    lierBoutonTenu(conteneur.querySelector('[data-dir="-1"]'), this.ptrGauche);
-    lierBoutonTenu(conteneur.querySelector('[data-dir="1"]'), this.ptrDroite);
 
     conteneur.querySelectorAll("[data-act]").forEach((btn) => {
       let traite = false;
@@ -767,7 +750,7 @@ export class ControleMobile {
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         this.ptrGaz.clear(); this.ptrFrein.clear(); this.ptrFreinAr.clear();
-        this.ptrGauche.clear(); this.ptrDroite.clear();
+        
         majPedales();
         void this.garderEcranAllume(false);
       }
@@ -811,9 +794,8 @@ export class ControleMobile {
     this.elZone.classList.toggle("mode-accelero", accel);
     this.elZone.classList.toggle("mode-boutons", !accel);
 
-    if (this.elDir) this.elDir.hidden = accel || this.curseur;
-    if (this.elCurseur) this.elCurseur.hidden = accel || !this.curseur;
-    if (accel || !this.curseur) this.dirCurseur = null;
+    if (this.elCurseur) this.elCurseur.hidden = accel;
+    if (accel) this.dirCurseur = null;
     // Curseur unique : il remplace les deux pédales, le frein arrière ou à main reste à côté.
     const axe = this.curseurGaz, visible = this.elCurseurGaz && !this.elCurseurGaz.hidden;
     this.elZone.classList.toggle("gaz-curseur", axe);

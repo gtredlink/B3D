@@ -155,9 +155,7 @@ export class Entrees {
     else if (k !== 0) c.direction = voiture ? vers(c.direction, k, 3.4, 3.4) : this.clavier(k, c.direction, dt);
     else if (this.mobile.actif && this.mobile.dirCurseur !== null) c.direction = vers(c.direction, calmerDirection(this.mobile.dirCurseur, u), 7, 7);
     else if (this.mobile.utiliseAccelero) c.direction = calmerDirection(this.mobile.directionAccelero(dt), u);
-    else if (this.mobile.actif && this.mobile.dirBouton !== 0) {
-      c.direction = voiture ? vers(c.direction, this.mobile.dirBouton, 3.4, 3.4) : this.clavier(this.mobile.dirBouton, c.direction, dt);
-    } else c.direction = voiture ? vers(c.direction, 0, 3.4, 3.4) : this.clavier(0, c.direction, dt);
+    else c.direction = voiture ? vers(c.direction, 0, 3.4, 3.4) : this.clavier(0, c.direction, dt);
     this.regard = zone(p?.axes[2], 0.25);
     // À moto, tirer le stick de direction vers soi lève la roue avant. Seulement passé les trois quarts de la course : braquer en diagonale ne doit rien déclencher.
     const tire = voiture || this.enMenu ? 0 : tirerStick(p?.axes[1] ?? 0), y = tire || zone(p?.axes[3], 0.2);

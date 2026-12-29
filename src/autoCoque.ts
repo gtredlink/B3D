@@ -57,6 +57,8 @@ export interface Plan {
   evase: number;
   /** Ailes rapportées : relief au bord de l'arche (m), portée du raccord (m), vrai = méplat carré au lieu d'un arrondi. */
   ailes?: readonly [number, number, boolean?];
+  /** Dôme de capot : relief selon la station et l'écart à l'axe. */
+  dome?: (s: number, x: number) => number;
   /** Ailes avant en torpille : hauteur et écart à l'axe de la crête, largeur du raccord au capot, retombée jusqu'à la rive, part (0 à 1) selon la station. */
   torpilles?: { y: (s: number) => number; x: (s: number) => number; pied: number; retombee: number; part: (s: number) => number };
   /** Creux et bosses du flanc : centre (z, y), demi-étendues, profondeur (négative = bosse), en mètres. */
@@ -308,7 +310,7 @@ export class Carene {
   /** Même hauteur, repérée par la part q de la demi-largeur à la rive (0 sur l'axe, 1 à la rive). */
   galbe(s: number, q: number, yr: number, xr: number) {
     const p = this.p, axe = p.toit(s - p.cintre(s) * q * q), y = yr + (axe - yr) * Math.pow(Math.max(0, 1 - Math.pow(q, p.mDessus(s))), 1 / p.mDessus(s)), t = p.torpilles, k = t ? t.part(s) : 0;
-    if (!(k > 0)) return y;
+    if (!(k > 0)) return p.dome ? y + p.dome(s, xr * q) : y;
     // Capot plat et bas entre deux crêtes rondes : pied concave côté capot, épaule en quart d'ellipse côté dehors.
     const xc = Math.max(0, Math.min(t!.x(s), xr - 0.07)), yc = Math.max(t!.y(s), axe), a = xr * q;
     // Au bout du nez, sans largeur, le dessus reste un segment de la rive à l'axe (sans quoi un jour s'ouvre).

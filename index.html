@@ -33,6 +33,9 @@
     #accueil .piste i { position: absolute; left: 0; right: -48px; bottom: 4px; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, #ffd35c 0 26px, transparent 26px 48px); animation: accueil-route .42s linear infinite; will-change: transform; }
     #accueil .piste svg { position: absolute; left: 50%; bottom: 8px; width: 36px; height: 36px; margin-left: -18px; animation: accueil-roue .8s linear infinite; will-change: transform; }
     #accueil p { max-width: 80vw; margin: 0; color: #fff; font: 500 1rem/1.4 system-ui, sans-serif; text-align: center; }
+    /* Démarrage bloqué : animation seule, elle s'affiche même si le jeu ne répond plus. */
+    #accueil .long { position: absolute; bottom: max(5vh, env(safe-area-inset-bottom)); font-size: .85rem; opacity: 0; will-change: opacity; animation: accueil-long .6s 45s forwards; }
+    @keyframes accueil-long { to { opacity: .85; } }
     #accueil .devise { margin: -.4rem 0 0; font: 600 .95rem system-ui, sans-serif; letter-spacing: .14em; opacity: .7; }
     @keyframes accueil-logo { from { opacity: 0; transform: scale(.94); } }
     @keyframes accueil-route { to { transform: translateX(-48px); } }
@@ -41,7 +44,7 @@
   </style>
 </head>
 <body>
-  <div id="accueil" role="status" aria-label="Chargement"><img src="./logo.svg" alt="B3D" width="594" height="338" fetchpriority="high" decoding="sync" /><p class="devise">Balade 3D</p><div class="piste" aria-hidden="true"><i></i><svg viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="14.5" stroke="#0b0e15" stroke-width="7"/><circle cx="18" cy="18" r="11" stroke="#ff8a3d" stroke-width="2"/><path d="M18 18V7.5M18 18l10 -3.2M18 18l6.2 8.5M18 18l-6.2 8.5M18 18L8 14.8" stroke="#d6dbe8" stroke-width="2.6" stroke-linecap="round"/><circle cx="18" cy="18" r="3" fill="#d6dbe8"/></svg></div></div>
+  <div id="accueil" role="status" aria-label="Chargement"><img src="./logo.svg" alt="B3D" width="594" height="338" fetchpriority="high" decoding="sync" /><p class="devise">Balade 3D</p><p class="long">Le chargement est anormalement long. Fermez complètement le navigateur, puis relancez le jeu : votre partie est gardée.</p><div class="piste" aria-hidden="true"><i></i><svg viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="14.5" stroke="#0b0e15" stroke-width="7"/><circle cx="18" cy="18" r="11" stroke="#ff8a3d" stroke-width="2"/><path d="M18 18V7.5M18 18l10 -3.2M18 18l6.2 8.5M18 18l-6.2 8.5M18 18L8 14.8" stroke="#d6dbe8" stroke-width="2.6" stroke-linecap="round"/><circle cx="18" cy="18" r="3" fill="#d6dbe8"/></svg></div></div>
   <div id="jeu"></div>
   <canvas id="hud"></canvas>
   <button id="btn-menu" type="button" aria-label="Ouvrir les réglages" hidden>☰</button>
@@ -301,7 +304,7 @@
         <div>
           <h2>Téléphone et tablette</h2>
           <div id="mobile-modes" class="choix"></div>
-          <div id="mobile-direction" class="choix"></div><div id="mobile-pedales" class="choix"></div><div id="mobile-orientations" class="choix orientation-choix"></div>
+          <div id="mobile-pedales" class="choix"></div><div id="mobile-orientations" class="choix orientation-choix"></div>
           <div id="mobile-jauge-tilt" class="tilt-preview" hidden><span class="tilt-centre"></span><span id="tilt-curseur" class="tilt-curseur"></span></div>
           <div id="mobile-options"></div>
           <h2>Manette</h2><p id="manette"></p>

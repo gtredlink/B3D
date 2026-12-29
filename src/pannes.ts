@@ -55,6 +55,15 @@ export function voyantsDe(c: Carnet, elecs: readonly Elec[], electrique: boolean
   return l;
 }
 
+/** Panne installée : l'aide ne revient plus d'elle-même. */
+export const panneFranche = (c: Carnet, k: Voyant) => k in ELECS && c.elec[k as Elec].mal >= 1;
+/** Ce que veut dire ce voyant : passager ou définitif, et ce qu'il change. */
+export function direVoyant(c: Carnet, k: Voyant): string {
+  const nom = NOMS_VOYANTS[k];
+  if (k in ELECS) return panneFranche(c, k) ? `${nom} en panne : ne marche plus. À réparer au garage` : `${nom} : coupures passagères, puis tout remarche. À faire contrôler au garage`;
+  return `Voyant allumé : ${nom}. Faites faire un diagnostic au garage`;
+}
+
 /** Ce que les pannes changent à cet instant dans la physique. */
 export interface Ennuis {
   abs: boolean; motricite: boolean; regulateur: boolean; camera: boolean;

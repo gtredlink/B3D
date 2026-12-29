@@ -193,7 +193,7 @@ const MASSE_PASSAGER = 75;
 export const SEUIL_CONFORT = 5.2;
 
 /** Forme enregistrée d'une mission : relais et lieux sont repris par identifiant. */
-export type MissionSauvee = Omit<MissionLivraison, "depart" | "arrivee"> & { depart: string; arrivee: string };
+export type MissionSauvee = Omit<MissionLivraison, "depart" | "arrivee"> & { depart: string; arrivee: string; suivie?: boolean };
 
 export class GestionnaireLivraisons {
   offres: MissionLivraison[] = [];
@@ -202,6 +202,18 @@ export class GestionnaireLivraisons {
   majorationTaxi = 1;
   actives: MissionLivraison[] = [];
   livrees = 0;
+  private choisie = "";
+  private ici = { x: 0, z: 0 };
+  /** Prochain arrêt d'une mission : la prise, puis la livraison. */
+  static etape(m: MissionLivraison): PointCourse { return m.statut === "en_cours" ? m.arrivee : m.depart; }
+  /** Mission que le GPS suit : celle du joueur ; une fois finie ou abandonnée, celle dont le prochain arrêt est le plus proche. Elle ne change pas en route. */
+  get suivie(): MissionLivraison | undefined {
+    const m = this.actives.find((x) => x.id === this.choisie); if (m) return m;
+    const loin = (q: MissionLivraison) => { const e = GestionnaireLivraisons.etape(q); return Math.hypot(e.x - this.ici.x, e.z - this.ici.z); };
+    const n = this.actives.reduce<MissionLivraison | undefined>((r, q) => (r && loin(r) <= loin(q) ? r : q), undefined);
+    this.choisie = n?.id ?? ""; return n;
+  }
+  suivre(id: string) { if (this.actives.some((m) => m.id === id)) this.choisie = id; }
   private relais: readonly PointRelais[] = [];
   private lieux: readonly LieuTaxi[] = [];
   private seq = 1;
@@ -387,7 +399,7 @@ export class GestionnaireLivraisons {
   }
 
   exporter(): MissionSauvee[] {
-    return this.actives.map((m) => ({ ...m, depart: m.depart.id, arrivee: m.arrivee.id }));
+    return this.actives.map((m) => ({ ...m, depart: m.depart.id, arrivee: m.arrivee.id, suivie: m.id === this.suivie?.id || undefined }));
   }
 
   /** Reprend les missions enregistrées ; celles qui ne sont plus lisibles sont ignorées. */
@@ -411,6 +423,7 @@ export class GestionnaireLivraisons {
         raison: passagers > 0 && typeof s.raison === "string" ? s.raison : undefined,
         profil: s.profil && Object.hasOwn(PROFILS, s.profil) ? s.profil : undefined,
       });
+      if (s.suivie === true) this.choisie = this.actives[this.actives.length - 1].id;
     }
   }
 
@@ -456,7 +469,7 @@ export class GestionnaireLivraisons {
 
   mettreAJour(x: number, z: number, vitesse: number, dt: number): EvenementLivraison[] {
     const evs: EvenementLivraison[] = [];
-    const aRetirer: number[] = [];
+    const aRetirer: number[] = []; this.ici = { x, z };
 
     for (let i = 0; i < this.actives.length; i++) {
       const m = this.actives[i];

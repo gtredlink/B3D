@@ -37,13 +37,13 @@ function contour(pts: V2[], r: number, C: typeof THREE.Shape | typeof THREE.Path
 }
 /** Le contour resserré de `e` vers son centre. */
 const serrer = (pts: V2[], e: number): V2[] => { const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length; return pts.map(([x, y]) => [x - Math.sign(x - cx) * Math.min(e, Math.abs(x - cx)), y - Math.sign(y - cy) * Math.min(e, Math.abs(y - cy))]); };
-const plaque = (pts: V2[], r: number, ep: number, seg = 2) => new THREE.ExtrudeGeometry(contour(pts, r), { depth: ep, bevelEnabled: false, curveSegments: seg });
+export const plaque = (pts: V2[], r: number, ep: number, seg = 2) => new THREE.ExtrudeGeometry(contour(pts, r), { depth: ep, bevelEnabled: false, curveSegments: seg });
 /** Cadre : le contour percé de lui-même, resserré de `e`. */
-const cadre = (pts: V2[], r: number, e: number, ep: number, seg = 2) => { const s = contour(pts, r); s.holes.push(contour(serrer(pts, e).reverse(), Math.max(0.001, r - e), THREE.Path)); return new THREE.ExtrudeGeometry(s, { depth: ep, bevelEnabled: false, curveSegments: seg }); };
-const rect = (l: number, h: number): V2[] => [[-l / 2, -h / 2], [l / 2, -h / 2], [l / 2, h / 2], [-l / 2, h / 2]];
+export const cadre = (pts: V2[], r: number, e: number, ep: number, seg = 2) => { const s = contour(pts, r); s.holes.push(contour(serrer(pts, e).reverse(), Math.max(0.001, r - e), THREE.Path)); return new THREE.ExtrudeGeometry(s, { depth: ep, bevelEnabled: false, curveSegments: seg }); };
+export const rect = (l: number, h: number): V2[] => [[-l / 2, -h / 2], [l / 2, -h / 2], [l / 2, h / 2], [-l / 2, h / 2]];
 
 /** Barre à section rectangulaire tendue le long d'une ligne ; `l` en x, `h` perpendiculaire à la ligne, vers le conducteur. */
-function longeron(so: Soupe, pts: THREE.Vector3[], l: number, h: number, mat: number, teinte: number) {
+export function longeron(so: Soupe, pts: THREE.Vector3[], l: number, h: number, mat: number, teinte: number) {
   const courbe = new THREE.CatmullRomCurve3(pts, false, "centripetal"), n = 9, pos: number[] = [], idx: number[] = [];
   for (let i = 0; i <= n; i++) {
     const p = courbe.getPoint(i / n), t = courbe.getTangent(i / n), m = Math.hypot(t.y, t.z) || 1, ny = t.z / m, nz = -t.y / m;
@@ -54,18 +54,18 @@ function longeron(so: Soupe, pts: THREE.Vector3[], l: number, h: number, mat: nu
 }
 
 /** Grand aérateur : cerclage, fond noir, trois lames, curseur et molette. `m` : centre de la bouche, face au conducteur. */
-function bouche(o: Outils, m: THREE.Matrix4, pts: V2[]) {
+export function bouche(o: Outils, m: THREE.Matrix4, pts: V2[], cerclage = CHROME) {
   const { so, place } = o, q = (x: number, y: number, z: number, rx = 0) => m.clone().multiply(place(x, y, z, rx));
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), l = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
   so.geo(new THREE.ShapeGeometry(contour(serrer(pts, 0.002), 0.008), 3), M.PLASTIQUE, FOND, q(0, 0, 0.0005));
-  so.geo(cadre(pts, 0.01, 0.0045, 0.009, 1), M.CHROME, CHROME, q(0, 0, 0));
+  so.geo(cadre(pts, 0.01, 0.0045, 0.009, 1), cerclage === CHROME ? M.CHROME : M.PLASTIQUE, cerclage, q(0, 0, 0));
   for (const k of [-0.26, 0, 0.26]) so.geo(new THREE.BoxGeometry(l * (0.86 - Math.abs(k) * 0.12), 0.0026, 0.011), M.PLASTIQUE, LAME, q(cx, cy + k * h, 0.004, 0.3));
   so.geo(new THREE.BoxGeometry(0.026, 0.0052, 0.006), M.ALU, ALU, q(cx, cy, 0.0105));
 }
 
 /** Casquette du combiné : une vague qui sort du dessus de planche, culmine au bord et retombe de chaque côté. */
-function casquetteTarn(o: Outils, x: number, y: number, z: number, yB: number, zAv: number) {
-  const { so, place } = o, n = 16, D = 0.176, L = 0.197, H = 0.084, BAS = -0.075, pos: number[] = [], idx: number[] = [], sol = yB + 0.01 - y, zf = z + 0.024, long = Math.min(1, (zf - zAv - 0.05) / 0.26);
+export function casquetteTarn(o: Outils, x: number, y: number, z: number, yB: number, zAv: number, { D, L, H } = { D: 0.176, L: 0.197, H: 0.084 }) {
+  const { so, place } = o, n = 16, BAS = -0.075, pos: number[] = [], idx: number[] = [], sol = yB + 0.01 - y, zf = z + 0.024, long = Math.min(1, (zf - zAv - 0.05) / 0.26);
   /** Bord extérieur : cloche aux pieds évasés, prolongée sous l'arête de la planche. */
   const cloche: V2[] = [[-L, BAS], ...Array.from({ length: n + 1 }, (_, i): V2 => { const u = (i / n) * 2 - 1; return [u * L, sol + (H - sol) * (1 - Math.abs(u) ** 3.4) ** 0.9]; }), [L, BAS]], np = cloche.length;
   const ouverture = (l: number, h: number) => Array.from({ length: n + 1 }, (_, i) => { const a = PI * (1 - i / n), cs = Math.cos(a); return new THREE.Vector2(Math.sign(cs) * Math.abs(cs) ** 0.62 * l, BAS + (h - BAS) * Math.sin(a) ** 0.62); });

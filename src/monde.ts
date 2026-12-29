@@ -181,6 +181,8 @@ export class Monde {
     this.scene.environmentIntensity = 0.45;
     this.majReflets();
   }
+  /** Carte graphique revenue après une coupure : les reflets calculés sont perdus, on les refait. */
+  refaireReflets(gl: THREE.WebGLRenderer) { this.pmrem = new THREE.PMREMGenerator(gl); this.cleEnv = ""; this.majReflets(); }
   private majReflets() {
     if (!this.pmrem || !this.voute) return;
     const e = this.etat, cle = `${e.nuit.toFixed(1)}|${e.astre.map((v) => v.toFixed(1))}|${this.sousPluie}`;

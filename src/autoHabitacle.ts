@@ -7,6 +7,7 @@ import { posteSecours } from "./modeleSecours.ts";
 import { interieurDe } from "./interieurs.ts";
 import { baquetCouture, levierCouture, plancheCouture, porteCouture } from "./habitacleCouture.ts";
 import { plancheTarn, porteTarn, siegeTarn, type StyleTarn, volantTarn } from "./habitacleTarn.ts";
+import { plancheIsar, porteIsar, volantIsar } from "./habitacleIsar.ts";
 import { signature } from "./habitacleSignatures.ts";
 import { arceauPiste, baquetPiste, combinePiste, type Outils, planchePiste, portePiste, volantPiste } from "./habitaclePiste.ts";
 
@@ -130,7 +131,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     zOeil = Math.max(c.zHaut + 0.3, Math.min(c.zHaut + 0.62, c.zBaie + (barquette ? 0.1 : 0.26) + 0.56));
   const NOIR = 0x121316, GARNI = it.portes, TAPIS = it.tapis, CUIR = it.sellerie, ALU = 0xb9bdc4;
   const feutre = it.combine === "feutre", couture = it.facade === "couture";
-  const echelles = it.combine === "arc" ? { tours: 9000, vitesse: 280 } : feutre ? { tours: 10000, vitesse: 360 } : it.poste === "piste" ? { tours: 10000, vitesse: 320 } : couture ? { tours: 10000, vitesse: 300 } : it.facade === "s16" ? { tours: 8000, vitesse: 240 } : it.facade === "g7" ? { tours: 8000, vitesse: 280 } : { tours: 0, vitesse: 320 };
+  const echelles = it.combine === "arc" ? { tours: 9000, vitesse: 280 } : feutre ? { tours: 10000, vitesse: 360 } : it.poste === "piste" ? { tours: 10000, vitesse: 320 } : it.poste === "isar" ? { tours: 9000, vitesse: 300 } : couture ? { tours: 10000, vitesse: 300 } : it.facade === "s16" ? { tours: 8000, vitesse: 240 } : it.facade === "g7" ? { tours: 8000, vitesse: 280 } : { tours: 0, vitesse: 320 };
   let suralim: THREE.Vector3 | null = null;
   const matDecor = it.decor === "alu" ? M.ALU : M.LAQUE;
 
@@ -172,6 +173,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
 
   // Poste de la compacte de septième génération (habitacleTarn.ts).
   const tarn: StyleTarn | null = it.tarn ? { finition: it.tarn, double: it.levier === "selecteur", accent: it.piqure, ambiance: it.ambiance ?? it.lueur, tissu: it.sellerie, bourrelets: it.bourrelets, carreaux: it.carreaux } : null;
+  /** Coupé six cylindres (habitacleIsar.ts). */
+  const isar = it.poste === "isar";
   // Combiné : deux vrais cadrans portent les aiguilles (compte-tours puis vitesse), quel que soit l'habillage ; strictement sous le pare-brise.
   let numerique: PlanNumerique | null = null;
   const cadrans: THREE.Vector3[] = [], disques: Disque[] = [], clair = it.fond > 0x808080;
@@ -184,7 +187,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     else so.geo(new THREE.TorusGeometry(r, 0.0038, 3, tarn ? 20 : 22), feutre ? M.PLASTIQUE : o.ancien ? M.CHROME : M.ALU, feutre ? 0x1f2024 : o.ancien ? 0xdfe3e8 : ALU, place(p.x, p.y, p.z - 0.002));
     const couronne = tours && it.couronne !== null;
     if (couronne) so.geo(new THREE.RingGeometry(r * 0.7, r * 0.96, 26), M.TISSU, it.couronne!, place(p.x, p.y, p.z - 0.002));
-    if (feutre || couture || it.facade === "s16" || it.facade === "g7") graduer(p, r, tours);
+    if (feutre || couture || isar || it.facade === "s16" || it.facade === "g7") graduer(p, r, tours);
     else for (let k = 0; k <= 8; k++) {
       const a = 3.93 - (k / 8) * 4.71, rouge = tours && k >= 7, d = r * 0.83, mat = place(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + 0.003, 0, 0, a);
       so.geo(new THREE.PlaneGeometry(r * 0.2, 0.0038), M.TISSU, rouge && !couronne ? 0xff4030 : couronne ? 0x101114 : clair ? 0x17181b : 0xe8edf4, mat);
@@ -206,7 +209,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   };
   /** Cadran de course : graduations fines et chiffrées, zone rouge à sa vraie place. */
   const graduer = (p: THREE.Vector3, r: number, tours: boolean) => {
-    const n = Math.round(tours ? echelles.tours / 500 : echelles.vitesse / 20), rouge = it.facade === "s16" ? 0.9 : couture || it.facade === "g7" ? 0.8 : 0.775, blanc = clair ? 0x17181b : 0xe8edf4;
+    const n = Math.round(tours ? echelles.tours / 500 : echelles.vitesse / 20), rouge = it.facade === "s16" ? 0.9 : isar ? 0.888 : couture || it.facade === "g7" ? 0.8 : 0.775, blanc = clair ? 0x17181b : 0xe8edf4;
     for (let k = 0; k <= n; k++) {
       const f = k / n, a = 3.93 - f * 4.71, grand = k % 2 === 0, l = r * (grand ? 0.15 : 0.09), d = r * 0.93 - l / 2, teinte = tours && f >= rouge ? 0xff4030 : blanc;
       for (const [dest, dz] of [[so, 0.003], [lum, 0.005]] as const) dest.geo(new THREE.PlaneGeometry(l, grand ? 0.0022 : 0.0014), dest === so ? M.TISSU : 0, teinte, place(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + dz, 0, 0, a));
@@ -231,10 +234,10 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     const b = new THREE.BufferGeometry(); b.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); b.computeVertexNormals(); so.geo(b, mat, teinte);
   };
   // Poste de piste : planche, combiné, console, volant, baquets et arceau ont leur propre dessin.
-  const piste = it.poste === "piste" && !barquette, dedie = piste || tarn !== null, outils: Outils = { so, lum, place, galet, nombre, demiInt, plafond, plafondBoite };
+  const piste = it.poste === "piste" && !barquette, dedie = piste || isar || tarn !== null, outils: Outils = { so, lum, place, galet, nombre, demiInt, plafond, plafondBoite };
   if (piste) { planchePiste(outils, { zAv, zB, yB, yPl, zOeil, demiPlanche, xC, nx: o.fin >= 1 ? 14 : 8 }); combinePiste(outils, cadrans, xC, yCad, zCad); cadrans.forEach((p, i) => disques.push({ x: p.x, y: p.y, z: p.z, r: i ? 0.0462 : 0.0675, principal: true })); disques.push({ ...disques[1], x: 2 * xC - disques[1].x, principal: false }); }
   // Planche de bord : volume galbé tendu d'une porte à l'autre, chaque sommet borné sous le pare-brise et dans les flancs.
-  else if (!tarn) {
+  else if (!tarn && !isar) {
     const liDash = Math.max(0.36, demiPlanche * 2 - 0.04);
     const profil: [number, number][] = [[zAv, yB + 0.02], [(zAv + zB) / 2, yB + 0.042], [zB - 0.06, yB + 0.028], [zB, yB - 0.02], [zB - 0.01, yB - 0.11], [zB - 0.07, yB - 0.2], [zB - 0.16, yB - 0.34]];
     const nx = o.fin >= 1 && !couture ? 14 : 8, pos: number[] = [], idx: number[] = [];
@@ -353,6 +356,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   const en = (dx: number, dy = 0) => new THREE.Vector3(xC + dx, yCad + dy, zCad);
   const fondCombine = (d: number, haut = 0.125) => so.geo(new THREE.BoxGeometry(d * 2, haut, 0.01), M.PLASTIQUE, 0x050506, place(xC, yCad, zCad - 0.02, -0.12));
   const deuxCadrans = (r: number, e: number, plat = false) => { cadran(en(-e), r, true, plat); cadran(en(e), r, false, plat); };
+  if (isar) auvent(plancheIsar(outils, { zAv, zB, yB, yPl, zOeil, demiPlanche, xC, yCad, zCad, nx: o.fin >= 1 ? 12 : 8 }, (dx, r, tours) => cadran(en(dx), r, tours), (dx, dy, r, a) => petit(xC + dx, yCad + dy, zCad - 0.003, r, a)), M.PLASTIQUE, 0x16171a);
   if (tarn) auvent(plancheTarn(outils, { zAv, zB, yB, yPl, zOeil, demiPlanche, xC, yCad, zCad, nx: o.fin >= 1 ? 12 : 8 }, tarn, (dx, r, tours) => cadran(en(dx), r, tours)), M.PLASTIQUE, 0x15161a);
   if (!dedie) switch (it.combine) {
     case "deux":
@@ -798,6 +802,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   };
   if (piste) { for (const x of [xC, -xC]) baquetPiste(outils, x, zSiege, largSiege, Math.max(yPl + 0.12, yOeil - 0.74)); arceauPiste(outils, { z: zAr - 0.045, zFin: c.zFin, yPl }); }
   else if (tarn) for (const x of [xC, -xC]) siegeTarn(outils, x, zSiege, largSiege, Math.max(yPl + 0.12, yOeil - 0.74), yPl, tarn, plafondBoite(zSiege + 0.1, zSiege + 0.42, Math.abs(x) + 0.2) - 0.03);
+  else if (isar) for (const x of [xC, -xC]) siegeTarn(outils, x, zSiege, largSiege, Math.max(yPl + 0.12, yOeil - 0.74), yPl, { finition: "sport", double: false, accent: null, ambiance: it.lueur, tissu: CUIR, bourrelets: it.bourrelets }, plafondBoite(zSiege + 0.1, zSiege + 0.42, Math.abs(x) + 0.2) - 0.03);
   else if (couture) for (const x of [xC, -xC]) baquetCouture(outils, x, zSiege, largSiege, Math.max(yPl + 0.12, yOeil - 0.74), yPl, CUIR);
   else { siege(xC, zSiege, largSiege); siege(-xC, zSiege, largSiege); }
 
@@ -836,6 +841,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     }
     if (piste) { portePiste(outils, s, xP, yPl, hP, z0, z1, zOeil); continue; }
     if (tarn) { porteTarn(outils, s, xP, yPl, hP, z0, z1, zOeil, tarn, P.PORTE); continue; }
+    if (isar) { porteIsar(outils, s, xP, yPl, hP, z0, z1, zOeil); continue; }
     if (couture) porteCouture(outils, s, xP, yPl, hP, z0, z1, zOeil, GARNI);
     so.geo(couture ? new THREE.BoxGeometry(0.076, 0.04, (z1 - z0) * 0.52) : galet(0.08, 0.045, (z1 - z0) * 0.52, 0.02, 1), M.TISSU, CUIR, place(s * (xP - 0.035), yPl + hP * 0.56, Math.min(z1 - 0.2, zOeil + 0.05)));
     if (!couture) so.geo(new THREE.BoxGeometry(0.012, 0.02, 0.085), M.ALU, ALU, place(s * (xP - 0.028), yPl + hP * 0.72, Math.max(z0 + 0.15, zOeil - 0.18)));
@@ -934,8 +940,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
 
   // Cache sous la planche de bord : il descend jusqu'au-dessus des pédales et masque leurs tiges.
   {
-    const yBas = yPl + 0.245, yHautC = yB - Math.max(tarn ? 0.15 : feutre || piste ? 0.05 : 0.062 + it.hautDecor, it.aerateurs === "ronds" ? 0.112 : it.aerateurs === "rect" ? 0.086 : 0), dMax = demiInt(zB - 0.01, yBas, 0.1) - 0.02;
-    const xg = Math.max(-dMax, xC - 0.24), xd = Math.min(dMax, xC + (tarn ? 0.2 : 0.24));
+    const yBas = yPl + 0.245, yHautC = yB - Math.max(tarn || isar ? 0.15 : feutre || piste ? 0.05 : 0.062 + it.hautDecor, it.aerateurs === "ronds" ? 0.112 : it.aerateurs === "rect" ? 0.086 : 0), dMax = demiInt(zB - 0.01, yBas, 0.1) - 0.02;
+    const xg = Math.max(-dMax, xC - 0.24), xd = Math.min(dMax, xC + (tarn || isar ? 0.2 : 0.24));
     if (yHautC - yBas > 0.05 && xd - xg > 0.2) {
       so.geo(new THREE.BoxGeometry(xd - xg, yHautC - yBas, 0.014), M.PLASTIQUE, NOIR, place((xg + xd) / 2, (yHautC + yBas) / 2, zB - 0.004));
       // Boîtier où les tiges s'articulent, derrière le cache.
@@ -947,6 +953,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   // Volant : jante, moyeu, branches, dans le style du modèle. Aligné sur la visée œil → cadrans.
   const vo = new Soupe(), R = it.rayonVolant, inclVolant = 0.36, bois = it.volant === "bois", TEINTE = 0x1b1c20;
   if (piste) volantPiste(outils, vo, R);
+  else if (isar) volantIsar(outils, vo, R);
   else if (tarn) volantTarn(outils, vo, R, tarn);
   else if (it.volant === "demi") {
     // Demi-volant : deux poignées verticales reliées par le bas, rien au-dessus.
@@ -960,7 +967,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     vo.geo(jante, bois ? M.LAQUE : M.TISSU, bois ? 0x6a3c1c : 0x101114);
     if (it.repere !== null) vo.geo(new THREE.BoxGeometry(0.012, aplati ? 0.012 : 0.033, 0.034), M.TISSU, it.repere, place(0, aplati ? R * 0.886 : R, 0));
   }
-  if (dedie) { /* tout est dans volantPiste ou volantTarn */ } else if (feutre) {
+  if (dedie) { /* tout est dans volantPiste, volantIsar ou volantTarn */ } else if (feutre) {
     // Moyeu plat à bouton jaune uni, six vis.
     vo.geo(new THREE.CylinderGeometry(0.04, 0.046, 0.018, 20).rotateX(Math.PI / 2), M.PLASTIQUE, 0x141518, place(0, 0, 0.01)); vo.geo(new THREE.CylinderGeometry(0.0225, 0.0235, 0.01, 20).rotateX(Math.PI / 2), M.LAQUE, 0xe8b70c, place(0, 0, 0.022));
     for (let i = 0; i < 6; i++) vo.geo(new THREE.CircleGeometry(0.0032, 8), M.ALU, ALU, place(Math.cos(i * 1.047 + 0.52) * 0.032, Math.sin(i * 1.047 + 0.52) * 0.032, 0.0195));
