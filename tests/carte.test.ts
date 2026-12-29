@@ -669,8 +669,8 @@ test("terres lointaines : l'ancienne grande carte y est au complet et à l'ident
   assert.equal(a.noeuds.length, 59); assert.equal(a.routes.length, 96);
   assert.deepEqual(b.noeuds.slice(0, 59), a.noeuds);
   for (const k of ["stations", "garages", "concessions", "relais", "lieux", "departs"] as const) {
-    // L'enseigne d'époque revient aux deux garages les plus isolés de la carte : elle peut changer de mains, pas le reste.
-    const nu = (l: readonly object[]) => l.map((o) => ({ ...o, epoque: undefined })); assert.deepEqual(nu(b[k]!.slice(0, a[k]!.length)), nu(a[k]!), k);
+    // L'enseigne d'époque revient aux deux garages les plus isolés de la carte : elle peut changer de mains, et l'enseigne des garages dépend du partage sur la carte entière ; pas le reste.
+    const nu = (l: readonly object[]) => l.map((o) => ({ ...o, epoque: undefined, ...(k === "garages" ? { propre: undefined, enseigne: undefined, nom: undefined, specialite: undefined } : {}) })); assert.deepEqual(nu(b[k]!.slice(0, a[k]!.length)), nu(a[k]!), k);
   }
   for (const k of ["batiments", "arbres"] as const) { const l = new Set((b[k] as object[]).map((x) => JSON.stringify(x))); assert.ok((a[k] as object[]).every((x) => l.has(JSON.stringify(x))), k); }
   const ca = construireCarteMonde(a, () => false), cb = construireCarteMonde(b, () => false);

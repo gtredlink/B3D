@@ -62,8 +62,43 @@ function console4x4(o: Outils, c: Cotes) {
   for (const x of [0.0, 0.075]) { so.geo(new THREE.TorusGeometry(0.033, 0.005, 4, 10).rotateX(Math.PI / 2), M.ALU, 0x80858d, place(x, c.yPl + 0.294, c.zOeil + 0.045)); so.geo(new THREE.CircleGeometry(0.031, 10).rotateX(-Math.PI / 2), M.PLASTIQUE, 0x050506, place(x, c.yPl + 0.292, c.zOeil + 0.045)); }
 }
 
+/** Roadster japonais 9 000 tr/min : satellite gauche avec gros bouton rouge de démarrage, satellite droit de climatisation, trappe radio alu et tunnel haut. */
+function posteRoadster(o: Outils, c: Cotes) {
+  const { so, lum, place, galet } = o;
+  const zS = c.zB + 0.010, yS = c.yCad - 0.052;
+  // Satellite gauche : gros bouton rouge ENGINE START + commandes audio
+  const limG = o.demiInt(zS, yS, 0.10);
+  const xG = Math.max(-limG + 0.044, c.xC - c.dw - 0.040);
+  so.geo(galet(0.068, 0.108, 0.032, 0.012), M.PLASTIQUE, 0x16181c, place(xG, yS, zS - 0.014, 0, 0.22));
+  // Bague argentée autour du bouton rouge
+  so.geo(new THREE.TorusGeometry(0.020, 0.0038, 8, 22), M.CHROME, 0xd8dde4, place(xG, yS + 0.020, zS + 0.007, 0, 0.22));
+  // Gros bouton rouge de démarrage
+  so.geo(new THREE.CylinderGeometry(0.0185, 0.0195, 0.016, 22).rotateX(Math.PI / 2), M.LAQUE, 0xd91418, place(xG, yS + 0.020, zS + 0.010, 0, 0.22));
+  lum.geo(new THREE.RingGeometry(0.017, 0.021, 22), 0, 0xff2820, place(xG, yS + 0.020, zS + 0.019, 0, 0.22));
+  lum.geo(new THREE.CircleGeometry(0.013, 18), 0, 0xff3b2f, place(xG, yS + 0.020, zS + 0.0185, 0, 0.22));
+  // Deux touches audio sous le bouton rouge
+  for (let i = 0; i < 2; i++) {
+    so.geo(galet(0.034, 0.015, 0.012, 0.004), M.PLASTIQUE, 0x2a2d33, place(xG, yS - 0.016 - i * 0.020, zS + 0.006, 0, 0.22));
+  }
+  // Satellite droit : deux molettes de climatisation cerclées d'ambre
+  const xD = Math.min(-0.085, c.xC + c.dw + 0.038);
+  so.geo(galet(0.064, 0.104, 0.032, 0.012), M.PLASTIQUE, 0x16181c, place(xD, yS, zS - 0.014, 0, -0.18));
+  for (let i = 0; i < 2; i++) {
+    const yk = yS + 0.022 - i * 0.044;
+    so.geo(new THREE.CylinderGeometry(0.0155, 0.0165, 0.016, 16).rotateX(Math.PI / 2), M.PLASTIQUE, 0x24262b, place(xD, yk, zS + 0.008, 0, -0.18));
+    lum.geo(new THREE.RingGeometry(0.016, 0.019, 16), 0, 0xff6a1a, place(xD, yk, zS + 0.012, 0, -0.18));
+  }
+  // Trappe radio métallique brossée intégrée flush dans la console centrale
+  const yR = c.yB - 0.094, zR = c.zB - 0.002;
+  so.geo(galet(0.186, 0.072, 0.020, 0.008), M.ALU, 0x9aa0a8, place(0.0, yR, zR));
+  so.geo(new THREE.BoxGeometry(0.176, 0.005, 0.008), M.PLASTIQUE, 0x0b0c0f, place(0.0, yR + 0.028, zR + 0.010));
+  // Tunnel central étroit et haut dans l'axe
+  so.geo(galet(0.125, 0.09, 0.36, 0.022), M.PLASTIQUE, 0x17181c, place(0.0, c.yPl + 0.22, c.zOeil - 0.16));
+}
+
 export function signature(facade: string | undefined, o: Outils, c: Cotes) {
   if (facade === "cloison") cloison(o, c);
   else if (facade === "basculeurs") basculeurs(o, c);
   else if (facade === "franchisseur") console4x4(o, c);
+  else if (facade === "sorano") posteRoadster(o, c);
 }

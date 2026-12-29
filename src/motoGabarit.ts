@@ -38,6 +38,8 @@ export interface Gabarit {
   janteAr?: Matiere; disqueAr?: boolean; retros?: { rond: boolean; h: number }; amorto?: { haut: [number, number]; bas: [number, number] }; platine?: number;
   /** Machine d'avant-guerre : arrière sans suspension (axe tenu par le cadre), fourche à parallélogramme et freins à tambour. */
   rigide?: boolean; parallelogramme?: boolean;
+  /** Maxi-scooter : position assise jambes devant sur marchepieds, sans platines moto ni sélecteur. */
+  scooter?: boolean;
   /** Monobras à gauche ou à droite, quand le modèle en a un. */
   monobras?: boolean;
   cadre: "treillis" | "perimetrique" | "berceau" | "poutre";

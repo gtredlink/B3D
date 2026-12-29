@@ -2,6 +2,22 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.35 (29 décembre 2026)
+
+- Harukaze Sorano 2000 : roadster deux places à moteur central avant (4 cyl 2.0 16S atmosphérique à deux profils de cames, 240 ch à 8 300 tr/min, 208 N·m à 7 500 tr/min, zone rouge à 9 000 tr/min, propulsion, boîte manuelle 6, autobloquant), long capot plat, optiques en amande, feux ronds jumeaux, combiné numérique en arc et gros bouton rouge de démarrage ; vendue chez Sakura Motors.
+- Quatre deux-roues courants ajoutés : Yukimori Nagare 560 (maxi-scooter bicylindre 48 ch à variateur, position assise jambes devant), Kazahiro Milan 900 (roadster quatre-cylindres 125 ch à cadre treillis vert), Harukaze Courlis 500 (trail bicylindre 48 ch à roue avant de 19 pouces) et Brennwald Luchs 1200 (roadster néo-rétro flat-twin 110 ch à cardan et double échappement superposé à gauche).
+- Inclinaison du téléphone : les tremblements de la main secouent bien moins l'image et la direction ; la sensibilité ne change pas.
+- Garages auto mieux partagés : le réseau AD reste le premier avec 49 garages, face à 30 indépendants au lieu de 8. Les tarifs réduits et les promotions restent propres au réseau AD.
+- Promotions AD plus variées : campagnes nationales qui changent toutes les vingt minutes, avec une offre de saison, et opérations propres à chaque garage, signalées par une pastille jaune sur la carte.
+- Remorquage au même tarif partout, selon la distance : un garage indépendant plus proche coûte moins cher à rejoindre, mais n'annonce ses prix de réparation qu'au devis, sans promotion.
+- Partie normale : le bouton « repartir » devient un appel à la dépanneuse. Au choix, une remise sur la route (prix selon l'éloignement, le relevage et le carburant d'appoint, sans réparer les dégâts) ou un remorquage vers le garage voulu, le plus proche en tête. Une moto couchée au bord de la route se relève à la main, gratuitement. Le bac à sable garde le replacement immédiat.
+- Promotions AD par intervention, en rotation : vidange et révision, freins, pneus, amortisseurs, embrayage, électronique.
+- Grande carte : après un agrandissement, l'appui tombait au mauvais endroit ; corrigé. Boutons pour agrandir, réduire, revenir à sa position ou à toute la carte, touches + − 0 au clavier.
+- Occasions fatiguées : les pannes d'électronique, trop rares pour se remarquer, arrivent maintenant de temps en temps. Un véhicule neuf, restauré ou bien suivi n'en a toujours pas.
+- Grande carte au téléphone, en portrait : elle débordait de l'écran à droite, boutons compris ; elle tient maintenant en entier.
+- Nouvelle icône de l'application et du site, avec le logo B3D complet.
+- Circulation : un véhicule qui apparaît devant un feu orange ou rouge s'y arrête toujours ; sur circuit, un pilote écarté de sa trajectoire longe le vibreur au lieu de finir dans l'herbe.
+
 ## 0.1.34 (29 décembre 2026)
 
 - Cinq voitures courantes : Pontvallier Versant 1.5 D (SUV familial diesel 130 ch), Dumbrava Plai 1.5 D (SUV robuste diesel 115 ch), Fornace Biglia 1.2 (citadine rétro italienne 69 ch, nouvelle marque Fornace), Rochevert Rainette 1.2 (mini monovolume de 1993, regard de grenouille, 55 ch) et Cévenole Noisette 1.0 (micro-citadine cinq portes à hayon vitré, 68 ch) ; Cévenole ouvre sa concession.
@@ -20,6 +36,7 @@ Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit ch
 - Héritage 4.0 : phares ronds taillés dans l'aile, qui en suivent la forme. Tarn 1800 et Tarn II 16S : caisses nettement plus carrées.
 
 ## 0.1.32
+
 
 - Trois suédoises chez Vintersund : Abisko Break 2.3 Turbo (1995, 5 cyl 2.3 turbo 240 ch, traction, break carré jaune pâle), Solvik Coupé 1.8 (années 60, coupé 2+2 100 ch, propulsion, chromes et ailerons fins) et Nordmark 2.0 (SUV 2.0 turbo micro-hybride 250 ch, intégrale, feux en T couché, présent en circulation). Vintersund ouvre sa concession.
 - Deux italiennes chez Montaldi : Tirreno S 4.7 (coupé grand tourisme 4 places, V8 4.7 atmosphérique de 440 ch, calandre ovale à barrettes, trois ouïes d'aile, boîte robotisée arrière et voix grave puis chantante) et Sirio V6 (supercar lisse à coque carbone et portes en élytre, V6 3.0 biturbo central arrière de 630 ch et deux sorties hautes), vendues chez Scuderia Riviera.

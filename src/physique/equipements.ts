@@ -39,7 +39,7 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     cantata: [1962, ""], chamois: [1964, ""], solvik: [1965, ""], bronco68: [1968, ""], kitsune_240: [1970, ""], berlinette: [1971, ""], tarn1800: [1982, ""], hachi: [1983, ""], fjord: [1985, ""], groupeb: [1985, ""], griffe19: [1986, ""], tarn16s: [1986, ""],
     quaranta: [1987, ""], mx: [1989, ""], musette: [1989, ""], grenadine16: [1993, ""], rainette: [1993, ""], sylphe: [1996, ""], criquet: [2008, ""],
     // Antiblocage seul, puis avec antipatinage.
-    isar23: [1986, "abs"], heritage: [1990, "abs"], saetta: [1991, "abs"], tarn28: [1992, "abs"], belcanto: [1994, "abs"], godai34: [1999, "abs"], s16: [1999, "abs"], noisette: [2005, "abs"], biglia: [2007, "abs"],
+    isar23: [1986, "abs"], heritage: [1990, "abs"], saetta: [1991, "abs"], tarn28: [1992, "abs"], belcanto: [1994, "abs"], godai34: [1999, "abs"], s16: [1999, "abs"], sorano2000: [1999, "abs"], noisette: [2005, "abs"], biglia: [2007, "abs"],
     raiden: [1990, "abs tc"], kaminari: [1993, "abs tc"], abisko: [1995, "abs tc"], eclair_roadster: [2008, "abs tc"],
     isar343: [2001, TOUT], tarn32: [2002, TOUT], shizuku2: [2004, TOUT], rallye: [2008, TOUT], tirreno_s: [2008, TOUT], kitsune_370: [2009, TOUT], shizuku3: [2009, TOUT], taxi_diesel: [2009, TOUT],
     // L'antidérapage est obligatoire en Europe sur les voitures neuves depuis 2014.
@@ -63,9 +63,9 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     gerboise: [2020, ""], supermotard: [2021, "tc"],
     // Antiblocage obligatoire en Europe au-dessus de 125 cm³ depuis 2016-2017.
     daytona: [2013, "abs"], vagabonde: [2015, "abs"], coyote: [2016, "abs"], hibou: [2016, "abs"], renard390: [2017, "abs"], mono125: [2018, "abs"], grillon: [2018, "abs"], moineau: [2018, "abs"], rollier: [2018, "abs"], cigogne: [2018, "abs"],
-    bouquetin: [2019, "abs"], mesange_mt: [2021, "abs"], hirondelle: [2021, "abs"], etincelle: [2021, "abs"], hayase700: [2022, "abs"], mainate: [2024, "abs"],
+    bouquetin: [2019, "abs"], mesange_mt: [2021, "abs"], hirondelle: [2021, "abs"], etincelle: [2021, "abs"], hayase700: [2022, "abs"], courlis500: [2022, "abs"], mainate: [2024, "abs"],
     gt: [2013, "abs tc"], chamois1200: [2013, "abs tc"], roadster: [2014, "abs tc"], epervier: [2015, "abs tc"], bonneville: [2017, "abs tc"], energica: [2018, "abs tc"], trail: [2019, "abs tc"], chacal: [2019, "abs tc"], electrique: [2019, "abs tc"],
-    brightway: [2019, "abs tc"], fleetway: [2021, "abs tc"], mono500: [2021, "abs tc"], alouette350: [2021, "abs tc"], mammouth: [2023, "abs tc"], libellule_400: [2023, "abs tc"], gypaete: [2017, "abs tc"],
+    brightway: [2019, "abs tc"], milan900: [2020, "abs tc"], fleetway: [2021, "abs tc"], luchs1200: [2021, "abs tc"], mono500: [2021, "abs tc"], alouette350: [2021, "abs tc"], nagare560: [2022, "abs tc"], mammouth: [2023, "abs tc"], libellule_400: [2023, "abs tc"], gypaete: [2017, "abs tc"],
     r1_cp4: [2015, MOTO], ouragan: [2017, MOTO], panigale_v4: [2018, MOTO], mouflon: [2018, MOTO], sportive: [2019, MOTO], hyper950: [2019, MOTO], aspic: [2019, MOTO], pelerin: [2020, MOTO], grue: [2020, MOTO], loup1290: [2020, MOTO],
     autour: [2021, MOTO], bourdon: [2021, MOTO], gerfaut: [2021, MOTO], circaete: [2021, MOTO], busard: [2021, MOTO], guepard: [2023, MOTO], triple: [2024, MOTO], hayase900: [2025, MOTO],
   }),

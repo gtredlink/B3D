@@ -22,7 +22,7 @@ test("même le moins fiable ne tombe pas en panne tant qu'il est jeune, et lâch
     return n / 400; // pannes pour 1000 km
   };
   assert.equal(pannes(0.1, 1.6), 0); assert.equal(tauxPanne(carnetNeuf(), "abs"), 0);
-  const bon = pannes(1, 0.65), mauvais = pannes(1, 1.5); assert.ok(mauvais > bon * 1.5 && mauvais < 0.15, `${bon} contre ${mauvais} pour 1000 km`);
+  const bon = pannes(1, 0.65), mauvais = pannes(1, 1.5); assert.ok(mauvais > bon * 1.5 && mauvais < 3.5, `${bon} contre ${mauvais} pour 1000 km`);
   const user = (fiab: number) => { const c = carnetNeuf(); rouler(c, 5e6, "voiture", 1, { frein: 0, regime: 0.4, glisse: 0, secousses: 0 }, 1, fiab); return c.use; };
   assert.ok(user(1.5).revision / user(1).revision < 1.3); assert.equal(user(1.5).pneus, user(1).pneus);
 });

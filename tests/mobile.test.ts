@@ -188,6 +188,18 @@ test("inclinaison : précise au centre, rapide sur un vrai geste, et sans change
   assert.ok(n < 5, `${n} images`);
 });
 
+test("inclinaison : une main qui tremble ne secoue ni la direction ni l'image, et la consigne tenue reste la même", async () => {
+  const { doserInclinaison } = await import("../src/mobile.ts");
+  const m = new ControleMobile(); m.mode = "accelero"; m.sensibilite = 30; m.capteurEtat = "actif";
+  let avant = 0, vue = 0, saut = 0, sautVue = 0, somme = 0; const N = 900;
+  for (let i = 0; i < N; i++) {
+    m.mesurer("orientation", 12 + 0.6 * Math.sin(i / 60 * 2 * Math.PI * 8), `t${i}`, 1000 + i * 16); const d = m.directionAccelero(1 / 60), p = m.penche * 57.3;
+    if (i > 120) { saut = Math.max(saut, Math.abs(d - avant)); sautVue = Math.max(sautVue, Math.abs(p - vue)); somme += d; } avant = d; vue = p;
+  }
+  assert.ok(saut < 0.009, `direction : ${(saut * 100).toFixed(2)} % par image`); assert.ok(sautVue < 0.12, `image : ${sautVue.toFixed(3)}° par image`);
+  assert.ok(Math.abs(somme / (N - 121) - doserInclinaison(12, 30)) < 0.005, "même sensibilité");
+});
+
 test("regard tactile : la bande des pédales et les abords des boutons ne font pas tourner la vue, le centre si", () => {
   const c = (left: number, top: number, w: number, h: number) => ({ left, top, right: left + w, bottom: top + h }), H = 390, L = 844;
   const pedales = [c(12, 316, 64, 64), c(80, 316, 64, 64), c(680, 276, 72, 104), c(760, 276, 72, 104)], autres = [c(780, 210, 42, 36)];

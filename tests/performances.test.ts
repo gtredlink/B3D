@@ -28,6 +28,7 @@ const REELS: Record<string, [number, number, number, number]> = {
   // Fourgons : deux relevés de 0 à 100 assez différents, on vise entre les deux ; freinage et tenue estimés, comme pour les autres utilitaires.
   emissaire: [11.5, 182, 40, 0.75], emissaire_elec: [13.6, 130, 38.5, 0.75], musette: [18.5, 136, 43, 0.72],
   abisko: [6.9, 245, 39, 0.84], solvik: [11.8, 174, 44, 0.74], nordmark: [6.9, 180, 36.5, 0.82],
+  sorano2000: [6.3, 240, 36.5, 0.92],
 };
 
 function de0a100(id: string) { const c = creer(id); for (let i = 1; i < 30000; i++) { c.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol); if (c.u >= 100 / 3.6) return i / 1000; } return 99; }

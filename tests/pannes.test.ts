@@ -40,9 +40,9 @@ test("taux de panne : neuf, occasion soignée, occasion fatiguée ; un élément
   for (const g of ["voiture", "moto"] as const) { const soignee = moy(0, g), lasse = moy(1, g); assert.ok(soignee > 0 && lasse > 5 * soignee, `${g} : ${soignee.toFixed(4)} puis ${lasse.toFixed(4)}`); }
   const c = carnetNeuf(); for (const k of TOUT) c.elec[k].use = 1.2; const autre = tauxPanne(c, "motricite"); c.elec.abs = { use: 0, mal: 0 };
   assert.equal(tauxPanne(c, "abs"), tauxPanne(carnetNeuf(), "abs")); assert.equal(tauxPanne(c, "motricite"), autre); assert.ok(autre > 0.01);
-  // Rare : au bout de la durée de vie moyenne, moins d'un élément sur deux a lâché.
-  let nb = 0; for (let k = 0; k < 400; k++) { const d = carnetNeuf(), h = tirages(k * 104729 + 5); for (let km = 0; km < 220; km++) if (vieillir(d, 1e6, "voiture", 1, ["abs"], h)) { nb++; break; } }
-  assert.ok(nb > 60 && nb < 200, `${nb} sur 400`);
+  // Ressenti sans être pénible : à la durée de vie moyenne, un élément sur cinq environ lâche en 300 km ; usure accélérée, pas plus de trois fois plus.
+  let nb = 0; for (let k = 0; k < 400; k++) { const d = carnetNeuf(), h = tirages(k * 104729 + 5); d.elec.abs.use = 1; for (let km = 0; km < 300; km++) if (vieillir(d, 1000, "voiture", 1, ["abs"], h)) { nb++; break; } }
+  assert.ok(nb > 45 && nb < 120, `${nb} sur 400`);
 });
 
 test("aide électronique : elle va et vient, puis lâche pour de bon ; jamais en freinant ni en virage", () => {

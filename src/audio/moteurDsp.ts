@@ -342,6 +342,7 @@ export const TALONS: Readonly<Record<string, readonly [number, number, number]>>
   cantata: [0.85, 0.75, 0.42], gransport: [1, 0.8, 0.26], tempete: [1, 0.75, 0.24], supercar: [1, 0.75, 0.23],
   belcanto: [1, 0.7, 0.36], quaranta: [0.5, 0.25, 0.4], tirreno_s: [1, 0.45, 0.32], bramwell_s: [0.85, 0.45, 0.28], belgrave: [0.65, 0.35, 0.3], muscle_v8: [0.65, 0.3, 0.38], stingray: [0.8, 0.35, 0.25],
   gt3rs: [1, 0.55, 0.21], heritage: [0.85, 0.45, 0.4], isar343: [0.7, 0, 0.34], kitsune_240: [0.65, 0.35, 0.42], kitsune_370: [0.85, 0.35, 0.34], fleuret430: [0.75, 0.35, 0.36], sirio_v6: [0.65, 0.3, 0.24],
+  sorano2000: [0.7, 0.35, 0.36],
 };
 /** Râpe des six cylindres en ligne, validée à l'oreille sur `isar343` puis `kitsune_240` : deux collecteurs de trois inégaux (ordres 1,5 et 4,5), grain et éclat des tubes. */
 const RAPE_L6 = { poids: [1.10, 0.92, 1.06, 0.89, 1.08, 0.91], ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.18, 0.56, 0.24, 0.32], h2: 0.30, h3: 0.18, pulseGain: 0.62, harmoniqueGain: 0.38, grain: 0.40, admission: 0.2, metal: 2.3, metalHz: 1240 };
@@ -536,6 +537,18 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       }
       case "electrique":
         return { ...p, elecFreq: 210, gain: 0.38 };
+      case "nagare560":
+        // Bicylindre horizontal 360° de maxi-scooter : ronronnement régulier, rond et grave dans un silencieux feutré
+        return { ...p, angles: [0, 360], poids: [1.03, 0.97], freqDebut: 132, freqPot: 68, decay: 23, detache: 1.4, chute: 32, h2: 0.28, h3: 0.09, pulseGain: 0.96, ordres: [1.0, 2.0, 3.0, 4.0], ordresGain: [0.54, 0.28, 0.10, 0.04], harmoniqueGain: 0.16, grain: 0.42, admission: 0.08, souffle: 0.055, bodyHz: 94, bodyDb: 6.4, barkHz: 410, barkDb: 2.2, cutoffBase: 460, cutoffMax: 1650, pop: 0.08, gain: 0.84 };
+      case "milan900":
+        // 4 en ligne 948 cm³ coupleux : grosse boîte à air à l'admission, échappement sportif rauque en bas puis chantant sans stridence
+        return { ...p, poids: [1.02, 0.97, 1.01, 0.98], freqDebut: 184, freqPot: 102, decay: 31, h2: 0.26, h3: 0.14, pulseGain: 0.60, ordres: [1.0, 2.0, 4.0, 6.0], ordresGain: [0.16, 0.56, 0.26, 0.07], harmoniqueGain: 0.40, grain: 0.36, admission: 0.26, souffle: 0.06, metal: 0.68, metalHz: 1040, metalSeuil: 0.55, bodyHz: 132, bodyDb: 4.8, barkHz: 780, barkDb: 4.0, cutoffBase: 580, cutoffMax: 2700, pop: 0.56, gain: 0.75 };
+      case "courlis500":
+        // Bicylindre parallèle 180° 471 cm³ : souple, discret, plus grave et rond qu'une petite cylindrée
+        return { ...p, angles: [0, 180], poids: [1.04, 0.92], freqDebut: 150, freqPot: 80, decay: 25, detache: 1.5, chute: 34, h2: 0.26, h3: 0.10, pulseGain: 0.84, ordres: [0.5, 1.5, 2.0, 2.5], ordresGain: [0.26, 0.32, 0.36, 0.10], harmoniqueGain: 0.15, grain: 0.44, admission: 0.10, souffle: 0.055, bodyHz: 102, bodyDb: 5.5, barkHz: 480, barkDb: 2.6, cutoffBase: 460, cutoffMax: 1820, pop: 0.12, gain: 0.82 };
+      case "luchs1200":
+        // Flat-twin air/huile 1 170 cm³ : plus grave, sec et expressif, double mégaphone gauche
+        return { ...p, angles: [0, 360], poids: [1.08, 0.92], freqDebut: 118, freqPot: 58, decay: 20, detache: 1.5, chute: 36, h2: 0.32, h3: 0.13, pulseGain: 1.18, ordres: [0.5, 1.0, 2.0, 3.0], ordresGain: [0.18, 0.58, 0.22, 0.08], harmoniqueGain: 0.18, grain: 0.62, admission: 0.16, souffle: 0.06, bodyHz: 82, bodyDb: 7.8, barkHz: 350, barkDb: 3.6, cutoffBase: 520, cutoffMax: 1850, pop: 0.72, gain: 0.86 };
       default:
         return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
     }

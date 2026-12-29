@@ -144,6 +144,10 @@ export const LIVREES: Record<string, readonly Livree[]> = {
   hirondelle: [{ nom: "Noir filets or", couleur: 0x15161a, accent: 0xc9a13b, jantes: 0xc3c8ce }, { nom: "Vert kaki", couleur: 0x565c40, accent: 0xe9e7dc, jantes: 0x1b1c20 }],
   bonneville: [{ nom: "Rouge et argent", couleur: 0x9d1b22, accent: 0xd8dce2, jantes: 0xc3c8ce }, { nom: "Vert et crème", couleur: 0x1c4a36, accent: 0xf1e9d2, jantes: 0xc3c8ce }],
   custom: [{ nom: "Orange et noir", couleur: 0xc4551b, accent: 0x15161a, jantes: 0x1b1c20 }, { nom: "Bleu et crème", couleur: 0x21406b, accent: 0xf1e9d2, jantes: 0xc3c8ce }],
+  nagare560: [{ nom: "Bleu électrique", couleur: 0x1f49a8, accent: 0x181a1f, jantes: 0x1c1e24 }, { nom: "Noir mat", couleur: 0x1a1c20, accent: 0x353840, jantes: 0xc99c38 }, { nom: "Gris glacé", couleur: 0xb6bcc2, accent: 0x1c1e24, jantes: 0x25282e }],
+  milan900: [{ nom: "Blanc et vert", couleur: 0xeef1f3, accent: 0x3ea828, jantes: 0x1a1c20 }, { nom: "Rouge et noir", couleur: 0xb81e24, accent: 0x1a1c20, jantes: 0x1a1c20 }],
+  courlis500: [{ nom: "Rouge rallye", couleur: 0xb52424, accent: 0x1a1c20, jantes: 0x1c1e22 }, { nom: "Noir mat", couleur: 0x1d1f24, accent: 0x3a3e46, jantes: 0x1c1e22 }],
+  luchs1200: [{ nom: "Aluminium brossé", couleur: 0x1a1c20, accent: 0xd0d4da, jantes: 0x1a1c20 }, { nom: "Bleu et blanc", couleur: 0x1c4488, accent: 0xedeef0, jantes: 0x1a1c20 }],
 };
 
 export interface PreparationVehicule {

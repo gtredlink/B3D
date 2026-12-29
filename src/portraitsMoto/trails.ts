@@ -1,7 +1,7 @@
 /** Portraits des trails. */
-import { ALU, NOIRMAT, matiere, type P3 } from "../motoFormes.ts";
+import { ALU, NOIRMAT, anodise, matiere, type P3 } from "../motoFormes.ts";
 import type { OutilsMoto, PortraitMoto } from "../motoPortraits.ts";
-import { FEU, GRAPHITE, GRIS, JOUR, MOULE, NOIRVERNIS, OPTIQUE, TITANE_MAT, TROU, bloc, brasPlein, bulle, collecteurs, fond, radiateur, tablette } from "./commun.ts";
+import { FEU, GRAPHITE, GRIS, JOUR, MOULE, NOIRVERNIS, OPTIQUE, TITANE_MAT, TROU, bloc, brasPlein, bulle, collecteurs, fond, gardeBoueCourt, radiateur, tablette } from "./commun.ts";
 
 const NOIR = matiere(0x17181b, 0.62, 0.2), CLAIR = matiere(0xbfd4e6, 0.05), FUME = matiere(0x20252c, 0.05), METAL = matiere(0x9a9ea5, 0.36, 0.75);
 
@@ -119,4 +119,115 @@ const BOUQUETIN: PortraitMoto = {
   },
 };
 
-export const TRAILS: Record<string, PortraitMoto> = { mouflon: gs(true), chamois1200: gs(false), bouquetin: BOUQUETIN };
+/** Trail routier accessible bicylindre 500 : court bec sous optique en V, bulle haute, fourche inversée dorée, roue avant 19 pouces à double disque et carter bronze. */
+const COURLIS500: PortraitMoto = {
+  reglage: (G) => {
+    G.hs = 0.83; G.inv = true; G.rayons = false; G.disques = 2; G.rDisque = 0.148; G.disqueAr = true;
+    G.lAv = 0.11; G.lAr = 0.16; G.zQ = 0.88; G.hQ = 0.95;
+    G.arcGardeBoue = [-0.95, 0.52];
+    G.dessinJante = { n: 5, forme: "Y", l: 0.012, y: 0.3 };
+    G.C.cadre = matiere(0x1b1d21, 0.5, 0.4); G.C.fourche = anodise(0xb88f44); G.C.ressort = matiere(0xdcdcd6, 0.4, 0.3);
+    G.teintes = { frette: GRAPHITE, etrier: matiere(0x282a2f, 0.42, 0.5), bras: NOIR, couronne: GRAPHITE, platine: MOULE, fourreau: matiere(0x222429, 0.44, 0.5) };
+  },
+  gardeBoue: (o) => gardeBoueCourt(o, NOIR, 0.58, 0.92, 0.08, 0.52),
+  moteur: (o) => {
+    radiateur(o, 0.58, -0.35, 0.27, 0.24, -0.15);
+    // Bicylindre compact 471 cm³ à carter d'embrayage bronze mat.
+    return bloc(o, { y: 0.42, z: -0.09, n: 2, incl: 0.32, larg: 0.31, ech: 0.94, carter: matiere(0x1e2024, 0.48, 0.5), culasse: GRAPHITE, couvercles: matiere(0x6e5c44, 0.38, 0.65), droite: [-0.01, 0.1, 0.092], gauche: [-0.02, -0.02, 0.082] });
+  },
+  echappement: (o, p) => {
+    collecteurs(o, p, { z0: -0.33, yb: 0.23, zc: 0.04, r: 0.018 });
+    o.F.de(TITANE_MAT).tube([[0.02, 0.23, 0.02], [0.13, 0.28, 0.16], [0.165, 0.44, 0.32], [0.175, 0.54, 0.4]], 0.024, { n: 10, sub: 4 });
+    o.silencieux([0.175, 0.53, 0.38], [0.195, 0.72, 0.79], 0.042, 0.058, NOIR, { ex: 0.78, bout: METAL });
+  },
+  cadre: (o) => {
+    const t = (a: P3, b: P3, r = 0.014) => o.F.de(o.G.C.cadre).barre(a, b, r, r, 8);
+    o.sym(() => {
+      t([0.045, 0.91, -0.4], [0.125, 0.7, -0.06], 0.016);
+      t([0.045, 0.78, -0.42], [0.125, 0.58, -0.22]);
+      t([0.125, 0.7, -0.06], [0.13, 0.42, 0.12], 0.017);
+      t([0.125, 0.7, -0.06], [0.095, 0.84, 0.74], 0.012);
+      t([0.125, 0.5, 0.14], [0.095, 0.8, 0.56], 0.011);
+    });
+  },
+  caisse: (o) => {
+    const { F, G } = o, { corps, accent } = G.C;
+    brasPlein(o, NOIR, 0.42, 0.12);
+    // Court bec de trail sous le projecteur en V.
+    F.de(corps).voile([
+      [[-0.025, 0.9, -0.9], [0, 0.905, -0.915], [0.025, 0.9, -0.9]],
+      [[-0.075, 0.955, -0.8], [0, 0.97, -0.81], [0.075, 0.955, -0.8]],
+      [[-0.12, 0.985, -0.68], [0, 0.995, -0.685], [0.12, 0.985, -0.68]],
+    ], { sub: 3 });
+    F.de(NOIR).voile([
+      [[-0.025, 0.885, -0.89], [0, 0.882, -0.9], [0.025, 0.885, -0.89]],
+      [[-0.08, 0.92, -0.78], [0, 0.915, -0.78], [0.08, 0.92, -0.78]],
+      [[-0.11, 0.92, -0.66], [0, 0.91, -0.66], [0.11, 0.92, -0.66]],
+    ], { sub: 2 });
+
+    // Tête de fourche anguleuse à optique LED en V dans un masque noir profond.
+    const T = o.surface([[0, 0.96, -0.79], [0, 1.07, -0.77], [0, 1.18, -0.69], [0.1, 0.97, -0.74], [0.115, 1.08, -0.71], [0.09, 1.18, -0.64], [0.14, 1.02, -0.62]], "z", -1);
+    o.sym(() => {
+      o.peau(corps, [[0, 0.97], [0.09, 0.975], [0.14, 1.04], [0.12, 1.15], [0.07, 1.19], [0, 1.195]], T, { ep: 0.045 });
+      o.peau(NOIRVERNIS, [[0, 0.992], [0.088, 1.008], [0.122, 1.078], [0.072, 1.132], [0, 1.12]], T, { d: 0.005 });
+      o.peau(OPTIQUE, [[0.018, 1.022], [0.072, 1.036], [0.085, 1.064], [0.052, 1.088], [0.018, 1.078]], T, { d: 0.009 });
+      o.filet(JOUR, [[0.008, 1.008], [0.055, 1.018], [0.108, 1.072]], 0.0042, T, 0.009);
+      F.de(NOIR).barre([0.055, 1.01, -0.6], [0.045, 0.92, -0.42], 0.012, 0.012, 8);
+      o.clignotant([0.145, 0.97, -0.6], [0.215, 0.978, -0.6]);
+    });
+    // Bulle haute étroite devant le tableau LCD fixe.
+    bulle(o, CLAIR, [
+      [1.16, -0.735, 0.085, 0.04],
+      [1.26, -0.675, 0.12, 0.06],
+      [1.38, -0.605, 0.118, 0.055],
+      [1.46, -0.555, 0.09, 0.04],
+    ]);
+    tablette(o, [[1.15, -0.71, 0.095], [1.09, -0.58, 0.14], [1.02, -0.46, 0.15]]);
+
+    // Réservoir haut de 17,5 L.
+    o.corps(corps, {
+      haut: [[-0.43, 0.965], [-0.32, 0.995], [-0.16, 1.005], [-0.04, 0.985], [0.08, 0.92], [0.15, 0.865]],
+      bas: [[-0.43, 0.89], [-0.26, 0.78], [-0.06, 0.75], [0.15, 0.79]],
+      large: [[-0.43, 0.095], [-0.28, 0.175], [-0.12, 0.178], [0.02, 0.135], [0.15, 0.095]],
+      e: 3.1, wb: 0.78, wt: 0.64, ym: 0.48,
+    });
+    o.bouchon(1.005, -0.18, 0.0);
+    fond(o, [[-0.36, 0.9], [0.02, 0.86], [0.14, 0.78], [-0.02, 0.7], [-0.32, 0.7]], 0.18);
+
+    const S = o.surface([
+      [0.14, 1.05, -0.62], [0.16, 0.98, -0.5], [0.185, 0.92, -0.3],
+      [0.185, 0.76, -0.38], [0.16, 0.62, -0.34], [0.155, 0.8, -0.05],
+      [0.135, 0.8, 0.15], [0.13, 0.84, 0.45], [0.115, 0.89, 0.72], [0.08, 0.94, 0.9],
+    ]);
+    o.sym(() => {
+      // Flancs hauts verts kaki enveloppant le radiateur et bas noirs protecteurs.
+      o.peau(corps, [[-0.72, 0.95], [-0.6, 1.06], [-0.46, 1.03], [-0.26, 0.955], [-0.16, 0.85], [-0.22, 0.72], [-0.36, 0.66], [-0.5, 0.76], [-0.68, 0.86]], S, { d: 0.006, ep: 0.024 });
+      o.peau(TROU, [[-0.54, 0.89], [-0.42, 0.88], [-0.36, 0.8], [-0.48, 0.81]], S, { d: 0.009 });
+      o.peau(accent, [[-0.52, 0.82], [-0.34, 0.76], [-0.28, 0.66], [-0.34, 0.56], [-0.44, 0.62], [-0.52, 0.74]], S, { d: 0.008, ep: 0.02 });
+      o.peau(NOIR, [[-0.2, 0.81], [0.1, 0.8], [0.24, 0.77], [0.2, 0.62], [0.02, 0.58], [-0.16, 0.64]], S, { ep: 0.022 });
+      o.peau(corps, [[0.22, 0.77], [0.46, 0.85], [0.76, 0.92], [0.92, 0.96], [0.88, 0.89], [0.64, 0.8], [0.34, 0.7]], S, { ep: 0.024 });
+      // Poignées de maintien passager noires.
+      F.de(NOIR).tube([[0.125, 0.86, 0.56], [0.155, 0.895, 0.68], [0.145, 0.92, 0.84], [0.09, 0.935, 0.91]], 0.011, { n: 8, sub: 3 });
+    });
+
+    // Selle biplace étagée confortable.
+    o.assise([
+      [0.08, 0.77, 0.88, 0.085, 3.2, 0.85],
+      [0.16, 0.74, 0.84, 0.125, 3.5, 0.85],
+      [0.3, 0.735, 0.832, 0.15, 3.6, 0.85],
+      [0.42, 0.765, 0.855, 0.148, 3.6, 0.85],
+      [0.5, 0.81, 0.91, 0.135, 3.4],
+      [0.68, 0.86, 0.945, 0.122, 3.4],
+      [0.82, 0.9, 0.948, 0.09, 3],
+    ]);
+    F.de(NOIRMAT).coque([[0.1, 0.72, 0.8, 0.1, 4], [0.48, 0.78, 0.85, 0.11, 4], [0.84, 0.89, 0.935, 0.075, 4]], { n: 14, sub: 2 });
+    // Sabot moteur protecteur noir mat.
+    F.de(NOIRMAT).coque([[-0.35, 0.27, 0.33, 0.07, 4], [-0.28, 0.21, 0.31, 0.125, 4, 0.75], [-0.08, 0.19, 0.24, 0.13, 4, 0.75], [0.1, 0.21, 0.24, 0.095, 4]], { n: 14, sub: 2 });
+    // Feu arrière horizontal LED.
+    F.de(FEU).galet([0.11, 0.028, 0.028], [0, 0.928, 0.915], [0.22, 0, 0], 0.01, 2);
+    o.supportPlaque([0, 0.89, 0.82], [0, 0.74, 1.0]);
+    return { stop: [0, 0.928, 0.932], stopTaille: [0.095, 0.022, 0.014] };
+  },
+};
+
+export const TRAILS: Record<string, PortraitMoto> = { mouflon: gs(true), chamois1200: gs(false), bouquetin: BOUQUETIN, courlis500: COURLIS500 };

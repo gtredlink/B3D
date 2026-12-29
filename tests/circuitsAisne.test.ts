@@ -99,8 +99,8 @@ for (const cfg of CIRCUITS) {
     assert.ok(sortieOk, "la sortie des stands ne rejoint pas la piste");
     assert.equal(carte.circuit!.secteurs.length, 2, "3 secteurs chronométrés");
     const fiche = MONDES_REELS.find((m) => m.id === cfg.id);
-    assert.ok(fiche && /OpenStreetMap/.test(fiche.mention) && /IGN/.test(fiche.mention));
-    assert.match(carte.mention ?? "", /OpenStreetMap.*IGN/);
+    const attendu = /OpenStreetMap.*IGN/;
+    assert.ok(fiche && attendu.test(fiche.mention)); assert.match(carte.mention ?? "", attendu);
     const poids = readdirSync(cfg.dossier).reduce((s, f) => s + statSync(`${cfg.dossier}/${f}`).size, 0);
     assert.ok(poids < 250e3, `${poids} octets`);
     // La partie normale ne reprend jamais sur un circuit réel

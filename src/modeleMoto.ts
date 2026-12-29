@@ -278,14 +278,14 @@ export class ModeleMoto {
 
   /** Écran de bord : 16 images par seconde au plus en vue casque, 5 vu de l'extérieur. */
   private afficher(m: Moto, vueCasque: boolean) {
-    const r = m.fiche.electrique ? "D" : m.rapport ? String(m.rapport) : "N";
+    const r = m.fiche.electrique || m.fiche.variateur ? "D" : m.rapport ? String(m.rapport) : "N";
     if (this.tableau?.actualiser(m.vitesse * 3.6, m.tours, r, vueCasque ? 60 : 200)) this.image!.needsUpdate = true;
   }
 
   private poser(m: Moto, vueCasque: boolean) {
-    const G = this.g, custom = G.genre === "custom";
+    const G = this.g, custom = G.genre === "custom", scooter = Boolean(G.scooter);
     const cote = Math.min(1, Math.max(-1, m.decalagePilote / 0.045)), couche = Math.min(1, m.vitesse / 55);
-    const bassin = new THREE.Vector3(cote * (custom ? 0.08 : 0.10), G.bassin[0], G.bassin[1]);
+    const bassin = new THREE.Vector3(cote * (custom || scooter ? 0.08 : 0.10), G.bassin[0], G.bassin[1]);
     this.buste.position.copy(bassin);
     const L = this.inclinaison + couche * G.couche, sl = Math.sin(L), cl = Math.cos(L);
     this.buste.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V([-1, 0, 0]), V([0, sl, cl]), V([0, cl, -sl])));
@@ -320,12 +320,14 @@ export class ModeleMoto {
       // Il recule à petits pas : un pied pousse vers l'avant pendant que l'autre, levé, repart en arrière.
       if (pas) { const p = m.foulee + (c > 0 ? Math.PI : 0); pied.z += -0.16 * Math.cos(p); pied.y += 0.07 * Math.max(0, -Math.sin(p)); }
       const cheville = pied.clone().add(V([0, 0.045, 0.05]));
-      const genou = pli(ha, cheville, MEMBRES.cuisse, MEMBRES.tibia, custom
-        ? V([c * (0.45 + (c * cote > 0 ? 0.45 * Math.abs(cote) : 0)), 0.35, -1])
-        : V([c * (0.32 + (c * cote > 0 ? 0.55 * Math.abs(cote) : 0)), 0.2, -1]));
+      const genou = pli(ha, cheville, MEMBRES.cuisse, MEMBRES.tibia, scooter
+        ? V([c * (0.20 + (c * cote > 0 ? 0.35 * Math.abs(cote) : 0)), 0.38, -1])
+        : custom
+          ? V([c * (0.45 + (c * cote > 0 ? 0.45 * Math.abs(cote) : 0)), 0.35, -1])
+          : V([c * (0.32 + (c * cote > 0 ? 0.55 * Math.abs(cote) : 0)), 0.2, -1]));
       tendre(this.os["cuisse" + n], ha, genou, MEMBRES.cuisse); tendre(this.os["tibia" + n], genou, cheville, MEMBRES.tibia);
       this.os["genou" + n].position.copy(genou);
-      const botte = this.os["botte" + n]; botte.position.copy(pied).add(V([0, 0.0, -0.04])); botte.rotation.x = arret ? 0 : custom ? 0.35 : -0.12;
+      const botte = this.os["botte" + n]; botte.position.copy(pied).add(V([0, 0.0, -0.04])); botte.rotation.x = arret ? 0 : scooter ? 0.22 : custom ? 0.35 : -0.12;
     });
   }
 }

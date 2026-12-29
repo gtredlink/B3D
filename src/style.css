@@ -193,6 +193,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
   z-index: 10;
 }
+/* Sans borne, la rangée de filtres (sur une ligne au téléphone) élargit la carte bien au-delà de l'écran. */
+#grande-carte { grid-template-columns: minmax(0, 1fr); }
 #menu[hidden], #grande-carte[hidden] { display: none; }
 .carte-boite {
   width: min(920px, 96dvw);
@@ -232,6 +234,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 @media (max-width: 640px), (max-height: 640px) { #carte-legende { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 5px; scrollbar-width: thin; } #carte-legende button { min-height: 38px; } }
 .carte-zone { position: relative; flex: 1; min-height: 0; }
 #carte-lieux { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0 auto; max-width: 480px; max-height: calc(100% - 16px); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(20, 28, 40, 0.97); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+.carte-zoom { position: absolute; right: 8px; top: 8px; display: grid; gap: 6px; }
+#grande-carte .carte-zoom button { width: 44px; min-height: 44px; padding: 0; font: 700 1.25rem/1 system-ui, sans-serif; background: rgba(20, 28, 40, 0.92); color: #f4f6fa; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 10px; }
 #carte-lieux[hidden] { display: none; }
 #carte-lieux.liste { max-height: min(calc(100% - 16px), 430px); }
 #carte-lieux .cl-tete { display: flex; align-items: center; gap: 6px; }

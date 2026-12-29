@@ -8,6 +8,8 @@ import { construireCarteMonde, estRueUrbaine, genererMonde, MONDES_PRETS } from 
 import type { Carte } from "../src/carte/types.ts";
 import { COTE } from "../src/epave.ts";
 import { carnetNeuf, decote, lireCarnet, LISTE_ORGANES } from "../src/usure.ts";
+import { coutRemorquage, coutSurPlace } from "../src/valeur.ts";
+import { tarifOrgane, CAMPAGNES, campagneAd, CRENEAU_PROMO, ENSEIGNES, offresAd, operationAd, tarifsDe } from "../src/enseignes.ts";
 import { concessionSous, CRENEAU_OCCASION, exposes, modelesDe, obstaclesConcession, occasionDe, occasionsDepart, PARCELLE, surParking, vendeursPour, versMonde } from "../src/concessions.ts";
 import { RAYON_GARAGE } from "../src/garage.ts";
 import { MARQUES } from "../src/marques.ts";
@@ -32,6 +34,47 @@ test("réseau AD : le plus nombreux, bien réparti, une génération ne change r
   }
   const b = genererMonde(MONDES_PRETS[0].graine, MONDES_PRETS[0].id, MONDES_PRETS[0].nom), a = mondes[0].d;
   assert.deepEqual(b.garages, a.garages); assert.deepEqual(b.concessions, a.concessions);
+});
+
+test("garages auto : AD majoritaire sans être seul, indépendants dispersés et toujours au plein tarif", () => {
+  const autos = grand.d.garages.filter((g) => g.propre !== "moto" && g.propre !== "fracas"), part = autos.filter((g) => g.propre === "ad").length / autos.length;
+  assert.ok(part > 0.55 && part < 0.7, `part AD ${(part * 100).toFixed(0)} %`);
+  // Voulu : seul le réseau AD fait des prix.
+  for (const e of Object.keys(ENSEIGNES) as (keyof typeof ENSEIGNES)[]) if (e !== "ad") assert.deepEqual(ENSEIGNES[e].tarifs, { reparation: 1, remorquage: 1, entretien: 1, pieces: 1 }, e);
+  for (const e of ["boulon", "virage", "douze", "bielle"] as const) {
+    const l = autos.filter((g) => g.propre === e); assert.ok(l.length >= 5, `${e} : ${l.length}`);
+    l.forEach((g, i) => { for (const h of l.slice(0, i)) assert.ok(D(g, h) > 1500, `${g.nom} et ${h.nom} à ${D(g, h).toFixed(0)} m`); });
+  }
+});
+
+test("remorquage : à la distance, même tarif partout, donc le garage le plus proche est le moins cher hors promotion", () => {
+  assert.equal(ENSEIGNES.ad.tarifs.remorquage, 1);
+  for (const [pres, loin] of [[2000, 4000], [6000, 7000]]) assert.ok(coutRemorquage(pres, "aucune", 9000, "moyen", ENSEIGNES.boulon.tarifs.remorquage) < coutRemorquage(loin, "aucune", 9000, "moyen", ENSEIGNES.ad.tarifs.remorquage));
+});
+
+test("remise sur la route : moins chère qu'un remorquage, selon la distance à la route, le relevage et le carburant, jamais plus que le portefeuille", () => {
+  const c = (e: number, couche = false, appoint = false, a: "aucune" | "tous" | "gratuit" = "aucune", s = 9000) => coutSurPlace(e, couche, appoint, a, s, "difficile");
+  assert.ok(c(0) < coutRemorquage(500, "aucune", 9000, "difficile")); assert.ok(c(0) < c(30) && c(30) < c(30, true) && c(30, true) < c(30, true, true)); assert.equal(c(400), c(5000));
+  assert.equal(c(40, true, false, "tous"), 0); assert.ok(c(40, true, true, "tous") > 0, "le carburant n'est pas assuré"); assert.equal(c(40, true, true, "gratuit"), 0); assert.equal(c(40, true, true, "aucune", 20), 20);
+});
+
+test("promotions AD par intervention : vidange, freins, pneus, amortisseurs, transmission et électronique passent toutes, et ne touchent que leur ligne", () => {
+  const t0 = Date.UTC(2027, 0, 4), ids = grand.d.garages.filter((g) => g.propre === "ad").map((g) => g.id), vus = new Set<string>();
+  for (let i = 0; i < 400; i++) for (const o of offresAd(t0 + i * 3e5, ids[i % ids.length])) for (const k of Object.keys(o.promo.sur.organes ?? {})) vus.add(k);
+  assert.deepEqual([...vus].sort(), ["elec", "freins", "pneus", "revision", "suspension", "transmission"]);
+  const t = { entretien: 0.85, organes: { freins: 0.6 } }; assert.equal(tarifOrgane(t, "freins"), 0.6); assert.equal(tarifOrgane(t, "pneus"), 0.85);
+  assert.equal(tarifOrgane(tarifsDe("boulon", t0), "freins"), 1);
+});
+
+test("promotions AD : elles tournent, sans répétition, jamais cumulées, propres à chaque garage et de saison", () => {
+  const t0 = Date.UTC(2027, 0, 4), ids = grand.d.garages.filter((g) => g.propre === "ad").map((g) => g.id), vues = new Set<string>(); let avant = "", actives = 0;
+  for (let i = 0; i < 200; i++) {
+    const c = campagneAd(t0 + i * CRENEAU_PROMO); if (!c) continue; actives++; vues.add(c.promo.texte);
+    assert.notEqual(c.promo.texte, avant, `répétée au créneau ${i}`); avant = c.promo.texte; assert.ok(!c.promo.mois || c.promo.mois.includes(1)); assert.ok(c.reste > 0 && c.reste <= CRENEAU_PROMO);
+  }
+  assert.equal(actives, 120); assert.equal(vues.size, CAMPAGNES.filter((p) => !p.mois || p.mois.includes(1)).length);
+  let n = 0; for (let i = 0; i < 100; i++) n += ids.filter((id) => operationAd(t0 + i * 7e5, id)).length / ids.length; assert.ok(n > 15 && n < 35, `${n.toFixed(0)} % des garages`);
+  for (let i = 0; i < 300; i++) { const t = t0 + i * 4e5, k = tarifsDe("ad", t, ids[i % ids.length]), m = Math.min(1, ...offresAd(t, ids[i % ids.length]).map((o) => o.promo.sur.entretien ?? 1)); assert.ok(Math.abs(k.entretien - ENSEIGNES.ad.tarifs.entretien * m) < 1e-9 && k.entretien > 0.45); assert.deepEqual(tarifsDe("boulon", t, "x"), { ...ENSEIGNES.boulon.tarifs, organes: {} }); }
 });
 
 test("concessions : chaque marque du catalogue vendue une seule fois dans chaque monde, voitures et motos séparées ; succursales dans les seules terres lointaines", () => {

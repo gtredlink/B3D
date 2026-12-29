@@ -527,7 +527,7 @@ test("conducteur : jambes entières, du siège au plancher, genoux dans l'habita
 });
 
 test("sorties d'échappement : nombre cohérent avec le moteur et la fiche", () => {
-  const attendu: Record<string, number> = { cantata: 4, bramwell_s: 4, belgrave: 2, tirreno_s: 2, sirio_v6: 2, griffe19: 2, tarn1800: 1, tarn16s: 2, tarn28: 2, tarn32: 2, grenadine16: 1, isar23: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, shizuku_r: 0, shizuku2: 0, shizuku3: 0, yamaneko: 0, heritage: 2 };
+  const attendu: Record<string, number> = { cantata: 4, bramwell_s: 4, belgrave: 2, tirreno_s: 2, sirio_v6: 2, griffe19: 2, tarn1800: 1, tarn16s: 2, tarn28: 2, tarn32: 2, grenadine16: 1, isar23: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, shizuku_r: 0, shizuku2: 0, shizuku3: 0, yamaneko: 0, heritage: 2, sorano2000: 2 };
   for (const [id, n] of Object.entries(attendu)) {
     const f = VOITURES.find((v) => v.id === id)!, ca = assembler({ id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
     assert.equal(ca.bouches?.length ?? 0, n, `${id} : sorties d'échappement`);
@@ -562,4 +562,22 @@ test("intérieurs famille Tarn : distincts par génération, nuit active et budg
     assert.ok(!sigs.has(sig), `${id} : intérieur identique à une autre génération (${sig})`);
     sigs.add(sig);
   }
+});
+
+test("habitacle Sorano 2000 : combiné numérique en arc 9 000 tr/min, façade dédiée et budget respecté", () => {
+  const f = VOITURES.find((v) => v.id === "sorano2000")!;
+  const m = new ModeleVoiture(new Voiture(f)) as any;
+  let tris = 0;
+  m.racine.traverse((o: THREE.Object3D) => {
+    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (g) tris += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
+  });
+  assert.ok(tris <= 66_000, `sorano2000 : ${tris} triangles > 66 000`);
+  const it = interieurDe({ id: f.id, carrosserie: f.visuel.carrosserie }, { electrique: false, meplat: false }, f.visuel.couleur);
+  assert.equal(it.combine, "arc");
+  assert.equal(it.facade, "sorano");
+  const ca = assembler({ id: f.id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: false }, f.visuel.couleur, 1);
+  const h = habitacle(ca, { places: 2, sport: true, ancien: false, electrique: false, ecossais: false, meplat: false, fin: 1 });
+  assert.equal(h.echelles.tours, 9000);
+  assert.ok(h.nuit && h.nuit.getAttribute("position").count > 0, "sorano2000 : géométrie de nuit vide");
 });

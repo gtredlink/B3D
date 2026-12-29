@@ -29,6 +29,7 @@ export const COTES: Record<"voiture" | "moto", Readonly<Record<string, Cote>>> =
     "hachi": { debut: 1983, fin: 1987, neuf: null, bas: 15000, moyen: 25000, haut: 38000, kmBas: 200000, kmHaut: 90000, collection: true },
     "groupeb": { debut: 1985, fin: 1986, neuf: null, bas: 446400, moyen: 1159900, haut: 1420000, kmBas: 25000, kmHaut: 3000, collection: true },
     "brise": { debut: 2018, fin: 2024, neuf: null, bas: 22000, moyen: 27500, haut: 35500, kmBas: 90000, kmHaut: 12000 },
+    "sorano2000": { debut: 1999, fin: 2003, neuf: null, bas: 21000, moyen: 29000, haut: 39000, kmBas: 165000, kmHaut: 55000, collection: true },
     "riviera": { debut: 2016, fin: 2022, neuf: null, bas: 45000, moyen: 60000, haut: 78000, kmBas: 110000, kmHaut: 30000, collection: true },
     "criquet": { debut: 2008, fin: 2014, neuf: null, bas: 45000, moyen: 54000, haut: 65000, kmBas: 30000, kmHaut: 6000, collection: true },
     "fleuret430": { debut: 2017, fin: 2021, neuf: null, bas: 90000, moyen: 108000, haut: 130000, kmBas: 35000, kmHaut: 4000, collection: true },
@@ -197,5 +198,9 @@ export const COTES: Record<"voiture" | "moto", Readonly<Record<string, Cote>>> =
     "goliath": { debut: 1985, fin: 2003, neuf: null, bas: 4000, moyen: 6500, haut: 10000, kmBas: 70000, kmHaut: 20000, collection: true },
     "etincelle": { debut: 2018, fin: 2023, neuf: null, bas: 4500, moyen: 6000, haut: 7800, kmBas: 25000, kmHaut: 4000 },
     "energica": { debut: 2015, fin: 2024, neuf: null, bas: 14000, moyen: 19500, haut: 26000, kmBas: 22000, kmHaut: 3000 },
+    "nagare560": { debut: 2020, fin: null, neuf: 13499, bas: 7400, moyen: 9800, haut: 12200, kmBas: 45000, kmHaut: 3000 },
+    "milan900": { debut: 2020, fin: null, neuf: 9999, bas: 6200, moyen: 7400, haut: 8700, kmBas: 40000, kmHaut: 3000 },
+    "courlis500": { debut: 2019, fin: 2023, neuf: null, bas: 4300, moyen: 5300, haut: 6300, kmBas: 55000, kmHaut: 5000 },
+    "luchs1200": { debut: 2014, fin: 2023, neuf: null, bas: 7600, moyen: 10200, haut: 13500, kmBas: 55000, kmHaut: 4000 },
   },
 };

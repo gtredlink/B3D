@@ -119,7 +119,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     zOeil = Math.max(c.zHaut + 0.3, Math.min(c.zHaut + 0.62, c.zBaie + (barquette ? 0.1 : 0.26) + 0.56));
   const NOIR = 0x121316, GARNI = it.portes, TAPIS = it.tapis, CUIR = it.sellerie, ALU = 0xb9bdc4;
   const feutre = it.combine === "feutre";
-  const echelles = feutre ? { tours: 10000, vitesse: 360 } : it.poste === "piste" ? { tours: 10000, vitesse: 320 } : { tours: 0, vitesse: 320 };
+  const echelles = it.combine === "arc" ? { tours: 9000, vitesse: 280 } : feutre ? { tours: 10000, vitesse: 360 } : it.poste === "piste" ? { tours: 10000, vitesse: 320 } : { tours: 0, vitesse: 320 };
   let suralim: THREE.Vector3 | null = null;
   const matDecor = it.decor === "alu" ? M.ALU : M.LAQUE;
 
@@ -142,7 +142,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   const xC = -Math.min(0.4, m.l * 0.205, Math.max(0.16, Math.min(demiSiege, demiPlanche) - largSiege * 0.5 - 0.04));
   const yCadMax = Math.min(decouvert ? yOeil - 0.18 : 99, plafondBoite(zCad - 0.04, zCad + 0.04, Math.abs(xC) + (barquette ? 0.1 : 0.16)) - (barquette ? 0.055 : 0.105));
   /** Demi-largeur du combiné, bornée par le flanc. */
-  const dw = Math.min({ deux: 0.165, tunnels: 0.155, bloc: 0.18, trois: 0.185, cinq: 0.212, dalle: 0.165, central: 0.085, bandeau: 0, feutre: 0.175, ecran: 0 }[it.combine], demiInt(zCad, yB0, 0.1) - Math.abs(xC) - 0.03);
+  const dw = Math.min({ deux: 0.165, tunnels: 0.155, bloc: 0.18, trois: 0.185, cinq: 0.212, dalle: 0.165, central: 0.085, bandeau: 0, feutre: 0.175, ecran: 0, arc: 0.165 }[it.combine], demiInt(zCad, yB0, 0.1) - Math.abs(xC) - 0.03);
   const yCad = Math.max(yPl + 0.28, Math.min(yB0 + 0.055, yCadMax));
   const yB = Math.min(yB0, yCad - 0.058) - it.abaisse;
   const li = Math.min(m.l - 0.22, demiIntPlage(zAv + 0.08, zAr - 0.08, yPl + 0.06, 0.06) * 2);
@@ -436,6 +436,47 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       so.geo(new THREE.BoxGeometry(L, H, 0.006), M.LAQUE, 0x050608, place(x, y, z - 0.010));
       cadran(new THREE.Vector3(x - 0.085, y, z), 0.033, true, true); cadran(new THREE.Vector3(x - 0.005, y, z), 0.033, false, true);
       lignes(x + 0.075, y + 0.006, z, 0.05, [0x4fd08a, it.lueur, 0xdfe9ff]); lignes(x + 0.15, y + 0.006, z, 0.05, [it.lueur, 0xffb347]);
+      break;
+    }
+    case "arc": {
+      // Combiné numérique en arc : barregraphe de régime 0-9 000 tr/min (zone rouge 8-9), vitesse numérique et jauges latérales.
+      casquette(xC, dw, 0.018, 0.095); fondCombine(dw - 0.012, 0.118);
+      const wP = dw * 1.84;
+      so.geo(new THREE.BoxGeometry(wP, 0.104, 0.008), M.LAQUE, 0x050608, place(xC, yCad, zCad - 0.010));
+      // 27 segments lumineux en arc au sommet de la dalle (ambre-orange jusqu'à 8 000, rouge 8-9 000)
+      const nSeg = 27, arcL = Math.min(0.228, wP - 0.052);
+      for (let k = 0; k < nSeg; k++) {
+        const u = k / (nSeg - 1), uNext = (k + 0.5) / (nSeg - 1);
+        const px = xC + (u - 0.5) * arcL, py = yCad + 0.012 + 0.028 * Math.sin(u * Math.PI);
+        const ang = Math.atan2(0.028 * Math.PI * Math.cos(uNext * Math.PI), arcL);
+        const rouge = k >= 24, hSeg = 0.010 + 0.005 * (k / nSeg);
+        const cJour = rouge ? 0xff261a : 0xff7018, cNuit = rouge ? 0xff2a1e : 0xff7c20;
+        so.geo(new THREE.PlaneGeometry(arcL / nSeg * 0.72, hSeg), M.TISSU, cJour, place(px, py, zCad - 0.002, 0, 0, ang));
+        lum.geo(new THREE.PlaneGeometry(arcL / nSeg * 0.72, hSeg), 0, cNuit, place(px, py, zCad + 0.001, 0, 0, ang));
+      }
+      // Chiffres 0 à 9 nettement dégagés sous l'arc
+      for (let d = 0; d <= 9; d++) {
+        const u = d / 9, px = xC + (u - 0.5) * arcL, py = yCad - 0.006 + 0.026 * Math.sin(u * Math.PI);
+        nombre(px, py, zCad - 0.001, d, 0.0082, d >= 8 ? 0xff3024 : 0xffc680);
+      }
+      // Deux cadrans logiques espacés (> 0,075 m) abaissés sous les chiffres pour ne pas couper la lecture de l'arc
+      const pT = new THREE.Vector3(xC - 0.048, yCad - 0.020, zCad);
+      const pV = new THREE.Vector3(xC + 0.060, yCad - 0.020, zCad);
+      cadrans.push(pT, pV);
+      so.geo(new THREE.CircleGeometry(0.017, 18), M.LAQUE, 0x0a0d12, place(pT.x, pT.y, zCad - 0.005));
+      lum.geo(new THREE.RingGeometry(0.0155, 0.018, 18), 0, 0xff6a1a, place(pT.x, pT.y, zCad + 0.001));
+      so.geo(new THREE.PlaneGeometry(0.064, 0.030), M.LAQUE, 0x0b0f14, place(pV.x, pV.y, zCad - 0.004));
+      lum.geo(new THREE.PlaneGeometry(0.060, 0.026), 0, 0x24140a, place(pV.x, pV.y, zCad - 0.001));
+      nombre(pV.x, pV.y, zCad + 0.001, 0, 0.014, 0xff9a44);
+      // Jauges verticales température (gauche) et carburant (droite)
+      for (const s of [-1, 1]) {
+        const bx = xC + s * (wP * 0.435);
+        for (let i = 0; i < 6; i++) {
+          const by = yCad - 0.038 + i * 0.007, col = i === 5 && s < 0 ? 0xff2a1e : 0xff7c20;
+          so.geo(new THREE.PlaneGeometry(0.011, 0.004), M.TISSU, col, place(bx, by, zCad - 0.001));
+          lum.geo(new THREE.PlaneGeometry(0.011, 0.004), 0, col, place(bx, by, zCad + 0.001));
+        }
+      }
       break;
     }
     case "ecran": break;

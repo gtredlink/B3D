@@ -640,7 +640,7 @@ export function cadre(F: Forge, G: Gabarit, propre?: { principal?: () => void; b
   });
   // Platines et repose-pieds, sélecteur et pédale de frein.
   const [px, py, pz] = G.pied, dz = G.platine ?? 0, platine = G.teintes?.platine ?? (chr ? CHROME : genre === "sport" ? ALU : matiere(0x2a2c31, 0.4, 0.6));
-  F.sym(() => {
+  if (!G.scooter) F.sym(() => {
     if (G.rigide) void 0; // repose-pied tubulaire dessiné avec le cadre
     else if (genre === "custom") F.de(CHROME).barre([0.12, py + 0.01, pz + 0.02], [px + 0.06, py, pz], 0.012, 0.012, 8);
     else F.de(platine).plaque([[pz - 0.06, py + 0.07], [pz + 0.02, py + 0.09], [pz + 0.05, py + 0.0], [pz + 0.0, py - 0.03], [0.2 + dz, 0.4], [0.15 + dz, 0.44]], 0.15, 0.012, 0.004);

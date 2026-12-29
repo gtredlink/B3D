@@ -31,6 +31,8 @@ export interface FicheMoto {
   appuiAero?: number;     // S.Cz vertical (sportive à ailerons)
   adherenceTerre?: number; // 0..1 : bonus relatif hors bitume (tétines/mixtes)
   electrique?: boolean;
+  /** Variateur centrifuge : rapport maximal court/long (avec une seule vitesse `rapports: [1.0]`). */
+  variateur?: number;
   visuel: VisuelMoto;
   masse: number;          // kg, pleins faits
   pilote: number;         // kg, équipé

@@ -39,7 +39,7 @@ const NOMS_VOITURES: Record<string, string> = {
   massif: "Varnholt|Bergen 4×4", taxi_elec: "Varnholt|Elek Taxi", altair: "Arnfeld|Kobalt 400", avant_rs: "Arnfeld|Basalt Break 600", groupeb: "Arnfeld|Ur-Kobalt Spéciale",
   luciole: "Pontvallier|Luciole 1.2", estuaire: "Pontvallier|Estuaire 1.6 D", belvedere: "Pontvallier|Belvédère 1.2", versant: "Pontvallier|Versant 1.5 D", mirabelle: "Rochevert|Mirabelle 0.9", rainette: "Rochevert|Rainette 1.2", pastille: "Cévenole|Pastille 1.2", noisette: "Cévenole|Noisette 1.0", codru: "Dumbrava|Codru 0.9", plai: "Dumbrava|Plai 1.5 D", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", berlinette250: "Arvenne|Berlinette 250", braise: "Arvenne|Braise 220", puce: "Harukaze|Mame 660",
   ambulance: "Rochevert|Vigie Ambulance", fpt: "Rochevert|Bastion 280 Pompe-tonne", ccf: "Rochevert|Garrigue 280 4×4", citybus: "Rochevert|Agora 12", carscolaire: "Rochevert|Liaison 12",
-  libellule: "Harukaze|Tonbo électrique", zephyr_r: "Harukaze|Hayate 330", colibri: "Aculeo|Colibri 165", biglia: "Fornace|Biglia 1.2", quadri: "Arconati|Fortuna V6", chamois: "Marlowe|Chamois 1300",
+  libellule: "Harukaze|Tonbo électrique", zephyr_r: "Harukaze|Hayate 330", sorano2000: "Harukaze|Sorano 2000", colibri: "Aculeo|Colibri 165", biglia: "Fornace|Biglia 1.2", quadri: "Arconati|Fortuna V6", chamois: "Marlowe|Chamois 1300",
   criquet: "Coldbrook|Criquet 2.0", fleuret430: "Larkmoor|Fleuret 430", sylphe: "Larkmoor|Sylphe 1.8", alcyon: "Larkmoor|Alcyon V6", sterling: "Ashdown|Sterling V8", bramwell_s: "Ashdown|Bramwell S", belgrave: "Ashdown|Belgrave GT", fjord: "Vintersund|Fjord Break 2.3", abisko: "Vintersund|Abisko Break 2.3 Turbo", solvik: "Vintersund|Solvik Coupé 1.8", nordmark: "Vintersund|Nordmark 2.0", bronco68: "Fairbrook|Palomino 68", muscle_v8: "Fairbrook|Palomino V8",
   baroudeur: "Fairbrook|Mesa Désert", colosse: "Fairbrook|Colosse V8", vipere: "Dunridge|Vandale 717", stingray: "Crestmore|Kestrel V8", "4x4": "Jackridge|Ridge V6",
   emissaire: "Pontvallier|Émissaire 2.0", emissaire_elec: "Pontvallier|Émissaire électrique", musette: "Cévenole|Musette 1.8 D",
@@ -70,6 +70,7 @@ const NOMS_MOTOS: Record<string, string> = {
   supermotard: "Högsund|Motard 450", aspic: "Adrasto|Aspide 1100", colibri125: "Castelvero|Colibri 125", hirondelle: "Redditch|Hirondelle 350", mainate: "Redditch|Mainate 450", rollier: "Redditch|Rollier 650", custom: "Hawkridge|Prairie 1200",
   coyote: "Hawkridge|Coyote 883", mammouth: "Hawkridge|Mammoth 1900", hibou: "Hawkridge|Owl 1800", electrique: "Zélane|Volute", etincelle: "Zélane|Étincelle 11 kW",
   energica: "Estravolta|Eclissi", butor500: "Tournemire|Butor 500",
+  nagare560: "Yukimori|Nagare 560", milan900: "Kazahiro|Milan 900", courlis500: "Harukaze|Courlis 500", luchs1200: "Brennwald|Luchs 1200",
 };
 
 /** Pose `nom` (complet), `marque` et `modele` sur les fiches ; une fiche oubliée garde son nom et se voit au test. */

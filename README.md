@@ -62,10 +62,12 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (190)
+## Véhicules (195)
 
 <details>
-<summary>Motos (69)</summary>
+<summary>Motos (73)</summary>
+
+<details>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -138,11 +140,15 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Karwendel Wolf 1290 | Roadster+ | V-Twin 75° 1 301 cm³ | 180 ch | 200 kg |
 | Karwendel Fuchs 390 | Roadster A2 | Mono 373 cm³ | 44 ch | 149 kg |
 | Karwendel Gipfel 990 | Trail rallye | V-Twin 75° 999 cm³ | 115 ch | 224 kg |
+| Yukimori Nagare 560 | Maxi-scooter | Twin 360° 562 cm³ | 48 ch | 220 kg |
+| Kazahiro Milan 900 | Roadster | 4 cyl 948 cm³ | 125 ch | 212 kg |
+| Harukaze Courlis 500 | Trail | Twin 180° 471 cm³ | 48 ch | 199 kg |
+| Brennwald Luchs 1200 | Roadster néo-rétro | Boxer 1 170 cm³ | 110 ch | 221 kg |
 
 </details>
 
 <details>
-<summary>Voitures (121)</summary>
+<summary>Voitures (122)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -180,6 +186,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Tsukimori Hachi 1600 | Classique | 4 cyl 1.6 16S • Propulsion | 124 ch | 940 kg |
 | Arnfeld Ur-Kobalt Spéciale | Classique | 5 cyl 2.1 Turbo 480 ch • Intégrale | 480 ch | 1090 kg |
 | Momijima Soyo 2.0 | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 183 ch | 1030 kg |
+| Harukaze Sorano 2000 | Cabriolet | 4 cyl 2.0 16S atmo central avant • Propulsion | 240 ch | 1260 kg |
 | Markstein Kurfürst V8 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 478 ch | 1850 kg |
 | Coldbrook Criquet 2.0 | Cabriolet | 4 cyl 2.0 • Propulsion | 263 ch | 530 kg |
 | Larkmoor Fleuret 430 | Piste | V6 3.5 compresseur central arrière • Propulsion | 436 ch | 1095 kg |

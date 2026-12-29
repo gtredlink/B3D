@@ -1,5 +1,5 @@
 /** Devis de l'atelier : ce que le diagnostic a trouvé, ligne par ligne, avec son prix. Logique pure ; l'affichage est dans `main.ts`. */
-import { remiser } from "./enseignes.ts";
+import { remiser, tarifOrgane, type Tarifs } from "./enseignes.ts";
 import { type Carnet, coutElec, detailEntretien, type Elec, ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
 import { aPrelever, type Difficulte, type Facture } from "./valeur.ts";
 
@@ -19,7 +19,7 @@ export interface Demande {
   /** Prix neuf du véhicule. */
   neuf: number;
   facture: Facture; credits: number; difficulte: Difficulte;
-  tarifs: { reparation: number; entretien: number };
+  tarifs: Pick<Tarifs, "reparation" | "entretien" | "organes">;
 }
 /** Nom d'un organe pour ce véhicule : ni vidange ni embrayage sur une électrique. */
 export const nomElement = (k: Organe | Elec, electrique: boolean, sansEmbrayage: boolean) => (k in ELECS ? ELECS[k as Elec].nom : k === "revision" && electrique ? "Révision" : k === "transmission" && sansEmbrayage ? "Transmission" : ORGANES[k as Organe].nom);
@@ -34,7 +34,7 @@ export function etablirDevis(d: Demande): LigneDevis[] {
     l.push({ cle: "choc", nom: "Réparation du choc", etat: `Touché : ${d.facture.lignes.map((x) => x.nom).join(", ")}`, effet: "Tenue de route, moteur ou carrosserie touchés", piece: d.facture.total - main, main, remise: plein - prix, assurance: d.facture.total - plein, prix, urgence: "maintenant" });
   }
   const ligne = (cle: Organe | Elec, etat: string, effet: string, p: { piece: number; main: number }, urgence: Urgence) => {
-    const total = p.piece + p.main, prix = remiser(total, d.tarifs.entretien);
+    const total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, cle in ELECS ? "elec" : cle as Organe));
     l.push({ cle, nom: nomElement(cle, d.electrique, d.sansEmbrayage), etat, effet, ...p, remise: total - prix, assurance: 0, prix, urgence });
   };
   for (const k of LISTE_ORGANES) {

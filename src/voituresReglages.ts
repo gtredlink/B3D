@@ -195,6 +195,7 @@ export const REGLAGES: Record<string, Reglage> = {
   sylphe: { annonce: 120, courbe: [[0, 75], [1000, 120], [2000, 152], [3000, 165], [4200, 161], [5500, 153.2], [6200, 134], [6800, 114], [7000, 104], [7300, 72]], ch: 132, avant: 0.39, grip: 1.07, long: 0.90, motricite: 1.25, scx: 0.75 },
   alcyon: { courbe: [[0, 195], [1000, 300], [2000, 380], [3500, 420], [5000, 420], [6000, 419], [6800, 418.3], [7000, 392], [7350, 240]], avant: 0.39, grip: 0.98, long: 0.91, motricite: 1.16, scx: 0.80 },
   brise: { annonce: 183, courbe: [[0, 95], [1000, 145], [2500, 190], [4000, 205], [5500, 199], [7000, 184.6], [7500, 160], [7800, 105]], ch: 177, avant: 0.52, grip: 0.994, long: 0.991, scx: 0.68 },
+  sorano2000: { avant: 0.50, grip: 0.96, long: 1.00, motricite: 1.05, scx: 0.78 },
   kitsune: { annonce: 405, croisiere: 2300, ch: 372, nm: 437, plein: 1900, avant: 0.55, grip: 0.926, long: 1.027, motricite: 1.13, bride: 250, doubleEmbrayage: true },
   godai: { annonce: 570, ch: 638, nm: 713, plein: 3000, avant: 0.54, grip: 0.892, long: 1.02, scx: 0.97, doubleEmbrayage: true },
   stingray: { annonce: 670, boite: 8, regimes: [8500, 8600], courbe: [[0, 260], [1500, 400], [3500, 540], [5000, 600], [6300, 623], [7500, 598], [8400, 560], [8600, 520], [9000, 320]], masse: 1660, ch: 692, avant: 0.4, grip: 1.095, long: 0.883, motricite: 1.135, scx: 1.05, doubleEmbrayage: true },

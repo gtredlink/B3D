@@ -259,6 +259,39 @@ const MODELES: readonly Modele[] = [
     } },
   { ref: "MOTO_ELEC", id: "etincelle", nom: "Étincelle 11 kW", categorie: "Électrique", architecture: "Électrique 11 kW", description: "L'équivalent 125 en électrique : silencieuse et vive jusqu'à 100 km/h.", ch: 24, masse: 142, finale: 1.55, visuel: { couleur: 0xf4efe2, accent: 0xe6b422 }, plus: { vmaxBride: 131, scx: 0.46, reservoir: 7, empattement: 1.34, angleColonne: 0.43, rayonAvant: 0.30, rayonArriere: 0.30 } },
   { ref: "MOTO_ELEC", id: "energica", nom: "Eclissi", categorie: "Électrique", architecture: "Électrique 171 ch", description: "Superbike électrique : 230 N·m dès le premier tour de roue.", ch: 171, masse: 258, grip: 1.05, visuel: { couleur: 0x1c2028, accent: 0x7fb23a }, plus: { vmaxBride: 241, scx: 0.44, couple: [[0, 230], [2500, 230], [5200, 230], [6000, 203], [7000, 172], [8500, 138], [10200, 100]], zoneRouge: 9400, rupteur: 9800, finale: 4.7, reservoir: 22 } },
+  // Quatre deux-roues courants en France : maxi-scooter à variateur, roadster quatre-cylindres, trail accessible et roadster néo-rétro flat-twin.
+  { ref: "GT", id: "nagare560", nom: "Nagare 560", categorie: "Maxi-scooter", architecture: "Twin 360° 562 cm³", description: "Maxi-scooter sportif à bicylindre horizontal de 48 ch et variateur automatique : cadre aluminium, grand carénage protecteur, position assise jambes devant et tenue de cap de routière.", ch: 48, masse: 220, grip: 0.96,
+    visuel: { style: "gt", couleur: 0x3b4048, accent: 0x181a1f, jantes: 0xc99c38, piloteCouleur: 0x262934 },
+    plus: {
+      empattement: 1.575, cgHauteur: 0.56, cgArriere: 0.77, angleColonne: 0.454, chasse: 0.098, rayonAvant: 0.282, rayonArriere: 0.288, angleMax: 0.84,
+      reservoir: 15, scx: 0.46, consoSpecifique: 255, freinMoteur: 0.55, freinAvant: 1020, freinArriere: 480, coupleEmbrayage: 130,
+      ralenti: 1200, zoneRouge: 7800, rupteur: 8250, inertieMoteur: 0.018, primaire: 1.0, rapports: [1.0], finale: 5.20, variateur: 2.35,
+      couple: [[0, 26], [1500, 36], [3000, 46], [4200, 52], [5250, 55.7], [6200, 52.5], [7000, 48.2], [7500, 45.0], [8000, 36], [8500, 18]],
+    } },
+  { ref: "ROADSTER", id: "milan900", nom: "Milan 900", categorie: "Roadster", architecture: "4 cyl 948 cm³", description: "Roadster vif au quatre-cylindres de 125 ch : cadre treillis vert apparent, face avant ramassée, ligne tendue et allonge rageuse jusqu'à 10 500 tr/min.", ch: 125, masse: 212, grip: 1.04,
+    visuel: { style: "roadster", couleur: 0x1b1d22, accent: 0x3ea828, jantes: 0x1a1c20, piloteCouleur: 0x22252b },
+    plus: {
+      empattement: 1.45, cgHauteur: 0.61, cgArriere: 0.71, angleColonne: 0.428, chasse: 0.103, rayonAvant: 0.30, rayonArriere: 0.318,
+      reservoir: 17, scx: 0.45, consoSpecifique: 262, freinMoteur: 0.80, freinAvant: 1120, freinArriere: 430, coupleEmbrayage: 185,
+      ralenti: 1200, zoneRouge: 10200, rupteur: 10800, inertieMoteur: 0.018, primaire: 1.627, rapports: [2.692, 2.059, 1.65, 1.409, 1.222, 1.034], finale: 2.933,
+      couple: [[0, 34], [1500, 56], [3000, 74], [5000, 88], [6500, 95], [7700, 98.6], [8500, 96.5], [9500, 92.4], [10300, 80], [11200, 44]],
+    } },
+  { ref: "TRAIL", id: "courlis500", nom: "Courlis 500", categorie: "Trail", architecture: "Twin 180° 471 cm³", description: "Trail routier accessible de 48 ch : bicylindre 180° sobre, roue avant de 19 pouces, fourche inversée, double disque et bulle haute pour avaler les kilomètres.", ch: 48, masse: 199, grip: 1.0,
+    visuel: { style: "trail", couleur: 0x3b4d3b, accent: 0x1a1c20, jantes: 0x1c1e22, piloteCouleur: 0x2f353d },
+    plus: {
+      empattement: 1.445, cgHauteur: 0.64, cgArriere: 0.71, angleColonne: 0.48, chasse: 0.108, rayonAvant: 0.329, rayonArriere: 0.312, adherenceTerre: 0.45,
+      reservoir: 17.5, scx: 0.51, consoSpecifique: 235, freinMoteur: 1.05, freinAvant: 960, freinArriere: 420, coupleEmbrayage: 110,
+      ralenti: 1200, zoneRouge: 8900, rupteur: 9300, inertieMoteur: 0.013, primaire: 2.029, rapports: [3.285, 2.105, 1.6, 1.3, 1.15, 1.043], finale: 2.733,
+      couple: [[0, 18], [1500, 29], [3000, 36], [4500, 40.5], [6500, 43], [7500, 41.5], [8600, 39.2], [9100, 34], [9600, 16]],
+    } },
+  { ref: "ROADSTER", id: "luchs1200", nom: "Luchs 1200", categorie: "Roadster néo-rétro", architecture: "Boxer 1 170 cm³", description: "Roadster classique au flat-twin à air et huile de 110 ch : réservoir bicolore à flancs brossés, fourche dorée, jantes à rayons, cardan et double échappement superposé à gauche.", ch: 110, masse: 221, grip: 1.04,
+    visuel: { style: "retro500", couleur: 0x16181c, accent: 0xc9ced6, jantes: 0x1a1c20, piloteCouleur: 0x3b2f26 },
+    plus: {
+      empattement: 1.487, cgHauteur: 0.59, cgArriere: 0.73, angleColonne: 0.445, chasse: 0.105, rayonAvant: 0.30, rayonArriere: 0.318,
+      reservoir: 18, scx: 0.47, consoSpecifique: 258, freinMoteur: 1.25, freinAvant: 1140, freinArriere: 450, coupleEmbrayage: 195,
+      ralenti: 1100, zoneRouge: 8400, rupteur: 8800, inertieMoteur: 0.034, primaire: 1.737, rapports: [2.375, 1.696, 1.296, 1.065, 0.939, 0.848], finale: 2.91,
+      couple: [[0, 48], [1200, 78], [2500, 98], [4000, 108], [5000, 113], [6000, 116], [7250, 106.6], [8000, 92], [8600, 68], [9100, 34]],
+    } },
 ];
 
 export const motosDerivees = (refs: Record<Reference, FicheMoto>): FicheMoto[] => MODELES.map((m) => deriver(refs[m.ref], m));

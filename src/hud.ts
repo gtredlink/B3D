@@ -166,7 +166,7 @@ const hybride = (m: Vehicule) => (m.fiche as Voiture["fiche"]).hybride ? m as un
 /** « D3 » : mode de boîte puis rapport engagé ; en manuel, le rapport seul. Hybride à variation continue : « D ». */
 const texteKilometrage = (ctx: ContexteHud) => ctx.kilometrage == null ? "" : `${t("total")} ${ctx.kilometrage < 100 ? ctx.kilometrage.toFixed(1).replace(".", ",") : Math.floor(ctx.kilometrage).toLocaleString("fr-FR")} km`;
 const textesTrajet = (ctx: ContexteHud): [string, string] => [ctx.trajet?.moyenne != null ? `${t("moy.")} ${ctx.trajet.moyenne.toFixed(1).replace(".", ",")}` : "", ctx.trajet?.autonomie != null ? `${(ctx.trajet.batterie ?? 0) >= 0.5 ? "" : `${t("reste")} `}${texteAutonomie(ctx.trajet.autonomie, ctx.trajet.batterie)}` : ""];
-const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? (m.energie?.niveau ? "B" : "D") : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport || (m as { recul?: boolean }).recul ? "R" : "N";
+const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? (m.energie?.niveau ? "B" : "D") : "variateur" in m.fiche && m.fiche.variateur ? "D" : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport || (m as { recul?: boolean }).recul ? "R" : "N";
 const etapeMission = (m: MissionLivraison) => {
   const prise = m.statut === "a_recuperer";
   return m.etiquettes ? m.etiquettes[prise ? 0 : 1] : estTaxi(m) ? (prise ? "CLIENT" : "DÉPOSER") : `${prise ? "PRISE" : "LIVRER"} [${m.taille}]`;
@@ -1139,6 +1139,18 @@ function cadrerCarte(carte: Carte) {
   for (const r of carte.routes) for (const p of r.points) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   Object.assign(vueCarte, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, rayon: Math.max(x1 - x0, z1 - z0) / 2 + 650 });
 }
+/** Point du monde sous un point de la toile, au cadrage du moment : jamais celui d'un ancien dessin, sinon un appui après un zoom part ailleurs. */
+export function ecranVersMonde(vue: { x: number; z: number; rayon: number; zoom: number }, W: number, H: number, px: number, py: number) {
+  const e = (Math.min(W, H) * vue.zoom) / (2 * vue.rayon); return { x: (px - W / 2) / e + vue.x, z: (py - H / 2) / e + vue.z };
+}
+/** Boutons de la carte : agrandit ou réduit autour du centre, `0` : toute la carte. Avec un point, s'y centre en vue rapprochée. */
+export function cadrerVue(facteur: number, sur?: { x: number; z: number }) {
+  const v = vueCarte, c = v.carte; if (!c) return;
+  if (!facteur) { v.carte = null; cadrerCarte(c); }
+  else v.zoom = borne(v.zoom * facteur, 1, 24);
+  if (sur) { v.x = sur.x; v.z = sur.z; v.zoom = Math.max(v.zoom, Math.min(24, v.rayon / 1100)); }
+  redessinerCarte?.();
+}
 const TEINTES_BIOME: Record<string, string> = { mer: "#184163", cote: "#8fae62", plaine: "#6a9145", foret: "#3c6936", canyon: "#b56c46", montagne: "#7b7872", neige: "#e7edf4", vide: "#2b333e" };
 /** Relief de la carte, par cases de `pas` pixels ; les cases voisines de même nature sont peintes d'un seul trait. */
 function peindreBiomes(c: CanvasRenderingContext2D, carte: Carte, W: number, H: number, pas: number, X: (px: number) => number, Z: (py: number) => number) {
@@ -1196,7 +1208,7 @@ function ecouterCarte(canvas: HTMLCanvasElement) {
   };
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); agrandir(Math.exp(-borne(e.deltaY, -200, 200) * 0.002), e.clientX, e.clientY); redessiner(); }, { passive: false });
   let saisi = -1; // doigt qui tient le repère
-  const monde = (e: PointerEvent) => { const { r, e: k } = echelle(); return { x: (e.clientX - r.left - r.width / 2) / k + v.x, z: (e.clientY - r.top - r.height / 2) / k + v.z }; };
+  const monde = (e: PointerEvent) => { const { r } = echelle(); return ecranVersMonde(v, r.width, r.height, e.clientX - r.left, e.clientY - r.top); };
   canvas.addEventListener("pointerdown", (e) => {
     if (!doigts.size) bouge = 0;
     doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1455,11 +1467,6 @@ export function dessinerGrandeCarte(
 
   return (clientX: number, clientY: number) => {
     const r = canvas.getBoundingClientRect();
-    const lx = (clientX - r.left) * dpr;
-    const ly = (clientY - r.top) * dpr;
-    return {
-      x: (lx - cx) / scale + offX,
-      z: (ly - cy) / scale + offZ,
-    };
+    return ecranVersMonde(vueCarte, r.width, r.height, clientX - r.left, clientY - r.top);
   };
 }

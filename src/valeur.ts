@@ -127,6 +127,14 @@ export const coutHopital = (metres: number, credits: number) => Math.min(credits
 
 /** Dépannage : forfait de prise en charge, puis prix au kilomètre de route jusqu'au garage. */
 export const REMORQUAGE = { forfait: 80, parKm: 15 };
+/** Remise sur la route sans aller au garage : déplacement, treuil selon l'éloignement de la route, relevage d'un véhicule couché, carburant d'appoint. */
+export const SUR_PLACE = { forfait: 45, parMetre: 1.2, treuilMax: 90, relevage: 35, appoint: 25 };
+/** `ecart` : mètres entre le véhicule et le bord de la route. */
+export function coutSurPlace(ecart: number, couche: boolean, appoint: boolean, assurance: Assurance, credits: number, d: Difficulte): number {
+  const p = SUR_PLACE.forfait + Math.min(SUR_PLACE.treuilMax, Math.max(0, ecart) * SUR_PLACE.parMetre) + (couche ? SUR_PLACE.relevage : 0);
+  // L'assurance couvre l'intervention, jamais le carburant.
+  return Math.max(0, Math.min(credits, Math.round(((p * ASSURANCES[assurance].remorquage + (appoint && assurance !== "gratuit" ? SUR_PLACE.appoint : 0)) * DIFFICULTES[d].casse) / 5) * 5));
+}
 export function coutRemorquage(metres: number, assurance: Assurance, credits: number, d: Difficulte, remise = 1): number {
   return Math.max(0, Math.min(credits, Math.round(((REMORQUAGE.forfait + (metres / 1000) * REMORQUAGE.parKm) * DIFFICULTES[d].casse * ASSURANCES[assurance].remorquage * remise) / 5) * 5));
 }

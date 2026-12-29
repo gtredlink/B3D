@@ -311,6 +311,8 @@ export class TraficCircuit {
     // S'il file vers l'extérieur de la piste, il se rattrape plus fermement, toujours dans la limite des pneus.
     const large = ia.hors ? c.demi[i] + 1.15 : Math.max(0.1, c.demi[i] - o.dl - 0.12), L0 = this.ligneDe(k, i), but = borne(st.tenu ?? L0 + st.vise, -large, large) - L0, L1 = this.ligneDe(k, i + 1), tenu = st.tenu !== null, glisse = tenu ? (-(L1 - L0) / c.pas) * v : 0, ramene = tenu ? (-(L1 - 2 * L0 + this.ligneDe(k, i + this.n - 1)) / c.pas ** 2) * v * v : 0, file = !ia.hors && st.ev * (o.d + st.ev * 1.5) > 0 && Math.abs(o.d + st.ev * 1.5) > c.demi[i], reste = file ? Math.max(4, adh * 0.6) : Math.max(0.5, Math.min(2.8, Math.sqrt(Math.max(0, adh * adh - lat * lat)) * 0.45)), w = v < 4 ? 0.6 : tenu ? 1.9 : 1.5, pris = v * v * t.k[i] + G * P.devers, fa = borne(ramene + borne(w * w * (but - st.e) - 2 * w * (st.ev - glisse), -reste, reste), Math.min(0, -adh - pris), Math.max(0, adh - pris));
     st.ev = v < 0.4 ? 0 : borne(st.ev + fa * dt, -0.16 * v, 0.16 * v); st.e += st.ev * dt;
+    // Écarté de sa trajectoire quand celle-ci change de bord : il longe le vibreur au lieu de finir dans l'herbe.
+    if (!ia.faute && !ia.hors) { const bord = c.demi[i] + 1.1; const d = L0 + st.e; if (Math.abs(d) > bord) st.e -= Math.sign(d) * Math.min(Math.abs(d) - bord, 0.16 * v * dt); }
     const moyen = (v + o.vit) / 2, s = o.s + (Math.sqrt(Math.max(0, moyen * moyen - st.ev * st.ev)) * dt) / Math.max(0.5, 1 - P.courbure * o.d);
     o.s = s >= this.longueur ? s - this.longueur : s; st.i = this.rang(o.s); this.situer(k, dt);
   }

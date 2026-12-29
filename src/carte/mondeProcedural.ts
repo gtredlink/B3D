@@ -16,7 +16,7 @@ import { obstaclesGarage, type Garage } from "../garage.ts";
 import { MOTOS } from "../motos.ts";
 import { VOITURES_EN_VENTE } from "../voitures.ts";
 import { tenue, terrainDe } from "../physique/terrains.ts";
-import { implanter, implanterTardifs } from "./implantations.ts";
+import { equilibrer, implanter, implanterTardifs } from "./implantations.ts";
 import { creerTerresNouvelles, DEMI_TERRES_NOUVELLES, EQUIPEMENTS_LOINTAINS, tracerTerresNouvelles, type TraceLointain } from "./terresNouvelles.ts";
 import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../lieux.ts";
 import { amenagerAutoroutes, RIVE_AUTOROUTE, SURLARGEUR } from "./autoroutes.ts";
@@ -1840,6 +1840,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     for (const g of garages) g.propre ??= "ad";
     concessions.push(...implanterSur(routesLoin, succursales(vendeurs), longueurLoin / 1000));
   }
+  equilibrer(garages, [...routesAvant, ...(lointain ? routesLoin : [])]);
   habillerGarages(garages, false); marquerAnciennes(garages, batiments);
   // Le monde existant est complet : les petites routes s'y greffent sans rien pouvoir déplacer.
   if (maille) {

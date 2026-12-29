@@ -91,6 +91,7 @@ const MODELES: Record<string, Part> = {
   swift: { optique: "felin", feu: "lame", calandre: "nid", jante: "multi", pneu: 0.195, montantNoir: true, becquet: true, echappement: "double" },
   mx: { optique: "escamotable", feu: "ovale", calandre: "ovale", jante: "multi", pneu: 0.195, echappement: "simple" },
   brise: { optique: "lame", feu: "lame", calandre: "ovale", jante: "multi", pneu: 0.215, echappement: "double" },
+  sorano2000: { optique: "amande", feu: "rond", calandre: "basse", jante: "cinq", pneu: 0.215, echappement: "double", becquet: false },
   riviera: { optique: "lame", feu: "lame", calandre: "large", jante: "multi", pneu: 0.255, echappement: "quad" },
   criquet: { optique: "escamotable", feu: "rond", calandre: "ovale", jante: "multi", pneu: 0.19, echappement: "lateral" },
   citadine: { optique: "rect", feu: "vertical", calandre: "fine", jante: "fourche", pneu: 0.195, echappement: "simple", becquet: false },

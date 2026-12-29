@@ -2,6 +2,7 @@
  * Garages AD supplémentaires et concessions, posés une fois tout le reste du monde en place : rien d'existant ne bouge.
  * Aucun identifiant de route ici : villes, axes et nombres se déduisent du monde, donc une carte plus grande se remplit d'elle-même.
  */
+import type { IdEnseigne } from "../enseignes.ts";
 import { type Concession, PARCELLE, type Vendeur } from "../concessions.ts";
 import type { Garage } from "../garage.ts";
 import type { LieuTaxi } from "../lieux.ts";
@@ -32,6 +33,34 @@ const GABARIT_AD: Gabarit = { plat: 20, biseau: 18, profondeur: 11.4, axe: 8, fo
 const gabaritDe = (g: "voiture" | "moto"): Gabarit => { const P = PARCELLE[g]; return { plat: P.plat, biseau: P.biseau, profondeur: P.profondeur, axe: P.axe, fond: P.profondeur + 4 - P.axe, courbure: 0.003, pente: 0.03, rayon: Math.hypot(P.plat / 2 + 2, P.profondeur / 2) }; };
 /** Un garage AD pour tant de kilomètres de routes. */
 export const KM_PAR_AD = 4.6;
+
+/** Part des garages auto laissée au réseau AD : majoritaire, sans être seul partout. */
+export const PART_AD = 0.62;
+/** Pas de route bitumée à plus de tant de mètres d'un garage AD (à vol d'oiseau). */
+const PORTEE_AD = 3200;
+const INDEPENDANTS: readonly (readonly [IdEnseigne, string])[] = [["boulon", "Mécanique générale"], ["virage", "Carrosserie"], ["douze", "Dépannage"], ["bielle", "Anciennes et modernes"]];
+
+/**
+ * Une fois tout posé, passe des garages AD ajoutés aux indépendants, là où le réseau est le plus serré : aucun bâtiment ne bouge.
+ * Chaque indépendant va le plus loin possible de ses confrères de même enseigne.
+ */
+export function equilibrer(garages: readonly Garage[], routes: readonly TronconRoute[]) {
+  const D = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z), autos = garages.filter((g) => g.propre !== "moto" && g.propre !== "fracas");
+  let ad = autos.filter((g) => g.propre === "ad"); const but = Math.max(Math.ceil(autos.length * PART_AD), Math.floor(garages.length / 2) + 1, 20);
+  const bords = routes.filter((r) => r.surface === "bitume").flatMap((r) => r.points.filter((_, i) => i % 10 === 0)).map((p) => ({ p, n: ad.filter((g) => D(g, p) < PORTEE_AD).length }));
+  while (ad.length > but) {
+    let choix: Garage | null = null, serre = Infinity;
+    for (const g of ad) {
+      if (!g.id.startsWith("gar-ad-")) continue;
+      const d = Math.min(...ad.map((h) => (h === g ? Infinity : D(g, h)))) + 0.5 * Math.max(0, 3000 - Math.min(...autos.map((h) => (h.propre === "ad" ? Infinity : D(g, h)))));
+      if (d < serre && bords.every((b) => b.n > 1 || D(g, b.p) >= PORTEE_AD)) { serre = d; choix = g; }
+    }
+    if (!choix) break;
+    const c = choix, loin = (e: IdEnseigne) => Math.min(20000, ...autos.filter((g) => g.propre === e).map((g) => D(g, c))) - 1500 * autos.filter((g) => g.propre === e).length;
+    const [e, specialite] = INDEPENDANTS.reduce((a, b) => (loin(b[0]) > loin(a[0]) ? b : a));
+    c.propre = e; c.specialite = specialite; ad = ad.filter((g) => g !== c); for (const b of bords) if (D(c, b.p) < PORTEE_AD) b.n--;
+  }
+}
 
 const lieuDe = (r: TronconRoute) => { const b = r.nom.replace(/^(Route|Rue|Avenue|Voie|Chemin|Boulevard|Bretelle) (de la |de l'|des |du |de |d')?/i, ""); return (b.charAt(0).toUpperCase() + b.slice(1)).replace(/ *\(.*\)/, ""); };
 

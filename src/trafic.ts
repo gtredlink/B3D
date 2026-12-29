@@ -38,7 +38,7 @@ export const TYPES: Gabarit[] = [
   auto("gti7", 4, 26, 2.2), auto("tarn32", 0.5, 27, 2.5), auto("gti", 0.8, 27, 2.6), auto("shizuku", 1.5), auto("shizuku_r", 0.5), auto("ambassade", 4), auto("berline_l6", 4, 27, 2.2), auto("eclair_sr", 4, 26, 2.4), auto("arc_perf", 0.6, 27, 2.6), auto("quadri", 0.35, 28, 2.6), auto("altair", 0.4, 28, 2.6),
   auto("yamaneko", 7), auto("massif", 6), auto("nordmark", 2, 25, 2.0), auto("eclair_y", 4, 26, 2.2), auto("foudre_x", 0.3, 27, 2.4), auto("fjord", 5), auto("abisko", 0.5, 27, 2.4), auto("tribu", 5, 24, 1.5), auto("avant_rs", 0.35, 28, 2.6),
   auto("facteur", 6, 23, 1.4), auto("atelier", 5, 22, 1.3), auto("baroudeur", 1, 25, 2), auto("mulet", 2, 23, 1.4), auto("4x4", 2, 23, 1.6),
-  auto("berlinette250", 0.4, 28, 2.7), auto("braise", 0.8, 26, 2.3), auto("solvik", 0.35, 24, 1.7), auto("fleuret430", 0.08, 29, 3.0), auto("sylphe", 0.2, 26, 2.3), auto("alcyon", 0.12, 28, 2.8), auto("bramwell_s", 0.08, 29, 2.9), auto("belgrave", 0.1, 28, 2.8), auto("tirreno_s", 0.08, 28, 2.7), auto("sirio_v6", 0.04, 30, 3.0), auto("mx", 2, 26, 2.2), auto("brise", 1, 26, 2.2), auto("coupe", 2, 27, 2.4), auto("isar343", 0.6, 28, 2.7), auto("kitsune_240", 0.15, 26, 2.2), auto("gt3rs", 0.2, 29, 3), auto("heritage", 0.15, 28, 2.8), auto("belcanto", 0.08, 29, 3), auto("cantata", 0.02, 28, 2.7),
+  auto("berlinette250", 0.4, 28, 2.7), auto("braise", 0.8, 26, 2.3), auto("solvik", 0.35, 24, 1.7), auto("fleuret430", 0.08, 29, 3.0), auto("sylphe", 0.2, 26, 2.3), auto("alcyon", 0.12, 28, 2.8), auto("bramwell_s", 0.08, 29, 2.9), auto("belgrave", 0.1, 28, 2.8), auto("tirreno_s", 0.08, 28, 2.7), auto("sirio_v6", 0.04, 30, 3.0), auto("mx", 2, 26, 2.2), auto("brise", 1, 26, 2.2), auto("sorano2000", 0.08, 28, 2.5), auto("coupe", 2, 27, 2.4), auto("isar343", 0.6, 28, 2.7), auto("kitsune_240", 0.15, 26, 2.2), auto("gt3rs", 0.2, 29, 3), auto("heritage", 0.15, 28, 2.8), auto("belcanto", 0.08, 29, 3), auto("cantata", 0.02, 28, 2.7),
   // Hybrides : courantes en ville, et la plupart des taxis.
   auto("kotori", 6, 24, 1.8), auto("hayama", 5), auto("minato", 3), auto("shizuku2", 2, 24, 1.7), auto("shizuku3", 3, 25, 1.8), auto("kazoku", 2, 24, 1.7),
   auto("minato", 2, 25, 1.8, true), auto("shizuku2", 0.8, 24, 1.7, true), auto("shizuku3", 1.4, 25, 1.8, true), auto("shizuku", 0.3, 25, 1.8, true), auto("kazoku", 1, 24, 1.7, true), auto("taxi_diesel", 0.8, 25, 1.9, true), auto("taxi_elec", 0.8, 25, 1.9, true),
@@ -47,7 +47,7 @@ export const TYPES: Gabarit[] = [
   { nom: "un camion", modele: "porteur", part: 4, L: 7.6, l: 2.35, h: 3.1, m: 8500, vmax: 19, accel: 0.7, puissance: 162e3, lourd: true },
   { nom: "un bus", modele: "bus", part: 3, L: 10.6, l: 2.5, h: 3.05, m: 11500, vmax: 18, accel: 0.8, puissance: 210e3, lourd: true },
   { nom: "un camping-car", modele: "campingcar", part: 2, L: 6.6, l: 2.25, h: 2.9, m: 3400, vmax: 20, accel: 0.9, puissance: 103e3 },
-  deuxRoues("mesange_mt", 3), deuxRoues("chamois1200", 3), deuxRoues("mono125", 3, 1.8), deuxRoues("alouette350", 2, 2), deuxRoues("gt", 2), deuxRoues("supersport600", 2, 3.2), deuxRoues("renard390", 1.0, 2.3), deuxRoues("gipfel990", 0.25, 2.8), deuxRoues("loup1290", 0.1, 3.2),
+  deuxRoues("mesange_mt", 3), deuxRoues("nagare560", 4, 2.3), deuxRoues("milan900", 3.5, 3.0), deuxRoues("courlis500", 3, 2.2), deuxRoues("luchs1200", 1.5, 2.9), deuxRoues("chamois1200", 3), deuxRoues("mono125", 3, 1.8), deuxRoues("alouette350", 2, 2), deuxRoues("gt", 2), deuxRoues("supersport600", 2, 3.2), deuxRoues("renard390", 1.0, 2.3), deuxRoues("gipfel990", 0.25, 2.8), deuxRoues("loup1290", 0.1, 3.2),
   // Tournées de livraison du réseau AD : peu courantes, l'ancienne fourgonnette encore moins.
   { ...auto("emissaire", 3, 24, 1.5), nom: "un fourgon AD", livree: true }, { ...auto("emissaire_elec", 2, 24, 1.6), nom: "un fourgon AD électrique", livree: true }, { ...auto("musette", 0.6, 21, 1.1), nom: "une vieille fourgonnette AD", livree: true },
   // Vus seulement sur le circuit (`traficCircuit.ts`) : jamais tirés sur route.
@@ -642,6 +642,9 @@ export class TraficReseau {
     o.sens = choix.sens; st.route = choix.route; st.s = choix.s; st.voie = choix.voie;
     o.d = this.decalage(st.route, st.voie);
     o.vit = Math.min(this.vitesseConseillee(i, o, st) * 0.92, Math.max(3, mieux * 0.35));
+    // Posé devant un feu déjà orange ou rouge : à une allure qui permet de s'arrêter, sinon il le grillerait.
+    const n = this.noeudFin(st.route, o.sens), feu = n === undefined ? null : this.feuDevant(o, st, n);
+    if (feu && feu !== "vert") o.vit = Math.min(o.vit, Math.sqrt(5 * Math.max(0, this.ligne(st.route, o.sens) - st.s - o.dL)));
     this.choisirSortie(o, st);
     this.situer(o, st);
   }

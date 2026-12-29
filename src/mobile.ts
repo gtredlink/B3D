@@ -59,6 +59,22 @@ function projeterGravite(ux: number, uy: number, uz: number, ecranAngle: number)
 }
 
 /**
+ * Filtre d'un angle tenu à la main : très calme quand la main ne fait que trembler, presque sans retard sur un vrai geste.
+ * La coupure (Hz) part de `repos` et monte de `geste` par degré par seconde de mouvement réel, lui-même lissé.
+ */
+export class LisseurMain {
+  v = 0; private allure = 0; private brut = 0; private neuf = true; private repos: number; private geste: number;
+  constructor(repos: number, geste: number) { this.repos = repos; this.geste = geste; }
+  suivre(x: number, dt: number): number {
+    if (dt <= 0) return this.v;
+    if (this.neuf) { this.neuf = false; this.v = this.brut = x; return x; }
+    const k = (hz: number) => 1 - Math.exp(-2 * Math.PI * hz * dt);
+    this.allure += ((x - this.brut) / dt - this.allure) * k(1.5); this.brut = x;
+    return (this.v += (x - this.v) * k(this.repos + this.geste * Math.abs(this.allure)));
+  }
+}
+
+/**
  * Calcule l'inclinaison latérale de volant (degrés, -90..+90) depuis beta/gamma
  * via le vecteur vertical en repère appareil (sans saut à 90° / gimbal lock).
  */
@@ -157,7 +173,6 @@ export class ControleMobile {
   angleBrut = 0; // degrés
   angleNeutre = 0;
   directionCourante = 0; // -1..1 filtré (affiché dans le HUD / menu)
-  private angleFiltre = 0;
   readonly sources: Record<NomSource, Source> = { orientation: sourceVide(), gravite: sourceVide(), capteur: sourceVide() };
   sourceActive: NomSource | null = null;
   private generique: { start(): void; stop(): void } | null = null;
@@ -328,7 +343,6 @@ export class ControleMobile {
 
   private surRotation = () => {
     this.angleNeutre = 0;
-    this.angleFiltre = 0;
     this.directionCourante = 0;
     this.ignorerRotation = false;
   };
@@ -446,7 +460,6 @@ export class ControleMobile {
 
     // Garde l'horizon (0°) comme neutre par défaut : aucun décalage si le téléphone bouge au clic sur Rouler.
     this.angleNeutre = 0;
-    this.angleFiltre = 0;
     this.directionCourante = 0;
     // « actif » seulement à la première mesure reçue : d'ici là, les flèches tactiles restent affichées.
     if (!this.recuCapteur) this.capteurEtat = "attente";
@@ -466,30 +479,27 @@ export class ControleMobile {
 
   calibrer() {
     this.angleNeutre = this.angleBrut;
-    this.angleFiltre = 0;
     this.directionCourante = 0;
   }
 
   /** Inclinaison réelle du téléphone par rapport au neutre, rad, positive quand on penche à droite ; 0 sans capteur actif. */
-  get penche() { return this.utiliseAccelero && this.capteurEtat === "actif" ? borne(((this.angleLisse - this.angleNeutre) * Math.PI) / 180, -1, 1) : 0; }
+  get penche() { return this.utiliseAccelero && this.capteurEtat === "actif" ? borne(((this.vueLisse.v - this.angleNeutre) * Math.PI) / 180, -1, 1) : 0; }
   /** Option : la vue compense l'inclinaison du téléphone et l'horizon reste de niveau. */
   horizonFixe = false;
-  private angleLisse = 0;
+  /** Main qui tremble : la direction se calme, l'image davantage encore. Le dosage, lui, ne change pas. */
+  private mainLisse = new LisseurMain(1, 0.1);
+  private vueLisse = new LisseurMain(0.5, 0.05);
   /** Degrés d'écart à la position neutre, dans le sens choisi. */
-  private ecartNeutre() { return (this.angleBrut - this.angleNeutre) * (this.inverser ? -1 : 1); }
+  private ecartNeutre(angle = this.angleBrut) { return (angle - this.angleNeutre) * (this.inverser ? -1 : 1); }
 
   directionAccelero(dt: number): number {
     if (!this.utiliseAccelero) {
       this.directionCourante = 0;
       return 0;
     }
-    this.angleLisse += (this.angleBrut - this.angleLisse) * (1 - Math.exp(-18 * dt));
-    const cible = doserInclinaison(this.ecartNeutre(), this.sensibilite);
-    // Un tremblement est lissé, un vrai geste passe presque sans retard.
-    const vif = borne(Math.abs(cible - this.angleFiltre) / 0.12, 0, 1);
-    this.angleFiltre += (cible - this.angleFiltre) * (1 - Math.exp(-(16 + 54 * vif) * dt));
-    this.directionCourante = this.angleFiltre;
-    return this.angleFiltre;
+    this.vueLisse.suivre(this.angleBrut, dt);
+    this.directionCourante = doserInclinaison(this.ecartNeutre(this.mainLisse.suivre(this.angleBrut, dt)), this.sensibilite);
+    return this.directionCourante;
   }
 
   /** Instantané instantané (sans filtre temporel) pour la jauge d'inclinaison du menu. */

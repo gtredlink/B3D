@@ -52,6 +52,7 @@ const PARTICULIERS: Record<string, Reglage> = {
   bourdon: { type: "arc", l: 0.156, vif: "#e8433a", te: "alu" },
   vagabonde: { type: "rond1", cerclage: "noir", aiguille: "#ffcf3a" },
   autour: { type: "barre", vif: "#f4f4f4", bouchons: 0xc79a3c },
+  milan900: { type: "barre", l: 0.132, h: 0.074, vif: "#6de046", bouchons: 0x3b8f28, y: 0.112, z: -0.088 },
   // Sportives.
   moineau: { ...POSITIF, type: "aiguille", y: 0.112, cadran: "#d9dad6", trait: "#1d1a16", aiguille: "#c4271b" },
   supersport600: { ...NEGATIF, type: "aiguille", bouchons: 0x2a5bd0 },
@@ -89,6 +90,8 @@ const PARTICULIERS: Record<string, Reglage> = {
   gt: { ...NEGATIF, type: "mixte", cerclage: "alu", fond: "#0c1a2a" },
   cigogne: { type: "mixte", cerclage: "chrome", l: 0.240, h: 0.074, vif: "#e9c37a" },
   grue: { type: "barre", y: 0.183, l: 0.178, h: 0.1, vif: "#ff5648" },
+  nagare560: { type: "barre", l: 0.178, h: 0.095, vif: "#4aa8ff", visiere: true, y: 0.165, z: -0.095 },
+  courlis500: { ...NEGATIF, type: "lcd", l: 0.132, h: 0.072, y: 0.155, z: -0.095, visiere: true },
   // Monos sportifs et tout-terrain.
   supermotard: { ...POSITIF, type: "lcd", l: 0.104, h: 0.06, fond: "#c2a86a" },
   gerboise: { ...POSITIF, type: "lcd", l: 0.104, h: 0.06 },
@@ -108,6 +111,7 @@ const PARTICULIERS: Record<string, Reglage> = {
   fleetway: { type: "rond2", cerclage: "alu", cadran: "#16181c" },
   brightway: { type: "rond2", cerclage: "chrome", cadran: "#1c1d20" },
   merle: { ...IVOIRE, type: "rond2", cerclage: "noir", cadran: "#d9dad6" },
+  luchs1200: { type: "rond2", cerclage: "chrome", cadran: "#15171b", l: 0.176, h: 0.086, te: "alu", bouchons: 0xc99c38 },
   trail: { type: "rond1", cerclage: "alu" },
   custom: { type: "rond1", cerclage: "chrome", aiguille: "#ff7a2e" },
   coyote: { type: "rond1", cerclage: "noir", l: 0.098, h: 0.098, aiguille: "#f3f5f7" },

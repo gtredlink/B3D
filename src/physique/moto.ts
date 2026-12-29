@@ -102,6 +102,7 @@ export class Moto implements Vehicule {
   chocSol = 0;
   private boite = new BoiteAuto();
   private dtBoite = 0;
+  private ratioCvt = 1;
   /** Niveaux de récupération des motos électriques. */
   readonly energie;
   readonly electronique;
@@ -111,6 +112,7 @@ export class Moto implements Vehicule {
     this.energie = creerEnergie("moto", fiche);
     this.electronique = electroniqueDe("moto", fiche.id);
     this.pilote = new Pilote(fiche);
+    this.ratioCvt = fiche.variateur ?? 1;
     const c = fiche.couple, max = Math.max(...c.map(([, n]) => n));
     // Inutile de monter plus haut que le régime qui suffit à lever la roue avant.
     const assez = Math.min(0.95 * max, (1.05 * G * (fiche.masse + fiche.pilote) * fiche.rayonArriere) / (0.94 * this.demult(1)));
@@ -191,14 +193,18 @@ export class Moto implements Vehicule {
     this.chute = false; this.raisonChute = ""; this.tempsChute = 0;
     this.recul = this.freinRelache = false; this.arret = this.poussee = 0;
     this.rapport = 1;
-    if (vitesse > 1) {
+    if (f.variateur) {
+      const wBase = f.primaire * f.rapports[0] * f.finale;
+      this.ratioCvt = vitesse > 1 ? borne(((f.ralenti + 0.52 * (f.rupteur - f.ralenti)) / RPM) / Math.max(this.roueAr, 1) / wBase, 1, f.variateur) : f.variateur;
+      this.moteur = Math.max(f.ralenti / RPM, this.roueAr * this.demult(1));
+    } else if (vitesse > 1) {
       while (this.rapport < f.rapports.length && this.roueAr * this.demult(this.rapport) * RPM > f.rupteur * 0.57) this.rapport++;
       this.moteur = Math.max(f.ralenti / RPM, this.roueAr * this.demult(this.rapport));
     } else this.moteur = f.ralenti / RPM;
   }
 
   demult(r: number) {
-    return r === 0 ? 0 : this.fiche.primaire * this.fiche.rapports[r - 1] * this.fiche.finale;
+    return r === 0 ? 0 : this.fiche.primaire * this.fiche.rapports[r - 1] * this.fiche.finale * (this.fiche.variateur ? this.ratioCvt : 1);
   }
 
   /** Passage demandé par le pilote. En automatique, la boîte le respecte quelques secondes. */
@@ -241,7 +247,7 @@ export class Moto implements Vehicule {
   }
 
   pas(cmd: Commandes, sol: LecteurSol, dt = PAS) {
-    if (this.fiche.electrique && cmd.embrayage) cmd = { ...cmd, embrayage: 0 }; // moteur en prise directe : pas d'embrayage à tirer
+    if ((this.fiche.electrique || this.fiche.variateur) && cmd.embrayage) cmd = { ...cmd, embrayage: 0 }; // moteur en prise directe ou variateur : pas d'embrayage à tirer
     const demande = cmd; cmd = this.pousserAuPied(cmd, dt);
     // À l'arrêt, le pilote garde le pied sur le frein : la moto ne repart pas toute seule dans la pente.
     if (cmd === demande && this.aides.equilibre && cmd.gaz < 0.02 && Math.abs(this.u) < 0.7 && cmd.freinArriere < 0.6) cmd = { ...cmd, freinArriere: 0.6, freinAvant: Math.max(cmd.freinAvant, 0.25) };
@@ -511,6 +517,12 @@ export class Moto implements Vehicule {
     const f = this.fiche;
     if (this.coupure > 0) this.coupure -= dt;
     if (this.attente > 0) this.attente -= dt;
+    if (f.variateur && !this.recul && this.rapport === 1) {
+      const wBase = f.primaire * f.rapports[0] * f.finale;
+      const cibleTr = melange(f.ralenti * 2.1, f.rupteur * 0.86, borne(cmd.gaz, 0, 1)) * melange(0.76, 1, lisse(4, 28, Math.abs(this.u)));
+      const cibleRatio = this.roueAr > 2 ? borne((cibleTr / RPM) / (this.roueAr * wBase), 1, f.variateur) : f.variateur;
+      this.ratioCvt += (cibleRatio - this.ratioCvt) * Math.min(1, dt * 6);
+    }
     const demult = this.demult(this.rapport);
     const entree = this.roueAr * demult;
 

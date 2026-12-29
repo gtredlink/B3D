@@ -53,6 +53,7 @@ export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<str
   moto: {
     triple: simple(2024, { min: 40, coupure: 35, rapport: 3 }), hayase900: simple(2025, { min: 40, coupure: 35, rapport: 3 }), gt: simple(2013), sportive: simple(2019),
     epervier: simple(2015), bourdon: simple(2021), chamois1200: simple(2013), mouflon: simple(2018), grue: simple(2020), loup1290: simple(2020, { min: 40, coupure: 35, rapport: 3 }),
+    nagare560: simple(2020, { min: 50, max: 140, coupure: 40 }), luchs1200: simple(2021),
     mammouth: simple(2023), hibou: simple(2016), circaete: simple(2021), aspic: simple(2017), busard: simple(2021, { min: 31, rapport: 2 }), cigogne: simple(2001),
     electrique: simple(2019), energica: simple(2018),
     gerfaut: adaptatif(2021, { max: 160 }),

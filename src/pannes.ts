@@ -14,24 +14,30 @@ export function elecsDe(genre: Genre, id: string): Elec[] {
   return LISTE_ELECS.filter((k) => la[k]);
 }
 
-/** Pannes pour 1000 km d'usure : nulles au début de la vie de l'élément, 1 % à sa durée de vie moyenne, 6 % au plus ensuite. */
-export const tauxPanne = (c: Carnet, k: Elec) => Math.min(0.06, 0.012 * Math.max(0, (c.elec[k].use - 0.4) / 0.6) ** 2);
+/**
+ * Pannes pour 1000 km roulés : nulles au début de la vie de l'élément, 0,7 à sa durée de vie moyenne, 2 au plus ensuite.
+ * Bien plus que dans la réalité (environ 60 fois) : on ne roule que quelques centaines de kilomètres par partie, et un véhicule fatigué doit se faire sentir.
+ * Mesure : `.reprise/banc-economie.mts`.
+ */
+export const tauxPanne = (c: Carnet, k: Elec) => Math.min(2, 0.7 * Math.max(0, (c.elec[k].use - 0.4) / 0.6) ** 2);
 /** Gravité d'un organe en retard d'entretien, de 0 à l'échéance à 1 à deux fois l'intervalle. */
 export const retard = (c: Carnet, k: Organe) => Math.min(1, Math.max(0, c.use[k] - 1));
 /** Risque d'ennui, électronique et mécanique : sert à comparer deux véhicules. */
-export const risque = (c: Carnet, elecs: readonly Elec[]) => elecs.reduce((s, k) => s + tauxPanne(c, k) + (c.elec[k].mal > 0 ? 0.1 : 0), 0) + LISTE_ORGANES.reduce((s, k) => s + 0.1 * retard(c, k), 0);
-/** Kilomètres d'usure entre les premiers ratés et la panne franche. */
-const KM_RATES = 2500;
+export const risque = (c: Carnet, elecs: readonly Elec[]) => elecs.reduce((s, k) => s + tauxPanne(c, k) / 58 + (c.elec[k].mal > 0 ? 0.1 : 0), 0) + LISTE_ORGANES.reduce((s, k) => s + 0.1 * retard(c, k), 0);
+/** Kilomètres d'usure entre les premiers ratés et la panne franche : le temps de rejoindre un garage. */
+const KM_RATES = 60;
+/** L'usure accélérée vieillit plus vite, mais ne multiplie pas les pannes au-delà. */
+const FOIS_PANNES = 3;
 
 /** Vieillit l'électronique et tire les pannes. Rend l'élément qui vient de lâcher, s'il y en a un. */
 export function vieillir(c: Carnet, metres: number, genre: Genre, fois: number, elecs: readonly Elec[], h: () => number = Math.random, fiab = 1): Elec | null {
-  const km = (metres / 1000) * fois; let neuve: Elec | null = null;
+  const km = (metres / 1000) * fois, kmPannes = (metres / 1000) * Math.min(fois, FOIS_PANNES); let neuve: Elec | null = null;
   if (!(km > 0)) return null;
   for (const k of LISTE_ELECS) {
     const e = c.elec[k]; e.use = Math.min(3, e.use + km / ELECS[k][genre]);
     if (!elecs.includes(k)) continue;
-    if (e.mal > 0) e.mal = Math.min(1, e.mal + km / KM_RATES);
-    else { const t = tauxPanne(c, k) * fiab; if (t > 0 && h() < 1 - Math.exp((-t * km) / 1000)) { e.mal = 0.01; neuve = k; } }
+    if (e.mal > 0) e.mal = Math.min(1, e.mal + kmPannes / KM_RATES);
+    else { const t = tauxPanne(c, k) * fiab; if (t > 0 && h() < 1 - Math.exp((-t * kmPannes) / 1000)) { e.mal = 0.01; neuve = k; } }
   }
   return neuve;
 }

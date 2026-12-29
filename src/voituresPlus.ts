@@ -108,6 +108,11 @@ const MODELES: readonly Modele[] = [
   // --- Roadsters et cabriolets
   { ref: "COUPE", id: "brise", nom: "Soyo 2.0", categorie: "Cabriolet", architecture: "4 cyl 2.0 atmo • Propulsion", description: "Deux places, une tonne, cheveux au vent. Équilibre parfait.",
     ch: 184, masse: 1030, L: 3.92, l: 1.73, h: 1.23, emp: 2.31, roue: 0.305, visuel: { carrosserie: "cabriolet", couleur: 0x9a121c, jantes: ANTHRACITE }, plus: { emport: PETIT, passagers: 1 } },
+  { ref: "COUPE", id: "sorano2000", nom: "Sorano 2000", categorie: "Cabriolet", architecture: "4 cyl 2.0 16S atmo central avant • Propulsion", description: "Roadster deux places à moteur central avant : 4 cylindres 2.0 atmosphérique de 1 997 cm³ à deux profils de cames, 240 ch à 8 300 tr/min, 208 N·m à 7 500 tr/min, zone rouge à 9 000 tr/min, propulsion, boîte manuelle 6 et autobloquant.",
+    ch: 240, masse: 1260, L: 4.135, l: 1.750, h: 1.285, emp: 2.400, roue: 0.315, scx: 0.78, visuel: { carrosserie: "cabriolet", couleur: 0x969ea8, jantes: ALU },
+    plus: { doubleEmbrayage: false, turbo: undefined, voie: 1.490, ralenti: 900, zoneRouge: 9000, rupteur: 9200, inertieMoteur: 0.105,
+      rapports: [3.133, 2.045, 1.481, 1.161, 0.971, 0.811], marcheArriere: 2.800, finale: 4.756, autobloquant: 75, reservoir: 50, passagers: 1, emport: PETIT, prix: 37_500,
+      couple: [[0, 72], [1000, 118], [2000, 154], [3000, 174], [4000, 182], [4500, 184], [5200, 179], [5750, 174], [6100, 200], [6600, 204], [7500, 208], [8300, 203.1], [8800, 191], [9000, 184], [9200, 166], [9500, 95]] } },
   { ref: "BERLINE_L6", id: "riviera", nom: "Kurfürst V8 Cabriolet", categorie: "Cabriolet", architecture: "V8 4.0 Turbo • Propulsion", description: "Grand cabriolet pour longer la corniche au couchant.",
     ch: 503, masse: 1790, L: 4.75, l: 1.88, h: 1.40, emp: 2.84, grip: 1.05, finale: 0.88, visuel: { carrosserie: "cabriolet", couleur: 0x23406e, jantes: ALU }, plus: { emport: { tailleMax: "M", emplacements: 3, poidsMaxKg: 120 } } },
   { ref: "COUPE", id: "criquet", nom: "Criquet 2.0", categorie: "Cabriolet", architecture: "4 cyl 2.0 • Propulsion", description: "Un moteur, quatre roues, rien d'autre : 263 ch pour 530 kg.",

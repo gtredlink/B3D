@@ -167,4 +167,114 @@ const TWIN_INDIEN: PortraitMoto = {
 /** Repère du bloc-cylindres : pied sur le carter, légèrement couché vers l'avant. */
 function PENCHE(i: number) { return place([0, 0.52, -0.045], [i, 0, 0]); }
 
-export const CLASSIQUES: Record<string, PortraitMoto> = { mainate: MONO_INDIEN, rollier: TWIN_INDIEN };
+/** Roadster néo-rétro flat-twin 1 170 cm³ : fourche inversée dorée, jantes à rayons, réservoir bicolore aluminium brossé avec snorkel à droite, cylindres boxer ailettés, monobras cardan à droite et double mégaphone superposé à gauche. */
+const LUCHS1200: PortraitMoto = {
+  reglage: (G) => {
+    G.genre = "retro"; G.variante = "twin"; G.hs = 0.805; G.inv = true; G.rayons = true; G.disques = 2; G.rDisque = 0.16; G.disqueAr = true;
+    G.lAv = 0.12; G.lAr = 0.18; G.zQ = 0.89; G.hQ = 0.86; G.monobras = true; G.transmission = "cardan"; G.amortisseurs = 1;
+    G.bassin = [0.92, 0.32]; G.poignee = [0.35, 0.14, 0.12]; G.pied = [0.21, 0.39, 0.22];
+    G.C.cadre = NOIR; G.C.fourche = anodise(0xc49a3a); G.C.jante = NOIRVERNIS; G.janteAr = NOIRVERNIS; G.C.ressort = NOIR;
+    G.retros = { rond: true, h: 0.16 };
+    G.teintes = { frette: GRAPHITE, etrier: matiere(0x282a2f, 0.4, 0.5), bras: matiere(0x222429, 0.45, 0.5), couronne: NOIR, platine: ARGENT, fourreau: matiere(0x1f2126, 0.42, 0.5) };
+  },
+  gardeBoue: (o) => gardeBoueCourt(o, NOIRVERNIS, 0.52, 1.05, 0.06, 0.62),
+  moteur: (o) => {
+    const { F } = o;
+    // Carter central nervuré du boxer montant haut sous le réservoir + boîte et carter frontal noir.
+    F.de(CARTER).galet([0.23, 0.34, 0.42], [0, 0.48, -0.04], [0, 0, 0], 0.036, 2);
+    F.de(NOIR).galet([0.2, 0.24, 0.16], [0, 0.47, -0.26], [0, 0, 0], 0.028, 2);
+    // Boîte de vitesses / embrayage et triangle de boîte à air remplissant l'espace sous la selle.
+    F.de(CARTER).galet([0.21, 0.22, 0.26], [0, 0.52, 0.16], [0, 0, 0], 0.03, 2);
+    F.de(NOIRMAT).galet([0.22, 0.2, 0.26], [0, 0.66, 0.08], [0, 0, 0], 0.024, 2);
+    F.de(matiere(0x18191c, 0.78, 0.3)).galet([0.19, 0.1, 0.03], [0, 0.66, -0.34], [-0.1, 0, 0], 0.008, 1);
+    // Deux gros cylindres à plat (boxer 1 170 cm³) dépassant franchement de part et d'autre.
+    for (const s of [-1, 1]) {
+      const x0 = s * 0.11, x1 = s * 0.31, zC = -0.14 + (s > 0 ? 0.015 : -0.015);
+      F.de(GRAPHITE).barre([x0, 0.44, zC], [x1, 0.43, zC], 0.088, 0.088, 16);
+      // Ailettes de refroidissement air/huile.
+      F.de(ARGENT);
+      for (let i = 0; i < 6; i++) {
+        const xi = x0 + (x1 - x0) * (0.2 + i * 0.12);
+        F.galet([0.007, 0.195, 0.205], [xi, 0.435, zC], [0, 0, 0], 0.003, 1);
+      }
+      // Couvre-culasse sculpté en aluminium brossé.
+      F.de(POLI).galet([0.065, 0.165, 0.195], [x1 + s * 0.025, 0.43, zC], [0, 0, 0], 0.024, 2);
+      F.de(NOIR).galet([0.024, 0.05, 0.14], [x1 + s * 0.058, 0.43, zC], [0, 0, 0], 0.01, 1);
+      // Pipe d'admission arrière.
+      F.de(MOULE).barre([s * 0.22, 0.47, zC + 0.08], [s * 0.16, 0.56, 0.08], 0.026, 0.024, 10);
+    }
+    return [[0.24, 0.35, -0.14], [-0.24, 0.35, -0.17]];
+  },
+  echappement: (o, ports) => {
+    const { F } = o, inox = matiere(0xb2a592, 0.26, 0.94);
+    for (const p of ports) {
+      const s = Math.sign(p[0]);
+      F.de(inox).tube([p, [s * 0.22, 0.26, -0.28], [s * 0.14, 0.21, -0.18], [s * 0.05, 0.20, 0.05], [-0.14, 0.24, 0.26]], 0.021, { n: 10, sub: 5, bouts: false });
+    }
+    // Double mégaphone titane/alu brossé superposé à GAUCHE (signature du roadster flat-twin).
+    const tit = matiere(0xb4b8be, 0.3, 0.9);
+    F.de(inox).tube([[-0.14, 0.24, 0.24], [-0.18, 0.31, 0.38]], 0.028, { n: 12, sub: 3 });
+    o.silencieux([-0.18, 0.31, 0.36], [-0.215, 0.43, 0.86], 0.036, 0.052, tit, { ex: 0.92, bout: NOIR });
+    o.silencieux([-0.18, 0.41, 0.38], [-0.215, 0.54, 0.85], 0.036, 0.05, tit, { ex: 0.92, bout: NOIR });
+    F.de(ARGENT).barre([-0.14, 0.56, 0.55], [-0.2, 0.48, 0.62], 0.009, 0.009, 6);
+  },
+  cadre: (o) => {
+    tubes(o, NOIR, [
+      [[0.045, 0.86, -0.42], [0.135, 0.68, -0.14], 0.016],
+      [[0.045, 0.78, -0.44], [0.135, 0.56, -0.22], 0.014],
+      [[0.135, 0.68, -0.14], [0.135, 0.68, 0.2], 0.015],
+      [[0.135, 0.68, 0.2], [0.115, 0.76, 0.52], 0.013],
+      [[0.115, 0.76, 0.52], [0.09, 0.81, 0.78], 0.011],
+      [[0.135, 0.54, 0.16], [0.11, 0.76, 0.5], 0.012],
+    ]);
+  },
+  tete: (o) => repere(o, "colonne", () => {
+    const { F, G } = o;
+    F.de(NOIRVERNIS).tube([[0, 0.885, -0.61], [0, 0.885, -0.56], [0, 0.89, -0.51], [0, 0.895, -0.475]], [0.095, 0.094, 0.076, 0.03], { n: 26, sub: 3, bouts: false });
+    o.phareRond([0, 0.885, -0.612], 0.095, NOIRVERNIS, CHROME, 0.82);
+    F.de(ARGENT); o.sym(() => {
+      F.barre([G.xT, 0.85, -0.48], [0.088, 0.88, -0.55], 0.011, 0.011, 8).barre([G.xT, 0.92, -0.5], [0.085, 0.91, -0.545], 0.009, 0.009, 8);
+      o.clignotant([G.xT + 0.012, 0.855, -0.48], [G.xT + 0.068, 0.858, -0.49], true);
+    });
+  }),
+  caisse: (o) => {
+    const { F, G } = o, { corps, accent } = G.C;
+    // Réservoir sculpté bicolore (noir vernis sur le dos, flancs aluminium brossé).
+    const RES: Volume = {
+      haut: [[-0.44, 0.875], [-0.36, 0.93], [-0.22, 0.97], [-0.08, 0.965], [0.05, 0.905], [0.14, 0.82]],
+      bas: [[-0.44, 0.815], [-0.28, 0.745], [-0.08, 0.735], [0.06, 0.745], [0.14, 0.76]],
+      large: [[-0.44, 0.09], [-0.34, 0.165], [-0.18, 0.19], [-0.04, 0.162], [0.06, 0.12], [0.14, 0.095]],
+      e: 2.7, wb: 0.78, wt: 0.65, ym: 0.42, n: 34, pas: 0.025,
+    };
+    const { S } = flanc(RES);
+    const G2: Surface = { axe: "x", sens: -1, h: (z, y) => -S.h(z, y), n: (z, y) => { const [a, b] = S.n(z, y); return [-a, -b]; } };
+    o.corps(corps, RES);
+    // Bouchon Monza chromé centré.
+    F.de(CHROME).tour([[0, 0.042], [0.014, 0.042], [0.02, 0.032], [0.022, 0]], { seg: 24, p: [0, 0.97, -0.18], rot: [0, 0, Math.PI / 2] });
+    // Flancs en aluminium brossé (décollés de 4 mm à droite, 8 mm à gauche pour éviter le z-fighting).
+    for (const [C, d0] of [[S, 0.0045], [G2, 0.0085]] as const) {
+      o.peau(accent, [[-0.36, 0.86], [-0.24, 0.91], [-0.08, 0.905], [0.04, 0.84], [0.09, 0.77], [-0.06, 0.752], [-0.26, 0.76]], C, { d: d0, pas: 0.032 });
+    }
+    // Écope d'admission effilée en aluminium brossé sur le flanc DROIT (signature asymétrique).
+    F.de(POLI).tube([[0.168, 0.805, -0.35], [0.192, 0.802, -0.22], [0.184, 0.79, -0.06]], [0.028, 0.036, 0.018], { n: 12, sub: 3, ex: 0.75 });
+    F.de(TROU).galet([0.036, 0.04, 0.016], [0.168, 0.806, -0.355], [0.04, 0.08, 0], 0.012, 1);
+
+    // Selle plate basse classique en cuir noir surpiqué.
+    o.assise([
+      [0.12, 0.74, 0.825, 0.09, 3.2],
+      [0.2, 0.725, 0.808, 0.125, 3.5, 0.9],
+      [0.34, 0.725, 0.805, 0.142, 3.6, 0.9],
+      [0.48, 0.735, 0.818, 0.14, 3.6, 0.9],
+      [0.62, 0.76, 0.838, 0.128, 3.4],
+      [0.78, 0.785, 0.85, 0.105, 3.2],
+      [0.86, 0.798, 0.84, 0.075, 3],
+    ]);
+    F.de(NOIRMAT).coque([[0.12, 0.66, 0.735, 0.105, 4], [0.46, 0.69, 0.76, 0.11, 4], [0.84, 0.76, 0.81, 0.075, 4]], { n: 14, sub: 2 });
+    // Feu arrière LED compact intégré sous la selle.
+    F.de(FEU).galet([0.095, 0.03, 0.028], [0, 0.812, 0.868], [0.22, 0, 0], 0.01, 2);
+    o.supportPlaque([0, 0.76, 0.8], [0, 0.62, 0.98], true);
+    return { stop: [0, 0.812, 0.885], stopTaille: [0.08, 0.022, 0.012] };
+  },
+};
+
+export const CLASSIQUES: Record<string, PortraitMoto> = { mainate: MONO_INDIEN, rollier: TWIN_INDIEN, luchs1200: LUCHS1200 };

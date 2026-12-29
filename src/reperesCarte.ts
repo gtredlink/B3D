@@ -3,7 +3,7 @@
  * Priorité : garages AD (toujours entiers), concessions (regroupées tant qu'elles se touchent), puis le reste, réduit à un point quand la place manque.
  */
 import type { Carte } from "./carte/types.ts";
-import { enseigneDe, estTuning } from "./enseignes.ts";
+import { enseigneDe, estTuning, meilleureRemise, operationAd } from "./enseignes.ts";
 import { dessinerPicto, GENRES, type GenreLieu } from "./lieux.ts";
 
 export type Calque = "ad" | "concessions" | "tuning" | "occasions" | "garages" | "stations" | "relais" | "taxi";
@@ -19,7 +19,7 @@ export const CALQUES: Record<Calque, { nom: string; teinte: string }> = {
 };
 export const calquesVisibles: Record<Calque, boolean> = { ad: true, concessions: true, tuning: true, occasions: true, garages: true, stations: true, relais: true, taxi: true };
 
-export interface Cible { x: number; z: number; nom: string; cap?: number; genre?: "voiture" | "moto"; lieu?: GenreLieu }
+export interface Cible { x: number; z: number; nom: string; cap?: number; genre?: "voiture" | "moto"; lieu?: GenreLieu; /** Opération en cours dans ce garage AD. */ promo?: boolean }
 export interface RepereCarte {
   calque: Calque;
   /** Centre affiché et position vraie, en pixels de toile. */
@@ -35,7 +35,7 @@ export interface VueReperes { X: (x: number) => number; Y: (z: number) => number
 /** Lieux de chaque calque. */
 export function ciblesDe(carte: Pick<Carte, "garages" | "stations" | "relais" | "lieux" | "concessions" | "parcs">): Record<Calque, Cible[]> {
   return {
-    ad: carte.garages.filter((g) => enseigneDe(g) === "ad").map((g) => ({ x: g.x, z: g.z, nom: g.nom, cap: g.cap, genre: "voiture" as const })),
+    ad: carte.garages.filter((g) => enseigneDe(g) === "ad").map((g) => { const o = operationAd(Date.now(), g.id), k = o ? 1 - meilleureRemise(o.promo) : 1; return { x: g.x, z: g.z, nom: k < 1 ? `${g.nom} (−${Math.round((1 - k) * 100)} %)` : g.nom, cap: g.cap, genre: "voiture" as const, promo: o !== null }; }),
     concessions: (carte.concessions ?? []).map((c) => ({ x: c.x, z: c.z, nom: c.nom, cap: c.cap, genre: c.genre })),
     tuning: carte.garages.filter(estTuning).map((g) => ({ x: g.x, z: g.z, nom: g.nom, cap: g.cap })),
     occasions: (carte.parcs ?? []).map((c) => ({ x: c.x, z: c.z, nom: c.nom, cap: c.cap, genre: c.genre })),
@@ -113,6 +113,8 @@ export function dessinerReperes(c: CanvasRenderingContext2D, l: readonly RepereC
     if (m.calque === "ad") {
       arrondi(c, x, y, r, r * 0.35); c.fill(); c.lineWidth = r * 0.17; c.stroke();
       c.fillStyle = "#fff"; c.font = `italic 900 ${r * 1.18}px ${POLICE_CARTE}`; c.fillText("AD", x - r * 0.04, y + r * 0.08);
+      // Pastille jaune : un garage du groupe a une opération en cours.
+      if (m.cibles.some((q) => q.promo)) { const bx = x - r * 1.02, by = y - r * 0.98; c.beginPath(); c.arc(bx, by, r * 0.66, 0, Math.PI * 2); c.fillStyle = "#ffd21f"; c.fill(); c.lineWidth = r * 0.13; c.stroke(); c.fillStyle = "#1a1c20"; c.font = `800 ${r * 0.9}px ${POLICE_CARTE}`; c.fillText("%", bx, by + r * 0.05); }
       if (m.cibles.length > 1) { const bx = x + r * 1.02, by = y - r * 0.98; c.beginPath(); c.arc(bx, by, r * 0.72, 0, Math.PI * 2); c.fillStyle = "#121620"; c.fill(); c.lineWidth = r * 0.13; c.stroke(); c.fillStyle = "#fff"; c.font = `800 ${r * 0.95}px ${POLICE_CARTE}`; c.fillText(String(m.cibles.length), bx, by + r * 0.05); }
     } else if (m.calque === "concessions") {
       // Hexagone : aucun autre repère n'a cette forme.

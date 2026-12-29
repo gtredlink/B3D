@@ -41,7 +41,7 @@ import {
   type Garage,
 } from "./garage.ts";
 import { Frolements } from "./frolements.ts";
-import { dessinerGrandeCarte, Hud, lieuxSurCarte, rayonCarte, surDeplacementRepere } from "./hud.ts";
+import { cadrerVue, dessinerGrandeCarte, Hud, lieuxSurCarte, rayonCarte, surDeplacementRepere } from "./hud.ts";
 import { avancerItineraire, Decouverte, Guide, poserRepere, RAYON_ARRIVEE_REPERE, type Itineraire, type Repere } from "./itineraire.ts";
 import { effacerPartie, exporterPartie, importerPartie, lireObjet, lirePartie, mettreDeCote, nomFichier, partieDeCote, plusRecente, reprendreDeCote, separerModes, stockageEcrit, type Suffixe } from "./sauvegarde.ts";
 import { CLE_MEDAILLES, Epreuve, lieu, Medailles, MONDE_SCENARIOS, NOMS_MEDAILLES, SCENARIOS, tempsReference, texteMesure, texteSeuil, texteTemps, type Scenario } from "./scenarios.ts";
@@ -49,13 +49,13 @@ import { GENRES, profilDe, PROFILS } from "./lieux.ts";
 import { BONUS_ECO, consoEco, type DefiEco, emportVehicule, estTaxi, GestionnaireLivraisons, peutEmbarquer, type MissionLivraison } from "./livraisons.ts";
 import { Meteo } from "./meteo.ts";
 import { avancerPolice, choisirFormule, cotisation, declarer, estAssure, JOURNEE, texteCoef } from "./assurance.ts";
-import { ASSURANCES, BASCULES_PERSO, BORNES_PERSO, DIFFICULTES, lirePerso, reglerPerso, aPrelever, CHOC_GRAVE, coutHopital, coutRemorquage, factureReparation, franchiseDe, grosDegats, horsService, prixRemplacement, prixReprise, prixVehicule, type Assurance, type Difficulte } from "./valeur.ts";
+import { ASSURANCES, BASCULES_PERSO, BORNES_PERSO, DIFFICULTES, lirePerso, reglerPerso, aPrelever, CHOC_GRAVE, coutHopital, coutRemorquage, coutSurPlace, factureReparation, franchiseDe, grosDegats, horsService, prixRemplacement, prixReprise, prixVehicule, type Assurance, type Difficulte } from "./valeur.ts";
 import { aideRefusCapteur, zoneDesPouces } from "./mobile.ts";
 import type { ModeMobile, OrientationMobile } from "./mobile.ts";
 import { ModeleMoto } from "./modeleMoto.ts";
 import { ModelePantin } from "./modelePantin.ts";
 import { avecFourgons } from "./fourgonsAd.ts";
-import { ateliersPour, ENSEIGNES, enseigneDe, entretienIci, estTuning, garagesPour, preparationIci, habillerGarages, promotionAd, remiser, tarifsDe } from "./enseignes.ts";
+import { ateliersPour, ENSEIGNES, enseigneDe, entretienIci, estTuning, garagesPour, preparationIci, habillerGarages, offresAd, remiser, tarifsDe } from "./enseignes.ts";
 import { dessinerLogoAd } from "./logoAd.ts";
 import { avecFonds, Flaneurs } from "./fondLieux.ts";
 import { avecCampagne } from "./campagne.ts";
@@ -763,7 +763,7 @@ function reparerVehicule(w: Vehicule, offert = false, remise = 1): string {
   return `${f.epave ? "Remise à neuf" : "Réparation"} −${euros(paye)} (${detail}${f.lignes.length > 3 ? "…" : ""})${reste > 0 ? `, ${couvert} ${euros(reste)}` : ""}${malus ? garageStore.police.refus ? " • Trop de malus : assurance résiliée" : ` • ${texteCoef(garageStore.police.coef)}` : ""}`;
 }
 /** Coefficients de prix du garage à cet instant (tarif réseau et promotions AD). */
-const tarifsGarage = (g: Garage | null) => tarifsDe(enseigneDe(g), Date.now());
+const tarifsGarage = (g: Garage | null) => tarifsDe(enseigneDe(g), Date.now(), g?.id);
 let logoAd = "";
 /** Sigle AD en image, dessiné une seule fois. */
 function imageAd() {
@@ -780,17 +780,22 @@ function rapatrier() {
   if (d) garageStore.depenser(d.cout);
 }
 const euroKm = (m: number) => `${(m / 1000).toFixed(1).replace(".", ",")} km`;
-/** Dépannage possible : partie normale, hors épreuve, véhicule qui ne roule plus ou conducteur blessé. Voiture : garage AD et indépendant les plus proches ; moto : les deux concessions les plus proches. */
-function devisDepannage() {
-  if (epreuve || pret || garageStore.illimite || garageStore.perte || !regles().remorquage || !(immobilise() || blesse)) return [];
-  const facture = factureReparation(degatsActifs(), prixVehicule(v === voiture ? voiture.fiche : moto.fiche), formule()), credits = garageStore.credits, l = garagesPour(carteActive.garages, v.genre);
-  const ad = garageProche(v.x, v.z, l.filter((g) => enseigneDe(g) === "ad"))?.garage, autre = garageProche(v.x, v.z, l.filter((g) => enseigneDe(g) !== "ad"))?.garage, second = garageProche(v.x, v.z, l.filter((g) => enseigneDe(g) === "moto" && g !== autre))?.garage;
-  return [ad, autre, second].filter((g) => g !== undefined).map((garage) => {
-    const metres = guide?.tracer(v.x, v.z, garage.x, garage.z)?.longueur ?? Math.hypot(v.x - garage.x, v.z - garage.z) * 1.3, t = tarifsGarage(garage), cout = coutRemorquage(metres, formule(), credits, difficulte, t.remorquage);
-    return { garage, metres, cout, remise: t.reparation, reparation: aPrelever(facture, credits - cout, difficulte, t.reparation), gros: grosDegats(degatsActifs(), facture) };
-  });
+/** La dépanneuse remplace « repartir » : partie normale, hors épreuve et hors véhicule prêté. */
+const depanneuse = () => !(epreuve || pret || garageStore.illimite || garageStore.perte || !regles().remorquage);
+/** Remorquage jusqu'aux garages qui prennent le véhicule, du plus proche au plus lointain par la route. */
+function devisGarages(combien = 10) {
+  const facture = factureReparation(degatsActifs(), prixVehicule(v === voiture ? voiture.fiche : moto.fiche), formule()), credits = garageStore.credits;
+  const dist = (g: Garage) => Math.hypot(v.x - g.x, v.z - g.z), l = [...garagesPour(carteActive.garages, v.genre)].sort((a, b) => dist(a) - dist(b)), proches = l.slice(0, combien), ad = l.find((g) => enseigneDe(g) === "ad");
+  const autre = l.find((g) => enseigneDe(g) !== "ad"); for (const g of [ad, autre]) if (g && !proches.includes(g)) proches.push(g);
+  return proches.map((garage) => {
+    const metres = guide?.tracer(v.x, v.z, garage.x, garage.z)?.longueur ?? dist(garage) * 1.3, t = tarifsGarage(garage), cout = coutRemorquage(metres, formule(), credits, difficulte, t.remorquage);
+    // Un indépendant n'annonce pas ses prix de réparation : on les découvre au devis.
+    return { garage, metres, cout, remise: t.reparation, reparation: aPrelever(facture, credits - cout, difficulte, t.reparation), inconnu: v.genre === "voiture" && enseigneDe(garage) !== "ad", abime: facture.total > 0, gros: grosDegats(degatsActifs(), facture) };
+  }).sort((p, q) => p.metres - q.metres);
 }
-type Devis = ReturnType<typeof devisDepannage>[number];
+/** Véhicule qui ne roule plus, ou conducteur blessé : la dépanneuse est la seule issue. */
+const devisDepannage = () => (depanneuse() && (immobilise() || blesse) ? devisGarages() : []);
+type Devis = ReturnType<typeof devisGarages>[number];
 type Suite = "reparer" | "occasion" | "neuf";
 /** Texte dans une balise, pour les cartes du dépannage. */
 const balise = (n: string, t: string, c = "") => { const e = document.createElement(n); e.textContent = t; if (c) e.className = c; return e; };
@@ -841,25 +846,56 @@ const aPayerPour = (d: Devis, s: "occasion" | "neuf") => prixRemplacement(prixVe
 /** Gros dégâts : réparer, ou repartir avec le même modèle, d'occasion ou neuf. */
 function choisirSuite(d: Devis) {
   if (!d.gros) return depanner(d, "reparer");
-  const carte = (s: Suite, titre: string, dire: string, prix: number) => carteDepannage(titre, [[dire]], euros(prix), emblemeGarage(d.garage), () => depanner(d, s), s === "reparer");
+  const carte = (s: Suite, titre: string, dire: string, prix: number) => carteDepannage(titre, [[dire]], s === "reparer" && d.inconnu ? "Sur devis" : euros(prix), emblemeGarage(d.garage), () => depanner(d, s), s === "reparer");
   const portee = garageStore.credits - d.cout;
   vueDepannage("Gros dégâts", `${d.garage.nom} vous propose plusieurs solutions. Vos pièces de préparation sont remontées dans tous les cas.`, [
     carte("reparer", "Réparer mon véhicule", "Devis détaillé à l'atelier, à accepter ou non. Le compteur ne change pas", d.reparation),
     ...(aPayerPour(d, "occasion") <= portee ? [carte("occasion", "Le même d'occasion", "Kilométrage et usure raisonnables, tout reste réparable", aPayerPour(d, "occasion"))] : []),
     ...(aPayerPour(d, "neuf") <= portee ? [carte("neuf", "Le même, neuf", "Compteur à zéro, aucun entretien en attente", aPayerPour(d, "neuf"))] : [])]);
 }
-/** Choix du dépanneur ; rend faux si le dépannage ne s'applique pas. */
-function proposerDepannage() {
+/** Remise sur la route par le dépanneur, ou à la main pour une moto couchée près de la chaussée. Les dégâts restent. */
+function surPlace() {
+  const r = carteActive.recaler(v.x, v.z, v.y), ecart = Math.max(0, Math.hypot(r.x - v.x, r.z - v.z) - 5), appoint = v.panneSeche;
+  const seul = v === moto && v.chute && ecart < 12 && !appoint;
+  return { ecart, appoint, seul, cout: seul ? 0 : coutSurPlace(ecart, v.chute, appoint, formule(), garageStore.credits, difficulte) };
+}
+function remettreSurRoute(s: ReturnType<typeof surPlace>) {
+  $("depannage").hidden = true; garageStore.depenser(s.cout);
+  if (s.appoint) v.remplir(v.capaciteReservoir * 0.12);
+  placer(projeter(v.x, v.z)?.index ?? 0); // le chrono continue
+  dire(s.seul ? "Moto relevée" : `Remis sur la route ${s.cout ? `−${euros(s.cout)}` : "sans frais"}`, 2.4);
+}
+/** Choix du dépanneur ; rend faux si rien n'immobilise le véhicule. `appel` : le joueur demande la dépanneuse, même s'il peut encore rouler. */
+function proposerDepannage(appel = false, tous = false): boolean {
   if (epave.ouvrir()) return true;
-  const l = devisDepannage(); if (!l.length) return false;
-  const promo = promotionAd(Date.now());
-  vueDepannage(blesse ? "Accident grave" : "Véhicule hors service", `${blesse ? "Les secours vous emmènent à l'hôpital. " : ""}Où faut-il remorquer votre ${v === moto ? "moto" : "voiture"} ? Portefeuille : ${euros(garageStore.credits)}.`, l.map((d) => {
-    const ad = enseigneDe(d.garage) === "ad";
-    return carteDepannage(`${d.garage.nom}, ${euroKm(d.metres)}`, [[`Remorquage ${d.cout ? euros(d.cout) : "offert"}, réparation estimée ${euros(d.reparation)}`], ad ? [`Tarif réseau AD${promo ? ` et promotion : ${promo.promo.texte}` : ""}`, "promo"] : [ENSEIGNES[enseigneDe(d.garage)].devise]], euros(d.cout + d.reparation), emblemeGarage(d.garage), () => choisirSuite(d), ad);
-  }), !blesse);
+  const bloque = immobilise() || blesse; if (!depanneuse() || !(bloque || appel)) return false;
+  if (appel && !bloque && !v.chute && v.vitesse > 3) { dire("Arrêtez-vous pour appeler la dépanneuse", 2); return true; }
+  const l = devisGarages(tous ? 12 : 3), s = bloque ? null : surPlace(); if (!l.length && !s) return false;
+  // Trois propositions, la plus proche d'abord, dont au moins un garage AD et un indépendant quand le véhicule a le choix.
+  const est = (reseau: boolean) => l.find((d) => (enseigneDe(d.garage) === "ad") === reseau), tete = new Set([l[0], est(true), est(false), ...l].filter((d) => d !== undefined).slice(0, 6)), garder = new Set([...tete].slice(0, 3)), courts = tous ? l : l.filter((d) => garder.has(d));
+  const cartes = courts.map((d, i) => {
+    const reseau = enseigneDe(d.garage) === "ad", promos = reseau ? offresAd(Date.now(), d.garage.id).map((o) => o.promo.texte) : [];
+    return carteDepannage(d.garage.nom, [[`Remorquage sur ${euroKm(d.metres)}${i === 0 ? " (le plus proche)" : ""}`], [!d.abime ? "Contrôle et devis sur place" : d.inconnu ? "Réparation : devis sur place, sans promotion" : `Réparation estimée ${euros(d.reparation)}`], reseau ? [`Tarif réseau AD${promos.length ? ` et promotion : ${promos.join(" ; ")}` : ""}`, "promo"] : [ENSEIGNES[enseigneDe(d.garage)].devise]], d.cout ? euros(d.cout) : "Offert", emblemeGarage(d.garage), () => choisirSuite(d), i === 0 && !s);
+  });
+  if (s) cartes.unshift(carteDepannage(s.seul ? "Relever la moto et repartir" : "Me remettre sur la route", [[s.seul ? "Vous la redressez vous-même" : s.appoint ? "Avec un peu d'énergie, pour rejoindre une station" : s.ecart > 1 ? `Treuil depuis ${Math.round(s.ecart)} m de la route` : "Sur la voie la plus proche"], ...(aDegats() ? [["Les dégâts ne sont pas réparés"] as [string]] : [])], s.cout ? euros(s.cout) : "Gratuit", balise("b", "↺", "taxi"), () => remettreSurRoute(s), true));
+  if (!tous && garagesPour(carteActive.garages, v.genre).length > courts.length) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "dep-simple"; b.textContent = "Choisir un autre garage"; b.onclick = () => proposerDepannage(appel, true); cartes.push(b);
+  }
+  const perdue = livraisons.actives.some((q) => q.statut === "en_cours");
+  vueDepannage(blesse ? "Accident grave" : bloque ? "Véhicule hors service" : "Appeler la dépanneuse", `${blesse ? "Les secours vous emmènent à l'hôpital. " : ""}${s ? "Remise sur la route ou remorquage jusqu'au garage de votre choix." : `Où faut-il remorquer votre ${v === moto ? "moto" : "voiture"} ?`} Portefeuille : ${euros(garageStore.credits)}.${perdue ? " Un remorquage annule la mission en cours." : ""}`, cartes, tous ? () => proposerDepannage(appel) : !blesse);
   return true;
 }
-$("dep-rester").onclick = () => { if (retourDepannage) { retourDepannage(); return; } $("depannage").hidden = true; dire("Repartir : pour rappeler la dépanneuse", 2.4); };
+/** Bouton du haut : flèche de replacement au bac à sable, dépanneuse en partie normale. */
+let boutonDepanneuse: boolean | null = null;
+function majBoutonRepartir() {
+  const d = depanneuse(); if (d === boutonDepanneuse) return; boutonDepanneuse = d;
+  for (const b of document.querySelectorAll<HTMLElement>('#tactile [data-act="repartir"]')) {
+    b.innerHTML = d ? '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16V9h6l3 4h10v3h-2M9 16h6M2 16h1M12 13l7-8v4a1.5 1.5 0 0 1-3 0"/><circle cx="6" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg>' : "↺";
+    b.title = d ? "Appeler la dépanneuse (Retour arrière)" : "Repartir (Retour arrière)"; b.setAttribute("aria-label", d ? "Appeler la dépanneuse" : "Repartir");
+  }
+}
+const aDegats = () => factureReparation(degatsActifs(), 10_000, "aucune").total > 0;
+$("dep-rester").onclick = () => { if (retourDepannage) { retourDepannage(); return; } $("depannage").hidden = true; if (immobilise()) dire("Repartir : pour rappeler la dépanneuse", 2.4); };
 /** Véhicule irréparable (epave.ts) : il quitte le garage au moment du choc ; l'hôpital et le taxi suivent (vueEpave.ts). */
 function perdreVehicule() {
   const f = v === voiture ? voiture.fiche : moto.fiche, prix = prixVehicule(f), missions = [...livraisons.actives];
@@ -1293,6 +1329,11 @@ function teleportationBloquee(): boolean {
 }
 
 $("fermer-carte").onclick = () => basculerGrandeCarte(false);
+$("carte-plus").onclick = () => cadrerVue(1.8); $("carte-moins").onclick = () => cadrerVue(1 / 1.8); $("carte-tout").onclick = () => cadrerVue(0); $("carte-moi").onclick = () => cadrerVue(1, v);
+addEventListener("keydown", (e) => {
+  if (!carteOuverte || e.ctrlKey || e.metaKey) return;
+  if (e.key === "+" || e.key === "=") cadrerVue(1.5); else if (e.key === "-") cadrerVue(1 / 1.5); else if (e.key === "0") cadrerVue(0);
+});
 ($("canvas-grande-carte") as HTMLCanvasElement).onclick = (e) => {
   if (!teleporterDepuisCarte) return;
   const { x, z } = teleporterDepuisCarte(e.clientX, e.clientY), toile = $("canvas-grande-carte") as HTMLCanvasElement, metre = rayonCarte(toile, 1);
@@ -1728,13 +1769,14 @@ function rendreGarage() {
   sigle.hidden = !chezAd; if (chezAd && !sigle.firstChild) sigle.append(imageAd());
   $("garage-vehicule").textContent = `${v.fiche.nom} (${v.fiche.architecture})`;
   $("garage-credits").textContent = textePortefeuille();
-  const tarifs = tarifsGarage(garageActif), reseau = !garageStore.illimite && enseigneDe(garageActif) === "ad", promo = reseau ? promotionAd(Date.now()) : null, bandeau = $("garage-promo");
+  const tarifs = tarifsGarage(garageActif), reseau = !garageStore.illimite && enseigneDe(garageActif) === "ad", promos = reseau ? offresAd(Date.now(), garageActif?.id) : [], bandeau = $("garage-promo");
   garageStore.tarif = tarifs.pieces;
   bandeau.hidden = !reseau;
   if (reseau) {
-    const t = document.createElement("div"), p = document.createElement("span");
+    const t = document.createElement("div");
     t.textContent = `Tarif réseau AD : réparations −20 %, entretien −15 %. `;
-    p.textContent = promo ? `Promotion : ${promo.promo.texte}, encore ${Math.max(1, Math.round(promo.reste / 60000))} min.` : ""; t.append(p); bandeau.replaceChildren(t);
+    for (const o of promos) { const p = document.createElement("span"); p.textContent = `Promotion : ${o.promo.texte}, encore ${Math.max(1, Math.round(o.reste / 60000))} min.`; t.append(p, " "); }
+    bandeau.replaceChildren(t);
   }
 
   rendreAtelier();
@@ -2834,8 +2876,8 @@ function agir(a: Action) {
   else if (a === "recentrer") { camera.recentrer(); dire("Vue recentrée", 1); }
   else if (a === "boite") changerBoite();
   else if (a === "repartir") {
+    if (proposerDepannage(true)) return;
     if (v.panneSeche) v.remplir(v.capaciteReservoir * 0.5);
-    if (proposerDepannage()) return;
     const facture = reparerVehicule(v);
     placer(projeter(v.x, v.z)?.index ?? 0); // le chrono continue
     dire(avecFacture("Véhicule replacé", facture), facture ? 4 : 1.4);
@@ -3319,9 +3361,10 @@ function avancer(dt: number) {
     }
     attenteRepart += dt;
     // Rien ne relève le véhicule à la place du joueur : on rappelle seulement comment repartir.
-    if (attenteRepart > 2.6 && performance.now() > finMessage) dire(entrees.manette ? "Repartir : bouton X" : "Repartir : bouton ↺ ou touche Retour arrière", 1);
+    if (attenteRepart > 2.6 && performance.now() > finMessage) dire(depanneuse() ? entrees.manette ? "Dépanneuse : bouton X" : "Dépanneuse : bouton du haut ou touche Retour arrière" : entrees.manette ? "Repartir : bouton X" : "Repartir : bouton ↺ ou touche Retour arrière", 1);
   }
 
+  majBoutonRepartir();
   // Sortie dans la mer
   if (carteActive.estDansEau?.(v.x, v.z) && v.y < 0.2) {
     dire(avecFacture("Plouf ! Retour sur la route", reparerVehicule(v)), 3.5);
@@ -3339,7 +3382,7 @@ function avancer(dt: number) {
   // Carburant / Batterie et réparation automatique aux stations
   if (v.panneSeche && !messagePanne && !epreuve) {
     messagePanne = true;
-    dire(v.electrique ? "Batterie vide ! Rejoignez une borne ou appuyez sur Repartir" : "Panne sèche ! Rejoignez une station ou appuyez sur Repartir", 3.5);
+    dire(depanneuse() ? v.electrique ? "Batterie vide ! Appelez la dépanneuse" : "Panne sèche ! Appelez la dépanneuse" : v.electrique ? "Batterie vide ! Rejoignez une borne ou appuyez sur Repartir" : "Panne sèche ! Rejoignez une station ou appuyez sur Repartir", 3.5);
   }
   const rav = ravitailler(v, epreuve ? [] : carteActive.stations, dt);
   if (rav.enCours) {
@@ -3602,6 +3645,7 @@ if (import.meta.env.DEV) Object.assign(window, {
     get v() { return v; }, get regul() { return regul; }, autonome,
     camera, arrivee, secours, bus, agir, teleporterA, lieuxSurCarte, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, PISTE, projeter,
     lireSol: (x: number, z: number) => lireVu(x, z),
+    get repere() { return repere; },
     get tour() { return tour; }, recommencerTour, changerMode,
     dire, voyantsEssai: (l: Voyant[]) => { voyantsForces = l; },
     etat: () => ({ ips, msPhys, chrono: tour?.temps ?? 0, meilleur: (tour?.meilleur?.temps ?? 0) / 1000, pause, degats: degatsActifs() }),

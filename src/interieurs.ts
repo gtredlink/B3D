@@ -12,7 +12,7 @@
  *   et de la pression de turbo, trois cadrans encastrés, aérateurs suspendus sous la planche, grille de vitesses, contre-portes nues à cordelette ;
  * - `ecran` : rien derrière le volant, les cadrans s'affichent dans l'écran central (qui doit être `horizontal` ou `vertical`).
  */
-export type Combine = "deux" | "tunnels" | "bloc" | "trois" | "cinq" | "dalle" | "central" | "bandeau" | "feutre" | "ecran";
+export type Combine = "deux" | "tunnels" | "bloc" | "trois" | "cinq" | "dalle" | "central" | "bandeau" | "feutre" | "ecran" | "arc";
 /** `continu` prolonge la dalle du combiné jusqu'au milieu de la planche. */
 export type Ecran = "aucun" | "tablette" | "horizontal" | "vertical" | "integre" | "continu";
 /** `aplati` : méplat en haut et en bas ; `demi` : demi-volant ouvert sur le dessus. */
@@ -68,7 +68,7 @@ export interface Interieur {
   /** Style de levier / sélecteur de boîte. */
   pommeau?: "balle" | "double" | "bascule" | "sport" | "tringlerie";
   /** Habillage spécifique de génération (sans effet sur les autres voitures). */
-  facade?: "g1" | "g2" | "g3" | "g4" | "g7" | "g8" | "cloison" | "basculeurs" | "franchisseur";
+  facade?: "g1" | "g2" | "g3" | "g4" | "g7" | "g8" | "cloison" | "basculeurs" | "franchisseur" | "sorano";
 }
 
 const NOIR = 0x1c1d21, ANTHRACITE = 0x2a2c31, GRIS = 0x4a4d53, GRIS_CLAIR = 0x8b8d8f, BEIGE = 0x9c8462, SABLE = 0xb7a88c, FAUVE = 0x8a4b22, COGNAC = 0x6e3a1c, BLANC = 0xd8d8d4, ROUGE = 0x8e1420, BRUN = 0x4a3426;
@@ -148,6 +148,7 @@ const MODELES: Record<string, Part> = {
   // Cabriolets
   mx: { ecran: "aucun", decor: "noir", hautDecor: 0.024, sellerie: 0x232327, bourrelets: 0x232327, lueur: VERT_NUIT },
   brise: { combine: "trois", ecran: "tablette", decor: "caisse", hautDecor: 0.024, sellerie: FAUVE, bourrelets: FAUVE, piqure: 0xb5121b, lueur: BLANC_NUIT },
+  sorano2000: { combine: "arc", facade: "sorano", ecran: "aucun", autoradio: false, auxiliaires: 0, volant: "trois", meplat: false, rayonVolant: 0.168, aerateurs: "rect", levier: "manuel", pommeau: "sport", decor: "alu", teinteDecor: 0xb0b5bd, hautDecor: 0.024, planche: 0x16171a, bas: 0x1b1d21, portes: 0x1a1c20, sellerie: 0x1b1c20, bourrelets: 0x141518, tapis: 0x141518, banquette: false, piqure: null, lueur: 0xff6a1a },
   riviera: { combine: "dalle", ecran: "tablette", decor: "alu", hautDecor: 0.034, meplat: true, bas: SABLE, portes: SABLE, sellerie: SABLE, bourrelets: SABLE, levier: "rien", piqure: 0xd9dadc },
   criquet: { combine: "deux", ecran: "aucun", decor: "carbone", hautDecor: 0.06, rayonVolant: 0.14, repere: 0xf26419, sellerie: 0x17181b, bourrelets: 0x17181b, piqure: 0xf26419, lueur: ROUGE_NUIT },
   sylphe: { combine: "deux", ecran: "aucun", autoradio: false, auxiliaires: 0, volant: "trois", meplat: false, rayonVolant: 0.160, aerateurs: "ronds", levier: "manuel", pommeau: "sport", decor: "alu", teinteDecor: 0xb6bcc4, hautDecor: 0.045, planche: 0x1b1c20, bas: 0x9ca2aa, portes: 0x9ca2aa, sellerie: 0x1c1d21, bourrelets: 0x1c1d21, tapis: 0x8f959d, banquette: false, piqure: null, lueur: VERT_NUIT },
