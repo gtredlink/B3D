@@ -2,6 +2,7 @@
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
+import { choixUsine, type ChoixUsine } from "./teintesUsine.ts";
 import { lirePerte, type Perte } from "./epave.ts";
 import { type IdEnseigne, remiser } from "./enseignes.ts";
 import { carnetNeuf, lireCarnet, LISTE_ELECS, type Carnet, type Elec, type Organe } from "./usure.ts";
@@ -507,14 +508,25 @@ export class GestionnaireGarage {
     this.etat = { credits: 0, preparations: {}, possedes: [] };
     return this.reglerDepart(montant);
   }
-  acheterVehicule(genre: GenreVehicule, id: string, prix: number): { ok: boolean; raison?: string } {
+  /** `usine` : teinte et jantes choisies à l'achat d'un neuf ou d'un restauré, gratuites. Sans elles (occasion), la teinte reste celle du véhicule. */
+  acheterVehicule(genre: GenreVehicule, id: string, prix: number, usine?: ChoixUsine): { ok: boolean; raison?: string } {
     if (this.possede(genre, id)) return { ok: true };
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     (this.etat.possedes ??= []).push(this.cleVeh(genre, id));
     delete this.etat.carnets?.[this.cleVeh(genre, id)];
+    this.peindreUsine(genre, id, usine ?? { couleur: null, jantes: null });
     this.sauver();
     return { ok: true };
   }
+  /** Pose une teinte et des jantes du nuancier d'usine ; `null` rend celles de la fiche. Les peintures de l'atelier déjà payées restent acquises. */
+  private peindreUsine(genre: GenreVehicule, id: string, c: ChoixUsine) {
+    const x = choixUsine(genre, id, c), p = this.preparation(genre, id);
+    p.couleur = x.couleur; p.jantes = x.jantes;
+    if (x.couleur !== null && !p.couleursAchetees.includes(x.couleur)) p.couleursAchetees.push(x.couleur);
+    if (x.jantes !== null && !p.jantesAchetees.includes(x.jantes)) p.jantesAchetees.push(x.jantes);
+  }
+  /** Bac à sable : tout y est offert, la teinte se change à chaque choix. */
+  choisirUsine(genre: GenreVehicule, id: string, c: ChoixUsine) { if (!this.illimite) return; this.peindreUsine(genre, id, c); this.sauver(); }
   /** Véhicule détruit et pas encore remplacé : le joueur attend un taxi. */
   get perte(): Perte | null { return (!this.illimite && this.etat.perte) || null; }
   /** Le véhicule détruit quitte le garage avec ses pièces, même si c'est le dernier ; remboursement et frais sont réglés. */

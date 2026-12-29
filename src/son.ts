@@ -10,7 +10,7 @@ import { Sirene } from "./audio/sirene.ts";
 import type { RoleSecours } from "./voituresSecours.ts";
 import { Talon } from "./audio/talon.ts";
 import { filtreHabitacle, isolation } from "./audio/habitacle.ts";
-import { voixTurbo } from "./audio/voix.ts";
+import { siffleTurbo, souffleTurbo, voixTurbo } from "./audio/voix.ts";
 import { decrirePassage, synthetiserPassage, type Passage } from "./audio/passage.ts";
 import { aShifter } from "./petarades.ts";
 import { type MatiereKart, synthetiserKart } from "./audio/chocKart.ts";
@@ -74,7 +74,7 @@ export class Son {
   private roul!: GainNode;
   private roulF!: BiquadFilterNode;
   private gravier!: GainNode;
-  private pneu!: GainNode;
+  private pneu!: GainNode; private plainte!: GainNode; private plainteF!: BiquadFilterNode;
   private pneuF1!: BiquadFilterNode;
   private pneuF2!: BiquadFilterNode;
   private antiblocage?: BattementAbs;
@@ -238,6 +238,10 @@ export class Son {
     pSrc.connect(this.pneuF1).connect(this.pneu);
     pSrc.connect(this.pneuF2).connect(this.pneu);
     this.pneu.connect(this.dehors);
+    // Plainte grave avant la perte d'adhérence : elle monte par les suspensions et la colonne, on l'entend donc aussi bien assis dedans.
+    this.plainte = c.createGain(); this.plainte.gain.value = 0; this.plainteF = c.createBiquadFilter(); this.plainteF.type = "bandpass"; this.plainteF.frequency.value = 380; this.plainteF.Q.value = 9;
+    const plainteBas = c.createBiquadFilter(); plainteBas.type = "bandpass"; plainteBas.frequency.value = 170; plainteBas.Q.value = 4;
+    pSrc.connect(this.plainteF).connect(this.plainte); pSrc.connect(plainteBas).connect(this.plainte); this.plainte.connect(this.sortie);
     this.antiblocage = new BattementAbs(c, bruit, this.sortie);
 
     // Circulation voisine + klaxon
@@ -307,7 +311,7 @@ export class Son {
     f.frequency.exponentialRampToValueAtTime(750, t + 0.22);
     const g = c.createGain();
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.018 * intensite * voix, t + 0.03);
+    g.gain.linearRampToValueAtTime(0.018 * intensite * siffleTurbo(voix) / voix ** 0.9, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     s.connect(f).connect(g).connect(this.sortie);
     s.start(t); s.stop(t + 0.26);
@@ -481,7 +485,7 @@ export class Son {
       v(this.filtreBody.frequency, profil.bodyHz, 0.05);
       v(this.filtreBody.gain, profil.bodyDb, 0.05);
       v(this.filtreBark.frequency, profil.barkHz, 0.05);
-      v(this.filtreBark.gain, profil.barkDb, 0.05);
+      v(this.filtreBark.gain, profil.barkDb * filtreHabitacle(this.interieur ? this.isolement : 0).timbre, 0.05);
       if (this.workletPret && this.worklet) {
         this.worklet.port.postMessage({ type: "profil", profil });
       }
@@ -503,8 +507,12 @@ export class Son {
     v(this.dehors.frequency, filtre.coupure, 0.08); v(this.aigus.gain, filtre.aigus, 0.08); v(this.isole.gain, filtre.niveau, 0.08);
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {
-      if (!pause && !m.panneSeche && !p.electrique && m.fiche.typeSon !== "diesel" && charge >= 0.06 && m.rapport > this.dernierRapport && this.dernierRapport > 0 && assiste)
-        this.passer({ moto: m.genre === "moto", cylindres: p.angles.length * (p.bande ? 2 : 1), tours: toursAvant, regime: toursAvant / m.fiche.rupteur, charge });
+      const monte = !pause && !m.panneSeche && !p.electrique && charge >= 0.06 && m.rapport > this.dernierRapport && this.dernierRapport > 0, version = m.fiche.famille;
+      // Versions d'un modèle décliné : la manuelle coupe puis reprend, la double embrayage ordinaire passe en un souffle, sans bruit ajouté.
+      if (monte && version?.boite?.startsWith("Manuelle")) this.retenue = 0.14;
+      else if (monte && version && !version.sport) this.retenue = 0.05;
+      else if (monte && m.fiche.typeSon !== "diesel" && assiste)
+        this.passer({ moto: m.genre === "moto", cylindres: p.angles.length * (p.bande ? 2 : 1), tours: toursAvant, regime: toursAvant / m.fiche.rupteur, charge }, m.fiche.id === "gti7" ? 0.8 : 1);
       const descend = !!p.talon && m.rapport > 0 && m.rapport < this.dernierRapport;
       if (descend && !pause && !m.panneSeche) this.talon.declencher(p.talon!, m.tours / m.fiche.rupteur, p.talonDuree);
       if (!descend && !pause && !m.panneSeche && p.pop > 0.35 && !assiste && m.tours > m.fiche.rupteur * 0.48) {
@@ -551,9 +559,9 @@ export class Son {
 
     // Sifflement de turbine turbo + compresseur mécanique proportionnel au régime
     v(this.turboOsc.frequency, (m.fiche.typeSon === "diesel" ? 1100 : voixT > 1 ? 1000 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : voixT > 1 ? 1500 : 1900), 0.12);
-    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) * voixT ** 1.9 * cabine : 0, 0.12);
+    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) * siffleTurbo(voixT) * cabine : 0, 0.12);
     v(this.turboAirF.frequency, 700 + m.pressionTurbo * 1500, 0.12);
-    v(this.turboAir.gain, voixT > 1 && m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 1.5 * 0.22 * (voixT - 1) : 0, 0.12);
+    v(this.turboAir.gain, voixT > 1 && m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 1.5 * souffleTurbo(voixT) : 0, 0.12);
     v(this.turboAigu.frequency, 2000 + m.pressionTurbo * 2300, 0.12);
     v(this.turboAiguGain.gain, m.fiche.turbo?.aigu && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * m.fiche.turbo.aigu : 0, 0.15);
     const aCompresseur = /compresseur/i.test(m.fiche.architecture);
@@ -574,6 +582,8 @@ export class Son {
     v(this.pneuF1.frequency, f.bas, 0.04);
     v(this.pneuF2.frequency, f.haut, 0.04);
     this.antiblocage?.suivre(t, f, pause || this.muet || m.chute, horsBitume ? 0 : borne((Math.min(1, ...contacts.map((k) => k.sol.mu)) - 0.55) / 0.3, 0, 1));
+    v(this.plainteF.frequency, 340 + 130 * f.plainte + 40 * f.crisse, 0.08);
+    v(this.plainte.gain, m.chute || horsBitume || pause || this.muet ? 0 : 0.42 * f.plainte * borne((Math.min(1, ...contacts.map((k) => k.sol.mu)) - 0.4) / 0.4, 0.3, 1), 0.08);
     v(this.pneu.gain, m.chute ? (m.vitesse > 1 ? 0.22 : 0) : !horsBitume && m.vitesse > 2 ? f.crisse : 0);
   }
 }

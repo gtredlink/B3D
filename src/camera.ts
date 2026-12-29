@@ -27,6 +27,8 @@ export class Camera {
   private suivait = false;
 
   suivante(genre: Vehicule["genre"]) { const i = ORDRE.indexOf(this.vue) + 1; this.vue = ORDRE[i % ORDRE.length]; this.cadrage = null; this.recentrer(); return VUES[genre][this.vue]; }
+  /** Vue libre : la caméra ne suit plus le volant, les petits boutons de conduite s'effacent. */
+  get libre() { return this.vue === LIBRE; }
   recaler() { this.neuf = true; this.fondu = null; }
 
   /** Cadre d'arrivée devant un garage (vueArrivee.ts) : la vue libre tourne autour de ce point, même verrouillée. */

@@ -196,3 +196,20 @@ test("autoroutes et bretelles : aucune bosse n'allège une voiture de plus d'un 
     assert.ok(g < 0.2, `${r.id} s=${p.s.toFixed(0)} : ${g.toFixed(2)} g à ${limiteLegale(r)} km/h`);
   }
 });
+
+test("changement de file : jamais de demi-tour en plein geste, et rarement un repentir", () => {
+  const t = new TraficReseau(d.routes, d.noeuds) as any; t.erreurs = 1; t.graine = 4711;
+  const A = t.routes.map((r: any, i: number) => ({ r, i })).filter((x: any) => t.files(x.i) > 1).sort((a: any, b: any) => b.r.L - a.r.L)[0], p0 = t.surRoute(A.i, 1, 900, 0);
+  const j = { x: p0.x, z: p0.z, y: -900, cap: 0, vitesse: 0, u: 0, v: 0, vx: 0, vz: 0, lacet: 0, masse: 1400, genre: "voiture", gabarit: { demiLongueur: 2.2, demiLargeur: 0.9, inertie: 2200 } } as never;
+  t.regler(60, p0.x, p0.z); const vus = new Map<any, { voie: number; t: number }>(); let changes = 0, repentirs = 0, tremble = 0;
+  for (let k = 0; k < 60 * 30; k++) {
+    t.pas(1 / 30, j);
+    t.usagers.forEach((o: any, i: number) => {
+      const e = t.etats[i]; if (t.files(e.route) < 2 || e.engage || o.libre || e.sommeil > 0) { vus.delete(o); return; }
+      const v = vus.get(o) ?? { voie: e.voie, t: -99 };
+      if (v.voie !== e.voie) { changes++; if (k / 30 - v.t < 4) { repentirs++; if (Math.min(Math.abs(o.d - t.decalage(e.route, 0)), Math.abs(o.d - t.decalage(e.route, 1))) > 0.6) tremble++; } v.voie = e.voie; v.t = k / 30; }
+      vus.set(o, v);
+    });
+  }
+  assert.ok(changes > 10, `${changes} changements`); assert.equal(tremble, 0, "un usager hésite à cheval sur les pointillés"); assert.ok(repentirs <= changes * 0.2, `${repentirs} repentirs sur ${changes}`);
+});

@@ -70,10 +70,10 @@ function stabilisee(v: Moto | Voiture, kmh: number): number {
   const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.012 });
   Object.assign(v.aides, NIVEAUX.route.aides); v.placer(0, 0, 0, sol, kmh / 3.6);
   let integrale = 0.1, c0 = 0, z0 = 0;
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < 17000; i++) { // l'allure met une dizaine de secondes à se poser
     const e = kmh / 3.6 - v.vitesse; integrale = Math.max(0, Math.min(1, integrale + e * 0.0004));
     v.pas({ ...COMMANDES_NEUTRES, gaz: Math.max(0, Math.min(1, e * 0.4 + integrale)) }, sol);
-    if (i === 6000) { c0 = v.carburant; z0 = v.z; }
+    if (i === 13000) { c0 = v.carburant; z0 = v.z; }
   }
   return ((c0 - v.carburant) / Math.abs(v.z - z0)) * 1e5;
 }

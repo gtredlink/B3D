@@ -96,11 +96,11 @@ test("motos nues : roue avant bloquée puis frein lâché, elle repart aussitôt
   }
 });
 
-test("motos sans anticabrage : plein gaz, la roue se lève mais le poignet du pilote rend la main avant le retournement", () => {
-  for (const id of ["roadster", "chacal", "supermotard"]) {
-    const m = creer("moto", id, "sport", 0) as Moto; let g = 0, haut = 0;
-    for (let i = 0; i < 5000; i++) { g = Math.min(1, g + 0.0026); m.pas({ ...COMMANDES_NEUTRES, gaz: g }, plat()); haut = Math.max(haut, m.tangage); }
-    assert.equal(m.raisonChute, "", id); assert.ok(haut > 0.15 && haut < 0.8, `${id} : ${haut.toFixed(2)} rad`);
+test("motos sans anticabrage : rien ne retient la roue, insister retourne, 60 % des gaz non", () => {
+  for (const id of ["brightway", "chacal", "supermotard"]) for (const [dose, chute] of [[1, true], [0.6, false]] as const) {
+    const m = creer("moto", id, "sport", 0) as Moto; let g = 0;
+    for (let i = 0; i < 6000 && !m.chute; i++) { g = Math.min(dose, g + 0.0026); m.pas({ ...COMMANDES_NEUTRES, gaz: g }, plat()); }
+    assert.equal(/cabrage/.test(m.raisonChute), chute, `${id} à ${dose * 100} % : ${m.raisonChute}`);
   }
 });
 
@@ -130,4 +130,15 @@ test("antiblocage : la gomme crie un silence sur deux ou trois, jamais pendant l
   const l = Array.from({ length: 400 }, (_, k) => prochainCri(() => ((k * 7919) % 400) / 400)), moy = l.reduce((a, b) => a + b, 0) / l.length;
   assert.ok(l.every((n) => n === 2 || n === 3) && moy > 2.3 && moy < 2.7);
   COUP_ABS.forEach((c, i) => assert.ok(c * CREUX_ABS[i] === 0, "coup et crissement se chevauchent"));
+});
+
+test("pneus : la gomme se plaint avant de lâcher, et le crissement ne vient qu'ensuite", () => {
+  for (const id of ["fleuret430", "s16", "mx"]) {
+    const v = creer("voiture", id, "route", 130) as Voiture; let avertie = 0, calme = 0;
+    for (let i = 0; i < 9000; i++) {
+      const cible = Math.min(1, i / 7000); v.pas({ ...COMMANDES_NEUTRES, direction: cible, gaz: Math.max(0, Math.min(1, (130 / 3.6 - v.u) * 0.3 + 0.3)) }, plat()); const s = bruitFrein(v);
+      if (Math.abs(v.accelLat) < 4) calme = Math.max(calme, s.plainte); if (!avertie && s.plainte > 0.3) { avertie = i; assert.ok(s.crisse < 0.02, `${id} : crisse déjà`); }
+    }
+    assert.equal(calme, 0, `${id} : muet en appui tranquille`); assert.ok(avertie > 0, `${id} : aucun avertissement`);
+  }
 });

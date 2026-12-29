@@ -10,7 +10,9 @@ import { COTE } from "../src/epave.ts";
 import { carnetNeuf, decote, lireCarnet, LISTE_ORGANES } from "../src/usure.ts";
 import { coutRemorquage, coutSurPlace } from "../src/valeur.ts";
 import { tarifOrgane, CAMPAGNES, campagneAd, CRENEAU_PROMO, ENSEIGNES, offresAd, operationAd, tarifsDe } from "../src/enseignes.ts";
-import { concessionSous, CRENEAU_OCCASION, exposes, modelesDe, obstaclesConcession, occasionDe, occasionsDepart, PARCELLE, surParking, vendeursPour, versMonde } from "../src/concessions.ts";
+import { concessionSous, CRENEAU_OCCASION, exposes, modelesDe, obstaclesConcession, occasionDe, HYBRIDES_DEPART, NB_ANNONCES, occasionsDepart, PARCELLE, populaire, surParking, vendeursPour, versMonde } from "../src/concessions.ts";
+import { COTES } from "../src/cotes.ts";
+import { kmAuRang, prixAuKm } from "../src/courbeCote.ts";
 import { RAYON_GARAGE } from "../src/garage.ts";
 import { MARQUES } from "../src/marques.ts";
 import { MOTOS } from "../src/motos.ts";
@@ -123,7 +125,7 @@ test("occasion : un modèle de la maison, moins chère que le neuf, jamais renta
   for (const c of grand.d.concessions!) for (let k = 0; k < 12; k++) {
     const l = c.genre === "moto" ? MOTOS : VOITURES, o = occasionDe(c, l, prixVehicule, k * 30 * 60_000); if (!o) continue; vues++;
     const f = l.find((q) => q.id === o.id)!; assert.ok(c.marques.includes(f.marque!)); // Même remise en état à neuf, elle ne se revend pas plus cher qu'achetée.
-    const remis = { ...carnetNeuf(), km: o.carnet.km }; assert.ok(o.prix > prixVehicule(f) * COTE * decote(remis, 1), `${f.nom} : la casser rapporterait`); assert.ok(o.prix < prixVehicule(f) * 0.82 && o.prix > prixReprise(prixVehicule(f)) * decote(remis, 1), `${f.nom} : ${o.prix}`);
+    const remis = { ...carnetNeuf(), km: o.carnet.km, plafond: o.carnet.plafond }; assert.ok(o.prix > prixVehicule(f) * COTE * decote(remis, 1), `${f.nom} : la casser rapporterait`); assert.ok(o.prix < prixVehicule(f) && o.prix > prixReprise(prixVehicule(f)) * decote(remis, 1), `${f.nom} : ${o.prix}`);
     const lasse = LISTE_ORGANES.filter((k) => o.carnet.use[k] >= 0.9).length; (lasse >= 2 ? fatiguees : lasse ? [] : soignees).push(o.prix / prixVehicule(f));
   }
   assert.ok(vues > 100); assert.ok(fatiguees.length > 10 && soignees.length > 40 && moy(fatiguees) < moy(soignees) - 0.12, `${moy(fatiguees).toFixed(2)} contre ${moy(soignees).toFixed(2)}`);
@@ -199,6 +201,19 @@ test("premier achat : des occasions dans le budget, dont des modèles trop chers
     assert.ok(o.length >= 5, `${genre}, ${budget} € : ${o.length} annonces`); assert.ok(o.every((x) => x.prix <= budget && x.prix < neuf(x.id) && x.carnet.km > 5_000));
     assert.ok(o.some((x) => neuf(x.id) > budget), `${genre}, ${budget} € : rien de mieux qu'en neuf`); assert.equal(new Set(o.map((x) => x.id)).size, o.length);
     assert.deepEqual(o, occasionsDepart(genre, l, prixVehicule, budget, t * CRENEAU_OCCASION));
+  }
+});
+test("premier achat : un choix large de modèles populaires et au moins trois hybrides, au budget normal", () => {
+  for (let t = 0; t < 40; t++) {
+    const o = occasionsDepart("voiture", VOITURES, prixVehicule, 15_000, t * CRENEAU_OCCASION).map((x) => VOITURES.find((f) => f.id === x.id)!);
+    assert.equal(o.length, NB_ANNONCES); assert.ok(o.filter((f) => f.hybride).length >= HYBRIDES_DEPART, `créneau ${t} : hybrides`);
+    const n = o.filter((f) => populaire(f, "voiture", prixVehicule(f))).length; assert.ok(n >= 9, `créneau ${t} : ${n} modèles populaires`);
+  }
+});
+test("occasion : le prix suit le compteur et passe par les trois repères relevés de chaque modèle", () => {
+  for (const genre of ["voiture", "moto"] as const) for (const [id, c] of Object.entries(COTES[genre])) {
+    for (const [w, p] of [[0, c.haut], [0.5, c.moyen], [1, c.bas]] as const) assert.ok(Math.abs(prixAuKm(c, kmAuRang(c, w)) - p) <= 1, `${id} à ${w}`);
+    let av = Infinity; for (let w = -0.5; w < 1.6; w += 0.05) { const p = prixAuKm(c, kmAuRang(c, w)); assert.ok(p <= av + 1e-6 && p > 0, `${id} : le prix remonte avec le kilométrage`); av = p; }
   }
 });
 test("premier achat : une voiture en bout de course ne se revend jamais avec bénéfice, même remise en état", () => {

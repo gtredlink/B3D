@@ -44,6 +44,7 @@ import { ASHDOWN } from "./portraits/ashdown.ts";
 import { VINTERSUND } from "./portraits/vintersund.ts";
 import { MONTALDI } from "./portraits/montaldi.ts";
 import { SORANO } from "./portraits/sorano.ts";
+import { MOMIJIMA } from "./portraits/momijima.ts";
 import { YOUNGTIMERS } from "./portraits/youngtimers.ts";
 import { CHROME, NOIR } from "./portraits/teintes.ts";
 
@@ -87,6 +88,8 @@ export interface Portrait {
   ouvertures?: readonly [number, number, number];
   /** Aucun accessoire générique (rétroviseurs, poignées, barres de toit, marchepieds, roue de secours, antenne, baguettes) : `pieces` les dessine. */
   nu?: boolean;
+  /** Bas des portes (y) : dessous, le bas de caisse est d'une pièce avec les ailes. */
+  basPorte?: number;
   /** Porte : arrière de la porte avant (d). Poignées dessinées par le visage. */
   porte?: number; /** `arriere` : seule la poignée arrière manque (cachée dans le montant de vitre). */ sansPoignee?: boolean | "arriere";
   /** Rétroviseurs noirs : [taille, recul depuis l'avant de la porte (m)]. */
@@ -314,6 +317,6 @@ export class Outils {
 }
 
 /** Tous les portraits, par famille. Un nouveau fichier de src/portraits/ s'ajoute ici. */
-export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES, ...ARVENNE, ...LARKMOOR, ...ASHDOWN, ...MONTALDI, ...VINTERSUND, ...SORANO };
+export const PORTRAITS: Record<string, Portrait> = { ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES, ...ARVENNE, ...LARKMOOR, ...ASHDOWN, ...MONTALDI, ...VINTERSUND, ...SORANO, ...MOMIJIMA };
 
 export const portraitDe = (m: Pick<Mesures, "id" | "signature">): Portrait | undefined => PORTRAITS[m.signature ?? ""] ?? PORTRAITS[m.id];

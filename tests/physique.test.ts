@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { creerDegats } from "../src/degats.ts";
 import { MOTOS, ROADSTER } from "../src/motos.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
-import { COMMANDES_NEUTRES, Moto, type Commandes, type Sol } from "../src/physique/moto.ts";
+import { COMMANDES_NEUTRES, Moto, zoneVerte, type Commandes, type Sol } from "../src/physique/moto.ts";
 import type { Aides } from "../src/physique/aides.ts";
 import { G } from "../src/physique/maths.ts";
 
@@ -222,4 +222,57 @@ test("plein gaz, la moto reste assise : l'arrière s'enfonce peu et le nez ne se
     assert.ok(enfonce < 0.042, `${f.nom} : arrière écrasé de ${(enfonce * 1000).toFixed(0)} mm`);
     assert.ok(angle < 6, `${f.nom} : nez levé de ${angle.toFixed(1)}°`);
   }
+});
+
+/** Pilote simple sans anticabrage : réaction de 0,2 s, doigt qui monte et lâche comme sur un écran. `gaz` reçoit le cabrage (rad) et sa vitesse tels qu'il les voyait. */
+function doser(f: (typeof MOTOS)[number], aides: Aides, vitesse: number, gaz: (c: number, w: number, t: number) => number, duree = 8, geste: (m: Moto, t: number) => Partial<Commandes> = () => ({})) {
+  const m = new Moto(f), sol = plat(), vus: [number, number][] = []; m.placer(0, 0, 0, sol, vitesse); m.tempAv = m.tempAr = 78; Object.assign(m.aides, aides);
+  const eq = m.pointEquilibre, [bas, haut] = zoneVerte(eq); let g = 0, zone = 0, max = 0, leve = -1, depasse = -1;
+  for (let i = 0; i < duree * 1000 && !m.chute; i++) {
+    const c = m.tangage - m.penteLong; vus.push([c, m.tangageV]);
+    g += Math.max(-0.007, Math.min(0.0026, gaz(...vus[Math.max(0, i - 200)], i / 1000) - g));
+    m.pas({ ...COMMANDES_NEUTRES, ...geste(m, i / 1000), gaz: g }, sol); max = Math.max(max, m.tangage);
+    if (m.chargeAv <= 0) { if (leve < 0 && m.tangage > 0.08) leve = i; if (depasse < 0 && m.tangage > eq) depasse = i; if (c > bas && c < haut) zone++; }
+  }
+  return { m, eq, max, zone: zone / 1000, montee: depasse < 0 ? Infinity : (depasse - leve) / 1000 };
+}
+
+test("aide coupée, équilibre tenu : la roue se dose aux gaz sur toutes les motos, et insister retourne", () => {
+  const aides = { ...NIVEAUX.sport.aides, antipatinage: false };
+  let puissantes = 0;
+  for (const f of MOTOS) {
+    assert.equal(doser(f, aides, 0, () => 0.6, 5).m.raisonChute, "", `${f.nom} : départ franc à 60 % des gaz`);
+    const plein = doser(f, aides, 3, () => 1, 6);
+    // Les motos dont la roue ne peut pas atteindre le point d'équilibre (puissance ou première trop courte) ne se retournent pas : rien d'autre à vérifier.
+    if (plein.max < plein.eq) { assert.equal(plein.m.raisonChute, "", f.nom); continue; }
+    puissantes++;
+    assert.match(plein.m.raisonChute, /cabrage/, `${f.nom} : plein gaz maintenu`);
+    assert.ok(plein.montee > 1, `${f.nom} : du décollage au point de non-retour en ${plein.montee.toFixed(2)} s`);
+    const tenue = (moins: number, v: number) => { const e = doser(f, aides, v, (c, w) => (c + 0.3 * w < plein.eq - 0.2 ? 1 : moins)); return e.m.chute ? 0 : e.zone; };
+    // Départ arrêté, sinon lancé à 3 m/s : la longueur de la première décide de la durée.
+    const essayer = (moins: number, assez: number) => { const a = tenue(moins, 0); return a >= assez ? a : Math.max(a, tenue(moins, 3)); };
+    const dose = essayer(0.15, 4), clavier = essayer(0, 2);
+    assert.ok(dose >= 4, `${f.nom} : ${dose.toFixed(1)} s en zone verte en dosant`);
+    assert.ok(clavier >= 2, `${f.nom} : ${clavier.toFixed(1)} s en zone verte au clavier`);
+    let lache = false;
+    const repose = doser(f, aides, 3, (c, w) => ((lache ||= c + 0.3 * w > plein.eq - 0.3) ? 0 : 1), 6);
+    assert.ok(!repose.m.chute && repose.max > 0.25 && repose.m.chargeAv > 0, `${f.nom} : gaz relâchés, ${repose.m.raisonChute}`);
+  }
+  assert.ok(puissantes >= 20, `${puissantes} motos se cabrent jusqu'à l'équilibre`);
+});
+
+test("aide coupée : frein arrière ou rapport supérieur reposent la roue ; en Simulation pure, plein gaz retourne sans aucune facilité", () => {
+  const aides = { ...NIVEAUX.sport.aides, antipatinage: false };
+  for (const geste of ["frein", "rapport"]) {
+    const eq = new Moto(ROADSTER).pointEquilibre;
+    // La roue est dosée trois secondes, puis le geste : frein arrière gaz coupés, ou rapport supérieur sans toucher à la poignée.
+    let fait = false;
+    const e = doser(ROADSTER, aides, 0, (c, w, t) => {
+      if (t < 3) return c + 0.3 * w < eq - 0.25 ? 1 : 0.15;
+      return geste === "rapport" ? 0.3 : 0;
+    }, 5, (m, t) => { if (t >= 3 && !fait) { fait = true; assert.ok(m.tangage > 0.25, `${geste} : roue à ${m.tangage.toFixed(2)} rad avant le geste`); if (geste === "rapport") m.changerRapport(1); } return { freinArriere: fait && geste === "frein" ? 0.6 : 0 }; });
+    assert.ok(!e.m.chute && e.m.chargeAv > 0, `${geste} : ${e.m.tangage.toFixed(2)} rad ${e.m.raisonChute}`);
+  }
+  const retournees = MOTOS.filter((f, i) => i % 6 === 0 && /cabrage/.test(doser(f, NIVEAUX.simulation.aides, 3, () => 1, 6).m.raisonChute));
+  assert.ok(retournees.length >= 1);
 });

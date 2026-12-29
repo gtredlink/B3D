@@ -2,6 +2,33 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.37 (29 décembre 2026)
+
+- Pneus : on entend la gomme peiner avant qu'elle ne lâche. Une plainte grave monte dès quatre cinquièmes de l'adhérence en virage, puis vient le crissement ; la manette frémit légèrement en même temps.
+- Sons : six en ligne d'Isar 343 et de Kitsune 240 adoucis, sans grésillement ; V12 de Cantata au grain plus rauque, chaque banc de six s'entend. Turbo des compactes bien plus discret, sans souffle d'aspirateur. Vue intérieure plus feutrée : moins d'aigus et moins de résonance d'échappement.
+- Boîte automatique : en Route, un petit coup d'accélérateur ne fait plus rétrograder, l'appui doit durer. En Sport, pied au plancher, elle va chercher un peu plus de zone rouge avant de passer.
+- Sorano 2000 : vrai combiné numérique, barregraphe de régime qui s'allume segment par segment, vitesse en grands chiffres et jauge de carburant. Pfalzer Boxer Piste 4.0 et Boxer Biturbo : phares plus ronds.
+- Circulation : motos et voitures ne tremblent plus entre deux files. Celui qui contourne un obstacle s'arrête d'un peu plus loin et ne reste plus coincé en travers de la route.
+- Autoroute : une voiture qui change de file va au bout de son geste, au lieu d'hésiter à cheval sur les pointillés. Elle laisse toujours la place à qui s'insère.
+- Occasions : prix tirés de trois repères du marché par modèle (belle et peu roulée, milieu de vie, fatiguée) et du compteur de l'exemplaire, en concession comme au premier achat.
+- Premier véhicule : dix-huit annonces au lieu de quatorze, surtout des modèles populaires, dont au moins trois voitures hybrides. Les compteurs par pays, marque et catégorie suivent la liste affichée.
+- Voitures plus stables à haute vitesse : le train avant cède un peu sous l'appui, comme sur une vraie voiture. L'antidérapage se règle sur chaque modèle et n'intervient plus en appui tranquille.
+- Intérieurs : plus aucun cadran qui en recouvre un autre ou que la casquette coupe, casquettes et aérateurs redessinés, plus de jour sous le pare-brise. Héritage 4.0 : poste refait (cinq cadrans séparés et chiffrés, planche droite gainée, cuir tressé, baquets, levier haut), ailes et capot enfin bien visibles du volant. Griffe 16S : console et afficheur de l'époque, compteurs chiffrés.
+- Tarn 7, toutes versions : habitacle entièrement redessiné. Façade tournée vers le conducteur avec écran tactile et climatisation à trois molettes, compteurs en fûts et afficheur couleur, console à frein de parking électrique. Sellerie écossaise, surpiqûres rouges et volant à méplat sur la Tarn Sport, bleu et sièges enveloppants sur l'X 310, présentation sobre et volant rond sur les autres ; levier et trois pédales en manuelle, sélecteur et deux pédales en double embrayage.
+- Choix du véhicule : un modèle vendu en plusieurs versions n'a plus qu'une carte, où l'on choisit le moteur, la boîte, puis la couleur et les jantes d'usine (gratuites à l'achat d'un neuf ou d'un restauré). Varnholt Tarn 7 en 1.0 essence, 1.6 et 2.0 diesel, Sport 220 et X 310 à quatre roues motrices, chacune en boîte manuelle ou à double embrayage ; les trois Tamarack Arc sont réunies.
+- Motos : plus de bouton « wheeling » sur l'écran tactile. Sans anticabrage (modèle qui n'en a pas, ou aide coupée), la roue avant se lève aux gaz et c'est à vous de la doser : la tenir dans la zone verte de la jauge, la reposer, ou vous retourner en insistant. En Simulation pure, sans aucune facilité.
+- Aides à la conduite en roulant : un petit bouton sous la mini-carte déplie les interrupteurs ABS, antipatinage et antidérapage (les mêmes réglages que le menu) ; une aide que le modèle n'a pas est barrée.
+- Relais colis : plus aucun au bord d'une autoroute. Ceux de l'A1 sont passés sur des routes ordinaires proches.
+- Cabriolets : le morceau de vitrage qui pendait entre le montant du pare-brise et la portière est retiré.
+- Momijima Soyo 2.0 redessinée sur photo de profil : capot long, ailes galbées, optiques fines, feux ronds prolongés sur l'aile, jantes à huit branches, poste à trois cadrans cerclés, petit écran posé et bandeau de la teinte de caisse. Fiche recalée : 184 ch à 7 000 tr/min, 205 N·m à 4 000 tr/min, rupteur à 7 500 tr/min, boîte manuelle 6, autobloquant, 1 052 kg.
+- Nouvelle Momijima Soyo 2.0 Fastback : même roadster avec un toit rigide et des montants arrière qui filent jusqu'à la malle (1 073 kg).
+- Pontvallier Griffe 16S redessinée : nez reculé et capot abaissé, grands yeux en amande, custode arrondie, joncs noirs d'une arche à l'autre, jantes à cinq larges branches, poignées ovales, hayon sans aileron.
+- Varnholt Tarn Sport 220 : angles avant et arrière arrondis, capot abaissé, custode raccourcie, becquet moins saillant, poignées de la teinte de caisse, bas de caisse noir.
+- Circuits du Vermandois et du Tardenois, refaits d'après la photo aérienne : plus aucun rail le long de la piste, de vrais dégagements ouverts en herbe. Murs de pneus, clôtures et haies sont là où ils existent, au plus près à six mètres du bord (Vermandois, contre la voie des stands) et dix-sept (Tardenois).
+- Bacs à gravier à leur vraie forme et à leur vraie place, huit au Vermandois et sept au Tardenois. Ils freinent enfin : la roue s'enfonce, projette des graviers et la voiture s'arrête environ deux fois plus court que dans l'herbe ; au pas, on en ressort.
+- Circuit du Vermandois : ligne de chrono juste après la sortie des stands, paddock à dalles claires, bâtiments en damier et vibreurs gris et blancs.
+- Journées sur circuit : on part toujours des stands (du parking sur la Boucle de l'Eifel), à l'arrêt et moteur en route, par une vraie voie de sortie. Les départs sur la ligne et lancé restent proposés dans le menu ; « Stands » y répare et fait le plein.
+
 ## 0.1.36 (29 décembre 2026)
 
 - Direction selon l'allure, en voiture comme à moto : vive en manœuvre, elle se calme autour du centre à mesure que l'on va vite, et la main va moins brusquement d'un côté à l'autre. Au stick (surtout), au curseur tactile et à l'inclinaison ; le plein braquage reste disponible en butée. Zone centrale du stick moins sensible d'office.

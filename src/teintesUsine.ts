@@ -1,0 +1,32 @@
+/**
+ * Peintures et jantes proposées d'usine à l'achat d'un véhicule neuf ou restauré : gratuites, puis gardées comme une préparation (garage.ts).
+ * Noms inventés, teintes approchées. La teinte et les jantes de la fiche restent toujours le choix « d'origine ».
+ */
+import { FAMILLES } from "./familles.ts";
+
+export interface Teinte { nom: string; hex: number }
+export interface ChoixUsine { couleur: number | null; jantes: number | null }
+
+const t = (nom: string, hex: number): Teinte => ({ nom, hex });
+const BLANC = t("Blanc pôle", 0xf2f3f0), ARDOISE = t("Gris ardoise", 0x62666a), ARGENT = t("Argent brume", 0xd5d8da), GRAPHITE = t("Gris graphite", 0x6f7378),
+  NOIR = t("Noir nacré", 0x0b0c0e), CERISE = t("Rouge cerise", 0xb4121b), LARGE = t("Bleu grand large", 0x22344f), LAZULI = t("Bleu lazuli", 0x1b4f9c);
+const ALU = t("Alu clair", 0xc3c8ce), ANTHRACITE = t("Anthracite", 0x3a3e46), TITANE = t("Titane", 0x8a9099), LAQUE = t("Noir brillant", 0x15171b);
+
+interface Palette { couleurs: readonly Teinte[]; jantes: readonly Teinte[] }
+const SOBRE: Palette = { couleurs: [BLANC, ARGENT, GRAPHITE, NOIR, LARGE, CERISE], jantes: [ALU, ANTHRACITE, LAQUE] };
+const TARN_SAGE: Palette = { couleurs: [BLANC, ARDOISE, ARGENT, GRAPHITE, NOIR, CERISE, LARGE], jantes: [ALU, ANTHRACITE] };
+const TARN_SPORT: Palette = { couleurs: [BLANC, ARDOISE, ARGENT, GRAPHITE, NOIR, CERISE], jantes: [ANTHRACITE, ALU] };
+/** Le bleu lazuli reste à l'intégrale. */
+const TARN_X: Palette = { couleurs: [LAZULI, BLANC, GRAPHITE, NOIR, CERISE], jantes: [TITANE, LAQUE, ALU] };
+
+export function paletteUsine(genre: "moto" | "voiture", id: string): Palette {
+  const f = FAMILLES[genre][id];
+  if (f?.nom !== "Tarn 7") return SOBRE;
+  return id.startsWith("tarn7_x") ? TARN_X : f.sport ? TARN_SPORT : TARN_SAGE;
+}
+
+/** Ne garde du choix que ce que l'usine propose pour ce véhicule : rien d'autre ne s'obtient gratuitement. */
+export function choixUsine(genre: "moto" | "voiture", id: string, c: ChoixUsine): ChoixUsine {
+  const p = paletteUsine(genre, id), garde = (l: readonly Teinte[], x: number | null) => (l.some((y) => y.hex === x) ? x : null);
+  return { couleur: garde(p.couleurs, c.couleur), jantes: garde(p.jantes, c.jantes) };
+}

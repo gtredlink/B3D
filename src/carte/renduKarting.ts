@@ -9,14 +9,29 @@ import type { TraceCircuit } from "./tuileReelle.ts";
 import type { Carte } from "./types.ts";
 
 type P = readonly [number, number, number];
+/** Partie d'un contour comprise dans une maille carrée (Sutherland-Hodgman). */
+export function decouperMaille(p: readonly [number, number][], x: number, z: number, m: number): [number, number][] {
+  let l = [...p];
+  for (const [axe, lim, s] of [[0, x, 1], [0, x + m, -1], [1, z, 1], [1, z + m, -1]] as const) {
+    const o: [number, number][] = [];
+    l.forEach((a, i) => { const b = l[(i + 1) % l.length], da = (a[axe] - lim) * s, db = (b[axe] - lim) * s; if (da >= 0) o.push(a); if (da * db < 0) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } });
+    l = o; if (l.length < 3) return [];
+  }
+  return l.filter((a, i) => { const b = l[(i + 1) % l.length]; return Math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-3; });
+}
 const PORTEE = 520, BLOC = 2, H_BLOC = 0.78;
-const TEINTES = { asphalte: 0x565a60, gravier: 0xb3a27f, peint: 0x4f86a8 } as const;
+const TEINTES = { asphalte: 0x565a60, gravier: 0xb3a27f, peint: 0x4f86a8, beton: 0xa39d92, dalle: 0xd9d8d2 } as const;
 const BLANC = 0xf1efe8, METAL = 0x6d747d, VITRE = 0x31414e, ROUGE = 0xc8352c;
+
+const RANGS = ["gravier", "peint", "asphalte", "beton", "dalle"];
+/** Hauteur de pose (m) des surfaces au contour relevé : chacune passe nettement au-dessus de celle qu'elle recouvre. */
+const POSE = { gravier: 0.02, peint: 0.02, asphalte: 0.026, beton: 0.034, dalle: 0.044 } as const;
 
 export class DecorKarting {
   readonly groupe = new THREE.Group();
   constructor(trace: TraceCircuit, c: PointsCircuit, carte: Carte) {
     const estKart = Boolean(trace.karting), k = (trace.karting ?? trace.abords)!, sol = (x: number, z: number) => carte.hauteurSol(x, z), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), HAUT = new THREE.Vector3(0, 1, 0), UN = new THREE.Vector3(1, 1, 1);
+    const vert = trace.abords?.vert ?? false;
     const decPlat = estKart ? -1 : -2;
     const couleurs = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide }), plat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: decPlat, polygonOffsetUnits: decPlat }), marque = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const poser = (f: Faces, m: THREE.Material, ombre = false) => { const g = f.maillage(m); if (!g) return; g.castShadow = ombre; this.groupe.add(g); };
@@ -26,7 +41,7 @@ export class DecorKarting {
 
     // Blocs lestés : bleus/blanc/jaune au karting, muret béton rouge/blanc sur les petits circuits
     const profil = new THREE.Shape([[-0.26, 0], [0.26, 0], [0.24, 0.16], [0.13, 0.36], [0.1, H_BLOC], [-0.1, H_BLOC], [-0.13, 0.36], [-0.24, 0.16]].map(([x, y]) => new THREE.Vector2(x, y))), bloc = new THREE.ExtrudeGeometry(profil, { depth: BLOC - 0.06, bevelEnabled: false }).translate(0, 0, -(BLOC - 0.06) / 2), blocs: { m: THREE.Matrix4; c: number }[] = [];
-    for (const l of k.barrieres ?? []) long(l, BLOC, (x, z, tx, tz, i) => { Q.setFromAxisAngle(HAUT, Math.atan2(tx, tz)); blocs.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, sol(x, z) - 0.05, z), Q, UN), c: estKart ? [0x2f62a8, 0x2f62a8, 0xe9e7de, 0xe8bd32][i % 4] : i % 2 ? 0xc8352c : 0xe9e7de }); });
+    for (const l of k.barrieres ?? []) long(l, BLOC, (x, z, tx, tz, i) => { Q.setFromAxisAngle(HAUT, Math.atan2(tx, tz)); blocs.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, sol(x, z) - 0.05, z), Q, UN), c: estKart ? [0x2f62a8, 0x2f62a8, 0xe9e7de, 0xe8bd32][i % 4] : i % 2 ? (vert ? 0x2f8f6b : 0xc8352c) : 0xe9e7de }); });
     instancier(bloc, toon({ roughness: 0.6, metalness: 0 }), blocs);
     // Piles de trois pneus liées entre elles, couvertes d'une bande blanche ou rouge par endroits
     const pneu = new THREE.LatheGeometry([[0.17, 0.02], [0.29, 0], [0.33, 0.05], [0.33, 0.17], [0.29, 0.22], [0.17, 0.2]].map(([r, y]) => new THREE.Vector2(r, y)), 9), pneus: { m: THREE.Matrix4; c: number }[] = [];
@@ -38,10 +53,10 @@ export class DecorKarting {
     /** Au droit d'un vibreur, l'enrobé annexe passe dessous ; ailleurs il rejoint le bord de piste, par-dessus l'herbe de l'accotement. */
     const vib = estKart ? VIBREURS_KART : VIBREURS_PETIT_CIRCUIT;
     const sousVibreur = (x: number, z: number) => { const b = carte.bordRoute?.(x, z) ?? 9; if (b >= (estKart ? 0.7 : vib.largeur)) return false; if (b < (estKart ? -0.1 : 0.02)) return true; let m = Infinity, k = 0; c.points.forEach((p, i) => { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < m) { m = e; k = i; } }); const n = c.points.length; for (let q = -2; q <= 2; q++) if (Math.abs(c.points[(k + q + n) % n].courbure) > vib.courbure) return true; return false; };
-    for (const [genre, larg, l] of [...k.annexes].sort((a, b) => ["gravier", "peint", "asphalte"].indexOf(a[0]) - ["gravier", "peint", "asphalte"].indexOf(b[0]))) {
+    for (const [genre, larg, l] of [...k.annexes].sort((a, b) => RANGS.indexOf(a[0]) - RANGS.indexOf(b[0]))) {
       const rang: [number, number, number, number][] = [[l[0] / 10, l[1] / 10, (l[2] - l[0]) / 10, (l[3] - l[1]) / 10]]; long(l, estKart ? 1 : 2, (x, z, tx, tz) => rang.push([x, z, tx, tz])); { const n = l.length; rang.push([l[n - 2] / 10, l[n - 1] / 10, (l[n - 2] - l[n - 4]) / 10, (l[n - 1] - l[n - 3]) / 10]); }
       // Sur les circuits auto-moto : mailles d'un mètre (un bord plongé sous la piste ne tire pas tout le ruban sous l'herbe), et l'enrobé rejoint la piste hors des vibreurs.
-      const cols = estKart ? Math.max(2, Math.round(larg)) : Math.max(2, Math.ceil(larg / 1.2)), dy = genre === "asphalte" ? (estKart ? 0.014 : 0.025) : genre === "peint" ? 0.01 : (estKart ? 0.006 : 0.018);
+      const cols = estKart ? Math.max(2, Math.round(larg)) : Math.max(2, Math.ceil(larg / 1.2)), dy = genre === "beton" ? POSE.beton : genre === "asphalte" ? (estKart ? 0.014 : 0.025) : genre === "peint" ? 0.01 : (estKart ? 0.006 : 0.018);
       // Le gravier ne passe pas sous la piste par une pente : son bord est ramené net à un mètre de la chaussée.
       const sommet = (x: number, z: number): P => {
         if (!estKart && genre === "gravier") { for (let essai = 0; essai < 3; essai++) { const b = carte.bordRoute?.(x, z) ?? 9; if (b >= GARDE_GRAVIER - 0.02) break; let m = Infinity, q = c.points[0]; for (const p of c.points) { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < m) { m = e; q = p; } } const sens = (x - q.x) * -q.tz + (z - q.z) * q.tx >= 0 ? 1 : -1, pousse = (GARDE_GRAVIER - b) * sens; x -= q.tz * pousse; z += q.tx * pousse; } return [x, sol(x, z) + dy, z]; }
@@ -58,7 +73,21 @@ export class DecorKarting {
         for (let i = 0; i < anneaux; i++) for (let j = 0; j < 12; j++) quad(q(i, j), q(i, j + 1), q(i + 1, j), q(i + 1, j + 1));
       }
     }
+    // Surfaces au contour relevé : découpées en mailles de trois mètres qui suivent le sol, jamais sous le terrain dessiné ni sur la piste.
+    if (trace.abords) for (const [genre, l] of [...trace.abords.nappes].sort((a, b) => RANGS.indexOf(a[0]) - RANGS.indexOf(b[0]))) {
+      const p = Array.from({ length: l.length / 2 }, (_, i): [number, number] => [l[i * 2] / 10, l[i * 2 + 1] / 10]), M2 = 3, xs = p.map((q) => q[0]), zs = p.map((q) => q[1]), garde = genre === "gravier" ? GARDE_GRAVIER : 0, y = new Map<string, number>();
+      const haut = ([x, z]: readonly [number, number]): P => { const c = `${x.toFixed(2)},${z.toFixed(2)}`; let h = y.get(c); if (h === undefined) { const b = carte.bordRoute?.(x, z) ?? 9; h = sol(x, z) + (b < 0.02 || sousVibreur(x, z) ? -0.05 : POSE[genre]); if (b > 1) h = Math.max(h, (carte.hauteurTerrainRendu?.(x, z) ?? -1e9) + POSE[genre]); y.set(c, h); } return [x, h, z]; };
+      for (let a = Math.floor(Math.min(...xs) / M2); a * M2 < Math.max(...xs); a++) for (let b = Math.floor(Math.min(...zs) / M2); b * M2 < Math.max(...zs); b++) {
+        const bout = decouperMaille(p, a * M2, b * M2, M2); if (bout.length < 3) continue;
+        const v = bout.map(([x, z]) => new THREE.Vector2(x, z)), g = (((a * 7919 + b * 104729) % 97) / 97 - 0.5) * (genre === "gravier" ? 0.02 : 0), t = new THREE.Color(genre === "gravier" ? (vert ? 0xd2cfc4 : 0xdccdab) : TEINTES[genre]).offsetHSL(0, 0, g), teinte = [t.r, t.g, t.b] as const;
+        for (const [i, j, k2] of THREE.ShapeUtils.triangulateShape(v, [])) {
+          const t3 = [bout[i], bout[j], bout[k2]], cx = (t3[0][0] + t3[1][0] + t3[2][0]) / 3, cz = (t3[0][1] + t3[1][1] + t3[2][1]) / 3; if ((carte.bordRoute?.(cx, cz) ?? 9) < garde - 0.4) continue;
+          const [A, B, C] = t3.map(haut), sens = (B[0] - A[0]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[0] - A[0]) > 0; fond.quad(A, sens ? C : B, sens ? B : C, sens ? B : C, teinte);
+        }
+      }
+    }
     poser(fond, plat);
+    if (trace.abords) this.borner(trace.abords, sol, poser);
 
     const f = new Faces();
     if (trace.karting) {
@@ -85,6 +114,19 @@ export class DecorKarting {
   }
   private centre: [number, number]; private portee: number;
 
+  /** Clôtures grillagées et haies taillées, là où la photo aérienne les montre. */
+  private borner(ab: NonNullable<TraceCircuit["abords"]>, sol: (x: number, z: number) => number, poser: (f: Faces, m: THREE.Material, ombre?: boolean) => void) {
+    const f = new Faces(), h = new Faces(), voile: number[] = [];
+    const pas = (l: readonly number[], m: number, agir: (a: P, b: P, tx: number, tz: number, k: number) => void) => { let k = 0; for (let i = 0; i + 3 < l.length; i += 2) { const [x0, z0, x1, z1] = l.slice(i, i + 4).map((v) => v / 10), L = Math.hypot(x1 - x0, z1 - z0) || 1, n = Math.max(1, Math.round(L / m)), en = (t: number): P => { const x = x0 + ((x1 - x0) * t) / n, z = z0 + ((z1 - z0) * t) / n; return [x, sol(x, z), z]; }; for (let q = 0; q < n; q++) agir(en(q), en(q + 1), (x1 - x0) / L, (z1 - z0) / L, k++); } };
+    for (const l of ab.clotures) pas(l, 3, (a, b, tx, tz) => {
+      f.boite(a[0], a[1] - 0.2, a[2], tx, tz, 0.06, 0.06, 2, 0x46604f); for (const y of [0.1, 1.75]) f.quad([a[0], a[1] + y - 0.02, a[2]], [a[0], a[1] + y + 0.02, a[2]], [b[0], b[1] + y - 0.02, b[2]], [b[0], b[1] + y + 0.02, b[2]], 0x46604f);
+      const [A, B, C, D] = [[a, 0.1], [b, 0.1], [a, 1.75], [b, 1.75]].map(([q, y]) => [(q as P)[0], (q as P)[1] + (y as number), (q as P)[2]]); voile.push(...A, ...B, ...C, ...B, ...D, ...C);
+    });
+    for (const l of ab.haies) pas(l, 1.6, (a, b, tx, tz, k) => { const u = ((k * 7919) % 31) / 31; h.boite((a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 0.3, (a[2] + b[2]) / 2, tx, tz, 1.75, 1 + u * 0.25, 1.65 + u * 0.35, [0x2f4a22, 0x35522a, 0x2a431f][k % 3]); });
+    poser(f, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide })); poser(h, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), true);
+    if (voile.length) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(voile, 3)); g.computeVertexNormals(); this.groupe.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x6f7a80, transparent: true, opacity: 0.3, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide, depthWrite: false }))); }
+  }
+
   private batir(f: Faces, genre: string, x: number, z: number, cap: number, l: number, p: number, h: number, sol: (x: number, z: number) => number) {
     // `l` : largeur, à droite du cap ; `p` : profondeur, le long du cap.
     const tx = Math.sin(cap), tz = -Math.cos(cap), en = (a: number, d: number): [number, number] => [x + tx * a - tz * d, z + tz * a + tx * d], coins = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, d]) => sol(...en((a * p) / 2, (d * l) / 2))), y = Math.max(...coins), bas = Math.min(...coins) - 0.6;
@@ -95,6 +137,11 @@ export class DecorKarting {
       const pied = (a: number, d: number, q: number): P => { const t = 1 - 0.86 * Math.min(1, q / (h * 0.8)), [u, w] = en((a * p * t) / 2, (d * l * t) / 2); return [u, y - 0.4 + q, w]; }, tige = (a: P, b: P, r: number) => { const dx = b[0] - a[0], dz = b[2] - a[2], n = Math.hypot(dx, dz) || 1, ox = (-dz / n) * r, oz = (dx / n) * r; f.quad([a[0] - ox, a[1], a[2] - oz], [a[0] + ox, a[1], a[2] + oz], [b[0] - ox, b[1], b[2] - oz], [b[0] + ox, b[1], b[2] + oz], 0x8b929a); f.quad([a[0] - oz, a[1], a[2] + ox], [a[0] + oz, a[1], a[2] - ox], [b[0] - oz, b[1], b[2] + ox], [b[0] + oz, b[1], b[2] - ox], 0x9aa1a8); };
       const N = 6, C = [[-1, -1], [-1, 1], [1, 1], [1, -1]]; C.forEach(([a, d], i) => { const [a2, d2] = C[(i + 1) % 4]; tige(pied(a, d, 0), pied(a, d, h), 0.13); for (let q = 0; q < N; q++) { const y0 = (q / N) * h * 0.95, y1 = ((q + 1) / N) * h * 0.95; tige(pied(a, d, y0), pied(a2, d2, y1), 0.05); tige(pied(a2, d2, y0), pied(a, d, y1), 0.05); } });
       for (const q of [0.72, 0.84, 0.95]) bloc(0, 0, y + h * q, 0.35, q === 0.84 ? 11 : 8, 0.3, 0x8b929a); return;
+    }
+    if (genre === "paddock") { // bardage en damier rouge, blanc et noir ; une tour a des baies vitrées à l'étage
+      bloc(0, 0, bas, p, l, y + h - bas, BLANC); bloc(0, 0, y + h, p + 0.3, l + 0.3, 0.22, 0x3a3f45); const T = [BLANC, 0x1c1e22, ROUGE], tour = h > 6;
+      for (const [L, R, long] of [[p, l / 2, true], [l, p / 2, false]] as const) { const n = Math.max(2, Math.round(L / 2)), m = L / n; for (const s of [-1, 1]) for (let i = 0; i < n; i++) for (const r of [0, 1]) { const u = (i - (n - 1) / 2) * m, porte = r === 0 && i % 4 === 1 && !tour, vitre = tour && r === 1, y0 = tour ? y + (r ? h - 2.4 : h * 0.3) : y + 0.15 + r * (h - 0.3) / 2, hh = tour ? (r ? 1.6 : h * 0.25) : (h - 0.3) / 2, t = porte ? 0x5b626b : vitre ? VITRE : T[(i + r + (i >> 2)) % 3]; if (long) bloc(u, s * (R + 0.02), y0, m, 0.06, hh, t); else bloc(s * (R + 0.02), u, y0, 0.06, m, hh, t); } }
+      return;
     }
     const mur = { accueil: 0xe9dfc8, local: 0xdad6cb, hangar: 0x8d98a3, boxes: 0xc9ccc9 }[genre] ?? BLANC, toit = { accueil: 0x5b6570, local: 0xa9553b, hangar: 0x5f6d7a, boxes: 0x7d858c }[genre] ?? METAL;
     bloc(0, 0, bas, p, l, y + h - bas, mur); bloc(0, 0, y + h, p + 0.5, l + 0.5, 0.25, toit);

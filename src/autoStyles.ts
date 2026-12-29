@@ -7,7 +7,7 @@ export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | 
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille" | "crampons";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille" | "crampons" | "octave" | "galbee";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -86,11 +86,14 @@ const CORPS: Record<string, Part> = {
 const MODELES: Record<string, Part> = {
   coupe: { optique: "lame", feu: "lame", calandre: "basse", jante: "multi", pneu: 0.235, echappement: "double", becquet: false },
   gti7: { optique: "lame", feu: "rect", calandre: "nid", jante: "evasee", pneu: 0.225, becquet: true, echappement: "double" },
+  tarn7: { optique: "lame", feu: "rect", calandre: "barres", jante: "cinq", pneu: 0.195 },
+  tarn7x: { optique: "lame", feu: "rect", calandre: "nid", jante: "cinqDouble", pneu: 0.225, becquet: true, echappement: "double" },
   mistral: { optique: "rect", feu: "rect", calandre: "fine", jante: "cinq", pneu: 0.205, becquet: true, echappement: "simple" },
-  s16: { pneu: 0.205, optique: "felin", feu: "triangle", calandre: "fine", jante: "cinq", becquet: true, echappement: "simple" },
+  s16: { pneu: 0.205, optique: "felin", feu: "triangle", calandre: "fine", jante: "galbee", becquet: false, echappement: "simple" },
   swift: { optique: "felin", feu: "lame", calandre: "nid", jante: "multi", pneu: 0.195, montantNoir: true, becquet: true, echappement: "double" },
   mx: { optique: "escamotable", feu: "ovale", calandre: "ovale", jante: "multi", pneu: 0.195, echappement: "simple" },
-  brise: { optique: "lame", feu: "lame", calandre: "ovale", jante: "multi", pneu: 0.215, echappement: "double" },
+  brise: { optique: "lame", feu: "rond", calandre: "ovale", jante: "octave", pneu: 0.205, echappement: "double", becquet: false },
+  brise_rf: { optique: "lame", feu: "rond", calandre: "ovale", jante: "octave", pneu: 0.205, echappement: "double", becquet: false },
   sorano2000: { optique: "amande", feu: "rond", calandre: "basse", jante: "cinq", pneu: 0.215, echappement: "double", becquet: false },
   riviera: { optique: "lame", feu: "lame", calandre: "large", jante: "multi", pneu: 0.255, echappement: "quad" },
   criquet: { optique: "escamotable", feu: "rond", calandre: "ovale", jante: "multi", pneu: 0.19, echappement: "lateral" },

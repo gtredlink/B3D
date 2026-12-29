@@ -526,7 +526,7 @@ export class ConduiteAuto {
     if (v.u > 3) this.integre = borne(this.integre - travers * dt * 0.0012, -0.012, 0.012);
     const courbure = (2 * Math.sin(angle)) / Math.max(aPrendre > 0.7 ? 1 : 3, Math.hypot(dx, dz)) + this.integre;
     const fiche = v.fiche as unknown as { empattement: number; braquage: number }, butee = (v as unknown as { butee?: number }).butee ?? fiche.braquage;
-    const direction = borne(Math.atan(courbure * (fiche.empattement + 0.0035 * v.u * v.u)) / Math.max(0.02, butee), -1, 1);
+    const direction = borne(Math.atan(courbure * (fiche.empattement + ((v as unknown as { sousVirage?: number }).sousVirage ?? 0.0035) * v.u * v.u)) / Math.max(0.02, butee), -1, 1);
 
     // Volant très braqué : on ne relance pas avant la sortie du virage.
     if (Math.abs(courbure) > 0.02) vise = Math.min(vise, Math.sqrt((this.mode.lateral + 0.2) / Math.abs(courbure)));

@@ -35,10 +35,10 @@ const deuxRoues = (id: string, part: number, accel = 2.8): Gabarit => {
 export const TYPES: Gabarit[] = [
   // Voitures : toutes viennent du catalogue, telles qu'on peut les conduire. Les courantes d'abord ; anciennes et sportives de loin en loin, exclusives ou très chères : moins d'une sur cent (test « on croise surtout »).
   auto("citadine", 10, 23, 1.6), auto("mistral", 10, 25, 1.8), auto("swift", 7, 23, 1.6), auto("luciole", 7, 23, 1.6), auto("mirabelle", 10, 23, 1.6), auto("estuaire", 9, 25, 1.8), auto("belvedere", 8, 25, 1.8), auto("pastille", 8, 23, 1.6), auto("codru", 8, 23, 1.6), auto("versant", 8, 25, 1.7), auto("plai", 8, 24, 1.6), auto("biglia", 7, 22, 1.4), auto("rainette", 5, 21, 1.3), auto("noisette", 6, 22, 1.4), auto("colibri", 4), auto("libellule", 3, 23), auto("puce", 2, 22, 1.4), auto("s16", 1.5), auto("grenadine16", 1), auto("griffe19", 1), auto("tarn1800", 1), auto("tarn16s", 0.8, 25, 2.0), auto("tarn28", 0.7, 26, 2.2), auto("chamois", 0.6, 22, 1.5),
-  auto("gti7", 4, 26, 2.2), auto("tarn32", 0.5, 27, 2.5), auto("gti", 0.8, 27, 2.6), auto("shizuku", 1.5), auto("shizuku_r", 0.5), auto("ambassade", 4), auto("berline_l6", 4, 27, 2.2), auto("eclair_sr", 4, 26, 2.4), auto("arc_perf", 0.6, 27, 2.6), auto("quadri", 0.35, 28, 2.6), auto("altair", 0.4, 28, 2.6),
+  auto("tarn7_16d", 2, 25, 1.7), auto("tarn7_10", 1.5, 25, 1.8), auto("tarn7_20da", 0.8, 26, 2.0), auto("gti7", 1, 26, 2.2), auto("tarn7_x", 0.05, 28, 2.7), auto("tarn32", 0.5, 27, 2.5), auto("gti", 0.8, 27, 2.6), auto("shizuku", 1.5), auto("shizuku_r", 0.5), auto("ambassade", 4), auto("berline_l6", 4, 27, 2.2), auto("eclair_sr", 4, 26, 2.4), auto("arc_perf", 0.6, 27, 2.6), auto("quadri", 0.35, 28, 2.6), auto("altair", 0.4, 28, 2.6),
   auto("yamaneko", 7), auto("massif", 6), auto("nordmark", 2, 25, 2.0), auto("eclair_y", 4, 26, 2.2), auto("foudre_x", 0.3, 27, 2.4), auto("fjord", 5), auto("abisko", 0.5, 27, 2.4), auto("tribu", 5, 24, 1.5), auto("avant_rs", 0.35, 28, 2.6),
   auto("facteur", 6, 23, 1.4), auto("atelier", 5, 22, 1.3), auto("baroudeur", 1, 25, 2), auto("mulet", 2, 23, 1.4), auto("4x4", 2, 23, 1.6),
-  auto("berlinette250", 0.4, 28, 2.7), auto("braise", 0.8, 26, 2.3), auto("solvik", 0.35, 24, 1.7), auto("fleuret430", 0.08, 29, 3.0), auto("sylphe", 0.2, 26, 2.3), auto("alcyon", 0.12, 28, 2.8), auto("bramwell_s", 0.08, 29, 2.9), auto("belgrave", 0.1, 28, 2.8), auto("tirreno_s", 0.08, 28, 2.7), auto("sirio_v6", 0.04, 30, 3.0), auto("mx", 2, 26, 2.2), auto("brise", 1, 26, 2.2), auto("sorano2000", 0.08, 28, 2.5), auto("coupe", 2, 27, 2.4), auto("isar343", 0.6, 28, 2.7), auto("kitsune_240", 0.15, 26, 2.2), auto("gt3rs", 0.2, 29, 3), auto("heritage", 0.15, 28, 2.8), auto("belcanto", 0.08, 29, 3), auto("cantata", 0.02, 28, 2.7),
+  auto("berlinette250", 0.4, 28, 2.7), auto("braise", 0.8, 26, 2.3), auto("solvik", 0.35, 24, 1.7), auto("fleuret430", 0.08, 29, 3.0), auto("sylphe", 0.2, 26, 2.3), auto("alcyon", 0.12, 28, 2.8), auto("bramwell_s", 0.08, 29, 2.9), auto("belgrave", 0.1, 28, 2.8), auto("tirreno_s", 0.08, 28, 2.7), auto("sirio_v6", 0.04, 30, 3.0), auto("mx", 2, 26, 2.2), auto("brise", 0.8, 26, 2.2), auto("brise_rf", 0.5, 26, 2.2), auto("sorano2000", 0.08, 28, 2.5), auto("coupe", 2, 27, 2.4), auto("isar343", 0.6, 28, 2.7), auto("kitsune_240", 0.15, 26, 2.2), auto("gt3rs", 0.2, 29, 3), auto("heritage", 0.15, 28, 2.8), auto("belcanto", 0.08, 29, 3), auto("cantata", 0.02, 28, 2.7),
   // Hybrides : courantes en ville, et la plupart des taxis.
   auto("kotori", 6, 24, 1.8), auto("hayama", 5), auto("minato", 3), auto("shizuku2", 2, 24, 1.7), auto("shizuku3", 3, 25, 1.8), auto("kazoku", 2, 24, 1.7),
   auto("minato", 2, 25, 1.8, true), auto("shizuku2", 0.8, 24, 1.7, true), auto("shizuku3", 1.4, 25, 1.8, true), auto("shizuku", 0.3, 25, 1.8, true), auto("kazoku", 1, 24, 1.7, true), auto("taxi_diesel", 0.8, 25, 1.9, true), auto("taxi_elec", 0.8, 25, 1.9, true),
@@ -322,6 +322,8 @@ interface Geste { nom: "rabat" | "sursaut" | "derive" | "serre" | "accelere" | "
 interface EtatReseau {
   /** Geste en cours ; côté où roule le joueur (0 : pas à côté) ; secondes depuis qu'il l'était ; secondes passées collé derrière. */
   /** Clignotant oublié pour cette manœuvre ; clignotant resté allumé après coup ; dépassement par la voie d'en face (secondes restantes). */
+  /** Secondes depuis le dernier changement de file : un geste commencé va au bout, et l'on ne change pas d'avis aussitôt après. */
+  file?: number;
   oubli?: boolean; reste?: { c: -1 | 1; t: number } | null; double?: number;
   /** Joueur arrivant de face : réaction tirée une fois par rencontre. Moto entre les files : déjà vue. */
   frontal?: "ecarte" | "tard" | "fige" | "panique" | "fait" | null; interfile?: boolean;
@@ -808,7 +810,8 @@ export class TraficReseau {
     const cede = (k: number) => { const e = this.etats[k], a = this.usagers[k]; return nd !== undefined && !e.engage && !a.libre && !a.deport && a.vit < 1 && this.noeudFin(e.route, a.sens) === nd && this.ligne(e.route, a.sens) - e.s < 40; };
     this.usagers.forEach((a, k) => { if (k !== i && !(st.ignoreT > 0 && st.ignore === k) && !cede(k) && !autreEtage(o, a)) noter(a.x, a.z, a.cap, a.dl, a.dL, a.vx, a.vz, k); });
     if (!proches.length) return null;
-    const pas = 2.5;
+    // Coincé en plein contournement, il finit de passer au ras, au pas, au lieu de barrer la route pour toujours.
+    const pas = 2.5, marge = o.deport && o.bloque > 9 && o.vit < 1.5 ? 0.08 : 0.3;
     for (let av = 0; av <= portee + o.dL; av += pas) {
       const p = this.plusLoin(o, st, av, d), s = Math.sin(p.cap), c = Math.cos(p.cap);
       let mieux: { ecart: number; v: number; qui: number } | null = null;
@@ -817,7 +820,7 @@ export class TraficReseau {
         const da = a.cap - p.cap, ca = Math.abs(Math.cos(da)), sa = Math.abs(Math.sin(da));
         const demiL = a.dL * ca + a.dl * sa, demil = a.dl * ca + a.dL * sa;
         // Seul compte ce qui touche la bande balayée par ce pas.
-        if (lo + demiL < 0 || lo - demiL > pas || la > o.dl + demil + 0.3) continue;
+        if (lo + demiL < 0 || lo - demiL > pas || la > o.dl + demil + marge) continue;
         if (av === 0 && lo <= 0) continue; // déjà à côté ou derrière
         const ecart = av + lo - demiL - o.dL;
         if (!mieux || ecart < mieux.ecart) mieux = { ecart, v: a.vx * s - a.vz * c, qui: a.qui };
@@ -1332,7 +1335,7 @@ export class TraficReseau {
       if (la && (!chef || longe || la.ecart < chef.ecart)) chef = la; else if (longe) chef = null;
     }
     // Derrière une épave ou un véhicule garé, on garde de quoi braquer pour le contourner.
-    const garde = chef && Math.abs(chef.v) < 0.6 && (chef.qui < 0 || this.usagers[chef.qui].libre > 0) ? 4.5 : 2;
+    const garde = chef && Math.abs(chef.v) < 0.6 && (chef.qui < 0 || this.usagers[chef.qui].libre > 0) ? 6.5 : 2;
     const idm = (ecart: number, vChef: number) => {
       const voulu = garde + Math.max(0, o.vit * st.intervalle * (1 - 0.45 * this.folie) * (st.course ? 0.55 : this.fonceur(i) ? 0.65 : 1) + (o.vit * (o.vit - vChef)) / (2 * Math.sqrt(amax * confort)));
       return (voulu / Math.max(0.4, ecart)) ** 2;
@@ -1405,10 +1408,20 @@ export class TraficReseau {
       // Un plus rapide arrive derrière : il se range dès qu'il a la place, quitte à suivre un moment la file de droite. Un sur huit fait la sourde oreille.
       const sourd = this.erreurs > 0 && (i * 7919) % 8 === 3;
       if (st.voie === 1) st.presse = eblouit || (!sourd && this.talonne(i, j)); else if (Math.abs(o.d - normal) < 0.3) st.presse = false;
-      if (st.voie === 0 && !sort && D > o.vit * 4 && this.seGlisse(i) && this.fileOuverte(i, this.decalage(st.route, 1), j)) st.voie = 1;
+      const avant = st.voie; st.file = (st.file ?? 99) + DECISION;
+      // Un changement de file se décide une fois : on le termine, puis on reste un moment dans la file choisie. Seuls un obstacle arrêté et une voiture qui s'insère font exception.
+      const pose = Math.abs(o.d - normal) < 0.35, force = o.bloque > 3, entrant = !sort && this.seGlisse(i);
+      // Se rabattre derrière un plus lent obligerait à redoubler tout de suite.
+      const lentADroite = () => { const q = this.chercherDevant(i, this.decalage(st.route, 0), 30 + o.vit * 2.2, j); return q !== null && q.v < v0 * (st.genre ? CONDUCTEURS[st.genre].double : 0.88) + 0.5; };
+      if (st.voie === 1 && entrant && !st.presse) { /* quelqu'un s'insère à droite : il lui laisse la place */ }
+      else if (st.voie === 0 && entrant && D > o.vit * 4 && this.fileOuverte(i, this.decalage(st.route, 1), j)) st.voie = 1;
+      else if (!pose && !force) { /* geste en cours */ }
+      else if (st.voie === 0 && st.file < 7 && !force) { /* il vient de se rabattre */ }
+      else if (st.voie === 1 && st.file < (sort || st.presse ? 1.5 : 6)) { /* il vient de déboîter */ }
       else if (st.voie === 0 && (lent || (o.bloque > 3 && chef && chef.v < 2)) && ((!sort && D > 220) || (o.bloque > 3 && D > 40)) && this.fileOuverte(i, this.decalage(st.route, 1), j, o.bloque > 3)) st.voie = 1;
       else if (st.voie === 1 && lent && !sort && D > 160 && this.fonceur(i) && this.fileLibre(i, this.decalage(st.route, 0), -7, 26 + o.vit, j)) st.voie = 0; // il double par la droite
-      else if (st.voie === 1 && (place || (st.presse && D > 60)) && (sort || !lent || st.presse) && this.fileOuverte(i, this.decalage(st.route, 0), j, st.presse)) st.voie = 0;
+      else if (st.voie === 1 && (place || (st.presse && D > 60)) && (sort || st.presse || (!lent && !lentADroite())) && this.fileOuverte(i, this.decalage(st.route, 0), j, st.presse)) st.voie = 0;
+      if (st.voie !== avant) st.file = 0;
     } else if (this.erreurs > 0 && !o.deport && !st.geste && !st.faute && chef && (chef.qui >= 0 || this.fonceur(i)) && !TYPES[o.type].lourd && o.vit > 8 && chef.v > 5 && chef.v < v0 * (st.course || this.fonceur(i) ? 0.96 : 0.85) && chef.ecart < 8 + o.vit && D > (this.fonceur(i) ? 190 : 260) && !this.routes[st.route].r.sensUnique
       && this.alea() < (st.course ? 0.08 : (st.hate ?? 1) > 1.1 ? 0.03 : 0.008) + 0.03 * this.folie + (this.fonceur(i) ? 0.12 : 0)) {
       // Il double un plus lent par la voie d'en face. Le réaliste attend qu'elle soit vide ; l'imprudent tente parfois sa chance.

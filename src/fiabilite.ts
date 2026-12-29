@@ -7,10 +7,10 @@ const FIABILITES: Record<"voiture" | "moto", Record<string, number>> = {
   voiture: {
     citadine: 0.8, coupe: 0.9, berline_l6: 0.85, muscle_v8: 0.95, rallye: 1.35, gt3rs: 0.65, supercar: 0.85, "4x4": 1.25, electrique: 1.15, puce: 0.82, 
     luciole: 1.28, libellule: 0.9, colibri: 1.05, mistral: 0.85, zephyr_r: 0.82, altair: 0.95, chamois: 1.28, berlinette: 1.2, berlinette250: 1.05, braise: 1, 
-    bronco68: 1.12, hachi: 0.92, groupeb: 1.3, brise: 0.72, sorano2000: 0.84, riviera: 1.15, criquet: 1.1, onyx: 1.15, kitsune: 1.04, kitsune_370: 0.94, kitsune_240: 1.08, 
+    bronco68: 1.12, hachi: 0.92, groupeb: 1.3, brise: 0.72, brise_rf: 0.76, sorano2000: 0.84, riviera: 1.15, criquet: 1.1, onyx: 1.15, kitsune: 1.04, kitsune_370: 0.94, kitsune_240: 1.08, 
     griffe19: 1.15, tarn1800: 1.05, tarn16s: 1, tarn28: 1.15, tarn32: 1.18, grenadine16: 1.2, isar23: 1.22, isar343: 1.38, kaminari: 0.88, godai34: 1.08, 
     saetta: 1.5, raiden: 0.88, shizuku: 0.68, shizuku_r: 0.74, shizuku2: 0.65, shizuku3: 0.82, yamaneko: 0.78, kotori: 0.7, minato: 0.65, hayama: 0.68, 
-    kazoku: 0.72, m4: 0.9, godai: 1.04, gransport: 1.15, sterling: 1.12, vipere: 1.22, stingray: 1.1, gti7: 0.9, gti: 1.22, s16: 1.18, 
+    kazoku: 0.72, m4: 0.9, godai: 1.04, gransport: 1.15, sterling: 1.12, vipere: 1.22, stingray: 1.1, gti7: 0.9, tarn7_10: 0.92, tarn7_10a: 0.95, tarn7_16d: 0.85, tarn7_16da: 0.92, tarn7_20d: 0.9, tarn7_20da: 0.97, gti7_m: 0.88, tarn7_x: 1.0, tarn7_xa: 1.05, gti: 1.22, s16: 1.18, 
     swift: 0.72, mx: 0.95, taxi_diesel: 0.95, taxi_elec: 1.04, ambassade: 1.08, quadri: 1.28, plaid: 1.18, eclair_sr: 1.12, arc_perf: 1.15, eclair_y: 1.25, foudre_x: 1.32, 
     monolithe: 1.5, eclair_roadster: 1.15, eclair_r2: 1, avant_rs: 1.2, fjord: 0.78, tribu: 0.88, massif: 0.9, urus: 1.05, mulet: 0.7, baroudeur: 1.32, 
     colosse: 1.15, facteur: 0.9, atelier: 0.85, emissaire: 1.22, emissaire_elec: 0.92, musette: 0.82, corsaire: 1.05, quaranta: 1.2, belcanto: 1.38, cantata: 1.18, 

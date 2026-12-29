@@ -36,7 +36,7 @@ export function lirePerte(x: unknown): Perte | null {
   };
 }
 
-/** Cote : sous le prix plancher d'une occasion (`PLANCHER_OCCASION`), moins le kilométrage et les retards d'entretien. Jamais plus que ce qu'on paie en concession : casser ne rapporte rien. */
+/** Cote d'un exemplaire en ordre, part du prix neuf, moins le kilométrage et les retards d'entretien. Jamais plus que ce qu'on paie en concession : casser ne rapporte rien. */
 export const COTE = 0.7;
 const dizaine = (x: number) => Math.round(x / 10) * 10;
 /** Remboursement et frais. La formule gratuite rend le prix du neuf ; une difficulté douce prend à sa charge une part de la perte. */

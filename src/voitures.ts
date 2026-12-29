@@ -6,6 +6,7 @@ import { PNEUS } from "./pneusVoitures.ts";
 import type { SpecTurbo, TypeSonMoteur } from "./physique/vehicule.ts";
 import { voituresDerivees } from "./voituresPlus.ts";
 import type { Service } from "./livrees.ts";
+import { apparenter, type Famille } from "./familles.ts";
 import { KARTS } from "./karts.ts";
 import { REGLAGES, regler } from "./voituresReglages.ts";
 
@@ -18,7 +19,7 @@ export interface VisuelVoiture {
   bandes?: number;
   aileron?: boolean;
   /** Silhouette et signature lumineuse particulières, dessinées par modeleVoiture.ts. */
-  signature?: "gti7" | "s16" | "mx" | "swift";
+  signature?: "gti7" | "tarn7" | "tarn7x" | "s16" | "mx" | "swift";
   /** Livrée de service posée à l'atelier (voir livrees.ts). */
   service?: Service;
   /** Lumineux de toit et filets de portière. */
@@ -59,6 +60,8 @@ export interface FicheVoiture {
   /** Marque et modèle affichés, posés par marques.ts ; `nom` devient « marque modèle ». */
   marque?: string;
   modele?: string;
+  /** Version d'un modèle décliné (familles.ts). */
+  famille?: Famille;
   /** Prix neuf en euros, s'il ne suit pas l'estimation de valeur.ts. */
   prix?: number;
   id: string;
@@ -386,5 +389,6 @@ for (const f of VOITURES) {
 }
 
 baptiser("voiture", VOITURES);
+apparenter("voiture", VOITURES);
 
 export const voitureParId = (id: string): FicheVoiture => VOITURES.find((v) => v.id === id) ?? KARTS.find((k) => k.id === id) ?? COUPE;

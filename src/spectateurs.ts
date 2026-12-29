@@ -51,7 +51,7 @@ function pointDerriereRails(
 /** Emplacements dégagés autour du circuit où poser un tronçon de grillage et des spectateurs derrière. */
 export function zonesGrillages(carte: Carte, donnees: DonneesMonde): ZoneGrillage[] {
   const reel = donnees.reel;
-  if (!carte.circuit || !reel || reel.trace.karting) return [];
+  if (!carte.circuit || !reel || reel.trace.karting || reel.trace.abords) return []; // petits circuits : clôtures relevées, pas inventées
   const c = carte.circuit.points, P = c.points, n = P.length, R = [reculRails(c, -1), reculRails(c, 1)] as const, { g, cle } = creerGrille(P);
   const aires = [...carte.stations, ...carte.garages], out: ZoneGrillage[] = [], long = 16;
   let dernierS = -1e9;

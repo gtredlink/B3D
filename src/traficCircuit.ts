@@ -22,7 +22,7 @@ import { voitureParId } from "./voitures.ts";
 
 /** Présence de chaque véhicule : surtout des sportives, quelques autos de tous les jours, une familiale égarée. */
 export const PLATEAU: Readonly<Record<string, number>> = {
-  gti: 8, gti7: 6, zephyr_r: 7, gt3rs: 8, m4: 6, isar343: 5, mx: 5, coupe: 5, rallye: 4, brise: 3, heritage: 3, avant_rs: 3, quadri: 3, altair: 3, stingray: 2, supercar: 2, belcanto: 1, kitsune_370: 2, kaminari: 2, godai34: 1, s16: 2, griffe19: 2, swift: 2,
+  gti: 8, gti7: 6, zephyr_r: 7, gt3rs: 8, m4: 6, isar343: 5, mx: 5, coupe: 5, rallye: 4, brise: 3, brise_rf: 2, heritage: 3, avant_rs: 3, quadri: 3, altair: 3, stingray: 2, supercar: 2, belcanto: 1, kitsune_370: 2, kaminari: 2, godai34: 1, s16: 2, griffe19: 2, swift: 2,
   berline_l6: 2, citadine: 2, fjord: 1, eclair_sr: 1, arc_perf: 1, tribu: 1,
   supersport600: 4, sportive: 4, triple: 3, panigale_v4: 2, roadster: 2, hayase900: 2, gt: 1, hyper950: 1,
 };

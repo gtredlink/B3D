@@ -46,7 +46,7 @@ function console4x4(o: Outils, c: Cotes) {
   for (const s of [-1, 1]) {
     const x = 0.02 + s * 0.148;
     so.geo(o.galet(0.058, 0.132, 0.036, 0.012), M.ALU, 0x80858d, place(x, y, z));
-    so.geo(o.galet(0.042, 0.116, 0.038, 0.008), M.PLASTIQUE, NOIR, place(x, y, z + 0.003));
+    so.geo(o.galet(0.042, 0.116, 0.038, 0.008), M.PLASTIQUE, NOIR, place(x, y, z + 0.0045));
     for (let k = -2; k <= 2; k++) so.geo(new THREE.BoxGeometry(0.038, 0.004, 0.004), M.PLASTIQUE, 0x4a4d53, place(x, y + k * 0.022, z + 0.023));
     so.geo(new THREE.BoxGeometry(0.006, 0.096, 0.005), M.ALU, ALU, place(x, y, z + 0.024));
   }

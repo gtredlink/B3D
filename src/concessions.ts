@@ -3,7 +3,8 @@
  * Données pures : le placement est dans `carte/implantations.ts`, le bâtiment dans `modeleConcession.ts`, l'achat dans `showroom.ts`.
  */
 import type { Obstacle } from "./chocs.ts";
-import { carnetOccasion, type Carnet, decote } from "./usure.ts";
+import { prixAuKm, kmAuRang, reperesDe } from "./courbeCote.ts";
+import { carnetOccasion, type Carnet, LISTE_ELECS } from "./usure.ts";
 import { ENSEIGNES, MARQUES, type Enseigne } from "./marques.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
@@ -125,10 +126,6 @@ export function exposes<T extends Fiche>(c: Vendeur, fiches: readonly T[], max =
 
 /** Occasions renouvelées toutes les trente minutes : au plus une par concession, deux fois sur trois. */
 export const CRENEAU_OCCASION = 30 * 60_000;
-/** Part du prix neuf, d'une occasion fatiguée à une occasion soignée ; toujours au-dessus de ce que vaudrait la reprise une fois remise en état, sinon on gagnerait à revendre. */
-export const PART_OCCASION = [0.5, 0.8] as const;
-/** Prix plancher d'une occasion saine, part du neuf : au-dessus de la reprise (65 %) et de la cote en cas de perte (`COTE`, epave.ts). */
-export const PLANCHER_OCCASION = 0.72;
 export interface Occasion { id: string; prix: number; graine: number; carnet: Carnet }
 export function occasionDe(c: Vendeur, fiches: readonly Fiche[], prix: (f: Fiche) => number, t: number): Occasion | null {
   const l = modelesDe(c, fiches), h = hash(`${c.id}:${Math.floor(t / CRENEAU_OCCASION)}`);
@@ -137,15 +134,23 @@ export function occasionDe(c: Vendeur, fiches: readonly Fiche[], prix: (f: Fiche
 }
 function tirerOccasion(f: Fiche, genre: GenreConcession, h: number, prix: (f: Fiche) => number, force?: number): Occasion {
   const u = ((h >>> 12) % 100) / 100;
-  // Une sur deux est soignée ; les autres sont d'autant moins chères qu'elles sont fatiguées.
-  const fatigue = force ?? Math.max(0, u - 0.5) * 2, carnet = carnetOccasion(genre, tirages(h), fatigue), sain = 1 - Math.min(0.3, carnet.km / 600_000);
-  const part = Math.max(PLANCHER_OCCASION * sain, (PART_OCCASION[1] - 0.05 * u - (PART_OCCASION[1] - PART_OCCASION[0] - 0.05) * fatigue) * (0.4 + 0.6 * decote(carnet, 1) / sain));
-  return { id: f.id, prix: Math.round((prix(f) * part) / 100) * 100, graine: h, carnet };
+  // Une sur deux est soignée ; les autres ont plus roulé et valent d'autant moins qu'elles sont fatiguées.
+  const fatigue = force ?? Math.max(0, u - 0.5) * 2, n = tirages(h), carnet = carnetOccasion(genre, n, fatigue);
+  return coter(f, genre, h, prix(f), carnet, 0.1 + 0.4 * n() + 0.5 * fatigue, 1 - 0.1 * fatigue);
 }
-/** En bout de course : très kilométrée, des révisions à prévoir, un sixième à un tiers du neuf, et une revente bornée en conséquence. */
+/** Donne à une occasion un compteur de son modèle et le prix du marché qui va avec. `rang` : voir `kmAuRang` ; `etat` : décote d'état en plus du kilométrage. */
+function coter(f: Fiche, genre: GenreConcession, h: number, base: number, carnet: Carnet, rang: number, etat: number): Occasion {
+  const c = reperesDe(genre, f.id, base), avant = carnet.km, pas = base < 10_000 ? 50 : 100;
+  carnet.km = Math.max(5_100, Math.round(kmAuRang(c, rang))); for (const e of LISTE_ELECS) carnet.elec[e].use = Math.min(1.4, carnet.elec[e].use * Math.min(2, carnet.km / Math.max(1, avant)));
+  const p = Math.min(base * 0.97, Math.round((prixAuKm(c, carnet.km) * etat) / pas) * pas);
+  // Ni la reprise (65 %) ni le remboursement après une perte (70 %) ne dépassent ce qu'on a payé.
+  carnet.plafond = Math.min(1, (0.95 * p) / (0.7 * base));
+  return { id: f.id, prix: Math.round(p), graine: h, carnet };
+}
+/** En bout de course : au-delà du kilométrage de la fatiguée, des révisions à prévoir, moins chère que le marché, et une revente bornée en conséquence. */
 export function boutDeCourse(f: Fiche, genre: GenreConcession, h: number, prix: (f: Fiche) => number): Occasion {
-  const n = tirages(h ^ 0x5bd1), carnet = carnetOccasion(genre, n, 1), part = 0.15 + 0.2 * n(); carnet.km = Math.round(carnet.km * (1.1 + 0.5 * n())); carnet.plafond = 1.2 * part;
-  return { id: f.id, prix: Math.round((prix(f) * part) / 50) * 50, graine: h, carnet };
+  const n = tirages(h ^ 0x5bd1), carnet = carnetOccasion(genre, n, 1);
+  return coter(f, genre, h, prix(f), carnet, 1.05 + 0.25 * n(), 0.6 + 0.2 * n());
 }
 /** Modèles courants : la moitié la moins chère, électriques et hybrides exclus. */
 export const courants = (fiches: readonly Fiche[], prix: (f: Fiche) => number) => { const l = fiches.filter((f) => !f.electrique && !("hybride" in f && f.hybride)).sort((a, b) => prix(a) - prix(b)); return l.slice(0, Math.max(3, Math.ceil(l.length / 2))); };
@@ -160,17 +165,23 @@ export function occasionsSures(id: string, fiches: readonly Fiche[], prix: (f: F
     return o;
   });
 }
-/** Petites annonces du premier achat : des occasions que le budget permet, dont la moitié si possible de modèles trop chers neufs. Renouvelées comme les autres. */
-export const NB_ANNONCES = 14;
+/** Petites annonces du premier achat : surtout des modèles populaires, trois hybrides pour les primes d'écoconduite, et quelques coups de cœur trop chers neufs. */
+export const NB_ANNONCES = 18, HYBRIDES_DEPART = 3;
+const POPULAIRES = /^(Citadine|Compacte|Familiale|SUV|Berline|Utilitaire|Roadster|Trail|125|Scooter|Néo-rétro|Classique)/;
+/** Modèle de tous les jours : ni collection, ni sportive chère. */
+export const populaire = (f: Fiche, genre: GenreConcession, base: number) => !reperesDe(genre, f.id, base).collection && POPULAIRES.test(f.categorie) && base <= (genre === "moto" ? 13_000 : 32_000);
 export function occasionsDepart(genre: GenreConcession, fiches: readonly Fiche[], prix: (f: Fiche) => number, budget: number, t: number): Occasion[] {
   const l = fiches.map((f) => {
     const h = hash(`depart:${f.id}:${Math.floor(t / CRENEAU_OCCASION)}`), neuf = prix(f), o = tirerOccasion(f, genre, h, prix);
-    if (h % 5 < 3 && o.prix <= budget) return { h, neuf, o };
     // Deux sur cinq, et celles que le budget ne permet pas autrement, sont en bout de course.
-    return { h, neuf, o: boutDeCourse(f, genre, h, prix) };
+    return { f, h, neuf, o: h % 5 < 3 && o.prix <= budget ? o : boutDeCourse(f, genre, h, prix) };
   }).filter((x) => x.o.prix <= budget).sort((a, b) => a.h - b.h);
-  const mieux = l.filter((x) => x.neuf > budget).slice(0, NB_ANNONCES / 2);
-  return [...mieux, ...l.filter((x) => !mieux.includes(x))].slice(0, NB_ANNONCES).map((x) => x.o).sort((a, b) => a.prix - b.prix);
+  const pris = new Set<(typeof l)[number]>(), prendre = (n: number, test: (x: (typeof l)[number]) => boolean) => { for (const x of l) { if (n <= 0) break; if (!pris.has(x) && test(x)) { pris.add(x); n--; } } };
+  prendre(HYBRIDES_DEPART, (x) => "hybride" in x.f && !!x.f.hybride);
+  prendre(4, (x) => x.neuf > budget);
+  prendre(NB_ANNONCES - pris.size, (x) => populaire(x.f, genre, x.neuf));
+  prendre(NB_ANNONCES - pris.size, () => true);
+  return [...pris].map((x) => x.o).sort((a, b) => a.prix - b.prix);
 }
 /** Suite de nombres de 0 à 1 tirée d'une graine : le carnet d'une occasion ne change pas entre deux regards. */
 export function tirages(graine: number) { let g = graine >>> 0; return () => { g = (Math.imul(g, 1664525) + 1013904223) >>> 0; return g / 4294967296; }; }

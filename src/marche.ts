@@ -3,6 +3,7 @@
  * jusqu'au « restauré à neuf » (compteur à zéro, aucune panne ; l'usure revient ensuite comme sur les autres).
  */
 import { COTES, type Cote } from "./cotes.ts";
+import { reperesDe } from "./courbeCote.ts";
 import { graineDe, tirages } from "./concessions.ts";
 import { carnetNeuf, carnetOccasion, ELECS, LISTE_ELECS, type Carnet } from "./usure.ts";
 
@@ -29,7 +30,7 @@ export const auCatalogue = (genre: Genre, id: string) => { const c = coteDe(genr
 /** Offres d'un modèle, de la moins chère à la plus chère. `base` : `prixVehicule`. `t` : les annonces se renouvellent toutes les demi-heures. */
 export function offresDe(genre: Genre, id: string, base: number, t: number): Offre[] {
   const graine = graineDe(`marche:${id}`, t);
-  const c = coteDe(genre, id) ?? { neuf: base, bas: base * 0.42, moyen: base * 0.62, haut: base * 0.8, kmBas: genre === "moto" ? 60_000 : 160_000, kmHaut: genre === "moto" ? 6_000 : 25_000 };
+  const c = reperesDe(genre, id, base), auNeuf = auCatalogue(genre, id);
   const occasion = (etat: Etat, prix: number, km: number, fatigue: number, k: number): Offre => {
     const h = tirages((graine ^ Math.imul(k, 0x9e3779b1)) >>> 0), jeu = 0.94 + 0.12 * h(), carnet = carnetOccasion(genre, h, fatigue);
     carnet.km = Math.round(km * (2 - jeu)); for (const e of LISTE_ELECS) carnet.elec[e].use = Math.min(1.4, (carnet.km / ELECS[e][genre]) * (0.9 + 0.3 * h()));
@@ -38,7 +39,7 @@ export function offresDe(genre: Genre, id: string, base: number, t: number): Off
     return { id, etat, prix: p, carnet };
   };
   const l = [occasion("fatiguee", c.bas, c.kmBas, 1, 1), occasion("correcte", c.moyen, Math.sqrt(c.kmBas * Math.max(1, c.kmHaut)), 0.25, 2)];
-  if (c.neuf !== null) return [...l, { id, etat: "neuf", prix: base }];
+  if (auNeuf) return [...l, { id, etat: "neuf", prix: base }];
   const refait = carnetNeuf(); refait.plafond = plafondDe(base, base);
   return [...l, occasion("belle", c.haut, c.kmHaut, 0, 3), { id, etat: "restaure", prix: base, carnet: refait }];
 }

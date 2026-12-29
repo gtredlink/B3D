@@ -28,6 +28,8 @@ export function roulerCourse(carte: Carte, genre: "voiture" | "moto", id: string
       } else { const f = (m as Voiture).fiche, w = Math.max(1, u), t = Math.min(1, Math.max(0, (w - 6) / 14)), max = Math.min(f.braquage, Math.atan((f.empattement * 9.81 * f.pneuAvant.mu * 1.04) / (w * w)) + 0.115 - 0.07 * t * t * (3 - 2 * t)); dir = (courbe * (f.empattement + 0.0045 * u * u)) / max; }
       dir = Math.max(-1, Math.min(1, dir)); const voulu = o.v[en(0.18)], ecart = voulu - u; gaz = Math.max(0, Math.min(1, ecart * 0.8 + 0.3)); frein = Math.max(0, Math.min(moto ? 0.8 : 1, (-ecart - 0.1) * (moto ? 0.4 : 0.8))); noter?.(m, p.s, lat, voulu);
     }
+    // Plus de facilité depuis que la roue avant se dose aux gaz : le pilote coupe dès qu'elle se lève.
+    if (m instanceof Moto) gaz = Math.min(gaz, Math.max(0, 1 - Math.max(0, m.tangage - m.penteLong - 0.02) * 9 - Math.max(0, m.tangageV) * 0.8));
     m.pas({ ...COMMANDES_NEUTRES, gaz, freinAvant: frein, freinArriere: frein * (moto ? 0.3 : 1), direction: dir }, carte.lireSol);
     if (m.chute) { b.chute = `${m.raisonChute} à ${b.metres.toFixed(0)} m, ${(m.vitesse * 3.6).toFixed(0)} km/h`; b.temps = k / 1000; return b; }
   }

@@ -1,0 +1,128 @@
+{
+ "tarn7_10": {
+  "modele": "Tarn 7 1.0",
+  "debut": 2017,
+  "fin": 2020,
+  "neuf": null,
+  "occasion": {
+   "bas": 8800,
+   "moyen": 11500,
+   "haut": 14200,
+   "kmBas": 130000,
+   "kmHaut": 50000
+  },
+  "sur": "voisin"
+ },
+ "tarn7_10a": {
+  "modele": "Tarn 7 1.0 auto",
+  "debut": 2017,
+  "fin": 2020,
+  "neuf": null,
+  "occasion": {
+   "bas": 9500,
+   "moyen": 12300,
+   "haut": 15000,
+   "kmBas": 130000,
+   "kmHaut": 50000
+  },
+  "sur": "voisin"
+ },
+ "tarn7_16d": {
+  "modele": "Tarn 7 1.6 diesel",
+  "debut": 2017,
+  "fin": 2020,
+  "neuf": null,
+  "occasion": {
+   "bas": 8500,
+   "moyen": 11200,
+   "haut": 13800,
+   "kmBas": 180000,
+   "kmHaut": 70000
+  },
+  "sur": "voisin"
+ },
+ "tarn7_16da": {
+  "modele": "Tarn 7 1.6 diesel auto",
+  "debut": 2017,
+  "fin": 2020,
+  "neuf": null,
+  "occasion": {
+   "bas": 9200,
+   "moyen": 12000,
+   "haut": 14600,
+   "kmBas": 180000,
+   "kmHaut": 70000
+  },
+  "sur": "voisin"
+ },
+ "tarn7_20d": {
+  "modele": "Tarn 7 2.0 diesel",
+  "debut": 2017,
+  "fin": 2020,
+  "neuf": null,
+  "occasion": {
+   "bas": 10000,
+   "moyen": 13500,
+   "haut": 17000,
+   "kmBas": 180000,
+   "kmHaut": 70000
+  },
+  "sur": "voisin"
+ },
+ "tarn7_20da": {
+  "modele": "Tarn 7 2.0 diesel auto",
+  "debut": 2017,
+  "fin": 2020,
+  "neuf": null,
+  "occasion": {
+   "bas": 10800,
+   "moyen": 14300,
+   "haut": 17900,
+   "kmBas": 180000,
+   "kmHaut": 70000
+  },
+  "sur": "voisin"
+ },
+ "gti7_m": {
+  "modele": "Tarn 7 Sport 220 mécanique",
+  "debut": 2013,
+  "fin": 2017,
+  "neuf": null,
+  "occasion": {
+   "bas": 13000,
+   "moyen": 16800,
+   "haut": 20500,
+   "kmBas": 165000,
+   "kmHaut": 70000
+  },
+  "sur": "voisin"
+ },
+ "tarn7_x": {
+  "modele": "Tarn 7 X 310 mécanique",
+  "debut": 2017,
+  "fin": 2020,
+  "neuf": null,
+  "occasion": {
+   "bas": 19000,
+   "moyen": 24500,
+   "haut": 30000,
+   "kmBas": 140000,
+   "kmHaut": 50000
+  },
+  "sur": "voisin"
+ },
+ "tarn7_xa": {
+  "modele": "Tarn 7 X 310",
+  "debut": 2017,
+  "fin": 2020,
+  "neuf": null,
+  "occasion": {
+   "bas": 20500,
+   "moyen": 26500,
+   "haut": 32500,
+   "kmBas": 140000,
+   "kmHaut": 50000
+  },
+  "sur": "voisin"
+ }
+}

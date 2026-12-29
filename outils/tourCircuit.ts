@@ -24,7 +24,7 @@ const RETARD = 0.15;
 export interface BilanTour { evenements: EvenementTour[]; chute: string; ecartMax: number; bordMax: number; vMax: number; temps: number; contact: number; metres: number }
 export function roulerTour(carte: Carte, genre: "voiture" | "moto", id: string, o: { lat?: number; vmax?: number; limite?: number } = {}): BilanTour {
   const q = carte.circuit!, c = q.points, n = c.points.length, moto = genre === "moto", m = moto ? new Moto(MOTOS.find((f) => f.id === id) ?? MOTOS[0]) : new Voiture(voitureParId(id)); Object.assign(m.aides, NIVEAUX.route.aides, { boiteAuto: true });
-  const v = allure(c, o.lat ?? 6.5, 5, (o.vmax ?? 250) / 3.6), chrono = new ChronoCircuit({ id: carte.id, longueur: n * c.pas, ligne: q.ligne, secteurs: q.secteurs }), dep = carte.departs[0]; m.placer(dep.x, dep.z, dep.cap, carte.lireSol, 0); m.tempAv = m.tempAr = 70; m.carburant = m.capaciteReservoir;
+  const v = allure(c, o.lat ?? 6.5, 5, (o.vmax ?? 250) / 3.6), chrono = new ChronoCircuit({ id: carte.id, longueur: n * c.pas, ligne: q.ligne, secteurs: q.secteurs }), dep = carte.departs.find((d) => d.id === "depart") ?? carte.departs[0]; m.placer(dep.x, dep.z, dep.cap, carte.lireSol, 0); m.tempAv = m.tempAr = 70; m.carburant = m.capaciteReservoir;
   let i = -1, bord = 0, latVoulu = 0, gaz = 0, frein = 0, dir = 0, capAvant = m.cap; const b: BilanTour = { evenements: [], chute: "", ecartMax: 0, bordMax: -9, vMax: 0, temps: 0, contact: 0, metres: 0 };
   for (let k = 0; k < (o.limite ?? 900) * 1000; k++) {
     if (k % 10 === 0) {
@@ -34,6 +34,8 @@ export function roulerTour(carte: Carte, genre: "voiture" | "moto", id: string, 
       capAvant = m.cap; latVoulu = (2 * Math.sin(e)) / d; dir = Math.max(-1, Math.min(1, moto ? (u * u * latVoulu) / 9.5 : (latVoulu * (2.6 + 0.0035 * u * u)) / 0.5 * (1 + u / 28)));
       const ecart = voulu - u; gaz = Math.max(0, Math.min(1, ecart * 0.35 + (ecart > -0.6 ? 0.25 : 0))); frein = Math.max(0, Math.min(0.85, (-ecart - 0.4) * 0.22));
     }
+    // Plus de facilité depuis que la roue avant se dose aux gaz : le pilote coupe dès qu'elle se lève.
+    if (m instanceof Moto) gaz = Math.min(gaz, Math.max(0, 1 - Math.max(0, m.tangage - m.penteLong - 0.02) * 9 - Math.max(0, m.tangageV) * 0.8));
     m.pas({ ...COMMANDES_NEUTRES, gaz, freinAvant: frein, freinArriere: frein * (moto ? 0.3 : 1), direction: dir }, carte.lireSol);
     if (m.chute) { b.chute = `${m.raisonChute} à ${b.metres.toFixed(0)} m, ${(m.vitesse * 3.6).toFixed(0)} km/h`; b.temps = k / 1000; return b; }
   }

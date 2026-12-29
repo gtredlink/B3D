@@ -22,6 +22,7 @@ for (const [id, s] of Object.entries(SEUILS)) {
   test(`${id} : damier au sol visible sur la pente, damier du portique d'aplomb`, async () => {
     const sol = await solCircuit(donnees, carte), i = donnees.reel!.trace.ligne, p = c.points[i], w = c.demi[i];
     for (const a of [0.3, 0.9]) for (let d = -w + 0.3; d < w; d += 0.7) { const x = p.x + p.tx * a - p.tz * d, z = p.z + p.tz * a + p.tx * d, h = carte.hauteurSol!(x, z), vu = sol(x, z, h + 0.6); assert.ok(vu && vu.y - h > 0.03, `damier enterré à ${d.toFixed(1)} m de l'axe (${(vu ? vu.y - h : -1).toFixed(3)} m)`); }
+    if (donnees.reel!.trace.abords) return; // petits circuits : la ligne est peinte au sol, sans portique
     pageFictive(); const { DecorCircuit } = await import("../src/carte/renduCircuit.ts"), decor = new DecorCircuit(donnees, carte), hauts: number[] = []; decor.groupe.updateMatrixWorld(true);
     decor.groupe.traverse((o) => { const g = (o as THREE.Mesh).geometry, pos = g?.getAttribute("position"), col = g?.getAttribute("color"); if (!pos || !col) return; for (let k = 0; k < pos.count; k++) { const v = new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld), l = col.getX(k) + col.getY(k) + col.getZ(k); if (Math.hypot(v.x - p.x, v.z - p.z) < w + 1.5 && v.y > p.y + 5 && v.y < p.y + 8 && (l < 0.04 || l > 2.4)) hauts.push(v.y - p.y); } });
     assert.ok(hauts.length >= 16, "damier du portique absent"); assert.ok(Math.max(...hauts) - Math.min(...hauts) < 0.51, `damier penché : de ${Math.min(...hauts).toFixed(2)} à ${Math.max(...hauts).toFixed(2)} m`);

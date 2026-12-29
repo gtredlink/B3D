@@ -4,7 +4,7 @@
  *   node outils/carteCircuit.ts [--profil=eifel|vermandois|tardenois] [--telecharger] <cache> [dossier de sortie]
  *   node outils/carteCircuit.ts --batiments [--profil=...] <osm.json> [dossier de sortie]   (bâtiments seuls)
  *   node outils/carteCircuit.ts --overpass [--profil=...] [dossier de sortie]
- *   node outils/carteCircuit.ts --abords --profil=... [dossier]   (bacs, pneus, enrobés, bâtiments et bois du profil, seuls)
+ *   node outils/carteCircuit.ts --abords --profil=... [dossier]   (ligne, secteurs, bacs, pneus, enrobés, bâtiments et bois du profil, seuls)
  * `<cache>/dgm/` : dalles de relief de 1 km (GeoTIFF `.tif` pour l'Eifel, float32 brut `.bil` IGN WMS-R pour l'Aisne).
  */
 import fs from "node:fs";
@@ -13,13 +13,14 @@ import { lireBil, lireDalle, utm, type Dalle } from "./reliefTiff.ts";
 import { lireTrace, reculRails, type PointsCircuit } from "../src/carte/circuit.ts";
 import { telechargerCarteReelle } from "../src/carte/mondeReel.ts";
 import { AireTouriste } from "../src/carte/touriste.ts";
-import { codes, TAILLE_TUILE, type AbordsCircuit, type IndexReel, type TraceCircuit, type TuileReelle } from "../src/carte/tuileReelle.ts";
+import { codes, TAILLE_TUILE, type AbordsCircuit, type GenreSol, type IndexReel, type TraceCircuit, type TuileReelle } from "../src/carte/tuileReelle.ts";
 
 type Pt = { lat: number; lon: number };
 type Objet = { type: string; id: number; tags: Record<string, string>; nodes?: number[]; geometry?: (Pt | null)[]; members?: { ref: number; role: string; geometry: (Pt | null)[] }[] };
 type Brut = { x: number; z: number; l: number; pont: boolean };
 type LigneAbord = [number, number][];
-type AnnexeDef = ["asphalte" | "gravier" | "peint", number, LigneAbord];
+type AnnexeDef = [GenreSol, number, LigneAbord];
+type NappeDef = [GenreSol, LigneAbord];
 type BoiteDef = AbordsCircuit["boites"][number];
 
 interface Profil {
@@ -34,8 +35,9 @@ interface Profil {
   aires: { genre: "station" | "garage"; s: number; cote: 1 | -1; nom: string }[];
   surfacesPlus?: { c: number; pts: [number, number][] }[];
   abords?: {
-    pneus: LigneAbord[]; barrieres?: LigneAbord[]; annexes: AnnexeDef[]; boites: BoiteDef[];
-    stands: [number, number, number]; ouvertures: [number, number, 1 | -1][];
+    pneus: LigneAbord[]; barrieres: LigneAbord[]; rails: LigneAbord[]; clotures: LigneAbord[]; haies: LigneAbord[];
+    annexes: AnnexeDef[]; nappes: NappeDef[]; entree: LigneAbord; sortie: LigneAbord; vert?: boolean; boites: BoiteDef[];
+    stands: [number, number, number];
   };
 }
 
@@ -72,55 +74,103 @@ const PROFILS: Record<string, Profil> = {
     },
     demi: (k) => 4.5 + 0.5 * lisse(0.006, 0.02, Math.abs(k)),
     portions: [[0, "Virage de la Plaine", 110], [290, "Chicane de l'Est", 85], [470, "Virage des Stands", 95], [640, "Épingle du Sud", 60], [835, "Montée du Bois", 130], [1160, "Crochet Intérieur", 70], [1480, "Descente du Hangar", 125], [1860, "Grande Épingle Ouest", 65], [2110, "Ligne de l'Aérodrome", 190]],
-    ligne: 2320, secteurs: [600, 1480], cuvettes: [], aires: [],
-    // Colline boisée centrale visible sur BD ORTHO (absente d'OSM)
-    surfacesPlus: [{ c: codes.bois, pts: [[-77.5, 12.5], [-50, 20], [-15, 55], [-2.5, 80], [-5, 130], [-32.5, 205], [-55, 255], [-70, 310], [-100, 345], [-170, 390], [-240, 415], [-295, 380], [-360, 370], [-285, 275], [-230, 195], [-140, 90]] }],
+    ligne: 612, secteurs: [1480, 2330], cuvettes: [], aires: [],
+    // Ligne juste après la sortie des stands, comme sur le plan public du site. Colline boisée centrale visible sur BD ORTHO (absente d'OSM)
+    surfacesPlus: [{ c: codes.bois, pts: [[-77.5, 12.5], [-50, 20], [-15, 55], [-2.5, 80], [-5, 130], [-32.5, 205], [-55, 255], [-70, 310], [-100, 345], [-170, 390], [-240, 415], [-295, 380], [-360, 370], [-285, 275], [-230, 195], [-140, 90]] },
+      // Bandes d'arbres et de broussailles derrière les clôtures du nord-ouest et de l'est
+      { c: codes.haie, pts: [[-575, 190], [-540, 150], [-330, -110], [-160, -310], [-132, -302], [-335, -70], [-487, 105], [-562, 195]] },
+      { c: codes.haie, pts: [[172, -20], [190, -12], [235, 60], [247, 180], [262, 175], [250, 90], [222, 30], [190, -30]] }],
     abords: {
+      // Relevé sur la BD ORTHO à 20 cm et sur le plan public du site (drapeau à damier, bacs, éléments de sécurité).
+      // Aucune glissière au bord de la piste : la clôture la plus proche est à huit mètres, derrière l'herbe.
+      entree: [[210, 114], [211.5, 124], [209, 132], [200, 137.5], [185, 144.5], [174.5, 150.5], [169.5, 158], [169, 168], [170, 180], [176, 189.5], [186, 196], [205, 199]],
+      sortie: [[206, 203.5], [190, 203.5], [180, 202], [170, 196], [163, 188.5], [156, 181], [148, 173.5], [142, 168.5], [133, 165]],
       annexes: [
-        // Voie des stands (entrée à l'est, sortie à l'ouest), puis liaison avec le paddock
-        ["asphalte", 7, [[211, 124], [190, 142.5], [172.5, 155], [163, 170], [145, 167.5], [134, 162]]],
-        ["asphalte", 7, [[163, 170], [167.5, 182], [177.5, 196], [200, 201], [230, 205]]],
-        ["asphalte", 14, [[230, 205], [240, 236]]],
-        // Paddock bitumé principal
-        ["asphalte", 64, [[236, 248], [336, 266]]],
-        // Anciennes pistes d'aviation qui bordent le circuit au nord-ouest et au nord-est
-        ["asphalte", 16, [[-512, 151], [-395, 29], [-270, -111], [-165, -231], [-98, -310]]],
-        ["asphalte", 20, [[20, -110], [115, -215], [205, -316]]],
-        // Bacs à gravier (relevés BD ORTHO)
-        ["gravier", 42, [[-133.5, -230], [-101.5, -255]]],
-        ["gravier", 22, [[-189, -135.5], [-175, -145]]],
-        ["gravier", 27, [[-97.5, -76], [-80, -59.5]]],
-        ["gravier", 22, [[-15, -29.5], [27.5, 17]]],
-        ["gravier", 32, [[136, 46], [159, 84]]],
-        ["gravier", 22, [[202.5, 159], [211, 149]]],
-        ["gravier", 18, [[50, 180], [45, 192.5]]],
-        ["gravier", 32, [[-412.5, 327.5], [-365, 307.5]]],
+        // Voie d'accélération, le long de la piste
+        ["asphalte", 4.5, [[143, 168.5], [125, 168.8], [100, 169.2], [87, 169.8]]],
+        // Raccords des tracés courts
+        ["asphalte", 8, [[-331, -14], [-322, -3], [-308, 4], [-290, 5.5], [-268, 3], [-240, -8], [-228, -14]]],
+        ["asphalte", 8, [[-90, -30], [-110, -8], [-130, 15], [-150, 37], [-175, 53], [-215, 75], [-232, 86]]],
+        // Ancienne piste qui traverse le circuit
+        ["asphalte", 9, [[-74, -2], [-40, -40], [-2, -75]]],
+        ["beton", 6, [[-7, -92], [9, -111]]],
+        ["asphalte", 20, [[25, -117], [115, -215], [205, -316]]],
+        ["beton", 16, [[-102, 28], [-79, 2]]],
+        ["beton", 5, [[-372, 350], [-355, 330], [-240, 200], [-130, 70], [-106, 36]]],
+        // Voies du paddock
+        ["asphalte", 6, [[170, 232], [180, 243], [212, 245], [232, 247]]],
+        ["asphalte", 7, [[232, 284], [241, 303], [270, 305], [330, 301]]],
+      ],
+      nappes: [
+        // Bacs à gravier
+        ["gravier", [[-97.4, -280.9], [-89.9, -280.9], [-88.4, -277.1], [-85.6, -272.6], [-80.4, -267.4], [-79.6, -264.9], [-77.9, -262.9], [-75.4, -254.6], [-75.6, -245.6], [-77.4, -240.6], [-83.6, -227.4], [-93.6, -216.6], [-102.1, -211.4], [-113.9, -207.4], [-123.1, -205.6], [-127.4, -205.9], [-130.4, -206.4], [-138.1, -210.9], [-145.6, -213.9], [-159.4, -215.4], [-159.6, -217.6], [-156.4, -222.6], [-118.1, -265.1], [-116.9, -268.1], [-107.6, -276.4], [-106.4, -278.4], [-104.1, -278.4]]],
+        ["gravier", [[-182.6, -155.4], [-179.9, -155.4], [-173.4, -152.6], [-171.9, -149.9], [-167.4, -147.6], [-164.4, -143.4], [-160.9, -141.4], [-159.4, -139.4], [-176.9, -136.1], [-180.9, -134.4], [-184.6, -131.4], [-192.9, -123.9], [-196.1, -123.6], [-196.6, -126.1], [-199.4, -126.4], [-200.4, -129.4], [-204.6, -131.6], [-204.9, -136.1], [-201.6, -142.1], [-198.1, -145.9], [-187.1, -153.4]]],
+        ["gravier", [[-104.4, -90.6], [-91.6, -83.9], [-59.4, -59.9], [-59.6, -55.1], [-62.6, -54.1], [-67.9, -51.4], [-73.9, -51.1], [-76.1, -49.9], [-82.9, -43.1], [-85.9, -42.6], [-94.9, -50.6], [-102.1, -60.6], [-116.1, -83.1], [-115.4, -85.9], [-110.4, -86.1], [-108.4, -88.9], [-105.9, -89.1]]],
+        ["gravier", [[-18.1, -42.6], [-15.1, -42.6], [-5.9, -36.6], [4.1, -28.1], [16.4, -19.6], [30.9, -1.6], [35.1, 5.6], [39.4, 16.4], [39.9, 28.1], [38.9, 32.9], [36.6, 32.6], [36.1, 30.4], [31.9, 23.4], [28.1, 19.1], [11.4, 5.9], [-28.4, -28.6], [-29.4, -32.4], [-24.6, -36.1], [-21.9, -40.1]]],
+        ["gravier", [[140.1, 27.6], [142.6, 27.6], [149.9, 37.6], [152.1, 43.4], [161.9, 59.6], [168.1, 74.6], [176.1, 89.4], [176.1, 91.9], [174.1, 93.6], [173.6, 96.6], [171.1, 98.9], [169.9, 102.1], [163.1, 103.1], [161.6, 101.6], [131.4, 63.1], [116.6, 41.9], [116.6, 39.6], [122.1, 38.1]]],
+        ["gravier", [[217.6, 136.6], [219.9, 136.6], [220.4, 145.4], [222.6, 155.1], [221.6, 162.1], [218.9, 166.1], [214.4, 170.1], [204.6, 173.1], [201.4, 172.9], [197.9, 171.4], [195.1, 168.1], [190.6, 158.4], [190.1, 153.1], [197.4, 147.9], [202.1, 145.9]]],
+        ["gravier", [[48.6, 167.1], [57.1, 167.9], [59.1, 174.4], [55.6, 186.6], [47.9, 202.4], [45.9, 204.6], [43.1, 204.6], [41.6, 201.9], [39.9, 190.4], [39.9, 182.4], [41.4, 174.6]]],
+        ["gravier", [[-347.6, 287.4], [-347.4, 294.9], [-361.9, 329.9], [-365.6, 336.1], [-376.6, 347.4], [-384.4, 349.6], [-404.9, 350.6], [-409.1, 349.9], [-413.9, 347.6], [-419.9, 347.4], [-420.6, 343.1], [-423.1, 340.6], [-434.1, 327.4], [-433.1, 320.4], [-431.6, 318.9], [-432.1, 313.9], [-421.1, 315.1], [-403.6, 315.6], [-382.6, 311.6], [-372.4, 307.1], [-359.9, 299.6]]],
+        // Ancienne piste d'aviation, sa suite en enrobé et les abords du sud-ouest
+        ["beton", [[-560, 206], [-166, -240], [-159, -230], [-549, 217]]],
+        ["asphalte", [[-166, -240], [-154, -227], [-120, -265], [-105, -280], [-80, -283], [-60, -310], [-110, -320]]],
+        ["beton", [[-499, 278], [-484, 305], [-415, 365], [-402, 362], [-470, 298]]],
+        // Aires de béton des stands
+        ["beton", [[158, 178], [168, 181], [170, 226], [170, 248], [180, 268], [165, 292], [150, 330], [131, 330], [147, 281], [150, 255], [156, 235], [157, 190]]],
+        ["beton", [[168, 181], [175, 190], [186, 197], [206, 197], [206, 212], [186, 212.5], [176, 218], [170, 226]]],
+        ["beton", [[238.0, 205.0], [236.3, 212.4], [231.6, 218.3], [224.8, 221.6], [217.2, 221.6], [210.4, 218.3], [205.7, 212.4], [204.0, 205.0], [205.7, 197.6], [210.4, 191.7], [217.2, 188.4], [224.8, 188.4], [231.6, 191.7], [236.3, 197.6]]],
+        ["beton", [[121.5, 246.0], [119.8, 253.6], [114.9, 259.7], [107.9, 263.1], [100.1, 263.1], [93.1, 259.7], [88.2, 253.6], [86.5, 246.0], [88.2, 238.4], [93.1, 232.3], [100.1, 228.9], [107.9, 228.9], [114.9, 232.3], [119.8, 238.4]]],
+        ["beton", [[119, 238], [138, 246], [157, 235], [150, 256], [133, 262], [119, 258]]],
+        ["beton", [[180, 267], [205, 273], [214, 267], [226, 273], [230, 286], [222, 299], [205, 303], [197, 290], [178, 283], [163, 293]]],
+        // Paddock : enrobé et cinq dalles claires
+        ["asphalte", [[252, 212], [306, 219], [322, 224], [330, 290], [330, 300], [258, 302], [232, 285], [236, 262], [244, 250], [240, 222]]],
+        ["dalle", [[255, 220], [315, 228], [314, 239], [253, 232]]],
+        ["dalle", [[253, 236], [322, 245], [321, 256], [252, 247]]],
+        ["dalle", [[251, 252], [320, 261], [319, 272], [249, 263]]],
+        ["dalle", [[249, 268], [318, 277], [317, 288], [248, 279]]],
+        ["dalle", [[247, 284], [316, 293], [316, 299], [246, 290]]],
       ],
       pneus: [
-        [[-153.5, -242], [-108.5, -277.5]],
-        [[-199.5, -143], [-178, -157.5]],
-        [[-91.5, -90.5], [-66, -66.5]],
-        [[-9, -41], [39.5, 12]],
-        [[118, 49.5], [148, 98.5]],
-        [[209, 170], [223, 153.5]],
-        [[42, 173], [34.5, 192]],
-        [[-412, 345.5], [-352.5, 320.5]],
+        // Mur des stands, puis protections derrière les bacs
+        [[188, 141.5], [178, 146], [169, 151.5], [165.2, 157], [165.2, 165], [165, 173], [160, 175.5], [154, 175], [146.5, 170]],
+        [[45, 167], [40.5, 173], [38.5, 180], [38.3, 190], [39.5, 199]],
+        [[-191.9, -152.6], [-185, -156], [-179, -159.2]],
+        [[23, -13.5], [33, -3], [45, 12], [54.5, 23]],
+        [[19, -136.5], [33, -124.5]],
+        [[20, -119.5], [34, -108.5], [46, -106.5]],
+        [[-84.5, -279], [-84.5, -274.5], [-76, -266]],
+        [[184, 11], [205, 39], [212, 56], [219, 79]],
       ],
+      barrieres: [
+        [[-127, -279], [-117, -270.5]],
+      ],
+      rails: [
+        [[-540, 227], [-536, 235], [-513, 257], [-502, 270], [-502, 288], [-496, 298], [-484, 306], [-440, 345]],
+      ],
+      clotures: [
+        [[161, -17], [184, 11]],
+        [[219, 79], [228.7, 107], [229.7, 118], [228, 145], [224, 163], [222, 170], [217, 173.5], [186, 179]],
+        [[-130, -297], [-160, -255], [-200, -212], [-241, -163]],
+        [[-250, -152], [-330, -58], [-482, 113], [-566, 207], [-540, 227]],
+      ],
+      haies: [],
       boites: [
-        // Bâtiment principal accueil/stands (emprise OSM 454725284)
-        ["accueil", 210, 283, 12, 16, 10, 8.5],
-        // Local technique / boxes paddock ouest
-        ["boxes", 236, 271, 12, 10, 22, 4.6],
-        ["boxes", 247, 217, 12, 10, 18, 4.4],
-        // Quatre ombrières parallèles du paddock est (BD ORTHO)
-        ["auvent", 301, 230, 104, 9.5, 55, 4.0],
-        ["auvent", 298, 246, 104, 9.5, 55, 4.0],
-        ["auvent", 295, 262, 104, 9.5, 55, 4.0],
-        ["auvent", 292, 279, 104, 9.5, 55, 4.0],
+        // Hangar, sanitaires, briefing et accueil à bardage damier ; la tour domine l'accueil
+        ["paddock", 245.7, 208, 9, 10, 23, 4.6],
+        ["paddock", 241, 244.5, 8, 7, 15, 3.6],
+        ["paddock", 237, 274, 10, 7.5, 21, 3.6],
+        ["paddock", 218, 249.5, 5, 13, 12, 3.6],
+        ["paddock", 210.5, 286.5, 10, 10, 12, 3.8],
+        ["paddock", 212.5, 276, 10, 8, 7, 8.6],
+        ["tente", 179.5, 294, 10, 5, 11, 3],
+        // Postes de commissaires et sonomètre
+        ["local", 151, 183, 0, 3.2, 3, 2.6],
+        ["local", 108, -20, 0, 2.2, 2.2, 2.4],
+        ["local", -246, -157, 0, 3, 3, 2.6],
+        ["local", -66, 1, 0, 3, 3, 2.6],
+        ["local", -378, 357, 0, 3, 3, 2.6],
       ],
-      stands: [189, 143.5, Math.atan2(168 - 189, -(162 - 143.5))],
-      // Ouvertures de glissière côté gauche (paddock / stands et grands bacs à gravier)
-      ouvertures: [[470, 610, -1], [1950, 2120, -1], [2560, 100, -1]],
+      stands: [206, 203.5, -Math.PI / 2],
     },
   },
   // Circuit du Tardenois (tracé complet dans le sud de l'Aisne, sens horaire)
@@ -133,38 +183,56 @@ const PROFILS: Record<string, Profil> = {
     portions: [[0, "Virage des Stands", 90], [290, "Ligne Droite Principale", 175], [585, "Virage du Nord", 105], [760, "Descente de l'Est", 145], [1005, "Épingle de l'Est", 65], [1180, "Courbe Rapide", 130], [1395, "Virage du Vallon", 80], [1600, "Entrée de la Parabole", 120], [1855, "La Parabole", 75], [2115, "Grand Droit du Bois", 150], [2425, "Esses du Milieu", 85], [2740, "Épingle du Fond", 70], [2950, "Chicane du Retour", 95], [3120, "Dernier Virage", 85]],
     ligne: 380, secteurs: [1480, 2580], cuvettes: [], aires: [],
     abords: {
+      // Relevé sur la BD ORTHO à 20 cm : ni rail ni pneu au bord de la piste, de l'herbe puis des bacs posés loin des virages.
+      vert: true,
+      entree: [[-396, 126.5], [-412, 128.5], [-432, 139], [-447, 148], [-460, 155.5], [-468, 155], [-500, 137], [-530, 119.5], [-538, 112], [-541, 100], [-541, 83], [-537, 71], [-525, 56.5], [-511.5, 35]],
+      sortie: [[-511.5, 35], [-497, 9.5], [-486, -10], [-479, -24], [-471, -34], [-455, -51], [-436, -71], [-424, -87], [-413, -104], [-407, -118]],
       annexes: [
-        // Voie des stands (OSM 164152809)
-        ["asphalte", 8, [[-392.2, 122.3], [-434.9, 145.7], [-459.4, 157.2], [-468.5, 156.4], [-534.9, 120], [-540.9, 110.1], [-540.7, 85.1], [-536.9, 71.3], [-478.2, -24.9], [-472.1, -31.8], [-436.3, -72.5], [-406.9, -109.4]]],
-        // Paddock bitumé principal
-        ["asphalte", 28, [[-528, 72], [-476, -18]]],
-        // Bacs à gravier (relevés BD ORTHO)
-        ["gravier", 22, [[-324, -497], [-305, -494]]],
-        ["gravier", 24, [[52.5, -295.5], [55.5, -279.5]]],
-        ["gravier", 20, [[-11, -151], [-19, -129]]],
-        ["gravier", 14, [[-103, -158], [-106, -142]]],
-        ["gravier", 16, [[-392, -79.5], [-394, -63.5]]],
-        ["gravier", 11, [[-200, 77.5], [-185, 87.5], [-170, 102.5], [-162.5, 117.5]]],
-        ["gravier", 9, [[-370, 97.5], [-342.5, 94]]],
+        // Aire de repli du nord et raccords des tracés courts
+        ["asphalte", 5, [[-369, -318], [-378, -335], [-390, -352], [-397, -363], [-396, -380], [-391, -404], [-384, -410], [-360, -416], [-338, -425]]],
+        ["asphalte", 9, [[-374, -246], [-366, -236], [-355, -230.5], [-342, -229], [-330, -234], [-326, -240]]],
+        ["asphalte", 9, [[-392, -160], [-383, -172], [-370, -178], [-352, -180], [-332, -178]]],
+        ["asphalte", 9, [[-196, -290], [-187, -275], [-185, -258], [-192, -238], [-205, -222], [-216, -213]]],
+        ["beton", 3, [[-420, -190], [-400, -184.5]]],
+      ],
+      nappes: [
+        // Bacs à gravier
+        ["gravier", [[-331.4, -507.4], [-328.1, -507.4], [-293.9, -500.9], [-293.6, -498.6], [-296.9, -482.4], [-303.1, -482.9], [-334.6, -489.1], [-334.6, -493.4]]],
+        ["gravier", [[57.1, -307.9], [59.6, -307.9], [61.1, -304.4], [66.1, -280.1], [67.1, -271.4], [64.9, -269.6], [51.1, -266.6], [48.6, -267.1], [41.6, -304.1]]],
+        ["gravier", [[-16.9, -160.6], [-14.1, -160.6], [-8.1, -157.4], [-0.1, -154.9], [-0.4, -151.9], [-5.1, -141.4], [-10.6, -125.1], [-13.6, -120.1], [-26.9, -123.1], [-29.9, -125.4], [-29.9, -127.9], [-25.4, -140.6]]],
+        ["gravier", [[-108.6, -164.1], [-98.6, -163.4], [-95.9, -162.4], [-98.6, -139.1], [-99.4, -136.9], [-101.1, -135.6], [-105.9, -135.6], [-113.1, -137.4]]],
+        ["gravier", [[-396.6, -86.1], [-388.9, -85.6], [-383.4, -83.6], [-385.4, -70.4], [-389.1, -56.6], [-401.9, -58.4]]],
+        ["gravier", [[-200.9, 72.6], [-197.4, 73.4], [-178.9, 84.1], [-171.1, 90.9], [-165.4, 102.9], [-162.4, 112.9], [-158.9, 118.6], [-158.9, 120.9], [-163.6, 121.9], [-168.6, 121.1], [-171.9, 107.6], [-178.9, 97.1], [-182.6, 93.4], [-190.9, 87.9], [-205.4, 81.9], [-205.4, 79.4]]],
+        ["gravier", [[-377, 96.5], [-338.3, 89], [-338.3, 103.3], [-377, 100.7]]],
+        // Paddock, puis aire de repli du nord
+        ["asphalte", [[-512, -50], [-505, -48], [-480, -42], [-468, -36], [-472, -25], [-497, 16], [-538, 84], [-546, 83], [-560, 100], [-573, 112], [-571, 104], [-552, 80], [-545, 58], [-540, 40], [-540, 8], [-548, 4]]],
+        ["asphalte", [[-410, -369], [-400, -362], [-391, -360], [-383, -408], [-401, -410]]],
       ],
       pneus: [
-        [[-326.5, -509.5], [-299, -505]],
-        [[64.5, -302.5], [69, -277]],
-        [[0.5, -151], [-10, -121.5]],
-        [[-94.5, -159.5], [-98.5, -138]],
-        [[-400.5, -84], [-403.5, -61.5]],
-        [[-197, 71.5], [-156.5, 114.5]],
-        [[-372.5, 92.5], [-341.5, 88.5]],
+        // Rangée posée au milieu du bac du sud
+        [[-378, 98], [-337, 98]],
+      ],
+      barrieres: [
+        // Couloir des stands : blocs verts et blancs des deux côtés
+        [[-530, 63.5], [-497.5, 4]],
+        [[-521, 58.5], [-498, 15.5]],
+        [[-323, -392], [-323, -371]],
+        [[-196, 69], [-176, 80], [-166, 90], [-158, 106], [-155, 119]],
+      ],
+      rails: [],
+      clotures: [],
+      haies: [
+        [[-262, -331], [-238, -329], [-202, -325]],
+        [[-113, -317], [-90, -316], [-60, -313]],
+        [[-392, -338], [-398, -290], [-407, -250]],
+        [[-335, -514], [-60, -478]],
       ],
       boites: [
-        // Bâtiment principal accueil/paddock (sud-ouest, face à l'aire bitumée)
-        ["accueil", -557, 33, 28, 12, 30, 6.2],
-        // Boxes / hangar technique attenant
-        ["boxes", -546, 8, 28, 11, 18, 4.4],
+        // Accueil et restauration du paddock, toits rouges
+        ["local", -552, 37, 122.6, 12, 30, 3.8],
+        ["local", -551.5, 13.5, 32, 9, 14, 3.4],
       ],
-      stands: [-532, 62, Math.atan2(-478.2 - -532, -(-24.9 - 62))],
-      // Ouvertures de glissière côté gauche (entrée/sortie des stands et grands bacs à gravier extérieurs)
-      ouvertures: [[3250, 70, -1], [250, 345, -1], [570, 680, -1], [980, 1080, -1]],
+      stands: [-511.5, 35, Math.atan2(14.5, 25.5)],
     },
   },
 };
@@ -347,11 +415,12 @@ function composerAbords(profil: Profil, points: readonly { x: number; z: number 
   const ecarter = (l: LigneAbord, garde: number) => {
     const out: number[] = []; for (let i = 0; i + 1 < l.length; i++) { const [x0, z0] = l[i], [x1, z1] = l[i + 1], m = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2)); for (let k = i ? 1 : 0; k <= m; k++) { let x = x0 + ((x1 - x0) * k) / m, z = z0 + ((z1 - z0) * k) / m; for (let e = 0; e < 6; e++) { const b = bordPiste(x, z); if (b.m >= garde) break; x += b.ux * (garde - b.m + 0.05); z += b.uz * (garde - b.m + 0.05); } out.push(Math.round(x * 10), Math.round(z * 10)); } } return out;
   };
+  const plat = (l: LigneAbord) => l.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]);
   return {
-    pneus: a.pneus.map((l) => ecarter(l, 2.2)),
-    ...(a.barrieres ? { barrieres: a.barrieres.map((l) => ecarter(l, 2.2)) } : {}),
-    annexes: a.annexes.map(([g, la, l]) => [g, la, l.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)])]),
-    boites: a.boites, stands: a.stands, ouvertures: a.ouvertures,
+    pneus: a.pneus.map((l) => ecarter(l, 4)), barrieres: a.barrieres.map((l) => ecarter(l, 4)), rails: a.rails.map(plat), clotures: a.clotures.map(plat), haies: a.haies.map(plat),
+    annexes: [["asphalte", 6, plat(a.sortie)], ["asphalte", 6, plat(a.entree)], ...a.annexes.map(([g, la, l]): AbordsCircuit["annexes"][number] => [g, la, plat(l)])],
+    nappes: a.nappes.map(([g, l]) => [g, plat(l)]), entree: plat(a.entree), sortie: plat(a.sortie), ...(a.vert ? { vert: true } : {}),
+    boites: a.boites, stands: a.stands.map((v) => Math.round(v * 1e4) / 1e4) as AbordsCircuit["stands"],
   };
 }
 
@@ -360,6 +429,7 @@ function majAbords(profil: Profil, sortie: string) {
   const lire = <T>(f: string) => JSON.parse(fs.readFileSync(path.join(sortie, f), "utf8")) as T;
   const index = lire<IndexReel>("index.json"), trace = lire<TraceCircuit>("circuit.json"), c = lireTrace(trace), { e: OE, n: ON } = index.origine;
   const abords = composerAbords(profil, c.points, c.demi); if (abords) trace.abords = abords;
+  const iDe = (m: number) => Math.round(m / c.pas) % c.points.length; trace.ligne = iDe(profil.ligne); trace.secteurs = profil.secteurs.map(iDe);
   fs.writeFileSync(path.join(sortie, "circuit.json"), JSON.stringify(trace));
   let cases = 0;
   for (const k of index.tuiles) {

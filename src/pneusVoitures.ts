@@ -7,6 +7,7 @@ import type { Gomme } from "./physique/pneu.ts";
 
 export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   // Citadines, compactes, familiales
+  tarn7_10: [195, 195, "route"], tarn7_10a: [195, 195, "route"], tarn7_16d: [195, 195, "route"], tarn7_16da: [195, 195, "route"], tarn7_20d: [205, 205, "route"], tarn7_20da: [205, 205, "route"], gti7_m: [225, 225, "sport"], tarn7_x: [225, 225, "sport"], tarn7_xa: [225, 225, "sport"],
   braise: [225, 225, "sport"], citadine: [195, 195, "route"], puce: [155, 155, "route"], luciole: [185, 185, "route"], estuaire: [205, 205, "route"], belvedere: [215, 215, "route"], versant: [225, 225, "route"], plai: [215, 215, "route"], mirabelle: [185, 185, "route"], pastille: [195, 195, "route"], noisette: [155, 155, "route"], codru: [185, 185, "route"], biglia: [175, 175, "route"], libellule: [205, 225, "route"], colibri: [205, 205, "sport"], mistral: [205, 205, "route"],
   zephyr_r: [245, 245, "sport"], altair: [245, 245, "sport"], tarn32: [225, 225, "sport"], gti7: [225, 225, "sport"], gti: [235, 235, "sport"], s16: [195, 195, "route"], swift: [195, 195, "sport"],
   shizuku: [195, 195, "route"], shizuku_r: [195, 195, "route"], shizuku2: [185, 185, "route"], shizuku3: [195, 195, "route"], yamaneko: [225, 225, "route"], kotori: [185, 185, "route"], minato: [205, 205, "route"], hayama: [225, 225, "route"], kazoku: [205, 205, "route"],
@@ -15,7 +16,7 @@ export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   berline_l6: [225, 255, "sport"], ambassade: [225, 225, "route"], quadri: [245, 285, "sport"], taxi_diesel: [225, 225, "route"], taxi_elec: [235, 255, "route"],
   electrique: [235, 235, "sport"], plaid: [265, 295, "sport"], eclair_sr: [235, 235, "route"], arc_perf: [235, 275, "sport"], eclair_y: [255, 275, "sport"], foudre_x: [265, 285, "sport"], monolithe: [285, 285, "terrain"], eclair_roadster: [175, 225, "sport"],
   // Coupés, cabriolets, GT
-  coupe: [215, 215, "sport"], berlinette250: [205, 235, "sport"], onyx: [215, 215, "sport"], muscle_v8: [255, 275, "sport"], rallye: [245, 245, "sport"], brise: [205, 205, "sport"], sorano2000: [205, 225, "sport"], mx: [185, 185, "route"], riviera: [245, 275, "sport"], criquet: [185, 205, "semi"], sylphe: [185, 205, "sport"], alcyon: [245, 295, "sport"],
+  coupe: [215, 215, "sport"], berlinette250: [205, 235, "sport"], onyx: [215, 215, "sport"], muscle_v8: [255, 275, "sport"], rallye: [245, 245, "sport"], brise: [205, 205, "sport"], brise_rf: [205, 205, "sport"], sorano2000: [205, 225, "sport"], mx: [185, 185, "route"], riviera: [245, 275, "sport"], criquet: [185, 205, "semi"], sylphe: [185, 205, "sport"], alcyon: [245, 295, "sport"],
   kitsune: [255, 275, "sport"], kitsune_370: [245, 275, "sport"], isar343: [225, 255, "sport"], kaminari: [235, 255, "sport"], godai34: [245, 245, "sport"], m4: [275, 285, "sport"], godai: [255, 285, "sport"],
   gransport: [275, 315, "sport"], sterling: [255, 295, "sport"], bramwell_s: [275, 325, "sport"], belgrave: [275, 325, "sport"], tirreno_s: [245, 285, "sport"], vipere: [275, 275, "sport"], stingray: [275, 345, "sport"],
   // Supercars et sportives

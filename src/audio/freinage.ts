@@ -9,21 +9,26 @@ import type { Vehicule } from "../physique/vehicule.ts";
 export interface BruitFrein {
   /** Crissement, 0 à 0,36, et hauteur de ses deux bandes (Hz). */
   crisse: number; bas: number; haut: number;
+  /** Plainte grave de la gomme qui travaille en travers, 0 à 1 : elle vient avant le crissement et prévient que l'adhérence s'épuise. */
+  plainte: number;
   /** Battement de l'antiblocage, 0 à 1, et sa cadence (coups par seconde). */
   battement: number; cadence: number;
 }
 type Lu = Pick<Vehicule, "effortAv" | "effortAr" | "absActif" | "abs" | "u" | "electronique" | "masse">;
 
 export function bruitFrein(v: Lu): BruitFrein {
-  let g = 0, bloque = 0;
+  let g = 0, bloque = 0, plainte = 0;
   for (const e of [v.effortAv, v.effortAr]) {
     const f = Math.hypot(e.fx, e.fy), long = f > 1 ? e.fx / f : 0, freine = long * v.u < 0 ? Math.abs(long) : 0, arrete = lisse(3, 5, e.usage) * freine;
     // Freinage régulé : seule la part qui part en travers fait crier le pneu. Une roue bloquée au frein à main crisse, antiblocage ou non.
     const u = v.abs ? melange(e.usage * Math.sqrt(1 - freine ** 2), e.usage, arrete) : e.usage;
+    // Part de l'adhérence prise par le virage seul : la vraie gomme chante dès quatre cinquièmes, bien avant de lâcher.
+    plainte = Math.max(plainte, lisse(0.78, 0.97, e.part * Math.sqrt(1 - long ** 2)));
     g = Math.max(g, u); bloque = Math.max(bloque, arrete);
   }
   const vif = borne(g - 0.6, 0, 1);
   return {
+    plainte: plainte * lisse(6, 14, Math.abs(v.u)),
     crisse: borne((g - 0.68) * 0.85, 0, melange(0.36, 0.3, bloque)), bas: melange(880 + vif * 240, 660, bloque), haut: melange(1520 + vif * 320, 1080, bloque),
     battement: v.abs ? lisse(0.08, 0.4, v.absActif) * lisse(1.5, 5, Math.abs(v.u)) : 0, cadence: cadenceAbs(v.electronique.annee, v.masse),
   };

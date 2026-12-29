@@ -11,6 +11,7 @@ import { annoncesDe, MARCHANDS, TRAFIQUE } from "../src/parcs.ts";
 import { relancer, userSursis } from "../src/pannes.ts";
 import { ciblesDe } from "../src/reperesCarte.ts";
 import { carnetNeuf, decote, lireCarnet, LISTE_ORGANES } from "../src/usure.ts";
+import { reperesDe } from "../src/courbeCote.ts";
 import { prixReprise, prixVehicule } from "../src/valeur.ts";
 import { VOITURES_EN_VENTE } from "../src/voitures.ts";
 
@@ -59,7 +60,8 @@ test("annonces douteuses : petit prix, rien à gagner à la revente, chaque déf
     const fiches = m.genre === "moto" ? MOTOS : VOITURES_EN_VENTE, l = annoncesDe(m, fiches, prixVehicule, k * 30 * 60_000); assert.deepEqual(l, annoncesDe(m, fiches, prixVehicule, k * 30 * 60_000 + 5)); assert.equal(new Set(l.map((a) => a.id)).size, 3);
     for (const a of l) {
       vues++; const f = fiches.find((q) => q.id === a.id)!, neuf = prixVehicule(f), ctx = `${m.nom} ${a.id} ${a.prix}`;
-      assert.ok(a.prix < neuf * 0.37, `${ctx} pour ${neuf} neuf`);
+      // En bout de course : nettement sous la cote d'un exemplaire fatigué, jamais la moitié du neuf.
+      const cote = reperesDe(m.genre, a.id, neuf); assert.ok(a.prix < cote.bas * 0.9 && a.prix < neuf * 0.5, `${ctx} : cote ${cote.bas}, neuf ${neuf}`);
       // La revente et la cote d'assurance restent sous le prix payé, même tout remis à neuf.
       const remis = { ...a.carnet, use: { ...a.carnet.use, revision: 0, freins: 0, pneus: 0, suspension: 0, transmission: 0 } };
       assert.ok(prixReprise(neuf) * decote(remis, 1) < a.prix && 0.7 * neuf * decote(remis, 1) < a.prix, `${ctx} : rentable`);
@@ -78,7 +80,7 @@ test("occasions d'un garage AD : deux voitures révisées, plus chères que chez
     const l = occasionsSures("garage-ad", VOITURES_EN_VENTE, prixVehicule, k * 30 * 60_000); assert.equal(new Set(l.map((o) => o.id)).size, 2);
     for (const o of l) {
       const neuf = prixVehicule(VOITURES_EN_VENTE.find((f) => f.id === o.id)!);
-      assert.ok(o.prix > neuf * 0.55 && o.prix > prixReprise(neuf) * decote(o.carnet, 1), `${o.id} ${o.prix} ${neuf}`);
+      assert.ok(o.prix > reperesDe("voiture", o.id, neuf).bas && o.prix > prixReprise(neuf) * decote(o.carnet, 1), `${o.id} ${o.prix} ${neuf}`);
       assert.ok(LISTE_ORGANES.every((x) => o.carnet.use[x] < 0.8) && !o.carnet.sursis && !o.carnet.trafique && Object.values(o.carnet.elec).every((e) => !e.mal), o.id);
     }
   }

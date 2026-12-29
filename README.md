@@ -23,8 +23,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Boucle de l'Eifel** (bac à sable seulement) : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer. Trois départs : arrêté, lancé, ou « Tour touriste » depuis le parking (barrières, cônes, chrono du pont au portique sur 19,05 km, sortie vers le parking). Circulation en option, de légère à ultra dense, avec des pilotes prudents, réalistes ou imprudents.
 - **Karting des Trois Ormes** (bac à sable seulement) : 1,5 km en sens horaire, kart de location 14 ch prêté sur place, jusqu'à 12 autres karts réglables (nombre, allure, conduite) et courses de 3, 5 ou 10 tours.
-- **Circuit du Vermandois** (bac à sable seulement) : 2,6 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements herbe et gravier, piles de pneus, paddock et ombrières ; départs arrêté, lancé et dans les stands, chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
-- **Circuit du Tardenois** (bac à sable seulement) : 3,3 km en sens horaire dans le sud de l'Aisne, relief vallonné (~30 m de dénivelé), dégagements herbe et gravier, piles de pneus, voie des stands et bâtiments proches ; départs arrêté, lancé et dans les stands, chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
+- **Circuit du Vermandois** (bac à sable seulement) : 2,6 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements ouverts en herbe, huit bacs à gravier à leur vraie place, paddock à dalles claires et bardages en damier ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), ligne de chrono juste après la sortie des stands, 3 secteurs et circulation de circuit réglable (personne par défaut).
+- **Circuit du Tardenois** (bac à sable seulement) : 3,3 km en sens horaire dans le sud de l'Aisne, relief vallonné (~30 m de dénivelé), dégagements ouverts en herbe, sans rail au bord de la piste, sept bacs à gravier posés loin des virages, haies, couloir des stands vert et blanc ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté). En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
 - **Bus et transport scolaire** : trois lignes publiques et une tournée scolaire (ramassage le matin, retour l'après-midi), bus urbain ou car prêté. On se range au quai, les portes s'ouvrent seules, on repart après la montée ; ponctualité et douceur sont primées, un arrêt manqué se passe d'un bouton. Les arrêts sont posés par règles (`src/lignesBus.ts`), jamais en coordonnées.
@@ -64,7 +64,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (202)
+## Véhicules (212)
 
 <details>
 <summary>Motos (80)</summary>
@@ -155,7 +155,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (122)</summary>
+<summary>Voitures (132)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -182,7 +182,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Fairbrook Palomino 68 | Classique | V8 6.4 • Propulsion | 285 ch | 1580 kg |
 | Tsukimori Hachi 1600 | Classique | 4 cyl 1.6 16S • Propulsion | 124 ch | 940 kg |
 | Arnfeld Ur-Kobalt Spéciale | Classique | 5 cyl 2.1 Turbo 480 ch • Intégrale | 480 ch | 1090 kg |
-| Momijima Soyo 2.0 | Cabriolet | 4 cyl 2.0 atmo • Propulsion | 183 ch | 1030 kg |
+| Momijima Soyo 2.0 | Cabriolet | 4 cyl 2.0 16S atmo • Propulsion | 184 ch | 1052 kg |
+| Momijima Soyo 2.0 Fastback | Coupé | 4 cyl 2.0 16S atmo • Propulsion | 184 ch | 1073 kg |
 | Harukaze Sorano 2000 | Cabriolet | 4 cyl 2.0 16S atmo central avant • Propulsion | 240 ch | 1260 kg |
 | Markstein Kurfürst V8 Cabriolet | Cabriolet | V8 4.0 Turbo • Propulsion | 478 ch | 1850 kg |
 | Coldbrook Criquet 2.0 | Cabriolet | 4 cyl 2.0 • Propulsion | 263 ch | 530 kg |
@@ -225,6 +226,15 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Dunridge Vandale 717 | Muscle | V8 6.2 compresseur • Propulsion | 717 ch | 1995 kg |
 | Crestmore Kestrel V8 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 670 ch | 1660 kg |
 | Varnholt Tarn Sport 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
+| Varnholt Tarn Sport 220 mécanique | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1351 kg |
+| Varnholt Tarn 7 1.0 | Compacte | 3 cyl 1.0 Turbo • Traction | 110 ch | 1151 kg |
+| Varnholt Tarn 7 1.6 diesel | Compacte | 4 cyl 1.6 Turbo diesel • Traction | 115 ch | 1237 kg |
+| Varnholt Tarn 7 2.0 diesel | Compacte | 4 cyl 2.0 Turbo diesel • Traction | 150 ch | 1301 kg |
+| Varnholt Tarn 7 X 310 mécanique | Compacte | 4 cyl 2.0 Turbo 310 ch • Intégrale | 310 ch | 1419 kg |
+| Varnholt Tarn 7 1.0 auto | Compacte | 3 cyl 1.0 Turbo • Traction | 110 ch | 1161 kg |
+| Varnholt Tarn 7 1.6 diesel auto | Compacte | 4 cyl 1.6 Turbo diesel • Traction | 115 ch | 1257 kg |
+| Varnholt Tarn 7 2.0 diesel auto | Compacte | 4 cyl 2.0 Turbo diesel • Traction | 150 ch | 1316 kg |
+| Varnholt Tarn 7 X 310 | Compacte | 4 cyl 2.0 Turbo 310 ch • Intégrale | 310 ch | 1441 kg |
 | Varnholt Tarn X 320 | Compacte | 4 cyl 2.0 Turbo 320 ch • Intégrale | 320 ch | 1550 kg |
 | Pontvallier Griffe 16S | Citadine | 4 cyl 2.0 16S atmo • Traction | 137 ch | 1050 kg |
 | Shiranami Tsubame 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 135 ch | 1040 kg |
@@ -424,7 +434,10 @@ Deux petits circuits réels proposés sous un nom inventé : tracé et bâtiment
 ```sh
 node outils/carteCircuit.ts --profil=vermandois --telecharger cache-vermandois public/cartes/vermandois
 node outils/carteCircuit.ts --profil=tardenois --telecharger cache-tardenois public/cartes/tardenois
+node outils/carteCircuit.ts --abords --profil=vermandois   # après une retouche des abords ou de la ligne, sans rien télécharger
 ```
+
+Les abords (bacs, dalles, rails, pneus, clôtures, haies, voies des stands) sont relevés un par un dans `PROFILS` : aucune glissière n'est inventée. Bacs et dalles sont des contours (`nappes`) ; le gravier est un vrai terrain (`physique/terrains.ts`, `Sol.profond`).
 
 ## Licence
 

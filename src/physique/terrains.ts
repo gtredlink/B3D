@@ -1,8 +1,8 @@
 /** Terrains hors route : ce que chaque biome oppose aux roues, par temps sec et sous la pluie. */
 import type { Biome } from "../carte/types.ts";
 
-export type Terrain = "herbe" | "sousbois" | "sable" | "ocre" | "rocaille" | "neige";
-export interface Tenue { mu: number; roulement: number; /** Sol qui devient glissant et freine moins (voir `Sol.gras`). */ gras?: boolean }
+export type Terrain = "herbe" | "sousbois" | "sable" | "ocre" | "rocaille" | "neige" | "gravier";
+export interface Tenue { mu: number; roulement: number; /** Sol qui devient glissant et freine moins (voir `Sol.gras`). */ gras?: boolean; /** Gravier profond (voir `Sol.profond`). */ profond?: number }
 /**
  * [sec, pluie]. La terre végétale sèche retient les roues ; détrempée, on glisse dessus. Le sable fait l'inverse :
  * mouillé, il se tasse et porte mieux. La rocaille change peu, la neige sous la pluie devient lourde et plus glissante.
@@ -13,6 +13,8 @@ export const TERRAINS: Record<Terrain, readonly [Tenue, Tenue]> = {
   sable: [{ mu: 0.46, roulement: 0.17 }, { mu: 0.50, roulement: 0.12 }],
   ocre: [{ mu: 0.58, roulement: 0.115 }, { mu: 0.40, roulement: 0.09, gras: true }],
   rocaille: [{ mu: 0.60, roulement: 0.105 }, { mu: 0.47, roulement: 0.10 }],
+  // Bac d'arrêt : graviers ronds et profonds. Lancée, la roue laboure et le véhicule s'arrête court ; au pas, on en ressort.
+  gravier: [{ mu: 0.45, roulement: 0.16, profond: 1 }, { mu: 0.42, roulement: 0.15, profond: 1 }],
   neige: [{ mu: 0.34, roulement: 0.14 }, { mu: 0.29, roulement: 0.16 }],
 };
 /** Altitude (m) sous laquelle le littoral est une plage ; au-dessus, l'herbe a repris. */

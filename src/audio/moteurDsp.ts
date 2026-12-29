@@ -342,7 +342,7 @@ export const TALONS: Readonly<Record<string, readonly [number, number, number]>>
   cantata: [0.85, 0.75, 0.42], gransport: [1, 0.8, 0.26], tempete: [1, 0.75, 0.24], supercar: [1, 0.75, 0.23],
   belcanto: [1, 0.7, 0.36], quaranta: [0.5, 0.25, 0.4], tirreno_s: [1, 0.45, 0.32], bramwell_s: [0.85, 0.45, 0.28], belgrave: [0.65, 0.35, 0.3], muscle_v8: [0.65, 0.3, 0.38], stingray: [0.8, 0.35, 0.25],
   gt3rs: [1, 0.55, 0.21], heritage: [0.85, 0.45, 0.4], isar343: [0.7, 0, 0.34], kitsune_240: [0.65, 0.35, 0.42], kitsune_370: [0.85, 0.35, 0.34], fleuret430: [0.75, 0.35, 0.36], sirio_v6: [0.65, 0.3, 0.24],
-  sorano2000: [0.7, 0.35, 0.36],
+  sorano2000: [0.7, 0.35, 0.36], brise: [0.62, 0.32, 0.34], brise_rf: [0.58, 0.30, 0.34],
 };
 /** Râpe des six cylindres en ligne, validée à l'oreille sur `isar343` puis `kitsune_240` : deux collecteurs de trois inégaux (ordres 1,5 et 4,5), grain et éclat des tubes. */
 const RAPE_L6 = { poids: [1.10, 0.92, 1.06, 0.89, 1.08, 0.91], ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.18, 0.56, 0.24, 0.32], h2: 0.30, h3: 0.18, pulseGain: 0.62, harmoniqueGain: 0.38, grain: 0.40, admission: 0.2, metal: 2.3, metalHz: 1240 };
@@ -369,6 +369,10 @@ const REGLAGES_VOIX: Record<string, Partial<ProfilMoteur>> = {
   kart390: { bodyHz: 205, freqPot: 92, decay: 28, basse: 0.18, barkHz: 430, barkDb: 4.5, cutoffBase: 900, cutoffMax: 2300, h2: 0.3, h3: 0.13, pop: 0.4 }, // petit mono industriel à pot court : rond, un peu râpeux
   // Fourgon à injection moderne, cabine isolée : quatre coups presque égaux, ordre 2 rond, claquement feutré, rien de râpeux dans les tours
   ambulance: { poids: [1.08, 0.93, 1.04, 0.95], freqDebut: 142, freqPot: 56, decay: 30, h2: 0.34, h3: 0.12, pulseGain: 0.74, ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.10, 0.14, 0.52, 0.12], harmoniqueGain: 0.10, claque: 0.34, grain: 0.22, souffle: 0.05, admission: 0.05, bodyHz: 78, barkHz: 560, barkDb: 1.5, cutoffBase: 750, cutoffMax: 1450 },
+  // Tarn 7 : le petit trois-cylindres reste discret et ne claque pas au lever de pied ; l'intégrale est plus grave et plus présente.
+  tarn7_10: { pop: 0.1, gain: 0.72 }, tarn7_10a: { pop: 0.1, gain: 0.72 },
+  tarn7_x: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 },
+  tarn7_xa: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 },
   // Quatre-cylindres 1.8 16S d'époque : franc, un peu rauque, propre dans les tours sans stridence.
   tarn16s: { freqDebut: 192, freqPot: 102, decay: 30, h2: 0.24, h3: 0.13, pulseGain: 0.62, ordres: [1.0, 2.0, 4.0, 6.0], ordresGain: [0.16, 0.56, 0.30, 0.10], harmoniqueGain: 0.36, grain: 0.38, admission: 0.16, metal: 0.65, metalHz: 980, bodyHz: 138, bodyDb: 4.5, barkHz: 720, barkDb: 3.5, cutoffBase: 560, cutoffMax: 2350, pop: 0.38 },
   // V6 étroit 3.2 : même famille que le 2.8, plus ample, plus grave, admission un peu plus présente.
@@ -611,10 +615,19 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       return { ...p, elecFreq: 104, gain: 0.27 };
     case "isar343":
       // Six en ligne 3,2 atmosphérique à six papillons et deux collecteurs de trois : feutré en bas, puis râpe cuivrée (ordres 1,5 et 4,5 entre les ordres 3 et 6) et plainte métallique vers 8 000 tr/min
-      return { ...p, poids: [1.12, 0.93, 1.06, 0.87, 1.09, 0.90], freqDebut: 204, freqPot: 116, decay: 33, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.22, 0.56, 0.24, 0.34], harmoniqueGain: 0.36, souffle: 0.05, grain: 0.42, admission: 0.2, metal: 2.4, metalHz: 1250, bodyHz: 146, bodyDb: 4.5, barkHz: 880, barkDb: 5.0, cutoffBase: 820, cutoffMax: 3700, pop: 0.42, gain: 0.72 };
+      return { ...p, poids: [1.08, 0.95, 1.04, 0.92, 1.06, 0.94], freqDebut: 204, freqPot: 116, decay: 33, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.22, 0.58, 0.19, 0.28], harmoniqueGain: 0.36, souffle: 0.05, grain: 0.36, admission: 0.2, metal: 1.4, metalHz: 1120, bodyHz: 146, bodyDb: 4.5, barkHz: 880, barkDb: 5.0, cutoffBase: 820, cutoffMax: 2700, pop: 0.42, gain: 0.72 };
     case "kitsune_240":
-      // Six en ligne 2,4 à carburateurs (1970), deux collecteurs de trois : même recette que `isar343`, la référence, en plus ancien : ligne libre, admission rauque, râpe des ordres 1,5 et 4,5 présente plus tôt. Un ordre 3 seul s'entend comme un quatre cylindres.
-      return { ...p, poids: [1.11, 0.92, 1.06, 0.88, 1.09, 0.90], freqDebut: 196, freqPot: 112, decay: 32, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.18, 0.52, 0.30, 0.36], harmoniqueGain: 0.38, souffle: 0.05, grain: 0.46, admission: 0.32, bodyHz: 140, bodyDb: 3, barkHz: 900, barkDb: 5.2, cutoffBase: 820, cutoffMax: 3900, metal: 3, metalHz: 1420, pop: 0.58, gain: 0.8 };
+      // Six en ligne 2,4 à carburateurs (1970), deux collecteurs de trois : le grain de `kitsune_370`, apprécié à l'écoute, en plus ancien : l'ordre 1,5 des collecteurs presque aussi fort que l'ordre 3, l'éclat retenu, l'admission rauque. Un ordre 3 seul s'entend comme un quatre cylindres.
+      return { ...p, poids: [1.18, 0.80, 1.14, 0.82, 1.17, 0.79], freqDebut: 196, freqPot: 112, decay: 32, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.46, 0.46, 0.32, 0.16], harmoniqueGain: 0.38, souffle: 0.05, grain: 0.36, admission: 0.26, bodyHz: 140, bodyDb: 3, barkHz: 720, barkDb: 5.2, cutoffBase: 820, cutoffMax: 3000, metal: 1.6, metalHz: 1180, pop: 0.58, gain: 0.8 };
+    case "brise":
+    case "brise_rf": {
+      // Quatre cylindres 2.0 atmosphérique qui tourne jusqu'à 7 500 tr/min : grain chaud d'admission dès 3 000 tr/min, montée franche et ronde, échappement d'origine. Le toit rigide feutre un peu le haut du spectre.
+      const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p, ferme = id === "brise_rf";
+      return {
+        ...d, freqDebut: d.freqDebut * 1.03, freqPot: d.freqPot * 1.02, pulseGain: 0.57, ordres: [2, 4, 6, 1], ordresGain: [0.54, 0.33, 0.15, 0.09], harmoniqueGain: 0.35, poids: [1.06, 0.95, 1.04, 0.95],
+        grain: 0.33, admission: 0.21, souffle: 0.04, metal: 0.80, metalHz: 1080, bodyDb: d.bodyDb - 0.4, barkHz: 760, barkDb: 3.2, cutoffBase: Math.max(d.cutoffBase, 600), cutoffMax: ferme ? 2850 : 3050, pop: 0.26,
+      };
+    }
     case "sorano2000": {
       // Quatre cylindres 2.0 à deux profils de cames : rond et discret jusqu'à 6 000 tr/min, puis un cri plein et tendu jusqu'à 9 000.
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
@@ -659,13 +672,13 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       return { ...d, freqDebut: d.freqDebut * 1.06, freqPot: d.freqPot * 1.05, pulseGain: 0.54, ordresGain: [0.13, 0.56, 0.34, 0.11], harmoniqueGain: 0.34, grain: 0.32, admission: 0.24, bodyDb: d.bodyDb - 0.8, barkHz: 980, barkDb: 3.0, cutoffBase: Math.max(d.cutoffBase, 640), cutoffMax: 3450, metal: 0.65, metalHz: 1220, metalSeuil: 0.56, pop: 0.35 };
     }
     case "cantata":
-      // V12 3.0 à 60° et six carburateurs double corps : ordre 6 dominant, deux bancs de six qui se répondent (3 et 9), râpe et éclat métalliques des collecteurs, même recette que les six en ligne
+      // V12 3.0 à 60° et six carburateurs double corps : le grain de `kitsune_370` une octave plus haut. Chaque banc de six a sa note : l'ordre 3 presque aussi fort que l'ordre 6, l'ordre 9 derrière. Un ordre 6 seul sonne comme une monoplace moderne
       return {
         ...p,
-        poids: RAPE_V12,
+        poids: [1.20, 0.78, 1.15, 0.80, 1.18, 0.76, 1.16, 0.79, 1.19, 0.77, 1.14, 0.81],
         cames: 0.18,
-        freqDebut: 245, freqPot: 150, decay: 40, h2: 0.28, h3: 0.17, pulseGain: 0.60,
-        ordres: [3.0, 6.0, 9.0, 12.0], ordresGain: [0.36, 0.76, 0.16, 0.10], harmoniqueGain: 0.46,
+        freqDebut: 205, freqPot: 122, decay: 40, h2: 0.28, h3: 0.17, pulseGain: 0.60,
+        ordres: [3.0, 6.0, 9.0, 12.0], ordresGain: [0.50, 0.58, 0.30, 0.08], harmoniqueGain: 0.46,
         grain: 0.24, admission: 0.26, carbus: 0.7, souffle: 0.035, metal: 1.1, metalHz: 1220,
         bodyHz: 175, bodyDb: 3.5, barkHz: 900, barkDb: 4.8,
         cutoffBase: 820, cutoffMax: 3100, pop: 0.72, gain: 0.68,

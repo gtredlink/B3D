@@ -36,6 +36,14 @@ export function filtrer<F extends FicheFiltrable>(genre: Genre, fiches: readonly
   return fiches.filter((f) => (!categorie || f.categorie === categorie) && (!marque || f.marque === marque) && (!pays || paysDe(genre, f) === pays) && (!cherche || correspond(f, cherche)));
 }
 
+/** Compteurs des filtres sur les fiches réellement proposées par la vue : chacun tient compte des autres filtres, pas de lui-même. */
+export function compterFiltres<F extends FicheFiltrable>(genre: Genre, fiches: readonly F[], x: Filtres) {
+  const categories = new Map<string, number>(), marques = new Map<string, number>(), un = (m: Map<string, number>, k?: string) => { if (k) m.set(k, (m.get(k) ?? 0) + 1); };
+  for (const f of filtrer(genre, fiches, { ...x, categorie: "" })) un(categories, f.categorie);
+  for (const f of filtrer(genre, fiches, { ...x, marque: "" })) un(marques, f.marque);
+  return { categories, marques, pays: compterPays(genre, filtrer(genre, fiches, { ...x, pays: "", marque: "" })) };
+}
+
 /** Pays présents dans ces fiches avec leur nombre de véhicules, par ordre alphabétique. */
 export function compterPays(genre: Genre, fiches: readonly { marque?: string }[]): [string, number][] {
   const n = new Map<string, number>();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MARQUES } from "../src/marques.ts";
 import { MOTOS } from "../src/motos.ts";
-import { compterPays, DRAPEAUX, filtrer, PAYS_DES_MARQUES, paysDe } from "../src/pays.ts";
+import { compterFiltres, compterPays, DRAPEAUX, filtrer, PAYS_DES_MARQUES, paysDe } from "../src/pays.ts";
 import { VOITURES } from "../src/voitures.ts";
 
 const parcs = [["voiture", VOITURES], ["moto", MOTOS]] as const;
@@ -42,4 +42,15 @@ test("pays : filtrage combiné avec catégorie, marque et recherche", () => {
   assert.equal(filtrer("voiture", VOITURES, {}).length, VOITURES.length);
   // La recherche ignore les accents.
   assert.ok(filtrer("voiture", VOITURES, { cherche: "electrique", pays: "Japon" }).length > 0);
+});
+
+test("compteurs des filtres : ils portent sur la liste proposée (occasions comprises), chacun selon les autres filtres", () => {
+  const lot = VOITURES.slice(0, 12), sans = { categorie: "", marque: "", pays: "", cherche: "" }, n = (l: Iterable<number>) => [...l].reduce((a, b) => a + b, 0);
+  const tout = compterFiltres("voiture", lot, sans);
+  assert.equal(n(tout.categories.values()), lot.length); assert.equal(n(tout.pays.map(([, k]) => k)), lot.length);
+  for (const [p, k] of tout.pays) {
+    assert.equal(filtrer("voiture", lot, { ...sans, pays: p }).length, k, p);
+    const la = compterFiltres("voiture", lot, { ...sans, pays: p });
+    assert.deepEqual(la.pays, tout.pays, "choisir un pays ne change pas les autres pays"); assert.equal(n(la.categories.values()), k); assert.equal(n(la.marques.values()), k);
+  }
 });

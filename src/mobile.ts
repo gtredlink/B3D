@@ -190,7 +190,6 @@ export class ControleMobile {
   frein = 0;
   freinAr = 0;
   dirBouton = 0;
-  wheeling = false;
   private actions: string[] = [];
 
   private elZone: HTMLElement | null = null;
@@ -215,7 +214,6 @@ export class ControleMobile {
   private ptrGaz = new Map<number, number>();
   private ptrFrein = new Map<number, number>();
   private ptrFreinAr = new Set<number>();
-  private ptrWheeling = new Set<number>();
   private ptrGauche = new Set<number>();
   private ptrDroite = new Set<number>();
 
@@ -594,7 +592,6 @@ export class ControleMobile {
             <span class="libelle">FREIN</span>
           </button>
         </div>
-        <button type="button" class="pedale-mini pedale-wheeling" id="pedale-wheeling" aria-label="Wheeling : maintenir pour lever la roue avant" hidden>WHEEL<br>ING</button>
         <button type="button" class="pedale pedale-gaz" id="pedale-gaz" aria-label="Accélérer">
           <span class="jauge" id="jauge-gaz"></span>
           <span class="libelle">GAZ</span>
@@ -656,7 +653,6 @@ export class ControleMobile {
       this.gaz = Math.max(0, axe.gaz, ...this.ptrGaz.values());
       this.frein = Math.max(0, axe.frein, ...this.ptrFrein.values());
       this.freinAr = this.ptrFreinAr.size ? 1 : 0;
-      this.wheeling = this.ptrWheeling.size > 0;
       this.dirBouton = (this.ptrDroite.size ? 1 : 0) - (this.ptrGauche.size ? 1 : 0);
       this.elGaz?.classList.toggle("actif", this.gaz > 0);
       this.elFreinG?.classList.toggle("actif", this.frein > 0);
@@ -727,7 +723,6 @@ export class ControleMobile {
       el.addEventListener("pointerup", fin);
       el.addEventListener("pointercancel", fin);
     };
-    lierBoutonTenu(conteneur.querySelector("#pedale-wheeling"), this.ptrWheeling);
     lierBoutonTenu(this.elFreinArG, this.ptrFreinAr);
     lierBoutonTenu(this.elFreinArD, this.ptrFreinAr);
     lierBoutonTenu(conteneur.querySelector('[data-dir="-1"]'), this.ptrGauche);
@@ -771,20 +766,12 @@ export class ControleMobile {
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
-        this.ptrGaz.clear(); this.ptrFrein.clear(); this.ptrFreinAr.clear(); this.ptrWheeling.clear();
+        this.ptrGaz.clear(); this.ptrFrein.clear(); this.ptrFreinAr.clear();
         this.ptrGauche.clear(); this.ptrDroite.clear();
         majPedales();
         void this.garderEcranAllume(false);
       }
     });
-  }
-
-  /** Le wheeling n'existe qu'à moto. */
-  montrerWheeling(moto: boolean) {
-    const b = this.elZone?.querySelector<HTMLElement>("#pedale-wheeling");
-    if (!b || b.hidden === !moto) return;
-    b.hidden = !moto;
-    if (!moto) { this.ptrWheeling.clear(); this.wheeling = false; b.classList.remove("actif"); }
   }
 
   /** Bouton des feux de route : présent la nuit seulement. */

@@ -5,7 +5,7 @@
  */
 import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
 import { GARDE_GRAVIER, placeGrille, SolKarting } from "./karting.ts";
-import { altitudePiste, COURBURE_VIBREUR, creuxPiste, LARGEUR_VIBREUR, railsCircuit } from "./circuit.ts";
+import { altitudePiste, COURBURE_VIBREUR, creuxPiste, LARGEUR_VIBREUR, railsCircuit, railsPoses } from "./circuit.ts";
 import { brasA, estRevetu, trianglesCarrefour } from "./carrefours.ts";
 import { RECUL_LIGNE } from "./feux.ts";
 import { centreObstacle, testerObstacle, type Obstacle } from "../chocs.ts";
@@ -1318,7 +1318,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerGarage("gar-nord", "Garage AD de Roche-Grise", "route-roche-grise", 0.5, "Montagne & Rallye", -1),
   );
 
-  // 12 points relais colis, chacun sur une petite aire stabilisée
+  // 12 points relais colis, chacun sur une petite aire stabilisée ; jamais au bord d'une autoroute, où l'on ne s'arrête que sur une aire
   const placerRelais = (idR: string, nomR: string, routeId: string, frac: number, difficulte: number, cote: 1 | -1 = 1): PointRelais => {
     const { r, p } = reserverAire(routeId, frac, cote, 5.6, 12, 9, true);
     const dec = r.largeur / 2 + 3.4;
@@ -1335,15 +1335,15 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerRelais("rel-ville", "Dépôt Port-Azur", "ville-n1", 0.55, 1.0, -1),
     placerRelais("rel-port", "Entrepôt du Port", "bretelle-port", 0.30, 1.0, -1),
     placerRelais("rel-auto", "Logistique Autodrome", "acces-autodrome", 0.45, 1.05, -1),
-    placerRelais("rel-a1", "Hub A1 Sud", "a1-port", 0.55, 1.0, -1),
-    placerRelais("rel-plage", "Relais Plage Sud-Est", "a1-est-sud", 0.45, 1.1, 1),
-    placerRelais("rel-dunes", "Comptoir des Dunes", "a1-est", 0.55, 1.15, -1),
+    placerRelais("rel-a1", "Hub A1 Sud", "bretelle-sud", 0.76, 1.0, 1),
+    placerRelais("rel-plage", "Relais Plage Sud-Est", "autodrome-plage", 0.84, 1.1, 1),
+    placerRelais("rel-dunes", "Comptoir des Dunes", "valpin-dunes", 0.82, 1.15, -1),
     placerRelais("rel-phare", "Comptoir du Phare", "corniche-phare", 0.72, 1.15, -1),
     placerRelais("rel-canyon", "Relais Roc-Rouge", "route-canyon-est", 0.30, 1.25, -1),
-    placerRelais("rel-belv", "Relais du Belvédère", "a1-nord-est", 0.55, 1.3, 1),
+    placerRelais("rel-belv", "Relais du Belvédère", "crete-nord", 0.5, 1.3, 1),
     placerRelais("rel-foret", "Scierie de la Forêt", "rallye-gravier", 0.52, 1.35, -1),
     placerRelais("rel-col", "Refuge du Col", "col-alpin", 0.80, 1.45, -1),
-    placerRelais("rel-glaciers", "Base des Glaciers", "a1-glaciers", 0.72, 1.4, 1),
+    placerRelais("rel-glaciers", "Base des Glaciers", "descente-glaciers", 0.84, 1.4, 1),
   ];
   if (etendue) relais.push(
     placerRelais("rel-stclair", "Halle de Saint-Clair", "est-acces", 0.25, 1.2, 1),
@@ -2197,14 +2197,17 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       return { hauteur: h, mu: pluie ? 0.62 : 0.90, roulement: 0.019, eau: pluie };
     }
     const annexe = karting?.annexeEn(x, z);
-    if (annexe && (!best || best.distBord > (annexe === "gravier" && !estKart ? GARDE_GRAVIER : 0))) return annexe === "gravier" ? { hauteur: h, mu: 0.6, roulement: 0.11 } : { hauteur: h, mu: pluie ? 0.6 : 0.95, roulement: 0.015, eau: pluie };
-    if (best && best.distBord <= 2.4 && best.route.niveau === 0) {
+    const bac = annexe === "gravier" && !estKart && (!best || best.distBord > GARDE_GRAVIER);
+    if (annexe && !bac && (!best || best.distBord > (annexe === "gravier" && !estKart ? GARDE_GRAVIER : 0))) return annexe === "gravier" ? { hauteur: h, mu: 0.6, roulement: 0.11 } : { hauteur: h, mu: pluie ? 0.6 : 0.95, roulement: 0.015, eau: pluie };
+    if (best && !bac && best.distBord <= 2.4 && best.route.niveau === 0) {
       return { hauteur: h, mu: pluie ? 0.50 : 0.72, roulement: 0.032 };
     }
     const biome = donnees.lireBiome(x, z, h);
     // Relief fin hors route (herbe, sable, neige, pierraille) : 1 à 2 cm, longueurs d'onde de 2 à 5 m, nul au bord des chaussées
     const fin = (best ? lisse(2.4, 7, best.distBord) : 1) * (pl ? 1 - pl.poids : 1);
     const micro = fin * (0.011 * Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 2.3 - x * 0.5) + 0.007 * Math.sin(x * 1.21 - z * 1.37));
+    // Le bac garde les ondulations de l'herbe voisine : aucune marche à son bord.
+    if (bac) return { hauteur: h + micro, ...tenue("gravier", pluie) };
     const t = terrainDe(biome, h);
     return { hauteur: h + (t === "rocaille" || t === "ocre" ? micro * 1.4 : micro), ...tenue(t, pluie) };
   };
@@ -2562,7 +2565,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
   }
 
-  if (reel && !estKart) decor.glissieres = railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute, reel.trace.abords?.ouvertures);
+  if (reel && !estKart) decor.glissieres = reel.trace.abords ? railsPoses(reel.trace.abords.rails, reel.circuit, (x, z) => hauteurSol(x, z)) : railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute);
 
   // ===== Signalisation de direction, balises de divergent et zébras =====
   if (donnees.noeuds.length) {

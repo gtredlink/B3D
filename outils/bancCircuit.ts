@@ -17,10 +17,10 @@ export interface Defaut { type: "trou" | "enfonce" | "flotte" | "matiere" | "rai
 type Tri = { p: number[]; m: Matiere };
 const CASE = 4;
 const lin = (h: number) => new THREE.Color(h);
-const DURS = [0xc8352c, 0xf1efe8, 0x53575e, 0x565a60, 0x4f86a8, 0xf4f3ee, 0x15171b, 0xe9e8e2].map(lin), GRAVIER = lin(0xb3a27f);
+const DURS = [0xc8352c, 0xf1efe8, 0x53575e, 0x565a60, 0x4f86a8, 0xf4f3ee, 0x15171b, 0xe9e8e2, 0x8b8e92, 0xa39d92, 0xd9d8d2].map(lin), GRAVIERS = [0xb3a27f, 0xdccdab, 0xd2cfc4].map(lin);
 const matiereCouleur = (r: number, g: number, b: number): Matiere => {
-  const pres = (c: THREE.Color) => Math.abs(c.r - r) + Math.abs(c.g - g) + Math.abs(c.b - b) < 0.02;
-  return pres(GRAVIER) ? "gravier" : DURS.some(pres) ? "dur" : "herbe";
+  const pres = (c: THREE.Color, tol = 0.02) => Math.abs(c.r - r) + Math.abs(c.g - g) + Math.abs(c.b - b) < tol;
+  return DURS.some((c) => pres(c)) ? "dur" : GRAVIERS.some((c) => pres(c, 0.09)) ? "gravier" : "herbe";
 };
 
 export async function ouvrirCircuit(id: string): Promise<{ donnees: DonneesMonde; carte: Carte }> {
@@ -83,7 +83,7 @@ export async function mesurerCircuit(donnees: DonneesMonde, carte: Carte, pasS =
       const vu = sol(x, z, h + 0.6);
       if (!vu) { note("trou", 0, "aucun sol dessiné"); continue; }
       const e = vu.y - h; if (e > 0.09) note("enfonce", e, vu.m); else if (e < -0.14) note("flotte", -e, vu.m);
-      const roule: Matiere = sr.roulement === 0.11 ? "gravier" : sr.roulement <= 0.022 ? "dur" : "herbe";
+      const roule: Matiere = sr.profond || sr.roulement === 0.11 ? "gravier" : sr.roulement <= 0.022 ? "dur" : "herbe";
       // Une marge de 40 cm autour d'une limite : les deux maillages ne se coupent pas au même endroit.
       if (vu.m !== roule && [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([dx, dz]) => sol(x + dx, z + dz, h + 0.6)?.m !== roule)) note("matiere", 0, `roule ${roule}, dessiné ${vu.m}`);
     }

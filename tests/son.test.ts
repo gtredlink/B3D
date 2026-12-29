@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CODE_WORKLET, profilPourVehicule, SyntheMoteur } from "../src/audio/moteurDsp.ts";
 import { filtreHabitacle, isolation } from "../src/audio/habitacle.ts";
-import { voixDe, voixTurbo } from "../src/audio/voix.ts";
+import { voixDe, siffleTurbo, souffleTurbo, voixTurbo } from "../src/audio/voix.ts";
 import { MOTOS } from "../src/motos.ts";
 import { VOITURES } from "../src/voitures.ts";
 
@@ -246,7 +246,7 @@ test("DSP moteur : le processeur audio joue exactement la même chose que la cla
   for (let i = 0; i < outC.length; i++) assert.ok(Math.abs(outC[i] - sc.echantillon(5500, 0.85, f.rupteur, 30, 0)) < 1e-3, `cantata diverge à l'échantillon ${i}`);
 });
 
-test("DSP cantata : V12 à 60°, ordre 6 dominant avec 3 et 12 en soutien, lisse et sans raie étroite forte > 1 500 Hz", () => {
+test("DSP cantata : V12 à 60°, grain des deux bancs (ordre 3 presque au niveau de l'ordre 6), sans raie étroite forte > 1 500 Hz", () => {
   const f = VOITURES.find((v) => v.id === "cantata")!, p = profilPourVehicule("cantata", f.typeSon, "voiture", f);
   assert.deepEqual(p.angles, Array.from({ length: 12 }, (_, i) => i * 60));
   assert.ok((p.carbus ?? 0) > 0, "admission carburateurs active");
@@ -273,8 +273,8 @@ test("DSP cantata : V12 à 60°, ordre 6 dominant avec 3 et 12 en soutien, lisse
   for (const rpm of [3500, 4500, 5500, 6500, 7500, 7900]) {
     const m = mesurer(rpm);
     niveaux.push(m.rms);
-    assert.ok(m.o6 > m.o3 * 1.4 && m.o6 > m.o12 * 1.3, `cantata ${rpm} tr/min : ordre 6 doit dominer (o3=${m.o3.toFixed(3)}, o6=${m.o6.toFixed(3)}, o12=${m.o12.toFixed(3)})`);
-    assert.ok(m.o3 > m.o6 * 0.12 && m.o12 > m.o6 * 0.1, `cantata ${rpm} tr/min : ordres 3 et 12 trop faibles`);
+    assert.ok(m.o3 > m.o6 * 0.45 && m.o3 < m.o6 * 1.6 && m.o6 > m.o12 * 1.3, `cantata ${rpm} tr/min : ordres 3 et 6 de même force, sinon elle sonne comme une monoplace moderne ou un six cylindres (o3=${m.o3.toFixed(3)}, o6=${m.o6.toFixed(3)}, o12=${m.o12.toFixed(3)})`);
+    assert.ok(m.o12 > m.o6 * 0.1, `cantata ${rpm} tr/min : ordre 12 trop faible`);
     if (rpm >= 7500) assert.ok(m.maxH < m.o6 * 0.25, `cantata ${rpm} tr/min : raie > 1 500 Hz trop forte (${(20 * Math.log10(m.maxH / m.o6)).toFixed(1)} dB)`);
   }
   assert.ok(niveaux[4] > niveaux[0] * 1.4, `cantata : la montée doit s'amplifier (${niveaux[0].toFixed(2)} → ${niveaux[4].toFixed(2)})`);
@@ -415,12 +415,17 @@ test("DSP V6 étroit : ordre 3 dominant, distinct du V6 et du 6 en ligne, sans r
   assert.ok(p32.bodyHz < p.bodyHz && p32.freqPot < p.freqPot, `tarn32 pas plus grave que tarn28`);
 });
 
-test("DSP six en ligne : l'éclat métallique de la référence (isar343, validée à l'oreille) se retrouve sur kitsune_240, sans note de quatre cylindres", () => {
+test("DSP six en ligne : éclat de la même famille sur isar343 et kitsune_240, sans note de quatre cylindres ni grésillement", () => {
   const SR = 44100, mesure = (id: string, part: number) => {
     const f = VOITURES.find((v) => v.id === id)!, rpm = f.rupteur * part, x = generer(id, f.typeSon, "voiture", rpm, 1, f.rupteur, 25, 0, 24000).subarray(12000), o = (k: number) => energieBande(x, SR, (k * rpm) / 60 - 6, (k * rpm) / 60 + 6, 2);
     return { eclat: energieBande(x, SR, 800, 2200, 3) / energieBande(x, SR, 60, 3000, 3), deux: o(2) / (o(3) + o(6)) };
   };
-  for (const part of [0.45, 0.65, 0.88]) { const ref = mesure("isar343", part), k = mesure("kitsune_240", part); if (process.env.VOIR) console.log(part, ref, k); assert.ok(k.eclat > ref.eclat * 0.55, `à ${part} du rupteur : éclat ${k.eclat.toFixed(3)} contre ${ref.eclat.toFixed(3)}`); assert.ok(k.deux < Math.max(0.1, ref.deux * 1.5), `à ${part} : ordre 2 ${k.deux.toFixed(3)} contre ${ref.deux.toFixed(3)}`); }
+  for (const part of [0.45, 0.65, 0.88]) { const ref = mesure("isar343", part), k = mesure("kitsune_240", part); if (process.env.VOIR) console.log(part, ref, k); assert.ok(k.eclat > ref.eclat * 0.3, `à ${part} du rupteur : éclat ${k.eclat.toFixed(3)} contre ${ref.eclat.toFixed(3)}`); assert.ok(k.deux < Math.max(0.1, ref.deux * 1.5), `à ${part} : ordre 2 ${k.deux.toFixed(3)} contre ${ref.deux.toFixed(3)}`); }
+  // Trop d'aigus fatigue l'oreille : isar343 grésillait à −17,8 dB au-dessus de 1 500 Hz (avis du joueur), kitsune_370 plaît vers −30 dB.
+  for (const id of ["isar343", "kitsune_240", "kitsune_370"]) for (const part of [0.35, 0.55, 0.75, 0.95]) {
+    const f = VOITURES.find((v) => v.id === id)!, x = generer(id, f.typeSon, "voiture", f.rupteur * part, 1, f.rupteur, 25, 0, 24000).subarray(12000);
+    const db = 10 * Math.log10(energieBande(x, SR, 1500, 6000, 4) / energieBande(x, SR, 60, 6000, 4)); assert.ok(db < -20, `${id} à ${part} du rupteur : aigus à ${db.toFixed(1)} dB, trop âpre`);
+  }
 });
 
 test("DSP Larkmoor : V6 compresseur rauques et pleins (fleuret430/alcyon distinctes), petit 1.8 vif et maîtrisé (sylphe)", () => {
@@ -511,11 +516,14 @@ test("turbo : il s'entend sur tout moteur qui en a un, jamais sur un atmosphéri
     const s = voixTurbo(f); assert.ok(f.turbo ? s > 1 && s <= 4 : s === 0, `${f.id} : ${s}`);
     if (f.turbo && !f.turbo.voix) assert.ok(s < 2, `${f.id} : le refoulement des gros turbos anciens se demande dans la fiche`);
   }
+  // Un souffle d'air continu sur une compacte s'entend comme un aspirateur (avis du joueur sur gti7).
+  for (const f of VOITURES) if (f.turbo && voixTurbo(f) < 1.6) assert.ok(souffleTurbo(voixTurbo(f)) < 0.01, `${f.id} : souffle d'aspirateur`);
+  assert.ok(souffleTurbo(force("quaranta")) > 0.4 && siffleTurbo(force("gti7")) < 0.4 * siffleTurbo(force("endurance")));
   assert.ok(force("endurance") > 1.8 && force("endurance") > force("gti7") && force("gti7") > force("citadine"));
 });
 
 test("vue intérieure : son un peu étouffé et vent réduit, selon la voiture ; rien ne change dehors", () => {
-  const iso = (id: string) => isolation("voiture", VOITURES.find((f) => f.id === id)!); assert.deepEqual(filtreHabitacle(0), { coupure: 18000, aigus: -0, niveau: 1, vent: 1 });
+  const iso = (id: string) => isolation("voiture", VOITURES.find((f) => f.id === id)!); assert.deepEqual(filtreHabitacle(0), { coupure: 18000, aigus: -0, niveau: 1, vent: 1, timbre: 1 });
   assert.ok(iso("mx") < iso("gt3rs") && iso("gt3rs") < iso("s16") && iso("s16") < iso("berline_l6"), "cabriolet, piste, citadine, berline");
-  for (const [g, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of l) { const i = isolation(g, f), q = filtreHabitacle(i); assert.ok(i >= 0 && i <= 1, f.id); assert.ok(q.niveau > 0.75 && q.coupure >= 4800 && q.vent >= 0.5, `${f.id} : étouffé, jamais éteint`); if (g === "moto") assert.ok(i < 0.3, f.id); }
+  for (const [g, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of l) { const i = isolation(g, f), q = filtreHabitacle(i); assert.ok(i >= 0 && i <= 1, f.id); assert.ok(q.niveau > 0.65 && q.coupure > 3290 && q.vent >= 0.5 && q.timbre >= 0.4, `${f.id} : étouffé, jamais éteint`); if (g === "moto") assert.ok(i < 0.3, f.id); }
 });

@@ -58,6 +58,8 @@ export class Voiture implements Vehicule {
   roulis = 0; roulisV = 0; tangage = 0; tangageV = 0;
   penteLong = 0; devers = 0;
   braquage = 0;           // rad, aux roues avant
+  /** Appui latéral ressenti par le train avant (m/s²), filtré : il fait céder les articulations. */
+  private appuiAvant = 0;
   moteur = 0; rapport = 1;
   chute = false; raisonChute = "";
   tempAv = 50; tempAr = 50;
@@ -202,7 +204,7 @@ export class Voiture implements Vehicule {
   placer(x: number, z: number, cap: number, sol: LecteurSol, vitesse = 0) {
     const f = this.fiche;
     this.x = x; this.z = z; this.cap = cap; this.u = vitesse;
-    this.v = this.vy = this.lacet = this.roulisV = this.tangageV = this.braquage = 0;
+    this.v = this.vy = this.lacet = this.roulisV = this.tangageV = this.braquage = this.appuiAvant = 0;
     const h = this.roues.map((r) => { const s = this.lire(r, sol); r.prevH = s.hauteur; return s.hauteur; });
     this.tangage = Math.atan2((h[0] + h[1] - h[2] - h[3]) / 2, f.empattement);
     this.roulis = -Math.atan2((h[1] + h[3] - h[0] - h[2]) / 2, f.voie);
@@ -339,12 +341,16 @@ export class Voiture implements Vehicule {
     // --- Pneus
     const lent = 0.12 * (1 - lisse(1, 5, Math.abs(this.u)));
     const carrossage = (this.roulis + this.devers) * 0.35;
+    // Le train avant cède sous l'appui et ouvre un peu les roues : la voiture demande plus de volant quand elle appuie, ce qui la rend stable à haute vitesse.
+    this.appuiAvant += (borne(this.accelLat, -16, 16) - this.appuiAvant) * Math.min(1, dt / 0.03);
+    const braque = this.braquage - this.souplesse * this.appuiAvant;
     let sx = 0, sy = 0, mz = 0, mroul = 0, mtang = 0, charge = 0, resist = 0;
     // Terre meuble : la roue s'enfonce et la voiture ralentit franchement, surtout lancée ; au pas, elle peut toujours repartir.
     const enfonce = 0.13 * lisse(5, 15, Math.abs(this.u)) * (1 - 0.6 * (f.adherenceTerre ?? 0));
+    const labour = 0.30 * lisse(2, 9, Math.abs(this.u));
     let dTempAv = 0, dTempAr = 0;
     for (const r of this.roues) {
-      const dir = r.avant ? (Math.abs(this.braquage) > 1e-4 ? Math.atan(f.empattement / (f.empattement / Math.tan(this.braquage) - r.l)) : 0) : 0;
+      const dir = r.avant ? (Math.abs(braque) > 1e-4 ? Math.atan(f.empattement / (f.empattement / Math.tan(braque) - r.l)) : 0) : 0;
       const cd = Math.cos(dir), sd = Math.sin(dir);
       const vx = this.u - this.lacet * r.l, vl = this.v + this.lacet * r.a;
       const roul = vx * cd + vl * sd, lat = vl * cd - vx * sd, g = r.w * f.rayonRoue - roul;
@@ -370,7 +376,7 @@ export class Voiture implements Vehicule {
         r.surArete = true;
       } else r.surArete = false;
       sx += X + bx; sy += Y + by; mz += r.a * (Y + by) - r.l * (X + bx); mroul -= r.charge * r.l; mtang += r.charge * r.a; charge += r.charge;
-      resist += r.charge * (r.sol.roulement + enfonce * lisse(0.045, 0.075, r.sol.roulement) * (r.sol.gras ? 0.35 : 1) + (usure >= 0.98 ? 0.3 : usure > 0.25 ? 0.09 * usure : 0));
+      resist += r.charge * (r.sol.roulement + enfonce * lisse(0.045, 0.075, r.sol.roulement) * (r.sol.gras ? 0.35 : 1) + labour * (r.sol.profond ?? 0) + (usure >= 0.98 ? 0.3 : usure > 0.25 ? 0.09 * usure : 0));
       const dT = ((Math.abs(fx * g) + Math.abs(fy * lat) + 0.006 * r.charge * this.vitesse) / (9000 * this.ech) - (temp - 20) * (0.0015 + 0.0001 * this.vitesse)) * dt / 2;
       if (r.avant) dTempAv += dT; else dTempAr += dT;
     }
@@ -433,12 +439,21 @@ export class Voiture implements Vehicule {
     return this.rapport < 0 ? { ...cmd, gaz: cmd.freinAvant * 0.7, freinAvant: cmd.gaz } : cmd;
   }
 
+  /** Ouverture des roues avant sous l'appui, rad par m/s² : ferme sur une voiture de piste, souple sur une familiale ou un utilitaire, davantage en traction. */
+  get souplesse(): number {
+    const f = this.fiche; if (f.kart) return 0;
+    const base = f.categorie === "Piste" ? 0.0005 : /Supercar|Hypercar/.test(f.categorie) ? 0.0009 : /Sportive|GT|Coupé|Cabriolet|Rallye/.test(f.categorie) ? 0.0013 : /Utilitaire|Bus|Secours|4×4/.test(f.categorie) ? 0.0028 : /Classique|Muscle/.test(f.categorie) ? 0.0022 : 0.0018;
+    return base + (f.transmission === "traction" ? 0.0007 : f.transmission === "integrale" ? 0.0003 : 0);
+  }
+  /** Gradient de sous-virage (rad par m/s²) en appui modéré : souplesse du train avant, plus l'écart de dérive des pneus. Contrôlé par tests/equilibre.test.ts. */
+  get sousVirage(): number { return this.fiche.kart ? 0.0035 : this.souplesse + 0.0008; } // kart : essieu arrière rigide, il tire tout droit
+
   /** Angle des roues au bout du volant à cette allure, rad : avec l'aide à l'équilibre, le pilote ne braque pas au-delà de ce que les pneus avant peuvent suivre. */
   get butee(): number {
     const f = this.fiche, u = Math.max(1, Math.abs(this.u)); if (!this.aides.equilibre) return f.braquage;
     const mu = f.pneuAvant.mu * this.aides.adherence * this.entretien.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]));
     // La marge est la dérive utile du pneu : au-delà, le volant ne fait plus que riper, et la moitié de la course ne servirait à rien à 90 km/h.
-    return Math.min(f.braquage, Math.atan((f.empattement * G * mu * this.charge) / (u * u)) + melange(0.115, 0.045, lisse(6, 20, u)));
+    return Math.min(f.braquage, Math.atan((f.empattement * G * mu * this.charge) / (u * u)) + 0.5 * this.souplesse * G * mu * this.charge + melange(0.115, 0.045, lisse(6, 20, u)));
   }
   /** Charge sur les pneus rapportée au poids : au-dessus de 1 quand l'air plaque la voiture (carré de la vitesse). Le volant et l'antidérapage en tiennent compte, sinon l'appui ne servirait à rien. */
   private get charge() { const f = this.fiche; return f.appuiAero ? 1 + (0.6 * f.appuiAero * this.u * this.u) / ((f.masse + f.pilote) * G) : 1; }
@@ -464,7 +479,7 @@ export class Voiture implements Vehicule {
     this.stabActive = 0;
     if (!this.esp || this.u < 6 || this.chute || cmd.freinMain > 0.3 || this.derapage > 0 || (this.jouable && cmd.gaz > 0.65)) return;
     const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.entretien.adherence * this.tenueSol(this.roues[2]);
-    const max = (mu * G * this.charge * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + 0.0035 * this.u * this.u), -max, max);
+    const max = (mu * G * this.charge * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + this.sousVirage * this.u * this.u), -max, max);
     const ecart = this.lacet - voulu, survire = Math.abs(ecart) > 0.06 && ecart * this.lacet > 0;
     const sousvire = !survire && Math.abs(voulu) > 0.12 && ecart * voulu < 0 && Math.abs(ecart) > 0.05 + 0.22 * Math.abs(voulu) ? Math.abs(ecart) - 0.05 - 0.22 * Math.abs(voulu) : 0;
     const glisse = Math.max(0, Math.abs(this.glissade) - 0.09);

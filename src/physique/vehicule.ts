@@ -1,4 +1,5 @@
 /** Ce que le jeu attend d'un véhicule, à deux ou à quatre roues. */
+import type { Famille } from "../familles.ts";
 import type { Entretien } from "../usure.ts";
 import type { Ennuis } from "../pannes.ts";
 import type { Energie } from "./energie.ts";
@@ -14,6 +15,8 @@ export interface Sol {
   roulement: number;
   /** Terre détrempée : la roue glisse dessus au lieu de s'y enfoncer, elle freine donc moins que sur le sec. */
   gras?: boolean;
+  /** Bac à gravier (0 à 1) : la roue lancée laboure des graviers profonds, bien plus freinants que la terre. */
+  profond?: number;
   /** Revêtement dur couvert d'eau : la gomme, la largeur du pneu et la vitesse comptent (`tenueMouillee`, pneu.ts). */
   eau?: boolean;
   /** Champ cultivé : terre brune, quel que soit le biome. */
@@ -95,7 +98,7 @@ export interface Vehicule {
   masseCargaison: number;
   readonly fiche: {
     id: string; nom: string; categorie: string; architecture: string; description: string;
-    masse: number; cgHauteur: number; rupteur: number; zoneRouge?: number;
+    masse: number; cgHauteur: number; rupteur: number; zoneRouge?: number; famille?: Famille;
     typeSon: TypeSonMoteur; electrique?: boolean; turbo?: SpecTurbo; couple: readonly (readonly [number, number])[];
   };
   /** Encombrement au sol et inertie, pour les chocs. */

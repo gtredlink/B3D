@@ -47,6 +47,13 @@ for (const genre of ["auto", "moto"] as const) {
     }
   });
 
+  test(`boîte auto (${genre}) : en Route, un petit coup de pédale ne fait pas rétrograder ; en Sport, elle va plus loin dans les tours`, () => {
+    let avant = 0, mini = 9; essai(genre, "route", 25, 8, (t, v) => (t > 6 && t < 6.3 ? { gaz: 0.6 } : tenir(25)(t, v)), (t, v) => { if (t < 6) avant = v.rapport; else mini = Math.min(mini, v.rapport); });
+    assert.equal(mini, avant, `${avant} puis ${mini}`);
+    const haut = (m: ModeBoite) => { let r = 1, premier = 0; essai(genre, m, 2, 14, () => ({ gaz: 1 }), (_t, v) => { if (!premier && v.rapport > r) premier = v.tours; r = v.rapport; }); return premier; };
+    assert.ok(haut("sport") >= haut("route"), `${haut("sport").toFixed(0)} contre ${haut("route").toFixed(0)}`);
+  });
+
   test(`boîte auto (${genre}) : pied au plancher, elle rétrograde aussitôt`, () => {
     const avantApres = (m: ModeBoite) => {
       let avant = 0, mini = 9;

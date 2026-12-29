@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { type Bouche } from "./flammes.ts";
 import { Carene, M, N, P, Soupe } from "./autoCoque.ts";
-import { yBandeS16, accessoires, faces } from "./autoDetails.ts";
+import { accessoires, faces } from "./autoDetails.ts";
 import { Outils, portraitDe } from "./autoPortraits.ts";
 import { assemblerSecours, type EquipementSecours } from "./modeleSecours.ts";
 import { peindreService, equiperToit } from "./modeleLivree.ts";
@@ -27,6 +27,13 @@ export interface Caisse {
   toitService?: Pick<EquipementSecours, "gyros" | "lance">;
 }
 
+/** Point du pare-brise : `sc` = cote sur l'axe, `q` = part de demi-largeur (le verre est cintré, sa rive est plus en arrière). */
+export function rivePareBrise(carene: Carene, sc: number, q = 0.985): { x: number; y: number; z: number } {
+  let s = sc;
+  for (let i = 0; i < 4; i++) s = sc + carene.p.cintre(s) * q * q;
+  const x = carene.vitre(s, carene.rive(s)) * q;
+  return { x, y: carene.dessus(s, x), z: s };
+}
 /** Sommet de travail : 9 nombres. */
 const S = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => [x, y, z, nx, ny, nz, 0, 0, 0];
 
@@ -76,11 +83,11 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   // Ouvrants : portes, capot, malle, boucliers. Les joints sont découpés dans la tôle.
   const ouv = portraitDe(m)?.ouvertures, nu = portraitDe(m)?.nu;
   const zPorte = ouv ? c.zAv + ouv[0] : Math.max(c.zEssAv + c.arche + 0.07, c.zBaie - 0.14), finPortes = ouv ? c.zAv + ouv[2] : Math.min(c.zEssAr - c.arche + 0.14, t.corps === "pickup" ? c.zFin + 0.02 : 1e9);
-  const s16 = m.signature === "s16" || m.id === "s16";
-  const zMontant = ouv ? c.zAv + ouv[1] : portraitDe(m)?.porte ? c.zAv + portraitDe(m)!.porte! : t.portes === 4 ? zPorte + (finPortes - zPorte) * 0.53 : Math.min(finPortes - 0.12, zPorte + Math.min(1.22, m.emp * 0.47) + (s16 ? 0.14 : 0)), zPorteAr = t.portes === 4 ? finPortes : zMontant;
+  const zMontant = ouv ? c.zAv + ouv[1] : portraitDe(m)?.porte ? c.zAv + portraitDe(m)!.porte! : t.portes === 4 ? zPorte + (finPortes - zPorte) * 0.53 : Math.min(finPortes - 0.12, zPorte + Math.min(1.22, m.emp * 0.47)), zPorteAr = t.portes === 4 ? finPortes : zMontant;
   const pente = t.pb / Math.max(0.2, m.h - t.capot), JEU = 0.0041;
+  const basPorte = portraitDe(m)?.basPorte;
   const porte = (z0: number, z1: number, avant: boolean) => {
-    so.ouvrant([(k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1, (k) => 0.05 - v()[k + 7]], flanc, JEU, (k) => { so.p[k] = P.PORTE; });
+    so.ouvrant([(k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1, (k) => 0.05 - v()[k + 7], ...(basPorte ? [(k: number) => basPorte - v()[k + 1]] : [])], flanc, JEU, (k) => { so.p[k] = P.PORTE; });
     if (!decouvert) so.ouvrant([(k) => z0 + (avant ? pente * v()[k + 7] : 0) - v()[k + 6], (k) => v()[k + 6] - z1], vitre, JEU, (k) => { so.p[k] = P.PORTE; });
   };
   if (t.corps !== "barquette") {
@@ -97,7 +104,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   for (const [r, sens, piece] of [[carene.p.roues[0], -1, P.PC_AV], [carene.p.roues[1], 1, P.PC_AR]] as const) {
     const jb = portraitDe(m)?.bouclier?.[sens < 0 ? 0 : 1], bout = sens < 0 ? c.zAv : c.zAr;
     // Joint du bouclier : il part de l'arche et file presque à l'horizontale vers le coin.
-    so.ouvrant([(k) => m.id === "s16" ? v()[k + 1] - (sens < 0 ? yBandeS16(t)[1] : t.garde + t.releveAr + 0.47) - 0.004 : (jb ? v()[k + 1] - jb[0] - (jb[1] - jb[0]) * (v()[k + 2] - r.z - sens * r.arche) / (bout - r.z - sens * r.arche) : v()[k + 1] - (r.r + r.arche * 0.74) + 0.16 * sens * (v()[k + 2] - r.z)), (k) => r.arche * 0.5 - sens * (v()[k + 2] - r.z)], flanc, JEU, (k) => { so.p[k] = piece; }, 0x08090b, M.PLASTIQUE, (k) => Math.abs(so.v[k * 27]) > m.l * 0.36);
+    so.ouvrant([(k) => (jb ? v()[k + 1] - jb[0] - (jb[1] - jb[0]) * (v()[k + 2] - r.z - sens * r.arche) / (bout - r.z - sens * r.arche) : v()[k + 1] - (r.r + r.arche * 0.74) + 0.16 * sens * (v()[k + 2] - r.z)), (k) => r.arche * 0.5 - sens * (v()[k + 2] - r.z)], flanc, JEU, (k) => { so.p[k] = piece; }, 0x08090b, M.PLASTIQUE, (k) => Math.abs(so.v[k * 27]) > m.l * 0.36);
   }
 
   // Vitrages : pare-brise, vitres latérales avec montants, lunette. Le joint fait le tour de chaque vitre.
@@ -110,8 +117,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     const finVitre = t.corps === "pickup" ? c.zFin - 0.1 : fourgon ? (t.troisGlaces ? c.zFin + t.custode : zMontant - 0.06) : c.zFin + t.custode;
     if (dessin) so.ouvrant([(k) => 0.004 - v()[k + 7], (k) => 0.012 - v()[k + 8], ...dessin], vitre, JONC, verre, portrait!.jonc ?? NOIR, portrait!.jonc === undefined ? M.LAQUE : M.CHROME);
     else so.ouvrant([(k) => 0.022 - v()[k + 7], (k) => t.cadre - v()[k + 8], (k) => c.zBaie + 0.1 - v()[k + 6], (k) => v()[k + 6] + t.penteCustode * v()[k + 7] - finVitre,
-      // Fauve S16 : vitre de custode arrondie en bas et en haut.
-      ...(m.id === "s16" ? [(k: number) => v()[k + 6] - finVitre + (0.10 - v()[k + 7]) * 0.9, (k: number) => v()[k + 6] - finVitre + (0.13 - v()[k + 8]) * 1.1] : [])], vitre, JONC, verre, NOIR, M.LAQUE);
+    ], vitre, JONC, verre, NOIR, M.LAQUE);
     const sansMontantB = ["supercar", "gt3rs"].includes(m.carrosserie) || m.id === "stingray" || m.id === "berlinette";
     const demiMont = t.portes === 2 ? 0.022 : 0.045;
     const montants = [
@@ -140,8 +146,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
         so.ouvrant([(k) => y0 - v()[k + 1], (k) => v()[k + 1] - y1, (k) => (m.id === "fjord" ? 0.075 : 0.085) - v()[k + 8], (k) => zBas - v()[k + 2]], dessus, JONC, verre, NOIR, M.LAQUE);
       }
     } else if (c.zPied - c.zFin > 0.16) {
-      // 206 S16 : grande lunette galbée qui occupe presque tout le hayon.
-      so.ouvrant([(k) => c.zFin + (s16 ? 0.045 : 0.07) - v()[k + 7], (k) => v()[k + 7] - (c.zPied - (s16 ? 0.03 : 0.05)), (k) => (s16 ? 0.034 : 0.075) - v()[k + 8]], dessus, JONC, verre, NOIR, M.LAQUE);
+      so.ouvrant([(k) => c.zFin + 0.07 - v()[k + 7], (k) => v()[k + 7] - (c.zPied - 0.05), (k) => 0.075 - v()[k + 8]], dessus, JONC, verre, NOIR, M.LAQUE);
     }
     // Hayon droit : la lunette est taillée dans la face arrière, au-dessus de la ceinture.
     else if (t.corps === "break") so.ouvrant([(k) => 0.035 - v()[k + 7], (k) => 0.075 - v()[k + 8], (k) => c.zAr - t.aAr * 0.5 - v()[k + 6], (k) => v()[k] - m.l * 0.37], vitre, JONC, verre, NOIR, M.LAQUE);
@@ -153,6 +158,10 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     so.inter([(k) => c.zHaut - 0.012 - v()[k + 7], derriere], dessus, 0, (k) => { so.m[k] = M.VIDE; });
     // Le tube du cadre remplace la fine lèvre de tôle qui dépassait dehors (aspect de double montant).
     so.inter([(k) => c.zBaie + 0.05 - v()[k + 7], (k) => v()[k + 7] - c.zHaut, (k) => v()[k + 8] - 0.012], dessus, 0, (k) => { so.m[k] = M.VIDE; });
+    // Derrière le montant, les bouts de verre et de cadre restés au coin haut pendaient au-dessus de la portière.
+    const montant = Array.from({ length: 9 }, (_, i) => rivePareBrise(carene, c.zBaie + ((c.zHaut - 0.016 - c.zBaie) * i) / 8));
+    const zMont = (y: number) => { let i = 1; while (i < 8 && montant[i].y < y) i++; const a = montant[i - 1], b = montant[i], k = (y - a.y) / Math.max(1e-4, b.y - a.y); return a.z + (b.z - a.z) * k; };
+    for (const n of [dessus, vitre]) so.inter([(k) => zMont(v()[k + 1]) + 0.004 - v()[k + 2], (k) => montant[0].y + 0.03 - v()[k + 1], (k) => v()[k + 2] - montant[8].z - 0.12, (k) => montant[8].x * 0.6 - v()[k]], n, 0, (k) => { so.m[k] = M.VIDE; });
     // Encadrement du pare-brise noir : la tôle restante autour du verre disparaît sous le cadre tubulaire.
     so.inter([(k) => c.zBaie + 0.02 - v()[k + 7], (k) => v()[k + 7] - c.zHaut], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
   }
@@ -177,19 +186,8 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   }
   // Montants de pare-brise noirs « toit flottant » (swift).
   if (t.montantNoir) so.inter([(k) => c.zBaie - 0.02 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut + 0.02), (k) => v()[k + 8] - 0.095], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
-  // 206 S16 : baguette de protection latérale noire le long des portes et de l'aile arrière.
-  if (m.signature === "s16" || m.id === "s16") {
-    const yS = t.garde + 0.435, z0 = Math.max(zPorte + 0.03, c.zEssAv + c.arche + 0.045), z1 = c.zEssAr - c.arche - 0.02;
-    so.inter([(k) => yS - 0.026 - v()[k + 1], (k) => v()[k + 1] - (yS + 0.026), (k) => z0 - v()[k + 2], (k) => v()[k + 2] - z1], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
-  }
-  if (m.id === "s16") {
-    // Joncs noirs grainés des boucliers, d'une arche à l'autre ; le bas des boucliers reste peint.
-    const [a0, a1] = yBandeS16(t), b0 = t.garde + t.releveAr + 0.375, noircir = (k: number) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x22252a; };
-    so.inter([(k) => a0 - v()[k + 1], (k) => v()[k + 1] - a1, (k) => v()[k + 2] - (c.zEssAv - c.arche * 0.8)], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, noircir);
-    so.inter([(k) => b0 - v()[k + 1], (k) => v()[k + 1] - (b0 + 0.095), (k) => c.zEssAr + c.arche * 0.5 + 0.004 - v()[k + 2]], (k) => flanc(k) && so.m[k] === M.PEINTURE, 0, noircir);
-    // Gouttières de pavillon.
-    so.inter([(k) => 0.030 - v()[k + 8], (k) => v()[k + 8] - 0.042, (k) => c.zHaut - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.02)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, noircir);
-  }
+  // Griffe 16S : gouttières noires le long du pavillon.
+  if (m.id === "s16") so.inter([(k) => 0.030 - v()[k + 8], (k) => v()[k + 8] - 0.042, (k) => c.zHaut - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.02)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x22252a; });
   // Fjord 240 : large baguette de protection noire sur le flanc.
   if (m.id === "fjord" && !nu) {
     const yS = t.garde + 0.40, z0 = Math.max(zPorte - 0.05, c.zEssAv + c.arche + 0.03), z1 = c.zEssAr - c.arche - 0.03;

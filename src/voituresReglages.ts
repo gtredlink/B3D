@@ -90,6 +90,16 @@ export function regler(f: FicheVoiture, r: Reglage | undefined): void {
 }
 
 export const REGLAGES: Record<string, Reglage> = {
+  // Tarn 7 : chiffres constructeur de chaque couple moteur et boîte. `ch` cale les chronos ; `nm` vaut le couple vrai × ch / annonce, que `annonce` rétablit.
+  tarn7_10: { annonce: 110, nm: 185, plein: 2000, ch: 102, avant: 0.62, grip: 0.787, long: 1.2, scx: 0.61 },
+  tarn7_10a: { annonce: 110, nm: 176, plein: 2000, ch: 97, avant: 0.62, grip: 0.787, long: 1.2, scx: 0.57, boite: 7, croisiere: 2700 },
+  tarn7_16d: { annonce: 115, nm: 239, plein: 1500, ch: 110, avant: 0.63, grip: 0.787, long: 1.2, scx: 0.55, boite: 5, croisiere: 2400 },
+  tarn7_16da: { annonce: 115, nm: 215, plein: 1500, ch: 99, avant: 0.63, grip: 0.787, long: 1.1, scx: 0.53, boite: 7, croisiere: 2200 },
+  tarn7_20d: { annonce: 150, nm: 311, plein: 1750, ch: 137, avant: 0.63, grip: 0.787, long: 1.2, scx: 0.62 },
+  tarn7_20da: { annonce: 150, nm: 290, plein: 1750, ch: 128, avant: 0.63, grip: 0.787, long: 1.2, scx: 0.58, boite: 7, croisiere: 2050 },
+  gti7_m: { annonce: 220, ch: 206, avant: 0.6, grip: 0.916, long: 1.1, scx: 0.661 },
+  tarn7_x: { annonce: 310, nm: 333, plein: 2000, ch: 272, avant: 0.59, grip: 0.95, long: 1.07, scx: 0.62, bride: 250 },
+  tarn7_xa: { annonce: 310, nm: 359, plein: 2000, ch: 278, avant: 0.59, grip: 0.95, long: 1.07, scx: 0.63, boite: 7, croisiere: 2400, bride: 250 },
   griffe19: { annonce: 130, ch: 133, avant: 0.62, grip: 1.07, long: 0.98, motricite: 1.2 },
   tarn1800: { annonce: 112, ch: 116, avant: 0.62, grip: 1.05, long: 0.95, motricite: 1.35, scx: 0.74 },
   tarn16s: { ch: 139, avant: 0.62, grip: 1.07, long: 0.96, motricite: 1.25, scx: 0.68 },
@@ -194,7 +204,8 @@ export const REGLAGES: Record<string, Reglage> = {
   fleuret430: { courbe: [[0, 210], [1000, 320], [2000, 405], [2800, 438], [4000, 442], [5500, 441], [6500, 440], [6950, 440.6], [7150, 415], [7500, 260]], avant: 0.39, grip: 1.04, long: 0.81, motricite: 1.18, scx: 0.81 },
   sylphe: { annonce: 120, courbe: [[0, 75], [1000, 120], [2000, 152], [3000, 165], [4200, 161], [5500, 153.2], [6200, 134], [6800, 114], [7000, 104], [7300, 72]], ch: 132, avant: 0.39, grip: 1.07, long: 0.90, motricite: 1.25, scx: 0.75 },
   alcyon: { courbe: [[0, 195], [1000, 300], [2000, 380], [3500, 420], [5000, 420], [6000, 419], [6800, 418.3], [7000, 392], [7350, 240]], avant: 0.39, grip: 0.98, long: 0.91, motricite: 1.16, scx: 0.80 },
-  brise: { annonce: 183, courbe: [[0, 95], [1000, 145], [2500, 190], [4000, 205], [5500, 199], [7000, 184.6], [7500, 160], [7800, 105]], ch: 177, avant: 0.52, grip: 0.994, long: 0.991, scx: 0.68 },
+  brise: { avant: 0.52, grip: 0.965, long: 0.985, scx: 0.715 },
+  brise_rf: { avant: 0.52, grip: 0.96, long: 0.965, scx: 0.70 },
   sorano2000: { avant: 0.50, grip: 0.96, long: 1.00, motricite: 1.05, scx: 0.78 },
   kitsune: { annonce: 405, croisiere: 2300, ch: 372, nm: 437, plein: 1900, avant: 0.55, grip: 0.926, long: 1.027, motricite: 1.13, bride: 250, doubleEmbrayage: true },
   godai: { annonce: 570, ch: 638, nm: 713, plein: 3000, avant: 0.54, grip: 0.892, long: 1.02, scx: 0.97, doubleEmbrayage: true },

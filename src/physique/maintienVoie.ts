@@ -20,7 +20,7 @@ export interface VueVoie {
   rang: number; centre: number;
 }
 /** Ce que l'aide sait du véhicule. `course` : angle des roues au bout du volant à cette allure, rad. */
-export interface EtatVoiture { u: number; lacet: number; empattement: number; demiLargeur: number; course: number }
+export interface EtatVoiture { u: number; lacet: number; empattement: number; demiLargeur: number; course: number; sousVirage?: number }
 export interface Contexte { volant: number; frein: number; aveugle: boolean; panne: boolean }
 export type EtatVoie = "absent" | "coupe" | "attente" | "actif" | "corrige" | "panne";
 
@@ -105,7 +105,7 @@ export class MaintienVoie {
     // Rattrapage amorti, d'autant plus doux qu'on va vite ; la courbe de la route est anticipée, le reste est appris du lacet mesuré.
     const w = this.type === "centrage" ? 0.8 : 0.8, rappel = borne(-(w * w * (e - but) + 2 * w * derive), -1.2, 1.2), voulue = borne(vue!.courbe * u * u + rappel, -VOIE.lateral - 0.8, VOIE.lateral + 0.8) / (u * u);
     if (agit) this.integre = borne(this.integre + (voulue * u - v.lacet) * 0.06 * dt * 5, -0.02, 0.02); else this.integre *= Math.exp(-dt / 0.5);
-    const cible = (Math.atan(voulue * (v.empattement + 0.0035 * u * u)) + this.integre) / Math.max(0.02, v.course);
+    const cible = (Math.atan(voulue * (v.empattement + (v.sousVirage ?? 0.0035) * u * u)) + this.integre) / Math.max(0.02, v.course);
 
     // Geste franc et contraire, ou freinage appuyé : on cède aussitôt, et on attend un instant après.
     if (c.frein > 0.45 || (Math.abs(c.volant) > 0.1 && Math.abs(c.volant - cible) > VOIE.desaccord)) this.repos = 0.8; else this.repos -= dt;

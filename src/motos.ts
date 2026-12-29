@@ -1,3 +1,4 @@
+import type { Famille } from "./familles.ts";
 import { baptiser } from "./marques.ts";
 import type { FichePneu } from "./physique/pneu.ts";
 import { motosDerivees } from "./motosPlus.ts";
@@ -16,6 +17,8 @@ export interface VisuelMoto {
 }
 
 export interface FicheMoto {
+  /** Version d'un modèle décliné (familles.ts). */
+  famille?: Famille;
   /** Marque et modèle affichés, posés par marques.ts ; `nom` devient « marque modèle ». */
   marque?: string;
   modele?: string;

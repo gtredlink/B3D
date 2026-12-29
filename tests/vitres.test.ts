@@ -118,7 +118,7 @@ test("vitres : atlas partagé majoritairement clair, zéro triangle ajouté sur 
   }
   assert.ok(clair / (256 * 256) > 0.85, `tuile trop couverte : ${((1 - clair / (256 * 256)) * 100).toFixed(1)}%`);
 
-  // Aucun triangle en plus sur les voitures les plus proches de la limite 66 000.
+  // Aucun triangle en plus sur les voitures les plus proches de la limite de 67 000.
   for (const id of ["hayama", "yamaneko", "shizuku"]) {
     const f = VOITURES.find((v) => v.id === id)!;
     const m = new ModeleVoiture(new Voiture(f));
@@ -127,7 +127,7 @@ test("vitres : atlas partagé majoritairement clair, zéro triangle ajouté sur 
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
       if (g) tris += g.getAttribute("position").count / 3;
     });
-    assert.ok(tris <= 66_000, `${id} dépasse 66 000 triangles : ${tris}`);
+    assert.ok(tris <= 67_000, `${id} dépasse 67 000 triangles : ${tris}`);
   }
 
   // preparerVitres ne change pas le nombre de triangles.

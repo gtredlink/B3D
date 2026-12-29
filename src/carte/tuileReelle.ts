@@ -39,15 +39,24 @@ export interface TraceCircuit {
   /** Petits circuits auto-moto : bacs à gravier, piles de pneus, voie des stands, paddock et bâtiments proches. */
   abords?: AbordsCircuit;
 }
-export type GenreBoite = "accueil" | "local" | "tente" | "auvent" | "hangar" | "boxes" | "pylone";
+export type GenreBoite = "accueil" | "local" | "paddock" | "tente" | "auvent" | "hangar" | "boxes" | "pylone";
+/** Revêtement hors piste : `dalle` est un béton clair de stationnement, posé sur l'enrobé. */
+export type GenreSol = "asphalte" | "gravier" | "peint" | "beton" | "dalle";
+/** Abords d'un petit circuit, relevés un par un. Lignes brisées et contours : x, z à la suite, en 1/10 m. */
 export interface AbordsCircuit {
   pneus: number[][];
   barrieres?: number[][];
-  annexes: ["asphalte" | "gravier" | "peint", number, number[]][];
+  annexes: [GenreSol, number, number[]][];
+  /** Surfaces dont on connaît le contour : bacs à gravier, dalles, anciennes pistes. */
+  nappes: [GenreSol, number[]][];
+  /** Glissières métalliques, clôtures grillagées et haies : seulement là où elles existent. */
+  rails: number[][]; clotures: number[][]; haies: number[][];
+  /** Axe de la voie des stands : de la piste au paddock, puis du départ des stands à la piste. */
+  entree: number[]; sortie: number[];
+  /** Blocs verts et blancs au lieu de rouges et blancs. */
+  vert?: boolean;
   boites: [GenreBoite, number, number, number, number, number, number][];
   stands: [number, number, number];
-  /** Plages où la glissière routière s'ouvre (accès stands ou bac à gravier) : [s0, s1, cote]. */
-  ouvertures?: [number, number, 1 | -1][];
 }
 /** Aménagements d'une piste de karting, lignes brisées x, z à la suite, en 1/10 m. */
 export interface AmenagementKarting {

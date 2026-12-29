@@ -13,7 +13,7 @@ export const MODES_BOITE: Record<ModeBoite, { nom: string; lettre: string }> = {
 const LOIS: Record<ModeBoite, { monte: [number, number]; baisse: [number, number]; lache: number; courbe: number }> = {
   // Éco : passages très tôt, et même pied au plancher on reste sous 60 % de la plage (sauf en côte).
   eco: { monte: [0.18, 0.58], baisse: [0.05, 0.26], lache: 0.9, courbe: 1.7 },
-  route: { monte: [0.34, 0.955], baisse: [0.13, 0.52], lache: 2.4, courbe: 1.15 },
+  route: { monte: [0.34, 0.955], baisse: [0.13, 0.47], lache: 2.4, courbe: 1.15 },
   sport: { monte: [0.60, 0.975], baisse: [0.34, 0.62], lache: 4, courbe: 0.8 },
 };
 
@@ -40,6 +40,7 @@ export class BoiteAuto {
   private manuel = 0;     // s restantes de reprise en main par les palettes
   private depuis = 9;     // s depuis le dernier passage
   private dernier = 0;
+  private insiste = 0;    // s passées sous le seuil de rétrogradage
   private calme = 0;      // s à allure stabilisée, pied léger et constant
 
   oublier() { this.pied = this.lent = this.pente = this.presse = this.manuel = this.dernier = 0; this.depuis = this.fond = 9; }
@@ -58,7 +59,7 @@ export class BoiteAuto {
     const vif = (e.gaz - this.lent) / 0.12, pente = this.pente;
     if (this.presse > 0) this.presse = e.gaz > 0.6 ? this.presse - dt : 0;
     // Demande franche : le pied va au plancher d'un coup, et il n'y était pas l'instant d'avant.
-    else if (e.gaz > 0.82 && vif > 1.6 && this.fond > 2.5 && e.frein < 0.1) this.presse = 0.9;
+    else if (e.gaz > (mode === "route" ? 0.88 : 0.82) && vif > (mode === "route" ? 2 : 1.6) && this.fond > 2.5 && e.frein < 0.1) this.presse = 0.9;
     this.fond = e.gaz > 0.82 ? 0 : this.fond + dt;
     this.pied += (e.gaz - this.pied) * Math.min(1, dt / (e.gaz > this.pied ? 0.09 : loi.lache));
     this.manuel = Math.max(0, this.manuel - dt);
@@ -73,9 +74,11 @@ export class BoiteAuto {
     const cote = lisse(0.03, 0.12, pente), p = this.pied ** loi.courbe;
     const plafondHaut = Math.max(loi.monte[1], melange(loi.monte[1], 0.9, cote));
     const haut = part(borne(melange(loi.monte[0], loi.monte[1], p) + cote * (mode === "eco" ? 0.3 : 0.14), 0, plafondHaut));
-    let bas = part(melange(loi.baisse[0], loi.baisse[1], p) + cote * 0.10);
-    // Pied au plancher (hors Éco) : on passe dès que le rapport suivant pousse autant, et on n'en redescend pas aussitôt.
-    const ideal = m.montee && mode !== "eco" && this.pied > 0.93, passe = ideal && r < n ? Math.min(haut, m.montee![r - 1]) : haut;
+    // Rétrogradage : hors Sport, seul compte l'appui du moment. La pédale filtrée, lente à redescendre, ferait durer un simple coup de gaz.
+    const pBas = mode === "sport" ? p : Math.min(this.pied, e.gaz + 0.1) ** loi.courbe;
+    let bas = part(melange(loi.baisse[0], loi.baisse[1], pBas) + cote * 0.10);
+    // Pied au plancher (hors Éco) : on passe dès que le rapport suivant pousse autant (Sport : un peu plus loin dans la zone rouge, juste avant la coupure), et on n'en redescend pas aussitôt.
+    const ideal = m.montee && mode !== "eco" && this.pied > 0.93, passe = ideal && r < n ? Math.min(haut, mode === "sport" ? melange(m.montee![r - 1], part(0.975), 0.8) : m.montee![r - 1]) : haut;
     if (ideal && r > 1) bas = Math.min(bas, (m.montee![r - 2] * e.demult(r)) / e.demult(r - 1) * 0.9);
     // Au freinage, on descend les rapports pour le frein moteur et la relance ; en descente aussi.
     if (e.frein > 0.15) bas = Math.max(bas, part({ eco: 0.16, route: 0.27, sport: 0.66 }[mode] * lisse(0.1, 0.7, e.frein)));
@@ -85,8 +88,11 @@ export class BoiteAuto {
     if (descend && e.accel > 0.15) bas = Math.max(bas, part(mode === "sport" ? 0.55 : 0.3));
 
     // Allure stabilisée : le rapport le plus long qui tienne cette allure avec de la réserve, comme toute boîte moderne.
+    const sobre = Math.max(part(0.1), 1350);
+    // Pied léger : le moteur tourne rond, elle garde son rapport au lieu de redescendre au moindre écart d'allure.
+    if (m.montee && mode !== "sport" && e.gaz < 0.4 && e.frein < 0.05 && !descend && cote < 0.2 && t > sobre * 0.92) bas = Math.min(bas, sobre * 0.92);
     if (m.montee && mode !== "sport" && this.calme > 1.5) {
-      const sobre = Math.max(part(0.1), 1350), apres = r < n ? vers(r + 1) : 0;
+      const apres = r < n ? vers(r + 1) : 0;
       if (t > sobre) bas = Math.min(bas, sobre * 0.92);
       if (apres > sobre && !e.patine && this.depuis > 1.5 && (e.gaz * table(m.couple, t) * e.demult(r)) / e.demult(r + 1) < (m.typeSon === "diesel" ? 0.52 : 0.62) * table(m.couple, apres)) return this.noter(1);
     }
@@ -103,7 +109,9 @@ export class BoiteAuto {
     if (r > 1) {
       const dessous = vers(r - 1), plafond = Math.min(part(e.gaz > 0.6 ? 0.93 : 0.86), mode === "eco" ? haut * 0.95 : Infinity);
       if (dessous < plafond && !(this.dernier > 0 && this.depuis < 0.9 && this.presse <= 0)) {
-        if (t < bas) return this.noter(-1);
+        // Hors Sport, un petit coup de pédale ne suffit pas : l'appui doit durer. Au freinage, en descente ou presque calé, elle n'attend pas.
+        this.insiste = t < bas ? this.insiste + dt : 0;
+        if (t < bas && (mode === "sport" || e.frein > 0.15 || descend || t < sobre * 0.92 || this.insiste > (mode === "eco" ? 0.5 : 0.4))) return this.noter(-1);
         // Demande franche : on descend tant que la roue y gagne nettement en couple.
         if (this.presse > 0 && table(m.couple, dessous) * e.demult(r - 1) > table(m.couple, t) * e.demult(r) * (mode === "eco" ? 1.3 : 1.18)) return this.noter(-1);
       }
@@ -111,5 +119,5 @@ export class BoiteAuto {
     return 0;
   }
 
-  private noter(sens: 1 | -1) { this.dernier = sens; this.depuis = 0; return sens; }
+  private noter(sens: 1 | -1) { this.dernier = sens; this.depuis = this.insiste = 0; return sens; }
 }

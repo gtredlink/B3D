@@ -20,7 +20,7 @@ const RACE = 0x121316, CUIR = 0x1d1e22, CARBONE = 0x23262c, TRAME = 0x3b404a, RO
 const PI = Math.PI;
 
 /** Trait lisible de jour comme de nuit. */
-const lu = (o: Outils, g: THREE.BufferGeometry, teinte: number, m: THREE.Matrix4, nuit = teinte) => { o.lum.geo(g.clone(), 0, nuit, o.place(0, 0, 0.0018).multiply(m)); o.so.geo(g, M.TISSU, teinte, m); };
+export const lu = (o: Outils, g: THREE.BufferGeometry, teinte: number, m: THREE.Matrix4, nuit = teinte) => { o.lum.geo(g.clone(), 0, nuit, o.place(0, 0, 0.0018).multiply(m)); o.so.geo(g, M.TISSU, teinte, m); };
 /** Tige ronde de `a` à `b`. */
 const tige = (so: Soupe, a: THREE.Vector3, b: THREE.Vector3, r: number, mat: number, teinte: number, n = 6) => so.geo(new THREE.CylinderGeometry(r, r, a.distanceTo(b), n, 1, true), mat, teinte,
   new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1)));

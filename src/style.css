@@ -591,9 +591,6 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 #jeu { cursor: grab; }
 #jeu:active { cursor: grabbing; }
 
-/* Wheeling : au-dessus de la pédale de gaz, sous le même pouce */
-.tactile-droite .pedale-wheeling { position: absolute; right: 0; bottom: calc(100% + 8px); width: 74px; font-size: .68rem; font-weight: 700; line-height: 1.15; touch-action: none; user-select: none; -webkit-user-select: none; }
-.pedale-wheeling[hidden] { display: none; }
 #btn-plein svg, #btn-plein-tactile svg { display: block; }
 
 .argent-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: .4rem 0; }
@@ -607,7 +604,6 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 #tactile.orient-portrait #btn-plein-tactile, #tactile.orient-portrait #btn-pivoter { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 172px); left: max(10px, env(safe-area-inset-left, 0px)); width: 42px; display: grid; place-items: center; }
 #tactile.orient-portrait #btn-pivoter { left: calc(max(10px, env(safe-area-inset-left, 0px)) + 50px); }
 #tactile.orient-portrait #btn-plein-tactile[hidden], #tactile.orient-portrait #btn-pivoter[hidden], #btn-pivoter[hidden] { display: none; }
-#tactile .tactile-droite .pedale-wheeling { width: 76px; padding: 0; }
 @media (max-width: 640px), (max-height: 480px) { .sr-categories { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; } .sr-categories button { flex: none; } }
 body.au-pad :focus { outline: 3px solid #f5b83d; outline-offset: 2px; }
 .tactile-haut #btn-phares[aria-pressed="true"] { background: #2456b8; border-color: #6ea0ff; }
@@ -823,11 +819,8 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 /* Téléphone tenu droit : tous les onglets visibles d'un coup, sur deux rangs, plutôt qu'une bande à faire défiler dont la fin passe inaperçue */
 @media (max-width: 640px) { .onglets { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .onglets button { padding: .5rem .2rem; font-size: .82rem; text-align: center; } }
 
-/* Curseur de gaz et frein : le bouton du wheeling se range à sa gauche */
-#tactile.gaz-curseur .tactile-droite .pedale-wheeling { right: 84px; bottom: 112px; }
-/* Portrait : frein arrière et wheeling au-dessus du long curseur de direction, jamais dessus */
+/* Portrait : frein arrière au-dessus du long curseur de direction, jamais dessus */
 #tactile.orient-portrait.gaz-curseur .tactile-frein-droite .pedale-mini { margin-bottom: 84px; }
-#tactile:is(.orient-portrait, .orient-paysage).gaz-curseur .tactile-droite .pedale-wheeling { bottom: 142px; }
 
 /* Écran tactile d'ordinateur ou de console : cibles assez hautes pour le doigt même quand une souris ou une manette est là */
 @media (any-pointer: coarse) { #menu button, #grande-carte button, #livraisons button, #garage button, #showroom button, #depannage button { min-height: 38px; } }
@@ -881,6 +874,25 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .sr-etats button strong { font-size: .84rem; } .sr-etats button em { font-style: normal; font-weight: 700; font-size: .8rem; color: #1f6b3b; }
 .sr-etats button span { grid-column: 1 / -1; font-size: .74rem; font-weight: 500; color: #4d5b6b; } .sr-etats button:disabled { opacity: .62; } .sr-etats button:disabled em { color: #8a3b12; }
 .sr-etats button.sr-confirme { border-color: #1f6b3b; box-shadow: 0 0 0 2px #1f6b3b; }
+/* Choix de la version, de la teinte et de l'état d'un véhicule */
+.sr-config { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.sr-titre-choix { font-size: .8rem; color: var(--encre); }
+.sr-choix { display: flex; flex-wrap: wrap; gap: 6px; }
+#showroom .sr-choix button { min-height: 44px; flex: 1 1 8.5rem; padding: .3rem .6rem; font-size: .8rem; background: #fff; color: var(--encre); border: 1px solid #cbd4de; border-radius: 9px; }
+#showroom .sr-choix button[aria-pressed="true"] { background: #fff9ec; border-color: #b77b00; box-shadow: 0 0 0 2px #f5b83d; font-weight: 700; }
+.sr-chiffres { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); grid-auto-flow: row; gap: 2px 10px; margin: 0; font-size: .8rem; color: var(--encre); }
+.sr-chiffres dt { font-size: .7rem; color: #526072; } .sr-chiffres dd { margin: 0; font-weight: 700; }
+.sr-chiffres dt, .sr-chiffres dd { grid-column: auto; }
+.sr-couleurs { background: #fff; border: 1px solid #cbd4de; border-radius: 9px; padding: 0 .6rem; font-size: .76rem; color: var(--encre); }
+.sr-couleurs summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; font-size: .82rem; }
+.sr-couleurs[open] { padding-bottom: .4rem; }
+.sr-pastilles { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+#showroom .sr-pastilles button { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: var(--pastille); border: 2px solid #8793a3; }
+#showroom .sr-pastilles button.sr-origine { border-style: dashed; }
+#showroom .sr-pastilles button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 3px #1f6b3b; }
+#showroom .sr-volant { min-height: 44px; }
+@media (min-width: 641px) { .sr-offre:has(.sr-config) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(232px, 320px) minmax(0, 1fr); gap: 8px; align-items: start; } }
+
 /* Choix du véhicule au téléphone : recherche et filtres sur le moins de rangées possible, la liste garde la place */
 @media (max-width: 640px) {
   .showroom-boite { gap: 6px; padding: .7rem .8rem; } .showroom-boite .garage-entete { display: contents; }
@@ -903,3 +915,13 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .explo-charge p { margin: 0 0 8px; } .explo-charge progress { width: 100%; } .explo-charge button { min-height: 40px; margin-top: 8px; padding: 0 18px; }
 .explo-charge[hidden], .explo-mention[hidden] { display: none; }
 .explo-mention { position: fixed; left: 50%; bottom: 1px; transform: translateX(-50%); margin: 0; z-index: 5; max-width: 96vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }
+/* Aides à la conduite : un bouton sous la mini-carte, sa rangée d'interrupteurs s'ouvre vers la droite */
+#panneau-aides { position: fixed; z-index: 4; top: var(--aides-y, 190px); left: var(--message-x, max(12px, env(safe-area-inset-left, 0px))); display: flex; gap: 4px; }
+#panneau-aides[hidden], #tactile #panneau-aides button[hidden] { display: none; }
+#tactile #panneau-aides button { position: relative; display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 44px; height: 44px; padding: 0 5px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 10px; background: rgba(18, 22, 32, 0.72); color: #c9d3df; font-size: .6rem; font-weight: 700; line-height: 1.1; cursor: pointer; }
+#panneau-aides svg { display: block; }
+#tactile #panneau-aides button[aria-pressed="true"] { color: #0d1a12; background: #7fd8a0; border-color: #7fd8a0; }
+#tactile #panneau-aides button.absente { opacity: .72; }
+#panneau-aides button.absente span { text-decoration: line-through; }
+#panneau-aides button.absente::after { content: ""; position: absolute; left: 8px; right: 8px; top: 20px; height: 3px; border-radius: 2px; background: #ff6b5c; transform: rotate(-24deg); }
+#panneau-aides.coupee .aides-tete i { position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; border-radius: 50%; background: #ffae1a; box-shadow: 0 0 0 1.5px #10151c; }

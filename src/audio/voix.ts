@@ -64,3 +64,11 @@ export function voixTurbo(f: { architecture: string; typeSon?: string; turbo?: {
   const ch = Math.max(...f.couple.map(([n, c]) => (n * c) / 7023.5)), arriere = /arrière|flat-6/i.test(f.architecture), diesel = f.typeSon === "diesel";
   return diesel ? Math.min(1.5, 0.9 + ch / 500) : Math.min(1.95, 1.12 + Math.max(0, ch - 90) / 640 + (arriere ? 0.3 : 0));
 }
+
+/** Air aspiré par le turbo : presque rien sur un moteur courant (un souffle large bande y sonne comme un aspirateur), franc sur les gros turbos anciens sans soupape. */
+export function souffleTurbo(voix: number): number {
+  if (voix <= 1) return 0; const x = Math.max(0, Math.min(1, (voix - 1.9) / 0.6)), gros = x * x * (3 - 2 * x);
+  return 0.02 * (voix - 1) ** 2 * (1 - gros) + 0.22 * (voix - 1) * gros;
+}
+/** Sifflement et décharge : discrets sur une compacte, pleins à partir d'une grosse sportive. */
+export const siffleTurbo = (voix: number) => voix ** 1.9 * (0.5 + 0.5 * Math.max(0, Math.min(1, (voix - 1.1) / 0.75)));

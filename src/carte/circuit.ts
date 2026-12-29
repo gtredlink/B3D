@@ -102,17 +102,31 @@ export function reculRails(c: PointsCircuit, cote: 1 | -1): Float32Array {
 }
 
 /** Glissières continues des deux côtés, ouvertes au droit des aires. Un pan recule jusqu'à la piste voisine : il est retiré. */
-export function railsCircuit(c: PointsCircuit, routes: readonly TronconRoute[], sol: (x: number, z: number) => number, bord: (x: number, z: number) => number, ouvertures?: readonly [number, number, 1 | -1][]): SegmentRail[] {
+export function railsCircuit(c: PointsCircuit, routes: readonly TronconRoute[], sol: (x: number, z: number) => number, bord: (x: number, z: number) => number): SegmentRail[] {
   const out: SegmentRail[] = [], n = c.points.length, PAS = 2, sur = [new Float32Array(n), new Float32Array(n)];
-  const ouverte = (i: number, cote: 1 | -1) => { if (!ouvertures?.length) return false; const s = c.points[i].s; return ouvertures.some(([s0, s1, q]) => q === cote && (s0 <= s1 ? s >= s0 && s <= s1 : s >= s0 || s <= s1)); };
   for (const r of routes) if (r.piste) for (let i = 0; i < r.points.length - 1; i++) { sur[0][r.piste.i0 + i] = r.surLargeurG![i] + LARGEUR_BASE / 2 - r.piste.demi[i]; sur[1][r.piste.i0 + i] = r.surLargeurD![i] + LARGEUR_BASE / 2 - r.piste.demi[i]; }
   for (const cote of [-1, 1] as const) {
     const recul = reculRails(c, cote), aire = sur[cote > 0 ? 1 : 0], en = (i: number) => { const p = c.points[i], d = (c.demi[i] + recul[i]) * cote; return [p.x - p.tz * d, p.z + p.tx * d] as const; };
-    const ok = Array.from({ length: Math.floor(n / PAS) }, (_, k) => { const i = k * PAS, j = (i + PAS) % n; return !ouverte(i, cote) && !ouverte(j, cote) && aire[i] <= 0.01 && aire[j] <= 0.01 && [i, j].every((q) => bord(...en(q)) > recul[q] - 0.5); });
+    const ok = Array.from({ length: Math.floor(n / PAS) }, (_, k) => { const i = k * PAS, j = (i + PAS) % n; return aire[i] <= 0.01 && aire[j] <= 0.01 && [i, j].every((q) => bord(...en(q)) > recul[q] - 0.5); });
     ok.forEach((v, k) => {
       if (!v) return; const i = k * PAS, j = (i + PAS) % n, p = c.points[i], q = c.points[j], [x1, z1] = en(i), [x2, z2] = en(j), m = ok.length;
       out.push({ x1, z1, y1: sol(x1, z1), x2, z2, y2: sol(x2, z2), n1: [p.tz * cote, -p.tx * cote], n2: [q.tz * cote, -q.tx * cote], deb: !ok[(k + m - 1) % m], fin: !ok[(k + 1) % m], tx: p.tx, tz: p.tz, cote, chevron: -p.courbure * cote > 0.0095 && k % 4 === 0 });
     });
+  }
+  return out;
+}
+
+/** Glissières d'un petit circuit : seulement les lignes relevées sur le terrain, tournées vers la piste la plus proche. */
+export function railsPoses(lignes: readonly (readonly number[])[], c: PointsCircuit, sol: (x: number, z: number) => number): SegmentRail[] {
+  const out: SegmentRail[] = [];
+  for (const l of lignes) {
+    const p: [number, number][] = [];
+    for (let i = 0; i + 3 < l.length; i += 2) { const [a, b, x, z] = [l[i] / 10, l[i + 1] / 10, l[i + 2] / 10, l[i + 3] / 10], m = Math.max(1, Math.round(Math.hypot(x - a, z - b) / 4)); for (let k = i ? 1 : 0; k <= m; k++) p.push([a + ((x - a) * k) / m, b + ((z - b) * k) / m]); }
+    for (let i = 0; i + 1 < p.length; i++) {
+      const [x1, z1] = p[i], [x2, z2] = p[i + 1], L = Math.hypot(x2 - x1, z2 - z1) || 1, tx = (x2 - x1) / L, tz = (z2 - z1) / L; let m = Infinity, q = c.points[0]; for (const o of c.points) { const d = (o.x - x1) ** 2 + (o.z - z1) ** 2; if (d < m) { m = d; q = o; } }
+      const cote = (q.x - x1) * tz - (q.z - z1) * tx >= 0 ? 1 : -1, n: [number, number] = [tz * cote, -tx * cote];
+      out.push({ x1, z1, y1: sol(x1, z1), x2, z2, y2: sol(x2, z2), n1: n, n2: n, deb: i === 0, fin: i + 2 === p.length, tx, tz, cote, chevron: false });
+    }
   }
   return out;
 }

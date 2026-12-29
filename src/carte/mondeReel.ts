@@ -8,9 +8,9 @@ import { borne, lisse, melange } from "../physique/maths.ts";
 import type { Station } from "../stations.ts";
 import { LARGEUR_BASE, lireTrace, lisiere, tronconsCircuit, type PointsCircuit } from "./circuit.ts";
 import { AireTouriste } from "./touriste.ts";
-import { placeGrille } from "./karting.ts";
+import { dansNappe, placeGrille } from "./karting.ts";
 import { type AmenagementKarting, codes, TAILLE_TUILE, type IndexReel, type TraceCircuit, type TuileReelle } from "./tuileReelle.ts";
-import type { BatimentMonde, Biome, DonneesMonde, PointDepart } from "./types.ts";
+import type { BatimentMonde, Biome, Carte, DonneesMonde, PointDepart } from "./types.ts";
 
 /** Ce que les cartes réelles ajoutent au contrat commun ; sa présence règle aussi le terrain fin et les raccords serrés. */
 export interface ComplementReel {
@@ -34,6 +34,10 @@ export const MONDES_REELS: readonly { id: string; dossier: string; nom: string; 
 ];
 export const MENTION_REELLE = "Boucle de l'Eifel : © les contributeurs d'OpenStreetMap (ODbL) ; relief © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [données modifiées]";
 export const mondeReel = (id: string) => MONDES_REELS.find((m) => m.id === id);
+
+/** Départ d'office sur un circuit, à l'arrêt : le parking des tours touristes, sinon les stands. Le karting a sa grille. */
+export const departCircuit = (carte: Pick<Carte, "circuit" | "touriste">, departs: readonly PointDepart[]): PointDepart | null =>
+  !carte.circuit || carte.circuit.karting ? null : departs.find((d) => d.id === (carte.touriste ? "touriste" : "stands")) ?? null;
 
 /** Clôture d'une piste de karting (m) : les trois premières barrières se suivent et font le tour. */
 export const contourKarting = (k: AmenagementKarting): [number, number][] => k.barrieres.slice(0, 3).flatMap((l) => Array.from({ length: l.length / 2 }, (_, i): [number, number] => [l[i * 2] / 10, l[i * 2 + 1] / 10]));
@@ -78,7 +82,7 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
   if (touriste) for (let i = batiments.length - 1; i >= 0; i--) if (touriste.bord(batiments[i].x, batiments[i].z) < 0) batiments.splice(i, 1);
   if (trace.abords) {
     const ab = trace.abords;
-    const presAnnexe = (x: number, z: number, m: number) => ab.annexes.some(([, la, l]) => { for (let i = 0; i + 3 < l.length; i += 2) { const x0 = l[i] / 10, z0 = l[i + 1] / 10, dx = l[i + 2] / 10 - x0, dz = l[i + 3] / 10 - z0, t = borne(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < la / 2 + m) return true; } return false; });
+    const presAnnexe = (x: number, z: number, m: number) => ab.annexes.some(([, la, l]) => { for (let i = 0; i + 3 < l.length; i += 2) { const x0 = l[i] / 10, z0 = l[i + 1] / 10, dx = l[i + 2] / 10 - x0, dz = l[i + 3] / 10 - z0, t = borne(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < la / 2 + m) return true; } return false; }) || ab.nappes.some(([, l]) => dansNappe(l, x, z));
     for (let i = batiments.length - 1; i >= 0; i--) { const b = batiments[i]; if (ab.boites.some(([, bx, bz, , l, p]) => Math.hypot(bx - b.x, bz - b.z) < Math.hypot(l, p) / 2 + Math.hypot(b.largeur, b.profondeur) / 2 + 2) || presAnnexe(b.x, b.z, Math.hypot(b.largeur, b.profondeur) / 2 + 1)) batiments.splice(i, 1); }
   }
 
@@ -96,18 +100,20 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
     // Grille : première place, sur la ligne ; stands : parmi les karts au repos.
     { ...depart("grille", "Grille de départ", trace.ligne), ...placeGrille(circuit, trace.ligne, kart.grille[0]) }, { ...depart("stands", "Stands", 0), x: kart.stands[0], z: kart.stands[1], cap: kart.stands[2] }, depart("lance", "Départ lancé", trace.ligne - m(260)),
   ] : ab ? [
-    depart("depart", "Départ arrêté", trace.ligne - m(9)), { ...depart("stands", "Stands", 0), x: ab.stands[0], z: ab.stands[1], cap: ab.stands[2] }, depart("lance", "Départ lancé", trace.ligne - m(Math.min(450, Math.round(n * circuit.pas * 0.14)))),
+    { ...depart("stands", "Stands", 0), x: ab.stands[0], z: ab.stands[1], cap: ab.stands[2] }, depart("depart", "Départ arrêté", trace.ligne - m(9)), depart("lance", "Départ lancé", trace.ligne - m(Math.min(450, Math.round(n * circuit.pas * 0.14)))),
   ] : [depart("depart", "Départ arrêté", trace.ligne - m(9)), depart("lance", "Départ lancé", trace.ligne - m(900)), ...garages.slice(0, 1).map((g) => ({ ...depart("stands", "Stands", 0), x: g.x, z: g.z, cap: g.cap })), ...(touriste ? [{ id: "touriste", nom: "Tour touriste", ...touriste.depart(), zone: index.nom }] : []), ...trace.portions.filter(([, nom]) => ["La Plongée", "La Vieille Mine", "La Cuvette", "La Grande Ligne Droite"].includes(nom)).map(([i, nom], k) => depart(`portion-${k}`, nom, i - m(60)))];
 
   // Karting et petits circuits : ni arbre dans l'enceinte clôturée, ni contre une barrière, des pneus, un bac ou un bâtiment.
   const amg = kart ?? ab, cloture = kart ? contourKarting(kart) : [], loinLigne = (l: readonly number[], x: number, z: number, r: number) => { for (let i = 0; i + 3 < l.length; i += 2) { const x0 = l[i] / 10, z0 = l[i + 1] / 10, dx = l[i + 2] / 10 - x0, dz = l[i + 3] / 10 - z0, t = borne(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < r) return false; } return true; };
-  const horsEnceinte = (x: number, z: number) => !amg || ((!kart || !dansContour(cloture, x, z)) && (amg.barrieres ?? []).every((l) => loinLigne(l, x, z, 3.5)) && (kart ? true : amg.pneus.every((l) => loinLigne(l, x, z, 3.5))) && amg.boites.every(([, bx, bz, , l, p]) => Math.hypot(bx - x, bz - z) > Math.hypot(l, p) / 2 + 4) && amg.annexes.every(([, la, l]) => loinLigne(l, x, z, la / 2 + 4)));
+  /** Petits circuits : de vrais dégagements ouverts, aucun arbre à moins de quinze mètres de la piste. */
+  const loinPiste = (x: number, z: number, m = 15) => circuit.points.every((p, i) => (p.x - x) ** 2 + (p.z - z) ** 2 > (circuit.demi[i] + m) ** 2);
+  const horsEnceinte = (x: number, z: number) => !amg || ((!kart || !dansContour(cloture, x, z)) && (amg.barrieres ?? []).every((l) => loinLigne(l, x, z, 3.5)) && (kart ? true : amg.pneus.every((l) => loinLigne(l, x, z, 3.5))) && amg.boites.every(([, bx, bz, , l, p]) => Math.hypot(bx - x, bz - z) > Math.hypot(l, p) / 2 + 4) && amg.annexes.every(([, la, l]) => loinLigne(l, x, z, la / 2 + 4)) && (!ab || (loinPiste(x, z) && [...ab.rails, ...ab.clotures, ...ab.haies].every((l) => loinLigne(l, x, z, 3)) && ab.nappes.every(([, l]) => ![[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => dansNappe(l, x + a, z + b))))));
   const pres = new Set<number>(); circuit.points.forEach((p) => { for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) pres.add(cle(Math.floor(p.x / 40) + a, Math.floor(p.z / 40) + b)); });
   const aires = [...stations, ...garages], arbres = lisiere(circuit, (x, z) => codeSol(x, z) === codes.bois, (x, z) => !dansBatiment(x, z, 2.5) && horsEnceinte(x, z) && !aires.some((a) => Math.hypot(a.x - x, a.z - z) < 24), hash);
   // Arbres isolés des haies et des prés, là où on les voit de la piste.
   for (const o of [...tuiles.keys()].sort().map(coin)) for (let j = 0; j < CASES; j++) for (let i = 0; i < CASES; i++) {
     const cx = o.x + i * C, cz = o.z + j * C, code = codeSol(cx + 5, cz + 5), h = hash(cx * 0.37, cz * 0.71); if (h > (code === codes.haie ? 0.3 : code === codes.dense || code === codes.pre ? 0.02 : 0) || !pres.has(cle(Math.floor(cx / 40), Math.floor(cz / 40)))) continue;
-    const x = cx + hash(cz, cx) * C, z = cz + hash(cx + 9, cz) * C; if (dansBatiment(x, z, 2.5) || !horsEnceinte(x, z) || aires.some((a) => Math.hypot(a.x - x, a.z - z) < 26)) continue;
+    const x = cx + hash(cz, cx) * C, z = cz + hash(cx + 9, cz) * C; if (dansBatiment(x, z, 2.5) || !horsEnceinte(x, z) || (ab && code !== codes.haie && !loinPiste(x, z, 70)) || aires.some((a) => Math.hypot(a.x - x, a.z - z) < 26)) continue;
     arbres.push({ x, z, e: (code === codes.haie ? 0.9 : 1.5) + hash(x, z) * 0.7 });
   }
   const M = 40, cases = new Map<number, number[]>(); circuit.points.forEach((p, i) => { const k = cle(Math.floor(p.x / M), Math.floor(p.z / M)), l = cases.get(k); if (l) l.push(i); else cases.set(k, [i]); });

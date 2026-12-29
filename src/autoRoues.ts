@@ -81,7 +81,7 @@ const jantePart = (l: number) => Math.min(0.76, Math.max(0.66, 0.67 + (l - 0.195
 export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin = 1, ancien = false): THREE.BufferGeometry {
   const cle = cleRoue(r, l, style, couleur, fin, ancien), deja = cache.get(cle);
   if (deja) return deja;
-  const so = new Soupe(), seg = fin >= 1 ? 32 : 16, d = l / 2, rj = r * (ancien || style === "tole" || style === "six" || style === "crampons" ? 0.62 : style === "eclats" || style === "vrille" ? 0.76 : jantePart(l)), GOMME = 0x131315;
+  const so = new Soupe(), seg = fin >= 1 ? 32 : 16, d = l / 2, rj = r * (ancien || style === "tole" || style === "six" || style === "crampons" ? 0.62 : style === "eclats" || style === "vrille" || style === "octave" ? 0.76 : jantePart(l)), GOMME = 0x131315;
   // Pneu : flanc intérieur, épaule, bande de roulement rainurée, épaule, flanc extérieur bombé.
   const e = Math.min(0.03, (r - rj) * 0.35);
   const bande: [number, number][] = fin >= 1
@@ -213,6 +213,18 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
       const a = (i / 3) * TAU;
       so.geo(branche([[r0 * 0.35, r * 0.022, xf + 0.010, a], [r0 * 1.95, r * 0.016, xf + 0.016, a]], 0.010), M.CHROME, 0xe2e6eb);
     }
+  } else if (style === "octave") {
+    // Huit branches fines à arête, larges au moyeu et effilées, sur un rebord à double filet.
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      so.geo(branche([[r0 * 0.9, r * 0.058, xf - 0.036, a], [r1 * 0.55, r * 0.040, xf - 0.018, a], [r1, r * 0.034, xf - 0.001, a]], ep), M.ALU, couleur);
+      so.geo(branche([[r0, r * 0.016, xf - 0.030, a], [r1 * 0.55, r * 0.012, xf - 0.012, a], [r1 * 0.98, r * 0.012, xf + 0.004, a]], 0.004), M.CHROME, 0xaab0b8);
+    }
+    so.geo(tour([[r1 + 0.004, xf + 0.002], [r1 * 0.965, xf - 0.006], [r1 * 0.94, xf - 0.004]], seg), M.ALU, couleur);
+  } else if (style === "galbee") {
+    // Cinq larges branches bombées, pincées au milieu et fondues dans le rebord (15 pouces des petites sportives de 1999).
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.31; so.geo(branche([[r0 * 0.9, r * 0.125, xf - 0.026, a], [r1 * 0.58, r * 0.100, xf - 0.008, a], [r1 * 0.84, r * 0.125, xf - 0.002, a], [r1 + 0.003, r * 0.215, xf - 0.003, a]], ep), M.ALU, couleur); }
+    so.geo(tour([[r1 + 0.006, xf + 0.002], [r1 * 0.97, xf - 0.004], [r1 * 0.93, xf - 0.008]], seg), M.ALU, couleur);
   } else if (style === "cinq") rayons(5, r * 0.12, r * 0.1, 0.035);
   else if (style === "six") rayons(6, r * 0.13, r * 0.12, 0.02);
   else if (style === "cinqDouble") { rayons(5, r * 0.038, r * 0.034, 0.035, 0.12, -0.13); rayons(5, r * 0.038, r * 0.034, 0.035, -0.12, 0.13); }
@@ -238,12 +250,12 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
 }
 
 /** Étrier de frein, fixe : placé à l'avant ou à l'arrière du disque. */
-export function geoEtrier(r: number, l: number, sportif: boolean, sens: number): THREE.BufferGeometry {
-  const cle = `e${r.toFixed(3)}|${l.toFixed(3)}|${sportif}|${sens}`, deja = cache.get(cle);
+export function geoEtrier(r: number, l: number, sportif: boolean, sens: number, teinte = sportif ? 0xc8161c : 0x3a3d44): THREE.BufferGeometry {
+  const cle = `e${r.toFixed(3)}|${l.toFixed(3)}|${teinte}|${sens}`, deja = cache.get(cle);
   if (deja) return deja;
   const so = new Soupe(), rj = r * jantePart(l);
   const g0 = new THREE.BoxGeometry(0.05, rj * 0.62, rj * 0.3).translate(l * 0.1, 0, sens * rj * 0.66);
-  so.geo(g0, M.LAQUE, sportif ? 0xc8161c : 0x3a3d44);
+  so.geo(g0, M.LAQUE, teinte);
   const g = geometries(so).opaque;
   g.userData.partage = true;
   cache.set(cle, g);

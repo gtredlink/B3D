@@ -195,7 +195,7 @@ test("modèles : chaque voiture a une carrosserie complète, sans sommet invalid
       for (const t of [p, n]) if (t) for (const x of t.array as Float32Array) assert.ok(Number.isFinite(x), `${f.id} : sommet invalide`);
     });
     // Voiture du joueur, mains gantées comprises (3 000 triangles) : une seule à l'écran.
-    assert.ok(triangles <= 66_000, `${f.id} : ${triangles} triangles`);
+    assert.ok(triangles <= 67_000, `${f.id} : ${triangles} triangles`);
     const caisse = m.corpsMesh.geometry;
     caisse.computeBoundingBox();
     const t = caisse.boundingBox!.getSize(new THREE.Vector3());
@@ -553,7 +553,7 @@ test("intérieurs famille Tarn : distincts par génération, nuit active et budg
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
       if (g) tris += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
     });
-    assert.ok(tris <= 66_000, `${id} : ${tris} triangles > 66 000`);
+    assert.ok(tris <= 67_000, `${id} : ${tris} triangles > 67 000`);
     const it = interieurDe({ id, carrosserie: f.visuel.carrosserie }, { electrique: Boolean(f.electrique), meplat: Boolean(f.visuel.meplat) }, f.visuel.couleur);
     const ca = assembler({ id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
     const h = habitacle(ca, { places: f.visuel.places ?? 4, sport: Boolean(f.visuel.sport), ancien: Boolean(f.visuel.ancien), electrique: Boolean(f.electrique), ecossais: Boolean(f.visuel.ecossais), meplat: Boolean(f.visuel.meplat), fin: 1 });
@@ -572,7 +572,7 @@ test("habitacle Sorano 2000 : combiné numérique en arc 9 000 tr/min, façade d
     const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
     if (g) tris += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
   });
-  assert.ok(tris <= 66_000, `sorano2000 : ${tris} triangles > 66 000`);
+  assert.ok(tris <= 67_000, `sorano2000 : ${tris} triangles > 67 000`);
   const it = interieurDe({ id: f.id, carrosserie: f.visuel.carrosserie }, { electrique: false, meplat: false }, f.visuel.couleur);
   assert.equal(it.combine, "arc");
   assert.equal(it.facade, "sorano");

@@ -35,7 +35,7 @@ export const MARQUES: Record<"voiture" | "moto", readonly Marque[]> = { voiture:
 
 /** id → « Marque|Modèle ». */
 const NOMS_VOITURES: Record<string, string> = {
-  citadine: "Varnholt|Piko 1.0", mistral: "Varnholt|Tarn 1.5", gti7: "Varnholt|Tarn Sport 220", gti: "Varnholt|Tarn X 320", tribu: "Varnholt|Tribu 7",
+  citadine: "Varnholt|Piko 1.0", mistral: "Varnholt|Tarn 1.5", gti7: "Varnholt|Tarn Sport 220", gti: "Varnholt|Tarn X 320", tarn7_10: "Varnholt|Tarn 7 1.0", tarn7_10a: "Varnholt|Tarn 7 1.0 auto", tarn7_16d: "Varnholt|Tarn 7 1.6 diesel", tarn7_16da: "Varnholt|Tarn 7 1.6 diesel auto", tarn7_20d: "Varnholt|Tarn 7 2.0 diesel", tarn7_20da: "Varnholt|Tarn 7 2.0 diesel auto", gti7_m: "Varnholt|Tarn Sport 220 mécanique", tarn7_x: "Varnholt|Tarn 7 X 310 mécanique", tarn7_xa: "Varnholt|Tarn 7 X 310", tribu: "Varnholt|Tribu 7",
   massif: "Varnholt|Bergen 4×4", taxi_elec: "Varnholt|Elek Taxi", altair: "Arnfeld|Kobalt 400", avant_rs: "Arnfeld|Basalt Break 600", groupeb: "Arnfeld|Ur-Kobalt Spéciale",
   luciole: "Pontvallier|Luciole 1.2", estuaire: "Pontvallier|Estuaire 1.6 D", belvedere: "Pontvallier|Belvédère 1.2", versant: "Pontvallier|Versant 1.5 D", mirabelle: "Rochevert|Mirabelle 0.9", rainette: "Rochevert|Rainette 1.2", pastille: "Cévenole|Pastille 1.2", noisette: "Cévenole|Noisette 1.0", codru: "Dumbrava|Codru 0.9", plai: "Dumbrava|Plai 1.5 D", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", berlinette250: "Arvenne|Berlinette 250", braise: "Arvenne|Braise 220", puce: "Harukaze|Mame 660",
   ambulance: "Rochevert|Vigie Ambulance", fpt: "Rochevert|Bastion 280 Pompe-tonne", ccf: "Rochevert|Garrigue 280 4×4", citybus: "Rochevert|Agora 12", carscolaire: "Rochevert|Liaison 12",
@@ -45,7 +45,7 @@ const NOMS_VOITURES: Record<string, string> = {
   emissaire: "Pontvallier|Émissaire 2.0", emissaire_elec: "Pontvallier|Émissaire électrique", musette: "Cévenole|Musette 1.8 D",
   griffe19: "Pontvallier|Griffe 1.9", tarn1800: "Varnholt|Tarn 1800", tarn16s: "Varnholt|Tarn II 16S", tarn28: "Varnholt|Tarn III V6", tarn32: "Varnholt|Tarn IV 3.2", grenadine16: "Rochevert|Grenadine 16S", isar23: "Brennwald|Isar 2.3 Homologation", isar343: "Brennwald|Isar Coupé 343", kaminari: "Tsukimori|Kaminari 3.0", godai34: "Nagihara|Godai 34", saetta: "Aculeo|Saetta Integrale", raiden: "Harukaze|Raiden V6",
   shizuku: "Tsukimori|Shizuku V 2.0", shizuku_r: "Tsukimori|Shizuku V Rechargeable", shizuku2: "Tsukimori|Shizuku II 1.5", shizuku3: "Tsukimori|Shizuku III 1.8", yamaneko: "Tsukimori|Yamaneko 2.0", kotori: "Tsukimori|Kotori 1.5", minato: "Tsukimori|Minato Break 1.8", hayama: "Tsukimori|Hayama 2.5", kazoku: "Tsukimori|Kazoku 7",
-  hachi: "Tsukimori|Hachi 1600", coupe: "Tsukimori|Kumo 2.0", onyx: "Tsukimori|Onyx 2.4", mx: "Momijima|Soyo 1.6", brise: "Momijima|Soyo 2.0",
+  hachi: "Tsukimori|Hachi 1600", coupe: "Tsukimori|Kumo 2.0", onyx: "Tsukimori|Onyx 2.4", mx: "Momijima|Soyo 1.6", brise: "Momijima|Soyo 2.0", brise_rf: "Momijima|Soyo 2.0 Fastback",
   rallye: "Shirogane|Arashi Turbo", kitsune: "Nagihara|Kitsune 400", kitsune_370: "Nagihara|Kitsune 370", kitsune_240: "Nagihara|Kitsune 240", godai: "Nagihara|Godai 570",
   swift: "Shiranami|Tsubame 1.6", mulet: "Shiranami|Mulet 4×4", berline_l6: "Brennwald|Isar L6", m4: "Brennwald|Isar Coupé 510", riviera: "Markstein|Kurfürst V8 Cabriolet",
   taxi_diesel: "Markstein|Kontor Diesel Taxi", ambassade: "Markstein|Kontor 197", atelier: "Markstein|Kasten 2.2", gransport: "Fioravalle|Dodici 800", corsaire: "Fioravalle|Corsaro V8",

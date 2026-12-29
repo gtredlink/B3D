@@ -759,45 +759,6 @@ export const SPORTIVES: Record<string, Portrait> = {
       so.geo(new THREE.CircleGeometry(0.029, 14), M.PLASTIQUE, NOIR, new THREE.Matrix4().makeTranslation(0.44, 0.205, c.zAv + m.L + 0.005));
     },
   },
-  brise: { archesPleines: true,
-    // Roadster tendu : regard très fin, ailes marquées plus hautes que le capot, bouche basse en sourire, feux ronds coupés d'une pointe.
-    profil: [[0, 0.500], [0.05, 0.570, 0.03], [0.26, 0.650, 0.1], [0.70, 0.752, 0.3], [1.20, 0.830, 0.2], [1.43, 0.860, 0.04], [1.97, 1.205, 0.02], [2.04, 1.205, 0.01], [2.09, 0.830, 0.01], [2.60, 0.880, 0.2], [3.05, 0.900, 0.3], [3.50, 0.875, 0.2], [3.80, 0.850, 0.04], [3.87, 0.770, 0.03], [3.92, 0.60]],
-    ceinture: [[0, 0.530], [0.26, 0.675, 0.1], [0.72, 0.795, 0.3], [1.20, 0.775, 0.3], [1.90, 0.765, 0.3], [2.50, 0.805, 0.3], [2.98, 0.868, 0.3], [3.45, 0.852, 0.2], [3.80, 0.800, 0.05], [3.92, 0.60]],
-    porte: 2.62,
-    visage: (o) => {
-      const { zone, trait, rond, flanc, cr } = o;
-      const cote: Pt[] = [[-0.1, 0.4], [0.24, 0.4], [0.46, 0.74], [-0.1, 0.76]];
-      // Fente lumineuse : fond noir, deux lentilles, griffe de jour.
-      zone(-1, { face: [[0.415, 0.530], [0.47, 0.508], [0.72, 0.528], [0.90, 0.580], [1.1, 0.640], [1.1, 0.686], [0.82, 0.634], [0.58, 0.574]], cote }, M.LAQUE, GRIS_NOIR);
-      zone(-1, { face: [[0.48, 0.522], [0.72, 0.540], [0.91, 0.594], [0.91, 0.632], [0.80, 0.618], [0.58, 0.569]], cote }, M.PHARE, 0x6d7580);
-      for (const [x, y] of [[0.620, 0.552], [0.735, 0.573]] as const) zone(-1, { face: rect(x - 0.036, x + 0.036, y - 0.012, y + 0.013), cote }, M.PHARE, BLANC);
-      trait(-1, [[0.435, 0.530], [0.48, 0.517], [0.73, 0.537], [0.95, 0.603]], 0.009, M.PHARE, BLANC, cote);
-      // Bouche en sourire, coins creux avec feu de jour vertical.
-      zone(-1, { face: [[-0.1, 0.190], [0.30, 0.196], [0.43, 0.232], [0.53, 0.305], [0.575, 0.392], [0.545, 0.412], [0.40, 0.398], [-0.1, 0.402]] }, M.PLASTIQUE, NOIR);
-      trait(-1, [[-0.1, 0.424], [0.40, 0.420], [0.60, 0.438]], 0.006, M.PLASTIQUE, sombre(o.ca.couleur, 0.45));
-      for (const y of [0.225, 0.255]) trait(-1, [[-0.1, y], [0.46, y]], 0.007, M.LAQUE, 0x343941);
-      const coin: Pt[] = [[-0.1, 0.1], [0.34, 0.1], [0.24, 0.48], [-0.1, 0.48]];
-      zone(-1, { face: [[0.665, 0.205], [0.86, 0.225], [0.88, 0.400], [0.83, 0.440], [0.765, 0.385], [0.70, 0.290]], cote: coin }, M.PLASTIQUE, NOIR);
-      trait(-1, [[0.812, 0.262], [0.838, 0.405]], 0.014, M.CLIGNO, 0xffd9a0, coin);
-      o.flanc(-1, [[0.36, 0.505], [0.47, 0.520], [0.47, 0.538], [0.37, 0.524]], M.CLIGNO, 0xe8780e);
-      zone(-1, { cote: [[-0.1, 0.02], [0.46, 0.02], [0.46, 0.125], [-0.1, 0.145]] }, M.LAQUE, NOIR);
-      cr.plaque(-1, 0.335, 0.26, 0.050, P.PC_AV);
-      jupe(o, 1.12, 2.78, 0.145);
-      // Feux : anneau rouge rond sur fond noir, pointe tendue vers l'aile.
-      const fin: Pt[] = [[-0.1, 0.4], [0.27, 0.4], [0.33, 0.84], [-0.1, 0.86]];
-      zone(1, { face: [[0.500, 0.702], [0.525, 0.654], [0.580, 0.637], [0.640, 0.655], [0.72, 0.680], [1.1, 0.712], [1.1, 0.744], [0.72, 0.752], [0.630, 0.762], [0.570, 0.767], [0.515, 0.748]], cote: fin }, M.LAQUE, 0x26090c);
-      zone(1, { face: cercle(0.578, 0.702, 0.055, 20), cote: fin }, M.FEU, VIF); zone(1, { face: cercle(0.578, 0.702, 0.040, 18), cote: fin }, M.FEU, 0x4a0a0f); zone(1, { face: cercle(0.578, 0.702, 0.021, 14), cote: fin }, M.FEU, ROUGE);
-      zone(1, { face: [[0.645, 0.688], [0.74, 0.698], [1.1, 0.722], [1.1, 0.735], [0.645, 0.726]], cote: fin }, M.FEU, VIF);
-      zone(1, { face: [[-0.1, 0.440], [0.33, 0.440], [0.38, 0.590], [-0.1, 0.600]] }, M.PEINTURE, sombre(o.ca.couleur, 0.60));
-      cr.plaque(1, 0.520, 0.26, 0.056, P.PC_AR);
-      zone(1, { face: [[-0.1, 0.05], [1.1, 0.05], [1.1, 0.200], [0.80, 0.300], [-0.1, 0.300]], cote: [[-0.1, 0], [0.36, 0], [0.26, 0.31], [-0.1, 0.31]] }, M.PLASTIQUE, NOIR);
-      zone(1, { face: [[0.70, 0.340], [0.80, 0.345], [0.80, 0.365], [0.70, 0.360]] }, M.FEU, ROUGE);
-    },
-    pieces: (o) => {
-      const { so, c, m } = o.ca;
-      for (const x of [0.435, 0.545]) { so.geo(new THREE.CylinderGeometry(0.044, 0.044, 0.14, 16, 1, true).rotateX(Math.PI / 2), M.CHROME, CHROME, new THREE.Matrix4().makeTranslation(x, 0.225, c.zAv + m.L - 0.05)); so.geo(new THREE.CircleGeometry(0.042, 16), M.PLASTIQUE, NOIR, new THREE.Matrix4().makeTranslation(x, 0.225, c.zAv + m.L - 0.02)); }
-    },
-  },
   groupeb: { archesPleines: true,
     // Bête de rallye : museau vertical noir derrière un tablier en pente, six projecteurs, ailes en caisson, ouïe noire devant la roue arrière, aileron à étage.
     profil: [[0.000, 0.236], [0.210, 0.547, 0.02], [0.236, 0.802, 0.02], [0.315, 0.837, 0.04], [0.945, 0.908, 0.2], [1.425, 0.963, 0.03], [1.971, 1.314, 0.06], [2.287, 1.344, 0.2], [2.824, 1.329, 0.06], [3.253, 0.988, 0.04], [3.463, 0.943, 0.05], [4.156, 0.928, 0.03], [4.208, 0.802, 0.02], [4.240, 0.451]],

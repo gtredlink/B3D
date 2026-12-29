@@ -130,3 +130,9 @@ test("conduite : un bus chargé, mené doucement, relie les arrêts et s'y range
     assert.ok(aQuai(p), `${ctx} : porte à ${p.w.toFixed(1)} m, bordure à ${p.ecart.toFixed(1)} m, ${Math.round(t)} s`); assert.equal(chocs, 0, `${ctx} : accrochage`); assert.ok(t < a.trajet!.duree * 2.2 + 40, `${ctx} : ${Math.round(t)} s pour ${Math.round(a.trajet!.duree)} prévues`);
   }
 });
+
+test("autoroute : ni relais colis, ni garage, ni arrêt de bus ou de taxi sur ses bords ; seules les aires de service y donnent", () => {
+  const voies = donnees.routes.filter((r) => /^a\d-|^e\d+-|^grand-viaduc/.test(r.id)); assert.ok(voies.length > 25);
+  const bord = (q: { x: number; z: number }) => Math.min(...voies.map((r) => Math.min(...r.points.map((p) => Math.hypot(p.x - q.x, p.z - q.z))) - r.largeur / 2));
+  for (const q of [...donnees.relais, ...donnees.garages, ...donnees.lieux, ...(donnees.concessions ?? []), ...quais]) assert.ok(bord(q) > 20, `${q.nom} : à ${bord(q).toFixed(0)} m de l'autoroute`);
+});

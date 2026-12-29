@@ -1,5 +1,6 @@
 /** Voiture du joueur : caisse dessinée par ses lignes de style, roues suspendues, habitacle, feux, dégâts et pièces détachables. */
 import * as THREE from "three";
+import { CompteurNumerique } from "./compteurNumerique.ts";
 import { assembler, geometries, type Caisse, type Geometries } from "./autoCaisse.ts";
 import { geoEscamotables } from "./autoDetails.ts";
 import type { Soupe } from "./autoCoque.ts";
@@ -63,7 +64,7 @@ export const PENTE_VUE = Math.tan((8 * Math.PI) / 180), PENTE_CIEL = Math.tan((5
  * Hauteur des yeux de la vue intérieure. La planche, la jante du volant et le capot ne doivent pas cacher la route : le regard monte de ce qu'il
  * faut, 9 cm au plus et jamais à moins de 9 cm du pavillon ; il descend si le haut du pare-brise barre la vue. Le casque du conducteur, lui, ne bouge pas.
  */
-function yeuxDegages(oeil: readonly [number, number, number], toit: number, pieces: readonly (readonly [THREE.BufferGeometry, THREE.Matrix4 | null, boolean])[]): number {
+function yeuxDegages(oeil: readonly [number, number, number], toit: number, pieces: readonly (readonly [THREE.BufferGeometry, THREE.Matrix4 | null, boolean])[], pente = PENTE_VUE): number {
   const [x, y, z] = oeil, p = new THREE.Vector3(); let monter = 0, linteau = Infinity;
   for (const [g, m, caisse] of pieces) {
     const a = g.getAttribute("position"), n = g.index ? g.index.count : a.count, t = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -76,7 +77,7 @@ function yeuxDegages(oeil: readonly [number, number, number], toit: number, piec
 if (d < 0.1) continue;
         // Tôle à hauteur des yeux et au-dessus : le haut du pare-brise, qui doit laisser 5° de ciel. Plus bas : le capot.
         if (caisse && p.y > y + (d < 0.6 ? -0.06 : 0.03)) { if (d < 1.2) linteau = Math.min(linteau, p.y - d * PENTE_CIEL); }
-        else if (d > 0.2 && p.y < y + (d < 0.75 && toit < 50 ? 0.06 : -0.02)) monter = Math.max(monter, p.y + d * PENTE_VUE - y);
+        else if (d > 0.2 && p.y < y + (d < 0.75 && toit < 50 ? 0.06 : -0.02)) monter = Math.max(monter, p.y + d * pente - y);
       }
     }
   }
@@ -91,7 +92,7 @@ export class ModeleVoiture {
   private roues: { pivot: THREE.Group; roue: THREE.Mesh; x: number; z: number }[] = [];
   private feux: THREE.Mesh | null = null; private clignos: (THREE.Mesh | null)[] = [null, null];
   private conducteur: Conducteur; get occupants(): THREE.Object3D[] { return this.mannequin ? [this.conducteur.racine, this.mannequin] : [this.conducteur.racine]; }
-  private volantRepos = new THREE.Vector3(); private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = [];
+  private volantRepos = new THREE.Vector3(); private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = []; private numerique: CompteurNumerique | null = null;
   corpsMesh: THREE.Mesh;
   private get corps() { return this.corpsMesh; }
   private verre: THREE.Mesh | null = null; private optiques: THREE.Mesh | null = null;
@@ -153,7 +154,7 @@ export class ModeleVoiture {
     this.corpsGroupe.add(halo); this.halos.push(halo);
 
     // Roues aux positions physiques, ramenées à fleur d'aile (ou sous les garde-boues cycle pour une barquette).
-    const sportif = f.freinAvant > 2000 || Boolean(f.appuiAero), ancien = vis.carrosserie === "classique" || f.id === "heritage" || f.id === "kitsune_240" || f.id === "cantata";
+    const sportif = vis.signature !== "tarn7" && (f.freinAvant > 2000 || Boolean(f.appuiAero)), ancien = vis.carrosserie === "classique" || f.id === "heritage" || f.id === "kitsune_240" || f.id === "cantata";
     for (const r of v.roues) {
       const pivot = new THREE.Group(), cote = Math.sign(r.l) || 1, zr = -r.a - this.zMid;
       const large = t.pneu + (r.avant ? 0 : f.id === "arc_perf" ? 0.04 : ["supercar", "gt3rs", "muscle"].includes(vis.carrosserie) ? 0.03 : 0);
@@ -163,19 +164,20 @@ export class ModeleVoiture {
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
       roue.scale.x = cote;
-      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "estuaire", "belvedere", "versant", "plai", "4x4", "bronco68", "shizuku", "shizuku_r", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku"].includes(f.id), r.avant ? 1 : -1), OPAQUE, pivot, false);
+      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "estuaire", "belvedere", "versant", "plai", "4x4", "bronco68", "shizuku", "shizuku_r", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku"].includes(f.id), r.avant ? 1 : -1, vis.signature === "tarn7x" ? 0x17181b : undefined), OPAQUE, pivot, false);
       etrier.scale.x = cote; etrier.visible = f.id !== "bronco68"; // 1968 : pas d'étrier apparent
       this.roues.push({ pivot, roue, x, z: -r.a });
     }
 
     // Habitacle : visible aussi de dehors, à travers les vitres.
     const places = f.passagers !== undefined ? f.passagers + 1 : ["supercar", "gt3rs", "cabriolet"].includes(vis.carrosserie) ? 2 : 5;
-    const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7" || f.id === "citadine", meplat: vis.signature === "gti7" || Boolean(f.appuiAero), fin: 1 });
+    const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7" || f.id === "citadine", meplat: vis.signature === "gti7" || vis.signature === "tarn7x" || Boolean(f.appuiAero), fin: 1 });
     const fixe = maille(h.fixe, OPAQUE, this.corpsGroupe, false); fixe.userData.habitacle = true;
     const nuit = new THREE.Mesh(h.nuit, TABLEAU); this.corpsGroupe.add(nuit);
     this.interieur = [fixe, nuit];
     for (const [mesh, pieces] of [[fixe, h.pieces.fixe], [nuit, h.pieces.nuit]] as const) for (const [nom, p] of pieces) { const l = this.garnitures.get(nom) ?? []; l.push([mesh, p.opaque]); this.garnitures.set(nom, l); }
-    for (const p of h.cadrans) { const a = maille(h.aiguille, h.aiguilleJaune ? AIGUILLE_JAUNE : AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
+    if (h.numerique) { this.numerique = new CompteurNumerique(h.numerique); this.corpsGroupe.add(this.numerique.mesh); }
+    else for (const p of h.cadrans) { const a = maille(h.aiguille, h.aiguilleJaune ? AIGUILLE_JAUNE : AIGUILLE, this.corpsGroupe, false); a.position.set(p.x, p.y, p.z + 0.008); this.aiguilles.push(a); }
     this.echelles = h.echelles;
     if (h.suralim) { const a = (this.suralim = maille(h.aiguille, AIGUILLE, this.corpsGroupe, false)); a.position.set(h.suralim.x, h.suralim.y, h.suralim.z + 0.004); a.scale.setScalar(0.42); }
     if (petaradesDe(f.id) && ca.bouches?.length) { this.flammes = new FlammesEchappement(ca.bouches); this.corpsGroupe.add(this.flammes.racine); }
@@ -188,7 +190,8 @@ export class ModeleVoiture {
     // Vue capot : juste devant le pare-brise, 20 cm au-dessus de la tôle, quelle que soit la hauteur de la voiture.
     c.userData.capot = [0, ca.carene.haut(ca.c.zBaie) + 0.2, ca.c.zBaie - 0.12 + this.zMid];
     this.volant.updateMatrix();
-    c.userData.oeil = [h.oeil[0], yeuxDegages(h.oeil, h.toit, [[h.fixe, null, false], [g.opaque, null, true], [h.volant, this.volant.matrix, false]]), h.oeil[2] + this.zMid];
+    c.userData.disques = h.disques; c.userData.piedPareBrise = h.piedPareBrise?.map(([x, y, z]) => [x, y, z + this.zMid]);
+    c.userData.oeil = [h.oeil[0], yeuxDegages(h.oeil, h.toit, [[h.fixe, null, false], [g.opaque, null, true], [h.volant, this.volant.matrix, false]], h.degage ? Math.tan((h.degage * Math.PI) / 180) : undefined), h.oeil[2] + this.zMid];
 
     if (vis.taxi) {
       const p = ca.carene.surDessus(ca.c.zSommet, 0, new THREE.Vector3());
@@ -375,8 +378,11 @@ export class ModeleVoiture {
     }
     if (interieur) {
       const angle = (x: number) => 3.93 - Math.min(1.02, Math.max(0, x)) * 4.71;
+      if (this.numerique) this.numerique.suivre(v.tours, v.vitesse * 3.6, v.carburant / v.capaciteReservoir, performance.now() / 1000);
+      else {
       this.aiguilles[0].rotation.z = angle(v.tours / (this.echelles.tours || v.fiche.rupteur));
       this.aiguilles[1].rotation.z = angle((v.vitesse * 3.6) / this.echelles.vitesse);
+      }
       if (this.suralim) this.suralim.rotation.z = angle(0.08 + v.pressionTurbo * 0.78);
     }
   }

@@ -21,7 +21,7 @@ for (const [nom, x, cap] of [
     t.regler(14, 0, 0);
     let freins = 0, clign = 0, contacts = 0, chocs = 0, decelMax = 0;
     const vit = t.usagers.map((o) => o.vit), pos = t.usagers.map((o) => o.z), dt = 0.005;
-    let passes = 0;
+    let passes = 0; const coince = t.usagers.map(() => 0); let pire = 0;
     for (let i = 0; i < 90 / dt; i++) {
       t.pas(dt, j, () => chocs++);
       t.usagers.forEach((o, k) => {
@@ -29,6 +29,7 @@ for (const [nom, x, cap] of [
         if (o.clignotant) clign += dt;
         if (Math.abs(o.z - pos[k]) < 5 && Math.abs(o.z) < 200) { decelMax = Math.max(decelMax, (vit[k] - o.vit) / dt); if (Math.sign(o.z) !== Math.sign(pos[k])) passes++; }
         if (process.env.D && Math.abs(o.z - pos[k]) < 5 && Math.abs(o.z) < 200 && (vit[k] - o.vit) / dt > 12) console.log('saut', nom, (i * dt).toFixed(2), k, 'z', pos[k].toFixed(1), o.z.toFixed(1), 'v', vit[k].toFixed(1), o.vit.toFixed(1), 'x', o.x.toFixed(1), o.sens, o.libre);
+        coince[k] = o.deport && o.vit < 0.05 ? coince[k] + dt : 0; pire = Math.max(pire, coince[k]);
         vit[k] = o.vit; pos[k] = o.z;
         if (Math.abs(o.z) < 12 && contactBoites({ x: o.x, z: o.z, cap: o.cap, dl: o.dl, dL: o.dL } as never, { x: j.x, z: j.z, cap: j.cap, dl: 0.9, dL: 2.15 } as never)) contacts++;
       });
@@ -38,6 +39,7 @@ for (const [nom, x, cap] of [
     assert.ok(freins > 1, "personne n'a freiné");
     assert.ok(decelMax < 9.5, `freinage impossible : ${decelMax.toFixed(1)} m/s²`);
     assert.ok(passes > 2, `${passes} passages : la route reste bouchée`);
+    assert.ok(pire < 12, `un usager reste ${pire.toFixed(0)} s arrêté en plein contournement`);
     if (process.env.V) console.log(nom, { freins: freins.toFixed(0), clign: clign.toFixed(0), passes, decelMax: decelMax.toFixed(1) });
   });
 }
