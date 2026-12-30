@@ -13,7 +13,7 @@ import type { BilanTour } from "./tourCircuit.ts";
 
 export interface Course { d: Float32Array; k: Float32Array; v: Float32Array }
 export function roulerCourse(carte: Carte, genre: "voiture" | "moto", id: string, o: Course, limite = 900, noter?: (m: Moto | Voiture, s: number, lat: number, voulu: number) => void): BilanTour {
-  const q = carte.circuit!, c = q.points, n = c.points.length, moto = genre === "moto", m = moto ? new Moto(MOTOS.find((f) => f.id === id)!) : new Voiture(voitureParId(id)); Object.assign(m.aides, NIVEAUX.sport.aides, { boiteAuto: true, stabilite: true });
+  const q = carte.circuit!, c = q.points, n = c.points.length, moto = genre === "moto", m = moto ? new Moto(MOTOS.find((f) => f.id === id)!) : new Voiture(voitureParId(id)); Object.assign(m.aides, NIVEAUX.sport.aides, { boiteAuto: true, modeBoite: "sport", stabilite: true });
   const chrono = new ChronoCircuit({ id: carte.id, longueur: n * c.pas, ligne: q.ligne, secteurs: q.secteurs }), i0 = Math.round((q.ligne - 30) / c.pas + n) % n, dep = c.points[i0]; m.placer(dep.x - dep.tz * o.d[i0], dep.z + dep.tx * o.d[i0], Math.atan2(dep.tx, -dep.tz), carte.lireSol, 0); m.tempAv = m.tempAr = 75; m.carburant = m.capaciteReservoir;
   let i = i0, gaz = 0, frein = 0, dir = 0; const b: BilanTour = { evenements: [], chute: "", ecartMax: 0, bordMax: -9, vMax: 0, temps: 0, contact: 0, metres: 0 };
   for (let k = 0; k < limite * 1000; k++) {

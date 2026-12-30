@@ -74,8 +74,24 @@ export const AIDE: readonly Rubrique[] = [
     "À la manette, à moto, le stick gauche avance ou recule le pilote. Tiré à fond avec les gaz, il lève la roue ; le frein arrière la repose vite.",
     "Freiner fort en braquant allège l'arrière, qui peut partir en glisse. Freinez droit, puis tournez.",
   ] },
+  { titre: "Choisir son niveau d'aide", actions: [], texte: [
+    "Onglet Conduite. Arcade : beaucoup d'adhérence, et la voiture se rattrape presque seule. Accessible : aides actives et un peu de marge, bien pour débuter.",
+    "Réaliste, au départ : adhérence proche du réel, et seulement les aides du vrai modèle. Simulation pure : aucune aide, vous faites tout, embrayage compris.",
+    "Un niveau n'est qu'un point de départ : changez une aide, le réglage devient personnalisé et reste enregistré. Un appui sur un niveau remet ses valeurs.",
+  ] },
+  { titre: "À quoi servent les aides électroniques", actions: [], texte: [
+    "ABS : les roues ne bloquent pas au freinage, vous pouvez freiner fort et encore tourner. Sans lui, relâchez un peu le frein dès que ça crisse.",
+    "Antipatinage (TC) : il réduit le moteur quand les roues motrices patinent. Coupez-le pour glisser aux gaz ou faire patiner les pneus.",
+    "Antidérapage (ESP, voiture) : il freine une seule roue pour empêcher la voiture de partir en travers. Anti-wheeling (moto) : il garde la roue avant au sol.",
+    "Équipement d'origine : une ancienne sans ABS n'en a pas ici non plus, le menu écrit « non équipé ». Décochez la case pour l'avoir quand même.",
+  ] },
+  { titre: "Régler finement la conduite", actions: [], texte: [
+    "Pilotage assisté : à moto, le pilote tient l'équilibre. En voiture, le volant ne braque pas plus que les pneus ne suivent, et il s'aligne presque seul en glisse.",
+    "Rattrapage des glissades : ralentit le départ en tête-à-queue et aide la moto à se redresser. Plus il est bas, plus il faut réagir tôt.",
+    "Adhérence des pneus : 100 % correspond au réel. Vivacité de direction : rapidité du volant ou de la mise sur l'angle. Choc encaissé : vitesse d'un choc sans chute à moto.",
+  ] },
   { titre: "Faire glisser une voiture", actions: [], texte: [
-    "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : la voiture contrebraque un peu pour vous.",
+    "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : les roues avant s'alignent seules.",
     "Un peu vers l'intérieur donne de l'angle, vers l'extérieur en rend. Insister vers l'intérieur finit en tête-à-queue.",
     "Arcade contrebraque pour vous, Accessible et Réaliste retiennent un peu le tête-à-queue, Simulation pure ne pardonne presque rien.",
     "Stick, gaz et frein trop vifs ou trop mous ? Leur douceur se règle dans l'onglet Commandes, partie Manette.",

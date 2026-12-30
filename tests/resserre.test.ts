@@ -8,7 +8,7 @@ const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.012 }) as never, base = { g
 test("sur l'angle : gaz coupés, toute moto resserre ; le frein arrière resserre plus, sans chute ni dérapage", () => {
   for (const f of MOTOS.filter((m, i) => (i % 9 === 0 || m.id === "loup1290") && !m.electrique && m.rapports.length > 3)) {
     const m = new Moto(f), essai = (c: Partial<typeof base>) => {
-      Object.assign(m.aides, NIVEAUX.sport.aides, { boiteAuto: true }); m.placer(0, 0, 0, sol, 20); m.tempAv = m.tempAr = 78; let g = 0.2;
+      Object.assign(m.aides, NIVEAUX.sport.aides, { boiteAuto: true, modeBoite: "sport" }); m.placer(0, 0, 0, sol, 20); m.tempAv = m.tempAr = 78; let g = 0.2;
       for (let i = 0; i < 2200; i++) { g = Math.max(0, Math.min(0.8, g + (20 - m.u) * 0.0006)); m.pas({ ...base, gaz: g } as never, sol); }
       const r0 = m.u / Math.abs(m.lacet), a0 = Math.abs(m.roulis); let glisse = 0;
       for (let i = 0; i < 1000 && !m.chute; i++) { m.pas({ ...base, gaz: g, ...c } as never, sol); glisse = Math.max(glisse, Math.abs(m.derAr)); }

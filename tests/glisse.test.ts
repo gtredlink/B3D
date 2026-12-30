@@ -61,25 +61,15 @@ test("épingle au pas : la caisse est de travers sans que rien ne glisse, et le 
 });
 test("lever le pied en grande courbe ne fait décrocher personne ; les trains arrière réputés vifs prennent de l'angle sans partir", () => {
   for (const id of ["brise", "gt3rs", "gti7", "muscle_v8", "eclair_sr", "eclair_r2", "monolithe", "heritage", "s16", "griffe19"]) for (const [part, max] of [[0.7, 0.09], [0.85, 0.4]]) {
-    const v = new Voiture(voitureParId(id)), u = 25; v.aides = { ...v.aides, ...NIVEAUX.sport.aides, origine: false, antipatinage: false, stabilite: false, boiteAuto: true }; v.tempAv = v.tempAr = 65; v.placer(0, 0, 0, sol, u); let d = 0, pire = 0;
+    const v = new Voiture(voitureParId(id)), u = 25; v.aides = { ...v.aides, ...NIVEAUX.sport.aides, origine: false, antipatinage: false, stabilite: false, boiteAuto: true, modeBoite: "sport" }; v.tempAv = v.tempAr = 65; v.placer(0, 0, 0, sol, u); let d = 0, pire = 0;
     for (let i = 0; i < 6500; i++) { if (i < 4500) d = Math.max(0, Math.min(1, d + (part * v.fiche.pneuAvant.mu * 9.81 * Math.min(1, i / 1500) - v.lacet * v.u) * 0.00015)); else pire = Math.max(pire, Math.abs(v.glisseAr)); v.pas({ ...COMMANDES_NEUTRES, direction: d, gaz: i < 4500 ? Math.max(0, Math.min(0.8, 0.25 + (u - v.u) * 0.3)) : 0 }, sol, 0.001); }
     assert.ok(pire < max, `${id} à ${part * 100} % : ${(pire * 57.3).toFixed(0)}°`);
   }
 });
 test("gaz tenus, coup de stick à fond à toute allure : une traction élargit, elle ne part pas en tête-à-queue", () => {
   for (const id of ["gti7", "s16", "minato", "tarn7_10a", "tarn7_20sw", "tribu"]) for (const kmh of [90, 130]) for (const gaz of [0.2, 0.5]) {
-    const v = new Voiture(voitureParId(id)); v.aides = { ...v.aides, ...NIVEAUX.sport.aides, origine: false, antipatinage: false, stabilite: false, boiteAuto: true }; v.tempAv = v.tempAr = 40; v.placer(0, 0, 0, sol, kmh / 3.6); let d = 0, pire = 0;
+    const v = new Voiture(voitureParId(id)); v.aides = { ...v.aides, ...NIVEAUX.sport.aides, origine: false, antipatinage: false, stabilite: false, boiteAuto: true, modeBoite: "sport" }; v.tempAv = v.tempAr = 40; v.placer(0, 0, 0, sol, kmh / 3.6); let d = 0, pire = 0;
     for (let i = 0; i < 3000; i++) { if (i > 500) d = Math.min(1, d + 0.0067); v.pas({ ...COMMANDES_NEUTRES, direction: d, gaz }, sol, 0.001); pire = Math.max(pire, Math.abs(v.glisseAr)); }
     assert.ok(pire < 0.45, `${id} à ${kmh} km/h, gaz ${gaz} : ${(pire * 57.3).toFixed(0)}°`);
-  }
-});
-test("à l'image, les roues avant suivent le stick en glisse, droites s'il est au milieu ; sans glisse, on voit leur angle réel", () => {
-  for (const id of ["brise_rf", "isar343", "gt3rs", "muscle_v8"]) for (const n of ["arcade", "route", "sport", "simulation"] as const) for (const stick of [0, 0.2, 0.5, 0.9]) for (const sens of [1, -1]) {
-    const v = new Voiture(voitureParId(id)); v.aides = { ...v.aides, ...NIVEAUX[n].aides, origine: false, antipatinage: false, stabilite: false, boiteAuto: true, embrayageAuto: true }; v.tempAv = v.tempAr = 65; v.placer(0, 0, 0, sol, 16); let oppose = 0, saut = 0, avant = 0;
-    for (let i = 0; i < 3500; i++) {
-      if (i === 1000) { v.v = -sens * 7; v.lacet = sens * 0.8; } v.pas({ ...COMMANDES_NEUTRES, direction: sens * stick, gaz: 0.5 }, sol, 0.001);
-      if (i === 990 && Math.abs(v.glisseAr) < 0.04) assert.ok(Math.abs(v.braquageVu - v.braquage) < 0.01, `${id} ${n} : image fausse sans glisse`); if (i > 1250 && v.u > 5) { oppose = Math.min(oppose, sens * v.braquageVu); if (!stick && Math.abs(v.glisseAr) > 0.12) assert.ok(Math.abs(v.braquageVu) < 0.05, `${id} ${n} : stick au milieu, roues à ${(v.braquageVu * 57.3).toFixed(0)}°`); } if (i > 0) saut = Math.max(saut, Math.abs(v.braquageVu - avant)); avant = v.braquageVu;
-    }
-    assert.ok(oppose > -0.03, `${id}, ${n}, stick ${stick} : roues à ${(oppose * 57.3).toFixed(0)}° du mauvais côté`); assert.ok(saut < 0.012, `${id} ${n} : l'image saute de ${saut.toFixed(3)} rad`);
   }
 });

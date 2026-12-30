@@ -2,6 +2,13 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.58 (30 décembre 2026)
+
+- Une première partie commence au niveau Réaliste, et ce niveau enclenche la boîte automatique en mode Route (D). Une partie déjà commencée garde ses réglages ; la boîte manuelle se choisit toujours à part.
+- Aide : trois rubriques expliquent les niveaux d'aide, l'électronique et les réglages fins de la conduite.
+- En glisse, roues et volant montrent de nouveau leur angle réel, comme en 0.1.55 : l'affichage selon la manette de la 0.1.57 est retiré.
+- Boîte automatique : un passage de rapport à double embrayage ne donne plus d'à-coup aux roues, et ne réveille plus l'ABS ni l'antipatinage en conduite normale.
+
 ## 0.1.57 (30 décembre 2026)
 
 - Voiture en glisse : les roues avant et le volant affichés suivent la manette. La conduite ne change pas.

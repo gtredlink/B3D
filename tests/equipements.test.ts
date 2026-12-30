@@ -6,7 +6,7 @@ import { bruitFrein, COUP_ABS, CREUX_ABS, prochainCri } from "../src/audio/frein
 import { doserTouche } from "../src/manette.ts";
 import { temoinsAides } from "../src/temoins.ts";
 import { MOTOS } from "../src/motos.ts";
-import { adopterOrigine, NIVEAUX, suivreAdherence } from "../src/physique/aides.ts";
+import { adopterOrigine, NIVEAU_DEPART, NIVEAUX, suivreAdherence } from "../src/physique/aides.ts";
 import { cadenceAbs, ELECTRONIQUE, electroniqueDe, manquesDe } from "../src/physique/equipements.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { COMMANDES_NEUTRES, type Vehicule } from "../src/physique/vehicule.ts";
@@ -16,7 +16,7 @@ import { VOITURES, voitureParId } from "../src/voitures.ts";
 const plat = (mu = 1) => () => ({ hauteur: 0, mu, roulement: 0.012, eau: mu < 0.8 || undefined }) as { hauteur: number; mu: number; roulement: number };
 const creer = (g: string, id: string, niveau: string, kmh: number, sol = plat()): Vehicule => {
   const v = g === "moto" ? new Moto(MOTOS.find((m) => m.id === id)!) : new Voiture(voitureParId(id));
-  v.aides = { ...NIVEAUX[niveau].aides, boiteAuto: true }; v.placer(0, 0, 0, sol, kmh / 3.6); v.tempAv = v.tempAr = 60; return v;
+  v.aides = { ...NIVEAUX[niveau].aides, boiteAuto: true, modeBoite: niveau === "sport" ? "sport" : NIVEAUX[niveau].aides.modeBoite }; v.placer(0, 0, 0, sol, kmh / 3.6); v.tempAv = v.tempAr = 60; return v;
 };
 const roueAv = (v: Vehicule) => v instanceof Voiture ? v.roues[0].w * v.fiche.rayonRoue : (v as Moto).roueAv * (v as Moto).fiche.rayonAvant;
 /** Freine et rend la part du temps roue avant bloquée, le crissement et le battement moyens, la distance. */
@@ -56,7 +56,7 @@ test("équipement : il ne joue qu'au niveau Réaliste, et l'ancien réglage Réa
   adopterOrigine(a, avant); assert.ok(a.origine && a.stabilite);
   const perso = { ...avant, rattrapage: 0.9 }, b = { ...NIVEAUX.route.aides, ...perso }; adopterOrigine(b, perso); assert.ok(!b.origine && !b.stabilite);
   // Partie de la 0.1.19 en Réaliste : adhérence d'alors, sans équipement d'origine.
-  const vieux = { ...avant, adherence: 1, boiteAuto: false }, c = { ...NIVEAUX.route.aides, ...vieux }; suivreAdherence(c); adopterOrigine(c, vieux); assert.deepEqual({ ...c, modeBoite: "sport" }, NIVEAUX.sport.aides);
+  const vieux = { ...avant, adherence: 1, boiteAuto: false }, c = { ...NIVEAUX.route.aides, ...vieux }; suivreAdherence(c); adopterOrigine(c, vieux); assert.deepEqual({ ...c, boiteAuto: true, modeBoite: "route" }, NIVEAUX.sport.aides); assert.equal(c.boiteAuto, false, "la boîte choisie reste");
 });
 
 for (const mu of [1, 0.65]) test(`freinage à fond, sol ${mu} : l'antiblocage bat sans bloquer ni crisser ; sans lui, les roues bloquent et crissent`, () => {
@@ -212,4 +212,8 @@ test("rond-point pris trop vite, volant à fond : au lever de pied, le pilote re
     }
   }
   assert.deepEqual(rates, []);
+});
+
+test("première partie : niveau Réaliste, boîte automatique", () => {
+  const a = NIVEAUX[NIVEAU_DEPART].aides; assert.equal(NIVEAUX[NIVEAU_DEPART].nom, "Réaliste"); assert.ok(a.boiteAuto && a.embrayageAuto && a.origine); assert.equal(a.modeBoite, "route");
 });

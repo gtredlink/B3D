@@ -106,7 +106,7 @@ import { ALLURES, ConduiteAuto, MODELES_AUTONOMES, NOM_CONDUITE_AUTO } from "./p
 import { Trajet } from "./autonomie.ts";
 import { garderEnergie, PanneauEnergie, rappelerEnergie, type BoutonEnergie } from "./panneauEnergie.ts";
 import { MODES_ENERGIE } from "./physique/energie.ts";
-import { AIDES_EQUIPEMENT, adopterOrigine, separerCabrage, suivreAdherence, NIVEAUX, type Aides } from "./physique/aides.ts";
+import { AIDES_EQUIPEMENT, adopterOrigine, separerCabrage, suivreAdherence, NIVEAU_DEPART, NIVEAUX, type Aides } from "./physique/aides.ts";
 import { cranDe, cransDe, cranSuivant, direCran, mettreCran, relireCrans } from "./physique/crans.ts";
 import { cadenceAbs, manquesDe } from "./physique/equipements.ts";
 import { bruitsTole, oublierChoc, SEUIL_ORGANES, userParChoc } from "./usureChoc.ts";
@@ -274,7 +274,7 @@ function libererUsager(o: Usager) {
 const CLE = "b3d.reglages.1";
 const stockage = (() => { try { return localStorage; } catch { return null; } })();
 const lus: any = lireObjet(stockage, CLE), lusTels = { ...lus };
-const aides: Aides = { ...NIVEAUX.route.aides };
+const aides: Aides = { ...NIVEAUX[NIVEAU_DEPART].aides };
 for (const k of Object.keys(aides) as (keyof Aides)[]) if (typeof lus.aides?.[k] === typeof aides[k]) Object.assign(aides, { [k]: typeof aides[k] === "number" ? borne(lus.aides[k], 0, k === "chocs" ? 30 : 3) : lus.aides[k] });
 if (!(aides.modeBoite in MODES_BOITE)) aides.modeBoite = "route";
 aides.crans = relireCrans(lus.aides?.crans);
@@ -3081,7 +3081,7 @@ function menu() {
     return b;
   };
   suivreBoite();
-  const pareil = (n: string) => (Object.keys(aides) as (keyof Aides)[]).every((k) => k === "modeBoite" || (k === "boiteAuto" && AUTO_DORIGINE.has(v.fiche.id)) || aides[k] === NIVEAUX[n].aides[k]);
+  const pareil = (n: string) => (Object.keys(aides) as (keyof Aides)[]).every((k) => k === "modeBoite" || k === "boiteAuto" || aides[k] === NIVEAUX[n].aides[k]);
   const actuel = Object.keys(NIVEAUX).find(pareil);
 
   /** Véhicule déjà choisi : sa photo au-dessus de son nom. */

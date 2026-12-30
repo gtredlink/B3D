@@ -29,10 +29,12 @@ export interface Aides {
   crans?: Record<string, { antipatinage?: number; stabilite?: number; cabrage?: number }>;
 }
 
+/** Niveau d'une première partie ; une partie commencée garde le sien. */
+export const NIVEAU_DEPART = "sport";
 export const NIVEAUX: Record<string, { nom: string; aides: Aides }> = {
   arcade: { nom: "Arcade", aides: { origine: false, equilibre: true, abs: true, antipatinage: true, cabrage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 1.5, adherence: 1.34, vivacite: 1.25, chocs: 14 } },
   route: { nom: "Accessible", aides: { origine: false, equilibre: true, abs: true, antipatinage: true, cabrage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 1, adherence: 1.13, vivacite: 1, chocs: 7 } },
-  sport: { nom: "Réaliste", aides: { origine: true, equilibre: true, abs: true, antipatinage: true, cabrage: true, stabilite: true, boiteAuto: false, modeBoite: "sport", embrayageAuto: true, rattrapage: 0.4, adherence: 1.04, vivacite: 1, chocs: 4.5 } },
+  sport: { nom: "Réaliste", aides: { origine: true, equilibre: true, abs: true, antipatinage: true, cabrage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 0.4, adherence: 1.04, vivacite: 1, chocs: 4.5 } },
   simulation: { nom: "Simulation pure", aides: { origine: false, equilibre: false, abs: false, antipatinage: false, cabrage: false, stabilite: false, boiteAuto: false, modeBoite: "sport", embrayageAuto: false, rattrapage: 0, adherence: 1, vivacite: 1, chocs: 3.5 } },
 };
 
@@ -47,7 +49,7 @@ export function separerCabrage(aides: Aides, lus: Partial<Aides>) { if (typeof l
 /** Avant la 0.1.20 les niveaux avaient un peu moins d'adhérence : qui jouait avec un niveau tel quel suit le changement, un réglage personnel reste. À appeler avant `adopterOrigine`. */
 export function suivreAdherence(aides: Aides) {
   for (const [n, avant] of [["arcade", 1.3], ["route", 1.08], ["sport", 1]] as const) {
-    const p = NIVEAUX[n].aides, libre = (k: keyof Aides) => k === "adherence" || k === "modeBoite" || k === "origine" || (n === "sport" && k === "stabilite"); // réalistes depuis la 0.1.21
+    const p = NIVEAUX[n].aides, libre = (k: keyof Aides) => k === "adherence" || k === "modeBoite" || k === "origine" || k === "boiteAuto" || (n === "sport" && k === "stabilite"); // réaliste : antidérapage depuis la 0.1.21, boîte automatique depuis la 0.1.58
     if (aides.adherence === avant && (Object.keys(p) as (keyof Aides)[]).every((k) => libre(k) || aides[k] === p[k])) { aides.adherence = p.adherence; return; }
   }
 }

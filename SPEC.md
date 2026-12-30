@@ -40,7 +40,7 @@ Site statique, sans serveur ni compte. Sauvegarde locale, exportable en fichier.
 - C2. Accélération, freinage et vitesse de pointe se comparent aux essais publiés du véhicule d'origine.
 - C3. Les aides électroniques sont celles de l'époque du véhicule ; elles restent muettes en conduite normale.
 - C4. Aucune remise en route automatique après une chute ou un tonneau.
-- C5. Quatre niveaux de glisse. Arcade : la voiture contrebraque seule. Accessible et Réaliste : le stick commande l'effort du volant et le tête-à-queue est freiné, un peu en Réaliste, davantage en Accessible. Simulation pure : volant brut. En glisse, les roues et le volant affichés suivent la manette, même quand la voiture contrebraque un peu.
+- C5. Quatre niveaux de glisse. Arcade : la voiture contrebraque seule. Accessible et Réaliste : le stick commande l'effort du volant et le tête-à-queue est freiné, un peu en Réaliste, davantage en Accessible. Simulation pure : volant brut. En glisse, roues et volant montrent leur angle réel. Niveau de départ : Réaliste, boîte automatique en D.
 - C6. Mêmes calculs pour tous les véhicules et tous les lieux. Une fiche ne se cale que sur une mesure sourcée, jamais sur une impression.
 - C7. La réponse du stick, des gaz et du frein se règle, avec retour aux valeurs conseillées.
 - C8. Le diagnostic n'enregistre qu'à la demande du joueur et n'envoie rien.

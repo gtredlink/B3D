@@ -11,7 +11,7 @@ const creer = (id: string, vit: number, aides: object) => { const v = new Voitur
 
 /** Arrivée à 150, freinage appuyé relâché en entrant dans le virage, volant tourné en un quart de seconde, remise des gaz, volant rouvert. Rend la part du virage où l'antidérapage agit. */
 function virage(id: string, part: number) {
-  const v = creer(id, 150 / 3.6, { ...NIVEAUX.sport.aides, boiteAuto: true }), mu = v.fiche.pneuAvant.mu; let s = -1, cap = 0, n = 0, esp = 0;
+  const v = creer(id, 150 / 3.6, { ...NIVEAUX.sport.aides, boiteAuto: true, modeBoite: "sport" }), mu = v.fiche.pneuAvant.mu; let s = -1, cap = 0, n = 0, esp = 0;
   for (let i = 0; i < 12000; i++) {
     if (s < 0 && v.u < 85 / 3.6) { s = 0; cap = v.cap; } else if (s >= 0) s += 0.001;
     const tourne = v.cap - cap, volant = Math.atan((v.fiche.empattement * 9.81 * mu * part) / (v.u * v.u) + 0.03) / v.butee;
@@ -31,7 +31,7 @@ test("tout le parc : un virage appuyé, pris sur les freins puis rouvert, ne ré
 
 /** Rond-point de 18 m de rayon, roues motrices arrière, antipatinage et antidérapage coupés. « tenu » : volant vers l'intérieur, gaz ouverts, sans rien corriger. « adroit » : contre-braque et dose les gaz avec un dixième de seconde de retard. */
 function rond(id: string, adroit: boolean, niveau: "route" | "sport" | "simulation") {
-  const v = creer(id, 11, { ...NIVEAUX[niveau].aides, origine: false, antipatinage: false, stabilite: false, boiteAuto: true, embrayageAuto: true }), f = v.fiche, a = f.empattement - f.cgArriere, file: number[][] = [];
+  const v = creer(id, 11, { ...NIVEAUX[niveau].aides, origine: false, antipatinage: false, stabilite: false, boiteAuto: true, modeBoite: "sport", embrayageAuto: true }), f = v.fiche, a = f.empattement - f.cgArriere, file: number[][] = [];
   let parti = false, tenu = 0, n = 0, d = 0, gaz = 0.3;
   for (let i = 0; i < 8000; i++) {
     const b = -v.glissade;
