@@ -50,6 +50,20 @@ test("police : laisse passer qui respecte la limite, intercepte un excès, s'arr
   assert.deepEqual(faits, ["ordre", "fenetre"]); assert.equal(p.etat, "attente"); assert.ok(pres > 6.5, `trop près : ${pres.toFixed(1)} m`); assert.ok(Math.abs(p.x - 2) < 0.4, "rangée dans la trace"); assert.ok(p.mesure > 120 && !p.refus);
   p.conclure(); assert.equal(p.etat, "repart");
 });
+test("police : bouger pendant le contrôle l'interrompt, la fenêtre ne s'ouvre qu'à l'arrêt, s'enfuir est un refus", () => {
+  // Arrêt, puis quelques mètres roulés pendant que l'agent marche, puis nouvel arrêt.
+  const mener = (reprise: (t: number) => number, duree: number) => {
+    const p = new Patrouille(() => 0.5); p.poser(poste); const j = { x: 2, z: 300, y: 0, vitesse: 0 }, faits: string[] = []; let t0 = -1;
+    for (let t = 0; t < duree; t += 1 / 60) {
+      if (p.etat === "controle" && t0 < 0) t0 = t;
+      j.vitesse = (t0 >= 0 ? reprise(t - t0) : t < 14 ? 125 : Math.max(0, 125 - (t - 14) * 18)) / 3.6; j.z -= j.vitesse / 60; p.pas(1 / 60, j, () => 80, () => null);
+      if (p.retient && t0 >= 0 && t - t0 > 1) { p.arriver(); if (p.etat === "attente") assert.ok(j.vitesse < 0.6, "fenêtre ouverte en roulant"); } faits.push(...p.evenements.splice(0));
+    }
+    return faits;
+  };
+  assert.deepEqual(mener((t) => (t > 0.5 && t < 2 ? 20 : 0), 50), ["ordre", "bouge", "fenetre"]);
+  assert.deepEqual(mener((t) => Math.min(90, t * 15), 45).slice(0, 3), ["ordre", "bouge", "refus"]);
+});
 test("police : ne pas s'arrêter devient un refus d'obtempérer", () => {
   assert.deepEqual(rouler(() => 150, 170).faits, ["ordre", "refus", "perdu"]);
 });

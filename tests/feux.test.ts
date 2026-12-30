@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEGAGEMENT, etatFeu, ORANGE, VERT } from "../src/carte/feux.ts";
 import { genererMonde } from "../src/carte/mondeProcedural.ts";
-import { TraficReseau } from "../src/trafic.ts";
+import { FEU_GRILLE, TraficReseau } from "../src/trafic.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { VOITURES } from "../src/voitures.ts";
 
@@ -44,6 +44,22 @@ test("aucun conducteur ne franchit un feu rouge et la ville n'est pas bloquée",
   }
   if (process.env.VOIR) console.log({ n: t.usagers.length, passages, grilles, arrets });
   assert.ok(passages > 40, `${passages} passages seulement en 4 min`); assert.equal(grilles, 0); assert.ok(arrets > 20, "personne n'attend au rouge");
+});
+
+test("feu grillé : jamais chez les prudents, tiré une seule fois par feu, et le conducteur désigné passe", () => {
+  const mener = (erreurs: number, duree: number, part?: number) => {
+    const t = new TraficReseau(monde.routes, monde.noeuds) as any, nd = aFeux.find((n) => n.id === 4)!; t.regler?.(60, nd.x, nd.z); t.erreurs = erreurs;
+    const j = new Voiture(VOITURES[0]) as any; j.x = nd.x + 40; j.z = nd.z + 40; const d = t.alea.bind(t); let grilles = 0, brules = 0;
+    if (part !== undefined) { const g = t.grille.bind(t); t.grille = (...a: any[]) => { t.alea = () => part; const r = g(...a); t.alea = d; return r; }; }
+    for (let s = 0; s < duree; s += 1 / 30) {
+      const avant = t.etats.map((e: any, i: number) => ({ r: e.route, sens: t.usagers[i].sens, eng: e.engage, b: e.brule })); t.pas(1 / 30, j);
+      t.etats.forEach((e: any, i: number) => { if (e.brule && !avant[i].b) brules++; if (avant[i].eng || !e.engage || e.sommeil > 0) return; const f = t.noeuds.get(t.noeudFin(avant[i].r, avant[i].sens))?.feux; if (f && etatFeu(f, f.groupes[t.routes[avant[i].r].r.id], t.temps) === "rouge") grilles++; });
+    }
+    return { grilles, brules };
+  };
+  assert.deepEqual(mener(0, 60, 0), { grilles: 0, brules: 0 }, "prudents");
+  const tous = mener(1, 60, 0); assert.ok(tous.brules > 3 && tous.grilles > 0, `désignés ${tous.brules}, passés ${tous.grilles}`);
+  assert.ok(FEU_GRILLE.realistes < 0.005 && FEU_GRILLE.imprudents < 0.02 && FEU_GRILLE.imprudents > FEU_GRILLE.realistes);
 });
 
 test("carrefours : le revêtement relie chaque bras au centre, et l'herbe des abords n'accroche pas comme le bitume", async () => {

@@ -331,6 +331,8 @@ export interface Passage {
   giratoire: boolean;
 }
 
+/** Part des conducteurs qui grillent le feu rouge qu'ils abordent. */
+export const FEU_GRILLE = { realistes: 1 / 500, imprudents: 1 / 80 };
 export type Faute = "distrait" | "priorite" | "ecart" | "vite";
 
 /** Réaction d'humain à ce que fait le joueur : décalage dans la file, allure et coup de frein, le temps du geste. */
@@ -376,6 +378,8 @@ interface EtatReseau {
   ignore: number; ignoreT: number;
   /** Faute de conduite en cours : inattention, refus de priorité, écart de trajectoire, virage pris trop vite. */
   faute: Faute | null; fauteT: number;
+  /** Carrefour dont le feu rouge a déjà fait l'objet d'un tirage, et résultat : ce conducteur le grille. */
+  feuVu?: number; brule?: boolean;
   // Tempérament du conducteur
   allure: number; intervalle: number; douceur: number;
   /** Rapport à la limitation : 1 = la respecte, moins = flâneur, plus = pressé. Sert dès que les conducteurs ne sont plus parfaits. */
@@ -1125,8 +1129,15 @@ export class TraficReseau {
   }
 
   /** L'imprudent accélère à l'orange, et passe parfois au rouge s'il arrive lancé. */
-  private grille(i: number, feu: string, D: number): boolean {
-    const o = this.usagers[i], st = this.etats[i]; if (!this.folie || TYPES[o.type].lourd || o.vit < 5) return false;
+  private grille(i: number, feu: string, D: number, noeud: number): boolean {
+    const o = this.usagers[i], st = this.etats[i];
+    if (st.feuVu !== noeud) { st.brule = false; if (feu !== "rouge") st.feuVu = undefined; }
+    // Un tirage par feu rouge abordé en roulant : presque jamais chez les conducteurs réalistes, un peu plus chez les imprudents, jamais chez les prudents.
+    if (feu === "rouge" && st.feuVu !== noeud && D < 60) {
+      st.feuVu = noeud; if (this.erreurs > 0 && o.vit > 7 && !st.faute && !TYPES[o.type].lourd && this.alea() < FEU_GRILLE.realistes + (FEU_GRILLE.imprudents - FEU_GRILLE.realistes) * this.folie) { st.brule = true; st.faute = "priorite"; st.fauteT = 9; this.fautes++; }
+    }
+    if (st.brule && st.faute === "priorite") return true;
+    if (!this.folie || TYPES[o.type].lourd || o.vit < 5) return false;
     return (feu !== "rouge" && this.fonceur(i) && D < o.vit * 3.2) || (st.faute === "priorite" && D < o.vit * 2.5);
   }
   private force(i: number, noeud: number, D: number): boolean {
@@ -1329,11 +1340,11 @@ export class TraficReseau {
         }
         const feu = this.feuDevant(o, st, noeud), prio = feu ? feu !== "rouge" : this.prioritaire(o, st, noeud, p);
         // Orange : on s'arrête si on le peut sans piler ; sinon on dégage. Rouge : personne ne franchit la ligne.
-        const barre = feu !== null && feu !== "vert" && (D - o.dL > (o.vit * o.vit) / 6.4 || (feu === "rouge" && !st.autorise)) && !this.grille(i, feu, D);
+        const barre = feu !== null && feu !== "vert" && (D - o.dL > (o.vit * o.vit) / 6.4 || (feu === "rouge" && !st.autorise)) && !this.grille(i, feu, D, noeud);
         st.rouge = barre;
         const tenait = st.autorise;
         if (pleineVoie) { /* réglé plus haut */ } else if (barre) { if (st.autorise) { st.autorise = false; this.reserves.get(noeud)?.delete(i); } arret = D - o.dL; }
-        else if (!st.autorise && D - o.dL < (prio ? Math.max(20, o.vit * 5) : 24)) st.autorise = this.demanderPassage(i, noeud, p, j, false, feu !== null) || ((!feu || this.folie > 0) && this.force(i, noeud, D));
+        else if (!st.autorise && D - o.dL < (prio ? Math.max(20, o.vit * 5) : 24)) st.autorise = this.demanderPassage(i, noeud, p, j, false, feu !== null) || ((!feu || this.folie > 0 || Boolean(st.brule)) && this.force(i, noeud, D));
         if (pleineVoie || barre) { /* on attend le vert, ou un créneau */ } else if (!st.autorise) {
           arret = D - o.dL;
           if (!prio) v0 = Math.min(v0, Math.sqrt(6.5 ** 2 + 2 * 1.7 * Math.max(0, D)));

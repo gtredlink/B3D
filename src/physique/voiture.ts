@@ -42,6 +42,8 @@ export interface Roue {
 /** Part de l'adhérence du pneu qu'une pédale à fond atteint à haute vitesse. */
 const MORSURE = 0.88;
 
+/** Temps que met une voiture saine à suivre un coup de volant, s. */
+const RETARD_LACET = 0.1;
 export class Voiture implements Vehicule {
   readonly genre = "voiture";
   fiche: FicheVoiture;
@@ -65,6 +67,8 @@ export class Voiture implements Vehicule {
   tempAv = 50; tempAr = 50;
   accelLong = 0; accelLat = 0;
   absActif = 0; tcActif = 0; frottement = 0; stabActive = 0;
+  /** Lacet demandé au volant, avec le retard normal de la caisse, rad/s. */
+  private lacetSuivi = 0;
   /** Part des gaz laissée par l'antidérapage. */
   private coupeEsp = 1;
   burn = false;
@@ -418,7 +422,7 @@ export class Voiture implements Vehicule {
       secours = melange(secours, borne((lacetVoulu - this.lacet) * f.inertieLacet * 7, -force, force), this.derapage);
     }
     this.transmission(cmd, air, dt);
-    this.stabiliser(cmd);
+    this.stabiliser(cmd, dt);
 
     // --- Intégration (avec appui aérodynamique : 40 % avant / 60 % arrière)
     const appui = f.appuiAero ? 0.5 * air * f.appuiAero * this.u * Math.abs(this.u) : 0;
@@ -479,15 +483,18 @@ export class Voiture implements Vehicule {
 
   /**
    * Antidérapage : compare le lacet mesuré à celui que demandent l'angle du volant et l'allure, borné par l'adhérence, et freine une seule roue pour les
-   * rapprocher. Survirage : roue avant extérieure. Sous-virage : roue arrière intérieure. Dans les deux cas le moteur lève aussi le pied (`rouler`).
+Dans les deux cas le moteur lève aussi le pied (`rouler`).
+   * Une voiture saine suit le volant avec un léger retard : tant que son lacet reste entre la demande d'il y a un instant et celle de maintenant, rien à corriger.
+ Survirage : roue avant extérieure. Sous-virage : roue arrière intérieure. Dans les deux cas le moteur lève aussi le pied (`rouler`).
    */
-  private stabiliser(cmd: Commandes) {
+  private stabiliser(cmd: Commandes, dt: number) {
     for (const r of this.roues) r.frein = 0;
-    this.stabActive = 0;
+    this.stabActive = 0; const suivi = this.lacetSuivi; this.lacetSuivi = this.lacet;
     if (!this.esp || this.u < 6 || this.chute || cmd.freinMain > 0.3 || this.derapage > 0 || (this.jouable && cmd.gaz > 0.65)) return;
     const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.entretien.adherence * this.tenueSol(this.roues[2]);
     const max = (mu * G * this.charge * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + this.sousVirage * this.u * this.u), -max, max);
-    const ecart = this.lacet - voulu, survire = Math.abs(ecart) > 0.06 && ecart * this.lacet > 0;
+    this.lacetSuivi = suivi + (voulu - suivi) * Math.min(1, dt / RETARD_LACET);
+    const ecart = this.lacet - borne(this.lacet, Math.min(voulu, this.lacetSuivi), Math.max(voulu, this.lacetSuivi)), survire = Math.abs(ecart) > 0.06 && ecart * this.lacet > 0;
     const sousvire = !survire && Math.abs(voulu) > 0.12 && ecart * voulu < 0 && Math.abs(ecart) > 0.05 + 0.22 * Math.abs(voulu) ? Math.abs(ecart) - 0.05 - 0.22 * Math.abs(voulu) : 0;
     const glisse = Math.max(0, Math.abs(this.glissade) - 0.09);
     if (sousvire > 0 && glisse < 0.05) {

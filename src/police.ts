@@ -4,7 +4,7 @@ import { franchit } from "./carte/radars.ts";
 import { sanctionner, vitesseRetenue } from "./permis.ts";
 
 export type EtatPatrouille = "loin" | "poste" | "poursuite" | "controle" | "attente" | "repart";
-export type EvenementPolice = "ordre" | "refus" | "perdu" | "fenetre";
+export type EvenementPolice = "ordre" | "refus" | "perdu" | "fenetre" | "bouge";
 export interface Joueur { x: number; z: number; y: number; /** m/s */ vitesse: number }
 /** Seuil d'interception, km/h retenus : les agents laissent passer les petits écarts, que les radars relèvent. */
 export const SEUIL = 10;
@@ -19,11 +19,15 @@ export class Patrouille {
   avant: number;
   evenements: EvenementPolice[] = [];
   private trace: { x: number; z: number; s: number }[] = []; private s = 0; private S = 0; private ecart = 0; private lat = 0; private depart = 0;
+  /** Où le joueur s'est arrêté, et sa vitesse : le contrôle ne se fait que véhicule immobile. */
+  private ax = 0; private az = 0; private vj = 0; private arrete = false;
   private ordre = -1; private fuite = 0; private t = 0; private immobile = 0; private px = NaN; private pz = 0;
   private alea: () => number;
   constructor(alea: () => number = Math.random) { this.alea = alea; this.avant = 1500 + 3000 * alea(); }
 
   get visible() { return this.etat !== "loin"; }
+  /** Contrôle en cours : le véhicule reste freiné tant que le joueur n'accélère pas franchement. */
+  get retient() { return this.etat === "controle" || this.etat === "attente"; }
   get gyro() { return this.etat === "poursuite" || this.etat === "controle" || this.etat === "attente"; }
   get sirene() { return this.etat === "poursuite" && this.vit > 6; }
   /** Sur la chaussée ou tout près : la circulation doit la voir. */
@@ -31,13 +35,13 @@ export class Patrouille {
   private finir() { this.etat = "loin"; this.poste = null; this.vit = 0; this.avant = 4000 + 5000 * this.alea(); this.trace.length = 0; }
   /** Téléportation, changement de monde, option coupée : plus de patrouille. */
   annuler() { if (this.visible) this.finir(); this.px = NaN; this.evenements.length = 0; }
-  poser(p: Poste) { this.etat = "poste"; this.poste = p; this.x = p.px; this.z = p.pz; this.cap = Math.atan2(p.tx, -p.tz); this.vit = 0; this.refus = false; this.ordre = -1; this.freine = false; }
+  poser(p: Poste) { this.etat = "poste"; this.poste = p; this.x = p.px; this.z = p.pz; this.cap = Math.atan2(p.tx, -p.tz); this.vit = 0; this.refus = false; this.ordre = -1; this.freine = this.arrete = false; }
   /** Fin de la verbalisation : les agents remontent en voiture. */
   conclure() { if (this.etat === "attente") { this.etat = "repart"; this.t = 0; } }
 
   /** @param limite limite du lieu, km/h, selon la météo ; @param occupe un usager gêne dans la file, à cette distance devant. */
   pas(dt: number, j: Joueur, limite: (p: Poste) => number, chercher: () => Poste | null, occupe: (x: number, z: number, cap: number) => boolean = () => false) {
-    const ax = Number.isNaN(this.px) ? j.x : this.px, az = Number.isNaN(this.px) ? j.z : this.pz, d = Math.hypot(j.x - ax, j.z - az); this.px = j.x; this.pz = j.z;
+    const ax = Number.isNaN(this.px) ? j.x : this.px, az = Number.isNaN(this.px) ? j.z : this.pz, d = Math.hypot(j.x - ax, j.z - az); this.px = j.x; this.pz = j.z; this.vj = j.vitesse;
     if (d > 25) { this.annuler(); return; } // le joueur a changé d'endroit
     const loin = Math.hypot(j.x - this.x, j.z - this.z);
     if (this.etat === "loin") {
@@ -59,8 +63,8 @@ export class Patrouille {
     this.suivreTrace(j);
     if (this.etat === "controle" || this.etat === "attente") {
       this.t += dt;
-      // Repartir pendant le contrôle, c'est refuser d'obtempérer.
-      if (loin > 26) { this.etat = "poursuite"; this.s = Math.max(this.s, this.S - 60); this.fuite = 0; if (!this.refus) { this.refus = true; this.evenements.push("refus"); } }
+      // Bouger interrompt le contrôle : il reprend du début à l'arrêt suivant. Partir pour de bon, c'est refuser d'obtempérer.
+      if (Math.hypot(j.x - this.ax, j.z - this.az) > 2 || j.vitesse > 1.5) { this.etat = "poursuite"; this.s = Math.max(this.s, this.S - 60); this.fuite = this.immobile = 0; this.arrete = true; this.evenements.push("bouge"); }
       return;
     }
     const reste = Math.min(this.S - this.s, loin), vj = j.vitesse;
@@ -71,14 +75,14 @@ export class Patrouille {
     this.placer(dt);
     if (this.ordre < 0) { this.t += dt; if (reste < 55 && this.vit > 8 || this.t > 6) { this.ordre = 0; this.evenements.push("ordre"); } }
     else if (vj > 8) this.ordre += dt;
-    if (!this.refus && this.ordre > LAISSER) { this.refus = true; this.evenements.push("refus"); }
+    if (!this.refus && (this.ordre > LAISSER || (this.arrete && Math.hypot(j.x - this.ax, j.z - this.az) > 26))) { this.refus = true; this.evenements.push("refus"); }
     if (this.refus) this.fuite += dt;
     if (this.S - this.s > PERDU || this.fuite > POURSUITE) { this.refus = true; this.evenements.push("perdu"); this.finir(); return; }
     this.immobile = vj < 0.6 ? this.immobile + dt : 0;
-    if (this.ordre >= 0 && this.immobile > 0.8 && this.vit < 0.4 && reste < 24) { this.etat = "controle"; this.vit = 0; this.t = 0; }
+    if (this.ordre >= 0 && this.immobile > 0.8 && this.vit < 0.4 && reste < 24) { this.etat = "controle"; this.vit = 0; this.t = 0; this.ax = j.x; this.az = j.z; }
   }
   /** L'agent est à la portière : la fenêtre s'ouvre. */
-  arriver() { if (this.etat === "controle") { this.etat = "attente"; this.evenements.push("fenetre"); } }
+  arriver() { if (this.etat === "controle" && this.vj < 0.6) { this.etat = "attente"; this.evenements.push("fenetre"); } }
   private suivreTrace(j: Joueur) {
     const n = this.trace.at(-1); if (!n) { this.trace.push({ x: j.x, z: j.z, s: this.S }); return; }
     const d = Math.hypot(j.x - n.x, j.z - n.z); if (d < PAS) return;

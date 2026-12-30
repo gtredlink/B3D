@@ -112,7 +112,7 @@ test("antidérapage : il freine l'avant extérieur en survirage, l'arrière int�
     return { roue, ailleurs, max, glissade: Math.abs(v.glissade), v };
   };
   const s = essai(true, false), u = essai(true, true), n = essai(false, true);
-  assert.equal(s.roue, 0, "tête-à-queue à droite : avant gauche"); assert.equal(u.roue, 3, "sous-virage à droite : arrière droite"); assert.equal(s.ailleurs + u.ailleurs, 0); assert.ok(s.max > 0.3 && u.max > 0.1); assert.equal(n.max, 0);
+  assert.equal(s.roue, 0, "tête-à-queue à droite : avant gauche"); assert.equal(u.roue, 3, "sous-virage à droite : arrière droite"); assert.equal(s.ailleurs + u.ailleurs, 0); assert.ok(s.max > 0.3 && u.max > 0.1, `${s.max} ${u.max}`); assert.equal(n.max, 0);
   const etat = (v: Voiture, ms: number) => temoinsAides(v, ms).find((t) => t.nom === "ESP")!; s.v.stabActive = 1;
   assert.deepEqual([0, 110, 220].map((t) => etat(s.v, 11000 + t).allume), [true, false, true].map((x) => (Math.floor(11000 / 110) % 2 === 0) === x)); s.v.aides.stabilite = false; s.v.stabActive = 0; assert.equal(etat(s.v, 20000).etat, "coupe");
 });
@@ -168,4 +168,21 @@ test("lever de pied en courbe : l'arrière d'une vieille traction sportive passe
   };
   for (const id of ["griffe19", "berlinette"]) { const calme = lever(id, 0.6), limite = lever(id, 0.92); assert.ok(calme < 3 && limite > 6 && limite < 25, `${id} : ${calme.toFixed(1)}° puis ${limite.toFixed(1)}°`); }
   for (const id of ["isar343", "kitsune_370", "brise"]) { const x = lever(id, 0.92); assert.ok(x < 5, `${id} : ${x.toFixed(1)}°`); }
+});
+
+test("aides : en conduite normale, aucune voiture ne fait clignoter l'antidérapage, l'antipatinage ou l'ABS", () => {
+  const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }), rates: string[] = [];
+  for (const f of VOITURES) {
+    if (f.kart || f.bus) continue;
+    // Écart d'une file à l'autre à 80 km/h, quart d'accélération latérale : les coups de volant s'enchaînent sans rien forcer.
+    const v = new Voiture(f); v.consoFacteur = 0; v.aides = { ...NIVEAUX.sport.aides }; v.placer(0, 0, 0, sol, 80 / 3.6); let esp = 0, tc = 0, abs = 0;
+    for (let t = 0; t < 4; t += 0.001) {
+      const u = Math.max(5, v.u), d = Math.atan((2.5 * (f.empattement + v.sousVirage * u * u)) / (u * u)) / v.butee;
+      v.pas({ ...COMMANDES_NEUTRES, gaz: v.u < 80 / 3.6 ? 0.3 : 0.08, direction: t < 0.6 ? 0 : t < 1.4 ? d : t < 2.4 ? -d : 0 }, sol, 0.001); esp = Math.max(esp, v.stabActive);
+    }
+    for (let t = 0; t < 1.5; t += 0.001) { v.pas({ ...COMMANDES_NEUTRES, freinAvant: 0.25 }, sol, 0.001); abs = Math.max(abs, v.absActif); }
+    v.placer(0, 0, 0, sol, 30 / 3.6); for (let t = 0; t < 2; t += 0.001) { v.pas({ ...COMMANDES_NEUTRES, gaz: 0.35 }, sol, 0.001); tc = Math.max(tc, v.tcActif); }
+    if (esp > 0.08 || tc > 0.08 || abs > 0.08) rates.push(`${f.id} esp ${esp.toFixed(2)} tc ${tc.toFixed(2)} abs ${abs.toFixed(2)}`);
+  }
+  assert.deepEqual(rates, []);
 });

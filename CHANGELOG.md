@@ -2,6 +2,14 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.47 (30 décembre 2026)
+
+- Antidérapage : il ne s'allume plus en conduite normale. Il prenait pour un dérapage le léger retard d'une voiture qui suit un coup de volant ; il rattrape toujours aussi bien les vrais.
+- Dépanneuse en panne sèche : au choix, un jerricane de 5 litres sur place ou le remorquage jusqu'à la station la plus proche, en plus des garages.
+- Gros dégâts : un bouton « Retour » ramène au choix du garage, et les propositions disent clairement ce que devient l'épave.
+- Contrôle de police : il ne se fait qu'à l'arrêt. La voiture reste freinée ; bouger interrompt le contrôle, s'éloigner devient un refus d'obtempérer.
+- Circulation : il arrive, très rarement, qu'un conducteur grille un feu rouge. Un peu plus souvent chez les imprudents, jamais chez les prudents.
+
 ## 0.1.46 (30 décembre 2026)
 
 - Assurance : un accident où vous n'êtes pas en tort ne coûte plus rien, ni réparation, ni franchise, ni malus, ni dépanneuse. Le jeu regarde qui a percuté qui, les priorités, les feux, le demi-tour et le côté de la route ; en cas de doute, les torts sont partagés.
