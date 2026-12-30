@@ -19,7 +19,7 @@ export const DEFAUT: Record<Action, string[]> = {
   monter: ["KeyE"], descendre: ["KeyQ"], embrayage: ["ShiftLeft"], avance: ["KeyF", "KeyI"], recule: ["KeyR", "KeyK"],
   vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], retenue: ["Digit1"], pedale: ["Digit2"], regul: ["Digit4"], regulMoins: ["Digit5"], regulPlus: ["Digit6"], regulReprise: ["Digit7"], regulEcart: ["Digit8"], voie: ["Period"], autonome: ["KeyZ"], marquer: ["F8"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], recommencer: ["KeyY"], pluie: ["KeyO"], secours: ["Digit3"], gyro: ["Digit9"], bloquer: ["Digit0"], phares: ["KeyX"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], courrier: ["Comma"], menu: ["Escape"],
 };
-const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, carte: 8, menu: 9, boite: 10, recentrer: 11, livraisons: 12, garage: 13, vehicule: 14, phares: 15 };
+const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, carte: 8, menu: 9, boite: 10, recentrer: 11, livraisons: 12, garage: 13, regulReprise: 14, phares: 15 };
 /** Bouton de la grande carte tenu : la croix et X commandent le régulateur. Relâché sans rien d'autre, il ouvre la carte. */
 const AVEC_CARTE: Partial<Record<Action, number>> = { regul: 2, regulPlus: 12, regulMoins: 13, regulReprise: 14, regulEcart: 15, voie: 3, autonome: 11, marquer: 1 };
 const NOMS_PAD = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Vue", "Menu", "L3", "R3", "✛ ↑", "✛ ↓", "✛ ←", "✛ →"];
@@ -50,6 +50,8 @@ export class Entrees {
   geste: Geste | null = null;
   /** Vrai si la manette est le dernier appareil utilisé. */
   auPad = false;
+  /** Bouton de la carte tenu : la croix commande alors le régulateur, dans tout véhicule. */
+  vueTenue = false;
   private choix = new ChoixManette(); private gestes = new GestesMenu(); private etaitMenu = false;
   /** Quand elle est définie, reçoit la prochaine touche (changement de réglage). */
   capture: ((code: string) => void) | null = null;
@@ -130,7 +132,7 @@ export class Entrees {
         this.avant[i] = on;
         if (on) this.auPad = true;
       }
-      const tient = !this.enMenu && (p.boutons[8] ?? 0) > 0.5 ? 1 : 0;
+      const tient = !this.enMenu && (p.boutons[8] ?? 0) > 0.5 ? 1 : 0; this.vueTenue = tient > 0;
       this.padRegul = tient * (Number((p.boutons[12] ?? 0) > 0.5) - Number((p.boutons[13] ?? 0) > 0.5));
       if (Math.abs(p.axes[0] ?? 0) > 0.4 || (p.boutons[7] ?? 0) > 0.3) this.auPad = true;
     } else { this.auPad = false; this.padRegul = 0; }

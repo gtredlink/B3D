@@ -2,6 +2,14 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.61 (30 décembre 2026)
+
+- **Manette** : la flèche gauche rappelle la vitesse du régulateur, ou se cale sur la limite s'il n'y en a pas. Elle ne change plus de véhicule : cela se fait dans le menu.
+- **Taxi** : les clients montent à bord. Ils s'assoient à l'arrière, puis à côté du conducteur, avec chacun sa tête et sa tenue ; les enfants sont plus petits.
+- **Trottoirs** : monter une bordure fait un coup sourd et discret, plus un claquement. Au-delà de 50 km/h, le pneu qui la prend de front éclate ; en biais il se coupe et se vide lentement ; frôlée ou montée vite, elle entame la gomme.
+- **Pression des pneus** : elle baisse très doucement, de 0,1 bar tous les 1 000 km au compteur. Des pneus trop mous s'usent plus vite, tiennent un peu moins bien et font consommer davantage ; un voyant prévient à 0,5 bar de moins. On les regonfle gratuitement en station ; un garage le fait à chaque passage.
+- **Radars fixes** : un de plus sur l'autoroute. La plupart photographient par l'arrière, une fois la voiture passée ; un sur cinq le fait de face, et ne peut pas identifier une moto.
+
 ## 0.1.60 (30 décembre 2026)
 
 - **Devis de préparation** : pièces, pneus, peinture, jantes, livrées et options se choisissent d'abord, se voient sur le véhicule, puis passent par un devis ligne par ligne. Rien n'est monté ni facturé avant votre accord.

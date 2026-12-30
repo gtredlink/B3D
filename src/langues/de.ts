@@ -2479,5 +2479,14 @@ const de: Record<string, string> = {
   "Sans assurance : {0} de dégâts à rembourser à l'autre conducteur": "Ohne Versicherung: {0} Schaden an den anderen Fahrer zu zahlen",
   "Dégâts causés à un autre véhicule": "Schaden an einem anderen Fahrzeug",
   "Vous rouliez sans assurance : le fonds de garantie a payé la victime et vous réclame la somme": "Sie fuhren unversichert: Der Garantiefonds hat das Opfer bezahlt und fordert den Betrag zurück",
+  "Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "Zu schnell? Er blitzt, fast immer von hinten, und der Bußgeldbescheid kommt per Post.",
+  "Un panneau annonce chaque radar fixe. Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "Ein Schild kündigt jeden festen Blitzer an. Zu schnell? Er blitzt, fast immer von hinten, und der Bußgeldbescheid kommt per Post.",
+  "Les pneus perdent un peu de pression avec les kilomètres. Arrêté à la pompe, regonflez-les ; un garage le fait à chaque visite.": "Reifen verlieren mit den Kilometern etwas Druck. An der Zapfsäule können Sie sie aufpumpen; eine Werkstatt tut es bei jedem Besuch.",
+  "Regonfler les pneus": "Reifen aufpumpen",
+  "Regonfler les pneus (G)": "Reifen aufpumpen (G)",
+  "Pneus regonflés : +{0} bar": "Reifen aufgepumpt: +{0} bar",
+  "Pneus sous-gonflés : regonflez-les en station ou au garage": "Reifendruck zu niedrig: an der Tankstelle oder in der Werkstatt aufpumpen",
+  "Un pneu usé à la corde, un burn sans fin ou un trottoir pris de front à plus de 50 km/h font éclater le pneu. De biais, le trottoir le perce : il se vide lentement.": "Abgefahrenes Profil, endloser Burnout oder ein Bordstein frontal über 50 km/h lassen den Reifen platzen. Schräg genommen wird er undicht und verliert langsam Luft.",
+  "Manette : {0}. RT accélère, LT freine, stick gauche dirige et, à moto, avance ou recule le pilote ; tiré à fond avec les gaz, il lève la roue, A frein arrière, LB et RB rapports, Y vue, X repartir, croix : colis, garage, rappel du régulateur, pleins phares. Dans les menus : croix, A valide, B revient.": "Gamepad: {0}. RT Gas, LT Bremse, linker Stick lenkt und verlagert auf dem Motorrad den Fahrer; ganz gezogen mit Gas hebt er das Rad, A Hinterradbremse, LB und RB Gänge, Y Ansicht, X weiterfahren, Steuerkreuz: Pakete, Werkstatt, Tempomat wiederaufnehmen, Fernlicht. In Menüs: Steuerkreuz, A bestätigt, B zurück.",
 };
 export default de;

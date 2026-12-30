@@ -28,6 +28,8 @@ export interface Sol {
    */
   arete?: { d: number; h: number; nx: number; nz: number };
 }
+/** Roue contre une bordure : rang de la roue, vitesse du véhicule, part de cette vitesse droit sur l'arête (m/s) et hauteur de la marche. */
+export interface ToucheBordure { roue: number; vitesse: number; face: number; h: number }
 export type LecteurSol = (x: number, z: number) => Sol;
 
 export interface Commandes {
@@ -63,7 +65,10 @@ export interface Vehicule {
   /** Part de la pédale (ou des leviers) qui freine au plus fort sans bloquer, sur ce sol et à cet instant : [avant, arrière]. */
   readonly freinTenable: readonly [number, number];
   vent: { x: number; z: number };
-  chocSol: number;                 // m/s, montée la plus forte contre une bordure ; à remettre à zéro après lecture
+  chocSol: number;                 // m/s, chute la plus forte de la caisse au sol ; à remettre à zéro après lecture
+  chocBord: number;                // m/s, montée la plus forte d'une roue contre une bordure ; idem
+  /** Roues qui viennent de toucher une bordure : à vider après lecture. */
+  bordures: ToucheBordure[];
   altitudeBase: number;
   x: number; y: number; z: number; cap: number;
   u: number; v: number; vy: number; lacet: number;

@@ -25,7 +25,7 @@ test("permis : récupération, stage, zéro point et nouveau permis probatoire",
 
 const M = MONDES_PRETS[0], carte = construireCarteMonde(genererMonde(M.graine, M.id, M.nom));
 test("radars : quatre sur l'île, éloignés, annoncés dans le bon sens, hors de la chaussée", () => {
-  const R = placerRadars(carte); assert.equal(R.length, 4); assert.deepEqual(R.map((r) => genreRoute(carte.routes.find((q) => q.id === r.route)!)), ["autoroute", "route", "route", "ville"]);
+  const R = placerRadars(carte); assert.equal(R.length, 5); assert.deepEqual(R.map((r) => genreRoute(carte.routes.find((q) => q.id === r.route)!)), ["autoroute", "autoroute", "route", "route", "ville"]); assert.equal(R.filter((r) => r.face).length, 1, "un radar de face pour quatre de dos");
   for (const [i, r] of R.entries()) {
     assert.ok((carte.bordRoute?.(r.px, r.pz) ?? 9) > 0.9, `${r.route} : sur la route`);
     const devant = (r.x - r.panneau.x) * r.panneau.tx + (r.z - r.panneau.z) * r.panneau.tz; assert.ok(devant > 60, `${r.route} : panneau après le radar`);

@@ -7,7 +7,7 @@ import type { RoueAPlat } from "./crevaison.ts";
 import { electroniqueDe } from "./physique/equipements.ts";
 import { equipementDe } from "./physique/regulateur.ts";
 import { PALIER_VOYANT, usureMoteur } from "./surregime.ts";
-import { type Carnet, ELECS, type Elec, LISTE_ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
+import { type Carnet, ELECS, type Elec, FUITE, LISTE_ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
 
 type Genre = "voiture" | "moto";
 /** Électronique présente sur ce modèle : ce qui n'existe pas ne tombe pas en panne. */
@@ -55,7 +55,7 @@ export function voyantsDe(c: Carnet, elecs: readonly Elec[], electrique: boolean
   const l: Voyant[] = elecs.filter((k) => c.elec[k].mal > 0);
   if (moteurTouche || (!electrique && (retard(c, "revision") > 0.1 || c.casse || usureMoteur(c) > PALIER_VOYANT))) l.push("moteur");
   if (retard(c, "freins") > 0.1) l.push("freins");
-  if (c.creve || retard(c, "pneus") > 0.1) l.push("pneus");
+  if (c.creve || retard(c, "pneus") > 0.1 || (c.degonfle ?? 0) >= FUITE.alerte) l.push("pneus");
   if (c.use.revision >= RAPPEL || retard(c, "transmission") > 0 || retard(c, "suspension") > 0) l.push("entretien");
   return l;
 }
@@ -67,6 +67,7 @@ export function direVoyant(c: Carnet, k: Voyant): string {
   const nom = NOMS_VOYANTS[k];
   if (k in ELECS) return panneFranche(c, k) ? `${nom} en panne : ne marche plus. À réparer au garage` : `${nom} : coupures passagères, puis tout remarche. À faire contrôler au garage`;
   if (k === "entretien") return c.use.revision >= 1 ? "Révision en retard : passez au garage" : c.use.revision >= RAPPEL ? "Révision à prévoir : passez bientôt au garage" : "Entretien à faire : passez au garage";
+  if (k === "pneus" && !c.creve && retard(c, "pneus") <= 0.1) return "Pneus sous-gonflés : regonflez-les en station ou au garage";
   return `Voyant allumé : ${nom}. Faites faire un diagnostic au garage`;
 }
 
@@ -140,7 +141,7 @@ export class Pannes {
     } else if (m > 0.1 && i.gaz > 0.15 && calme && h() < 1 - Math.exp((-dt * m) / 22)) { this.coups = 2 + Math.floor(h() * 3); this.coupure = entre(0.05, 0.1, h); }
     E.gaz = this.coups > 0 && this.coupure > 0 ? 0.25 : 1;
     E.ralenti = 1 + (m > 0.1 ? 0.12 * m * (Math.sin(this.t * 3.1) * 0.6 + Math.sin(this.t * 7.7) * 0.4) : 0);
-    E.conso = 1 + 0.2 * m;
+    E.conso = (1 + 0.2 * m) * (1 + 0.03 * (c.degonfle ?? 0));
     // Boîte : passages plus lents ; de temps en temps, un rapport rentre mal et craque.
     const b = i.sansBoite ? 0 : retard(c, "transmission");
     if (i.rapport !== this.rapport) { if (i.rapport > 0 && this.rapport > 0) this.craque = this.dur; this.rapport = i.rapport; this.dur = b > 0.1 && h() < 0.2 * b; }

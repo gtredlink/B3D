@@ -8,9 +8,15 @@ export interface Poste {
   /** Demi-largeur de la chaussée contrôlée, m. */ demi: number;
   /** Pied de l'appareil, ou place de la voiture de police. */ px: number; py: number; pz: number;
 }
-export interface Radar extends Poste { panneau: { x: number; y: number; z: number; tx: number; tz: number } }
-/** Une île de 157 km n'aurait qu'un ou deux radars à la moyenne française ; quatre suffisent pour en croiser. */
-export const RADARS = { autoroute: 1, route: 2, ville: 1 } as const;
+export interface Radar extends Poste {
+  panneau: { x: number; y: number; z: number; tx: number; tz: number };
+  /** Photographie de face : une moto, sans plaque à l'avant, n'y est pas identifiable. */
+  face: boolean;
+}
+/** Plus de trois radars de vitesse fixes sur quatre photographient par l'arrière (Sécurité routière) : ici, quatre sur cinq. */
+const RANG_FACE = (i: number) => i % 5 === 3;
+/** Une île de 157 km n'aurait qu'un ou deux radars à la moyenne française ; cinq suffisent pour en croiser. */
+export const RADARS = { autoroute: 2, route: 2, ville: 1 } as const;
 /** Distance du panneau d'annonce, m. */
 const ANNONCE = { autoroute: 900, route: 400, ville: 180 } as const;
 export type Genre = keyof typeof RADARS;
@@ -61,7 +67,7 @@ export function placerRadars(carte: Carte, densite = 1): Radar[] {
   const total = Math.max(1, Math.round((ordre.length / Math.ceil(densite)) * densite));
   for (const g of ordre.slice(0, total)) {
     const l = tous.filter((p) => genreRoute(par.get(p.route)!) === g).map((p) => ({ p, d: Math.min(9000, ...choix.map((q) => Math.hypot(q.x - p.x, q.z - p.z))) - Math.hypot(p.x, p.z) * 0.6 })).filter((q) => !choix.length || choix.every((c) => Math.hypot(c.x - q.p.x, c.z - q.p.z) > 500)).sort((a, b) => b.d - a.d);
-    for (const { p } of l) { const r = par.get(p.route)!, panneau = annoncer(carte, r, p, ANNONCE[g]); if (panneau) { choix.push({ ...p, panneau }); break; } }
+    for (const { p } of l) { const r = par.get(p.route)!, panneau = annoncer(carte, r, p, ANNONCE[g]); if (panneau) { choix.push({ ...p, panneau, face: RANG_FACE(choix.length) }); break; } }
   }
   return choix;
 }

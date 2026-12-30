@@ -4,6 +4,7 @@
  * Repère : un pneu est crevé tous les 70 000 à 100 000 km, soit une crevaison pour 25 000 km en voiture ; moitié moins sur deux roues.
  */
 import { borne, lisse } from "./physique/maths.ts";
+import type { ToucheBordure } from "./physique/vehicule.ts";
 import type { Carnet } from "./usure.ts";
 
 /** `roue` : avant gauche, avant droit, arrière gauche, arrière droit ; moto : avant 0, arrière 1. `air` de 1 à 0. `jante` et `aile` : abîmées, de 0 à 1. */
@@ -51,6 +52,21 @@ export class SuiviPneus {
     c.creve = { roue: deux ? (arriere ? 1 : 0) : (arriere ? 2 : 0) + (this.h() < 0.5 ? 0 : 1), air: 1, vite, metres: 0, jante: 0, aile: 0 };
     this.chauffe = 0; return vite ? "eclate" as const : "creve" as const;
   }
+}
+/** Bordure de trottoir : à partir de cette allure (km/h), un pneu pris de front éclate ; en biais, il se coupe et se vide lentement. */
+export const VITE_BORDURE = 50;
+const FRONT = 0.5, BIAIS = 0.2; // sinus de l'angle avec la bordure : 30 et 12 degrés
+/** Roue contre une bordure : éclatement, crevaison lente, ou gomme entamée quand on la frôle ou qu'on la monte doucement. */
+export function heurterBordure(c: Carnet, t: ToucheBordure): "eclate" | "creve" | "use" | null {
+  if (t.h < 0.06 || t.vitesse < 1) return null;
+  const angle = t.face / t.vitesse, vite = t.vitesse * 3.6 > VITE_BORDURE;
+  if (vite && angle >= BIAIS) {
+    const eclate = angle >= FRONT; if (c.creve && (!eclate || c.creve.vite)) return null;
+    c.creve = { roue: t.roue, air: 1, vite: eclate, metres: 0, jante: eclate ? 0.1 : 0, aile: 0 }; return eclate ? "eclate" : "creve";
+  }
+  // Au pas, un trottoir ne coûte rien.
+  const u = vite ? 0.05 : 0.06 * lisse(2.5, 12, t.face); if (u <= 0) return null;
+  c.use.pneus += u; return "use";
 }
 /** Ce que la roue à plat change à la conduite : `mou` de 0 (gonflé) à 1 (à plat) ; `jante` : plus de gomme. */
 export interface RoueAPlat { roue: number; mou: number; jante: boolean }

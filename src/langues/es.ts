@@ -2479,5 +2479,14 @@ const es: Record<string, string> = {
   "Sans assurance : {0} de dégâts à rembourser à l'autre conducteur": "Sin seguro: {0} de daños a pagar al otro conductor",
   "Dégâts causés à un autre véhicule": "Daños causados a otro vehículo",
   "Vous rouliez sans assurance : le fonds de garantie a payé la victime et vous réclame la somme": "Conducía sin seguro: el fondo de garantía pagó a la víctima y le reclama la suma",
+  "Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "Si va demasiado rápido, salta el flash, casi siempre por detrás, y la multa llega por correo.",
+  "Un panneau annonce chaque radar fixe. Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "Una señal anuncia cada radar fijo. Si va demasiado rápido, salta el flash, casi siempre por detrás, y la multa llega por correo.",
+  "Les pneus perdent un peu de pression avec les kilomètres. Arrêté à la pompe, regonflez-les ; un garage le fait à chaque visite.": "Los neumáticos pierden algo de presión con los kilómetros. Parado en el surtidor, ínflelos; un taller lo hace en cada visita.",
+  "Regonfler les pneus": "Inflar los neumáticos",
+  "Regonfler les pneus (G)": "Inflar los neumáticos (G)",
+  "Pneus regonflés : +{0} bar": "Neumáticos inflados: +{0} bar",
+  "Pneus sous-gonflés : regonflez-les en station ou au garage": "Neumáticos bajos de presión: ínflelos en una gasolinera o un taller",
+  "Un pneu usé à la corde, un burn sans fin ou un trottoir pris de front à plus de 50 km/h font éclater le pneu. De biais, le trottoir le perce : il se vide lentement.": "Una goma gastada, un burnout sin fin o un bordillo de frente a más de 50 km/h revientan el neumático. De lado, el bordillo lo pincha: se desinfla lentamente.",
+  "Manette : {0}. RT accélère, LT freine, stick gauche dirige et, à moto, avance ou recule le pilote ; tiré à fond avec les gaz, il lève la roue, A frein arrière, LB et RB rapports, Y vue, X repartir, croix : colis, garage, rappel du régulateur, pleins phares. Dans les menus : croix, A valide, B revient.": "Mando: {0}. RT acelera, LT frena, el stick izquierdo dirige y, en moto, adelanta o atrasa al piloto; a fondo hacia atrás con gas, levanta la rueda, A freno trasero, LB y RB marchas, Y vista, X reanudar, cruceta: paquetes, taller, recuperar la velocidad del regulador, largas. En los menús: cruceta, A valida, B vuelve.",
 };
 export default es;

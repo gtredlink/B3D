@@ -50,6 +50,8 @@ export interface Carnet {
   paye?: number; investi?: number;
   /** Mise en circulation, en années ; absente sur une ancienne sauvegarde. */
   annee?: number;
+  /** Pression perdue par les pneus, bar : regonflés en station ou à tout passage au garage. */
+  degonfle?: number;
   /** Usure ajoutée par les chocs, retirée quand on les répare (`usureChoc.ts`). */
   choc?: Partial<Record<Organe, number>>;
   /** Usure du moteur lui-même, 1 = cassé (`surregime.ts`) ; moteur cassé ; part de chaque excès. */
@@ -90,6 +92,7 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
   // Ancienne partie : le moteur a l'âge du compteur.
   c.moteur = o.moteur === undefined ? Math.min(0.45, (0.6 * c.km) / (genre === "moto" ? 130_000 : 380_000)) : bon(o.moteur, 1);
   if (o.creve !== undefined) { o.creve = lireCreve(o.creve); if (!o.creve) delete o.creve; }
+  if (o.degonfle !== undefined) o.degonfle = bon(o.degonfle, FUITE.max);
   if (o.casse !== undefined && o.casse !== true) delete o.casse;
   if (o.causes !== undefined) { const x = (o.causes && typeof o.causes === "object" ? o.causes : {}) as Record<string, unknown>; o.causes = { rupteur: bon(x.rupteur, 9), froid: bon(x.froid, 9), vidange: bon(x.vidange, 9) }; }
   if (o.annee !== undefined && !(typeof o.annee === "number" && o.annee > 1900 && o.annee < 2200)) delete o.annee;
@@ -97,6 +100,11 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
   return { ...o, ...(o.plafond === undefined ? {} : { plafond: c.plafond }), ...(o.sursis === undefined ? {} : { sursis: c.sursis }), km: c.km, moteur: c.moteur, use: { ...use, ...c.use }, elec: { ...elec, ...c.elec } };
 }
 
+/**
+ * Un pneu sain perd environ 0,1 bar par mois, soit un millier de kilomètres pour un conducteur moyen ; un peu plus s'il est vieux.
+ * À 0,5 bar sous la pression conseillée, il dure 20 % de moins.
+ */
+export const FUITE = { barParKm: 0.1 / 1000, max: 1, alerte: 0.5, usure: 0.5 } as const;
 /** Façon de conduire pendant la distance parcourue, chaque valeur de 0 à 1. */
 export interface Conduite { frein: number; regime: number; glisse: number; secousses: number }
 /** Ajoute `metres` parcourus. Conduite coulée : un peu mieux que les intervalles ; conduite sportive : deux à cinq fois plus vite. */
@@ -107,6 +115,7 @@ export function rouler(c: Carnet, metres: number, genre: "voiture" | "moto", foi
   const d = (metres / 1000) * fois, plus: Record<Organe, number> = { revision: 0.7 + 2.2 * a.regime ** 4, pneus: 0.8 + 1.5 * a.glisse + 5 * a.glisse ** 2, freins: 0.55 + 3 * a.frein + 5 * a.frein ** 2, suspension: 0.85 + 2 * a.secousses, transmission: 0.8 + 1.6 * a.regime ** 3 };
   // Mécanique plus ou moins solide : l'écart de fiabilité compte pour moitié sur le moteur et la transmission.
   plus.revision *= 1 + (fiab - 1) / 2; plus.transmission *= 1 + (fiab - 1) / 2;
+  plus.pneus *= 1 + FUITE.usure * (c.degonfle ?? 0); c.degonfle = Math.min(FUITE.max, (c.degonfle ?? 0) + d * FUITE.barParKm * (1 + 0.2 * Math.min(1, c.use.pneus)));
   for (const k of LISTE_ORGANES) c.use[k] = Math.min(3, c.use[k] + (d * plus[k]) / (intervalles?.[k] ?? ORGANES[k][genre]));
 }
 
@@ -129,8 +138,8 @@ export interface Entretien { puissance: number; frein: number; adherence: number
 export const ENTRETIEN_NEUF: Entretien = { puissance: 1, frein: 1, adherence: 1, amorti: 1 };
 /** Aucun effet jusqu'à l'échéance ; ensuite la baisse est progressive et atteint son plafond à deux fois l'intervalle. */
 export function effets(c: Carnet, electrique = false): Entretien {
-  const r = (k: Organe) => Math.min(1, Math.max(0, c.use[k] - 1));
-  return { puissance: (1 - (electrique ? 0 : 0.25) * r("revision")) * (1 - 0.12 * r("transmission")), frein: 1 - 0.3 * r("freins"), adherence: 1 - 0.18 * r("pneus"), amorti: 1 - 0.45 * r("suspension"), mouille: 1 - 0.2 * Math.min(1, c.use.pneus) ** 1.6 };
+  const r = (k: Organe) => Math.min(1, Math.max(0, c.use[k] - 1)), mou = c.degonfle ?? 0;
+  return { puissance: (1 - (electrique ? 0 : 0.25) * r("revision")) * (1 - 0.12 * r("transmission")), frein: 1 - 0.3 * r("freins"), adherence: (1 - 0.18 * r("pneus")) * (1 - 0.08 * mou), amorti: (1 - 0.45 * r("suspension")) * (1 - 0.12 * mou), mouille: 1 - 0.2 * Math.min(1, c.use.pneus) ** 1.6 };
 }
 /** Coût d'une intervention, arrondi à 10 €. */
 export const coutEntretien = (k: Organe, prix: number) => Math.round((ORGANES[k].fixe + ORGANES[k].part * prix) / 10) * 10;

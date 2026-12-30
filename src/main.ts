@@ -26,7 +26,7 @@ import { centreObstacle, chocs, type InfoImpact } from "./chocs.ts";
 import { SystemeDebris } from "./debris.ts";
 import { CircuitFeux, eclaircirVitres } from "./autoMatieres.ts";
 import { estimer } from "./revente.ts";
-import { carnetNeuf, carnetOccasion, decote, ECHELLES, type Echelle, effets as effetsUsure, ENTRETIEN_NEUF, lireEchelle, LISTE_ELECS, LISTE_ORGANES, type Organe, deraper, frottement, rouler } from "./usure.ts";
+import { type Carnet, carnetNeuf, carnetOccasion, decote, ECHELLES, type Echelle, effets as effetsUsure, ENTRETIEN_NEUF, lireEchelle, LISTE_ELECS, LISTE_ORGANES, type Organe, deraper, frottement, rouler } from "./usure.ts";
 import { appliquerImpactDegats, chocMoto, creerDegats, heurterPareBrise, ECLATEMENT_MOTO, enfoncementChoc, feuxTouches, ROBUSTESSE, SEUIL_TOLE, raclerDegats, reparerDegats } from "./degats.ts";
 import { ACTIONS, Entrees, type Action, nomManette } from "./entrees.ts";
 import {
@@ -157,7 +157,7 @@ import { Son } from "./son.ts";
 import { matiereObstacle, type MatiereChoc } from "./audio/froissement.ts";
 import { ravitailler } from "./stations.ts";
 import { contrainte, programmeDe } from "./programmes.ts";
-import { nomRoue, roueAPlat, SuiviPneus } from "./crevaison.ts";
+import { heurterBordure, nomRoue, roueAPlat, SuiviPneus } from "./crevaison.ts";
 import { souffleMoteur, SuiviMoteur } from "./surregime.ts";
 import { Trafic, TraficReseau, TYPES, type Usager } from "./trafic.ts";
 import { CONDUITES_KARTS, NIVEAUX_KARTS, TraficKarts } from "./traficKarts.ts";
@@ -572,12 +572,16 @@ function suivreMoteur(dt: number, m: number, fois: number) {
   if (e === "casse") { son.choc(5, { matiere: "sol" }); entrees.vibrer(0.8, 0.8, temps); garageStore.garderCarnets(); dire("Moteur cassé : la dépanneuse viendra dès l'arrêt", 6); }
 }
 const suiviPneus = new SuiviPneus(); let frotteGomme = 0;
+function annoncerPneu(e: string | null, c: Carnet) {
+  if (e === "eclate") { son.eclater(); entrees.vibrer(0.7, 0.9, temps); }
+  if (e === "eclate" || e === "creve") { garageStore.garderCarnets(); dire(`${e === "eclate" ? "Pneu éclaté" : "Pneu crevé"} (${nomRoue(c.creve!.roue, v === moto)}) : roulez au pas ou appelez la dépanneuse`, 6); }
+}
 /** Crevaison, éclatement, puis jante et aile si l'on insiste. */
 function suivrePneus(dt: number, m: number) {
   if (dt > 0.2 || v.chute) return; const c = garageStore.carnet(v.genre, v.fiche.id), aile = c.creve?.aile ?? 0, terre = lireVu(v.x, v.z).roulement > 0.03;
   const e = suiviPneus.pas(dt, c, { genre: v.genre, metres: m, vitesse: v.vitesse, lateral: v.accelLat, frein: Math.max(pedales.freinAvant, pedales.freinArriere), frotte: frotteGomme * (terre ? 0.2 : 1), arriere: v === moto || voiture.fiche.transmission !== "traction", terre, hasard: calable() && !carteActive.circuit });
-  if (e === "eclate") { son.eclater(); entrees.vibrer(0.7, 0.9, temps); }
-  if (e === "eclate" || e === "creve") { garageStore.garderCarnets(); dire(`${e === "eclate" ? "Pneu éclaté" : "Pneu crevé"} (${nomRoue(c.creve!.roue, v === moto)}) : roulez au pas ou appelez la dépanneuse`, 6); }
+  annoncerPneu(e, c);
+  for (const t of v.bordures.splice(0)) annoncerPneu(heurterBordure(c, t), c);
   if (e === "jante") dire("Vous roulez sur la jante : arrêtez-vous avant d'abîmer la carrosserie", 5);
   // Lambeaux et bas de caisse : la carrosserie du côté de la roue s'abîme à son tour, sans jamais immobiliser.
   if (c.creve && c.creve.aile > aile) { const d = degatsActifs(), x = (c.creve.aile - aile) * 0.22; if (v === moto) d.arriere = Math.min(0.3, d.arriere + x); else if (c.creve.roue % 2) d.droite = Math.max(d.droite, Math.min(0.3, d.droite + x)); else d.gauche = Math.max(d.gauche, Math.min(0.3, d.gauche + x)); d.total = Math.min(1, d.total + x); }
@@ -585,7 +589,7 @@ function suivrePneus(dt: number, m: number) {
 function suivrePannes(dt: number, m: number) {
   if (pannesDe !== v.fiche) { suiviMoteur.oublier(); suiviPneus.oublier(); const p = garageStore.preparation(v.genre, v.fiche.id).pieces; programme = programmeDe(v.genre, v.fiche, p); effortMoteur = contrainte(p); pannesDe = v.fiche; elecs = elecsDe(v.genre, v.fiche.id); pannes.oublier(); }
   const fois = ECHELLES[echelleUsure].fois;
-  if (epreuve || pret || !fois) { v.ennuis = SANS_ENNUI; voyants = []; return; }
+  if (epreuve || pret || !fois) { v.ennuis = SANS_ENNUI; voyants = []; v.bordures.length = 0; return; }
   const c = garageStore.carnet(v.genre, v.fiche.id);
   if (m > 0 && m < 20) vieillir(c, m, v.genre, fois, elecs, Math.random, fiabiliteDe(v.genre, v.fiche.id));
   v.ennuis = pannes.suivre(dt, c, { gaz: pedales.gaz, frein: Math.max(pedales.freinAvant, pedales.freinArriere, pedales.freinMain), lateral: v.accelLat, rapport: v.rapport, electrique: v.electrique, sansBoite: sansEmbrayage(v.fiche), elecs });
@@ -598,7 +602,7 @@ function suivrePannes(dt: number, m: number) {
   // « abs » puis « abs! » : la panne passagère, puis la panne franche, chacune annoncée une fois.
   const etats = voyants.map((k) => (panneFranche(c, k) ? `${k}!` : k)), cle = `${v.fiche.id}:${etats.join()}`;
   if (cle !== voyantsDits && !equipementQuand && temps > equipementFin) {
-    const deja = voyantsDits.startsWith(`${v.fiche.id}:`) ? voyantsDits.slice(v.fiche.id.length + 1).split(",") : [], neufs = voyants.filter((k, i) => !(k === "pneus" && c.creve) && !(k === "moteur" && c.casse) && !deja.includes(etats[i]) && !deja.includes(`${etats[i]}!`)); voyantsDits = cle;
+    const deja = voyantsDits.startsWith(`${v.fiche.id}:`) ? voyantsDits.slice(v.fiche.id.length + 1).split(",") : [], neufs = voyants.filter((k, i) => !(k === "entretien" && c.creve) && !(k === "pneus" && c.creve) && !(k === "moteur" && c.casse) && !deja.includes(etats[i]) && !deja.includes(`${etats[i]}!`)); voyantsDits = cle;
     if (neufs.length) dire(neufs.length === 1 ? direVoyant(c, neufs[0]) : `Voyant allumé : ${neufs.map((k) => NOMS_VOYANTS[k]).join(", ")}. Faites faire un diagnostic au garage`, 5);
   }
 }
@@ -1259,7 +1263,7 @@ function suivreCode(dt: number, jeu: boolean) {
 }
 function suivrePolice(dt: number) {
   const jeu = permisEnJeu(), q = garageStore.permis, bon = carteActive === carteSurveillee; if (!bon) { carteSurveillee = carteActive; police.installer(enExploration ? null : carteActive); }
-  police.pas(Math.min(0.05, dt), v, { radars: jeu && radarsFixes, police: jeu && policeActive && traficActif instanceof TraficReseau, boitier: mode === "carriere" && q.abonne, accidents: tousUsagers.filter((o) => o.libre > 2), usagers: tousUsagers });
+  police.pas(Math.min(0.05, dt), v, { moto: v === moto, radars: jeu && radarsFixes, police: jeu && policeActive && traficActif instanceof TraficReseau, boitier: mode === "carriere" && q.abonne, accidents: tousUsagers.filter((o) => o.libre > 2), usagers: tousUsagers });
   if (traficActif instanceof TraficReseau && police.patrouille.surRoute) traficActif.betes = [...traficActif.betes, police.patrouille];
   suivreCode(Math.min(0.05, dt), jeu); suivreCourrier(Math.min(0.05, dt));
   if (jeu && v.vitesse > 1) {
@@ -2263,6 +2267,9 @@ $("ouvrir-livraisons-menu").onclick = () => basculerLivraisons(true);
 $("liv-rafraichir").onclick = () => { secours.proposer(v, true); livraisons.rafraichirOffres(); rendreLivraisons(); };
 
 // --- Atelier / Garage interactif
+/** Arrêté à la pompe avec des pneus un peu mous : le gonfleur est à côté. */
+let auGonfleur = false;
+function regonfler() { const c = garageStore.carnet(v.genre, v.fiche.id), b = c.degonfle ?? 0; delete c.degonfle; garageStore.garderCarnets(); auGonfleur = false; dire(`Pneus regonflés : +${virgule(b)} bar`, 3); }
 function basculerGarage(ouvrir?: boolean, g?: Garage | null) {
   const etat = ouvrir ?? !garageOuvert;
   // L'atelier remonte le véhicule à l'arrêt : l'ouvrir en roulant annulerait vitesse, saut ou chute.
@@ -2272,6 +2279,9 @@ function basculerGarage(ouvrir?: boolean, g?: Garage | null) {
   if (projet) { const perdu = !etat && lignesDuProjet().length > 0; projet = null; if (perdu) { reconstruireVehiculeActif(); dire("Devis non validé : rien n'a été monté ni facturé", 3); } }
   $("garage").hidden = !etat;
   if (etat) {
+    // Tout atelier remet les pneus à la bonne pression, sans le facturer.
+    const pres = garageProche(v.x, v.z, ateliersPour(carteActive.garages, v.genre));
+    if ((g || (pres && pres.dist <= RAYON_GARAGE)) && !epreuve && !pret && garageStore.carnet(v.genre, v.fiche.id).degonfle) { delete garageStore.carnet(v.genre, v.fiche.id).degonfle; garageStore.garderCarnets(); }
     basculerGrandeCarte(false);
     $("menu").hidden = true;
     $("btn-garage").hidden = true;
@@ -2622,7 +2632,7 @@ function rendreGarage() {
 }
 
 $("fermer-garage").onclick = () => basculerGarage(false);
-$("btn-garage").onclick = () => { if (epave.ouvrir()) return; if (concessionVisitee) entrerConcession(concessionVisitee); else basculerGarage(true); };
+$("btn-garage").onclick = () => { if (epave.ouvrir()) return; if (auGonfleur) regonfler(); else if (concessionVisitee) entrerConcession(concessionVisitee); else basculerGarage(true); };
 $("ouvrir-garage-menu").onclick = () => basculerGarage(true);
 $("garage-reset").onclick = () => {
   const c = garageStore.illimite; choisirAtelier((q) => { Object.assign(q, choixOrigine(q)); }); if (c) dire("Véhicule remis d'origine (pièces achetées conservées)", 2);
@@ -3588,7 +3598,7 @@ addEventListener("beforeunload", garderRoute);
 
 function agir(a: Action) {
   // Croix gauche de la manette : au volant d'un véhicule de secours, elle commande les deux-tons et la lance.
-  const enchaine = a === "vehicule" && entrees.auPad && secoursDe(v) !== null; if (enchaine) a = "secours";
+  const enchaine = a === "regulReprise" && entrees.auPad && !entrees.vueTenue && secoursDe(v) !== null; if (enchaine) a = "secours";
   if (a === "marquer") { marquerReleve(); return; }
   if (a === "pleinEcran") { void entrees.mobile.basculerPleinEcran(); return; }
   if (!$("depannage").hidden) { if (a === "menu" && !$("dep-rester").hidden) $("dep-rester").click(); return; }
@@ -3613,6 +3623,7 @@ function agir(a: Action) {
     return;
   }
   if (a === "garage") {
+    if (auGonfleur && !pause && !garageOuvert) { regonfler(); return; }
     if (garageOuvert) { basculerGarage(false); return; }
     const gp = garageProche(v.x, v.z, ateliersPour(carteActive.garages, v.genre));
     if (!pause && concessionVisitee && v.vitesse < 2) entrerConcession(concessionVisitee);
@@ -4090,14 +4101,11 @@ function avancer(dt: number) {
   // Un choc coupe toutes les aides à la conduite : au conducteur de les remettre.
   if (fort > 1) { const actives = regul.actif || regul.enUrgence || (v === voiture && maintien.type && maintien.voulu && !maintien.choc); regul.arreter(); if (autonome.active) { autonome.couper("choc"); regulAvant = false; annoncerAutonome(); } if (v === voiture) maintien.heurter(); if (actives) dire("Choc : aides à la conduite coupées", 3, "choc", "orange"); }
   if (fort > 0) frolements.choc();
-  if (v.chocSol > 0.8) {
-    // Bordure franchie : coup sourd dans les roues, secousse et vibration.
-    const coup = Math.min(7, v.chocSol * 0.55);
-    if (coup > fort) fort = coup;
-    camera.secouer(borne(v.chocSol / 6, 0.1, 1.2));
-  }
+  // Bordure franchie : coup sourd dans les pneus, sous celui de la caisse qui retombe ou d'un vrai choc.
+  if (v.chocBord > 0.8) { camera.secouer(borne(v.chocBord / 8, 0.08, 0.9)); if (fort <= 0.8 && v.chocSol <= 0.8) { son.bordure(v.chocBord); entrees.vibrer(borne(v.chocBord / 14, 0.15, 0.8), 0.6, temps); } }
+  if (v.chocSol > 0.8) { const coup = Math.min(7, v.chocSol * 0.55); if (coup > fort) fort = coup; camera.secouer(borne(v.chocSol / 6, 0.1, 1.2)); }
   const fortSol = v.chocSol > 0.8 ? Math.min(7, v.chocSol * 0.55) : 0;
-  v.chocSol = 0;
+  v.chocSol = v.chocBord = 0;
   if (fort > 0.8) {
     son.choc(fort, enKart ? (fort < 2.4 && v.vitesse > 4 && fort !== fortSol ? "eraflure" : "plastique") : fort === fortSol ? { matiere: "sol" } : { matiere: chocMatiere, glisse: chocGlisse, verre: chocVerre });
     entrees.vibrer(borne(fort / 12, 0.2, 1), 1, temps);
@@ -4201,11 +4209,12 @@ function avancer(dt: number) {
     son.pompe(false);
   }
 
+  auGonfleur = rav.enZone && v.vitesse < 0.8 && !epreuve && !pret && ECHELLES[echelleUsure].fois > 0 && (garageStore.carnet(v.genre, v.fiche.id).degonfle ?? 0) >= 0.1 && !garageStore.carnet(v.genre, v.fiche.id).creve;
   suivreConcession(dt); suivreArrivee(dt, cmd.gaz); suivreCarriere(dt);
   // Détection de la baie de garage pour bouton tactile
   const gpProche = garageProche(v.x, v.z, ateliersPour(carteActive.garages, v.genre));
-  const doigt = entrees.mobile.actif, invite = concessionVisitee ? (doigt ? "Voir les modèles" : "Voir les modèles (G)") : carteActive.circuit ? (doigt ? "Entrer aux stands" : "Entrer aux stands (G)") : doigt ? "Entrer au garage" : "Entrer au garage (G)"; if ($("btn-garage").dataset.texte !== invite) $("btn-garage").textContent = $("btn-garage").dataset.texte = invite;
-  $("btn-garage").hidden = !((concessionVisitee || (gpProche && gpProche.dist <= RAYON_GARAGE)) && !pause && !carteOuverte && !garageOuvert && !livraisonsOuvertes);
+  const doigt = entrees.mobile.actif, invite = auGonfleur ? (doigt ? "Regonfler les pneus" : "Regonfler les pneus (G)") : concessionVisitee ? (doigt ? "Voir les modèles" : "Voir les modèles (G)") : carteActive.circuit ? (doigt ? "Entrer aux stands" : "Entrer aux stands (G)") : doigt ? "Entrer au garage" : "Entrer au garage (G)"; if ($("btn-garage").dataset.texte !== invite) $("btn-garage").textContent = $("btn-garage").dataset.texte = invite;
+  $("btn-garage").hidden = !((auGonfleur || concessionVisitee || (gpProche && gpProche.dist <= RAYON_GARAGE)) && !pause && !carteOuverte && !garageOuvert && !livraisonsOuvertes);
 
   // Mise à jour des missions de livraison (prise auto & livraison auto à basse vitesse)
   v.masseCargaison = (epreuve ? epreuve.s.charge ?? 0 : enService() ? 0 : livraisons.masseTotaleEnCours()) + secours.masse(v) + bus.masse();
@@ -4287,7 +4296,7 @@ function image(t: number) {
     modeleVoiture.suivre(voiture, freine && voiture.rapport >= 0, camera.interieure);
     modeleVoiture.clignoter(v === voiture && temps % 0.7 < 0.38 ? (regul.detresse || autonome.detresse ? 2 : autonome.active ? autonome.clignotant : 0) : 0);
     eclaircirVitres(camera.interieure);
-    modeleVoiture.taxiOccupe(livraisons.actives.some((m) => m.statut === "en_cours" && estTaxi(m)));
+    const course = livraisons.actives.find((m) => m.statut === "en_cours" && estTaxi(m)); modeleVoiture.taxiOccupe(Boolean(course)); modeleVoiture.transporter(course);
   }
   ombreMoto.mesh.visible = v === moto && !epave.absent;
   ombreVoiture.mesh.visible = v === voiture && !epave.absent;
@@ -4390,7 +4399,7 @@ function image(t: number) {
   if ((telemetrie += dt) > 0.1) {
     telemetrie = 0;
     $("manette").textContent = entrees.manette
-      ? `Manette : ${entrees.manette}. ${entrees.manetteStandard ? "RT accélère, LT freine, stick gauche dirige et, à moto, avance ou recule le pilote ; tiré à fond avec les gaz, il lève la roue, A frein arrière, LB et RB rapports, Y vue, X repartir, croix : colis, garage, véhicule, pleins phares. Dans les menus : croix, A valide, B revient." : "Disposition inconnue de ce navigateur : essayez Chrome."}`
+      ? `Manette : ${entrees.manette}. ${entrees.manetteStandard ? "RT accélère, LT freine, stick gauche dirige et, à moto, avance ou recule le pilote ; tiré à fond avec les gaz, il lève la roue, A frein arrière, LB et RB rapports, Y vue, X repartir, croix : colis, garage, rappel du régulateur, pleins phares. Dans les menus : croix, A valide, B revient." : "Disposition inconnue de ce navigateur : essayez Chrome."}`
       : "Aucune manette détectée. Appuyez sur un de ses boutons. Steam Deck : ajoutez le navigateur à Steam comme jeu non Steam, lancez-le depuis Steam et choisissez la disposition « Manette » (Gamepad), sinon les boutons imitent le clavier et la souris.";
     if (!$("mesures").hidden) $("mesures").textContent = [
       `Images/s          ${ips.toFixed(0)}   (${rendu.largeur} × ${rendu.hauteur})`,

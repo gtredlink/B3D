@@ -30,7 +30,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Police et radars", actions: ["menu"], texte: [
     "En mode carrière, l'onglet Partie active les radars fixes et la police, ensemble ou séparément, et les coupe quand vous voulez. Les deux coupés, il n'y a plus de permis à points.",
-    "Un panneau annonce chaque radar fixe. Trop vite, il flashe et l'avis d'amende arrive par courrier.",
+    "Un panneau annonce chaque radar fixe. Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.",
     "Gyrophare bleu derrière vous : ralentissez, rangez-vous et restez à l'arrêt. Fuir coûte six points et une forte amende.",
     "À 50 km/h de trop ou après une fuite, le véhicule part en fourrière. En récidive, il est confisqué, sauf si c'est votre dernier.",
   ] },
@@ -63,7 +63,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Ménager le moteur et les pneus", actions: [], texte: [
     "Un rupteur tenu longtemps, un moteur poussé à froid ou une vidange oubliée usent le moteur : il cliquette, cogne, puis casse.",
     "Une préparation poussée rapproche les vidanges ; l'atelier l'annonce avant l'achat.",
-    "Un pneu usé à la corde ou un burn sans fin finit par éclater. Très rarement, un pneu crève tout seul.",
+    "Un pneu usé à la corde, un burn sans fin ou un trottoir pris de front à plus de 50 km/h font éclater le pneu. De biais, le trottoir le perce : il se vide lentement.",
     "Arrêtez-vous vite : seul le pneu est à changer. En roulant à plat, la jante puis l'aile y passent.",
   ] },
   { titre: "Choisir ses pneus", actions: ["garage"], texte: [
@@ -74,6 +74,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Carburant et recharge", actions: [], texte: [
     "Arrêtez-vous à une pompe ou à une borne : le plein se fait tout seul, sans rien réparer. La station la plus proche est indiquée sous la mini-carte.",
+    "Les pneus perdent un peu de pression avec les kilomètres. Arrêté à la pompe, regonflez-les ; un garage le fait à chaque visite.",
     "Rouler calmement économise beaucoup : le compteur affiche la consommation et l'autonomie.",
   ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [

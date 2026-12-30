@@ -65,7 +65,7 @@ const EMPORT_BASE_VOITURE: Record<string, EmportBase> = {
 };
 
 /** Places passagers des voitures à deux places ; les autres en ont quatre, une moto une seule. */
-const PASSAGERS_VOITURE: Record<string, number> = { supercar: 1, gt3rs: 1 };
+const PASSAGERS_VOITURE: Record<string, number> = { supercar: 1, gt3rs: 1, groupeb: 1, riviera: 1 };
 
 const MUL_POIDS_EMPORT = [1, 1.35, 1.75, 2.25] as const;
 

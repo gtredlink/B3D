@@ -23,7 +23,7 @@ import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
 import { Pilote, amortiDirection } from "./pilote.ts";
 import { effetGlissade, effetTemperature, forcePneu, type Effort } from "./pneu.ts";
 import { COIN_MOTO } from "./collisions.ts";
-import { COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, type Sol, type Vehicule } from "./vehicule.ts";
+import { type ToucheBordure, COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, type Sol, type Vehicule } from "./vehicule.ts";
 
 export { COMMANDES_NEUTRES, PAS, type Commandes, type LecteurSol, type Sol };
 
@@ -114,7 +114,7 @@ export class Moto implements Vehicule {
   private limite = 0.8;         // inclinaison que l'adhérence du moment permet de tenir
   private pilote: Pilote;
   /** Vitesse de montée (m/s) la plus forte contre une bordure depuis la dernière lecture. */
-  chocSol = 0;
+  chocSol = 0; chocBord = 0; bordures: ToucheBordure[] = []; private surArete = [false, false];
   private boite = new BoiteAuto();
   private dtBoite = 0;
   private ratioCvt = 1;
@@ -281,7 +281,12 @@ export class Moto implements Vehicule {
     const arAv = monterArete(this.solAv, f.rayonAvant, sc, cc), arAr = monterArete(this.solAr, f.rayonArriere, sc, cc);
     if (arAv.hauteur > 0) this.solAv = { ...this.solAv, hauteur: this.solAv.hauteur + arAv.hauteur };
     if (arAr.hauteur > 0) this.solAr = { ...this.solAr, hauteur: this.solAr.hauteur + arAr.hauteur };
-    this.chocSol = Math.max(this.chocSol, this.u * arAv.long + this.v * arAv.lat, this.u * arAr.long + this.v * arAr.lat);
+    for (const [i, ar, bord] of [[0, arAv, this.solAv.arete], [1, arAr, this.solAr.arete]] as const) {
+      const touche = ar.hauteur > 0 && Boolean(bord);
+      if (touche && !this.surArete[i] && bord && this.bordures.length < 8) this.bordures.push({ roue: i, vitesse: this.vitesse, face: Math.abs(this.u * (sc * bord.nx - cc * bord.nz) + this.v * (cc * bord.nx + sc * bord.nz)), h: bord.h });
+      this.surArete[i] = touche;
+    }
+    this.chocBord = Math.max(this.chocBord, this.u * arAv.long + this.v * arAv.lat, this.u * arAr.long + this.v * arAr.lat);
     this.penteLong = Math.atan2(this.solAv.hauteur - this.solAr.hauteur, bras.av + bras.ar);
     const e = 0.35;
     this.devers = Math.atan2(

@@ -640,6 +640,7 @@ export class GestionnaireGarage {
     else if (e) c.elec[e] = { use: 0, mal: 0 }; else { c.use[organe as Organe] = 0; delete c.choc?.[organe as Organe]; }
     if (organe === "revision" || organe === "moteur") { delete c.sursis; delete c.cale; }
     if (prix > 0) c.investi = (c.investi ?? 0) + prix;
+    delete c.degonfle;
     this.sauver();
     return { ok: true };
   }

@@ -2479,5 +2479,14 @@ const en: Record<string, string> = {
   "Sans assurance : {0} de dégâts à rembourser à l'autre conducteur": "No insurance: {0} of damage to repay to the other driver",
   "Dégâts causés à un autre véhicule": "Damage caused to another vehicle",
   "Vous rouliez sans assurance : le fonds de garantie a payé la victime et vous réclame la somme": "You were driving uninsured: the guarantee fund paid the victim and is claiming the money back",
+  "Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "Too fast and it flashes, nearly always from behind; the fine arrives by mail.",
+  "Un panneau annonce chaque radar fixe. Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "A sign announces every fixed speed camera. Too fast and it flashes, nearly always from behind; the fine arrives by mail.",
+  "Les pneus perdent un peu de pression avec les kilomètres. Arrêté à la pompe, regonflez-les ; un garage le fait à chaque visite.": "Tyres slowly lose pressure as you drive. Stop at a pump to inflate them; a garage does it at every visit.",
+  "Regonfler les pneus": "Inflate the tyres",
+  "Regonfler les pneus (G)": "Inflate the tyres (G)",
+  "Pneus regonflés : +{0} bar": "Tyres inflated: +{0} bar",
+  "Pneus sous-gonflés : regonflez-les en station ou au garage": "Tyres underinflated: inflate them at a station or garage",
+  "Un pneu usé à la corde, un burn sans fin ou un trottoir pris de front à plus de 50 km/h font éclater le pneu. De biais, le trottoir le perce : il se vide lentement.": "Bald tread, an endless burnout or a kerb hit head-on above 50 km/h bursts the tyre. At an angle, the kerb punctures it: it slowly goes flat.",
+  "Manette : {0}. RT accélère, LT freine, stick gauche dirige et, à moto, avance ou recule le pilote ; tiré à fond avec les gaz, il lève la roue, A frein arrière, LB et RB rapports, Y vue, X repartir, croix : colis, garage, rappel du régulateur, pleins phares. Dans les menus : croix, A valide, B revient.": "Gamepad: {0}. RT accelerates, LT brakes, left stick steers and, on a bike, moves the rider forward or back; fully pulled with throttle, it lifts the wheel, A rear brake, LB and RB gears, Y view, X restart, D-pad: parcels, garage, cruise control resume, high beams. In menus: D-pad, A confirms, B goes back.",
 };
 export default en;

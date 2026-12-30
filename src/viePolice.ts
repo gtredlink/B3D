@@ -63,7 +63,7 @@ export class ViePolice {
     for (const r of this.radars) {
       const a = new THREE.Group(); a.position.set(r.px, r.py, r.pz); a.rotation.y = -Math.atan2(r.tx, -r.tz);
       // Repère de la route : +z est du côté d'où l'on arrive.
-      boite(a, gris, 0.5, 0.12, 0.5, 0.06); boite(a, gris, 0.34, 0.95, 0.3, 0.55); boite(a, gris, 0.66, 0.72, 0.56, 1.36); boite(a, jaune, 0.67, 0.07, 0.57, 1.04); boite(a, noir, 0.46, 0.36, 0.02, 1.42, 0.285); g.add(a);
+      boite(a, gris, 0.5, 0.12, 0.5, 0.06); boite(a, gris, 0.34, 0.95, 0.3, 0.55); boite(a, gris, 0.66, 0.72, 0.56, 1.36); boite(a, jaune, 0.67, 0.07, 0.57, 1.04); boite(a, noir, 0.46, 0.36, 0.02, 1.42, r.face ? 0.285 : -0.285); g.add(a); // de dos, l'objectif regarde les véhicules qui s'éloignent
       const p = new THREE.Group(), q = r.panneau; p.position.set(q.x, q.y, q.z); p.rotation.y = -Math.atan2(q.tx, -q.tz);
       const mat2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.9, 8), gris); mat2.position.y = 1.45; mat2.castShadow = true; p.add(mat2); boite(p, gris, 0.92, 0.92, 0.03, 2.5, 0.045);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), face); f.position.set(0, 2.5, 0.062); p.add(f); g.add(p);
@@ -90,11 +90,11 @@ export class ViePolice {
     const p = this.patrouille, b = this.boite; if (b?.forme === "boite" && p.visible && p.vit < 4 && Math.hypot(p.x - x, p.z - z) < 14) (r ??= [...l]).push(b);
     return r ?? l;
   }
-  pas(dt: number, j: JoueurPolice, o: { radars: boolean; police: boolean; boitier: boolean; accidents: readonly { x: number; z: number }[]; usagers: readonly { x: number; z: number }[]; alea?: () => number }) {
+  pas(dt: number, j: JoueurPolice, o: { moto: boolean; radars: boolean; police: boolean; boitier: boolean; accidents: readonly { x: number; z: number }[]; usagers: readonly { x: number; z: number }[]; alea?: () => number }) {
     if (!this.carte) return;
     if (o.radars !== Boolean(this.decor)) { if (o.radars) this.poserRadars(); else this.retirerRadars(); }
     if (!Number.isNaN(this.ax) && Math.hypot(j.x - this.ax, j.z - this.az) < 12) for (const r of this.radars) if (franchit(r, this.ax, this.az, j.x, j.z, j.y)) {
-      const k = j.vitesse * 3.6, l = this.c.limite(r); if (this.eclair <= 0 && k * (k > 100 ? 0.95 : 1) - (k > 100 ? 0 : 5) >= l + 1) { this.eclair = 0.35; this.lueur!.position.set(r.px, r.py + 1.6, r.pz); this.c.flasher(k, l); }
+      const k = j.vitesse * 3.6, l = this.c.limite(r); if (this.eclair <= 0 && !(r.face && o.moto) && k * (k > 100 ? 0.95 : 1) - (k > 100 ? 0 : 5) >= l + 1) { this.eclair = 0.35; this.lueur!.position.set(r.px, r.py + 1.6, r.pz); this.c.flasher(k, l); }
     }
     this.ax = j.x; this.az = j.z; this.eclair -= dt;
     const p = this.patrouille;

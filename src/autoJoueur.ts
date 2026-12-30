@@ -8,6 +8,7 @@ import { fondre } from "./motoFondue.ts";
 import { matiereMoto } from "./motoFormes.ts";
 import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
 import { Conducteur } from "./autoConducteur.ts";
+import { enfantsDe, geoClients } from "./passagers.ts";
 import { habitacle, type Habitacle, ZERO_PUISSANCE } from "./autoHabitacle.ts";
 import { crete } from "./voituresReglages.ts";
 import { FlammesEchappement } from "./flammes.ts";
@@ -92,7 +93,8 @@ export class ModeleVoiture {
   private zMid: number;
   private roues: { pivot: THREE.Group; roue: THREE.Mesh; x: number; z: number }[] = [];
   private feux: THREE.Mesh | null = null; private clignos: (THREE.Mesh | null)[] = [null, null];
-  private conducteur: Conducteur; get occupants(): THREE.Object3D[] { return this.mannequin ? [this.conducteur.racine, this.mannequin] : [this.conducteur.racine]; }
+  private conducteur: Conducteur; get occupants(): THREE.Object3D[] { return [this.conducteur.racine, this.mannequin, this.clients].filter((o) => o !== null); }
+  private clients: THREE.Mesh | null = null; private course = ""; private asseoir: (n: number, graine: number, enfants: number) => THREE.BufferGeometry | null;
   private volantRepos = new THREE.Vector3(); private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = []; private jauge = 0; private numerique: CompteurNumerique | null = null;
   corpsMesh: THREE.Mesh;
   private get corps() { return this.corpsMesh; }
@@ -189,6 +191,7 @@ export class ModeleVoiture {
     this.volant.position.copy(h.posVolant); this.volantRepos = this.volant.position.clone(); this.volant.rotation.x = -h.inclVolant;
     maille(h.volant, OPAQUE, this.volant, false);
     this.corpsGroupe.add(this.volant);
+    this.asseoir = (n, graine, enfants) => geoClients(ca, h, f.passagers ?? places - 1, n, graine, enfants);
     this.conducteur = new Conducteur(h); this.conducteur.racine.userData.habitacle = true; this.corpsGroupe.add(this.conducteur.racine);
     c.userData.hauteur = vis.hauteur;
     // Vue capot : juste devant le pare-brise, 20 cm au-dessus de la tôle, quelle que soit la hauteur de la voiture.
@@ -257,6 +260,15 @@ export class ModeleVoiture {
   }
   /** Lumineux de taxi : vert libre, rouge occupé. */
   taxiOccupe(v: boolean) { if (this.lumineux) this.lumineux.material = v ? OCCUPE : LIBRE; }
+  /** Clients à bord : assis à la prise en charge, partis à la dépose. */
+  transporter(m: { id: string; titre: string; passagers: number } | undefined) {
+    const cle = m ? `${m.id}/${m.titre}` : ""; if (cle === this.course) return;
+    this.course = cle; if (this.clients) { this.corpsGroupe.remove(this.clients); this.clients.geometry.dispose(); this.clients = null; }
+    if (!m) return;
+    let n = 17; for (const c of cle) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0;
+    const g = this.asseoir(m.passagers, n, enfantsDe(m.titre, m.passagers)); if (!g) return;
+    this.clients = new THREE.Mesh(g, OPAQUE); this.clients.castShadow = this.clients.receiveShadow = true; this.clients.userData.habitacle = true; this.corpsGroupe.add(this.clients);
+  }
 
   /** Pièces encore en place, prêtes à être projetées : `creer()` rend une copie détachée, orientée et placée en coordonnées monde. */
   pieces(): PieceDetachable[] {
@@ -383,6 +395,7 @@ export class ModeleVoiture {
       // Plaqué contre son dossier et tassé, d'autant plus que l'habitacle a cédé.
       const k = fort ? Math.min(1, 0.35 + (t!.pire - CHOC_CONDUCTEUR) * 1.3) : 0, m = this.mannequin, zD = p.z + 0.72, yA = p.y - 0.42;
       m.visible = fort && !interieur; m.scale.set(1 + 0.12 * k, 1 - 0.24 * k, 1 - 0.42 * k); m.position.set(-p.x * 0.12 * k, yA * 0.24 * k, zD * 0.42 * k);
+      if (this.clients) { this.clients.scale.copy(m.scale); this.clients.position.set(0, m.position.y, m.position.z); }
     }
     if (interieur) {
       const angle = (x: number) => 3.93 - Math.min(1.02, Math.max(0, x)) * 4.71;

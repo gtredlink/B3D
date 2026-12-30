@@ -206,7 +206,7 @@ test("manette : Vue tenue commande le régulateur, relâchée seule elle ouvre l
   const e = new Entrees(mobile as never), poser = (...b: number[]) => { pad.timestamp++; pad.buttons.forEach((x, i) => { x.value = b.includes(i) ? 1 : 0; x.pressed = b.includes(i); }); e.lire(DT, true); return e.appuis(); };
   poser(); assert.deepEqual(poser(8), []); assert.deepEqual(poser(), ["carte"]);
   poser(8); assert.deepEqual(poser(8, 2), ["regul"]); assert.deepEqual(poser(8, 12), []); assert.equal(e.sensRegul, 1); assert.deepEqual(poser(8, 13), []); assert.equal(e.sensRegul, -1);
-  assert.deepEqual(poser(8, 14), ["regulReprise"]); assert.deepEqual(poser(8, 15), ["regulEcart"]); assert.deepEqual(poser(), []); assert.deepEqual(poser(12), ["livraisons"]); assert.equal(e.sensRegul, 0);
+  assert.deepEqual(poser(8, 14), ["regulReprise"]); assert.deepEqual(poser(8, 15), ["regulEcart"]); assert.deepEqual(poser(), []); assert.deepEqual(poser(12), ["livraisons"]); poser(); assert.deepEqual(poser(14), ["regulReprise"], "croix gauche seule : rappel du régulateur, jamais un changement de véhicule"); assert.equal(e.sensRegul, 0);
 });
 
 /** Tour de piste en courbe régulière, relevée vers l'intérieur : le conducteur tient la trajectoire, le régulateur tient l'allure. Rend sa coupure, ou "". */

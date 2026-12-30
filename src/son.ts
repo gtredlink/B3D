@@ -438,6 +438,18 @@ export class Son {
     s.connect(f).connect(g).connect(this.dehors); s.start();
   }
 
+  private derniereBordure = -1e9;
+  /** Roue qui monte une bordure : un « boum » étouffé par la gomme et la suspension, sans rien d'aigu. */
+  bordure(montee: number) {
+    const c = this.ctx, now = performance.now(); if (!c || this.muet || now - this.derniereBordure < 90) return;
+    const l = this.bruitDe(cleChoc("sol", 0, false, false)); if (!l) return; this.derniereBordure = now;
+    const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), f2 = c.createBiquadFilter();
+    s.buffer = l[Math.floor(Math.random() * l.length)]; s.playbackRate.value = 0.72 + Math.random() * 0.08;
+    f.type = f2.type = "lowpass"; f.frequency.value = f2.frequency.value = 260 + 200 * borne(montee / 10, 0, 1);
+    g.gain.value = 0.14 + 0.24 * borne(montee / 10, 0, 1);
+    s.onended = () => g.disconnect(); s.connect(f).connect(f2).connect(g).connect(this.dehors); s.start();
+  }
+
   /** Petit tintement d'éclats de verre isolé (éclatement d'une vitre). */
   verre(intensite = 0.6) {
     if (!this.ctx || this.muet || this.voixChocs >= MAX_VOIX_CHOCS) return;

@@ -17,7 +17,7 @@ import { cransDe, liberte } from "./crans.ts";
 import { electroniqueDe } from "./equipements.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
 import { effetGlissade, effetTemperature, forcePneu, S_SOMMET, tenueMouillee, type Effort } from "./pneu.ts";
-import { COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, type Sol, type Vehicule } from "./vehicule.ts";
+import { type ToucheBordure, COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, type Sol, type Vehicule } from "./vehicule.ts";
 
 const RPM = 60 / (2 * Math.PI);
 /** Part de la puissance de la batterie que la voiture accepte de fournir seule avant de réveiller le thermique. */
@@ -91,8 +91,8 @@ export class Voiture implements Vehicule {
   /** Modes, position B, récupération et une pédale ; nul si le modèle n'a rien de tout cela. */
   readonly energie;
   readonly electronique;
-  /** Vitesse de montée (m/s) la plus forte contre une bordure depuis la dernière lecture. */
-  chocSol = 0;
+  /** Vitesse (m/s) la plus forte de la caisse contre le sol, et des roues contre une bordure, depuis la dernière lecture. */
+  chocSol = 0; chocBord = 0; bordures: ToucheBordure[] = [];
   /** Poids lourd ou kart : les efforts de butée, de différentiel et d'assistance, réglés pour une voiture, suivent la masse. 1 pour une voiture, jusqu'à 3,6 t. */
   private ech = 1;
   private freinRelache = true; // le frein a été relâché depuis l'arrêt : l'appui suivant demande la marche arrière
@@ -395,9 +395,11 @@ export class Voiture implements Vehicule {
       const appuiBord = Math.min(r.charge, 1.7 * r.stat), bx = -appuiBord * r.pentX, by = -appuiBord * r.pentY;
       if (r.pentX || r.pentY) {
         const montee = vx * r.pentX + vl * r.pentY;
-        if (montee > this.chocSol) this.chocSol = montee;
+        if (montee > this.chocBord) this.chocBord = montee;
         // La jante encaisse au premier contact, selon la vitesse et la hauteur de la marche.
         if (!r.surArete && montee > 6 && this.degats) this.degats.roues[this.roues.indexOf(r)] = Math.min(0.95, usure + ((montee - 6) / 24) ** 2 * ((r.sol.arete?.h ?? 0) / 0.14));
+        const bord = r.sol.arete;
+        if (!r.surArete && bord && this.bordures.length < 8) this.bordures.push({ roue: idx, vitesse: this.vitesse, face: Math.abs(vx * (Math.sin(this.cap) * bord.nx - Math.cos(this.cap) * bord.nz) + vl * (Math.cos(this.cap) * bord.nx + Math.sin(this.cap) * bord.nz)), h: bord.h });
         r.surArete = true;
       } else r.surArete = false;
       sx += X + bx; sy += Y + by; mz += r.a * (Y + by) - r.l * (X + bx); mroul -= r.charge * r.l; mtang += r.charge * r.a; charge += r.charge;

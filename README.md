@@ -363,7 +363,7 @@ Toutes les touches se modifient dans le menu.
 
 ### Manette et Steam Deck
 
-`RT` accélère, `LT` freine, stick gauche pour diriger, `A` frein arrière, `B` embrayage, `LB`/`RB` rapports, `X` repartir, `Y` vue, `Vue` carte, `Menu` réglages, croix : colis, garage, véhicule, pleins phares. Régulateur : `Vue` tenue avec `X` (tenir ou couper), croix haut / bas (plus / moins), gauche (reprendre), droite (distance) ; la carte s'ouvre quand on relâche `Vue` seule. Les menus se parcourent à la croix (`A` valide, `B` revient).
+`RT` accélère, `LT` freine, stick gauche pour diriger, `A` frein arrière, `B` embrayage, `LB`/`RB` rapports, `X` repartir, `Y` vue, `Vue` carte, `Menu` réglages, croix : colis, garage, rappel du régulateur, pleins phares. Régulateur : `Vue` tenue avec `X` (tenir ou couper), croix haut / bas (plus / moins), gauche (reprendre, aussi sans `Vue`), droite (distance) ; la carte s'ouvre quand on relâche `Vue` seule. Les menus se parcourent à la croix (`A` valide, `B` revient).
 
 Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis Steam et choisissez la disposition « Gamepad ». Sans cela, SteamOS transforme les boutons en clavier et souris. Si Chrome, installé en Flatpak, ne voit pas la manette : `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome`, puis relancez-le.
 

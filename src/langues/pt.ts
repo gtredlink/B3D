@@ -2479,5 +2479,14 @@ const pt: Record<string, string> = {
   "Sans assurance : {0} de dégâts à rembourser à l'autre conducteur": "Sem seguro: {0} de danos a pagar ao outro condutor",
   "Dégâts causés à un autre véhicule": "Danos causados a outro veículo",
   "Vous rouliez sans assurance : le fonds de garantie a payé la victime et vous réclame la somme": "Conduzia sem seguro: o fundo de garantia pagou à vítima e reclama-lhe a soma",
+  "Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "Demasiado depressa, dispara, quase sempre por trás, e a multa chega por correio.",
+  "Un panneau annonce chaque radar fixe. Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "Um sinal anuncia cada radar fixo. Demasiado depressa, dispara, quase sempre por trás, e a multa chega por correio.",
+  "Les pneus perdent un peu de pression avec les kilomètres. Arrêté à la pompe, regonflez-les ; un garage le fait à chaque visite.": "Os pneus perdem um pouco de pressão com os quilómetros. Parado na bomba, encha-os; uma oficina fá-lo em cada visita.",
+  "Regonfler les pneus": "Encher os pneus",
+  "Regonfler les pneus (G)": "Encher os pneus (G)",
+  "Pneus regonflés : +{0} bar": "Pneus cheios: +{0} bar",
+  "Pneus sous-gonflés : regonflez-les en station ou au garage": "Pneus com pouca pressão: encha-os numa estação ou oficina",
+  "Un pneu usé à la corde, un burn sans fin ou un trottoir pris de front à plus de 50 km/h font éclater le pneu. De biais, le trottoir le perce : il se vide lentement.": "Um pneu careca, um burnout sem fim ou um passeio de frente a mais de 50 km/h rebentam o pneu. De lado, o passeio fura-o: esvazia-se lentamente.",
+  "Manette : {0}. RT accélère, LT freine, stick gauche dirige et, à moto, avance ou recule le pilote ; tiré à fond avec les gaz, il lève la roue, A frein arrière, LB et RB rapports, Y vue, X repartir, croix : colis, garage, rappel du régulateur, pleins phares. Dans les menus : croix, A valide, B revient.": "Comando: {0}. RT acelera, LT trava, o stick esquerdo dirige e, na mota, avança ou recua o piloto; puxado a fundo com gás, levanta a roda, A travão traseiro, LB e RB mudanças, Y vista, X retomar, cruz: encomendas, oficina, retomar o regulador, máximos. Nos menus: cruz, A valida, B volta.",
 };
 export default pt;

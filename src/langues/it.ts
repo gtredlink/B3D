@@ -2479,5 +2479,14 @@ const it: Record<string, string> = {
   "Sans assurance : {0} de dégâts à rembourser à l'autre conducteur": "Senza assicurazione: {0} di danni da rimborsare all'altro conducente",
   "Dégâts causés à un autre véhicule": "Danni causati a un altro veicolo",
   "Vous rouliez sans assurance : le fonds de garantie a payé la victime et vous réclame la somme": "Guidavate senza assicurazione: il fondo di garanzia ha pagato la vittima e vi chiede la somma",
+  "Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "Troppo veloce, scatta il flash, quasi sempre da dietro, e la multa arriva per posta.",
+  "Un panneau annonce chaque radar fixe. Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.": "Un cartello annuncia ogni autovelox. Troppo veloce, scatta il flash, quasi sempre da dietro, e la multa arriva per posta.",
+  "Les pneus perdent un peu de pression avec les kilomètres. Arrêté à la pompe, regonflez-les ; un garage le fait à chaque visite.": "Le gomme perdono un po' di pressione con i chilometri. Fermo alla pompa, gonfiale; un'officina lo fa a ogni visita.",
+  "Regonfler les pneus": "Gonfiare le gomme",
+  "Regonfler les pneus (G)": "Gonfiare le gomme (G)",
+  "Pneus regonflés : +{0} bar": "Gomme gonfiate: +{0} bar",
+  "Pneus sous-gonflés : regonflez-les en station ou au garage": "Gomme sgonfie: gonfiale in stazione o in officina",
+  "Un pneu usé à la corde, un burn sans fin ou un trottoir pris de front à plus de 50 km/h font éclater le pneu. De biais, le trottoir le perce : il se vide lentement.": "Un battistrada consumato, un burnout infinito o un marciapiede preso di fronte oltre i 50 km/h fanno scoppiare la gomma. Di sbieco la forano: si sgonfia lentamente.",
+  "Manette : {0}. RT accélère, LT freine, stick gauche dirige et, à moto, avance ou recule le pilote ; tiré à fond avec les gaz, il lève la roue, A frein arrière, LB et RB rapports, Y vue, X repartir, croix : colis, garage, rappel du régulateur, pleins phares. Dans les menus : croix, A valide, B revient.": "Gamepad: {0}. RT accelera, LT frena, lo stick sinistro sterza e, in moto, sposta il pilota avanti o indietro; tirato a fondo col gas alza la ruota, A freno posteriore, LB e RB marce, Y vista, X ripartire, croce: pacchi, officina, ripresa del regolatore, abbaglianti. Nei menu: croce, A conferma, B torna indietro.",
 };
 export default it;
