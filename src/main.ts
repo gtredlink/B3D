@@ -1044,7 +1044,7 @@ function suivreCarriere(dt: number) {
 let rentrerChezSoi = false;
 function garerChezSoi() {
   const l = appartDe(carteActive); if (!l || garageStore.carriere.bail === undefined) return;
-  placerPoint(l.x, l.z, l.cap); maisonVue = l; sauverPositionCourante(); dire(`Vous êtes chez vous : un vieux deux-pièces, ${euros(LOYER)} de loyer par mois`, 7);
+  placerPoint(l.x, l.z, l.cap); maisonVue = l; sauverPositionCourante(); equipementFin = temps + 8; equipementQuand = 0; /* les voyants du véhicule attendent la fin de cette phrase */ dire(`Vous êtes chez vous : un vieux deux-pièces, ${euros(LOYER)} de loyer par mois`, 7);
 }
 function suivreMaison() {
   const l = logementProche(carteActive, v.x, v.z), h = l ? null : hotelProche(carteActive.lieux, v.x, v.z); if (!h) hotelVu = null;
@@ -2880,7 +2880,7 @@ const teintesAcquises = (usine: readonly { nom: string; hex: number }[], atelier
   usine.filter((c) => acquises.includes(c.hex) && !atelier.some((x) => x.hex === c.hex));
 function montrerShowroom(chez?: Concession, sures?: ReturnType<typeof occasionsSures>) {
   const lot = sures ?? (chez && estParc(chez) ? annoncesDe(chez, chez.genre === "moto" ? MOTOS : VOITURES_EN_VENTE, prixVehicule, Date.now()) : undefined), occasion = chez && !lot ? occasionChez(chez) : null, quand = Date.now();
-  let bosses = 0;
+  let bosses = 0, debut = false; // premier véhicule acheté : on part aussitôt, sans repasser par le menu
   ouvrirShowroom({
     chez: chez && { nom: chez.nom, marques: chez.marques, couleur: chez.couleur, occasion, lot },
     annonces: (g) => occasionsDepart(g, g === "moto" ? MOTOS : VOITURES_EN_VENTE, prixVehicule, garageStore.credits, quand),
@@ -2888,14 +2888,14 @@ function montrerShowroom(chez?: Concession, sures?: ReturnType<typeof occasionsS
     choisir: (genre, id) => { const kart = genre === "voiture" && KARTS.find((k) => k.id === id); if (kart) { prendreKart(kart); menu(); return; } finirService(); if (garageStore.perte) { garageStore.oublierPerte(); aRefaire = true; } if (genre === "moto") selectionnerMoto(id, aRefaire); else selectionnerVoiture(id, aRefaire); aRefaire = false; if (rentrerChezSoi) { rentrerChezSoi = false; garerChezSoi(); } else if (chez && !sures) garerDevant(chez); if (bosses) { cabosser(bosses); bosses = 0; } menu(); },
     emport: emportVehicule,
     peindre: mode !== "bac" ? undefined : (g, id, c) => { garageStore.choisirUsine(g, id, c); aRefaire = true; },
-    fermer: () => { menu(); if (epave.ouvrir()) return; if (chez) mettrePause(false); },
+    fermer: () => { menu(); if (epave.ouvrir()) return; if (debut) { debut = false; prendreRoute(); } else if (chez) mettrePause(false); },
     achat: mode === "bac" ? undefined : {
       credits: () => garageStore.credits, possede: (g, id) => garageStore.possede(g, id), premier: () => garageStore.parc.length === 0 && !garageStore.perte,
       acheter: (g, id, occ, prix, usine) => {
         const f = g === "moto" ? motoParId(id) : voitureParId(id), premier = garageStore.parc.length === 0, res = garageStore.acheterVehicule(g, id, occ?.prix ?? prix ?? prixVehicule(f), usine);
         if (res.ok && usine) aRefaire = true;
         if (res.ok && occ) { garageStore.remplacerCarnet(g, id, occ.carnet); bosses = occ.bosses ?? 0; }
-        if (res.ok && premier) { rentrerChezSoi = true; dire(`${f.nom} est à vous. Pour bien débuter : Menu, onglet Aide`, 6); } else dire(res.ok ? `${f.nom} est à vous` : res.raison!, 2.2);
+        if (res.ok && premier) { rentrerChezSoi = debut = true; dire(`${f.nom} est à vous. Pour bien débuter : Menu, onglet Aide`, 6); } else dire(res.ok ? `${f.nom} est à vous` : res.raison!, 2.2);
         return res.ok;
       },
       payer: (prix) => garageStore.depenser(prix),
@@ -2999,7 +2999,7 @@ function commencer(d: Difficulte, somme: number) {
   if (stockage && garageStore.parc.length) mettreDeCote(stockage, __VERSION__);
   difficulte = d; reglesChangees();
   reparerVehicule(v, true);
-  garageStore.nouvellePartie(somme); aRefaire = true; dureeCycle = 60; reglerHeure("cycle"); averses = true; echelleUsure = "x10";
+  garageStore.nouvellePartie(somme); aRefaire = true; dureeCycle = 60; reglerHeure("cycle"); averses = true; echelleUsure = "x50"; circulation = "dense"; if (!(traficActif instanceof TraficCircuit)) reglerCirculation(circulation);
   for (const c of [CLE_MEDAILLES, CLE_DECOUVERTE, CLE_MISSIONS]) try { localStorage.removeItem(c + suffixe()); } catch { /* stockage refusé */ }
   medailles = new Medailles(stockage, CLE_MEDAILLES + suffixe());
   if (guide && !enExploration) decouverte = new Decouverte(carteActive.routes, undefined);
@@ -3572,6 +3572,10 @@ $("rouler").onclick = (e) => {
   if (sansVehicule()) { ouvrirCampagne(); return; }
   // Le doigt qui vient d'ouvrir le menu peut se relever sur ce bouton : ce n'est pas une demande de rouler.
   if (e.timeStamp - menuOuvertA < 350) return;
+  prendreRoute();
+};
+/** Ferme le menu et rend la main ; à appeler dans un geste du joueur, sans quoi le téléphone refuse ses capteurs. */
+function prendreRoute() {
   const mob = entrees.mobile;
   if ((mob.mode === "accelero" || (mob.mode === "auto" && mob.supportTactile)) && mob.capteurEtat !== "actif") {
     void mob.activerCapteurs().then((res) => {
@@ -3583,7 +3587,7 @@ $("rouler").onclick = (e) => {
   void mob.appliquerOrientation();
   mettrePause(false);
   ($("rouler") as HTMLButtonElement).blur();
-};
+}
 $("btn-menu").onclick = () => mettrePause(true);
 let cacheDepuis = Date.now();
 $("origine").onclick = () => { entrees.origine(); menu(); };

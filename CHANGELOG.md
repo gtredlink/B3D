@@ -2,6 +2,11 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.62 (30 décembre 2026)
+
+- **Menu** : « Nouvelle partie » est en haut de l'onglet Partie, bien visible.
+- **Nouvelle carrière** : circulation dense, usure et entretien ×50 au départ, à changer dans les réglages qui suivent ou dans le menu. Le premier véhicule acheté, la partie démarre aussitôt, sans repasser par le menu, et l'annonce de l'appartement loué ne disparaît plus derrière celle des voyants.
+
 ## 0.1.61 (30 décembre 2026)
 
 - **Manette** : la flèche gauche rappelle la vitesse du régulateur, ou se cale sur la limite s'il n'y en a pas. Elle ne change plus de véhicule : cela se fait dans le menu.
