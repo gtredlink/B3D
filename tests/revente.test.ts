@@ -35,7 +35,7 @@ test("décote : un neuf perd environ 20 % à la sortie du garage, puis suit la c
 test("annonce : une offre après quelques minutes de conduite, gardée dans la sauvegarde ; le dernier véhicule ne se vend pas", () => {
   const a = publier(() => 0); assert.equal(a.reste, ATTENTE[0]); assert.equal(avancerAnnonce(a, 100, () => 1), false); assert.equal(avancerAnnonce(a, 200, () => 1), true); assert.equal(a.offre, 1); assert.equal(avancerAnnonce(a, 999), false);
   assert.equal(lireAnnonce({ reste: "x" }), null); assert.deepEqual(lireAnnonce({ reste: 1e9, offre: 5 }), { reste: ATTENTE[1] });
-  const s = appareil(), g = new GestionnaireGarage(s); g.nouvellePartie(90_000); g.acheterVehicule("voiture", "gti7", 9_000); assert.equal(g.carnet("voiture", "gti7").paye, 9_000);
+  const s = appareil(), g = new GestionnaireGarage(s); g.nouvellePartie(90_000); g.acheterMaison({ id: "appart:centre", prix: 0 }); g.acheterVehicule("voiture", "gti7", 9_000); assert.equal(g.carnet("voiture", "gti7").paye, 9_000);
   g.annoncer("voiture", "gti7", true); assert.equal(g.vendreVehicule("voiture", "gti7", 8_000), false); g.acheterVehicule("moto", "roadster", 4_000);
   assert.deepEqual(g.suivreAnnonces(ATTENTE[1] + 1), [{ genre: "voiture", id: "gti7" }]); assert.deepEqual(g.suivreAnnonces(1e4), []);
   const r = new GestionnaireGarage(s); assert.ok(r.annonce("voiture", "gti7")!.offre! >= 0.9); assert.equal(r.carnet("voiture", "gti7").paye, 9_000);

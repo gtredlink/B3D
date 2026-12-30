@@ -33,7 +33,7 @@ test("préparation garage : immuabilité des fiches d'origine et vrais gains chi
   const turboVoit0 = COUPE.turbo;
 
   const prep = creerPreparationVide();
-  prep.pieces = { moteur: 3, turbo: 3, poids: 3, pneus: 3, freins: 3, chassis: 3, emport: 0 };
+  prep.pieces = { moteur: 3, turbo: 3, transmission: 3, poids: 3, pneus: 3, freins: 3, chassis: 3, emport: 0 };
   prep.couleur = 0xc92a2a;
   prep.jantes = 0xd9a12b;
   prep.aileron = true;
@@ -67,7 +67,7 @@ test("préparation garage : immuabilité des fiches d'origine et vrais gains chi
 
 test("véhicules préparés niveau 3 : accélèrent plus fort et restent 100 % stables", () => {
   const prep = creerPreparationVide();
-  prep.pieces = { moteur: 3, turbo: 3, poids: 3, pneus: 3, freins: 3, chassis: 3, emport: 0 };
+  prep.pieces = { moteur: 3, turbo: 3, transmission: 3, poids: 3, pneus: 3, freins: 3, chassis: 3, emport: 0 };
 
   // Moto stock vs préparée
   const mStock = new Moto(ROADSTER);
@@ -168,7 +168,7 @@ test("campagne : budget de départ, achat, vente, ancienne partie et bac à sabl
   g.nouvellePartie(20_000);
   assert.equal(g.possede("moto", "mono500"), false);
   assert.equal(g.acheterVehicule("voiture", "absolue", 749_000).ok, false); assert.equal(g.credits, 20_000);
-  assert.equal(g.acheterVehicule("moto", "mono500", 5000).ok, true); assert.equal(g.credits, 15_000);
+  g.acheterMaison({ id: "appart:centre", prix: 0 }); assert.equal(g.acheterVehicule("moto", "mono500", 5000).ok, true); assert.equal(g.credits, 15_000);
   assert.equal(g.acheterVehicule("moto", "mono500", 5000).ok, true); assert.equal(g.credits, 15_000, "pas payé deux fois");
   assert.equal(g.vendreVehicule("moto", "mono500", 3000), false, "le dernier véhicule ne se vend pas");
   g.acheterVehicule("voiture", "puce", 13_800);

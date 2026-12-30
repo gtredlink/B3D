@@ -19,7 +19,8 @@ Date.now = () => Date.UTC(2026, 11, 28, 12);
 // --- Garage : argent, achats, préparation, peinture, carnet, contrat
 const { GestionnaireGarage, CLE_GARAGE } = await charger("garage"), g = new GestionnaireGarage();
 g.ajouterCredits(900_000);
-if (g.acheterVehicule) { g.nouvellePartie(900_000); for (const [genre, id] of [["moto", "roadster"], ["voiture", "coupe"], ["voiture", "gti"]]) g.acheterVehicule(genre, id, 9_000); }
+// Depuis la 0.1.63, un locataire n'a qu'une place : la partie figée possède un logement.
+if (g.acheterVehicule) { g.nouvellePartie(900_000); if (mineure >= 63) g.carriere.maisons.push({ id: "chateau:sauvegarde", paye: 1 }); for (const [genre, id] of [["moto", "roadster"], ["voiture", "coupe"], ["voiture", "gti"]]) g.acheterVehicule(genre, id, 9_000); }
 g.acheterPiece("moto", "roadster", "moteur", 2); g.acheterPiece("voiture", "coupe", "freins", 3); g.acheterVisuel("voiture", "coupe", "couleur", 0x1144aa); g.acheterVisuel("voiture", "coupe", "jantes", 0x222222);
 if (g.carnet) { Object.assign(g.carnet("moto", "roadster"), { km: 1234.5 }); g.carnet("moto", "roadster").use.pneus = 0.62; g.garderCarnets(); }
 if (mineure >= 14) { Object.assign(g.police, { formule: "franchise", prochaine: "franchise", coef: 1.25, temps: 600, metres: 9000, sinistres: 1 }); g.garderPolice(); }

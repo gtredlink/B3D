@@ -2,6 +2,7 @@
 import type { Obstacle } from "./chocs.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 import { voixDe } from "./audio/voix.ts";
+import { type Carburant, prixCarburant } from "./carburants.ts";
 
 export interface Station {
   id: string;
@@ -12,6 +13,8 @@ export interface Station {
   cap: number;
   marque?: string;
   prixEssence?: number;
+  /** Borne au bout de la pompe : paddock, circuits et lieux réels, où aucune borne à part n'existe. Ailleurs, une station ne vend que du carburant. */
+  prise?: true;
 }
 
 export interface EtatRavitaillement {
@@ -23,6 +26,8 @@ export interface EtatRavitaillement {
   kWhAjoutes: number;
   coutAjoute: number;
   pleinFait: boolean;
+  /** Électrique devant une pompe : rien à y prendre. */
+  sansPrise?: boolean;
 }
 
 export const RAYON_STATION = 5.5;
@@ -75,21 +80,23 @@ export function obstaclesStation(s: Station): Obstacle[] {
   ];
 }
 
-export function ravitailler(v: Vehicule, stations: readonly Station[], dt: number): EtatRavitaillement {
+/** `choix` : carburant choisi au menu de la pompe ; null, pas encore choisi, rien ne coule ; absent, le bon carburant d'office (véhicule prêté). */
+export function ravitailler(v: Vehicule, stations: readonly Station[], dt: number, choix?: Carburant | null): EtatRavitaillement {
   const proche = stationProche(v.x, v.z, stations);
   if (!proche || proche.dist > RAYON_STATION) {
     return { enZone: false, station: null, enCours: false, litresAjoutes: 0, kWhAjoutes: 0, coutAjoute: 0, pleinFait: false };
   }
   const s = proche.station;
   const h = v as Vehicule & { batterie?: number; brancher?(kWh: number): number; fiche: { hybride?: { prise?: unknown } } };
-  const branchee = Boolean(h.fiche.hybride?.prise), charge = () => !branchee || h.batterie! >= 0.999;
+  if (v.electrique && !s.prise) return { enZone: true, station: s, enCours: false, litresAjoutes: 0, kWhAjoutes: 0, coutAjoute: 0, pleinFait: false, sansPrise: true };
+  const branchee = Boolean(s.prise && h.fiche.hybride?.prise), charge = () => !branchee || h.batterie! >= 0.999;
   const plein = v.carburant >= v.capaciteReservoir - 0.05 && charge();
   if (plein || v.vitesse >= 0.8 || v.chute) {
     return { enZone: true, station: s, enCours: false, litresAjoutes: 0, kWhAjoutes: 0, coutAjoute: 0, pleinFait: plein };
   }
   const debit = v.electrique ? 6.5 : DEBIT_POMPE;
-  const litresAjoutes = v.remplir(debit * dt), kWhAjoutes = branchee ? h.brancher!(DEBIT_PRISE * dt) : 0;
-  const prix = prixEnergie(v, s);
+  const litresAjoutes = choix === null && !v.electrique ? 0 : v.remplir(debit * dt), kWhAjoutes = branchee ? h.brancher!(DEBIT_PRISE * dt) : 0;
+  const prix = choix && !v.electrique ? prixCarburant(s, choix) : prixEnergie(v, s);
   return {
     enZone: true,
     station: s,

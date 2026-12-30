@@ -63,6 +63,12 @@ export function declarer(p: Police, f: Pick<Facture, "total" | "aPayer" | "tiers
   return true;
 }
 
+/** Ce que deviendrait le contrat si cet accident était déclaré ; `null` si rien ne change (petite réparation, sous la franchise). */
+export function siDeclare(p: Police, f: Pick<Facture, "total" | "aPayer" | "tiers">, resiliable = true): { coef: number; resilie: boolean } | null {
+  const q = { ...p };
+  return declarer(q, f, resiliable) ? { coef: q.coef, resilie: q.refus } : null;
+}
+
 /** Fait avancer la journée ; rend vrai quand une nouvelle commence : la cotisation est alors due. À l'arrêt, le temps ne compte pas. */
 export function avancerPolice(p: Police, dt: number, metres: number): boolean {
   if (metres < dt) return false;

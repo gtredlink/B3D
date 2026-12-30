@@ -9,6 +9,7 @@ import { creerLecteurVoie } from "../src/carte/voies.ts";
 import { type Autre, CodeRoute, type Faute, type Vue } from "../src/codeRoute.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { Patrouille } from "../src/police.ts";
+import { mondePlat } from "./solPolice.ts";
 import { TraficReseau } from "../src/trafic.ts";
 import { VOITURES } from "../src/voitures.ts";
 
@@ -63,8 +64,8 @@ test("priorités : une faute seulement si l'autre a dû freiner, et seulement s'
 });
 test("police : une faute vue devant ou derrière la patrouille mène au contrôle, hors de vue rien ; feux équipés", () => {
   const poste: Poste = { route: "a", s: 0, sens: 1, limite: 50, x: 0, y: 0, z: 0, tx: 0, tz: -1, demi: 4.5, px: 6, py: 0, pz: 0 };
-  const essai = (ou: number) => { const p = new Patrouille(() => 0.5), j = { x: 2, z: 200, y: 0, vitesse: 12 }, faits: string[] = []; let vu = false, dit = false; p.poser(poste);
-    for (let t = 0; t < 60; t += 1 / 60) { j.vitesse = t > 28 ? Math.max(0, 12 - (t - 28) * 3) : 12; j.z -= j.vitesse / 60; p.pas(1 / 60, j, () => 50, () => null); if (!dit && j.z < ou) { dit = true; vu = p.temoin("feu", j); } if (p.etat === "controle") p.arriver(); faits.push(...p.evenements.splice(0)); } return { p, faits, vu }; };
+  const plat = mondePlat(), essai = (ou: number) => { const p = new Patrouille(() => 0.5), j = { x: 2, z: 200, y: 0, vitesse: 12 }, faits: string[] = []; let vu = false, dit = false; p.poser(poste);
+    for (let t = 0; t < 60; t += 1 / 60) { j.vitesse = t > 28 ? Math.max(0, 12 - (t - 28) * 3) : 12; j.z -= j.vitesse / 60; p.pas(1 / 60, j, () => 50, () => null, plat); p.rouler(1 / 60, j, plat); if (!dit && j.z < ou) { dit = true; vu = p.temoin("feu", j, plat); } if (p.etat === "controle") p.arriver(); faits.push(...p.evenements.splice(0)); } return { p, faits, vu }; };
   for (const ou of [60, -40]) { const { p, faits, vu } = essai(ou); assert.ok(vu); assert.deepEqual(faits, ["ordre", "fenetre"], `faute à ${ou} m`); assert.deepEqual(p.fautes, ["feu"]); assert.equal(p.mesure, 0); }
   assert.ok(!essai(150).vu);
   const carte = construireCarteMonde(monde), f = radarsFeux(carte); assert.ok(f.length >= 2 && f.length <= 3, `${f.length} feux équipés`); for (const q of f) assert.ok(N[q.noeud].feux && !carte.autour(q.px, q.pz).some((o) => o.forme === undefined && Math.hypot(o.x - q.px, o.z - q.pz) < o.r + 0.3));

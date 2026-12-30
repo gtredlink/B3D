@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appliquerPreparationMoto, appliquerPreparationVoiture, type PreparationVehicule } from "../src/garage.ts";
+import { appliquerPreparationMoto, appliquerPreparationVoiture, lirePreparation, type PreparationVehicule } from "../src/garage.ts";
 import { MOTOS } from "../src/motos.ts";
 import { VOITURES } from "../src/voitures.ts";
 import { Moto } from "../src/physique/moto.ts";
@@ -8,7 +8,7 @@ import { Voiture } from "../src/physique/voiture.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 
 const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
-const pieces = (n: number) => ({ pieces: { moteur: n, turbo: n, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 } }) as PreparationVehicule;
+const pieces = (n: number) => ({ pieces: { moteur: n, turbo: n, transmission: 1, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 } }) as PreparationVehicule;
 /** Vitesse d'équilibre plein gaz (m/s) et part du régime maxi au même moment. */
 function aFond(v: Voiture | Moto, depart: number) {
   v.placer(0, 0, 0, sol, depart); let ref = 0;
@@ -16,8 +16,8 @@ function aFond(v: Voiture | Moto, depart: number) {
   return { u: v.u, part: v.tours / v.fiche.rupteur };
 }
 
-for (const lot of ["a", "b", "c", "d"]) test(`préparation, lot ${lot} : la boîte suit la puissance, aucun véhicule ne finit au rupteur et tous vont plus vite`, () => {
-  const pris = (_: unknown, i: number) => i % 4 === "abcd".indexOf(lot);
+for (const lot of "abcdefghijkl") test(`préparation, lot ${lot} : la boîte suit la puissance, aucun véhicule ne finit au rupteur et tous vont plus vite`, () => {
+  const pris = (_: unknown, i: number) => i % 12 === "abcdefghijkl".indexOf(lot);
   const ecarts: string[] = [];
   const voir = (id: string, a: ReturnType<typeof aFond>, b: ReturnType<typeof aFond>) => {
     assert.ok(Number.isFinite(a.part) && Number.isFinite(b.part));
@@ -28,4 +28,15 @@ for (const lot of ["a", "b", "c", "d"]) test(`préparation, lot ${lot} : la boî
   for (const f of VOITURES.filter(pris)) { const a = aFond(new Voiture(f), 50); voir(f.id, a, aFond(new Voiture(appliquerPreparationVoiture(f, pieces(3))), a.u * 1.12)); }
   for (const f of MOTOS.filter(pris)) { const a = aFond(new Moto(f), 45); voir(f.id, a, aFond(new Moto(appliquerPreparationMoto(f, pieces(3))), a.u * 1.12)); }
   assert.deepEqual(ecarts, []);
+});
+
+test("transmission : le moteur préparé seul garde la boîte d'origine, le premier niveau suffit à l'adapter, les suivants passent plus vite", () => {
+  const sans = { ...pieces(3), pieces: { ...pieces(3).pieces, transmission: 0 } }, niveau = (n: number) => ({ ...pieces(3), pieces: { ...pieces(3).pieces, transmission: n } });
+  for (const f of VOITURES) { assert.deepEqual(appliquerPreparationVoiture(f, sans).rapports, f.rapports, f.id); assert.deepEqual(appliquerPreparationVoiture(f, niveau(1)).rapports, appliquerPreparationVoiture(f, niveau(3)).rapports, f.id); }
+  for (const f of MOTOS) assert.deepEqual(appliquerPreparationMoto(f, sans).rapports, f.rapports, f.id);
+  const d = [0, 1, 2, 3].map((n) => appliquerPreparationMoto(MOTOS[0], niveau(n)).passage!); assert.ok(d[0] === 1 && d[1] < d[0] && d[2] < d[1] && d[3] < d[2]);
+});
+test("partie d'avant : la boîte déjà adaptée au moteur préparé reste acquise, une moto d'origine ne gagne rien", () => {
+  const vieux = lirePreparation({ pieces: { moteur: 2, turbo: 0 }, debloque: { moteur: 2 } }); assert.equal(vieux.pieces.transmission, 1); assert.equal(vieux.debloque.transmission, 1); assert.equal(vieux.debloque.moteur, 2);
+  assert.equal(lirePreparation({ pieces: { moteur: 0 } }).pieces.transmission, 0); assert.equal(lirePreparation({ pieces: { moteur: 2, transmission: 0 } }).pieces.transmission, 0);
 });

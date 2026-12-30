@@ -3,6 +3,7 @@
  * Port-Azur, Autodrome d'Azur, autoroute A1, Grand Viaduc, col alpin,
  * canyon ocre, spéciale gravier, piste terre, stations, garages et points relais.
  */
+import { COURONNE, type Pelouse, pelouseDe } from "./pelouse.ts";
 import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
 import { GARDE_GRAVIER, placeGrille, SolKarting } from "./karting.ts";
 import { altitudePiste, COURBURE_VIBREUR, creuxPiste, LARGEUR_VIBREUR, railsCircuit, railsPoses } from "./circuit.ts";
@@ -31,6 +32,9 @@ import type { PointRelais } from "../livraisons.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import type { Sol } from "../physique/vehicule.ts";
 import { obstaclesStation, type Station } from "../stations.ts";
+import { type Borne, obstaclesBorne } from "../recharge.ts";
+import { implanterBornes, type PoseBorne, relireBornes } from "./bornes.ts";
+import { BORNES_POSEES } from "./bornesPosees.ts";
 import type { BatimentMonde, Biome, Carte, DecorRoutier, DonneesMonde, NoeudMonde, PlanteMonde, PointDepart, PointRoute, SurfaceRoute, SegmentRail, SchemaCarrefour, TronconRoute, TypePanneau } from "./types.ts";
 import { RAILS_POSES } from "./railsPoses.ts";
 import { ecartMats } from "./types.ts";
@@ -77,7 +81,7 @@ export function empriseVille(donnees: Pick<DonneesMonde, "noeuds" | "reel" | "ex
   const n0 = donnees.noeuds[0];
   const n8 = donnees.noeuds[8];
   if (!n0 || !n8) return { xMin: -660, xMax: 660, zMin: 560, zMax: 1840 };
-  const marge = 95;
+  const marge = COURONNE;
   return {
     xMin: Math.min(n0.x, n8.x) - marge,
     xMax: Math.max(n0.x, n8.x) + marge,
@@ -590,6 +594,8 @@ export interface OptionsMonde {
   autoroutes?: boolean;
   /** Préparateurs et vendeurs d'occasion, posés en tout dernier ; `false` : le monde d'avant, pour comparer. */
   tardifs?: boolean;
+  /** Bornes de recharge en bord de route ; `false` : aucune, pour comparer ; `eviter` : cherche les sites à l'écart de ces points au lieu de relire ceux rangés d'avance. */
+  bornes?: false | { eviter: readonly { x: number; z: number; r: number }[]; poses: PoseBorne[] };
   /** Échangeur dénivelé à l'Échangeur Sud (N13) : l'A1 passe sur un pont, quatre bretelles à sens unique rejoignent un giratoire au sol. */
   echangeurs?: boolean;
   /** Terres nouvelles autour de l'île d'origine (défaut : le seul monde « azur »). `false` ne génère que l'île d'origine, « proche » s'arrête aux terres de l'Est et du Nord : à chaque fois à l'identique, ce que vérifient les tests. */
@@ -1893,10 +1899,14 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   // Les autoroutes prennent leur forme définitive en dernier : chaussées séparées, un échangeur à chaque carrefour.
   const echangeurs = etape > 1 && options.autoroutes !== false ? amenagerAutoroutes(routes, N) : [];
   // Préparateurs et vendeurs d'occasion : derniers posés, sur les routes telles qu'elles seront. Les parcelles déjà ouvertes se lisent sur les surlargeurs.
-  const parcs: Parc[] = [];
+  const parcs: Parc[] = [], bornes: Borne[] = [];
   if (options.tardifs !== false) {
     occupe.clear(); for (const r of routes) { const o = new Uint8Array(r.points.length), D = r.surLargeurD, G = r.surLargeurG; if (D || G) for (let i = 0; i < o.length; i++) if ((D?.[i] ?? 0) > 0 || (G?.[i] ?? 0) > 0) o[i] = 1; occupe.set(r.id, o); }
     parcs.push(...implanterTardifs({ routes, ici: routes, noeuds: N, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, concessions, longueurTotale / 1000));
+    if (options.bornes !== false) {
+      const chantier = { routes, ici: routes, noeuds: N, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, B = options.bornes;
+      bornes.push(...((!B && MONDES_PRETS.some((m) => m.id === id && m.graine === graine) && BORNES_POSEES[id] ? relireBornes(chantier, BORNES_POSEES[id]) : null) ?? implanterBornes(chantier, [...concessions, ...parcs, ...departs, ...(B ? B.eviter : [])], B?.poses)));
+    }
   }
   habillerGarages(garages, false); marquerAnciennes(garages, batiments);
   qualifierRoutes(routes, lieux, (n) => Boolean(noeuds[n]?.giratoire));
@@ -1905,7 +1915,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
 
   return {
     id, nom, graine, rayon: [RAYON_MONDE, RAYON_PROCHE, RAYON_ETENDU][etape], altitudeBase: 0,
-    routes, batiments, arbres, stations, garages, concessions, parcs, relais, lieux, departs, noeuds, longueurTotale, echangeurs,
+    routes, batiments, arbres, stations, bornes, garages, concessions, parcs, relais, lieux, departs, noeuds, longueurTotale, echangeurs,
     hauteurNaturelle, lireBiome, nomTerre,
   };
 }
@@ -2147,10 +2157,12 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     let out = hNatVille;
     let sumW = 0, sumY = 0;
     let minBord = Infinity;
+    // Lieu réel : une bretelle part de l'axe ; tant qu'elle est sur la grande route, c'est la chaussée de celle-ci qui fait le sol.
+    let dessus = 0; if (explo) for (const h of near) if (h.route.terrePlein && !h.route.niveau) dessus = Math.max(dessus, lisse(0, 2, -h.distBord));
     for (const h of near) {
       if (h.route.niveau > 0) continue;
       if (h.distBord < minBord) minBord = h.distBord;
-      const w = 1 / Math.max(0.25, h.distBord + h.route.largeur / 2 + 0.5) ** 6 * (explo || autoroutier(h.route) || (best && autoroutier(best.route)) ? part(h, best) : 1);
+      const w = 1 / Math.max(0.25, h.distBord + h.route.largeur / 2 + 0.5) ** 6 * (explo || autoroutier(h.route) || (best && autoroutier(best.route)) ? part(h, best) : 1) * (dessus && h.route.bretelle ? 1 - dessus : 1);
       sumW += w;
       sumY += w * surfaceDe(h);
     }
@@ -2243,7 +2255,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         return { hauteur: h + 0.02 * (0.5 + 0.5 * Math.sin((x + z) * 2.6)), mu: pluie ? 0.56 : 0.9, roulement: 0.02, eau: pluie };
       }
     }
-    if (dansVille(x, z)) {
+    if (dansVille(x, z) && !pelouseVille().en(x, z)) {
       return { hauteur: h, mu: pluie ? 0.62 : 0.90, roulement: 0.019, eau: pluie };
     }
     const annexe = karting?.annexeEn(x, z);
@@ -2303,6 +2315,9 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
   const remblais = donnees.noeuds.filter((n) => culees.has(n.id) && donnees.routes.some((r) => r.terrePlein && r.niveau === 0 && (r.noeudDepart === n.id || r.noeudArrivee === n.id))).map((n) => ({ x: n.x, z: n.z }));
   const enRemblai = (x: number, z: number, marge = 0) => remblais.some((n) => Math.abs(n.x - x) < REMBLAI + marge && Math.abs(n.z - z) < REMBLAI + marge);
   /** Sommet du terrain rendu : sol physique, abaissé partout où une maille peut passer sous une chaussée. */
+  let pelouse: Pelouse | null = null;
+  const pelouseVille = () => (pelouse ??= pelouseDe(donnees, zoneVille, bordRoute));
+
   const hauteurTerrainRendu = (x: number, z: number, maille = 0): number => {
     // Mailles lâches (terrain lointain des tuiles) : le creux s'élargit d'autant.
     const res = projeterTout(x, z), bandeCreux = maille ? Math.max(bandeBase, maille * 1.42) : bandeBase, CREUX = maille ? Math.max(CREUX_BASE, maille * 0.03) : CREUX_BASE;
@@ -2590,7 +2605,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
     // Séparateur central : continu le long de l'axe, interrompu sur les coupures (marge de 1 m) et près des carrefours
     if (r.terrePlein) {
-      const tp = r.terrePlein, sDeb = rA + 4, sFin = total - rB - 4;
+      const tp = r.terrePlein, file = (k: number | undefined) => { const nd = donnees.noeuds[k ?? -1]; return Boolean(nd?.voie && !nd.rayon); }, sDeb = file(r.noeudDepart) ? 0 : rA + 4, sFin = file(r.noeudArrivee) ? total : total - rB - 4; // pleine voie : aucune interruption
       const libreEn = (s: number) => s >= sDeb && s <= sFin && !tp.coupures.some((c) => s > c.s0 - 1 && s < c.s1 + 1);
       for (let i = 0; i < n - 1; ) {
         const pas4 = Math.abs(r.points[i].courbure) < 0.004 && i + 4 <= n - 1 ? 4 : 2;
@@ -2848,6 +2863,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
   if (aire) obstacles.push(...aire.obstacles);
   for (const a of donnees.arbres ?? []) obstacles.push({ x: a.x, z: a.z, r: 0.2, nom: "un arbre" });
   for (const s of donnees.stations) obstacles.push(...obstaclesStation(s));
+  for (const b of donnees.bornes ?? []) obstacles.push(...obstaclesBorne(b));
   for (const g of donnees.garages) obstacles.push(...obstaclesGarage(g));
   for (const c of donnees.concessions ?? []) obstacles.push(...obstaclesConcession(c));
   for (const p of donnees.parcs ?? []) obstacles.push(...obstaclesParc(p));
@@ -2910,6 +2926,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     if (l) l.push({ x, z, r }); else grilleObjets.set(k, [{ x, z, r }]);
   };
   for (const s of donnees.stations) addObj(s.x, s.z, 20);
+  for (const b of donnees.bornes ?? []) addObj(b.places[b.places.length >> 1].x, b.places[b.places.length >> 1].z, 20);
   for (const g of donnees.garages) addObj(g.x, g.z, 22);
   for (const r of donnees.relais) addObj(r.x, r.z, 15);
   for (const l of donnees.lieux) addObj(l.x, l.z, 15);
@@ -3006,6 +3023,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     longueurTotale: donnees.longueurTotale,
     estPiste: false,
     stations: donnees.stations,
+    bornes: donnees.bornes,
     garages: donnees.garages,
     concessions: donnees.concessions ?? [],
     parcs: donnees.parcs ?? [],
@@ -3080,7 +3098,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     touriste: aire, mention: (reel ?? explo)?.sources.join(" · "), horsZone: reel?.dehors, superficie: reel?.superficie,
     lireBiome: (x, z) => donnees.lireBiome(x, z),
     bordRoute,
-    hauteurTerrainRendu, enRemblai,
+    hauteurTerrainRendu, enRemblai, surPlateauVille: (x, z) => dansVille(x, z), pelouseVille,
     grilleHorizon,
     plante: (ix, iz) => cellulePlante(ix, iz).p,
     decor,

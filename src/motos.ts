@@ -37,6 +37,8 @@ export interface FicheMoto {
   electrique?: boolean;
   /** Variateur centrifuge : rapport maximal court/long (avec une seule vitesse `rapports: [1.0]`). */
   variateur?: number;
+  /** Durée des passages, part de celle d'origine (transmission préparée). */
+  passage?: number;
   visuel: VisuelMoto;
   masse: number;          // kg, pleins faits
   pilote: number;         // kg, équipé

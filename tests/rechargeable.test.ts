@@ -77,8 +77,8 @@ for (const id of IDS) {
     v.batterie = 0.17; assert.equal(v.panneSeche, true);
   });
 
-  test(`${id} : à la station, plein d'essence et recharge ensemble, chacun à son prix ; elle repart en électrique`, () => {
-    const s: Station = { id: "s", nom: "s", x: 0, z: 0, cap: 0 }, v = creer(id, 0, "hv", 0.2); v.carburant = 10;
+  test(`${id} : à une station équipée d'une prise, plein d'essence et recharge ensemble, chacun à son prix ; elle repart en électrique`, () => {
+    const s: Station = { id: "s", nom: "s", x: 0, z: 0, cap: 0, prise: true }, v = creer(id, 0, "hv", 0.2); v.carburant = 10;
     let l = 0, k = 0, c = 0, t = 0, fin = false; while (!fin && t < 200) { const r = ravitailler(v, [s], 0.05); l += r.litresAjoutes; k += r.kWhAjoutes; c += r.coutAjoute; fin = r.pleinFait; t += 0.05; }
     assert.ok(fin && Math.abs(l - 30) < 0.2 && Math.abs(k - 10.88) < 0.1, `${l} L, ${k} kWh`); assert.ok(Math.abs(c - (l * PRIX_ENERGIE.essence + k * PRIX_ENERGIE.kWh)) < 0.01); assert.ok(t > 10 && t < 25, `${t.toFixed(0)} s`);
     assert.equal(v.energie!.source, "ve"); assert.equal(ravitailler(v, [s], 0.05).enCours, false);

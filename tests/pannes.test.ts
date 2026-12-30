@@ -52,7 +52,7 @@ test("aide électronique : elle va et vient, puis lâche pour de bon ; jamais en
 });
 
 test("moteur : ratés brefs et espacés, sous charge seulement ; un électrique n'en a pas", () => {
-  const c = use("revision", 2), r = derouler(c, 600); assert.ok(r.coupe > 40 && r.coupe < 600 * 60 * 0.03, `${r.coupe} images coupées`); assert.ok(r.e.conso > 1.15);
+  const c = use("revision", 2), r = derouler(c, 600); assert.ok(r.coupe > 40 && r.coupe < 600 * 60 * 0.03, `${r.coupe} images coupées`); assert.ok(r.e.conso > 1.04);
   assert.equal(derouler(c, 600, { gaz: 0 }).coupe, 0); assert.equal(derouler(c, 600, { lateral: 5 }).coupe, 0); assert.equal(derouler(c, 600, { electrique: true, sansBoite: true }).coupe, 0);
   assert.ok(derouler(use("revision", 1.3), 600).coupe < r.coupe); assert.deepEqual(voyantsDe(c, TOUT, true), ["entretien"]); assert.deepEqual(voyantsDe(c, TOUT, false), ["moteur", "entretien"]);
   assert.deepEqual(voyantsDe(use("revision", RAPPEL - 0.01), TOUT, false), []); assert.match(direVoyant(use("revision", RAPPEL), "entretien"), /à prévoir/); assert.match(direVoyant(c, "entretien"), /en retard/);

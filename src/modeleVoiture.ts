@@ -1,4 +1,5 @@
 /** Carrosseries paramétrées pour toutes les voitures du catalogue et le trafic (même architecture auto*). */
+import { fichePolice } from "./voituresPolice.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { assembler, geometries, type Geometries } from "./autoCaisse.ts";
@@ -120,7 +121,7 @@ const cleBase = (type: number, teinte: number) => `${type}-${teinteDe(type, tein
 const expos = new Map<string, ModeleBase>();
 // Guichet de l'usine (`usine.ts`) : fabriquer sans rien garder, savoir ce qui est prêt, ranger ce qui revient.
 export function fabriquerAuto(type: number, teinte: number, expo?: string): unknown {
-  const b = batirBase(type, teinte, expo ? VOITURES.find((f) => f.id === expo) : undefined), roue = geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5).clone();
+  const b = batirBase(type, teinte, expo ? fichePolice(expo) ?? VOITURES.find((f) => f.id === expo) : undefined), roue = geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5).clone();
   return { ...b, roue, roues: quatreRoues(b, roue) }; // des copies : l'original reste en réserve quand les tampons partent
 }
 /** Les quatre roues d'un véhicule garé, en une géométrie. */
@@ -211,6 +212,8 @@ export class ModeleUsager {
   private geo: Geometries; private retirees = new Set<string>();
   private corpsMesh: THREE.Mesh;
   private enversMesh: THREE.Mesh;
+  /** De loin, l'intérieur de la caisse derrière les vitres ne se voit pas : la moitié des triangles en moins. */
+  approcher(d: number) { this.enversMesh.visible = d < 45; }
   private verreMesh: THREE.Mesh | null = null;
   private feux: THREE.Mesh | null = null;
   private optiques: THREE.Mesh | null = null;
@@ -283,6 +286,8 @@ export class ModeleUsager {
   }
 
   /** Tôle froissable : les géométries partagées ne sont clonées qu'au premier choc. */
+  /** Tôle extérieure, pour y poser une livrée. */
+  get caisse(): THREE.Mesh { return this.corpsMesh; }
   private froisseur() {
     if (!this.tole) {
       const cloner = (m: THREE.Mesh, genre: Genre) => {

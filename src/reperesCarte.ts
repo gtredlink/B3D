@@ -2,11 +2,13 @@
  * Repères des lieux sur la grande carte : disposés sans se recouvrir à tous les zooms, filtrables par calque.
  * Priorité : garages AD (toujours entiers), concessions (regroupées tant qu'elles se touchent), puis le reste, réduit à un point quand la place manque.
  */
+import type { Station } from "./stations.ts";
 import type { Carte } from "./carte/types.ts";
 import { enseigneDe, estTuning, meilleureRemise, operationAd } from "./enseignes.ts";
 import { dessinerPicto, GENRES, type GenreLieu } from "./lieux.ts";
+import { type Borne, dessinerEclair, RESEAUX } from "./recharge.ts";
 
-export type Calque = "ad" | "concessions" | "tuning" | "occasions" | "garages" | "stations" | "relais" | "taxi" | "maisons";
+export type Calque = "ad" | "concessions" | "tuning" | "occasions" | "garages" | "stations" | "bornes" | "relais" | "taxi" | "maisons";
 export const CALQUES: Record<Calque, { nom: string; teinte: string }> = {
   ad: { nom: "Garages AD", teinte: "#d9000d" },
   concessions: { nom: "Concessions", teinte: "#6a3fb5" },
@@ -14,15 +16,16 @@ export const CALQUES: Record<Calque, { nom: string; teinte: string }> = {
   occasions: { nom: "Occasions à bas prix", teinte: "#a8641c" },
   garages: { nom: "Autres garages", teinte: "#245ca0" },
   stations: { nom: "Stations", teinte: "#4fbf67" },
+  bornes: { nom: "Bornes de recharge", teinte: "#0f8f86" },
   relais: { nom: "Relais colis", teinte: "#27b3c9" },
   taxi: { nom: "Lieux de taxi", teinte: "#c98a1b" },
   maisons: { nom: "Maisons", teinte: "#b8433a" },
 };
 /** Maisons à montrer, selon la partie ; vide au bac à sable. Rempli par `main.ts`. */
 export const maisonsCarte: { liste: () => Cible[] } = { liste: () => [] };
-export const calquesVisibles: Record<Calque, boolean> = { ad: true, concessions: true, tuning: true, occasions: true, garages: true, stations: true, relais: true, taxi: true, maisons: true };
+export const calquesVisibles: Record<Calque, boolean> = { ad: true, concessions: true, tuning: true, occasions: true, garages: true, stations: true, bornes: true, relais: true, taxi: true, maisons: true };
 
-export interface Cible { x: number; z: number; nom: string; cap?: number; genre?: "voiture" | "moto"; lieu?: GenreLieu; /** Opération en cours dans ce garage AD. */ promo?: boolean; /** Maison du joueur. */ mienne?: boolean }
+export interface Cible { /** Station : carburants vendus. */ station?: Station; x: number; z: number; nom: string; cap?: number; genre?: "voiture" | "moto"; lieu?: GenreLieu; /** Opération en cours dans ce garage AD. */ promo?: boolean; /** Maison du joueur. */ mienne?: boolean; borne?: Borne }
 export interface RepereCarte {
   calque: Calque;
   /** Centre affiché et position vraie, en pixels de toile. */
@@ -36,14 +39,14 @@ export interface RepereCarte {
 export interface VueReperes { X: (x: number) => number; Y: (z: number) => number; W: number; H: number; zoom: number; dpr: number }
 
 /** Lieux de chaque calque. */
-export function ciblesDe(carte: Pick<Carte, "garages" | "stations" | "relais" | "lieux" | "concessions" | "parcs">): Record<Calque, Cible[]> {
+export function ciblesDe(carte: Pick<Carte, "garages" | "stations" | "bornes" | "relais" | "lieux" | "concessions" | "parcs">): Record<Calque, Cible[]> {
   return {
     ad: carte.garages.filter((g) => enseigneDe(g) === "ad").map((g) => { const o = operationAd(Date.now(), g.id), k = o ? 1 - meilleureRemise(o.promo) : 1; return { x: g.x, z: g.z, nom: k < 1 ? `${g.nom} (−${Math.round((1 - k) * 100)} %)` : g.nom, cap: g.cap, genre: "voiture" as const, promo: o !== null }; }),
     concessions: (carte.concessions ?? []).map((c) => ({ x: c.x, z: c.z, nom: c.nom, cap: c.cap, genre: c.genre })),
     tuning: carte.garages.filter(estTuning).map((g) => ({ x: g.x, z: g.z, nom: g.nom, cap: g.cap })),
     occasions: (carte.parcs ?? []).map((c) => ({ x: c.x, z: c.z, nom: c.nom, cap: c.cap, genre: c.genre })),
     garages: carte.garages.filter((g) => enseigneDe(g) !== "ad" && !estTuning(g)).map((g) => ({ x: g.x, z: g.z, nom: g.nom, cap: g.cap, genre: enseigneDe(g) === "moto" ? "moto" as const : "voiture" as const })),
-    stations: [...carte.stations], relais: [...carte.relais],
+    stations: carte.stations.map((s) => ({ x: s.x, z: s.z, nom: s.nom, cap: s.cap, station: s })), bornes: (carte.bornes ?? []).map((b) => ({ x: b.x, z: b.z, nom: b.nom, cap: b.cap, borne: b })), relais: [...carte.relais],
     taxi: carte.lieux.map((l) => ({ x: l.x, z: l.z, nom: l.nom, cap: l.cap, lieu: l.genre })),
     maisons: maisonsCarte.liste(),
   };
@@ -81,10 +84,13 @@ export function disposer(cibles: Record<Calque, Cible[]>, v: VueReperes, visible
     }
     return groupes;
   };
+  // Chez le joueur : toujours visible, plus grand vu de loin, jamais réduit à un point.
+  const chezSoi = poser("maisons", Math.min(13, Math.max(9, 14.5 - v.zoom * 1.4))).filter((m) => m.cibles[0].mienne);
   const ad = grouper(poser("ad", 8.5), v.zoom < 2.2 ? 34 : v.zoom < 3.4 ? 19 : 0, 9.5); ecarter(ad, [], 1.5 * u);
   const groupes = grouper(poser("concessions", 8), 19, 9.5);
-  const poses = [...ad, ...groupes]; ecarter(poses, [], 1.5 * u);
-  for (const [calque, r] of [["tuning", 7.6], ["occasions", 7.2], ["garages", 6.8], ["maisons", 6.8], ["stations", 6.2], ["taxi", 6.2], ["relais", 5.6]] as const) for (const m of poser(calque, r)) {
+  const poses = [...chezSoi, ...ad, ...groupes]; ecarter(poses, [], 1.5 * u);
+  for (const [calque, r] of [["maisons", 8.4], ["tuning", 7.6], ["occasions", 7.2], ["garages", 6.8], ["stations", 6.2], ["bornes", 6], ["taxi", 6.2], ["relais", 5.6]] as const) for (const m of poser(calque, r)) {
+    if (m.cibles[0].mienne) continue;
     if (poses.some((p) => !p.point && Math.hypot(p.x - m.x, p.y - m.y) < p.r + m.r)) { m.point = true; m.r = 2.6 * u; }
     poses.push(m);
   }
@@ -136,10 +142,13 @@ export function dessinerReperes(c: CanvasRenderingContext2D, l: readonly RepereC
       arrondi(c, x, y, r, r * 0.35); c.fill(); c.strokeStyle = m.cibles[0].genre === "moto" ? "#ff9a3c" : "#cfe0f2"; c.lineWidth = r * 0.2; c.stroke();
       c.fillStyle = "#fff"; if (m.cibles[0].genre === "moto") silhouette(c, MOTO, x, y, r * 1.6); else { c.font = `800 ${r * 1.25}px ${POLICE_CARTE}`; c.fillText("G", x, y + r * 0.06); }
     } else if (m.calque === "maisons") {
-      // Petite maison ; dorée quand elle est au joueur.
-      if (m.cibles[0].mienne) c.fillStyle = "#d59a16";
+      // Petite maison ; celle du joueur, plus grande, est dorée sur un disque sombre.
+      if (m.cibles[0].mienne) { c.beginPath(); c.arc(x, y - r * 0.05, r * 1.75, 0, Math.PI * 2); c.fillStyle = "#1a2233"; c.fill(); c.strokeStyle = "#ffc93c"; c.lineWidth = r * 0.24; c.stroke(); c.fillStyle = "#ffb400"; c.strokeStyle = "#fff"; }
       c.beginPath(); c.moveTo(x, y - r * 1.25); c.lineTo(x + r * 1.2, y - r * 0.1); c.lineTo(x + r * 0.85, y - r * 0.1); c.lineTo(x + r * 0.85, y + r); c.lineTo(x - r * 0.85, y + r); c.lineTo(x - r * 0.85, y - r * 0.1); c.lineTo(x - r * 1.2, y - r * 0.1); c.closePath(); c.fill(); c.lineWidth = r * 0.17; c.stroke();
       c.fillStyle = "#fff"; c.fillRect(x - r * 0.22, y + r * 0.2, r * 0.44, r * 0.8);
+    } else if (m.calque === "bornes") {
+      // Éclair blanc ; réseau de constructeur cerclé de sa couleur.
+      const R = m.cibles[0].borne!.reseau; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.strokeStyle = R === "marque" ? `#${RESEAUX.marque.couleur.toString(16).padStart(6, "0")}` : "#d6fff6"; c.lineWidth = r * 0.3; c.stroke(); c.fillStyle = "#fff"; dessinerEclair(c, x, y, r / 9.5);
     } else if (m.calque === "taxi") {
       arrondi(c, x, y, r, r * 0.3); c.fill(); c.lineWidth = r * 0.18; c.stroke(); c.fillStyle = "#fff"; dessinerPicto(c, m.cibles[0].lieu!, x, y, r * 1.55);
     } else {
@@ -150,10 +159,10 @@ export function dessinerReperes(c: CanvasRenderingContext2D, l: readonly RepereC
   // Noms, une ligne par lieu : concessions dès qu'on agrandit un peu, puis garages, puis le reste.
   const pris: [number, number, number, number][] = vus.filter((m) => !m.point).map((m) => [m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r]), h = 13.5 * dpr;
   const entiers = vus.filter((m) => !m.point), libre = (a: number, b: number, e: number, f: number, sauf: RepereCarte) => a > 0 && e < v.W && b > 0 && f < v.H && pris.every((q, i) => entiers[i] === sauf || q[0] > e || q[2] < a || q[1] > f || q[3] < b);
-  const SEUIL: Record<Calque, number> = { concessions: 2.6, ad: 3.4, tuning: 3, occasions: 3, garages: 4.5, stations: 6, taxi: 6, relais: 6, maisons: 3 };
+  const SEUIL: Record<Calque, number> = { concessions: 2.6, ad: 3.4, tuning: 3, occasions: 3, garages: 4.5, stations: 6, bornes: 6, taxi: 6, relais: 6, maisons: 3 };
   c.font = `600 ${11 * dpr}px ${POLICE_CARTE}`;
   for (const m of vus) {
-    if (m === survol || m.point || zoom < SEUIL[m.calque]) continue;
+    if (m === survol || m.point || (zoom < SEUIL[m.calque] && !m.cibles[0].mienne)) continue;
     const noms = nomsDe(m), l2 = Math.max(...noms.map((n) => c.measureText(n).width)) / 2 + 2 * dpr, H = h * noms.length;
     const place = ([[0, m.r + 2 * dpr + H / 2], [0, -m.r - 2 * dpr - H / 2], [m.r + 3 * dpr + l2, 0], [-m.r - 3 * dpr - l2, 0]] as const).map(([dx, dy]) => [m.x + dx, m.y + dy] as const).find(([x, y]) => libre(x - l2, y - H / 2, x + l2, y + H / 2, m));
     if (!place) continue;

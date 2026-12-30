@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DEVERS_MAX, RAYON_110, RAYON_130 } from "../src/carte/courbes.ts";
-import { auNoeud, limiteLegale } from "../src/carte/limites.ts";
+import { auNoeud, limiteEn, limiteLegale } from "../src/carte/limites.ts";
 import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural.ts";
 import { casePolice } from "../src/carte/renduMonde.ts";
 import type { TronconRoute } from "../src/carte/types.ts";
@@ -111,6 +111,17 @@ test("limitations : la règle française, par temps sec et sous la pluie", () =>
     assert.ok(limiteLegale(r, true)! <= l);
   }
   for (const e of d.lieux.filter((l) => l.genre === "ecole")) assert.ok(d.routes.some((r) => r.zone30 && r.points.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < 14)), `${e.nom} : pas de zone 30`);
+});
+
+test("giratoires d'échangeur : 70 puis 50 avant d'arriver, dans le seul sens de l'arrivée, et panneaux au pied", () => {
+  const G = d.noeuds.filter((n) => n.giratoire && d.routes.some((r) => (r.bretelle || r.autoroute === false) && (r.noeudArrivee === n.id || r.noeudDepart === n.id))), muets: string[] = []; assert.ok(G.length >= 8, `${G.length}`); let vus = 0;
+  for (const n of G) for (const r of bras(n.id)) {
+    const L = r.points[r.points.length - 1].s, fin = r.noeudArrivee === n.id, sens = fin ? 1 : -1; if (L < 150 || r.surface !== "bitume" || (r.sensUnique && !fin)) continue; vus++;
+    const a = (k: number) => limiteEn(r, fin ? L - k : k, false, sens)!; assert.ok(a(20) <= 50 && a(Math.min(90, L * 0.32)) <= 50, `${r.id} : ${a(20)} au giratoire`);
+    if (limiteLegale(r)! > 70 && L > 430 && !r.approches!.some((q) => q.nom)) assert.equal(a(150), 70, r.id);
+    for (const q of (r.approches ?? []).filter((q) => q.sens === sens)) if (!carte.decor!.panneaux.some((p) => p.route === r.id && p.type === "B14" && p.valeur === q.limite)) muets.push(`${r.id} ${q.limite}`);
+  }
+  assert.ok(vus > 20); assert.deepEqual(muets, []);
 });
 
 test("panneaux de limitation : chacun dit la limite de son tronçon, et aucun changement de limite n'est muet", () => {

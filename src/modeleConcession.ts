@@ -1,5 +1,6 @@
 /** Bâtiment des concessions (verre, enseigne, parking, podium) et suivi à l'approche : rien n'existe au loin, un seul objet construit par image. */
 import * as THREE from "three";
+import { deuxFaces } from "./variantes.ts";
 import { type Concession, exposes, HAIE, PARCELLE } from "./concessions.ts";
 import { type Etapes, finir, libre, mener } from "./cadence.ts";
 import { AtelierEtale, toon, enseigne } from "./formes.ts";
@@ -15,7 +16,7 @@ import { VOITURES, VOITURES_EN_VENTE } from "./voitures.ts";
 
 /** Distances (m) : bâtiment construit puis libéré, modèles exposés construits puis libérés. */
 export const PORTEES = { bati: 700, oubli: 900, expo: 170, rangement: 260 } as const;
-const VITRE = new THREE.MeshStandardMaterial({ color: 0xa9cbd6, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.5, depthWrite: false, side: THREE.DoubleSide });
+const VITRE = deuxFaces(new THREE.MeshStandardMaterial({ color: 0xa9cbd6, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.5, depthWrite: false, side: THREE.DoubleSide }));
 /** Intérieur : la nuit, le hall reste éclairé. */
 const HALL = toon({ vertexColors: true, emissive: 0xfff0d6, emissiveIntensity: 0.05 });
 const css = (n: number) => `#${n.toString(16).padStart(6, "0")}`;

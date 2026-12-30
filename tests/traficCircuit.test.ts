@@ -1,3 +1,4 @@
+import { surPiste } from "../src/chrono.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -111,3 +112,8 @@ test("circuit, circulation : en tour touriste la piste est barrée, la file pass
   aire.poserCones(false); assert.ok(t.usagers.every((o) => o.s > 19660), t.usagers.map((o) => o.s.toFixed(0)).join()); assert.ok(vmax < 20 && dansLaVoie > 1000, `${vmax}`); assert.equal(aire.fermes().some((o) => o.nom === "la barrière de chantier"), false);
 });
 test("circuit, circulation : sous la pluie, tout le monde lève le pied", () => { const a = creer().allure(type("gt3rs")), b = creer(0, false, true).allure(type("gt3rs")); assert.ok(b.l.lat < a.l.lat * 0.75 && b.l.frein < a.l.frein * 0.75); for (let i = 0; i < n; i += 97) assert.ok(b.ligne[i] <= a.ligne[i] + 1e-3); });
+
+test("drapeaux : la piste seulement, pas la route qui la longe ou l'enjambe", () => {
+  const n = 400, c = { pas: 2, demi: new Float32Array(n).fill(6), pentes: new Float32Array(n), points: Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI, R = (n * 2) / (2 * Math.PI); return { x: R * Math.cos(a), z: R * Math.sin(a), y: 10, tx: -Math.sin(a), tz: Math.cos(a), s: i * 2, courbure: 1 / R, devers: 0 }; }) } as never, R = 800 / (2 * Math.PI);
+  assert.ok(surPiste(c, R, 10.3, 0)); assert.ok(surPiste(c, R + 8, 10.3, 0), "vibreur et bas-côté"); assert.ok(!surPiste(c, R + 16, 10, 0), "route voisine"); assert.ok(!surPiste(c, R, 17, 0), "pont au-dessus");
+});

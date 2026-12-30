@@ -6,7 +6,7 @@
 import { COTES } from "./cotes.ts";
 import type { PreparationVehicule } from "./garage.ts";
 import { bilanDe, monteOrigine } from "./pneumatiques.ts";
-import { LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
+import { LISTE_ORGANES, ORGANES, type Organe, RECUPERATION } from "./usure.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
 export type Programme = Record<Organe, number>;
@@ -34,7 +34,7 @@ export function programmeDe(genre: "voiture" | "moto", f: Fiche, p: Pieces = {})
   // Voiture : la durée de la gomme d'origine, celle que la boutique affiche.
   if (genre === "voiture" && f.pneuAvant && !f.kart && f.pneuAvant.gomme !== "lourd") r.pneus = bilanDe(monteOrigine(f as unknown as FicheVoiture)).duree;
   if (VIDANGES[f.id]) r.revision = VIDANGES[f.id];
-  if (f.hybride || f.electrique) r.freins *= 1.6; // la récupération freine à leur place
+  if (f.hybride || f.electrique) r.freins *= RECUPERATION.duree; // la récupération freine à leur place
   const dur = contrainte(p); r.pneus *= part(SEVERE.pneus, p.pneus); r.freins *= part(SEVERE.freins, p.freins);
   if (!f.electrique) r.revision /= dur; r.transmission /= Math.sqrt(dur); r.freins /= dur ** 0.25; r.pneus /= dur ** 0.25;
   for (const k of LISTE_ORGANES) r[k] = Math.round(r[k] / 500) * 500;

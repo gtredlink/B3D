@@ -112,3 +112,11 @@ test("électriques et variation continue : pas d'embrayage, la commande ne chang
   for (const id of [...HYBRIDES, ...VOITURES.filter((f) => f.electrique)].map((f) => f.id)) assert.equal(essai(creer(id), 1), essai(creer(id), 0), id);
   for (const f of MOTOS.filter((m) => m.electrique)) { const u = [1, 0].map((e) => { const m = new Moto(f); m.placer(0, 0, 0, sol, 5); return essai(m, e); }); assert.equal(u[0], u[1], f.id); }
 });
+
+test("hybrides : pied levé en D, silence ; même batterie basse, et batterie haute hors des descentes", () => {
+  for (const f of VOITURES.filter((x) => x.hybride)) for (const soc of [0.38, 0.6, 0.8]) {
+    const kmh = Math.min(60, f.hybride!.seuilVe - 5), v = creer(f.id, kmh); v.batterie = soc; rouler(v, 1.5, { gaz: 0.5 }); rouler(v, 2.5); const c = v.carburant; rouler(v, 1);
+    assert.equal(v.tours, 0, `${f.id}, batterie ${soc} : ${v.tours.toFixed(0)} tr/min`); assert.equal(v.carburant, c); assert.equal(v.entraine, false);
+    if (v.energie!.options.retenue[1].entraine) { v.energie!.niveau = 1; rouler(v, 1.5); assert.ok(v.entraine && v.tours > 900, `${f.id} : B entraîne le moteur`); assert.equal(v.carburant, c); }
+  }
+});

@@ -60,6 +60,8 @@ export function voyantsDe(c: Carnet, elecs: readonly Elec[], electrique: boolean
   return l;
 }
 
+/** Remplace « Voyant allumé » quand le réservoir est en cause. */
+export const DIRE_CUVE = { diesel: "Ratés : il y a de l'essence dans ce diesel. À faire vidanger au garage", gazole: "Ratés : il y a du gazole dans ce moteur à essence. À faire vidanger au garage", e85: "Ratés : trop d'E85 sans boîtier. Complétez avec de l'essence" } as const;
 /** Panne installée : l'aide ne revient plus d'elle-même. */
 export const panneFranche = (c: Carnet, k: Voyant) => k in ELECS && c.elec[k as Elec].mal >= 1;
 /** Ce que veut dire ce voyant : passager ou définitif, et ce qu'il change. */
@@ -67,7 +69,7 @@ export function direVoyant(c: Carnet, k: Voyant): string {
   const nom = NOMS_VOYANTS[k];
   if (k in ELECS) return panneFranche(c, k) ? `${nom} en panne : ne marche plus. À réparer au garage` : `${nom} : coupures passagères, puis tout remarche. À faire contrôler au garage`;
   if (k === "entretien") return c.use.revision >= 1 ? "Révision en retard : passez au garage" : c.use.revision >= RAPPEL ? "Révision à prévoir : passez bientôt au garage" : "Entretien à faire : passez au garage";
-  if (k === "pneus" && !c.creve && retard(c, "pneus") <= 0.1) return "Pneus sous-gonflés : regonflez-les en station ou au garage";
+  if (k === "pneus" && !c.creve && retard(c, "pneus") <= 0.1) return "Pneus sous-gonflés : regonflez-les en station, au garage ou chez vous";
   return `Voyant allumé : ${nom}. Faites faire un diagnostic au garage`;
 }
 
@@ -141,7 +143,7 @@ export class Pannes {
     } else if (m > 0.1 && i.gaz > 0.15 && calme && h() < 1 - Math.exp((-dt * m) / 22)) { this.coups = 2 + Math.floor(h() * 3); this.coupure = entre(0.05, 0.1, h); }
     E.gaz = this.coups > 0 && this.coupure > 0 ? 0.25 : 1;
     E.ralenti = 1 + (m > 0.1 ? 0.12 * m * (Math.sin(this.t * 3.1) * 0.6 + Math.sin(this.t * 7.7) * 0.4) : 0);
-    E.conso = (1 + 0.2 * m) * (1 + 0.03 * (c.degonfle ?? 0));
+    E.conso = (1 + 0.08 * m) * (1 + 0.03 * (c.degonfle ?? 0));
     // Boîte : passages plus lents ; de temps en temps, un rapport rentre mal et craque.
     const b = i.sansBoite ? 0 : retard(c, "transmission");
     if (i.rapport !== this.rapport) { if (i.rapport > 0 && this.rapport > 0) this.craque = this.dur; this.rapport = i.rapport; this.dur = b > 0.1 && h() < 0.2 * b; }

@@ -42,7 +42,7 @@ export interface OptionsShowroom {
   /** Bac à sable : pose la teinte et les jantes choisies avant de prendre le volant. */
   peindre?: (genre: Genre, id: string, choix: ChoixUsine) => void;
   /** Campagne : argent en poche et véhicules achetés. Absent en bac à sable, où tout est débloqué. */
-  achat?: { credits: () => number; possede: (genre: Genre, id: string) => boolean; acheter: (genre: Genre, id: string, occasion?: OccasionOfferte, prix?: number, usine?: ChoixUsine) => boolean; premier: () => boolean; payer?: (prix: number) => boolean;
+  achat?: { credits: () => number; possede: (genre: Genre, id: string) => boolean; acheter: (genre: Genre, id: string, occasion?: OccasionOfferte, prix?: number, usine?: ChoixUsine) => boolean; premier: () => boolean; /** Véhicules à soi et places chez soi. */ places?: () => { pris: number; total: number }; /** Garage plein : le véhicule conduit, repris en échange. */ echange?: () => { nom: string; prix: number } | null; payer?: (prix: number) => boolean;
     /** Revente depuis « Mes véhicules » ; `null` pour le dernier, qu'on garde. */
     revente?: (genre: Genre, id: string) => { reprise: number; estime: number; annonce?: Annonce; vendre: (prix: number) => void; annoncer: (oui: boolean) => void } | null };
   /** En concession : seulement les modèles de ces marques, et l'occasion du moment. */
@@ -198,8 +198,9 @@ function rendre() {
   );
   const a = o.achat, a_moi = (g: Genre, f: FicheMoto | FicheVoiture) => !a || a.possede(g, f.id), portee = (g: Genre, f: FicheMoto | FicheVoiture) => !a || (!o.prete?.(f) && !a.possede(g, f.id) && des(g, f) <= a.credits());
   const compter = (test: typeof a_moi) => o.voitures.filter((f) => test("voiture", f)).length + o.motos.filter((f) => test("moto", f)).length;
+  const P = a?.places?.(), plein = Boolean(P && P.pris >= P.total), echange = plein ? a?.echange?.() ?? null : null, bloque = plein && !echange;
   $("fermer-showroom").hidden = a?.premier() ?? false;
-  $("sr-titre").textContent = a ? `${a.premier() ? "Votre premier véhicule" : "Véhicules"} : ${a.credits().toLocaleString("fr-FR")} € en poche` : "Choisir un véhicule";
+  $("sr-titre").textContent = a ? `${a.premier() ? "Votre premier véhicule" : "Véhicules"} : ${a.credits().toLocaleString("fr-FR")} € en poche${P && !a.premier() ? ` • ${plein ? "Garage plein" : "Garage"} : ${P.pris}/${P.total}` : ""}` : "Choisir un véhicule";
   $("sr-filtres").hidden = !!chez;
   // En concession, une seule famille et quelques marques : pas de choix de genre ni de pays, et les catégories seulement si la liste est longue.
   $("sr-genres").hidden = !!chez; $("sr-pays").hidden = !!chez || vue === "favoris"; $("sr-categories").hidden = vue === "favoris" || (!!chez && tous.length < 7); $("sr-marque").hidden = !!chez && chez.marques.length < 2;
@@ -303,9 +304,9 @@ function rendre() {
       jauge("Emport", `${cap.tailleMax}, ${cap.poidsMaxKg} kg${genre === "voiture" && cap.passagers ? `, ${cap.passagers} pass.` : ""}`, Math.sqrt(cap.poidsMaxKg / (genre === "moto" ? 60 : 1300))),
     );
     const prix = document.createElement("span"); prix.className = "sr-prix"; const prete = !!o.prete?.(f), mien = prete || a_moi(genre, f), choix = !!a && !occ && !mien || plusieurs;
-    const somme = occ?.prix ?? (plusieurs ? Math.min(...groupe.map(prixTri)) : choix ? des(genre, f) : prixVehicule(f)), cle = `${genre}:${plusieurs ? cleFamille(f) : f.id}${occ ? ":occasion" : ""}`, enPoche = a?.credits() ?? 0;
+    const somme = occ?.prix ?? (plusieurs ? Math.min(...groupe.map(prixTri)) : choix ? des(genre, f) : prixVehicule(f)), cle = `${genre}:${plusieurs ? cleFamille(f) : f.id}${occ ? ":occasion" : ""}`, enPoche = (a?.credits() ?? 0) + (echange?.prix ?? 0);
     const manque = somme - enPoche, dit = (n: number) => `${n.toLocaleString("fr-FR")} €`;
-    prix.textContent = plusieurs ? `${groupe.length} versions · à partir de ${dit(somme)}${a && groupe.some((x) => a_moi(genre, x)) ? " · dans votre garage" : ""}` : !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : choix ? `Dès ${dit(somme)}${manque > 0 ? `, il manque ${dit(manque)}` : ""}` : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
+    prix.textContent = plusieurs ? `${groupe.length} versions · à partir de ${dit(somme)}${a && groupe.some((x) => a_moi(genre, x)) ? " · dans votre garage" : ""}` : !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : choix ? `Dès ${dit(somme)}${manque > 0 ? `, il manque ${dit(manque)}` : ""}` : bloque ? `${dit(somme)}, garage plein` : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : echange ? `${aConfirmer === cle ? "Touchez encore : " : ""}${dit(somme)}, ${echange.nom} repris ${dit(echange.prix)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
     const km = !occ && (mien || !a) ? Math.round(o.kilometrage?.(genre, f.id) ?? 0) : 0; if (km > 0) prix.textContent += ` · ${km.toLocaleString("fr-FR")} km`;
     if (prete) prix.textContent = "Prêté gratuitement, partout";
     b.classList.toggle("sr-ferme", !prete && !groupe.some((x) => a_moi(genre, x)) && manque > 0); b.classList.toggle("sr-confirme", aConfirmer === cle);
@@ -313,7 +314,7 @@ function rendre() {
     b.onclick = () => {
       if (choix) { ouverte = ouverte === cle ? "" : cle; aConfirmer = ""; rendre(); if (ouverte) document.querySelector("#sr-liste .sr-offre")?.scrollIntoView({ block: innerHeight < 480 || innerWidth <= 640 ? "start" : "nearest" }); return; }
       if (a && !mien) {
-        if (manque > 0) return;
+        if (manque > 0 || bloque) return;
         if (aConfirmer !== cle) { aConfirmer = cle; rendre(); return; }
         aConfirmer = ""; acheter(f, occ); return;
       } else { o.choisir(genre, f.id); if (chez) { ouvrirShowroom(null); return; } }
@@ -346,9 +347,9 @@ function rendre() {
     for (const x of offres) {
       const l = document.createElement("button"), k = `${cle}:${x.etat}`, titre = document.createElement("strong"), texte2 = document.createElement("span"), p = document.createElement("em"), il = x.prix - enPoche;
       const repeint = x.etat === "neuf" || x.etat === "restaure";
-      l.type = "button"; l.dataset.etat = x.etat; l.disabled = il > 0; titre.textContent = ETATS[x.etat].nom;
+      l.type = "button"; l.dataset.etat = x.etat; l.disabled = il > 0 || bloque; titre.textContent = ETATS[x.etat].nom;
       texte2.textContent = !x.carnet || x.etat === "restaure" ? ETATS[x.etat].dire : annonce(genre, f, x.carnet).replace("Occasion, ", "");
-      p.textContent = aConfirmer === k ? `Touchez encore pour acheter (${dit(x.prix)})` : il > 0 ? `${dit(x.prix)}, il manque ${dit(il)}` : dit(x.prix); l.classList.toggle("sr-confirme", aConfirmer === k);
+      p.textContent = bloque ? `${dit(x.prix)}, garage plein` : echange && il <= 0 ? `${aConfirmer === k ? "Touchez encore : " : ""}${dit(x.prix)}, ${echange.nom} repris ${dit(echange.prix)}` : aConfirmer === k ? `Touchez encore pour acheter (${dit(x.prix)})` : il > 0 ? `${dit(x.prix)}, il manque ${dit(il)}` : dit(x.prix); l.classList.toggle("sr-confirme", aConfirmer === k);
       l.append(titre, texte2, p);
       l.onclick = () => {
         if (aConfirmer !== k) { aConfirmer = k; rendre(); document.querySelector<HTMLElement>(`#sr-liste [data-etat="${x.etat}"]`)?.focus(); return; }

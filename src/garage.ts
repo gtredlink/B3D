@@ -3,9 +3,10 @@
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
 import { type Lettre, lireCourrier } from "./courrier.ts";
-import { type Carriere, carriereNeuve, lireCarriere } from "./carriere.ts";
+import { type Carriere, carriereNeuve, lireCarriere, placesDe } from "./carriere.ts";
 import { lirePermis, type Permis, permisNeuf } from "./permis.ts";
 import { anneeCourante } from "./courbeCote.ts";
+import { peutConvertir, PRIX_ETHANOL } from "./carburants.ts";
 import { type Annonce, avancerAnnonce, lireAnnonce, publier } from "./revente.ts";
 import { choixUsine, type ChoixUsine } from "./teintesUsine.ts";
 import { lirePerte, type Perte } from "./epave.ts";
@@ -73,7 +74,7 @@ export function obstaclesGarage(g: Garage): Obstacle[] {
 }
 
 import { chausser, gammesDe, lireJeux, lireMonte, memeMonte, MONTAGE, prixTrain, RATELIER, typesPour, type JeuPneus, type Monte } from "./pneumatiques.ts";
-export type CategoriePiece = "moteur" | "turbo" | "poids" | "pneus" | "freins" | "chassis" | "emport";
+export type CategoriePiece = "moteur" | "turbo" | "transmission" | "poids" | "pneus" | "freins" | "chassis" | "emport";
 export type GenreVehicule = "moto" | "voiture";
 
 export const NOMS_NIVEAUX = ["Origine", "Sport", "Compétition", "Course"] as const;
@@ -88,6 +89,7 @@ export interface SpecCategorie {
 export const CATEGORIES_PIECES: readonly SpecCategorie[] = [
   { id: "moteur", nom: "Moteur / Carto", description: "Couple, puissance & rupteur", prix: [0, 1200, 3200, 7500] },
   { id: "turbo", nom: "Turbo / Admission", description: "Suralimentation & réponse", prix: [0, 1500, 3800, 8500] },
+  { id: "transmission", nom: "Transmission", description: "Rapports adaptés au moteur, embrayage & passages", prix: [0, 800, 2100, 4600] },
   { id: "poids", nom: "Allègement", description: "Carbone, titane & inerties", prix: [0, 900, 2400, 5500] },
   { id: "pneus", nom: "Pneus", description: "Grip latéral & motricité", prix: [0, 750, 1900, 4200] },
   { id: "freins", nom: "Freins", description: "Étriers & disques céramique", prix: [0, 700, 1800, 4000] },
@@ -181,6 +183,8 @@ export interface PreparationVehicule {
   servicesAchetes?: Service[];
   /** Option de conduite autonome supervisée, sur les modèles qui la proposent. */
   autonome?: boolean;
+  /** Boîtier éthanol monté ; une fois payé, il se démonte et se remonte sans frais. */
+  ethanol?: boolean; ethanolAchete?: boolean;
   /** Pneus montés à la place de ceux d'origine, et jeux rangés au garage (voitures, `pneumatiques.ts`). */
   monte?: Monte;
   jeux?: JeuPneus[];
@@ -188,8 +192,8 @@ export interface PreparationVehicule {
 
 export function creerPreparationVide(): PreparationVehicule {
   return {
-    pieces: { moteur: 0, turbo: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 },
-    debloque: { moteur: 0, turbo: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 },
+    pieces: { moteur: 0, turbo: 0, transmission: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 },
+    debloque: { moteur: 0, turbo: 0, transmission: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 },
     couleur: null,
     jantes: null,
     accent: null,
@@ -201,8 +205,15 @@ export function creerPreparationVide(): PreparationVehicule {
   };
 }
 
+/** Parties d'avant la 0.1.63 : la boîte adaptée venait avec le moteur préparé, elle leur reste acquise. */
+function avecBoite(x: unknown): unknown {
+  const p = x as Partial<PreparationVehicule> | null, q = p?.pieces; if (!q || typeof q !== "object" || q.transmission !== undefined || !((q.moteur ?? 0) > 0 || (q.turbo ?? 0) > 0)) return x;
+  return { ...p, pieces: { ...q, transmission: 1 }, debloque: { ...p!.debloque, transmission: 1 } };
+}
+
 /** Préparation relue dans une sauvegarde : ce qui manque ou ne se lit pas est d'origine, ce qui est inconnu est gardé. */
 export function lirePreparation(x: unknown): PreparationVehicule {
+  x = avecBoite(x);
   const v = creerPreparationVide(), p = (x && typeof x === "object" ? x : {}) as Partial<PreparationVehicule>;
   const niveaux = (o: unknown) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([, n]) => typeof n === "number" && Number.isFinite(n)));
   const teinte = (c: unknown) => (typeof c === "number" && Number.isFinite(c) ? c : null), teintes = (l: unknown) => (Array.isArray(l) ? l.filter((c): c is number => teinte(c) !== null) : []);
@@ -212,6 +223,7 @@ export function lirePreparation(x: unknown): PreparationVehicule {
     couleursAchetees: teintes(p.couleursAchetees), jantesAchetees: teintes(p.jantesAchetees), accentsAchetes: teintes(p.accentsAchetes), aileronAchete: p.aileronAchete === true,
     monte: lireMonte(p.monte), jeux: p.jeux === undefined ? undefined : lireJeux(p.jeux),
     ...(p.autonome === undefined ? {} : { autonome: p.autonome === true }),
+    ...(p.ethanol === undefined ? {} : { ethanol: p.ethanol === true }), ...(p.ethanolAchete === undefined ? {} : { ethanolAchete: p.ethanolAchete === true }),
     ...(p.servicesAchetes === undefined ? {} : { servicesAchetes: Array.isArray(p.servicesAchetes) ? p.servicesAchetes : [] }),
   };
 }
@@ -222,6 +234,8 @@ const ADD_RUPTEUR = [0, 300, 600, 1000] as const;
 const ADD_BOOST = [0, 0.25, 0.55, 0.90] as const;
 const FAC_ADMISSION = [1, 1.05, 1.11, 1.18] as const;
 const FAC_INERTIE_MOT = [1, 0.92, 0.85, 0.78] as const;
+/** Transmission : durée des passages et couple que l'embrayage encaisse. */
+const FAC_PASSAGE = [1, 0.88, 0.76, 0.64] as const, FAC_EMBRAYAGE = [1, 1.1, 1.25, 1.4] as const;
 const FAC_POIDS = [1, 0.94, 0.88, 0.82] as const;
 const FAC_MU = [1, 1.05, 1.11, 1.17] as const;
 const FAC_DERIVE = [1, 1.04, 1.08, 1.12] as const;
@@ -239,6 +253,7 @@ const GAIN_BOOST = 0.28;
 /**
  * Rapports de boîte d'un moteur préparé. La puissance en plus fait monter la vitesse d'équilibre face à l'air : si le dernier
  * rapport y amenait le moteur au rupteur, la boîte est rallongée, à peine en première et de plus en plus vers la dernière.
+ * Seule une transmission préparée le fait, quel que soit son niveau : un moteur poussé seul garde la démultiplication d'origine.
  */
 export function etagerBoite(f: { rapports: readonly number[]; finale: number; primaire?: number; rupteur: number; couple: readonly (readonly [number, number])[]; scx: number; masse: number }, rayon: number, gain = 1): number[] {
   const n = f.rapports.length, watts = Math.max(...f.couple.map(([t, nm]) => (t <= f.rupteur ? (nm * t * Math.PI) / 30 : 0))) * 0.94;
@@ -253,7 +268,7 @@ export function etagerBoite(f: { rapports: readonly number[]; finale: number; pr
 export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehicule): FicheMoto {
   if (!prep) return base;
   const p = prep.pieces;
-  const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids);
+  const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids), nTra = niv(p.transmission);
   const nPne = niv(p.pneus), nFre = niv(p.freins), nCha = niv(p.chassis);
 
   const mulCouple = (base.electrique ? FAC_MOTEUR_ELEC[nMot] : FAC_MOTEUR[nMot]) * FAC_ADMISSION[nTur];
@@ -267,7 +282,7 @@ export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehi
   const fMu = FAC_MU[nPne];
   const fDer = FAC_DERIVE[nPne];
 
-  const rayon = base.rayonArriere, masse = Math.round(base.masse * fm), rapports = nMot || nTur ? etagerBoite({ ...base, couple, masse, rupteur: base.rupteur + dRupt }, rayon, mulCouple) : base.rapports;
+  const rayon = base.rayonArriere, masse = Math.round(base.masse * fm), rapports = nTra ? etagerBoite({ ...base, couple, masse, rupteur: base.rupteur + dRupt }, rayon, mulCouple) : base.rapports;
   return {
     ...base,
     rapports,
@@ -286,7 +301,8 @@ export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehi
     vmaxBride: nMot > 0 ? undefined : base.vmaxBride, // un moteur préparé perd sa bride électronique
     zoneRouge: base.zoneRouge ? Math.round(base.zoneRouge * scaleRpm) : undefined,
     couple,
-    coupleEmbrayage: base.coupleEmbrayage * Math.max(1, mulCouple * 1.05),
+    coupleEmbrayage: base.coupleEmbrayage * Math.max(1, mulCouple * 1.05) * FAC_EMBRAYAGE[nTra],
+    passage: (base.passage ?? 1) * FAC_PASSAGE[nTra],
     freinAvant: base.freinAvant * fFr,
     freinArriere: base.freinArriere * fFr,
     raideurAvant: base.raideurAvant * fCh,
@@ -324,7 +340,7 @@ export function appliquerPreparationVoiture(origine: FicheVoiture, prep?: Prepar
   const base = chausser(origine, prep.monte);
   const service = prep.service && servicesDe(base).includes(prep.service) ? prep.service : undefined;
   const p = prep.pieces;
-  const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids);
+  const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids), nTra = niv(p.transmission);
   const nPne = prep.monte ? 0 : niv(p.pneus), nFre = niv(p.freins), nCha = niv(p.chassis);
 
   const gainTurbo = nTur > 0 ? (base.turbo ? Math.min(2.2, base.turbo.boost + ADD_BOOST[nTur]) - base.turbo.boost : ADD_BOOST[nTur]) : 0;
@@ -357,11 +373,12 @@ export function appliquerPreparationVoiture(origine: FicheVoiture, prep?: Prepar
   const fDer = FAC_DERIVE[nPne];
   const mulEmbr = Math.max(1, mulCouple * (turbo ? 1 + turbo.boost * GAIN_BOOST : 1));
 
-  const masse = Math.round(base.masse * fm), rapports = nMot || nTur ? etagerBoite({ ...base, couple, masse, rupteur: base.rupteur + dRupt }, base.rayonRoue, mulCouple) : base.rapports;
+  const masse = Math.round(base.masse * fm), rapports = nTra ? etagerBoite({ ...base, couple, masse, rupteur: base.rupteur + dRupt }, base.rayonRoue, mulCouple) : base.rapports;
   return {
     ...base,
     rapports,
     turbo,
+    ...(prep.ethanol && { ethanol: true }),
     visuel: {
       ...base.visuel,
       couleur: typeof prep.couleur === "number" ? prep.couleur : base.visuel.couleur,
@@ -379,7 +396,8 @@ export function appliquerPreparationVoiture(origine: FicheVoiture, prep?: Prepar
     rupteur: base.rupteur + dRupt,
     zoneRouge: base.zoneRouge ? Math.round(base.zoneRouge * scaleRpm) : undefined,
     couple,
-    coupleEmbrayage: base.coupleEmbrayage * mulEmbr,
+    coupleEmbrayage: base.coupleEmbrayage * mulEmbr * FAC_EMBRAYAGE[nTra],
+    passage: (base.passage ?? 1) * FAC_PASSAGE[nTra],
     freinAvant: base.freinAvant * fFr,
     freinArriere: base.freinArriere * fFr,
     freinMain: base.freinMain * fFr,
@@ -431,6 +449,9 @@ function stockageNavigateur(): StockageSimple | null {
   } catch { /* environnement restreint */ }
   return null;
 }
+
+/** Véhicule laissé au vendeur, et la somme qu'il en donne. */
+export interface Reprise { genre: GenreVehicule; id: string; prix: number }
 
 export class GestionnaireGarage {
   private storage: StockageSimple | null;
@@ -506,6 +527,13 @@ export class GestionnaireGarage {
     if (!this.depenser(l.prix)) return { ok: false, raison: `Il manque ${(l.prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     delete c.bail; c.maisons.push({ id: l.id, paye: l.prix }); this.sauver(); return { ok: true };
   }
+  /** Places chez soi ; un parc plus grand, constitué avant cette règle, est gardé en entier. */
+  get places(): number { return this.illimite ? Infinity : placesDe(this.carriere); }
+  get garagePlein(): boolean { return this.parc.length >= this.places; }
+  /** Véhicules à vendre avant de pouvoir se passer de cette maison ; 0 si tout tient encore. */
+  enTrop(maison: string): number {
+    const reste = this.carriere.maisons.filter((m) => m.id !== maison); return this.illimite ? 0 : Math.max(0, this.parc.length - placesDe({ maisons: reste }));
+  }
   /** Outil portable, ou matériel scellé dans la maison `maison`. */
   acheterOutil(id: string, prix: number, maison: string | null): boolean {
     const c = this.carriere, m = maison ? c.maisons.find((x) => x.id === maison) : null, l = maison ? m && (m.equipe ??= []) : c.outils;
@@ -513,7 +541,7 @@ export class GestionnaireGarage {
   }
   /** Rend la somme versée, 0 si la maison n'est pas au joueur. `part` : part du prix payé. */
   vendreMaison(id: string, part: number): number {
-    const c = this.carriere, i = c.maisons.findIndex((m) => m.id === id); if (i < 0) return 0;
+    const c = this.carriere, i = c.maisons.findIndex((m) => m.id === id); if (i < 0 || this.enTrop(id) > 0) return 0;
     const [m] = c.maisons.splice(i, 1); if (!c.maisons.length) c.bail = 0; const somme = Math.round(m.paye * part); this.ajouterCredits(somme); this.sauver(); return somme;
   }
   garderPermis() { if (!this.illimite) this.sauver(); }
@@ -535,7 +563,7 @@ export class GestionnaireGarage {
   get ancienne() { return !this.illimite && this.etat.possedes === undefined; }
   /** Garde au joueur d'une ancienne partie ses véhicules du moment et tous ceux qu'il a préparés. */
   convertir(actuels: readonly [GenreVehicule, string][]) {
-    const prepares = Object.entries(this.etat.preparations).filter(([, p]) => Object.values(p.debloque ?? {}).some((n) => n > 0) || p.couleursAchetees?.length || p.jantesAchetees?.length || p.accentsAchetes?.length || p.aileronAchete || p.servicesAchetes?.length || p.autonome).map(([c]) => c);
+    const prepares = Object.entries(this.etat.preparations).filter(([, p]) => Object.values(p.debloque ?? {}).some((n) => n > 0) || p.couleursAchetees?.length || p.jantesAchetees?.length || p.accentsAchetes?.length || p.aileronAchete || p.servicesAchetes?.length || p.autonome || p.ethanolAchete).map(([c]) => c);
     this.etat.possedes = [...new Set([...actuels.map(([g, id]) => this.cleVeh(g, id)), ...prepares])];
     this.sauver();
   }
@@ -551,9 +579,14 @@ export class GestionnaireGarage {
     this.etat = { credits: 0, preparations: {}, possedes: [] }; this.carriere.bail = 0;
     return this.reglerDepart(montant);
   }
-  /** `usine` : teinte et jantes choisies à l'achat d'un neuf ou d'un restauré, gratuites. Sans elles (occasion), la teinte reste celle du véhicule. */
-  acheterVehicule(genre: GenreVehicule, id: string, prix: number, usine?: ChoixUsine): { ok: boolean; raison?: string } {
+  /** `reprise` : garage plein, ce véhicule est échangé contre le nouveau ; on ne reste jamais à pied.
+   *  `usine` : teinte et jantes choisies à l'achat d'un neuf ou d'un restauré, gratuites. Sans elles (occasion), la teinte reste celle du véhicule. */
+  acheterVehicule(genre: GenreVehicule, id: string, prix: number, usine?: ChoixUsine, reprise?: Reprise): { ok: boolean; raison?: string } {
     if (this.possede(genre, id)) return { ok: true };
+    const rendu = reprise && this.garagePlein && !this.illimite && this.possede(reprise.genre, reprise.id) ? reprise : null, valeur = rendu ? Math.max(0, Math.round(rendu.prix)) : 0;
+    if (rendu && this.etat.credits + valeur < prix) return { ok: false, raison: `Il manque ${(prix - valeur - this.etat.credits).toLocaleString("fr-FR")} €` };
+    if (rendu) { this.oublier(this.cleVeh(rendu.genre, rendu.id)); this.etat.credits += valeur; }
+    else if (this.garagePlein) return { ok: false, raison: "Garage plein : vendez un véhicule ou achetez une maison" };
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     (this.etat.possedes ??= []).push(this.cleVeh(genre, id));
     delete this.etat.carnets?.[this.cleVeh(genre, id)];
@@ -590,11 +623,15 @@ export class GestionnaireGarage {
   vendreVehicule(genre: GenreVehicule, id: string, prix: number): boolean {
     const cle = this.cleVeh(genre, id), l = this.etat.possedes ?? [];
     if (this.illimite || this.parc.length < 2 || !l.includes(cle)) return false;
-    this.etat.possedes = l.filter((c) => c !== cle);
-    delete this.etat.preparations[cle]; delete this.etat.carnets?.[cle]; delete this.etat.annonces?.[cle];
+    this.oublier(cle);
     this.etat.credits += Math.max(0, Math.round(prix));
     this.sauver();
     return true;
+  }
+  /** Retire un véhicule, ses pièces, son carnet et son annonce. */
+  private oublier(cle: string) {
+    this.etat.possedes = (this.etat.possedes ?? []).filter((c) => c !== cle);
+    delete this.etat.preparations[cle]; delete this.etat.carnets?.[cle]; delete this.etat.annonces?.[cle];
   }
 
   annonce(genre: GenreVehicule, id: string): Annonce | undefined { return this.etat.annonces?.[this.cleVeh(genre, id)]; }
@@ -625,18 +662,19 @@ export class GestionnaireGarage {
   /** Tout comme neuf, sans facture : organes, pneus, moteur et électronique. Le compteur et l'historique d'achat restent. */
   remettreEtat(genre: GenreVehicule, id: string) {
     const c = this.carnet(genre, id), n = carnetNeuf(); c.use = n.use; c.elec = n.elec;
-    delete c.sursis; delete c.cale; delete c.choc; delete c.moteur; delete c.casse; delete c.creve; delete c.causes; this.sauver();
+    delete c.sursis; delete c.cale; delete c.choc; delete c.moteur; delete c.casse; delete c.creve; delete c.causes; delete c.cuve; this.sauver();
   }
   /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
-  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.annee; delete a.choc; delete a.moteur; delete a.casse; delete a.creve; delete a.causes; Object.assign(a, c); this.sauver(); }
+  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.annee; delete a.choc; delete a.moteur; delete a.casse; delete a.creve; delete a.causes; delete a.cuve; Object.assign(a, c); this.sauver(); }
   /** Paie et remet à neuf un organe ou un élément électronique, et lui seul. */
-  entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec | "moteur" | "creve", prix: number): { ok: boolean; raison?: string } {
+  entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec | "moteur" | "creve" | "cuve", prix: number): { ok: boolean; raison?: string } {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     const c = this.carnet(genre, id), e = LISTE_ELECS.find((k) => k === organe);
     // Moteur remplacé : neuf ; seulement refait, il garde un peu de son âge. L'huile est changée avec.
     if (organe === "moteur") { c.moteur = c.casse ? 0 : 0.1; delete c.casse; delete c.causes; c.use.revision = 0; delete c.choc?.revision; }
     // Un seul pneu neuf : l'usure moyenne du train baisse d'autant.
     else if (organe === "creve") { delete c.creve; c.use.pneus *= genre === "moto" ? 0.5 : 0.75; }
+    else if (organe === "cuve") delete c.cuve;
     else if (e) c.elec[e] = { use: 0, mal: 0 }; else { c.use[organe as Organe] = 0; delete c.choc?.[organe as Organe]; }
     if (organe === "revision" || organe === "moteur") { delete c.sursis; delete c.cale; }
     if (prix > 0) c.investi = (c.investi ?? 0) + prix;
@@ -725,6 +763,15 @@ export class GestionnaireGarage {
     return { ok: true };
   }
 
+  ethanolAcquis(id: string) { return this.illimite || this.preparation("voiture", id).ethanolAchete === true; }
+  /** Monte le boîtier éthanol, ou le retire sans frais. */
+  reglerEthanol(id: string, monter: boolean): { ok: boolean; raison?: string } {
+    const f = VOITURES.find((x) => x.id === id)!, p = this.preparation("voiture", id);
+    if (monter && !peutConvertir({ genre: "voiture", fiche: f }, this.carnet("voiture", id).annee)) return { ok: false, raison: "Ce véhicule ne peut pas être converti à l'éthanol" };
+    if (monter && !this.ethanolAcquis(id)) { const prix = remiser(PRIX_ETHANOL, this.tarif); if (!this.depenser(prix)) return { ok: false, raison: `Crédits insuffisants (${prix.toLocaleString("fr-FR")} €)` }; p.ethanolAchete = true; }
+    p.ethanol = monter; this.sauver(); return { ok: true };
+  }
+
   serviceAcquis(id: string, s: Service) { return this.illimite || (this.preparation("voiture", id).servicesAchetes ?? []).includes(s); }
   /** Pose (et paie la première fois) une livrée de service ; `null` rend la peinture d'avant. */
   poserService(id: string, s: Service | null, fiche: FicheVoiture): { ok: boolean; raison?: string } {
@@ -794,7 +841,7 @@ export class GestionnaireGarage {
 
   reinitialiserVehicule(genre: GenreVehicule, id: string) {
     const prep = this.preparation(genre, id);
-    prep.pieces = { moteur: 0, turbo: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 };
+    prep.pieces = { moteur: 0, turbo: 0, transmission: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 };
     prep.couleur = null;
     prep.jantes = null;
     prep.accent = null;

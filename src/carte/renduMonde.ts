@@ -1,4 +1,5 @@
 /** Rendu 3D par tuiles pour la Grande Île d'Azur (terrain, routes, ville, décor et végétation). */
+import { PAS_PELOUSE } from "./pelouse.ts";
 import { foyers, vitrines } from "../rythmeLieux.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -17,6 +18,7 @@ import { Gares } from "../modeleGares.ts";
 import { etapesLieux } from "../modeleLieux.ts";
 import { etapesRelais } from "../modeleRelais.ts";
 import { etapesStation } from "../modeleStation.ts";
+import { etapesBorne } from "../modeleBorne.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import { brasA, coinsCarrefour, hauteurPlateau, raccordsGiratoire, rayonAnneau, trianglesCarrefour } from "./carrefours.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
@@ -816,7 +818,9 @@ function construireBatiment(b: BatimentMonde, hSol: number): THREE.Group {
   return g;
 }
 
-interface ChunkEnt {
+/** Bloc de décor écarté d'un seul geste quand la caméra ne peut pas le voir : ses objets ne sont alors ni parcourus, ni testés, ni ombrés. */
+interface Bloc { groupe: THREE.Group | null; /** Ce qui l'entoure, vu de dessus ; mesuré une fois bâti. */ x?: number; z?: number; r?: number }
+interface ChunkEnt extends Bloc {
   groupe: THREE.Group;
   geoTerrain: THREE.BufferGeometry;
   ims: THREE.InstancedMesh[];
@@ -827,7 +831,7 @@ interface ChunkEnt {
  * Secteur : tout ce qui est posé dans un carré de 1 500 m (chaussées, ouvrages, mobilier, bâtiments, stations, garages, relais, lieux).
  * Il est construit par petites tranches à l'approche du joueur et libéré au loin : mémoire et démarrage ne suivent pas la taille du monde.
  */
-interface Secteur {
+interface Secteur extends Bloc {
   x0: number; z0: number;
   /** Portions de routes, en rangs de points (pairs). */
   troncons: { r: TronconRoute; i0: number; i1: number }[];
@@ -835,18 +839,32 @@ interface Secteur {
   bornes: number[]; lampadaires: number[]; panneaux: number[];
   zebras: DecorRoutier["zebras"]; separateurs: DecorRoutier["separateurs"]; piliers: DecorRoutier["piliers"]; piles: DecorRoutier["piles"]; rails: DecorRoutier["rails"];
   batiments: BatimentMonde[]; arbres: { x: number; z: number; e: number; palmier?: true }[];
-  stations: DonneesMonde["stations"]; relais: DonneesMonde["relais"]; lieux: DonneesMonde["lieux"]; garages: number[];
+  stations: DonneesMonde["stations"]; recharges: NonNullable<DonneesMonde["bornes"]>; relais: DonneesMonde["relais"]; lieux: DonneesMonde["lieux"]; garages: number[];
   groupe: THREE.Group | null;
   travail: Etapes | null;
+  /** Pas encore noyé dans la brume. */
+  montre?: boolean;
   /** Clés de ses éléments cassables dans `lotsMobilier`. */
   cles: string[];
 }
 const COTE_SECTEUR = 1500;
+const BOITE = new THREE.Box3(), SPHERE = new THREE.Sphere();
+/** Mesure un bloc fini. La marge laisse bouger ce qui s'y anime ou s'y renverse. */
+function entourer(b: Bloc) {
+  BOITE.makeEmpty(); b.groupe!.updateWorldMatrix(true, true);
+  b.groupe!.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return; const i = o as THREE.InstancedMesh; if (i.isInstancedMesh ? !i.count : !o.geometry.getAttribute("position")?.count) return;
+    if (i.isInstancedMesh) { if (!i.boundingSphere) i.computeBoundingSphere(); SPHERE.copy(i.boundingSphere!); } else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); SPHERE.copy(o.geometry.boundingSphere!); }
+    if (!(SPHERE.radius >= 0)) return; SPHERE.applyMatrix4(o.matrixWorld); BOITE.expandByPoint(SPHERE.center.clone().addScalar(SPHERE.radius)).expandByPoint(SPHERE.center.addScalar(-SPHERE.radius));
+  });
+  if (BOITE.isEmpty()) { b.x = b.z = 0; b.r = Infinity; return; }
+  b.x = (BOITE.min.x + BOITE.max.x) / 2; b.z = (BOITE.min.z + BOITE.max.z) / 2; b.r = Math.hypot(BOITE.max.x - BOITE.min.x, BOITE.max.z - BOITE.min.z) / 2 + 12;
+}
 /** La brume est complète à 3 600 m : au-delà rien n'est affiché, et plus loin encore le secteur est libéré. */
 /** Octets remis à la carte graphique en une image, au plus, quand un secteur entre en scène. */
 const ENVOI_MAX = 1.5e6;
 const poids = (o: THREE.Object3D) => { let n = 0; o.traverse((m) => { if (!(m instanceof THREE.Mesh)) return; if (m instanceof THREE.InstancedMesh) { n += m.instanceMatrix.array.byteLength; return; } for (const a of Object.values(m.geometry.attributes as Record<string, THREE.BufferAttribute>)) n += a.array.byteLength; }); return n; };
-const PORTEE_SECTEUR = 3650, OUBLI_SECTEUR = 4700;
+const PORTEE_SECTEUR = 3650, OUBLI_SECTEUR = 4700, APRES_BRUME = 50;
 /** Au démarrage et après une téléportation, ce rayon est construit d'un coup ; le reste suit, quelques millisecondes par image. */
 const SECTEURS_DEMARRAGE = 1200, SECTEURS_IMMEDIATS = 250;
 
@@ -885,6 +903,24 @@ export class DecorProcedural {
   private tetes = new Map<number, [THREE.InstancedMesh, number]>();
   private secteurs = new Map<string, Secteur>();
   private enAttente: Secteur[] = [];
+  private portee = PORTEE_SECTEUR; private porteeArbres = Infinity;
+  /** Qualité d'image : rien au-delà de la brume, arbres isolés près du joueur seulement. */
+  regler(m: { brume: number; arbres: number }) { this.portee = Math.min(PORTEE_SECTEUR, m.brume + APRES_BRUME); this.porteeArbres = m.arbres; this.revuX = Infinity; this.trierArbres(true); }
+  private arbresX = Infinity; private arbresZ = Infinity;
+  private trierArbres(force = false) {
+    if (!force && (this.porteeArbres === Infinity || Math.hypot(this.posX - this.arbresX, this.posZ - this.arbresZ) < 12)) return; this.arbresX = this.posX; this.arbresZ = this.posZ;
+    for (const [k, c] of this.chunks) { const [cx, cz] = k.split(",").map(Number), d = Math.hypot((cx + 0.5) * TAILLE_CHUNK - this.posX, (cz + 0.5) * TAILLE_CHUNK - this.posZ); for (const im of c.ims) im.visible = d < this.porteeArbres; }
+  }
+  /** Écarte les blocs entiers que `champ` ne voit pas. Une caméra détachée du joueur les garde tous. */
+  elaguer(champ: { voit(x: number, z: number, r: number): boolean }) {
+    let mesures = 0;
+    const voir = (b: Bloc, montre: boolean) => {
+      if (b.r === undefined) { if (!montre || mesures++) return; entourer(b); }
+      b.groupe!.visible = montre && champ.voit(b.x!, b.z!, b.r!);
+    };
+    for (const s of this.secteurs.values()) if (s.groupe && !s.travail) voir(s, s.montre !== false);
+    for (const c of this.chunks.values()) voir(c, true);
+  }
   private revuX = Infinity;
   private revuZ = Infinity;
   private lentilles: THREE.InstancedMesh | null = null;
@@ -1139,6 +1175,20 @@ export class DecorProcedural {
     this.geometriesDispose.push(geo);
   }
 
+  /** Herbe du pourtour du plateau, fondue dans la dalle. */
+  private construirePelouseVille() {
+    const p = this.carte.pelouseVille?.(); if (!p) return; const { n, m, cases } = p, W = m + 1, pos = new Float32Array((n + 1) * W * 3), col = new Float32Array((n + 1) * W * 4), idx: number[] = [];
+    const plein = (i: number, j: number) => i < 0 || j < 0 || i >= n || j >= m || cases[i * m + j] === 1;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+      const k = i * W + j, x = p.x0 + (i === n ? this.zoneVille.xMax - p.x0 : i * PAS_PELOUSE), z = p.z0 + (j === m ? this.zoneVille.zMax - p.z0 : j * PAS_PELOUSE), [r, g, b] = this.couleurTerrain(x, z, this.donnees.hauteurNaturelle(x, z), 0.05);
+      pos.set([x, ALTITUDE_VILLE + 0.03, z], k * 3); col.set([r, g, b, plein(i, j) && plein(i - 1, j) && plein(i, j - 1) && plein(i - 1, j - 1) ? 1 : 0], k * 4);
+      if (i < n && j < m && cases[i * m + j]) idx.push(k, k + 1, k + W + 1, k, k + W + 1, k + W);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.01, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), M = new THREE.Mesh(g, mat);
+    M.name = "pelouse-ville"; M.receiveShadow = true; M.renderOrder = -1; this.groupe.add(M); this.geometriesDispose.push(g); this.materiauxDispose.push(mat);
+  }
+
   /** Esplanade urbaine continue de Port-Azur (dalles pierre claire, zéro herbe sous les immeubles). */
   private construireEsplanadeVille() {
     const w = this.zoneVille.xMax - this.zoneVille.xMin;
@@ -1152,6 +1202,7 @@ export class DecorProcedural {
     this.groupe.add(mesh);
     this.geometriesDispose.push(geo);
 
+    this.construirePelouseVille();
     // Bordure périmétrique nette (muret bas entourant le plateau urbain)
     const bord = new Atelier();
     const h = 1.6, e = 1.4;
@@ -1299,7 +1350,7 @@ export class DecorProcedural {
   private secteurEn(x: number, z: number): Secteur {
     const cx = Math.floor(x / COTE_SECTEUR), cz = Math.floor(z / COTE_SECTEUR), k = `${cx},${cz}`;
     let s = this.secteurs.get(k);
-    if (!s) this.secteurs.set(k, (s = { x0: cx * COTE_SECTEUR, z0: cz * COTE_SECTEUR, troncons: [], noeuds: [], bornes: [], lampadaires: [], panneaux: [], zebras: [], separateurs: [], piliers: [], piles: [], rails: [], batiments: [], arbres: [], stations: [], relais: [], lieux: [], garages: [], groupe: null, travail: null, cles: [] }));
+    if (!s) this.secteurs.set(k, (s = { x0: cx * COTE_SECTEUR, z0: cz * COTE_SECTEUR, troncons: [], noeuds: [], bornes: [], lampadaires: [], panneaux: [], zebras: [], separateurs: [], piliers: [], piles: [], rails: [], batiments: [], arbres: [], stations: [], recharges: [], relais: [], lieux: [], garages: [], groupe: null, travail: null, cles: [] }));
     return s;
   }
 
@@ -1328,6 +1379,7 @@ export class DecorProcedural {
     }
     if (!d.reel && !d.explo) { for (const b of d.batiments) en(b).batiments.push(b); for (const q of d.arbres ?? []) en(q).arbres.push(q); }
     for (const q of d.stations) en(q).stations.push(q);
+    for (const q of d.bornes ?? []) en(q).recharges.push(q);
     d.garages.forEach((q, i) => en(q).garages.push(i));
     for (const q of d.relais) en(q).relais.push(q);
     for (const q of d.lieux) en(q).lieux.push(q);
@@ -1343,7 +1395,8 @@ export class DecorProcedural {
     yield* this.construireRoutesEtOuvrages(s, groupe);
     yield* this.construireBatiments(s, groupe);
     const sol = (x: number, z: number) => this.carte.hauteurSol(x, z);
-    for (const q of s.stations) { groupe.add(yield* etapesStation(q, sol)); yield; }
+    for (const q of s.stations) { groupe.add(yield* etapesStation(q, sol, this.donnees.stations)); yield; }
+    for (const q of s.recharges) { groupe.add(yield* etapesBorne(q, sol)); yield; }
     for (const i of s.garages) { const m = yield* etapesGarage(this.donnees.garages[i], sol); this.ateliers.set(i, m); groupe.add(m); yield; }
     for (const q of s.relais) { groupe.add(yield* etapesRelais(q, sol)); yield; }
     if (s.lieux.length) groupe.add(yield* etapesLieux(s.lieux, sol)); yield;
@@ -1367,7 +1420,7 @@ export class DecorProcedural {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const map = (m as THREE.MeshStandardMaterial).map; if (map && !partages.has(m) && !materiauPartage(m)) { map.dispose(); m.dispose(); } }
     });
     if (s.groupe) this.groupe.remove(s.groupe);
-    s.groupe = null; s.travail = null; s.cles = [];
+    s.groupe = null; s.travail = null; s.cles = []; s.r = undefined;
   }
 
   /** Charge ce qui approche, masque ce que la brume cache, libère ce qui est loin. `rayon` : construit sans attendre. */
@@ -1379,8 +1432,8 @@ export class DecorProcedural {
       const attente: [Secteur, number][] = [];
       for (const s of this.secteurs.values()) {
         const d = dist(s);
-        if (s.groupe) s.groupe.visible = d < PORTEE_SECTEUR;
-        if (d > OUBLI_SECTEUR) { if (s.groupe || s.travail) this.libererSecteur(s); } else if ((!s.groupe || s.travail) && d < PORTEE_SECTEUR) attente.push([s, d]);
+        s.montre = d < this.portee; if (s.groupe) s.groupe.visible = s.montre;
+        if (d > OUBLI_SECTEUR) { if (s.groupe || s.travail) this.libererSecteur(s); } else if ((!s.groupe || s.travail) && d < this.portee) attente.push([s, d]);
       }
       this.enAttente = attente.sort((a, b) => a[1] - b[1]).map((q) => q[0]);
     }
@@ -1683,7 +1736,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       const tp = r.terrePlein;
       if (!tp) continue;
       const nP = r.points.length, tot = r.points[nP - 1].s;
-      const sDeb = (noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 1, sFin = tot - (noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) - 1;
+      const marge = (k: number | undefined) => { const nd = noeuds[k ?? -1]; return nd?.voie && !nd.rayon ? 0 : (nd?.rayon ?? 0) + 1; }, sDeb = marge(r.noeudDepart), sFin = tot - marge(r.noeudArrivee);
       const liftTp = (r.niveau > 0 ? 0.04 : 0.018 + (5 - r.importance) * 0.003) + 0.035; // assez haut pour ne pas scintiller avec le tablier d'un pont vu de loin
       for (let i = i0; i < i1; i += 2) {
         const j = Math.min(nP - 1, i + 2), a = r.points[i], b = r.points[j];
@@ -2172,6 +2225,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     ];
     const n = equipes.length, premier = toutCharger || (this.secteurProche < SECTEURS_DEMARRAGE) ? 0 : this.solManque < 3.7 ? 1 : this.tick % n;
     equipes[premier](); for (let i = 0; i < n; i++) if (i !== premier) equipes[i]();
+    this.trierArbres();
     if (!toutCharger) fermer();
   }
   private posX = 0; private posZ = 0; private dirX = 0; private dirZ = 0; private tuile: { k: string; etapes: Etapes<ChunkEnt> } | null = null;
@@ -2209,7 +2263,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       const vite = toutCharger || (c.d2 <= 2 && crees < 1); if (!vite && !libre()) break;
       if (this.tuile?.k !== c.k) this.tuile = { k: c.k, etapes: this.creerChunk(c.cx, c.cz) };
       const r = mener(this.tuile.etapes, vite); if (!r) break;
-      this.tuile = null; this.chunks.set(c.k, r.fini); crees++;
+      this.tuile = null; this.chunks.set(c.k, r.fini); this.arbresX = Infinity; crees++;
     }
     this.resteACreer = crees < aCreer.length;
     manquants = this.resteACreer;

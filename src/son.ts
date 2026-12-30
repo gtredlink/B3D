@@ -36,6 +36,8 @@ const MARGE_SAT = 5;
 /** Courbe de saturation douce des détonations. */
 const SATURATION = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * 2.2));
 
+/** Moteur d'hybride entraîné sans essence (position B, batterie pleine en descente) : il n'explose rien, on l'entend à peine. */
+const ENTRAINE = 0.28;
 export class Son {
   muet = false;
   volume = 0.75;
@@ -87,7 +89,7 @@ export class Son {
   private avertisseur!: GainNode;
   private deuxTons?: Sirene;
   /** Deux-tons du véhicule de secours conduit ; null : coupé. */
-  sirene: RoleSirene | null = null;
+  sirene: RoleSirene | null = null; sireneForce = 1;
   private pompeGain!: GainNode;
   /** Charge du moteur d'une hybride, lissée : il monte en voix sans marche. */
   private chargeDouce = 0;
@@ -497,7 +499,7 @@ export class Son {
     v(this.sortie.gain, this.muet || pause || document.hidden ? 0 : 0.68 * borne(this.volume, 0, 1), 0.05);
     v(this.autre.gain, voisin, 0.08);
     v(this.avertisseur.gain, klaxon * 0.22, 0.01);
-    this.deuxTons?.suivre(t, this.sirene);
+    this.deuxTons?.suivre(t, this.sirene, this.sireneForce);
 
     // Changement de véhicule -> mise à jour du profil DSP et des formants d'échappement
     const cle = `${m.genre}:${m.fiche.id}`;
@@ -519,7 +521,7 @@ export class Son {
 
     const p = this.profilActif!;
     // Hybride : on entend la charge du moteur à essence, pas la pédale ; il apparaît et s'efface en fondu, sans bruit de démarreur.
-    const hybride = m.energie?.options.modes ? m as unknown as { chargeThermique: number } : null;
+    const hybride = m.energie?.options.modes ? m as unknown as { chargeThermique: number; entraine?: boolean } : null;
     let charge = m.chute || m.panneSeche ? 0 : hybride ? (this.chargeDouce += (hybride.chargeThermique - this.chargeDouce) * 0.06) : borne(gaz, 0, 1);
     const toursAvant = Math.max(m.tours, this.dernierTours), assiste = aShifter(m.fiche) || Boolean((m.fiche as { doubleEmbrayage?: boolean }).doubleEmbrayage);
     const dRpm = (this.dernierTours - m.tours) / dt;
@@ -577,7 +579,7 @@ export class Son {
     const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm)) * (p.came && charge > 0.3 ? 0.82 + 0.36 * lisse(p.came - 0.01, p.came + 0.02, fracRpm) : 1);
     // Le timbre s'ouvre vite aux gaz et se referme doucement : pas de coupure brutale au lever de pied.
     v(this.filtreLP.frequency, borne(cutoff, 280, 6500), charge < 0.1 ? 0.15 : 0.06);
-    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? (this.workletPret ? 1.65 : 0.7) * lisse(450, 1050, m.tours) * (0.95 + 0.15 * charge) : 0.72 * presence(p, m.tours, m.fiche.ralenti), hybride ? 0.3 : 0.05);
+    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? (this.workletPret ? 1.65 : 0.7) * lisse(450, 1050, m.tours) * (0.95 + 0.15 * charge) * (hybride.entraine ? ENTRAINE : 1) : 0.72 * presence(p, m.tours, m.fiche.ralenti), hybride ? 0.3 : 0.05);
 
     const ve = hybride && !pause && !this.muet && !m.panneSeche ? voixElectrique(m.vitesse, m.energie!.flux.roues, m.tours > 600) : null;
     if (ve) { v(this.veOsc.frequency, ve.hz, 0.12); v(this.veOsc2.frequency, ve.hz2, 0.12); }

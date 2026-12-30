@@ -77,7 +77,7 @@ export function poserGaree(p: { x: number; z: number; cap: number }, sol: (x: nu
 }
 
 /** Vrais modèles montrés en même temps, et distance où ils remplacent leur silhouette, selon la qualité d'image. */
-export const BORNES_GARES = { fluide: { n: 3, portee: 45 }, moyen: { n: 4, portee: 60 }, hd: { n: 6, portee: 75 }, ultra: { n: 9, portee: 105 } } as const;
+export const BORNES_GARES = { fluide: { n: 2, portee: 34 }, moyen: { n: 3, portee: 45 }, hd: { n: 6, portee: 75 }, ultra: { n: 9, portee: 105 } } as const;
 const PRES = 28;
 interface Place { v: PlaceGaree; mat: THREE.Matrix4; lot: Lot; debut: number; n: number; vrai: THREE.Group | null }
 interface Lot { groupe: THREE.Group; maille: THREE.Mesh; places: Place[] }

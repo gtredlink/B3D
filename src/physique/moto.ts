@@ -52,7 +52,7 @@ export class Moto implements Vehicule {
   altitudeBase = 0;
   carburant: number;
   consoInst = 0;
-  consoHeure = 0;
+  consoHeure = 0; depense = 0;
   consoFacteur = 1;
   masseCargaison = 0;
 
@@ -232,7 +232,7 @@ export class Moto implements Vehicule {
     if (sens < 0 && this.roueAr * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
     this.rapport = r;
     // Roue en l'air, un passage éclair : le couple revient avant qu'elle ne retombe.
-    this.coupure = (sens > 0 ? (this.tenueRoue > 0 ? 0.045 : 0.09) : 0.14) + this.ennuis.passage; this.descend = sens < 0;
+    this.coupure = (sens > 0 ? (this.tenueRoue > 0 ? 0.045 : 0.09) : 0.14) * (this.fiche.passage ?? 1) + this.ennuis.passage; this.descend = sens < 0;
   }
 
   tomber(raison: string) {
@@ -574,7 +574,7 @@ export class Moto implements Vehicule {
     this.tenueRoue = this.chargeAv <= 0 && this.tangage - this.penteLong > 0.1 ? 1.5 : this.tenueRoue - dt;
     const roueLevee = this.tenueRoue > 0, boutLevee = roueLevee && Math.max(this.tours, entree * RPM) > f.ralenti + 0.93 * (f.rupteur - f.ralenti);
     if (boutLevee && this.aides.boiteAuto && !this.recul && this.coupure <= 0 && this.attente <= 0 && this.rapport < f.rapports.length) { this.passer(1); this.attente = 0.4; this.boite.tenir(); }
-    if (this.aides.boiteAuto && !this.recul && f.rapports.length > 1 && this.coupure <= 0 && this.attente <= 0 && !roueLevee) {
+    if (this.aides.boiteAuto && this.rapport > 0 && f.rapports.length > 1 && this.coupure <= 0 && this.attente <= 0 && !roueLevee) {
       const sens = this.boite.choisir({
         // En wheeling, on tient le rapport : passer la vitesse ferait retomber la roue.
         regime: entree * RPM, rapport: this.rapport, demult: (r) => this.demult(r), gaz: cmd.poids < FIGURE ? 1 : cmd.gaz, frein: cmd.freinAvant,
@@ -636,17 +636,18 @@ export class Moto implements Vehicule {
     const coupleBrut = gaz * (table(f.couple, t) * facAlti * facDegats + (f.electrique ? 0 : freinMoteur));
     const coupleMoteur = coupleBrut - freinMoteur * (e ? 1 : f.electrique ? lisse(1, 5, this.u) : lisse(0, 500, t));
     // Consommation de carburant (L) ou d'énergie électrique (kWh)
-    if (!vide && this.consoFacteur > 0) {
+    if (!vide) {
       let debitBase = 0;
       if (f.electrique) {
         const p = coupleMoteur * this.moteur; // à l'arbre : positif en traction, négatif en récupération
-        debitBase = ((p > 0 ? p / 0.88 : p * 0.7) + 60) / 3_600_000; // 60 W : électronique, phares
+        debitBase = ((p > 0 ? p / 0.94 : p * 0.8) + 60) / 3_600_000; // 60 W : électronique, phares
         if (e) { e.flux.roues = p / 1000; e.flux.batterie = debitBase * 3600; }
         this.carburant = borne(this.carburant - debitBase * this.consoFacteur * dt, 0, f.reservoir);
       } else {
         debitBase = debitCarburant(profilConso(f, "moto"), coupleMoteur, this.moteur, gaz, this.rapport !== 0 && cmd.embrayage < 0.5 && this.u > 2) * this.ennuis.conso;
         this.carburant = Math.max(0, this.carburant - debitBase * this.consoFacteur * dt);
       }
+      this.depense += (f.electrique ? debitBase / 4 : debitBase) * dt;
       this.consoHeure += (Math.max(0, debitBase) * 3600 - this.consoHeure) * Math.min(1, 3 * dt);
       const inst = this.vitesse > 1 ? borne((Math.max(0, debitBase) / this.vitesse) * 1e5, 0, CONSO_MAX) : 0;
       this.consoInst += (inst - this.consoInst) * Math.min(1, 3 * dt);

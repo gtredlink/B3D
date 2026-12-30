@@ -33,3 +33,10 @@ test("manette : l'antiblocage bat à gauche, le patinage se sent à droite, une 
   const calme = rouler(true, 0.2, 0, 25); assert.ok(calme.g < 0.05 && calme.d < 0.05, JSON.stringify(calme));
   assert.ok(rouler(true, 0, 1, 30).g > 0.15, "antiblocage"); assert.ok(rouler(false, 0, 1, 20).g > 0.15, "roue bloquée"); assert.ok(rouler(true, 1, 0, 6, false).d > 0.15, "patinage");
 });
+
+test("fluides d'un choc : l'huile domine sur tout véhicule thermique, jamais sur un électrique", () => {
+  for (const moto of [false, true]) for (const vn of [14, 20, 30, 45]) for (const casse of [false, true]) {
+    const l = new Map(fluidesPerdus(vn, moto, false, casse, vn > 40)); assert.ok(l.get("huile")! > (l.get("refroidissement") ?? 0) * 1.4, `${moto} ${vn}`);
+    assert.ok(!fluidesPerdus(vn, moto, true, casse, vn > 40).some(([q]) => q !== "refroidissement"));
+  }
+});

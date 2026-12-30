@@ -23,8 +23,8 @@ export interface Chantier {
   relief: (x: number, z: number) => number;
   elargir: (r: TronconRoute, i: number, cote: 1 | -1, demiLong: number, profondeur: number, plat: number, biseau: number, stabilise: boolean) => void;
 }
-interface Place { r: TronconRoute; i: number; cote: 1 | -1; x: number; z: number }
-interface Gabarit { plat: number; biseau: number; profondeur: number; /** De la rive au point d'arrêt. */ axe: number; /** Recul du bâtiment, à asseoir sur du dur. */ fond: number; courbure: number; pente: number; rayon: number }
+export interface Place { r: TronconRoute; i: number; cote: 1 | -1; x: number; z: number }
+export interface Gabarit { plat: number; biseau: number; profondeur: number; /** De la rive au point d'arrêt. */ axe: number; /** Recul du bâtiment, à asseoir sur du dur. */ fond: number; courbure: number; pente: number; rayon: number }
 
 const RAYON_NOEUD = 12;
 /** Distances (m) gardées avec le reste du monde, de centre à centre, en plus du rayon de la parcelle. */
@@ -62,7 +62,7 @@ export function equilibrer(garages: readonly Garage[], routes: readonly TronconR
   }
 }
 
-const lieuDe = (r: TronconRoute) => { const b = r.nom.replace(/^(Route|Rue|Avenue|Voie|Chemin|Boulevard|Bretelle) (de la |de l'|des |du |de |d')?/i, ""); return (b.charAt(0).toUpperCase() + b.slice(1)).replace(/ *\(.*\)/, ""); };
+export const lieuDe = (r: TronconRoute) => { const b = r.nom.replace(/^(Route|Rue|Avenue|Voie|Chemin|Boulevard|Bretelle) (de la |de l'|des |du |de |d')?/i, ""); return (b.charAt(0).toUpperCase() + b.slice(1)).replace(/ *\(.*\)/, ""); };
 
 /** Centres des villes : rues urbaines regroupées de proche en proche, la plus grande d'abord. */
 export function villesDe(routes: readonly TronconRoute[], rueUrbaine: (id: string) => boolean): { x: number; z: number; n: number }[] {
@@ -76,7 +76,7 @@ export function villesDe(routes: readonly TronconRoute[], rueUrbaine: (id: strin
 }
 
 /** Recherche d'emplacements libres et ouverture des parcelles, communes à tout ce qui se pose après coup. */
-function outiller(c: Chantier) {
+export function outiller(c: Chantier) {
   const { routes, ici, noeuds, occupe } = c, CASE = 80;
   // Points de toutes les routes, un sur trois (une quinzaine de mètres au plus), rangés par case.
   const grille = new Map<number, { x: number; z: number; r: TronconRoute; demi: number }[]>(), cle = (x: number, z: number) => (Math.floor(x / CASE) + 2048) * 4096 + Math.floor(z / CASE) + 2048;
@@ -200,7 +200,7 @@ export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number)
 }
 
 /** La ville d'origine de la carte, dont les rues sont tracées en premier : c'est là que commence la partie. */
-function villeDepart(c: Chantier): { x: number; z: number; nom: string } | null {
+export function villeDepart(c: Chantier): { x: number; z: number; nom: string } | null {
   const r = c.routes.find((q) => c.rueUrbaine(q.id)), p = r?.points[r.points.length >> 1]; if (!r || !p) return null;
   const v = villesDe(c.routes, c.rueUrbaine).reduce((a, q) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? q : a));
   return { x: v.x, z: v.z, nom: r.zone.split(" — ")[0] };

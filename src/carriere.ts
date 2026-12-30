@@ -8,7 +8,7 @@ export function collectionsDe(v: { genre: "moto" | "voiture"; pays: string; anne
   const l: Collection[] = []; if (v.pays === "France") l.push("france"); if (v.pays === "Italie") l.push("italie"); if (v.pays === "Japon") l.push("japon"); if (v.pays === "Allemagne") l.push("allemagne");
   if (v.annee < 1980) l.push("anciennes"); else if (v.annee < 2000) l.push("annees90"); if (v.electrique) l.push("electriques"); if (v.genre === "moto") l.push("motos"); return l;
 }
-export interface Bilan { missions: number; medailles: number; /** 0 à 1. */ routes: number; vehicules: number; /** Plus belle cote du parc, €. */ cote: number; maisons: number; bastides: number; bonus: number; /** Main-d'œuvre économisée chez soi, €. */ economie: number; /** Véhicules de chaque collection. */ collections: Record<Collection, number>; /** Pièces au niveau maximal sur le véhicule le mieux préparé, et leur nombre. */ pieces: number }
+export interface Bilan { missions: number; medailles: number; /** 0 à 1. */ routes: number; vehicules: number; /** Plus belle cote du parc, €. */ cote: number; maisons: number; bastides: number; chateaux: number; bonus: number; /** Main-d'œuvre économisée chez soi, €. */ economie: number; /** Véhicules de chaque collection. */ collections: Record<Collection, number>; /** Pièces au niveau maximal sur le véhicule le mieux préparé, et leur nombre. */ pieces: number }
 export interface Objectif { id: string; nom: string; prime: number; cible: number; compte: (b: Bilan) => number; unite?: "€" | "%" }
 export const OBJECTIFS: readonly Objectif[] = [
   { id: "mission", nom: "Terminer une première mission", prime: 500, cible: 1, compte: (b) => b.missions },
@@ -35,6 +35,7 @@ export const OBJECTIFS: readonly Objectif[] = [
   { id: "atelier2000", nom: "Économiser 2 000 € de main-d'œuvre", prime: 4000, cible: 2000, unite: "€", compte: (b) => b.economie },
   { id: "maison", nom: "Acheter une maison", prime: 6000, cible: 1, compte: (b) => b.maisons },
   { id: "bastide", nom: "Acheter la bastide", prime: 30_000, cible: 1, compte: (b) => b.bastides },
+  { id: "chateau", nom: "Acheter un château", prime: 60_000, cible: 1, compte: (b) => b.chateaux },
 ];
 
 /** Notoriété : un simple titre, selon la part des objectifs atteints. */
@@ -43,6 +44,12 @@ export const rangDe = (faits: readonly string[]): string => { const n = OBJECTIF
 
 /** Ce que la partie garde. `faits` : objectifs déjà payés ; `maisons` : identifiant et prix payé. */
 export interface Carriere { faits: string[]; missions: number; maisons: { id: string; paye: number; /** Pont, fosse. */ equipe?: string[] }[]; /** Bonus ramassés. */ bonus: string[]; /** Outils portables. */ outils: string[]; /** Main-d'œuvre économisée, €. */ economie: number; /** Locataire : secondes roulées depuis le dernier loyer. Absent : propriétaire, ou partie d'avant le bail. */ bail?: number }
+/** Véhicules qu'on peut garer chez soi, par sorte de logement (début de son identifiant) ; plusieurs logements s'ajoutent. */
+export const PLACES: Record<string, number> = { appart: 2, bourg: 3, neuve: 4, chalet: 4, mas: 6, villa: 8, bastide: 12, chateau: 20 };
+export const placesLogement = (id: string) => PLACES[id.split(":")[0]] ?? 2;
+/** Places du locataire : l'appartement loué n'a qu'un stationnement, le second vient avec l'achat. */
+export const PLACES_LOCATAIRE = 1;
+export const placesDe = (c: Pick<Carriere, "maisons">) => (c.maisons.length ? c.maisons.reduce((n, m) => n + placesLogement(m.id), 0) : PLACES_LOCATAIRE);
 /** Loyer d'un deux-pièces de 44 m² sur la Côte d'Azur, charges comprises (22,7 €/m² relevés fin 2026), dû toutes les 90 minutes de conduite : un mois de jeu. */
 export const LOYER = 1000, MOIS = 90 * 60, PREAVIS = 10 * 60;
 /** Fait courir le bail de `dt` secondes de conduite : rien, rappel avant l'échéance, ou loyer dû. */
@@ -59,3 +66,9 @@ export function lireCarriere(x: unknown): Carriere {
 }
 /** Note les objectifs qui viennent d'être atteints et les rend. */
 export function atteindre(c: Carriere, b: Bilan): Objectif[] { const l = OBJECTIFS.filter((o) => !c.faits.includes(o.id) && o.compte(b) >= o.cible); c.faits.push(...l.map((o) => o.id)); return l; }
+/** Surprise de fin, jamais annoncée au joueur (ni aide, ni notes de version) : une pièce de collection offerte une seule fois quand tous les objectifs sont atteints. */
+const SURPRISES = ["cantata", "quaranta", "belcanto"];
+export function surprise(c: Carriere, possede: (id: string) => boolean): string | null {
+  if (c.faits.includes("surprise") || OBJECTIFS.some((o) => !c.faits.includes(o.id))) return null;
+  const id = SURPRISES.find((q) => !possede(q)) ?? null; if (id) c.faits.push("surprise"); return id;
+}

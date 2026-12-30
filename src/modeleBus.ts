@@ -130,6 +130,7 @@ export function construireBus(so: Soupe, { L, l, h, av, ar, r }: CoteBus, teinte
     // Rétroviseur suspendu au bout d'un bras cintré.
     so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(s * (w - 0.14), 2.56, -D + 0.32), new THREE.Vector3(s * (w + 0.06), 2.58, -D + 0.05), new THREE.Vector3(s * (w + 0.12), 2.34, -D - 0.08)]), 8, 0.024, 6), M.PLASTIQUE, NOIR);
     so.geo(new THREE.CapsuleGeometry(0.095, 0.24, 3, 10), M.PLASTIQUE, NOIR, place(s * (w + 0.12), 2.12, -D - 0.08));
+    so.geo(new THREE.BoxGeometry(0.15, 0.32, 0.006), M.CHROME, 0x8fa0b0, place(s * (w + 0.12), 2.12, -D + 0.014));
     // Poupe : feux ronds empilés dans une colonne noire.
     const xa = s * (w - 0.3);
     boite(0.17, 0.72, 0.03, xa, 1.12, D + 0.002, M.LAQUE, NOIR);

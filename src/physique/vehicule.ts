@@ -74,6 +74,8 @@ export interface Vehicule {
   u: number; v: number; vy: number; lacet: number;
   roulis: number; tangage: number; penteLong: number; devers: number;
   rapport: number;                 // 0 = point mort, -1 = marche arrière
+  /** Frein de stationnement serré, boîte au point mort (`stationnement.ts`) ; moto poussée au pied en marche arrière. */
+  parking?: boolean; recul?: boolean;
   chute: boolean; raisonChute: string;
   effortAv: Effort; effortAr: Effort;
   tempAv: number; tempAr: number;
@@ -90,6 +92,8 @@ export interface Vehicule {
   entretien: Entretien;
   /** Pannes et ratés du moment. */
   ennuis: Readonly<Ennuis>;
+  /** Énergie prise au réservoir et à la batterie depuis le départ, litres d'équivalent essence : la récupération s'en déduit, le réglage de consommation du jeu n'y change rien. */
+  depense: number;
   consoHeure: number;              // L/h ou kW
   consoFacteur: number;            // 0 = infini, 1 = réaliste
   readonly panneSeche: boolean;

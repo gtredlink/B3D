@@ -33,8 +33,8 @@ export function profilConso(f: FicheConso, genre: "moto" | "voiture"): ProfilCon
     const v = voixDe(f.architecture, genre), diesel = v.type === "diesel", deuxTemps = v.type.endsWith("2t"), carburateur = CARBURATEUR.has(f.id);
     // Sans cylindrée connue : celle qu'il faut pour ce couple (100 N·m par litre, 160 en suralimenté)
     const cm3 = (v.cylindree || Math.max(...f.couple.map((c) => c[1])) / (v.suralimente || v.compresseur ? 0.16 : 0.1));
-    // `consoSpecifique` est celle du meilleur point, frottements compris (environ 12 %) ; un diesel fait 18 % de mieux.
-    const gParKwh = f.consoSpecifique * (diesel ? 0.82 : 1) * (carburateur ? 1.2 : 1) * 0.88;
+    // `consoSpecifique` est celle du meilleur point, frottements compris (environ 21 %) ; un diesel fait 13 % de mieux ; un deux-temps perd ce que gagne un moteur moderne.
+    const gParKwh = f.consoSpecifique * (diesel ? 0.87 : 1) * (carburateur ? 1.2 : 1) * (deuxTemps ? 1 : 0.79);
     p = { balayage: cm3 * 1e-6 / (deuxTemps ? 2 * Math.PI : 4 * Math.PI), parLitre: (3.6e6 * (diesel ? 835 : 745)) / gParKwh, accessoires: genre === "voiture" ? 500 : 80 + 0.12 * cm3, diesel, carburateur, deuxTemps, ralenti: f.ralenti };
     profils.set(f, p);
   }
@@ -49,9 +49,9 @@ export function debitCarburant(p: ProfilConso, couple: number, omega: number, ga
   const tr = omega * 9.549;
   if (omega < 5) return 0;
   if (entraine && gaz < 0.01 && !p.carburateur && !p.deuxTemps && tr > 1.25 * p.ralenti) return 0; // coupure d'injection
-  const frottement = (p.deuxTemps ? 55e3 : p.diesel ? 110e3 : 85e3) + 17 * tr;                      // Pa
+  const frottement = (p.deuxTemps ? 55e3 : p.diesel ? 104e3 : 77e3) + 15 * tr;                      // Pa
   // Papillon presque fermé ; un deux-temps y perd aussi du mélange frais à l'échappement
-  const papillon = p.diesel ? 6e3 : p.deuxTemps ? 25e3 + 150e3 * (1 - borne(gaz, 0, 1)) : 60e3 * (1 - borne(gaz, 0, 1));
+  const papillon = p.diesel ? 6e3 : p.deuxTemps ? 25e3 + 150e3 * (1 - borne(gaz, 0, 1)) : 50e3 * (1 - borne(gaz, 0, 1));
   // Pleine charge à l'essence : mélange enrichi pour refroidir
   const riche = p.diesel ? 1 : 1 + 0.16 * lisse(0.8, 1, gaz) * lisse(0.4, 1, tr / (5 * p.ralenti));
   return (((Math.max(0, couple) + (frottement + papillon) * p.balayage) * omega + p.accessoires) * riche) / p.parLitre;

@@ -110,6 +110,7 @@ export const STATION_PISTE: Station = {
   cap: 0,
   marque: "Relais Piste",
   prixEssence: 1.9,
+  prise: true,
 };
 
 export const GARAGE_PISTE: Garage = {

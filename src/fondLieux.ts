@@ -19,6 +19,8 @@ import { enfantsDehors, foulee, type Menace, milieuDe, type Milieu, type Pieton,
 import { MONDES_PRETS } from "./carte/mondeProcedural.ts";
 import { type ModeleGare, tirerVehicule, type VehiculeGare } from "./gares.ts";
 import { FONDS_POSES } from "./carte/fondsPoses.ts";
+import { ecartDe } from "./carte/bornes.ts";
+import { type Borne, obstaclesBorne, type Reseau, RESEAUX } from "./recharge.ts";
 
 /** Rectangle du plan : u0, u1, w0, w1. */
 export type Rect = readonly [number, number, number, number];
@@ -268,12 +270,30 @@ export function autosFond(f: Fond): AutoGaree[] {
 /** Les mêmes, en repère du monde. */
 export const placesFond = (f: Fond) => autosFond(f).map((a) => ({ ...a, ...pointFond(f, a.u, a.w), cap: capFond(f, a.deg) }));
 
+/** Lieux dont le parking a des bornes : rapides au supermarché, lentes là où l'on reste un moment. */
+const BORNES_LIEUX: Partial<Record<GenreLieu, readonly [Reseau, number]>> = { supermarche: ["commerce", 2], hotel: ["lente", 2], restaurant: ["lente", 2], cinema: ["commerce", 2], bureaux: ["lente", 2], hopital: ["lente", 2], port: ["lente", 2], stade: ["lente", 2], plage: ["lente", 2], refuge: ["lente", 1], phare: ["lente", 1] };
+/** Bornes d'un parking où une voiture peut entrer, sur des places libres, voisines si possible. */
+export function borneFond(f: Fond): Borne | null {
+  const g = f.l.genre, R = estGenreRelais(g) || f.l.sauvage || !f.large || !f.plan ? undefined : BORNES_LIEUX[g]; if (!R || !f.plan) return null;
+  let choix: { u: number; w: number; bout: 1 | -1 }[] = [];
+  for (const p of f.plan.parcs) {
+    const libre = (i: number) => { const w = p.w0 + 2.5 * i + 1.25; return i >= 0 && i < p.n && !p.pris.includes(i) && !f.plan!.boites.some(([[u0, u1, w0, w1]]) => u0 < p.u + 2.4 && u1 > p.u - 2.4 && w0 < w + 1.2 && w1 > w - 1.2); };
+    const l = Array.from({ length: p.n }, (_, i) => i).filter(libre), paire = l.findIndex((i, k) => l[k + 1] === i + 1), pris = R[1] === 1 ? l.slice(0, 1) : paire >= 0 ? l.slice(paire, paire + 2) : l.slice(0, 1);
+    // La borne est au bout de la place opposé à l'allée.
+    if (pris.length > choix.length) choix = pris.map((i) => ({ u: p.u, w: p.w0 + 2.5 * i + 1.25, bout: p.u < 5 ? -1 : 1 }));
+  }
+  if (!choix.length) return null;
+  const places = choix.map(({ u, w, bout }) => ({ ...pointFond(f, u, w), cap: capFond(f, bout > 0 ? 0 : 180) })), id = `bor-${f.l.id}`;
+  return { id, nom: `${RESEAUX[R[0]].nom} ${f.l.nom}`, reseau: R[0], ...places[0], places, ecart: ecartDe(id) };
+}
+
 export function obstaclesFond(f: Fond): Obstacle[] {
   const out: Obstacle[] = [];
   const boite = (x: number, z: number, cap: number, dl: number, dL: number, nom: string) => { const p = mondeDe(f.l, x, z); out.push({ forme: "boite", x: p.x, z: p.z, cap, dl, dL, nom }); };
   for (const [[u0, u1, w0, w1], nom] of f.plan?.boites ?? []) boite(f.x0 + (u0 + u1) / 2, f.z0 + f.m * (w0 + w1) / 2, f.l.cap, (u1 - u0) / 2, (w1 - w0) / 2, nom);
   for (const a of autosFond(f)) boite(f.x0 + a.u, f.z0 + f.m * a.w, capFond(f, a.deg), a.l / 2, a.L / 2, a.L > 7 ? "un camion garé" : "une voiture garée");
   for (const [x0, x1, z0, z1] of f.etals) boite((x0 + x1) / 2, (z0 + z1) / 2, f.l.cap, (x1 - x0) / 2, (z1 - z0) / 2, "un étal");
+  const bornes = borneFond(f); if (bornes) out.push(...obstaclesBorne(bornes));
   return out;
 }
 
@@ -390,6 +410,7 @@ function placer(l: LieuFond, d: DonneesMonde, carte: Carte, poses: readonly Fond
 export function facettes(carte: Carte) {
   const noeuds = new Map<number, number>(), h = (i: number, j: number) => { const k = (i + 4096) * 8192 + j + 4096; let y = noeuds.get(k); if (y === undefined) noeuds.set(k, (y = (carte.hauteurTerrainRendu ?? carte.hauteurSol)(i * 10, j * 10))); return y; };
   return (x: number, z: number) => {
+    if (carte.surPlateauVille?.(x, z)) return carte.hauteurSol(x, z); // la dalle ou sa pelouse cache le terrain
     const i = Math.floor(x / 10), j = Math.floor(z / 10), u = x / 10 - i, w = z / 10 - j;
     if (u + w < 1) { const a = h(i, j); return a + u * (h(i + 1, j) - a) + w * (h(i, j + 1) - a); }
     const c = h(i + 1, j + 1); return c - (1 - u) * (c - h(i, j + 1)) - (1 - w) * (c - h(i + 1, j));
@@ -431,7 +452,8 @@ export function habiller(carte: Carte, fonds: readonly Fond[], lieux: readonly F
   /** Dessus du revêtement ; il s'efface sur son pourtour et au ras de la chaussée. */
   const dessus = (x: number, z: number, h: number, d: number) => { const k = Math.min(1, d / 0.4, Math.max(0, carte.bordRoute!(x, z)) / 0.8); return h + (Math.max(h, facette(x, z)) - h + EPAISSEUR) * k; };
   const interdit = (x: number, z: number) => (grille.get(cle(x, z)) ?? []).some(({ f, sols }) => { const p = localDe(f.l, x, z); return (f.plan && p.x > f.x0 - 3 && p.x < f.x0 + f.plan.P + 3 && Math.abs(p.z - f.z0 - f.m * (f.plan.w0 + f.plan.w1) / 2) < (f.plan.w1 - f.plan.w0) / 2 + 3) || sols.some(({ r }) => p.x > r[0] - 2.5 && p.x < r[1] + 2.5 && p.z > r[2] - 2.5 && p.z < r[3] + 2.5); });
-  const out: Carte = {
+  carte.pelouseVille?.().retirer(interdit);
+  const out: Omit<Carte, "bornes"> & { bornes?: readonly Borne[] } = {
     ...carte,
     hauteurSol: (x, z, y) => { const h = carte.hauteurSol(x, z, y), s = solEn(x, z); return s ? dessus(x, z, h, s.d) : h; },
     lireSol: (x, z, y) => {
@@ -446,6 +468,7 @@ export function habiller(carte: Carte, fonds: readonly Fond[], lieux: readonly F
     },
     plante: carte.plante && ((ix, iz) => { const p = carte.plante!(ix, iz); return p && interdit(p.x, p.z) ? null : p; }),
   };
+  const bornes = fonds.flatMap((f) => borneFond(f) ?? []); if (bornes.length) out.bornes = [...(carte.bornes ?? []), ...bornes];
   FONDS.set(out, lieux);
   return out;
 }

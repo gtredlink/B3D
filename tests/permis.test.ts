@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JOURNEE } from "../src/assurance.ts";
-import { avancerPermis, ECOLE, etudier, faireStage, lirePermis, permisNeuf, retirer, sanctionner, STAGE, stagePossible, vitesseRetenue } from "../src/permis.ts";
+import { avancerPermis, ECOLE, etudier, faireStage, lirePermis, permisNeuf, retirer, sanctionner, STAGE, stagePossible, vitesseRetenue, BOITIER, proposerBoitier, prixBoitier } from "../src/permis.ts";
 import { Patrouille } from "../src/police.ts";
+import { mondePlat } from "./solPolice.ts";
 import { placerRadars, posteDevant, franchit, genreRoute, type Poste } from "../src/carte/radars.ts";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 
@@ -36,10 +37,11 @@ test("radars : quatre sur l'île, éloignés, annoncés dans le bon sens, hors d
 });
 
 const poste: Poste = { route: "essai", s: 0, sens: 1, limite: 80, x: 0, y: 0, z: 0, tx: 0, tz: -1, demi: 5, px: 7, py: 0, pz: 0 };
+const plat = mondePlat();
 function rouler(kmh: (t: number) => number, duree: number) {
   const p = new Patrouille(() => 0.5); p.poser(poste); const j = { x: 2, z: 300, y: 0, vitesse: 0 }, faits: string[] = []; let pres = Infinity;
   for (let t = 0; t < duree; t += 1 / 60) {
-    j.vitesse = kmh(t) / 3.6; j.z -= j.vitesse / 60; p.pas(1 / 60, j, () => 80, () => null); faits.push(...p.evenements.splice(0));
+    j.vitesse = kmh(t) / 3.6; j.z -= j.vitesse / 60; p.pas(1 / 60, j, () => 80, () => null, plat); p.rouler(1 / 60, j, plat); faits.push(...p.evenements.splice(0));
     if (p.etat === "controle") p.arriver(); if (p.etat === "poursuite" && p.vit > 15) pres = Math.min(pres, Math.hypot(p.x - j.x, p.z - j.z));
   }
   return { p, faits, pres };
@@ -56,7 +58,7 @@ test("police : bouger pendant le contrôle l'interrompt, la fenêtre ne s'ouvre 
     const p = new Patrouille(() => 0.5); p.poser(poste); const j = { x: 2, z: 300, y: 0, vitesse: 0 }, faits: string[] = []; let t0 = -1;
     for (let t = 0; t < duree; t += 1 / 60) {
       if (p.etat === "controle" && t0 < 0) t0 = t;
-      j.vitesse = (t0 >= 0 ? reprise(t - t0) : t < 14 ? 125 : Math.max(0, 125 - (t - 14) * 18)) / 3.6; j.z -= j.vitesse / 60; p.pas(1 / 60, j, () => 80, () => null);
+      j.vitesse = (t0 >= 0 ? reprise(t - t0) : t < 14 ? 125 : Math.max(0, 125 - (t - 14) * 18)) / 3.6; j.z -= j.vitesse / 60; p.pas(1 / 60, j, () => 80, () => null, plat); p.rouler(1 / 60, j, plat);
       if (p.retient && t0 >= 0 && t - t0 > 1) { p.arriver(); if (p.etat === "attente") assert.ok(j.vitesse < 0.6, "fenêtre ouverte en roulant"); } faits.push(...p.evenements.splice(0));
     }
     return faits;
@@ -65,9 +67,15 @@ test("police : bouger pendant le contrôle l'interrompt, la fenêtre ne s'ouvre 
   assert.deepEqual(mener((t) => Math.min(90, t * 15), 45).slice(0, 3), ["ordre", "bouge", "refus"]);
 });
 test("police : ne pas s'arrêter devient un refus d'obtempérer", () => {
-  assert.deepEqual(rouler(() => 150, 170).faits, ["ordre", "refus", "perdu"]);
+  assert.deepEqual(rouler((t) => (t < 60 ? 150 : 480), 200).faits, ["ordre", "refus", "perdu"]);
 });
 test("police : une place se trouve devant le joueur, au bord de sa route", () => {
   const r = carte.routes.find((q) => q.id === "vallee-nord")!, a = r.points[20], p = posteDevant(carte, a.x, a.z, Math.atan2(a.tx, -a.tz), r.id, () => 0.4);
   assert.ok(p); assert.ok((p!.x - a.x) * a.tx + (p!.z - a.z) * a.tz > 200); assert.ok((carte.bordRoute?.(p!.px, p!.pz) ?? 9) > 2);
+});
+
+test("boîtier d'alerte : proposé une fois au premier contrôle croisé, une fois à la première contravention", () => {
+  const p = permisNeuf(); assert.equal(proposerBoitier(p, "proposeVue", 10), false, "compte trop bas : l'offre attend"); assert.ok(proposerBoitier(p, "proposeVue", 500)); assert.ok(!proposerBoitier(p, "proposeVue", 500));
+  const relu = lirePermis(JSON.parse(JSON.stringify(p))); assert.ok(!proposerBoitier(relu, "proposeVue", 500)); assert.ok(proposerBoitier(relu, "proposePv", 500)); assert.ok(!proposerBoitier(relu, "proposePv", 500));
+  assert.ok(!proposerBoitier({ ...permisNeuf(), boitier: true, abonne: true }, "proposePv", 500)); assert.equal(prixBoitier({ ...permisNeuf(), boitier: true }), BOITIER.abonnement);
 });

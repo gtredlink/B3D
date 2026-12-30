@@ -88,7 +88,8 @@ export class Monde {
   private prochainTri = 0;
   private pmrem: THREE.PMREMGenerator | null = null; private cibleEnv: THREE.WebGLRenderTarget | null = null; private cleEnv = "";
   private voute: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> | null = null;
-  private route!: THREE.MeshStandardMaterial;
+  /** Bitume de la piste d'essai, une fois son décor bâti. */
+  private route?: THREE.MeshStandardMaterial;
 
   constructor() {
     const s = this.scene;
@@ -98,12 +99,21 @@ export class Monde {
     this.soleil.shadow.bias = -0.00035; this.soleil.shadow.normalBias = 0.014; this.soleil.shadow.radius = 2.0;
     s.add(this.soleil, this.soleil.target, this.ciel);
     this.dome = this.construireCiel(); this.loin.add(this.dome); this.loin.add(this.montagnesLoin); this.montagnes(); s.add(this.loin);
-    s.add(this.groupePiste);
-    this.terrain(); this.construireRoute(); this.arbres(); this.bordures(); this.paddock();
+    this.grainePiste = graine;
     this.pluie = this.construirePluie(); s.add(this.pluie);
-    this.indexerObstacles(this.obstacles, this.grille);
     this.obstaclesPiste = this.obstacles;
     this.grillePiste = this.grille;
+  }
+
+  private grainePiste: number | null = null;
+  /** Décor de la piste d'essai, bâti à la première visite : la plupart des parties se passent sur l'île et n'en ont pas besoin. */
+  private batirPiste() {
+    if (this.grainePiste === null) return;
+    const g = graine; graine = this.grainePiste; this.grainePiste = null; this.obstacles = this.obstaclesPiste;
+    this.terrain(); this.construireRoute(); this.arbres(); this.bordures(); this.paddock();
+    this.indexerObstacles(this.obstaclesPiste, this.grillePiste);
+    this.scene.add(this.groupePiste); graine = g;
+    this.route!.color.set(0xffffff).lerp(COULEUR_MOUILLEE, this.sousPluie);
   }
 
   private indexerObstacles(liste: Obstacle[], grille: Map<string, Obstacle[]>) {
@@ -122,6 +132,7 @@ export class Monde {
 
   /** Bascule entre le décor de la piste d'essai et le grand monde procédural. */
   utiliserPiste() {
+    this.batirPiste();
     if (this.decorProcedural) {
       this.scene.remove(this.decorProcedural.groupe);
       this.decorProcedural.dispose();
@@ -144,9 +155,9 @@ export class Monde {
     this.groupePiste.visible = false;
     this.loin.visible = true;
     this.montagnesLoin.visible = false;
-    this.decorProcedural = decor;
+    this.decorProcedural = decor; decor.regler({ brume: this.brume, arbres: this.vueArbres });
     const f = this.scene.fog as THREE.Fog;
-    f.near = 450; f.far = 3600;
+    f.near = this.brume / 8; f.far = this.brume;
     this.scene.add(decor.groupe);
   }
 
@@ -169,9 +180,9 @@ export class Monde {
     this.sousPluie = v; this.gouttes = gouttes;
     this.pluie.visible = gouttes > 0; this.pluie.geometry.setDrawRange(0, 2 * Math.ceil(900 * gouttes)); this.pluie.material.opacity = 0.3 + 0.25 * gouttes;
     const f = this.scene.fog as THREE.Fog;
-    if (this.decorProcedural) { f.near = m(450, 220); f.far = 3600 * (1200 / 3600) ** v; }
+    if (this.decorProcedural) { f.near = m(this.brume / 8, 220); f.far = this.brume * (1200 / this.brume) ** v; }
     else { f.near = m(220, 120); f.far = 1500 * (700 / 1500) ** v; }
-    this.route.color.set(0xffffff).lerp(COULEUR_MOUILLEE, v);
+    this.route?.color.set(0xffffff).lerp(COULEUR_MOUILLEE, v);
     this.decorProcedural?.mettrePluie(gouttes);
     this.appliquerCiel();
   }
@@ -277,6 +288,14 @@ export class Monde {
     }
   }
 
+ brume = 3600;
+  /** Brume, ombre et arbres isolés selon la qualité d'image. */
+  regler(m: { ombre: number; brume: number; arbres: number }) {
+    const o = this.soleil.shadow; if (o.mapSize.x !== m.ombre) { o.mapSize.set(m.ombre, m.ombre); o.map?.dispose(); o.map = null; }
+    this.brume = m.brume; this.vueArbres = m.arbres; this.decorProcedural?.regler(m); this.mettrePluie(this.sousPluie, this.gouttes, true);
+  }
+  vueArbres = Infinity;
+
   /** Ombres portées jusqu'à `PORTEE_OMBRES` (Ultra) ou autour du véhicule seulement. Une seule des deux lumières est dans la scène : le changement recompile les matières. */
   ombresLointaines(oui: boolean) {
     if (oui === Boolean(this.soleilLoin)) return;
@@ -285,6 +304,17 @@ export class Monde {
     s.shadow.mapSize.set(3072, 3072); s.shadow.camera.far = PORTEE_OMBRES; s.shadow.camera.near = 1;
     s.shadow.bias = -0.0003; s.shadow.normalBias = 0.03; s.shadow.radius = 1.6;
     this.soleil.removeFromParent(); this.soleil.target.removeFromParent(); this.scene.add(s);
+  }
+
+  /** Écarte d'un bloc le décor hors de vue. */
+  elaguer(champ: { voit(x: number, z: number, r: number): boolean }) { this.decorProcedural?.elaguer(champ); }
+
+  /** Dessine une vue courte : ciel et montagnes ramenés à `portee` autour de `cam`, brume qui ferme l'horizon juste avant. */
+  vueCourte(cam: THREE.Vector3, portee: number, dessiner: () => void) {
+    const f = this.scene.fog as THREE.Fog, [a, b] = [f.near, f.far], l = this.loin, p = l.position.clone(), pluie = this.pluie.visible;
+    f.far = Math.min(b, portee * 0.97); f.near = Math.min(a, portee * 0.45); l.position.set(cam.x, cam.y * (1 - portee / 6400), cam.z); l.scale.setScalar(portee / 6400); l.updateMatrixWorld(true); this.pluie.visible = false;
+    dessiner();
+    f.near = a; f.far = b; l.position.copy(p); l.scale.setScalar(1); l.updateMatrixWorld(true); this.pluie.visible = pluie;
   }
 
   suivre(p: THREE.Vector3, cam: THREE.Vector3, vitesse: THREE.Vector3, t: number) {
@@ -302,7 +332,7 @@ export class Monde {
   private construireCiel() {
     const m = new THREE.Mesh(new THREE.SphereGeometry(6200, 32, 20), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { pluie: { value: 0 }, nuit: { value: 0 }, lune: { value: 0 }, zenith: { value: new THREE.Vector3(.14, .38, .72) }, horizon: { value: new THREE.Vector3(.68, .81, .92) }, astre: { value: new THREE.Vector3(-.48, .79, .38) } },
-      vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z = gl_Position.w; }`, // au plus loin de tout
       fragmentShader: `varying vec3 vP; uniform float pluie, nuit, lune; uniform vec3 zenith, horizon, astre;
         // Bruit de gradient à raccord lisse (dérivées premières et secondes continues) : un bruit par cases laisse voir son quadrillage dans les nuages.
         vec2 dir(vec2 i){ vec3 p = fract(vec3(i.xyx)*vec3(.1031,.1030,.0973)); p += dot(p, p.yzx+33.33); return fract((p.xx+p.yz)*p.zy)*2.-1.; }
@@ -327,7 +357,8 @@ export class Monde {
           c = mix(c, vec3(.36,.41,.47)*(0.82+n*.35)*(1.-nuit*.88), pluie*.94);
           gl_FragColor = vec4(c + (r2(gl_FragCoord.xy).x-.5)/200., 1.); }`,
     }));
-    m.frustumCulled = false; m.renderOrder = -2;
+    // Peint après les objets pleins : ses nuages, coûteux à calculer, ne le sont que là où le ciel se voit.
+    m.frustumCulled = false; m.renderOrder = 900;
     return m;
   }
 

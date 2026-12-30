@@ -87,6 +87,11 @@ export function projeterCircuit(c: PointsCircuit, x: number, z: number, depuis =
   const p = c.points[i], t = (x - p.x) * p.tx + (z - p.z) * p.tz, d = Math.abs((x - p.x) * -p.tz + (z - p.z) * p.tx); return { i, s: p.s + t, bord: d - c.demi[i] };
 }
 
+/** Vrai sur la piste ou son bas-côté immédiat, à la même hauteur qu'elle. */
+export function surPiste(c: PointsCircuit, x: number, y: number, z: number, marge = 3): boolean {
+  const q = projeterCircuit(c, x, z); return q.bord < marge && Math.abs(c.points[q.i].y - y) < 3;
+}
+
 export const tempsTexte = (t: number, dec = 1): string => { const u = 10 ** dec, q = Math.round(t * u) / u, m = Math.floor(q / 60); return `${m}:${(q - m * 60).toFixed(dec).padStart(3 + dec, "0").replace(".", ",")}`; };
 export const ecartTexte = (e: number): string => `${e < 0 ? "−" : "+"}${Math.abs(e).toFixed(2).replace(".", ",")}`;
 

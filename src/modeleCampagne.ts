@@ -121,7 +121,7 @@ export function geosForet() {
   BUISSON = ombrer(new Atelier().ajouter(bulle(0.8, 0, [0, 0.42, 0], [1, 0.85, 1]), 0x5d8a45).ajouter(bulle(0.55, 0, [0.6, 0.3, 0.3], [1, 0.8, 1]), 0x6d9a4c).geometrie(), 0, 1.1, 0.6);
   return GEO;
 }
-const FORET: Record<Niveau, { vue: number; pres: number }> = { fluide: { vue: 520, pres: 32 }, moyen: { vue: 660, pres: 44 }, hd: { vue: 800, pres: 55 }, ultra: { vue: 950, pres: 90 } }, PAS_TRI = 10;
+const FORET: Record<Niveau, { vue: number; pres: number }> = { fluide: { vue: 380, pres: 20 }, moyen: { vue: 520, pres: 32 }, hd: { vue: 800, pres: 55 }, ultra: { vue: 950, pres: 90 } }, PAS_TRI = 10;
 
 class Bois {
   readonly groupe = new THREE.Group(); pret = false; private etapes: Etapes; private m: Massif; private p: Peuplement; private lots: { pres: THREE.InstancedMesh; loin: THREE.InstancedMesh; rang: number }[] = []; private pied!: THREE.InstancedMesh; private bas!: THREE.InstancedMesh; private bx = Infinity; private bz = Infinity; private detail = true; private M: Float32Array; private C: Float32Array;
@@ -158,9 +158,9 @@ class Bois {
 
 /** Réglage commun, suivi par `main.ts` quand la qualité change. */
 export { QUALITE };
-const VUE_SITE: Record<Niveau, number> = { fluide: 340, moyen: 410, hd: 480, ultra: 620 };
+const VUE_SITE: Record<Niveau, number> = { fluide: 240, moyen: 340, hd: 480, ultra: 620 };
 /** Une nappe de champ ne coûte presque rien et se remarque de très loin : elle est posée bien avant qu'on la voie grandir. */
-export const VUE_CHAMP: Record<Niveau, number> = { fluide: 1100, moyen: 1600, hd: 2200, ultra: 3200 };
+export const VUE_CHAMP: Record<Niveau, number> = { fluide: 700, moyen: 1100, hd: 2200, ultra: 3200 };
 
 type Site = Ferme | Enclos | Maison | Chemin | Parcelle;
 /** Campagne d'un monde : une construction à la fois, par étapes, la plus proche d'abord. */

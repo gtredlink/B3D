@@ -50,6 +50,9 @@ const CHASSE = 0.9;
 const RETARD_LACET = 0.1;
 /** Et à se redresser quand le volant se rouvre : l'inertie la fait encore tourner, sans qu'elle parte. */
 const RETARD_SORTIE = 0.28;
+/** Un litre d'essence vaut autant de kWh pris à la batterie. */
+const KWH_PAR_LITRE = 4;
+
 export class Voiture implements Vehicule {
   readonly genre = "voiture";
   fiche: FicheVoiture;
@@ -58,7 +61,7 @@ export class Voiture implements Vehicule {
   altitudeBase = 0;
   carburant: number;
   consoInst = 0;
-  consoHeure = 0;
+  consoHeure = 0; depense = 0;
   consoFacteur = 1;
   masseCargaison = 0;
   x = 0; y = 0; z = 0; cap = 0;
@@ -142,7 +145,7 @@ export class Voiture implements Vehicule {
     const avant = this.batterie; this.batterie = Math.min(1, avant + (kWh * 1000) / h.batterieWh);
     return ((this.batterie - avant) * h.batterieWh) / 1000;
   }
-  private thermique = false; private regimeThermique = 0; private essence = 0; private chargeForcee = false; private depuisBascule = 9; private puissance = 0;
+  private thermique = false; private regimeThermique = 0; private essence = 0; private chargeForcee = false; private depuisBascule = 9; private sansGaz = 0; private puissance = 0;
   /** Compte-tours : sur une hybride, celui du moteur à essence (0 quand il est coupé), sans lien avec la vitesse. */
   get tours() { return this.fiche.hybride ? this.regimeThermique : this.moteur * RPM; }
   get vitesse() { return Math.hypot(this.u, this.v); }
@@ -266,7 +269,7 @@ export class Voiture implements Vehicule {
     const r = this.rapport + sens, w = (this.roues[2].w + this.roues[3].w) / 2;
     if (r < -1 || r > (this.fiche.hybride ? 1 : this.fiche.rapports.length) || (r < 0 && this.u > 1.5) || (r > 0 && this.u < -1.5)) return;
     if (r > 0 && sens < 0 && w * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
-    this.descend = r < this.rapport; this.rapport = r; this.coupure = this.fiche.doubleEmbrayage ? 0.05 : this.aides.modeBoite === "sport" ? 0.09 : 0.14; this.coupure += this.ennuis.passage;
+    this.descend = r < this.rapport; this.rapport = r; this.coupure = this.fiche.doubleEmbrayage ? 0.05 : this.aides.modeBoite === "sport" ? 0.09 : 0.14; this.coupure *= this.fiche.passage ?? 1; this.coupure += this.ennuis.passage;
   }
 
   /** Tonneau en cours : la caisse roule sur ses arêtes, sans suspension ni pneus. */
@@ -606,11 +609,14 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     }
     const seuil = e.mode === "ve" ? Infinity : (p ? p.appelKW : h.batterieKW) * 1000 * SEUIL_VE[e.mode] * (0.45 + 0.55 * lisse(0.42, 0.58, soc));
     // Charge forcée : elle va au bout, sinon le moteur battrait la mesure à l'arrêt.
-    this.chargeForcee = soc < 0.4 || (this.chargeForcee && soc < 0.5);
+    // Pied levé en roulant, la récupération suffit : l'essence se coupe, même batterie basse.
+    // Un pied qui hésite n'est pas un pied levé : il faut une demi-seconde franche.
+    this.sansGaz = gaz < 0.02 ? this.sansGaz + dt : 0;
+    const leve = this.sansGaz > 0.5 && v > 4 && !recule && !(p && e.source === "charge"); this.chargeForcee = !leve && (soc < 0.4 || (this.chargeForcee && soc < 0.5));
     const pousse = ve && !sec && !recule && ((kmh > h.boutonVe && gaz > 0.05) || (e.source === "auto" && gaz > 0.85 && v > 1));
     const marche = ve ? pousse : this.chargeForcee || (!recule && (demande > seuil || (kmh > h.seuilVe && gaz > 0.05 && e.mode !== "ve")));
     const arret = ve ? !pousse && (recule || sec || e.source === "ve" || gaz < 0.5) && (kmh < h.boutonVe - 5 || gaz < 0.02 || sec) : !this.chargeForcee && (recule || (demande < seuil * 0.5 && (kmh < h.seuilVe - 8 || gaz < 0.02)));
-    const bascule = vide ? this.thermique : this.thermique ? arret && (this.depuisBascule > 3.5 || sec) : marche && (this.depuisBascule > 1 || gaz > 0.8);
+    const bascule = vide ? this.thermique : this.thermique ? arret && (this.depuisBascule > (leve ? 1.2 : 3.5) || sec) : marche && (this.depuisBascule > 1 || gaz > 0.8);
     if (bascule) { this.thermique = !this.thermique; this.depuisBascule = 0; }
     let cible = 0; // puissance demandée au moteur à essence, W
     if (this.thermique) {
@@ -632,7 +638,7 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     e.flux.essence = this.essence / 1000; e.flux.batterie = -flux / 1000; e.flux.roues = (couple * w - Math.min(perdu, 99e3)) / 1000;
     // Lancé sans essence par la génératrice : frein moteur en B, batterie pleine en descente, ou allure trop haute pour le garder arrêté.
     const lance = this.thermique || vide || recule ? 0 : e.options.retenue[e.niveau].entraine && v > 2 && gaz < 0.03 ? Math.min(3600, 1050 + 23 * kmh)
-      : retenue > 0 && (p ? this.batterie > 0.97 : soc > 0.79) && v > 6 ? (p && e.niveau ? 2600 : 1900) : kmh > (ve ? h.boutonVe : h.seuilVe) && !vide ? 1050 : 0;
+      : retenue > 0 && (p ? this.batterie > 0.97 : soc > 0.79) && v > 6 && (e.niveau > 0 || this.penteLong < -0.025) ? (p && e.niveau ? 2600 : 1900) : kmh > (ve ? h.boutonVe : h.seuilVe) && !vide ? 1050 : 0;
     const part = this.essence / maxi, regime = this.thermique ? 1050 + ((f.zoneRouge ?? f.rupteur) - 1050) * part ** 0.92 : lance;
     this.regimeThermique += (regime - this.regimeThermique) * Math.min(1, dt / (regime > this.regimeThermique ? 0.5 : 0.3));
     if (!regime && this.regimeThermique < 120) this.regimeThermique = 0;
@@ -642,6 +648,8 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     const debit = this.thermique && omega > 50 ? debitCarburant(profilConso(f, "voiture"), this.essence / 0.95 / omega, omega, Math.max(0.7, part), false) : 0;
     return { couple, debit };
   }
+  /** Le moteur à essence tourne sans rien brûler : un souffle mécanique, pas un échappement. */
+  get entraine() { return Boolean(this.fiche.hybride) && !this.thermique && this.regimeThermique > 0; }
   /** Charge du moteur à essence, 0 à 1 : c'est elle qu'on entend, pas la pédale. */
   get chargeThermique() { return this.fiche.hybride && this.thermique ? borne(this.essence / (this.fiche.hybride.thermiqueKW * 1000), 0, 1) : 0; }
 
@@ -720,7 +728,7 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     const motrice = hyb ? this.hybrider(gaz, cmd.freinAvant, pertes, facDegats, vide, dt) : null;
     const coupleBrut = motrice ? motrice.couple : gaz * (table(f.couple, t) * facAlti * facTurbo * facDegats + (f.electrique ? 0 : pertes));
     const couple = coupleBrut - (e ? pertes * (this.u < 0 ? -1 : 1) * (this.rapport < 0 ? -1 : 1) : pertes) * (e ? 1 : sansEmbrayage ? lisse(1, 5, this.u) : lisse(0, 400, t));
-    if (!vide && this.consoFacteur > 0) {
+    if (!vide) {
       let debitBase = 0;
       if (motrice) {
         debitBase = motrice.debit * this.ennuis.conso;
@@ -728,13 +736,14 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
       } else if (f.electrique) {
         const freine = e?.options.freinMixte && this.u > 2 ? Math.min(e.options.kW * 1000, (2 * cmd.freinAvant * (f.freinAvant + f.freinArriere) * this.u) / f.rayonRoue) : 0;
         const p = couple * this.moteur - freine; // à l'arbre : positif en traction, négatif en récupération
-        debitBase = ((p > 0 ? p / 0.88 : p * 0.75) + 450) / 3_600_000; // 450 W : électronique, phares, climatisation
+        debitBase = ((p > 0 ? (p * 0.92 * (f.rendement ?? 1)) / 0.9 : p * 0.85) + 400) / 3_600_000; // de la batterie à la roue, 10 % de pertes en tout ; 400 W : électronique, phares, climatisation
         if (e) { e.flux.roues = p / 1000; e.flux.batterie = debitBase * 3600; }
         this.carburant = borne(this.carburant - debitBase * this.consoFacteur * dt, 0, f.reservoir);
       } else {
         debitBase = debitCarburant(profilConso(f, "voiture"), couple, this.moteur, gaz, this.rapport !== 0 && cmd.embrayage < 0.5 && this.u > 2) * this.ennuis.conso;
         this.carburant = Math.max(0, this.carburant - debitBase * this.consoFacteur * dt);
       }
+      this.depense += (motrice ? debitBase + this.energie!.flux.batterie / (3600 * KWH_PAR_LITRE) : f.electrique ? debitBase / KWH_PAR_LITRE : debitBase) * dt;
       this.consoHeure += (Math.max(0, debitBase) * 3600 - this.consoHeure) * Math.min(1, 3 * dt);
       const inst = this.vitesse > 1 ? borne((Math.max(0, debitBase) / this.vitesse) * 1e5, 0, CONSO_MAX) : 0;
       this.consoInst += (inst - this.consoInst) * Math.min(1, 3 * dt);

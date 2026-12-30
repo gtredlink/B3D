@@ -97,11 +97,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 .liv-trajet { font-size: .82rem; color: #334155; }
 .liv-raison { font-size: .74rem; color: #b91c1c; font-weight: 600; }
 .liv-vide { font-size: .85rem; color: #64748b; margin: 0; }
+/* Sa place est calculée : voir `releverSurimpression`. */
 #btn-garage {
   position: fixed;
-  bottom: max(18px, env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
+  top: 60%;
+  left: 12px;
+  white-space: nowrap;
   z-index: 8;
   background: #162436;
   color: var(--papier);
@@ -112,6 +113,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   padding: .45rem 1.05rem;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
+@media (pointer: coarse) { #btn-garage { font-size: 14px; padding: 9px 12px; min-height: 40px; } }
 .actions-menu { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .btn-garage-menu { background: #1e3552; color: #f5f7fa; font-size: .95rem; font-weight: 700; padding: .55rem 1.2rem; border-radius: 10px; border: 2px solid #f26419; }
 .btn-garage-menu:hover { background: #264468; }
@@ -188,6 +190,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   z-index: 30;
 }
 #message.vu { opacity: 1; }
+#message button { display: block; margin-top: .4rem; padding: .35rem .6rem; font: inherit; font-weight: 700; color: #fff; background: var(--bleu); border: 0; pointer-events: none; }
+#message.vu button { pointer-events: auto; }
 /* Aides à la conduite : fenêtre de combiné, pictogramme lumineux. */
 #message.temoin { display: flex; align-items: center; gap: .6rem; background: linear-gradient(180deg, #10141bf2, #05070af2); border-color: color-mix(in srgb, var(--lueur) 45%, #232a35); box-shadow: inset 0 0 14px #000a, 0 0 12px color-mix(in srgb, var(--lueur) 28%, transparent); letter-spacing: .01em; }
 #message.temoin svg { flex: none; width: 30px; height: 30px; color: var(--lueur); filter: drop-shadow(0 0 4px var(--lueur)); }
@@ -250,9 +254,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   .carte-entete button { padding: .3rem .5rem; font-size: .74rem; }
   #carte-lieux .cl-rangee .cl-nom { flex-basis: 100%; }
 }
-@media (pointer: coarse) and (orientation: portrait) { #btn-garage { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); left: 12px; transform: none; white-space: nowrap; } }
-/* Petit téléphone couché : au-dessus des boutons + et − de la boîte manuelle */
-@media (pointer: coarse) and (orientation: landscape) and (max-width: 740px) { #btn-garage { bottom: 126px; } }
 #carte-legende { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
 #carte-legende button { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; min-height: 32px; padding: .2rem .65rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35); background: #263246; color: #f4f6fa; font-size: .8rem; font-weight: 600; }
 #carte-legende button i { width: 11px; height: 11px; border-radius: 3px; background: var(--teinte); box-shadow: 0 0 0 1.5px #fff; }
@@ -396,6 +397,7 @@ input[type=checkbox] { accent-color: var(--bleu); width: 1.05rem; height: 1.05re
 #touches { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; font-size: .85rem; margin-bottom: .75rem; }
 #touches button { padding: .2rem .55rem; min-width: 6.8rem; font-size: .8rem; }
 #manette { margin: 1rem 0 0; font-size: .82rem; color: #5a6577; }
+.reglages-image { margin: 8px 0 12px; } .reglages-image summary { cursor: pointer; font-weight: 700; font-size: .9rem; padding: 6px 0; } .reglages-image h3 { font-size: .84rem; margin: 8px 0 4px; } .reglages-image .curseur { min-height: 30px; }
 .curseur { display: grid; grid-template-columns: 1fr 7rem 4.6rem; align-items: center; gap: 6px; font-size: .84rem; }
 input[type=range] { width: 100%; accent-color: var(--bleu); }
 label.non-equipe { opacity: .62; }
@@ -656,6 +658,9 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .epreuve .ep-record { font-size: .79rem; font-weight: 700; }
 .epreuve .ep-paliers { grid-column: 1 / -1; font-size: .74rem; color: #5a6577; font-weight: 500; }
 .epreuve[data-medaille="1"] { border-left-color: #b07a45; } .epreuve[data-medaille="2"] { border-left-color: #9aa5b1; } .epreuve[data-medaille="3"] { border-left-color: #e0ac1f; }
+#retro-cadre { position: fixed; z-index: 1; pointer-events: none; box-sizing: border-box; border: 3px solid #14171f; border-radius: 9px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .18), 0 3px 10px rgba(0, 0, 0, .35); }
+#retro-cadre[hidden] { display: none; }
+#retros button:disabled { opacity: .45; cursor: default; }
 #epreuve-hud { transition: top .2s ease; position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: .8rem; align-items: baseline; background: rgba(18, 22, 32, 0.84); color: var(--papier); padding: .4rem .9rem; border-radius: 10px; pointer-events: none; white-space: nowrap; font-size: .86rem; }
 /* La barre de boutons occupe le haut de l'écran : le défi se lit juste dessous. */
 body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 50px); }
@@ -691,6 +696,7 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 .campagne-boite h3 { margin: .8rem 0 .2rem; font-size: 1rem; }
 .campagne-budgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: .6rem 0; }
 .campagne-budgets button { display: grid; gap: 4px; text-align: left; white-space: normal; padding: .7rem .8rem; }
+:is(.campagne-budgets, .argent-form) button[aria-pressed="true"] { background: var(--bleu); color: #fff; border-color: var(--bleu); }
 .campagne-budgets strong { font-size: 1.15rem; }
 .campagne-budgets small { font-weight: 400; font-size: .76rem; }
 .sr-ferme { opacity: .62; }
@@ -725,6 +731,7 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 .devis-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; } .devis-info em { font: 700 .74rem system-ui, sans-serif; opacity: .85; } .devis-info span { flex-basis: 100%; font-size: .84rem; font-weight: 500; } .devis-info small { opacity: .75; } .devis-info .devis-moins { color: #17723b; opacity: 1; }
 .devis-detail { flex-basis: 100%; display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; margin: 4px 0; font-size: .82rem; } .devis-info .devis-detail span { flex-basis: auto; font-size: inherit; } .devis-detail b { text-align: right; }
 .devis-ligne.maintenant em { color: #b4232a; } .devis-prix { font: 800 1.05rem system-ui, sans-serif; white-space: nowrap; }
+.devis-choix-assurance:empty { display: none; } .devis-assurance { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .devis-assurance button { display: grid; gap: 1px; min-height: 58px; padding: 7px 10px; text-align: left; background: #fff; color: #1b2533; border: 2px solid #b9c6d4; } .devis-assurance button[aria-checked="true"] { border-color: #2563b0; background: #dfeafb; } .devis-assurance b { font-size: 1.05rem; } .devis-assurance small { opacity: .8; font-weight: 500; }
 .devis-pied { display: flex; gap: 8px; position: sticky; bottom: -16px; padding: 6px 0 16px; background: #e6eef6; } .devis-pied button { min-height: 46px; } .devis-pied .devis-accepter { flex: 1; } .devis-pied .devis-accepter:disabled { opacity: .6; }
 .dep-choix { display: grid; gap: 10px; margin: 10px 0; }
 .dep-choix button { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 4px 12px; min-height: 76px; padding: 10px 12px; text-align: left; }
@@ -758,6 +765,8 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 .dep-choix h3 { margin: .3rem 0 -.2rem; font-size: 1rem; }
 .dep-choix button.dep-simple { display: block; min-height: 44px; text-align: center; }
 .dep-choix button:not(.principal) .promo { color: #b3202a; }
+.dep-choix button:disabled { opacity: .55; cursor: default; }
+.dep-choix b.carburant { color: #fff; font-size: 15px; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
 @media (min-width: 700px) and (max-height: 520px) {
   #depannage:has(.dep-bilan, .dep-choix > :nth-child(4)) .fin-boite { width: min(780px, 100%); }
   .dep-choix:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; } .dep-choix h3 { grid-column: 1 / -1; }
@@ -1011,3 +1020,10 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .projet-lignes { display: grid; gap: 5px; max-height: 42vh; overflow: auto; }
 .projet-ligne { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 6px 10px; background: #fff; border-radius: 8px; } .projet-ligne small { display: block; }
 .pneus-ligne { display: grid; grid-template-columns: 1fr auto; gap: 6px; } .pneus-ligne .pneus-jeu { width: 100%; }
+
+/* Recharge en cours : réseau, puissance, niveau et temps restant ; placée par releverSurimpression (main.ts). */
+#charge { position: fixed; z-index: 6; display: grid; gap: 5px; width: min(290px, calc(100vw - 24px)); padding: .5rem .8rem .55rem; border-radius: 12px; background: rgba(18, 22, 32, 0.88); color: var(--papier); pointer-events: none; font-variant-numeric: tabular-nums; }
+#charge[hidden] { display: none; }
+#charge strong { font-size: .84rem; } #ch-valeur { font-size: 1.05rem; font-weight: 700; } #ch-suite { font-size: .8rem; color: #c3cedb; }
+#charge i { position: relative; display: block; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+#charge i b { display: block; height: 100%; width: 0; border-radius: 5px; background: #45d39b; } #charge i em { position: absolute; top: 0; bottom: 0; left: 80%; width: 2px; background: #fff; opacity: .7; }

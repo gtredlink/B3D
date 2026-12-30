@@ -54,6 +54,8 @@ function brins(a: Atelier, n: number, h: number, u: number, w: number, bas: numb
 }
 const octa = (a: Atelier, r: number, p: readonly [number, number, number], e: readonly [number, number, number], c: number) => a.ajouter(new THREE.OctahedronGeometry(r), c, new THREE.Matrix4().makeTranslation(...p).scale(new THREE.Vector3(...e)));
 const boule = (a: Atelier, r: number, p: readonly [number, number, number], e: readonly [number, number, number], c: number) => a.ajouter(new THREE.IcosahedronGeometry(r), c, new THREE.Matrix4().makeTranslation(...p).scale(new THREE.Vector3(...e)));
+/** Fruits posés sur le feuillage : milieux de faces de la boule, à moitié enfoncés, sous l'équateur ou juste au-dessus. */
+const FRUITS = (() => { const p = new THREE.IcosahedronGeometry(1).getAttribute("position"), l: [number, number, number][] = []; for (let i = 0; i < p.count; i += 3) { const m = [0, 1, 2].map((k) => (p.getComponent(i, k) + p.getComponent(i + 1, k) + p.getComponent(i + 2, k)) / 3) as [number, number, number]; if (m[1] < 0.45 && m[1] > -0.7) l.push(m); } return l.filter((_, i) => i % 2 === 0); })();
 function plant(c: Culture): THREE.BufferGeometry | null {
   const a = new Atelier();
   switch (c) {
@@ -64,13 +66,13 @@ function plant(c: Culture): THREE.BufferGeometry | null {
     case "lavande": octa(a, 0.42, [0, 0.24, 0], [1.15, 0.6, 1.05], 0x7f8f6a); octa(a, 0.46, [0.03, 0.46, 0], [1.1, 0.72, 1], 0x8f73c4); octa(a, 0.3, [-0.2, 0.6, 0.12], [1, 0.8, 1], 0xa58ad6); break;
     case "vigne": a.tube([0, 0, 0], [0.04, 0.7, 0], 0.05, 0x5d4632, 0.04, 4); octa(a, 0.62, [-0.35, 1, 0], [1.15, 0.72, 0.52], 0x5f8f3e); octa(a, 0.6, [0.42, 1.12, 0.03], [1.15, 0.7, 0.5], 0x76a44b); a.boite([0.06, 1.5, 0.06], [0.85, 0.7, 0], 0x8a7355); break;
     case "olivier": a.tube([0, -0.2, 0], [0.18, 1.3, 0.05], 0.2, 0x7a6a55, 0.13, 6); boule(a, 1.35, [0, 2.25, 0], [1.15, 0.82, 1.05], 0x8c9f74); boule(a, 0.95, [0.95, 2.55, 0.3], [1, 0.8, 1], 0x9db087); boule(a, 0.9, [-0.7, 2.75, -0.4], [1, 0.8, 1], 0xa5b68e); break;
-    case "verger": a.tube([0, -0.2, 0], [0, 1.3, 0], 0.13, 0x6b4a2e, 0.1, 6); boule(a, 1.3, [0, 2.2, 0], [1, 0.95, 1], 0x5f9440); boule(a, 0.85, [0.6, 2.85, 0.2], [1, 0.9, 1], 0x74a850); for (let i = 0; i < 7; i++) octa(a, 0.12, [Math.cos(i * 0.9) * 1.22, 1.75 + ((i * 0.37) % 1) * 1.1, Math.sin(i * 0.9) * 1.22], [1, 1, 1], i % 2 ? 0xd8492f : 0xe88a35); break;
+    case "verger": a.tube([0, -0.2, 0], [0, 1.3, 0], 0.13, 0x6b4a2e, 0.1, 6); boule(a, 1.3, [0, 2.2, 0], [1, 0.95, 1], 0x5f9440); boule(a, 0.85, [0.6, 2.85, 0.2], [1, 0.9, 1], 0x74a850); for (const [i, [x, y, z]] of FRUITS.entries()) octa(a, 0.11, [x * 1.3, 2.2 + y * 1.3 * 0.95, z * 1.3], [1, 1, 1], i % 2 ? 0xd8492f : 0xe88a35); break;
     default: return null;
   }
   return a.geometrie();
 }
 /** Rayon où les plants sont dessinés (m) par qualité : en ultra, une parcelle entière est plantée avant qu'on y arrive. Les arbres se voient de plus loin ; passé `plein`, un plant sur deux. */
-const RAYON: Record<Niveau, { bas: number; haut: number; arbre: number; plein: number }> = { fluide: { bas: 32, haut: 50, arbre: 170, plein: 99 }, moyen: { bas: 55, haut: 85, arbre: 260, plein: 60 }, hd: { bas: 85, haut: 130, arbre: 360, plein: 48 }, ultra: { bas: 190, haut: 260, arbre: 560, plein: 80 } };
+const RAYON: Record<Niveau, { bas: number; haut: number; arbre: number; plein: number }> = { fluide: { bas: 20, haut: 34, arbre: 120, plein: 60 }, moyen: { bas: 32, haut: 50, arbre: 170, plein: 99 }, hd: { bas: 85, haut: 130, arbre: 360, plein: 48 }, ultra: { bas: 190, haut: 260, arbre: 560, plein: 80 } };
 const PLACES = 9000;
 /** Triangles des plants affichés à la fois, toutes cultures réunies. */
 const BUDGET_PLANTS = 125000;

@@ -19,10 +19,10 @@ export type Bordure = "muret" | "haie" | "bois" | "grille";
 /** Dessin d'une maison et de son jardin. `murs` : hauteurs à l'égout de la maison et de l'annexe. */
 export interface Trait {
   P: number; w: number; maison: Rect; annexe: Rect | null; murs: readonly [number, number]; faitage: "u" | "w"; allee: readonly [number, number, number];
-  treille?: Rect; piscine?: Rect; potager?: Rect; linge?: readonly [number, number, number]; bord: Bordure; arbres: readonly (readonly [number, number, number, "olivier" | "cypres" | "rond" | "sapin"])[];
+  treille?: Rect; piscine?: Rect; /** Tours rondes aux angles : centre u, w, rayon, et hauteur si elle ne suit pas les murs. */ tours?: readonly (readonly [number, number, number, number?])[]; /** Tours crénelées au lieu d'un toit pointu. */ creneaux?: boolean; /** Toit en terrasse, avec un étage en retrait au besoin. */ plat?: boolean; attique?: Rect; potager?: Rect; linge?: readonly [number, number, number]; bord: Bordure; arbres: readonly (readonly [number, number, number, "olivier" | "cypres" | "rond" | "sapin"])[];
 }
-export type Sorte = "mas" | "bastide" | "villa" | "bourg" | "neuve" | "chalet";
-/** Six dessins seulement : la couleur, le sens et la bordure font la variété. */
+export type Sorte = "mas" | "bastide" | "villa" | "bourg" | "neuve" | "chalet" | "chateau";
+/** Sept dessins seulement : la couleur, le sens et la bordure font la variété. */
 export const TRAITS: Record<Sorte, Trait> = {
   // Longère de pierre et sa remise
   mas: { P: 33, w: 14, maison: [11, 19, -11, 2], annexe: [12.4, 18.4, 2, 6.6], murs: [5.2, 3], faitage: "w", allee: [15, 8, 11.4], treille: [8.2, 11, -8.5, -2.5], potager: [22, 29.5, 3, 11.5], linge: [22.5, -10, -4], bord: "muret", arbres: [[4.5, -9, 1, "olivier"], [5, -2.5, 0.9, "olivier"], [26, -9.5, 1.5, "rond"], [30, 0, 2, "cypres"], [30.2, 2.2, 1.7, "cypres"]] },
@@ -36,12 +36,60 @@ export const TRAITS: Record<Sorte, Trait> = {
   neuve: { P: 27, w: 11, maison: [8, 16, -8.6, 2.6], annexe: [7, 13, 2.6, 6.4], murs: [2.9, 2.7], faitage: "w", allee: [6.8, 2.9, 6.1], treille: [16, 18.6, -6, 0], piscine: [20, 23.6, -7.6, -1.6], bord: "grille", arbres: [[3.4, -7.4, 0.7, "rond"], [23, 7, 0.9, "olivier"]] },
   // Chalet de pierre et de bois
   chalet: { P: 30, w: 13, maison: [11, 20, -8.5, 2.5], annexe: null, murs: [5.2, 0], faitage: "u", allee: [16, 5.2, 8.6], potager: [22.5, 27.5, -8, -2], linge: [23, 2, 7], bord: "bois", arbres: [[5, -9.5, 1.1, "sapin"], [25.5, 9.5, 1.4, "sapin"], [3.5, -4.5, 0.8, "sapin"]] },
+  // Château : corps de logis haut, quatre tours. Même terrain que la bastide, dont il prend la place une fois par île
+  chateau: { P: 36, w: 15, maison: [12, 21.5, -10, 3.4], annexe: null, murs: [9, 0], faitage: "w", allee: [17, 6.6, 10.2], tours: [[12, -10, 2.1], [12, 3.4, 2.1], [21.5, -10, 2.1], [21.5, 3.4, 2.1]], piscine: [27.4, 31, -9, -1], bord: "muret", arbres: [[3, 4.9, 2.4, "cypres"], [3, 12, 2.4, "cypres"], [6.5, 4.9, 2, "cypres"], [6.5, 12, 2, "cypres"], [32, 9, 1.8, "rond"]] },
 };
+/** Aspect d'un bien à vendre : ce qui le distingue des autres du même type. Le terrain, l'allée et l'entrée ne changent jamais. */
+export interface Variante { nom: string; trait?: Partial<Trait>; couleurs?: { murs: number; toit: number; volets: number; /** Bardage d'un chalet. */ bois?: number }; piscine?: boolean }
+/** Biens à vendre, dans l'ordre où ils sont choisis : autant d'annonces que d'aspects. */
+export const VARIANTES: Record<Sorte, readonly Variante[]> = {
+  bourg: [
+    { nom: "Maison de village", couleurs: { murs: 0xe9d0a6, toit: 0xc4744c, volets: 0x55779a } },
+    { nom: "Maison haute", couleurs: { murs: 0xe3a98c, toit: 0xb06a4a, volets: 0x5f8468 }, trait: { maison: [5, 12, -7.6, -0.4], annexe: null, murs: [8.2, 0], bord: "grille", treille: [12, 15, -7, -1.4], potager: undefined, linge: undefined, arbres: [[2.4, -8, 1.3, "cypres"], [20, -4, 1.6, "rond"], [21.5, 6.5, 1.1, "olivier"]] } },
+    { nom: "Longère", couleurs: { murs: 0xcbbd9f, toit: 0x8a5a44, volets: 0x3f6f8f }, trait: { maison: [5, 12, -9, 0.6], annexe: [12, 17, -9, -3.4], murs: [3.1, 2.7], bord: "bois", potager: [18.5, 24, -8.5, -1], linge: [15, 2.5, 8], arbres: [[2.2, -5, 0.9, "olivier"], [20.5, 6.5, 1.7, "rond"]] } },
+  ],
+  neuve: [
+    { nom: "Pavillon", couleurs: { murs: 0xf4eadb, toit: 0xb8633f, volets: 0x6f8f6a } },
+    { nom: "Maison contemporaine", piscine: true, couleurs: { murs: 0xf1f0ec, toit: 0x4a5058, volets: 0x3c4249 }, trait: { murs: [3.1, 2.9], plat: true, attique: [9, 15, -8, -2.4], bord: "haie", arbres: [[3.4, -7.4, 1.2, "cypres"], [3.4, -4.6, 1.2, "cypres"], [23, 7, 1.2, "rond"]] } },
+  ],
+  chalet: [
+    { nom: "Chalet", couleurs: { murs: 0xb2a48c, toit: 0x5d4c41, volets: 0x4d6b4a } },
+    { nom: "Chalet en bois", couleurs: { murs: 0x6f4a30, toit: 0x5f6f62, volets: 0xb23a2e, bois: 0x7d5232 }, trait: { faitage: "w", maison: [11, 19, -9, 2.5], bord: "grille", potager: undefined, linge: undefined, arbres: [[5, -9.5, 1.5, "sapin"], [25.5, 9.5, 1.1, "sapin"], [24, -8, 1.6, "sapin"], [26.5, -3, 1.2, "sapin"], [4.5, -4.5, 1, "sapin"]] } },
+    { nom: "Grand chalet", couleurs: { murs: 0xdcd3c2, toit: 0x6b6f75, volets: 0x8f3f34, bois: 0xb07a48 }, trait: { maison: [10, 21, -10, 3], annexe: [16.6, 22.4, 4.4, 9.4], murs: [6, 2.9], bord: "muret" } },
+  ],
+  mas: [
+    { nom: "Mas", couleurs: { murs: 0xcbbd9f, toit: 0xc4744c, volets: 0x7f9bb5 } },
+    { nom: "Mas au pigeonnier", couleurs: { murs: 0xe6cfa8, toit: 0xb06a4a, volets: 0x8f4b3b }, trait: { tours: [[12, -11, 2.2, 8.4]], treille: undefined, bord: "haie", potager: [22, 29.5, -9, 0], linge: undefined, arbres: [[4.5, -9, 1.2, "olivier"], [5, -2.5, 1.2, "olivier"], [22, 8, 1, "olivier"], [26, 9, 1.1, "olivier"], [30, 5, 2, "cypres"]] } },
+    { nom: "Mas blanc", piscine: true, couleurs: { murs: 0xf7f2e8, toit: 0xcb8459, volets: 0x3f7fa6 }, trait: { maison: [11, 18, -11, 2], murs: [3.2, 2.8], piscine: [23, 28, -9, -2], potager: undefined, linge: undefined, arbres: [[4.5, -9, 1.8, "cypres"], [4.5, -6.5, 1.8, "cypres"], [4.5, -4, 1.8, "cypres"], [25, 8, 1.6, "rond"], [30, 4, 1, "olivier"]] } },
+  ],
+  villa: [
+    { nom: "Villa", couleurs: { murs: 0xe8bf95, toit: 0xb8633f, volets: 0x9db6a5 } },
+    { nom: "Villa moderne", piscine: true, couleurs: { murs: 0xf6f5f1, toit: 0x5a6169, volets: 0x8a6242 }, trait: { plat: true, attique: [12, 18, -9.5, -2.5], bord: "grille", arbres: [[4, -9, 2, "cypres"], [4, -6.4, 2, "cypres"], [4, -3.8, 2, "cypres"], [28.5, 9, 1.3, "olivier"]] } },
+    { nom: "Villa à tourelle", couleurs: { murs: 0xecb9a4, toit: 0x5d6b78, volets: 0xf3f1ea }, trait: { murs: [5.8, 2.9], tours: [[11, -10.5, 1.9, 7.6]], treille: [19, 22, -4, 3], bord: "muret", arbres: [[4, -4, 1.7, "rond"], [27.5, 8.5, 1.8, "rond"], [3, 11.5, 2.2, "cypres"]] } },
+  ],
+  bastide: [
+    { nom: "Bastide", couleurs: { murs: 0xf1e3c6, toit: 0xb8633f, volets: 0x7f9bb5 } },
+    { nom: "Bastide à l'orangerie", piscine: true, couleurs: { murs: 0xe9b765, toit: 0xc4744c, volets: 0x6f8f6a }, trait: { annexe: [17.6, 23.4, 5.6, 11], murs: [6.4, 3.4], bord: "grille", linge: undefined, arbres: [[3, 4.9, 1, "olivier"], [3, 12, 1, "olivier"], [7, -9, 1.2, "olivier"], [7, -4, 1.2, "olivier"], [31, 9, 1.9, "rond"], [27, 12, 1.4, "rond"]] } },
+    { nom: "Bastide de pierre", piscine: false, couleurs: { murs: 0xc2b394, toit: 0x8a5a44, volets: 0x7b3a3a }, trait: { murs: [8.4, 0], faitage: "u", treille: undefined, potager: [25, 32, -10, -1], bord: "haie", linge: [24, 6, 12], arbres: [[4, 4.6, 1.5, "rond"], [4, 12, 1.5, "rond"], [6, -9, 1.7, "rond"], [31, 8, 2.3, "cypres"], [33, 8, 2.3, "cypres"]] } },
+  ],
+  chateau: [
+    { nom: "Château", couleurs: { murs: 0xe9dfc8, toit: 0x55606e, volets: 0x7b3a3a } },
+    { nom: "Château aux deux tours", piscine: true, couleurs: { murs: 0xc98a6c, toit: 0x4c5560, volets: 0xefe9dc }, trait: { murs: [8.6, 0], tours: [[12, -10, 2.5], [12, 3.4, 2.5]], bord: "grille", arbres: [[3, 4.6, 1.6, "rond"], [3, 12, 1.6, "rond"], [5, -11, 1.8, "rond"], [30, 8, 2.1, "rond"], [25, 11, 1.7, "rond"]] } },
+    { nom: "Château au donjon", couleurs: { murs: 0xb9ad94, toit: 0x8a5a44, volets: 0x4d5f52 }, trait: { murs: [6.4, 0], tours: [[13, -9, 3.3, 15], [21.5, 3.4, 2, 8.2]], creneaux: true, arbres: [[3, 4.9, 2.6, "cypres"], [3, 12, 2.6, "cypres"], [6, -1, 1.2, "olivier"], [30, 8, 1.3, "olivier"], [26, 11, 1.3, "olivier"]] } },
+  ],
+};
+const DESSINS = new Map<string, Trait>();
+export const varianteDe = (q: Pick<Maison, "sorte" | "vente">): Variante | null => (q.vente === undefined ? null : VARIANTES[q.sorte][q.vente] ?? null);
+/** Dessin d'une maison, aspect propre compris si elle est à vendre. */
+export function traitDe(q: Pick<Maison, "sorte" | "vente">): Trait {
+  const v = varianteDe(q)?.trait; if (!v) return TRAITS[q.sorte];
+  const k = `${q.sorte}${q.vente}`; let t = DESSINS.get(k); if (!t) DESSINS.set(k, (t = { ...TRAITS[q.sorte], ...v })); return t;
+}
 const E = 0.35;
 /** Plan d'un dessin : obstacles, voiture dans l'allée, gens du jardin. `sansPiscine` : le terrain n'en a pas. */
 function planDe(t: Trait, sansPiscine: boolean, voiture: number): Plan {
   const [fond, a0, a1] = t.allee, { P, w, maison: M, annexe: A } = t, B = t.bord === "haie" ? "une haie" : t.bord === "muret" ? "un muret" : "une clôture", pis = sansPiscine ? undefined : t.piscine;
-  const boites: [Rect, string][] = [[M, "un bâtiment"], ...(A ? [[A, "un bâtiment"] as [Rect, string]] : []),
+  const boites: [Rect, string][] = [[M, "un bâtiment"], ...(A ? [[A, "un bâtiment"] as [Rect, string]] : []), ...(t.tours ?? []).map(([u, v, q]): [Rect, string] => [[u - q * 0.89, u + q * 0.89, v - q * 0.89, v + q * 0.89], "un bâtiment"]),
     [[0, E, -w, a0 - 0.4], B], [[0, E, a1 + 0.4, w], B], [[0, P, -w, -w + E], B], [[0, P, w - E, w], B], [[P - E, P, -w, w], B]];
   if (pis) boites.push([[pis[0] - 1.6, pis[1] + 1.6, pis[2] - 1.6, pis[3] + 1.6], "une clôture"]);
   const g = (M[0] + E) / 2, gens: Plan["gens"] = [
@@ -54,7 +102,7 @@ function planDe(t: Trait, sansPiscine: boolean, voiture: number): Plan {
 const PLANS = new Map<string, Plan>();
 const planCommun = (s: Sorte, sansPiscine: boolean, voiture: number) => { const k = `${s}${sansPiscine}${voiture}`; let p = PLANS.get(k); if (!p) PLANS.set(k, (p = planDe(TRAITS[s], sansPiscine, voiture))); return p; };
 
-export interface Maison { x: number; z: number; r: number; fond: Fond; sorte: Sorte; graine: number; piscine: boolean; hameau: string | null; /** Par où l'on arrive. */ acces: "route" | "chemin" | "impasse" }
+export interface Maison { x: number; z: number; r: number; fond: Fond; sorte: Sorte; graine: number; piscine: boolean; hameau: string | null; /** À vendre : rang de son aspect dans `VARIANTES`. */ vente?: number; biome?: Biome; /** Par où l'on arrive. */ acces: "route" | "chemin" | "impasse" }
 export interface Hameau { nom: string; route: string; s0: number; s1: number; x: number; z: number; maisons: Maison[]; neuf: boolean }
 export interface Habitations { /** Fermes en retrait de la route. */ fermes: Ferme[]; liens: number; maisons: Maison[]; hameaux: Hameau[]; reseau: Reseau; /** Maisons d'origine et leur chemin (null : la route passe devant). */ anciennes: { x: number; z: number; chemin: Chemin | null }[] }
 
@@ -171,7 +219,32 @@ export function placerHabitations(carte: Carte, d: DonneesMonde, T: Terrain): Ha
     if (liens >= vise) break; const sa = mondeDe(a.l, 0, a.w), v = mondeDe(a.l, -1, a.w);
     for (const b of bouts.filter((q) => q !== a && Math.hypot(q.x - a.x, q.z - a.z) < 650).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z)).slice(0, 2)) if (R.tracer([{ x: sa.x, z: sa.z, nx: v.x - sa.x, nz: v.z - sa.z }], 1500, mondeDe(b.l, 0, b.w))) { liens++; break; }
   }
+  // Le château : la bastide seule la plus haut perchée. Terrain, entrée et chemin ne changent pas
+  const perchees = maisons.filter((q) => q.sorte === "bastide" && q.acces === "chemin" && !q.hameau);
+  if (perchees.length > 2) { const q = perchees.reduce((a, b) => (carte.hauteurSol(b.x, b.z) > carte.hauteurSol(a.x, a.z) ? b : a)); q.sorte = "chateau"; q.fond = { ...q.fond, plan: planCommun("chateau", !q.piscine, q.fond.plan!.autos?.length ? 1 : 0) }; }
+  mettreEnVente(carte, d, maisons);
   return { fermes, liens, maisons, hameaux, reseau: R, anciennes };
+}
+/** Biens à vendre depuis la première version : leur choix ne change pas, une partie peut les avoir achetés. */
+const ANCIENS: readonly (readonly [Sorte, number])[] = [["bourg", 3], ["neuve", 1], ["chalet", 2], ["mas", 2], ["villa", 2], ["bastide", 1], ["chateau", 1]];
+/** Écart minimal (m) entre un bien ajouté et tous les autres. */
+export const ECART_BIENS = 1500;
+/** Région d'un point, sans le quartier : « Grand Sud — Coteaux » reste le Grand Sud. */
+export const regionDe = (carte: Carte, x: number, z: number) => carte.zoneEn(x, z).split(" — ")[0];
+/** Choisit les biens à vendre : les anciens, puis, du type le plus rare au plus courant, la maison la plus loin de toutes les annonces, une région encore vide passant d'abord. */
+function mettreEnVente(carte: Carte, d: DonneesMonde, maisons: readonly Maison[]) {
+  const pris: Maison[] = [], loin = (m: Maison) => Math.min(9000, ...pris.map((q) => Math.hypot(q.x - m.x, q.z - m.z))), nombre = (s: Sorte) => pris.filter((q) => q.sorte === s).length;
+  const mieux = (l: Maison[], note: (m: Maison) => number) => l.filter((q) => !pris.includes(q)).reduce<Maison | null>((a, b) => (a && note(a) >= note(b) ? a : b), null);
+  const cher = (s: Sorte) => s === "villa" || s === "bastide" || s === "chateau";
+  for (const [sorte, n] of ANCIENS) for (let i = 0; i < n; i++) { const m = mieux(maisons.filter((q) => q.sorte === sorte), (q) => loin(q) + (q.piscine && cher(sorte) ? 1500 : 0) - (q.fond.plan!.autos?.length ? 6000 : 0) + (q.graine % 1000) / 1000); if (m) { m.vente = i; pris.push(m); } }
+  const vues = new Set(pris.map((q) => regionDe(carte, q.x, q.z)));
+  for (const sorte of ["chalet", "neuve", "chateau", "bastide", "villa", "mas", "bourg"] as const) while (nombre(sorte) < VARIANTES[sorte].length) {
+    // Un château ajouté prend, comme le premier, la place d'une bastide seule au bout de son chemin
+    const l = maisons.filter((q) => (sorte === "chateau" ? q.sorte === "bastide" && q.acces === "chemin" && !q.hameau : q.sorte === sorte) && loin(q) > ECART_BIENS), m = mieux(l, (q) => loin(q) + (vues.has(regionDe(carte, q.x, q.z)) ? 0 : 3000) + (q.graine % 1000) / 1000); if (!m) break;
+    m.vente = nombre(sorte); m.sorte = sorte; pris.push(m); vues.add(regionDe(carte, m.x, m.z));
+  }
+  // Chacun prend son aspect ; personne n'est garé dans l'allée d'une maison à vendre
+  for (const m of pris) { const t = traitDe(m); m.biome = d.lireBiome(m.x, m.z); m.piscine = !!t.piscine && (varianteDe(m)!.piscine ?? m.piscine); m.fond = { ...m.fond, plan: planDe(t, !m.piscine, 0) }; }
 }
 /** Deux terrains se touchent. */
 function coupe(a: Maison, b: Maison) {

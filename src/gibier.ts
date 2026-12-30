@@ -121,7 +121,7 @@ export class Gibier {
     const i = Math.floor(p.x / 64), j = Math.floor(p.z / 64);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (this.ponts.get((i + a) * 4096 + j + b)?.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 45)) return false;
     const pres = (l: readonly { x: number; z: number }[], d: number) => l.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < d);
-    return !pres(this.c.fermes, 70) && !pres(this.c.habitations.maisons, 60) && !pres(this.carte.stations, 80) && !pres(this.carte.garages, 80) && !pres(this.carte.lieux, 50);
+    return !pres(this.c.fermes, 70) && !pres(this.c.habitations.maisons, 60) && !pres(this.carte.stations, 80) && !pres(this.carte.bornes ?? [], 80) && !pres(this.carte.garages, 80) && !pres(this.carte.lieux, 50);
   }
 
   /** @param permis faux pendant une épreuve. */

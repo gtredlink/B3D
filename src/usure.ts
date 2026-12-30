@@ -1,5 +1,7 @@
 /** Carnet d'entretien : kilométrage, échéances de chaque organe et effets d'un entretien en retard. */
 import { type Creve, lireCreve } from "./crevaison.ts";
+import { type Cuve, lireCuve } from "./carburants.ts";
+import { borne } from "./physique/maths.ts";
 export type Organe = "revision" | "pneus" | "freins" | "suspension" | "transmission";
 export const ORGANES: Record<Organe, { nom: string; dire: string; voiture: number; moto: number; fixe: number; part: number }> = {
   // Intervalles réels, km. `fixe` + `part` du prix neuf : coût de l'intervention.
@@ -52,6 +54,10 @@ export interface Carnet {
   annee?: number;
   /** Pression perdue par les pneus, bar : regonflés en station ou à tout passage au garage. */
   degonfle?: number;
+  /** Carrosserie et mécanique abîmées, pas encore réparées (`degats.ts`) : recharger la page ou faire une épreuve n'y change rien. */
+  abime?: unknown;
+  /** Mauvais carburant ou éthanol dans le réservoir (`carburants.ts`). */
+  cuve?: Cuve;
   /** Usure ajoutée par les chocs, retirée quand on les répare (`usureChoc.ts`). */
   choc?: Partial<Record<Organe, number>>;
   /** Usure du moteur lui-même, 1 = cassé (`surregime.ts`) ; moteur cassé ; part de chaque excès. */
@@ -93,6 +99,7 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
   c.moteur = o.moteur === undefined ? Math.min(0.45, (0.6 * c.km) / (genre === "moto" ? 130_000 : 380_000)) : bon(o.moteur, 1);
   if (o.creve !== undefined) { o.creve = lireCreve(o.creve); if (!o.creve) delete o.creve; }
   if (o.degonfle !== undefined) o.degonfle = bon(o.degonfle, FUITE.max);
+  if (o.cuve !== undefined) { o.cuve = lireCuve(o.cuve); if (!o.cuve) delete o.cuve; }
   if (o.casse !== undefined && o.casse !== true) delete o.casse;
   if (o.causes !== undefined) { const x = (o.causes && typeof o.causes === "object" ? o.causes : {}) as Record<string, unknown>; o.causes = { rupteur: bon(x.rupteur, 9), froid: bon(x.froid, 9), vidange: bon(x.vidange, 9) }; }
   if (o.annee !== undefined && !(typeof o.annee === "number" && o.annee > 1900 && o.annee < 2200)) delete o.annee;
@@ -105,14 +112,26 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
  * À 0,5 bar sous la pression conseillée, il dure 20 % de moins.
  */
 export const FUITE = { barParKm: 0.1 / 1000, max: 1, alerte: 0.5, usure: 0.5 } as const;
-/** Façon de conduire pendant la distance parcourue, chaque valeur de 0 à 1. */
-export interface Conduite { frein: number; regime: number; glisse: number; secousses: number }
+/** Hybride ou électrique : ses plaquettes durent en moyenne trois fois plus, le moteur freine à leur place. */
+export const RECUPERATION = { duree: 3, max: 2.6, coupe: [1.2, 3] } as const;
+/**
+ * Part du ralentissement que prennent les plaquettes, m/s². La récupération passe d'abord, jusqu'à ce que la batterie accepte (`kW`) et sans dépasser
+ * un freinage de tous les jours ; un appui franc, les derniers mètres et une batterie pleine font travailler les disques.
+ */
+export function auxPlaquettes(ralentit: number, vitesse: number, masse: number, kW: number, charge: number): number {
+  const pleine = borne((1 - charge) / 0.04, 0, 1), lent = borne((vitesse - RECUPERATION.coupe[0]) / (RECUPERATION.coupe[1] - RECUPERATION.coupe[0]), 0, 1);
+  return Math.max(0, ralentit - Math.min(RECUPERATION.max, (kW * 1000) / (masse * Math.max(3, vitesse))) * pleine * lent);
+}
+/** Façon de conduire pendant la distance parcourue, chaque valeur de 0 à 1. `frein` : ce que prennent les plaquettes ; `recupere` : le moteur en prend sa part. */
+export interface Conduite { recupere?: boolean; frein: number; regime: number; glisse: number; secousses: number }
 /** Ajoute `metres` parcourus. Conduite coulée : un peu mieux que les intervalles ; conduite sportive : deux à cinq fois plus vite. */
 export function rouler(c: Carnet, metres: number, genre: "voiture" | "moto", fois: number, a: Conduite, fiab = 1, intervalles?: Record<Organe, number>) {
   // Compteur et usure avancent ensemble : l'échéance d'une vidange tombe toujours au même kilométrage affiché.
   c.km += (metres / 1000) * Math.max(1, fois);
   if (!fois) return;
   const d = (metres / 1000) * fois, plus: Record<Organe, number> = { revision: 0.7 + 2.2 * a.regime ** 4, pneus: 0.8 + 1.5 * a.glisse + 5 * a.glisse ** 2, freins: 0.55 + 3 * a.frein + 5 * a.frein ** 2, suspension: 0.85 + 2 * a.secousses, transmission: 0.8 + 1.6 * a.regime ** 3 };
+  // Intervalle allongé par la récupération : un freinage appuyé use alors autant qu'ailleurs, seul le quotidien est épargné.
+  if (a.recupere) plus.freins = 0.55 + RECUPERATION.duree * (3 * a.frein + 5 * a.frein ** 2);
   // Mécanique plus ou moins solide : l'écart de fiabilité compte pour moitié sur le moteur et la transmission.
   plus.revision *= 1 + (fiab - 1) / 2; plus.transmission *= 1 + (fiab - 1) / 2;
   plus.pneus *= 1 + FUITE.usure * (c.degonfle ?? 0); c.degonfle = Math.min(FUITE.max, (c.degonfle ?? 0) + d * FUITE.barParKm * (1 + 0.2 * Math.min(1, c.use.pneus)));

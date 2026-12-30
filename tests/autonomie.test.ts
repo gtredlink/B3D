@@ -14,7 +14,7 @@ test("autonomie : une valeur crédible pour tout le parc dès le départ, réser
     v.consoFacteur = 1; const t = new Trajet(); assert.ok(t.autonomie(v)! > 50, `${v.fiche.id} : avant le premier tour de roue`); t.suivre(v, 0);
     const c = consoType(v), a = t.autonomie(v)!; assert.equal(t.moyenne, null);
     assert.ok(v.electrique ? c > 2.5 && c < 40 : c > 1.5 && c < 28, `${v.fiche.id} : ${c.toFixed(1)}`);
-    assert.ok(a > 50 && a < 1400, `${v.fiche.id} : ${a.toFixed(0)} km`);
+    assert.ok(a > 50 && a < 1450, `${v.fiche.id} : ${a.toFixed(0)} km`);
   }
 });
 

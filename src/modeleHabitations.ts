@@ -6,22 +6,24 @@ import type { Carte } from "./carte/types.ts";
 import type { Chemin } from "./chemins.ts";
 import { type Rect, pointFond } from "./fondLieux.ts";
 import { toon } from "./formes.ts";
-import { type Maison, TRAITS } from "./habitations.ts";
+import { type Maison, traitDe, varianteDe } from "./habitations.ts";
 import { Chantier, MAT, MAT_SOL, MAT_VITRE } from "./modeleFonds.ts";
 
 const ENDUITS = [0xf1e3c6, 0xe9d0a6, 0xe8bf95, 0xf4eadb, 0xddb98f, 0xe6c7a8], TUILES = [0xc4744c, 0xb8633f, 0xcb8459, 0xb06a4a], VOLETS = [0x7f9bb5, 0x6f8f6a, 0x8f4b3b, 0x9db6a5, 0x55779a, 0xa58a5e];
 const PIERRE = 0xcbbd9f, PIERRE2 = 0xb7a98b, BOIS = 0x8a6242, BLANC = 0xf3f1ea, GAZON = 0x79a653, EAU = 0x4fb3cf, METAL = 0x5c6670;
 
 /** Couleurs d'une maison : tirées de sa graine, les mêmes de près et de loin. */
-export function couleursDe(q: { sorte: Maison["sorte"]; graine: number }) {
-  const g = q.graine, chalet = q.sorte === "chalet";
+export function couleursDe(q: Pick<Maison, "sorte" | "graine" | "vente">): { murs: number; toit: number; volets: number; bois?: number } {
+  const g = q.graine, chalet = q.sorte === "chalet", propre = varianteDe(q)?.couleurs; if (propre) return propre;
   return { murs: chalet ? 0xb2a48c : q.sorte === "mas" ? (g % 3 ? PIERRE : 0xe6cfa8) : ENDUITS[g % 6], toit: chalet ? [0x5d4c41, 0x6b6f75][g % 2] : TUILES[(g >> 3) % 4], volets: chalet ? [0x4d6b4a, 0x8f3f34][(g >> 5) % 2] : VOLETS[(g >> 5) % 6] };
 }
+/** Hauteur du toit pointu d'une tour de rayon `R`. */
+const POINTE = (R: number) => R * 2.19;
 /** Hauteur du faîte : pente faible des tuiles canal, plus forte en montagne. */
-const faite = (M: Rect, axe: "u" | "w", chalet: boolean) => (axe === "w" ? M[1] - M[0] : M[3] - M[2]) / 2 * (chalet ? 0.62 : 0.3);
+const faite = (M: Rect, axe: "u" | "w", sorte: Maison["sorte"] | "") => (axe === "w" ? M[1] - M[0] : M[3] - M[2]) / 2 * (sorte === "chateau" ? 0.95 : sorte === "chalet" ? 0.62 : 0.3);
 
 export function* etapesMaison(q: Maison, carte: Carte): Etapes<THREE.Group> {
-  const k = new Chantier(q.fond, carte), g = new THREE.Group(), t = TRAITS[q.sorte], c = couleursDe(q), chalet = q.sorte === "chalet", { P, w, maison: M, annexe: A } = t, [fond, a0, a1] = t.allee, um = (M[0] + M[1]) / 2;
+  const k = new Chantier(q.fond, carte), g = new THREE.Group(), t = traitDe(q), c = couleursDe(q), chalet = q.sorte === "chalet", noble = q.sorte === "chateau", bois = c.bois ?? 0x94653f, { P, w, maison: M, annexe: A } = t, [fond, a0, a1] = t.allee, um = (M[0] + M[1]) / 2;
   g.position.set(q.fond.l.x, k.y0, q.fond.l.z); g.rotation.y = -q.fond.l.cap;
   // --- Pelouse, allée et accès, terrasse
   k.nappe([q.fond.x0 + 0.2, q.fond.x0 + P - 0.2, -w + 0.2, w - 0.2], GAZON, 0.012, 6); k.peint(q.fond.large ? -q.fond.x0 + 0.1 : 0, fond, a0, a1, chalet ? 0x9a8b72 : q.sorte === "neuve" ? 0xa9a49a : 0xb9a888, 0.05);
@@ -29,18 +31,35 @@ export function* etapesMaison(q: Maison, carte: Carte): Etapes<THREE.Group> {
   k.peint(M[0] - 1.2, M[0], M[2], a0 + 0.4, 0xc9b596, 0.045);
   yield;
   // --- Maison : porte et fenêtres à volets côté rue et côté jardin
-  const etage = t.murs[0] > 4.5, H = t.murs[0]; k.mur(M, chalet ? 2.66 : H, c.murs, chalet ? 0x8f8a80 : 0xa89a82);
-  if (chalet) { const wc = (M[2] + M[3]) / 2; k.b([M[1] - M[0], H - 2.66, M[3] - M[2]], um, (H + 2.66) / 2, wc, 0x94653f).b([0.9, 0.14, M[3] - M[2]], M[0] - 0.45, 2.62, wc, BOIS); k.b([0.07, 0.8, M[3] - M[2]], M[0] - 0.86, 3.1, wc, 0x7a5334); }
-  k.toit(M, H, faite(M, t.faitage, chalet), t.faitage, c.toit, chalet ? 0x94653f : c.murs, chalet ? 1.1 : 0.45);
-  const lw = M[3] - M[2], porte = M[3] - 1.7; k.vitre("a", M[0], porte, 0.05, 1.05, 2.1, c.volets, 0.06, BLANC).b([1.5, 0.12, 0.9], M[0] - 0.6, 0.02, porte, PIERRE2);
-  const n = Math.max(2, Math.round((lw - 3) / 3)); k.fenetres("a", M[0], M[2] + 0.4, M[3] - 3, 0.95, n, 1, 1.2, c.volets).fenetres("r", M[1], M[2] + 0.4, M[3] - 0.6, 0.2, n, 1.3, 2.05, c.volets);
-  if (etage) k.fenetres("a", M[0], M[2] + 0.4, M[3] - 0.4, 3.35, n + 1, 0.95, 1.2, c.volets).fenetres("r", M[1], M[2] + 0.4, M[3] - 0.4, 3.35, n, 0.95, 1.2, c.volets);
-  for (const [f, au] of [["g", M[2]], ["d", M[3]]] as const) if (!(A && f === "d")) k.fenetres(f, au, M[0] + 1, M[1] - 1, etage ? 3.35 : 1, 2, 0.8, 1, c.volets);
+  const H = t.murs[0], etage = H > 4.5, haut = t.plat ? 0.15 : faite(M, t.faitage, q.sorte), bord = t.tours ? 2 : 0.4; k.mur(M, chalet ? 2.66 : H, c.murs, chalet ? 0x8f8a80 : 0xa89a82);
+  if (chalet) { const wc = (M[2] + M[3]) / 2; k.b([M[1] - M[0], H - 2.66, M[3] - M[2]], um, (H + 2.66) / 2, wc, bois).b([0.9, 0.14, M[3] - M[2]], M[0] - 0.45, 2.62, wc, BOIS); k.b([0.07, 0.8, M[3] - M[2]], M[0] - 0.86, 3.1, wc, 0x7a5334); }
+  if (t.plat) k.terrasse(M, H, c.toit); else k.toit(M, H, haut, t.faitage, c.toit, chalet ? bois : c.murs, chalet ? 1.1 : 0.45);
+  const lw = M[3] - M[2], porte = noble ? (M[2] + M[3]) / 2 : M[3] - 1.7; k.vitre("a", M[0], porte, 0.05, 1.05, 2.1, c.volets, 0.06, BLANC).b([1.5, 0.12, 0.9], M[0] - 0.6, 0.02, porte, PIERRE2);
+  const n = Math.max(2, Math.round((lw - 3) / 3)); (noble ? k.fenetres("a", M[0], M[2] + 2, porte - 1.3, 0.95, 2, 1, 1.4, c.volets).fenetres("a", M[0], porte + 1.3, M[3] - 2, 0.95, 2, 1, 1.4, c.volets) : k.fenetres("a", M[0], M[2] + bord, M[3] - 3, 0.95, n - (t.tours ? 1 : 0), 1, 1.2, c.volets)).fenetres("r", M[1], M[2] + (t.tours ? 1.6 : 0.4), M[3] - (t.tours ? 1.6 : 0.6), 0.2, n, 1.3, 2.05, c.volets);
+  if (etage) k.fenetres("a", M[0], M[2] + bord, M[3] - bord, 3.35, n + 1 - (t.tours ? 1 : 0), 0.95, 1.2, c.volets).fenetres("r", M[1], M[2] + bord, M[3] - bord, 3.35, n, 0.95, 1.2, c.volets);
+  for (const [f, au] of [["g", M[2]], ["d", M[3]]] as const) if (!(A && f === "d")) k.fenetres(f, au, M[0] + (t.tours ? 2.2 : 1), M[1] - (t.tours ? 2.2 : 1), etage ? 3.35 : 1, 2, 0.8, 1, c.volets);
+  if (H > 8) k.fenetres("a", M[0], M[2] + bord, M[3] - bord, H - 2.7, n, 0.95, 1.3, c.volets).fenetres("r", M[1], M[2] + bord, M[3] - bord, H - 2.7, n, 0.95, 1.3, c.volets);
+  if (t.attique) {
+    // Étage en retrait, large baie et casquette
+    const B = t.attique, y = k.y, m = (B[2] + B[3]) / 2; k.y = y + H + 0.3; k.b([B[1] - B[0], 2.8, B[3] - B[2]], (B[0] + B[1]) / 2, 1.4, m, c.volets).terrasse(B, 2.8, c.toit, 0.5).vitre("a", B[0], m, 0.25, B[3] - B[2] - 1.2, 2.1, 0x33475c).vitre("r", B[1], m, 0.25, B[3] - B[2] - 1.2, 2.1, 0x33475c); k.y = y;
+  }
+  if (t.tours) {
+    // Tours d'angle, coiffées ou crénelées
+    if (noble) for (const y of [3, 5.95, H - 0.12].filter((y, i) => i > 1 || y < H - 1)) k.b([M[1] - M[0] + 0.16, 0.14, lw + 0.16], um, y, (M[2] + M[3]) / 2, PIERRE);
+    for (const [u, v, R, haute] of t.tours) {
+      const h = haute ?? H + 1.6, dehors = u < um ? -1 : 1, pointe = POINTE(R); k.au(u, v).t([u, -1.4, v], [u, h, v], R, c.murs, R, 12).t([u, h - 0.35, v], [u, h, v], R + 0.18, PIERRE, R + 0.18, 12);
+      if (t.creneaux) for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; k.b([0.55, 0.8, 0.8], u + Math.cos(a) * (R - 0.12), h + 0.4, v + Math.sin(a) * (R - 0.12), c.murs, [0, -a, 0]); }
+      else k.cone(R + 0.45, pointe, u, h, v, c.toit, 12).t([u, h + pointe - 0.2, v], [u, h + pointe + 0.9, v], 0.05, METAL, 0.02, 5);
+      for (const y of [2.2, 5.2, 8.2, 11.2].filter((y) => y < h - 1.4)) k.b([0.1, 1.2, 0.5], u + dehors * (R - 0.02), y, v, 0x33475c).b([0.06, 1.44, 0.74], u + dehors * (R - 0.06), y, v, PIERRE);
+    }
+    if (noble) { const [u, v, R, haute] = t.creneaux ? t.tours[0] : t.tours[1], h = haute ?? H + 1.6, y = h + (t.creneaux ? 2.6 : POINTE(R) + 0.6); k.au(u, v).b([0.03, 0.55, 1], u, y, v + 0.55, 0xc8372d); if (t.creneaux) k.t([u, h - 0.1, v], [u, y + 0.35, v], 0.05, METAL, 0.03, 5); }
+    if (noble) k.au(M[0], porte); if (noble) for (let i = 0; i < 3; i++) k.b([0.5 * (3 - i), 0.16, 3.4 - i * 0.5], M[0] - 0.25 * (3 - i), 0.05 + i * 0.05, porte, PIERRE);
+  }
   yield;
   // Cheminée, annexe : garage ou remise
-  k.au(um, M[2] + 1.6); k.b([0.7, 1.6, 0.7], um, H + faite(M, t.faitage, chalet) * 0.9 + 0.5, M[2] + 1.6, chalet ? 0x9a917f : c.murs).b([0.85, 0.12, 0.85], um, H + faite(M, t.faitage, chalet) * 0.9 + 1.32, M[2] + 1.6, c.toit);
+  { const v = M[2] + (t.tours ? 4 : 1.6); k.au(um, v); k.b([0.7, 1.6, 0.7], um, H + haut * 0.9 + 0.5, v, chalet ? 0x9a917f : c.murs).b([0.85, 0.12, 0.85], um, H + haut * 0.9 + 1.32, v, c.toit); }
   if (A) {
-    k.mur(A, t.murs[1], q.sorte === "mas" ? PIERRE2 : c.murs, 0xa89a82).toit(A, t.murs[1], faite(A, "u", false), "u", c.toit, c.murs, 0.35); const wc = (A[2] + A[3]) / 2, L = Math.min(2.8, A[3] - A[2] - 0.7);
+    k.mur(A, t.murs[1], q.sorte === "mas" && q.vente === undefined ? PIERRE2 : c.murs, 0xa89a82); if (t.plat) k.terrasse(A, t.murs[1], c.toit); else k.toit(A, t.murs[1], faite(A, "u", ""), "u", c.toit, c.murs, 0.35); const wc = (A[2] + A[3]) / 2, L = Math.min(2.8, A[3] - A[2] - 0.7);
     k.plaque("a", A[0], wc, 0.02, L + 0.24, 2.25, BLANC, 0.03).plaque("a", A[0], wc, 0.02, L, 2.12, q.sorte === "neuve" ? 0xe3e4e2 : c.volets, 0.05); for (const y of [0.55, 1.08, 1.6]) k.b([0.03, 0.03, L], A[0] - 0.05, y, wc, 0xb8b8b2);
   }
   // Treille : poteaux, lattes et vigne
@@ -117,7 +136,7 @@ export class Silhouettes {
       this.T.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, y + h, p.z), q, new THREE.Vector3((axe === "w" ? du : dw) + 0.8, hT, (axe === "w" ? dw : du) + 0.8))); cm.push(murs); ct.push(toit); this.lots.push({ x: p.x, z: p.z, site });
     };
     const cm: number[] = [], ct: number[] = [];
-    for (const q of C.habitations.maisons) { const t = TRAITS[q.sorte], c = couleursDe(q); V(t.maison, t.murs[0], t.faitage, faite(t.maison, t.faitage, q.sorte === "chalet"), q.fond, c.murs, c.toit, q); }
+    for (const q of C.habitations.maisons) { const t = traitDe(q), c = couleursDe(q); for (const [u, v, R, h] of t.tours ?? []) V([u - R, u + R, v - R, v + R], h ?? t.murs[0] + 1.6, "u", t.creneaux ? 0.4 : POINTE(R), q.fond, c.murs, c.toit, q); V(t.maison, t.murs[0], t.faitage, t.plat ? 0.4 : faite(t.maison, t.faitage, q.sorte), q.fond, c.murs, c.toit, q); if (t.attique) V(t.attique, t.murs[0] + 3.1, "w", 0.4, q.fond, c.volets, c.toit, q); }
     for (const f of C.fermes) { const p = f.style === "pierre", ch = f.style === "chalet"; V([6, 14, -20, -11], 5.3, "u", 2.9, f.fond, p ? 0xcdbf9f : ch ? 0xa9794e : 0xefe6d2, ch ? 0x5a4a40 : p ? 0x6a6f78 : 0xa9553b, f); V([27.4, 39.5, -13, 6], 5.2, "u", 4.2, f.fond, p ? 0xb8a988 : ch ? 0x8a6242 : 0xb23a2e, p ? 0x8a5a44 : ch ? 0x54453c : 0x59606a, f); }
     const prisme = new THREE.BufferGeometry(), A = [-0.5, 0, -0.5], B = [0.5, 0, -0.5], D = [0.5, 0, 0.5], E = [-0.5, 0, 0.5], F = [0, 1, -0.5], G = [0, 1, 0.5];
     prisme.setAttribute("position", new THREE.Float32BufferAttribute([A, G, F, A, E, G, B, F, G, B, G, D, A, F, B, E, D, G].flat(), 3)); prisme.computeVertexNormals();

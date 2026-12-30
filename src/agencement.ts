@@ -17,6 +17,16 @@ export function descendre(z: Zone, occupes: Zone[], bas: number, marge = 4): Zon
   return null;
 }
 
+/** Remonte `z` au-dessus de tout ce qui l'occupe, jusqu'à `haut` ; null s'il n'y a pas la place. */
+export function monter(z: Zone, occupes: Zone[], haut: number, marge = 4): Zone | null {
+  let y = z.y;
+  for (let tour = 0; tour <= occupes.length; tour++) {
+    const gene = occupes.find((o) => chevauche({ ...z, y }, o, marge)); if (!gene) return y >= haut ? { ...z, y } : null;
+    y = gene.y - z.h - marge - 0.01;
+  }
+  return null;
+}
+
 /** Première place libre, chaque départ glissant vers le bas si besoin. La place actuelle est gardée tant qu'elle est libre ; à défaut de place, la moins gênante. */
 export function placer(departs: Zone[], occupes: Zone[], ecran: { w: number; h: number }, actuelle: Zone | null = null, marge = 4): Zone {
   if (actuelle && actuelle.w === departs[0].w && actuelle.h === departs[0].h && actuelle.x + actuelle.w <= ecran.w && actuelle.y + actuelle.h <= ecran.h && !occupes.some((o) => chevauche(actuelle, o, marge - 1))) return actuelle;

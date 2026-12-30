@@ -1,5 +1,5 @@
 /**
- * Range à l'avance, pour les îles fournies, les plages de glissières (src/carte/railsPoses.ts), la place
+ * Range à l'avance, pour les îles fournies, les sites de recharge (src/carte/bornesPosees.ts), les plages de glissières (src/carte/railsPoses.ts), la place
  * des décors d'arrêts de taxi (src/carte/fondsPoses.ts), puis le tracé
  * des chemins de terre et les champs (src/carte/cheminsPoses.ts, champsPoses.ts), dans un second processus qui relit les premiers.
  * À relancer dès que la génération d'une île change (tests/lieux.test.ts le signale) : node outils/poserFonds.ts
@@ -39,6 +39,24 @@ ${lignes.join("\n")}
   process.exit(0);
 }
 
+// Sites de recharge : la campagne est d'abord tirée sans eux, puis ils se posent à l'écart de tout ce qu'elle contient.
+import type { PoseBorne } from "../src/carte/bornes.ts";
+import { BORNES_POSEES } from "../src/carte/bornesPosees.ts";
+const sites: string[] = [];
+for (const m of MONDES_PRETS) {
+  const chemins = CHEMINS_POSES[m.id], champs = CHAMPS_POSES[m.id]; delete CHEMINS_POSES[m.id]; delete CHAMPS_POSES[m.id];
+  const nu = genererMonde(m.graine, m.id, m.nom, { bornes: false }), C = campagneDe(avecCampagne(avecFonds(avecFourgons(construireCarteMonde(nu), nu), nu), nu))!, poses: PoseBorne[] = [];
+  const eviter = [...C.habitations.maisons, ...C.fermes, ...C.enclos].map((q) => ({ x: q.x, z: q.z, r: q.r + 14 }));
+  genererMonde(m.graine, m.id, m.nom, { bornes: { eviter, poses } }); BORNES_POSEES[m.id] = poses; CHEMINS_POSES[m.id] = chemins; CHAMPS_POSES[m.id] = champs;
+  sites.push(`  ${m.id}: [\n${poses.map((p) => `    ${JSON.stringify(p)},`).join("\n")}\n  ],`);
+}
+writeFileSync(new URL("../src/carte/bornesPosees.ts", import.meta.url), `/** Écrit par outils/poserFonds.ts, ne pas modifier à la main : sites de recharge des îles fournies. */
+import type { PoseBorne } from "./bornes.ts";
+
+export const BORNES_POSEES: Record<string, readonly PoseBorne[]> = {
+${sites.join("\n")}
+};
+`);
 const lignes: string[] = [], rails: string[] = [];
 for (const m of MONDES_PRETS) {
   delete RAILS_POSES[m.id]; const d = genererMonde(m.graine, m.id, m.nom), carte = construireCarteMonde(d), poses = resumer(chercherFonds(carte, d), d), R = carte.decor!.railsPoses!;

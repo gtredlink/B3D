@@ -71,6 +71,8 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
   type Morceau = { cle: string; r: TuileReelle["routes"][number]; t: TuileReelle; x: number; z: number };
   const morceaux = new Map<string, Morceau[]>(); for (const [cle, t] of tuiles) { const o = coin(cle); for (const r of t.routes) { const l = morceaux.get(r[0]), m = { cle, r, t, ...o }; if (l) l.push(m); else morceaux.set(r[0], [m]); } }
   yield;
+  // Une bretelle longe l'autoroute sur une centaine de mètres : pas de dévers tant que leurs deux chaussées se touchent.
+  const plat = (k: number | undefined) => { const nd = noeuds[k ?? -1]; return !nd ? 0 : nd.voie && !nd.rayon && (nbBras.get(k!) ?? 0) > 2 ? 110 : nd.rayon ?? 0; };
   const routes: TronconRoute[] = []; let tour = 0;
   for (const [id, l] of morceaux) {
     if (++tour % 25 === 0) yield;
@@ -83,7 +85,7 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
       const route: TronconRoute = { id: debut && fin ? id : `${id}#${l[d].r[3]}`, nom: l[d].t.noms[nom], zone: l[d].t.noms[lieu], points: pts, largeur: larg / 10 + (tp ? 2.7 : 0), voies, sensUnique: (drap & 1) !== 0, vitesseMax: vmax, affichee: affichable(vmax), surface: SURFACES[surf], niveau, importance, noeudDepart: debut ? rang.get(a) : undefined, noeudArrivee: fin ? rang.get(b) : undefined };
       if (tp) route.terrePlein = { demi: DEMI_TP, coupures: [] };
       if (oC && l[d].cle !== cible) { if (!pts.some((q) => pres(q, 60))) { d = f + 1; continue; } route.voisine = true; }
-      if (pts.length >= 3) { deriver(route, ville, noeuds[route.noeudDepart ?? -1]?.rayon ?? 0, noeuds[route.noeudArrivee ?? -1]?.rayon ?? 0); routes.push(route); }
+      if (pts.length >= 3) { deriver(route, ville, plat(route.noeudDepart), plat(route.noeudArrivee)); routes.push(route); }
       d = f + 1;
     }
   }
@@ -93,6 +95,8 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
     for (const r of routes) { if (r.noeudDepart !== undefined) r.noeudDepart = garde[r.noeudDepart]; if (r.noeudArrivee !== undefined) r.noeudArrivee = garde[r.noeudArrivee]; }
   }
   const incidentes: TronconRoute[][] = noeuds.map(() => []); for (const r of routes) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) incidentes[n].push(r);
+  // Pleine voie : la grande route traverse le nœud sans plateau ; ce qui s'en détache ou la rejoint est une bretelle.
+  for (const nd of noeuds) if (nd.voie && incidentes[nd.id].length > 2 && incidentes[nd.id].some((r) => r.terrePlein || (r.importance === 1 && r.sensUnique && r.voies >= 2))) for (const r of incidentes[nd.id]) if (r.sensUnique && !(r.importance === 1 && r.voies >= 2 && r.largeur >= 6)) { const part = r.noeudDepart === nd.id; if (part || nd.voie !== "divergence") nd.voie = part ? "divergence" : "insertion"; if (part || !r.bretelle) r.bretelle = part ? "sortie" : "entree"; }
   for (const r of routes) if (r.niveau > 0) { const c = (n: number | undefined) => (n !== undefined && incidentes[n].length > 2 ? noeuds[n].rayon ?? 0 : 0), a = c(r.noeudDepart), b = c(r.noeudArrivee); if (a || b) r.parapet = { s0: a, s1: r.points[r.points.length - 1].s - b }; }
   // Feux : les deux bras les plus alignés passent ensemble, les autres après.
   for (const nd of noeuds) if (nd.feux) {
@@ -119,7 +123,7 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
     for (let k = 0; k < nb; k++) { const e = a.prof * (1 - lisse(a.plat / 2, a.plat / 2 + a.biseau, Math.abs(r.points[k].s - p.s))); if (e > 0) { tab[k] = e; stab[k] = genre === 2 ? 1 : 0; } }
     r[cleS] = tab; r.surLargeurStabilisee = stab;
     const dec = r.largeur / 2 + a.dec, x = p.x - p.tz * dec * cote2, z = p.z + p.tx * dec * cote2, avant = Math.atan2(p.tx, -p.tz), cap = cote2 > 0 ? avant : avant + Math.PI, id = `${["st", "gar", "rel"][genre]}-${cle}-${n}`; aires.push({ x, z, r: genre === 2 ? 11 : 20 });
-    if (genre === 0) stations.push({ id, nom, x, z, cap: avant, marque: "Relais", prixEssence: Number(extra) || 1.86 });
+    if (genre === 0) stations.push({ id, nom, x, z, cap: avant, marque: "Relais", prixEssence: Number(extra) || 1.86, prise: true });
     else if (genre === 1) garages.push({ id, nom, x, z, cap, propre: extra as IdEnseigne, lieu: nom.replace(/^Garage AD /, ""), specialite: extra === "moto" ? "Motos toutes marques" : "Toutes marques" });
     else relais.push({ id, nom, zone: r.zone, x, z, cap, difficulte: Number(extra) || 1 });
   });

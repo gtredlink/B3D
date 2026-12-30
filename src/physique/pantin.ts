@@ -76,6 +76,8 @@ export class Pantin {
   }
 
   get repos() { return this.calme > 0.5; }
+  /** Un véhicule arrive sur lui : il peut de nouveau être poussé. */
+  reveiller() { this.calme = 0; }
 
   /** Centre du bassin et des épaules, suivi par la caméra. */
   centre(): { x: number; y: number; z: number } {

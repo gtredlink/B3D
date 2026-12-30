@@ -85,7 +85,6 @@ test("régulateur : seuils, absence, réglages et appui long", () => {
   const sans = banc("voiture", "chamois", 80); assert.match(sans.r.basculer(sans.v), /pas de régulateur/); assert.equal(sans.r.regler(5), "");
   const r = new Regulateur(equipementDe("voiture", "coupe")); assert.equal(r.regler(5), ""); r.consigne = 87;
   r.regler(5); assert.equal(r.consigne, 90); r.regler(5); assert.equal(r.consigne, 95); r.regler(-1); r.regler(-5); assert.equal(r.consigne, 90); r.consigne = 31; r.regler(-5); assert.equal(r.consigne, 30);
-  r.limite = 80; r.calerSurLimite(); assert.equal(r.consigne, 80);
   const a = new AppuiLong(); let n = 0; for (const s of [1, 1, 1, 0]) n += a.suivre(s, 0.05); assert.equal(n, 5);
   n = 0; for (let i = 0; i < 25; i++) n += a.suivre(-1, 0.05); n += a.suivre(0, 0.05); assert.ok(n <= -5 && n >= -7, `${n}`);
 });
@@ -271,4 +270,14 @@ test("freinage d'urgence : une fausse image d'un instant ne fait pas piler, et l
   const s = suivre("voiture", "berline_l6", 90, 26, (t) => (t < 1.6 ? Math.max(4, 25 - 14 * t) : 14), 0.05); let avant = 0, saut = 0;
   for (let t = 0.05; t < 6; t += DT) { s.o.vit = t < 1.6 ? Math.max(4, 25 - 14 * t) : 14; s.o.vz = -s.o.vit; s.o.z -= s.o.vit * DT; s.b.pas({}, [s.o]); saut = Math.max(saut, avant - s.b.c.freinAvant); avant = s.b.c.freinAvant; }
   assert.ok(s.gap() > 0.2 && saut < 0.12, `${s.gap().toFixed(1)} m, frein lâché de ${saut.toFixed(2)} en une image`);
+});
+
+test("régulateur : le rappel reprend ou garde l'allure, puis prend la limitation, et ne coupe jamais", () => {
+  const { v, r } = banc("voiture", "coupe", 100); r.basculer(v); r.consigne = 100; r.couper(); r.limite = 80;
+  assert.match(r.appuyer(v, 0), /100/, "coupé : la vitesse en mémoire"); assert.ok(r.actif);
+  assert.match(r.appuyer(v, 0), /80/, "enclenché : la limitation"); assert.ok(r.actif); assert.equal(r.consigne, 80);
+  r.limite = 90; assert.match(r.appuyer(v, 0), /90/, "la route a changé"); r.appuyer(v, 0); assert.ok(r.actif, "jamais coupé par ce bouton"); assert.equal(r.consigne, 90);
+  r.limite = null; assert.match(r.appuyer(v, 0), /inconnue/); assert.ok(r.actif); assert.equal(r.consigne, 90);
+  const neuf = banc("voiture", "coupe", 100); neuf.r.limite = 110; { const dit = neuf.r.appuyer(neuf.v, 0); assert.match(dit, /Régulateur : (99|100|101) km/, `rien en mémoire : ${dit}`); }; assert.ok(neuf.r.actif); assert.match(neuf.r.appuyer(neuf.v, 0), /110/);
+  const zone = banc("moto", "triple", 60); zone.r.limite = 30; zone.r.appuyer(zone.v, 0); assert.match(zone.r.appuyer(zone.v, 0), /à partir de 40/);
 });

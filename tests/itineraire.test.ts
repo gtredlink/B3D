@@ -105,6 +105,11 @@ test("circulation : imprudents, ils provoquent plus de fautes ; prudents, aucune
   const r = circuler(4, 1, 300).fautes, f = circuler(4, 3, 300).fautes;
   assert.ok(f > r * 1.8, `imprudents ${f}, réalistes ${r}`);
 });
+test("circulation : très imprudents, nettement plus de fautes, sans carambolage général", () => {
+  // Mesuré sur trois carrefours : 41 à 54 fautes en 200 s contre 22 ou 23, pour 0 à 4 accidents.
+  const i = circuler(4, 3, 200), t = circuler(4, 5, 200), dire = `très imprudents ${JSON.stringify(t)}, imprudents ${JSON.stringify(i)}`;
+  assert.ok(t.fautes > i.fautes * 1.3, dire); assert.ok(t.vitesse > 2, dire);
+});
 test("circulation : doublé à droite, un conducteur peut ne rien voir et se rabattre, sursauter ou rester droit", () => {
   const essais = Array.from({ length: 60 }, (_, k) => doubler(k * 7, 1, 1, 2)), part = (f: (e: ReturnType<typeof doubler>) => boolean) => essais.filter(f).length / essais.length;
   const rabat = part((e) => e.gestes.has("rabat")), ravise = part((e) => e.gestes.has("rabat") && e.gestes.has("sursaut")), calme = part((e) => !e.gestes.size);

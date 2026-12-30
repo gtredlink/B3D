@@ -5,7 +5,7 @@ import type { LigneDevis } from "../src/devis.ts";
 import { hotelProche, prixNuit } from "../src/hotels.ts";
 import { LISTE_ELECS, LISTE_ORGANES } from "../src/usure.ts";
 
-const T: Travail[] = [...LISTE_ORGANES, ...LISTE_ELECS, "creve", "choc", "moteur"], AUTO = { genre: "voiture", electrique: false, sansEmbrayage: false } as const, MOTO = { ...AUTO, genre: "moto" } as const;
+const T: Travail[] = [...LISTE_ORGANES, ...LISTE_ELECS, "creve", "choc", "moteur", "cuve"], AUTO = { genre: "voiture", electrique: false, sansEmbrayage: false } as const, MOTO = { ...AUTO, genre: "moto" } as const;
 const ligne = (cle: Travail, x: Partial<LigneDevis> = {}) => ({ cle, nom: cle, etat: "", effet: "", piece: 100, main: 80, remise: 0, assurance: 0, prix: 180, urgence: "maintenant", ...x }) as LigneDevis;
 const avec = (...o: Outil[]) => new Set(o), faisable = (k: Travail, v: typeof AUTO | typeof MOTO, o: Set<Outil>) => { const c = chantiers([ligne(k)], v, o)[0]; return !c.refus && !c.manque.length; };
 
@@ -13,6 +13,7 @@ test("atelier : chaque outil s'achète et sert, sans boucle de prérequis", () =
   const eus = new Set<Outil>(); for (let i = 0; i < LISTE_OUTILS.length; i++) for (const o of LISTE_OUTILS) if (!avantAchat(o, eus).length) eus.add(o);
   assert.equal(eus.size, LISTE_OUTILS.length);
   const utiles = new Set<Outil>(); for (const v of [AUTO, MOTO]) for (const k of T) { const b = besoinDe(k, v); if (typeof b !== "string") { b.groupes.flat().forEach((o) => utiles.add(o)); assert.ok(faisable(k, v, eus), k); assert.ok(etapesDe(k, v).length >= 2); } }
+  utiles.add("gonfleur"); // regonfle les pneus, hors des travaux d'entretien (`peutGonfler`)
   for (const o of LISTE_OUTILS) assert.ok(utiles.has(o), `${o} ne sert à rien`);
 });
 test("atelier : le matériel de base ne permet pas tout", () => {

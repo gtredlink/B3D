@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carnetNeuf, coutEntretien, decote, ECHELLES, effets, ENTRETIEN_NEUF, lireCarnet, lireEchelle, LISTE_ORGANES, deraper, frottement, rouler } from "../src/usure.ts";
+import { ORGANES, auxPlaquettes, RECUPERATION, carnetNeuf, coutEntretien, decote, ECHELLES, effets, ENTRETIEN_NEUF, lireCarnet, lireEchelle, LISTE_ORGANES, deraper, frottement, rouler } from "../src/usure.ts";
 import { BONUS_ECO, GestionnaireLivraisons } from "../src/livraisons.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
 import { Voiture } from "../src/physique/voiture.ts";
@@ -59,4 +59,11 @@ test("compteur et usure avancent ensemble : même usure au même kilométrage af
 });
 test("échelle d'usure : les anciens réglages retombent sur le plus proche", () => {
   assert.deepEqual(["aucun", "x1", "x2", "x3", "x5", "x10", "x100", "x1000", "toString", undefined].map(lireEchelle), ["aucun", "x1", "x1", "x1", "x10", "x10", "x100", "x500", "x1", "x1"]);
+});
+
+test("hybrides et électriques : la récupération épargne les plaquettes au quotidien, pas dans un freinage appuyé", () => {
+  const douce = auxPlaquettes(1.5, 14, 1500, 50, 0.6), forte = auxPlaquettes(8, 25, 1500, 50, 0.6); assert.equal(douce, 0, "un feu qui passe au rouge"); assert.ok(forte > 6, `${forte}`);
+  assert.ok(auxPlaquettes(1.5, 14, 1500, 50, 1) > 1.4, "batterie pleine : les disques travaillent"); assert.ok(auxPlaquettes(1.5, 1, 1500, 50, 0.6) > 1.4, "derniers mètres"); assert.ok(auxPlaquettes(2.5, 35, 1500, 30, 0.6) > auxPlaquettes(2.5, 15, 1500, 30, 0.6), "à haute vitesse, la batterie n'encaisse pas tout");
+  const use = (recupere: boolean, frein: number) => { const c = carnetNeuf(), i = Object.fromEntries(Object.entries(ORGANES).map(([k, o]) => [k, o.voiture * (recupere && k === "freins" ? RECUPERATION.duree : 1)])) as never; rouler(c, 1e6, "voiture", 1, { ...CALME, recupere, frein }, 1, i); return c.use.freins; };
+  assert.ok(use(true, 0) < use(false, 1.5 / 9) / 4, "quotidien"); assert.ok(use(true, 0.7) > use(false, 0.7) * 0.85, "conduite brutale : comme les autres");
 });

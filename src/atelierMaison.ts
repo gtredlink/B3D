@@ -7,9 +7,10 @@ import type { LigneDevis } from "./devis.ts";
 import type { Elec, Organe } from "./usure.ts";
 
 type Genre = "voiture" | "moto";
-export type Outil = "servante" | "dynamo" | "vidange" | "cric" | "bequilles" | "table" | "pistons" | "ressorts" | "air" | "pneus" | "boite" | "chaine" | "valise" | "pont" | "fosse";
+export type Outil = "servante" | "dynamo" | "vidange" | "cric" | "bequilles" | "table" | "pistons" | "ressorts" | "gonfleur" | "air" | "pneus" | "boite" | "chaine" | "valise" | "pont" | "fosse";
 /** `avant` : à posséder d'abord, un seul de chaque groupe suffit. `fixe` : scellé dans une maison, il ne suit pas le joueur. */
 export const OUTILS: Record<Outil, { nom: string; prix: number; role: string; avant?: readonly (readonly Outil[])[]; fixe?: true }> = {
+  gonfleur: { nom: "Gonfleur 12 V à manomètre", prix: 40, role: "Regonfle les pneus chez vous" },
   servante: { nom: "Servante avec outils à main", prix: 450, role: "La base : rien ne se démonte sans elle" },
   vidange: { nom: "Bac de vidange et clés à filtre", prix: 50, role: "Vidange", avant: [["servante"]] },
   cric: { nom: "Cric rouleur et chandelles", prix: 150, role: "Lève la voiture : vidange, freins, pneus, amortisseurs" },
@@ -31,7 +32,7 @@ export const LISTE_OUTILS = Object.keys(OUTILS) as Outil[];
 const PLACE: Record<string, readonly Outil[]> = { appart: [], bourg: [], chalet: ["pont"] };
 export const peutSceller = (idMaison: string, o: Outil) => !OUTILS[o].fixe || (PLACE[idMaison.split(":")[0]] ?? ["pont", "fosse"]).includes(o);
 
-export type Travail = Organe | Elec | "creve" | "choc" | "moteur";
+export type Travail = Organe | Elec | "creve" | "choc" | "moteur" | "cuve";
 export interface Besoin { /** Un outil de chaque groupe. */ groupes: readonly (readonly Outil[])[]; /** Heures de travail, véhicule sur un pont ou une table. */ heures: number }
 const ROUES: readonly Outil[] = ["pont", "cric"], DESSOUS: readonly Outil[] = ["pont", "fosse", "cric"], DEUX_ROUES: readonly Outil[] = ["table", "bequilles"];
 /** Ce que demande un travail, ou la raison de le laisser à un garage. */
@@ -52,6 +53,7 @@ export function besoinDe(k: Travail, v: { genre: Genre; electrique: boolean; san
     case "abs": return { groupes: [["servante"], ["valise"], roues], heures: 1.5 };
     case "motricite": case "regulateur": return { groupes: [["servante"], ["valise"]], heures: 1 };
     case "camera": return "Caméra à recalibrer sur cible, en garage";
+    case "cuve": return "Carburant pollué : à faire pomper par un garage";
     case "moteur": return "Moteur à sortir : à confier à un garage";
     case "choc": return "Tôlerie et peinture : à confier à un garage";
   }
@@ -90,6 +92,8 @@ export const SECONDES_HEURE = 4;
 export const ZONE_VERTE = [0.62, 0.82] as const;
 export const aiguille = (t: number) => 0.5 - 0.5 * Math.cos(t * 3.4);
 
+/** L'un ou l'autre regonfle les pneus chez soi. */
+export const peutGonfler = (outils: ReadonlySet<Outil>) => outils.has("gonfleur") || outils.has("air");
 /** Ce qui manque avant d'acheter cet outil. */
 export const avantAchat = (o: Outil, outils: ReadonlySet<Outil>) => (OUTILS[o].avant ?? []).filter((g) => !g.some((x) => outils.has(x)));
 export const nomsOutils = (g: readonly (readonly Outil[])[]) => g.map((x) => x.map((o) => OUTILS[o].nom).join(" ou "));

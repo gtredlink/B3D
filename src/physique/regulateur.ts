@@ -213,11 +213,18 @@ export class Regulateur {
     return `Régulateur : ${this.consigne} km/h`;
   }
   ecartSuivant(): string { if (!this.adaptatif) return ""; this.ecart = (this.ecart + 1) % ECARTS.length; return ECARTS[this.ecart].nom; }
-  /** Accroche pour les limitations par tronçon : cale la consigne sur la limite connue. */
-  calerSurLimite(): string {
-    if (!this.present || !this.limite || !this.consigne) return "";
-    this.consigne = borne(this.limite, this.equipement.min, this.equipement.max);
-    return `Régulateur : ${this.consigne} km/h`;
+  /** Bouton de rappel. Coupé : la vitesse en mémoire, sinon l'allure du moment. Déjà enclenché : la limitation de la route. C'est le frein qui coupe. */
+  appuyer(v: Vehicule, gaz: number): string {
+    if (this.actif && !this.arrete) return this.calerSurLimite(v, gaz);
+    return this.present && !this.consigne ? this.basculer(v, gaz) : this.reprendre(v, gaz);
+  }
+  /** Tient la limitation de la route où l'on roule. */
+  calerSurLimite(v: Vehicule, gaz = 0): string {
+    const r = this.actif ? "" : this.refus(v); if (r) return r;
+    if (!this.limite) return "Limitation inconnue ici";
+    if (this.limite < this.equipement.min) return `Régulateur : à partir de ${this.equipement.min} km/h`;
+    this.consigne = Math.min(this.limite, this.equipement.max); if (!this.actif) this.lancer(v, gaz);
+    return `Régulateur : ${this.consigne} km/h, limitation`;
   }
   get enUrgence() { return this.urgence !== null || this.bete !== null; }
   /** Obstacle vu par la caméra hors véhicules (gros gibier), adaptatif enclenché : freinage d'urgence tant que `gap` rend une distance. */

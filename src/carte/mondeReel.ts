@@ -92,7 +92,7 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
     const r = routes.find((q) => i >= q.piste!.i0 && i < q.piste!.i0 + q.points.length - 1)!, p = circuit.points[i], a = AIRE[genre], tab = (c > 0 ? r.surLargeurD : r.surLargeurG) as Float32Array, s = p.s - r.piste!.s0;
     r.points.forEach((q, j) => { tab[j] = Math.max(tab[j], r.piste!.demi[j] - LARGEUR_BASE / 2 + a.prof * (1 - lisse(a.plat / 2, a.plat / 2 + a.biseau, Math.abs(q.s - s)))); });
     const d = (circuit.demi[i] + a.dec) * c, x = p.x - p.tz * d, z = p.z + p.tx * d, avant = Math.atan2(p.tx, -p.tz);
-    if (genre === "station") stations.push({ id: `st-circuit-${k}`, nom, x, z, cap: avant, marque: "Relais", prixEssence: 1.86 }); else garages.push({ id: `gar-circuit-${k}`, nom, x, z, cap: c > 0 ? avant : avant + Math.PI, propre: "stands", lieu: "", specialite: "Toutes marques" });
+    if (genre === "station") stations.push({ id: `st-circuit-${k}`, nom, x, z, cap: avant, marque: "Relais", prixEssence: 1.86, prise: true }); else garages.push({ id: `gar-circuit-${k}`, nom, x, z, cap: c > 0 ? avant : avant + Math.PI, propre: "stands", lieu: "", specialite: "Toutes marques" });
   });
   habillerGarages(garages, false);
   const depart = (id: string, nom: string, i: number): PointDepart => { const p = circuit.points[(i + n) % n]; return { id, nom, x: p.x, z: p.z, cap: Math.atan2(p.tx, -p.tz), zone: index.nom }; }, m = (d: number) => Math.round(d / circuit.pas);

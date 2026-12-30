@@ -1,5 +1,6 @@
 /** Forge des motos : surfaces galbées lissées par spline et matière par sommet, pour qu'un ensemble rigide tienne en un seul appel de dessin. */
 import * as THREE from "three";
+import { deuxFaces } from "./variantes.ts";
 import { Bouche } from "./flammes.ts";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -307,7 +308,7 @@ export function matiereMoto(type: "joueur" | "usager" | "eteinte" = "joueur") {
 
 /** Verre des bulles et des optiques, partagé. */
 export function verreMoto() {
-  return vitre ??= new THREE.MeshPhysicalMaterial({ vertexColors: true, transparent: true, opacity: 0.5, roughness: 0.04, metalness: 0, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
+  return vitre ??= deuxFaces(new THREE.MeshPhysicalMaterial({ vertexColors: true, transparent: true, opacity: 0.5, roughness: 0.04, metalness: 0, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }));
 }
 
 /** Étire un os ou un maillage (modelé sur l'axe Y, de longueur `l0`) entre deux points. */
@@ -316,4 +317,12 @@ export function tendre(m: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, l0
   m.position.copy(a).add(b).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(HAUT, d.divideScalar(l));
   m.scale.set(1, l / l0, 1);
+}
+
+/** Coude ou genou : point de pliage entre deux articulations. */
+export function pli(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, vers: THREE.Vector3) {
+  const ab = b.clone().sub(a), d = Math.min(ab.length(), (l1 + l2) * 0.999); ab.normalize();
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  const n = vers.clone().addScaledVector(ab, -vers.dot(ab)).normalize();
+  return a.clone().addScaledVector(ab, x).addScaledVector(n, h);
 }

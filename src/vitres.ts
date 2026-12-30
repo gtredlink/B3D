@@ -4,6 +4,7 @@
  * - Aucune géométrie de fissure, zéro appel de dessin en plus sur le vitrage.
  */
 import * as THREE from "three";
+import { variante } from "./variantes.ts";
 import { enregistrerVitre, VERRE } from "./autoMatieres.ts";
 import type { EtatVitres, NomVitre } from "./degats.ts";
 
@@ -429,4 +430,14 @@ if (vVitreUv.x > -0.5) {
   };
   matTraficPartage = mat;
   return mat;
+}
+
+let echantillons: THREE.Group | null = null;
+/** Deux vitres abîmées jamais affichées : leurs matières et leurs textures sont prêtes avant le premier bris. Gardées, pour que la carte graphique ne les oublie pas. */
+export function echantillonsVitres(): THREE.Group {
+  if (echantillons) return echantillons;
+  const g = new THREE.BufferGeometry(), poser = (nom: string, n: number) => g.setAttribute(nom, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+  poser("position", 3); poser("normal", 3); poser("uv", 2); poser("color", 4); poser("aVitreUv", 2); poser("aVitreId", 1);
+  echantillons = new THREE.Group(); for (const m of [materiauVitreTrafic(), creerMateriauVitreJoueur().material]) for (const face of ["dos", "face"] as const) echantillons.add(new THREE.Mesh(g, variante(m, face)));
+  return echantillons;
 }

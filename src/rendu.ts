@@ -1,9 +1,10 @@
 /** Rendu 3D HD natif : antialiasing, ombres douces PCF et tone mapping ACES Filmic. */
 import * as THREE from "three";
+import { placerTout } from "./placement.ts";
+import { ratioRendu, resolutionMax } from "./qualite.ts";
+import { dedoubler } from "./variantes.ts";
 
 export type Qualite = "fluide" | "moyen" | "hd" | "ultra";
-/** Finesse au plus : pixels calculés par point d'écran. */
-const FINESSE: Record<Qualite, number> = { fluide: 0.85, moyen: 1.15, hd: 1.5, ultra: 2 };
 export type Style = Qualite;
 
 export class Rendu {
@@ -11,6 +12,8 @@ export class Rendu {
   style: Qualite = "hd";
   /** Part de cette finesse gardée pour tenir 60 images par seconde (`finesse.ts`). */
   part = 1;
+  /** Part de la résolution de l'écran imposée par le joueur ; 0 : automatique. */
+  resolution = 0;
   largeur = 1280;
   hauteur = 720;
 
@@ -23,7 +26,7 @@ export class Rendu {
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.gl.toneMappingExposure = 1.04;
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
-    this.gl.info.autoReset = false;
+    this.gl.info.autoReset = false; dedoubler(this.gl);
     conteneur.appendChild(this.gl.domElement);
     addEventListener("resize", () => this.ajuster());
     addEventListener("orientationchange", () => this.ajuster());
@@ -36,15 +39,24 @@ export class Rendu {
   }
 
   ajuster() {
-    const ratio = Math.min(devicePixelRatio || 1, FINESSE[this.style]) * this.part;
+    const ratio = ratioRendu(devicePixelRatio || 1, this.style, this.part, Math.min(this.resolution, resolutionMax(innerWidth, innerHeight, devicePixelRatio || 1)));
     this.gl.setPixelRatio(ratio);
     this.gl.setSize(innerWidth, innerHeight, true);
     this.largeur = Math.round(innerWidth * ratio);
     this.hauteur = Math.round(innerHeight * ratio);
   }
 
-  dessiner(scene: THREE.Scene, cam: THREE.PerspectiveCamera, _pluie: boolean) {
+  /** Compile d'avance ce qui attend caché (éclats, fumée, étincelles, débris) : sinon le premier choc fige l'image le temps de le faire. */
+  prechauffer(scene: THREE.Scene, cam: THREE.PerspectiveCamera, ailleurs: THREE.Object3D) {
+    this.gl.compileAsync(scene, cam).then(() => this.gl.compileAsync(ailleurs, cam, scene)).catch(() => {});
+  }
+
+  /** `avant` : vue annexe (rétroviseurs) calculée sur la même scène, dont les places ne sont mises à jour qu'une fois. `apres` : ce qui se pose sur l'image. */
+  dessiner(scene: THREE.Scene, cam: THREE.PerspectiveCamera, _pluie: boolean, avant?: (() => void) | null, apres?: (() => void) | null) {
     this.gl.info.reset();
+    placerTout(scene); scene.matrixWorldAutoUpdate = false;
+    avant?.();
     this.gl.render(scene, cam);
+    scene.matrixWorldAutoUpdate = true; apres?.();
   }
 }

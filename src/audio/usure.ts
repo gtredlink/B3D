@@ -1,7 +1,7 @@
 /**
  * Bruits d'un véhicule usé : chaque organe a le sien, il s'installe avec le retard d'entretien et disparaît à la réparation. Rien sur un véhicule suivi.
  *
- * Moteur à fort kilométrage : cliquetis léger du haut moteur, un coup par tour d'arbre à cames, plus marqué à froid. Vidange très en retard : cognement sourd du
+ * Moteur à fort kilométrage : « tic-tic » rond d'un poussoir qui a du jeu, un coup par tour d'arbre à cames, plus marqué à froid. Vidange très en retard : cognement sourd du
  * bas moteur, un coup par tour, qui grossit en charge. Plaquettes finies : crissement bref du témoin, puis le métal frotte sur le disque, au rythme de la roue.
  * Trains roulants : « cloc » sourd sur une bosse ou au transfert de charge. Roulement fatigué : ronronnement qui suit la vitesse et change en virage.
  * Courroie d'accessoires détendue : couinement des premières secondes, moteur froid. Échappement percé (âge, choc arrière) : souffle haché à chaque explosion, en charge et à froid.
@@ -33,7 +33,7 @@ export function fatigueDe(c: Carnet, genre: "voiture" | "moto", fois: number, el
     temoin: lisse(0.92, 1.05, u.freins) * (1 - lisse(1.25, 1.45, u.freins)), ferraille: lisse(1.25, 1.9, u.freins),
     cloc: lisse(0.95, 1.8, u.suspension), roulement: lisse(1.35, 2.4, u.suspension) * (0.5 + 0.5 * vieux), cardan: lisse(1, 1.9, u.transmission), pneus: lisse(1, 1.8, u.pneus), frotte: 0, tole: 0,
     // Une moto n'a pas de courroie d'accessoires.
-    courroie: electrique || moto ? 0 : lisse(1.05, 1.8, u.revision), fuite: electrique ? 0 : 0.7 * lisse(0.6, 1, vieux), boite: lisse(1.3, 2.4, u.transmission),
+    courroie: electrique || moto ? 0 : lisse(1.05, 1.8, u.revision), fuite: electrique ? 0 : 0.45 * lisse(0.85, 1, vieux), boite: lisse(1.3, 2.4, u.transmission),
     plat: c.creve ? 1 - c.creve.air : 0, jante: c.creve && c.creve.metres >= METRES_GOMME[genre] ? 1 : 0,
   };
 }
@@ -50,9 +50,9 @@ export interface Allure {
 export function bruitsUsure(f: Fatigue, a: Allure) {
   const tourRoue = a.vitesse / (2 * Math.PI * Math.max(0.2, a.rayon)), roule = lisse(1, 5, a.vitesse), tourne = lisse(300, 600, a.tours), froid = 1 - lisse(20, 90, a.depuis), frein = lisse(1.3, 5, a.freine) * lisse(0.4, 2.5, a.vitesse);
   // Une fois lancé, l'air et l'échappement couvrent la mécanique : on l'entend surtout au ralenti et à mi-régime.
-  const couvre = 1 - 0.65 * lisse(2500, 5500, a.tours);
+  const couvre = 1 - 0.65 * lisse(2500, 5500, a.tours), tics = 1 - lisse(2300, 4200, a.tours);
   return {
-    cliquetis: borne(f.moteur * (0.75 + 0.5 * froid), 0, 1) * tourne * couvre, cadenceCames: (a.tours / 120) * 2,
+    cliquetis: borne(f.moteur * (0.75 + 0.5 * froid), 0, 1) * tourne * tics, cadenceCames: a.tours / 120,
     cogne: f.bielle * tourne * (0.35 + 0.65 * a.gaz), cadenceVilebrequin: a.tours / 60,
     // Le témoin crie à petite vitesse, sur un freinage doux ; il se tait quand on appuie fort.
     temoin: f.temoin * frein * (1 - 0.7 * lisse(3, 7, a.freine)) * (1 - lisse(12, 22, a.vitesse)), ferraille: f.ferraille * frein, tourRoue,
@@ -112,6 +112,28 @@ export function synthetiserCloc(sr: number, moto: boolean, h: () => number = Mat
   return o;
 }
 
+/** Modes d'une pièce qui tape dans un bloc de fonte ou d'alu : hauteur (Hz), part, extinction (s). Aucun souffle : haché à cette cadence, il grésille. */
+const TIC: readonly (readonly [number, number, number])[] = [[340, 0.5, 0.012], [890, 1, 0.0065], [1430, 0.55, 0.0045], [2150, 0.22, 0.003]], TOC: readonly (readonly [number, number, number])[] = [[118, 0.8, 0.026], [205, 1, 0.018], [385, 0.45, 0.011], [690, 0.15, 0.006]];
+/** Un coup de mécanique usée : « tic » d'un poussoir de soupape, « toc » sourd d'une bielle. */
+export function synthetiserCoup(sr: number, quoi: "tic" | "toc", h: () => number = Math.random): Float32Array<ArrayBuffer> {
+  const modes = quoi === "tic" ? TIC : TOC, N = Math.ceil(sr * (quoi === "tic" ? 0.06 : 0.12)), o = new Float32Array(N), k = 0.96 + 0.08 * h(), monte = quoi === "tic" ? 0.0006 : 0.0018; let crete = 0;
+  for (const [hz, part, tau] of modes) { const w = 6.2832 * hz * k * (0.985 + 0.03 * h()), g = part * (0.8 + 0.4 * h()); for (let i = 0; i < N; i++) { const t = i / sr; o[i] += g * Math.sin(w * t) * (1 - Math.exp(-t / monte)) * Math.exp(-t / tau); } }
+  for (let i = 0; i < N; i++) { o[i] *= Math.min(1, (N - 1 - i) / (sr * 0.01)); crete = Math.max(crete, Math.abs(o[i])); }
+  for (let i = 0; i < N; i++) o[i] *= 0.9 / (crete || 1); return o;
+}
+/** Suite de coups à la cadence du moteur, posés à l'instant juste : chacun a sa force, comme une pièce qui a du jeu. */
+class Coups {
+  private prochain = 0; private readonly c: BaseAudioContext; private readonly vers: AudioNode; private readonly sons: AudioBuffer[];
+  constructor(c: BaseAudioContext, quoi: "tic" | "toc", vers: AudioNode) { this.c = c; this.vers = vers; this.sons = Array.from({ length: 4 }, () => { const d = synthetiserCoup(c.sampleRate, quoi), b = c.createBuffer(1, d.length, c.sampleRate); b.copyToChannel(d, 0); return b; }); }
+  suivre(t: number, cadence: number, niveau: number) {
+    if (niveau < 0.004 || cadence < 1) { this.prochain = 0; return; } if (this.prochain < t) this.prochain = t + 0.01;
+    for (let n = 0; this.prochain < t + 0.07 && n < 8; n++) {
+      const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = this.sons[Math.floor(Math.random() * this.sons.length)]; g.gain.value = 0.6 + 0.4 * Math.random(); s.connect(g).connect(this.vers); s.onended = () => g.disconnect(); s.start(this.prochain);
+      this.prochain += (0.985 + 0.03 * Math.random()) / cadence;
+    }
+  }
+}
+
 /** Éclatement d'un pneu : détonation sourde et brève, puis l'air qui s'échappe dans le grave. */
 export function synthetiserEclatement(sr: number, h: () => number = Math.random): Float32Array<ArrayBuffer> {
   const N = Math.round(sr * 0.7), o = new Float32Array(N), k = 1 - Math.exp((-6.2832 * 620) / sr), k2 = 1 - Math.exp((-6.2832 * 260) / sr); let a = 0, b = 0, s = 0, crete = 0;
@@ -139,13 +161,13 @@ export function synthetiserPlouf(sr: number, gros: number, h: () => number = Mat
 /** Bosse étroite, une par période : une percussion, sans clic. `part` : durée du coup dans la période. */
 const coup = (part: number) => Float32Array.from({ length: 1025 }, (_, i) => { const u = (i / 512 - 1 + part) / part; return u <= 0 ? 0 : Math.sin((Math.PI * u) / 2) ** 3; });
 /** Plafonds de chaque bruit, sous le moteur et sans rien de strident. */
-export const NIVEAUX_USURE = { cliquetis: 0.6, cogne: 1.2, temoin: 0.026, ferraille: 0.36, ronron: 0.28, claque: 0.9, dents: 0.36, cloc: 0.95, frotte: 0.5, tole: 0.7, courroie: 0.02, fuite: 0.55, boite: 0.045, plat: 1.1, racle: 0.62 } as const;
+export const NIVEAUX_USURE = { cliquetis: 0.32, cogne: 0.65, temoin: 0.026, ferraille: 0.36, ronron: 0.28, claque: 0.9, dents: 0.36, cloc: 0.95, frotte: 0.5, tole: 0.7, courroie: 0.02, fuite: 0.55, boite: 0.045, plat: 1.1, racle: 0.62 } as const;
 
 /** Nœuds sonores. `dehors` : étouffé par la carrosserie ; `caisse` : monte par les trains et s'entend autant assis dedans. */
 export class BruitsUsure {
   private readonly c: BaseAudioContext; private readonly caisse: AudioNode; private readonly guet = new Clocs(); private readonly clocs: (moto: boolean) => AudioBuffer[] | null;
   private readonly n: Record<"cliquetis" | "cogne" | "temoin" | "ferraille" | "ronron" | "claque" | "dents" | "frotte" | "tole" | "courroie" | "fuite" | "boite" | "plat" | "racle", GainNode>; private readonly bouffees: OscillatorNode; private readonly dentures: OscillatorNode; private readonly dentures2: OscillatorNode; private readonly battement: OscillatorNode;
-  private readonly cames: OscillatorNode; private readonly vilebrequin: OscillatorNode; private readonly roue: OscillatorNode; private readonly joint: OscillatorNode; private readonly palier: OscillatorNode; private readonly palier2: OscillatorNode;
+  private readonly tics: Coups; private readonly tocs: Coups; private readonly roue: OscillatorNode; private readonly joint: OscillatorNode; private readonly palier: OscillatorNode; private readonly palier2: OscillatorNode;
   private actif = false;
   constructor(c: BaseAudioContext, bruit: () => AudioNode, dehors: AudioNode, caisse: AudioNode, clocs: (moto: boolean) => AudioBuffer[] | null = () => null) {
     this.clocs = clocs;
@@ -157,8 +179,7 @@ export class BruitsUsure {
     const hache = (o: OscillatorNode, part: number, fond: number, vers: AudioNode) => { const h = gain(vers, fond), f = c.createWaveShaper(); f.curve = coup(part); o.connect(f).connect(h.gain); return h; };
     this.n = { cliquetis: gain(dehors), cogne: gain(dehors), temoin: gain(dehors), ferraille: gain(caisse), ronron: gain(caisse), claque: gain(dehors), dents: gain(caisse), frotte: gain(caisse), tole: gain(dehors), courroie: gain(dehors), fuite: gain(dehors), boite: gain(caisse), plat: gain(caisse), racle: gain(caisse) };
     const src = bruit();
-    this.cames = osc(15); const tic = hache(this.cames, 0.3, 0, this.n.cliquetis); bande(src, 1250, 4, 1, tic); bande(src, 2150, 5, 0.45, tic);
-    this.vilebrequin = osc(15); const toc = hache(this.vilebrequin, 0.4, 0, this.n.cogne); bande(src, 260, 3, 1.1, toc); bande(src, 520, 4, 0.5, toc);
+    this.tics = new Coups(c, "tic", this.n.cliquetis); this.tocs = new Coups(c, "toc", this.n.cogne);
     this.joint = osc(8); const clac = hache(this.joint, 0.22, 0, this.n.claque); bande(src, 620, 4, 1, clac); bande(src, 1300, 5, 0.4, clac);
     // Disque voilé ou rayé : le frottement monte et descend à chaque tour de roue.
     this.roue = osc(5); const racle = hache(this.roue, 1, 0.45, this.n.ferraille), donnees = synthetiserRaclement(c.sampleRate, "metal", 7, 1.6), b = c.createBuffer(1, donnees.length, c.sampleRate); b.copyToChannel(donnees, 0);
@@ -170,7 +191,7 @@ export class BruitsUsure {
     this.battement = osc(11); const lent = gain(this.n.tole, 0.5), lfo = osc(2.3); lfo.connect(gain(lent.gain, 0.5)); const bat = hache(this.battement, 0.28, 0, lent); bande(src, 760, 5, 1, bat); bande(src, 1540, 6, 0.4, bat);
     // Courroie qui patine : une note tremblée, pas un cri. Fuite : une bouffée par explosion. Boîte : deux dentures, légèrement ronflantes.
     const glisse = osc(1650), tremble = osc(27), v = gain(this.n.courroie, 0.6); tremble.connect(gain(glisse.frequency, 45)); tremble.connect(gain(v.gain, 0.4)); glisse.connect(v);
-    this.bouffees = osc(30); const pff = hache(this.bouffees, 0.45, 0, this.n.fuite); bande(src, 420, 1.8, 1, pff); bande(src, 900, 2.2, 0.45, pff);
+    this.bouffees = osc(30); const pff = hache(this.bouffees, 0.45, 0, this.n.fuite); bande(src, 190, 1.4, 1.2, pff); bande(src, 380, 1.8, 0.4, pff);
     this.dentures = osc(300, "triangle"); this.dentures.connect(this.n.boite); this.dentures2 = osc(451); this.dentures2.connect(gain(this.n.boite, 0.35));
     const wou = hache(this.roue, 1, 0.3, this.n.dents); bande(src, 175, 1.5, 1.6, wou); bande(src, 330, 2, 0.6, wou);
     // Pneu à plat : « flop » grave au rythme de la roue. Jante : raclement grenu, jamais aigu.
@@ -182,7 +203,7 @@ export class BruitsUsure {
     if (rien && !this.actif) return;
     this.actif = !rien;
     for (const k of Object.keys(this.n) as (keyof typeof this.n)[]) this.n[k].gain.setTargetAtTime(rien ? 0 : b[k] * NIVEAUX_USURE[k], t, k === "temoin" ? 0.09 : 0.05);
-    this.cames.frequency.setTargetAtTime(b.cadenceCames, t, 0.04); this.vilebrequin.frequency.setTargetAtTime(b.cadenceVilebrequin, t, 0.04); this.roue.frequency.setTargetAtTime(Math.max(0.3, b.tourRoue), t, 0.05); this.joint.frequency.setTargetAtTime(Math.max(0.5, b.cadenceClaque), t, 0.05);
+    this.tics.suivre(t, b.cadenceCames, rien ? 0 : b.cliquetis); this.tocs.suivre(t, b.cadenceVilebrequin, rien ? 0 : b.cogne); this.roue.frequency.setTargetAtTime(Math.max(0.3, b.tourRoue), t, 0.05); this.joint.frequency.setTargetAtTime(Math.max(0.5, b.cadenceClaque), t, 0.05);
     this.battement.frequency.setTargetAtTime(b.cadenceTole * (0.9 + 0.2 * Math.random()), t, 0.1);
     this.bouffees.frequency.setTargetAtTime(Math.max(1, b.cadenceFuite), t, 0.04); this.dentures.frequency.setTargetAtTime(b.hzBoite, t, 0.06); this.dentures2.frequency.setTargetAtTime(b.hzBoite * 1.503, t, 0.06);
     this.palier.frequency.setTargetAtTime(b.hzRonron, t, 0.08); this.palier2.frequency.setTargetAtTime(b.hzRonron * 1.52, t, 0.08);

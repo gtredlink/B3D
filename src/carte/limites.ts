@@ -54,16 +54,25 @@ function agglomeration(r: TronconRoute): string | undefined {
 
 /** Distance du panneau d'entrée au centre du carrefour, et longueur du palier de 70 qui le précède, m. */
 export const ENTREE_VILLE = 95, PALIER_70 = 170;
+/** Sous un échangeur ou en fin d'autoroute : 50 avant le giratoire, et 70 plus tôt pour qui vient de plus vite. */
+export const AVANT_GIRATOIRE = 95;
 /** Une route qui arrive en ville passe à 50 avant le premier carrefour. Venue de 90, ou longue et tournée vers un giratoire, elle descend d'abord à 70. */
 function approcher(routes: readonly TronconRoute[], giratoire: (n: number) => boolean) {
   const villes = new Map<number, string>();
   for (const r of routes) if (r.agglo) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined && !villes.has(n)) villes.set(n, r.agglo);
+  const echange = new Set<number>(); for (const r of routes) if (r.bretelle || r.autoroute === false) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined && giratoire(n)) echange.add(n);
   for (const r of routes) {
     r.approches = undefined; const l = limiteLegale(r), L = r.points[r.points.length - 1].s;
-    if (l === null || l <= 50 || r.agglo || r.affichee || r.bretelle || r.acces || r.terrePlein || r.autoroute !== undefined || r.piste || L < 150) continue;
+    if (l === null || l <= 50 || r.agglo || r.affichee || r.autoroute || r.piste || L < 150) continue;
+    const rapide = Boolean(r.bretelle || r.acces || r.terrePlein || r.autoroute !== undefined);
     const liste: NonNullable<TronconRoute["approches"]> = [], tranche = (fin: boolean, a: number, b: number) => (fin ? { s0: L - b, s1: L - a } : { s0: a, s1: b });
-    for (const fin of [false, true]) {
+    for (const fin of r.sensUnique ? [true] : [false, true]) {
       const n = fin ? r.noeudArrivee : r.noeudDepart; if (n === undefined) continue;
+      if (echange.has(n) && !villes.has(n) && r.surface === "bitume") {
+        const sens = fin ? 1 : -1, a = Math.min(AVANT_GIRATOIRE, L * 0.34); liste.push({ limite: 50, sens, ...tranche(fin, 0, a) });
+        if (l > 70 && L > a + PALIER_70 + 160) liste.push({ limite: 70, sens, ...tranche(fin, a, a + PALIER_70) }); continue;
+      }
+      if (rapide) continue;
       const nom = villes.get(n), entree = nom ? Math.min(ENTREE_VILLE, L * 0.36) : 0, rond = giratoire(n);
       if (nom) liste.push({ nom, limite: 50, ...tranche(fin, 0, entree) });
       if (rond && r.surface === "bitume" && (l >= 90 || (nom && l > 70 && L > 600)) && L > entree + PALIER_70 + 160) liste.push({ limite: 70, sens: fin ? 1 : -1, ...tranche(fin, entree, entree + PALIER_70) });

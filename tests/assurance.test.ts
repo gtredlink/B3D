@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { avancerPolice, choisirFormule, COEF, cotisation, declarer, JOURNEE, lirePolice, type Police } from "../src/assurance.ts";
+import { avancerPolice, choisirFormule, COEF, cotisation, declarer, JOURNEE, lirePolice, siDeclare, type Police } from "../src/assurance.ts";
 import { creerDegats } from "../src/degats.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
 import { ASSURANCES, BORNES_PERSO, DIFFICULTES, lirePerso, reglerPerso, coutRemorquage, factureReparation, franchiseDe, prixRemplacement, type Assurance } from "../src/valeur.ts";
@@ -55,4 +55,10 @@ test("difficulté personnalisée : règles bornées, coupables une à une, sans 
   assert.equal(coutRemorquage(5000, "aucune", 1e5, "libre"), 0, "accidents gratuits"); reglerPerso(null); reglerPerso(avant);
   assert.deepEqual(lirePerso(), avant); assert.deepEqual(DIFFICULTES.moyen, moyen);
   const p = lirePolice(null); for (let i = 0; i < 12; i++) declarer(p, { total: 5000, aPayer: 100 }, false); assert.ok(!p.refus && p.formule === "franchise", "sans la règle, jamais résilié");
+});
+
+test("assurance : prévoir le malus avant de déclarer ne touche pas au contrat", () => {
+  const p = lirePolice({ formule: "franchise", coef: 2.2 }), gros = { total: 3000, aPayer: 300 };
+  assert.deepEqual(siDeclare(p, gros), { coef: 2.5, resilie: true }); assert.equal(p.coef, 2.2); assert.equal(p.sinistres, 0);
+  assert.equal(siDeclare(p, { total: 200, aPayer: 180 }), null, "sous la franchise"); assert.equal(siDeclare(p, { total: 3000, aPayer: 0, tiers: 3000 }), null, "l'autre conducteur est en tort");
 });

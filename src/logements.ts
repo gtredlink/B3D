@@ -2,18 +2,19 @@
 import { campagneDe } from "./campagne.ts";
 import type { Carte } from "./carte/types.ts";
 import { capFond, pointFond } from "./fondLieux.ts";
-import type { Maison, Sorte } from "./habitations.ts";
+import { type Maison, type Sorte, traitDe, VARIANTES, varianteDe } from "./habitations.ts";
 
 /** `x`, `z` : milieu de l'entrée ; `cap` : vers la maison. */
 export interface Logement { id: string; nom: string; sorte: Sorte | "appart"; prix: number; x: number; z: number; cap: number; /** Appartement : porte sur la rue, et direction de la façade vers la chaussée. */ porte?: { x: number; z: number; cap: number } }
-/** Nom, prix de base (€) et nombre d'annonces de chaque sorte, de la plus modeste à la plus belle. */
-export const SORTES_VENDUES: Record<Sorte, { nom: string; prix: number; nombre: number }> = {
-  bourg: { nom: "Maison de village", prix: 60_000, nombre: 3 },
-  neuve: { nom: "Pavillon", prix: 110_000, nombre: 1 },
-  chalet: { nom: "Chalet", prix: 160_000, nombre: 2 },
-  mas: { nom: "Mas", prix: 210_000, nombre: 2 },
-  villa: { nom: "Villa", prix: 320_000, nombre: 2 },
-  bastide: { nom: "Bastide", prix: 650_000, nombre: 1 },
+/** Prix de base (€) de chaque sorte, de la plus modeste à la plus belle ; il y a autant d'annonces que d'aspects (`VARIANTES`). */
+export const SORTES_VENDUES: Record<Sorte, { prix: number }> = {
+  bourg: { prix: 60_000 },
+  neuve: { prix: 110_000 },
+  chalet: { prix: 160_000 },
+  mas: { prix: 210_000 },
+  villa: { prix: 320_000 },
+  bastide: { prix: 650_000 },
+  chateau: { prix: 1_200_000 },
 };
 /** Deux-pièces défraîchi du centre : loué au début de la carrière, à vendre comme le reste. */
 export const PRIX_APPART = 52_000;
@@ -40,17 +41,22 @@ export const REVENTE_MAISON = 0.92;
 /** Distance (m) à l'entrée sous laquelle on est arrivé. */
 export const RAYON_ENTREE = 14;
 
+/** Surface bâtie (m²), étages compris. */
+const surface = (m: Pick<Maison, "sorte" | "vente">) => { const t = traitDe(m), aire = (r: readonly number[] | null | undefined) => (r ? (r[1] - r[0]) * (r[3] - r[2]) : 0); return aire(t.maison) * (t.murs[0] > 8 ? 3 : t.murs[0] > 4.5 ? 2 : 1) + aire(t.attique) + aire(t.annexe) * 0.5; };
+/** Ce que l'emplacement ajoute : vue sur la mer ou la montagne, et la ville tout près. */
+const EMPLACEMENT: Partial<Record<NonNullable<Maison["biome"]>, number>> = { cote: 1.12, montagne: 1.05, canyon: 0.94 };
+/** Prix d'un bien (€) : sa sorte, sa taille face aux autres du même type, son emplacement, sa piscine, et un peu de marché. */
+function prixDe(carte: Carte, m: Maison): number {
+  const moyenne = VARIANTES[m.sorte].reduce((s, _, vente) => s + surface({ sorte: m.sorte, vente }), 0) / VARIANTES[m.sorte].length, c = carte.departs?.find((d) => d.id === "ville"), pres = c && Math.hypot(c.x - m.x, c.z - m.z) < 3500 ? 1.08 : 1;
+  return Math.round((SORTES_VENDUES[m.sorte].prix * (0.95 + (m.graine % 11) / 100) * (surface(m) / moyenne) ** 0.35 * (EMPLACEMENT[m.biome!] ?? 1) * pres + (m.piscine ? 25_000 : 0)) / 1000) * 1000;
+}
 const connus = new WeakMap<Carte, readonly Logement[]>();
 export function logementsDe(carte: Carte): readonly Logement[] {
   const deja = connus.get(carte); if (deja) return deja;
-  const tous = carte.estPiste || carte.circuit ? [] : [...(campagneDe(carte)?.habitations?.maisons ?? [])], pris: Maison[] = [], out: Logement[] = [];
-  for (const [sorte, S] of Object.entries(SORTES_VENDUES) as [Sorte, (typeof SORTES_VENDUES)[Sorte]][]) for (let n = 0; n < S.nombre; n++) {
-    // Allée libre, piscine pour les plus belles, et loin des annonces déjà placées : chaque région a la sienne.
-    const note = (m: Maison) => Math.min(9000, ...pris.map((q) => Math.hypot(q.x - m.x, q.z - m.z))) + (m.piscine && S.prix > 300_000 ? 1500 : 0) - (m.fond.plan!.autos?.length ? 6000 : 0) + (m.graine % 1000) / 1000;
-    const m = tous.filter((q) => q.sorte === sorte && !pris.includes(q)).reduce<Maison | null>((a, b) => (a && note(a) >= note(b) ? a : b), null);
-    if (!m) break;
-    const p = pointFond(m.fond, 3, m.fond.plan!.acces), lieu = m.hameau ?? carte.zoneEn(m.x, m.z); pris.push(m);
-    out.push({ id: `${sorte}:${Math.round(m.x)}:${Math.round(m.z)}`, nom: `${S.nom}, ${lieu}`, sorte, prix: Math.round((S.prix * (0.9 + (m.graine % 21) / 100) + (m.piscine ? 25_000 : 0)) / 1000) * 1000, x: p.x, z: p.z, cap: capFond(m.fond, 0) });
+  const tous = carte.estPiste || carte.circuit ? [] : (campagneDe(carte)?.habitations?.maisons ?? []).filter((m) => m.vente !== undefined), out: Logement[] = [];
+  for (const sorte of Object.keys(SORTES_VENDUES) as Sorte[]) for (const m of tous.filter((q) => q.sorte === sorte).sort((a, b) => a.vente! - b.vente!)) {
+    const p = pointFond(m.fond, 3, m.fond.plan!.acces), lieu = m.hameau ?? carte.zoneEn(m.x, m.z);
+    out.push({ id: `${sorte}:${Math.round(m.x)}:${Math.round(m.z)}`, nom: `${varianteDe(m)!.nom}, ${lieu}`, sorte, prix: prixDe(carte, m), x: p.x, z: p.z, cap: capFond(m.fond, 0) });
   }
   const a = carte.estPiste || carte.circuit ? null : appartement(carte); if (a) out.push(a);
   connus.set(carte, out); return out;

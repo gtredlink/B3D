@@ -1,6 +1,6 @@
 # B3D : spécification
 
-État : brouillon du 30 décembre 2026, version publiée 0.1.57. Ce document dit **ce que le jeu doit être et respecter**. Le mode d'emploi est dans `README.md`, l'historique dans `CHANGELOG.md`.
+État : brouillon du 30 décembre 2026, version publiée 0.1.63. Ce document dit **ce que le jeu doit être et respecter**. Le mode d'emploi est dans `README.md`, l'historique dans `CHANGELOG.md`.
 
 ## 1. But
 
@@ -32,6 +32,10 @@ Site statique, sans serveur ni compte. Sauvegarde locale, exportable en fichier.
 - **Véhicules** : toujours plus de voitures que de motos. Un modèle vendu en plusieurs versions tient sur une seule carte du catalogue.
 - **Mode carrière** : argent gagné par les missions, objectifs, collections, maisons, entretien chez soi, hôtels, assurance, entretien, pannes, police, revente.
 - **Bac à sable et circuits** : tout est débloqué, aucune économie.
+- **Dégâts** : ils restent sur le véhicule jusqu'à une réparation choisie par le joueur ; ni une mission, ni une épreuve, ni un rechargement ne les efface.
+- **Assurance** : au devis, le joueur choisit de déclarer ou de payer lui-même ; sans déclaration, pas de malus.
+- **Défi éco** : simple bonus, sans chronomètre, cible tenable avec le véhicule conduit.
+- **Énergie** : carburant à la station, courant à la borne ; une hybride sans prise ne se recharge pas.
 
 ## 4. Règles de jeu
 
@@ -57,6 +61,11 @@ Site statique, sans serveur ni compte. Sauvegarde locale, exportable en fichier.
 - E4. Aucun compteur trafiqué.
 - E5. Un accident dont le joueur n'est pas responsable ne lui coûte rien.
 - E6. On ne verbalise que ce que le joueur peut faire dans le jeu : pas les clignotants, qui n'ont pas de commande.
+- E7. Tout achat d'atelier passe par un devis accepté par le joueur.
+- E8. La fin de la carrière n'arrive que sans argent, sans logement et sans véhicule. Le dernier véhicule ne se vend pas et n'est pas confisqué.
+- E9. Le nombre de véhicules dépend des logements ; sans maison, on est locataire, avec une seule place.
+- E10. Un accident, un remorquage ou un véhicule détruit n'efface jamais une contravention : la police passe d'abord.
+- E11. La police roule avec les mêmes lois physiques que le joueur.
 
 ### Sons
 - S1. Jamais stridents, soufflants ni grésillants, même au nom du réalisme.
@@ -82,6 +91,9 @@ Huit types et trois gammes (`src/pneumatiques.ts`), rapportés au pneu route de 
 - T6. Tout nouvel élément affiché en conduite s'inscrit au contrôle de chevauchement.
 - T7. Cinq langues en plus du français : anglais, allemand, espagnol, italien, portugais.
 - T8. Tout nouveau mécanisme est expliqué dans l'onglet Aide.
+- T9. La qualité d'image se règle seule selon l'appareil ; le choix du joueur passe avant.
+- T10. Chaque préréglage d'image place les curseurs ; le joueur les déplace ensuite. Seul Ultra calcule plus de pixels que l'écran.
+- T11. Un gain de performance est mesuré avant et après, sur le même trajet, et ne change ni l'image ni la conduite. Rien n'est calculé pour ce qui est hors champ, sauf le comportement.
 
 ## 6. Quand une version est prête
 

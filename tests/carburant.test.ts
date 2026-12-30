@@ -80,12 +80,12 @@ function stabilisee(v: Moto | Voiture, kmh: number): number {
 
 test("consommation : chaque véhicule boit selon sa cylindrée, son poids et son allure", () => {
   // [véhicule, 90 km/h, 130 km/h] : fourchettes larges autour des relevés courants
-  const voitures: [string, [number, number], [number, number]][] = [["citadine", [3.8, 5.5], [5.8, 8]], ["mistral", [4.7, 6.3], [6.2, 7.9]], ["gti7", [5.3, 7.5], [7, 9.5]], ["taxi_diesel", [3.6, 5.2], [5, 7]],
-    ["muscle_v8", [9, 14], [11, 16]], ["bronco68", [14, 23], [18, 28]], ["electrique", [11, 17], [17, 24]]];
+  const voitures: [string, [number, number], [number, number]][] = [["citadine", [3.8, 5.5], [5.8, 8]], ["mistral", [4.7, 6.3], [6.2, 7.9]], ["gti7", [5, 7.5], [7, 9.5]], ["taxi_diesel", [3.6, 5.2], [5, 7]],
+    ["muscle_v8", [7.8, 14], [10.5, 16]], ["bronco68", [12, 23], [16, 28]], ["electrique", [11, 17], [17, 24]]];
   for (const [id, a, b] of voitures) for (const [k, [min, max]] of [[90, a], [130, b]] as const) {
     const c = stabilisee(new Voiture(voitureParId(id)), k); assert.ok(c > min && c < max, `${id} à ${k} km/h : ${c.toFixed(1)}`);
   }
-  for (const [id, min, max] of [["mono125", 1.6, 3], ["mesange_mt", 3, 4.6], ["sportive", 4.4, 6.5], ["martinet125", 3.6, 6.5]] as const) {
+  for (const [id, min, max] of [["mono125", 1.6, 3], ["mesange_mt", 2.8, 4.6], ["sportive", 4.1, 6.5], ["martinet125", 3.6, 6.5]] as const) {
     const c = stabilisee(new Moto(motoParId(id)), 90); assert.ok(c > min && c < max, `${id} à 90 km/h : ${c.toFixed(1)}`);
   }
 });

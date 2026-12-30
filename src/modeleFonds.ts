@@ -6,7 +6,8 @@ import * as THREE from "three";
 import { type Etapes, finir, mener } from "./cadence.ts";
 import type { Carte } from "./carte/types.ts";
 import { Atelier, AtelierEtale, type P3, toon } from "./formes.ts";
-import { autosFond, type Fond, fondsDe, KARTING, type Matiere, placesFond, pointFond, tracerKarting, type Rect, solsFond } from "./fondLieux.ts";
+import { etapesBorne } from "./modeleBorne.ts";
+import { autosFond, borneFond, localDe, type Fond, fondsDe, KARTING, type Matiere, placesFond, pointFond, tracerKarting, type Rect, solsFond } from "./fondLieux.ts";
 import { dessinerPicto, GENRES, type GenreLieu } from "./lieux.ts";
 import { t as tr } from "./langues.ts";
 import { BATIR_RELAIS } from "./modeleRelaisFonds.ts";
@@ -519,6 +520,7 @@ export function* etapesFond(f: Fond, carte: Carte): Etapes<THREE.Group> {
     const uv: number[] = [], N = k.panneaux.length; k.panneaux.forEach((_, i) => { const v0 = 1 - (i + 0.98) / N, v1 = 1 - (i + 0.02) / N; uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1); });
     const e = new THREE.BufferGeometry(); e.setAttribute("position", new THREE.Float32BufferAttribute(k.posPan.flat(), 3)); e.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.add(new THREE.Mesh(e, new THREE.MeshBasicMaterial({ map: textureEnseignes(k.panneaux), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })));
   }
+  const b = borneFond(f); if (b) { const m = yield* etapesBorne(b, (x, z) => carte.hauteurSol(x, z)), r = new THREE.Group(), p = localDe(f.l, b.x, b.z); r.position.set(p.x, m.position.y - k.y0, p.z); r.rotation.y = f.l.cap; m.position.set(0, 0, 0); r.add(m); g.add(r); }
   return g;
 }
 

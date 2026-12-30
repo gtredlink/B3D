@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bonusDe, NOMBRE_BONUS } from "../src/bonus.ts";
 import { avecCampagne } from "../src/campagne.ts";
-import { atteindre, type Bilan, carriereNeuve, type Collection, collectionsDe, lireCarriere, OBJECTIFS, RANGS, rangDe, courirBail, MOIS } from "../src/carriere.ts";
+import { atteindre, type Bilan, carriereNeuve, type Collection, collectionsDe, lireCarriere, OBJECTIFS, RANGS, rangDe, courirBail, surprise, MOIS } from "../src/carriere.ts";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { avecFonds } from "../src/fondLieux.ts";
 import { avecFourgons } from "../src/fourgonsAd.ts";
@@ -11,9 +11,10 @@ import { paysDe } from "../src/pays.ts";
 import { electroniqueDe } from "../src/physique/equipements.ts";
 import { VOITURES } from "../src/voitures.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
-import { logementProche, logementsDe, REVENTE_MAISON, SORTES_VENDUES } from "../src/logements.ts";
+import { VARIANTES } from "../src/habitations.ts";
+import { logementProche, logementsDe, REVENTE_MAISON } from "../src/logements.ts";
 
-const RIEN: Bilan = { missions: 0, medailles: 0, routes: 0, vehicules: 1, cote: 9000, maisons: 0, bastides: 0, bonus: 0, economie: 0, pieces: 0, collections: { france: 0, italie: 0, japon: 0, allemagne: 0, anciennes: 0, annees90: 0, electriques: 0, motos: 0 } };
+const RIEN: Bilan = { missions: 0, medailles: 0, routes: 0, vehicules: 1, cote: 9000, maisons: 0, bastides: 0, chateaux: 0, bonus: 0, economie: 0, pieces: 0, collections: { france: 0, italie: 0, japon: 0, allemagne: 0, anciennes: 0, annees90: 0, electriques: 0, motos: 0 } };
 const memoire = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as never; };
 
 test("objectifs : libres, dans n'importe quel ordre, payés une seule fois", () => {
@@ -26,9 +27,9 @@ test("objectifs : libres, dans n'importe quel ordre, payés une seule fois", () 
 
 test("maisons : annonces sur la carte, atteignables, réparties et stables", () => {
   const { graine, id, nom } = MONDES_PRETS[0], d = genererMonde(graine, id, nom), carte = avecCampagne(avecFonds(avecFourgons(construireCarteMonde(d), d), d), d), L = logementsDe(carte);
-  assert.equal(L.length, Object.values(SORTES_VENDUES).reduce((s, x) => s + x.nombre, 1), "les maisons, plus l'appartement"); assert.equal(new Set(L.map((l) => l.id)).size, L.length);
+  assert.equal(L.length, Object.values(VARIANTES).reduce((s, x) => s + x.length, 1), "les maisons, plus l'appartement"); assert.equal(new Set(L.map((l) => l.id)).size, L.length);
   for (const l of L) {
-    assert.ok(l.prix >= 50_000 && l.prix < 800_000, `${l.nom} : ${l.prix}`); assert.equal(logementProche(carte, l.x, l.z), l);
+    assert.ok(l.prix >= 48_000 && l.prix < (l.sorte === "chateau" ? 1_600_000 : 850_000), `${l.nom} : ${l.prix}`); assert.equal(logementProche(carte, l.x, l.z), l);
     assert.ok(L.every((q) => q === l || Math.hypot(q.x - l.x, q.z - l.z) > 400), `${l.nom} trop près d'une autre`);
   }
 });
@@ -59,4 +60,11 @@ test("loyer : une fois par mois de jeu, rappelé avant, et plus rien une fois pr
   const g = new GestionnaireGarage(memoire(), "k"); g.nouvellePartie(70_000); const c = g.carriere, vus: string[] = []; for (let t = 0; t < 2 * MOIS; t += 5) { const e = courirBail(c, 5); if (e) vus.push(e); }
   assert.deepEqual(vus, ["rappel", "du", "rappel", "du"]); assert.ok(g.acheterMaison({ id: "appart:centre", prix: 52_000 }).ok); assert.equal(courirBail(c, 1e6), null);
   assert.equal(lireCarriere({}).bail, undefined, "une partie d'avant ne se voit pas imposer un loyer"); assert.equal(lireCarriere({ bail: 60 }).bail, 60);
+});
+
+test("surprise de fin : une seule fois, jamais avant le dernier objectif, sans doublon du parc", () => {
+  const c = carriereNeuve(); c.faits = OBJECTIFS.slice(1).map((o) => o.id); assert.equal(surprise(c, () => false), null);
+  c.faits.push(OBJECTIFS[0].id); const premier = surprise({ ...c, faits: [...c.faits] }, () => false)!; assert.ok(VOITURES.some((f) => f.id === premier));
+  const id = surprise(c, (q) => q === premier)!; assert.ok(VOITURES.some((f) => f.id === id)); assert.notEqual(id, premier);
+  assert.equal(surprise(lireCarriere(JSON.parse(JSON.stringify(c))), () => false), null); assert.equal(rangDe(c.faits), RANGS[5]);
 });

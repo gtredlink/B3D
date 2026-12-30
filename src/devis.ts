@@ -4,13 +4,14 @@ import { remiser, tarifOrgane, type Tarifs } from "./enseignes.ts";
 import { type Carnet, coutElec, coutEntretien, detailEntretien, type Elec, ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
 import { causePrincipale, coutMoteur, PALIER_REFECTION, PALIER_VOYANT, usureMoteur } from "./surregime.ts";
 import { coutCreve, nomRoue } from "./crevaison.ts";
+import { coutCuve, troubleDe } from "./carburants.ts";
 import { sansChoc } from "./usureChoc.ts";
 import { aPrelever, type Difficulte, type Facture } from "./valeur.ts";
 
 export type Urgence = "maintenant" | "bientot" | "attendre";
 export const URGENCES: Record<Urgence, string> = { maintenant: "À faire maintenant", bientot: "À faire bientôt", attendre: "Peut attendre" };
 export interface LigneDevis {
-  cle: Organe | Elec | "choc" | "moteur" | "creve";
+  cle: Organe | Elec | "choc" | "moteur" | "creve" | "cuve";
   nom: string; etat: string; effet: string;
   piece: number; main: number;
   /** Retiré par le tarif du garage, et pris en charge par l'assurance ou la difficulté. */
@@ -25,6 +26,8 @@ export interface Demande {
   /** Prix neuf du véhicule. */
   neuf: number; genre: "voiture" | "moto";
   facture: Facture; credits: number; difficulte: Difficulte;
+  /** Moteur diesel, et boîtier éthanol monté : jugent le carburant du réservoir. */
+  diesel?: boolean; ethanol?: boolean;
   /** Prix d'un train des pneus montés, s'ils viennent de la boutique. */
   train?: number;
   tarifs: Pick<Tarifs, "reparation" | "entretien" | "organes">;
@@ -61,6 +64,12 @@ export function etablirDevis(d: Demande): LigneDevis[] {
   if (e) {
     const p = coutCreve(e, d.train ?? coutEntretien("pneus", d.neuf), d.genre === "moto", d.neuf), total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, "pneus"));
     l.push({ cle: "creve", nom: e.jante > 0.05 ? "Pneu et jante" : "Pneu crevé", etat: `Roue ${nomRoue(e.roue, d.genre === "moto")}${e.jante > 0.05 ? ", roulée sur la jante" : ""}`, effet: "Tenue de route et freinage très réduits", ...p, remise: total - prix, assurance: 0, prix, urgence: "maintenant" });
+  }
+  const u = d.carnet.cuve, t = troubleDe(u, Boolean(d.diesel), d.ethanol);
+  if (u && !d.electrique && (t || u.mal >= 1)) {
+    // Moteur arrêté : jamais plus que ce que l'on possède, sinon le véhicule resterait bloqué.
+    const p = coutCuve(u, Boolean(d.diesel), d.genre === "moto", d.neuf), total = p.piece + p.main, tarif = remiser(total, d.tarifs.entretien), stop = u.mal >= 1, prix = stop ? Math.min(tarif, Math.max(0, d.credits)) : tarif;
+    l.push({ cle: "cuve", nom: p.injection ? "Vidange du réservoir et injection" : "Vidange du réservoir", etat: `${stop ? "Moteur arrêté" : "Mauvais mélange"} : ${u.faux >= u.e85 || d.ethanol ? d.diesel ? "essence dans un diesel" : "gazole dans un moteur à essence" : "trop d'E85 sans boîtier"}`, effet: p.injection ? "Pompe et injecteurs à remplacer, circuit rincé" : "Réservoir vidé, circuit rincé, filtre neuf", piece: p.piece, main: p.main, remise: total - tarif, assurance: tarif - prix, prix, urgence: "maintenant" });
   }
   for (const k of d.elecs) {
     const e = d.carnet.elec[k]; if (e.mal <= 0 && e.use < 1) continue;

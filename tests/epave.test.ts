@@ -45,7 +45,7 @@ test("remboursement : mieux assuré, mieux remboursé, sans jamais gagner à cas
 
 test("garage : le véhicule détruit disparaît, même le dernier, et le rechargement s'en souvient", () => {
   const s = memoire(), g = new GestionnaireGarage(s); g.nouvellePartie(50_000);
-  g.acheterVehicule("voiture", "puce", 14_300); g.acheterVehicule("moto", "mono125", 3900); g.acheterPiece("voiture", "puce", "freins", 1); g.carnet("voiture", "puce").km = 900;
+  g.acheterMaison({ id: "appart:centre", prix: 0 }); g.acheterVehicule("voiture", "puce", 14_300); g.acheterVehicule("moto", "mono125", 3900); g.acheterPiece("voiture", "puce", "freins", 1); g.carnet("voiture", "puce").km = 900;
   const avant = g.credits, p = reglerPerte({ ...cas, credits: avant }); assert.ok(g.perdreVehicule(p)); assert.ok(!g.perdreVehicule(p), "une seule fois");
   assert.equal(g.credits, avant + p.assurance + p.aide - p.enlevement - p.hopital);
   const h = new GestionnaireGarage(s); assert.deepEqual(h.parc, [{ genre: "moto", id: "mono125" }]); assert.deepEqual(h.perte, p); assert.ok(!s.m.get("b3d.garage.v1")!.includes("voiture:puce"));

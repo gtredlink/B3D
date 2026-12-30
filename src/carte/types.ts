@@ -1,4 +1,5 @@
 /** Contrats communs pour la piste d'essai et le grand monde ouvert procédural. */
+import type { Pelouse } from "./pelouse.ts";
 import type { FeuxNoeud } from "./feux.ts";
 import type { PointsCircuit } from "./circuit.ts";
 import type { ComplementReel } from "./mondeReel.ts";
@@ -11,6 +12,7 @@ import type { LieuTaxi } from "../lieux.ts";
 import type { PointRelais } from "../livraisons.ts";
 import type { Sol } from "../physique/vehicule.ts";
 import type { Station } from "../stations.ts";
+import type { Borne } from "../recharge.ts";
 
 export type SurfaceRoute = "bitume" | "paves" | "gravier" | "terre";
 export type Biome = "mer" | "cote" | "plaine" | "foret" | "canyon" | "montagne" | "neige";
@@ -160,6 +162,8 @@ export interface DonneesMonde {
   routes: TronconRoute[];
   batiments: BatimentMonde[];
   stations: Station[];
+  /** Bornes de recharge en bord de route ; absentes des cartes où les stations ont une prise. */
+  bornes?: Borne[];
   garages: Garage[];
   /** Échangeurs d'autoroute, avec leur numéro de sortie. */
   echangeurs?: { noeud: number; numero: string; bretelles: string[] }[];
@@ -237,6 +241,8 @@ export interface Carte {
   readonly longueurTotale: number;
   readonly estPiste: boolean;
   readonly stations: readonly Station[];
+  /** Bornes de recharge : bord de route et parkings des lieux. */
+  readonly bornes?: readonly Borne[];
   readonly garages: readonly Garage[];
   readonly concessions?: readonly Concession[];
   readonly parcs?: readonly Parc[];
@@ -275,6 +281,10 @@ export interface Carte {
   lireBiome?(x: number, z: number): Biome;
   /** Distance (m) au bord revêtu de la route au sol la plus proche, négative sur la chaussée ; Infinity au-delà de ~45 m. */
   bordRoute?(x: number, z: number, saufRouteId?: string): number;
+  /** Vrai sur le plateau de Port-Azur : le terrain rendu y passe sous la dalle, le sol visible est `hauteurSol`. */
+  surPlateauVille?(x: number, z: number): boolean;
+  /** Herbe du bord de ce plateau. */
+  pelouseVille?(): Pelouse;
   /** Altitude d'un sommet du terrain rendu : sol physique, abaissé sous les chaussées et l'esplanade. */
   hauteurTerrainRendu?(x: number, z: number, maille?: number): number;
   /** Zone glissante : centre de la grande carte, numéro qui change quand la zone glisse, et suite pas encore là. */

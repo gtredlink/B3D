@@ -68,9 +68,16 @@ export function poserQuai(carte: Carte, r: TronconRoute, sens: Sens, s: number, 
   const id = `${r.id}:${Math.round(s)}:${sens}`; return { id, nom, genre, zone: r.zone, route: r.id, s, sens, ...q0, biome: carte.lireBiome?.(q0.x, q0.z) ?? "plaine", urbain: ville, variante: hacher(id) % 4 };
 }
 
+const emprises = new WeakMap<TronconRoute, readonly [number, number, number, number]>();
+/** Distance (m) d'un point au rectangle qui contient une route : évite d'en relire tous les points. */
+function hors(r: TronconRoute, l: { x: number; z: number }): number {
+  let e = emprises.get(r);
+  if (!e) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const p of r.points) { a = Math.min(a, p.x); b = Math.min(b, p.z); c = Math.max(c, p.x); d = Math.max(d, p.z); } emprises.set(r, (e = [a, b, c, d])); }
+  return Math.hypot(Math.max(e[0] - l.x, 0, l.x - e[2]), Math.max(e[1] - l.z, 0, l.z - e[3]));
+}
 /** Quais d'un lieu, dans chaque sens : l'abscisse libre la plus proche du lieu, sur sa propre route. */
 export function quaisDe(carte: Carte, l: LieuTaxi): Quai[] {
-  let r: TronconRoute | null = null, s0 = 0, d = 60; for (const q of carte.routes) if (desservable(q) && q.niveau === 0) for (const p of q.points) { const e = Math.hypot(p.x - l.x, p.z - l.z); if (e < d) { d = e; r = q; s0 = p.s - q.points[0].s; } }
+  let r: TronconRoute | null = null, s0 = 0, d = 60; for (const q of carte.routes) if (desservable(q) && q.niveau === 0 && !(hors(q, l) >= d)) for (const p of q.points) { const e = Math.hypot(p.x - l.x, p.z - l.z); if (e < d) { d = e; r = q; s0 = p.s - q.points[0].s; } }
   if (!r) return []; const out: Quai[] = [];
   for (const sens of [1, -1] as Sens[]) for (let k = 0; k < 60; k++) { const q = poserQuai(carte, r, sens, s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 9, l.nom, l.genre); if (q) { out.push(q); break; } }
   return out;
@@ -79,6 +86,8 @@ export function quaisDe(carte: Carte, l: LieuTaxi): Quai[] {
 // --- Trajets : un bus ne fait pas demi-tour. Le graphe se parcourt donc par (tronçon, sens).
 export interface Bout { route: number; sens: Sens; s0: number; s1: number }
 export interface Trajet { bouts: Bout[]; longueur: number; /** Durée (s) à allure tranquille. */ duree: number }
+/** Tronçon pris dans un sens, coût pour l'atteindre (s) et tronçon d'avant. */
+interface Etat { route: number; sens: Sens; cout: number; de: Etat | null }
 export class ReseauBus {
   readonly routes: readonly TronconRoute[]; private rang = new Map<string, number>(); private depuis = new Map<number, { route: number; sens: Sens }[]>();
   constructor(routes: readonly TronconRoute[]) {
@@ -86,15 +95,16 @@ export class ReseauBus {
     routes.forEach((r, i) => { this.rang.set(r.id, i); if (!desservable(r) || r.noeudDepart === undefined || r.noeudArrivee === undefined) return; const mettre = (n: number, sens: Sens) => (this.depuis.get(n) ?? this.depuis.set(n, []).get(n)!).push({ route: i, sens }); mettre(r.noeudDepart, 1); if (!r.sensUnique) mettre(r.noeudArrivee, -1); });
   }
   private temps(i: number, l: number) { return l / ((Math.min(90, this.routes[i].vitesseMax) / 3.6) * 0.68); }
-  private bout(i: number, sens: Sens, fin: boolean) { const P = this.routes[i].points, p = (sens > 0) === fin ? P[P.length - 1] : P[0]; return { x: p.tx * sens, z: p.tz * sens }; }
-  /** Plus court trajet du quai `a` au premier venu des quais `vers`, sans demi-tour. */
-  aller(a: Quai, vers: readonly Quai[]): { quai: Quai; trajet: Trajet } | null {
-    const ra = this.rang.get(a.route)!, La = long(this.routes[ra]), but = vers.map((q) => ({ q, i: this.rang.get(q.route)! }));
-    interface Etat { route: number; sens: Sens; cout: number; de: Etat | null }
+  private bouts = new Map<number, { x: number; z: number }>();
+  private bout(i: number, sens: Sens, fin: boolean) { const k = i * 4 + (sens > 0 ? 2 : 0) + (fin ? 1 : 0); let b = this.bouts.get(k); if (!b) this.bouts.set(k, (b = this.calculerBout(i, sens, fin))); return b; }
+  private calculerBout(i: number, sens: Sens, fin: boolean) { const P = this.routes[i].points, p = (sens > 0) === fin ? P[P.length - 1] : P[0]; return { x: p.tx * sens, z: p.tz * sens }; }
+  private atteints = new WeakMap<Quai, Etat[]>();
+  /** Tout ce qu'un bus parti du quai `a` peut atteindre, du plus proche au plus lointain. Gardé : la préparation des lignes repart cent fois des mêmes quais. */
+  private explorer(a: Quai): Etat[] {
+    const deja = this.atteints.get(a); if (deja) return deja;
+    const ra = this.rang.get(a.route)!, La = long(this.routes[ra]), ordre: Etat[] = [];
     // `ouverts` : ce qui reste à examiner, dans le même ordre ; les états finis n'y sont plus relus.
-    const etats = new Map<number, Etat>(), ouverts = new Map<number, Etat>(), cle = (i: number, s: Sens) => i * 2 + (s < 0 ? 1 : 0); let mieux: { quai: Quai; cout: number; de: Etat | null } | null = null;
-    const viser = (cout: number, i: number, sens: Sens, de: Etat | null, s: number) => { for (const { q, i: k } of but) if (k === i && q.sens === sens) { const reste = sens > 0 ? q.s - s : s - q.s; if (reste < 40) continue; const c = cout + this.temps(i, reste); if (!mieux || c < mieux.cout) mieux = { quai: q, cout: c, de }; } };
-    viser(0, ra, a.sens, null, a.s);
+    const etats = new Map<number, Etat>(), ouverts = new Map<number, Etat>(), cle = (i: number, s: Sens) => i * 2 + (s < 0 ? 1 : 0);
     const ouvrir = (n: number, cout: number, de: Etat | null, sortie: { x: number; z: number }, vientDe: number) => {
       for (const { route, sens } of this.depuis.get(n) ?? []) {
         const e = this.bout(route, sens, false), droit = sortie.x * e.x + sortie.z * e.z; if (route === vientDe && droit < 0) continue;
@@ -107,8 +117,20 @@ export class ReseauBus {
     const r0 = this.routes[ra]; ouvrir(a.sens > 0 ? r0.noeudArrivee! : r0.noeudDepart!, this.temps(ra, a.sens > 0 ? La - a.s : a.s), null, this.bout(ra, a.sens, true), ra);
     for (;;) {
       let e: Etat | null = null; for (const x of ouverts.values()) if (!e || x.cout < e.cout) e = x;
-      if (!e || (mieux && e.cout >= (mieux as { cout: number }).cout)) break; ouverts.delete(cle(e.route, e.sens)); const r = this.routes[e.route], L = long(r);
-      viser(e.cout, e.route, e.sens, e, e.sens > 0 ? 0 : L); ouvrir(e.sens > 0 ? r.noeudArrivee! : r.noeudDepart!, e.cout + this.temps(e.route, L), e, this.bout(e.route, e.sens, true), e.route);
+      if (!e) break; ouverts.delete(cle(e.route, e.sens)); ordre.push(e); const r = this.routes[e.route];
+      ouvrir(e.sens > 0 ? r.noeudArrivee! : r.noeudDepart!, e.cout + this.temps(e.route, long(r)), e, this.bout(e.route, e.sens, true), e.route);
+    }
+    this.atteints.set(a, ordre); return ordre;
+  }
+  /** Plus court trajet du quai `a` au premier venu des quais `vers`, sans demi-tour. */
+  aller(a: Quai, vers: readonly Quai[]): { quai: Quai; trajet: Trajet } | null {
+    const ra = this.rang.get(a.route)!, La = long(this.routes[ra]), but = vers.map((q) => ({ q, i: this.rang.get(q.route)! }));
+    let mieux: { quai: Quai; cout: number; de: Etat | null } | null = null;
+    const viser = (cout: number, i: number, sens: Sens, de: Etat | null, s: number) => { for (const { q, i: k } of but) if (k === i && q.sens === sens) { const reste = sens > 0 ? q.s - s : s - q.s; if (reste < 40) continue; const c = cout + this.temps(i, reste); if (!mieux || c < mieux.cout) mieux = { quai: q, cout: c, de }; } };
+    viser(0, ra, a.sens, null, a.s);
+    for (const e of this.explorer(a)) {
+      if (mieux && e.cout >= (mieux as { cout: number }).cout) break;
+      viser(e.cout, e.route, e.sens, e, e.sens > 0 ? 0 : long(this.routes[e.route]));
     }
     const m = mieux as { quai: Quai; cout: number; de: Etat | null } | null; if (!m) return null;
     const q = m.quai, bouts: Bout[] = []; let e = m.de;
@@ -134,18 +156,18 @@ const ETAPE_LONGUE = 1500;
 type Lieu = LieuTaxi; const vol = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Enchaîne les lieux dans l'ordre, en choisissant à chaque fois le bon côté de la rue ; puis des arrêts de bord de route sur les longues étapes. */
-function tracer(carte: Carte, res: ReseauBus, quais: (l: Lieu) => Quai[], lieux: readonly Lieu[]): Arret[] | null {
+function* tracer(carte: Carte, res: ReseauBus, quais: (l: Lieu) => Quai[], lieux: readonly Lieu[]): Generator<void, Arret[] | null> {
   let mieux: Arret[] | null = null, cout = Infinity;
   for (const depart of quais(lieux[0])) {
     const l: Arret[] = [{ quai: depart, trajet: null }]; let c = 0, ok = true;
-    for (const but of lieux.slice(1)) { const t = res.aller(l[l.length - 1].quai, quais(but)); if (!t) { ok = false; break; } l.push(t); c += t.trajet.duree; }
+    for (const but of lieux.slice(1)) { yield; const t = res.aller(l[l.length - 1].quai, quais(but)); if (!t) { ok = false; break; } l.push(t); c += t.trajet.duree; }
     if (ok && c < cout) { cout = c; mieux = l; }
   }
   if (!mieux) return null; const l: Arret[] = mieux;
   while (l.length < MAX_ARRETS) {
     const rangs = l.map((_, i) => i).filter((i) => (l[i].trajet?.longueur ?? 0) > ETAPE_LONGUE).sort((a, b) => l[b].trajet!.longueur - l[a].trajet!.longueur); let fait = false;
     for (const i of rangs) {
-      const q = intermediaire(carte, res, l[i].trajet!), a = q && res.aller(l[i - 1].quai, [q]), b = q && res.aller(q, [l[i].quai]); if (!q || !a || !b || a.trajet.longueur + b.trajet.longueur > l[i].trajet!.longueur + 30) continue;
+      yield; const q = intermediaire(carte, res, l[i].trajet!), a = q && res.aller(l[i - 1].quai, [q]), b = q && res.aller(q, [l[i].quai]); if (!q || !a || !b || a.trajet.longueur + b.trajet.longueur > l[i].trajet!.longueur + 30) continue;
       l.splice(i, 1, a, b); fait = true; break;
     }
     if (!fait) break;
@@ -183,7 +205,7 @@ function* desservir(res: ReseauBus, quais: (l: Lieu) => Quai[], lieux: readonly 
   const memo = new Map<string, number>(), route = (p: Lieu, q: Lieu) => { const k = `${p.id}>${q.id}`; let d = memo.get(k); if (d === undefined) memo.set(k, (d = Math.min(...quais(p).map((x) => res.aller(x, quais(q))?.trajet.longueur ?? Infinity)))); return d; }, l = [a, b];
   while (l.length < max) {
     let mieux = detour, k = 0, choix: Lieu | null = null;
-    for (const q of lieux) { yield; if (!l.includes(q) && l.every((o) => vol(o, q) > 330)) for (let i = 1; i < l.length; i++) { const e = route(l[i - 1], q) + route(q, l[i]) - route(l[i - 1], l[i]); if (e < mieux) { mieux = e; k = i; choix = q; } } }
+    for (const q of lieux) { yield; if (!l.includes(q) && l.every((o) => vol(o, q) > 330)) for (let i = 1; i < l.length; i++) { if (i > 1) yield; const e = route(l[i - 1], q) + route(q, l[i]) - route(l[i - 1], l[i]); if (e < mieux) { mieux = e; k = i; choix = q; } } }
     if (!choix) break; l.splice(k, 0, choix);
   }
   return l;
@@ -195,8 +217,9 @@ export function lignesDe(carte: Carte, res = new ReseauBus(carte.routes)): Ligne
 export function* preparerLignes(carte: Carte, res: ReseauBus): Generator<void, Ligne[]> {
   const cache = new Map<Lieu, Quai[]>(), quais = (l: Lieu) => cache.get(l) ?? cache.set(l, quaisDe(carte, l)).get(l)!, lieux: Lieu[] = [], out: Ligne[] = []; for (const l of carte.lieux) { if (quais(l).length) lieux.push(l); yield; }
   const proche = (de: { x: number; z: number }, l: readonly Lieu[]) => [...l].sort((a, b) => vol(a, de) - vol(b, de))[0] as Lieu | undefined, genre = (...g: GenreLieu[]) => lieux.filter((l) => g.includes(l.genre));
-  const ajouter = (o: Omit<Ligne, "arrets" | "longueur">, essais: Lieu[][]) => {
-    const l = essais.filter((e) => e.length > 1).map((e) => tracer(carte, res, quais, e)).filter((a): a is Arret[] => a !== null && a.length >= MIN_ARRETS).map((arrets) => ({ arrets, longueur: arrets.reduce((n, a) => n + (a.trajet?.longueur ?? 0), 0) })).sort((a, b) => a.longueur - b.longueur)[0];
+  const ajouter = function* (o: Omit<Ligne, "arrets" | "longueur">, essais: Lieu[][]): Generator<void, void> {
+    const traces: (Arret[] | null)[] = []; for (const e of essais) if (e.length > 1) traces.push(yield* tracer(carte, res, quais, e));
+    const l = traces.filter((a): a is Arret[] => a !== null && a.length >= MIN_ARRETS).map((arrets) => ({ arrets, longueur: arrets.reduce((n, a) => n + (a.trajet?.longueur ?? 0), 0) })).sort((a, b) => a.longueur - b.longueur)[0];
     if (!l) return;
     // Deux arrêts d'une même route : le plus bas et le plus haut, pour que l'aller et le retour portent les mêmes noms.
     for (const a of l.arrets) { const b = l.arrets.find((x) => x !== a && x.quai.nom === a.quai.nom); if (!b) continue; const haut = carte.hauteurSol(a.quai.x, a.quai.z) > carte.hauteurSol(b.quai.x, b.quai.z), nom = a.quai.nom; a.quai.nom = `${nom} (${haut ? "haut" : "bas"})`; b.quai.nom = `${nom} (${haut ? "bas" : "haut"})`; }
@@ -204,19 +227,19 @@ export function* preparerLignes(carte: Carte, res: ReseauBus): Generator<void, L
   };
   const gare = genre("gare")[0]; if (!gare) return out;
   const ville = lieux.filter((l) => vol(l, gare) < 1700 && quais(l).some((q) => q.urbain));
-  ajouter({ id: "ville", numero: "1", nom: "Tour de ville", teinte: 0x2f7de0, scolaire: null, vehicule: "citybus" }, [boucle(ville, gare, MAX_ARRETS, false), boucle(ville, gare, MAX_ARRETS, true)]);
+  yield* ajouter({ id: "ville", numero: "1", nom: "Tour de ville", teinte: 0x2f7de0, scolaire: null, vehicule: "citybus" }, [boucle(ville, gare, MAX_ARRETS, false), boucle(ville, gare, MAX_ARRETS, true)]);
   const plage = proche(gare, genre("plage"));
-  if (plage) { const c = yield* desservir(res, quais, lieux, gare, plage, 6, 900); ajouter({ id: "plage", numero: "2", nom: "Gare et plages", teinte: 0x12a08f, scolaire: null, vehicule: "citybus" }, [c]); ajouter({ id: "plage-retour", numero: "2", nom: "Plages et gare", teinte: 0x12a08f, scolaire: null, vehicule: "citybus" }, [[...c].reverse()]); }
+  if (plage) { const c = yield* desservir(res, quais, lieux, gare, plage, 6, 900); yield* ajouter({ id: "plage", numero: "2", nom: "Gare et plages", teinte: 0x12a08f, scolaire: null, vehicule: "citybus" }, [c]); yield* ajouter({ id: "plage-retour", numero: "2", nom: "Plages et gare", teinte: 0x12a08f, scolaire: null, vehicule: "citybus" }, [[...c].reverse()]); }
   // Une ligne par bourg : le bord de mer porte le numéro 4, les villages gardent le 3.
   const mairies = genre("mairie").filter((l) => vol(l, gare) > 2500), mer = mairies.find((l) => l.id.startsWith("lieu-mer-"));
   for (const [mairie, id, numero, aller, retour, teinte] of [[proche(gare, mairies.filter((l) => l !== mer)), "villages", "3", "Ville et villages", "Villages et ville", 0xe07b2a], [mer, "corniche", "4", "Port-Mimosa et corniche", "Corniche et Port-Mimosa", 0xb0478e]] as const) {
     if (!mairie) continue;
     const v = lieux.filter((l) => vol(l, mairie) < 2700 && vol(l, gare) > 2500), l: Lieu[][] = [];
     for (const b of v) if (b !== mairie && vol(b, mairie) > 900) { const e = yield* desservir(res, quais, v, mairie, b, 7, 2600); if (e.length >= Math.min(MIN_ARRETS - 1, v.length)) l.push(e); }
-    ajouter({ id, numero, nom: aller, teinte, scolaire: null, vehicule: "citybus" }, l); ajouter({ id: `${id}-retour`, numero, nom: retour, teinte, scolaire: null, vehicule: "citybus" }, l.map((e) => [...e].reverse()));
+    yield* ajouter({ id, numero, nom: aller, teinte, scolaire: null, vehicule: "citybus" }, l); yield* ajouter({ id: `${id}-retour`, numero, nom: retour, teinte, scolaire: null, vehicule: "citybus" }, l.map((e) => [...e].reverse()));
   }
   const ecole = genre("ecole")[0], bout = ecole && proche(ecole, genre("quartier").filter((l) => vol(l, ecole) > 900));
-  if (ecole && bout) { const c = yield* desservir(res, quais, lieux, bout, ecole, 7, 900); ajouter({ id: "ecole-matin", numero: "S", nom: "Ramassage scolaire", teinte: 0xf2b632, scolaire: "matin", vehicule: "carscolaire" }, [c]); ajouter({ id: "ecole-soir", numero: "S", nom: "Retour de l'école", teinte: 0xf2b632, scolaire: "soir", vehicule: "carscolaire" }, [[...c].reverse()]); }
+  if (ecole && bout) { const c = yield* desservir(res, quais, lieux, bout, ecole, 7, 900); yield* ajouter({ id: "ecole-matin", numero: "S", nom: "Ramassage scolaire", teinte: 0xf2b632, scolaire: "matin", vehicule: "carscolaire" }, [c]); yield* ajouter({ id: "ecole-soir", numero: "S", nom: "Retour de l'école", teinte: 0xf2b632, scolaire: "soir", vehicule: "carscolaire" }, [[...c].reverse()]); }
   return out;
 }
 

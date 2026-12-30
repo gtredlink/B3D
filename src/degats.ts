@@ -115,6 +115,22 @@ export const creerDegats = (): EtatDegats => ({
   vitres: creerVitres(),
 });
 
+/** Copie à enregistrer, ou rien si le véhicule est intact. */
+export const garderDegats = (e: EtatDegats): EtatDegats | undefined =>
+  e.total > 0.001 || e.moteurCasse || e.feuxCasses || e.roues.some((r) => r > 0) || Object.values(e.vitres).some((x) => typeof x === "number" && x > 0) ? structuredClone(e) : undefined;
+/** Remet dans `e` un état enregistré, champ par champ : une valeur absente ou abîmée vaut « intact ». */
+export function reprendreDegats(e: EtatDegats, garde: unknown) {
+  const lire = (cible: Record<string, unknown>, vu: unknown) => {
+    if (!vu || typeof vu !== "object") return;
+    for (const [k, x] of Object.entries(cible)) {
+      const y = Object.hasOwn(vu, k) ? (vu as Record<string, unknown>)[k] : undefined;
+      if (x && typeof x === "object") lire(x as Record<string, unknown>, y);
+      else if (typeof y === typeof x && (typeof y !== "number" || Number.isFinite(y))) cible[k] = y;
+    }
+  };
+  reparerDegats(e); e.tiers = 0; lire(e as unknown as Record<string, unknown>, garde);
+}
+
 export function reparerDegats(e: EtatDegats) {
   e.tiers = 0;
   e.total = e.avant = e.arriere = e.gauche = e.droite = 0;

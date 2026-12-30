@@ -81,6 +81,8 @@ interface Bout { cle: string; y: number; p: [number, number] }
 interface Piece { f: any; tuile: string; pts: [number, number, number][]; a?: Bout; b?: Bout }
 const NATURES = new Set(["Route à 1 chaussée", "Route à 2 chaussées", "Rond-point", "Type autoroutier", "Bretelle", "Route empierrée"]);
 const roulable = (p: any) => NATURES.has(p.nature) && p.etat_de_l_objet === "En service" && !p.fictif && +p.importance <= 5 && ["Libre", "A péage"].includes(p.acces_vehicule_leger) && p.sens_de_circulation !== "Sans objet";
+/** Chaussée d'autoroute à elle seule, à sens unique ; plus étroite, c'est une bretelle. */
+const chaussee = (e: Arc) => e.imp === 1 && e.uni && e.voies >= 2 && e.larg >= 6;
 const estDouble = (p: any) => p.nature === "Route à 2 chaussées" || p.nature === "Type autoroutier";
 /**
  * Partage des tronçons entre tuiles, en coordonnées absolues. Un carrefour appartient à la tuile qui le contient, un rond-point à celle
@@ -192,6 +194,8 @@ export function preparer(b: Brut) {
     const t = borne((s - l) / (dist(e.pts[i], e.pts[i + 1]) || 1), 0, 1), q = e.pts[i].map((v, j) => v + (e.pts[i + 1][j] - v) * t) as [number, number, number], n = N.push({ x: q[0], z: q[1], y: 0, rayon: 0 }) - 1;
     E.push({ ...e, a: n, pts: [q, ...e.pts.slice(i + 1).map((p) => [...p] as [number, number, number])], cle: e.cle + "b" }); e.b = n; e.pts = [...e.pts.slice(0, i + 1), [...q]]; return n;
   };
+  /** Deux chaussées opposées d'une même route : leurs demi-largeurs et un terre-plein ordinaire les séparent, davantage à trois voies qu'à deux. */
+  const ecartMax = (e: Arc, f: Arc) => Math.max(19, (e.larg + f.larg) / 2 + 9);
   /** Double sens à partir de deux sens uniques opposés entre les mêmes nœuds, ou doublon supprimé. */
   const fusionner = (sepMax: number) => {
     const m = new Map<string, Arc[]>(); for (const e of vifs()) { const k = Math.min(e.a, e.b) + "," + Math.max(e.a, e.b), l = m.get(k); if (l) l.push(e); else m.set(k, [e]); }
@@ -199,12 +203,12 @@ export function preparer(b: Brut) {
     for (const l of m.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
       const e = l[i], f = l[j]; if (e.mort || f.mort || e.niv !== f.niv) continue;
       const A = reechantillonner(e.pts, 24), F = reechantillonner(f.a === e.a ? f.pts : [...f.pts].reverse(), 24); let sep = 0, moy = 0; A.forEach((q, k) => { const d = Math.min(projeter(F, q[0], q[1]).d, dist(q, F[k])); sep = Math.max(sep, d); moy += d / 25; });
-      const petit = Math.max(longueur(e.pts), longueur(f.pts)) < 70; if (sep > (e.double && f.double ? sepMax : petit ? 17 : 11)) continue;
+      const petit = Math.max(longueur(e.pts), longueur(f.pts)) < 70; if (sep > (e.double && f.double ? Math.max(sepMax, ecartMax(e, f) + 3) : petit ? 17 : 11)) continue;
       nb++; f.mort = true;
       if (e.uni && f.uni && f.a !== e.a) {
         const large = Math.min(e.voies, f.voies) >= 2 || Math.min(e.larg, f.larg) >= 6.9;
         e.pts = A.map((q, k) => q.map((v, c) => (v + F[k][c]) / 2) as [number, number, number]); e.uni = false; e.voies = e.double && large ? 4 : 2;
-        e.larg = e.voies === 4 ? Math.max(14, e.larg + f.larg + borne(moy - (e.larg + f.larg) / 2, 0, 3)) : borne(e.larg + f.larg, 6.5, 9); if (e.voies === 4 && moy > 9) e.terrePlein = true;
+        e.larg = e.voies === 4 ? Math.max(14, e.larg + f.larg + borne(moy - (e.larg + f.larg) / 2, 0, 3)) : borne(e.larg + f.larg, 6.5, 9); if (e.voies === 4 && (e.imp === 1 || moy > 9)) e.terrePlein = true; // autoroute : toujours, même là où les deux tracés se pincent sur un nœud
         e.nom ||= f.nom; e.cle = [e.cle, f.cle].sort()[0];
       } else { e.uni = e.uni && f.uni; e.larg = Math.max(e.larg, f.larg); if (!e.uni) e.voies = Math.max(2, e.voies); }
     }
@@ -234,7 +238,7 @@ export function preparer(b: Brut) {
       const P = N[n]; if (P.mort || (seule && P.bord)) continue; const miens = inc[n].filter((e) => e.double && e.uni); if (!miens.length || miens.some((e) => vifs().some((f) => f !== e && f.a === e.b && f.b === e.a && f.uni))) continue;
       const m = miens[0], bout = m.a === n ? [m.pts[1], m.pts[0]] : [m.pts[m.pts.length - 1], m.pts[m.pts.length - 2]], ux = bout[0][0] - bout[1][0], uz = bout[0][1] - bout[1][1];
       let mieux: { e: Arc; s: number; d: number } | null = null;
-      for (const f of dbl) { if (f.mort || f.a === n || f.b === n || f.niv !== m.niv) continue; const q = projeter(f.pts, P.x, P.z); if (q.d > 19 || (q.tx * ux + q.tz * uz) / (Math.hypot(q.tx, q.tz) * Math.hypot(ux, uz)) > -0.8) continue; if (!mieux || q.d < mieux.d) mieux = { e: f, s: q.s, d: q.d }; }
+      for (const f of dbl) { if (f.mort || f.a === n || f.b === n || f.niv !== m.niv) continue; const q = projeter(f.pts, P.x, P.z); if (q.d > ecartMax(m, f) || (q.tx * ux + q.tz * uz) / (Math.hypot(q.tx, q.tz) * Math.hypot(ux, uz)) > -0.8) continue; if (!mieux || q.d < mieux.d) mieux = { e: f, s: q.s, d: q.d }; }
       if (!mieux) continue; const L = longueur(mieux.e.pts); if (seule && N[mieux.s < 9 ? mieux.e.a : L - mieux.s < 9 ? mieux.e.b : n].bord) continue;
       if (mieux.s < 9) liens.push([n, mieux.e.a]); else if (L - mieux.s < 9) liens.push([n, mieux.e.b]); else liens.push([n, couper(mieux.e, mieux.s)]);
     }
@@ -254,7 +258,7 @@ export function preparer(b: Brut) {
       const [p, s] = e.b === n && (!e.uni || f.a === n) ? [e, f] : f.b === n ? [f, e] : [e, f], P = p.b === n ? p.pts : [...p.pts].reverse(), S = s.a === n ? s.pts : [...s.pts].reverse(), a = p.b === n ? p.a : p.b, z = s.a === n ? s.b : s.a, lp = longueur(P), ls = longueur(S), gros = lp >= ls ? p : s;
       if (a === z && lp + ls < 90) continue;
       e.mort = f.mort = true; N[n].mort = true;
-      const u: Arc = { ...gros, mort: false, a, b: z, pts: [...P, ...S.slice(1)], larg: (p.larg * lp + s.larg * ls) / (lp + ls), imp: Math.min(p.imp, s.imp), nom: gros.nom || p.nom || s.nom, ref: gros.ref || p.ref || s.ref, cle: [p.cle, s.cle].sort()[0], double: p.double && s.double, terrePlein: p.terrePlein && s.terrePlein };
+      const u: Arc = { ...gros, mort: false, a, b: z, pts: [...P, ...S.slice(1)], larg: (p.larg * lp + s.larg * ls) / (lp + ls), imp: Math.min(p.imp, s.imp), nom: gros.nom || p.nom || s.nom, ref: gros.ref || p.ref || s.ref, cle: [p.cle, s.cle].sort()[0], double: p.double && s.double, terrePlein: (p.terrePlein ? lp : 0) + (s.terrePlein ? ls : 0) > (lp + ls) / 2 };
       E.push(u); for (const k of [a, z]) { inc[k] = inc[k].filter((q) => q !== e && q !== f); inc[k].push(u); }
       if (N[n].feux) N[a].feux = N[a].feux || inc[a].length > 2;
     }
@@ -263,10 +267,19 @@ export function preparer(b: Brut) {
   marquerPonts(); absorberAnneaux(); courts(13); elaguer(75); joindre(); marquerPonts();
   /** Direction d'un bras à une quinzaine de mètres du nœud. */
   const direction = (e: Arc, n: number): P => { const p = e.a === n ? e.pts : [...e.pts].reverse(), c = N[n]; let q = p[p.length - 1]; for (let i = 1; i < p.length; i++) if (dist(p[i], [c.x, c.z]) > 15) { const u = p[i - 1], d0 = dist(u, [c.x, c.z]), d1 = dist(p[i], [c.x, c.z]), t = borne((15 - d0) / (d1 - d0 || 1), 0, 1); q = [u[0] + (p[i][0] - u[0]) * t, u[1] + (p[i][1] - u[1]) * t, 0]; break; } const l = dist(q, [c.x, c.z]) || 1; return [(q[0] - c.x) / l, (q[1] - c.z) / l]; };
+  /**
+   * Pleine voie : l'axe rapide (à terre-plein, ou une chaussée d'autoroute à part) file tout droit, le reste n'est que bretelles à sens unique,
+   * ou n'importe quoi sur une autoroute à terre-plein. Ni plateau, ni coupure.
+   */
+  const pleineVoie = (i: number, bras: readonly Arc[], rapide: (e: Arc) => boolean) => {
+    if (N[i].anneau || bras.length < 3) return false; const axe = bras.filter((e) => (e.terrePlein && rapide(e)) || chaussee(e)), tp = axe.filter((e) => e.terrePlein);
+    if (!axe.some((e) => axe.some((f) => { const u = direction(e, i), v = direction(f, i); return e !== f && u[0] * v[0] + u[1] * v[1] < -0.85; }))) return false;
+    return bras.every((e) => axe.includes(e) || e.uni || (tp.length === 2 && tp.every((a) => a.imp === 1)));
+  };
   const rayons = () => {
     const inc = incidents();
     N.forEach((n, i) => {
-      if (n.mort) return; if ((seule && n.bord) || n.haut) { n.rayon = 0; return; } const bras = inc[i].map((e) => ({ e, d: direction(e, i) })), nb = bras.length;
+      if (n.mort) return; if ((seule && n.bord) || n.haut || pleineVoie(i, inc[i], (e) => e.imp === 1)) { n.rayon = 0; return; } const bras = inc[i].map((e) => ({ e, d: direction(e, i) })), nb = bras.length;
       if (nb < 3 && !n.anneau) { n.rayon = 0; return; }
       let r = 0;
       for (let k = 0; k < nb; k++) for (let j = 0; j < nb; j++) if (j !== k) { const A = bras[k], B = bras[j], c = A.d[0] * B.d[0] + A.d[1] * B.d[1], s = Math.sqrt(Math.max(0, 1 - c * c)); if (c > -0.5) r = Math.max(r, ((A.e.larg / 2) * c + B.e.larg / 2) / Math.max(0.12, s)); r = Math.max(r, B.e.larg / 2); }
@@ -300,7 +313,7 @@ export function preparer(b: Brut) {
       // Tuile seule : on suppose qu'on peut entrer et sortir par toute couture.
       const dehors = -1, principal = (e: Arc) => seule || vu[e.a] === ordre[0].i; if (seule) for (const n of new Set(vifs().flatMap((e) => [e.a, e.b]))) if (N[n].bord) for (const m of [suit, vient]) { mettre(m, n, dehors); mettre(m, dehors, n); }
       const centre = suit.has(dehors) ? dehors : (vifs().filter((e) => principal(e) && !e.uni).sort((p, q) => p.imp - q.imp)[0] ?? vifs()[0]).a, S = depuis(suit, centre), V = depuis(vient, centre); let nb = 0;
-      for (const e of vifs()) if (e.uni && !e.piste && principal(e) && !(S.has(e.a) && V.has(e.a) && S.has(e.b) && V.has(e.b))) { e.uni = false; e.voies = Math.max(2, e.voies); e.larg = Math.max(5.5, e.larg); nb++; }
+      for (const e of vifs()) if (e.uni && !e.piste && !chaussee(e) && principal(e) && !(S.has(e.a) && V.has(e.a) && S.has(e.b) && V.has(e.b))) { e.uni = false; e.voies = Math.max(2, e.voies); e.larg = Math.max(5.5, e.larg); nb++; }
       rendus += nb; if (!nb) break;
     }
     rapport.sensUniquesOuverts = rendus;
@@ -381,6 +394,30 @@ export function preparer(b: Brut) {
   }
   rapport.associationOsm = `${((100 * lies) / total).toFixed(1)} % du linéaire`;
 
+  // Une 2×2 voies garde son terre-plein : un morceau douteux entre deux morceaux qui en ont un, dans le même axe, en a un aussi.
+  {
+    const inc = incidents(), suite = (e: Arc, n: number) => { const d = direction(e, n); return inc[n].find((f) => { if (f === e || !f.terrePlein) return false; const g = direction(f, n); return d[0] * g[0] + d[1] * g[1] < -0.85; }); };
+    for (let t = 0; t < 4; t++) { let nb = 0; for (const e of vifs()) { if (e.terrePlein || e.uni || e.voies < 4 || !e.double || e.anneau || longueur(e.pts) > 500) continue; const A = suite(e, e.a), B = suite(e, e.b); if ((A && B) || (A && seule && N[e.b].bord) || (B && seule && N[e.a].bord)) { e.terrePlein = true; e.ville = false; nb++; } } if (!nb) break; }
+    N.forEach((n, i) => { if (!n.mort && n.rayon && pleineVoie(i, inc[i], (e) => e.imp === 1 || e.v >= 90)) n.rayon = 0; });
+  }
+  // Deux chaussées moyennées morceau par morceau : leur axe commun fait de petits crochets aux nœuds. L'axe entier est lissé d'un seul tenant,
+  // chaque point ne dépendant que des 200 m qui l'entourent (même résultat d'une tuile à l'autre) ; les bretelles suivent leur nœud.
+  {
+    const inc = incidents(), bras = (n: number) => inc[n].filter((e) => e.terrePlein), franc = (n: number) => !N[n].mort && !N[n].bord && !N[n].rayon && !N[n].anneau && N[n].yb === undefined && bras(n).length === 2;
+    const vus = new Set<Arc>(), bouge = new Map<number, P>();
+    for (const e0 of vifs()) {
+      if (!e0.terrePlein || vus.has(e0) || e0.a === e0.b) continue; vus.add(e0); const file: { e: Arc; sens: boolean }[] = [{ e: e0, sens: true }];
+      for (const avant of [true, false]) for (;;) { const m = avant ? file[file.length - 1] : file[0], n = m.sens === avant ? m.e.b : m.e.a; if (!franc(n)) break; const f = bras(n).find((q) => q !== m.e); if (!f || vus.has(f)) break; vus.add(f); if (avant) file.push({ e: f, sens: f.a === n }); else file.unshift({ e: f, sens: f.b === n }); }
+      if (file.length < 2) continue;
+      const pts = file.flatMap(({ e, sens }, k) => (sens ? e.pts : [...e.pts].reverse()).slice(k ? 1 : 0)), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i], pts[i - 1])); const S = cum[cum.length - 1];
+      const en = (s: number): [number, number, number] => { let a = 0, b = cum.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= s) a = m; else b = m; } const t = (s - cum[a]) / (cum[b] - cum[a] || 1); return [0, 1, 2].map((c) => pts[a][c] + (pts[b][c] - pts[a][c]) * t) as [number, number, number]; };
+      const loin = (s: number) => { const b = s < 0 ? 0 : S, q = en(Math.min(S, Math.max(0, 2 * b - s))), o = en(b); return [2 * o[0] - q[0], 2 * o[1] - q[1]]; }; // au-delà d'un bout imposé : l'axe, retourné autour de lui
+      const doux = (s: number): [number, number, number] => { const o = en(s), r = 200; let x = 0, z = 0, w = 0; for (let k = -30; k <= 30; k++) { const u = s + (k * r) / 30, q = u < 0 || u > S ? loin(u) : en(u), g = Math.exp(-((k / 30) ** 2) * 4.5); x += q[0] * g; z += q[1] * g; w += g; } return [x / w, z / w, o[2]]; };
+      let s = 0; for (const { e, sens } of file) { const L = longueur(e.pts), nb = Math.max(2, Math.round(L / 10)), q = Array.from({ length: nb + 1 }, (_, i) => doux(s + (sens ? i : nb - i) * (L / nb))); s += L; e.pts = q; for (const [n, p] of [[e.a, q[0]], [e.b, q[nb]]] as const) if (franc(n)) bouge.set(n, [p[0], p[1]]); }
+    }
+    for (const [n, [x, z]] of bouge) { N[n].x = x; N[n].z = z; for (const e of inc[n]) for (const i of [e.a === n ? 0 : -1, e.b === n ? e.pts.length - 1 : -1]) if (i >= 0) e.pts[i] = [x, z, e.pts[i][2]]; }
+  }
+
   // ===== 6. Tracés finaux : lissés, pas constant, nombre pair de travées =====
   for (const e of vifs()) {
     const A = N[e.a], B = N[e.b], L0 = longueur(e.pts), rA = seule && A.bord ? 0.5 : Math.min(Math.max(A.rayon, 5), L0 * 0.3), rB = seule && B.bord ? 0.5 : Math.min(Math.max(B.rayon, 5), L0 * 0.3), n = e.pts.length;
@@ -393,7 +430,7 @@ export function preparer(b: Brut) {
   const moyenne = (x: number, z: number, r: number) => { let s = hBrut(x, z); for (let k = 0; k < 8; k++) s += hBrut(x + Math.cos(k * 0.785) * r, z + Math.sin(k * 0.785) * r); return s / 9; };
   const inc = incidents(); let ecartPont = 0;
   // L'autoroute ne se plie à rien : le plateau d'un carrefour voisin s'arrête avant elle.
-  const reine = (e: Arc) => e.imp === 1 || (e.double && e.voies >= 4 && e.v >= 90);
+  const reine = (e: Arc) => (e.imp === 1 && (!e.uni || chaussee(e))) || (e.double && e.voies >= 4 && e.v >= 90);
   N.forEach((n, i) => { if (n.mort || !n.rayon || n.anneau || inc[i].some(reine)) return; for (const e of vifs()) if (reine(e) && !e.niv) { const d = projeter(e.fin!, n.x, n.z).d - e.larg / 2 - 8.5; if (d < n.rayon) n.rayon = d < 4 ? 0 : d; } });
   const releve = new Map<Arc, number[]>(); for (const e of vifs()) releve.set(e, e.fin!.map((q) => { const h = moyenne(q[0], q[1], 6); return q[2] > -90 && q[2] !== 0 && Math.abs(q[2] - h) < (e.niv ? 60 : 25) ? q[2] : h; }));
   // Chaque nœud prend le plan qui passe au mieux par les chaussées qui s'y rejoignent : une route en pente le traverse sans cassure.

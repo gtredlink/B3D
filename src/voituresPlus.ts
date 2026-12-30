@@ -206,7 +206,7 @@ const MODELES: readonly Modele[] = [
     plus: { doubleEmbrayage: false, turbo: undefined, adherenceTerre: undefined, reservoir: 43, autobloquant: 8, ralenti: 900, zoneRouge: 5600, rupteur: 6000, consoSpecifique: 220, emport: FAMILIALE,
       hybride: { kW: 83, thermiqueKW: 112, coupleNm: 350, reduction: 7, batterieWh: 910, batterieKW: 32, seuilVe: 115, boutonVe: 60 },
       couple: [[0, 120], [1000, 190], [2000, 228], [3500, 242], [5600, 245.8], [6000, 224], [6300, 130]] } },
-  { ref: "GTI", id: "shizuku_r", nom: "Shizuku V Rechargeable", categorie: "Compacte", architecture: "4 cyl 2.0 Atkinson hybride rechargeable • Traction", description: "La même flèche, avec une prise : 13,6 kWh, une soixantaine de kilomètres sans essence et 223 ch quand les deux moteurs poussent. Branchez-la aux stations, ou rechargez en roulant.",
+  { ref: "GTI", id: "shizuku_r", nom: "Shizuku V Rechargeable", categorie: "Compacte", architecture: "4 cyl 2.0 Atkinson hybride rechargeable • Traction", description: "La même flèche, avec une prise : 13,6 kWh, une soixantaine de kilomètres sans essence et 223 ch quand les deux moteurs poussent. Branchez-la à une borne, ou rechargez en roulant.",
     ch: 223, masse: 1590, L: 4.60, l: 1.782, h: 1.43, emp: 2.75, roue: 0.339, grip: 0.9, scx: 0.6, visuel: { carrosserie: "compacte", couleur: 0xd2a21c, jantes: 0x22252a },
     plus: { doubleEmbrayage: false, turbo: undefined, adherenceTerre: undefined, reservoir: 40, autobloquant: 8, ralenti: 900, zoneRouge: 5600, rupteur: 6000, consoSpecifique: 220, emport: { tailleMax: "L", emplacements: 4, poidsMaxKg: 280 }, prix: 44_900,
       hybride: { kW: 120, thermiqueKW: 112, coupleNm: 450, reduction: 7, batterieWh: 13_600, batterieKW: 52, seuilVe: 115, boutonVe: 135,

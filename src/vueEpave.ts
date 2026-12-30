@@ -26,6 +26,10 @@ export interface ContexteEpave {
   garage: (g: GenreConcession) => Garage | null;
   /** Emmène le joueur à l'hôpital le plus proche ; rend son nom, ou rien s'il reste sur place. */
   hopital: () => string | null;
+  /** Ni argent, ni logement, ni véhicule : montre la fin de la partie. */
+  fin: () => boolean;
+  /** Fenêtre de vente d'un logement, puis retour. */
+  vendre: (retour: () => void) => void;
   aller: (c: Concession) => void;
   prendre: (g: GenreConcession, id: string, garage: Garage | null) => void;
   /** Achète le véhicule du dernier recours, déjà fatigué. */
@@ -74,13 +78,17 @@ export function creerVueEpave(x: ContexteEpave) {
 
   /** Menu du taxi : véhicules du garage d'abord, puis occasions et concessions à portée. */
   function destinations() {
+    if (x.fin()) return;
     const siens = store.parc, l = offres(genre), autre: GenreConcession = genre === "voiture" ? "moto" : "voiture", occ = l.filter((o) => o.occasion).slice(0, 3), neuves = l.filter((o) => o.neuf !== null && !occ.includes(o)), contenu: HTMLElement[] = [];
     const titre = (t: string) => contenu.push(el("h3", t));
     if (siens.length) {
       titre("Votre garage");
       contenu.push(...(siens.length <= 2 ? siens.map((s) => carteMien(s.genre, s.id)) : [x.carte("Prendre un autre de vos véhicules", [[`${siens.length} véhicules vous attendent`]], "", photo(siens[0].genre, siens[0].id), () => x.montrer("Votre garage", "Quel véhicule prenez-vous ?", siens.map((s) => carteMien(s.genre, s.id)), destinations), true)]));
     }
-    if (recoursOuvert(siens.length, l)) {
+    // Sans un sou mais propriétaire : le logement paie le prochain véhicule.
+    const ruine = !siens.length && store.credits <= 0 && store.carriere.maisons.length > 0;
+    if (!siens.length && !l.length && store.carriere.maisons.length) { titre("Votre logement"); contenu.push(x.carte("Vendre un logement", [["De quoi racheter un véhicule"]], "", el("b", "⌂", "taxi"), () => x.vendre(destinations), true)); }
+    if (!ruine && recoursOuvert(siens.length, l)) {
       const r = dernierRecours(x.fiches(genre), x.prix, store.credits), lieu = x.garage(genre), course = lieu ? coutTaxi(x.metres(lieu), store.credits - r.prix) : 0;
       titre("Pour repartir");
       contenu.push(x.carte(nom(genre, r.id), [["Vieille occasion très fatiguée, cédée pour ce que vous pouvez donner"], [lieu ? `${lieu.nom}, course comprise` : "Il vous est amené sur place"]], euros(r.prix + course), photo(genre, r.id), () => { if (!x.recours(genre, r.id, r.prix)) return; store.depenser(course); x.prendre(genre, r.id, lieu); }, true));

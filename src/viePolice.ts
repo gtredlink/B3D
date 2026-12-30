@@ -1,14 +1,22 @@
 /** Radars fixes, contrôles de police et boîtier d'alerte dans le monde ouvert. Un seul point de branchement pour `main.ts`. */
 import * as THREE from "three";
+import { embuscadeDevant, suiteDe } from "./carte/embuscade.ts";
 import { franchit, placerRadars, posteDevant, type Poste, type Radar, type RadarFeu, radarsFeux } from "./carte/radars.ts";
 import type { Carte } from "./carte/types.ts";
-import type { Obstacle } from "./chocs.ts";
+import type { InfoImpact, Obstacle } from "./chocs.ts";
+import { enfoncementChoc } from "./degats.ts";
 import { humeur } from "./flanerie.ts";
-import { Gyrophares } from "./gyrophares.ts";
-import { gabaritExpo, ModeleUsager } from "./modeleVoiture.ts";
+import { creerCinemometre, ModelePolice } from "./modelePolice.ts";
+import { corpsDe, rendre } from "./physique/collisions.ts";
+import type { LecteurVoie } from "./physique/regulateur.ts";
+import type { Sol } from "./physique/vehicule.ts";
 import { type Pieton, type Tenue, tirerTenue } from "./pietons.ts";
 import { type EvenementPolice, Patrouille } from "./police.ts";
-import { voitureParId } from "./voitures.ts";
+import type { MondePolice } from "./poursuivant.ts";
+import type { Usager } from "./trafic.ts";
+import { prete } from "./usine.ts";
+import type { FicheVoiture } from "./voitures.ts";
+import { banalisee } from "./voituresPolice.ts";
 
 export interface JoueurPolice { x: number; z: number; y: number; cap: number; vitesse: number; gabarit: { demiLargeur: number; demiLongueur: number } }
 interface Contexte {
@@ -16,10 +24,17 @@ interface Contexte {
   evenement(e: EvenementPolice): void;
   /** Avertissement du boîtier. */ prevenir(texte: string): void;
   limite(p: Poste): number;
-  sol(x: number, z: number): number;
-  route(): string | undefined;
+  sol(x: number, z: number, y?: number): number;
+  /** Sol sous une roue, pluie comprise. */ lire(x: number, z: number, y: number): Sol;
+  voie(): LecteurVoie | null;
+  usagers(): readonly Usager[];
+  liberer(o: Usager): void;
+  faucher(o: Obstacle, vx: number, vz: number, vitesse: number): void;
+  /** La voiture de police a touché un usager ou le décor : tôle, éclats et bruit. */ choc(i: InfoImpact, corps: Usager): void;
 }
-const FICHE = "belvedere", BLEU = 0x1b2a44;
+const BLEU = 0x1b2a44;
+/** Part des contrôles d'autoroute tenus par deux équipes ; le reste du temps, les appareils automatiques suffisent. */
+const PART_EMBUSCADE = 0.5;
 const mat = (color: number, roughness = 0.6, metalness = 0.1) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 function toile(l: number, h: number, peindre: (c: CanvasRenderingContext2D) => void) {
   const e = document.createElement("canvas"); e.width = l; e.height = h; peindre(e.getContext("2d")!); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -34,25 +49,31 @@ const dessinPanneau = () => toile(256, 256, (c) => {
   c.fillStyle = "#15171c"; for (const x of [138, 194]) { c.beginPath(); c.arc(x, 158, 13, 0, 7); c.fill(); }
   c.font = "800 27px system-ui, sans-serif"; c.textAlign = "center"; c.fillText("CONTRÔLES", 128, 204); c.fillText("AUTOMATIQUES", 128, 232);
 });
-const dessinFlanc = () => toile(512, 128, (c) => {
-  c.fillStyle = "#1c3f94"; c.fillRect(0, 30, 512, 62); c.fillStyle = "#c8202c"; c.fillRect(0, 98, 512, 14);
-  c.fillStyle = "#f7f8fa"; c.font = "800 56px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("POLICE", 256, 63);
-});
-const tenue = (): Tenue => ({ ...tirerTenue(Math.random, { age: "adulte", milieu: "travail" }), haut: BLEU, col: BLEU, rayures: null, manches: "longues", dessus: 0xd6e02a, dessusManches: false, bande: 0xeef1f3, jambes: "pantalon", bas: BLEU, couvre: "casquette", teinteCouvre: BLEU, chaussures: 0x15171b, pieds: "fermes", sac: "aucun", canne: false, averse: "rien" });
+const tenue = (): Tenue => ({ ...tirerTenue(Math.random, { age: "adulte", milieu: "travail" }), haut: BLEU, col: BLEU, rayures: null, manches: "longues", dessus: 0xd6e02a, dessusManches: false, bande: 0xeef1f3, jambes: "pantalon", bas: BLEU, couvre: "casquette", teinteCouvre: BLEU, chaussures: 0x15171b, pieds: "fermes", sac: "aucun", canne: false, averse: "rien", dos: "POLICE" });
 
 export class ViePolice {
   /** Densité des radars, `DENSITES`. */ densite = 1;
   radars: Radar[] = []; feux: RadarFeu[] = []; patrouille = new Patrouille();
   private carte: Carte | null = null; private scene: THREE.Object3D; private c: Contexte; private decor: THREE.Group | null = null;
-  private voiture: { racine: THREE.Group; modele: ModeleUsager; gyro: Gyrophares; dl: number; dL: number } | null = null;
+  /** Un modèle par fiche, gardé d'un contrôle à l'autre ; un choc le marque, le contrôle suivant le répare. */
+  private modeles = new Map<string, ModelePolice>(); private voiture: ModelePolice | null = null; private mesureur: { auto: ModelePolice; appareil: THREE.Group } | null = null; private boiteMesure: Obstacle | null = null;
+  private corps: Usager | null = null; private j: JoueurPolice | null = null; readonly monde: MondePolice; private suivie: unknown = null;
   private agent: Pieton | null = null; private chemin: [number, number][] = []; private retour = false;
   private ax = NaN; private az = 0; private eclair = 0; private lueur: THREE.Sprite | null = null; private prevenus = new Set<string>(); private boite: Obstacle | null = null; private bornes: Obstacle[] = [];
-  constructor(scene: THREE.Object3D, c: Contexte) { this.scene = scene; this.c = c; }
+  constructor(scene: THREE.Object3D, c: Contexte) {
+    this.scene = scene; this.c = c; const vie = this;
+    this.monde = {
+      sol: (x, z, y) => c.lire(x, z, y), get voie() { return c.voie(); }, get usagers() { return c.usagers(); }, obstacles: (x, z) => vie.bornesPres(vie.carte!.autour(x, z), x, z), liberer: (o) => c.liberer(o), faucher: (o, vx, vz, v) => c.faucher(o, vx, vz, v),
+      choc: (i, vn) => { vie.marquer(i, vn); if (vie.corps) c.choc(i, vie.corps); }, suite: (loin) => (vie.carte && vie.j ? suiteDe(vie.carte, c.voie(), vie.j, loin) : []),
+    };
+  }
 
   /** Change de monde ; `null` ou carte sans circulation : plus rien. */
   installer(carte: Carte | null) { this.carte = carte && !carte.estPiste && !carte.circuit ? carte : null; this.retirerRadars(); this.patrouille.annuler(); this.agent = null; this.ax = NaN; this.prevenus.clear(); this.montrer(); }
   get gens(): readonly Pieton[] { return this.agent ? [this.agent] : []; }
   get sirene() { return this.patrouille.sirene; }
+  /** Force du deux-tons à cette distance, 0 à 1. */
+  sireneA(x: number, z: number) { return Math.max(0, 1 - Math.hypot(this.patrouille.x - x, this.patrouille.z - z) / 700) ** 2; }
   regler(densite: number, frequence: number) { this.patrouille.frequence = frequence; if (densite !== this.densite) { this.densite = densite; this.retirerRadars(); this.prevenus.clear(); } }
   private retirerRadars() {
     if (!this.decor) return; this.scene.remove(this.decor); this.decor.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.decor = null; this.lueur = null; this.radars = []; this.feux = []; this.bornes = [];
@@ -85,13 +106,40 @@ export class ViePolice {
   }
   /** Obstacles ajoutés à ceux de la carte : appareils, panneaux et voiture arrêtée. */
   autour(l: Obstacle[], x: number, z: number): Obstacle[] {
-    let r: Obstacle[] | null = null;
-    for (const o of this.bornes) if (o.forme === undefined && Math.hypot(o.x - x, o.z - z) < 10) (r ??= [...l]).push(o);
-    const p = this.patrouille, b = this.boite; if (b?.forme === "boite" && p.visible && p.vit < 4 && Math.hypot(p.x - x, p.z - z) < 14) (r ??= [...l]).push(b);
-    return r ?? l;
+    let r = this.bornesPres(l, x, z);
+    for (const b of [this.boite, this.boiteMesure]) if (b?.forme === "boite" && Math.hypot(b.x - x, b.z - z) < 14) (r = r === l ? [...l] : r).push(b);
+    return r;
   }
-  pas(dt: number, j: JoueurPolice, o: { moto: boolean; radars: boolean; police: boolean; boitier: boolean; accidents: readonly { x: number; z: number }[]; usagers: readonly { x: number; z: number }[]; alea?: () => number }) {
-    if (!this.carte) return;
+  private bornesPres(l: Obstacle[], x: number, z: number): Obstacle[] {
+    let r: Obstacle[] | null = null; for (const o of this.bornes) if (o.forme === undefined && Math.hypot(o.x - x, o.z - z) < 10) (r ??= [...l]).push(o); return r ?? l;
+  }
+  /** La voiture de police en marche, vue par les chocs du joueur, les passants et les phares ; `null` tant qu'elle est garée. */
+  get mobile(): Usager | null {
+    const a = this.patrouille.auto; if (!a) return (this.corps = null); const v = a.voiture, k = corpsDe(v); this.corps ??= { type: 0, teinte: 0, nom: "une voiture de police", sens: 1, s: 0, d: 0, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0 } as unknown as Usager;
+    return Object.assign(this.corps, k, { y: v.y, vit: v.vitesse, freine: a.freine });
+  }
+  /** Un radar ou une patrouille à portée de regard. */
+  enVue(j: { x: number; z: number }) { const pres = (q: { x: number; z: number }) => Math.hypot(q.x - j.x, q.z - j.z) < 110; return this.radars.some(pres) || (this.patrouille.visible && pres(this.patrouille)); }
+  estElle(o: unknown) { return o !== undefined && o === this.corps; }
+  /** Le joueur vient de la toucher : elle encaisse sa part du choc. */
+  percuter(i: InfoImpact, vn: number) { this.patrouille.auto?.encaisser(i.px, i.pz, vn); this.marquer({ ...i, nx: -i.nx, nz: -i.nz }, vn); }
+  /** Reporte sur la vraie voiture ce que le choc a changé à son corps. */
+  rendreCorps(vn: number) { const a = this.patrouille.auto, k = this.corps; if (!a || !k) return; const v = a.voiture, u = v.u, w = v.v, l = v.lacet; rendre(v, k); v.subirChoc(v.u - u, v.v - w, v.lacet - l, vn); }
+  private marquer(i: InfoImpact, vn: number) {
+    const a = this.patrouille.auto, m = this.voiture; if (!a || !m || vn < 1.6) return; const v = a.voiture, s = Math.sin(v.cap), c = Math.cos(v.cap), dx = i.px - v.x, dz = i.pz - v.z;
+    m.frapper(dx * c + dz * s, -(dx * s - dz * c), i.nx * c + i.nz * s, -(i.nx * s - i.nz * c), enfoncementChoc(vn));
+  }
+  /** Fait rouler la voiture de police, au rythme de la circulation. */
+  rouler(dt: number, j: JoueurPolice) { if (this.carte && this.patrouille.auto) { this.j = j; this.patrouille.rouler(dt, j, this.monde); } }
+  /** Une colline ou un ouvrage entre les deux : elle ne voit plus le joueur. */
+  private cache(j: { x: number; y: number; z: number }, x: number, z: number, y: number) { for (let k = 1; k < 40; k++) { const u = k / 40; if (this.carte!.hauteurSol(j.x + (x - j.x) * u, j.z + (z - j.z) * u) > j.y + (y - j.y) * u + 1.5) return true; } return Math.hypot(x - j.x, z - j.z) > 6000; }
+  private chercher(j: JoueurPolice) {
+    const q = this.c.voie()?.(j.x, j.z, j.y), r = q?.trace?.r;
+    if (q && r?.autoroute) { const sens = Math.sin(j.cap) * q.tx - Math.cos(j.cap) * q.tz > 0 ? 1 : -1; return Math.random() < PART_EMBUSCADE ? embuscadeDevant(this.carte!, r.id, q.s ?? 0, sens, Math.random) : null; }
+    return posteDevant(this.carte!, j.x, j.z, j.cap, r?.id, Math.random);
+  }
+  pas(dt: number, j: JoueurPolice, o: { moto: boolean; radars: boolean; police: boolean; boitier: boolean; accidents: readonly { x: number; z: number }[] }) {
+    if (!this.carte) return; this.j = j;
     if (o.radars !== Boolean(this.decor)) { if (o.radars) this.poserRadars(); else this.retirerRadars(); }
     if (!Number.isNaN(this.ax) && Math.hypot(j.x - this.ax, j.z - this.az) < 12) for (const r of this.radars) if (franchit(r, this.ax, this.az, j.x, j.z, j.y)) {
       const k = j.vitesse * 3.6, l = this.c.limite(r); if (this.eclair <= 0 && !(r.face && o.moto) && k * (k > 100 ? 0.95 : 1) - (k > 100 ? 0 : 5) >= l + 1) { this.eclair = 0.35; this.lueur!.position.set(r.px, r.py + 1.6, r.pz); this.c.flasher(k, l); }
@@ -99,7 +147,7 @@ export class ViePolice {
     this.ax = j.x; this.az = j.z; this.eclair -= dt;
     const p = this.patrouille;
     if (!o.police) { if (p.visible) { p.annuler(); this.agent = null; } }
-    else p.pas(dt, j, (q) => this.c.limite(q), () => posteDevant(this.carte!, j.x, j.z, j.cap, this.c.route(), Math.random), (x, z, cap) => { const s = Math.sin(cap), c = Math.cos(cap); return o.usagers.some((u) => { const dx = u.x - x, dz = u.z - z, lo = dx * s - dz * c, la = dx * c + dz * s; return lo > -4 && lo < 22 && Math.abs(la) < 2.2; }); });
+    else p.pas(dt, j, (q) => this.c.limite(q), () => this.chercher(j), this.monde, (a, x, z, y) => this.cache(a, x, z, y));
     this.animerAgent(dt, j);
     for (const e of p.evenements.splice(0)) this.c.evenement(e);
     if (o.boitier) this.guetter(j, o.accidents);
@@ -110,7 +158,7 @@ export class ViePolice {
     const s = Math.sin(j.cap), c = Math.cos(j.cap), devant = (x: number, z: number, loin: number) => { const dx = x - j.x, dz = z - j.z, a = dx * s - dz * c; return a > 0 && a < loin && Math.abs(dx * c + dz * s) < 0.35 * a + 30; };
     const dire = (cle: string, x: number, z: number, loin: number, texte: string) => { if (Math.hypot(x - j.x, z - j.z) > 1800) { this.prevenus.delete(cle); return; } if (!this.prevenus.has(cle) && devant(x, z, loin)) { this.prevenus.add(cle); this.c.prevenir(texte); } };
     for (const [i, r] of this.radars.entries()) if (r.tx * s - r.tz * c > 0.3) dire(`r${i}`, r.x, r.z, r.limite > 100 ? 1000 : r.limite > 60 ? 600 : 300, "Zone de danger : contrôle de vitesse possible");
-    const p = this.patrouille; if (p.etat === "poste") dire("police", p.x, p.z, 500, "Zone de danger : contrôle de vitesse possible"); else this.prevenus.delete("police");
+    const p = this.patrouille; if (p.etat === "poste") { const m = p.mesureurs; dire("police", m?.px ?? p.x, m?.pz ?? p.z, m ? 1000 : 500, "Zone de danger : contrôle de vitesse possible"); } else this.prevenus.delete("police");
     const a = accidents.find((q) => devant(q.x, q.z, 350)); if (a) dire(`a${Math.round(a.x / 60)},${Math.round(a.z / 60)}`, a.x, a.z, 350, "Danger : véhicule accidenté devant");
   }
   private animerAgent(dt: number, j: JoueurPolice) {
@@ -119,7 +167,9 @@ export class ViePolice {
     if (p.etat === "controle" && !this.agent) {
       const e = { s: Math.sin(p.cap), c: Math.cos(p.cap) }, f = { s: Math.sin(j.cap), c: Math.cos(j.cap) }, { demiLargeur: l, demiLongueur: L } = j.gabarit;
       const pt = (x: number, z: number, q: { s: number; c: number }, a: number, d: number): [number, number] => [x + q.s * a + q.c * d, z - q.c * a + q.s * d];
-      this.chemin = [pt(p.x, p.z, e, 0.3, -1.45), pt(p.x, p.z, e, 2.6, -1.5), pt(j.x, j.z, f, -L - 0.4, -l - 0.7), pt(j.x, j.z, f, -0.55, -l - 0.62)]; this.retour = false; const [x, z] = this.chemin[0];
+      // Garée derrière le joueur, ou rabattue devant lui : l'agent longe les voitures du côté conducteur.
+      const m = { dl: p.fiche!.largeur / 2, dL: p.fiche!.longueur / 2 }, bord = -m.dl - 0.55, derriere = (p.x - j.x) * f.s - (p.z - j.z) * f.c < 0, bout = derriere ? 1 : -1;
+      this.chemin = [pt(p.x, p.z, e, 0.3, bord), pt(p.x, p.z, e, bout * (m.dL + 0.3), bord), pt(j.x, j.z, f, -bout * (L + 0.4), -l - 0.7), pt(j.x, j.z, f, -0.55, -l - 0.62)]; this.retour = false; const [x, z] = this.chemin[0];
       this.agent = { actif: true, t: 0, s: 0, lat: 0, voie: 0, sens: 1, allure: 1.9, vit: 0, x, y: this.c.sol(x, z), z, cap: p.cap, phase: 0, pose: "marche", fuite: 0, tenue: tenue(), k: 1, numero: -7, evite: 0, veille: 0, droit: 1, ...humeur(Math.random) };
     }
     const g = this.agent; if (!g) return;
@@ -129,22 +179,21 @@ export class ViePolice {
     const dx = but[0] - g.x, dz = but[1] - g.z, d = Math.hypot(dx, dz), v = Math.min(g.allure, g.vit + 3 * dt); if (d < 0.12) { g.k++; return; }
     let e = Math.atan2(dx, -dz) - g.cap; e = Math.atan2(Math.sin(e), Math.cos(e)); g.cap += e * Math.min(1, 8 * dt); g.vit = v; g.phase += (v * dt * Math.PI) / 0.72; const q = Math.min(d, v * dt); g.x += (dx / d) * q; g.z += (dz / d) * q; g.y = this.c.sol(g.x, g.z);
   }
-  /** La voiture n'est construite qu'à la première patrouille. */
-  private batir() {
-    const f = voitureParId(FICHE), modele = new ModeleUsager(0, 0, { ...f, id: "patrouille", visuel: { ...f.visuel, couleur: 0xf3f5f7 } });
-    modele.freiner(false); const g = gabaritExpo(f), L = g.L / 2, l = g.l / 2, h = f.visuel.hauteur, gyro = new Gyrophares([{ x: -0.3, y: h - 0.03, z: 0.05, l: 0.5 }, { x: 0.3, y: h - 0.03, z: 0.05, l: 0.5 }]); modele.racine.add(gyro.racine);
-    const flanc = new THREE.MeshStandardMaterial({ map: dessinFlanc(), roughness: 0.35, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
-    for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.48), flanc); o.position.set(s * (l + 0.008), h * 0.42, 0.15); o.rotation.y = (s * Math.PI) / 2; modele.racine.add(o); }
-    this.scene.add(modele.racine); this.voiture = { racine: modele.racine, modele, gyro, dl: l, dL: L };
-  }
+  /** Chaque voiture n'est construite qu'à son premier contrôle, dans le second fil : `null` en attendant, elle est encore loin. */
+  private batir(f: FicheVoiture, simple = false): ModelePolice | null { let m = this.modeles.get(f.id); if (!m) { if (!prete({ genre: "expo", id: f.id }, 50)) return null; m = new ModelePolice(f, simple); this.modeles.set(f.id, m); this.scene.add(m.racine); } return m; }
   private montrer() {
-    const p = this.patrouille; if (!p.visible) { if (this.voiture) this.voiture.racine.visible = false; this.boite = null; return; }
-    if (!this.voiture) this.batir(); const q = this.voiture!, s = Math.sin(p.cap), c = Math.cos(p.cap), h = (a: number, l: number) => this.c.sol(p.x + s * a + c * l, p.z - c * a + s * l), av = h(1.35, 0), ar = h(-1.35, 0);
-    q.racine.visible = true; q.racine.position.set(p.x, (av + ar) / 2, p.z); q.racine.rotation.set(Math.atan2(av - ar, 2.7), -p.cap, Math.atan2(h(0, q.dl) - h(0, -q.dl), 2 * q.dl)); q.modele.freiner(p.freine); q.modele.tourner(p.tour / 0.3);
-    this.boite = { forme: "boite", x: p.x, z: p.z, cap: p.cap, dl: q.dl, dL: q.dL, nom: "une voiture de police", pose: (av + ar) / 2 };
+    const p = this.patrouille, m = p.mesureurs; if (!p.visible || !p.fiche) { for (const q of this.modeles.values()) q.racine.visible = false; if (this.mesureur) this.mesureur.appareil.visible = false; this.voiture = this.boite = this.boiteMesure = null; this.suivie = null; return; }
+    const cle = p.fiche.id; if (this.suivie !== p.poste || this.voiture !== this.modeles.get(cle)) { this.suivie = p.poste; for (const q of this.modeles.values()) q.racine.visible = false; this.boite = this.boiteMesure = null; this.voiture = this.batir(p.fiche); this.voiture?.reparer(); }
+    const q = this.voiture, f = p.fiche; if (q) { q.racine.visible = true; if (p.auto) q.suivre(p.auto); else q.garer(p.x, p.z, p.cap, (x, z) => this.c.sol(x, z)); }
+    if (p.auto) this.boite = null; else this.boite ??= { forme: "boite", x: p.x, z: p.z, cap: p.cap, dl: f.largeur / 2, dL: f.longueur / 2, nom: "une voiture de police", pose: this.c.sol(p.x, p.z) };
+    if (!m) { if (this.mesureur) this.mesureur.auto.racine.visible = this.mesureur.appareil.visible = false; this.boiteMesure = null; return; }
+    if (this.boiteMesure) return;
+    if (!this.mesureur) { const auto = this.batir(banalisee(), true); if (!auto) return; this.mesureur = { auto, appareil: creerCinemometre() }; this.scene.add(this.mesureur.appareil); }
+    const { auto, appareil } = this.mesureur, cap = Math.atan2(m.tx, -m.tz), ax = m.px - m.tx * 3.6, az = m.pz - m.tz * 3.6; auto.racine.visible = appareil.visible = true;
+    const h = auto.garer(m.px, m.pz, cap, (x, z) => this.c.sol(x, z)); appareil.position.set(ax, this.c.sol(ax, az), az); appareil.rotation.y = -cap; this.boiteMesure = { forme: "boite", x: m.px, z: m.pz, cap, dl: auto.dl, dL: auto.dL, nom: "une voiture arrêtée", pose: h };
   }
   image(t: number, nuit: number) {
-    this.voiture?.gyro.suivre(this.patrouille.gyro, t, nuit);
+    this.voiture?.image(this.patrouille.gyro, t, nuit);
     if (this.lueur) this.lueur.visible = this.eclair > 0.15;
   }
 }

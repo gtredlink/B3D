@@ -2,6 +2,65 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.63 (31 décembre 2026)
+
+- **Ville plus fluide** : moins de saccades en circulation dense, surtout en Ultra. Ce que la caméra ne voit pas n'est plus ni posé, ni parcouru, ni dessiné, et l'image reste la même.
+- **Départ d'une partie** : les lignes de bus se préparaient par à-coups pendant la première minute. Le calcul est quatre fois plus court et mieux étalé.
+- **Chargement** : le décor de la piste d'essai n'est bâti qu'à la première visite.
+- Exploration : une autoroute garde son terre-plein central d'un bout à l'autre, sans carrefour ni coupure hors échangeur, sans crochet dans son tracé, et sa chaussée reste lisse le long des bretelles.
+- Image personnalisable : chaque préréglage place les curseurs (résolution de 25 à 200 %, distance d'affichage, arbres, piétons, véhicules, ombres), à déplacer ensuite à son goût. Ultra lisse davantage les bords.
+- **Dégâts qui disparaissaient** : une épreuve, un service de bus ou une page rechargée ne réparent plus votre véhicule. Vous le retrouvez dans l'état où vous l'avez laissé, sans facture imposée.
+- **Assurance au choix** : au devis, payez la réparation avec ou sans l'assurance. Sans elle, rien n'est déclaré et le malus ne monte pas. Une réparation trop petite pour l'assureur ne compte jamais.
+- **Frein de stationnement** : à l'arrêt, frein à main tenu trois secondes, ou frein arrière à moto, il reste serré et la boîte passe au point mort, ou en P sur une automatique. Accélérez pour repartir, ou passez un rapport en manuelle.
+- **Défis éco** : plus de compte à rebours ni de prime de rapidité. L'objectif dépend du véhicule, de la charge et du relief du trajet, et les arrêts ne comptent pas.
+- **Consommations** : recalées sur des relevés d'utilisateurs, plus basses à allure tenue, avec moins de pertes sur les électriques et les hybrides. Un entretien en retard fait bien moins surconsommer.
+- **À contresens** : les conducteurs qui s'écartent klaxonnent plus souvent, d'un coup bref ou d'un long appui, mais pas toujours.
+- **Fluides après un accident** : surtout de l'huile, brune, plus ou moins usée selon le véhicule. Un choc moyen en laisse un filet, un moteur cassé vide le carter. Le liquide de refroidissement passe au second plan.
+- **Pompes à essence** : redessinées, avec écrans, pistolets à la couleur des carburants vendus, flexibles, arceaux et auvent éclairé.
+- **Hybrides** : le moteur à essence ne s'allume et ne s'éteint plus en boucle quand on dose l'accélérateur.
+- **Boîtier d'alerte** : proposé une fois au premier radar ou à la première patrouille croisés, et une fois avec la première contravention, avec un bouton pour l'activer.
+- **Marge des radars** : le message indique la vitesse retenue et la vitesse mesurée. Radars et agents déduisent 5 km/h, ou 5 % au-delà de 100.
+- **Giratoires des échangeurs** : la limitation passe à 50 un peu avant le rond-point, et à 70 plus tôt quand on vient de plus vite. Les panneaux sont posés au bon endroit et la circulation ralentit progressivement.
+- **Poursuite de police** : lancer une épreuve, prendre un bus ou changer de monde ne fait plus disparaître la contravention.
+- **Bornes de recharge** : soixante-dix-huit sites dans l'île, en bord de route et sur les parkings des supermarchés, des hôtels, des hôpitaux, des ports et des plages. Quatre réseaux : bornes lentes, bornes de commerce, haute puissance, et Tamarack Rapide, le mieux réparti, moins cher pour les Tamarack. Prix du kWh, puissance et nombre de places se lisent sur la carte.
+- **Stations-service** : elles ne vendent plus que du carburant, sauf cinq grandes stations d'autoroute qui ont aussi des bornes. Une électrique qui s'y trompe reçoit l'adresse de la borne la plus proche.
+- **Hybrides** : une hybride sans prise ne prend que de l'essence. Une rechargeable fait le plein à la pompe et se branche à la borne.
+- **Charge réaliste** : la puissance dépend de la borne, de la voiture et du niveau de la batterie, et baisse nettement après 80 %. Le temps passe en accéléré, une seconde pour une minute sur une borne rapide. Sur les réseaux les plus puissants, une place gardée après la charge se paie à la minute.
+- **Panne de batterie, GPS et mini-carte** : dépanneuse, indication du point le plus proche et carte mènent à la pompe ou à la borne selon le véhicule conduit.
+- **Choix du carburant** : arrêté à la pompe, un menu propose SP95-E10, SP98, gazole et, dans la moitié des stations, E85, avec le prix au litre et le coût du plein. Le carburant conseillé est en premier : un seul appui suffit.
+- **Mauvais carburant** : de l'essence dans un diesel, du gazole dans une essence ou un plein d'E85 sans boîtier donnent des ratés, puis arrêtent le moteur au bout de quelques centaines de mètres à quelques kilomètres. Dépanneuse, vidange, et injection à remplacer sur un diesel. Une petite erreur se dilue avec un bon plein. Rien à payer au bac à sable.
+- **Ruptures de carburant** : de temps en temps, un carburant manque un à trois jours dans une station, jamais chez deux voisines en même temps. Le totem et la fiche de la carte l'indiquent, et le GPS mène à une station qui a le bon carburant.
+- **Conversion à l'éthanol** : les garages de préparation montent un boîtier E85 sur les voitures à essence d'après 2000, pose et homologation comprises. L'E85 coûte moitié moins au litre, la consommation monte d'environ un quart, la puissance ne change pas. Le boîtier se retire et se remonte sans frais.
+- **Gonflage des pneus** : il est au menu de la station, avec ou sans plein. Chez soi, un gonfleur à 40 € ou le compresseur d'atelier suffisent.
+- **Régulateur à la manette** : croix gauche, un appui reprend la dernière vitesse, ou garde l'allure du moment s'il n'y en a pas. Un autre règle sur la limitation de la route. Un coup de frein coupe.
+- **Un château à vendre** : quatre tours, toits d'ardoise, vingt places de garage et un objectif de carrière. La bastide reste à vendre elle aussi.
+- **Des biens à vendre dans toute l'île** : vingt maisons au lieu de douze, réparties entre toutes les régions, avec jusqu'à trois exemplaires par type et jamais deux pareils : maison haute, mas au pigeonnier, villa moderne ou à tourelle, bastide à l'orangerie, château aux deux tours ou au donjon. Le prix suit la taille, l'emplacement et la piscine.
+- **Places de garage** : le nombre de véhicules dépend de vos logements. Une place dans l'appartement loué, deux s'il est acheté, de trois pour une maison de village à douze pour la bastide et vingt pour le château ; plusieurs maisons additionnent leurs places, et l'on dort dans celle qu'on veut. Un parc déjà plus grand est gardé en entier. Garage plein, le vendeur reprend le véhicule que vous conduisez en échange du nouveau.
+- **Collisions sans saccade** : la tôle se calcule à côté pendant que l'image continue, et les vitres étoilées, éclats et fumées sont prêts avant le premier choc. L'aspect des dégâts est exactement le même.
+- **Accidentés** : on ne passe plus au travers d'une voiture tombée d'un talus ou glissée dans une pente, ni d'un motard au sol, que les véhicules poussent. Une moto couchée tient sa vraie place.
+- **Conducteurs « Très imprudents »** : un quatrième choix, à côté de « Imprudents ». Excès de vitesse, priorités à droite refusées et feux grillés deviennent courants, sans virer au chaos.
+- **Abords de Port-Azur** : de l'herbe là où la dalle de la ville débordait sous les champs et le verger, et des fruits bien posés sur les arbres.
+- **Rétroviseurs** : deux options dans l'onglet Image. Les glaces du véhicule montrent vraiment l'arrière en vue intérieure, et un rétroviseur virtuel se pose en haut de toutes les vues. Finesse et distance suivent la qualité ; en Fluide, ils sont coupés.
+- **Transmission préparée** : nouvelle pièce, en trois niveaux. Un moteur gonflé seul garde sa démultiplication d'origine ; dès le premier niveau, les rapports s'adaptent et la vitesse de pointe s'arrête avant le rupteur. Les niveaux suivants passent les rapports plus vite. Les moteurs déjà préparés gardent leur boîte adaptée.
+- **Moteur âgé** : plus de grésillement. Un vieux moteur fait entendre un « tic-tic » rond au ralenti, qui s'efface quand il monte en régime ; un moteur maltraité cogne sourdement.
+- **Freins des hybrides et des électriques** : la récupération ralentit d'abord, et les plaquettes ne s'usent que dans les freinages appuyés, les derniers mètres ou batterie pleine. Elles durent en moyenne trois fois plus longtemps.
+- **Hybrides au lever de pied** : en D, le moteur à essence se coupe vite et la récupération est silencieuse, même batterie basse. En B, ou batterie pleine en descente, il est entraîné sans essence, avec un bruit bien plus discret.
+- **Qualité d'image** : « Moyen » reprend l'ancien « Fluide ». Le nouveau « Fluide » vise les machines modestes : image moins fine, moins d'arbres, de passants et de promeneurs, circulation « Normale » au plus, horizon plus proche. Dans toutes les qualités, les usagers éloignés coûtent deux fois moins à dessiner.
+- **Qualité automatique** : après quelques secondes de route, le jeu mesure la cadence et choisit entre Fluide, Moyen et HD. Un choix fait dans l'onglet Image reste prioritaire.
+- **Drapeaux jaune et bleu** : ils ne concernent plus que la piste elle-même, jamais la route qui longe ou enjambe un circuit. En carrière, l'autodrome n'en montre plus de bleu.
+
+- **Poursuites** : la voiture de police roule pour de bon, avec le moteur, les pneus et les freins de son modèle. Elle double, se glisse entre les voitures, peut avoir un accident, se cabosse et repart si elle roule encore. À votre hauteur, elle peut vous barrer la route. On ne la sème qu'à plus de 5 km et hors de vue.
+- **Refus d'obtempérer** : six points, 1 500 € d'amende, 3 000 € si la fuite cause un accident grave, et le véhicule confisqué dès la première fois, comme le prévoit la loi d'août 2026. Le dernier véhicule n'est jamais confisqué, il part en fourrière. La voiture de police abîmée vous est facturée par courrier, en plus de l'hôpital.
+- **Accident pendant une poursuite** : la dépanneuse n'efface plus la contravention. Les agents ouvrent leur fenêtre d'abord, même si le véhicule est détruit.
+- **Nouvelle partie** : le budget choisi passe en bleu et rappelle de toucher encore pour confirmer.
+- **Grande carte** : votre position est une grosse flèche rouge qui rapetisse en agrandissant ; vos maisons se voient de loin, avec leur nom, et les maisons à vendre sont plus grandes.
+- **Barre du haut** : le bouton « Colis » devient une icône de missions, moins large.
+- **Véhicules de police** : grand SUV, compacte, break et, parfois sur autoroute, coupé d'intervention, tous à la livrée blanche et bleue. Les agents portent « POLICE » dans le dos.
+- **Interception sur autoroute** : une équipe banalisée mesure la vitesse au bord de la voie, une autre part d'une station plus loin et vous rejoint. Cela reste occasionnel : les radars automatiques font l'essentiel.
+- **À court d'argent** : compte vide ou dettes échues, le jeu propose à l'arrêt de vendre un véhicule ou un logement à son vrai prix de reprise. Le dernier véhicule ne se vend pas, et la partie ne s'arrête que sans argent, sans logement et sans véhicule.
+- **Taxi à moto** : le client monte derrière le pilote, se penche avec lui et descend à l'arrivée. Il faut une moto à deux places ; malades, familles et voyageurs chargés préfèrent une voiture.
+- **Bouton du garage** : au téléphone, « Entrer au garage » et « Regonfler les pneus » se placent au-dessus du compteur et des commandes, sans les couvrir.
+
 ## 0.1.62 (30 décembre 2026)
 
 - **Menu** : « Nouvelle partie » est en haut de l'onglet Partie, bien visible.

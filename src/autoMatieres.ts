@@ -1,5 +1,6 @@
 /** Matières des voitures : peinture vernie, verre teinté, chrome, plastiques et gomme, réglées pour la carte d'environnement de la scène. */
 import * as THREE from "three";
+import { deuxFaces } from "./variantes.ts";
 
 /** Palette : une colonne par matière opaque. Rouge = vernis, vert = rugosité, bleu = métal. */
 const REGLAGES: [number, number, number][] = [
@@ -44,10 +45,10 @@ export function eclaircirVitres(dedans: boolean) {
   for (const cb of ecouteursVitres) cb(dedans, VERRE.opacity);
 }
 /** Vitrage : teinte et opacité par sommet (une vitre étoilée blanchit, une vitre brisée disparaît). */
-export const VERRE = new THREE.MeshPhysicalMaterial({
+export const VERRE = deuxFaces(new THREE.MeshPhysicalMaterial({
   vertexColors: true, transparent: true, opacity: VITRE_DEHORS, roughness: 0.07, metalness: 0, envMapIntensity: 1.15, depthWrite: false, side: THREE.DoubleSide,
   specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.06,
-});
+}));
 /** Ombre des vitres : pleine comme celle de la tôle, sauf là où la vitre est brisée (transparente au sommet). */
 const OMBRE_VITRE = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
 OMBRE_VITRE.onBeforeCompile = (s) => {

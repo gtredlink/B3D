@@ -49,7 +49,7 @@
   <canvas id="hud"></canvas>
   <button id="btn-menu" type="button" aria-label="Ouvrir les réglages" hidden>☰</button>
   <button id="btn-plein" type="button" aria-label="Plein écran (U)" title="Plein écran (U)" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
-  <button id="btn-livraisons" type="button" aria-label="Missions de livraison" hidden>Colis</button>
+  <button id="btn-livraisons" type="button" aria-label="Missions" hidden>Missions</button>
   <button id="btn-garage" type="button" aria-label="Ouvrir le garage" hidden>Garage</button>
   <div id="tactile" hidden></div>
   <div id="message" role="status"></div>
@@ -120,6 +120,7 @@
           <div id="garage-accent" class="palette"></div>
           <div id="garage-aileron-bloc"></div>
           <div id="garage-autonome-bloc"></div>
+          <div id="garage-ethanol-bloc"></div>
           <button id="garage-reset" type="button" class="btn-discret">Remettre d'origine (pièces conservées)</button>
           </div>
         </div>
@@ -202,7 +203,9 @@
       <div class="actions-menu"><button id="as-suite" type="button" class="principal">Suivant</button><button id="as-retour" type="button">Précédent</button><button id="as-passer" type="button">Tout garder et choisir mon véhicule</button></div>
     </div>
   </div>
+  <div id="retro-cadre" hidden aria-hidden="true"></div>
   <div id="epreuve-hud" hidden aria-live="off"><strong id="ep-titre"></strong><span id="ep-valeur"></span><span id="ep-seuil"></span></div>
+  <div id="charge" hidden aria-live="off"><strong id="ch-titre"></strong><span id="ch-valeur"></span><i><b id="ch-barre"></b><em></em></i><span id="ch-suite"></span></div>
   <div id="compte" hidden aria-hidden="true"></div>
   <div id="epreuve-fin" role="dialog" aria-label="Résultat de l'épreuve" hidden>
     <div class="panneau fin-boite">
@@ -264,6 +267,7 @@
           <h2>Course de karts</h2><div id="karts-course" class="choix"></div><p class="info-discret">Départ arrêté en fond de grille, contre les karts choisis ci-dessus.</p>
           <h2>Numéro du kart</h2><div id="karts-livree" class="choix"></div></div>
           <div id="bloc-circulation"><h2>Circulation</h2><div id="circulation" class="choix"></div>
+          <p id="circulation-note" class="info-discret" hidden>En qualité Fluide, la circulation s'arrête à « Normale » pour soulager l'appareil.</p>
           <p class="info-discret">Dans le monde ouvert, elle varie avec l'heure : pointes vers 8 h et 17 h 30, routes presque vides la nuit.</p>
           <h2>Conducteurs</h2><div id="conduites" class="choix"></div><p id="conduite-info" class="info-discret"></p></div>
           <div id="bloc-pilotes" hidden><h2>Pilotes sur circuit</h2><div id="pilotes-densite" class="choix"></div>
@@ -309,6 +313,15 @@
       <div class="colonnes" id="onglet-image" role="tabpanel" hidden>
         <div>
           <h2>Image</h2><div id="styles" class="choix"></div>
+          <p class="info-discret">Auto choisit après quelques secondes de route, selon ce que l'appareil suit. Les autres boutons fixent la qualité.</p>
+          <p class="info-discret">Fluide est fait pour les appareils modestes : image moins fine, moins d'arbres, de passants et de circulation.</p>
+          <details id="reglages-image" class="reglages-image"><summary>Personnaliser l'image</summary>
+            <p class="info-discret" id="perso-note"></p>
+            <label class="curseur"><span>Résolution du rendu</span><input id="resolution-part" type="range" /><output id="resolution-val"></output></label>
+            <p class="info-discret" id="resolution-note"></p>
+            <div id="graphismes"></div>
+            <h3>Ombres</h3><div id="ombres" class="choix"></div>
+          </details>
           <h2>Son</h2><div id="volume"></div>
           <h2>Langue</h2><div id="langues" class="choix"></div>
         </div>
@@ -316,6 +329,7 @@
           <h2>Vue au doigt ou à la souris</h2><div id="verrou-vue" class="choix"></div>
           <h2>Vue intérieure et casque</h2><div id="tete" class="choix"></div>
           <h2>Mini-carte</h2><div id="mini-carte" class="choix"></div>
+          <h2>Rétroviseurs</h2><div id="retros" class="choix"></div><p id="retros-note" class="info-discret" hidden>Indisponibles en qualité Fluide.</p>
         </div>
       </div>
       <div id="onglet-aide" role="tabpanel" hidden><details id="diagnostic" class="aide-rubrique diagnostic">

@@ -15,8 +15,9 @@ import { estTaxi, type CapaciteEmport, type MissionLivraison } from "./livraison
 import { borne, lisse } from "./physique/maths.ts";
 import type { Regulateur } from "./physique/regulateur.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
+import { sansLevier } from "./physique/stationnement.ts";
 import type { Voiture } from "./physique/voiture.ts";
-import { stationProche } from "./stations.ts";
+import { aPrise, dessinerEclair, pointProche, pointsEnergie } from "./recharge.ts";
 import type { Usager } from "./trafic.ts";
 import { temoinsAides } from "./temoins.ts";
 
@@ -166,7 +167,7 @@ const hybride = (m: Vehicule) => (m.fiche as Voiture["fiche"]).hybride ? m as un
 /** « D3 » : mode de boîte puis rapport engagé ; en manuel, le rapport seul. Hybride à variation continue : « D ». */
 const texteKilometrage = (ctx: ContexteHud) => ctx.kilometrage == null ? "" : `${t("total")} ${ctx.kilometrage < 100 ? ctx.kilometrage.toFixed(1).replace(".", ",") : Math.floor(ctx.kilometrage).toLocaleString("fr-FR")} km`;
 const textesTrajet = (ctx: ContexteHud): [string, string] => [ctx.trajet?.moyenne != null ? `${t("moy.")} ${ctx.trajet.moyenne.toFixed(1).replace(".", ",")}` : "", ctx.trajet?.autonomie != null ? `${(ctx.trajet.batterie ?? 0) >= 0.5 ? "" : `${t("reste")} `}${texteAutonomie(ctx.trajet.autonomie, ctx.trajet.batterie)}` : ""];
-const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? (m.energie?.niveau ? "B" : "D") : "variateur" in m.fiche && m.fiche.variateur ? "D" : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport || (m as { recul?: boolean }).recul ? "R" : "N";
+const texteRapport = (m: Vehicule) => m.rapport > 0 ? hybride(m) ? (m.energie?.niveau ? "B" : "D") : "variateur" in m.fiche && m.fiche.variateur ? "D" : `${m.aides.boiteAuto ? MODES_BOITE[m.aides.modeBoite].lettre : ""}${m.rapport}` : m.rapport || m.recul ? "R" : m.parking && m.genre === "voiture" && sansLevier(m) ? "P" : "N";
 const etapeMission = (m: MissionLivraison) => {
   const prise = m.statut === "a_recuperer";
   return m.etiquettes ? m.etiquettes[prise ? 0 : 1] : estTaxi(m) ? (prise ? "CLIENT" : "DÉPOSER") : `${prise ? "PRISE" : "LIVRER"} [${m.taille}]`;
@@ -174,8 +175,9 @@ const etapeMission = (m: MissionLivraison) => {
 /** Temps restant pour la prime de rapidité, puis état du colis ou confort des passagers. */
 const suiviMission = (m: MissionLivraison) => {
   if (m.statut !== "en_cours" || !m.tempsCible) return "";
+  // Un défi éco se roule calmement : jamais de compte à rebours.
   const reste = Math.ceil(m.tempsCible - m.tempsEcoule);
-  const temps = reste > 0 ? ` • ${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, "0")}` : " • hors délai";
+  const temps = m.eco ? "" : reste > 0 ? ` • ${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, "0")}` : " • hors délai";
   return `${temps}${estTaxi(m) ? ` • confort ${Math.round(m.integrite)}%` : m.fragile ? ` • ${Math.round(m.integrite)}%` : ""}`;
 };
 
@@ -867,6 +869,18 @@ export class Hud {
     c.fillStyle = "#ff8a7a"; c.font = `800 ${9 * dpr}px ${POLICE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("N", cx + x * k, cy + y * k + 0.5 * dpr);
   }
 
+  /** Où faire le plein de ce véhicule : pompes, bornes, ou les deux. Une borne lointaine n'encombre pas le bord, sauf la plus proche. */
+  private dessinerPleins(m: Vehicule, ctx: ContexteHud, vers: (o: { x: number; z: number }) => readonly number[], cx: number, cy: number, bord: number, r: number, dpr: number) {
+    const c = this.c, pres = aPrise(m) ? pointProche(ctx.carte, m, true)?.id : undefined;
+    const pose = (o: { x: number; z: number }, teinte: string, eclair: boolean, libre: boolean) => {
+      const [dx, dy] = vers(o); if (!libre && (Math.abs(dx) > bord || Math.abs(dy) > bord)) return; const px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord), R = (eclair ? r + 1.4 : r) * dpr;
+      c.fillStyle = teinte; c.beginPath(); c.arc(px, py, R, 0, Math.PI * 2); c.fill(); if (r > 4 || eclair) { c.strokeStyle = eclair ? "#d6fff6" : "#102016"; c.lineWidth = (r > 4 ? 1.5 : 1) * dpr; c.stroke(); }
+      if (eclair) { c.fillStyle = "#fff"; dessinerEclair(c, px, py, R / 9.5); }
+    };
+    if (!m.electrique) for (const s of ctx.carte.stations) pose(s, VERT, false, true);
+    if (aPrise(m)) for (const b of pointsEnergie(ctx.carte, m, true)) pose(b, CALQUES.bornes.teinte, true, b.id === pres);
+  }
+
   private dessinerServices(m: Vehicule, ctx: ContexteHud, cx: number, cy: number, echelle: number, taille: number, dpr: number, tourne: number) {
     const c = this.c;
     // Garages et concessions en vue ; hors du cadre, seul le garage AD le plus proche reste au bord.
@@ -911,10 +925,7 @@ export class Hud {
     const tourne = ctx.carteTournante ? -m.cap : 0, vers = (o: { x: number; z: number }) => tourner2((o.x - m.x) * echelle, (o.z - m.z) * echelle, tourne);
     tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr, tourne);
 
-    for (const st of ctx.carte.stations) {
-      const [dx, dy] = vers(st), bord = taille / 2 - 8 * dpr, px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord);
-      c.fillStyle = VERT; c.beginPath(); c.arc(px, py, 3.8 * dpr, 0, Math.PI * 2); c.fill();
-    }
+    this.dessinerPleins(m, ctx, vers, cx, cy, taille / 2 - 8 * dpr, 3.8, dpr);
     this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr, tourne);
     if (ctx.livraisons) {
       for (const liv of ctx.livraisons) {
@@ -941,7 +952,7 @@ export class Hud {
 
     // 1 ligne compacte sous la minimap (bornée à une largeur sûre)
     const zone = ctx.carte.zoneEn(m.x, m.z);
-    const st = stationProche(m.x, m.z, ctx.carte.stations);
+    const st = pointProche(ctx.carte, m);
     const stTxt = st && m.consoFacteur > 0 ? ` · ${st.dist >= 1000 ? `${(st.dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(st.dist)} m`}` : "";
     const maxW = Math.round(taille + 42 * dpr);
     let txt = `${zone}${stTxt}`;
@@ -1051,17 +1062,7 @@ export class Hud {
       }
     }
 
-    // Stations-service
-    for (const s of ctx.carte.stations) {
-      const [dx, dy] = vers(s), bord = taille / 2 - 10 * dpr, px = cx + borne(dx, -bord, bord), py = cy + borne(dy, -bord, bord);
-      c.fillStyle = VERT;
-      c.beginPath();
-      c.arc(px, py, 5 * dpr, 0, Math.PI * 2);
-      c.fill();
-      c.strokeStyle = "#102016";
-      c.lineWidth = 1.5 * dpr;
-      c.stroke();
-    }
+    this.dessinerPleins(m, ctx, vers, cx, cy, taille / 2 - 10 * dpr, 5, dpr);
 
     this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr, tourne);
 
@@ -1137,11 +1138,11 @@ export class Hud {
       pyInfo += 17 * dpr;
     }
 
-    const st = stationProche(m.x, m.z, ctx.carte.stations);
-    if (st && (m.consoFacteur > 0 || st.dist < 180)) {
-      const sDist = `Essence ${st.dist >= 1000 ? `${(st.dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(st.dist)} m`}`;
+    // Une rechargeable cherche les deux : la pompe, puis la borne.
+    for (const st of aPrise(m) && !m.electrique ? [pointProche(ctx.carte, m), pointProche(ctx.carte, m, true)] : [pointProche(ctx.carte, m)]) if (st && (m.consoFacteur > 0 || st.dist < 180)) {
+      const recharge = st.genre === "recharge", sDist = `${recharge ? "Recharge" : "Essence"} ${st.dist >= 1000 ? `${(st.dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(st.dist)} m`}`;
       c.strokeText(sDist, mx + 2 * dpr, pyInfo);
-      c.fillStyle = m.carburant / m.capaciteReservoir < 0.25 ? OR : VERT;
+      c.fillStyle = (recharge && !m.electrique ? 1 : m.carburant / m.capaciteReservoir) < 0.25 ? OR : VERT;
       c.fillText(sDist, mx + 2 * dpr, pyInfo);
       pyInfo += 17 * dpr;
     }
@@ -1286,6 +1287,8 @@ function ecouterCarte(canvas: HTMLCanvasElement) {
  * Dessine la grande carte plein écran de l'île / piste et retourne un convertisseur
  * clic (clientX, clientY) → coordonnées monde (x, z), pour poser un repère ou se téléporter.
  */
+/** Taille de la flèche du joueur selon l'agrandissement : 1,9 sur la carte entière, 0,8 de près. */
+export const grosJoueur = (zoom: number) => borne(1.9 / Math.sqrt(Math.max(1, zoom)), 0.8, 1.9);
 export function dessinerGrandeCarte(
   canvas: HTMLCanvasElement,
   carte: Carte,
@@ -1484,21 +1487,14 @@ export function dessinerGrandeCarte(
     c.fill();
   }
 
-  // Joueur
+  // Joueur : grande flèche sur la carte entière, qui rapetisse en agrandissant pour ne rien cacher.
+  const f = grosJoueur(zoom) * dpr;
   c.save();
   c.translate(toX(v.x), toY(v.z));
+  c.beginPath(); c.arc(0, 0, 15 * f, 0, Math.PI * 2); c.fillStyle = "rgba(20,26,40,0.38)"; c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 1.6 * f; c.stroke();
   c.rotate(v.cap);
-  c.fillStyle = OR;
-  c.strokeStyle = "#111";
-  c.lineWidth = 2 * dpr;
-  c.beginPath();
-  c.moveTo(0, -10 * dpr);
-  c.lineTo(7 * dpr, 8 * dpr);
-  c.lineTo(0, 4 * dpr);
-  c.lineTo(-7 * dpr, 8 * dpr);
-  c.closePath();
-  c.fill();
-  c.stroke();
+  c.beginPath(); c.moveTo(0, -11 * f); c.lineTo(8 * f, 8.5 * f); c.lineTo(0, 4.4 * f); c.lineTo(-8 * f, 8.5 * f); c.closePath();
+  c.lineJoin = "round"; c.strokeStyle = "#fff"; c.lineWidth = 3.4 * f; c.stroke(); c.fillStyle = "#ff3b2f"; c.fill();
   c.restore();
 
   return (clientX: number, clientY: number) => {

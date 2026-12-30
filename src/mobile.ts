@@ -2,6 +2,8 @@
 import { borne } from "./physique/maths.ts";
 import { lireObjet } from "./sauvegarde.ts";
 
+/** Bouton des missions : un bloc de tâches cochées, moins large qu'un mot. */
+export const ICONE_MISSIONS = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12l1.500 1.500L12 11M14.500 12.500H16M8 17l1.500 1.500L12 16M14.500 17.500H16"/></svg>';
 export type ModeMobile = "auto" | "accelero" | "tactile" | "off";
 export type OrientationMobile = "auto" | "paysage" | "portrait";
 export type EtatCapteur = "inactif" | "attente" | "actif" | "refuse" | "indispo" | "https";
@@ -552,7 +554,7 @@ export class ControleMobile {
         <button type="button" data-act="bloquer" id="btn-bloquer" title="Bloquer la circulation (0)" aria-label="Bloquer la circulation" aria-pressed="false" hidden>Bloquer</button>
         </div>
         <button type="button" data-act="courrier" id="btn-courrier" title="Courrier" aria-label="Courrier" hidden><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg></button>
-        <button type="button" data-act="livraisons" title="Livraisons et taxi (L)" aria-label="Livraisons">Colis</button>
+        <button type="button" data-act="livraisons" title="Missions (L)" aria-label="Missions">${ICONE_MISSIONS}</button>
         <button type="button" data-act="calibrer" id="btn-calibrer" aria-label="Calibrer l'inclinaison" hidden>Calibrer</button>
         <button type="button" data-act="repartir" title="Repartir (Retour arrière)" aria-label="Repartir">↺</button>
         <button type="button" id="btn-pivoter" aria-label="Plein écran, pivoter paysage ou portrait" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="13" rx="1.5"/><path d="M14 13h5.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8M15 4a5 5 0 0 1 5 5M20 9l-2-1.6M20 9l1.6-2"/></svg></button>

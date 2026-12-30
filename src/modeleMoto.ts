@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import type { FicheMoto } from "./motos.ts";
 import type { Moto } from "./physique/moto.ts";
-import { Forge, matiereMoto, PHARE_MOTO, SEUIL_OPTIQUE, tendre, verreMoto, type P3 } from "./motoFormes.ts";
+import { Forge, matiereMoto, PHARE_MOTO, pli, SEUIL_OPTIQUE, tendre, verreMoto, type P3 } from "./motoFormes.ts";
 import { type Bouche, FlammesEchappement, sortiesLibres } from "./flammes.ts";
 import { petaradesDe } from "./petarades.ts";
 import { gabarit, type Gabarit } from "./motoGabarit.ts";
@@ -13,17 +13,10 @@ import { portraitMoto } from "./motoPortraits.ts";
 import { FroissageMoto, type PieceMoto } from "./motoFroissage.ts";
 import { ToileTableau, ficheTableau, geometrieEcran } from "./motoTableau.ts";
 import { EPAULE, HANCHE, MEMBRES, OS, pilote } from "./motoPilote.ts";
+import { PassagerMoto } from "./passagerMoto.ts";
 
 const V = (p: P3) => new THREE.Vector3(...p);
 const NUL = new THREE.Vector3(1e-5, 1e-5, 1e-5), UN = new THREE.Vector3(1, 1, 1);
-
-/** Coude ou genou : point de pliage entre deux articulations. */
-function pli(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, vers: THREE.Vector3) {
-  const ab = b.clone().sub(a), d = Math.min(ab.length(), (l1 + l2) * 0.999); ab.normalize();
-  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
-  const n = vers.clone().addScaledVector(ab, -vers.dot(ab)).normalize();
-  return a.clone().addScaledVector(ab, x).addScaledVector(n, h);
-}
 
 interface Pieces { bouches: Bouche[]; caisse: THREE.BufferGeometry; caisseVerre: THREE.BufferGeometry | null; fourche: THREE.BufferGeometry; fourcheVerre: THREE.BufferGeometry | null; bas: THREE.BufferGeometry; bras: THREE.BufferGeometry; roueAv: THREE.BufferGeometry; roueAr: THREE.BufferGeometry; chaine: ReturnType<typeof chaine>; amortos: ReturnType<typeof amortisseurs>; para: ReturnType<typeof parallelogramme>; pilote: THREE.BufferGeometry; habit: Habit }
 /** Géométries des dernières motos construites : repeindre ou revenir sur un modèle ne refait pas le modelage (dispose() ne libère que la copie GPU). */
@@ -89,7 +82,7 @@ export class ModeleMoto {
   private g: Gabarit;
   private zAr: number;
   private inclinaison: number;
-  private angleBras = 0;
+  private angleBras = 0; private penche = 0;
   private maillons: THREE.Texture | null = null;
   private avanceChaine = 0;
   private amortos: THREE.Mesh | null = null;
@@ -203,7 +196,19 @@ export class ModeleMoto {
   pourTrafic() { return { roues: [this.rAv, this.rAr], pilote: this.pilote.children.find((o) => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh, feuStop: this.feuStop, fourche: this.fourche.children[0] as THREE.Mesh, bas: this.bas.children[0] as THREE.Mesh, L: (this.g.hPiv - this.f.rayonAvant) / Math.cos(this.f.angleColonne), jeu: () => this.froissage.mesurerJeu() }; }
 
   /** Cache le motard quand le pantin éjecté le remplace. */
-  montrerPilote(v: boolean) { this.pilote.visible = v; }
+  montrerPilote(v: boolean) { this.pilote.visible = v; if (this.client) this.client.groupe.visible = v; }
+  private client: PassagerMoto | null = null; private course: string | undefined; private descendu: PassagerMoto | null = null;
+  /** Client du taxi à bord. Il monte et descend à l'arrêt ; déjà en route (partie reprise, retour en selle), il est assis tout de suite. */
+  transporter(m: { id: string } | undefined, m0: Moto) {
+    if (m?.id === this.course) return;
+    const arret = m0.vitesse < 6 && !m0.chute;
+    if (this.client) { if (arret) { this.descendu?.liberer(); this.descendu = this.client; this.client.sortir(); } else this.client.liberer(); this.client = null; }
+    this.course = m?.id;
+    if (m) { let h = 0; for (const c of m.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; this.client = new PassagerMoto(this.g, this.caisse, (this.caisse.children.find((o) => o instanceof THREE.Mesh) as THREE.Mesh).geometry, h, !(arret && this.dejaVue)); }
+  }
+  private dejaVue = false;
+  /** Teinte de la veste du client assis, s'il y en a un. */
+  get vesteClient(): number | null { return this.client?.veste ?? null; }
 
   appliquerDegats(total: number) {
     this.torsionDegat = Math.min(0.05, total * 0.05);
@@ -230,7 +235,7 @@ export class ModeleMoto {
   /** Libère géométries, textures et matières propres à ce modèle (les matières partagées restent). */
   dispose() {
     this.racine.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
-    this.squelette.dispose();
+    this.squelette.dispose(); this.client?.liberer(); this.descendu?.liberer(); this.client = this.descendu = null;
     for (const p of this.propres) p.dispose();
   }
   reparer() {
@@ -273,7 +278,10 @@ export class ModeleMoto {
     this.stop.color.set(!arriere ? 0x2c0c0a : freine ? 0xff4a36 : 0xb5150f); this.stop.toneMapped = !(freine && arriere);
     PHARE_MOTO.value = avant ? 1 : 0; for (const h of this.lueurs) h.visible = avant;
     this.afficher(m, vueCasque);
-    this.poser(m, vueCasque);
+    this.poser(m, vueCasque); this.dejaVue = true;
+    const bassin = this.buste.position, L = this.penche;
+    this.client?.suivre(bassin, L, m.roulis);
+    if (this.descendu && !this.descendu.partir(bassin, this.racine)) this.descendu = null;
   }
 
   /** Écran de bord : 16 images par seconde au plus en vue casque, 5 vu de l'extérieur. */
@@ -287,7 +295,7 @@ export class ModeleMoto {
     const cote = Math.min(1, Math.max(-1, m.decalagePilote / 0.045)), couche = Math.min(1, m.vitesse / 55);
     const bassin = new THREE.Vector3(cote * (custom || scooter ? 0.08 : 0.10), G.bassin[0], G.bassin[1] - m.appuiPilote * (m.appuiPilote < 0 ? 0.1 : 0.05));
     this.buste.position.copy(bassin);
-    const L = this.inclinaison + couche * G.couche + Math.max(0, m.appuiPilote) * 0.16 - Math.min(0, m.appuiPilote) * 0.05, sl = Math.sin(L), cl = Math.cos(L);
+    const L = this.inclinaison + couche * G.couche + Math.max(0, m.appuiPilote) * 0.16 - Math.min(0, m.appuiPilote) * 0.05, sl = Math.sin(L), cl = Math.cos(L); this.penche = L;
     this.buste.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V([-1, 0, 0]), V([0, sl, cl]), V([0, cl, -sl])));
     this.buste.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V([0, 0, -1]), cote * 0.12));
     this.racine.updateMatrixWorld(true);

@@ -29,8 +29,9 @@ export class Sirene {
     const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = COUPURE; lp.Q.value = 0.5;
     this.osc.connect(lp).connect(this.gain).connect(sortie); this.osc.start();
   }
-  suivre(t: number, role: RoleSirene | null) {
-    this.gain.gain.setTargetAtTime(role ? VOLUME_SIRENE : 0, t, 0.05);
+  /** `force` : 1 tout près, moins quand elle s'éloigne. */
+  suivre(t: number, role: RoleSirene | null, force = 1) {
+    this.gain.gain.setTargetAtTime(role ? VOLUME_SIRENE * force : 0, t, 0.05);
     if (!role) { this.depart = -1; return; }
     if (this.depart < 0) { this.depart = t; this.note = 0; }
     const n = tonSirene(role, t - this.depart);

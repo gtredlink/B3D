@@ -196,6 +196,15 @@ export class TraficCircuit {
     }
   }
   liberer(o: Usager) { o.epave = o.libre > 1 ? EPAVE_MAX : o.epave ?? dureeEpave(this.alea()); if (!o.libre) o.libre = 1e-3; }
+  private emprise: [number, number, number, number] | null = null;
+  /** Faux loin du circuit : inutile alors de chercher son point le plus proche. */
+  private abords(x: number, z: number): boolean {
+    if (!this.emprise) {
+      let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity, m = 0; for (const p of this.c.points) { a = Math.min(a, p.x); b = Math.min(b, p.z); c = Math.max(c, p.x); d = Math.max(d, p.z); } for (const l of this.c.demi) m = Math.max(m, l);
+      m += 40; this.emprise = [a - m, b - m, c + m, d + m];
+    }
+    const E = this.emprise; return x > E[0] && x < E[2] && z > E[1] && z < E[3];
+  }
   private situerJoueur(x: number, z: number) {
     const p = projeterCircuit(this.c, x, z, this.rangJ), q = this.c.points[p.i];
     this.rangJ = p.i; this.joueur.s = p.s;
@@ -370,7 +379,7 @@ export class TraficCircuit {
     if (externes && externes.length) {
       for (let q = 0; q < externes.length; q++) {
         const a = externes[q];
-        if (!a) continue;
+        if (!a || !this.abords(a.x, a.z)) continue;
         const p = projeterCircuit(this.c, a.x, a.z);
         if (p.bord > 2) continue;
         const pt = this.c.points[p.i];

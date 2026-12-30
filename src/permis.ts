@@ -17,11 +17,18 @@ export interface Permis {
   /** Secondes d'auto-école encore à faire : permis invalidé. */
   ecole: number;
   boitier: boolean; abonne: boolean;
+  /** Boîtier déjà proposé au premier contrôle croisé, et à la première contravention : une seule fois chacun. */
+  proposeVue?: boolean; proposePv?: boolean;
 }
 export const POINTS = 12, PROBATOIRE = 6, ECOLE = 60;
 export const STAGE = { prix: 220, points: 4, delai: 2 * JOURNEE } as const;
 /** Boîtier payé une fois, abonnement prélevé avec l'assurance. */
 export const BOITIER = { prix: 90, abonnement: 12 } as const;
+export const prixBoitier = (p: Permis) => (p.boitier ? 0 : BOITIER.prix) + BOITIER.abonnement;
+/** Vrai une seule fois par occasion, si le boîtier manque et que le compte le permet ; sinon, l'offre attend. */
+export function proposerBoitier(p: Permis, occasion: "proposeVue" | "proposePv", credits: number): boolean {
+  if (p.abonne || p[occasion] || credits < prixBoitier(p)) return false; p[occasion] = true; return true;
+}
 export const FOURRIERE = { enlevement: 135, garde: 7.15, jours: 7, expertise: 61 } as const;
 export const fraisFourriere = () => Math.round(FOURRIERE.enlevement + FOURRIERE.garde * FOURRIERE.jours + FOURRIERE.expertise);
 const TOUT = 6 * JOURNEE, RECIDIVE = 10 * JOURNEE;
@@ -30,7 +37,7 @@ export const permisNeuf = (): Permis => ({ points: POINTS, max: POINTS, petits: 
 export function lirePermis(x: unknown): Permis {
   const o = (x && typeof x === "object" ? x : {}) as Partial<Permis>, n = (v: unknown, max: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : d);
   const max = o.max === PROBATOIRE ? PROBATOIRE : POINTS, points = Math.round(n(o.points, max, max)), ecole = n(o.ecole, ECOLE, 0);
-  return { ...o, max, points, petits: Math.round(n(o.petits, POINTS, 0)), sage: n(o.sage, TOUT, 0), stage: n(o.stage, STAGE.delai, 0), recidive: n(o.recidive, RECIDIVE, 0), ecole: points > 0 ? 0 : ecole || ECOLE, boitier: o.boitier === true, abonne: o.boitier === true && o.abonne === true };
+  const { proposeVue: _v, proposePv: _p, ...reste } = o; return { ...reste, max, points, petits: Math.round(n(o.petits, POINTS, 0)), sage: n(o.sage, TOUT, 0), stage: n(o.stage, STAGE.delai, 0), recidive: n(o.recidive, RECIDIVE, 0), ecole: points > 0 ? 0 : ecole || ECOLE, boitier: o.boitier === true, abonne: o.boitier === true && o.abonne === true, ...(o.proposeVue === true ? { proposeVue: true } : {}), ...(o.proposePv === true ? { proposePv: true } : {}) };
 }
 
 /** Vitesse retenue, km/h : la marge technique retire 5 km/h, ou 5 % au-dessus de 100. */
@@ -46,7 +53,9 @@ export function sanctionner(mesure: number, limite: number, recidive = false): S
 /** Rouler sans assurance : amende forfaitaire délictuelle de 500 €, plus la moitié pour le fonds de garantie ; en récidive, le tribunal (3 750 € au plus). Aucun point (justice.fr). */
 export const SANS_ASSURANCE = { amende: 750, recidive: 1500 } as const;
 /** Fuir un contrôle : 15 000 € et deux ans de prison au plus, six points. Le jeu s'en tient à une amende lourde. */
-export const REFUS = { amende: 1500, points: 6 } as const;
+export const REFUS = { amende: 1500, points: 6, /** Gros accident provoqué pendant la fuite : forme aggravée. */ aggrave: 3000 } as const;
+/** Peines d'un contrôle. Refuser d'obtempérer fait confisquer le véhicule dès la première fois (loi du 18 août 2026) ; un grand excès, en récidive. */
+export const confisque = (o: { refus: boolean; delit: boolean; recidive: boolean }) => o.refus || (o.delit && o.recidive);
 
 /** Retire les points. Vrai si le permis tombe à zéro : l'auto-école commence. */
 export function retirer(p: Permis, points: number, delit = false): boolean {

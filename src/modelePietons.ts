@@ -147,6 +147,19 @@ export class ModelePietons {
   private matTissu = matiere({ side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   private c = new THREE.Color(); private lin = new Map<number, THREE.Color>(); private corps = new THREE.Matrix4(); private tronc = new THREE.Matrix4(); private a = new THREE.Matrix4(); private b = new THREE.Matrix4(); private d = new THREE.Matrix4(); private v = new THREE.Vector3(); private o = new THREE.Object3D();
 
+  /** Inscriptions dorsales, une par mot : construites au premier porteur. */
+  private mots = new Map<string, THREE.InstancedMesh>();
+  private inscrire(mot: string, M: THREE.Matrix4) {
+    let m = this.mots.get(mot);
+    if (!m) {
+      // Panneau courbé comme le haut du dos du gilet, entre les deux bandes réfléchissantes et les épaules.
+      const g = new THREE.PlaneGeometry(0.29, 0.105, 10, 2), P = g.getAttribute("position"); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = 1.305 + P.getY(i); P.setXYZ(i, x, y, 0.014 + (0.132 - 0.1 * Math.max(0, y - 1.27)) * (1 - Math.abs(x / 0.19) ** 2.5) ** 0.4); } g.computeVertexNormals();
+      const e = document.createElement("canvas"); e.width = 256; e.height = 92; const c = e.getContext("2d")!; c.fillStyle = "#16233c"; c.fillRect(0, 0, 256, 92); c.fillStyle = "#f4f6f8"; c.font = "800 62px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(mot, 128, 49, 240);
+      const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }), 6); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; this.mots.set(mot, m); this.racine.add(m);
+    }
+    if (m.count < m.instanceMatrix.count) { m.setMatrixAt(m.count++, M); m.instanceMatrix.needsUpdate = true; }
+  }
+
   constructor(max = 80) {
     for (const nom of PIECES) {
       const n = max * (DOUBLES.has(nom) ? 2 : 1), g = geometriePiece(nom), m = new THREE.InstancedMesh(g, OUVERTES.has(nom) ? this.matTissu : this.mat, n);
@@ -170,10 +183,11 @@ export class ModelePietons {
     const o = this.o; o.position.set(0, y - y * sy + dy, dz); o.rotation.set(0, 0, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); o.scale.set(1, 1, 1); return this.d.multiplyMatrices(parent, o.matrix);
   }
 
-  /** @param pluie parapluies ouverts et coupe-vent enfilés. */
-  suivre(gens: readonly Pieton[], temps: number, pluie = false) {
-    for (const p of Object.values(this.pieces)) p.count = 0;
-    for (const p of gens) if (p.actif && !(pluie && auSol(p))) this.dessiner(p, temps, pluie); // sous la pluie, plus personne sur les serviettes
+  /** @param pluie parapluies ouverts et coupe-vent enfilés.
+   *  @param champ ce que la caméra peut voir : les autres passants vivent leur vie sans être dessinés. */
+  suivre(gens: readonly Pieton[], temps: number, pluie = false, champ?: { voit(x: number, z: number, r: number): boolean }) {
+    for (const p of Object.values(this.pieces)) p.count = 0; for (const m of this.mots.values()) m.count = 0;
+    for (const p of gens) if (p.actif && !(pluie && auSol(p)) && (!champ || champ.voit(p.x, p.z, 4))) this.dessiner(p, temps, pluie); // sous la pluie, plus personne sur les serviettes
     for (const p of Object.values(this.pieces)) { p.visible = p.count > 0; // Seules les places occupées partent vers la carte graphique.
       if (p.visible) for (const a of [p.instanceMatrix, p.instanceColor!, p.geometry.attributes.teinteB as THREE.InstancedBufferAttribute, p.geometry.attributes.teinteC as THREE.InstancedBufferAttribute]) { a.clearUpdateRanges(); a.addUpdateRange(0, p.count * a.itemSize); a.needsUpdate = true; } }
   }
@@ -218,6 +232,7 @@ export class ModelePietons {
     else if (C === "boucles") this.mettre("meche", coiffe ? this.etirer(T, 0.108, 0.075, 0.085, 0, 1.6, 0.045) : this.etirer(T, 0.112, 0.105, 0.108, 0, 1.672, 0.034), t.cheveux);
     if (coiffe && t.couvre === "casquette") this.mettre("casquette", T, t.teinteCouvre); else if (coiffe && t.couvre !== "bonnet") this.mettre("chapeau", t.couvre === "bob" ? this.etirer(T, 0.84, 0.84, 0.84, 1.655) : T, t.teinteCouvre, t.couvre === "bob" ? t.teinteCouvre : t.haut);
     if (t.lunettes && !pluie) this.mettre("lunettes", T, 0x17181c);
+    if (t.dos) this.inscrire(t.dos, this.tronc);
     if (t.sac === "dos" && !pose) this.mettre("dos", this.etirer(M, forme ? 0.9 : 1, 1, gz * (dessus === null ? 1 : 1.2)), t.teinteSac);
     const xE = (forme ? 0.143 : 0.166) * gx, manche = couvert ? dessus! : t.manches === "aucune" ? t.peau : t.haut, long = couvert || t.manches === "longues" ? manche : t.peau;
     [-1, 1].forEach((c, i) => {
@@ -245,5 +260,5 @@ export class ModelePietons {
       }
     });
   }
-  dispose() { for (const p of Object.values(this.pieces)) { p.geometry.dispose(); p.dispose(); } this.mat.dispose(); this.matTissu.dispose(); }
+  dispose() { for (const p of Object.values(this.pieces)) { p.geometry.dispose(); p.dispose(); } for (const m of this.mots.values()) { m.geometry.dispose(); (m.material as THREE.MeshStandardMaterial).map?.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); } this.mat.dispose(); this.matTissu.dispose(); }
 }

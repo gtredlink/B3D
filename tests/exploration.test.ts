@@ -185,3 +185,18 @@ test("autoroute au-dessus d'une départementale : pas de carrefour, la grande ro
   assert.ok(ecart > 4, `la départementale passe dessous (${ecart.toFixed(1)} m)`);
   for (const [nom, l, max] of [["autoroute", hautes, 0.06], ["départementale", basses, 0.14]] as const) for (const q of l) for (let i = 1; i < q.points.length; i++) { const a = q.points[i - 1], b = q.points[i], p = Math.abs(b.y - a.y) / Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z)); assert.ok(p < max, `${nom} : pente ${(p * 100).toFixed(0)} %`); }
 });
+
+test("autoroute à deux chaussées avec une sortie : terre-plein d'un bout à l'autre, pas de carrefour, chaussée lisse à la bretelle", () => {
+  const w = quartier(), geo = (x: number, y: number) => { const [lon, lat] = versDegres(w.X + x, w.Y + y); return { lat, lon }; }, voie = (id: number, tags: object, nodes: number[], ...p: [number, number][]) => ({ type: "way", id, tags, nodes, geometry: p.map(([x, y]) => geo(x, y)) });
+  const rapide = { highway: "motorway", oneway: "yes", lanes: "2", maxspeed: "130", ref: "A1" };
+  const elements = [voie(901, rapide, [1, 2], [-300, 500], [500, 500]), voie(902, rapide, [2, 8], [500, 500], [900, 500]), voie(905, rapide, [8, 3], [900, 500], [1300, 500]), voie(903, rapide, [4, 5], [1300, 514], [-300, 514]),
+    voie(904, { highway: "motorway_link", oneway: "yes", lanes: "1" }, [2, 6, 7, 8], [500, 500], [600, 488], [700, 470], [900, 500])];
+  const l = { ...lot({ e: 715, n: 7006, le: 3, ln: 3 }), batiments: [], eaux: [], habitations: [], routes: routesOsm(elements, (x: number, y: number) => 50 + 0.02 * (x - w.X) + 0.12 * (y - w.Y - 500)), osm: elements, approx: true } as unknown as Lot;
+  const tuiles = new Map([A, ...voisinesDe(A)].map((k) => [k, controler(convertirTuile(l, ...(k.split("_").map(Number) as [number, number]))).tuile])), g = etapesTuile(A, O, tuiles, () => false); let r = g.next(); while (!r.done) r = g.next();
+  const { donnees, carte } = r.value, axe = donnees.routes.filter((q) => q.largeur > 15), bretelle = donnees.routes.filter((q) => q.largeur < 8); assert.ok(axe.length && bretelle.length, donnees.routes.map((q) => `${q.id} ${q.largeur}`).join());
+  assert.equal(bretelle[0].bretelle, "sortie", `sens unique ${bretelle[0].sensUnique}`);
+  assert.ok(axe.every((q) => q.terrePlein && !q.terrePlein.coupures.length), "terre-plein coupé"); assert.ok(!donnees.routes.some((q) => q.sensUnique && q.largeur >= 8), "chaussée restée sans terre-plein");
+  const ici = (x: number) => x > w.X + 60 - O.e && x < w.X + 940 - O.e; assert.ok(axe.some((q) => q.points.some((p) => ici(p.x)))); // hors du bord de la tuile
+  for (const q of axe) for (const n of [q.noeudDepart, q.noeudArrivee]) if (n !== undefined && ici(donnees.noeuds[n].x)) assert.equal(donnees.noeuds[n].rayon, 0, "carrefour en pleine voie");
+  for (const q of axe) for (const p of q.points) if (ici(p.x)) for (const d of [-6, -4, 4, 6]) { const e = carte.hauteurSol(p.x - p.tz * d, p.z + p.tx * d, p.y + 0.5) - p.y; assert.ok(Math.abs(e) < 0.12 + Math.abs(p.devers * d), `bosse de ${e.toFixed(2)} m à ${d} m de l'axe (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`); }
+});

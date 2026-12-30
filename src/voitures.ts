@@ -114,6 +114,9 @@ export interface FicheVoiture {
   bride?: number;
   /** Kart : essieu arrière d'une pièce, embrayage centrifuge, sans suspension ; valeurs propres à ce châssis (voir physique/voiture.ts). */
   kart?: Kart;
+  /** Durée des passages, part de celle d'origine (transmission préparée). */
+  passage?: number;
+  ethanol?: boolean;                 // boîtier éthanol monté au garage
   doubleEmbrayage?: boolean;         // passages quasi sans coupure, et petit pet d'échappement à la montée
   pneuAvant: FichePneu; pneuArriere: FichePneu;
   /** Pneus de la boutique : roulement ajouté à celui de la monte d'origine, durée rapportée à la sienne, interdits sur route ouverte. */

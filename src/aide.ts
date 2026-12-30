@@ -3,7 +3,7 @@ import type { Action } from "./entrees.ts";
 
 export interface Rubrique { titre: string; actions: readonly Action[]; texte: readonly string[] }
 /** Nom du bouton affiché à l'écran, sur un appareil tactile. */
-export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", carte: "Mini-carte", livraisons: "Colis", camera: "Vue", recentrer: "◎", monter: "+", descendre: "−" };
+export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", carte: "Mini-carte", livraisons: "Missions", camera: "Vue", recentrer: "◎", monter: "+", descendre: "−" };
 export const AIDE: readonly Rubrique[] = [
   { titre: "Premiers pas", actions: ["menu", "carte"], texte: [
     "Choisissez un véhicule dans Jouer, puis Rouler. Le menu met toujours le jeu en pause.",
@@ -13,14 +13,19 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Gagner de l'argent", actions: ["livraisons"], texte: [
     "La liste des missions propose colis, taxi, bus et secours. Rendez-vous au départ indiqué et arrêtez-vous dans la balise.",
     "Vous pouvez prendre plusieurs missions ; le GPS suit celle que vous choisissez.",
-    "Colis fragiles et passagers n'aiment ni les chocs ni les freinages brusques. Un gros colis demande un véhicule qui a la place.",
+    "Colis fragiles et passagers n'aiment ni chocs ni freinages brusques. À moto, un client monte derrière vous s'il y a deux places ; malades, familles et bagages prennent une voiture.",
     "Les épreuves, avec les missions, prêtent le véhicule et versent une prime par médaille.",
   ] },
   { titre: "Carrière : objectifs, maisons, bonus", actions: ["livraisons", "carte"], texte: [
     "Aucun ordre, aucun délai : missions, épreuves, découverte, tout compte. La liste des objectifs, avec leurs primes, est en haut de la fenêtre des missions.",
     "Complétez des collections de véhicules : par pays, par époque, électriques, motos. Un même véhicule peut compter dans plusieurs.",
-    "Vous débutez dans un appartement du centre : 1 000 € de loyer toutes les 90 minutes de conduite. Achetez-le, ou une maison de la carte, et le loyer s'arrête.",
+    "Vous débutez en location : 1 000 € toutes les 90 minutes de conduite, une place de garage. Acheter un logement, il y en a dans toute l'île, supprime le loyer et donne des places.",
     "Trente bonus dorés sont posés au bord des petites routes. La carte ne les montre pas : il faut rouler.",
+  ] },
+  { titre: "À court d'argent", actions: ["livraisons"], texte: [
+    "Compte vide ou dettes échues : à l'arrêt, le jeu propose de vendre un véhicule ou un logement, au prix de reprise. Vous pouvez refuser et continuer.",
+    "Votre dernier véhicule ne se vend jamais : avec lui, missions et épreuves suffisent à repartir. Le dernier logement vendu, vous revenez en location.",
+    "La partie s'arrête seulement sans argent, sans logement et sans véhicule.",
   ] },
   { titre: "Entretenir chez soi, dormir", actions: [], texte: [
     "Chez vous, achetez des outils pour faire l'entretien vous-même : vous ne payez que les pièces. Une liste dit ce que demande chaque travail.",
@@ -30,9 +35,9 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Police et radars", actions: ["menu"], texte: [
     "En mode carrière, l'onglet Partie active les radars fixes et la police, ensemble ou séparément, et les coupe quand vous voulez. Les deux coupés, il n'y a plus de permis à points.",
-    "Un panneau annonce chaque radar fixe. Trop vite, il flashe, presque toujours par l'arrière, et l'avis d'amende arrive par courrier.",
-    "Gyrophare bleu derrière vous : ralentissez, rangez-vous et restez à l'arrêt. Fuir coûte six points et une forte amende.",
-    "À 50 km/h de trop ou après une fuite, le véhicule part en fourrière. En récidive, il est confisqué, sauf si c'est votre dernier.",
+    "Un panneau annonce chaque radar fixe ; l'amende arrive par courrier. La marge légale est déduite : 5 km/h, ou 5 % au-delà de 100. Sur autoroute, une équipe peut attendre plus loin.",
+    "Gyrophare bleu derrière vous : rangez-vous et restez à l'arrêt. Fuir coûte six points, une forte amende et le véhicule, sauf si c'est votre dernier.",
+    "À 50 km/h de trop : fourrière, ou confiscation en récidive. La police vous perd à plus de 5 km et hors de vue, mais l'amende suit, et sa voiture abîmée aussi.",
   ] },
   { titre: "Code de la route et courrier", actions: ["courrier"], texte: [
     "Feu rouge, refus de priorité, ligne continue, contresens ou voiture suivie de trop près : une patrouille qui vous voit vous arrête. Certains feux ont un appareil photo.",
@@ -47,12 +52,13 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Carte et GPS", actions: ["carte"], texte: [
     "Un appui sur la mini-carte ouvre la grande carte.",
     "Touchez la grande carte pour poser un repère : le GPS trace la route.",
-    "Les filtres montrent stations, garages, vendeurs et relais ; la liste les range du plus proche au plus loin.",
+    "Les filtres montrent stations, bornes, garages, vendeurs et relais ; la liste les range du plus proche au plus loin.",
   ] },
   { titre: "Acheter et revendre", actions: [], texte: [
     "Un modèle s'achète neuf ou d'occasion. L'occasion coûte moins cher, mais regardez l'année, les kilomètres et ce qui est à prévoir.",
     "Un véhicule neuf perd environ 20 % dès sa sortie du garage. Ensuite, son prix dépend de l'âge, des kilomètres et de l'état.",
     "Pour vendre : liste des véhicules, « Mes véhicules ». La reprise est payée tout de suite ; l'annonce rapporte plus, mais l'offre arrive en roulant.",
+    "Garage plein ? Vendez un véhicule, ou échangez celui que vous conduisez : le vendeur le reprend et vous payez la différence.",
   ] },
   { titre: "Entretien, pannes et préparation", actions: ["garage"], texte: [
     "Pneus, freins, vidange et autres pièces s'usent. En retard d'entretien, le véhicule freine et tient moins bien.",
@@ -62,7 +68,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Ménager le moteur et les pneus", actions: [], texte: [
     "Un rupteur tenu longtemps, un moteur poussé à froid ou une vidange oubliée usent le moteur : il cliquette, cogne, puis casse.",
-    "Une préparation poussée rapproche les vidanges ; l'atelier l'annonce avant l'achat.",
+    "Une préparation poussée rapproche les vidanges. Moteur gonflé seul : la boîte d'origine le mène au rupteur ; une transmission, même Sport, adapte les rapports.",
     "Un pneu usé à la corde, un burn sans fin ou un trottoir pris de front à plus de 50 km/h font éclater le pneu. De biais, le trottoir le perce : il se vide lentement.",
     "Arrêtez-vous vite : seul le pneu est à changer. En roulant à plat, la jante puis l'aile y passent.",
   ] },
@@ -72,20 +78,32 @@ export const AIDE: readonly Rubrique[] = [
     "Le premier prix se défend sur le sec et s'arrête bien plus long sur route mouillée. Des sculptures usées aggravent encore l'écart.",
     "Slicks et pneus de pluie de course sont réservés à la piste : sur route, un contrôle coûte 135 €.",
   ] },
-  { titre: "Carburant et recharge", actions: [], texte: [
-    "Arrêtez-vous à une pompe ou à une borne : le plein se fait tout seul, sans rien réparer. La station la plus proche est indiquée sous la mini-carte.",
-    "Les pneus perdent un peu de pression avec les kilomètres. Arrêté à la pompe, regonflez-les ; un garage le fait à chaque visite.",
+  { titre: "Carburant", actions: [], texte: [
+    "Arrêtez-vous à une pompe et choisissez : le carburant conseillé est en premier. Le menu regonfle aussi les pneus, plein ou pas. Chez vous, un gonfleur suffit.",
+    "Le mauvais carburant donne des ratés, puis arrête le moteur : dépanneuse, vidange, et injection à changer sur un diesel. Versé en petite quantité, un bon plein le dilue.",
+    "Il arrive qu'un carburant manque un jour ou deux dans une station. Le totem et la fiche de la carte le disent, et le GPS mène à une station qui en a.",
     "Rouler calmement économise beaucoup : le compteur affiche la consommation et l'autonomie.",
+  ] },
+  { titre: "Éthanol E85", actions: [], texte: [
+    "Un garage de préparation monte un boîtier éthanol sur les voitures à essence d'après 2000. L'E85, vendu dans une station sur deux, coûte moitié moins ; il en faut un quart de plus.",
+    "Avec le boîtier, essence et E85 se mélangent librement. Sans lui, pas plus d'un tiers du réservoir en E85. Ni diesel, ni électrique, ni moto.",
+  ] },
+  { titre: "Recharge électrique", actions: [], texte: [
+    "Les électriques se rechargent aux bornes, en bord de route, sur les parkings et sur quelques grandes stations. Garez-vous sur une place : la charge part seule.",
+    "Une seconde de jeu vaut une minute de charge sur une borne rapide, trois sur une lente. Après 80 %, la charge ralentit beaucoup : mieux vaut repartir.",
+    "Le réseau Tamarack Rapide est le plus serré, et moins cher pour les Tamarack. Restez garé après la charge et la place se paie à la minute, comme chez Grand Volt.",
+    "Une hybride rechargeable prend l'essence à la pompe et le courant à la borne. Une hybride sans prise ne prend que de l'essence.",
   ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [
     "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage AD annonce ses prix.",
     "L'assurance, dans Partie, paie une part des réparations ; un accident responsable monte le malus. Sans elle, vous payez aussi les dégâts des autres, et 750 € au premier contrôle.",
+    "Au devis, vous pouvez payer la réparation sans l'assurance : rien n'est déclaré et le malus ne monte pas. Sous la franchise, c'est automatique.",
   ] },
   { titre: "Boîte de vitesses et aides", actions: ["boite", "monter", "descendre"], texte: [
     "La boîte automatique a trois caractères : Éco, Route et Sport. En manuelle, c'est vous qui passez les rapports.",
+    "À l'arrêt, tenez trois secondes le frein à main, ou le frein arrière à moto : il reste serré, au point mort ou en P. Accélérez, ou passez un rapport en manuelle, pour repartir.",
     "ABS, antipatinage, antidérapage et anti-wheeling se coupent en roulant, sous la mini-carte. Sans eux, dosez vos gestes. Quand le vrai modèle les règle, chaque appui descend d'un cran.",
     "À la manette, à moto, le stick gauche avance ou recule le pilote. Tiré à fond avec les gaz, il lève la roue ; le frein arrière la repose vite.",
-    "Freiner fort en braquant allège l'arrière, qui peut partir en glisse. Freinez droit, puis tournez.",
   ] },
   { titre: "Choisir son niveau d'aide", actions: [], texte: [
     "Onglet Conduite. Arcade : beaucoup d'adhérence, et la voiture se rattrape presque seule. Accessible : aides actives et un peu de marge, bien pour débuter.",
@@ -111,6 +129,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Régulateur et conduite autonome", actions: ["regul", "autonome"], texte: [
     "Les boutons n'apparaissent que sur les véhicules équipés. Freiner coupe le régulateur ; accélérer le dépasse sans le couper.",
+    "Croix gauche de la manette, ou la touche de rappel : un appui reprend la dernière vitesse, ou garde l'allure du moment. Un autre règle sur la limitation de la route. Le frein coupe.",
     "La conduite autonome suit le GPS, mais reste sous votre surveillance : un geste sur la direction quand elle le demande.",
   ] },
   { titre: "À moto", actions: ["freinAr"], texte: [
@@ -122,6 +141,13 @@ export const AIDE: readonly Rubrique[] = [
     "Un appel de phares invite celui qui traîne devant à se ranger.",
     "L'onglet Monde règle la circulation, l'heure, la pluie et la carte ; les circuits sont en bac à sable.",
     "Image : Fluide, Moyen, HD ou Ultra. Si la cadence baisse, la finesse s'allège toute seule pour viser 60 images par seconde.",
+  ] },
+  { titre: "Personnaliser l'image", actions: [], texte: [
+    "Chaque préréglage place les curseurs de « Personnaliser l'image » ; déplacez-les ensuite. À 100 % de résolution, chaque pixel de l'écran est calculé.",
+    "Au-dessus de 100 %, l'image est calculée trop grande puis réduite : bords plus lisses, mais bien plus de travail pour la carte graphique.",
+  ] },
+  { titre: "Rétroviseurs", actions: [], texte: [
+    "Rétroviseurs, dans l'onglet Image : glaces en vue intérieure, et rétroviseur virtuel en haut de toutes les vues. Ils demandent du calcul ; aucun en Fluide.",
   ] },
   { titre: "Sauvegarde", actions: [], texte: [
     "La partie s'enregistre toute seule sur cet appareil. Pour la reprendre ailleurs, enregistrez-la dans un fichier depuis l'onglet Partie.",

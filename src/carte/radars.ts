@@ -34,6 +34,11 @@ function bord(carte: Carte, r: TronconRoute, i: number, sens: 1 | -1, recul: num
   if (Math.abs(y - p.y) > 0.9 || carte.estDansEau?.(x, z) || (carte.bordRoute?.(x, z) ?? 9) < recul - 0.7 || !libre(carte, x, z, place)) return null;
   return { x, y, z };
 }
+/** Place de stationnement au bord de cette route, face au sens contrôlé, ou null si rien ne s'y prête. */
+export function placeAuBord(carte: Carte, r: TronconRoute, i: number, sens: 1 | -1, recul: number, place: number): Poste | null {
+  const b = bord(carte, r, i, sens, recul, place), p = r.points[i], limite = b && limiteEn(r, p.s, false, sens); if (!b || !limite) return null;
+  return { route: r.id, s: p.s, sens, limite, x: p.x, y: p.y, z: p.z, tx: p.tx * sens, tz: p.tz * sens, demi: r.largeur / 2 + 1, px: b.x, py: b.y, pz: b.z };
+}
 const index = (P: readonly PointRoute[], s: number) => { let a = 0, b = P.length - 1; while (a < b) { const m = (a + b) >> 1; if (P[m].s < s) a = m + 1; else b = m; } return a; };
 
 /** Tous les endroits convenables : route dégagée, limite stable, ligne droite ou grande courbe. */

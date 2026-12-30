@@ -27,6 +27,8 @@ export interface Tenue {
   sac: "aucun" | "dos" | "main" | "plage"; teinteSac: number; canne: boolean;
   /** Sorti seulement quand il pleut. */
   averse: "parapluie" | "coupevent" | "rien"; teinteAverse: number;
+  /** Mot écrit en grand dans le dos, sur le gilet. */
+  dos?: string;
 }
 export interface Menace { x: number; z: number; vx: number; vz: number; cap: number; dl: number; dL: number }
 interface Trottoir { r: TronconRoute; c: number; i0: number; i1: number; s0: number; s1: number;

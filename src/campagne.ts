@@ -59,7 +59,7 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
   const prendre = <T extends { x: number; z: number }>(l: readonly T[] | undefined, r: number | ((o: T) => number)): Rond[] => (l ?? []).map((o) => ({ x: o.x, z: o.z, r: typeof r === "number" ? r : r(o) }));
   const ronds = prendre(d.batiments, (b) => Math.hypot(b.largeur, b.profondeur) / 2 + 5), carrefours = prendre(d.noeuds, (n) => (n.rayon ?? 12) + 32), larges = new Set([...ronds, ...carrefours]);
   const pris: Rond[] = [
-    ...prendre(d.stations, 34), ...prendre(d.garages, 34), ...prendre(d.concessions ?? [], 46), ...prendre(d.parcs ?? [], 46), ...prendre(d.relais, 22), ...prendre(d.lieux, 22), ...lieux.map((f) => ({ x: f.cx, z: f.cz, r: f.r + 3 })),
+    ...prendre(d.stations, 34), ...prendre(d.bornes, 34), ...prendre(d.garages, 34), ...prendre(d.concessions ?? [], 46), ...prendre(d.parcs ?? [], 46), ...prendre(d.relais, 22), ...prendre(d.lieux, 22), ...lieux.map((f) => ({ x: f.cx, z: f.cz, r: f.r + 3 })),
     ...ronds, ...prendre(d.departs, 40), ...carrefours, ...occupes.map((o) => ({ x: o.x, z: o.z, r: o.r ?? 30 })),
   ];
   // Ouvrages et circuit : rien de semé dessous ni dans les dégagements

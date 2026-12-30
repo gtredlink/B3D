@@ -4,7 +4,7 @@ import { creerDegats } from "../src/degats.ts";
 import { etablirDevis } from "../src/devis.ts";
 import { bruitsTole, exposes, oublierChoc, userParChoc } from "../src/usureChoc.ts";
 import { lireCarnet } from "../src/usure.ts";
-import { type Allure, bruitsUsure, Clocs, fatigueDe, SANS_BRUIT, synthetiserCloc } from "../src/audio/usure.ts";
+import { type Allure, bruitsUsure, Clocs, fatigueDe, SANS_BRUIT, synthetiserCloc, synthetiserCoup } from "../src/audio/usure.ts";
 import { type Carnet, carnetNeuf, type Organe } from "../src/usure.ts";
 import { tirages } from "../src/concessions.ts";
 
@@ -56,7 +56,7 @@ test("tôle froissée : l'aile frotte et la caisse bat, plus rien une fois répa
 
 test("courroie, échappement, boîte : la courroie se tait une fois chaude, l'électrique ne garde que les bruits de roulage et de réducteur", () => {
   const f = fatigueDe(carnet(400_000, { revision: 3, transmission: 3, freins: 2, suspension: 3, pneus: 3 }), "voiture", 1), e = fatigueDe(carnet(400_000, { revision: 3, transmission: 3, freins: 2, suspension: 3, pneus: 3 }), "voiture", 1, true);
-  assert.ok(f.courroie > 0.9 && f.fuite > 0.5 && f.boite > 0.9); for (const k of ["moteur", "bielle", "courroie", "fuite"] as const) assert.equal(e[k], 0, `électrique : ${k}`); assert.ok(e.boite > 0.9 && e.cloc > 0.9 && e.ferraille > 0.9 && e.roulement > 0.9);
+  assert.ok(f.courroie > 0.9 && f.fuite > 0.4 && f.boite > 0.9); for (const k of ["moteur", "bielle", "courroie", "fuite"] as const) assert.equal(e[k], 0, `électrique : ${k}`); assert.ok(e.boite > 0.9 && e.cloc > 0.9 && e.ferraille > 0.9 && e.roulement > 0.9);
   assert.ok(bruitsUsure(f, { ...A, depuis: 1 }).courroie > 0.5); assert.equal(bruitsUsure(f, A).courroie, 0); assert.ok(bruitsUsure(f, { ...A, gaz: 1 }).fuite > 1.5 * bruitsUsure(f, { ...A, gaz: 0 }).fuite); assert.equal(bruitsUsure(f, { ...A, tours: 3000 }).cadenceFuite, 100);
   const l = bruitsUsure(f, { ...A, vitesse: 8 }).hzBoite, r = bruitsUsure(f, { ...A, vitesse: 25 }).hzBoite; assert.ok(r > l * 2 && bruitsUsure(f, { ...A, vitesse: 80 }).hzBoite <= 950); assert.equal(fatigueDe(carnet(100, { revision: 3 }), "moto", 1).courroie, 0);
 });
@@ -72,4 +72,11 @@ test("cloc : un cahot sourd et bref, sans hauteur de note, avec de quoi l'entend
     assert.ok(part(20, 150) > 0.6, `${nom} : pas assez grave`); assert.ok(part(150, 700) > 0.03, `${nom} : inaudible au téléphone`); assert.ok(part(700, 2000) < 0.01, `${nom} : claque`);
     assert.ok(pointe < 0.5, `${nom} : une note sort`); assert.ok(n / sr < 0.15, `${nom} : traîne`);
   }
+});
+
+test("vieux moteur : des coups ronds et séparés, jamais un grésillement", () => {
+  const sr = 48_000, bande = (s: Float32Array, a: number, b: number) => { let e = 0; for (let f = a; f < b; f += 50) { let x = 0, y = 0; for (let i = 0; i < s.length; i++) { x += s[i] * Math.cos((6.28319 * f * i) / sr); y += s[i] * Math.sin((6.28319 * f * i) / sr); } e += x * x + y * y; } return e; };
+  for (const q of ["tic", "toc"] as const) { const s = synthetiserCoup(sr, q, tirages(4)), aigu = bande(s, 3000, 12_000) / bande(s, 60, 3000), fin = s.subarray(Math.round(sr * 0.04)); assert.ok(aigu < 0.02, `${q} : ${(aigu * 100).toFixed(1)} % au-dessus de 3 kHz`); assert.ok(Math.max(...fin.map(Math.abs)) < (q === "tic" ? 0.08 : 0.35), `${q} : éteint avant le suivant`); assert.ok(Math.abs(s[s.length - 1]) < 0.01); }
+  const f = fatigueDe(carnet(240_000, { revision: 0.1 }), "voiture", 50); assert.ok(f.moteur > 0.1, "le grand âge s'entend même révisé"); assert.equal(f.fuite, 0); assert.equal(f.bielle, 0);
+  assert.equal(bruitsUsure(f, A).cadenceCames, 15, "un coup par tour d'arbre à cames"); assert.equal(bruitsUsure(f, { ...A, tours: 4500 }).cliquetis, 0, "couvert quand le moteur chante");
 });
