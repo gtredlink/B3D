@@ -2188,7 +2188,7 @@ const de: Record<string, string> = {
   "Les 30 dernières minutes sont gardées : véhicule, réglages, position dans le jeu, commandes, pneus et images par seconde. Rien n'est envoyé tout seul.": "Die letzten 30 Minuten bleiben erhalten: Fahrzeug, Einstellungen, Position im Spiel, Eingaben, Reifen und Bildrate. Nichts wird automatisch gesendet.",
   "Enregistrer le fichier": "Datei speichern",
   "Faire glisser une voiture": "Ein Auto driften",
-  "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : les roues avant s'alignent seules.": "Traktions- und Stabilitätskontrolle aus, dann in der Kurve Gas geben. Bricht das Heck aus, Stick loslassen: Die Vorderräder richten sich selbst aus.",
+  "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : la voiture contrebraque un peu pour vous.": "Traktions- und Stabilitätskontrolle aus, dann in der Kurve Gas geben. Bricht das Heck aus, Stick loslassen: Das Auto lenkt ein wenig für Sie gegen.",
   "Un peu vers l'intérieur donne de l'angle, vers l'extérieur en rend. Insister vers l'intérieur finit en tête-à-queue.": "Etwas nach innen gibt Winkel, nach außen nimmt ihn. Wer innen bleibt, dreht sich.",
   "Arcade contrebraque pour vous, Accessible et Réaliste retiennent un peu le tête-à-queue, Simulation pure ne pardonne presque rien.": "Arcade lenkt für Sie gegen, Zugänglich und Realistisch bremsen den Dreher etwas, Reine Simulation verzeiht fast nichts.",
   "Stick, gaz et frein trop vifs ou trop mous ? Leur douceur se règle dans l'onglet Commandes, partie Manette.": "Stick, Gas oder Bremse zu scharf oder zu weich? Einstellbar im Reiter Steuerung, Abschnitt Gamepad.",

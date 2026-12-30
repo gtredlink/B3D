@@ -225,7 +225,7 @@ export class Voiture implements Vehicule {
   placer(x: number, z: number, cap: number, sol: LecteurSol, vitesse = 0) {
     const f = this.fiche;
     this.x = x; this.z = z; this.cap = cap; this.u = vitesse;
-    this.v = this.vy = this.lacet = this.roulisV = this.tangageV = this.braquage = this.appuiAvant = 0;
+    this.v = this.vy = this.lacet = this.roulisV = this.tangageV = this.braquage = this.braquageVu = this.partVu = this.appuiAvant = 0;
     const h = this.roues.map((r) => { const s = this.lire(r, sol); r.prevH = s.hauteur; return s.hauteur; });
     this.tangage = Math.atan2((h[0] + h[1] - h[2] - h[3]) / 2, f.empattement);
     this.roulis = -Math.atan2((h[1] + h[3] - h[0] - h[2]) / 2, f.voie);
@@ -499,7 +499,20 @@ export class Voiture implements Vehicule {
     cible = borne(cible + (this.degats ? this.degats.tirage * 0.14 : 0) + tirePlat, -f.braquage, f.braquage);
     const allure = (1.5 - 0.9 * lisse(8, 40, u)) * this.aides.vivacite * dt * (cible * this.braquage < 0 || Math.abs(cible) < Math.abs(this.braquage) ? 1.6 : 1) * (!this.secouru ? 1 + 0.8 * lisse(0.1, 0.3, travers) : 1);
     this.braquage += borne(cible - this.braquage, -allure, allure);
+    this.montrerVolant(main, travers, dt);
   }
+
+  /**
+   * Angle dessiné : roues avant, volant et mains. En glisse, l'aide d'Arcade ou la chasse (`volantEffort`) tourne les roues sans le joueur ; l'image, elle, suit le stick, roues droites s'il est au milieu.
+   * Sans effet sur la conduite. Sans glisse, c'est l'angle réel ; en contre-braquage, au moins ce que demande le stick.
+   */
+  private montrerVolant(main: number, travers: number, dt: number) {
+    const s = Math.sign(main), dose = Math.abs(main), demande = dose * this.butee, stick = s * (demande + Math.max(0, s * this.braquage - demande) * lisse(0, 0.4, dose));
+    this.partVu = Math.max(lisse(0.04, 0.08, travers), this.partVu - dt / 0.4); // la glisse finie, les roues réelles mettent un instant à revenir
+    const vu = melange(this.braquage, stick, this.partVu);
+    this.braquageVu += borne(vu - this.braquageVu, -6 * dt, 6 * dt); // plus vif que tout volant réel : sans glisse, l'image colle à l'angle
+  }
+  braquageVu = 0; private partVu = 0;
 
   /** Arcade : elle laisse le volant revenir vers la trajectoire, c'est le contre-braquage. Et jamais plus de dérive que le pneu avant n'en encaisse. */
   private volantArcade(cible: number, g: number, vers: number) {

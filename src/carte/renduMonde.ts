@@ -11,7 +11,8 @@ import { SuiviConcessions } from "../modeleConcession.ts";
 import { fourgonsDe } from "../fourgonsAd.ts";
 import { construireGarage, etapesGarage } from "../modeleGarage.ts";
 import { BLOND, contourLagune, sableEn } from "./rivages.ts";
-import { DecorFonds } from "../modeleFonds.ts";
+import { DecorFonds, MAT_VITRE } from "../modeleFonds.ts";
+import { dessinerMaison } from "../modeleMaisons.ts";
 import { Gares } from "../modeleGares.ts";
 import { etapesLieux } from "../modeleLieux.ts";
 import { etapesRelais } from "../modeleRelais.ts";
@@ -812,21 +813,6 @@ function construireBatiment(b: BatimentMonde, hSol: number): THREE.Group {
     g.add(a.maillage());
     return g;
   }
-
-  // Maison, hangar ou refuge
-  const fond = 2.6;
-  a.boite([b.largeur, b.hauteur + fond, b.profondeur], [0, (b.hauteur - fond) / 2, 0], b.mur);
-  const hw = b.largeur * 0.56, hp = b.profondeur * 0.56;
-  const ht = b.style === "hangar" ? 1.6 : 2.8;
-  const toit = new THREE.ConeGeometry(1, ht, 4).rotateY(Math.PI / 4).scale((b.largeur / 2 + 0.4) * Math.SQRT2, 1, (b.profondeur / 2 + 0.4) * Math.SQRT2);
-  a.ajouter(toit, b.toit, new THREE.Matrix4().makeTranslation(0, b.hauteur + ht / 2, 0));
-  const nbF = Math.max(1, Math.floor(b.largeur / 3.4));
-  for (let i = 0; i < nbF; i++) {
-    const x = -b.largeur * 0.32 + (nbF > 1 ? (i / (nbF - 1)) * b.largeur * 0.64 : 0);
-    a.boite([1.1, 1.25, 0.14], [x, b.hauteur * 0.55, b.profondeur / 2 + 0.04], 0x354a60);
-    a.boite([1.1, 1.25, 0.14], [x, b.hauteur * 0.55, -b.profondeur / 2 - 0.04], 0x354a60);
-  }
-  g.add(a.maillage());
   return g;
 }
 
@@ -2112,7 +2098,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   }
 
   private *construireBatiments(s: Secteur, groupe: THREE.Group): Etapes {
-    const etages = new Facades(), rdc = new Facades(), toits = new AtelierEtale(), seuls: THREE.BufferGeometry[] = [];
+    const etages = new Facades(), rdc = new Facades(), toits = new AtelierEtale(), seuls: THREE.BufferGeometry[] = [], vitres: THREE.BufferGeometry[] = [];
     const poser = (geo: THREE.BufferGeometry, mat: THREE.Material) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; groupe.add(m); };
     let n = 0;
     for (const b of s.batiments) {
@@ -2120,12 +2106,14 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       const y = this.carte.hauteurSol(b.x, b.z);
       if (b.ilot !== undefined) { this.ajouterBatimentVille(etages, rdc, toits, b, y); continue; }
       // Bâtiments isolés : leurs pièces de même matière sont fondues en un seul maillage par secteur.
+      if (b.style === "maison" || b.style === "hangar" || b.style === "refuge") { const m = dessinerMaison(b, this.carte); seuls.push(m.mur); if (m.verre) vitres.push(m.verre); continue; }
       const g = construireBatiment(b, y); g.updateMatrixWorld(true);
       for (const o of [...g.children]) if (o instanceof THREE.Mesh && materiauPartage(o.material)) { seuls.push(o.geometry.applyMatrix4(o.matrixWorld)); g.remove(o); }
       if (g.children.length) groupe.add(g);
     }
     if (n) yield;
     if (seuls.length) { poser((yield* reunir(seuls))!, MATIERE_PARTAGEE); yield; }
+    if (vitres.length) { const m = new THREE.Mesh((yield* reunir(vitres))!, MAT_VITRE); m.receiveShadow = true; groupe.add(m); yield; }
     if (!etages.vide) poser(etages.geometrie(), this.matFacade);
     if (!rdc.vide) poser(rdc.geometrie(), this.matRdc);
     if (!toits.vide) { yield; poser(yield* toits.fondre(), this.matDecor); }

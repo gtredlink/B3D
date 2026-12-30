@@ -2188,7 +2188,7 @@ const en: Record<string, string> = {
   "Les 30 dernières minutes sont gardées : véhicule, réglages, position dans le jeu, commandes, pneus et images par seconde. Rien n'est envoyé tout seul.": "The last 30 minutes are kept: vehicle, settings, in-game position, controls, tyres and frame rate. Nothing is sent automatically.",
   "Enregistrer le fichier": "Save the file",
   "Faire glisser une voiture": "Drifting a car",
-  "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : les roues avant s'alignent seules.": "Switch off traction and stability control, then open the throttle in a corner. As soon as the rear goes, release the stick: the front wheels align by themselves.",
+  "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : la voiture contrebraque un peu pour vous.": "Switch off traction and stability control, then open the throttle in a corner. As soon as the rear goes, release the stick: the car countersteers a little for you.",
   "Un peu vers l'intérieur donne de l'angle, vers l'extérieur en rend. Insister vers l'intérieur finit en tête-à-queue.": "A little inwards adds angle, outwards takes it away. Insisting inwards ends in a spin.",
   "Arcade contrebraque pour vous, Accessible et Réaliste retiennent un peu le tête-à-queue, Simulation pure ne pardonne presque rien.": "Arcade countersteers for you, Accessible and Realistic hold back the spin a little, Pure simulation forgives almost nothing.",
   "Stick, gaz et frein trop vifs ou trop mous ? Leur douceur se règle dans l'onglet Commandes, partie Manette.": "Stick, throttle or brake too sharp or too soft? Adjust them in the Controls tab, Gamepad section.",

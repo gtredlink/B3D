@@ -2,6 +2,11 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.57 (30 décembre 2026)
+
+- Voiture en glisse : les roues avant et le volant affichés suivent la manette. La conduite ne change pas.
+- Campagne : les maisons et hangars isolés de l'île d'origine ont une vraie façade tournée vers leur chemin ou la route, avec porte, perron, volets, toit à deux pans et cheminée. La nuit, quelques fenêtres s'allument aux heures où l'on est chez soi.
+
 ## 0.1.56 (30 décembre 2026)
 
 - Moto sur l'angle : gaz coupés, elle plonge un peu vers l'intérieur et resserre la trajectoire ; le frein arrière resserre plus encore. Sans antiblocage, le pilote dose la pédale au lieu de tomber.

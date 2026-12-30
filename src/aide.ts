@@ -75,7 +75,7 @@ export const AIDE: readonly Rubrique[] = [
     "Freiner fort en braquant allège l'arrière, qui peut partir en glisse. Freinez droit, puis tournez.",
   ] },
   { titre: "Faire glisser une voiture", actions: [], texte: [
-    "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : les roues avant s'alignent seules.",
+    "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : la voiture contrebraque un peu pour vous.",
     "Un peu vers l'intérieur donne de l'angle, vers l'extérieur en rend. Insister vers l'intérieur finit en tête-à-queue.",
     "Arcade contrebraque pour vous, Accessible et Réaliste retiennent un peu le tête-à-queue, Simulation pure ne pardonne presque rien.",
     "Stick, gaz et frein trop vifs ou trop mous ? Leur douceur se règle dans l'onglet Commandes, partie Manette.",

@@ -178,7 +178,7 @@ export class ModeleKart implements ModeleAuto {
   pieces() { return []; }
   suivre(v: Voiture, freine: boolean, interieur: boolean) {
     const c = this.repereCaisse; this.racine.position.set(v.x, v.y, v.z); c.rotation.set(v.tangage, -v.cap, -v.roulis); c.position.set(0, -v.fiche.cgHauteur, 0).applyEuler(c.rotation);
-    this.corps.poser({ braquage: v.braquage, tour: v.roues[2].tour, freine, interieur });
+    this.corps.poser({ braquage: v.braquageVu, tour: v.roues[2].tour, freine, interieur });
   }
 }
 

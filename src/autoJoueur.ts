@@ -354,7 +354,7 @@ export class ModeleVoiture {
       const voile = deg > 0.12 ? Math.sin(r.tour) * deg * 0.18 : 0;
       m.pivot.position.y = v.fiche.rayonRoue + Math.max(-0.09, Math.min(0.1, r.comp)) - (v.ennuis.plat?.roue === i ? (v.ennuis.plat.jante ? 0.075 : 0.045) * v.ennuis.plat.mou : 0);
       if (abime) { const d = tole.deplacement(m.x, 0, m.z - this.zMid, TMP); m.pivot.position.x = m.x + d.x; m.pivot.position.z = m.z + d.z; }
-      m.pivot.rotation.y = (r.avant ? -v.braquage : 0) + voile;
+      m.pivot.rotation.y = (r.avant ? -v.braquageVu : 0) + voile;
       m.pivot.rotation.z = deg > 0.12 ? cote * deg * 0.32 : 0;
       m.roue.rotation.x = -r.tour;
     });
@@ -369,10 +369,10 @@ export class ModeleVoiture {
       this.escamotables.rotation.x = (this.ouverturePhares - 1) * 0.95;
       this.escamotables.visible = this.ouverturePhares > 0.03;
     }
-    (this.volant.children[0] as THREE.Object3D).rotation.z = -v.braquage * 6;
+    (this.volant.children[0] as THREE.Object3D).rotation.z = -v.braquageVu * 6;
     // Au volant, le soleil entre par les vitres et éclaire la planche de bord.
     if (this.verre) this.verre.castShadow = !interieur;
-    this.conducteur.tenir(-v.braquage * 6, interieur);
+    this.conducteur.tenir(-v.braquageVu * 6, interieur);
     // Gros choc : le volant recule et le conducteur est écrasé avec l'habitacle. En vue intérieure, seuls ses bras se voient et reculent.
     const t = this.toleFaite, fort = !!t && !!this.mannequin && t.pire > CHOC_CONDUCTEUR, p = this.volantRepos;
     if (fort) t.deplacement(p.x, p.y, p.z, TMP, 0); else TMP.set(0, 0, 0);

@@ -355,7 +355,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 
 **Circulation.** Dans le monde ouvert elle suit l'heure : pointes vers 8 h et 17 h 30, routes presque vides la nuit.
 
-**Faire glisser une voiture.** Sur une propulsion ou une intégrale, coupez « Antipatinage » et « Antidérapage » : gaz bien ouverts en virage (ou un coup de frein à main), l'arrière part. Dès qu'il s'en va, relâchez le stick : les roues avant s'alignent sur la trajectoire. Poussez-le un peu vers l'intérieur pour prendre de l'angle, vers l'extérieur pour en rendre, et tenez la glisse aux gaz. Insister vers l'intérieur finit en tête-à-queue. Arcade contrebraque tout seul ; Simulation pure vous laisse le volant brut.
+**Faire glisser une voiture.** Sur une propulsion ou une intégrale, coupez « Antipatinage » et « Antidérapage » : gaz bien ouverts en virage (ou un coup de frein à main), l'arrière part. Dès qu'il s'en va, relâchez le stick : la voiture contrebraque un peu pour vous, sans que l'image le montre (roues et volant suivent la manette). Poussez-le un peu vers l'intérieur pour prendre de l'angle, vers l'extérieur pour en rendre, et tenez la glisse aux gaz. Insister vers l'intérieur finit en tête-à-queue. Arcade contrebraque tout seul ; Simulation pure vous laisse le volant brut.
 
 **Vue intérieure et casque.** Le son du dehors y est un peu étouffé et le vent plus discret, selon la voiture. Le menu propose une tête qui suit le virage ou une vue fixe. « Vue verrouillée » empêche de déplacer la caméra par mégarde en touchant l'écran ; la vue libre, elle, se tourne toujours au doigt ou à la souris.
 
