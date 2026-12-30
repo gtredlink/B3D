@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { CRENEAU_OCCASION } from "../src/concessions.ts";
 import { COTES } from "../src/cotes.ts";
 import { COTE } from "../src/epave.ts";
-import { auCatalogue, offresDe } from "../src/marche.ts";
+import { anneesDe, auCatalogue, offresDe } from "../src/marche.ts";
 import { MOTOS } from "../src/motos.ts";
 import { decote } from "../src/usure.ts";
 import { prixReprise, prixVehicule } from "../src/valeur.ts";
@@ -30,4 +30,14 @@ test("marché : chaque cote désigne un véhicule du catalogue et se tient", () 
     assert.ok(PARC.some(([g, f]) => g === genre && f.id === id), `${id} inconnu`);
     assert.ok(c.bas > 0 && c.bas < c.moyen && c.moyen < c.haut && c.kmHaut < c.kmBas && (c.neuf === null || c.neuf > c.haut), `${id} : ${JSON.stringify(c)}`);
   }
+});
+
+test("marché : années de production plausibles sur chaque fiche", () => {
+  for (const [genre, f] of PARC) {
+    const texte = anneesDe(genre, f.id), m = /^(?:Depuis (\d{4})|(\d{4})(?: – (\d{4}))?)$/.exec(texte);
+    assert.ok(m, `${f.id} : « ${texte} »`);
+    const debut = Number(m[1] ?? m[2]), fin = Number(m[3] ?? debut);
+    assert.ok(debut >= 1930 && debut <= fin && fin <= 2027 && m[3] !== (m[2] ?? ""), `${f.id} : ${texte}`);
+  }
+  assert.equal(anneesDe("voiture", "inconnue"), "");
 });

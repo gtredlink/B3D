@@ -8,7 +8,7 @@ import type { PreparationVehicule } from "./garage.ts";
 import { LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
 
 export type Programme = Record<Organe, number>;
-interface Fiche { id: string; architecture: string; categorie: string; electrique?: boolean; hybride?: unknown }
+interface Fiche { id: string; architecture: string; categorie: string; electrique?: boolean; hybride?: unknown; dureePneus?: number }
 /** Vidange propre à un modèle, km, quand la règle ne lui va pas. */
 const VIDANGES: Record<string, number> = { puce: 10_000, gt3rs: 15_000, heritage: 10_000, absolue: 16_000, taxi_diesel: 25_000 };
 
@@ -31,5 +31,6 @@ export function programmeDe(genre: "voiture" | "moto", f: Fiche, p: Pieces = {})
   const dur = contrainte(p); r.pneus *= part(SEVERE.pneus, p.pneus); r.freins *= part(SEVERE.freins, p.freins);
   if (!f.electrique) r.revision /= dur; r.transmission /= Math.sqrt(dur); r.freins /= dur ** 0.25; r.pneus /= dur ** 0.25;
   for (const k of LISTE_ORGANES) r[k] = Math.round(r[k] / 500) * 500;
+  if (f.dureePneus) r.pneus = Math.max(100, Math.round((r.pneus * f.dureePneus) / 100) * 100);
   return r;
 }

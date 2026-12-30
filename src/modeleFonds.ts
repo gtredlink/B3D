@@ -1,4 +1,6 @@
 /** Décor 3D du fond des lieux (`fondLieux.ts`) : bâtiments, parkings, enseignes (véhicules garés : `modeleGares.ts`). Trois maillages par lieu, construits à l'approche. */
+import { coinsDePlage } from "./carte/rivages.ts";
+import type { LieuTaxi } from "./lieux.ts";
 import * as THREE from "three";
 import { type Etapes, finir, mener } from "./cadence.ts";
 import type { Carte } from "./carte/types.ts";
@@ -12,7 +14,7 @@ import type { Gares } from "./modeleGares.ts";
 import { preparer } from "./usine.ts";
 
 const BLANC = 0xf3f1ea, CREME = 0xe9dfc8, PIERRE = 0xd2c6ad, BETON = 0xb9bbb8, METAL = 0x3a4350, GRIS = 0xaab0b6, SOMBRE = 0x23272f, BOIS = 0x9a6b3f, VERT = 0x4f8a3c, HAIE = 0x3f7236, ROUGE = 0xc8372d, JAUNE = 0xf2b632, BLEU = 0x2b6cb0, TUILE = 0xa9553b, ARDOISE = 0x4b535e, VITRE = 0x8fb4c2, NUIT = 0x33414a;
-export const TEINTES: Record<Matiere, number> = { bitume: 0x4c5159, dalle: 0xc3c0b6, paves: 0xb5ab98, gravier: 0xa3947a, sable: 0xe2cd9a, bois: 0xa87c50, herbe: 0x6c9a4b, cour: 0x6f7f8c };
+export const TEINTES: Record<Matiere, number> = { bitume: 0x4c5159, dalle: 0xc3c0b6, paves: 0xb5ab98, gravier: 0xa3947a, sable: 0xdfc585, bois: 0xa87c50, herbe: 0x6c9a4b, cour: 0x6f7f8c };
 
 export const MAT = toon({ vertexColors: true, roughness: 0.78, metalness: 0.04 });
 export const MAT_SOL = toon({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -107,6 +109,30 @@ export class Chantier {
   haie(u0: number, u1: number, w0: number, w1: number, h = 0.9) { const L = Math.max(u1 - u0, w1 - w0), n = Math.max(1, Math.ceil(L / 5)); for (let i = 0; i < n; i++) { const du = (u1 - u0) / (u1 - u0 > w1 - w0 ? n : 1), dw = (w1 - w0) / (u1 - u0 > w1 - w0 ? 1 : n), u = u1 - u0 > w1 - w0 ? u0 + du * (i + 0.5) : (u0 + u1) / 2, w = u1 - u0 > w1 - w0 ? (w0 + w1) / 2 : w0 + dw * (i + 0.5); this.au(u, w).b([du, h + 0.4, dw], u, h / 2 - 0.2, w, i % 2 ? HAIE : 0x447a3a); } return this; }
   lampe(u: number, w: number, h = 5) { this.au(u, w).t([u, -0.2, w], [u, h, w], 0.07, METAL); this.b([0.9, 0.09, 0.28], u, h, w, METAL); const { P, n } = { P: [this.p(u - 0.4, h - 0.06, w - 0.12), this.p(u + 0.4, h - 0.06, w - 0.12), this.p(u + 0.4, h - 0.06, w + 0.12), this.p(u - 0.4, h - 0.06, w + 0.12)], n: [0, -1, 0] as P3 }; this.quad(this.v, P, n, 0xfff4d8); return this; }
   banc(u: number, w: number, lon = true, c = BOIS) { return this.au(u, w).b(lon ? [0.45, 0.07, 1.7] : [1.7, 0.07, 0.45], u, 0.46, w, c).b(lon ? [0.06, 0.4, 1.7] : [1.7, 0.4, 0.06], lon ? u + 0.22 : u, 0.76, lon ? w : w + 0.22, c).b(lon ? [0.36, 0.44, 1.3] : [1.3, 0.44, 0.36], u, 0.22, w, METAL); }
+  /** Pente du sable vers le large (rad). */
+  private pente(u: number, w: number) { return Math.atan((this.sol(u - 0.9, w) - this.sol(u + 0.9, w)) / 1.8); }
+  serviette(u: number, w: number, c: number) { const p = this.pente(u, w); return this.au(u, w).b([1.9, 0.03, 0.8], u, 0.045, w, c, [0, 0, -p]).b([0.16, 0.034, 0.8], u + 0.7, 0.046 - 0.7 * Math.tan(p), w, BLANC, [0, 0, -p]).b([0.16, 0.034, 0.8], u - 0.7, 0.046 + 0.7 * Math.tan(p), w, BLANC, [0, 0, -p]); }
+  /** Parasol à huit pans, un sur deux blanc, et sa frange. */
+  toile(u: number, w: number, c: number, h = 2.25, r = 1.45) {
+    this.au(u, w).t([u, -0.2, w], [u, h + 0.06, w], 0.03, BLANC, 0.03, 5);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, b = ((i + 1) / 8) * Math.PI * 2, p = (q: number, R: number, y: number): P3 => this.p(u + Math.cos(q) * R, y, w + Math.sin(q) * R), T = i % 2 ? BLANC : c, m = (a + b) / 2, n: P3 = [Math.cos(m) * 0.38, 0.92, Math.sin(m) * 0.38 * this.f.m];
+      for (const s of [1, -1]) { const d = s < 0 ? -0.012 : 0, N = n.map((v) => v * s) as P3; this.quad(this.a, [p(a, r, h - 0.55 + d), p(b, r, h - 0.55 + d), p(b, 0.02, h + d), p(a, 0.02, h + d)], N, T); this.quad(this.a, [p(a, r, h - 0.7), p(b, r, h - 0.7), p(b, r, h - 0.55), p(a, r, h - 0.55)], [Math.cos(m) * s, 0, Math.sin(m) * this.f.m * s], T); } }
+    return this;
+  }
+  /** Bain de soleil, dossier relevé vers la terre. */
+  transat(u: number, w: number, c: number) {
+    this.au(u, w); for (const s of [-1, 1]) { this.b([1.35, 0.06, 0.06], u + 0.55, 0.28, w + s * 0.3, BOIS); for (const x of [-0.1, 1.15]) this.b([0.06, 0.4, 0.06], u + x, 0.1, w + s * 0.3, BOIS); }
+    return this.b([1.35, 0.05, 0.56], u + 0.55, 0.31, w, BLANC).b([0.4, 0.056, 0.565], u + 0.6, 0.312, w, c).b([0.86, 0.05, 0.6], u - 0.42, 0.6, w, BLANC, [0, 0, -0.78]).b([0.3, 0.056, 0.605], u - 0.42, 0.602, w, c, [0, 0, -0.78]);
+  }
+  chateau(u: number, w: number) {
+    const S = 0xcfae68; this.au(u, w).b([0.7, 0.24, 0.7], u, 0.08, w, S).b([0.34, 0.3, 0.34], u, 0.32, w, S);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) this.t([u + x * 0.35, -0.05, w + z * 0.35], [u + x * 0.35, 0.36, w + z * 0.35], 0.13, S, 0.1, 6);
+    return this.t([u + 0.8, -0.05, w - 0.5], [u + 0.8, 0.24, w - 0.5], 0.15, S, 0.1, 6).t([u + 0.75, -0.05, w + 0.55], [u + 0.75, 0.24, w + 0.55], 0.15, S, 0.1, 6).t([u - 0.5, 0, w - 0.7], [u - 0.5, 0.2, w - 0.7], 0.08, ROUGE, 0.11, 8);
+  }
+  barque(u: number, w: number, c: number, niveau: number) {
+    this.y = niveau - this.y0; const L = 4.2; this.b([1.3, 0.5, L], u, 0.2, w, BLANC).b([1.36, 0.12, L + 0.06], u, 0.42, w, c).b([0.92, 0.5, 0.92], u, 0.2, w - L / 2, BLANC, [0, Math.PI / 4, 0]).b([1, 0.05, L - 0.5], u, 0.475, w, BOIS);
+    return this.b([1.2, 0.07, 0.3], u, 0.6, w + 0.5, BOIS).b([0.3, 0.7, 0.25], u, 0.5, w + L / 2 + 0.1, SOMBRE);
+  }
   parasol(u: number, w: number, c: number, h = 2.3, r = 1.3) { return this.au(u, w).t([u, 0, w], [u, h, w], 0.035, BLANC, 0.035, 5).cone(r, 0.5, u, h - 0.2, w, c, 8); }
   table(u: number, w: number, c = BOIS, chaise = METAL) { this.au(u, w).t([u, 0, w], [u, 0.72, w], 0.05, METAL, 0.05, 5).t([u, 0.72, w], [u, 0.77, w], 0.48, c, 0.48, 10); for (const k of [-1, 1]) this.b([0.4, 0.06, 0.4], u, 0.45, w + k * 0.78, chaise).b([0.4, 0.5, 0.05], u, 0.7, w + k * 0.98, chaise).b([0.3, 0.44, 0.3], u, 0.22, w + k * 0.78, SOMBRE); return this; }
   drapeau(u: number, w: number, c: readonly number[], h = 6) { this.au(u, w).t([u, -0.2, w], [u, h, w], 0.05, GRIS); c.forEach((q, i) => this.b([0.03, 0.9, 0.5], u, h - 0.55, w + 0.3 + i * 0.5, q)); return this; }
@@ -283,11 +309,20 @@ const BATIR: Partial<Record<GenreLieu, (k: Chantier) => void | Etapes>> = {
     [ROUGE, BLEU, 0x4fa04a, JAUNE, 0xe07b2a].forEach((c, i) => { const w0 = 7.05 + i * 2.32, Q: Rect = [12.1, 13.9, w0, w0 + 2]; k.mur(Q, 2.2, BLANC, 0).toit(Q, 2.2, 0.8, "u", c, BLANC, 0.2); for (let j = 0; j < 4; j++) k.plaque("a", 12.1, w0 + 0.25 + j * 0.5, 0, 0.25, 2.2, c, 0.02).plaque("r", 13.9, w0 + 0.25 + j * 0.5, 0, 0.25, 2.2, c, 0.02); k.plaque("r", 13.9, w0 + 1, 0.05, 0.8, 1.9, 0xd8b98a, 0.04); });
     k.au(25.5, -7); for (const s of [-1, 1]) for (const t of [-1, 1]) k.t([25.5 + s * 0.65, -0.1, -7 + t * 0.65], [25.5 + s * 0.45, 2.2, -7 + t * 0.45], 0.06, BLANC, 0.06, 5); k.b([1.4, 0.12, 1.4], 25.5, 2.2, -7, BOIS).b([1.2, 0.9, 0.1], 25.5, 2.7, -7.6, ROUGE).b([0.1, 0.9, 1.2], 24.95, 2.7, -7, ROUGE).b([1.7, 0.1, 1.7], 25.5, 4, -7, ROUGE).t([24.9, 2.2, -7.6], [24.9, 4, -7.6], 0.05, BLANC).t([26.1, 2.2, -6.4], [26.1, 4, -6.4], 0.05, BLANC).drapeau(26.6, -8.2, [0x4fa04a], 5);
     // Parasols, serviettes, château de sable
-    const C = [ROUGE, JAUNE, BLEU, 0xe07b2a, 0x1ba3b5, 0xd98aa0]; [[17.6, -7.4], [21, -14.4], [22.2, 1.4], [18.6, 2.2], [27.8, -13], [28.2, 3], [21.4, -18], [30.6, -7.6], [17.6, 17.4], [31.6, 17.8]].forEach(([u, w], i) => { k.parasol(u, w, C[i % 6], 2.1, 1.25); for (const s of i % 3 ? [-1, 1] : [1]) k.b([1.8, 0.05, 0.75], u + 0.5, 0.05, w + s * 0.95, C[(i + 2 + s) % 6]).b([0.35, 0.06, 0.75], u - 0.2, 0.06, w + s * 0.95, BLANC); });
+    const C = [ROUGE, JAUNE, BLEU, 0xe07b2a, 0x1ba3b5, 0xd98aa0]; [[17.6, -7.4], [21, -14.4], [22.2, 1.4], [18.6, 2.2], [27.8, -13], [28.2, 3], [21.4, -18], [30.6, -7.6], [17.6, 17.4], [31.6, 17.8]].forEach(([u, w], i) => { k.toile(u, w, C[i % 6]); for (const s of i % 3 ? [-1, 1] : [1]) k.serviette(u + 0.5, w + s * 0.95, C[(i + 2 + s) % 6]); });
     k.au(24, 4.4).cone(0.7, 0.55, 24, -0.05, 4.4, 0xcbb27c, 9); for (const s of [-1, 1]) k.t([24 + s * 0.55, 0, 4.4], [24 + s * 0.55, 0.5, 4.4], 0.17, 0xcbb27c, 0.15, 7);
     // Filet de volley
     for (const w of [8.4, 16.4]) k.au(24.4, w).t([24.4, -0.2, w], [24.4, 2.5, w], 0.06, 0x35557d); k.b([0.03, 0.9, 7.9], 24.4, 1.95, 12.4, 0xdfe3e6).b([0.05, 0.07, 7.9], 24.4, 2.42, 12.4, JAUNE).boule(0.16, 26, 0.12, 13.6, JAUNE); for (const w of [8, 16.8]) k.peint(19.4, 29.4, w, w + 0.1, BLEU); for (const u of [19.4, 29.4]) k.peint(u, u + 0.1, 8, 16.8, BLEU);
     k.cloture(10.7, -11, 10.7, -4.4, 0.8, BOIS, 0).cloture(10.7, -1.8, 10.7, 6.6, 0.8, BOIS, 0); for (const [u, w] of [[11.4, 19.6], [33, -19.4]]) for (let i = 0; i < 5; i++) k.au(u, w).cone(0.12, 1, u + Math.cos(i * 1.3) * 0.4, -0.1, w - 0.3 + Math.sin(i * 1.3) * 0.3, 0x8a9a52, 4);
+    // Jusqu'à l'eau : parasols rayés, transats, serviettes, châteaux de sable, et deux barques au large
+    const l = k.f.l as LieuTaxi, A = l.anse; if (!A) return;
+    for (const c of coinsDePlage(l, k.f.x0 + 34)) {
+      const u = c.u - k.f.x0, w = (c.w - k.f.z0) * k.f.m, m = k.f.m, t = C[c.teinte];
+      if (c.sorte === "transats") { k.toile(u - 0.3, w, t); for (const s of [-1, 1]) k.transat(u, w + s * 0.85, t); }
+      else if (c.sorte === "chateau") k.chateau(u, w).serviette(u - 1.6, w + 1.7 * m, t);
+      else { if (c.sorte === "parasol") k.toile(u - 0.9, w, t); k.serviette(u, w - 0.75, C[(c.teinte + 2) % 6]).serviette(u, w + 0.75, C[(c.teinte + 3) % 6]); }
+    }
+    const bord = A.eau - k.f.x0; for (const [du, w, c] of A.lagune ? [[26, 18, ROUGE]] : [[46, -30, BLEU], [58, 26, ROUGE]]) k.barque(bord + du, w, c, A.niveau);
   },
   panorama: (k) => {
     k.cloture(20.5, -11, 20.5, 5, 1.1, BOIS, 0).cloture(10.6, -10.9, 20.4, -10.9, 1.1, BOIS, 0);

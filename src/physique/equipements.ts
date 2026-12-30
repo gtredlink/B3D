@@ -74,7 +74,7 @@ export const electroniqueDe = (genre: "moto" | "voiture", id: string): Electroni
 
 /** Ce qui manque au modèle, en clair, pour prévenir le joueur ; vide s'il a tout. */
 export function manquesDe(genre: "moto" | "voiture", e: Electronique): string {
-  const m = [e.abs ? "" : "ABS", e.tc ? "" : "antipatinage", genre === "voiture" && !e.esp ? "antidérapage" : "", genre === "moto" && e.tc && !e.cabrage ? "anticabrage" : ""].filter(Boolean);
+  const m = [e.abs ? "" : "ABS", e.tc ? "" : "antipatinage", genre === "voiture" && !e.esp ? "antidérapage" : "", genre === "moto" && e.tc && !e.cabrage ? "anti-wheeling" : ""].filter(Boolean);
   return m.length ? `Non équipé : ${m.join(", ")}` : "";
 }
 

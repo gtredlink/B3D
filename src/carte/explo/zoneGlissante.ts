@@ -77,7 +77,7 @@ export class ZoneGlissante {
 
   constructor(nom: string, origine: Origine, x: number, z: number, registre: RegistreLieux, mouille: () => boolean, ouvrir = ouvrirService, tailleCache?: number) {
     this.x = x; this.z = z; this.registre = registre; this.mouille = mouille; this.carte = new CarteGlissante(`exploration-${origine.e / 1000}-${origine.n / 1000}`, nom, origine); this.carte.centrer(x, z);
-    const neutre = { sources: [], centre: { x, z, nom }, eaux: [], niveauEau: () => null, zoneEn: () => nom, couleurSol: (): [number, number, number] => [0.4, 0.5, 0.3], dansBatiment: () => false };
+    const neutre = { sources: [], centre: { x, z, nom }, eaux: [], niveauEau: () => null, zoneEn: () => nom, couleurSol: (): [number, number, number] => [0.20, 0.33, 0.09], dansBatiment: () => false };
     this.decor = new DecorGlissant({ id: this.carte.id, nom, graine: 0, rayon: 1000, altitudeBase: 0, routes: [], batiments: [], arbres: [], stations: [], garages: [], relais: [], departs: [], noeuds: [], longueurTotale: 0, hauteurNaturelle: () => 0, lireBiome: () => "plaine", explo: neutre, lieux: [] }, this.carte);
     this.service = ouvrir((m) => this.recevoir(m), tailleCache); this.suivre(x, z, 0, 0);
   }

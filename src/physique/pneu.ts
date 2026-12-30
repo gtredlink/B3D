@@ -19,6 +19,10 @@ export interface FichePneu {
   motricite?: number;
   /** Voitures : largeur (mm) et type de gomme, qui font la tenue sous la pluie (voir pneusVoitures.ts). */
   largeur?: number; gomme?: Gomme;
+  /** Pneus de la boutique (`pneumatiques.ts`), rapportés à la monte d'origine : tenue sous la pluie en plus de `mu`, vitesse où l'eau n'est plus chassée. */
+  mouille?: number; eau?: number;
+  /** Adhérence à froid, °C où la gomme est prête, °C où elle surchauffe, perte par degré. Absent : gomme routière. */
+  temperature?: readonly [number, number, number, number];
 }
 
 /** Route : sculptures profondes, silice. Semi : presque lisse. Ancienne : gomme et dessin d'avant 1990. Terrain : gros pavés. Lourd : camions et bus. */
@@ -31,8 +35,8 @@ const PLUIE: Record<Gomme, readonly [number, number]> = { route: [1.15, 0.2], sp
  * Un pneu large et peu chargé flotte plus tôt : il a davantage d'eau à chasser et moins de poids pour le faire.
  */
 export function tenueMouillee(p: FichePneu, charge: number, vitesse: number): number {
-  const [base, perte] = PLUIE[p.gomme ?? "route"], appui = charge / (p.largeur ?? 205), flotte = 27 * borne(appui / 17, 0.5, 2.2) ** 0.35;
-  return base * (1 - perte * lisse(0.45 * flotte, 1.55 * flotte, Math.abs(vitesse)));
+  const [base, perte] = PLUIE[p.gomme ?? "route"], appui = charge / (p.largeur ?? 205), flotte = 27 * (p.eau ?? 1) * borne(appui / 17, 0.5, 2.2) ** 0.35;
+  return base * (p.mouille ?? 1) * (1 - perte * lisse(0.45 * flotte, 1.55 * flotte, Math.abs(vitesse)));
 }
 
 export interface Effort {
@@ -45,10 +49,11 @@ export interface Effort {
 }
 
 const C = 1.45; // forme de la courbe : montée, sommet, puis perte d'environ 25 % en glissade
-const S_SOMMET = C * Math.tan(Math.PI / 2 / C);
+export const S_SOMMET = C * Math.tan(Math.PI / 2 / C);
 
 /** Adhérence selon la température de la gomme (°C). */
-export function effetTemperature(t: number): number {
+export function effetTemperature(t: number, gomme?: FichePneu["temperature"]): number {
+  if (gomme) { const [froid, prete, chaude, perte] = gomme; return t < prete ? froid + (1 - froid) * Math.sin((borne(t, 0, prete) / prete) * (Math.PI / 2)) : t < chaude ? 1 : 1 - perte * Math.min(t - chaude, 50); }
   if (t < 55) return 0.86 + 0.14 * Math.sin((borne(t, 0, 55) / 55) * (Math.PI / 2)); // gomme routière : prête à 55 °C
   return t < 110 ? 1 : 1 - 0.005 * Math.min(t - 110, 60);
 }

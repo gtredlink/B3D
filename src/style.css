@@ -137,6 +137,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 .piece-niveaux button[aria-pressed="true"] { background: var(--bleu); color: #fff; border-color: var(--bleu); }
 .piece-entretien { font-size: .62rem; opacity: .75; line-height: 1.1; }
 .piece-niveaux button.debloque { border-color: var(--vert); }
+.garage-pneus { display: flex; flex-direction: column; gap: 7px; margin-bottom: .6rem; }
+.garage-pneus[hidden] { display: none; }
+.garage-pneus h3, .garage-pneus p { margin: 0; }
+.pneus-actuels { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: .82rem; }
+.pneus-choix { display: flex; flex-wrap: wrap; gap: 5px; }
+.pneus-detail { display: flex; flex-direction: column; gap: 5px; font-size: .8rem; }
+.pneus-note { display: grid; grid-template-columns: 5rem 1fr 1.2rem; align-items: center; gap: 8px; }
+.pneus-note i { position: relative; height: 9px; border-radius: 5px; background: #cfd9e4; }
+.pneus-note b { display: block; height: 100%; border-radius: 5px; background: var(--bleu); }
+.pneus-note u { position: absolute; top: -3px; width: 3px; height: 15px; margin-left: -1px; background: var(--encre); border-radius: 2px; }
+.pneus-note em { font-style: normal; font-size: .72rem; text-align: center; }
+.pneus-note .mieux { color: #23703f; }
+.pneus-note .moins { color: #b3261e; }
+.pneus-jeu { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; background: #e8eef5; color: var(--encre); font-size: .8rem; text-align: left; }
+.pneus-jeu em { font-style: normal; font-weight: 700; color: var(--bleu); }
 .garage-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .stat-boite { background: #edf2f7; border-radius: 8px; padding: .42rem .6rem; display: flex; justify-content: space-between; font-size: .82rem; }
 .stat-boite strong { color: #1e3552; }

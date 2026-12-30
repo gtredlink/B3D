@@ -81,7 +81,7 @@ test("piétons : hommes et femmes, tenues variées, modèle instancié borné", 
   assert.ok(T.every((t) => t.femme || t.jambes === "pantalon" || t.jambes === "short"));
   const { p, r } = ville(); p.pas(1 / 60, r.x, r.z, 60, []); const m = new ModelePietons(80); m.suivre(p.gens, 0);
   let tri = 0; for (const o of m.racine.children as unknown as { count: number; visible: boolean; geometry: { index: { count: number } | null; getAttribute(n: string): { count: number } } }[]) if (o.visible) tri += o.count * (o.geometry.index?.count ?? o.geometry.getAttribute("position").count) / 3;
-  assert.ok(m.racine.children.length <= 24 && tri / p.gens.filter((g) => g.actif).length < 5000, `${m.racine.children.length} pièces, ${tri} triangles`); m.dispose();
+  assert.ok(m.racine.children.length <= 26 && tri / p.gens.filter((g) => g.actif).length < 5000, `${m.racine.children.length} pièces, ${tri} triangles pour ${p.gens.filter((g) => g.actif).length} passants`); m.dispose();
 });
 
 test("piétons : garde-robe d'été, couverte en altitude seulement, variée et répétable", () => {

@@ -10,7 +10,8 @@ import { arreter, flaner, humeur, tourner } from "./flanerie.ts";
 import type { Obstacle } from "./chocs.ts";
 import { centreObstacle } from "./chocs.ts";
 import type { Carte, DonneesMonde } from "./carte/types.ts";
-import { DECOR_LIEU, EMPRISE_LIEU, GENRES, type GenreLieu } from "./lieux.ts";
+import { coinsDePlage } from "./carte/rivages.ts";
+import { DECOR_LIEU, EMPRISE_LIEU, GENRES, type GenreLieu, type LieuTaxi } from "./lieux.ts";
 import { accueils } from "./accueilGarages.ts";
 import { DEMI_AIRE, estGenreRelais, genresRelais, type LieuFond, lieuRelais, PLANS_RELAIS } from "./relaisFonds.ts";
 import { enfantsDehors, foulee, type Menace, milieuDe, type Milieu, type Pieton, rythme, tirerTenue } from "./pietons.ts";
@@ -24,7 +25,7 @@ export type Matiere = "bitume" | "dalle" | "paves" | "gravier" | "sable" | "bois
 /** Rangée de places : centre `u`, début `w0`, places de 2,5 m ; `pris` = numéros occupés. */
 export interface Parc { u: number; w0: number; n: number; pris: readonly number[]; modeles?: Partial<Record<number, ModeleGare>> }
 /** Passant : trajet parcouru dans les deux sens, ou pose fixe tournée vers `vers` (degrés, 0 = dos à la route). */
-export interface Passant { pts: readonly (readonly [number, number])[]; pose?: "telephone" | "discute"; vers?: number; enfant?: boolean; ete?: boolean; travail?: boolean }
+export interface Passant { pts: readonly (readonly [number, number])[]; pose?: "telephone" | "discute" | "assis" | "allonge" | "transat"; baignade?: boolean; vers?: number; enfant?: boolean; ete?: boolean; travail?: boolean }
 export interface Plan {
   P: number; w0: number; w1: number;
   /** Axe de la voie d'accès, et point que l'on veut voir en face de l'arrêt. */
@@ -436,6 +437,12 @@ export function habiller(carte: Carte, fonds: readonly Fond[], lieux: readonly F
 }
 
 const MILIEUX: Partial<Record<GenreLieu, Milieu>> = { plage: "plage", stade: "sport" };
+/** Ceux de la plage, jusqu'à l'eau : installés sur le sable, en promenade au bord, les pieds dans l'eau. */
+function baigneurs(f: Fond): Passant[] {
+  const A = (f.l as LieuTaxi).anse; if (!A) return []; const bord = A.eau - f.x0, W = (w: number) => (w - f.z0) * f.m, P = (u: number, w: number) => [u - f.x0, W(w)] as const;
+  return [...coinsDePlage(f.l as LieuTaxi, f.x0 + 34).flatMap((c) => c.qui.map((q): Passant => ({ pts: [P(c.u + q.du, c.w + q.dw)], pose: q.pose, vers: 0, enfant: q.enfant, baignade: true }))),
+    { pts: [[bord - 2.6, W(-34)], [bord - 2.2, W(30)]], baignade: true }, { pts: [[bord - 3.6, W(26)], [bord - 3.4, W(-28)]], ete: true }, { pts: [[bord + 5.5, W(-9)]], pose: "discute", vers: 90 * f.m, baignade: true }, { pts: [[bord + 5.5, W(-8)]], pose: "discute", vers: -90 * f.m, baignade: true }];
+}
 /** Passants des lieux : quelques allers et retours lents et des poses, seulement près du joueur. Ils s'écartent des véhicules. */
 export class Flaneurs {
   readonly gens: Pieton[] = [];
@@ -460,11 +467,12 @@ export class Flaneurs {
     this.suivi = []; this.gens.length = 0; if (!f) return;
     let h = 11 + Math.abs(Math.round(f.l.x * 31 + f.l.z * 17)) % 99991; const hasard = () => (h = (h * 16807 + 11) % 2147483647) / 2147483647;
     this.obs = obstaclesFond(f);
-    const liste: readonly Passant[] = f.plan ? f.plan.gens : f.etals.map(([x0, , z0, z1], i) => ({ pts: [[x0 - 0.6 - f.x0, (z0 + z1) / 2 + (i % 2 ? 0.5 : -0.5)] as const], pose: i % 2 ? "discute" as const : "telephone" as const, vers: i % 2 ? 90 : 0 }));
+    const liste: readonly Passant[] = f.plan ? [...f.plan.gens, ...baigneurs(f)] : f.etals.map(([x0, , z0, z1], i) => ({ pts: [[x0 - 0.6 - f.x0, (z0 + z1) / 2 + (i % 2 ? 0.5 : -0.5)] as const], pose: i % 2 ? "discute" as const : "telephone" as const, vers: i % 2 ? 90 : 0 }));
     for (const p of liste) {
       const haut = milieuDe(this.carte.lireBiome?.(f.cx, f.cz), hasard), milieu = this.milieu ?? (p.travail ? "travail" : p.ete ? "plage" : haut === "froid" ? haut : MILIEUX[f.l.genre as GenreLieu] ?? haut);
-      const tenue = tirerTenue(hasard, { milieu, age: p.enfant ? "enfant" : undefined });
+      const tenue = tirerTenue(hasard, { milieu, age: p.enfant ? "enfant" : undefined, baignade: p.baignade });
       const [u, w] = p.pts[0], a = pointFond(f, u, w), g = { actif: true, t: 0, s: hasard() * 20, lat: 0, voie: 0, sens: (p.vers ?? 0) > 0 ? 1 : -1, allure: (0.75 + hasard() * 0.35) * rythme(tenue.age), vit: 0, x: a.x, y: 0, z: a.z, cap: capFond(f, p.vers ?? 0), phase: hasard() * 6.28, pose: p.pose ?? "marche", fuite: 0, tenue, k: 0, droit: 1, ...humeur(hasard) } as Pieton;
+      if (p.baignade) { const b = pointFond(f, u + 1.6, w); g.pente = Math.atan((this.carte.hauteurSol(a.x, a.z) - this.carte.hauteurSol(b.x, b.z)) / 1.6); }
       const s = { f, p, g, k: 1, ...this.ecarter(f, p, 1) };
       // Déjà en chemin quand on arrive
       if (p.pts.length > 1) { const b = pointFond(f, ...p.pts[1]), q = hasard(); g.x += (b.x - g.x) * q; g.z += (b.z - g.z) * q; }

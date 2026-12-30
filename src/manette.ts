@@ -32,6 +32,15 @@ const gachette = (v: number | undefined) => ((v ?? -1) + 1) / 2;
 export const tirerStick = (y: number) => (y < 0.75 ? 0 : Math.min(1, 0.6 + (y - 0.75) * 2));
 
 /**
+ * Poids du motard au stick de direction : poussé, il charge l'avant ; tiré, l'arrière. 0 à 0,5 jusqu'aux trois quarts de la course, sans figure ;
+ * au-delà, l'effort de `tirerStick`. En braquant, la main ne tient pas l'axe droit : le déport s'atténue.
+ */
+export const poidsStick = (x: number, y: number) => {
+  const a = Math.abs(y), doux = a < 0.2 ? 0 : (Math.min(a, 0.75) - 0.2) * 0.91 * (1 - 0.5 * Math.min(1, Math.abs(x)));
+  return -Math.sign(y) * Math.max(doux, tirerStick(a)) || 0;
+};
+
+/**
  * Ramène une manette à la disposition standard du Web : 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 vue, 9 menu, 10 L3, 11 R3, 12 à 15 croix.
  * Sous Linux, dont SteamOS, un navigateur peut livrer la disposition brute du pilote « xpad » : gâchettes et croix y sont des axes.
  * `vues` : axes de gâchette déjà actionnés ; avant cela le pilote annonce 0, qui voudrait dire « à moitié enfoncée ».

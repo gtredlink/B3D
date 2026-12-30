@@ -103,7 +103,7 @@ export const BERLINES: Record<string, Portrait> = {
       for (const y of [0.36, 0.42, 0.48, 0.54, 0.60, 0.66]) fil(o, -1, [[-0.1, y], [0.045 + (y - 0.36) * 0.32, y]], 0.006, M.PLASTIQUE, 0x4a5058);
       // Feux effilés, bord intérieur en pointe.
       const cf: Pt[] = [[-0.1, 0.76], [0.10, 0.828], [0.385, 0.892], [0.52, 0.948], [0.50, 0.966], [0.38, 0.984], [-0.1, 0.984]];
-      zone(1, { face: [[0.36, 0.868], [0.42, 0.822], [0.62, 0.830], [1.0, 0.835], [1.0, 1.0], [0.80, 0.982], [0.44, 0.918]], cote: cf }, M.LAQUE, GRENAT);
+      zone(1, { face: [[0.36, 0.868], [0.42, 0.822], [0.62, 0.830], [1.0, 0.835], [1.0, 1.0], [0.80, 0.982], [0.44, 0.918]], cote: cf }, M.FEU, GRENAT);
       zone(1, { face: [[0.56, 0.842], [1.0, 0.848], [1.0, 0.99], [0.80, 0.970], [0.60, 0.932]], cote: cf }, M.FEU, 0x9c1019);
       trait(1, [[0.40, 0.868], [0.46, 0.904], [0.66, 0.938], [1.0, 0.962]], 0.013, M.FEU, VIF, cf); trait(1, [[0.40, 0.868], [0.45, 0.838], [0.85, 0.850]], 0.013, M.FEU, VIF, cf);
       zone(1, { face: [[-0.1, 0.735], [0.29, 0.735], [0.33, 0.870], [-0.1, 0.880]] }, M.PEINTURE, new THREE.Color(caisse).multiplyScalar(0.6).getHex());
@@ -155,7 +155,7 @@ export const BERLINES: Record<string, Portrait> = {
       // Hayon laqué noir de la ceinture au bouclier, feux verticaux à crochet dans ses angles, filet rouge.
       zone(1, { face: [[-0.1, 0.700], [0.655, 0.710], [0.700, 0.850], [0.640, 1.08], [0.50, 1.44], [-0.1, 1.44]], cote: [[-0.1, 0.6], [0.32, 0.6], [0.32, 1.05], [0.44, 1.42], [-0.1, 1.46]] }, M.PLASTIQUE, 0x101216);
       const cf: Pt[] = [[-0.1, 0.6], [0.34, 0.6], [0.34, 1.2], [-0.1, 1.2]];
-      zone(1, { face: [[0.525, 0.725], [0.660, 0.728], [0.703, 0.850], [0.655, 1.060], [0.625, 1.085], [0.575, 1.010], [0.525, 0.870]], cote: cf }, M.LAQUE, 0x4a090e);
+      zone(1, { face: [[0.525, 0.725], [0.660, 0.728], [0.703, 0.850], [0.655, 1.060], [0.625, 1.085], [0.575, 1.010], [0.525, 0.870]], cote: cf }, M.FEU, 0x4a090e);
       zone(1, { face: [[0.570, 0.965], [0.625, 0.965], [0.615, 0.995], [0.580, 0.995]], cote: cf }, M.CLIGNO, 0x5a1a12);
       trait(1, [[0.655, 0.950], [0.680, 0.850], [0.655, 0.785], [0.545, 0.785], [0.545, 0.865], [0.585, 0.945], [0.655, 0.950]], 0.026, M.FEU, VIF, cf);
       zone(1, { face: [[0.535, 0.732], [0.652, 0.735], [0.660, 0.762], [0.535, 0.762]], cote: cf }, M.CHROME, 0xd9c9ca);
@@ -235,7 +235,7 @@ export const BERLINES: Record<string, Portrait> = {
       // Bandeau noir arrière, trois griffes rouges inclinées à chaque bout.
       const cf: Pt[] = [[-0.1, 0.80], [0.24, 0.845], [0.36, 0.905], [0.47, 1.015], [0.43, 1.060], [-0.1, 1.060]];
       zone(1, { face: [[-0.1, 0.898], [0.42, 0.888], [0.50, 0.848], [1.0, 0.840], [1.0, 1.075], [0.60, 1.005], [-0.1, 0.995]], cote: cf }, M.LAQUE, NOIR);
-      zone(1, { face: [[0.500, 0.864], [1.0, 0.854], [1.0, 1.020], [0.60, 0.988], [0.475, 0.980]], cote: cf }, M.LAQUE, 0x35090d);
+      zone(1, { face: [[0.500, 0.864], [1.0, 0.854], [1.0, 1.020], [0.60, 0.988], [0.475, 0.980]], cote: cf }, M.FEU, 0x35090d);
       for (const x of [0.525, 0.600, 0.675]) zone(1, { face: [[x, 0.876], [x + 0.038, 0.876], [x + 0.066, 0.988], [x + 0.028, 0.986]], cote: cf }, M.FEU, VIF);
       trait(1, [[-0.1, 0.720], [0.50, 0.722], [0.62, 0.850]], 0.006, M.PLASTIQUE, NOIR);
       // Bas de bouclier noir en trapèze, plaque dedans, catadioptres.
@@ -274,7 +274,7 @@ export const BERLINES: Record<string, Portrait> = {
       cr.plaque(-1, 0.485, 0.26, 0.056, P.PC_AV);
       // Feux en anneau à cœur peint.
       const cf: Pt[] = [[-0.1, 0.6], [0.26, 0.6], [0.32, 0.86], [0.34, 1.0], [-0.1, 1.0]], bague = (e: number): Pt[] => [[0.525 + e, 0.715 + e], [0.660 - e, 0.720 + e], [0.700 - e, 0.760 + e], [0.690 - e, 0.920 - e], [0.650 - e, 0.955 - e], [0.555 + e, 0.950 - e], [0.520 + e, 0.900 - e]];
-      zone(1, { face: bague(-0.008), cote: cf }, M.LAQUE, 0x3a0a0d); zone(1, { face: bague(0), cote: cf }, M.FEU, VIF); zone(1, { face: bague(0.034), cote: cf }, M.PEINTURE, caisse);
+      zone(1, { face: bague(-0.008), cote: cf }, M.FEU, 0x3a0a0d); zone(1, { face: bague(0), cote: cf }, M.FEU, VIF); zone(1, { face: bague(0.034), cote: cf }, M.PEINTURE, caisse);
       trait(1, [[-0.1, 0.575], [0.50, 0.580], [0.52, 0.715]], 0.006, M.PLASTIQUE, NOIR);
       zone(1, { face: [[-0.1, 0.862], [0.17, 0.862], [0.20, 0.885], [-0.1, 0.895]] }, M.CHROME, SATIN);
       cr.plaque(1, 0.780, 0.26, 0.056, P.PC_AR);
@@ -322,7 +322,7 @@ export const BERLINES: Record<string, Portrait> = {
       cr.plaque(-1, 0.487, 0.26, 0.056, P.PC_AV);
       // Gros feux arrondis à cheval sur la hanche, moitié basse claire.
       const cf: Pt[] = [[-0.1, 0.66], [0.22, 0.70], [0.50, 0.93], [0.52, 1.02], [0.30, 1.06], [-0.1, 1.05]];
-      zone(1, { face: [[0.455, 0.745], [0.56, 0.708], [1.0, 0.720], [1.0, 1.1], [0.66, 1.050], [0.555, 0.945]], cote: cf }, M.LAQUE, GRENAT);
+      zone(1, { face: [[0.455, 0.745], [0.56, 0.708], [1.0, 0.720], [1.0, 1.1], [0.66, 1.050], [0.555, 0.945]], cote: cf }, M.FEU, GRENAT);
       zone(1, { face: [[0.530, 0.840], [1.0, 0.850], [1.0, 1.05], [0.68, 1.030], [0.570, 0.930]], cote: cf }, M.FEU, 0xb3121d);
       rond(1, 0.665, 0.920, 0.050, 0.050, M.FEU, VIF, 16, cf);
       zone(1, { face: [[0.480, 0.752], [0.565, 0.722], [0.74, 0.728], [0.74, 0.815], [0.515, 0.812]], cote: cf }, M.CHROME, 0xd6c6c7); zone(1, { face: [[0.60, 0.735], [0.72, 0.740], [0.72, 0.800], [0.61, 0.798]], cote: cf }, M.CLIGNO, 0xc87a2a);
@@ -359,7 +359,7 @@ export const BERLINES: Record<string, Portrait> = {
       cr.plaque(-1, 0.545, 0.24, 0.056, P.PC_AV);
       // Feux verticaux arrondis, rouge en haut, clair au milieu, dans l'angle du hayon.
       const cf: Pt[] = [[-0.1, 0.7], [0.24, 0.7], [0.24, 1.2], [-0.1, 1.2]];
-      zone(1, { face: [[0.500, 0.800], [0.620, 0.795], [0.700, 0.830], [0.690, 1.030], [0.650, 1.070], [0.520, 1.065]], cote: cf }, M.LAQUE, GRENAT);
+      zone(1, { face: [[0.500, 0.800], [0.620, 0.795], [0.700, 0.830], [0.690, 1.030], [0.650, 1.070], [0.520, 1.065]], cote: cf }, M.FEU, GRENAT);
       zone(1, { face: [[0.515, 0.960], [0.690, 0.965], [0.682, 1.022], [0.644, 1.056], [0.530, 1.052]], cote: cf }, M.FEU, VIF); zone(1, { face: [[0.515, 0.885], [0.695, 0.890], [0.691, 0.950], [0.515, 0.945]], cote: cf }, M.CHROME, 0xd9cfd0); zone(1, { face: [[0.515, 0.812], [0.620, 0.808], [0.692, 0.838], [0.695, 0.878], [0.515, 0.872]], cote: cf }, M.FEU, 0xa3121b);
       // Barrette chromée, plaque, joints du hayon et jonc de bouclier.
       zone(1, { face: [[-0.1, 0.965], [0.27, 0.965], [0.285, 0.990], [0.27, 1.012], [-0.1, 1.012]] }, M.CHROME, CHROME);
@@ -403,7 +403,7 @@ export const BERLINES: Record<string, Portrait> = {
       // Feux en goutte dressée : pointe haute vers la plaque, ventre bas sur l'aile, filets lumineux.
       const cf: Pt[] = [[-0.1, 0.68], [0.14, 0.725], [0.32, 0.900], [0.30, 0.960], [0.12, 0.975], [-0.1, 0.975]];
       const coin = (e: number): Pt[] => [[0.655 + e, 0.735 + e * 0.5], [0.690, 0.712 + e], [1.0, 0.735 + e], [1.0, 0.975 - e], [0.845, 0.970 - e], [0.795 + e * 0.5, 0.945 - e]];
-      zone(1, { face: coin(-0.008), cote: cf }, M.CHROME, 0xb9a4a6); zone(1, { face: coin(0.004), cote: cf }, M.LAQUE, 0x6a0b12);
+      zone(1, { face: coin(-0.008), cote: cf }, M.CHROME, 0xb9a4a6); zone(1, { face: coin(0.004), cote: cf }, M.FEU, 0x6a0b12);
       zone(1, { face: [[0.694, 0.774], [1.0, 0.784], [1.0, 0.920], [0.792, 0.914]], cote: cf }, M.FEU, 0xb3121c);
       for (const [y, x] of [[0.820, 0.725], [0.862, 0.755]] as const) fil(o, 1, [[x, y], [1.0, y + 0.008]], 0.010, M.LAQUE, 0x5a090f);
       trait(1, [[0.812, 0.928], [0.86, 0.948], [1.0, 0.952]], 0.016, M.FEU, VIF, cf);
@@ -448,7 +448,7 @@ export const BERLINES: Record<string, Portrait> = {
       cr.plaque(-1, 0.345, 0.26, 0.056, P.PC_AV);
       // Feux en coin : rouge plein, bande claire basse, pointe vers la plaque.
       const cf: Pt[] = [[-0.1, 0.70], [0.18, 0.755], [0.40, 0.880], [0.38, 0.945], [0.16, 0.985], [-0.1, 0.98]];
-      zone(1, { face: [[0.560, 0.762], [1.0, 0.772], [1.0, 0.990], [0.80, 0.978], [0.600, 0.945]], cote: cf }, M.LAQUE, GRENAT);
+      zone(1, { face: [[0.560, 0.762], [1.0, 0.772], [1.0, 0.990], [0.80, 0.978], [0.600, 0.945]], cote: cf }, M.FEU, GRENAT);
       zone(1, { face: [[0.590, 0.874], [1.0, 0.884], [1.0, 0.972], [0.80, 0.962], [0.612, 0.932]], cote: cf }, M.FEU, 0xb1121c); zone(1, { face: [[0.582, 0.826], [0.80, 0.832], [0.80, 0.862], [0.590, 0.858]], cote: cf }, M.LAQUE, 0xe6d6d6); zone(1, { face: [[0.80, 0.836], [1.0, 0.842], [1.0, 0.860], [0.80, 0.856]], cote: cf }, M.CLIGNO, 0x8a3420);
       trait(1, [[0.61, 0.910], [1.0, 0.922]], 0.012, M.FEU, VIF, cf);
       zone(1, { face: [[-0.1, 0.715], [0.40, 0.715], [0.47, 0.905], [-0.1, 0.912]] }, M.PEINTURE, creux); trait(1, [[-0.1, 0.918], [0.50, 0.912]], 0.018, M.CHROME, CHROME);
@@ -490,7 +490,7 @@ export const BERLINES: Record<string, Portrait> = {
       // Feux fins reliés par un bandeau, barreaux verticaux.
       const cf: Pt[] = [[-0.1, 0.80], [0.21, 0.835], [0.37, 1.000], [0.345, 1.022], [-0.1, 1.022]];
       zone(1, { face: [[-0.1, 0.880], [0.24, 0.876], [0.32, 0.850], [0.70, 0.852], [0.84, 0.832], [1.0, 0.832], [1.0, 1.035], [0.80, 1.024], [0.27, 0.948], [-0.1, 0.940]], cote: cf }, M.LAQUE, 0x17181c);
-      zone(1, { face: [[0.260, 0.900], [0.33, 0.862], [0.70, 0.864], [0.84, 0.845], [1.0, 0.845], [1.0, 1.025], [0.80, 1.012], [0.29, 0.936]], cote: cf }, M.LAQUE, 0x5a0a10);
+      zone(1, { face: [[0.260, 0.900], [0.33, 0.862], [0.70, 0.864], [0.84, 0.845], [1.0, 0.845], [1.0, 1.025], [0.80, 1.012], [0.29, 0.936]], cote: cf }, M.FEU, 0x5a0a10);
       for (const x of [0.505, 0.560, 0.615, 0.670, 0.725]) trait(1, [[x + 0.012, 0.876], [x, 0.944 + (x - 0.5) * 0.1]], 0.022, M.FEU, VIF, cf);
       trait(1, [[0.76, 0.868], [1.0, 0.862]], 0.022, M.FEU, VIF, cf); trait(1, [[0.60, 0.968], [0.80, 0.998], [1.0, 1.005]], 0.020, M.FEU, VIF, cf); trait(1, [[-0.1, 0.950], [0.27, 0.956]], 0.010, M.CHROME, 0x3d434b);
       cr.plaque(1, 0.770, 0.26, 0.056, P.PC_AR);
@@ -533,7 +533,7 @@ export const BERLINES: Record<string, Portrait> = {
       for (const x of [0.20, 0.36]) zone(-1, { dessus: [[x, 0.42], [x + 0.006, 0.42], [x + 0.050, 1.26], [x + 0.044, 1.26]] }, M.PLASTIQUE, new THREE.Color(o.ca.couleur).multiplyScalar(0.55).getHex());
       // Feux étirés, pointe vers le centre, deux filets.
       const cf: Pt[] = [[-0.1, 0.64], [0.20, 0.72], [0.40, 0.820], [0.38, 0.880], [0.18, 0.905], [-0.1, 0.90]];
-      zone(1, { face: [[0.400, 0.812], [0.47, 0.758], [0.64, 0.732], [1.0, 0.728], [1.0, 0.92], [0.68, 0.888], [0.48, 0.868], [0.41, 0.842]], cote: cf }, M.LAQUE, 0x6a0b12);
+      zone(1, { face: [[0.400, 0.812], [0.47, 0.758], [0.64, 0.732], [1.0, 0.728], [1.0, 0.92], [0.68, 0.888], [0.48, 0.868], [0.41, 0.842]], cote: cf }, M.FEU, 0x6a0b12);
       trait(1, [[0.43, 0.815], [0.50, 0.772], [0.64, 0.752], [1.0, 0.750]], 0.019, M.FEU, VIF, cf); trait(1, [[0.44, 0.838], [0.52, 0.856], [0.70, 0.869], [1.0, 0.873]], 0.018, M.FEU, VIF, cf); zone(1, { face: [[0.52, 0.806], [0.70, 0.796], [0.75, 0.808], [0.70, 0.822], [0.54, 0.822]], cote: cf }, M.CHROME, 0xd8c8c9);
       cr.plaque(1, 0.520, 0.26, 0.056, P.PC_AR);
       trait(1, [[-0.1, 0.620], [0.48, 0.625], [0.55, 0.702]], 0.006, M.PLASTIQUE, NOIR);

@@ -5,7 +5,7 @@ import { elementLogo } from "./logos.ts";
 import { MARQUES, MARQUES_PRETEES, marqueDe } from "./marques.ts";
 import { compterFiltres, correspond, DRAPEAUX, filtrer, paysDe, simple, type Genre } from "./pays.ts";
 import { prixVehicule } from "./valeur.ts";
-import { auCatalogue, ETATS, offresDe, type Offre } from "./marche.ts";
+import { anneesDe, auCatalogue, ETATS, offresDe, type Offre } from "./marche.ts";
 import { boitesDe, caisseDe, cleFamille, motorisations, regrouper, versionDe } from "./familles.ts";
 import { paletteUsine, type ChoixUsine, type Teinte } from "./teintesUsine.ts";
 import { fiabiliteDe, motFiabilite } from "./fiabilite.ts";
@@ -291,7 +291,7 @@ function rendre() {
     b.style.setProperty("--teinte", hex(f.visuel.couleur));
     const tete = document.createElement("span"), nom = document.createElement("strong"), cat = document.createElement("em");
     tete.className = "sr-tete"; nom.textContent = plusieurs ? `${f.marque ?? ""} ${f.famille!.nom}`.trim() : f.nom; cat.textContent = f.categorie; tete.append(...(f.marque ? [elementLogo(f.marque, 26)] : []), nom, cat);
-    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = o.prete?.(f) ? f.architecture : [marqueDe(genre, f.marque)?.pays, f.architecture, `Fiabilité ${motFiabilite(fiabiliteDe(genre, f.id))}`, auCatalogue(genre, f.id) ? "" : "D'occasion seulement"].filter(Boolean).join(" • ");
+    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = o.prete?.(f) ? f.architecture : [marqueDe(genre, f.marque)?.pays, f.architecture, anneesDe(genre, f.id), `Fiabilité ${motFiabilite(fiabiliteDe(genre, f.id))}`, auCatalogue(genre, f.id) ? "" : "D'occasion seulement"].filter(Boolean).join(" • ");
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
     if (plusieurs) { const sport = motorisations(groupe.filter((x) => x.famille?.sport)); texte.prepend(`${groupe.length} versions, ${motorisations(groupe).length} moteurs${sport.length ? `, dont ${sport.join(" et ")}` : ""}. `, ""); }
     const photo = document.createElement("img");

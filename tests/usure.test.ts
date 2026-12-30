@@ -10,10 +10,10 @@ import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 const CALME = { frein: 0.1, regime: 0.5, glisse: 0.05, secousses: 0.05 }, DUR = { frein: 0.6, regime: 0.95, glisse: 0.8, secousses: 0.6 };
 test("entretien : échéances réelles, facteur d'échelle, aucune pénalité avant l'échéance", () => {
   const a = carnetNeuf(); rouler(a, 10_000_000, "voiture", 1, CALME);
-  assert.ok(Math.abs(a.km - 10_000) < 1 && a.use.revision > 0.5 && a.use.revision < 0.8); assert.deepEqual(effets(a), ENTRETIEN_NEUF);
+  assert.ok(Math.abs(a.km - 10_000) < 1 && a.use.revision > 0.5 && a.use.revision < 0.8); assert.deepEqual({ ...effets(a), mouille: 1 }, { ...ENTRETIEN_NEUF, mouille: 1 }); assert.ok(effets(a).mouille! > 0.85, "seule la pluie sent des sculptures entamées");
   const b = carnetNeuf(); rouler(b, 100_000, "voiture", 100, CALME); assert.ok(Math.abs(b.use.pneus - a.use.pneus) < 1e-9 && Math.abs(b.km - a.km) < 1e-6);
   const d = carnetNeuf(); rouler(d, 100_000, "voiture", 100, DUR); for (const k of LISTE_ORGANES) assert.ok(d.use[k] > b.use[k], k);
-  const n = carnetNeuf(); rouler(n, 1e9, "moto", 0, DUR); assert.deepEqual(effets(n), ENTRETIEN_NEUF); assert.equal(n.km, 1e6, "sans usure, le compteur avance quand même");
+  const n = carnetNeuf(); rouler(n, 1e9, "moto", 0, DUR); assert.deepEqual(effets(n), { ...ENTRETIEN_NEUF, mouille: 1 }); assert.equal(n.km, 1e6, "sans usure, le compteur avance quand même");
 });
 test("entretien en retard : puissance, freins, adhérence et amorti baissent, sans jamais immobiliser", () => {
   const c = carnetNeuf(); for (const k of LISTE_ORGANES) c.use[k] = 3; const e = effets(c);

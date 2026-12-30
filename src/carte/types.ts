@@ -133,6 +133,8 @@ export interface NoeudMonde {
   nom: string;
   /** Rayon (m) du plateau horizontal commun à tous les bras : chaussée, physique et rendu y sont à l'altitude y. */
   rayon?: number;
+  /** Plateau incliné (lieux réels) : pente selon x et selon z, celle des routes qui s'y croisent. Absente : à plat. */
+  pente?: [number, number];
   /** Giratoire : anneau roulable entre rIlot et rExt, centré sur le nœud, parcouru en sens antihoraire vu de dessus. */
   giratoire?: { rIlot: number; rExt: number };
   /** Carrefour réglé par des feux tricolores. */

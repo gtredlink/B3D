@@ -9,13 +9,14 @@ import { BUDGET_IMAGE, BUDGET_RETARD, type Etapes, fermer, finir, IMAGE, libre, 
 import { SuiviConcessions } from "../modeleConcession.ts";
 import { fourgonsDe } from "../fourgonsAd.ts";
 import { construireGarage, etapesGarage } from "../modeleGarage.ts";
+import { BLOND, contourLagune, sableEn } from "./rivages.ts";
 import { DecorFonds } from "../modeleFonds.ts";
 import { Gares } from "../modeleGares.ts";
 import { etapesLieux } from "../modeleLieux.ts";
 import { etapesRelais } from "../modeleRelais.ts";
 import { etapesStation } from "../modeleStation.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
-import { brasA, coinsCarrefour, raccordsGiratoire, rayonAnneau, trianglesCarrefour } from "./carrefours.ts";
+import { brasA, coinsCarrefour, hauteurPlateau, raccordsGiratoire, rayonAnneau, trianglesCarrefour } from "./carrefours.ts";
 import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
 import { brasCedants, gabaritPanneau } from "./signalisation.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
@@ -662,13 +663,16 @@ function decouperEnTuiles(m: THREE.Mesh, cote = TUILE): THREE.Mesh[] {
   });
 }
 
-function creerEauShader(): THREE.ShaderMaterial {
+/** `anses` : plages de cette eau ; le fond y remonte, l'eau s'éclaircit et mousse sur le sable. */
+function creerEauShader(calme = false, anses: readonly DonneesMonde["lieux"][number][] = []): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    defines: { ...(calme ? { CALME: 1 } : {}), PLAGES: Math.max(1, anses.length) },
     uniforms: {
       uTemps: { value: 0 },
       uSoleil: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
       uPluie: { value: 0 },
       uNuit: { value: 0 },
+      uPlages: { value: anses.length ? anses.map((l) => new THREE.Vector4(l.x, l.z, l.cap, l.anse!.eau)) : [new THREE.Vector4(1e7, 1e7, 0, 0)] },
     },
     vertexShader: `
       uniform float uTemps;
@@ -677,7 +681,10 @@ function creerEauShader(): THREE.ShaderMaterial {
       void main() {
         vec4 m = modelMatrix * vec4(position, 1.0);
         float w = sin(m.x * 0.028 + uTemps * 1.1) * 0.4 + cos(m.z * 0.034 - uTemps * 0.85) * 0.35;
-        m.y += w;
+        #ifdef CALME
+        w = 0.0;
+        #endif
+        m.y += w * 0.3; // houle courte : la ligne d'eau des plages ne recule que de deux mètres
         vMonde = m.xyz;
         vVague = w;
         gl_Position = projectionMatrix * viewMatrix * m;
@@ -688,6 +695,7 @@ function creerEauShader(): THREE.ShaderMaterial {
       uniform vec3 uSoleil;
       uniform float uPluie;
       uniform float uNuit;
+      uniform vec4 uPlages[PLAGES];
       varying vec3 vMonde;
       varying float vVague;
       void main() {
@@ -705,10 +713,28 @@ function creerEauShader(): THREE.ShaderMaterial {
         float spec = pow(max(dot(reflect(-uSoleil, n), vue), 0.0), 48.0) * (1.0 - uPluie * 0.75);
         float ecume = smoothstep(0.38, 0.65, vVague) * 0.12 + smoothstep(4400.0, 5200.0, dist) * 0.04;
         vec3 col = eau + vec3(1.0, 0.96, 0.86) * spec * 0.85 + vec3(0.88, 0.94, 0.98) * ecume;
+        float fond = 0.0, bord = 0.0;
+        for (int i = 0; i < PLAGES; i++) {
+          vec2 d = vMonde.xz - uPlages[i].xy; if (dot(d, d) > 90000.0) continue;
+          float c = cos(uPlages[i].z), s = sin(uPlages[i].z), u = dot(d, vec2(c, s)), w = dot(d, vec2(-s, c));
+          #ifdef CALME
+          float e = (1.0 - length(vec2((u - 66.0) / 38.0, w / 62.0)) / 0.84) * 40.0; fond = max(fond, 1.0 - smoothstep(4.0, 24.0, e));
+          #else
+          float e = u - uPlages[i].w; fond = max(fond, (1.0 - smoothstep(4.0, 46.0, e)) * (1.0 - smoothstep(70.0, 130.0, abs(w))));
+          #endif
+          float dents = abs(fract(w * 0.11 + sin(w * 0.05) * 0.6) - 0.5) * 2.2, va = sin(uTemps * 0.55) * 1.1;
+          float ligne = smoothstep(1.7, 1.2, abs(e - 0.4 - va - dents * 0.7)) + 0.55 * smoothstep(0.75, 0.4, abs(e - 8.0 + va * 1.6 - dents * 1.5)) * step(0.25, fract(w * 0.031 + 0.2));
+          #ifdef CALME
+          ligne *= 0.35;
+          #endif
+          bord = max(bord, ligne * (1.0 - smoothstep(75.0, 110.0, abs(w))));
+        }
+        col = mix(col, mix(vec3(0.10, 0.50, 0.56), vec3(0.24, 0.36, 0.38), uPluie), fond * 0.75);
+        col = mix(col, vec3(0.93, 0.97, 0.97), clamp(bord, 0.0, 1.0) * 0.85);
         float brume = smoothstep(2400.0, 6200.0, length(cameraPosition.xz - vMonde.xz));
         col = mix(col, mix(vec3(0.68, 0.81, 0.92), vec3(0.50, 0.55, 0.60), uPluie), brume * 0.88);
         col *= mix(1.0, 0.10, uNuit);
-        gl_FragColor = vec4(col, 0.94);
+        gl_FragColor = vec4(col, mix(0.94, 0.80, fond));
       }
     `,
     transparent: true,
@@ -1027,11 +1053,17 @@ export class DecorProcedural {
     // Mer animée : dépasse le monde d'au moins la portée du brouillard
     const coteEau = Math.max(26000, donnees.rayon * 2 + 9000);
     const geoEau = new THREE.PlaneGeometry(coteEau, coteEau, 64, 64).rotateX(-Math.PI / 2);
-    const matEau = creerEauShader();
+    const matEau = creerEauShader(false, donnees.lieux.filter((l) => l.anse && !l.anse.lagune));
     this.eau = new THREE.Mesh(geoEau, matEau);
     this.eau.position.y = 0;
     this.eau.visible = !donnees.reel && !donnees.explo;
     this.groupe.add(this.eau);
+    // Lagunes : même eau, sans houle, à l'altitude de leur plage
+    for (const l of donnees.lieux) if (l.anse?.lagune) {
+      const g = new THREE.ShapeGeometry(new THREE.Shape(contourLagune().map(([u, w]) => new THREE.Vector2(u, -w)))).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, this.matLagune ??= creerEauShader(true, [l]));
+      m.position.set(l.x, l.anse.niveau, l.z); m.rotation.y = -l.cap; this.groupe.add(m); this.geometriesDispose.push(g);
+    }
+    if (this.matLagune) this.materiauxDispose.push(this.matLagune);
     this.geometriesDispose.push(geoEau);
     this.materiauxDispose.push(matEau);
 
@@ -1056,6 +1088,8 @@ export class DecorProcedural {
     this.suivre(new THREE.Vector3(dep.x, 0, dep.z), 0, true);
   }
 
+  private matLagune?: THREE.ShaderMaterial;
+  private eaux() { return this.matLagune ? [this.eau.material, this.matLagune] : [this.eau.material]; }
   private couleurTerrain(x: number, z: number, y: number, pente: number): [number, number, number] {
     if (this.donnees.reel) return this.donnees.reel.couleurSol(x, z);
     if (this.donnees.explo) return this.donnees.explo.couleurSol(x, z);
@@ -1081,7 +1115,9 @@ export class DecorProcedural {
       const k = lisse(HAUT_PLAGE[0], HAUT_PLAGE[1], plage);
       r = melange(SABLE[0], r, k); g = melange(SABLE[1], g, k); bl = melange(SABLE[2], bl, k);
     }
-    const litiere = this.campagne?.litiere(x, z) ?? 0;
+    const greve = sableEn(this.donnees.lieux, x, z);
+    if (greve) { r = melange(r, BLOND[0], greve); g = melange(g, BLOND[1], greve); bl = melange(bl, BLOND[2], greve); }
+    const litiere = (this.campagne?.litiere(x, z) ?? 0) * (1 - greve);
     if (litiere) { r = melange(r, 0.062, litiere); g = melange(g, 0.085, litiere); bl = melange(bl, 0.034, litiere); }
     return [borne(r, 0, 1), borne(g, 0, 1), borne(bl, 0, 1)];
   }
@@ -1849,12 +1885,13 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       // Deux bras seulement (culées du viaduc, portail de galerie) : simple raccord, pas de place revêtue
       if (incidentes.length < 3 || rayon <= 0) continue;
       // Même matière que les rues qui y arrivent : le carrefour ne se voit pas comme une pièce rapportée.
+      const yNd = (x: number, z: number) => hauteurPlateau(nd, x, z);
       const surf = (["bitume", "paves", "gravier", "terre"] as const).find((k) => incidentes.some((r) => r.surface === k)) ?? "bitume", enVille = incidentes.some((r) => estRueUrbaine(r.id));
       const revetir = (tris: readonly [[number, number], [number, number], [number, number]][]) => {
         const pos: number[] = [], uv: number[] = [];
         for (const [p, q, r] of tris) {
           const haut = (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]) > 0;
-          for (const [x, z] of haut ? [p, q, r] : [p, r, q]) { pos.push(x, nd.y + 0.04, z); uv.push(x / 10, z / 14); }
+          for (const [x, z] of haut ? [p, q, r] : [p, r, q]) { pos.push(x, yNd(x, z) + 0.04, z); uv.push(x / 10, z / 14); }
         }
         const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
         ajoutBloc(surf, nd.x, nd.z, g);
@@ -1863,21 +1900,21 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       const filet = (l: readonly [number, number][], larg: number, dec: number) => {
         const cote = (i: number, d: number): [number, number, number] => {
           const p = l[Math.max(0, i - 1)], q = l[Math.min(l.length - 1, i + 1)], n = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-          return [l[i][0] + ((q[1] - p[1]) / n) * d, nd.y + 0.054, l[i][1] - ((q[0] - p[0]) / n) * d];
+          const x = l[i][0] + ((q[1] - p[1]) / n) * d, z = l[i][1] - ((q[0] - p[0]) / n) * d; return [x, yNd(x, z) + 0.054, z];
         };
         for (let i = 0; i < l.length - 1; i++) if (Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]) > 0.02) ajoutBloc("marquage", nd.x, nd.z, quadRuban(...cote(i, dec + larg / 2), ...cote(i, dec - larg / 2), ...cote(i + 1, dec + larg / 2), ...cote(i + 1, dec - larg / 2), 0, 1));
       };
       /** Bande en travers ou en long d'un bras : `dist` m du nœud, `d` m à droite en s'en éloignant. */
       const bande = (r: TronconRoute, dist: number, d: number, large: number, long: number, large2 = large) => {
         const leve = 0.018 + (5 - r.importance) * 0.003 + 0.012;
-        const coin = (i: number, j: number): [number, number, number] => { const b = brasA(nd, r, dist + j * long), l = d + i * (j < 0 ? large : large2); return [b.x - b.ez * l, Math.max(b.y + b.dev * l + leve, dist + j * long < rayon + 0.5 ? nd.y + 0.054 : -1e9), b.z + b.ex * l]; };
+        const coin = (i: number, j: number): [number, number, number] => { const b = brasA(nd, r, dist + j * long), l = d + i * (j < 0 ? large : large2); return [b.x - b.ez * l, Math.max(b.y + b.dev * l + leve, dist + j * long < rayon + 0.5 ? yNd(b.x - b.ez * l, b.z + b.ex * l) + 0.054 : -1e9), b.z + b.ex * l]; };
         ajoutBloc("marquage", nd.x, nd.z, quadRuban(...coin(-0.5, -0.5), ...coin(0.5, -0.5), ...coin(-0.5, 0.5), ...coin(0.5, 0.5), 0, 1));
       };
       // Abords : trottoir en ville, sinon la couleur du terrain alentour. Le relief est creusé sous le plateau, il faut donc le refermer.
-      if (enVille) trottoirs.ajouter(new THREE.CircleGeometry(rayon - 0.3, 36).rotateX(-Math.PI / 2), 0xc6c5c1, new THREE.Matrix4().makeTranslation(nd.x, nd.y + 0.015, nd.z));
+      if (enVille) { const g = new THREE.CircleGeometry(rayon - 0.3, 36).rotateX(-Math.PI / 2), p = g.getAttribute("position"); for (let i = 0; i < p.count; i++) p.setY(i, yNd(nd.x + p.getX(i), nd.z + p.getZ(i)) - nd.y); trottoirs.ajouter(g, 0xc6c5c1, new THREE.Matrix4().makeTranslation(nd.x, nd.y + 0.015, nd.z)); }
       else {
         const g = disque(rayon + 0.5, nd.x, nd.y + 0.012, nd.z), p = g.getAttribute("position"), c: number[] = [];
-        for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), this.sousTablier(p.getX(i), p.getZ(i))));
+        for (let i = 0; i < p.count; i++) p.setY(i, Math.min(yNd(p.getX(i), p.getZ(i)) + 0.012, this.sousTablier(p.getX(i), p.getZ(i))));
         for (let i = 0; i < p.count; i++) c.push(...this.couleurTerrain(p.getX(i), p.getZ(i), nd.y, 0.12));
         g.deleteAttribute("uv"); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); ajoutBloc("talus", nd.x, nd.z, g);
         // Échangeur : le tour du plateau, entre deux bras, suit lui aussi le profil où roulent les véhicules
@@ -1885,7 +1922,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
           const coul = this.couleurTerrain(nd.x, nd.z, nd.y, 0.12), nb = Math.ceil((2 * Math.PI * rayon) / 2.4); let avant: Colonne | null = null;
           for (let k = 0; k <= nb; k++) {
             const a = (k / nb) * 2 * Math.PI, ux = Math.sin(a), uz = -Math.cos(a), x = nd.x + ux * (rayon + 0.15), z = nd.z + uz * (rayon + 0.15);
-            const col = this.distanceRoute(x, z) < 0 ? null : this.coupeRemblai("", x, Math.min(nd.y, this.sousTablier(x, z)), z, ux, uz, PAS_TOUR);
+            const col = this.distanceRoute(x, z) < 0 ? null : this.coupeRemblai("", x, Math.min(yNd(x, z), this.sousTablier(x, z)), z, ux, uz, PAS_TOUR);
             if (avant && col) tendre(1, avant, col, nd.x, nd.z, coul, coul, 0, 1, false);
             avant = col; if (k % 6 === 5) yield;
           }
@@ -2124,7 +2161,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     if (!toutCharger) ouvrir(this.solManque < 3 || this.secteurProche < 2700 ? BUDGET_RETARD : BUDGET_IMAGE);
     // Les garages lointains, noyés dans la brume, ne sont pas dessinés.
     if (this.tick % 20 === 1 || toutCharger) this.ateliers.forEach((m, i) => { const g = this.donnees.garages[i]; m.visible = Math.hypot(g.x - pos.x, g.z - pos.z) < 1300; });
-    this.eau.material.uniforms.uTemps.value = temps;
+    for (const m of this.eaux()) m.uniforms.uTemps.value = temps;
     this.reel?.suivre(pos.x, pos.z); this.circuit?.suivre(pos.x, pos.z, temps);
     // Un seul budget pour tous : la route puis le sol dès qu'ils manquent un peu près, sinon chacun commence à son tour.
     const equipes = [
@@ -2253,9 +2290,9 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
 
   /** Ambiance nocturne (0 = jour, 1 = nuit) : fenêtres et lampadaires allumés, mer assombrie. Aucune allocation. */
   mettreNuit(nuit: number, astre?: THREE.Vector3) {
-    this.eau.material.uniforms.uNuit.value = nuit;
+    for (const m of this.eaux()) m.uniforms.uNuit.value = nuit;
     this.concessions?.nuit(nuit);
-    if (astre) (this.eau.material.uniforms.uSoleil.value as THREE.Vector3).copy(astre).normalize();
+    if (astre) for (const m of this.eaux()) (m.uniforms.uSoleil.value as THREE.Vector3).copy(astre).normalize();
     this.matFacade.emissiveIntensity = nuit * 0.8;
     this.fonds?.mettreNuit(nuit);
     this.matRdc.emissiveIntensity = nuit * 0.3;
@@ -2278,7 +2315,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   }
 
   mettrePluie(v: number) {
-    this.eau.material.uniforms.uPluie.value = v;
+    for (const m of this.eaux()) m.uniforms.uPluie.value = v;
   }
 
   /** Libère toutes les ressources GPU du monde : chunks, routes, ouvrages, bâtiments, stations, garages, relais, lieux. */

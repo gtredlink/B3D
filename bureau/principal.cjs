@@ -64,6 +64,7 @@ else {
     // Seules autorisations utiles au jeu : plein écran, écran allumé.
     const permis = new Set(["fullscreen", "screen-wake-lock"]);
     session.defaultSession.setPermissionRequestHandler((_p, droit, rendre) => rendre(permis.has(droit)));
+    session.defaultSession.setPermissionCheckHandler((_p, droit) => permis.has(droit));
     fenetre = ouvrir();
   });
 }

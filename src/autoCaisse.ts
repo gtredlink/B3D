@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { type Bouche } from "./flammes.ts";
 import { Carene, M, N, P, Soupe } from "./autoCoque.ts";
-import { accessoires, faces } from "./autoDetails.ts";
+import { accessoires, faces, JOINT_RELEVE, jointsBoucliers } from "./autoDetails.ts";
 import { Outils, portraitDe } from "./autoPortraits.ts";
 import { assemblerSecours, type EquipementSecours } from "./modeleSecours.ts";
 import { peindreService, equiperToit } from "./modeleLivree.ts";
@@ -103,8 +103,8 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   }
   for (const [r, sens, piece] of [[carene.p.roues[0], -1, P.PC_AV], [carene.p.roues[1], 1, P.PC_AR]] as const) {
     const jb = portraitDe(m)?.bouclier?.[sens < 0 ? 0 : 1], bout = sens < 0 ? c.zAv : c.zAr;
-    // Joint du bouclier : il part de l'arche et file presque à l'horizontale vers le coin.
-    so.ouvrant([(k) => (jb ? v()[k + 1] - jb[0] - (jb[1] - jb[0]) * (v()[k + 2] - r.z - sens * r.arche) / (bout - r.z - sens * r.arche) : v()[k + 1] - (r.r + r.arche * 0.74) + 0.16 * sens * (v()[k + 2] - r.z)), (k) => r.arche * 0.5 - sens * (v()[k + 2] - r.z)], flanc, JEU, (k) => { so.p[k] = piece; }, 0x08090b, M.PLASTIQUE, (k) => Math.abs(so.v[k * 27]) > m.l * 0.36);
+    // Joint du bouclier relevé sur le modèle ; sans relevé, il est posé après les optiques (`jointsBoucliers`).
+    so.ouvrant([(k) => (jb ? v()[k + 1] - jb[0] - (jb[1] - jb[0]) * (v()[k + 2] - r.z - sens * r.arche) / (bout - r.z - sens * r.arche) : v()[k + 1] - (r.r + r.arche * 0.74) + 0.16 * sens * (v()[k + 2] - r.z)), (k) => r.arche * 0.5 - sens * (v()[k + 2] - r.z)], flanc, JEU, (k) => { so.p[k] = piece; }, jb ? JOINT_RELEVE : null, M.PLASTIQUE, (k) => Math.abs(so.v[k * 27]) > m.l * 0.36);
   }
 
   // Vitrages : pare-brise, vitres latérales avec montants, lunette. Le joint fait le tour de chaque vitre.
@@ -187,7 +187,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   // Montants de pare-brise noirs « toit flottant » (swift).
   if (t.montantNoir) so.inter([(k) => c.zBaie - 0.02 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut + 0.02), (k) => v()[k + 8] - 0.095], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
   // Griffe 16S : gouttières noires le long du pavillon.
-  if (m.id === "s16") so.inter([(k) => 0.030 - v()[k + 8], (k) => v()[k + 8] - 0.042, (k) => c.zHaut - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.02)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x22252a; });
+  if (m.id === "s16") so.inter([(k) => 0.030 - v()[k + 8], (k) => v()[k + 8] - 0.042, (k) => c.zHaut - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.30)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x22252a; });
   // Fjord 240 : large baguette de protection noire sur le flanc.
   if (m.id === "fjord" && !nu) {
     const yS = t.garde + 0.40, z0 = Math.max(zPorte - 0.05, c.zEssAv + c.arche + 0.03), z1 = c.zEssAr - c.arche - 0.03;
@@ -241,6 +241,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   }
   const ca: Caisse = { so, carene, t, c, m, couleur, zPorte, zMontant, zPorteAr, o, coquilleAr: xiAr };
   faces(ca);
+  jointsBoucliers(ca);
   so.miroir();
   accessoires(ca);
   if (o.service && o.service !== "taxi") ca.toitService = equiperToit(ca);

@@ -19,8 +19,10 @@ export interface Tenue {
   couvre: "aucun" | "casquette" | "chapeau" | "bob" | "bonnet"; teinteCouvre: number; lunettes: boolean;
   haut: number; col: number; rayures: number | null; manches: "longues" | "courtes" | "aucune";
   /** Vêtement ouvert porté par-dessus, avec ou sans manches ; `bande` : rayure réfléchissante des gilets de travail. */
+  /** Haut à bretelles, et ceinture d'une robe ; parfum du cornet tenu à la main. */
+  bretelles: boolean; ceinture: number | null; glace: number | null;
   dessus: number | null; dessusManches: boolean; bande: number | null;
-  jambes: "pantalon" | "short" | "jupe" | "robe"; bas: number; ourlet: number; lisere: number;
+  jambes: "pantalon" | "short" | "jupe" | "robe" | "maillot"; bas: number; ourlet: number; lisere: number;
   pieds: "fermes" | "sandales" | "bottes"; chaussures: number; semelle: number;
   sac: "aucun" | "dos" | "main" | "plage"; teinteSac: number; canne: boolean;
   /** Sorti seulement quand il pleut. */
@@ -34,9 +36,11 @@ interface Trottoir { r: TronconRoute; c: number; i0: number; i1: number; s0: num
 export type Autour = (x: number, z: number) => readonly Obstacle[];
 export interface Pieton extends Humeur {
   actif: boolean; t: number; s: number; lat: number; voie: number; sens: number; allure: number; vit: number;
-  x: number; y: number; z: number; cap: number; phase: number; pose: "marche" | "telephone" | "discute" | "hele"; fuite: number; tenue: Tenue; k: number;
+  x: number; y: number; z: number; cap: number; phase: number; pose: "marche" | "telephone" | "discute" | "hele" | "assis" | "allonge" | "transat"; fuite: number; tenue: Tenue; k: number;
   /** Numéro propre, compagnon de marche (et son numéro : les places sont réutilisées), pas de côté en croisant quelqu'un, et droiture du dernier pas. */
   numero: number; avec?: Pieton; avecNo?: number; evite: number; veille: number; droit: number;
+  /** Pente du sol devant soi (rad, positive vers le bas) : un corps allongé la suit. */
+  pente?: number;
   /** Côté de la main donnée (1 à droite, −1 à gauche), 0 sinon. */
   main?: number;
   /** Côté choisi pour s'écarter du véhicule qui arrive (1 : façades, −1 : bordure). */
@@ -60,10 +64,11 @@ const SOBRES = [0x24303f, 0x3d5a80, 0x6f7f6a, 0x8b8f94, 0x9c5a48, 0x2c2e33];
 const TOILES = [0xe8dcc0, 0xd3bf98, 0xb59f78, 0xf2efe6, 0x8fa9bd, 0x54708e, 0x2f4262, 0x7d8a6a, 0xc98a72];
 const JEANS = [0x3b5475, 0x2b3a55, 0x5d7796, 0x46566e];
 const PAILLES = [0xe6cd92, 0xd9b976, 0xf0e2bd];
+const PARFUMS = [0xf2a9c0, 0xf6ecd0, 0x7a4a32, 0xb8dca0, 0xf08a3c], MARINS = [0x24406e, 0x1b3a5c, 0x2b2b2e, 0x1f8fb8];
 const TRAVAIL = [0x2f4f7d, 0x4a5058, 0x3f5c48, 0xe9e7e0];
 
 /** Tenue d'après l'endroit : `h` donne tout le hasard, la même suite rend la même personne. */
-export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age } = {}): Tenue {
+export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age; baignade?: boolean } = {}): Tenue {
   const de = <T,>(t: readonly T[]) => t[Math.floor(h() * t.length)], ou = (p: number) => h() < p;
   const femme = ou(0.5), a = h(), age = o.age ?? (a < 0.17 ? "aine" : "adulte"), enfant = age === "enfant", aine = age === "aine";
   let milieu = o.milieu ?? "ville"; if (milieu === "ville" && !enfant) { const v = h(); if (v < 0.07) milieu = "travail"; else if (v < 0.16 && !aine) milieu = "sport"; else if (v < 0.25) milieu = "plage"; }
@@ -73,7 +78,7 @@ export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age } = 
     femme, age, milieu, taille: enfant ? 1.1 + h() * 0.38 : (femme ? 1.56 + h() * 0.2 : 1.67 + h() * 0.22) - (aine ? 0.05 : 0), carrure: 0.93 + h() * 0.16, ventre: enfant ? h() * 0.15 : h() * h() * (aine ? 0.9 : 0.75),
     peau: de(PEAUX), cheveux: de(CHEVEUX), barbe: !femme && !enfant && ou(0.28),
     coiffure: femme ? (c < 0.27 ? "long" : c < 0.46 ? "carre" : c < 0.62 ? "chignon" : c < 0.8 ? "queue" : c < 0.9 ? "boucles" : "court") : c < 0.76 ? "court" : c < 0.86 ? "boucles" : "chauve",
-    couvre: "aucun", teinteCouvre: de(PAILLES), lunettes: !enfant && ou(0.27), haut: clairOuVif(), col: 0, rayures: null, manches: ou(0.16) ? "aucune" : "courtes", dessus: null, dessusManches: true, bande: null,
+    couvre: "aucun", teinteCouvre: de(PAILLES), lunettes: !enfant && ou(0.27), haut: clairOuVif(), col: 0, rayures: null, manches: ou(0.16) ? "aucune" : "courtes", bretelles: false, ceinture: null, glace: null, dessus: null, dessusManches: true, bande: null,
     jambes: "pantalon", bas: de(ou(0.25) ? JEANS : TOILES), ourlet: 0.85 + h() * 0.4, lisere: 0, pieds: ou(0.45) ? "sandales" : "fermes", chaussures: de([0xf0eee8, 0xe0d2b4, 0x8a5a3a, 0x3d5a80, 0xc65a48, 0x2b2b2e]), semelle: 0xe9e2d2,
     sac: "aucun", teinteSac: de(ou(0.5) ? VIFS : TOILES), canne: aine && ou(0.28), averse: "rien", teinteAverse: de(VIFS),
   };
@@ -91,7 +96,7 @@ export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age } = 
   const s = h(); t.sac = s < 0.15 ? "dos" : femme && !enfant && s < 0.4 ? "main" : "aucun";
   if (milieu === "plage") {
     if (t.manches === "longues") t.manches = "courtes"; if (t.jambes === "pantalon") t.jambes = "short"; t.bas = clairOuVif(); t.pieds = "sandales"; if (ou(0.3)) t.manches = "aucune";
-    if (t.couvre === "aucun" && ou(0.45)) { t.couvre = ou(0.6) ? "chapeau" : "bob"; t.teinteCouvre = de(PAILLES); } if (!enfant && ou(0.4)) t.lunettes = true; if (!enfant && ou(0.5)) { t.sac = "plage"; t.teinteSac = de(PAILLES); }
+    if (t.couvre === "aucun" && ou(0.25)) { t.couvre = ou(0.6) ? "chapeau" : "bob"; t.teinteCouvre = de(PAILLES); } if (!enfant && ou(0.4)) t.lunettes = true; if (!enfant && ou(0.5)) { t.sac = "plage"; t.teinteSac = de(PAILLES); }
   } else if (milieu === "sport") {
     t.haut = de(VIFS); t.rayures = null; t.dessus = null; t.manches = ou(0.4) ? "aucune" : "courtes"; t.jambes = "short"; t.bas = de(SOBRES); t.pieds = "fermes"; t.chaussures = de([0xf0eee8, ...VIFS]); t.semelle = 0xf6f6f4; t.sac = ou(0.3) ? "dos" : "aucun"; if (t.couvre !== "aucun") { t.couvre = "casquette"; t.teinteCouvre = de(CLAIRS); }
   } else if (milieu === "travail") {
@@ -103,11 +108,20 @@ export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age } = 
   } else if (milieu === "froid") {
     t.haut = de([...SOBRES, 0xece2cc]); t.manches = "longues"; t.jambes = "pantalon"; t.bas = de([...JEANS, ...SOBRES]); t.dessus = de([...VIFS, ...SOBRES]); t.dessusManches = true; t.pieds = "fermes"; t.chaussures = de([0x6b472e, 0x2b2b2e, 0x4a5058]); t.semelle = 0x222225; t.couvre = ou(0.65) ? "bonnet" : "aucun"; t.teinteCouvre = clairOuVif(); if (t.sac !== "dos") t.sac = ou(0.35) ? "dos" : "aucun";
   }
-  if (t.pieds === "sandales") { t.semelle = t.chaussures; t.chaussures = t.peau; }
+  if (t.pieds === "sandales" && !o.baignade) { t.semelle = t.chaussures; t.chaussures = t.peau; }
   if (t.jambes === "robe") { t.bas = t.haut; if (t.rayures === null && ou(0.4)) t.manches = "aucune"; }
   t.lisere = (t.jambes === "robe" || t.jambes === "jupe") && ou(0.3) ? de(CLAIRS) : t.bas;
+  // Robes et hauts à bretelles, ceinture assortie ; ceux qui flânent au soleil ont parfois une glace.
+  if (femme && !enfant && t.manches === "aucune" && t.dessus === null && t.rayures === null && milieu !== "sport") t.bretelles = true;
+  if (t.jambes === "robe" && t.bretelles && ou(0.6)) t.ceinture = de([0xc98a72, 0x8a5a3a, 0xf6f3ea, 0x24303f]);
+  if ((milieu === "plage" && ou(0.2)) || (milieu === "ville" && ou(0.05))) t.glace = de(PARFUMS);
+  // Sur le sable : torse nu et short de bain, ou maillot une pièce ; les enfants gardent tee-shirt et short.
+  if (o.baignade) {
+    t.dessus = null; t.rayures = null; t.sac = "aucun"; t.canne = false; t.glace = null; t.ceinture = null; t.pieds = "sandales"; t.manches = enfant ? "courtes" : "aucune"; t.jambes = femme && !enfant ? "maillot" : "short"; t.bas = de(ou(0.6) ? VIFS : MARINS);
+    if (!enfant) { t.haut = femme ? t.bas : t.peau; t.bretelles = femme; } if (t.couvre === "casquette") t.couvre = "aucun"; t.chaussures = t.semelle = t.peau;
+  }
   // Encolure : nue, col assorti ou contrasté.
-  t.col = milieu !== "froid" && ou(femme ? 0.5 : 0.2) ? t.peau : ou(0.2) ? 0xf6f3ea : t.haut;
+  t.col = t.haut === t.peau ? t.peau : milieu !== "froid" && ou(femme ? 0.5 : 0.2) ? t.peau : ou(0.2) ? 0xf6f3ea : t.haut;
   if (t.canne && (t.sac === "main" || t.sac === "plage")) t.sac = "aucun";
   // Enfants : tenues simples, genoux couverts, souvent le cartable.
   if (enfant) { if (t.manches === "aucune") t.manches = "courtes"; t.ourlet = 1.02 + 0.1 * h(); t.col = t.haut; if (milieu === "ville" && ou(0.35)) { t.sac = "dos"; t.teinteSac = de(VIFS); } }

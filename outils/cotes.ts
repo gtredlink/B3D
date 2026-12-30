@@ -33,15 +33,20 @@ const jouable = (p: number) => (p <= 1e6 ? p : Math.round((1e6 * Math.sqrt(p / 1
 
 /** Trois états bien séparés : l'annonce varie de ±6 % autour, sans jamais croiser la voisine. */
 const arrondi = (p: number) => Math.round(p / 50) * 50;
+/** Prix catalogue de l'époque des modèles arrêtés : `outils/releves/prix-origine.json`. */
+const origines = JSON.parse(readFileSync(new URL("./releves/prix-origine.json", import.meta.url), "utf8")) as Record<"voiture" | "moto", Record<string, number>>;
+/** Cotes tenues à la main, absentes du grand relevé. */
+const complements = JSON.parse(readFileSync(new URL("./releves/prix-complements.json", import.meta.url), "utf8")) as Record<"voiture" | "moto", Record<string, Cote>>;
 const lignes: string[] = [], refus: string[] = [], ecarts: [number, string][] = [];
 for (const [genre, parc] of [["voiture", VOITURES], ["moto", MOTOS]] as const) {
   lignes.push(`  ${genre}: {`);
   for (const f of parc) {
     const r = (genre === "moto" ? releves[`${f.id}_moto`] : undefined) ?? releves[f.id], d = r ? r.sur === "incertain" ? "modèle incertain" : defaut(r) : "absent du relevé";
+    if (d && complements[genre][f.id]) { const c = { ...complements[genre][f.id], ...(origines[genre][f.id] ? { origine: origines[genre][f.id] } : {}) }; lignes.push(`    ${JSON.stringify(f.id)}: { ${Object.entries(c).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ")} },`); continue; }
     if (d) { refus.push(`${f.id} : ${d}`); continue; }
     // Série convoitée encore au tarif : ses occasions restent sous le neuf, sinon personne ne les achèterait dans le jeu.
     const tasse = Math.min(jouable(r.occasion.haut) / r.occasion.haut, r.neuf === null ? 1 : (0.97 * jouable(r.neuf)) / r.occasion.haut);
-    const { kmBas, kmHaut } = r.occasion, haut = arrondi(r.occasion.haut * tasse), moyen = arrondi(Math.min(r.occasion.moyen * tasse, haut * 0.88)), bas = arrondi(Math.min(r.occasion.bas * tasse, moyen * 0.87)), c: Cote = { debut: r.debut, fin: r.fin, neuf: r.neuf === null ? null : jouable(r.neuf), bas, moyen, haut, kmBas, kmHaut, ...(r.collection === true ? { collection: true as const } : {}) };
+    const { kmBas, kmHaut } = r.occasion, haut = arrondi(r.occasion.haut * tasse), moyen = arrondi(Math.min(r.occasion.moyen * tasse, haut * 0.88)), bas = arrondi(Math.min(r.occasion.bas * tasse, moyen * 0.87)), c: Cote = { debut: r.debut, fin: r.fin, neuf: r.neuf === null ? null : jouable(r.neuf), bas, moyen, haut, kmBas, kmHaut, ...(r.neuf === null && origines[genre][f.id] ? { origine: origines[genre][f.id] } : {}), ...(r.collection === true ? { collection: true as const } : {}) };
     lignes.push(`    ${JSON.stringify(f.id)}: { ${Object.entries(c).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ")} },`);
     const jeu = prixVehicule(f), vrai = r.neuf ?? moyen; ecarts.push([Math.abs(Math.log(vrai / jeu)), `${f.id} : jeu ${Math.round(jeu)}, relevé ${vrai} (${r.neuf === null ? "occasion" : "neuf"})`]);
   }

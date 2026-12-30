@@ -8,12 +8,13 @@ import type { MarquageRoute } from "./carte/mondeProcedural.ts";
 import type { NoeudMonde, TronconRoute } from "./carte/types.ts";
 import { type EtatFeu, RECUL_LIGNE } from "./carte/feux.ts";
 
-export type Faute = "feu" | "cedez" | "droite" | "anneau" | "ligne" | "gauche" | "contresens" | "distance";
+export type Faute = "feu" | "cedez" | "droite" | "anneau" | "ligne" | "gauche" | "contresens" | "distance" | "pneus";
 export const FAUTES: Record<Faute, { nom: string; points: number; amende: number }> = {
   feu: { nom: "Feu rouge grillé", points: 4, amende: 135 }, cedez: { nom: "Cédez-le-passage non respecté", points: 4, amende: 135 },
   droite: { nom: "Refus de priorité à droite", points: 4, amende: 135 }, anneau: { nom: "Refus de priorité dans un rond-point", points: 4, amende: 135 },
   ligne: { nom: "Ligne continue franchie", points: 3, amende: 135 }, gauche: { nom: "Circulation sur la voie de gauche", points: 3, amende: 135 },
   contresens: { nom: "Circulation à contresens", points: 4, amende: 135 }, distance: { nom: "Distance de sécurité non respectée", points: 3, amende: 135 },
+  pneus: { nom: "Pneus interdits sur route", points: 0, amende: 135 },
 };
 export interface Autre { x: number; z: number; y?: number; cap: number; vit: number; libre: number; dL: number }
 export interface Vue {

@@ -1,0 +1,145 @@
+{
+ "voiture": {
+  "gti7_230": {
+   "debut": 2013,
+   "fin": 2017,
+   "neuf": null,
+   "bas": 15000,
+   "moyen": 18900,
+   "haut": 23000,
+   "kmBas": 160000,
+   "kmHaut": 70000
+  },
+  "gti7_230m": {
+   "debut": 2013,
+   "fin": 2017,
+   "neuf": null,
+   "bas": 14500,
+   "moyen": 18200,
+   "haut": 22000,
+   "kmBas": 160000,
+   "kmHaut": 70000
+  },
+  "gti7_245": {
+   "debut": 2017,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 18500,
+   "moyen": 23000,
+   "haut": 28000,
+   "kmBas": 140000,
+   "kmHaut": 50000
+  },
+  "gti7_245m": {
+   "debut": 2017,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 18000,
+   "moyen": 22300,
+   "haut": 27000,
+   "kmBas": 140000,
+   "kmHaut": 50000
+  },
+  "tarn7_15a": {
+   "debut": 2017,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 13800,
+   "moyen": 17200,
+   "haut": 19900,
+   "kmBas": 135000,
+   "kmHaut": 45000
+  },
+  "tarn7_15sw": {
+   "debut": 2017,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 13500,
+   "moyen": 17000,
+   "haut": 19800,
+   "kmBas": 145000,
+   "kmHaut": 50000
+  },
+  "tarn7_20sw": {
+   "debut": 2017,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 10500,
+   "moyen": 14200,
+   "haut": 18200,
+   "kmBas": 190000,
+   "kmHaut": 75000
+  },
+  "tarn7_gtdm": {
+   "debut": 2013,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 11500,
+   "moyen": 15500,
+   "haut": 20000,
+   "kmBas": 190000,
+   "kmHaut": 80000
+  },
+  "tarn7_gtd": {
+   "debut": 2013,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 12500,
+   "moyen": 16800,
+   "haut": 21800,
+   "kmBas": 190000,
+   "kmHaut": 75000
+  },
+  "gti7_265m": {
+   "debut": 2016,
+   "fin": 2017,
+   "neuf": null,
+   "bas": 19500,
+   "moyen": 24000,
+   "haut": 29000,
+   "kmBas": 135000,
+   "kmHaut": 50000
+  },
+  "gti7_265": {
+   "debut": 2016,
+   "fin": 2017,
+   "neuf": null,
+   "bas": 20500,
+   "moyen": 25000,
+   "haut": 30000,
+   "kmBas": 135000,
+   "kmHaut": 50000
+  },
+  "gti7_290": {
+   "debut": 2019,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 24500,
+   "moyen": 29500,
+   "haut": 35000,
+   "kmBas": 100000,
+   "kmHaut": 30000
+  },
+  "tarn7_elec": {
+   "debut": 2017,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 9000,
+   "moyen": 12500,
+   "haut": 16000,
+   "kmBas": 110000,
+   "kmHaut": 35000
+  },
+  "tarn7_xsw": {
+   "debut": 2017,
+   "fin": 2020,
+   "neuf": null,
+   "bas": 22000,
+   "moyen": 28000,
+   "haut": 34500,
+   "kmBas": 140000,
+   "kmHaut": 50000
+  }
+ },
+ "moto": {}
+}

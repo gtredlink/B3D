@@ -6,7 +6,7 @@
 import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
 import { GARDE_GRAVIER, placeGrille, SolKarting } from "./karting.ts";
 import { altitudePiste, COURBURE_VIBREUR, creuxPiste, LARGEUR_VIBREUR, railsCircuit, railsPoses } from "./circuit.ts";
-import { brasA, estRevetu, trianglesCarrefour } from "./carrefours.ts";
+import { brasA, estRevetu, hauteurPlateau, trianglesCarrefour } from "./carrefours.ts";
 import { RECUL_LIGNE } from "./feux.ts";
 import { centreObstacle, testerObstacle, type Obstacle } from "../chocs.ts";
 import { obstaclesParc, type Parc } from "../parcs.ts";
@@ -16,6 +16,7 @@ import { obstaclesGarage, type Garage } from "../garage.ts";
 import { MOTOS } from "../motos.ts";
 import { VOITURES_EN_VENTE } from "../voitures.ts";
 import { tenue, terrainDe } from "../physique/terrains.ts";
+import { ansePour, creuser, sableEn } from "./rivages.ts";
 import { equilibrer, implanter, implanterTardifs } from "./implantations.ts";
 import { creerTerresNouvelles, DEMI_TERRES_NOUVELLES, EQUIPEMENTS_LOINTAINS, tracerTerresNouvelles, type TraceLointain } from "./terresNouvelles.ts";
 import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../lieux.ts";
@@ -1162,7 +1163,8 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
 
   // Relief terrassé le long des routes : c'est lui que voient la physique, le rendu, les biomes et le décor
   const terrassement = creerTerrassement(routes, hauteurBrute, DEMI_TERRASSES[etape]);
-  const hauteurNaturelle = (x: number, z: number): number => hauteurBrute(x, z) + terrassement.hauteur(x, z);
+  const plages: LieuTaxi[] = [];
+  const hauteurNaturelle = (x: number, z: number): number => { const h = hauteurBrute(x, z) + terrassement.hauteur(x, z); return plages.length ? creuser(plages, x, z, h) : h; };
   const lireBiome = (x: number, z: number, y = hauteurNaturelle(x, z)): Biome => biomeBrut(x, z, y);
 
   // Aires de service : surlargeur revêtue d'un seul côté de la chaussée, avec biseaux d'entrée et de sortie
@@ -1741,6 +1743,8 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
       }
       for (const { i, cote } of essais.sort((a, b) => a.score - b.score)) {
         const p = pts[i], en = (lo: number, la: number) => ({ x: p.x + p.tx * lo - p.tz * la * cote, z: p.z + p.tz * lo + p.tx * la * cote }), c = en(0, axe), fond = rive + EMPRISE_LIEU.profondeur;
+        // Une petite route du maillage peut couper celle-ci en son milieu : jamais d'arrêt à ce carrefour, qu'il soit déjà tracé ou non
+        if (MAILLAGE.noeuds.some(([, x, z]) => Math.hypot(x - c.x, z - c.z) < RAYON_PLATEAU_DEFAUT + 34)) continue;
         if ([...stations, ...garages].some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 60) || relais.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 45) || lieux.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 150)) continue;
         // L'aire et son décor, points tous les mètres : ni bâtiment, ni eau, ni forte pente derrière
         const semis: { x: number; z: number }[] = [];
@@ -1757,6 +1761,12 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
           if (la > 0 && la < fond + 1.5 && lo < (la < rive + 0.6 ? plat / 2 + biseau : EMPRISE_LIEU.demi + 1)) arbres.splice(k, 1);
         }
         lieux.push({ id: `lieu-${idL}`, nom: nomL, zone: r.zone, x: c.x, z: c.z, cap: Math.atan2(p.tx, -p.tz) + (cote > 0 ? 0 : Math.PI), difficulte, genre, bord: rive - axe });
+        if (genre === "plage") {
+          const l = lieux[lieux.length - 1]; l.anse = ansePour(p.y, idL !== "dunes"); plages.push(l);
+          // Rien de bâti ni de planté sur le sable
+          for (let k = batiments.length - 1; k >= 0; k--) if (sableEn(plages, batiments[k].x, batiments[k].z, 12) > 0) batiments.splice(k, 1);
+          for (let k = arbres.length - 1; k >= 0; k--) if (sableEn(plages, arbres[k].x, arbres[k].z) > 0) arbres.splice(k, 1);
+        }
         return;
       }
     }
@@ -1785,7 +1795,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerLieu("quartier", "vergers", "Hameau des Vergers", 1.3, false, ["village-vergers", 0.5], ["vergers-ouest", 0.7]);
     placerLieu("hotel", "lac", "Hôtel du Lac Bleu", 1.4, false, ["village-lac", 0.5], ["tour-du-lac", 0.8]);
     placerLieu("panorama", "corniche", "Balcon de la Corniche", 1.4, true, ["corniche-est-terres", 0.2], ["corniche-lac", 0.6]);
-    placerLieu("plage", "littoral", "Plage du Levant", 1.3, true, ["littoral-est", 0.6], ["littoral-est", 0.3]);
+    placerLieu("plage", "littoral", "Plage du Levant", 1.3, true, ["littoral-est", 0.04, 1], ["littoral-est", 0.3]);
     placerLieu("refuge", "colnord", "Refuge du Col du Nord", 1.55, true, ["col-nord-est", 0.85], ["col-nord-ouest", 0.6]);
     placerLieu("restaurant", "mouettes", "Table des Mouettes", 1.55, false, ["ile-sud", 0.25], ["ile-nord", 0.7]);
   }
@@ -2109,7 +2119,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     for (const h of near) {
       if (h.route.niveau > 0) continue;
       if (h.distBord < minBord) minBord = h.distBord;
-      const w = 1 / Math.max(0.25, h.distBord + h.route.largeur / 2 + 0.5) ** 6 * (autoroutier(h.route) || (best && autoroutier(best.route)) ? part(h, best) : 1);
+      const w = 1 / Math.max(0.25, h.distBord + h.route.largeur / 2 + 0.5) ** 6 * (explo || autoroutier(h.route) || (best && autoroutier(best.route)) ? part(h, best) : 1);
       sumW += w;
       sumY += w * surfaceDe(h);
     }
@@ -2119,7 +2129,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
     const pl = plateauEn(x, z);
     if (pl) {
-      out = melange(out, pl.nd.y, pl.poids);
+      out = melange(out, hauteurPlateau(pl.nd, x, z), pl.poids);
       if (pl.nd.giratoire && pl.dist <= pl.nd.giratoire.rIlot) out += HAUTEUR_TROTTOIR + domeGiratoire(pl.nd.giratoire.rIlot, pl.dist);
     }
     const q = aire?.sol(x, z); if (q) out = melange(out, q.y, q.poids);
@@ -2217,7 +2227,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     const micro = fin * (0.011 * Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 2.3 - x * 0.5) + 0.007 * Math.sin(x * 1.21 - z * 1.37));
     // Le bac garde les ondulations de l'herbe voisine : aucune marche à son bord.
     if (bac) return { hauteur: h + micro, ...tenue("gravier", pluie) };
-    const t = terrainDe(biome, h);
+    const t = sableEn(donnees.lieux, x, z) > 0.5 ? "sable" : terrainDe(biome, h);
     return { hauteur: h + (t === "rocaille" || t === "ocre" ? micro * 1.4 : micro), ...tenue(t, pluie) };
   };
 
@@ -2281,7 +2291,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
     const q = aire?.sol(x, z); if (q && q.dist < bandeCreux) plafond = Math.min(plafond, q.y);
     const pl = plateauEn(x, z);
-    if (pl && pl.dist < (pl.nd.rayon ?? 0) + bandeCreux && pl.nd.y < plafond) plafond = pl.nd.y;
+    if (pl && pl.dist < (pl.nd.rayon ?? 0) + bandeCreux) plafond = Math.min(plafond, hauteurPlateau(pl.nd, x, z));
     // Pied de remblai : une maille de 10 m coupe le creux de son profil. Elle reste dessous, et les nappes du rendu portent le sol visible.
     if (res.sol && res.sol.distBord < RACCORD && enRemblai(x, z)) {
       const hNat = donnees.hauteurNaturelle(x, z), sBest = surfaceDe(res.sol); let haut = Math.abs(sBest - hNat);
@@ -2897,7 +2907,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       const bx = ix * PAS_VEG + 24, bz = iz * PAS_VEG + 24;
       const x = bx + (hash2(bx, bz) - 0.5) * PAS_VEG * 0.8;
       const z = bz + (hash2(bz + 17, bx - 13) - 0.5) * PAS_VEG * 0.8;
-      if (dansVille(x, z, 18)) return null;
+      if (dansVille(x, z, 18) || sableEn(donnees.lieux, x, z) > 0) return null;
       const yNat = donnees.hauteurNaturelle(x, z);
       if (yNat < 3.8) return null;
       if (bordRoute(x, z) < 10.5 || dansPlateau(x, z, 5) || procheObjet(x, z)) return null;

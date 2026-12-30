@@ -5,13 +5,13 @@
 import { AIDES_EQUIPEMENT, type Aides } from "./physique/aides.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 
-export type AidePanneau = "abs" | "antipatinage" | "stabilite";
+export type AidePanneau = "abs" | "antipatinage" | "cabrage" | "stabilite";
 /** Sans appui pendant ce temps, le panneau se referme (ms). */
 export const FERMETURE_AIDES = 6000;
 
 /** Ce que le panneau montre pour ce véhicule : chaque aide, coupée ou non, et absente du modèle quand l'équipement d'origine est demandé. */
 export function etatAides(v: Vehicule, aides: Aides): { aide: AidePanneau; active: boolean; absente: boolean }[] {
-  const liste: AidePanneau[] = v.genre === "moto" ? ["abs", "antipatinage"] : ["abs", "antipatinage", "stabilite"];
+  const liste: AidePanneau[] = v.genre === "moto" ? ["abs", "antipatinage", "cabrage"] : ["abs", "antipatinage", "stabilite"];
   return liste.map((aide) => { const absente = aides.origine && !AIDES_EQUIPEMENT[aide]!(v); return { aide, absente, active: aides[aide] && !absente }; });
 }
 
@@ -20,6 +20,7 @@ const BOUCLIER = svg('<path d="M12 3l8 3v6c0 4.500-3.500 7.500-8 9-4.500-1.500-8
 const BOUTONS: Record<AidePanneau, { mot: string; dessin: string }> = {
   abs: { mot: "ABS", dessin: svg('<circle cx="12" cy="12" r="6.500"/><circle cx="12" cy="12" r="1.500"/><path d="M4 5a10 10 0 0 0 0 14M20 5a10 10 0 0 1 0 14"/>') },
   antipatinage: { mot: "Antipatinage", dessin: svg('<circle cx="15" cy="10" r="6.500"/><circle cx="15" cy="10" r="1.500"/><path d="M2 20h13M3 15.500h4M2 11h3"/>') },
+  cabrage: { mot: "Anti-wheeling", dessin: svg('<circle cx="6.500" cy="17" r="3.500"/><circle cx="17" cy="9.500" r="3.500"/><path d="M6.500 17l5-7 5.500-.5M2 21.500h20M21 14.500v4M19.500 17l1.500 1.500 1.500-1.500"/>') },
   stabilite: { mot: "Antidérapage", dessin: svg('<path d="M6 11l2-5h8l2 5v4H6z"/><path d="M8 15v2M16 15v2M6 19c2 1.500-1 2.500 1 3M16 19c2 1.500-1 2.500 1 3"/>') },
 };
 

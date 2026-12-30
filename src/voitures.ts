@@ -116,6 +116,8 @@ export interface FicheVoiture {
   kart?: Kart;
   doubleEmbrayage?: boolean;         // passages quasi sans coupure, et petit pet d'échappement à la montée
   pneuAvant: FichePneu; pneuArriere: FichePneu;
+  /** Pneus de la boutique : roulement ajouté à celui de la monte d'origine, durée rapportée à la sienne, interdits sur route ouverte. */
+  roulementPneus?: number; dureePneus?: number; horsRoute?: true;
 }
 
 /** 1. Citadine 3 cyl Turbo traction : légère, vive, roulis marqué. */
@@ -388,6 +390,8 @@ export const VOITURES_EN_VENTE: readonly FicheVoiture[] = VOITURES.filter((f) =>
 for (const f of VOITURES) {
   regler(f, REGLAGES[f.id]);
   const p = PNEUS[f.id]; if (p) { f.pneuAvant = { ...f.pneuAvant, largeur: p[0], gomme: p[2] }; f.pneuArriere = { ...f.pneuArriere, largeur: p[1], gomme: p[2] }; }
+  // Une propulsion se règle avec la barre arrière : l'avant intérieur reste posé et le train avant mord mieux. Franchement sur des pneus de piste, à peine ailleurs.
+  if (f.transmission === "propulsion" && !f.kart && !f.bus && !f.secours) { const k = f.pneuAvant.gomme === "semi" ? 0.5 : 0.2; f.barreAvant = Math.round(f.barreAvant * (1 - k)); f.barreArriere = Math.round(f.barreArriere * (1 + k)); }
 }
 
 baptiser("voiture", VOITURES);

@@ -160,7 +160,7 @@ test("carrefour à feux, giratoire, pont sans carrefour, sens unique, limites et
   const tuiles = new Map([A, ...voisinesDe(A)].map((k) => [k, controler(convertirTuile(l, ...(k.split("_").map(Number) as [number, number]))).tuile])), g = etapesTuile(A, O, tuiles, () => false); let r = g.next(); while (!r.done) r = g.next();
   const { donnees } = r.value, c = new CarteGlissante("t", "t", O); c.ajouter(A, donnees, r.value.carte);
   assert.equal(c.noeuds.filter((n) => n.feux).length, 1, "un carrefour à feux"); assert.equal(c.noeuds.filter((n) => n.giratoire).length, 1, "un giratoire");
-  const ponts = c.routes.filter((q) => q.niveau > 0); assert.equal(ponts.length, 1); assert.ok(Math.max(...ponts[0].points.map((p) => p.y)) - 50 > 4, "le pont passe au-dessus");
+  const ponts = c.routes.filter((q) => q.niveau > 0); assert.equal(ponts.length, 1); const libre = Math.min(...ponts[0].points.flatMap((p) => c.routes.filter((q) => q !== ponts[0] && !q.niveau).flatMap((q) => q.points.filter((u) => Math.hypot(u.x - p.x, u.z - p.z) < 3).map((u) => p.y - u.y)))); assert.ok(libre > 4 && libre < 40, `le pont passe au-dessus (${libre.toFixed(1)} m)`);
   for (const n of c.noeuds) assert.ok(!(Math.abs(n.x - (716_450 - O.e)) < 30 && Math.abs(n.z - (O.n - 7_007_500)) < 30), "aucun carrefour sous le pont");
   assert.ok(c.routes.some((q) => q.sensUnique && !q.id.startsWith("circuit") && q.importance >= 4), "rue à sens unique");
   assert.ok(c.routes.some((q) => q.affichee === 70 && limiteLegale(q) === 70)); assert.ok(c.routes.every((q) => [30, 50, 70, 80, 90, 100, 110, 130].includes(q.affichee!)), "une limitation sans panneau"); const piste = c.routes.filter((q) => q.id.startsWith("circuit-")); assert.ok(piste.length && piste.every((q) => limiteLegale(q) === null && q.sensUnique));
@@ -172,4 +172,16 @@ test("hors de France : sans route IGN, relief mondial et OpenStreetMap ; rien n'
   const decoder = async () => { const data = new Uint8ClampedArray(256 * 256 * 4); for (let i = 0; i < data.length; i += 4) { data[i] = 128; data[i + 1] = 100; } return { data, width: 256, height: 256 }; };
   const l = await lireLot(lire, { e: 716, n: 7007, le: 1, ln: 1 }, lire, decoder);
   assert.ok(l.approx); assert.ok(Math.abs(l.relief.h[100] - 100) < 0.1); assert.ok(l.routes.length >= 10); assert.equal(vus.filter((u) => u.includes("wfs")).length, 1); assert.ok(!vus.some((u) => u.includes("wms-r")));
+});
+
+test("autoroute au-dessus d'une départementale : pas de carrefour, la grande route reste lisse et la petite passe dessous sans marche", () => {
+  const w = quartier(), geo = (x: number, y: number) => { const [lon, lat] = versDegres(w.X + x, w.Y + y); return { lat, lon }; }, voie = (id: number, tags: object, ...p: [number, number][]) => ({ type: "way", id, tags, nodes: p.map((_, i) => id * 10 + i), geometry: p.map(([x, y]) => geo(x, y)) });
+  const elements = [voie(901, { highway: "motorway", oneway: "yes", maxspeed: "130" }, [-100, 400], [1100, 640]), voie(902, { highway: "secondary" }, [480, -100], [520, 1100])];
+  const l = { ...lot({ e: 715, n: 7006, le: 3, ln: 3 }), batiments: [], eaux: [], habitations: [], routes: routesOsm(elements, (x: number, y: number) => 50 + (x + y) * 0), osm: elements, approx: true } as unknown as Lot;
+  const tuiles = new Map([A, ...voisinesDe(A)].map((k) => [k, controler(convertirTuile(l, ...(k.split("_").map(Number) as [number, number]))).tuile])), g = etapesTuile(A, O, tuiles, () => false); let r = g.next(); while (!r.done) r = g.next();
+  const c = new CarteGlissante("t", "t", O); c.ajouter(A, r.value.donnees, r.value.carte);
+  const hautes = c.routes.filter((q) => q.sensUnique), basses = c.routes.filter((q) => !q.sensUnique), P = hautes.flatMap((q) => q.points), Q = basses.flatMap((q) => q.points); assert.ok(P.length && Q.length);
+  let ecart = Infinity, d = Infinity; for (const p of P) for (const q of Q) { const e = Math.hypot(p.x - q.x, p.z - q.z); if (e < d) { d = e; ecart = p.y - q.y; } }
+  assert.ok(ecart > 4, `la départementale passe dessous (${ecart.toFixed(1)} m)`);
+  for (const [nom, l, max] of [["autoroute", hautes, 0.06], ["départementale", basses, 0.14]] as const) for (const q of l) for (let i = 1; i < q.points.length; i++) { const a = q.points[i - 1], b = q.points[i], p = Math.abs(b.y - a.y) / Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z)); assert.ok(p < max, `${nom} : pente ${(p * 100).toFixed(0)} %`); }
 });

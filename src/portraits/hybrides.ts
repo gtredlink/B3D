@@ -162,7 +162,7 @@ export const HYBRIDES: Record<string, Portrait> = {
       filetFlanc(o, [[0.62, 0.830], [1.40, 0.850], [2.30, 0.720]], 0.012, ombre); filetFlanc(o, [[2.55, 0.640], [3.10, 0.850], [3.62, 0.945], [4.12, 0.930]], 0.012, ombre);
       // Feux en boomerang : pointe sur l'aile, branche vers la plaque ; bas de bouclier noir, catadioptres obliques.
       const fin: Pt[] = [[-0.1, 0.800], [0.24, 0.880], [0.50, 1.030], [0.44, 1.055], [-0.1, 1.030]];
-      zone(1, { face: [[0.300, 0.905], [0.62, 0.850], [1.1, 0.830], [1.1, 1.060], [0.66, 1.020], [0.330, 0.945]], cote: fin }, M.LAQUE, 0x8a1019);
+      zone(1, { face: [[0.300, 0.905], [0.62, 0.850], [1.1, 0.830], [1.1, 1.060], [0.66, 1.020], [0.330, 0.945]], cote: fin }, M.FEU, 0x8a1019);
       zone(1, { face: [[0.310, 0.912], [0.62, 0.860], [0.72, 0.862], [0.72, 0.892], [0.62, 0.888], [0.330, 0.935]], cote: fin }, M.FEU, VIF); zone(1, { face: [[0.690, 0.862], [1.1, 0.960], [1.1, 1.050], [0.690, 0.892]], cote: fin }, M.FEU, VIF);
       zone(1, { face: [[0.560, 0.915], [0.680, 0.905], [0.680, 0.945], [0.560, 0.945]], cote: fin }, M.CLIGNO, AMBRE);
       filetFace(o, 1, [[0, 0.640], [0.50, 0.640], [0.58, 0.850]], 0.007, joint);
@@ -210,7 +210,7 @@ export const HYBRIDES: Record<string, Portrait> = {
       // Bandeau noir brillant d'une aile à l'autre, feux rouges en crochet qui débordent sur les hanches.
       const fin: Pt[] = [[-0.1, 0.880], [0.16, 0.900], [0.52, 1.015], [0.34, 1.085], [-0.1, 1.100]];
       zone(1, { face: [[-0.1, 0.915], [0.40, 0.915], [0.58, 0.865], [1.1, 0.865], [1.1, 1.095], [-0.1, 1.095]], cote: fin }, M.LAQUE, 0x0e1014);
-      zone(1, { face: [[0.44, 0.985], [0.58, 0.890], [1.1, 0.880], [1.1, 1.085], [0.44, 1.070]], cote: fin }, M.LAQUE, 0x3c080d);
+      zone(1, { face: [[0.44, 0.985], [0.58, 0.890], [1.1, 0.880], [1.1, 1.085], [0.44, 1.070]], cote: fin }, M.FEU, 0x3c080d);
       zone(1, { face: [[0.42, 1.038], [0.66, 1.036], [1.1, 1.030], [1.1, 1.090], [0.46, 1.080]], cote: fin }, M.FEU, VIF);
       zone(1, { face: [[0.690, 0.882], [1.1, 0.882], [1.1, 1.060], [0.745, 1.060]], cote: fin }, M.FEU, VIF);
       zone(1, { face: [[0.550, 0.885], [0.71, 0.882], [0.71, 0.935], [0.600, 0.937]], cote: fin }, M.FEU, VIF);
@@ -256,7 +256,7 @@ export const HYBRIDES: Record<string, Portrait> = {
       filetFlanc(o, [[0.72, 0.760], [2.0, 0.790], [4.20, 0.860]], 0.009, ombre);
       // Feux couchés qui s'affinent vers la plaque, contour rouge en C ; bouclier plein, bas noir relevé d'une lame.
       const fin: Pt[] = [[-0.1, 0.745], [0.07, 0.735], [0.27, 0.765], [0.42, 0.890], [0.36, 0.905], [-0.1, 0.915]];
-      zone(1, { face: [[0.32, 0.875], [0.58, 0.800], [0.64, 0.745], [1.1, 0.735], [1.1, 0.915], [0.34, 0.905]], cote: fin }, M.LAQUE, 0x4a0a10);
+      zone(1, { face: [[0.32, 0.875], [0.58, 0.800], [0.64, 0.745], [1.1, 0.735], [1.1, 0.915], [0.34, 0.905]], cote: fin }, M.FEU, 0x4a0a10);
       zone(1, { face: [[0.60, 0.800], [0.66, 0.757], [1.1, 0.748], [1.1, 0.775], [0.68, 0.780], [0.62, 0.815], [0.62, 0.880], [1.1, 0.880], [1.1, 0.900], [0.60, 0.898]], cote: fin }, M.FEU, VIF);
       zone(1, { face: [[0.36, 0.880], [0.56, 0.822], [0.56, 0.845], [0.40, 0.892]], cote: fin }, M.FEU, VIF); zone(1, { face: rect(0.66, 0.76, 0.805, 0.835), cote: fin }, M.CLIGNO, AMBRE); zone(1, { face: rect(0.66, 0.76, 0.845, 0.868), cote: fin }, M.CHROME, 0xd6dade);
       filetFace(o, 1, [[0, 0.520], [0.55, 0.520], [0.62, 0.745]], 0.007, joint);

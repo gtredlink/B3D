@@ -202,6 +202,11 @@ export function raclerDegats(e: EtatDegats, cote: number, toit: boolean, v: numb
 export const SEUIL_TOLE = 1.6;
 /** Choc encaissé à partir duquel une moto éclate en morceaux, m/s (160 km/h). En dessous : tôle pliée et quelques pièces perdues. */
 export const ECLATEMENT_MOTO = 160 / 3.6;
+/**
+ * Choc encaissé par une moto, m/s. Lancée contre un rail ou un mur, elle s'y accroche au lieu de glisser comme une auto :
+ * une part de la vitesse le long de l'obstacle compte aussi, dès que le contact n'est plus un simple frottement.
+ */
+export const chocMoto = (vn: number, vt: number) => (vn < 9 ? vn : Math.hypot(vn, vt * 0.6 * Math.min(1, (vn - 9) / 5)));
 /** Au-delà, la roue avant d'une moto reculée par le choc touche le moteur et freine, m/s encaissés (49 km/h). */
 export const FROTTEMENT_ROUE = 13.5;
 /** Robustesse : part du choc réellement encaissée par la mécanique. Un peu d'indulgence, pour que le jeu reste jouable après un accrochage. */

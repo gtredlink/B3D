@@ -19,11 +19,18 @@ export const ETATS: Record<Etat, { nom: string; dire: string }> = {
 };
 /** Une restauration complète coûte plus que la plus belle des occasions. */
 const RESTAURATION = 1.25;
+/** Et jamais plus que cette part de la plus belle occasion : personne ne remet au prix du neuf une vieille voiture qui n'a pas de cote. */
+const REFAIT_MAX = 1.6;
 const rond = (p: number) => { const n = p < 10_000 ? 50 : p < 100_000 ? 100 : p < 1_000_000 ? 1000 : 10_000; return Math.round(p / n) * n; };
 
 export const coteDe = (genre: Genre, id: string): Cote | undefined => COTES[genre][id];
-/** Prix d'un exemplaire sans défaut, compteur à zéro : neuf, ou restauré s'il n'est plus produit. Base des réparations, de l'assurance et de la reprise. */
-export const prixDeBase = (c: Cote) => c.neuf ?? rond(c.haut * RESTAURATION);
+/** Années de production du modèle dont le véhicule s'inspire ; vide sans cote. */
+export function anneesDe(genre: Genre, id: string): string {
+  const c = coteDe(genre, id);
+  return !c ? "" : c.fin === null ? `Depuis ${c.debut}` : c.fin === c.debut ? `${c.debut}` : `${c.debut} – ${c.fin}`;
+}
+/** Prix d'un exemplaire sans défaut, compteur à zéro : neuf, ou remis à neuf s'il n'est plus produit (son prix catalogue d'époque quand il est connu et que la cote ne s'est pas envolée). Base des réparations, de l'assurance et de la reprise. */
+export const prixDeBase = (c: Cote) => c.neuf ?? (c.origine && !c.collection ? rond(Math.max(Math.min(c.origine, c.haut * REFAIT_MAX), c.haut * 1.06)) : rond(c.haut * RESTAURATION));
 /** Encore vendu neuf. Sans cote connue, on le suppose. */
 export const auCatalogue = (genre: Genre, id: string) => { const c = coteDe(genre, id); return !c || c.neuf !== null; };
 

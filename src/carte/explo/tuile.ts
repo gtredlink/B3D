@@ -14,8 +14,8 @@ export interface TuileReelle {
   /** Occupation du sol, cases de 10 m (100 × 100), codée par répétitions : « 12a » = douze cases de code 0. */
   sol: string;
   noms: string[];
-  /** id, x, z, y, rayon du plateau (dm), rayon moyen d'anneau (dm, 0 = croisement), feux, nom, nombre de bras. */
-  noeuds: [string, number, number, number, number, number, 0 | 1, number, number][];
+  /** id, x, z, y, rayon du plateau (dm), rayon moyen d'anneau (dm, 0 = croisement), feux, nom, nombre de bras, pente du plateau selon x et z (en dix-millièmes, absente à plat). */
+  noeuds: [string, number, number, number, number, number, 0 | 1, number, number, number?, number?][];
   /** id, nœud de départ, d'arrivée, rang du morceau, nombre de morceaux, largeur (dm), voies, drapeaux (1 sens unique, 2 terre-plein), km/h, surface, niveau, importance, nom, lieu, points x z y : le premier, puis des écarts d'écarts (pas constant, donc petits nombres). */
   routes: [string, string, string, number, number, number, number, number, number, number, number, number, number, number, number[]][];
   /** Par bâtiment : x, z, cap (°), largeur, profondeur, hauteur (dm), style (0 maison, 1 immeuble, 2 hangar, 3 tour, 4 église). */

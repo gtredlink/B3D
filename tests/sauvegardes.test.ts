@@ -80,7 +80,7 @@ test("un mauvais fichier ne touche à rien et le dit", () => {
   const bon = exporterPartie(appareil({ "b3d.garage.v1": '{"credits":5}' })), depart = { "b3d.garage.v1": '{"credits":42}', "b3d.langue": "de" };
   const env = (o: object) => JSON.stringify({ format: "b3d-partie", version: 1, donnees: { "b3d.garage.v1": "{}" }, ...o });
   for (const [t, dit] of [["", /pas une sauvegarde/], [bon.slice(0, -9), /pas une sauvegarde/], ["null", /pas une/], ["[]", /pas une/], [env({ format: "x" }), /pas une/], [env({ version: 2 }), /plus récente/], [env({ version: "1" }), /pas une/], [env({ version: undefined }), /pas une/],
-    [env({ donnees: {} }), /pas une/], [env({ donnees: { "b3d.x": 3 } }), /pas une/], [env({ donnees: { ailleurs: "{}" } }), /pas une/], [env({ donnees: { "b3d.garage.v1": '{"cred' } }), /abîmée/], [env({ donnees: { "b3d.garage.v1": "null" } }), /abîmée/]] as const) {
+    [env({ donnees: {} }), /pas une/], [env({ donnees: { "b3d.x": 3 } }), /pas une/], [env({ donnees: { ailleurs: "{}" } }), /pas une/], [env({ donnees: { "b3d.garage.v1": '{"cred' } }), /abîmée/], [env({ donnees: { "b3d.garage.v1": "null" } }), /abîmée/], [env({ donnees: { "b3d.repere.1": '{"azur":{"nom":{"toString":1}}}' } }), /abîmée/], [env({ donnees: { "b3d.reglages.v1": '{"conduite":"constructor"}' } }), /abîmée/], [env({ donnees: { "b3d.garage.v1": '{"__proto__":{"credits":1}}' } }), /abîmée/]] as const) {
     const s = appareil(depart), r = importerPartie(s, t); assert.ok(!r.ok && dit.test(r.raison), t); assert.deepEqual(Object.fromEntries(s.m), depart);
   }
 });

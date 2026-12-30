@@ -4,6 +4,8 @@ import type { NoeudMonde, TronconRoute } from "./types.ts";
 /** Bras à `dist` m du nœud : point d'axe, direction qui s'éloigne du nœud, demi-largeur. */
 export interface Bras { route: TronconRoute; dep: boolean; x: number; z: number; ex: number; ez: number; demi: number; /** Altitude de l'axe et pente en travers (par mètre vers la droite d'un point qui s'éloigne du nœud). */ y: number; dev: number }
 
+/** Hauteur du plateau d'un carrefour en (x, z) : plan horizontal, ou incliné comme les routes qui s'y croisent. */
+export const hauteurPlateau = (nd: NoeudMonde, x: number, z: number) => (nd.pente ? nd.y + nd.pente[0] * (x - nd.x) + nd.pente[1] * (z - nd.z) : nd.y);
 export function brasA(nd: NoeudMonde, route: TronconRoute, dist: number): Bras {
   const l = route.points, tot = l[l.length - 1].s, dep = route.noeudDepart === nd.id, s = Math.min(tot, Math.max(0, dep ? dist : tot - dist));
   let i = 0; while (i < l.length - 2 && l[i + 1].s < s) i++;

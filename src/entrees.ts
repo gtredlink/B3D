@@ -1,5 +1,5 @@
 /** Clavier, manette et mobile (accéléromètre + tactile), vers les commandes du véhicule. */
-import { calmerDirection, ChoixManette, doserFrein, doserTouche, doserGachette, doserStick, GestesMenu, mainStick, tirerStick, type Geste, type Manette } from "./manette.ts";
+import { calmerDirection, ChoixManette, doserFrein, doserTouche, doserGachette, doserStick, GestesMenu, mainStick, poidsStick, tirerStick, type Geste, type Manette } from "./manette.ts";
 import { ControleMobile } from "./mobile.ts";
 import { borne } from "./physique/maths.ts";
 import type { Commandes } from "./physique/vehicule.ts";
@@ -160,10 +160,10 @@ export class Entrees {
     else if (this.mobile.utiliseAccelero) c.direction = calmerDirection(this.mobile.directionAccelero(dt), u);
     else c.direction = voiture ? vers(c.direction, 0, 3.4, 3.4) : this.clavier(0, c.direction, dt);
     this.regard = zone(p?.axes[2], 0.25);
-    // À moto, tirer le stick de direction vers soi lève la roue avant. Seulement passé les trois quarts de la course : braquer en diagonale ne doit rien déclencher.
-    const tire = voiture || this.enMenu ? 0 : tirerStick(p?.axes[1] ?? 0), y = tire || zone(p?.axes[3], 0.2);
+    // À moto, le stick de direction porte aussi le poids du pilote, et tiré à fond il lève la roue avant. Seulement passé les trois quarts de la course : braquer en diagonale ne doit rien déclencher.
+    const tire = voiture || this.enMenu ? 0 : tirerStick(p?.axes[1] ?? 0), stick = voiture || this.enMenu || !p ? 0 : poidsStick(p.axes[0] ?? 0, p.axes[1] ?? 0), y = -stick || zone(p?.axes[3], 0.2);
     c.poids = vers(c.poids, y !== 0 ? -y : this.tenu("avance") - this.tenu("recule"), 4, 4);
-    c.leve = voiture ? 0 : Math.max(0, -c.poids);
+    c.leve = voiture || c.poids > -0.55 ? 0 : -c.poids; // un simple déport vers l'arrière ne demande pas de figure
     // Gâchette déjà enfoncée : le stick tiré donne le coup de gaz qui lève la roue, sans avoir à doser les deux.
     if (tire > 0 && c.gaz > 0.12 && c.freinAvant < 0.05) c.gaz = Math.max(c.gaz, 0.95 * tire);
     return c;

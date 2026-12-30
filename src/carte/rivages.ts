@@ -1,0 +1,64 @@
+/**
+ * Plages : le relief descend en pente douce du bord de la route jusqu'à l'eau. Près de la côte, c'est la mer qui entre dans une anse ;
+ * loin d'elle, une lagune se creuse derrière le parking. Repère d'une plage : `u` s'éloigne de la route depuis l'arrêt, `w` la longe.
+ */
+import type { GenreLieu } from "../lieux.ts";
+
+/** `sol` : altitude de l'arrêt ; `eau` : distance de la ligne d'eau ; `niveau` : altitude de l'eau ; `lagune` : bassin fermé, à dessiner. */
+export interface Anse { sol: number; eau: number; niveau: number; lagune: boolean }
+type Lieu = { x: number; z: number; cap: number; genre: GenreLieu; anse?: Anse };
+
+const lisse = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Haut du sable, pente vers l'eau, et profondeur où l'on ne creuse plus. */
+export const HAUT = 20, FOND = 2.6;
+/** Plus la route est haute, plus la grève descend, sans dépasser ce qu'on remonte à pied. */
+const penteDe = (sol: number) => (sol > 8 ? 0.155 : 0.13);
+/** Lagune : centre, demi-axes vers le large et le long de la route. */
+export const LAGUNE = { u: 66, a: 38, b: 62, creux: 1.9, niveau: -0.95 };
+/** Demi-largeur de la plage : pleine, puis fondue dans la côte. */
+const PLEINE = 65, FONDUE = 125;
+
+export function ansePour(sol: number, mer: boolean): Anse {
+  return mer ? { sol, eau: HAUT + sol / penteDe(sol), niveau: 0, lagune: false } : { sol, eau: LAGUNE.u - LAGUNE.a * 0.84, niveau: sol + LAGUNE.niveau, lagune: true };
+}
+const local = (l: Lieu, x: number, z: number) => { const c = Math.cos(l.cap), s = Math.sin(l.cap), dx = x - l.x, dz = z - l.z; return { u: dx * c + dz * s, w: dz * c - dx * s }; };
+const ovale = (u: number, w: number) => Math.hypot((u - LAGUNE.u) / LAGUNE.a, w / LAGUNE.b);
+
+/** Relief `h` retouché par les plages. */
+export function creuser(plages: readonly Lieu[], x: number, z: number, h: number): number {
+  for (const l of plages) {
+    const A = l.anse!, dx = x - l.x, dz = z - l.z; if (dx * dx + dz * dz > 90000) continue;
+    const { u, w } = local(l, x, z); if (u < 2) continue;
+    if (A.lagune) { const r = ovale(u, w), k = (1 - lisse(1.25, 1.9, r)) * lisse(2, 12, u); if (k > 0) h += (A.sol - LAGUNE.creux * (1 - lisse(0.6, 1.05, r)) - h) * k; continue; }
+    const v = A.sol - Math.max(0, u - HAUT) * penteDe(A.sol), k = (1 - lisse(PLEINE, FONDUE, Math.abs(w))) * lisse(2, 12, u), cible = Math.max(-FOND, v); if (k > 0 && cible < h) h += (cible - h) * k;
+  }
+  return h;
+}
+/** Sable des plages, en lumière linéaire. */
+export const BLOND = [0.74, 0.56, 0.27] as const;
+/** `marge` : distance (m) en plus tout autour. Part de sable en un point, de 0 à 1 : rien d'autre n'y pousse, et le sol est meuble. */
+export function sableEn(plages: readonly Lieu[], x: number, z: number, marge = 0): number {
+  let k = 0;
+  for (const l of plages) {
+    const A = l.anse; if (!A) continue; const dx = x - l.x, dz = z - l.z; if (dx * dx + dz * dz > 90000) continue; const { u, w } = local(l, x, z), bord = Math.sin(w * 0.11) * 2.2 + Math.sin(w * 0.043 + 1) * 3;
+    k = Math.max(k, A.lagune ? (1 - lisse(1.16, 1.32, ovale(u, w) - marge / 50 + bord * 0.012)) * lisse(13, 16, u + marge) : lisse(HAUT - 6, HAUT - 2, u + marge + bord * 0.4) * (1 - lisse(PLEINE - 6, PLEINE + 22, Math.abs(w) - marge + bord)) * (1 - lisse(A.eau + 90, A.eau + 130, u)));
+  }
+  return k;
+}
+/** Contour de l'eau d'une lagune, un peu sous la rive : (u, w). */
+export const contourLagune = (n = 40): [number, number][] => Array.from({ length: n }, (_, i) => [LAGUNE.u + LAGUNE.a * 0.97 * Math.cos((i / n) * Math.PI * 2), LAGUNE.b * 0.97 * Math.sin((i / n) * Math.PI * 2)]);
+
+export type Pose = "assis" | "allonge" | "transat" | "discute";
+/** Ce qui est installé entre le haut du sable et l'eau : (u, w) depuis l'arrêt. `qui` : ceux qui l'occupent, `enfant` compris. */
+export interface Coin { u: number; w: number; sorte: "parasol" | "transats" | "serviettes" | "chateau"; teinte: number; qui: { du: number; dw: number; pose: Pose; enfant?: boolean }[] }
+/** Bande où l'on s'installe : de 5 à 26 m de l'eau. */
+export function coinsDePlage(l: Lieu, debut: number): Coin[] {
+  const A = l.anse; if (!A) return []; const out: Coin[] = [], fin = A.eau - 6, tete = Math.max(debut, A.eau - 27), large = A.lagune ? 40 : 56; if (fin - tete < 4) return [];
+  let g = (Math.abs(Math.round(l.x * 7 + l.z * 13)) % 2147483646) + 1; const h = () => (g = (g * 16807) % 2147483647) / 2147483647, rangs = Math.max(1, Math.floor((fin - tete) / 7)); let n = 0;
+  for (let r = 0; r < rangs; r++) for (let w = -large + r * 4; w <= large; w += 8.5) {
+    if (h() < 0.22) continue; const u = tete + ((r + 0.5) * (fin - tete)) / rangs + (h() - 0.5) * 2, sorte = (["transats", "serviettes", "parasol", "serviettes", "chateau"] as const)[n % 5], plein = out.reduce((s, c) => s + c.qui.length, 0) < 16 && h() < 0.8;
+    const qui: Coin["qui"] = !plein ? [] : sorte === "transats" ? [{ du: 0, dw: 0.85, pose: "transat" }] : sorte === "chateau" ? [{ du: -0.95, dw: 0.2, pose: "assis", enfant: true }, { du: -1.6, dw: 1.7, pose: "assis" }] : [{ du: 0, dw: -0.75, pose: n % 2 ? "allonge" : "assis" }, ...(n % 3 ? [{ du: 0, dw: 0.75, pose: n % 2 ? "assis" as const : "allonge" as const }] : [])];
+    out.push({ u, w: w + (h() - 0.5) * 2.4, sorte, teinte: Math.floor(h() * 6), qui }); n++;
+  }
+  return out;
+}

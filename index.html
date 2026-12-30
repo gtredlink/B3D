@@ -103,6 +103,7 @@
         <div>
           <div id="garage-orienter" class="garage-orienter" hidden></div>
           <button id="garage-occasions" type="button" class="garage-occasions" hidden>Occasions révisées à vendre ici</button>
+          <section id="garage-pneus" class="garage-pneus" aria-label="Pneus" hidden></section>
           <h3 data-atelier="tuning">Pièces performance</h3>
           <div id="garage-pieces" class="garage-pieces" data-atelier="tuning"></div>
           <h3>Statistiques en direct</h3>
@@ -125,11 +126,11 @@
       </div>
     </div>
   </div>
-  <div id="livraisons" role="dialog" aria-label="Missions de livraison" hidden>
+  <div id="livraisons" role="dialog" aria-label="Missions et épreuves" hidden>
     <div class="panneau livraisons-boite">
       <div class="garage-entete">
         <div>
-          <h2 class="garage-titre">Missions</h2>
+          <h2 class="garage-titre" id="liv-titre">Missions et épreuves</h2>
           <p id="liv-capacite" class="info-discret"></p>
         </div>
         <div class="garage-actions">
@@ -222,7 +223,7 @@
         <button id="rouler" class="principal">Rouler</button>
         <button id="epreuve-recommencer" type="button" hidden>Recommencer l'épreuve</button>
         <button id="epreuve-quitter" type="button" hidden>Quitter l'épreuve</button>
-        <button id="ouvrir-livraisons-menu" type="button" class="btn-liv-menu">Missions : colis, taxi, bus, secours, épreuves (L)</button>
+        <button id="ouvrir-livraisons-menu" type="button" class="btn-liv-menu">Missions et épreuves (L)</button>
         <button id="ouvrir-garage-menu" type="button" class="btn-garage-menu">Atelier &amp; Tuning</button>
         <button id="plein-menu" type="button">Plein écran</button>
         <button id="plein-paysage" type="button" hidden>Plein écran paysage</button>
@@ -231,12 +232,10 @@
       <div class="colonnes" id="onglet-jouer" role="tabpanel">
         <div>
           <h2>Mode de jeu</h2><div id="modes" class="choix"></div><p id="mode-info" class="info-discret"></p>
-          <h2>Véhicule</h2><div id="vehicules" class="choix"></div>
-          <p id="fiche-vehicule" class="fiche-vehicule"></p>
         </div>
         <div>
-          <h2>Épreuves</h2><p id="epreuves-info" class="info-discret"></p>
-          <div class="choix"><button id="ouvrir-defis" type="button">Voir les épreuves</button></div>
+          <h2>Véhicule</h2><div id="vehicules" class="choix"></div>
+          <p id="fiche-vehicule" class="fiche-vehicule"></p>
         </div>
       </div>
       <div class="colonnes" id="onglet-monde" role="tabpanel" hidden>

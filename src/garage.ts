@@ -71,6 +71,7 @@ export function obstaclesGarage(g: Garage): Obstacle[] {
   ];
 }
 
+import { chausser, gammesDe, lireJeux, lireMonte, memeMonte, MONTAGE, prixTrain, typesPour, type JeuPneus, type Monte } from "./pneumatiques.ts";
 export type CategoriePiece = "moteur" | "turbo" | "poids" | "pneus" | "freins" | "chassis" | "emport";
 export type GenreVehicule = "moto" | "voiture";
 
@@ -179,6 +180,9 @@ export interface PreparationVehicule {
   servicesAchetes?: Service[];
   /** Option de conduite autonome supervisée, sur les modèles qui la proposent. */
   autonome?: boolean;
+  /** Pneus montés à la place de ceux d'origine, et jeux rangés au garage (voitures, `pneumatiques.ts`). */
+  monte?: Monte;
+  jeux?: JeuPneus[];
 }
 
 export function creerPreparationVide(): PreparationVehicule {
@@ -205,6 +209,7 @@ export function lirePreparation(x: unknown): PreparationVehicule {
     ...p, pieces: { ...v.pieces, ...niveaux(p.pieces) }, debloque: { ...v.debloque, ...niveaux(p.debloque) },
     couleur: teinte(p.couleur), jantes: teinte(p.jantes), accent: p.accent === "aucun" ? "aucun" : teinte(p.accent), aileron: typeof p.aileron === "boolean" ? p.aileron : null,
     couleursAchetees: teintes(p.couleursAchetees), jantesAchetees: teintes(p.jantesAchetees), accentsAchetes: teintes(p.accentsAchetes), aileronAchete: p.aileronAchete === true,
+    monte: lireMonte(p.monte), jeux: p.jeux === undefined ? undefined : lireJeux(p.jeux),
     ...(p.autonome === undefined ? {} : { autonome: p.autonome === true }),
     ...(p.servicesAchetes === undefined ? {} : { servicesAchetes: Array.isArray(p.servicesAchetes) ? p.servicesAchetes : [] }),
   };
@@ -313,12 +318,13 @@ export function accentAssorti(origine: { couleur: number; accent: number }, coul
 }
 
 /** Applique une préparation à une fiche voiture SANS muter l'objet d'origine. */
-export function appliquerPreparationVoiture(base: FicheVoiture, prep?: PreparationVehicule): FicheVoiture {
-  if (!prep) return base;
+export function appliquerPreparationVoiture(origine: FicheVoiture, prep?: PreparationVehicule): FicheVoiture {
+  if (!prep) return origine;
+  const base = chausser(origine, prep.monte);
   const service = prep.service && servicesDe(base).includes(prep.service) ? prep.service : undefined;
   const p = prep.pieces;
   const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids);
-  const nPne = niv(p.pneus), nFre = niv(p.freins), nCha = niv(p.chassis);
+  const nPne = prep.monte ? 0 : niv(p.pneus), nFre = niv(p.freins), nCha = niv(p.chassis);
 
   const gainTurbo = nTur > 0 ? (base.turbo ? Math.min(2.2, base.turbo.boost + ADD_BOOST[nTur]) - base.turbo.boost : ADD_BOOST[nTur]) : 0;
   const mulCouple = base.electrique ? FAC_MOTEUR_ELEC[nMot] * FAC_ADMISSION[nTur] : FAC_MOTEUR[nMot] * (1 + Math.max(0, gainTurbo) * GAIN_BOOST);
@@ -595,6 +601,11 @@ export class GestionnaireGarage {
   /** Compteur d'un véhicule, sans lui ouvrir de carnet s'il n'a jamais roulé. */
   kilometres(genre: GenreVehicule, id: string): number { return this.etat.carnets?.[this.cleVeh(genre, id)]?.km ?? 0; }
   garderCarnets() { this.sauver(); }
+  /** Tout comme neuf, sans facture : organes, pneus, moteur et électronique. Le compteur et l'historique d'achat restent. */
+  remettreEtat(genre: GenreVehicule, id: string) {
+    const c = this.carnet(genre, id), n = carnetNeuf(); c.use = n.use; c.elec = n.elec;
+    delete c.sursis; delete c.cale; delete c.choc; delete c.moteur; delete c.casse; delete c.creve; delete c.causes; this.sauver();
+  }
   /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
   remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.annee; delete a.choc; delete a.moteur; delete a.casse; delete a.creve; delete a.causes; Object.assign(a, c); this.sauver(); }
   /** Paie et remet à neuf un organe ou un élément électronique, et lui seul. */
@@ -657,6 +668,26 @@ export class GestionnaireGarage {
     if (n > (prep.debloque[cat] ?? 0)) prep.debloque[cat] = n;
     this.sauver();
     return { ok: true };
+  }
+
+  /** Achète et monte un train de pneus neufs ; le jeu démonté part au râtelier tant qu'il lui reste de la gomme. */
+  acheterPneus(f: FicheVoiture, monte: Monte, tarif = 1): { ok: boolean; raison?: string } {
+    if (!typesPour(f).includes(monte.type) || !gammesDe(monte.type).includes(monte.gamme)) return { ok: false, raison: "Pneu indisponible dans cette taille" };
+    const cout = this.illimite ? 0 : remiser(prixTrain(f, monte), tarif);
+    if (cout > 0 && !this.depenser(cout)) return { ok: false, raison: `Crédits insuffisants (${cout.toLocaleString("fr-FR")} € requis)` };
+    this.changerJeu(f.id, { monte: { ...monte }, use: 0 }); return { ok: true };
+  }
+  /** Remonte un jeu du râtelier (`i`), contre le montage. */
+  remonterPneus(f: FicheVoiture, i: number): { ok: boolean; raison?: string } {
+    const prep = this.preparation("voiture", f.id), j = prep.jeux?.[i]; if (!j) return { ok: false, raison: "Jeu introuvable" };
+    const cout = this.illimite ? 0 : 4 * MONTAGE; if (cout > 0 && !this.depenser(cout)) return { ok: false, raison: `Crédits insuffisants (${cout} € requis)` };
+    prep.jeux!.splice(i, 1); this.changerJeu(f.id, j); return { ok: true };
+  }
+  private changerJeu(id: string, j: JeuPneus) {
+    const prep = this.preparation("voiture", id), c = this.carnet("voiture", id), jeux = prep.jeux ??= [];
+    if (!c.creve && c.use.pneus < 0.9 && (this.illimite ? !jeux.some((k) => memeMonte(k.monte, prep.monte)) : true)) { jeux.push({ ...(prep.monte ? { monte: prep.monte } : {}), use: c.use.pneus }); if (jeux.length > 8) jeux.shift(); }
+    if (j.monte) prep.monte = j.monte; else delete prep.monte;
+    prep.pieces.pneus = 0; c.use.pneus = j.use; delete c.creve; this.sauver();
   }
 
   /** La voiture a-t-elle la conduite autonome ? Achetée, ou offerte en bac à sable. */

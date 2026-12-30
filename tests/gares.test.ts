@@ -1,3 +1,5 @@
+import { trouOmbre } from "../src/controleOmbre.ts";
+import { TYPES } from "../src/trafic.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { VERRE } from "../src/autoMatieres.ts";
 import { ModeleUsager } from "../src/modeleVoiture.ts";
@@ -60,4 +62,8 @@ test("ombres : les vitres portent la leur, l'ombre d'une voiture est pleine (jou
   const creux = (r: THREE.Object3D) => { let n = 0; r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.material === VERRE && !(m.castShadow && m.customDepthMaterial)) n++; }); return n; };
   assert.equal(creux(vraiModele(ficheGaree("swift")).racine), 0); assert.equal(creux(new ModeleUsager(0, 0).racine), 0);
   for (const id of ["pastille", "gti7", "facteur"]) { const m = new ModeleVoiture(new Voiture(voitureParId(id))); assert.equal(creux(m.racine), 0, id); }
+});
+test("ombres : soleil haut, l'ombre des camions, bus, fourgons et camping-cars est pleine", () => {
+  TYPES.forEach((t, i) => { if (t.fiche || t.deux) return; const a = trouOmbre(new ModeleUsager(i, 0).racine); assert.ok(a < 0.06, `${t.nom} : ${a.toFixed(2)} m² de jour dans l'ombre`); });
+  for (const id of ["citybus", "carscolaire", "pastille"]) assert.ok(trouOmbre(new ModeleVoiture(new Voiture(voitureParId(id))).racine) < 0.06, id);
 });

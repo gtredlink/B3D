@@ -2,6 +2,7 @@
  * Lieux où se rendent les clients du taxi (gare, hôpital, marché, plage, point de vue…) et raisons de s'y faire conduire.
  * Données pures : le placement est dans `carte/mondeProcedural.ts`, le décor dans `modeleLieux.ts`.
  */
+import type { Anse } from "./carte/rivages.ts";
 import type { Obstacle } from "./chocs.ts";
 import type { PointRelais } from "./livraisons.ts";
 
@@ -12,6 +13,8 @@ export interface LieuTaxi extends PointRelais {
   genre: GenreLieu;
   /** Distance (m) du centre de l'aire à sa rive : l'abri et le décor commencent juste derrière, sur la droite. */
   bord: number;
+  /** Plage : relief retouché et ligne d'eau. */
+  anse?: Anse;
 }
 
 interface Genre { nom: string; teinte: number; /** Tracé du pictogramme, grille de 24. */ picto: string; /** Décor propre au genre, demi-emprises (m) en profondeur et en longueur. */ dl: number; dL: number }

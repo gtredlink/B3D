@@ -2,6 +2,28 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.53 (30 décembre 2026)
+
+- Boutique de pneus dans les garages, pour les voitures : 4 saisons, éco, route, route sport, hyper sport, semi-slick, slick et pluie piste, en premier prix, équilibré ou haut de gamme. Adhérence sèche et mouillée, tenue à froid, consommation, durée et prix changent vraiment ; le jeu démonté reste au râtelier. Slicks et pneus de pluie de course sont interdits sur route.
+- Des sculptures usées tiennent moins bien sous la pluie.
+- Roue arrière à moto : la boîte automatique passe les rapports roue levée au lieu de rester au rupteur. À la manette, le stick gauche avance ou recule le pilote ; tiré à fond avec les gaz, il lève la roue.
+- Anti-wheeling : un réglage à part de l'antipatinage, sur les motos qui en sont équipées.
+- Chocs à très haute vitesse : les motos éclatent de nouveau en morceaux, même contre un mur ou un mât pris de biais.
+- Bac à sable : réapparaître remet tout à neuf, pneus, moteur et électronique compris.
+- Menu : missions et épreuves partagent un seul bouton et une seule fenêtre.
+- Prix : les modèles qui ne sont plus produits retrouvent leur tarif catalogue de l'époque une fois remis à neuf (Tarn 7 Sport 220 : 34 300 € au lieu de 26 900 €, comme annoncé à sa sortie), sans jamais dépasser de beaucoup la plus belle occasion.
+- Voitures : plaques posées contre la tôle, joints de bouclier qui rejoignent les optiques au lieu de s'arrêter en pleine aile, feux arrière sombres sans reflet blanc, sur tout le parc. Feux arrière des Tarn 7 redessinés, lignes parasites de la Griffe 16S retirées.
+- Fiches : années de production du modèle.
+- Plages : le sable descend en pente douce jusqu'à l'eau, avec serviettes, parasols et baigneurs. Passants aux tenues plus variées et aux formes un peu plus anguleuses.
+- Antidérapage : il ne s'affole plus dans un virage appuyé. Il prenait pour un dérapage une voiture qui pivote normalement en entrant sur les freins ou quand on rouvre le volant. Il attend maintenant que les pneus arrière aient vraiment entamé leur réserve, puis freine plus fort : une voiture lourde ou électrique qui partait en tête-à-queue sous la pluie est désormais rattrapée.
+- Propulsions : barres antiroulis revues, le train avant mord mieux, surtout avec des pneus de piste.
+- Glisse : la direction part de la trajectoire réelle des roues avant. Elles gardent leur accroche en travers, et le volant contre-braque un peu tout seul quand toutes les aides sont coupées.
+- Traces de pneus et fumée : seulement quand la gomme ripe pour de bon, plus à chaque freinage avec antiblocage.
+- Ombres pleines sous les bus, camions, fourgons et camping-cars : le soleil passait au milieu.
+- Exploration d'un lieu réel : les routes suivent les altitudes mesurées de la chaussée. Plus de trou ni de marche sur l'autoroute, qui reste lisse ; les croisements sans carrefour passent l'un au-dessus de l'autre, en général la départementale dessous. Il reste des défauts en montagne et en grande ville.
+- Exploration : prés et champs aux teintes de la carte principale, au lieu d'un sol couleur sable.
+- Sécurité : une sauvegarde importée et trafiquée est refusée au lieu de pouvoir bloquer le démarrage ; versions de bureau sur la dernière version corrigée d'Electron.
+
 ## 0.1.52 (30 décembre 2026)
 
 - Épreuves : elles quittent l'accueil pour la fenêtre des missions, rangées en six catégories. Douze nouvelles : corniche en roadster, cols, spéciales de gravier, pièce montée, voiture de collection, fonds de réservoir et de batterie, vendange, allure constante à 110. Les médailles déjà gagnées restent.

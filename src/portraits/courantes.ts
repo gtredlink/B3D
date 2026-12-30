@@ -72,7 +72,7 @@ export const COURANTES: Record<string, Portrait> = {
       cr.plaque(-1, 0.470, 0.26, 0.054, P.PC_AV);
       // Feux larges, pointe vers l'emblème, recul blanc au cœur.
       const cf: Pt[] = [[-0.1, 0.72], [0.22, 0.735], [0.44, 0.860], [0.40, 0.945], [-0.1, 0.945]];
-      zone(1, { face: [[0.34, 0.815], [0.50, 0.745], [1.0, 0.740], [1.0, 0.960], [0.60, 0.925], [0.42, 0.880]], cote: cf }, M.LAQUE, 0x7c0d14);
+      zone(1, { face: [[0.34, 0.815], [0.50, 0.745], [1.0, 0.740], [1.0, 0.960], [0.60, 0.925], [0.42, 0.880]], cote: cf }, M.FEU, 0x7c0d14);
       zone(1, { face: [[0.53, 0.770], [1.0, 0.762], [1.0, 0.835], [0.56, 0.835]], cote: cf }, M.FEU, VIF); zone(1, { face: [[0.40, 0.818], [0.50, 0.772], [0.53, 0.835], [0.47, 0.862]], cote: cf }, M.CHROME, 0xd9c9ca);
       zone(1, { face: [[0.60, 0.862], [1.0, 0.870], [1.0, 0.925], [0.64, 0.900]], cote: cf }, M.FEU, ROUGE); zone(1, { cote: [[0.30, 0.800], [0.40, 0.850], [0.38, 0.890], [0.30, 0.880]] }, M.CLIGNO, 0xc2540e);
       rond(1, 0, 0.850, 0.050, 0.050, M.CHROME, CHROME, 12);
@@ -114,8 +114,8 @@ export const COURANTES: Record<string, Portrait> = {
       cr.plaque(-1, 0.430, 0.26, 0.054, P.PC_AV);
       // Feux en galet à double anneau.
       const cf: Pt[] = R(-0.1, 0.34, 0.68, 0.95);
-      zone(1, { face: [[0.48, 0.745], [0.56, 0.705], [0.78, 0.705], [1.0, 0.745], [1.0, 0.880], [0.76, 0.905], [0.56, 0.895], [0.48, 0.850]], cote: cf }, M.LAQUE, 0x5e0b11);
-      zone(1, { face: [[0.525, 0.760], [0.58, 0.732], [0.80, 0.735], [0.80, 0.872], [0.58, 0.868], [0.525, 0.840]], cote: cf }, M.FEU, VIF); zone(1, { face: [[0.575, 0.778], [0.74, 0.778], [0.74, 0.828], [0.575, 0.828]], cote: cf }, M.LAQUE, 0x3a0a0e);
+      zone(1, { face: [[0.48, 0.745], [0.56, 0.705], [0.78, 0.705], [1.0, 0.745], [1.0, 0.880], [0.76, 0.905], [0.56, 0.895], [0.48, 0.850]], cote: cf }, M.FEU, 0x5e0b11);
+      zone(1, { face: [[0.525, 0.760], [0.58, 0.732], [0.80, 0.735], [0.80, 0.872], [0.58, 0.868], [0.525, 0.840]], cote: cf }, M.FEU, VIF); zone(1, { face: [[0.575, 0.778], [0.74, 0.778], [0.74, 0.828], [0.575, 0.828]], cote: cf }, M.FEU, 0x3a0a0e);
       zone(1, { cote: [[0.22, 0.760], [0.31, 0.775], [0.31, 0.850], [0.22, 0.860]] }, M.CLIGNO, 0xc2540e);
       // Plaque au milieu du hayon, bouclier noir épais.
       cr.plaque(1, 0.640, 0.26, 0.056, P.PC_AR);
@@ -154,7 +154,7 @@ export const COURANTES: Record<string, Portrait> = {
       cr.plaque(-1, 0.468, 0.26, 0.054, P.PC_AV);
       // Feux hauts : rouge autour, clignotant et recul clairs au cœur.
       const cf: Pt[] = [[-0.1, 0.66], [0.20, 0.68], [0.36, 0.86], [0.34, 0.945], [-0.1, 0.945]];
-      zone(1, { face: [[0.56, 0.690], [1.0, 0.670], [1.0, 0.960], [0.66, 0.940], [0.55, 0.900]], cote: cf }, M.LAQUE, 0x7c0d14);
+      zone(1, { face: [[0.56, 0.690], [1.0, 0.670], [1.0, 0.960], [0.66, 0.940], [0.55, 0.900]], cote: cf }, M.FEU, 0x7c0d14);
       zone(1, { face: [[0.585, 0.875], [0.68, 0.905], [1.0, 0.915], [1.0, 0.850], [0.585, 0.845]], cote: cf }, M.FEU, VIF); zone(1, { face: [[0.585, 0.715], [1.0, 0.705], [1.0, 0.745], [0.585, 0.750]], cote: cf }, M.FEU, ROUGE);
       zone(1, { face: [[0.60, 0.765], [0.72, 0.765], [0.72, 0.828], [0.60, 0.828]], cote: cf }, M.CHROME, 0xe0d6d6); zone(1, { face: [[0.73, 0.765], [1.0, 0.765], [1.0, 0.828], [0.73, 0.828]], cote: cf }, M.CLIGNO, 0xd98a2a);
       rond(1, 0, 0.865, 0.044, 0.044, M.CHROME, CHROME, 6);
@@ -188,7 +188,7 @@ export const COURANTES: Record<string, Portrait> = {
       zone(-1, { face: [[-0.1, 0.1], [0.88, 0.1], [0.90, 0.170], [-0.1, 0.170]] }, M.PLASTIQUE, GRIS_NOIR);
       cr.plaque(-1, 0.455, 0.26, 0.054, P.PC_AV); rond(-1, 0, 0.745, 0.030, 0.034, M.CHROME, CHROME, 10);
       const cf: Pt[] = [[-0.1, 0.70], [0.24, 0.720], [0.44, 0.845], [0.38, 0.905], [-0.1, 0.905]];
-      zone(1, { face: [[0.40, 0.790], [0.56, 0.725], [1.0, 0.715], [1.0, 0.930], [0.62, 0.900], [0.44, 0.875]], cote: cf }, M.LAQUE, 0x5e0b11);
+      zone(1, { face: [[0.40, 0.790], [0.56, 0.725], [1.0, 0.715], [1.0, 0.930], [0.62, 0.900], [0.44, 0.875]], cote: cf }, M.FEU, 0x5e0b11);
       for (const x of [0.50, 0.60, 0.70]) zone(1, { face: [[x, 0.755], [x + 0.050, 0.752], [x + 0.072, 0.868], [x + 0.024, 0.868]], cote: cf }, M.FEU, VIF);
       zone(1, { cote: [[0.26, 0.760], [0.36, 0.825], [0.34, 0.865], [0.26, 0.855]] }, M.CLIGNO, 0xc2540e); rond(1, 0, 0.830, 0.036, 0.042, M.CHROME, CHROME, 10);
       trait(1, [[-0.1, 0.610], [0.54, 0.615], [0.62, 0.725]], 0.006, M.PLASTIQUE, NOIR);
@@ -327,7 +327,7 @@ export const COURANTES: Record<string, Portrait> = {
       cr.plaque(-1, 0.525, 0.26, 0.056, P.PC_AV);
       // Feux arrière carrés aux coins à croix lumineuse / quatre carrés rouges.
       const cf: Pt[] = [[-0.1, 0.82], [0.22, 0.84], [0.34, 1.04], [0.30, 1.12], [-0.1, 1.12]];
-      zone(1, { face: [[0.560, 0.855], [1.0, 0.845], [1.0, 1.115], [0.600, 1.110], [0.555, 1.060]], cote: cf }, M.LAQUE, 0x560a10);
+      zone(1, { face: [[0.560, 0.855], [1.0, 0.845], [1.0, 1.115], [0.600, 1.110], [0.555, 1.060]], cote: cf }, M.FEU, 0x560a10);
       zone(1, { face: R(0.585, 0.785, 0.880, 1.080), cote: cf }, M.FEU, VIF);
       zone(1, { face: R(0.585, 0.785, 0.968, 0.992), cote: cf }, M.CHROME, 0xe8dede);
       zone(1, { face: R(0.674, 0.698, 0.880, 1.080), cote: cf }, M.CHROME, 0xe8dede);
@@ -414,7 +414,7 @@ export const COURANTES: Record<string, Portrait> = {
       cr.plaque(-1, 0.405, 0.25, 0.054, P.PC_AV);
       // Petits feux arrière carrés horizontaux bas (rouge / ambre-fumé / recul blanc).
       const cf: Pt[] = [[-0.1, 0.55], [0.22, 0.56], [0.26, 0.79], [-0.1, 0.79]];
-      zone(1, { face: [[0.445, 0.578], [0.785, 0.578], [0.800, 0.770], [0.445, 0.770]], cote: cf }, M.LAQUE, 0x3b0b0e);
+      zone(1, { face: [[0.445, 0.578], [0.785, 0.578], [0.800, 0.770], [0.445, 0.770]], cote: cf }, M.FEU, 0x3b0b0e);
       zone(1, { face: [[0.455, 0.592], [0.670, 0.592], [0.670, 0.702], [0.455, 0.702]], cote: cf }, M.FEU, VIF);
       zone(1, { face: [[0.455, 0.708], [0.660, 0.708], [0.660, 0.758], [0.455, 0.758]], cote: cf }, M.CHROME, 0xdfdcdc);
       zone(1, { face: [[0.676, 0.592], [0.782, 0.592], [0.782, 0.758], [0.676, 0.758]], cote: cf }, M.CLIGNO, ORANGE);

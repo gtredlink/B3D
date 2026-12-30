@@ -46,7 +46,7 @@ test("accélération et vitesse maximale plausibles", () => {
 });
 
 test("sans anticabrage, plein gaz en première retourne la moto ; avec, non", () => {
-  assert.match(rouler({ duree: 5, aides: { antipatinage: false }, cmd: () => ({ gaz: 1 }) }).raisonChute, /cabrage/);
+  assert.match(rouler({ duree: 5, aides: { antipatinage: false, cabrage: false }, cmd: () => ({ gaz: 1 }) }).raisonChute, /cabrage/);
   assert.equal(rouler({ duree: 5, cmd: () => ({ gaz: 1 }) }).chute, false);
 });
 
@@ -238,7 +238,7 @@ function doser(f: (typeof MOTOS)[number], aides: Aides, vitesse: number, gaz: (c
 }
 
 test("aide coupée, équilibre tenu : la roue se dose aux gaz sur toutes les motos, et insister retourne", () => {
-  const aides = { ...NIVEAUX.sport.aides, antipatinage: false };
+  const aides = { ...NIVEAUX.sport.aides, antipatinage: false, cabrage: false };
   let puissantes = 0;
   for (const f of MOTOS) {
     assert.equal(doser(f, aides, 0, () => 0.6, 5).m.raisonChute, "", `${f.nom} : départ franc à 60 % des gaz`);
@@ -262,7 +262,7 @@ test("aide coupée, équilibre tenu : la roue se dose aux gaz sur toutes les mot
 });
 
 test("aide coupée : frein arrière ou rapport supérieur reposent la roue ; en Simulation pure, plein gaz retourne sans aucune facilité", () => {
-  const aides = { ...NIVEAUX.sport.aides, antipatinage: false };
+  const aides = { ...NIVEAUX.sport.aides, antipatinage: false, cabrage: false };
   for (const geste of ["frein", "rapport"]) {
     const eq = new Moto(ROADSTER).pointEquilibre;
     // La roue est dosée trois secondes, puis le geste : frein arrière gaz coupés, ou rapport supérieur sans toucher à la poignée.
@@ -275,4 +275,22 @@ test("aide coupée : frein arrière ou rapport supérieur reposent la roue ; en 
   }
   const retournees = MOTOS.filter((f, i) => i % 6 === 0 && /cabrage/.test(doser(f, NIVEAUX.simulation.aides, 3, () => 1, 6).m.raisonChute));
   assert.ok(retournees.length >= 1);
+});
+
+test("wheeling : la boîte passe le rapport suivant avant le rupteur, avec ou sans aides, et la roue reste en l'air", () => {
+  const sol = plat();
+  for (const f of MOTOS.filter((m, i) => i % 9 === 0 && m.rapports.length > 3)) for (const niveau of ["route", "sport"] as const) for (const auto of [true, false]) {
+    if (!NIVEAUX[niveau]) continue;
+    const m = new Moto(f); Object.assign(m.aides, NIVEAUX[niveau].aides, { boiteAuto: auto }); m.placer(0, 0, 0, sol, 14); m.tempAv = m.tempAr = 70; m.rapport = 1;
+    let p = 0, rup = 0, monte = 0, posee = -1, haute = 0;
+    for (let i = 0; i < 9000 && !m.chute; i++) {
+      const on = m.tangage + m.tangageV * 0.3 < m.pointEquilibre - 0.27; p += Math.min(0.004, Math.max(-0.004, (on ? -1 : 0) - p)); const levee = m.chargeAv <= 0 && m.tangage > 0.3; if (levee) haute++;
+      const r = m.rapport; if (!auto && m.tours > f.rupteur * 0.92) m.changerRapport(1);
+      m.pas({ ...COMMANDES_NEUTRES, gaz: on ? 1 : 0.9, poids: p, leve: on ? 1 : 0 }, sol);
+      if (levee && m.rapport > r) { monte++; posee = i + 400; } if (posee === i && m.chargeAv > 0) assert.fail(`${f.nom} (${niveau}, ${auto ? "auto" : "manuelle"}, ${i} ms, rapport ${m.rapport}, ${(m.tangage * 57.3).toFixed(0)}°, ${(m.u * 3.6).toFixed(0)} km/h) : la roue retombe au passage`);
+      if (m.tours > f.rupteur * 0.99) rup++;
+    }
+    assert.ok(rup < 250, `${f.nom} (${niveau}, ${auto ? "auto" : "manuelle"}) : ${rup} ms au rupteur`);
+    if (haute > 5000 && m.u * m.fiche.rapports[0] > 0) assert.ok(monte > 0 || m.tours < f.rupteur * 0.93, `${f.nom} : jamais de rapport supérieur roue levée`);
+  }
 });

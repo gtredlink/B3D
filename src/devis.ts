@@ -1,4 +1,5 @@
 /** Devis de l'atelier : ce que le diagnostic a trouvé, ligne par ligne, avec son prix. Logique pure ; l'affichage est dans `main.ts`. */
+import { MONTAGE } from "./pneumatiques.ts";
 import { remiser, tarifOrgane, type Tarifs } from "./enseignes.ts";
 import { type Carnet, coutElec, coutEntretien, detailEntretien, type Elec, ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
 import { causePrincipale, coutMoteur, PALIER_REFECTION, PALIER_VOYANT, usureMoteur } from "./surregime.ts";
@@ -24,6 +25,8 @@ export interface Demande {
   /** Prix neuf du véhicule. */
   neuf: number; genre: "voiture" | "moto";
   facture: Facture; credits: number; difficulte: Difficulte;
+  /** Prix d'un train des pneus montés, s'ils viennent de la boutique. */
+  train?: number;
   tarifs: Pick<Tarifs, "reparation" | "entretien" | "organes">;
 }
 /** Nom d'un organe pour ce véhicule : ni vidange ni embrayage sur une électrique. */
@@ -45,7 +48,7 @@ export function etablirDevis(d: Demande): LigneDevis[] {
   for (const k of LISTE_ORGANES) {
     // Les pièces abîmées par le choc sont comprises dans sa réparation.
     const u = d.facture.total > 0 ? sansChoc(d.carnet, k) : d.carnet.use[k]; if (u < 0.4) continue;
-    ligne(k, u >= 1 ? d.carnet.choc?.[k] && !d.facture.total ? "Abîmé par un choc" : "Échéance dépassée" : `Usé à ${Math.round(u * 100)} %`, k === "revision" && d.electrique ? "Liquides et filtre d'habitacle à remplacer" : ORGANES[k].dire, detailEntretien(k, d.neuf), u >= 1 ? "maintenant" : u >= 0.8 ? "bientot" : "attendre");
+    ligne(k, u >= 1 ? d.carnet.choc?.[k] && !d.facture.total ? "Abîmé par un choc" : "Échéance dépassée" : `Usé à ${Math.round(u * 100)} %`, k === "revision" && d.electrique ? "Liquides et filtre d'habitacle à remplacer" : ORGANES[k].dire, k === "pneus" && d.train ? { piece: d.train - 4 * MONTAGE, main: 4 * MONTAGE } : detailEntretien(k, d.neuf), u >= 1 ? "maintenant" : u >= 0.8 ? "bientot" : "attendre");
   }
   const m = usureMoteur(d.carnet), casse = Boolean(d.carnet.casse);
   if (!d.electrique && (casse || m >= PALIER_REFECTION)) {
@@ -56,7 +59,7 @@ export function etablirDevis(d: Demande): LigneDevis[] {
   }
   const e = d.carnet.creve;
   if (e) {
-    const p = coutCreve(e, coutEntretien("pneus", d.neuf), d.genre === "moto", d.neuf), total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, "pneus"));
+    const p = coutCreve(e, d.train ?? coutEntretien("pneus", d.neuf), d.genre === "moto", d.neuf), total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, "pneus"));
     l.push({ cle: "creve", nom: e.jante > 0.05 ? "Pneu et jante" : "Pneu crevé", etat: `Roue ${nomRoue(e.roue, d.genre === "moto")}${e.jante > 0.05 ? ", roulée sur la jante" : ""}`, effet: "Tenue de route et freinage très réduits", ...p, remise: total - prix, assurance: 0, prix, urgence: "maintenant" });
   }
   for (const k of d.elecs) {

@@ -100,9 +100,20 @@ export function passageRoue(so: Soupe, w: number, z: number, r: number, R: numbe
   }
 }
 
+/**
+ * Plateaux tournés vers le sol, cachés dans la caisse : l'ombre portée ne retient que l'envers des faces, et une caisse sans fond laisserait passer le soleil.
+ * De dessus, on ne les voit pas. `z0`, `z1` : bouts ; `ys` : hauteurs.
+ */
+export function fondsOmbre(so: Soupe, larg: number, z0: number, z1: number, ...ys: number[]) {
+  for (const y of ys) so.geo(new THREE.PlaneGeometry(larg, z1 - z0), M.PLASTIQUE, NOIR, place(0, y, (z0 + z1) / 2, Math.PI / 2));
+}
+
 export const entre = (v: number, a: number, b: number) => v > a && v < b;
 
 export function construireUtilitaire(so: Soupe, modele: "porteur" | "campingcar" | "fourgon", c: CoteLourd, teinte: number): Essieux {
+  const { L, l, h } = c, D = L / 2;
+  if (modele === "porteur") fondsOmbre(so, l - 0.1, -D + 0.12, D - 0.06, 1.0, h * 0.5); else if (modele === "fourgon") { fondsOmbre(so, l - 0.12, -D + 0.12, D - 0.06, 0.55); fondsOmbre(so, l - 0.3, -D + 1.5, D - 0.1, h - 0.2); }
+  else { fondsOmbre(so, l - 0.14, -D + 0.14, D - 0.06, 0.55); fondsOmbre(so, l - 0.16, -D + 2.2, D - 0.1, h * 0.5, h - 0.3); }
   return modele === "porteur" ? porteur(so, c, teinte) : modele === "campingcar" ? campingcar(so, c, teinte) : fourgon(so, c, teinte);
 }
 

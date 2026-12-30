@@ -27,6 +27,10 @@ import { COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, 
 export { COMMANDES_NEUTRES, PAS, type Commandes, type LecteurSol, type Sol };
 
 const RPM = 60 / (2 * Math.PI);
+/** Appui sur l'avant au-delà duquel le pilote cherche à lever la roue arrière au frein ; en deçà, il ne fait que charger l'avant. */
+const STOPPIE = 0.7;
+/** Appui sur l'arrière au-delà duquel le pilote cherche le wheeling ; en deçà, il ne fait que charger l'arrière. */
+const FIGURE = -0.6;
 const EFFORT_NUL: Effort = { fx: 0, fy: 0, usage: 0, part: 0 };
 /** Part du transfert de charge portée par la chaîne et le bras oscillant plutôt que par le ressort (100 % : l'arrière ne bouge plus du tout). */
 const ANTI_CABRAGE = 0.7;
@@ -78,6 +82,8 @@ export class Moto implements Vehicule {
   coupleGuidon = 0;
   sauvetage = 0;                // couple de rattrapage du pilote, N.m
   angleVoulu = 0; private angleVouluV = 0;
+  /** Buste du pilote : -1 tout à l'arrière, 1 tout à l'avant. */
+  appuiPilote = 0;
   decalagePilote = 0;           // m, vers la droite
   solAv: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };
   solAr: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };
@@ -135,7 +141,7 @@ export class Moto implements Vehicule {
   private eau(s: Sol) { return s.eau ? 1 - this.ennuis.pluie : 1; }
   get abs() { return this.aides.abs && !this.ennuis.abs && (!this.aides.origine || this.electronique.abs); }
   get tc() { return this.aides.antipatinage && !this.ennuis.motricite && (!this.aides.origine || this.electronique.tc); }
-  private get anticabrage() { return this.aides.antipatinage && !this.ennuis.motricite && (!this.aides.origine || this.electronique.cabrage); }
+  private get anticabrage() { return this.aides.cabrage && !this.ennuis.motricite && (!this.aides.origine || this.electronique.cabrage); }
   /** Même principe qu'en voiture (`Voiture.mordant`) : lancé sur sol sec et plat, le levier à fond ne bloque pas ; il faut le relâcher en ralentissant. */
   private get mordant(): readonly [number, number] {
     const f = this.fiche, k = lisse(16, 30, Math.abs(this.u)); if (!k) return [1, 1];
@@ -222,7 +228,8 @@ export class Moto implements Vehicule {
     if (r < 1 || r > this.fiche.rapports.length) return;
     if (sens < 0 && this.roueAr * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
     this.rapport = r;
-    this.coupure = (sens > 0 ? 0.09 : 0.14) + this.ennuis.passage; this.descend = sens < 0;
+    // Roue en l'air, un passage éclair : le couple revient avant qu'elle ne retombe.
+    this.coupure = (sens > 0 ? (this.tenueRoue > 0 ? 0.045 : 0.09) : 0.14) + this.ennuis.passage; this.descend = sens < 0;
   }
 
   tomber(raison: string) {
@@ -394,7 +401,7 @@ export class Moto implements Vehicule {
     // --- Hauteur et tangage : cabrage, appui aéro et roue arrière qui décolle en découlent
     const appui = f.appuiAero ? 0.5 * air * f.appuiAero * this.u * Math.abs(this.u) : 0;
     const hAv = this.y - this.solAv.hauteur, hAr = this.y - this.solAr.hauteur;
-    const poids = cmd.poids * f.pilote * 0.25 * G;
+    const poids = cmd.poids * f.pilote * 0.25 * G; this.appuiPilote = cmd.poids;
     const coupleAppui = appui * (0.45 * bras.ar - 0.55 * bras.av);
     // Coup d'embrayage et rappel du pilote : ils lèvent la roue, d'autant plus fort que la moto est puissante, et de moins en moins avec la vitesse.
     // Rien ne tient l'angle : tant qu'on insiste ça monte, jusqu'à passer derrière le point d'équilibre ; quand on relâche ça redescend.
@@ -538,23 +545,24 @@ export class Moto implements Vehicule {
     const demult = this.demult(this.rapport);
     const entree = this.roueAr * demult;
 
-    // Roue levée aux gaz : la boîte automatique garde le rapport, le temps de doser et de la relever. Un passage la reposerait.
-    this.tenueRoue = !this.anticabrage && this.chargeAv <= 0 && this.tangage - this.penteLong > 0.1 ? 1.5 : this.tenueRoue - dt;
-    const roueLevee = this.tenueRoue > 0 && entree * RPM < f.rupteur;
+    // Roue levée aux gaz : la boîte automatique garde le rapport le temps de doser, mais passe le suivant avant le rupteur, comme un pilote.
+    this.tenueRoue = this.chargeAv <= 0 && this.tangage - this.penteLong > 0.1 ? 1.5 : this.tenueRoue - dt;
+    const roueLevee = this.tenueRoue > 0, boutLevee = roueLevee && Math.max(this.tours, entree * RPM) > f.ralenti + 0.93 * (f.rupteur - f.ralenti);
+    if (boutLevee && this.aides.boiteAuto && !this.recul && this.coupure <= 0 && this.attente <= 0 && this.rapport < f.rapports.length) { this.passer(1); this.attente = 0.4; this.boite.tenir(); }
     if (this.aides.boiteAuto && !this.recul && f.rapports.length > 1 && this.coupure <= 0 && this.attente <= 0 && !roueLevee) {
       const sens = this.boite.choisir({
         // En wheeling, on tient le rapport : passer la vitesse ferait retomber la roue.
-        regime: entree * RPM, rapport: this.rapport, demult: (r) => this.demult(r), gaz: cmd.poids < -0.3 ? 1 : cmd.gaz, frein: cmd.freinAvant,
+        regime: entree * RPM, rapport: this.rapport, demult: (r) => this.demult(r), gaz: cmd.poids < FIGURE ? 1 : cmd.gaz, frein: cmd.freinAvant,
         accelLat: this.u * this.lacet, pente: this.penteLong, accel: this.accelLong, patine: this.roueAr * f.rayonArriere - this.u > Math.max(2.5, 0.06 * Math.abs(this.u)),
       }, f, this.aides.modeBoite, dt + this.dtBoite);
       this.dtBoite = 0;
       if (sens) { this.passer(sens); this.attente = this.aides.modeBoite === "sport" ? 0.22 : sens > 0 ? 0.42 : 0.3; }
       // Bout du rapport : dès que le suivant pousse plus fort à la roue, on le passe, même loin du rupteur (moteurs qui s'essoufflent, vitesse maxi).
-      else if (cmd.gaz > 0.9 && cmd.poids > -0.3 && this.aides.modeBoite !== "eco" && this.rapport < f.rapports.length && Math.abs(this.roulis) < 0.4 && this.suivantMieux(entree * RPM)) { this.passer(1); this.attente = 0.5; }
+      else if (cmd.gaz > 0.9 && cmd.poids > FIGURE && this.aides.modeBoite !== "eco" && this.rapport < f.rapports.length && Math.abs(this.roulis) < 0.4 && this.suivantMieux(entree * RPM)) { this.passer(1); this.attente = 0.5; }
     } else this.dtBoite += dt;
 
     this.burn = Math.abs(this.u) < 3 && cmd.gaz > 0.3 && cmd.freinAvant > 0.3;
-    const figure = cmd.poids < -0.3 && (this.tc || this.anticabrage);
+    const figure = cmd.poids < FIGURE && (this.tc || this.anticabrage);
     // Antipatinage : agit si la roue arrière patine ou si l'avant se lève trop.
     const tc = this.tc, anticabrage = this.anticabrage;
     // Modèle qui n'a pas l'aide, équilibre tenu : c'est le poignet du pilote qui rend la main si l'arrière bouge, plus tard et plus lentement que l'électronique. La roue avant, elle, se dose à la poignée : rien ne la retient.
@@ -658,7 +666,7 @@ export class Moto implements Vehicule {
     if (this.abs && this.u > 1.5) {
       const h = f.cgHauteur, a = f.empattement - f.cgArriere;
       // Stoppie assisté (poids vers l'avant) : le frein avant est dosé pour tenir l'angle au lieu d'interdire le lever.
-      const leve = cmd.poids > 0.3 ? borne(0.35 - 2.6 * (cabrage + 0.4 * cmd.poids) - 0.9 * this.tangageV, 0, 1)
+      const leve = cmd.poids > STOPPIE ? borne(0.35 - 2.6 * (cabrage + 0.4 * cmd.poids) - 0.9 * this.tangageV, 0, 1)
         : Math.max(borne((-cabrage - 0.075) * 7 - Math.max(-0.5, Math.min(0, this.tangageV + 0.1)) * 0.5, 0, 0.7),
           // L'antiblocage garde un peu de poids sur la roue arrière : c'est ce qui limite une vraie sportive à 1 g environ, pas ses pneus.
           borne((Math.max(0.05, 1 - (FREINAGE_ABS * h) / a) - this.chargeAr / ((this.masse * G * a) / f.empattement)) * 8, 0, 0.6));
@@ -673,7 +681,7 @@ export class Moto implements Vehicule {
     } else {
       this.absActif = 0; this.modAbsAv = this.modAbsAr = 1;
       // Sans antiblocage, la roue peut bloquer. Mais dès que l'arrière se soulève franchement, un pilote qui tient l'équilibre rend du levier : il ne passe pas par-dessus le guidon.
-      if (this.aides.origine && this.aides.equilibre && cmd.poids <= 0.3 && this.u > 1.5) av *= 1 - borne((-cabrage - 0.09) * 6 - Math.min(0, this.tangageV + 0.15) * 0.7, 0, 0.92);
+      if (this.aides.origine && this.aides.equilibre && cmd.poids <= STOPPIE && this.u > 1.5) av *= 1 - borne((-cabrage - 0.09) * 6 - Math.min(0, this.tangageV + 0.15) * 0.7, 0, 0.92);
     }
 
     // Roue avant serrée contre le moteur après un gros choc : elle frotte de plus en plus avec la vitesse. Presque rien au pas : même la plus petite moto repart toujours.

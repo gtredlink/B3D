@@ -23,7 +23,7 @@ export interface ComplementExplo {
 }
 const tirer = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123; return s - Math.floor(s); };
 const DEMI_TP = 1.5, AIRES = [{ prof: 12.5, plat: 22, biseau: 12, dec: 7.5 }, { prof: 11.4, plat: 20, biseau: 12, dec: 8 }, { prof: 5.6, plat: 12, biseau: 7, dec: 3.4 }];
-const BRIQUES = [0xb9694f, 0xa9583f, 0xc47c5e, 0x9c5442, 0xc98f6e], CLAIRS = [0xe9dcc2, 0xdccbb0, 0xe4e0d6, 0xd2d7da, 0xead9c0], PIERRES = [0xe6ddc8, 0xd9d2c2, 0xdfe1e2, 0xd8b9a0, 0xc99a80], TUILES = [0xa34a36, 0x8f4434, 0x4d5661, 0x59626d, 0x6a4a40], CULTURES: [number, number, number][] = [[0.47, 0.60, 0.29], [0.55, 0.66, 0.33], [0.55, 0.45, 0.33], [0.62, 0.52, 0.38], [0.42, 0.56, 0.27], [0.72, 0.66, 0.42], [0.50, 0.63, 0.35]];
+const BRIQUES = [0xb9694f, 0xa9583f, 0xc47c5e, 0x9c5442, 0xc98f6e], CLAIRS = [0xe9dcc2, 0xdccbb0, 0xe4e0d6, 0xd2d7da, 0xead9c0], PIERRES = [0xe6ddc8, 0xd9d2c2, 0xdfe1e2, 0xd8b9a0, 0xc99a80], TUILES = [0xa34a36, 0x8f4434, 0x4d5661, 0x59626d, 0x6a4a40], CULTURES: [number, number, number][] = [[0.20, 0.35, 0.085], [0.25, 0.40, 0.10], [0.27, 0.19, 0.11], [0.29, 0.31, 0.12], [0.16, 0.30, 0.07], [0.23, 0.36, 0.09], [0.21, 0.38, 0.11]];
 
 /** `cible` : la seule tuile construite, les huit autour ne servant qu'au sol et aux raccords. */
 export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, TuileReelle>, cible?: string): Generator<void, DonneesMonde> {
@@ -60,10 +60,10 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
 
   // ----- Nœuds et routes -----
   const noeuds: NoeudMonde[] = [], rang = new Map<string, number>(), nbBras = new Map<number, number>();
-  for (const [cle, t] of tuiles) { const o = coin(cle); for (const [id, x, z, y, r, anneau, feux, nom, bras] of t.noeuds) {
+  for (const [cle, t] of tuiles) { const o = coin(cle); for (const [id, x, z, y, r, anneau, feux, nom, bras, px, pz] of t.noeuds) {
     if (rang.has(id)) continue; // couture décrite des deux côtés
-    const i = noeuds.length, nd: NoeudMonde = { id: i, x: o.x + x / 100, z: o.z + z / 100, y: y / 100, nom: t.noms[nom], rayon: r / 10, ...(oC && { cle: id, voisin: cle !== cible }) }; rang.set(id, i); nbBras.set(i, bras);
-    if (anneau) { const m = anneau / 10; nd.giratoire = { rIlot: Math.max(3, m - 3.6), rExt: Math.max(m + 3.8, 10) }; } else if (bras < 3) { nd.voie = "passage"; nd.rayon = bras === 1 && (oC || Math.max(Math.abs(nd.x), Math.abs(nd.z)) < D / 2 - 5) ? 7 : 0; }
+    const i = noeuds.length, nd: NoeudMonde = { id: i, x: o.x + x / 100, z: o.z + z / 100, y: y / 100, nom: t.noms[nom], rayon: r / 10, ...((px || pz) && { pente: [(px ?? 0) / 1e4, (pz ?? 0) / 1e4] as [number, number] }), ...(oC && { cle: id, voisin: cle !== cible }) }; rang.set(id, i); nbBras.set(i, bras);
+    if (anneau) { const m = anneau / 10; nd.giratoire = { rIlot: Math.max(3, m - 3.6), rExt: Math.max(m + 3.8, 10) }; } else if (bras < 3 || !r) { nd.voie = "passage"; nd.rayon = bras === 1 && (oC || Math.max(Math.abs(nd.x), Math.abs(nd.z)) < D / 2 - 5) ? 7 : 0; }
     if (feux) nd.feux = { decalage: oC ? Math.floor(H(nd.x, nd.z) * 42) : (i * 11.3) % 42, groupes: {} }; noeuds.push(nd);
   } }
   /** La limitation qu'un panneau sait montrer, la plus proche de celle relevée. */
@@ -139,7 +139,7 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
   const lieux = oC ? [...tuiles].flatMap(([k, t]) => { const o = coin(k); return (t.lieux ?? []).map(([nom, x, z, rang]) => ({ nom, x: o.x + x, z: o.z + z, rang })); }) : index.lieux, zoneEn = (x: number, z: number) => { let n = index.nom, v = Infinity; for (const l of lieux) { const d = Math.hypot(l.x - x, l.z - z) * (l.nom === index.nom ? 0.6 : 1); if (l.rang === 1 && d < v) { v = d; n = l.nom; } } return n; };
   const PARCELLE = 190, couleurChamp = (x: number, z: number) => { // parcelles : pavage de Voronoï étiré
     x += gx; z += gz; const u = (x * 0.94 + z * 0.34) / PARCELLE, w = (z * 0.94 - x * 0.34) / (PARCELLE * 1.7), i = Math.floor(u), j = Math.floor(w); let d = Infinity, k = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = Math.abs(i + a + hash(i + a, j + b) - u) + Math.abs(j + b + hash(j + b, i + a) - w); if (q < d) { d = q; k = hash(i + a + 0.5, j + b + 0.5); } } return CULTURES[Math.floor(k * CULTURES.length)]; };
-  const couleurSol = (x: number, z: number): [number, number, number] => { const c = codeSol(x, z), v = (hash(Math.round((x + gx) / 5), Math.round((z + gz) / 5)) - 0.5) * 0.03, b: readonly number[] = c === codes.champ ? couleurChamp(x, z) : c === codes.jardin ? [0.47, 0.59, 0.33] : c === codes.dense ? [0.62, 0.60, 0.56] : c === codes.eau ? [0.33, 0.36, 0.28] : [0.33, 0.47, 0.25]; return [b[0] + v, b[1] + v, b[2] + v]; };
+  const couleurSol = (x: number, z: number): [number, number, number] => { const c = codeSol(x, z), v = (hash(Math.round((x + gx) / 5), Math.round((z + gz) / 5)) - 0.5) * 0.03, b: readonly number[] = c === codes.champ ? couleurChamp(x, z) : c === codes.jardin ? [0.20, 0.36, 0.09] : c === codes.dense ? [0.36, 0.34, 0.30] : c === codes.eau ? [0.12, 0.14, 0.09] : [0.12, 0.22, 0.06]; return [b[0] + v, b[1] + v, b[2] + v]; };
   const lireBiome = (x: number, z: number): Biome => { const c = codeSol(x, z); return c === codes.eau ? "mer" : c === codes.bois || c === codes.haie ? "foret" : "plaine"; };
   const c0 = (oC ? lieux.filter((l) => l.rang === 1).sort((a, b) => Math.hypot(a.x - oC.x - 500, a.z - oC.z - 500) - Math.hypot(b.x - oC.x - 500, b.z - oC.z - 500))[0] : lieux.find((l) => l.nom === index.nom)) ?? { x: 0, z: 0 };
   const explo: ComplementExplo = { sources: index.sources, centre: { x: c0.x, z: c0.z, nom: ("nom" in c0 && c0.nom) || index.nom }, eaux: oC ? eaux.filter((e) => e.cle === cible) : eaux, niveauEau, zoneEn, couleurSol, dansBatiment };

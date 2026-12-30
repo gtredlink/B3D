@@ -5,6 +5,7 @@
  * Tirages à part (graine dérivée) : ni les routes, ni les lieux, ni le semis d'arbres existant n'en dépendent.
  * Repère d'un terrain : x s'éloigne de la route depuis le bord de la chaussée, z la longe.
  */
+import { sableEn } from "./carte/rivages.ts";
 import { EMPRISES_CAMPAGNE } from "./carte/reperesCampagne.ts";
 import type { Obstacle } from "./chocs.ts";
 import { centreObstacle } from "./chocs.ts";
@@ -179,7 +180,10 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
   /** Profondeur dans le massif : contour lobé, 0 en lisière, 1 au cœur, négatif dehors. */
   const profondeur = (m: Massif, x: number, z: number) => { const dx = x - m.x, dz = z - m.z, a = Math.atan2(dz, dx), [p, q, s] = m.phases; return 1 - Math.hypot(dx, dz) / ((m.r / 1.4) * (1 + 0.2 * Math.sin(2 * a + p) + 0.12 * Math.sin(3 * a + q) + 0.07 * Math.sin(7 * a + s))); };
   const RES = { m: null as unknown as Massif, k: 0 };
-  const foret = (x: number, z: number) => { RES.k = 0; for (const m of grilleM.get(caseM(x, z)) ?? []) { const k = profondeur(m, x, z); if (k > RES.k) { RES.m = m; RES.k = k; } } return RES.k > 0 ? RES : null; };
+  const plages = d.lieux.filter((l) => l.anse);
+  /** Ni arbre ni litière sur le sable et sa rive. */
+  const greve = (x: number, z: number) => sableEn(plages, x, z, 5) > 0;
+  const foret = (x: number, z: number) => { RES.k = 0; if (greve(x, z)) return null; for (const m of grilleM.get(caseM(x, z)) ?? []) { const k = profondeur(m, x, z); if (k > RES.k) { RES.m = m; RES.k = k; } } return RES.k > 0 ? RES : null; };
   // Champs autour des habitations, une fois les forêts connues
   const cote = (c: number) => c + (h2() < 0.5 ? 0 : Math.PI / 2), h2 = alea(d.graine * 60013 + 0xc4a3), champs = semerChamps(carte, {
     h: h2, graine: d.graine * 7331 + 0x51ab, poses: MONDES_PRETS.some((m) => m.id === d.id && m.graine === d.graine) ? CHAMPS_POSES[d.id] ?? null : null, reseau, facette, foret: (x, z) => foret(x, z) !== null, sites: [
@@ -219,7 +223,7 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
         if (bon) for (const o of e.pts) { const D = (o.x - x) ** 2 + (o.z - z) ** 2, R = arbre ? o.recul : o.recul - 3; if (D < R * R) { bon = false; break; } }
         if (!bon || bord(x, z) < (arbre ? 13 : 10)) continue;
         const ch = reseau.pres(x, z); if (ch && ch.hors < (arbre ? 2.2 : 1.4)) continue;
-        const y = facette(x, z); if (y < 3.4) continue;
+        const y = facette(x, z); if (y < 3.4 || greve(x, z)) continue;
         if (!arbre) { if (p.nb < 260) { p.buissons.set([x, y - 0.1, z, 0.55 + 0.75 * b, c], p.nb++ * 5); } if (k < 0.12 && p.nl < 120) p.lisiere.set([x, z], p.nl++ * 2); continue; }
         let gene = false; for (let i = -1; i <= 1 && !gene; i++) for (let w = -1; w <= 1; w++) { const v = carte.plante?.(Math.floor(x / 48) + i, Math.floor(z / 48) + w); if (v && (v.x - x) ** 2 + (v.z - z) ** 2 < 16) { gene = true; break; } } if (gene) continue;
         const rang = c < m.part ? 0 : 1, ech = (0.62 + 0.5 * b) * (0.72 + 0.28 * Math.min(1, k * 5)) * (rang === 0 && m.essences[0] === "sapin" ? 1.3 : 1);

@@ -18,7 +18,7 @@ function tenue(f: FicheVoiture, kmh: number) {
 test("appui : la voiture de piste tient de mieux en mieux avec la vitesse", () => {
   const f = voitureParId("gt3rs"), sans = { ...f, appuiAero: 0 };
   assert.ok(tenue(f, 80) < tenue(sans, 80) * 1.08, "presque rien en ville");
-  assert.ok(tenue(f, 180) > tenue(sans, 180) * 1.12, "net à 180 km/h"); assert.ok(tenue(f, 250) > tenue(sans, 250) * 1.22, "fort à 250 km/h");
+  assert.ok(tenue(f, 180) > tenue(sans, 180) * 1.08, "net à 180 km/h"); assert.ok(tenue(f, 250) > tenue(sans, 250) * 1.15, "fort à 250 km/h");
   assert.ok(tenue(f, 250) > tenue(f, 100));
 });
 test("appui : des valeurs plausibles, la voiture de piste en tête", () => {

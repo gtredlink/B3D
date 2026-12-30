@@ -15,7 +15,7 @@ import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
 import { electroniqueDe } from "./equipements.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
-import { effetGlissade, effetTemperature, forcePneu, tenueMouillee, type Effort } from "./pneu.ts";
+import { effetGlissade, effetTemperature, forcePneu, S_SOMMET, tenueMouillee, type Effort } from "./pneu.ts";
 import { COMMANDES_NEUTRES, PAS, type Commandes, type Contact, type LecteurSol, type Sol, type Vehicule } from "./vehicule.ts";
 
 const RPM = 60 / (2 * Math.PI);
@@ -164,7 +164,7 @@ export class Voiture implements Vehicule {
   }
   get freinTenable(): readonly [number, number] {
     const f = this.fiche, part = (a: number, p: typeof f.pneuAvant, couple: number, temp: number) => {
-      const r = this.roues[a], s = this.roues[a + 1], mu = p.mu * (p.long ?? 1) * Math.min(this.tenueSol(r), this.tenueSol(s)) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp);
+      const r = this.roues[a], s = this.roues[a + 1], mu = p.mu * (p.long ?? 1) * Math.min(this.tenueSol(r), this.tenueSol(s)) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp, p.temperature);
       return couple > 0 ? (0.96 * mu * Math.min(r.charge, s.charge) * f.rayonRoue) / (couple * this.entretien.frein) : 1;
     }, tout = borne(Math.min(part(0, f.pneuAvant, f.freinAvant, this.tempAv), part(2, f.pneuArriere, f.freinArriere, this.tempAr)), 0.05, 1);
     return [tout, tout];
@@ -179,7 +179,7 @@ export class Voiture implements Vehicule {
   /** Angle entre la direction du nez et la trajectoire. */
   /** Ce que le sol offre à cette roue : l'avantage des tout-terrain ne vaut que sur sol meuble, celui des pneus pluie que sur route mouillée. */
   private tenueSol(r: Voiture["roues"][number]) {
-    const f = this.fiche, s = r.sol; if (s.eau) return s.mu * (1 - this.ennuis.pluie) * tenueMouillee(r.avant ? f.pneuAvant : f.pneuArriere, r.stat, this.u);
+    const f = this.fiche, s = r.sol; if (s.eau) return s.mu * (1 - this.ennuis.pluie) * (this.entretien.mouille ?? 1) * tenueMouillee(r.avant ? f.pneuAvant : f.pneuArriere, r.stat, this.u);
     return f.adherenceTerre && s.mu < 0.85 && s.roulement > 0.025 ? melange(s.mu, 0.90, f.adherenceTerre) : s.mu;
   }
   /** Voiture qu'on peut faire glisser de l'arrière à l'accélérateur : roues arrière motrices, antipatinage coupé. */
@@ -373,7 +373,7 @@ export class Voiture implements Vehicule {
       // Roue voilée : moins d'adhérence. Roue arrachée : le moyeu racle le sol.
       const idx = this.roues.indexOf(r), plat = this.ennuis.plat, usure = this.degats?.roues[idx] ?? 0, etatRoue = usure >= 0.98 ? 0.38 : 1 - 0.22 * usure;
       r.effort = forcePneu(p, r.charge, r.glis + lent * g, r.derive + lent * lat, carrossage,
-        muSol * etatRoue * tenueAPlat(plat, idx) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp) * effetGlissade(Math.hypot(g, lat)));
+        muSol * etatRoue * tenueAPlat(plat, idx) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp, p.temperature) * effetGlissade(Math.hypot(g, lat)));
       if (!r.avant) r.effort.fy *= delest;
       const enLigne = r.effort.fx * this.u > 0 ? p.motricite ?? p.long : p.long; if (enLigne) r.effort.fx *= enLigne;
       const { fx, fy } = r.effort, X = fx * cd - fy * sd, Y = fx * sd + fy * cd;
@@ -388,7 +388,7 @@ export class Voiture implements Vehicule {
         r.surArete = true;
       } else r.surArete = false;
       sx += X + bx; sy += Y + by; mz += r.a * (Y + by) - r.l * (X + bx); mroul -= r.charge * r.l; mtang += r.charge * r.a; charge += r.charge;
-      resist += r.charge * (r.sol.roulement + enfonce * lisse(0.045, 0.075, r.sol.roulement) * (r.sol.gras ? 0.35 : 1) + labour * (r.sol.profond ?? 0) + (usure >= 0.98 ? 0.3 : usure > 0.25 ? 0.09 * usure : 0) + traineAPlat(plat, idx));
+      resist += r.charge * (Math.max(0.004, r.sol.roulement + (f.roulementPneus ?? 0)) + enfonce * lisse(0.045, 0.075, r.sol.roulement) * (r.sol.gras ? 0.35 : 1) + labour * (r.sol.profond ?? 0) + (usure >= 0.98 ? 0.3 : usure > 0.25 ? 0.09 * usure : 0) + traineAPlat(plat, idx));
       const dT = ((Math.abs(fx * g) + Math.abs(fy * lat) + 0.006 * r.charge * this.vitesse) / (9000 * this.ech) - (temp - 20) * (0.0015 + 0.0001 * this.vitesse)) * dt / 2;
       if (r.avant) dTempAv += dT; else dTempAr += dT;
     }
@@ -477,6 +477,13 @@ export class Voiture implements Vehicule {
       const g = this.u > 3 ? this.glissade : 0;
       cible = cible * max + (Math.abs(g) > 0.05 ? (g - 0.05 * Math.sign(g)) * 0.85 : 0);
     } else cible *= max;
+    // Voiture en travers : la route arrive de biais sur les roues avant, et c'est de cette direction-là qu'il faut partir pour qu'elles mordent.
+    if (this.u > 3 && Math.abs(this.glissade) > 0.08) {
+      const p = f.pneuAvant, vers = Math.atan2(this.v + this.lacet * (f.empattement - f.cgArriere), this.u), part = lisse(0.08, 0.2, Math.abs(this.glissade));
+      // Aide à l'équilibre : jamais plus de dérive que le pneu avant n'en encaisse. Sans elle, la chasse ramène seule une partie du volant vers la trajectoire, comme une direction qu'on laisse filer.
+      if (this.aides.equilibre) { const utile = Math.atan((S_SOMMET * p.mu * this.aides.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]))) / p.derive); cible = melange(cible, borne(cible, vers - utile, vers + utile), part); }
+      else cible += 0.6 * vers * part;
+    }
     // Pneu à plat : la voiture tire du côté qui traîne, surtout à l'avant.
     const p = this.ennuis.plat, tirePlat = p ? (p.roue % 2 ? 1 : -1) * p.mou * (p.roue < 2 ? 0.022 : 0.008) * lisse(1, 8, u) : 0;
     cible = borne(cible + (this.degats ? this.degats.tirage * 0.14 : 0) + tirePlat, -f.braquage, f.braquage);
@@ -497,18 +504,23 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.entretien.adherence * this.tenueSol(this.roues[2]);
     const max = (mu * G * this.charge * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + this.sousVirage * this.u * this.u), -max, max);
     this.lacetSuivi = suivi + (voulu - suivi) * Math.min(1, dt / RETARD_LACET);
-    const ecart = this.lacet - borne(this.lacet, Math.min(voulu, this.lacetSuivi), Math.max(voulu, this.lacetSuivi)), survire = Math.abs(ecart) > 0.06 && ecart * this.lacet > 0;
-    const sousvire = !survire && Math.abs(voulu) > 0.12 && ecart * voulu < 0 && Math.abs(ecart) > 0.05 + 0.22 * Math.abs(voulu) ? Math.abs(ecart) - 0.05 - 0.22 * Math.abs(voulu) : 0;
-    const glisse = Math.max(0, Math.abs(this.glissade) - 0.09);
-    if (sousvire > 0 && glisse < 0.05) {
+    const ecart = this.lacet - borne(this.lacet, Math.min(voulu, this.lacetSuivi), Math.max(voulu, this.lacetSuivi));
+    // Un écart de lacet seul ne prouve rien : en entrée de virage sur les freins ou volant qui se rouvre, la voiture pivote sainement. Il faut aussi que l'essieu fautif ait mangé sa réserve.
+    // Ce que le patinage prend au pneu regarde l'antipatinage ; un arrière retenu par les freins ou la récupération compte à moitié.
+    const pris = ({ derive, glis, effort: e }: Roue) => { const t = Math.abs(e.fy) / Math.max(1, Math.hypot(e.fx, e.fy)); return Math.sign(derive) * e.usage * (glis > 0 ? t : 0.5 + 0.5 * t); };
+    const reserve = (i: number) => { const g = this.roues[i], d = this.roues[i + 1]; return melange(pris(g), pris(d), d.charge / Math.max(1, g.charge + d.charge)); };
+    const arriere = reserve(2), avant = reserve(0), part = lisse(0.66, 0.94, Math.abs(arriere) + 1.6 * borne(Math.abs(ecart) - 0.1, 0, 0.4));
+    const lourd = this.ech * Math.max(1, f.masse / (1700 * this.ech)), survire = ecart * this.lacet > 0 ? Math.max(0, Math.abs(ecart) - 0.06) * part : 0, glisse = Math.max(0, Math.abs(arriere) - 0.92);
+    const sousvire = survire + glisse === 0 && Math.abs(voulu) > 0.12 && ecart * voulu < 0 ? Math.max(0, Math.abs(ecart) - 0.05 - 0.22 * Math.abs(voulu)) * lisse(1, 1.25, Math.abs(avant)) : 0;
+    if (sousvire > 0) {
       const force = borne(sousvire * 5000, 0, 900) * this.ech;
       this.roues[voulu > 0 ? 3 : 2].frein = force; this.stabActive = borne(force / (600 * this.ech), 0, 1); return;
     }
-    if (!survire && glisse === 0) return;
-    const force = borne((survire ? Math.abs(ecart) - 0.06 : 0) * 6000 + glisse * 9000, 0, 1700) * this.ech;
-    // Lacet vers la droite trop fort : on freine la roue avant gauche, et inversement.
-    this.roues[(survire ? ecart : -this.glissade) > 0 ? 0 : 1].frein = force;
-    this.stabActive = borne(force / (900 * this.ech), 0, 1);
+    if (survire + glisse === 0) return;
+    const force = borne(survire * 6000 + glisse * 1100, 0, 1700 + 2600 * lisse(0.12, 0.35, Math.abs(ecart))) * lourd;
+    // L'arrière part vers la gauche (voiture qui pivote à droite) : on freine la roue avant gauche, et inversement.
+    this.roues[(survire > 0 ? ecart : -arriere) > 0 ? 0 : 1].frein = force;
+    this.stabActive = borne(force / (900 * lourd), 0, 1);
   }
 
   /** Ce qui empêche le mode électrique en ce moment ; vide s'il est possible. */
@@ -646,7 +658,7 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     const coefFm = f.freinMoteur ?? 1;
     // Électriques et hybrides : ralentissement choisi par le conducteur, ramené à l'arbre du moteur. Il lâche si les roues motrices glissent.
     const e = this.energie, fuite = e ? Math.min(...this.roues.map((r) => (r.avant ? trans === "propulsion" : trans === "traction") ? 0 : r.glis)) : 0;
-    const retenue = e && demult ? (vide || this.rapport === 0 ? 0 : e.retenir(this.u, cmd.gaz, m, 1 - Math.max(0, -fuite - 0.05) * 14, dt)) * m * f.rayonRoue / (Math.abs(demult) * 0.92 * (f.rendement ?? 1)) : 0;
+    const retenue = e && demult ? (vide || this.rapport === 0 ? 0 : e.retenir(this.u, cmd.gaz, m, 1 - Math.max(0, -fuite - 0.05) * 14, dt)) * Math.max(0, 1 - 1.67 * (1 - Math.min(1, this.coupeEsp))) * m * f.rayonRoue / (Math.abs(demult) * 0.92 * (f.rendement ?? 1)) : 0;
     const pertes = e ? retenue : sansEmbrayage
       ? (gaz < 0.05 && this.u > 2 && !vide ? 28 * coefFm : 0)
       : (14 + 0.0055 * t) * coefFm;

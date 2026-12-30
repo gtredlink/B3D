@@ -285,9 +285,9 @@ export class ModeleMoto {
   private poser(m: Moto, vueCasque: boolean) {
     const G = this.g, custom = G.genre === "custom", scooter = Boolean(G.scooter);
     const cote = Math.min(1, Math.max(-1, m.decalagePilote / 0.045)), couche = Math.min(1, m.vitesse / 55);
-    const bassin = new THREE.Vector3(cote * (custom || scooter ? 0.08 : 0.10), G.bassin[0], G.bassin[1]);
+    const bassin = new THREE.Vector3(cote * (custom || scooter ? 0.08 : 0.10), G.bassin[0], G.bassin[1] - m.appuiPilote * (m.appuiPilote < 0 ? 0.1 : 0.05));
     this.buste.position.copy(bassin);
-    const L = this.inclinaison + couche * G.couche, sl = Math.sin(L), cl = Math.cos(L);
+    const L = this.inclinaison + couche * G.couche + Math.max(0, m.appuiPilote) * 0.16 - Math.min(0, m.appuiPilote) * 0.05, sl = Math.sin(L), cl = Math.cos(L);
     this.buste.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V([-1, 0, 0]), V([0, sl, cl]), V([0, cl, -sl])));
     this.buste.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V([0, 0, -1]), cote * 0.12));
     this.racine.updateMatrixWorld(true);

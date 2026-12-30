@@ -25,6 +25,44 @@ function phareS16(m: Ca["m"], t: Ca["t"], c: Ca["c"], carene: Ca["carene"]) {
   return { x0, x1, bas, haut };
 }
 
+/** Teinte propre aux joints de bouclier relevés sur un modèle : `jointsBoucliers` les reconnaît. */
+export const JOINT_RELEVE = 0x08090c;
+/**
+ * Joint de bouclier sans relevé (ou dont le relevé finit en pleine tôle) : un trait fin de l'arche au bord de l'optique qui tourne sur l'aile.
+ * Une optique qui ne tourne pas sur l'aile n'en reçoit pas : un joint ne s'arrête jamais au milieu de la tôle.
+ */
+export function jointsBoucliers(ca: Ca) {
+  const { so, t, c, carene, m, couleur } = ca, outil = new Outils(ca, null);
+  if (t.corps === "barquette") return;
+  const releve = !!portraitDe(m)?.bouclier;
+  for (const [roue, sens, mat] of [[carene.p.roues[0], -1, M.PHARE], [carene.p.roues[1], 1, M.FEU]] as const) {
+    // Point de l'optique le plus proche de la roue, sur l'aile.
+    const w = so.v;
+    if (releve) { // Le trait relevé reste si une garniture ou une optique en cache le bout ; sinon il est effacé.
+      const trait: number[] = []; let xMin = 9;
+      for (let k = 0, o = 0; k < so.nt; k++, o += 27) if (so.c[k] === JOINT_RELEVE && so.m[k] === M.PLASTIQUE && sens * w[o + 2] > sens * roue.z) { trait.push(k); xMin = Math.min(xMin, w[o], w[o + 9], w[o + 18]); }
+      if (!trait.length || xMin > m.l * 0.385) continue;
+      for (const k of trait) { so.m[k] = M.PEINTURE; so.c[k] = couleur; }
+    }
+    let dz = 1e9, yo = 0;
+    for (let k = 0, o = 0; k < so.nt; k++, o += 27) {
+      if (so.m[k] !== mat && so.m[k] !== M.CLIGNO) continue;
+      for (let s = o; s < o + 27; s += 9) {
+        const d = sens * (w[s + 2] - roue.z), y = w[s + 1];
+        if (d < dz && d > roue.arche * 0.5 && w[s] > m.l * 0.40 && y > roue.r + roue.arche * 0.4 && y < carene.haut(w[s + 2]) - 0.02) { dz = d; yo = y; }
+      }
+    }
+    if (dz > roue.arche + 0.34) continue;
+    // Départ sur l'arche, plus bas que l'optique ou à sa hauteur.
+    const a = Math.max(0.35, Math.min(1.05, Math.asin(Math.min(1, (yo - 0.04 - roue.r) / roue.arche)))), d0 = Math.cos(a) * (roue.arche + 0.012), y0 = roue.r + Math.sin(a) * (roue.arche + 0.012);
+    if (dz - d0 < 0.03) continue;
+    // Taillé dans la tôle : un ruban posé s'y enfoncerait par endroits.
+    const l = Math.hypot(dz - d0, yo - y0), ux = (-(yo - y0) / l) * 0.0032, uy = ((dz - d0) / l) * 0.0032, f = dz + 0.01;
+    const D = (d: number) => roue.z + sens * d - c.zAv, trait: [number, number][] = [[D(d0 + ux), y0 + uy], [D(f + ux), yo + uy], [D(f - ux), yo - uy], [D(d0 - ux), y0 - uy]];
+    outil.flanc(-1, sens < 0 ? trait : trait.reverse(), M.PLASTIQUE, 0x08090b);
+  }
+}
+
 /** Optiques, calandre et prises d'air d'une face (sens = -1 avant, 1 arrière) en maillages 3D galbés. À appeler avant la symétrie. */
 /** Face électrique lisse, sans calandre. */
 const NEZ_ELEC = new Set(["electrique", "eclair_sr", "eclair_y", "foudre_x", "plaid", "taxi_elec"]);
@@ -181,11 +219,46 @@ export function faces(ca: Caisse) {
     }
   };
 
-  /** Plaque européenne nette avec bande bleue à gauche (côté x < 0 ajouté après miroir ? Non, bande bleue côté extérieur droit/gauche discrète). */
+  /** Cote z de la tôle réellement maillée au point (x, y) d'une face, au plus près de la surface calculée ; NaN hors de toute facette. */
+  const toleEn = (sens: number, x: number, y: number) => {
+    const w = so.v, z0 = carene.surFace(sens, x, y, new THREE.Vector3()).z;
+    let z = NaN;
+    for (let t = 0, o = 0; t < so.nt; t++, o += 27) {
+      if (so.m[t] === M.VIDE || Math.abs(w[o + 2] - z0) > 0.6) continue;
+      const ax = w[o] - x, ay = w[o + 1] - y, bx = w[o + 9] - x, by = w[o + 10] - y, cx = w[o + 18] - x, cy = w[o + 19] - y;
+      const a = bx * cy - by * cx, b = cx * ay - cy * ax, c2 = ax * by - ay * bx;
+      if ((a < 0 || b < 0 || c2 < 0) && (a > 0 || b > 0 || c2 > 0)) continue;
+      const d = a + b + c2; if (Math.abs(d) < 1e-9) continue;
+      const q = (a * w[o + 2] + b * w[o + 11] + c2 * w[o + 20]) / d;
+      if (Math.abs(q - z0) < 0.09 && !(sens * (q - z) <= 0)) z = q;
+    }
+    return z;
+  };
+  /** Plaque européenne posée contre la tôle maillée, tranche fermée jusqu'à elle ; bandes bleues aux deux bouts. */
   const plaque = (sens: number, cy: number, halfW: number, halfH: number, piece: number) => {
-    patch(sens, 0, halfW + 0.012, cy - halfH - 0.01, cy + halfH + 0.01, 0.010, M.PLASTIQUE, NOIR, piece, 3, 1);
-    patch(sens, 0, halfW, cy - halfH, cy + halfH, 0.015, M.PLASTIQUE, PLAQUE, piece, 3, 1);
-    patch(sens, halfW - 0.048, halfW - 0.004, cy - halfH + 0.003, cy + halfH - 0.003, 0.018, M.PLASTIQUE, BLEU_EU, piece, 1, 1);
+    const X = halfW + 0.012, Y = halfH + 0.01, nu = 4, base: [number, number][] = [];
+    for (let i = 0; i <= nu; i++) {
+      const x = Math.max(0.002, (X * i) / nu), zs = [cy - Y, cy, cy + Y].map((y) => { const z = toleEn(sens, x, y); return Number.isNaN(z) ? carene.surFace(sens, x, y, new THREE.Vector3()).z : z; });
+      const creux = Math.max(0, sens * (zs[1] - (zs[0] + zs[2]) / 2)); // tôle bombée : la plaque droite passe devant
+      base.push([zs[0] + sens * creux, zs[2] + sens * creux]);
+    }
+    const pt = (x: number, w: number, dep: number) => {
+      const f = Math.min(nu - 1e-6, (x / X) * nu), i = Math.floor(f), u = f - i, k = (w + 1) / 2;
+      const zb = base[i][0] + (base[i + 1][0] - base[i][0]) * u, zh = base[i][1] + (base[i + 1][1] - base[i][1]) * u, nx = -sens * ((base[i + 1][0] - base[i][0]) * nu) / X, ny = -sens * (zh - zb) / (2 * Y), l = Math.hypot(nx, ny, 1);
+      return [x + (nx / l) * dep * (x > 0 ? 1 : 0), cy + w * Y + (ny / l) * dep, zb + (zh - zb) * k + (sens / l) * dep, nx / l, ny / l, sens / l, 0, 0, 0];
+    };
+    const pan = (x0: number, x1: number, h: number, dep: number, coul: number, n: number) => {
+      for (let i = 0; i < n; i++) {
+        const a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n, A = pt(a, -h, dep), B = pt(b, -h, dep), C = pt(b, h, dep), D = pt(a, h, dep);
+        so.facette(A, B, C, M.PLASTIQUE, coul, piece); so.facette(A, C, D, M.PLASTIQUE, coul, piece);
+      }
+    };
+    const EP = 0.006, k = halfH / Y;
+    pan(0, X, 1, EP, NOIR, nu); pan(0, halfW, k, EP + 0.003, PLAQUE, nu); pan(halfW - 0.048, halfW - 0.004, k * 0.95, EP + 0.0055, BLEU_EU, 1);
+    // Tranche du support, jusque sous la tôle.
+    const joue = (a: number[], b: number[], c2: number[], d: number[], n: number[]) => { for (const q of [a, b, c2, d]) { q[3] = n[0]; q[4] = n[1]; q[5] = n[2]; } so.facette(a, b, c2, M.PLASTIQUE, NOIR, piece); so.facette(a, c2, d, M.PLASTIQUE, NOIR, piece); };
+    for (const h of [-1, 1]) for (let i = 0; i < nu; i++) { const a = (X * i) / nu, b = (X * (i + 1)) / nu; joue(pt(a, h, EP), pt(b, h, EP), pt(b, h, -0.012), pt(a, h, -0.012), [0, h, 0]); }
+    joue(pt(X, -1, EP), pt(X, 1, EP), pt(X, 1, -0.012), pt(X, -1, -0.012), [1, 0, 0]);
   };
 
   // Visage relevé sur la vraie voiture : il remplace toutes les formes génériques.

@@ -48,6 +48,8 @@ export interface InfoImpact {
   nx: number;
   nz: number;
   vn: number;
+  /** Vitesse le long de l'obstacle fixe, m/s ; nulle contre un usager. */
+  vt?: number;
   nom: string;
   usager?: Usager;
   /** Un mur aplatit toute la face touchée, un poteau s'enfonce en V. */
@@ -81,7 +83,7 @@ export function chocs(
   /** Frottement continu le long d'une surface (vitesse tangentielle en m/s). */
   onFrotti?: (vt: number, nom: string, forme?: InfoImpact["forme"]) => void,
 ): number {
-  const k = corpsDe(j); let pire = 0, nom = "", touche = false, px = j.x, pz = j.z, nx = 0, nz = 1;
+  const k = corpsDe(j); let pire = 0, vtPire = 0, nom = "", touche = false, px = j.x, pz = j.z, nx = 0, nz = 1;
   let usager: Usager | undefined, forme: InfoImpact["forme"];
   let frotti = 0, frottiNom = "", frottiForme: InfoImpact["forme"];
   const formeDe = (o: Obstacle): InfoImpact["forme"] => (o.forme === "segment" || o.forme === "boite" ? "mur" : o.r < 0.6 ? "poteau" : undefined);
@@ -89,7 +91,7 @@ export function chocs(
     touche = true;
     const vt = Math.abs(k.vx * c.nz - k.vz * c.nx);
     if (vt > frotti) { frotti = vt; frottiNom = n; frottiForme = f; }
-    if (vn > pire) { pire = vn; nom = n; px = c.px; pz = c.pz; nx = c.nx; nz = c.nz; usager = u; forme = f; }
+    if (vn > pire) { pire = vn; vtPire = u ? 0 : vt; nom = n; px = c.px; pz = c.pz; nx = c.nx; nz = c.nz; usager = u; forme = f; }
   };
   for (const o of trafic.usagers) {
     if (o.y !== undefined && Math.abs(o.y - j.y) > 2.5) continue; // sur le pont, ou dessous
@@ -107,7 +109,7 @@ export function chocs(
     if (perte >= 0) {
       const v = Math.hypot(vx, vz), lourd = (o as { casse?: { masse: number } }).casse!.masse > 8;
       // Une auto s'en tire avec une bosse, plus marquée si elle traverse vite une clôture ou son portail. À moto un vrai mât fait tomber, pas une balise souple.
-      noter(lourd ? (j.genre === "moto" ? Math.min(v, 14) : o.forme === "segment" ? Math.min(4.8, 2.7 + perte * 0.4 + v * 0.055) : Math.min(3.6, 2.6 + perte * 0.4)) : 0.5, o.nom, c, undefined, "poteau");
+      noter(lourd ? (j.genre === "moto" ? Math.min(v, Math.max(14, v * 0.65)) : o.forme === "segment" ? Math.min(4.8, 2.7 + perte * 0.4 + v * 0.055) : Math.min(3.6, 2.6 + perte * 0.4)) : 0.5, o.nom, c, undefined, "poteau");
       onFauche?.(o, vx, vz, v);
       continue;
     }
@@ -131,7 +133,7 @@ export function chocs(
   rendre(j, k);
   j.subirChoc(j.u - u0, j.v - v0, j.lacet - w0, pire);
   if (frotti > 1) onFrotti?.(frotti, frottiNom, frottiForme);
-  if (pire > 0.3) onImpact?.({ px, pz, nx, nz, vn: pire, nom, usager, forme });
+  if (pire > 0.3) onImpact?.({ px, pz, nx, nz, vn: pire, vt: vtPire, nom, usager, forme });
   // Les motos chutent sur choc fort ; les voitures encaissent et peuvent caler.
   if (j.genre === "moto" && pire > j.aides.chocs) j.tomber(`choc contre ${nom}`);
   return pire;

@@ -14,7 +14,7 @@ export const AIDE: readonly Rubrique[] = [
     "La liste des missions propose colis, taxi, bus et secours. Rendez-vous au départ indiqué et arrêtez-vous dans la balise.",
     "Vous pouvez prendre plusieurs missions ; le GPS suit celle que vous choisissez.",
     "Colis fragiles et passagers n'aiment ni les chocs ni les freinages brusques. Un gros colis demande un véhicule qui a la place.",
-    "Les épreuves, dans les missions, prêtent le véhicule et versent une prime par médaille.",
+    "Les épreuves, avec les missions, prêtent le véhicule et versent une prime par médaille.",
   ] },
   { titre: "Police et radars", actions: ["menu"], texte: [
     "En partie normale, l'onglet Partie active les radars fixes et la police, ensemble ou séparément, et les coupe quand vous voulez. Les deux coupés, il n'y a plus de permis à points.",
@@ -54,6 +54,12 @@ export const AIDE: readonly Rubrique[] = [
     "Un pneu usé à la corde ou un burn sans fin finit par éclater. Très rarement, un pneu crève tout seul.",
     "Arrêtez-vous vite : seul le pneu est à changer. En roulant à plat, la jante puis l'aile y passent.",
   ] },
+  { titre: "Choisir ses pneus", actions: ["garage"], texte: [
+    "Tous les garages vendent des pneus de voiture, du 4 saisons au slick, en trois gammes. Le jeu démonté reste au râtelier et se remonte pour le prix du montage.",
+    "Un pneu sportif accroche mieux une fois chaud, s'use plus vite et fait consommer un peu plus. L'éco fait l'inverse et freine moins bien sous la pluie.",
+    "Le premier prix se défend sur le sec et s'arrête bien plus long sur route mouillée. Des sculptures usées aggravent encore l'écart.",
+    "Slicks et pneus de pluie de course sont réservés à la piste : sur route, un contrôle coûte 135 €.",
+  ] },
   { titre: "Carburant et recharge", actions: [], texte: [
     "Arrêtez-vous à une pompe ou à une borne : le plein se fait tout seul, sans rien réparer. La station la plus proche est indiquée sous la mini-carte.",
     "Rouler calmement économise beaucoup : le compteur affiche la consommation et l'autonomie.",
@@ -64,7 +70,8 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Boîte de vitesses et aides", actions: ["boite", "monter", "descendre"], texte: [
     "La boîte automatique a trois caractères : Éco, Route et Sport. En manuelle, c'est vous qui passez les rapports.",
-    "ABS, antipatinage et antidérapage se coupent en roulant, sous la mini-carte. Sans eux, dosez vos gestes.",
+    "ABS, antipatinage, antidérapage et anti-wheeling se coupent en roulant, sous la mini-carte. Sans eux, dosez vos gestes.",
+    "À la manette, à moto, le stick gauche avance ou recule le pilote. Tiré à fond avec les gaz, il lève la roue.",
     "Freiner fort en braquant allège l'arrière, qui peut partir en glisse. Freinez droit, puis tournez.",
   ] },
   { titre: "Régulateur et conduite autonome", actions: ["regul", "autonome"], texte: [

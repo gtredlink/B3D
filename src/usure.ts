@@ -125,12 +125,12 @@ export function frottement(u: number, v: number, roues: readonly number[]) {
 }
 
 /** Multiplicateurs appliqués à la physique. */
-export interface Entretien { puissance: number; frein: number; adherence: number; amorti: number }
+export interface Entretien { puissance: number; frein: number; adherence: number; amorti: number; /** Tenue sous la pluie des sculptures usées, voitures seulement. 1 si absent. */ mouille?: number }
 export const ENTRETIEN_NEUF: Entretien = { puissance: 1, frein: 1, adherence: 1, amorti: 1 };
 /** Aucun effet jusqu'à l'échéance ; ensuite la baisse est progressive et atteint son plafond à deux fois l'intervalle. */
 export function effets(c: Carnet, electrique = false): Entretien {
   const r = (k: Organe) => Math.min(1, Math.max(0, c.use[k] - 1));
-  return { puissance: (1 - (electrique ? 0 : 0.25) * r("revision")) * (1 - 0.12 * r("transmission")), frein: 1 - 0.3 * r("freins"), adherence: 1 - 0.18 * r("pneus"), amorti: 1 - 0.45 * r("suspension") };
+  return { puissance: (1 - (electrique ? 0 : 0.25) * r("revision")) * (1 - 0.12 * r("transmission")), frein: 1 - 0.3 * r("freins"), adherence: 1 - 0.18 * r("pneus"), amorti: 1 - 0.45 * r("suspension"), mouille: 1 - 0.2 * Math.min(1, c.use.pneus) ** 1.6 };
 }
 /** Coût d'une intervention, arrondi à 10 €. */
 export const coutEntretien = (k: Organe, prix: number) => Math.round((ORGANES[k].fixe + ORGANES[k].part * prix) / 10) * 10;

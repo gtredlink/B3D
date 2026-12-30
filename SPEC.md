@@ -1,0 +1,96 @@
+# B3D : spécification
+
+État : brouillon du 30 décembre 2026, version publiée 0.1.48. Ce document dit **ce que le jeu doit être et respecter**. Le mode d'emploi est dans `README.md`, l'historique dans `CHANGELOG.md`.
+
+## 1. But
+
+Jeu de moto et de voiture en monde ouvert, dans le navigateur, gratuit et libre (GPLv3). On roule, on livre, on entretient ses véhicules. Le plaisir passe par la crédibilité : conduite, circulation et sons d'abord, image volontairement un peu low poly.
+
+Ordre de priorité permanent :
+1. bugs ;
+2. stabilité ;
+3. performances ;
+4. cohérence et propreté du code ;
+5. qualité de l'existant, conduite et comportement des usagers en tête ;
+6. nouveautés.
+
+## 2. Plateformes
+
+| Cible | Commandes | Contrainte |
+|---|---|---|
+| Téléphone (navigateur) | inclinaison ou curseur horizontal, pédales tactiles | portrait et paysage, aucun élément superposé |
+| PC (navigateur, Windows portable) | clavier, souris, manette | qualités `fluide`, `moyen`, `hd`, `ultra` |
+| Steam Deck et Linux (AppImage, tar.gz) | manette et tactile mélangés | textes et boutons lisibles sur petit écran |
+
+Cadence visée : 60 images par seconde sur téléphone et sur Steam Deck, selon la qualité choisie. Sous 55, la finesse de l'image s'allège toute seule.
+
+Site statique, sans serveur ni compte. Sauvegarde locale, exportable en fichier.
+
+## 3. Contenu
+
+- **Cartes** : une seule grande carte (Grande Île d'Azur), la piste d'essai, le karting, les circuits de l'Eifel, du Vermandois et du Tardenois, l'exploration d'un lieu réel en bêta.
+- **Véhicules** : toujours plus de voitures que de motos. Un modèle vendu en plusieurs versions tient sur une seule carte du catalogue.
+- **Partie normale** : argent gagné par les missions, assurance, entretien, pannes, police, revente.
+- **Bac à sable et circuits** : tout est débloqué, aucune économie.
+
+## 4. Règles de jeu
+
+### Conduite
+- C1. Aucune aide cachée : ce qui aide le joueur est affiché ou réglable. Le jeu reste jouable et jamais frustrant.
+- C2. Accélération, freinage et vitesse de pointe se comparent aux essais publiés du véhicule d'origine.
+- C3. Les aides électroniques sont celles de l'époque du véhicule ; elles restent muettes en conduite normale.
+- C4. Aucune remise en route automatique après une chute ou un tonneau.
+
+### Usagers
+- U1. Ils respectent le code de la route français ; le calme est la règle, la faute l'exception.
+- U2. Personne n'apparaît ni ne disparaît sous les yeux du joueur.
+- U3. Les véhicules courants dominent ; les modèles exclusifs restent rares.
+
+### Entretien, argent, police
+- E1. La station fait le plein, rien d'autre. Les réparations se font au garage ou par la dépanneuse.
+- E2. Vidange, usure et casse dépendent du véhicule, de sa préparation et de la façon de conduire.
+- E3. Seuls les garages AD affichent leurs prix et font des promotions. Aucun garage AD sur un circuit.
+- E4. Aucun compteur trafiqué.
+- E5. Un accident dont le joueur n'est pas responsable ne lui coûte rien.
+- E6. On ne verbalise que ce que le joueur peut faire dans le jeu : pas les clignotants, qui n'ont pas de commande.
+
+### Sons
+- S1. Jamais stridents, soufflants ni grésillants, même au nom du réalisme.
+- S2. Échappement d'origine : une voiture banale ne sonne pas comme une voiture de course.
+- S3. Un son validé par le joueur ne change plus sans sa demande.
+
+### Droits
+- D1. Noms, logos et livrées inventés, sans marque déposée ni imitation. Exception : l'identité AD.
+- D2. Aucune image, aucun son ni modèle 3D récupéré dans le dépôt. Les références restent hors dépôt.
+- D3. Données de carte OpenStreetMap et IGN créditées.
+
+### Pneus (voitures)
+
+Huit types et trois gammes (`src/pneumatiques.ts`), rapportés au pneu route de milieu de gamme. Mesuré : 4 saisons 6 % plus long que l'été sur le sec ; éco 28 % de roulement en moins et 16 % plus long sur le mouillé ; semi-slick jusqu'à 10 m de plus sur le mouillé et flottant à 70 km/h au lieu de 80 ([TCS](https://www.tcs.ch/fr/tests-conseils/tests/pneus/pneus-semi-slick.php), [essai de pneus de piste](https://www.tyrereviews.com/Tyre-Tests/2026-AutoBild-Track-Day-Tyre-Test.htm), [comparaison éco et route](https://www.tyrereviews.com/Compare/Multi/Primacy-4-VS-e.Primacy.htm)). Premier prix : environ 19 % plus long sur le mouillé que le haut de gamme ([synthèse d'essais](https://www.tire-reviews.com/Tools/cheap-tyres-worth-it)). Estimé, faute de mesure publique : slick et pluie de course, températures de gomme, rigidités, prix des pneus de course. Un pneu non homologué est interdit sur route ouverte.
+
+## 5. Exigences techniques
+
+- T1. TypeScript et three.js, construits par Vite. Les tests lisent le TypeScript directement avec Node.
+- T2. Logique séparée du rendu : circulation, physique, économie et carte se testent sans navigateur.
+- T3. Hasard reproductible : une même graine donne la même carte et les mêmes tests.
+- T4. Une sauvegarde de n'importe quelle version publiée s'ouvre dans les suivantes.
+- T5. Voiture du joueur : 69 500 triangles au plus.
+- T6. Tout nouvel élément affiché en conduite s'inscrit au contrôle de chevauchement.
+- T7. Cinq langues en plus du français : anglais, allemand, espagnol, italien, portugais.
+- T8. Tout nouveau mécanisme est expliqué dans l'onglet Aide.
+
+## 6. Quand une version est prête
+
+1. Tous les tests passent, sans relance pour masquer un échec.
+2. Le jeu démarre et roule sans erreur, sur ordinateur et au format téléphone.
+3. Une correction de véhicule est vérifiée sur tout le parc et devient un test.
+4. `CHANGELOG.md`, `README.md`, l'aide et les traductions sont à jour.
+5. Après publication, le site et les fichiers Linux et Windows sont contrôlés.
+
+## 7. Hors périmètre
+
+Multijoueur, réalité virtuelle, clignotants du joueur, modification du tracé de l'Eifel, réécriture en Rust ou WebAssembly sans décision explicite.
+
+## 8. À trancher
+
+- L'argent et les véhicules peuvent-ils passer entre partie normale et bac à sable ?

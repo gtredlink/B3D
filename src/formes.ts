@@ -128,3 +128,13 @@ export function tendre(m: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3) {
 
 /** Image collée à quelques millimètres d'un caisson : tirée vers l'œil, sinon les deux surfaces se disputent les mêmes pixels au-delà de 150 m et l'enseigne scintille. */
 export const enseigne = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+
+/** Patte commune à tous les personnages (passants, pilotes, conducteurs) : des facettes visibles, adoucies de moitié par l'arrondi du volume. */
+export function facetter<M extends THREE.MeshStandardMaterial>(m: M, part = 0.6): M {
+  const avant = m.onBeforeCompile, cle = m.customProgramCacheKey();
+  m.onBeforeCompile = function (this: THREE.Material, s, r) {
+    avant.call(this, s, r);
+    s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\n#ifndef FLAT_SHADED\nvec3 facette = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );\nnormal = normalize( mix( normal, facette, ${part.toFixed(2)} ) ); nonPerturbedNormal = normal;\n#endif`);
+  };
+  m.customProgramCacheKey = () => `${cle}|facettes${part}`; return m;
+}

@@ -36,6 +36,11 @@ export const nomFichier = (date = new Date()) => `b3d-partie-${date.toISOString(
 
 export type Lecture = { ok: true; date: string; jeu: string; entrees: [string, string][] } | { ok: false; raison: string };
 /** Contrôle un fichier sans toucher à la partie de l'appareil. */
+/** Noms hérités de tout objet : ni clé ni valeur d'une vraie sauvegarde. Un fichier trafiqué s'en servirait pour bloquer le démarrage. */
+const RESERVES = new Set([...Object.getOwnPropertyNames(Object.prototype), "prototype"]);
+function trafique(texte: string): boolean {
+  let oui = false; try { JSON.parse(texte, (k, v) => { if (RESERVES.has(k) || (typeof v === "string" && RESERVES.has(v))) oui = true; return v; }); } catch { /* texte simple */ } return oui || RESERVES.has(texte);
+}
 export function lirePartie(texte: string): Lecture {
   const mauvais = { ok: false as const, raison: "Ce fichier n'est pas une sauvegarde de B3D" };
   if (texte.length > TAILLE_MAX) return mauvais;
@@ -47,6 +52,7 @@ export function lirePartie(texte: string): Lecture {
   if (!entrees.length) return mauvais;
   for (const [k, v] of entrees) {
     if (!k.startsWith(PREFIXE) || typeof v !== "string") return mauvais;
+    if (trafique(v)) return { ok: false, raison: "Cette sauvegarde est abîmée" };
     // Le garage porte l'argent et les véhicules : illisible, il ne remplace rien. Le reste se relit avec des valeurs d'origine.
     if (k.startsWith("b3d.garage.") && !estObjet(lireJson(v))) return { ok: false, raison: "Cette sauvegarde est abîmée" };
   }

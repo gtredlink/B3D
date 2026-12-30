@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calmerDirection, ChoixManette, doserFrein, doserGachette, doserStick, GestesMenu, mainStick, normaliser, tirerStick, voisine } from "../src/manette.ts";
+import { calmerDirection, ChoixManette, doserFrein, doserGachette, doserStick, GestesMenu, mainStick, normaliser, poidsStick, tirerStick, voisine } from "../src/manette.ts";
 
 const pad = (o: { index?: number; mapping?: string; axes?: number[]; b?: Record<number, number>; n?: number; id?: string } = {}) => ({
   id: o.id ?? "pad", index: o.index ?? 0, connected: true, mapping: o.mapping ?? "standard", axes: o.axes ?? [0, 0, 0, 0],
@@ -52,4 +52,10 @@ test("manette : gâchettes progressives, stick précis au centre et plein en but
   assert.ok(mainStick(1, 40)[0] < mainStick(1, 0)[0] && mainStick(1, 40)[1] > 5, "le retour au centre reste prompt");
   // Lever la roue : seulement au-delà des trois quarts de la course vers soi.
   assert.equal(tirerStick(0.74), 0); assert.equal(tirerStick(-1), 0); assert.ok(tirerStick(0.76) > 0.5); assert.equal(tirerStick(1), 1);
+});
+
+test("stick gauche à moto : le poids suit la main sans déclencher de figure avant les trois quarts", () => {
+  assert.equal(poidsStick(0, 0.15), 0); assert.ok(poidsStick(0, -0.5) > 0.2 && poidsStick(0, 0.5) < -0.2);
+  for (let y = 0; y < 0.75; y += 0.05) assert.ok(Math.abs(poidsStick(0, y)) <= 0.51); assert.ok(poidsStick(0, 0.78) < -0.6); assert.equal(poidsStick(0, 1), -1); assert.equal(poidsStick(0, -1), 1);
+  assert.ok(Math.abs(poidsStick(1, 0.6)) < Math.abs(poidsStick(0, 0.6)) * 0.6);
 });
