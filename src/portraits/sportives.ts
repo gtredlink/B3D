@@ -89,14 +89,14 @@ export const SPORTIVES: Record<string, Portrait> = {
       zone(-1, { face, cote: [[-0.05, 0.475], [0.10, 0.505], [0.40, 0.626], [0.40, 0.638], [0.10, 0.519], [-0.05, 0.490]] }, M.PHARE, BLANC);
       zone(-1, { face, cote: [[0.41, 0.632], [0.63, 0.706], [0.52, 0.700], [0.42, 0.680]] }, M.PLASTIQUE, NOIR);
       // Bouche en deux ailes grillagées, conduit central noir, fentes verticales aux coins, lame.
-      zone(-1, { face: [[-0.1, 0.165], [0.60, 0.165], [0.745, 0.235], [0.70, 0.290], [0.42, 0.375], [0.24, 0.330], [-0.1, 0.330]] }, M.PLASTIQUE, NOIR);
-      for (const y of [0.262]) trait(-1, [[0.28, y], [0.62, y]], 0.006, M.LAQUE, 0x31353c);
+      zone(-1, { face: [[-0.1, 0.165], [0.64, 0.165], [0.800, 0.245], [0.775, 0.330], [0.52, 0.425], [0.30, 0.395], [0.24, 0.318], [-0.1, 0.318]] }, M.PLASTIQUE, NOIR);
+      for (const [y, a, b] of [[0.225, 0.30, 0.70], [0.275, 0.29, 0.73], [0.325, 0.31, 0.70], [0.370, 0.34, 0.60]] as const) trait(-1, [[a, y], [b, y]], 0.006, M.LAQUE, 0x31353c);
       zone(-1, { face: [[0.150, 0.170], [0.290, 0.170], [0.225, 0.250], [0.205, 0.250]] }, M.LAQUE, 0x4a4f57);
       zone(-1, { face: [[0.80, 0.265], [1.1, 0.280], [1.1, 0.420], [0.835, 0.385]], cote: [[0.02, 0.2], [0.30, 0.2], [0.24, 0.45], [0.02, 0.45]] }, M.PLASTIQUE, NOIR);
       zone(-1, { cote: rect(-0.1, 0.62, 0.02, 0.150) }, M.LAQUE, GRIS_NOIR);
       cr.plaque(-1, 0.355, 0.26, 0.052, P.PC_AV);
       // Grande dépression du capot.
-      zone(-1, { dessus: [[-0.100, 0.368], [0.200, 0.388], [0.270, 0.511], [0.200, 0.511], [-0.100, 0.465]] }, M.PEINTURE, sombre(caisse, 0.35));
+      zone(-1, { dessus: [[-0.100, 0.368], [0.200, 0.388], [0.270, 0.511], [0.200, 0.511], [-0.100, 0.465]] }, M.PLASTIQUE, NOIR);
       zone(-1, { dessus: [[0.200, 0.511], [0.270, 0.511], [0.400, 1.001], [0.375, 1.001]] }, M.PEINTURE, sombre(caisse, 0.68));
       // Prise d'air de hanche : gueule noire, aileron couleur caisse au milieu.
       flanc(-1, [[2.791, 0.792], [2.921, 0.858], [3.261, 0.868], [3.191, 0.800], [3.041, 0.715], [2.821, 0.628], [2.881, 0.690], [2.921, 0.755]], M.PLASTIQUE, NOIR);

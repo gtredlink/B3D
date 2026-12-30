@@ -2057,5 +2057,8 @@ const en: Record<string, string> = {
   "Le réglage Rappels du code signale la faute commise, même sans témoin.": "The Highway code reminders setting points out your offence, even without a witness.",
   "L'enveloppe en haut de l'écran ouvre le courrier. Payée tôt, une amende est réduite ; oubliée, elle est majorée, puis un véhicule est saisi.": "The envelope at the top of the screen opens your mail. Pay early and a fine is reduced; ignore it and it goes up, then a vehicle is seized.",
   "Doublez un cycliste à un mètre en ville, un mètre cinquante ailleurs, et attendez si la place manque.": "Pass a cyclist with one metre to spare in town, one and a half elsewhere, and wait if there is no room.",
+  "Rendre le kart": "Return the kart",
+  "Kart 125 à boîte": "125 shifter kart",
+  "Kart de course à six vitesses. Vide en bas, furieux en haut : gardez-le dans les tours. Aucune suspension, le moindre trottoir se paie.": "Six-speed racing kart. Empty low down, furious up top: keep it on the boil. No suspension, so every kerb hurts.",
 };
 export default en;

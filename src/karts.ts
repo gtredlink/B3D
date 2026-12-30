@@ -1,4 +1,4 @@
-/** Karts de location : ils ne roulent que sur circuit fermé, hors catalogue, vente et circulation. */
+/** Karts prêtés, hors catalogue, vente et circulation : la location reste sur sa piste, le 125 à boîte va partout. */
 import type { FicheVoiture } from "./voitures.ts";
 
 const PNEU = { carrossage: 0, glissement: 17, relaxation: 0.1, long: 0.95, gomme: "semi" as const };
@@ -29,7 +29,27 @@ export const KART_LOCATION: FicheVoiture = {
   kart: { delestage: 1500, embrayage: [2000, 2900] },
   pneuAvant: { ...PNEU, mu: 1.12, derive: 17, chargeRef: 520, largeur: 115 }, pneuArriere: { ...PNEU, mu: 1.16, derive: 20, chargeRef: 700, largeur: 180 },
 };
-export const KARTS: readonly FicheVoiture[] = [KART_LOCATION];
+/**
+ * Kart de course 125 deux-temps à six rapports : 95 kg à vide, 48 ch vers 13 000 tr/min, rien sous 8 000, freins aux quatre roues.
+ * Même châssis que la location pour les cotes ; gommes tendres, démultiplication de grande piste (environ 165 km/h).
+ */
+export const KART_BOITE: FicheVoiture = {
+  ...KART_LOCATION,
+  id: "kart125", nom: "Kart 125 à boîte", architecture: "Mono 125 2 temps • 6 rapports",
+  description: "Kart de course à six vitesses. Vide en bas, furieux en haut : gardez-le dans les tours. Aucune suspension, le moindre trottoir se paie.",
+  typeSon: "mono2t", freinMoteur: 0.12,
+  masse: 95, cgHauteur: 0.25, inertieRoulis: 12, inertieTangage: 24, inertieLacet: 30, inertieRoue: 0.07,
+  scx: 0.55,
+  couple: [[0, 2], [3000, 6], [6000, 10.5], [8000, 15.5], [9500, 21], [11000, 25.6], [12000, 26.8], [13000, 26], [13800, 22], [14600, 12]],
+  ralenti: 2600, zoneRouge: 13800, rupteur: 14300, inertieMoteur: 0.005,
+  rapports: [2.12, 1.7, 1.43, 1.25, 1.11, 1], marcheArriere: 1.2, finale: 4.38,
+  coupleEmbrayage: 60,
+  freinAvant: 78, freinArriere: 92, freinMain: 150,
+  reservoir: 8.5, consoSpecifique: 480,
+  kart: { delestage: 1250, embrayage: [7600, 11200] },
+  pneuAvant: { ...PNEU, mu: 1.42, derive: 20, chargeRef: 480, largeur: 115 }, pneuArriere: { ...PNEU, mu: 1.5, derive: 24, chargeRef: 640, largeur: 180 },
+};
+export const KARTS: readonly FicheVoiture[] = [KART_LOCATION, KART_BOITE];
 
 /** Habillage de chaque kart du parc : couleur des pontons, de l'avant, du casque et de la combinaison, puis numéro de course. */
 export interface LivreeKart { fond: number; accent: number; casque: number; tenue: number; numero: number }

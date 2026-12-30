@@ -33,12 +33,12 @@ test("équipement : chaque fiche du parc est inscrite, chaque inscription existe
     const ids = new Set<string>(l.map((f) => f.id));
     for (const id of ids) assert.ok(ELECTRONIQUE[g][id], `${g} ${id} : à inscrire dans equipements.ts`);
     for (const [id, e] of Object.entries(ELECTRONIQUE[g])) {
-      assert.ok(ids.has(id) || id === "kart390", `${g} ${id} : fiche inconnue`);
+      assert.ok(ids.has(id) || /^kart/.test(id), `${g} ${id} : fiche inconnue`);
       if (e.abs) assert.ok(e.annee >= (g === "moto" ? 1988 : 1978), `${id} : antiblocage avant l'heure`);
       if (e.esp) assert.ok(g === "voiture" && e.abs && e.tc && e.annee >= 1995, `${id} : pas d'antidérapage sans le reste`);
       if (e.cabrage) assert.ok(g === "moto" && e.tc && e.annee >= 2009, id);
       if (g === "moto" && e.annee >= 2017 && !["gerboise", "supermotard"].includes(id)) assert.ok(e.abs, `${id} : obligatoire`);
-      if (g === "voiture" && e.annee >= 2014 && !["kart390", "ccf", "fpt", "citybus"].includes(id)) assert.ok(e.esp, `${id} : obligatoire`);
+      if (g === "voiture" && e.annee >= 2014 && !["kart390", "kart125", "ccf", "fpt", "citybus"].includes(id)) assert.ok(e.esp, `${id} : obligatoire`);
     }
   }
   assert.equal(manquesDe("voiture", electroniqueDe("voiture", "gti7")), "");

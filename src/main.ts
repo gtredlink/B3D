@@ -143,7 +143,7 @@ import { souffleMoteur, SuiviMoteur } from "./surregime.ts";
 import { Trafic, TraficReseau, TYPES, type Usager } from "./trafic.ts";
 import { CONDUITES_KARTS, NIVEAUX_KARTS, TraficKarts } from "./traficKarts.ts";
 import { CourseKart, TOURS_COURSE } from "./courseKart.ts";
-import { KART_LOCATION, LIVREES_KART } from "./karts.ts";
+import { KART_BOITE, KART_LOCATION, LIVREES_KART } from "./karts.ts";
 import { type ModeleAuto, ModeleKart, VueKarts } from "./modeleKart.ts";
 import { TraficCircuit } from "./traficCircuit.ts";
 import { DrapeauJaune } from "./drapeauJaune.ts";
@@ -1374,8 +1374,8 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
 /** Sur un circuit, le bouton des missions relance le tour. */
 function nommerBoutonTour() { const b = document.querySelector<HTMLElement>('[data-act="livraisons"]'); if (!b) return; const c = Boolean(carteActive.circuit); b.textContent = c ? "Tour" : "Colis"; b.title = c ? "Recommencer le tour (Y)" : "Livraisons et taxi (L)"; b.setAttribute("aria-label", c ? "Recommencer le tour" : "Livraisons"); }
 
-// --- Karting : le kart se prend sur place, et ne sort pas de la piste
-function prendreKart() { if (carteActive.circuit?.karting && prendreService(KART_LOCATION.id, (f) => Boolean(f.kart))) { v.carburant = v.capaciteReservoir; v.tempAv = v.tempAr = 55; } }
+// --- Karting : le kart de location se prend sur place, et ne sort pas de la piste ; le 125 à boîte se prête partout
+function prendreKart(fiche = KART_LOCATION) { if ((carteActive.circuit?.karting || fiche === KART_BOITE) && prendreService(fiche.id, (f) => f.id === fiche.id)) { v.carburant = v.capaciteReservoir; v.tempAv = v.tempAr = 55; } }
 /** Applique le nombre et le caractère des autres karts ; une course en cours s'arrête. */
 function reglerKarts() {
   if (!(traficActif instanceof TraficKarts)) return;
@@ -3000,7 +3000,8 @@ function menu() {
 
   menuKarts(bouton);
   $("vehicules").replaceChildren(
-    ...(carteActive.circuit?.karting ? [bouton(KART_LOCATION.nom, auKart(), () => prendreKart())] : []),
+    ...(carteActive.circuit?.karting ? [bouton(KART_LOCATION.nom, v === voiture && voiture.fiche.id === KART_LOCATION.id, () => prendreKart())] : []),
+    ...(epreuve ? [] : v === voiture && voiture.fiche.id === KART_BOITE.id && !carteActive.circuit?.karting ? [bouton("Rendre le kart", false, () => finirService())] : [bouton(KART_BOITE.nom, v === voiture && voiture.fiche.id === KART_BOITE.id, () => prendreKart(KART_BOITE))]),
     bouton(mode === "bac" ? `Choisir un véhicule (${regrouper(MOTOS).length + regrouper(VOITURES).length})` : `Garage et achat (${garageStore.parc.length} sur ${MOTOS.length + VOITURES.length})`, false, () => montrerShowroom()),
     ...(aMoi("moto") ? [bouton(`Moto : ${aMoi("moto")}`, v === moto, () => { if (v !== moto) changerVehicule(moto); })] : []),
     ...(aMoi("voiture") ? [bouton(`Voiture : ${aMoi("voiture")}`, v === voiture, () => { if (v !== voiture) changerVehicule(voiture); })] : []),

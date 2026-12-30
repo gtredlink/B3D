@@ -54,7 +54,7 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     // Poids lourds : antiblocage obligatoire ; antidérapage exigé des cars, pas des autobus urbains, des tout-terrain ni des véhicules spéciaux.
     ccf: [2014, "abs"], fpt: [2014, "abs tc"], citybus: [2014, "abs tc"], carscolaire: [2014, TOUT],
     // Kart de location : pas même de freins à l'avant.
-    kart390: [2015, ""],
+    kart390: [2015, ""], kart125: [2020, ""],
   }),
   moto: lire({
     butor500: [1932, ""], quatuor750: [1969, ""], goeland900: [1973, ""], goliath: [1985, ""], crecerelle250: [1991, ""], martinet125: [1993, ""], colibri125: [1994, ""], primadonna: [1994, ""], caravane750: [1996, ""],

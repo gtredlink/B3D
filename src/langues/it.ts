@@ -2057,5 +2057,8 @@ const it: Record<string, string> = {
   "Le réglage Rappels du code signale la faute commise, même sans témoin.": "L'opzione Promemoria del codice segnala l'infrazione, anche senza testimoni.",
   "L'enveloppe en haut de l'écran ouvre le courrier. Payée tôt, une amende est réduite ; oubliée, elle est majorée, puis un véhicule est saisi.": "La busta in alto apre la posta. Pagata presto, una multa è ridotta; dimenticata, aumenta, poi un veicolo viene pignorato.",
   "Doublez un cycliste à un mètre en ville, un mètre cinquante ailleurs, et attendez si la place manque.": "Superate un ciclista a un metro in città, un metro e mezzo altrove, e aspettate se manca spazio.",
+  "Rendre le kart": "Restituisci il kart",
+  "Kart 125 à boîte": "Kart 125 a marce",
+  "Kart de course à six vitesses. Vide en bas, furieux en haut : gardez-le dans les tours. Aucune suspension, le moindre trottoir se paie.": "Kart da corsa a sei marce. Vuoto in basso, furioso in alto: tenetelo su di giri. Nessuna sospensione, ogni marciapiede si paga.",
 };
 export default it;

@@ -368,6 +368,7 @@ const CALAGES: Record<string, Partial<ProfilMoteur>> = {
 };
 /** Retouches propres à un modèle, appliquées à la voix de sa famille avant qu'elle ne soit déclinée. */
 const REGLAGES_VOIX: Record<string, Partial<ProfilMoteur>> = {
+  kart125: { gain: 0.53, cutoffMax: 2900 }, // un seul petit cylindre à 14 000 tours : présent, jamais criard
   kart390: { bodyHz: 205, freqPot: 92, decay: 28, basse: 0.18, barkHz: 430, barkDb: 4.5, cutoffBase: 900, cutoffMax: 2300, h2: 0.3, h3: 0.13, pop: 0.4 }, // petit mono industriel à pot court : rond, un peu râpeux
   // Fourgon à injection moderne, cabine isolée : quatre coups presque égaux, ordre 2 rond, claquement feutré, rien de râpeux dans les tours
   ambulance: { poids: [1.08, 0.93, 1.04, 0.95], freqDebut: 142, freqPot: 56, decay: 30, h2: 0.34, h3: 0.12, pulseGain: 0.74, ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.10, 0.14, 0.52, 0.12], harmoniqueGain: 0.10, claque: 0.34, grain: 0.22, souffle: 0.05, admission: 0.05, bodyHz: 78, barkHz: 560, barkDb: 1.5, cutoffBase: 750, cutoffMax: 1450 },

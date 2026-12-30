@@ -436,8 +436,8 @@ export const YOUNGTIMERS: Record<string, Portrait> = {
       zone(-1, { cote: rect(1.26, 3.21, 0.05, 0.150) }, M.PLASTIQUE, BRUT); flanc(-1, rect(1.400, 1.450, 0.560, 0.584), M.CLIGNO, ORANGE);
       // Bandeau de feux rouge sombre sur toute la largeur.
       const fin = rect(-0.1, 0.26, 0.4, 0.95);
-      zone(1, { face: [[-0.1, 0.640], [1.1, 0.625], [1.1, 0.790], [-0.1, 0.775]], cote: fin }, M.LAQUE, 0x2c0a0d);
-      zone(1, { face: [[0.360, 0.648], [1.1, 0.640], [1.1, 0.705], [0.360, 0.702]], cote: fin }, M.FEU, 0xb0121c); zone(1, { face: [[0.360, 0.712], [0.700, 0.714], [0.700, 0.772], [0.360, 0.768]], cote: fin }, M.FEU, VIF);
+      zone(1, { face: [[-0.1, 0.640], [1.1, 0.625], [1.1, 0.790], [-0.1, 0.775]], cote: fin }, M.LAQUE, 0x6e0f17);
+      zone(1, { face: [[0.360, 0.648], [1.1, 0.640], [1.1, 0.705], [0.360, 0.702]], cote: fin }, M.FEU, 0xc4141f); zone(1, { face: [[-0.1, 0.700], [0.345, 0.702], [0.345, 0.710], [-0.1, 0.708]], cote: fin }, M.LAQUE, 0x2c0a0d); zone(1, { face: [[0.360, 0.712], [0.700, 0.714], [0.700, 0.772], [0.360, 0.768]], cote: fin }, M.FEU, VIF);
       zone(1, { face: rect(0.710, 1.1, 0.714, 0.778), cote: fin }, M.CLIGNO, 0xc8590e); zone(1, { face: rect(0.235, 0.350, 0.650, 0.700), cote: fin }, M.CHROME, 0xbfb6b4);
       filetFace(o, 1, [[0, 0.600], [0.84, 0.590]], 0.008, joint);
       zone(1, { face: [[-0.1, 0.05], [0.86, 0.05], [0.84, 0.205], [0.72, 0.300], [0.48, 0.300], [0.44, 0.235], [-0.1, 0.235]] }, M.PLASTIQUE, BRUT);

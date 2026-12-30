@@ -2057,5 +2057,8 @@ const pt: Record<string, string> = {
   "Le réglage Rappels du code signale la faute commise, même sans témoin.": "A opção Avisos do código assinala a infração, mesmo sem testemunhas.",
   "L'enveloppe en haut de l'écran ouvre le courrier. Payée tôt, une amende est réduite ; oubliée, elle est majorée, puis un véhicule est saisi.": "O envelope no topo abre o correio. Paga cedo, uma multa é reduzida; esquecida, aumenta e depois um veículo é penhorado.",
   "Doublez un cycliste à un mètre en ville, un mètre cinquante ailleurs, et attendez si la place manque.": "Ultrapasse um ciclista a um metro na cidade, metro e meio fora dela, e espere se faltar espaço.",
+  "Rendre le kart": "Devolver o kart",
+  "Kart 125 à boîte": "Kart 125 com caixa",
+  "Kart de course à six vitesses. Vide en bas, furieux en haut : gardez-le dans les tours. Aucune suspension, le moindre trottoir se paie.": "Kart de corrida de seis velocidades. Vazio em baixo, furioso em cima: mantenha-o em rotação. Sem suspensão, cada passeio paga-se.",
 };
 export default pt;

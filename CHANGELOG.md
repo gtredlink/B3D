@@ -2,6 +2,12 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.50 (30 décembre 2026)
+
+- Kart 125 deux-temps à six rapports, 48 ch, prêté depuis l'onglet Jouer, sur route ouverte comme sur les circuits. On le rend quand on veut et l'on retrouve son véhicule.
+- Fermes : le pick-up n'est plus garé le nez dans le mur.
+- Corsaro V8 : bouche avant, conduit de capot ; Raiden V6 : bandeau de feux. Photos de huit véhicules refaites.
+
 ## 0.1.49 (30 décembre 2026)
 
 - Code de la route : feu rouge, cédez-le-passage, priorité à droite, rond-point, ligne continue, contresens et distance de sécurité. Une patrouille qui vous voit vous arrête, certains feux ont un appareil photo, et le réglage « Rappels du code » signale la faute sans amende. Le clignotant n'est jamais reproché.

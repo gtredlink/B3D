@@ -101,3 +101,12 @@ test("budget de triangles et d'appels de dessin", () => {
   let appels = 0, n = 0; for (const o of M.racine.children) { const m = o as unknown as { visible: boolean; count: number; geometry: Parameters<typeof tris>[0] }; if (m.visible) { appels++; n += m.count * tris(m.geometry); } } assert.ok(A.betes.length && appels <= 18 && n < 45000, `bêtes : ${appels} appels, ${n} triangles`);
   assert.equal(PLAN_FERME.boites.length, 7);
 });
+
+test("aucune voiture garée le nez dans un mur, sur toute la carte", () => {
+  type B = Extract<Obstacle, { forme: "boite" }>; const m = MONDES_PRETS[0], d = genererMonde(m.graine, m.id, m.nom), c = avecCampagne(avecFonds(construireCarteMonde(d), d), d), k = campagneDe(c)!;
+  const axes = (o: B) => [[Math.cos(o.cap), Math.sin(o.cap)], [Math.sin(o.cap), -Math.cos(o.cap)]], portee = (o: B, x: number, z: number) => { const [a, b] = axes(o); return o.dl * Math.abs(a[0] * x + a[1] * z) + o.dL * Math.abs(b[0] * x + b[1] * z); };
+  for (const f of [...fondsDe(c), ...k.fermes.map((q) => q.fond), ...k.habitations.maisons.map((q) => q.fond)]) {
+    const obs = obstaclesFond(f).filter((o): o is B => o.forme === "boite");
+    for (const a of obs) if (/garée?$/.test(a.nom ?? "")) for (const b of obs) if (a !== b) { const p = Math.min(...[...axes(a), ...axes(b)].map(([x, z]) => portee(a, x, z) + portee(b, x, z) - Math.abs((a.x - b.x) * x + (a.z - b.z) * z))); assert.ok(p < 0.12, `${f.l.id || "ferme"} : ${a.nom} dans ${b.nom} de ${p.toFixed(2)} m en ${a.x.toFixed(0)},${a.z.toFixed(0)}`); }
+  }
+});

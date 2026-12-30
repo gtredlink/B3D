@@ -249,7 +249,7 @@ export class Voiture implements Vehicule {
   changerRapport(sens: 1 | -1) { const r = this.rapport; this.passer(sens); if (this.rapport !== r) this.boite.tenir(); }
 
   private passer(sens: 1 | -1) {
-    if (this.coupure > 0 || this.chute || this.fiche.kart) return;
+    if (this.coupure > 0 || this.chute || (this.fiche.kart && this.fiche.rapports.length < 2)) return;
     const r = this.rapport + sens, w = (this.roues[2].w + this.roues[3].w) / 2;
     if (r < -1 || r > (this.fiche.hybride ? 1 : this.fiche.rapports.length) || (r < 0 && this.u > 1.5) || (r > 0 && this.u < -1.5)) return;
     if (r > 0 && sens < 0 && w * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;

@@ -846,7 +846,7 @@ body:has(#menu:not([hidden])) #message { visibility: hidden; }
 @media (max-height: 500px) and (orientation: landscape) {
   .carte-boite { padding: .5rem; display: grid; grid-template: auto minmax(0, 1fr) / 178px minmax(0, 1fr); gap: 6px 8px; } .carte-zone { grid-area: 1 / 2 / 3 / 3; }
   .carte-entete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; } .carte-entete button { min-height: 36px !important; } #carte-titre { font-size: .8rem; line-height: 1.2; } #fermer-carte { order: -1; }
-  #carte-legende { flex-direction: column; overflow: hidden auto; min-height: 0; } #carte-legende button { min-height: 32px !important; }
+  #carte-legende { flex-direction: column; overflow: hidden auto; min-height: 0; } #carte-legende button { min-height: 36px !important; }
   #plein-paysage { display: none; }
 }
 /* Paysage au téléphone : logo et boutons sur une seule rangée, les réglages gagnent la moitié de l'écran */

@@ -45,7 +45,17 @@ const enfler = (l: readonly P2[], e: number, cx = 0, cz = 0): P2[] => l.map(([x,
 
 /** Vu de loin ou garé : des boîtes à la place des bords arrondis, trois fois moins de faces. */
 class AtelierLeger extends Atelier { galet(t: P3, p: P3, couleur: number, r: P3 = [0, 0, 0]) { return this.boite(t, p, couleur, r); } }
-function chassis(l: LivreeKart, leger = false): THREE.BufferGeometry {
+/** 125 à boîte : cylindre à ailettes et sa culasse, boîte en alliage, pot de détente ventru le long du siège, radiateur dressé à gauche, levier au volant, disques avant. */
+function moteurCourse(a: Atelier) {
+  a.galet([0.26, 0.2, 0.3], [0.4, 0.2, 0.3], 0xa9adb3, [0, 0, 0], 0.03).rouleau(0.075, 0.05, [0.545, 0.2, 0.36], 0x5d6168, 14);
+  for (let i = 0; i < 5; i++) a.boite([0.17, 0.014, 0.17], [0.4, 0.315 + i * 0.03, 0.27], i % 2 ? 0x7c828a : FONTE); a.galet([0.14, 0.05, 0.14], [0.4, 0.475, 0.27], 0xb63a2e, [0, 0, 0], 0.015).rouleau(0.05, 0.13, [0.5, 0.36, 0.42], NOIR, 12);
+  const t: [P3, number][] = [[[0.4, 0.34, 0.17], 0.024], [[0.5, 0.3, 0.02], 0.03], [[0.56, 0.31, 0.2], 0.062], [[0.57, 0.32, 0.42], 0.064], [[0.52, 0.34, 0.62], 0.026]];
+  for (let i = 1; i < t.length; i++) a.tube(t[i - 1][0], t[i][0], t[i - 1][1], 0xb5b0a6, t[i][1], 12); a.tube([0.52, 0.34, 0.62], [0.46, 0.35, 0.84], 0.038, 0x2f3238, 0.038, 12).tube([0.46, 0.35, 0.84], [0.45, 0.35, 0.88], 0.014, 0x8f959c);
+  a.boite([0.05, 0.4, 0.26], [-0.5, 0.33, 0.2], 0x2f3338, [0, 0, 0.12]).boite([0.056, 0.03, 0.27], [-0.524, 0.525, 0.2], 0xc3c8ce, [0, 0, 0.12]).boite([0.056, 0.03, 0.27], [-0.476, 0.135, 0.2], 0xc3c8ce, [0, 0, 0.12]).tube([-0.45, 0.16, 0.2], [0.34, 0.12, 0.44], 0.014, NOIR);
+  a.tube([0.03, 0.42, -0.3], [0.2, 0.5, -0.27], 0.008, 0xc3c8ce).bille(0.018, [0.2, 0.5, -0.27], 0xb63a2e).tube([0.03, 0.42, -0.3], [0.32, 0.13, 0.2], 0.006, 0xc3c8ce);
+  for (const c of [-1, 1]) a.rouleau(0.075, 0.01, [c * (VOIE - 0.1), R, AXE_AV], 0xa4abb6, 18).galet([0.04, 0.06, 0.05], [c * (VOIE - 0.1), R + 0.06, AXE_AV], 0xb63a2e, [0, 0, 0], 0.01);
+}
+function chassis(l: LivreeKart, leger = false, course = false): THREE.BufferGeometry {
   const a = leger ? new AtelierLeger() : new Atelier(), { fond: F, accent: A } = l;
   a.boite([0.66, 0.02, 1.15], [0, 0.055, -0.2], 0x6f757d); for (const c of [-1, 1]) a.tube([c * 0.33, 0.07, -0.72], [c * 0.3, 0.07, 0.72], 0.016, TUBE).tube([c * 0.33, 0.07, AXE_AV], [c * (VOIE - 0.09), R, AXE_AV], 0.014, TUBE);
   // Ceinture de protection : carrosserie moulée, et jonc noir tout autour, là où les karts se touchent.
@@ -65,9 +75,12 @@ function chassis(l: LivreeKart, leger = false): THREE.BufferGeometry {
   a.galet([0.38, 0.04, 0.36], [0, 0.112, 0.14], 0x26282d, [0.12, 0, 0], 0.018).galet([0.38, 0.52, 0.04], [0, 0.37, 0.435], 0x26282d, [0.36, 0, 0], 0.018);
   // Contour en (z, y) : la plaque tourne d'un quart de tour, son x devient −z.
   for (const c of [-1, 1]) plaque(a, [[0.03, 0.085], [0.04, 0.2], [-0.1, 0.25], [-0.24, 0.31], [-0.4, 0.5], [-0.5, 0.63], [-0.56, 0.6], [-0.47, 0.38], [-0.34, 0.12], [-0.2, 0.075]], 0.03, NOIR, pose([c * 0.2, 0, 0], [0, Math.PI / 2, 0]), leger);
-  // Moteur à droite du siège : bloc à ailettes, lanceur, filtre, échappement couché derrière ; couronne sur l'essieu.
-  a.galet([0.24, 0.24, 0.26], [0.4, 0.24, 0.32], FONTE, [0, 0, 0], 0.03).rouleau(0.115, 0.08, [0.55, 0.27, 0.32], 0xb63a2e, 16).rouleau(0.05, 0.02, [0.595, 0.27, 0.32], NOIR, 10).galet([0.17, 0.12, 0.18], [0.38, 0.42, 0.34], NOIR, [0, 0, 0], 0.03); for (let i = 0; i < 4; i++) a.boite([0.2, 0.012, 0.2], [0.36, 0.2 + i * 0.045, 0.52], 0x7c828a);
-  a.tube([0.34, 0.26, 0.6], [0.2, 0.25, 0.72], 0.022, 0x9b8f84).ajouter(new THREE.CylinderGeometry(0.062, 0.062, 0.4, 12), 0xa9adb3, pose([-0.02, 0.26, 0.75], [0, 0, Math.PI / 2])).tube([-0.21, 0.26, 0.75], [-0.29, 0.25, 0.79], 0.018, 0x5d6168);
+  if (course) moteurCourse(a);
+  else {
+    // Moteur à droite du siège : bloc à ailettes, lanceur, filtre, échappement couché derrière ; couronne sur l'essieu.
+    a.galet([0.24, 0.24, 0.26], [0.4, 0.24, 0.32], FONTE, [0, 0, 0], 0.03).rouleau(0.115, 0.08, [0.55, 0.27, 0.32], 0xb63a2e, 16).rouleau(0.05, 0.02, [0.595, 0.27, 0.32], NOIR, 10).galet([0.17, 0.12, 0.18], [0.38, 0.42, 0.34], NOIR, [0, 0, 0], 0.03); for (let i = 0; i < 4; i++) a.boite([0.2, 0.012, 0.2], [0.36, 0.2 + i * 0.045, 0.52], 0x7c828a);
+    a.tube([0.34, 0.26, 0.6], [0.2, 0.25, 0.72], 0.022, 0x9b8f84).ajouter(new THREE.CylinderGeometry(0.062, 0.062, 0.4, 12), 0xa9adb3, pose([-0.02, 0.26, 0.75], [0, 0, Math.PI / 2])).tube([-0.21, 0.26, 0.75], [-0.29, 0.25, 0.79], 0.018, 0x5d6168);
+  }
   a.rouleau(0.022, VOIE * 2 - 0.12, [0, R, AXE_AR], TUBE, 8).rouleau(0.09, 0.012, [0.22, R, AXE_AR], 0x3a3d43, 18).rouleau(0.085, 0.014, [-0.2, R, AXE_AR], 0xa4abb6, 18);
   // Arceau d'appui-tête bas et attache du feu
   a.tube([-0.2, 0.2, 0.72], [-0.16, 0.6, 0.56], 0.014, TUBE).tube([0.2, 0.2, 0.72], [0.16, 0.6, 0.56], 0.014, TUBE).tube([-0.16, 0.6, 0.56], [0.16, 0.6, 0.56], 0.014, TUBE);
@@ -116,12 +129,12 @@ export interface PoseKart { braquage: number; tour: number; freine: boolean; int
 export class CorpsKart {
   readonly groupe = new THREE.Group();
   private buste: THREE.Mesh; private roues: { pivot: THREE.Group; roue: THREE.Mesh; avant: boolean }[] = []; private volant = new THREE.Group(); private feu: THREE.Mesh;
-  private bras: { c: number; haut: THREE.Mesh; bas: THREE.Mesh; main: THREE.Mesh }[] = []; private angle = NaN; private m = new THREE.Matrix4(); private rang: number; private leger = false;
+  private bras: { c: number; haut: THREE.Mesh; bas: THREE.Mesh; main: THREE.Mesh }[] = []; private angle = NaN; private m = new THREE.Matrix4(); private rang: number; private course: boolean; private leger = false;
   private tete: THREE.Mesh; private casques: [THREE.BufferGeometry, THREE.BufferGeometry];
   /** `joueur` : casque tout blanc, comme dans les autres véhicules ; sinon mêmes casques aux couleurs de la livrée. */
-  constructor(rang: number, joueur = false) {
-    const k = this.rang = rang % LIVREES_KART.length, l = LIVREES_KART[k], maille = (g: THREE.BufferGeometry, p: THREE.Object3D = this.groupe) => { const o = new THREE.Mesh(g, MAT); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
-    maille(garde(`chassis${k}`, () => chassis(l))); this.buste = maille(garde(`pilote${k}`, () => pilote(l)));
+  constructor(rang: number, joueur = false, course = false) {
+    this.course = course; const k = this.rang = rang % LIVREES_KART.length, l = LIVREES_KART[k], maille = (g: THREE.BufferGeometry, p: THREE.Object3D = this.groupe) => { const o = new THREE.Mesh(g, MAT); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
+    maille(garde(`chassis${course ? "125-" : ""}${k}`, () => chassis(l, false, course))); this.buste = maille(garde(`pilote${k}`, () => pilote(l)));
     this.casques = [joueur ? geoCasque() : geoCasque(l.casque, l.accent, l.fond), casqueLoin(joueur ? 0xf3f5f7 : l.casque)]; this.tete = maille(this.casques[0]); this.tete.material = matiereMoto(); this.tete.position.set(...TETE); this.tete.rotation.x = -0.06;
     for (const [z, avant] of [[AXE_AV, true], [AXE_AR, false]] as const) for (const c of [-1, 1]) { const pivot = new THREE.Group(); pivot.position.set(c * VOIE, R, z); this.groupe.add(pivot); this.roues.push({ pivot, avant, roue: maille(garde(avant ? "avant" : "arriere", () => roueKart(avant ? 0.12 : 0.19)), pivot) }); }
     this.volant.position.copy(VOLANT); this.volant.rotation.x = -INCLI; this.groupe.add(this.volant); maille(garde("volant", volant), this.volant);
@@ -133,7 +146,7 @@ export class CorpsKart {
   /** Au loin : châssis simplifié et plus d'ombre portée. */
   alleger(oui: boolean) {
     if (oui === this.leger) return; this.leger = oui; const k = this.rang;
-    (this.groupe.children[0] as THREE.Mesh).geometry = oui ? garde(`leger${k}`, () => chassis(LIVREES_KART[k], true)) : garde(`chassis${k}`, () => chassis(LIVREES_KART[k]));
+    (this.groupe.children[0] as THREE.Mesh).geometry = oui ? garde(`leger${k}`, () => chassis(LIVREES_KART[k], true)) : garde(`chassis${this.course ? "125-" : ""}${k}`, () => chassis(LIVREES_KART[k], false, this.course));
     this.tete.geometry = this.casques[oui ? 1 : 0]; this.tete.material = oui ? MAT : matiereMoto();
     this.groupe.traverse((o) => { if (o !== this.feu) o.castShadow = !oui; });
   }
@@ -157,7 +170,7 @@ export class ModeleKart implements ModeleAuto {
   racine = new THREE.Group(); repereCaisse = new THREE.Group(); corpsMesh: THREE.Mesh; flammes: FlammesEchappement | null = null; gyrophares = null; lance = null; feuxVivants = 15; occupants: THREE.Object3D[] = [];
   private corps: CorpsKart;
   constructor(v: Voiture, rang = 0) {
-    this.corps = new CorpsKart(rang, true); this.repereCaisse.add(this.corps.groupe); this.repereCaisse.rotation.order = "YXZ"; this.racine.add(this.repereCaisse); this.corpsMesh = this.corps.groupe.children[0] as THREE.Mesh;
+    this.corps = new CorpsKart(rang, true, v.fiche.rapports.length > 1); this.repereCaisse.add(this.corps.groupe); this.repereCaisse.rotation.order = "YXZ"; this.racine.add(this.repereCaisse); this.corpsMesh = this.corps.groupe.children[0] as THREE.Mesh;
     // Vue casque basse, les yeux juste derrière la visière ; vue avant au ras du bouclier.
     Object.assign(this.repereCaisse.userData, { hauteur: v.fiche.visuel.hauteur, oeil: [0, TETE[1] + 0.01, TETE[2] - 0.1], capot: [0, 0.6, -0.8] });
   }

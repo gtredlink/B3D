@@ -2057,5 +2057,8 @@ const de: Record<string, string> = {
   "Le réglage Rappels du code signale la faute commise, même sans témoin.": "Die Einstellung Hinweise zur StVO meldet jeden Verstoß, auch ohne Zeugen.",
   "L'enveloppe en haut de l'écran ouvre le courrier. Payée tôt, une amende est réduite ; oubliée, elle est majorée, puis un véhicule est saisi.": "Der Umschlag oben öffnet die Post. Früh bezahlt wird ein Bußgeld günstiger; vergessen steigt es, dann wird ein Fahrzeug gepfändet.",
   "Doublez un cycliste à un mètre en ville, un mètre cinquante ailleurs, et attendez si la place manque.": "Überholen Sie Radfahrer mit einem Meter Abstand in der Stadt, anderthalb außerorts, und warten Sie, wenn der Platz fehlt.",
+  "Rendre le kart": "Kart zurückgeben",
+  "Kart 125 à boîte": "125er Schaltkart",
+  "Kart de course à six vitesses. Vide en bas, furieux en haut : gardez-le dans les tours. Aucune suspension, le moindre trottoir se paie.": "Rennkart mit sechs Gängen. Unten leer, oben wild: immer auf Drehzahl halten. Keine Federung, jeder Bordstein rächt sich.",
 };
 export default de;

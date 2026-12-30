@@ -7,11 +7,13 @@ import { MONDES_REELS, telechargerCarteReelle } from "../src/carte/mondeReel.ts"
 import { projeterCircuit } from "../src/chrono.ts";
 import { chocs } from "../src/chocs.ts";
 import { CourseKart } from "../src/courseKart.ts";
-import { KART_LOCATION, KARTS, LIVREES_KART } from "../src/karts.ts";
+import { KART_BOITE, KART_LOCATION, KARTS, LIVREES_KART } from "../src/karts.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { TYPES } from "../src/trafic.ts";
 import { KARTS_MAX, TraficKarts } from "../src/traficKarts.ts";
 import { voitureParId, VOITURES, VOITURES_EN_VENTE } from "../src/voitures.ts";
+import { NIVEAUX } from "../src/physique/aides.ts";
+import { Voiture } from "../src/physique/voiture.ts";
 
 const donnees = await telechargerCarteReelle("public/cartes/karting", async (f) => JSON.parse(readFileSync(f, "utf8"))), carte = construireCarteMonde(donnees), q = carte.circuit!, c = q.points, P = c.points, n = P.length, rang = donnees.reel!.trace.ligne, k = donnees.reel!.trace.karting!;
 const alea = (g: number) => () => (g = (g * 16807) % 2147483647) / 2147483647;
@@ -64,4 +66,13 @@ test("course : grille, feux, tours, classement et arrivée", () => {
   const t = trafic(5), g = q.karting!.grille; t.aligner(5, g, 5); const x = t.pilotes.map((p) => p.v.x), j = loin(); for (let i = 0; i < 100; i++) t.pas(0.01, j); assert.deepEqual(t.pilotes.map((p) => p.v.x), x, "personne ne part avant les feux"); assert.ok(t.pilotes.every((p) => p.progres(t.piste) < 0 && p.progres(t.piste) > -60));
   const L = n * c.pas, r = new CourseKart(3, L), ev: string[] = []; let s = L - 20; const autres = [{ nom: 1, progres: -10 }]; for (let i = 0; i < 40000 && !r.finie; i++) { if (r.lancee) { s = (s + 0.2) % L; autres[0].progres += 0.19; } const e = r.avancer(0.01, s, autres); if (e) ev.push(e); if (i === 5000) assert.equal(r.place(autres), autres[0].progres > (r.tour - 1) * L + s ? 2 : 1); }
   assert.deepEqual(ev.filter((e) => e !== "feu"), ["depart", "tour", "tour", "fin"]); assert.equal(r.place(autres), 1); assert.ok(Math.abs(r.temps - (3 * L + 20) / 20) < 0.5);
+});
+
+test("kart 125 à boîte : 48 ch, six rapports qui passent, 100 km/h en moins de 7 s, freine droit et tourne sans se retourner", () => {
+  const ch = Math.max(...KART_BOITE.couple.map(([t, c]) => (c * t) / 7023.5)); assert.ok(ch > 46 && ch < 50, `${ch} ch`);
+  const neuf = (u: number) => { const v = new Voiture(KART_BOITE); v.aides = { ...NIVEAUX.route.aides, boiteAuto: true }; v.tempAv = v.tempAr = 70; v.placer(0, 0, 0, () => PLAT, u); return v; };
+  const v = neuf(0); let a100 = 0; for (let t = 0; t < 25; t += 0.001) { v.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, () => PLAT); if (!a100 && v.u > 100 / 3.6) a100 = t; }
+  assert.equal(v.rapport, 6); assert.ok(a100 > 3.5 && a100 < 7, `0 à 100 en ${a100} s`); assert.ok(v.u * 3.6 > 145 && v.u * 3.6 < 175, `${v.u * 3.6} km/h`);
+  const f = neuf(100 / 3.6); let d = 0; while (f.u > 0.2 && d < 90) { f.pas({ ...COMMANDES_NEUTRES, freinAvant: 1 }, () => PLAT); d += f.u * 0.001; } assert.ok(d < 45 && Math.abs(f.cap) < 0.05, `arrêt en ${d} m`);
+  const w = neuf(19); for (let i = 0; i < 4000; i++) w.pas({ ...COMMANDES_NEUTRES, direction: 1, gaz: 1 }, () => PLAT); assert.ok(!w.chute && Math.abs(w.roulis) < 0.25);
 });
