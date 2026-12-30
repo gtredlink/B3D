@@ -18,7 +18,7 @@ export const GIBIER: Record<EspeceGibier, { masse: number; dl: number; dL: numbe
 };
 export const REGLES = {
   /** Kilomètres de nuit en lisière entre deux traversées : un plancher, puis un tirage exponentiel. */
-  plancher: 8_000, moyenne: 26_000,
+  plancher: 8_000, moyenne: 20_000,
   /** Secondes de jeu au moins entre deux. */
   delai: 1200,
   /** La bête apparaît au moins si loin, sous les arbres : jamais sous les yeux. */
@@ -27,10 +27,10 @@ export const REGLES = {
   portee: [25, 45], porteeCrepuscule: 70,
 } as const;
 
-/** Poids d'une heure dans le compte des kilomètres : rien le jour, plein la nuit, plus du double à l'aube et au crépuscule. */
+/** Poids d'une heure dans le compte des kilomètres : presque rien le jour, plein la nuit, plus du double à l'aube et au crépuscule. */
 export function poidsHeure(h: number): number {
   const t = ((h % 24) + 24) % 24;
-  if (t >= 7 && t < 17.75) return 0;
+  if (t >= 7 && t < 17.75) return 0.08;
   return (t >= 4.75 && t < 7) || (t >= 17.75 && t < 20.5) ? 2.2 : 1;
 }
 

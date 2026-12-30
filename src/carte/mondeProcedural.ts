@@ -1353,7 +1353,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerRelais("rel-lac", "Auberge du Lac", "route-pointe", 0.5, 1.4, -1),
     placerRelais("rel-corniche", "Belvédère de la Corniche", "corniche-lac", 0.35, 1.45, -1),
     placerRelais("rel-colnord", "Chalet du Col du Nord", "col-nord-ouest", 0.25, 1.55, 1),
-    placerRelais("rel-roche", "Carrière de Roche-Grise", "route-roche-grise", 0.3, 1.5, 1),
+    placerRelais("rel-roche", "Carrière de Roche-Grise", "route-roche-grise", 0.3, 1.5, -1),
     placerRelais("rel-ile", "Comptoir des Mouettes", "ile-sud", 0.5, 1.6, -1),
   );
   // Autres garages du monde agrandi : répartis au plus loin les uns des autres sur les routes libres, réseau AD majoritaire
@@ -1982,6 +1982,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
 
   interface Hit { route: TronconRoute; d: number; dist: number; y: number; devers: number; tx: number; tz: number; distBord: number; demiG: number; demiD: number; stabilise: boolean; sIdx: number; t: number }
 
+  interface Projection { best: Hit | null; near: Hit[]; tous: Map<number, Hit>; pont: Hit | null; sol: Hit | null }
   // Segments des 9 cellules autour d'un point, groupés par route : la physique relit la même cellule des milliers de fois.
   const voisinages = new Map<number, { rIdx: number; segs: number[] }[]>();
   // Un segment à cheval sur plusieurs cellules n'est compté qu'une fois : il porte le numéro de la dernière recherche qui l'a vu.
@@ -2008,7 +2009,14 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     return v;
   };
 
-  const projeterTout = (x: number, z: number): { best: Hit | null; near: Hit[]; tous: Map<number, Hit>; pont: Hit | null; sol: Hit | null } => {
+  // Une image pose dix fois la même question au même point (sol, zone, voie, limite) : les dernières réponses sont gardées. Ne jamais modifier une réponse.
+  const MEMO = 256, memoX = new Float64Array(MEMO).fill(NaN), memoZ = new Float64Array(MEMO), memo: Projection[] = [];
+  const projeterTout = (x: number, z: number): Projection => {
+    const k = (Math.imul((x * 1024) | 0, 73856093) ^ Math.imul((z * 1024) | 0, 19349663)) >>> 24;
+    if (memoX[k] === x && memoZ[k] === z) return memo[k];
+    const r = projeter(x, z); memoX[k] = x; memoZ[k] = z; memo[k] = r; return r;
+  };
+  const projeter = (x: number, z: number): Projection => {
     const bestParRoute = new Map<number, Hit>();
     for (const { rIdx, segs } of voisinage(Math.floor(x / cellRoute), Math.floor(z / cellRoute))) {
       const r = donnees.routes[rIdx], pts = r.points;

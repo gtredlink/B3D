@@ -16,6 +16,8 @@ import { LONGUEUR, PISTE, projeter, surPiste } from "./piste.ts";
 export interface Gabarit { nom: string; modele: string; part: number; lourd?: boolean; L: number; l: number; h: number; m: number; vmax: number; accel: number;
   /** Véhicule du catalogue repris tel quel : voiture, ou moto si `deux`. */
   fiche?: string; deux?: boolean;
+  /** Cycliste : jamais tiré au sort, il a ses propres places (`TraficReseau.cyclistes`). */
+  velo?: boolean;
   /** Puissance maximale, W : elle borne l'accélération dès que l'allure monte, et l'allure des lourds en côte. */
   puissance: number;
   /** Enseigne sur le toit et livrée de taxi. */
@@ -55,12 +57,13 @@ export const TYPES: Gabarit[] = [
   { ...auto("emissaire", 3, 24, 1.5), nom: "un fourgon AD", livree: true }, { ...auto("emissaire_elec", 2, 24, 1.6), nom: "un fourgon AD électrique", livree: true }, { ...auto("musette", 0.6, 21, 1.1), nom: "une vieille fourgonnette AD", livree: true },
   // Vus seulement sur le circuit (`traficCircuit.ts`) : jamais tirés sur route.
   auto("zephyr_r", 0, 28, 2.8), auto("m4", 0, 28, 2.8), auto("rallye", 0, 28, 2.8), auto("stingray", 0, 28, 2.8), auto("supercar", 0, 28, 2.8), auto("kitsune_370", 0, 28, 2.8), auto("kaminari", 0, 28, 2.8), auto("godai34", 0, 28, 2.8),
+  { nom: "un cycliste", modele: "velo", part: 0, L: 1.75, l: 0.55, h: 1.75, m: 84, vmax: 7, accel: 0.9, puissance: 330, deux: true, velo: true },
   deuxRoues("sportive", 0, 3.2), deuxRoues("triple", 0, 3.2), deuxRoues("panigale_v4", 0, 3.2), deuxRoues("roadster", 0, 3.2), deuxRoues("hayase900", 0, 3.2), deuxRoues("hyper950", 0, 3.2),
 ];
 /** Vitesse de pointe hors piste, m/s : chacun suit la limite de la route, sauf les véhicules lourds. */
-const VMAX_ROUTE = TYPES.map((g) => (g.lourd ? 25 : g.modele === "campingcar" ? 30 : Math.min(g.accel >= 2.4 ? 45 : 40, g.vmax * 1.6)));
+const VMAX_ROUTE = TYPES.map((g) => (g.velo ? 7 : g.lourd ? 25 : g.modele === "campingcar" ? 30 : Math.min(g.accel >= 2.4 ? 45 : 40, g.vmax * 1.6)));
 /** De 0 (familiale, utilitaire) à 1 (sportive) : ce que la voiture dit de son conducteur. */
-const SPORT = TYPES.map((g) => (g.lourd ? 0 : Math.max(0, Math.min(1, (g.accel - 1.7) / 1.1))));
+const SPORT = TYPES.map((g) => (g.lourd || g.velo ? 0 : Math.max(0, Math.min(1, (g.accel - 1.7) / 1.1))));
 /** Traînée et roulement, m/s² à l'allure `v`. */
 const resistance = (g: Gabarit, v: number) => (0.6 * (g.deux ? 0.6 : g.lourd ? 0.62 * g.l * g.h : 0.32 * g.l * g.h) * v * v) / g.m + 0.1;
 /**
@@ -102,6 +105,7 @@ export const SOURD = 0.95;
 const MEMOIRE_APPEL = 2.5;
 /** Nombre de teintes proposées par modèle ; la palette est dans modeleVoiture.ts. */
 export const NB_TEINTES = 12;
+const VELO = TYPES.findIndex((g) => g.velo);
 const CUMUL = (() => { let s = 0; return TYPES.map((g) => (s += g.part)); })();
 /** Tire un modèle selon sa présence dans la circulation. */
 const tirerType = (a: number) => { const x = a * CUMUL[CUMUL.length - 1], i = CUMUL.findIndex((c) => x < c); return i < 0 ? 0 : i; };
@@ -372,6 +376,7 @@ interface EtatReseau {
   quitte: number;
   voie: 0 | 1;           // 1 = file de gauche, sur les routes à deux files par sens
   acc: number; tic: number;
+  /** Cycliste qui vient de finir sa pause : il peut repartir. */ pause?: boolean;
   sommeil: number;       // s avant de retenter une apparition, quand aucune route ouverte n'est proche
   evite: number;         // décalage latéral choisi pour contourner un obstacle
   attente: number;       // secondes à l'arrêt devant une ligne ou un véhicule
@@ -630,11 +635,18 @@ export class TraficReseau {
 
   // --- Vie des usagers
 
+  /** Places tenues par des cyclistes, 0 par défaut. `sortieVelos` : faux la nuit et sous la pluie, plus personne ne part à vélo. */
+  cyclistes = 0; sortieVelos = true;
+  private velo(i: number) { return TYPES[this.usagers[i].type].velo === true; }
+  /** Espace laissé à un cycliste par l'usager `i`, m : un mètre en agglomération, un mètre cinquante ailleurs. */
+  private margeVelo(i: number) { return this.velo(i) ? 0.35 : this.routes[this.etats[i].route].r.agglo ? 0.95 : 1.4; }
+  /** Rue ou route où l'on roule à vélo : ni autoroute, ni bretelle, ni 2×2 voies hors de la ville, ni piste. */
+  private cyclable(route: number) { const { r } = this.routes[route]; return !r.autoroute && !r.bretelle && !r.terrePlein && !r.piste && r.surface === "bitume" && (r.voies < 4 || Boolean(r.agglo)); }
   regler(nombre: number, xJ: number, zJ: number) {
     this.usagers = []; this.etats = []; this.reserves.clear();
     if (!this.routes.length) return;
     for (let i = 0; i < nombre; i++) {
-      const type = tirerType(this.alea()), g = TYPES[type];
+      const tire = tirerType(this.alea()), type = i % 9 === 4 && i < 9 * this.cyclistes ? VELO : tire, g = TYPES[type];
       this.usagers.push({
         type, teinte: Math.floor(this.alea() * NB_TEINTES), sens: 1, s: 0, d: 2, vit: 0,
         freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0,
@@ -662,10 +674,14 @@ export class TraficReseau {
     const o = this.usagers[i], st = this.etats[i];
     this.liberNoeuds(i);
     if (this.deTrop(i)) return this.endormir(o, st);
+    const velo = this.velo(i);
+    // Rares : après chaque balade, la place reste vide une à quatre minutes.
+    if (velo && (!this.sortieVelos || !st.pause)) { st.pause = true; this.endormir(o, st); st.sommeil = this.sortieVelos ? 60 + 180 * this.alea() : 20; return; }
+    st.pause = false;
     const bandes: typeof this.semis[] = [[], []];
     for (const p of this.semis) {
       const d = Math.hypot(p.x - xJ, p.z - zJ);
-      if (d < 110 || d > PORTEE_VIE - 40) continue;
+      if (d < 110 || d > PORTEE_VIE - 40 || (velo && !this.cyclable(p.ri))) continue;
       bandes[ this.enVue(p.x, p.z, xJ, zJ) ? 1 : 0].push(p);
     }
     const pool = bandes.find((b) => b.length > 3) ?? bandes[0].concat(bandes[1]);
@@ -715,7 +731,8 @@ export class TraficReseau {
     // Sans autre issue, on fait demi-tour. Sinon les grands axes attirent plus de monde.
     const cap = this.surRoute(st.route, o.sens, this.ligne(st.route, o.sens), 0).cap;
     const droites = autres.filter((s) => Math.abs(tourner(this.surRoute(s.route, s.sens, this.routes[s.route].retrait[s.sens > 0 ? 0 : 1], 0).cap - cap)) < 2.4);
-    const liste = droites.length ? droites : autres.length ? autres : toutes, imp = this.routes[st.route].r.importance;
+    const liste = [...(droites.length ? droites : autres.length ? autres : toutes)], imp = this.routes[st.route].r.importance;
+    if (this.velo(this.usagers.indexOf(o))) { const l = liste.filter((s) => this.cyclable(s.route)); if (l.length) { liste.length = 0; liste.push(...l); } else { st.sortie = toutes.find((s) => s.route === st.route) ?? null; return; } }
     const poids = liste.map((s) => { const q = this.routes[s.route].r.importance; return (q === imp ? 3 : q < imp ? 2 : 1); });
     let t = this.alea() * poids.reduce((a, b) => a + b, 0), k = 0;
     while (k < liste.length - 1 && (t -= poids[k]) > 0) k++;
@@ -742,6 +759,7 @@ export class TraficReseau {
     // Tirage à part : il ne décale pas la suite des hasards de la circulation.
     let g = Math.imul((i + 1) * 7919 + ++this.tires * 104729, 0x9e3779b1); g = Math.imul(g ^ (g >>> 15), 0x85ebca6b); g = (g ^ (g >>> 13)) >>> 0;
     if (this.erreurs > 0) { st.rear = (g % 1000) / 1000; st.squatte = ((g >>> 10) % 1000) / 1000 < 0.16 + 0.05 * this.folie; }
+    if (TYPES[t].velo) { st.allure = 1; st.squatte = false; st.intervalle = 1.2; st.hate = 1; return; }
     if (this.erreurs <= 0 || TYPES[t].lourd) return;
     const noms = Object.keys(CONDUCTEURS) as Conducteur[];
     const poids = noms.map((n) => { const c = CONDUCTEURS[n]; return c.part * Math.max(0.1, 1 + c.sport * SPORT[t]) * (c.hate[0] > 1.1 ? 1 + 4 * this.folie : 1 - (c.hate[0] < 0.95 ? 0.5 : 0.15) * this.folie) * (TYPES[t].modele === "campingcar" && c.hate[0] > 1.1 ? 0.1 : 1); });
@@ -856,7 +874,8 @@ export class TraficReseau {
     this.usagers.forEach((a, k) => { if (k !== i && !(st.ignoreT > 0 && st.ignore === k) && !cede(k) && !autreEtage(o, a)) noter(a.x, a.z, a.cap, a.dl, a.dL, a.vx, a.vz, k); });
     if (!proches.length) return null;
     // Coincé en plein contournement, il finit de passer au ras, au pas, au lieu de barrer la route pour toujours.
-    const pas = 2.5, marge = o.deport && o.bloque > 9 && o.vit < 1.5 ? 0.08 : 0.3;
+    // Un cycliste compte avec l'espace qu'on lui doit en le doublant.
+    const cote = this.margeVelo(i), pas = 2.5, marge = o.deport && o.bloque > 9 && o.vit < 1.5 ? 0.08 : 0.3;
     for (let av = 0; av <= portee + o.dL; av += pas) {
       const p = this.plusLoin(o, st, av, d), s = Math.sin(p.cap), c = Math.cos(p.cap);
       let mieux: { ecart: number; v: number; qui: number } | null = null;
@@ -865,7 +884,7 @@ export class TraficReseau {
         const da = a.cap - p.cap, ca = Math.abs(Math.cos(da)), sa = Math.abs(Math.sin(da));
         const demiL = a.dL * ca + a.dl * sa, demil = a.dl * ca + a.dL * sa;
         // Seul compte ce qui touche la bande balayée par ce pas.
-        if (lo + demiL < 0 || lo - demiL > pas || la > o.dl + demil + marge) continue;
+        if (lo + demiL < 0 || lo - demiL > pas || la > o.dl + demil + (a.qui >= 0 && cote > marge && this.velo(a.qui) ? cote : marge)) continue;
         if (av === 0 && lo <= 0) continue; // déjà à côté ou derrière
         const ecart = av + lo - demiL - o.dL;
         if (!mieux || ecart < mieux.ecart) mieux = { ecart, v: a.vx * s - a.vz * c, qui: a.qui };
@@ -877,21 +896,21 @@ export class TraficReseau {
 
   /** Vrai si la file décalée de `d` est libre entre `ar` mètres derrière et `av` mètres devant. */
   private fileLibre(i: number, d: number, ar: number, av: number, j: Vehicule): boolean {
-    const o = this.usagers[i], st = this.etats[i];
+    const o = this.usagers[i], st = this.etats[i], cote = this.margeVelo(i);
     for (let q = -ar; q <= av; q += 4) {
       const s = st.s + q;
       if (s < 0 || s > this.routes[st.route].L) continue;
       const p = this.surRoute(st.route, o.sens, s, d);
       const s1 = Math.sin(p.cap), c1 = Math.cos(p.cap);
       // Emprise réelle de l'autre véhicule, tourné comme il l'est, face à la bande qu'on veut suivre.
-      const gene = (x: number, z: number, cap: number, dl: number, dL: number) => {
+      const gene = (x: number, z: number, cap: number, dl: number, dL: number, marge = 0.35) => {
         const dx = x - p.x, dz = z - p.z;
         if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return false;
         const ca = Math.abs(Math.cos(cap - p.cap)), sa = Math.abs(Math.sin(cap - p.cap));
-        return Math.abs(dx * s1 - dz * c1) < dL * ca + dl * sa + 2 && Math.abs(dx * c1 + dz * s1) < dl * ca + dL * sa + o.dl + 0.35;
+        return Math.abs(dx * s1 - dz * c1) < dL * ca + dl * sa + 2 && Math.abs(dx * c1 + dz * s1) < dl * ca + dL * sa + o.dl + marge;
       };
       if (!autreEtage(o, j) && gene(j.x, j.z, j.cap, j.gabarit.demiLargeur, j.gabarit.demiLongueur)) return false;
-      if (this.usagers.some((a, k) => k !== i && !autreEtage(o, a) && gene(a.x, a.z, a.cap, a.dl, a.dL))) return false;
+      if (this.usagers.some((a, k) => k !== i && !autreEtage(o, a) && gene(a.x, a.z, a.cap, a.dl, a.dL, this.velo(k) ? cote : 0.35))) return false;
     }
     return true;
   }
@@ -1486,6 +1505,10 @@ export class TraficReseau {
       else if (st.voie === 1 && lent && !sort && D > 160 && this.fonceur(i) && this.fileLibre(i, this.decalage(st.route, 0), -7, 26 + o.vit, j)) st.voie = 0; // il double par la droite
       else if (st.voie === 1 && (place || (st.presse && D > 60)) && (sort || st.presse || (!st.squatte && !lent && !lentADroite())) && this.fileOuverte(i, this.decalage(st.route, 0), j, st.presse)) st.voie = 0;
       if (st.voie !== avant) st.file = 0;
+    } else if (chef && chef.qui >= 0 && !o.deport && !st.engage && !this.velo(i) && this.velo(chef.qui) && chef.ecart < 14 + 2 * o.vit && D > 45 + chef.ecart) {
+      // Un cycliste : un mètre en ville, un mètre cinquante ailleurs, et seulement si la place en face est libre assez longtemps.
+      const b = this.usagers[chef.qui], { r } = this.routes[st.route], face = Math.min(normal, b.d - b.dl - o.dl - (r.agglo ? 1.05 : 1.55)), vite = Math.max(3, Math.min(v0, 25) - b.vit), t = Math.min(12, (chef.ecart + 2 * o.dL + 14) / vite + 1.5);
+      if (this.fileLibre(i, face, 6, chef.ecart + 2 * o.dL + 12, j) && this.voieLibre(i, face, Math.max(60, (v0 + 23) * t), j)) { o.deport = true; st.evite = face; st.double = 11; }
     } else if (this.erreurs > 0 && !o.deport && !st.geste && !st.faute && chef && (chef.qui >= 0 || this.fonceur(i)) && !TYPES[o.type].lourd && o.vit > 8 && chef.v > 5 && chef.v < v0 * (st.course || this.fonceur(i) ? 0.96 : 0.85) && chef.ecart < 8 + o.vit && D > (this.fonceur(i) ? 190 : 260) && !this.routes[st.route].r.sensUnique
       && this.alea() < (st.course ? 0.08 : (st.hate ?? 1) > 1.1 ? 0.03 : 0.008) + 0.03 * this.folie + (this.fonceur(i) ? 0.12 : 0)) {
       // Il double un plus lent par la voie d'en face. Le réaliste attend qu'elle soit vide ; l'imprudent tente parfois sa chance.
@@ -1529,6 +1552,7 @@ export class TraficReseau {
     if (st.faute === "ecart" && !o.deport) return this.decalage(st.route, st.voie) - 2.1; // il mord sur la voie d'en face
     if (o.deport) return st.evite;
     const d = this.decalage(st.route, st.voie);
+    if (TYPES[o.type].velo) return Math.max(d, this.routes[st.route].r.largeur / 2 - 0.75);
     if (!st.geste?.d) return d;
     // Pour éviter un face-à-face, il mord volontiers sur le bas-côté.
     if (st.geste.nom === "evite") return borne(d + st.geste.d, -this.routes[st.route].r.largeur / 2, this.routes[st.route].r.largeur / 2 - o.dl + 0.9);
@@ -1596,6 +1620,8 @@ export class TraficReseau {
   }
   /** Trajectoire à travers le carrefour, file de droite à file de droite. */
   trajet(route: number, sens: 1 | -1, suite: { route: number; sens: 1 | -1 }) { return this.passageVers(route, sens, 0, this.noeudFin(route, sens)!, suite); }
+  /** Feu vu depuis une route, par son identifiant. */
+  feuDe(route: string, noeud: number): EtatFeu | null { const n = this.noeuds.get(noeud), g = n?.feux?.groupes[route]; return n?.feux && g !== undefined ? etatFeu(n.feux, g, this.temps) : null; }
   feuPour(route: number, noeud: number): EtatFeu | null {
     const f = this.noeuds.get(noeud)?.feux, g = f?.groupes[this.routes[route].r.id];
     return f && g !== undefined ? etatFeu(f, g, this.temps) : null;

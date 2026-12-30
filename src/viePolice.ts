@@ -1,6 +1,6 @@
 /** Radars fixes, contrôles de police et boîtier d'alerte dans le monde ouvert. Un seul point de branchement pour `main.ts`. */
 import * as THREE from "three";
-import { franchit, placerRadars, posteDevant, type Poste, type Radar } from "./carte/radars.ts";
+import { franchit, placerRadars, posteDevant, type Poste, type Radar, type RadarFeu, radarsFeux } from "./carte/radars.ts";
 import type { Carte } from "./carte/types.ts";
 import type { Obstacle } from "./chocs.ts";
 import { humeur } from "./flanerie.ts";
@@ -41,7 +41,7 @@ const dessinFlanc = () => toile(512, 128, (c) => {
 const tenue = (): Tenue => ({ ...tirerTenue(Math.random, { age: "adulte", milieu: "travail" }), haut: BLEU, col: BLEU, rayures: null, manches: "longues", dessus: 0xd6e02a, dessusManches: false, bande: 0xeef1f3, jambes: "pantalon", bas: BLEU, couvre: "casquette", teinteCouvre: BLEU, chaussures: 0x15171b, pieds: "fermes", sac: "aucun", canne: false, averse: "rien" });
 
 export class ViePolice {
-  radars: Radar[] = []; patrouille = new Patrouille();
+  radars: Radar[] = []; feux: RadarFeu[] = []; patrouille = new Patrouille();
   private carte: Carte | null = null; private scene: THREE.Object3D; private c: Contexte; private decor: THREE.Group | null = null;
   private voiture: { racine: THREE.Group; modele: ModeleUsager; gyro: Gyrophares; dl: number; dL: number } | null = null;
   private agent: Pieton | null = null; private chemin: [number, number][] = []; private retour = false;
@@ -53,7 +53,7 @@ export class ViePolice {
   get gens(): readonly Pieton[] { return this.agent ? [this.agent] : []; }
   get sirene() { return this.patrouille.sirene; }
   private retirerRadars() {
-    if (!this.decor) return; this.scene.remove(this.decor); this.decor.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.decor = null; this.lueur = null; this.radars = []; this.bornes = [];
+    if (!this.decor) return; this.scene.remove(this.decor); this.decor.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.decor = null; this.lueur = null; this.radars = []; this.feux = []; this.bornes = [];
   }
   private poserRadars() {
     this.radars = placerRadars(this.carte!); const g = (this.decor = new THREE.Group()), gris = mat(0x9aa1a8, 0.5, 0.4), noir = mat(0x101216, 0.15, 0.2), jaune = mat(0xe2b714), face = new THREE.MeshStandardMaterial({ map: dessinPanneau(), roughness: 0.5 });
@@ -67,8 +67,19 @@ export class ViePolice {
       const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), face); f.position.set(0, 2.5, 0.062); p.add(f); g.add(p);
       this.bornes.push({ x: r.px, z: r.pz, r: 0.36, nom: "un radar", pose: r.py }, { x: q.x, z: q.z, r: 0.07, nom: "un panneau", pose: q.y });
     }
+    this.feux = radarsFeux(this.carte!);
+    for (const r of this.feux) {
+      const a = new THREE.Group(); a.position.set(r.px, r.py, r.pz); a.rotation.y = -Math.atan2(r.tx, -r.tz);
+      // Derrière la ligne d'arrêt : l'objectif suit la voiture qui passe au rouge.
+      boite(a, gris, 0.4, 0.1, 0.4, 0.05); boite(a, gris, 0.16, 2.3, 0.16, 1.2); boite(a, gris, 0.5, 0.62, 0.44, 2.6); boite(a, jaune, 0.51, 0.06, 0.45, 2.33); boite(a, noir, 0.34, 0.3, 0.02, 2.66, -0.225); g.add(a); this.bornes.push({ x: r.px, z: r.pz, r: 0.2, nom: "un radar", pose: r.py });
+    }
     // Un halo, pas une lampe : une lumière de plus ferait recompiler toutes les matières.
     this.lueur = new THREE.Sprite(new THREE.SpriteMaterial({ map: toile(64, 64, (c) => { const d = c.createRadialGradient(32, 32, 1, 32, 32, 32); d.addColorStop(0, "#fff"); d.addColorStop(0.3, "rgba(255,240,215,.7)"); d.addColorStop(1, "rgba(255,230,200,0)"); c.fillStyle = d; c.fillRect(0, 0, 64, 64); }), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.lueur.scale.setScalar(9); this.lueur.visible = false; g.add(this.lueur); this.scene.add(g);
+  }
+  /** Feu rouge franchi : vrai si un appareil surveille ce feu. */
+  feuGrille(noeud: number, route: string): boolean {
+    const r = this.feux.find((q) => q.noeud === noeud && q.route === route); if (!r) return false;
+    this.eclair = 0.35; this.lueur!.position.set(r.px, r.py + 2.7, r.pz); return true;
   }
   /** Obstacles ajoutés à ceux de la carte : appareils, panneaux et voiture arrêtée. */
   autour(l: Obstacle[], x: number, z: number): Obstacle[] {

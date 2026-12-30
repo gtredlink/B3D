@@ -21,7 +21,7 @@ export class Provisoires {
     let m = this.l[i]; const d = o ? Math.hypot(o.x - x, o.z - z) : Infinity;
     if (!o || !(d < 900)) { if (m) { m.removeFromParent(); this.l[i] = null; } return; }
     if (!m) {
-      const deux = TYPES[o.type].deux, v = formeDe(o.type, o.teinte); if (!deux && !prete({ genre: "silhouette", v }, d * 0.1)) return;
+      if (TYPES[o.type].velo) return; const deux = TYPES[o.type].deux, v = formeDe(o.type, o.teinte); if (!deux && !prete({ genre: "silhouette", v }, d * 0.1)) return;
       m = this.l[i] = new THREE.Mesh(deux ? silhouetteMoto() : silhouetteGaree(v), MAT_SILHOUETTE); m.castShadow = m.receiveShadow = true; m.rotation.order = "YXZ"; this.groupe.add(m);
     }
     const s = Math.sin(o.cap), c = Math.cos(o.cap), e = o.dL * 0.6, y = o.y === undefined ? undefined : o.y + 0.5, av = sol(o.x + s * e, o.z - c * e, y), ar = sol(o.x - s * e, o.z + c * e, y);

@@ -2,6 +2,17 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.49 (30 décembre 2026)
+
+- Code de la route : feu rouge, cédez-le-passage, priorité à droite, rond-point, ligne continue, contresens et distance de sécurité. Une patrouille qui vous voit vous arrête, certains feux ont un appareil photo, et le réglage « Rappels du code » signale la faute sans amende. Le clignotant n'est jamais reproché.
+- Courrier : les amendes arrivent dans une enveloppe en haut de l'écran. Payées tôt, elles sont réduites ; oubliées, elles sont majorées, puis un véhicule est saisi.
+- Quelques cyclistes de jour, en ville et sur les petites routes. Les automobilistes attendent la place pour les doubler à bonne distance.
+- Grandes forêts à cheval sur les petites routes, avec davantage de gibier, surtout à l'aube, au crépuscule et la nuit.
+- Relais colis dans un vrai décor : plateforme logistique avec quais, parking et camions au Hub A1 Sud, dépôts, silos, scieries, carrières et comptoirs ailleurs.
+- Du monde devant les garages aux heures d'ouverture.
+- Le décor du lieu où l'on arrive passe avant celui que l'on vient de quitter, après un dépannage ou un départ rapide.
+- Moins de calculs par image pour la route et le sol.
+
 ## 0.1.48 (30 décembre 2026)
 
 - Pluie progressive : le ciel se couvre deux minutes avant, viennent quelques gouttes, puis l'averse. La route se mouille peu à peu et sèche en quelques minutes, l'adhérence suit.

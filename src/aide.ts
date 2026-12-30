@@ -18,9 +18,15 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Police et radars", actions: ["menu"], texte: [
     "En partie normale, l'onglet Partie active les radars fixes et la police, ensemble ou séparément, et les coupe quand vous voulez. Les deux coupés, il n'y a plus de permis à points.",
-    "Un panneau annonce chaque radar fixe. Trop vite, il flashe : amende et points retirés aussitôt.",
+    "Un panneau annonce chaque radar fixe. Trop vite, il flashe et l'avis d'amende arrive par courrier.",
     "Gyrophare bleu derrière vous : ralentissez, rangez-vous et restez à l'arrêt. Fuir coûte six points et une forte amende.",
     "À 50 km/h de trop ou après une fuite, le véhicule part en fourrière. En récidive, il est confisqué, sauf si c'est votre dernier.",
+  ] },
+  { titre: "Code de la route et courrier", actions: ["courrier"], texte: [
+    "Feu rouge, refus de priorité, ligne continue, contresens ou voiture suivie de trop près : une patrouille qui vous voit vous arrête. Certains feux ont un appareil photo.",
+    "Le réglage Rappels du code signale la faute commise, même sans témoin.",
+    "L'enveloppe en haut de l'écran ouvre le courrier. Payée tôt, une amende est réduite ; oubliée, elle est majorée, puis un véhicule est saisi.",
+    "Doublez un cycliste à un mètre en ville, un mètre cinquante ailleurs, et attendez si la place manque.",
   ] },
   { titre: "Permis et boîtier d'alerte", actions: ["menu"], texte: [
     "Les points reviennent en roulant sans infraction, ou avec un stage payé dans l'onglet Partie. À zéro, une minute d'auto-école, puis un permis à six points.",

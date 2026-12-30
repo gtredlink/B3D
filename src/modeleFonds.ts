@@ -6,6 +6,8 @@ import { Atelier, AtelierEtale, type P3, toon } from "./formes.ts";
 import { autosFond, type Fond, fondsDe, KARTING, type Matiere, placesFond, pointFond, tracerKarting, type Rect, solsFond } from "./fondLieux.ts";
 import { dessinerPicto, GENRES, type GenreLieu } from "./lieux.ts";
 import { t as tr } from "./langues.ts";
+import { BATIR_RELAIS } from "./modeleRelaisFonds.ts";
+import { estGenreRelais, TEINTE_RELAIS } from "./relaisFonds.ts";
 import type { Gares } from "./modeleGares.ts";
 import { preparer } from "./usine.ts";
 
@@ -412,7 +414,7 @@ const BATIR: Partial<Record<GenreLieu, (k: Chantier) => void | Etapes>> = {
 
 /** Façade d'un immeuble voisin habillée : auvents, enseigne, et ce qui dit le genre du lieu. */
 function habillerFacade(k: Chantier) {
-  const f = k.f, F = f.facade!, G = GENRES[f.l.genre], z0 = Math.max(F.z0 + 0.4, -14), z1 = Math.min(F.z1 - 0.4, 16), c = (z0 + z1) / 2, L = z1 - z0; k.y = k.sol(-0.4, c);
+  const f = k.f, F = f.facade!, G = GENRES[f.l.genre as GenreLieu], z0 = Math.max(F.z0 + 0.4, -14), z1 = Math.min(F.z1 - 0.4, 16), c = (z0 + z1) / 2, L = z1 - z0; k.y = k.sol(-0.4, c);
   if (f.l.genre === "musee") {
     // Portique plaqué : colonnes engagées, architrave, fronton, bannières
     const n = Math.max(4, Math.round(L / 2.7)); for (let i = 0; i <= n; i++) { const w = z0 + (L * i) / n; k.b([0.5, 0.5, 1], -0.2, 0.25, w, PIERRE).t([-0.16, 0.5, w], [-0.16, 5.9, w], 0.3, 0xefe6d0, 0.25, 12).b([0.55, 0.3, 0.9], -0.2, 6, w, PIERRE); }
@@ -423,7 +425,7 @@ function habillerFacade(k: Chantier) {
   }
   const T = f.l.genre === "marche" ? ROUGE : G.teinte, n = Math.max(2, Math.round(L / 3.4));
   for (let i = 0; i < n; i++) { const w0 = z0 + (L * i) / n, l = L / n; for (let j = 0; j < 6; j++) k.b([1.7, 0.06, l / 6 - 0.01], -0.8, 3.15, w0 + (l * (j + 0.5)) / 6, j % 2 ? BLANC : T, [0, 0, 0.3]).b([0.04, 0.28, l / 6 - 0.01], -1.6, 2.78, w0 + (l * (j + 0.5)) / 6, j % 2 ? BLANC : T); }
-  k.enseigne("a", 0, c, 3.75, Math.min(L - 0.5, 12), 1.15, f.l.nom, G.teinte, 0xffffff, f.l.genre, 0.18);
+  k.enseigne("a", 0, c, 3.75, Math.min(L - 0.5, 12), 1.15, f.l.nom, G.teinte, 0xffffff, f.l.genre as GenreLieu, 0.18);
   for (const w of [z0 + 0.5, z1 - 0.5]) k.b([1.1, 0.08, 0.08], -0.6, 6.2, w, METAL).b([0.9, 1.6, 0.08], -0.65, 5.35, w, G.teinte).b([0.6, 0.6, 0.1], -0.65, 5.4, w, BLANC);
   // Étals garnis au pied de la façade
   f.etals.forEach(([x0, x1, a, b], i) => {
@@ -435,8 +437,8 @@ function habillerFacade(k: Chantier) {
 
 /** Arche à l'entrée du passage à pied, entre deux maisons : elle annonce le lieu depuis la rue. */
 function arche(k: Chantier) {
-  const f = k.f, p = f.passage!, u = f.l.bord + 3.3 - f.x0, w = (p.z - f.z0) * f.m, l = p.large + 0.5, G = GENRES[f.l.genre]; k.y = k.sol(u, w);
-  for (const s of [-1, 1]) k.b([0.3, 5.0, 0.3], u, 2.4, w + (s * l) / 2, METAL); k.b([0.34, 0.16, l + 0.3], u, 4.95, w, METAL).enseigne("a", u, w, 3.85, l - 0.4, 0.95, f.l.nom, G.teinte, 0xffffff, f.l.genre, 0.12);
+  const f = k.f, p = f.passage!, u = f.l.bord + 3.3 - f.x0, w = (p.z - f.z0) * f.m, l = p.large + 0.5, relais = estGenreRelais(f.l.genre), teinte = relais ? TEINTE_RELAIS : GENRES[f.l.genre as GenreLieu].teinte; k.y = k.sol(u, w);
+  for (const s of [-1, 1]) k.b([0.3, 5.0, 0.3], u, 2.4, w + (s * l) / 2, METAL); k.b([0.34, 0.16, l + 0.3], u, 4.95, w, METAL).enseigne("a", u, w, 3.85, l - 0.4, 0.95, f.l.nom, teinte, 0xffffff, relais ? undefined : f.l.genre as GenreLieu, 0.12);
   for (let x = u + 3.5; x < -2; x += 6) for (const s of [-1, 1]) k.au(x, w + s * (p.large / 2 - 0.35)).b([0.6, 0.5, 0.6], x, 0.24, w + s * (p.large / 2 - 0.35), 0x8c5a3c).boule(0.42, x, 0.85, w + s * (p.large / 2 - 0.35), VERT, [1, 1.2, 1]);
 }
 
@@ -458,7 +460,7 @@ export function* etapesFond(f: Fond, carte: Carte): Etapes<THREE.Group> {
   solsFond(f).forEach(({ r, m }, i) => k.nappe(r, TEINTES[m], i ? 0.004 * i : 0.002));
   if (f.plan) {
     for (const p of f.plan.parcs) if (f.plan.sols[0][1] === "bitume") for (let i = 0; i <= p.n; i++) k.peint(p.u - 2.4, p.u + 2.4, p.w0 + i * 2.5 - 0.05, p.w0 + i * 2.5 + 0.05);
-    yield; const parties = BATIR[f.l.genre]?.(k); if (parties) yield* parties; yield;
+    yield; const parties = (estGenreRelais(f.l.genre) ? BATIR_RELAIS[f.l.genre](k) : BATIR[f.l.genre]?.(k)); if (parties) yield* parties; yield;
     if (f.passage) arche(k);
   } else habillerFacade(k);
   const poser = (geo: THREE.BufferGeometry | null, mat: THREE.Material, ombre: boolean) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = ombre; m.receiveShadow = true; g.add(m); };
@@ -485,6 +487,8 @@ export class DecorFonds {
       const d = Math.hypot(f.cx - x, f.cz - z), g = this.faits.get(f);
       if (g) { const v = d < (g[0].visible ? OUBLI : VUE); g[0].visible = g[1].visible = v; } else if (d < dp) { dp = d; proche = f; }
     }
+    // Parti ailleurs (dépanneuse, nouveau départ) : on n'achève pas un décor hors de vue avant celui qu'on a sous les yeux.
+    if (this.chantier && proche && Math.hypot(this.chantier.f.cx - x, this.chantier.f.cz - z) > OUBLI) this.chantier = null;
     if (proche && !this.chantier) this.chantier = { f: proche, etapes: this.elever(proche) };
     const c = this.chantier, r = c && mener(c.etapes, tout); if (!c || !r) return;
     this.chantier = null; this.groupe.add(r.fini); this.faits.set(c.f, [r.fini, this.gares.ajouter(placesFond(c.f), !tout)]);

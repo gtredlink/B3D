@@ -10,7 +10,9 @@ import { arreter, flaner, humeur, tourner } from "./flanerie.ts";
 import type { Obstacle } from "./chocs.ts";
 import { centreObstacle } from "./chocs.ts";
 import type { Carte, DonneesMonde } from "./carte/types.ts";
-import { DECOR_LIEU, EMPRISE_LIEU, GENRES, type GenreLieu, type LieuTaxi } from "./lieux.ts";
+import { DECOR_LIEU, EMPRISE_LIEU, GENRES, type GenreLieu } from "./lieux.ts";
+import { accueils } from "./accueilGarages.ts";
+import { DEMI_AIRE, estGenreRelais, genresRelais, type LieuFond, lieuRelais, PLANS_RELAIS } from "./relaisFonds.ts";
 import { enfantsDehors, foulee, type Menace, milieuDe, type Milieu, type Pieton, rythme, tirerTenue } from "./pietons.ts";
 import { MONDES_PRETS } from "./carte/mondeProcedural.ts";
 import { type ModeleGare, tirerVehicule, type VehiculeGare } from "./gares.ts";
@@ -22,7 +24,7 @@ export type Matiere = "bitume" | "dalle" | "paves" | "gravier" | "sable" | "bois
 /** Rangée de places : centre `u`, début `w0`, places de 2,5 m ; `pris` = numéros occupés. */
 export interface Parc { u: number; w0: number; n: number; pris: readonly number[]; modeles?: Partial<Record<number, ModeleGare>> }
 /** Passant : trajet parcouru dans les deux sens, ou pose fixe tournée vers `vers` (degrés, 0 = dos à la route). */
-export interface Passant { pts: readonly (readonly [number, number])[]; pose?: "telephone" | "discute"; vers?: number; enfant?: boolean; ete?: boolean }
+export interface Passant { pts: readonly (readonly [number, number])[]; pose?: "telephone" | "discute"; vers?: number; enfant?: boolean; ete?: boolean; travail?: boolean }
 export interface Plan {
   P: number; w0: number; w1: number;
   /** Axe de la voie d'accès, et point que l'on veut voir en face de l'arrêt. */
@@ -200,10 +202,13 @@ export const PLANS: Partial<Record<GenreLieu, Plan>> = {
   },
 };
 
+/** Plan d'un lieu de taxi ou d'un relais colis. */
+const planDe = (g: LieuFond["genre"]): Plan | null => (estGenreRelais(g) ? PLANS_RELAIS[g] : PLANS[g] ?? null);
+
 /** Façade voisine habillée aux couleurs du lieu, quand un rang d'immeubles ne laisse aucun terrain derrière l'arrêt. */
 export interface Facade { x: number; z0: number; z1: number; h: number }
 export interface Fond {
-  l: LieuTaxi; plan: Plan | null;
+  l: LieuFond; plan: Plan | null;
   /** Origine du plan dans le repère du lieu, sens de `w`, axe et largeur de la voie d'accès (0 : terrain rejoint à pied seulement), bord de la chaussée. */
   x0: number; z0: number; m: 1 | -1; zA: number; large: number; xRoute: number;
   /** Passage à pied entre deux maisons, jusqu'au terrain. */
@@ -213,6 +218,8 @@ export interface Fond {
   etals: Rect[];
   /** Rayon d'encombrement autour de (cx, cz). */
   cx: number; cz: number; r: number;
+  /** Heures où l'on y croise du monde ; absent : toujours. */
+  ouvert?: readonly [number, number];
 }
 
 export interface Repere { x: number; z: number; cap: number }
@@ -250,7 +257,7 @@ export function obstaclesFond(f: Fond): Obstacle[] {
   const out: Obstacle[] = [];
   const boite = (x: number, z: number, cap: number, dl: number, dL: number, nom: string) => { const p = mondeDe(f.l, x, z); out.push({ forme: "boite", x: p.x, z: p.z, cap, dl, dL, nom }); };
   for (const [[u0, u1, w0, w1], nom] of f.plan?.boites ?? []) boite(f.x0 + (u0 + u1) / 2, f.z0 + f.m * (w0 + w1) / 2, f.l.cap, (u1 - u0) / 2, (w1 - w0) / 2, nom);
-  for (const a of autosFond(f)) boite(f.x0 + a.u, f.z0 + f.m * a.w, capFond(f, a.deg), a.l / 2, a.L / 2, "une voiture garée");
+  for (const a of autosFond(f)) boite(f.x0 + a.u, f.z0 + f.m * a.w, capFond(f, a.deg), a.l / 2, a.L / 2, a.L > 7 ? "un camion garé" : "une voiture garée");
   for (const [x0, x1, z0, z1] of f.etals) boite((x0 + x1) / 2, (z0 + z1) / 2, f.l.cap, (x1 - x0) / 2, (z1 - z0) / 2, "un étal");
   return out;
 }
@@ -261,31 +268,33 @@ function cadrer(f: Omit<Fond, "cx" | "cz" | "r">): Fond {
   return { ...f, cx: c.x, cz: c.z, r: p ? Math.hypot(p.P, p.w1 - p.w0) / 2 : 14 };
 }
 
-/** Place d'un fond, rangée par outils/poserFonds.ts : rang et position du lieu (contrôle), puis le résultat de `placer`. */
-export type Pose = readonly [rang: number, x: number, z: number, plan: 0 | 1, x0: number, z0: number, m: 1 | -1, zA: number, large: number, xRoute: number, passage: Fond["passage"], facade: Facade | null, etals: readonly Rect[]];
-export const resumer = (fonds: readonly Fond[], d: DonneesMonde): Pose[] => fonds.map((f) => [d.lieux.indexOf(f.l), f.l.x, f.l.z, f.plan ? 1 : 0, f.x0, f.z0, f.m, f.zA, f.large, f.xRoute, f.passage, f.facade, f.etals]);
+/** Les relais colis suivent les lieux de taxi, leur rang décalé d'autant. */
+const RANG_RELAIS = 1000;
+/** Place d'un fond, rangée par outils/poserFonds.ts : rang et position du lieu (contrôle), plan (0 : façade seule, sinon rang du genre retenu), puis le résultat de `placer`. */
+export type Pose = readonly [rang: number, x: number, z: number, plan: number, x0: number, z0: number, m: 1 | -1, zA: number, large: number, xRoute: number, passage: Fond["passage"], facade: Facade | null, etals: readonly Rect[]];
+export const resumer = (fonds: readonly Fond[], d: DonneesMonde): Pose[] => fonds.map((f) => [estGenreRelais(f.l.genre) ? RANG_RELAIS + d.relais.findIndex((r) => r.id === f.l.id) : d.lieux.findIndex((q) => q === f.l), f.l.x, f.l.z, !f.plan ? 0 : estGenreRelais(f.l.genre) ? 1 + genresRelais(f.l.nom).indexOf(f.l.genre) : 1, f.x0, f.z0, f.m, f.zA, f.large, f.xRoute, f.passage, f.facade, f.etals]);
 /** Fonds rangés d'avance pour cette île, ou null si elle n'en a pas ou si ses lieux ont bougé. */
 function relire(d: DonneesMonde): Fond[] | null {
   const poses = FONDS_POSES[d.id], pret = MONDES_PRETS.find((m) => m.id === d.id);
   if (!poses || pret?.graine !== d.graine) return null;
   const out: Fond[] = [];
   for (const [rang, x, z, plan, x0, z0, m, zA, large, xRoute, passage, facade, etals] of poses) {
-    const l = d.lieux[rang]; if (!l || Math.hypot(l.x - x, l.z - z) > 0.01) return null;
-    out.push(cadrer({ l, plan: plan ? PLANS[l.genre] ?? null : null, x0, z0, m, zA, large, xRoute, passage, facade, etals: [...etals] }));
+    const relais = d.relais[rang - RANG_RELAIS], l: LieuFond | undefined = relais ? lieuRelais(relais, genresRelais(relais.nom)[plan - 1]) : d.lieux[rang]; if (!l || Math.hypot(l.x - x, l.z - z) > 0.01) return null;
+    out.push(cadrer({ l, plan: plan ? planDe(l.genre) : null, x0, z0, m, zA, large, xRoute, passage, facade, etals: [...etals] }));
   }
   return out;
 }
 
 const PAS = 2;
 /** Cherche où poser le fond d'un lieu : terrain libre le plus près de l'arrêt, sinon la façade voisine, sinon rien. */
-function placer(l: LieuTaxi, d: DonneesMonde, carte: Carte, poses: readonly Fond[]): Fond | null {
+function placer(l: LieuFond, d: DonneesMonde, carte: Carte, poses: readonly Fond[]): Fond | null {
   let route = d.routes[0], dist = Infinity;
   for (const r of d.routes) for (const p of r.points) { const e = Math.hypot(p.x - l.x, p.z - l.z); if (e < dist) { dist = e; route = r; } }
   const xRoute = -(dist - route.largeur / 2) + 0.05, LOIN = 85;
   const pres = <T extends { x: number; z: number }>(t: readonly T[], e = 0) => t.filter((q) => Math.hypot(q.x - l.x, q.z - l.z) < LOIN + e);
   const bats = pres(d.batiments, 30), D = carte.decor, ronds: { x: number; z: number; r: number }[] = [
     ...pres(d.arbres ?? []).map((q) => ({ x: q.x, z: q.z, r: 1.6 })), ...pres(d.stations, 30).map((q) => ({ x: q.x, z: q.z, r: 34 })), ...pres(d.garages, 30).map((q) => ({ x: q.x, z: q.z, r: 34 })),
-    ...pres(d.relais).map((q) => ({ x: q.x, z: q.z, r: 14 })), ...pres(d.lieux).filter((q) => q !== l).map((q) => ({ x: q.x, z: q.z, r: 16 })), ...pres(d.noeuds, 40).map((q) => ({ x: q.x, z: q.z, r: (q.rayon ?? 0) + 10 })),
+    ...pres(d.relais).filter((q) => q.id !== l.id).map((q) => ({ x: q.x, z: q.z, r: 14 })), ...pres(d.lieux).filter((q) => q !== l).map((q) => ({ x: q.x, z: q.z, r: 16 })), ...pres(d.noeuds, 40).map((q) => ({ x: q.x, z: q.z, r: (q.rayon ?? 0) + 10 })),
     ...(D ? [...pres(D.lampadaires), ...pres(D.panneaux), ...pres(D.feux), ...pres(D.bornes), ...pres(D.piliers), ...pres(D.piles).map((q) => ({ ...q, r: 2 }))].map((q) => ({ x: q.x, z: q.z, r: (q as { r?: number }).r ?? 0.5 })) : []),
     ...(D?.rails ?? []).map((q) => ({ x: (q.x1 + q.x2) / 2, z: (q.z1 + q.z2) / 2, r: Math.hypot(q.x2 - q.x1, q.z2 - q.z1) / 2 + 0.4 })).filter((q) => Math.hypot(q.x - l.x, q.z - l.z) < LOIN),
   ];
@@ -306,7 +315,7 @@ function placer(l: LieuTaxi, d: DonneesMonde, carte: Carte, poses: readonly Fond
     };
     const h = calculer(); memo.set(cle, h); return h;
   };
-  const plan = PLANS[l.genre], pente = plan?.pente ?? 0.17;
+  const relais = estGenreRelais(l.genre), plan = planDe(l.genre), pente = plan?.pente ?? 0.17;
   /** Rectangle entièrement libre et pas trop pentu. */
   const libre = (x0: number, x1: number, z0: number, z1: number, acces = false, creux = Infinity) => {
     const nx = Math.max(1, Math.ceil((x1 - x0) / PAS)), nz = Math.max(1, Math.ceil((z1 - z0) / PAS)); let bas = Infinity, haut = -Infinity, rang: number[] = [];
@@ -321,7 +330,7 @@ function placer(l: LieuTaxi, d: DonneesMonde, carte: Carte, poses: readonly Fond
     }
     return haut - bas <= creux;
   };
-  const devant = l.bord + EMPRISE_LIEU.profondeur, ville = Boolean(route.trottoirD || route.trottoirG), large = ville ? 4.2 : 5.6;
+  const devant = l.bord + EMPRISE_LIEU.profondeur, ville = Boolean(route.trottoirD || route.trottoirG), large = ville ? 4.2 : relais && l.genre !== "comptoir" ? 6.4 : 5.6;
   const fini = cadrer;
   if (plan && carte.bordRoute) {
     // Trouée la plus large derrière l'arrêt : c'est par là qu'on verra le lieu
@@ -329,7 +338,7 @@ function placer(l: LieuTaxi, d: DonneesMonde, carte: Carte, poses: readonly Fond
     const essais: { x0: number; z0: number; zA: number; m: 1 | -1; score: number; passage: Fond["passage"] }[] = [];
     for (let e = 0; e <= (ville ? 26 : 12); e += 2) {
       const x0 = devant + 1 + e, t = x0 > 12 ? trouee(x0) : null, passage = t && t.large >= 2.4 ? t : null, zp = passage?.z ?? 0;
-      for (const m of [1, -1] as const) for (let a = DECOR_LIEU.element.z + GENRES[l.genre].dL + large / 2 + 0.6; a <= (ville ? 36 : 22); a += 0.5) for (const zA of [a, -a]) {
+      for (const m of [1, -1] as const) for (let a = (estGenreRelais(l.genre) ? DEMI_AIRE : DECOR_LIEU.element.z + GENRES[l.genre].dL + 0.6) + large / 2; a <= (ville ? 36 : 22); a += 0.5) for (const zA of [a, -a]) {
         const vue = Math.abs(zA + m * (plan.entree - plan.acces) - zp);
         essais.push({ x0, z0: zA - m * plan.acces, zA, m, passage, score: vue + e * 1.6 + (ville && !passage ? 12 : 0) });
       }
@@ -345,6 +354,7 @@ function placer(l: LieuTaxi, d: DonneesMonde, carte: Carte, poses: readonly Fond
       return fini({ l, plan, x0, z0, m, zA: pied ? 0 : zA, large: pied ? 0 : large, xRoute, passage: passage && { z: passage.z, large: Math.min(5, passage.large - 0.8) }, facade: null, etals: [] });
     }
   }
+  if (relais) return null;
   // Rang continu : la façade qui fait face à l'arrêt
   let facade: Facade | null = null, pd = 9;
   for (const b of bats) {
@@ -381,6 +391,7 @@ const EPAISSEUR = 0.05;
 export function chercherFonds(carte: Carte, donnees: DonneesMonde): Fond[] {
   const fonds: Fond[] = [];
   for (const l of donnees.lieux) { const f = placer(l, donnees, carte, fonds); if (f) fonds.push(f); }
+  for (const r of donnees.relais) for (const g of genresRelais(r.nom)) { const f = placer(lieuRelais(r, g), donnees, carte, fonds); if (f) { fonds.push(f); break; } }
   return fonds;
 }
 
@@ -430,7 +441,7 @@ export class Flaneurs {
   readonly gens: Pieton[] = [];
   private suivi: { f: Fond; p: Passant; g: Pieton; k: number; dx: number; dz: number }[] = []; private h: () => number = Math.random;
   private fonds: readonly Fond[]; private carte: Carte; private ici: Fond | null = null; private obs: Obstacle[] = [];
-  constructor(carte: Carte, fonds = fondsDe(carte)) { this.carte = carte; this.fonds = fonds; }
+  constructor(carte: Carte, fonds: readonly Fond[] = [...fondsDe(carte), ...accueils(carte)]) { this.carte = carte; this.fonds = fonds; }
 
   /** Milieu commun à ceux du lieu (gens des fermes) ; sinon d'après le lieu et l'altitude. */
   milieu: Milieu | null = null;
@@ -441,7 +452,7 @@ export class Flaneurs {
     let f: Fond | null = null, d = 105;
     for (const q of this.fonds) { const e = Math.hypot(q.cx - x, q.cz - z) - q.r; if (e < (q === this.ici ? 125 : d)) { d = Math.min(d, e); f = q; } }
     const avant = this.ici; if (f !== this.ici) { this.ici = f; this.peupler(f); }
-    const petits = this.suivi.filter((s) => s.p.enfant).length, n = Math.ceil((this.suivi.length - petits) * part), m = Math.ceil(petits * part * enfantsDehors(this.heure, f?.l.genre === "ecole")); let i = 0, k = 0;
+    const petits = this.suivi.filter((s) => s.p.enfant).length, ferme = f?.ouvert && (this.heure < f.ouvert[0] || this.heure > f.ouvert[1]), n = ferme ? 0 : Math.ceil((this.suivi.length - petits) * part), m = Math.ceil(petits * part * enfantsDehors(this.heure, f?.l.genre === "ecole")); let i = 0, k = 0;
     // Un enfant n'apparaît ni ne disparaît sous les yeux du joueur.
     this.suivi.forEach((s) => { if (!s.p.enfant) s.g.actif = i++ < n; else { const la = k++ < m; if (la !== s.g.actif && (f !== avant || Math.hypot(s.g.x - x, s.g.z - z) > 60)) s.g.actif = la; } if (s.g.actif) this.avancer(s, dt, menaces); });
   }
@@ -451,7 +462,7 @@ export class Flaneurs {
     this.obs = obstaclesFond(f);
     const liste: readonly Passant[] = f.plan ? f.plan.gens : f.etals.map(([x0, , z0, z1], i) => ({ pts: [[x0 - 0.6 - f.x0, (z0 + z1) / 2 + (i % 2 ? 0.5 : -0.5)] as const], pose: i % 2 ? "discute" as const : "telephone" as const, vers: i % 2 ? 90 : 0 }));
     for (const p of liste) {
-      const haut = milieuDe(this.carte.lireBiome?.(f.cx, f.cz), hasard), milieu = this.milieu ?? (p.ete ? "plage" : haut === "froid" ? haut : MILIEUX[f.l.genre] ?? haut);
+      const haut = milieuDe(this.carte.lireBiome?.(f.cx, f.cz), hasard), milieu = this.milieu ?? (p.travail ? "travail" : p.ete ? "plage" : haut === "froid" ? haut : MILIEUX[f.l.genre as GenreLieu] ?? haut);
       const tenue = tirerTenue(hasard, { milieu, age: p.enfant ? "enfant" : undefined });
       const [u, w] = p.pts[0], a = pointFond(f, u, w), g = { actif: true, t: 0, s: hasard() * 20, lat: 0, voie: 0, sens: (p.vers ?? 0) > 0 ? 1 : -1, allure: (0.75 + hasard() * 0.35) * rythme(tenue.age), vit: 0, x: a.x, y: 0, z: a.z, cap: capFond(f, p.vers ?? 0), phase: hasard() * 6.28, pose: p.pose ?? "marche", fuite: 0, tenue, k: 0, droit: 1, ...humeur(hasard) } as Pieton;
       const s = { f, p, g, k: 1, ...this.ecarter(f, p, 1) };

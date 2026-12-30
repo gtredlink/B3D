@@ -24,6 +24,7 @@ g.acheterPiece("moto", "roadster", "moteur", 2); g.acheterPiece("voiture", "coup
 if (g.carnet) { Object.assign(g.carnet("moto", "roadster"), { km: 1234.5 }); g.carnet("moto", "roadster").use.pneus = 0.62; g.garderCarnets(); }
 if (mineure >= 14) { Object.assign(g.police, { formule: "franchise", prochaine: "franchise", coef: 1.25, temps: 600, metres: 9000, sinistres: 1 }); g.garderPolice(); }
 if (mineure >= 43) { Object.assign(g.permis, { points: 7, sage: 900, boitier: true, abonne: true }); g.garderPermis(); }
+if (mineure >= 49) { g.courrier.push({ titre: "Excès de vitesse", detail: "A1", montant: 135, points: 2, delit: false, age: 300, lu: false, retire: false, solde: false }); g.garderPermis(); }
 if (g.utiliser) { const b = new GestionnaireGarage(memoire, `${CLE_GARAGE}.bac`); b.utiliser(`${CLE_GARAGE}.bac`, true); b.acheterPiece("voiture", "supercar", "turbo", 3); }
 
 // --- Cartes : position sur l'île, et sur celles que le jeu proposait alors

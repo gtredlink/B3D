@@ -15,6 +15,7 @@ import { RAYON_ROUE, TYPES } from "./trafic.ts";
 import { MOTOS } from "./motos.ts";
 import { type FicheVoiture, VOITURES } from "./voitures.ts";
 import { centrePiece, copierPiece } from "./autoJoueur.ts";
+import { ModeleVelo } from "./modeleVelo.ts";
 import { ModeleMotoUsager } from "./modeleMotoUsager.ts";
 import { affiner } from "./autoFroissage.ts";
 import { materiauVitreTrafic, preparerVitres, type DonneesVitresGeo } from "./vitres.ts";
@@ -102,10 +103,10 @@ export function creerExposition(f: FicheVoiture): { racine: THREE.Group; liberer
 }
 
 /** Modèle d'un usager selon son type : voiture, utilitaire ou moto. */
-export type UsagerVisible = ModeleUsager | ModeleMotoUsager;
+export type UsagerVisible = ModeleUsager | ModeleMotoUsager | ModeleVelo;
 export function creerUsager(type: number, teinte: number): UsagerVisible {
   const g = TYPES[type];
-  return g.deux ? new ModeleMotoUsager(MOTOS.find((m) => m.id === g.fiche)!, teinte, g.l, g.L) : new ModeleUsager(type, teinte);
+  return g.velo ? new ModeleVelo(teinte) : g.deux ? new ModeleMotoUsager(MOTOS.find((m) => m.id === g.fiche)!, teinte, g.l, g.L) : new ModeleUsager(type, teinte);
 }
 
 /** Construit (et met en cache) une voiture ou un utilitaire du trafic avec la vraie architecture auto*. */

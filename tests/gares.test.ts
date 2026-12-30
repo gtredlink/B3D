@@ -27,7 +27,7 @@ test("véhicules garés : du catalogue, toujours les mêmes, variés, jamais deu
 
 test("obstacles aux cotes du véhicule réel, posés au même endroit que lui", () => {
   for (const f of fonds) {
-    const o = obstaclesFond(f).filter((q) => q.nom === "une voiture garée"), a = autosFond(f); assert.equal(o.length, a.length);
+    const o = obstaclesFond(f).filter((q) => /garée?$/.test(q.nom)), a = autosFond(f); assert.equal(o.length, a.length);
     a.forEach((v, i) => { const q = o[i], m = pointFond(f, v.u, v.w); assert.ok(q.forme === "boite" && Math.abs(q.dl * 2 - v.l) < 1e-9 && Math.abs(q.dL * 2 - v.L) < 1e-9 && Math.hypot(q.x - m.x, q.z - m.z) < 1e-6 && Math.abs(q.cap - capFond(f, v.deg)) < 1e-9); });
   }
 });

@@ -15,6 +15,7 @@ import { avecChamps, type Champs, semerChamps } from "./champs.ts";
 import { avecChemins } from "./chemins.ts";
 import { avecPanneauxGibier } from "./panneauxGibier.ts";
 import { avecHameaux, type Habitations, placerHabitations } from "./habitations.ts";
+import { routeAGibier } from "./gibier.ts";
 import { PLAN_FERME } from "./planFerme.ts";
 import type { Biome, Carte, DonneesMonde, PointRoute, TronconRoute } from "./carte/types.ts";
 import { type Fond, facettes, fondsDe, habiller, localDe, mondeDe, type Rect, type Repere, retenirFonds } from "./fondLieux.ts";
@@ -129,6 +130,23 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
     for (let k = 0; k < 8 && bon; k++) { const a = (k * Math.PI) / 4, y = d.hauteurNaturelle(c.x + Math.cos(a) * R * 0.8, c.z + Math.sin(a) * R * 0.8); bon = y > 4 && Math.abs(y - y0) < R * 0.45; }
     if (bon) massifs.push({ x: c.x, z: c.z, r: R * 1.4, graine: g, phases: ph, essences: [E[0], E[1]], part: E[2] });
   }
+  // Grandes forêts : une petite route s'y enfonce sur près d'un kilomètre ou plus. Une suite de massifs posés à cheval sur la chaussée, tirés à part.
+  const hf = alea(d.graine * 7907 + 0xf0e7), PAS_FORET = 185, axes: { x: number; z: number }[] = [], candidates = d.routes.filter((r) => r.points[r.points.length - 1].s > 900 && routeAGibier(r, 0));
+  for (let essai = 0, n = 0; essai < 400 && n < Math.round(ampleur / 22) && candidates.length; essai++) {
+    const r = candidates[Math.floor(hf() * candidates.length)], L = r.points[r.points.length - 1].s, voulu = 5 + Math.floor(hf() * 4), s0 = 120 + hf() * Math.max(1, L - 240 - PAS_FORET * voulu), suite: Massif[] = [], deja = axes.length;
+    let essence: readonly [Essence, Essence, number] | null = null;
+    for (let i = 0, k = 0; i < voulu; i++) {
+      const s = s0 + i * PAS_FORET, R = 135 + 30 * hf(), dec = (hf() - 0.5) * 60, g = Math.floor(hf() * 1e9), ph = [hf() * 6.28, hf() * 6.28, hf() * 6.28] as const; if (s > L - 120) break;
+      while (k < r.points.length - 1 && r.points[k].s < s) k++;
+      const q = r.points[k], x = q.x - q.tz * dec, z = q.z + q.tx * dec, B = biomeEn(x, z), E = B === "plaine" || B === "foret" || B === "montagne" ? ESSENCES[B] : undefined, y0 = d.hauteurNaturelle(x, z);
+      let bon = Boolean(E) && y0 > 6 && routeAGibier(r, s) && !ouvrages.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 60) && !axes.slice(0, deja).some((o) => Math.hypot(o.x - x, o.z - z) < 1300);
+      for (let a = 0; a < 8 && bon; a++) { const y = d.hauteurNaturelle(x + Math.cos((a * Math.PI) / 4) * R * 0.8, z + Math.sin((a * Math.PI) / 4) * R * 0.8); bon = y > 4 && Math.abs(y - y0) < R * 0.55; }
+      if (!bon) break;
+      essence ??= E!; suite.push({ x, z, r: R * 1.4, graine: g, phases: ph, essences: [essence[0], essence[1]], part: essence[2] });
+    }
+    if (suite.length < 4) continue;
+    massifs.push(...suite); axes.push(...suite); n++;
+  }
 
   // ===== Maisons, hameaux et chemins : tirages à part, sur les places restées libres =====
   const habitations = placerHabitations(carte, d, {
@@ -143,7 +161,7 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
   /** Profondeur dans le massif : contour lobé, 0 en lisière, 1 au cœur, négatif dehors. */
   const profondeur = (m: Massif, x: number, z: number) => { const dx = x - m.x, dz = z - m.z, a = Math.atan2(dz, dx), [p, q, s] = m.phases; return 1 - Math.hypot(dx, dz) / ((m.r / 1.4) * (1 + 0.2 * Math.sin(2 * a + p) + 0.12 * Math.sin(3 * a + q) + 0.07 * Math.sin(7 * a + s))); };
   const RES = { m: null as unknown as Massif, k: 0 };
-  const foret = (x: number, z: number) => { for (const m of grilleM.get(caseM(x, z)) ?? []) { const k = profondeur(m, x, z); if (k > 0) { RES.m = m; RES.k = k; return RES; } } return null; };
+  const foret = (x: number, z: number) => { RES.k = 0; for (const m of grilleM.get(caseM(x, z)) ?? []) { const k = profondeur(m, x, z); if (k > RES.k) { RES.m = m; RES.k = k; } } return RES.k > 0 ? RES : null; };
   // Champs autour des habitations, une fois les forêts connues
   const cote = (c: number) => c + (h2() < 0.5 ? 0 : Math.PI / 2), h2 = alea(d.graine * 60013 + 0xc4a3), champs = semerChamps(carte, {
     h: h2, graine: d.graine * 7331 + 0x51ab, poses: MONDES_PRETS.some((m) => m.id === d.id && m.graine === d.graine) ? CHAMPS_POSES[d.id] ?? null : null, reseau, facette, foret: (x, z) => foret(x, z) !== null, sites: [
@@ -175,6 +193,8 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
         // Toujours sept tirages par case : la forêt ne dépend pas de ce qu'on y évite
         const x = m.x - m.r + (e.ligne + 0.5 + (H() - 0.5) * 0.62) * PAS_ARBRE, z = m.z - m.r + (j + 0.5 + (H() - 0.5) * 0.62) * PAS_ARBRE, a = H(), b = H(), c = H(), q = H(), g = H();
         const k = profondeur(m, x, z), buisson = k > -0.05 && k < 0.2 ? a > 0.62 : a > 0.93; if (k < -0.05 || (k < 0 && !buisson)) continue;
+        // Deux massifs se recouvrent dans une grande forêt : chaque arbre appartient à celui où il est le plus profond.
+        if (foret(x, z) && RES.m !== m) continue;
         // Lisière clairsemée, quelques clairières au cœur
         const creux = Math.sin(x * 0.041 + m.phases[0]) * Math.sin(z * 0.037 + m.phases[1]) > 0.8, arbre = !creux && k > 0 && a < 0.62 + Math.min(0.3, k * 2.2); if (!arbre && !buisson) continue;
         let bon = true; for (const o of e.pris) if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + 3) ** 2) { bon = false; break; }

@@ -2,6 +2,7 @@
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
+import { type Lettre, lireCourrier } from "./courrier.ts";
 import { lirePermis, type Permis, permisNeuf } from "./permis.ts";
 import { anneeCourante } from "./courbeCote.ts";
 import { type Annonce, avancerAnnonce, lireAnnonce, publier } from "./revente.ts";
@@ -404,6 +405,8 @@ interface EtatGarageStocke {
   annonces?: Record<string, Annonce>;
   /** Permis à points et boîtier d'alerte (`permis.ts`). */
   permis?: Permis;
+  /** Contraventions reçues ou en route (`courrier.ts`). */
+  courrier?: Lettre[];
 }
 
 /** Véhicules que cette version sait construire. */
@@ -450,10 +453,11 @@ export class GestionnaireGarage {
       if (!brut) return;
       const p = JSON.parse(brut) as Partial<EtatGarageStocke>;
       if (!p || typeof p !== "object") return;
-      Object.assign(this.etat, p, { credits: CREDITS_DEPART, depart: undefined, preparations: {}, police: undefined, permis: undefined, carnets: undefined, annonces: undefined });
+      Object.assign(this.etat, p, { credits: CREDITS_DEPART, depart: undefined, preparations: {}, police: undefined, permis: undefined, carnets: undefined, annonces: undefined, courrier: undefined });
       if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.round(p.credits)));
       if (typeof p.depart === "number" && Number.isFinite(p.depart)) this.etat.depart = Math.max(0, Math.min(CREDITS_MAX, Math.round(p.depart)));
       this.etat.possedes = Array.isArray(p.possedes) ? p.possedes.filter((c): c is string => typeof c === "string") : undefined;
+      if (p.courrier) this.etat.courrier = lireCourrier(p.courrier);
       if (p.permis) this.etat.permis = lirePermis(p.permis);
       if (p.police) this.etat.police = lirePolice(p.police);
       if (p.annonces && typeof p.annonces === "object") this.etat.annonces = Object.fromEntries(Object.entries(p.annonces).flatMap(([k, a]) => { const l = lireAnnonce(a); return l ? [[k, l]] : []; }));
@@ -484,6 +488,7 @@ export class GestionnaireGarage {
   /** Formule reprise d'une partie d'avant les contrats. */
   formuleInitiale: Assurance = "franchise";
   get permis(): Permis { return (this.etat.permis ??= permisNeuf()); }
+  get courrier(): Lettre[] { return (this.etat.courrier ??= []); }
   garderPermis() { if (!this.illimite) this.sauver(); }
   get police(): Police { return (this.etat.police ??= lirePolice(null, this.formuleInitiale)); }
   garderPolice() { this.sauver(); }

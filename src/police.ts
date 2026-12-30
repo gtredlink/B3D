@@ -1,6 +1,7 @@
 /** Patrouille de police : postée au bord de la route, elle intercepte un excès de vitesse. Logique pure, sans rendu. */
 import type { Poste } from "./carte/radars.ts";
 import { franchit } from "./carte/radars.ts";
+import type { Faute } from "./codeRoute.ts";
 import { sanctionner, vitesseRetenue } from "./permis.ts";
 
 export type EtatPatrouille = "loin" | "poste" | "poursuite" | "controle" | "attente" | "repart";
@@ -8,13 +9,15 @@ export type EvenementPolice = "ordre" | "refus" | "perdu" | "fenetre" | "bouge";
 export interface Joueur { x: number; z: number; y: number; /** m/s */ vitesse: number }
 /** Seuil d'interception, km/h retenus : les agents laissent passer les petits écarts, que les radars relèvent. */
 export const SEUIL = 10;
-const PAS = 2, DERRIERE = 9, V_MAX = 64, LAISSER = 30, POURSUITE = 90, PERDU = 600;
+const PAS = 2, DERRIERE = 9, V_MAX = 64, LAISSER = 30, POURSUITE = 90, PERDU = 600, VUE = 110;
 
 export class Patrouille {
   etat: EtatPatrouille = "loin"; poste: Poste | null = null;
   x = 0; z = 0; cap = 0; vit = 0; tour = 0; freine = false;
   /** Vitesse relevée et limite du lieu, km/h. */
   mesure = 0; limite = 0; refus = false;
+  /** Fautes vues par les agents, en plus de la vitesse. */
+  fautes: Faute[] = [];
   /** Mètres à rouler avant qu'un nouveau contrôle s'installe. */
   avant: number;
   evenements: EvenementPolice[] = [];
@@ -35,7 +38,21 @@ export class Patrouille {
   private finir() { this.etat = "loin"; this.poste = null; this.vit = 0; this.avant = 4000 + 5000 * this.alea(); this.trace.length = 0; }
   /** Téléportation, changement de monde, option coupée : plus de patrouille. */
   annuler() { if (this.visible) this.finir(); this.px = NaN; this.evenements.length = 0; }
-  poser(p: Poste) { this.etat = "poste"; this.poste = p; this.x = p.px; this.z = p.pz; this.cap = Math.atan2(p.tx, -p.tz); this.vit = 0; this.refus = false; this.ordre = -1; this.freine = this.arrete = false; }
+  poser(p: Poste) { this.etat = "poste"; this.poste = p; this.x = p.px; this.z = p.pz; this.cap = Math.atan2(p.tx, -p.tz); this.vit = 0; this.refus = false; this.fautes = []; this.ordre = -1; this.freine = this.arrete = false; }
+  /** Une faute commise à portée de vue des agents. Déjà passés devant eux, ils partent aussitôt ; sinon ils attendent que le joueur arrive. */
+  temoin(f: Faute, j: Joueur): boolean {
+    if ((this.etat !== "poste" && this.etat !== "poursuite") || Math.hypot(j.x - this.x, j.z - this.z) > VUE || this.fautes.includes(f)) return false;
+    this.fautes.push(f); const p = this.poste!;
+    if (this.etat === "poste" && (j.x - p.x) * p.tx + (j.z - p.z) * p.tz > 0) {
+      let k = 0, m = Infinity; this.trace.forEach((q, i) => { const d = Math.hypot(q.x - this.x, q.z - this.z); if (d < m) { m = d; k = i; } });
+      const q = this.trace[k]; if (!q || m > 14) { this.fautes.pop(); return false; }
+      this.mesure = 0; this.partir(q.s, q);
+    }
+    return true;
+  }
+  private partir(s: number, q: { x: number; z: number }) {
+    const p = this.poste!; this.etat = "poursuite"; this.s = this.depart = s; this.ecart = (this.x - q.x) * -p.tz + (this.z - q.z) * p.tx; this.fuite = this.immobile = this.t = 0;
+  }
   /** Fin de la verbalisation : les agents remontent en voiture. */
   conclure() { if (this.etat === "attente") { this.etat = "repart"; this.t = 0; } }
 
@@ -56,8 +73,10 @@ export class Patrouille {
       // Mesuré à l'approche, et retenu au plus fort ; intercepté au passage devant la voiture.
       const l = limite(p), le = (j.x - p.x) * p.tx + (j.z - p.z) * p.tz, la = Math.abs((j.z - p.z) * p.tx - (j.x - p.x) * p.tz), k = j.vitesse * 3.6;
       if (le < -160 || le > 5 || la > p.demi) this.mesure = 0; else if (k > this.mesure) { this.mesure = k; this.limite = l; }
-      if (!franchit(p, ax, az, j.x, j.z, j.y) || !sanctionner(this.mesure, l) || vitesseRetenue(this.mesure) - l < SEUIL) return;
-      this.etat = "poursuite"; this.s = this.S; this.depart = this.s; this.ecart = (this.x - j.x) * -p.tz + (this.z - j.z) * p.tx; this.fuite = this.immobile = this.t = 0; return;
+      const vite = Boolean(sanctionner(this.mesure, l)) && vitesseRetenue(this.mesure) - l >= SEUIL;
+      if (!franchit(p, ax, az, j.x, j.z, j.y) || (!vite && !this.fautes.length)) return;
+      if (!vite) this.mesure = 0;
+      this.partir(this.S, j); return;
     }
     if (this.etat === "repart") { this.t += dt; if (loin > 130 || this.t > 90) this.finir(); return; }
     this.suivreTrace(j);
@@ -87,7 +106,7 @@ export class Patrouille {
     const n = this.trace.at(-1); if (!n) { this.trace.push({ x: j.x, z: j.z, s: this.S }); return; }
     const d = Math.hypot(j.x - n.x, j.z - n.z); if (d < PAS) return;
     this.S += d; this.trace.push({ x: j.x, z: j.z, s: this.S });
-    const garde = this.etat === "poste" ? this.S - 30 : this.s - 20; let k = 0; while (k < this.trace.length - 2 && this.trace[k + 1].s < garde) k++; if (k > 40) this.trace.splice(0, k);
+    const garde = this.etat === "poste" ? this.S - VUE - 20 : this.s - 20; let k = 0; while (k < this.trace.length - 2 && this.trace[k + 1].s < garde) k++; if (k > 40) this.trace.splice(0, k);
   }
   private placer(dt: number) {
     const T = this.trace; let i = T.length - 2; while (i > 0 && T[i].s > this.s) i--; if (i < 0) return;

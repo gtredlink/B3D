@@ -4,13 +4,14 @@
  */
 import type { Niveau } from "./animaux.ts";
 import type { GenreLieu } from "./lieux.ts";
+import type { GenreRelais } from "./relaisFonds.ts";
 import { TYPES } from "./trafic.ts";
 import { VOITURES } from "./voitures.ts";
 
 /** Qualité d'image choisie : règle le nombre de vrais modèles, d'arbres et d'animaux. */
 export const QUALITE: { niveau: Niveau } = { niveau: "hd" };
 
-export type ModeleGare = "auto" | "taxi" | "fourgon" | "ambulance" | "campingcar" | "suv" | "pickup";
+export type ModeleGare = "auto" | "taxi" | "fourgon" | "ambulance" | "campingcar" | "suv" | "pickup" | "camion";
 /** Véhicule d'une place : fiche du catalogue, ou à défaut type d'utilitaire de la circulation (`type`). */
 export interface VehiculeGare {
   fiche: string | null; type: number; teinte: number; sorte: "" | "ambulance";
@@ -35,8 +36,8 @@ export function ficheGaree(id: string, teinte = 0, sorte: VehiculeGare["sorte"] 
   const f = VOITURES.find((v) => v.id === id)!; return { fiche: id, type: TYPE_DE.get(id) ?? -1, teinte, sorte, L: f.longueur, l: f.largeur, h: f.visuel.hauteur };
 }
 /** Véhicule d'une place selon ce qu'elle attend, le lieu et sa graine. `evite` : modèles des places voisines. */
-export function tirerVehicule(modele: ModeleGare, genre: GenreLieu, graine: number, evite: readonly (string | null)[] = []): VehiculeGare {
-  if (modele === "campingcar") { const type = TYPE_DE.get("campingcar")!, g = TYPES[type]; return { fiche: null, type, teinte: 0, sorte: "", L: g.L, l: g.l, h: g.h }; }
-  const tous = FIXES[modele] ?? PAR_LIEU[genre] ?? COURANTS, l = modele === "auto" ? tous.filter((id) => !evite.includes(id)) : tous;
+export function tirerVehicule(modele: ModeleGare, genre: GenreLieu | GenreRelais, graine: number, evite: readonly (string | null)[] = []): VehiculeGare {
+  if (modele === "campingcar" || modele === "camion") { const type = TYPE_DE.get(modele === "camion" ? "porteur" : modele)!, g = TYPES[type]; return { fiche: null, type, teinte: modele === "camion" ? tirer(graine, 0x2f3b) % 4 : 0, sorte: "", L: g.L, l: g.l, h: g.h }; }
+  const tous = FIXES[modele] ?? PAR_LIEU[genre as GenreLieu] ?? COURANTS, l = modele === "auto" ? tous.filter((id) => !evite.includes(id)) : tous;
   return ficheGaree((l.length ? l : tous)[tirer(graine, 0x51ed) % (l.length || tous.length)], modele === "auto" ? tirer(graine, 0x2f3b) % 4 : 0, modele === "ambulance" ? "ambulance" : "");
 }

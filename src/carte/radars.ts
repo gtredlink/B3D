@@ -1,6 +1,6 @@
 /** Emplacements des radars fixes et des contrôles de police, tirés de la carte : toujours les mêmes sur une île donnée. */
 import { estCircuit, limiteEn } from "./limites.ts";
-import type { Carte, PointRoute, TronconRoute } from "./types.ts";
+import type { Carte, NoeudMonde, PointRoute, TronconRoute } from "./types.ts";
 
 export interface Poste {
   route: string; s: number; sens: 1 | -1; limite: number;
@@ -73,9 +73,40 @@ export function franchit(p: Poste, ax: number, az: number, bx: number, bz: numbe
   const a = (ax - p.x) * p.tx + (az - p.z) * p.tz, b = (bx - p.x) * p.tx + (bz - p.z) * p.tz; if (!(a < 0 && b >= 0) || b - a > 12 || Math.abs(y - p.y) > 4) return false;
   return Math.abs((bz - p.z) * p.tx - (bx - p.x) * p.tz) < p.demi;
 }
+export interface RadarFeu { noeud: number; route: string; x: number; z: number; tx: number; tz: number; px: number; py: number; pz: number }
+/** Trois feux équipés, éloignés les uns des autres : l'appareil regarde la ligne d'arrêt depuis l'amont. */
+export function radarsFeux(carte: Carte, combien = 3): RadarFeu[] {
+  const l: RadarFeu[] = [];
+  for (const { r, sens, noeud, L } of approches(carte, (n) => Boolean(n.feux))) for (let d = 14; d <= 26; d += 3) {
+    const i = index(r.points, sens > 0 ? L - noeud.rayon! - d : noeud.rayon! + d), p = r.points[i], b = bord(carte, r, i, sens, 1.2, 0.9); if (!b) continue;
+    l.push({ noeud: noeud.id, route: r.id, x: p.x, z: p.z, tx: p.tx * sens, tz: p.tz * sens, px: b.x, py: b.y, pz: b.z }); break;
+  }
+  const choix: RadarFeu[] = [];
+  while (choix.length < combien && l.length) { const q = l.map((p) => ({ p, d: Math.min(9000, ...choix.map((c) => Math.hypot(c.x - p.x, c.z - p.z))) - Math.hypot(p.x, p.z) * 0.6 })).sort((a, b) => b.d - a.d)[0]; if (choix.length && q.d < -3000) break; if (choix.some((c) => c.noeud === q.p.noeud)) { l.splice(l.indexOf(q.p), 1); continue; } choix.push(q.p); }
+  return choix;
+}
+/** Bras de carrefour en ville ou sur route, vus dans le sens où l'on arrive. */
+function approches(carte: Carte, garde: (n: NoeudMonde) => boolean) {
+  const l: { r: TronconRoute; sens: 1 | -1; noeud: NoeudMonde; L: number }[] = [];
+  for (const r of carte.routes) {
+    const L = r.points[r.points.length - 1].s; if (estCircuit(r.id) || r.voisine || r.bretelle || r.acces || r.autoroute || r.niveau !== 0 || r.surface !== "bitume" || L < 140) continue;
+    for (const sens of (r.sensUnique ? [1] : [1, -1]) as (1 | -1)[]) { const n = carte.noeuds?.[(sens > 0 ? r.noeudArrivee : r.noeudDepart) ?? -1]; if (n && !n.voie && n.rayon && garde(n)) l.push({ r, sens, noeud: n, L }); }
+  }
+  return l;
+}
+/** Contrôle posté juste avant un carrefour, d'où les agents voient le feu ou la priorité. */
+function guet(carte: Carte, x: number, z: number, ux: number, uz: number, route: string | undefined, alea: () => number): Poste | null {
+  const l: Poste[] = [];
+  for (const { r, sens, noeud, L } of approches(carte, (n) => Math.hypot(n.x - x, n.z - z) > 350 && Math.hypot(n.x - x, n.z - z) < 950 && (n.x - x) * ux + (n.z - z) * uz > 0)) for (const d of [28, 36, 44, 52, 60]) {
+    const s = sens > 0 ? L - noeud.rayon! - d : noeud.rayon! + d, i = index(r.points, s), p = r.points[i], tx = p.tx * sens, tz = p.tz * sens; if ((p.x - x) * tx + (p.z - z) * tz <= 0 || (p.x - x) * ux + (p.z - z) * uz < Math.max(210, 0.5 * Math.hypot(p.x - x, p.z - z))) continue;
+    const b = bord(carte, r, i, sens, 3.2, 2.8), limite = limiteEn(r, s, false, sens); if (b && limite) { l.push({ route: r.id, s: p.s, sens, limite, x: p.x, y: p.y, z: p.z, tx, tz, demi: r.largeur / 2 + 1, px: b.x, py: b.y, pz: b.z }); break; }
+  }
+  const memes = l.filter((p) => p.route === route), q = memes.length ? memes : l; return q.length ? q[Math.floor(alea() * q.length)] : null;
+}
 /** Une place au hasard pour un contrôle de police, 450 à 950 m devant le joueur et dans son sens de marche ; sur sa propre route si possible. */
 export function posteDevant(carte: Carte, x: number, z: number, cap: number, route: string | undefined, alea: () => number): Poste | null {
-  const ux = Math.sin(cap), uz = -Math.cos(cap), l = postes(carte, 3.2, 2.8, 40, (p) => { const d = Math.hypot(p.x - x, p.z - z); return d > 450 && d < 950 && (p.x - x) * ux + (p.z - z) * uz > d * 0.5; })
+  const ux = Math.sin(cap), uz = -Math.cos(cap), g = alea() < 0.5 ? guet(carte, x, z, ux, uz, route, alea) : null; if (g) return g;
+  const l = postes(carte, 3.2, 2.8, 40, (p) => { const d = Math.hypot(p.x - x, p.z - z); return d > 450 && d < 950 && (p.x - x) * ux + (p.z - z) * uz > d * 0.5; })
     .filter((p) => (p.x - x) * p.tx + (p.z - z) * p.tz > 0), memes = l.filter((p) => p.route === route), q = memes.length ? memes : l;
   return q.length ? q[Math.floor(alea() * q.length)] : null;
 }

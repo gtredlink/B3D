@@ -551,6 +551,7 @@ export class ControleMobile {
         <button type="button" data-act="gyro" id="btn-gyro" title="Gyrophares seuls (9)" aria-label="Gyrophares seuls" aria-pressed="false" hidden>Gyro</button>
         <button type="button" data-act="bloquer" id="btn-bloquer" title="Bloquer la circulation (0)" aria-label="Bloquer la circulation" aria-pressed="false" hidden>Bloquer</button>
         </div>
+        <button type="button" data-act="courrier" id="btn-courrier" title="Courrier" aria-label="Courrier" hidden><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg></button>
         <button type="button" data-act="livraisons" title="Livraisons et taxi (L)" aria-label="Livraisons">Colis</button>
         <button type="button" data-act="calibrer" id="btn-calibrer" aria-label="Calibrer l'inclinaison" hidden>Calibrer</button>
         <button type="button" data-act="repartir" title="Repartir (Retour arrière)" aria-label="Repartir">↺</button>

@@ -42,6 +42,7 @@ for (const f of figees) test(`sauvegarde ${f} : tout est repris`, () => {
   if (n >= 12) { assert.equal(c.km, 1234.5); assert.equal(c.use.pneus, 0.62); }
   if (n >= 14) assert.deepEqual([g.police.formule, g.police.coef, g.police.sinistres], ["franchise", 1.25, 1]);
   if (n >= 43) assert.deepEqual([g.permis.points, g.permis.boitier, g.permis.abonne], [7, true, true]); else assert.deepEqual([g.permis.points, g.permis.abonne], [12, false]);
+  if (n >= 49) assert.deepEqual(g.courrier.map((l) => [l.titre, l.montant, l.points, l.age, l.lu]), [["Excès de vitesse", 135, 2, 300, false]]); else assert.deepEqual(g.courrier, []);
   if (n >= 5) { const b = new GestionnaireGarage(s); b.utiliser(`${CLE_GARAGE}.bac`, true); assert.equal(b.preparation("voiture", "supercar").pieces.turbo, 3); }
   // Carte : position sur la chaussée d'aujourd'hui, îles retirées mises à part
   const m = new MemoireMondes(s), azur = m.dernier(false)!, p = azur.dernierePos!; assert.equal(azur.id, "azur");

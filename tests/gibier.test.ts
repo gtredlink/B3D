@@ -31,8 +31,8 @@ const places: { r: TronconRoute; k: number; j: Joueur }[] = [];
   }
 }
 
-test("heures et routes : jamais le jour, jamais sur autoroute, pont, ville ni circuit", () => {
-  for (let h = 7; h < 17.75; h += 0.25) assert.equal(poidsHeure(h), 0);
+test("heures et routes : rarissime le jour, jamais sur autoroute, pont, ville ni circuit", () => {
+  for (let h = 7; h < 17.75; h += 0.25) assert.ok(poidsHeure(h) > 0 && poidsHeure(h) <= poidsHeure(2) * 0.1);
   assert.ok(poidsHeure(6) > poidsHeure(2) && poidsHeure(19) > poidsHeure(23) && poidsHeure(2) > 0);
   let bonnes = 0;
   for (const r of carte.routes) {
@@ -65,7 +65,7 @@ function rouler(g: Gibier, heures: number, heure: number, permis: boolean, h: ()
   return km;
 }
 
-test("fréquence : une traversée pour une trentaine de km de nuit en lisière, soit 250 à 450 km de nuit en tout, 20 minutes au moins entre deux, jamais près", () => {
+test("fréquence : une traversée pour une trentaine de km de nuit en lisière, soit 140 à 300 km de nuit en tout, 20 minutes au moins entre deux, jamais près", () => {
   const g = new Gibier(carte, C, alea(11)), h = alea(12), temps: number[] = [], especes = new Set<string>(); let compagnies = 0, tard = 0, figees = 0;
   const total = rouler(g, 600, 23, true, h, (t, j, s) => {
     temps.push(s); especes.add(t.esp); if (t.membres.length > 1) { compagnies++; assert.ok(t.esp === "sanglier" && t.membres.length <= 5); }
@@ -75,14 +75,14 @@ test("fréquence : une traversée pour une trentaine de km de nuit en lisière, 
   });
   const parTraversee = g.km / g.nombre, ecarts = temps.slice(1).map((t, i) => t - temps[i]);
   console.log(`      ${g.nombre} traversées, ${Math.round(total)} km de nuit dont ${Math.round(g.km)} en lisière : une pour ${Math.round(parTraversee)} km de forêt, ${Math.round(total / g.nombre)} km en tout ; écart mini ${Math.round(Math.min(...ecarts) / 60)} min ; ${compagnies} compagnies, ${tard} tardives, ${figees} figées`);
-  assert.ok(parTraversee > 27 && parTraversee < 42 && total / g.nombre > 250 && total / g.nombre < 450, `${parTraversee}, ${total / g.nombre}`);
+  assert.ok(parTraversee > 22 && parTraversee < 38 && total / g.nombre > 140 && total / g.nombre < 300, `${parTraversee}, ${total / g.nombre}`);
   assert.ok(Math.min(...ecarts) >= REGLES.delai);
   assert.equal(especes.size, 2); assert.ok(compagnies > 0 && tard < g.nombre * 0.35);
 });
 
-test("ni en plein jour, ni pendant une épreuve", () => {
-  const g = new Gibier(carte, C, alea(13)); rouler(g, 40, 12, true, alea(14)); rouler(g, 40, 23, false, alea(15));
-  assert.equal(g.nombre, 0);
+test("rarissime en plein jour, jamais pendant une épreuve", () => {
+  const g = new Gibier(carte, C, alea(13)); rouler(g, 40, 23, false, alea(15)); assert.equal(g.nombre, 0);
+  const k = new Gibier(carte, C, alea(17)), km = rouler(k, 300, 12, true, alea(14)); assert.ok(k.nombre <= km / 1200, `${k.nombre} en ${Math.round(km)} km de jour`);
 });
 
 /** Traversée forcée devant une voiture posée sur la place `i`, au repère du plan (cap 0, vers -z). */
