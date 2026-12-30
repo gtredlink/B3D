@@ -8,6 +8,7 @@ import { BoiteAuto } from "./boite.ts";
 import { creerEnergie, type SourceEnergie } from "./energie.ts";
 import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
 import type { FicheVoiture, Hybride } from "../voitures.ts";
+import { tenueAPlat, traineAPlat } from "../crevaison.ts";
 import type { EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
@@ -370,9 +371,9 @@ export class Voiture implements Vehicule {
       const temp = r.avant ? this.tempAv : this.tempAr;
       const muSol = this.tenueSol(r);
       // Roue voilée : moins d'adhérence. Roue arrachée : le moyeu racle le sol.
-      const usure = this.degats?.roues[this.roues.indexOf(r)] ?? 0, etatRoue = usure >= 0.98 ? 0.38 : 1 - 0.22 * usure;
+      const idx = this.roues.indexOf(r), plat = this.ennuis.plat, usure = this.degats?.roues[idx] ?? 0, etatRoue = usure >= 0.98 ? 0.38 : 1 - 0.22 * usure;
       r.effort = forcePneu(p, r.charge, r.glis + lent * g, r.derive + lent * lat, carrossage,
-        muSol * etatRoue * this.aides.adherence * this.entretien.adherence * effetTemperature(temp) * effetGlissade(Math.hypot(g, lat)));
+        muSol * etatRoue * tenueAPlat(plat, idx) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp) * effetGlissade(Math.hypot(g, lat)));
       if (!r.avant) r.effort.fy *= delest;
       const enLigne = r.effort.fx * this.u > 0 ? p.motricite ?? p.long : p.long; if (enLigne) r.effort.fx *= enLigne;
       const { fx, fy } = r.effort, X = fx * cd - fy * sd, Y = fx * sd + fy * cd;
@@ -387,7 +388,7 @@ export class Voiture implements Vehicule {
         r.surArete = true;
       } else r.surArete = false;
       sx += X + bx; sy += Y + by; mz += r.a * (Y + by) - r.l * (X + bx); mroul -= r.charge * r.l; mtang += r.charge * r.a; charge += r.charge;
-      resist += r.charge * (r.sol.roulement + enfonce * lisse(0.045, 0.075, r.sol.roulement) * (r.sol.gras ? 0.35 : 1) + labour * (r.sol.profond ?? 0) + (usure >= 0.98 ? 0.3 : usure > 0.25 ? 0.09 * usure : 0));
+      resist += r.charge * (r.sol.roulement + enfonce * lisse(0.045, 0.075, r.sol.roulement) * (r.sol.gras ? 0.35 : 1) + labour * (r.sol.profond ?? 0) + (usure >= 0.98 ? 0.3 : usure > 0.25 ? 0.09 * usure : 0) + traineAPlat(plat, idx));
       const dT = ((Math.abs(fx * g) + Math.abs(fy * lat) + 0.006 * r.charge * this.vitesse) / (9000 * this.ech) - (temp - 20) * (0.0015 + 0.0001 * this.vitesse)) * dt / 2;
       if (r.avant) dTempAv += dT; else dTempAr += dT;
     }
@@ -476,7 +477,9 @@ export class Voiture implements Vehicule {
       const g = this.u > 3 ? this.glissade : 0;
       cible = cible * max + (Math.abs(g) > 0.05 ? (g - 0.05 * Math.sign(g)) * 0.85 : 0);
     } else cible *= max;
-    cible = borne(cible + (this.degats ? this.degats.tirage * 0.14 : 0), -f.braquage, f.braquage);
+    // Pneu à plat : la voiture tire du côté qui traîne, surtout à l'avant.
+    const p = this.ennuis.plat, tirePlat = p ? (p.roue % 2 ? 1 : -1) * p.mou * (p.roue < 2 ? 0.022 : 0.008) * lisse(1, 8, u) : 0;
+    cible = borne(cible + (this.degats ? this.degats.tirage * 0.14 : 0) + tirePlat, -f.braquage, f.braquage);
     const allure = (1.5 - 0.9 * lisse(8, 40, u)) * this.aides.vivacite * dt * (cible * this.braquage < 0 || Math.abs(cible) < Math.abs(this.braquage) ? 1.6 : 1) * (f.kart ? 1.7 : 1);
     this.braquage += borne(cible - this.braquage, -allure, allure);
   }

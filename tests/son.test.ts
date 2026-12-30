@@ -540,3 +540,15 @@ test("ralenti : un petit trois cylindres s'efface à l'arrêt et retrouve toute 
   const de = (id: string) => { const f = VOITURES.find((v) => v.id === id)!; return profilPourVehicule(id, f.typeSon, "voiture", f); }, p = de("pastille");
   assert.ok(presence(p, 850, 850) < 0.65 && presence(p, 1700, 850) === 1 && presence(p, 1200, 850) < presence(p, 1500, 850)); assert.equal(presence(de("gti7"), 850, 850), 1);
 });
+test("ralenti : aucune voiture de tous les jours ne tourne à l'arrêt presque aussi fort qu'en ville", () => {
+  const fortes: string[] = [], db = (p: ReturnType<typeof profilPourVehicule>, f: (typeof VOITURES)[number], part: number, charge: number, v: number) => {
+    const s = new SyntheMoteur(SR, p), t = (part || f.ralenti / f.rupteur) * f.rupteur, k = 1 - Math.exp((-2 * Math.PI * Math.max(280, p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (t / f.rupteur))) / SR), n = SR / 4; let a = 0, b = 0, e = 0;
+    for (let i = -n; i < n; i++) { a += k * (s.echantillon(t, charge, f.rupteur, v, 0) - a); b += k * (a - b); if (i >= 0) e += Math.tanh(b * 1.15) ** 2; } return 10 * Math.log10(e / n) + 20 * Math.log10(presence(p, t, f.ralenti));
+  };
+  for (const f of VOITURES) {
+    const ch = f.couple.reduce((m, [t, nm]) => Math.max(m, (nm * t) / 7023.5), 0);
+    if (f.electrique || f.kart || f.hybride || f.bus || f.secours || ch > 160 || !/Citadine|Compacte|Familiale|SUV|Utilitaire|Taxi|Berline/.test(f.categorie) || /sport/i.test(f.categorie)) continue;
+    const p = profilPourVehicule(f.id, f.typeSon, "voiture", f), ecart = db(p, f, 0.3, 0.25, 12) - db(p, f, 0, 0, 0); if (ecart < 5) fortes.push(`${f.id} ${ecart.toFixed(1)} dB`);
+  }
+  assert.deepEqual(fortes, []);
+});

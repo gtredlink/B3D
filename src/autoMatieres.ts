@@ -48,6 +48,15 @@ export const VERRE = new THREE.MeshPhysicalMaterial({
   vertexColors: true, transparent: true, opacity: VITRE_DEHORS, roughness: 0.07, metalness: 0, envMapIntensity: 1.15, depthWrite: false, side: THREE.DoubleSide,
   specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.06,
 });
+/** Ombre des vitres : pleine comme celle de la tôle, sauf là où la vitre est brisée (transparente au sommet). */
+const OMBRE_VITRE = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+OMBRE_VITRE.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader.replace("void main() {", "attribute vec4 color; varying float vPlein;\nvoid main() {\n  vPlein = color.a;");
+  s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vPlein;\nvoid main() {\n  if (vPlein < 0.05) discard;");
+};
+/** Sans elle, le soleil traverse l'habitacle et l'ombre au sol est creuse au milieu. */
+export function ombrerVitre(m: THREE.Mesh) { m.castShadow = true; m.customDepthMaterial = OMBRE_VITRE; }
+
 /** Feux arrière : sombres au repos, vifs au freinage ; la nuit relève le repos (feux de position). */
 export const FEU = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb8b8b8 }), STOP = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff, toneMapped: false });
 /** Projecteurs et feux de jour. */

@@ -11,6 +11,7 @@ import { monterArete } from "./sol.ts";
 import { BoiteAuto } from "./boite.ts";
 import { creerEnergie } from "./energie.ts";
 import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
+import { tenueAPlat, traineAPlat } from "../crevaison.ts";
 import type { EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
@@ -307,9 +308,9 @@ export class Moto implements Vehicule {
     const amorti = 0.12 * lent;
     const muTerre = (muSol: number) => (f.adherenceTerre && muSol < 0.85 ? melange(muSol, 0.92, f.adherenceTerre) : muSol);
     this.effortAv = forcePneu(f.pneuAvant, nAv, this.glisAv + amorti * gAv, this.derAv + amorti * latAv,
-      this.roulis + this.devers + this.guidon * Math.sin(f.angleColonne), muTerre(this.solAv.mu) * this.eau(this.solAv) * this.tenueSerree * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAv) * effetGlissade(gAv));
+      this.roulis + this.devers + this.guidon * Math.sin(f.angleColonne), muTerre(this.solAv.mu) * this.eau(this.solAv) * tenueAPlat(this.ennuis.plat, 0) * this.tenueSerree * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAv) * effetGlissade(gAv));
     this.effortAr = forcePneu(f.pneuArriere, nAr, this.glisAr + amorti * gAr, this.derAr + amorti * vyAr,
-      this.roulis + this.devers, muTerre(this.solAr.mu) * this.eau(this.solAr) * this.tenueSerree * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAr) * effetGlissade(gAr));
+      this.roulis + this.devers, muTerre(this.solAr.mu) * this.eau(this.solAr) * tenueAPlat(this.ennuis.plat, 1) * this.tenueSerree * this.aides.adherence * this.entretien.adherence * effetTemperature(this.tempAr) * effetGlissade(gAr));
     const { fx: fxAv, fy: fyAv } = this.effortAv, { fx: fxAr, fy: fyAr } = this.effortAr;
 
     // La traction de la chaîne pousse sur le bras oscillant : elle porte l'essentiel du transfert de charge, l'arrière ne s'écrase pas quand on ouvre.
@@ -328,7 +329,7 @@ export class Moto implements Vehicule {
     const mou = this.mou = Math.max(lisse(0.045, 0.075, this.solAv.roulement), lisse(0.045, 0.075, this.solAr.roulement)) * (1 - 0.85 * (f.adherenceTerre ?? 0));
     const enfonce = mou * (this.solAr.gras ? 0.4 : 1) * (0.07 + 0.05 * lisse(4, 18, Math.abs(this.u))) + 0.26 * lisse(2, 9, Math.abs(this.u)) * Math.max(this.solAv.profond ?? 0, this.solAr.profond ?? 0);
     const roulement = -Math.sign(this.u) * lisse(0, 0.3, Math.abs(this.u))
-      * (nAv * (this.solAv.roulement + enfonce) + nAr * (this.solAr.roulement + enfonce));
+      * (nAv * (this.solAv.roulement + enfonce + traineAPlat(this.ennuis.plat, 0)) + nAr * (this.solAr.roulement + enfonce + traineAPlat(this.ennuis.plat, 1)));
     let frot = 0;
     const depasse = Math.abs(this.roulis + this.devers) - f.angleMax - 0.06 * this.serre;
     this.frottement = Math.max(0, depasse);
@@ -493,8 +494,8 @@ export class Moto implements Vehicule {
     const possible = Math.atan((u * u) / (G * 2.7));
     const muTerre = (muSol: number) => (f.adherenceTerre && muSol < 0.85 ? melange(muSol, 0.92, f.adherenceTerre) : muSol);
     const mu = Math.min(
-      muTerre(this.solAv.mu) * this.eau(this.solAv) * f.pneuAvant.mu * effetTemperature(this.tempAv) * this.entretien.adherence,
-      muTerre(this.solAr.mu) * this.eau(this.solAr) * f.pneuArriere.mu * effetTemperature(this.tempAr) * this.entretien.adherence,
+      muTerre(this.solAv.mu) * this.eau(this.solAv) * tenueAPlat(this.ennuis.plat, 0) * f.pneuAvant.mu * effetTemperature(this.tempAv) * this.entretien.adherence,
+      muTerre(this.solAr.mu) * this.eau(this.solAr) * tenueAPlat(this.ennuis.plat, 1) * f.pneuArriere.mu * effetTemperature(this.tempAr) * this.entretien.adherence,
     ) * this.aides.adherence;
     // Les cale-pieds ne touchent que si l'on force à fond : en dessous, il reste trois degrés de garde.
     const garde = melange(0.055, 0, lisse(0.9, 1, Math.abs(versAngle)));

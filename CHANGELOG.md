@@ -2,6 +2,17 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.48 (30 décembre 2026)
+
+- Pluie progressive : le ciel se couvre deux minutes avant, viennent quelques gouttes, puis l'averse. La route se mouille peu à peu et sèche en quelques minutes, l'adhérence suit.
+- Station-service : elle fait le plein et rien d'autre. Les réparations se font au garage, en y allant ou avec la dépanneuse.
+- Ombres des voitures pleines : le soleil bas ne traverse plus les vitres, sauf une vitre brisée.
+- Moteur : la zone rouge, les gros gaz à froid et les vidanges oubliées l'usent. Il cliquette, cogne, perd de la puissance, puis casse si l'on insiste vraiment : dépanneuse, puis moteur remplacé, à un prix qui dépend du véhicule. Le devis dit ce qui l'a usé.
+- Pneus : usé à la corde ou surchauffé par un burn sans fin, un pneu éclate. Il arrive aussi, très rarement, qu'il crève tout seul. On peut finir au pas ; en insistant, on roule sur la jante, puis la carrosserie s'abîme. Bruits et tenue de route suivent.
+- Entretien : intervalles propres à chaque véhicule selon son époque et sa mécanique. Une préparation poussée les resserre, et l'atelier l'annonce avant l'achat.
+- Écran : bouton « Carte » retiré de la barre du haut, la mini-carte ouvre la grande carte d'un appui.
+- Ralenti plus discret sur toutes les voitures de tous les jours, diesels compris.
+
 ## 0.1.47 (30 décembre 2026)
 
 - Antidérapage : il ne s'allume plus en conduite normale. Il prenait pour un dérapage le léger retard d'une voiture qui suit un coup de volant ; il rattrape toujours aussi bien les vrais.

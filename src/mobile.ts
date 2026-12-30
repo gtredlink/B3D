@@ -551,7 +551,6 @@ export class ControleMobile {
         <button type="button" data-act="gyro" id="btn-gyro" title="Gyrophares seuls (9)" aria-label="Gyrophares seuls" aria-pressed="false" hidden>Gyro</button>
         <button type="button" data-act="bloquer" id="btn-bloquer" title="Bloquer la circulation (0)" aria-label="Bloquer la circulation" aria-pressed="false" hidden>Bloquer</button>
         </div>
-        <button type="button" data-act="carte" title="Grande carte (M)" aria-label="Carte">Carte</button>
         <button type="button" data-act="livraisons" title="Livraisons et taxi (L)" aria-label="Livraisons">Colis</button>
         <button type="button" data-act="calibrer" id="btn-calibrer" aria-label="Calibrer l'inclinaison" hidden>Calibrer</button>
         <button type="button" data-act="repartir" title="Repartir (Retour arrière)" aria-label="Repartir">↺</button>

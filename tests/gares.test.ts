@@ -1,3 +1,8 @@
+import { Voiture } from "../src/physique/voiture.ts";
+import { VERRE } from "../src/autoMatieres.ts";
+import { ModeleUsager } from "../src/modeleVoiture.ts";
+import { ModeleVoiture } from "../src/autoJoueur.ts";
+import { voitureParId } from "../src/voitures.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
@@ -50,4 +55,9 @@ test("chargement : un véhicule à la fois, nombre borné, silhouettes effacées
   QUALITE.niveau = "hd"; assert.notDeepEqual(Array.from(ix), avant);
   for (let i = 0; i < 8; i++) g.suivre(o.x + 900, o.z); assert.equal(g.vrais, 0); assert.deepEqual(Array.from(ix), avant);
   lot.visible = false; for (let i = 0; i < 40; i++) g.suivre(o.x, o.z); assert.equal(g.vrais, 0, "lieu caché"); g.retirer(lot); assert.equal(g.groupe.children.length, 0);
+});
+test("ombres : les vitres portent la leur, l'ombre d'une voiture est pleine (joueur, circulation, garées)", () => {
+  const creux = (r: THREE.Object3D) => { let n = 0; r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.material === VERRE && !(m.castShadow && m.customDepthMaterial)) n++; }); return n; };
+  assert.equal(creux(vraiModele(ficheGaree("swift")).racine), 0); assert.equal(creux(new ModeleUsager(0, 0).racine), 0);
+  for (const id of ["pastille", "gti7", "facteur"]) { const m = new ModeleVoiture(new Voiture(voitureParId(id))); assert.equal(creux(m.racine), 0, id); }
 });

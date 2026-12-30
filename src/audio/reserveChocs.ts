@@ -3,7 +3,7 @@
  * Une demande est un texte : matière, palier de force, verre, glisse (`voiture:2:1:0`), ou `verre` seul, ou `cloc:0` et `cloc:1` (suspension fatiguée, auto et moto). Le résultat ne dépend que d'elle.
  */
 import { type MatiereKart, synthetiserKart } from "./chocKart.ts";
-import { synthetiserCloc } from "./usure.ts";
+import { synthetiserCloc, synthetiserEclatement } from "./usure.ts";
 import { type MatiereChoc, synthetiserFroissement, synthetiserVerre } from "./froissement.ts";
 
 export type MatiereBruit = MatiereChoc | MatiereKart;
@@ -14,6 +14,7 @@ export const cleChoc = (m: MatiereBruit, palier: Palier, verre: boolean, glisse:
 /** Paires gauche et droite d'une demande, une par variante. */
 export function fabriquerBruit(sr: number, cle: string): [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>][] {
   if (cle === "verre") return [1, 2, 3].map((k) => [synthetiserVerre(sr, 0.7, k + 700), synthetiserVerre(sr, 0.7, k + 737)]);
+  if (cle === "eclate") return Array.from({ length: 2 }, () => { const d = synthetiserEclatement(sr); return [d, d.slice()]; });
   if (cle.startsWith("cloc:")) return Array.from({ length: 6 }, () => { const d = synthetiserCloc(sr, cle === "cloc:1"); return [d, d.slice()]; });
   const [m, p, v, g] = cle.split(":"), palier = +p as Palier, verre = v === "1", glisse = g === "1", matiere = m as MatiereBruit;
   const un = (graine: number) => matiere === "plastique" || matiere === "eraflure" ? synthetiserKart(sr, palier, graine, matiere) : synthetiserFroissement(sr, { intensite: FORCES[palier], matiere, glisse: glisse ? 0.55 : 0, verre, graine });
@@ -23,7 +24,7 @@ export function fabriquerBruit(sr: number, cle: string): [Float32Array<ArrayBuff
 /** Ce qui sert le plus, dans l'ordre : les autres demandes sont faites à leur premier choc. */
 export const D_AVANCE: readonly string[] = [
   ...(["voiture", "mur", "poteau", "moto", "vegetation", "sol"] as const).flatMap((m) => ([2, 1, 0] as const).map((p) => cleChoc(m, p, false, false))),
-  "verre", "cloc:0", "cloc:1", ...(["voiture", "mur", "poteau"] as const).map((m) => cleChoc(m, 2, true, false)), cleChoc("mur", 1, false, true), cleChoc("voiture", 1, false, true),
+  "verre", "cloc:0", "cloc:1", "eclate", ...(["voiture", "mur", "poteau"] as const).map((m) => cleChoc(m, 2, true, false)), cleChoc("mur", 1, false, true), cleChoc("voiture", 1, false, true),
 ].sort((a, b) => rang(a) - rang(b));
 function rang(c: string) { const [m, p] = c.split(":"); return (m === "voiture" || m === "mur" ? 0 : m === "verre" || m === "cloc" ? 1 : 2) + (p === "0" ? 0.5 : 0); }
 

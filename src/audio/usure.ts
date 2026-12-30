@@ -9,27 +9,32 @@
  */
 import { borne, lisse } from "../physique/maths.ts";
 import type { Vehicule } from "../physique/vehicule.ts";
+import { METRES_GOMME } from "../crevaison.ts";
 import type { Carnet } from "../usure.ts";
 import { synthetiserRaclement } from "./froissement.ts";
 
 /** Où en est le véhicule, chaque valeur de 0 (rien à entendre) à 1. */
 export interface Fatigue { moteur: number; bielle: number; temoin: number; ferraille: number; cloc: number; roulement: number; cardan: number; pneus: number;
   /** Après un choc : aile contre le pneu, éléments de carrosserie qui battent. */ frotte: number; tole: number;
-  courroie: number; fuite: number; boite: number }
-export const SANS_BRUIT: Fatigue = { moteur: 0, bielle: 0, temoin: 0, ferraille: 0, cloc: 0, roulement: 0, cardan: 0, pneus: 0, frotte: 0, tole: 0, courroie: 0, fuite: 0, boite: 0 };
+  courroie: number; fuite: number; boite: number;
+  /** Roue à plat : gomme qui bat, puis jante sur le bitume. */ plat: number; jante: number }
+export const SANS_BRUIT: Fatigue = { moteur: 0, bielle: 0, temoin: 0, ferraille: 0, cloc: 0, roulement: 0, cardan: 0, pneus: 0, frotte: 0, tole: 0, courroie: 0, fuite: 0, boite: 0, plat: 0, jante: 0 };
 
 /** `fois` : échelle d'usure choisie par le joueur, 0 = sans usure donc sans bruit. */
 export function fatigueDe(c: Carnet, genre: "voiture" | "moto", fois: number, electrique = false): Fatigue {
   if (!fois) return SANS_BRUIT;
   const moto = genre === "moto", { km, use: u } = c, vieux = moto ? lisse(35_000, 110_000, km) : lisse(140_000, 340_000, km);
+  // Un moteur maltraité cliquette, puis cogne : le même chemin, quel que soit le compteur.
+  const abime = c.moteur ?? 0;
   return {
     // Une vidange faite calme un vieux moteur sans le rajeunir.
-    moteur: electrique ? 0 : borne(0.55 * vieux + (0.25 + 0.45 * vieux) * lisse(0.95, 1.7, u.revision), 0, 1),
-    bielle: electrique ? 0 : lisse(1.7, 2.8, u.revision) * (0.5 + 0.5 * vieux),
+    moteur: electrique ? 0 : borne(0.55 * vieux + (0.25 + 0.45 * vieux) * lisse(0.95, 1.7, u.revision) + 0.6 * lisse(0.3, 0.7, abime), 0, 1),
+    bielle: electrique ? 0 : borne(lisse(1.7, 2.8, u.revision) * (0.5 + 0.5 * vieux) + 0.9 * lisse(0.55, 0.92, abime), 0, 1),
     temoin: lisse(0.92, 1.05, u.freins) * (1 - lisse(1.25, 1.45, u.freins)), ferraille: lisse(1.25, 1.9, u.freins),
     cloc: lisse(0.95, 1.8, u.suspension), roulement: lisse(1.35, 2.4, u.suspension) * (0.5 + 0.5 * vieux), cardan: lisse(1, 1.9, u.transmission), pneus: lisse(1, 1.8, u.pneus), frotte: 0, tole: 0,
     // Une moto n'a pas de courroie d'accessoires.
     courroie: electrique || moto ? 0 : lisse(1.05, 1.8, u.revision), fuite: electrique ? 0 : 0.7 * lisse(0.6, 1, vieux), boite: lisse(1.3, 2.4, u.transmission),
+    plat: c.creve ? 1 - c.creve.air : 0, jante: c.creve && c.creve.metres >= METRES_GOMME[genre] ? 1 : 0,
   };
 }
 
@@ -59,6 +64,8 @@ export function bruitsUsure(f: Fatigue, a: Allure) {
     fuite: f.fuite * tourne * (0.3 + 0.7 * a.gaz) * (0.75 + 0.5 * froid) * couvre, cadenceFuite: (a.tours / 120) * a.cylindres,
     // Engrènement : proportionnel à la vitesse de roue, plafonné pour ne jamais devenir strident.
     boite: f.boite * lisse(3, 10, a.vitesse) * (0.35 + 0.65 * lisse(0.05, 0.4, a.gaz)) * (1 - 0.6 * lisse(22, 36, a.vitesse)), hzBoite: Math.min(950, 90 + tourRoue * 38),
+    // La gomme claque une fois par tour ; la jante racle, plus grave et plus sourde au pas.
+    plat: f.plat * (1 - 0.55 * f.jante) * lisse(0.6, 6, a.vitesse), racle: f.jante * lisse(0.5, 9, a.vitesse),
     dents: f.pneus * roule * lisse(6, 20, a.vitesse),
     // L'aile touche surtout braqué ou en appui ; la tôle bat au ralenti du moteur et avec la vitesse.
     frotte: f.frotte * lisse(0.8, 6, a.vitesse) * (0.55 + 0.45 * Math.max(lisse(0.05, 0.3, Math.abs(a.braque)), lisse(1, 5, Math.abs(a.travers)))),
@@ -105,15 +112,25 @@ export function synthetiserCloc(sr: number, moto: boolean, h: () => number = Mat
   return o;
 }
 
+/** Éclatement d'un pneu : détonation sourde et brève, puis l'air qui s'échappe dans le grave. */
+export function synthetiserEclatement(sr: number, h: () => number = Math.random): Float32Array<ArrayBuffer> {
+  const N = Math.round(sr * 0.7), o = new Float32Array(N), k = 1 - Math.exp((-6.2832 * 620) / sr), k2 = 1 - Math.exp((-6.2832 * 260) / sr); let a = 0, b = 0, s = 0, crete = 0;
+  for (let i = 0; i < N; i++) {
+    const t = i / sr, x = h() * 2 - 1; a += k * (x - a); b += k * (a - b); s += k2 * (x - s);
+    o[i] = b * 2.4 * Math.exp(-t / 0.045) + Math.sin(6.2832 * (58 * t + 1.5 * (1 - Math.exp(-t / 0.03)))) * 0.75 * Math.exp(-t / 0.09) + s * 0.5 * Math.exp(-t / 0.22); o[i] *= Math.min(1, t / 0.0015, (N - 1 - i) / (sr * 0.05)); crete = Math.max(crete, Math.abs(o[i]));
+  }
+  for (let i = 0; i < N; i++) o[i] *= 0.9 / (crete || 1); return o;
+}
+
 /** Bosse étroite, une par période : une percussion, sans clic. `part` : durée du coup dans la période. */
 const coup = (part: number) => Float32Array.from({ length: 1025 }, (_, i) => { const u = (i / 512 - 1 + part) / part; return u <= 0 ? 0 : Math.sin((Math.PI * u) / 2) ** 3; });
 /** Plafonds de chaque bruit, sous le moteur et sans rien de strident. */
-export const NIVEAUX_USURE = { cliquetis: 0.6, cogne: 1.2, temoin: 0.026, ferraille: 0.36, ronron: 0.28, claque: 0.9, dents: 0.36, cloc: 0.95, frotte: 0.5, tole: 0.7, courroie: 0.02, fuite: 0.55, boite: 0.045 } as const;
+export const NIVEAUX_USURE = { cliquetis: 0.6, cogne: 1.2, temoin: 0.026, ferraille: 0.36, ronron: 0.28, claque: 0.9, dents: 0.36, cloc: 0.95, frotte: 0.5, tole: 0.7, courroie: 0.02, fuite: 0.55, boite: 0.045, plat: 1.1, racle: 0.62 } as const;
 
 /** Nœuds sonores. `dehors` : étouffé par la carrosserie ; `caisse` : monte par les trains et s'entend autant assis dedans. */
 export class BruitsUsure {
   private readonly c: BaseAudioContext; private readonly caisse: AudioNode; private readonly guet = new Clocs(); private readonly clocs: (moto: boolean) => AudioBuffer[] | null;
-  private readonly n: Record<"cliquetis" | "cogne" | "temoin" | "ferraille" | "ronron" | "claque" | "dents" | "frotte" | "tole" | "courroie" | "fuite" | "boite", GainNode>; private readonly bouffees: OscillatorNode; private readonly dentures: OscillatorNode; private readonly dentures2: OscillatorNode; private readonly battement: OscillatorNode;
+  private readonly n: Record<"cliquetis" | "cogne" | "temoin" | "ferraille" | "ronron" | "claque" | "dents" | "frotte" | "tole" | "courroie" | "fuite" | "boite" | "plat" | "racle", GainNode>; private readonly bouffees: OscillatorNode; private readonly dentures: OscillatorNode; private readonly dentures2: OscillatorNode; private readonly battement: OscillatorNode;
   private readonly cames: OscillatorNode; private readonly vilebrequin: OscillatorNode; private readonly roue: OscillatorNode; private readonly joint: OscillatorNode; private readonly palier: OscillatorNode; private readonly palier2: OscillatorNode;
   private actif = false;
   constructor(c: BaseAudioContext, bruit: () => AudioNode, dehors: AudioNode, caisse: AudioNode, clocs: (moto: boolean) => AudioBuffer[] | null = () => null) {
@@ -124,7 +141,7 @@ export class BruitsUsure {
     const bande = (src: AudioNode, hz: number, q: number, g: number, vers: AudioNode) => { const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = hz; f.Q.value = q; src.connect(f).connect(gain(vers, g)); };
     /** Bruit haché par un oscillateur : `part` règle la brièveté des coups, `fond` ce qui reste entre deux. */
     const hache = (o: OscillatorNode, part: number, fond: number, vers: AudioNode) => { const h = gain(vers, fond), f = c.createWaveShaper(); f.curve = coup(part); o.connect(f).connect(h.gain); return h; };
-    this.n = { cliquetis: gain(dehors), cogne: gain(dehors), temoin: gain(dehors), ferraille: gain(caisse), ronron: gain(caisse), claque: gain(dehors), dents: gain(caisse), frotte: gain(caisse), tole: gain(dehors), courroie: gain(dehors), fuite: gain(dehors), boite: gain(caisse) };
+    this.n = { cliquetis: gain(dehors), cogne: gain(dehors), temoin: gain(dehors), ferraille: gain(caisse), ronron: gain(caisse), claque: gain(dehors), dents: gain(caisse), frotte: gain(caisse), tole: gain(dehors), courroie: gain(dehors), fuite: gain(dehors), boite: gain(caisse), plat: gain(caisse), racle: gain(caisse) };
     const src = bruit();
     this.cames = osc(15); const tic = hache(this.cames, 0.3, 0, this.n.cliquetis); bande(src, 1250, 4, 1, tic); bande(src, 2150, 5, 0.45, tic);
     this.vilebrequin = osc(15); const toc = hache(this.vilebrequin, 0.4, 0, this.n.cogne); bande(src, 260, 3, 1.1, toc); bande(src, 520, 4, 0.5, toc);
@@ -142,6 +159,9 @@ export class BruitsUsure {
     this.bouffees = osc(30); const pff = hache(this.bouffees, 0.45, 0, this.n.fuite); bande(src, 420, 1.8, 1, pff); bande(src, 900, 2.2, 0.45, pff);
     this.dentures = osc(300, "triangle"); this.dentures.connect(this.n.boite); this.dentures2 = osc(451); this.dentures2.connect(gain(this.n.boite, 0.35));
     const wou = hache(this.roue, 1, 0.3, this.n.dents); bande(src, 175, 1.5, 1.6, wou); bande(src, 330, 2, 0.6, wou);
+    // Pneu à plat : « flop » grave au rythme de la roue. Jante : raclement grenu, jamais aigu.
+    const flop = hache(this.roue, 0.42, 0.06, this.n.plat); bande(src, 120, 1.6, 1.8, flop); bande(src, 300, 2, 0.8, flop);
+    const fer = hache(this.roue, 1, 0.55, this.n.racle), lame = c.createBufferSource(), sourd = c.createBiquadFilter(); lame.buffer = b; lame.loop = true; lame.playbackRate.value = 0.42; sourd.type = "lowpass"; sourd.frequency.value = 1100; lame.connect(sourd).connect(fer); lame.start(); bande(src, 260, 1.4, 1.1, fer);
   }
   suivre(t: number, dt: number, f: Fatigue, a: Allure, comp: readonly number[], muet: boolean) {
     const b = bruitsUsure(f, a), choc = this.guet.suivre(muet ? 0 : f.cloc, comp, dt), rien = muet || f === SANS_BRUIT;

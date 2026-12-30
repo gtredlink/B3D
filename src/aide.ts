@@ -3,7 +3,7 @@ import type { Action } from "./entrees.ts";
 
 export interface Rubrique { titre: string; actions: readonly Action[]; texte: readonly string[] }
 /** Nom du bouton affiché à l'écran, sur un appareil tactile. */
-export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", carte: "Carte", livraisons: "Colis", camera: "Vue", recentrer: "◎", monter: "+", descendre: "−" };
+export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", carte: "Mini-carte", livraisons: "Colis", camera: "Vue", recentrer: "◎", monter: "+", descendre: "−" };
 export const AIDE: readonly Rubrique[] = [
   { titre: "Premiers pas", actions: ["menu", "carte"], texte: [
     "Choisissez un véhicule dans Jouer, puis Rouler. Le menu met toujours le jeu en pause.",
@@ -27,6 +27,7 @@ export const AIDE: readonly Rubrique[] = [
     "Le boîtier d'alerte, par abonnement, prévient des zones de danger et des accidents.",
   ] },
   { titre: "Carte et GPS", actions: ["carte"], texte: [
+    "Un appui sur la mini-carte ouvre la grande carte.",
     "Touchez la grande carte pour poser un repère : le GPS trace la route.",
     "Les filtres montrent stations, garages, vendeurs et relais ; la liste les range du plus proche au plus loin.",
   ] },
@@ -41,8 +42,14 @@ export const AIDE: readonly Rubrique[] = [
     "Un voyant s'allume ? Arrêtez-vous à un garage AD, ou à une concession pour une moto : diagnostic, devis, puis vous choisissez.",
     "Puissance, pneus sport, peinture et livrées se font chez les préparateurs.",
   ] },
+  { titre: "Ménager le moteur et les pneus", actions: [], texte: [
+    "Un rupteur tenu longtemps, un moteur poussé à froid ou une vidange oubliée usent le moteur : il cliquette, cogne, puis casse.",
+    "Une préparation poussée rapproche les vidanges ; l'atelier l'annonce avant l'achat.",
+    "Un pneu usé à la corde ou un burn sans fin finit par éclater. Très rarement, un pneu crève tout seul.",
+    "Arrêtez-vous vite : seul le pneu est à changer. En roulant à plat, la jante puis l'aile y passent.",
+  ] },
   { titre: "Carburant et recharge", actions: [], texte: [
-    "Arrêtez-vous à une pompe ou à une borne : le plein se fait tout seul. La station la plus proche est indiquée sous la mini-carte.",
+    "Arrêtez-vous à une pompe ou à une borne : le plein se fait tout seul, sans rien réparer. La station la plus proche est indiquée sous la mini-carte.",
     "Rouler calmement économise beaucoup : le compteur affiche la consommation et l'autonomie.",
   ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [

@@ -1,13 +1,15 @@
 /** Devis de l'atelier : ce que le diagnostic a trouvé, ligne par ligne, avec son prix. Logique pure ; l'affichage est dans `main.ts`. */
 import { remiser, tarifOrgane, type Tarifs } from "./enseignes.ts";
-import { type Carnet, coutElec, detailEntretien, type Elec, ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
+import { type Carnet, coutElec, coutEntretien, detailEntretien, type Elec, ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
+import { causePrincipale, coutMoteur, PALIER_REFECTION, PALIER_VOYANT, usureMoteur } from "./surregime.ts";
+import { coutCreve, nomRoue } from "./crevaison.ts";
 import { sansChoc } from "./usureChoc.ts";
 import { aPrelever, type Difficulte, type Facture } from "./valeur.ts";
 
 export type Urgence = "maintenant" | "bientot" | "attendre";
 export const URGENCES: Record<Urgence, string> = { maintenant: "À faire maintenant", bientot: "À faire bientôt", attendre: "Peut attendre" };
 export interface LigneDevis {
-  cle: Organe | Elec | "choc";
+  cle: Organe | Elec | "choc" | "moteur" | "creve";
   nom: string; etat: string; effet: string;
   piece: number; main: number;
   /** Retiré par le tarif du garage, et pris en charge par l'assurance ou la difficulté. */
@@ -20,7 +22,7 @@ export interface LigneDevis {
 export interface Demande {
   carnet: Carnet; elecs: readonly Elec[]; electrique: boolean; sansEmbrayage: boolean;
   /** Prix neuf du véhicule. */
-  neuf: number;
+  neuf: number; genre: "voiture" | "moto";
   facture: Facture; credits: number; difficulte: Difficulte;
   tarifs: Pick<Tarifs, "reparation" | "entretien" | "organes">;
 }
@@ -44,6 +46,18 @@ export function etablirDevis(d: Demande): LigneDevis[] {
     // Les pièces abîmées par le choc sont comprises dans sa réparation.
     const u = d.facture.total > 0 ? sansChoc(d.carnet, k) : d.carnet.use[k]; if (u < 0.4) continue;
     ligne(k, u >= 1 ? d.carnet.choc?.[k] && !d.facture.total ? "Abîmé par un choc" : "Échéance dépassée" : `Usé à ${Math.round(u * 100)} %`, k === "revision" && d.electrique ? "Liquides et filtre d'habitacle à remplacer" : ORGANES[k].dire, detailEntretien(k, d.neuf), u >= 1 ? "maintenant" : u >= 0.8 ? "bientot" : "attendre");
+  }
+  const m = usureMoteur(d.carnet), casse = Boolean(d.carnet.casse);
+  if (!d.electrique && (casse || m >= PALIER_REFECTION)) {
+    const p = coutMoteur(d.genre, d.neuf, casse), total = p.piece + p.main, tarif = remiser(total, d.tarifs.entretien), cause = causePrincipale(d.carnet);
+    // Moteur cassé : comme pour un choc, l'atelier ne demande jamais plus que ce que l'on possède.
+    const prix = casse ? Math.min(tarif, Math.max(0, d.credits)) : tarif;
+    l.push({ cle: "moteur", nom: casse ? "Remplacement du moteur" : "Réfection du moteur", etat: `${casse ? "Moteur cassé" : `Fatigué à ${Math.round(m * 100)} %`}${cause ? ` : ${cause}` : ""}`, effet: casse ? "Le véhicule ne roule plus" : "Il cliquette, puis cogne, puis casse. La vidange est comprise", ...p, remise: total - tarif, assurance: tarif - prix, prix, urgence: casse ? "maintenant" : m >= PALIER_VOYANT + 0.15 ? "maintenant" : m >= PALIER_VOYANT ? "bientot" : "attendre" });
+  }
+  const e = d.carnet.creve;
+  if (e) {
+    const p = coutCreve(e, coutEntretien("pneus", d.neuf), d.genre === "moto", d.neuf), total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, "pneus"));
+    l.push({ cle: "creve", nom: e.jante > 0.05 ? "Pneu et jante" : "Pneu crevé", etat: `Roue ${nomRoue(e.roue, d.genre === "moto")}${e.jante > 0.05 ? ", roulée sur la jante" : ""}`, effet: "Tenue de route et freinage très réduits", ...p, remise: total - prix, assurance: 0, prix, urgence: "maintenant" });
   }
   for (const k of d.elecs) {
     const e = d.carnet.elec[k]; if (e.mal <= 0 && e.use < 1) continue;

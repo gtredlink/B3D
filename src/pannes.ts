@@ -3,8 +3,10 @@
  * ni en plein freinage ni en virage, et le véhicule peut toujours rejoindre un garage. Rien n'arrive à un véhicule entretenu.
  * L'état de chaque élément est dans le carnet (`usure.ts`) ; ici, le tirage des pannes et leurs effets sur la conduite.
  */
+import type { RoueAPlat } from "./crevaison.ts";
 import { electroniqueDe } from "./physique/equipements.ts";
 import { equipementDe } from "./physique/regulateur.ts";
+import { PALIER_VOYANT, usureMoteur } from "./surregime.ts";
 import { type Carnet, ELECS, type Elec, LISTE_ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
 
 type Genre = "voiture" | "moto";
@@ -49,9 +51,9 @@ export const NOMS_VOYANTS: Record<Voyant, string> = { abs: ELECS.abs.temoin, mot
 /** Voyants allumés au tableau de bord. */
 export function voyantsDe(c: Carnet, elecs: readonly Elec[], electrique: boolean, moteurTouche = false): Voyant[] {
   const l: Voyant[] = elecs.filter((k) => c.elec[k].mal > 0);
-  if (moteurTouche || (!electrique && retard(c, "revision") > 0.1)) l.push("moteur");
+  if (moteurTouche || (!electrique && (retard(c, "revision") > 0.1 || c.casse || usureMoteur(c) > PALIER_VOYANT))) l.push("moteur");
   if (retard(c, "freins") > 0.1) l.push("freins");
-  if (retard(c, "pneus") > 0.1) l.push("pneus");
+  if (c.creve || retard(c, "pneus") > 0.1) l.push("pneus");
   return l;
 }
 
@@ -78,6 +80,8 @@ export interface Ennuis {
   pluie: number;
   /** Moteur calé, il ne repart pas : dépanneuse. */
   cale?: boolean;
+  /** Roue à plat. */
+  plat?: RoueAPlat;
 }
 
 /**

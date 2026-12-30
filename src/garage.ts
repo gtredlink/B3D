@@ -591,13 +591,17 @@ export class GestionnaireGarage {
   kilometres(genre: GenreVehicule, id: string): number { return this.etat.carnets?.[this.cleVeh(genre, id)]?.km ?? 0; }
   garderCarnets() { this.sauver(); }
   /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
-  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.annee; delete a.choc; Object.assign(a, c); this.sauver(); }
+  remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.annee; delete a.choc; delete a.moteur; delete a.casse; delete a.creve; delete a.causes; Object.assign(a, c); this.sauver(); }
   /** Paie et remet à neuf un organe ou un élément électronique, et lui seul. */
-  entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec, prix: number): { ok: boolean; raison?: string } {
+  entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec | "moteur" | "creve", prix: number): { ok: boolean; raison?: string } {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     const c = this.carnet(genre, id), e = LISTE_ELECS.find((k) => k === organe);
-    if (e) c.elec[e] = { use: 0, mal: 0 }; else { c.use[organe as Organe] = 0; delete c.choc?.[organe as Organe]; }
-    if (organe === "revision") { delete c.sursis; delete c.cale; }
+    // Moteur remplacé : neuf ; seulement refait, il garde un peu de son âge. L'huile est changée avec.
+    if (organe === "moteur") { c.moteur = c.casse ? 0 : 0.1; delete c.casse; delete c.causes; c.use.revision = 0; delete c.choc?.revision; }
+    // Un seul pneu neuf : l'usure moyenne du train baisse d'autant.
+    else if (organe === "creve") { delete c.creve; c.use.pneus *= genre === "moto" ? 0.5 : 0.75; }
+    else if (e) c.elec[e] = { use: 0, mal: 0 }; else { c.use[organe as Organe] = 0; delete c.choc?.[organe as Organe]; }
+    if (organe === "revision" || organe === "moteur") { delete c.sursis; delete c.cale; }
     if (prix > 0) c.investi = (c.investi ?? 0) + prix;
     this.sauver();
     return { ok: true };

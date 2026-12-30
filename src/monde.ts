@@ -55,6 +55,8 @@ function dessinerFaisceau(route: boolean): THREE.DataTexture {
 /** Distance d'affichage des ombres portées en Ultra, en mètres. */
 const PORTEE_OMBRES = 170;
 
+const COULEUR_MOUILLEE = new THREE.Color(0x8a909c), BRUME = new THREE.Color();
+
 export class Monde {
   scene = new THREE.Scene();
   obstacles: Obstacle[] = [];
@@ -70,9 +72,10 @@ export class Monde {
   private dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private loin = new THREE.Group();
   private montagnesLoin = new THREE.Group();
-  private pluie: THREE.LineSegments;
+  private pluie: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   private etat: EtatCiel = etatCiel(10.5);
-  private sousPluie = false;
+  /** Couverture du ciel et force de la pluie, de 0 à 1. */
+  private sousPluie = 0; private gouttes = 0;
   private matLoin!: THREE.MeshBasicMaterial;
   /** Phares du joueur et lampadaires les plus proches. Présents seulement si la nuit peut tomber. */
   private faisceaux = [dessinerFaisceau(false), dessinerFaisceau(true)];
@@ -160,15 +163,16 @@ export class Monde {
     return l;
   };
 
-  mettrePluie(v: boolean) {
-    this.pluie.visible = v;
-    this.sousPluie = v;
+  /** `ciel` : nuages, brume et lumière ; `gouttes` : pluie qui tombe. Sans effet si rien n'a bougé. */
+  mettrePluie(ciel: number, gouttes: number, force = false) {
+    const v = ciel, m = (a: number, b: number) => a + (b - a) * v; if (!force && Math.abs(v - this.sousPluie) < 0.004 && Math.abs(gouttes - this.gouttes) < 0.004 && (v > 0 && v < 1 || v === this.sousPluie) && (gouttes > 0 && gouttes < 1 || gouttes === this.gouttes)) return;
+    this.sousPluie = v; this.gouttes = gouttes;
+    this.pluie.visible = gouttes > 0; this.pluie.geometry.setDrawRange(0, 2 * Math.ceil(900 * gouttes)); this.pluie.material.opacity = 0.3 + 0.25 * gouttes;
     const f = this.scene.fog as THREE.Fog;
-    if (this.decorProcedural) { f.near = v ? 220 : 450; f.far = v ? 1200 : 3600; }
-    else { f.near = v ? 120 : 220; f.far = v ? 700 : 1500; }
-    this.dome.material.uniforms.pluie.value = v ? 1 : 0;
-    this.route.color.set(v ? 0x8a909c : 0xffffff);
-    this.decorProcedural?.mettrePluie(v ? 1 : 0);
+    if (this.decorProcedural) { f.near = m(450, 220); f.far = 3600 * (1200 / 3600) ** v; }
+    else { f.near = m(220, 120); f.far = 1500 * (700 / 1500) ** v; }
+    this.route.color.set(0xffffff).lerp(COULEUR_MOUILLEE, v);
+    this.decorProcedural?.mettrePluie(gouttes);
     this.appliquerCiel();
   }
 
@@ -185,10 +189,10 @@ export class Monde {
   refaireReflets(gl: THREE.WebGLRenderer) { this.pmrem = new THREE.PMREMGenerator(gl); this.cleEnv = ""; this.majReflets(); }
   private majReflets() {
     if (!this.pmrem || !this.voute) return;
-    const e = this.etat, cle = `${e.nuit.toFixed(1)}|${e.astre.map((v) => v.toFixed(1))}|${this.sousPluie}`;
+    const e = this.etat, cle = `${e.nuit.toFixed(1)}|${e.astre.map((v) => v.toFixed(1))}|${Math.round(this.sousPluie * 5)}`;
     if (cle === this.cleEnv) return;
     this.cleEnv = cle;
-    const p = this.voute.geometry.getAttribute("position"), c = this.voute.geometry.getAttribute("color") as THREE.BufferAttribute, gris = this.sousPluie ? 0.6 : 0, clair = 1 - e.nuit * 0.8;
+    const p = this.voute.geometry.getAttribute("position"), c = this.voute.geometry.getAttribute("color") as THREE.BufferAttribute, gris = 0.6 * this.sousPluie, clair = 1 - e.nuit * 0.8;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) / 10, y = p.getY(i) / 10, z = p.getZ(i) / 10, t = Math.sqrt(Math.max(0, y));
       // Halo de l'astre assez large pour laisser un reflet net sur un vernis.
@@ -218,12 +222,12 @@ export class Monde {
 
   private appliquerCiel() {
     const e = this.etat, v = this.sousPluie, u = this.dome.material.uniforms, clair = 1 - e.nuit * 0.88;
-    this.soleil.color.setRGB(...e.couleurAstre, THREE.SRGBColorSpace); this.soleil.intensity = e.intensiteAstre * (v ? 0.4 : 1);
+    this.soleil.color.setRGB(...e.couleurAstre, THREE.SRGBColorSpace); this.soleil.intensity = e.intensiteAstre * (1 - 0.6 * v);
     this.ciel.color.setRGB(...e.couleurCiel, THREE.SRGBColorSpace); this.ciel.groundColor.setRGB(...e.couleurSol, THREE.SRGBColorSpace);
-    this.ciel.intensity = e.ambiante * (v ? 1.47 : 1) * (this.pmrem ? 0.78 : 1);
+    this.ciel.intensity = e.ambiante * (1 + 0.47 * v) * (this.pmrem ? 0.78 : 1);
     const f = this.scene.fog as THREE.Fog;
-    if (v) f.color.setHex(0x9aa8b4).multiplyScalar(clair); else f.color.setRGB(...e.horizon, THREE.SRGBColorSpace);
-    u.pluie.value = v ? 1 : 0; u.nuit.value = e.nuit; u.lune.value = e.lune ? 1 : 0;
+    f.color.setRGB(...e.horizon, THREE.SRGBColorSpace); if (v > 0) f.color.lerp(BRUME.setHex(0x9aa8b4).multiplyScalar(clair), v);
+    u.pluie.value = v; u.nuit.value = e.nuit; u.lune.value = e.lune ? 1 : 0;
     u.zenith.value.set(...e.zenith); u.horizon.value.set(...e.horizon); u.astre.value.set(...e.astre);
     this.matLoin?.color.setScalar(clair);
     (this.decorProcedural as { mettreNuit?(nuit: number, astre: THREE.Vector3): void } | null)?.mettreNuit?.(e.nuit, u.astre.value);

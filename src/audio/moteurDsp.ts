@@ -418,9 +418,14 @@ const HYBRIDES_SONORES: Record<string, number> = { shizuku2: 0.88, kotori: 0.85,
 
 /** Profil acoustique d'un véhicule : réglé à la main pour les modèles de référence, décliné de son architecture pour les autres. */
 export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
-  const p = voixSans(id, typeSon, genre, fiche), t = genre === "voiture" ? TALONS[id] : undefined;
+  let p = voixSans(id, typeSon, genre, fiche); const t = genre === "voiture" ? TALONS[id] : undefined;
+  // Voiture de tous les jours : à l'arrêt, le moteur se fait oublier ; il retrouve sa voix dès qu'il monte.
+  if (genre === "voiture" && fiche && p.discret === undefined && !p.electrique && COURANTE.test(fiche.categorie ?? "") && !SPORTIVE.test(fiche.categorie ?? "") && puissanceDe(fiche) <= 160) p = { ...p, discret: 0.72 };
   return t ? { ...p, talon: t[0], chant: t[1], talonDuree: t[2] } : p;
 }
+/** Puissance tirée de la courbe de couple, ch. */
+const puissanceDe = (f: FicheSonore) => f.couple?.reduce((m, [t, nm]) => Math.max(m, (nm * t) / 7023.5), 0) || 150;
+const COURANTE = /Citadine|Compacte|Familiale|SUV|Utilitaire|Taxi|Berline|4×4/, SPORTIVE = /sport|GTI/i;
 function voixSans(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
   const p = asseoirGraves(profilDeBase(id, typeSon, genre, fiche), typeSon, genre, fiche);
   if (fiche && /atkinson/i.test(fiche.architecture)) { const q = feutrer(p); if (id === "kotori") { q.barkDb -= 2; q.cutoffMax *= 0.84; } return { ...q, gain: q.gain * (HYBRIDES_SONORES[id] ?? 1) }; }

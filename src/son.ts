@@ -369,6 +369,11 @@ export class Son {
 
   private ranger(cle: string, paires: readonly (readonly [Float32Array, Float32Array])[]) { const l = paires.map(([a, b]) => this.creerTamponStereo(this.ctx!, a, b)); this.impacts.set(cle, l); return l; }
   /** Variantes d'un bruit. Pas encore prêt : le plus proche joue à sa place et le bon passe en tête de la file ; sans second fil, il est calculé sur place. */
+  /** Pneu qui éclate. */
+  eclater() {
+    const c = this.ctx, l = c && !this.muet ? this.bruitDe("eclate") : null; if (!c || !l?.length) return;
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = l[Math.floor(Math.random() * l.length)]; g.gain.value = 0.7; s.connect(g).connect(this.sortie); s.onended = () => g.disconnect(); s.start();
+  }
   private bruitDe(cle: string): AudioBuffer[] | null {
     const pret = this.impacts.get(cle); if (pret) return pret;
     if (!this.reserve?.vivant) return this.ranger(cle, fabriquerBruit(this.ctx!.sampleRate, cle));

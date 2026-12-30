@@ -135,6 +135,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 .piece-niveaux { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .piece-niveaux button { font-size: .72rem; padding: .28rem .25rem; line-height: 1.15; display: flex; flex-direction: column; align-items: center; background: #fff; color: var(--encre); border: 1px solid #cbd4de; }
 .piece-niveaux button[aria-pressed="true"] { background: var(--bleu); color: #fff; border-color: var(--bleu); }
+.piece-entretien { font-size: .62rem; opacity: .75; line-height: 1.1; }
 .piece-niveaux button.debloque { border-color: var(--vert); }
 .garage-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .stat-boite { background: #edf2f7; border-radius: 8px; padding: .42rem .6rem; display: flex; justify-content: space-between; font-size: .82rem; }
