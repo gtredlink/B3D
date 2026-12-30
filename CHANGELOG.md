@@ -2,6 +2,11 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.51 (30 décembre 2026)
+
+- Circulation plus humaine : au vert ou quand la file repart, chaque conducteur met son temps à démarrer, et personne ne tient exactement le milieu de sa voie.
+- Voitures d'avant 1998 : plus de touches sur le volant.
+
 ## 0.1.50 (30 décembre 2026)
 
 - Kart 125 deux-temps à six rapports, 48 ch, prêté depuis l'onglet Jouer, sur route ouverte comme sur les circuits. On le rend quand on veut et l'on retrouve son véhicule.

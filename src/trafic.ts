@@ -372,6 +372,8 @@ interface EtatReseau {
   autorise: boolean;
   /** Arrêté, ou sur le point de l'être, par un feu : on patiente, sans klaxonner ni contourner la file. */
   rouge?: boolean;
+  /** Temps de réaction restant avant de démarrer, s. */
+  reveil?: number;
   /** Carrefour encore occupé par l'arrière du véhicule après la sortie. */
   quitte: number;
   voie: 0 | 1;           // 1 = file de gauche, sur les routes à deux files par sens
@@ -1442,6 +1444,12 @@ export class TraficReseau {
     if (st.geste?.frein) st.acc = Math.max(-7.5, Math.min(st.acc, -st.geste.frein));
     o.freine = o.freine ? st.acc < -0.4 || o.vit < 0.2 : st.acc < -0.9;
 
+    // La voie se libère ou le feu passe au vert : le temps de le voir et d'embrayer. Une file s'étire donc voiture après voiture.
+    if (o.vit > 0.3 || st.acc < 0.25) st.reveil = undefined;
+    else if (this.erreurs > 0 && !st.engage && st.attente > 1.5 && !TYPES[o.type].velo) {
+      if (st.reveil === undefined) { const x = this.alea(); st.reveil = this.sirene ? 0.2 : (x > 0.94 ? 2.6 : 0.35 + 0.9 * x) * (st.genre === "flaneur" ? 1.5 : st.genre === "presse" || st.genre === "sportif" ? 0.6 : 1); }
+      if ((st.reveil -= DECISION) > 0) st.acc = 0;
+    }
     if (longe) st.acc = Math.min(st.acc, borne((1.4 - o.vit) * 3, -5, 1.2)); // au pas, le temps de se décaler
     this.changerDeFile(i, chef, v0, j);
     if (this.erreurs > 0) {
@@ -1548,12 +1556,19 @@ export class TraficReseau {
     if (Math.abs(ecart) > 0.4) o.clignotant = ecart > 0 ? 1 : -1;
   }
 
+  /** Personne ne tient le milieu exact de sa voie : chacun a sa place préférée et s'en écarte lentement. Rien au ras de l'axe ou de la rive, ni à l'approche d'un carrefour. */
+  private flottement(o: Usager, st: EtatReseau, d: number) {
+    if (this.erreurs <= 0 || st.engage || st.presse) return 0;
+    const r = this.routes[st.route].r, place = Math.min(0.2, (r.sensUnique ? r.largeur / 2 : Math.abs(d)) - o.dl - 0.3, r.largeur / 2 - Math.abs(d) - o.dl - 0.25); if (place <= 0.02) return 0;
+    const n = (st.rear ?? 0.5) * 40 + o.dL * 7, fin = this.ligne(st.route, o.sens) - st.s, k = Math.min(1, Math.max(0, (Math.min(fin, st.s) - 25) / 40));
+    return place * k * (0.5 * Math.sin(n * 2.4) + 0.5 * Math.sin(st.s / (55 + (n % 30)) + n));
+  }
   private cibleLaterale(o: Usager, st: EtatReseau) {
     if (st.faute === "ecart" && !o.deport) return this.decalage(st.route, st.voie) - 2.1; // il mord sur la voie d'en face
     if (o.deport) return st.evite;
     const d = this.decalage(st.route, st.voie);
     if (TYPES[o.type].velo) return Math.max(d, this.routes[st.route].r.largeur / 2 - 0.75);
-    if (!st.geste?.d) return d;
+    if (!st.geste?.d) return d + this.flottement(o, st, d);
     // Pour éviter un face-à-face, il mord volontiers sur le bas-côté.
     if (st.geste.nom === "evite") return borne(d + st.geste.d, -this.routes[st.route].r.largeur / 2, this.routes[st.route].r.largeur / 2 - o.dl + 0.9);
     return st.geste.d > 0 ? Math.max(d, Math.min(d + st.geste.d, this.routes[st.route].r.largeur / 2 - o.dl + (this.sirene || this.gyro ? 0.35 : -0.15))) : d + st.geste.d;

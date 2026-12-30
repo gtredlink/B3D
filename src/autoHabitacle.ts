@@ -7,6 +7,7 @@ import { posteSecours } from "./modeleSecours.ts";
 import { interieurDe } from "./interieurs.ts";
 import { baquetCouture, levierCouture, plancheCouture, porteCouture } from "./habitacleCouture.ts";
 import { plancheTarn, porteTarn, siegeTarn, type StyleTarn, volantTarn } from "./habitacleTarn.ts";
+import { electroniqueDe } from "./physique/equipements.ts";
 import { plancheIsar, porteIsar, volantIsar } from "./habitacleIsar.ts";
 import { signature } from "./habitacleSignatures.ts";
 import { arceauPiste, baquetPiste, combinePiste, type Outils, planchePiste, portePiste, volantPiste } from "./habitaclePiste.ts";
@@ -985,6 +986,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     for (let i = 0; i < 6; i++) vo.geo(new THREE.CircleGeometry(0.0032, 8), M.ALU, ALU, place(Math.cos(i * 1.047 + 0.52) * 0.033, Math.sin(i * 1.047 + 0.52) * 0.033, 0.0185));
   } else if (bois || o.ancien) vo.geo(new THREE.CylinderGeometry(0.034, 0.042, 0.03, 18).rotateX(Math.PI / 2), M.PLASTIQUE, 0x0c0d0f, place(0, 0, 0.012));
   else vo.geo(galet(0.1, 0.075, 0.035, 0.025, 2), M.PLASTIQUE, 0x17181b, place(0, -0.005, 0.012));
+  const annee = electroniqueDe("voiture", m.id).annee, touches = !annee || annee >= 1998;
   const branches = it.volant === "deux" || it.volant === "demi" ? [-0.06, Math.PI + 0.06] : [bois ? 0.2 : 0.12, Math.PI - (bois ? 0.2 : 0.12), -Math.PI / 2];
   if (!dedie) for (const a of branches) {
     const bas = a === -Math.PI / 2, bout = bas && (it.meplat || it.volant === "aplati") ? R * 0.78 : R, l = bout - 0.032, d = 0.032 + l / 2 - 0.004;
@@ -997,9 +999,9 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       for (let k = 0; k < 3; k++) { const e = 0.062 + (k * (R - 0.09)) / 2.6; vo.geo(new THREE.CircleGeometry(couture ? 0.0092 - k * 0.0014 : 0.0062 - k * 0.0008, 9), M.PLASTIQUE, couture ? 0x050506 : 0x0a0a0c, place(Math.cos(a) * e, Math.sin(a) * e, 0.0078)); }
     } else {
       vo.geo(new THREE.BoxGeometry(l, it.volant === "deux" ? 0.046 : 0.03, 0.012), M.PLASTIQUE, TEINTE, place(Math.cos(a) * d, Math.sin(a) * d, 0.008, 0, 0, a));
-      // Touches et insert de branche.
+      // Touches et insert de branche : les commandes au volant n'arrivent qu'à la fin des années 90.
       const metal = bas || it.branches;
-      vo.geo(new THREE.BoxGeometry(bas && it.branches ? 0.085 : bas ? 0.05 : 0.045, bas && it.branches ? 0.022 : 0.014, 0.004), metal ? M.ALU : M.LAQUE, metal ? ALU : 0x34373d, place(Math.cos(a) * (bas ? 0.09 : 0.08), Math.sin(a) * (bas ? 0.09 : 0.08), 0.016, 0, 0, a));
+      if (touches || it.branches) vo.geo(new THREE.BoxGeometry(bas && it.branches ? 0.085 : bas ? 0.05 : 0.045, bas && it.branches ? 0.022 : 0.014, 0.004), metal ? M.ALU : M.LAQUE, metal ? ALU : 0x34373d, place(Math.cos(a) * (bas ? 0.09 : 0.08), Math.sin(a) * (bas ? 0.09 : 0.08), 0.016, 0, 0, a));
       if (bas && it.liseretVolant !== undefined) vo.geo(new THREE.BoxGeometry(0.05, 0.008, 0.0045), M.TISSU, it.liseretVolant, place(0, -0.106, 0.0165));
     }
   }

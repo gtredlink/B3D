@@ -1,4 +1,5 @@
 /** Électronique d'origine : table complète, effets au seul niveau Réaliste, blocage sans antiblocage, battement avec, et motos nues conduisibles. */
+import { interieurDe } from "../src/interieurs.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bruitFrein, COUP_ABS, CREUX_ABS, prochainCri } from "../src/audio/freinage.ts";
@@ -185,4 +186,8 @@ test("aides : en conduite normale, aucune voiture ne fait clignoter l'antidérap
     if (esp > 0.08 || tc > 0.08 || abs > 0.08) rates.push(`${f.id} esp ${esp.toFixed(2)} tc ${tc.toFixed(2)} abs ${abs.toFixed(2)}`);
   }
   assert.deepEqual(rates, []);
+});
+
+test("poste de conduite d'époque : aucun écran avant 1998, sur tout le parc", () => {
+  for (const f of VOITURES) if (electroniqueDe("voiture", f.id).annee < 1998) assert.equal(interieurDe({ id: f.id, carrosserie: f.visuel.carrosserie }, { electrique: Boolean(f.electrique), meplat: false }, 0).ecran, "aucun", f.id);
 });
