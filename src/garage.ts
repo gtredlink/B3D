@@ -72,7 +72,7 @@ export function obstaclesGarage(g: Garage): Obstacle[] {
   ];
 }
 
-import { chausser, gammesDe, lireJeux, lireMonte, memeMonte, MONTAGE, prixTrain, typesPour, type JeuPneus, type Monte } from "./pneumatiques.ts";
+import { chausser, gammesDe, lireJeux, lireMonte, memeMonte, MONTAGE, prixTrain, RATELIER, typesPour, type JeuPneus, type Monte } from "./pneumatiques.ts";
 export type CategoriePiece = "moteur" | "turbo" | "poids" | "pneus" | "freins" | "chassis" | "emport";
 export type GenreVehicule = "moto" | "voiture";
 
@@ -504,7 +504,7 @@ export class GestionnaireGarage {
   acheterMaison(l: { id: string; prix: number }): { ok: boolean; raison?: string } {
     const c = this.carriere; if (this.illimite || c.maisons.some((m) => m.id === l.id)) return { ok: false, raison: "Déjà à vous" };
     if (!this.depenser(l.prix)) return { ok: false, raison: `Il manque ${(l.prix - this.etat.credits).toLocaleString("fr-FR")} €` };
-    c.maisons.push({ id: l.id, paye: l.prix }); this.sauver(); return { ok: true };
+    delete c.bail; c.maisons.push({ id: l.id, paye: l.prix }); this.sauver(); return { ok: true };
   }
   /** Outil portable, ou matériel scellé dans la maison `maison`. */
   acheterOutil(id: string, prix: number, maison: string | null): boolean {
@@ -514,7 +514,7 @@ export class GestionnaireGarage {
   /** Rend la somme versée, 0 si la maison n'est pas au joueur. `part` : part du prix payé. */
   vendreMaison(id: string, part: number): number {
     const c = this.carriere, i = c.maisons.findIndex((m) => m.id === id); if (i < 0) return 0;
-    const [m] = c.maisons.splice(i, 1), somme = Math.round(m.paye * part); this.ajouterCredits(somme); this.sauver(); return somme;
+    const [m] = c.maisons.splice(i, 1); if (!c.maisons.length) c.bail = 0; const somme = Math.round(m.paye * part); this.ajouterCredits(somme); this.sauver(); return somme;
   }
   garderPermis() { if (!this.illimite) this.sauver(); }
   get police(): Police { return (this.etat.police ??= lirePolice(null, this.formuleInitiale)); }
@@ -548,7 +548,7 @@ export class GestionnaireGarage {
     return (this.etat.possedes ?? []).filter((c) => CONNUS.has(c)).map((c) => { const i = c.indexOf(":"); return { genre: c.slice(0, i) as GenreVehicule, id: c.slice(i + 1) }; });
   }
   nouvellePartie(montant: number): number {
-    this.etat = { credits: 0, preparations: {}, possedes: [] };
+    this.etat = { credits: 0, preparations: {}, possedes: [] }; this.carriere.bail = 0;
     return this.reglerDepart(montant);
   }
   /** `usine` : teinte et jantes choisies à l'achat d'un neuf ou d'un restauré, gratuites. Sans elles (occasion), la teinte reste celle du véhicule. */
@@ -704,9 +704,11 @@ export class GestionnaireGarage {
     const cout = this.illimite ? 0 : 4 * MONTAGE; if (cout > 0 && !this.depenser(cout)) return { ok: false, raison: `Crédits insuffisants (${cout} € requis)` };
     prep.jeux!.splice(i, 1); this.changerJeu(f.id, j); return { ok: true };
   }
+  /** Jette un jeu du râtelier pour faire de la place. */
+  jeterPneus(id: string, i: number) { const l = this.preparation("voiture", id).jeux; if (!l?.[i]) return; l.splice(i, 1); this.sauver(); }
   private changerJeu(id: string, j: JeuPneus) {
     const prep = this.preparation("voiture", id), c = this.carnet("voiture", id), jeux = prep.jeux ??= [];
-    if (!c.creve && c.use.pneus < 0.9 && (this.illimite ? !jeux.some((k) => memeMonte(k.monte, prep.monte)) : true)) { jeux.push({ ...(prep.monte ? { monte: prep.monte } : {}), use: c.use.pneus }); if (jeux.length > 8) jeux.shift(); }
+    if (!c.creve && c.use.pneus < 0.9 && (this.illimite ? !jeux.some((k) => memeMonte(k.monte, prep.monte)) : true)) { if (jeux.length < RATELIER) jeux.push({ ...(prep.monte ? { monte: prep.monte } : {}), use: c.use.pneus }); }
     if (j.monte) prep.monte = j.monte; else delete prep.monte;
     prep.pieces.pneus = 0; c.use.pneus = j.use; delete c.creve; this.sauver();
   }

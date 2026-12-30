@@ -44,16 +44,19 @@ export function vieillir(c: Carnet, metres: number, genre: Genre, fois: number, 
   return neuve;
 }
 
-export type Voyant = Elec | "moteur" | "freins" | "pneus";
+export type Voyant = Elec | "moteur" | "freins" | "pneus" | "entretien";
+/** La clé orange s'allume un peu avant l'échéance de la révision, comme un vrai rappel d'entretien, et reste tant qu'elle n'est pas faite. */
+export const RAPPEL = 0.9;
 /** Voyants rouges : à faire voir sans attendre. */
 export const VOYANTS_ROUGES: readonly Voyant[] = ["freins"];
-export const NOMS_VOYANTS: Record<Voyant, string> = { abs: ELECS.abs.temoin, motricite: ELECS.motricite.temoin, regulateur: ELECS.regulateur.temoin, camera: ELECS.camera.temoin, moteur: "Moteur", freins: "Freins", pneus: "Pneus" };
+export const NOMS_VOYANTS: Record<Voyant, string> = { abs: ELECS.abs.temoin, motricite: ELECS.motricite.temoin, regulateur: ELECS.regulateur.temoin, camera: ELECS.camera.temoin, moteur: "Moteur", freins: "Freins", pneus: "Pneus", entretien: "Révision" };
 /** Voyants allumés au tableau de bord. */
 export function voyantsDe(c: Carnet, elecs: readonly Elec[], electrique: boolean, moteurTouche = false): Voyant[] {
   const l: Voyant[] = elecs.filter((k) => c.elec[k].mal > 0);
   if (moteurTouche || (!electrique && (retard(c, "revision") > 0.1 || c.casse || usureMoteur(c) > PALIER_VOYANT))) l.push("moteur");
   if (retard(c, "freins") > 0.1) l.push("freins");
   if (c.creve || retard(c, "pneus") > 0.1) l.push("pneus");
+  if (c.use.revision >= RAPPEL || retard(c, "transmission") > 0 || retard(c, "suspension") > 0) l.push("entretien");
   return l;
 }
 
@@ -63,6 +66,7 @@ export const panneFranche = (c: Carnet, k: Voyant) => k in ELECS && c.elec[k as 
 export function direVoyant(c: Carnet, k: Voyant): string {
   const nom = NOMS_VOYANTS[k];
   if (k in ELECS) return panneFranche(c, k) ? `${nom} en panne : ne marche plus. À réparer au garage` : `${nom} : coupures passagères, puis tout remarche. À faire contrôler au garage`;
+  if (k === "entretien") return c.use.revision >= 1 ? "Révision en retard : passez au garage" : c.use.revision >= RAPPEL ? "Révision à prévoir : passez bientôt au garage" : "Entretien à faire : passez au garage";
   return `Voyant allumé : ${nom}. Faites faire un diagnostic au garage`;
 }
 

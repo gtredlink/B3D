@@ -27,6 +27,7 @@ export const REPRISE = { baisse: 0.9, seuil: 2 };
 export const SEUIL_SINISTRE = 150;
 
 const nombre = (x: unknown, min: number, max: number, defaut: number) => (typeof x === "number" && Number.isFinite(x) ? Math.max(min, Math.min(max, x)) : defaut);
+/** Une ancienne partie en formule « gratuite » passe à la formule par défaut. */
 const formule = (x: unknown, defaut: Assurance): Assurance => (typeof x === "string" && Object.hasOwn(ASSURANCES, x) ? (x as Assurance) : defaut);
 /** Relit un contrat enregistré, même abîmé ou absent. */
 export function lirePolice(p: unknown, defaut: Assurance = "franchise"): Police {
@@ -43,11 +44,10 @@ export function cotisation(a: Assurance, prix: number, coef: number, d: Difficul
   return Math.max(0, Math.floor(Math.min((8 + prix * ASSURANCES[a].prime) * coef * casse, credits * plafond)));
 }
 
-/** Choix du joueur : immédiat pour entrer ou sortir du mode gratuit, sinon à la prochaine journée. */
+/** Choix du joueur, à la prochaine journée. */
 export function choisirFormule(p: Police, a: Assurance): boolean {
   if (p.refus && estAssure(a)) return false;
   p.prochaine = a;
-  if (a === "gratuit" || p.formule === "gratuit") p.formule = a;
   return true;
 }
 

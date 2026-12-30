@@ -28,7 +28,7 @@ export const OUTILS: Record<Outil, { nom: string; prix: number; role: string; av
 };
 export const LISTE_OUTILS = Object.keys(OUTILS) as Outil[];
 /** Ce qui se scelle selon la maison : pas de place au village, la roche sous le chalet. */
-const PLACE: Record<string, readonly Outil[]> = { bourg: [], chalet: ["pont"] };
+const PLACE: Record<string, readonly Outil[]> = { appart: [], bourg: [], chalet: ["pont"] };
 export const peutSceller = (idMaison: string, o: Outil) => !OUTILS[o].fixe || (PLACE[idMaison.split(":")[0]] ?? ["pont", "fosse"]).includes(o);
 
 export type Travail = Organe | Elec | "creve" | "choc" | "moteur";

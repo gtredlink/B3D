@@ -17,7 +17,7 @@ test("assurance : plus la cotisation est chère, moins l'accident coûte", () =>
     // La cotisation doit rester petite devant une réparation.
     assert.ok(l[2].c < factureReparation(d, prix).total * 0.1);
   }
-  assert.equal(cotisation("aucune", 20000, 1, "difficile"), 0); assert.equal(cotisation("gratuit", 20000, 1, "difficile"), 0);
+  assert.equal(cotisation("aucune", 20000, 1, "difficile"), 0);
   assert.equal(cotisation("tous", 200000, 2.5, "difficile", 0), 0); assert.ok(cotisation("tous", 200000, 2.5, "facile", 1000) <= 80);
 });
 
@@ -36,7 +36,7 @@ test("assurance : bonus sans accident, malus à chaque sinistre, le tout borné"
 
 test("assurance : une formule choisie après l'accident ne vaut que le lendemain", () => {
   const p = lirePolice({ formule: "eco" }); choisirFormule(p, "tous"); assert.equal(p.formule, "eco"); jour(p); assert.equal(p.formule, "tous");
-  choisirFormule(p, "gratuit"); assert.equal(p.formule, "gratuit");
+  assert.equal(lirePolice({ formule: "gratuit" }).formule, "franchise", "la formule gratuite n'existe plus");
   const sans = lirePolice({ formule: "aucune" }); jour(sans); assert.equal(sans.coef, 1); assert.ok(!declarer(sans, { total: 9000, aPayer: 0 }));
 });
 

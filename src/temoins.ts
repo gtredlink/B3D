@@ -23,6 +23,7 @@ const PANNES: Record<Voyant, string> = {
   pneus: '<path d="M7.4 4.6c-3.4 3.6-3.4 9.8 0 13.4h9.2c3.4-3.6 3.4-9.8 0-13.4"/><path d="M8.6 18v2M12 18v2M15.4 18v2M12 7.4v5M12 15v.1"/>',
   abs: '<circle cx="12" cy="12" r="6.6"/><path d="M4 5.4a10.4 10.4 0 0 0 0 13.2M20 5.4a10.4 10.4 0 0 1 0 13.2"/><text x="12" y="14.2" text-anchor="middle" font-size="6" font-weight="800" fill="currentColor" stroke="none">ABS</text>',
   motricite: '<path d="M7 11.6V9l1.4-3.4h7.2L17 9v2.6z"/><path d="M8.6 11.6v1.6M15.4 11.6v1.6M8 15c2.6 1.4-2.4 3 0 5.4M16 15c2.6 1.4-2.4 3 0 5.4"/>',
+  entretien: '<path d="M20.4 6.6a5.2 5.2 0 0 1-6.9 6.5l-6.7 6.8a2.1 2.1 0 0 1-3-3l6.8-6.7a5.2 5.2 0 0 1 6.5-6.9l-3 3 .5 2.8 2.8.5z" fill="currentColor" stroke-width="1"/>',
   regulateur: DESSINS.regulateur, camera: DESSINS.voie,
 };
 export const svgVoyant = (k: Voyant) => svgTemoin("choc").replace(DESSINS.choc, PANNES[k]);

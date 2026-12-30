@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { tirages } from "../src/concessions.ts";
 import { choixConseille, type Demande, etablirDevis, totalDevis } from "../src/devis.ts";
 import { MOTOS } from "../src/motos.ts";
-import { bilanCarnet, direVoyant, elecsDe, type Instant, panneFranche, Pannes, presser, risque, SANS_ENNUI, tauxPanne, vieillir, voyantsDe } from "../src/pannes.ts";
+import { bilanCarnet, direVoyant, elecsDe, type Instant, panneFranche, Pannes, presser, RAPPEL, risque, SANS_ENNUI, tauxPanne, vieillir, voyantsDe } from "../src/pannes.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { equipementDe, Regulateur } from "../src/physique/regulateur.ts";
@@ -24,7 +24,7 @@ const use = (k: (typeof LISTE_ORGANES)[number], v: number) => { const c = carnet
 
 test("véhicule neuf ou entretenu : aucune panne, aucun raté, aucun voyant", () => {
   const juste = carnetNeuf(); for (const k of LISTE_ORGANES) juste.use[k] = 0.99; for (const k of TOUT) juste.elec[k].use = 0.39;
-  for (const c of [carnetNeuf(), juste]) { const r = derouler(c, 900); assert.deepEqual({ ...r.e }, { ...SANS_ENNUI }); assert.equal(r.coupe + r.craques + r.bascules, 0); assert.deepEqual(voyantsDe(c, TOUT, false), []); assert.equal(risque(c, TOUT), 0); }
+  for (const c of [carnetNeuf(), juste]) { const r = derouler(c, 900); assert.deepEqual({ ...r.e }, { ...SANS_ENNUI }); assert.equal(r.coupe + r.craques + r.bascules, 0); assert.deepEqual(voyantsDe(c, TOUT, false), c === juste ? ["entretien"] : []); assert.equal(risque(c, TOUT), 0); }
   const c = carnetNeuf(); for (let i = 0; i < 600; i++) assert.equal(vieillir(c, 100_000, "voiture", 1, TOUT, () => 1e-9) && c.elec.abs.use < 0.35, null, "panne en début de vie");
 });
 
@@ -54,7 +54,8 @@ test("aide électronique : elle va et vient, puis lâche pour de bon ; jamais en
 test("moteur : ratés brefs et espacés, sous charge seulement ; un électrique n'en a pas", () => {
   const c = use("revision", 2), r = derouler(c, 600); assert.ok(r.coupe > 40 && r.coupe < 600 * 60 * 0.03, `${r.coupe} images coupées`); assert.ok(r.e.conso > 1.15);
   assert.equal(derouler(c, 600, { gaz: 0 }).coupe, 0); assert.equal(derouler(c, 600, { lateral: 5 }).coupe, 0); assert.equal(derouler(c, 600, { electrique: true, sansBoite: true }).coupe, 0);
-  assert.ok(derouler(use("revision", 1.3), 600).coupe < r.coupe); assert.deepEqual(voyantsDe(c, TOUT, true), []); assert.deepEqual(voyantsDe(c, TOUT, false), ["moteur"]);
+  assert.ok(derouler(use("revision", 1.3), 600).coupe < r.coupe); assert.deepEqual(voyantsDe(c, TOUT, true), ["entretien"]); assert.deepEqual(voyantsDe(c, TOUT, false), ["moteur", "entretien"]);
+  assert.deepEqual(voyantsDe(use("revision", RAPPEL - 0.01), TOUT, false), []); assert.match(direVoyant(use("revision", RAPPEL), "entretien"), /à prévoir/); assert.match(direVoyant(c, "entretien"), /en retard/);
 });
 
 test("boîte, freins et pneus fatigués", () => {

@@ -70,7 +70,6 @@ test("facture : proportionnelle à la valeur du véhicule et à la gravité, ave
   assert.ok(cher.total / f.total > 3.5 && cher.total / f.total < 8, `${cher.total} pour ${f.total}`);
   const assure = factureReparation(d, 20000, "franchise");
   assert.ok(assure.aPayer < f.aPayer && assure.aPayer >= 220, `franchise ${assure.aPayer}`);
-  assert.equal(factureReparation(d, 20000, "gratuit").aPayer, 0);
   // La difficulté adoucit la note, et un accident ne ruine jamais.
   const note = (n: "facile" | "moyen" | "difficile", argent = 1e6) => aPrelever(assure, argent, n);
   assert.ok(note("facile") < note("moyen") && note("moyen") < note("difficile"));

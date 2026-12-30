@@ -73,3 +73,9 @@ test("usure : la gomme tendre part plus vite, en roulant comme en glisse", () =>
   assert.ok(use("semi", false) > 4 * use("eco", false)); assert.ok(use("semi", true) > 1.8 * use("eco", true));
   const m = (c: string) => programmeDe("moto", { id: "x", architecture: "4 cylindres 1000", categorie: c }).pneus; assert.ok(m("Superbike") < m("Roadster") && m("Roadster") < m("Routière"));
 });
+
+test("râtelier : trois jeux au plus, et on peut en jeter", () => {
+  const m = new Map<string, string>(), g = new GestionnaireGarage({ getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } as unknown as Storage), f = voitureParId("gti7"); g.nouvellePartie(90_000); g.acheterVehicule("voiture", "gti7", 0);
+  for (const t of ["eco", "sport", "hyper", "semi", "route"] as const) assert.ok(g.acheterPneus(f, { type: t, gamme: "haut" }).ok); const p = g.preparation("voiture", "gti7"); assert.equal(p.jeux!.length, 3); assert.equal(p.monte!.type, "route");
+  g.jeterPneus("gti7", 0); assert.equal(p.jeux!.length, 2); assert.ok(g.remonterPneus(f, 0).ok); assert.equal(p.jeux!.length, 2);
+});

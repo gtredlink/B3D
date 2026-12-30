@@ -64,5 +64,10 @@ export function juger({ joueur: j, autre: o, temoin: t, deporteJ, horsRoute }: C
   if (t.deboite) return non("l'autre véhicule changeait de file");
   return deporteJ ? oui("vous avez coupé sa trajectoire") : partage;
 }
+/** Réparation du véhicule d'en face selon ce qu'il encaisse (m/s) : une aile vers 5, une épave au-delà de 20. Sans assurance, c'est au responsable de la payer. */
+export function coutAutrui(vn: number, o: { lourd?: boolean; deux?: boolean; velo?: boolean }): number {
+  if (vn < 1.5) return 0; const valeur = o.velo ? 900 : o.deux ? 7_000 : o.lourd ? 60_000 : 14_000, c = (300 + 22 * vn * vn) * (o.velo ? 0.3 : o.deux ? 0.7 : o.lourd ? 1.8 : 1);
+  return Math.round(Math.min(valeur, c) / 10) * 10;
+}
 /** Un même accident : les chocs qui suivent le premier, contre un mur ou une autre voiture, gardent son verdict. */
 export const SUITE_ACCIDENT = 4;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bonusDe, NOMBRE_BONUS } from "../src/bonus.ts";
 import { avecCampagne } from "../src/campagne.ts";
-import { atteindre, type Bilan, carriereNeuve, type Collection, collectionsDe, lireCarriere, OBJECTIFS, RANGS, rangDe } from "../src/carriere.ts";
+import { atteindre, type Bilan, carriereNeuve, type Collection, collectionsDe, lireCarriere, OBJECTIFS, RANGS, rangDe, courirBail, MOIS } from "../src/carriere.ts";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { avecFonds } from "../src/fondLieux.ts";
 import { avecFourgons } from "../src/fourgonsAd.ts";
@@ -26,7 +26,7 @@ test("objectifs : libres, dans n'importe quel ordre, payés une seule fois", () 
 
 test("maisons : annonces sur la carte, atteignables, réparties et stables", () => {
   const { graine, id, nom } = MONDES_PRETS[0], d = genererMonde(graine, id, nom), carte = avecCampagne(avecFonds(avecFourgons(construireCarteMonde(d), d), d), d), L = logementsDe(carte);
-  assert.equal(L.length, Object.values(SORTES_VENDUES).reduce((s, x) => s + x.nombre, 0)); assert.equal(new Set(L.map((l) => l.id)).size, L.length);
+  assert.equal(L.length, Object.values(SORTES_VENDUES).reduce((s, x) => s + x.nombre, 1), "les maisons, plus l'appartement"); assert.equal(new Set(L.map((l) => l.id)).size, L.length);
   for (const l of L) {
     assert.ok(l.prix >= 50_000 && l.prix < 800_000, `${l.nom} : ${l.prix}`); assert.equal(logementProche(carte, l.x, l.z), l);
     assert.ok(L.every((q) => q === l || Math.hypot(q.x - l.x, q.z - l.z) > 400), `${l.nom} trop près d'une autre`);
@@ -38,6 +38,7 @@ test("maisons : achat, revente à perte, et rien au bac à sable", () => {
   assert.ok(g.acheterMaison(l).ok); assert.equal(g.credits, 10_000); assert.equal(g.acheterMaison(l).ok, false); assert.equal(g.acheterMaison({ id: "b", prix: 60_000 }).ok, false); assert.equal(g.credits, 10_000);
   const relu = new GestionnaireGarage(s, "k"); assert.deepEqual(relu.carriere.maisons, [{ id: l.id, paye: 60_000 }]);
   assert.equal(relu.vendreMaison(l.id, REVENTE_MAISON), 55_200); assert.equal(relu.credits, 65_200); assert.equal(relu.vendreMaison(l.id, REVENTE_MAISON), 0);
+  assert.equal(relu.carriere.bail, 0, "sans maison, on redevient locataire");
   g.utiliser("bac", true); assert.equal(g.acheterMaison(l).ok, false);
 });
 
@@ -52,4 +53,10 @@ test("collections : chacune se complète avec des véhicules en vente", () => {
   for (const [genre, L] of [["moto", MOTOS], ["voiture", VOITURES]] as const) for (const f of L) for (const c of collectionsDe({ genre, pays: paysDe(genre, f), annee: electroniqueDe(genre, f.id).annee, electrique: Boolean(f.electrique) })) n[c] = (n[c] ?? 0) + 1;
   for (const o of OBJECTIFS) for (const c of ["france", "italie", "japon", "allemagne", "anciennes", "annees90", "electriques", "motos"] as const) if (o.compte({ ...RIEN, collections: { ...RIEN.collections, [c]: 1000 } }) >= o.cible && o.compte(RIEN) < o.cible) assert.ok(n[c]! >= o.cible * 2, `${o.nom} : ${n[c]} véhicules`);
   assert.equal(rangDe([]), RANGS[0]); assert.equal(rangDe(OBJECTIFS.map((o) => o.id)), RANGS[5]);
+});
+
+test("loyer : une fois par mois de jeu, rappelé avant, et plus rien une fois propriétaire", () => {
+  const g = new GestionnaireGarage(memoire(), "k"); g.nouvellePartie(70_000); const c = g.carriere, vus: string[] = []; for (let t = 0; t < 2 * MOIS; t += 5) { const e = courirBail(c, 5); if (e) vus.push(e); }
+  assert.deepEqual(vus, ["rappel", "du", "rappel", "du"]); assert.ok(g.acheterMaison({ id: "appart:centre", prix: 52_000 }).ok); assert.equal(courirBail(c, 1e6), null);
+  assert.equal(lireCarriere({}).bail, undefined, "une partie d'avant ne se voit pas imposer un loyer"); assert.equal(lireCarriere({ bail: 60 }).bail, 60);
 });

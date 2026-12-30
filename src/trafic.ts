@@ -504,7 +504,7 @@ export class TraficReseau {
    */
   remplacer(routes: readonly TronconRoute[], noeuds: readonly NoeudTrafic[], xJ: number, zJ: number) {
     const avant = this.routes.map((q) => q.r.id);
-    this.adjacence.clear(); this.noeuds.clear(); this.passages.clear(); this.serres.clear(); this.semis = [];
+    this.adjacence.clear(); this.noeuds.clear(); this.passages.clear(); this.semis = [];
     this.poser(routes, noeuds);
     const rang = new Map(this.routes.map((q, i) => [q.r.id, i]));
     this.etats.forEach((st, i) => {
@@ -1105,8 +1105,8 @@ export class TraficReseau {
     const st = this.etats[i], l = this.reserves.get(noeud) ?? new Set<number>();
     this.reserves.set(noeud, l);
     // Sur un giratoire, seul l'accès à l'anneau est en conflit : ensuite, on se suit.
-    // Branches trop serrées pour y insérer deux flux : on y passe comme à un carrefour ordinaire.
-    const anneau = p.giratoire && !this.serre(noeud), portee = anneau ? this.entreeAnneau(noeud, p) : p.longueur;
+    // Une branche trop près de sa voisine a sa ligne reculée : sa portée comprend alors toute son approche.
+    const anneau = p.giratoire, portee = anneau ? this.entreeAnneau(noeud, p) : p.longueur;
     const gene = (x: number, z: number, r: number) => {
       for (let k = 0; k < p.x.length && p.s[k] <= portee; k++) if (Math.hypot(p.x[k] - x, p.z[k] - z) < r) return true;
       return false;
@@ -1119,7 +1119,9 @@ export class TraficReseau {
       if (!q || (!a.engage && a.route === st.route && u.sens === this.usagers[i].sens && a.voie === st.voie)) continue; // même file : on se suit
       // Un long véhicule qui tourne balaie large de l'avant.
       const balayage = 2.7 + Math.max(0, u.dL - 2.6) * 0.45;
-      const debut = a.engage ? a.s - u.dL - 2 : -1, fin = anneau && a.engage ? a.s + 10 + Math.max(4, u.vit) * 4 : Infinity;
+      const debut = a.engage ? a.s - u.dL - 2 : -1, 
+        // Dans l'anneau, on ne cède qu'à celui qui sera là le temps d'entrer ; à celui qui attend encore sur sa ligne, seulement là où il entre.
+        fin = !anneau ? Infinity : a.engage ? a.s + 5 + Math.max(3, u.vit) * 2.8 : this.entreeAnneau(noeud, q) + 4;
       for (let n = 0; n < q.x.length; n++) if (q.s[n] >= debut && q.s[n] <= fin && gene(q.x[n], q.z[n], balayage)) return false;
     }
     const e = this.engagement;
@@ -1215,18 +1217,6 @@ export class TraficReseau {
       const D = this.ligne(e.route, a.sens) - e.s, d = tourner(a.cap - o.cap);
       return D < 4 + a.vit * 2.2 && D - a.dL > -2 && d < -0.7 && d > -2.4 && e.attente < 5;
     });
-  }
-
-  private serres = new Map<number, boolean>();
-  /** Vrai si une ligne a dû être reculée loin de l'anneau, faute de place entre deux branches. */
-  private serre(noeud: number): boolean {
-    let v = this.serres.get(noeud);
-    if (v === undefined) {
-      const g = this.noeuds.get(noeud)?.giratoire;
-      v = Boolean(g) && (this.adjacence.get(noeud) ?? []).some((b) => this.routes[b.route].retrait[b.sens > 0 ? 0 : 1] > g!.rExt + 9);
-      this.serres.set(noeud, v);
-    }
-    return v;
   }
 
   /** Distance, depuis la ligne, où l'on est tout à fait inséré dans l'anneau. */
@@ -1486,7 +1476,7 @@ export class TraficReseau {
     // La voie se libère ou le feu passe au vert : le temps de le voir et d'embrayer. Une file s'étire donc voiture après voiture.
     if (o.vit > 0.3 || st.acc < 0.25) st.reveil = undefined;
     else if (this.erreurs > 0 && !st.engage && st.attente > 1.5 && !TYPES[o.type].velo) {
-      if (st.reveil === undefined) { const x = this.alea(); st.reveil = this.sirene ? 0.2 : (x > 0.94 ? 2.6 : 0.35 + 0.9 * x) * (st.genre === "flaneur" ? 1.5 : st.genre === "presse" || st.genre === "sportif" ? 0.6 : 1); }
+      if (st.reveil === undefined) { const x = this.alea(); st.reveil = this.sirene ? 0.2 : (x > 0.94 ? 2.6 : 0.35 + 0.9 * x) * (st.genre === "flaneur" ? 1.5 : st.genre === "presse" || st.genre === "sportif" ? 0.6 : 1) * (st.passage?.giratoire ? 0.4 : 1); } // à un giratoire, on guette déjà son créneau
       if ((st.reveil -= DECISION) > 0) st.acc = 0;
     }
     // Trop près de l'obstacle pour braquer : une petite marche arrière, comme tout le monde, si la place derrière est libre.

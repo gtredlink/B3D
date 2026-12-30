@@ -40,7 +40,6 @@ test("remboursement : mieux assuré, mieux remboursé, sans jamais gagner à cas
     for (const p of l) { assert.ok(p.assurance + p.aide <= p.valeur + 10 && p.valeur <= prix * 0.7 + 10); assert.ok(p.assurance % 10 === 0 && p.enlevement >= 0 && p.hopital > 0); }
     if (difficulte === "difficile") assert.equal(l[0].aide, 0); else assert.ok(l[0].aide > 0);
   }
-  const g = reglerPerte({ ...cas, formule: "gratuit" }); assert.deepEqual([g.valeur, g.assurance, g.enlevement, g.hopital], [20_000, 20_000, 0, 0]);
   assert.equal(reglerPerte({ ...cas, hopital: false }).hopital, 0); const p = reglerPerte({ ...cas, formule: "aucune", credits: 0 }); assert.equal(p.enlevement + p.hopital, 0, "sans argent, rien à payer");
 });
 

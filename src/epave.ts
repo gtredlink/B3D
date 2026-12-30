@@ -40,12 +40,12 @@ export function lirePerte(x: unknown): Perte | null {
 /** Cote d'un exemplaire en ordre, part du prix neuf, moins le kilométrage et les retards d'entretien. Jamais plus que ce qu'on paie en concession : casser ne rapporte rien. */
 export const COTE = 0.7;
 const dizaine = (x: number) => Math.round(x / 10) * 10;
-/** Remboursement et frais. La formule gratuite rend le prix du neuf ; une difficulté douce prend à sa charge une part de la perte. */
+/** Remboursement et frais. Une difficulté douce prend à sa charge une part de la perte. */
 export function reglerPerte(o: { genre: GenreConcession; id: string; prix: number; decote: number; formule: Assurance; difficulte: Difficulte; credits: number; hopital: boolean; missions: number; /** Part des torts de l'autre conducteur : son assureur paie. */ tiers?: number }): Perte {
-  const F = ASSURANCES[o.formule], gratuit = o.formule === "gratuit", valeur = gratuit ? o.prix : dizaine(o.prix * COTE * o.decote);
-  const t = o.tiers ?? 0, tiers = gratuit ? 0 : dizaine(valeur * t), assurance = gratuit ? valeur : tiers + dizaine(Math.max(0, valeur - tiers - franchiseDe(o.formule, o.prix)) * (1 - F.reste));
+  const F = ASSURANCES[o.formule], valeur = dizaine(o.prix * COTE * o.decote);
+  const t = o.tiers ?? 0, tiers = dizaine(valeur * t), assurance = tiers + dizaine(Math.max(0, valeur - tiers - franchiseDe(o.formule, o.prix)) * (1 - F.reste));
   const aide = dizaine((valeur - assurance) * Math.max(0, 1 - DIFFICULTES[o.difficulte].casse));
-  const poche = o.credits + assurance + aide, enlevement = Math.round(coutRemorquage(0, o.formule, poche, o.difficulte) * (1 - t)), hopital = o.hopital && !gratuit ? Math.round(coutHopital(0, poche - enlevement) * (1 - t)) : 0;
+  const poche = o.credits + assurance + aide, enlevement = Math.round(coutRemorquage(0, o.formule, poche, o.difficulte) * (1 - t)), hopital = o.hopital ? Math.round(coutHopital(0, poche - enlevement) * (1 - t)) : 0;
   return { genre: o.genre, id: o.id, valeur, assurance, ...(tiers ? { tiers } : {}), aide, enlevement, hopital, missions: o.missions, formule: o.formule, difficulte: o.difficulte, arrive: false, lu: false };
 }
 

@@ -85,4 +85,6 @@ export function lireMonte(x: unknown): Monte | undefined {
   return m.type && m.gamme && Object.hasOwn(TYPES_PNEUS, m.type) && Object.hasOwn(GAMMES_PNEUS, m.gamme) ? { type: m.type, gamme: m.gamme } : undefined;
 }
 export const lireJeux = (x: unknown): JeuPneus[] => (Array.isArray(x) ? x : []).slice(0, 12).flatMap((j) => { const use = Number((j as JeuPneus | null)?.use), monte = lireMonte((j as JeuPneus | null)?.monte); return Number.isFinite(use) && use >= 0 && (monte || (j as JeuPneus).monte === undefined) ? [{ ...(monte ? { monte } : {}), use: Math.min(3, use) }] : []; });
+/** Jeux gardés au garage, au plus. */
+export const RATELIER = 3;
 export const memeMonte = (a?: Monte, b?: Monte) => a?.type === b?.type && a?.gamme === b?.gamme;

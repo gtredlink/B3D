@@ -2,6 +2,17 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.60 (30 décembre 2026)
+
+- **Devis de préparation** : pièces, pneus, peinture, jantes, livrées et options se choisissent d'abord, se voient sur le véhicule, puis passent par un devis ligne par ligne. Rien n'est monté ni facturé avant votre accord.
+- **Un chez-soi dès le départ** : une nouvelle carrière commence dans un vieux deux-pièces du centre-ville, à 1 000 € de loyer par mois de jeu (90 minutes de conduite). Devenir propriétaire, de l'appartement ou d'une maison, y met fin.
+- **Hôpital** : un gros accident coûte le forfait de chaque jour de séjour, de 2 à 15 jours selon le choc, en plus des actes lourds et du taxi.
+- **Assurance** : la formule « Gratuit » disparaît. Rouler sans assurance coûte 750 € au contrôle de police, davantage en récidive, et l'on rembourse les dégâts causés aux autres véhicules.
+- **Râtelier à pneus** : trois jeux au plus, avec un bouton pour en jeter.
+- **Voyant de révision** : une clé orange s'allume sous la mini-carte quand la révision approche, et reste allumée tant qu'elle n'est pas faite.
+- **Ronds-points plus fluides** : les conducteurs s'engagent dès que la place est libre et démarrent plus vite. Un tiers de passages en plus et une attente réduite de moitié ; trois giratoires presque bloqués circulent de nouveau.
+- **Arrêts de bus utiles** : un arrêt de bord de route dessert toujours une maison, une ferme, un commerce ou une rue bâtie.
+
 ## 0.1.59 (30 décembre 2026)
 
 - La partie normale devient le **mode carrière**. Votre partie continue telle quelle.

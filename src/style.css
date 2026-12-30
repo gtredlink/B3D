@@ -713,7 +713,7 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 .atelier-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .atelier-etat button { margin-left: auto; min-width: 9rem; min-height: 44px; } .atelier-etat button[hidden], #voyants[hidden] { display: none; }
 .garage-voyants { display: flex; flex-wrap: wrap; gap: 5px; } .garage-voyants span { padding: .2rem .55rem; border-radius: 6px; background: #2a2119; color: #ffb02e; font: 700 .78rem system-ui, sans-serif; }
 /* Voyants de panne : une rangée de pictogrammes sous la mini-carte, les messages passent dessous. */
-#voyants { position: fixed; z-index: 4; top: var(--voyants-y, 190px); left: var(--message-x, max(12px, env(safe-area-inset-left, 0px))); max-width: max(120px, var(--message-l, 160px)); gap: 4px; pointer-events: none; }
+#voyants { position: fixed; z-index: 4; top: var(--voyants-y, 190px); left: var(--message-x, max(12px, env(safe-area-inset-left, 0px))); max-width: max(124px, var(--message-l, 160px)); gap: 4px; pointer-events: none; }
 #voyants span { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; background: rgba(12, 15, 21, .78); color: #ffae1a; } #voyants span.rouge { color: #ff3b30; }
 #voyants svg { width: 21px; height: 21px; filter: drop-shadow(0 0 3px currentColor); }
 #message.serre { max-width: clamp(132px, var(--message-l, 160px), 200px); padding: .28rem .45rem; font-size: .74rem; line-height: 1.18; background: rgba(12, 15, 21, .7); } #message.serre.temoin { gap: .4rem; box-shadow: none; } #message.serre.temoin svg { width: 21px; height: 21px; }
@@ -1003,3 +1003,10 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .chantier-cadran i { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: #3fae5a; }
 .chantier-cadran b { position: absolute; top: -4px; bottom: -4px; width: 5px; margin-left: -2px; border-radius: 3px; background: #17263d; }
 .chantier button { display: block; width: auto; justify-self: start; padding: .6rem 1.2rem; }
+.garage-projet { position: sticky; bottom: -1.35rem; z-index: 3; margin: 12px -8px -1.35rem; padding: 10px 12px 14px; display: grid; gap: 8px; background: #e6eef6; border-top: 3px solid #1e5aa8; border-radius: 12px 12px 0 0; }
+.garage-projet[hidden] { display: none; }
+.projet-tete { display: flex; align-items: baseline; gap: 12px; } .projet-tete b { margin-left: auto; font-size: 1.2rem; }
+.projet-pied { display: flex; flex-wrap: wrap; gap: 8px; } .projet-pied button { min-height: 44px; } .projet-pied .principal-petit { flex: 1 1 220px; }
+.projet-lignes { display: grid; gap: 5px; max-height: 42vh; overflow: auto; }
+.projet-ligne { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 6px 10px; background: #fff; border-radius: 8px; } .projet-ligne small { display: block; }
+.pneus-ligne { display: grid; grid-template-columns: 1fr auto; gap: 6px; } .pneus-ligne .pneus-jeu { width: 100%; }

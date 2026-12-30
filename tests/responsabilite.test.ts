@@ -4,7 +4,7 @@ import { declarer, lirePolice } from "../src/assurance.ts";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { appliquerImpactDegats, creerDegats, reparerDegats } from "../src/degats.ts";
 import { reglerPerte } from "../src/epave.ts";
-import { type Constat, juger, type Mobile, type Temoignage } from "../src/responsabilite.ts";
+import { type Constat, coutAutrui, juger, type Mobile, type Temoignage } from "../src/responsabilite.ts";
 import { TraficReseau } from "../src/trafic.ts";
 import { factureReparation, partTiers } from "../src/valeur.ts";
 
@@ -52,4 +52,9 @@ test("témoignage de la circulation : chacun roule de son côté, et le carrefou
   let vus = 0, bons = 0, noeuds = 0, rangs = 0;
   for (let k = 0; k < 1500; k++) { t.pas(0.04, j); if (k % 25) continue; for (const o of t.usagers) { if (o.libre || Math.abs(o.x) > 1e5) continue; const a = t.temoigner(o, { x: o.x, z: o.z, cap: o.cap }); if (a.noeud?.engageO) continue; if (a.noeud) { noeuds++; if (a.noeud.rangJ !== null) rangs++; } else if (a.axe !== null) { vus++; if (a.axe > 0) bons++; } } }
   assert.ok(vus > 200 && bons / vus > 0.97, `${bons} sur ${vus} à droite`); assert.ok(noeuds > 10 && rangs / noeuds > 0.85, `${rangs} arrivées reconnues sur ${noeuds}`);
+});
+
+test("sans assurance : les dégâts causés aux autres se paient, selon le choc et le véhicule touché", () => {
+  assert.equal(coutAutrui(1, {}), 0); assert.ok(coutAutrui(4, {}) > 400 && coutAutrui(4, {}) < 1200); assert.ok(coutAutrui(12, {}) > 2500 && coutAutrui(40, {}) === 14_000);
+  assert.ok(coutAutrui(8, { lourd: true }) > coutAutrui(8, {}) && coutAutrui(8, { velo: true }) < coutAutrui(8, { deux: true })); let avant = 0; for (let v = 2; v < 40; v++) { const c = coutAutrui(v, {}); assert.ok(c >= avant); avant = c; }
 });

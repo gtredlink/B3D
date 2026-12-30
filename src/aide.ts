@@ -19,7 +19,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Carrière : objectifs, maisons, bonus", actions: ["livraisons", "carte"], texte: [
     "Aucun ordre, aucun délai : missions, épreuves, découverte, tout compte. La liste des objectifs, avec leurs primes, est en haut de la fenêtre des missions.",
     "Complétez des collections de véhicules : par pays, par époque, électriques, motos. Un même véhicule peut compter dans plusieurs.",
-    "Les maisons à vendre sont sur la carte. Arrêtez-vous devant pour acheter ; chez vous, on dort, on recharge une électrique et on peut revendre.",
+    "Vous débutez dans un appartement du centre : 1 000 € de loyer toutes les 90 minutes de conduite. Achetez-le, ou une maison de la carte, et le loyer s'arrête.",
     "Trente bonus dorés sont posés au bord des petites routes. La carte ne les montre pas : il faut rouler.",
   ] },
   { titre: "Entretenir chez soi, dormir", actions: [], texte: [
@@ -57,8 +57,8 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Entretien, pannes et préparation", actions: ["garage"], texte: [
     "Pneus, freins, vidange et autres pièces s'usent. En retard d'entretien, le véhicule freine et tient moins bien.",
     "Écoutez aussi : « cloc » sur les bosses, suspension ; raclement au freinage, plaquettes ; cliquetis du moteur, âge ou vidange en retard.",
-    "Un voyant s'allume ? Arrêtez-vous à un garage AD, ou à une concession pour une moto : diagnostic, devis, puis vous choisissez.",
-    "Puissance, pneus sport, peinture et livrées se font chez les préparateurs.",
+    "La clé orange annonce la révision. Pour tout voyant, arrêtez-vous à un garage AD, ou à une concession pour une moto : diagnostic, devis, puis vous choisissez.",
+    "Puissance, peinture et livrées se font chez les préparateurs. Essayez vos choix sur le véhicule, puis acceptez le devis : rien n'est facturé avant.",
   ] },
   { titre: "Ménager le moteur et les pneus", actions: [], texte: [
     "Un rupteur tenu longtemps, un moteur poussé à froid ou une vidange oubliée usent le moteur : il cliquette, cogne, puis casse.",
@@ -78,7 +78,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [
     "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage AD annonce ses prix.",
-    "L'assurance, dans Partie, paie une part des réparations. Un accident responsable monte votre malus. Si l'autre conducteur est en tort, tout est gratuit.",
+    "L'assurance, dans Partie, paie une part des réparations ; un accident responsable monte le malus. Sans elle, vous payez aussi les dégâts des autres, et 750 € au premier contrôle.",
   ] },
   { titre: "Boîte de vitesses et aides", actions: ["boite", "monter", "descendre"], texte: [
     "La boîte automatique a trois caractères : Éco, Route et Sport. En manuelle, c'est vous qui passez les rapports.",

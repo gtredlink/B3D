@@ -42,13 +42,20 @@ export const RANGS = ["Nouveau venu", "Conducteur connu", "Valeur sûre", "Colle
 export const rangDe = (faits: readonly string[]): string => { const n = OBJECTIFS.filter((o) => faits.includes(o.id)).length; return RANGS[n >= OBJECTIFS.length ? 5 : Math.min(4, Math.floor((n * 5) / OBJECTIFS.length))]; };
 
 /** Ce que la partie garde. `faits` : objectifs déjà payés ; `maisons` : identifiant et prix payé. */
-export interface Carriere { faits: string[]; missions: number; maisons: { id: string; paye: number; /** Pont, fosse. */ equipe?: string[] }[]; /** Bonus ramassés. */ bonus: string[]; /** Outils portables. */ outils: string[]; /** Main-d'œuvre économisée, €. */ economie: number }
+export interface Carriere { faits: string[]; missions: number; maisons: { id: string; paye: number; /** Pont, fosse. */ equipe?: string[] }[]; /** Bonus ramassés. */ bonus: string[]; /** Outils portables. */ outils: string[]; /** Main-d'œuvre économisée, €. */ economie: number; /** Locataire : secondes roulées depuis le dernier loyer. Absent : propriétaire, ou partie d'avant le bail. */ bail?: number }
+/** Loyer d'un deux-pièces de 44 m² sur la Côte d'Azur, charges comprises (22,7 €/m² relevés fin 2026), dû toutes les 90 minutes de conduite : un mois de jeu. */
+export const LOYER = 1000, MOIS = 90 * 60, PREAVIS = 10 * 60;
+/** Fait courir le bail de `dt` secondes de conduite : rien, rappel avant l'échéance, ou loyer dû. */
+export function courirBail(c: Carriere, dt: number): "rappel" | "du" | null {
+  if (c.bail === undefined) return null; const avant = c.bail; c.bail += dt;
+  if (c.bail >= MOIS) { c.bail = 0; return "du"; } return avant < MOIS - PREAVIS && c.bail >= MOIS - PREAVIS ? "rappel" : null;
+}
 export const carriereNeuve = (): Carriere => ({ faits: [], missions: 0, maisons: [], bonus: [], outils: [], economie: 0 });
 export function lireCarriere(x: unknown): Carriere {
   const o = (x && typeof x === "object" ? x : {}) as Partial<Carriere>, n = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0), vus = new Set<string>();
   const textes = (l: unknown) => [...new Set((Array.isArray(l) ? l : []).filter((f): f is string => typeof f === "string" && f.length < 40))].slice(0, 100);
   const maisons = (Array.isArray(o.maisons) ? o.maisons : []).slice(0, 40).flatMap((m) => (m && typeof m.id === "string" && m.id.length < 60 && !vus.has(m.id) && vus.add(m.id) ? [{ id: m.id, paye: n(m.paye, 1e7), ...(textes(m.equipe).length ? { equipe: textes(m.equipe) } : {}) }] : []));
-  return { faits: textes(o.faits), missions: n(o.missions, 1e6), maisons, bonus: textes(o.bonus), outils: textes(o.outils), economie: n(o.economie, 1e8) };
+  return { faits: textes(o.faits), missions: n(o.missions, 1e6), maisons, bonus: textes(o.bonus), outils: textes(o.outils), economie: n(o.economie, 1e8), ...(typeof o.bail === "number" && !maisons.length ? { bail: n(o.bail, MOIS) } : {}) };
 }
 /** Note les objectifs qui viennent d'être atteints et les rend. */
 export function atteindre(c: Carriere, b: Bilan): Objectif[] { const l = OBJECTIFS.filter((o) => !c.faits.includes(o.id) && o.compte(b) >= o.cible); c.faits.push(...l.map((o) => o.id)); return l; }

@@ -5,7 +5,7 @@ import { construireCarteMonde, genererMonde, LARGEUR_TROTTOIR } from "../src/car
 import { MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { avecFonds, dansBoite, Flaneurs, fondsDe, obstaclesFond } from "../src/fondLieux.ts";
 import { enfantsDehors, foulee, type Milieu, milieuDe, Pietons, tirerTenue, type Menace, type Pieton } from "../src/pietons.ts";
-import { coutHopital, coutRemorquage, prixRemplacement, horsService, majorationNuit } from "../src/valeur.ts";
+import { coutHopital, coutRemorquage, prixRemplacement, horsService, joursHopital, majorationNuit } from "../src/valeur.ts";
 import { geometriePiece, ModelePietons, PIECES } from "../src/modelePietons.ts";
 import { creerDegats } from "../src/degats.ts";
 
@@ -207,16 +207,16 @@ test("cour d'école : les enfants n'en sortent pas et un véhicule qui y fonce n
 
 test("dépannage : véhicule cassé reconnu, prix selon la distance, jamais plus que le portefeuille", () => {
   const d = creerDegats(); assert.ok(!horsService(d)); d.moteurCasse = true; assert.ok(horsService(d));
-  const c = (m: number, a: "aucune" | "franchise" | "gratuit" = "aucune", s = 5000) => coutRemorquage(m, a, s, "difficile");
-  assert.ok(c(500) >= 120 && c(2500) <= 280 && c(8000) > c(1000) + 15); assert.equal(majorationNuit(23), 1.5); assert.equal(majorationNuit(12), 1); assert.equal(c(8000, "gratuit"), 0); assert.ok(c(8000, "franchise") < c(8000) * 0.6); assert.equal(c(8000, "aucune", 40), 40);
+  const c = (m: number, a: "aucune" | "franchise" = "aucune", s = 5000) => coutRemorquage(m, a, s, "difficile");
+  assert.ok(c(500) >= 120 && c(2500) <= 280 && c(8000) > c(1000) + 15); assert.equal(majorationNuit(23), 1.5); assert.equal(majorationNuit(12), 1); assert.ok(c(8000, "franchise") < c(8000) * 0.6); assert.equal(c(8000, "aucune", 40), 40);
 });
 
 test("accident grave : occasion abordable, neuf bien plus cher, carnet d'occasion réparable, hôpital borné", () => {
-  const r = (s: "occasion" | "neuf", a: "franchise" | "aucune" | "gratuit" = "franchise") => prixRemplacement(20_000, s, "difficile", a);
-  assert.ok(r("occasion") > 500 && r("neuf") > 3 * r("occasion") && r("neuf") < 20_000 && r("neuf", "aucune") > r("neuf")); assert.equal(r("neuf", "gratuit"), 0);
+  const r = (s: "occasion" | "neuf", a: "franchise" | "aucune" = "franchise") => prixRemplacement(20_000, s, "difficile", a);
+  assert.ok(r("occasion") > 500 && r("neuf") > 3 * r("occasion") && r("neuf") < 20_000 && r("neuf", "aucune") > r("neuf"));
   for (const g of ["voiture", "moto"] as const) for (const h of [0, 0.5, 0.999]) {
     const c = carnetOccasion(g, () => h); assert.ok(c.km > 5000);
     for (const k of LISTE_ORGANES) assert.ok(c.use[k] >= 0.2 && c.use[k] < 0.8, `${g} ${k} : ${c.use[k]}`);
   }
-  assert.ok(coutHopital(5000, 1000) < 60); assert.equal(coutHopital(5000, 10), 10);
+  assert.ok(coutHopital(5000, 1000) < 100 && coutHopital(5000, 1000, 10) > 250); assert.ok(joursHopital(19, "voiture") === 2 && joursHopital(30, "voiture") > 5 && joursHopital(90, "moto") === 15); assert.equal(coutHopital(5000, 10), 10);
 });

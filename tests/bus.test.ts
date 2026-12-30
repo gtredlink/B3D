@@ -4,7 +4,7 @@ import { avecCampagne } from "../src/campagne.ts";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { avecFonds, dansBoite, localDe } from "../src/fondLieux.ts";
 import { tirage } from "../src/interventions.ts";
-import { aQuai, axe, conseiller, DeroulementBus, desservable, dureeArret, type EtatBus, type EvenementBus, type Ligne, lignesDe, MAX_ARRETS, MIN_ARRETS, obstaclesQuai, offresBus, placeBus, placeQuai, preparerLignes, type Quai, QUAI, recette, ReseauBus, situer, tirerEchanges } from "../src/lignesBus.ts";
+import { aQuai, axe, conseiller, DeroulementBus, desservable, dureeArret, type EtatBus, type EvenementBus, type Ligne, lignesDe, MAX_ARRETS, MIN_ARRETS, obstaclesQuai, offresBus, placeBus, placeQuai, preparerLignes, DESSERTE, raisonDe, type Quai, QUAI, recette, ReseauBus, situer, tirerEchanges } from "../src/lignesBus.ts";
 import { MAX_VISIBLES, PLACES, VoyageursArret } from "../src/passagersBus.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { COMMANDES_NEUTRES, type Commandes } from "../src/physique/vehicule.ts";
@@ -124,7 +124,7 @@ test("conduite : un bus chargé, mené doucement, relie les arrêts et s'y range
         else cmd = { direction: Math.max(-1, Math.min(1, ec * 2.6)), gaz: c.u < vise ? 0.6 : 0, freinAvant: c.u > vise + 0.4 ? Math.min(0.6, (c.u - vise) * 0.2) : 0, freinArriere: c.u > vise + 0.4 ? Math.min(0.6, (c.u - vise) * 0.2) : 0 };
         const S = Math.sin(c.cap), C = Math.cos(c.cap); for (const w of [-5, 0, 5]) for (const u of [-1.2, 1.2]) { const x = c.x + C * u + S * w, z = c.z + S * u - C * w; for (const o of carte.autour(x, z)) if (o.forme === "boite" ? dansBoite(o, x, z) : o.forme !== "segment" && Math.hypot(o.x - x, o.z - z) < o.r) chocs++; }
       }
-      c.pas({ ...COMMANDES_NEUTRES, ...cmd }, carte.lireSol);
+      c.pas({ ...COMMANDES_NEUTRES, ...cmd }, (x, z) => carte.lireSol(x, z, c.y + 0.5)); // sous un pont, le sol est celui du dessous
     }
     const p = situer(a.quai, { x: c.x, z: c.z, cap: c.cap, vitesse: 0, acceleration: 0, dl: f.largeur / 2, dL: f.longueur / 2 });
     assert.ok(aQuai(p), `${ctx} : porte à ${p.w.toFixed(1)} m, bordure à ${p.ecart.toFixed(1)} m, ${Math.round(t)} s`); assert.equal(chocs, 0, `${ctx} : accrochage`); assert.ok(t < a.trajet!.duree * 2.2 + 40, `${ctx} : ${Math.round(t)} s pour ${Math.round(a.trajet!.duree)} prévues`);
@@ -135,4 +135,8 @@ test("autoroute : ni relais colis, ni garage, ni arrêt de bus ou de taxi sur se
   const voies = donnees.routes.filter((r) => /^a\d-|^e\d+-|^grand-viaduc/.test(r.id)); assert.ok(voies.length > 25);
   const bord = (q: { x: number; z: number }) => Math.min(...voies.map((r) => Math.min(...r.points.map((p) => Math.hypot(p.x - q.x, p.z - q.z))) - r.largeur / 2));
   for (const q of [...donnees.relais, ...donnees.garages, ...donnees.lieux, ...(donnees.concessions ?? []), ...quais]) assert.ok(bord(q) > 20, `${q.nom} : à ${bord(q).toFixed(0)} m de l'autoroute`);
+});
+
+test("arrêts : chacun dessert quelque chose, aucun n'est planté au milieu de rien", () => {
+  for (const q of quais) assert.ok(raisonDe(carte, q) < DESSERTE, `${q.nom} : rien à moins de ${Math.round(raisonDe(carte, q))} m`);
 });

@@ -55,9 +55,9 @@ test("remorquage : à la distance, même tarif partout, donc le garage le plus p
 });
 
 test("remise sur la route : moins chère qu'un remorquage, selon la distance à la route, le relevage et le carburant, jamais plus que le portefeuille", () => {
-  const c = (e: number, couche = false, appoint = false, a: "aucune" | "tous" | "gratuit" = "aucune", s = 9000) => coutSurPlace(e, couche, appoint, a, s, "difficile");
+  const c = (e: number, couche = false, appoint = false, a: "aucune" | "tous" = "aucune", s = 9000) => coutSurPlace(e, couche, appoint, a, s, "difficile");
   assert.ok(c(0) < coutRemorquage(500, "aucune", 9000, "difficile")); assert.ok(c(0) < c(30) && c(30) < c(30, true) && c(30, true) < c(30, true, true)); assert.equal(c(400), c(5000));
-  assert.equal(c(40, true, false, "tous"), 0); assert.ok(c(40, true, true, "tous") > 0, "le carburant n'est pas assuré"); assert.equal(c(40, true, true, "gratuit"), 0); assert.equal(c(40, true, true, "aucune", 20), 20);
+  assert.equal(c(40, true, false, "tous"), 0); assert.ok(c(40, true, true, "tous") > 0, "le carburant n'est pas assuré"); assert.equal(c(40, true, true, "aucune", 20), 20);
 });
 
 test("promotions AD par intervention : vidange, freins, pneus, amortisseurs, transmission et électronique passent toutes, et ne touchent que leur ligne", () => {

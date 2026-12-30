@@ -1,11 +1,11 @@
 /** Rayon pneus de l'atelier : type, gamme, notes comparées à la monte actuelle, prix des quatre pneus posés, et jeux gardés au râtelier. */
 import type { FicheVoiture } from "./voitures.ts";
-import { bilanDe, gammesDe, GAMMES_PNEUS, type GammePneu, type JeuPneus, type Monte, MONTAGE, monteOrigine, prixTrain, type TypePneu, TYPES_PNEUS, typesPour } from "./pneumatiques.ts";
+import { bilanDe, gammesDe, GAMMES_PNEUS, type GammePneu, type JeuPneus, type Monte, MONTAGE, monteOrigine, RATELIER, prixTrain, type TypePneu, TYPES_PNEUS, typesPour } from "./pneumatiques.ts";
 
 export interface Rayon {
   /** Fiche d'usine, sans préparation. */
   fiche: FicheVoiture; monte?: Monte; use: number; jeux: readonly JeuPneus[]; /** Ancienne préparation des pneus, 0 à 3. */ prepares: number;
-  gratuit: boolean; prix(plein: number): number; acheter(m: Monte): void; remonter(i: number): void;
+  gratuit: boolean; prix(plein: number): number; acheter(m: Monte): void; remonter(i: number): void; jeter(i: number): void;
 }
 const balise = <K extends keyof HTMLElementTagNameMap>(n: K, texte = "", classe = "") => { const e = document.createElement(n); e.textContent = texte; if (classe) e.className = classe; return e; };
 /** Type puis gamme, chacun dans sa balise : la traduction se fait texte par texte. */
@@ -32,6 +32,7 @@ export function rendrePneus(zone: HTMLElement, r: Rayon) {
   const plein = prixTrain(r.fiche, m), prix = r.gratuit ? 0 : r.prix(plein), oui = balise("button", r.gratuit ? "Monter ces pneus" : `Monter les quatre : ${prix.toLocaleString("fr-FR")} €`, "principal-petit"); oui.type = "button"; oui.onclick = () => r.acheter({ ...m });
   detail.append(balise("small", `Durée prévue : ${(Math.round(bilanDe(m).duree / 100) * 100).toLocaleString("fr-FR")} km`), balise("small", "Repère noir : vos pneus actuels"), oui);
   const montes = balise("p", "", "pneus-actuels"); montes.append(balise("span", r.monte ? "Montés" : r.prepares ? "Pneus de préparation" : "Pneus d'origine"), ...(r.prepares && !r.monte ? [] : nomMonte(actuelle)), balise("span", usure(r.use)));
-  const ratelier = r.jeux.map((j, i) => { const b = balise("button", "", "pneus-jeu"); b.type = "button"; b.append(...(j.monte ? nomMonte(j.monte) : [balise("strong", "Pneus d'origine")]), balise("span", usure(j.use)), balise("em", r.gratuit ? "Remonter" : `Remonter : ${4 * MONTAGE} €`)); b.onclick = () => r.remonter(i); return b; });
-  zone.replaceChildren(balise("h3", "Pneus"), montes, puces<TypePneu>(types, (t) => TYPES_PNEUS[t].nom, m.type, (t) => { m.type = t; }), ...(T.piste ? [] : [puces<GammePneu>(gammesDe(m.type), (g) => GAMMES_PNEUS[g].nom, m.gamme, (g) => { m.gamme = g; })]), detail, ...(ratelier.length ? [balise("h3", "Au râtelier"), ...ratelier] : []));
+  const ratelier = r.jeux.map((j, i) => { const b = balise("button", "", "pneus-jeu"); b.type = "button"; b.append(...(j.monte ? nomMonte(j.monte) : [balise("strong", "Pneus d'origine")]), balise("span", usure(j.use)), balise("em", r.gratuit ? "Remonter" : `Remonter : ${4 * MONTAGE} €`)); b.onclick = () => r.remonter(i);
+    const d = balise("div", "", "pneus-ligne"), x = balise("button", "Jeter", "pneus-jeter"); x.type = "button"; x.onclick = () => { if (x.dataset.sur) { r.jeter(i); return; } x.dataset.sur = "1"; x.textContent = "Confirmer"; }; d.append(b, x); return d; });
+  zone.replaceChildren(balise("h3", "Pneus"), montes, puces<TypePneu>(types, (t) => TYPES_PNEUS[t].nom, m.type, (t) => { m.type = t; }), ...(T.piste ? [] : [puces<GammePneu>(gammesDe(m.type), (g) => GAMMES_PNEUS[g].nom, m.gamme, (g) => { m.gamme = g; })]), detail, ...(ratelier.length ? [balise("h3", `Au râtelier : ${r.jeux.length} sur ${RATELIER}`), ...ratelier, ...(r.jeux.length >= RATELIER ? [balise("small", "Râtelier plein : jetez un jeu pour garder les pneus que l'on démonte", "info-discret")] : [])] : []));
 }

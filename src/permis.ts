@@ -43,6 +43,8 @@ export function sanctionner(mesure: number, limite: number, recidive = false): S
   // En récidive, l'affaire passe au tribunal (7 500 € au plus) : montant du jeu.
   return { exces, amende: delit ? (recidive ? 1500 : 300) : exces >= 20 || limite <= 50 ? 135 : 68, points, delit };
 }
+/** Rouler sans assurance : amende forfaitaire délictuelle de 500 €, plus la moitié pour le fonds de garantie ; en récidive, le tribunal (3 750 € au plus). Aucun point (justice.fr). */
+export const SANS_ASSURANCE = { amende: 750, recidive: 1500 } as const;
 /** Fuir un contrôle : 15 000 € et deux ans de prison au plus, six points. Le jeu s'en tient à une amende lourde. */
 export const REFUS = { amende: 1500, points: 6 } as const;
 

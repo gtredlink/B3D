@@ -152,12 +152,24 @@ function tracer(carte: Carte, res: ReseauBus, quais: (l: Lieu) => Quai[], lieux:
   }
   return l;
 }
+/** Personne ne descend au milieu de rien : un arrêt de bord de route dessert une maison, une ferme, un commerce ou une rue bâtie, à cette distance au plus. */
+export const DESSERTE = 230;
+/** Distance (m) à la raison d'être la plus proche d'un arrêt en ce point ; 0 le long d'un trottoir de ville. */
+export function raisonDe(carte: Carte, q: Pick<Quai, "x" | "z" | "urbain">): number {
+  if (q.urbain) return 0; const c = campagneDe(carte); let d = Infinity; const voir = (x: number, z: number) => { d = Math.min(d, Math.hypot(x - q.x, z - q.z)); };
+  for (const l of carte.lieux) voir(l.x, l.z); for (const m of c?.habitations.maisons ?? []) voir(m.x, m.z); for (const f of c?.fermes ?? []) voir(f.fond.cx, f.fond.cz); return d;
+}
 function intermediaire(carte: Carte, res: ReseauBus, t: Trajet): Quai | null {
-  for (let k = 0; k < 40; k++) {
-    let d = t.longueur / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 22; if (d < 350 || d > t.longueur - 350) continue;
-    for (const b of t.bouts) { const L = Math.abs(b.s1 - b.s0); if (d > L) { d -= L; continue; } const r = res.routes[b.route], q = poserQuai(carte, r, b.sens, b.s0 + b.sens * d, r.nom, null); if (q) return q; break; }
+  let mieux: Quai | null = null, note = Infinity;
+  for (let k = 0; k * 22 < t.longueur; k++) {
+    let d = t.longueur / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 22; if (d < 350 || d > t.longueur - 350) continue; const loin = Math.abs(d - t.longueur / 2);
+    if (loin * 0.15 >= note) break;
+    for (const b of t.bouts) {
+      const L = Math.abs(b.s1 - b.s0); if (d > L) { d -= L; continue; } const r = res.routes[b.route], s = b.s0 + b.sens * d, p = axe(r, s), ville = Boolean(b.sens > 0 ? r.trottoirD : r.trottoirG), raison = raisonDe(carte, { x: p.x, z: p.z, urbain: ville }), n = raison + loin * 0.15;
+      if (raison < DESSERTE - 10 && n < note) { const q = poserQuai(carte, r, b.sens, s, r.nom, null); if (q) { mieux = q; note = n; } } break;
+    }
   }
-  return null;
+  return mieux;
 }
 /** Boucle autour du barycentre : les lieux dans l'ordre des angles, en partant du premier. */
 function boucle(lieux: readonly Lieu[], depart: Lieu, max: number, inverse: boolean): Lieu[] {

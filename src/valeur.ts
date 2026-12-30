@@ -73,14 +73,13 @@ export function lirePerso(): Regles {
 /** Prix de reprise : 65 % du neuf, moins ce que coûtent les bosses. */
 export const prixReprise = (prix: number, total = 0) => Math.round((prix * 0.65 * (1 - 0.6 * Math.max(0, Math.min(1, total)))) / 50) * 50;
 
-export type Assurance = "aucune" | "eco" | "franchise" | "tous" | "gratuit";
+export type Assurance = "aucune" | "eco" | "franchise" | "tous";
 /** Formules : franchise = `fixe` + `part` de la valeur ; `reste` : part du surplus laissée au joueur ; `prime` : cotisation par journée, en part de la valeur ; `remorquage` et `rachat` : part à payer. */
 export const ASSURANCES: Record<Assurance, { nom: string; dire: string; fixe: number; part: number; reste: number; prime: number; remorquage: number; rachat: number }> = {
-  aucune: { nom: "Sans assurance", dire: "Aucune cotisation, mais vous payez toute la réparation et le remorquage.", fixe: 0, part: 0, reste: 1, prime: 0, remorquage: 1, rachat: 1.8 },
+  aucune: { nom: "Sans assurance", dire: "Aucune cotisation, mais vous payez tout : réparations, remorquage, dégâts causés aux autres. Interdit sur route : amende de 750 € au premier contrôle.", fixe: 0, part: 0, reste: 1, prime: 0, remorquage: 1, rachat: 1.8 },
   eco: { nom: "Éco", dire: "Petite cotisation, grosse franchise, puis 40 % du reste à votre charge. Remorquage non compris.", fixe: 250, part: 0.02, reste: 0.4, prime: 0.0015, remorquage: 1, rachat: 1.4 },
   franchise: { nom: "Confort", dire: "Petite franchise, puis 5 % du reste. La moitié du remorquage est prise en charge.", fixe: 100, part: 0.006, reste: 0.05, prime: 0.004, remorquage: 0.5, rachat: 1 },
   tous: { nom: "Tous risques", dire: "Cotisation élevée, aucune franchise : réparation et remorquage entièrement pris en charge.", fixe: 0, part: 0, reste: 0, prime: 0.009, remorquage: 0, rachat: 0.7 },
-  gratuit: { nom: "Gratuit", dire: "Ni cotisation ni facture : les accidents ne coûtent rien.", fixe: 0, part: 0, reste: 0, prime: 0, remorquage: 0, rachat: 0 },
 };
 export const franchiseDe = (a: Assurance, prix: number) => Math.round((ASSURANCES[a].fixe + prix * ASSURANCES[a].part) / 10) * 10;
 
@@ -122,16 +121,19 @@ export function aPrelever(f: Facture, credits: number, d: Difficulte, remise = 1
 /** Véhicule qui ne peut plus rouler : moteur cassé, deux roues perdues ou coque détruite. */
 export const horsService = (d: EtatDegats) => d.moteurCasse || d.total >= 0.95 || d.roues.filter((r) => r >= 1).length >= 2;
 
-/** Choc que le corps encaisse mal (m/s, environ 90 km/h, 65 à moto) : passage par l'hôpital. */
-export const CHOC_GRAVE = { voiture: 25, moto: 18 };
+/** Choc que le corps encaisse mal (m/s, environ 70 km/h, 47 à moto) : passage par l'hôpital. */
+export const CHOC_GRAVE = { voiture: 19, moto: 13 };
 /** Gros dégâts : à partir de là, remplacer le véhicule se discute. */
 export const grosDegats = (d: EtatDegats, f: Facture) => f.epave || d.total >= 0.7;
 /** Remplacement par le même modèle : part du prix neuf laissée au joueur une fois l'épave reprise et l'assurance passée. */
 export const REMPLACEMENT = { occasion: 0.08, neuf: 0.3 };
 export const prixRemplacement = (prix: number, s: keyof typeof REMPLACEMENT, d: Difficulte, assurance: Assurance, remise = 1) =>
   Math.round((prix * REMPLACEMENT[s] * DIFFICULTES[d].casse * ASSURANCES[assurance].rachat * remise) / 10) * 10;
-/** Hôpital : forfait journalier, puis taxi jusqu'au garage. */
-export const coutHopital = (metres: number, credits: number) => Math.min(credits, Math.round((23 + 4 + (metres / 1000) * 2) / 5) * 5);
+/** Hôpital, à la charge du blessé : forfait journalier et participation aux actes lourds (tarifs 2026), puis taxi jusqu'au garage. Les soins sont remboursés. */
+export const HOPITAL = { jour: 23, actes: 32, taxi: 4, parKm: 2 };
+/** Durée du séjour selon la violence du choc (m/s), de 2 à 15 jours. */
+export const joursHopital = (choc: number, genre: "voiture" | "moto") => Math.max(2, Math.min(15, Math.round(2 * (choc / CHOC_GRAVE[genre]) ** 3)));
+export const coutHopital = (metres: number, credits: number, jours = 2) => Math.min(credits, Math.round(HOPITAL.jour * jours + HOPITAL.actes + HOPITAL.taxi + (metres / 1000) * HOPITAL.parKm));
 
 /** Dépannage : forfait de prise en charge, puis prix au kilomètre de route jusqu'au garage. Relevés 2026 : remorquage 120 à 280 €, puis 1,80 à 3,50 € par kilomètre ; nuit, moitié plus cher. */
 export const REMORQUAGE = { forfait: 190, parKm: 3.5, nuit: 1.5 };
@@ -145,7 +147,7 @@ export const JERRICAN = 5;
 export function coutSurPlace(ecart: number, couche: boolean, appoint: boolean, assurance: Assurance, credits: number, d: Difficulte, nuit = 1): number {
   const p = SUR_PLACE.forfait * nuit + Math.min(SUR_PLACE.treuilMax, Math.max(0, ecart) * SUR_PLACE.parMetre) + (couche ? SUR_PLACE.relevage : 0);
   // L'assurance couvre l'intervention, jamais le carburant.
-  return Math.max(0, Math.min(credits, Math.round(((p * ASSURANCES[assurance].remorquage + (appoint && assurance !== "gratuit" ? SUR_PLACE.appoint : 0)) * DIFFICULTES[d].casse) / 5) * 5));
+  return Math.max(0, Math.min(credits, Math.round(((p * ASSURANCES[assurance].remorquage + (appoint ? SUR_PLACE.appoint : 0)) * DIFFICULTES[d].casse) / 5) * 5));
 }
 export function coutRemorquage(metres: number, assurance: Assurance, credits: number, d: Difficulte, remise = 1): number {
   return Math.max(0, Math.min(credits, Math.round((REMORQUAGE.forfait + (metres / 1000) * REMORQUAGE.parKm) * DIFFICULTES[d].casse * ASSURANCES[assurance].remorquage * remise)));
