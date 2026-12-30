@@ -25,6 +25,8 @@ export interface Aides {
   vivacite: number;
   /** Vitesse de choc (m/s) encaissée sans tomber. */
   chocs: number;
+  /** Crans choisis, par modèle (« voiture/gt3rs ») ; absent : réglage d'usine. Hors des niveaux de difficulté. */
+  crans?: Record<string, { antipatinage?: number; stabilite?: number; cabrage?: number }>;
 }
 
 export const NIVEAUX: Record<string, { nom: string; aides: Aides }> = {

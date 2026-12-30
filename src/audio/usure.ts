@@ -122,6 +122,20 @@ export function synthetiserEclatement(sr: number, h: () => number = Math.random)
   for (let i = 0; i < N; i++) o[i] *= 0.9 / (crete || 1); return o;
 }
 
+/** Plouf : le claquement mou de la surface, le creux d'air qui se referme (une bulle dont la note monte), puis les gouttes. Tout reste sous 1,5 kHz : ni souffle ni sifflement. */
+export function synthetiserPlouf(sr: number, gros: number, h: () => number = Math.random): Float32Array<ArrayBuffer> {
+  const N = Math.round(sr * (0.9 + 0.7 * gros)), o = new Float32Array(N), f0 = 150 - 85 * gros, k = 1 - Math.exp((-6.2832 * (900 - 450 * gros)) / sr); let a = 0, b = 0, ph = 0, crete = 0;
+  const gouttes = Array.from({ length: 14 }, () => ({ t: 0.25 + h() * (0.45 + 0.6 * gros), f: 380 + h() * 520, v: 0.03 + h() * 0.05, p: 0 }));
+  for (let i = 0; i < N; i++) {
+    const t = i / sr, x = h() * 2 - 1; a += k * (x - a); b += k * (a - b);
+    const t2 = t - 0.09; ph += (6.2832 * f0 * (1 + 0.7 * Math.min(1, Math.max(0, t2) / 0.25))) / sr;
+    o[i] = b * (1.9 * Math.exp(-t / 0.06) + 1.1 * Math.min(1, t / 0.12) * Math.exp(-t / (0.2 + 0.16 * gros))) + (t2 > 0 ? Math.sin(ph) * 0.6 * Math.min(1, t2 / 0.03) * Math.exp(-t2 / 0.13) : 0);
+    for (const g of gouttes) { const u = t - g.t; if (u > 0 && u < 0.09) { g.p += (6.2832 * g.f * (1 + 3 * u)) / sr; o[i] += Math.sin(g.p) * g.v * Math.min(1, u / 0.004) * Math.exp(-u / 0.018); } }
+    o[i] *= Math.min(1, t / 0.004, (N - 1 - i) / (sr * 0.08)); crete = Math.max(crete, Math.abs(o[i]));
+  }
+  for (let i = 0; i < N; i++) o[i] *= 0.85 / (crete || 1); return o;
+}
+
 /** Bosse étroite, une par période : une percussion, sans clic. `part` : durée du coup dans la période. */
 const coup = (part: number) => Float32Array.from({ length: 1025 }, (_, i) => { const u = (i / 512 - 1 + part) / part; return u <= 0 ? 0 : Math.sin((Math.PI * u) / 2) ** 3; });
 /** Plafonds de chaque bruit, sous le moteur et sans rien de strident. */

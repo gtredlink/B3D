@@ -18,7 +18,7 @@ import { MOTOS } from "../src/motos.ts";
 import { voitureParId } from "../src/voitures.ts";
 
 const CIRCUITS = [
-  { id: "reel-vermandois", dossier: "public/cartes/vermandois", refLong: 2607, ligne: 612, bacs: 8, barriere: 6, longMin: 2520, lMin: 8.5, lMax: 10.5 },
+  { id: "reel-vermandois", dossier: "public/cartes/vermandois", refLong: 2388, ligne: 612, bacs: 8, barriere: 6, longMin: 2320, lMin: 8.5, lMax: 10.5 },
   { id: "reel-tardenois", dossier: "public/cartes/tardenois", refLong: 3305, ligne: 380, bacs: 7, barriere: 15, longMin: 3200, lMin: 9.5, lMax: 12.5 },
 ] as const;
 

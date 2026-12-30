@@ -305,7 +305,12 @@
           <h2>Mini-carte</h2><div id="mini-carte" class="choix"></div>
         </div>
       </div>
-      <div id="onglet-aide" role="tabpanel" hidden></div>
+      <div id="onglet-aide" role="tabpanel" hidden><details id="diagnostic" class="aide-rubrique diagnostic">
+        <summary><h2>Signaler un comportement étrange</h2></summary>
+        <ol><li>Démarrez l'enregistrement, puis reprenez la route.</li><li>Quand quelque chose vous paraît anormal, touchez « ● Marquer » (touche F8, ou Vue + B à la manette).</li><li>Revenez ici et enregistrez le fichier.</li><li>Ouvrez un signalement sur GitHub, écrivez ce que vous avez ressenti et glissez-y le fichier. Il faut un compte GitHub, et tout le monde peut lire le signalement.</li></ol>
+        <p class="info-discret">Les 30 dernières minutes sont gardées : véhicule, réglages, position dans le jeu, commandes, pneus et images par seconde. Rien n'est envoyé tout seul.</p>
+        <div class="choix"><button id="diag-lancer" type="button">Démarrer</button><button id="diag-fichier" type="button" hidden>Enregistrer le fichier</button><button id="diag-signaler" type="button">Signaler sur GitHub</button></div><p id="diag-info" class="info-discret" role="status"></p>
+      </details></div>
       <div class="colonnes" id="onglet-commandes" role="tabpanel" hidden>
         <div>
           <h2>Téléphone et tablette</h2>
@@ -314,7 +319,11 @@
           <div id="mobile-jauge-tilt" class="tilt-preview" hidden><span class="tilt-centre"></span><span id="tilt-curseur" class="tilt-curseur"></span></div>
           <div id="mobile-options"></div>
           <h2>Manette</h2><p id="manette"></p>
-          <label class="curseur"><span>Sensibilité du stick</span><input id="stick-sens" type="range" min="0.5" max="1.6" step="0.1" /><output id="stick-sens-val"></output></label>
+          <label class="curseur"><span>Sensibilité du stick</span><input id="rep-stick" type="range" min="0.5" max="1.6" step="0.1" /><output id="rep-stick-val"></output></label>
+          <label class="curseur"><span>Douceur des gaz</span><input id="rep-gaz" type="range" min="0" max="2" step="0.1" /><output id="rep-gaz-val"></output></label>
+          <label class="curseur"><span>Douceur du frein</span><input id="rep-frein" type="range" min="0" max="2" step="0.1" /><output id="rep-frein-val"></output></label>
+          <svg id="rep-courbes" viewBox="0 0 200 104" role="img" aria-label="Courbes de réponse"></svg>
+          <button id="rep-origine" type="button">Réponse conseillée</button>
         </div>
         <div>
           <details id="bloc-touches" open>

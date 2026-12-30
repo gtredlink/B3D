@@ -58,6 +58,20 @@ test("piétons : une voiture qui remonte le trottoir ne renverse personne, une v
   }
 });
 
+test("piétons : personne ne tremble, ni contre un tronc, ni à côté d'une voiture arrêtée", () => {
+  for (const garee of [false, true]) {
+    const { p, r } = ville(), l = p.trottoirs[0].r.largeur / 2 + 0.9, menaces: Menace[] = garee ? [{ x: r.x - r.tz * l, z: r.z + r.tx * l, vx: 0, vz: 0, cap: Math.atan2(r.tx, -r.tz) + 0.3, dl: 0.9, dL: 2.1 }] : [], vus = new Map<number, { x: number; z: number; vx: number; vz: number; n: number }>();
+    for (let i = 0; i < 60 * 30; i++) {
+      p.pas(1 / 60, r.x, r.z, 40, menaces);
+      for (const g of p.gens) if (g.actif) {
+        const a = vus.get(g.numero); if (!a) { vus.set(g.numero, { x: g.x, z: g.z, vx: 0, vz: 0, n: -1 }); continue; }
+        const vx = (g.x - a.x) * 60, vz = (g.z - a.z) * 60; if (a.n >= 0 && Math.hypot(vx - a.vx, vz - a.vz) > 0.35) a.n++; if (a.n < 0) a.n = 0; Object.assign(a, { x: g.x, z: g.z, vx, vz });
+      }
+    }
+    const pire = Math.max(...[...vus.values()].map((a) => a.n)); assert.ok(vus.size > 25 && pire <= 6, `${pire} à-coups pour une même personne${garee ? " près d'une voiture" : ""}`);
+  }
+});
+
 test("piétons : allures vivantes : pauses, regards, pas de côté glissé ni de volte-face instantanée", () => {
   const { p, r } = ville(), av = new Map<object, { x: number; z: number; cap: number; no: number }>(); let n = 0, arret = 0, cote = 0, rot = 0; const tetes: number[] = [];
   for (let i = 0; i < 60 * 60; i++) {

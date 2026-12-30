@@ -66,7 +66,7 @@ export interface Vehicule {
   chocSol: number;                 // m/s, montée la plus forte contre une bordure ; à remettre à zéro après lecture
   altitudeBase: number;
   x: number; y: number; z: number; cap: number;
-  u: number; v: number; lacet: number;
+  u: number; v: number; vy: number; lacet: number;
   roulis: number; tangage: number; penteLong: number; devers: number;
   rapport: number;                 // 0 = point mort, -1 = marche arrière
   chute: boolean; raisonChute: string;

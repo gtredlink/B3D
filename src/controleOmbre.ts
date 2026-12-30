@@ -1,6 +1,6 @@
 /** Contrôle hors écran de l'ombre portée d'un modèle : aire (m²) des trous enfermés dans son contour, le soleil venant de `sud` et `est`. Suit les règles de three.js pour les faces retenues. */
 import * as THREE from "three";
-export function trouOmbre(racine: THREE.Object3D, est = 0.25, sud = 0.3, pas = 0.04): number {
+export function trouOmbre(racine: THREE.Object3D, est = 0.25, sud = 0.3, pas = 0.04, plancher?: { larg: number; long: number; y: number; z0?: number }): number {
   racine.updateMatrixWorld(true); const n = Math.ceil(16 / pas), g = new Uint8Array(n * n), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), vue = new THREE.Vector3(est, 1, sud).normalize(), nm = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3();
   racine.traverseVisible((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh || !m.castShadow) return; const mats = Array.isArray(m.material) ? m.material : [m.material], geo = m.geometry, p = geo.getAttribute("position"), ix = geo.index, total = ix ? ix.count : p.count, groupes = Array.isArray(m.material) ? geo.groups : [{ start: 0, count: total, materialIndex: 0 }];
@@ -17,6 +17,8 @@ export function trouOmbre(racine: THREE.Object3D, est = 0.25, sud = 0.3, pas = 0
       }
     }
   });
+  // Plancher plein : tout le rectangle, projeté depuis sa hauteur, doit être à l'ombre.
+  if (plancher) { const { larg, long, y, z0 = 0 } = plancher; let vide = 0; for (let x = -larg / 2; x <= larg / 2; x += pas) for (let z = -long / 2; z <= long / 2; z += pas) if (g[Math.round((z + z0 - y * sud + 8) / pas) * n + Math.round((x - y * est + 8) / pas)] !== 1) vide++; return vide * pas * pas; }
   const pile = [0]; g[0] = 2; while (pile.length) { const k = pile.pop()!, x = k % n; for (const q of [x > 0 ? k - 1 : -1, x < n - 1 ? k + 1 : -1, k - n, k + n]) if (q >= 0 && q < n * n && !g[q]) { g[q] = 2; pile.push(q); } }
   let vide = 0; for (const q of g) if (!q) vide++; return vide * pas * pas;
 }

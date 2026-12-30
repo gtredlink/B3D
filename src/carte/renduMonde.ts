@@ -1648,8 +1648,12 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             const nbBandes = Math.max(4, Math.floor(r.largeur / 1.4));
             for (let k = 0; k < nbBandes; k++) {
               const d = -demi + 1.0 + (k / (nbBandes - 1)) * (r.largeur - 2.0);
-              const px = mx - a.tz * d, pz = mz + a.tx * d;
-              mobilier.boite([0.55, 0.02, 3.0], [px, midY + lift + 0.012, pz], 0xf4f2ec, [0, -cap, 0]);
+              // Peint comme les lignes : la chaussée est tirée vers l'œil (`polygonOffset`) et cacherait de loin une plaque posée dessus.
+              const long = Math.hypot(b.x - a.x, b.z - a.z), coin = (u: number, e: number): [number, number, number] => {
+                const f = 0.5 + (u * 1.5) / long, g = (e + demi) / r.largeur, tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f;
+                return [a.x + (b.x - a.x) * f - tz * e, (ayL + (byL - ayL) * f) * (1 - g) + (ayR + (byR - ayR) * f) * g + 0.012, a.z + (b.z - a.z) * f + tx * e];
+              };
+              ajoutBloc("marquage", mx, mz, quadRuban(...coin(-1, d - 0.275), ...coin(-1, d + 0.275), ...coin(1, d - 0.275), ...coin(1, d + 0.275), 0, 1));
             }
           }
         } else if (r.niveau === 0 && libre) {

@@ -6,7 +6,7 @@
  * Rien ici ne touche au réseau routier : la voie d'accès n'est qu'un sol carrossable.
  */
 import { tenue } from "./physique/terrains.ts";
-import { arreter, flaner, humeur, tourner } from "./flanerie.ts";
+import { arreter, flaner, humeur, tourner, lisserPas } from "./flanerie.ts";
 import type { Obstacle } from "./chocs.ts";
 import { centreObstacle } from "./chocs.ts";
 import type { Carte, DonneesMonde } from "./carte/types.ts";
@@ -526,6 +526,8 @@ export class Flaneurs {
       if (lo < -long - 0.5 || lo > long + 0.8 + v * (p.enfant ? 2.7 : 1.8)) continue;
       // Un enfant à l'abri au bord du couloir n'y remet pas les pieds avant que le véhicule soit passé.
       if (p.enfant && roule && Math.abs(tr) > marge - 0.2 && Math.abs(tr) < marge + 0.8) { const va = (vz * ax - vx * az) * Math.sign(tr); if (va < 0) { vx += az * Math.sign(tr) * va; vz -= ax * Math.sign(tr) * va; } if (Math.abs(tr) < marge) urgent = true; if (Math.abs(tr) > m.dl * droit + m.dL * biais + 0.5) continue; }
+      // Véhicule arrêté : on le longe sans se rapprocher (voir `pietons.ts`).
+      if (!roule && Math.abs(tr) > marge && Math.abs(tr) < marge + 0.25) { const c = Math.sign(tr), va = (vz * ax - vx * az) * c; if (va < 0) { const k = va * (1 - (Math.abs(tr) - marge) / 0.25); vx += az * c * k; vz -= ax * c * k; } }
       if (Math.abs(tr) > marge) continue;
       // Au pire, coincé dans un angle : une marge plus courte, ou de biais, plutôt que rester sur place.
       const cotes = tr >= 0 ? [1, -1] : [-1, 1], essais = p.enfant ? [[1.05, 0], [1.05, -2.5], [1.05, 2.5], [0.8, 0], [0.8, -2.5], [0.8, 2.5], [0.8, 5]] : [[1.05, 0]];
@@ -540,13 +542,16 @@ export class Flaneurs {
       if (p.enfant && !trouve) { vx = 0; vz = 0; }
       break;
     }
+    [vx, vz] = lisserPas(g, vx, vz, dt, urgent);
     // Empêche tout pas (glissade au bord du couloir ou retour vers l'étape) d'entrer dans une boîte ou de quitter la cour.
     const nx = g.x + vx * dt, nz = g.z + vz * dt, mPas = this.dansObstacle(g.x, g.z, 0.1) ? 0 : 0.1;
-    if (this.dansObstacle(nx, nz, mPas) || (p.enfant && this.permis(f, g.x, g.z) && !this.permis(f, nx, nz))) { vx = 0; vz = 0; }
+    if (this.dansObstacle(nx, nz, mPas) || (p.enfant && this.permis(f, g.x, g.z) && !this.permis(f, nx, nz))) { vx = 0; vz = 0; g.va = g.vb = 0; }
     g.x += vx * dt; g.z += vz * dt; g.y = this.carte.hauteurSol(g.x, g.z);
     const v = Math.hypot(vx, vz); g.vit += (v - g.vit) * Math.min(1, dt * 8); g.phase = (g.phase + (g.vit * dt * 6.283) / ((0.9 + 0.35 * g.vit) * foulee(g.tenue))) % 6.2832;
     g.pose = v > 0.3 ? "marche" : p.pose ?? "marche";
-    const vise = v > 0.4 ? Math.atan2(vx, -vz) : p.pose ? capFond(f, p.vers ?? 0) : g.pause > 0 || d < 0.3 ? g.cap : Math.atan2(dx, -dz);
+    // Même fondu que sur les trottoirs : lent, on regarde vers l'étape ; lancé, là où l'on va.
+    const q = Math.max(0, Math.min(1, (v - 0.3) / 0.5)), w = (0.5 * (1 - q)) / Math.max(d, 0.01), allant = Math.atan2(vx * q + dx * w, -(vz * q + dz * w));
+    const vise = p.pose && !marche ? (v > 0.4 ? allant : capFond(f, p.vers ?? 0)) : v < 0.4 && (g.pause > 0 || d < 0.3) ? g.cap : allant;
     g.droit = tourner(g, vise, dt, urgent); if (urgent) g.droit = 1;
   }
 }

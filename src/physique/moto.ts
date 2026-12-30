@@ -17,6 +17,7 @@ import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
 import type { FicheMoto } from "../motos.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
+import { liberte } from "./crans.ts";
 import { electroniqueDe } from "./equipements.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
 import { Pilote, amortiDirection } from "./pilote.ts";
@@ -38,8 +39,8 @@ const ANTI_CABRAGE = 0.7;
 const MONTEE_DOUCE = 0.6, FACILITE = 0.4;
 /** Zone verte de la jauge, roue avant levée : cabrage (rad) à tenir, juste avant le point d'équilibre. */
 export const zoneVerte = (equilibre: number) => [equilibre - 0.42, equilibre - 0.08] as const;
-/** Décélération (en g) pour laquelle l'antiblocage est réglé : au-delà, la roue arrière n'a plus assez de poids. Les essais mesurent 9,2 à 10 m/s², quelle que soit la moto. */
-const FREINAGE_ABS = 1.05;
+/** Décélération (en g) pour laquelle l'antiblocage est réglé : au-delà, la roue arrière n'a plus assez de poids. Les essais mesurent 37 à 41 m de 100 à 0 pour une moto moderne, montée en pression comprise. */
+const FREINAGE_ABS = 1.1;
 
 export class Moto implements Vehicule {
   readonly genre = "moto";
@@ -415,14 +416,18 @@ export class Moto implements Vehicule {
     const enLair = nAv <= 0 && nAr > 0 && cabre > 0.05;
     // Sans anticabrage, c'est le joueur qui dose les gaz. Équilibre tenu, les jambes et le buste du pilote lui laissent le temps : le basculement est freiné, surtout dans la zone verte.
     const facile = enLair && this.aides.equilibre && !this.anticabrage;
+    // Pied sur le frein arrière : le pilote veut reposer. Il n'amortit plus la descente et ramène son poids sur l'avant, la roue arrière qui se retient fait le reste.
+    const repose = enLair ? lisse(0.03, 1, cmd.freinArriere) * lisse(1.5, 5, this.u) : 0;
     let freine = 0;
     // Dans la zone verte de la jauge (un peu avant l'équilibre), la moto est nettement plus posée : elle monte et redescend lentement, on a le temps de corriger.
     if (enLair) {
       leve *= 1 - 0.5 * vert;
       freine = f.inertieTangage * ((0.8 + (7 + (facile ? 45 : 60) * vert) * Math.min(1.3, facile ? melange(this.aides.rattrapage, Math.max(1, this.aides.rattrapage), vert) : this.aides.rattrapage)) * this.tangageV + (facile ? 14 * Math.sign(this.tangageV) * Math.max(0, Math.abs(this.tangageV) - MONTEE_DOUCE) : 0));
+      if (this.tangageV < 0) freine = freine * (1 - 0.95 * repose) + repose * f.inertieTangage * 9 * (1 - lisse(0.08, 0.32, cabre)) * Math.min(0, this.tangageV + 1.6); // posée, pas jetée au sol
+      leve *= 1 - repose;
     }
-    const couple = leve + nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * hAv + fxAr * hAr) * cr - poids;
-    const tangageA = (couple * (facile ? 1 - FACILITE * vert : 1) - freine) / f.inertieTangage;
+    const couple = leve + nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * hAv + fxAr * hAr) * cr - poids - repose * 0.3 * f.pilote * G * lisse(0.05, 0.3, cabre);
+    const tangageA = (couple * (facile ? 1 - FACILITE * vert * (1 - repose) : 1) - freine) / f.inertieTangage;
     const yA = (n - appui) / m - G * Math.cos(this.penteLong);
 
     // --- Guidon
@@ -564,17 +569,17 @@ export class Moto implements Vehicule {
     this.burn = Math.abs(this.u) < 3 && cmd.gaz > 0.3 && cmd.freinAvant > 0.3;
     const figure = cmd.poids < FIGURE && (this.tc || this.anticabrage);
     // Antipatinage : agit si la roue arrière patine ou si l'avant se lève trop.
-    const tc = this.tc, anticabrage = this.anticabrage;
+    const tc = this.tc, anticabrage = this.anticabrage, lt = liberte(this.aides, "antipatinage", "moto", f.id), lc = liberte(this.aides, "cabrage", "moto", f.id);
     // Modèle qui n'a pas l'aide, équilibre tenu : c'est le poignet du pilote qui rend la main si l'arrière bouge, plus tard et plus lentement que l'électronique. La roue avant, elle, se dose à la poignée : rien ne la retient.
     const poignet = this.aides.origine && this.aides.equilibre && this.aides.antipatinage && !this.burn;
     if (tc || anticabrage || poignet) {
-      const patin = this.glisAr > 0.1 && this.u > 1.5 ? (tc ? (this.glisAr - 0.1) * 9 : Math.max(0, this.glisAr - 0.14) * 6) : 0;
+      const patin = this.glisAr > 0.1 && this.u > 1.5 ? (tc ? Math.max(0, this.glisAr - 0.1 - 0.06 * lt) * 9 : Math.max(0, this.glisAr - 0.14) * 6) : 0;
       const cabre = this.tangage - this.penteLong;
       // Seuil juste avant que la fourche détendue ne lâche la roue : plus une moto est souple, plus son nez monte avant de décoller.
-      const seuil = this.cabrageLimite, leve = anticabrage && cabre > seuil ? (cabre - seuil) * 7 + Math.max(0, this.tangageV) * 1.1 : 0;
+      const seuil = this.cabrageLimite + (lc > 0 ? 0.16 : 0.03) * lc, leve = anticabrage && cabre > seuil ? (cabre - seuil) * 7 + Math.max(0, this.tangageV) * 1.1 : 0;
       const incl = Math.max(Math.abs(this.roulis), Math.abs(cmd.direction) * 0.3);
       const allege = Math.max(0, 0.42 - this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement)) * 5 * lisse(0.04, 0.25, incl);
-      const angle = allege + Math.max(0, this.effortAr.usage - 0.45) * 2.2 + Math.max(0, this.effortAv.usage - 0.5) * 3 * lisse(0.3, 0.6, Math.abs(this.roulis));
+      const angle = allege * (1 - 0.5 * lt) + Math.max(0, this.effortAr.usage - 0.45 - 0.3 * lt) * 2.2 + Math.max(0, this.effortAv.usage - 0.5) * 3 * lisse(0.3, 0.6, Math.abs(this.roulis));
       let cible = borne(1 - patin - leve - (tc ? angle : poignet ? 0.3 * allege + Math.max(0, this.effortAr.usage - 0.7) * 2 : 0), 0, 1);
       if (this.burn) cible = 1;
       else if (figure) {
@@ -587,7 +592,7 @@ export class Moto implements Vehicule {
     } else { this.modTc = 1; this.tcActif = 0; }
 
     // Sur l'angle, l'antipatinage bride la puissance, comme les centrales inertielles des motos récentes.
-    const bride = this.tc && !this.burn ? 1 - 0.72 * lisse(0.4, 0.85, Math.abs(this.roulis)) : 1;
+    const bride = this.tc && !this.burn ? 1 - 0.72 * (1 - 0.6 * lt) * lisse(0.4, 0.85, Math.abs(this.roulis)) : 1;
     let gaz = this.coupure > 0 ? 0 : Math.min((this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz), bride) * this.modTc;
     const t = this.tours;
     if (t > f.rupteur) gaz = 0;
@@ -629,11 +634,18 @@ export class Moto implements Vehicule {
 
     let prise = 1 - borne(cmd.embrayage, 0, 1);
     if (this.aides.embrayageAuto && !f.electrique) {
-      const r0 = Math.max(800, f.ralenti), seuilDoux = r0 * 1.77;
+      const r0 = Math.max(800, f.ralenti), seuilDoux = r0 * 1.77, roule = (Math.max(0, this.u) / f.rayonArriere) * demult * RPM;
       // Départ franc : le pilote laisse patiner l'embrayage au régime où le moteur tire vraiment, au lieu de le coller au ralenti.
-      const lance = this.burn ? 0 : lisse(0.55, 0.95, cmd.gaz), seuil = Math.max(seuilDoux, melange(seuilDoux, this.regimeDepart, lance));
-      const depart = Math.max(melange(1, 0, lance) * lisse(r0 * 0.96, r0 * 3.23, t), lance * Math.max((0.2 * table(f.couple, t)) / f.coupleEmbrayage, lisse(seuil * 0.85, seuil * 1.2, t))) * melange(0.75, 1, lance);
-      prise = Math.min(prise, entree * RPM > seuil ? 1 : cmd.gaz > 0.02 ? depart : lisse(r0 * 0.85, seuil, entree * RPM));
+      // Seulement arrêté ou presque, en première. En roulant, le levier est lâché : gaz ouverts en bas du compte-tours, le moteur tire de là où il est.
+      if (this.u < 2.5 && this.rapport <= 1) this.demarre = true;
+      const lance = this.burn || !this.demarre ? 0 : lisse(0.55, 0.95, cmd.gaz), plein = Math.max(seuilDoux, melange(seuilDoux, this.regimeDepart, lance));
+      // La main finit de lâcher le levier à mesure que la moto prend de l'allure : le régime redescend vers celui de la roue, puis remonte avec elle. Un régime figé pendant que la vitesse grimpe, c'est un scooter.
+      const seuil = plein * (1 - 0.22 * lisse(0.12, 0.7, roule / plein));
+      // Gaz ouverts, il ne lâche pas tout d'un coup : la moto se cabrerait ou l'arrière patinerait.
+      const mord = lance > 0 && t - roule > 350 ? melange(1, Math.min(1, (1.3 * table(f.couple, t)) / f.coupleEmbrayage), lance) : 1;
+      const depart = Math.max(melange(1, 0, lance) * lisse(r0 * 0.96, r0 * 3.23, t * plein / seuil), lance * Math.max((0.2 * table(f.couple, t)) / f.coupleEmbrayage, lisse(seuil * 0.85, seuil * 1.2, t))) * melange(0.75, 1, lance);
+      if (this.demarre && this.u >= 2.5 && (roule > seuil || this.rapport > 1 || cmd.gaz < 0.3)) this.demarre = false;
+      prise = Math.min(prise, roule > seuil || (lance <= 0 && entree * RPM > seuil) ? mord : cmd.gaz > 0.02 ? depart : lisse(r0 * 0.85, seuil, entree * RPM));
     }
     if (this.coupure > 0 || this.rapport === 0) prise = 0;
     const ecart = this.moteur - entree;
@@ -699,6 +711,8 @@ export class Moto implements Vehicule {
   get pointEquilibre() { return Math.atan2(this.fiche.cgArriere, this.fiche.cgHauteur); }
   /** Régime où l'embrayage patine au départ, gaz ouverts : le plus bas qui donne presque tout le couple. */
   private regimeDepart: number;
+  /** Départ arrêté en cours : le pilote dose encore l'embrayage. */
+  private demarre = true;
   /** Tangage (rad) où l'anticabrage commence à retenir le moteur. */
   private cabrageLimite: number;
   /** Puissance rapportée au poids, de 0 (125) à 1 (hypersport). */

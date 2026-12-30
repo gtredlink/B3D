@@ -58,8 +58,8 @@ export function effetTemperature(t: number, gomme?: FichePneu["temperature"]): n
   return t < 110 ? 1 : 1 - 0.005 * Math.min(t - 110, 60);
 }
 
-/** Une gomme qui glisse vite accroche moins : c'est ce qui rend un burn possible. */
-export const effetGlissade = (vitesse: number) => 1 - 0.38 * lisse(3, 14, Math.abs(vitesse));
+/** Une gomme qui glisse vite chauffe et accroche un peu moins. Avec la perte de la courbe (un quart), une roue bloquée ou qui patine garde les deux tiers de son adhérence, comme sur route sèche. */
+export const effetGlissade = (vitesse: number) => 1 - 0.12 * lisse(3, 14, Math.abs(vitesse));
 
 /**
  * Force du pneu avec glissements combinés : freiner et tourner puisent dans la même réserve.

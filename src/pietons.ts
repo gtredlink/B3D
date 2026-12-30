@@ -1,7 +1,7 @@
 import type { Obstacle } from "./chocs.ts";
 import { HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR } from "./carte/mondeProcedural.ts";
 import type { Biome, TronconRoute } from "./carte/types.ts";
-import { arreter, derive, flaner, humeur, tourner, type Humeur } from "./flanerie.ts";
+import { arreter, derive, flaner, humeur, tourner, lisserPas, type Humeur } from "./flanerie.ts";
 
 /**
  * Piétons des villes : ils marchent sur les trottoirs autour du joueur, seuls ou à deux, s'arrêtent pour discuter ou lire leur
@@ -215,7 +215,7 @@ export class Pietons {
     const F = this.fond(t, s), facade = F >= FACADE + 0.25 && this.h() < 0.68, voie = (l: number) => (facade ? Math.min(F - 0.2, FACADE + 0.15 + l * (F - FACADE) * 0.75) : l);
     const creer = (o: Partial<Pieton>) => {
       const p = libre(); if (!p) return; const tenue = o.tenue ?? habiller();
-      Object.assign(p, { actif: true, t, s, lat: facade ? voie(this.h()) : 0.65 + this.h() * 1.05, sens: this.h() < 0.5 ? 1 : -1, allure: (1.05 + this.h() * 0.55) * rythme(tenue.age), phase: this.h() * 6.28, pose: "marche", fuite: 0, tenue, k: T.i0, numero: ++this.numero, avec: undefined, avecNo: 0, main: 0, refuge: 0, evite: 0, veille: this.h() * 0.4, droit: 1 }, humeur(this.h), o);
+      Object.assign(p, { actif: true, t, s, lat: facade ? voie(this.h()) : 0.65 + this.h() * 1.05, sens: this.h() < 0.5 ? 1 : -1, allure: (1.05 + this.h() * 0.55) * rythme(tenue.age), phase: this.h() * 6.28, pose: "marche", fuite: 0, tenue, k: T.i0, numero: ++this.numero, avec: undefined, avecNo: 0, main: 0, refuge: 0, evite: 0, veille: this.h() * 0.4, droit: 1, va: undefined, vb: undefined }, humeur(this.h), o);
       p.voie = p.lat; p.vit = p.pose === "marche" ? p.allure : 0;
       const q = this.poser(p), d = Math.hypot(p.x - x, p.z - z);
       if (d < dMin || d > LOIN || menaces.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < 5 + 2.7 * Math.hypot(m.vx, m.vz)) || this.gens.some((g) => g !== p && g.actif && g.t === t && Math.abs(g.s - p.s) < 0.6 && Math.abs(g.lat - p.lat) < 0.5)) { p.actif = false; return; }
@@ -273,10 +273,15 @@ export class Pietons {
     let vs = marche ? p.sens * p.allure * p.elan * p.droit : 0, vl = Math.max(-0.45, Math.min(0.45, (voie - p.lat) * 0.9)) * (marche ? Math.min(1, p.elan) : 1), urgent = false;
     if (chef) vs += Math.max(-0.8, Math.min(0.8, (chef.s + derive(p, 0.14) - p.s) * 1.1));
     if (p.pose !== "marche" && Math.abs(p.voie - p.lat) < 0.05) vl = 0;
-    // Tronc, lampadaire ou panneau devant soi : on passe à côté.
-    if (marche) for (const o of T.troncs!) {
-      const ds = o.s - p.s, e = p.lat - o.lat, large = o.r + 0.42; if (Math.abs(ds) > 1.8 || Math.abs(e) >= large) continue;
-      const w = Math.abs(e) > 0.05 ? Math.sign(e) : -1; vl = w * Math.max(0.35, Math.min(0.9, (large - Math.abs(e)) * 2.2)); if (Math.abs(ds) < large + 0.15 && ds * vs > 0) vs *= Math.max(0, (Math.abs(e) - o.r - 0.1) / 0.3); break;
+    // Tronc, lampadaire ou panneau : on vise sa ligne, mais du même côté de l'obstacle jusqu'à l'avoir passé. Une poussée relâchée dès l'écart suffisant ferait trembler.
+    if (marche) {
+      let ligne = voie, gene = false;
+      for (const o of T.troncs!) {
+        const ds = o.s - p.s, e = p.lat - o.lat, large = o.r + 0.42; if (Math.abs(ds) > 1.8) continue;
+        const w = Math.abs(e) > 0.05 ? Math.sign(e) : -1, bord = o.lat + w * (large + 0.04); if ((ligne - bord) * w >= 0) continue;
+        ligne = bord; gene = true; if (Math.abs(ds) < large + 0.15 && ds * vs > 0) vs *= Math.max(0, Math.min(1, (Math.abs(e) - o.r - 0.1) / 0.3));
+      }
+      if (gene) vl = Math.max(-0.9, Math.min(0.9, (ligne - p.lat) * 2.2)) * (p.pause > 0 ? Math.min(1, p.elan) : 1);
     }
     for (const m of menaces) {
       const dx = p.x - m.x, dz = p.z - m.z; if (dx * dx + dz * dz > (enfant ? 8100 : 2500)) continue;
@@ -285,6 +290,10 @@ export class Pietons {
       const ax = roule ? m.vx / v : Math.sin(m.cap), az = roule ? m.vz / v : -Math.cos(m.cap), long = dx * ax + dz * az, trav = dx * -az + dz * ax;
       const biais = Math.abs(ax * Math.sin(m.cap) - az * Math.cos(m.cap)), cote = Math.sqrt(Math.max(0, 1 - biais * biais));
       const large = m.dl * biais + m.dL * cote, longueur = m.dL * biais + m.dl * cote, marge = large + (roule ? 0.65 : 0.6) + (enfant ? 0.12 : 0);
+      // Véhicule arrêté : une fois à côté, on le longe sans se rapprocher, au lieu d'entrer et de sortir sans cesse du couloir.
+      if (!roule && Math.abs(trav) >= marge && Math.abs(trav) < marge + 0.25 && Math.abs(long) < longueur + 2.2) {
+        const c = Math.sign(trav), nx = -az * c, nz = ax * c, ns = nx * q.tx + nz * q.tz, nl = nx * q.nx + nz * q.nz, va = vs * ns + vl * nl; if (va < 0) { const k = va * (1 - (Math.abs(trav) - marge) / 0.25); vs -= ns * k; vl -= nl * k; }
+      }
       if (Math.abs(trav) >= marge || long < -longueur - 0.5 || long > longueur + (roule ? 1 + v * (enfant ? 2.7 : 1.9) : 2.2)) continue;
       // Deux côtés possibles : le plus proche qui reste dans l'emprise.
       let mieux: { ds: number; dl: number; d: number; bord?: number } | null = null;
@@ -303,6 +312,7 @@ export class Pietons {
       vs = mieux.ds * borne + (roule ? 0 : vs * Math.min(1, Math.max(0, (Math.abs(long) - longueur - 0.5) / 1.5))); vl = mieux.dl * borne; urgent ||= roule; break;
     }
     if (urgent) { p.fuite = 0.6; if (p.pose !== "marche") p.pose = "marche"; } else if ((p.fuite = Math.max(0, p.fuite - dt)) === 0) p.refuge = 0;
+    [vs, vl] = lisserPas(p, vs, vl, dt, urgent);
     p.s += vs * dt; p.lat += vl * dt; if (enfant) p.lat = Math.max(LAT_ENFANT, p.lat);
     if (chef && enfant && !urgent && chef.fuite <= 0 && Math.abs(chef.s - p.s) < 0.4 && Math.abs(p.lat - chef.lat - 0.5) < 0.22) { p.main = -p.sens * T.c; chef.main = -p.main; }
     // Bout du trottoir : on s'y arrête un instant avant de rebrousser chemin.
@@ -313,7 +323,9 @@ export class Pietons {
     // Arrêté, on garde le cap, sauf devant une vitrine ; en repartant, on se tourne avant d'avancer.
     const vitrine = p.pause > 0 && p.geste === "vitrine", fixe = p.pause > 0 && !vitrine && v < 0.3; p.droit = 1;
     if (!fixe) {
-      const vise = vitrine && v < 0.5 ? Math.atan2(q.nx, -q.nz) : p.pose === "marche" ? (v > 0.5 ? Math.atan2(vs * q.tx + vl * q.nx, -(vs * q.tz + vl * q.nz)) : Math.atan2(q.tx * p.sens, -q.tz * p.sens)) : p.pose === "discute" ? Math.atan2(q.tx * p.sens, -q.tz * p.sens) : Math.atan2(-q.nx, q.nz);
+      // Lent, on regarde le long de la rue ; lancé, là où l'on va. Passage fondu : un seuil franc ferait osciller les marcheurs lents.
+      const f = Math.max(0, Math.min(1, (v - 0.3) / 0.5)), le = vs * f + p.sens * 0.5 * (1 - f), tr = vl * f, allant = Math.atan2(le * q.tx + tr * q.nx, -(le * q.tz + tr * q.nz));
+      const vise = vitrine && v < 0.5 ? Math.atan2(q.nx, -q.nz) : p.pose === "marche" ? allant : p.pose === "discute" ? Math.atan2(q.tx * p.sens, -q.tz * p.sens) : Math.atan2(-q.nx, q.nz);
       p.droit = tourner(p, vise, dt, urgent); if (urgent) p.droit = 1;
     }
     this.poser(p);

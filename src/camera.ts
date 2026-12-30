@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { hauteurSol } from "./piste.ts";
-import { borne } from "./physique/maths.ts";
+import { borne, lisse } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 import { adoucir, type Cadrage, DUREES, type EtatVue, melanger, oeilDe, type Pose, poseDe } from "./vueArrivee.ts";
 
+/** Décalage de la tête à côté de la bulle, roue avant levée, m. */
+const EPAULE = 0.2;
 const VUES = { moto: ["poursuite", "proche", "casque", "guidon", "libre", "poursuite lointaine"], voiture: ["poursuite", "proche", "intérieure", "capot", "libre", "poursuite lointaine"] };
 const LIBRE = 4, LOIN = 5;
 /** Ordre de défilement des vues, la vue libre en dernier. */
@@ -20,7 +22,7 @@ export class Camera {
   private cap = 0; private y = 0; private recul = 0; private roulis = 0; private neuf = true;
   private secousse = 0; private phaseSec = 0;
   /** Tête du motard : le cou et les bras absorbent les vibrations de la machine. */
-  private tete = { oeil: new THREE.Vector3(), y: 0, vy: 0, lacet: 0, lacetFin: 0, tangage: 0, roulis: 0, roulisV: 0, cap: 0, capV: 0, cote: 0 };
+  private tete = { oeil: new THREE.Vector3(), y: 0, vy: 0, lacet: 0, lacetFin: 0, tangage: 0, roulis: 0, roulisV: 0, cap: 0, capV: 0, cote: 0, epaule: 0, bord: -1 };
   /** Point suivi à la place du véhicule (motard éjecté). */
   cible: { x: number; y: number; z: number } | null = null;
   private glisse = new THREE.Vector3();
@@ -164,10 +166,18 @@ export class Camera {
         const co = Math.cos(m.cap), si = Math.sin(m.cap), cote = (p.x - m.x) * co + (p.z - m.z) * si;
         h.cote = this.neuf ? cote : borne(h.cote + (cote - h.cote) * k(casque ? 9 : 14), cote - 0.07, cote + 0.07); p.x += (h.cote - cote) * co; p.z += (h.cote - cote) * si;
       }
+      // Roue avant levée, la bulle et les compteurs montent devant les yeux : sous le casque, le pilote décale l'épaule et regarde la route à côté.
+      let epaule = 0;
+      if (!auto) {
+        const leve = casque ? lisse(0.13, 0.36, m.tangage - m.penteLong) : 0;
+        if (h.epaule < 0.05) h.bord = m.roulis > 0.05 ? 1 : -1;
+        h.epaule += (leve - h.epaule) * (this.neuf ? 1 : k(leve > h.epaule ? 4.5 : 3)); epaule = h.epaule * h.bord;
+        p.x += Math.cos(m.cap) * epaule * EPAULE; p.z += Math.sin(m.cap) * epaule * EPAULE; p.y -= Math.abs(epaule) * 0.03;
+      }
       c.position.copy(p);
       const garde = auto ? 1 : casque ? 0.45 : 0.85, penche = roulis * garde * Math.cos(r.a);
       c.up.set(0, 1, 0); c.rotation.order = "YXZ";
-      c.rotation.set(tangage * (casque ? 0.6 : 1) - (auto ? (casque && m.gabarit.demiLongueur < 1.3 ? 0.24 : 0.07) : casque ? 0.32 : 0.11) + r.b, -(cap + (this.teteMobile ? borne(lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche);
+      c.rotation.set(tangage * (casque ? 0.6 : 1) - (auto ? (casque && m.gabarit.demiLongueur < 1.3 ? 0.24 : 0.07) : casque ? 0.32 : 0.11) + r.b, -(cap + (this.teteMobile ? borne(lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche - epaule * 0.07);
       const baseFov = 68 + v * 0.16;
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.38), baseFov, 96) : baseFov;
     }

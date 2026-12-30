@@ -13,6 +13,7 @@ import type { EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
+import { cransDe, liberte } from "./crans.ts";
 import { electroniqueDe } from "./equipements.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
 import { effetGlissade, effetTemperature, forcePneu, S_SOMMET, tenueMouillee, type Effort } from "./pneu.ts";
@@ -44,9 +45,11 @@ export interface Roue {
 const MORSURE = 0.88;
 
 /** Part du volant que la chasse ramène vers la trajectoire, mains souples. */
-const CHASSE = 0.5;
+const CHASSE = 0.9;
 /** Temps que met une voiture saine à suivre un coup de volant, s. */
 const RETARD_LACET = 0.1;
+/** Et à se redresser quand le volant se rouvre : l'inertie la fait encore tourner, sans qu'elle parte. */
+const RETARD_SORTIE = 0.28;
 export class Voiture implements Vehicule {
   readonly genre = "voiture";
   fiche: FicheVoiture;
@@ -188,8 +191,16 @@ export class Voiture implements Vehicule {
     return f.adherenceTerre && s.mu < 0.85 && s.roulement > 0.025 ? melange(s.mu, 0.90, f.adherenceTerre) : s.mu;
   }
   /** Niveau Arcade seulement : le pilote contrebraque à la place du joueur et une force freine le tête-à-queue. Ailleurs, rien de tel : tout passe par les pneus, pour toutes les voitures. */
+  /** Ce que l'électronique laisse passer avant d'agir : 0 sur une familiale, plus sur une sportive née pour la piste, davantage encore au cran le plus libre. */
+  get libreTc() { const g = Math.max(liberte(this.aides, "antipatinage", "voiture", this.fiche.id), cransDe("antipatinage", "voiture", this.fiche.id) > 1 ? -1 : liberte(this.aides, "stabilite", "voiture", this.fiche.id)); return this.temperament + (g > 0 ? (1 - this.temperament) * g : 0.6 * g); }
+  get libreEsp() { return this.temperament + (1 - this.temperament) * liberte(this.aides, "stabilite", "voiture", this.fiche.id); }
+  private get temperament() { const g = this.fiche.pneuArriere.gomme; return g === "semi" ? 0.3 : g === "sport" ? 0.15 : 0; }
+  /** Départ arrêté en cours : le pilote dose encore l'embrayage. */
+  private demarre = true;
   private get secouru() { return this.aides.rattrapage > 1; }
   get glissade() { return this.vitesse > 3 ? Math.atan2(this.v, Math.abs(this.u)) : 0; }
+  /** Dérive du train arrière, rad : la vraie glisse. Dans une épingle au pas, la caisse est de travers sur sa trajectoire sans que rien ne glisse ; les roues arrière, elles, roulent droit. */
+  get glisseAr() { return this.vitesse > 3 ? Math.atan2(this.v - this.lacet * this.fiche.cgArriere, Math.abs(this.u)) : 0; }
 
   remplir(litres: number): number {
     const ajout = Math.max(0, Math.min(litres, this.fiche.reservoir - this.carburant));
@@ -361,7 +372,7 @@ export class Voiture implements Vehicule {
     // Train arrière qui se soulève : la roue perd son carrossage et sa pince, et tient moins bien en travers que son seul poids ne le dit. Freiner en braquant fait donc partir l'arrière, plus ou moins fort selon le geste.
     const leger = 1 - (this.roues[2].charge + this.roues[3].charge) / Math.max(1, this.roues[2].stat + this.roues[3].stat);
     // Certaines (vieilles tractions sportives, moteur arrière) y sont sensibles dès le lever de pied : leur train arrière prend de l'angle au premier délestage.
-    const delest = 1 - Math.max(this.legerete * borne(leger - 0.04, 0, 0.6), 2.6 * this.mobile * borne(leger - 0.012, 0, 0.055) * (1 - lisse(0.02, 0.15, cmd.freinAvant)));
+    const delest = 1 - Math.max(this.legerete * borne(leger - 0.04, 0, 0.6), 1.7 * this.mobile * borne(leger - 0.012, 0, 0.055) * (1 - lisse(0.02, 0.15, cmd.freinAvant)));
     for (const r of this.roues) {
       const dir = r.avant ? (Math.abs(braque) > 1e-4 ? Math.atan(f.empattement / (f.empattement / Math.tan(braque) - r.l)) : 0) : 0;
       const cd = Math.cos(dir), sd = Math.sin(dir);
@@ -412,6 +423,12 @@ export class Voiture implements Vehicule {
       const trop = Math.max(0, Math.abs(this.glissade) - 0.14 - 0.25 * cmd.freinMain);
       secours = this.aides.rattrapage * borne(trop * 5, 0, 1) * borne(Math.sign(this.glissade) * 2600 - this.lacet * 1500, -5200, 5200) * this.ech;
     }
+    else if (this.u > 3 && !this.chute) {
+      // Sans retour de force dans les mains, on sent trop tard que l'arrière s'en va : au-delà d'un bel angle de glisse, le pivot qui l'aggrave est amorti, à peine en Simulation pure, un peu en Réaliste, davantage en Accessible.
+      // Ça ralentit le départ en tête-à-queue sans redresser la voiture ; stick poussé vers l'intérieur, plus rien ne le retient (un kart, qu'on mène volant à fond dans chaque épingle, garde une part du soutien).
+      const g = this.glisseAr, dedans = Math.max(0, -Math.sign(g) * borne(cmd.direction, -1, 1)), empire = this.lacet * g < 0;
+      if (empire) secours = -this.lacet * f.inertieLacet * (f.kart ? 6 : 1.8) * melange(0.3, 1, this.aides.rattrapage) * (f.kart ? lisse(0.12, 0.45, Math.abs(g)) : lisse(0.25, 0.7, Math.abs(g))) * (1 - (f.kart ? 0.4 : 1) * lisse(0.3, 0.7, dedans)) * (1 - cmd.freinMain);
+    }
     this.transmission(cmd, air, dt);
     this.stabiliser(cmd, dt);
 
@@ -452,37 +469,63 @@ export class Voiture implements Vehicule {
 
   /** Angle des roues au bout du volant à cette allure, rad : avec l'aide à l'équilibre, le pilote ne braque pas au-delà de ce que les pneus avant peuvent suivre. */
   get butee(): number {
-    const f = this.fiche, u = Math.max(1, Math.abs(this.u)); if (!this.aides.equilibre) return f.braquage;
+    const f = this.fiche, u = Math.max(1, Math.abs(this.u)); 
     const mu = f.pneuAvant.mu * this.aides.adherence * this.entretien.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]));
     // La marge est la dérive utile du pneu : au-delà, le volant ne fait plus que riper, et la moitié de la course ne servirait à rien à 90 km/h.
-    return Math.min(f.braquage, Math.atan((f.empattement * G * mu * this.charge) / (u * u)) + 0.5 * this.souplesse * G * mu * this.charge + melange(0.115, 0.045, lisse(6, 20, u)));
+    const plein = Math.min(f.braquage, Math.atan((f.empattement * G * mu * this.charge) / (u * u)) + 0.5 * this.souplesse * G * mu * this.charge + melange(0.115, 0.045, lisse(6, 20, u)));
+    return this.aides.equilibre ? plein : Math.min(f.braquage, 1.35 * plein); // simulation pure : on peut braquer trop et faire riper l'avant, sans que la moitié du stick ne soit déjà de trop
   }
   /** Charge sur les pneus rapportée au poids : au-dessus de 1 quand l'air plaque la voiture (carré de la vitesse). Le volant et l'antidérapage en tiennent compte, sinon l'appui ne servirait à rien. */
   private get charge() { const f = this.fiche; return f.appuiAero ? 1 + (0.6 * f.appuiAero * this.u * this.u) / ((f.masse + f.pilote) * G) : 1; }
   /** Dérive du pneu avant au sommet de sa courbe, rad : au-delà, il ripe. */
   private get deriveUtile() { const p = this.fiche.pneuAvant; return Math.atan((S_SOMMET * p.mu * this.aides.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]))) / p.derive); }
+  /**
+   * Des mains aux roues avant, dans l'ordre. Chaque étage a un seul rôle ; en ajouter un demande de vérifier qu'aucun ne le fait déjà.
+   *  0. Avant d'arriver ici (`manette.ts`, `entrees.ts`) : courbe du stick, plus douce avec l'allure.
+   *  1. `butee` : angle des roues au bout de la course, selon l'allure et l'adhérence.
+   *  2. En glisse, une loi et une seule selon le niveau : `volantArcade`, `volantEffort` (Accessible, Réaliste) ou `volantBrut` (Simulation pure).
+   *  3. `rendreVolant` : l'avant ripe sans que l'arrière ne glisse, le pilote rouvre un peu.
+   *  4. Pneu à plat, tirage après un choc, puis vitesse de rotation du volant.
+   * Hors volant : amorti du pivot au-delà d'un bel angle (`rouler`, `secours`) et antidérapage (`stabiliser`), qui freine une roue.
+   */
   private diriger(cmd: Commandes, dt: number) {
-    const f = this.fiche, u = Math.max(1, Math.abs(this.u)), max = this.butee;
-    const main = borne(cmd.direction, -1, 1), g = this.u > 3 ? this.glissade : 0, travers = Math.abs(g), vers = Math.atan2(this.v + this.lacet * (f.empattement - f.cgArriere), this.u);
-    let cible = main * max;
-    if (this.aides.equilibre && this.secouru) {
-      // En glissade, il laisse le volant revenir vers la trajectoire : c'est le contre-braquage. Et jamais plus de dérive que le pneu avant n'en encaisse.
-      if (travers > 0.05) cible += (g - 0.05 * Math.sign(g)) * 0.85;
-      if (travers > 0.08) { const utile = this.deriveUtile; cible = melange(cible, borne(cible, vers - utile, vers + utile), lisse(0.08, 0.2, travers)); }
-    } else {
-      // Contre-braquer demande bien plus d'angle que tourner : la butée s'ouvre jusqu'à celle de la direction, au joueur de doser.
-      const contre = main * g > 0; if (contre) cible = main * melange(max, f.braquage, lisse(0.05, 0.25, travers));
-      // La chasse ramène d'elle-même une partie du volant vers la trajectoire quand les mains le laissent filer ; tenu vers l'intérieur du virage, il n'y va pas.
-      cible += CHASSE * vers * lisse(0.08, 0.2, travers) * (contre || !main ? 1 : Math.max(0, 1 - 1.5 * Math.abs(main)));
-    }
-    // Avant qui glisse sous le volant tenu à fond (lever de pied, entrée trop rapide) : le pilote rend un peu d'angle jusqu'au sommet du pneu, l'avant remord et c'est l'arrière qui travaille.
-    const trop = this.aides.equilibre && !f.kart && this.u > 5 && cible * this.braquage > 0 ? lisse(1.05, 1.5, this.effortAv.usage) * lisse(5, 9, this.u) * (1 - lisse(0.05, 0.12, travers)) : 0;
-    if (trop > 0) { const flux = vers + this.souplesse * this.appuiAvant, m = 1.1 * this.deriveUtile; cible = melange(cible, borne(cible, flux - m, flux + m), trop); }
+    const f = this.fiche, u = Math.max(1, Math.abs(this.u)), main = borne(cmd.direction, -1, 1), g = this.u > 3 ? this.glisseAr : 0, travers = Math.abs(g);
+    const vers = Math.atan2(this.v + this.lacet * (f.empattement - f.cgArriere), this.u); // trajectoire des roues avant, vue de la caisse
+    let cible = main * this.butee;
+    cible = !this.aides.equilibre ? this.volantBrut(cible, main, g, vers) : this.secouru ? this.volantArcade(cible, g, vers) : this.volantEffort(cible, main, g, vers);
+    if (this.aides.equilibre && !f.kart && this.u > 5 && cible * this.braquage > 0) cible = this.rendreVolant(cible, vers, travers);
     // Pneu à plat : la voiture tire du côté qui traîne, surtout à l'avant.
     const p = this.ennuis.plat, tirePlat = p ? (p.roue % 2 ? 1 : -1) * p.mou * (p.roue < 2 ? 0.022 : 0.008) * lisse(1, 8, u) : 0;
     cible = borne(cible + (this.degats ? this.degats.tirage * 0.14 : 0) + tirePlat, -f.braquage, f.braquage);
-    const allure = (1.5 - 0.9 * lisse(8, 40, u)) * this.aides.vivacite * dt * (cible * this.braquage < 0 || Math.abs(cible) < Math.abs(this.braquage) ? 1.6 : 1) * (f.kart ? 1.7 : 1);
+    const allure = (1.5 - 0.9 * lisse(8, 40, u)) * this.aides.vivacite * dt * (cible * this.braquage < 0 || Math.abs(cible) < Math.abs(this.braquage) ? 1.6 : 1) * (!this.secouru ? 1 + 0.8 * lisse(0.1, 0.3, travers) : 1);
     this.braquage += borne(cible - this.braquage, -allure, allure);
+  }
+
+  /** Arcade : elle laisse le volant revenir vers la trajectoire, c'est le contre-braquage. Et jamais plus de dérive que le pneu avant n'en encaisse. */
+  private volantArcade(cible: number, g: number, vers: number) {
+    const travers = Math.abs(g), utile = this.deriveUtile;
+    if (travers > 0.05) cible += (g - 0.05 * Math.sign(g)) * 0.85;
+    return travers > 0.08 ? melange(cible, borne(cible, vers - utile, vers + utile), lisse(0.08, 0.2, travers)) : cible;
+  }
+  /**
+   * Accessible et Réaliste. Une manette ne rend pas l'effort du volant : voiture en travers, le stick commande cet effort au lieu d'un angle, comme les mains d'un pilote. La chasse aligne
+   * d'elle-même les roues avant sur leur trajectoire ; pousser le stick d'un côté leur donne de la dérive de ce côté. Aucune force ajoutée : gaz ouverts et stick tenu vers l'intérieur, elle part en tête-à-queue.
+   * Stick tenu vers l'intérieur, la loi n'entre qu'au-delà de l'appui normal (l'arrière y prend déjà 8 à 9°) : plus tôt, elle ferait tourner davantage une traction qui élargissait.
+   */
+  private volantEffort(cible: number, main: number, g: number, vers: number) {
+    const contre = main * g > 0, tenu = Math.max(0, -Math.sign(g) * main);
+    return melange(cible, CHASSE * vers + main * this.deriveUtile * (contre ? 0.65 : 0.95), lisse(0.05 + 0.11 * tenu, 0.16 + 0.16 * tenu, Math.abs(g)));
+  }
+  /** Simulation pure : le stick reste un angle de volant, la chasse ne ramène qu'une partie de ce que les mains lâchent. */
+  private volantBrut(cible: number, main: number, g: number, vers: number) {
+    const contre = main * g > 0;
+    return cible + 0.6 * vers * lisse(0.08, 0.2, Math.abs(g)) * (contre || !main ? 1 : Math.max(0, 1 - 1.5 * Math.abs(main)));
+  }
+  /** Avant qui ripe sous le volant tenu à fond (lever de pied, entrée trop rapide) : le pilote rend de l'angle jusqu'au sommet du pneu, et l'avant remord. */
+  private rendreVolant(cible: number, vers: number, travers: number) {
+    const part = lisse(1.05, 1.5, this.effortAv.usage) * lisse(5, 9, this.u) * (1 - lisse(0.06, 0.15, travers)); if (part <= 0) return cible;
+    const flux = vers + this.souplesse * this.appuiAvant, marge = 1.1 * this.deriveUtile;
+    return melange(cible, borne(cible, flux - marge, flux + marge), part);
   }
 
   /**
@@ -496,16 +539,16 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     this.stabActive = 0; const suivi = this.lacetSuivi; this.lacetSuivi = this.lacet;
     if (!this.esp || this.u < 6 || this.chute || cmd.freinMain > 0.3) return;
     const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.entretien.adherence * this.tenueSol(this.roues[2]);
-    const max = (mu * G * this.charge * 0.95) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + this.sousVirage * this.u * this.u), -max, max);
-    this.lacetSuivi = suivi + (voulu - suivi) * Math.min(1, dt / RETARD_LACET);
+    const max = (mu * G * this.charge * 1.02) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + this.sousVirage * this.u * this.u), -max, max);
+    this.lacetSuivi = suivi + (voulu - suivi) * Math.min(1, dt / (Math.abs(voulu) < Math.abs(suivi) || voulu * suivi < 0 ? RETARD_SORTIE : RETARD_LACET));
     const ecart = this.lacet - borne(this.lacet, Math.min(voulu, this.lacetSuivi), Math.max(voulu, this.lacetSuivi));
     // Un écart de lacet seul ne prouve rien : en entrée de virage sur les freins ou volant qui se rouvre, la voiture pivote sainement. Il faut aussi que l'essieu fautif ait mangé sa réserve.
     // Ce que le patinage prend au pneu regarde l'antipatinage ; un arrière retenu par les freins ou la récupération compte à moitié.
     const pris = ({ derive, glis, effort: e }: Roue) => { const t = Math.abs(e.fy) / Math.max(1, Math.hypot(e.fx, e.fy)); return Math.sign(derive) * e.usage * (glis > 0 ? t : 0.5 + 0.5 * t); };
     const reserve = (i: number) => { const g = this.roues[i], d = this.roues[i + 1]; return melange(pris(g), pris(d), d.charge / Math.max(1, g.charge + d.charge)); };
-    const arriere = reserve(2), avant = reserve(0), part = lisse(0.66, 0.94, Math.abs(arriere) + 1.6 * borne(Math.abs(ecart) - 0.1, 0, 0.4));
-    const lourd = this.ech * Math.max(1, f.masse / (1700 * this.ech)), survire = ecart * this.lacet > 0 ? Math.max(0, Math.abs(ecart) - 0.06) * part : 0, glisse = Math.max(0, Math.abs(arriere) - 0.92);
-    const sousvire = survire + glisse === 0 && Math.abs(voulu) > 0.12 && ecart * voulu < 0 ? Math.max(0, Math.abs(ecart) - 0.05 - 0.22 * Math.abs(voulu)) * lisse(1, 1.25, Math.abs(avant)) : 0;
+    const arriere = reserve(2), avant = reserve(0), m = this.libreEsp, travers = lisse(0.11 + 0.08 * m, 0.2 + 0.1 * m, Math.abs(this.glisseAr)), part = Math.max(travers, lisse(1.05 + 0.4 * m, 1.5 + 0.6 * m, Math.abs(arriere) + 1.6 * borne(Math.abs(ecart) - 0.12, 0, 0.4)));
+    const lourd = this.ech * Math.max(1, f.masse / (1700 * this.ech)), survire = ecart * this.lacet > 0 ? Math.max(0, Math.abs(ecart) - (0.08 + 0.08 * m) * (1 - 0.7 * travers)) * part : 0, glisse = Math.max(0, Math.abs(arriere) - 1.45 - 0.6 * m + 0.45 * travers);
+    const sousvire = survire + glisse === 0 && Math.abs(voulu) > 0.12 && ecart * voulu < 0 ? Math.max(0, Math.abs(ecart) - 0.02 - 0.2 * Math.abs(voulu)) * lisse(1.3 + 0.4 * m, 1.8 + 0.4 * m, Math.abs(avant)) : 0;
     if (sousvire > 0) {
       const force = borne(sousvire * 5000, 0, 900) * this.ech;
       this.roues[voulu > 0 ? 3 : 2].frein = force; this.stabActive = borne(force / (600 * this.ech), 0, 1); return;
@@ -619,15 +662,23 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
       if (sens) { this.passer(sens); this.attente = this.aides.modeBoite === "sport" ? 0.26 : sens > 0 ? 0.5 : 0.36; }
     } else this.dtBoite += dt;
     if (this.tc && !this.burn) {
-      const usageMoteur = trans === "traction" ? Math.max(gaAv.effort.usage, drAv.effort.usage) : trans === "integrale" ? Math.max(gaAv.effort.usage, drAv.effort.usage, ga.effort.usage, dr.effort.usage) : f.kart ? Math.min(ga.effort.usage, dr.effort.usage) : Math.max(ga.effort.usage, dr.effort.usage);
-      const cible = borne(1 - Math.max(0, patin - 0.11) * 8 - Math.max(0, usageMoteur - 0.95) * 1.5, 0.02, 1);
+      // Il compare chaque essieu moteur à l'allure de la voiture, roues pesées par leur charge : la roue intérieure délestée qui patine en virage est l'affaire du différentiel, pas des gaz.
+      // Et il ne juge que ce que le moteur prend au pneu : un essieu chargé par le seul virage, même à sa limite, ne coupe rien.
+      const m = this.libreTc; let exces = 0;
+      for (const [g, d] of trans === "traction" ? [[gaAv, drAv]] : trans === "integrale" ? [[gaAv, drAv], [ga, dr]] : [[ga, dr]]) {
+        const q = f.kart ? (g.glis < d.glis ? 0 : 1) : d.charge / Math.max(1, g.charge + d.charge), pris = ({ effort: e }: Roue) => Math.max(0, e.usage - 1.05 - 0.6 * m) * Math.min(1, (2 * Math.max(0, e.fx)) / Math.max(1, Math.hypot(e.fx, e.fy)));
+        exces = Math.max(exces, Math.max(0, melange(g.glis, d.glis, q) - 0.11 - 0.08 * m) * 6 + melange(pris(g), pris(d), q) * 2.5);
+      }
+      const cible = borne(1 - exces, 0.02, 1);
       this.modTc += borne(cible - this.modTc, -20 * dt, 7 * dt);
     } else this.modTc = 1;
     this.tcActif = 1 - this.modTc;
     this.coupeEsp += borne(1 - 0.6 * this.stabActive - this.coupeEsp, -20 * dt, 7 * dt);
 
     // Départ pied au plancher en première : on lance le moteur au régime où il tire, au lieu de l'étouffer juste au-dessus du ralenti.
-    const lance = this.aides.embrayageAuto && !sansEmbrayage && Math.abs(this.rapport) === 1 ? lisse(0.6, 0.95, cmd.gaz) * (1 - lisse(9, 14, Math.abs(this.u))) : 0;
+    // Départ arrêté seulement : en roulant, le levier est lâché et le moteur tire de là où il est.
+    if (Math.abs(this.u) < 2.5) this.demarre = Math.abs(this.rapport) <= 1; else if (cmd.gaz < 0.3 || Math.abs(this.rapport) > 1) this.demarre = false;
+    const lance = this.demarre && this.aides.embrayageAuto && !sansEmbrayage && Math.abs(this.rapport) === 1 ? lisse(0.6, 0.95, cmd.gaz) * (1 - lisse(9, 14, Math.abs(this.u))) : 0;
     const depart = Math.max(f.rupteur * (f.typeSon === "diesel" ? 0.42 : 0.46), (f.turbo?.seuilRpm ?? 0) * 1.12);
     // Double embrayage : le rapport suivant est déjà engagé, la poussée ne s'arrête pas.
     const continu = Boolean(f.doubleEmbrayage) && this.ennuis.passage < 0.1 && this.rapport > 1 && this.aides.boiteAuto;
@@ -652,7 +703,9 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     const coefFm = f.freinMoteur ?? 1;
     // Électriques et hybrides : ralentissement choisi par le conducteur, ramené à l'arbre du moteur. Il lâche si les roues motrices glissent.
     const e = this.energie, fuite = e ? Math.min(...this.roues.map((r) => (r.avant ? trans === "propulsion" : trans === "traction") ? 0 : r.glis)) : 0;
-    const retenue = e && demult ? (vide || this.rapport === 0 ? 0 : e.retenir(this.u, cmd.gaz, m, 1 - Math.max(0, -fuite - 0.05) * 14, dt)) * Math.max(0, 1 - 1.67 * (1 - Math.min(1, this.coupeEsp))) * m * f.rayonRoue / (Math.abs(demult) * 0.92 * (f.rendement ?? 1)) : 0;
+    // La récupération s'efface quand le train arrière travaille déjà en virage : aucune électrique ne retient à plein sur des roues qui tiennent la voiture.
+    const appuiAr = e && f.transmission !== "traction" ? 1 - 0.75 * lisse(0.5, 0.95, this.effortAr.usage) : 1;
+    const retenue = e && demult ? (vide || this.rapport === 0 ? 0 : e.retenir(this.u, cmd.gaz, m, 1 - Math.max(0, -fuite - 0.05) * 14, dt)) * appuiAr * Math.max(0, 1 - 1.67 * (1 - Math.min(1, this.coupeEsp))) * m * f.rayonRoue / (Math.abs(demult) * 0.92 * (f.rendement ?? 1)) : 0;
     const pertes = e ? retenue : sansEmbrayage
       ? (gaz < 0.05 && this.u > 2 && !vide ? 28 * coefFm : 0)
       : (14 + 0.0055 * t) * coefFm;

@@ -370,12 +370,17 @@ export class Son {
   }
 
   private ranger(cle: string, paires: readonly (readonly [Float32Array, Float32Array])[]) { const l = paires.map(([a, b]) => this.creerTamponStereo(this.ctx!, a, b)); this.impacts.set(cle, l); return l; }
-  /** Variantes d'un bruit. Pas encore prêt : le plus proche joue à sa place et le bon passe en tête de la file ; sans second fil, il est calculé sur place. */
+  /** Chute dans l'eau. `gros` : un véhicule, sinon une pièce. */
+  plouf(gros: boolean, volume = 1) {
+    const c = this.ctx, l = c && !this.muet ? this.bruitDe(gros ? "plouf:1" : "plouf:0") : null; if (!c || !l?.length || volume < 0.03) return;
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = l[Math.floor(Math.random() * l.length)]; g.gain.value = (gros ? 0.7 : 0.4) * Math.min(1, volume); s.connect(g).connect(this.sortie); s.onended = () => g.disconnect(); s.start();
+  }
   /** Pneu qui éclate. */
   eclater() {
     const c = this.ctx, l = c && !this.muet ? this.bruitDe("eclate") : null; if (!c || !l?.length) return;
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = l[Math.floor(Math.random() * l.length)]; g.gain.value = 0.7; s.connect(g).connect(this.sortie); s.onended = () => g.disconnect(); s.start();
   }
+  /** Variantes d'un bruit. Pas encore prêt : le plus proche joue à sa place et le bon passe en tête de la file ; sans second fil, il est calculé sur place. */
   private bruitDe(cle: string): AudioBuffer[] | null {
     const pret = this.impacts.get(cle); if (pret) return pret;
     if (!this.reserve?.vivant) return this.ranger(cle, fabriquerBruit(this.ctx!.sampleRate, cle));
@@ -410,11 +415,13 @@ export class Son {
     if (!this.ctx || this.muet || intensite < 0.5 || this.voixChocs >= MAX_VOIX_CHOCS) return;
     const now = performance.now();
     // Un choc qui frotte ou rebondit ne relance pas le bruit en rafale, sauf s'il est nettement plus fort.
-    if (now - this.dernierChoc < (intensite > this.forceChoc * 1.4 ? 85 : this.forceChoc > 3.2 ? 320 : 180)) return;
-    this.dernierChoc = now; this.forceChoc = intensite;
     const matiere: MatiereChoc | MatiereKart = typeof opt === "string"
       ? (opt === "choc" ? "voiture" : opt)
       : (opt.matiere ?? "voiture");
+    // Après un gros choc, la caisse retombe et rebondit : ces petits coups se noient dans le premier. Rejoués un par un, ils font la crécelle.
+    const ecart = now - this.dernierChoc, reste = this.forceChoc * Math.exp(-ecart / 900), sol = matiere === "sol";
+    if (ecart < (intensite > reste * 1.4 ? (sol ? 220 : 85) : reste > 3.2 ? 320 : sol ? 420 : 180) || (sol && intensite < reste * 0.6)) return;
+    this.dernierChoc = now; this.forceChoc = Math.max(intensite, reste);
     const glisse = typeof opt === "string" ? 0 : borne(opt.glisse ?? 0, 0, 1);
     const verre = typeof opt === "string" ? false : Boolean(opt.verre);
     const palier = intensite > 12 ? 2 : intensite > 4 ? 1 : 0;

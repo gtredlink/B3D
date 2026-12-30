@@ -29,7 +29,8 @@ const BOITES = MOTOS.filter((f) => !f.electrique && !f.variateur && f.rapports.l
 
 test("moto au freinage : le moteur reste en prise, il ne retombe pas au ralenti en descendant les rapports", () => {
   for (const [i, f] of BOITES.entries()) for (const frein of i % 3 ? [0.6] : [0, 0.6]) {
-    const r = freiner(new Moto(f), frein, null); assert.ok(r.pire > 0.8, `${f.id}, frein ${frein} : moteur à ${(r.pire * 100).toFixed(0)} % du régime de la roue`);
+    const r = freiner(new Moto(f), frein, null); // Au ralenti il serait à moins de 50 % ; la roue arrière délestée glisse, d'où la marge.
+    assert.ok(r.pire > 0.75, `${f.id}, frein ${frein} : moteur à ${(r.pire * 100).toFixed(0)} % du régime de la roue`);
   }
 });
 test("moto en automatique : Éco descend ses rapports bas, Route au milieu, Sport dans les tours", () => {

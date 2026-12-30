@@ -4,11 +4,13 @@ Jeu de conduite moto et voiture en 3D dans le navigateur (TypeScript, Three.js, 
 
 Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
+**À jouer de préférence sur PC avec une manette, ou sur Steam Deck** : les gaz, le frein et la direction s'y dosent bien mieux. Le clavier convient, et le téléphone dépanne très bien pour une balade.
+
 Au lancement, le site charge la dernière version en ligne, même si le navigateur a gardé l'ancienne. Un onglet laissé ouvert prévient quand une version plus récente existe.
 
 ## Premier lancement
 
-Aides « Accessible », entretien et carburant réalistes, mini-carte dans le sens de la marche. Sur un écran tactile : pédales à l'écran et direction au curseur. Une partie déjà commencée garde ses réglages.
+Aides « Accessible », entretien et carburant réalistes, mini-carte dans le sens de la marche. Sur un écran tactile, deux curseurs : un horizontal pour la direction, un vertical pour les gaz et le frein. L'inclinaison du téléphone et les pédales restent au choix dans l'onglet Commandes. Une partie déjà commencée garde ses réglages.
 
 ## Soutenir le projet
 
@@ -23,7 +25,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Boucle de l'Eifel** (bac à sable seulement) : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer. Trois départs : arrêté, lancé, ou « Tour touriste » depuis le parking (barrières, cônes, chrono du pont au portique sur 19,05 km, sortie vers le parking). Circulation en option, de légère à ultra dense, avec des pilotes prudents, réalistes ou imprudents.
 - **Karting des Trois Ormes** (bac à sable seulement) : 1,5 km en sens horaire, kart de location 14 ch prêté sur place, jusqu'à 12 autres karts réglables (nombre, allure, conduite) et courses de 3, 5 ou 10 tours.
-- **Circuit du Vermandois** (bac à sable seulement) : 2,6 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements ouverts en herbe, huit bacs à gravier à leur vraie place, paddock à dalles claires et bardages en damier ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), ligne de chrono juste après la sortie des stands, 3 secteurs et circulation de circuit réglable (personne par défaut).
+- **Circuit du Vermandois** (bac à sable seulement) : 2,4 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements ouverts en herbe, huit bacs à gravier à leur vraie place, paddock à dalles claires et bardages en damier ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), ligne de chrono juste après la sortie des stands, 3 secteurs et circulation de circuit réglable (personne par défaut).
 - **Circuit du Tardenois** (bac à sable seulement) : 3,3 km en sens horaire dans le sud de l'Aisne, relief vallonné (~30 m de dénivelé), dégagements ouverts en herbe, sans rail au bord de la piste, sept bacs à gravier posés loin des virages, haies, couloir des stands vert et blanc ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté). En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
@@ -49,6 +51,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Explorer un lieu réel** (bêta, bac à sable) : un lieu cherché par son nom, ses coordonnées ou sur une carte, et ses vraies routes (IGN et OpenStreetMap). Europe de l'Ouest, connexion nécessaire.
 - **Favoris** : une étoile sur chaque fiche de véhicule et un filtre ; la liste suit la sauvegarde en fichier.
 - **Épreuves**, dans la fenêtre des missions : vingt-deux, d'une à cinq minutes, en six catégories (contre la montre, terre et gravier, conduite douce, économie, lourdement chargé, sang-froid ; pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
+- **Diagnostic** : onglet Aide, « Signaler un comportement étrange ». Il enregistre les 30 dernières minutes de conduite (commandes, position, pneus, aides, images par seconde), marque les instants voulus (F8, ou Vue + B) et les range dans un fichier à joindre à un [signalement](https://github.com/gtredlink/B3D/issues), que le jeu ouvre prérempli. Rien n'est envoyé tout seul, et un lieu réel exploré n'y figure ni par son nom ni par ses coordonnées. Lecture : `node outils/telemetrie.ts fichier [seconde]`.
 - **Sauvegarde** : automatique sur l'appareil ; onglet Partie du menu pour l'enregistrer dans un fichier et la reprendre ailleurs.
 
 ## Conduite
@@ -350,7 +353,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 
 **Circulation.** Dans le monde ouvert elle suit l'heure : pointes vers 8 h et 17 h 30, routes presque vides la nuit.
 
-**Faire glisser une voiture.** Sur une propulsion ou une intégrale, coupez « Antipatinage » dans le menu : gaz bien ouverts (ou un coup de frein à main), l'arrière part et se tient. Volant vers l'intérieur : plus d'angle ; volant droit : dérive douce ; pied levé : la voiture se remet en ligne. En conduite normale, elle reste sur ses pneus.
+**Faire glisser une voiture.** Sur une propulsion ou une intégrale, coupez « Antipatinage » et « Antidérapage » : gaz bien ouverts en virage (ou un coup de frein à main), l'arrière part. Dès qu'il s'en va, relâchez le stick : les roues avant s'alignent sur la trajectoire. Poussez-le un peu vers l'intérieur pour prendre de l'angle, vers l'extérieur pour en rendre, et tenez la glisse aux gaz. Insister vers l'intérieur finit en tête-à-queue. Arcade contrebraque tout seul ; Simulation pure vous laisse le volant brut.
 
 **Vue intérieure et casque.** Le son du dehors y est un peu étouffé et le vent plus discret, selon la voiture. Le menu propose une tête qui suit le virage ou une vue fixe. « Vue verrouillée » empêche de déplacer la caméra par mégarde en touchant l'écran ; la vue libre, elle, se tourne toujours au doigt ou à la souris.
 
@@ -374,7 +377,7 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 
 ### Mobile
 
-- Pilotage au choix dans le menu : **Auto**, **Accéléromètre** (HTTPS requis, autorisation demandée sur iOS), **Boutons**, **Désactivé**.
+- Pilotage au choix dans le menu : **Auto**, **Accéléromètre** (HTTPS requis, autorisation demandée sur iOS), **Curseur**, **Désactivé** ; gaz et frein au curseur ou aux pédales.
 - À l'accéléromètre, l'horizon suit l'écran ou reste de niveau quand on penche le téléphone.
 - Glisser le doigt en bas de l'écran, autour des pédales et des boutons, ne fait pas tourner la vue.
 - Les boutons d'énergie et de régulateur apparaissent sur les véhicules qui en sont équipés.

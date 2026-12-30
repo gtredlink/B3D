@@ -8,6 +8,8 @@ export interface Humeur {
   elan: number;
   /** Tête : angle actuel (rad, droite positive), angle visé, temps avant de regarder ailleurs. */
   tete: number; vise: number; regard: number;
+  /** Vitesse réellement tenue sur les deux axes du déplacement (m/s) ; absente à la naissance. */
+  va?: number; vb?: number;
 }
 export const humeur = (h: () => number): Humeur => ({ tic: h() * 100, decale: h() * 6.28, vif: h(), pause: 0, avant: 3 + h() * 25, geste: "aucun", elan: 1, tete: 0, vise: 0, regard: h() * 3 });
 
@@ -28,6 +30,10 @@ export function flaner(p: Humeur, dt: number, h: () => number, marche: boolean):
 export function arreter(p: Humeur, duree: number, geste: Humeur["geste"] = "aucun") { p.pause = duree; p.geste = geste; p.regard = Math.min(p.regard, 0.4); }
 /** Écart latéral (m) par rapport à la ligne droite : lent, irrégulier, borné par `ampleur`. */
 export const derive = (p: Humeur, ampleur: number) => ampleur * (0.62 * Math.sin(p.tic * 0.23 + p.decale) + 0.38 * Math.sin(p.tic * 0.61 + 3 * p.decale));
+/** Inertie du corps : la vitesse voulue s'atteint en deux dixièmes de seconde. Une consigne qui hésite au bord d'un obstacle ne fait plus trembler ; en fuite, réponse immédiate. */
+export function lisserPas(p: Humeur, a: number, b: number, dt: number, urgent: boolean): [number, number] {
+  const k = urgent ? 1 : Math.min(1, dt * 6); p.va = p.va === undefined ? a : p.va + (a - p.va) * k; p.vb = p.vb === undefined ? b : p.vb + (b - p.vb) * k; return [p.va, p.vb];
+}
 /** Tourne vers `vise` à vitesse humaine ; rend la part d'allure permise : on pivote avant d'avancer, sans glisser de côté. */
 export function tourner(o: { cap: number }, vise: number, dt: number, urgent: boolean): number {
   const e = Math.atan2(Math.sin(vise - o.cap), Math.cos(vise - o.cap)), max = (urgent ? 14 : 3.1) * dt;

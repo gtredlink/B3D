@@ -19,11 +19,11 @@ try {
   const ids = await dire(`(async () => {
     const js = await (await fetch("/src/vignette.ts")).text(), THREE = await import(/from "([^"]*\\/three\\.js[^"]*)"/.exec(js)[1]);
     const { photographier } = await import("/src/vignette.ts"), { MOTOS } = await import("/src/motos.ts"), { VOITURES: AUTOS } = await import("/src/voitures.ts"), VOITURES = [...AUTOS, ...(await import("/src/karts.ts")).KARTS], { Moto } = await import("/src/physique/moto.ts"), { Voiture } = await import("/src/physique/voiture.ts");
-    const { ModeleMoto } = await import("/src/modeleMoto.ts"), { ModeleVoiture } = await import("/src/modeleVoiture.ts"), toile = document.createElement("canvas"), c = document.createElement("canvas"); toile.width = 360; toile.height = 200;
+    const { ModeleMoto } = await import("/src/modeleMoto.ts"), { ModeleVoiture } = await import("/src/modeleVoiture.ts"), { ModeleKart } = await import("/src/modeleKart.ts"), toile = document.createElement("canvas"), c = document.createElement("canvas"); toile.width = 360; toile.height = 200;
     const gl = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); gl.setPixelRatio(1); gl.setSize(360, 200, false); gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.04;
     window.photo = (cle) => {
       const [genre, id] = cle.split("/"), f = genre === "moto" && MOTOS.find((m) => m.id === id), v = f ? new Moto(f) : new Voiture(VOITURES.find((a) => a.id === id)); v.y = v.fiche.cgHauteur;
-      const m = f ? new ModeleMoto(f) : new ModeleVoiture(v); m.suivre(v, false, false);
+      const m = f ? new ModeleMoto(f) : v.fiche.kart ? new ModeleKart(v) : new ModeleVoiture(v); m.suivre(v, false, false);
       photographier(gl, m.racine, { x: 0, z: 0, ySol: 0, cap: 0, demiLongueur: v.gabarit.demiLongueur, demiLargeur: v.gabarit.demiLargeur, hauteur: f ? 1.4 : v.fiche.visuel.hauteur }, toile, m.occupants);
       return toile.toDataURL("image/webp", 0.82).split(",")[1];
     };

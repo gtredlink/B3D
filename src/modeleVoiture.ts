@@ -6,7 +6,7 @@ import { conducteurTrafic } from "./autoConducteur.ts";
 import { geoEscamotables } from "./autoDetails.ts";
 import { Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
-import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, PHARE_MORT, STOP, VERRE, vestirFeux, ombrerVitre } from "./autoMatieres.ts";
+import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, plancherOmbre, PHARE_MORT, STOP, VERRE, vestirFeux, ombrerVitre } from "./autoMatieres.ts";
 import { geoRoue, rangerRoue } from "./autoRoues.ts";
 import { construireBus } from "./modeleBus.ts";
 import { construireUtilitaire } from "./modeleUtilitaire.ts";
@@ -236,7 +236,7 @@ export class ModeleUsager {
       this.racine.add(o);
       return o;
     };
-    this.corpsMesh = maille(b.geo.opaque, OPAQUE);
+    this.corpsMesh = maille(b.geo.opaque, OPAQUE); this.racine.add(plancherOmbre(g.l, g.L));
     this.enversMesh = maille(b.geo.opaque, ENVERS, false);
     if (b.geo.verre) { this.verreMesh = maille(b.geo.verre, VERRE, false); this.verreMesh.renderOrder = 2; ombrerVitre(this.verreMesh); }
     if (b.geo.feu) this.feux = maille(b.geo.feu, FEU, false);

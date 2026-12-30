@@ -27,20 +27,23 @@ function batir() {
   const membre = (l: number, a: number, b: number) => { const g = barre(v3(0, 0, 0), v3(0, -l, 0), a, b, 8); g.userData.partage = true; return g; };
   return { roue, cadre, noir, maillot, cuissard, peau, casque, cuisse: membre(CUISSE, 0.085, 0.06), tibia: membre(TIBIA, 0.056, 0.036), pied: f(new THREE.BoxGeometry(0.085, 0.07, 0.25).translate(0, -0.01, -0.05)), manivelle: f(new THREE.BoxGeometry(0.02, MANIVELLE, 0.028).translate(0, -MANIVELLE / 2, 0)), feu: f(new THREE.BoxGeometry(0.045, 0.045, 0.03).translate(0, 0.86, 0.24)) };
 }
+/** Tête nue et casque de vélo, centrés sur la tête : le cycliste tombé (`modelePantin.ts`) garde son allure. */
+export const teteCycliste = () => ({ peau: mergeGeometries([boule(v3(0, 0, 0), 0.098, 0.9, 1.12, 1), barre(v3(0, 0, 0), v3(0, -0.2, 0.03), 0.05)])!, casque: new THREE.SphereGeometry(0.128, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(0.92, 0.95, 1.25).translate(0, 0.025, 0.01) });
+export const TENUE_VELO = { peau: PEAU, cuissard: NOIR, chaussures: 0xe8e9ea, casque: (teinte: number) => (teinte % 3 ? 0xf0f1ee : NOIR) };
 interface Jambe { cuisse: THREE.Mesh; tibia: THREE.Mesh; pied: THREE.Mesh; manivelle: THREE.Mesh; s: number }
 
 export class ModeleVelo {
   racine = new THREE.Group();
-  readonly av = AV; readonly ar = AR; readonly couleur: number; readonly veste: number; readonly moto = true;
+  readonly av = AV; readonly ar = AR; readonly couleur: number; readonly veste: number; readonly casque: number; readonly moto = true;
   endommage = false; fume = false;
   private penche = new THREE.Group(); private cavalier = new THREE.Group(); private roues: THREE.Mesh[]; private jambes: Jambe[];
   private angle = 0; private capAvant = NaN; private cote = 1; private lampes = 15; private tourAvant = NaN; private pedale = 0; private vit = 0; private feu: THREE.Mesh;
   constructor(teinte: number) {
     const F = (formes ??= batir()), maille = (g: THREE.BufferGeometry, m: THREE.Material, dans: THREE.Object3D = this.penche) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; dans.add(o); return o; };
-    this.veste = MAILLOTS[teinte % MAILLOTS.length]; this.couleur = CADRES[(teinte >> 1) % CADRES.length];
+    this.veste = MAILLOTS[teinte % MAILLOTS.length]; this.casque = TENUE_VELO.casque(teinte); this.couleur = CADRES[(teinte >> 1) % CADRES.length];
     maille(F.cadre, mat(this.couleur, 0.3, 0.3)); maille(F.noir, mat(NOIR)); this.feu = maille(F.feu, new THREE.MeshStandardMaterial({ color: 0x5a0c0c, emissive: 0xff2a1a, emissiveIntensity: 0.8 }));
     this.roues = [AV, AR].map((z) => { const o = maille(F.roue, mat(0x24272c, 0.5, 0.2)); o.position.set(0, R, z); return o; });
-    this.penche.add(this.cavalier); const c = this.cavalier; maille(F.maillot, mat(this.veste, 0.8), c); maille(F.cuissard, mat(NOIR, 0.8), c); maille(F.peau, mat(PEAU, 0.75), c); maille(F.casque, mat(teinte % 3 ? 0xf0f1ee : NOIR, 0.4), c);
+    this.penche.add(this.cavalier); const c = this.cavalier; maille(F.maillot, mat(this.veste, 0.8), c); maille(F.cuissard, mat(NOIR, 0.8), c); maille(F.peau, mat(PEAU, 0.75), c); maille(F.casque, mat(this.casque, 0.4), c);
     this.jambes = [-1, 1].map((s) => ({ s, cuisse: maille(F.cuisse, mat(NOIR, 0.8), c), tibia: maille(F.tibia, mat(PEAU, 0.75), c), pied: maille(F.pied, mat(0xe8e9ea, 0.5), c), manivelle: maille(F.manivelle, mat(0x8d939b, 0.35, 0.7)) }));
     this.racine.add(this.penche); this.racine.rotation.order = "YXZ"; if (typeof document !== "undefined") this.racine.add(creerOmbreUsager(0.55, 1.75, true)); this.poserJambes();
   }

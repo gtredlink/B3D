@@ -129,6 +129,8 @@ export interface Usager extends Corps {
   biais: number; // rad, nez tourné pendant un écart
   /** Pneus qui glissent (0 à 1) : fumée et traces. `lacet` : nez en travers pendant une virgule, rad. */
   glisse?: number; lacet?: number;
+  /** Piste : marche arrière en cours pour se donner de quoi braquer, mètres restants. */
+  recul?: number;
   /** Roues avant (rad, positif à droite), déduites du virage réellement décrit ; repères de la dernière mesure. */
   braquage?: number; capVu?: number; tourVu?: number;
   /** -1 à gauche, 1 à droite, 0 éteint. */
@@ -288,11 +290,15 @@ export class Trafic {
         const gene = (s: number, d: number) => { const a = devant(o.s, s, o.sens); return (a < 14 || a > LONGUEUR - 9) && d * o.sens > 0; };
         if (!(pj && Math.abs(pj.d) < 7 && gene(pj.s, pj.d)) && !this.usagers.some((a) => a !== o && gene(a.s, a.d * a.sens))) { o.deport = false; o.bloque = 0; }
         // Au pas tant que l'obstacle est encore devant le capot
-        else if (ecart < 9) o.vit = ecart > 0.9 ? 0.6 : 0; else o.vit = Math.max(o.vit, 0.6);
+        else if (ecart < 9) {
+          o.vit = ecart > 0.9 ? 0.6 : 0;
+          // Trop près pour braquer : une petite marche arrière, si personne n'attend derrière.
+          if (!o.vit && !o.recul && !this.usagers.some((a) => a !== o && a.sens === o.sens && LONGUEUR - devant(o.s, a.s, o.sens) < o.dL + a.dL + 4.5)) o.recul = 3.2;
+        } else o.vit = Math.max(o.vit, 0.6);
       }
-      const lat = borne((o.deport ? -1.9 : VOIE) - o.d, -1.3 * dt, 1.3 * dt) * (o.deport ? 1 : Math.min(1, o.vit / 1.5));
-      o.d += lat; o.biais += (Math.atan2(lat / dt, Math.max(4, o.vit)) - o.biais) * Math.min(1, 3 * dt);
-      o.s = modulo(o.s + o.vit * o.sens * dt); o.tour += (o.vit / RAYON_ROUE) * dt;
+      if (o.recul) { o.recul = Math.max(0, o.recul - reculer(o, (o.deport ? -1.9 : VOIE) - o.d, Math.min(o.recul, 0.9 * dt))); o.s = modulo(o.s - 0.9 * dt * o.sens); o.vit = 0; }
+      o.d += virerVers(o, (o.deport ? -1.9 : VOIE) - o.d, 1.3, false, dt);
+      o.s = modulo(o.s + o.vit * Math.cos(o.biais) * o.sens * dt); o.tour += (o.vit / RAYON_ROUE) * dt;
       this.situer(o);
     }
     heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers);
@@ -345,6 +351,8 @@ export type Faute = "distrait" | "priorite" | "ecart" | "vite";
 interface Geste { nom: "rabat" | "sursaut" | "derive" | "serre" | "accelere" | "tape" | "evite" | "laisse"; t: number; d: number; v: number; frein: number; tetu?: boolean }
 
 interface EtatReseau {
+  /** Marche arrière en cours pour se donner de quoi braquer, mètres restants. */
+  recul?: number;
   /** Geste en cours ; côté où roule le joueur (0 : pas à côté) ; secondes depuis qu'il l'était ; secondes passées collé derrière. */
   /** Clignotant oublié pour cette manœuvre ; clignotant resté allumé après coup ; dépassement par la voie d'en face (secondes restantes). */
   /** Secondes depuis le dernier changement de file : un geste commencé va au bout, et l'on ne change pas d'avis aussitôt après. */
@@ -429,6 +437,26 @@ function braquer(o: Usager) {
   if (m > 0 && m < 3) o.braquage = (o.braquage ?? 0) + (borne(Math.atan((o.dL * 1.2 * e) / m), -0.62, 0.62) - (o.braquage ?? 0)) * (1 - Math.exp(-m / 0.7));
   else if (m) o.braquage = 0;
   o.capVu = o.cap; o.tourVu = o.tour;
+}
+/** Distance du milieu de la caisse à l'essieu arrière, en part de la demi-longueur. */
+const ESSIEU = 0.6;
+/**
+ * Déplacement latéral obtenu en roulant, jamais en glissant : le nez tourne d'abord, d'autant plus lentement qu'on roule au pas (rayon de braquage), et c'est lui qui emmène la caisse de côté.
+ * À l'arrêt, ni l'un ni l'autre ne bouge. Rend les mètres gagnés de côté pendant `dt`.
+ */
+export function virerVers(o: Pick<Usager, "vit" | "biais" | "dL">, ecart: number, vLat: number, vif: boolean, dt: number): number {
+  if (o.vit < 0.02) return 0;
+  // Angle voulu : celui qui donne l'allure latérale demandée, plus petit en approchant de la place visée pour s'y poser sans la dépasser.
+  const loin = Math.max(o.dL * (o.vit < 3 ? 0.7 : 1.1), o.vit * (vif ? 0.7 : 1.1)), but = borne(Math.atan(ecart / loin), -1, 1) , maxi = Math.asin(Math.min(o.vit < 3 ? 0.82 : 0.6, vLat / o.vit)), voulu = borne(but, -maxi, maxi);
+  const braque = (o.vit * dt * 0.62) / (o.dL * 1.2);
+  const vire = borne((voulu - o.biais) * Math.min(1, (vif ? 6 : 4) * dt), -braque, braque); o.biais += vire;
+  // L'essieu arrière suit le cap ; le milieu de la caisse, en avant de lui, est emmené par la rotation.
+  return o.vit * Math.sin(o.biais) * dt + o.dL * ESSIEU * vire;
+}
+/** Marche arrière au pas : roues tournées à l'envers, le nez vient déjà du bon côté. `pas` en mètres ; change `d` et le tour des roues, et rend le chemin fait. */
+function reculer(o: Usager, ecart: number, pas: number): number {
+  const b = (pas * 0.62) / (o.dL * 1.2);  o.tour -= pas / RAYON_ROUE;
+  const vire = borne(borne(ecart, -1, 1) * 0.5 - o.biais, -b, b); o.biais += vire; o.d += o.dL * ESSIEU * vire - pas * Math.sin(o.biais); return pas;
 }
 /** Vrai si l'un passe sur un pont et l'autre dessous : ils ne se gênent pas. */
 interface Etage { x: number; z: number; y?: number }
@@ -1408,6 +1436,8 @@ export class TraficReseau {
     if (st.geste) v0 *= st.geste.v;
     // Pas la place de se ranger : il finit de doubler sans traîner.
     else if (st.presse && st.voie === 1 && !TYPES[o.type].lourd) v0 *= 1.1;
+    // Encore du mauvais côté après un contournement : il regagne sa voie avant de reprendre de l'allure.
+    if (!st.engage && !st.double && !o.deport && o.d < 0 && this.cibleLaterale(o, st) > 0.8) v0 = Math.min(v0, 6);
     if (st.double) v0 = Math.min(v0 * 1.25, VMAX_ROUTE[o.type] * 1.1);
     // Joueur arrêté ou au pas juste à côté de la file : on passe, mais d'autant plus lentement que l'espace est mince.
     if (j.vitesse < 4) {
@@ -1454,6 +1484,11 @@ export class TraficReseau {
     else if (this.erreurs > 0 && !st.engage && st.attente > 1.5 && !TYPES[o.type].velo) {
       if (st.reveil === undefined) { const x = this.alea(); st.reveil = this.sirene ? 0.2 : (x > 0.94 ? 2.6 : 0.35 + 0.9 * x) * (st.genre === "flaneur" ? 1.5 : st.genre === "presse" || st.genre === "sportif" ? 0.6 : 1); }
       if ((st.reveil -= DECISION) > 0) st.acc = 0;
+    }
+    // Trop près de l'obstacle pour braquer : une petite marche arrière, comme tout le monde, si la place derrière est libre.
+    if (o.deport && decale && o.vit < 0.15 && !st.recul && !TYPES[o.type].velo) {
+      const pres = this.chercherDevant(i, o.d, 6, j);
+      if (pres && Math.abs(pres.v) < 0.3 && pres.ecart < 2.2 && st.s > 12) st.recul = [3.2, 1.2].find((m) => this.fileLibre(i, o.d, o.dL + m + 0.4, -1, j)) ?? 0;
     }
     if (longe) st.acc = Math.min(st.acc, borne((1.4 - o.vit) * 3, -5, 1.2)); // au pas, le temps de se décaler
     this.changerDeFile(i, chef, v0, j);
@@ -1581,9 +1616,12 @@ export class TraficReseau {
 
   private avancer(i: number, dt: number, j: Vehicule) {
     const o = this.usagers[i], st = this.etats[i];
+    if (st.recul) {
+      st.s -= Math.min(st.recul, 0.9 * dt); st.recul = st.engage ? 0 : Math.max(0, st.recul - reculer(o, this.cibleLaterale(o, st) - o.d, Math.min(st.recul, 0.9 * dt))); o.vit = 0; return;
+    }
     o.vit = Math.max(0, o.vit + st.acc * dt);
     o.tour += (o.vit / RAYON_ROUE) * dt;
-    st.s += o.vit * dt;
+    st.s += o.vit * dt * (st.engage ? 1 : Math.cos(o.biais)); // de biais, il avance moins le long de la route
     if (st.engage && st.passage) {
       o.biais *= Math.exp(-3 * dt);
       if (st.s < st.passage.longueur) return;
@@ -1602,9 +1640,8 @@ export class TraficReseau {
     // Changement de file ou contournement : jamais en crabe, le nez suit le mouvement.
     const ecart = this.cibleLaterale(o, st) - o.d, vif = st.geste?.nom === "sursaut" || st.geste?.nom === "evite" || st.geste?.nom === "derive";
     // Quatre à cinq secondes pour changer de file, comme sur une vraie route ; l'arrivée dans la file se fait en douceur.
-    const vLat = Math.min(vif ? 1.8 : o.deport || st.presse ? 1.3 : 0.9, 0.25 + Math.abs(ecart) * 0.9, o.vit * (o.vit < 4 ? 1 : 0.35)), lat = borne(ecart, -vLat * dt, vLat * dt);
-    o.d += lat;
-    o.biais += (Math.atan2(lat / dt, Math.max(3, o.vit)) - o.biais) * Math.min(1, 3 * dt);
+    const vLat = Math.min(vif ? 1.8 : o.deport || st.presse || (o.d < 0.4 && ecart > 0.6 && o.vit < 12) ? 1.5 : 0.9, 0.25 + Math.abs(ecart) * 0.9);
+    o.d += virerVers(o, ecart, vLat, vif, dt);
     if (st.faute === "vite") {
       // Entré trop vite : l'arrière décroche, la voiture part tout droit hors du virage.
       const ro = this.routes[st.route], [k] = this.indice(ro, o.sens, st.s), courbe = ro.r.points[k].courbure * o.sens;

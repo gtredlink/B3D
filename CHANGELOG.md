@@ -2,6 +2,35 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.55 (30 décembre 2026)
+
+- Passants : ils ne tremblent plus contre un arbre, un lampadaire ou une voiture arrêtée.
+- Cycliste tombé : il garde son maillot, son cuissard et son casque de vélo, au lieu de devenir un motard.
+- Passages piétons : visibles de loin, au lieu d'apparaître au dernier moment.
+- Ombre des voitures : pleine sous le plancher, même après un accident qui casse vitres et panneaux.
+- Gros accident : les rebonds de la caisse ne font plus un bruit de crécelle.
+- Glisse sans aides : elle se provoque, se tient et se rattrape. À la manette, voiture en travers, le stick commande l'effort sur le volant et non plus son angle, comme les mains d'un pilote : les roues avant s'alignent d'elles-mêmes sur la trajectoire, et l'on ajoute ou retire de l'angle autour. La règle est la même pour toutes les voitures.
+- Quatre degrés de réalisme en glisse. Arcade : la voiture contrebraque toute seule. Accessible et Réaliste : le départ en tête-à-queue est ralenti, davantage en Accessible, et reste possible si l'on insiste vers l'intérieur. Simulation pure : le volant brut, à peine moins difficile qu'avant.
+- Pneus : une roue qui patine ou qui bloque garde environ les deux tiers de son adhérence sur le sec, au lieu de la moitié. L'arrière ne décroche plus d'un coup.
+- Inertie : les voitures pivotaient trop facilement. L'inertie de tout le parc est relevée de 18 % en lacet et en tangage, de 8 % en roulis, d'après des mesures publiées par catégorie.
+- Courbes serrées à petite allure : le jeu prenait la caisse inclinée sur sa trajectoire pour une glisse et rendait du volant. Il juge maintenant la dérive des roues arrière ; le volant répond en entier.
+- Lever de pied en courbe : l'arrière prend de l'angle sans décrocher. Sur les électriques à roues arrière motrices, la récupération s'efface quand le train arrière est déjà en appui.
+- Coup de volant à fond à haute allure, gaz tenus : une traction élargit au lieu de partir en tête-à-queue.
+- Diagnostic : dans l'onglet Aide, « Signaler un comportement étrange » enregistre la conduite (commandes, position, véhicule, pneus, aides, images par seconde), avec un repère à poser quand quelque chose surprend. Le fichier s'enregistre sur l'appareil, et un bouton ouvre un signalement GitHub prérempli où le joindre ; rien n'est envoyé tout seul.
+- Karts : direction calmée à leur allure, glisse progressive et rattrapable au lieu de partir au premier coup de volant.
+- Manette : nouvelles courbes de gaz et de frein, douces au début et sans marche en fin de course. Menu « Commandes » : stick, gaz et frein se règlent, avec leur courbe à l'écran et un bouton « Réponse conseillée ».
+- Choix du véhicule : la photo des karts montre enfin les karts.
+- Vibrations : antiblocage, roue bloquée, patinage, antipatinage et début de glisse se sentent dans les gâchettes ou les poignées, à moto comme en voiture.
+- Antidérapage et antipatinage : ils laissent travailler une voiture qui tient bien, au lieu de la brider sans arrêt. Sur les modèles qui en ont, plusieurs crans se choisissent en roulant.
+- Motos : l'embrayage ne patine plus à l'accélération franche en bas du compte-tours, sur aucun rapport. Il ne patine qu'au démarrage, puis se referme. Même correction en voiture.
+- Motos : roue levée, le frein arrière la repose deux à trois fois plus vite.
+- Freinage de 100 à 0 recalé sur des mesures de presse pour 34 voitures et une trentaine de motos ; les autres suivent les fourchettes de leur famille.
+- Mer : gerbe, plouf et vraie résistance de l'eau. Un véhicule s'enfonce lentement, une roue flotte, le reste coule sans rebondir au fond.
+- Gros accidents : huile, liquide de refroidissement et essence se répandent au sol, à moto comme en voiture. Une électrique ne perd que son liquide de refroidissement.
+- Circulation : les conducteurs qui manœuvrent roulent vraiment, sans pivoter sur place, et reculent un peu quand ils sont trop près pour contourner.
+- Circuit du Vermandois : tracé de 2 400 m, celui des journées de roulage.
+- Vue casque : roue avant levée, le pilote se décale un peu pour garder la route en vue.
+
 ## 0.1.54 (30 décembre 2026)
 
 - Bord de mer : Port-Mimosa, station balnéaire au front de mer planté de palmiers, avec sa grande plage, son hôtel, ses terrasses, sa station-service, son garage, son relais colis et sa ligne de bus. La corniche des Mimosas la relie à l'échangeur de la Plage Sud-Est, au bord de l'eau.

@@ -70,9 +70,15 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Boîte de vitesses et aides", actions: ["boite", "monter", "descendre"], texte: [
     "La boîte automatique a trois caractères : Éco, Route et Sport. En manuelle, c'est vous qui passez les rapports.",
-    "ABS, antipatinage, antidérapage et anti-wheeling se coupent en roulant, sous la mini-carte. Sans eux, dosez vos gestes.",
-    "À la manette, à moto, le stick gauche avance ou recule le pilote. Tiré à fond avec les gaz, il lève la roue.",
+    "ABS, antipatinage, antidérapage et anti-wheeling se coupent en roulant, sous la mini-carte. Sans eux, dosez vos gestes. Quand le vrai modèle les règle, chaque appui descend d'un cran.",
+    "À la manette, à moto, le stick gauche avance ou recule le pilote. Tiré à fond avec les gaz, il lève la roue ; le frein arrière la repose vite.",
     "Freiner fort en braquant allège l'arrière, qui peut partir en glisse. Freinez droit, puis tournez.",
+  ] },
+  { titre: "Faire glisser une voiture", actions: [], texte: [
+    "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : les roues avant s'alignent seules.",
+    "Un peu vers l'intérieur donne de l'angle, vers l'extérieur en rend. Insister vers l'intérieur finit en tête-à-queue.",
+    "Arcade contrebraque pour vous, Accessible et Réaliste retiennent un peu le tête-à-queue, Simulation pure ne pardonne presque rien.",
+    "Stick, gaz et frein trop vifs ou trop mous ? Leur douceur se règle dans l'onglet Commandes, partie Manette.",
   ] },
   { titre: "Régulateur et conduite autonome", actions: ["regul", "autonome"], texte: [
     "Les boutons n'apparaissent que sur les véhicules équipés. Freiner coupe le régulateur ; accélérer le dépasse sans le couper.",

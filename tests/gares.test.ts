@@ -67,3 +67,13 @@ test("ombres : soleil haut, l'ombre des camions, bus, fourgons et camping-cars e
   TYPES.forEach((t, i) => { if (t.fiche || t.deux) return; const a = trouOmbre(new ModeleUsager(i, 0).racine); assert.ok(a < 0.06, `${t.nom} : ${a.toFixed(2)} m² de jour dans l'ombre`); });
   for (const id of ["citybus", "carscolaire", "pastille"]) assert.ok(trouOmbre(new ModeleVoiture(new Voiture(voitureParId(id))).racine) < 0.06, id);
 });
+
+test("ombres : le plancher reste plein à l'ombre, même vitres et panneaux perdus", () => {
+  const plein = (racine: import("three").Object3D, larg: number, long: number, z0: number, nom: string) => { for (const [e, u] of [[0.05, 0.05], [1.2, 0.3], [-0.9, -0.9]]) { const a = trouOmbre(racine, e, u, 0.06, { larg: larg * 0.8, long: long * 0.875, y: 0.3, z0 }); assert.ok(a < 0.03, `${nom} : ${a.toFixed(2)} m² de jour`); } };
+  TYPES.forEach((t, i) => { if (!t.deux && !t.lourd) plein(new ModeleUsager(i, 0).racine, t.l, t.L, 0, t.nom); });
+  for (const id of ["gti7", "brise", "gt3rs"]) {
+    const v = new Voiture(voitureParId(id)), m = new ModeleVoiture(v); v.y = v.fiche.cgHauteur; m.suivre(v, false, false);
+    const sol = m.racine.getObjectByName("plancher d'ombre")!; m.racine.traverse((o) => { if ((o as import("three").Mesh).isMesh && o !== sol) o.visible = false; }); // le pire : plus une tôle
+    plein(m.racine, v.gabarit.demiLargeur * 2, v.gabarit.demiLongueur * 2, sol.parent!.position.z, id);
+  }
+});

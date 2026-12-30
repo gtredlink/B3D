@@ -55,6 +55,12 @@ OMBRE_VITRE.onBeforeCompile = (s) => {
   s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vPlein;\nvoid main() {\n  if (vPlein < 0.05) discard;");
 };
 /** Sans elle, le soleil traverse l'habitacle et l'ombre au sol est creuse au milieu. */
+const PLANCHER = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), PLANCHER_OMBRE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
+PLANCHER.userData.partage = true;
+/** Plancher plein, invisible : il ne sert qu'à l'ombre, que les passages de roue et les bas de caisse laisseraient trouée. Même règle pour toute voiture ; `etroit` : ailes séparées de la caisse. */
+export function plancherOmbre(largeur: number, longueur: number, etroit = false): THREE.Mesh {
+  const m = new THREE.Mesh(PLANCHER, PLANCHER_OMBRE); m.name = "plancher d'ombre"; m.scale.set(largeur * (etroit ? 0.5 : 0.84), 1, longueur * 0.9); m.position.y = 0.3; m.castShadow = true; m.receiveShadow = false; return m;
+}
 export function ombrerVitre(m: THREE.Mesh) { m.castShadow = true; m.customDepthMaterial = OMBRE_VITRE; }
 
 /** Feux arrière : sombres au repos, vifs au freinage ; la nuit relève le repos (feux de position). */

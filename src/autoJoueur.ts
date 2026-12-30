@@ -14,7 +14,7 @@ import { FlammesEchappement } from "./flammes.ts";
 import { equipementDe } from "./livrees.ts";
 import { Gyrophares } from "./gyrophares.ts";
 import { petaradesDe } from "./petarades.ts";
-import { AIGUILLE, AIGUILLE_JAUNE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux, ombrerVitre } from "./autoMatieres.ts";
+import { AIGUILLE, AIGUILLE_JAUNE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, plancherOmbre, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux, ombrerVitre } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
 import { typeVerre, type EtatDegats, type EtatVitres } from "./degats.ts";
 import { electroniqueDe } from "./physique/equipements.ts";
@@ -135,7 +135,7 @@ export class ModeleVoiture {
     const ca = this.caisse = assembler({ id: f.id, carrosserie: vis.carrosserie, signature: vis.signature, L: f.longueur, l: f.largeur, h: vis.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique, moteur: f.architecture }, vis.couleur, 1, { bandes: vis.bandes, aileron: vis.aileron, taxi: vis.taxi, service: vis.service });
     const g = (this.geo = geometries(ca.so)), t = ca.t;
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D = this.corpsGroupe, ombre = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = ombre; o.receiveShadow = ombre; p.add(o); return o; };
-    this.corpsMesh = maille(g.opaque, OPAQUE);
+    this.corpsMesh = maille(g.opaque, OPAQUE); this.corpsGroupe.add(plancherOmbre(v.gabarit.demiLargeur * 2, v.gabarit.demiLongueur * 2, t.corps === "barquette"));
     maille(g.opaque, ENVERS, this.corpsGroupe, false);
     if (g.verre) { this.verre = maille(g.verre, VERRE, this.corpsGroupe, false); this.verre.renderOrder = 2; ombrerVitre(this.verre); }
     if (g.feu) this.feux = maille(g.feu, FEU, this.corpsGroupe, false);

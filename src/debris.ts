@@ -3,6 +3,7 @@
  * de quelques centimètres, quelques vraies pièces (capot, bouclier, aile, rétroviseur, roue) et des étincelles.
  */
 import * as THREE from "three";
+import { dansEau, FLOTTEURS } from "./eau.ts";
 import { contactRond, contactSegment, heurter, type Contact2D, type Corps } from "./physique/collisions.ts";
 
 type Hauteur = (x: number, z: number) => number;
@@ -58,6 +59,7 @@ interface Piece {
   masse: number; rayon: number;
   /** Secondes avant de pouvoir heurter : le temps de quitter la caisse dont elle vient. */
   neuve: number;
+  mouille?: boolean;
 }
 /** Choc d'un véhicule contre une pièce au sol. */
 export interface ChocDebris { vn: number; masse: number; x: number; y: number; z: number; nom: string }
@@ -65,6 +67,9 @@ export interface ChocDebris { vn: number; masse: number; x: number; y: number; z
 const CORPS_DEBRIS: Record<string, [number, number]> = { capot: [16, 0.5], aile: [6, 0.26], bouclier: [7, 0.42], garniture: [1.2, 0.18], retro: [1.5, 0.1], roue: [21, 0.33], moteur: [140, 0.38], coffre: [14, 0.45] };
 interface Grain { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rx: number; ry: number; dr: number; vie: number; pose: boolean }
 
+/** Vrai au-dessus de la mer (surface à y = 0). */
+export type Mer = (x: number, z: number) => boolean;
+const V = { x: 0, y: 0, z: 0 };
 /** Petits éclats instanciés : un seul appel de dessin par famille, quel que soit leur nombre. */
 class Nuage {
   mesh: THREE.InstancedMesh;
@@ -86,7 +91,7 @@ class Nuage {
     this.mesh.setColorAt(i, couleur); if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.mesh.visible = true;
   }
-  avancer(dt: number, sol: Hauteur) {
+  avancer(dt: number, sol: Hauteur, eau: Mer) {
     if (!this.mesh.visible) return;
     let vivants = 0;
     this.grains.forEach((g, i) => {
@@ -95,11 +100,12 @@ class Nuage {
       if (g.pose && g.vie > 1) return;
       if (!g.pose) {
         g.vy -= 9.81 * dt; const f = Math.exp(-0.5 * dt); g.vx *= f; g.vz *= f;
+        const noye = g.y < 0 && eau(g.x, g.z); if (noye) { V.x = g.vx; V.y = g.vy; V.z = g.vz; dansEau(V, g.y, FLOTTEURS.eclat, dt); g.vx = V.x; g.vy = V.y; g.vz = V.z; g.dr *= Math.exp(-3 * dt); }
         g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt; g.rx += g.dr * dt; g.ry += g.dr * 0.7 * dt;
         const h = sol(g.x, g.z) + g.t * 0.35;
         if (g.y <= h) {
           g.y = h;
-          if (g.vy < -0.7) { g.vy *= -this.rebond; g.vx *= 0.6; g.vz *= 0.6; g.dr *= 0.6; } else { g.pose = true; g.rx = alea(-0.2, 0.2); }
+          if (g.vy < -0.7 && !noye) { g.vy *= -this.rebond; g.vx *= 0.6; g.vz *= 0.6; g.dr *= 0.6; } else { g.pose = true; g.rx = alea(-0.2, 0.2); }
         }
       }
       const e = g.vie <= 0 ? 0 : Math.min(1, g.vie) * g.t;
@@ -128,7 +134,7 @@ class Etincelles {
     this.p[j] = x; this.p[j + 1] = y; this.p[j + 2] = z; this.v[j] = vx; this.v[j + 1] = vy; this.v[j + 2] = vz; this.vie[i] = vie;
     this.actif = this.lignes.visible = true;
   }
-  avancer(dt: number, sol: Hauteur) {
+  avancer(dt: number, sol: Hauteur, eau: Mer) {
     if (!this.actif) return;
     const P = this.pos.array as Float32Array, C = this.col.array as Float32Array; let n = 0;
     for (let i = 0; i < this.n; i++) {
@@ -136,6 +142,7 @@ class Etincelles {
       if (this.vie[i] > 0) {
         n++; this.vie[i] -= dt; this.v[j + 1] -= 9.81 * dt;
         for (let a = 0; a < 3; a++) this.p[j + a] += this.v[j + a] * dt;
+        if (this.p[j + 1] < 0 && eau(this.p[j], this.p[j + 2])) this.vie[i] = 0; // éteinte
         if (this.v[j + 1] < 0) { const h = sol(this.p[j], this.p[j + 2]) + 0.02; if (this.p[j + 1] < h) { this.p[j + 1] = h; this.v[j + 1] *= -0.45; } }
       }
       const e = Math.max(0, Math.min(1, this.vie[i] * 2.5));
@@ -153,6 +160,8 @@ const MAX_PIECES = 30;
 const VIE_PIECE = [90, 120] as const;
 
 export class SystemeDebris {
+  /** Une pièce vient de percer la surface de la mer. */
+  plouf?: (x: number, z: number, vChute: number, rayon: number) => void;
   /** En qualité « fluide », la moitié des éclats de verre sont émis. */
   fluide = false;
   private scene: THREE.Scene;
@@ -337,8 +346,8 @@ export class SystemeDebris {
     return pire;
   }
 
-  avancer(dt: number, hauteurSol: Hauteur) {
-    this.verre.avancer(dt, hauteurSol); this.eclats.avancer(dt, hauteurSol); this.feu.avancer(dt, hauteurSol);
+  avancer(dt: number, hauteurSol: Hauteur, eau: Mer = () => false) {
+    this.verre.avancer(dt, hauteurSol, eau); this.eclats.avancer(dt, hauteurSol, eau); this.feu.avancer(dt, hauteurSol, eau);
     for (const p of [...this.pool]) {
       if (p.vie <= 0) continue;
       p.vie -= dt; p.neuve -= dt;
@@ -349,8 +358,20 @@ export class SystemeDebris {
       if (p.pose) continue;
       p.v.y -= 9.81 * dt;
       if (p.genre === "plat") p.v.multiplyScalar(Math.exp(-0.25 * dt));
+      // Dans l'eau : ce qui flotte remonte, le reste coule sans se presser et se pose au fond sans rebondir.
+      const nage = p.genre === "roue" ? FLOTTEURS.roue : p.genre === "mat" ? FLOTTEURS.mat : p.masse > 60 ? FLOTTEURS.moteur : FLOTTEURS.plat, noye = o.y < nage.rayon && eau(o.x, o.z);
+      if (noye) {
+        if (!p.mouille) { p.mouille = true; this.plouf?.(o.x, o.z, -p.v.y, p.rayon); }
+        dansEau(p.v, o.y, nage, dt); p.w.multiplyScalar(Math.exp(-2.5 * dt));
+      } else p.mouille = false;
       o.addScaledVector(p.v, dt);
       const sol = hauteurSol(o.x, o.z), touche = o.y <= sol + p.hauteur, vh = Math.hypot(p.v.x, p.v.z);
+      if (noye) {
+        if (p.genre === "roue") { p.penche = Math.min(1.5, p.penche + 0.9 * dt); p.objet.rotation.z = p.penche; } // elle se met à plat et dérive
+        else { const w = p.w.length(); if (w > 1e-3) p.objet.quaternion.premultiply(this.q.setFromAxisAngle(this.n.copy(p.w).divideScalar(w), w * dt)); }
+        if (touche) { o.y = sol + p.hauteur; p.v.set(p.v.x * Math.exp(-6 * dt), Math.max(0, p.v.y), p.v.z * Math.exp(-6 * dt)); if (p.genre !== "roue" && Math.hypot(p.v.x, p.v.z) < 0.1) p.pose = true; }
+        continue;
+      }
       if (p.genre === "roue") {
         // Une roue libre roule longtemps, zigzague, puis se couche.
         p.objet.rotation.x -= (vh / 0.34) * dt;

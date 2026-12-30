@@ -1,3 +1,4 @@
+import { FREINS_MESURES } from "./freinsMotos.ts";
 import type { Famille } from "./familles.ts";
 import { baptiser } from "./marques.ts";
 import type { FichePneu } from "./physique/pneu.ts";
@@ -422,6 +423,7 @@ export const MOTOS: readonly FicheMoto[] = [
   ...motosDerivees({ MONO125, SUPERMOTARD, MONO500: RETRO, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, GT, MOTO_ELEC }),
 ];
 
+for (const f of MOTOS) if (FREINS_MESURES[f.id]) (f as { freinAvant: number }).freinAvant = Math.round(f.freinAvant * FREINS_MESURES[f.id]);
 baptiser("moto", MOTOS);
 
 export const motoParId = (id: string): FicheMoto => MOTOS.find((m) => m.id === id) ?? ROADSTER;

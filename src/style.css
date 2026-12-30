@@ -971,3 +971,9 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .aide-touches kbd { font: inherit; font-weight: 700; padding: .1rem .5rem; border-radius: 6px; background: var(--pale); }
 .aide-touches .aide-pad { background: #245ca0; color: #fff; }
 @media (max-width: 640px) and (orientation: portrait) { #menu .onglets { grid-template-columns: repeat(4, 1fr); } #menu .onglets button { font-size: .74rem; padding: .4rem .1rem; white-space: normal; } }
+
+#aides select.cran { margin-left: auto; min-width: 5.5em; min-height: 32px; }
+#rep-courbes { width: 100%; max-width: 320px; margin: 4px 0; } #rep-courbes rect { fill: none; stroke: currentColor; opacity: 0.25; } #rep-courbes path { fill: none; stroke: var(--bleu); stroke-width: 2.2; } #rep-courbes text { fill: currentColor; font-size: 9px; text-anchor: middle; opacity: 0.8; }
+
+.diagnostic ol { margin: .2rem 0 .5rem; padding-left: 1.3rem; }
+#voyants .diag-pastille { pointer-events: auto; padding: .3rem .6rem; border: 0; border-radius: 6px; background: #8c1f1f; color: #fff; font: 700 .78rem system-ui, sans-serif; min-height: 30px; }

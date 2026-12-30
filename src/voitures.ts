@@ -387,8 +387,14 @@ export const VOITURES: readonly FicheVoiture[] = [
 /** Ce que vendent et exposent les concessions : les véhicules de secours et les autobus se prennent au garage, jamais en vitrine. */
 export const VOITURES_EN_VENTE: readonly FicheVoiture[] = VOITURES.filter((f) => !f.secours && !f.bus);
 
+/**
+ * Les inerties des fiches venaient d'une règle trop légère : 0,84 m·a·b en lacet, quand les mesures publiées (Heydinger et al., SAE 1999-01-1336, moyennes par
+ * catégorie) donnent 1,03 à 1,05 en comptant toute la masse. Même correction pour toutes ; autobus et camions, calculés à part, sont déjà dans les mesures.
+ */
+const INERTIE = { lacet: 1.18, tangage: 1.18, roulis: 1.08 };
 for (const f of VOITURES) {
   regler(f, REGLAGES[f.id]);
+  if (f.masse <= 3600) { f.inertieLacet = Math.round(f.inertieLacet * INERTIE.lacet); f.inertieTangage = Math.round(f.inertieTangage * INERTIE.tangage); f.inertieRoulis = Math.round(f.inertieRoulis * INERTIE.roulis); }
   const p = PNEUS[f.id]; if (p) { f.pneuAvant = { ...f.pneuAvant, largeur: p[0], gomme: p[2] }; f.pneuArriere = { ...f.pneuArriere, largeur: p[1], gomme: p[2] }; }
   // Une propulsion se règle avec la barre arrière : l'avant intérieur reste posé et le train avant mord mieux. Franchement sur des pneus de piste, à peine ailleurs.
   if (f.transmission === "propulsion" && !f.kart && !f.bus && !f.secours) { const k = f.pneuAvant.gomme === "semi" ? 0.5 : 0.2; f.barreAvant = Math.round(f.barreAvant * (1 - k)); f.barreArriere = Math.round(f.barreArriere * (1 + k)); }

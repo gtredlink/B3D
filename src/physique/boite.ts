@@ -55,8 +55,8 @@ export class BoiteAuto {
 
   /** Réponse de la pédale : douce en éco, vive en sport, pleine puissance au plancher dans tous les cas. */
   /** Enfoncement qui donne cette part de la poussée, quel que soit le mode : une aide dose la poussée, pas la pédale. */
-  static enfoncement(part: number, mode: ModeBoite) { return part <= 0 ? 0 : mode === "eco" ? part ** (1 / 1.35) : mode === "sport" ? part ** (1 / 0.75) : part; }
-  static pedale(gaz: number, mode: ModeBoite) { return mode === "eco" ? gaz ** 1.35 : mode === "sport" ? gaz ** 0.75 : gaz; }
+  static enfoncement(part: number, mode: ModeBoite) { return part <= 0 ? 0 : mode === "eco" ? part ** (1 / 1.35) : mode === "sport" ? part ** (1 / 0.85) : part; }
+  static pedale(gaz: number, mode: ModeBoite) { return mode === "eco" ? gaz ** 1.35 : mode === "sport" ? gaz ** 0.85 : gaz; }
 
   choisir(e: EtatBoite, m: Moteur, mode: ModeBoite, dt: number): -1 | 0 | 1 {
     const loi = mode === "route" && !m.montee ? ROUTE_MOTO : LOIS[mode], n = m.rapports.length;
@@ -89,7 +89,7 @@ export class BoiteAuto {
     // Au freinage, on descend les rapports pour le frein moteur et la relance ; en descente aussi.
     if (e.frein > 0.15) bas = Math.max(bas, part(AU_FREIN[m.montee ? "voiture" : "moto"][mode] * lisse(0.1, 0.7, e.frein)));
     // Sport : dès le lever de pied, on rétrograde tôt pour garder le moteur dans les tours. Il ne remonte pas tant que le pied est levé.
-    if (mode === "sport" && e.gaz < 0.1) bas = Math.max(bas, part(0.5));
+    if (mode === "sport" && e.gaz < 0.05) bas = Math.max(bas, part(0.5));
     const descend = pente < -0.035 && e.gaz < 0.1;
     if (descend && e.accel > 0.15) bas = Math.max(bas, part(mode === "sport" ? 0.55 : 0.3));
 
@@ -103,7 +103,7 @@ export class BoiteAuto {
       if (apres > sobre && !e.patine && this.depuis > 1.5 && (e.gaz * table(m.couple, t) * e.demult(r)) / e.demult(r + 1) < (m.typeSon === "diesel" ? 0.52 : 0.62) * table(m.couple, apres)) return this.noter(1);
     }
     if (r < n && !e.patine) {
-      const virage = Math.abs(e.accelLat) > (mode === "sport" ? 4 : 5.5), leve = mode === "sport" && e.gaz < 0.1;
+      const virage = Math.abs(e.accelLat) > (mode === "sport" ? 4 : 5.5), leve = mode === "sport" && e.gaz < 0.05;
       const apres = vers(r + 1);
       // Pied tout juste levé, ou retenue en descente : on garde le rapport.
       const retient = (this.pied - e.gaz > 0.3 || descend) && t < part(0.9);

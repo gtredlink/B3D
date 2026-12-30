@@ -39,7 +39,8 @@ test("manette : gâchettes progressives, stick précis au centre et plein en but
   const g = { ...pad(), buttons: Array.from({ length: 17 }, (_, i) => ({ value: i === 7 ? 0.3 : 0, pressed: i === 7 })) } as unknown as Gamepad;
   assert.equal(normaliser(g).boutons[7], 0.3);
   assert.equal(doserFrein(0.03), 0); assert.equal(doserFrein(1), 1);
-  assert.ok(doserFrein(0.75) < 0.5 && doserFrein(0.9) < 0.75, "le frein ne bloque qu'en fin de course");
+  assert.ok(doserFrein(0.5) < 0.4 && doserFrein(0.75) < 0.72, "le frein se dose sur toute la course");
+  for (const f of [doserFrein, doserGachette]) assert.ok(f(0.95) - f(0.85) < 0.14, "pas de marche en fin de course, là où les pneus arrivent à leur limite");
   for (let v = 0.05; v < 1; v += 0.05) assert.ok(doserFrein(v + 0.05) >= doserFrein(v));
   assert.equal(doserGachette(0.03), 0); assert.equal(doserGachette(1), 1);
   assert.ok(doserGachette(0.3) > 0.1 && doserGachette(0.3) < 0.3 && doserGachette(0.7) > doserGachette(0.4));

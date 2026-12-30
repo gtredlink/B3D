@@ -61,15 +61,15 @@ const PROFILS: Record<string, Profil> = {
     cuvettes: [{ s0: 12035, s1: 12215, cote: -1, d0: 1.5, d1: 5.2 }, { s0: 16985, s1: 17078, cote: -1, d0: 1.5, d1: 4 }],
     aires: [{ genre: "station", s: 18978, cote: 1, nom: "Station de la Sortie" }, { genre: "garage", s: 19085, cote: 1, nom: "Stands" }],
   },
-  // Circuit du Vermandois (tracé complet 2014 près de Saint-Quentin, sens horaire)
+  // Circuit du Vermandois (tracé de 2 400 m, celui des journées de roulage : tout droit au Pif Paf, sans la partie sinueuse ; sens horaire)
   vermandois: {
     id: "vermandois", nom: "Circuit du Vermandois", sortie: "public/cartes/vermandois", zone: 31, e0: 513, n0: 5509, cote: 4, marge: 800, sigma: 5,
     sources: SOURCES_IGN,
     bbox: [49.736, 3.184, 49.764, 3.228], dalles: [513, 516, 5509, 5512],
     assembler: (_osm, voies, enXZ) => {
-      const wM = voies.get(157894444)!, wL = voies.get(454727244)!, wC = voies.get(454727245)!;
-      const i84 = wM.nodes!.indexOf(wC.nodes!.at(-1)!), iL2 = wL.nodes!.indexOf(wC.nodes![0]), i93 = wM.nodes!.indexOf(wL.nodes!.at(-1)!);
-      const geo = [...wM.geometry!.slice(0, i84), ...[...wC.geometry!].reverse().slice(0, -1), ...wL.geometry!.slice(iL2, -1), ...wM.geometry!.slice(i93, -1)];
+      const wM = voies.get(157894444)!, wL = voies.get(454727244)!;
+      const i0 = wM.nodes!.indexOf(wL.nodes![0]), i1 = wM.nodes!.indexOf(wL.nodes!.at(-1)!); if (i0 < 0 || i1 < i0) throw new Error(`raccords introuvables ${i0} ${i1}`);
+      const geo = [...wM.geometry!.slice(0, i0), ...wL.geometry!.slice(0, -1), ...wM.geometry!.slice(i1, -1)];
       return enBrut(enXZ(geo), 9);
     },
     demi: (k) => 4.5 + 0.5 * lisse(0.006, 0.02, Math.abs(k)),

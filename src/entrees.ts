@@ -1,5 +1,5 @@
 /** Clavier, manette et mobile (accéléromètre + tactile), vers les commandes du véhicule. */
-import { calmerDirection, ChoixManette, doserFrein, doserTouche, doserGachette, doserStick, GestesMenu, mainStick, poidsStick, tirerStick, type Geste, type Manette } from "./manette.ts";
+import { calmerDirection, ChoixManette, doserFrein, doserTouche, doserGachette, doserStick, GestesMenu, lireReponse, mainStick, poidsStick, REPONSE_CONSEILLEE, tirerStick, type Geste, type Reponse, type Manette } from "./manette.ts";
 import { ControleMobile } from "./mobile.ts";
 import { borne } from "./physique/maths.ts";
 import type { Commandes } from "./physique/vehicule.ts";
@@ -9,7 +9,7 @@ export const ACTIONS = {
   monter: "Rapport supérieur", descendre: "Rapport inférieur", embrayage: "Embrayage", avance: "Poids vers l'avant (stoppie)", recule: "Poids vers l'arrière (wheeling)",
   vehicule: "Moto ou voiture", camera: "Changer de vue", recentrer: "Recentrer la vue", boite: "Boîte : éco, route, sport, manuelle ; mode d'une hybride", retenue: "Récupération ou position B (hybride, électrique)", pedale: "Conduite à une pédale (électrique), ou batterie et essence (hybride rechargeable)",
   regul: "Régulateur : tenir l'allure, couper", regulMoins: "Régulateur : moins vite (tenu : 1 km/h)", regulPlus: "Régulateur : plus vite (tenu : 1 km/h)", regulReprise: "Régulateur : reprendre la vitesse", regulEcart: "Régulateur adaptatif : distance", voie: "Maintien de voie : activer, couper", autonome: "Conduite autonome supervisée : activer, couper",
-  carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", recommencer: "Recommencer le tour (circuit)", secours: "Gyrophares et deux-tons, ou lance à incendie", gyro: "Gyrophares seuls", bloquer: "Bloquer la circulation (secours, à l'arrêt)", phares: "Pleins phares (la nuit)", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", pleinEcran: "Plein écran", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", courrier: "Courrier : amendes à régler", menu: "Réglages",
+  carte: "Grande carte", garage: "Ouvrir le garage", livraisons: "Missions de livraison", repartir: "Repartir", recommencer: "Recommencer le tour (circuit)", secours: "Gyrophares et deux-tons, ou lance à incendie", gyro: "Gyrophares seuls", bloquer: "Bloquer la circulation (secours, à l'arrêt)", phares: "Pleins phares (la nuit)", heure: "Heure : jour, soir, nuit, cycle", pluie: "Pluie", pleinEcran: "Plein écran", marquer: "Diagnostic : marquer cet instant", style: "Qualité d'image", son: "Couper le son", mesures: "Mesures", courrier: "Courrier : amendes à régler", menu: "Réglages",
 } as const;
 export type Action = keyof typeof ACTIONS;
 
@@ -17,16 +17,16 @@ export type Action = keyof typeof ACTIONS;
 export const DEFAUT: Record<Action, string[]> = {
   gaz: ["ArrowUp", "KeyW"], frein: ["ArrowDown", "KeyS"], freinAr: ["Space"], gauche: ["ArrowLeft", "KeyA"], droite: ["ArrowRight", "KeyD"],
   monter: ["KeyE"], descendre: ["KeyQ"], embrayage: ["ShiftLeft"], avance: ["KeyF", "KeyI"], recule: ["KeyR", "KeyK"],
-  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], retenue: ["Digit1"], pedale: ["Digit2"], regul: ["Digit4"], regulMoins: ["Digit5"], regulPlus: ["Digit6"], regulReprise: ["Digit7"], regulEcart: ["Digit8"], voie: ["Period"], autonome: ["KeyZ"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], recommencer: ["KeyY"], pluie: ["KeyO"], secours: ["Digit3"], gyro: ["Digit9"], bloquer: ["Digit0"], phares: ["KeyX"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], courrier: ["Comma"], menu: ["Escape"],
+  vehicule: ["KeyV"], camera: ["KeyC"], recentrer: ["KeyH"], boite: ["KeyB"], retenue: ["Digit1"], pedale: ["Digit2"], regul: ["Digit4"], regulMoins: ["Digit5"], regulPlus: ["Digit6"], regulReprise: ["Digit7"], regulEcart: ["Digit8"], voie: ["Period"], autonome: ["KeyZ"], marquer: ["F8"], carte: ["KeyM", "Semicolon"], garage: ["KeyG"], livraisons: ["KeyL"], repartir: ["Backspace"], recommencer: ["KeyY"], pluie: ["KeyO"], secours: ["Digit3"], gyro: ["Digit9"], bloquer: ["Digit0"], phares: ["KeyX"], heure: ["KeyJ"], pleinEcran: ["KeyU"], style: ["KeyP"], son: ["KeyN"], mesures: ["KeyT"], courrier: ["Comma"], menu: ["Escape"],
 };
 const BOUTONS: Partial<Record<Action, number>> = { freinAr: 0, embrayage: 1, repartir: 2, camera: 3, descendre: 4, monter: 5, carte: 8, menu: 9, boite: 10, recentrer: 11, livraisons: 12, garage: 13, vehicule: 14, phares: 15 };
 /** Bouton de la grande carte tenu : la croix et X commandent le régulateur. Relâché sans rien d'autre, il ouvre la carte. */
-const AVEC_CARTE: Partial<Record<Action, number>> = { regul: 2, regulPlus: 12, regulMoins: 13, regulReprise: 14, regulEcart: 15, voie: 3, autonome: 11 };
+const AVEC_CARTE: Partial<Record<Action, number>> = { regul: 2, regulPlus: 12, regulMoins: 13, regulReprise: 14, regulEcart: 15, voie: 3, autonome: 11, marquer: 1 };
 const NOMS_PAD = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Vue", "Menu", "L3", "R3", "✛ ↑", "✛ ↓", "✛ ←", "✛ →"];
 /** Bouton de manette d'une action, vide si elle n'en a pas. */
 export const nomManette = (a: Action) => (BOUTONS[a] !== undefined ? NOMS_PAD[BOUTONS[a]] : AVEC_CARTE[a] !== undefined ? `Vue + ${NOMS_PAD[AVEC_CARTE[a]]}` : "");
 const CLE = "b3d.touches";
-const CLE_STICK = "b3d.stick.1";
+const CLE_STICK = "b3d.stick.1", CLE_REPONSE = "b3d.reponse.1";
 
 /** Touches relues. Une action apparue depuis ne reprend pas une touche que le joueur avait donnée à une autre. */
 export function lireTouches(lu: unknown): Record<Action, string[]> {
@@ -102,9 +102,9 @@ export class Entrees {
   /** Sens du bouton + ou − du régulateur tenu en ce moment, au clavier ou à la manette. */
   get sensRegul() { return this.tenu("regulPlus") - this.tenu("regulMoins") || this.padRegul; }
 
-  /** Sensibilité du stick de direction, 0,5 à 1,6. */
-  sensStick = (() => { try { return borne(Number(localStorage.getItem(CLE_STICK)) || 1, 0.5, 1.6); } catch { return 1; } })();
-  reglerStick(v: number) { this.sensStick = borne(v, 0.5, 1.6); try { localStorage.setItem(CLE_STICK, String(this.sensStick)); } catch { /* stockage refusé */ } }
+  /** Courbes de réponse des commandes analogiques : stick, gaz et frein. */
+  reponse: Reponse = (() => { try { const l = JSON.parse(localStorage.getItem(CLE_REPONSE) ?? "null"); return lireReponse(l ?? { stick: Number(localStorage.getItem(CLE_STICK)) || 1 }); } catch { return { ...REPONSE_CONSEILLEE }; } })();
+  reglerReponse(r: Partial<Reponse>) { this.reponse = lireReponse({ ...this.reponse, ...r }); try { localStorage.setItem(CLE_REPONSE, JSON.stringify(this.reponse)); } catch { /* stockage refusé */ } }
 
   private pad(): Manette | null {
     try { return this.choix.lire(navigator.getGamepads?.() ?? []); } catch { return null; /* accès refusé par la page hôte */ }
@@ -145,14 +145,15 @@ export class Entrees {
     const mGaz = this.mobile.actif ? this.mobile.gaz : 0;
     const mFrein = this.mobile.actif ? this.mobile.frein : 0;
     const mFreinAr = this.mobile.actif ? this.mobile.freinAr : 0;
-    const gG = doserGachette(b(7)), gF = doserFrein(b(6));
-    c.gaz = analog(Math.max(gG, mGaz), this.tenu("gaz"), c.gaz, 2.6, 7);
+    const gG = doserGachette(b(7), this.reponse.gaz), gF = doserFrein(b(6), this.reponse.frein);
+    // Le pied met un sixième de seconde à enfoncer la pédale et la relâche plus vite : un sursaut du doigt ne fait pas décrocher les roues.
+    const dose = Math.max(gG, mGaz); c.gaz = dose > 0.02 ? vers(c.gaz, dose, 6, 14) : vers(c.gaz, this.tenu("gaz"), 2.6, 7);
     // La pression monte en un quart de seconde : le poids a le temps de passer sur l'avant, la roue ne se bloque pas d'un coup.
     c.freinAvant = gF > 0.01 || mFrein > 0.03 ? vers(c.freinAvant, Math.max(gF, mFrein * 0.94), 4, 16) : vers(c.freinAvant, frein && doserTouche(0.92, tenable?.[0] ?? null, this.freinTenu, voiture), 2.8, 16);
     c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, Math.min(tenable?.[1] ?? 1, Math.max(frein * 0.35, gF * 0.25, mFrein * 0.35))), 3, 20); // au relâchement, l'arrière se libère tout de suite
     c.freinMain = vers(c.freinMain, Math.max(fAr, b(0), mFreinAr), 6, 9);
     c.embrayage = Math.max(b(1), this.tenu("embrayage")) > 0.5 ? 1 : vers(c.embrayage, 0, 1, 6);
-    const x = doserStick(p?.axes[0] ?? 0, this.sensStick, u), [aller, retour] = mainStick(this.sensStick, u), k = this.tenu("droite") - this.tenu("gauche");
+    const x = doserStick(p?.axes[0] ?? 0, this.reponse.stick, u), [aller, retour] = mainStick(this.reponse.stick, u), k = this.tenu("droite") - this.tenu("gauche");
     // La main ne va pas d'une butée à l'autre en un éclair : le mouvement est lissé, plus vite au retour qu'à l'aller.
     if (x !== 0 || (p && this.auPad && k === 0 && Math.abs(c.direction) > 0.01)) c.direction = vers(c.direction, x, x > c.direction && x > 0 ? aller : retour, x < c.direction && x < 0 ? aller : retour);
     else if (k !== 0) c.direction = voiture ? vers(c.direction, k, 3.4, 3.4) : this.clavier(k, c.direction, dt);
@@ -176,11 +177,15 @@ export class Entrees {
   }
 
   private coup = 0;
-  /** Battement de l'antiblocage dans la manette : de petits coups séparés, à la cadence du système, au lieu d'un ronflement. */
-  battre(force: number, cadence: number, t: number) {
-    if (force < 0.05 || t - this.coup < 0.92 / cadence) return;
+  /** Adhérence rendue dans la manette (`retourManette.ts`) : gâchettes si elles vibrent, sinon le corps seul. Une aide bat par petits coups séparés, à sa cadence. */
+  sentir(r: { gauche: number; droite: number; fort: number; faible: number; cadence: number }, t: number) {
+    if (r.cadence ? t - this.coup < 0.92 / r.cadence : t - this.vibre < 0.09) return;
+    if (r.gauche + r.droite + r.fort + r.faible < 0.05) return;
     this.coup = this.vibre = t;
-    this.pad()?.source.vibrationActuator?.playEffect?.("dual-rumble", { duration: Math.round(450 / cadence), strongMagnitude: borne(0.15 + 0.35 * force, 0, 1), weakMagnitude: 0.1 * force }).catch(() => {});
+    const v = this.pad()?.source.vibrationActuator as (GamepadHapticActuator & { effects?: readonly string[] }) | undefined; if (!v?.playEffect) return;
+    const corps = { duration: r.cadence ? Math.round(450 / r.cadence) : 120, strongMagnitude: borne(r.fort, 0, 1), weakMagnitude: borne(r.faible, 0, 1) };
+    if (v.effects?.includes("trigger-rumble")) v.playEffect("trigger-rumble" as GamepadHapticEffectType, { ...corps, leftTrigger: borne(r.gauche, 0, 1), rightTrigger: borne(r.droite, 0, 1) } as GamepadEffectParameters).catch(() => {});
+    else v.playEffect("dual-rumble", corps).catch(() => {});
   }
 
   vibrer(fort: number, faible: number, t: number) {

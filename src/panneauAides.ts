@@ -3,6 +3,8 @@
  * Il lit et écrit les mêmes réglages que le menu (`Aides`), et se referme seul.
  */
 import { AIDES_EQUIPEMENT, type Aides } from "./physique/aides.ts";
+import { type AideCran, direCran } from "./physique/crans.ts";
+import { t } from "./langues.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 
 export type AidePanneau = "abs" | "antipatinage" | "cabrage" | "stabilite";
@@ -10,9 +12,9 @@ export type AidePanneau = "abs" | "antipatinage" | "cabrage" | "stabilite";
 export const FERMETURE_AIDES = 6000;
 
 /** Ce que le panneau montre pour ce véhicule : chaque aide, coupée ou non, et absente du modèle quand l'équipement d'origine est demandé. */
-export function etatAides(v: Vehicule, aides: Aides): { aide: AidePanneau; active: boolean; absente: boolean }[] {
+export function etatAides(v: Vehicule, aides: Aides): { aide: AidePanneau; active: boolean; absente: boolean; cran: string }[] {
   const liste: AidePanneau[] = v.genre === "moto" ? ["abs", "antipatinage", "cabrage"] : ["abs", "antipatinage", "stabilite"];
-  return liste.map((aide) => { const absente = aides.origine && !AIDES_EQUIPEMENT[aide]!(v); return { aide, absente, active: aides[aide] && !absente }; });
+  return liste.map((aide) => { const absente = aides.origine && !AIDES_EQUIPEMENT[aide]!(v); const active = aides[aide] && !absente; return { aide, absente, active, cran: active && aide !== "abs" ? direCran(aides, aide as AideCran, v.genre, v.fiche.id) : "" }; });
 }
 
 const svg = (dessin: string) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${dessin}</svg>`;
@@ -65,13 +67,13 @@ export class PanneauAides {
     const ici = performance.now();
     if (this.ouvert && (cache || ici > this.echeance)) this.ouvrir(false);
     const liste = etatAides(v, aides);
-    const etat = cache ? "-" : `${this.ouvert}|${liste.map((a) => `${a.aide}${+a.active}${+a.absente}`).join()}`;
+    const etat = cache ? "-" : `${this.ouvert}|${liste.map((a) => `${a.aide}${+a.active}${+a.absente}${a.cran}`).join()}`;
     if (etat !== this.etat) {
       this.etat = etat; this.place = 0; this.el.hidden = cache;
       this.el.classList.toggle("coupee", liste.some((a) => !a.active && !a.absente));
       for (const [nom, b] of Object.entries(this.boutons)) {
         const a = liste.find((x) => x.aide === nom); b.hidden = !this.ouvert || !a; if (!a) continue;
-        b.classList.toggle("absente", a.absente); b.setAttribute("aria-pressed", String(a.active)); b.setAttribute("aria-disabled", String(a.absente));
+        b.classList.toggle("absente", a.absente); b.querySelector("span")!.textContent = `${t(BOUTONS[a.aide].mot)}${a.cran ? ` ${t(a.cran)}` : ""}`; b.setAttribute("aria-pressed", String(a.active)); b.setAttribute("aria-disabled", String(a.absente));
       }
     }
     // La mini-carte et les lignes dessous changent sans prévenir : la place est revue deux fois par seconde.

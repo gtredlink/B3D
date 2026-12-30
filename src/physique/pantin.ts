@@ -4,6 +4,7 @@
  */
 import type { Obstacle } from "../chocs.ts";
 import { borne, G } from "./maths.ts";
+import { dansEau, FLOTTEURS } from "../eau.ts";
 
 export type P3 = [number, number, number];
 
@@ -53,6 +54,8 @@ export interface Milieu {
   sol: (x: number, z: number) => number;
   autour: (x: number, z: number) => readonly Obstacle[];
   boites: readonly Boite[];
+  /** Vrai au-dessus de la mer, dont la surface est à y = 0. */
+  eau?: (x: number, z: number) => boolean;
 }
 
 export class Pantin {
@@ -121,22 +124,26 @@ export class Pantin {
     const sols = new Float64Array(POINTS.length);
     for (let i = 0; i < POINTS.length; i++) sols[i] = m.sol(p[i * 3], p[i * 3 + 2]);
     const c = this.centre();
-    const obstacles = m.autour(c.x, c.z), boites = m.boites.filter((b) => Math.abs(b.x - c.x) < 9 && Math.abs(b.z - c.z) < 9);
+    const obstacles = m.autour(c.x, c.z), mouille = c.y < 1 && !!m.eau?.(c.x, c.z), boites = m.boites.filter((b) => Math.abs(b.x - c.x) < 9 && Math.abs(b.z - c.z) < 9);
     while (this.reste >= PAS_PANTIN) {
       this.reste -= PAS_PANTIN;
-      this.pas(sols, obstacles, boites);
+      this.pas(sols, obstacles, boites, mouille);
     }
     this.calme = this.vitesse() < 0.35 ? this.calme + dt : 0;
   }
 
-  private pas(sols: Float64Array, obstacles: readonly Obstacle[], boites: readonly Boite[]) {
-    const p = this.pos, q = this.prec, h = PAS_PANTIN, n = POINTS.length;
+  private pas(sols: Float64Array, obstacles: readonly Obstacle[], boites: readonly Boite[], mouille: boolean) {
+    const e = { x: 0, y: 0, z: 0 }, p = this.pos, q = this.prec, h = PAS_PANTIN, n = POINTS.length;
     for (let i = 0; i < n; i++) {
       const a = i * 3;
       const dx = p[a] - q[a], dy = p[a + 1] - q[a + 1], dz = p[a + 2] - q[a + 2];
       const f = 1 - Math.min(0.5, TRAINEE * Math.hypot(dx, dy, dz));
       q[a] = p[a]; q[a + 1] = p[a + 1]; q[a + 2] = p[a + 2];
       p[a] += dx * f; p[a + 1] += dy * f - G * h * h; p[a + 2] += dz * f;
+      if (mouille && p[a + 1] < FLOTTEURS.motard.rayon) { // la vitesse est l'écart entre deux positions
+        e.x = (p[a] - q[a]) / h; e.y = (p[a + 1] - q[a + 1]) / h; e.z = (p[a + 2] - q[a + 2]) / h; dansEau(e, p[a + 1], FLOTTEURS.motard, h);
+        p[a] = q[a] + e.x * h; p[a + 1] = q[a + 1] + e.y * h; p[a + 2] = q[a + 2] + e.z * h;
+      }
     }
     for (let it = 0; it < 8; it++) {
       for (let k = 0; k < BARRES.length; k++) this.tendre(BARRES[k][0], BARRES[k][1], this.longueurs[k], false);

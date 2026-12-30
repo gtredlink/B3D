@@ -314,7 +314,7 @@ const MODELES: readonly Modele[] = [
     plus: {
       appuiAero: 0, empattement: 1.43, cgHauteur: 0.6, cgArriere: 0.7, angleColonne: 0.454, chasse: 0.107, rayonAvant: 0.317, rayonArriere: 0.327, angleMax: 0.86, vmaxBride: undefined,
       reservoir: 19, scx: 0.36, consoSpecifique: 290, freinMoteur: 0.9, freinAvant: 900, freinArriere: 380, coupleEmbrayage: 140,
-      ralenti: 1300, zoneRouge: 11000, rupteur: 11500, inertieMoteur: 0.016, primaire: 1.744, rapports: [2.857, 2.052, 1.652, 1.4, 1.227, 1.095], finale: 2.93,
+      ralenti: 1300, zoneRouge: 11000, rupteur: 11500, inertieMoteur: 0.013, primaire: 1.744, rapports: [2.857, 2.052, 1.652, 1.4, 1.227, 1.095], finale: 2.93,
       couple: [[0, 20], [2000, 36], [4000, 49], [6000, 60], [8000, 70], [9000, 70.5], [10500, 67], [11000, 61], [12000, 35]],
     } },
   { ref: "SPORTIVE", id: "albatros1100", nom: "Albatros 1100", categorie: "Youngtimer sportive", architecture: "4 cyl 1 052 cm³ air-huile", description: "1986 : la recette de la 750 en grand. 130 ch à air et huile, cinq rapports seulement tant le couple suffit, et plus de 260 km/h.", ch: 130, masse: 224, grip: 0.92,

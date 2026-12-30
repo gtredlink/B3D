@@ -270,7 +270,8 @@ test("aide coupée : frein arrière ou rapport supérieur reposent la roue ; en 
     const e = doser(ROADSTER, aides, 0, (c, w, t) => {
       if (t < 3) return c + 0.3 * w < eq - 0.25 ? 1 : 0.15;
       return geste === "rapport" ? 0.3 : 0;
-    }, 5, (m, t) => { if (t >= 3 && !fait) { fait = true; assert.ok(m.tangage > 0.25, `${geste} : roue à ${m.tangage.toFixed(2)} rad avant le geste`); if (geste === "rapport") m.changerRapport(1); } return { freinArriere: fait && geste === "frein" ? 0.6 : 0 }; });
+    }, 6, // embrayage lâché, la roue se pose en 2,5 s sur un filet de gaz
+      (m, t) => { if (t >= 3 && !fait) { fait = true; assert.ok(m.tangage > 0.25, `${geste} : roue à ${m.tangage.toFixed(2)} rad avant le geste`); if (geste === "rapport") m.changerRapport(1); } return { freinArriere: fait && geste === "frein" ? 0.6 : 0 }; });
     assert.ok(!e.m.chute && e.m.chargeAv > 0, `${geste} : ${e.m.tangage.toFixed(2)} rad ${e.m.raisonChute}`);
   }
   const retournees = MOTOS.filter((f, i) => i % 6 === 0 && /cabrage/.test(doser(f, NIVEAUX.simulation.aides, 3, () => 1, 6).m.raisonChute));

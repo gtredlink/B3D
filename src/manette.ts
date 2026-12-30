@@ -5,8 +5,15 @@ export interface Manette { id: string; standard: boolean; reconnue: boolean; axe
 // La valeur d'abord : le navigateur dit « enfoncé » dès 12 % de course, une gâchette deviendrait tout ou rien.
 const appui = (b: GamepadButton | undefined) => (b ? (b.value > 0 ? b.value : b.pressed ? 1 : 0) : 0);
 
-/** Course de gâchette vers dose de gaz ou de frein : petite zone morte, puis début doux et fond avant la butée. */
-export const doserGachette = (v: number) => (v < 0.05 ? 0 : Math.min(1, (v - 0.05) / 0.9) ** 1.35);
+/** Début doux et fin posée : un même geste du doigt change peu la dose aux deux bouts de la course, là où se jouent le filet de gaz et la limite du pneu. `p` : douceur du début. */
+const courbe = (x: number, p: number, d = 1) => { const c = 0.5 * x ** p + 0.5 * x * x * (3 - 2 * x); return d <= 1 ? x + (c - x) * d : c ** (1 + 0.7 * (d - 1)); };
+/** Progressivité choisie par le joueur : 0 proportionnelle au doigt, 1 conseillée, 2 très douce au début. */
+export interface Reponse { gaz: number; frein: number; stick: number }
+export const REPONSE_CONSEILLEE: Readonly<Reponse> = { gaz: 1, frein: 1, stick: 1 };
+/** Garde des valeurs utilisables, quoi que contienne le stockage. */
+export const lireReponse = (o: unknown): Reponse => { const r = (o ?? {}) as Partial<Record<keyof Reponse, unknown>>, n = (x: unknown, a: number, b: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : 1); return { gaz: n(r.gaz, 0, 2), frein: n(r.frein, 0, 2), stick: n(r.stick, 0.5, 1.6) }; };
+/** Course de gâchette vers dose de gaz : petite zone morte, puis début doux, fond avant la butée. */
+export const doserGachette = (v: number, d = 1) => (v < 0.05 ? 0 : courbe(Math.min(1, (v - 0.05) / 0.9), 1.6, d));
 /** Part d'assagissement de la direction selon l'allure (m/s) : 0 jusqu'à 25 km/h, 1 dès 130. Une vraie direction s'alourdit et une moto résiste par l'effet de ses roues ; un stick, non. */
 export const assagir = (u: number) => { const t = Math.min(1, Math.max(0, (Math.abs(u) - 7) / 29)); return t * t * (3 - 2 * t); };
 /**
@@ -18,14 +25,14 @@ export const doserStick = (v: number, sens = 1, u = 0) => { const x = Math.min(1
 export const calmerDirection = (x: number, u: number) => Math.sign(x) * Math.abs(x) ** (1 + 0.3 * assagir(u));
 /** Vitesse de la main (1/s) vers le braquage puis au retour, à la manette. */
 export const mainStick = (sens: number, u: number): [number, number] => [(3.6 + 2 * sens) * (1 - 0.4 * assagir(u)), 7 * (1 - 0.15 * assagir(u))];
-/** Gâchette de frein : les quatre cinquièmes de la course dosent un freinage appuyé, seule la fin de course atteint la limite des pneus. */
 /**
  * Frein au clavier sur un modèle sans antiblocage : la touche est tout ou rien, la main ne l'est pas. Elle va au plus fort de ce qui tient sans bloquer (`tenable`),
  * puis, en voiture, se crispe si l'on insiste plus d'une seconde et demie : les roues finissent par bloquer. Relâcher un instant suffit à les libérer.
  */
 export const doserTouche = (plein: number, tenable: number | null, tenue: number, voiture: boolean) =>
   tenable === null ? plein : Math.min(plein, tenable + (voiture ? Math.max(0, tenue - 1.5) * 0.5 : 0));
-export const doserFrein = (v: number) => { const t = v < 0.05 ? 0 : Math.min(1, (v - 0.05) / 0.93); return 0.6 * t ** 1.25 + 0.4 * t ** 8; };
+/** Gâchette de frein : pression progressive, sans marche en fin de course, là où les pneus arrivent à leur limite. */
+export const doserFrein = (v: number, d = 1) => (v < 0.05 ? 0 : courbe(Math.min(1, (v - 0.05) / 0.93), 2.2, d));
 const gachette = (v: number | undefined) => ((v ?? -1) + 1) / 2;
 
 /** Stick tiré vers soi : rien avant les trois quarts de la course, puis l'effort monte jusqu'à la butée. */
