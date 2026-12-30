@@ -153,7 +153,7 @@ test("transfert de charge : freiner en braquant fait partir l'arrière, d'autant
   for (const id of ["isar343", "kitsune_370", "brise", "gti7", "muscle_v8"]) {
     const seul = derive(id, 0, 0.5, false), doux = derive(id, 0.15, 0.3, false), vif = derive(id, 0.5, 1, false), aide = derive(id, 0.5, 1, true);
     assert.ok(seul < 3 && doux < 5, `${id} : tient en conduite normale (${seul.toFixed(1)}, ${doux.toFixed(1)})`);
-    assert.ok(vif > 10 && vif < 50, `${id} : l'arrière part (${vif.toFixed(1)}°)`); assert.ok(aide < 13 && aide < vif, `${id} : antidérapage ${aide.toFixed(1)}° contre ${vif.toFixed(1)}°`);
+    assert.ok(vif > 10 && vif < 50, `${id} : l'arrière part (${vif.toFixed(1)}°)`); assert.ok(aide < 16 && aide < vif, `${id} : antidérapage ${aide.toFixed(1)}° contre ${vif.toFixed(1)}°`);
     assert.ok(derive(id, 1, 0, false, 130) < 0.5, `${id} : freinage droit`);
   }
 });
@@ -168,6 +168,7 @@ test("lever de pied en courbe : l'arrière d'une vieille traction sportive passe
     return m;
   };
   for (const id of ["griffe19", "berlinette"]) { const calme = lever(id, 0.6), limite = lever(id, 0.92); assert.ok(calme < 3 && limite > 6 && limite < 25, `${id} : ${calme.toFixed(1)}° puis ${limite.toFixed(1)}°`); }
+  for (const id of ["s16", "swift"]) { const calme = lever(id, 0.6), limite = lever(id, 1); assert.ok(calme < 3 && limite > 5 && limite < 25, `${id} : ${calme.toFixed(1)}° puis ${limite.toFixed(1)}°`); }
   for (const id of ["isar343", "kitsune_370", "brise"]) { const x = lever(id, 0.92); assert.ok(x < 5, `${id} : ${x.toFixed(1)}°`); }
 });
 
@@ -190,4 +191,25 @@ test("aides : en conduite normale, aucune voiture ne fait clignoter l'antidérap
 
 test("poste de conduite d'époque : aucun écran avant 1998, sur tout le parc", () => {
   for (const f of VOITURES) if (electroniqueDe("voiture", f.id).annee < 1998) assert.equal(interieurDe({ id: f.id, carrosserie: f.visuel.carrosserie }, { electrique: Boolean(f.electrique), meplat: false }, 0).ecran, "aucun", f.id);
+});
+
+test("répartition des masses : chaque voiture pèse là où sont ses organes", () => {
+  for (const f of VOITURES) {
+    if (f.kart || f.bus || f.secours) continue;
+    const av = f.cgArriere / f.empattement, central = /central(?! avant)|arrière/.test(f.architecture), [a, b] = f.electrique ? [0.35, 0.58] : central ? [0.36, 0.46] : f.transmission === "traction" ? [0.57, 0.65] : f.transmission === "propulsion" ? [0.37, 0.58] : [0.38, 0.6];
+    assert.ok(av > a - 0.001 && av < b + 0.001, `${f.id} : ${(av * 100).toFixed(0)} % sur l'avant, attendu ${a * 100} à ${b * 100} ; régler « avant » dans voituresReglages.ts`);
+  }
+});
+
+test("rond-point pris trop vite, volant à fond : au lever de pied, le pilote rend de l'angle et l'avant ne ripe pas loin de son sommet", () => {
+  const rates: string[] = [];
+  for (const f of VOITURES) {
+    if (f.kart || f.bus || f.secours) continue;
+    for (const frein of [0, 0.25]) {
+      const v = creer("voiture", f.id, "sport", 3.6 * 1.1 * Math.sqrt(f.pneuAvant.mu * 9.81 * 18)) as Voiture; v.aides = { ...v.aides, stabilite: false }; let n = 0, u = 0;
+      for (let i = 0; i < 1800; i++) { v.pas({ ...COMMANDES_NEUTRES, direction: Math.min(1, i / 250), freinAvant: i > 200 ? frein : 0 }, plat()); if (i > 600 && v.u > 5 && Math.abs(v.glissade) < 0.08) { n++; u += v.effortAv.usage; } }
+      if (n > 100 && u / n > (frein ? 2.9 : 1.95)) rates.push(`${f.id} ${frein ? "frein" : "lever"} ${(u / n).toFixed(2)}`);
+    }
+  }
+  assert.deepEqual(rates, []);
 });

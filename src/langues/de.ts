@@ -2165,5 +2165,9 @@ const de: Record<string, string> = {
   "Pneus montés": "Reifen montiert",
   "Pneu indisponible dans cette taille": "Reifen in dieser Größe nicht erhältlich",
   "Jeu introuvable": "Reifensatz nicht gefunden",
+  "Port-Mimosa et corniche": "Port-Mimosa und Küstenstraße",
+  "Corniche et Port-Mimosa": "Küstenstraße und Port-Mimosa",
+  "Départ en vacances": "Ab in den Urlaub",
+  "Capote baissée, bagages mal calés : longez la corniche de Port-Mimosa jusqu'au belvédère, sans secousse.": "Verdeck offen, Gepäck schlecht verstaut: Fahren Sie die Küstenstraße von Port-Mimosa ruckfrei bis zum Aussichtspunkt.",
 };
 export default de;

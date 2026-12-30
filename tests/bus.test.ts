@@ -15,15 +15,15 @@ const P = MONDES_PRETS[0], donnees = genererMonde(P.graine, P.id, P.nom), carte 
 const quais = [...new Map(lignes.flatMap((l) => l.arrets.map((a) => [a.quai.id, a.quai] as const))).values()], BUS = { dl: 1.275, dL: 6 };
 const gare = (q: Quai, o: Partial<EtatBus> = {}): EtatBus => ({ ...placeBus(q, BUS.dl, BUS.dL), cap: q.cap, vitesse: 0, acceleration: 0, ...BUS, ...o });
 
-test("bus : trois lignes publiques et une tournée scolaire dans ses deux sens, de 5 à 8 arrêts", () => {
-  assert.deepEqual([...new Set(lignes.map((l) => l.numero))].sort(), ["1", "2", "3", "S"]);
+test("bus : quatre lignes publiques et une tournée scolaire dans ses deux sens, de 5 à 8 arrêts", () => {
+  assert.deepEqual([...new Set(lignes.map((l) => l.numero))].sort(), ["1", "2", "3", "4", "S"]);
   for (const l of lignes) {
     assert.ok(l.arrets.length >= MIN_ARRETS && l.arrets.length <= MAX_ARRETS, `${l.nom} : ${l.arrets.length} arrêts`); assert.equal(new Set(l.arrets.map((a) => a.quai.id)).size, l.arrets.length, `${l.nom} : arrêt en double`); assert.equal(new Set(l.arrets.map((a) => a.quai.nom)).size, l.arrets.length, `${l.nom} : deux arrêts du même nom`);
     assert.ok(l.longueur > 3000 && l.longueur < 16000, `${l.nom} : ${Math.round(l.longueur)} m`);
   }
-  const genres = new Set(lignes.filter((l) => !l.scolaire).flatMap((l) => l.arrets.map((a) => a.quai.genre))); for (const g of ["gare", "plage", "quartier", "mairie"] as const) assert.ok(genres.has(g), `aucune ligne ne dessert : ${g}`);
+  const genres = new Set(lignes.flatMap((l) => l.arrets.map((a) => a.quai.genre))); for (const g of ["gare", "plage", "quartier", "mairie"] as const) assert.ok(genres.has(g), `aucune ligne ne dessert : ${g}`);
   const matin = lignes.find((l) => l.scolaire === "matin")!, soir = lignes.find((l) => l.scolaire === "soir")!; assert.equal(matin.arrets.at(-1)!.quai.genre, "ecole"); assert.equal(soir.arrets[0].quai.genre, "ecole"); assert.ok(matin.vehicule === "carscolaire" && soir.vehicule === "carscolaire");
-  assert.ok(offresBus(lignes, { x: 0, z: 0 }, 8).some((l) => l.scolaire === "matin")); assert.ok(offresBus(lignes, { x: 0, z: 0 }, 16).some((l) => l.scolaire === "soir")); assert.equal(offresBus(lignes, { x: 0, z: 0 }, 16).length, 4);
+  assert.ok(offresBus(lignes, { x: 0, z: 0 }, 8).some((l) => l.scolaire === "matin")); assert.ok(offresBus(lignes, { x: 0, z: 0 }, 16).some((l) => l.scolaire === "soir")); assert.equal(offresBus(lignes, { x: 0, z: 0 }, 16).length, 5);
 });
 
 test("bus : le calcul étalé sur plusieurs images donne les mêmes lignes", () => {

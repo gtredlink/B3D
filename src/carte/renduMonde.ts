@@ -847,7 +847,7 @@ interface Secteur {
   noeuds: NoeudMonde[];
   bornes: number[]; lampadaires: number[]; panneaux: number[];
   zebras: DecorRoutier["zebras"]; separateurs: DecorRoutier["separateurs"]; piliers: DecorRoutier["piliers"]; piles: DecorRoutier["piles"]; rails: DecorRoutier["rails"];
-  batiments: BatimentMonde[]; arbres: { x: number; z: number; e: number }[];
+  batiments: BatimentMonde[]; arbres: { x: number; z: number; e: number; palmier?: true }[];
   stations: DonneesMonde["stations"]; relais: DonneesMonde["relais"]; lieux: DonneesMonde["lieux"]; garages: number[];
   groupe: THREE.Group | null;
   travail: Etapes | null;
@@ -908,6 +908,7 @@ export class DecorProcedural {
   private matriceTmp = new THREE.Matrix4();
   private geoPinSobre!: THREE.BufferGeometry;
   private geoArbreVille!: THREE.BufferGeometry;
+  private geoPalmier!: THREE.BufferGeometry;
   /** Lieux réels : planté à une échelle plus grande. */
   private geoArbreReel!: THREE.BufferGeometry;
   private dernierCx = Infinity;
@@ -1041,13 +1042,21 @@ export class DecorProcedural {
       .tube([0, 0, 0], [0, 4.7, 0], 0.22, 0x6f5140, 0.15, 5)
       .ajouter(new THREE.IcosahedronGeometry(2.1, 0), 0x5f9446, place([0, 6.7, 0], [0, 0, 0], [1, 1.35, 1]))
       .geometrie();
+    // Palmier du front de mer : stipe un peu penché, palmes en deux morceaux qui montent puis retombent
+    const palmier = new Atelier().tube([0, 0, 0], [0.12, 3.6, 0], 0.24, 0x8a7355, 0.17, 6).tube([0.12, 3.6, 0], [0.34, 7, 0], 0.17, 0x927b5c, 0.14, 6).ajouter(new THREE.IcosahedronGeometry(0.34, 0), 0x7a6a3c, place([0.34, 7, 0], [0, 0, 0]));
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2, haut = k % 3 === 0 ? 0.5 : 0.12, vert = k % 2 ? 0x4f8a3e : 0x629c48;
+      const palme = (r0: number, y0: number, r1: number, y1: number, l0: number, l1: number) => { const g = new THREE.CylinderGeometry(l1, l0, Math.hypot(r1 - r0, y1 - y0), 4, 1); g.scale(1, 1, 0.16); g.rotateX(Math.PI / 2 - Math.atan2(y1 - y0, r1 - r0)); g.translate(0, (y0 + y1) / 2, (r0 + r1) / 2); g.rotateY(Math.PI / 2 - a); g.translate(0.34, 7.1, 0); return g; };
+      palmier.ajouter(palme(0.1, 0, 1.5, haut + 0.3, 0.12, 0.36), vert).ajouter(palme(1.5, haut + 0.3, 2.9, haut - 1.15, 0.36, 0.05), vert);
+    }
+    this.geoPalmier = palmier.geometrie();
     this.geoArbreReel = new Atelier()
       .tube([0, 0, 0], [0, 2.7, 0], 0.2, 0x6f5140, 0.14, 5)
       .ajouter(new THREE.IcosahedronGeometry(2.1, 0), 0x5f9446, place([0, 4.3, 0], [0, 0, 0], [1, 0.9, 1]))
       .geometrie();
     this.geoPinSobre = new Atelier().tube([0, 0, 0], [0, 1.4, 0], 0.22, 0x5c4433, 0.16, 5)
       .ajouter(new THREE.ConeGeometry(2.1, 4.2, 6).translate(0, 3.2, 0), 0x2f5a37).ajouter(new THREE.ConeGeometry(1.4, 4.4, 6).translate(0, 6.2, 0), 0x3b6b42).geometrie();
-    this.geometriesDispose.push(this.geoPinSobre, this.geoPin, this.geoArbre, this.geoCypres, this.geoRoc, this.geoArbreVille, this.geoArbreReel);
+    this.geometriesDispose.push(this.geoPinSobre, this.geoPin, this.geoArbre, this.geoCypres, this.geoRoc, this.geoArbreVille, this.geoPalmier, this.geoArbreReel);
     this.materiauxDispose.push(this.matVeg);
 
     // Mer animée : dépasse le monde d'au moins la portée du brouillard
@@ -2116,10 +2125,10 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     if (!rdc.vide) poser(rdc.geometrie(), this.matRdc);
     if (!toits.vide) { yield; poser(yield* toits.fondre(), this.matDecor); }
     // Arbres d'alignement et de placette : un seul maillage instancié par secteur
-    if (s.arbres.length > 0) {
-      yield;
-      const im = new THREE.InstancedMesh(this.geoArbreVille, this.matVeg, s.arbres.length), dummy = new THREE.Object3D(), r = rayonCouronne(this.geoArbreVille), ombres: THREE.Matrix4[] = [];
-      s.arbres.forEach((t, i) => {
+    for (const [forme, plants] of [[this.geoArbreVille, s.arbres.filter((t) => !t.palmier)], [this.geoPalmier, s.arbres.filter((t) => t.palmier)]] as const) {
+      if (!plants.length) continue; yield;
+      const im = new THREE.InstancedMesh(forme, this.matVeg, plants.length), dummy = new THREE.Object3D(), r = rayonCouronne(forme), ombres: THREE.Matrix4[] = [];
+      plants.forEach((t, i) => {
         const y = this.carte.hauteurSol(t.x, t.z);
         dummy.position.set(t.x, y, t.z);
         dummy.rotation.set(0, hash2(t.x, t.z) * 6.28, 0);

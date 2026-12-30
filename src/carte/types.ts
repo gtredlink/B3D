@@ -173,7 +173,7 @@ export interface DonneesMonde {
   departs: PointDepart[];
   noeuds: NoeudMonde[];
   /** Arbres d'alignement et de placette de Port-Azur (e = échelle). */
-  arbres?: { x: number; z: number; e: number; pin?: boolean }[];
+  arbres?: { x: number; z: number; e: number; pin?: boolean; palmier?: true }[];
   longueurTotale: number;
   hauteurNaturelle: (x: number, z: number) => number;
   lireBiome: (x: number, z: number, y?: number) => Biome;

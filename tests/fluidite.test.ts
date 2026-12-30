@@ -58,7 +58,7 @@ test("à 250 km/h : travail borné à chaque image, jamais de trou devant", asyn
     const r = d.routes.filter((q) => q.autoroute && q.niveau === 0).reduce((a, b) => (b.points.at(-1)!.s > a.points.at(-1)!.s ? b : a)).points, decor = new DecorProcedural(d, carte), p = new THREE.Vector3(r[0].x, 0, r[0].z); decor.suivre(p, 0, true);
     // Une étape vaut 0,25 ms sur cette horloge : dix par image (seize en retard), quel que soit le nombre d'ouvrages en cours.
     horloge(0.25, () => {
-      for (let i = 0; i < 400; i++) decor.suivre(p, i / 60); let i = 0, maxT = 0, maxS = 0, manqueT = Infinity, manqueS = Infinity;
+      for (let i = 0; i < 700; i++) decor.suivre(p, i / 60); let i = 0, maxT = 0, maxS = 0, manqueT = Infinity, manqueS = Infinity;
       for (let s = 0; s < r.at(-1)!.s - 5; s += 250 / 3.6 / 60) {
         while (r[i + 1].s < s) i++; p.set(r[i].x, 0, r[i].z); terrain = sol = 0; decor.suivre(p, 10 + s / 70);
         maxT = Math.max(maxT, terrain); maxS = Math.max(maxS, sol); manqueT = Math.min(manqueT, decor.solManque * 240); manqueS = Math.min(manqueS, decor.secteurManque);

@@ -2165,5 +2165,9 @@ const es: Record<string, string> = {
   "Pneus montés": "Neumáticos montados",
   "Pneu indisponible dans cette taille": "Neumático no disponible en esta medida",
   "Jeu introuvable": "Juego no encontrado",
+  "Port-Mimosa et corniche": "Port-Mimosa y cornisa",
+  "Corniche et Port-Mimosa": "Cornisa y Port-Mimosa",
+  "Départ en vacances": "Salida de vacaciones",
+  "Capote baissée, bagages mal calés : longez la corniche de Port-Mimosa jusqu'au belvédère, sans secousse.": "Capota bajada, equipaje mal sujeto: siga la cornisa de Port-Mimosa hasta el mirador, sin sacudidas.",
 };
 export default es;

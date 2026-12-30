@@ -203,8 +203,16 @@ export const PLANS: Partial<Record<GenreLieu, Plan>> = {
   },
 };
 
+/** Plage sauvage, sur la même emprise : un parking de terre, une table et un sentier dans les herbes. */
+const PLAGE_SAUVAGE: Plan = {
+  P: 34, w0: -20, w1: 20, acces: 13.4, entree: -3,
+  sols: [[[0, 10.4, -11, 20], "gravier"], [[10.4, 34, -20, 20], "sable"]],
+  boites: [[[12.6, 14.6, 7, 9], MOB]],
+  parcs: [{ u: 7.4, w0: -9, n: 7, pris: [1, 4] }],
+  gens: [{ pts: [[11, -3.1], [31, -3.1]], ete: true }, { pts: [[17, 12]], pose: "telephone", vers: 0, ete: true }, { pts: [[11.6, -6], [16, -14]], ete: true }],
+};
 /** Plan d'un lieu de taxi ou d'un relais colis. */
-const planDe = (g: LieuFond["genre"]): Plan | null => (estGenreRelais(g) ? PLANS_RELAIS[g] : PLANS[g] ?? null);
+const planDe = ({ genre: g, sauvage }: Pick<LieuFond, "genre" | "sauvage">): Plan | null => (sauvage ? PLAGE_SAUVAGE : estGenreRelais(g) ? PLANS_RELAIS[g] : PLANS[g] ?? null);
 
 /** Façade voisine habillée aux couleurs du lieu, quand un rang d'immeubles ne laisse aucun terrain derrière l'arrêt. */
 export interface Facade { x: number; z0: number; z1: number; h: number }
@@ -281,7 +289,7 @@ function relire(d: DonneesMonde): Fond[] | null {
   const out: Fond[] = [];
   for (const [rang, x, z, plan, x0, z0, m, zA, large, xRoute, passage, facade, etals] of poses) {
     const relais = d.relais[rang - RANG_RELAIS], l: LieuFond | undefined = relais ? lieuRelais(relais, genresRelais(relais.nom)[plan - 1]) : d.lieux[rang]; if (!l || Math.hypot(l.x - x, l.z - z) > 0.01) return null;
-    out.push(cadrer({ l, plan: plan ? planDe(l.genre) : null, x0, z0, m, zA, large, xRoute, passage, facade, etals: [...etals] }));
+    out.push(cadrer({ l, plan: plan ? planDe(l) : null, x0, z0, m, zA, large, xRoute, passage, facade, etals: [...etals] }));
   }
   return out;
 }
@@ -316,7 +324,7 @@ function placer(l: LieuFond, d: DonneesMonde, carte: Carte, poses: readonly Fond
     };
     const h = calculer(); memo.set(cle, h); return h;
   };
-  const relais = estGenreRelais(l.genre), plan = planDe(l.genre), pente = plan?.pente ?? 0.17;
+  const relais = estGenreRelais(l.genre), plan = planDe(l), pente = plan?.pente ?? 0.17;
   /** Rectangle entièrement libre et pas trop pentu. */
   const libre = (x0: number, x1: number, z0: number, z1: number, acces = false, creux = Infinity) => {
     const nx = Math.max(1, Math.ceil((x1 - x0) / PAS)), nz = Math.max(1, Math.ceil((z1 - z0) / PAS)); let bas = Infinity, haut = -Infinity, rang: number[] = [];
@@ -440,8 +448,9 @@ const MILIEUX: Partial<Record<GenreLieu, Milieu>> = { plage: "plage", stade: "sp
 /** Ceux de la plage, jusqu'à l'eau : installés sur le sable, en promenade au bord, les pieds dans l'eau. */
 function baigneurs(f: Fond): Passant[] {
   const A = (f.l as LieuTaxi).anse; if (!A) return []; const bord = A.eau - f.x0, W = (w: number) => (w - f.z0) * f.m, P = (u: number, w: number) => [u - f.x0, W(w)] as const;
+  const passage: Passant[] = [{ pts: [[bord - 2.6, W(-34)], [bord - 2.2, W(30)]], baignade: true }, { pts: [[bord - 3.6, W(26)], [bord - 3.4, W(-28)]], ete: true }, { pts: [[bord + 5.5, W(-9)]], pose: "discute", vers: 90 * f.m, baignade: true }, { pts: [[bord + 5.5, W(-8)]], pose: "discute", vers: -90 * f.m, baignade: true }];
   return [...coinsDePlage(f.l as LieuTaxi, f.x0 + 34).flatMap((c) => c.qui.map((q): Passant => ({ pts: [P(c.u + q.du, c.w + q.dw)], pose: q.pose, vers: 0, enfant: q.enfant, baignade: true }))),
-    { pts: [[bord - 2.6, W(-34)], [bord - 2.2, W(30)]], baignade: true }, { pts: [[bord - 3.6, W(26)], [bord - 3.4, W(-28)]], ete: true }, { pts: [[bord + 5.5, W(-9)]], pose: "discute", vers: 90 * f.m, baignade: true }, { pts: [[bord + 5.5, W(-8)]], pose: "discute", vers: -90 * f.m, baignade: true }];
+    ...(f.l.sauvage ? passage.slice(1, 2) : passage)];
 }
 /** Passants des lieux : quelques allers et retours lents et des poses, seulement près du joueur. Ils s'écartent des véhicules. */
 export class Flaneurs {

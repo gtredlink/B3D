@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
 import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
-import { filet, filetFace, tube } from "./italiennes.ts";
+import { filet, filetFace, jointFace, tube } from "./italiennes.ts";
 import { BLANC, GRIS_NOIR, NOIR, ROUGE, VIF } from "./teintes.ts";
 
 const R = (a0: number, a1: number, b0: number, b1: number): Pt[] => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
@@ -68,8 +68,8 @@ function visage(o: Outils) {
   zone(1, { face: rond(0.425, 0.709, 0.014, 0.014, 12), cote: fin }, M.CHROME, 0xf0c8c8);
   // Malle : arête relevée, troisième feu, joint, renfoncement de plaque en trapèze.
   zone(1, { face: R(-0.1, 0.115, 0.792, 0.806) }, M.FEU, ROUGE);
-  filetFace(o, 1, [[0, 0.600], [0.30, 0.604], [0.372, 0.650]], 0.007, joint);
-  filetFace(o, 1, [[0, 0.480], [0.60, 0.490], [0.80, 0.560]], 0.005, joint);
+  jointFace(o, 1, [[0, 0.600], [0.30, 0.604], [0.372, 0.650]], 0.007, joint);
+  jointFace(o, 1, [[0, 0.480], [0.60, 0.490], [0.80, 0.560]], 0.005, joint);
   zone(1, { face: [[-0.1, 0.262], [0.375, 0.262], [0.300, 0.350], [0.245, 0.442], [-0.1, 0.446]] }, M.PEINTURE, sombre(caisse, 0.42));
   cr.plaque(1, 0.352, 0.26, 0.055, P.PC_AR);
   // Fentes de coin avec catadioptre, jupe noire sous la caisse.

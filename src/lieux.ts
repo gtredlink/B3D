@@ -15,6 +15,8 @@ export interface LieuTaxi extends PointRelais {
   bord: number;
   /** Plage : relief retouché et ligne d'eau. */
   anse?: Anse;
+  /** Plage loin de tout : ni buvette, ni cabines, ni transats, et presque personne. */
+  sauvage?: true;
 }
 
 interface Genre { nom: string; teinte: number; /** Tracé du pictogramme, grille de 24. */ picto: string; /** Décor propre au genre, demi-emprises (m) en profondeur et en longueur. */ dl: number; dL: number }

@@ -174,7 +174,7 @@ test("routes : pente plafonnée par type de voie, déblais et remblais modérés
 
 test("carrefours : plateau commun plat (tracé, physique), bras écartés d'au moins 30°, giratoires cohérents", () => {
   for (const { nom, d, carte } of mondesPrets()) {
-    assert.equal(d.noeuds.length, d.id === "azur" ? 145 + MAILLAGE.noeuds.length + 115 : 31);
+    assert.equal(d.noeuds.length, d.id === "azur" ? 145 + MAILLAGE.noeuds.length + 115 + 15 /* bord de mer : 12 à Port-Mimosa, la Pointe des Pins, 2 sur la côte sauvage */ : 31);
     assert.ok(d.noeuds.filter((n) => n.giratoire).length >= 12, `${nom} : giratoires attendus`);
     for (const nd of d.noeuds) {
       if (nd.voie) continue; // pleine voie d'autoroute : ni plateau ni priorité, voir autoroutes.test.ts

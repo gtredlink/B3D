@@ -205,6 +205,18 @@ export class Karts {
 }
 
 // --- Un décor par genre
+/** Plage sauvage : table de bois, écriteau, piquets, herbes de dune, rochers et bois flotté ; quelques serviettes près de l'eau. */
+function plageSauvage(k: Chantier) {
+  const HERBE = 0x8a9a52, ROCHE = 0x9a958a, GRIS = 0xa89a86;
+  k.au(13.6, 8).b([0.8, 0.08, 1.9], 13.6, 0.76, 8, BOIS).b([0.14, 0.76, 1.5], 13.6, 0.38, 8, 0x6b4a2e); for (const s of [-1, 1]) k.b([0.32, 0.07, 1.9], 13.6 + s * 0.8, 0.46, 8, BOIS).b([0.08, 0.46, 1.4], 13.6 + s * 0.8, 0.23, 8, 0x6b4a2e);
+  k.au(11, 1.4).enseigne("a", 11, 1.4, 0.9, 3.2, 0.8, k.f.l.nom, 0x6b4a2e, 0xf3ead2, "plage"); for (const w of [0, 2.8]) k.t([11.1, -0.2, w], [11.1, 1.7, w], 0.07, BOIS, 0.07, 5);
+  k.cloture(10.7, -10, 10.7, -4.4, 0.7, BOIS, 0).cloture(10.7, -1.8, 10.7, -0.2, 0.7, BOIS, 0);
+  for (let i = 0; i < 26; i++) { const r = (n: number) => { const v = Math.sin(i * 12.9 + n * 78.2) * 43758.5; return v - Math.floor(v); }, u = 12 + r(1) * 21, w = (r(2) < 0.5 ? -1 : 1) * (6 + r(3) * 13.5); if (Math.hypot(u - 13.6, w - 8) < 2.4) continue; k.au(u, w); for (let j = 0; j < 5; j++) k.cone(0.12, 0.7 + r(4) * 0.5, u + Math.cos(j * 1.3) * 0.4, -0.1, w + Math.sin(j * 1.3) * 0.35, HERBE, 4); }
+  for (const [u, w, r] of [[24, -14, 1.3], [26, -15.4, 0.8], [30.6, 16.4, 1.5], [28.4, 17.6, 0.9], [19, 18.6, 0.7]]) k.au(u, w).boule(r, u, r * 0.25, w, ROCHE, [1.25, 0.75, 1], 0);
+  k.au(28, 5.4).t([27.2, 0.15, 3.6], [28.6, 0.3, 7.2], 0.2, GRIS, 0.12, 6).t([28, 0.2, 5.6], [29, 0.7, 5.9], 0.09, GRIS, 0.04, 5);
+  const C = [ROUGE, JAUNE, BLEU, 0xe07b2a, 0x1ba3b5, 0xd98aa0];
+  for (const c of coinsDePlage(k.f.l as LieuTaxi, k.f.x0 + 34)) { const u = c.u - k.f.x0, w = (c.w - k.f.z0) * k.f.m; if (c.sorte === "parasol") k.toile(u - 0.9, w, C[c.teinte]); k.serviette(u, w - 0.75, C[(c.teinte + 2) % 6]).serviette(u, w + 0.75, C[(c.teinte + 3) % 6]); }
+}
 const BATIR: Partial<Record<GenreLieu, (k: Chantier) => void | Etapes>> = {
   supermarche: (k) => {
     const R: Rect = [26, 43.5, -18.5, 9], nom = k.f.l.nom.replace(/^Supermarché (du |de la |de l'|de |des )?/, "").toUpperCase();
@@ -304,6 +316,7 @@ const BATIR: Partial<Record<GenreLieu, (k: Chantier) => void | Etapes>> = {
     for (const [u, w, e] of [[13, 12.6, 1.2], [19, 11.4, 1], [23, 13, 1.25], [1.2, -13.2, 1]]) k.arbre(u, w, e); k.lampe(1.4, 5.6, 4.2); k.banc(16, 9.6, false);
   },
   plage: (k) => {
+    if (k.f.l.sauvage) return plageSauvage(k);
     // Buvette à toit de palme, cabines rayées, poste de secours
     const R: Rect = [12, 16, -19, -11.5]; k.mur(R, 3.6, 0x1ba3b5, BOIS).toit(R, 3.6, 1.5, "w", 0xc9a45c, 0x1ba3b5, 0.8).b([0.9, 0.12, 6.4], 11.7, 1.1, -15.2, BOIS).vitre("a", 12, -15.2, 1.2, 5.8, 1.2, 0xf0dcae, 0.05, BLANC).enseigne("a", 12, -15.2, 2.5, 6, 0.6, k.f.l.nom, 0xf2b632, 0x1b2027); for (const w of [-17.6, -15.2, -12.8]) k.au(10.9, w).t([10.9, 0, w], [10.9, 0.75, w], 0.05, METAL).t([10.9, 0.75, w], [10.9, 0.83, w], 0.2, BOIS, 0.2, 8);
     [ROUGE, BLEU, 0x4fa04a, JAUNE, 0xe07b2a].forEach((c, i) => { const w0 = 7.05 + i * 2.32, Q: Rect = [12.1, 13.9, w0, w0 + 2]; k.mur(Q, 2.2, BLANC, 0).toit(Q, 2.2, 0.8, "u", c, BLANC, 0.2); for (let j = 0; j < 4; j++) k.plaque("a", 12.1, w0 + 0.25 + j * 0.5, 0, 0.25, 2.2, c, 0.02).plaque("r", 13.9, w0 + 0.25 + j * 0.5, 0, 0.25, 2.2, c, 0.02); k.plaque("r", 13.9, w0 + 1, 0.05, 0.8, 1.9, 0xd8b98a, 0.04); });

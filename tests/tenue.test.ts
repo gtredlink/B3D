@@ -29,13 +29,34 @@ test("tout le parc : un virage appuyé, pris sur les freins puis rouvert, ne ré
   }
 });
 
-test("une voiture en travers garde un train avant qui mord, aide à l'équilibre ou non", () => {
-  for (const id of ["brise_rf", "coupe", "isar343", "kitsune_370", "sorano2000"]) {
-    const v = creer(id, 14, { ...NIVEAUX.sport.aides, antipatinage: false, boiteAuto: true }); let n = 0, ripe = 0;
-    for (let i = 0; i < 5000; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz: 1, direction: 0.7 }, sol, 0.001); if (Math.abs(v.glissade) > 0.2) { n++; if (v.effortAv.usage > 1.15) ripe++; } }
-    assert.ok(n > 1000, `${id} : pas de dérive (${n} ms)`); assert.ok(ripe / n < 0.12, `${id} : l'avant ripe pendant ${((100 * ripe) / n).toFixed(0)} % de la dérive`);
-    // Toutes aides coupées, volant laissé libre dans la glisse : la chasse contre-braque d'elle-même.
-    const w = creer(id, 14, NIVEAUX.simulation.aides); w.v = -14 * 0.36; for (let i = 0; i < 250; i++) w.pas({ ...COMMANDES_NEUTRES, embrayage: 1 }, sol, 0.001);
-    assert.ok(w.braquage < -0.02, `${id} : les roues restent droites en glissade (${w.braquage.toFixed(3)})`);
+/** Rond-point de 18 m de rayon, roues motrices arrière, antipatinage et antidérapage coupés. « tenu » : volant vers l'intérieur, gaz ouverts, sans rien corriger. « adroit » : contre-braque et dose les gaz avec un dixième de seconde de retard. */
+function rond(id: string, adroit: boolean, niveau: "route" | "sport" | "simulation") {
+  const v = creer(id, 11, { ...NIVEAUX[niveau].aides, origine: false, antipatinage: false, stabilite: false, boiteAuto: true, embrayageAuto: true }), f = v.fiche, a = f.empattement - f.cgArriere, file: number[][] = [];
+  let parti = false, tenu = 0, n = 0, d = 0, gaz = 0.3;
+  for (let i = 0; i < 8000; i++) {
+    const b = -v.glissade;
+    if (i % 10 === 0) {
+      file.push([b, v.lacet, v.vitesse, Math.atan2(v.v + v.lacet * a, Math.max(1, v.u))]); const k = Math.max(0, file.length - 11), [B, L, V, F] = file[k], db = (B - file[Math.max(0, k - 10)][0]) / 0.1; if (B > 0.1) parti = true;
+      let but = 0.7, bg = 0.7;
+      if (parti && adroit) { const w = V / 18 + 1.6 * (0.35 - B), roue = F + Math.max(-0.16, Math.min(0.16, 0.2 * (w - L) + 0.05)), o = Math.max(0.12, Math.min(1, (B - 0.05) / 0.2)); but = roue < 0 ? (roue - 0.5 * F) / (f.braquage * o + v.butee * (1 - o)) : roue / v.butee; bg = 0.5 + 1.5 * (0.35 - B) - 0.3 * db + 0.08 * (11 - V); }
+      d += Math.max(-0.08, Math.min(0.08, Math.max(-1, Math.min(1, but)) - d)); gaz += Math.max(-0.08, Math.min(0.08, Math.max(0, Math.min(1, bg)) - gaz));
+    }
+    v.pas({ ...COMMANDES_NEUTRES, gaz, direction: d }, sol, 0.001); if (i > 2000) { n++; if (b > 0.14 && b < 0.9) tenu++; } if (Math.abs(b) > 1.35) return "tête-à-queue";
+  }
+  return tenu / n;
+}
+
+test("dérive au rond-point : la voiture ne se rattrape pas toute seule, un pilote adroit la tient, et la règle est la même pour toutes", () => {
+  for (const id of ["brise", "brise_rf", "isar343", "coupe", "kitsune_240", "sorano2000", "hachi"]) {
+    assert.equal(rond(id, false, "sport"), "tête-à-queue", `${id} : gaz ouverts et volant tenu vers l'intérieur, elle doit partir`);
+    const facile = rond(id, false, "route"); assert.ok(typeof facile === "string" || facile < 0.05, `${id}, Accessible : une dérive ne se tient pas sans rien faire (${facile})`);
+    const r = rond(id, true, "sport"); assert.ok(typeof r === "number" && r > 0.8, `${id} : contre-braquée et dosée, elle doit tenir (${r})`);
+  }
+});
+
+test("une voiture en travers, volant laissé libre : la chasse contre-braque un peu d'elle-même", () => {
+  for (const id of ["brise_rf", "coupe", "isar343", "s16"]) for (const n of ["sport", "simulation"] as const) {
+    const w = creer(id, 14, NIVEAUX[n].aides); w.v = -14 * 0.36; for (let i = 0; i < 250; i++) w.pas({ ...COMMANDES_NEUTRES, embrayage: 1 }, sol, 0.001);
+    assert.ok(w.braquage < -0.02 && w.braquage > -0.3, `${id} ${n} : ${w.braquage.toFixed(3)}`);
   }
 });

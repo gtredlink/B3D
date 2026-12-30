@@ -2,6 +2,21 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.54 (30 décembre 2026)
+
+- Bord de mer : Port-Mimosa, station balnéaire au front de mer planté de palmiers, avec sa grande plage, son hôtel, ses terrasses, sa station-service, son garage, son relais colis et sa ligne de bus. La corniche des Mimosas la relie à l'échangeur de la Plage Sud-Est, au bord de l'eau.
+- Côte sauvage au nord : une nouvelle route sur le rivage, un village de pêcheurs, une calanque et un belvédère.
+- Sept plages sauvages au bord de petites routes : un parking de terre, une table, des rochers et presque personne.
+- Nouvelle épreuve de conduite douce : « Départ en vacances ».
+- Voitures : les joints de hayon, de malle et de capot sont taillés dans la tôle. Ils ne flottent plus à côté de la carrosserie (Griffe 16S et une vingtaine d'autres modèles).
+- Tenue de route : au lever de pied ou au filet de gaz en virage serré, l'avant ne part plus tout droit. Volant tenu à fond, le pilote rend l'angle inutile et les roues avant remordent ; les tractions s'enroulent dans le virage, et l'arrière des petites sportives légères (Griffe 16S, Tsubame 1.6) dérive un peu, de façon rattrapable.
+- Dérive : la voiture ne contrebraque plus toute seule et aucune force cachée ne retient plus le tête-à-queue. La règle est la même pour toutes les voitures : volant tenu vers l'intérieur et gaz ouverts, une propulsion sans antipatinage part ; contre-braquée tôt et gaz dosés, elle tient son angle. Le volant va jusqu'à sa vraie butée pour contre-braquer, et la chasse n'en ramène plus qu'une partie quand on le relâche. Seul le niveau Arcade garde son aide.
+- Répartition des masses revue voiture par voiture selon la place du moteur, contrôlée sur tout le catalogue.
+- Menu principal : la photo de la moto et de la voiture choisies s'affiche sur leur bouton.
+- Prix neufs : les 18 modèles courants qui n'en avaient pas ont un tarif, celui de l'époque ou celui d'un concurrent de même type.
+- Champs : quand plusieurs cultures denses se côtoient, l'affichage reste léger.
+- Panneaux de passage d'animaux : ils ne cachent plus un panneau de direction.
+
 ## 0.1.53 (30 décembre 2026)
 
 - Boutique de pneus dans les garages, pour les voitures : 4 saisons, éco, route, route sport, hyper sport, semi-slick, slick et pluie piste, en premier prix, équilibré ou haut de gamme. Adhérence sèche et mouillée, tenue à froid, consommation, durée et prix changent vraiment ; le jeu démonté reste au râtelier. Slicks et pneus de pluie de course sont interdits sur route.

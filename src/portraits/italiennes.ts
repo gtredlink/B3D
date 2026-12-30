@@ -34,6 +34,13 @@ export function filetFace(o: Outils, sens: number, pts: readonly Pt[], e: number
   const { carene } = o.ca, p0 = new THREE.Vector3(), z = (x: number, y: number) => carene.surFace(sens, Math.max(0, x), y, p0).z;
   ruban(o, pts, e, coul, 0.05, (x, y, p) => carene.surFace(sens, Math.max(0, x), y, p), (x, y) => { const h = 0.01, nx = -sens * (z(x + h, y) - z(Math.max(0, x - h), y)) / (2 * h), l = Math.hypot(nx, 1); return [nx / l, 0, sens / l]; });
 }
+/** Joint d'ouvrant d'une face, en [x, y] : taillé dans la tôle même, il ne peut donc ni flotter ni dépasser de la silhouette. */
+export function jointFace(o: Outils, sens: number, pts: readonly Pt[], e: number, coul: number) {
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / l * e / 2, uy = (y1 - y0) / l * e / 2, a = i > 1 || x0 <= 0 ? 1 : 0, b = i < pts.length - 1 ? 1 : 0;
+    o.zone(sens, { face: [[x0 - ux * a + uy, y0 - uy * a - ux], [x1 + ux * b + uy, y1 + uy * b - ux], [x1 + ux * b - uy, y1 + uy * b + ux], [x0 - ux * a - uy, y0 - uy * a + ux]] }, M.PLASTIQUE, coul);
+  }
+}
 /** Lame posée sur le dessus, de x0 à x1 des deux côtés, bord arrière relevé de `leve`. */
 export function lame(o: Outils, d0: number, d1: number, x0: number, x1: number, dep: number, leve: number, mat: number, coul: number, n = 5) {
   const { so, c, carene } = o.ca, p = new THREE.Vector3();
@@ -151,7 +158,7 @@ export const ITALIENNES: Record<string, Portrait> = {
     visage: (o) => {
       const { zone, rond, flanc, cr } = o, caisse = o.ca.couleur, joint = sombre(caisse, 0.28);
       // Joint du bouclier, qui se prolonge en baguette sur tout le flanc.
-      filetFace(o, -1, [[0, 0.537], [0.72, 0.542]], 0.008, joint);
+      jointFace(o, -1, [[0, 0.537], [0.72, 0.542]], 0.008, joint);
       filetFlanc(o, [[1.38, 0.550], [3.08, 0.553]], 0.010, joint);
       // Trappes des phares, capot avant, fente d'aération au pied du pare-brise.
       filet(o, [[0.370, 0.155], [0.372, 0.425], [0.700, 0.440], [0.690, 0.190]], 0.007, joint);
@@ -167,7 +174,7 @@ export const ITALIENNES: Record<string, Portrait> = {
       rond(-1, 0.525, 0.335, 0.050, 0.050, M.LAQUE, 0x22252a, 16); rond(-1, 0.525, 0.335, 0.041, 0.041, M.PHARE, 0xc9d0d8, 14);
       // Entrée d'air basse entre les deux lèvres couleur caisse.
       zone(-1, { face: [[-0.1, 0.205], [0.40, 0.205], [0.47, 0.265], [-0.1, 0.265]] }, M.PLASTIQUE, NOIR);
-      filetFace(o, -1, [[0.50, 0.268], [0.80, 0.278]], 0.008, joint);
+      jointFace(o, -1, [[0.50, 0.268], [0.80, 0.278]], 0.008, joint);
       cr.plaque(-1, 0.300, 0.26, 0.048, P.PC_AV);
       // Flanc creusé : le creux part de l'avant de la porte et finit sur la prise d'air à ailettes.
       flanc(-1, [[1.50, 0.330], [2.00, 0.308], [2.42, 0.300], [2.58, 0.330], [2.665, 0.400], [2.680, 0.470], [2.640, 0.508], [1.90, 0.500]], M.PEINTURE, sombre(caisse, 0.55));
@@ -190,7 +197,7 @@ export const ITALIENNES: Record<string, Portrait> = {
       const fin: Pt[] = rect(-0.1, 0.34, 0.4, 0.95);
       zone(1, { face: [[-0.1, 0.788], [0.66, 0.788], [0.66, 0.826], [-0.1, 0.832]] }, M.PLASTIQUE, NOIR); zone(1, { face: rect(-0.1, 0.13, 0.800, 0.820) }, M.FEU, ROUGE);
       feuRond(o, 0.590, 0.690, 0.074, VIF, M.FEU, 0xe2a9ac); feuRond(o, 0.768, 0.690, 0.074, VIF, M.FEU, 0xe2a9ac);
-      filetFace(o, 1, [[0, 0.582], [0.74, 0.582]], 0.008, joint);
+      jointFace(o, 1, [[0, 0.582], [0.74, 0.582]], 0.008, joint);
       // Bouclier : creux de plaque, fente basse, jupe.
       zone(1, { face: [[-0.1, 0.330], [0.70, 0.330], [0.66, 0.352], [0.26, 0.356], [0.275, 0.470], [-0.1, 0.470]] }, M.PLASTIQUE, NOIR);
       cr.plaque(1, 0.412, 0.255, 0.052, P.PC_AR);

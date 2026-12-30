@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
 import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
-import { filet, filetFace, filetFlanc, rect, sombre } from "./italiennes.ts";
+import { filet, filetFace, jointFace, filetFlanc, rect, sombre } from "./italiennes.ts";
 import { BLANC, CHROME, GRENAT, NOIR, VIF } from "./teintes.ts";
 
 const AMBRE = 0xe8780e, BRUT = 0x1c1e22;
@@ -47,7 +47,7 @@ const SHIZUKU5: Portrait = { archesPleines: true, levreBrute: true, sansPoignee:
       zone(1, { face: rect(-0.1, 1.1, 0.5, 1.2), cote: fin }, M.LAQUE, 0x101216);
       zone(1, { face: rect(-0.1, 1.1, 0.952, 0.990), cote: barre }, M.CHROME, 0xb9bfc4); zone(1, { face: rect(-0.1, 1.1, 0.961, 0.981), cote: barre }, M.FEU, VIF);
       zone(1, { face: rect(0.58, 1.1, 0.906, 0.924), cote: barre }, M.FEU, VIF); zone(1, { face: rect(0.59, 0.635, 0.906, 0.924), cote: barre }, M.CLIGNO, AMBRE);
-      filetFace(o, 1, [[0, 0.655], [0.55, 0.660], [0.62, 0.720], [0.65, 0.885]], 0.007, joint);
+      jointFace(o, 1, [[0, 0.655], [0.55, 0.660], [0.62, 0.720], [0.65, 0.885]], 0.007, joint);
       zone(1, { face: [[-0.1, 0.245], [0.92, 0.245], [0.86, 0.290], [0.66, 0.345], [0.50, 0.500], [-0.1, 0.515]], cote: [[-0.1, 0.1], [0.12, 0.1], [0.34, 0.250], [0.12, 0.53], [-0.1, 0.53]] }, M.LAQUE, NOIR);
       zone(1, { face: [[0.60, 0.350], [0.88, 0.292], [0.86, 0.322], [0.60, 0.395]], cote: rect(-0.1, 0.3, 0.2, 0.5) }, M.FEU, 0xa0121a);
       cr.plaque(1, 0.385, 0.26, 0.054, P.PC_AR);
@@ -94,7 +94,7 @@ export const HYBRIDES: Record<string, Portrait> = {
       zone(1, { face: [[0.655, 0.69], [0.90, 0.68], [1.1, 0.68], [1.1, 1.06], [0.62, 1.06], [0.66, 0.86]], cote: fin }, M.CHROME, 0xc9ced2);
       zone(1, { face: [[0.655, 0.69], [1.1, 0.68], [1.1, 0.755], [0.660, 0.755]], cote: fin }, M.FEU, 0xc01420); for (const y of [0.80, 0.865, 0.93]) o.rond(1, 0.728, y, 0.028, 0.024, M.FEU, VIF, 10);
       zone(1, { face: rect(0.69, 0.75, 0.985, 1.01), cote: fin }, M.CLIGNO, AMBRE);
-      filetFace(o, 1, [[0, 0.640], [0.60, 0.640], [0.64, 0.700]], 0.007, joint); filetFace(o, 1, [[0, 0.838], [0.36, 0.838]], 0.014, CHROME);
+      jointFace(o, 1, [[0, 0.640], [0.60, 0.640], [0.64, 0.700]], 0.007, joint); filetFace(o, 1, [[0, 0.838], [0.36, 0.838]], 0.014, CHROME);
       zone(1, { face: [[-0.1, 0.05], [1.1, 0.05], [1.1, 0.215], [0.60, 0.240], [-0.1, 0.240]], cote: [[-0.1, 0.05], [0.60, 0.05], [0.60, 0.19], [-0.1, 0.245]] }, M.PLASTIQUE, BRUT);
       zone(1, { face: rect(0.62, 0.75, 0.330, 0.355) }, M.FEU, GRENAT);
       cr.plaque(1, 0.765, 0.26, 0.054, P.COFFRE);
@@ -129,7 +129,7 @@ export const HYBRIDES: Record<string, Portrait> = {
       zone(1, { face: [[0.665, 0.80], [1.1, 0.80], [1.1, 1.11], [0.70, 1.10], [0.69, 0.92]], cote: fin }, M.CHROME, 0xccd1d5);
       zone(1, { face: [[0.655, 0.755], [0.80, 0.735], [0.80, 0.770], [0.665, 0.775]], cote: fin }, M.FEU, VIF); zone(1, { cote: [[0.20, 0.77], [0.215, 0.77], [0.295, 1.08], [0.275, 1.08]], face: rect(0.5, 1.1, 0.6, 1.2) }, M.FEU, VIF);
       zone(1, { face: rect(0.72, 0.78, 0.835, 0.86), cote: fin }, M.CLIGNO, AMBRE);
-      filetFace(o, 1, [[0, 0.655], [0.56, 0.655], [0.60, 0.715]], 0.007, joint); filetFace(o, 1, [[0, 0.862], [0.36, 0.862]], 0.016, CHROME);
+      jointFace(o, 1, [[0, 0.655], [0.56, 0.655], [0.60, 0.715]], 0.007, joint); filetFace(o, 1, [[0, 0.862], [0.36, 0.862]], 0.016, CHROME);
       zone(1, { face: [[-0.1, 0.05], [1.1, 0.05], [1.1, 0.20], [0.66, 0.245], [-0.1, 0.245]], cote: [[-0.1, 0.05], [0.60, 0.05], [0.60, 0.18], [-0.1, 0.25]] }, M.PLASTIQUE, BRUT);
       zone(1, { face: [[0.70, 0.34], [0.79, 0.36], [0.79, 0.46], [0.74, 0.44]] }, M.FEU, GRENAT);
       cr.plaque(1, 0.785, 0.26, 0.054, P.COFFRE);
@@ -165,7 +165,7 @@ export const HYBRIDES: Record<string, Portrait> = {
       zone(1, { face: [[0.300, 0.905], [0.62, 0.850], [1.1, 0.830], [1.1, 1.060], [0.66, 1.020], [0.330, 0.945]], cote: fin }, M.FEU, 0x8a1019);
       zone(1, { face: [[0.310, 0.912], [0.62, 0.860], [0.72, 0.862], [0.72, 0.892], [0.62, 0.888], [0.330, 0.935]], cote: fin }, M.FEU, VIF); zone(1, { face: [[0.690, 0.862], [1.1, 0.960], [1.1, 1.050], [0.690, 0.892]], cote: fin }, M.FEU, VIF);
       zone(1, { face: [[0.560, 0.915], [0.680, 0.905], [0.680, 0.945], [0.560, 0.945]], cote: fin }, M.CLIGNO, AMBRE);
-      filetFace(o, 1, [[0, 0.640], [0.50, 0.640], [0.58, 0.850]], 0.007, joint);
+      jointFace(o, 1, [[0, 0.640], [0.50, 0.640], [0.58, 0.850]], 0.007, joint);
       zone(1, { face: [[-0.1, 0.05], [1.1, 0.05], [1.1, 0.440], [0.76, 0.470], [0.64, 0.590], [-0.1, 0.590]], cote: [[-0.1, 0.05], [0.62, 0.05], [0.62, 0.400], [0.42, 0.440], [0.20, 0.640], [-0.1, 0.640]] }, M.PLASTIQUE, BRUT);
       zone(1, { face: [[0.700, 0.530], [0.780, 0.490], [0.830, 0.640], [0.795, 0.650]] }, M.FEU, 0xa0121a);
       cr.plaque(1, 0.745, 0.26, 0.054, P.COFFRE);
@@ -216,7 +216,7 @@ export const HYBRIDES: Record<string, Portrait> = {
       zone(1, { face: [[0.550, 0.885], [0.71, 0.882], [0.71, 0.935], [0.600, 0.937]], cote: fin }, M.FEU, VIF);
       zone(1, { face: rect(0.58, 0.68, 0.982, 0.998), cote: fin }, M.CHROME, 0xc9ced3); zone(1, { face: rect(0.61, 0.68, 0.955, 0.970), cote: fin }, M.CLIGNO, AMBRE);
       // Hayon creusé autour de la plaque.
-      filetFace(o, 1, [[0.56, 0.930], [0.47, 0.660], [0.38, 0.625], [0, 0.625]], 0.016, ombre); filetFace(o, 1, [[0, 0.548], [0.50, 0.548], [0.62, 0.875]], 0.007, joint);
+      filetFace(o, 1, [[0.56, 0.930], [0.47, 0.660], [0.38, 0.625], [0, 0.625]], 0.016, ombre); jointFace(o, 1, [[0, 0.548], [0.50, 0.548], [0.62, 0.875]], 0.007, joint);
       // Large bouclier noir bas, catadioptres obliques.
       zone(1, { face: [[-0.1, 0.05], [1.1, 0.05], [1.1, 0.27], [0.70, 0.330], [0.58, 0.500], [-0.1, 0.500]], cote: [[-0.1, 0.05], [0.5, 0.05], [0.5, 0.24], [-0.1, 0.52]] }, M.PLASTIQUE, BRUT);
       zone(1, { face: [[0.650, 0.300], [0.700, 0.300], [0.620, 0.450], [0.575, 0.450]] }, M.FEU, 0xa0121a);
@@ -259,7 +259,7 @@ export const HYBRIDES: Record<string, Portrait> = {
       zone(1, { face: [[0.32, 0.875], [0.58, 0.800], [0.64, 0.745], [1.1, 0.735], [1.1, 0.915], [0.34, 0.905]], cote: fin }, M.FEU, 0x4a0a10);
       zone(1, { face: [[0.60, 0.800], [0.66, 0.757], [1.1, 0.748], [1.1, 0.775], [0.68, 0.780], [0.62, 0.815], [0.62, 0.880], [1.1, 0.880], [1.1, 0.900], [0.60, 0.898]], cote: fin }, M.FEU, VIF);
       zone(1, { face: [[0.36, 0.880], [0.56, 0.822], [0.56, 0.845], [0.40, 0.892]], cote: fin }, M.FEU, VIF); zone(1, { face: rect(0.66, 0.76, 0.805, 0.835), cote: fin }, M.CLIGNO, AMBRE); zone(1, { face: rect(0.66, 0.76, 0.845, 0.868), cote: fin }, M.CHROME, 0xd6dade);
-      filetFace(o, 1, [[0, 0.520], [0.55, 0.520], [0.62, 0.745]], 0.007, joint);
+      jointFace(o, 1, [[0, 0.520], [0.55, 0.520], [0.62, 0.745]], 0.007, joint);
       zone(1, { face: [[-0.1, 0.05], [1.1, 0.05], [1.1, 0.20], [0.60, 0.300], [-0.1, 0.300]], cote: [[-0.1, 0.05], [0.6, 0.05], [0.6, 0.18], [-0.1, 0.30]] }, M.PLASTIQUE, BRUT); filetFace(o, 1, [[0, 0.235], [0.52, 0.235]], 0.022, 0xa9b0b6);
       zone(1, { face: [[0.765, 0.330], [0.795, 0.330], [0.810, 0.450], [0.785, 0.450]] }, M.FEU, 0xa0121a);
       cr.plaque(1, 0.690, 0.26, 0.054, P.COFFRE);
@@ -338,7 +338,7 @@ export const HYBRIDES: Record<string, Portrait> = {
       zone(1, { face: [[0.662, 0.832], [0.71, 0.818], [1.1, 0.818], [1.1, 0.975], [0.605, 0.985], [0.598, 0.960]], cote: [[-0.1, 0.80], [0.13, 0.82], [0.205, 0.965], [-0.1, 0.985]] }, M.CHROME, 0xd2d7db);
       zone(1, { face: [[0.590, 1.020], [1.1, 1.010], [1.1, 1.040], [0.605, 1.048]], cote: fin }, M.FEU, VIF); zone(1, { face: [[0.640, 1.120], [1.1, 1.110], [1.1, 1.140], [0.655, 1.150]], cote: fin }, M.FEU, VIF);
       zone(1, { face: rect(0.67, 0.80, 0.860, 0.905), cote: fin }, M.CLIGNO, AMBRE);
-      filetFace(o, 1, [[0, 0.600], [0.58, 0.600], [0.62, 0.755]], 0.007, joint); filetFace(o, 1, [[0, 0.930], [0.34, 0.930]], 0.014, CHROME); filetFace(o, 1, [[0, 0.575], [0.56, 0.575]], 0.022, BRUT);
+      jointFace(o, 1, [[0, 0.600], [0.58, 0.600], [0.62, 0.755]], 0.007, joint); filetFace(o, 1, [[0, 0.930], [0.34, 0.930]], 0.014, CHROME); filetFace(o, 1, [[0, 0.575], [0.56, 0.575]], 0.022, BRUT);
       zone(1, { face: [[-0.1, 0.05], [1.1, 0.05], [1.1, 0.22], [0.72, 0.330], [-0.1, 0.330]], cote: [[-0.1, 0.05], [0.6, 0.05], [0.6, 0.19], [-0.1, 0.33]] }, M.PLASTIQUE, BRUT);
       zone(1, { face: rect(0.760, 0.785, 0.400, 0.520) }, M.FEU, 0xa0121a);
       cr.plaque(1, 0.820, 0.26, 0.054, P.COFFRE);

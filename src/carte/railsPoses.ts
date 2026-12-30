@@ -2,7 +2,7 @@
 import type { RailsPoses } from "./mondeProcedural.ts";
 
 export const RAILS_POSES: Record<string, RailsPoses> = {
-  azur: { empreinte: "633:2581955036", plages: {
+  azur: { empreinte: "657:808933777", plages: {
     "a1-viaduc-o": [[62,67],[62,67]],
     "a1-viaduc-e": [[0,5],[0,5]],
     "liaison-canyon-col": [[],[3,10]],
@@ -18,7 +18,7 @@ export const RAILS_POSES: Record<string, RailsPoses> = {
     "est-acces": [[2,9],[2,7]],
     "littoral-est": [[271,282],[]],
     "vergers-ouest": [[2,13],[2,8]],
-    "col-nord-est": [[2,8,103,109,154,165,195,201,299,303],[2,8,62,67,147,165,238,244]],
+    "col-nord-est": [[4,8,103,109,154,165,195,201,299,303],[2,9,62,67,147,165,238,244]],
     "route-roche-grise": [[14,35,56,82,105,111,120,132,153,159,183,188],[2,14,33,48,53,58,80,93,99,108,130,136,173,188]],
     "digue-canyon": [[],[15,22]],
     "digue-phare": [[15,22],[16,22]],
@@ -44,6 +44,7 @@ export const RAILS_POSES: Record<string, RailsPoses> = {
     "col-vents-ouest": [[46,52,84,90],[76,84,115,138]],
     "corniche-couchant": [[],[107,120]],
     "roche-grise-ouest": [[2,18,63,69,96,113,123,129,154,178],[2,10,35,41,67,81,93,99,126,156]],
+    "mouettes-pont": [[],[52,56]],
     "porte-rouge": [[2,9,35,60],[2,10,35,61]],
     "mesas-nord": [[],[3,9]],
     "mesas-ouest": [[],[2,12]],
@@ -62,10 +63,12 @@ export const RAILS_POSES: Record<string, RailsPoses> = {
     "m-106": [[5,9],[]],
     "m-118": [[5,27,74,98],[2,7,64,76,89,97]],
     "m-119": [[2,13,175,185],[58,67]],
+    "m-123": [[52,57],[]],
     "m-130": [[2,8],[]],
     "m-131": [[],[2,8]],
     "m-137": [[4,15],[6,17]],
     "m-140": [[],[3,8]],
+    "sauvage-est": [[2,9],[]],
     "vallee-no-a1~3": [[],[77,85]],
     "acces-belvedere~2": [[33,42],[]],
     "landes-cap~4": [[],[7,14]],
@@ -80,7 +83,7 @@ export const RAILS_POSES: Record<string, RailsPoses> = {
     "e12-rampe-b": [[0,12],[0,12]],
     "e13-rampe-a": [[19,31],[19,31]],
     "e13-rampe-b": [[0,12],[0,12]],
-    "e14-sortie-a": [[],[16,25]],
+    "e14-sortie-a": [[],[8,26]],
     "e14-rampe-a": [[20,31],[20,31]],
     "e14-rampe-b": [[0,12],[0,12]],
     "e15-sortie-a": [[],[2,14]],

@@ -111,7 +111,7 @@ export interface TraceLointain {
   axes: string[][];
   /** Croisements de ville réglés par des feux. */
   feux: number[];
-  villes: { xs: number[]; zs: number[]; prefixe: string; nom: string; haut: number }[];
+  villes: { xs: readonly number[]; zs: readonly number[]; prefixe: string; nom: string; haut: number; /** Dernier rang en front de mer : rien de bâti au-delà. */ mer?: true; murs?: readonly number[] }[];
   villages: string[];
   semis: { x: number; z: number; r: number; n: number; style: "maison" | "hangar" }[];
   phares: { x: number; z: number }[];

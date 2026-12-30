@@ -18,7 +18,8 @@ import { VOITURES_EN_VENTE } from "../voitures.ts";
 import { tenue, terrainDe } from "../physique/terrains.ts";
 import { ansePour, creuser, sableEn } from "./rivages.ts";
 import { equilibrer, implanter, implanterTardifs } from "./implantations.ts";
-import { creerTerresNouvelles, DEMI_TERRES_NOUVELLES, EQUIPEMENTS_LOINTAINS, tracerTerresNouvelles, type TraceLointain } from "./terresNouvelles.ts";
+import { PLAGES_SAUVAGES, EQUIPEMENTS_LITTORAL, PORT_MIMOSA, tracerLittoral } from "./littoral.ts";
+import { creerTerresNouvelles, DEMI_TERRES_NOUVELLES, EQUIPEMENTS_LOINTAINS, tracerTerresNouvelles, type TraceLointain, type Traceur } from "./terresNouvelles.ts";
 import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../lieux.ts";
 import { estRueUrbaine, riveDe } from "./largeurs.ts";
 import { amenagerAutoroutes, RIVE_AUTOROUTE, SURLARGEUR } from "./autoroutes.ts";
@@ -595,6 +596,8 @@ export interface OptionsMonde {
   etendue?: boolean | "proche";
   /** Petites routes de liaison des terres lointaines (défaut : celles de `maillageTraces.ts`). `false` : aucune. */
   maillage?: Maillage | false;
+  /** Routes, station balnéaire et plages du littoral, posées après le maillage ; `false` : le monde d'avant, pour comparer. */
+  littoral?: false;
 }
 
 /** Demi-largeur du terre-plein central et longueur d'une coupure de demi-tour. */
@@ -605,7 +608,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   const rng = mulberry32(graine + 101);
   const j = (amp: number) => (rng() - 0.5) * 2 * amp;
   const rngTerres = mulberry32(graine * 17 + 4409); // décor des terres nouvelles, sans toucher aux tirages de l'île d'origine
-  const rngLoin = mulberry32(graine * 23 + 7919); // décor des terres lointaines
+  const rngTerresLoin = mulberry32(graine * 23 + 7919); // décor des terres lointaines
   const voulue = options.etendue ?? id === "azur", etape: Etape = voulue === "proche" ? 1 : voulue ? 2 : 0, etendue = etape > 0;
   const { hauteurNaturelle: hauteurBrute, lireBiome: biomeBrut, nomTerre } = creerRelief(graine, etape);
 
@@ -898,11 +901,12 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   // ===== Terres lointaines : elles s'accrochent aux carrefours existants sans rien y changer =====
   const nbN = N.length, nbS = specs.length;
   let lointain: TraceLointain | null = null;
-  if (etape > 1) lointain = tracerTerresNouvelles({
+  const traceur: Traceur = {
     N, relief: hauteurBrute, reliefLisse, lacets: (a, b, nb, amp) => lacetsEntre(a, b, nb, amp),
     noeud: (nomN, x, z, y) => N.push({ id: N.length, x, z, y: y ?? Math.max(7.0, reliefLisse(x, z)), nom: nomN }) - 1,
     route: (idR, nomR, zone, noeudDepart, noeudArrivee, controle = [], extra = {}) => specs.push({ id: idR, nom: nomR, zone, noeudDepart, noeudArrivee, controle, largeur: 8.8, voies: 2, vmax: 90, surface: "bitume", importance: 2, ...extra }),
-  });
+  };
+  if (etape > 1) lointain = tracerTerresNouvelles(traceur);
   // ===== Maillage : petites routes de liaison, tracées d'avance (`outils/tracerMaillage.ts`), en fin de liste =====
   const nbNL = N.length, nbSL = specs.length, maille = etape > 1 ? options.maillage ?? MAILLAGE : null;
   /** Carrefours en T posés au milieu d'une route déjà tracée : elle n'est coupée qu'à la toute fin, équipements placés. */
@@ -911,6 +915,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     for (const [nomN, x, z, surRoute, index] of maille.noeuds) if (surRoute !== undefined) piquages.set(N.length, { id: surRoute, i: index! }), N.push({ id: N.length, x, z, y: Math.max(5.5, reliefLisse(x, z)), nom: nomN }); else N.push({ id: N.length, x, z, y: Math.max(7, reliefLisse(x, z)), nom: nomN });
     for (const [idR, nomR, zone, de, a, controle, genre] of maille.routes) specs.push({ id: idR, nom: nomR, zone, noeudDepart: de, noeudArrivee: a, controle: controle.map(([x, z]) => [x, z]), ...GENRES_MAILLAGE[genre] });
   }
+  const nbSM = specs.length, nbNM = N.length, cote = maille && options.littoral !== false ? tracerLittoral(traceur) : null;
   /** Vague d'arrivée d'un tronçon ou d'un carrefour : 0 anciennes terres, 1 terres lointaines, 2 maillage. */
   const vagues = new Map(specs.map((sp, i) => [sp, i < nbS ? 0 : i < nbSL ? 1 : 2])), vagueDe = (sp: SpecRoute) => vagues.get(sp) ?? 0, vagueN = (nid: number) => (nid < nbN ? 0 : nid < nbNL ? 1 : 2);
   /** Tronçons qui façonnent un carrefour : là où une route plus récente s'accroche, seuls les tronçons déjà là comptent. */
@@ -1252,10 +1257,11 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
 
   // Tous les points de toutes les routes, par cases de 60 m : « une autre route passe-t-elle à moins de tant ? »
   const casesPoints = new Map<number, { p: PointRoute; r: TronconRoute }[]>();
-  for (const r of routes) for (const p of r.points) {
+  const indexerPoints = () => { for (const r of routes) for (const p of r.points) {
     const k = cleDist(Math.floor(p.x / cellDist), Math.floor(p.z / cellDist)), l = casesPoints.get(k);
     if (l) l.push({ p, r }); else casesPoints.set(k, [{ p, r }]);
-  }
+  } };
+  indexerPoints();
   const autreRoutePres = (de: TronconRoute, x: number, z: number, limite: (q: TronconRoute) => number): boolean => {
     const cx = Math.floor(x / cellDist), cz = Math.floor(z / cellDist);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of casesPoints.get(cleDist(cx + a, cz + b)) ?? []) if (q.r !== de && Math.hypot(q.p.x - x, q.p.z - z) < limite(q.r)) return true;
@@ -1427,7 +1433,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
 
   // ===== Bâtiments =====
   const batiments: BatimentMonde[] = [];
-  const arbres: { x: number; z: number; e: number }[] = [];
+  const arbres: { x: number; z: number; e: number; palmier?: true }[] = [];
   const murMaison = [0xe9dcc2, 0xdccbb0, 0xd2d7da, 0xe8d5b8, 0xdfc4a8];
   const murImm = [0xdde1e6, 0xcfd5dc, 0xe4ddd1, 0xc8cfd8, 0xdad0c5, 0xe6d3bd, 0xd8c7b4, 0xc9d3cf];
   const toitPalette = [0xb5533c, 0x9c4a38, 0x566474, 0x7a4e3b];
@@ -1543,7 +1549,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   // Arbres d'alignement sur les trottoirs (entre deux lampadaires), hors carrefours et bretelles
   for (const r of routes) {
     if (!estRueUrbaine(r.id)) continue;
-    const tirage = r.id.startsWith("ville-") ? rng : r.id.startsWith("ville2-") ? rngTerres : rngLoin; // Port-Azur garde sa suite de tirages, donc ses bâtiments
+    const tirage = r.id.startsWith("ville-") ? rng : r.id.startsWith("ville2-") ? rngTerres : rngTerresLoin; // Port-Azur garde sa suite de tirages, donc ses bâtiments
     const demi = r.largeur / 2, total = r.points[r.points.length - 1].s;
     const rA = (N[r.noeudDepart ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 6, rB = (N[r.noeudArrivee ?? 0].rayon ?? RAYON_PLATEAU_DEFAUT) + 6;
     for (let i = 4; i < r.points.length - 4; i += 3) {
@@ -1650,11 +1656,11 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   }
 
   /** Villes en damier, villages-rues, hameaux et phares des terres lointaines. */
-  const batirLointain = (t: TraceLointain) => {
+  const batirLointain = (t: TraceLointain, L: { lieux: readonly (readonly [string, string, string, number, boolean, [string, number, (1 | -1)?][]])[] } = EQUIPEMENTS_LOINTAINS, rngLoin = rngTerresLoin) => {
     const tirer = (l: number[]) => l[Math.floor(rngLoin() * l.length)];
     let ilot = 10;
     // Terrain des grands équipements (gare, mairie, marché) : 50 m derrière le milieu de leur rue, du côté imposé
-    const reserves = EQUIPEMENTS_LOINTAINS.lieux.flatMap(([, , , , , voies]) => voies).flatMap(([idR, f, cote]) => {
+    const reserves = L.lieux.flatMap(([, , , , , voies]) => voies).flatMap(([idR, f, cote]) => {
       const pts = cote && estRueUrbaine(idR) ? routePar.get(idR)?.points : undefined; if (!pts) return [];
       const p = pts[Math.round((pts.length - 1) * f)]; return [{ x: p.x - p.tz * 50 * cote!, z: p.z + p.tx * 50 * cote! }];
     });
@@ -1668,7 +1674,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
       };
       const poser = (x: number, z: number, l: number, p: number, k: number, haut: boolean) => {
         if (!libre(x, z, l, p)) return;
-        batiments.push({ x, z, cap: 0, largeur: l, profondeur: p, ilot: k, hauteur: haut ? 8.5 + rngLoin() * v.haut * (1.25 - Math.min(1, Math.hypot(x - mx, z - mz) / portee) * 0.8) : 5.4 + rngLoin() * 3, mur: tirer(haut ? murImm : murMaison), toit: haut ? 0x475261 : tirer(toitPalette), style: haut ? "immeuble" : "maison" });
+        batiments.push({ x, z, cap: 0, largeur: l, profondeur: p, ilot: k, hauteur: haut ? 8.5 + rngLoin() * v.haut * (1.25 - Math.min(1, Math.hypot(x - mx, z - mz) / portee) * 0.8) : 5.4 + rngLoin() * 3, mur: tirer(v.murs ? [...v.murs] : haut ? murImm : murMaison), toit: haut && !v.murs ? 0x475261 : tirer(toitPalette), style: haut ? "immeuble" : "maison" });
       };
       const RECUL = 9.6;
       for (let i = 1; i < v.xs.length; i++) for (let k = 1; k < v.zs.length; k++, ilot++) {
@@ -1689,7 +1695,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
         if (square && i === 1) batiments.push({ x: cx + 24, z: cz, cap: 0, largeur: 7.5, profondeur: 7.5, hauteur: 22, mur: 0xebe0ca, toit: 0x4b5868, style: "clocher" });
       }
       // Faubourgs : maisons sur le pourtour
-      for (const [horizontal, fixe, de, a, s] of [[true, v.zs[0], v.xs[0], v.xs[v.xs.length - 1], -1], [true, v.zs[v.zs.length - 1], v.xs[0], v.xs[v.xs.length - 1], 1], [false, v.xs[0], v.zs[0], v.zs[v.zs.length - 1], -1], [false, v.xs[v.xs.length - 1], v.zs[0], v.zs[v.zs.length - 1], 1]] as const) for (const rang of [0, 1]) for (let q = de + 24; q < a - 36;) {
+      for (const [horizontal, fixe, de, a, s] of [[true, v.zs[0], v.xs[0], v.xs[v.xs.length - 1], -1], ...(v.mer ? [] : [[true, v.zs[v.zs.length - 1], v.xs[0], v.xs[v.xs.length - 1], 1]] as const), [false, v.xs[0], v.zs[0], v.zs[v.zs.length - 1], -1], [false, v.xs[v.xs.length - 1], v.zs[0], v.zs[v.zs.length - 1], 1]] as const) for (const rang of [0, 1]) for (let q = de + 24; q < a - 36;) {
         const l = 11 + rngLoin() * 6, p = 9.5 + rngLoin() * 3, f = fixe + s * (12.6 + p / 2 + rang * 30); if (rngLoin() > 0.15 + rang * 0.25) { if (horizontal) poser(q + l / 2, f, l, p, ilot, false); else poser(f, q + l / 2, p, l, ilot, false); } q += l + 5 + rngLoin() * 8;
       }
       ilot++;
@@ -1760,7 +1766,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
           const dx = arbres[k].x - p.x, dz = arbres[k].z - p.z, lo = Math.abs(dx * p.tx + dz * p.tz), la = (dz * p.tx - dx * p.tz) * cote;
           if (la > 0 && la < fond + 1.5 && lo < (la < rive + 0.6 ? plat / 2 + biseau : EMPRISE_LIEU.demi + 1)) arbres.splice(k, 1);
         }
-        lieux.push({ id: `lieu-${idL}`, nom: nomL, zone: r.zone, x: c.x, z: c.z, cap: Math.atan2(p.tx, -p.tz) + (cote > 0 ? 0 : Math.PI), difficulte, genre, bord: rive - axe });
+        lieux.push({ id: `lieu-${idL}`, nom: nomL, zone: r.zone, x: c.x, z: c.z, cap: Math.atan2(p.tx, -p.tz) + (cote > 0 ? 0 : Math.PI), difficulte, genre, bord: rive - axe, ...(PLAGES_SAUVAGES.has(idL) ? { sauvage: true as const } : {}) });
         if (genre === "plage") {
           const l = lieux[lieux.length - 1]; l.anse = ansePour(p.y, idL !== "dunes"); plages.push(l);
           // Rien de bâti ni de planté sur le sable
@@ -1835,6 +1841,30 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   );
   if (lointain) departs.push(...EQUIPEMENTS_LOINTAINS.departs.map((q) => pointDepart(...q)));
 
+  /** Palmiers des rues de la station : serrés sur le front de mer, un sur deux ailleurs. */
+  const planterPalmiers = (rues: TronconRoute[]) => {
+    for (const r of rues) {
+      if (!estRueUrbaine(r.id)) continue;
+      const pts = r.points, total = pts[pts.length - 1].s, front = r.largeur > 10, pas = front ? 13 : 24, rA = (N[r.noeudDepart!].rayon ?? 0) + 22, rB = (N[r.noeudArrivee!].rayon ?? 0) + 22; // les panneaux du carrefour restent visibles
+      for (let s = rA, i = 0; s < total - rB; s += pas) for (const c of [-1, 1]) {
+        while (i < pts.length - 1 && pts[i].s < s) i++;
+        const p = pts[i], k = Math.sin(p.x * 12.9 + p.z * 78.2 + c) * 43758.5; arbres.push({ x: p.x - p.tz * (r.largeur / 2 + 1.9) * c, z: p.z + p.tx * (r.largeur / 2 + 1.9) * c, e: 0.85 + (k - Math.floor(k)) * 0.35, palmier: true });
+      }
+    }
+  };
+  /** Bord de mer : mêmes règles que les terres lointaines, une fois les routes coupées à leurs carrefours. */
+  const equiperLittoral = (t: TraceLointain) => {
+    const E = EQUIPEMENTS_LITTORAL, miennes = specs.slice(nbSM).map((sp) => routes.find((r) => r.id === sp.id)!);
+    routePar.clear(); occupe.clear(); casesPoints.clear(); anciens.push(...N.slice(nbNM));
+    for (const r of routes) { routePar.set(r.id, r); const D = r.surLargeurD, G = r.surLargeurG, o = new Uint8Array(r.points.length); if (D || G) for (let i = 0; i < o.length; i++) if ((D?.[i] ?? 0) > 0 || (G?.[i] ?? 0) > 0) o[i] = 1; occupe.set(r.id, o); }
+    indexerPoints();
+    stations.push(...E.stations.map((q) => placerStation(...q))); relais.push(...E.relais.map((q) => placerRelais(...q))); indexerDistances();
+    batirLointain(t, E, mulberry32(graine * 29 + 5051)); planterPalmiers(miennes);
+    for (const [genre, idL, nomL, diff, stab, voies] of E.lieux) placerLieu(genre, `mer-${idL}-${genre}`, nomL, diff, stab, ...voies);
+    // Le décor d'un lieu de la station demande sa largeur entière : les palmiers s'y écartent.
+    for (const l of lieux) if (l.id.startsWith("lieu-mer-")) for (let k = arbres.length - 1; k >= 0; k--) if (arbres[k].palmier && Math.hypot(arbres[k].x - l.x, arbres[k].z - l.z) < 24 && (arbres[k].x - l.x) * Math.cos(l.cap) + (arbres[k].z - l.z) * Math.sin(l.cap) > -3) arbres.splice(k, 1);
+    repartir(E.garages, miennes); departs.push(...E.departs.map((q) => pointDepart(...q)));
+  };
   // Tout le reste est posé : garages AD supplémentaires et concessions prennent les emplacements encore libres.
   const vendeurs = vendeursPour(longueurAvant / 1000, { voiture: VOITURES_EN_VENTE, moto: MOTOS });
   const implanterSur = (ici: TronconRoute[], l: readonly Vendeur[], km: number) => implanter({ routes, ici, noeuds: anciens, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, l, km);
@@ -1847,7 +1877,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     concessions.push(...implanterSur(routesLoin, succursales(vendeurs), longueurLoin / 1000));
   }
   equilibrer(garages, [...routesAvant, ...(lointain ? routesLoin : [])]);
-  habillerGarages(garages, false); marquerAnciennes(garages, batiments);
+  habillerGarages(garages, false);
   // Le monde existant est complet : les petites routes s'y greffent sans rien pouvoir déplacer.
   if (maille) {
     const tracees = new Map(routes.map((r) => [r.id, r]));
@@ -1857,6 +1887,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     terrassement.completer(neuves, avant);
     longueurTotale += neuves.reduce((acc, r) => acc + r.points[r.points.length - 1].s, 0);
     couperAuxPiquages(routes, piquages);
+    if (cote) equiperLittoral(cote);
   }
   else terrassement.completer([], new Map());
   // Les autoroutes prennent leur forme définitive en dernier : chaussées séparées, un échangeur à chaque carrefour.
@@ -1867,7 +1898,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     occupe.clear(); for (const r of routes) { const o = new Uint8Array(r.points.length), D = r.surLargeurD, G = r.surLargeurG; if (D || G) for (let i = 0; i < o.length; i++) if ((D?.[i] ?? 0) > 0 || (G?.[i] ?? 0) > 0) o[i] = 1; occupe.set(r.id, o); }
     parcs.push(...implanterTardifs({ routes, ici: routes, noeuds: N, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, concessions, longueurTotale / 1000));
   }
-  habillerGarages(garages, false);
+  habillerGarages(garages, false); marquerAnciennes(garages, batiments);
   qualifierRoutes(routes, lieux, (n) => Boolean(noeuds[n]?.giratoire));
   // Tous les points sous la même forme : la carte les lit des millions de fois, et un mélange de formes la ralentit de moitié.
   for (const r of routes) r.points = r.points.map((p) => ({ x: p.x, z: p.z, y: p.y, tx: p.tx, tz: p.tz, courbure: p.courbure, devers: p.devers, s: p.s }));

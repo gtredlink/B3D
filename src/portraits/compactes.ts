@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
 import type { Portrait, Pt } from "../autoPortraits.ts";
-import { filetFace, filetFlanc, tube } from "./italiennes.ts";
+import { filetFace, jointFace, filetFlanc, tube } from "./italiennes.ts";
 import { BLANC, CHROME, GRENAT, GRIS_NOIR, NOIR, ROUGE, VIF } from "./teintes.ts";
 
 /** La coque commune des Tarn 7 : seuls les boucliers, les feux, le becquet et les sorties changent d'une version à l'autre. */
@@ -126,7 +126,7 @@ export const COMPACTES: Record<string, Portrait> = {
       zone(1, { face: [[-0.1, 1.372], [0.13, 1.372], [0.13, 1.390], [-0.1, 1.390]] }, M.FEU, ROUGE);
       zone(1, { face: [[-0.1, 0.700], [0.300, 0.700], [0.345, 0.745], [0.370, 0.842], [-0.1, 0.842]] }, M.PEINTURE, new THREE.Color(caisse).multiplyScalar(0.62).getHex());
       zone(1, { face: [[-0.1, 0.836], [0.360, 0.836], [0.372, 0.846], [0.340, 0.856], [-0.1, 0.862]] }, M.PEINTURE, new THREE.Color(caisse).lerp(new THREE.Color(0xffffff), 0.18).getHex());
-      filetFace(o, 1, [[0.640, 0.990], [0.575, 0.850], [0.540, 0.700], [0.520, 0.650]], 0.007, joint); filetFace(o, 1, [[0, 0.648], [0.52, 0.650]], 0.007, joint);
+      jointFace(o, 1, [[0.612, 1.004], [0.575, 0.850], [0.540, 0.700], [0.520, 0.650]], 0.007, joint); jointFace(o, 1, [[0, 0.648], [0.52, 0.650]], 0.007, joint);
       zone(1, { face: [[-0.1, 0.520], [1.0, 0.520], [1.0, 0.632], [-0.1, 0.632]], cote: [[-0.1, 0.51], [0.30, 0.51], [0.325, 0.530], [0.325, 0.612], [0.295, 0.640], [-0.1, 0.64]] }, M.PLASTIQUE, GRAIN);
       cr.plaque(1, 0.768, 0.26, 0.055, P.PC_AR);
       zone(1, { face: ovale(0, 0.372, 0.088, 0.034) }, M.FEU, 0xb5141c);

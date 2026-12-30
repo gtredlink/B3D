@@ -52,13 +52,13 @@ test("échangeurs : quatre bretelles à sens unique, raccordées à l'autoroute 
 test("échangeurs : rien d'existant ne bouge, ni équipement, ni bâtiment, et les routes ne s'écartent qu'au ras des bretelles", () => {
   for (const k of ["stations", "garages", "concessions", "relais", "lieux", "departs", "batiments", "arbres"] as const) assert.deepEqual(d[k], nus[k], k);
   for (const [i, n] of nus.noeuds.entries()) assert.ok(n.x === d.noeuds[i].x && n.z === d.noeuds[i].z && n.nom.length > 0, n.nom);
-  // Six routes s'écartent un peu des bretelles, sur leurs derniers mètres seulement
+  // Sept routes s'écartent un peu des bretelles, sur leurs derniers mètres seulement
   const ecartees = new Set<string>();
   for (const r of nus.routes) if (r.voies < 4) d.routes.find((q) => q.id === r.id)!.points.forEach((p, i) => {
     const e = Math.hypot(p.x - r.points[i].x, p.z - r.points[i].z); if (e === 0) return;
     ecartees.add(r.id); assert.ok(e < 25 && d.echangeurs!.some((q) => Math.hypot(d.noeuds[q.noeud].x - p.x, d.noeuds[q.noeud].z - p.z) < 260), `${r.id} : déplacée de ${e.toFixed(1)} m`);
   });
-  assert.ok(ecartees.size <= 6, [...ecartees].join());
+  assert.ok(ecartees.size <= 7, [...ecartees].join());
 });
 
 test("autoroutes : on y entre et on en sort dans les deux sens, et le GPS n'y fait jamais demi-tour", () => {

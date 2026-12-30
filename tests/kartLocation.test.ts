@@ -49,8 +49,9 @@ test("kart : essieu rigide, roue intérieure délestée, ni calage ni passage de
   assert.equal(v.roues[2].w, v.roues[3].w); assert.ok(v.lacet > 0.3); assert.ok(v.roues[3].charge < v.roues[2].charge * 0.6, "à droite, l'arrière droit se déleste"); v.changerRapport(1); assert.equal(v.rapport, 1);
   for (let i = 0; i < 6000; i++) v.pas({ ...COMMANDES_NEUTRES, freinMain: 1 }, () => PLAT); assert.ok(v.vitesse < 0.2 && v.tours > 900, `${v.tours} tr/min`);
 });
-test("kart : avec les aides, ni tonneau ni tête-à-queue, volant à fond, gaz ou frein", () => {
-  for (const niveau of ["arcade", "route"]) for (const [gaz, frein] of [[1, 0], [0, 1], [0, 0]]) { const v = kartPret(niveau); v.placer(0, 0, 0, () => PLAT, 19); let g = 0; for (let i = 0; i < 4000; i++) { v.pas({ ...COMMANDES_NEUTRES, direction: 1, gaz, freinAvant: frein }, () => PLAT); if (v.u > 4) g = Math.max(g, Math.abs(v.glissade)); } assert.ok(!v.chute && Math.abs(v.roulis) < 0.25); assert.ok(g < 0.6, `${niveau} gaz ${gaz} frein ${frein} : ${(g * 57.3).toFixed(0)}°`); }
+test("kart : avec les aides, ni tonneau ni demi-tour, volant à fond, gaz ou frein", () => {
+  for (const niveau of ["arcade", "route"]) for (const [gaz, frein] of [[1, 0], [0, 1], [0, 0]]) { const v = kartPret(niveau); v.placer(0, 0, 0, () => PLAT, 19); let g = 0; for (let i = 0; i < 4000; i++) { v.pas({ ...COMMANDES_NEUTRES, direction: 1, gaz, freinAvant: frein }, () => PLAT); if (v.u > 4) g = Math.max(g, Math.abs(v.glissade)); } assert.ok(!v.chute && Math.abs(v.roulis) < 0.25); // Hors Arcade, aucune aide cachée : freiné volant à fond, il pivote, sans faire demi-tour.
+    assert.ok(g < (niveau !== "arcade" && frein ? 1.3 : 0.6), `${niveau} gaz ${gaz} frein ${frein} : ${(g * 57.3).toFixed(0)}°`); }
 });
 test("kart : un pilote boucle des tours valables, dans les temps réels publiés", () => {
   const b = roulerKart(carte, { talent: 0.97, tours: 2 }); assert.equal(b.chute, ""); assert.ok(b.tours.every((t) => t.valide && t.secteurs.length === 2), `sortie de ${b.bordMax} m`); const t = b.tours[1].temps; assert.ok(t > 85 && t < 107, `${t} s`); assert.ok(b.roulisMax < 0.2);

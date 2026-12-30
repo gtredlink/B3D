@@ -3026,13 +3026,18 @@ function menu() {
   const pareil = (n: string) => (Object.keys(aides) as (keyof Aides)[]).every((k) => k === "modeBoite" || (k === "boiteAuto" && AUTO_DORIGINE.has(v.fiche.id)) || aides[k] === NIVEAUX[n].aides[k]);
   const actuel = Object.keys(NIVEAUX).find(pareil);
 
+  /** Véhicule déjà choisi : sa photo au-dessus de son nom. */
+  const avecPhoto = (b: HTMLButtonElement, genre: "moto" | "voiture", id: string) => {
+    const i = document.createElement("img"); i.src = `miniatures/${genre}/${id}.webp`; i.alt = ""; i.width = 360; i.height = 200; i.onerror = () => i.remove();
+    b.classList.add("avec-photo"); b.prepend(i); return b;
+  };
   menuKarts(bouton);
   $("vehicules").replaceChildren(
     ...(carteActive.circuit?.karting ? [bouton("Kart de location 14 ch", v === voiture && voiture.fiche.id === KART_LOCATION.id, () => prendreKart())] : []),
     ...(epreuve ? [] : enService() && auKart() ? [bouton("Rendre le kart", false, () => finirService())] : []),
     bouton(mode === "bac" ? `Choisir un véhicule (${regrouper(MOTOS).length + regrouper(VOITURES).length + 1})` : `Garage et achat (${garageStore.parc.length} sur ${MOTOS.length + VOITURES.length})`, false, () => montrerShowroom()),
-    ...(aMoi("moto") ? [bouton(`Moto : ${aMoi("moto")}`, v === moto, () => { if (v !== moto) changerVehicule(moto); })] : []),
-    ...(aMoi("voiture") ? [bouton(`Voiture : ${aMoi("voiture")}`, v === voiture, () => { if (v !== voiture) changerVehicule(voiture); })] : []),
+    ...(aMoi("moto") ? [avecPhoto(bouton(`Moto : ${aMoi("moto")}`, v === moto, () => { if (v !== moto) changerVehicule(moto); }), "moto", moto.fiche.id)] : []),
+    ...(aMoi("voiture") ? [avecPhoto(bouton(`Voiture : ${aMoi("voiture")}`, v === voiture, () => { if (v !== voiture) changerVehicule(voiture); }), "voiture", voiture.fiche.id)] : []),
   );
   const f = v === moto ? moto.fiche : voiture.fiche;
   const res = f.electrique ? `${f.reservoir} kWh` : `${f.reservoir} L`;

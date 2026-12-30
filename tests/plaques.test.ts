@@ -26,3 +26,8 @@ test("plaques : posées contre la tôle, sur tout le parc", () => {
   }
   assert.deepEqual(rates, []);
 });
+
+test("joints de hayon, de malle et de capot : taillés dans la tôle, jamais un ruban posé devant qui dépasse de la silhouette", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  for (const f of readdirSync("src/portraits")) assert.doesNotMatch(readFileSync(`src/portraits/${f}`, "utf8"), /filetFace\(o, -?1, [^;]*?, joint\)/, `${f} : employer jointFace`);
+});

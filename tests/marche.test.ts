@@ -41,3 +41,7 @@ test("marché : années de production plausibles sur chaque fiche", () => {
   }
   assert.equal(anneesDe("voiture", "inconnue"), "");
 });
+
+test("prix neuf : chaque modèle courant a un tarif actuel ou d'époque ; seule une pièce de collection s'en passe", () => {
+  for (const g of ["voiture", "moto"] as const) for (const [id, c] of Object.entries(COTES[g])) assert.ok(c.neuf || c.origine || c.collection, `${id} : ajouter un prix dans outils/releves/prix-origine.json`);
+});

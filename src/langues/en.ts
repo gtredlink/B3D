@@ -2165,5 +2165,9 @@ const en: Record<string, string> = {
   "Pneus montés": "Tyres fitted",
   "Pneu indisponible dans cette taille": "Tyre not available in this size",
   "Jeu introuvable": "Tyre set not found",
+  "Port-Mimosa et corniche": "Port-Mimosa and coast road",
+  "Corniche et Port-Mimosa": "Coast road and Port-Mimosa",
+  "Départ en vacances": "Off on holiday",
+  "Capote baissée, bagages mal calés : longez la corniche de Port-Mimosa jusqu'au belvédère, sans secousse.": "Top down, luggage badly stowed: follow the Port-Mimosa coast road to the viewpoint without a jolt.",
 };
 export default en;

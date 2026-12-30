@@ -72,6 +72,8 @@ function plant(c: Culture): THREE.BufferGeometry | null {
 /** Rayon où les plants sont dessinés (m) par qualité : en ultra, une parcelle entière est plantée avant qu'on y arrive. Les arbres se voient de plus loin ; passé `plein`, un plant sur deux. */
 const RAYON: Record<Niveau, { bas: number; haut: number; arbre: number; plein: number }> = { fluide: { bas: 32, haut: 50, arbre: 170, plein: 99 }, moyen: { bas: 55, haut: 85, arbre: 260, plein: 60 }, hd: { bas: 85, haut: 130, arbre: 360, plein: 48 }, ultra: { bas: 190, haut: 260, arbre: 560, plein: 80 } };
 const PLACES = 9000;
+/** Triangles des plants affichés à la fois, toutes cultures réunies. */
+const BUDGET_PLANTS = 125000;
 const pasDe = (R: number) => Math.max(5, R * 0.055);
 const rayonDe = (c: Culture, n: Niveau) => { const R = RAYON[n]; return CULTURES[c].arbre ? R.arbre : c === "vigne" ? R.haut : R.bas; };
 
@@ -101,7 +103,7 @@ const VUE_ENGIN = 420;
 /** Plants, bottes et tracteurs autour du joueur. Les nappes sont bâties avec les autres terrains (`DecorCampagne`). */
 export class DecorChamps {
   readonly groupe = new THREE.Group(); private C: Champs; private facette: (x: number, z: number) => number;
-  private lots = new Map<Culture, { im: THREE.InstancedMesh; x: number; z: number; n: Niveau | null }>(); private engins = new Map<Engin, { g: THREE.Group; s: number }>(); private bottes: THREE.InstancedMesh | null = null; private tour = 0; private liste: Culture[];
+  private lots = new Map<Culture, { im: THREE.InstancedMesh; x: number; z: number; n: Niveau | null; faces: number }>(); private engins = new Map<Engin, { g: THREE.Group; s: number }>(); private bottes: THREE.InstancedMesh | null = null; private tour = 0; private liste: Culture[];
   constructor(C: Champs, carte: Carte, facette: (x: number, z: number) => number) {
     this.C = C; this.facette = facette; this.liste = [...new Set(C.parcelles.map((p) => p.culture))].filter((c) => CULTURES[c].plant > 0);
     for (const c of new Set(C.parcelles.map((p) => p.culture))) matiere(c); // images des nappes tirées au démarrage, pas en roulant
@@ -121,16 +123,19 @@ export class DecorChamps {
     for (const r of q.g.userData.roues as { m: THREE.Mesh; r: number }[]) r.m.rotation.x = -e.s / r.r;
   }
   private semer(c: Culture, x: number, z: number, niveau: Niveau) {
-    let l = this.lots.get(c); const R = rayonDe(c, niveau), proches = this.C.parcelles.filter((p) => p.culture === c && Math.hypot(p.x - x, p.z - z) < p.r + R + pasDe(R)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - a.r - Math.hypot(b.x - x, b.z - z) + b.r);
+    let l = this.lots.get(c), R = rayonDe(c, niveau); const plage = R, proches = this.C.parcelles.filter((p) => p.culture === c && Math.hypot(p.x - x, p.z - z) < p.r + R + pasDe(R)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - a.r - Math.hypot(b.x - x, b.z - z) + b.r);
     if (!proches.length) { if (l) { l.im.visible = false; l.n = null; } return; }
-    if (l && l.n === niveau && Math.hypot(l.x - x, l.z - z) < (CULTURES[c].arbre ? 20 : pasDe(R))) return;
-    if (!l) { const im = new THREE.InstancedMesh(plant(c)!, MAT_PLANT, CULTURES[c].arbre ? 1500 : PLACES); im.frustumCulled = false; im.receiveShadow = true; im.castShadow = !!CULTURES[c].arbre; this.lots.set(c, (l = { im, x: 0, z: 0, n: null })); this.groupe.add(im); }
-    const A = l.im.instanceMatrix.array, max = A.length / 16, plein = RAYON[niveau].plein, oriente = c === "vigne" || c === "tournesol"; let n = 0;
-    for (const p of proches) plants(p, x, z, R, (X, Z, h) => {
+    if (l && l.n === niveau && Math.hypot(l.x - x, l.z - z) < (CULTURES[c].arbre ? 20 : pasDe(plage))) return;
+    if (!l) { const im = new THREE.InstancedMesh(plant(c)!, MAT_PLANT, CULTURES[c].arbre ? 1500 : PLACES); im.frustumCulled = false; im.receiveShadow = true; im.castShadow = !!CULTURES[c].arbre; this.lots.set(c, (l = { im, x: 0, z: 0, n: null, faces: (im.geometry.index ? im.geometry.index.count : im.geometry.getAttribute("position").count) / 3 })); this.groupe.add(im); }
+    const A = l.im.instanceMatrix.array, max = A.length / 16, plein = RAYON[niveau].plein, oriente = c === "vigne" || c === "tournesol", { faces } = l; let n = 0;
+    // Plusieurs cultures denses au même endroit se partagent le budget : le semis se resserre autour du joueur, sans bord net.
+    let autres = 0; for (const q of this.lots.values()) if (q !== l && q.im.visible) autres += q.im.count * q.faces;
+    const part = Math.max(BUDGET_PLANTS * 0.2, BUDGET_PLANTS - autres);
+    for (let essai = 0; essai < 8; essai++) { n = 0; for (const p of proches) plants(p, x, z, R, (X, Z, h) => {
       if (n >= max) return; const d = Math.hypot(X - x, Z - z) / (h > 0.5 && !CULTURES[c].arbre ? Math.min(R, plein) : R); if (d > 1) return; const e = (0.84 + 0.32 * h) * (CULTURES[c].arbre ? 1 : Math.max(0.05, 1 - d ** 6)), a = oriente ? (c === "vigne" ? -p.l.cap : h * 0.5) : h * 62.8, s = Math.sin(a) * e, k = Math.cos(a) * e, q = n++ * 16;
       // Colonnes d'une rotation autour de la verticale, écrites en clair
       A[q] = k; A[q + 1] = 0; A[q + 2] = -s; A[q + 3] = 0; A[q + 4] = 0; A[q + 5] = e; A[q + 6] = 0; A[q + 7] = 0; A[q + 8] = s; A[q + 9] = 0; A[q + 10] = k; A[q + 11] = 0; A[q + 12] = X; A[q + 13] = this.facette(X, Z) + 0.03; A[q + 14] = Z; A[q + 15] = 1;
-    });
+    }); if (n * faces <= part) break; R *= Math.max(0.5, Math.sqrt(part / (n * faces)) * 0.97); }
     l.im.count = n; l.im.visible = n > 0; l.im.instanceMatrix.needsUpdate = true; l.x = x; l.z = z; l.n = niveau;
   }
 }

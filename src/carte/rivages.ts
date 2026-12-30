@@ -52,7 +52,7 @@ export type Pose = "assis" | "allonge" | "transat" | "discute";
 /** Ce qui est installé entre le haut du sable et l'eau : (u, w) depuis l'arrêt. `qui` : ceux qui l'occupent, `enfant` compris. */
 export interface Coin { u: number; w: number; sorte: "parasol" | "transats" | "serviettes" | "chateau"; teinte: number; qui: { du: number; dw: number; pose: Pose; enfant?: boolean }[] }
 /** Bande où l'on s'installe : de 5 à 26 m de l'eau. */
-export function coinsDePlage(l: Lieu, debut: number): Coin[] {
+export function coinsDePlage(l: Lieu & { sauvage?: true }, debut: number): Coin[] {
   const A = l.anse; if (!A) return []; const out: Coin[] = [], fin = A.eau - 6, tete = Math.max(debut, A.eau - 27), large = A.lagune ? 40 : 56; if (fin - tete < 4) return [];
   let g = (Math.abs(Math.round(l.x * 7 + l.z * 13)) % 2147483646) + 1; const h = () => (g = (g * 16807) % 2147483647) / 2147483647, rangs = Math.max(1, Math.floor((fin - tete) / 7)); let n = 0;
   for (let r = 0; r < rangs; r++) for (let w = -large + r * 4; w <= large; w += 8.5) {
@@ -60,5 +60,6 @@ export function coinsDePlage(l: Lieu, debut: number): Coin[] {
     const qui: Coin["qui"] = !plein ? [] : sorte === "transats" ? [{ du: 0, dw: 0.85, pose: "transat" }] : sorte === "chateau" ? [{ du: -0.95, dw: 0.2, pose: "assis", enfant: true }, { du: -1.6, dw: 1.7, pose: "assis" }] : [{ du: 0, dw: -0.75, pose: n % 2 ? "allonge" : "assis" }, ...(n % 3 ? [{ du: 0, dw: 0.75, pose: n % 2 ? "assis" as const : "allonge" as const }] : [])];
     out.push({ u, w: w + (h() - 0.5) * 2.4, sorte, teinte: Math.floor(h() * 6), qui }); n++;
   }
-  return out;
+  // Plage sauvage : quelques serviettes éparses, rien de loué
+  return l.sauvage ? out.filter((c, i) => i % 3 === 0 && (c.sorte === "serviettes" || c.sorte === "parasol")) : out;
 }

@@ -1,5 +1,5 @@
 {
- "_": "Prix catalogue de l'époque en France, euros, modèles qui ne sont plus vendus neufs. Relevés ou, faute de source, estimés à 10 % près.",
+ "_": "Prix catalogue de l'époque en France, euros, modèles qui ne sont plus vendus neufs. Relevés ou, faute de source, estimés à 10 % près. Faute de prix public, le tarif d'un concurrent de même type.",
  "voiture": {
   "gti7_m": 32680,
   "gti7": 34340,
@@ -64,7 +64,20 @@
   "versant": 29000,
   "plai": 17500,
   "biglia": 10500,
-  "noisette": 8500
+  "noisette": 8500,
+  "puce": 15000,
+  "kitsune": 66900,
+  "shizuku_r": 44900,
+  "sterling": 154000,
+  "taxi_diesel": 45500,
+  "taxi_elec": 47500,
+  "plaid": 129990,
+  "foudre_x": 138990,
+  "monolithe": 110000,
+  "urus": 208000,
+  "baroudeur": 55000,
+  "nevada": 2400000,
+  "ambulance": 45000
  },
  "moto": {
   "roadster": 10495,
@@ -90,6 +103,11 @@
   "guepier600": 7500,
   "fauvette650": 6500,
   "courlis500": 6500,
-  "luchs1200": 15000
+  "luchs1200": 15000,
+  "mono500": 5600,
+  "moineau": 5200,
+  "brightway": 16400,
+  "etincelle": 13000,
+  "energica": 28900
  }
 }

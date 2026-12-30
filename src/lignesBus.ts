@@ -195,8 +195,14 @@ export function* preparerLignes(carte: Carte, res: ReseauBus): Generator<void, L
   ajouter({ id: "ville", numero: "1", nom: "Tour de ville", teinte: 0x2f7de0, scolaire: null, vehicule: "citybus" }, [boucle(ville, gare, MAX_ARRETS, false), boucle(ville, gare, MAX_ARRETS, true)]);
   const plage = proche(gare, genre("plage"));
   if (plage) { const c = yield* desservir(res, quais, lieux, gare, plage, 6, 900); ajouter({ id: "plage", numero: "2", nom: "Gare et plages", teinte: 0x12a08f, scolaire: null, vehicule: "citybus" }, [c]); ajouter({ id: "plage-retour", numero: "2", nom: "Plages et gare", teinte: 0x12a08f, scolaire: null, vehicule: "citybus" }, [[...c].reverse()]); }
-  const mairie = proche(gare, genre("mairie").filter((l) => vol(l, gare) > 2500));
-  if (mairie) { const v = lieux.filter((l) => vol(l, mairie) < 2700 && vol(l, gare) > 2500); const bouts = v.filter((l) => l !== mairie && vol(l, mairie) > 900), l: Lieu[][] = []; for (const b of bouts) { const e = yield* desservir(res, quais, v, mairie, b, 7, 2600); if (e.length >= Math.min(MIN_ARRETS - 1, v.length)) l.push(e); } ajouter({ id: "villages", numero: "3", nom: "Ville et villages", teinte: 0xe07b2a, scolaire: null, vehicule: "citybus" }, l); ajouter({ id: "villages-retour", numero: "3", nom: "Villages et ville", teinte: 0xe07b2a, scolaire: null, vehicule: "citybus" }, l.map((e) => [...e].reverse())); }
+  // Une ligne par bourg : le bord de mer porte le numéro 4, les villages gardent le 3.
+  const mairies = genre("mairie").filter((l) => vol(l, gare) > 2500), mer = mairies.find((l) => l.id.startsWith("lieu-mer-"));
+  for (const [mairie, id, numero, aller, retour, teinte] of [[proche(gare, mairies.filter((l) => l !== mer)), "villages", "3", "Ville et villages", "Villages et ville", 0xe07b2a], [mer, "corniche", "4", "Port-Mimosa et corniche", "Corniche et Port-Mimosa", 0xb0478e]] as const) {
+    if (!mairie) continue;
+    const v = lieux.filter((l) => vol(l, mairie) < 2700 && vol(l, gare) > 2500), l: Lieu[][] = [];
+    for (const b of v) if (b !== mairie && vol(b, mairie) > 900) { const e = yield* desservir(res, quais, v, mairie, b, 7, 2600); if (e.length >= Math.min(MIN_ARRETS - 1, v.length)) l.push(e); }
+    ajouter({ id, numero, nom: aller, teinte, scolaire: null, vehicule: "citybus" }, l); ajouter({ id: `${id}-retour`, numero, nom: retour, teinte, scolaire: null, vehicule: "citybus" }, l.map((e) => [...e].reverse()));
+  }
   const ecole = genre("ecole")[0], bout = ecole && proche(ecole, genre("quartier").filter((l) => vol(l, ecole) > 900));
   if (ecole && bout) { const c = yield* desservir(res, quais, lieux, bout, ecole, 7, 900); ajouter({ id: "ecole-matin", numero: "S", nom: "Ramassage scolaire", teinte: 0xf2b632, scolaire: "matin", vehicule: "carscolaire" }, [c]); ajouter({ id: "ecole-soir", numero: "S", nom: "Retour de l'école", teinte: 0xf2b632, scolaire: "soir", vehicule: "carscolaire" }, [[...c].reverse()]); }
   return out;

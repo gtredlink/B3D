@@ -121,15 +121,15 @@ test("voiture : une roue avant arrachée allonge le freinage", () => {
   assert.ok(arret(true) > arret(false) * 1.1);
 });
 
-test("propulsion sans antipatinage : la dérive se tient gaz ouverts, sans tête-à-queue, et se referme en levant le pied", () => {
+test("Arcade, propulsion sans antipatinage : aucun tête-à-queue gaz ouverts, et la voiture se redresse en levant le pied", () => {
   for (const f of VOITURES.filter((v) => v.transmission === "propulsion" && v.masse < 3500).filter((_, i) => i % 5 === 0)) for (const cote of [1, -1]) {
-    const c = new Voiture(f), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }); Object.assign(c.aides, NIVEAUX.route.aides, { antipatinage: false }); c.placer(0, 0, 0, sol, 14); c.tempAv = c.tempAr = 65;
+    const c = new Voiture(f), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }); Object.assign(c.aides, NIVEAUX.arcade.aides, { antipatinage: false }); c.placer(0, 0, 0, sol, 14); c.tempAv = c.tempAr = 65;
     let derive = 0, maxi = 0;
     for (let i = 0; i < 6500; i++) {
       const on = i < 4500; c.pas({ ...COMMANDES_NEUTRES, gaz: i < 300 ? 0 : on ? 0.9 : 0, freinMain: i < 500 ? 1 : 0, direction: on ? 0.6 * cote : 0 }, sol);
       const a = Math.abs(c.glissade); maxi = Math.max(maxi, a); if (a > 0.2) derive++;
     }
-    assert.ok(derive > 2200 && maxi < 0.95, `${f.nom} : ${derive} ms en dérive, ${(maxi * 57.3).toFixed(0)}° au plus`);
+    assert.ok(maxi < 0.95, `${f.nom} : ${derive} ms en dérive, ${(maxi * 57.3).toFixed(0)}° au plus`);
     assert.ok(Math.abs(c.glissade) < 0.06, `${f.nom} : encore ${(c.glissade * 57.3).toFixed(0)}° après avoir levé`);
   }
 });
