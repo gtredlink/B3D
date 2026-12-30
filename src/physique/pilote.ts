@@ -59,16 +59,20 @@ function lineariser(f: FicheMoto, u: number): { A: Mat; B: number[] } {
   return { A, B: [0, 0, 0, 0, 0, 1 / f.inertieDirection, 0, 0] };
 }
 
+/** Façon de piloter. `effort` : effort (N·m) que le pilote met volontiers pour tenir son angle ; `rattrape` : vitesse à laquelle il compense une poussée qui dure ; `bras` : retard (s) des bras. */
+export interface Style { effort: number; rattrape: number; bras: number }
+export const PRECIS: Style = { effort: 38, rattrape: 160, bras: 0 };
+
 interface Reglage { gains: number[]; equilibre: number[]; couple: number }
 
-function regler(f: FicheMoto, u: number): Reglage {
+function regler(f: FicheMoto, u: number, effort: number): Reglage {
   const { A, B } = lineariser(f, u);
   // Discrétisation : 5 pas d'une milliseconde.
   const dt = 0.001, un = A.map((l, i) => l.map((x, j) => x * dt + (i === j ? 1 : 0)));
   let Ad = un, Bd: Mat = B.map((x) => [x * dt]);
   const b1 = Bd;
   for (let i = 1; i < 5; i++) { Bd = mul(un, Bd).map((l, j) => [l[0] + b1[j][0]]); Ad = mul(un, Ad); }
-  const poids = [0, 0.4, 60, 2.5, 1, 0.12, 0, 0], R = 1 / (38 * 38);
+  const poids = [0, 0.4, 60, 2.5, 1, 0.12, 0, 0], R = 1 / (effort * effort);
   let P: Mat = poids.map((q, i) => poids.map((_, j) => (i === j ? q : 0)));
   const At = transpose(Ad), Bt = transpose(Bd);
   let K: number[] = [];
@@ -88,8 +92,10 @@ function regler(f: FicheMoto, u: number): Reglage {
 export class Pilote {
   private reglages: Reglage[];
   private cumul = 0;
-  constructor(fiche: FicheMoto) { this.reglages = VITESSES.map((v) => regler(fiche, v)); }
-  oublier() { this.cumul = 0; }
+  private tenu = 0;
+  private style: Style;
+  constructor(fiche: FicheMoto, style = PRECIS) { this.style = style; this.reglages = VITESSES.map((v) => regler(fiche, v, style.effort)); }
+  oublier() { this.cumul = this.tenu = 0; }
 
   /** Couple au guidon pour rejoindre l'angle voulu. */
   couple(etat: number[], voulu: number, u: number, dt: number): number {
@@ -101,12 +107,14 @@ export class Pilote {
     const mix = (p: number, q: number) => p + (q - p) * t;
     const tan = Math.tan(voulu), cos = Math.cos(voulu);
     const ecart = etat[2] - voulu;
-    if (Math.abs(ecart) < 0.3) this.cumul = borne(this.cumul + ecart * 160 * dt, -45, 45);
+    if (Math.abs(ecart) < 0.3) this.cumul = borne(this.cumul + ecart * this.style.rattrape * dt, -45, 45);
     let c = mix(A.couple, B.couple) * tan + this.cumul;
     for (let j = 0; j < N; j++) {
       const ref = j === 2 ? voulu : mix(A.equilibre[j], B.equilibre[j]) * tan * (j === 4 ? cos : 1);
       c -= mix(A.gains[j], B.gains[j]) * (etat[j] - ref);
     }
-    return c;
+    if (!this.style.bras) return c;
+    this.tenu += (c - this.tenu) * Math.min(1, dt / this.style.bras);
+    return this.tenu;
   }
 }

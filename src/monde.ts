@@ -218,7 +218,8 @@ export class Monde {
   }
   /** Phares des autres sur le joueur : deux projecteurs de plus dans chaque matière, coupés en qualité fluide. */
   permettreEclaireurs(oui: boolean) { if (oui !== this.eclaireurs) { this.eclaireurs = oui; this.permettreNuit(this.nuitPermise); } }
-  reglerHeure(h: number) { this.etat = etatCiel(h); this.appliquerCiel(); }
+  private heure = 12;
+  reglerHeure(h: number) { this.heure = h; this.etat = etatCiel(h); this.appliquerCiel(); }
 
   private appliquerCiel() {
     const e = this.etat, v = this.sousPluie, u = this.dome.material.uniforms, clair = 1 - e.nuit * 0.88;
@@ -230,7 +231,7 @@ export class Monde {
     u.pluie.value = v; u.nuit.value = e.nuit; u.lune.value = e.lune ? 1 : 0;
     u.zenith.value.set(...e.zenith); u.horizon.value.set(...e.horizon); u.astre.value.set(...e.astre);
     this.matLoin?.color.setScalar(clair);
-    (this.decorProcedural as { mettreNuit?(nuit: number, astre: THREE.Vector3): void } | null)?.mettreNuit?.(e.nuit, u.astre.value);
+    (this.decorProcedural as { mettreNuit?(nuit: number, astre: THREE.Vector3, heure: number): void } | null)?.mettreNuit?.(e.nuit, u.astre.value, this.heure);
     this.majReflets();
   }
 

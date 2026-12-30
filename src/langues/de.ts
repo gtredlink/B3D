@@ -2196,5 +2196,8 @@ const de: Record<string, string> = {
   "Revenez ici et enregistrez le fichier.": "Hierher zurückkehren und die Datei speichern.",
   "Ouvrez un signalement sur GitHub, écrivez ce que vous avez ressenti et glissez-y le fichier. Il faut un compte GitHub, et tout le monde peut lire le signalement.": "Auf GitHub eine Meldung öffnen, Eindruck beschreiben und die Datei hineinziehen. Ein GitHub-Konto ist nötig, und jeder kann die Meldung lesen.",
   "Signaler sur GitHub": "Auf GitHub melden",
+  "Un problème, une idée ?": "Ein Problem, eine Idee?",
+  "Voir et ouvrir des signalements sur GitHub": "Meldungen auf GitHub ansehen und erstellen",
+  "☕ Soutenir": "☕ Unterstützen",
 };
 export default de;

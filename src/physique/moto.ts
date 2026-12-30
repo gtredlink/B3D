@@ -36,6 +36,8 @@ const EFFORT_NUL: Effort = { fx: 0, fy: 0, usage: 0, part: 0 };
 /** Part du transfert de charge portée par la chaîne et le bras oscillant plutôt que par le ressort (100 % : l'arrière ne bouge plus du tout). */
 const ANTI_CABRAGE = 0.7;
 /** Sans anticabrage, équilibre tenu : vitesse de montée de la roue (rad/s) au-delà de laquelle le pilote pèse sur l'avant, et part du basculement qu'il retient dans la zone verte. */
+/** Angle (rad) pris vers l'intérieur gaz coupés ou au frein arrière, et rendu aux gaz. */
+const PLONGEE = 0.075, RELEVE = 0.03;
 const MONTEE_DOUCE = 0.6, FACILITE = 0.4;
 /** Zone verte de la jauge, roue avant levée : cabrage (rad) à tenir, juste avant le point d'équilibre. */
 export const zoneVerte = (equilibre: number) => [equilibre - 0.42, equilibre - 0.08] as const;
@@ -473,6 +475,19 @@ export class Moto implements Vehicule {
   private get serre() { return this.aides.equilibre ? 1 - lisse(14, 22, Math.abs(this.u)) : 0; }
   private get tenueSerree() { return 1 + 0.26 * this.serre * lisse(0.25, 0.7, Math.abs(this.roulis)); }
 
+  /**
+   * Gaz coupés ou frein arrière sur l'angle : la fourche s'enfonce, la chasse diminue et la moto plonge vers l'intérieur ; aux gaz, elle se relève un peu.
+   * Le pilote accompagne ce mouvement au lieu de figer son angle. Le frein avant n'y participe pas : lui redresse la moto. Rend l'angle à ajouter.
+   */
+  private plongee = 0;
+  private plonger(cmd: Commandes, limite: number, dt: number) {
+    const sansAvant = 1 - lisse(0.03, 0.2, cmd.freinAvant), coupe = 1 - lisse(0, 0.12, cmd.gaz);
+    const vise = this.accelLong < 0 ? PLONGEE * lisse(0.3, 2.6, -this.accelLong) * coupe * sansAvant : -RELEVE * lisse(0.8, 4, this.accelLong) * lisse(0.3, 0.8, cmd.gaz);
+    this.plongee += (vise - this.plongee) * Math.min(1, dt / 0.22);
+    const angle = Math.abs(this.angleVoulu), marge = Math.max(0, limite - angle - 0.02);
+    return Math.sign(this.angleVoulu) * lisse(0.12, 0.45, angle) * (this.plongee > 0 ? Math.min(this.plongee, marge + Math.max(0, this.plongee) * 0.2) : this.plongee);
+  }
+
   /** Couple au guidon : direct sans aide, ou calculé pour atteindre l'angle voulu avec l'aide. */
   private piloter(cmd: Commandes, dt: number) {
     if (this.recul) { // au pas en arrière, on tourne le guidon à la main, moto droite
@@ -514,7 +529,7 @@ export class Moto implements Vehicule {
     const limite = Math.min(f.angleMax + 0.06 * serre - garde, possible, Math.atan(mu * (1 + 0.16 * serre) * (0.90 - 0.1 * lisse(0.5, 1, cmd.gaz) * (1 - lisse(23, 32, u)) + 0.22 * this.mou * lisse(5, 14, u)))); // garde une marge d'adhérence, plus grande gaz ouverts tant que la roue arrière pousse fort, sauf sur l'herbe où l'on se fait surprendre
     this.limite = limite;
     // Réponse un peu plus franche au milieu de la course : la trajectoire se referme sans aller à fond. Près du centre, un geste minuscule reste un petit angle.
-    const voulu = borne(versAngle * (1.25 - 0.25 * Math.abs(versAngle)) + (this.degats ? this.degats.tirage * 0.18 : 0), -1, 1) * limite; // guidon tordu : elle tire d'un côté
+    const voulu = borne(versAngle * (1.25 - 0.25 * Math.abs(versAngle)) + (this.degats ? this.degats.tirage * 0.18 : 0), -1, 1) * limite + this.plonger(cmd, limite, dt); // guidon tordu : elle tire d'un côté
     // Roue avant délestée : elle ne peut plus inscrire la moto, le pilote attend qu'elle se repose.
     this.appuiAvant = this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement);
     const redresse = voulu * this.angleVoulu < 0 || Math.abs(voulu) < Math.abs(this.angleVoulu);
@@ -692,6 +707,8 @@ export class Moto implements Vehicule {
       av *= this.modAbsAv; ar *= this.modAbsAr;
     } else {
       this.absActif = 0; this.modAbsAv = this.modAbsAr = 1;
+      // Sans antiblocage, sur l'angle, un pilote qui sent l'arrière partir lève un peu le pied. Moto droite, la roue bloque si l'on écrase la pédale.
+      if (this.aides.equilibre && this.u > 3) { const pied = lisse(0.2, 0.45, Math.abs(this.roulis)); ar = Math.min(ar, melange(ar, 0.8 * this.solAr.mu * f.pneuArriere.mu * Math.max(0, this.chargeAr) * f.rayonArriere, pied)) * (1 - 0.85 * pied * lisse(0.06, 0.16, retard)); }
       // Sans antiblocage, la roue peut bloquer. Mais dès que l'arrière se soulève franchement, un pilote qui tient l'équilibre rend du levier : il ne passe pas par-dessus le guidon.
       if (this.aides.origine && this.aides.equilibre && cmd.poids <= STOPPIE && this.u > 1.5) av *= 1 - borne((-cabrage - 0.09) * 6 - Math.min(0, this.tangageV + 0.15) * 0.7, 0, 0.92);
     }

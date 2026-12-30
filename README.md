@@ -4,6 +4,8 @@ Jeu de conduite moto et voiture en 3D dans le navigateur (TypeScript, Three.js, 
 
 Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
+Un problème, une idée ? [Ouvrir ou consulter les signalements](https://github.com/gtredlink/B3D/issues). Depuis le jeu : onglet Aide, tout en bas.
+
 **À jouer de préférence sur PC avec une manette, ou sur Steam Deck** : les gaz, le frein et la direction s'y dosent bien mieux. Le clavier convient, et le téléphone dépanne très bien pour une balade.
 
 Au lancement, le site charge la dernière version en ligne, même si le navigateur a gardé l'ancienne. Un onglet laissé ouvert prévient quand une version plus récente existe.

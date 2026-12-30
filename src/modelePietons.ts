@@ -138,7 +138,7 @@ function matiere(o: THREE.MeshStandardMaterialParameters = {}) {
 }
 
 /** Installé par terre ou sur un transat ; s'il doit filer, il est debout. */
-const auSol = (p: Pieton) => p.vit < 0.3 && (p.pose === "assis" || p.pose === "allonge" || p.pose === "transat");
+const auSol = (p: Pieton) => p.vit < 0.3 && (p.pose === "assis" || p.pose === "allonge" || p.pose === "transat" || p.pose === "attable");
 
 export class ModelePietons {
   readonly racine = new THREE.Group();
@@ -182,13 +182,13 @@ export class ModelePietons {
     const t = p.tenue, court = p.vit > 2.4, aine = t.age === "aine", enfant = t.age === "enfant", brut = Math.min(1, p.vit / 1.2) * (court ? 1.7 : 1), ample = brut * (court ? 1 : 0.86 + 0.28 * p.vif) * (aine ? 0.74 : enfant ? 1.08 : 1), e = t.taille / 1.75, robe = t.jambes === "robe", jupe = t.jambes === "jupe" || robe;
     const abri = pluie && t.averse === "parapluie" && !court && p.main !== -1, capuche = pluie && t.averse === "coupevent", dessus = capuche ? t.teinteAverse : t.dessus, couvert = dessus !== null && (capuche || t.dessusManches);
     const jambe = (c: number) => { const f = p.phase + (c > 0 ? 0 : Math.PI), h = 0.4 * Math.sin(f) * ample * (jupe && !court ? 0.6 : 1); return { h: h + (court ? 0.12 : aine ? 0.07 : 0.03), g: -((aine ? 0.13 : 0.07) + Math.max(0, Math.cos(f)) * (court ? 0.95 : 0.72) * Math.min(1, ample)) }; };
-    const pose = auSol(p) ? p.pose : null, plie = pose === "allonge" ? [[0.05, -0.02], [0.75, -1.35]] : pose === "transat" ? [[1.5, -0.06], [1.95, -1.05]] : [[1.42, -0.12], [1.95, -1.25]], cote = p.decale % 2 > 1 ? 1 : 0;
+    const pose = auSol(p) ? p.pose : null, plie = pose === "allonge" ? [[0.05, -0.02], [0.75, -1.35]] : pose === "transat" ? [[1.5, -0.06], [1.95, -1.05]] : pose === "attable" ? [[1.52, 0.06], [1.46, -0.12]] : [[1.42, -0.12], [1.95, -1.25]], cote = p.decale % 2 > 1 ? 1 : 0;
     const J = pose ? [0, 1].map((i) => ({ h: plie[(i + cote) % 2][0], g: plie[(i + cote) % 2][1] })) : [jambe(-1), jambe(1)], appui = Math.max(...J.map(({ h, g }) => CUISSE * Math.cos(h) + TIBIA * Math.cos(h + g))) + PIED;
     this.o.position.set(p.x, p.y + (appui - HANCHE) * e, p.z);
     // Debout, le poids passe d'une jambe à l'autre ; en marche, le corps balance et les épaules contrent le bassin.
     const repos = 1 - Math.min(1, p.vit), pas = Math.sin(p.phase) * brut, berce = 0.022 * Math.sin(p.tic * (0.42 + 0.25 * p.vif) + p.decale) * repos + (0.018 + 0.016 * t.ventre + (aine ? 0.012 : 0)) * pas; this.o.rotation.set(0, -p.cap - 0.05 * pas, berce); this.o.scale.set(e * t.carrure, e, e * t.carrure); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1);
     if (pose) { // Bassin posé, ou corps à plat dos.
-      this.o.position.set(p.x, p.y + (pose === "assis" ? 0.13 - HANCHE * e : pose === "transat" ? 0.42 - HANCHE * e : 0.16), p.z); this.o.rotation.set((pose === "allonge" ? Math.PI / 2 : 0) - (p.pente ?? 0), -p.cap, 0, "YXZ"); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1); this.o.rotation.order = "XYZ"; if (pose === "allonge") { this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); this.corps.multiply(this.o.matrix); }
+      this.o.position.set(p.x, p.y + (pose === "assis" ? 0.13 - HANCHE * e : pose === "transat" ? 0.42 - HANCHE * e : pose === "attable" ? 0.55 - HANCHE * e : 0.16), p.z); this.o.rotation.set((pose === "allonge" ? Math.PI / 2 : 0) - (p.pente ?? 0), -p.cap, 0, "YXZ"); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1); this.o.rotation.order = "XYZ"; if (pose === "allonge") { this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); this.corps.multiply(this.o.matrix); }
     }
     const M = this.corps, gx = 1 + 0.12 * t.ventre, gz = 1 + 0.36 * t.ventre, nu = jupe || t.jambes === "short" || t.jambes === "maillot", bas = robe ? t.haut : t.bas;
     this.mettre("bassin", this.etirer(M, gx, 1, gz), bas);
@@ -199,7 +199,7 @@ export class ModelePietons {
       this.mettre(nu ? "mollet" : "jambe", this.articuler(A, this.b, 0, -CUISSE, 0, J[i].g), t.pieds === "bottes" ? t.chaussures : nu ? t.peau : t.bas, t.chaussures, t.semelle);
     });
     // Le bassin garde l'aplomb, le buste penche quand on court ou que l'âge pèse.
-    const penche = pose ? (pose === "assis" ? (enfant ? 0.12 : -0.42) : pose === "transat" ? -0.72 : 0) : court ? 0.16 : aine ? (0.05 + 0.07 * p.vif) * (jupe ? 0.6 : 1) : 0; if (penche) { this.articuler(M, this.b, 0, HANCHE, 0, -penche); this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); M.copy(this.b).multiply(this.o.matrix); }
+    const penche = pose ? (pose === "assis" ? (enfant ? 0.12 : -0.42) : pose === "transat" ? -0.72 : pose === "attable" ? 0.08 + 0.03 * Math.sin(p.tic * 0.5 + p.decale) : 0) : court ? 0.16 : aine ? (0.05 + 0.07 * p.vif) * (jupe ? 0.6 : 1) : 0; if (penche) { this.articuler(M, this.b, 0, HANCHE, 0, -penche); this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); M.copy(this.b).multiply(this.o.matrix); }
     this.o.position.set(0, 0, 0); this.o.rotation.set(0, 0.11 * pas, 0); this.o.updateMatrix(); M.multiply(this.o.matrix);
     // Une jupe se porte par-dessus le haut : le buste s'affine pour y entrer.
     this.tronc.copy(this.etirer(M, gx, 1, gz * (jupe ? 0.93 : 1))); const forme = t.femme && !enfant;
@@ -226,7 +226,8 @@ export class ModelePietons {
       if (p.pose === "discute" && (c > 0) === (p.sens > 0)) { const vie = parle ? 1 : 0.12; h = 0.12 + 0.13 * vie + 0.18 * vie * Math.sin(p.tic * 1.7 + p.decale); g = 0.45 + 0.55 * vie + 0.35 * vie * Math.sin(p.tic * 2.6 + p.decale); }
       if (p.pose === "hele" && c > 0) { h = 2.75 + 0.12 * Math.sin(temps * 3.2 + p.s); g = 0.25 + 0.2 * Math.sin(temps * 3.2 + p.s); ecart = 0.2; }
       if (pose) { const chateau = pose === "assis" && enfant; h = chateau ? 0.75 + 0.18 * Math.sin(p.tic * 1.9 + c) : pose === "assis" ? -0.62 : pose === "transat" ? 0.5 : cote ? 0.08 : 2.75; g = chateau ? 0.5 : pose === "allonge" && !cote ? 1.9 : 0.12; ecart = c * (pose === "assis" ? 0.24 : pose === "allonge" && !cote ? 0.55 : 0.2); }
-      else if (glace && c > 0) { h = 0.34 + 0.12 * Math.sin(p.tic * 0.7); g = 1.72; ecart = -0.12; }
+      if (pose === "attable") { const vie = Math.max(0, Math.sin(p.tic * 0.6 + p.decale + c)); h = 0.42 + 0.1 * vie; g = 1.05 + 0.75 * vie * vie; ecart = -c * 0.06; } // mange, boit, parle avec les mains
+      else if (glace && !pose && c > 0) { h = 0.34 + 0.12 * Math.sin(p.tic * 0.7); g = 1.72; ecart = -0.12; }
       const porte = !pose && (t.sac === "main" || t.sac === "plage") && c < 0 && p.main !== c && p.pose !== "discute", appuie = !pose && t.canne && c < 0 && p.main !== c && !court; if (porte) { h *= 0.3; g = 0.1; ecart = c * 0.14; }
       if (appuie) { h = 0.16 + 0.5 * (h - 0.1) * brut; g = 0.42; ecart = c * 0.14; }
       if (abri && c < 0) { h = 0.3; g = 1.75; ecart = 0.06; }

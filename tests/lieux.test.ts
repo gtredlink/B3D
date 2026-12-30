@@ -104,7 +104,7 @@ test("fonds : un décor derrière chaque arrêt, posé au sol, hors des routes e
         for (const q of obs) if (q !== o && q.forme === "boite" && /voiture|camion|étal/.test(o.nom)) assert.ok(!dansBoite(q, o.x, o.z, 0.8), `${ctx} : ${o.nom} dans ${q.nom}`);
       }
       // Les promeneurs ne traversent aucun mur, et la voie d'accès est libre
-      for (const g of f.plan?.gens ?? []) g.pts.forEach(([u, w], k) => { const [u2, w2] = g.pts[k + 1] ?? [u, w]; for (let t = 0; t <= 1; t += 0.05) { const p = pointFond(f, u + (u2 - u) * t, w + (w2 - w) * t); for (const o of obs) assert.ok(o.forme !== "boite" || !dansBoite(o, p.x, p.z, 0.15), `${ctx} : un passant dans ${o.nom} (${u}, ${w})`); } });
+      for (const g of (f.plan?.gens ?? []).filter((q) => q.pose !== "attable")) g.pts.forEach(([u, w], k) => { const [u2, w2] = g.pts[k + 1] ?? [u, w]; for (let t = 0; t <= 1; t += 0.05) { const p = pointFond(f, u + (u2 - u) * t, w + (w2 - w) * t); for (const o of obs) assert.ok(o.forme !== "boite" || !dansBoite(o, p.x, p.z, 0.15), `${ctx} : un passant dans ${o.nom} (${u}, ${w})`); } });
       if (f.large) for (let x = f.xRoute + 0.5; x < f.x0 + 2; x += 0.5) { const p = enLieu(f.l, x, f.zA); for (const o of deco.autour(p.x, p.z)) if (o.forme === "boite") assert.ok(!dansBoite(o, p.x, p.z, 1), `${ctx} : ${o.nom} dans la voie d'accès`); else if (o.forme === undefined) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) > o.r + 1, `${ctx} : ${o.nom} dans la voie d'accès`); }
     }
   });
@@ -209,5 +209,5 @@ test("garages : du monde devant l'atelier aux heures d'ouverture, jamais dans un
   const { carte } = azur, l = accueils(carte); assert.ok(l.length >= carte.garages.length * 0.9, `${l.length} garages sur ${carte.garages.length}`);
   for (const f of l) for (const p of f.plan!.gens) for (const [u, w] of p.pts) { const q = pointFond(f, u, w); assert.ok(Math.abs(u) > 2.5 && carte.bordRoute!(q.x, q.z) > 0.5, f.l.nom); for (const o of carte.autour(q.x, q.z)) if (o.forme === "boite") assert.ok(!dansBoite(o, q.x, q.z, 0.2), `${f.l.nom} : dans ${o.nom}`); }
   const F = new Flaneurs(carte, l), f = l[0]; F.heure = 11; for (let i = 0; i < 300; i++) F.pas(1 / 60, f.cx, f.cz, 1, []); assert.ok(F.gens.some((g) => g.actif));
-  F.heure = 23; F.pas(1 / 60, f.cx, f.cz, 1, []); assert.ok(F.gens.every((g) => !g.actif), "atelier fermé");
+  F.heure = 23; F.pas(1 / 60, f.cx + 9000, f.cz, 1, []); F.pas(1 / 60, f.cx, f.cz, 1, []); assert.ok(F.gens.every((g) => !g.actif), "atelier fermé");
 });

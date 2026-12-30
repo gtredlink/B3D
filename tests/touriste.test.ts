@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { construireCarteMonde } from "../src/carte/mondeProcedural.ts";
 import { telechargerCarteReelle } from "../src/carte/mondeReel.ts";
-import { DRAPEAUX, PANNEAUX, PEAGE, PONT_CHRONO, PORTIQUE_CHRONO } from "../src/carte/touriste.ts";
+import { bordEn, DRAPEAUX, MURET, pancarte, PANNEAUX, PEAGE, PONT_CHRONO, PORTIQUE_CHRONO } from "../src/carte/touriste.ts";
 import { chocs, testerObstacle } from "../src/chocs.ts";
 import { ChronoCircuit, CLE_CHRONOS, meilleurTour, planTouriste, projeterCircuit, rangerTour, type EvenementTour } from "../src/chrono.ts";
 import { MOTOS } from "../src/motos.ts";
@@ -79,4 +79,9 @@ test("tour touriste : la pompe puis le garage AD sont à droite en fin de tour, 
   const c = carte.circuit!.points, ou = (q: { x: number; z: number }) => { let m = Infinity, k = 0; c.points.forEach((p, i) => { const e = Math.hypot(p.x - q.x, p.z - q.z); if (e < m) { m = e; k = i; } }); const p = c.points[k]; return { s: p.s, d: (q.x - p.x) * -p.tz + (q.z - p.z) * p.tx }; };
   const a = ou(carte.stations[0]), b = ou(carte.garages[0]); assert.ok(a.s > PORTIQUE_CHRONO + 500 && a.s < b.s && b.s < 19150, `${a.s} ${b.s}`); assert.ok(a.d > 6 && b.d > 6);
   for (const q of [carte.stations[0], carte.garages[0]]) for (const o of carte.autour(q.x, q.z)) assert.ok(!testerObstacle({ x: q.x, z: q.z, cap: q.cap, vx: 0, vz: 0, w: 0, m: 1400, I: 2000, dl: 0.95, dL: 2.2 }, o, q.y + 0.5), o.nom);
+});
+
+test("aucun pied de panneau sur l'enrobé : hors du revêtu, ou abrité contre le muret", () => {
+  for (const p of PANNEAUX) if (!p.tour) for (const rond of [true, false]) for (const d of pancarte(p, rond).pieds)
+    assert.ok(d > bordEn(p.s) + 0.3 || Math.abs(d - MURET[0][1]) < 0.3, `${p.motif} à ${p.s} m : pied à ${d.toFixed(1)} m, bord à ${bordEn(p.s).toFixed(1)} m`);
 });

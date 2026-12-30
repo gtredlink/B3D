@@ -49,13 +49,19 @@ export type Motif = "130" | "90" | "70" | "50" | "30" | "fin" | "ralentir" | "so
 /** Panneaux face aux conducteurs. Limitations après le portique et au pont du village : celles de la carte publique ; 130 et 30 : usage rapporté. */
 export const PANNEAUX: readonly { s: number; d: number; motif: Motif; tour?: boolean }[] = [
   ...([[7682, "90"], [7874, "70"], [8049, "50"], [18270, "130"], [18684, "90"], [18936, "70"], [19057, "50"], [19186, "30"]] as const).map(([s, motif]) => ({ s, d: s > 19180 ? 12.4 : s < 9000 ? 8.4 : 9.9, motif })),
-  { s: 8174, d: 8.4, motif: "fin" }, { s: 18400, d: 10.4, motif: "ralentir" }, { s: 19020, d: 10.4, motif: "sortie" }, { s: 19186, d: 1.2, motif: "ferme", tour: true }, { s: 19224.4, d: 0, motif: "ferme", tour: true }, { s: 19331, d: 8.6, motif: "cartes" },
+  { s: 8174, d: 8.4, motif: "fin" }, { s: 18400, d: 10.4, motif: "ralentir" }, { s: 19020, d: 10.4, motif: "sortie" }, { s: 19186, d: 1.2, motif: "ferme", tour: true }, { s: 19224.4, d: 0, motif: "ferme", tour: true }, { s: 19331, d: 8, motif: "cartes" },
 ];
+
+/** Largeur d'une pancarte et place de ses pieds. Celle des cartes tient sur un seul pied, abrité contre le muret : elle surplombe, elle n'empiète pas. */
+export function pancarte(p: (typeof PANNEAUX)[number], rond: boolean): { l: number; pieds: number[]; bas: number } {
+  if (p.motif === "cartes") return { l: 1.7, pieds: [MURET[0][1] + 0.22], bas: 2.3 };
+  const l = rond ? 0.95 : p.tour ? 2.4 : 3.2; return { l, pieds: rond ? [p.d] : [p.d - l * 0.36, p.d + l * 0.36], bas: p.tour ? 0.7 : 1.7 };
+}
 
 /** Montée douce du parking vers l'entrée, mesurée sur le relief : 1,2 m à 45 m de l'axe, 2,2 m à 66 m. */
 const talus = (d: number) => { const u = Math.max(0, d - 13.5); return (0.05 * u * u) / (u + 10); };
 /** Bord extérieur à l'abscisse `s`. */
-const bordEn = (s: number) => { if (s <= BORD[0][0] || s >= BORD[BORD.length - 1][0]) return 0; let i = 0; while (BORD[i + 1][0] < s) i++; const [a, b] = [BORD[i], BORD[i + 1]]; return a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0]); };
+export const bordEn = (s: number) => { if (s <= BORD[0][0] || s >= BORD[BORD.length - 1][0]) return 0; let i = 0; while (BORD[i + 1][0] < s) i++; const [a, b] = [BORD[i], BORD[i + 1]]; return a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0]); };
 
 export interface Bras { couloir: number; ouverture: number; etat: "ferme" | "lecture" | "leve"; attente: number; obstacle: Obstacle }
 export interface Cone { s: number; d: number; x: number; z: number; y: number; x0: number; z0: number; vx: number; vz: number; h: number; vh: number; couche: number }

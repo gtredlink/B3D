@@ -24,7 +24,7 @@ test("voie de gauche : à peine plus lent que nous, il prend son temps ; les pha
 });
 test("voie de gauche : nettement plus vite, il oblige souvent à freiner ; bien plus vite, il ne voit presque jamais rien", () => {
   const moyen = serie(8, false, false, { freine: false }), phares = serie(8, true, false, { freine: false }), vite = serie(22, true, false, { depart: 140, freine: false });
-  const libres = (l: number[]) => l.filter((x) => x < 99).length; assert.ok(libres(moyen) >= 5 && libres(moyen) <= 14, `${libres(moyen)} sur 20 rangés à temps`); assert.ok(libres(phares) > libres(moyen) + 3, `${libres(phares)} aux phares`); assert.ok(libres(vite) <= 3, `${libres(vite)} à grande vitesse`);
+  const libres = (l: number[]) => l.filter((x) => x < 99).length; assert.ok(libres(moyen) >= 2 && libres(moyen) <= 9, `${libres(moyen)} sur 20 rangés à temps`); assert.ok(libres(phares) > libres(moyen) + 3, `${libres(phares)} aux phares`); assert.ok(libres(vite) <= 3, `${libres(vite)} à grande vitesse`);
   assert.ok(serie(22, true, false, { depart: 140 }).filter((x) => x < 99).length >= 17, "une fois qu'on a ralenti, il se range");
 });
 test("voie de gauche : certains y restent sans rien doubler, l'appel de phares les réveille, sauf les durs de la feuille", () => {

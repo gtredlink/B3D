@@ -57,12 +57,8 @@ const ELEMENTS: Record<GenreLieu, (o: Outils) => void> = {
     b([0.6, 0.08, 1.0], [0, 0.2, 1.0], 0xd8b04a); for (const k of [-1, 1]) { t([0, 0.2, 1.0 + k * 0.45], [0, 1.45, 1.0 + k * 0.45], 0.025, 0xd8b04a); s(0.07, [-0.2, 0.08, 1.0 + k * 0.4], SOMBRE); s(0.07, [0.2, 0.08, 1.0 + k * 0.4], SOMBRE); } b([0.04, 0.04, 0.9], [0, 1.45, 1.0], 0xd8b04a); b([0.4, 0.5, 0.35], [0, 0.5, 0.8], 0x6b3f2a); b([0.36, 0.3, 0.42], [0, 0.4, 1.2], BLEU);
     bac(0, 1.75, 0.8);
   },
-  restaurant: ({ b, t, parasol }) => { // Deux tables sous parasol et l'ardoise du jour
-    for (const [z, c] of [[-1.05, ROUGE], [0.85, 0xe9dfc6]] as const) {
-      t([0, 0, z], [0, 0.72, z], 0.05, METAL); t([0, 0.72, z], [0, 0.76, z], 0.42, BLANC, 0.42, 16); parasol(0, z, 2.35, c, 0.98);
-      for (const k of [-1, 1]) { b([0.36, 0.05, 0.36], [0, 0.45, z + k * 0.65], BOIS); b([0.36, 0.45, 0.04], [0, 0.7, z + k * 0.82], BOIS); for (const x of [-0.15, 0.15]) b([0.04, 0.45, 0.32], [x, 0.22, z + k * 0.65], METAL); }
-      t([0.12, 0.76, z], [0.12, 1.0, z], 0.035, 0x2d5a34); b([0.16, 0.02, 0.16], [-0.12, 0.77, z], 0xd8e2e6);
-    }
+  restaurant: ({ b, bac }) => { // L'ardoise du jour entre deux bacs fleuris : les tables sont à la terrasse, pas à l'arrêt
+    bac(0, -1.2, 1.2); bac(0, 0.6, 1.2);
     b([0.05, 0.95, 0.6], [-0.45, 0.5, 1.8], SOMBRE, [0, 0, -0.18]); for (let i = 0; i < 4; i++) b([0.02, 0.03, 0.36 - i * 0.05], [-0.5 + (0.8 - i * 0.15) * 0.17 - 0.06, 0.78 - i * 0.15, 1.8], BLANC, [0, 0, -0.18]);
   },
   plage: ({ b, t, s, parasol }) => { // Parasols, serviettes, planches de surf et bouée

@@ -2,6 +2,15 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.56 (30 décembre 2026)
+
+- Moto sur l'angle : gaz coupés, elle plonge un peu vers l'intérieur et resserre la trajectoire ; le frein arrière resserre plus encore. Sans antiblocage, le pilote dose la pédale au lieu de tomber.
+- Circulation : on se range moins vite et moins facilement. Il faut être vraiment derrière, ou faire un appel de phares ; certains restent à gauche tant qu'on ne demande rien. Après un dépassement, on ne se rabat plus sous le nez de la voiture doublée.
+- Rythme de vie : restaurants, marchés, plages, écoles et gares ont leurs heures. Passants, circulation et lumières les suivent.
+- Restaurants : des clients attablés en terrasse, midi et soir. Les tables ne sont plus collées à l'arrêt de taxi.
+- Boucle de l'Eifel : le panneau du péage ne mord plus sur la voie.
+- Menu : lien de soutien à côté du titre. Aide et README : lien vers les signalements.
+
 ## 0.1.55 (30 décembre 2026)
 
 - Passants : ils ne tremblent plus contre un arbre, un lampadaire ou une voiture arrêtée.

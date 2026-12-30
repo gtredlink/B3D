@@ -94,6 +94,7 @@ import { limiteEn, limiteLegale } from "./carte/limites.ts";
 import { motoParId, MOTOS } from "./motos.ts";
 import { OmbreContact } from "./ombres.ts";
 import { naviguer } from "./manette.ts";
+import { animation, rue } from "./rythmeLieux.ts";
 import { affluence, avancerHeure, DUREES_CYCLE, MODES_HEURE, texteHeure, type ModeHeure } from "./heure.ts";
 import { PanneauRegulateur } from "./panneauRegulateur.ts";
 import { etatAides, PanneauAides, type AidePanneau } from "./panneauAides.ts";
@@ -199,7 +200,7 @@ function animerPassants(dt: number) {
   for (const o of traficActif.usagers) if (Math.abs(o.x - v.x) < 170 && Math.abs(o.z - v.z) < 170) menaces.push(o);
   const part = (1 - 0.6 * monde.nuit) * (mouille ? 0.6 : 1);
   pietons.heure = heure; if (flaneurs) flaneurs.heure = heure;
-  if (dt > 0) { pietons.pas(Math.min(0.05, dt), v.x, v.z, Math.round(PASSANTS[style] * part), menaces); flaneurs?.pas(Math.min(0.05, dt), v.x, v.z, part, menaces); }
+  if (dt > 0) { pietons.pas(Math.min(0.05, dt), v.x, v.z, Math.round(PASSANTS[style] * Math.min(1, rue(heure) + 0.4 * animationIci) * (mouille ? 0.6 : 1)), menaces); flaneurs?.pas(Math.min(0.05, dt), v.x, v.z, mouille ? 0.6 : 1, menaces); }
   campagne.pas(Math.min(0.05, dt), v.x, v.z, menaces, style, part, monde.nuit, heure);
   bus.image(dt, temps, v, part, menaces);
   modelePietons.suivre(flaneurs?.gens.length || campagne.gens.length || bus.gens.length || police.gens.length ? [...police.gens, ...bus.gens, ...pietons.gens, ...(flaneurs?.gens ?? []), ...campagne.gens] : pietons.gens, temps, mouille);
@@ -688,7 +689,10 @@ let prochainCiel = 0;
 let modeHeure: ModeHeure = lus.heure in MODES_HEURE ? lus.heure : "cycle";
 let heure: number = modeHeure === "cycle" && Number.isFinite(lus.horloge) ? borne(lus.horloge, 0, 23.99) : MODES_HEURE[modeHeure].heure;
 monde.permettreNuit(modeHeure !== "jour"); monde.reglerHeure(heure);
-function suivreAffluence() { if (!(traficActif instanceof TraficReseau)) return; traficActif.part = epreuve ? 1 : affluence(heure); traficActif.sortieVelos = heure > 7 && heure < 20.5 && !mouille; }
+/** Ce que les lieux voisins amènent de monde, à cette heure : terrasses à midi, plage l'après-midi. */
+let animationIci = 0;
+const partTrafic = () => { animationIci = animation(carteActive.lieux ?? [], v.x, v.z, heure); return Math.min(1, affluence(heure) + 0.25 * animationIci); };
+function suivreAffluence() { if (!(traficActif instanceof TraficReseau)) return; traficActif.part = epreuve ? 1 : partTrafic(); traficActif.sortieVelos = heure > 7 && heure < 20.5 && !mouille; }
 function reglerHeure(m: ModeHeure) {
   // Passer en cycle continue depuis l'heure affichée.
   if (m !== "cycle") heure = MODES_HEURE[m].heure;
@@ -856,7 +860,7 @@ function reglerCirculation(c: string) {
     traficActif.erreurs = CONDUITES[conduiteCircuit][1]; traficActif.regler(epreuve ? 0 : PILOTES[c], v.x, v.z);
   } else {
     traficActif.pluie = mouille;
-    traficActif.part = epreuve ? 1 : affluence(heure); // une épreuve garde la circulation prévue, quelle que soit l'heure
+    traficActif.part = epreuve ? 1 : partTrafic(); // une épreuve garde la circulation prévue, quelle que soit l'heure
     // Le réglage donne une heure moyenne : un tiers de plus en pointe, presque personne au cœur de la nuit.
     const n = CIRCULATIONS[c][1];
     traficActif.cyclistes = epreuve ? 0 : 2; suivreAffluence();

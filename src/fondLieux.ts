@@ -5,6 +5,7 @@
  * Repère d'un plan : `u` s'éloigne de la route depuis le devant du terrain, `w` court le long de la route.
  * Rien ici ne touche au réseau routier : la voie d'accès n'est qu'un sol carrossable.
  */
+import { moment } from "./rythmeLieux.ts";
 import { tenue } from "./physique/terrains.ts";
 import { arreter, flaner, humeur, tourner, lisserPas } from "./flanerie.ts";
 import type { Obstacle } from "./chocs.ts";
@@ -25,7 +26,12 @@ export type Matiere = "bitume" | "dalle" | "paves" | "gravier" | "sable" | "bois
 /** Rangée de places : centre `u`, début `w0`, places de 2,5 m ; `pris` = numéros occupés. */
 export interface Parc { u: number; w0: number; n: number; pris: readonly number[]; modeles?: Partial<Record<number, ModeleGare>> }
 /** Passant : trajet parcouru dans les deux sens, ou pose fixe tournée vers `vers` (degrés, 0 = dos à la route). */
-export interface Passant { pts: readonly (readonly [number, number])[]; pose?: "telephone" | "discute" | "assis" | "allonge" | "transat"; baignade?: boolean; vers?: number; enfant?: boolean; ete?: boolean; travail?: boolean }
+export interface Passant { pts: readonly (readonly [number, number])[]; pose?: "telephone" | "discute" | "assis" | "allonge" | "transat" | "attable"; baignade?: boolean; vers?: number; enfant?: boolean; ete?: boolean; travail?: boolean }
+/** Deux convives face à face par table (chaises de `Chantier.table`) ; les tables se remplissent dans le désordre. */
+const attables = (u: number, tables: readonly number[]): Passant[] => {
+  const l = tables.flatMap((w) => [-1, 1].map((k): Passant => ({ pts: [[u, w + k * 0.78]], pose: "attable", vers: -90 * k })));
+  return l.map((_, i) => l[(i * 3 + 2) % l.length]);
+};
 export interface Plan {
   P: number; w0: number; w1: number;
   /** Axe de la voie d'accès, et point que l'on veut voir en face de l'arrêt. */
@@ -120,7 +126,7 @@ export const PLANS: Partial<Record<GenreLieu, Plan>> = {
     sols: [[[0, 10.2, -14, 14], "gravier"], [[10.2, 14.6, -13.5, 6.5], "bois"]],
     boites: [[[14.6, 23.5, -12.5, 6], BAT], [[11.4, 13.4, -12.4, -4.6], MOB], [[11.4, 13.4, 0.4, 5.6], MOB]],
     parcs: [{ u: 7.4, w0: -13.5, n: 7, pris: [0, 2, 5] }],
-    gens: [{ pts: [[2, 5.6], [10.7, 5.6], [10.7, -11]] }, { pts: [[13.9, -3.4]], pose: "discute", vers: 90 }, { pts: [[13.9, -2.5]], pose: "discute", vers: -90 }, { pts: [[14, 8], [21, 8]] }],
+    gens: [{ pts: [[2, 5.6], [10.7, 5.6], [10.7, -11]] }, { pts: [[13.9, -3.4]], pose: "discute", vers: 90 }, { pts: [[13.9, -2.5]], pose: "discute", vers: -90 }, { pts: [[14, 8], [21, 8]] }, ...attables(12.4, [-11.2, -8.4, -5.6, 1.4, 4.4])],
   },
   plage: {
     P: 34, w0: -20, w1: 20, acces: 13.4, entree: -3,
@@ -468,9 +474,9 @@ export class Flaneurs {
     let f: Fond | null = null, d = 105;
     for (const q of this.fonds) { const e = Math.hypot(q.cx - x, q.cz - z) - q.r; if (e < (q === this.ici ? 125 : d)) { d = Math.min(d, e); f = q; } }
     const avant = this.ici; if (f !== this.ici) { this.ici = f; this.peupler(f); }
-    const petits = this.suivi.filter((s) => s.p.enfant).length, ferme = f?.ouvert && (this.heure < f.ouvert[0] || this.heure > f.ouvert[1]), n = ferme ? 0 : Math.ceil((this.suivi.length - petits) * part), m = Math.ceil(petits * part * enfantsDehors(this.heure, f?.l.genre === "ecole")); let i = 0, k = 0;
-    // Un enfant n'apparaît ni ne disparaît sous les yeux du joueur.
-    this.suivi.forEach((s) => { if (!s.p.enfant) s.g.actif = i++ < n; else { const la = k++ < m; if (la !== s.g.actif && (f !== avant || Math.hypot(s.g.x - x, s.g.z - z) > 60)) s.g.actif = la; } if (s.g.actif) this.avancer(s, dt, menaces); });
+    const petits = this.suivi.filter((s) => s.p.enfant).length, ferme = f?.ouvert && (this.heure < f.ouvert[0] || this.heure > f.ouvert[1]), monde = f && !f.ouvert && f.plan && !this.milieu ? moment(f.l.genre, this.heure, f.l.id).monde * part : part, n = ferme ? 0 : Math.round((this.suivi.length - petits) * monde + (monde > 0.02 ? 0.4 : 0)), m = Math.ceil(petits * monde * enfantsDehors(this.heure, f?.l.genre === "ecole")); let i = 0, k = 0;
+    // Personne n'apparaît ni ne disparaît sous les yeux du joueur.
+    this.suivi.forEach((s) => { const la = s.p.enfant ? k++ < m : i++ < n; if (la !== s.g.actif && (f !== avant || Math.hypot(s.g.x - x, s.g.z - z) > 60)) s.g.actif = la; if (s.g.actif) this.avancer(s, dt, menaces); });
   }
   private peupler(f: Fond | null) {
     this.suivi = []; this.gens.length = 0; if (!f) return;

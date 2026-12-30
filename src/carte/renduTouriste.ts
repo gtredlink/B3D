@@ -4,7 +4,7 @@ import { Atelier, toon } from "../formes.ts";
 import { creerMotoExposition } from "../modeleMotoUsager.ts";
 import { MOTOS } from "../motos.ts";
 import { Faces } from "./renduCircuit.ts";
-import { type AireTouriste, CLOTURES, DRAPEAUX, FERMETURES, GLISSIERES, GUICHET, KIOSQUE, type Motif, MURET, PANNEAUX, PARASOLS, PAVILLON, PEAGE, PLACES, PONT_CHRONO, PORTAIL, PORTIQUE_CHRONO, RESTAURANT, TERRASSE, TOTEM } from "./touriste.ts";
+import { type AireTouriste, CLOTURES, DRAPEAUX, FERMETURES, GLISSIERES, GUICHET, KIOSQUE, type Motif, MURET, pancarte, PANNEAUX, PARASOLS, PAVILLON, PEAGE, PLACES, PONT_CHRONO, PORTAIL, PORTIQUE_CHRONO, RESTAURANT, TERRASSE, TOTEM } from "./touriste.ts";
 import type { Carte } from "./types.ts";
 
 type P = [number, number, number];
@@ -112,8 +112,8 @@ export class DecorTouriste {
     const pancartes = new Map<number, { at: Atelier; t: typeof tex; s: number; d: number }>(), pres = (s: number, d: number) => { const k = Math.round(s / 300); let q = pancartes.get(k); if (!q) pancartes.set(k, (q = { at: new Atelier(), t: { pos: [], uv: [] }, s, d })); return q; }, texture = (t: typeof tex) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(t.pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(t.uv, 2)); g.computeVertexNormals(); return new THREE.Mesh(g, image); };
     const atTour = new Atelier();
     for (const p of PANNEAUX) {
-      const rond = p.motif in CASES && CASES[p.motif][2] === 128, l = rond ? 0.95 : p.tour ? 2.4 : 3.2, h = rond ? 0.95 : p.tour ? 0.6 : p.motif === "sortie" ? 0.8 : 1.3, y0 = natif(p.s, p.d)[1], bas = p.tour ? 0.7 : 1.7, q = p.tour ? { at: atTour, t: texTour } : pres(p.s, p.d);
-      for (const o of rond ? [0] : [-l * 0.36, l * 0.36]) q.at.ajouter(new THREE.CylinderGeometry(0.04, 0.04, bas + h + 0.4, 6), ACIER, ici(p.s + 0.06, p.d + o, (bas + h) / 2 - 0.2, 0, y0)); affiche(p.motif, p.s, p.d, bas, l, h, 0, q.t, y0);
+      const rond = p.motif in CASES && CASES[p.motif][2] === 128, { l, pieds, bas } = pancarte(p, rond), h = rond ? 0.95 : p.tour ? 0.6 : p.motif === "sortie" ? 0.8 : 1.3, y0 = natif(p.s, p.d)[1], q = p.tour ? { at: atTour, t: texTour } : pres(p.s, p.d);
+      for (const d of pieds) q.at.ajouter(new THREE.CylinderGeometry(0.04, 0.04, bas + h + 0.4, 6), ACIER, ici(p.s + 0.06, d, (bas + h) / 2 - 0.2, 0, y0)); affiche(p.motif, p.s, p.d, bas, l, h, 0, q.t, y0);
     }
     // Barrières de chantier rouge et blanc, bout à bout en travers de la piste.
     for (const q of FERMETURES) for (let d = q.d0 + 0.6; d < q.d1; d += 1.24) { const at = atTour, m = (dy: number, o = 0) => ici(q.s, d + o, dy); at.ajouter(new THREE.BoxGeometry(1.2, 0.26, 0.46), 0x8d9096, m(0.13)); for (let k = 0; k < 4; k++) at.ajouter(new THREE.BoxGeometry(0.3, 0.62, 0.3), k % 2 ? BLANC : 0xc9231e, m(0.57, -0.45 + k * 0.3)); at.ajouter(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 8), 0xf2a030, m(0.95)); }

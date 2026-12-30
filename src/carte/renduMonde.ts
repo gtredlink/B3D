@@ -1,4 +1,5 @@
 /** Rendu 3D par tuiles pour la Grande Île d'Azur (terrain, routes, ville, décor et végétation). */
+import { foyers, vitrines } from "../rythmeLieux.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Atelier, AtelierEtale, place, toon } from "../formes.ts";
@@ -2302,13 +2303,13 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   }
 
   /** Ambiance nocturne (0 = jour, 1 = nuit) : fenêtres et lampadaires allumés, mer assombrie. Aucune allocation. */
-  mettreNuit(nuit: number, astre?: THREE.Vector3) {
+  mettreNuit(nuit: number, astre?: THREE.Vector3, heure = 21) {
     for (const m of this.eaux()) m.uniforms.uNuit.value = nuit;
     this.concessions?.nuit(nuit);
     if (astre) for (const m of this.eaux()) (m.uniforms.uSoleil.value as THREE.Vector3).copy(astre).normalize();
-    this.matFacade.emissiveIntensity = nuit * 0.8;
-    this.fonds?.mettreNuit(nuit);
-    this.matRdc.emissiveIntensity = nuit * 0.3;
+    this.matFacade.emissiveIntensity = nuit * 0.8 * (0.12 + 0.88 * foyers(heure));
+    this.fonds?.mettreNuit(nuit, heure);
+    this.matRdc.emissiveIntensity = nuit * 0.4 * vitrines(heure);
     const t = 0.42 + 0.58 * nuit;
     this.matTetes.color.setRGB(t, t * 0.94, t * 0.72);
   }

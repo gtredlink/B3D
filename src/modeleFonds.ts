@@ -1,4 +1,5 @@
 /** Décor 3D du fond des lieux (`fondLieux.ts`) : bâtiments, parkings, enseignes (véhicules garés : `modeleGares.ts`). Trois maillages par lieu, construits à l'approche. */
+import { foyers, moment } from "./rythmeLieux.ts";
 import { coinsDePlage } from "./carte/rivages.ts";
 import type { LieuTaxi } from "./lieux.ts";
 import * as THREE from "three";
@@ -521,6 +522,11 @@ export function* etapesFond(f: Fond, carte: Carte): Etapes<THREE.Group> {
   return g;
 }
 
+type Lumieres = (THREE.MeshStandardMaterial | THREE.MeshBasicMaterial)[];
+/** Un vitrage propre au lieu : la matière commune allumerait toute l'île ensemble. */
+function lumieresDe(g: THREE.Group): Lumieres {
+  const l: Lumieres = []; g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (m.material === MAT_VITRE) l.push((m.material = MAT_VITRE.clone())); else if (m.material instanceof THREE.MeshBasicMaterial) l.push(m.material); }); return l;
+}
 const VUE = 520, OUBLI = 640;
 /** Fonds d'un monde : construits un à la fois, par étapes, le plus proche d'abord, cachés au loin. */
 export class DecorFonds {
@@ -545,5 +551,9 @@ export class DecorFonds {
     const g = yield* etapesFond(f, this.carte); if (f.l.genre !== "stade" || !f.plan) return g;
     yield; geoKart(true); yield; geoKart(false); yield; const k = new Karts(f, this.carte); this.karts.set(f, k); this.groupe.add(k.groupe); return g;
   }
-  mettreNuit(nuit: number) { MAT_VITRE.emissiveIntensity = nuit * 0.75; }
+  /** Vitrages et enseignes : chaque lieu s'allume et s'éteint à ses heures. */
+  mettreNuit(nuit: number, heure = 21) {
+    MAT_VITRE.emissiveIntensity = nuit * 0.75 * foyers(heure);
+    for (const [f, [g]] of this.faits) { if (!g.visible) continue; const l = moment(f.l.genre, heure, f.l.id).lumiere; for (const m of (g.userData.lumieres ??= lumieresDe(g)) as Lumieres) if (m instanceof THREE.MeshStandardMaterial) m.emissiveIntensity = nuit * 0.75 * l; else m.color.setScalar(1 - nuit * 0.75 * (1 - l)); }
+  }
 }

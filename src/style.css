@@ -977,3 +977,7 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 
 .diagnostic ol { margin: .2rem 0 .5rem; padding-left: 1.3rem; }
 #voyants .diag-pastille { pointer-events: auto; padding: .3rem .6rem; border: 0; border-radius: 6px; background: #8c1f1f; color: #fff; font: 700 .78rem system-ui, sans-serif; min-height: 30px; }
+
+/* Soutien au projet : discret, à côté du titre. */
+#soutien { display: inline-block; margin-left: 6px; padding: 5px 11px; border: 1px solid rgba(90, 105, 125, .35); border-radius: 999px; font-size: 12px; font-weight: 500; letter-spacing: normal; line-height: 1.3; vertical-align: middle; color: inherit; opacity: .7; text-decoration: none; white-space: nowrap; }
+#soutien:hover, #soutien:focus-visible { opacity: 1; border-color: currentColor; }

@@ -96,9 +96,11 @@ export type Conducteur = keyof typeof CONDUCTEURS;
 export function delaiRetro(dv: number, ecart: number, appel: boolean, rear: number, squatte = false): number {
   if (rear > SOURD || dv < -1.5) return Infinity;
   if (dv > 11) return appel && rear < 0.1 && ecart < 110 ? 1.2 : Infinity;
-  const vif = dv > 4; if (ecart > (appel ? 80 : vif ? 60 : 32)) return Infinity;
-  return appel ? (vif ? 0.9 : 1.4) + 2.4 * rear + (squatte ? 0.6 : 0) : ((vif ? 3.5 : 5) + (vif ? 7 : 8) * rear) * (squatte ? 3 : 1);
+  const vif = dv > 4; if (ecart > (appel ? 60 : vif ? 55 : 24) || (!appel && rear > TETU)) return Infinity;
+  return appel ? (vif ? 1.5 : 2.2) + 3.8 * rear + (squatte ? 0.6 : 0) : ((vif ? 4.5 : 7) + (vif ? 8 : 12) * rear) * (squatte ? 3 : 1);
 }
+/** Au-delà, il ne se range que si on le lui demande aux phares. */
+const TETU = 0.8;
 /** Au-delà, dur de la feuille : il reste à gauche quoi qu'on fasse. */
 export const SOURD = 0.95;
 /** Un appel de phares bref reste en tête quelques secondes. */
@@ -1036,7 +1038,7 @@ export class TraficReseau {
     const sens = Math.cos(j.cap - o.cap), feux = this.sirene || this.gyro, loin = this.sirene ? 1 : 0.5, distrait = !this.sirene && (i * 7919) % 8 > 4;
     const entendu = feux && !distrait && (this.sirene || j.vitesse > 2) && Math.abs(dx * c + dz * s) < 9 && (sens > 0.7 ? ecart > -6 && ecart < 130 * loin : sens < -0.7 && ecart < 0 && ecart > -110);
     const vu = entendu || (this.appel && ecart > 0 && ecart < 75 && Math.abs(dx * c + dz * s) < 2.6 && sens > 0.8);
-    const seuil = feux && !distrait ? (0.2 + ((i * 7919) % 8) * 0.12) : 1.8 + ((i * 7919) % 8) * 0.4;
+    const seuil = feux && !distrait ? (0.2 + ((i * 7919) % 8) * 0.12) : 2.6 + ((i * 7919) % 8) * 0.5;
     st.ebloui = vu ? Math.min(seuil + 1, (st.ebloui ?? 0) + DECISION) : Math.max(0, (st.ebloui ?? 0) - DECISION * 0.5);
     return st.ebloui > seuil;
   }
@@ -1087,6 +1089,8 @@ export class TraficReseau {
         const ecart = Math.abs(q) - 2 - a.dL - o.dL, rattrape = q > 0 ? o.vit - a.v : a.v - o.vit;
         // On ne déboîte pas devant qui arrive bien plus vite sur la file de gauche.
         if (q < 0 && !presse && st.voie === 0 && ecart < 8 + Math.max(0, rattrape) * 4.5) return false;
+        // Il ne se rabat qu'une fois la voiture doublée bien visible dans le rétroviseur, pas sous son nez.
+        if (q < 0 && st.voie === 1 && d > this.decalage(st.route, 1) + 1 && ecart < 6 + o.vit * (presse ? 0.4 : 0.75)) return false;
         // Celui qui arrive doit pouvoir lever le pied ; après une longue attente, on le force à freiner.
         if (ecart < (presse ? 4 : 6) + Math.max(0, rattrape) ** 2 / (presse ? 9 : 5)) return false;
       }
@@ -1315,19 +1319,19 @@ export class TraficReseau {
           else if (x < 0.4) { st.geste = { nom: "sursaut", t: 1, d: -0.35, v: 0.9, frein: 1.5 }; this.klaxonner(o); }
         } else if (x < 0.35) st.geste = { nom: "derive", t: 0.8 + r() * 0.4, d: 0.75, v: 1, frein: 0 };
         else if (x < 0.7) { st.geste = { nom: "sursaut", t: 1.2, d: -0.6, v: 0.85, frein: 2.5 }; if (x < 0.5) this.klaxonner(o); }
-      } else if (x < 0.3) st.geste = { nom: "serre", t: 2.5, d: 0.45, v: 0.94, frein: 0 };
-      else if (x < 0.42 && !TYPES[o.type].lourd) st.geste = { nom: "accelere", t: 3, d: 0, v: 1.2, frein: 0 };
-      else if (x < 0.65 && dv > 12) st.geste = { nom: "sursaut", t: 0.9, d: 0.4, v: 0.9, frein: 2 };
+      } else if (x < 0.1) st.geste = { nom: "serre", t: 2.5, d: 0.35, v: 0.94, frein: 0 };
+      else if (x > 0.3 && x < 0.42 && !TYPES[o.type].lourd) st.geste = { nom: "accelere", t: 3, d: 0, v: 1.2, frein: 0 };
+      else if (x > 0.42 && x < 0.65 && dv > 12) st.geste = { nom: "sursaut", t: 0.9, d: 0.4, v: 0.9, frein: 2 };
       return;
     }
     // Collé au pare-chocs.
     const colle = lo < -L && lo > -L - 3 - o.vit * 0.3 && Math.abs(la) < 1.3;
     st.colle = colle ? (st.colle ?? 0) + DECISION : Math.max(0, (st.colle ?? 0) - DECISION);
-    if (st.colle > 3.5) {
+    if (st.colle > 6) {
       st.colle = -10; const x = r() * (1 - 0.2 * this.folie);
-      if (x < 0.4) st.geste = { nom: "serre", t: 4, d: 0.5, v: 0.8, frein: 0 };
-      else if (x < 0.6) st.geste = { nom: "tape", t: 0.4, d: 0, v: 1, frein: 2.5 };
-      else if (x < 0.8 && !TYPES[o.type].lourd) st.geste = { nom: "accelere", t: 5, d: 0, v: 1.18, frein: 0 };
+      if (x < 0.12) st.geste = { nom: "serre", t: 4, d: 0.4, v: 0.88, frein: 0 };
+      else if (x > 0.4 && x < 0.6) st.geste = { nom: "tape", t: 0.4, d: 0, v: 1, frein: 2.5 };
+      else if (x >= 0.6 && x < 0.8 && !TYPES[o.type].lourd) st.geste = { nom: "accelere", t: 5, d: 0, v: 1.18, frein: 0 };
     }
   }
 
@@ -1527,7 +1531,7 @@ export class TraficReseau {
     const eblouit = this.ebloui(i, j);
     // Une seule file : il serre à droite et lève un peu le pied pour laisser doubler.
     if (eblouit && (this.sirene || this.gyro) && this.files(st.route) < 2 && !o.deport) { if (o.vit > 1.5) st.geste = { nom: "serre", t: 2.5, d: 1.3, v: 0.35, frein: 0 }; }
-    else if (eblouit && this.files(st.route) < 2 && !st.geste && !o.deport && o.vit > 6) st.geste = { nom: "serre", t: 5, d: 0.6, v: 0.85, frein: 0 };
+    else if (eblouit && (i * 7919) % 8 < 4 && this.files(st.route) < 2 && !st.geste && !o.deport && o.vit > 6) st.geste = { nom: "serre", t: 5, d: 0.6, v: 0.85, frein: 0 };
     if (this.files(st.route) > 1 && (!st.autorise || D > 45)) {
       const lent = chef && chef.ecart < 25 + o.vit * 1.6 && chef.v < v0 * (st.genre ? CONDUCTEURS[st.genre].double : 0.88), place = D > 40 + o.vit * 3.5;
       const quitte = st.sortie && this.routes[st.sortie.route].r.bretelle === "sortie", sort = quitte || (st.passage && Math.abs(st.passage.angle) > 0.45);
@@ -1537,7 +1541,7 @@ export class TraficReseau {
       if (quitte && D < 260 && st.voie === 0) o.clignotant = 1;
       // Un plus rapide arrive derrière : il se range quand il l'a remarqué et qu'il a la place, quitte à suivre un moment la file de droite.
       const vrai = this.erreurs > 0, alerte = this.sirene || this.gyro;
-      if (st.voie === 1) st.presse = ((alerte || !vrai) && eblouit) || (vrai ? this.remarque(i, j) || ((st.rear ?? 0) < 0.7 && !st.squatte && this.talonne(i, null)) : this.talonne(i, j));
+      if (st.voie === 1) st.presse = ((alerte || !vrai) && eblouit) || (vrai ? this.remarque(i, j) || ((st.rear ?? 0) < 0.45 && !st.squatte && this.talonne(i, null)) : this.talonne(i, j));
       else { st.retro = 0; if (Math.abs(o.d - normal) < 0.3) st.presse = false; }
       const avant = st.voie; st.file = (st.file ?? 99) + DECISION;
       // Un changement de file se décide une fois : on le termine, puis on reste un moment dans la file choisie. Seuls un obstacle arrêté et une voiture qui s'insère font exception.
