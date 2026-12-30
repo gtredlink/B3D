@@ -1,4 +1,4 @@
-/** Contrat d'assurance de la partie normale : cotisation à chaque journée de conduite, bonus sans accident, malus à chaque sinistre. */
+/** Contrat d'assurance du mode carrière : cotisation à chaque journée de conduite, bonus sans accident, malus à chaque sinistre. */
 import { ASSURANCES, DIFFICULTES, type Assurance, type Difficulte, type Facture } from "./valeur.ts";
 
 export interface Police {

@@ -1,4 +1,4 @@
-/** Véhicules favoris : une liste gardée sur l'appareil, commune à la partie normale et au bac à sable, et emportée par la sauvegarde en fichier. */
+/** Véhicules favoris : une liste gardée sur l'appareil, commune à le mode carrière et au bac à sable, et emportée par la sauvegarde en fichier. */
 import type { Genre } from "./pays.ts";
 
 export const CLE_FAVORIS = "b3d.favoris.1";

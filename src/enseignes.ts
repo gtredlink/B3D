@@ -41,7 +41,7 @@ export const estTuning = (g: Garage | null | undefined) => enseigneDe(g) === "fr
 export const ateliersPour = (garages: readonly Garage[], genre: "moto" | "voiture"): readonly Garage[] => [...garagesPour(garages, genre), ...garages.filter((g) => estTuning(g))].filter((g, i, l) => l.indexOf(g) === i);
 /** Préparer ici ? Partout au bac à sable, et sur une carte sans préparateur (la piste d'essai) ; ailleurs, seulement chez un préparateur. */
 export const preparationIci = (g: Garage | null | undefined, garages: readonly Garage[], bac: boolean) => bac || estTuning(g) || !garages.some(estTuning);
-/** Entretenir et réparer ici ? Partout, sauf chez un préparateur en partie normale. */
+/** Entretenir et réparer ici ? Partout, sauf chez un préparateur en mode carrière. */
 export const entretienIci = (g: Garage | null | undefined, bac: boolean) => bac || !estTuning(g);
 
 /** `mois` : opération de saison (1 à 12), absente le reste de l'année. */

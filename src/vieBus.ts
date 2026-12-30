@@ -17,6 +17,7 @@ import { type FicheVoiture, voitureParId } from "./voitures.ts";
 
 export interface HoteBus {
   dire(texte: string, duree: number): void;
+  /** Mission menée au bout. */ compter?(): void;
   gagner(somme: number): number; plus(somme: number): string; montant(somme: number): string;
   /** Éloignement par la route, chiffré et écrit. */
   loin(x: number, z: number): { metres: number; texte: string };
@@ -83,6 +84,7 @@ export class VieBus {
         h.dire(`${q.nom}${ev.parfait ? " • Accostage parfait" : ""}${ev.i ? (ev.ponctuel ? " • À l'heure" : " • En retard") : ""}`, 2.4);
       } else if (ev.type === "depart") { this.voyageurs?.fermer(); const recu = h.gagner(ev.gain); if (ev.i < L.arrets.length - 1) h.dire(`${recu ? `${h.plus(ev.gain)} • ` : ""}Prochain arrêt : ${L.arrets[ev.i + 1].quai.nom}`, 3); }
       else if (ev.type === "fini") {
+        h.compter?.();
         const suite = h.prete() ? " • Missions : continuer ou rendre le véhicule" : ""; this.effacer();
         h.dire(`Terminus${ev.total ? ` ${h.plus(ev.total)}` : ""} • Confort ${Math.round(ev.confort)} %${suite}`, 5);
       }

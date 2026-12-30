@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { bonusDe, NOMBRE_BONUS } from "../src/bonus.ts";
+import { avecCampagne } from "../src/campagne.ts";
+import { atteindre, type Bilan, carriereNeuve, type Collection, collectionsDe, lireCarriere, OBJECTIFS, RANGS, rangDe } from "../src/carriere.ts";
+import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
+import { avecFonds } from "../src/fondLieux.ts";
+import { avecFourgons } from "../src/fourgonsAd.ts";
+import { MOTOS } from "../src/motos.ts";
+import { paysDe } from "../src/pays.ts";
+import { electroniqueDe } from "../src/physique/equipements.ts";
+import { VOITURES } from "../src/voitures.ts";
+import { GestionnaireGarage } from "../src/garage.ts";
+import { logementProche, logementsDe, REVENTE_MAISON, SORTES_VENDUES } from "../src/logements.ts";
+
+const RIEN: Bilan = { missions: 0, medailles: 0, routes: 0, vehicules: 1, cote: 9000, maisons: 0, bastides: 0, bonus: 0, economie: 0, pieces: 0, collections: { france: 0, italie: 0, japon: 0, allemagne: 0, anciennes: 0, annees90: 0, electriques: 0, motos: 0 } };
+const memoire = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as never; };
+
+test("objectifs : libres, dans n'importe quel ordre, payés une seule fois", () => {
+  const c = carriereNeuve(); assert.deepEqual(atteindre(c, RIEN), []);
+  assert.deepEqual(atteindre(c, { ...RIEN, maisons: 1 }).map((o) => o.id), ["maison"], "le dernier peut venir en premier");
+  assert.deepEqual(atteindre(c, { ...RIEN, maisons: 1 }), []); assert.deepEqual(atteindre(c, RIEN), [], "revendre ne rouvre rien");
+  assert.equal(new Set(OBJECTIFS.map((o) => o.id)).size, OBJECTIFS.length);
+  assert.deepEqual(lireCarriere(JSON.parse(JSON.stringify(c))), c); assert.deepEqual(lireCarriere({ faits: [3, "a", "a"], missions: -4, maisons: [null, { id: "x", paye: "1" }] }), { faits: ["a"], missions: 0, maisons: [{ id: "x", paye: 0 }], bonus: [], outils: [], economie: 0 });
+});
+
+test("maisons : annonces sur la carte, atteignables, réparties et stables", () => {
+  const { graine, id, nom } = MONDES_PRETS[0], d = genererMonde(graine, id, nom), carte = avecCampagne(avecFonds(avecFourgons(construireCarteMonde(d), d), d), d), L = logementsDe(carte);
+  assert.equal(L.length, Object.values(SORTES_VENDUES).reduce((s, x) => s + x.nombre, 0)); assert.equal(new Set(L.map((l) => l.id)).size, L.length);
+  for (const l of L) {
+    assert.ok(l.prix >= 50_000 && l.prix < 800_000, `${l.nom} : ${l.prix}`); assert.equal(logementProche(carte, l.x, l.z), l);
+    assert.ok(L.every((q) => q === l || Math.hypot(q.x - l.x, q.z - l.z) > 400), `${l.nom} trop près d'une autre`);
+  }
+});
+
+test("maisons : achat, revente à perte, et rien au bac à sable", () => {
+  const s = memoire(), g = new GestionnaireGarage(s, "k"), l = { id: "bourg:1:2", prix: 60_000 }; g.nouvellePartie(70_000);
+  assert.ok(g.acheterMaison(l).ok); assert.equal(g.credits, 10_000); assert.equal(g.acheterMaison(l).ok, false); assert.equal(g.acheterMaison({ id: "b", prix: 60_000 }).ok, false); assert.equal(g.credits, 10_000);
+  const relu = new GestionnaireGarage(s, "k"); assert.deepEqual(relu.carriere.maisons, [{ id: l.id, paye: 60_000 }]);
+  assert.equal(relu.vendreMaison(l.id, REVENTE_MAISON), 55_200); assert.equal(relu.credits, 65_200); assert.equal(relu.vendreMaison(l.id, REVENTE_MAISON), 0);
+  g.utiliser("bac", true); assert.equal(g.acheterMaison(l).ok, false);
+});
+
+test("bonus : trente places atteignables en roulant, réparties, toujours les mêmes", () => {
+  const { graine, id, nom } = MONDES_PRETS[0], d = genererMonde(graine, id, nom), a = bonusDe(construireCarteMonde(d)), carte = construireCarteMonde(d), b = bonusDe(carte);
+  assert.equal(a.length, NOMBRE_BONUS); assert.deepEqual(a, b);
+  for (const q of b) { assert.ok(carte.bordRoute!(q.x, q.z) < 0.6, `${q.id} hors de la route`); assert.ok(b.every((o) => o === q || Math.hypot(o.x - q.x, o.z - q.z) > 500)); assert.ok(Math.abs(carte.lireSol(q.x, q.z).hauteur - q.y) < 1.5, `${q.id} : en l'air ou enterré`); }
+});
+
+test("collections : chacune se complète avec des véhicules en vente", () => {
+  const n: Partial<Record<Collection, number>> = {};
+  for (const [genre, L] of [["moto", MOTOS], ["voiture", VOITURES]] as const) for (const f of L) for (const c of collectionsDe({ genre, pays: paysDe(genre, f), annee: electroniqueDe(genre, f.id).annee, electrique: Boolean(f.electrique) })) n[c] = (n[c] ?? 0) + 1;
+  for (const o of OBJECTIFS) for (const c of ["france", "italie", "japon", "allemagne", "anciennes", "annees90", "electriques", "motos"] as const) if (o.compte({ ...RIEN, collections: { ...RIEN.collections, [c]: 1000 } }) >= o.cible && o.compte(RIEN) < o.cible) assert.ok(n[c]! >= o.cible * 2, `${o.nom} : ${n[c]} véhicules`);
+  assert.equal(rangDe([]), RANGS[0]); assert.equal(rangDe(OBJECTIFS.map((o) => o.id)), RANGS[5]);
+});

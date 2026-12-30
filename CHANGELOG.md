@@ -2,6 +2,23 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.59 (30 décembre 2026)
+
+- La partie normale devient le **mode carrière**. Votre partie continue telle quelle.
+- **Objectifs libres** : vingt-quatre jalons à prime, tous ouverts, sans ordre ni délai (missions, médailles, routes découvertes, parc, préparation), et un rang qui monte avec eux.
+- **Collections** de véhicules à compléter : par pays, par époque, électriques, motos.
+- **Maisons à acheter** : onze annonces sur la carte, de la maison de village à la bastide. Chez vous, dormir jusqu'au matin ou au soir, recharger une électrique, revendre.
+- **Entretien chez soi** : quinze outils à acheter, du cric au pont élévateur, avec leurs prérequis. Vous payez les pièces, pas la main-d'œuvre ; le pont et la fosse font gagner du temps, et l'embrayage ne se fait pas sans eux. Un coup de main bien placé termine un geste plus tôt.
+- **Hôtels** : arrêtez-vous devant pour y passer la nuit, au prix d'une vraie chambre, et repartir au petit matin.
+- **Nouvelle carrière** : les réglages passent en revue écran par écran (circulation, conducteurs, niveau, aides, usure, assurance, police, boîtier), puis restent modifiables dans le menu. Elle commence avec une journée d'une heure et une usure ×10.
+- **Pluie** : un curseur règle sa probabilité, de jamais à toujours (onglet Monde).
+- **Dépannage** au vrai prix : 190 € de prise en charge puis 3,50 € par kilomètre, 110 € pour une remise sur la route, moitié plus cher de 20 h à 7 h. L'assurance et la difficulté réduisent toujours la note.
+- **Police et radars** : un curseur pour le nombre de radars, un autre pour la fréquence des contrôles, de rares à partout.
+- **Pneus** : la durée annoncée en boutique est celle du jeu, y compris pour la monte d'origine ; une gomme tendre s'use aussi plus vite en glisse, et les motos sportives finissent leurs pneus avant les routières.
+- **Usure et entretien** : échelle ×50 ajoutée.
+- Correctif : le niveau d'aide choisi reste affiché comme tel quand un véhicule a plusieurs crans d'antipatinage.
+- **Bonus à trouver** : trente, au bord des petites routes, absents de la carte.
+
 ## 0.1.58 (30 décembre 2026)
 
 - Une première partie commence au niveau Réaliste, et ce niveau enclenche la boîte automatique en mode Route (D). Une partie déjà commencée garde ses réglages ; la boîte manuelle se choisit toujours à part.

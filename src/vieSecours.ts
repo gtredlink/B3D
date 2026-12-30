@@ -20,6 +20,7 @@ import type { Secours } from "./voituresSecours.ts";
 export interface HoteSecours {
   dire(texte: string, duree: number): void;
   /** Verse la somme (réglée par la difficulté) et rend le montant réellement reçu, puis son texte « +120 € ». */
+  /** Mission menée au bout. */ compter?(): void;
   gagner(somme: number): number; plus(somme: number): string; montant(somme: number): string;
   loin(x: number, z: number): { metres: number; texte: string };
   possede(id: string): boolean;
@@ -142,6 +143,7 @@ export class VieSecours {
       else if (ev.type === "charge") this.hote.dire(`Blessé à bord → ${e.m.arrivee!.nom} • ${e.m.raison}`, 3.6);
       else if (ev.type === "eteint") this.lance.fermer();
       else if (ev.type === "fini") {
+        this.hote.compter?.();
         const recu = this.hote.gagner(ev.gain), det = recu ? [ev.rapide ? `rapide ${this.hote.plus(ev.rapide)}` : "", ev.soin ? `en douceur ${this.hote.plus(ev.soin)}` : ""].filter(Boolean).join(", ") : "";
         const suite = this.hote.prete() ? " • Missions : continuer ou rendre le véhicule" : ""; this.effacer(); this.offres = [];
         this.hote.dire(`${e.m.genre === "ambulance" ? "Blessé confié à l'hôpital" : "Feu éteint"}${recu ? ` ${this.hote.plus(ev.gain)}` : ""}${det ? ` (${det})` : ""}${suite}`, 5);

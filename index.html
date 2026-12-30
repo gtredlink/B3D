@@ -139,6 +139,7 @@
           <button id="fermer-livraisons" type="button" class="principal-petit">Fermer (L)</button>
         </div>
       </div>
+      <details id="liv-carriere" hidden><summary id="liv-objectifs-titre">Objectifs</summary><div id="liv-objectifs"></div></details>
       <h3>En cours</h3>
       <div id="liv-actives" class="liv-liste"></div>
       <div id="liv-onglets" class="choix"></div>
@@ -188,6 +189,16 @@
       <form id="campagne-form" class="argent-form"><label>Autre somme <input id="campagne-somme" type="number" inputmode="numeric" min="4000" max="100000000" step="1" value="50000" /></label><button type="submit">Commencer</button></form>
       <p id="campagne-info" class="info-discret" role="status"></p>
       <div class="choix"><button id="campagne-bac" type="button">Bac à sable : tout est débloqué</button><button id="campagne-fichier" type="button">Reprendre une sauvegarde</button><button id="campagne-annuler" type="button">Annuler</button></div>
+    </div>
+  </div>
+  <div id="assistant" role="dialog" aria-labelledby="as-titre" hidden>
+    <div class="panneau fin-boite campagne-boite">
+      <p id="as-etape" class="info-discret"></p>
+      <h2 id="as-titre" class="garage-titre"></h2>
+      <p id="as-texte"></p>
+      <p class="info-discret">Tout se change en cours de partie, dans le menu.</p>
+      <div id="as-corps"></div>
+      <div class="actions-menu"><button id="as-suite" type="button" class="principal">Suivant</button><button id="as-retour" type="button">Précédent</button><button id="as-passer" type="button">Tout garder et choisir mon véhicule</button></div>
     </div>
   </div>
   <div id="epreuve-hud" hidden aria-live="off"><strong id="ep-titre"></strong><span id="ep-valeur"></span><span id="ep-seuil"></span></div>
@@ -259,16 +270,17 @@
           <h2>Heure</h2><div id="heures" class="choix"></div>
           <div id="bloc-cycle" hidden><p id="cycle-info" class="info-discret"></p><div id="durees-cycle" class="choix"></div></div>
           <h2>Route</h2><div id="route" class="choix"></div>
+          <label id="pluie-reglage" class="curseur" hidden><span>Probabilité de pluie</span><input id="pluie-part" type="range" min="0" max="100" step="5" /><output id="pluie-val"></output></label>
         </div>
       </div>
       <div class="colonnes" id="onglet-conduite" role="tabpanel" hidden>
         <div>
-          <h2>Niveau d'aide</h2><div id="niveaux" class="choix"></div><p id="niveau"></p>
-          <h2>Boîte de vitesses</h2><div id="boites" class="choix"></div>
-          <h2>Carburant</h2><div id="carburant" class="choix"></div>
-          <h2>Kilométrage, usure et entretien</h2><div id="usures" class="choix"></div><p id="usure-info" class="info-discret"></p>
+          <div id="bloc-niveau"><h2>Niveau d'aide</h2><div id="niveaux" class="choix"></div><p id="niveau"></p>
+          <h2>Boîte de vitesses</h2><div id="boites" class="choix"></div></div>
+          <div id="bloc-usure"><h2>Carburant</h2><div id="carburant" class="choix"></div>
+          <h2>Kilométrage, usure et entretien</h2><div id="usures" class="choix"></div><p id="usure-info" class="info-discret"></p></div>
         </div>
-        <div><h2>Aides</h2><div id="aides"></div></div>
+        <div><div id="bloc-aides"><h2>Aides</h2><div id="aides"></div></div></div>
       </div>
       <div class="colonnes" id="onglet-partie" role="tabpanel" hidden>
         <div id="bloc-argent">
@@ -280,7 +292,7 @@
           <div id="bloc-assurance"><h2>Assurance</h2><div id="assurances" class="choix"></div><p id="assurance-info" class="info-discret"></p><p id="assurance-tarif" class="info-discret"></p>
           <p class="info-discret">La cotisation se paie toutes les 30 minutes de conduite. Une journée sans accident la baisse de 5 %, chaque accident pris en charge la monte de 25 %. Avec trop de malus, plus aucun assureur ne vous accepte.</p></div>
           <div id="bloc-boitier"><h2>Boîtier d'alerte</h2><div id="boitier" class="choix"></div><p class="info-discret">Il prévient des zones de danger, où un contrôle est possible, et des véhicules accidentés. L'abonnement se paie avec l'assurance et s'arrête quand vous voulez.</p></div>
-          <div id="bloc-police"><h2>Police et radars</h2><div id="police" class="choix"></div><p class="info-discret">À activer ou couper à tout moment. Radars fixes : annoncés par un panneau, flash et amende. Police : contrôle au bord de la route, jusqu'à la confiscation du véhicule.</p>
+          <div id="bloc-police"><h2>Police et radars</h2><div id="police" class="choix"></div><label id="radars-reglage" class="curseur" hidden><span>Radars</span><input id="radars-part" type="range" min="0" max="4" step="1" /><output id="radars-val"></output></label><label id="controles-reglage" class="curseur" hidden><span>Contrôles de police</span><input id="controles-part" type="range" min="0" max="4" step="1" /><output id="controles-val"></output></label><p class="info-discret">À activer ou couper à tout moment. Radars fixes : annoncés par un panneau, flash et amende. Police : contrôle au bord de la route, jusqu'à la confiscation du véhicule.</p>
           <div id="bloc-permis"><p id="permis-info"></p><div id="permis-stage" class="choix"></div><p id="stage-info" class="info-discret"></p></div></div>
         </div>
         <div>

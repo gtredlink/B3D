@@ -97,7 +97,7 @@ export class MemoireMondes {
     this.sauver();
   }
 
-  /** Carte quittée en dernier : le jeu y reprend. `bonus` faux (partie normale) : les cartes bonus sont passées. */
+  /** Carte quittée en dernier : le jeu y reprend. `bonus` faux (mode carrière) : les cartes bonus sont passées. */
   dernier(bonus = true): MondeMemo | null {
     return this.mondes.filter((m) => bonus || !mondeReel(m.id)).reduce<MondeMemo | null>((r, m) => (r && r.dernierAcces > m.dernierAcces ? r : m), null);
   }

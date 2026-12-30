@@ -30,7 +30,7 @@ Site statique, sans serveur ni compte. Sauvegarde locale, exportable en fichier.
 
 - **Cartes** : une seule grande carte (Grande Île d'Azur), la piste d'essai, le karting, les circuits de l'Eifel, du Vermandois et du Tardenois, l'exploration d'un lieu réel en bêta.
 - **Véhicules** : toujours plus de voitures que de motos. Un modèle vendu en plusieurs versions tient sur une seule carte du catalogue.
-- **Partie normale** : argent gagné par les missions, assurance, entretien, pannes, police, revente.
+- **Mode carrière** : argent gagné par les missions, objectifs, collections, maisons, entretien chez soi, hôtels, assurance, entretien, pannes, police, revente.
 - **Bac à sable et circuits** : tout est débloqué, aucune économie.
 
 ## 4. Règles de jeu
@@ -97,4 +97,4 @@ Multijoueur, réalité virtuelle, clignotants du joueur, modification du tracé 
 
 ## 8. À trancher
 
-- L'argent et les véhicules peuvent-ils passer entre partie normale et bac à sable ?
+- L'argent et les véhicules peuvent-ils passer entre mode carrière et bac à sable ?

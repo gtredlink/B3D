@@ -1,5 +1,5 @@
 /**
- * Permis à points, barème des excès de vitesse et boîtier d'alerte de la partie normale. Logique pure.
+ * Permis à points, barème des excès de vitesse et boîtier d'alerte du mode carrière. Logique pure.
  * Barème français de 2026 (service-public.gouv.fr, fiche F19460). Les délais suivent le temps passé à rouler : une journée de jeu (30 min) vaut six mois.
  */
 import { JOURNEE } from "./assurance.ts";

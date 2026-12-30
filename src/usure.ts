@@ -25,9 +25,9 @@ export const LISTE_ELECS = Object.keys(ELECS) as Elec[];
 export interface EtatElec { use: number; mal: number }
 
 /** Un kilomètre roulé en vaut `fois`, au compteur comme pour l'usure. À 60 km/h, la première vidange tombe après une trentaine d'heures en ×10, trois heures en ×100, une demi-heure en ×500. */
-export type Echelle = "aucun" | "x1" | "x10" | "x100" | "x500";
+export type Echelle = "aucun" | "x1" | "x10" | "x50" | "x100" | "x500";
 export const ECHELLES: Record<Echelle, { nom: string; fois: number }> = {
-  aucun: { nom: "Aucun", fois: 0 }, x1: { nom: "Réaliste", fois: 1 }, x10: { nom: "×10", fois: 10 }, x100: { nom: "×100", fois: 100 }, x500: { nom: "×500", fois: 500 },
+  aucun: { nom: "Aucun", fois: 0 }, x1: { nom: "Réaliste", fois: 1 }, x10: { nom: "×10", fois: 10 }, x50: { nom: "×50", fois: 50 }, x100: { nom: "×100", fois: 100 }, x500: { nom: "×500", fois: 500 },
 };
 /** Réglage enregistré, anciennes valeurs comprises. */
 const ANCIENNES: Record<string, Echelle> = { x2: "x1", x3: "x1", x5: "x10", x1000: "x500" };
@@ -112,11 +112,11 @@ export function rouler(c: Carnet, metres: number, genre: "voiture" | "moto", foi
 
 /** Un mètre de gomme qui frotte use comme 500 m de route : un train de pneus tient quelques dizaines de kilomètres de dérapage. La transmission souffre aussi, bien moins. */
 const GOMME = 500, SECOUSSE = 25;
-/** Glissement des pneus : `metres` frottés, en dérive, roues bloquées ou patinage à l'arrêt. `dur` : 1 sur route, moins sur la terre. */
-export function deraper(c: Carnet, metres: number, genre: "voiture" | "moto", fois: number, dur = 1) {
+/** Glissement des pneus : `metres` frottés, en dérive, roues bloquées ou patinage à l'arrêt. `dur` : 1 sur route, moins sur la terre. Une gomme tendre part plus vite en glisse aussi, l'écart étant moindre qu'en roulant. */
+export function deraper(c: Carnet, metres: number, genre: "voiture" | "moto", fois: number, dur = 1, intervalles?: Record<Organe, number>) {
   if (!fois || !(metres > 0)) return;
   const d = (metres / 1000) * fois * dur;
-  c.use.pneus = Math.min(3, c.use.pneus + (d * GOMME) / ORGANES.pneus[genre]); c.use.transmission = Math.min(3, c.use.transmission + (d * SECOUSSE) / ORGANES.transmission[genre]);
+  c.use.pneus = Math.min(3, c.use.pneus + (d * GOMME) / Math.sqrt(ORGANES.pneus[genre] * (intervalles?.pneus ?? ORGANES.pneus[genre]))); c.use.transmission = Math.min(3, c.use.transmission + (d * SECOUSSE) / ORGANES.transmission[genre]);
 }
 /** Vitesse de frottement des pneus, m/s : travers au-delà de la dérive normale d'un virage, ou roue qui tourne trop vite ou trop lentement. `roues` : vitesse de chaque bande de roulement. */
 export function frottement(u: number, v: number, roues: readonly number[]) {

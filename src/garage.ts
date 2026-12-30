@@ -3,6 +3,7 @@
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
 import { type Lettre, lireCourrier } from "./courrier.ts";
+import { type Carriere, carriereNeuve, lireCarriere } from "./carriere.ts";
 import { lirePermis, type Permis, permisNeuf } from "./permis.ts";
 import { anneeCourante } from "./courbeCote.ts";
 import { type Annonce, avancerAnnonce, lireAnnonce, publier } from "./revente.ts";
@@ -413,6 +414,8 @@ interface EtatGarageStocke {
   permis?: Permis;
   /** Contraventions reçues ou en route (`courrier.ts`). */
   courrier?: Lettre[];
+  /** Objectifs atteints, missions terminées et maisons (`carriere.ts`). */
+  carriere?: Carriere;
 }
 
 /** Véhicules que cette version sait construire. */
@@ -445,7 +448,7 @@ export class GestionnaireGarage {
     this.charger();
   }
 
-  /** Passe à un autre atelier (partie normale ou bac à sable) sans toucher au premier. */
+  /** Passe à un autre atelier (mode carrière ou bac à sable) sans toucher au premier. */
   utiliser(cle: string, illimite: boolean) {
     this.cle = cle; this.illimite = illimite;
     this.etat = { credits: CREDITS_DEPART, preparations: {}, possedes: [] };
@@ -459,10 +462,11 @@ export class GestionnaireGarage {
       if (!brut) return;
       const p = JSON.parse(brut) as Partial<EtatGarageStocke>;
       if (!p || typeof p !== "object") return;
-      Object.assign(this.etat, p, { credits: CREDITS_DEPART, depart: undefined, preparations: {}, police: undefined, permis: undefined, carnets: undefined, annonces: undefined, courrier: undefined });
+      Object.assign(this.etat, p, { credits: CREDITS_DEPART, depart: undefined, preparations: {}, police: undefined, permis: undefined, carnets: undefined, annonces: undefined, courrier: undefined, carriere: undefined });
       if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.round(p.credits)));
       if (typeof p.depart === "number" && Number.isFinite(p.depart)) this.etat.depart = Math.max(0, Math.min(CREDITS_MAX, Math.round(p.depart)));
       this.etat.possedes = Array.isArray(p.possedes) ? p.possedes.filter((c): c is string => typeof c === "string") : undefined;
+      if (p.carriere) this.etat.carriere = lireCarriere(p.carriere);
       if (p.courrier) this.etat.courrier = lireCourrier(p.courrier);
       if (p.permis) this.etat.permis = lirePermis(p.permis);
       if (p.police) this.etat.police = lirePolice(p.police);
@@ -495,6 +499,23 @@ export class GestionnaireGarage {
   formuleInitiale: Assurance = "franchise";
   get permis(): Permis { return (this.etat.permis ??= permisNeuf()); }
   get courrier(): Lettre[] { return (this.etat.courrier ??= []); }
+  get carriere(): Carriere { return (this.etat.carriere ??= carriereNeuve()); }
+  /** Achète une maison ; refusé au bac à sable, où rien ne se gagne. */
+  acheterMaison(l: { id: string; prix: number }): { ok: boolean; raison?: string } {
+    const c = this.carriere; if (this.illimite || c.maisons.some((m) => m.id === l.id)) return { ok: false, raison: "Déjà à vous" };
+    if (!this.depenser(l.prix)) return { ok: false, raison: `Il manque ${(l.prix - this.etat.credits).toLocaleString("fr-FR")} €` };
+    c.maisons.push({ id: l.id, paye: l.prix }); this.sauver(); return { ok: true };
+  }
+  /** Outil portable, ou matériel scellé dans la maison `maison`. */
+  acheterOutil(id: string, prix: number, maison: string | null): boolean {
+    const c = this.carriere, m = maison ? c.maisons.find((x) => x.id === maison) : null, l = maison ? m && (m.equipe ??= []) : c.outils;
+    if (this.illimite || !l || l.includes(id) || !this.depenser(prix)) return false; l.push(id); this.sauver(); return true;
+  }
+  /** Rend la somme versée, 0 si la maison n'est pas au joueur. `part` : part du prix payé. */
+  vendreMaison(id: string, part: number): number {
+    const c = this.carriere, i = c.maisons.findIndex((m) => m.id === id); if (i < 0) return 0;
+    const [m] = c.maisons.splice(i, 1), somme = Math.round(m.paye * part); this.ajouterCredits(somme); this.sauver(); return somme;
+  }
   garderPermis() { if (!this.illimite) this.sauver(); }
   get police(): Police { return (this.etat.police ??= lirePolice(null, this.formuleInitiale)); }
   garderPolice() { this.sauver(); }

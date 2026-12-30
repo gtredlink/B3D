@@ -32,3 +32,10 @@ test("météo : l'averse arrive et repart peu à peu, ciel d'abord, gouttes ensu
   assert.ok(vu.nuages < vu.gouttes && vu.gouttes < vu.debut && vu.debut < vu.forte && vu.gouttes < vu.mouille, JSON.stringify(vu));
   assert.ok(vu.forte - vu.nuages > 60 && vu.sec - vu.fin > 60, JSON.stringify(vu)); assert.equal(c.ciel, 0); assert.ok(c.sol === 0);
 });
+test("météo : la pluie suit la part choisie, de jamais à toujours", () => {
+  for (const part of [0.05, 0.3, 0.6, 0.9, 1]) {
+    let g = 11, pluie = 0; const m = new Meteo(undefined, () => (g = (g * 16807) % 2147483647) / 2147483647, part), H = 400 * 3600; for (let t = 0; t < H; t += 2) { m.pas(2); if (m.averse) pluie += 2; }
+    assert.ok(Math.abs(pluie / H - part) < 0.04 + part * 0.08, `${part} demandé, ${(pluie / H).toFixed(3)} obtenu`);
+  }
+  const m = new Meteo(3000); m.regler(0.5); assert.ok(m.reste < 600 && m.reste >= AVERSES.voile); m.regler(1); assert.equal(m.reste, AVERSES.voile);
+});

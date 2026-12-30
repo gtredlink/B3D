@@ -26,6 +26,8 @@ export class Patrouille {
   private ax = 0; private az = 0; private vj = 0; private arrete = false;
   private ordre = -1; private fuite = 0; private t = 0; private immobile = 0; private px = NaN; private pz = 0;
   private alea: () => number;
+  /** Fréquence des contrôles : 1 d'origine, 2 deux fois plus souvent. */
+  frequence = 1;
   constructor(alea: () => number = Math.random) { this.alea = alea; this.avant = 1500 + 3000 * alea(); }
 
   get visible() { return this.etat !== "loin"; }
@@ -62,7 +64,7 @@ export class Patrouille {
     if (d > 25) { this.annuler(); return; } // le joueur a changé d'endroit
     const loin = Math.hypot(j.x - this.x, j.z - this.z);
     if (this.etat === "loin") {
-      if ((this.avant -= d) > 0) return;
+      if ((this.avant -= d * this.frequence) > 0) return;
       const p = chercher(); if (p) this.poser(p); else this.avant = 400;
       return;
     }

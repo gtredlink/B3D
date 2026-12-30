@@ -1,4 +1,4 @@
-/** Véhicule irréparable en partie normale : seuil, remboursement, frais et solutions pour repartir. Logique pure ; l'affichage est dans `vueEpave.ts`. */
+/** Véhicule irréparable en mode carrière : seuil, remboursement, frais et solutions pour repartir. Logique pure ; l'affichage est dans `vueEpave.ts`. */
 import { modelesDe, type Concession, type GenreConcession, type Occasion } from "./concessions.ts";
 import { ECLATEMENT_MOTO, ROBUSTESSE } from "./degats.ts";
 import { ASSURANCES, coutHopital, coutRemorquage, DIFFICULTES, franchiseDe, type Assurance, type Difficulte } from "./valeur.ts";
@@ -11,7 +11,7 @@ export const DEJA_ABIME = { degats: 0.7, part: 0.75 } as const;
 export const irreparable = (genre: GenreConcession, v: number, avant: number) => v >= SEUIL_EPAVE[genre] * (avant >= DEJA_ABIME.degats ? DEJA_ABIME.part : 1) - 1e-9;
 
 export interface Situation { illimite: boolean; epreuve: boolean; pret: boolean; service: boolean; bonus: boolean; depannage: boolean; possede: boolean }
-/** On ne perd que son propre véhicule, en partie normale, sur la grande carte, et si les règles prévoient la dépanneuse. */
+/** On ne perd que son propre véhicule, en mode carrière, sur la grande carte, et si les règles prévoient la dépanneuse. */
 export const pertePossible = (s: Situation) => !s.illimite && !s.epreuve && !s.pret && !s.service && !s.bonus && s.depannage && s.possede;
 
 /** Compte rendu gardé dans la sauvegarde tant que le joueur n'a pas retrouvé de véhicule. */

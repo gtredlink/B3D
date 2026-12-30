@@ -49,12 +49,18 @@ export function postes(carte: Carte, recul: number, place: number, pas = 60, gar
   }
   return l;
 }
-/** Quatre radars éloignés les uns des autres, chacun annoncé par son panneau. */
-export function placerRadars(carte: Carte): Radar[] {
+/** Crans du réglage : multiple du nombre de radars, ou de la fréquence des contrôles de police. */
+export const DENSITES = [0.5, 1, 2, 3, 5] as const;
+export const NOMS_DENSITE = ["Rares", "Habituels", "Fréquents", "Très fréquents", "Partout"] as const;
+export const lireDensite = (x: unknown): number => (typeof x === "number" && (DENSITES as readonly number[]).includes(x) ? x : 1);
+/** Quatre radars à la densité 1, éloignés les uns des autres, chacun annoncé par son panneau. Les premiers restent en place quand on en ajoute. */
+export function placerRadars(carte: Carte, densite = 1): Radar[] {
   // Ni masqué par un panneau, ni lui-même devant : 30 m de champ libre.
   const tous = postes(carte, 1.7, 3).filter((p) => !panneauPres(carte, p.px, p.pz, 30)), choix: Radar[] = [], par = new Map(carte.routes.map((r) => [r.id, r]));
-  for (const g of Object.keys(RADARS) as Genre[]) for (let n = 0; n < RADARS[g]; n++) {
-    const l = tous.filter((p) => genreRoute(par.get(p.route)!) === g).map((p) => ({ p, d: Math.min(9000, ...choix.map((q) => Math.hypot(q.x - p.x, q.z - p.z))) - Math.hypot(p.x, p.z) * 0.6 })).sort((a, b) => b.d - a.d);
+  const genres = Object.keys(RADARS) as Genre[], ordre: Genre[] = []; for (let k = 0; k < Math.ceil(densite); k++) for (const g of genres) for (let n = 0; n < RADARS[g]; n++) ordre.push(g);
+  const total = Math.max(1, Math.round((ordre.length / Math.ceil(densite)) * densite));
+  for (const g of ordre.slice(0, total)) {
+    const l = tous.filter((p) => genreRoute(par.get(p.route)!) === g).map((p) => ({ p, d: Math.min(9000, ...choix.map((q) => Math.hypot(q.x - p.x, q.z - p.z))) - Math.hypot(p.x, p.z) * 0.6 })).filter((q) => !choix.length || choix.every((c) => Math.hypot(c.x - q.p.x, c.z - q.p.z) > 500)).sort((a, b) => b.d - a.d);
     for (const { p } of l) { const r = par.get(p.route)!, panneau = annoncer(carte, r, p, ANNONCE[g]); if (panneau) { choix.push({ ...p, panneau }); break; } }
   }
   return choix;

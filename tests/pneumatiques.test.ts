@@ -5,8 +5,9 @@ import { GestionnaireGarage, appliquerPreparationVoiture, creerPreparationVide }
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { chausser, gammesDe, type Monte, monteOrigine, prixTrain, typesPour } from "../src/pneumatiques.ts";
+import { bilanDe, chausser, gammesDe, type Monte, monteOrigine, prixTrain, typesPour } from "../src/pneumatiques.ts";
 import { programmeDe } from "../src/programmes.ts";
+import { carnetNeuf, deraper, rouler } from "../src/usure.ts";
 import { VOITURES, voitureParId, type FicheVoiture } from "../src/voitures.ts";
 
 const SEC = { hauteur: 0, mu: 1, roulement: 0.015 }, EAU = { hauteur: 0, mu: 0.65, roulement: 0.015, eau: true };
@@ -60,4 +61,15 @@ test("achat, râtelier et sauvegarde ; une ancienne préparation reste valable j
   const r = new GestionnaireGarage(s), p = r.preparation("voiture", "gti7"); assert.deepEqual(p.monte, m("hyper", "haut")); assert.deepEqual(p.jeux, [{ use: 0.4 }]);
   assert.ok(r.remonterPneus(f, 0).ok); assert.equal(r.preparation("voiture", "gti7").monte, undefined); assert.equal(r.carnet("voiture", "gti7").use.pneus, 0.4); assert.equal(r.preparation("voiture", "gti7").jeux!.length, 1);
   assert.equal(appliquerPreparationVoiture(f, creerPreparationVide()).pneuAvant.mu, f.pneuAvant.mu);
+});
+
+test("usure : la durée affichée en boutique est celle du jeu, pour toutes les voitures et toutes les montes", () => {
+  for (const f of VOITURES) for (const type of typesPour(f)) {
+    const x: Monte = { type, gamme: "haut" }, km = programmeDe("voiture", chausser(f, x)).pneus, dit = bilanDe(x).duree; assert.ok(Math.abs(km / dit - 1) < 0.12 || Math.abs(km - dit) <= 100, `${f.id} ${type} : ${km} km en jeu, ${dit} affichés`);
+  }
+});
+test("usure : la gomme tendre part plus vite, en roulant comme en glisse", () => {
+  const f = voitureParId("gti7"), use = (type: "eco" | "semi", glisse: boolean) => { const c = carnetNeuf(), p = programmeDe("voiture", chausser(f, { type, gamme: "haut" })); glisse ? deraper(c, 1000, "voiture", 1, 1, p) : rouler(c, 1e6, "voiture", 1, { frein: 0, regime: 0.4, glisse: 0.1, secousses: 0 }, 1, p); return c.use.pneus; };
+  assert.ok(use("semi", false) > 4 * use("eco", false)); assert.ok(use("semi", true) > 1.8 * use("eco", true));
+  const m = (c: string) => programmeDe("moto", { id: "x", architecture: "4 cylindres 1000", categorie: c }).pneus; assert.ok(m("Superbike") < m("Roadster") && m("Roadster") < m("Routière"));
 });

@@ -5,7 +5,7 @@ import { construireCarteMonde, genererMonde, LARGEUR_TROTTOIR } from "../src/car
 import { MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { avecFonds, dansBoite, Flaneurs, fondsDe, obstaclesFond } from "../src/fondLieux.ts";
 import { enfantsDehors, foulee, type Milieu, milieuDe, Pietons, tirerTenue, type Menace, type Pieton } from "../src/pietons.ts";
-import { coutHopital, coutRemorquage, prixRemplacement, horsService } from "../src/valeur.ts";
+import { coutHopital, coutRemorquage, prixRemplacement, horsService, majorationNuit } from "../src/valeur.ts";
 import { geometriePiece, ModelePietons, PIECES } from "../src/modelePietons.ts";
 import { creerDegats } from "../src/degats.ts";
 
@@ -208,7 +208,7 @@ test("cour d'école : les enfants n'en sortent pas et un véhicule qui y fonce n
 test("dépannage : véhicule cassé reconnu, prix selon la distance, jamais plus que le portefeuille", () => {
   const d = creerDegats(); assert.ok(!horsService(d)); d.moteurCasse = true; assert.ok(horsService(d));
   const c = (m: number, a: "aucune" | "franchise" | "gratuit" = "aucune", s = 5000) => coutRemorquage(m, a, s, "difficile");
-  assert.ok(c(500) >= 80 && c(8000) > c(1000) + 90); assert.equal(c(8000, "gratuit"), 0); assert.ok(c(8000, "franchise") < c(8000) * 0.6); assert.equal(c(8000, "aucune", 40), 40);
+  assert.ok(c(500) >= 120 && c(2500) <= 280 && c(8000) > c(1000) + 15); assert.equal(majorationNuit(23), 1.5); assert.equal(majorationNuit(12), 1); assert.equal(c(8000, "gratuit"), 0); assert.ok(c(8000, "franchise") < c(8000) * 0.6); assert.equal(c(8000, "aucune", 40), 40);
 });
 
 test("accident grave : occasion abordable, neuf bien plus cher, carnet d'occasion réparable, hôpital borné", () => {

@@ -7,7 +7,7 @@ export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", car
 export const AIDE: readonly Rubrique[] = [
   { titre: "Premiers pas", actions: ["menu", "carte"], texte: [
     "Choisissez un véhicule dans Jouer, puis Rouler. Le menu met toujours le jeu en pause.",
-    "En partie normale, l'argent se gagne et se dépense. En bac à sable, tout est offert et rien ne se gagne : idéal pour essayer.",
+    "En mode carrière, l'argent se gagne et se dépense. En bac à sable, tout est offert et rien ne se gagne : idéal pour essayer.",
     "Trop difficile ? L'onglet Conduite règle les aides, l'onglet Partie la difficulté.",
   ] },
   { titre: "Gagner de l'argent", actions: ["livraisons"], texte: [
@@ -16,8 +16,20 @@ export const AIDE: readonly Rubrique[] = [
     "Colis fragiles et passagers n'aiment ni les chocs ni les freinages brusques. Un gros colis demande un véhicule qui a la place.",
     "Les épreuves, avec les missions, prêtent le véhicule et versent une prime par médaille.",
   ] },
+  { titre: "Carrière : objectifs, maisons, bonus", actions: ["livraisons", "carte"], texte: [
+    "Aucun ordre, aucun délai : missions, épreuves, découverte, tout compte. La liste des objectifs, avec leurs primes, est en haut de la fenêtre des missions.",
+    "Complétez des collections de véhicules : par pays, par époque, électriques, motos. Un même véhicule peut compter dans plusieurs.",
+    "Les maisons à vendre sont sur la carte. Arrêtez-vous devant pour acheter ; chez vous, on dort, on recharge une électrique et on peut revendre.",
+    "Trente bonus dorés sont posés au bord des petites routes. La carte ne les montre pas : il faut rouler.",
+  ] },
+  { titre: "Entretenir chez soi, dormir", actions: [], texte: [
+    "Chez vous, achetez des outils pour faire l'entretien vous-même : vous ne payez que les pièces. Une liste dit ce que demande chaque travail.",
+    "Un cric suffit pour beaucoup. L'embrayage demande un pont ou une fosse, et le pont fait tout plus vite.",
+    "Moteur, carrosserie et haute tension restent l'affaire d'un garage.",
+    "Dormir chez soi ou à l'hôtel fait passer la nuit : vous repartez au petit matin.",
+  ] },
   { titre: "Police et radars", actions: ["menu"], texte: [
-    "En partie normale, l'onglet Partie active les radars fixes et la police, ensemble ou séparément, et les coupe quand vous voulez. Les deux coupés, il n'y a plus de permis à points.",
+    "En mode carrière, l'onglet Partie active les radars fixes et la police, ensemble ou séparément, et les coupe quand vous voulez. Les deux coupés, il n'y a plus de permis à points.",
     "Un panneau annonce chaque radar fixe. Trop vite, il flashe et l'avis d'amende arrive par courrier.",
     "Gyrophare bleu derrière vous : ralentissez, rangez-vous et restez à l'arrêt. Fuir coûte six points et une forte amende.",
     "À 50 km/h de trop ou après une fuite, le véhicule part en fourrière. En récidive, il est confisqué, sauf si c'est votre dernier.",

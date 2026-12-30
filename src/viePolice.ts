@@ -41,6 +41,7 @@ const dessinFlanc = () => toile(512, 128, (c) => {
 const tenue = (): Tenue => ({ ...tirerTenue(Math.random, { age: "adulte", milieu: "travail" }), haut: BLEU, col: BLEU, rayures: null, manches: "longues", dessus: 0xd6e02a, dessusManches: false, bande: 0xeef1f3, jambes: "pantalon", bas: BLEU, couvre: "casquette", teinteCouvre: BLEU, chaussures: 0x15171b, pieds: "fermes", sac: "aucun", canne: false, averse: "rien" });
 
 export class ViePolice {
+  /** Densité des radars, `DENSITES`. */ densite = 1;
   radars: Radar[] = []; feux: RadarFeu[] = []; patrouille = new Patrouille();
   private carte: Carte | null = null; private scene: THREE.Object3D; private c: Contexte; private decor: THREE.Group | null = null;
   private voiture: { racine: THREE.Group; modele: ModeleUsager; gyro: Gyrophares; dl: number; dL: number } | null = null;
@@ -52,11 +53,12 @@ export class ViePolice {
   installer(carte: Carte | null) { this.carte = carte && !carte.estPiste && !carte.circuit ? carte : null; this.retirerRadars(); this.patrouille.annuler(); this.agent = null; this.ax = NaN; this.prevenus.clear(); this.montrer(); }
   get gens(): readonly Pieton[] { return this.agent ? [this.agent] : []; }
   get sirene() { return this.patrouille.sirene; }
+  regler(densite: number, frequence: number) { this.patrouille.frequence = frequence; if (densite !== this.densite) { this.densite = densite; this.retirerRadars(); this.prevenus.clear(); } }
   private retirerRadars() {
     if (!this.decor) return; this.scene.remove(this.decor); this.decor.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.decor = null; this.lueur = null; this.radars = []; this.feux = []; this.bornes = [];
   }
   private poserRadars() {
-    this.radars = placerRadars(this.carte!); const g = (this.decor = new THREE.Group()), gris = mat(0x9aa1a8, 0.5, 0.4), noir = mat(0x101216, 0.15, 0.2), jaune = mat(0xe2b714), face = new THREE.MeshStandardMaterial({ map: dessinPanneau(), roughness: 0.5 });
+    this.radars = placerRadars(this.carte!, this.densite); const g = (this.decor = new THREE.Group()), gris = mat(0x9aa1a8, 0.5, 0.4), noir = mat(0x101216, 0.15, 0.2), jaune = mat(0xe2b714), face = new THREE.MeshStandardMaterial({ map: dessinPanneau(), roughness: 0.5 });
     const boite = (p: THREE.Object3D, m: THREE.Material, l: number, h: number, e: number, y: number, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(l, h, e), m); o.position.set(0, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
     for (const r of this.radars) {
       const a = new THREE.Group(); a.position.set(r.px, r.py, r.pz); a.rotation.y = -Math.atan2(r.tx, -r.tz);
@@ -67,7 +69,7 @@ export class ViePolice {
       const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), face); f.position.set(0, 2.5, 0.062); p.add(f); g.add(p);
       this.bornes.push({ x: r.px, z: r.pz, r: 0.36, nom: "un radar", pose: r.py }, { x: q.x, z: q.z, r: 0.07, nom: "un panneau", pose: q.y });
     }
-    this.feux = radarsFeux(this.carte!);
+    this.feux = radarsFeux(this.carte!, Math.max(1, Math.round(3 * this.densite)));
     for (const r of this.feux) {
       const a = new THREE.Group(); a.position.set(r.px, r.py, r.pz); a.rotation.y = -Math.atan2(r.tx, -r.tz);
       // Derrière la ligne d'arrêt : l'objectif suit la voiture qui passe au rouge.

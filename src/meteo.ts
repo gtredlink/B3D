@@ -1,7 +1,14 @@
-/** Averses de la partie normale : rares, courtes et annoncées. Le temps ne compte que pendant le jeu. */
+/** Averses du mode carrière : rares et courtes au départ, annoncées ; le joueur règle leur fréquence. Le temps ne compte que pendant le jeu. */
 const MIN = 60;
 /** Bornes en secondes : temps sec entre deux averses, durée d'une averse, ciel qui se couvre puis premières gouttes avant l'averse. */
 export const AVERSES = { sec: [50 * MIN, 110 * MIN], duree: [2.5 * MIN, 5 * MIN], voile: 120, gouttes: 40 } as const;
+
+/** Part du temps sous la pluie : 5 % au départ. À 0 jamais, à 1 toujours. */
+export const PLUIE_DEPART = 0.05;
+export const lirePluie = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : PLUIE_DEPART);
+/** Plus il pleut souvent, plus les averses durent et moins on attend la suivante. */
+const allonge = (p: number) => 1 + 4 * Math.max(0, p - PLUIE_DEPART);
+const attente = (p: number) => (allonge(p) * ((1 - p) / Math.max(p, 0.01))) / ((1 - PLUIE_DEPART) / PLUIE_DEPART);
 
 export type Bulletin = "gouttes" | "debut" | "fin" | null;
 
@@ -11,29 +18,32 @@ export class Meteo {
   averse = false;
   private prevenu = false;
   private hasard: () => number;
+  private part: number;
 
   /** `reste` : attente enregistrée à la session précédente, pour que des parties courtes voient aussi la pluie. */
-  constructor(reste?: unknown, hasard: () => number = Math.random) {
-    this.hasard = hasard;
+  constructor(reste?: unknown, hasard: () => number = Math.random, part = PLUIE_DEPART) {
+    this.hasard = hasard; this.part = part;
     // Première partie : l'averse peut venir un peu plus tôt, mais jamais au démarrage.
-    this.reste = typeof reste === "number" && Number.isFinite(reste) ? Math.max(2 * MIN, Math.min(AVERSES.sec[1], reste)) : this.tirer([15 * MIN, AVERSES.sec[1]]);
+    this.reste = typeof reste === "number" && Number.isFinite(reste) ? Math.max(2 * MIN, Math.min(AVERSES.sec[1] * attente(part), reste)) : this.tirer([15 * MIN, AVERSES.sec[1]]) * Math.min(1, attente(part));
   }
+  /** Nouvelle fréquence choisie par le joueur : l'attente en cours suit. */
+  regler(part: number) { if (!this.averse) this.reste = part >= 1 ? AVERSES.voile : Math.max(AVERSES.voile, this.reste * (attente(part) / Math.max(attente(this.part), 1e-3))); this.part = part; }
 
   private tirer([a, b]: readonly [number, number]) { return a + (b - a) * this.hasard(); }
 
   pas(dt: number): Bulletin {
     this.reste -= dt;
-    if (this.averse) return this.reste > 0 ? null : this.arreter();
-    if (this.reste <= 0) { this.averse = true; this.reste = this.tirer(AVERSES.duree); return "debut"; }
+    if (this.averse) { if (this.reste <= 0 && this.part >= 1) this.reste = AVERSES.duree[1]; return this.reste > 0 ? null : this.arreter(); }
+    if (this.reste <= 0) { this.averse = true; this.reste = this.tirer(AVERSES.duree) * allonge(this.part); return "debut"; }
     if (this.reste <= AVERSES.gouttes && !this.prevenu) { this.prevenu = true; return "gouttes"; }
     return null;
   }
 
   /** Fin de l'averse en cours, naturelle ou décidée par le joueur. */
-  arreter(): "fin" { this.averse = this.prevenu = false; this.reste = this.tirer(AVERSES.sec); return "fin"; }
+  arreter(): "fin" { this.averse = this.prevenu = false; this.reste = Math.max(AVERSES.gouttes, this.tirer(AVERSES.sec) * attente(this.part)); return "fin"; }
 
   /** Attente à enregistrer. */
-  get attente() { return this.averse ? AVERSES.sec[0] : Math.round(this.reste); }
+  get attente() { return this.averse ? Math.round(AVERSES.sec[0] * attente(this.part)) : Math.round(this.reste); }
 }
 
 /**

@@ -12,7 +12,7 @@ const lireJson = (v: string): unknown => { try { return JSON.parse(v); } catch {
 export function lireObjet(s: Pick<Stockage, "getItem"> | null, cle: string): Record<string, unknown> {
   try { const o = lireJson(s?.getItem(cle) ?? ""); return estObjet(o) ? o : {}; } catch { return {}; }
 }
-/** Mode de jeu, tel qu'il s'ajoute aux clés : partie normale ou bac à sable. */
+/** Mode de jeu, tel qu'il s'ajoute aux clés : mode carrière ou bac à sable. */
 export type Suffixe = "" | ".bac";
 /** Ce qui appartient à la partie d'un mode ; toutes les autres clés sont des réglages, communs aux deux. */
 export const CLES_PARTIE = ["b3d.garage.v1", "b3d.missions.1", "b3d.decouverte.1", "b3d.repere.1", "b3d.medailles.v1", "b3d.mondes.v1", "b3d.chronos.v1", "b3d.lieux.v1"] as const;
@@ -84,7 +84,7 @@ export function effacerPartie(s: Stockage, mode: Suffixe, jeu = ""): { ok: true 
   separerModes(s);
   if (!mettreDeCote(s, jeu, mode)) return pleine;
   try { for (const k of CLES_PARTIE) s.removeItem(k + mode); } catch { return pleine; }
-  // Vide plutôt qu'absent : `separerModes` ne doit pas y remettre la position de la partie normale.
+  // Vide plutôt qu'absent : `separerModes` ne doit pas y remettre la position du mode carrière.
   if (mode) try { for (const k of ["b3d.mondes.v1", "b3d.chronos.v1"]) s.setItem(k + mode, "{}"); } catch { /* sans gravité */ }
   return { ok: true };
 }

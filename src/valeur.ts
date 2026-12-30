@@ -133,18 +133,20 @@ export const prixRemplacement = (prix: number, s: keyof typeof REMPLACEMENT, d: 
 /** Hôpital : forfait journalier, puis taxi jusqu'au garage. */
 export const coutHopital = (metres: number, credits: number) => Math.min(credits, Math.round((23 + 4 + (metres / 1000) * 2) / 5) * 5);
 
-/** Dépannage : forfait de prise en charge, puis prix au kilomètre de route jusqu'au garage. */
-export const REMORQUAGE = { forfait: 80, parKm: 15 };
+/** Dépannage : forfait de prise en charge, puis prix au kilomètre de route jusqu'au garage. Relevés 2026 : remorquage 120 à 280 €, puis 1,80 à 3,50 € par kilomètre ; nuit, moitié plus cher. */
+export const REMORQUAGE = { forfait: 190, parKm: 3.5, nuit: 1.5 };
+/** De 20 h à 7 h, tout déplacement de dépanneuse est majoré. */
+export const majorationNuit = (heure: number) => (heure >= 20 || heure < 7 ? REMORQUAGE.nuit : 1);
 /** Remise sur la route sans aller au garage : déplacement, treuil selon l'éloignement de la route, relevage d'un véhicule couché, carburant d'appoint. */
-export const SUR_PLACE = { forfait: 45, parMetre: 1.2, treuilMax: 90, relevage: 35, appoint: 15 };
+export const SUR_PLACE = { forfait: 110, parMetre: 1.2, treuilMax: 90, relevage: 35, appoint: 15 };
 /** Litres versés par le dépanneur en panne sèche ; au plus la contenance du réservoir. */
 export const JERRICAN = 5;
 /** `ecart` : mètres entre le véhicule et le bord de la route. */
-export function coutSurPlace(ecart: number, couche: boolean, appoint: boolean, assurance: Assurance, credits: number, d: Difficulte): number {
-  const p = SUR_PLACE.forfait + Math.min(SUR_PLACE.treuilMax, Math.max(0, ecart) * SUR_PLACE.parMetre) + (couche ? SUR_PLACE.relevage : 0);
+export function coutSurPlace(ecart: number, couche: boolean, appoint: boolean, assurance: Assurance, credits: number, d: Difficulte, nuit = 1): number {
+  const p = SUR_PLACE.forfait * nuit + Math.min(SUR_PLACE.treuilMax, Math.max(0, ecart) * SUR_PLACE.parMetre) + (couche ? SUR_PLACE.relevage : 0);
   // L'assurance couvre l'intervention, jamais le carburant.
   return Math.max(0, Math.min(credits, Math.round(((p * ASSURANCES[assurance].remorquage + (appoint && assurance !== "gratuit" ? SUR_PLACE.appoint : 0)) * DIFFICULTES[d].casse) / 5) * 5));
 }
 export function coutRemorquage(metres: number, assurance: Assurance, credits: number, d: Difficulte, remise = 1): number {
-  return Math.max(0, Math.min(credits, Math.round(((REMORQUAGE.forfait + (metres / 1000) * REMORQUAGE.parKm) * DIFFICULTES[d].casse * ASSURANCES[assurance].remorquage * remise) / 5) * 5));
+  return Math.max(0, Math.min(credits, Math.round((REMORQUAGE.forfait + (metres / 1000) * REMORQUAGE.parKm) * DIFFICULTES[d].casse * ASSURANCES[assurance].remorquage * remise)));
 }

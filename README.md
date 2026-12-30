@@ -36,7 +36,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Entretien** : vidange, pneus, freins, amortisseurs et transmission à échéances réelles (réaliste par défaut, jusqu'à ×1000, ou aucun). En retard, le véhicule perd en puissance, en freinage et en tenue de route. Et il s'entend : cliquetis, cognement, raclement des freins, « cloc » de suspension, roulement, cardan ou chaîne. Un choc léger peut aussi abîmer une pièce sans arrêter le véhicule.
 - **Kilométrage et autonomie** : chaque véhicule garde son kilométrage, affiché au compteur et sur les fiches de votre garage, et accélérable à part de l'usure (×1 à ×100). Le compteur donne aussi la consommation moyenne et l'autonomie restante.
 - **Circulation de la vraie vie** : flâneurs sous la limite, pressés au-dessus, et parfois deux voitures qui se tirent la bourre sur quelques kilomètres.
-- **Police et radars** (au choix, partie normale) : radars fixes annoncés, contrôles au bord de la route, permis à points sur le barème français, stage, auto-école, boîtier d'alerte par abonnement.
+- **Police et radars** (au choix, mode carrière) : radars fixes annoncés, contrôles au bord de la route, permis à points sur le barème français, stage, auto-école, boîtier d'alerte par abonnement.
 - **Garages et assurance** : réseau AD pour les voitures, concessions « Bielles & Béquilles » pour les motos ; véhicule hors service remorqué puis réparé, ou remplacé (occasion, neuf). Assurance à cotisation par journée de conduite, quatre niveaux de franchise, bonus-malus.
 - **Où aller** : la Boîte à Fracas pour la préparation, la peinture et les livrées ; les garages AD pour l'entretien, la réparation et des occasions révisées ; trois vendeurs douteux pour des prix bas et de mauvaises surprises (essai gratuit, contrôle payant).
 - **Tout l'argent vient des missions et des épreuves** ; **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
@@ -48,8 +48,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 
 ## Modes de jeu
 
-- **Partie normale** : l'argent se gagne et se dépense, trois niveaux de difficulté et un mode personnalisé. Une averse passe de temps en temps (moins de cinq minutes par heure de jeu) ; onglet Monde, « Route », pour l'empêcher.
-- **Bac à sable** : pièces et peintures offertes, accidents gratuits, sauvegarde séparée de la partie normale.
+- **Mode carrière** : l'argent se gagne et se dépense, trois niveaux de difficulté et un mode personnalisé. Objectifs libres à prime, collections de véhicules, maisons à acheter où dormir et entretenir soi-même ses véhicules (outils, pont, fosse), hôtels, bonus à trouver. Une averse passe de temps en temps (moins de cinq minutes par heure de jeu) ; onglet Monde, « Route », pour l'empêcher.
+- **Bac à sable** : pièces et peintures offertes, accidents gratuits, sauvegarde séparée du mode carrière.
 - **Explorer un lieu réel** (bêta, bac à sable) : un lieu cherché par son nom, ses coordonnées ou sur une carte, et ses vraies routes (IGN et OpenStreetMap). Europe de l'Ouest, connexion nécessaire.
 - **Favoris** : une étoile sur chaque fiche de véhicule et un filtre ; la liste suit la sauvegarde en fichier.
 - **Épreuves**, dans la fenêtre des missions : vingt-deux, d'une à cinq minutes, en six catégories (contre la montre, terre et gravier, conduite douce, économie, lourdement chargé, sang-froid ; pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
