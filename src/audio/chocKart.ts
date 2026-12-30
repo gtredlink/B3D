@@ -1,11 +1,13 @@
 /** Chocs de kart : coup mat et creux des blocs et des pare-chocs en plastique, raclement par saccades le long des protections. Ni tôle, ni verre, ni grondement. */
+import { suivante } from "./froissement.ts";
+
 export type MatiereKart = "plastique" | "eraflure";
 
 export function synthetiserKart(sr: number, force: 0 | 1 | 2, graine: number, style: MatiereKart): Float32Array<ArrayBuffer> {
   const duree = style === "plastique" ? 0.34 + 0.07 * force : 0.42 + 0.1 * force;
   const n = Math.floor(duree * sr), x = new Float32Array(n);
   let g = Math.abs(Math.floor(graine * 7919 + 17)) % 2147483647 || 1;
-  const alea = () => (g = (g * 16807) % 2147483647) / 2147483647;
+  const alea = () => (g = suivante(g)) / 2147483647;
   const blanc = () => alea() * 2 - 1;
 
   /** Grain de bruit filtré passe-bande (Q faible, aucune note tenue) avec léger balayage descendant de fréquence. */

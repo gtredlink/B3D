@@ -69,9 +69,10 @@ function plant(c: Culture): THREE.BufferGeometry | null {
   }
   return a.geometrie();
 }
-/** Rayon où les plants sont dessinés (m) et nombre maximal, par qualité ; les arbres se voient de plus loin. */
-const RAYON: Record<Niveau, { bas: number; haut: number; arbre: number }> = { fluide: { bas: 26, haut: 40, arbre: 150 }, hd: { bas: 44, haut: 64, arbre: 260 }, ultra: { bas: 62, haut: 85, arbre: 340 } };
-const PLACES = 7000, PAS_SUIVI = 5;
+/** Rayon où les plants sont dessinés (m) par qualité : en ultra, une parcelle entière est plantée avant qu'on y arrive. Les arbres se voient de plus loin ; passé `plein`, un plant sur deux. */
+const RAYON: Record<Niveau, { bas: number; haut: number; arbre: number; plein: number }> = { fluide: { bas: 32, haut: 50, arbre: 170, plein: 99 }, hd: { bas: 85, haut: 130, arbre: 360, plein: 48 }, ultra: { bas: 190, haut: 260, arbre: 560, plein: 80 } };
+const PLACES = 9000;
+const pasDe = (R: number) => Math.max(5, R * 0.055);
 const rayonDe = (c: Culture, n: Niveau) => { const R = RAYON[n]; return CULTURES[c].arbre ? R.arbre : c === "vigne" ? R.haut : R.bas; };
 
 // ===== Tracteurs =====
@@ -120,13 +121,13 @@ export class DecorChamps {
     for (const r of q.g.userData.roues as { m: THREE.Mesh; r: number }[]) r.m.rotation.x = -e.s / r.r;
   }
   private semer(c: Culture, x: number, z: number, niveau: Niveau) {
-    let l = this.lots.get(c); const R = rayonDe(c, niveau), proches = this.C.parcelles.filter((p) => p.culture === c && Math.hypot(p.x - x, p.z - z) < p.r + R + PAS_SUIVI);
+    let l = this.lots.get(c); const R = rayonDe(c, niveau), proches = this.C.parcelles.filter((p) => p.culture === c && Math.hypot(p.x - x, p.z - z) < p.r + R + pasDe(R)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - a.r - Math.hypot(b.x - x, b.z - z) + b.r);
     if (!proches.length) { if (l) { l.im.visible = false; l.n = null; } return; }
-    if (l && l.n === niveau && Math.hypot(l.x - x, l.z - z) < (CULTURES[c].arbre ? 20 : PAS_SUIVI)) return;
+    if (l && l.n === niveau && Math.hypot(l.x - x, l.z - z) < (CULTURES[c].arbre ? 20 : pasDe(R))) return;
     if (!l) { const im = new THREE.InstancedMesh(plant(c)!, MAT_PLANT, CULTURES[c].arbre ? 1500 : PLACES); im.frustumCulled = false; im.receiveShadow = true; im.castShadow = !!CULTURES[c].arbre; this.lots.set(c, (l = { im, x: 0, z: 0, n: null })); this.groupe.add(im); }
-    const A = l.im.instanceMatrix.array, max = A.length / 16, oriente = c === "vigne" || c === "tournesol"; let n = 0;
+    const A = l.im.instanceMatrix.array, max = A.length / 16, plein = RAYON[niveau].plein, oriente = c === "vigne" || c === "tournesol"; let n = 0;
     for (const p of proches) plants(p, x, z, R, (X, Z, h) => {
-      if (n >= max) return; const d = Math.hypot(X - x, Z - z) / R, e = (0.84 + 0.32 * h) * (CULTURES[c].arbre ? 1 : Math.max(0.05, 1 - d ** 6)), a = oriente ? (c === "vigne" ? -p.l.cap : h * 0.5) : h * 62.8, s = Math.sin(a) * e, k = Math.cos(a) * e, q = n++ * 16;
+      if (n >= max) return; const d = Math.hypot(X - x, Z - z) / (h > 0.5 && !CULTURES[c].arbre ? Math.min(R, plein) : R); if (d > 1) return; const e = (0.84 + 0.32 * h) * (CULTURES[c].arbre ? 1 : Math.max(0.05, 1 - d ** 6)), a = oriente ? (c === "vigne" ? -p.l.cap : h * 0.5) : h * 62.8, s = Math.sin(a) * e, k = Math.cos(a) * e, q = n++ * 16;
       // Colonnes d'une rotation autour de la verticale, écrites en clair
       A[q] = k; A[q + 1] = 0; A[q + 2] = -s; A[q + 3] = 0; A[q + 4] = 0; A[q + 5] = e; A[q + 6] = 0; A[q + 7] = 0; A[q + 8] = s; A[q + 9] = 0; A[q + 10] = k; A[q + 11] = 0; A[q + 12] = X; A[q + 13] = this.facette(X, Z) + 0.03; A[q + 14] = Z; A[q + 15] = 1;
     });

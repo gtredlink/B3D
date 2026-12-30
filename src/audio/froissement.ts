@@ -39,12 +39,15 @@ export function matiereObstacle(
   return estMoto ? "moto" : "voiture";
 }
 
+/** Suite g × 16807 modulo 2³¹−1, en entiers de 32 bits : mêmes tirages que le reste d'une division, bien plus vite. */
+export function suivante(g: number): number {
+  const q = (g / 127773) | 0, r = (16807 * (g - q * 127773) - 2836 * q) | 0;
+  return r > 0 ? r : r + 2147483647;
+}
+
 function creerAlea(graine: number) {
   let g = (Math.abs(Math.floor(graine * 7919 + 1731)) % 2147483647) || 1;
-  return () => {
-    g = (g * 16807) % 2147483647;
-    return g / 2147483647;
-  };
+  return () => (g = suivante(g)) / 2147483647;
 }
 
 /** Ratios inharmoniques d'une tôle emboutie (aucun accord musical). */

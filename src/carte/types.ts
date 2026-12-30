@@ -82,6 +82,8 @@ export interface TronconRoute {
   affichee?: number;
   /** Hameaux traversés : 50 km/h entre les plaques, d'une abscisse à l'autre (`limiteEn`). */
   hameaux?: { nom: string; s0: number; s1: number }[];
+  /** Abords d'une agglomération ou d'un giratoire : limite abaissée d'une abscisse à l'autre, dans un seul sens si `sens` est donné. `nom` : l'agglomération commence là. */
+  approches?: { nom?: string; s0: number; s1: number; limite: number; sens?: 1 | -1 }[];
   /** Circuit fermé : ce qui varie point par point, et la place du tronçon dans le tour. */
   piste?: PisteRoute;
 }

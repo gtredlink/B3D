@@ -5,7 +5,7 @@
  */
 import { avecCampagne, campagneDe } from "../src/campagne.ts";
 import { brasA } from "../src/carte/carrefours.ts";
-import { limiteEn, limiteLegale } from "../src/carte/limites.ts";
+import { auNoeud, limiteEn, limiteLegale } from "../src/carte/limites.ts";
 import { construireCarteMonde, genererMonde, marquagesDeRoute, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { brasCedants, creerMasque, distancesRoutieres, gabaritPanneau, nomTechnique, type PanneauPose } from "../src/carte/signalisation.ts";
 import type { Carte, DonneesMonde, TronconRoute } from "../src/carte/types.ts";
@@ -114,8 +114,7 @@ export function controler(d: DonneesMonde, carte: Carte): Defaut[] {
       if (lim(p.type) && lim(o.type) && qo.r === r && Math.abs(qo.s - q.s) < 60 && p.valeur !== o.valeur) noter("contradiction", `${titre(p)} et ${titre(o)} à ${e2.toFixed(0)} m`, p.x, p.z, i);
     }
     // Valeur affichée = valeur que lisent les conducteurs et le compteur
-    const lim = limiteEn(r, q.s);
-    if ((p.type === "B14" || p.type === "B30" || p.type === "B51" || p.type === "C207") && p.valeur !== limiteLegale(r) && p.valeur !== lim) noter("limite", `${titre(p)} : la route est à ${limiteLegale(r)}`, p.x, p.z, i);
+    if ((p.type === "B14" || p.type === "B30" || p.type === "B51" || p.type === "C207") && p.valeur !== limiteLegale(r) && ![0, 20, 45].some((d) => limiteEn(r, q.s + d * q.sens, false, q.sens as 1 | -1) === p.valeur)) noter("limite", `${titre(p)} : la route est à ${limiteLegale(r)}`, p.x, p.z, i);
     // Textes
     const noms = [...(p.lignes ?? []), ...(p.schema?.bras.map((b) => b.nom) ?? [])];
     for (const t of noms) if (nomTechnique(t)) { noter("nom-technique", `${titre(p)} : « ${t} »`, p.x, p.z, i); break; }
@@ -133,10 +132,12 @@ export function controler(d: DonneesMonde, carte: Carte): Defaut[] {
       const n = s > 0 ? r.noeudDepart : r.noeudArrivee; if (n === undefined) continue;
       const avant = bouts[n].filter((q) => q !== r && (!q.sensUnique || q.noeudArrivee === n) && !(r.bretelle === "sortie" && !q.terrePlein) && !(r.terrePlein && q.bretelle === "sortie") && limiteLegale(q) !== null);
       const vus = lus.get(`${r.id} ${s}`) ?? [], tot = vus.filter((v) => v.depuis < 200), o = surRoute(r, s > 0 ? 20 : longueur(r) - 20);
-      if (avant.some((q) => limiteLegale(q) !== l) && !tot.some((v) => v.p.type === "B14" || v.p.type === "B33" || v.p.type === "B30" || v.p.type === "B51" || v.p.type === "C207" || v.p.type === "C208" || v.p.fond === "agglo" || v.p.fond === "finAgglo")) noter("limite-muette", `${r.id} (${s}) : ${avant.map((q) => limiteLegale(q))} puis ${l} sans panneau`, o.x, o.z);
-      if (r.agglo && avant.some((q) => q.agglo !== r.agglo) && longueur(r) > 40 && !vus.some((v) => v.p.fond === "agglo" && v.depuis < 130)) noter("agglo", `${r.id} (${s}) : entrée de ${r.agglo} non signalée`, o.x, o.z);
-      if (!r.agglo && avant.length && avant.every((q) => q.agglo) && longueur(r) > 40 && !vus.some((v) => v.p.fond === "finAgglo" && v.depuis < 130)) noter("agglo", `${r.id} (${s}) : sortie de ${avant[0].agglo} non signalée`, o.x, o.z);
+      if (avant.some((q) => auNoeud(q, n).limite !== auNoeud(r, n).limite) && !tot.some((v) => v.p.type === "B14" || v.p.type === "B33" || v.p.type === "B30" || v.p.type === "B51" || v.p.type === "C207" || v.p.type === "C208" || v.p.fond === "agglo" || v.p.fond === "finAgglo")) noter("limite-muette", `${r.id} (${s}) : ${avant.map((q) => limiteLegale(q))} puis ${l} sans panneau`, o.x, o.z);
+      if (r.agglo && avant.some((q) => auNoeud(q, n).agglo !== r.agglo) && longueur(r) > 40 && !vus.some((v) => v.p.fond === "agglo" && v.depuis < 130)) noter("agglo", `${r.id} (${s}) : entrée de ${r.agglo} non signalée`, o.x, o.z);
+      if (!r.agglo && avant.length && avant.every((q) => q.agglo) && longueur(r) > 40 && !vus.some((v) => v.p.fond === "finAgglo" && v.depuis < 170)) noter("agglo", `${r.id} (${s}) : sortie de ${avant[0].agglo} non signalée`, o.x, o.z);
     }
+    // Abords : la limite baisse au pied de son panneau, à 45 m près, dans le sens de l'arrivée
+    for (const a of r.approches ?? []) { const L = longueur(r), s = a.sens ?? (a.s1 === L ? 1 : -1), d = s > 0 ? a.s0 : L - a.s1; if (!(lus.get(`${r.id} ${s}`) ?? []).some((v) => (a.nom ? v.p.fond === "agglo" && v.p.lignes?.[0] === a.nom : v.p.type === "B14" && v.p.valeur === a.limite) && Math.abs(v.depuis - d) < 45)) { const o = surRoute(r, a.s0); noter("abord-muet", `${r.id} (${s}) : ${a.limite}${a.nom ? " " + a.nom : ""} sans panneau à ${d.toFixed(0)} m`, o.x, o.z); } }
     // Sens interdit en haut des bretelles de sortie, des deux côtés
     if (r.bretelle === "sortie") { const n = P.filter((p) => p.type === "B1" && p.route === r.id).length; if (n < 2) { const o = surRoute(r, longueur(r) - 10); noter("sens-interdit", `${r.id} : ${n} sens interdit`, o.x, o.z); } }
   }

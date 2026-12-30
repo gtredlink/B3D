@@ -42,6 +42,8 @@ export interface EtatDegats {
   /** Pavillon écrasé par un tonneau, 0..1. */
   toit: number;
   vitres: EtatVitres;
+  /** Part des réparations due par l'assureur d'un autre conducteur, € (`responsabilite.ts`). */
+  tiers?: number;
 }
 
 export type ZoneDegat = "avant" | "arriere" | "gauche" | "droite";
@@ -114,6 +116,7 @@ export const creerDegats = (): EtatDegats => ({
 });
 
 export function reparerDegats(e: EtatDegats) {
+  e.tiers = 0;
   e.total = e.avant = e.arriere = e.gauche = e.droite = 0;
   e.roues[0] = e.roues[1] = e.roues[2] = e.roues[3] = 0;
   e.tirage = 0;

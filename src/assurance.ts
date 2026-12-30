@@ -52,9 +52,11 @@ export function choisirFormule(p: Police, a: Assurance): boolean {
 }
 
 /** Accident facturé : rend vrai si l'assureur a payé assez pour que le malus monte. */
-export function declarer(p: Police, f: Pick<Facture, "total" | "aPayer">, resiliable = true): boolean {
-  if (p.refus && f.total >= SEUIL_SINISTRE) { p.sinistres++; return false; }
-  if (!estAssure(p.formule) || f.total - f.aPayer < SEUIL_SINISTRE) return false;
+export function declarer(p: Police, f: Pick<Facture, "total" | "aPayer" | "tiers">, resiliable = true): boolean {
+  // Ce que paie l'assureur d'en face ne compte ni pour le malus ni comme accident.
+  const total = f.total - (f.tiers ?? 0);
+  if (p.refus && total >= SEUIL_SINISTRE) { p.sinistres++; return false; }
+  if (!estAssure(p.formule) || total - f.aPayer < SEUIL_SINISTRE) return false;
   p.sinistres++; p.coef = Math.min(COEF.max, p.coef * COEF.malus);
   // Malus au plafond : cet accident est encore couvert, puis le contrat est résilié.
   if (resiliable && p.coef >= COEF.max) { p.refus = true; p.formule = p.prochaine = "aucune"; }

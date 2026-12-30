@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CODE_WORKLET, profilPourVehicule, SyntheMoteur } from "../src/audio/moteurDsp.ts";
+import { CODE_WORKLET, presence, profilPourVehicule, SyntheMoteur } from "../src/audio/moteurDsp.ts";
 import { filtreHabitacle, isolation } from "../src/audio/habitacle.ts";
 import { voixDe, siffleTurbo, souffleTurbo, voixTurbo } from "../src/audio/voix.ts";
 import { MOTOS } from "../src/motos.ts";
@@ -535,4 +535,8 @@ test("vue intérieure : son un peu étouffé et vent réduit, selon la voiture ;
   const iso = (id: string) => isolation("voiture", VOITURES.find((f) => f.id === id)!); assert.deepEqual(filtreHabitacle(0), { coupure: 18000, aigus: -0, niveau: 1, vent: 1, timbre: 1 });
   assert.ok(iso("mx") < iso("gt3rs") && iso("gt3rs") < iso("s16") && iso("s16") < iso("berline_l6"), "cabriolet, piste, citadine, berline");
   for (const [g, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of l) { const i = isolation(g, f), q = filtreHabitacle(i); assert.ok(i >= 0 && i <= 1, f.id); assert.ok(q.niveau > 0.65 && q.coupure > 3290 && q.vent >= 0.5 && q.timbre >= 0.4, `${f.id} : étouffé, jamais éteint`); if (g === "moto") assert.ok(i < 0.3, f.id); }
+});
+test("ralenti : un petit trois cylindres s'efface à l'arrêt et retrouve toute sa voix en montant", () => {
+  const de = (id: string) => { const f = VOITURES.find((v) => v.id === id)!; return profilPourVehicule(id, f.typeSon, "voiture", f); }, p = de("pastille");
+  assert.ok(presence(p, 850, 850) < 0.65 && presence(p, 1700, 850) === 1 && presence(p, 1200, 850) < presence(p, 1500, 850)); assert.equal(presence(de("gti7"), 850, 850), 1);
 });

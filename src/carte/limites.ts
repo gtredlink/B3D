@@ -32,10 +32,18 @@ export function limiteLegale(r: RouteLimitee, pluie = false): number | null {
   return SECTIONS_90.has(tronc(r.id)) && !pluie ? 90 : 80;
 }
 
-/** Limite à l'abscisse `s` : la même, ramenée à 50 dans la traversée d'un hameau. */
-export function limiteEn(r: RouteLimitee & Pick<TronconRoute, "hameaux">, s: number, pluie = false): number | null {
-  const l = limiteLegale(r, pluie);
-  return l !== null && r.hameaux?.some((h) => s > h.s0 && s < h.s1) ? Math.min(l, 50) : l;
+/** Limite à l'abscisse `s` : la même, ramenée à 50 dans un hameau et à l'entrée d'une ville. Le palier de 70 qui la précède ne vaut que dans le sens de l'arrivée : sans `sens`, il est ignoré. */
+export function limiteEn(r: RouteLimitee & Pick<TronconRoute, "hameaux" | "approches">, s: number, pluie = false, sens?: 1 | -1): number | null {
+  let l = limiteLegale(r, pluie); if (l === null) return l;
+  if (r.hameaux?.some((h) => s > h.s0 && s < h.s1)) l = Math.min(l, 50);
+  for (const a of r.approches ?? []) if (s >= a.s0 && s <= a.s1 && (!a.sens || a.sens === sens)) l = Math.min(l, a.limite);
+  return l;
+}
+
+/** Limite et agglomération d'une route à l'un de ses bouts : ce que connaît déjà un usager qui en débouche. */
+export function auNoeud(r: TronconRoute, noeud: number): { limite: number | null; agglo: string | undefined } {
+  const L = r.points[r.points.length - 1].s, fin = r.noeudArrivee === noeud, a = r.approches?.find((q) => q.nom && (fin ? q.s1 === L : q.s0 === 0));
+  return { limite: limiteEn(r, fin ? L : 0), agglo: r.agglo ?? a?.nom };
 }
 
 /** Nom de l'agglomération où passe une route, d'après sa zone (« Port-Azur — Nord », « Vieux Port-Azur (Dalles) »). */
@@ -44,8 +52,28 @@ function agglomeration(r: TronconRoute): string | undefined {
   return r.zone.includes("Port-Azur") ? "Port-Azur" : r.zone.split(" — ")[0];
 }
 
+/** Distance du panneau d'entrée au centre du carrefour, et longueur du palier de 70 qui le précède, m. */
+export const ENTREE_VILLE = 95, PALIER_70 = 170;
+/** Une route qui arrive en ville passe à 50 avant le premier carrefour. Venue de 90, ou longue et tournée vers un giratoire, elle descend d'abord à 70. */
+function approcher(routes: readonly TronconRoute[], giratoire: (n: number) => boolean) {
+  const villes = new Map<number, string>();
+  for (const r of routes) if (r.agglo) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined && !villes.has(n)) villes.set(n, r.agglo);
+  for (const r of routes) {
+    r.approches = undefined; const l = limiteLegale(r), L = r.points[r.points.length - 1].s;
+    if (l === null || l <= 50 || r.agglo || r.affichee || r.bretelle || r.acces || r.terrePlein || r.autoroute !== undefined || r.piste || L < 150) continue;
+    const liste: NonNullable<TronconRoute["approches"]> = [], tranche = (fin: boolean, a: number, b: number) => (fin ? { s0: L - b, s1: L - a } : { s0: a, s1: b });
+    for (const fin of [false, true]) {
+      const n = fin ? r.noeudArrivee : r.noeudDepart; if (n === undefined) continue;
+      const nom = villes.get(n), entree = nom ? Math.min(ENTREE_VILLE, L * 0.36) : 0, rond = giratoire(n);
+      if (nom) liste.push({ nom, limite: 50, ...tranche(fin, 0, entree) });
+      if (rond && r.surface === "bitume" && (l >= 90 || (nom && l > 70 && L > 600)) && L > entree + PALIER_70 + 160) liste.push({ limite: 70, sens: fin ? 1 : -1, ...tranche(fin, entree, entree + PALIER_70) });
+    }
+    if (liste.length) r.approches = liste;
+  }
+}
+
 /** Relève ce dont dépend la limite, puis règle l'allure des usagers : jamais au-dessus de la loi, plus bas sur une petite route. */
-export function qualifierRoutes(routes: readonly TronconRoute[], lieux: readonly LieuTaxi[]) {
+export function qualifierRoutes(routes: readonly TronconRoute[], lieux: readonly LieuTaxi[], giratoire: (noeud: number) => boolean = () => false) {
   const virages = new Map<string, [number, number]>();
   for (const r of routes) {
     const k = tronc(r.id), v = virages.get(k) ?? [0, 0];
@@ -61,4 +89,5 @@ export function qualifierRoutes(routes: readonly TronconRoute[], lieux: readonly
     const l = limiteLegale(r);
     if (l !== null) r.vitesseMax = r.autoroute || r.bretelle ? l : Math.min(l, r.vitesseMax);
   }
+  approcher(routes, giratoire);
 }

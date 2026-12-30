@@ -48,7 +48,8 @@ export function creerVueEpave(x: ContexteEpave) {
     const F = ASSURANCES[p.formule], bilan = el("div", "", "dep-bilan");
     const ligne = (n: string, v: string, c = "") => { const l = el("p", "", c); l.append(el("span", n), el("strong", v)); bilan.append(l); };
     ligne("Cote du véhicule", euros(p.valeur));
-    if (F.prime > 0 || p.assurance) ligne(`Assurance ${F.nom}`, `+${euros(p.assurance)}`, "gain"); else ligne("Sans assurance", euros(0));
+    const mienne = p.assurance - (p.tiers ?? 0); if (p.tiers) ligne("Assureur de l'autre conducteur", `+${euros(p.tiers)}`, "gain");
+    if (F.prime > 0 || mienne) ligne(`Assurance ${F.nom}`, `+${euros(mienne)}`, "gain"); else if (!p.tiers) ligne("Sans assurance", euros(0));
     if (p.aide) ligne("Aide selon la difficulté", `+${euros(p.aide)}`, "gain");
     ligne("Enlèvement de l'épave", p.enlevement ? `−${euros(p.enlevement)}` : "offert");
     if (p.hopital) ligne("Forfait hospitalier", `−${euros(p.hopital)}`);

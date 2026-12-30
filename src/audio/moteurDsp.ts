@@ -23,6 +23,8 @@ export interface ProfilMoteur {
   bodyDb: number;
   barkHz: number;           // formant médium EQ
   barkDb: number;
+  /** Part du niveau gardée au ralenti (1 par défaut), rendue en entier à deux fois ce régime : petits moteurs bien insonorisés. */
+  discret?: number;
   cutoffBase: number;       // coupure passe-bas au ralenti (Hz)
   cutoffMax: number;        // coupure passe-bas à pleine charge / haut régime (Hz)
   pop: number;              // pétarades à la décélération (0..1)
@@ -813,7 +815,7 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
     case "pastille": {
       // Trois cylindres de grande série : ronronnement sourd derrière un gros silencieux, ni éclat métallique ni râpe
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
-      return { ...d, pulseGain: 0.5, ordresGain: [0.14, 0.5, 0.12, 0.02], harmoniqueGain: 0.12, grain: 0.14, admission: 0.03, souffle: 0.06, metal: 0.12, barkHz: 380, barkDb: 0, cutoffBase: 380, cutoffMax: 820, pop: 0, gain: 0.5 };
+      return { ...d, pulseGain: 0.5, ordresGain: [0.14, 0.5, 0.12, 0.02], harmoniqueGain: 0.12, grain: 0.14, admission: 0.03, souffle: 0.06, metal: 0.12, barkHz: 380, barkDb: 0, cutoffBase: 380, cutoffMax: 820, pop: 0, gain: 0.5, discret: 0.6 };
     }
     case "noisette": {
       // 3 cyl 1.0 atmosphérique vif : rythme trois cylindres joyeux sans stridence
@@ -823,6 +825,11 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
     default:
       return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
   }
+}
+
+/** Niveau du moteur selon le régime : un petit moteur discret s'efface au ralenti et retrouve sa voix en montant. */
+export function presence(p: ProfilMoteur, tours: number, ralenti: number): number {
+  const k = Math.max(0, Math.min(1, tours / Math.max(1, ralenti) - 1)), d = p.discret ?? 1; return d + (1 - d) * k * k * (3 - 2 * k);
 }
 
 interface VoixPot {

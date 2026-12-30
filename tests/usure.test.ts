@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carnetNeuf, coutEntretien, decote, effets, ENTRETIEN_NEUF, kmRestants, lireCarnet, LISTE_ORGANES, deraper, frottement, rouler } from "../src/usure.ts";
+import { carnetNeuf, coutEntretien, decote, ECHELLES, effets, ENTRETIEN_NEUF, lireCarnet, lireEchelle, LISTE_ORGANES, deraper, frottement, rouler } from "../src/usure.ts";
 import { BONUS_ECO, GestionnaireLivraisons } from "../src/livraisons.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
 import { Voiture } from "../src/physique/voiture.ts";
@@ -11,9 +11,9 @@ const CALME = { frein: 0.1, regime: 0.5, glisse: 0.05, secousses: 0.05 }, DUR = 
 test("entretien : échéances réelles, facteur d'échelle, aucune pénalité avant l'échéance", () => {
   const a = carnetNeuf(); rouler(a, 10_000_000, "voiture", 1, CALME);
   assert.ok(Math.abs(a.km - 10_000) < 1 && a.use.revision > 0.5 && a.use.revision < 0.8); assert.deepEqual(effets(a), ENTRETIEN_NEUF);
-  const b = carnetNeuf(); rouler(b, 100_000, "voiture", 100, CALME); assert.ok(Math.abs(b.use.pneus - a.use.pneus) < 1e-9 && Math.abs(b.km - 100) < 1e-9);
+  const b = carnetNeuf(); rouler(b, 100_000, "voiture", 100, CALME); assert.ok(Math.abs(b.use.pneus - a.use.pneus) < 1e-9 && Math.abs(b.km - a.km) < 1e-6);
   const d = carnetNeuf(); rouler(d, 100_000, "voiture", 100, DUR); for (const k of LISTE_ORGANES) assert.ok(d.use[k] > b.use[k], k);
-  const n = carnetNeuf(); rouler(n, 1e9, "moto", 0, DUR); assert.deepEqual(effets(n), ENTRETIEN_NEUF); assert.equal(kmRestants(n, "pneus", "moto", 0), Infinity);
+  const n = carnetNeuf(); rouler(n, 1e9, "moto", 0, DUR); assert.deepEqual(effets(n), ENTRETIEN_NEUF); assert.equal(n.km, 1e6, "sans usure, le compteur avance quand même");
 });
 test("entretien en retard : puissance, freins, adhérence et amorti baissent, sans jamais immobiliser", () => {
   const c = carnetNeuf(); for (const k of LISTE_ORGANES) c.use[k] = 3; const e = effets(c);
@@ -28,10 +28,10 @@ test("carnet : gardé avec le garage, payé à l'entretien, lu sans erreur dans 
   const m = new Map<string, string>(), s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
   m.set("b3d.garage.v1", JSON.stringify({ credits: 1000, preparations: {}, possedes: ["voiture:gti"] }));
   const g = new GestionnaireGarage(s); const c = g.carnet("voiture", "gti"); assert.equal(c.km, 0);
-  rouler(c, 500_000, "voiture", 100, CALME); g.garderCarnets(); assert.ok(Math.abs(new GestionnaireGarage(s).carnet("voiture", "gti").km - 500) < 1e-6);
+  rouler(c, 500_000, "voiture", 100, CALME); g.garderCarnets(); assert.ok(Math.abs(new GestionnaireGarage(s).carnet("voiture", "gti").km - 50_000) < 1e-3);
   const prix = coutEntretien("pneus", 30_000); assert.ok(g.entretenir("voiture", "gti", "pneus", prix).ok); assert.equal(g.credits, 1000 - prix); assert.equal(c.use.pneus, 0); assert.ok(c.use.freins > 0);
   assert.equal(g.entretenir("voiture", "gti", "freins", 1e6).ok, false);
-  assert.deepEqual(lireCarnet({ km: "x", use: { pneus: NaN, freins: 9 } }).use, { revision: 0, pneus: 0, freins: 3, suspension: 0, transmission: 0 }); assert.equal(decote(carnetNeuf(), 100), 1);
+  assert.deepEqual(lireCarnet({ km: "x", use: { pneus: NaN, freins: 9 } }).use, { revision: 0, pneus: 0, freins: 3, suspension: 0, transmission: 0 }); assert.equal(decote(carnetNeuf()), 1);
 });
 test("défi d'éco-conduite : sobre, bonus versé ; gourmand, aucun malus ; gardé dans la sauvegarde", () => {
   const relais = [{ id: "a", nom: "A", x: 0, z: 0, cap: 0, difficulte: 1 }, { id: "b", nom: "B", x: 3000, z: 0, cap: 0, difficulte: 1 }];
@@ -52,4 +52,11 @@ test("conduite sportive et dérapages : l'usure suit la façon de conduire", () 
   assert.equal(frottement(30, 0.6, [30.5, 30.8]), 0, "virage ou accélération propres"); assert.equal(frottement(2.8, 0.9, [2.8]), 0, "demi-tour au pas"); assert.ok(frottement(20, 9, [20]) > 5, "travers"); assert.ok(frottement(25, 0, [0]) > 18, "roues bloquées"); assert.ok(frottement(0, 0, [15]) > 13, "burn");
   const d = carnetNeuf(); deraper(d, 1000, "voiture", 1); assert.ok(d.use.pneus > 0.008 && d.use.pneus < 0.05, `${d.use.pneus}`); assert.ok(d.use.transmission > 0 && d.use.transmission < d.use.pneus / 5);
   const e = carnetNeuf(); deraper(e, 1000, "voiture", 0); assert.equal(e.use.pneus, 0);
+});
+
+test("compteur et usure avancent ensemble : même usure au même kilométrage affiché, à toutes les échelles", () => {
+  for (const { fois } of Object.values(ECHELLES)) { if (!fois) continue; const a = carnetNeuf(), b = carnetNeuf(); rouler(a, 1e6, "voiture", 1, DUR); rouler(b, 1e6 / fois, "voiture", fois, DUR); assert.ok(Math.abs(a.km - b.km) < 1e-6); for (const k of LISTE_ORGANES) assert.ok(Math.abs(a.use[k] - b.use[k]) < 1e-9, `${k} ×${fois}`); }
+});
+test("échelle d'usure : les anciens réglages retombent sur le plus proche", () => {
+  assert.deepEqual(["aucun", "x1", "x2", "x3", "x5", "x10", "x100", "x1000", "toString", undefined].map(lireEchelle), ["aucun", "x1", "x1", "x1", "x10", "x10", "x100", "x500", "x1", "x1"]);
 });

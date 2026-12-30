@@ -18,7 +18,7 @@ test("marché : états du moins cher au plus cher, jamais neuf pour un modèle a
     assert.deepEqual(l.map((o) => o.etat), auCatalogue(genre, f.id) ? ["fatiguee", "correcte", "neuf"] : ["fatiguee", "correcte", "belle", "restaure"], ctx);
     for (let i = 1; i < l.length; i++) assert.ok(l[i].prix > l[i - 1].prix, ctx);
     for (const o of l) if (o.carnet) {
-      const d = decote(o.carnet, 1); assert.ok(prixReprise(base) * d <= o.prix && base * COTE * d <= o.prix, `${ctx} : revendre rapporterait (${o.etat})`);
+      const d = decote(o.carnet); assert.ok(prixReprise(base) * d <= o.prix && base * COTE * d <= o.prix, `${ctx} : revendre rapporterait (${o.etat})`);
       if (o.etat === "restaure") assert.ok(o.carnet.km === 0 && Object.values(o.carnet.use).every((u) => u === 0) && Object.values(o.carnet.elec).every((e) => !e.mal), ctx);
     }
     const km = l.filter((o) => o.carnet && o.etat !== "restaure").map((o) => o.carnet!.km); for (let i = 1; i < km.length; i++) assert.ok(km[i] < km[i - 1], `${ctx} : ${km}`);

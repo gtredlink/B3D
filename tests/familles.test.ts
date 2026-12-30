@@ -30,7 +30,7 @@ test("familles : un groupe par famille, versions rangées, une fiche seule reste
 
 test("familles : le choix du moteur garde la boîte quand elle existe", () => {
   const tarn = regrouper(VOITURES).find((l) => l[0].famille?.nom === "Tarn 7")!;
-  assert.deepEqual(motorisations(tarn), ["1.0 essence 110", "1.6 diesel 115", "2.0 diesel 150", "Sport 220", "X 310 intégrale"]);
+  assert.deepEqual(motorisations(tarn), ["1.0 essence 110", "1.6 diesel 115", "2.0 diesel 150", "Sport 220", "Sport 230 autobloquant", "Sport 245 restylée", "X 310 intégrale"]);
   for (const v of motorisations(tarn)) assert.equal(boitesDe(tarn, v).length, 2, v);
   assert.equal(versionDe(tarn, "2.0 diesel 150", "Double embrayage 7").id, "tarn7_20da");
   assert.equal(versionDe(tarn, "1.6 diesel 115", "Manuelle 6").id, "tarn7_16d");

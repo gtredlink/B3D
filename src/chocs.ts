@@ -20,6 +20,8 @@ export type Obstacle =
 export interface TraficChocable {
   usagers: Usager[];
   liberer(o: Usager): void;
+  /** Appelé avant que le choc ne dévie personne. */
+  temoigner?(o: Usager): void;
 }
 
 export function centreObstacle(o: Obstacle): { x: number; z: number; demi: number } {
@@ -93,6 +95,7 @@ export function chocs(
     if (o.y !== undefined && Math.abs(o.y - j.y) > 2.5) continue; // sur le pont, ou dessous
     const c = contactBoites(k, o);
     if (!c) continue;
+    trafic.temoigner?.(o);
     const vn = heurter(k, o, c); noter(vn, o.nom ?? TYPES[o.type].nom, c, o);
     if (vn > 1) trafic.liberer(o);
   }
@@ -103,8 +106,8 @@ export function chocs(
     const vx = k.vx, vz = k.vz, perte = faucher(k, o, c);
     if (perte >= 0) {
       const v = Math.hypot(vx, vz), lourd = (o as { casse?: { masse: number } }).casse!.masse > 8;
-      // Une auto s'en tire avec une bosse. À moto un vrai mât fait tomber, pas une balise souple.
-      noter(lourd ? (j.genre === "moto" ? Math.min(v, 14) : Math.min(3.6, 2.6 + perte * 0.4)) : 0.5, o.nom, c, undefined, "poteau");
+      // Une auto s'en tire avec une bosse, plus marquée si elle traverse vite une clôture ou son portail. À moto un vrai mât fait tomber, pas une balise souple.
+      noter(lourd ? (j.genre === "moto" ? Math.min(v, 14) : o.forme === "segment" ? Math.min(4.8, 2.7 + perte * 0.4 + v * 0.055) : Math.min(3.6, 2.6 + perte * 0.4)) : 0.5, o.nom, c, undefined, "poteau");
       onFauche?.(o, vx, vz, v);
       continue;
     }

@@ -90,8 +90,9 @@ export class ReseauBus {
   /** Plus court trajet du quai `a` au premier venu des quais `vers`, sans demi-tour. */
   aller(a: Quai, vers: readonly Quai[]): { quai: Quai; trajet: Trajet } | null {
     const ra = this.rang.get(a.route)!, La = long(this.routes[ra]), but = vers.map((q) => ({ q, i: this.rang.get(q.route)! }));
-    interface Etat { route: number; sens: Sens; cout: number; de: Etat | null; fait: boolean }
-    const etats = new Map<number, Etat>(), cle = (i: number, s: Sens) => i * 2 + (s < 0 ? 1 : 0); let mieux: { quai: Quai; cout: number; de: Etat | null } | null = null;
+    interface Etat { route: number; sens: Sens; cout: number; de: Etat | null }
+    // `ouverts` : ce qui reste à examiner, dans le même ordre ; les états finis n'y sont plus relus.
+    const etats = new Map<number, Etat>(), ouverts = new Map<number, Etat>(), cle = (i: number, s: Sens) => i * 2 + (s < 0 ? 1 : 0); let mieux: { quai: Quai; cout: number; de: Etat | null } | null = null;
     const viser = (cout: number, i: number, sens: Sens, de: Etat | null, s: number) => { for (const { q, i: k } of but) if (k === i && q.sens === sens) { const reste = sens > 0 ? q.s - s : s - q.s; if (reste < 40) continue; const c = cout + this.temps(i, reste); if (!mieux || c < mieux.cout) mieux = { quai: q, cout: c, de }; } };
     viser(0, ra, a.sens, null, a.s);
     const ouvrir = (n: number, cout: number, de: Etat | null, sortie: { x: number; z: number }, vientDe: number) => {
@@ -100,13 +101,13 @@ export class ReseauBus {
         const de0 = this.routes[vientDe], vers0 = this.routes[route]; // sur autoroute, on ne change de sens que par le giratoire d'un échangeur
         if (droit < 0 && (de0.terrePlein || de0.bretelle) && (vers0.terrePlein || vers0.bretelle) && de0.bretelle !== "sortie" && vers0.bretelle !== "entree") continue;
         const c = cout + (droit < -0.6 ? 90 : droit < 0.3 ? 8 : 0), k = cle(route, sens), deja = etats.get(k); if (deja && deja.cout <= c) continue;
-        etats.set(k, { route, sens, cout: c, de, fait: false });
+        const e2: Etat = { route, sens, cout: c, de }; etats.set(k, e2); ouverts.set(k, e2);
       }
     };
     const r0 = this.routes[ra]; ouvrir(a.sens > 0 ? r0.noeudArrivee! : r0.noeudDepart!, this.temps(ra, a.sens > 0 ? La - a.s : a.s), null, this.bout(ra, a.sens, true), ra);
     for (;;) {
-      let e: Etat | null = null; for (const x of etats.values()) if (!x.fait && (!e || x.cout < e.cout)) e = x;
-      if (!e || (mieux && e.cout >= (mieux as { cout: number }).cout)) break; e.fait = true; const r = this.routes[e.route], L = long(r);
+      let e: Etat | null = null; for (const x of ouverts.values()) if (!e || x.cout < e.cout) e = x;
+      if (!e || (mieux && e.cout >= (mieux as { cout: number }).cout)) break; ouverts.delete(cle(e.route, e.sens)); const r = this.routes[e.route], L = long(r);
       viser(e.cout, e.route, e.sens, e, e.sens > 0 ? 0 : L); ouvrir(e.sens > 0 ? r.noeudArrivee! : r.noeudDepart!, e.cout + this.temps(e.route, L), e, this.bout(e.route, e.sens, true), e.route);
     }
     const m = mieux as { quai: Quai; cout: number; de: Etat | null } | null; if (!m) return null;

@@ -98,7 +98,7 @@ export interface Vehicule {
   masseCargaison: number;
   readonly fiche: {
     id: string; nom: string; categorie: string; architecture: string; description: string;
-    masse: number; cgHauteur: number; rupteur: number; zoneRouge?: number; famille?: Famille;
+    masse: number; cgHauteur: number; rupteur: number; ralenti: number; zoneRouge?: number; famille?: Famille;
     typeSon: TypeSonMoteur; electrique?: boolean; turbo?: SpecTurbo; couple: readonly (readonly [number, number])[];
   };
   /** Encombrement au sol et inertie, pour les chocs. */

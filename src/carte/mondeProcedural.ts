@@ -22,7 +22,7 @@ import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../l
 import { estRueUrbaine, riveDe } from "./largeurs.ts";
 import { amenagerAutoroutes, RIVE_AUTOROUTE, SURLARGEUR } from "./autoroutes.ts";
 import { RAYON_BOSSE, adoucirAxe, arrondirProfil, deversAutoroute } from "./courbes.ts";
-import { limiteLegale, qualifierRoutes } from "./limites.ts";
+import { auNoeud, limiteLegale, qualifierRoutes } from "./limites.ts";
 import { brasCedants, creerMasque, distancesRoutieres, gabaritPanneau, nomTechnique } from "./signalisation.ts";
 import { GENRES_MAILLAGE, MAILLAGE, type Maillage } from "./maillage.ts";
 import type { PointRelais } from "../livraisons.ts";
@@ -1858,7 +1858,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     parcs.push(...implanterTardifs({ routes, ici: routes, noeuds: N, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, concessions, longueurTotale / 1000));
   }
   habillerGarages(garages, false);
-  qualifierRoutes(routes, lieux);
+  qualifierRoutes(routes, lieux, (n) => Boolean(noeuds[n]?.giratoire));
   // Tous les points sous la même forme : la carte les lit des millions de fois, et un mélange de formes la ralentit de moitié.
   for (const r of routes) r.points = r.points.map((p) => ({ x: p.x, z: p.z, y: p.y, tx: p.tx, tz: p.tz, courbure: p.courbure, devers: p.devers, s: p.s }));
 
@@ -2371,7 +2371,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     const c = Math.cos(cap), sn = Math.sin(cap);
     return [-demi, 0, demi].some((k) => masque.arbresPres(x + c * k, z + sn * k).some((a) => { const u = borne((a.x - x) * c + (a.z - z) * sn, -demi, demi); return Math.hypot(a.x - x - c * u, a.z - z - sn * u) < 1.3 * a.e; }));
   };
-  type Pose = { type: TypePanneau; valeur?: number; lignes?: string[]; fond?: "agglo" | "finAgglo" };
+  type Pose = { type: TypePanneau; valeur?: number; lignes?: string[]; fond?: "agglo" | "finAgglo"; /** Distance voulue depuis le nœud, m. */ a?: number };
   /** À l'entrée d'un tronçon, dans chaque sens permis : ce qui change par rapport aux routes d'où l'on vient, et le rappel après un carrefour. */
   const signalerLimites = (r: TronconRoute, rA: number, rB: number) => {
     const limite = limiteLegale(r); if (limite === null || r.piste) return;
@@ -2382,10 +2382,10 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       const change = avant.some((q) => limiteLegale(q) !== limite), noms = new Set(avant.map((q) => q.agglo)), quitte = [...noms].find((a) => a && a !== r.agglo);
       const poses: Pose[] = [], B14: Pose = { type: "B14", valeur: limite };
       if (r.agglo) {
-        if (avant.length === 0 || avant.some((q) => q.agglo !== r.agglo)) poses.push({ type: "D", lignes: [r.agglo], fond: "agglo" });
+        if (avant.length === 0 || avant.some((q) => auNoeud(q, k).agglo !== r.agglo)) poses.push({ type: "D", lignes: [r.agglo], fond: "agglo" });
         if (r.zone30) { if (avant.some((q) => !q.zone30)) poses.push({ type: "B30", valeur: 30 }); } else if (avant.some((q) => q.zone30)) poses.push({ type: "B51", valeur: 50 });
       } else {
-        if (quitte) poses.push({ type: "D", lignes: [quitte], fond: "finAgglo" });
+        if (quitte) { const e = r.approches?.find((a) => a.nom === quitte && (c > 0 ? a.s0 === 0 : a.s1 === total)); poses.push({ type: "D", lignes: [quitte], fond: "finAgglo", ...(e ? { a: e.s1 - e.s0 } : {}) }); }
         if (r.bretelle === "entree") poses.push(...(r.acces ? [{ type: "C207" as const, valeur: limite }] : []), B14);
         else if (r.autoroute === false && avant.some((q) => q.autoroute)) poses.push({ type: "C208" }, B14);
         else if (r.autoroute) { if (avant.some((q) => q.autoroute === false)) poses.push({ type: "C207", valeur: limite }); else if (nd?.voie !== "passage" || change) poses.push(B14); }
@@ -2396,15 +2396,25 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
           else if (limite !== 80 ? change || r.importance <= 3 : (change && !quitte) || (!quitte && avant.length > 1 && r.surface === "bitume" && r.importance <= 3 && total > 320)) poses.push(B14);
         }
       }
+      // Abords de ville et de giratoire, du plus lointain au plus proche dans le sens de la marche : 70, puis la plaque.
+      for (const a of (r.approches ?? []).filter((q) => (q.sens ?? c) === c && (q.nom ? (c > 0 ? q.s1 === total : q.s0 === 0) : true)).sort((p, q) => (p.s0 - q.s0) * c)) {
+        const loin = c > 0 ? a.s0 : total - a.s1; poses.push(a.nom ? { type: "D", lignes: [a.nom], fond: "agglo", a: loin } : { type: "B14", valeur: a.limite, a: loin });
+      }
       // Le premier au plus près, les suivants 35 m plus loin ; on cherche une place libre au bord.
       let s0 = r.agglo || quitte ? 16 : Math.min(75, total * 0.22);
-      for (const pose of poses) {
+      for (const { a: voulu, ...pose } of poses) {
+        // Un panneau à place imposée se cherche au plus près d'elle, d'un côté puis de l'autre : la limite commence à son pied.
+        const places: number[] = [], fond = total - rA - rB - 4;
+        if (voulu !== undefined) for (let k = 0; k < 24; k++) { const e = voulu - ro + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 5; if (e >= Math.min(s0, 16) && e < fond) places.push(e); }
+        else for (let e = s0; e < Math.min(total - rA - rB, 420); e += 6) places.push(e);
         // La première place libre d'où il se voit ; à défaut, la première place libre.
         let cache: { e: number; p: (typeof decor.panneaux)[number] } | null = null, mis: number | null = null;
         // En ville, la plaque peut se serrer un peu vers la bordure ou le fond du trottoir pour passer entre deux arbres
         const retraits = r.agglo && pose.type === "D" ? [1.9, 1.35, 2.4] : [r.agglo ? 0.95 : pose.type === "D" ? 2.6 : 2.7];
-        for (let e = s0; mis === null && e < Math.min(total - rA - rB, 420) && !(cache && e > cache.e + 90); e += 6) for (const retrait of retraits) {
-          const s = c > 0 ? ro + e : total - ro - e, i = borne(Math.round(s / (total / (n - 1))), 0, n - 1), p = r.points[i], sur = c > 0 ? r.surLargeurD : r.surLargeurG;
+        for (const e of places) if (mis === null && !(cache && Math.abs(e - cache.e) > 90)) for (const retrait of retraits) {
+          const s = c > 0 ? ro + e : total - ro - e, i = borne(Math.round(s / (total / (n - 1))), 0, n - 1), p = r.points[i], sur = c > 0 ? r.surLargeurD : r.surLargeurG, cap0 = Math.atan2(p.tx, -p.tz) + (c > 0 ? 0 : Math.PI);
+          // À place imposée : ni devant ni derrière un panneau déjà posé dans le même sens
+          if (voulu !== undefined && decor.panneaux.some((q) => Math.cos(q.cap - cap0) > 0.8 && Math.hypot(q.x - p.x, q.z - p.z) < 27)) continue;
           // Sur un ouvrage : contre le parapet ; en ville : au bord du trottoir
           const lat = (demi + (sur ? sur[i] : 0) + (r.niveau > 0 ? 0.3 : retrait)) * c, x = p.x - p.tz * lat, z = p.z + p.tx * lat;
           if (dansPlateau(x, z, 0.6) || (sur && sur[i] > 8) || (r.niveau === 0 && bordRoute(x, z) < (r.agglo ? 0.5 : 0.9)) || (pose.type === "D" && r.agglo && [-0.8, 0.8].some((k) => bordRoute(x + Math.cos(Math.atan2(p.tx, -p.tz)) * k, z + Math.sin(Math.atan2(p.tx, -p.tz)) * k) < 0.3)) || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 5) || decor.lampadaires.some((q) => Math.hypot(q.x - x, q.z - z) < 1.5)) continue;
@@ -2415,7 +2425,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
           cache ??= { e, p: pan };
         }
         if (mis === null && cache) { decor.panneaux.push(cache.p); mis = cache.e; }
-        if (mis !== null) s0 = mis + (r.agglo ? 14 : 35);
+        if (mis !== null && !(voulu! > 400)) s0 = mis + (r.agglo ? 14 : 35);
       }
     }
     // Sens interdit : aux deux bords, en haut de la bretelle de sortie, vu de qui voudrait y entrer

@@ -226,22 +226,22 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
   return out;
 }
 
-/** Côtés d'un enclos, portail compris : segments du repère [x1, z1, x2, z2]. Le battant est ouvert vers l'intérieur. */
+/** Côtés d'un enclos, portail compris : segments du repère [x1, z1, x2, z2]. Le portail est fermé : il cède comme une travée, un peu plus dur. */
 export function cotesEnclos(e: Enclos): { murs: [number, number, number, number][]; battant: [number, number, number, number] } {
   const c = (e.z0 + e.z1) / 2, o = OUVERTURE / 2, { x0, x1, z0, z1 } = e;
-  return { murs: [[x0, z0, x0, c - o], [x0, c + o, x0, z1], [x0, z1, x1, z1], [x1, z1, x1, z0], [x1, z0, x0, z0]], battant: [x0, c + o, x0 + OUVERTURE * 0.92, c + o + 1.5] };
+  return { murs: [[x0, z0, x0, c - o], [x0, c + o, x0, z1], [x0, z1, x1, z1], [x1, z1, x1, z0], [x1, z0, x0, z0]], battant: [x0, c - o, x0, c + o] };
 }
 /** Abri et abreuvoir, dans un coin du fond : centre et demi-emprises. */
 export const COINS = { ABRI: { x: 3, z: 5, dx: 1.9, dz: 3.2 }, AUGE: { x: 1.5, z: 5, dx: 0.45, dz: 1.3 } } as const;
 export const abriEnclos = (e: Enclos) => ({ ...COINS.ABRI, x: e.x1 - COINS.ABRI.x, z: e.z0 + COINS.ABRI.z }), auge = (e: Enclos) => ({ ...COINS.AUGE, x: e.x0 + COINS.AUGE.x, z: e.z1 - COINS.AUGE.z });
-/** Travées d'une clôture, dans l'ordre du décor : chacune cède seule. */
-export const traveesEnclos = (e: Enclos): [number, number, number, number][] => cotesEnclos(e).murs.flatMap(([x1, z1, x2, z2]) => { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, z2 - z1) / 3.4)); return Array.from({ length: n }, (_, i): [number, number, number, number] => [x1 + ((x2 - x1) * i) / n, z1 + ((z2 - z1) * i) / n, x1 + ((x2 - x1) * (i + 1)) / n, z1 + ((z2 - z1) * (i + 1)) / n]); });
+/** Travées d'une clôture, dans l'ordre du décor, portail en dernier : chacune cède seule. */
+export const traveesEnclos = (e: Enclos): [number, number, number, number][] => [...cotesEnclos(e).murs.flatMap(([x1, z1, x2, z2]) => { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, z2 - z1) / 3.4)); return Array.from({ length: n }, (_, i): [number, number, number, number] => [x1 + ((x2 - x1) * i) / n, z1 + ((z2 - z1) * i) / n, x1 + ((x2 - x1) * (i + 1)) / n, z1 + ((z2 - z1) * (i + 1)) / n]); }), cotesEnclos(e).battant];
 /** Rang d'une travée dans toute l'île : `rang de l'enclos × 1000 + travée`. */
 export const TRAVEES = 1000;
 export function obstaclesEnclos(e: Enclos, rang = 0): Obstacle[] {
-  const { battant } = cotesEnclos(e), out: Obstacle[] = [];
+  const out: Obstacle[] = [], T = traveesEnclos(e);
   const seg = ([x1, z1, x2, z2]: readonly number[]) => { const a = mondeDe(e.l, x1, z1), b = mondeDe(e.l, x2, z2); return { forme: "segment" as const, x1: a.x, z1: a.z, x2: b.x, z2: b.z, r: 0.12, nom: "une clôture" }; };
-  traveesEnclos(e).forEach((t, i) => out.push({ ...seg(t), casse: { energie: 1900, masse: 14, hauteur: 1.1 }, mobilier: { famille: "cloture", i: rang * TRAVEES + i } })); out.push(seg(battant));
+  T.forEach((t, i) => out.push({ ...seg(t), casse: i === T.length - 1 ? { energie: 3400, masse: 38, hauteur: 1.2 } : { energie: 1900, masse: 14, hauteur: 1.1 }, mobilier: { famille: "cloture", i: rang * TRAVEES + i } }));
   for (const q of [abriEnclos(e), auge(e)]) { const p = mondeDe(e.l, q.x, q.z); out.push({ forme: "boite", x: p.x, z: p.z, cap: e.l.cap, dl: q.dx, dL: q.dz, nom: "une clôture" }); }
   return out;
 }

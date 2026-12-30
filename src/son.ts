@@ -13,10 +13,11 @@ import { filtreHabitacle, isolation } from "./audio/habitacle.ts";
 import { siffleTurbo, souffleTurbo, voixTurbo } from "./audio/voix.ts";
 import { decrirePassage, synthetiserPassage, type Passage } from "./audio/passage.ts";
 import { aShifter } from "./petarades.ts";
-import { type MatiereKart, synthetiserKart } from "./audio/chocKart.ts";
-import { intensiteChoc, synthetiserFroissement, synthetiserRaclement, synthetiserVerre, type MatiereChoc } from "./audio/froissement.ts";
+import type { MatiereKart } from "./audio/chocKart.ts";
+import { intensiteChoc, synthetiserRaclement, type MatiereChoc } from "./audio/froissement.ts";
+import { cleChoc, fabriquerBruit, plusProche, ReserveChocs } from "./audio/reserveChocs.ts";
 import type { StyleImpact } from "./audio/impact.ts";
-import { CODE_WORKLET, profilPourVehicule, type FicheSonore, type ProfilMoteur } from "./audio/moteurDsp.ts";
+import { CODE_WORKLET, presence, profilPourVehicule, type FicheSonore, type ProfilMoteur } from "./audio/moteurDsp.ts";
 import { borne, lisse } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 
@@ -28,7 +29,6 @@ export interface OptionsChoc {
 }
 
 const MAX_VOIX_CHOCS = 6;
-const NB_VARIANTES_CHOC = 4;
 
 /** Dépassement admis avant la saturation du moteur. */
 const MARGE_SAT = 5;
@@ -97,7 +97,7 @@ export class Son {
   private forceChoc = 0;
   private voixChocs = 0;
   private impacts = new Map<string, AudioBuffer[]>();
-  private verres: AudioBuffer[] | null = null;
+  private reserve: ReserveChocs | null = null;
   private racleMetalGain?: GainNode;
   private racleMetalSrc?: AudioBufferSourceNode;
   private racleMetalF?: BiquadFilterNode;
@@ -115,6 +115,7 @@ export class Son {
   demarrer() {
     if (this.ctx) { void this.ctx.resume(); return; }
     const c = (this.ctx = new AudioContext());
+    this.reserve = new ReserveChocs(c.sampleRate, (cle, p) => this.ranger(cle, p));
     this.sortie = c.createGain();
     this.sortie.gain.value = 0;
     this.dehors = c.createBiquadFilter(); this.dehors.type = "lowpass"; this.dehors.frequency.value = 18000; this.dehors.Q.value = 0.5;
@@ -246,7 +247,7 @@ export class Son {
     const plainteBas = c.createBiquadFilter(); plainteBas.type = "bandpass"; plainteBas.frequency.value = 170; plainteBas.Q.value = 4;
     pSrc.connect(this.plainteF).connect(this.plainte); pSrc.connect(plainteBas).connect(this.plainte); this.plainte.connect(this.sortie);
     this.antiblocage = new BattementAbs(c, bruit, this.sortie);
-    this.usure = new BruitsUsure(c, bruit, this.dehors, this.sortie);
+    this.usure = new BruitsUsure(c, bruit, this.dehors, this.sortie, (moto) => this.bruitDe(moto ? "cloc:1" : "cloc:0"));
 
     // Circulation voisine + klaxon
     this.autre = c.createGain(); this.autre.gain.value = 0;
@@ -366,6 +367,13 @@ export class Son {
     b.copyToChannel(d, 0); s.buffer = b; g.gain.value = 0.8 * volume; s.connect(g).connect(this.dehors); s.onended = () => g.disconnect(); s.start();
   }
 
+  private ranger(cle: string, paires: readonly (readonly [Float32Array, Float32Array])[]) { const l = paires.map(([a, b]) => this.creerTamponStereo(this.ctx!, a, b)); this.impacts.set(cle, l); return l; }
+  /** Variantes d'un bruit. Pas encore prêt : le plus proche joue à sa place et le bon passe en tête de la file ; sans second fil, il est calculé sur place. */
+  private bruitDe(cle: string): AudioBuffer[] | null {
+    const pret = this.impacts.get(cle); if (pret) return pret;
+    if (!this.reserve?.vivant) return this.ranger(cle, fabriquerBruit(this.ctx!.sampleRate, cle));
+    this.reserve.presser(cle); const k = plusProche(cle, this.impacts.keys()); return k ? this.impacts.get(k)! : null;
+  }
   private creerTamponStereo(c: AudioContext, l: Float32Array, r: Float32Array): AudioBuffer {
     const b = c.createBuffer(2, l.length, c.sampleRate);
     const gl = b.getChannelData(0), gr = b.getChannelData(1);
@@ -403,20 +411,7 @@ export class Son {
     const glisse = typeof opt === "string" ? 0 : borne(opt.glisse ?? 0, 0, 1);
     const verre = typeof opt === "string" ? false : Boolean(opt.verre);
     const palier = intensite > 12 ? 2 : intensite > 4 ? 1 : 0;
-    const glissePalier = glisse > 0.2 ? 1 : 0;
-    const norm = palier === 2 ? 0.92 : palier === 1 ? 0.52 : 0.18;
-    const cle = `${matiere}:${palier}:${verre ? 1 : 0}:${glissePalier}`;
-    const c = this.ctx;
-    let variantes = this.impacts.get(cle);
-    if (!variantes) {
-      variantes = [];
-      for (let k = 1; k <= NB_VARIANTES_CHOC; k++) {
-        const g = k + palier * 11 + matiere.charCodeAt(0) * 13 + (verre ? 300 : 0) + glissePalier * 59;
-        const faire = (graine: number) => matiere === "plastique" || matiere === "eraflure" ? synthetiserKart(c.sampleRate, palier, graine, matiere) : synthetiserFroissement(c.sampleRate, { intensite: norm, matiere, glisse: glissePalier ? 0.55 : 0, verre, graine });
-        variantes.push(this.creerTamponStereo(c, faire(g), faire(g + 41)));
-      }
-      this.impacts.set(cle, variantes);
-    }
+    const c = this.ctx, variantes = this.bruitDe(cleChoc(matiere, palier, verre, glisse > 0.2)); if (!variantes) return;
     const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
     s.buffer = variantes[Math.floor(Math.random() * variantes.length)];
     // Légère variation naturelle sans alourdir en tambour.
@@ -433,15 +428,9 @@ export class Son {
   verre(intensite = 0.6) {
     if (!this.ctx || this.muet || this.voixChocs >= MAX_VOIX_CHOCS) return;
     const c = this.ctx;
-    if (!this.verres) {
-      this.verres = [1, 2, 3].map((k) => {
-        const l = synthetiserVerre(c.sampleRate, 0.7, k + 700);
-        const r = synthetiserVerre(c.sampleRate, 0.7, k + 737);
-        return this.creerTamponStereo(c, l, r);
-      });
-    }
+    const verres = this.bruitDe("verre"); if (!verres) return;
     const s = c.createBufferSource(), g = c.createGain();
-    s.buffer = this.verres[Math.floor(Math.random() * this.verres.length)];
+    s.buffer = verres[Math.floor(Math.random() * verres.length)];
     s.playbackRate.value = 0.94 + Math.random() * 0.14;
     g.gain.value = borne(0.14 + intensite * 0.14, 0.14, 0.28);
     this.voixChocs++;
@@ -562,7 +551,7 @@ export class Son {
     const cutoff = p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * fracRpm + 0.72 * charge * (0.45 + 0.55 * fracRpm)) * (p.came && charge > 0.3 ? 0.82 + 0.36 * lisse(p.came - 0.01, p.came + 0.02, fracRpm) : 1);
     // Le timbre s'ouvre vite aux gaz et se referme doucement : pas de coupure brutale au lever de pied.
     v(this.filtreLP.frequency, borne(cutoff, 280, 6500), charge < 0.1 ? 0.15 : 0.06);
-    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? (this.workletPret ? 1.65 : 0.7) * lisse(450, 1050, m.tours) * (0.95 + 0.15 * charge) : 0.72, hybride ? 0.3 : 0.05);
+    v(this.moteurGain.gain, m.panneSeche ? 0 : hybride ? (this.workletPret ? 1.65 : 0.7) * lisse(450, 1050, m.tours) * (0.95 + 0.15 * charge) : 0.72 * presence(p, m.tours, m.fiche.ralenti), hybride ? 0.3 : 0.05);
 
     const ve = hybride && !pause && !this.muet && !m.panneSeche ? voixElectrique(m.vitesse, m.energie!.flux.roues, m.tours > 600) : null;
     if (ve) { v(this.veOsc.frequency, ve.hz, 0.12); v(this.veOsc2.frequency, ve.hz2, 0.12); }

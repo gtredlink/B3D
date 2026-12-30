@@ -47,7 +47,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [
     "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage AD annonce ses prix.",
-    "L'assurance, dans Partie, paie une part des réparations. Les accidents font monter votre malus, donc la cotisation.",
+    "L'assurance, dans Partie, paie une part des réparations. Un accident responsable monte votre malus. Si l'autre conducteur est en tort, tout est gratuit.",
   ] },
   { titre: "Boîte de vitesses et aides", actions: ["boite", "monter", "descendre"], texte: [
     "La boîte automatique a trois caractères : Éco, Route et Sport. En manuelle, c'est vous qui passez les rapports.",

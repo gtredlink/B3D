@@ -18,10 +18,10 @@ export interface Fatigue { moteur: number; bielle: number; temoin: number; ferra
   courroie: number; fuite: number; boite: number }
 export const SANS_BRUIT: Fatigue = { moteur: 0, bielle: 0, temoin: 0, ferraille: 0, cloc: 0, roulement: 0, cardan: 0, pneus: 0, frotte: 0, tole: 0, courroie: 0, fuite: 0, boite: 0 };
 
-/** `fois` : usure accélérée choisie par le joueur, 0 = sans usure donc sans bruit. */
+/** `fois` : échelle d'usure choisie par le joueur, 0 = sans usure donc sans bruit. */
 export function fatigueDe(c: Carnet, genre: "voiture" | "moto", fois: number, electrique = false): Fatigue {
   if (!fois) return SANS_BRUIT;
-  const moto = genre === "moto", km = c.km * Math.max(1, fois), u = c.use, vieux = moto ? lisse(35_000, 110_000, km) : lisse(140_000, 340_000, km);
+  const moto = genre === "moto", { km, use: u } = c, vieux = moto ? lisse(35_000, 110_000, km) : lisse(140_000, 340_000, km);
   return {
     // Une vidange faite calme un vieux moteur sans le rajeunir.
     moteur: electrique ? 0 : borne(0.55 * vieux + (0.25 + 0.45 * vieux) * lisse(0.95, 1.7, u.revision), 0, 1),
@@ -112,11 +112,12 @@ export const NIVEAUX_USURE = { cliquetis: 0.6, cogne: 1.2, temoin: 0.026, ferrai
 
 /** Nœuds sonores. `dehors` : étouffé par la carrosserie ; `caisse` : monte par les trains et s'entend autant assis dedans. */
 export class BruitsUsure {
-  private readonly c: BaseAudioContext; private readonly caisse: AudioNode; private readonly guet = new Clocs(); private readonly clocs = new Map<boolean, AudioBuffer[]>();
+  private readonly c: BaseAudioContext; private readonly caisse: AudioNode; private readonly guet = new Clocs(); private readonly clocs: (moto: boolean) => AudioBuffer[] | null;
   private readonly n: Record<"cliquetis" | "cogne" | "temoin" | "ferraille" | "ronron" | "claque" | "dents" | "frotte" | "tole" | "courroie" | "fuite" | "boite", GainNode>; private readonly bouffees: OscillatorNode; private readonly dentures: OscillatorNode; private readonly dentures2: OscillatorNode; private readonly battement: OscillatorNode;
   private readonly cames: OscillatorNode; private readonly vilebrequin: OscillatorNode; private readonly roue: OscillatorNode; private readonly joint: OscillatorNode; private readonly palier: OscillatorNode; private readonly palier2: OscillatorNode;
   private actif = false;
-  constructor(c: BaseAudioContext, bruit: () => AudioNode, dehors: AudioNode, caisse: AudioNode) {
+  constructor(c: BaseAudioContext, bruit: () => AudioNode, dehors: AudioNode, caisse: AudioNode, clocs: (moto: boolean) => AudioBuffer[] | null = () => null) {
+    this.clocs = clocs;
     this.c = c; this.caisse = caisse;
     const gain = (vers: AudioNode | AudioParam, g = 0) => { const x = c.createGain(); x.gain.value = g; if (vers instanceof AudioParam) x.connect(vers); else x.connect(vers); return x; };
     const osc = (hz: number, type: OscillatorType = "sine") => { const o = c.createOscillator(); o.type = type; o.frequency.value = hz; o.start(); return o; };
@@ -154,8 +155,7 @@ export class BruitsUsure {
     if (choc > 0) this.cloc(choc, a.moto);
   }
   private cloc(force: number, moto: boolean) {
-    let l = this.clocs.get(moto);
-    if (!l) this.clocs.set(moto, (l = [0, 1, 2, 3, 4, 5].map(() => { const d = synthetiserCloc(this.c.sampleRate, moto), b = this.c.createBuffer(1, d.length, this.c.sampleRate); b.copyToChannel(d, 0); return b; })));
+    const l = this.clocs(moto); if (!l?.length) return;
     const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = l[Math.floor(Math.random() * l.length)]; s.playbackRate.value = 0.92 + 0.16 * Math.random(); g.gain.value = force * NIVEAUX_USURE.cloc; s.connect(g).connect(this.caisse); s.onended = () => g.disconnect(); s.start();
   }
 }

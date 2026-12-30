@@ -71,6 +71,11 @@ function deriver(origine: FicheVoiture, m: Modele): FicheVoiture {
 const ALU = 0xb4bcc8, NOIR = 0x1d2028, ANTHRACITE = 0x2b2f3a, OR = 0xc99c38, BLANC = 0xeef1f5;
 const UTILITAIRE = { tailleMax: "XL", emplacements: 12, poidsMaxKg: 900 } as const, BENNE = { tailleMax: "XL", emplacements: 9, poidsMaxKg: 750 } as const;
 const BREAK = { tailleMax: "XL", emplacements: 7, poidsMaxKg: 380 } as const, FAMILIALE = { tailleMax: "L", emplacements: 6, poidsMaxKg: 320 } as const;
+/**
+ * Tractions sportives, N·m par rad/s d'écart entre les roues avant. La première version freine seulement la roue intérieure qui patine ;
+ * les suivantes ont un embrayage multidisque commandé qui reporte le couple sur la roue extérieure, sans l'effet brutal d'un autobloquant mécanique.
+ */
+const FREIN_ROUE_INTERIEURE = 14, AUTOBLOQUANT_PILOTE = 85;
 const PETIT = { tailleMax: "M", emplacements: 2, poidsMaxKg: 60 } as const;
 
 const MODELES: readonly Modele[] = [
@@ -270,12 +275,28 @@ const MODELES: readonly Modele[] = [
   // --- Petites sportives
   { ref: "GTI", id: "gti7", nom: "Tarn Sport 220", categorie: "Compacte", architecture: "4 cyl 2.0 Turbo • Traction", description: "La sportive de tous les jours : 220 ch, 350 N·m dès 1 500 tr/min, double embrayage, liseré rouge et sièges écossais.",
     ch: 220, masse: 1370, L: 4.27, l: 1.80, h: 1.44, emp: 2.63, roue: 0.318, visuel: { carrosserie: "compacte", couleur: 0xf2f3f4, jantes: 0x3a3e46, signature: "gti7" },
-    plus: { doubleEmbrayage: true, reservoir: 50, autobloquant: 30, zoneRouge: 6200, rupteur: 6600,
+    plus: { doubleEmbrayage: true, reservoir: 50, autobloquant: FREIN_ROUE_INTERIEURE, zoneRouge: 6200, rupteur: 6600,
       couple: [[0, 95], [1000, 190], [1500, 350], [3000, 350], [4400, 350], [5300, 291], [6200, 249], [6700, 170]] } },
   { ref: "GTI", id: "gti7_m", nom: "Tarn Sport 220", categorie: "Compacte", architecture: "4 cyl 2.0 Turbo • Traction", description: "La sportive de tous les jours : 220 ch, 350 N·m dès 1 500 tr/min, boîte manuelle, liseré rouge et sièges écossais.",
     ch: 220, masse: 1351, L: 4.27, l: 1.80, h: 1.44, emp: 2.63, roue: 0.318, visuel: { carrosserie: "compacte", couleur: 0xf2f3f4, jantes: 0x3a3e46, signature: "gti7" },
-    plus: { rapports: [3.77, 2.09, 1.47, 1.15, 0.936, 0.776], finale: 3.45, doubleEmbrayage: false, reservoir: 50, autobloquant: 30, zoneRouge: 6200, rupteur: 6600,
+    plus: { rapports: [3.77, 2.09, 1.47, 1.15, 0.936, 0.776], finale: 3.45, doubleEmbrayage: false, reservoir: 50, autobloquant: FREIN_ROUE_INTERIEURE, zoneRouge: 6200, rupteur: 6600,
       couple: [[0, 95], [1000, 190], [1500, 350], [3000, 350], [4400, 350], [5300, 291], [6200, 249], [6700, 170]] } },
+  { ref: "GTI", id: "gti7_230m", nom: "Tarn Sport 230", categorie: "Compacte", architecture: "4 cyl 2.0 Turbo • Traction", description: "230 ch, 350 N·m, autobloquant piloté à l'avant et grands disques : elle ressort des virages sans cirer, boîte manuelle.",
+    ch: 230, masse: 1382, L: 4.27, l: 1.80, h: 1.44, emp: 2.63, roue: 0.318, visuel: { carrosserie: "compacte", couleur: 0xf2f3f4, jantes: 0x3a3e46, signature: "gti7" },
+    plus: { rapports: [3.77, 2.09, 1.47, 1.15, 0.936, 0.776], finale: 3.45, doubleEmbrayage: false, reservoir: 50, autobloquant: AUTOBLOQUANT_PILOTE, zoneRouge: 6200, rupteur: 6600,
+      couple: [[0, 95], [1000, 190], [1500, 350], [3000, 350], [4600, 350], [5400, 299], [6200, 260], [6700, 178]] } },
+  { ref: "GTI", id: "gti7_230", nom: "Tarn Sport 230", categorie: "Compacte", architecture: "4 cyl 2.0 Turbo • Traction", description: "230 ch, 350 N·m, autobloquant piloté à l'avant et grands disques : elle ressort des virages sans cirer, double embrayage.",
+    ch: 230, masse: 1402, L: 4.27, l: 1.80, h: 1.44, emp: 2.63, roue: 0.318, visuel: { carrosserie: "compacte", couleur: 0xf2f3f4, jantes: 0x3a3e46, signature: "gti7" },
+    plus: { doubleEmbrayage: true, reservoir: 50, autobloquant: AUTOBLOQUANT_PILOTE, zoneRouge: 6200, rupteur: 6600,
+      couple: [[0, 95], [1000, 190], [1500, 350], [3000, 350], [4600, 350], [5400, 299], [6200, 260], [6700, 178]] } },
+  { ref: "GTI", id: "gti7_245m", nom: "Tarn Sport 245", categorie: "Compacte", architecture: "4 cyl 2.0 Turbo • Traction", description: "Restylée : 245 ch, 370 N·m dès 1 600 tr/min, optiques à diodes et autobloquant piloté, boîte manuelle.",
+    ch: 245, masse: 1387, L: 4.27, l: 1.80, h: 1.44, emp: 2.63, roue: 0.318, visuel: { carrosserie: "compacte", couleur: 0xf2f3f4, jantes: 0x3a3e46, signature: "gti7" },
+    plus: { rapports: [3.77, 2.09, 1.47, 1.15, 0.936, 0.776], finale: 3.45, doubleEmbrayage: false, reservoir: 50, autobloquant: AUTOBLOQUANT_PILOTE, zoneRouge: 6200, rupteur: 6600,
+      couple: [[0, 98], [1000, 195], [1600, 370], [3000, 370], [4300, 370], [5300, 325], [6200, 277], [6700, 188]] } },
+  { ref: "GTI", id: "gti7_245", nom: "Tarn Sport 245", categorie: "Compacte", architecture: "4 cyl 2.0 Turbo • Traction", description: "Restylée : 245 ch, 370 N·m dès 1 600 tr/min, optiques à diodes et autobloquant piloté, double embrayage.",
+    ch: 245, masse: 1410, L: 4.27, l: 1.80, h: 1.44, emp: 2.63, roue: 0.318, visuel: { carrosserie: "compacte", couleur: 0xf2f3f4, jantes: 0x3a3e46, signature: "gti7" },
+    plus: { doubleEmbrayage: true, reservoir: 50, autobloquant: AUTOBLOQUANT_PILOTE, zoneRouge: 6200, rupteur: 6600,
+      couple: [[0, 98], [1000, 195], [1600, 370], [3000, 370], [4300, 370], [5300, 325], [6200, 277], [6700, 188]] } },
   // --- Tarn 7 : le même modèle en plusieurs moteurs et boîtes (familles.ts)
   { ref: "GTI", id: "tarn7_10", nom: "Tarn 7 1.0", categorie: "Compacte", architecture: "3 cyl 1.0 Turbo • Traction", description: "La compacte de tous les jours : trois cylindres turbo de 110 ch, essieu arrière semi-rigide, jantes de 15 pouces et sobriété en ville.",
     ch: 110, masse: 1151, L: 4.258, l: 1.79, h: 1.49, emp: 2.63, roue: 0.316, visuel: { carrosserie: "compacte", couleur: 0xf2f3f0, jantes: 0xc3c8ce, signature: "tarn7" },

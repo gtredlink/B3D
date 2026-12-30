@@ -11,7 +11,7 @@ export interface LigneDevis {
   nom: string; etat: string; effet: string;
   piece: number; main: number;
   /** Retiré par le tarif du garage, et pris en charge par l'assurance ou la difficulté. */
-  remise: number; assurance: number;
+  remise: number; assurance: number; /** Payé par l'assureur de l'autre conducteur. */ tiers?: number;
   prix: number;
   urgence: Urgence;
   /** Choc : le chiffrage élément par élément. */
@@ -34,7 +34,7 @@ export function etablirDevis(d: Demande): LigneDevis[] {
     const plein = aPrelever(d.facture, d.credits, d.difficulte), prix = aPrelever(d.facture, d.credits, d.difficulte, d.tarifs.reparation), main = d.facture.lignes.reduce((s, x) => s + x.main, 0);
     // Les éléments de carrosserie sont dans le détail ; restent les organes que le choc a abîmés dessous.
     const organes = LISTE_ORGANES.filter((k) => d.carnet.choc?.[k]).map((k) => nomElement(k, d.electrique, d.sansEmbrayage));
-    l.push({ cle: "choc", nom: "Réparation du choc", etat: organes.length ? `Touché : ${organes.join(", ")}` : "Carrosserie, détail par pièce", effet: "Tenue de route, moteur ou carrosserie touchés", piece: d.facture.total - main, main, remise: plein - prix, assurance: d.facture.total - plein, prix, urgence: "maintenant", detail: d.facture.lignes });
+    l.push({ cle: "choc", nom: "Réparation du choc", etat: organes.length ? `Touché : ${organes.join(", ")}` : "Carrosserie, détail par pièce", effet: "Tenue de route, moteur ou carrosserie touchés", piece: d.facture.total - main, main, remise: plein - prix, assurance: d.facture.total - (d.facture.tiers ?? 0) - plein, tiers: d.facture.tiers, prix, urgence: "maintenant", detail: d.facture.lignes });
   }
   const ligne = (cle: Organe | Elec, etat: string, effet: string, p: { piece: number; main: number }, urgence: Urgence) => {
     const total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, cle in ELECS ? "elec" : cle as Organe));

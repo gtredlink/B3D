@@ -12,6 +12,8 @@ export class Rendu {
 
   constructor(conteneur: HTMLElement) {
     this.gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    // Relire le journal de chaque programme compilé fige l'image au premier choc ou au premier éclat : réservé au développement.
+    this.gl.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.PCFShadowMap;
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;

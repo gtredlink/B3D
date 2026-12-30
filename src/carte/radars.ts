@@ -38,7 +38,7 @@ export function postes(carte: Carte, recul: number, place: number, pas = 60, gar
     const P = r.points, L = P[P.length - 1].s, g = genreRoute(r); if (L < 260) continue;
     for (let s = 120; s < L - 120; s += pas) {
       const i = index(P, s); if (!garde(P[i], r)) continue;
-      const lim = limiteEn(r, s); if (!lim || lim < LIMITE_MIN[g] || [-110, 60].some((d) => limiteEn(r, s + d) !== lim)) continue;
+      const lim = limiteEn(r, s); if (!lim || lim < LIMITE_MIN[g] || [-110, 0, 60].some((d) => ([1, -1] as const).some((c) => limiteEn(r, s + d, false, c) !== lim))) continue;
       let droit = true; for (let k = index(P, s - 110); k < P.length && P[k].s < s + 60; k++) if (Math.abs(P[k].courbure) > 1 / 260) { droit = false; break; }
       if (!droit) continue;
       for (const sens of (r.sensUnique ? [1] : [1, -1]) as (1 | -1)[]) {

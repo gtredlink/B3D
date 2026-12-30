@@ -1480,7 +1480,7 @@ export function faces(ca: Caisse) {
     patch(-1, 0, W * 0.86, yL - 0.011, yL + 0.011, 0.021, M.LAQUE, ROUGE_GTI, 0, 8, 1);
   }
   // Splitter avant discret sur les sportives, supercars, muscle, piste et compactes sportives.
-  if (((m.id !== "kitsune_240" && ["supercar", "gt3rs", "muscle", "coupe"].includes(m.carrosserie)) || ["swift", "gti", "gti7", "gti7_m", "tarn7_x", "tarn7_xa", "zephyr_r", "altair", "groupeb"].includes(m.id)) && t.corps !== "barquette") {
+  if (((m.id !== "kitsune_240" && ["supercar", "gt3rs", "muscle", "coupe"].includes(m.carrosserie)) || ["swift", "gti", "gti7", "gti7_m", "gti7_230", "gti7_230m", "gti7_245", "gti7_245m", "tarn7_x", "tarn7_xa", "zephyr_r", "altair", "groupeb"].includes(m.id)) && t.corps !== "barquette") {
     patch(-1, 0, W * (m.id === "groupeb" ? 0.95 : 0.90), yB, yB + (m.id === "groupeb" ? 0.055 : 0.030), 0.028, M.LAQUE, NOIR, P.PC_AV, 7, 1);
     if (m.id === "zephyr_r") patch(-1, 0, W * 0.90, yB + 0.030, yB + 0.042, 0.020, M.LAQUE, ROUGE_GTI, P.PC_AV, 6, 1);
     if (m.id === "groupeb") {
@@ -2011,7 +2011,7 @@ export function faces(ca: Caisse) {
   plaque(1, s16Ar ? 0.755 : Math.max(yJ + 0.18, Math.min(cyR - 0.18, yJ + 0.34)), 0.26, 0.056, P.PC_AR);
   // Diffuseur arrière à ailettes (sportives) ou jupe sombre.
   if (!t.baroud) {
-    const sport = (!["heritage", "kitsune_240"].includes(m.id) && ["supercar", "gt3rs", "muscle", "coupe", "rallye"].includes(m.carrosserie)) || ["gti7", "gti7_m", "tarn7_x", "tarn7_xa", "gti", "swift", "zephyr_r", "altair", "groupeb", "avant_rs", "quadri", "urus"].includes(m.id);
+    const sport = (!["heritage", "kitsune_240"].includes(m.id) && ["supercar", "gt3rs", "muscle", "coupe", "rallye"].includes(m.carrosserie)) || ["gti7", "gti7_m", "gti7_230", "gti7_230m", "gti7_245", "gti7_245m", "tarn7_x", "tarn7_xa", "gti", "swift", "zephyr_r", "altair", "groupeb", "avant_rs", "quadri", "urus"].includes(m.id);
     if (!s16Ar && !["coupe", "onyx", "kitsune", "m4", "brise", "riviera"].includes(m.id)) {
       const large = ["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id);
       const wDif = W * (large ? 0.80 : 0.62), hDif = large ? 0.165 : 0.135;
@@ -2192,7 +2192,7 @@ export function accessoires(ca: Caisse) {
       const x = p.x - 0.015, coque = new THREE.SphereGeometry(1, seg, Math.max(6, seg - 4));
       const s16 = m.signature === "s16" || m.id === "s16";
       const grosRetro = ["facteur", "atelier", "baroudeur", "colosse"].includes(m.id) ? 1.32 : ["4x4", "mulet"].includes(m.id) ? 1.15 : portrait?.retro?.[0] ?? 1;
-      const retroNoir = ["4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier", "quadri", "avant_rs", "gti7", "gti7_m", "tarn7_x", "tarn7_xa", "zephyr_r", "gti", "altair", "m4", "vipere", "rallye", "citadine", "libellule", "luciole"].includes(m.id) || Boolean(portrait?.retro);
+      const retroNoir = ["4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier", "quadri", "avant_rs", "gti7", "gti7_m", "gti7_230", "gti7_230m", "gti7_245", "gti7_245m", "tarn7_x", "tarn7_xa", "zephyr_r", "gti", "altair", "m4", "vipere", "rallye", "citadine", "libellule", "luciole"].includes(m.id) || Boolean(portrait?.retro);
       const fin = ["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id);
       so.geo(new THREE.BoxGeometry(0.062, 0.026, 0.05), M.LAQUE, NOIR, place(new THREE.Vector3(s * (x + 0.03), y - 0.01, z + 0.005), [0, 0, s * 0.15]), P.RETRO);
       so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 || retroNoir || (h >>> 9) % 4 === 0 ? NOIR : couleur, place(new THREE.Vector3(s * (x + (s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro)), y + 0.028, z - 0.004), [0, s * 0.22, 0], s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro]), P.RETRO);
@@ -2279,7 +2279,7 @@ export function accessoires(ca: Caisse) {
       }
     }
     // Répétiteur de clignotant ovale discret sur l'aile avant des modernes.
-    if (!portrait?.pieces && ["swift", "gti", "gti7", "gti7_m", "tarn7_x", "tarn7_xa", "altair", "zephyr_r", "luciole", "citadine", "colibri", "libellule", "mistral"].includes(m.id)) {
+    if (!portrait?.pieces && ["swift", "gti", "gti7", "gti7_m", "gti7_230", "gti7_230m", "gti7_245", "gti7_245m", "tarn7_x", "tarn7_xa", "altair", "zephyr_r", "luciole", "citadine", "colibri", "libellule", "mistral"].includes(m.id)) {
       const zRep = c.zEssAv + c.arche + 0.065, yRep = t.garde + 0.36;
       carene.surFlanc(zRep, Math.min(yRep, carene.haut(zRep) - 0.06), p);
       so.geo(new THREE.CircleGeometry(1, 10), M.CLIGNO, 0, place(new THREE.Vector3(s * (p.x + 0.006), Math.min(yRep, carene.haut(zRep) - 0.06), zRep), [0, s * Math.PI / 2, 0], [0.028, 0.013, 1]));

@@ -53,12 +53,12 @@ test("écarter : une concession ajoutée au bord de la route chasse la ferme voi
   const c2 = campagneDe(avecCampagne(avant, d, () => false, [{ x: f.x, z: f.z, r: 40 }]))!; for (const s of [...c2.fermes, ...c2.enclos]) assert.ok(Math.hypot(s.x - f.x, s.z - f.z) > s.r + 36);
 });
 
-test("clôtures, bâtiments et arbres solides ; portail ouvert", () => {
+test("clôtures, bâtiments et arbres solides ; enclos fermés", () => {
   const { carte, C } = azur, corps = (x: number, z: number) => ({ x, z, cap: 0, vx: 0, vz: 0, w: 0, m: 1000, i: 1000, dl: 0.3, dL: 0.3 }) as unknown as Parameters<typeof contactSegment>[0];
   const touche = (x: number, z: number) => carte.autour(x, z).some((o: Obstacle) => o.nom === "une clôture" && o.forme === "segment" && contactSegment(corps(x, z), o.x1, o.z1, o.x2, o.z2, o.r));
   for (const e of C.enclos) {
     for (const [x1, z1, x2, z2] of cotesEnclos(e).murs) for (const k of [0.1, 0.5, 0.9]) { const p = mondeDe(e.l, x1 + (x2 - x1) * k, z1 + (z2 - z1) * k); assert.ok(touche(p.x, p.z), "clôture traversée"); }
-    const p = mondeDe(e.l, e.x0, (e.z0 + e.z1) / 2); assert.ok(!touche(p.x, p.z), "portail fermé");
+    const p = mondeDe(e.l, e.x0, (e.z0 + e.z1) / 2); assert.ok(touche(p.x, p.z), "enclos ouvert");
   }
   for (const f of C.fermes.slice(0, 6)) { const p = mondeDe(f.fond.l, f.fond.x0 + 33, f.fond.m * -3), o = carte.autour(p.x, p.z); assert.ok(o.some((q) => q.forme === "boite" && q.nom === "un bâtiment"), "grange traversée"); const a = mondeDe(f.fond.l, 5, 0); assert.ok(!carte.autour(a.x, a.z).some((q) => { if (q.nom === "un arbre") return false; const c = q.forme === "segment" ? null : localDe(f.fond.l, q.x, q.z); return c && c.x > 0 && c.x < 11 && Math.abs(c.z) < 2; }), "accès barré"); }
   const p = C.peuplement(C.massifs[0]); for (let i = 0; i < p.n; i += 17) assert.ok(carte.autour(p.t[i * 7] + 1, p.t[i * 7 + 2]).some((o) => o.nom === "un arbre" && o.forme === undefined && Math.hypot(o.x - p.t[i * 7], o.z - p.t[i * 7 + 2]) < 0.01), "arbre fantôme");

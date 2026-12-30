@@ -125,7 +125,7 @@ test("occasion : un modèle de la maison, moins chère que le neuf, jamais renta
   for (const c of grand.d.concessions!) for (let k = 0; k < 12; k++) {
     const l = c.genre === "moto" ? MOTOS : VOITURES, o = occasionDe(c, l, prixVehicule, k * 30 * 60_000); if (!o) continue; vues++;
     const f = l.find((q) => q.id === o.id)!; assert.ok(c.marques.includes(f.marque!)); // Même remise en état à neuf, elle ne se revend pas plus cher qu'achetée.
-    const remis = { ...carnetNeuf(), km: o.carnet.km, plafond: o.carnet.plafond }; assert.ok(o.prix > prixVehicule(f) * COTE * decote(remis, 1), `${f.nom} : la casser rapporterait`); assert.ok(o.prix < prixVehicule(f) && o.prix > prixReprise(prixVehicule(f)) * decote(remis, 1), `${f.nom} : ${o.prix}`);
+    const remis = { ...carnetNeuf(), km: o.carnet.km, plafond: o.carnet.plafond }; assert.ok(o.prix > prixVehicule(f) * COTE * decote(remis), `${f.nom} : la casser rapporterait`); assert.ok(o.prix < prixVehicule(f) && o.prix > prixReprise(prixVehicule(f)) * decote(remis), `${f.nom} : ${o.prix}`);
     const lasse = LISTE_ORGANES.filter((k) => o.carnet.use[k] >= 0.9).length; (lasse >= 2 ? fatiguees : lasse ? [] : soignees).push(o.prix / prixVehicule(f));
   }
   assert.ok(vues > 100); assert.ok(fatiguees.length > 10 && soignees.length > 40 && moy(fatiguees) < moy(soignees) - 0.12, `${moy(fatiguees).toFixed(2)} contre ${moy(soignees).toFixed(2)}`);
@@ -219,7 +219,7 @@ test("occasion : le prix suit le compteur et passe par les trois repères relev�
 test("premier achat : une voiture en bout de course ne se revend jamais avec bénéfice, même remise en état", () => {
   for (let t = 0; t < 40; t++) for (const x of occasionsDepart("voiture", VOITURES, prixVehicule, 5_000, t * CRENEAU_OCCASION)) {
     const neuf = prixVehicule(VOITURES.find((f) => f.id === x.id)!), remis = { ...x.carnet, use: carnetNeuf().use, elec: carnetNeuf().elec };
-    assert.ok(prixReprise(neuf, 0) * decote(remis, 1) < x.prix && neuf * COTE * decote(remis, 1) < x.prix, x.id);
+    assert.ok(prixReprise(neuf, 0) * decote(remis) < x.prix && neuf * COTE * decote(remis) < x.prix, x.id);
     assert.equal(lireCarnet(JSON.parse(JSON.stringify(x.carnet))).plafond, x.carnet.plafond);
   }
 });

@@ -67,7 +67,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (212)
+## Véhicules (216)
 
 <details>
 <summary>Motos (80)</summary>
@@ -158,7 +158,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (132)</summary>
+<summary>Voitures (136)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -230,6 +230,10 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Crestmore Kestrel V8 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 670 ch | 1660 kg |
 | Varnholt Tarn Sport 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
 | Varnholt Tarn Sport 220 mécanique | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1351 kg |
+| Varnholt Tarn Sport 230 mécanique | Compacte | 4 cyl 2.0 Turbo • Traction | 230 ch | 1382 kg |
+| Varnholt Tarn Sport 230 | Compacte | 4 cyl 2.0 Turbo • Traction | 230 ch | 1402 kg |
+| Varnholt Tarn Sport 245 mécanique | Compacte | 4 cyl 2.0 Turbo • Traction | 245 ch | 1387 kg |
+| Varnholt Tarn Sport 245 | Compacte | 4 cyl 2.0 Turbo • Traction | 245 ch | 1410 kg |
 | Varnholt Tarn 7 1.0 | Compacte | 3 cyl 1.0 Turbo • Traction | 110 ch | 1151 kg |
 | Varnholt Tarn 7 1.6 diesel | Compacte | 4 cyl 1.6 Turbo diesel • Traction | 115 ch | 1237 kg |
 | Varnholt Tarn 7 2.0 diesel | Compacte | 4 cyl 2.0 Turbo diesel • Traction | 150 ch | 1301 kg |

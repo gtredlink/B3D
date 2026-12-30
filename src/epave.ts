@@ -17,7 +17,8 @@ export const pertePossible = (s: Situation) => !s.illimite && !s.epreuve && !s.p
 /** Compte rendu gardé dans la sauvegarde tant que le joueur n'a pas retrouvé de véhicule. */
 export interface Perte {
   genre: GenreConcession; id: string;
-  valeur: number; assurance: number; aide: number; enlevement: number; hopital: number; missions: number;
+  /** `assurance` : tout ce qui est remboursé, dont `tiers` par l'assureur de l'autre conducteur. */
+  valeur: number; assurance: number; tiers?: number; aide: number; enlevement: number; hopital: number; missions: number;
   formule: Assurance; difficulte: Difficulte;
   /** Le joueur a quitté le lieu de l'accident. */
   arrive: boolean;
@@ -30,7 +31,7 @@ export function lirePerte(x: unknown): Perte | null {
   const q = (x && typeof x === "object" ? x : {}) as Partial<Perte>;
   if ((q.genre !== "voiture" && q.genre !== "moto") || typeof q.id !== "string") return null;
   return {
-    genre: q.genre, id: q.id, valeur: somme(q.valeur), assurance: somme(q.assurance), aide: somme(q.aide), enlevement: somme(q.enlevement), hopital: somme(q.hopital), missions: somme(q.missions),
+    genre: q.genre, id: q.id, valeur: somme(q.valeur), assurance: somme(q.assurance), ...(somme(q.tiers) ? { tiers: somme(q.tiers) } : {}), aide: somme(q.aide), enlevement: somme(q.enlevement), hopital: somme(q.hopital), missions: somme(q.missions),
     formule: typeof q.formule === "string" && Object.hasOwn(ASSURANCES, q.formule) ? q.formule : "aucune", difficulte: typeof q.difficulte === "string" && Object.hasOwn(DIFFICULTES, q.difficulte) ? q.difficulte : "moyen",
     arrive: q.arrive === true, lu: q.lu === true,
   };
@@ -40,12 +41,12 @@ export function lirePerte(x: unknown): Perte | null {
 export const COTE = 0.7;
 const dizaine = (x: number) => Math.round(x / 10) * 10;
 /** Remboursement et frais. La formule gratuite rend le prix du neuf ; une difficulté douce prend à sa charge une part de la perte. */
-export function reglerPerte(o: { genre: GenreConcession; id: string; prix: number; decote: number; formule: Assurance; difficulte: Difficulte; credits: number; hopital: boolean; missions: number }): Perte {
+export function reglerPerte(o: { genre: GenreConcession; id: string; prix: number; decote: number; formule: Assurance; difficulte: Difficulte; credits: number; hopital: boolean; missions: number; /** Part des torts de l'autre conducteur : son assureur paie. */ tiers?: number }): Perte {
   const F = ASSURANCES[o.formule], gratuit = o.formule === "gratuit", valeur = gratuit ? o.prix : dizaine(o.prix * COTE * o.decote);
-  const assurance = gratuit ? valeur : dizaine(Math.max(0, valeur - franchiseDe(o.formule, o.prix)) * (1 - F.reste));
+  const t = o.tiers ?? 0, tiers = gratuit ? 0 : dizaine(valeur * t), assurance = gratuit ? valeur : tiers + dizaine(Math.max(0, valeur - tiers - franchiseDe(o.formule, o.prix)) * (1 - F.reste));
   const aide = dizaine((valeur - assurance) * Math.max(0, 1 - DIFFICULTES[o.difficulte].casse));
-  const poche = o.credits + assurance + aide, enlevement = coutRemorquage(0, o.formule, poche, o.difficulte), hopital = o.hopital && !gratuit ? coutHopital(0, poche - enlevement) : 0;
-  return { genre: o.genre, id: o.id, valeur, assurance, aide, enlevement, hopital, missions: o.missions, formule: o.formule, difficulte: o.difficulte, arrive: false, lu: false };
+  const poche = o.credits + assurance + aide, enlevement = Math.round(coutRemorquage(0, o.formule, poche, o.difficulte) * (1 - t)), hopital = o.hopital && !gratuit ? Math.round(coutHopital(0, poche - enlevement) * (1 - t)) : 0;
+  return { genre: o.genre, id: o.id, valeur, assurance, ...(tiers ? { tiers } : {}), aide, enlevement, hopital, missions: o.missions, formule: o.formule, difficulte: o.difficulte, arrive: false, lu: false };
 }
 
 /** Course de taxi : prise en charge puis prix au kilomètre, sans jamais dépasser ce qu'il reste en poche. */

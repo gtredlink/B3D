@@ -87,6 +87,8 @@ export const franchiseDe = (a: Assurance, prix: number) => Math.round((ASSURANCE
 export interface Facture {
   /** Coût réel de la réparation. */
   total: number;
+  /** Payé par l'assureur de l'autre conducteur quand il est en tort. */
+  tiers?: number;
   /** Part à la charge du joueur. */
   aPayer: number;
   /** Réparer coûterait plus que l'essentiel du prix d'achat. */
@@ -104,11 +106,13 @@ export function factureReparation(d: EtatDegats, quoi: Bareme | number, assuranc
   let total = lignes.reduce((s, l) => s + l.cout, 0);
   const epave = total > prix * SEUIL_EPAVE;
   if (epave) { total = Math.round((prix * 0.8) / 10) * 10; const main = Math.round((total * 0.35) / 10) * 10; lignes = [{ nom: "caisse et mécanique remplacées", cout: total, piece: total - main, main }]; }
-  const F = ASSURANCES[assurance], franchise = F.fixe + prix * F.part;
-  const aPayer = Math.round((Math.min(total, franchise) + Math.max(0, total - franchise) * F.reste) / 10) * 10;
-  return { total, aPayer, epave, lignes };
+  const F = ASSURANCES[assurance], franchise = F.fixe + prix * F.part, tiers = Math.min(total, Math.round((d.tiers ?? 0) / 10) * 10), reste = total - tiers;
+  const aPayer = Math.round((Math.min(reste, franchise) + Math.max(0, reste - franchise) * F.reste) / 10) * 10;
+  return { total, aPayer, epave, lignes, ...(tiers ? { tiers } : {}) };
 }
 
+/** Part des dégâts dont le joueur n'est pas responsable, 0 à 1 : remorquage, hôpital et remplacement suivent. */
+export const partTiers = (f: Pick<Facture, "total" | "tiers">) => (f.total > 0 ? (f.tiers ?? 0) / f.total : 0);
 /** Somme réellement prélevée : adoucie par la difficulté, et jamais plus qu'une part du portefeuille. */
 export function aPrelever(f: Facture, credits: number, d: Difficulte, remise = 1): number {
   const { casse, plafond } = DIFFICULTES[d];

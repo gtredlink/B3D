@@ -2,6 +2,17 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.46 (30 décembre 2026)
+
+- Assurance : un accident où vous n'êtes pas en tort ne coûte plus rien, ni réparation, ni franchise, ni malus, ni dépanneuse. Le jeu regarde qui a percuté qui, les priorités, les feux, le demi-tour et le côté de la route ; en cas de doute, les torts sont partagés.
+- Kilométrage et usure : un seul réglage pour les deux. Aucun, ×1, ×10, ×100 ou ×500 ; un kilomètre au compteur use toujours autant.
+- Circulation : sur la voie de gauche, tout le monde ne se range plus à votre arrivée. Certains tardent, d'autres attendent un appel de phares, presque personne ne vous voit venir à très haute vitesse, et quelques-uns restent à gauche sans rien doubler.
+- Limitations : l'entrée d'une ville ou d'un village est signalée et passe à 50 avant le premier carrefour. Venue de 90, ou longue et tournée vers un giratoire, la route descend d'abord à 70. La circulation, les radars, le GPS et le compteur suivent.
+- Chocs : la saccade au premier impact est bien plus courte. Les bruits sont préparés d'avance, à part.
+- Campagne : les champs se voient de bien plus loin, surtout en ultra. Les enclos sont fermés par un portail ; clôture et portail cèdent si l'on sort de la route, avec un peu de tôle froissée.
+- Tarn 7 : quatre versions sportives de plus, 230 ch et 245 ch restylée, en manuelle ou double embrayage, avec un autobloquant piloté à l'avant qui fait moins cirer la roue intérieure en sortie de virage. La 220 garde un simple freinage de la roue qui patine.
+- Trois cylindres de grande série : ralenti plus discret.
+
 ## 0.1.45 (30 décembre 2026)
 
 - Réparations : le devis après un choc est chiffré pièce par pièce, avec le prix des pièces, la peinture et les heures d'atelier propres à chaque véhicule. Un choc sérieux coûte bien plus cher qu'avant, surtout quand les airbags sont touchés ; une voiture bon marché peut devenir irréparable.

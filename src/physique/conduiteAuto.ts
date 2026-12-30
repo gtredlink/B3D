@@ -255,7 +255,7 @@ export class ConduiteAuto {
 
   private limiteDe(route: number, sens: 1 | -1, s: number, pluie: boolean): number {
     const r = this.trafic!.troncon(route), P = r.points, L = P[P.length - 1].s - P[0].s;
-    const l = limiteEn(r, P[0].s + (sens > 0 ? s : L - s), pluie) ?? r.vitesseMax;
+    const l = limiteEn(r, P[0].s + (sens > 0 ? s : L - s), pluie, sens) ?? r.vitesseMax;
     return (l + Math.min(this.mode.ecart, l * (this.mode.part ?? 0.1))) / 3.6;
   }
 

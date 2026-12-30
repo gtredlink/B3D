@@ -130,7 +130,7 @@ export const COMPACTES: Record<string, Portrait> = {
     pli: 0.014, sansPoignee: true, basPorte: 0.275,
     profil: [[0, 0.668], [0.055, 0.702, 0.04], [0.17, 0.738, 0.08], [0.37, 0.812, 0.16], [0.57, 0.872, 0.2], [0.82, 0.926, 0.2], [1.20, 0.978, 0.05], [2.02, 1.405, 0.22], [2.60, 1.44, 0.4], [3.45, 1.412, 0.3], [3.92, 1.352, 0.05], [4.17, 0.985, 0.04], [4.27, 0.90]],
     visage: (o) => {
-      const { zone, trait, rond, flanc, cr } = o;
+      const { zone, trait, rond, flanc, cr } = o, restylee = o.ca.m.id.startsWith("gti7_245");
       // Calandre fine en nid d'abeille, optiques effilées qui tournent sur l'aile, filet rouge continu de l'une à l'autre.
       zone(-1, { face: [[-0.1, 0.632], [0.44, 0.632], [0.44, 0.706], [-0.1, 0.712]] }, M.PLASTIQUE, NOIR);
       const phare: Pt[] = [[0.40, 0.632], [0.52, 0.606], [0.72, 0.604], [1.0, 0.640], [1.0, 0.79], [0.80, 0.770], [0.50, 0.714], [0.40, 0.706]], cote: Pt[] = [[-0.1, 0.5], [0.30, 0.5], [0.36, 0.60], [0.47, 0.715], [0.455, 0.765], [-0.1, 0.80]];
@@ -138,7 +138,9 @@ export const COMPACTES: Record<string, Portrait> = {
       zone(-1, { face: [[0.44, 0.668], [0.592, 0.668], [0.632, 0.724], [0.52, 0.710]], cote }, M.PHARE, 0x98a2ae);
       zone(-1, { face: [[0.662, 0.668], [0.810, 0.668], [0.852, 0.759], [0.706, 0.741]], cote }, M.PHARE, 0x98a2ae);
       rond(-1, 0.535, 0.697, 0.026, 0.022, M.PHARE, BLANC); rond(-1, 0.735, 0.706, 0.030, 0.025, M.PHARE, BLANC);
-      trait(-1, [[0.60, 0.678], [0.655, 0.742]], 0.012, M.PHARE, BLANC, cote); trait(-1, [[0.815, 0.678], [0.870, 0.785]], 0.012, M.PHARE, BLANC, cote);
+      if (restylee) { // Optiques à diodes : deux crochets de jour ouverts vers le haut au lieu des lames obliques
+        trait(-1, [[0.455, 0.660], [0.612, 0.660], [0.646, 0.728]], 0.011, M.PHARE, BLANC, cote); trait(-1, [[0.675, 0.660], [0.842, 0.660], [0.874, 0.762]], 0.011, M.PHARE, BLANC, cote);
+      } else { trait(-1, [[0.60, 0.678], [0.655, 0.742]], 0.012, M.PHARE, BLANC, cote); trait(-1, [[0.815, 0.678], [0.870, 0.785]], 0.012, M.PHARE, BLANC, cote); }
       trait(-1, [[-0.1, 0.652], [0.44, 0.652], [1.0, 0.655]], 0.014, M.LAQUE, 0xd91420, [[-0.1, 0.5], [0.25, 0.5], [0.25, 0.8], [-0.1, 0.8]]);
       // Bouclier : prise basse trapézoïdale, trois lames de chaque côté, lame noire en bas.
       zone(-1, { face: [[-0.1, 0.285], [0.42, 0.285], [0.50, 0.425], [-0.1, 0.425]] }, M.PLASTIQUE, NOIR);
@@ -153,9 +155,11 @@ export const COMPACTES: Record<string, Portrait> = {
       zone(1, { face: feu, cote: cf }, M.LAQUE, GRENAT);
       zone(1, { face: [[0.40, 0.925], [0.60, 0.925], [0.60, 0.985], [0.47, 0.975], [0.40, 0.955]], cote: cf }, M.FEU, ROUGE);
       zone(1, { face: [[0.63, 0.927], [1.0, 0.927], [1.0, 0.987], [0.63, 0.987]], cote: cf }, M.FEU, ROUGE);
-      trait(1, [[0.41, 0.939], [0.59, 0.939]], 0.014, M.FEU, VIF); trait(1, [[0.64, 0.939], [0.84, 0.939]], 0.014, M.FEU, VIF, cf);
-      trait(1, [[0.40, 0.907], [0.92, 0.907]], 0.012, M.CHROME, 0xb9a0a2, cf);
-      zone(1, { face: [[0.45, 0.861], [0.58, 0.858], [0.58, 0.891], [0.45, 0.893]] }, M.FEU, ROUGE); zone(1, { face: [[0.62, 0.857], [0.84, 0.853], [0.84, 0.891], [0.62, 0.891]] }, M.FEU, ROUGE);
+      // Restylée : le guide de lumière remonte le long du bord et dessine un crochet dans chaque bloc
+      trait(1, restylee ? [[0.41, 0.939], [0.59, 0.939], [0.59, 0.978]] : [[0.41, 0.939], [0.59, 0.939]], 0.014, M.FEU, VIF); trait(1, restylee ? [[0.65, 0.983], [0.65, 0.939], [0.84, 0.939]] : [[0.64, 0.939], [0.84, 0.939]], 0.014, M.FEU, VIF, cf);
+      if (!restylee) trait(1, [[0.40, 0.907], [0.92, 0.907]], 0.012, M.CHROME, 0xb9a0a2, cf);
+      if (restylee) zone(1, { face: [[0.45, 0.861], [0.84, 0.854], [0.84, 0.891], [0.45, 0.893]] }, M.FEU, ROUGE);
+      else { zone(1, { face: [[0.45, 0.861], [0.58, 0.858], [0.58, 0.891], [0.45, 0.893]] }, M.FEU, ROUGE); zone(1, { face: [[0.62, 0.857], [0.84, 0.853], [0.84, 0.891], [0.62, 0.891]] }, M.FEU, ROUGE); }
       zone(1, { face: [[0.52, 0.355], [0.84, 0.375], [0.84, 0.402], [0.56, 0.380]] }, M.FEU, 0x9a1018);
       zone(1, { face: [[-0.1, 0.1], [0.78, 0.1], [0.70, 0.315], [-0.1, 0.315]] }, M.PLASTIQUE, GRIS_NOIR);
       // Joint du hayon, filet rouge d'aile.

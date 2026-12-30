@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DEVERS_MAX, RAYON_110, RAYON_130 } from "../src/carte/courbes.ts";
-import { limiteLegale } from "../src/carte/limites.ts";
+import { auNoeud, limiteLegale } from "../src/carte/limites.ts";
 import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural.ts";
 import { casePolice } from "../src/carte/renduMonde.ts";
 import type { TronconRoute } from "../src/carte/types.ts";
@@ -121,16 +121,16 @@ test("panneaux de limitation : chacun dit la limite de son tronçon, et aucun ch
     if (p.type !== "D") casePolice(p);
     if (!p.route) continue;
     const r = d.routes.find((q) => q.id === p.route)!, l = limiteLegale(r);
-    if (p.type === "B14" || p.type === "B30" || p.type === "B51" || p.type === "C207") assert.equal(p.valeur, l, `${p.type} sur ${r.id}`);
+    if (p.type === "B14" || p.type === "B30" || p.type === "B51" || p.type === "C207") assert.ok(p.valeur === l || r.approches?.some((a) => !a.nom && a.limite === p.valeur), `${p.type} sur ${r.id}`);
     if (p.type === "B33") assert.ok(l === 80 && p.valeur !== 80, r.id);
-    if (p.fond === "agglo") assert.equal(p.lignes![0], r.agglo);
+    if (p.fond === "agglo") assert.ok(p.lignes![0] === r.agglo || r.approches?.some((a) => a.nom === p.lignes![0]), r.id);
     if (p.type !== "B1") vus.add(`${r.id} ${sensDe(r, p)}`);
     // Une entrée d'agglomération vaut 50 : jamais de 50 en double
     if (p.type === "B14" && r.agglo) assert.fail(`${r.id} : 50 en double`);
   }
   for (const r of d.routes) for (const s of r.sensUnique ? [1] : [1, -1]) {
     const n = s > 0 ? r.noeudDepart! : r.noeudArrivee!, avant = bras(n).filter((q) => q !== r && (!q.sensUnique || q.noeudArrivee === n) && !(r.bretelle === "sortie" && !q.terrePlein) && !(r.terrePlein && q.bretelle === "sortie"));
-    if (limiteLegale(r) && avant.some((q) => limiteLegale(q) && limiteLegale(q) !== limiteLegale(r))) assert.ok(vus.has(`${r.id} ${s}`), `${r.id} (${s}) : la limite passe à ${limiteLegale(r)} sans panneau`);
+    if (limiteLegale(r) && avant.some((q) => limiteLegale(q) && auNoeud(q, n).limite !== auNoeud(r, n).limite)) assert.ok(vus.has(`${r.id} ${s}`), `${r.id} (${s}) : la limite passe à ${limiteLegale(r)} sans panneau`);
   }
   for (const r of bretelles.filter((q) => q.bretelle === "sortie")) assert.ok(P.some((p) => p.type === "B1" && p.route === r.id && sensDe(r, p) < 0), `${r.id} : pas de sens interdit`);
   assert.ok(P.filter((p) => p.lignes?.[0].startsWith("SORTIE")).length >= 34); assert.ok(P.some((p) => plaque(p.fond)));

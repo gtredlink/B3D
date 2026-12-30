@@ -23,15 +23,17 @@ export const LISTE_ELECS = Object.keys(ELECS) as Elec[];
 /** `use` : part de la durée de vie écoulée. `mal` : 0 sain, au-delà la panne va et vient, 1 = franche. */
 export interface EtatElec { use: number; mal: number }
 
-/** Kilomètres inscrits au compteur pour un kilomètre roulé. */
-export const COMPTEURS = [1, 2, 5, 10, 100] as const;
-export type Echelle = "aucun" | "x1" | "x2" | "x3" | "x5" | "x10" | "x100" | "x1000";
+/** Un kilomètre roulé en vaut `fois`, au compteur comme pour l'usure. À 60 km/h, la première vidange tombe après une trentaine d'heures en ×10, trois heures en ×100, une demi-heure en ×500. */
+export type Echelle = "aucun" | "x1" | "x10" | "x100" | "x500";
 export const ECHELLES: Record<Echelle, { nom: string; fois: number }> = {
-  aucun: { nom: "Aucun", fois: 0 }, x1: { nom: "Réaliste", fois: 1 }, x2: { nom: "×2", fois: 2 }, x3: { nom: "×3", fois: 3 }, x5: { nom: "×5", fois: 5 }, x10: { nom: "×10", fois: 10 }, x100: { nom: "×100", fois: 100 }, x1000: { nom: "×1000", fois: 1000 },
+  aucun: { nom: "Aucun", fois: 0 }, x1: { nom: "Réaliste", fois: 1 }, x10: { nom: "×10", fois: 10 }, x100: { nom: "×100", fois: 100 }, x500: { nom: "×500", fois: 500 },
 };
+/** Réglage enregistré, anciennes valeurs comprises. */
+const ANCIENNES: Record<string, Echelle> = { x2: "x1", x3: "x1", x5: "x10", x1000: "x500" };
+export const lireEchelle = (x: unknown): Echelle => (typeof x !== "string" ? "x1" : Object.hasOwn(ECHELLES, x) ? (x as Echelle) : Object.hasOwn(ANCIENNES, x) ? ANCIENNES[x] : "x1");
 
 export interface Carnet {
-  /** Kilomètres réellement parcourus. */
+  /** Kilomètres au compteur : ceux de la route, multipliés par l'échelle choisie. */
   km: number;
   /** Part de l'intervalle consommée : 1 = échéance atteinte, au-delà on est en retard. */
   use: Record<Organe, number>;
@@ -88,8 +90,9 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
 /** Façon de conduire pendant la distance parcourue, chaque valeur de 0 à 1. */
 export interface Conduite { frein: number; regime: number; glisse: number; secousses: number }
 /** Ajoute `metres` parcourus. Conduite coulée : un peu mieux que les intervalles ; conduite sportive : deux à cinq fois plus vite. */
-export function rouler(c: Carnet, metres: number, genre: "voiture" | "moto", fois: number, a: Conduite, compteur = 1, fiab = 1) {
-  c.km += (metres / 1000) * compteur;
+export function rouler(c: Carnet, metres: number, genre: "voiture" | "moto", fois: number, a: Conduite, fiab = 1) {
+  // Compteur et usure avancent ensemble : l'échéance d'une vidange tombe toujours au même kilométrage affiché.
+  c.km += (metres / 1000) * Math.max(1, fois);
   if (!fois) return;
   const d = (metres / 1000) * fois, plus: Record<Organe, number> = { revision: 0.7 + 2.2 * a.regime ** 4, pneus: 0.8 + 1.5 * a.glisse + 5 * a.glisse ** 2, freins: 0.55 + 3 * a.frein + 5 * a.frein ** 2, suspension: 0.85 + 2 * a.secousses, transmission: 0.8 + 1.6 * a.regime ** 3 };
   // Mécanique plus ou moins solide : l'écart de fiabilité compte pour moitié sur le moteur et la transmission.
@@ -121,10 +124,8 @@ export function effets(c: Carnet, electrique = false): Entretien {
 }
 /** Coût d'une intervention, arrondi à 10 €. */
 export const coutEntretien = (k: Organe, prix: number) => Math.round((ORGANES[k].fixe + ORGANES[k].part * prix) / 10) * 10;
-/** Kilomètres restants avant l'échéance au rythme de l'intervalle, négatif en cas de retard. */
-export const kmRestants = (c: Carnet, k: Organe, genre: "voiture" | "moto", fois: number) => (fois ? ((1 - c.use[k]) * ORGANES[k][genre]) / fois : Infinity);
-/** Décote à la revente : 1 à neuf, jusqu'à 0,55 pour un véhicule très roulé et mal suivi. `fois` rapproche le compteur de l'usure choisie. */
-export const decote = (c: Carnet, fois: number) => Math.min(c.plafond ?? 1, Math.max(0.55, 1 - Math.min(0.3, (c.km * Math.max(1, fois)) / 600_000) - 0.03 * LISTE_ORGANES.filter((k) => c.use[k] > 1).length - 0.03 * LISTE_ELECS.filter((k) => c.elec[k].mal > 0).length));
+/** Décote à la revente : 1 à neuf, jusqu'à 0,55 pour un véhicule très roulé et mal suivi. */
+export const decote = (c: Carnet) => Math.min(c.plafond ?? 1, Math.max(0.55, 1 - Math.min(0.3, c.km / 600_000) - 0.03 * LISTE_ORGANES.filter((k) => c.use[k] > 1).length - 0.03 * LISTE_ELECS.filter((k) => c.elec[k].mal > 0).length));
 
 /** Prix d'une réparation d'électronique : pièce et main-d'œuvre, à la dizaine d'euros. */
 export const coutElec = (k: Elec, prix: number) => ({ piece: Math.round((ELECS[k].piece + ELECS[k].part * prix) / 10) * 10, main: ELECS[k].main });

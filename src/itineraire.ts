@@ -47,8 +47,8 @@ export class Guide {
   private noter(n: number, a: Arc) { const k = this.arcs.push(a) - 1, l = this.departs.get(n); if (l) l.push(k); else this.departs.set(n, [k]); }
   private duree(route: number, longueur: number) {
     const r = this.routes[route];
-    // Hameaux traversés à 50, au prorata d'un parcours partiel
-    let lent = 0; for (const h of r.hameaux ?? []) lent += (h.s1 - h.s0) * Math.max(0, 3.6 / 50 - 3.6 / r.vitesseMax); lent *= longueur / (r.points[r.points.length - 1].s || 1);
+    // Hameaux et entrées de ville à 50, au prorata d'un parcours partiel
+    let lent = 0; for (const h of r.hameaux ?? []) lent += (h.s1 - h.s0) * Math.max(0, 3.6 / 50 - 3.6 / r.vitesseMax); for (const a of r.approches ?? []) if (!a.sens) lent += (a.s1 - a.s0) * Math.max(0, 3.6 / a.limite - 3.6 / r.vitesseMax); lent *= longueur / (r.points[r.points.length - 1].s || 1);
     return lent + longueur / (r.vitesseMax / 3.6) * (r.id.startsWith("circuit") ? 4 : r.surface === "terre" || r.surface === "gravier" ? 1.6 : 1);
   }
 

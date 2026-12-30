@@ -64,7 +64,7 @@ test("annonces douteuses : petit prix, rien à gagner à la revente, chaque déf
       const cote = reperesDe(m.genre, a.id, neuf); assert.ok(a.prix < cote.bas * 0.9 && a.prix < neuf * 0.5, `${ctx} : cote ${cote.bas}, neuf ${neuf}`);
       // La revente et la cote d'assurance restent sous le prix payé, même tout remis à neuf.
       const remis = { ...a.carnet, use: { ...a.carnet.use, revision: 0, freins: 0, pneus: 0, suspension: 0, transmission: 0 } };
-      assert.ok(prixReprise(neuf) * decote(remis, 1) < a.prix && 0.7 * neuf * decote(remis, 1) < a.prix, `${ctx} : rentable`);
+      assert.ok(prixReprise(neuf) * decote(remis) < a.prix && 0.7 * neuf * decote(remis) < a.prix, `${ctx} : rentable`);
       assert.ok(a.fatigues.length >= 1 && a.fatigues.length <= 4 && a.essai.length >= 1, ctx);
       for (const o of LISTE_ORGANES) assert.ok(a.carnet.use[o] < 1.7, `${ctx} ${o} ${a.carnet.use[o]}`);
       assert.ok(a.controle.prix >= 40 && a.controle.prix <= Math.max(40, neuf * 0.005), ctx);
@@ -79,7 +79,7 @@ test("occasions d'un garage AD : deux voitures révisées, plus chères que chez
     const l = occasionsSures("garage-ad", VOITURES_EN_VENTE, prixVehicule, k * 30 * 60_000); assert.equal(new Set(l.map((o) => o.id)).size, 2);
     for (const o of l) {
       const neuf = prixVehicule(VOITURES_EN_VENTE.find((f) => f.id === o.id)!);
-      assert.ok(o.prix > reperesDe("voiture", o.id, neuf).bas && o.prix > prixReprise(neuf) * decote(o.carnet, 1), `${o.id} ${o.prix} ${neuf}`);
+      assert.ok(o.prix > reperesDe("voiture", o.id, neuf).bas && o.prix > prixReprise(neuf) * decote(o.carnet), `${o.id} ${o.prix} ${neuf}`);
       assert.ok(LISTE_ORGANES.every((x) => o.carnet.use[x] < 0.8) && !o.carnet.sursis && Object.values(o.carnet.elec).every((e) => !e.mal), o.id);
     }
   }

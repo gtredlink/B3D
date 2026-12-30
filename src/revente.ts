@@ -23,8 +23,8 @@ export const PART_REPRISE = 0.86;
  * Ce que vaut le véhicule : la cote selon le kilométrage, l'âge et l'état, jamais plus que le neuf moins sa décote de sortie de garage.
  * `particulier` : prix d'une annonce, un peu des pièces de préparation compris ; `reprise` : ce qu'un garage donne tout de suite.
  */
-export function estimer(genre: "voiture" | "moto", id: string, base: number, c: Carnet, fois: number, degats: number, pieces: number): { particulier: number; reprise: number } {
-  const r = reperesDe(genre, id, base), km = c.km * Math.max(1, fois), sortie = "collection" in r && r.collection ? SORTIE_COLLECTION : SORTIE_GARAGE;
+export function estimer(genre: "voiture" | "moto", id: string, base: number, c: Carnet, degats: number, pieces: number): { particulier: number; reprise: number } {
+  const r = reperesDe(genre, id, base), { km } = c, sortie = "collection" in r && r.collection ? SORTIE_COLLECTION : SORTIE_GARAGE;
   // Les premiers kilomètres comptent aussi, jusqu'à rejoindre la cote.
   const presqueNeuf = base * sortie * (1 - 0.06 * Math.min(1, km / Math.max(5_000, r.kmHaut)));
   // Entre la sortie du garage et la plus belle des occasions, la baisse est progressive.

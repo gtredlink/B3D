@@ -84,8 +84,12 @@ function* etapesEnclos(e: Enclos, C: Campagne, carte: Carte): Etapes<THREE.Mesh>
     }
   };
   for (const m of murs) { yield* travees(...m); yield; }
-  { // Battant ouvert vers l'intérieur
-    const [x1, z1, x2, z2] = battant, y1 = sol(x1, z1) - y0, y2 = sol(x2, z2) - y0, y = Math.max(y1, y2) + 0.12; for (const h of [0.1, 0.4, 0.7, 1.05]) a.tube([x1, y + h, z1], [x2, y + h, z2], 0.03, GRIS, 0.03, 4); a.tube([x1, y + 0.1, z1], [x2, y + 1.05, z2], 0.025, GRIS, 0.025, 4).tube([x2, y + 0.05, z2], [x2, y + 1.1, z2], 0.035, GRIS, 0.035, 4); for (const s of [-1, 1]) { const z = (e.z0 + e.z1) / 2 + (s * OUVERTURE) / 2; a.boite([0.2, 1.75, 0.2], [x1, sol(x1, z) - y0 + 0.62, z], BOIS2); }
+  { // Portail tubulaire fermé, dernière travée : il tombe d'un bloc, ses poteaux restent
+    const [x1, z1, x2, z2] = battant, y1 = sol(x1, z1) - y0, y2 = sol(x2, z2) - y0, d = Math.sign(z2 - z1);
+    for (const [z, y] of [[z1, y1], [z2, y2]]) a.boite([0.2, 1.75, 0.2], [x1, y + 0.62, z], BOIS2);
+    const s0 = a.sommets, za = z1 + d * 0.16, zb = z2 - d * 0.16, ya = y1 + 0.14, yb = y2 + 0.14, G = 0x8d9599; for (const h of [0, 0.24, 0.48, 0.74, 1.02]) a.tube([x1, ya + h, za], [x2, yb + h, zb], 0.026, G, 0.026, 5);
+    for (const t of [0, 0.5, 1]) { const z = za + (zb - za) * t, y = ya + (yb - ya) * t; a.tube([x1, y - 0.02, z], [x1, y + 1.05, z], 0.03, G, 0.03, 5); }
+    a.boite([0.05, 0.1, 0.22], [x1 - 0.05, yb + 0.76, zb], SOMBRE); plages.push([s0, a.sommets, (x1 + x2) / 2, Math.min(y1, y2), (z1 + z2) / 2]);
   }
   { // Abri de planches, ouvert vers le pré, et abreuvoir
     const q = abriEnclos(e), y = sol(q.x, q.z) - y0, bas = Math.min(sol(q.x - 1.9, q.z), sol(q.x + 1.9, q.z), sol(q.x, q.z - 3), sol(q.x, q.z + 3)) - y0 - 0.2, h = y + 2.3 - bas, B = (t: P3, p: P3, c: number, r?: P3) => a.boite(t, p, c, r);
@@ -155,6 +159,8 @@ class Bois {
 /** Réglage commun, suivi par `main.ts` quand la qualité change. */
 export { QUALITE };
 const VUE_SITE: Record<Niveau, number> = { fluide: 340, hd: 480, ultra: 620 };
+/** Une nappe de champ ne coûte presque rien et se remarque de très loin : elle est posée bien avant qu'on la voie grandir. */
+export const VUE_CHAMP: Record<Niveau, number> = { fluide: 1100, hd: 2200, ultra: 3200 };
 
 type Site = Ferme | Enclos | Maison | Chemin | Parcelle;
 /** Campagne d'un monde : une construction à la fois, par étapes, la plus proche d'abord. */
@@ -163,17 +169,18 @@ export class DecorCampagne {
   private loin: Silhouettes | null = null; private champs: DecorChamps | null = null; private couchees = new Map<number, Float32Array>(); private gares: Gares | null; private chantier: { site: Site; etapes: Etapes<THREE.Object3D> } | null = null;
   constructor(carte: Carte, gares: Gares | null = null) { this.carte = carte; this.gares = gares; this.c = campagneDe(carte); if (this.c) { this.loin = new Silhouettes(this.c, carte); this.groupe.add(this.loin.groupe); this.champs = new DecorChamps(this.c.champs, carte, this.c.facette); this.groupe.add(this.champs.groupe); } }
   suivre(x: number, z: number, tout = false) {
-    if (!this.c) return; const C = this.c, vue = VUE_SITE[QUALITE.niveau], N = FORET[QUALITE.niveau]; this.loin!.suivre(x, z, (s) => this.sites.get(s as Site)?.visible === true); this.champs!.suivre(x, z, QUALITE.niveau, tout);
+    if (!this.c) return; const C = this.c, vue = VUE_SITE[QUALITE.niveau], vueChamp = VUE_CHAMP[QUALITE.niveau], N = FORET[QUALITE.niveau]; this.loin!.suivre(x, z, (s) => this.sites.get(s as Site)?.visible === true); this.champs!.suivre(x, z, QUALITE.niveau, tout);
     for (const b of this.bois.values()) if (b.groupe.visible) b.suivre(x, z, N);
     // Chantier en cours : ce que le budget de l'image permet.
     if (this.chantier && !tout) { while (libre()) if (this.avancer()) break; return; }
     if (this.plantation && !tout) { if (this.plantation.avancer(false)) this.poserBois(x, z, N); return; }
     if (this.tic++ % 6 && !tout) return; // rien à construire ni à cacher à chaque image
     do {
-      let site: Site | null = null, dp = vue;
-      for (const l of [C.fermes, C.enclos, C.habitations.maisons, C.habitations.reseau.chemins, C.champs.parcelles] as const) for (const s of l) { const d = Math.hypot(s.x - x, s.z - z) - s.r, g = this.sites.get(s); if (g) { g.visible = d < vue + (g.visible ? 60 : 0); if (g.userData.gares) g.userData.gares.visible = g.visible; } else if (d < dp) { dp = d; site = s; } }
+      let site: Site | null = null, dp = 1; // le plus en retard sur sa propre distance de vue passe d'abord
+      for (const l of [C.fermes, C.enclos, C.habitations.maisons, C.habitations.reseau.chemins, C.champs.parcelles] as const) for (const s of l) { const d = Math.hypot(s.x - x, s.z - z) - s.r, V = "culture" in s ? vueChamp : vue, g = this.sites.get(s); if (g) { g.visible = d < V + (g.visible ? 60 : 0); if (g.userData.gares) g.userData.gares.visible = g.visible; } else if (d / V < dp) { dp = d / V; site = s; } }
       if (this.chantier) while (!this.avancer());
-      if (!site) break; if (this.sites.has(site)) continue;
+      // Un champ lointain laisse un tour sur deux aux forêts.
+      if (!site || (!tout && "culture" in site && dp > 0.3 && (this.relais = !this.relais))) break; if (this.sites.has(site)) continue;
       this.chantier = { site, etapes: "culture" in site ? etapesParcelle(site, this.carte, C.facette) : "sorte" in site ? etapesMaison(site, this.carte) : "pts" in site ? etapesChemin(site, this.carte) : "fond" in site ? etapesFerme(site, this.carte) : etapesEnclos(site, C, this.carte) }; if (!tout) return; while (!this.avancer());
     } while (tout);
     do {
@@ -183,7 +190,7 @@ export class DecorCampagne {
       this.plantation = new Bois(bois, p); if (!this.plantation.avancer(tout)) break; this.poserBois(x, z, N);
     } while (tout);
   }
-  private plantation: Bois | null = null;
+  private plantation: Bois | null = null; private relais = false;
   private poserBois(x: number, z: number, N: { vue: number; pres: number }) { const b = this.plantation!; this.plantation = null; b.suivre(x, z, N); this.bois.set(b.massif, b); this.groupe.add(b.groupe); }
   /** Retire une travée de sa clôture et la rend, prête à tomber ; null si la clôture n'est pas dessinée. */
   abattre(i: number): THREE.Object3D | null {

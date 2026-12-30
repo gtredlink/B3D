@@ -14,7 +14,7 @@ const appareil = () => { const m = new Map<string, string>(); return { getItem: 
 test("revente : jamais de gain sans travail, sur tout le parc ; l'annonce paie mieux que la reprise, l'état et l'âge comptent", () => {
   for (const [genre, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of l) { const base = prixVehicule(f);
     for (const t of [0, 5e7, 9e8]) for (const o of offresDe(genre, f.id, base, t)) {
-      const c: Carnet = { ...structuredClone(o.carnet ?? carnetNeuf()), paye: o.prix }, nom = `${f.id} ${o.etat}`, e = (x: Carnet, degats = 0) => estimer(genre, f.id, base, x, 1, degats, 0), { particulier: p, reprise } = e(c);
+      const c: Carnet = { ...structuredClone(o.carnet ?? carnetNeuf()), paye: o.prix }, nom = `${f.id} ${o.etat}`, e = (x: Carnet, degats = 0) => estimer(genre, f.id, base, x, degats, 0), { particulier: p, reprise } = e(c);
       assert.ok(p <= o.prix && reprise <= p, `${nom} : acheté ${o.prix}, annonce ${p}, reprise ${reprise}`); assert.ok(reprise > o.prix * 0.4, `${nom} : reprise ${reprise} pour ${o.prix}`);
       // Entretien payé : on le retrouve en partie, jamais plus que le marché.
       const refait = { ...structuredClone(c), investi: o.prix * 0.1 }; for (const k of LISTE_ORGANES) refait.use[k] = 0;
@@ -24,7 +24,7 @@ test("revente : jamais de gain sans travail, sur tout le parc ; l'annonce paie m
 });
 
 test("décote : un neuf perd environ 20 % à la sortie du garage, puis suit la cote selon les kilomètres et l'âge", () => {
-  const f = VOITURES.find((x) => x.id === "altair")!, base = prixVehicule(f), an = anneeCourante(), v = (km: number, age: number) => estimer("voiture", "altair", base, { ...carnetNeuf(), km, annee: an - age, paye: base }, 1, 0, 0);
+  const f = VOITURES.find((x) => x.id === "altair")!, base = prixVehicule(f), an = anneeCourante(), v = (km: number, age: number) => estimer("voiture", "altair", base, { ...carnetNeuf(), km, annee: an - age, paye: base }, 0, 0);
   const neuf = v(5, 0); assert.ok(neuf.particulier > base * 0.77 && neuf.particulier <= base * 0.8, `${neuf.particulier} pour ${base}`); assert.ok(neuf.reprise > base * 0.62 && neuf.reprise < base * 0.72, `reprise ${neuf.reprise}`);
   let avant = Infinity; for (const [km, age] of [[5, 0], [5_000, 0.4], [20_000, 1.6], [60_000, 5], [120_000, 9]]) { const p = v(km, age).particulier; assert.ok(p < avant, `${km} km : ${p} après ${avant}`); avant = p; }
   assert.ok(v(60_000, 8).particulier < v(60_000, 5).particulier && v(60_000, 3).particulier >= v(60_000, 5).particulier, "à kilométrage égal, la plus récente vaut plus");
