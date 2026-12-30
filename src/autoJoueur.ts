@@ -316,6 +316,8 @@ export class ModeleVoiture {
     if (this.verre) this.verre.material = VERRE;
     this.matVitre.liberer(); this.matVitre.material.dispose(); this.matVitre = null;
   }
+  /** Un creux au moins se voit sur la caisse. */
+  get cabosse() { return Boolean(this.toleFaite && !this.toleFaite.intact); }
   reparer() {
     this.toleFaite?.reparer();
     this.retirees.clear();

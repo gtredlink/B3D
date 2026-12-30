@@ -2,6 +2,16 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.45 (30 décembre 2026)
+
+- Réparations : le devis après un choc est chiffré pièce par pièce, avec le prix des pièces, la peinture et les heures d'atelier propres à chaque véhicule. Un choc sérieux coûte bien plus cher qu'avant, surtout quand les airbags sont touchés ; une voiture bon marché peut devenir irréparable.
+- Carrosserie : les petites bosses et les flancs frottés, que le garage ne voyait pas, apparaissent au devis. Un véhicule réparé ressort sans aucune marque, celles d'une occasion comprises.
+- Trains roulants fatigués : le « cloc » sur les bosses est refait d'après un enregistrement en voiture. Un coup sourd et grave, sans note de synthétiseur.
+- Trois cylindres de grande série : plus discrets et plus sourds, surtout à haut régime.
+- Compteurs : le bloc n'est plus transparent quand on regarde la voiture de face. Pastille 1.2 : écran central à façade et volant revus.
+- Missions : chaque colis, course, ligne de bus ou intervention affiche sa distance depuis votre position, par la route. Les plus proches passent en tête.
+- Minato Break et Kazoku 7 : face avant redessinée. Optiques longues et fuselées, bandeau noir et grande bouche en trapèze pour le break ; grands phares triangulaires sous glace claire, écopes à feux de jour et feux arrière hauts pour la sept places.
+
 ## 0.1.44 (30 décembre 2026)
 
 - Affichage : rien ne se recouvre plus, même avec tout à l'écran. Dégâts, messages et défi en cours prennent la première place libre et s'écartent des boutons, des voyants et du compteur. En portrait, le schéma des dégâts n'est plus caché ; en paysage, les boutons de rapports ne couvrent plus le compteur.

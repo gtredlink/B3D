@@ -21,6 +21,7 @@ export interface HoteSecours {
   dire(texte: string, duree: number): void;
   /** Verse la somme (réglée par la difficulté) et rend le montant réellement reçu, puis son texte « +120 € ». */
   gagner(somme: number): number; plus(somme: number): string; montant(somme: number): string;
+  loin(x: number, z: number): { metres: number; texte: string };
   possede(id: string): boolean;
   /** Met la personne au volant : le sien si elle l'a, sinon un prêt. Faux si c'est impossible pour l'instant. */
   prendre(m: Intervention): boolean;
@@ -188,11 +189,11 @@ export class VieSecours {
     const el = (n: string, classe: string, texte: string) => { const x = document.createElement(n); x.className = classe; x.textContent = texte; return x; }, bouton = (t: string, f: () => void) => { const b = el("button", "", t) as HTMLButtonElement; b.type = "button"; b.onclick = f; return b; };
     const carte = (m: Intervention, active: boolean, ...suite: HTMLElement[]) => {
       const c = el("div", `liv-carte${active ? " active" : ""}`, ""), tete = el("div", "liv-head", ""), badges = el("div", "liv-badges", ""), r = el("div", "liv-trajet", m.raison); r.style.fontStyle = "italic";
-      tete.append(el("strong", "", m.titre), el("span", "liv-gain", this.hote.montant(m.gain))); badges.append(el("span", "badge-taille taille-L", NOMS_GENRES[m.genre]), el("span", m.niveau === 3 ? "badge-fragile" : "badge-info", NOMS_NIVEAUX[m.niveau]), el("span", "badge-info", `${(m.distanceM / 1000).toFixed(1).replace(".", ",")} km`));
+      tete.append(el("strong", "", m.titre), el("span", "liv-gain", this.hote.montant(m.gain))); badges.append(...(active ? [] : [el("span", "badge-loin", this.hote.loin(m.lieu.x, m.lieu.z).texte)]), el("span", "badge-taille taille-L", NOMS_GENRES[m.genre]), el("span", m.niveau === 3 ? "badge-fragile" : "badge-info", NOMS_NIVEAUX[m.niveau]), el("span", "badge-info", `Trajet ${(m.distanceM / 1000).toFixed(1).replace(".", ",")} km`));
       c.append(tete, badges, r, el("div", "liv-trajet", m.arrivee ? `${m.lieu.nom} → ${m.arrivee.nom}` : m.lieu.nom), el("div", "liv-trajet", v.genre === "voiture" && convient(v.fiche as FicheVoiture, m) ? `${v.fiche.nom} • le vôtre` : `${nomDe(m.vehicule)} • ${this.hote.possede(m.vehicule) ? "le vôtre" : "véhicule prêté"}`), ...suite); return c;
     };
     if (this.encours) return [carte(this.encours.m, true, bouton("Abandonner", () => { this.abandonner(); refaire(); }))];
-    const l = this.proposer(v).map((m) => carte(m, false, bouton("Partir en intervention", () => { if (this.accepter(m)) partir(); })));
+    const l = this.proposer(v).map((m) => ({ m, d: this.hote.loin(m.lieu.x, m.lieu.z).metres })).sort((a, b) => a.d - b.d).map(({ m }) => carte(m, false, bouton("Partir en intervention", () => { if (this.accepter(m)) partir(); })));
     if (this.hote.prete()) { const c = el("div", "liv-carte active", ""); c.append(el("strong", "", "Véhicule prêté"), bouton("Rendre le véhicule", () => { this.finService(); partir(); })); l.unshift(c); }
     return l.length ? l : [el("p", "liv-vide", "Les secours n'interviennent que dans le monde ouvert.")];
   }

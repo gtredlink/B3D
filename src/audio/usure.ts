@@ -82,18 +82,33 @@ export class Clocs {
   }
 }
 
-/** « Cloc » : deux pièces de métal séparées par du caoutchouc. Corps sourd, un peu de caisse, et le petit rebond du jeu. */
+/** Bandes d'un cahot relevé dans une vraie voiture qui claque : milieu (Hz), niveau (dB), extinction (s). Le grave porte tout, le haut n'est qu'un frottement. */
+const CAHOT: readonly (readonly [number, number, number])[] = [[46, 0, 0.026], [82, -1, 0.022], [150, -6, 0.017], [290, -13, 0.012], [560, -23, 0.008], [1150, -36, 0.006]];
+/**
+ * « Cloc » d'un silentbloc ou d'une rotule qui a du jeu. Une vraie caisse ne sonne pas : ses modes sont si nombreux que chaque bande est un bruit bref, sans hauteur.
+ * On ne met donc ni sinusoïde ni résonance pointue, seulement du souffle filtré large, bande par bande, aux niveaux mesurés.
+ */
 export function synthetiserCloc(sr: number, moto: boolean, h: () => number = Math.random): Float32Array<ArrayBuffer> {
-  const N = Math.ceil(sr * 0.22), o = new Float32Array(N), t2 = 0.045 + 0.03 * h(), k = (moto ? 1.45 : 1) * (0.92 + 0.16 * h());
-  const coup = (t: number) => (t < 0 ? 0 : (1 - Math.exp(-t / 0.0012)) * (0.75 * Math.sin(6.2832 * 128 * k * t) * Math.exp(-t * 26) + 0.5 * Math.sin(6.2832 * 286 * k * t) * Math.exp(-t * 48) + 0.22 * Math.sin(6.2832 * 610 * k * t) * Math.exp(-t * 95)));
-  for (let i = 0; i < N; i++) { const t = i / sr; o[i] = 0.75 * (coup(t) + 0.42 * coup(t - t2)) * Math.min(1, (N - i) / (sr * 0.02)); }
+  const N = Math.ceil(sr * 0.3), o = new Float32Array(N), k = moto ? 1.35 : 1;
+  // Le jeu se rattrape dans un sens, puis revient, plus mou et plus sourd.
+  const coups = [[0, 1], [0.05 + 0.045 * h(), 0.3 + 0.3 * h()]];
+  for (const [hz, dB, tau] of CAHOT) {
+    const w = (6.2832 * hz * k * (0.9 + 0.2 * h())) / sr, alpha = Math.sin(w) / (2 * 0.8), a0 = 1 + alpha, a1 = (-2 * Math.cos(w)) / a0, a2 = (1 - alpha) / a0, g = alpha / a0, y = new Float32Array(N);
+    for (const [t0, force] of coups) { const n0 = Math.round(t0 * sr); for (let i = n0; i < N; i++) { const t = (i - n0) / sr; y[i] += (h() * 2 - 1) * force * (1 - Math.exp(-t / 0.0025)) * Math.exp(-t / tau); } }
+    // Deux passages : un seul laisserait le souffle du grave déborder dans l'aigu.
+    let crete = 0;
+    for (let passe = 0; passe < 2; passe++) { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; crete = 0; for (let i = 0; i < N; i++) { const x = y[i], z = g * (x - x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = z; y[i] = z; crete = Math.max(crete, Math.abs(z)); } }
+    const niveau = 10 ** ((dB + 4 * h() - 2) / 20) / (crete || 1); for (let i = 0; i < N; i++) o[i] += y[i] * niveau;
+  }
+  let crete = 0; for (let i = 0; i < N; i++) { o[i] *= Math.min(1, i / (sr * 0.002), (N - 1 - i) / (sr * 0.05)); crete = Math.max(crete, Math.abs(o[i])); }
+  for (let i = 0; i < N; i++) o[i] *= 0.85 / (crete || 1);
   return o;
 }
 
 /** Bosse étroite, une par période : une percussion, sans clic. `part` : durée du coup dans la période. */
 const coup = (part: number) => Float32Array.from({ length: 1025 }, (_, i) => { const u = (i / 512 - 1 + part) / part; return u <= 0 ? 0 : Math.sin((Math.PI * u) / 2) ** 3; });
 /** Plafonds de chaque bruit, sous le moteur et sans rien de strident. */
-export const NIVEAUX_USURE = { cliquetis: 0.6, cogne: 1.2, temoin: 0.026, ferraille: 0.36, ronron: 0.28, claque: 0.9, dents: 0.36, cloc: 0.65, frotte: 0.5, tole: 0.7, courroie: 0.02, fuite: 0.55, boite: 0.045 } as const;
+export const NIVEAUX_USURE = { cliquetis: 0.6, cogne: 1.2, temoin: 0.026, ferraille: 0.36, ronron: 0.28, claque: 0.9, dents: 0.36, cloc: 0.95, frotte: 0.5, tole: 0.7, courroie: 0.02, fuite: 0.55, boite: 0.045 } as const;
 
 /** Nœuds sonores. `dehors` : étouffé par la carrosserie ; `caisse` : monte par les trains et s'entend autant assis dedans. */
 export class BruitsUsure {
@@ -140,8 +155,8 @@ export class BruitsUsure {
   }
   private cloc(force: number, moto: boolean) {
     let l = this.clocs.get(moto);
-    if (!l) this.clocs.set(moto, (l = [0, 1, 2].map(() => { const d = synthetiserCloc(this.c.sampleRate, moto), b = this.c.createBuffer(1, d.length, this.c.sampleRate); b.copyToChannel(d, 0); return b; })));
-    const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = l[Math.floor(Math.random() * l.length)]; s.playbackRate.value = 0.94 + 0.12 * Math.random(); g.gain.value = force * NIVEAUX_USURE.cloc; s.connect(g).connect(this.caisse); s.onended = () => g.disconnect(); s.start();
+    if (!l) this.clocs.set(moto, (l = [0, 1, 2, 3, 4, 5].map(() => { const d = synthetiserCloc(this.c.sampleRate, moto), b = this.c.createBuffer(1, d.length, this.c.sampleRate); b.copyToChannel(d, 0); return b; })));
+    const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = l[Math.floor(Math.random() * l.length)]; s.playbackRate.value = 0.92 + 0.16 * Math.random(); g.gain.value = force * NIVEAUX_USURE.cloc; s.connect(g).connect(this.caisse); s.onended = () => g.disconnect(); s.start();
   }
 }
 

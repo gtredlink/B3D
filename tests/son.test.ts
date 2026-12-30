@@ -249,7 +249,7 @@ test("DSP moteur : le processeur audio joue exactement la même chose que la cla
 test("trois cylindres de grande série : sourds, sans éclat métallique ni râpe de sportive", () => {
   for (const id of ["belvedere", "tarn7_10", "tarn7_10a", "mirabelle", "codru", "luciole", "pastille"]) {
     const f = VOITURES.find((v) => v.id === id)!, p = profilPourVehicule(id, f.typeSon, "voiture", f);
-    assert.ok((p.metal ?? 0) <= 0.4 && (p.grain ?? 0) <= 0.3 && p.pop === 0 && p.cutoffMax <= 1400, `${id} : voix trop sportive`);
+    assert.ok((p.metal ?? 0) <= 0.2 && (p.grain ?? 0) <= 0.2 && p.pop === 0 && p.cutoffMax <= 900 && p.gain <= 0.55, `${id} : voix trop sportive`);
   }
 });
 

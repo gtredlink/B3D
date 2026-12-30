@@ -2,6 +2,8 @@
 import type { EtatDegats } from "./degats.ts";
 import { coteDe, prixDeBase } from "./marche.ts";
 import type { FicheMoto } from "./motos.ts";
+import { baremeDe, type Bareme, chiffrer, type LignePiece } from "./pieces.ts";
+import { electroniqueDe } from "./physique/equipements.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
 type Fiche = FicheMoto | FicheVoiture;
@@ -11,7 +13,10 @@ const chevaux = (f: Fiche) => f.couple.reduce((m, [t, n]) => Math.max(m, (n * t)
 export function prixVehicule(f: Fiche): number {
   const cote = coteDe("carrosserie" in f.visuel ? "voiture" : "moto", f.id);
   if (cote) return prixDeBase(cote);
-  if (f.prix) return f.prix;
+  return f.prix || prixEstime(f);
+}
+/** Prix neuf déduit de la fiche seule. */
+function prixEstime(f: Fiche): number {
   const ch = chevaux(f), rapport = ch / (f.masse / 1000);
   if (!("carrosserie" in f.visuel)) {
     const luxe = /Custom|GT|Routière|Trail/.test(f.categorie) ? 1.55 : /Superbike|Hyper|Café/.test(f.categorie) ? 1.35 : 1;
@@ -19,6 +24,15 @@ export function prixVehicule(f: Fiche): number {
   }
   const base = 4000 + f.masse * 8, elec = f.electrique ? 0.32 : 1;
   return Math.round((base * (f.electrique ? 1.35 : 1) * (1 + elec * (rapport / 130) ** 2.05)) / 100) * 100;
+}
+
+/**
+ * Barème de réparation de ce véhicule. Une occasion bon marché garde des pièces au prix du modèle neuf ; une pièce de collection hors de prix
+ * ne multiplie pas d'autant celui de ses ailes.
+ */
+export function baremePour(f: Fiche): Bareme {
+  const genre = "carrosserie" in f.visuel ? "voiture" : "moto", prix = prixVehicule(f), neuf = prixEstime(f), base = coteDe(genre, f.id)?.neuf ? prix : prix < neuf ? neuf : Math.sqrt(prix * neuf);
+  return baremeDe(genre, prix, f.marque, electroniqueDe(genre, f.id).annee, Boolean(f.electrique), base);
 }
 
 export type Difficulte = "facile" | "moyen" | "difficile" | "libre";
@@ -77,29 +91,19 @@ export interface Facture {
   aPayer: number;
   /** Réparer coûterait plus que l'essentiel du prix d'achat. */
   epave: boolean;
-  lignes: { nom: string; cout: number }[];
+  lignes: LignePiece[];
 }
 
 /** Au-delà de cette part de la valeur, le véhicule est remplacé au lieu d'être réparé. */
 const SEUIL_EPAVE = 0.72;
 
-/** Facture détaillée : chaque organe touché, au prorata de la valeur du véhicule et de la gravité. */
-export function factureReparation(d: EtatDegats, prix: number, assurance: Assurance = "aucune"): Facture {
-  const g = Math.max(0, Math.min(1, d.total)), roues = d.roues.reduce((s, r) => s + (r > 0.05 ? Math.min(1, r) : 0), 0);
-  let lignes = [
-    // Une rayure reste bon marché ; au-delà de la moitié des dégâts, la structure est touchée.
-    { nom: "carrosserie", cout: g < 0.05 ? 0 : prix * (0.30 * g ** 1.6 + 0.16 * Math.max(0, g - 0.5) * 2) },
-    { nom: "roues", cout: roues * Math.max(110, prix * 0.012) },
-    { nom: "direction", cout: Math.abs(d.tirage) > 0.05 ? Math.min(1, Math.abs(d.tirage)) * prix * 0.03 : 0 },
-    { nom: "moteur", cout: d.moteurCasse ? prix * 0.2 : 0 },
-    { nom: "pare-chocs", cout: (Number(d.pareChocsAvPerdu) + Number(d.pareChocsArPerdu)) * prix * 0.018 },
-    { nom: "capot", cout: d.capotPlie ? prix * 0.02 : 0 },
-    { nom: "aileron", cout: d.aileronPerdu ? prix * 0.012 : 0 },
-    { nom: "phare", cout: d.phareCasse ? prix * 0.012 : 0 },
-  ].map((l) => ({ nom: l.nom, cout: Math.round(l.cout / 10) * 10 })).filter((l) => l.cout > 0);
+/** Facture détaillée, élément par élément (`pieces.ts`). `quoi` : barème du véhicule, ou son seul prix pour une voiture courante. */
+export function factureReparation(d: EtatDegats, quoi: Bareme | number, assurance: Assurance = "aucune"): Facture {
+  const b = typeof quoi === "number" ? baremeDe("voiture", quoi) : quoi, prix = b.prix;
+  let lignes = chiffrer(d, b);
   let total = lignes.reduce((s, l) => s + l.cout, 0);
   const epave = total > prix * SEUIL_EPAVE;
-  if (epave) { total = Math.round((prix * 0.8) / 10) * 10; lignes = [{ nom: "caisse et mécanique remplacées", cout: total }]; }
+  if (epave) { total = Math.round((prix * 0.8) / 10) * 10; const main = Math.round((total * 0.35) / 10) * 10; lignes = [{ nom: "caisse et mécanique remplacées", cout: total, piece: total - main, main }]; }
   const F = ASSURANCES[assurance], franchise = F.fixe + prix * F.part;
   const aPayer = Math.round((Math.min(total, franchise) + Math.max(0, total - franchise) * F.reste) / 10) * 10;
   return { total, aPayer, epave, lignes };

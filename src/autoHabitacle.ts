@@ -349,7 +349,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   const visiere = (d: number, haut = 0.092) => {
     const arc = (l: number, h: number, bas = -0.058) => Array.from({ length: 15 }, (_, i) => { const a = Math.PI * (1 - i / 14), cs = Math.cos(a); return new THREE.Vector2(Math.sign(cs) * Math.abs(cs) ** 0.6 * l, bas + (h - bas) * Math.sin(a) ** 0.6); });
     so.geo(new THREE.ExtrudeGeometry(new THREE.Shape([...arc(d + 0.01, haut), ...arc(d - 0.004, haut - 0.014).reverse()]), { depth: 0.064, bevelEnabled: false }), M.PLASTIQUE, it.planche, place(xC, yCad, zCad - 0.048));
-    so.geo(new THREE.ShapeGeometry(new THREE.Shape(arc(d - 0.002, haut - 0.012))), M.PLASTIQUE, 0x0a0b0d, place(xC, yCad, zCad - 0.014));
+    // Fond plein, fermé derrière : une simple face laissait voir les cadrans à travers depuis l'avant de la voiture.
+    so.geo(new THREE.ExtrudeGeometry(new THREE.Shape(arc(d - 0.002, haut - 0.012)), { depth: 0.032, bevelEnabled: false }), M.PLASTIQUE, 0x0a0b0d, place(xC, yCad, zCad - 0.046));
   };
   /** Petit affichage texte : trois barrettes. */
   const lignes = (x: number, y: number, z: number, l: number, teintes: number[]) => teintes.forEach((c, i) => { for (const [dest, dz] of [[so, 0], [lum, 0.002]] as const) dest.geo(new THREE.PlaneGeometry(l * (1 - i * 0.18), 0.0045), dest === so ? M.TISSU : 0, c, place(x, y + 0.012 - i * 0.012, z + dz)); });

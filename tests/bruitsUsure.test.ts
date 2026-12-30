@@ -43,7 +43,7 @@ test("choc léger : la pièce touchée s'use d'un coup et s'entend, la réparati
   assert.equal(userParChoc(c, "voiture", p, false, () => 1), null, "déjà annoncé");
   assert.deepEqual(lireCarnet(JSON.parse(JSON.stringify(c))).choc, c.choc);
   const d = { carnet: c, elecs: [], electrique: false, sansEmbrayage: false, neuf: 20_000, credits: 9_000, difficulte: "moyen" as const, tarifs: { reparation: 1, entretien: 1, organes: {} } };
-  const avec = etablirDevis({ ...d, facture: { total: 500, aPayer: 500, lignes: [{ nom: "Aile", cout: 500 }] } as never }), sans = etablirDevis({ ...d, facture: { total: 0, aPayer: 0, lignes: [] } as never });
+  const avec = etablirDevis({ ...d, facture: { total: 500, aPayer: 500, lignes: [{ nom: "Aile", cout: 500, piece: 300, main: 200 }] } as never }), sans = etablirDevis({ ...d, facture: { total: 0, aPayer: 0, lignes: [] } as never });
   assert.ok(!avec.some((l) => l.cle === "suspension") && avec.find((l) => l.cle === "choc")!.etat.includes("Amortisseurs")); assert.equal(sans.find((l) => l.cle === "suspension")!.etat, "Abîmé par un choc");
   oublierChoc(c); for (const k of Object.keys(avant) as Organe[]) assert.ok(Math.abs(c.use[k] - avant[k]) < 1e-9, k); assert.equal(c.choc, undefined);
   assert.equal(exposes("moto", { ...p, z: -1 })[0], "suspension"); assert.equal(exposes("voiture", { ...p, z: 2.1 })[1], "transmission");
@@ -59,4 +59,17 @@ test("courroie, échappement, boîte : la courroie se tait une fois chaude, l'é
   assert.ok(f.courroie > 0.9 && f.fuite > 0.5 && f.boite > 0.9); for (const k of ["moteur", "bielle", "courroie", "fuite"] as const) assert.equal(e[k], 0, `électrique : ${k}`); assert.ok(e.boite > 0.9 && e.cloc > 0.9 && e.ferraille > 0.9 && e.roulement > 0.9);
   assert.ok(bruitsUsure(f, { ...A, depuis: 1 }).courroie > 0.5); assert.equal(bruitsUsure(f, A).courroie, 0); assert.ok(bruitsUsure(f, { ...A, gaz: 1 }).fuite > 1.5 * bruitsUsure(f, { ...A, gaz: 0 }).fuite); assert.equal(bruitsUsure(f, { ...A, tours: 3000 }).cadenceFuite, 100);
   const l = bruitsUsure(f, { ...A, vitesse: 8 }).hzBoite, r = bruitsUsure(f, { ...A, vitesse: 25 }).hzBoite; assert.ok(r > l * 2 && bruitsUsure(f, { ...A, vitesse: 80 }).hzBoite <= 950); assert.equal(fatigueDe(carnet(100, { revision: 3 }), "moto", 1).courroie, 0);
+});
+
+test("cloc : un cahot sourd et bref, sans hauteur de note, avec de quoi l'entendre sur un petit haut-parleur", () => {
+  const sr = 24_000;
+  for (const moto of [false, true]) for (let k = 1; k <= 8; k++) {
+    const x = synthetiserCloc(sr, moto, tirages(k)), raies: number[] = [];
+    for (let f = 20; f < 2000; f += 10) { let a = 0, b = 0; for (let i = 0; i < x.length; i++) { a += x[i] * Math.cos((6.2832 * f * i) / sr); b += x[i] * Math.sin((6.2832 * f * i) / sr); } raies.push(a * a + b * b); }
+    const part = (a: number, b: number) => raies.reduce((q, e, i) => q + (20 + i * 10 >= a && 20 + i * 10 < b ? e : 0), 0) / raies.reduce((q, e) => q + e, 0), haut = raies.slice(13), m = haut.indexOf(Math.max(...haut));
+    const pointe = haut.slice(Math.max(0, m - 1), m + 2).reduce((a, b) => a + b) / haut.reduce((a, b) => a + b), energie = x.reduce((a, y) => a + y * y, 0); let e = 0, n = 0; while (e < 0.9 * energie) e += x[n++] ** 2;
+    const nom = `${moto ? "moto" : "voiture"} ${k}`;
+    assert.ok(part(20, 150) > 0.6, `${nom} : pas assez grave`); assert.ok(part(150, 700) > 0.03, `${nom} : inaudible au téléphone`); assert.ok(part(700, 2000) < 0.01, `${nom} : claque`);
+    assert.ok(pointe < 0.5, `${nom} : une note sort`); assert.ok(n / sr < 0.15, `${nom} : traîne`);
+  }
 });

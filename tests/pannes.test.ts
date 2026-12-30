@@ -91,7 +91,7 @@ test("sauvegardes : ancien carnet repris avec l'âge du compteur, sans panne ; n
   const c = carnetOccasion("voiture", tirages(9), 1); assert.deepEqual(lireCarnet(JSON.parse(JSON.stringify(c))), { ...c, elec: Object.fromEntries(TOUT.map((k) => [k, { use: Math.min(3, c.elec[k].use), mal: Math.min(1, c.elec[k].mal) }])) });
 });
 
-const facture = { total: 2000, aPayer: 600, epave: false, lignes: [{ nom: "carrosserie", cout: 1500 }, { nom: "roues", cout: 500 }] }, RIEN = { total: 0, aPayer: 0, epave: false, lignes: [] };
+const facture = { total: 2000, aPayer: 600, epave: false, lignes: [{ nom: "carrosserie", cout: 1500, piece: 900, main: 600 }, { nom: "roues", cout: 500, piece: 300, main: 200 }] }, RIEN = { total: 0, aPayer: 0, epave: false, lignes: [] };
 const demande = (p: Partial<Demande> = {}): Demande => ({ carnet: carnetNeuf(), elecs: TOUT, electrique: false, sansEmbrayage: false, neuf: 20_000, facture: RIEN, credits: 50_000, difficulte: "difficile", tarifs: { reparation: 1, entretien: 1 }, ...p });
 test("devis : vide au neuf ; montants justes, remise et assurance comprises ; seul ce qui presse est coché", () => {
   assert.deepEqual(etablirDevis(demande()), []);

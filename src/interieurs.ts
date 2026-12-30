@@ -122,7 +122,7 @@ const MODELES: Record<string, Part> = {
   puce: { ecran: "aucun", decor: "caisse", hautDecor: 0.055, planche: 0x3a3630, bas: SABLE, portes: SABLE, sellerie: SABLE, bourrelets: BEIGE, volant: "deux", lueur: AMBRE },
   citadine: { ecran: "integre", meplat: true, hautDecor: 0.065, piqure: 0xb5121b, sellerie: GRIS, bourrelets: NOIR, lueur: BLANC_NUIT },
   mirabelle: { combine: "deux", ecran: "integre", aerateurs: "ronds", decor: "noir", hautDecor: 0.040, sellerie: GRIS, bourrelets: NOIR, meplat: true, piqure: 0xb9c0c8, lueur: BLANC_NUIT },
-  pastille: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "caisse", hautDecor: 0.055, sellerie: GRIS_CLAIR, bourrelets: GRIS, piqure: 0xb5533a, lueur: BLANC_NUIT },
+  pastille: { combine: "deux", ecran: "integre", centre: "haut", largeEcran: 1.1, branches: true, meplat: true, moyeu: "rond", aerateurs: "rect", decor: "caisse", hautDecor: 0.055, sellerie: GRIS_CLAIR, bourrelets: GRIS, piqure: 0xb5533a, lueur: BLANC_NUIT },
   codru: { combine: "deux", ecran: "aucun", autoradio: true, aerateurs: "ronds", decor: "noir", hautDecor: 0.030, planche: 0x34363b, bas: 0x4a4c51, portes: 0x44464b, sellerie: 0x3c3f45, bourrelets: 0x2b2d31, lueur: AMBRE },
   estuaire: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "noir", hautDecor: 0.022, rayonVolant: 0.166, volant: "aplati", sellerie: GRIS, bourrelets: NOIR, piqure: 0xb9c0c8, lueur: BLANC_NUIT },
   belvedere: { combine: "dalle", ecran: "tablette", aerateurs: "fente", decor: "carbone", hautDecor: 0.034, rayonVolant: 0.165, volant: "aplati", sellerie: ANTHRACITE, bourrelets: NOIR, piqure: 0x7fc4e8, lueur: BLANC_NUIT },

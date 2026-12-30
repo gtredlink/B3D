@@ -161,7 +161,7 @@ export class ModeleKart implements ModeleAuto {
     // Vue casque basse, les yeux juste derrière la visière ; vue avant au ras du bouclier.
     Object.assign(this.repereCaisse.userData, { hauteur: v.fiche.visuel.hauteur, oeil: [0, TETE[1] + 0.01, TETE[2] - 0.1], capot: [0, 0.6, -0.8] });
   }
-  deformer() {} racler() {} pulveriser() {} detacherRoue() {} casserAileron() {} appliquerVitres() {} clignoter() {} taxiOccupe() {} retirerPiece() {} reparer() {} montrerDegats() {} liberer() {}
+  readonly cabosse = false; deformer() {} racler() {} pulveriser() {} detacherRoue() {} casserAileron() {} appliquerVitres() {} clignoter() {} taxiOccupe() {} retirerPiece() {} reparer() {} montrerDegats() {} liberer() {}
   pieces() { return []; }
   suivre(v: Voiture, freine: boolean, interieur: boolean) {
     const c = this.repereCaisse; this.racine.position.set(v.x, v.y, v.z); c.rotation.set(v.tangage, -v.cap, -v.roulis); c.position.set(0, -v.fiche.cgHauteur, 0).applyEuler(c.rotation);

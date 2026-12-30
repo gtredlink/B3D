@@ -813,7 +813,7 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
     case "pastille": {
       // Trois cylindres de grande série : ronronnement sourd derrière un gros silencieux, ni éclat métallique ni râpe
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
-      return { ...d, pulseGain: 0.55, ordresGain: [0.14, 0.5, 0.2, 0.06], harmoniqueGain: 0.22, grain: 0.2, admission: 0.05, souffle: 0.06, metal: 0.25, barkHz: 430, barkDb: 1, cutoffBase: 420, cutoffMax: 1150, pop: 0, gain: 0.62 };
+      return { ...d, pulseGain: 0.5, ordresGain: [0.14, 0.5, 0.12, 0.02], harmoniqueGain: 0.12, grain: 0.14, admission: 0.03, souffle: 0.06, metal: 0.12, barkHz: 380, barkDb: 0, cutoffBase: 380, cutoffMax: 820, pop: 0, gain: 0.5 };
     }
     case "noisette": {
       // 3 cyl 1.0 atmosphérique vif : rythme trois cylindres joyeux sans stridence

@@ -14,6 +14,8 @@ export interface LigneDevis {
   remise: number; assurance: number;
   prix: number;
   urgence: Urgence;
+  /** Choc : le chiffrage élément par élément. */
+  detail?: Facture["lignes"];
 }
 export interface Demande {
   carnet: Carnet; elecs: readonly Elec[]; electrique: boolean; sansEmbrayage: boolean;
@@ -24,15 +26,15 @@ export interface Demande {
 }
 /** Nom d'un organe pour ce véhicule : ni vidange ni embrayage sur une électrique. */
 export const nomElement = (k: Organe | Elec, electrique: boolean, sansEmbrayage: boolean) => (k in ELECS ? ELECS[k as Elec].nom : k === "revision" && electrique ? "Révision" : k === "transmission" && sansEmbrayage ? "Transmission" : ORGANES[k as Organe].nom);
-/** Part de main-d'œuvre d'une réparation de choc. */
-const MAIN_CHOC = 0.4;
 
 export function etablirDevis(d: Demande): LigneDevis[] {
   const l: LigneDevis[] = [];
   if (d.facture.total > 0) {
     // Le prélèvement suit l'assurance, la difficulté et le tarif du garage : le devis annonce exactement ce qui sera payé.
-    const plein = aPrelever(d.facture, d.credits, d.difficulte), prix = aPrelever(d.facture, d.credits, d.difficulte, d.tarifs.reparation), main = Math.round((d.facture.total * MAIN_CHOC) / 10) * 10;
-    l.push({ cle: "choc", nom: "Réparation du choc", etat: `Touché : ${[...d.facture.lignes.map((x) => x.nom), ...LISTE_ORGANES.filter((k) => d.carnet.choc?.[k]).map((k) => nomElement(k, d.electrique, d.sansEmbrayage))].join(", ")}`, effet: "Tenue de route, moteur ou carrosserie touchés", piece: d.facture.total - main, main, remise: plein - prix, assurance: d.facture.total - plein, prix, urgence: "maintenant" });
+    const plein = aPrelever(d.facture, d.credits, d.difficulte), prix = aPrelever(d.facture, d.credits, d.difficulte, d.tarifs.reparation), main = d.facture.lignes.reduce((s, x) => s + x.main, 0);
+    // Les éléments de carrosserie sont dans le détail ; restent les organes que le choc a abîmés dessous.
+    const organes = LISTE_ORGANES.filter((k) => d.carnet.choc?.[k]).map((k) => nomElement(k, d.electrique, d.sansEmbrayage));
+    l.push({ cle: "choc", nom: "Réparation du choc", etat: organes.length ? `Touché : ${organes.join(", ")}` : "Carrosserie, détail par pièce", effet: "Tenue de route, moteur ou carrosserie touchés", piece: d.facture.total - main, main, remise: plein - prix, assurance: d.facture.total - plein, prix, urgence: "maintenant", detail: d.facture.lignes });
   }
   const ligne = (cle: Organe | Elec, etat: string, effet: string, p: { piece: number; main: number }, urgence: Urgence) => {
     const total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, cle in ELECS ? "elec" : cle as Organe));

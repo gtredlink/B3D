@@ -85,6 +85,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 .taille-M { background: #245ca0; }
 .taille-L { background: #c96a19; }
 .taille-XL { background: #a82828; }
+.badge-loin { background: #1f5a9e; color: #fff; padding: 2px 7px; border-radius: 6px; font-weight: 700; }
 .badge-info { background: #dce4ee; color: #243b53; padding: 2px 6px; border-radius: 6px; font-weight: 600; }
 .badge-fragile { background: #fde8e8; color: #b91c1c; padding: 2px 6px; border-radius: 6px; font-weight: 700; }
 .liv-trajet { font-size: .82rem; color: #334155; }
@@ -688,6 +689,7 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 .devis-ligne.maintenant { border-left-color: #e5484d; } .devis-ligne.bientot { border-left-color: #f2b53c; } .devis-ligne[aria-checked="false"] .devis-info, .devis-ligne[aria-checked="false"] .devis-prix { opacity: .55; }
 .devis-ligne > i { width: 22px; height: 22px; border: 2px solid #4a5b6e; border-radius: 5px; display: grid; place-items: center; font: 800 15px/1 system-ui, sans-serif; } .devis-ligne[aria-checked="true"] > i { background: #2563b0; border-color: #2563b0; color: #fff; } .devis-ligne[aria-checked="true"] > i::before { content: "✓"; }
 .devis-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; } .devis-info em { font: 700 .74rem system-ui, sans-serif; opacity: .85; } .devis-info span { flex-basis: 100%; font-size: .84rem; font-weight: 500; } .devis-info small { opacity: .75; } .devis-info .devis-moins { color: #17723b; opacity: 1; }
+.devis-detail { flex-basis: 100%; display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; margin: 4px 0; font-size: .82rem; } .devis-info .devis-detail span { flex-basis: auto; font-size: inherit; } .devis-detail b { text-align: right; }
 .devis-ligne.maintenant em { color: #b4232a; } .devis-prix { font: 800 1.05rem system-ui, sans-serif; white-space: nowrap; }
 .devis-pied { display: flex; gap: 8px; position: sticky; bottom: -16px; padding: 6px 0 16px; background: #e6eef6; } .devis-pied button { min-height: 46px; } .devis-pied .devis-accepter { flex: 1; } .devis-pied .devis-accepter:disabled { opacity: .6; }
 .dep-choix { display: grid; gap: 10px; margin: 10px 0; }

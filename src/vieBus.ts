@@ -18,6 +18,8 @@ import { type FicheVoiture, voitureParId } from "./voitures.ts";
 export interface HoteBus {
   dire(texte: string, duree: number): void;
   gagner(somme: number): number; plus(somme: number): string; montant(somme: number): string;
+  /** Éloignement par la route, chiffré et écrit. */
+  loin(x: number, z: number): { metres: number; texte: string };
   possede(id: string): boolean;
   /** Met la personne au volant de ce bus : le sien, sinon un prêt. Faux si c'est impossible pour l'instant. */
   prendre(id: string): boolean;
@@ -132,11 +134,11 @@ export class VieBus {
     const carte = (l: Ligne, active: boolean, ...suite: HTMLElement[]) => {
       const c = el("div", `liv-carte${active ? " active" : ""}`, ""), tete = el("div", "liv-head", ""), badges = el("div", "liv-badges", "");
       const num = el("span", "badge-taille", l.numero); num.style.background = `#${l.teinte.toString(16).padStart(6, "0")}`; num.style.color = l.scolaire ? "#1b1d21" : "#fff"; const arrets = el("span", "badge-info", `${l.arrets.length} arrêts`);
-      tete.append(el("strong", "", l.nom), el("span", "liv-gain", this.hote.montant(recette(l)))); badges.append(num, arrets, el("span", "badge-info", `${(l.longueur / 1000).toFixed(1).replace(".", ",")} km`));
+      tete.append(el("strong", "", l.nom), el("span", "liv-gain", this.hote.montant(recette(l)))); badges.append(...(active ? [] : [el("span", "badge-loin", this.hote.loin(l.arrets[0].quai.x, l.arrets[0].quai.z).texte)]), num, arrets, el("span", "badge-info", `Trajet ${(l.longueur / 1000).toFixed(1).replace(".", ",")} km`));
       c.append(tete, badges, el("div", "liv-trajet", l.arrets.map((a) => a.quai.nom).join(" → ")), el("div", "liv-trajet", `${voitureParId(l.vehicule).nom} • ${this.hote.possede(l.vehicule) ? "le vôtre" : "véhicule prêté"}`), ...suite); return c;
     };
     if (this.encours) return [carte(this.encours.ligne, true, bouton("Interrompre le service", () => { this.abandonner(); refaire(); }))];
-    const l = this.carte?.estPiste ? [] : this.offres(v()).map((q) => carte(q, false, bouton("Prendre le service", () => { if (this.accepter(q, v)) partir(); })));
+    const l = this.carte?.estPiste ? [] : this.offres(v()).map((q) => ({ q, d: this.hote.loin(q.arrets[0].quai.x, q.arrets[0].quai.z).metres })).sort((a, b) => a.d - b.d).map(({ q }) => carte(q, false, bouton("Prendre le service", () => { if (this.accepter(q, v)) partir(); })));
     return l.length ? l : [el("p", "liv-vide", "Les bus ne circulent que dans le monde ouvert.")];
   }
 }

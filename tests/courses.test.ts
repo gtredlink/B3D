@@ -66,7 +66,8 @@ test("facture : proportionnelle à la valeur du véhicule et à la gravité, ave
   const f = factureReparation(d, 20000), cher = factureReparation(d, 200000);
   assert.ok(f.lignes.some((l) => l.nom === "moteur"));
   assert.equal(f.total, f.lignes.reduce((s, l) => s + l.cout, 0));
-  assert.ok(Math.abs(cher.total / f.total - 10) < 0.1);
+  // Dix fois plus chère : pièces six à huit fois plus chères, heures d'atelier à peine deux.
+  assert.ok(cher.total / f.total > 3.5 && cher.total / f.total < 8, `${cher.total} pour ${f.total}`);
   const assure = factureReparation(d, 20000, "franchise");
   assert.ok(assure.aPayer < f.aPayer && assure.aPayer >= 220, `franchise ${assure.aPayer}`);
   assert.equal(factureReparation(d, 20000, "gratuit").aPayer, 0);
