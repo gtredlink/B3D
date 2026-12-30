@@ -7,6 +7,7 @@ import { MONDES_REELS, telechargerCarteReelle } from "../src/carte/mondeReel.ts"
 import { projeterCircuit } from "../src/chrono.ts";
 import { chocs } from "../src/chocs.ts";
 import { CourseKart } from "../src/courseKart.ts";
+import { paysDe } from "../src/pays.ts";
 import { KART_BOITE, KART_LOCATION, KARTS, LIVREES_KART } from "../src/karts.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { TYPES } from "../src/trafic.ts";
@@ -32,6 +33,9 @@ test("karting : barrières, pneus et bâtiments hors de la piste, grille et stan
   for (const g of [...q.karting!.grille, ...carte.departs]) { const v = kartPret(); v.placer(g.x, g.z, g.cap, carte.lireSol); assert.equal(chocs(v, { usagers: [], liberer() {} }, carte.autour), 0, `place occupée ${g.x} ${g.z}`); }
   q.karting!.grille.forEach((a, i) => q.karting!.grille.forEach((b, j) => { if (i < j) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2.6); }));
   assert.equal(carte.lireSol(k.stands[0], k.stands[1]).roulement < 0.02, true, "stands en enrobé");
+});
+test("kart : une marque à eux, inventée, avec son pays", () => {
+  for (const k of KARTS) { assert.equal(k.marque, "Rasebitume"); assert.equal(k.nom, `${k.marque} ${k.modele}`); assert.equal(paysDe("voiture", k), "France"); }
 });
 test("kart : hors catalogue, hors vente et hors circulation", () => {
   assert.ok(![...VOITURES, ...VOITURES_EN_VENTE].some((f) => f.kart)); assert.ok(!TYPES.some((t) => KARTS.some((f) => f.id === t.fiche))); assert.equal(voitureParId(KART_LOCATION.id), KART_LOCATION); assert.equal(new Set(LIVREES_KART.map((l) => l.numero)).size, LIVREES_KART.length); assert.ok(LIVREES_KART.length > KARTS_MAX);

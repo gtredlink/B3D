@@ -6,6 +6,7 @@ import { M, P, Soupe } from "./autoCoque.ts";
 import { posteSecours } from "./modeleSecours.ts";
 import { interieurDe } from "./interieurs.ts";
 import { baquetCouture, levierCouture, plancheCouture, porteCouture } from "./habitacleCouture.ts";
+import { volantEcusson } from "./volants.ts";
 import { plancheTarn, porteTarn, siegeTarn, type StyleTarn, volantTarn } from "./habitacleTarn.ts";
 import { electroniqueDe } from "./physique/equipements.ts";
 import { plancheIsar, porteIsar, volantIsar } from "./habitacleIsar.ts";
@@ -88,6 +89,8 @@ export interface Habitacle {
   banquette: { assise: number[]; dossier: number[]; dosAvant: number } | null;
 }
 
+/** Place du zéro sur le cadran de puissance d'une électrique, de 0 à 1. */
+export const ZERO_PUISSANCE = 0.2;
 export interface OptionsHabitacle { places: number; sport: boolean; ancien: boolean; electrique: boolean; ecossais: boolean; meplat: boolean; fin: number }
 
 export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
@@ -209,7 +212,17 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     });
   };
   /** Cadran de course : graduations fines et chiffrées, zone rouge à sa vraie place. */
+  /** Électrique : la récupération en vert sous le zéro, la puissance au-dessus, en dixièmes. */
+  const graduerPuissance = (p: THREE.Vector3, r: number) => {
+    for (let k = -2; k <= 10; k++) {
+      const f = ZERO_PUISSANCE + (k / 10) * (1 - ZERO_PUISSANCE), a = 3.93 - f * 4.71, grand = k % 2 === 0, l = r * (grand ? 0.15 : 0.09), d = r * 0.93 - l / 2, teinte = k < 0 ? 0x3fd07a : 0xe8edf4;
+      for (const [dest, dz] of [[so, 0.003], [lum, 0.005]] as const) dest.geo(new THREE.PlaneGeometry(l, grand ? 0.0022 : 0.0014), dest === so ? M.TISSU : 0, teinte, place(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + dz, 0, 0, a));
+      if (grand && k >= 0) nombre(p.x + Math.cos(a) * r * 0.63, p.y + Math.sin(a) * r * 0.63, p.z + 0.003, k, 0.0085, teinte);
+    }
+    for (const [dest, dz] of [[so, 0.002], [lum, 0.004]] as const) dest.geo(new THREE.RingGeometry(r * 0.94, r * 0.975, 8, 1, 3.93 - 4.71 * ZERO_PUISSANCE, 4.71 * ZERO_PUISSANCE), dest === so ? M.TISSU : 0, 0x2fae62, place(p.x, p.y, p.z + dz));
+  };
   const graduer = (p: THREE.Vector3, r: number, tours: boolean) => {
+    if (tours && o.electrique) { graduerPuissance(p, r); return; }
     const n = Math.round(tours ? echelles.tours / 500 : echelles.vitesse / 20), rouge = it.facade === "s16" ? 0.9 : isar ? 0.888 : couture || it.facade === "g7" ? 0.8 : 0.775, blanc = clair ? 0x17181b : 0xe8edf4;
     for (let k = 0; k <= n; k++) {
       const f = k / n, a = 3.93 - f * 4.71, grand = k % 2 === 0, l = r * (grand ? 0.15 : 0.09), d = r * 0.93 - l / 2, teinte = tours && f >= rouge ? 0xff4030 : blanc;
@@ -953,10 +966,11 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   }
 
   // Volant : jante, moyeu, branches, dans le style du modèle. Aligné sur la visée œil → cadrans.
-  const vo = new Soupe(), R = it.rayonVolant, inclVolant = 0.36, bois = it.volant === "bois", TEINTE = 0x1b1c20;
+  const vo = new Soupe(), voDedie = dedie || it.dessinVolant !== undefined, R = it.rayonVolant, inclVolant = 0.36, bois = it.volant === "bois", TEINTE = 0x1b1c20;
   if (piste) volantPiste(outils, vo, R);
   else if (isar) volantIsar(outils, vo, R);
   else if (tarn) volantTarn(outils, vo, R, tarn);
+  else if (it.dessinVolant === "ecusson") volantEcusson(outils, vo, R, it.piqure);
   else if (it.volant === "demi") {
     // Demi-volant : deux poignées verticales reliées par le bas, rien au-dessus.
     const pts = [[-0.128, 0.088], [-0.166, 0.07], [-0.172, 0], [-0.156, -0.085], [-0.1, -0.118], [0, -0.122], [0.1, -0.118], [0.156, -0.085], [0.172, 0], [0.166, 0.07], [0.128, 0.088]].map(([x, y]) => new THREE.Vector3(x, y, 0));
@@ -969,7 +983,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     vo.geo(jante, bois ? M.LAQUE : M.TISSU, bois ? 0x6a3c1c : 0x101114);
     if (it.repere !== null) vo.geo(new THREE.BoxGeometry(0.012, aplati ? 0.012 : 0.033, 0.034), M.TISSU, it.repere, place(0, aplati ? R * 0.886 : R, 0));
   }
-  if (dedie) { /* tout est dans volantPiste, volantIsar ou volantTarn */ } else if (feutre) {
+  if (voDedie) { /* tout est dans volantPiste, volantIsar, volantTarn ou volants.ts */ } else if (feutre) {
     // Moyeu plat à bouton jaune uni, six vis.
     vo.geo(new THREE.CylinderGeometry(0.04, 0.046, 0.018, 20).rotateX(Math.PI / 2), M.PLASTIQUE, 0x141518, place(0, 0, 0.01)); vo.geo(new THREE.CylinderGeometry(0.0225, 0.0235, 0.01, 20).rotateX(Math.PI / 2), M.LAQUE, 0xe8b70c, place(0, 0, 0.022));
     for (let i = 0; i < 6; i++) vo.geo(new THREE.CircleGeometry(0.0032, 8), M.ALU, ALU, place(Math.cos(i * 1.047 + 0.52) * 0.032, Math.sin(i * 1.047 + 0.52) * 0.032, 0.0195));
@@ -988,7 +1002,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   else vo.geo(galet(0.1, 0.075, 0.035, 0.025, 2), M.PLASTIQUE, 0x17181b, place(0, -0.005, 0.012));
   const annee = electroniqueDe("voiture", m.id).annee, touches = !annee || annee >= 1998;
   const branches = it.volant === "deux" || it.volant === "demi" ? [-0.06, Math.PI + 0.06] : [bois ? 0.2 : 0.12, Math.PI - (bois ? 0.2 : 0.12), -Math.PI / 2];
-  if (!dedie) for (const a of branches) {
+  if (!voDedie) for (const a of branches) {
     const bas = a === -Math.PI / 2, bout = bas && (it.meplat || it.volant === "aplati") ? R * 0.78 : R, l = bout - 0.032, d = 0.032 + l / 2 - 0.004;
     if (feutre) vo.geo(galet(l + 0.006, 0.036, 0.009, 0.004, 1), M.PLASTIQUE, 0x1a1b1f, place(Math.cos(a) * d, Math.sin(a) * d, 0.006, 0, 0, a));
     else if (it.moyeu === "bol") {
@@ -1005,8 +1019,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
       if (bas && it.liseretVolant !== undefined) vo.geo(new THREE.BoxGeometry(0.05, 0.008, 0.0045), M.TISSU, it.liseretVolant, place(0, -0.106, 0.0165));
     }
   }
-  if (!dedie && it.liseretVolant !== undefined) vo.geo(new THREE.BoxGeometry(0.014, 0.032, 0.034), M.TISSU, it.liseretVolant, place(0, R, 0));
-  if (!dedie && it.palettes) for (const s of [-1, 1]) vo.geo(galet(0.044, 0.068, 0.008, 0.004, 1), M.LAQUE, 0x202228, place(s * 0.096, 0.016, -0.026));
+  if (!voDedie && it.liseretVolant !== undefined) vo.geo(new THREE.BoxGeometry(0.014, 0.032, 0.034), M.TISSU, it.liseretVolant, place(0, R, 0));
+  if (!voDedie && it.palettes) for (const s of [-1, 1]) vo.geo(galet(0.044, 0.068, 0.008, 0.004, 1), M.LAQUE, 0x202228, place(s * 0.096, 0.016, -0.026));
   const ai = new Soupe(), L_AIG = piste ? 0.051 : it.combine === "bandeau" ? 0.028 : it.combine === "ecran" || barquette ? 0.037 : it.combine === "cinq" || it.combine === "trois" ? 0.038 : it.combine === "dalle" || feutre ? 0.043 : 0.047;
   ai.geo(new THREE.BoxGeometry(L_AIG, piste ? 0.0034 : 0.004, 0.003), M.PLASTIQUE, 0xff5a2c, place(L_AIG / 2 - 0.0055, 0, 0));
   ai.geo(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 12).rotateX(Math.PI / 2), M.PLASTIQUE, 0x0a0a0c);

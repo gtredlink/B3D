@@ -38,7 +38,7 @@ export interface Reglage {
   boite?: number;
 }
 
-const crete = (c: FicheVoiture["couple"]) => c.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
+export const crete = (c: FicheVoiture["couple"]) => c.reduce((m, [t, n]) => Math.max(m, (n * t) / 7023.5), 0);
 const dix = (x: number) => Math.round(x * 10) / 10;
 
 /** Plateau de couple puis puissance constante, comme un turbo moderne ou un moteur électrique. */
@@ -104,6 +104,16 @@ export const REGLAGES: Record<string, Reglage> = {
   gti7_245: { boite: 7, annonce: 245, croisiere: 2400, ch: 226, avant: 0.6, grip: 0.925, long: 1.1, scx: 0.66, bride: 250 },
   tarn7_x: { annonce: 310, nm: 333, plein: 2000, ch: 272, avant: 0.59, grip: 0.95, long: 1.07, scx: 0.62, bride: 250 },
   tarn7_xa: { annonce: 310, nm: 359, plein: 2000, ch: 278, avant: 0.59, grip: 0.95, long: 1.07, scx: 0.63, boite: 7, croisiere: 2400, bride: 250 },
+  tarn7_15a: { annonce: 150, doubleEmbrayage: true, croisiere: 2250, boite: 7, ch: 134, nm: 224, plein: 1500, avant: 0.6, grip: 0.86, long: 1.146, scx: 0.628 },
+  tarn7_15sw: { annonce: 150, doubleEmbrayage: true, croisiere: 2250, boite: 7, ch: 137, nm: 229, plein: 1500, avant: 0.59, grip: 0.85, long: 1.146, scx: 0.64 },
+  tarn7_20sw: { annonce: 150, nm: 299, plein: 1750, ch: 132, avant: 0.6, grip: 0.787, long: 1.2, scx: 0.59, boite: 7, croisiere: 2050 },
+  tarn7_gtdm: { annonce: 184, nm: 355, plein: 1750, ch: 172, avant: 0.62, grip: 0.90, long: 1.12, scx: 0.63 },
+  tarn7_gtd: { boite: 6, annonce: 184, nm: 345, plein: 1750, ch: 167, avant: 0.62, grip: 0.90, long: 1.12, scx: 0.62, croisiere: 2050 },
+  gti7_265m: { annonce: 265, ch: 244, avant: 0.6, grip: 0.95, long: 1.1, scx: 0.67, bride: 250 },
+  gti7_265: { boite: 6, annonce: 265, croisiere: 2600, ch: 244, avant: 0.6, grip: 0.95, long: 1.1, scx: 0.67, bride: 250 },
+  gti7_290: { boite: 7, annonce: 290, croisiere: 2400, ch: 268, avant: 0.6, grip: 0.97, long: 1.1, scx: 0.67, bride: 260 },
+  tarn7_elec: { nm: 290, avant: 0.55, grip: 0.84, long: 1.15, bride: 150 },
+  tarn7_xsw: { annonce: 310, nm: 365, plein: 2000, ch: 284, avant: 0.57, grip: 0.94, long: 1.07, scx: 0.64, boite: 7, croisiere: 2400, bride: 250 },
   griffe19: { annonce: 130, ch: 133, avant: 0.62, grip: 1.07, long: 0.98, motricite: 1.2 },
   tarn1800: { annonce: 112, ch: 116, avant: 0.62, grip: 1.05, long: 0.95, motricite: 1.35, scx: 0.74 },
   tarn16s: { ch: 139, avant: 0.62, grip: 1.07, long: 0.96, motricite: 1.25, scx: 0.68 },
@@ -201,7 +211,7 @@ export const REGLAGES: Record<string, Reglage> = {
   coupe: { ch: 198, grip: 0.953, long: 0.98, scx: 0.722 },
   gt3rs: { masse: 1450, ch: 534, grip: 1.056, long: 0.948, scx: 0.923, doubleEmbrayage: true },
   puce: { annonce: 64, nm: 97.5, plein: 2600, ch: 60, grip: 0.876, long: 1.039, bride: 140 },
-  mistral: { annonce: 150, croisiere: 2450, ch: 140, nm: 234, plein: 1700, avant: 0.6, grip: 0.923, long: 1.146, scx: 0.628 },
+  mistral: { annonce: 150, boite: 6, croisiere: 2450, ch: 140, nm: 234, plein: 1700, avant: 0.6, grip: 0.923, long: 1.146, scx: 0.628 },
   berlinette: { annonce: 125, boite: 5, regimes: [6700, 7000], courbe: [[0, 60], [1000, 95], [2500, 132], [4000, 146], [5000, 150], [6000, 146.3], [6600, 128], [7000, 110], [7400, 65]], ch: 121, grip: 0.984, long: 0.88, scx: 0.53 },
   berlinette250: { ch: 252, nm: 320, plein: 2000, avant: 0.44, grip: 0.98, long: 1.04, motricite: 1.12, scx: 0.621, bride: 250, doubleEmbrayage: true },
   braise: { ch: 220, nm: 300, avant: 0.57, grip: 0.93, long: 0.955, motricite: 1.35, scx: 0.72, bride: 170 },

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { VOITURES } from "../src/voitures.ts";
 import { MOTOS } from "../src/motos.ts";
-import { FAMILLES, boitesDe, cleFamille, motorisations, regrouper, versionDe } from "../src/familles.ts";
+import { FAMILLES, boitesDe, caisseDe, cleFamille, motorisations, regrouper, versionDe } from "../src/familles.ts";
 import { AUTO_DORIGINE } from "../src/boiteOrigine.ts";
 import { voixDe } from "../src/audio/voix.ts";
 import { aShifter } from "../src/petarades.ts";
@@ -24,14 +24,19 @@ test("familles : un groupe par famille, versions rangées, une fiche seule reste
     assert.ok(l.length > 1, `${l[0].famille.nom} n'a qu'une version`);
     assert.deepEqual(l.map((f) => f.famille!.rang), l.map((f) => f.famille!.rang).sort((a, b) => a - b));
     // Une même combinaison moteur et boîte n'est proposée qu'une fois.
-    assert.equal(new Set(l.map((f) => `${f.famille!.version}|${f.famille!.boite}`)).size, l.length, l[0].famille.nom);
+    assert.equal(new Set(l.map((f) => `${f.famille!.version}|${f.famille!.boite}|${caisseDe(f)}`)).size, l.length, l[0].famille.nom);
   }
 });
 
 test("familles : le choix du moteur garde la boîte quand elle existe", () => {
   const tarn = regrouper(VOITURES).find((l) => l[0].famille?.nom === "Tarn 7")!;
-  assert.deepEqual(motorisations(tarn), ["1.0 essence 110", "1.6 diesel 115", "2.0 diesel 150", "Sport 220", "Sport 230 autobloquant", "Sport 245 restylée", "X 310 intégrale"]);
-  for (const v of motorisations(tarn)) assert.equal(boitesDe(tarn, v).length, 2, v);
+  assert.deepEqual(motorisations(tarn), ["1.0 essence 110", "1.5 essence 150", "1.6 diesel 115", "2.0 diesel 150", "Électrique 136", "Sport diesel 184", "Sport 220", "Sport 230", "Sport 245", "Sport 265 Piste", "Sport 290 Coupe", "X 310"]);
+  for (const v of motorisations(tarn)) assert.equal(boitesDe(tarn, v).filter((f) => caisseDe(f) === "5 portes").length, /Électrique|290/.test(v) ? 1 : 2, v);
+  // Le break va avec sa caisse, plus longue ; changer de moteur garde la caisse quand elle existe.
+  const breaks = tarn.filter((f) => caisseDe(f) === "Break");
+  assert.deepEqual(breaks.map((f) => f.famille!.version), ["1.5 essence 150", "2.0 diesel 150", "X 310"]);
+  for (const b of breaks) { assert.ok(b.longueur > 4.5 && b.visuel.signature?.endsWith("sw"), b.id); assert.equal(versionDe(tarn, "2.0 diesel 150", b.famille!.boite, "Break").id, "tarn7_20sw"); }
+  assert.equal(versionDe(tarn, "Sport 245", "Double embrayage 7", "Break").id, "gti7_245");
   assert.equal(versionDe(tarn, "2.0 diesel 150", "Double embrayage 7").id, "tarn7_20da");
   assert.equal(versionDe(tarn, "1.6 diesel 115", "Manuelle 6").id, "tarn7_16d");
 });

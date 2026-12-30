@@ -25,7 +25,7 @@ export interface Interieur {
   autoradio: boolean;
   /** Petits cadrans posés sur le haut de la planche. */
   auxiliaires: 0 | 1 | 3;
-  volant: Volant; meplat: boolean; rayonVolant: number;
+  volant: Volant; /** Volant dessiné à part (volants.ts). */ dessinVolant?: "ecusson"; meplat: boolean; rayonVolant: number;
   /** Cadrans qui se chevauchent exprès, comme sur l'original : un seul devant, les autres en retrait. */
   imbrique?: boolean;
   /** Repère de couleur en haut de la jante (voitures de course). */
@@ -138,25 +138,30 @@ const MODELES: Record<string, Part> = {
   libellule: { combine: "dalle", ecran: "continu", volant: "deux", aerateurs: "fente", decor: "bois", teinteDecor: 0x9a7448, hautDecor: 0.05, bas: GRIS_CLAIR, portes: GRIS_CLAIR, sellerie: GRIS_CLAIR, bourrelets: GRIS_CLAIR, levier: "rien" },
   braise: { combine: "dalle", ecran: "continu", meplat: true, repere: 0x2f7fe0, aerateurs: "fente", decor: "alu", teinteDecor: 0x3b4048, hautDecor: 0.032, sellerie: 0x1e2c48, bourrelets: NOIR, piqure: 0x2f7fe0, levier: "rien", lueur: BLEU_NUIT },
   colibri: { combine: "deux", auxiliaires: 1, ecran: "integre", decor: "caisse", hautDecor: 0.09, aerateurs: "ronds", meplat: true, sellerie: ROUGE, bourrelets: NOIR, piqure: 0xb5121b, lueur: BLANC_NUIT },
-  s16: { facade: "s16", pommeau: "sport", ecran: "aucun", aerateurs: "ronds", decor: "alu", hautDecor: 0.03, fond: 0xdcdcd6, sellerie: ANTHRACITE, bourrelets: ROUGE, lueur: AMBRE },
+  s16: { facade: "s16", dessinVolant: "ecusson", pommeau: "sport", ecran: "aucun", aerateurs: "ronds", decor: "alu", hautDecor: 0.03, fond: 0xdcdcd6, sellerie: ANTHRACITE, bourrelets: ROUGE, lueur: AMBRE },
   swift: { combine: "tunnels", ecran: "integre", centre: "haut", branches: true, meplat: true, aerateurs: "ronds", decor: "noir", hautDecor: 0.03, piqure: 0xb5121b, couronne: 0xa31621, sellerie: ANTHRACITE, bourrelets: NOIR, lueur: ROUGE_NUIT },
   // Compactes
   mistral: { tarn: "sage", facade: "g7", combine: "deux", ecran: "integre", centre: "haut", oriente: true, meplat: true, moyeu: "rond", branches: true, pommeau: "sport", decor: "alu", teinteDecor: 0x5c616a, hautDecor: 0.024, sellerie: 0x32353c, bourrelets: 0x222429, lueur: BLANC_NUIT, ambiance: 0xd6e4ff },
+  tarn7_15sw: { ...TARN7_SAGE, levier: "selecteur" },
+  tarn7_15a: { ...TARN7_SAGE, levier: "selecteur" },
   tarn32: { facade: "g4", combine: "tunnels", ecran: "aucun", autoradio: true, auxiliaires: 0, decor: "alu", teinteDecor: 0xb6bcc4, hautDecor: 0.026, planche: 0x1a1c21, bas: 0x17181d, portes: 0x1b1d22, moyeu: "rond", branches: true, pommeau: "sport", sellerie: 0x22252b, bourrelets: 0x14161a, piqure: 0x3b6fd8, lueur: 0x2b6bff, ambiance: 0x2b6bff },
   gti7: TARN_GT,
+  tarn7_gtd: { ...TARN_GT, liseretVolant: 0xaab1ba, piqure: 0x9aa2ac, carreaux: { base: 0x24262a, rouge: 0x7e858e, clair: 0xd0d2d6 }, ambiance: 0xd6e4ff },
   gti7_m: TARN_GT_M,
-  gti7_230: TARN_GT,
-  gti7_230m: TARN_GT_M,
-  gti7_245: TARN_GT,
+  tarn7_gtdm: { ...TARN_GT_M, liseretVolant: 0xaab1ba, piqure: 0x9aa2ac, carreaux: { base: 0x24262a, rouge: 0x7e858e, clair: 0xd0d2d6 }, ambiance: 0xd6e4ff },
+  gti7_230: TARN_GT, gti7_265: TARN_GT,
+  gti7_230m: TARN_GT_M, gti7_265m: TARN_GT_M,
+  gti7_245: TARN_GT, gti7_290: TARN_GT,
   gti7_245m: TARN_GT_M,
   tarn7_10: TARN7_SAGE,
   tarn7_10a: { ...TARN7_SAGE, levier: "selecteur" },
+  tarn7_elec: { ...TARN7_SAGE, levier: "selecteur", piqure: 0x3f8fd8, ambiance: 0x3f8fd8 },
   tarn7_16d: TARN7_SAGE,
   tarn7_16da: { ...TARN7_SAGE, levier: "selecteur" },
   tarn7_20d: TARN7_SAGE,
-  tarn7_20da: { ...TARN7_SAGE, levier: "selecteur" },
+  tarn7_20da: { ...TARN7_SAGE, levier: "selecteur" }, tarn7_20sw: { ...TARN7_SAGE, levier: "selecteur" },
   tarn7_x: TARN7_X,
-  tarn7_xa: { ...TARN7_X, palettes: true, levier: "selecteur" },
+  tarn7_xa: { ...TARN7_X, palettes: true, levier: "selecteur" }, tarn7_xsw: { ...TARN7_X, palettes: true, levier: "selecteur" },
   gti: { facade: "g8", combine: "dalle", ecran: "continu", oriente: true, meplat: true, moyeu: "rond", branches: true, liseretVolant: 0x2f7fe0, palettes: true, aerateurs: "fente", decor: "carbone", hautDecor: 0.030, sellerie: 0x202228, bourrelets: 0x141519, piqure: 0x2f7fe0, levier: "rien", pommeau: "bascule", lueur: 0x3d8bff, ambiance: 0x2f7fe0 },
   zephyr_r: { combine: "dalle", ecran: "tablette", portes: NOIR, aerateurs: "fente", decor: "alu", hautDecor: 0.024, piqure: 0xb5121b, sellerie: ROUGE, bourrelets: ROUGE, lueur: ROUGE_NUIT },
   altair: { combine: "dalle", ecran: "integre", volant: "aplati", decor: "carbone", hautDecor: 0.034, piqure: 0x7fb23a, bourrelets: NOIR, levier: "selecteur" },

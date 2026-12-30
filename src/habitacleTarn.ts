@@ -259,13 +259,16 @@ export function volantTarn(o: Outils, vo: Soupe, R: number, st: StyleTarn) {
   else { const pts: V2[] = [[-0.03, -0.062], [0.03, -0.062], [0.068, 0.012], [0.062, 0.036], [-0.062, 0.036], [-0.068, 0.012]]; vo.geo(plaque(pts, 0.018, 0.03, 3), M.PLASTIQUE, 0x1d1f23, place(0, 0, 0)); vo.geo(new THREE.ExtrudeGeometry(contour(serrer(pts, 0.006), 0.014), { depth: 0.002, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.005, bevelSegments: 1, curveSegments: 3 }), M.PLASTIQUE, 0x1d1f23, place(0, 0, 0.03)); }
   // Écusson uni.
   const zM = sport ? 0.0385 : 0.0362; vo.geo(new THREE.CylinderGeometry(0.0165, 0.0172, 0.003, 12).rotateX(PI / 2), M.CHROME, 0xe2e5e9, place(0, 0, zM)); vo.geo(new THREE.CylinderGeometry(0.0138, 0.0138, 0.0036, 12).rotateX(PI / 2), M.LAQUE, 0x0a0b0e, place(0, 0, zM)); vo.geo(new THREE.CylinderGeometry(0.004, 0.004, 0.0042, 8).rotateX(PI / 2), M.CHROME, 0xe2e5e9, place(0, 0, zM));
-  // Branches horizontales : cadre satiné et pavé de touches.
+  // Branches horizontales : cadre satiné large au moyeu, resserré vers la jante, garni de noir brillant ; un seul bloc de touches par côté.
   for (const s of [-1, 1]) {
-    const f = (p: V2[]) => (s > 0 ? p : p.map(([x, y]) => [-x, y] as V2).reverse()), x0 = sport ? 0.056 : 0.058, x1 = R - 0.008;
-    const br: V2[] = [[x0, -0.03], [x1, -0.012], [x1, 0.02], [x0, 0.026]];
-    vo.geo(plaque(f(br), 0.004, 0.012), M.PLASTIQUE, 0x15161a, place(0, 0, 0.002)); vo.geo(plaque(f([[x0, -0.027], [x1 - 0.012, -0.011], [x1 - 0.012, 0.018], [x0, 0.024]]), 0.006, 0.0025), M.ALU, sport ? 0xc3c8ce : 0x9fa4ab, place(0, 0, 0.014));
-    vo.geo(plaque(f([[x0, -0.022], [x1 - 0.02, -0.0075], [x1 - 0.02, 0.0145], [x0, 0.0195]]), 0.005, 0.003), M.LAQUE, LAQUE, place(0, 0, 0.0155));
-    for (const [dx, dy, l, h] of [[0.03, 0.0075, 0.013, 0.006], [0.03, -0.0055, 0.013, 0.006], [0.052, 0.0055, 0.014, 0.013], [0.074, 0.0055, 0.009, 0.0045], [0.074, -0.0025, 0.009, 0.0045]]) { vo.geo(new THREE.BoxGeometry(l, h, 0.003), M.PLASTIQUE, 0x24272c, place(s * (x0 + dx), dy, 0.0193)); vo.geo(new THREE.PlaneGeometry(l * 0.5, 0.0014), M.TISSU, 0xc9d0d8, place(s * (x0 + dx), dy, 0.0212)); }
+    const f = (p: V2[]) => (s > 0 ? p : p.map(([x, y]) => [-x, y] as V2).reverse()), x0 = sport ? 0.05 : 0.056, x1 = R - 0.01, h = sport ? 1 : 0.84;
+    const br: V2[] = [[x0, -0.036 * h], [x1, -0.012 * h], [x1, 0.03 * h], [x0, 0.034 * h]];
+    vo.geo(plaque(f(br), 0.005, 0.0125), M.PLASTIQUE, 0x15161a, place(0, 0, 0.002)); vo.geo(plaque(f(br), 0.006, 0.002), M.LAQUE, LAQUE, place(0, 0, 0.0145));
+    vo.geo(cadre(f(br), 0.007, sport ? 0.0042 : 0.003, 0.0042), sport ? M.CHROME : M.ALU, sport ? CHROME : 0x9fa4ab, place(0, 0, 0.0142));
+    // Croix de réglage, puis bascule verticale côté jante.
+    const xb = x0 + 0.044, yb0 = 0.004; vo.geo(plaque(rect(0.031, 0.031 * h), 0.004, 0.003), M.PLASTIQUE, 0x24272c, place(s * xb, yb0, 0.0165)); vo.geo(cadre(rect(0.013, 0.013), 0.002, 0.0013, 0.001), M.TISSU, 0xb9c0c8, place(s * xb, yb0, 0.0195));
+    for (const [dx, dy] of [[-0.0112, 0], [0.0112, 0], [0, 0.0106 * h], [0, -0.0106 * h]]) vo.geo(new THREE.PlaneGeometry(dx ? 0.0016 : 0.0052, dx ? 0.0052 : 0.0016), M.TISSU, 0xc9d0d8, place(s * (xb + dx), yb0 + dy, 0.0197));
+    vo.geo(plaque(rect(0.011, 0.026 * h), 0.003, 0.003), M.PLASTIQUE, 0x24272c, place(s * (xb + 0.0255), yb0 + 0.0015, 0.0165)); for (const dy of [-0.007, 0.007]) vo.geo(new THREE.PlaneGeometry(0.005, 0.0014), M.TISSU, 0xc9d0d8, place(s * (xb + 0.0255), yb0 + 0.0015 + dy, 0.0197));
   }
   // Branche basse : fourche métallique ajourée (sportives), ou deux joncs sur un pied plein.
   const yb = sport ? -k + 0.002 : -R + 0.012;

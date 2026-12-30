@@ -2,6 +2,22 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.52 (30 décembre 2026)
+
+- Épreuves : elles quittent l'accueil pour la fenêtre des missions, rangées en six catégories. Douze nouvelles : corniche en roadster, cols, spéciales de gravier, pièce montée, voiture de collection, fonds de réservoir et de batterie, vendange, allure constante à 110. Les médailles déjà gagnées restent.
+- Karts : une marque à eux, Rasebitume, dans « Choisir un véhicule ». Le kart de location quatre temps de 14 ch rejoint le 125 à boîte, prêté partout lui aussi, sur route comme sur circuit.
+- Tarn 7 : une seule carte pour toute la gamme. Dix versions de plus (1.5 double embrayage, Sport diesel 184, Sport 265 Piste, Sport 290 Coupe, électrique 136 ch), et le choix de la carrosserie : cinq portes ou break pour les 1.5, 2.0 diesel et X 310. La forme, le poids, le coffre et l'équipement suivent le choix.
+- Choix des versions sur grand écran : le volet moteur, boîte et couleur s'ouvre sur toute la largeur. En bac à sable, ou pour un véhicule déjà acheté, il se glissait sous la fiche voisine.
+- Motos au rétrogradage : le moteur reste en prise et monte d'un coup de gaz au régime du rapport inférieur. Il retombait presque au ralenti, comme embrayage tiré, surtout quand la roue arrière se délestait au freinage. En automatique, Éco, Route et Sport descendent leurs rapports à des régimes bien distincts.
+- Longues traversées de forêt sur les petites routes : cinq d'entre elles restent sous les arbres sur 2,8 à 3,9 km.
+- Pneus avant qui débordaient de l'aile sur une cinquantaine de voitures, Soyo et supercars en tête : rentrés sous la tôle.
+- Noms des Tarn remis au clair : rien pour la boîte manuelle, « auto » pour la double embrayage ; les générations se suivent dans la liste.
+- Image : réglage « Moyen » entre Fluide et HD. La finesse s'allège toute seule quand la cadence baisse, pour viser 60 images par seconde, puis revient.
+- Passage de rapport des doubles embrayages et des motos à commande assistée : le bruit suit le régime et les gaz. Rien ou presque à bas régime sur un filet, long et feutré à mi-régime, bref, plus fort et un peu explosif à pleine charge en haut du compte-tours. Audible aussi sur le haut-parleur d'un téléphone.
+- Palomino V8 : trois lames bien visibles par feu arrière, la troisième se perdait sur le flanc. Palomino 68 : plaque arrière entière.
+- Accidents : un avertisseur coincé se tait au bout de trente secondes au plus, au lieu de sonner sans fin.
+- Volants redessinés : S16 (coussin en écusson) et toutes les Tarn 7. Électrique : cadran de puissance et de récupération à la place du compte-tours.
+
 ## 0.1.51 (30 décembre 2026)
 
 - Circulation plus humaine : au vert ou quand la file repart, chaque conducteur met son temps à démarrer, et personne ne tient exactement le milieu de sa voie.

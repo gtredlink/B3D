@@ -2,11 +2,11 @@
 import { type Annonce, montantOffre } from "./revente.ts";
 import { modelesDe } from "./concessions.ts";
 import { elementLogo } from "./logos.ts";
-import { MARQUES, marqueDe } from "./marques.ts";
+import { MARQUES, MARQUES_PRETEES, marqueDe } from "./marques.ts";
 import { compterFiltres, correspond, DRAPEAUX, filtrer, paysDe, simple, type Genre } from "./pays.ts";
 import { prixVehicule } from "./valeur.ts";
 import { auCatalogue, ETATS, offresDe, type Offre } from "./marche.ts";
-import { boitesDe, cleFamille, motorisations, regrouper, versionDe } from "./familles.ts";
+import { boitesDe, caisseDe, cleFamille, motorisations, regrouper, versionDe } from "./familles.ts";
 import { paletteUsine, type ChoixUsine, type Teinte } from "./teintesUsine.ts";
 import { fiabiliteDe, motFiabilite } from "./fiabilite.ts";
 import { Favoris } from "./favoris.ts";
@@ -35,6 +35,8 @@ export interface OptionsShowroom {
   /** Compteur d'un véhicule déjà conduit ou possédé. */
   kilometrage?: (genre: Genre, id: string) => number;
   choisir: (genre: Genre, id: string) => void;
+  /** Véhicule prêté : ni achat ni revente, on le prend et on le rend. */
+  prete?: (f: FicheMoto | FicheVoiture) => boolean;
   emport: (genre: Genre, id: string) => CapaciteEmport;
   fermer: () => void;
   /** Bac à sable : pose la teinte et les jantes choisies avant de prendre le volant. */
@@ -194,7 +196,7 @@ function rendre() {
     bouton(`Voitures (${regrouper(o.voitures).length})`, genre === "voiture", () => { genre = "voiture"; categorie = ""; marque = ""; }),
     bouton(`Motos (${regrouper(o.motos).length})`, genre === "moto", () => { genre = "moto"; categorie = ""; marque = ""; }),
   );
-  const a = o.achat, a_moi = (g: Genre, f: FicheMoto | FicheVoiture) => !a || a.possede(g, f.id), portee = (g: Genre, f: FicheMoto | FicheVoiture) => !a || (!a.possede(g, f.id) && des(g, f) <= a.credits());
+  const a = o.achat, a_moi = (g: Genre, f: FicheMoto | FicheVoiture) => !a || a.possede(g, f.id), portee = (g: Genre, f: FicheMoto | FicheVoiture) => !a || (!o.prete?.(f) && !a.possede(g, f.id) && des(g, f) <= a.credits());
   const compter = (test: typeof a_moi) => o.voitures.filter((f) => test("voiture", f)).length + o.motos.filter((f) => test("moto", f)).length;
   $("fermer-showroom").hidden = a?.premier() ?? false;
   $("sr-titre").textContent = a ? `${a.premier() ? "Votre premier véhicule" : "Véhicules"} : ${a.credits().toLocaleString("fr-FR")} € en poche` : "Choisir un véhicule";
@@ -240,13 +242,13 @@ function rendre() {
   );
 
   // Marques : par ordre alphabétique, avec le nombre de modèles
-  const parMarque = MARQUES[genre].map((m) => [m.nom, parNom.get(m.nom) ?? 0] as const).filter(([, n]) => n > 0).sort((p, q) => p[0].localeCompare(q[0], "fr"));
+  const parMarque = [...MARQUES[genre], ...(genre === "voiture" ? MARQUES_PRETEES : [])].map((m) => [m.nom, parNom.get(m.nom) ?? 0] as const).filter(([, n]) => n > 0).sort((p, q) => p[0].localeCompare(q[0], "fr"));
   const choixMarque = $("sr-marque") as HTMLSelectElement;
   choixMarque.replaceChildren(new Option("Toutes les marques", ""), ...parMarque.map(([m, n]) => new Option(`${m} (${n})`, m)));
   choixMarque.value = marque; choixMarque.onchange = () => { marque = choixMarque.value; rendre(); };
 
   const ordre = [...new Set(tous.map((f) => f.categorie))], emport = (f: FicheMoto | FicheVoiture) => o.emport(genre, f.id);
-  const prixTri = (f: FicheMoto | FicheVoiture) => (o.achat ? des(genre, f) : prixVehicule(f));
+  const prixTri = (f: FicheMoto | FicheVoiture) => (o.prete?.(f) ? 0 : o.achat ? des(genre, f) : prixVehicule(f));
   const parPrix = tri === "prix" || vue === "portee" && tri === "categorie";
   /** Valeur d'une version pour le tri demandé : la plus petite d'abord. */
   const cle = (f: FicheMoto | FicheVoiture) => tri === "puissance" ? -puissance(f) : tri === "masse" ? f.masse : tri === "ratio" ? f.masse / puissance(f) : tri === "emport" ? -emport(f).poidsMaxKg : parPrix ? prixTri(f) : 0;
@@ -264,10 +266,12 @@ function rendre() {
     const meilleure = [...l].sort((p, q) => cle(p) - cle(q) || prixTri(p) - prixTri(q))[0];
     return (tri === "categorie" || tri === "marque" ? l.find((f) => genre === o.genreActif() && f.id === o.actif()) : undefined) ?? meilleure;
   };
+  /** Marque puis modèle, les nombres dans l'ordre : les générations d'un modèle se suivent. */
+  const parNomDe = (p: FicheMoto | FicheVoiture, q: FicheMoto | FicheVoiture) => p.nom.localeCompare(q.nom, "fr", { numeric: true });
   const range = groupes.map((l) => ({ l, tete: montree(l), valeur: Math.min(...l.map(cle)) }))
-    .sort((a, b) => tri === "marque" ? (a.tete.marque ?? "").localeCompare(b.tete.marque ?? "", "fr") || prixVehicule(a.tete) - prixVehicule(b.tete)
+    .sort((a, b) => tri === "marque" ? (a.tete.marque ?? "").localeCompare(b.tete.marque ?? "", "fr") || parNomDe(a.tete, b.tete)
       : tri !== "categorie" || parPrix ? a.valeur - b.valeur
-      : ordre.indexOf(a.tete.categorie) - ordre.indexOf(b.tete.categorie));
+      : ordre.indexOf(a.tete.categorie) - ordre.indexOf(b.tete.categorie) || parNomDe(a.tete, b.tete));
   const liste = range.flatMap((x) => x.l);
 
   const maxCh = genre === "moto" ? 235 : 1000, ref = genre === "moto" ? 1 : 1.6;
@@ -287,7 +291,7 @@ function rendre() {
     b.style.setProperty("--teinte", hex(f.visuel.couleur));
     const tete = document.createElement("span"), nom = document.createElement("strong"), cat = document.createElement("em");
     tete.className = "sr-tete"; nom.textContent = plusieurs ? `${f.marque ?? ""} ${f.famille!.nom}`.trim() : f.nom; cat.textContent = f.categorie; tete.append(...(f.marque ? [elementLogo(f.marque, 26)] : []), nom, cat);
-    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = [marqueDe(genre, f.marque)?.pays, f.architecture, `Fiabilité ${motFiabilite(fiabiliteDe(genre, f.id))}`, auCatalogue(genre, f.id) ? "" : "D'occasion seulement"].filter(Boolean).join(" • ");
+    const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = o.prete?.(f) ? f.architecture : [marqueDe(genre, f.marque)?.pays, f.architecture, `Fiabilité ${motFiabilite(fiabiliteDe(genre, f.id))}`, auCatalogue(genre, f.id) ? "" : "D'occasion seulement"].filter(Boolean).join(" • ");
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
     if (plusieurs) { const sport = motorisations(groupe.filter((x) => x.famille?.sport)); texte.prepend(`${groupe.length} versions, ${motorisations(groupe).length} moteurs${sport.length ? `, dont ${sport.join(" et ")}` : ""}. `, ""); }
     const photo = document.createElement("img");
@@ -298,12 +302,13 @@ function rendre() {
       jauge("Poids/puissance", `${(f.masse / ch).toFixed(1).replace(".", ",")} kg/ch`, ref / (f.masse / ch) * 1.2),
       jauge("Emport", `${cap.tailleMax}, ${cap.poidsMaxKg} kg${genre === "voiture" && cap.passagers ? `, ${cap.passagers} pass.` : ""}`, Math.sqrt(cap.poidsMaxKg / (genre === "moto" ? 60 : 1300))),
     );
-    const prix = document.createElement("span"); prix.className = "sr-prix"; const mien = a_moi(genre, f), choix = !!a && !occ && !mien || plusieurs;
+    const prix = document.createElement("span"); prix.className = "sr-prix"; const prete = !!o.prete?.(f), mien = prete || a_moi(genre, f), choix = !!a && !occ && !mien || plusieurs;
     const somme = occ?.prix ?? (plusieurs ? Math.min(...groupe.map(prixTri)) : choix ? des(genre, f) : prixVehicule(f)), cle = `${genre}:${plusieurs ? cleFamille(f) : f.id}${occ ? ":occasion" : ""}`, enPoche = a?.credits() ?? 0;
     const manque = somme - enPoche, dit = (n: number) => `${n.toLocaleString("fr-FR")} €`;
     prix.textContent = plusieurs ? `${groupe.length} versions · à partir de ${dit(somme)}${a && groupe.some((x) => a_moi(genre, x)) ? " · dans votre garage" : ""}` : !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : choix ? `Dès ${dit(somme)}${manque > 0 ? `, il manque ${dit(manque)}` : ""}` : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
     const km = !occ && (mien || !a) ? Math.round(o.kilometrage?.(genre, f.id) ?? 0) : 0; if (km > 0) prix.textContent += ` · ${km.toLocaleString("fr-FR")} km`;
-    b.classList.toggle("sr-ferme", !groupe.some((x) => a_moi(genre, x)) && manque > 0); b.classList.toggle("sr-confirme", aConfirmer === cle);
+    if (prete) prix.textContent = "Prêté gratuitement, partout";
+    b.classList.toggle("sr-ferme", !prete && !groupe.some((x) => a_moi(genre, x)) && manque > 0); b.classList.toggle("sr-confirme", aConfirmer === cle);
     b.append(prix);
     b.onclick = () => {
       if (choix) { ouverte = ouverte === cle ? "" : cle; aConfirmer = ""; rendre(); if (ouverte) document.querySelector("#sr-liste .sr-offre")?.scrollIntoView({ block: innerHeight < 480 || innerWidth <= 640 ? "start" : "nearest" }); return; }
@@ -320,8 +325,10 @@ function rendre() {
     const usine = teintes.get(f.id) ?? { couleur: null, jantes: null };
     if (plusieurs) {
       const x = f.famille!, k = cleFamille(f), prendre = (v: FicheMoto | FicheVoiture) => () => { versions.set(k, v.id); };
-      fiche.append(...choixBoutons("Moteur", motorisations(groupe).map((m) => [m, m === x.version, prendre(versionDe(groupe, m, x.boite))] as const)));
-      const boites = boitesDe(groupe, x.version);
+      fiche.append(...choixBoutons("Moteur", motorisations(groupe).map((m) => [m, m === x.version, prendre(versionDe(groupe, m, x.boite, caisseDe(f)))] as const)));
+      const ici = boitesDe(groupe, x.version), caisses = [...new Set(ici.map(caisseDe))];
+      if (caisses.length > 1) fiche.append(...choixBoutons("Carrosserie", caisses.map((c) => [c, c === caisseDe(f), prendre(versionDe(groupe, x.version, x.boite, c))] as const)));
+      const boites = ici.filter((v) => caisseDe(v) === caisseDe(f));
       if (boites.length > 1) fiche.append(...choixBoutons("Boîte", boites.map((v) => [v.famille!.boite!, v.id === f.id, prendre(v)] as const)));
       fiche.append(chiffres(f, a_moi(genre, f) && a ? "Dans votre garage" : a ? `Dès ${dit(des(genre, f))}` : dit(prixVehicule(f))));
     }
@@ -354,7 +361,7 @@ function rendre() {
   };
   /** Étoile posée sur la fiche : un bouton à part, pour ne pas choisir ni acheter le véhicule en la touchant. */
   const etoilee = (f: FicheMoto | FicheVoiture, fiche: HTMLElement): HTMLElement => {
-    const z = document.createElement("div"), e = document.createElement("button"), oui = favoris.a(genre, f.id); z.className = "sr-case"; if (fiche.querySelector(".sr-etats")) z.classList.add("sr-large");
+    const z = document.createElement("div"), e = document.createElement("button"), oui = favoris.a(genre, f.id); z.className = "sr-case"; if (fiche.querySelector(".sr-config")) z.classList.add("sr-large");
     e.type = "button"; e.className = "sr-etoile"; e.textContent = oui ? "★" : "☆"; e.dataset.favori = f.id; e.setAttribute("aria-pressed", String(oui)); e.setAttribute("aria-label", oui ? "Retirer des favoris" : "Ajouter aux favoris"); e.title = oui ? "Retirer des favoris" : "Ajouter aux favoris";
     e.onclick = () => { const l = $("sr-liste"), haut = l.scrollTop; favoris.basculer(genre, f.id); rendre(); l.scrollTop = haut; document.querySelector<HTMLElement>(`#sr-liste [data-favori="${f.id}"]`)?.focus({ preventScroll: true }); };
     z.append(fiche, e); return z;

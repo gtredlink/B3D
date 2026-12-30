@@ -48,7 +48,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Bac à sable** : pièces et peintures offertes, accidents gratuits, sauvegarde séparée de la partie normale.
 - **Explorer un lieu réel** (bêta, bac à sable) : un lieu cherché par son nom, ses coordonnées ou sur une carte, et ses vraies routes (IGN et OpenStreetMap). Europe de l'Ouest, connexion nécessaire.
 - **Favoris** : une étoile sur chaque fiche de véhicule et un filtre ; la liste suit la sauvegarde en fichier.
-- **Épreuves** : dix défis d'une à cinq minutes (pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
+- **Épreuves**, dans la fenêtre des missions : vingt-deux, d'une à cinq minutes, en six catégories (contre la montre, terre et gravier, conduite douce, économie, lourdement chargé, sang-froid ; pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
 - **Sauvegarde** : automatique sur l'appareil ; onglet Partie du menu pour l'enregistrer dans un fichier et la reprendre ailleurs.
 
 ## Conduite
@@ -67,7 +67,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (216)
+## Véhicules (226)
 
 <details>
 <summary>Motos (80)</summary>
@@ -158,7 +158,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (136)</summary>
+<summary>Voitures (146)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -175,7 +175,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Pontvallier Luciole 1.2 | Citadine | 3 cyl 1.2 • Traction | 78 ch | 1000 kg |
 | Harukaze Tonbo électrique | Citadine | Électrique 136 ch • Traction | 136 ch | 1480 kg |
 | Aculeo Colibri 165 | Citadine | 4 cyl 1.4 Turbo • Traction | 165 ch | 1110 kg |
-| Varnholt Tarn 1.5 | Compacte | 4 cyl 1.5 Turbo • Traction | 150 ch | 1305 kg |
+| Varnholt Tarn 7 1.5 | Compacte | 4 cyl 1.5 Turbo • Traction | 150 ch | 1305 kg |
 | Harukaze Hayate 330 | Compacte | 4 cyl 2.0 Turbo 330 ch • Traction | 329 ch | 1430 kg |
 | Arnfeld Kobalt 400 | Compacte | 5 cyl 2.5 Turbo 400 ch • Intégrale | 398 ch | 1575 kg |
 | Marlowe Chamois 1300 | Classique | 4 cyl 1.3 atmo • Traction | 76 ch | 690 kg |
@@ -198,10 +198,10 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Nagihara Kitsune 370 | Coupé | V6 3.7 atmo • Propulsion | 332 ch | 1500 kg |
 | Nagihara Kitsune 240 | Classique | 6 cyl ligne 2.4 • Propulsion | 132 ch | 1045 kg |
 | Pontvallier Griffe 1.9 | Classique | 4 cyl 1.9 atmo • Traction | 130 ch | 880 kg |
-| Varnholt Tarn 1800 | Classique | 4 cyl 1.8 atmo • Traction | 112 ch | 840 kg |
-| Varnholt Tarn II 16S | Classique | 4 cyl 1.8 16S atmo • Traction | 139 ch | 960 kg |
-| Varnholt Tarn III V6 | Classique | V6 étroit 15° 2.8 12S atmo • Traction | 174 ch | 1155 kg |
-| Varnholt Tarn IV 3.2 | Compacte | V6 étroit 15° 3.2 24S atmo • Intégrale | 241 ch | 1477 kg |
+| Varnholt Tarn 1 1.8 | Classique | 4 cyl 1.8 atmo • Traction | 112 ch | 840 kg |
+| Varnholt Tarn 2 16S | Classique | 4 cyl 1.8 16S atmo • Traction | 139 ch | 960 kg |
+| Varnholt Tarn 3 V6 | Classique | V6 étroit 15° 2.8 12S atmo • Traction | 174 ch | 1155 kg |
+| Varnholt Tarn 4 V6 3.2 | Compacte | V6 étroit 15° 3.2 24S atmo • Intégrale | 241 ch | 1477 kg |
 | Rochevert Grenadine 16S | Classique | 4 cyl 2.0 16S atmo • Traction | 149 ch | 990 kg |
 | Brennwald Isar 2.3 Homologation | Classique | 4 cyl 2.3 16S atmo • Propulsion | 197 ch | 1200 kg |
 | Brennwald Isar Coupé 343 | Coupé | 6 cyl ligne 3.2 atmo • Propulsion | 343 ch | 1570 kg |
@@ -228,21 +228,31 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Montaldi Sirio V6 | Supercar | V6 3.0 biturbo central arrière • Propulsion | 630 ch | 1500 kg |
 | Dunridge Vandale 717 | Muscle | V8 6.2 compresseur • Propulsion | 717 ch | 1995 kg |
 | Crestmore Kestrel V8 | Muscle | V8 5.5 atmo vilebrequin plat • Propulsion | 670 ch | 1660 kg |
-| Varnholt Tarn Sport 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
-| Varnholt Tarn Sport 220 mécanique | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1351 kg |
-| Varnholt Tarn Sport 230 mécanique | Compacte | 4 cyl 2.0 Turbo • Traction | 230 ch | 1382 kg |
-| Varnholt Tarn Sport 230 | Compacte | 4 cyl 2.0 Turbo • Traction | 230 ch | 1402 kg |
-| Varnholt Tarn Sport 245 mécanique | Compacte | 4 cyl 2.0 Turbo • Traction | 245 ch | 1387 kg |
-| Varnholt Tarn Sport 245 | Compacte | 4 cyl 2.0 Turbo • Traction | 245 ch | 1410 kg |
+| Varnholt Tarn 7 Sport 220 auto | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1370 kg |
+| Varnholt Tarn 7 Sport 220 | Compacte | 4 cyl 2.0 Turbo • Traction | 220 ch | 1351 kg |
+| Varnholt Tarn 7 Sport 230 | Compacte | 4 cyl 2.0 Turbo • Traction | 230 ch | 1382 kg |
+| Varnholt Tarn 7 Sport 230 auto | Compacte | 4 cyl 2.0 Turbo • Traction | 230 ch | 1402 kg |
+| Varnholt Tarn 7 Sport 245 | Compacte | 4 cyl 2.0 Turbo • Traction | 245 ch | 1387 kg |
+| Varnholt Tarn 7 Sport 245 auto | Compacte | 4 cyl 2.0 Turbo • Traction | 245 ch | 1410 kg |
 | Varnholt Tarn 7 1.0 | Compacte | 3 cyl 1.0 Turbo • Traction | 110 ch | 1151 kg |
 | Varnholt Tarn 7 1.6 diesel | Compacte | 4 cyl 1.6 Turbo diesel • Traction | 115 ch | 1237 kg |
 | Varnholt Tarn 7 2.0 diesel | Compacte | 4 cyl 2.0 Turbo diesel • Traction | 150 ch | 1301 kg |
-| Varnholt Tarn 7 X 310 mécanique | Compacte | 4 cyl 2.0 Turbo 310 ch • Intégrale | 310 ch | 1419 kg |
+| Varnholt Tarn 7 X 310 | Compacte | 4 cyl 2.0 Turbo 310 ch • Intégrale | 310 ch | 1419 kg |
 | Varnholt Tarn 7 1.0 auto | Compacte | 3 cyl 1.0 Turbo • Traction | 110 ch | 1161 kg |
 | Varnholt Tarn 7 1.6 diesel auto | Compacte | 4 cyl 1.6 Turbo diesel • Traction | 115 ch | 1257 kg |
 | Varnholt Tarn 7 2.0 diesel auto | Compacte | 4 cyl 2.0 Turbo diesel • Traction | 150 ch | 1316 kg |
-| Varnholt Tarn 7 X 310 | Compacte | 4 cyl 2.0 Turbo 310 ch • Intégrale | 310 ch | 1441 kg |
-| Varnholt Tarn X 320 | Compacte | 4 cyl 2.0 Turbo 320 ch • Intégrale | 320 ch | 1550 kg |
+| Varnholt Tarn 7 X 310 auto | Compacte | 4 cyl 2.0 Turbo 310 ch • Intégrale | 310 ch | 1441 kg |
+| Varnholt Tarn 7 1.5 auto | Compacte | 4 cyl 1.5 Turbo • Traction | 150 ch | 1317 kg |
+| Varnholt Tarn 7 Break 1.5 auto | Compacte | 4 cyl 1.5 Turbo • Traction | 150 ch | 1390 kg |
+| Varnholt Tarn 7 Break 2.0 diesel auto | Compacte | 4 cyl 2.0 Turbo diesel • Traction | 150 ch | 1401 kg |
+| Varnholt Tarn 7 Break X 310 auto | Compacte | 4 cyl 2.0 Turbo 310 ch • Intégrale | 310 ch | 1523 kg |
+| Varnholt Tarn 7 Sport diesel 184 | Compacte | 4 cyl 2.0 Turbo diesel • Traction | 184 ch | 1377 kg |
+| Varnholt Tarn 7 Sport diesel 184 auto | Compacte | 4 cyl 2.0 Turbo diesel • Traction | 184 ch | 1395 kg |
+| Varnholt Tarn 7 Sport 265 Piste | Compacte | 4 cyl 2.0 Turbo • Traction | 265 ch | 1375 kg |
+| Varnholt Tarn 7 Sport 265 Piste auto | Compacte | 4 cyl 2.0 Turbo • Traction | 265 ch | 1395 kg |
+| Varnholt Tarn 7 Sport 290 Coupe auto | Compacte | 4 cyl 2.0 Turbo • Traction | 290 ch | 1410 kg |
+| Varnholt Tarn 7 électrique | Compacte | Électrique 136 ch • Traction | 136 ch | 1615 kg |
+| Varnholt Tarn 8 X 320 | Compacte | 4 cyl 2.0 Turbo 320 ch • Intégrale | 320 ch | 1550 kg |
 | Pontvallier Griffe 16S | Citadine | 4 cyl 2.0 16S atmo • Traction | 137 ch | 1050 kg |
 | Shiranami Tsubame 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 135 ch | 1040 kg |
 | Momijima Soyo 1.6 | Cabriolet | 4 cyl 1.6 16S • Propulsion | 119 ch | 955 kg |

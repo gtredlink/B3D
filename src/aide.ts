@@ -14,7 +14,7 @@ export const AIDE: readonly Rubrique[] = [
     "La liste des missions propose colis, taxi, bus et secours. Rendez-vous au départ indiqué et arrêtez-vous dans la balise.",
     "Vous pouvez prendre plusieurs missions ; le GPS suit celle que vous choisissez.",
     "Colis fragiles et passagers n'aiment ni les chocs ni les freinages brusques. Un gros colis demande un véhicule qui a la place.",
-    "Les épreuves, dans Jouer, prêtent le véhicule et versent une prime par médaille.",
+    "Les épreuves, dans les missions, prêtent le véhicule et versent une prime par médaille.",
   ] },
   { titre: "Police et radars", actions: ["menu"], texte: [
     "En partie normale, l'onglet Partie active les radars fixes et la police, ensemble ou séparément, et les coupe quand vous voulez. Les deux coupés, il n'y a plus de permis à points.",
@@ -79,6 +79,7 @@ export const AIDE: readonly Rubrique[] = [
     "Changez de vue en roulant ; en vue libre, faites glisser pour regarder autour.",
     "Un appel de phares invite celui qui traîne devant à se ranger.",
     "L'onglet Monde règle la circulation, l'heure, la pluie et la carte ; les circuits sont en bac à sable.",
+    "Image : Fluide, Moyen, HD ou Ultra. Si la cadence baisse, la finesse s'allège toute seule pour viser 60 images par seconde.",
   ] },
   { titre: "Sauvegarde", actions: [], texte: [
     "La partie s'enregistre toute seule sur cet appareil. Pour la reprendre ailleurs, enregistrez-la dans un fichier depuis l'onglet Partie.",

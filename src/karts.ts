@@ -1,4 +1,4 @@
-/** Karts prêtés, hors catalogue, vente et circulation : la location reste sur sa piste, le 125 à boîte va partout. */
+/** Karts prêtés partout, hors vente et circulation ; ils se prennent dans le choix des véhicules, sous leur marque. */
 import type { FicheVoiture } from "./voitures.ts";
 
 const PNEU = { carrossage: 0, glissement: 17, relaxation: 0.1, long: 0.95, gomme: "semi" as const };
@@ -7,7 +7,7 @@ const PNEU = { carrossage: 0, glissement: 17, relaxation: 0.1, long: 0.95, gomme
  * Une seule démultiplication, choisie comme sur une grande piste : environ 80 km/h au régulateur du moteur (4500 tr/min).
  */
 export const KART_LOCATION: FicheVoiture = {
-  id: "kart390", nom: "Kart de location 14 ch", categorie: "Kart", architecture: "Mono 390 cm³ • Embrayage centrifuge",
+  id: "kart390", marque: "Rasebitume", modele: "Location 390", nom: "Rasebitume Location 390", categorie: "Kart", architecture: "Mono 390 cm³ 4 temps 14 ch • Embrayage centrifuge",
   description: "Kart de location ceinturé de pare-chocs. Pas de boîte, pas de suspension, freins à l'arrière seulement : on freine droit, on braque, on relance tôt.",
   typeSon: "mono", freinMoteur: 0.16,
   visuel: { carrosserie: "cabriolet", couleur: 0xd8342c, jantes: 0x8f959c, hauteur: 1.05 },
@@ -35,7 +35,7 @@ export const KART_LOCATION: FicheVoiture = {
  */
 export const KART_BOITE: FicheVoiture = {
   ...KART_LOCATION,
-  id: "kart125", nom: "Kart 125 à boîte", architecture: "Mono 125 2 temps • 6 rapports",
+  id: "kart125", modele: "125 à boîte", nom: "Rasebitume 125 à boîte", architecture: "Mono 125 2 temps • 6 rapports",
   description: "Kart de course à six vitesses. Vide en bas, furieux en haut : gardez-le dans les tours. Aucune suspension, le moindre trottoir se paie.",
   typeSon: "mono2t", freinMoteur: 0.12,
   masse: 95, cgHauteur: 0.25, inertieRoulis: 12, inertieTangage: 24, inertieLacet: 30, inertieRoue: 0.07,

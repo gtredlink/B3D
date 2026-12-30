@@ -5,7 +5,8 @@ import { Guide } from "../src/itineraire.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
 import { MOTOS } from "../src/motos.ts";
 import { exporterPartie, importerPartie } from "../src/sauvegarde.ts";
-import { Epreuve, lieu, Medailles, MONDE_SCENARIOS, PRIMES_MEDAILLES, SCENARIOS, tempsReference } from "../src/scenarios.ts";
+import { equipementDe } from "../src/physique/regulateur.ts";
+import { CATEGORIES, Epreuve, lieu, Medailles, MONDE_SCENARIOS, PRIMES_MEDAILLES, SCENARIOS, tempsReference } from "../src/scenarios.ts";
 import { VOITURES } from "../src/voitures.ts";
 
 class Memoire {
@@ -78,4 +79,16 @@ test("sauvegarde : aller-retour, fichier refusé, place insuffisante", () => {
   assert.equal(b.getItem("b3d.a"), "{\"x\":1}");
   b.plein = true; assert.ok(!importerPartie(b, '{"format":"b3d-partie","version":1,"donnees":{"b3d.z":"1","b3d.b":"2"}}').ok);
   assert.deepEqual([...b.m.keys()].sort(), ["autre", "b3d.a", "b3d.secours.1"]);
+});
+
+test("défis : rangés par catégorie, au moins deux par rubrique, tous de vraies manières de conduire", () => {
+  const ordre = Object.keys(CATEGORIES), rangs = SCENARIOS.map((s) => ordre.indexOf(s.categorie));
+  assert.deepEqual(rangs, [...rangs].sort((a, b) => a - b));
+  for (const k of ordre) assert.ok(SCENARIOS.filter((s) => s.categorie === k).length >= 2, k);
+});
+
+test("défi d'allure : seul compte le temps passé à la bonne vitesse, une fois lancé", () => {
+  assert.equal(equipementDe("voiture", SCENARIOS.find((x) => x.id === "allure")!.vehicule).regulateur, "aucun");
+  const s = SCENARIOS.find((x) => x.id === "allure")!, jouer = (part: number) => { const e = new Epreuve(s, null, 0); e.attente = 0; while (!e.resultat) e.avancer(0.1, { ...releve, vitesse: (e.temps < 15 + 75 * part ? 112 : 130) / 3.6 }); return e.resultat; };
+  assert.deepEqual([1, 0.8, 0.6, 0.3].map((p) => jouer(p).medaille), [3, 2, 1, 0]);
 });

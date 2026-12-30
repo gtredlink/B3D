@@ -63,6 +63,8 @@ const VOITURES: Record<string, OptionsEnergie> = {
   libellule: { retenue: TROIS, usine: 1, pedale: { usine: false }, kW: 85, freinMixte: true },
   // Petite sportive électrique : cinq niveaux (roue libre à forte récupération) et arrêt à une pédale.
   braise: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 105, freinMixte: true },
+  // Roue libre en D, trois niveaux au levier, puis B : jamais jusqu'à l'arrêt.
+  tarn7_elec: { retenue: [{ nom: "Position D, roue libre", court: "D", decel: 0.1 }, { ...TROIS[0], court: "D1" }, { ...TROIS[1], court: "D2", decel: 1 }, { ...TROIS[2], court: "D3", decel: 1.5 }, { nom: "Position B, récupération forte", court: "B", decel: 2 }], usine: 0, kW: 80, freinMixte: true },
   nevada: { retenue: [COUPEE, ...TROIS], usine: 2, kW: 300, freinMixte: true },
 };
 const MOTOS: Record<string, OptionsEnergie> = { electrique: MOTO, etincelle: { ...MOTO, kW: 9 }, energica: { retenue: [COUPEE, ...TROIS_MOTO], usine: 2, kW: 40 } };

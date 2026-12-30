@@ -623,7 +623,7 @@ body.plein-portrait #hud { transform: translateY(calc(var(--haut) - 8px)); }
 .colonnes[hidden], #epreuve-recommencer[hidden], #epreuve-quitter[hidden], #ouvrir-livraisons-menu[hidden], #ouvrir-garage-menu[hidden], .onglets button[hidden], #bloc-argent[hidden], #fin-suivante[hidden] { display: none; }
 #menu .panneau { min-height: min(620px, 88dvh); }
 #epreuve-recommencer, #epreuve-quitter { font-size: .95rem; font-weight: 700; padding: .55rem 1.2rem; }
-.epreuves { display: grid; gap: 6px; margin-top: 8px; }
+.defis-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; margin: .9rem 0 .4rem; } .defis-titre small { text-transform: none; letter-spacing: 0; font-size: .79rem; font-weight: 500; color: #5a6577; }
 .epreuve { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: .5rem .7rem; background: #edf2f7; color: var(--encre); border-radius: 10px; border-left: 6px solid #cbd4de; }
 .epreuve:hover { background: #e0e8f1; }
 .epreuve strong { font-size: .92rem; }

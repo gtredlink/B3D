@@ -1,11 +1,11 @@
 /** Pays d'origine des véhicules et filtrage du sélecteur : logique pure, sans DOM. */
-import { MARQUES, marqueDe } from "./marques.ts";
+import { MARQUES, MARQUES_PRETEES, marqueDe } from "./marques.ts";
 
 export type Genre = "moto" | "voiture";
 export interface FicheFiltrable { nom: string; categorie: string; architecture: string; description: string; marque?: string }
 
 /** Marque → pays, tiré du registre des marques (seule source). Aucune marque ne sert aujourd'hui deux pays. */
-export const PAYS_DES_MARQUES: ReadonlyMap<string, string> = new Map([...MARQUES.voiture, ...MARQUES.moto].map((m) => [m.nom, m.pays]));
+export const PAYS_DES_MARQUES: ReadonlyMap<string, string> = new Map([...MARQUES.voiture, ...MARQUES.moto, ...MARQUES_PRETEES].map((m) => [m.nom, m.pays]));
 
 export const paysDe = (genre: Genre, f: { marque?: string }) => marqueDe(genre, f.marque)?.pays ?? "";
 

@@ -39,6 +39,8 @@ const SATURATION = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 2
 export class Son {
   muet = false;
   volume = 0.75;
+  /** Haut-parleur de téléphone : rien sous 500 Hz environ. */
+  petitHp = false;
 
   private ctx?: AudioContext;
   private sortie!: GainNode;
@@ -517,7 +519,7 @@ export class Son {
       if (monte && version?.boite?.startsWith("Manuelle")) this.retenue = 0.14;
       else if (monte && version && !version.sport) this.retenue = 0.05;
       else if (monte && m.fiche.typeSon !== "diesel" && assiste)
-        this.passer({ moto: m.genre === "moto", cylindres: p.angles.length * (p.bande ? 2 : 1), tours: toursAvant, regime: toursAvant / m.fiche.rupteur, charge }, m.genre === "moto" ? 1 : version?.sport ? 2 : 1.7);
+        this.passer({ moto: m.genre === "moto", cylindres: p.angles.length * (p.bande ? 2 : 1), tours: toursAvant, regime: toursAvant / m.fiche.rupteur, charge, medium: this.petitHp ? 1 : 0 }, m.genre === "moto" ? 1 : version?.sport ? 2 : 1.7);
       const descend = !!p.talon && m.rapport > 0 && m.rapport < this.dernierRapport;
       if (descend && !pause && !m.panneSeche) this.talon.declencher(p.talon!, m.tours / m.fiche.rupteur, p.talonDuree);
       if (!descend && !pause && !m.panneSeche && p.pop > 0.35 && !assiste && m.tours > m.fiche.rupteur * 0.48) {

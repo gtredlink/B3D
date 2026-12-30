@@ -81,7 +81,7 @@ export class Voiture implements Vehicule {
   entretien: Entretien = ENTRETIEN_NEUF;
   ennuis: Readonly<Ennuis> = SANS_ENNUI;
   roues: Roue[];
-  private modTc = 1; private coupure = 0; private attente = 0; private arret = 0;
+  private modTc = 1; private coupure = 0; private descend = false; private attente = 0; private arret = 0;
   private boite = new BoiteAuto(); private dtBoite = 0;
   /** Modes, position B, récupération et une pédale ; nul si le modèle n'a rien de tout cela. */
   readonly energie;
@@ -253,7 +253,7 @@ export class Voiture implements Vehicule {
     const r = this.rapport + sens, w = (this.roues[2].w + this.roues[3].w) / 2;
     if (r < -1 || r > (this.fiche.hybride ? 1 : this.fiche.rapports.length) || (r < 0 && this.u > 1.5) || (r > 0 && this.u < -1.5)) return;
     if (r > 0 && sens < 0 && w * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
-    this.rapport = r; this.coupure = this.fiche.doubleEmbrayage ? 0.05 : this.aides.modeBoite === "sport" ? 0.09 : 0.14; this.coupure += this.ennuis.passage;
+    this.descend = r < this.rapport; this.rapport = r; this.coupure = this.fiche.doubleEmbrayage ? 0.05 : this.aides.modeBoite === "sport" ? 0.09 : 0.14; this.coupure += this.ennuis.passage;
   }
 
   /** Tonneau en cours : la caisse roule sur ses arêtes, sans suspension ni pneus. */
@@ -679,7 +679,8 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
       this.consoInst += (inst - this.consoInst) * Math.min(1, 3 * dt);
     } else { this.consoInst *= Math.exp(-3 * dt); this.consoHeure *= Math.exp(-3 * dt); }
     // Pendant le passage, le calculateur cale le moteur sur le nouveau rapport : l'embrayage recolle sans à-coup.
-    if (this.coupure > 0 && this.aides.boiteAuto && this.aides.embrayageAuto && this.rapport > 0 && !vide) this.moteur += (Math.max(entree, hyb ? 0 : f.ralenti / RPM) - this.moteur) * Math.min(1, dt / 0.03);
+    // En manuelle, le conducteur fait de même au rétrogradage : petit coup de gaz avant de relâcher la pédale.
+    if (this.coupure > 0 && (this.aides.boiteAuto || this.descend) && this.aides.embrayageAuto && this.rapport > 0 && !vide) this.moteur += (Math.max(entree, hyb ? 0 : f.ralenti / RPM) - this.moteur) * Math.min(1, dt / 0.03);
     let prise = 1 - borne(cmd.embrayage, 0, 1);
     if (this.aides.embrayageAuto && !sansEmbrayage) {
       const r0 = Math.max(700, f.ralenti), seuil = melange(r0 * 1.76, depart, lance);

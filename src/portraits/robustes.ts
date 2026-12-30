@@ -227,9 +227,9 @@ export const ROBUSTES: Record<string, Portrait> = {
       zone(1, { face: [[-0.1, 0.690], [0.52, 0.690], [0.88, 0.715], [1.1, 0.735], [1.1, 0.915], [0.88, 0.935], [-0.1, 0.945]], cote: ar }, M.LAQUE, NOIR);
       // Médaillon nu au milieu du panneau.
       rond(1, 0, 0.815, 0.092, 0.092, M.CHROME, 0xaab1b9, 18, ar); rond(1, 0, 0.815, 0.074, 0.074, M.LAQUE, 0x101216, 18, ar);
-      for (const x of [0.530, 0.655, 0.780]) {
-        zone(1, { face: [[x, 0.708], [x + 0.092, 0.713], [x + 0.110, 0.920], [x + 0.018, 0.925]], cote: ar }, M.FEU, 0x8a0c14);
-        zone(1, { face: [[x + 0.022, 0.722], [x + 0.066, 0.725], [x + 0.082, 0.908], [x + 0.038, 0.912]], cote: ar }, M.FEU, VIF);
+      for (const x of [0.452, 0.556, 0.660]) { // au-delà de 0,76 la lame passerait sur le flanc et disparaîtrait
+        zone(1, { face: [[x, 0.708], [x + 0.078, 0.713], [x + 0.096, 0.920], [x + 0.018, 0.925]], cote: ar }, M.FEU, 0x8a0c14);
+        zone(1, { face: [[x + 0.017, 0.722], [x + 0.058, 0.725], [x + 0.074, 0.908], [x + 0.033, 0.912]], cote: ar }, M.FEU, VIF);
       }
       trait(1, [[-0.1, 0.960], [0.72, 0.957]], 0.007, M.PLASTIQUE, NOIR);
       zone(1, { face: [[0.70, 0.385], [1.1, 0.40], [1.1, 0.420], [0.74, 0.412]], cote: [[0.18, 0.2], [0.40, 0.2], [0.40, 0.6], [0.18, 0.6]] }, M.FEU, 0x9a1018);
@@ -318,7 +318,7 @@ o.aile(4.66, 4.93, 1.165, 0.86, 0.030, M.PLASTIQUE, noir, [0.55], 0.90);
       for (const y of [0.640, 0.685, 0.730, 0.775]) lames(o, -1, [[0, 0.525 - (y - 0.61) * 0.21, 0.524 - (y - 0.61) * 0.21, 0]], y, y + 0.006, 0.046, 0.046, M.CHROME, 0x5d646c);
       for (const s of [-1, 1]) so.geo(new THREE.CylinderGeometry(0.062, 0.062, 0.03, 16).rotateX(Math.PI / 2), M.CHROME, ch, new THREE.Matrix4().makeTranslation(s * 0.405, 0.705, c.zAv + 0.029)); oeil(o, 0.405, 0.705, 0.012, 0.050);
       so.geo(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 18).rotateX(Math.PI / 2), M.CHROME, ch, new THREE.Matrix4().makeTranslation(0, 0.725, c.zAv + 4.59), P.COFFRE); so.geo(new THREE.CylinderGeometry(0.045, 0.045, 0.034, 14).rotateX(Math.PI / 2), M.PLASTIQUE, 0x1a1b1e, new THREE.Matrix4().makeTranslation(0, 0.725, c.zAv + 4.59), P.COFFRE);
-      plaqueVissee(o, -1, -0.012, 0.400, P.PC_AV); plaqueVissee(o, 1, 4.644, 0.390, P.PC_AR);
+      plaqueVissee(o, -1, -0.012, 0.400, P.PC_AV); plaqueVissee(o, 1, 4.668, 0.390, P.PC_AR);
       baguette(o, [[1.245, 0.245], [3.227, 0.245]], 0.040, 0.012, M.CHROME, ch, 0.5);
       for (let i = 0; i < 7; i++) { const d = 3.035 + i * 0.052, y = 1.085 - i * 0.011; carene.surFlanc(c.zAv + d, y, p); boite(o, p.x + 0.002, y, d, 0.014, 0.150 - i * 0.008, 0.022, M.PEINTURE, fonce(o.ca.couleur, 0.55), 0, [0.10, 0, 0.42]); }
       retro(o, 1.856, 0.935, 0.085, 0.085, 0.10, M.CHROME, ch, 0.09, 0.05); poignee(o, 2.717, 0.850, 0.15, 0.022, M.CHROME, ch); o.sortie(0.52, 0.235, 0.040, 0.05); o.sortie(0.62, 0.235, 0.040, 0.05);

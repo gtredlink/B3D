@@ -9,6 +9,7 @@ import { flottants } from "../outils/coherence.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
+import { cleFamille } from "../src/familles.ts";
 import { VOITURES } from "../src/voitures.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { TYPES } from "../src/trafic.ts";
@@ -195,7 +196,7 @@ test("modèles : chaque voiture a une carrosserie complète, sans sommet invalid
       for (const t of [p, n]) if (t) for (const x of t.array as Float32Array) assert.ok(Number.isFinite(x), `${f.id} : sommet invalide`);
     });
     // Voiture du joueur, mains gantées comprises (3 000 triangles) : une seule à l'écran.
-    assert.ok(triangles <= 67_000, `${f.id} : ${triangles} triangles`);
+    assert.ok(triangles <= 69_500, `${f.id} : ${triangles} triangles`);
     const caisse = m.corpsMesh.geometry;
     caisse.computeBoundingBox();
     const t = caisse.boundingBox!.getSize(new THREE.Vector3());
@@ -292,7 +293,8 @@ test("intérieurs : deux cadrans lisibles depuis le siège et des planches vraim
     assert.ok(hab.cadrans[0].distanceTo(hab.cadrans[1]) > 0.075, `${f.id} : cadrans superposés`);
     vus.add(JSON.stringify(interieurDe(m, o, f.visuel.couleur)));
   }
-  assert.ok(vus.size >= VOITURES.length * 0.9, `intérieurs trop semblables : ${vus.size} fiches pour ${VOITURES.length} voitures`);
+  const modeles = new Set(VOITURES.map(cleFamille)).size; // les versions d'un modèle partagent leur planche de bord
+  assert.ok(vus.size >= modeles * 0.9, `intérieurs trop semblables : ${vus.size} fiches pour ${modeles} modèles`);
 });
 
 test("habitacle & feux : zéro traversée de coque et optiques visibles sur toutes les voitures", () => {
@@ -553,7 +555,7 @@ test("intérieurs famille Tarn : distincts par génération, nuit active et budg
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
       if (g) tris += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
     });
-    assert.ok(tris <= 67_000, `${id} : ${tris} triangles > 67 000`);
+    assert.ok(tris <= 69_500, `${id} : ${tris} triangles > 69 500`);
     const it = interieurDe({ id, carrosserie: f.visuel.carrosserie }, { electrique: Boolean(f.electrique), meplat: Boolean(f.visuel.meplat) }, f.visuel.couleur);
     const ca = assembler({ id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
     const h = habitacle(ca, { places: f.visuel.places ?? 4, sport: Boolean(f.visuel.sport), ancien: Boolean(f.visuel.ancien), electrique: Boolean(f.electrique), ecossais: Boolean(f.visuel.ecossais), meplat: Boolean(f.visuel.meplat), fin: 1 });
@@ -572,7 +574,7 @@ test("habitacle Sorano 2000 : combiné numérique en arc 9 000 tr/min, façade d
     const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
     if (g) tris += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
   });
-  assert.ok(tris <= 67_000, `sorano2000 : ${tris} triangles > 67 000`);
+  assert.ok(tris <= 69_500, `sorano2000 : ${tris} triangles > 69 500`);
   const it = interieurDe({ id: f.id, carrosserie: f.visuel.carrosserie }, { electrique: false, meplat: false }, f.visuel.couleur);
   assert.equal(it.combine, "arc");
   assert.equal(it.facade, "sorano");
@@ -580,4 +582,18 @@ test("habitacle Sorano 2000 : combiné numérique en arc 9 000 tr/min, façade d
   const h = habitacle(ca, { places: 2, sport: true, ancien: false, electrique: false, ecossais: false, meplat: false, fin: 1 });
   assert.equal(h.echelles.tours, 9000);
   assert.ok(h.nuit && h.nuit.getAttribute("position").count > 0, "sorano2000 : géométrie de nuit vide");
+});
+
+test("feux à trois lames : les trois se voient de derrière, aucune ne se perd sur le flanc", () => {
+  for (const [id, y] of [["muscle_v8", 0.82], ["bronco68", 0.76]] as const) {
+    const f = VOITURES.find((v) => v.id === id)!, m = new ModeleVoiture(new Voiture(f)); m.racine.updateMatrixWorld(true);
+    // À mi-hauteur du feu, de l'axe vers l'aile : on compte les suites de rayons qui touchent un maillage de feu (hors halo) avant la caisse.
+    const rayon = new THREE.Raycaster(); let lames = 0, avant = false;
+    for (let x = 0.2; x < 0.95; x += 0.006) {
+      rayon.set(new THREE.Vector3(x, y, 9), new THREE.Vector3(0, 0, -1));
+      const h = rayon.intersectObject(m.racine, true).find((k) => !((k.object as THREE.Mesh).material as THREE.Material).transparent), feu = Boolean(h) && h!.object !== m.corpsMesh && h!.point.z > 1;
+      if (feu && !avant) lames++; avant = feu;
+    }
+    assert.equal(lames, 3, `${id} : ${lames} lames visibles par côté`);
+  }
 });

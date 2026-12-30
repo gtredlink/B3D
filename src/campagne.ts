@@ -130,22 +130,40 @@ export function avecCampagne(carte: Carte, d: DonneesMonde, pluie: () => boolean
     for (let k = 0; k < 8 && bon; k++) { const a = (k * Math.PI) / 4, y = d.hauteurNaturelle(c.x + Math.cos(a) * R * 0.8, c.z + Math.sin(a) * R * 0.8); bon = y > 4 && Math.abs(y - y0) < R * 0.45; }
     if (bon) massifs.push({ x: c.x, z: c.z, r: R * 1.4, graine: g, phases: ph, essences: [E[0], E[1]], part: E[2] });
   }
-  // Grandes forêts : une petite route s'y enfonce sur près d'un kilomètre ou plus. Une suite de massifs posés à cheval sur la chaussée, tirés à part.
-  const hf = alea(d.graine * 7907 + 0xf0e7), PAS_FORET = 185, axes: { x: number; z: number }[] = [], candidates = d.routes.filter((r) => r.points[r.points.length - 1].s > 900 && routeAGibier(r, 0));
-  for (let essai = 0, n = 0; essai < 400 && n < Math.round(ampleur / 22) && candidates.length; essai++) {
-    const r = candidates[Math.floor(hf() * candidates.length)], L = r.points[r.points.length - 1].s, voulu = 5 + Math.floor(hf() * 4), s0 = 120 + hf() * Math.max(1, L - 240 - PAS_FORET * voulu), suite: Massif[] = [], deja = axes.length;
-    let essence: readonly [Essence, Essence, number] | null = null;
-    for (let i = 0, k = 0; i < voulu; i++) {
-      const s = s0 + i * PAS_FORET, R = 135 + 30 * hf(), dec = (hf() - 0.5) * 60, g = Math.floor(hf() * 1e9), ph = [hf() * 6.28, hf() * 6.28, hf() * 6.28] as const; if (s > L - 120) break;
+  // Grandes forêts : une suite de massifs posés à cheval sur la chaussée, tirés à part. Le massif en `s`, ou null si le terrain, un ouvrage ou une autre forêt l'interdit.
+  const PAS_FORET = 185, axes: { x: number; z: number }[] = [];
+  const aCheval = (r: TronconRoute, s: number, k: number, hf: () => number, autres: readonly { x: number; z: number }[], ecart: number) => {
+    const R = 135 + 30 * hf(), dec = (hf() - 0.5) * 60, graine = Math.floor(hf() * 1e9), phases = [hf() * 6.28, hf() * 6.28, hf() * 6.28] as const;
+    const q = r.points[k], x = q.x - q.tz * dec, z = q.z + q.tx * dec, B = biomeEn(x, z), E = B === "plaine" || B === "foret" || B === "montagne" ? ESSENCES[B] : undefined, y0 = d.hauteurNaturelle(x, z);
+    let bon = Boolean(E) && y0 > 6 && routeAGibier(r, s) && !ouvrages.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 60) && !autres.some((o) => Math.hypot(o.x - x, o.z - z) < ecart);
+    for (let a = 0; a < 8 && bon; a++) { const y = d.hauteurNaturelle(x + Math.cos((a * Math.PI) / 4) * R * 0.8, z + Math.sin((a * Math.PI) / 4) * R * 0.8); bon = y > 4 && Math.abs(y - y0) < R * 0.55; }
+    return bon ? { x, z, r: R * 1.4, graine, phases, E: E! } : null;
+  };
+  const planter = (suite: readonly NonNullable<ReturnType<typeof aCheval>>[]) => {
+    const [a, b, part] = suite[0].E; // une seule essence d'un bout à l'autre
+    for (const { E: _, ...m } of suite) { const massif: Massif = { ...m, essences: [a, b], part }; massifs.push(massif); axes.push(massif); }
+  };
+  // Quelques traversées de plusieurs kilomètres d'abord : la plus longue suite possible sur une petite route, loin les unes des autres.
+  const hl = alea(d.graine * 6113 + 0x10f6), longues = d.routes.filter((r) => r.points[r.points.length - 1].s > 2000 && routeAGibier(r, 0)).map((r) => ({ r, t: hl() })).sort((a, b) => a.t - b.t);
+  for (let n = 0, i = 0; i < longues.length && n < Math.round(ampleur / 70); i++) {
+    const { r } = longues[i], L = r.points[r.points.length - 1].s, deja = axes.slice(); let suite: NonNullable<ReturnType<typeof aCheval>>[] = [], meilleure = suite;
+    for (let s = 90, k = 0; s < L - 60 && suite.length < 22; s += PAS_FORET) {
       while (k < r.points.length - 1 && r.points[k].s < s) k++;
-      const q = r.points[k], x = q.x - q.tz * dec, z = q.z + q.tx * dec, B = biomeEn(x, z), E = B === "plaine" || B === "foret" || B === "montagne" ? ESSENCES[B] : undefined, y0 = d.hauteurNaturelle(x, z);
-      let bon = Boolean(E) && y0 > 6 && routeAGibier(r, s) && !ouvrages.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 60) && !axes.slice(0, deja).some((o) => Math.hypot(o.x - x, o.z - z) < 1300);
-      for (let a = 0; a < 8 && bon; a++) { const y = d.hauteurNaturelle(x + Math.cos((a * Math.PI) / 4) * R * 0.8, z + Math.sin((a * Math.PI) / 4) * R * 0.8); bon = y > 4 && Math.abs(y - y0) < R * 0.55; }
-      if (!bon) break;
-      essence ??= E!; suite.push({ x, z, r: R * 1.4, graine: g, phases: ph, essences: [essence[0], essence[1]], part: essence[2] });
+      const m = aCheval(r, s, k, hl, deja, 1500); if (m) suite.push(m); else suite = [];
+      if (suite.length > meilleure.length) meilleure = suite;
     }
-    if (suite.length < 4) continue;
-    massifs.push(...suite); axes.push(...suite); n++;
+    if (meilleure.length >= 12) { planter(meilleure); n++; }
+  }
+  // Puis des forêts d'un kilomètre environ.
+  const hf = alea(d.graine * 7907 + 0xf0e7), candidates = d.routes.filter((r) => r.points[r.points.length - 1].s > 900 && routeAGibier(r, 0));
+  for (let essai = 0, n = 0; essai < 400 && n < Math.round(ampleur / 22) && candidates.length; essai++) {
+    const r = candidates[Math.floor(hf() * candidates.length)], L = r.points[r.points.length - 1].s, voulu = 5 + Math.floor(hf() * 4), s0 = 120 + hf() * Math.max(1, L - 240 - PAS_FORET * voulu), deja = axes.slice(), suite: NonNullable<ReturnType<typeof aCheval>>[] = [];
+    for (let i = 0, k = 0; i < voulu; i++) {
+      const s = s0 + i * PAS_FORET; if (s > L - 120) break;
+      while (k < r.points.length - 1 && r.points[k].s < s) k++;
+      const m = aCheval(r, s, k, hf, deja, 1300); if (!m) break; suite.push(m);
+    }
+    if (suite.length >= 4) { planter(suite); n++; }
   }
 
   // ===== Maisons, hameaux et chemins : tirages à part, sur les places restées libres =====

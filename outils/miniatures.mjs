@@ -18,7 +18,7 @@ try {
   await env("Page.enable"); await env("Page.navigate", { url: `http://localhost:${port}/tsconfig.json` }); for (let k = 0; k < 40; k++) { await new Promise((r) => setTimeout(r, 250)); if (await dire("location.port && document.readyState === 'complete' ? 1 : 0").catch(() => 0)) break; }
   const ids = await dire(`(async () => {
     const js = await (await fetch("/src/vignette.ts")).text(), THREE = await import(/from "([^"]*\\/three\\.js[^"]*)"/.exec(js)[1]);
-    const { photographier } = await import("/src/vignette.ts"), { MOTOS } = await import("/src/motos.ts"), { VOITURES } = await import("/src/voitures.ts"), { Moto } = await import("/src/physique/moto.ts"), { Voiture } = await import("/src/physique/voiture.ts");
+    const { photographier } = await import("/src/vignette.ts"), { MOTOS } = await import("/src/motos.ts"), { VOITURES: AUTOS } = await import("/src/voitures.ts"), VOITURES = [...AUTOS, ...(await import("/src/karts.ts")).KARTS], { Moto } = await import("/src/physique/moto.ts"), { Voiture } = await import("/src/physique/voiture.ts");
     const { ModeleMoto } = await import("/src/modeleMoto.ts"), { ModeleVoiture } = await import("/src/modeleVoiture.ts"), toile = document.createElement("canvas"), c = document.createElement("canvas"); toile.width = 360; toile.height = 200;
     const gl = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); gl.setPixelRatio(1); gl.setSize(360, 200, false); gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.04;
     window.photo = (cle) => {

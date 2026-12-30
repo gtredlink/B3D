@@ -346,6 +346,11 @@ export const TALONS: Readonly<Record<string, readonly [number, number, number]>>
   gt3rs: [1, 0.55, 0.21], heritage: [0.85, 0.45, 0.4], isar343: [0.7, 0, 0.34], kitsune_240: [0.65, 0.35, 0.42], kitsune_370: [0.85, 0.35, 0.34], fleuret430: [0.75, 0.35, 0.36], sirio_v6: [0.65, 0.3, 0.24],
   sorano2000: [0.7, 0.35, 0.36], brise: [0.62, 0.32, 0.34], brise_rf: [0.58, 0.30, 0.34],
 };
+/** À moto, tout le monde relance le moteur au rétrogradage : d'un coup sec sur une sportive, plus ample et plus rond sur une petite ou une ancienne. */
+function talonMoto(p: ProfilMoteur, f?: FicheSonore): readonly [number, number, number] | undefined {
+  if (p.electrique) return undefined;
+  const k = Math.min(1, puissanceDe(f ?? ({} as FicheSonore)) / 170); return [0.6 + 0.35 * k, 0, 0.34 - 0.1 * k];
+}
 /** Râpe des six cylindres en ligne, validée à l'oreille sur `isar343` puis `kitsune_240` : deux collecteurs de trois inégaux (ordres 1,5 et 4,5), grain et éclat des tubes. */
 const RAPE_L6 = { poids: [1.10, 0.92, 1.06, 0.89, 1.08, 0.91], ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.18, 0.56, 0.24, 0.32], h2: 0.30, h3: 0.18, pulseGain: 0.62, harmoniqueGain: 0.38, grain: 0.40, admission: 0.2, metal: 2.3, metalHz: 1240 };
 /** La même râpe à douze cylindres : chaque banc de six a son caractère, chaque collecteur de trois sa note. */
@@ -373,9 +378,9 @@ const REGLAGES_VOIX: Record<string, Partial<ProfilMoteur>> = {
   // Fourgon à injection moderne, cabine isolée : quatre coups presque égaux, ordre 2 rond, claquement feutré, rien de râpeux dans les tours
   ambulance: { poids: [1.08, 0.93, 1.04, 0.95], freqDebut: 142, freqPot: 56, decay: 30, h2: 0.34, h3: 0.12, pulseGain: 0.74, ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.10, 0.14, 0.52, 0.12], harmoniqueGain: 0.10, claque: 0.34, grain: 0.22, souffle: 0.05, admission: 0.05, bodyHz: 78, barkHz: 560, barkDb: 1.5, cutoffBase: 750, cutoffMax: 1450 },
   // Tarn 7 : le petit trois-cylindres reste discret et ne claque pas au lever de pied ; l'intégrale est plus grave et plus présente.
-  tarn7_10: { pop: 0.1, gain: 0.72 }, tarn7_10a: { pop: 0.1, gain: 0.72 },
+  tarn7_10: { pop: 0.1, gain: 0.72 }, tarn7_10a: { pop: 0.1, gain: 0.72 }, tarn7_elec: { pop: 0.1, gain: 0.72 },
   tarn7_x: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 },
-  tarn7_xa: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 },
+  tarn7_xa: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 }, tarn7_xsw: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 },
   // Quatre-cylindres 1.8 16S d'époque : franc, un peu rauque, propre dans les tours sans stridence.
   tarn16s: { freqDebut: 192, freqPot: 102, decay: 30, h2: 0.24, h3: 0.13, pulseGain: 0.62, ordres: [1.0, 2.0, 4.0, 6.0], ordresGain: [0.16, 0.56, 0.30, 0.10], harmoniqueGain: 0.36, grain: 0.38, admission: 0.16, metal: 0.65, metalHz: 980, bodyHz: 138, bodyDb: 4.5, barkHz: 720, barkDb: 3.5, cutoffBase: 560, cutoffMax: 2350, pop: 0.38 },
   // V6 étroit 3.2 : même famille que le 2.8, plus ample, plus grave, admission un peu plus présente.
@@ -419,7 +424,7 @@ const HYBRIDES_SONORES: Record<string, number> = { shizuku2: 0.88, kotori: 0.85,
 
 /** Profil acoustique d'un véhicule : réglé à la main pour les modèles de référence, décliné de son architecture pour les autres. */
 export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
-  let p = voixSans(id, typeSon, genre, fiche); const t = genre === "voiture" ? TALONS[id] : undefined;
+  let p = voixSans(id, typeSon, genre, fiche); const t = genre === "voiture" ? TALONS[id] : talonMoto(p, fiche);
   // Voiture de tous les jours : à l'arrêt, le moteur se fait oublier ; il retrouve sa voix dès qu'il monte.
   if (genre === "voiture" && fiche && p.discret === undefined && !p.electrique && COURANTE.test(fiche.categorie ?? "") && !SPORTIVE.test(fiche.categorie ?? "") && puissanceDe(fiche) <= 160) p = { ...p, discret: 0.72 };
   return t ? { ...p, talon: t[0], chant: t[1], talonDuree: t[2] } : p;
@@ -430,6 +435,8 @@ const COURANTE = /Citadine|Compacte|Familiale|SUV|Utilitaire|Taxi|Berline|4×4/,
 function voixSans(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
   const p = asseoirGraves(profilDeBase(id, typeSon, genre, fiche), typeSon, genre, fiche);
   if (fiche && /atkinson/i.test(fiche.architecture)) { const q = feutrer(p); if (id === "kotori") { q.barkDb -= 2; q.cutoffMax *= 0.84; } return { ...q, gain: q.gain * (HYBRIDES_SONORES[id] ?? 1) }; }
+  // Même cylindrée, même puissance que la compacte sportive japonaise : échappement plus feutré et plus grave.
+  if (id === "gti7_290") { p.freqPot *= 0.95; p.cutoffMax *= 0.94; }
   if (p.electrique || p.grain !== undefined) return p;
   // Voix sans réglage de grain propre : dosage selon l'architecture, timbre un peu plus ouvert.
   const grain = GRAIN[typeSon] ?? 0.3;

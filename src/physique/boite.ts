@@ -20,6 +20,8 @@ const LOIS: Record<ModeBoite, { monte: [number, number]; baisse: [number, number
 
 /** À moto, le moteur a moins de couple en bas : on le garde un peu plus haut. */
 const ROUTE_MOTO: (typeof LOIS)[ModeBoite] = { monte: [0.27, 0.955], baisse: [0.13, 0.47], lache: 2, courbe: 1.25 };
+/** Freins serrés, régime sous lequel on descend un rapport. À moto, le pilote rétrograde plus tôt : il garde du frein moteur et de quoi relancer. */
+const AU_FREIN = { voiture: { eco: 0.16, route: 0.27, sport: 0.66 }, moto: { eco: 0.2, route: 0.38, sport: 0.62 } };
 
 export interface EtatBoite {
   regime: number;         // tr/min côté roues, embrayage collé
@@ -85,7 +87,7 @@ export class BoiteAuto {
     const ideal = m.montee && mode !== "eco" && this.pied > 0.93, passe = ideal && r < n ? Math.min(haut, mode === "sport" ? melange(m.montee![r - 1], part(0.975), 0.8) : m.montee![r - 1]) : haut;
     if (ideal && r > 1) bas = Math.min(bas, (m.montee![r - 2] * e.demult(r)) / e.demult(r - 1) * 0.9);
     // Au freinage, on descend les rapports pour le frein moteur et la relance ; en descente aussi.
-    if (e.frein > 0.15) bas = Math.max(bas, part({ eco: 0.16, route: 0.27, sport: 0.66 }[mode] * lisse(0.1, 0.7, e.frein)));
+    if (e.frein > 0.15) bas = Math.max(bas, part(AU_FREIN[m.montee ? "voiture" : "moto"][mode] * lisse(0.1, 0.7, e.frein)));
     // Sport : dès le lever de pied, on rétrograde tôt pour garder le moteur dans les tours. Il ne remonte pas tant que le pied est levé.
     if (mode === "sport" && e.gaz < 0.1) bas = Math.max(bas, part(0.5));
     const descend = pente < -0.035 && e.gaz < 0.1;

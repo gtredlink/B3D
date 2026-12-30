@@ -14,6 +14,17 @@ const TARN7 = {
   montants: [[2.42, 2.36], [3.20, 3.09, 0.016]],
 } satisfies Partial<Portrait>;
 
+/** Le break : même avant et mêmes portes avant, toit prolongé jusqu'au hayon plus droit, 31 cm de plus. */
+const TARN7_BREAK = {
+  lunette: { face: [[-0.1, 1.005], [0.60, 1.005], [0.615, 1.03], [0.565, 1.325], [-0.1, 1.335]] },
+  pli: 0.014,
+  profil: [[0, 0.70], [0.055, 0.768, 0.04], [0.17, 0.826, 0.10], [0.42, 0.882, 0.2], [0.80, 0.932, 0.2], [1.20, 0.972, 0.05], [2.02, 1.402, 0.22], [2.62, 1.442, 0.4], [3.60, 1.438, 0.4], [4.27, 1.385, 0.05], [4.49, 0.985, 0.04], [4.567, 0.90]],
+  vitres: [[1.33, 0.905], [2.02, 1.338], [2.35, 1.372], [3.10, 1.374], [4.02, 1.345], [4.16, 1.300], [4.20, 1.150], [4.12, 1.045], [3.40, 0.995], [2.4, 0.945]],
+  montants: [[2.42, 2.36], [3.36, 3.24, 0.022]],
+} satisfies Partial<Portrait>;
+/** Filet de calandre des sportives : rouge, gris pour la diesel. */
+const filet = (id: string) => (id.startsWith("tarn7_gtd") ? 0xc6cbd2 : 0xd91420);
+
 export const COMPACTES: Record<string, Portrait> = {
   tarn32: {
     // Compacte 3 portes lisse et trapue (2002) : doubles lentilles rondes sous glace claire, grandes prises d'air avant en trois parties, bas de caisse peints, double sortie écartée.
@@ -130,7 +141,7 @@ export const COMPACTES: Record<string, Portrait> = {
     pli: 0.014, sansPoignee: true, basPorte: 0.275,
     profil: [[0, 0.668], [0.055, 0.702, 0.04], [0.17, 0.738, 0.08], [0.37, 0.812, 0.16], [0.57, 0.872, 0.2], [0.82, 0.926, 0.2], [1.20, 0.978, 0.05], [2.02, 1.405, 0.22], [2.60, 1.44, 0.4], [3.45, 1.412, 0.3], [3.92, 1.352, 0.05], [4.17, 0.985, 0.04], [4.27, 0.90]],
     visage: (o) => {
-      const { zone, trait, rond, flanc, cr } = o, restylee = o.ca.m.id.startsWith("gti7_245");
+      const { zone, trait, rond, flanc, cr } = o, restylee = /^gti7_2(45|90)/.test(o.ca.m.id), piste = /^gti7_2(65|90)/.test(o.ca.m.id), FILET = filet(o.ca.m.id);
       // Calandre fine en nid d'abeille, optiques effilées qui tournent sur l'aile, filet rouge continu de l'une à l'autre.
       zone(-1, { face: [[-0.1, 0.632], [0.44, 0.632], [0.44, 0.706], [-0.1, 0.712]] }, M.PLASTIQUE, NOIR);
       const phare: Pt[] = [[0.40, 0.632], [0.52, 0.606], [0.72, 0.604], [1.0, 0.640], [1.0, 0.79], [0.80, 0.770], [0.50, 0.714], [0.40, 0.706]], cote: Pt[] = [[-0.1, 0.5], [0.30, 0.5], [0.36, 0.60], [0.47, 0.715], [0.455, 0.765], [-0.1, 0.80]];
@@ -141,7 +152,7 @@ export const COMPACTES: Record<string, Portrait> = {
       if (restylee) { // Optiques à diodes : deux crochets de jour ouverts vers le haut au lieu des lames obliques
         trait(-1, [[0.455, 0.660], [0.612, 0.660], [0.646, 0.728]], 0.011, M.PHARE, BLANC, cote); trait(-1, [[0.675, 0.660], [0.842, 0.660], [0.874, 0.762]], 0.011, M.PHARE, BLANC, cote);
       } else { trait(-1, [[0.60, 0.678], [0.655, 0.742]], 0.012, M.PHARE, BLANC, cote); trait(-1, [[0.815, 0.678], [0.870, 0.785]], 0.012, M.PHARE, BLANC, cote); }
-      trait(-1, [[-0.1, 0.652], [0.44, 0.652], [1.0, 0.655]], 0.014, M.LAQUE, 0xd91420, [[-0.1, 0.5], [0.25, 0.5], [0.25, 0.8], [-0.1, 0.8]]);
+      trait(-1, [[-0.1, 0.652], [0.44, 0.652], [1.0, 0.655]], 0.014, M.LAQUE, FILET, [[-0.1, 0.5], [0.25, 0.5], [0.25, 0.8], [-0.1, 0.8]]);
       // Bouclier : prise basse trapézoïdale, trois lames de chaque côté, lame noire en bas.
       zone(-1, { face: [[-0.1, 0.285], [0.42, 0.285], [0.50, 0.425], [-0.1, 0.425]] }, M.PLASTIQUE, NOIR);
       for (const y of [0.315, 0.350, 0.385]) trait(-1, [[-0.1, y], [0.47, y]], 0.006, M.PLASTIQUE, 0x33373e);
@@ -172,10 +183,13 @@ export const COMPACTES: Record<string, Portrait> = {
         flanc(-1, [[d - 0.098, 0.838], [d + 0.098, 0.842], [d + 0.094, 0.860], [d - 0.094, 0.856]], M.PEINTURE, o.ca.couleur);
       }
       flanc(-1, [[1.22, 0.02], [3.18, 0.02], [3.18, 0.205], [1.22, 0.205]], M.LAQUE, GRIS_NOIR);
-      flanc(-1, [[1.24, 0.742], [1.40, 0.750], [1.27, 0.764]], M.CHROME, CHROME); flanc(-1, [[1.255, 0.748], [1.34, 0.752], [1.27, 0.759]], M.LAQUE, 0xd91420);
+      // Séries de piste : bande noire en bas de portes, bouclier avant cerné de noir.
+      if (piste) { flanc(-1, [[1.24, 0.300], [3.14, 0.300], [3.02, 0.385], [1.24, 0.345]], M.LAQUE, NOIR); trait(-1, [[0.49, 0.262], [0.72, 0.262], [0.78, 0.462], [0.96, 0.470]], 0.016, M.LAQUE, NOIR); }
+      flanc(-1, [[1.24, 0.742], [1.40, 0.750], [1.27, 0.764]], M.CHROME, CHROME); flanc(-1, [[1.255, 0.748], [1.34, 0.752], [1.27, 0.759]], M.LAQUE, FILET);
     },
     pieces: (o) => {
-      o.visiere(3.79, 3.985, -0.045, 0.03, -0.02, M.PEINTURE, o.ca.couleur);
+      if (/^gti7_2(65|90)/.test(o.ca.m.id)) o.visiere(3.77, 4.09, -0.040, 0.036, -0.02, M.LAQUE, NOIR);
+      else o.visiere(3.79, 3.985, -0.045, 0.03, -0.02, M.PEINTURE, o.ca.couleur);
       o.sortie(0.56, 0.275, 0.040);
     },
   },
@@ -208,7 +222,8 @@ export const COMPACTES: Record<string, Portrait> = {
     },
     pieces: (o) => {
       o.visiere(3.84, 4.00, -0.040, 0.02, -0.02, M.PEINTURE, o.ca.couleur);
-      o.sortie(0.50, 0.235, 0.028);
+      if (o.ca.m.id === "tarn7_elec") o.trait(-1, [[-0.1, 0.652], [0.44, 0.652], [1.0, 0.655]], 0.012, M.LAQUE, 0x2f7bff, [[-0.1, 0.5], [0.25, 0.5], [0.25, 0.8], [-0.1, 0.8]]);
+      else o.sortie(0.50, 0.235, 0.028);
     },
   },
   tarn7x: {
@@ -382,5 +397,14 @@ export const COMPACTES: Record<string, Portrait> = {
       cr.plaque(1, 0.725, 0.26, 0.056, P.PC_AR);
     },
     pieces: (o) => { o.visiere(3.82, 4.05, -0.028, 0.032, -0.02, M.PEINTURE, o.ca.couleur); o.sortie(0.56, 0.262, 0.052, 0.04, 1.7); },
+  },
+};
+
+/** Breaks : le visage de la cinq portes, la caisse allongée. */
+for (const [id, base, sorties] of [["tarn7sw", "tarn7", [0.50]], ["tarn7xsw", "tarn7x", [0.62, 0.51]]] as const) COMPACTES[id] = {
+  ...COMPACTES[base], ...TARN7_BREAK,
+  pieces: (o) => {
+    o.visiere(4.17, 4.36, -0.040, 0.02, -0.02, M.PEINTURE, o.ca.couleur);
+    for (const x of sorties) o.sortie(x, sorties.length > 1 ? 0.265 : 0.235, sorties.length > 1 ? 0.040 : 0.028);
   },
 };

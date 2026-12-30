@@ -8,7 +8,8 @@ import { fondre } from "./motoFondue.ts";
 import { matiereMoto } from "./motoFormes.ts";
 import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
 import { Conducteur } from "./autoConducteur.ts";
-import { habitacle, type Habitacle } from "./autoHabitacle.ts";
+import { habitacle, type Habitacle, ZERO_PUISSANCE } from "./autoHabitacle.ts";
+import { crete } from "./voituresReglages.ts";
 import { FlammesEchappement } from "./flammes.ts";
 import { equipementDe } from "./livrees.ts";
 import { Gyrophares } from "./gyrophares.ts";
@@ -92,7 +93,7 @@ export class ModeleVoiture {
   private roues: { pivot: THREE.Group; roue: THREE.Mesh; x: number; z: number }[] = [];
   private feux: THREE.Mesh | null = null; private clignos: (THREE.Mesh | null)[] = [null, null];
   private conducteur: Conducteur; get occupants(): THREE.Object3D[] { return this.mannequin ? [this.conducteur.racine, this.mannequin] : [this.conducteur.racine]; }
-  private volantRepos = new THREE.Vector3(); private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = []; private numerique: CompteurNumerique | null = null;
+  private volantRepos = new THREE.Vector3(); private volant = new THREE.Group(); private aiguilles: THREE.Mesh[] = []; private jauge = 0; private numerique: CompteurNumerique | null = null;
   corpsMesh: THREE.Mesh;
   private get corps() { return this.corpsMesh; }
   private verre: THREE.Mesh | null = null; private optiques: THREE.Mesh | null = null;
@@ -154,24 +155,27 @@ export class ModeleVoiture {
     this.corpsGroupe.add(halo); this.halos.push(halo);
 
     // Roues aux positions physiques, ramenées à fleur d'aile (ou sous les garde-boues cycle pour une barquette).
-    const sportif = vis.signature !== "tarn7" && (f.freinAvant > 2000 || Boolean(f.appuiAero)), ancien = vis.carrosserie === "classique" || f.id === "heritage" || f.id === "kitsune_240" || f.id === "cantata";
+    const sportif = vis.signature !== "tarn7" && vis.signature !== "tarn7sw" && (f.freinAvant > 2000 || Boolean(f.appuiAero)), ancien = vis.carrosserie === "classique" || f.id === "heritage" || f.id === "kitsune_240" || f.id === "cantata";
     for (const r of v.roues) {
       const pivot = new THREE.Group(), cote = Math.sign(r.l) || 1, zr = -r.a - this.zMid;
       const large = t.pneu + (r.avant ? 0 : f.id === "arc_perf" ? 0.04 : ["supercar", "gt3rs", "muscle"].includes(vis.carrosserie) ? 0.03 : 0);
       const x = t.corps === "barquette"
         ? cote * (f.largeur / 2 - t.pneu * 0.5)
-        : (() => { const fleur = ca.carene.demi(zr) + t.evase * 0.8 - large / 2 - (["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(ca.m.id) ? 0.022 : 0.008); return cote * Math.min(fleur, Math.max(fleur - 0.035, Math.abs(r.l))); })();
+        : (() => { const fleur = ca.carene.demi(zr) + t.evase * 0.8 - large / 2 - (["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(ca.m.id) ? 0.022 : 0.008); 
+          // L'aile se referme au-dessus de la roue : le haut du pneu reste dessous, sans rentrer la roue de plus de 7 cm.
+          const pose = Math.min(fleur, Math.max(fleur - 0.035, Math.abs(r.l))), aile = ca.carene.flanc(zr, Math.min(f.rayonRoue * 2 + 0.05, ca.carene.haut(zr)));
+          return cote * (f.id === "kitsune" ? pose : Math.max(pose - 0.075, Math.min(pose, aile - large / 2))); })();
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
       roue.scale.x = cote;
-      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "estuaire", "belvedere", "versant", "plai", "4x4", "bronco68", "shizuku", "shizuku_r", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku"].includes(f.id), r.avant ? 1 : -1, vis.signature === "tarn7x" ? 0x17181b : undefined), OPAQUE, pivot, false);
+      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "estuaire", "belvedere", "versant", "plai", "4x4", "bronco68", "shizuku", "shizuku_r", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku"].includes(f.id), r.avant ? 1 : -1, vis.signature === "tarn7x" || vis.signature === "tarn7xsw" ? 0x17181b : undefined), OPAQUE, pivot, false);
       etrier.scale.x = cote; etrier.visible = f.id !== "bronco68"; // 1968 : pas d'étrier apparent
       this.roues.push({ pivot, roue, x, z: -r.a });
     }
 
     // Habitacle : visible aussi de dehors, à travers les vitres.
     const places = f.passagers !== undefined ? f.passagers + 1 : ["supercar", "gt3rs", "cabriolet"].includes(vis.carrosserie) ? 2 : 5;
-    const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7" || f.id === "citadine", meplat: vis.signature === "gti7" || vis.signature === "tarn7x" || Boolean(f.appuiAero), fin: 1 });
+    const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7" || f.id === "citadine", meplat: vis.signature === "gti7" || vis.signature === "tarn7x" || vis.signature === "tarn7xsw" || Boolean(f.appuiAero), fin: 1 });
     const fixe = maille(h.fixe, OPAQUE, this.corpsGroupe, false); fixe.userData.habitacle = true;
     const nuit = new THREE.Mesh(h.nuit, TABLEAU); this.corpsGroupe.add(nuit);
     this.interieur = [fixe, nuit];
@@ -384,7 +388,10 @@ export class ModeleVoiture {
       const angle = (x: number) => 3.93 - Math.min(1.02, Math.max(0, x)) * 4.71;
       if (this.numerique) this.numerique.suivre(v.tours, v.vitesse * 3.6, v.carburant / v.capaciteReservoir, performance.now() / 1000);
       else {
-      this.aiguilles[0].rotation.z = angle(v.tours / (this.echelles.tours || v.fiche.rupteur));
+      // Électrique : le premier cadran montre la puissance, sous le zéro quand la batterie se recharge.
+      const e = v.fiche.electrique ? v.energie : null;
+      if (e) { const x = Math.max(-0.2, Math.min(1, e.flux.batterie / (crete(v.fiche.couple) * 0.7355))); this.jauge += (x - this.jauge) * 0.15; this.aiguilles[0].rotation.z = angle(ZERO_PUISSANCE + this.jauge * (1 - ZERO_PUISSANCE)); }
+      else this.aiguilles[0].rotation.z = angle(v.tours / (this.echelles.tours || v.fiche.rupteur));
       this.aiguilles[1].rotation.z = angle((v.vitesse * 3.6) / this.echelles.vitesse);
       }
       if (this.suralim) this.suralim.rotation.z = angle(0.08 + v.pressionTurbo * 0.78);

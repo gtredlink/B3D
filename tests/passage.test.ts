@@ -15,6 +15,15 @@ test("passage de rapport : long et feutré sur un filet de gaz, court et plein �
     assert.ok(f(1, 0.95) > 1.6 * f(0.12, 0.35)); assert.ok(f(1, 0.95) > f(1, 0.6) && f(1, 0.6) > f(0.4, 0.6)); assert.ok(f(1, 1.02) <= 1); assert.equal(f(0.03, 0.9), 0);
   }
 });
+test("passage de rapport : rien à bas régime sur un filet, présent et long à mi-régime, bref et explosif en haut", () => {
+  const e = (g: number, r: number, moto = false) => { const x = synthetiserPassage(SR, auto(g, r, { moto }), suite(7)); return { c: crete(x), d: decrirePassage(auto(g, r, { moto })) }; };
+  for (const moto of [false, true]) {
+    const bas = e(0.12, 0.25, moto), mi = e(0.15, 0.5, moto), miFort = e(0.9, 0.5, moto), haut = e(1, 0.95, moto);
+    assert.ok(bas.c < 0.03, `bas ${bas.c}`); assert.ok(mi.c > 3 * bas.c && mi.c < 0.5 * haut.c, `mi ${mi.c}`);
+    assert.ok(miFort.c > 1.5 * mi.c && miFort.d.duree < 0.65 * mi.d.duree, "à mi-régime, la charge raccourcit et renforce");
+    assert.ok(haut.c > miFort.c && haut.d.duree < miFort.d.duree && haut.d.explosif > 0.8 && mi.d.explosif < 0.05);
+  }
+});
 test("passage de rapport : son d'origine, grave et sans claquement sec, quel que soit le moteur", () => {
   for (const moto of [false, true]) for (const cylindres of [1, 2, 3, 4, 6, 8, 10, 12]) for (const [g, r] of [[0.12, 0.4], [0.5, 0.6], [1, 0.95]]) {
     const p = auto(g, r, { moto, cylindres, tours: r * (moto ? 11000 : 7500) }), x = synthetiserPassage(SR, p, suite(11)), d = decrirePassage(p);

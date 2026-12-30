@@ -19,7 +19,7 @@ export interface VisuelVoiture {
   bandes?: number;
   aileron?: boolean;
   /** Silhouette et signature lumineuse particulières, dessinées par modeleVoiture.ts. */
-  signature?: "gti7" | "tarn7" | "tarn7x" | "s16" | "mx" | "swift";
+  signature?: "gti7" | "tarn7" | "tarn7x" | "tarn7sw" | "tarn7xsw" | "s16" | "mx" | "swift";
   /** Livrée de service posée à l'atelier (voir livrees.ts). */
   service?: Service;
   /** Lumineux de toit et filets de portière. */
@@ -146,7 +146,7 @@ export const CITADINE: FicheVoiture = {
 
 /** 2. Châssis de référence des tractions : sert de base aux modèles dérivés et aux tests, n'est plus au catalogue (l'id "gti" y désigne la Braise R). */
 export const GTI: FicheVoiture = {
-  id: "gti", nom: "Tarn X 320", categorie: "Compacte", architecture: "4 cyl Turbo • Traction DGL",
+  id: "gti", nom: "Tarn 8 X 320", categorie: "Compacte", architecture: "4 cyl Turbo • Traction DGL",
   description: "Traction survoltée à autobloquant mécanique. Double embrayage qui claque et pète à chaque montée de rapport.",
   doubleEmbrayage: true,
   typeSon: "i4", freinMoteur: 1.0,

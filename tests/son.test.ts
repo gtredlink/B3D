@@ -140,11 +140,11 @@ test("voix : le nombre d'allumages suit l'architecture annoncée, et aucun véhi
     assert.equal(Boolean(p.electrique), v.type === "elec", f.nom);
     if (/diesel/i.test(f.architecture)) assert.equal(p.pop, 0, `${f.nom} : un diesel ne pétarade pas`);
     if ("turbo" in f && f.turbo) assert.match(f.architecture, /turbo/i, f.nom);
-    return { nom: `${genre} ${f.nom}`, cle: `${genre}${p.angles.join()}${Boolean(p.electrique)}`, x: p.electrique ? [p.elecFreq!] : [p.freqDebut, p.freqPot, p.decay, p.barkHz, p.cutoffMax] };
+    return { nom: `${genre} ${f.nom}`, famille: "famille" in f ? f.famille?.nom : undefined, cle: `${genre}${p.angles.join()}${Boolean(p.electrique)}`, x: p.electrique ? [p.elecFreq!] : [p.freqDebut, p.freqPot, p.decay, p.barkHz, p.cutoffMax] };
   });
   for (let i = 0; i < traits.length; i++) for (let k = 0; k < i; k++) {
     const a = traits[i], b = traits[k];
-    if (a.cle !== b.cle) continue;
+    if (a.cle !== b.cle || (a.famille && a.famille === b.famille)) continue; // même moteur, autre boîte ou autre caisse
     const ecart = Math.max(...a.x.map((v, n) => Math.abs(Math.log(v / b.x[n]))));
     assert.ok(ecart > 0.025, `${a.nom} et ${b.nom} : même voix (${(ecart * 100).toFixed(1)} %)`);
   }

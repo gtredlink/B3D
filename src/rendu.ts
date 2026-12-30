@@ -1,12 +1,16 @@
 /** Rendu 3D HD natif : antialiasing, ombres douces PCF et tone mapping ACES Filmic. */
 import * as THREE from "three";
 
-export type Qualite = "fluide" | "hd" | "ultra";
+export type Qualite = "fluide" | "moyen" | "hd" | "ultra";
+/** Finesse au plus : pixels calculés par point d'écran. */
+const FINESSE: Record<Qualite, number> = { fluide: 0.85, moyen: 1.15, hd: 1.5, ultra: 2 };
 export type Style = Qualite;
 
 export class Rendu {
   gl: THREE.WebGLRenderer;
   style: Qualite = "hd";
+  /** Part de cette finesse gardée pour tenir 60 images par seconde (`finesse.ts`). */
+  part = 1;
   largeur = 1280;
   hauteur = 720;
 
@@ -32,8 +36,7 @@ export class Rendu {
   }
 
   ajuster() {
-    const dpr = devicePixelRatio || 1;
-    const ratio = this.style === "fluide" ? Math.min(dpr, 0.85) : this.style === "hd" ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
+    const ratio = Math.min(devicePixelRatio || 1, FINESSE[this.style]) * this.part;
     this.gl.setPixelRatio(ratio);
     this.gl.setSize(innerWidth, innerHeight, true);
     this.largeur = Math.round(innerWidth * ratio);

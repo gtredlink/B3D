@@ -275,7 +275,7 @@ export function assemblerSecours(m: Mesures, couleur: number, o: Options): Caiss
   const p = eq.poste; p.zOeil += dz; p.zPlanche += dz; p.fond += dz; p.baie += dz; eq.lance[2] += dz; for (const g of eq.gyros) g.z += dz;
   const t = tracer(m); Object.assign(t, { pneu: PNEUS_LOURDS[m.id], jante: "tole", evase: 0, corps: "fourgon", garde: p.plancher - 0.07 });
   const c = coter(m, t), zAv = -m.emp / 2 - NEZ_LOURDS[m.id]; Object.assign(c, { zAv, zAr: zAv + m.L, zBaie: p.baie, zHaut: p.zOeil - 0.3, zSommet: p.zOeil });
-  const carene = { demi: () => m.l / 2, haut: () => p.yPlanche, surDessus: (z: number, x: number, v: THREE.Vector3) => v.set(x, p.toit + 0.05, z) } as unknown as Carene;
+  const carene = { demi: () => m.l / 2, flanc: () => m.l / 2, haut: () => p.yPlanche, surDessus: (z: number, x: number, v: THREE.Vector3) => v.set(x, p.toit + 0.05, z) } as unknown as Carene;
   return { so, carene, t, c, m, couleur, zPorte: p.zPlanche, zMontant: p.fond, zPorteAr: p.fond, o, secours: eq };
 }
 

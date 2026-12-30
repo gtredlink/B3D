@@ -85,7 +85,7 @@ export class Moto implements Vehicule {
 
   private derAv = 0; private derAr = 0;
   private glisAv = 0; private glisAr = 0;
-  private coupure = 0;
+  private coupure = 0; private descend = false;
   private attente = 0;
   private mou = 0; private motte = 0; // terrain meuble sous les roues (0 à 1), distance parcourue dessus
   private modAbsAv = 1; private modAbsAr = 1; private modTc = 1;
@@ -222,7 +222,7 @@ export class Moto implements Vehicule {
     if (r < 1 || r > this.fiche.rapports.length) return;
     if (sens < 0 && this.roueAr * this.demult(r) * RPM > this.fiche.rupteur * 1.02) return;
     this.rapport = r;
-    this.coupure = (sens > 0 ? 0.09 : 0.14) + this.ennuis.passage;
+    this.coupure = (sens > 0 ? 0.09 : 0.14) + this.ennuis.passage; this.descend = sens < 0;
   }
 
   tomber(raison: string) {
@@ -630,14 +630,25 @@ export class Moto implements Vehicule {
     if (this.coupure > 0 || this.rapport === 0) prise = 0;
     const ecart = this.moteur - entree;
     // Embrayage anti-dribble et contrôle du frein moteur : au rétrogradage ou au lever de pied, le moteur ne bloque pas la roue arrière délestée.
+    let relache = 0;
     const retard = Math.max(-this.glisAr, (this.u - this.roueAr * f.rayonArriere) / Math.max(this.u, 3));
-    if ((this.abs || this.aides.origine) && this.u > 1.5 && ecart < 0 && !this.burn) prise *= 1 - 0.98 * (cmd.freinAvant + cmd.freinArriere > 0.05 ? lisse(0.03, 0.1, retard) : lisse(0.008, 0.035, retard)); // freins lâchés : la roue reprend sa vitesse aussitôt
+    if ((this.abs || this.aides.origine) && this.u > 1.5 && (ecart < 0 || cmd.gaz < 0.05) && !this.burn) relache = cmd.freinAvant + cmd.freinArriere > 0.05 ? lisse(0.03, 0.1, retard) : lisse(0.008, 0.035, retard); // freins lâchés : la roue reprend sa vitesse aussitôt
+    prise *= 1 - 0.98 * relache;
     // Couple qui annule l'écart en deux pas : embrayage réellement collé, sans oscillation.
     const colle = 0.5 / dt / (1 / f.inertieMoteur + (demult * demult) / f.inertieRoueArriere);
     const embr = borne(ecart * colle, -f.coupleEmbrayage * prise, f.coupleEmbrayage * prise);
     this.moteur = Math.max(0, this.moteur + ((coupleMoteur - embr) / f.inertieMoteur) * dt);
     // Montée de rapport : la coupure d'allumage cale le moteur sur le rapport suivant. Sans elle, son volant ferait patiner la roue et réveillerait l'antipatinage.
-    if (this.coupure > 0 && ecart > 0 && this.rapport > 1 && !vide) this.moteur -= ecart * Math.min(1, dt / 0.025);
+    if (this.coupure > 0 && !this.descend && ecart > 0 && this.rapport > 1 && !vide) this.moteur -= ecart * Math.min(1, dt / 0.025);
+
+    // Rétrogradage : le pilote (ou le calculateur) donne un coup de gaz qui amène le moteur au régime du rapport inférieur. Sans lui, il retombait débrayé et la roue devait le relancer.
+    if (this.aides.embrayageAuto && !f.electrique && !vide && this.rapport > 0) {
+      // Roue arrière qui bloque : le régime tenu est celui de l'allure, pas celui de la roue arrêtée.
+      const allure = 0.94 * Math.max(entree, (this.u / f.rayonArriere) * demult), tient = relache > 0.02 && allure * RPM > f.ralenti && allure * RPM < f.rupteur;
+      // L'anti-dribble laisse patiner l'embrayage, il ne débraye pas : un filet de gaz garde le moteur dans les tours pendant que la roue délestée se rétablit.
+      if (tient) this.moteur += Math.max(0, allure - this.moteur) * Math.min(1, dt / 0.03);
+      else if (this.coupure > 0 && this.descend && entree * RPM > f.ralenti) this.moteur += (entree - this.moteur) * Math.min(1, dt / 0.035);
+    }
 
     // Freins, avec antiblocage éventuel
     const [mordAv, mordAr] = this.mordant;

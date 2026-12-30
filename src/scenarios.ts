@@ -7,9 +7,9 @@ import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
 /** Ce que la médaille récompense. */
-export type Mesure = "temps" | "confort" | "etat" | "reste" | "frolements" | "pointe";
+export type Mesure = "temps" | "confort" | "etat" | "reste" | "frolements" | "pointe" | "allure";
 export interface Scenario {
-  id: string; nom: string; genre: "moto" | "voiture"; vehicule: string;
+  id: string; categorie: Categorie; nom: string; genre: "moto" | "voiture"; vehicule: string;
   /** Une phrase : quoi faire, et ce qui compte. */
   but: string;
   mesure: Mesure;
@@ -26,26 +26,53 @@ export interface Scenario {
   carburant?: number; conso?: number;
   /** Charge à bord, kg. */
   charge?: number;
+  /** Vitesse à tenir (km/h), à `TOLERANCE_ALLURE` près. */
+  cible?: number;
 }
 
 export const MONDE_SCENARIOS = "azur";
+/** Rubriques de la liste des épreuves, dans l'ordre d'affichage. */
+export const CATEGORIES = {
+  chrono: { nom: "Contre la montre", aide: "Aller vite sur route, proprement." },
+  terre: { nom: "Terre et gravier", aide: "Doser la glisse, route fermée." },
+  douceur: { nom: "Conduite douce", aide: "Arriver sans secousse ni rayure." },
+  energie: { nom: "Économie", aide: "Consommer le moins possible." },
+  charge: { nom: "Lourdement chargé", aide: "Anticiper avec du poids à bord." },
+  sangfroid: { nom: "Sang-froid", aide: "Autoroute et circulation." },
+} as const;
+export type Categorie = keyof typeof CATEGORIES;
+/** Rangés par catégorie : « Suivante » passe au épreuve d’après. */
 export const SCENARIOS: readonly Scenario[] = [
-  { id: "pli", nom: "Pli urgent", genre: "moto", vehicule: "mesange_mt", but: "Portez le pli de Port-Azur au relais Roc-Rouge le plus vite possible, dans la circulation.", mesure: "temps", de: "Port-Azur (Centre)", vers: "rel-canyon", circulation: "normale", paliers: [1.9, 1.55, 1.28] },
-  { id: "verre", nom: "Colis en verre", genre: "voiture", vehicule: "facteur", but: "Livrez au port sans freiner sec ni prendre les virages trop fort : seule compte la casse.", mesure: "confort", de: "rel-ville", vers: "rel-port", arret: true, circulation: "legere", paliers: [50, 75, 92] },
-  { id: "col", nom: "Descente du col", genre: "voiture", vehicule: "berlinette", but: "Du refuge au bas des lacets, route fermée. Le chrono décide.", mesure: "temps", de: "rel-col", vers: "Col des Cimes", circulation: "aucune", paliers: [1.6, 1.32, 1.12] },
-  { id: "pointe", nom: "Pointe sur l'A1", genre: "voiture", vehicule: "supercar", but: "Une minute pour atteindre la plus haute vitesse possible sur l'autoroute.", mesure: "pointe", de: "Ligne droite A1", circulation: "legere", duree: 60, paliers: [240, 280, 310] },
-  { id: "taxi", nom: "Client pressé", genre: "voiture", vehicule: "taxi_diesel", but: "Déposez le client à l'Autodrome sans le secouer. Il supporte mal les à-coups.", mesure: "confort", de: "Port-Azur (Centre)", vers: "lieu-autodrome", arret: true, circulation: "normale", paliers: [55, 78, 93] },
-  { id: "terre", nom: "Coupe en forêt", genre: "voiture", vehicule: "groupeb", but: "Terre et gravier jusqu'à la scierie, route fermée. Laissez glisser, mais avancez.", mesure: "temps", de: "Piste 4×4 / Trail", vers: "rel-foret", circulation: "aucune", paliers: [1.6, 1.3, 1.1] },
-  { id: "reserve", nom: "Sur la réserve", genre: "voiture", vehicule: "muscle_v8", but: "Le V8 a soif et le réservoir est presque vide. Arrivez au phare avec le plus de carburant possible.", mesure: "reste", de: "rel-ville", vers: "rel-phare", circulation: "legere", carburant: 0.08, conso: 6.3, paliers: [0.1, 15, 28] },
-  { id: "froler", nom: "À un cheveu", genre: "moto", vehicule: "sportive", but: "Deux minutes pour frôler le plus de véhicules possible, vite et sans les toucher.", mesure: "frolements", de: "Ligne droite A1", circulation: "dense", duree: 120, paliers: [3, 7, 12] },
-  { id: "neuve", nom: "Zéro rayure", genre: "voiture", vehicule: "absolue", but: "Convoyez cette voiture neuve à travers une circulation très dense. Chaque choc compte.", mesure: "etat", de: "Autodrome (Circuit)", vers: "rel-ville", arret: true, circulation: "ultra", paliers: [85, 95, 100] },
-  { id: "glaciers", nom: "Ravitaillement des glaciers", genre: "voiture", vehicule: "mulet", but: "600 kg dans la benne et tout en montée. Gardez votre élan.", mesure: "temps", de: "rel-belv", vers: "rel-col", arret: true, circulation: "legere", charge: 600, paliers: [1.85, 1.55, 1.3] },
+  { id: "pli", categorie: "chrono", nom: "Pli urgent", genre: "moto", vehicule: "mesange_mt", but: "Portez le pli de Port-Azur au relais Roc-Rouge le plus vite possible, dans la circulation.", mesure: "temps", de: "Port-Azur (Centre)", vers: "rel-canyon", circulation: "normale", paliers: [1.9, 1.55, 1.28] },
+  { id: "col", categorie: "chrono", nom: "Descente du col", genre: "voiture", vehicule: "berlinette", but: "Du refuge au bas des lacets, route fermée. Le chrono décide.", mesure: "temps", de: "rel-col", vers: "Col des Cimes", circulation: "aucune", paliers: [1.6, 1.32, 1.12] },
+  { id: "corniche", categorie: "chrono", nom: "La Corniche à ciel ouvert", genre: "voiture", vehicule: "sorano2000", but: "Longez la côte jusqu'au belvédère. Le moteur ne vit qu'en haut du compte-tours.", mesure: "temps", de: "Grande Corniche de l'Est", vers: "rel-corniche", circulation: "legere", paliers: [1.75, 1.42, 1.2] },
+  { id: "nord", categorie: "chrono", nom: "Montée du col du Nord", genre: "moto", vehicule: "roadster", but: "Du pied du col au chalet, route fermée. Freinez droit, relancez tôt.", mesure: "temps", de: "Col du Nord", vers: "rel-colnord", circulation: "aucune", paliers: [1.6, 1.32, 1.14] },
+  { id: "aiguilles", categorie: "chrono", nom: "Col des Aiguilles", genre: "voiture", vehicule: "isar23", but: "Montagne étroite et route fermée, avec une propulsion des années 80. La finesse paie plus que la puissance.", mesure: "temps", de: "Col des Aiguilles", vers: "rel-aiguilles", circulation: "aucune", paliers: [1.6, 1.32, 1.14] },
+  { id: "terre", categorie: "terre", nom: "Coupe en forêt", genre: "voiture", vehicule: "groupeb", but: "Terre et gravier jusqu'à la scierie, route fermée. Laissez glisser, mais avancez.", mesure: "temps", de: "Piste 4×4 / Trail", vers: "rel-foret", circulation: "aucune", paliers: [1.6, 1.3, 1.1] },
+  { id: "vergers", categorie: "terre", nom: "Spéciale des Vergers", genre: "voiture", vehicule: "rallye", but: "Quatre roues motrices et du gravier entre les vergers et le lac, route fermée.", mesure: "temps", de: "Spéciale des Vergers", vers: "rel-lac", circulation: "aucune", paliers: [1.65, 1.35, 1.15] },
+  { id: "coteaux", categorie: "terre", nom: "Spéciale des Coteaux", genre: "voiture", vehicule: "saetta", but: "Une longue spéciale entre les bois et les vignes. Tenez le rythme sans sortir.", mesure: "temps", de: "Spéciale des Coteaux", vers: "lieu-coteaux", circulation: "aucune", paliers: [1.65, 1.35, 1.15] },
+  { id: "verre", categorie: "douceur", nom: "Colis en verre", genre: "voiture", vehicule: "facteur", but: "Livrez au port sans freiner sec ni prendre les virages trop fort : seule compte la casse.", mesure: "confort", de: "rel-ville", vers: "rel-port", arret: true, circulation: "legere", paliers: [50, 75, 92] },
+  { id: "taxi", categorie: "douceur", nom: "Client pressé", genre: "voiture", vehicule: "taxi_diesel", but: "Déposez le client à l'Autodrome sans le secouer. Il supporte mal les à-coups.", mesure: "confort", de: "Port-Azur (Centre)", vers: "lieu-autodrome", arret: true, circulation: "normale", paliers: [55, 78, 93] },
+  { id: "gateau", categorie: "douceur", nom: "La pièce montée", genre: "voiture", vehicule: "pastille", but: "Le mariage attend à Port-Galet. Trois étages de crème sur la banquette : tout en souplesse.", mesure: "confort", de: "rel-belrive", vers: "rel-galet", arret: true, circulation: "legere", paliers: [50, 75, 92] },
+  { id: "neuve", categorie: "douceur", nom: "Zéro rayure", genre: "voiture", vehicule: "absolue", but: "Convoyez cette voiture neuve à travers une circulation très dense. Chaque choc compte.", mesure: "etat", de: "Autodrome (Circuit)", vers: "rel-ville", arret: true, circulation: "ultra", paliers: [85, 95, 100] },
+  { id: "collection", categorie: "douceur", nom: "Pièce de collection", genre: "voiture", vehicule: "cantata", but: "Ramenez cette ancienne du lac à Saint-Clair. Elle vaut une fortune et freine comme à son époque.", mesure: "etat", de: "Lac Bleu", vers: "rel-stclair", arret: true, circulation: "normale", paliers: [85, 95, 100] },
+  { id: "reserve", categorie: "energie", nom: "Sur la réserve", genre: "voiture", vehicule: "muscle_v8", but: "Le V8 a soif et le réservoir est presque vide. Arrivez au phare avec le plus de carburant possible.", mesure: "reste", de: "rel-ville", vers: "rel-phare", circulation: "legere", carburant: 0.08, conso: 6.3, paliers: [0.1, 15, 28] },
+  { id: "sobre", categorie: "energie", nom: "Trois gouttes", genre: "voiture", vehicule: "kotori", but: "Une hybride et un fond de réservoir. Anticipez, laissez rouler, et gardez-en le plus possible.", mesure: "reste", de: "rel-belrive", vers: "rel-ble", circulation: "legere", carburant: 0.05, conso: 9.5, paliers: [5, 20, 32] },
+  { id: "batterie", categorie: "energie", nom: "Dernière barre", genre: "voiture", vehicule: "tarn7_elec", but: "La batterie est presque vide au milieu des salines. Lever le pied tôt la recharge un peu.", mesure: "reste", de: "Levée des Salines", vers: "rel-mulons", circulation: "legere", carburant: 0.1, conso: 5.5, paliers: [5, 20, 32] },
+  { id: "glaciers", categorie: "charge", nom: "Ravitaillement des glaciers", genre: "voiture", vehicule: "mulet", but: "600 kg dans la benne et tout en montée. Gardez votre élan.", mesure: "temps", de: "rel-belv", vers: "rel-col", arret: true, circulation: "legere", charge: 600, paliers: [1.85, 1.55, 1.3] },
+  { id: "vendange", categorie: "charge", nom: "Retour de vendange", genre: "voiture", vehicule: "atelier", but: "700 kg de caisses à rapporter à Belrive. Freinez tôt : le fourgon pousse.", mesure: "temps", de: "rel-vigne", vers: "rel-belrive", arret: true, circulation: "normale", charge: 700, paliers: [2.1, 1.75, 1.45] },
+  { id: "vents", categorie: "charge", nom: "Descente chargée", genre: "voiture", vehicule: "musette", but: "350 kg à bord d'une vieille fourgonnette, du col à Montorage. Le chargement ne doit pas bouger.", mesure: "confort", de: "Col des Vents", vers: "rel-montorage", arret: true, circulation: "legere", charge: 350, paliers: [50, 75, 92] },
+  { id: "pointe", categorie: "sangfroid", nom: "Pointe sur l'A1", genre: "voiture", vehicule: "supercar", but: "Une minute pour atteindre la plus haute vitesse possible sur l'autoroute.", mesure: "pointe", de: "Ligne droite A1", circulation: "legere", duree: 60, paliers: [240, 280, 310] },
+  { id: "allure", categorie: "sangfroid", nom: "110, pas un de plus", genre: "voiture", vehicule: "griffe19", but: "Une minute et demie à 110 km/h sur l'autoroute, sans régulateur, dans la circulation.", mesure: "allure", cible: 110, de: "Ligne droite A1", circulation: "normale", duree: 90, paliers: [55, 75, 90] },
+  { id: "froler", categorie: "sangfroid", nom: "À un cheveu", genre: "moto", vehicule: "sportive", but: "Deux minutes pour frôler le plus de véhicules possible, vite et sans les toucher.", mesure: "frolements", de: "Ligne droite A1", circulation: "dense", duree: 120, paliers: [3, 7, 12] },
 ];
 
 export const NOMS_MEDAILLES = ["Aucune médaille", "Bronze", "Argent", "Or"] as const;
 /** Prime de chaque palier, avant le coefficient de difficulté. L'or verse aussi les paliers inférieurs jamais obtenus. */
 export const PRIMES_MEDAILLES = [0, 400, 700, 1200] as const;
 export const COMPTE_A_REBOURS = 3;
+/** Écart admis autour de l'allure demandée (km/h), et temps laissé pour l'atteindre (s). */
+export const TOLERANCE_ALLURE = 5, MISE_EN_VITESSE = 15;
 const RAYON_ARRIVEE = 14, RAYON_ARRET = 8, VITESSE_ARRET = 2.2;
 
 export interface Lieu { nom: string; x: number; z: number }
@@ -90,6 +117,7 @@ export class Epreuve {
   /** Au-delà, l'épreuve est perdue. */
   readonly limite: number;
   attente = COMPTE_A_REBOURS; temps = 0; confort = 100; frolements = 0; pointe = 0;
+  private tenu = 0;
   resultat: Resultat | null = null;
   private releve: Releve | null = null;
 
@@ -111,6 +139,7 @@ export class Epreuve {
       case "reste": return r && this.s.carburant ? (100 * r.carburant) / this.s.carburant : 100;
       case "frolements": return this.frolements;
       case "pointe": return this.pointe * 3.6;
+      case "allure": return this.temps > MISE_EN_VITESSE ? (100 * this.tenu) / (this.temps - MISE_EN_VITESSE) : 100;
     }
   }
   get valeur() { return this.mesurer(); }
@@ -131,8 +160,9 @@ export class Epreuve {
     this.releve = r; this.temps += dt;
     this.confort = Math.max(0, this.confort - Math.max(0, Math.min(r.acceleration, 14) - SEUIL_CONFORT) * 2.4 * dt);
     this.pointe = Math.max(this.pointe, r.vitesse);
+    if (this.s.cible && this.temps > MISE_EN_VITESSE && Math.abs(r.vitesse * 3.6 - this.s.cible) <= TOLERANCE_ALLURE) this.tenu += Math.min(dt, this.temps - MISE_EN_VITESSE);
     const finir = (raison: string, compte = true) => { const v = this.mesurer(); this.resultat = { medaille: compte ? this.medaille(v) : 0, valeur: v, raison }; return true; };
-    if (this.s.mesure === "reste" && r.carburant < 0.0005) return finir("Panne sèche", false);
+    if (this.s.mesure === "reste" && r.carburant < 0.0005) return finir(this.s.id === "batterie" ? "Batterie vide" : "Panne sèche", false);
     if (this.s.mesure === "confort" && this.confort <= 0) return finir(this.s.id === "taxi" ? "Le client est descendu" : "Tout est cassé", false);
     if (this.arrivee) {
       const d = Math.hypot(r.x - this.arrivee.x, r.z - this.arrivee.z);
@@ -150,7 +180,7 @@ export function texteMesure(m: Mesure, x: number): string {
   if (m === "temps") return `${Math.floor(x / 60)}:${(x % 60).toFixed(1).padStart(4, "0").replace(".", ",")}`;
   if (m === "frolements") return `${Math.round(x)} frôlement${x >= 2 ? "s" : ""}`;
   if (m === "pointe") return `${Math.round(x)} km/h`;
-  return `${m === "confort" ? "intact à" : m === "etat" ? "état" : "reste"} ${Math.floor(x + 1e-6)} %`;
+  return `${m === "confort" ? "intact à" : m === "etat" ? "état" : m === "allure" ? "allure tenue" : "reste"} ${Math.floor(x + 1e-6)} %`;
 }
 /** Seuil à atteindre, sans décimale : « 2:10 », « 92 % », « 12 ». */
 export function texteSeuil(m: Mesure, x: number): string {

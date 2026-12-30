@@ -70,7 +70,7 @@ function plant(c: Culture): THREE.BufferGeometry | null {
   return a.geometrie();
 }
 /** Rayon où les plants sont dessinés (m) par qualité : en ultra, une parcelle entière est plantée avant qu'on y arrive. Les arbres se voient de plus loin ; passé `plein`, un plant sur deux. */
-const RAYON: Record<Niveau, { bas: number; haut: number; arbre: number; plein: number }> = { fluide: { bas: 32, haut: 50, arbre: 170, plein: 99 }, hd: { bas: 85, haut: 130, arbre: 360, plein: 48 }, ultra: { bas: 190, haut: 260, arbre: 560, plein: 80 } };
+const RAYON: Record<Niveau, { bas: number; haut: number; arbre: number; plein: number }> = { fluide: { bas: 32, haut: 50, arbre: 170, plein: 99 }, moyen: { bas: 55, haut: 85, arbre: 260, plein: 60 }, hd: { bas: 85, haut: 130, arbre: 360, plein: 48 }, ultra: { bas: 190, haut: 260, arbre: 560, plein: 80 } };
 const PLACES = 9000;
 const pasDe = (R: number) => Math.max(5, R * 0.055);
 const rayonDe = (c: Culture, n: Niveau) => { const R = RAYON[n]; return CULTURES[c].arbre ? R.arbre : c === "vigne" ? R.haut : R.bas; };

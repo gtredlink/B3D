@@ -1,3 +1,4 @@
+import { KLAXON_COINCE } from "../src/trafic.ts";
 import { coteDe } from "../src/marche.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -187,4 +188,15 @@ test("circulation : hybrides courantes, et surtout parmi les taxis", () => {
 test("on croise surtout des modèles courants : les exclusifs restent très rares", () => {
   const S = TYPES.reduce((s, g) => s + g.part, 0), part = (f: (p: number) => boolean) => TYPES.reduce((s, g) => { const v = g.fiche && !g.deux && VOITURES.find((q) => q.id === g.fiche); return s + (v && f(coteDe("voiture", v.id)?.neuf ?? coteDe("voiture", v.id)?.moyen ?? prixVehicule(v)) ? g.part : 0); }, 0) / S;
   assert.ok(part((p) => p > 90e3) < 0.012, `${(100 * part((p) => p > 90e3)).toFixed(2)} % de plus de 90 000 €`); assert.ok(part((p) => p < 45e3) > 0.72, `${(100 * part((p) => p < 45e3)).toFixed(0)} % de courantes`);
+});
+
+test("accident : un avertisseur coincé finit par se taire, trente secondes au plus", () => {
+  const carte = construireCarteMonde(genererMonde(7, "blocage", "essai"), () => false), durees: number[] = [];
+  for (let k = 0; k < 12; k++) {
+    const t = new TraficReseau(carte.routes) as unknown as TraficReseau & { alea(): number }, j = { x: 0, z: 0, cap: 0, vitesse: 0, u: 0, v: 0, y: 0, gabarit: { demiLargeur: 0.9, demiLongueur: 2.1 }, genre: "voiture" } as unknown as Voiture;
+    t.regler(1, 0, 0); for (let n = 0; n < k; n++) t.alea();
+    const o = t.usagers[0]; Object.assign(o, { x: 20, z: 20, vx: 0, vz: 0, vit: 0, libre: 0, klaxon: 0.35 }); t.liberer(o); o.epave = 200;
+    let d = 0; while (o.klaxon > 0 && d < 60) { t.pas(0.05, j); d += 0.05; } durees.push(d);
+  }
+  assert.ok(Math.max(...durees) <= KLAXON_COINCE + 0.1, durees.join(" ")); assert.ok(durees.some((d) => d < 1) && durees.some((d) => d > 3), durees.join(" "));
 });

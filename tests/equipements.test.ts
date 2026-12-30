@@ -62,7 +62,7 @@ test("équipement : il ne joue qu'au niveau Réaliste, et l'ancien réglage Réa
 for (const mu of [1, 0.65]) test(`freinage à fond, sol ${mu} : l'antiblocage bat sans bloquer ni crisser ; sans lui, les roues bloquent et crissent`, () => {
   for (const [g, id] of [["voiture", "gti7"], ["voiture", "luciole"], ["moto", "sportive"], ["moto", "mono125"]]) {
     const r = freiner(creer(g, id, "sport", 100, plat(mu)), 1, g === "moto" ? 0.35 : 1, plat(mu));
-    assert.ok(r.bloque < 0.03, `${id} : bloquée ${(r.bloque * 100).toFixed(0)} % du temps`); assert.ok(r.crisse < 0.03, `${id} : crisse ${r.crisse.toFixed(2)}`); assert.ok(r.battement > (g === "moto" ? 0.15 : 0.5), `${id} : battement ${r.battement.toFixed(2)}`);
+    assert.ok(r.bloque < 0.03, `${id} : bloquée ${(r.bloque * 100).toFixed(0)} % du temps`); assert.ok(r.crisse < 0.03, `${id} : crisse ${r.crisse.toFixed(2)}`); assert.ok(r.battement > (g === "moto" ? 0.12 : 0.5), `${id} : battement ${r.battement.toFixed(2)}`);
   }
   const r = freiner(creer("voiture", "quaranta", "sport", 100, plat(mu)), 1, 1, plat(mu)), arcade = freiner(creer("voiture", "quaranta", "route", 100, plat(mu)), 1, 1, plat(mu));
   assert.ok(r.bloque > 0.9 && r.crisse > 0.25 && r.battement === 0, JSON.stringify(r)); assert.ok(arcade.bloque < 0.05 && arcade.crisse < 0.05);

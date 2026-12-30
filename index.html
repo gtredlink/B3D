@@ -145,6 +145,7 @@
       <div id="liv-taxis" class="liv-liste liv-grille" hidden></div>
       <div id="liv-bus" class="liv-liste liv-grille" hidden></div>
       <div id="liv-secours" class="liv-liste liv-grille" hidden></div>
+      <div id="liv-defis" hidden></div>
     </div>
   </div>
   <div id="showroom" role="dialog" aria-label="Choix du véhicule" hidden>
@@ -221,7 +222,7 @@
         <button id="rouler" class="principal">Rouler</button>
         <button id="epreuve-recommencer" type="button" hidden>Recommencer l'épreuve</button>
         <button id="epreuve-quitter" type="button" hidden>Quitter l'épreuve</button>
-        <button id="ouvrir-livraisons-menu" type="button" class="btn-liv-menu">Missions : colis, taxi, bus, secours (L)</button>
+        <button id="ouvrir-livraisons-menu" type="button" class="btn-liv-menu">Missions : colis, taxi, bus, secours, épreuves (L)</button>
         <button id="ouvrir-garage-menu" type="button" class="btn-garage-menu">Atelier &amp; Tuning</button>
         <button id="plein-menu" type="button">Plein écran</button>
         <button id="plein-paysage" type="button" hidden>Plein écran paysage</button>
@@ -235,7 +236,7 @@
         </div>
         <div>
           <h2>Épreuves</h2><p id="epreuves-info" class="info-discret"></p>
-          <div id="epreuves" class="epreuves"></div>
+          <div class="choix"><button id="ouvrir-defis" type="button">Voir les épreuves</button></div>
         </div>
       </div>
       <div class="colonnes" id="onglet-monde" role="tabpanel" hidden>

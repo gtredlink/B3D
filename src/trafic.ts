@@ -199,6 +199,8 @@ const VITESSES = ([1, -1] as const).map((sens) => {
 });
 
 /** Klaxon : attente avant le premier coup, repos d'un même conducteur, et silence imposé à tous entre deux coups (s). */
+/** Avertisseur resté coincé après un choc : durée la plus longue, puis il se tait (s). */
+export const KLAXON_COINCE = 30;
 const PATIENCE_KLAXON = 7, REPOS_KLAXON = 30, SILENCE_KLAXON = 12;
 
 export const EPAVE_MAX = 120, dureeEpave = (t: number) => 60 + 60 * t;
@@ -721,6 +723,7 @@ export class TraficReseau {
 
   /** Aucune place près du joueur : l'usager attend hors du monde, sans rien coûter. */
   private endormir(o: Usager, st: EtatReseau) {
+    o.klaxon = 0;
     o.x = LIMBES + this.usagers.indexOf(o) * 60; o.z = LIMBES; o.vit = o.vx = o.vz = 0;
     st.sommeil = 0.8 + this.alea() * 0.6;
   }
@@ -839,6 +842,8 @@ export class TraficReseau {
   liberer(o: Usager) {
     o.epave = o.libre > 1 ? EPAVE_MAX : o.epave ?? dureeEpave(this.alea());
     if (o.libre) return;
+    // Il klaxonnait au moment du choc : une fois sur deux, l'avertisseur reste coincé quelque temps.
+    if (o.klaxon > 0 && this.alea() < 0.5) o.klaxon = 4 + (KLAXON_COINCE - 4) * this.alea() ** 2;
     o.libre = 1e-3;
     this.liberNoeuds(this.usagers.indexOf(o));
   }
@@ -1673,7 +1678,7 @@ export class TraficReseau {
       const loin = Math.hypot(o.x - j.x, o.z - j.z);
       if (o.libre > 0) {
         volerUsager(o, dt);
-        o.libre += dt; o.freine = true; o.clignotant = 0;
+        o.libre += dt; o.freine = true; o.clignotant = 0; o.klaxon = Math.max(0, o.klaxon - dt);
         const v = Math.hypot(o.vx, o.vz), f = Math.min(v, 0.62 * G * dt);
         if (v > 1e-6) { o.vx -= (o.vx / v) * f; o.vz -= (o.vz / v) * f; }
         o.w -= borne(o.w, -4 * dt, 4 * dt); o.x += o.vx * dt; o.z += o.vz * dt; o.cap += o.w * dt;

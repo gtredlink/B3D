@@ -29,51 +29,6 @@ const pot = (o: Outils, x: number, y: number, r: number, recul = 0.02) => {
 };
 
 export const BERLINES: Record<string, Portrait> = {
-  mistral: {
-    lunette: { face: [[-0.1, 1.020], [0.585, 1.020], [0.60, 1.045], [0.545, 1.350], [-0.1, 1.360]] },
-    pli: 0.014,
-    // Tarn civile : caisse de la Sport 220, calandre mince à jonc chromé, bas de bouclier étiré d'un antibrouillard à l'autre.
-    archesPleines: true,
-    profil: [[0.000, 0.71], [0.055, 0.778, 0.04], [0.170, 0.836, 0.10], [0.420, 0.893, 0.2], [0.800, 0.944, 0.2], [1.206, 0.984, 0.05], [2.020, 1.433, 0.22], [2.596, 1.470, 0.4], [3.439, 1.441, 0.3], [3.910, 1.378, 0.05], [4.158, 0.999, 0.04], [4.258, 0.91]],
-    vitres: [[1.335, 0.917], [2.020, 1.364], [2.348, 1.400], [3.042, 1.396], [3.410, 1.351], [3.589, 1.107], [3.599, 1.066], [3.539, 1.006], [2.387, 0.957]],
-    montants: [[2.417, 2.358], [3.261, 3.152]], porte: 2.437,
-    visage: (o) => {
-      const { zone, trait, rond, cr } = o;
-      // Calandre mince à deux barreaux, jonc chromé en bas, pastille ronde au centre.
-      zone(-1, { face: [[-0.1, 0.640], [0.43, 0.640], [0.40, 0.722], [-0.1, 0.734]] }, M.LAQUE, NOIR);
-      for (const y of [0.684, 0.708]) trait(-1, [[-0.1, y + 0.004], [0.41, y]], 0.006, M.PLASTIQUE, 0x3a3f47);
-      // Optiques en amande : pointe basse contre la calandre, elles montent et s'élargissent vers l'aile.
-      const cote: Pt[] = [[-0.1, 0.55], [0.19, 0.60], [0.29, 0.660], [0.385, 0.785], [0.37, 0.835], [-0.1, 0.835]];
-      zone(-1, { face: [[0.41, 0.648], [0.56, 0.622], [0.74, 0.622], [1.0, 0.660], [1.0, 0.85], [0.80, 0.822], [0.60, 0.765], [0.41, 0.724]], cote }, M.LAQUE, 0x1b1e23);
-      zone(-1, { face: [[0.49, 0.660], [0.64, 0.650], [0.68, 0.755], [0.57, 0.735]], cote }, M.CHROME, 0x9aa3ad);
-      zone(-1, { face: [[0.69, 0.652], [0.82, 0.670], [0.85, 0.805], [0.73, 0.772]], cote }, M.CHROME, 0x9aa3ad);
-      rond(-1, 0.590, 0.700, 0.040, 0.036, M.PHARE, BLANC, 16, cote); rond(-1, 0.765, 0.720, 0.044, 0.040, M.PHARE, BLANC, 16, cote);
-      trait(-1, [[0.45, 0.648], [0.60, 0.636], [0.76, 0.640], [0.88, 0.672], [0.90, 0.780]], 0.010, M.PHARE, BLANC, cote);
-      zone(-1, { face: R(0.885, 1.0, 0.700, 0.740), cote }, M.CLIGNO, ORANGE);
-      trait(-1, [[-0.1, 0.656], [0.45, 0.652]], 0.012, M.CHROME, CHROME);
-      rond(-1, 0, 0.688, 0.056, 0.056, M.CHROME, CHROME, 20); rond(-1, 0, 0.688, 0.046, 0.046, M.LAQUE, 0x20242b, 20);
-      // Bouclier : large bouche basse à lames, jonc chromé qui la surligne et remonte jusqu'aux antibrouillards de coin.
-      zone(-1, { face: [[-0.1, 0.250], [0.52, 0.262], [0.70, 0.345], [0.62, 0.372], [-0.1, 0.366]] }, M.PLASTIQUE, NOIR);
-      lames(o, -1, [0.285, 0.315, 0.342], -0.1, (y) => 0.50 + (y - 0.27) * 1.6, 0.007, M.PLASTIQUE, MAILLE);
-      const coin: Pt[] = [[-0.1, 0.2], [0.24, 0.27], [0.27, 0.50], [-0.1, 0.50]];
-      zone(-1, { face: [[0.70, 0.380], [0.80, 0.360], [1.0, 0.395], [1.0, 0.480], [0.86, 0.462]], cote: coin }, M.PLASTIQUE, NOIR);
-      trait(-1, [[-0.1, 0.374], [0.60, 0.382], [0.74, 0.405], [0.90, 0.482]], 0.013, M.CHROME, CHROME, coin);
-      zone(-1, { face: [[-0.1, 0.1], [0.86, 0.1], [0.90, 0.190], [-0.1, 0.190]] }, M.PLASTIQUE, GRIS_NOIR);
-      cr.plaque(-1, 0.475, 0.26, 0.056, P.PC_AV);
-      // Feux en deux parties qui tournent sur l'aile.
-      const cf: Pt[] = [[-0.1, 0.78], [0.30, 0.838], [0.365, 0.855], [0.26, 1.005], [0.15, 1.02], [-0.1, 1.02]];
-      zone(1, { face: [[0.32, 0.925], [0.40, 0.875], [0.54, 0.842], [1.0, 0.838], [1.0, 1.02], [0.74, 1.008], [0.36, 0.972], [0.325, 0.95]], cote: cf }, M.LAQUE, GRENAT);
-      zone(1, { face: [[0.40, 0.925], [0.60, 0.925], [0.60, 0.988], [0.47, 0.978], [0.40, 0.955]], cote: cf }, M.FEU, ROUGE);
-      zone(1, { face: R(0.63, 1.0, 0.932, 0.990), cote: cf }, M.FEU, ROUGE);
-      trait(1, [[0.41, 0.944], [0.59, 0.944]], 0.014, M.FEU, VIF); trait(1, [[0.64, 0.944], [0.84, 0.944]], 0.014, M.FEU, VIF, cf);
-      zone(1, { face: [[0.45, 0.866], [0.58, 0.863], [0.58, 0.914], [0.42, 0.916]] }, M.CHROME, 0xc7b0b2); zone(1, { face: R(0.62, 0.72, 0.862, 0.912) }, M.CHROME, 0xc7b0b2); zone(1, { face: R(0.735, 0.95, 0.862, 0.912), cote: cf }, M.FEU, ROUGE);
-      trait(1, [[-0.1, 0.690], [0.56, 0.690], [0.600, 0.845]], 0.008, M.PLASTIQUE, NOIR);
-      zone(1, { face: [[0.52, 0.365], [0.84, 0.385], [0.84, 0.412], [0.56, 0.390]] }, M.FEU, 0x9a1018);
-      zone(1, { face: [[-0.1, 0.1], [0.80, 0.1], [0.74, 0.285], [-0.1, 0.285]] }, M.PLASTIQUE, GRIS_NOIR); trait(1, [[-0.1, 0.268], [0.72, 0.268]], 0.012, M.CHROME, SATIN);
-      cr.plaque(1, 0.50, 0.26, 0.056, P.PC_AR);
-    },
-    pieces: (o) => o.visiere(3.829, 4.008, -0.040, 0.028, -0.02, M.PEINTURE, o.ca.couleur),
-  },
   berline_l6: {
     pli: 0.013,
     // Berline propulsion : capot long, custode en crochet, double naseau soudé, optiques à encoche, feux en L.

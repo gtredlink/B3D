@@ -32,8 +32,8 @@ interface Harde { m: Massif; betes: Bete[]; alerte: number }
 
 const VUE = 230, OUBLI = 290, RECUL_ROUTE = 10;
 const ecart = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export type Niveau = "fluide" | "hd" | "ultra";
-const NOMBRES: Record<Niveau, { vue: number; hardes: number; vols: number }> = { fluide: { vue: 150, hardes: 1, vols: 2 }, hd: { vue: VUE, hardes: 2, vols: 3 }, ultra: { vue: VUE + 50, hardes: 3, vols: 5 } };
+export type Niveau = "fluide" | "moyen" | "hd" | "ultra";
+const NOMBRES: Record<Niveau, { vue: number; hardes: number; vols: number }> = { fluide: { vue: 150, hardes: 1, vols: 2 }, moyen: { vue: 200, hardes: 1, vols: 3 }, hd: { vue: VUE, hardes: 2, vols: 3 }, ultra: { vue: VUE + 50, hardes: 3, vols: 5 } };
 
 export class Animaux {
   readonly betes: Bete[] = []; readonly oiseaux: Oiseau[] = [];

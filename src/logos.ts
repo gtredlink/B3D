@@ -13,6 +13,7 @@ const CARRE = "M22 6H78Q94 6 94 22V78Q94 94 78 94H22Q6 94 6 78V22Q6 6 22 6Z", EC
 
 export const LOGOS: Record<string, readonly Couche[]> = {
   // ----- France
+  Rasebitume: [[LARGE, "#1f2329"], ["M8 70H92", "#f2c230", 5], ["M28 58L42 44H60L74 58Z", "#e2402b"], ["M52 44L58 30", "#f0eee6", 4], [cercle(9, 28, 60), "#f0eee6"], [cercle(9, 74, 60), "#f0eee6"]], // kart au ras de la ligne jaune
   Pontvallier: [[CARRE, "#2f4a86"], ["M12 40H88V50H12Z", "#f0e6cf"], ["M16 50H84V78H76A10 12 0 0 0 56 78H44A10 12 0 0 0 24 78H16Z", "#f0e6cf"], ["M14 86Q26 80 38 86T62 86T86 86", "#7fb2e0", 4]], // pont à deux arches
   Rochevert: [[LARGE, "#23603f"], ["M20 72L42 32L54 52L62 42L80 72Z", "#e9efd8"], ["M42 32L54 52L46 58L38 50L31 52Z", "#7cc08c"]], // roche moussue
   Arvenne: [[ROND, "#1d3f73"], ["M16 74L38 36H60L84 74Z", "#e6ebf2"], ["M38 36H60L55 46L49 41L44 49Z", "#e4572e"], ["M49 28Q40 20 50 12", "#e6ebf2", 5]], // volcan
