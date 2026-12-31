@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Atelier, AtelierEtale, place, toon } from "../formes.ts";
 import type { Obstacle } from "../chocs.ts";
-import { DecorCampagne } from "../modeleCampagne.ts";
+import { DecorCampagne, litiere } from "../modeleCampagne.ts";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
 import { BUDGET_IMAGE, BUDGET_RETARD, type Etapes, fermer, finir, IMAGE, libre, mener, ouvrir } from "../cadence.ts";
 import { SuiviConcessions } from "../modeleConcession.ts";
@@ -24,6 +24,7 @@ import { brasA, coinsCarrefour, hauteurPlateau, raccordsGiratoire, rayonAnneau, 
 import { etatFeu, RECUL_LIGNE, type EtatFeu } from "./feux.ts";
 import { brasCedants, gabaritPanneau } from "./signalisation.ts";
 import { ALTITUDE_VILLE, COURONNE_GIRATOIRE, CREUX_TERRAIN, domeGiratoire, empriseVille, estRueUrbaine, HAUTEUR_TROTTOIR, LARGEUR_TROTTOIR, marquagesDeRoute, type ZoneRect } from "./mondeProcedural.ts";
+import type { FilQuartiers } from "./filQuartiers.ts";
 import { DecorCircuit } from "./renduCircuit.ts";
 import { DecorReel } from "./renduReel.ts";
 import { DecorExplo } from "./explo/renduExplo.ts";
@@ -750,6 +751,7 @@ function creerEauShader(calme = false, anses: readonly DonneesMonde["lieux"][num
   });
 }
 
+const MAT_LANTERNE = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
 function construireBatiment(b: BatimentMonde, hSol: number): THREE.Group {
   const g = new THREE.Group();
   g.position.set(b.x, hSol, b.z);
@@ -768,7 +770,7 @@ function construireBatiment(b: BatimentMonde, hSol: number): THREE.Group {
     g.add(a.maillage());
     const lanterne = new THREE.Mesh(
       new THREE.CylinderGeometry(1.45, 1.45, 2.2, 14),
-      new THREE.MeshBasicMaterial({ color: 0xfff3b0 }),
+      MAT_LANTERNE,
     );
     lanterne.position.y = 25.5;
     g.add(lanterne);
@@ -835,6 +837,14 @@ interface ChunkEnt extends Bloc {
  * Secteur : tout ce qui est posé dans un carré de 1 500 m (chaussées, ouvrages, mobilier, bâtiments, stations, garages, relais, lieux).
  * Il est construit par petites tranches à l'approche du joueur et libéré au loin : mémoire et démarrage ne suivent pas la taille du monde.
  */
+/** Maillage à poser : sa géométrie, dans le monde, et le nom de sa matière. Rien d'autre que des données : il peut venir du second fil. */
+export interface Piece {
+  geo: THREE.BufferGeometry; matiere: string; ombre: boolean; recoit: boolean;
+  /** Éléments cassables : famille, rangs, et plage de sommets de chacun. */
+  lot?: { famille: string; rangs: number[]; plages: [number, number][] };
+}
+/** Tout ce qu'il faut calculer pour un secteur ; la pose n'y ajoute que matières, images et maillages instanciés. */
+export interface CalculSecteur { pieces: Piece[]; arbres: { x: number; y: number; z: number; e: number; palmier: boolean }[] }
 interface Secteur extends Bloc {
   x0: number; z0: number;
   /** Portions de routes, en rangs de points (pairs). */
@@ -846,6 +856,8 @@ interface Secteur extends Bloc {
   stations: DonneesMonde["stations"]; recharges: NonNullable<DonneesMonde["bornes"]>; relais: DonneesMonde["relais"]; lieux: DonneesMonde["lieux"]; garages: number[];
   groupe: THREE.Group | null;
   travail: Etapes | null;
+  /** Calcul rendu par le second fil, ou « attendu » de lui. */
+  calcul?: CalculSecteur | "attendu" | null;
   /** Pas encore noyé dans la brume. */
   montre?: boolean;
   /** Clés de ses éléments cassables dans `lotsMobilier`. */
@@ -954,12 +966,14 @@ export class DecorProcedural {
   private geometriesDispose: THREE.BufferGeometry[] = [];
   private materiauxDispose: THREE.Material[] = [];
 
-  constructor(donnees: DonneesMonde, carte: Carte, partage?: DecorProcedural) {
+  /** `partage` : décor dont on reprend les matières (tuiles d'un lieu réel), ou « calcul » : sans matière ni image, pour `calculer` seulement. */
+  constructor(donnees: DonneesMonde, carte: Carte, partage?: DecorProcedural | "calcul") {
     this.donnees = donnees;
     this.carte = carte;
     this.zoneVille = empriseVille(donnees);
     this.segChunk = donnees.reel || donnees.explo ? 48 : SEG_CHUNK;
     for (const nd of donnees.noeuds) { const r = (nd.rayon ?? 0) + 2; for (let i = Math.floor((nd.x - r) / 64); i <= Math.floor((nd.x + r) / 64); i++) for (let j = Math.floor((nd.z - r) / 64); j <= Math.floor((nd.z + r) / 64); j++) { const k = `${i},${j}`, l = this.grilleNoeuds.get(k); if (l) l.push(nd); else this.grilleNoeuds.set(k, [nd]); } }
+    if (partage === "calcul") { this.repartirSecteurs(); return; }
     if (partage) { this.partage = partage; for (const k of Object.keys(partage)) if (/^(mat|geo)[A-Z]/.test(k)) (this as unknown as Record<string, unknown>)[k] = (partage as unknown as Record<string, unknown>)[k]; return; }
 
     this.matTerrain = new THREE.MeshStandardMaterial({
@@ -1154,8 +1168,8 @@ export class DecorProcedural {
     }
     const greve = sableEn(this.donnees.lieux, x, z);
     if (greve) { r = melange(r, BLOND[0], greve); g = melange(g, BLOND[1], greve); bl = melange(bl, BLOND[2], greve); }
-    const litiere = (this.campagne?.litiere(x, z) ?? 0) * (1 - greve);
-    if (litiere) { r = melange(r, 0.062, litiere); g = melange(g, 0.085, litiere); bl = melange(bl, 0.034, litiere); }
+    const bois = litiere(this.carte, x, z) * (1 - greve);
+    if (bois) { r = melange(r, 0.062, bois); g = melange(g, 0.085, bois); bl = melange(bl, 0.034, bois); }
     return [borne(r, 0, 1), borne(g, 0, 1), borne(bl, 0, 1)];
   }
 
@@ -1403,8 +1417,8 @@ export class DecorProcedural {
   private *batirSecteur(s: Secteur): Etapes {
     const groupe = new THREE.Group();
     s.cles = [];
-    yield* this.construireRoutesEtOuvrages(s, groupe);
-    yield* this.construireBatiments(s, groupe);
+    const calcul = s.calcul && s.calcul !== "attendu" ? s.calcul : yield* this.calculerSecteur(s); s.calcul = null;
+    yield* this.poserCalcul(s, calcul, groupe);
     const sol = (x: number, z: number) => this.carte.hauteurSol(x, z);
     for (const q of s.stations) { groupe.add(yield* etapesStation(q, sol, this.donnees.stations)); yield; }
     for (const q of s.recharges) { groupe.add(yield* etapesBorne(q, sol)); yield; }
@@ -1419,6 +1433,67 @@ export class DecorProcedural {
     s.travail = null;
   }
 
+  private *calculerSecteur(s: Secteur): Etapes<CalculSecteur> {
+    const c: CalculSecteur = { pieces: [], arbres: [] };
+    yield* this.construireRoutesEtOuvrages(s, c.pieces);
+    yield* this.construireBatiments(s, c);
+    return c;
+  }
+  /** Le même calcul d'une traite, pour le second fil. */
+  calculer(x0: number, z0: number): CalculSecteur { return finir(this.calculerSecteur(this.secteurEn(x0 + 1, z0 + 1))); }
+
+  private matieres = new Map<string, THREE.Material>();
+  private matiere(nom: string): THREE.Material {
+    if (!this.matieres.size) {
+      const { bitume, paves, gravier, terre } = this.matRoutes;
+      for (const [k, m] of Object.entries({ bitume, paves, gravier, terre, autoroute: this.matAutoroute, accotement: this.matAccotement, terrePlein: this.matTerrePlein, vibreur: this.matVibreur, talus: this.matTalus, aire: this.matAire, marquage: this.matMarquage, carrefourPaves: this.matAirePaves, decor: this.matDecor, panneaux: this.matPanneaux, facade: this.matFacade, rdc: this.matRdc, piece: MATIERE_PARTAGEE, vitre: MAT_VITRE, lanterne: MAT_LANTERNE })) this.matieres.set(k, m);
+    }
+    const m = this.matieres.get(nom); if (!m) throw new Error(`matière inconnue : ${nom}`); return m;
+  }
+  /** Met en maillages un secteur calculé, ici ou dans le second fil. */
+  private *poserCalcul(s: Secteur, { pieces, arbres }: CalculSecteur, groupe: THREE.Group): Etapes {
+    const decor = this.carte.decor;
+    for (const p of pieces) {
+      let mat: THREE.Material;
+      if (p.matiere === "direction") { yield; mat = new THREE.MeshStandardMaterial({ map: yield* etapesDirection(p.lot!.rangs.map((i) => decor!.panneaux[i] as FaceDirection)), roughness: 0.6, metalness: 0.05 }); }
+      else mat = this.matiere(p.matiere);
+      const m = new THREE.Mesh(p.geo, mat); m.castShadow = p.ombre; m.receiveShadow = p.recoit; groupe.add(m);
+      if (p.lot) { const l = new LotCassable(m, p.lot.plages), { famille } = p.lot; p.lot.rangs.forEach((i, j) => { const cle = `${famille}:${i}`; this.lotsMobilier.set(cle, [l, j]); s.cles.push(cle); }); }
+    }
+    if (decor && s.lampadaires.length > 0) {
+      // Têtes lumineuses : un maillage instancié à part, éclairci la nuit
+      yield; const im = new THREE.InstancedMesh(this.geoTete, this.matTetes, s.lampadaires.length), d = new THREE.Object3D();
+      s.lampadaires.forEach((rang, i) => {
+        const l = decor.lampadaires[rang];
+        this.tetes.set(rang, [im, i]);
+        d.position.set(l.x + l.tz * 1.1 * l.c, l.y + 6.06, l.z - l.tx * 1.1 * l.c);
+        d.rotation.set(0, -l.cap, 0);
+        d.updateMatrix();
+        im.setMatrixAt(i, d.matrix);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      groupe.add(im);
+    }
+    // Arbres d'alignement et de placette : un seul maillage instancié par secteur
+    for (const palmier of [false, true]) {
+      const plants = arbres.filter((t) => t.palmier === palmier), forme = palmier ? this.geoPalmier : this.geoArbreVille; if (!plants.length) continue; yield;
+      const im = new THREE.InstancedMesh(forme, this.matVeg, plants.length), dummy = new THREE.Object3D(), r = rayonCouronne(forme), ombres: THREE.Matrix4[] = [];
+      plants.forEach((t, i) => {
+        dummy.position.set(t.x, t.y, t.z);
+        dummy.rotation.set(0, hash2(t.x, t.z) * 6.28, 0);
+        dummy.scale.setScalar(t.e);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+        ombres.push(placerOmbreSol(t.x, t.y, t.z, r * t.e * 1.2));
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      im.castShadow = true;
+      const pieds = semerOmbresSol(ombres); ranger(pieds, PIED_ARBRE); groupe.add(im, pieds);
+    }
+  }
+
   private libererSecteur(s: Secteur) {
     for (const c of s.cles) { this.lotsMobilier.delete(c); if (c.startsWith("lampadaire:")) this.tetes.delete(Number(c.slice(11))); }
     for (const i of s.garages) this.ateliers.delete(i);
@@ -1431,7 +1506,7 @@ export class DecorProcedural {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const map = (m as THREE.MeshStandardMaterial).map; if (map && !partages.has(m) && !materiauPartage(m)) { map.dispose(); m.dispose(); } }
     });
     if (s.groupe) this.groupe.remove(s.groupe);
-    s.groupe = null; s.travail = null; s.cles = []; s.r = undefined;
+    s.groupe = null; s.travail = null; s.calcul = null; s.cles = []; s.r = undefined;
   }
 
   /** Charge ce qui approche, masque ce que la brume cache, libère ce qui est loin. `rayon` : construit sans attendre. */
@@ -1448,9 +1523,13 @@ export class DecorProcedural {
       }
       this.enAttente = attente.sort((a, b) => a[1] - b[1]).map((q) => q[0]);
     }
+    // Les suivants se calculent d'avance dans le second fil, deux à la fois ; ce qui est sous les roues n'attend pas.
+    if (this.fil?.pret) for (const s of this.enAttente.slice(0, 2)) if (!s.travail && !s.calcul && dist(s) >= rayon) { s.calcul = "attendu"; this.fil.demander(s.x0, s.z0, (c) => { if (s.calcul === "attendu") s.calcul = c; }); }
     while (this.enAttente.length) {
-      const s = this.enAttente[0], tout = dist(s) < rayon; if (!tout && (rayon > SECTEURS_IMMEDIATS || !libre())) return;
-      if (!mener((s.travail ??= this.batirSecteur(s)), tout)) return; this.enAttente.shift();
+      // Tant que le second fil répond, rien d'autre ne se calcule ici : sinon le troisième de la file passerait par le fil du jeu.
+      const k = this.enAttente.findIndex((s) => s.travail || (s.calcul ? s.calcul !== "attendu" : !this.fil?.pret) || dist(s) < rayon); if (k < 0) return;
+      const s = this.enAttente[k], tout = dist(s) < rayon; if (!tout && (rayon > SECTEURS_IMMEDIATS || !libre())) return;
+      if (!mener((s.travail ??= this.batirSecteur(s)), tout)) return; this.enAttente.splice(k, 1);
     }
   }
 
@@ -1468,7 +1547,7 @@ export class DecorProcedural {
     t[0].instanceMatrix.needsUpdate = true;
   }
 
-  private *construireRoutesEtOuvrages(s: Secteur, groupe: THREE.Group): Etapes {
+  private *construireRoutesEtOuvrages(s: Secteur, pieces: Piece[]): Etapes {
     const dedans = (x: number, z: number) => x >= s.x0 && x < s.x0 + COTE_SECTEUR && z >= s.z0 && z < s.z0 + COTE_SECTEUR;
     const parBloc = new Map<string, THREE.BufferGeometry[]>();
     const quadsBloc = new Map<string, Quad[]>(), quadsTrottoirs: Quad[] = [];
@@ -1795,15 +1874,9 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     const decor = this.carte.decor;
     if (decor) {
       // Chaque famille cassable est fusionnée à part, avec la plage de sommets de chaque élément (36 sommets par boîte)
-      const matDecor = this.matDecor, lot = function* (at: AtelierEtale, plages: [number, number][], ombre = true): Etapes<LotCassable | null> {
-        if (plages.length === 0) return null;
-        const m = new THREE.Mesh(yield* at.fondre(), matDecor);
-        m.castShadow = ombre;
-        m.receiveShadow = true;
-        groupe.add(m);
-        return new LotCassable(m, plages);
+      const lot = function* (famille: string, rangs: number[], at: AtelierEtale, plages: [number, number][], ombre = true): Etapes {
+        if (plages.length) pieces.push({ geo: yield* at.fondre(), matiere: "decor", ombre, recoit: true, lot: { famille, rangs, plages } });
       };
-      const inscrire = (famille: string, rangs: readonly number[], l: LotCassable | null) => { if (l) rangs.forEach((i, j) => { this.lotsMobilier.set(`${famille}:${i}`, [l, j]); s.cles.push(`${famille}:${i}`); }); };
       yield;
       const atBornes = new AtelierEtale(), plBornes: [number, number][] = [];
       s.bornes.forEach((rang, i) => {
@@ -1813,7 +1886,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         atBornes.boite([0.15, 0.16, 0.09], [b.x, b.y + 0.72, b.z], 0x1c1e24, [0, -b.cap, 0]);
         plBornes.push([i * 72, 72]);
       });
-      inscrire("borne", s.bornes, yield* lot(atBornes, plBornes, false));
+      yield* lot("borne", s.bornes, atBornes, plBornes, false);
       yield;
       const atLampes = new AtelierEtale(), plLampes: [number, number][] = [];
       s.lampadaires.forEach((rang, i) => {
@@ -1823,23 +1896,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         atLampes.boite([1.4, 0.14, 0.24], [bx, l.y + 6.15, bz], 0x3b424d, [0, -l.cap, 0]);
         plLampes.push([i * 72, 72]);
       });
-      inscrire("lampadaire", s.lampadaires, yield* lot(atLampes, plLampes));
-      if (s.lampadaires.length > 0) {
-        // Têtes lumineuses : un maillage instancié à part, éclairci la nuit
-        const im = new THREE.InstancedMesh(this.geoTete, this.matTetes, s.lampadaires.length);
-        const d = new THREE.Object3D();
-        s.lampadaires.forEach((rang, i) => {
-          const l = decor.lampadaires[rang];
-          this.tetes.set(rang, [im, i]);
-          d.position.set(l.x + l.tz * 1.1 * l.c, l.y + 6.06, l.z - l.tx * 1.1 * l.c);
-          d.rotation.set(0, -l.cap, 0);
-          d.updateMatrix();
-          im.setMatrixAt(i, d.matrix);
-        });
-        im.instanceMatrix.needsUpdate = true;
-        im.computeBoundingSphere();
-        groupe.add(im);
-      }
+      yield* lot("lampadaire", s.lampadaires, atLampes, plLampes);
       if (s.panneaux.length > 0) {
         // Faces des panneaux : un maillage et un atlas ; mâts fusionnés à part ; plages de sommets par panneau
         const f = new Facades();
@@ -1885,22 +1942,10 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
           rangsFaces.push(rang);
           plFaces.push([debut, 12]);
         }
-        inscrire("mat", s.panneaux, yield* lot(atMats, plMats));
-        if (!f.vide) {
-          const mp = new THREE.Mesh(f.geometrie(), this.matPanneaux);
-          mp.castShadow = true;
-          groupe.add(mp);
-          inscrire("face", rangsFaces, new LotCassable(mp, plFaces));
-        }
-        for (const { d, faces: fd, plages, rangs } of atlas) {
-          yield;
-          const texD = yield* etapesDirection(d);
-          const matD = new THREE.MeshStandardMaterial({ map: texD, roughness: 0.6, metalness: 0.05 });
-          const md = new THREE.Mesh(fd.geometrie(), matD);
-          md.castShadow = true;
-          groupe.add(md);
-          inscrire("face", rangs, new LotCassable(md, plages));
-        }
+        yield* lot("mat", s.panneaux, atMats, plMats);
+        if (!f.vide) pieces.push({ geo: f.geometrie(), matiere: "panneaux", ombre: true, recoit: false, lot: { famille: "face", rangs: rangsFaces, plages: plFaces } });
+        // L'image de l'atlas se dessine à la pose, d'après les rangs.
+        for (const { faces, plages, rangs } of atlas) { yield; pieces.push({ geo: faces.geometrie(), matiere: "direction", ombre: true, recoit: false, lot: { famille: "face", rangs, plages } }); }
       }
       // Séparateur central en béton : exactement les segments de la collision
       for (const g of s.separateurs) {
@@ -2058,30 +2103,14 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       const quads = quadsBloc.get(key); if (quads) geos.push(assemblerQuads(quads));
       yield; const merged = yield* reunir(geos);
       if (!merged) continue;
-      let mat: THREE.Material;
-      if (matCle === "autoroute") mat = this.matAutoroute;
-      else if (matCle === "accotement") mat = this.matAccotement;
-      else if (matCle === "terrePlein") mat = this.matTerrePlein;
-      else if (matCle === "vibreur") mat = this.matVibreur;
-      else if (matCle === "talus") mat = this.matTalus;
-      else if (matCle === "aire") mat = this.matAire;
-      else if (matCle === "marquage") mat = this.matMarquage;
-      else if (matCle === "carrefourPaves") mat = this.matAirePaves;
-      else mat = this.matRoutes[matCle as SurfaceRoute];
-      const m = new THREE.Mesh(merged, mat);
-      m.receiveShadow = true;
-      groupe.add(m);
+      pieces.push({ geo: merged, matiere: matCle, ombre: false, recoit: true });
     }
 
-    if (quadsTrottoirs.length) { const m = new THREE.Mesh(assemblerQuads(quadsTrottoirs), this.matDecor); m.receiveShadow = true; groupe.add(m); }
+    if (quadsTrottoirs.length) pieces.push({ geo: assemblerQuads(quadsTrottoirs), matiere: "decor", ombre: false, recoit: true });
     for (const at of [ouvrages, chevrons, trottoirs, mobilier]) {
       if (at.vide) continue;
       yield;
-      const geo = yield* at.fondre();
-      const m = new THREE.Mesh(geo, this.matDecor);
-      m.castShadow = at !== trottoirs;
-      m.receiveShadow = true;
-      groupe.add(m);
+      pieces.push({ geo: yield* at.fondre(), matiere: "decor", ombre: at !== trottoirs, recoit: true });
     }
   }
 
@@ -2144,6 +2173,8 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     toits.ajouter(toit, b.toit, new THREE.Matrix4().makeTranslation(b.x, haut + ht / 2, b.z));
   }
 
+  /** Second fil des quartiers, s'il y en a un. */
+  fil: FilQuartiers | null = null;
   private partage?: DecorProcedural;
   private explo: DecorExplo | null = null;
   /** Tuile d'un lieu réel : routes et ouvrages par secteurs comme partout, puis bâtiments, arbres et eaux. Rien n'est construit avant. */
@@ -2161,9 +2192,9 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     this.circuit = new DecorCircuit(this.donnees, this.carte); this.groupe.add(this.reel.groupe, this.circuit.groupe);
   }
 
-  private *construireBatiments(s: Secteur, groupe: THREE.Group): Etapes {
+  private *construireBatiments(s: Secteur, { pieces, arbres }: CalculSecteur): Etapes {
     const etages = new Facades(), rdc = new Facades(), toits = new AtelierEtale(), seuls: THREE.BufferGeometry[] = [], vitres: THREE.BufferGeometry[] = [];
-    const poser = (geo: THREE.BufferGeometry, mat: THREE.Material) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; groupe.add(m); };
+    const poser = (geo: THREE.BufferGeometry, matiere: string, ombre = true, recoit = true) => { pieces.push({ geo, matiere, ombre, recoit }); };
     let n = 0;
     for (const b of s.batiments) {
       if (++n % 3 === 0) yield;
@@ -2172,33 +2203,15 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       // Bâtiments isolés : leurs pièces de même matière sont fondues en un seul maillage par secteur.
       if (b.style === "maison" || b.style === "hangar" || b.style === "refuge") { const m = dessinerMaison(b, this.carte); seuls.push(m.mur); if (m.verre) vitres.push(m.verre); continue; }
       const g = construireBatiment(b, y); g.updateMatrixWorld(true);
-      for (const o of [...g.children]) if (o instanceof THREE.Mesh && materiauPartage(o.material)) { seuls.push(o.geometry.applyMatrix4(o.matrixWorld)); g.remove(o); }
-      if (g.children.length) groupe.add(g);
+      for (const o of g.children as THREE.Mesh[]) { const geo = o.geometry.applyMatrix4(o.matrixWorld); if (o.material === MAT_LANTERNE) poser(geo, "lanterne", false, false); else seuls.push(geo); }
     }
     if (n) yield;
-    if (seuls.length) { poser((yield* reunir(seuls))!, MATIERE_PARTAGEE); yield; }
-    if (vitres.length) { const m = new THREE.Mesh((yield* reunir(vitres))!, MAT_VITRE); m.receiveShadow = true; groupe.add(m); yield; }
-    if (!etages.vide) poser(etages.geometrie(), this.matFacade);
-    if (!rdc.vide) poser(rdc.geometrie(), this.matRdc);
-    if (!toits.vide) { yield; poser(yield* toits.fondre(), this.matDecor); }
-    // Arbres d'alignement et de placette : un seul maillage instancié par secteur
-    for (const [forme, plants] of [[this.geoArbreVille, s.arbres.filter((t) => !t.palmier)], [this.geoPalmier, s.arbres.filter((t) => t.palmier)]] as const) {
-      if (!plants.length) continue; yield;
-      const im = new THREE.InstancedMesh(forme, this.matVeg, plants.length), dummy = new THREE.Object3D(), r = rayonCouronne(forme), ombres: THREE.Matrix4[] = [];
-      plants.forEach((t, i) => {
-        const y = this.carte.hauteurSol(t.x, t.z);
-        dummy.position.set(t.x, y, t.z);
-        dummy.rotation.set(0, hash2(t.x, t.z) * 6.28, 0);
-        dummy.scale.setScalar(t.e);
-        dummy.updateMatrix();
-        im.setMatrixAt(i, dummy.matrix);
-        ombres.push(placerOmbreSol(t.x, y, t.z, r * t.e * 1.2));
-      });
-      im.instanceMatrix.needsUpdate = true;
-      im.computeBoundingSphere();
-      im.castShadow = true;
-      const pieds = semerOmbresSol(ombres); ranger(pieds, PIED_ARBRE); groupe.add(im, pieds);
-    }
+    if (seuls.length) { poser((yield* reunir(seuls))!, "piece"); yield; }
+    if (vitres.length) { poser((yield* reunir(vitres))!, "vitre", false); yield; }
+    if (!etages.vide) poser(etages.geometrie(), "facade");
+    if (!rdc.vide) poser(rdc.geometrie(), "rdc");
+    if (!toits.vide) { yield; poser(yield* toits.fondre(), "decor"); }
+    yield; for (const t of s.arbres) arbres.push({ x: t.x, y: this.carte.hauteurSol(t.x, t.z), z: t.z, e: t.e, palmier: Boolean(t.palmier) });
   }
 
   private construireGarage(i: number, groupe: THREE.Object3D) {
@@ -2387,6 +2400,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
 
   /** Libère toutes les ressources GPU du monde : chunks, routes, ouvrages, bâtiments, stations, garages, relais, lieux. */
   dispose() {
+    this.fil?.fermer(); this.fil = null;
     this.concessions?.vider();
     // Tuile d'une zone glissante : ce qu'elle emprunte ne lui appartient pas.
     const communs = new Set<unknown>(this.partage ? [...Object.values(this.partage), ...Object.values(this.partage.matRoutes), ...this.partage.materiauxDispose] : []);

@@ -210,7 +210,7 @@ const MODELES: readonly Modele[] = [
       couple: [[0, 42], [1500, 58], [3750, 80], [7000, 93], [8500, 87.6], [10000, 83.6], [10800, 66.9], [11900, 33.4]],
     } },
   { ref: "ROADSTER", id: "nobushi600", nom: "Nobushi 600", categorie: "Roadster", architecture: "4 cyl 600 cm³", description: "Année 2002 : phare rond, double berceau et quatre-cylindres à air et huile. La première grosse moto de toute une génération.", ch: 78, masse: 224, grip: 1.0,
-    visuel: { style: "roadster", couleur: 0x15306e, accent: 0x15306e, jantes: 0xb9bec5 },
+    visuel: { style: "roadster", couleur: 0xa8141c, accent: 0xa8141c, jantes: 0xb9bec5 },
     plus: {
       empattement: 1.43, angleColonne: 0.434, chasse: 0.1, reservoir: 20, scx: 0.43, primaire: 1.744, rapports: [3.083, 2.062, 1.647, 1.4, 1.227, 1.095], finale: 3.45, ralenti: 1200, zoneRouge: 11500, rupteur: 12000, inertieMoteur: 0.015, freinMoteur: 0.75,
       couple: [[0, 24], [1500, 33], [5250, 46], [9500, 54], [10000, 52.7], [10500, 52.2], [11500, 41.7], [12400, 20.9]],

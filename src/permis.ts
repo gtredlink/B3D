@@ -54,6 +54,8 @@ export function sanctionner(mesure: number, limite: number, recidive = false, ro
 export const SANS_ASSURANCE = { amende: 750, recidive: 1500 } as const;
 /** Fuir un contrôle : 15 000 € et deux ans de prison au plus, six points. Le jeu s'en tient à une amende lourde. */
 export const REFUS = { amende: 1500, points: 6, /** Gros accident provoqué pendant la fuite : forme aggravée. */ aggrave: 3000 } as const;
+/** Police semée ou laissée en panne : la plaque suffit, et l'amende arrive majorée de moitié. */
+export const MAJOREE = 1.5;
 /** Peines d'un contrôle. Refuser d'obtempérer fait confisquer le véhicule dès la première fois (loi du 18 août 2026) ; un grand excès, en récidive. */
 export const confisque = (o: { refus: boolean; delit: boolean; recidive: boolean }) => o.refus || (o.delit && o.recidive);
 

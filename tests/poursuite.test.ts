@@ -36,6 +36,8 @@ test("poursuite : elle contourne une voiture arrêtée, et un mur l'arrête au l
 test("poursuite : abîmée mais roulante elle continue, hors service elle s'arrête et la plaque est relevée", () => {
   let fait = false; const a = chasse(() => 110, { duree: 45, chaque: (p, t) => { if (t > 20 && !fait) { fait = true; p.auto!.encaisser(p.x + 0.9, p.z, 9); } } }); assert.ok(a.p.auto!.degats.total > 0.02); assert.equal(a.p.etat, "poursuite"); assert.ok(a.p.vit > 25);
   const b = chasse(() => 110, { duree: 30, chaque: (p, t) => { if (t > 20 && p.auto) p.auto.degats.moteurCasse = true; } }); assert.equal(b.p.etat, "epave"); assert.ok(b.faits.includes("panne") && b.p.refus);
+  // En panne juste après l'ordre d'arrêt : le joueur n'a pas eu le temps d'obéir, ce n'est pas un refus.
+  let ordre = Infinity; const c = chasse(() => 110, { duree: 40, chaque: (p, t) => { if (p.ordre >= 0) ordre = Math.min(ordre, t); if (t > ordre + 2 && p.auto) p.auto.degats.moteurCasse = true; } }); assert.ok(c.faits.includes("panne") && !c.p.refus && !c.p.enFuite);
 });
 test("poursuite : semée au-delà de 5 km et hors de vue seulement", () => {
   const vite = (_: number, p: Patrouille) => (p.auto && p.auto.voiture.vitesse > 1 ? 420 : 130), loin = (r: { p: Patrouille; j: { x: number; z: number } }) => Math.hypot(r.p.x - r.j.x, r.p.z - r.j.z);

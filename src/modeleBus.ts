@@ -2,7 +2,6 @@
 import * as THREE from "three";
 import { M, Soupe } from "./autoCoque.ts";
 import { LETTRES } from "./modeleSecours.ts";
-import { fondsOmbre } from "./modeleUtilitaire.ts";
 
 const NOIR = 0x0c0e11, BRUT = 0x1b1d21, BLANC = 0xeef0f1, ROUGE = 0xc4161c, AMBRE = 0xffa928;
 const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z);
@@ -98,7 +97,6 @@ export function construireBus(so: Soupe, { L, l, h, av, ar, r }: CoteBus, teinte
     const hp = Math.max(0.85, SOL - 0.24); boite(0.02, hp, 2 * R, s * (w - 0.43), 0.255 + hp / 2, a, M.PLASTIQUE, NOIR);
     so.geo(new THREE.TorusGeometry(R + 0.012, 0.02, 5, 20, Math.PI), M.PLASTIQUE, BRUT, place(s * (w - 0.004), r, a, 0, Math.PI / 2, 0)); // jonc d'aile
   }
-  fondsOmbre(so, l - 0.1, -D + 0.1, D - 0.08, 0.34); fondsOmbre(so, l - 0.2, -D + 0.3, D - 0.14, HAUT + 0.12);
   boite(l - 0.92, 0.12, L - 0.5, 0, 0.36, 0, M.PLASTIQUE, BRUT); boite(style ? l - 0.03 : l - 0.2, 0.05, L - 2, 0, SOL, 0.6, M.PLASTIQUE, 0x30343a);
   boite(style ? l - 0.08 : l - 0.3, 0.03, L - 1.2, 0, HAUT + 0.08, 0.2, M.PLASTIQUE, 0xd9dcdf);
   const siege = (x: number, z: number, c: number) => { boite(0.42, 0.1, 0.4, x, SOL + 0.12, z, M.TISSU, c); boite(0.3, 0.09, 0.3, x, SOL + 0.05, z, M.PLASTIQUE, BRUT); boite(0.42, 0.62, 0.08, x, SOL + 0.42, z + 0.2, M.TISSU, c, 0.12); };

@@ -190,7 +190,7 @@ test("modèles : chaque voiture a une carrosserie complète, sans sommet invalid
     let triangles = 0;
     m.racine.traverse((o) => {
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-      if (!g) return;
+      if (!g || !o.layers.isEnabled(0)) return; // les volumes d'ombre ne sont jamais à l'image
       const p = g.getAttribute("position"), n = g.getAttribute("normal");
       triangles += p.count / 3;
       for (const t of [p, n]) if (t) for (const x of t.array as Float32Array) assert.ok(Number.isFinite(x), `${f.id} : sommet invalide`);

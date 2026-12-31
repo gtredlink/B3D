@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { facetter, toon } from "./formes.ts";
+import { OMBRE_SEULE } from "./ombres.ts";
 import type { Pieton } from "./pietons.ts";
 
 /**
@@ -126,6 +127,17 @@ const GEOS = {
   barre: () => unir([pave(0.02, 1, 0.02, 0, -0.5, 0)]),
   parapluie: () => unir([tendre([[0.64, 0.5, 0.5], [0.75, 0.36, 0.36], [0.83, 0.16, 0.16], [0.85, 0.004, 0.004]], 8)], [pave(0.014, 0.94, 0.014, 0, 0.4, 0), 0.25]),
 };
+/** Silhouette d'ombre : dix fois moins de triangles que le passant, mais ses bras et ses jambes bougent. `membre` : tige d'un mètre vers le bas, étirée pour chaque segment. */
+const SILHOUETTES = {
+  tronc: () => unir([tendre([[0.845, 0.158, 0.135], [0.95, 0.15, 0.108], [1.2, 0.167, 0.112], [1.37, 0.176, 0.1], [1.43, 0.06, 0.055], [1.52, 0.047, 0.05]], 7)], [boule(0.086, 0.123, 0.105, 0, 1.63, 0.006, 7, 5)]),
+  membre: () => unir([new THREE.CylinderGeometry(1, 0.8, 1, 6, 1, true).translate(0, -0.5, 0)]),
+  pied: () => unir([pave(0.085, 0.075, 0.24, 0, -0.442, -0.045)]),
+  jupe: () => unir([tendre([[0.52, 0.225, 0.205], [0.985, 0.156, 0.117]], 9)]),
+  parapluie: () => unir([tendre([[0.64, 0.5, 0.5], [0.75, 0.36, 0.36], [0.83, 0.16, 0.16], [0.85, 0.004, 0.004]], 8)]),
+};
+type Silhouettes = Record<keyof typeof SILHOUETTES, THREE.InstancedMesh>;
+/** En deçà, l'ombre a toutes les pièces du passant, chapeau et sac compris (m de la caméra). */
+const OMBRE_FINE = 14;
 export type Piece = keyof typeof GEOS;
 export const PIECES = Object.keys(GEOS) as Piece[];
 export const geometriePiece = (nom: Piece): THREE.BufferGeometry => GEOS[nom]();
@@ -139,6 +151,9 @@ function matiere(o: THREE.MeshStandardMaterialParameters = {}) {
 
 /** Installé par terre ou sur un transat ; s'il doit filer, il est debout. */
 const auSol = (p: Pieton) => p.vit < 0.3 && (p.pose === "assis" || p.pose === "allonge" || p.pose === "transat" || p.pose === "attable");
+
+/** Où tombe l'ombre d'un passant (`Monde.ombresFoule`) : tuile proche, tuile lointaine, et sa distance à la caméra. */
+export interface OmbresFoule { lire(x: number, y: number, z: number): { proche: boolean; loin: boolean; d: number } }
 
 export class ModelePietons {
   readonly racine = new THREE.Group();
@@ -160,11 +175,18 @@ export class ModelePietons {
     if (m.count < m.instanceMatrix.count) { m.setMatrixAt(m.count++, M); m.instanceMatrix.needsUpdate = true; }
   }
 
-  constructor(max = 80) {
+  /** Jumeaux des pièces, dessinés dans la seule ombre proche, et silhouettes de chaque tuile ; `vers` : celles où va le passant en cours. */
+  private ombres: Partial<Record<Piece, THREE.InstancedMesh>> = {}; private silhouettes: Silhouettes[] = []; private vers: Silhouettes[] = [];
+
+  /** `tri` : ombres partagées entre la tuile proche et la lointaine (`parTuile`, `ombres.ts`), pour une foule. */
+  constructor(max = 80, tri = false) {
+    const ombre = (g: THREE.BufferGeometry, mat: THREE.Material, n: number, tuile: number) => { const m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.castShadow = true; m.layers.set(OMBRE_SEULE); m.userData.tuile = tuile; this.racine.add(m); return m; };
+    if (tri) { const G = Object.fromEntries(Object.entries(SILHOUETTES).map(([nom, f]) => [nom, f()])), n = { membre: max * 8, pied: max * 2 } as Record<string, number>; for (const i of [0, 1]) this.silhouettes.push(Object.fromEntries(Object.entries(G).map(([nom, g]) => [nom, ombre(g, this.matTissu, n[nom] ?? max, i)])) as Silhouettes); }
     for (const nom of PIECES) {
       const n = max * (DOUBLES.has(nom) ? 2 : 1), g = geometriePiece(nom), m = new THREE.InstancedMesh(g, OUVERTES.has(nom) ? this.matTissu : this.mat, n);
       g.setAttribute("teinteB", new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("teinteC", new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
-      m.setColorAt(0, this.c); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = !SANS_OMBRE.has(nom); m.receiveShadow = true;
+      m.setColorAt(0, this.c); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = !tri && !SANS_OMBRE.has(nom); m.receiveShadow = true;
+      if (tri && !SANS_OMBRE.has(nom)) { const o = (this.ombres[nom] = ombre(g, m.material as THREE.Material, 1, 0)); o.instanceMatrix = m.instanceMatrix; }
       this.pieces[nom] = m; this.racine.add(m);
     }
   }
@@ -185,16 +207,41 @@ export class ModelePietons {
 
   /** @param pluie parapluies ouverts et coupe-vent enfilés.
    *  @param champ ce que la caméra peut voir : les autres passants vivent leur vie sans être dessinés. */
-  suivre(gens: readonly Pieton[], temps: number, pluie = false, champ?: { voit(x: number, z: number, r: number): boolean }) {
-    for (const p of Object.values(this.pieces)) p.count = 0; for (const m of this.mots.values()) m.count = 0;
-    for (const p of gens) if (p.actif && !(pluie && auSol(p)) && (!champ || champ.voit(p.x, p.z, 4))) this.dessiner(p, temps, pluie); // sous la pluie, plus personne sur les serviettes
+  suivre(gens: readonly Pieton[], temps: number, pluie = false, champ?: { proche: number; voit(x: number, z: number, r: number, pres?: number): boolean }, ombre?: OmbresFoule) {
+    const S = this.silhouettes, plats = S.flatMap((j) => Object.values(j)); this.vers = []; for (const p of [...Object.values(this.pieces), ...this.mots.values(), ...plats]) p.count = 0;
+    const la = gens.filter((p) => p.actif && !(pluie && auSol(p)) && (!champ || champ.voit(p.x, p.z, 4))); // sous la pluie, plus personne sur les serviettes
+    // Les plus proches d'abord : ils occupent les premières places de chaque pièce, celles que l'ombre fine dessine.
+    const autres: [Pieton, Silhouettes[]][] = [];
+    for (const p of la) {
+      const o = ombre?.lire(p.x, p.y, p.z), fine = !o || (o.proche && o.d < OMBRE_FINE), vers = o ? [...(o.proche && !fine ? [S[0]] : []), ...(o.loin ? [S[1]] : [])] : [];
+      if (fine) { this.vers = vers; this.dessiner(p, temps, pluie); } else autres.push([p, vers]);
+    }
+    for (const [nom, o] of Object.entries(this.ombres)) { o.count = this.pieces[nom as Piece].count; o.visible = o.count > 0; }
+    // Les autres n'ont de détail que s'ils peuvent être à l'image ; derrière, seule leur ombre le peut.
+    for (const [p, vers] of autres) { this.vers = vers; if (!champ || champ.voit(p.x, p.z, 4, champ.proche)) this.dessiner(p, temps, pluie); else if (vers.length) this.projeter(p, pluie); }
+    for (const m of plats) { m.visible = m.count > 0; if (m.visible) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; } }
     for (const p of Object.values(this.pieces)) { p.visible = p.count > 0; // Seules les places occupées partent vers la carte graphique.
       if (p.visible) for (const a of [p.instanceMatrix, p.instanceColor!, p.geometry.attributes.teinteB as THREE.InstancedBufferAttribute, p.geometry.attributes.teinteC as THREE.InstancedBufferAttribute]) { a.clearUpdateRanges(); a.addUpdateRange(0, p.count * a.itemSize); a.needsUpdate = true; } }
   }
 
-  private dessiner(p: Pieton, temps: number, pluie: boolean) {
+  /** Pièce de silhouette dans l'ombre où va le passant ; `r` et `l` étirent un membre en grosseur et en longueur. */
+  private ombrer(nom: keyof Silhouettes, M: THREE.Matrix4, r = 1, l = 1) {
+    for (const j of this.vers) { const m = j[nom], i = m.count * 16, t = m.instanceMatrix.array, e = M.elements; if (m.count >= m.instanceMatrix.count) continue; m.count++; for (let k = 0; k < 16; k++) t[i + k] = e[k] * (k < 4 || (k > 7 && k < 11) ? r : k > 3 && k < 8 ? l : 1); }
+  }
+  /** L'ombre seule d'un passant hors de l'image : bras le long du corps. */
+  private projeter(p: Pieton, pluie: boolean) {
+    const t = p.tenue, { J, court, jupe, pose, e } = this.camper(p), M = this.corps, gx = 1 + 0.12 * t.ventre, gz = 1 + 0.36 * t.ventre;
+    this.ombrer("tronc", this.etirer(M, gx, 1, gz)); if (jupe) this.ombrer("jupe", this.etirer(M, gx, t.ourlet, 1 + 0.2 * t.ventre, 0.985));
+    [-1, 1].forEach((c, i) => {
+      const A = this.articuler(M, this.a, c * 0.08 * gx, HANCHE, 0, J[i].h); this.ombrer("membre", A, 0.076, CUISSE); const B = this.articuler(A, this.b, 0, -CUISSE, 0, J[i].g); this.ombrer("membre", B, 0.057, TIBIA); this.ombrer("pied", B);
+      this.ombrer("membre", this.articuler(M, this.a, c * 0.155 * gx, EPAULE, 0, -J[i].h * 0.7, c * 0.09), 0.048, 0.6);
+    });
+    if (pluie && t.averse === "parapluie" && !court && p.main !== -1 && !pose) { this.o.position.set(-0.17, 1.1, -0.26).applyMatrix4(M); this.o.rotation.set(0, -p.cap, 0); this.o.scale.set(e, e, e); this.o.updateMatrix(); this.o.scale.set(1, 1, 1); this.ombrer("parapluie", this.o.matrix); }
+  }
+
+  /** Place le corps (`corps`) et règle les jambes, d'après l'allure ou la pose. */
+  private camper(p: Pieton) {
     const t = p.tenue, court = p.vit > 2.4, aine = t.age === "aine", enfant = t.age === "enfant", brut = Math.min(1, p.vit / 1.2) * (court ? 1.7 : 1), ample = brut * (court ? 1 : 0.86 + 0.28 * p.vif) * (aine ? 0.74 : enfant ? 1.08 : 1), e = t.taille / 1.75, robe = t.jambes === "robe", jupe = t.jambes === "jupe" || robe;
-    const abri = pluie && t.averse === "parapluie" && !court && p.main !== -1, capuche = pluie && t.averse === "coupevent", dessus = capuche ? t.teinteAverse : t.dessus, couvert = dessus !== null && (capuche || t.dessusManches);
     const jambe = (c: number) => { const f = p.phase + (c > 0 ? 0 : Math.PI), h = 0.4 * Math.sin(f) * ample * (jupe && !court ? 0.6 : 1); return { h: h + (court ? 0.12 : aine ? 0.07 : 0.03), g: -((aine ? 0.13 : 0.07) + Math.max(0, Math.cos(f)) * (court ? 0.95 : 0.72) * Math.min(1, ample)) }; };
     const pose = auSol(p) ? p.pose : null, plie = pose === "allonge" ? [[0.05, -0.02], [0.75, -1.35]] : pose === "transat" ? [[1.5, -0.06], [1.95, -1.05]] : pose === "attable" ? [[1.52, 0.06], [1.46, -0.12]] : [[1.42, -0.12], [1.95, -1.25]], cote = p.decale % 2 > 1 ? 1 : 0;
     const J = pose ? [0, 1].map((i) => ({ h: plie[(i + cote) % 2][0], g: plie[(i + cote) % 2][1] })) : [jambe(-1), jambe(1)], appui = Math.max(...J.map(({ h, g }) => CUISSE * Math.cos(h) + TIBIA * Math.cos(h + g))) + PIED;
@@ -204,19 +251,26 @@ export class ModelePietons {
     if (pose) { // Bassin posé, ou corps à plat dos.
       this.o.position.set(p.x, p.y + (pose === "assis" ? 0.13 - HANCHE * e : pose === "transat" ? 0.42 - HANCHE * e : pose === "attable" ? 0.55 - HANCHE * e : 0.16), p.z); this.o.rotation.set((pose === "allonge" ? Math.PI / 2 : 0) - (p.pente ?? 0), -p.cap, 0, "YXZ"); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1); this.o.rotation.order = "XYZ"; if (pose === "allonge") { this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); this.corps.multiply(this.o.matrix); }
     }
+    return { court, aine, enfant, brut, ample, e, robe, jupe, pose, cote, J, pas };
+  }
+
+  private dessiner(p: Pieton, temps: number, pluie: boolean) {
+    const t = p.tenue, { court, aine, enfant, brut, ample, e, robe, jupe, pose, cote, J, pas } = this.camper(p);
+    const abri = pluie && t.averse === "parapluie" && !court && p.main !== -1, capuche = pluie && t.averse === "coupevent", dessus = capuche ? t.teinteAverse : t.dessus, couvert = dessus !== null && (capuche || t.dessusManches);
     const M = this.corps, gx = 1 + 0.12 * t.ventre, gz = 1 + 0.36 * t.ventre, nu = jupe || t.jambes === "short" || t.jambes === "maillot", bas = robe ? t.haut : t.bas;
     this.mettre("bassin", this.etirer(M, gx, 1, gz), bas);
-    if (jupe) this.mettre("jupe", this.etirer(M, gx, t.ourlet, 1 + 0.2 * t.ventre, 0.985), bas, t.lisere);
+    if (jupe) { this.mettre("jupe", this.etirer(M, gx, t.ourlet, 1 + 0.2 * t.ventre, 0.985), bas, t.lisere); this.ombrer("jupe", this.d); }
     [-1, 1].forEach((c, i) => {
       const A = this.articuler(M, this.a, c * 0.08 * gx, HANCHE, 0, J[i].h);
       if (t.jambes === "short") this.mettre("bermuda", A, t.bas, t.peau); else this.mettre("cuisse", A, jupe || t.jambes === "maillot" ? t.peau : t.bas);
-      this.mettre(nu ? "mollet" : "jambe", this.articuler(A, this.b, 0, -CUISSE, 0, J[i].g), t.pieds === "bottes" ? t.chaussures : nu ? t.peau : t.bas, t.chaussures, t.semelle);
+      this.ombrer("membre", A, 0.076, CUISSE); const B = this.articuler(A, this.b, 0, -CUISSE, 0, J[i].g); this.ombrer("membre", B, 0.057, TIBIA); this.ombrer("pied", B);
+      this.mettre(nu ? "mollet" : "jambe", B, t.pieds === "bottes" ? t.chaussures : nu ? t.peau : t.bas, t.chaussures, t.semelle);
     });
     // Le bassin garde l'aplomb, le buste penche quand on court ou que l'âge pèse.
     const penche = pose ? (pose === "assis" ? (enfant ? 0.12 : -0.42) : pose === "transat" ? -0.72 : pose === "attable" ? 0.08 + 0.03 * Math.sin(p.tic * 0.5 + p.decale) : 0) : court ? 0.16 : aine ? (0.05 + 0.07 * p.vif) * (jupe ? 0.6 : 1) : 0; if (penche) { this.articuler(M, this.b, 0, HANCHE, 0, -penche); this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); M.copy(this.b).multiply(this.o.matrix); }
     this.o.position.set(0, 0, 0); this.o.rotation.set(0, 0.11 * pas, 0); this.o.updateMatrix(); M.multiply(this.o.matrix);
     // Une jupe se porte par-dessus le haut : le buste s'affine pour y entrer.
-    this.tronc.copy(this.etirer(M, gx, 1, gz * (jupe ? 0.93 : 1))); const forme = t.femme && !enfant;
+    this.tronc.copy(this.etirer(M, gx, 1, gz * (jupe ? 0.93 : 1))); this.ombrer("tronc", this.tronc); const forme = t.femme && !enfant;
     if (!t.femme && t.haut === t.peau) this.mettre("torse", this.tronc, t.peau); else if (t.bretelles && forme) this.mettre(t.jambes === "maillot" ? "maillot" : "bretelles", this.tronc, t.haut, t.peau, t.ceinture ?? t.haut); else this.mettre(forme ? "busteF" : "busteH", this.tronc, t.haut, t.col, t.rayures ?? t.haut);
     if (dessus !== null) this.mettre("veste", jupe ? this.etirer(M, gx * 1.03, 0.85, gz * 1.1, 1.475) : forme ? this.etirer(M, gx * 0.94, 1, gz * 1.05) : this.tronc, dessus, capuche ? dessus : t.bande ?? dessus);
     const glace = t.glace !== null && p.pose !== "telephone" && p.pose !== "hele" && !court && !pose && !pluie && p.main !== 1, auTel = !pose && !glace && (p.pose === "telephone" || p.geste === "telephone"), parle = p.pose === "discute" && Math.sin(p.tic * 0.31 + (p.sens > 0 ? 0 : Math.PI)) > 0;
@@ -239,6 +293,7 @@ export class ModelePietons {
       let h = -J[i].h * (court ? 0.75 : 0.45 + 0.5 * p.vif) * (aine ? 0.7 : 1), g = court ? 1.45 : 0.18 + 0.1 * p.vif + 0.12 * ample, ecart = c * (0.075 + 0.1 * t.ventre);
       if (auTel && c > 0) { h = 0.45; g = 1.35; ecart = -0.1; }
       if (p.pose === "discute" && (c > 0) === (p.sens > 0)) { const vie = parle ? 1 : 0.12; h = 0.12 + 0.13 * vie + 0.18 * vie * Math.sin(p.tic * 1.7 + p.decale); g = 0.45 + 0.55 * vie + 0.35 * vie * Math.sin(p.tic * 2.6 + p.decale); }
+      if (p.pose === "vise") { h = 1.45; g = 0.12; ecart = -c * 0.13; } // bras tendus, mains jointes
       if (p.pose === "hele" && c > 0) { h = 2.75 + 0.12 * Math.sin(temps * 3.2 + p.s); g = 0.25 + 0.2 * Math.sin(temps * 3.2 + p.s); ecart = 0.2; }
       if (pose) { const chateau = pose === "assis" && enfant; h = chateau ? 0.75 + 0.18 * Math.sin(p.tic * 1.9 + c) : pose === "assis" ? -0.62 : pose === "transat" ? 0.5 : cote ? 0.08 : 2.75; g = chateau ? 0.5 : pose === "allonge" && !cote ? 1.9 : 0.12; ecart = c * (pose === "assis" ? 0.24 : pose === "allonge" && !cote ? 0.55 : 0.2); }
       if (pose === "attable") { const vie = Math.max(0, Math.sin(p.tic * 0.6 + p.decale + c)); h = 0.42 + 0.1 * vie; g = 1.05 + 0.75 * vie * vie; ecart = -c * 0.06; } // mange, boit, parle avec les mains
@@ -248,15 +303,15 @@ export class ModelePietons {
       if (abri && c < 0) { h = 0.3; g = 1.75; ecart = 0.06; }
       // Main dans la main : l'enfant lève le bras vers l'adulte, qui garde le sien tranquille.
       if (p.main === c && !court && !pose) { if (enfant) { h = 0.12 + 0.05 * pas; g = 0.15; ecart = c * 0.62; } else { h *= 0.25; g = 0.12; ecart = c * 0.24; } }
-      const A = this.articuler(M, this.a, c * xE, EPAULE, 0, h, ecart); this.mettre("bras", A, manche, long);
-      const B = this.articuler(A, this.b, 0, -BRAS, 0, g); this.mettre("avant", B, long, t.peau);
+      const A = this.articuler(M, this.a, c * xE, EPAULE, 0, h, ecart); this.mettre("bras", A, manche, long); this.ombrer("membre", A, 0.052, BRAS);
+      const B = this.articuler(A, this.b, 0, -BRAS, 0, g); this.mettre("avant", B, long, t.peau); this.ombrer("membre", B, 0.037, 0.34);
       if (porte) this.mettre("cabas", t.sac === "plage" ? this.etirer(B, 1.5, 1.12, 1.3, -0.35) : B, t.teinteSac);
       if (glace && c > 0) { this.o.position.set(0, -0.325, -0.045); this.o.rotation.set(-h - g, 0, 0); this.o.updateMatrix(); this.mettre("glace", this.d.multiplyMatrices(B, this.o.matrix), t.glace!, 0xd9a45c); }
       if (auTel && c > 0) { this.o.position.set(0, -0.32, -0.02); this.o.rotation.set(0, 0, 0); this.o.scale.set(3.5, 0.014, 7); this.o.updateMatrix(); this.o.scale.set(1, 1, 1); this.mettre("barre", this.d.multiplyMatrices(B, this.o.matrix), 0x15171c); }
       if (appuie || (abri && c < 0)) {
         // Tenus d'aplomb, quelle que soit la main.
         const m = this.v.set(0, -0.3, appuie ? -0.01 : 0).applyMatrix4(B); this.o.position.copy(m); this.o.rotation.set(0, -p.cap, 0); this.o.scale.set(e, appuie ? Math.max(0.1, m.y - p.y) : e, e); this.o.updateMatrix(); this.o.scale.set(1, 1, 1);
-        this.mettre(appuie ? "barre" : "parapluie", this.o.matrix, appuie ? 0x5b3a24 : t.teinteAverse);
+        if (!appuie) this.ombrer("parapluie", this.o.matrix); this.mettre(appuie ? "barre" : "parapluie", this.o.matrix, appuie ? 0x5b3a24 : t.teinteAverse);
       }
     });
   }

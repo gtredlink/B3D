@@ -1,5 +1,6 @@
 /** Client du taxi assis derrière le pilote : même corps articulé que lui, tenue neutre et casque sobre. Il monte, se tient à la taille du pilote et descend du côté gauche. */
 import * as THREE from "three";
+import { porterLegere } from "./ombreLegere.ts";
 import { matiereMoto, pli, tendre } from "./motoFormes.ts";
 import { RECUL_PASSAGER } from "./biplace.ts";
 import type { Gabarit } from "./motoGabarit.ts";
@@ -40,7 +41,7 @@ export class PassagerMoto {
     // Mêmes formes que le pilote, sans cuir ni couleurs de course.
     const neutre: Gabarit = { ...G, genre: "gt", variante: "gt", f: { ...G.f, visuel: { ...G.f.visuel, casque: CASQUES[(graine >>> 4) % CASQUES.length], couleur: 0x6d7681, accent: 0x33383f } } };
     const os = OS.map((n) => { const b = new THREE.Bone(); b.name = n; this.os[n] = b; this.groupe.add(b); return b; });
-    this.corps = new THREE.SkinnedMesh(pilote(neutre, this.veste), matiereMoto()); this.corps.castShadow = true; this.corps.frustumCulled = false;
+    this.corps = new THREE.SkinnedMesh(pilote(neutre, this.veste), matiereMoto()); porterLegere(this.corps); this.corps.frustumCulled = false;
     this.squelette = new THREE.Skeleton(os, os.map(() => new THREE.Matrix4())); this.groupe.add(this.corps); this.corps.bind(this.squelette, new THREE.Matrix4());
     this.groupe.name = "client"; caisse.add(this.groupe);
   }

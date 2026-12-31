@@ -56,6 +56,7 @@ export interface Carnet {
   degonfle?: number;
   /** Carrosserie et mécanique abîmées, pas encore réparées (`degats.ts`) : recharger la page ou faire une épreuve n'y change rien. */
   abime?: unknown;
+  /** Ces dégâts datent d'une fuite devant la police : aucune assurance ne les paie. */ fuite?: true;
   /** Mauvais carburant ou éthanol dans le réservoir (`carburants.ts`). */
   cuve?: Cuve;
   /** Usure ajoutée par les chocs, retirée quand on les répare (`usureChoc.ts`). */
@@ -97,6 +98,7 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
   if (o.choc !== undefined) { const x = o.choc && typeof o.choc === "object" ? o.choc : {}, l = LISTE_ORGANES.filter((k) => bon(x[k], 3) > 0); if (l.length) o.choc = Object.fromEntries(l.map((k) => [k, bon(x[k], 3)])); else delete o.choc; }
   // Ancienne partie : le moteur a l'âge du compteur.
   c.moteur = o.moteur === undefined ? Math.min(0.45, (0.6 * c.km) / (genre === "moto" ? 130_000 : 380_000)) : bon(o.moteur, 1);
+  if (o.fuite !== true) delete o.fuite;
   if (o.creve !== undefined) { o.creve = lireCreve(o.creve); if (!o.creve) delete o.creve; }
   if (o.degonfle !== undefined) o.degonfle = bon(o.degonfle, FUITE.max);
   if (o.cuve !== undefined) { o.cuve = lireCuve(o.cuve); if (!o.cuve) delete o.cuve; }

@@ -92,6 +92,8 @@ export class Froisseur {
   private vitres: [number, number, number][];
   private cellule: [number, number];
   private sale = false; private dernier = -1e9;
+  /** Change chaque fois que la forme affichée a changé pour de bon. */
+  version = 0;
   /** Enfoncement le plus fort subi, en mètres. */
   pire = 0;
   /** En jeu, la tôle se plie sur quelques images au lieu de sauter à sa forme finale (coupé dans les tests). */
@@ -181,7 +183,7 @@ export class Froisseur {
       a.needsUpdate = true;
       this.masquer(p);
     }
-    if (t >= 1) this.debut = -1;
+    if (t >= 1) { this.debut = -1; this.version++; }
   }
 
   /** Un panneau joue sur ses fixations : capot plié en toit de tente, coffre qui bâille, pare-chocs qui pend d'un côté (signe de l'angle). */
@@ -205,11 +207,15 @@ export class Froisseur {
     return cible.set(cible.x, y * 0, cible.z);
   }
 
+  /** Aucun froissement en cours ni en attente. */
+  get calme() { return this.debut < 0 && !this.sale && !this.attente; }
+  /** Ni creux, ni pièce ou vitre perdue. */
+  get neuve() { return this.intact && !this.pieces.some((p) => p.caches.length || p.masqueSommets !== null); }
   get intact() { return this.chocs.length === 0 && this.toits.length === 0; }
 
   reparer() {
     const cache = this.pieces.some((p) => p.caches.length || p.masqueSommets !== null);
-    if (this.intact && !cache) return;
+    if (this.intact && !cache) return; this.version++;
     for (const p of this.pieces) { p.caches.length = 0; p.masqueSommets = null; p.panneaux.length = 0; p.de = p.vers = null; }
     this.debut = -1; this.tour++; this.attente = false;
     if (this.intact) { for (const p of this.pieces) { const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute; (a.array as Float32Array).set(p.repos.pos0); a.needsUpdate = true; } return; }
@@ -245,7 +251,7 @@ export class Froisseur {
   }
   /** Formes, reflets et peinture changent dans la même image. */
   private montrer(faites: (ToleFaite | null)[]) {
-    const anime = Froisseur.anime;
+    const anime = Froisseur.anime; if (!anime) this.version++;
     faites.forEach((f, i) => {
       if (!f) return;
       const p = this.pieces[i], geo = p.mesh.geometry, pos = geo.getAttribute("position") as THREE.BufferAttribute, a = pos.array as Float32Array;
@@ -261,7 +267,7 @@ export class Froisseur {
   cacher(mesh: THREE.Mesh, debut: number, nombre: number) {
     const p = this.pieces.find((q) => q.mesh === mesh);
     if (!p || !nombre) return;
-    p.caches.push([debut, nombre]);
+    p.caches.push([debut, nombre]); this.version++;
     this.masquer(p);
   }
   /** Retire de l'affichage les sommets marqués (ex. vitres éclatées) sans modifier les plages des pièces. */
@@ -269,7 +275,7 @@ export class Froisseur {
     const p = this.pieces.find((q) => q.mesh === mesh);
     if (!p) return;
     const etait = p.masqueSommets !== null;
-    p.masqueSommets = masque;
+    p.masqueSommets = masque; this.version++;
     if (masque) this.masquer(p);
     else if (etait) {
       const a = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;

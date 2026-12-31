@@ -96,6 +96,7 @@ export class AtelierEtale extends Atelier {
   override galet(...a: Parameters<Atelier["galet"]>) { return this.differer(() => super.galet(...a)); }
   override bille(...a: Parameters<Atelier["bille"]>) { return this.differer(() => super.bille(...a)); }
   override tube(...a: Parameters<Atelier["tube"]>) { return this.differer(() => super.tube(...a)); }
+  override courbe(...a: Parameters<Atelier["courbe"]>) { return this.differer(() => super.courbe(...a)); }
   override rouleau(...a: Parameters<Atelier["rouleau"]>) { return this.differer(() => super.rouleau(...a)); }
   override get vide() { return !this.file.length && super.vide; }
   override geometrie() { return finir(this.fondre()); }

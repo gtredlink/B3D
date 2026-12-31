@@ -118,7 +118,7 @@ export class Retroviseurs {
     const cle = oeil ? oeil.map((v) => v.toFixed(2)).join() : ""; if (racine !== this.modele) { this.vitres = []; this.modele = racine; this.regle = "?"; }
     for (const v of this.vitres) v.visible = Boolean(oeil); if (!oeil || cle === this.regle) return; this.regle = cle;
     for (const v of this.vitres) { v.removeFromParent(); v.geometry.dispose(); } this.vitres = [];
-    racine.updateMatrixWorld(true); const inv = caisse.matrixWorld.clone().invert(), o = new THREE.Vector3(...oeil), meshes: THREE.Mesh[] = []; racine.traverse((m) => { if ((m as THREE.Mesh).isMesh && !(m as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(m as THREE.Mesh); });
+    racine.updateMatrixWorld(true); const inv = caisse.matrixWorld.clone().invert(), o = new THREE.Vector3(...oeil), meshes: THREE.Mesh[] = []; racine.traverse((m) => { if ((m as THREE.Mesh).isMesh && m.layers.isEnabled(0) && !(m as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(m as THREE.Mesh); });
     const vus = new Set<THREE.BufferGeometry>();
     for (const m of meshes) {
       const g = m.geometry; if (vus.has(g)) continue; vus.add(g); const M = inv.clone().multiply(m.matrixWorld), l = trouverGlaces(g, M, o); if (!l.some((x) => x.length)) continue;

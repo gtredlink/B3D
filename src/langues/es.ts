@@ -2738,5 +2738,17 @@ const es: Record<string, string> = {
   "Voiture-radar, {0} : {1} km/h mesurés, {2} retenus pour {3}": "Coche radar, {0}: {1} km/h medidos, {2} retenidos para {3}",
   "Charte garage": "Marca de taller",
   "Enseigne du premier réseau de garages et de ses fourgons. Le jeu se recharge pour changer les façades.": "Rótulo de la principal red de talleres y de sus furgones. El juego se recarga para cambiar las fachadas.",
+  "Police : arrêtez-vous sur le côté. En cas de fuite, aucune assurance ne paiera les dégâts": "Policía: deténgase a un lado. Si huye, ningún seguro pagará los daños",
+  "Vous avez semé la police, mais elle a votre plaque : amende majorée de {0} par courrier": "Ha despistado a la policía, pero tiene su matrícula: multa aumentada de {0} por correo",
+  "La voiture de police est hors d'usage, mais votre plaque est relevée : amende majorée de {0} par courrier": "El coche de policía está inservible, pero tienen su matrícula: multa aumentada de {0} por correo",
+  "Refus d'obtempérer, amende majorée": "Negativa a detenerse, multa aumentada",
+  "Dégâts d'une fuite devant la police : aucune assurance ne les paie.": "Daños de una huida de la policía: ningún seguro los paga.",
+  "Dégâts de votre fuite : {0} à rembourser à l'autre conducteur": "Daños de su huida: {0} que reembolsar al otro conductor",
+  "Causés pendant votre fuite devant la police : votre assurance refuse de payer et vous réclame la somme": "Causados durante su huida de la policía: su seguro se niega a pagar y le reclama la suma",
+  "Fuir la police": "Huir de la policía",
+  "À 50 km/h de trop : fourrière, ou confiscation en récidive.": "A 50 km/h de más: depósito, o confiscación si reincide.",
+  "La première voiture vous double et se rabat pour vous arrêter. Au bout de cinq minutes, un barrage ferme la route : les agents ne visent que les pneus.": "El primer coche le adelanta y se cruza para detenerle. A los cinco minutos, un control corta la carretera: los agentes solo apuntan a los neumáticos.",
+  "Tous les dégâts de la fuite sont à votre charge : les vôtres, ceux des autres et ceux de la police. Aucune assurance ne les paie, et la ruine peut finir la partie.": "Todos los daños de la huida corren a su cargo: los suyos, los ajenos y los de la policía. Ningún seguro los paga, y la ruina puede acabar la partida.",
+  "La police vous perd à plus de 5 km et hors de vue, ou si sa voiture ne roule plus. La poursuite s'arrête là, mais votre plaque est relevée : l'amende arrive majorée de moitié.": "La policía le pierde a más de 5 km y sin verle, o si su coche ya no anda. La persecución acaba ahí, pero tienen su matrícula: la multa sube la mitad.",
 };
 export default es;

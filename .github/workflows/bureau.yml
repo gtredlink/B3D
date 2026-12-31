@@ -82,4 +82,11 @@ jobs:
         run: |
           cd apps
           sha256sum B3D-* > SHA256SUMS.txt
-          gh release create "$TAG" B3D-* SHA256SUMS.txt --repo "$REPO" --title "B3D $TAG" --generate-notes --notes "Steam Deck : [mode opératoire](https://github.com/$REPO/blob/main/STEAM_DECK.md)."
+          # Un envoi peut échouer en route : on garde un brouillon, on renvoie les fichiers, et on ne publie qu'une version complète.
+          for essai in 1 2 3 4; do
+            { gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1 || gh release create "$TAG" --draft --repo "$REPO" --title "B3D $TAG" --generate-notes --notes "Steam Deck : [mode opératoire](https://github.com/$REPO/blob/main/STEAM_DECK.md)."; } \
+              && gh release upload "$TAG" B3D-* SHA256SUMS.txt --clobber --repo "$REPO" \
+              && gh release edit "$TAG" --draft=false --latest --repo "$REPO" && exit 0
+            echo "::warning::Publication, essai $essai manqué"; sleep $((essai * 20))
+          done
+          exit 1

@@ -1,5 +1,6 @@
 /** Accès au second fil de la tôle : un choc ne fige plus l'image pendant que la carrosserie se calcule. */
 import type { DemandeTole, ReponseTole } from "./toleOuvrier.ts";
+import { type RoueOmbre, tracerVolume, type Volume } from "./volumeOmbre.ts";
 
 /** Sans réponse au bout de ce temps (fil tué par un téléphone à court de mémoire), on calcule sur place, ms. */
 const PATIENCE = 2500;
@@ -20,5 +21,10 @@ export const nouvelId = () => ++suivant;
 export function envoyerTole(d: DemandeTole, repondre?: (r: ReponseTole | null) => void) {
   if (!fil) { repondre?.(null); return; }
   if (repondre) { attendus.set(d.id, repondre); clearTimeout(garde); garde = setTimeout(fermer, PATIENCE); }
-  fil.postMessage(d);
+  fil.postMessage(d, d.quoi === "volume" ? [d.sommets.buffer as ArrayBuffer] : []);
+}
+/** Volume d'ombre d'une caisse pliée (`volumeOmbre.ts`) ; `sommets` part dans le second fil. */
+export function demanderVolume(sommets: Float32Array, roues: readonly RoueOmbre[] | undefined, rendre: (v: Volume) => void) {
+  if (!fil) { rendre(tracerVolume(sommets, roues, true)); return; }
+  envoyerTole({ quoi: "volume", id: nouvelId(), sommets, roues }, (r) => rendre(r?.volume ?? { pos: new Float32Array(0), dehors: 0 }));
 }

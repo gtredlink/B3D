@@ -20,6 +20,8 @@ export const SEUIL = 10;
 /** Semée : à plus de 5 km, et hors de vue. */
 export const SEMEE = 5000;
 const LAISSER = 30, VUE = 110;
+/** Secondes roulées après l'ordre d'arrêt : au-delà, une police perdue ou en panne a été fuie. En deçà, le joueur n'a pas eu le temps d'obéir. */
+const FUIT = 10;
 /** Temps perdu à décoller du bas-côté et à s'insérer, s. */
 const REACTION = 3;
 const place = (p: Poste) => ({ x: p.px, y: p.py, z: p.pz, cap: Math.atan2(p.tx, -p.tz) });
@@ -31,6 +33,7 @@ export class Patrouille {
   fiche: FicheVoiture | null = null; auto: Poursuivant | null = null;
   /** La dernière voiture lancée, gardée après la chasse pour en chiffrer les dégâts. */ chasse: Poursuivant | null = null;
   /** Le joueur en fuite a causé un gros accident. */ danger = false;
+  /** Secondes de fuite depuis le refus. */ duree = 0;
   /** Équipe de mesure restée en arrière. */ mesureurs: Poste | null = null; private aire: Poste | null = null;
   /** Vitesse relevée et limite du lieu, km/h. */
   mesure = 0; limite = 0; refus = false;
@@ -59,11 +62,13 @@ export class Patrouille {
   get somme() { return this.ordre >= 0 && (this.etat === "poursuite" || this.retient); }
   /** Les agents s'occupent du joueur, ordre déjà donné ou non : ni la dépanneuse ni un saut à l'autre bout de l'île ne l'en sortent. */
   get engagee() { return this.etat === "poursuite" || this.retient; }
+  /** Il a refusé de s'arrêter et la chasse continue. Police semée ou hors d'usage : c'est fini. */
+  get enFuite() { return this.refus && this.engagee; }
   private finir() { this.etat = "loin"; this.poste = this.mesureurs = this.aire = null; this.auto = null; this.vit = 0; this.avant = 4000 + 5000 * this.alea(); this.trace.vider(); }
   /** Téléportation, changement de monde, option coupée : plus de patrouille. */
   annuler() { if (this.visible) this.finir(); this.px = NaN; this.evenements.length = 0; }
   poser(p: Poste, fiche: FicheVoiture = patrouilleur(this.alea)) {
-    this.etat = "poste"; this.poste = p; this.fiche = fiche; this.auto = null; this.mesureurs = this.aire = null; Object.assign(this, place(p)); this.vit = 0; this.refus = this.danger = false; this.chasse = null; this.fautes = []; this.ordre = -1; this.freine = this.arrete = false; this.trace.vider();
+    this.etat = "poste"; this.poste = p; this.fiche = fiche; this.auto = null; this.mesureurs = this.aire = null; Object.assign(this, place(p)); this.vit = 0; this.refus = this.danger = false; this.duree = 0; this.chasse = null; this.fautes = []; this.ordre = -1; this.freine = this.arrete = false; this.trace.vider();
   }
   poserEmbuscade(e: Embuscade, fiche: FicheVoiture = intercepteur(this.alea)) { this.poser(e.mesure, fiche); this.mesureurs = e.mesure; this.aire = e.aire; Object.assign(this, place(e.aire)); }
   /** Où sont les yeux : l'équipe de mesure tant que la chasse n'a pas commencé. */
@@ -124,6 +129,7 @@ export class Patrouille {
     }
     if (this.etat === "repart") { this.t += dt; if (loin > 130 || this.t > 90) this.finir(); return; }
     if (this.etat === "epave") { this.t += dt; if (loin > 400) this.finir(); return; }
+    if (this.enFuite) this.duree += dt;
     this.trace.suivre(j.x, j.y, j.z, (a?.s ?? this.trace.S) - 30);
     if (this.etat === "controle" || this.etat === "attente") {
       this.t += dt;
@@ -138,8 +144,8 @@ export class Patrouille {
     if (!this.refus && (this.ordre > LAISSER || (this.arrete && Math.hypot(j.x - this.ax, j.z - this.az) > 26))) { this.refus = true; this.evenements.push("refus"); }
     a.intercepter = this.refus && loin < 120;
     // Accidentée, elle continue tant qu'elle roule. Hors service ou coincée, la plaque est relevée.
-    if (a.horsService || a.coincee) { this.refus = true; this.etat = "epave"; this.t = 0; this.evenements.push("panne"); return; }
-    if (loin > SEMEE && cache(j, this.x, this.z, this.y)) { this.refus = true; this.evenements.push("perdu"); this.finir(); return; }
+    if (a.horsService || a.coincee) { this.refus ||= this.ordre > FUIT; this.etat = "epave"; this.t = 0; this.evenements.push("panne"); return; }
+    if (loin > SEMEE && cache(j, this.x, this.z, this.y)) { this.refus ||= this.ordre > FUIT; this.evenements.push("perdu"); this.finir(); return; }
     this.immobile = this.vj < 0.6 ? this.immobile + dt : 0;
     if (this.ordre >= 0 && this.immobile > 0.8 && this.vit < 0.5 && loin < 24) { this.etat = "controle"; this.t = 0; this.ax = j.x; this.az = j.z; }
   }

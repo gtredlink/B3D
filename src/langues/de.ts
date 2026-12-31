@@ -2738,5 +2738,17 @@ const de: Record<string, string> = {
   "Voiture-radar, {0} : {1} km/h mesurés, {2} retenus pour {3}": "Radarauto, {0}: {1} km/h gemessen, {2} angerechnet bei {3}",
   "Charte garage": "Werkstattmarke",
   "Enseigne du premier réseau de garages et de ses fourgons. Le jeu se recharge pour changer les façades.": "Schild der größten Werkstattkette und ihrer Lieferwagen. Das Spiel lädt neu, um die Fassaden zu ändern.",
+  "Police : arrêtez-vous sur le côté. En cas de fuite, aucune assurance ne paiera les dégâts": "Polizei: rechts ranfahren und anhalten. Bei Flucht zahlt keine Versicherung die Schäden",
+  "Vous avez semé la police, mais elle a votre plaque : amende majorée de {0} par courrier": "Sie haben die Polizei abgehängt, aber sie hat Ihr Kennzeichen: erhöhtes Bußgeld von {0} per Post",
+  "La voiture de police est hors d'usage, mais votre plaque est relevée : amende majorée de {0} par courrier": "Der Polizeiwagen ist schrottreif, aber Ihr Kennzeichen ist notiert: erhöhtes Bußgeld von {0} per Post",
+  "Refus d'obtempérer, amende majorée": "Missachtung des Haltebefehls, erhöhtes Bußgeld",
+  "Dégâts d'une fuite devant la police : aucune assurance ne les paie.": "Schäden aus einer Flucht vor der Polizei: Keine Versicherung zahlt dafür.",
+  "Dégâts de votre fuite : {0} à rembourser à l'autre conducteur": "Schäden Ihrer Flucht: {0} an den anderen Fahrer zu erstatten",
+  "Causés pendant votre fuite devant la police : votre assurance refuse de payer et vous réclame la somme": "Während Ihrer Flucht vor der Polizei verursacht: Ihre Versicherung zahlt nicht und fordert den Betrag von Ihnen",
+  "Fuir la police": "Flucht vor der Polizei",
+  "À 50 km/h de trop : fourrière, ou confiscation en récidive.": "50 km/h zu schnell: Abschlepphof, bei Wiederholung Einziehung.",
+  "La première voiture vous double et se rabat pour vous arrêter. Au bout de cinq minutes, un barrage ferme la route : les agents ne visent que les pneus.": "Der erste Wagen überholt und schert ein, um Sie zu stoppen. Nach fünf Minuten sperrt eine Straßensperre den Weg: Gezielt wird nur auf die Reifen.",
+  "Tous les dégâts de la fuite sont à votre charge : les vôtres, ceux des autres et ceux de la police. Aucune assurance ne les paie, et la ruine peut finir la partie.": "Alle Schäden der Flucht zahlen Sie: eigene, fremde und die der Polizei. Keine Versicherung hilft, und der Ruin kann das Spiel beenden.",
+  "La police vous perd à plus de 5 km et hors de vue, ou si sa voiture ne roule plus. La poursuite s'arrête là, mais votre plaque est relevée : l'amende arrive majorée de moitié.": "Die Polizei verliert Sie nach über 5 km ohne Sicht oder wenn ihr Wagen ausfällt. Dann ist Schluss, aber sie hat Ihr Kennzeichen: Das Bußgeld steigt um die Hälfte.",
 };
 export default de;

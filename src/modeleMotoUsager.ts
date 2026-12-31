@@ -1,5 +1,6 @@
 /** Moto de la circulation : le vrai modèle du catalogue, figé en quelques maillages partagés, pilote compris. */
 import * as THREE from "three";
+import { alleger, porterLegere, suivreLegere } from "./ombreLegere.ts";
 import { CircuitFeux, CLIGNO_ALLUME, FEU_MORT, FEU_MOTO, geoHalos, HALO, HALO_MOTO, STOP, vestirFeux } from "./autoMatieres.ts";
 import { Froisseur, profondeurChoc } from "./autoFroissage.ts";
 import { ModeleMoto } from "./modeleMoto.ts";
@@ -18,6 +19,8 @@ interface Figee {
   caisse: THREE.BufferGeometry; pilote: THREE.BufferGeometry; verre: THREE.BufferGeometry | null;
   roues: { geo: THREE.BufferGeometry; y: number; z: number }[];
   feu: THREE.BufferGeometry; halo: THREE.BufferGeometry; lueur: THREE.BufferGeometry; clignos: THREE.BufferGeometry[]; couleur: number; veste: number; r: number;
+  /** Index allégés pour l'ombre : caisse, pilote, roues avant et arrière. */
+  ombres: Uint32Array[];
   /** Fourche seule, droite, et ce qu'il en faut cacher dans la caisse : ne sert qu'aux motos accidentées. */
   avant: { geo: THREE.BufferGeometry; bas: number; plages: [number, number][]; repere: THREE.Matrix4; L: number; jeu: number; rayon: number };
 }
@@ -66,13 +69,13 @@ function batir(f: FicheMoto, teinte: number): Figee {
   const fg = new THREE.BufferGeometry(); let debutBas = 0;
   for (const nom of ["position", "normal", "color", "aMat"]) { const t: number[] = []; let k = 3; for (const [g, d, n] of src) { const a = g.getAttribute(nom); k = a.itemSize; if (g === bas.geometry) debutBas = t.length / k; for (let i = d * k; i < (d + n) * k; i++) t.push(a.array[i]); } fg.setAttribute(nom, new THREE.Float32BufferAttribute(t, k)); }
   { const a = fg.getAttribute("position"); for (let i = debutBas; i < a.count; i++) a.setY(i, a.getY(i) - L); }
-  const r: Figee = {
+  const r: Omit<Figee, "ombres"> = {
     avant: { geo: fg, bas: debutBas, plages, repere: new THREE.Matrix4().makeTranslation(0, 0, -dz).multiply(fourche.matrixWorld), L, jeu: jeu(), rayon: f.rayonAvant },
     caisse: fondre(caisse, dz), pilote: fondre([pilote], dz), verre: verre.length ? fondre(verre, dz) : null,
     roues: roues.map((o) => { const p = lieu(o), g = fondre([o], dz).translate(-p.x, -p.y, -p.z); g.userData.partage = true; return { geo: g, y: p.y, z: p.z }; }),
     feu, halo, lueur, clignos: [deux(-1), deux(1)], couleur, veste, r: f.rayonArriere,
   };
-  return r;
+  return { ...r, ombres: [r.caisse, r.pilote, r.roues[0].geo, r.roues[1].geo].map((g) => alleger(g)) };
 }
 
 export class ModeleMotoUsager {
@@ -98,6 +101,7 @@ export class ModeleMotoUsager {
     this.feu = maille(b.feu, FEU_MOTO, false);
     this.clignos = b.clignos.map((g) => { const o = maille(g, CLIGNO_ALLUME, false); o.visible = false; return o; });
     this.roues = b.roues.map((r) => { const o = maille(r.geo, mat); o.position.set(0, r.y, r.z); return o; }); this.axe = this.roues[0].position.clone();
+    [this.corps, this.pilote, ...this.roues].forEach((m, i) => porterLegere(m, b.ombres[i]));
     this.halo = new THREE.Mesh(b.halo, HALO); this.lueur = new THREE.Mesh(b.lueur, HALO_MOTO); this.penche.add(this.halo, this.lueur);
     this.racine.add(this.penche);
     if (typeof document !== "undefined") this.racine.add(creerOmbreUsager(l * 1.1, L * 1.05, true));
@@ -123,7 +127,7 @@ export class ModeleMotoUsager {
 
   deformer(x: number, z: number, nx: number, nz: number, force: number) {
     if (!this.tole) {
-      const source = this.corps.geometry; this.corps.geometry = source.clone(); delete this.corps.geometry.userData.partage;
+      const source = this.corps.geometry; this.corps.geometry = source.clone(); delete this.corps.geometry.userData.partage; suivreLegere(this.corps);
       this.tole = new Froisseur([{ mesh: this.corps, source, genre: "tole" }], {});
     }
     if (Math.abs(nx) > 0.5) this.cote = nx > 0 ? 1 : -1;
@@ -138,7 +142,7 @@ export class ModeleMotoUsager {
     if (!this.avant) {
       for (const [d, n] of S.plages) this.tole!.cacher(this.corps, d, n);
       const o = this.avant = new THREE.Mesh(S.geo.clone(), this.corps.material); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; o.matrix.copy(S.repere); this.penche.add(o);
-      roue.geometry = this.roueDroite.clone(); delete roue.geometry.userData.partage;
+      roue.geometry = this.roueDroite.clone(); delete roue.geometry.userData.partage; suivreLegere(roue);
     }
     const F = new PliFourche(S.L), R = reculRoue(e, S.jeu), p = new THREE.Vector3(0, -S.L, 0).applyMatrix4(S.repere), n = new THREE.Vector3(), s = cote < 0 ? -1 : 1; p.z += R.recul;
     // La colonne recule avec la tôle qui l'entoure : le té reste au bout du cadre.
@@ -155,7 +159,7 @@ export class ModeleMotoUsager {
   private redresser() {
     if (!this.avant) return;
     this.avant.removeFromParent(); this.avant.geometry.dispose(); this.avant = null; this.choc = 0;
-    this.roues[0].geometry.dispose(); this.roues[0].geometry = this.roueDroite; this.roues[0].position.copy(this.axe);
+    this.roues[0].geometry.dispose(); this.roues[0].geometry = this.roueDroite; suivreLegere(this.roues[0]); this.roues[0].position.copy(this.axe);
   }
   poserSurLaTole() { /* couchée par `pencher` */ }
   pulveriser(x: number, z: number, nx: number, nz: number) { this.deformer(x, z, nx, nz, 1.5); this.roues[Math.abs(z - this.av) < Math.abs(z - this.ar) ? 0 : 1].visible = false; if (this.avant && z < (this.av + this.ar) / 2) this.avant.visible = false; }

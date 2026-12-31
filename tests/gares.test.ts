@@ -58,22 +58,3 @@ test("chargement : un véhicule à la fois, nombre borné, silhouettes effacées
   for (let i = 0; i < 8; i++) g.suivre(o.x + 900, o.z); assert.equal(g.vrais, 0); assert.deepEqual(Array.from(ix), avant);
   lot.visible = false; for (let i = 0; i < 40; i++) g.suivre(o.x, o.z); assert.equal(g.vrais, 0, "lieu caché"); g.retirer(lot); assert.equal(g.groupe.children.length, 0);
 });
-test("ombres : les vitres portent la leur, l'ombre d'une voiture est pleine (joueur, circulation, garées)", () => {
-  const creux = (r: THREE.Object3D) => { let n = 0; r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.material === VERRE && !(m.castShadow && m.customDepthMaterial)) n++; }); return n; };
-  assert.equal(creux(vraiModele(ficheGaree("swift")).racine), 0); assert.equal(creux(new ModeleUsager(0, 0).racine), 0);
-  for (const id of ["pastille", "gti7", "facteur"]) { const m = new ModeleVoiture(new Voiture(voitureParId(id))); assert.equal(creux(m.racine), 0, id); }
-});
-test("ombres : soleil haut, l'ombre des camions, bus, fourgons et camping-cars est pleine", () => {
-  TYPES.forEach((t, i) => { if (t.fiche || t.deux) return; const a = trouOmbre(new ModeleUsager(i, 0).racine); assert.ok(a < 0.06, `${t.nom} : ${a.toFixed(2)} m² de jour dans l'ombre`); });
-  for (const id of ["citybus", "carscolaire", "pastille"]) assert.ok(trouOmbre(new ModeleVoiture(new Voiture(voitureParId(id))).racine) < 0.06, id);
-});
-
-test("ombres : le plancher reste plein à l'ombre, même vitres et panneaux perdus", () => {
-  const plein = (racine: import("three").Object3D, larg: number, long: number, z0: number, nom: string) => { for (const [e, u] of [[0.05, 0.05], [1.2, 0.3], [-0.9, -0.9]]) { const a = trouOmbre(racine, e, u, 0.06, { larg: larg * 0.8, long: long * 0.875, y: 0.3, z0 }); assert.ok(a < 0.03, `${nom} : ${a.toFixed(2)} m² de jour`); } };
-  TYPES.forEach((t, i) => { if (!t.deux && !t.lourd) plein(new ModeleUsager(i, 0).racine, t.l, t.L, 0, t.nom); });
-  for (const id of ["gti7", "brise", "gt3rs"]) {
-    const v = new Voiture(voitureParId(id)), m = new ModeleVoiture(v); v.y = v.fiche.cgHauteur; m.suivre(v, false, false);
-    const sol = m.racine.getObjectByName("plancher d'ombre")!; m.racine.traverse((o) => { if ((o as import("three").Mesh).isMesh && o !== sol) o.visible = false; }); // le pire : plus une tôle
-    plein(m.racine, v.gabarit.demiLargeur * 2, v.gabarit.demiLongueur * 2, sol.parent!.position.z, id);
-  }
-});

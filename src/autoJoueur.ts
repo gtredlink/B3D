@@ -1,5 +1,6 @@
 /** Voiture du joueur : caisse dessinée par ses lignes de style, roues suspendues, habitacle, feux, dégâts et pièces détachables. */
 import * as THREE from "three";
+import { mailleOmbre, OmbrePleine, volumeOmbre, volumeRoue } from "./volumeOmbre.ts";
 import { CompteurNumerique } from "./compteurNumerique.ts";
 import { assembler, geometries, type Caisse, type Geometries } from "./autoCaisse.ts";
 import { geoEscamotables } from "./autoDetails.ts";
@@ -15,7 +16,7 @@ import { FlammesEchappement } from "./flammes.ts";
 import { equipementDe } from "./livrees.ts";
 import { Gyrophares } from "./gyrophares.ts";
 import { petaradesDe } from "./petarades.ts";
-import { AIGUILLE, AIGUILLE_JAUNE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, plancherOmbre, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux, ombrerVitre } from "./autoMatieres.ts";
+import { AIGUILLE, AIGUILLE_JAUNE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
 import { typeVerre, type EtatDegats, type EtatVitres } from "./degats.ts";
 import { electroniqueDe } from "./physique/equipements.ts";
@@ -106,6 +107,7 @@ export class ModeleVoiture {
   private garnitures = new Map<string, [THREE.Mesh, [number, number]][]>();
   /** Conducteur fondu en un maillage plié avec la caisse : il remplace l'autre après un gros choc. */
   private mannequin: THREE.Mesh | null = null;
+  private ombre: OmbrePleine; private dedans = false;
   private retirees = new Set<string>();
   private lumineux: THREE.Mesh | null = null;
   private escamotables: THREE.Object3D | null = null;
@@ -137,9 +139,9 @@ export class ModeleVoiture {
     const ca = this.caisse = assembler({ id: f.id, carrosserie: vis.carrosserie, signature: vis.signature, L: f.longueur, l: f.largeur, h: vis.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique, moteur: f.architecture }, vis.couleur, 1, { bandes: vis.bandes, aileron: vis.aileron, taxi: vis.taxi, service: vis.service });
     const g = (this.geo = geometries(ca.so)), t = ca.t;
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D = this.corpsGroupe, ombre = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = ombre; o.receiveShadow = ombre; p.add(o); return o; };
-    this.corpsMesh = maille(g.opaque, OPAQUE); this.corpsGroupe.add(plancherOmbre(v.gabarit.demiLargeur * 2, v.gabarit.demiLongueur * 2, t.corps === "barquette"));
+    this.corpsMesh = maille(g.opaque, OPAQUE); this.corpsMesh.castShadow = false;
     maille(g.opaque, ENVERS, this.corpsGroupe, false);
-    if (g.verre) { this.verre = maille(g.verre, VERRE, this.corpsGroupe, false); this.verre.renderOrder = 2; ombrerVitre(this.verre); }
+    if (g.verre) { this.verre = maille(g.verre, VERRE, this.corpsGroupe, false); this.verre.renderOrder = 2; }
     if (g.feu) this.feux = maille(g.feu, FEU, this.corpsGroupe, false);
     if (g.phare) this.projecteurs.push(this.optiques = maille(g.phare, PHARE, this.corpsGroupe, false));
     this.clignos = g.clignos.map((cg) => (cg ? maille(cg, CLIGNO_ETEINT, this.corpsGroupe, false) : null));
@@ -169,9 +171,9 @@ export class ModeleVoiture {
           return cote * (f.id === "kitsune" ? pose : Math.max(pose - 0.075, Math.min(pose, aile - large / 2))); })();
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
-      roue.scale.x = cote;
+      roue.scale.x = cote; roue.castShadow = false; roue.add(mailleOmbre(volumeRoue(f.rayonRoue, large)));
       const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && !["electrique", "eclair_sr", "taxi_elec", "eclair_roadster", "mistral", "ambassade", "taxi_diesel", "tribu", "massif", "estuaire", "belvedere", "versant", "plai", "4x4", "bronco68", "shizuku", "shizuku_r", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku"].includes(f.id), r.avant ? 1 : -1, vis.signature === "tarn7x" || vis.signature === "tarn7xsw" ? 0x17181b : undefined), OPAQUE, pivot, false);
-      etrier.scale.x = cote; etrier.visible = f.id !== "bronco68"; // 1968 : pas d'étrier apparent
+      etrier.scale.x = cote; etrier.castShadow = false; etrier.visible = f.id !== "bronco68"; // 1968 : pas d'étrier apparent
       this.roues.push({ pivot, roue, x, z: -r.a });
     }
 
@@ -193,6 +195,10 @@ export class ModeleVoiture {
     this.corpsGroupe.add(this.volant);
     this.asseoir = (n, graine, enfants) => geoClients(ca, h, f.passagers ?? places - 1, n, graine, enfants);
     this.conducteur = new Conducteur(h); this.conducteur.racine.userData.habitacle = true; this.corpsGroupe.add(this.conducteur.racine);
+    // Ombre : un volume plein tiré de la caisse, du vitrage et du conducteur ; les roues gardent la leur.
+    this.corpsGroupe.updateWorldMatrix(true, true); const places0 = this.corpsGroupe.matrixWorld.clone().invert(), assis: { geo: THREE.BufferGeometry; matrice: THREE.Matrix4 }[] = [];
+    this.conducteur.racine.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = false; assis.push({ geo: o.geometry, matrice: places0.clone().multiply(o.matrixWorld) }); } });
+    this.ombre = new OmbrePleine(volumeOmbre([...[g.opaque, g.verre].filter((x) => x !== null).map((geo) => ({ geo })), ...assis]), () => [this.corpsMesh, this.verre, this.mannequin].filter((m) => m !== null)); this.corpsGroupe.add(this.ombre.maille);
     c.userData.hauteur = vis.hauteur;
     // Vue capot : juste devant le pare-brise, 20 cm au-dessus de la tôle, quelle que soit la hauteur de la voiture.
     c.userData.capot = [0, ca.carene.haut(ca.c.zBaie) + 0.2, ca.c.zBaie - 0.12 + this.zMid];
@@ -223,7 +229,7 @@ export class ModeleVoiture {
       const corps: THREE.Mesh[] = [];
       this.corpsGroupe.updateWorldMatrix(true, true); this.conducteur.racine.traverse((o) => { if (o instanceof THREE.Mesh) corps.push(o); });
       const g = fondre(corps, 0, this.corpsGroupe.matrixWorld.clone().invert()); delete g.userData.partage;
-      this.mannequin = new THREE.Mesh(g, matiereMoto()); this.mannequin.castShadow = true; this.mannequin.visible = false; this.mannequin.userData.habitacle = true; this.corpsGroupe.add(this.mannequin);
+      this.mannequin = new THREE.Mesh(g, matiereMoto()); this.mannequin.visible = false; this.mannequin.userData.habitacle = true; this.corpsGroupe.add(this.mannequin);
       liste.push({ mesh: this.mannequin, genre: "feu" });
       this.toleFaite = new Froisseur(liste, {});
     }
@@ -267,7 +273,7 @@ export class ModeleVoiture {
     if (!m) return;
     let n = 17; for (const c of cle) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0;
     const g = this.asseoir(m.passagers, n, enfantsDe(m.titre, m.passagers)); if (!g) return;
-    this.clients = new THREE.Mesh(g, OPAQUE); this.clients.castShadow = this.clients.receiveShadow = true; this.clients.userData.habitacle = true; this.corpsGroupe.add(this.clients);
+    this.clients = new THREE.Mesh(g, OPAQUE); this.clients.receiveShadow = true; this.clients.userData.habitacle = true; this.corpsGroupe.add(this.clients);
   }
 
   /** Pièces encore en place, prêtes à être projetées : `creer()` rend une copie détachée, orientée et placée en coordonnées monde. */
@@ -359,7 +365,7 @@ export class ModeleVoiture {
     const c = this.repereCaisse, h = v.fiche.cgHauteur;
     this.racine.position.set(v.x, v.y, v.z); c.rotation.set(v.tangage, -v.cap, -v.roulis); c.position.set(0, -h, 0).applyEuler(c.rotation);
     const tole = this.toleFaite;
-    tole?.rafraichir();
+    tole?.rafraichir(); if (tole) this.ombre.suivre(tole);
     const abime = tole && !tole.intact;
     v.roues.forEach((r, i) => {
       const m = this.roues[i], deg = v.degats ? v.degats.roues[i] : 0, cote = i % 2 === 0 ? -1 : 1;
@@ -382,8 +388,8 @@ export class ModeleVoiture {
       this.escamotables.visible = this.ouverturePhares > 0.03;
     }
     (this.volant.children[0] as THREE.Object3D).rotation.z = -v.braquage * 6;
-    // Au volant, le soleil entre par les vitres et éclaire la planche de bord.
-    if (this.verre) this.verre.castShadow = !interieur;
+    // Au volant, la tôle porte son ombre dans l'habitacle, et le soleil entre par les vitres.
+    if (interieur !== this.dedans) { this.dedans = this.corpsMesh.castShadow = interieur; this.ombre.asseoir(interieur); this.conducteur.racine.traverse((o) => { o.castShadow = interieur; }); }
     this.conducteur.tenir(-v.braquage * 6, interieur);
     // Gros choc : le volant recule et le conducteur est écrasé avec l'habitacle. En vue intérieure, seuls ses bras se voient et reculent.
     const t = this.toleFaite, fort = !!t && !!this.mannequin && t.pire > CHOC_CONDUCTEUR, p = this.volantRepos;

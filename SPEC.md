@@ -1,6 +1,6 @@
 # B3D : spécification
 
-État : brouillon du 30 décembre 2026, version publiée 0.1.63. Ce document dit **ce que le jeu doit être et respecter**. Le mode d'emploi est dans `README.md`, l'historique dans `CHANGELOG.md`.
+État : brouillon du 31 décembre 2026, version publiée 0.1.65. Ce document dit **ce que le jeu doit être et respecter**. Le mode d'emploi est dans `README.md`, l'historique dans `CHANGELOG.md`.
 
 ## 1. But
 
@@ -66,6 +66,8 @@ Site statique, sans serveur ni compte. Sauvegarde locale, exportable en fichier.
 - E9. Le nombre de véhicules dépend des logements ; sans maison, on est locataire, avec une seule place.
 - E10. Un accident, un remorquage ou un véhicule détruit n'efface jamais une contravention : la police passe d'abord.
 - E11. La police roule avec les mêmes lois physiques que le joueur.
+- E12. Aucune assurance ne paie les dégâts d'une fuite devant la police. Police semée ou hors d'usage : poursuite finie, amende majorée par courrier.
+- E13. Un barrage n'arrive qu'après cinq minutes de fuite, posé hors de vue. Les agents ne visent que les pneus, et personne n'est jamais blessé.
 
 ### Sons
 - S1. Jamais stridents, soufflants ni grésillants, même au nom du réalisme.

@@ -2,6 +2,17 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.65 (31 décembre 2026)
+
+- **Barrages de police** : après cinq minutes de fuite, des voitures de police vides ferment la route plus loin, sur chaque chemin possible. Elles ont leur vraie masse : les percuter les pousse et abîme beaucoup votre véhicule. La circulation s'arrête derrière.
+- **Tirs dans les pneus** : les agents, à côté du barrage, ne visent que les pneus d'un véhicule lancé, et s'écartent quand il arrive. Personne n'est jamais blessé. À moto, le pneu se dégonfle sans éclater.
+- **Fuir coûte cher** : aucune assurance ne paie les dégâts d'une fuite, ni les vôtres, ni ceux des autres, ni ceux de la police. Le jeu le dit dès l'ordre d'arrêt.
+- **Police semée ou hors d'usage** : la poursuite s'arrête, sans renfort. Votre plaque est relevée et l'amende arrive majorée de moitié. Si la police tombe en panne avant que vous ayez pu obéir, ce n'est pas un refus.
+- Ombre des voitures, utilitaires et bus : pleine dans tous les cas. Vue du volant, elle laissait passer le soleil par les vitres. Elle suit la tôle froissée et les pièces perdues.
+- Ombres portées bien plus légères pour la carte graphique : véhicules, motos et passants, sans changement visible.
+- Ville : maisons, trottoirs et mobilier des quartiers se préparent dans un second fil de calcul sur les ordinateurs qui ont assez de mémoire.
+- Nobushi 600 : rouge d'origine.
+
 ## 0.1.64 (31 décembre 2026)
 
 - **Préréglages d'image revus** : « Fluide » affiche à 600 m, les arbres à 300 m, 6 piétons et 5 véhicules au plus, détaillés jusqu'à 40 m, avec 45 % de la définition d'un téléphone. « HD » affiche à 1 200 m, arbres compris, avec 36 piétons et 40 véhicules au plus, tous détaillés ; « Moyen » est à mi-chemin (900 m, arbres à 700 m, 20 piétons, 20 véhicules), « Ultra » est inchangé. La distance d'affichage descend jusqu'à 400 m.

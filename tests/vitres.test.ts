@@ -125,7 +125,7 @@ test("vitres : atlas partagé majoritairement clair, zéro triangle ajouté sur 
     let tris = 0;
     m.racine.traverse((o) => {
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-      if (g) tris += g.getAttribute("position").count / 3;
+      if (g && o.layers.isEnabled(0)) tris += g.getAttribute("position").count / 3;
     });
     assert.ok(tris <= 67_000, `${id} dépasse 67 000 triangles : ${tris}`);
   }

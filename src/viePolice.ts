@@ -1,10 +1,12 @@
 /** Radars fixes, contrôles de police et boîtier d'alerte dans le monde ouvert. Un seul point de branchement pour `main.ts`. */
 import * as THREE from "three";
+import { type AgentBarrage, type AutoBarrage, Barrages, type Tir } from "./barrage.ts";
+import { placesBarrage } from "./carte/barrages.ts";
 import { embuscadeDevant, suiteDe } from "./carte/embuscade.ts";
 import { franchit, placerRadars, posteDevant, type Poste, type Radar, type RadarFeu, radarsFeux } from "./carte/radars.ts";
 import type { Carte } from "./carte/types.ts";
 import type { InfoImpact, Obstacle } from "./chocs.ts";
-import { enfoncementChoc } from "./degats.ts";
+import { appliquerImpactDegats, enfoncementChoc } from "./degats.ts";
 import { humeur } from "./flanerie.ts";
 import { creerCinemometre, ModelePolice } from "./modelePolice.ts";
 import { corpsDe, rendre } from "./physique/collisions.ts";
@@ -16,7 +18,7 @@ import type { MondePolice } from "./poursuivant.ts";
 import type { Usager } from "./trafic.ts";
 import { prete } from "./usine.ts";
 import type { FicheVoiture } from "./voitures.ts";
-import { banalisee } from "./voituresPolice.ts";
+import { banalisee, patrouilleur } from "./voituresPolice.ts";
 
 export interface JoueurPolice { x: number; z: number; y: number; cap: number; vitesse: number; gabarit: { demiLargeur: number; demiLongueur: number } }
 interface Contexte {
@@ -30,6 +32,7 @@ interface Contexte {
   usagers(): readonly Usager[];
   liberer(o: Usager): void;
   faucher(o: Obstacle, vx: number, vz: number, vitesse: number): void;
+  /** Un agent tire dans les pneus, depuis un barrage. */ tir(t: Tir): void;
   /** La voiture de police a touché un usager ou le décor : tôle, éclats et bruit. */ choc(i: InfoImpact, corps: Usager): void;
 }
 const BLEU = 0x1b2a44;
@@ -53,7 +56,7 @@ const tenue = (): Tenue => ({ ...tirerTenue(Math.random, { age: "adulte", milieu
 
 export class ViePolice {
   /** Densité des radars, `DENSITES`. */ densite = 1;
-  radars: Radar[] = []; feux: RadarFeu[] = []; patrouille = new Patrouille();
+  radars: Radar[] = []; feux: RadarFeu[] = []; patrouille = new Patrouille(); readonly barrages = new Barrages(); private hommes = new WeakMap<AgentBarrage, Pieton>(); private enTravers = new Map<AutoBarrage, ModelePolice>(); private reserve: ModelePolice[] = []; private ficheBarrage = patrouilleur(Math.random);
   private carte: Carte | null = null; private scene: THREE.Object3D; private c: Contexte; private decor: THREE.Group | null = null;
   /** Un modèle par fiche, gardé d'un contrôle à l'autre ; un choc le marque, le contrôle suivant le répare. */
   private modeles = new Map<string, ModelePolice>(); private voiture: ModelePolice | null = null; private mesureur: { auto: ModelePolice; appareil: THREE.Group } | null = null; private boiteMesure: Obstacle | null = null;
@@ -63,14 +66,28 @@ export class ViePolice {
   constructor(scene: THREE.Object3D, c: Contexte) {
     this.scene = scene; this.c = c; const vie = this;
     this.monde = {
-      sol: (x, z, y) => c.lire(x, z, y), get voie() { return c.voie(); }, get usagers() { return c.usagers(); }, obstacles: (x, z) => vie.bornesPres(vie.carte!.autour(x, z), x, z), liberer: (o) => c.liberer(o), faucher: (o, vx, vz, v) => c.faucher(o, vx, vz, v),
+      sol: (x, z, y) => c.lire(x, z, y), get voie() { return c.voie(); }, get usagers() { const b = vie.barrages.autos; return b.length ? [...c.usagers(), ...b.map((a) => a.corps)] : c.usagers(); }, obstacles: (x, z) => vie.bornesPres(vie.carte!.autour(x, z), x, z), liberer: (o) => { if (!vie.liberer(o)) c.liberer(o); }, faucher: (o, vx, vz, v) => c.faucher(o, vx, vz, v),
       choc: (i, vn) => { vie.marquer(i, vn); if (vie.corps) c.choc(i, vie.corps); }, suite: (loin) => (vie.carte && vie.j ? suiteDe(vie.carte, c.voie(), vie.j, loin) : []),
     };
   }
 
   /** Change de monde ; `null` ou carte sans circulation : plus rien. */
-  installer(carte: Carte | null) { this.carte = carte && !carte.estPiste && !carte.circuit ? carte : null; this.retirerRadars(); this.patrouille.annuler(); this.agent = null; this.ax = NaN; this.prevenus.clear(); this.montrer(); }
-  get gens(): readonly Pieton[] { return this.agent ? [this.agent] : []; }
+  installer(carte: Carte | null) { this.carte = carte && !carte.estPiste && !carte.circuit ? carte : null; this.retirerRadars(); this.patrouille.annuler(); this.barrages.vider(); this.agent = null; this.ax = NaN; this.prevenus.clear(); this.montrer(); }
+  get gens(): readonly Pieton[] { const l = this.barrages.liste.flatMap((b) => b.agents.map((a) => this.homme(a))); if (this.agent) l.push(this.agent); return l; }
+  private homme(a: AgentBarrage): Pieton {
+    let g = this.hommes.get(a); if (!g) { g = { actif: true, t: 0, s: 0, lat: 0, voie: 0, sens: 1, allure: 0, vit: 0, x: a.x, y: 0, z: a.z, cap: 0, phase: 0, pose: "marche", fuite: 0, tenue: tenue(), k: 1, numero: -8, evite: 0, veille: 0, droit: 1, ...humeur(Math.random) }; this.hommes.set(a, g); }
+    const court = a.recul > 0 && a.recul < 5; g.vit = court ? 5 : 0; g.phase += court ? 0.25 : 0; g.x = a.x; g.z = a.z; g.y = this.c.sol(a.x, a.z, a.y + 1); g.pose = a.vise && !court ? "vise" : "marche"; g.cap = court ? Math.atan2(a.nx, -a.nz) : this.j ? Math.atan2(this.j.x - a.x, a.z - this.j.z) : 0; return g;
+  }
+  /** Voiture d'un barrage poussée par un choc : vrai si c'en est une. */
+  liberer(o: Usager): boolean { if (!this.barrages.autos.some((a) => a.corps === o)) return false; if (!o.libre) o.libre = 1e-3; return true; }
+  /** Dégâts des voitures du barrage que le joueur ou la poursuite ont touchées. */
+  percuterBarrage(o: Usager, i: InfoImpact, vn: number): boolean {
+    const a = this.barrages.autos.find((q) => q.corps === o); if (!a) return false; const s = Math.sin(o.cap), c = Math.cos(o.cap), dx = i.px - o.x, dz = i.pz - o.z, x = dx * c + dz * s, z = -(dx * s - dz * c);
+    appliquerImpactDegats(a.degats, x, z, vn, false, { annee: 2020 }); if (!this.touchees.includes(a)) this.touchees.push(a);
+    if (vn > 1.6) this.enTravers.get(a)?.frapper(x, z, -(i.nx * c + i.nz * s), i.nx * s - i.nz * c, enfoncementChoc(vn)); return true;
+  }
+  /** Voitures de barrage abîmées et pas encore facturées. */ touchees: AutoBarrage[] = [];
+  get ficheTouchees() { return this.ficheBarrage; }
   get sirene() { return this.patrouille.sirene; }
   /** Force du deux-tons à cette distance, 0 à 1. */
   sireneA(x: number, z: number) { return Math.max(0, 1 - Math.hypot(this.patrouille.x - x, this.patrouille.z - z) / 700) ** 2; }
@@ -146,8 +163,10 @@ export class ViePolice {
     }
     this.ax = j.x; this.az = j.z; this.eclair -= dt;
     const p = this.patrouille;
-    if (!o.police) { if (p.visible) { p.annuler(); this.agent = null; } }
+    if (!o.police) { if (p.visible) { p.annuler(); this.agent = null; } this.barrages.vider(); }
     else p.pas(dt, j, (q) => this.c.limite(q), () => this.chercher(j), this.monde, (a, x, z, y) => this.cache(a, x, z, y));
+    const cache = (x: number, z: number, y: number) => Math.hypot(x - j.x, z - j.z) > 420 || this.cache(j, x, z, y), pris = (x: number, z: number) => !this.c.usagers().some((u) => Math.hypot(u.x - x, u.z - z) < 25);
+    if (o.police) for (const t of this.barrages.pas(dt, p.enFuite ? p.duree : 0, j, this.ficheBarrage, () => placesBarrage(this.carte!, this.c.voie(), j, pris), cache)) this.c.tir(t);
     this.animerAgent(dt, j);
     for (const e of p.evenements.splice(0)) this.c.evenement(e);
     if (o.boitier) this.guetter(j, o.accidents, o.mobiles);
@@ -182,7 +201,21 @@ export class ViePolice {
   }
   /** Chaque voiture n'est construite qu'à son premier contrôle, dans le second fil : `null` en attendant, elle est encore loin. */
   private batir(f: FicheVoiture, simple = false): ModelePolice | null { let m = this.modeles.get(f.id); if (!m) { if (!prete({ genre: "expo", id: f.id }, 50)) return null; m = new ModelePolice(f, simple); this.modeles.set(f.id, m); this.scene.add(m.racine); } return m; }
-  private montrer() {
+  private montrer() { this.montrerPatrouille(); this.montrerBarrages(); }
+  /** Quatre modèles au plus, pour les voitures les plus proches ; les autres barrages sont hors de vue. */
+  private montrerBarrages() {
+    const j = this.j, l = this.barrages.autos; if (!l.length || !j) { for (const [a, m] of this.enTravers) { m.racine.visible = false; this.reserve.push(m); this.enTravers.delete(a); } return; }
+    const pres = l.filter((a) => Math.hypot(a.corps.x - j.x, a.corps.z - j.z) < 900).sort((a, b) => Math.hypot(a.corps.x - j.x, a.corps.z - j.z) - Math.hypot(b.corps.x - j.x, b.corps.z - j.z)).slice(0, 4);
+    for (const [a, m] of this.enTravers) if (!pres.includes(a)) { m.racine.visible = false; this.reserve.push(m); this.enTravers.delete(a); }
+    for (const a of pres) {
+      let m = this.enTravers.get(a); if (!m) {
+        m = this.reserve.pop(); if (!m) { if (!prete({ genre: "expo", id: this.ficheBarrage.id }, 50)) return; m = new ModelePolice(this.ficheBarrage); this.scene.add(m.racine); }
+        m.reparer(); this.enTravers.set(a, m); m.racine.visible = true; const o = a.corps; o.y = m.garer(o.x, o.z, o.cap, (x, z) => this.c.sol(x, z)); return; // une construction par image
+      }
+      const o = a.corps; if (o.libre > 0) o.y = m.garer(o.x, o.z, o.cap, (x, z) => this.c.sol(x, z));
+    }
+  }
+  private montrerPatrouille() {
     const p = this.patrouille, m = p.mesureurs; if (!p.visible || !p.fiche) { for (const q of this.modeles.values()) q.racine.visible = false; if (this.mesureur) this.mesureur.appareil.visible = false; this.voiture = this.boite = this.boiteMesure = null; this.suivie = null; return; }
     const cle = p.fiche.id; if (this.suivie !== p.poste || this.voiture !== this.modeles.get(cle)) { this.suivie = p.poste; for (const q of this.modeles.values()) q.racine.visible = false; this.boite = this.boiteMesure = null; this.voiture = this.batir(p.fiche); this.voiture?.reparer(); }
     const q = this.voiture, f = p.fiche; if (q) { q.racine.visible = true; if (p.auto) q.suivre(p.auto); else q.garer(p.x, p.z, p.cap, (x, z) => this.c.sol(x, z)); }
@@ -194,7 +227,7 @@ export class ViePolice {
     const h = auto.garer(m.px, m.pz, cap, (x, z) => this.c.sol(x, z)); appareil.position.set(ax, this.c.sol(ax, az), az); appareil.rotation.y = -cap; this.boiteMesure = { forme: "boite", x: m.px, z: m.pz, cap, dl: auto.dl, dL: auto.dL, nom: "une voiture arrêtée", pose: h };
   }
   image(t: number, nuit: number) {
-    this.voiture?.image(this.patrouille.gyro, t, nuit);
+    this.voiture?.image(this.patrouille.gyro, t, nuit); for (const m of this.enTravers.values()) m.image(true, t, nuit);
     if (this.lueur) this.lueur.visible = this.eclair > 0.15;
   }
 }

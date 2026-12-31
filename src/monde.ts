@@ -6,7 +6,7 @@ import { etatCiel, type EtatCiel } from "./heure.ts";
 import { centreObstacle, type Obstacle } from "./chocs.ts";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { brumeRonde, fondBrume } from "./brume.ts";
-import { placerOmbreSol, semerOmbresSol } from "./ombres.ts";
+import { parTuile, placerOmbreSol, semerOmbresSol } from "./ombres.ts";
 import { obstaclesGarage } from "./garage.ts";
 import { construireGarage } from "./modeleGarage.ts";
 import { construireRelais } from "./modeleRelais.ts";
@@ -54,7 +54,7 @@ function dessinerFaisceau(route: boolean): THREE.DataTexture {
 }
 
 /** Distance d'affichage des ombres portées en Ultra, en mètres. */
-const PORTEE_OMBRES = 170;
+const PORTEE_OMBRES = 170, AXE_OMBRE = new THREE.Vector3();
 
 brumeRonde();
 const COULEUR_MOUILLEE = new THREE.Color(0x8a909c), BRUME = new THREE.Color();
@@ -98,7 +98,7 @@ export class Monde {
     s.fog = new THREE.Fog(0xc4d9e6, 220, 1500);
     this.soleil.castShadow = true; this.soleil.shadow.mapSize.set(2048, 2048);
     const o = this.soleil.shadow.camera; o.left = o.bottom = -14; o.right = o.top = 14; o.near = 1; o.far = 160;
-    this.soleil.shadow.bias = -0.00035; this.soleil.shadow.normalBias = 0.014; this.soleil.shadow.radius = 2.0;
+    parTuile(this.soleil.shadow); this.soleil.shadow.bias = -0.00035; this.soleil.shadow.normalBias = 0.014; this.soleil.shadow.radius = 2.0;
     s.add(this.soleil, this.soleil.target, this.ciel);
     this.dome = this.construireCiel(); this.loin.add(this.dome); this.loin.add(this.montagnesLoin); this.montagnes(); s.add(this.loin);
     this.grainePiste = graine;
@@ -304,8 +304,19 @@ export class Monde {
     if (!oui) { this.soleilLoin!.removeFromParent(); this.soleilLoin!.dispose(); this.soleilLoin = null; this.scene.add(this.soleil, this.soleil.target); return; }
     const s = this.soleilLoin = new SunLight(this.soleil.color, this.soleil.intensity); s.castShadow = true;
     s.shadow.mapSize.set(3072, 3072); s.shadow.camera.far = PORTEE_OMBRES; s.shadow.camera.near = 1;
-    s.shadow.bias = -0.0003; s.shadow.normalBias = 0.03; s.shadow.radius = 1.6;
+    parTuile(s.shadow); s.shadow.bias = -0.0003; s.shadow.normalBias = 0.03; s.shadow.radius = 1.6;
     this.soleil.removeFromParent(); this.soleil.target.removeFromParent(); this.scene.add(s);
+  }
+
+  /**
+   * Tuiles d'ombre où projette un passant. Proche : un rayon de soleil le relie à cette tuile (une image de retard possible, d'où la marge).
+   * Lointaine : son ombre atteint la profondeur où elle prend le relais ; la plupart n'en ont donc qu'une.
+   */
+  ombresFoule(cam: THREE.PerspectiveCamera): { lire(x: number, y: number, z: number): { proche: boolean; loin: boolean; d: number } } {
+    const s = this.soleilLoin, [dx, dy, dz] = AXE_OMBRE.fromArray(this.etat.astre).normalize().toArray(), M = cam.matrixWorld.elements; let c = this.soleil.target.position, R = 14 * Math.SQRT2, relais = Infinity;
+    if (s) { s.updateMatrixWorld(); s.shadow.updateMatrices(s, cam); const o = s.shadow.getCamera(0) as THREE.OrthographicCamera; c = o.position; R = o.right * Math.SQRT2; relais = (s.shadow as unknown as { _cascadeData: THREE.Vector4[] })._cascadeData[0].z; }
+    const cx = c.x, cy = c.y, cz = c.z, R2 = (R + 6) ** 2, L = Math.min(60, 2.2 / Math.max(0.03, dy)), avance = Math.max(0, dx * M[8] + dz * M[10]) * L + 2; // l'ombre part à l'opposé du soleil ; l'axe de vue est −z
+    return { lire: (x, y, z) => { const a = x - cx, b = y - cy, e = z - cz, k = a * dx + b * dy + e * dz, u = x - M[12], v = y - M[13], w = z - M[14]; return { proche: a * a + b * b + e * e - k * k < R2, loin: -(u * M[8] + v * M[9] + w * M[10]) + avance > relais, d: Math.hypot(u, v, w) }; } };
   }
 
   /** Écarte d'un bloc le décor hors de vue. */

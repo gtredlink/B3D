@@ -38,7 +38,7 @@ interface Trottoir { r: TronconRoute; c: number; i0: number; i1: number; s0: num
 export type Autour = (x: number, z: number) => readonly Obstacle[];
 export interface Pieton extends Humeur {
   actif: boolean; t: number; s: number; lat: number; voie: number; sens: number; allure: number; vit: number;
-  x: number; y: number; z: number; cap: number; phase: number; pose: "marche" | "telephone" | "discute" | "hele" | "assis" | "allonge" | "transat" | "attable"; fuite: number; tenue: Tenue; k: number;
+  x: number; y: number; z: number; cap: number; phase: number; pose: "marche" | "telephone" | "discute" | "hele" | "assis" | "allonge" | "transat" | "attable" | "vise"; fuite: number; tenue: Tenue; k: number;
   /** Numéro propre, compagnon de marche (et son numéro : les places sont réutilisées), pas de côté en croisant quelqu'un, et droiture du dernier pas. */
   numero: number; avec?: Pieton; avecNo?: number; evite: number; veille: number; droit: number;
   /** Pente du sol devant soi (rad, positive vers le bas) : un corps allongé la suit. */

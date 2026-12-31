@@ -5,6 +5,21 @@
 import * as THREE from "three";
 import { limiterArbres } from "./retroviseurs.ts";
 import { borne } from "./physique/maths.ts";
+import { COUCHES } from "./retroviseurs.ts";
+
+/** Calque des objets qui n'existent que dans les ombres portées. */
+export const OMBRE_SEULE = 3;
+/**
+ * Range les ombres par tuile : un objet dont `userData.tuile` vaut `i` n'est dessiné que dans la tuile `i` (0 : la proche ; 1 : la lointaine
+ * d'Ultra). Un objet sans tuile suit la règle ordinaire. Ouvre aussi à cette lumière le calque `OMBRE_SEULE` et
+ * les couches des petits éléments : dès qu'elle en a un à elle, three.js n'écoute plus ceux de la caméra du joueur.
+ */
+export function parTuile(ombre: THREE.LightShadow) {
+  const o = ombre as THREE.LightShadow & { getFrustum(i?: number): THREE.Frustum }, n = ombre.getViewportCount(); ombre.camera.layers.enable(OMBRE_SEULE); for (const c of COUCHES) ombre.camera.layers.enable(c);
+  // Un objet à part, jamais la méthode des `Frustum` : la remplacer empêche le navigateur d'optimiser le tri de toute l'image.
+  const tuiles = Array.from({ length: n }, (_, i) => { const f = o.getFrustum(i); return { intersectsObject: (m: THREE.Object3D) => { const t = m.userData.tuile as number | undefined; return t === undefined ? f.intersectsObject(m) : t === i; } } as unknown as THREE.Frustum; });
+  o.getFrustum = (i?: number) => tuiles[i ?? 0];
+}
 
 let texVoitureCache: THREE.CanvasTexture | null = null;
 let texMotoCache: THREE.CanvasTexture | null = null;

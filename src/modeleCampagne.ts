@@ -203,8 +203,10 @@ export class DecorCampagne {
   relever(i: number) { const m = this.sites.get(this.c!.enclos[Math.floor(i / TRAVEES)]) as THREE.Mesh | undefined, garde = this.couchees.get(i); if (!m || !garde) return; const P = m.geometry.getAttribute("position") as THREE.BufferAttribute; (P.array as Float32Array).set(garde, (m.userData.plages as number[][])[i % TRAVEES][0] * 3); P.needsUpdate = true; this.couchees.delete(i); }
   /** Une étape du site en chantier ; vrai quand il est posé. */
   private avancer(): boolean { const c = this.chantier!, r = c.etapes.next(); if (!r.done) return false; if ("fond" in c.site) r.value.userData.gares = this.gares?.ajouter(placesFond(c.site.fond), true); this.sites.set(c.site, r.value); this.groupe.add(r.value); this.chantier = null; return true; }
-  /** Sol assombri sous les arbres : part de mélange (0 à 0,92) vers la litière. */
-  litiere(x: number, z: number): number { const f = this.c?.foret(x, z); if (!f) return 0; let k = Math.min(0.92, f.k * 4.5);
-    // Ni sur les bas-côtés, ni dans les prés et les cours que la forêt entoure
-    k *= Math.max(0, Math.min(1, (this.carte.bordRoute!(x, z) - 6) / 12)); for (const l of [this.c!.enclos, this.c!.fermes, this.c!.habitations.maisons] as const) for (const s of l) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.r + 6) k *= Math.max(0, Math.min(1, (d - s.r * 0.85) / 10)); } return k; }
+}
+/** Sol assombri sous les arbres : part de mélange (0 à 0,92) vers la litière. */
+export function litiere(carte: Carte, x: number, z: number): number {
+  const c = campagneDe(carte), f = c?.foret(x, z); if (!c || !f) return 0; let k = Math.min(0.92, f.k * 4.5);
+  // Ni sur les bas-côtés, ni dans les prés et les cours que la forêt entoure
+  k *= Math.max(0, Math.min(1, (carte.bordRoute!(x, z) - 6) / 12)); for (const l of [c.enclos, c.fermes, c.habitations.maisons] as const) for (const s of l) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.r + 6) k *= Math.max(0, Math.min(1, (d - s.r * 0.85) / 10)); } return k;
 }

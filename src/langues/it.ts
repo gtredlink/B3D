@@ -2738,5 +2738,17 @@ const it: Record<string, string> = {
   "Voiture-radar, {0} : {1} km/h mesurés, {2} retenus pour {3}": "Auto con autovelox, {0}: {1} km/h misurati, {2} considerati su {3}",
   "Charte garage": "Marchio officina",
   "Enseigne du premier réseau de garages et de ses fourgons. Le jeu se recharge pour changer les façades.": "Insegna della prima rete di officine e dei suoi furgoni. Il gioco si ricarica per cambiare le facciate.",
+  "Police : arrêtez-vous sur le côté. En cas de fuite, aucune assurance ne paiera les dégâts": "Polizia: accostate e fermatevi. In caso di fuga nessuna assicurazione pagherà i danni",
+  "Vous avez semé la police, mais elle a votre plaque : amende majorée de {0} par courrier": "Avete seminato la polizia, ma ha la vostra targa: multa maggiorata di {0} per posta",
+  "La voiture de police est hors d'usage, mais votre plaque est relevée : amende majorée de {0} par courrier": "L'auto della polizia è fuori uso, ma la vostra targa è stata rilevata: multa maggiorata di {0} per posta",
+  "Refus d'obtempérer, amende majorée": "Mancato arresto all'alt, multa maggiorata",
+  "Dégâts d'une fuite devant la police : aucune assurance ne les paie.": "Danni di una fuga dalla polizia: nessuna assicurazione li paga.",
+  "Dégâts de votre fuite : {0} à rembourser à l'autre conducteur": "Danni della vostra fuga: {0} da rimborsare all'altro conducente",
+  "Causés pendant votre fuite devant la police : votre assurance refuse de payer et vous réclame la somme": "Causati durante la fuga dalla polizia: la vostra assicurazione rifiuta di pagare e vi chiede la somma",
+  "Fuir la police": "Fuggire dalla polizia",
+  "À 50 km/h de trop : fourrière, ou confiscation en récidive.": "A 50 km/h oltre il limite: deposito, o confisca in caso di recidiva.",
+  "La première voiture vous double et se rabat pour vous arrêter. Au bout de cinq minutes, un barrage ferme la route : les agents ne visent que les pneus.": "La prima auto vi sorpassa e vi stringe per fermarvi. Dopo cinque minuti un blocco chiude la strada: gli agenti mirano solo alle gomme.",
+  "Tous les dégâts de la fuite sont à votre charge : les vôtres, ceux des autres et ceux de la police. Aucune assurance ne les paie, et la ruine peut finir la partie.": "Tutti i danni della fuga sono a vostro carico: vostri, altrui e della polizia. Nessuna assicurazione li paga, e la rovina può chiudere la partita.",
+  "La police vous perd à plus de 5 km et hors de vue, ou si sa voiture ne roule plus. La poursuite s'arrête là, mais votre plaque est relevée : l'amende arrive majorée de moitié.": "La polizia vi perde oltre 5 km e fuori vista, o se la sua auto è fuori uso. L'inseguimento finisce lì, ma ha la vostra targa: la multa aumenta della metà.",
 };
 export default it;

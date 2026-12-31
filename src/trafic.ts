@@ -760,6 +760,7 @@ export class TraficReseau {
       let libre = this.dansCoupure(i, 12) ? 0 : Infinity;
       // Jamais sous les roues d'une voiture de police lancée.
       if (this.police) libre = Math.min(libre, Math.hypot(o.x - this.police.x, o.z - this.police.z) - 20 - 3 * this.police.vitesse);
+      for (const a of this.barrages) libre = Math.min(libre, Math.hypot(o.x - a.x, o.z - a.z) - 30);
       for (let k = 0; k < this.usagers.length; k++) {
         if (k === i) continue;
         // Celui qui arrive lancé par derrière a besoin de place pour freiner.
@@ -936,6 +937,7 @@ export class TraficReseau {
     };
     if (!autreEtage(o, j)) noter(j.x, j.z, j.cap, gJ.demiLargeur, gJ.demiLongueur, j.u * sJ + j.v * cJ, -j.u * cJ + j.v * sJ, -1);
     const q = this.police; if (q && !autreEtage(o, q)) { const s = Math.sin(q.cap), c = Math.cos(q.cap); noter(q.x, q.z, q.cap, q.gabarit.demiLargeur, q.gabarit.demiLongueur, q.u * s + q.v * c, -q.u * c + q.v * s, -3); }
+    for (const a of this.barrages) if (!autreEtage(o, a)) noter(a.x, a.z, a.cap, a.dl, a.dL, a.vx, a.vz, -4);
     // Dans un carrefour, celui qui attend derrière sa ligne n'est pas un obstacle : il cède, on passe devant lui.
     const nd = st.engage ? this.noeudFin(st.route, o.sens) : undefined;
     const cede = (k: number) => { const e = this.etats[k], a = this.usagers[k]; return nd !== undefined && !e.engage && !a.libre && !a.deport && a.vit < 1 && this.noeudFin(e.route, a.sens) === nd && this.ligne(e.route, a.sens) - e.s < 40; };
@@ -978,6 +980,7 @@ export class TraficReseau {
         return Math.abs(dx * s1 - dz * c1) < dL * ca + dl * sa + 2 && Math.abs(dx * c1 + dz * s1) < dl * ca + dL * sa + o.dl + marge;
       };
       for (const a of this.police ? [j, this.police] : [j]) if (!autreEtage(o, a) && gene(a.x, a.z, a.cap, a.gabarit.demiLargeur, a.gabarit.demiLongueur)) return false;
+      if (this.barrages.some((a) => !autreEtage(o, a) && gene(a.x, a.z, a.cap, a.dl, a.dL))) return false;
       if (this.usagers.some((a, k) => k !== i && !autreEtage(o, a) && gene(a.x, a.z, a.cap, a.dl, a.dL, this.velo(k) ? cote : 0.35))) return false;
     }
     return true;
@@ -986,7 +989,7 @@ export class TraficReseau {
   /** Vrai si un véhicule accidenté, ou le joueur arrêté, barre la file à moins de 55 m. */
   private barrage(o: Usager, j: Vehicule): boolean {
     const s = Math.sin(o.cap), c = Math.cos(o.cap), devant = (x: number, z: number) => { const dx = x - o.x, dz = z - o.z, lo = dx * s - dz * c; return lo > 0 && lo < 55 && Math.abs(dx * c + dz * s) < 3.2; };
-    return (j.vitesse < 0.3 && devant(j.x, j.z)) || (this.police !== null && this.police.vitesse < 0.3 && devant(this.police.x, this.police.z)) || this.usagers.some((a) => a.libre > 0 && devant(a.x, a.z));
+    return (j.vitesse < 0.3 && devant(j.x, j.z)) || (this.police !== null && this.police.vitesse < 0.3 && devant(this.police.x, this.police.z)) || this.barrages.some((a) => devant(a.x, a.z)) || this.usagers.some((a) => a.libre > 0 && devant(a.x, a.z));
   }
 
   /** Vrai si personne n'arrive en face assez tôt pour nous trouver dans sa voie. */
@@ -1019,6 +1022,7 @@ export class TraficReseau {
   sirene = false;
   /** Voiture de police sur la chaussée, conduite à part (`poursuivant.ts`) : on la suit, on la contourne, on ne lui coupe pas la route. `policeSonne` : deux-tons en marche. */
   police: Vehicule | null = null; policeSonne = false;
+  /** Voitures d'un barrage de police : on s'arrête derrière. */ barrages: readonly Usager[] = [];
   private get sirenePar(): Vehicule | null { return this.policeSonne ? this.police : null; }
   private get bleus() { return this.sirene || this.gyro || this.sirenePar !== null; }
   /** Gyrophares seuls : bien vus d'en face, tard dans le rétroviseur, et trois sur huit ne les remarquent pas ; le carrefour reste aux autres. */

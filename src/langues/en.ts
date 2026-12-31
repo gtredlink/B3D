@@ -2738,5 +2738,17 @@ const en: Record<string, string> = {
   "Voiture-radar, {0} : {1} km/h mesurés, {2} retenus pour {3}": "Mobile speed car, {0}: {1} km/h measured, {2} counted for a limit of {3}",
   "Charte garage": "Garage brand",
   "Enseigne du premier réseau de garages et de ses fourgons. Le jeu se recharge pour changer les façades.": "Sign of the main garage network and its vans. The game reloads to change the shopfronts.",
+  "Police : arrêtez-vous sur le côté. En cas de fuite, aucune assurance ne paiera les dégâts": "Police: pull over and stop. If you flee, no insurance will pay for the damage",
+  "Vous avez semé la police, mais elle a votre plaque : amende majorée de {0} par courrier": "You lost the police, but they have your plate: increased fine of {0} by post",
+  "La voiture de police est hors d'usage, mais votre plaque est relevée : amende majorée de {0} par courrier": "The police car is wrecked, but they have your plate: increased fine of {0} by post",
+  "Refus d'obtempérer, amende majorée": "Failing to stop for police, increased fine",
+  "Dégâts d'une fuite devant la police : aucune assurance ne les paie.": "Damage from fleeing the police: no insurance pays for it.",
+  "Dégâts de votre fuite : {0} à rembourser à l'autre conducteur": "Damage from your escape: {0} to repay to the other driver",
+  "Causés pendant votre fuite devant la police : votre assurance refuse de payer et vous réclame la somme": "Caused while you fled the police: your insurer refuses to pay and claims the amount from you",
+  "Fuir la police": "Fleeing the police",
+  "À 50 km/h de trop : fourrière, ou confiscation en récidive.": "50 km/h over the limit: car pound, or confiscation for a repeat offence.",
+  "La première voiture vous double et se rabat pour vous arrêter. Au bout de cinq minutes, un barrage ferme la route : les agents ne visent que les pneus.": "The first car overtakes and cuts in to stop you. After five minutes, a roadblock closes the road: officers only aim at the tyres.",
+  "Tous les dégâts de la fuite sont à votre charge : les vôtres, ceux des autres et ceux de la police. Aucune assurance ne les paie, et la ruine peut finir la partie.": "You pay for all damage from the escape: yours, other people's and the police's. No insurance covers it, and going broke can end the game.",
+  "La police vous perd à plus de 5 km et hors de vue, ou si sa voiture ne roule plus. La poursuite s'arrête là, mais votre plaque est relevée : l'amende arrive majorée de moitié.": "The police lose you beyond 5 km and out of sight, or if their car is wrecked. The chase ends there, but they have your plate: the fine is raised by half.",
 };
 export default en;

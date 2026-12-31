@@ -4,6 +4,7 @@
  * Tout est réglé par `v`, vitesse équivalente du choc (m/s) : celle qui, contre un mur, dissiperait la même énergie par kilo de moto.
  */
 import * as THREE from "three";
+import { suivreLegere } from "./ombreLegere.ts";
 import { COURBE, estTube, ovaliser, plat, pliCadre as pli, PliFourche, reculRoue, TE_BAS, torsion, voile } from "./motoPli.ts";
 import { borne } from "./physique/maths.ts";
 
@@ -88,7 +89,7 @@ export class FroissageMoto {
 
   /** Copie de travail : la géométrie de repos est partagée et doit rester intacte. */
   private ouvrir(m: Maille) {
-    if (m.mesh.geometry === m.repos) m.mesh.geometry = m.repos.clone();
+    if (m.mesh.geometry === m.repos) { m.mesh.geometry = m.repos.clone(); suivreLegere(m.mesh); }
     return m.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
   }
 
@@ -380,7 +381,7 @@ export class FroissageMoto {
   }
 
   reparer() {
-    for (const m of this.mailles) { if (m.mesh.geometry !== m.repos) { m.mesh.geometry.dispose(); m.mesh.geometry = m.repos; } m.perdues.clear(); }
+    for (const m of this.mailles) { if (m.mesh.geometry !== m.repos) { m.mesh.geometry.dispose(); m.mesh.geometry = m.repos; suivreLegere(m.mesh); } m.perdues.clear(); }
     this.choc = this.dos = this.pousse = this.sens = this.serrage = this.bras = this.travers = 0; this.pliure.droit();
     this.pivot.position.setFromMatrixPosition(this.pivotRepos); this.pivot.rotation.set(this.rotRepos, 0, 0); this.c.feu.position.copy(this.feuRepos);
   }

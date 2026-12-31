@@ -1,13 +1,14 @@
 /** Carrosseries paramétrées pour toutes les voitures du catalogue et le trafic (même architecture auto*). */
 import { fichePolice } from "./voituresPolice.ts";
 import * as THREE from "three";
+import { geometrieVolume, OmbrePleine, relever, type RoueOmbre, tracerVolume } from "./volumeOmbre.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { assembler, geometries, type Geometries } from "./autoCaisse.ts";
 import { conducteurTrafic } from "./autoConducteur.ts";
 import { geoEscamotables } from "./autoDetails.ts";
 import { M, Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
-import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, plancherOmbre, PHARE_MORT, STOP, VERRE, vestirFeux, ombrerVitre } from "./autoMatieres.ts";
+import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, PHARE_MORT, STOP, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoRoue, rangerRoue } from "./autoRoues.ts";
 import { construireBus } from "./modeleBus.ts";
 import { construireUtilitaire } from "./modeleUtilitaire.ts";
@@ -51,6 +52,8 @@ interface ModeleBase {
   /** Triangles du conducteur dans la caisse : premier, nombre. */
   occupant?: readonly [number, number];
   halo: THREE.BufferGeometry;
+  /** Volume d'ombre, roues comprises ; `ombreVide` : sans le conducteur. */
+  ombre: THREE.BufferGeometry; ombreVide: THREE.BufferGeometry;
   escamotables?: { opaque: THREE.BufferGeometry; phare: THREE.BufferGeometry | null; halo: THREE.BufferGeometry };
   av: number; ar: number; rayon: number; voie: number; pneu: number;
   jante: "cinq" | "cinqDouble" | "multi" | "tole" | "six";
@@ -65,7 +68,14 @@ const bases = new Map<string, ModeleBase>();
 const TMP1 = new THREE.Vector3(), TMP2 = new THREE.Vector3();
 
 /** Construit un camion porteur, un bus, un camping-car ou un grand fourgon dans la même soupe que les voitures. */
-function construireLourd(modele: string, L: number, l: number, h: number, coul: number): ModeleBase {
+type SansOmbre = Omit<ModeleBase, "ombre" | "ombreVide">;
+/** Ajoute les volumes d'ombre, tirés de la carrosserie bâtie. */
+function ombrer(b: SansOmbre): ModeleBase {
+  const roues = [b.av, b.ar].flatMap((z) => [-1, 1].map((s): RoueOmbre => ({ x: (s * b.voie) / 2, y: b.rayon, z, r: b.rayon, l: b.pneu }))), corps = relever([{ geo: b.geo.opaque }]), verre = b.geo.verre ? relever([{ geo: b.geo.verre }]) : new Float32Array(0);
+  const tracer = (c: Float32Array) => { const t = new Float32Array(c.length + verre.length); t.set(c); t.set(verre, c.length); const g = geometrieVolume(tracerVolume(t, roues)); g.userData.partage = true; return g; }, ombre = tracer(corps), o = b.occupant; if (!o?.[1]) return { ...b, ombre, ombreVide: ombre };
+  const vide = new Float32Array(corps.length - o[1] * 9); vide.set(corps.subarray(0, o[0] * 9)); vide.set(corps.subarray((o[0] + o[1]) * 9), o[0] * 9); return { ...b, ombre, ombreVide: tracer(vide) };
+}
+function construireLourd(modele: string, L: number, l: number, h: number, coul: number): SansOmbre {
   const so = new Soupe(), D = L / 2, bus = modele === "bus", petit = modele === "campingcar" || modele === "fourgon", pneu = petit ? 0.225 : 0.29;
   let av = -L * 0.56 * 0.52, ar = L * 0.56 * 0.48, r = 0.48;
   if (bus) construireBus(so, { L, l, h, av, ar, r }, coul);
@@ -133,7 +143,7 @@ export function deposerAuto(o: unknown, type: number, teinte: number, expo?: str
 function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBase {
   const g = expo ? gabaritExpo(expo) : TYPES[type], m = g.modele, taxi = expo ? estTaxi(expo.id) : Boolean(TYPES[type].taxi);
   const coul = expo ? expo.visuel.couleur : teinteDe(type, teinte);
-  let b: ModeleBase;
+  let b: SansOmbre;
   if (!g.fiche && (m === "porteur" || m === "bus" || m === "campingcar" || m === "fourgon")) {
     b = construireLourd(m, g.L, g.l, g.h, coul);
   } else {
@@ -170,7 +180,7 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBas
       taxi, yTaxi,
     };
   }
-  return b;
+  return ombrer(b);
 }
 
 /** Voiture-radar : un boîtier noir sur la planche de bord, un autre sur la plage arrière. Rien d'autre ne la trahit. */
@@ -195,7 +205,7 @@ function placeOccupant(so: Soupe, vides: number, geo: Geometries): readonly [num
 }
 
 /** Géométries d'un véhicule garé, partagées avec la circulation et entre toutes les places. */
-export interface PiecesGarees { caisse: THREE.BufferGeometry; roues: THREE.BufferGeometry; verre: THREE.BufferGeometry | null; feu: THREE.BufferGeometry | null; phare: THREE.BufferGeometry | null; clignos: readonly (THREE.BufferGeometry | null)[] }
+export interface PiecesGarees { caisse: THREE.BufferGeometry; roues: THREE.BufferGeometry; ombre: THREE.BufferGeometry; verre: THREE.BufferGeometry | null; feu: THREE.BufferGeometry | null; phare: THREE.BufferGeometry | null; clignos: readonly (THREE.BufferGeometry | null)[] }
 const garees = new Map<string, PiecesGarees>();
 type Garee = { fiche: string | null; type: number; teinte: number };
 export const couleurGaree = (v: Garee) => (v.type >= 0 ? teinteDe(v.type, v.teinte) : VOITURES.find((f) => f.id === v.fiche)!.visuel.couleur);
@@ -211,7 +221,7 @@ export function piecesGarees(v: Garee): PiecesGarees {
     const [d, n] = b.occupant, total = caisse.getAttribute("position").count, ix = new Uint32Array(total - n * 3); for (let i = 0; i < ix.length; i++) ix[i] = i < d * 3 ? i : i + n * 3;
     const g = new THREE.BufferGeometry(); for (const a of Object.keys(caisse.attributes)) g.setAttribute(a, caisse.getAttribute(a)); g.setIndex(new THREE.BufferAttribute(ix, 1)); caisse = g;
   }
-  const p: PiecesGarees = { caisse, roues: b.roues ?? quatreRoues(b, geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5)), verre: b.geo.verre, feu: b.geo.feu, phare: b.geo.phare, clignos: b.geo.clignos };
+  const p: PiecesGarees = { ombre: b.ombreVide, caisse, roues: b.roues ?? quatreRoues(b, geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5)), verre: b.geo.verre, feu: b.geo.feu, phare: b.geo.phare, clignos: b.geo.clignos };
   garees.set(cle, p); return p;
 }
 
@@ -236,7 +246,7 @@ export class ModeleUsager {
   private essieux: THREE.Group[] = []; private rayon: number;
   private halo: THREE.Mesh; private circuit = new CircuitFeux();
   private sortis: THREE.Group | null = null; private phareSorti: THREE.Mesh | null = null; private haloSorti: THREE.Mesh | null = null;
-  private tole: Froisseur | null = null;
+  private tole: Froisseur | null = null; private ombre: OmbrePleine;
   private demi: number;
   private vitresEtat: [number, number, number, number] = [0, 0, 0, 0];
   private donneesVitres: DonneesVitresGeo | null = null;
@@ -254,9 +264,10 @@ export class ModeleUsager {
       this.racine.add(o);
       return o;
     };
-    this.corpsMesh = maille(b.geo.opaque, OPAQUE); this.racine.add(plancherOmbre(g.l, g.L));
+    this.corpsMesh = maille(b.geo.opaque, OPAQUE); this.corpsMesh.castShadow = false;
+    this.ombre = new OmbrePleine(b.ombre, () => [this.corpsMesh, this.verreMesh].filter((m) => m !== null), () => this.essieux.filter((e) => e.visible).flatMap((e) => [-1, 1].map((s) => ({ x: e.position.x + s * this.demi, y: e.position.y, z: e.position.z, r: b.rayon, l: b.pneu })))); this.racine.add(this.ombre.maille);
     this.enversMesh = maille(b.geo.opaque, ENVERS, false);
-    if (b.geo.verre) { this.verreMesh = maille(b.geo.verre, VERRE, false); this.verreMesh.renderOrder = 2; ombrerVitre(this.verreMesh); }
+    if (b.geo.verre) { this.verreMesh = maille(b.geo.verre, VERRE, false); this.verreMesh.renderOrder = 2; }
     if (b.geo.feu) this.feux = maille(b.geo.feu, FEU, false);
     if (b.geo.phare) this.optiques = maille(b.geo.phare, PHARE, false);
     this.clignos = b.geo.clignos.map((cg) => (cg ? maille(cg, CLIGNO_ETEINT, false) : null));
@@ -282,7 +293,7 @@ export class ModeleUsager {
         const w = new THREE.Mesh(rGeo, OPAQUE);
         w.position.x = s * this.demi;
         w.scale.x = s;
-        w.castShadow = w.receiveShadow = true;
+        w.receiveShadow = true;
         essieu.add(w);
       }
       this.racine.add(essieu);
@@ -427,7 +438,7 @@ export class ModeleUsager {
   tourner(t: number, braq = 0) {
     const a = (-t * RAYON_ROUE) / this.rayon;
     this.essieux.forEach((e, i) => { for (const w of e.children) w.rotation.set(a, i ? 0 : -braq, 0, "YXZ"); });
-    if (this.tole) { this.tole.rafraichir(); this.caler(); }
+    if (this.tole) { this.tole.rafraichir(); this.ombre.suivre(this.tole); this.caler(); }
   }
   /** Les essieux reculent et se mettent de travers avec la tôle qui les porte. */
   private caler() {

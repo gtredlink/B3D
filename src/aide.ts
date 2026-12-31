@@ -37,7 +37,12 @@ export const AIDE: readonly Rubrique[] = [
     "En mode carrière, l'onglet Partie active séparément les radars fixes, les voitures-radars et la police, et les coupe quand vous voulez. Tout coupé, il n'y a plus de permis à points.",
     "Un panneau annonce chaque radar fixe ; l'amende arrive par courrier. La marge légale est déduite : 5 km/h, ou 5 % au-delà de 100. Sur autoroute, une équipe peut attendre plus loin.",
     "Gyrophare bleu derrière vous : rangez-vous et restez à l'arrêt. Fuir coûte six points, une forte amende et le véhicule, sauf si c'est votre dernier.",
-    "À 50 km/h de trop : fourrière, ou confiscation en récidive. La police vous perd à plus de 5 km et hors de vue, mais l'amende suit, et sa voiture abîmée aussi.",
+    "À 50 km/h de trop : fourrière, ou confiscation en récidive.",
+  ] },
+  { titre: "Fuir la police", actions: [], texte: [
+    "La première voiture vous double et se rabat pour vous arrêter. Au bout de cinq minutes, un barrage ferme la route : les agents ne visent que les pneus.",
+    "Tous les dégâts de la fuite sont à votre charge : les vôtres, ceux des autres et ceux de la police. Aucune assurance ne les paie, et la ruine peut finir la partie.",
+    "La police vous perd à plus de 5 km et hors de vue, ou si sa voiture ne roule plus. La poursuite s'arrête là, mais votre plaque est relevée : l'amende arrive majorée de moitié.",
   ] },
   { titre: "Voitures-radars", actions: ["menu"], texte: [
     "Une voiture ordinaire, conduite par un civil, mesure en roulant ceux qui la croisent et ceux qui la doublent. Elle roule un peu sous la limite, surtout sur les routes hors des villes.",

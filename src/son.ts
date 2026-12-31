@@ -382,6 +382,11 @@ export class Son {
     const c = this.ctx, l = c && !this.muet ? this.bruitDe("eclate") : null; if (!c || !l?.length) return;
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = l[Math.floor(Math.random() * l.length)]; g.gain.value = 0.7; s.connect(g).connect(this.sortie); s.onended = () => g.disconnect(); s.start();
   }
+  /** Coup de feu d'un barrage de police : le même éclat, plus sec et plus bref. `force` de 0 à 1 selon la distance. */
+  tir(force: number) {
+    const c = this.ctx, l = c && !this.muet && force > 0 ? this.bruitDe("eclate") : null; if (!c || !l?.length) return;
+    const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime; s.buffer = l[Math.floor(Math.random() * l.length)]; s.playbackRate.value = 1.5; g.gain.setValueAtTime(0.5 * force, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22); s.connect(g).connect(this.sortie); s.onended = () => g.disconnect(); s.start(); s.stop(t + 0.24);
+  }
   /** Variantes d'un bruit. Pas encore prêt : le plus proche joue à sa place et le bon passe en tête de la file ; sans second fil, il est calculé sur place. */
   private bruitDe(cle: string): AudioBuffer[] | null {
     const pret = this.impacts.get(cle); if (pret) return pret;

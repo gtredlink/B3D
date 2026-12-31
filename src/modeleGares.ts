@@ -4,9 +4,10 @@
  */
 import { charte } from "./charte.ts";
 import * as THREE from "three";
+import { mailleOmbre } from "./volumeOmbre.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Carene, M, N } from "./autoCoque.ts";
-import { CLIGNO_ETEINT, ENVERS, FEU_MORT, OPAQUE, PHARE_MORT, VERRE, ombrerVitre } from "./autoMatieres.ts";
+import { CLIGNO_ETEINT, ENVERS, FEU_MORT, OPAQUE, PHARE_MORT, VERRE } from "./autoMatieres.ts";
 import { coter, planDe, tracer } from "./autoStyles.ts";
 import type { Carte } from "./carte/types.ts";
 import { type Etapes, finir, libre, mener } from "./cadence.ts";
@@ -87,7 +88,7 @@ interface Lot { groupe: THREE.Group; maille: THREE.Mesh; places: Place[] }
 export function vraiModele(v: VehiculeGare): { racine: THREE.Group; detail: THREE.Object3D[] } {
   const P = piecesGarees(v), racine = new THREE.Group(), detail: THREE.Object3D[] = [];
   const maille = (g: THREE.BufferGeometry | null, m: THREE.Material, ombre = false) => { if (!g) return null; const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = ombre; racine.add(o); return o; };
-  maille(P.caisse, OPAQUE, true); maille(P.roues, OPAQUE, true); const vitre = maille(P.verre, VERRE); if (vitre) { vitre.renderOrder = 2; ombrerVitre(vitre); }
+  for (const g of [P.caisse, P.roues]) maille(g, OPAQUE)!.receiveShadow = true; racine.add(mailleOmbre(P.ombre)); const vitre = maille(P.verre, VERRE); if (vitre) { vitre.renderOrder = 2; }
   maille(P.feu, FEU_MORT); maille(P.phare, PHARE_MORT);
   detail.push(maille(P.caisse, ENVERS)!); for (const c of P.clignos) { const o = maille(c, CLIGNO_ETEINT); if (o) detail.push(o); }
   if (v.sorte) { const cle = `${v.fiche}-${v.sorte}`; let g = TENUES.get(cle); if (!g) { const a = new Atelier(); habiller(a, v); TENUES.set(cle, (g = a.geometrie())); } maille(g, MAT); }

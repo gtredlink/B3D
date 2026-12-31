@@ -1,5 +1,6 @@
 /** Modèle 3D d'une moto et de son pilote : onze appels de dessin au plus, matière par sommet (voir motoFormes.ts). */
 import * as THREE from "three";
+import { porterLegere } from "./ombreLegere.ts";
 import type { FicheMoto } from "./motos.ts";
 import type { Moto } from "./physique/moto.ts";
 import { Forge, matiereMoto, PHARE_MOTO, pli, SEUIL_OPTIQUE, tendre, verreMoto, type P3 } from "./motoFormes.ts";
@@ -191,6 +192,8 @@ export class ModeleMoto {
     this.inclinaison = (a + b) / 2;
   }
 
+  /** En jeu : un double léger porte l'ombre de chaque pièce. */
+  allegerOmbre() { const l: THREE.Mesh[] = []; this.racine.traverse((o) => { if (o instanceof THREE.Mesh && o.castShadow) l.push(o); }); for (const m of l) porterLegere(m); return this; }
   get repereCaisse() { return this.caisse; }
   /** Maillages que la circulation garde à part quand elle fige une moto. */
   pourTrafic() { return { roues: [this.rAv, this.rAr], pilote: this.pilote.children.find((o) => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh, feuStop: this.feuStop, fourche: this.fourche.children[0] as THREE.Mesh, bas: this.bas.children[0] as THREE.Mesh, L: (this.g.hPiv - this.f.rayonAvant) / Math.cos(this.f.angleColonne), jeu: () => this.froissage.mesurerJeu() }; }
