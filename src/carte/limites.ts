@@ -6,7 +6,7 @@ import type { LieuTaxi } from "../lieux.ts";
 import type { TronconRoute } from "./types.ts";
 
 /** Ce que la règle regarde d'une route. */
-export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "acces" | "limite" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree" | "affichee">;
+export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "acces" | "limite" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree" | "affichee" | "aire">;
 
 /** Sections larges et dégagées où le département a rétabli le 90. */
 export const SECTIONS_90: ReadonlySet<string> = new Set([
@@ -18,6 +18,8 @@ export const LIMITE_FIN_AUTOROUTE = 70;
 const tronc = (id: string) => id.split("~")[0];
 export const estCircuit = (id: string) => id.startsWith("circuit-") || id.startsWith("piste-essai");
 
+/** Traversée d'une aire d'autoroute : on y roule au pas des piétons et des voitures qui manœuvrent. */
+export const LIMITE_AIRE = 50;
 /** Limite en km/h, par temps sec ou de pluie ; `null` sur un circuit fermé, où rien ne s'applique. */
 export function limiteLegale(r: RouteLimitee, pluie = false): number | null {
   if (estCircuit(r.id)) return null;
@@ -25,6 +27,7 @@ export function limiteLegale(r: RouteLimitee, pluie = false): number | null {
   if (r.affichee) return pluie ? (r.affichee >= 130 ? 110 : r.affichee >= 110 ? 100 : r.affichee >= 90 ? 80 : r.affichee) : r.affichee;
   if (r.zone30) return 30;
   if (r.agglo) return 50;
+  if (r.aire && r.acces) return LIMITE_AIRE;
   if (r.bretelle === "sortie" || r.acces) return r.serree ? 50 : 70;
   if (r.autoroute || r.bretelle === "entree") return Math.min(r.limite ?? 130, pluie ? 110 : 130);
   if (r.terrePlein) return r.autoroute === false ? LIMITE_FIN_AUTOROUTE : pluie ? 100 : 110;

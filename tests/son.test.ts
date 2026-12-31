@@ -553,3 +553,8 @@ test("ralenti : aucune voiture de tous les jours ne tourne à l'arrêt presque a
   }
   assert.deepEqual(fortes, []);
 });
+
+test("sinus en table du moteur sonore : le même que le vrai, y compris sur une longue phase", () => {
+  const corps = /const TABLE[^]*?const sinus = [^\n]*/.exec(CODE_WORKLET)![0], sinus = new Function(`${corps}; return sinus;`)() as (x: number) => number;
+  for (let x = -40; x < 900; x += 0.0137) assert.ok(Math.abs(sinus(x) - Math.sin(x)) < 1e-6, `${x}`);
+});

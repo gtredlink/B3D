@@ -40,6 +40,8 @@ const REELS: Record<string, [number, number, number, number]> = {
   sorano2000: [6.3, 240, 36.5, 0.92],
   // Coupé haut espagnol : 0 à 100 et vitesse de presse ; freinage et tenue estimés.
   farallon: [8.9, 204, 36, 0.86], farallon_a: [8.9, 203, 36, 0.86], farallon_hr: [7.0, 210, 37, 0.88], farallon_x: [4.9, 250, 35, 0.95], farallon_c: [4.2, 250, 34.5, 0.97],
+  // Berlinette II : 0 à 100 et vitesse du constructeur ; freinage et tenue estimés. Les deux voitures de course n'ont pas de chronos publiés.
+  berl2_252l: [4.5, 250, 34.5, 0.99], berl2_252v: [4.5, 250, 34.8, 0.98], berl2_292: [4.4, 260, 34.2, 1.02], berl2_292v: [4.4, 250, 34.8, 0.98], berl2_300v: [4.2, 250, 34.5, 0.99], berl2_300: [4.2, 260, 34, 1.02], berl2_300a: [4.2, 275, 34, 1.02], berl2_300s: [4.2, 275, 34, 1.02], berl2_300p: [3.9, 285, 32, 1.1], berl2_300c: [3.9, 285, 32, 1.1], berl2_300e: [3.9, 285, 32, 1.1], berl2_345: [3.8, 280, 31, 1.14],
 };
 
 function de0a100(id: string) { const c = creer(id); for (let i = 1; i < 30000; i++) { c.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol); if (c.u >= 100 / 3.6) return i / 1000; } return 99; }

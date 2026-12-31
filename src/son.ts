@@ -44,6 +44,7 @@ export class Son {
   volume = 0.75;
   /** Haut-parleur de téléphone : rien sous 500 Hz environ. */
   petitHp = false;
+  /** Téléphone ou tablette : réserve de son plus longue. À poser avant `demarrer`. */ tactile = false;
 
   private ctx?: AudioContext;
   private sortie!: GainNode;
@@ -119,7 +120,8 @@ export class Son {
 
   demarrer() {
     if (this.ctx) { void this.ctx.resume(); return; }
-    const c = (this.ctx = new AudioContext());
+    // Téléphone : la plus petite réserve de son se vide dès que le processeur ralentit, et le son grésille ; quelques centièmes de plus ne s'entendent pas.
+    const c = (this.ctx = new AudioContext({ latencyHint: this.tactile ? 0.07 : "interactive" }));
     this.reserve = new ReserveChocs(c.sampleRate, (cle, p) => this.ranger(cle, p));
     this.sortie = c.createGain();
     this.sortie.gain.value = 0;

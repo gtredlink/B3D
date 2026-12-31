@@ -19,9 +19,9 @@ export class SolKarting {
   readonly obstacles: Obstacle[] = [];
   private cases = new Map<number, { g: Genre; r2: number; x0: number; z0: number; dx: number; dz: number; l2: number }[]>();
   private nappes = new Map<number, { g: Genre; l: readonly number[] }[]>();
-  constructor(k: Pick<AbordsCircuit, "pneus" | "annexes" | "boites" | "barrieres"> & Partial<Pick<AbordsCircuit, "nappes" | "clotures" | "haies">>) {
+  constructor(k: Pick<AbordsCircuit, "pneus" | "annexes" | "boites" | "barrieres"> & Partial<Pick<AbordsCircuit, "paille" | "nappes" | "clotures" | "haies">>) {
     // Un pan de barrière tous les six mètres au plus : assez pour suivre les courbes, sans alourdir les chocs.
-    for (const [lignes, nom, r] of [[k.barrieres ?? [], "la barrière", 0.24], [k.pneus, "les pneus", 0.42], [k.clotures ?? [], "la clôture", 0.12], [k.haies ?? [], "la haie", 0.6]] as const) for (const l of lignes) {
+    for (const [lignes, nom, r] of [[k.barrieres ?? [], "la barrière", 0.24], [k.pneus, k.paille ? "les bottes de paille" : "les pneus", 0.42], [k.clotures ?? [], "la clôture", 0.12], [k.haies ?? [], "la haie", 0.6]] as const) for (const l of lignes) {
       const n = l.length / 2, en = (i: number) => [l[i * 2] / 10, l[i * 2 + 1] / 10] as const;
       for (let i = 0; i < n - 1;) { const [x1, z1] = en(i); let j = i + 1; while (j < n - 1 && j - i < 3) { const [a, b] = en(j + 1), [mx, mz] = en(j), L = Math.hypot(a - x1, b - z1) || 1; if (Math.abs((mx - x1) * (b - z1) - (mz - z1) * (a - x1)) / L > 0.08) break; j++; } const [x2, z2] = en(j); this.obstacles.push({ forme: "segment", x1, z1, x2, z2, r, nom }); i = j; }
     }

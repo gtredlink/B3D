@@ -37,7 +37,7 @@ const complet = (annee: number, plus: Partial<Equipement> = {}) => adaptatif(ann
 
 export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<string, Equipement> } = {
   voiture: {
-    berlinette250: simple(2017), citadine: simple(2018), luciole: simple(2012), mirabelle: simple(2014), estuaire: simple(2014), belvedere: simple(2020), plai: simple(2018), pastille: simple(2018), codru: simple(2014), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), brise_rf: simple(2017), mulet: simple(2018),
+    berlinette250: simple(2017), berl2_252l: simple(2018), berl2_252v: simple(2018), berl2_292: simple(2019), berl2_292v: simple(2021), berl2_300v: simple(2022), berl2_300: simple(2022), berl2_300a: simple(2022), berl2_300s: simple(2025), berl2_300p: simple(2022), berl2_300c: simple(2023), berl2_300e: simple(2023), berl2_345: simple(2024), citadine: simple(2018), luciole: simple(2012), mirabelle: simple(2014), estuaire: simple(2014), belvedere: simple(2020), plai: simple(2018), pastille: simple(2018), codru: simple(2014), coupe: simple(2012), emissaire: simple(2018), emissaire_elec: simple(2020), onyx: simple(2021), brise: simple(2015), brise_rf: simple(2017), mulet: simple(2018),
     rallye: simple(2008), kitsune_370: simple(2009), godai: simple(2009), isar343: simple(2001), tarn32: simple(2002), abisko: simple(1995), kaminari: simple(1993), raiden: simple(1990),
     gt3rs: simple(2018), gransport: simple(2017), sterling: simple(2018), stingray: simple(2022), vipere: simple(2015), riviera: simple(2016), tirreno_s: simple(2008), sirio_v6: simple(2020),
     baroudeur: simple(2019, { voie: "bord" }), eclair_roadster: simple(2008),

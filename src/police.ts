@@ -1,14 +1,13 @@
 /**
  * Patrouille de police : postée au bord de la route, elle intercepte un excès de vitesse au volant d'une vraie voiture (`poursuivant.ts`).
- * Sur autoroute, deux équipes : l'une mesure, l'autre attend à l'aire suivante et s'élance pour arriver à la hauteur du joueur. Logique pure, sans rendu.
+ * Sur autoroute, la gendarmerie et deux équipes : l'une mesure, l'autre attend à l'aire suivante et s'élance pour arriver à la hauteur du joueur. Logique pure, sans rendu.
  */
 import type { Poste } from "./carte/radars.ts";
 import { franchit } from "./carte/radars.ts";
 import type { Faute } from "./codeRoute.ts";
 import { sanctionner, vitesseRetenue } from "./permis.ts";
 import { type MondePolice, Poursuivant, Trace } from "./poursuivant.ts";
-import type { FicheVoiture } from "./voitures.ts";
-import { intercepteur, patrouilleur } from "./voituresPolice.ts";
+import { type FichePolice, intercepteur, patrouilleur, type Service, serviceDe } from "./voituresPolice.ts";
 
 export type EtatPatrouille = "loin" | "poste" | "guet" | "poursuite" | "controle" | "attente" | "repart" | "epave";
 export type EvenementPolice = "ordre" | "refus" | "perdu" | "fenetre" | "bouge" | "panne" | "releve";
@@ -30,11 +29,11 @@ export class Patrouille {
   etat: EtatPatrouille = "loin"; poste: Poste | null = null;
   x = 0; y = 0; z = 0; cap = 0; vit = 0; tour = 0; freine = false;
   /** Voiture de l'équipe d'interception, à l'aire puis en chasse ; et celle qui la conduit. */
-  fiche: FicheVoiture | null = null; auto: Poursuivant | null = null;
+  fiche: FichePolice | null = null; /** Gardé après la chasse : le courrier et les messages disent qui a relevé la plaque. */ service: Service = "police"; auto: Poursuivant | null = null;
   /** La dernière voiture lancée, gardée après la chasse pour en chiffrer les dégâts. */ chasse: Poursuivant | null = null;
   /** Le joueur en fuite a causé un gros accident. */ danger = false;
   /** Secondes de fuite depuis le refus. */ duree = 0;
-  /** Équipe de mesure restée en arrière. */ mesureurs: Poste | null = null; private aire: Poste | null = null;
+  /** Équipe de mesure restée en arrière. */ mesureurs: Poste | null = null; private aire: Poste | null = null; /** L'équipe de l'aire, moteur tournant : bâtie une fois. */ private pret: Poursuivant | null = null;
   /** Vitesse relevée et limite du lieu, km/h. */
   mesure = 0; limite = 0; refus = false;
   /** Fautes vues par les agents, en plus de la vitesse. */
@@ -67,10 +66,10 @@ export class Patrouille {
   private finir() { this.etat = "loin"; this.poste = this.mesureurs = this.aire = null; this.auto = null; this.vit = 0; this.avant = 4000 + 5000 * this.alea(); this.trace.vider(); }
   /** Téléportation, changement de monde, option coupée : plus de patrouille. */
   annuler() { if (this.visible) this.finir(); this.px = NaN; this.evenements.length = 0; }
-  poser(p: Poste, fiche: FicheVoiture = patrouilleur(this.alea)) {
-    this.etat = "poste"; this.poste = p; this.fiche = fiche; this.auto = null; this.mesureurs = this.aire = null; Object.assign(this, place(p)); this.vit = 0; this.refus = this.danger = false; this.duree = 0; this.chasse = null; this.fautes = []; this.ordre = -1; this.freine = this.arrete = false; this.trace.vider();
+  poser(p: Poste, fiche: FichePolice = patrouilleur(this.alea)) {
+    this.etat = "poste"; this.poste = p; this.fiche = fiche; this.service = serviceDe(fiche); this.auto = this.pret = null; this.mesureurs = this.aire = null; Object.assign(this, place(p)); this.vit = 0; this.refus = this.danger = false; this.duree = 0; this.chasse = null; this.fautes = []; this.ordre = -1; this.freine = this.arrete = false; this.trace.vider();
   }
-  poserEmbuscade(e: Embuscade, fiche: FicheVoiture = intercepteur(this.alea)) { this.poser(e.mesure, fiche); this.mesureurs = e.mesure; this.aire = e.aire; Object.assign(this, place(e.aire)); }
+  poserEmbuscade(e: Embuscade, fiche: FichePolice = intercepteur(this.alea)) { this.poser(e.mesure, fiche); this.mesureurs = e.mesure; this.aire = e.aire; Object.assign(this, place(e.aire)); }
   /** Où sont les yeux : l'équipe de mesure tant que la chasse n'a pas commencé. */
   private get guetteurs(): { x: number; y: number; z: number; cap: number } { return this.mesureurs && this.etat !== "poursuite" ? place(this.mesureurs) : this; }
   /** Une faute commise à portée de vue des agents. Déjà passés devant eux, ils partent aussitôt ; sinon ils attendent que le joueur arrive. */
@@ -123,7 +122,7 @@ export class Patrouille {
     if (this.etat === "guet") {
       // Prévenue par radio, l'équipe de l'aire part assez tôt pour rouler à l'allure du joueur quand il arrive à sa hauteur.
       this.t += dt; this.trace.suivre(j.x, j.y, j.z, this.trace.S - 60); this.proche = Math.min(this.proche, loin); if (this.t > 240 || loin > this.proche + 350) { this.finir(); return; }
-      if (!w || (this.guette -= dt) > 0) return; this.guette = 0.2; const p = new Poursuivant(this.fiche!, this.x, this.z, this.y, this.cap, w), e = p.elan(Math.min(j.vitesse, p.vmax * 0.9)), marge = 25 + j.vitesse * 0.4;
+      if (!w || (this.guette -= dt) > 0) return; this.guette = 0.2; const p = (this.pret ??= new Poursuivant(this.fiche!, this.x, this.z, this.y, this.cap, w)), e = p.elan(Math.min(j.vitesse, p.vmax * 0.9)), marge = 25 + j.vitesse * 0.4;
       const s = Math.sin(this.cap), c = Math.cos(this.cap), avant = (this.x - j.x) * s - (this.z - j.z) * c; if (avant < 0) { if (loin > 60) this.finir(); return; }
       if (loin < Math.max(70, j.vitesse * (e.t + REACTION) - e.d - marge)) { this.trace.prolonger(w.suite?.(loin + 200) ?? []); if (this.trace.fin - this.trace.S < loin * 0.9) return; this.etat = "poursuite"; this.t = 0; this.auto = this.chasse = p; p.partir(this.trace, "elance"); }
       return;
@@ -148,7 +147,7 @@ export class Patrouille {
     if (a.horsService || a.coincee) { this.refus ||= this.ordre > FUIT; this.etat = "epave"; this.t = 0; this.evenements.push("panne"); return; }
     if (loin > SEMEE && cache(j, this.x, this.z, this.y)) { this.refus ||= this.ordre > FUIT; this.evenements.push("perdu"); this.finir(); return; }
     this.immobile = this.vj < 0.6 ? this.immobile + dt : 0;
-    if (this.ordre >= 0 && this.immobile > 0.8 && this.vit < 0.5 && loin < 24) { this.etat = "controle"; this.t = 0; this.ax = j.x; this.az = j.z; }
+    if (this.ordre >= 0 && this.immobile > 0.8 && this.vit < 0.5 && loin < a.portee) { this.etat = "controle"; this.t = 0; this.ax = j.x; this.az = j.z; }
   }
   /** Fait rouler la voiture ; à appeler aussi souvent que la circulation. */
   rouler(dt: number, j: Joueur, w: MondePolice) { const a = this.auto; if (a && (this.etat === "poursuite" || a.voiture.vitesse > 0.3 || a.voiture.chute)) a.rouler(dt, this.trace, j, w); }

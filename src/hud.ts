@@ -12,7 +12,7 @@ import type { EtatDegats } from "./degats.ts";
 import { garageProche } from "./garage.ts";
 import { MODES_BOITE } from "./physique/boite.ts";
 import type { Decouverte, Itineraire, Repere } from "./itineraire.ts";
-import { estTaxi, type CapaciteEmport, type MissionLivraison } from "./livraisons.ts";
+import { aBadge, estTaxi, type CapaciteEmport, type MissionLivraison } from "./livraisons.ts";
 import { borne, lisse } from "./physique/maths.ts";
 import type { Regulateur } from "./physique/regulateur.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
@@ -472,8 +472,8 @@ export class Hud {
         c.fillText(capTxt, cxBox + cw / 2, ly + 12 * dpr);
         ly += 30 * dpr;
 
-        if (ctx.livraisons && ctx.livraisons.length > 0) {
-          for (const liv of ctx.livraisons.slice(0, 3)) {
+        if (aBadge(ctx.livraisons).length) {
+          for (const liv of aBadge(ctx.livraisons).slice(0, 3)) {
             const estPrise = liv.statut === "a_recuperer";
             const cible = estPrise ? liv.depart : liv.arrivee;
             const dist = Math.hypot(cible.x - m.x, cible.z - m.z);
@@ -661,10 +661,10 @@ export class Hud {
       ry += bh + 5 * dpr;
     }
     if (ctx.chrono) ry += this.dessinerChrono(ctx.chrono, W - 12 * dpr, ry + 18 * dpr, dpr * 0.9) + 23 * dpr;
-    if (ctx.livraisons && ctx.livraisons.length > 0) {
+    if (aBadge(ctx.livraisons).length) {
       c.save();
       c.font = `600 ${10 * dpr}px ${POLICE}`;
-      for (const liv of ctx.livraisons.slice(0, 2)) {
+      for (const liv of aBadge(ctx.livraisons).slice(0, 2)) {
         const estPrise = liv.statut === "a_recuperer";
         const cible = estPrise ? liv.depart : liv.arrivee;
         const dist = Math.hypot(cible.x - m.x, cible.z - m.z);
@@ -839,8 +839,8 @@ export class Hud {
     }
     if (ctx.chrono) ry += this.dessinerChrono(ctx.chrono, W - 10 * dpr, ry, dpr * 0.85) + 5 * dpr;
 
-    if (ctx.livraisons && ctx.livraisons.length > 0) {
-      const liv = ctx.livraisons[0];
+    if (aBadge(ctx.livraisons).length) {
+      const liv = aBadge(ctx.livraisons)[0];
       const estPrise = liv.statut === "a_recuperer";
       const cible = estPrise ? liv.depart : liv.arrivee;
       const dist = Math.hypot(cible.x - m.x, cible.z - m.z);

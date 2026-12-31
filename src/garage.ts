@@ -110,7 +110,7 @@ export const PRIX_CONDUITE_AUTO = 7500;
 
 export const COULEURS_PEINTURE: readonly { nom: string; hex: number }[] = [
   { nom: "Rouge Corsa", hex: 0xc92a2a },
-  { nom: "Bleu Alpine", hex: 0x1d5bbf },
+  { nom: "Bleu alpin", hex: 0x1d5bbf },
   { nom: "Vert Anglais", hex: 0x1f5c3e },
   { nom: "Jaune Soleil", hex: 0xe6b422 },
   { nom: "Orange Papaye", hex: 0xf26419 },
@@ -154,6 +154,7 @@ export const LIVREES: Record<string, readonly Livree[]> = {
   mainate: [{ nom: "Jaune et violet", couleur: 0xf0b51c, accent: 0x4b2f7d, jantes: 0x4b2f7d }, { nom: "Bleu électrique", couleur: 0x1f49b6, accent: 0xe6e8ea, jantes: 0x1a1b1f }, { nom: "Noir et or", couleur: 0x17181b, accent: 0xc9a13b, jantes: 0xb08a35 }, { nom: "Fumée", couleur: 0x8b9095, accent: 0x1c1d21, jantes: 0x1a1b1f }],
   rollier: [{ nom: "Vert anglais", couleur: 0x173f2d, accent: 0xd1a54a, jantes: 0x17181b }, { nom: "Bleu course", couleur: 0x18407e, accent: 0xf1efe8, jantes: 0x17181b }, { nom: "Noir filets or", couleur: 0x15161a, accent: 0xc9a13b, jantes: 0x17181b }],
   triple: [{ nom: "Nuit cyan", couleur: 0x25282d, accent: 0x5fd3dc, jantes: 0x47c3cf }, { nom: "Gris orage", couleur: 0x8d949c, accent: 0xe8432a, jantes: 0xd63a22 }],
+  mesange_mt18: [{ nom: "Gris et rouge", couleur: 0xb9bdc1, accent: 0x15171b, jantes: 0xe2301c }, { nom: "Noir et jaune", couleur: 0x25272b, accent: 0x15171b, jantes: 0xc6df2a }, { nom: "Noir mat", couleur: 0x17181b, accent: 0x15171b, jantes: 0x1b1d21 }],
   mesange_mt: [{ nom: "Bleu course", couleur: 0x1a3fa8, accent: 0x15171b, jantes: 0x2456d6 }, { nom: "Gris orage", couleur: 0x8d949c, accent: 0xe8432a, jantes: 0xd63a22 }],
   supersport600: [{ nom: "Blanc et rouge", couleur: 0xf0f1f3, accent: 0xc8202a, jantes: 0xc9a13b }, { nom: "Noir et or", couleur: 0x15171b, accent: 0xc9a13b, jantes: 0xc9a13b }],
   r1_cp4: [{ nom: "Blanc et rouge", couleur: 0xf0f1f3, accent: 0xc8202a, jantes: 0x17181b }, { nom: "Noir et or", couleur: 0x15171b, accent: 0xc9a13b, jantes: 0xc9a13b }],

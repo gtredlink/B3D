@@ -11,6 +11,7 @@ import { ovaliser, plat, PliFourche, reculRoue, torsion, voile } from "./motoPli
 import { type FicheMoto, MOTOS } from "./motos.ts";
 import { creerOmbreUsager } from "./ombres.ts";
 import { Moto } from "./physique/moto.ts";
+import { motoPolice } from "./voituresPolice.ts";
 
 const VESTES = [0x2d4f7f, 0x24262c, 0x7a2f2c, 0x3b4a3c, 0x8a8f96];
 const PEINTURES = [0, 0x20242c, 0x9c2832, 0xe8eaed, 0x2f5f9a]; // 0 : la couleur du catalogue
@@ -27,7 +28,7 @@ interface Figee {
 const figees = new Map<string, Figee>();
 
 const CASQUES = [0x1b1d22, 0xb92f2a, 0xd9dbde, 0x274a8c, 0xe08a1e, 0x5b626b, 0x2f6b4a];
-const rangTeinte = (f: FicheMoto, teinte: number) => (teinte % 2 ? 1 + ((f.masse | 0) % 4) : 0), ficheMoto = (id: string) => MOTOS.find((m) => m.id === id)!, cleMoto = (f: FicheMoto, teinte: number) => `${f.id}-${rangTeinte(f, teinte)}`;
+const rangTeinte = (f: FicheMoto, teinte: number) => (teinte % 2 ? 1 + ((f.masse | 0) % 4) : 0), ficheMoto = (id: string) => motoPolice(id) ?? MOTOS.find((m) => m.id === id)!, cleMoto = (f: FicheMoto, teinte: number) => `${f.id}-${rangTeinte(f, teinte)}`;
 /** Motos d'exposition venues de l'usine, prises une seule fois. */
 const expos = new Map<string, Figee>();
 // Guichet de l'usine (`usine.ts`)
@@ -41,7 +42,7 @@ function figer(f: FicheMoto, teinte: number, garder = true): Figee {
 }
 function batir(f: FicheMoto, teinte: number): Figee {
   const k = rangTeinte(f, teinte);
-  const veste = VESTES[k], couleur = PEINTURES[k] || f.visuel.couleur, fiche = { ...f, visuel: { ...f.visuel, couleur, piloteCouleur: veste, casque: CASQUES[(k + (f.masse | 0)) % CASQUES.length] } };
+  const V = f.visuel, veste = V.uniforme ? V.piloteCouleur! : VESTES[k], couleur = PEINTURES[k] || f.visuel.couleur, fiche = { ...f, visuel: { ...f.visuel, couleur, piloteCouleur: veste, casque: V.uniforme ? V.casque : CASQUES[(k + (f.masse | 0)) % CASQUES.length] } };
   const modele = new ModeleMoto(fiche), m = new Moto(fiche);
   m.x = m.z = m.cap = 0; m.y = f.cgHauteur; m.u = 16; // en route : les pieds sont sur les repose-pieds
   modele.suivre(m, false, false); modele.racine.updateMatrixWorld(true);
@@ -118,12 +119,19 @@ export class ModeleMotoUsager {
       if (Math.abs(this.angle) > 0.05) this.cote = Math.sign(this.angle);
     }
     this.capAvant = cap;
-    this.angle += (vise - this.angle) * (1 - Math.exp(-allure * dt));
-    this.penche.rotation.z = -this.angle; const s = Math.sin(this.angle); this.penche.position.set(-s * Math.abs(s) * 0.45, Math.abs(s) * 0.1, 0);
+    this.incliner(this.angle + (vise - this.angle) * (1 - Math.exp(-allure * dt)));
+  }
+  /** Angle imposé, celui d'une vraie `Moto` par exemple. */
+  incliner(angle: number) {
+    this.angle = angle; this.penche.rotation.z = -this.angle; const s = Math.sin(this.angle); this.penche.position.set(-s * Math.abs(s) * 0.45, Math.abs(s) * 0.1, 0);
   }
   /** Vrai une seule fois : le pilote quitte la selle. */
   ejecter() { if (!this.pilote.visible) return false; this.pilote.visible = false; this.endommage = true; return true; }
   get roulis() { return this.angle; }
+  /** Ce qui penche avec elle, et sa carrosserie : pour y poser une livrée. */
+  get support() { return { groupe: this.penche, tole: this.corps }; }
+  /** En selle, ou descendu à côté. */
+  montrerPilote(v: boolean) { this.pilote.visible = v; }
 
   deformer(x: number, z: number, nx: number, nz: number, force: number) {
     if (!this.tole) {

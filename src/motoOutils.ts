@@ -25,26 +25,47 @@ export function surface(points: readonly P3[], axe: "x" | "y" | "z" = "x", sens 
   return { axe, sens, h, n: (a, b) => [(h(a + 0.004, b) - h(a - 0.004, b)) / 0.008, (h(a, b + 0.004) - h(a, b - 0.004)) / 0.008] };
 }
 
-/** Contour resserré : segments droits entre angles vifs, courbes là où les points sont marqués 1. */
-function suivre(c: readonly P2[], pas: number): [number, number][] {
-  const n = c.length, r: [number, number][] = [];
-  for (let i = 0; i < n; i++) {
-    const p = c[(i + n - 1) % n], a = c[i], b = c[(i + 1) % n], q = c[(i + 2) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(l / (a[2] || b[2] ? Math.min(pas, 0.025) : pas)));
+/** Contour resserré : segments droits entre angles vifs, courbes là où les points sont marqués 1. `ouvert` : ligne sans retour au départ. */
+export function suivre(c: readonly P2[], pas: number, ouvert = false): [number, number][] {
+  const n = c.length, r: [number, number][] = [], de = (i: number) => ouvert ? c[Math.min(n - 1, Math.max(0, i))] : c[(i + n) % n];
+  for (let i = 0; i < (ouvert ? n - 1 : n); i++) {
+    const p = de(i - 1), a = c[i], b = de(i + 1), q = de(i + 2), l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(l / (a[2] || b[2] ? Math.min(pas, 0.025) : pas)));
     const ta = a[2] ? [(b[0] - p[0]) / 2, (b[1] - p[1]) / 2] : [b[0] - a[0], b[1] - a[1]], tb = b[2] ? [(q[0] - a[0]) / 2, (q[1] - a[1]) / 2] : [b[0] - a[0], b[1] - a[1]];
     for (const [t, s] of [[ta, a], [tb, b]] as const) { void s; const lt = Math.hypot(t[0], t[1]); if (lt > l) { t[0] *= l / lt; t[1] *= l / lt; } }
     for (let j = 0; j < k; j++) { const t = j / k, t2 = t * t, t3 = t2 * t; r.push([0, 1].map((x) => (2 * t3 - 3 * t2 + 1) * (a[x] as number) + (t3 - 2 * t2 + t) * ta[x] + (3 * t2 - 2 * t3) * (b[x] as number) + (t3 - t2) * tb[x]) as [number, number]); }
   }
+  if (ouvert) r.push([c[n - 1][0], c[n - 1][1]]);
   return r;
 }
 
+type P = [number, number];
+/** Écart maximal (m) entre une coque et ses facettes : la maille se resserre dans les arrondis et s'élargit sur les flancs plats. */
+const FLECHE = 0.0021;
+/** Faut-il recouper cette arête d'une coque ? Oui si la peau s'en écarte, au milieu ou aux quarts. */
+function bombe(p: (a: number, b: number) => P3, a: P, b: P, tol: number, max: number) {
+  if (Math.hypot(a[0] - b[0], a[1] - b[1]) > max) return true;
+  const A = p(...a), B = p(...b);
+  return [0.25, 0.5, 0.75].some((t) => { const M = p(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); return Math.hypot(...[0, 1, 2].map((i) => A[i] + (B[i] - A[i]) * t - M[i])) > tol; });
+}
+/** Contour d'une coque débarrassé des points qui ne changent rien à son tracé. */
+function alleger(p: (a: number, b: number) => P3, c: P[], max: number): P[] {
+  const r: P[] = [c[0]]; let saute: P[] = [];
+  for (let i = 1; i < c.length; i++) {
+    const a = r[r.length - 1], b = c[(i + 1) % c.length], A = p(...a), B = p(...b), l = Math.hypot(...[0, 1, 2].map((k) => B[k] - A[k])); saute.push(c[i]);
+    if (l < max && saute.every((q) => { const M = p(...q), t = Math.min(1, Math.max(0, [0, 1, 2].reduce((x, k) => x + (M[k] - A[k]) * (B[k] - A[k]), 0) / (l * l || 1))); return Math.hypot(...[0, 1, 2].map((k) => A[k] + (B[k] - A[k]) * t - M[k])) < FLECHE * 0.6; })) continue;
+    r.push(c[i]); saute = [];
+  }
+  return r.length < 3 ? c : r;
+}
+
 /** Triangles d'un contour, recoupés jusqu'à ce qu'aucune arête ne dépasse `pas` (la décision ne dépend que de l'arête : pas de fissure). */
-function mailler(c: [number, number][], pas: number, trous: [number, number][][] = []): [number, number][][] {
+function mailler(c: [number, number][], pas: number, trous: [number, number][][] = [], couper = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]) > pas): [number, number][][] {
   const v2 = (l: [number, number][]) => l.map(([a, b]) => new THREE.Vector2(a, b)), tous = [c, ...trous].flat();
   let T = THREE.ShapeUtils.triangulateShape(v2(c), trous.map(v2)).map((t) => t.map((i) => tous[i]));
   for (let tour = 0; tour < 6; tour++) {
     const S: [number, number][][] = []; let coupe = false;
     for (const t of T) {
-      const long = t.map((p, i) => Math.hypot(p[0] - t[(i + 1) % 3][0], p[1] - t[(i + 1) % 3][1]) > pas), nb = long.filter(Boolean).length, mi = (i: number) => [(t[i][0] + t[(i + 1) % 3][0]) / 2, (t[i][1] + t[(i + 1) % 3][1]) / 2] as [number, number];
+      const long = t.map((p, i) => couper(p, t[(i + 1) % 3])), nb = long.filter(Boolean).length, mi = (i: number) => [(t[i][0] + t[(i + 1) % 3][0]) / 2, (t[i][1] + t[(i + 1) % 3][1]) / 2] as [number, number];
       if (!nb) { S.push(t); continue; }
       coupe = true;
       if (nb === 3) { const [a, b, d] = [mi(0), mi(1), mi(2)]; S.push([t[0], a, d], [a, t[1], b], [d, b, t[2]], [a, b, d]); }
@@ -57,23 +78,28 @@ function mailler(c: [number, number][], pas: number, trous: [number, number][][]
 }
 
 function peau(F: Forge, m: Matiere, contour: readonly P2[], S: Surface, o: OptionsPeau = {}) {
-  const pas = o.pas ?? 0.095, d = o.d ?? 0, ep = o.ep ?? (d ? 0 : 0.01), c = suivre(contour, pas), pos: number[] = [], nor: number[] = [], s = S.sens;
+  const pas = o.pas ?? 0.095, d = o.d ?? 0, ep = o.ep ?? (d ? 0 : 0.01), pos: number[] = [], nor: number[] = [], s = S.sens;
   const vers = (a: number, b: number, h: number): P3 => S.axe === "x" ? [h, b, a] : S.axe === "z" ? [a, b, h] : [a, h, b];
-  const pt = (a: number, b: number, k = 0) => vers(a, b, S.h(a, b) + s * k), no = (a: number, b: number) => { const [x, y] = S.n(a, b), l = 1 / Math.hypot(x, y, 1); return vers(-x * l * s, -y * l * s, l * s); };
+  const G = S.p && S.no ? S as Required<Surface> : null, bord = S.bord ?? 0;
+  const MAX = 0.14, bord1 = (l: readonly P2[]) => G ? alleger(G.p, suivre(l, pas), MAX) : suivre(l, pas), c = bord1(contour);
+  const pt = (a: number, b: number, k = 0): P3 => { if (!G) return vers(a, b, S.h(a, b) + s * k); const p = G.p(a, b), n = G.no(a, b); return [p[0] + n[0] * k, p[1] + n[1] * k, p[2] + n[2] * k]; };
+  const no = (a: number, b: number): P3 => { if (G) return G.no(a, b); const [x, y] = S.n(a, b), l = 1 / Math.hypot(x, y, 1); return vers(-x * l * s, -y * l * s, l * s); };
   const A = new THREE.Vector3(), B = new THREE.Vector3(), K = new THREE.Vector3();
   const tri = (P: P3[], N: P3[]) => {
     A.set(P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]); B.set(P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]); K.crossVectors(A, B);
     const ordre = K.x * N[0][0] + K.y * N[0][1] + K.z * N[0][2] < 0 ? [0, 2, 1] : [0, 1, 2];
     for (const i of ordre) { pos.push(...P[i]); nor.push(...N[i]); }
   };
-  for (const t of mailler(c, pas, o.trous?.map((t) => suivre(t, pas)))) tri(t.map(([a, b]) => pt(a, b, d)), t.map(([a, b]) => no(a, b)));
+  for (const t of mailler(c, pas, o.trous?.map(bord1), G ? (a, b) => bombe(G.p, a, b, FLECHE, MAX) : undefined)) tri(t.map(([a, b]) => pt(a, b, d)), t.map(([a, b]) => no(a, b)));
   // Épaisseur négative : le panneau est le fond d'une cuvette, ses parois remontent vers la surface. Pas de paroi sur l'axe de la moto, où les deux moitiés se rejoignent.
   if (ep) {
     let aire = 0; c.forEach((p, i) => { const q = c[(i + 1) % c.length]; aire += p[0] * q[1] - q[0] * p[1]; });
-    const tour = Math.sign(aire);
+    const tour = Math.sign(aire), cle = (p: P2) => p[0].toFixed(5) + p[1].toFixed(5), nus = new Set(o.nus?.flat().map(cle));
     c.forEach((p, i) => {
-      const q = c[(i + 1) % c.length]; if (S.axe === "z" && Math.abs(p[0]) + Math.abs(q[0]) < 1e-6) return;
-      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, n = vers(((q[1] - p[1]) / l) * tour, (-(q[0] - p[0]) / l) * tour, 0), a = pt(...p, d), b = pt(...q, d), e = pt(...q, d - ep), f = pt(...p, d - ep);
+      const q = c[(i + 1) % c.length]; if (S.axe === "z" && Math.abs(p[0] - bord) + Math.abs(q[0] - bord) < 1e-6 || nus.size && nus.has(cle(p)) && nus.has(cle(q))) return;
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, a = pt(...p, d), b = pt(...q, d), e = pt(...q, d - ep), f = pt(...p, d - ep);
+      let n = vers(((q[1] - p[1]) / l) * tour, (-(q[0] - p[0]) / l) * tour, 0);
+      if (G) { const u = G.no(...p); A.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); K.crossVectors(A, B.set(...u)).multiplyScalar(tour); n = [K.x, K.y, K.z]; }
       tri([a, b, e], [n, n, n]); tri([a, e, f], [n, n, n]);
     });
   }
@@ -106,6 +132,7 @@ export function outils(F: Forge, V: Forge, G: OutilsMoto["G"], prets: Prets): Ou
   return {
     F, V, G, surface, ...prets,
     peau: (m, c, S, o) => peau(F, m, c, S, o),
+    verre: (m, c, S, o) => peau(V, m, c, S, { ep: 0, ...o }),
     filet: (m, l, r, S, d = 0.003) => {
       const n = l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], k = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / k, (b[0] - a[0]) / k]; });
       peau(F, m, [...l.map((p, i) => [p[0] + n[i][0] * r, p[1] + n[i][1] * r] as P2), ...l.map((p, i) => [p[0] - n[i][0] * r, p[1] - n[i][1] * r] as P2).reverse()], S, { d, ep: 0 });

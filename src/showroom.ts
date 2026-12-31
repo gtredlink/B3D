@@ -7,7 +7,7 @@ import { MARQUES, MARQUES_PRETEES, marqueDe } from "./marques.ts";
 import { compterFiltres, correspond, DRAPEAUX, filtrer, paysDe, simple, type Genre } from "./pays.ts";
 import { prixVehicule } from "./valeur.ts";
 import { anneesDe, auCatalogue, ETATS, offresDe, type Offre } from "./marche.ts";
-import { boitesDe, caisseDe, cleFamille, motorisations, regrouper, versionDe } from "./familles.ts";
+import { boitesDe, caisseDe, cleFamille, motorisations, parGeneration, regrouper, versionDe } from "./familles.ts";
 import { paletteUsine, type ChoixUsine, type Teinte } from "./teintesUsine.ts";
 import { fiabiliteDe, motFiabilite } from "./fiabilite.ts";
 import { Favoris } from "./favoris.ts";
@@ -295,7 +295,7 @@ function rendre() {
     tete.className = "sr-tete"; nom.textContent = plusieurs ? `${f.marque ?? ""} ${f.famille!.nom}`.trim() : f.nom; cat.textContent = f.categorie; tete.append(...(f.marque ? [elementLogo(f.marque, 26)] : []), nom, cat);
     const arch = document.createElement("span"); arch.className = "sr-arch"; arch.textContent = o.prete?.(f) ? f.architecture : [marqueDe(genre, f.marque)?.pays, f.architecture, anneesDe(genre, f.id), `Fiabilité ${motFiabilite(fiabiliteDe(genre, f.id))}`, auCatalogue(genre, f.id) ? "" : "D'occasion seulement"].filter(Boolean).join(" • ");
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
-    if (plusieurs) { const sport = motorisations(groupe.filter((x) => x.famille?.sport)); texte.prepend(`${groupe.length} versions, ${motorisations(groupe).length} moteurs${sport.length ? `, dont ${sport.join(" et ")}` : ""}. `, ""); }
+    if (plusieurs) { const sport = motorisations(groupe.filter((x) => x.famille?.sport)); texte.prepend(parGeneration(groupe) ? `${groupe.length} générations. ` : `${groupe.length} versions, ${motorisations(groupe).length} moteurs${sport.length ? `, dont ${sport.join(" et ")}` : ""}. `, ""); }
     const photo = document.createElement("img");
     photo.className = "sr-photo"; photo.alt = ""; photo.width = 360; photo.height = 200; photo.loading = "lazy"; photo.src = cheminMiniature(genre, f.id); photo.onerror = () => photo.remove();
     if (occ) { b.classList.add("sr-occasion"); cat.textContent = "Occasion"; texte.textContent = occ.texte ? [`Occasion, ${duMillesime(occ.carnet)}${occ.carnet.km.toLocaleString("fr-FR")} km`, ...occ.texte].join(" • ") : annonce(genre, f, occ.carnet); }
@@ -327,7 +327,7 @@ function rendre() {
     const usine = teintes.get(f.id) ?? { couleur: null, jantes: null };
     if (plusieurs) {
       const x = f.famille!, k = cleFamille(f), prendre = (v: FicheMoto | FicheVoiture) => () => { versions.set(k, v.id); };
-      fiche.append(...choixBoutons("Moteur", motorisations(groupe).map((m) => [m, m === x.version, prendre(versionDe(groupe, m, x.boite, caisseDe(f)))] as const)));
+      fiche.append(...choixBoutons(parGeneration(groupe) ? "Génération" : "Moteur", motorisations(groupe).map((m) => [m, m === x.version, prendre(versionDe(groupe, m, x.boite, caisseDe(f)))] as const)));
       const ici = boitesDe(groupe, x.version), caisses = [...new Set(ici.map(caisseDe))];
       if (caisses.length > 1) fiche.append(...choixBoutons("Carrosserie", caisses.map((c) => [c, c === caisseDe(f), prendre(versionDe(groupe, x.version, x.boite, c))] as const)));
       const boites = ici.filter((v) => caisseDe(v) === caisseDe(f));

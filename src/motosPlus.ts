@@ -151,6 +151,14 @@ const MODELES: readonly Modele[] = [
       ralenti: 1300, zoneRouge: 10000, rupteur: 10300, inertieMoteur: 0.014,
       primaire: 1.925, rapports: [2.846, 2.125, 1.632, 1.3, 1.091, 0.964], finale: 2.688,
     } },
+  { ref: "ROADSTER", id: "mesange_mt18", nom: "Mésange 700 (2018)", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "La génération 2018 : grand phare taillé en facettes, écopes grillagées, 75 ch et 68 N·m pour 182 kg avec le plein.", ch: 74.8, masse: 182,
+    visuel: { style: "mt", couleur: 0x1a3fc4, accent: 0x15171b, jantes: 0x1c3fc0 },
+    plus: {
+      empattement: 1.40, angleColonne: 0.4276, chasse: 0.09, reservoir: 14, scx: 0.41,
+      couple: [[0, 26], [1500, 44], [3000, 57.5], [4000, 63], [5000, 66], [6500, 68], [7500, 65.5], [9000, 58.3], [9600, 51], [10500, 34]],
+      ralenti: 1300, zoneRouge: 10000, rupteur: 10300, inertieMoteur: 0.014,
+      primaire: 1.925, rapports: [2.846, 2.125, 1.632, 1.3, 1.091, 0.964], finale: 2.688,
+    } },
   { ref: "TRIPLE", id: "guepard", nom: "Guépard 765", categorie: "Roadster", architecture: "3 cyl 765 cm³", description: "Trois-cylindres de 130 ch qui hurle jusqu'à 12 500 tr/min, châssis de supersport, double optique au regard perçant.", ch: 130, masse: 188, grip: 1.04,
     visuel: { style: "triple", couleur: 0xc4c9cf, accent: 0xc62828, jantes: 0x1b1d22 },
     plus: {

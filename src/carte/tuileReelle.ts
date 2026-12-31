@@ -39,7 +39,7 @@ export interface TraceCircuit {
   /** Petits circuits auto-moto : bacs à gravier, piles de pneus, voie des stands, paddock et bâtiments proches. */
   abords?: AbordsCircuit;
 }
-export type GenreBoite = "accueil" | "local" | "paddock" | "tente" | "auvent" | "hangar" | "boxes" | "pylone";
+export type GenreBoite = "accueil" | "local" | "paddock" | "tente" | "auvent" | "hangar" | "boxes" | "pylone" | "stand" | "tribune";
 /** Revêtement hors piste : `dalle` est un béton clair de stationnement, posé sur l'enrobé. */
 export type GenreSol = "asphalte" | "gravier" | "peint" | "beton" | "dalle";
 /** Abords d'un petit circuit, relevés un par un. Lignes brisées et contours : x, z à la suite, en 1/10 m. */
@@ -55,6 +55,8 @@ export interface AbordsCircuit {
   entree: number[]; sortie: number[];
   /** Blocs verts et blancs au lieu de rouges et blancs. */
   vert?: boolean;
+  /** Bottes de paille au lieu des piles de pneus. */
+  paille?: boolean;
   boites: [GenreBoite, number, number, number, number, number, number][];
   stands: [number, number, number];
 }

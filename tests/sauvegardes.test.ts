@@ -116,7 +116,7 @@ test("effacer la partie d'un mode : l'autre et les réglages restent, et cela s'
 test("chaque clé du jeu est rangée : partie d'un mode, ou réglage commun", () => {
   const src = new URL("../src/", import.meta.url), code = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts")).map((f) => readFileSync(new URL(f, src), "utf8")).join("\n");
   const trouvees = new Set([...code.matchAll(/"(b3d\.[a-z]+(?:\.v?\d+)?)"/g)].map((m) => m[1]));
-  const reglages = ["b3d.favoris.1", "b3d.reglages.1", "b3d.mobile.1", "b3d.touches", "b3d.stick.1", "b3d.reponse.1", "b3d.langue", "b3d.charte", "b3d.energie.1", "b3d.miseajour", CLE_SECOURS];
+  const reglages = ["b3d.favoris.1", "b3d.reglages.1", "b3d.mobile.1", "b3d.touches", "b3d.stick.1", "b3d.reponse.1", "b3d.langue", "b3d.charte", "b3d.energie.1", "b3d.miseajour", "b3d.multi.1", CLE_SECOURS];
   assert.deepEqual([...trouvees].sort(), [...CLES_PARTIE, ...reglages].sort(), "nouvelle clé : la ranger dans CLES_PARTIE ou ici");
 });
 
@@ -163,4 +163,16 @@ test("touches : une action nouvelle ne vole pas une touche choisie avant elle", 
 test("récupération : le niveau le plus fort le reste quand un modèle en change le nombre", () => {
   const e = new Energie(optionsEnergie("voiture", voitureParId("electrique"))!), n = e.options.retenue.length;
   e.importer({ niveau: 1, sur: 2 }); assert.equal(e.niveau, n - 1); e.importer({ niveau: 0, sur: 2 }); assert.equal(e.niveau, 0);
+});
+
+test("fichier trafiqué : aucune clé héritée de tout objet n'entre dans la partie", () => {
+  const env = (cle: string, v: string) => `{"format":"b3d-partie","version":1,"donnees":{${JSON.stringify(cle)}:${JSON.stringify(v)}}}`;
+  for (const v of ['{"__proto__":{"a":1}}', '{"a":[{"constructor":1}]}', '{"onglet":"toString"}', '{"\\u005f_proto__":1}'])
+    assert.equal(lirePartie(env("b3d.reglages.1", v)).ok, false, v);
+  assert.equal(lirePartie('{"format":"b3d-partie","version":1,"donnees":{"__proto__":"{}"}}').ok, false);
+  assert.equal(({} as { a?: number }).a, undefined);
+});
+test("réglages relus : un nom n'est retenu que si la table le porte en propre", () => {
+  const source = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /lus\.\w+ in [A-Z_]+|[A-Z_]{3,}\[lus\.\w+\] (\?|!==)/);
 });

@@ -701,7 +701,7 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 .perso[hidden] { display: none; }
 .perso label:not(.curseur) { display: flex; gap: 8px; align-items: flex-start; }
 .campagne-boite h3 { margin: .8rem 0 .2rem; font-size: 1rem; }
-.campagne-budgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: .6rem 0; }
+.campagne-budgets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: .6rem 0; } @media (max-width: 600px) { .campagne-budgets { grid-template-columns: 1fr 1fr; } } .campagne-budgets button { align-content: start; }
 .campagne-budgets button { display: grid; gap: 4px; text-align: left; white-space: normal; padding: .7rem .8rem; }
 :is(.campagne-budgets, .argent-form) button[aria-pressed="true"] { background: var(--bleu); color: #fff; border-color: var(--bleu); }
 .campagne-budgets strong { font-size: 1.15rem; }
@@ -765,6 +765,11 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 #auto-ecole .panneau { width: min(700px, 100%); max-height: 94dvh; overflow: auto; }
 #ecole-toile { display: block; width: 100%; height: min(56vw, 58dvh, 390px); border-radius: 10px; margin: .5rem 0; }
 .dep-choix b.police { background: #1c3f94; color: #f7f8fa; font: 800 17px system-ui, sans-serif; }
+.dep-choix b.gendarmerie { background: #17233f; font-size: 11px; letter-spacing: -0.2px; }
+.temps-filtres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; } .temps-filtres label { display: grid; gap: 3px; font-size: .8rem; }
+.temps-filtres select { min-height: 40px; min-width: 0; width: 100%; padding: .3rem .5rem; border-radius: 8px; font: inherit; font-size: .92rem; }
+.temps-circuit ol { list-style: none; margin: 10px 0 0; padding: 0; } .temps-circuit li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 1px 10px; padding: 7px 4px; border-top: 1px solid rgba(128, 138, 155, .35); }
+.temps-circuit li.temps-titre { display: block; font-weight: 800; margin-top: 8px; border-top: 0; } .temps-circuit li b { all: unset; grid-row: 1 / 3; font-weight: 700; opacity: .7; } .temps-circuit em { font: 700 1.05rem/1.2 ui-monospace, monospace; text-align: right; } .temps-circuit small { grid-column: 2 / 4; } .temps-circuit small { opacity: .8; }
 #depannage .panneau { max-height: 94dvh; overflow: auto; }
 #depannage:has(.dep-bilan) { animation: nuit 1.4s ease-out; }
 @keyframes nuit { from { background: #05070c; } 45% { background: #05070c; } }
@@ -926,7 +931,7 @@ body:has(#menu:not([hidden])) #message { visibility: hidden; }
 #fermer-garage { min-height: 34px; }
 @media (max-width: 640px) { .piece-niveaux button { font-size: .66rem; letter-spacing: -.01em; padding-inline: 0; } }
 /* Une fenêtre ouverte : le message passe en bas, au milieu, sans couvrir les titres ni les boutons. */
-body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden]), #depannage:not([hidden])) #message { top: auto !important; right: auto; bottom: max(14px, env(safe-area-inset-bottom)); left: 50% !important; transform: translateX(-50%); max-width: min(86vw, 460px); z-index: 60; }
+body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden]), #depannage:not([hidden]), #grande-carte:not([hidden])) #message { top: auto !important; right: auto; bottom: max(14px, env(safe-area-inset-bottom)); left: 50% !important; transform: translateX(-50%); max-width: min(86vw, 460px) !important; z-index: 60; }
 
 /* États et prix d'un modèle, dépliés sous sa fiche */
 .sr-etats { display: grid; gap: 5px; }
@@ -1040,3 +1045,18 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 #charge strong { font-size: .84rem; } #ch-valeur { font-size: 1.05rem; font-weight: 700; } #ch-suite { font-size: .8rem; color: #c3cedb; }
 #charge i { position: relative; display: block; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .16); overflow: hidden; }
 #charge i b { display: block; height: 100%; width: 0; border-radius: 5px; background: #45d39b; } #charge i em { position: absolute; top: 0; bottom: 0; left: 80%; width: 2px; background: #fff; opacity: .7; }
+
+/* Multijoueur (bêta) */
+#dep-choix .multi-fenetre { display: grid; gap: 12px; grid-column: 1 / -1; } #dep-choix .multi-fenetre > p { margin: 0; } #dep-choix .multi-fenetre button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .4rem 1rem; text-align: center; width: auto; } #dep-choix .multi-fenetre > button { justify-self: start; }
+.badge-beta { font-size: .72rem; font-weight: 750; padding: .1rem .45rem; border-radius: 1rem; background: #ffb703; color: #1a1205; }
+#ouvrir-multi { margin-top: .5rem; }
+.multi-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; } .multi-choix > div { display: grid; gap: 8px; align-content: start; } .multi-choix h3 { margin: 0; font-size: 1rem; }
+.multi-choix select, .multi-choix input, .multi-nom input { min-height: 44px; min-width: 0; width: 100%; box-sizing: border-box; padding: .3rem .6rem; border-radius: 8px; font: inherit; } .multi-nom { display: grid; gap: 4px; }
+.multi-panne { background: #fde2dd; color: #6b1408; padding: .6rem .8rem; border-radius: .5rem; }
+.multi-code { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; } .multi-code strong { font-size: 1.7rem; letter-spacing: .08em; font-variant-numeric: tabular-nums; user-select: text; }
+.multi-joueurs small { display: block; opacity: .75; } .multi-joueurs { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .multi-joueurs th, .multi-joueurs td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid rgba(120,135,160,.3); }
+#multi-hud { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); top: calc(max(12px, env(safe-area-inset-top, 0px)) + 88px); z-index: 5; display: grid; gap: 2px; padding: .4rem .6rem; border-radius: .6rem; background: rgba(14,18,26,.62); color: #fff; font-size: .78rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+#multi-hud > div { display: grid; grid-template-columns: 6.5rem 5.2rem 3.6rem 3.6rem; gap: .3rem; } #multi-hud b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #multi-hud span { opacity: .8; }
+#multi-hud[hidden], body:has(#menu:not([hidden])) #multi-hud, body:has(#depannage:not([hidden])) #multi-hud { display: none; }
+@media (max-width: 900px), (max-height: 560px) { #multi-hud { display: none; } }
+.multi-ignorer { margin-left: .5em; padding: .1em .5em; min-height: 0; font-size: .75em; opacity: .75; }

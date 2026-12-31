@@ -26,10 +26,19 @@ const GRIFFE2_SPORT: Palette = { couleurs: [ARGENT, GRAPHITE, NOIR, CERISE, AZUR
 const FARALLON: Palette = { couleurs: [BLANC, ARGENT, t("Gris magnétique", 0x55595f), NOIR, t("Bleu pétrole", 0x2f4a57), CERISE, t("Vert maquis", 0x4a5045)], jantes: [ALU, ANTHRACITE, LAQUE] };
 const FARALLON_SPORT: Palette = { couleurs: FARALLON.couleurs, jantes: [ALU, LAQUE, t("Cuivre", 0xb8763f)] };
 
+/** Berlinette II : teintes du catalogue, et celles des séries limitées qui ne changent que la peinture (tournesol, ciel, bruyère, rallye…). */
+const BRASIER = t("Orange brasier", 0xe2571c), SATINE = t("Argent satiné", 0xb9bdc2), ORAGE = t("Gris orage", 0x4b4f55), BERLINE = t("Bleu berlinette", 0x1655bd), CIEL = t("Bleu ciel d'été", 0x6aa9d6);
+const BERLINETTE: Palette = { couleurs: [BERLINE, BLANC, NOIR, LARGE, ORAGE, CIEL, t("Rose bruyère", 0xc79aa6)], jantes: [ALU, ANTHRACITE, LAQUE] };
+const BERLINETTE_VOYAGE: Palette = { couleurs: [BERLINE, BLANC, NOIR, LARGE, ORAGE, SATINE, t("Or mat", 0xa08a5a), t("Gris perle", 0x8d9296)], jantes: [ALU, ANTHRACITE, LAQUE] };
+const BERLINETTE_SPORT: Palette = { couleurs: [BERLINE, BLANC, NOIR, ORAGE, SATINE, BRASIER, SOLEIL, CIEL], jantes: [LAQUE, ANTHRACITE, t("Blanc brillant", 0xeef0f2)] };
+const BERLINETTE_SPRINT: Palette = { couleurs: [t("Bleu paon", 0x0f5b6e), t("Orange crépi", 0xd9662b), t("Orange couchant", 0xf08a24), t("Bleu éclipse", 0x1a2440), ACIER, BERLINE, BLANC, NOIR], jantes: [LAQUE, ANTHRACITE, ALU] };
+const BERLINETTE_PISTE: Palette = { couleurs: [t("Bleu course mat", 0x2a5fae), BLANC, NOIR, ORAGE, BRASIER, CIEL, t("Rouge séisme", 0xc4161c), t("Bleu paon", 0x0f5b6e)], jantes: [LAQUE, ANTHRACITE, TITANE] };
+
 export function paletteUsine(genre: "moto" | "voiture", id: string): Palette {
   const f = FAMILLES[genre][id];
   if (f?.nom === "Farallón") return f.sport ? FARALLON_SPORT : FARALLON;
   if (f?.nom === "Griffe II") return f.sport ? GRIFFE2_SPORT : GRIFFE2;
+  if (f?.nom === "Berlinette II") return /Piste|Apogée|Coupe|Compétition/.test(f.version) ? BERLINETTE_PISTE : /Sprint/.test(f.version) ? BERLINETTE_SPRINT : /Voyage/.test(f.version) ? BERLINETTE_VOYAGE : f.sport ? BERLINETTE_SPORT : BERLINETTE;
   if (f?.nom !== "Tarn 7") return SOBRE;
   return id.startsWith("tarn7_x") ? TARN_X : f.sport ? TARN_SPORT : TARN_SAGE;
 }

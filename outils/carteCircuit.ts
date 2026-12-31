@@ -33,10 +33,14 @@ interface Profil {
   portions: [number, string, number][]; ligne: number; secteurs: number[];
   cuvettes: { s0: number; s1: number; cote: 1 | -1; d0: number; d1: number }[];
   aires: { genre: "station" | "garage"; s: number; cote: 1 | -1; nom: string }[];
+  /** Circuit d'autrefois : champs tout autour, ni grand hangar ni passerelle d'aujourd'hui, dévers de route de campagne. */
+  ancien?: boolean;
   surfacesPlus?: { c: number; pts: [number, number][] }[];
   abords?: {
     pneus: LigneAbord[]; barrieres: LigneAbord[]; rails: LigneAbord[]; clotures: LigneAbord[]; haies: LigneAbord[];
-    annexes: AnnexeDef[]; nappes: NappeDef[]; entree: LigneAbord; sortie: LigneAbord; vert?: boolean; boites: BoiteDef[];
+    annexes: AnnexeDef[]; nappes: NappeDef[]; entree: LigneAbord; sortie: LigneAbord; vert?: boolean; paille?: boolean; boites: BoiteDef[];
+    /** Protections qui suivent la piste : début et fin (m), distance au bord (m, négatif à gauche). */
+    lelong?: [number, number, number][];
     stands: [number, number, number];
   };
 }
@@ -235,6 +239,50 @@ const PROFILS: Record<string, Profil> = {
       stands: [-511.5, 35, Math.atan2(14.5, 25.5)],
     },
   },
+  // Ancien circuit routier en triangle, tel qu'il était dans les années 1950 (sens horaire) : trois routes de campagne et deux épingles.
+  // Tracé relevé sur la photo aérienne IGN de 1950-1965 ; les deux grandes lignes droites suivent les routes d'aujourd'hui.
+  vesle: {
+    id: "vesle", nom: "Triangle de la Vesle", sortie: "public/cartes/vesle", zone: 31, e0: 565, n0: 5455, cote: 5, marge: 800, sigma: 7,
+    sources: ["© les contributeurs d'OpenStreetMap (ODbL)", "photographies aériennes anciennes et relief © IGN, BD ORTHO Historique et RGE ALTI, Licence Ouverte 2.0 [données modifiées]"],
+    dalles: [565, 569, 5455, 5459], ancien: true,
+    assembler: () => {
+      const p: [number, number][] = [
+        [568400, 5456427], [568000, 5456235.5], [567555, 5456022], [567345, 5455921],
+        [567290, 5455899], [567240, 5455887], [567180, 5455880], [567100, 5455880], [567020, 5455889], [566950, 5455905], [566870, 5455938], [566800, 5455978], [566700, 5456045], [566600, 5456127],
+        [566220, 5456480], [566165, 5456537], [566125, 5456590], [566095, 5456645], [566078, 5456700], [566071, 5456760], [566073, 5456820], [566083, 5456885], [566100, 5456950],
+        [566170, 5457270], [566190, 5457360], [566201, 5457430], [566200, 5457495], [566182, 5457558], [566145, 5457617], [566040, 5457728], [565985, 5457790],
+        [565962, 5457820], [565953, 5457844], [565957, 5457867], [565975, 5457882], [566002, 5457883], [566060, 5457866],
+        [566331, 5457798], [566948, 5457655.5], [567073, 5457621], [567160, 5457592], [567492, 5457474], [568314, 5457154], [568988, 5456891],
+        [569104, 5456846], [569132, 5456832], [569143, 5456813], [569138, 5456792], [569118, 5456777], [569066, 5456757], [569000, 5456723], [568928, 5456681.4],
+      ];
+      // Coins coupés trois fois de suite : des courbes continues entre les points relevés, sans mordre sur les longues lignes droites.
+      let l = p.flatMap(([e, n], i): [number, number][] => { const [f, m] = p[(i + 1) % p.length], L = Math.hypot(f - e, m - n), u = (d: number): [number, number] => [e + ((f - e) * d) / L, n + ((m - n) * d) / L]; return L > 130 ? [[e, n], u(45), u(L - 45)] : [[e, n]]; });
+      for (let k = 0; k < 3; k++) l = l.flatMap((q, i): [number, number][] => { const r = l[(i + 1) % l.length]; return [[q[0] * 0.75 + r[0] * 0.25, q[1] * 0.75 + r[1] * 0.25], [q[0] * 0.25 + r[0] * 0.75, q[1] * 0.25 + r[1] * 0.75]]; });
+      // Le passage sous la voie rapide et le giratoire d'aujourd'hui n'existaient pas : l'altitude y est tirée d'un bout à l'autre.
+      const recent = [[566955, 5457654, 60], [569110, 5456815, 75]];
+      return l.map(([e, n]) => ({ x: e - 567500, z: 5457500 - n, l: 8, pont: recent.some(([a, b, r]) => Math.hypot(a - e, b - n) < r) }));
+    },
+    demi: (k) => 4.2 + 1.3 * lisse(0.006, 0.03, Math.abs(k)),
+    portions: [[0, "Descente des Tribunes", 200], [1120, "Virage du Clocher", 130], [1560, "Ligne des Vignes", 190], [2380, "Courbe du Vallon", 120], [2980, "Descente de la Vesle", 180], [3920, "Épingle de l'Ouest", 45], [4130, "Longue Ligne de l'Est", 210], [7330, "Épingle de la Nationale", 45], [7520, "Retour aux Stands", 180]],
+    ligne: 772, secteurs: [3400, 6050], cuvettes: [], aires: [],
+    abords: (() => {
+      // Repère de la ligne droite des stands : distance depuis le début du tour, écart à l'axe (positif à droite).
+      const L = (s: number, d: number): [number, number] => [900 - 0.9018 * s - 0.4322 * d, 1073 + 0.4322 * s - 0.9018 * d], bo = (g: BoiteDef[0], s: number, d: number, l: number, p: number, h: number, face: 1 | -1): BoiteDef => { const [x, z] = L(s, d); return [g, Math.round(x * 10) / 10, Math.round(z * 10) / 10, face > 0 ? 154.4 : -25.6, l, p, h]; };
+      return {
+        paille: true,
+        entree: [L(505, 2.5), L(530, 4.5), L(560, 8), L(600, 9.5), L(690, 9.5)], sortie: [L(690, 9.5), L(718, 9), L(738, 6), L(756, 2.5)],
+        annexes: [
+          ["asphalte", 7, [[-1545, -372], [-1590, -384], [-1690, -407]]], // ancienne nationale, tout droit après les deux épingles
+          ["asphalte", 7, [[1640, 660], [1700, 684], [1830, 735]]],
+        ],
+        nappes: [["asphalte", [L(530, 4), L(545, 12.5), L(745, 12.5), L(752, 4)]]],
+        pneus: [], lelong: [[1240, 1500, -6], [2600, 2800, -6], [3985, 4030, -6], [4060, 4100, -6], [7395, 7425, -6], [7450, 7480, -6]],
+        barrieres: [], rails: [], clotures: [[L(500, -11), L(860, -11)]], haies: [],
+        boites: [bo("stand", 650, 16, 98, 5, 3.6, 1), bo("local", 583, 24, 14, 7, 6, 1), bo("tribune", 775, -21, 128, 9, 7, -1), bo("tribune", 688, -21, 21, 8, 6, -1), bo("tribune", 915, -20, 130, 7, 3.6, -1)],
+        stands: [...L(690, 9.5), Math.atan2(-0.9018, -0.4322)],
+      };
+    })(),
+  },
 };
 
 const IGNORER_BAT = new Set(["roof", "carport", "construction", "ruins"]);
@@ -415,11 +463,12 @@ function composerAbords(profil: Profil, points: readonly { x: number; z: number 
   const ecarter = (l: LigneAbord, garde: number) => {
     const out: number[] = []; for (let i = 0; i + 1 < l.length; i++) { const [x0, z0] = l[i], [x1, z1] = l[i + 1], m = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2)); for (let k = i ? 1 : 0; k <= m; k++) { let x = x0 + ((x1 - x0) * k) / m, z = z0 + ((z1 - z0) * k) / m; for (let e = 0; e < 6; e++) { const b = bordPiste(x, z); if (b.m >= garde) break; x += b.ux * (garde - b.m + 0.05); z += b.uz * (garde - b.m + 0.05); } out.push(Math.round(x * 10), Math.round(z * 10)); } } return out;
   };
+  const longer = (s0: number, s1: number, d: number): LigneAbord => { const n = points.length, l: LigneAbord = []; for (let s = s0; s <= s1; s += 4) { const i = Math.round(s / 2) % n, p = points[i], q = points[(i + 1) % n], L = Math.hypot(q.x - p.x, q.z - p.z), e = d + Math.sign(d) * demi[i]; l.push([p.x - ((q.z - p.z) / L) * e, p.z + ((q.x - p.x) / L) * e]); } return l; };
   const plat = (l: LigneAbord) => l.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]);
   return {
-    pneus: a.pneus.map((l) => ecarter(l, 4)), barrieres: a.barrieres.map((l) => ecarter(l, 4)), rails: a.rails.map(plat), clotures: a.clotures.map(plat), haies: a.haies.map(plat),
+    pneus: [...a.pneus, ...(a.lelong ?? []).map(([s0, s1, d]) => longer(s0, s1, d))].map((l) => ecarter(l, 4)), barrieres: a.barrieres.map((l) => ecarter(l, 4)), rails: a.rails.map(plat), clotures: a.clotures.map(plat), haies: a.haies.map(plat),
     annexes: [["asphalte", 6, plat(a.sortie)], ["asphalte", 6, plat(a.entree)], ...a.annexes.map(([g, la, l]): AbordsCircuit["annexes"][number] => [g, la, plat(l)])],
-    nappes: a.nappes.map(([g, l]) => [g, plat(l)]), entree: plat(a.entree), sortie: plat(a.sortie), ...(a.vert ? { vert: true } : {}),
+    nappes: a.nappes.map(([g, l]) => [g, plat(l)]), entree: plat(a.entree), sortie: plat(a.sortie), ...(a.vert ? { vert: true } : {}), ...(a.paille ? { paille: true } : {}),
     boites: a.boites, stands: a.stands.map((v) => Math.round(v * 1e4) / 1e4) as AbordsCircuit["stands"],
   };
 }
@@ -534,7 +583,7 @@ for (let i = 0; i < N; i++) {
   ds[i] = (n * sdy - sd * sy) / (n * sdd - sd * sd); ys[i] = (sy - ds[i] * sd) / n;
 }
 for (let i = 0; i < N; i++) if (pont[i] && !pont[(i + N - 1) % N]) { let f = i; while (pont[f % N]) f++; const a = (i + N - 1) % N, b = f % N, n = f - i + 1; for (let k = i; k < f; k++) { const t = (k - i + 1) / n; ys[k % N] = ys[a] + t * (ys[b] - ys[a]); ds[k % N] = ds[a] + t * (ds[b] - ds[a]); } }
-const mesure = [...ys]; ys = fin(ys, 8); ds = gauss(ds.map((d) => borne(d, -0.17, 0.17)), 9);
+const mesure = [...ys]; ys = fin(ys, 8); ds = gauss(ds.map((d) => borne(d, P.ancien ? -0.045 : -0.17, P.ancien ? 0.045 : 0.17)), 9);
 const rms = Math.sqrt(ys.reduce((s, y, i) => s + (pont[i] ? 0 : (y - mesure[i]) ** 2), 0) / N);
 for (const c of cuv) {
   const v = Array.from({ length: c.i1 - c.i0 + 1 }, (_, k) => { const i = c.i0 + k; let a = 0, b = 0; for (let d = c.d0; d <= c.d1; d += 0.3) { const q = d - c.d0, y = sol(X[i] - T[i][1] * d * c.cote, Z[i] + T[i][0] * d * c.cote) - ys[i] - ds[i] * d * c.cote; a += q * q; b -= q * y; } return borne(b / a, 0, 0.4); }), n = v.length;
@@ -543,7 +592,7 @@ for (const c of cuv) {
 
 // ----- Occupation du sol, bâtiments, passerelles -----
 const tuiles = new Set<string>(); for (let i = 0; i < N; i += 20) for (let a = -P.marge; a <= P.marge; a += 200) for (let b = -P.marge; b <= P.marge; b += 200) if (Math.hypot(a, b) <= P.marge) tuiles.add(`${Math.floor((X[i] + a + OE) / 1000)}_${Math.floor((ON - Z[i] - b) / 1000)}`);
-const NC = P.cote * 100, raster = new Uint8Array(NC * NC).fill(codes.pre), D = (P.cote * 1000) / 2;
+const NC = P.cote * 100, raster = new Uint8Array(NC * NC).fill(P.ancien ? codes.champ : codes.pre), D = (P.cote * 1000) / 2;
 const remplir = (anneaux: [number, number][][], code: number) => { let z0 = Infinity, z1 = -Infinity; for (const a of anneaux) for (const p of a) { z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } for (let j = Math.max(0, Math.floor((z0 + D) / 10)); j <= Math.min(NC - 1, Math.floor((z1 + D) / 10)); j++) { const z = j * 10 + 5 - D, xs: number[] = []; for (const a of anneaux) for (let i = 0, k = a.length - 1; i < a.length; k = i++) if (a[i][1] > z !== a[k][1] > z) xs.push(((a[k][0] - a[i][0]) * (z - a[i][1])) / (a[k][1] - a[i][1]) + a[i][0]); xs.sort((p, q) => p - q); for (let k = 0; k + 1 < xs.length; k += 2) for (let i = Math.max(0, Math.ceil((xs[k] + D) / 10 - 0.5)); i <= Math.min(NC - 1, Math.floor((xs[k + 1] + D) / 10 - 0.5)); i++) raster[j * NC + i] = code; } };
 const CODE = (t: Record<string, string>) => (t.landuse === "forest" || t.natural === "wood" ? codes.bois : t.natural === "scrub" ? codes.haie : t.landuse === "farmland" ? codes.champ : t.landuse === "residential" || t.landuse === "commercial" || t.landuse === "industrial" ? codes.dense : -1);
 const surfaces = osm.flatMap((e) => { const c = CODE(e.tags); if (c < 0 || e.type === "node") return []; if (e.type === "way") return [{ c, a: [enXZ(e.geometry!)] }]; const brins = e.members!.map((m) => enXZ(m.geometry)).filter((b) => b.length > 1), a: [number, number][][] = []; while (brins.length) { const b = brins.pop()!; for (let k = 0; k < brins.length; k++) { const q = b.at(-1)!, r = brins[k], mm = (u: [number, number], v: [number, number]) => Math.hypot(u[0] - v[0], u[1] - v[1]) < 0.5; if (mm(q, r[0])) b.push(...brins.splice(k, 1)[0].slice(1)); else if (mm(q, r.at(-1)!)) b.push(...brins.splice(k, 1)[0].reverse().slice(1)); else continue; k = -1; } a.push(b); } return [{ c, a }]; });
@@ -557,13 +606,13 @@ const pres = (x: number, z: number, R: number) => { let m = R, i = -1; const q =
 const batis = new Map<string, number[]>(); let nbBat = 0;
 for (const e of osm) if (P.id !== "eifel" && e.type === "way" && e.tags.building && e.tags.building !== "roof") {
   const p = enXZ(e.geometry!); if (p.length < 4) continue; let cap = 0, long = 0; for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (l > long) { long = l; cap = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); } }
-  const c = Math.cos(cap), s = Math.sin(cap), u = p.map(([x, z]) => x * c + z * s), v = p.map(([x, z]) => -x * s + z * c), u0 = Math.min(...u), u1 = Math.max(...u), v0 = Math.min(...v), v1 = Math.max(...v), l = u1 - u0, q = v1 - v0; if (l * q < 45 || l > 120) continue;
+  const c = Math.cos(cap), s = Math.sin(cap), u = p.map(([x, z]) => x * c + z * s), v = p.map(([x, z]) => -x * s + z * c), u0 = Math.min(...u), u1 = Math.max(...u), v0 = Math.min(...v), v1 = Math.max(...v), l = u1 - u0, q = v1 - v0; if (l * q < 45 || l > 120 || (P.ancien && l * q > 420)) continue;
   const um = (u0 + u1) / 2, vm = (v0 + v1) / 2, x = um * c - vm * s, z = um * s + vm * c, g = pres(x, z, 420); if (g.i < 0 || g.d < demi[g.i] + 7 + Math.hypot(l, q) / 2) continue;
   const grand = l * q > 420, etages = Number(e.tags["building:levels"]) || 0, style = grand || /industrial|warehouse|farm|barn|garage|hangar/.test(e.tags.building) ? 2 : etages > 3 ? 1 : 0, h = Number.parseFloat(e.tags.height) || (etages ? etages * 2.8 + 0.4 : style === 2 ? 6.5 : 5.6);
   const E = Math.floor((x + OE) / 1000), n = Math.floor((ON - z) / 1000), k = `${E}_${n}`; if (!tuiles.has(k)) continue; let t = batis.get(k); if (!t) batis.set(k, (t = [])); t.push(Math.round((x + OE - E * 1000) * 10), Math.round((z + n * 1000 + 1000 - ON) * 10), Math.round((cap * 180) / Math.PI), Math.round(l * 10), Math.round(q * 10), Math.round(borne(h, 3, 20) * 10), style); nbBat++;
 }
 const ponts: TraceCircuit["ponts"] = [];
-for (const e of osm) if (e.type === "way" && e.tags.bridge && e.tags.highway && e.tags.highway !== "raceway") { const p = enXZ(e.geometry!); for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), m = Math.max(1, Math.round(l)); let fait = false; for (let k = 0; k <= m && !fait; k++) { const x = p[i - 1][0] + ((p[i][0] - p[i - 1][0]) * k) / m, z = p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * k) / m, g = pres(x, z, 1.2); if (g.i >= 0 && !pont[g.i]) { ponts.push([+X[g.i].toFixed(1), +Z[g.i].toFixed(1), +Math.atan2(p[i][0] - p[i - 1][0], -(p[i][1] - p[i - 1][1])).toFixed(3), Math.round(demi[g.i] * 2 + 16), /path|foot|track/.test(e.tags.highway) ? 3 : 8, +(ys[g.i] + 6.2).toFixed(1)]); fait = true; } } if (fait) break; } }
+for (const e of osm) if (!P.ancien && e.type === "way" && e.tags.bridge && e.tags.highway && e.tags.highway !== "raceway") { const p = enXZ(e.geometry!); for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), m = Math.max(1, Math.round(l)); let fait = false; for (let k = 0; k <= m && !fait; k++) { const x = p[i - 1][0] + ((p[i][0] - p[i - 1][0]) * k) / m, z = p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * k) / m, g = pres(x, z, 1.2); if (g.i >= 0 && !pont[g.i]) { ponts.push([+X[g.i].toFixed(1), +Z[g.i].toFixed(1), +Math.atan2(p[i][0] - p[i - 1][0], -(p[i][1] - p[i - 1][1])).toFixed(3), Math.round(demi[g.i] * 2 + 16), /path|foot|track/.test(e.tags.highway) ? 3 : 8, +(ys[g.i] + 6.2).toFixed(1)]); fait = true; } } if (fait) break; } }
 
 const abords = composerAbords(P, X.map((x, i) => ({ x, z: Z[i] })), demi);
 

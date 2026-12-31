@@ -3,11 +3,11 @@ import type { PoseBorne } from "./bornes.ts";
 
 export const BORNES_POSEES: Record<string, readonly PoseBorne[]> = {
   azur: [
-    ["rapide","bor-st-droite","Grand Volt Aire A1 Ligne Droite","a1-droite",194,1,6,"st-droite"],
-    ["rapide","bor-st-landes","Grand Volt Aire des Landes","a3-landes~2",31,1,6,"st-landes"],
-    ["rapide","bor-st-belv","Grand Volt Aire du Belvédère","a1-nord-ouest",176,-1,6,"st-belv"],
-    ["rapide","bor-st-moulins","Grand Volt Aire de l'Étang","a3-etang",80,1,6,"st-moulins"],
-    ["rapide","bor-st-glaciers","Grand Volt Aire des Glaciers","a1-glaciers",107,-1,6,"st-glaciers"],
+    ["rapide","bor-st-droite","Grand Volt Aire A1 Ligne Droite","aire-droite",15,1,6,"st-droite"],
+    ["rapide","bor-st-landes","Grand Volt Aire des Landes","aire-landes",15,1,6,"st-landes"],
+    ["rapide","bor-st-belv","Grand Volt Aire du Belvédère","aire-belv",15,1,6,"st-belv"],
+    ["rapide","bor-st-moulins","Grand Volt Aire de l'Étang","aire-moulins",15,1,6,"st-moulins"],
+    ["rapide","bor-st-glaciers","Grand Volt Aire des Glaciers","aire-glaciers",15,1,6,"st-glaciers"],
     ["marque","bor-marque-0","Tamarack Rapide Oliviers","bretelle-ouest",18,1,6],
     ["marque","bor-marque-1","Tamarack Rapide Corniche des Brumes","bois-noir-nord",458,1,6],
     ["marque","bor-marque-2","Tamarack Rapide Digue du Large","salines-sud",172,1,6],

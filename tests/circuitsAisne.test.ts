@@ -20,6 +20,7 @@ import { voitureParId } from "../src/voitures.ts";
 const CIRCUITS = [
   { id: "reel-vermandois", dossier: "public/cartes/vermandois", refLong: 2388, ligne: 612, bacs: 8, barriere: 6, longMin: 2320, lMin: 8.5, lMax: 10.5 },
   { id: "reel-tardenois", dossier: "public/cartes/tardenois", refLong: 3305, ligne: 380, bacs: 7, barriere: 15, longMin: 3200, lMin: 9.5, lMax: 12.5 },
+  { id: "reel-vesle", dossier: "public/cartes/vesle", refLong: 8302, ligne: 772, bacs: 0, barriere: 2.5, longMin: 8200, lMin: 8.2, lMax: 11.2 },
 ] as const;
 
 for (const cfg of CIRCUITS) {
@@ -147,7 +148,7 @@ for (const cfg of CIRCUITS) {
     }
   });
 
-  test(`${cfg.id} : un véhicule lancé dans un bac s'arrête court et peut en ressortir au pas`, () => {
+  if (cfg.bacs) test(`${cfg.id} : un véhicule lancé dans un bac s'arrête court et peut en ressortir au pas`, () => {
     // Traversée simulée sur une nappe sans fin : seule la nature du sol compte.
     const bac = ab.nappes.find(([g]) => g === "gravier")![1], p = enM(bac), mx = p.reduce((s, q) => s + q[0], 0) / p.length, mz = p.reduce((s, q) => s + q[1], 0) / p.length, gravier = { ...carte.lireSol(mx, mz), hauteur: 0 }, herbe = { hauteur: 0, mu: 0.52, roulement: 0.125 };
     for (const creer of [() => new Voiture(voitureParId("gti")), () => new Voiture(voitureParId("eclair_sr")), () => new Moto(MOTOS.find((m) => m.id === "roadster")!)]) {
@@ -161,7 +162,9 @@ for (const cfg of CIRCUITS) {
     const t = new TraficCircuit({ points: c, mouille: () => false }), v = new Voiture(voitureParId("gti")), d = donnees.departs[0]; v.placer(d.x, d.z, d.cap, carte.lireSol, 0); t.regler(8, v.x, v.z);
     const voie = enM(ab.sortie).slice(0, -1); let tours = 0; const vus = t.usagers.map((u) => projeterCircuit(c, u.x, u.z).i);
     for (let i = 0; i < 60 * 90; i++) { t.pas(1 / 60, v); if (i % 6 === 0) t.usagers.forEach((u, k) => { if (u.epave) return; for (const [x, z] of voie) assert.ok(Math.hypot(u.x - x, u.z - z) > 2.6 || projeterCircuit(c, u.x, u.z).bord < 0, "usager dans la voie des stands"); const q = projeterCircuit(c, u.x, u.z).i; if ((q - vus[k] + n) % n < n / 2) { if (q < vus[k]) tours++; vus[k] = q; } }); }
-    assert.ok(tours >= 4, `${tours} tours bouclés : la file est bloquée`);
+    // Long tour : les pilotes restent autour du joueur sans boucler, ils doivent seulement continuer à rouler.
+    if (cfg.refLong < 5000) assert.ok(tours >= 4, `${tours} tours bouclés : la file est bloquée`);
+    else assert.ok(t.usagers.filter((u) => u.vit > 15).length >= 6, `vitesses ${t.usagers.map((u) => u.vit.toFixed(0))}`);
   });
 
   for (const [genre, id, lat] of [["voiture", "gt3rs", 8.5], ["moto", "roadster", 5.8]] as const) {

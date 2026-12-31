@@ -19,7 +19,7 @@ const CABRAGE: Record<string, number> = { r1_cp4: 3, panigale_v4: 8, sportive: 4
 /** Antidérapage : modèles à deux réglages (normal, sport), à réglage de piste en plus du normal, et à trois réglages. */
 const SPORT = new Set("farallon farallon_a farallon_hr farallon_x farallon_c absolue altair avant_rs baroudeur berline_l6 braise colosse corsaire coupe endurance godai gransport gt3rs gti gti7 gti7_230 gti7_230m gti7_245 gti7_245m gti7_265 gti7_265m gti7_290 gti7_m griffe2_rc m4 massif mistral muscle_v8 nordmark quadri rallye riviera stingray tarn7_10 tarn7_10a tarn7_15a tarn7_15sw tarn7_16d tarn7_16da tarn7_20d tarn7_20da tarn7_20sw tarn7_elec tarn7_gtd tarn7_gtdm tarn7_x tarn7_xa tarn7_xsw taxi_elec tribu vipere zephyr_r".split(" "));
 const PISTE = new Set("arc_perf belgrave bramwell_s eclair_r2 onyx plaid sterling".split(" "));
-const TROIS = new Set("alcyon berlinette250 fleuret430 nevada sirio_v6 supercar tempete urus".split(" "));
+const TROIS = new Set("alcyon berlinette250 berl2_252l berl2_252v berl2_292 berl2_292v berl2_300v berl2_300 berl2_300a berl2_300s berl2_300p berl2_300c berl2_300e berl2_345 fleuret430 nevada sirio_v6 supercar tempete urus".split(" "));
 
 const nombre = (a: AideCran, g: Genre, id: string) => (a === "antipatinage" ? TC[g][id] : a === "cabrage" ? (g === "moto" ? CABRAGE[id] : 1) : g === "moto" ? 1 : TROIS.has(id) ? 3 : SPORT.has(id) || PISTE.has(id) ? 2 : 1) ?? 1;
 /** Crans proposés par ce modèle, 1 s'il n'a que marche et arrêt. Un modèle qui ne porte pas l'aide n'en a pas à régler. */

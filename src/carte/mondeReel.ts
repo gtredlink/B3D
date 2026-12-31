@@ -28,13 +28,14 @@ export interface ComplementReel {
 /** Circuit ouvert au mode carrière : on y va avec son véhicule, sans frais, et on en revient. */
 export const CIRCUIT_CARRIERE = "reel-eifel";
 /** Circuits où l'on va avec son propre véhicule en carrière. */
-export const CIRCUITS_CARRIERE: readonly string[] = [CIRCUIT_CARRIERE, "reel-vermandois", "reel-tardenois"];
+export const CIRCUITS_CARRIERE: readonly string[] = [CIRCUIT_CARRIERE, "reel-vermandois", "reel-tardenois", "reel-vesle"];
 /** Cartes bonus, proposées en bac à sable ; `CIRCUITS_CARRIERE` le sont aussi en carrière. L'identifiant commence par « reel- » (mémoire des positions). */
 export const MONDES_REELS: readonly { id: string; dossier: string; nom: string; graine: number; mention: string }[] = [
   { id: "reel-eifel", dossier: "eifel", nom: "Boucle de l'Eifel", graine: 20832, get mention() { return MENTION_REELLE; } },
   { id: "reel-karting", dossier: "karting", nom: "Karting des Trois Ormes", graine: 1600, mention: "Karting des Trois Ormes : © les contributeurs d'OpenStreetMap (ODbL) ; orthophotographie et relief © IGN (BD ORTHO, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },
   { id: "reel-vermandois", dossier: "vermandois", nom: "Circuit du Vermandois", graine: 2700, mention: "Circuit du Vermandois : © les contributeurs d'OpenStreetMap (ODbL) ; orthophotographie et relief © IGN (BD ORTHO, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },
   { id: "reel-tardenois", dossier: "tardenois", nom: "Circuit du Tardenois", graine: 3500, mention: "Circuit du Tardenois : © les contributeurs d'OpenStreetMap (ODbL) ; orthophotographie et relief © IGN (BD ORTHO, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },
+  { id: "reel-vesle", dossier: "vesle", nom: "Triangle de la Vesle", graine: 8300, mention: "Triangle de la Vesle : © les contributeurs d'OpenStreetMap (ODbL) ; photographies aériennes anciennes et relief © IGN (BD ORTHO Historique, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },
 ];
 export const MENTION_REELLE = "Boucle de l'Eifel : © les contributeurs d'OpenStreetMap (ODbL) ; relief © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [données modifiées]";
 export const mondeReel = (id: string) => MONDES_REELS.find((m) => m.id === id);

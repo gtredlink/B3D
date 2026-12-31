@@ -67,6 +67,7 @@ export const SIGNATURES: Readonly<Record<string, Signature>> = {
   // Roadsters.
   mono125: s("triangle", 8, 4.2, "courte", { coque: "pointue" }),
   roadster: s("fentes", 11, 4.6, "roue", { coque: "pointue", clignos: "coque" }),
+  mesange_mt18: s("trapeze", 10.5, 5.2, "longue", { coque: "pointue" }),
   mesange_mt: s("v", 9.5, 4.6, "longue", { coque: "pointue" }),
   nobushi600: s("biRect", 13, 4.4, "longue", { coque: "plate", poignees: true }),
   guepier600: s("ovale", 10.5, 4.8, "courte", { coque: "relevee", poignees: true, clignos: "coque" }),

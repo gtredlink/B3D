@@ -12,8 +12,8 @@
     "test": "node --import ./tests/graine.ts --test --test-concurrency=3 tests/*.test.ts"
   },
   "dependencies": {
-    "@fontsource/vt323": "^6.0.0",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "trystero": "0.27.1"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",

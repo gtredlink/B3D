@@ -16,7 +16,7 @@ export const TIR = 70, COUPS = 5;
 const LEVER = 260;
 export interface AutoBarrage { corps: Usager; degats: EtatDegats }
 export interface AgentBarrage { x: number; y: number; z: number; coups: number; repos: number; vise: boolean; /** Vers le bas-côté, et mètres reculés pour laisser passer. */ nx: number; nz: number; recul: number }
-export interface Barrage { place: PlaceBarrage; autos: AutoBarrage[]; agents: AgentBarrage[]; proche: number }
+export interface Barrage { place: PlaceBarrage; autos: AutoBarrage[]; agents: AgentBarrage[]; proche: number; /** Tenu par la gendarmerie ; posé par `viePolice.ts` selon la route. */ gendarmes?: boolean }
 export interface Fuyard { x: number; y: number; z: number; cap: number; vitesse: number }
 /** Coup de feu : d'où il part, et la roue touchée (`null` : manqué). */
 export interface Tir { x: number; y: number; z: number; touche: boolean }

@@ -2,6 +2,22 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.71 (31 décembre 2026)
+
+- **Multijoueur (bêta)** : roulez à plusieurs sur n'importe quel circuit, en bac à sable, avec un simple code ou un lien d'invitation. Six joueurs au plus, sans circulation pour l'instant. Les autres sont de vraies voitures : on se touche, la tôle se froisse et les pièces volent, pour tout le monde. Heure, pluie et mobilier renversé sont communs. Aucun serveur : les joueurs se relient directement. Si la liaison coupe, on continue à rouler et on se retrouve ensuite.
+- **Mésange 700** : la génération 2018 s'ajoute à celle de 2021, sur la même carte. Grand phare taillé à facettes, menton de couleur, écopes à grille, 75 ch et 182 kg.
+- **Première visite** : le bac à sable a sa case à côté de Facile, Moyen et Difficile.
+- **Son sur téléphone** : réserve plus longue et moteur sonore environ un tiers moins gourmand, contre les grésillements.
+- **Messages à l'écran** : ils ne se posent plus sur les boutons ni sur le compteur, et attendent la fermeture de la grande carte.
+- **Sécurité** : la page n'accepte plus que les adresses qu'elle utilise, et les fichiers de sauvegarde sont mieux contrôlés.
+- **Nouveau circuit, le Triangle de la Vesle** : 8,3 km de routes de campagne des années 1950, très rapides, avec deux épingles, des bottes de paille, de vieux stands et des tribunes. En bac à sable et en carrière.
+- **Meilleurs temps** : le meilleur tour de chaque véhicule sur chaque circuit se consulte depuis le menu ou la carte d'un circuit, avec filtres par circuit, type et véhicule.
+- **Gendarmerie sur autoroute** : les contrôles, les interceptions et les barrages d'autoroute sont tenus par la gendarmerie, en bleu marine à bande blanche. Le coupé d'interception ne sort plus que là. Ailleurs, la police comme avant.
+- **Moto d'interception** : une fois sur quatre, c'est un motard qui s'élance de l'aire. Il conduit une vraie moto, penche, se faufile, et tombe si on le percute : sa poursuite s'arrête là. Autant de contrôles qu'avant.
+- **Berlinette II** : quinze versions de 252 à 350 ch, de l'Essentielle aux voitures de course, avec leurs châssis, ailerons, carbone et teintes d'usine. Une seule carte au catalogue.
+- **Aires d'autoroute séparées** : voie de décélération, bretelle de sortie, station, bornes et parking à l'écart derrière une bande d'herbe et une glissière continue, puis voie d'insertion.
+- **Motos carénées redessinées** : la tête de fourche et le flanc forment une seule coque, sans marche ni panneau qui dépasse. Seize motos reprises, dont Busard 1340, Fulmar 800, Hobereau 750 et Gypaète 1000, bien plus proches de leur silhouette.
+
 ## 0.1.70 (31 décembre 2026)
 
 - **Échangeurs** : plus de bande d'herbe en travers de la chaussée aux giratoires du Port et de la Plage Sud-Est. Les 439 carrefours ont été contrôlés.

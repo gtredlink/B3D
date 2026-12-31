@@ -5,6 +5,9 @@ import {
   GestionnaireLivraisons,
   peutEmbarquer,
   delaiRapide,
+  aBadge,
+  PLAFONDS,
+  type MissionLivraison,
   type PointRelais,
 } from "../src/livraisons.ts";
 import { TRAIL } from "../src/motos.ts";
@@ -143,4 +146,17 @@ test("prime de rapidité : le délai suit le vrai trajet et reste tenable aux li
   const m = g.offres.find((q) => q.taille === "S")!; assert.ok(m.tempsCible > (m.distanceM * 1.4) / 18, "sans itinéraire, pas de course à plus de 65 km/h de moyenne");
   assert.ok(g.accepter(m.id, vaste).ok); assert.equal(m.tempsCible, delaiRapide(200, m.distanceM, "S")); assert.ok(m.tempsCible > 200 * 1.2 && m.tempsCible < 200 * 1.5);
   assert.ok(delaiRapide(200, 0, "XL") > delaiRapide(200, 0, "L") && delaiRapide(200, 0, "L") > delaiRapide(200, 0, "S"));
+});
+
+test("épreuve : la balise d'arrivée n'a pas de badge à l'écran", () => {
+  const colis = { id: "c" } as MissionLivraison, arrivee = { id: "epreuve-x", balise: true } as MissionLivraison;
+  assert.deepEqual(aBadge([arrivee, colis]), [colis]); assert.deepEqual(aBadge([arrivee]), []); assert.deepEqual(aBadge(undefined), []);
+});
+
+test("mission relue : masse et prime hors de toute mesure, ou taille héritée d'un objet, sont ignorées", () => {
+  const saine = { titre: "Colis", taille: "M", statut: "en_cours", depart: RELAIS_TEST[0].id, arrivee: RELAIS_TEST[1].id, emplacements: 2, poidsKg: 20, distanceM: 900, recompenseBase: 400, tempsCible: 90, integrite: 100, tempsEcoule: 3, passagers: 0 };
+  const g = new GestionnaireLivraisons(); g.definirRelais(RELAIS_TEST);
+  g.restaurer([saine]); assert.equal(g.actives.length, 1);
+  for (const faux of [{ poidsKg: PLAFONDS.poidsKg + 1 }, { poidsKg: 1e999 }, { recompenseBase: 1e12 }, { recompenseBase: -1 }, { taille: "constructor" }]) g.restaurer([{ ...saine, ...faux }]);
+  assert.equal(g.actives.length, 1);
 });

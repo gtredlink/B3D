@@ -422,8 +422,11 @@ function feutrer(p: ProfilMoteur): ProfilMoteur {
 /** Petits moteurs qui montent haut sous la variation continue : ramenés au niveau des autres hybrides. */
 const HYBRIDES_SONORES: Record<string, number> = { shizuku2: 0.88, kotori: 0.85, shizuku3: 0.95, hayama: 0.88 };
 
+/** Même moteur, autre génération : la voix de la première fiche inscrite, pour ne pas en inventer une. */
+const MEME_MOTEUR: Readonly<Record<string, string>> = { mesange_mt18: "mesange_mt" };
 /** Profil acoustique d'un véhicule : réglé à la main pour les modèles de référence, décliné de son architecture pour les autres. */
 export function profilPourVehicule(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {
+  id = MEME_MOTEUR[id] ?? id;
   let p = voixSans(id, typeSon, genre, fiche); const t = genre === "voiture" ? TALONS[id] : talonMoto(p, fiche);
   // Voiture de tous les jours : à l'arrêt, le moteur se fait oublier ; il retrouve sa voix dès qu'il monte.
   if (genre === "voiture" && fiche && p.discret === undefined && !p.electrique && COURANTE.test(fiche.categorie ?? "") && !SPORTIVE.test(fiche.categorie ?? "") && puissanceDe(fiche) <= 160) p = { ...p, discret: 0.72 };
@@ -836,7 +839,8 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       return { ...d, freqDebut: 198, freqPot: 114, decay: 32, ordresGain: [0.15, 0.54, 0.32, 0.10], harmoniqueGain: 0.34, grain: 0.28, admission: 0.14, metal: 0.30, metalHz: 980, bodyHz: 144, bodyDb: 3.4, barkHz: 710, barkDb: 2.6, cutoffBase: 520, cutoffMax: 2050, souffle: 0.05, pop: 0 };
     }
     default:
-      return fiche ? decliner(p, id, typeSon, genre, fiche) : p;
+      // Les versions d'une même voiture partagent le timbre du modèle d'origine ; les régimes et la charge, tirés de la fiche, font la différence.
+      return fiche ? decliner(p, id.startsWith("berl2_") ? "berlinette250" : id, typeSon, genre, fiche) : p;
   }
 }
 
@@ -1076,6 +1080,9 @@ export class SyntheMoteur {
 
 /** Code du processeur AudioWorklet. */
 export const CODE_WORKLET = `
+// Sinus lu dans une table : même son à un dix-millionième près, un tiers de calcul en moins, pour les petits processeurs.
+const TABLE = new Float64Array(4098); for (let i = 0; i < 4098; i++) TABLE[i] = Math.sin((i / 4096) * Math.PI * 2);
+const sinus = (x) => { const t = x * 651.8986469044033, e = Math.floor(t), k = e & 4095; return TABLE[k] + (TABLE[k + 1] - TABLE[k]) * (t - e); };
 class B3dMoteurProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -1164,7 +1171,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
         this.elecPhase = (this.elecPhase + fBase / sr) % 1;
         this.gearPhase = (this.gearPhase + (fBase * 2.48) / sr) % 1;
         const env = Math.min(1, this.vitesse / 12) * (0.28 + 0.72 * this.charge);
-        out[s] = (Math.sin(this.elecPhase * TWO_PI) * 0.65 + Math.sin(this.gearPhase * TWO_PI) * 0.08) * env * p.gain;
+        out[s] = (sinus(this.elecPhase * TWO_PI) * 0.65 + sinus(this.gearPhase * TWO_PI) * 0.08) * env * p.gain;
         continue;
       }
 
@@ -1201,9 +1208,9 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
           const v = this.voix[this.nextVoix];
           this.nextVoix = (this.nextVoix + 1) & 3;
           const ecart = 0.06 * libreJeu + (p.cames || 0) * Math.max(0, 1 - fracRpm * 2.4), jit = 1 - ecart + this.alea() * 2 * ecart;
-          const amp = (p.poids[i] || 1) * (p.grain && angles.length > 2 ? 1 + 0.17 * Math.sin(i * 2.4) : 1) * jit * (0.58 + 0.42 * this.charge) * (p.bande ? 0.6 + 0.55 * plein + 0.5 * Math.max(0, 1 - fracRpm * 2.4) : 1)
+          const amp = (p.poids[i] || 1) * (p.grain && angles.length > 2 ? 1 + 0.17 * sinus(i * 2.4) : 1) * jit * (0.58 + 0.42 * this.charge) * (p.bande ? 0.6 + 0.55 * plein + 0.5 * Math.max(0, 1 - fracRpm * 2.4) : 1)
             * (p.rate && this.alea() < p.rate * Math.max(this.charge < 0.06 ? 0.55 : 0, 1 - fracRpm * 2.4 - this.charge) ? 0.3 : 1);
-          this.reste += (Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein)) * v.env * v.att;
+          this.reste += (sinus(v.phase) * 0.78 + sinus(v.phase * 2) * p.h2 + sinus(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein)) * v.env * v.att;
           const fondu = p.carbus ? 1 - 0.94 * Math.min(1, Math.max(0, (fracRpm - 0.14) / 0.18)) : 1;
           v.env = amp * fondu * (1 - this.ferme * (0.2 + this.alea() * 0.7));
           if (p.basse) this.secousse += amp * (1 - this.ferme * 0.5);
@@ -1224,7 +1231,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
         if (v.env < 0.001) continue;
         v.freq += (v.freqFin - v.freq) * kDrop;
         v.phase += (v.freq * TWO_PI) / sr;
-        const onde = Math.sin(v.phase) * 0.78 + Math.sin(v.phase * 2) * p.h2 + Math.sin(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein);
+        const onde = sinus(v.phase) * 0.78 + sinus(v.phase * 2) * p.h2 + sinus(v.phase * 3) * p.h3 * (0.4 + 0.6 * this.charge) * (1 + plein);
         v.att += (1 - v.att) * (1100 / sr);
       pulse += onde * v.env * v.att * (1 - 0.7 * this.limite);
         v.env *= Math.exp(-v.decay / sr);
@@ -1234,7 +1241,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
       let harm = 0;
       for (let i = 0; i < ordres.length; i++) {
         this.ordPhases[i] = (this.ordPhases[i] + (revSec * ordres[i] * (1 + this.flotte)) / sr) % 1;
-        harm += Math.sin(this.ordPhases[i] * TWO_PI) * (ordresGain[i] || 0);
+        harm += sinus(this.ordPhases[i] * TWO_PI) * (ordresGain[i] || 0);
       }
       harm *= (0.30 + 0.70 * this.charge) * (0.45 + 0.55 * fracRpm) * (p.bande ? 0.35 + 1.05 * plein : 1) * (p.came ? 0.80 + 0.45 * this.came : 1) * (1 - 0.84 * this.limite) * (0.12 + 0.88 * pousse);
 
@@ -1285,7 +1292,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     }
     let carb = 0;
     if (p.carbus) {
-      const mod = 0.38 + 0.62 * Math.max(0, 0.5 * Math.sin(this.ordPhases[0] * TWO_PI) + 0.5 * Math.sin(this.ordPhases[1] * TWO_PI));
+      const mod = 0.38 + 0.62 * Math.max(0, 0.5 * sinus(this.ordPhases[0] * TWO_PI) + 0.5 * sinus(this.ordPhases[1] * TWO_PI));
       const entree = white * mod * p.carbus * this.ouvre * (0.35 + 0.65 * fracRpm) * (1 - 0.8 * this.limite) * (0.1 + 0.9 * pousse);
       const wC = Math.min(0.4, (TWO_PI * (340 + 480 * fracRpm)) / sr);
       this.carbA += wC * this.carbB; this.carbB += wC * (entree - this.carbA - 0.55 * this.carbB);

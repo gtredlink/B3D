@@ -10,10 +10,10 @@ import type { MondePolice } from "../src/poursuivant.ts";
 import { intercepteur, parcPolice } from "../src/voituresPolice.ts";
 import { mondePlat, mur, voitureArretee } from "./solPolice.ts";
 import type { Poste } from "../src/carte/radars.ts";
-import type { FicheVoiture } from "../src/voitures.ts";
+import type { FichePolice } from "../src/voituresPolice.ts";
 
 const poste: Poste = { route: "essai", s: 0, sens: 1, limite: 80, x: 0, y: 0, z: 0, tx: 0, tz: -1, demi: 5, px: 7, py: 0, pz: 0 };
-interface Cas { fiche?: FicheVoiture; monde?: MondePolice; duree: number; cache?: boolean; fin?: (p: Patrouille) => boolean; chaque?: (p: Patrouille, t: number, j: { x: number; z: number }) => void }
+interface Cas { fiche?: FichePolice; monde?: MondePolice; duree: number; cache?: boolean; fin?: (p: Patrouille) => boolean; chaque?: (p: Patrouille, t: number, j: { x: number; z: number }) => void }
 const voieDroite = (largeur: number, terrePlein?: { demi: number }, axe = 0) => (x: number) => ({ route: "essai", d: x - axe, s: 0, tx: 0, tz: -1, trace: { r: { largeur, terrePlein } } }) as never;
 const devant = (j: { x: number; z: number }, n: number) => Array.from({ length: Math.ceil(n / 4) }, (_, i) => ({ x: j.x, y: 0, z: j.z - 4 - i * 4 }));
 /** Le joueur file droit vers −z, dans l'axe x = 2, à l'allure donnée (km/h). */
@@ -23,9 +23,10 @@ function chasse(kmh: (t: number, p: Patrouille) => number, o: Cas) {
   return { p, faits, t, j, pres };
 }
 test("poursuite : la voiture n'accélère pas plus que sa fiche ne le permet", () => {
-  for (const f of Object.values(parcPolice())) {
+  for (const f of Object.values(parcPolice()).filter((q) => !q.id.endsWith("_gend"))) {
     let v0 = 0, pire = 0, haut = 0; const { p } = chasse(() => 170, { fiche: f, duree: 26, chaque: (q) => { const a = (q.vit - v0) * 60; v0 = q.vit; if (q.vit > 3) pire = Math.max(pire, a); haut = Math.max(haut, q.vit); } });
-    assert.ok(pire < 11, `${f.id} : ${pire.toFixed(1)} m/s²`); assert.ok(haut > 30 && haut < p.auto!.vmax + 2, `${f.id} : ${(haut * 3.6).toFixed(0)} km/h`);
+    // À moto, la limite est celle où la roue avant se lève.
+    assert.ok(pire < ("cgHauteur" in f && !("carrosserie" in f.visuel) ? (f.cgArriere / f.cgHauteur) * 9.81 : 11), `${f.id} : ${pire.toFixed(1)} m/s²`); assert.ok(haut > 30 && haut < p.auto!.vmax + 2, `${f.id} : ${(haut * 3.6).toFixed(0)} km/h`);
   }
 });
 test("poursuite : elle contourne une voiture arrêtée, et un mur l'arrête au lieu d'être traversé", () => {

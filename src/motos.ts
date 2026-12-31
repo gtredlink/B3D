@@ -1,5 +1,5 @@
 import { FREINS_MESURES } from "./freinsMotos.ts";
-import type { Famille } from "./familles.ts";
+import { apparenter, type Famille } from "./familles.ts";
 import { baptiser } from "./marques.ts";
 import type { FichePneu } from "./physique/pneu.ts";
 import { motosDerivees } from "./motosPlus.ts";
@@ -15,6 +15,8 @@ export interface VisuelMoto {
   piloteCouleur?: number;
   /** Teinte du casque d’un motard de la circulation ; absent pour le joueur, toujours en intégral blanc à écran bleu irisé. */
   casque?: number;
+  /** Tenue de service : la circulation ne retire pas ses couleurs au sort. */
+  uniforme?: boolean;
 }
 
 export interface FicheMoto {
@@ -427,5 +429,6 @@ export const MOTOS: readonly FicheMoto[] = [
 
 for (const f of MOTOS) if (FREINS_MESURES[f.id]) (f as { freinAvant: number }).freinAvant = Math.round(f.freinAvant * FREINS_MESURES[f.id]);
 baptiser("moto", MOTOS);
+apparenter("moto", MOTOS);
 
 export const motoParId = (id: string): FicheMoto => MOTOS.find((m) => m.id === id) ?? ROADSTER;

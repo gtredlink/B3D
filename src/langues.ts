@@ -66,7 +66,8 @@ function traduire(s: string, profondeur = 0): string {
   for (const g of gabarits) {
     if (!s.includes(g.repere) || (prose && g.poids < 15)) continue;
     const m = g.re.exec(s);
-    if (!m) continue;
+    // Un trou n'avale jamais la phrase suivante : « … par courrier • Dégâts … par courrier » se coupe d'abord au point.
+    if (!m || (!g.repere.includes(" • ") && m.some((x, i) => i > 0 && x.includes(" • ")))) continue;
     const args: string[] = [];
     g.rangs.forEach((rang, i) => { args[rang] = liste(m[i + 1], profondeur + 1); });
     return g.sortie.replace(/\{(\d)\}/g, (_, n) => args[Number(n)] ?? "");

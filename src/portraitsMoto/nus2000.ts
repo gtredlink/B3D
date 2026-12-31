@@ -1,10 +1,19 @@
 /** Trois roadsters moyens que leur silhouette commune confondait : le bicylindre à treillis et masque ramassé, le quatre-cylindres à pot haut, le quatre-cylindres air-huile à berceau rouge. */
-import { ACIER, ALU, CHROME, NOIRMAT, PLASTIQUE, anodise, matiere, type P3 } from "../motoFormes.ts";
-import type { OutilsMoto, PortraitMoto } from "../motoPortraits.ts";
-import { ARGENT, GRAPHITE, GRIS, MOULE, NOIRVERNIS, OPTIQUE, bloc, brasPlein, collecteurs, fond, gardeBoueCourt, radiateur, repere } from "./commun.ts";
+import { ACIER, ALU, CHROME, NOIRMAT, PLASTIQUE, anodise, matiere, type Matiere, type P3 } from "../motoFormes.ts";
+import type { OutilsMoto, P2, PortraitMoto, Surface } from "../motoPortraits.ts";
+import { ARGENT, GRAPHITE, GRIS, MOULE, NOIRVERNIS, OPTIQUE, TROU, bloc, brasPlein, collecteurs, fond, gardeBoueCourt, nez, radiateur, repere } from "./commun.ts";
 
 const SOMBRE = matiere(0x1d1f23, 0.55, 0.25), NOIR = matiere(0x17181b, 0.65, 0.2), FUME = matiere(0x20252c, 0.05), ALUMOTEUR = matiere(0x9a9ea5, 0.36, 0.8), AILE = matiere(0x464a52, 0.42, 0.45, 0.6), INOX = matiere(0x8f7f6c, 0.3, 0.95);
 const clignos = (o: OutilsMoto, x: number, y: number, z: number) => o.sym(() => o.clignotant([x, y, z], [x + 0.085, y + 0.004, z - 0.004]));
+
+/** Selle à deux étages et pointe haute, communes aux deux générations. */
+function selleMesange(o: OutilsMoto, coque = o.G.C.corps) {
+  // Selle en deux étages : assise basse du pilote, marche, petit coussin passager.
+  o.assise([[0.06, 0.78, 0.845, 0.07, 3], [0.14, 0.755, 0.805, 0.115, 3.4, 0.85], [0.3, 0.755, 0.805, 0.14, 3.6, 0.85], [0.44, 0.775, 0.835, 0.125, 3.4], [0.52, 0.8, 0.875, 0.095, 3.2]]);
+  o.assise([[0.52, 0.85, 0.9, 0.09, 3], [0.6, 0.87, 0.945, 0.11, 3.4], [0.74, 0.9, 0.965, 0.085, 3.2], [0.82, 0.92, 0.965, 0.05, 3]]);
+  o.corps(coque, { haut: [[0.4, 0.8], [0.56, 0.875], [0.72, 0.92], [0.86, 0.945], [0.93, 0.945]], bas: [[0.4, 0.74], [0.56, 0.76], [0.72, 0.83], [0.86, 0.9], [0.93, 0.92]], large: [[0.4, 0.1], [0.56, 0.12], [0.72, 0.095], [0.86, 0.06], [0.93, 0.03]], e: 3, wb: 0.6, wt: 0.75 });
+  o.supportPlaque([0, 0.86, 0.74], [0, 0.7, 1.0]);
+}
 
 /** Bicylindre calé à 270° : masque anguleux bas, ailes latérales qui débordent le radiateur, réservoir bossu, selle à deux étages, pointe haute, pot ventral. */
 const MESANGE: PortraitMoto = {
@@ -28,7 +37,7 @@ const MESANGE: PortraitMoto = {
     const { F, V, G } = o, { corps } = G.C, S = o.surface([[0, 0.79, -0.645], [0, 0.87, -0.665], [0, 0.95, -0.61], [0.05, 0.81, -0.63], [0.05, 0.9, -0.64], [0.1, 0.84, -0.585], [0.1, 0.93, -0.565]], "z", -1);
     o.sym(() => {
       o.peau(NOIR, [[0, 0.775], [0.05, 0.785], [0.1, 0.84], [0.11, 0.925], [0.07, 0.965], [0, 0.97]], S, { ep: 0.03 });
-      o.peau(OPTIQUE, [[0, 0.822], [0.038, 0.835], [0.05, 0.885], [0.03, 0.908], [0, 0.912]], S, { d: 0.005 });
+      o.peau(OPTIQUE, [[0, 0.822], [0.038, 0.835], [0.05, 0.885], [0.03, 0.908], [0, 0.912]], S, { d: 0.007, pas: 0.025 });
       // Deux veilleuses en amande au-dessus de l'optique.
       o.peau(matiere(0xf4f8ff, 0.3, 0, 0, 2.6), [[0.05, 0.93], [0.09, 0.945], [0.086, 0.93], [0.056, 0.915]], S, { d: 0.006 });
       F.de(NOIR).voile([[[0.11, 0.925, -0.565], [0.1, 0.84, -0.585], [0.06, 0.785, -0.62]], [[0.1, 0.94, -0.47], [0.095, 0.87, -0.48], [0.06, 0.81, -0.5]]], { sub: 2 });
@@ -55,11 +64,7 @@ const MESANGE: PortraitMoto = {
       const C = o.surface([[0.12, 0.66, 0.05], [0.14, 0.73, 0.2], [0.11, 0.72, 0.4], [0.09, 0.78, 0.5]]);
       o.peau(NOIR, [[0.0, 0.74], [0.14, 0.77], [0.42, 0.79], [0.55, 0.77], [0.34, 0.69], [0.2, 0.6], [0.08, 0.63]], C, { ep: 0.02 });
     });
-    // Selle en deux étages : assise basse du pilote, marche, petit coussin passager.
-    o.assise([[0.06, 0.78, 0.845, 0.07, 3], [0.14, 0.755, 0.805, 0.115, 3.4, 0.85], [0.3, 0.755, 0.805, 0.14, 3.6, 0.85], [0.44, 0.775, 0.835, 0.125, 3.4], [0.52, 0.8, 0.875, 0.095, 3.2]]);
-    o.assise([[0.52, 0.85, 0.9, 0.09, 3], [0.6, 0.87, 0.945, 0.11, 3.4], [0.74, 0.9, 0.965, 0.085, 3.2], [0.82, 0.92, 0.965, 0.05, 3]]);
-    o.corps(corps, { haut: [[0.4, 0.8], [0.56, 0.875], [0.72, 0.92], [0.86, 0.945], [0.93, 0.945]], bas: [[0.4, 0.74], [0.56, 0.76], [0.72, 0.83], [0.86, 0.9], [0.93, 0.92]], large: [[0.4, 0.1], [0.56, 0.12], [0.72, 0.095], [0.86, 0.06], [0.93, 0.03]], e: 3, wb: 0.6, wt: 0.75 });
-    o.supportPlaque([0, 0.86, 0.74], [0, 0.7, 1.0]);
+    selleMesange(o);
     return { stop: [0, 0.925, 0.925], stopTaille: [0.08, 0.03, 0.02] };
   },
 };
@@ -339,4 +344,99 @@ const SORA: PortraitMoto = {
   },
 };
 
-export const NUS_2000: Record<string, PortraitMoto> = { mono125: SORA, mesange_mt: MESANGE, guepier600: GUEPIER, nobushi600: NOBUSHI, roadster: ASTORE, bourdon: BOURDON, fauvette650: FAUVETTE };
+/** Phare à facettes sous glace lisse : `L` est la surface de la glace, `demi` son demi-contour (droite), lu de haut en bas. Le réflecteur est une grille de facettes creusée derrière ; éteint, il reste un miroir. */
+function phareFacettes(o: OutilsMoto, L: Surface, haut: readonly P2[], bas: readonly P2[], foyer: P2, creux: number) {
+  const { F, V } = o, W = haut[haut.length - 1][0], lire = (l: readonly P2[], x: number) => { let i = 0; while (i < l.length - 2 && l[i + 1][0] < x) i++; const t = (x - l[i][0]) / (l[i + 1][0] - l[i][0]); return l[i][1] + (l[i + 1][1] - l[i][1]) * t; };
+  const X = [0, 0.028, 0.04, 0.062, 0.079, 0.1, W], colonnes = [...X.slice(1).reverse().map((x) => -x), ...X], nl = 7;
+  const prof = (x: number, y: number, t: number) => { const r = Math.min(1, Math.hypot((x - foyer[0]) / W, (y - foyer[1]) / 0.075)), bord = Math.min(1, 6 * Math.min(t, 1 - t), (W - Math.abs(x)) * 60 + 0.12); return -0.006 - creux * (1 - 0.62 * r * r) * bord; };
+  const pt = (x: number, t: number, d = 0): P3 => { const a = Math.abs(x), b = lire(bas, a), y = b + (lire(haut, a) - b) * t; return [x, y, L.h(x, y) - (d || prof(x, y, t))]; };
+  // Fond : bandes verticales cannelées ; les bouts sont les feux de position ambrés, striés.
+  F.de(FACETTES[0]).voile(colonnes.map((x) => Array.from({ length: nl + 1 }, (_, j) => pt(x, j / nl))), { sub: 1, subV: 1, vif: true, facette: (u, _v, x) => Math.abs(x) > 0.1 ? VEILLEUSE : FACETTES[Math.floor(u * (colonnes.length - 1)) % 2] });
+  // Montants sombres entre la parabole et les feux de position, et entre les cannelures.
+  const trait = (x: number, e: number, m: Matiere, de = 0.02, a = 0.98) => F.de(m).voile([de, 0.5, a].map((t) => [x - e, x + e].map((q): P3 => { const p = pt(q, t); return [p[0], p[1], p[2] - 0.003]; })), { sub: 1, subV: 1 });
+  for (const c of [-1, 1]) { trait(c * 0.1, 0.0016, NOIRVERNIS); trait(c * 0.079, 0.0007, GRIS); trait(c * 0.062, 0.0007, GRIS); for (const t of [0.25, 0.5, 0.75]) F.de(LISERE).voile([0.102, 0.116].map((x) => [-0.012, 0.012].map((d): P3 => { const p = pt(c * x, t + d); return [p[0], p[1], p[2] - 0.0012]; })), { sub: 1, subV: 1 }); }
+  // Parabole centrale à deux couronnes de facettes, lampe cerclée au foyer.
+  const z = L.h(0, foyer[1]) + 0.036, R = 0.056, o2 = { seg: 16, vif: true, p: [0, foyer[1], z] as P3, rot: [0, Math.PI / 2, 0] as P3 };
+  // Un secteur sur deux plus clair : le miroir taillé se lit de jour, éteint comme allumé.
+  F.de(GRIS).tour([[0.0235, R], [0.0245, R - 0.0008], [0.0225, R - 0.0016]], { ...o2, seg: 24, vif: false });
+  const couronnes: P2[] = [[R - 0.0016, 0.0225], [0.036, 0.009], [0.023, 0.0025], [0.012, 0]];
+  F.de(FACETTES[0]).voile(couronnes.map(([q, h]) => Array.from({ length: 17 }, (_, k): P3 => [Math.cos((k * Math.PI) / 8) * q, foyer[1] + Math.sin((k * Math.PI) / 8) * q, z - h])), { sub: 1, subV: 1, vif: true, facette: (u, v) => { const n = Math.floor(u * 3), k = Math.floor(v * 17); return n === 2 ? FACETTES[2] : n === 1 ? FACETTES[0] : k % 2 ? FACETTES[1] : MIROITANT; } });
+  F.de(LAMPE).tour([[0, 0.0145], [0.012, 0.0125], [0.014, 0.0095]], { ...o2, seg: 14, vif: false });
+  F.de(CHROME).tour([[0.014, 0.0095], [0.019, 0.0085], [0.022, 0.005], [0.023, 0]], { ...o2, seg: 14, vif: false });
+  V.de(GLACE).voile(colonnes.map((x) => [0, 0.25, 0.5, 0.75, 1].map((t) => pt(x, t, 0.001))), { sub: 1, subV: 1 });
+}
+const FACETTES = [matiere(0xc3ceda, 0.14, 1, 0, 0.8), matiere(0xe9eff6, 0.1, 1, 0, 1.25), matiere(0xf8faff, 0.1, 0.9, 0, 2.2)] as const;
+const MIROITANT = matiere(0xb0bbc7, 0.14, 1, 0, 0.65);
+const VEILLEUSE = matiere(0xffc07a, 0.2, 0.6, 0, 0.9), LISERE = matiere(0x8a5a2c, 0.3, 0.4), LAMPE = matiere(0xffffff, 0.2, 0, 0, 3), GLACE = matiere(0x4e5863, 0.03);
+/** Grille d'écope et cuivre des carters de 2018. */
+const GRILLE = matiere(0x7c7f85, 0.5, 0.6), MAILLE = matiere(0x34363b, 0.6, 0.4), MOKA = matiere(0x57483f, 0.36, 0.75), LAITON = matiere(0xb3996f, 0.28, 0.95);
+
+/** Génération 2018 : large phare taillé sous un sourcil noir, menton de couleur, écopes à grille, clignotants sur les caches de radiateur, carters moka. */
+const MESANGE18: PortraitMoto = {
+  ...MESANGE,
+  moteur: (o) => {
+    radiateur(o, 0.56, -0.35, 0.3, 0.25);
+    return bloc(o, { y: 0.37, z: -0.08, n: 2, incl: 0.45, larg: 0.3, carter: matiere(0x2b2c30, 0.5, 0.5), culasse: SOMBRE, couvercles: MOKA, droite: [-0.03, 0.12, 0.1], gauche: [-0.04, 0.08, 0.09] });
+  },
+  echappement: (o, p) => {
+    collecteurs(o, p, { z0: -0.32, yb: 0.19, zc: 0.0, m: LAITON });
+    o.F.de(matiere(0x6a6c70, 0.4, 0.8)).coque([[-0.04, 0.15, 0.25, 0.09, 3], [0.1, 0.14, 0.27, 0.12, 3.4], [0.22, 0.17, 0.28, 0.1, 3]], { n: 16, sub: 2 });
+    o.silencieux([0.08, 0.215, 0.17], [0.15, 0.3, 0.42], 0.046, 0.055, LAITON, { ex: 0.85, bout: ACIER });
+  },
+  tete: (o) => repere(o, "colonne", () => {
+    const { F, G } = o, { corps } = G.C;
+    const S = nez(o, [[0, 0.7, -0.592], [0, 0.735, -0.614], [0, 0.8, -0.642], [0, 0.87, -0.622], [0, 0.91, -0.592], [0, 0.945, -0.545], [0.06, 0.72, -0.59], [0.06, 0.8, -0.629], [0.06, 0.87, -0.61], [0.06, 0.93, -0.553], [0.112, 0.76, -0.56], [0.112, 0.82, -0.578], [0.112, 0.885, -0.562], [0.115, 0.94, -0.515], [0.14, 0.8, -0.515], [0.142, 0.88, -0.515], [0.1, 0.72, -0.545]]);
+    const haut: P2[] = [[0, 0.867], [0.028, 0.868], [0.062, 0.876], [0.1, 0.89], [0.12, 0.876]], bas: P2[] = [[0, 0.733], [0.04, 0.735], [0.062, 0.749], [0.1, 0.785], [0.12, 0.824]];
+    const glace: P2[] = [...bas, ...haut.slice().reverse()], tour = [...glace, ...glace.slice(1, -1).reverse().map(([x, y]): P2 => [-x, y])];
+    // Masque noir percé d'une ouverture : sourcil en V au-dessus, joues qui rejoignent les tubes, menton fin.
+    const demi: P2[] = [[0, 0.712], [0.052, 0.714], [0.09, 0.742], [0.128, 0.785], [0.142, 0.84], [0.146, 0.905], [0.122, 0.94], [0.06, 0.925], [0, 0.91]];
+    o.peau(NOIR, [...demi, ...demi.slice(1, -1).reverse().map(([x, y]): P2 => [-x, y])], S, { ep: 0.012, pas: 0.04, trous: [tour] });
+    F.de(NOIRVERNIS).voile([...tour, tour[0]].map(([x, y]) => [[x, y, S.h(x, y) - 0.001], [x * 0.985, y, S.h(x, y) + 0.016]] as P3[]), { sub: 1, subV: 1 });
+    phareFacettes(o, S, haut, bas, [0, 0.8], 0.036);
+    o.sym(() => {
+      F.de(NOIR).voile([demi.slice(2, 8).map(([x, y]): P3 => [x, y, S.h(x, y) + 0.002]), ([[0.1, 0.76, -0.47], [0.124, 0.8, -0.45], [0.137, 0.845, -0.44], [0.139, 0.9, -0.43], [0.12, 0.945, -0.42], [0.06, 0.94, -0.44]] as P3[])], { sub: 1, subV: 2 });
+      // Lame de couleur sous le menton, qui remonte vers le tube.
+      F.de(corps).voile([[[0.134, 0.786, -0.475], [0.142, 0.762, -0.47], [0.128, 0.748, -0.46]], [[0.108, 0.744, -0.55], [0.112, 0.722, -0.553], [0.098, 0.714, -0.53]], [[0.056, 0.71, -0.603], [0.058, 0.69, -0.606], [0.05, 0.688, -0.57]], [[0.05, 0.71, -0.606], [0.05, 0.69, -0.608], [0.045, 0.688, -0.57]]], { sub: 2, subV: 1 });
+      F.de(NOIR).voile([[[0, 0.712, -0.598], [0.054, 0.712, -0.6]], [[0, 0.694, -0.6], [0.054, 0.692, -0.604]], [[0, 0.694, -0.55], [0.05, 0.69, -0.55]]], { sub: 1, subV: 1 });
+      F.de(PLASTIQUE).barre([G.xT, 0.87, -0.49], [0.12, 0.87, -0.53], 0.012, 0.012, 8);
+      F.de(PLASTIQUE).barre([G.xT, 0.78, -0.45], [0.09, 0.745, -0.53], 0.009, 0.009, 8);
+      F.de(ACIER).galet([0.012, 0.004, 0.012], [0.05, 0.948, -0.535], [0.7, 0, 0], 0.002, 1).galet([0.012, 0.004, 0.012], [0.064, 0.99, -0.465], [0.6, 0, 0], 0.002, 1);
+    });
+    // Platine noire posée sur le sourcil, rainurée, qui monte au compteur.
+    const P = matiere(0x26282d, 0.5, 0.3);
+    F.de(P).voile([[[-0.048, 0.915, -0.592], [0, 0.908, -0.605], [0.048, 0.915, -0.592]], [[-0.068, 0.952, -0.54], [0, 0.957, -0.55], [0.068, 0.952, -0.54]], [[-0.078, 0.995, -0.46], [0, 1.003, -0.47], [0.078, 0.995, -0.46]]], { sub: 2, subV: 2 });
+    F.de(NOIR).voile([[[-0.018, 0.928, -0.588], [0.018, 0.928, -0.588]], [[-0.024, 0.962, -0.543], [0.024, 0.962, -0.543]], [[-0.026, 0.998, -0.478], [0.026, 0.998, -0.478]]], { sub: 2, subV: 1 });
+  }),
+  caisse: (o) => {
+    const { F, G } = o, { corps } = G.C;
+    brasPlein(o, matiere(0x1c1d21, 0.5, 0.35), 0.45);
+    // Réservoir plus long et plus plat, qui descend en pointe entre selle et écope.
+    o.corps(corps, { haut: [[-0.35, 0.89], [-0.27, 0.955], [-0.12, 0.99], [0.0, 0.972], [0.1, 0.92], [0.2, 0.825]], bas: [[-0.35, 0.84], [-0.2, 0.83], [-0.05, 0.79], [0.08, 0.74], [0.2, 0.75]], large: [[-0.35, 0.09], [-0.24, 0.155], [-0.1, 0.172], [0.04, 0.14], [0.2, 0.085]], e: 3.2, wb: 0.75, wt: 0.55, ym: 0.45 });
+    F.de(NOIR).voile([[[-0.05, 0.93, -0.36], [0, 0.945, -0.36], [0.05, 0.93, -0.36]], [[-0.062, 0.97, -0.26], [0, 0.985, -0.26], [0.062, 0.97, -0.26]], [[-0.05, 0.994, -0.16], [0, 0.999, -0.16], [0.05, 0.994, -0.16]]], { sub: 2 });
+    o.bouchon(0.993, -0.1, 0.02);
+    fond(o, [[-0.36, 0.86], [-0.02, 0.8], [0.12, 0.72], [-0.1, 0.66], [-0.34, 0.7]], 0.15);
+    // Écope : grand panneau noir en flèche, arête haute, bouche grillagée à l'avant.
+    const S = o.surface([[0.17, 0.68, -0.45], [0.2, 0.78, -0.39], [0.2, 0.835, -0.3], [0.198, 0.88, -0.15], [0.192, 0.78, -0.18], [0.172, 0.88, 0.0], [0.165, 0.79, 0.0], [0.142, 0.77, 0.1]]);
+    const bouche: P2[] = [[-0.312, 0.832], [-0.368, 0.822], [-0.436, 0.712], [-0.4, 0.704], [-0.335, 0.765]];
+    o.sym(() => {
+      o.peau(NOIR, [[-0.445, 0.678], [-0.462, 0.7], [-0.4, 0.822], [-0.352, 0.862], [-0.16, 0.89], [-0.045, 0.9], [0.055, 0.84], [0.105, 0.785], [0.075, 0.718], [-0.08, 0.755], [-0.26, 0.735]], S, { ep: 0.035, pas: 0.06, trous: [bouche] });
+      o.peau(GRILLE, bouche, S, { d: -0.009, ep: -0.009, pas: 0.05 });
+      for (let i = 1; i < 9; i++) { const t = i / 9; o.filet(MAILLE, [[-0.32 - 0.084 * t, 0.824 - 0.112 * t], [-0.37 - 0.064 * t, 0.818 - 0.102 * t]], 0.0011, S, -0.0078); }
+      // Pli du flanc et pastille du réservoir.
+      o.filet(matiere(0x2c2e33, 0.4, 0.3), [[-0.4, 0.832], [-0.345, 0.868], [-0.16, 0.896], [-0.045, 0.906], [0.05, 0.848]], 0.0045, S, 0.004);
+      F.de(CHROME).tour([[0, 0.02], [0.004, 0.019], [0.005, 0.015]], { seg: 18, p: [S.h(-0.19, 0.835) - 0.001, 0.835, -0.19] });
+      F.de(NOIRVERNIS).tour([[0.003, 0.015], [0.004, 0]], { seg: 14, p: [S.h(-0.19, 0.835) - 0.001, 0.835, -0.19] });
+      // Cache de radiateur, qui porte le clignotant.
+      const R = o.surface([[0.165, 0.67, -0.41], [0.172, 0.6, -0.4], [0.165, 0.46, -0.35], [0.178, 0.66, -0.3], [0.178, 0.5, -0.29]]);
+      o.peau(NOIR, [[-0.415, 0.655], [-0.395, 0.672], [-0.3, 0.65], [-0.275, 0.62], [-0.27, 0.5], [-0.3, 0.468], [-0.33, 0.462], [-0.418, 0.605]], R, { ep: 0.02 });
+      for (const [z, y] of [[-0.345, 0.625], [-0.315, 0.51]] as const) F.de(TROU).barre([0.168, y, z], [0.177, y, z], 0.011, 0.011, 10);
+      const C = o.surface([[0.12, 0.66, 0.05], [0.14, 0.73, 0.2], [0.11, 0.72, 0.4], [0.09, 0.78, 0.5]]);
+      o.peau(NOIR, [[0.0, 0.74], [0.14, 0.77], [0.42, 0.79], [0.55, 0.77], [0.34, 0.69], [0.2, 0.6], [0.08, 0.63]], C, { ep: 0.02 });
+    });
+    clignos(o, 0.172, 0.665, -0.325);
+    selleMesange(o, NOIR);
+    return { stop: [0, 0.92, 0.925], stopTaille: [0.09, 0.035, 0.02] };
+  },
+};
+
+export const NUS_2000: Record<string, PortraitMoto> = { mono125: SORA, mesange_mt: MESANGE, mesange_mt18: MESANGE18, guepier600: GUEPIER, nobushi600: NOBUSHI, roadster: ASTORE, bourdon: BOURDON, fauvette650: FAUVETTE };

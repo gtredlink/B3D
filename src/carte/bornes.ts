@@ -52,12 +52,12 @@ export function implanterBornes(c: Chantier, evites: readonly (Point & { r?: num
   // ----- Grosses stations d'autoroute : bornes sur la même aire, après les pompes dans le sens de la marche -----
   const voisins = [...c.batiments.map((b) => ({ x: b.x, z: b.z, r: Math.hypot(b.largeur, b.profondeur) / 2 })), ...[...c.garages, ...c.relais, ...c.lieux, ...evites].map((q) => ({ x: q.x, z: q.z, r: "r" in q ? Number(q.r) : 24 }))];
   const mixtes = c.stations.flatMap((s) => {
-    let r = c.routes[0], i = 0, dist = Infinity; for (const q of c.routes) if (q.voies >= 4 && !q.sensUnique && q.niveau === 0) for (let k = 0; k < q.points.length; k++) { const d = D(q.points[k], s); if (d < dist) { dist = d; r = q; i = k; } }
+    let r = c.routes[0], i = 0, dist = Infinity; for (const q of c.routes) if (q.aire && q.acces) for (let k = 0; k < q.points.length; k++) { const d = D(q.points[k], s); if (d < dist) { dist = d; r = q; i = k; } }
     if (dist > 22) return [];
     const P = r.points, p = P[i], cote = (s.z - p.z) * p.tx - (s.x - p.x) * p.tz > 0 ? 1 as const : -1 as const, total = P[P.length - 1].s;
     for (const lo of [34, 38, 44, 50, 58, -34, -38, -44, -50, -58]) {
       const but = p.s + lo * cote; let k = i; while (k > 0 && P[k].s > but) k--; while (k < P.length - 1 && P[k].s < but) k++;
-      const a = P[k], long = GABARIT.plat / 2 + GABARIT.biseau; if (a.s - long < 60 || total - a.s < long + 60 || Math.abs(a.courbure) > 0.006) continue;
+      const a = P[k], long = GABARIT.plat / 2 + GABARIT.biseau; if (a.s - long < 1 || total - a.s < long + 1 || Math.abs(a.courbure) > 0.006) continue;
       const places = rangee(r, k, cote, 6), fond = { x: a.x - a.tz * (r.largeur / 2 + PROFONDEUR + 2) * cote, z: a.z + a.tx * (r.largeur / 2 + PROFONDEUR + 2) * cote }, m = places[3];
       if (voisins.some((q) => D(q, m) < q.r + 16) || c.routes.some((q) => q !== r && q.points.some((o) => D(o, m) < q.largeur / 2 + 16 || D(o, fond) < q.largeur / 2 + 6))) continue;
       const y = c.relief(fond.x, fond.z); if (y < 2 || Math.abs(y - a.y) > 5) continue;

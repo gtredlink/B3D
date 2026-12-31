@@ -72,11 +72,29 @@ export const FAMILLES: Record<Genre, Record<string, Famille>> = {
     farallon_hr: { nom: "Farallón", version: "Rechargeable 245", rang: 2, boite: "Automatique 6", sport: true, zeroCent: 7.0, conso: 1.5 },
     farallon_x: { nom: "Farallón", version: "2.0 intégrale 310", rang: 3, boite: "Double embrayage 7", sport: true, zeroCent: 4.9, conso: 8.5 },
     farallon_c: { nom: "Farallón", version: "Cinq cylindres 390", rang: 4, boite: "Double embrayage 7", sport: true, zeroCent: 4.2, conso: 10.2 },
+    berl2_252l: { nom: "Berlinette II", version: "252 Essentielle", rang: 1, boite: "Double embrayage 7", caisse: "Coupé", zeroCent: 4.5, conso: 6.7 },
+    berlinette250: { nom: "Berlinette II", version: "252 Première", rang: 2, boite: "Double embrayage 7", caisse: "Coupé", zeroCent: 4.5, conso: 6.7 },
+    berl2_252v: { nom: "Berlinette II", version: "252 Voyage", rang: 3, boite: "Double embrayage 7", caisse: "Coupé", zeroCent: 4.5, conso: 6.8 },
+    berl2_292: { nom: "Berlinette II", version: "292 Sport", rang: 4, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 4.4 },
+    berl2_292v: { nom: "Berlinette II", version: "292 Grand Voyage", rang: 5, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 4.4 },
+    berl2_300v: { nom: "Berlinette II", version: "300 Grand Voyage", rang: 6, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 4.2, conso: 6.8 },
+    berl2_300: { nom: "Berlinette II", version: "300 Sport", rang: 7, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 4.2, conso: 6.8 },
+    berl2_300a: { nom: "Berlinette II", version: "300 Sport Aéro", rang: 8, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 4.2, conso: 6.8 },
+    berl2_300s: { nom: "Berlinette II", version: "300 Sprint", rang: 9, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 4.2, conso: 6.9 },
+    berl2_300p: { nom: "Berlinette II", version: "300 Piste", rang: 10, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 3.9 },
+    berl2_300c: { nom: "Berlinette II", version: "300 Piste Corniche", rang: 11, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 3.9 },
+    berl2_300e: { nom: "Berlinette II", version: "300 Piste Nocturne", rang: 12, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 3.9 },
+    berl2_345: { nom: "Berlinette II", version: "345 Apogée", rang: 13, boite: "Double embrayage 6", caisse: "Coupé", sport: true, zeroCent: 3.8 },
+    berl2_270k: { nom: "Berlinette II", version: "270 Coupe", rang: 14, boite: "Séquentielle 6", caisse: "Coupé", sport: true },
+    berl2_350k: { nom: "Berlinette II", version: "350 Compétition", rang: 15, boite: "Séquentielle 6", caisse: "Coupé", sport: true },
     eclair_sr: { nom: "Arc", version: "Propulsion", rang: 1, boite: "Directe", zeroCent: 6.1, conso: 13.2 },
     electrique: { nom: "Arc", version: "Intégrale", rang: 2, boite: "Directe", zeroCent: 4.4, conso: 14.0 },
     arc_perf: { nom: "Arc", version: "Performance", rang: 3, boite: "Directe", sport: true, zeroCent: 3.1, conso: 16.5 },
   },
-  moto: {},
+  moto: {
+    mesange_mt18: { nom: "Mésange 700", version: "2018 à 2020, 75 ch", rang: 1, boite: "Manuelle 6", zeroCent: 3.8, conso: 4.3 },
+    mesange_mt: { nom: "Mésange 700", version: "Depuis 2021, 73 ch", rang: 2, boite: "Manuelle 6", zeroCent: 3.8, conso: 4.2 },
+  },
 };
 
 /** Pose `famille` sur les fiches inscrites. */
@@ -97,6 +115,8 @@ export function regrouper<T extends Fiche>(fiches: readonly T[]): T[][] {
 export const motorisations = (g: readonly Fiche[]) => [...new Set(g.map((f) => f.famille?.version ?? f.id))];
 /** Versions d'une motorisation : une par boîte proposée. */
 export const boitesDe = <T extends Fiche>(g: readonly T[], version: string) => g.filter((f) => (f.famille?.version ?? f.id) === version);
+/** Générations d'un modèle au moteur inchangé : le choix se fait sur l'année, pas sur la motorisation. */
+export const parGeneration = (g: readonly (Fiche & { architecture: string })[]) => motorisations(g).length > 1 && new Set(g.map((f) => f.architecture)).size === 1 && g.every((f) => /\b(19|20)\d\d\b/.test(f.famille?.version ?? ""));
 export const CAISSE = "5 portes";
 export const caisseDe = (f: Fiche) => f.famille?.caisse ?? CAISSE;
 /** La version demandée, avec la même caisse puis la même boîte si elles existent pour ce moteur. */

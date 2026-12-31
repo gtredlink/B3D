@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { VOITURES } from "../src/voitures.ts";
 import { MOTOS } from "../src/motos.ts";
-import { FAMILLES, boitesDe, caisseDe, cleFamille, motorisations, regrouper, versionDe } from "../src/familles.ts";
+import { FAMILLES, boitesDe, caisseDe, cleFamille, motorisations, parGeneration, regrouper, versionDe } from "../src/familles.ts";
 import { AUTO_DORIGINE } from "../src/boiteOrigine.ts";
 import { voixDe } from "../src/audio/voix.ts";
 import { aShifter } from "../src/petarades.ts";
@@ -100,4 +100,34 @@ test("familles : la Griffe II propose ses moteurs, boîtes et caisses, d'occasio
   assert.equal(versionDe(g, "2.0 diesel 90", "Manuelle 5", "Break").id, "griffe2_sw20d");
   assert.equal(versionDe(g, "Sport 137", "Manuelle 5", "3 portes").id, "s16");
   for (const f of g) assert.equal(electroniqueDe("voiture", f.id).esp, f.id === "griffe2_rc", f.id);
+});
+
+test("familles : une moto à deux générations se choisit par l'année, avec ses propres chiffres", () => {
+  const g = regrouper(MOTOS).find((l) => l[0].famille?.nom === "Mésange 700")!;
+  assert.deepEqual(g.map((f) => f.id), ["mesange_mt18", "mesange_mt"]);
+  assert.ok(parGeneration(g) && !parGeneration(regrouper(VOITURES).find((l) => l[0].famille?.nom === "Arc")!));
+  for (const f of g) {
+    const ch = Math.max(...f.couple.map(([t, n]) => (t * n) / 7023.5)), dit = Number(f.famille!.version.match(/(\d+) ch/)![1]), c = COTES.moto[f.id];
+    assert.ok(Math.abs(ch - dit) < 1, `${f.id} : ${ch.toFixed(1)} ch`); assert.ok(f.famille!.version.includes(String(c.debut)), f.id); assert.equal(f.rapports.length, 6);
+  }
+  // L'ancienne ne se trouve plus que d'occasion.
+  assert.equal(COTES.moto.mesange_mt18.neuf, null);
+});
+
+test("familles : la Berlinette II réunit quinze versions, de 252 à 350 ch, sans toucher à l'ancienne ni au coupé de service", () => {
+  const g = regrouper(VOITURES).find((l) => l[0].famille?.nom === "Berlinette II")!, de = (id: string) => g.find((f) => f.id === id)!;
+  assert.equal(g.length, 15);
+  assert.ok(de("berlinette250"), "l'identifiant des anciennes parties reste en vente");
+  assert.ok(!VOITURES.find((v) => v.id === "berlinette")!.famille, "la berlinette classique garde sa carte");
+  for (const f of g) assert.equal(COTES.voiture[f.id].neuf, null, f.id);
+  // Le coupé de service et la version d'origine gardent la caisse sans équipement ; les autres prennent leur kit selon la fiche.
+  for (const id of ["berlinette250", "police_coupe"]) assert.equal(VOITURES.find((v) => v.id === id)?.visuel.signature, undefined, id);
+  for (const f of g) if (f.id !== "berlinette250") assert.equal(f.visuel.signature, "berl2", f.id);
+  // Châssis : la Sport est plus ferme et plus basse que la Voyage, la Piste encore plus, et l'appui suit les ailerons.
+  const [voyage, sport, piste, apogee] = ["berl2_300v", "berl2_300", "berl2_300p", "berl2_345"].map(de);
+  assert.ok(voyage.raideurAvant < sport.raideurAvant && sport.raideurAvant < piste.raideurAvant);
+  assert.ok(voyage.cgHauteur > sport.cgHauteur && sport.cgHauteur > piste.cgHauteur);
+  assert.ok(sport.appuiAero! < de("berl2_300a").appuiAero! && piste.appuiAero! < apogee.appuiAero!);
+  // Voitures de course : boîte séquentielle, donc jamais automatique d'origine, et pas d'antidérapage.
+  for (const id of ["berl2_270k", "berl2_350k"]) { assert.ok(!AUTO_DORIGINE.has(id), id); assert.equal(electroniqueDe("voiture", id).esp, false, id); }
 });

@@ -1,5 +1,5 @@
 import { actualiserPannes } from "./modeleBorne.ts";
-import { descendre, monter, placer as placerZone, type Zone } from "./agencement.ts";
+import { chevauche, descendre, monter, placer as placerZone, type Zone } from "./agencement.ts";
 import { AIDE, BOUTON_ECRAN } from "./aide.ts";
 import { regrouper } from "./familles.ts";
 import { paletteUsine } from "./teintesUsine.ts";
@@ -92,6 +92,7 @@ import { degatsPolice, factureCircuit, aPayer, choisirSaisie, delai, dette, ECHE
 import { CodeRoute, FAUTES } from "./codeRoute.ts";
 import { confisque, avancerPermis, BOITIER, ECOLE, etudier, faireStage, PRIX_ECOLE, fraisFourriere, MAJOREE, POINTS, REFUS, retirer, SANS_ASSURANCE, sanctionner, STAGE, stagePossible, prixBoitier, proposerBoitier } from "./permis.ts";
 import type { EvenementPolice } from "./police.ts";
+import { auNom, estMoto as deuxRoues, type FichePolice, parcPolice } from "./voituresPolice.ts";
 import { dessinerAutoEcole, type Examen, tirerExamen } from "./autoEcole.ts";
 import type { ChocGibier } from "./gibier.ts";
 import { ModelePietons } from "./modelePietons.ts";
@@ -110,6 +111,12 @@ import { aise } from "./cadence.ts";
 import { Champ as ChampVu } from "./champ.ts";
 import { commandeUsager, Provisoires } from "./provisoires.ts";
 import { battre, ouvrirUsine, prete } from "./usine.ts";
+import { codeInvite, fenetreMulti, tableauMulti } from "./multi/ecran.ts";
+import { DRAPEAUX } from "./multi/etat.ts";
+import { encaisser } from "./multi/contact.ts";
+import { JeuMulti } from "./multi/jeu.ts";
+import { nouveauCode } from "./multi/liaison.ts";
+import { lireNom, type Bosse, type Casse, type Joueur, type Salle } from "./multi/partie.ts";
 import { allumerFeux, creerUsager, ModeleVoiture, type UsagerVisible } from "./modeleVoiture.ts";
 import { Effets, Monde } from "./monde.ts";
 import { limiteEn, limiteRelevee, limiteLegale } from "./carte/limites.ts";
@@ -166,7 +173,7 @@ import { COMMANDES_NEUTRES, PAS, type Commandes, type Vehicule } from "./physiqu
 import { sansLevier, Stationnement } from "./physique/stationnement.ts";
 import { Voiture } from "./physique/voiture.ts";
 import { SuiviPiste, tempsPiste } from "./pisteEpreuve.ts";
-import { ChronoCircuit, CLE_CHRONOS, ecartTexte, meilleurTour, planTouriste, type PlanCircuit, projeterCircuit, rangerTour, tempsTexte, surPiste } from "./chrono.ts";
+import { ChronoCircuit, CLE_CHRONOS, ecartTexte, type FiltreTours, listerTours, meilleurTour, planTouriste, type PlanCircuit, projeterCircuit, rangerTour, tempsTexte, surPiste } from "./chrono.ts";
 import { SpectateursCircuit } from "./spectateurs.ts";
 import { PEAGE, PONT_CHRONO, PORTIQUE_CHRONO } from "./carte/touriste.ts";
 import { creerCartePiste, LARGEUR as LARGEUR_PISTE, LONGUEUR, mettrePluie, mouille, PISTE, projeter } from "./piste.ts";
@@ -201,7 +208,7 @@ const monde = new Monde();
 const camera = new Camera();
 const entrees = new Entrees();
 const hud = new Hud($("hud"));
-const son = new Son(); son.petitHp = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 620;
+const son = new Son(); son.tactile = matchMedia("(pointer: coarse)").matches; son.petitHp = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 620;
 const effets = new Effets(monde.scene), flaques = new Flaques(monde.scene), fuites = new Fuites(flaques);
 /** Secondes passées dans l'eau par le véhicule du joueur, −1 au sec. */
 let noyade = -1;
@@ -309,7 +316,7 @@ const stockage = (() => { try { return localStorage; } catch { return null; } })
 const lus: any = lireObjet(stockage, CLE), lusTels = { ...lus };
 const aides: Aides = { ...NIVEAUX[NIVEAU_DEPART].aides };
 for (const k of Object.keys(aides) as (keyof Aides)[]) if (typeof lus.aides?.[k] === typeof aides[k]) Object.assign(aides, { [k]: typeof aides[k] === "number" ? borne(lus.aides[k], 0, k === "chocs" ? 30 : 3) : lus.aides[k] });
-if (!(aides.modeBoite in MODES_BOITE)) aides.modeBoite = "route";
+if (!Object.hasOwn(MODES_BOITE, aides.modeBoite)) aides.modeBoite = "route";
 aides.crans = relireCrans(lus.aides?.crans);
 if (lus.aides) separerCabrage(aides, lus.aides);
 if (lus.aides && !lus.grip) suivreAdherence(aides);
@@ -512,8 +519,8 @@ const CONDUITES: Record<string, [string, number, string]> = {
   imprudents: ["Imprudents", 3, "Ils collent, klaxonnent, zigzaguent, doublent en face, forcent les priorités et grillent des feux. Attendez-vous à des accidents."],
   tresImprudents: ["Très imprudents", 5, "Excès de vitesse, priorités à droite refusées et feux grillés sont courants. La plupart passent, mais gardez de la marge partout."],
 };
-let conduite: string = CONDUITES[lus.conduite] ? lus.conduite : "realistes";
-let circulation: string = CIRCULATIONS[lus.circulation] ? lus.circulation : "normale";
+let conduite: string = Object.hasOwn(CONDUITES, lus.conduite) ? lus.conduite : "realistes";
+let circulation: string = Object.hasOwn(CIRCULATIONS, lus.circulation) ? lus.circulation : "normale";
 /** Sur un circuit, réglages à part, normale par défaut (`roulage: 2` : choix faits depuis, les anciens repartent de là). Pilotes présents autour du joueur, sur 2,9 km. */
 const PILOTES: Record<string, number> = { aucune: 0, legere: 6, normale: 13, dense: 24, ultra: 40 };
 const CONDUITES_CIRCUIT: Record<string, string> = {
@@ -521,10 +528,10 @@ const CONDUITES_CIRCUIT: Record<string, string> = {
   realistes: "Du débutant à l'habitué très rapide, quelques fautes, et de rares pilotes qui oublient les usages.",
   imprudents: "Beaucoup bouchent le passage, collent, doublent à droite, freinent tard et se rabattent court. Attendez-vous à des sorties de piste.",
 };
-let circulationCircuit: string = lus.roulage === 2 && PILOTES[lus.circulationCircuit] !== undefined ? lus.circulationCircuit : "normale", circulationPiste: string = lus.roulage === 2 && PILOTES[lus.circulationPiste] !== undefined ? lus.circulationPiste : "normale", conduiteCircuit: string = CONDUITES_CIRCUIT[lus.conduiteCircuit] ? lus.conduiteCircuit : "realistes";
+let circulationCircuit: string = lus.roulage === 2 && Object.hasOwn(PILOTES, lus.circulationCircuit) ? lus.circulationCircuit : "normale", circulationPiste: string = lus.roulage === 2 && Object.hasOwn(PILOTES, lus.circulationPiste) ? lus.circulationPiste : "normale", conduiteCircuit: string = Object.hasOwn(CONDUITES_CIRCUIT, lus.conduiteCircuit) ? lus.conduiteCircuit : "realistes";
 const drapeauJaune = new DrapeauJaune(); monde.scene.add(drapeauJaune.groupe); let jauneVu = -1; let bleuVu = -1;
 const CONSOS: Record<string, [string, number]> = { infini: ["Infini", 0], realiste: ["Réaliste (×1)", 1], rapide: ["Rapide (×3)", 3], intense: ["Intense (×6)", 6] };
-let consoCle: string = CONSOS[lus.conso] ? lus.conso : "realiste";
+let consoCle: string = Object.hasOwn(CONSOS, lus.conso) ? lus.conso : "realiste";
 moto.consoFacteur = voiture.consoFacteur = CONSOS[consoCle][1];
 if (typeof lus.volume === "number" && Number.isFinite(lus.volume)) son.volume = borne(lus.volume, 0, 1);
 let v: Vehicule = lus.vehicule === "voiture" ? voiture : moto;
@@ -559,7 +566,7 @@ function suivreMeteo(dt: number) {
 /** Coupe l'averse en cours : épreuve, bac à sable ou choix du joueur. */
 function finirAverse() { const mouillee = meteo.averse || (averseActive() && !manuel && temporel.ciel > 0); if (meteo.averse) meteo.arreter(); if (mouillee) pluie(false); }
 let echelleUsure: Echelle = lireEchelle(lus.usure);
-if (lus.assurance in ASSURANCES) garageStore.formuleInitiale = lus.assurance;
+if (Object.hasOwn(ASSURANCES, lus.assurance)) garageStore.formuleInitiale = lus.assurance;
 const formule = (): Assurance => (regles().assurance && !degatsDeFuite() && !couvertureCircuit() ? garageStore.police.formule : "aucune");
 /** Assurance circuit qui vaut pour ces dégâts : celle du jour où ils ont été faits, sinon celle du séjour. `null` : on est sur la route. */
 const couvertureCircuit = (): Couverture | null => (epreuve || pret || garageStore.illimite || !garageStore.possede(v.genre, v.fiche.id) ? null : garageStore.carnet(v.genre, v.fiche.id).piste ?? sejour?.couverture ?? null);
@@ -576,7 +583,7 @@ if (lus.vueVerrouillee === true) camera.verrouillee = true;
 if (lus.cycleLent !== true) { if (lus.heure === "jour") delete lus.heure; if (lus.dureeCycle === 24) delete lus.dureeCycle; }
 reglerJour(lus.jour);
 let dureeCycle: number = DUREES_CYCLE.some(([m]) => m === lus.dureeCycle) ? lus.dureeCycle : 60;
-let difficulte: Difficulte = lus.difficulte in DIFFICULTES ? lus.difficulte : "moyen";
+let difficulte: Difficulte = Object.hasOwn(DIFFICULTES, lus.difficulte) ? lus.difficulte : "moyen";
 reglerPerso(lus.perso);
 const regles = () => DIFFICULTES[difficulte];
 /** Gain affiché et versé, selon la difficulté. */
@@ -735,7 +742,7 @@ function temoignerChoc(o: Usager) {
   lireLesVoies();
   const a = lireVoie?.(avant.x, avant.z, v.y), b = lireVoie?.(v.x, v.z, v.y), s = Math.sin(v.cap), c = Math.cos(v.cap), g = v.gabarit;
   constat = { o, verdict: juger({ joueur: { x: v.x, z: v.z, cap: v.cap, vx: v.u * s + v.v * c, vz: -v.u * c + v.v * s, dl: g.demiLargeur, dL: g.demiLongueur }, autre: { ...o }, temoin, deporteJ: Boolean(a && b && a.route === b.route && Math.abs(a.d - b.d) > 1.3), horsRoute: !a }) };
-  if (police.patrouille.enFuite) constat.verdict = { part: 1, motif: "vous fuyiez la police" };
+  if (police.patrouille.enFuite) constat.verdict = { part: 1, motif: parForce("vous fuyiez la police") };
 }
 /** Dégâts causés à autrui sans assurance, par véhicule touché, jusqu'à la fin de l'accident. */
 const autrui = new Map<Usager, number>(); let autruiT = 0, autruiFuite = false;
@@ -764,7 +771,7 @@ const noteCircuit = (f: FactureCircuit) => { const k = DIFFICULTES[difficulte].c
 /** Page cachée ou fermée en pleine poursuite, ou juste après un accident de circuit : recharger n'efface rien. L'amende arrive au tarif normal, le jeu a pu être fermé par le téléphone. */
 function mettreEnSuspens() {
   if (garageStore.illimite || partieRemplacee) return; const l: Lettre[] = [];
-  if (police.patrouille.engagee) { const b = bilanPolice(), n = coutPolice(); if (b.amende || b.points) l.push(nouvelleLettre(b.refus ? "Refus d'obtempérer" : "Contrôle de police", lieuActuel(), b.amende, b.points, b.grave)); if (n) l.push(degatsPolice(n)); }
+  if (police.patrouille.engagee) { const b = bilanPolice(), n = coutPolice(); if (b.amende || b.points) l.push(nouvelleLettre(b.refus ? "Refus d'obtempérer" : parForce("Contrôle de police"), lieuActuel(), b.amende, b.points, b.grave)); if (n) l.push(degatsPolice(n, police.patrouille.service)); }
   const f = sejour && accidentPayant() ? accidentPiste.apercu(sejour.couverture) : null; if (f) { const { total, du, quoi } = noteCircuit(f); if (total >= 10 && du) l.push(factureCircuit(du, quoi)); }
   garageStore.suspendre(l);
 }
@@ -827,7 +834,7 @@ function texteEco() {
   return { eco: m?.eco ? `Éco ${c === null ? "–" : virgule(c)} / ${virgule(m.eco.cible)}` : "", ecoTenu: c === null || c <= m!.eco!.cible };
 }
 let prochainCiel = 0;
-let modeHeure: ModeHeure = lus.heure in MODES_HEURE ? lus.heure : "cycle";
+let modeHeure: ModeHeure = Object.hasOwn(MODES_HEURE, lus.heure) ? lus.heure : "cycle";
 let heure: number = modeHeure === "cycle" && Number.isFinite(lus.horloge) ? borne(lus.horloge, 0, 23.99) : MODES_HEURE[modeHeure].heure;
 monde.permettreNuit(modeHeure !== "jour"); monde.reglerHeure(heure);
 /** Ce que les lieux voisins amènent de monde, à cette heure : terrasses à midi, plage l'après-midi. */
@@ -839,10 +846,11 @@ let renfort: number | null = null, urgenceVue = false;
 function suivreRenfort() { if (secours.urgence === urgenceVue) return; urgenceVue = secours.urgence; if (urgenceVue && renfort === null && !epreuve && traficActif instanceof TraficReseau) reglerCirculation(circulation); else suivreAffluence(); }
 function suivreAffluence() { if (!(traficActif instanceof TraficReseau)) return; traficActif.part = epreuve ? 1 : partTrafic() * (renfort !== null && !secours.urgence ? renfort : 1); traficActif.sortieVelos = heure > 7 && heure < 20.5 && !mouille; }
 function reglerHeure(m: ModeHeure) {
+  if (multi.actif && !multi.estHote) { dire("L'hôte de la partie choisit l'heure et la météo", 3); return; }
   // Passer en cycle continue depuis l'heure affichée.
   if (m !== "cycle") heure = MODES_HEURE[m].heure;
   modeHeure = m; suivreAffluence();
-  monde.permettreNuit(m !== "jour"); monde.reglerHeure(heure);
+  monde.permettreNuit(m !== "jour"); monde.reglerHeure(heure); partagerAmbiance();
   garder();
 }
 const garder = () => {
@@ -864,6 +872,7 @@ let decorActif: { abattre?(o: Obstacle): THREE.Object3D | null; relever?(o: Obst
 const couches: { o: Obstacle; objet: THREE.Object3D | null }[] = [];
 let pleinPhare = false;
 function releverMobilier(partout = false) {
+  if (multi.actif) return; // à plusieurs, ce qui est couché le reste pour tous
   for (let i = couches.length - 1; i >= 0; i--) {
     const { o, objet } = couches[i];
     if (o.forme === "boite") continue;
@@ -938,7 +947,8 @@ function jeterPiecesMoto(x: number, z: number, nx: number, nz: number, vit: numb
 }
 function faucherMobilier(o: Obstacle, vx: number, vz: number, vitesse: number) {
   if (o.forme === "boite" || !o.casse) return;
-  const c = centreObstacle(o), objet = decorActif?.abattre?.(o) ?? null;
+  const c = centreObstacle(o); multi.p?.annoncerCasse({ x: c.x, z: c.z, vx, vz, vitesse });
+  const objet = decorActif?.abattre?.(o) ?? null;
   couches.push({ o, objet });
   // Un panneau à deux mâts tombe d'un bloc.
   for (const b of o.forme === "segment" ? [] : carteActive.autour(o.x, o.z)) {
@@ -980,11 +990,11 @@ function blesserUsager(i: number, px: number, pz: number, nx: number, nz: number
   if (!m.moto && m.abimerVitres(x, z, vn) && Math.hypot(o.x - v.x, o.z - v.z) < 60) {
     debris.projeterVerre(px, solVu(px, pz) + 0.4, pz, o.vx * 0.6, o.vz * 0.6, vn);
   }
-  if (m.moto && vn > 2 && m.ejecter() && pres) {
-    const q = motards[motardSuivant++ % motards.length], y = solVu(o.x, o.z, o.y === undefined ? undefined : o.y + 0.5);
-    q.corps.lancer({ x: o.x, y, z: o.z, cap: o.cap, roulis: m.roulis, tangage: 0, vx: Math.sin(o.cap) * o.vit * 0.9 + o.vx * 0.1, vy: Math.min(2.5, vn * 0.12), vz: -Math.cos(o.cap) * o.vit * 0.9 + o.vz * 0.1, choc: vn });
-    q.modele.teinter(m.veste, m instanceof ModeleVelo ? m.casque : undefined);
-  }
+  if (m.moto && vn > 2 && m.ejecter() && pres) jeterMotard({ x: o.x, z: o.z, y: o.y, cap: o.cap, vx: Math.sin(o.cap) * o.vit * 0.9 + o.vx * 0.1, vz: -Math.cos(o.cap) * o.vit * 0.9 + o.vz * 0.1 }, m.roulis, vn, m.veste, m instanceof ModeleVelo ? m.casque : undefined);
+}
+function jeterMotard(o: { x: number; z: number; y?: number; cap: number; vx: number; vz: number }, roulis: number, vn: number, veste: number, casqueVelo?: number) {
+  const q = motards[motardSuivant++ % motards.length], y = solVu(o.x, o.z, o.y === undefined ? undefined : o.y + 0.5);
+  q.corps.lancer({ x: o.x, y, z: o.z, cap: o.cap, roulis, tangage: 0, vx: o.vx, vy: Math.min(2.5, vn * 0.12), vz: o.vz, choc: vn }); q.modele.teinter(veste, casqueVelo);
 }
 function animerMotards(dt: number) {
   for (const q of motards) {
@@ -1002,6 +1012,74 @@ function animerMotards(dt: number) {
     q.modele.suivre(q.corps);
   }
 }
+// --- Multijoueur (bêta) : bac à sable, sur circuit, sans circulation (`multi/`)
+const CLE_NOM_MULTI = "b3d.multi.1";
+const nomMulti = () => { try { return lireNom(stockage?.getItem(CLE_NOM_MULTI)); } catch { return "Joueur"; } };
+const multi: JeuMulti = new JeuMulti({
+  scene: monde.scene, retirer: (o) => retirerModele(o), dire: (t, s) => dire(t, s), vehicule: () => v,
+  sol: (x, z, y) => solVu(x, z, y + 0.5),
+  fiche: (genre, id) => (genre === "moto" ? MOTOS.find((m) => m.id === id) : [...VOITURES, ...KARTS].find((f) => f.id === id)) ?? null,
+  gabarit: (genre, f) => { const q = genre === "moto" ? new Moto(f as typeof moto.fiche) : new Voiture(f as typeof voiture.fiche), g = q.gabarit; return { m: q.masse, I: g.inertie, dl: g.demiLargeur, dL: g.demiLongueur, coin: g.coin }; },
+  lent: () => ({ pneus: garageStore.possede(v.genre, v.fiche.id) && !pret ? Math.max(0, 1 - garageStore.carnet(v.genre, v.fiche.id).use.pneus) : 1, energie: v.carburant / Math.max(0.1, v.capaciteReservoir), degats: Math.min(1, degatsActifs().total) }),
+  presentation: () => ({ nom: nomMulti(), genre: v.genre, vehicule: v.fiche.id, couleur: auKart() ? reglageKarts.livree : v === moto ? moto.fiche.visuel.couleur : voiture.fiche.visuel.couleur, mobile: matchMedia("(pointer: coarse)").matches }),
+  entrer: (s) => {
+    if (!avantMulti) avantMulti = { modeHeure, heure, pluie: voulue };
+    if (carteActive.id === s.monde && !chargement) { reglerCirculation(circulationCircuit); placerDepart(departTour ?? undefined); reparerVehicule(v, true); $("depannage").hidden = true; ambianceMulti(s, true); mettrePause(false); }
+    else { const m = MONDES_REELS.find((q) => q.id === s.monde); if (m) activerMonde(m.graine, m.id, m.nom); else { multi.quitter(); dire("Ce circuit demande une version plus récente du jeu : rechargez la page", 6); } }
+  },
+  ambiance: (s) => ambianceMulti(s, false),
+  sortir: () => {
+    const a = avantMulti; avantMulti = null; if (!a) return; heure = a.heure; reglerHeure(a.modeHeure); pluie(a.pluie); if (carteActive.circuit) reglerCirculation(circulationCircuit);
+  },
+  bosse: (j, b) => abimerJoueur(j, b), casse: (c) => briserAussi(c),
+  rafraichir: () => { tableauMulti($("multi-hud"), multi, { nom: nomMulti }); if (multiOuvert && !$("depannage").hidden && vuMulti !== etatMulti()) ouvrirMulti(); },
+});
+let avantMulti: { modeHeure: ModeHeure; heure: number; pluie: boolean } | null = null, multiOuvert = false, vuMulti = "";
+/** Ce qui oblige à redessiner la fenêtre : jamais pendant qu'on y écrit. */
+const etatMulti = () => JSON.stringify([multi.phase, multi.panne, multi.estHote, multi.p?.salle?.monde, multi.p?.id, [...(multi.p?.joueurs.values() ?? [])].map((j) => [j.p?.nom, j.tours, multi.qualite(j).endsWith("ms")])]);
+const pointsMulti = () => [...multi.p!.joueurs.values()].flatMap((j) => (j.distant?.etat ? [j.distant.corps as unknown as Usager] : []));
+const cadenceHeure = () => (modeHeure === "cycle" ? avancerHeure(0, 1, dureeCycle) : 0);
+/** Heure et météo de l'hôte, au même instant chez tous. */
+function partagerAmbiance() { const s = multi.p?.salle; if (s && multi.estHote) multi.p!.reglerSalle({ monde: s.monde, heure, t: multi.p!.horloge.maintenant(), cadence: cadenceHeure(), pluie: voulue }); }
+function ambianceMulti(s: Salle, dabord: boolean) { if (dabord) pluie(s.pluie); else if (s.pluie !== voulue) { voulue = s.pluie; changementVoulu = true; } }
+/** Première place libre en remontant depuis le départ : on n'arrive jamais sur un autre. */
+function placeLibre<D extends { x: number; z: number; cap: number }>(d: D): D {
+  const l = [...multi.p!.joueurs.values()].flatMap((j) => (j.distant?.etat ? [j.distant.corps] : [])), rang = multi.p!.ids.sort().indexOf(multi.p!.id), s = Math.sin(d.cap), c = Math.cos(d.cap), g = v.gabarit;
+  for (let k = 0; k < 12; k++) {
+    const n = (k + rang) % 12, x = d.x - s * n * 8, z = d.z + c * n * 8; if (l.some((q) => Math.hypot(q.x - x, q.z - z) < 6.5) || carteActive.autour(x, z).some((o) => { const q = o.forme === "boite" ? o : centreObstacle(o); return Math.hypot(q.x - x, q.z - z) < g.demiLongueur + 0.6; })) continue;
+    return { ...d, x, z };
+  }
+  return d;
+}
+/** Mobilier qu'un autre a renversé. */
+function briserAussi(c: Casse) { for (const o of carteActive.autour(c.x, c.z)) { if (o.forme === "boite" || !o.casse || o.tombe) continue; const q = centreObstacle(o); if (Math.hypot(q.x - c.x, q.z - c.z) < 0.4) { o.tombe = true; faucherMobilier(o, c.vx, c.vz, c.vitesse); } } }
+/** Tôle d'un autre joueur : froissée comme chez lui, pièces et fluides compris. */
+function abimerJoueur(j: Joueur, b: Bosse) {
+  const m = multi.vue.bosse(j, b), c = j.distant?.corps; if (!m || !c) return; const f = j.p && multiFiche(j), moto = Boolean(m.moto), h = () => Math.random() - 0.5, pres = j.distant!.etat !== null && Math.hypot(c.x - v.x, c.z - v.z) < 140;
+  m.casserFeux(feuxTouches(b.x, b.z, b.vn, moto, c.dL)); const parties = m.arracher(b.x, b.z, b.vn * ROBUSTESSE); if (!m.moto) m.abimerVitres(b.x, b.z, b.vn); if (!pres) return;
+  for (const p of parties) debris.projeterPiece(p.objet, c.vx * 0.6 + h() * 4, 1.6 + Math.random() * Math.min(3, b.vn * 0.2), c.vz * 0.6 + h() * 4, 0.08, "plat", p.nom.replace(/[GD]$/, "").replace(/^pareChocs.*/, "bouclier"));
+  fuites.ouvrir(() => ({ x: c.x, z: c.z, cap: c.cap, vx: c.vx, vz: c.vz }), moto ? 0 : c.dL * 0.66, fluidesPerdus(b.vn, moto, Boolean(f && "electrique" in f && f.electrique), b.vn > 20, b.vn >= (moto ? ECLATEMENT_MOTO : 38)));
+}
+const multiFiche = (j: Joueur) => (j.p!.genre === "moto" ? MOTOS : VOITURES).find((f) => f.id === j.p!.vehicule);
+/** Code reçu par un lien d'invitation, à ouvrir dès que le jeu est prêt. */
+let invitation = codeInvite();
+function ouvrirMulti(code?: string) {
+  if (epreuve || courseKart) return dire("Terminez d'abord l'épreuve en cours", 2.4);
+  // Invité dès sa première visite : le choix d'une partie passe derrière, et revient s'il renonce.
+  $("campagne").hidden = true; const fermer = () => { multiOuvert = false; $("depannage").hidden = true; mettrePause(true); };
+  if (mode !== "bac") {
+    const b = balise("button", "Passer en bac à sable", "principal") as HTMLButtonElement; b.type = "button"; b.onclick = () => { changerMode("bac"); ouvrirMulti(code); };
+    $("menu").hidden = true; return vueDepannage("Multijoueur (Bêta)", "Le multijoueur se joue en bac à sable : votre carrière reste où elle en est", [b], fermer);
+  }
+  multiOuvert = true; vuMulti = etatMulti(); $("menu").hidden = true;
+  const boite = document.createElement("div"); boite.className = "multi-fenetre"; boite.append(...fenetreMulti(multi, {
+    invite: code, circuits: MONDES_REELS.map((m) => ({ id: m.id, nom: m.nom })), circuit: carteActive.id, nom: nomMulti, dire: (t, s) => dire(t, s),
+    nommer: (n) => { try { stockage?.setItem(CLE_NOM_MULTI, lireNom(n)); } catch { /* stockage refusé : le nom ne sera pas retenu */ } },
+    creer: (c) => void multi.ouvrir(nouveauCode(), { monde: c, heure, t: performance.now(), cadence: cadenceHeure(), pluie: voulue }), rejoindre: (c) => void multi.ouvrir(c, null),
+    changer: (c) => { const s = multi.p?.salle; if (!s) return; multiOuvert = false; const n = { ...s, monde: c }; multi.p!.reglerSalle(n); multi.changerCircuit(n); }, quitter: () => { multi.quitter(); ouvrirMulti(); },
+  }));
+  vueDepannage("Multijoueur (Bêta)", multi.phase === "partie" ? carteActive.nom : "Roulez à plusieurs sur le même circuit, chocs compris", [boite], fermer);
+}
 let tempsVu = 0;
 function reglerCirculation(c: string) {
   if (traficActif instanceof TraficCircuit) circulationCircuit = c; else circulation = c;
@@ -1011,7 +1089,7 @@ function reglerCirculation(c: string) {
   } else if (traficActif instanceof TraficKarts) {
     reglerKarts(); return;
   } else if (traficActif instanceof TraficCircuit) {
-    traficActif.erreurs = CONDUITES[conduiteCircuit][1]; traficActif.regler(epreuve ? 0 : PILOTES[c], v.x, v.z);
+    traficActif.erreurs = CONDUITES[conduiteCircuit][1]; traficActif.regler(epreuve || multi.actif ? 0 : PILOTES[c], v.x, v.z);
   } else {
     traficActif.pluie = mouille;
     traficActif.part = epreuve ? 1 : partTrafic(); // une épreuve garde la circulation prévue, quelle que soit l'heure
@@ -1117,6 +1195,7 @@ const euros = (x: number) => `${x.toLocaleString("fr-FR")} €`;
 
 /** Remet la carrosserie à neuf à l'écran et dans la physique, sans compte ni carnet. */
 function effacerDegats(w: Vehicule) {
+  if (w === v) multi.p?.annoncerReparation();
   if (w === voiture) { reparerDegats(degatsVoiture); modeleVoiture.reparer(); }
   else { reparerDegats(degatsMoto); modeleMoto.reparer(); }
 }
@@ -1486,6 +1565,7 @@ const police = new ViePolice(monde.scene, {
     dire(`Flashé : ${limite + s.exces} km/h retenus sur ${Math.round(k)} mesurés, pour ${limite} : l'avis arrivera par courrier`, 5);
     if (offreBoitier("proposePv")) { finMessage += 7000; $("message").append(boutonBoitier(`S'abonner au boîtier d'alerte : ${tarifBoitier()}`)); }
   },
+  jeter: (o, roulis, vn) => { if (Math.hypot(o.x - v.x, o.z - v.z) < 140) jeterMotard(o, roulis, vn, parcPolice().moto.visuel.piloteCouleur!); },
   tir: (t) => tirerPneus(t), evenement: (e) => evenementPolice(e), prevenir: (t) => { dire(t, 4); son.signaler(); },
   limite: (p) => { const r = carteActive.routes.find((q) => q.id === p.route); return r ? limiteRelevee(r, p.s, mouille, p.sens) ?? Infinity : p.limite; },
   sol: solVu, lire: lireVu, usagers: () => tousUsagers, liberer: (o) => libererUsager(o), faucher: (o, vx, vz, u) => faucherMobilier(o, vx, vz, u),
@@ -1494,7 +1574,7 @@ const police = new ViePolice(monde.scene, {
     if (i.usager) blesserUsager(tousUsagers.indexOf(i.usager), i.px, i.pz, -i.nx, -i.nz, i.vn * partChoc(i.usager.m, corps.m));
     const d = Math.hypot(i.px - v.x, i.pz - v.z); if (d > 120) return; const y = solVu(i.px, i.pz, corps.y) + 0.45;
     if (i.vn > 3) for (let n = 0; n < Math.min(18, i.vn); n++) effets.souffler(i.px, y, i.pz, [(Math.random() - 0.5) * 8, 1.6 + Math.random() * 4, (Math.random() - 0.5) * 8], ETINCELLE);
-    if (i.vn > 4.5) debris.projeter(i.px, y, i.pz, corps.vx * 0.5, corps.vz * 0.5, i.vn, 0xf3f5f7, true); if (d < 80) son.choc(i.vn * (1 - d / 80), { matiere: "voiture", verre: i.vn > 13 });
+    if (i.vn > 4.5) debris.projeter(i.px, y, i.pz, corps.vx * 0.5, corps.vz * 0.5, i.vn, police.patrouille.fiche?.visuel.couleur ?? 0xf3f5f7, true); if (d < 80) son.choc(i.vn * (1 - d / 80), { matiere: "voiture", verre: i.vn > 13 });
   },
 });
 police.regler(densiteRadars, densitePolice);
@@ -1513,19 +1593,23 @@ function bilanPolice() {
 }
 /** Réparation de la voiture de police abîmée pendant une fuite, 0 pour des éraflures. */
 const FACTURE_MINI = 500;
+/** Le texte au nom de ceux qui s'occupent du joueur : la gendarmerie sur autoroute, la police ailleurs. */
+const parForce = (texte: string) => auNom(texte, police.patrouille.service, police.patrouille.fiche ? deuxRoues(police.patrouille.fiche) : false);
+const enseignePolice = () => police.patrouille.service === "police" ? balise("b", "POLICE", "police") : balise("b", "GENDARMERIE", "police gendarmerie");
 function coutPolice() {
-  const { chasse: c, refus } = police.patrouille; if (!refus) return 0; const cher = (d: typeof degatsVoiture, f: typeof voiture.fiche) => factureReparation(d, baremePour(f)).total * DIFFICULTES[difficulte].casse;
+  const { chasse: c, refus } = police.patrouille; if (!refus) return 0; const cher = (d: typeof degatsVoiture, f: FichePolice) => factureReparation(d, baremePour(f)).total * DIFFICULTES[difficulte].casse;
   const n = Math.round(((c ? cher(c.degats, c.fiche) : 0) + police.touchees.reduce((s, a) => s + cher(a.degats, police.ficheTouchees), 0)) / 10) * 10; return n >= FACTURE_MINI ? n : 0;
 }
-function facturerPolice() { const n = coutPolice(); police.touchees = []; if (n && !garageStore.illimite) { garageStore.courrier.push(degatsPolice(n)); garageStore.garderPermis(); } return n; }
+function facturerPolice() { const n = coutPolice(); police.touchees = []; if (n && !garageStore.illimite) { garageStore.courrier.push(degatsPolice(n, police.patrouille.service)); garageStore.garderPermis(); } return n; }
 /** Véhicule détruit pendant la poursuite : plus rien à confisquer, tout arrive par courrier. */
 function sanctionnerParCourrier() {
-  const b = bilanPolice(), du = facturerPolice(); if (b.amende || b.points) poster(b.refus ? "Refus d'obtempérer" : "Contrôle de police", lieuActuel(), b.amende, b.points, b.grave); police.patrouille.annuler();
+  const b = bilanPolice(), du = facturerPolice(); if (b.amende || b.points) poster(b.refus ? "Refus d'obtempérer" : parForce("Contrôle de police"), lieuActuel(), b.amende, b.points, b.grave); police.patrouille.annuler();
   if (!b.amende && !b.points) return;
-  procesVerbal = () => vueDepannage("Contrôle de police", `${b.exces ? `Mesuré à ${Math.round(b.mesure)} km/h, retenu ${b.limite + b.exces} pour une limite de ${b.limite}.` : ""}${b.refus ? " Vous avez aussi refusé d'obtempérer." : ""}${b.danger ? " Votre fuite a causé un accident grave." : ""}`.trim(), [carteDepannage("Prendre le procès-verbal", [...lignesPolice(b), ...(du ? [[`Dégâts du véhicule de police : ${euros(du)}, facture par courrier`] as [string]] : []), ["À régler par courrier"]], euros(b.amende), balise("b", "POLICE", "police"), () => { $("depannage").hidden = true; }, true), ...ligneBoitier()]);
+  const titre = parForce("Contrôle de police"), degatsA = parForce("Dégâts du véhicule de police"), enseigne = enseignePolice(); // relevé maintenant : la fenêtre s'ouvre plus tard
+  procesVerbal = () => vueDepannage(titre, `${b.exces ? `Mesuré à ${Math.round(b.mesure)} km/h, retenu ${b.limite + b.exces} pour une limite de ${b.limite}.` : ""}${b.refus ? " Vous avez aussi refusé d'obtempérer." : ""}${b.danger ? " Votre fuite a causé un accident grave." : ""}`.trim(), [carteDepannage("Prendre le procès-verbal", [...lignesPolice(b), ...(du ? [[`${degatsA} : ${euros(du)}, facture par courrier`] as [string]] : []), ["À régler par courrier"]], euros(b.amende), enseigne, () => { $("depannage").hidden = true; }, true), ...ligneBoitier()]);
 }
 /** Départ ailleurs (épreuve, service, autre monde ou autre mode) en pleine poursuite : l'avis arrive par courrier. */
-function solderPolice() { if (!police.patrouille.engagee || garageStore.illimite) return; sanctionnerParCourrier(); if (procesVerbal) dire("La police a relevé votre plaque : l'avis arrivera par courrier", 5); procesVerbal = null; }
+function solderPolice() { if (!police.patrouille.engagee || garageStore.illimite) return; sanctionnerParCourrier(); if (procesVerbal) dire(parForce("La police a relevé votre plaque : l'avis arrivera par courrier"), 5); procesVerbal = null; }
 /** Suite d'un véhicule détruit : les agents d'abord, s'ils avaient quelque chose à dire. */
 function ouvrirEpave(): boolean { if (garageStore.perte && procesVerbal) { const montrer = procesVerbal; procesVerbal = null; attentePv = 0; montrer(); return true; } return epave.ouvrir(); }
 /** Fenêtre des agents, montrée une fois avant la suite de l'accident. */
@@ -1549,24 +1633,24 @@ function tirerPneus(t: { x: number; y: number; z: number; touche: boolean }) {
   annoncerPneu(deux ? "creve" : "eclate", c);
 }
 function evenementPolice(e: EvenementPolice) {
-  if (e === "ordre") { degatsAvantFuite = degatsActifs().total; dire(regles().assurance ? "Police : arrêtez-vous sur le côté. En cas de fuite, aucune assurance ne paiera les dégâts" : "Police : rangez-vous sur le côté et arrêtez-vous", 7); return; }
+  if (e === "ordre") { degatsAvantFuite = degatsActifs().total; dire(parForce(regles().assurance ? "Police : arrêtez-vous sur le côté. En cas de fuite, aucune assurance ne paiera les dégâts" : "Police : rangez-vous sur le côté et arrêtez-vous"), 7); return; }
   if (e === "bouge") { dire("Contrôle en cours : restez à l'arrêt", 5); return; }
   if (e === "refus") { dire("Refus d'obtempérer : arrêtez-vous immédiatement", 6); return; }
   const b = bilanPolice();
   // Semée ou hors d'usage : le joueur s'en sort, sans renfort ni barrage. Sa plaque est connue, l'amende arrive majorée.
   if ((e === "perdu" || e === "panne") && b.refus) {
     const du = facturerPolice(), amende = Math.round(b.amende * MAJOREE); poster("Refus d'obtempérer, amende majorée", lieuActuel(), amende, b.points, b.grave);
-    dire(`${e === "perdu" ? "Vous avez semé la police, mais elle a votre plaque" : "La voiture de police est hors d'usage, mais votre plaque est relevée"} : amende majorée de ${euros(amende)} par courrier${du ? ` • Dégâts de la police : ${euros(du)}, facture par courrier` : ""}`, 8); return;
+    dire(parForce(`${e === "perdu" ? "Vous avez semé la police, mais elle a votre plaque" : "La voiture de police est hors d'usage, mais votre plaque est relevée"} : amende majorée de ${euros(amende)} par courrier${du ? ` • Dégâts de la police : ${euros(du)}, facture par courrier` : ""}`), 8); return;
   }
-  if (e === "perdu" || e === "panne" || e === "releve") { if (!b.amende && !b.points) return; const paye = infliger(b.amende, b.points, b.grave), du = facturerPolice(); dire(`${e === "releve" ? "La police a relevé votre plaque" : e === "perdu" ? "Vous avez semé la police, mais votre plaque est relevée" : "La voiture de police ne roule plus, mais votre plaque est relevée"} : ${texteSanction(paye, b.points)}${du ? ` • Dégâts de la police : ${euros(du)}, facture par courrier` : ""}`, 8); return; }
+  if (e === "perdu" || e === "panne" || e === "releve") { if (!b.amende && !b.points) return; const paye = infliger(b.amende, b.points, b.grave), du = facturerPolice(); dire(parForce(`${e === "releve" ? "La police a relevé votre plaque" : e === "perdu" ? "Vous avez semé la police, mais votre plaque est relevée" : "La voiture de police ne roule plus, mais votre plaque est relevée"} : ${texteSanction(paye, b.points)}${du ? ` • Dégâts de la police : ${euros(du)}, facture par courrier` : ""}`), 8); return; }
   // Le dernier véhicule n'est jamais confisqué : il part en fourrière, sinon la partie serait bloquée.
   const saisi = !pret && confisque(b) && garageStore.parc.length > 1, soins = blesse && regles().hopital ? coutHopital(0, garageStore.credits, joursSoins) : 0, degatsP = coutPolice(), frais = b.grave && !saisi && !pret ? fraisFourriere() : 0, nom = v.fiche.nom, passe = b.exces ? `Mesuré à ${Math.round(b.mesure)} km/h, retenu ${b.limite + b.exces} pour une limite de ${b.limite}.` : b.vues.length ? "" : "Vous n'avez pas obéi à l'ordre d'arrêt.";
-  vueDepannage("Contrôle de police", `${passe}${b.refus && (b.exces || b.vues.length) ? " Vous avez aussi refusé d'obtempérer." : ""}${b.recidive && b.grave ? " Vous êtes en récidive." : ""}${b.danger ? " Votre fuite a causé un accident grave." : ""}${soins ? " Les secours vous emmènent à l'hôpital." : ""}`, [
+  vueDepannage(parForce("Contrôle de police"), `${passe}${b.refus && (b.exces || b.vues.length) ? " Vous avez aussi refusé d'obtempérer." : ""}${b.recidive && b.grave ? " Vous êtes en récidive." : ""}${b.danger ? " Votre fuite a causé un accident grave." : ""}${soins ? " Les secours vous emmènent à l'hôpital." : ""}`, [
     carteDepannage(saisi ? "Remettre les clés" : frais ? "Payer l'amende et la fourrière" : "Payer l'amende et repartir", [
       ...lignesPolice(b),
       ...(saisi ? [[`Véhicule confisqué : ${nom}`] as [string]] : frais ? [[`Véhicule immobilisé, à reprendre au garage : ${euros(frais)}`] as [string]] : []),
-      ...(degatsP ? [[`Dégâts du véhicule de police : ${euros(degatsP)}, facture par courrier`] as [string]] : []), ...(soins ? [[`Hôpital, ${joursSoins} jours : ${euros(soins)}`] as [string]] : []),
-    ], euros(b.amende + frais + soins), balise("b", "POLICE", "police"), () => {
+      ...(degatsP ? [[parForce(`Dégâts du véhicule de police : ${euros(degatsP)}, facture par courrier`)] as [string]] : []), ...(soins ? [[`Hôpital, ${joursSoins} jours : ${euros(soins)}`] as [string]] : []),
+    ], euros(b.amende + frais + soins), enseignePolice(), () => {
       $("depannage").hidden = true; const paye = infliger(b.amende, b.points, b.grave), dette = Math.min(garageStore.credits, frais + soins); garageStore.depenser(dette); facturerPolice(); police.patrouille.conclure(); attenteDepannage = 0; if (soins) { changerJour(joursSoins); blesse = false; chocGrave = -Infinity; }
       if (!b.grave) { dire(`Amende : ${texteSanction(paye, b.points)}`, 5); return; }
       if (pret) { secours.echouer(`véhicule rendu au service • ${texteSanction(paye + dette, b.points)}`); return; }
@@ -1864,7 +1948,7 @@ function placerPoint(x: number, z: number, cap: number, vitesse = 0, y?: number,
 }
 
 function placerDepart(p?: PointDepart) {
-  const dep = p ?? carteActive.depart();
+  const dep = multi.actif ? placeLibre(p ?? carteActive.depart()) : p ?? carteActive.depart(); multi.proteger();
   placerPoint(dep.x, dep.z, dep.cap, 0); if (p?.id === "touriste") carteActive.touriste?.poserCones(true);
 }
 
@@ -1904,6 +1988,7 @@ function activerMonde(
   nom: string,
   opts: OptionsMonde = {},
 ) {
+  if (multi.actif && multi.p?.salle?.monde !== id) multi.quitter();
   const reelle = mondeReel(id);
   if (!reelle) return installerMonde(genererMonde(graine, id, nom), opts);
   // Carte réelle : ses tuiles arrivent par le réseau ; en cas d'échec, on reste sur le monde en cours.
@@ -1972,6 +2057,7 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
   else placerDepart(departTour ?? undefined);
 
   reglerCirculation(traficActif instanceof TraficCircuit ? circulationCircuit : circulation);
+  if (multi.actif) { for (const c of multi.p!.aTerre) briserAussi(c); $("depannage").hidden = true; ambianceMulti(multi.p!.salle!, true); mettrePause(false); }
   // Aller au circuit ou en revenir : le véhicule arrive comme il est parti.
   if (!sejour) demiPlein();
   const facture = sejour ? "" : replacer(v);
@@ -2012,7 +2098,7 @@ function allerAuCircuit() {
     }, i === 0);
   }), retourJeu);
 }
-const DIRE_CIRCUITS: Record<string, string> = { "reel-eifel": "20,8 km, relief et forêt", "reel-vermandois": "2,4 km, plat et rapide à apprendre", "reel-tardenois": "3,3 km, vallonné" };
+const DIRE_CIRCUITS: Record<string, string> = { "reel-eifel": "20,8 km, relief et forêt", "reel-vermandois": "2,4 km, plat et rapide à apprendre", "reel-tardenois": "3,3 km, vallonné", "reel-vesle": "8,3 km, très rapide, deux épingles" };
 function choisirCouverture(nom: string, puis: (c: Couverture) => void, retour: () => void) {
   const prix = prixActif();
   vueDepannage("Assurance de la journée", `${nom} : l'assurance de la route ne vaut pas sur un circuit`, LISTE_COUVERTURES.map((c) => {
@@ -2071,7 +2157,7 @@ function prendreKart(fiche = KART_LOCATION) { if (prendreService(fiche.id, (f) =
 function reglerKarts() {
   if (!(traficActif instanceof TraficKarts)) return;
   courseKart = null; Object.assign(traficActif, { attente: false, allure: reglageKarts.allure, conduite: reglageKarts.conduite, adherence: aides.adherence, livreeJoueur: reglageKarts.livree });
-  usagers.forEach((m) => m && retirerModele(m.racine)); usagers = []; provisoires.vider(); frolements.vider(); traficActif.regler(reglageKarts.nombre, v.x, v.z); syncUsagers(); garder();
+  usagers.forEach((m) => m && retirerModele(m.racine)); usagers = []; provisoires.vider(); frolements.vider(); traficActif.regler(multi.actif ? 0 : reglageKarts.nombre, v.x, v.z); syncUsagers(); garder();
 }
 /** Départ arrêté : le joueur part en fond de grille. */
 function lancerCourse(tours: number) {
@@ -2143,6 +2229,7 @@ function chargerMondeMemo(m: MondeMemo) {
 }
 
 function activerPiste() {
+  multi.quitter();
   annulerChargement();
   if (carteActive.estPiste && mondePose) return dire("Vous êtes déjà sur la piste d'essai");
   mondePose = true;
@@ -2284,7 +2371,7 @@ function montrerJaugeWheeling() {
 }
 /** Le message suit la mini-carte, dont la taille et la place changent avec l'écran, la vue et le nombre de lignes dessous. */
 /** Commandes et panneaux affichés par-dessus la route, en pixels de la toile. Relevé quatre fois par seconde seulement : mesurer la page coûte. */
-const SURIMPRESSION = "#retro-cadre, #tactile button, #tactile .curseur-dir, #tactile .curseur-gaz, #energie, #voyants, #epreuve-hud, #jauge-wheeling, #charge, body > #btn-menu, body > #btn-plein, body > #btn-livraisons, body > #btn-garage";
+const SURIMPRESSION = "#multi-hud, #retro-cadre, #tactile button, #tactile .curseur-dir, #tactile .curseur-gaz, #energie, #voyants, #epreuve-hud, #jauge-wheeling, #charge, body > #btn-menu, body > #btn-plein, body > #btn-livraisons, body > #btn-garage";
 /** Rétroviseur virtuel à l'écran : en conduite seulement. */
 const retroVoulu = () => retros.virtuel && style !== "fluide" && !pause && !camera.libre && !camera.cible && !carteOuverte && !panneauOuvert();
 /** Vue de l'arrière, si un rétroviseur la montre. */
@@ -2328,10 +2415,13 @@ function releverSurimpression(t: number) {
   const w = defi.offsetWidth;
   placeDefi = placerZone([(innerWidth - w) / 2, 62, 8].map((x) => ({ x, y: haut, w, h: defi.offsetHeight })), occupesSauf("epreuve-hud", "degats", "charge"), ecranLibre());
   defi.style.top = `${Math.round(h.top + placeDefi.y)}px`; defi.style.left = `${Math.round(h.left + placeDefi.x + w / 2)}px`;
+  // Le relevé date d'avant ce déplacement : les messages s'écartent de la nouvelle place, pas de l'ancienne.
+  const releveDefi = hud.occupes.find((o) => o.id === "epreuve-hud"); if (releveDefi) Object.assign(releveDefi, placeDefi);
   }
   if (carteCharge.hidden) { placeCharge = null; return; }
   const lc = carteCharge.offsetWidth; placeCharge = placerZone([(innerWidth - lc) / 2, innerWidth * 0.56 - lc / 2, innerWidth - lc - 12, 8].map((x) => ({ x, y: haut, w: lc, h: carteCharge.offsetHeight })), occupesSauf("charge"), ecranLibre(), placeCharge);
   carteCharge.style.top = `${Math.round(h.top + placeCharge.y)}px`; carteCharge.style.left = `${Math.round(h.left + placeCharge.x)}px`;
+  const releveCharge = hud.occupes.find((o) => o.id === "charge"); if (releveCharge) Object.assign(releveCharge, placeCharge);
 }
 function placerMessage() {
   const h = $("hud").getBoundingClientRect(), z = hud.zoneMinimap, m = $("message"); if (!z.h) return;
@@ -2345,15 +2435,33 @@ function placerMessage() {
   m.classList.toggle("serre", camera.interieure || innerHeight < 560 || innerWidth < 620);
   if (!m.offsetHeight || !m.textContent) return;
   // Sous les voyants, sinon à leur droite, sinon à côté de la mini-carte : jamais sur une commande ni sur les dégâts.
-  const w = m.offsetWidth, mh = m.offsetHeight, x0 = z.x, bas = y - h.top, cote = vus.hidden ? 0 : vus.offsetWidth + 8;
-  placeMessage = placerZone([[x0, bas + (vus.hidden ? 0 : vus.offsetHeight + 6)], [x0 + cote, bas], [x0 + z.w + 8, z.y], [(innerWidth - w) / 2, 60], [innerWidth * 0.55, 60]].map(([x, y]) => ({ x, y, w, h: mh })), occupesSauf(), ecranLibre(), placeMessage);
+  const x0 = z.x, bas = y - h.top, cote = vus.hidden ? 0 : vus.offsetWidth + 8, pris = occupesSauf();
+  const ranger = (largeur: string) => {
+    m.style.maxWidth = largeur;
+    const w = m.offsetWidth, mh = m.offsetHeight;
+    return placerZone([[x0, bas + (vus.hidden ? 0 : vus.offsetHeight + 6)], [x0 + cote, bas], [x0 + z.w + 8, z.y], [(innerWidth - w) / 2, 60], [innerWidth * 0.55, 60]].map(([x, y]) => ({ x, y, w, h: mh })), pris, ecranLibre(), placeMessage);
+  };
+  // Pas de place à la largeur habituelle : un cartouche plus large est aussi moins haut, et se glisse là où l'autre ne tenait pas.
+  const libre = (q: Zone) => !pris.some((o) => chevauche(q, o, 3));
+  let q = ranger(m.style.maxWidth);
+  if (!libre(q)) for (const largeur of ["", "150px", "180px", "220px"]) if (libre(q = ranger(largeur))) break;
+  if (!libre(q)) q = ranger("");
+  placeMessage = q;
   m.style.left = `${Math.round(h.left + placeMessage.x)}px`; m.style.top = `${Math.round(h.top + placeMessage.y)}px`;
 }
 function dire(t: string, duree = 1.8, temoin?: Temoin, niveau?: Niveau) {
   const m = $("message");
-  ecrireMessage(m, t, temoin, niveau); placerMessage();
+  ecrireMessage(m, t, temoin, niveau); m.style.maxWidth = ""; placerMessage();
   m.classList.add("vu");
   finMessage = performance.now() + duree * 1000;
+  resteMessage = 0;
+}
+/** Un message de conduite attend la fermeture de la grande carte : il couvrirait ses boutons. Ceux qui répondent à un appui sur la carte passent en bas (style.css). */
+let resteMessage = 0;
+function suspendreMessage(suspendre: boolean) {
+  const m = $("message"), t = performance.now();
+  if (suspendre && finMessage > t) { resteMessage = finMessage - t; finMessage = 0; m.classList.remove("vu"); }
+  else if (!suspendre && resteMessage) { finMessage = t + resteMessage; resteMessage = 0; m.classList.add("vu"); placerMessage(); }
 }
 
 /** Appel à reprendre le volant : il s'efface dès que le conducteur répond, sans attendre la fin de sa durée. */
@@ -2368,12 +2476,14 @@ function basculerGrandeCarte(ouvrir?: boolean) {
   carteOuverte = ouvrir ?? !carteOuverte;
   $("grande-carte").hidden = !carteOuverte;
   if (carteOuverte) {
+    suspendreMessage(true);
     $("carte-titre").textContent = decouverte && !carteActive.estPiste && !carteActive.circuit ? `${carteActive.nom} — ${Math.round(decouverte.part * 100)} % des routes découvertes` : carteActive.nom;
     adapterCalques(); fermerLieux(); $("carte-direct").textContent = carteActive.circuit ? "Stands" : v.genre === "moto" ? "Garage moto le plus proche" : "Garage BD le plus proche"; $("carte-direct").hidden = epreuve !== null || !garageDirect(carteActive, v.genre, v.x, v.z);
-    const b = $("carte-circuit"); b.hidden = epreuve !== null || enService() || (!carteActive.circuit && carteActive.id !== MONDES_PRETS[0].id); b.textContent = carteActive.circuit ? "Rentrer sur l'île" : "Aller au circuit"; b.classList.toggle("vers-circuit", !carteActive.circuit);
+    const b = $("carte-circuit"); b.hidden = epreuve !== null || enService() || (!carteActive.circuit && carteActive.id !== MONDES_PRETS[0].id); b.textContent = carteActive.circuit ? "Rentrer sur l'île" : "Aller au circuit"; b.classList.toggle("vers-circuit", !carteActive.circuit); $("carte-temps").hidden = !carteActive.circuit;
     rendreLegende(); dessinerCarte();
   } else {
     teleporterDepuisCarte = null;
+    suspendreMessage(false);
   }
 }
 
@@ -2381,7 +2491,7 @@ function basculerGrandeCarte(ouvrir?: boolean) {
 let carteTeleporte = true;
 const teleportationPermise = () => mode === "bac" || sejour !== null || carteActive.estPiste;
 function dessinerCarte() {
-  teleporterDepuisCarte = dessinerGrandeCarte($("canvas-grande-carte") as HTMLCanvasElement, carteActive, v, tousUsagers, traceMonde, enService() ? enMission() : livraisons.actives, itineraire, decouverte, repere, police.zones);
+  teleporterDepuisCarte = dessinerGrandeCarte($("canvas-grande-carte") as HTMLCanvasElement, carteActive, v, multi.actif ? pointsMulti() : tousUsagers, traceMonde, enService() ? enMission() : livraisons.actives, itineraire, decouverte, repere, police.zones);
   const tele = teleportationPermise() && carteTeleporte;
   $("carte-aide").textContent = tele ? "Appui : se téléporter • molette ou pincement : agrandir" : repere ? "Glissez le repère pour le déplacer, touchez-le pour l'effacer" : "Appui : poser un repère, le GPS y mène • molette ou pincement : agrandir";
   $("carte-effacer").hidden = !repere;
@@ -2407,6 +2517,9 @@ function rendreLegende() {
 const lieuxConnus = () => [...carteActive.stations, ...(carteActive.bornes ?? []), ...carteActive.garages, ...(carteActive.concessions ?? []), ...(carteActive.parcs ?? []), ...carteActive.relais, ...carteActive.lieux, ...carteActive.departs];
 const repereEn = (x: number, z: number) => poserRepere(x, z, rayonCarte($("canvas-grande-carte") as HTMLCanvasElement, 16), lieuxConnus(), (a, b) => carteActive.recaler(a, b));
 surDeplacementRepere((x, z) => changerRepere(repereEn(x, z)));
+$("carte-temps").onclick = () => { basculerGrandeCarte(false); montrerTemps({ circuit: carteActive.id }, () => { $("depannage").hidden = true; }); };
+$("ouvrir-multi").onclick = () => ouvrirMulti();
+$("ouvrir-temps").onclick = () => { $("menu").hidden = true; montrerTemps({}, () => { $("depannage").hidden = true; $("menu").hidden = false; menu(); }); };
 $("carte-circuit").onclick = () => { if (carteActive.circuit) rentrerSurIle(); else allerAuCircuit(); };
 $("carte-effacer").onclick = () => changerRepere(null);
 $("carte-clic").onclick = () => { carteTeleporte = !carteTeleporte; dessinerCarte(); };
@@ -2414,7 +2527,7 @@ $("carte-clic").onclick = () => { carteTeleporte = !carteTeleporte; dessinerCart
 /** Se téléporter avec un colis ou un client à bord livrerait la mission sans rouler. */
 /** La police est aux trousses du joueur : garages, stations, bornes, concessions, logements et missions attendent. */
 const traque = () => police.patrouille.engagee;
-const direTraque = () => dire("Pas pendant une poursuite : semez la police ou arrêtez-vous", 2.4);
+const direTraque = () => dire(parForce("Pas pendant une poursuite : semez la police ou arrêtez-vous"), 2.4);
 let refusDit = false;
 /** Arrêté devant un service pendant une poursuite : on dit une fois pourquoi rien ne s'ouvre. */
 function suivreRefus() {
@@ -3588,7 +3701,10 @@ function ouvrirCampagne() {
     b.type = "button"; n.textContent = DIFFICULTES[d].nom; s.textContent = euros(DIFFICULTES[d].somme); t.textContent = DIFFICULTES[d].dire;
     b.dataset.difficulte = d; b.append(n, s, t); b.onclick = () => commencer(d);
     return b;
-  }));
+  }), (() => {
+    const b = document.createElement("button"); b.type = "button"; b.id = "campagne-bac"; b.append(balise("span", "Bac à sable"), balise("strong", "Tout débloqué"), balise("small", "Tous les véhicules, tous les circuits, rien à payer."));
+    b.onclick = () => { $("campagne").hidden = true; changerMode("bac"); menu(); }; return b;
+  })());
 }
 function commencer(d: Difficulte) {
   const somme = sommeDepart(d); if (somme === null) return;
@@ -3596,7 +3712,7 @@ function commencer(d: Difficulte) {
     campagneAConfirmer = `${d}:${somme}`;
     // Le choix en attente se voit : bouton bleu, et la consigne sur le bouton même.
     const libre = d === "libre", envoi = $("campagne-form").querySelector("button")!; envoi.setAttribute("aria-pressed", String(libre)); envoi.textContent = libre ? "Confirmer" : "Commencer";
-    for (const b of $("campagne-budgets").children as HTMLCollectionOf<HTMLElement>) { const ici = b.dataset.difficulte === d; b.setAttribute("aria-pressed", String(ici)); b.querySelector("small")!.textContent = ici ? "Choisi. Touchez encore pour commencer : la carrière en cours sera effacée." : DIFFICULTES[b.dataset.difficulte as Difficulte].dire; }
+    for (const b of $("campagne-budgets").querySelectorAll<HTMLElement>("[data-difficulte]")) { const ici = b.dataset.difficulte === d; b.setAttribute("aria-pressed", String(ici)); b.querySelector("small")!.textContent = ici ? "Choisi. Touchez encore pour commencer : la carrière en cours sera effacée." : DIFFICULTES[b.dataset.difficulte as Difficulte].dire; }
     $("campagne-info").textContent = `La carrière en cours sera effacée. Touchez encore pour repartir avec ${euros(somme)}.`;
     return;
   }
@@ -3637,16 +3753,15 @@ $("as-retour").onclick = () => allerEtape(Math.max(0, etapeAssistant - 1));
 $("as-passer").onclick = finirAssistant;
 $("campagne-form").onsubmit = (e) => { e.preventDefault(); commencer("libre"); };
 $("campagne-somme").oninput = () => { // les cartes montrent la somme avec laquelle on partira vraiment
-  const c = $("campagne-somme") as HTMLInputElement; sommeLibre = c.value !== ""; for (const b of $("campagne-budgets").children as HTMLCollectionOf<HTMLElement>) b.querySelector("strong")!.textContent = euros(sommeLibre && c.checkValidity() ? Math.round(c.valueAsNumber) : DIFFICULTES[b.dataset.difficulte as Difficulte].somme);
+  const c = $("campagne-somme") as HTMLInputElement; sommeLibre = c.value !== ""; for (const b of $("campagne-budgets").querySelectorAll<HTMLElement>("[data-difficulte]")) b.querySelector("strong")!.textContent = euros(sommeLibre && c.checkValidity() ? Math.round(c.valueAsNumber) : DIFFICULTES[b.dataset.difficulte as Difficulte].somme);
 };
 $("campagne-annuler").onclick = () => { $("campagne").hidden = true; };
 $("campagne-fichier").onclick = () => $("ouvrir-fichier").click();
-$("campagne-bac").onclick = () => { $("campagne").hidden = true; changerMode("bac"); menu(); };
 
 // --- Onglets
 const ONGLETS = { jouer: "Jouer", monde: "Monde", conduite: "Conduite", partie: "Partie", image: "Image et son", commandes: "Commandes", aide: "Aide" } as const;
 type Onglet = keyof typeof ONGLETS;
-let onglet: Onglet = lus.onglet in ONGLETS ? lus.onglet : "jouer";
+let onglet: Onglet = Object.hasOwn(ONGLETS, lus.onglet) ? lus.onglet : "jouer";
 /** Pendant une épreuve, le véhicule, le monde et la partie sont fixés. */
 const ongletsVisibles = () => (Object.keys(ONGLETS) as Onglet[]).filter((o) => !epreuve || !["jouer", "monde", "partie"].includes(o));
 function changerOnglet(o: Onglet) {
@@ -3692,6 +3807,7 @@ const MODES: Record<Mode, [string, string]> = {
 };
 function changerMode(m: Mode) {
   if (m === mode) return;
+  multi.quitter();
   if (sejour) reprendreGrandeCarte();
   solderPolice(); finirService(); noterDegats();
   rapatrier(); sauverPositionCourante(); sauverDecouverte();
@@ -3721,6 +3837,7 @@ let balisesEpreuve: MissionLivraison[] = [], prochainAffichage = 0;
 let suiviPiste: SuiviPiste | null = null, horsDit = false;
 /** `donnees` : carte du circuit déjà téléchargée ; sans elle, elle arrive d'abord et rien d'autre ne change. */
 function lancerEpreuve(s: Scenario, donnees?: DonneesMonde) {
+  multi.quitter();
   if (!epreuve && teleportationBloquee()) return;
   if (s.piste && carteActive.id !== s.piste.monde && !donnees) { $("epreuve-fin").hidden = true; chargerCircuit(s.piste.monde, (d) => lancerEpreuve(s, d)); return; }
   reclamerCircuit(Infinity); solderPolice(); finirService();
@@ -3753,7 +3870,7 @@ function lancerEpreuve(s: Scenario, donnees?: DonneesMonde) {
   v.carburant = v.capaciteReservoir * (s.carburant ?? 1);
   v.masseCargaison = s.charge ?? 0;
   itineraire = it; cibleGuide = ""; prochainAffichage = 0;
-  balisesEpreuve = b ? [{ id: `epreuve-${s.id}`, titre: s.nom, taille: "S", poidsKg: 0, emplacements: 0, fragile: false, passagers: 0, depart: { ...carteActive.relais[0] }, arrivee: { ...carteActive.relais[0], id: s.vers ?? "arrivee", nom: b.nom, x: b.x, z: b.z }, distanceM: s.piste?.longueur ?? it?.longueur ?? 0, recompenseBase: 0, statut: "en_cours", integrite: 100 } as unknown as MissionLivraison] : [];
+  balisesEpreuve = b ? [{ id: `epreuve-${s.id}`, titre: s.nom, taille: "S", poidsKg: 0, emplacements: 0, fragile: false, passagers: 0, depart: { ...carteActive.relais[0] }, arrivee: { ...carteActive.relais[0], id: s.vers ?? "arrivee", nom: b.nom, x: b.x, z: b.z }, distanceM: s.piste?.longueur ?? it?.longueur ?? 0, recompenseBase: 0, statut: "en_cours", integrite: 100, balise: true } as unknown as MissionLivraison] : [];
   frolements.vider();
   mettrePause(false);
   dire(s.but, 4.5);
@@ -4099,7 +4216,7 @@ function menu() {
   $("image-origine").replaceChildren(...(resolution > 0 || Object.keys(graphismes).length ? [bouton("Remettre les réglages conseillés", false, () => { graphismes = {}; resolution = 0; changerStyle(style, styleAuto, true); menu(); })] : []));
   $("ombres").replaceChildren(bouton("Près du véhicule", !moyens.ombresLoin, () => personnaliser({ ombresLoin: false })), bouton("Tout le décor proche", moyens.ombresLoin, () => personnaliser({ ombresLoin: true })));
   $("perso-note").textContent = perso ? `Personnalisé à partir de ${STYLES[style]}. Un préréglage remet tout à sa place.` : "Chaque préréglage place les curseurs ; déplacez-les ensuite à votre goût.";
-  const fixer = (p: boolean) => { averses = averses && mode === "bac"; if (meteo.averse) meteo.arreter(); pluie(p); garder(); };
+  const fixer = (p: boolean) => { if (multi.actif) { if (!multi.estHote) { dire("L'hôte de la partie choisit l'heure et la météo", 3); return; } voulue = changementVoulu = p; changementVoulu = true; mouillerRoute(p); partagerAmbiance(); return; } averses = averses && mode === "bac"; if (meteo.averse) meteo.arreter(); pluie(p); garder(); };
   const pl = $("pluie-part") as HTMLInputElement, direPluie = () => { $("pluie-val").textContent = partPluie <= 0 ? "Jamais" : partPluie >= 1 ? "Toujours" : `${Math.round(partPluie * 100)} % du temps`; };
   $("pluie-reglage").hidden = mode !== "carriere" || !averses; pl.value = String(Math.round(partPluie * 100)); direPluie();
   pl.oninput = () => { partPluie = pl.valueAsNumber / 100; direPluie(); }; pl.onchange = () => { meteo.regler(partPluie); if (partPluie <= 0) finirAverse(); garder(); menu(); };
@@ -4396,6 +4513,41 @@ function planTour(): PlanCircuit {
   const c = carteActive.circuit; if (!c) return { id: carteActive.id, longueur: LONGUEUR, ligne: PISTE[8].s, secteurs: [PISTE[8].s + LONGUEUR / 3, PISTE[8].s + (LONGUEUR * 2) / 3] };
   const longueur = c.points.points.length * c.points.pas; return enTouriste() ? planTouriste(carteActive.id, longueur, c.secteurs, PONT_CHRONO, PORTIQUE_CHRONO) : { id: carteActive.id, longueur, ligne: c.ligne, secteurs: c.secteurs };
 }
+/** Nom d'un circuit chronométré, tour touriste compris ; vide pour une carte qui n'existe plus. */
+function nomCircuit(id: string): string {
+  if (id === "piste") return "Piste d'essai";
+  const [monde, touriste] = [id.replace("/touriste", ""), id.endsWith("/touriste")], n = mondeReel(monde)?.nom; return n ? touriste ? `${n}, tour touriste` : n : "";
+}
+/** Meilleur temps de chaque véhicule sur chaque circuit, avec filtres. La partie et le bac à sable gardent chacun les leurs. */
+function montrerTemps(f: FiltreTours, fermer: () => void) {
+  const cle = CLE_CHRONOS + suffixe(), tous = listerTours(stockage, {}, cle).filter((t) => nomCircuit(t.circuit)), boite = document.createElement("div"); boite.className = "temps-circuit";
+  const nomVehicule = (q: string) => { const [g, id] = q.split("/"); return (g === "moto" ? motoParId(id) : voitureParId(id)).nom; }, unique = (l: string[]) => [...new Set(l)];
+  if (f.circuit && !tous.some((t) => t.circuit === f.circuit)) f.circuit = tous.find((t) => t.circuit === `${f.circuit}/touriste`)?.circuit;
+  const rendre = () => {
+    if (f.vehicule && f.genre && !f.vehicule.startsWith(`${f.genre}/`)) f.vehicule = undefined;
+    const choix = (nom: string, valeur: string | undefined, options: [string, string][], poser: (x: string | undefined) => void) => {
+      const l = document.createElement("label"), s = document.createElement("select"); l.append(balise("span", nom), s);
+      for (const [x, texte] of options) { const o = document.createElement("option"); o.value = x; o.textContent = texte; s.append(o); }
+      s.value = valeur ?? ""; s.onchange = () => { poser(s.value || undefined); rendre(); }; return l;
+    };
+    const filtres = document.createElement("div"); filtres.className = "temps-filtres";
+    filtres.append(
+      choix("Circuit", f.circuit, [["", "Tous les circuits"], ...unique(tous.map((t) => t.circuit)).map((c) => [c, nomCircuit(c)] as [string, string])], (x) => { f.circuit = x; }),
+      choix("Type", f.genre, [["", "Tous"], ["voiture", "Voitures"], ["moto", "Motos"]], (x) => { f.genre = x; }),
+      choix("Véhicule", f.vehicule, [["", "Tous les véhicules"], ...unique(tous.filter((t) => !f.genre || t.vehicule.startsWith(`${f.genre}/`)).map((t) => t.vehicule)).map((q) => [q, nomVehicule(q)] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]))], (x) => { f.vehicule = x; }),
+      choix("Classement", f.tri ?? "temps", [["temps", "Du plus rapide"], ["date", "Du plus récent"]], (x) => { f.tri = x as FiltreTours["tri"]; }));
+    const l = listerTours(stockage, f, cle).filter((t) => nomCircuit(t.circuit)), premier: Record<string, number> = {}; for (const t of l) premier[t.circuit] = Math.min(premier[t.circuit] ?? Infinity, t.temps);
+    const liste = document.createElement("ol"); let groupe = "", rang = 0;
+    for (const t of l) {
+      if (f.tri !== "date" && t.circuit !== groupe) { groupe = t.circuit; rang = 0; const h = balise("li", nomCircuit(groupe)); h.className = "temps-titre"; liste.append(h); }
+      const li = document.createElement("li"), ecart = (t.temps - premier[t.circuit]) / 1000, detail = t.secteurs.map((x, i) => `S${i + 1} ${tempsTexte((x - (t.secteurs[i - 1] ?? 0)) / 1000, 2)}`).join("  ");
+      li.append(balise("b", f.tri === "date" ? "" : String(++rang)), balise("strong", nomVehicule(t.vehicule)), balise("em", tempsTexte(t.temps / 1000, 2)), balise("small", [f.tri === "date" ? nomCircuit(t.circuit) : "", detail].filter(Boolean).join(" • ")), balise("small", [ecart > 0 ? ecartTexte(ecart) : "", t.date ? new Date(`${t.date}T12:00`).toLocaleDateString("fr-FR") : ""].filter(Boolean).join(" • ")));
+      liste.append(li);
+    }
+    boite.replaceChildren(filtres, l.length ? liste : balise("p", tous.length ? "Aucun temps avec ces filtres." : "Aucun temps pour l'instant : bouclez un tour valable sur un circuit ou sur la piste d'essai."));
+  };
+  rendre(); vueDepannage("Meilleurs temps", "Le meilleur tour de chaque véhicule, circuit par circuit", [boite], fermer);
+}
 /** Chrono de la carte en cours, réglé sur le véhicule en main ; null hors circuit et pendant une épreuve. */
 function chronoActif(): ChronoCircuit | null {
   const c = carteActive.circuit; if (epreuve || (!c && !carteActive.estPiste)) return null;
@@ -4413,7 +4565,7 @@ function chronometrer(dt: number) {
     else if (e.genre === "secteur") dire(`Secteur ${e.rang} : ${tempsTexte(e.temps)}${e.ecart === null ? "" : `  (${ecartTexte(e.ecart)})`}`, 2.4);
     else if (e.genre === "nul") dire(`Tour non valable : ${MOTIFS[e.raison]}`, 2.4);
     else if (!e.tour) dire(`Tour non valable (${tempsTexte(e.temps)})`, 3);
-    else { if (!epreuve && !garageStore.illimite) garageStore.carriere.tours = (garageStore.carriere.tours ?? 0) + 1; if (e.record) rangerTour(stockage, e.tour, CLE_CHRONOS + suffixe()); dire(`Tour en ${tempsTexte(e.temps, 2)}${e.record ? `, meilleur tour${carteActive.estPiste ? plus(gagner(500)) : ""}` : ""}${e.ecart === null ? "" : `  (${ecartTexte(e.ecart)})`}`, 5); }
+    else { if (!epreuve && !garageStore.illimite) garageStore.carriere.tours = (garageStore.carriere.tours ?? 0) + 1; multi.p?.annoncerTour(e.temps, true); if (e.record) rangerTour(stockage, e.tour, CLE_CHRONOS + suffixe()); dire(`Tour en ${tempsTexte(e.temps, 2)}${e.record ? `, meilleur tour${carteActive.estPiste ? plus(gagner(500)) : ""}` : ""}${e.ecart === null ? "" : `  (${ecartTexte(e.ecart)})`}`, 5); }
   }
   if (c && enTouriste()) { const fin = s > PORTIQUE_CHRONO + 480 && s < PEAGE.s - 200; if (fin && !sortieAnnoncee) dire("Fin de tour : ralentissez. Piste barrée : parking à droite, puis le péage pour un autre tour", 5); sortieAnnoncee = fin; }
 }
@@ -4609,7 +4761,7 @@ function avancer(dt: number) {
   // Contrôle de police : freiné jusqu'au départ des agents ; accélérer franchement, c'est s'enfuir.
   if (police.patrouille.retient && cmd.gaz < 0.3 && v.vitesse < 1.5) cmd = v === moto ? { ...cmd, gaz: 0, freinAvant: 1, freinArriere: 1 } : { ...cmd, gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 1 };
   // Bref ralenti sur choc violent
-  const echelleTemps = performance.now() < ralentiFin ? 0.35 : 1;
+  const echelleTemps = performance.now() < ralentiFin && !multi.actif ? 0.35 : 1;
   const dte = dt * echelleTemps;
   suivreBoite();
   temps += dte;
@@ -4631,6 +4783,7 @@ function avancer(dt: number) {
   const vxLibre = v.u * Math.sin(v.cap) + v.v * Math.cos(v.cap), vzLibre = -v.u * Math.cos(v.cap) + v.v * Math.sin(v.cap);
   const tombait = v.chute;
   suivreGibier(dte); suivrePolice(dte);
+  multi.debut(dernier);
   while (reste >= PAS) {
     v.pas(noyade < 0 ? cmd : NOYE, lireVu); reste -= PAS;
     if (noyade >= 0) baigner(PAS);
@@ -4696,7 +4849,7 @@ function avancer(dt: number) {
           if (vnJ >= SEUIL_ORGANES) dernierOrgane = temps;
           if (casse) dire(`Choc : ${nomElement(casse, v.electrique, sansEmbrayage(v.fiche))} à faire contrôler`, 3);
         }
-        epreuve?.choc(info.vn);
+        epreuve?.choc(info.vn); if (vnJ > SEUIL_TOLE * 0.7) multi.p?.annoncerBosse({ x: xLoc, z: zLoc, nx: nxLoc, nz: nzLoc, force: enfoncementChoc(SEUIL_TOLE + 0.2 + vnJ), vn: vnJ });
         secours.choc(info.vn); bus.choc(info.vn);
         const alertesColis = epreuve || enService() ? [] : livraisons.subirChocCargaison(info.vn);
         if (alertesColis.length > 0) dire(alertesColis[0], 2.0);
@@ -4817,8 +4970,8 @@ function avancer(dt: number) {
       if (choqueBete) { vnBete = choqueBete.degats; surImpact({ px: choqueBete.px, pz: choqueBete.pz, nx: choqueBete.nx, nz: choqueBete.nz, vn: choqueBete.degats, nom: choqueBete.esp === "biche" ? "une biche" : "un sanglier" }, choqueBete); }
       poserEpaves(tousUsagers, solVu, v.x, v.z);
       const flic = police.mobile; let flicTouche = false;
-      const barrages = police.barrages.autos.map((a) => a.corps);
-      let vn = chocs(v, { usagers: flic || barrages.length ? [...tousUsagers, ...barrages, ...(flic ? [flic] : [])] : tousUsagers, liberer: (o) => { if (o !== flic && !police.liberer(o)) libererUsager(o); }, temoigner: (o) => { if (o === flic) flicTouche = true; temoignerChoc(o); } }, (x, z) => police.autour(carteActive.autour(x, z), x, z), surImpact, faucherMobilier, (o, c, vn) => blesserUsager(tousUsagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn), (vt, nom, forme, c, u) => {
+      const barrages = police.barrages.autos.map((a) => a.corps), autres = multi.corps(reste); let choque: InfoImpact | null = null;
+      let vn = chocs(v, { usagers: autres.length ? [...tousUsagers, ...autres] : flic || barrages.length ? [...tousUsagers, ...barrages, ...(flic ? [flic] : [])] : tousUsagers, liberer: (o) => { if (o !== flic && !autres.includes(o) && !police.liberer(o)) libererUsager(o); }, temoigner: (o) => { if (autres.includes(o)) return; if (o === flic) flicTouche = true; temoignerChoc(o); } }, (x, z) => police.autour(carteActive.autour(x, z), x, z), autres.length ? (i) => { if (i.usager && autres.includes(i.usager)) choque = i; surImpact(i); } : surImpact, faucherMobilier, (o, c, vn) => blesserUsager(tousUsagers.indexOf(o), c.px, c.pz, c.nx, c.nz, vn), (vt, nom, forme, c, u) => {
         noterRayure(vt, nom, forme, c, u);
         if (vt > frottiVitesse) {
           frottiVitesse = vt;
@@ -4827,6 +4980,11 @@ function avancer(dt: number) {
         }
       });
       if (flicTouche) police.rendreCorps(vn);
+      if (multi.actif) {
+        multi.releve(reste, choque);
+        // Choc vu par un autre et que nous n'avions pas senti : le même effet, sur nous seulement.
+        for (const { j, c, vieux } of multi.chocsRecus()) { if (multi.estProtege || !j.distant) continue; if (!vieux) encaisser(v, c, j.distant.corps); surImpact({ px: c.px, pz: c.pz, nx: c.nx, nz: c.nz, vn: c.vn, nom: j.p?.nom ?? "un joueur", usager: j.distant.corps as unknown as Usager }); vn = Math.max(vn, c.vn); }
+      }
       vn = Math.max(vn, vnBete);
       if (vn > fort) fort = vn;
       surveillerSaut();
@@ -5024,9 +5182,10 @@ function image(t: number) {
   const ecoule = (t - dernier) / 1000;
   carteManque = exploration ? exploration.suivre(pause ? 0 : Math.min(Math.max(ecoule, 0), 0.05), ecoule) : false;
   suitesGlissement.shift()?.();
+  if (invitation && mondePose && !chargement) { const c = invitation; invitation = null; ouvrirMulti(c); }
   if (!degatsRepris && mondePose && !chargement) { degatsRepris = true; for (const w of [moto, voiture]) retrouverDegats(w); }
   const brut = (t - dernier) / 1000; dernier = t; ips += (1 / Math.max(brut, 1e-3) - ips) * 0.05;
-  const dt = Math.min(Math.max(brut, 0), 0.05);
+  const dt = Math.min(Math.max(brut, 0), multi.actif ? 0.2 : 0.05); // à plusieurs, une image lente ne doit pas retarder notre voiture sur l'heure commune
   pedales = entrees.commandes; avancer(dt); const cmd = pedales;
   const modele = v === moto ? modeleMoto : modeleVoiture;
   const freine = Math.max(cmd.freinAvant, cmd.freinArriere) > 0.05;
@@ -5071,10 +5230,12 @@ function image(t: number) {
   camera.devers = entrees.mobile.horizonFixe ? entrees.mobile.penche : 0;
   camera.suivre(v, modele.repereCaisse, dt, solVu);
   reglerChamp(); montrerCirculation();
+  multi.image(dt, reste, cmd, (monde.nuit > 0.15 ? DRAPEAUX.phares : 0) | (v.rapport < 0 ? DRAPEAUX.recul : 0), pause || carteOuverte || garageOuvert || livraisonsOuvertes || chargement || !$("depannage").hidden, camera.cam.position);
   animerPassants(pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("depannage").hidden ? 0 : dt);
   pos.set(v.x, v.y, v.z);
   vit.set(Math.sin(v.cap) * v.u, 0, -Math.cos(v.cap) * v.u);
-  if (modeHeure === "cycle" && !pause) {
+  if (multi.p?.salle && multi.phase === "partie") { heure = multi.heure(multi.p.salle); if (temps > prochainCiel || temps < prochainCiel - 1) { prochainCiel = temps + 0.25; monde.permettreNuit(true); monde.reglerHeure(heure); } }
+  else if (modeHeure === "cycle" && !pause) {
     const avant = heure; heure = avancerHeure(heure, dt, dureeCycle); if (heure < avant) changerJour(1);
     if (temps > prochainCiel || temps < prochainCiel - 1) { prochainCiel = temps + 0.25; monde.reglerHeure(heure); suivreAffluence(); }
   }
@@ -5109,7 +5270,7 @@ function image(t: number) {
       carte: carteActive, regulateur: regul, trajet: { moyenne: trajet.moyenne, autonomie: trajet.autonomie(v), batterie: trajet.surBatterie(v) }, kilometrage: epreuve || pret ? null : garageStore.carnet(v.genre, v.fiche.id).km, limite: epreuve || carteActive.estPiste ? null : limiteVue,
       itineraire,
       repere: epreuve ? null : repere,
-      usagers: tousUsagers, dangers: police.zones,
+      usagers: multi.actif ? pointsMulti() : tousUsagers, dangers: police.zones,
       tactileActif: entrees.mobile.actif,
       orientationMobile: entrees.mobile.orientationEffective, bande: entrees.mobile.bandeLibre(temps),
       acceleroActif: entrees.mobile.utiliseAccelero, carteTournante,
@@ -5125,6 +5286,7 @@ function image(t: number) {
     },
   );
   let voisin = 0, klaxon = 0;
+  for (const j of multi.p?.joueurs.values() ?? []) { const c = j.distant?.corps, d = c ? Math.hypot(c.x - v.x, c.z - v.z) : 99, p = Math.max(0, 1 - d / 45); if (c && j.distant!.etat) voisin = Math.max(voisin, p * p * (0.08 + Math.hypot(c.vx, c.vz) * 0.02)); }
   for (const o of tousUsagers) {
     const d = Math.hypot(o.x - v.x, o.z - v.z), p = Math.max(0, 1 - d / 45);
     voisin = Math.max(voisin, p * p * (0.08 + o.vit * 0.02));
@@ -5207,10 +5369,11 @@ if (import.meta.env.DEV) Object.assign(window, {
     aides, changerVehicule, selectionnerMoto, selectionnerVoiture, MOTOS, VOITURES,
     reglerCirculation, activerMonde, chargerMondeMemo, activerPiste, basculerGrandeCarte, basculerLivraisons, basculerGarage, memoire, livraisons, garageStore,
     get v() { return v; }, get regul() { return regul; }, autonome,
-    retros, retroviseurs, camera, arrivee, secours, bus, police, agir, teleporterA, lieuxSurCarte, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, changerJour, PISTE, projeter,
+    retros, retroviseurs, camera, arrivee, secours, bus, police, motards, agir, teleporterA, lieuxSurCarte, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, changerJour, PISTE, projeter,
     lireSol: (x: number, z: number) => lireVu(x, z),
     get repere() { return repere; },
     get tour() { return tour; }, recommencerTour, changerMode,
+    multi, ouvrirMulti,
     dire, hud, voyantsEssai: (l: Voyant[]) => { voyantsForces = l; },
     etat: () => ({ ips, msPhys, chrono: tour?.temps ?? 0, meilleur: (tour?.meilleur?.temps ?? 0) / 1000, pause, degats: degatsActifs() }),
   },

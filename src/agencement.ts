@@ -27,10 +27,26 @@ export function monter(z: Zone, occupes: Zone[], haut: number, marge = 4): Zone 
   return null;
 }
 
-/** Première place libre, chaque départ glissant vers le bas si besoin. La place actuelle est gardée tant qu'elle est libre ; à défaut de place, la moins gênante. */
+/** Place libre la plus proche de `z`, n'importe où à l'écran : contre un bord ou contre une zone occupée ; null si tout est pris. */
+export function auPlusPres(z: Zone, occupes: Zone[], ecran: { w: number; h: number }, marge = 4): Zone | null {
+  const X = [z.x, marge, ecran.w - z.w - marge], Y = [z.y, marge, ecran.h - z.h - marge], jeu = marge + 1e-6;
+  for (const o of occupes) { X.push(o.x + o.w + jeu, o.x - z.w - jeu); Y.push(o.y + o.h + jeu, o.y - z.h - jeu); }
+  let mieux: Zone | null = null, d = Infinity;
+  for (const x of X) {
+    if (x < marge || x + z.w > ecran.w - marge) continue;
+    for (const y of Y) {
+      const e = Math.hypot(x - z.x, y - z.y), q = { x, y, w: z.w, h: z.h };
+      if (e < d && y >= marge && y + z.h <= ecran.h - marge && !occupes.some((o) => chevauche(q, o, marge))) { mieux = q; d = e; }
+    }
+  }
+  return mieux;
+}
+
+/** Première place libre, chaque départ glissant vers le bas si besoin, sinon la plus proche du premier. La place actuelle est gardée tant qu'elle est libre ; à défaut de place, la moins gênante. */
 export function placer(departs: Zone[], occupes: Zone[], ecran: { w: number; h: number }, actuelle: Zone | null = null, marge = 4): Zone {
   if (actuelle && actuelle.w === departs[0].w && actuelle.h === departs[0].h && actuelle.x + actuelle.w <= ecran.w && actuelle.y + actuelle.h <= ecran.h && !occupes.some((o) => chevauche(actuelle, o, marge - 1))) return actuelle;
   for (const d of departs) { const z = descendre(d, occupes, ecran.h - marge, marge); if (z) return z; }
+  const ailleurs = auPlusPres(departs[0], occupes, ecran, marge); if (ailleurs) return ailleurs;
   const gene = (z: Zone) => occupes.reduce((s, o) => s + recouvrement(z, o), 0);
   return departs.reduce((m, d) => (gene(d) < gene(m) ? d : m));
 }

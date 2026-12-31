@@ -108,3 +108,12 @@ export function rangerTour(s: Stockage | null, t: TourRange, cle = CLE_CHRONOS):
   const avant = meilleurTour(s, t.circuit, t.vehicule, cle); if (avant && avant.temps <= t.temps) return false;
   const r = lire(s, cle); r[t.circuit] = { ...r[t.circuit], [t.vehicule]: t }; try { s?.setItem(cle, JSON.stringify(r)); return true; } catch { return false; }
 }
+
+export interface FiltreTours { circuit?: string; genre?: string; vehicule?: string; tri?: "temps" | "date" }
+/** Les meilleurs tours rangés, un par véhicule et par circuit : filtrés, puis du plus rapide au plus lent dans chaque circuit, ou du plus récent au plus ancien. */
+export function listerTours(s: Stockage | null, f: FiltreTours = {}, cle = CLE_CHRONOS): TourRange[] {
+  const l: TourRange[] = [], tout = lire(s, cle);
+  for (const c of Object.keys(tout)) { if (!tout[c] || typeof tout[c] !== "object") continue; for (const q of Object.keys(tout[c])) { const t = meilleurTour(s, c, q, cle); if (t) l.push({ ...t, circuit: c, vehicule: q, date: typeof t.date === "string" ? t.date : "" }); } }
+  return l.filter((t) => (!f.circuit || t.circuit === f.circuit) && (!f.genre || t.vehicule.startsWith(`${f.genre}/`)) && (!f.vehicule || t.vehicule === f.vehicule))
+    .sort((a, b) => f.tri === "date" ? b.date.localeCompare(a.date) || a.temps - b.temps : a.circuit.localeCompare(b.circuit) || a.temps - b.temps);
+}

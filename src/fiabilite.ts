@@ -6,7 +6,7 @@
 const FIABILITES: Record<"voiture" | "moto", Record<string, number>> = {
   voiture: {
     citadine: 0.8, coupe: 0.9, berline_l6: 0.85, muscle_v8: 0.95, rallye: 1.35, gt3rs: 0.65, supercar: 0.85, "4x4": 1.25, electrique: 1.15, puce: 0.82,
-    luciole: 1.28, libellule: 0.9, colibri: 1.05, mistral: 0.85, tarn7_15sw: 0.85, tarn7_15a: 0.85, zephyr_r: 0.82, altair: 0.95, chamois: 1.28, berlinette: 1.2, berlinette250: 1.05, braise: 1, clairiere: 1, grelot: 0.95, genette: 1.05, lucane: 1.1, mugur: 0.95, tison: 1, embrun: 1, dorade: 0.95, otarie: 1, comete: 1.08, iris: 0.95, esker: 0.92,
+    luciole: 1.28, libellule: 0.9, colibri: 1.05, mistral: 0.85, tarn7_15sw: 0.85, tarn7_15a: 0.85, zephyr_r: 0.82, altair: 0.95, chamois: 1.28, berlinette: 1.2, berlinette250: 1.05, berl2_252l: 1.05, berl2_252v: 1.05, berl2_292: 1.05, berl2_292v: 1.05, berl2_300v: 1.05, berl2_300: 1.05, berl2_300a: 1.05, berl2_300s: 1.05, berl2_300p: 1.05, berl2_300c: 1.05, berl2_300e: 1.05, berl2_345: 1.2, berl2_270k: 1.25, berl2_350k: 1.3, braise: 1, clairiere: 1, grelot: 0.95, genette: 1.05, lucane: 1.1, mugur: 0.95, tison: 1, embrun: 1, dorade: 0.95, otarie: 1, comete: 1.08, iris: 0.95, esker: 0.92,
     bronco68: 1.12, hachi: 0.92, groupeb: 1.3, brise: 0.72, brise_rf: 0.76, sorano2000: 0.84, riviera: 1.15, criquet: 1.1, onyx: 1.15, kitsune: 1.04, kitsune_370: 0.94, kitsune_240: 1.08,
     griffe19: 1.15, tarn1800: 1.05, tarn16s: 1, tarn28: 1.15, tarn32: 1.18, grenadine16: 1.2, isar23: 1.22, isar343: 1.38, kaminari: 0.88, godai34: 1.08,
     saetta: 1.5, raiden: 0.88, farallon: 0.96, farallon_a: 1.02, farallon_hr: 1.1, farallon_x: 1.06, farallon_c: 1.16, shizuku: 0.68, shizuku_r: 0.74, shizuku2: 0.65, shizuku3: 0.82, yamaneko: 0.78, kotori: 0.7, minato: 0.65, hayama: 0.68,
@@ -21,7 +21,7 @@ const FIABILITES: Record<"voiture" | "moto", Record<string, number>> = {
   moto: {
     mono125: 0.8, supermotard: 1.38, mono500: 0.93, roadster: 1.15, trail: 1.05, custom: 0.98, triple: 0.78, supersport600: 0.88, sportive: 1.12, r1_cp4: 0.89,
     panigale_v4: 1.18, gt: 0.68, electrique: 1.35, moineau: 0.84, grillon: 0.8, gerboise: 1.1, chacal: 1.25, hyper950: 1.12, martinet125: 1.18, colibri125: 1.45,
-    crecerelle250: 1.28, alouette350: 0.78, hirondelle: 0.92, butor500: 1.3, mainate: 0.95, rollier: 0.88, bonneville: 0.98, fleetway: 1, brightway: 1, mesange_mt: 0.65,
+    crecerelle250: 1.28, alouette350: 0.78, hirondelle: 0.92, butor500: 1.3, mainate: 0.95, rollier: 0.88, bonneville: 0.98, fleetway: 1, brightway: 1, mesange_mt: 0.65, mesange_mt18: 0.65,
     guepard: 0.92, chamois1200: 1.25, vagabonde: 1.05, merle: 1.18, autour: 1.05, epervier: 0.9, bourdon: 1.04, bouquetin: 0.65, mouflon: 1.15, coyote: 0.96,
     mammouth: 1.05, hibou: 1.22, libellule_400: 0.9, daytona: 1.08, gerfaut: 0.88, pelerin: 0.82, gypaete: 0.78, hobereau: 0.8, circaete: 0.82, aspic: 1.08,
     ouragan: 0.94, busard: 0.72, cigogne: 0.65, grue: 1.12, hayase700: 0.7, hayase900: 0.84, nobushi600: 0.8, guepier600: 0.7, fauvette650: 0.8, quatuor750: 0.88,

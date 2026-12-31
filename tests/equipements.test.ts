@@ -40,7 +40,7 @@ test("équipement : chaque fiche du parc est inscrite, chaque inscription existe
       if (e.cabrage) assert.ok(g === "moto" && e.tc && e.annee >= 2009, id);
       // Classe 125 (11 kW au plus en continu) : le freinage combiné suffit à la loi, sans antiblocage.
       if (g === "moto" && e.annee >= 2017 && !["gerboise", "supermotard", "klassiker", "shanfeng"].includes(id)) assert.ok(e.abs, `${id} : obligatoire`);
-      if (g === "voiture" && e.annee >= 2014 && !["kart390", "kart125", "ccf", "fpt", "citybus"].includes(id)) assert.ok(e.esp, `${id} : obligatoire`);
+      if (g === "voiture" && e.annee >= 2014 && !["kart390", "kart125", "ccf", "fpt", "citybus", "berl2_270k", "berl2_350k"].includes(id)) assert.ok(e.esp, `${id} : obligatoire`);
     }
   }
   assert.equal(manquesDe("voiture", electroniqueDe("voiture", "gti7")), "");

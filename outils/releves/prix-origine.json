@@ -35,7 +35,21 @@
   "libellule": 35060,
   "colibri": 23000,
   "zephyr_r": 55000,
-  "berlinette250": 54700,
+  "berlinette250": 58500,
+  "berl2_252l": 54700,
+  "berl2_252v": 58500,
+  "berl2_292": 66500,
+  "berl2_292v": 71600,
+  "berl2_300v": 69500,
+  "berl2_300": 71500,
+  "berl2_300a": 77000,
+  "berl2_300s": 79500,
+  "berl2_300p": 105000,
+  "berl2_300c": 106000,
+  "berl2_300e": 140000,
+  "berl2_345": 265000,
+  "berl2_270k": 120000,
+  "berl2_350k": 240000,
   "brise": 33000,
   "brise_rf": 35500,
   "kitsune_370": 37000,
@@ -129,6 +143,7 @@
   "moineau": 5200,
   "brightway": 16400,
   "etincelle": 13000,
-  "energica": 28900
+  "energica": 28900,
+  "mesange_mt18": 7099
  }
 }

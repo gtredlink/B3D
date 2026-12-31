@@ -51,8 +51,10 @@ test("échangeurs : quatre bretelles à sens unique, raccordées à l'autoroute 
 
 test("échangeurs : rien d'existant ne bouge, ni équipement, ni bâtiment, et les routes ne s'écartent qu'au ras des bretelles", () => {
   // `bord` suit la rive de la route, plus large là où une bretelle la longe : la station, elle, ne bouge pas.
-  const fixes = (l: typeof d.stations) => l.map(({ bord: _, ...s }) => s); assert.deepEqual(fixes(d.stations), fixes(nus.stations), "stations");
-  for (const k of ["garages", "concessions", "relais", "lieux", "departs", "batiments", "arbres"] as const) assert.deepEqual(d[k], nus[k], k);
+  // Les stations d'autoroute, elles, s'écartent sur leur aire (aires.test.ts).
+  const aires = new Set(d.aires!.map((a) => a.station)), fixes = (l: typeof d.stations) => l.filter((s) => !aires.has(s.id)).map(({ bord: _, ...s }) => s); assert.deepEqual(fixes(d.stations), fixes(nus.stations), "stations");
+  for (const k of ["garages", "concessions", "relais", "lieux", "departs", "batiments"] as const) assert.deepEqual(d[k], nus[k], k);
+  assert.deepEqual(d.arbres.slice(0, nus.arbres.length), nus.arbres, "arbres"); // ceux des aires viennent à la suite
   for (const [i, n] of nus.noeuds.entries()) assert.ok(n.x === d.noeuds[i].x && n.z === d.noeuds[i].z && n.nom.length > 0, n.nom);
   // Sept routes s'écartent un peu des bretelles, sur leurs derniers mètres seulement
   const ecartees = new Set<string>();
@@ -184,7 +186,7 @@ test("autoroutes : on ne passe jamais de 130 à 90 d'un coup, et une section lim
 });
 
 test("bretelles : la courbe se prend à 70 ou 50, l'insertion se prépare à 90", () => {
-  assert.equal(bretelles.filter((r) => r.acces).length, 36);
+  assert.equal(bretelles.filter((r) => r.acces && !r.aire).length, 36);
   for (const r of bretelles) {
     const l = limiteLegale(r)!, L = long(r); assert.ok(r.bretelle === "sortie" || r.acces ? l === 70 || l === 50 : l === 90, `${r.id} : ${l}`);
     // Les derniers mètres avant le giratoire et les premiers après lui se font au pas

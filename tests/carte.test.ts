@@ -174,7 +174,8 @@ test("routes : pente plafonnée par type de voie, déblais et remblais modérés
 
 test("carrefours : plateau commun plat (tracé, physique), bras écartés d'au moins 30°, giratoires cohérents", () => {
   for (const { nom, d, carte } of mondesPrets()) {
-    assert.equal(d.noeuds.length, d.id === "azur" ? 145 + MAILLAGE.noeuds.length + 115 + 15 /* bord de mer : 12 à Port-Mimosa, la Pointe des Pins, 2 sur la côte sauvage */ : 31);
+    assert.equal(d.noeuds.length, d.id === "azur" ? 145 + MAILLAGE.noeuds.length + 115 + 15 /* bord de mer : 12 à Port-Mimosa, la Pointe des Pins, 2 sur la côte sauvage */ + 30 /* huit aires : quatre nœuds de pleine voie chacune, deux changements de limite en moins */ : 31);
+    if (d.id === "azur") assert.equal(d.noeuds.filter((n) => !n.voie).length, 312, "carrefours");
     assert.ok(d.noeuds.filter((n) => n.giratoire).length >= 12, `${nom} : giratoires attendus`);
     for (const nd of d.noeuds) {
       if (nd.voie) continue; // pleine voie d'autoroute : ni plateau ni priorité, voir autoroutes.test.ts
@@ -418,7 +419,7 @@ test("marquages et panneaux : modulations françaises, rien dans les carrefours,
     assert.ok(T2.length > 3, `${q.id} : voie d'accès sans séparation`); assert.ok(T2.every((a) => T4.every((b) => a.s1 <= b.s0 + 0.01 || a.s0 >= b.s1 - 0.01)), `${q.id} : rive et séparation superposées`);
   }
   // 2×2 voies : T4 de 39 m tous les 52 m
-  const a1 = marquagesDeRoute(d.routes.find((q) => q.id === "a1-droite")!, d.noeuds).filter((m) => Math.abs(m.s1 - m.s0 - 39) < 1e-6);
+  const a1 = d.routes.filter((q) => q.id.split("~")[0] === "a1-droite").flatMap((q) => marquagesDeRoute(q, d.noeuds)).filter((m) => Math.abs(m.s1 - m.s0 - 39) < 1e-6);
   assert.ok(a1.length > 50, "tirets T4 sur l'A1");
 
   const pan = carte.decor!.panneaux;

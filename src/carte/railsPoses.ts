@@ -2,7 +2,7 @@
 import type { RailsPoses } from "./mondeProcedural.ts";
 
 export const RAILS_POSES: Record<string, RailsPoses> = {
-  azur: { empreinte: "657:3251483995", plages: {
+  azur: { empreinte: "695:2814337567", plages: {
     "a1-viaduc-o": [[62,67],[62,67]],
     "a1-viaduc-e": [[0,5],[0,5]],
     "liaison-canyon-col": [[],[3,10]],
@@ -135,5 +135,13 @@ export const RAILS_POSES: Record<string, RailsPoses> = {
     "e106-entree-a~2": [[],[6,20]],
     "e106-rampe-a": [[13,31],[13,31]],
     "e106-rampe-b": [[0,11],[0,11]],
+    "a1-droite~aire": [[],[11,45]],
+    "a1-phare~aire": [[],[11,45]],
+    "a1-canyon~aire": [[],[11,45]],
+    "a1-nord-ouest~aire": [[15,49],[]],
+    "a1-glaciers~aire": [[15,49],[]],
+    "a3-etang~aire": [[],[11,45]],
+    "a2-coteaux~aire": [[15,49],[]],
+    "a3-landes~aire": [[],[11,45]],
   } },
 };

@@ -7,7 +7,7 @@ export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | 
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "ramure" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille" | "crampons" | "octave" | "galbee" | "helice";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "ramure" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille" | "crampons" | "octave" | "galbee" | "helice" | "lucarnes";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -127,6 +127,8 @@ const MODELES: Record<string, Part> = {
   chamois: { optique: "rond", feu: "vertical", calandre: "barres", jante: "tole", pneu: 0.16, echappement: "simple", montantNoir: false },
   berlinette: { optique: "quad_rond", feu: "rect", calandre: "basse", jante: "six", pneu: 0.175, echappement: "simple", becquet: false },
   berlinette250: { optique: "quad_rond", feu: "lame", calandre: "basse", jante: "fourche", pneu: 0.220, echappement: "central", becquet: false },
+  berl2: { optique: "quad_rond", feu: "lame", calandre: "basse", jante: "fourche", pneu: 0.220, echappement: "central", becquet: false },
+  berl2_252l: { jante: "cinqDouble" }, berl2_252v: { jante: "multi" }, berl2_292: { jante: "ramure", pneu: 0.235 }, berl2_292v: { jante: "turbine" }, berl2_300v: { jante: "multi" }, berl2_300: { jante: "ramure", pneu: 0.235 }, berl2_300a: { jante: "ramure", pneu: 0.235 }, berl2_300s: { jante: "ramure", pneu: 0.235 }, berl2_300p: { jante: "lucarnes", pneu: 0.235 }, berl2_300c: { jante: "ramure", pneu: 0.235 }, berl2_300e: { jante: "lucarnes", pneu: 0.235 }, berl2_345: { jante: "cinqDouble", pneu: 0.235 }, berl2_270k: { jante: "sept", pneu: 0.235 }, berl2_350k: { jante: "sept", pneu: 0.235 },
   fleuret430: { optique: "felin", feu: "rond", calandre: "basse", jante: "cinqDouble", pneu: 0.265, echappement: "central", becquet: false },
   sylphe: { optique: "rond", feu: "quad_rond", calandre: "ovale", jante: "cinq", pneu: 0.200, echappement: "double", becquet: false },
   alcyon: { optique: "lame", feu: "lame", calandre: "basse", jante: "etoile", pneu: 0.285, echappement: "double", becquet: false },
@@ -250,7 +252,7 @@ export function tracer(m: Mesures): Trace {
   t.optique = choix(OPTIQUES[m.carrosserie], t.optique, 0); t.feu = choix(FEUX[m.carrosserie], t.feu, 4); t.calandre = choix(CALANDRES[m.carrosserie], t.calandre, 8); t.jante = choix(JANTES[m.carrosserie], t.jante, 12);
   if (m.electrique) t.calandre = "pleine";
   Object.assign(t, MODELES[m.signature ?? m.id] ?? MODELES[m.id] ?? {});
-  if (griffe2(m)) Object.assign(t, MODELES[m.id] ?? {}); // les finitions de la famille choisissent leurs jantes
+  if (griffe2(m) || m.signature === "berl2") Object.assign(t, MODELES[m.id] ?? {}); // les finitions de la famille choisissent leurs jantes
   gabarier(m, t);
   // Le capot ne passe jamais sous le haut des roues (+ marge anti-traversée de la coquille d'arche sur les supercars).
   // La ceinture des portières reste basse pour préserver de vraies vitres latérales sur les sportives.

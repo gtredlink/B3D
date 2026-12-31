@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ChronoCircuit, CLE_CHRONOS, meilleurTour, rangerTour, tempsTexte, type EvenementTour } from "../src/chrono.ts";
+import { ChronoCircuit, CLE_CHRONOS, listerTours, meilleurTour, rangerTour, tempsTexte, type EvenementTour } from "../src/chrono.ts";
 
 const L = 1000, plan = { id: "essai", longueur: L, ligne: 100, secteurs: [400, 700] };
 /** Roule de `de` à `a` (m, au-delà de L : tours suivants) à `v` m/s, images de 20 ms. */
@@ -43,3 +43,11 @@ test("chrono : un meilleur tour par véhicule, tenu malgré un stockage abîmé"
   assert.equal(meilleurTour(null, "c", "x"), null);
 });
 test("chrono : écriture des temps", () => { assert.equal(tempsTexte(0), "0:00,0"); assert.equal(tempsTexte(59.97), "1:00,0"); assert.equal(tempsTexte(607.456, 2), "10:07,46"); });
+
+test("chrono : meilleurs temps filtrés par circuit, type et véhicule, entrées abîmées écartées", () => {
+  const t = (circuit: string, vehicule: string, temps: number, date: string) => ({ v: 1, circuit, vehicule, temps, secteurs: [temps], date });
+  const brut = JSON.stringify({ a: { "moto/x": t("a", "moto/x", 90, "2026-12-01"), "voiture/y": t("a", "voiture/y", 80, "2026-12-03"), "voiture/z": { v: 9 } }, b: { "voiture/y": t("b", "voiture/y", 50, "2026-12-02") }, c: null }), s = { getItem: () => brut, setItem: () => {} };
+  const l = (f = {}) => listerTours(s, f).map((q) => `${q.circuit}:${q.vehicule}`);
+  assert.deepEqual(l(), ["a:voiture/y", "a:moto/x", "b:voiture/y"]); assert.deepEqual(l({ circuit: "a", genre: "moto" }), ["a:moto/x"]);
+  assert.deepEqual(l({ vehicule: "voiture/y", tri: "date" }), ["a:voiture/y", "b:voiture/y"]); assert.deepEqual(listerTours(null), []);
+});

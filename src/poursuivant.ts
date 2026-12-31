@@ -1,20 +1,21 @@
 /**
- * Conducteur de la police : il tient le volant et les pédales d'une vraie `Voiture`, avec les limites de sa fiche, et rien d'autre.
+ * Conducteur de la police : il tient le volant et les pédales d'une vraie `Voiture`, ou le guidon d'une vraie `Moto`, avec les limites de sa fiche, et rien d'autre.
  * Il suit la trace du joueur, freine avant les virages, double les usagers quand la place existe, encaisse les chocs et repart s'il roule encore.
  * Repère : `s` le long de la trace, `lat` en mètres à sa droite.
  */
 import { voieLente } from "./carte/largeurs.ts";
 import { type Obstacle, chocs, type InfoImpact } from "./chocs.ts";
 import { appliquerImpactDegats, creerDegats } from "./degats.ts";
-import { limitesVoiture, poussee, type Limites } from "./limitesVehicule.ts";
+import { limitesMoto, limitesVoiture, poussee, type Limites } from "./limitesVehicule.ts";
 import { type Aides, NIVEAUX } from "./physique/aides.ts";
 import { partChoc } from "./physique/collisions.ts";
 import { borne, G } from "./physique/maths.ts";
 import type { LecteurVoie } from "./physique/regulateur.ts";
-import { COMMANDES_NEUTRES, type Commandes, type Sol } from "./physique/vehicule.ts";
+import { Moto } from "./physique/moto.ts";
+import { COMMANDES_NEUTRES, type Commandes, PAS, type Sol } from "./physique/vehicule.ts";
 import { Voiture } from "./physique/voiture.ts";
 import type { Usager } from "./trafic.ts";
-import type { FicheVoiture } from "./voitures.ts";
+import { emprise, estMoto, type FichePolice } from "./voituresPolice.ts";
 
 export interface PointTrace { x: number; y: number; z: number; s: number }
 export interface Cible { x: number; y: number; z: number; vitesse: number; gabarit?: { demiLargeur: number; demiLongueur: number } }
@@ -62,24 +63,30 @@ export class Trace {
 }
 
 /** Part de l'adhérence et du freinage que s'autorise un conducteur entraîné sur route ouverte : tout ce que la voiture sait faire, moins de quoi rattraper une erreur. */
-const MARGE = { virage: 0.86, frein: 0.78 } as const;
+const MARGE = { virage: 0.86, frein: 0.78, /** À moto, il faut en plus le temps de basculer d'un angle à l'autre. */ moto: 0.74 } as const;
 /** Mètres gardés derrière le joueur, plus une part de sa vitesse. */
-const DERRIERE = 6, SUITE = 0.24, V_MAX = 70, RYTHME = 0.05, SUBDIVISION = 0.002, CONTACT = 0.008;
+const DERRIERE = 6, SUITE = 0.24, /** Une moto laisse un tiers de seconde de plus : percuter celui qui pile la jetterait à terre. */ A_MOTO = 0.3, V_MAX = 70, RYTHME = 0.05, SUBDIVISION = 0.002, CONTACT = 0.008;
+/** À moto : une seule trace. Écart d'arrêt qu'un motard fait à pied plutôt que de reculer sa machine, m. */
+const A_PIED = 55;
 /** Au-delà, là où ni le joueur ni la circulation ne la voient, la voiture avance le long de la trace à l'allure que sa fiche permet, sans calcul de suspension. */
 const LOIN = 720, PRES = 640;
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export type Manoeuvre = "suit" | "elance" | "double" | "coupe";
 
 export class Poursuivant {
-  readonly voiture: Voiture; readonly degats = creerDegats(); readonly limites: Limites; readonly fiche: FicheVoiture;
+  readonly voiture: Voiture | Moto; readonly degats = creerDegats(); readonly limites: Limites; readonly fiche: FichePolice;
   s = 0; manoeuvre: Manoeuvre = "suit"; freine = false; tour = 0;
   /** Ne sait plus se dégager : coincée pour de bon. */ coincee = false;
   /** Autorisé à passer devant le joueur pour l'arrêter. */ intercepter = false;
   /** À l'arrêt complet, frein à main. */ garee = false;
   private lat = 0; private reel = 0; private vise = 0; private tic = 0; private repos = 0; private bute = 0; private recule = 0; private essais = 0; private progres = 0; private sens = 1; private abstrait = false; private revient = false; private leve = 0; private cote = -1; private cmd: Commandes = { ...COMMANDES_NEUTRES };
 
-  constructor(fiche: FicheVoiture, x: number, z: number, y: number, cap: number, monde: MondePolice) {
-    this.fiche = fiche; this.limites = limitesVoiture(fiche); const v = (this.voiture = new Voiture(fiche)); v.aides = { ...NIVEAUX.sport.aides, modeBoite: "sport" } as Aides; v.degats = this.degats; v.consoFacteur = 0;
+  /** Demi-largeur et demi-longueur, m. */ private readonly dl: number; private readonly dL: number;
+  /** Distance d'où les agents rejoignent à pied un joueur arrêté, m. */ get portee() { return this.voiture.genre === "moto" ? A_PIED + 5 : 24; }
+
+  constructor(fiche: FichePolice, x: number, z: number, y: number, cap: number, monde: MondePolice) {
+    const v = (this.voiture = estMoto(fiche) ? new Moto(fiche) : new Voiture(fiche)); this.fiche = fiche; this.limites = estMoto(fiche) ? limitesMoto(fiche) : limitesVoiture(fiche); ({ dl: this.dl, dL: this.dL } = emprise(fiche));
+    v.aides = { ...NIVEAUX.sport.aides, modeBoite: "sport", origine: v.genre === "voiture" } as Aides; v.degats = this.degats; v.consoFacteur = 0; // moto de service : freinage et motricité assistés
     v.placer(x, z, cap, (a, b) => monde.sol(a, b, y + 1)); this.progres = 0;
   }
   /** Moteur cassé, roue perdue, retournée : elle ne roule plus. */
@@ -104,7 +111,7 @@ export class Poursuivant {
   }
 
   private decider(T: Trace, j: Cible, w: MondePolice) {
-    this.situer(T); const v = this.voiture, u = Math.max(0, v.u), l = this.limites, mu = borne(Math.min(...v.roues.map((r) => (r.charge > 0 ? r.sol.mu : 1))), 0.3, 1), b = l.frein * MARGE.frein * mu, aLat = l.lat * G * MARGE.virage * mu, dl = this.fiche.largeur / 2, dL = this.fiche.longueur / 2;
+    this.situer(T); const v = this.voiture, u = Math.max(0, v.u), l = this.limites, moto = v.genre === "moto", mu = borne(v.genre === "moto" ? Math.min(v.solAv.mu, v.solAr.mu) : Math.min(...v.roues.map((r) => (r.charge > 0 ? r.sol.mu : 1))), 0.3, 1), b = l.frein * MARGE.frein * mu, aLat = l.lat * G * (moto ? MARGE.moto : MARGE.virage) * mu, { dl, dL } = this;
     if (this.s > this.progres + 12) { this.progres = this.s; this.essais = 0; }
     const vj = j.vitesse, gj = j.gabarit ?? { demiLargeur: 0.9, demiLongueur: 2.2 }, devant = this.s - T.S;
     // --- Passer devant le joueur et l'arrêter
@@ -118,21 +125,21 @@ export class Poursuivant {
     let vise: number = Math.min(V_MAX, this.vmax); const H = Math.min(T.fin - this.s - 8, (u * u) / (2 * b) + 30); // au bout de la trace, plus de direction à lire
     for (let d = 3; d < H; d += 5) { const p = T.en(this.s + d - 5), q = T.en(this.s + d + 5), k = Math.abs(angle(Math.atan2(q.tx, -q.tz) - Math.atan2(p.tx, -p.tz))) / 10; if (k > 1e-4) vise = Math.min(vise, Math.sqrt(aLat / k + 2 * b * Math.max(0, d - 4))); }
     let voulu = 0;
-    if (this.manoeuvre === "suit") { const reste = -devant, garde = DERRIERE + SUITE * vj; vise = Math.min(vise, reste < garde ? Math.max(0, vj - (garde - reste) * 0.9) : Math.sqrt(vj * vj + 1.6 * b * (reste - garde))); }
+    if (this.manoeuvre === "suit") { const reste = -devant, garde = DERRIERE + SUITE * vj + (moto ? A_MOTO * vj : 0); vise = Math.min(vise, reste < garde ? Math.max(0, vj - (garde - reste) * 0.9) : Math.sqrt(vj * vj + 1.6 * b * (reste - garde))); }
     // Le joueur tient la file de droite : elle prend de la vitesse sur la bande d'arrêt.
     else if (this.manoeuvre === "elance") { vise = Math.min(vise, Math.max(8, vj - 6)); const q = w.voie?.(j.x, j.z, j.y), p = T.en(T.S), r = q?.trace?.r; if (q && r) { const c = q.tx * p.tx + q.tz * p.tz > 0 ? 1 : -1; const file = r.terrePlein ? voieLente(r) : r.largeur * 0.3; voulu = (Math.abs(file - q.d * c) < 2 ? r.largeur / 2 - dl - 0.35 : file) - q.d * c; } }
     else if (this.manoeuvre === "double") { vise = Math.min(vise, vj + 13); voulu = this.cote * (gj.demiLargeur + dl + 0.9); }
     // Rabattue devant lui, elle ralentit franchement mais sans piler : à lui de s'arrêter derrière.
-    else vise = Math.min(vise, Math.abs(this.reel) > 0.9 ? vj + 1 : Math.max(0, u - 4 * 0.6));
-    const c = this.couloir(T, voulu, vise, b, dl, dL, w, this.manoeuvre === "double" ? null : j, gj); vise = c.v;
+    else vise = Math.min(vise, Math.abs(this.reel) > 0.9 ? vj + 1 : moto && vj < 4 ? 0 : Math.max(0, u - 4 * 0.6)); // une moto ne recule pas : lui arrêté, elle freine pour de bon
+    const loinRecul: readonly [number, number] = moto ? [A_PIED - 10, A_PIED] : [11, 20], c = this.couloir(T, voulu, vise, b, dl, dL, w, this.manoeuvre === "double" ? null : j, gj); vise = c.v;
     // Il s'est arrêté bien avant elle : elle recule jusqu'à lui si personne n'est entre les deux.
-    this.revient = this.manoeuvre === "coupe" && vj < 0.6 && v.u < (this.revient ? 1.2 : 0.15) && devant > (this.revient ? 11 : 20) && this.voisins(T, w, 90, devant).every((o) => o.ds > 0 || o.ds < -devant || Math.abs(o.lat - this.reel) > dl + o.dl + 0.6); if (this.revient) vise = -Math.min(5.5, 0.8 + Math.sqrt(3 * Math.max(0, devant - 11)));
+    this.revient = this.manoeuvre === "coupe" && vj < 0.6 && v.u < (this.revient ? 1.2 : 0.15) && devant > loinRecul[this.revient ? 0 : 1] && this.voisins(T, w, 90, devant).every((o) => o.ds > 0 || o.ds < -devant || Math.abs(o.lat - this.reel) > dl + o.dl + 0.6); if (this.revient) vise = -Math.min(5.5, 0.8 + Math.sqrt(3 * Math.max(0, devant - loinRecul[0])));
     const pas = Math.min(3.4, 0.4 + 0.28 * u) * RYTHME; this.lat += borne(c.lat - this.lat, -pas, pas); this.vise = vise;
   }
   private renoncer(T: Trace) { this.manoeuvre = "suit"; this.repos = 4; T.suite.length = 0; }
   /** Côté par où passer devant : la gauche d'abord, à condition que rien n'arrive en face ni ne gêne. */
   private placePour(T: Trace, g: { demiLargeur: number }, w: MondePolice, vj: number): number {
-    const dl = this.fiche.largeur / 2, e = g.demiLargeur + dl + 0.9, [lo, hi] = this.bornes(T, T.S, dl, w);
+    const { dl } = this, e = g.demiLargeur + dl + 0.9, [lo, hi] = this.bornes(T, T.S, dl, w);
     for (const c of [-1, 1]) {
       if (c * e < lo || c * e > hi) continue;
       if (this.voisins(T, w, 9 * vj + 60).every((o) => Math.abs(o.lat - c * e) > dl + o.dl + 0.5 || o.ds < -8 || (o.vo > vj + 5 && o.ds > 12))) { this.manoeuvre = "double"; return c; }
@@ -188,7 +195,8 @@ export class Poursuivant {
   }
 
   private tenir(T: Trace, dt: number): Commandes {
-    const v = this.voiture, f = this.fiche, u = v.u, L = borne(3.5 + 0.42 * Math.abs(u), 5, 26), but = T.en(Math.min(T.fin, this.s + L)), x = but.x - but.tz * this.lat, z = but.z + but.tx * this.lat, dx = x - v.x, dz = z - v.z, d = Math.max(3, Math.hypot(dx, dz)), a = angle(Math.atan2(dx, -dz) - v.cap);
+    if (this.voiture.genre === "moto") return this.guider(this.voiture, T, dt);
+    const v = this.voiture, f = v.fiche, u = v.u, L = borne(3.5 + 0.42 * Math.abs(u), 5, 26), but = T.en(Math.min(T.fin, this.s + L)), x = but.x - but.tz * this.lat, z = but.z + but.tx * this.lat, dx = x - v.x, dz = z - v.z, d = Math.max(3, Math.hypot(dx, dz)), a = angle(Math.atan2(dx, -dz) - v.cap);
     const proche = T.fin - this.s < 4, courbure = proche ? 0 : (2 * Math.sin(borne(a, -1.5, 1.5))) / d, direction = borne(Math.atan(courbure * (f.empattement + v.sousVirage * u * u)) / Math.max(0.02, v.butee), -1, 1), c: Commandes = { ...COMMANDES_NEUTRES, direction };
     if (this.recule > 0) { this.recule -= dt; c.direction = -this.sens; if (u > 0.5) c.freinAvant = c.freinArriere = 0.8; else c.freinAvant = v.rapport >= 0 && this.recule > 2.2 ? 0 : u < -3 ? 0.1 : 0.7; if (this.recule <= 0) this.bute = 0; return c; }
     if (this.revient) {
@@ -208,6 +216,33 @@ export class Poursuivant {
     else if (e < -0.6) c.freinAvant = c.freinArriere = borne((Math.min(this.limites.frein * 0.95, -e * 2.2 + 0.4) * this.limites.masse * f.rayonRoue) / (2 * (f.freinAvant + f.freinArriere)), 0, 1);
     this.freine = c.freinAvant > 0.04; return c;
   }
+  /** Même intention qu'au volant, avec les gestes d'un motard : l'angle fait tourner, le frein se relâche sur l'angle, les gaz se coupent quand la roue avant se lève. */
+  private guider(v: Moto, T: Trace, dt: number): Commandes {
+    const u = v.u, f = v.fiche, w = Math.max(3, u), c: Commandes = { ...COMMANDES_NEUTRES };
+    if (this.recule > 0) { this.recule -= dt; c.direction = -this.sens; c.freinAvant = u > 0.5 || this.recule > 5 ? 0 : 0.8; if (this.recule <= 0) this.bute = 0; return c; } // les pieds au sol
+    if (this.revient) { this.garee = this.freine = false; this.bute = 0; this.leve += dt; c.freinAvant = this.leve < 0.25 ? 0 : 0.6; return c; }
+    this.leve = 0;
+    const q = T.en(this.s), proche = T.fin - this.s < 4, lat = (v.x - q.x) * -q.tz + (v.z - q.z) * q.tx - this.lat, route = angle(v.cap + Math.atan2(v.v, w) - Math.atan2(q.tx, -q.tz)), L = 3.5 + 1.05 * w;
+    // Courbure un peu en avance, le temps de basculer ; puis ce qu'il faut pour revenir sur sa ligne.
+    const e = 5 + 0.15 * w, d = Math.min(this.s + 0.55 * w, T.fin - 4 - e), A = T.en(d - e), B = T.en(d + e), k = proche || d < this.s - e ? 0 : angle(Math.atan2(B.tx, -B.tz) - Math.atan2(A.tx, -A.tz)) / (2 * e), deja = proche ? 0 : ((G * Math.tan(borne(v.roulis, -0.95, 0.95))) / w - k * w) * 0.45;
+    // L'angle déjà pris va encore le faire tourner : en tenir compte évite de zigzaguer.
+    const courbe = proche ? 0 : k - (2 * Math.sin(borne(route + borne(deja, -0.5, 0.5), -1.5, 1.5))) / L - borne(lat, -3, 3) / (L * L);
+    const mu = Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * borne(Math.min(v.solAv.mu, v.solAr.mu), 0.3, 1.1), max = Math.max(0.05, Math.min(f.angleMax - 0.055, Math.atan(mu * 0.9), Math.atan((w * w) / (G * 2.7)))), x = borne(Math.atan((w * w * courbe) / G) / max, -0.94, 0.94);
+    c.direction = Math.sign(x) * (1.25 - Math.sqrt(Math.max(0, 1.5625 - Math.abs(x)))) * 2;
+    if (this.vise > 1.5 && !proche) {
+      this.bute = Math.abs(u) < 0.5 ? this.bute + dt : 0;
+      if (this.bute > 1.4) { this.bute = 0; this.recule = 5.4; this.sens = Math.sign(route) || 1; if (++this.essais > 7) this.coincee = true; }
+    } else this.bute = 0;
+    // Il élargit sans pouvoir pencher davantage : il coupe et ralentit au lieu de sortir. Sur l'herbe, les gaz se dosent.
+    const large = Math.abs(x) > 0.9 && lat * x < -0.6 && u > 6, ecart = large ? -1.2 : this.vise - u, prise = mu < 0.9 ? 0.45 : 1; this.garee = this.vise < 0.3 && Math.abs(u) < 0.7;
+    if (this.garee) { c.freinAvant = 0.25; c.freinArriere = 0.8; }
+    else if (ecart > -0.3) c.gaz = borne(borne(0.12 + ecart * 0.6, 0, 1) * Math.min(1, 1 - Math.max(0, v.tangage - v.penteLong - 0.02) * 9 - Math.max(0, v.tangageV) * 0.8), 0, Math.min(prise, Math.abs(v.roulis) > 0.45 ? 0.5 : 1));
+    else if (ecart < -0.6) {
+      const force = Math.min(this.limites.frein * 0.95, -ecart * 2.2 + 0.4) * v.masse * Math.sqrt(Math.max(0.1, 1 - (v.roulis / f.angleMax) ** 2)), [av, ar] = v.freinTenable;
+      c.freinAvant = borne((force * 0.75 * f.rayonAvant) / f.freinAvant, 0, av); c.freinArriere = borne((force * 0.25 * f.rayonArriere) / f.freinArriere, 0, ar);
+    }
+    this.freine = c.freinAvant > 0.04; return c;
+  }
   /** Loin des yeux : même allure, sans roues ni ressorts. */
   private filer(T: Trace, dt: number, w: MondePolice) {
     const v = this.voiture, u = v.u, e = this.vise - u; v.u = Math.max(0, u + borne(e * 2, -this.limites.frein * MARGE.frein, Math.max(0, poussee(this.limites, u))) * dt); this.s = Math.min(T.fin, this.s + v.u * dt); this.tour += v.u * dt;
@@ -223,7 +258,7 @@ export class Poursuivant {
       const pas = Math.min(CONTACT, reste); reste -= pas; const hs = this.horsService;
       if (!hs && (this.tic -= pas) <= 0) { this.tic = RYTHME; this.decider(T, j, w); }
       if (this.abstrait) { if (!hs) this.filer(T, pas, w); continue; }
-      this.cmd = hs ? { ...COMMANDES_NEUTRES, freinMain: 0.6 } : this.tenir(T, pas); for (let t = pas; t > 1e-6; t -= SUBDIVISION) v.pas(this.cmd, sol, Math.min(SUBDIVISION, t));
+      this.cmd = hs ? { ...COMMANDES_NEUTRES, freinMain: 0.6 } : this.tenir(T, pas); const fin = v.genre === "moto" ? PAS : SUBDIVISION; for (let t = pas; t > 1e-6; t -= fin) v.pas(this.cmd, sol, Math.min(fin, t));
       this.s += v.u * pas; this.tour += v.u * pas;
       if ((contact += pas) >= CONTACT - 1e-6) { contact = 0; this.heurter(w); }
     }
@@ -233,5 +268,5 @@ export class Poursuivant {
     chocs(v, { usagers: pres, liberer: (o) => w.liberer?.(o) }, w.obstacles, (i) => { const vn = i.vn * partChoc(v.masse, i.usager?.m); this.encaisser(i.px, i.pz, vn); w.choc?.(i, vn); }, w.faucher);
   }
   /** Dégâts subis en (px, pz) ; ils pèsent sur la conduite comme sur celle du joueur. */
-  encaisser(px: number, pz: number, vn: number) { const v = this.voiture, s = Math.sin(v.cap), c = Math.cos(v.cap), dx = px - v.x, dz = pz - v.z; appliquerImpactDegats(this.degats, dx * c + dz * s, -(dx * s - dz * c), vn, false, { annee: 2020 }); }
+  encaisser(px: number, pz: number, vn: number) { const v = this.voiture, s = Math.sin(v.cap), c = Math.cos(v.cap), dx = px - v.x, dz = pz - v.z; appliquerImpactDegats(this.degats, dx * c + dz * s, -(dx * s - dz * c), vn, v.genre === "moto", { annee: 2020 }); if (v.genre === "moto" && vn > v.aides.chocs) v.tomber("percutée"); }
 }

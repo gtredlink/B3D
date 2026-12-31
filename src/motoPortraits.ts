@@ -43,15 +43,19 @@ import { SUPERSPORTS_2020 } from "./portraitsMoto/rn2020.ts";
 /** Point de contour (abscisse, hauteur) ; troisième valeur à 1 : angle arrondi. */
 export type P2 = readonly [number, number, number?];
 /** Nappe tendue par des points 3D, lue le long d'un axe : x (flanc), z (face ou dos), y (dessus). */
-export interface Surface { axe: "x" | "y" | "z"; sens: number; h: (a: number, b: number) => number; n: (a: number, b: number) => [number, number] }
-/** `trous` : ouvertures découpées dans le panneau ; `ep` négatif : cuvette (voir `cuvette`, portraitsMoto/commun.ts). */
-export interface OptionsPeau { d?: number; ep?: number; pas?: number; trous?: readonly (readonly P2[])[] }
+export interface Surface { axe: "x" | "y" | "z"; sens: number; h: (a: number, b: number) => number; n: (a: number, b: number) => [number, number];
+  /** Nappe repliée (`coque`, motoCoque.ts) : point et normale dans l'espace, abscisse de l'axe de la moto. */
+  p?: (a: number, b: number) => P3; no?: (a: number, b: number) => P3; bord?: number }
+/** `trous` : ouvertures découpées dans le panneau ; `nus` : parties du bord sans retour, là où une cuvette de même contour porte déjà sa paroi ; `ep` négatif : cuvette (voir `cuvette`, portraitsMoto/commun.ts). */
+export interface OptionsPeau { d?: number; ep?: number; pas?: number; trous?: readonly (readonly P2[])[]; nus?: readonly (readonly P2[])[] }
 export interface Volume { haut: readonly P2[]; bas: readonly P2[]; large: readonly P2[]; e?: number; wb?: number; wt?: number; ym?: number; n?: number; pas?: number; peindre?: (z: number, y: number, x: number) => Matiere | null | undefined }
 export interface OutilsMoto {
   F: Forge; V: Forge; G: Gabarit;
   surface: (points: readonly P3[], axe?: "x" | "y" | "z", sens?: number) => Surface;
   /** Panneau découpé dans une surface, bord replié de `ep`, décollé de `d`. À appeler dans `sym` pour les deux côtés. */
   peau: (m: Matiere, contour: readonly P2[], S: Surface, o?: OptionsPeau) => void;
+  /** Même panneau, en verre. */
+  verre: (m: Matiere, contour: readonly P2[], S: Surface, o?: OptionsPeau) => void;
   /** Bande de demi-largeur `r` le long d'une ligne brisée, posée sur la surface. */
   filet: (m: Matiere, ligne: readonly P2[], r: number, S: Surface, d?: number) => void;
   corps: (m: Matiere, v: Volume) => void;

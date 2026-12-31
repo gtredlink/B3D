@@ -27,11 +27,11 @@ export function embuscadeDevant(carte: Carte, id: string | undefined, s: number,
   const ici = carte.routes.find((r) => r.id === id); if (!ici?.autoroute || ici.bretelle || !ici.terrePlein) return null;
   const l = routeDevant(carte, ici.id, s, sens, 6000);
   for (const a of carte.stations) {
-    let k = -1, m = 40; l.forEach((q, i) => { const d = Math.hypot(q.p.x - a.x, q.p.z - a.z); if (d < m) { m = d; k = i; } }); if (k < 0) continue;
+    let k = -1, m = 60; l.forEach((q, i) => { const d = Math.hypot(q.p.x - a.x, q.p.z - a.z); if (d < m) { m = d; k = i; } }); if (k < 0) continue;
     const q = l[k]; if (((a.x - q.p.x) * -q.p.tz + (a.z - q.p.z) * q.p.tx) * q.sens < 0 || q.m < 1550) continue; // aire de l'autre sens, ou trop proche
-    // L'équipe qui part : au bout de l'aire, dans le sens de la marche.
-    const depart = l.slice(k).find((c) => c.m > q.m + 30 && c.m < q.m + 220 && placeAuBord(carte, c.r, c.i, c.sens, 3.2, 2.8)), aire = depart && placeAuBord(carte, depart.r, depart.i, depart.sens, 3.2, 2.8); if (!aire) continue;
-    const vise = 1000 + 900 * alea(), places = l.filter((c) => c.m > 450 && q.m - c.m > 1000 && q.m - c.m < 2000).sort((c, d) => Math.abs(q.m - c.m - vise) - Math.abs(q.m - d.m - vise)).slice(0, 160);
+    // L'équipe qui part : au premier bord libre après l'aire, passé la glissière et la voie d'insertion.
+    const depart = l.slice(k).find((c) => c.m > q.m + 30 && c.m < q.m + 650 && placeAuBord(carte, c.r, c.i, c.sens, 3.2, 2.8)), aire = depart && placeAuBord(carte, depart.r, depart.i, depart.sens, 3.2, 2.8); if (!aire) continue;
+    const vise = 1000 + 900 * alea(), places = l.filter((c) => c.m > 450 && depart!.m - c.m > 1050 && depart!.m - c.m < 2000).sort((c, d) => Math.abs(depart!.m - c.m - vise) - Math.abs(depart!.m - d.m - vise)).slice(0, 160);
     for (const c of places) { const mesure = placeAuBord(carte, c.r, c.i, c.sens, 3.2, 2.8); if (mesure && mesure.limite >= 110 && l.every((e) => Math.abs(e.m - c.m) > 120 || Math.abs(e.p.courbure) < 1 / 260)) return { mesure, aire }; }
   }
   return null;

@@ -1,7 +1,8 @@
 /**
- * Véhicules de police, tirés des fiches du catalogue : même moteur, même masse, mêmes pneus. Livrée générique, aucun insigne réel.
- * SUV familial et berline en patrouille, break rapide ou coupé léger pour intercepter sur autoroute.
+ * Véhicules de police et de gendarmerie, tirés des fiches du catalogue : même moteur, même masse, mêmes pneus. Livrée générique, aucun insigne réel.
+ * Police : SUV familial et berline en patrouille. Gendarmerie, sur autoroute : break rapide, coupé léger ou grosse moto pour intercepter.
  */
+import { type FicheMoto, MOTOS } from "./motos.ts";
 import { prixVehicule } from "./valeur.ts";
 import { type FicheVoiture, voitureParId } from "./voitures.ts";
 
@@ -16,11 +17,44 @@ function suvLong(): FicheVoiture {
 }
 /** Voiture banalisée de l'équipe qui mesure : un break comme un autre. */
 export const banalisee = (): FicheVoiture => { const f = voitureParId("tarn7_20sw"); return { ...f, id: "police_banalisee", visuel: { ...f.visuel, couleur: 0x6f7a86 } }; };
-let parc: { suv: FicheVoiture; berline: FicheVoiture; break: FicheVoiture; coupe: FicheVoiture } | null = null;
-export const parcPolice = () => (parc ??= { suv: suvLong(), berline: service("police_berline", "Berline de police", "estuaire"), break: service("police_break", "Break d'interception", "tarn7_xsw"), coupe: service("police_coupe", "Coupé d'interception", "berlinette250") });
+/** Police partout, gendarmerie sur autoroute. */
+export type Service = "police" | "gendarmerie";
+export type FichePolice = FicheVoiture | FicheMoto;
+export const estMoto = (f: FichePolice): f is FicheMoto => !("carrosserie" in f.visuel);
+/** Demi-largeur et demi-longueur, m : le guidon et les sacoches d'une moto débordent du gabarit de ses chocs. */
+export const emprise = (f: FichePolice) => (estMoto(f) ? { dl: 0.48, dL: 1.1 } : { dl: f.largeur / 2, dL: f.longueur / 2 });
+const MARINE = 0x14264d, POLO = 0x9dbfe0;
+const marine = (f: FicheVoiture): FicheVoiture => ({ ...f, visuel: { ...f.visuel, couleur: MARINE } });
+/** Grosse routière du catalogue, telle quelle : seule la tenue change. */
+function motoGendarme(): FicheMoto {
+  const f = MOTOS.find((m) => m.id === "gt")!; return { ...f, id: "police_moto", nom: "Moto d'interception", visuel: { ...f.visuel, couleur: MARINE, accent: 0xf3f5f7, jantes: 0x24262b, piloteCouleur: MARINE, casque: 0xf3f5f7, uniforme: true } };
+}
+const batirParc = () => {
+  const suv = suvLong(), berline = service("police_berline", "Berline de police", "estuaire");
+  return {
+    suv, berline, break: marine(service("police_break", "Break d'interception", "tarn7_xsw")), coupe: marine(service("police_coupe", "Coupé d'interception", "berlinette250")), moto: motoGendarme(),
+    // Mêmes véhicules que la police, pour les barrages d'autoroute.
+    suvGendarme: marine({ ...suv, id: "police_suv_gend", nom: "SUV de gendarmerie" }), berlineGendarme: marine({ ...berline, id: "police_berline_gend", nom: "Berline de gendarmerie" }),
+  };
+};
+let parc: ReturnType<typeof batirParc> | null = null;
+export const parcPolice = () => (parc ??= batirParc());
+const GENDARMES = new Set(["police_break", "police_coupe", "police_moto", "police_suv_gend", "police_berline_gend"]);
+export const serviceDe = (f: { id: string } | null): Service => (f && GENDARMES.has(f.id) ? "gendarmerie" : "police");
+/** Le même véhicule aux couleurs de la gendarmerie. */
+export const enGendarmerie = (f: FicheVoiture): FicheVoiture => (f.id === "police_suv" ? parcPolice().suvGendarme : f.id === "police_berline" ? parcPolice().berlineGendarme : f);
+/** Nom lu par le joueur quand il le percute. */
+export const nomDe = (f: FichePolice) => (estMoto(f) ? "une moto de gendarmerie" : `une voiture de ${serviceDe(f)}`);
+/** Polo bleu clair et pantalon marine en gendarmerie, marine en police. */
+export const TENUES: Record<Service, { haut: number; bas: number; dos: string }> = { police: { haut: 0x1b2a44, bas: 0x1b2a44, dos: "POLICE" }, gendarmerie: { haut: POLO, bas: 0x16223f, dos: "GENDARMERIE" } };
+/** Un texte écrit pour la police, tel que le joueur le lit quand la gendarmerie s'occupe de lui. */
+export const auNom = (texte: string, s: Service, moto = false) => (s === "police" ? texte : texte.replace(/([Ll]a) police/g, "$1 gendarmerie").replace(/de police/g, "de gendarmerie").replace(/^Police :/, "Gendarmerie :").replace("La voiture de", moto ? "La moto de" : "La voiture de"));
+
 /** Fiche de police d'après son nom, pour l'usine à carrosseries (`usine.ts`). */
-export const fichePolice = (id: string): FicheVoiture | undefined => (id.startsWith("police_") ? [...Object.values(parcPolice()), banalisee()].find((f) => f.id === id) : undefined);
-/** Le coupé d'intervention reste rare : une fois sur quatre. */
-export const PART_COUPE = 0.25;
+export const fichePolice = (id: string): FicheVoiture | undefined => (id.startsWith("police_") ? [...Object.values(parcPolice()), banalisee()].find((f): f is FicheVoiture => f.id === id && !estMoto(f)) : undefined);
+export const motoPolice = (id: string): FicheMoto | undefined => (id === "police_moto" ? parcPolice().moto : undefined);
+/** Sur autoroute, l'équipe qui s'élance : un coupé une fois sur quatre, une moto une fois sur quatre, sinon un break. */
+export const PART_COUPE = 0.25, PART_MOTO = 0.25;
 export const patrouilleur = (alea: () => number) => (alea() < 0.55 ? parcPolice().suv : parcPolice().berline);
-export const intercepteur = (alea: () => number) => (alea() < PART_COUPE ? parcPolice().coupe : parcPolice().break);
+/** Un seul tirage : le hasard des contrôles suivants n'en dépend pas. */
+export const intercepteur = (alea: () => number): FichePolice => { const k = alea(), p = parcPolice(); return k < PART_COUPE ? p.coupe : k < PART_COUPE + PART_MOTO ? p.moto : p.break; };

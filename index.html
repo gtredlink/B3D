@@ -65,6 +65,7 @@
         <button id="carte-effacer" type="button" hidden>Effacer le repère</button>
         <button id="carte-direct" type="button"></button>
         <button id="carte-circuit" type="button"></button>
+        <button id="carte-temps" type="button" hidden>Meilleurs temps</button>
         <button id="carte-proches" type="button" aria-expanded="false">Lieux proches</button>
         <button id="fermer-carte" type="button" aria-label="Fermer la carte">Fermer (M)</button>
       </div>
@@ -184,14 +185,14 @@
   <div id="campagne" role="dialog" aria-label="Nouvelle partie" hidden>
     <div class="panneau fin-boite campagne-boite">
       <h2 class="garage-titre">Nouvelle partie</h2>
-      <p>Choisissez votre budget. Tout s'achète avec, votre premier véhicule compris ; les autres se débloquent avec l'argent gagné.</p>
+      <p>Choisissez votre budget. Tout s'achète avec, votre premier véhicule compris ; les autres se débloquent avec l'argent gagné. Ou jouez sans compter, dans le bac à sable.</p>
       <div class="choix"><button id="campagne-avant" type="button" hidden>Revenir à la partie d'avant</button></div>
       <div id="campagne-budgets" class="campagne-budgets"></div>
       <h3>Personnalisé</h3>
       <div id="campagne-perso" class="perso"></div>
       <form id="campagne-form" class="argent-form"><label>Autre somme <input id="campagne-somme" type="number" inputmode="numeric" min="4000" max="100000000" step="1" value="50000" /></label><button type="submit">Commencer</button></form>
       <p id="campagne-info" class="info-discret" role="status"></p>
-      <div class="choix"><button id="campagne-bac" type="button">Bac à sable : tout est débloqué</button><button id="campagne-fichier" type="button">Reprendre une sauvegarde</button><button id="campagne-annuler" type="button">Annuler</button></div>
+      <div class="choix"><button id="campagne-fichier" type="button">Reprendre une sauvegarde</button><button id="campagne-annuler" type="button">Annuler</button></div>
     </div>
   </div>
   <div id="assistant" role="dialog" aria-labelledby="as-titre" hidden>
@@ -205,6 +206,7 @@
     </div>
   </div>
   <div id="retro-cadre" hidden aria-hidden="true"></div>
+  <div id="multi-hud" hidden aria-live="off"></div>
   <div id="epreuve-hud" hidden aria-live="off"><strong id="ep-titre"></strong><span id="ep-valeur"></span><span id="ep-seuil"></span></div>
   <div id="charge" hidden aria-live="off"><strong id="ch-titre"></strong><span id="ch-valeur"></span><i><b id="ch-barre"></b><em></em></i><span id="ch-suite"></span><button type="button" id="ch-abos" hidden>Abonnements</button></div>
   <div id="compte" hidden aria-hidden="true"></div>
@@ -249,6 +251,8 @@
         <div>
           <h2>Mode de jeu</h2><div id="modes" class="choix"></div><p id="mode-info" class="info-discret"></p>
           <dl id="bilan-partie" class="bilan-partie" aria-label="Partie en cours" hidden></dl>
+          <button id="ouvrir-temps" type="button">Meilleurs temps sur circuit</button>
+          <button id="ouvrir-multi" type="button"><span>Multijoueur</span> <span class="badge-beta">Bêta</span></button>
         </div>
         <div>
           <h2>Véhicule</h2><div id="vehicules" class="choix"></div>

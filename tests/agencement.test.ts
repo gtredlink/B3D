@@ -15,3 +15,9 @@ test("agencement : une place libre est gardée, une place prise est rendue", () 
 test("agencement : écran plein, la place la moins gênante, toujours à l'écran", () => {
   const z = placer([degats, { ...degats, x: 300 }], [{ x: 0, y: 0, w: 390, h: 844 }, { x: 0, y: 0, w: 60, h: 844 }], ecran); assert.equal(z.x, 300); assert.ok(z.y + z.h <= ecran.h);
 });
+test("agencement : quand aucun départ n'a de place, on en cherche une ailleurs plutôt que de se poser sur une commande", () => {
+  // Téléphone couché : boutons en haut, bandeau d'épreuve et entrée du garage au milieu, curseur en bas. Il reste un creux sous les voyants.
+  const e = { w: 667, h: 375 }, pris = [{ x: 0, y: 0, w: 667, h: 204 }, { x: 241, y: 208, w: 426, h: 167 }, { x: 12, y: 208, w: 44, h: 62 }, { x: 12, y: 300, w: 200, h: 72 }], m = { x: 12, y: 210, w: 132, h: 81 };
+  const z = placer([m, { ...m, x: 116, y: 10 }], pris, e);
+  assert.ok(pris.every((o) => !chevauche(z, o)), JSON.stringify(z)); assert.equal(z.x + z.w <= e.w && z.y + z.h <= e.h, true);
+});

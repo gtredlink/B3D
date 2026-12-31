@@ -191,7 +191,7 @@ export function controler(d: DonneesMonde, carte: Carte): Defaut[] {
 
   // ===== Autoroute : début, fin, sorties et distances =====
   for (const r of routes) {
-    if (r.bretelle === "entree" && r.acces && !P.some((p) => p.type === "C207" && p.route === r.id)) noter("autoroute", `${r.id} : début d'autoroute non signalé`, r.points[0].x, r.points[0].z);
+    if (r.bretelle === "entree" && r.acces && !r.aire && !P.some((p) => p.type === "C207" && p.route === r.id)) noter("autoroute", `${r.id} : début d'autoroute non signalé`, r.points[0].x, r.points[0].z);
     if (r.autoroute === false && r.terrePlein) for (const fin of [true, false]) {
       // Fin d'autoroute sur un giratoire : annoncé une première fois entre 250 et 400 m, et la limite descend par paliers de 20
       const nd = d.noeuds[(fin ? r.noeudArrivee : r.noeudDepart) ?? -1]; if (!nd?.giratoire) continue;
@@ -208,12 +208,15 @@ export function controler(d: DonneesMonde, carte: Carte): Defaut[] {
   }
   const centre = d.noeuds[4], entrees = new Map<string, number[]>();
   for (const r of routes) if (r.agglo && r.agglo !== "Port-Azur") entrees.set(r.agglo, [...(entrees.get(r.agglo) ?? []), r.noeudDepart!, r.noeudArrivee!]);
-  const depuis = distancesRoutieres(routes);
+  const depuis = distancesRoutieres(routes.filter((r) => !r.aire || !r.bretelle)); // une aire ne mène nulle part
+  // Nœuds des aires : la sortie est le but des panneaux « Station-service » ; leur nom ne désigne aucun village
+  const versAire = new Set(routes.filter((r) => r.aire && r.bretelle === "sortie").map((r) => r.noeudDepart!)), surAire = new Set(routes.filter((r) => r.aire && r.bretelle).flatMap((r) => [r.noeudDepart!, r.noeudArrivee!]));
   P.forEach((p, i) => {
     const q = places[i]; if (!q || !p.lignes) return;
     for (const t of p.lignes) {
       const m = /^(.*?)\s+([\d,]+) (km|m)$/.exec(t); if (!m) continue;
-      const dit = Number(m[2].replace(",", ".")) * (m[3] === "km" ? 1000 : 1), buts = m[1] === "Port-Azur" ? [centre.id] : entrees.get(m[1]) ?? d.noeuds.filter((n) => n.nom.includes(m[1].replace(/^Bd\b/, "Boulevard").replace(/^Av\./, "Avenue"))).map((n) => n.id);
+      const dit = Number(m[2].replace(",", ".")) * (m[3] === "km" ? 1000 : 1), buts = m[1] === "Port-Azur" ? [centre.id] : entrees.get(m[1]) ?? d.noeuds.filter((n) => !surAire.has(n.id) && n.nom.includes(m[1].replace(/^Bd\b/, "Boulevard").replace(/^Av\./, "Avenue"))).map((n) => n.id);
+      if (m[1] === "Station-service") { const la = q.sens > 0 ? q.r.noeudArrivee! : q.r.noeudDepart!, l = q.sens > 0 ? longueur(q.r) - q.s : q.s; if (!versAire.has(la) || Math.abs(l - dit) > 60) noter("distance", `${titre(p)} : sortie de l'aire à ${l.toFixed(0)} m`, p.x, p.z, i); continue; }
       if (!buts.length) { noter("distance", `${titre(p)} : « ${m[1]} » introuvable`, p.x, p.z, i); continue; }
       const bout = q.sens > 0 ? q.r.noeudArrivee! : q.r.noeudDepart!, reste = q.sens > 0 ? longueur(q.r) - q.s : q.s;
       const vrai = reste + Math.min(...buts.map((b) => depuis(bout).get(b) ?? Infinity));

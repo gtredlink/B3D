@@ -153,5 +153,7 @@
    "kmHaut": 50000
   }
  },
- "moto": {}
+ "moto": {
+  "mesange_mt18": { "debut": 2018, "fin": 2020, "neuf": null, "bas": 3700, "moyen": 4600, "haut": 5600, "kmBas": 45000, "kmHaut": 7000 }
+ }
 }

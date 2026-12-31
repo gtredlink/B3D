@@ -128,6 +128,8 @@ const TARN7_X: Part = { ...TARN7_SAGE, tarn: "x", meplat: true, palettes: false,
 const TARN_GT: Part = { tarn: "sport", facade: "g7", combine: "deux", ecran: "integre", centre: "haut", oriente: true, meplat: true, moyeu: "rond", branches: true, liseretVolant: 0xd0161e, palettes: true, decor: "noir", hautDecor: 0.030, piqure: 0xc8141c, sellerie: 0x45484f, bourrelets: NOIR, carreaux: { base: 0x24262a, rouge: 0x96121a, clair: 0xd0d2d6 }, levier: "selecteur", pommeau: "double", lueur: BLANC_NUIT, ambiance: ROUGE_NUIT };
 const TARN_GT_M: Part = { tarn: "sport", facade: "g7", combine: "deux", ecran: "integre", centre: "haut", oriente: true, meplat: true, moyeu: "rond", branches: true, liseretVolant: 0xd0161e, decor: "noir", hautDecor: 0.030, piqure: 0xc8141c, sellerie: 0x45484f, bourrelets: NOIR, carreaux: { base: 0x24262a, rouge: 0x96121a, clair: 0xd0d2d6 }, pommeau: "sport", lueur: BLANC_NUIT, ambiance: ROUGE_NUIT };
 
+/** Poste de la berlinette moderne : dalle numérique et tablette ; les versions changent de sellerie et de piqûre. */
+const BERLINETTE2: Part = { combine: "dalle", ecran: "tablette", meplat: true, repere: 0x1f6feb, aerateurs: "rect", decor: "carbone", hautDecor: 0.036, sellerie: 0x17181b, bourrelets: 0x17181b, portes: NOIR, piqure: 0x1f6feb, levier: "rien", lueur: BLEU_NUIT, banquette: false };
 const MODELES: Record<string, Part> = {
   // Citadines
   puce: { ecran: "aucun", decor: "caisse", hautDecor: 0.055, planche: 0x3a3630, bas: SABLE, portes: SABLE, sellerie: SABLE, bourrelets: BEIGE, volant: "deux", lueur: AMBRE },
@@ -218,7 +220,21 @@ const MODELES: Record<string, Part> = {
   eclair_roadster: { combine: "deux", ecran: "aucun", decor: "carbone", hautDecor: 0.045, rayonVolant: 0.165, levier: "selecteur", portes: ROUGE, sellerie: ROUGE, bourrelets: 0x17181b, tetes: 0x17181b, lueur: BLANC_NUIT },
   // Coupés et GT
   coupe: { decor: "alu", aerateurs: "ronds", hautDecor: 0.024, piqure: 0xf0a830, combine: "trois", lueur: BLANC_NUIT },
-  berlinette250: { combine: "dalle", ecran: "tablette", meplat: true, repere: 0x1f6feb, aerateurs: "rect", decor: "carbone", hautDecor: 0.036, sellerie: 0x17181b, bourrelets: 0x17181b, portes: NOIR, piqure: 0x1f6feb, levier: "rien", lueur: BLEU_NUIT, banquette: false },
+  berlinette250: BERLINETTE2,
+  berl2_252l: BERLINETTE2,
+  berl2_252v: { ...BERLINETTE2, sellerie: 0x5a3a26, bourrelets: 0x4a2f1f },
+  berl2_292: { ...BERLINETTE2, piqure: 0xe8661c, repere: 0xe8661c },
+  berl2_292v: { ...BERLINETTE2, sellerie: 0x7a5230, bourrelets: 0x6a4628, piqure: 0xb9bdc2 },
+  berl2_300v: { ...BERLINETTE2, piqure: 0x9aa0a8 },
+  berl2_300: { ...BERLINETTE2, piqure: 0xe8661c, repere: 0xe8661c },
+  berl2_300a: { ...BERLINETTE2, piqure: 0xe8661c, repere: 0xe8661c },
+  berl2_300s: { ...BERLINETTE2, sellerie: 0x5b5e63, bourrelets: 0x3d4045 },
+  berl2_300p: BERLINETTE2,
+  berl2_300c: BERLINETTE2,
+  berl2_300e: BERLINETTE2,
+  berl2_345: BERLINETTE2,
+  berl2_270k: { ...BERLINETTE2, decor: "carbone", repere: 0xe8661c, piqure: 0x5b5e63 },
+  berl2_350k: { ...BERLINETTE2, repere: 0xe8661c, piqure: 0xe8661c },
   onyx: { combine: "trois", aerateurs: "ronds", hautDecor: 0.024, sellerie: 0x1d1e22, bourrelets: 0x1d1e22, piqure: 0xd9dadc, lueur: ROUGE_NUIT },
   rallye: { meplat: true, sellerie: 0x17181b, bourrelets: ROUGE },
   kitsune: { combine: "dalle", auxiliaires: 3, aerateurs: "ronds", repere: 0xb5121b, piqure: 0xe6b422, meplat: true, lueur: BLANC_NUIT },

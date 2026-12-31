@@ -375,6 +375,8 @@ export interface Passage {
 export const FEU_GRILLE = { realistes: 1 / 500, imprudents: 1 / 80, tresImprudents: 1 / 15 };
 /** Très imprudents : part des pressés qui refusent la priorité à un carrefour sans feu. */
 export const REFUS_PRIORITE = 0.35;
+/** Poids d'une sortie vers une aire d'autoroute, quand continuer tout droit pèse 3 : un usager sur dix s'arrête. */
+const PART_AIRE = 0.35;
 export type Faute = "distrait" | "priorite" | "ecart" | "vite";
 
 /** Réaction d'humain à ce que fait le joueur : décalage dans la file, allure et coup de frein, le temps du geste. */
@@ -580,7 +582,7 @@ export class TraficReseau {
       };
       noter(r.noeudDepart, 1); noter(r.noeudArrivee, -1);
       let suivant = 25;
-      for (const p of r.points) if (p.s - r.points[0].s >= suivant) { this.semis.push({ ri: route, s: p.s - r.points[0].s, x: p.x, z: p.z }); suivant = p.s - r.points[0].s + 40; }
+      if (!r.aire || !r.bretelle) for (const p of r.points) if (p.s - r.points[0].s >= suivant) { this.semis.push({ ri: route, s: p.s - r.points[0].s, x: p.x, z: p.z }); suivant = p.s - r.points[0].s + 40; }
     });
   }
 
@@ -820,7 +822,7 @@ export class TraficReseau {
     if (coupe && !droites.length) return;
     const liste = [...(droites.length ? droites : autres.length ? autres : toutes)], imp = this.routes[st.route].r.importance;
     if (this.velo(this.usagers.indexOf(o))) { const l = liste.filter((s) => this.cyclable(s.route)); if (l.length) { liste.length = 0; liste.push(...l); } else { st.sortie = toutes.find((s) => s.route === st.route) ?? null; return; } }
-    const poids = liste.map((s) => { const q = this.routes[s.route].r.importance; return (q === imp ? 3 : q < imp ? 2 : 1); });
+    const poids = liste.map((s) => { const { importance: q, aire, bretelle } = this.routes[s.route].r; return aire && bretelle === "sortie" ? PART_AIRE : q === imp ? 3 : q < imp ? 2 : 1; });
     let t = this.alea() * poids.reduce((a, b) => a + b, 0), k = 0;
     while (k < liste.length - 1 && (t -= poids[k]) > 0) k++;
     // En plein duel, le poursuivant prend la même sortie que l'autre.
@@ -1597,9 +1599,9 @@ export class TraficReseau {
         const pleineVoie = this.noeuds.get(noeud)?.voie !== undefined, r0 = this.routes[st.route].r;
         // Échangeur : l'autoroute file sans rien demander ; la bretelle d'entrée ajuste son allure pour trouver un créneau.
         if (pleineVoie) {
-          if (!r0.bretelle || r0.acces) st.autorise = true;
+          if (r0.bretelle !== "entree" || r0.acces) st.autorise = true;
           else if (D < 150) { const c = this.creneau(i, noeud, D, j); st.autorise = c === "libre"; if (c === "attendre") v0 = Math.min(v0, Math.sqrt(9 ** 2 + 2 * 1.5 * Math.max(0, D - 25))); else if (c === "accelerer") v0 *= 1.12; if (c !== "libre" && D < 45) arret = Math.max(0.5, D - o.dL); }
-          if (D < 90 && r0.bretelle && !r0.acces) o.clignotant = -1;
+          if (D < 90 && r0.bretelle === "entree" && !r0.acces) o.clignotant = -1;
         }
         const feu = this.feuDevant(o, st, noeud), prio = feu ? feu !== "rouge" : this.prioritaire(o, st, noeud, p);
         // Orange : on s'arrête si on le peut sans piler ; sinon on dégage. Arrêté le nez sur la ligne, on n'y démarre pas. Rouge : personne ne franchit la ligne.

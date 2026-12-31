@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 31 décembre 2026, version 0.1.70 en préparation.
+État : 31 décembre 2026, version 0.1.71 en préparation.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -166,6 +166,8 @@ En Personnalisé, assurance, résiliation, dépanneuse et hôpital se coupent un
 - Limitations françaises partout, abaissées sous la pluie. Circulation, radars, GPS et compteur les suivent.
 - L'entrée d'une ville est signalée et passe à 50 avant le premier carrefour.
 - Rien n'est invisible et solide. Rien n'est visible et traversable.
+- Aires d'autoroute (`carte/aires.ts`, `aires.test.ts`) : axe à 30 m de l'autoroute, décélération, bretelle, station, parking, insertion ; glissière continue. `poserFonds.ts` à relancer après tout changement.
+
 ### Signalisation
 - Panneaux aux tailles françaises réelles : directions avec schéma, triangles avant virages serrés, chevrons, cédez-le-passage (`carte/signalisation.ts`, `signalisation.test.ts`, `node outils/signalisation.ts`).
 - Feux tricolores (`carte/feux.ts`, `feux.test.ts`).
@@ -183,6 +185,7 @@ En Personnalisé, assurance, résiliation, dépanneuse et hôpital se coupent un
 | Boucle de l'Eifel | 20,8 km | sens unique, chrono par secteurs, trois départs dont le tour touriste (19,05 km) |
 | Circuit du Vermandois | 2,4 km | quasi plat, huit bacs à gravier |
 | Circuit du Tardenois | 3,3 km | vallonné, sept bacs à gravier |
+| Triangle de la Vesle | 8,3 km | routes des années 1950, très rapide, deux épingles |
 | Karting des Trois Ormes | 1,5 km | bac à sable seulement, jusqu'à 12 autres karts, courses de 3, 5 ou 10 tours |
 
 Fichiers : `carte/circuit.ts`, `carte/touriste.ts`, `carte/karting.ts`, `chrono.ts`, `pilotes.ts`. Tests : `circuit.test.ts`, `circuitsAisne.test.ts`, `touriste.test.ts`, `karting.test.ts`, `traficCircuit.test.ts`, `pilotes.test.ts`, `courses.test.ts`.
@@ -191,7 +194,7 @@ Fichiers : `carte/circuit.ts`, `carte/touriste.ts`, `carte/karting.ts`, `chrono.
 - Un bac à gravier est un vrai terrain : la roue s'enfonce et la voiture s'arrête court.
 - Le kart de location (14 ch) et le kart 125 à boîte sont prêtés. Ils ne se vendent pas et ne circulent pas (`kartLocation.test.ts`).
 ### Journée au circuit, en carrière (`journeeCircuit.ts`, `journeeCircuit.test.ts`)
-- Avec son propre véhicule, à l'Eifel, au Vermandois ou au Tardenois.
+- Avec son propre véhicule, à l'Eifel, au Vermandois, au Tardenois ou à la Vesle.
 - Usure, carburant, dégâts et torts envers les autres comptent. Le véhicule n'est jamais perdu là-bas.
 - L'assurance de la route ne vaut pas. Une assurance à la journée se choisit au départ.
 | Formule | Prix de la journée | Effet |
@@ -204,6 +207,14 @@ Fichiers : `carte/circuit.ts`, `carte/touriste.ts`, `carte/karting.ts`, `chrono.
 - Un accident est clos après 6 s sans nouveau choc.
 - Dépannage : 40 € pour la remise en piste, 120 € jusqu'aux stands. La remise en piste ne répare rien.
 - Plein ou recharge au paddock : 10 % de plus qu'en ville.
+### Multijoueur (bêta, `src/multi/`, `multi.test.ts`)
+- Bac à sable et circuits seulement, six joueurs au plus, sans circulation ni pilotes. Jamais d'argent, de mission ni de carrière.
+- Sans serveur : liaisons WebRTC directes ; relais publics (`RELAIS`) pour se trouver seulement. Code de huit caractères, d'où sont tirés séparément le nom de la salle et la clé. Rien ne se connecte sans un clic.
+- Chacun calcule son véhicule et prolonge ceux des autres à la même horloge (`horloge.ts`, `etat.ts`) : à 30 ms de liaison, 95 % des écarts sous 12 cm en conduite brusque. Pas de fantômes : les chocs comptent pour les deux.
+- Choc : seule l'information voyage (point, normale, vitesse, deux mouvements), chaque moteur calcule. Refusé s'il n'est pas vraisemblable. Pneus, énergie et dégâts : une fois par seconde.
+- Coupure : on continue en local, place gardée une minute. Hôte absent : le jeton passe à un seul autre joueur.
+- Rien de ce qui arrive n'est cru sur parole : bornes, débit limité par joueur, noms par `textContent`, bouton « Ignorer ». Un joueur qui a le code peut encore gêner : recréer une partie. Un serveur réglera ce point.
+
 ### Exploration d'un lieu réel (bêta, `carte/explo/`, `exploration.test.ts`)
 - Lieu cherché par son nom, ses coordonnées ou sur une carte. Europe de l'Ouest, connexion requise.
 - Routes et relief tirés de données publiques (IGN, OpenStreetMap), créditées à l'écran.
@@ -478,6 +489,10 @@ Fichiers : `marche.ts`, `cotes.ts`, `courbeCote.ts`, `revente.ts`. Tests : `marc
 | 30 à 39 | 135 € | 3 |
 | 40 à 49 | 135 € | 4 |
 | 50 et plus | 300 €, 1 500 € en récidive | 6, fourrière ou confiscation |
+### Gendarmerie (`voituresPolice.ts`, `gendarmerie.test.ts`)
+- Autoroute : gendarmerie pour la mesure, l'interception et les barrages ; ailleurs : police. Le coupé et la moto d'interception n'existent qu'en gendarmerie. Break 50 %, coupé 25 %, moto 25 %, sans changer la fréquence des contrôles.
+- La moto est une vraie `Moto` : percutée, elle tombe et la poursuite s'arrête.
+
 ### Poursuite (`police.ts`, `poursuivant.ts`, `barrage.ts`, `poursuite.test.ts`, `barrage.test.ts`)
 - Les agents interceptent à partir de 10 km/h retenus au-dessus.
 - Le contrôle se fait à l'arrêt. Bouger l'interrompt, partir est un refus.

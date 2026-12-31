@@ -2242,7 +2242,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   /** Véhicules garés de toute la carte : lieux, fermes, garages. */
   private gares?: Gares;
   private construireRelais() {
-    this.fonds = new DecorFonds(this.carte, (this.gares ??= new Gares(this.carte))); this.gares.semer([...fourgonsDe(this.donnees.garages), ...(this.donnees.reel?.touriste?.garees ?? [])]); this.groupe.add(this.fonds.groupe, this.gares.groupe);
+    this.fonds = new DecorFonds(this.carte, (this.gares ??= new Gares(this.carte))); this.gares.semer([...fourgonsDe(this.donnees.garages), ...(this.donnees.reel?.touriste?.garees ?? []), ...(this.donnees.aires ?? []).flatMap((a) => a.garees)]); this.groupe.add(this.fonds.groupe, this.gares.groupe);
     if (this.campagne) this.groupe.add(this.campagne.groupe);
   }
 

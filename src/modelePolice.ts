@@ -1,19 +1,31 @@
-/** Voitures de police : le modèle léger de leur fiche, une livrée générique posée sur la tôle et des feux bleus. Poste de mesure discret de l'autoroute. */
+/** Voitures de police et de gendarmerie, moto de gendarmerie : le modèle léger de leur fiche, une livrée générique posée sur la tôle et des feux bleus. Poste de mesure discret de l'autoroute. */
 import * as THREE from "three";
 import { Gyrophares } from "./gyrophares.ts";
+import { ModeleMotoUsager } from "./modeleMotoUsager.ts";
 import { ModeleUsager } from "./modeleVoiture.ts";
 import type { Poursuivant } from "./poursuivant.ts";
 import { RAYON_ROUE } from "./trafic.ts";
+import { emprise, estMoto, type FichePolice, type Service, serviceDe } from "./voituresPolice.ts";
+import type { FicheMoto } from "./motos.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
-const BLEU = "#1c3f94", ROUGE = "#c8202c", BLANC = "#f7f8fa";
+const BLEU = "#1c3f94", ROUGE = "#c8202c", MARINE = "#14264d", BLANC = "#f7f8fa";
 const toile = (l: number, h: number, peindre: (c: CanvasRenderingContext2D) => void) => {
   const e = document.createElement("canvas"); e.width = l; e.height = h; peindre(e.getContext("2d")!); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 };
-const mot = (c: CanvasRenderingContext2D, x: number, y: number, taille: number, teinte: string) => { c.fillStyle = teinte; c.font = `800 ${taille}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("POLICE", x, y); };
-let livrees: { flanc: THREE.Material; capot: THREE.Material; arriere: THREE.Material } | null = null;
-const matieres = () => (livrees ??= {
+const mot = (c: CanvasRenderingContext2D, x: number, y: number, taille: number, teinte: string, texte = "POLICE") => { c.fillStyle = teinte; c.font = `800 ${taille}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(texte, x, y); };
+interface Livree { flanc: THREE.Material; capot: THREE.Material; arriere: THREE.Material }
+const livrees: Partial<Record<Service, Livree>> = {};
+const matieres = (s: Service) => (livrees[s] ??= s === "police" ? livreePolice() : livreeGendarmerie());
+/** Bande blanche sur caisse marine ; le mot en marine dans la bande, en blanc ailleurs. */
+const livreeGendarmerie = (): Livree => ({
+  flanc: toile(1024, 160, (c) => { c.fillStyle = BLANC; c.beginPath(); c.moveTo(0, 50); c.lineTo(1024, 22); c.lineTo(1024, 118); c.lineTo(0, 118); c.fill(); c.fillRect(0, 130, 1024, 8); mot(c, 512, 78, 70, MARINE, "GENDARMERIE"); }),
+  capot: toile(512, 128, (c) => mot(c, 256, 66, 54, BLANC, "GENDARMERIE")),
+  arriere: toile(512, 96, (c) => { c.fillStyle = BLANC; c.fillRect(0, 0, 512, 96); mot(c, 256, 51, 50, MARINE, "GENDARMERIE"); }),
+});
+let bande: THREE.Material | null = null, mat: THREE.Material | null = null;
+const livreePolice = (): Livree => ({
   flanc: toile(1024, 160, (c) => { c.fillStyle = BLEU; c.beginPath(); c.moveTo(0, 60); c.lineTo(1024, 26); c.lineTo(1024, 118); c.lineTo(0, 118); c.fill(); c.fillStyle = ROUGE; c.fillRect(0, 128, 1024, 16); mot(c, 512, 81, 68, BLANC); }),
   capot: toile(512, 128, (c) => mot(c, 256, 66, 118, BLEU)),
   arriere: toile(512, 96, (c) => { c.fillStyle = BLEU; c.fillRect(0, 0, 512, 96); mot(c, 256, 51, 74, BLANC); }),
@@ -44,13 +56,22 @@ function mouler(tole: THREE.BufferGeometry, p: Pose, sortie: THREE.BufferGeometr
 /** Hauteur de la tôle au-dessus d'un point du plan. */
 function dessus(tole: THREE.BufferGeometry, x: number, z: number): number { const g = new THREE.BufferGeometry(); mouler(tole, { axe: "y", signe: 1, a: x, b: z, da: 0.08, db: 0.08, na: 2, nb: 2 }, g); const p = g.getAttribute("position"); let m = 0; for (let i = 0; i < p.count; i++) m = Math.max(m, p.getY(i)); return m; }
 
-export class ModelePolice {
+/** Ce que la patrouille demande à son véhicule, voiture ou moto. */
+export interface ModeleService {
+  readonly racine: THREE.Group; readonly dl: number; readonly dL: number;
+  frapper(x: number, z: number, nx: number, nz: number, force: number): void; reparer(): void;
+  garer(x: number, z: number, cap: number, sol: (x: number, z: number) => number): number;
+  suivre(a: Poursuivant): void; image(actif: boolean, t: number, nuit: number): void;
+}
+export const creerModele = (f: FichePolice, banalisee = false): ModeleService => (estMoto(f) ? new ModeleMotoPolice(f) : new ModelePolice(f, banalisee));
+
+export class ModelePolice implements ModeleService {
   readonly racine: THREE.Group; readonly modele: ModeleUsager; private gyro: Gyrophares | null = null; private autocollants: { g: THREE.BufferGeometry; pose: Pose }[] = [];
   readonly dl: number; readonly dL: number; private fiche: FicheVoiture;
   /** `banalisee` : ni livrée ni feux, pour l'équipe qui mesure. */
   constructor(fiche: FicheVoiture, banalisee = false) {
     this.fiche = fiche; const m = (this.modele = new ModeleUsager(0, 0, fiche)), L = fiche.longueur, h = fiche.visuel.hauteur, tole = m.caisse.geometry; this.racine = m.racine; this.dl = fiche.largeur / 2; this.dL = L / 2; m.freiner(false); if (banalisee) return;
-    const M = matieres(), entre = (m.av + m.ar) / 2, rayon = fiche.rayonRoue;
+    const M = matieres(serviceDe(fiche)), entre = (m.av + m.ar) / 2, rayon = fiche.rayonRoue;
     const poser = (pose: Pose, mat: THREE.Material) => { const g = new THREE.BufferGeometry(); mouler(tole, pose, g); const o = new THREE.Mesh(g, mat); o.receiveShadow = true; this.racine.add(o); this.autocollants.push({ g, pose }); };
     const yF = h * 0.42, dF = (m.ar - m.av) / 2 - rayon - 0.1; for (const s of [-1, 1] as const) poser({ axe: "x", signe: s, a: entre, b: yF, da: dF, db: dF * 0.156, na: 36, nb: 10 }, M.flanc);
     poser({ axe: "y", signe: 1, a: 0, b: m.av + 0.02, da: 0.52, db: 0.13, na: 16, nb: 6 }, M.capot); poser({ axe: "z", signe: 1, a: 0, b: h * 0.6, da: 0.27, db: 0.05, na: 14, nb: 4 }, M.arriere);
@@ -69,9 +90,40 @@ export class ModelePolice {
   /** Suit la vraie voiture : suspension, roulis, braquage. */
   suivre(a: Poursuivant) {
     const v = a.voiture, r = this.racine, H = this.fiche.cgHauteur; r.rotation.set(v.tangage, -v.cap, -v.roulis); r.position.set(0, -H, 0).applyEuler(r.rotation); r.position.x += v.x; r.position.y += v.y; r.position.z += v.z;
-    this.modele.freiner(a.freine); this.modele.tourner(a.tour / RAYON_ROUE, v.braquage);
+    this.modele.freiner(a.freine); if (v.genre === "voiture") this.modele.tourner(a.tour / RAYON_ROUE, v.braquage);
   }
   image(actif: boolean, t: number, nuit: number) { this.gyro?.suivre(actif, t, nuit); }
+}
+/** Moto de gendarmerie : elle penche avec la vraie `Moto`, tombe avec elle, et son motard en descend pour un contrôle. */
+export class ModeleMotoPolice implements ModeleService {
+  readonly racine: THREE.Group; readonly modele: ModeleMotoUsager; readonly dl: number; readonly dL: number;
+  private fiche: FicheMoto; private gyro: Gyrophares; private autocollants: { g: THREE.BufferGeometry; pose: Pose }[] = []; private avance: number;
+  /** Motard descendu : la moto est sur sa béquille. */ aPied = false;
+  constructor(fiche: FicheMoto) {
+    this.fiche = fiche; const { dl, dL } = emprise(fiche), m = (this.modele = new ModeleMotoUsager(fiche, 0, dl * 2, dL * 2)); this.dl = dl; this.dL = dL; this.racine = m.racine; this.avance = fiche.empattement / 2 - fiche.cgArriere; m.freiner(false);
+    const { groupe, tole } = m.support, M = matieres("gendarmerie");
+    const poser = (pose: Pose, mat: THREE.Material) => { const g = new THREE.BufferGeometry(); mouler(tole.geometry, pose, g); const o = new THREE.Mesh(g, mat); o.receiveShadow = true; groupe.add(o); this.autocollants.push({ g, pose }); };
+    // Bande blanche au carénage, le mot sur les sacoches : la jambe du motard ne le cache pas.
+    bande ??= toile(64, 32, (c) => { c.fillStyle = BLANC; c.fillRect(0, 0, 64, 20); c.fillRect(0, 26, 64, 3); }); mat ??= new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.5 });
+    for (const s of [-1, 1] as const) { poser({ axe: "x", signe: s, a: -0.29, b: 0.6, da: 0.31, db: 0.07, na: 30, nb: 8 }, bande); poser({ axe: "x", signe: s, a: m.ar + 0.07, b: 0.56, da: 0.22, db: 0.05, na: 20, nb: 6 }, M.arriere); }
+    const tige = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8), mat); tige.position.set(0, 1.08, m.ar + 0.22); tige.castShadow = true; groupe.add(tige);
+    // Deux feux au carénage, un au bout d'un mât derrière la selle : ils penchent avec elle.
+    this.gyro = new Gyrophares([{ x: -0.24, y: 0.95, z: m.av + 0.2, l: 0.1 }, { x: 0.24, y: 0.95, z: m.av + 0.2, l: 0.1 }, { x: 0, y: 1.25, z: m.ar + 0.22, l: 0.1 }]); groupe.add(this.gyro.racine);
+  }
+  frapper(x: number, z: number, nx: number, nz: number, force: number) { this.modele.deformer(x, z, nx, nz, force); this.recoller(); }
+  private recoller() { for (const { g, pose } of this.autocollants) mouler(this.modele.support.tole.geometry, pose, g); }
+  reparer() { this.aPied = false; const abimee = this.modele.endommage; this.modele.reparer(); this.modele.freiner(false); this.modele.montrerPilote(true); this.modele.incliner(0); if (abimee) this.recoller(); }
+  /** Le motard quitte la selle dans une chute : vrai une seule fois. */
+  desarconner() { return !this.aPied && this.modele.ejecter(); }
+  garer(x: number, z: number, cap: number, sol: (x: number, z: number) => number) {
+    const s = Math.sin(cap), c = Math.cos(cap), e = this.fiche.empattement / 2, av = sol(x + s * e, z - c * e), ar = sol(x - s * e, z + c * e); this.racine.position.set(x, (av + ar) / 2, z); this.racine.rotation.set(Math.atan2(av - ar, 2 * e), -cap, 0); return (av + ar) / 2;
+  }
+  suivre(a: Poursuivant) {
+    const v = a.voiture; if (v.genre !== "moto") return; const f = this.fiche, s = Math.sin(v.cap), c = Math.cos(v.cap), sol = (v.solAv.hauteur * f.cgArriere + v.solAr.hauteur * (f.empattement - f.cgArriere)) / f.empattement, vole = Math.max(0, v.y - f.cgHauteur - sol - 0.05);
+    this.racine.position.set(v.x + s * this.avance, sol + Math.sin(v.penteLong) * this.avance + vole, v.z - c * this.avance); this.racine.rotation.set(v.penteLong, -v.cap, 0);
+    this.modele.montrerPilote(!this.aPied && !v.chute); this.modele.incliner(this.aPied && !v.chute ? -0.16 : v.roulis); this.modele.freiner(a.freine); this.modele.tourner(a.tour / 0.32, v.guidon * 2);
+  }
+  image(actif: boolean, t: number, nuit: number) { this.gyro.suivre(actif, t, nuit); }
 }
 /** Cinémomètre sur trépied, à peine visible dans l'herbe. */
 export function creerCinemometre(): THREE.Group {

@@ -76,6 +76,12 @@ export interface TronconRoute {
   bretelle?: "sortie" | "entree";
   /** Première partie d'une bretelle d'entrée, dans sa courbe : on n'est pas encore à la vitesse de l'autoroute. */
   acces?: boolean;
+  /** Aire d'autoroute desservie (identifiant de sa station) : ses bretelles, sa traversée, et le bout d'autoroute qui la longe. */
+  aire?: string;
+  /** Glissière continue le long d'une aire, d'un rang de point à l'autre. */
+  separation?: { cote: 1 | -1; i0: number; i1: number };
+  /** Morceau détaché d'une route qui n'en faisait qu'une : son ancien identifiant et l'abscisse où il commence. */
+  depuis?: { id: string; s: number };
   /** Autoroute : limite abaissée par une courbe, km/h. */
   limite?: number;
   /** Relevés par `qualifierRoutes` : agglomération traversée, zone 30, route de lacets, bretelle à court rayon. */
@@ -170,6 +176,8 @@ export interface DonneesMonde {
   /** Bornes de recharge en bord de route ; absentes des cartes où les stations ont une prise. */
   bornes?: Borne[];
   garages: Garage[];
+  /** Aires d'autoroute à l'écart de la chaussée. */
+  aires?: import("./aires.ts").AireAutoroute[];
   /** Échangeurs d'autoroute, avec leur numéro de sortie. */
   echangeurs?: { noeud: number; numero: string; bretelles: string[] }[];
   /** Concessions de marque et multimarques ; absentes de la piste et des cartes réelles. */

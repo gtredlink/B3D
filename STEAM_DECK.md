@@ -58,7 +58,7 @@ N'activez pas Proton : c'est une application Linux.
 | `X` / `Y` | Repartir / changer de vue |
 | `Affichage` / `Menu` | Carte / réglages |
 | `Affichage` tenu + `X` ou croix | Régulateur : tenir ou couper ; haut / bas : consigne, gauche : reprendre, droite : distance |
-| Croix | Colis, garage, véhicule, pleins phares ; se déplacer dans les menus |
+| Croix | Colis, garage, rappel du régulateur, pleins phares ; se déplacer dans les menus |
 
 ## Mettre à jour
 

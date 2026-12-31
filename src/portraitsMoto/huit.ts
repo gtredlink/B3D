@@ -1,7 +1,8 @@
 /** Portraits de la paire de 776 cm³ : bicylindre, cadre acier noir, silencieux sous le ventre et queue effilée en commun ; la nue a ses écopes, la carénée son habit complet. */
 import { NOIRMAT, anodise, matiere, type P3 } from "../motoFormes.ts";
-import type { OutilsMoto, PortraitMoto } from "../motoPortraits.ts";
-import { ARGENT, FEU, GRAPHITE, GRIS, JOUR, MOULE, NOIRVERNIS, OPTIQUE, TITANE_MAT, TROU, bloc, brasPlein, bulle, collecteurs, colonneA, fond, gardeBoueCourt, radiateur, repere, tablette } from "./commun.ts";
+import type { OutilsMoto, P2, PortraitMoto } from "../motoPortraits.ts";
+import { coque } from "../motoCoque.ts";
+import { ARGENT, FEU, GRAPHITE, GRIS, JOUR, MOULE, NOIRVERNIS, OPTIQUE, TITANE_MAT, TROU, bloc, brasPlein, collecteurs, colonneA, cuvette, fond, gardeBoueCourt, radiateur, repere, tablette } from "./commun.ts";
 
 const NOIR = matiere(0x16171a, 0.55, 0.25), FUME = matiere(0x20252c, 0.05), SELLE = matiere(0x1b1c20, 0.75);
 
@@ -46,9 +47,9 @@ function arriere(o: OutilsMoto) {
 }
 
 /** Deux projecteurs hexagonaux empilés, face à la route : centre en (0, y, z). */
-function hexagones(o: OutilsMoto, y: number, z: number) {
+function hexagones(o: OutilsMoto, y: number, z: number, L: readonly P3[] = [[0.036, 0.02, 0.046], [-0.052, 0, 0.04]]) {
   const { F } = o;
-  for (const [dy, dz, r] of [[0.036, 0.02, 0.046], [-0.052, 0, 0.04]]) {
+  for (const [dy, dz, r] of L) {
     const seg = { seg: 6, p: [0, y + dy, z + dz] as P3, rot: [0, Math.PI / 2, 0] as P3, vif: true };
     F.de(NOIRVERNIS).tour([[-0.075, 0], [-0.05, r], [0, r + 0.01], [0.006, r + 0.006], [0.006, r - 0.002]], seg);
     F.de(OPTIQUE).tour([[0.002, r - 0.003], [0.012, r * 0.55], [0.016, 0]], seg);
@@ -91,25 +92,34 @@ const HUIT_R: PortraitMoto = {
   moteur, echappement, cadre,
   caisse: (o) => {
     const { F, G } = o, { corps } = G.C, h = arriere(o);
-    hexagones(o, 0.865, -0.86);
-    const N = o.surface([[0, 0.74, -0.85], [0, 0.93, -0.83], [0, 0.99, -0.74], [0.06, 0.78, -0.86], [0.08, 0.93, -0.82], [0.14, 0.82, -0.79], [0.16, 0.94, -0.72], [0.19, 0.88, -0.68], [0.13, 1.03, -0.64]], "z", -1);
-    o.sym(() => {
-      o.peau(corps, [[0, 0.95], [0.052, 0.935], [0.068, 0.865], [0.048, 0.775], [0, 0.745], [0, 0.72], [0.075, 0.75], [0.17, 0.82], [0.2, 0.88], [0.18, 0.96], [0.13, 1.05], [0.07, 1.02], [0, 1.0]], N, { ep: 0.012 });
-      o.peau(NOIRVERNIS, [[0.075, 0.9], [0.14, 0.93], [0.13, 0.86], [0.07, 0.83]], N, { d: 0.004 });
-      o.peau(JOUR, [[0.085, 0.89], [0.128, 0.91], [0.122, 0.878], [0.09, 0.862]], N, { d: 0.006 });
-      o.clignotant([0.19, 0.85, -0.68], [0.27, 0.85, -0.67]);
-      o.retroCarene([0.15, 0.985, -0.66], [0.27, 1.09, -0.62], NOIR);
+    const C = coque({
+      axe: [[0.72, -0.862], [0.75, -0.872], [0.8, -0.866], [0.85, -0.85], [0.9, -0.812], [0.95, -0.762], [1, -0.712], [1.08, -0.645], [1.15, -0.592], [1.2, -0.55]],
+      flanc: [[0.135, 0.73, -0.76], [0.165, 0.76, -0.69], [0.192, 0.78, -0.6], [0.215, 0.79, -0.45], [0.214, 0.78, -0.32], [0.155, 0.88, -0.68], [0.186, 0.87, -0.56], [0.203, 0.88, -0.43], [0.192, 0.9, -0.28], [0.142, 0.97, -0.6], [0.128, 1.05, -0.55], [0.098, 1.14, -0.47],
+        [0.158, 1, -0.3], [0.148, 1.005, -0.1], [0.182, 0.93, -0.18], [0.205, 0.67, -0.58], [0.226, 0.63, -0.42], [0.226, 0.6, -0.3], [0.196, 0.46, -0.42], [0.2, 0.45, -0.28], [0.165, 0.3, -0.42], [0.2, 0.32, -0.24], [0.2, 0.25, 0.05], [0.12, 0.17, -0.4], [0.16, 0.175, -0.1]],
+      L: 0.2, v: 0.35,
     });
-    bulle(o, FUME, [[0.985, -0.77, 0.075, 0.04], [1.075, -0.69, 0.12, 0.06], [1.15, -0.6, 0.115, 0.06], [1.19, -0.55, 0.075, 0.04]]); tablette(o, [[0.97, -0.77, 0.085], [0.96, -0.64, 0.15], [0.93, -0.52, 0.17]]);
-    // Flancs : grande lame haute qui descend en biais, puis sabot ; le bicylindre reste visible derrière.
-    const S = o.surface([[0.19, 0.84, -0.72], [0.215, 0.86, -0.5], [0.21, 0.9, -0.25], [0.2, 0.86, -0.02], [0.22, 0.65, -0.52], [0.225, 0.6, -0.34], [0.21, 0.72, -0.18], [0.195, 0.42, -0.4], [0.2, 0.3, -0.25], [0.17, 0.3, 0.02], [0.14, 0.17, -0.3]]);
+    const RIVE: P2[] = [[0, 0.93], [0.06, 0.94], [0.1, 0.975]], colonne: P2[] = [[0, 0.762], [0.03, 0.768], [0.048, 0.8], [0.055, 0.86], [0.046, 0.9], [0, 0.915]];
+    // Écope noire de l'œil au rétroviseur, et long conduit qui sépare la lame haute de la lame basse.
+    const ecope = C.profil([[-0.848, 0.768], [-0.79, 0.832], [-0.715, 0.9], [-0.672, 0.908], [-0.7, 0.86], [-0.745, 0.8], [-0.805, 0.768]]), conduit = C.profil([[-0.7, 0.768], [-0.615, 0.787], [-0.48, 0.757], [-0.355, 0.735], [-0.365, 0.705], [-0.5, 0.717], [-0.6, 0.735]]);
     o.sym(() => {
-      o.peau(corps, [[-0.73, 0.79], [-0.66, 0.94], [-0.48, 0.955], [-0.34, 0.925], [-0.18, 0.93], [-0.04, 0.885], [-0.2, 0.83], [-0.3, 0.775], [-0.2, 0.72], [-0.34, 0.66], [-0.52, 0.69], [-0.66, 0.72]], S, { ep: 0.016 });
-      o.peau(TROU, [[-0.58, 0.79], [-0.36, 0.77], [-0.33, 0.73], [-0.52, 0.74]], S, { d: 0.004 });
-      o.peau(corps, [[-0.62, 0.68], [-0.42, 0.63], [-0.3, 0.57], [-0.24, 0.42], [-0.16, 0.3], [0.04, 0.265], [0.07, 0.2], [-0.04, 0.155], [-0.3, 0.155], [-0.37, 0.2], [-0.39, 0.4], [-0.45, 0.55]], S, { ep: 0.016 });
-      o.filet(ARGENT, [[-0.5, 0.6], [-0.36, 0.5], [-0.28, 0.34], [-0.1, 0.24]], 0.012, S, 0.005);
-      o.filet(NOIR, [[-0.66, 0.73], [-0.42, 0.685], [-0.26, 0.62]], 0.008, S, 0.005);
+      // Une seule coque : tête de fourche, aile sur le réservoir, lame basse et sabot.
+      o.peau(corps, C.trace([{ x: [[0, 0.735], [0.05, 0.738]] },
+        { z: [[-0.8, 0.716], [-0.68, 0.668], [-0.55, 0.605], [-0.475, 0.525, 1], [-0.445, 0.41, 1], [-0.432, 0.31], [-0.452, 0.215], [-0.432, 0.17], [-0.22, 0.165], [0.06, 0.193], [0.125, 0.222], [0.095, 0.275], [-0.03, 0.283], [-0.18, 0.325], [-0.295, 0.392], [-0.265, 0.455], [-0.285, 0.5], [-0.33, 0.485], [-0.3, 0.55], [-0.262, 0.618], [-0.31, 0.665], [-0.335, 0.72], [-0.3, 0.772], [-0.265, 0.805], [-0.255, 0.86], [-0.17, 0.95], [-0.09, 1.008], [-0.2, 1.018], [-0.335, 0.985], [-0.385, 0.935], [-0.46, 0.872], [-0.55, 0.918], [-0.605, 0.955], [-0.6, 1.0], [-0.575, 1.075], [-0.605, 1.06]] },
+        { x: RIVE.slice().reverse() }, { x: colonne.slice().reverse() }]), C, { ep: 0.014, pas: 0.055, nus: [C.trace([{ x: colonne }])], trous: [ecope, conduit] });
+      cuvette(o, NOIRVERNIS, C.face(colonne), C, 0.048);
+      cuvette(o, NOIR, ecope, C, 0.022); cuvette(o, TROU, conduit, C, 0.03);
+      // Veilleuse au sommet de la colonne d'optiques, arêtes de la lame haute.
+      o.peau(JOUR, C.face([[0, 0.9], [0.04, 0.896], [0.037, 0.906], [0, 0.911]]), C, { d: -0.004, pas: 0.03 });
+      o.filet(NOIR, C.trace([{ z: [[-0.71, 0.79], [-0.6, 0.835], [-0.47, 0.862]] }]), 0.0022, C, 0.002);
+      // Hachures claires en biais sur la lame basse.
+      for (const k of [0, 1, 2, 3]) o.filet(ARGENT, C.trace([{ z: [[-0.475 + k * 0.042, 0.565 - k * 0.012], [-0.425 + k * 0.042, 0.645 - k * 0.02]] }]), 0.008 - k * 0.0012, C, 0.003);
+      o.clignotant([C.h(-0.6, 0.755) - 0.02, 0.76, -0.6], [C.h(-0.6, 0.755) + 0.055, 0.765, -0.59]);
+      o.retroCarene([0.12, 1.0, -0.62], [0.27, 1.12, -0.6], NOIR);
+      o.verre(FUME, C.trace([{ x: RIVE }, { z: [[-0.605, 1.06], [-0.57, 1.1], [-0.55, 1.13, 1], [-0.548, 1.155, 1], [-0.558, 1.178]] }, { x: [[0.03, 1.19], [0, 1.193]] }]), C, { pas: 0.05 });
+      F.de(TROU).voile([[0, 0.05], [0, 0.11], [0, 0.16]].map(([, x]) => [[x * 0.6, 0.742, -0.82 + x * 0.4], [x, 0.765, -0.7], [x, 0.77, -0.6]] as P3[]), { sub: 2 });
     });
+    hexagones(o, 0, 0, [[0.855, C.z0(0.855) + 0.019, 0.029], [0.794, C.z0(0.794) + 0.021, 0.026]]);
+    tablette(o, [[0.905, -0.77, 0.05], [0.95, -0.68, 0.12], [0.92, -0.54, 0.16]]);
     F.de(NOIRMAT).coque([[-0.34, 0.17, 0.22, 0.1, 4], [-0.2, 0.15, 0.23, 0.15, 4, 0.7], [0.0, 0.16, 0.22, 0.12, 4, 0.7]], { n: 14, sub: 2 });
     return h;
   },

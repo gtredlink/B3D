@@ -17,6 +17,7 @@ import { assembler, geometries } from "../src/autoCaisse.ts";
 import { habitacle } from "../src/autoHabitacle.ts";
 import { posteSecours } from "../src/modeleSecours.ts";
 import { interieurDe } from "../src/interieurs.ts";
+import { sansLunette } from "../src/portraits/arvenne.ts";
 
 type Boite = { min: [number, number, number]; max: [number, number, number] };
 
@@ -376,7 +377,8 @@ test("habitacle & feux : zéro traversée de coque et optiques visibles sur tout
     const vg = analyseVitrage(g.verre);
     assert.ok(vg.areaZneg >= (decouvert ? 0.08 : 0.20), `${f.id} : pare-brise trop petit ou absent (${vg.areaZneg.toFixed(3)} m²)`);
     // Pick-up : la benne découverte n'a pas de lunette arrière dans le modèle actuel ; on ne l'exige que sur les caisses fermées hors benne.
-    if (!decouvert && ca.t.corps !== "pickup") {
+    if (sansLunette(f.id)) assert.ok(vg.areaZpos < 0.02, `${f.id} : lunette annoncée pleine mais vitrée`);
+    else if (!decouvert && ca.t.corps !== "pickup") {
       assert.ok(vg.areaZpos >= 0.07, `${f.id} : lunette arrière trop petite ou absente (${vg.areaZpos.toFixed(3)} m²)`);
     }
     assert.ok(ca.t.ceintAv >= ca.t.garde + 0.35, `${f.id} : ceinture avant trop basse (${(ca.t.ceintAv - ca.t.garde).toFixed(2)} m au-dessus de la garde)`);

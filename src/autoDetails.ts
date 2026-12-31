@@ -751,15 +751,15 @@ export function faces(ca: Caisse) {
         xPhIn = W * 0.44; yPhBas = y0; yPhHaut = y1;
       }
     } else if (o === "quad_rond") {
-      // Double phare rond (Challenger Hellcat, Alpine A110).
-      const alpine = m.id === "berlinette";
-      const cy = Math.min(maxYAv - 0.1, yN - (alpine ? 0.11 : 0.135));
-      if (!alpine) patch(-1, W * 0.34, W * 0.87, cy - 0.105, cy + 0.105, 0.008, M.LAQUE, FOND, 0, 8, 2);
-      const r1 = alpine ? 0.095 : 0.076, r2 = alpine ? 0.072 : 0.072;
-      const x1 = W * (alpine ? 0.67 : 0.74), x2 = W * (alpine ? 0.36 : 0.51);
+      // Double phare rond.
+      const berlinette = m.id === "berlinette";
+      const cy = Math.min(maxYAv - 0.1, yN - (berlinette ? 0.11 : 0.135));
+      if (!berlinette) patch(-1, W * 0.34, W * 0.87, cy - 0.105, cy + 0.105, 0.008, M.LAQUE, FOND, 0, 8, 2);
+      const r1 = berlinette ? 0.095 : 0.076, r2 = berlinette ? 0.072 : 0.072;
+      const x1 = W * (berlinette ? 0.67 : 0.74), x2 = W * (berlinette ? 0.36 : 0.51);
       for (const [xx, rr] of [[x1, r1], [x2, r2]] as const) {
         disque(-1, xx, cy, rr + 0.018, rr + 0.018, 0.010, M.LAQUE, NOIR, 0, 18);
-        anneau(-1, xx, cy, rr + 0.004, rr + 0.004, rr + 0.018, rr + 0.018, 0.015, alpine ? M.CHROME : M.PHARE, alpine ? CHROME : DRL, 0, 18);
+        anneau(-1, xx, cy, rr + 0.004, rr + 0.004, rr + 0.018, rr + 0.018, 0.015, berlinette ? M.CHROME : M.PHARE, berlinette ? CHROME : DRL, 0, 18);
         disque(-1, xx, cy, rr, rr, 0.015, M.PHARE, BLANC, 0, 18);
       }
       patch(-1, W * 0.82, W * 0.88, cy - 0.025, cy + 0.025, 0.016, M.CLIGNO, 0, 0, 2, 1);
@@ -2191,7 +2191,7 @@ export function accessoires(ca: Caisse) {
       const retroNoir = ["4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier", "quadri", "avant_rs", "gti7", "gti7_m", "gti7_230", "gti7_230m", "gti7_245", "gti7_245m", "gti7_265", "gti7_265m", "gti7_290", "tarn7_gtd", "tarn7_gtdm", "tarn7_xsw", "tarn7_x", "tarn7_xa", "zephyr_r", "gti", "altair", "m4", "vipere", "rallye", "citadine", "libellule", "luciole"].includes(m.id) || Boolean(portrait?.retro);
       const fin = ["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id);
       so.geo(new THREE.BoxGeometry(0.062, 0.026, 0.05), M.LAQUE, NOIR, place(new THREE.Vector3(s * (x + 0.03), y - 0.01, z + 0.005), [0, 0, s * 0.15]), P.RETRO);
-      so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 || retroNoir || (h >>> 9) % 4 === 0 ? NOIR : couleur, place(new THREE.Vector3(s * (x + (s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro)), y + 0.028, z - 0.004), [0, s * 0.22, 0], s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro]), P.RETRO);
+      so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 || retroNoir || (m.signature !== "berl2" && (h >>> 9) % 4 === 0) ? NOIR : couleur, place(new THREE.Vector3(s * (x + (s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro)), y + 0.028, z - 0.004), [0, s * 0.22, 0], s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro]), P.RETRO);
       so.geo(new THREE.CircleGeometry(1, seg), M.CHROME, 0x8fa0b0, place(new THREE.Vector3(s * (x + (fin ? 0.101 : 0.112 * grosRetro)), y + 0.028, z + (fin ? 0.040 : 0.044 * grosRetro)), [0, s * 0.14, 0], fin ? [0.060, 0.038, 1] : [0.072 * grosRetro, 0.046 * grosRetro, 1]), P.RETRO);
     }
     // Poignées : affleurantes sur les modernes, palettes chromées sur les anciennes.

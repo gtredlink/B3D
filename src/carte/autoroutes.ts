@@ -40,7 +40,7 @@ const long = (r: TronconRoute) => r.points[r.points.length - 1].s;
 const prefixe = (id: string) => (id === "grand-viaduc" ? "a1" : id.split("-")[0]);
 
 /** Recalcule tangentes, courbures et abscisses après un changement de tracé. */
-function reglerTrace(p: PointRoute[]) {
+export function reglerTrace(p: PointRoute[]) {
   p[0].s = 0;
   for (let i = 1; i < p.length; i++) p[i].s = p[i - 1].s + Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
   p.forEach((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; q.tx = (b.x - a.x) / l; q.tz = (b.z - a.z) / l; });
@@ -54,7 +54,7 @@ function adoucir(p: readonly { s: number }[], y: number[], fixe: (i: number) => 
 }
 
 /** Morceau [i0, i1] d'un tronçon, abscisses remises à zéro ; `retourne` : parcouru dans l'autre sens. */
-function morceau(r: TronconRoute, i0: number, i1: number, noeudDepart: number, noeudArrivee: number, id: string, plus: Partial<TronconRoute> = {}, retourne = false): TronconRoute {
+export function morceau(r: TronconRoute, i0: number, i1: number, noeudDepart: number, noeudArrivee: number, id: string, plus: Partial<TronconRoute> = {}, retourne = false): TronconRoute {
   const tab = (t: ArrayLike<number> | undefined, genre: typeof Float32Array | typeof Uint8Array) => { if (!t) return undefined; const l = genre.from(Array.prototype.slice.call(t, i0, i1 + 1) as number[]); return retourne ? l.reverse() : l; };
   const s0 = r.points[i0].s, s1 = r.points[i1].s;
   let points = r.points.slice(i0, i1 + 1).map((p) => ({ ...p, s: p.s - s0 }));
@@ -220,7 +220,8 @@ function echangeur(routes: TronconRoute[], noeuds: NoeudMonde[], n: NoeudMonde, 
   return { noeud: n.id, numero, bretelles };
 }
 
-export function amenagerAutoroutes(routes: TronconRoute[], noeuds: NoeudMonde[]): Echangeur[] {
+/** `aires` : aménage les aires une fois les échangeurs faits, avant que les limites ne découpent les tronçons. */
+export function amenagerAutoroutes(routes: TronconRoute[], noeuds: NoeudMonde[], aires?: () => void): Echangeur[] {
   separerChaussees(routes);
   const out: Echangeur[] = [], n0 = noeuds.length; let numero = 0;
   for (let k = 0; k < n0; k++) {
@@ -238,6 +239,7 @@ export function amenagerAutoroutes(routes: TronconRoute[], noeuds: NoeudMonde[])
     }
     out.push(echangeur(routes, noeuds, n, a, b, String(++numero)));
   }
+  aires?.();
   poserLimites(routes, noeuds);
   return out;
 }

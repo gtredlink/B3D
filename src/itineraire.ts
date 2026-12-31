@@ -174,7 +174,9 @@ export class Decouverte {
       this.metres += longueurRoute(r); this.total += n; this.nb.set(r.id, n);
       // Ni bretelle, ni pont d'échangeur, ni raccord du tracé : ils n'ont pas de nom sur les panneaux
       if (!r.bretelle && !r.piste && !r.nom.startsWith("Pont : ") && !nomTechnique(r.nom)) { const g = this.noms.get(r.nom) ?? { nom: r.nom, metres: 0, ids: [] }; g.metres += longueurRoute(r); g.ids.push(r.id); this.noms.set(r.nom, g); this.groupe.set(r.id, r.nom); }
-      const vus = new Set<number>(), lus = connus[r.id];
+      // Route coupée depuis la sauvegarde : ses morceaux reprennent ce qu'on en avait vu.
+      const { depuis } = r, k0 = depuis ? Math.round(depuis.s / PAS_DECOUVERTE) : 0, anciens = depuis && !(r.id in connus) ? connus[depuis.id] : undefined;
+      const vus = new Set<number>(), lus = Array.isArray(anciens) ? anciens.map((c) => Number(c) - k0) : connus[r.id];
       if (Array.isArray(lus)) for (const c of lus) if (Number.isInteger(c) && c >= 0 && c < n) vus.add(c);
       this.cases.set(r.id, vus);
       this.vues += vus.size;

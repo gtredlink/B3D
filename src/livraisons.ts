@@ -124,6 +124,8 @@ export interface MissionLivraison {
   profil?: ProfilTaxi;
   /** Bandeau à l'écran avant puis après la prise en charge, quand ce n'est ni un colis ni un client (missions de secours). */
   etiquettes?: [string, string];
+  /** Balise d'une arrivée d'épreuve : un repère sur la route et les cartes, sans ligne à l'affichage. */
+  balise?: boolean;
 }
 /** `pour` : véhicule pour lequel la cible a été posée à la prise en charge. */
 export interface DefiEco { cible: number; litres: number; metres: number; pour?: string }
@@ -201,6 +203,11 @@ const MASSE_PASSAGER = 75;
 export const SEUIL_CONFORT = 5.2;
 
 /** Forme enregistrée d'une mission : relais et lieux sont repris par identifiant. */
+/** Les missions qui ont leur badge (« LIVRER », « CLIENT »…) à l'écran : pas la balise d'une épreuve, dont le bandeau dit déjà tout. */
+export const aBadge = (missions: readonly MissionLivraison[] | undefined): readonly MissionLivraison[] => missions?.filter((m) => !m.balise) ?? [];
+
+/** Au-delà, une mission relue a été trafiquée : bien au-dessus de tout ce que le jeu propose, elle est ignorée. */
+export const PLAFONDS = { poidsKg: 2000, recompenseBase: 20_000 };
 export type MissionSauvee = Omit<MissionLivraison, "depart" | "arrivee"> & { depart: string; arrivee: string; suivie?: boolean };
 
 export class GestionnaireLivraisons {
@@ -417,16 +424,16 @@ export class GestionnaireLivraisons {
   /** Reprend les missions enregistrées ; celles qui ne sont plus lisibles sont ignorées. */
   restaurer(sauvees: unknown) {
     if (!Array.isArray(sauvees)) return;
-    const nombre = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
+    const nombre = (x: unknown, plafond = Infinity): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= plafond;
     for (const s of sauvees as Partial<MissionSauvee>[]) {
       if (!s || typeof s !== "object") continue;
       // Les courses d'avant les lieux allaient de relais en relais : elles se terminent telles quelles.
       const point = (id?: string): PointCourse | undefined => this.relais.find((r) => r.id === id) ?? this.lieux.find((l) => l.id === id);
       const depart = point(s.depart), arrivee = point(s.arrivee);
-      if (!depart || !arrivee || !s.taille || !(s.taille in ORDRE_TAILLE) || typeof s.titre !== "string") continue;
+      if (!depart || !arrivee || !s.taille || !Object.hasOwn(ORDRE_TAILLE, s.taille) || typeof s.titre !== "string") continue;
       if (s.statut !== "a_recuperer" && s.statut !== "en_cours") continue;
       const { emplacements, poidsKg, distanceM, recompenseBase, tempsCible, integrite, tempsEcoule, passagers } = s;
-      if (!nombre(emplacements) || !nombre(poidsKg) || !nombre(distanceM) || !nombre(recompenseBase)
+      if (!nombre(emplacements) || !nombre(poidsKg, PLAFONDS.poidsKg) || !nombre(distanceM) || !nombre(recompenseBase, PLAFONDS.recompenseBase)
         || !nombre(tempsCible) || !nombre(integrite) || !nombre(tempsEcoule) || !nombre(passagers)) continue;
       this.actives.push({
         id: `reprise-${this.seq++}`, titre: s.titre, taille: s.taille, statut: s.statut, fragile: s.fragile === true, depart, arrivee,

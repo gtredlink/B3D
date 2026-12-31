@@ -667,7 +667,7 @@ function habillageGenre(F: Forge, V: Forge, G: Gabarit, pivot: THREE.Matrix4): H
     F.de(C.corps).coque([[zS + 0.12, hs - 0.11, hs - 0.04, 0.1, 3.4, 0.7], [zp - 0.05, hs - 0.1, hs - 0.0, 0.14, 3.6, 0.6, 1], [zp + 0.06, hs - 0.04, hs + hC, 0.125, 3.6, 0.55, 0.85], [zQ - 0.16, hQ - 0.15, hQ - 0.0, 0.1, 3.6, 0.5, 0.8], [zQ - 0.04, hQ - 0.085, hQ + 0.0, 0.06, 3.4, 0.6, 0.8], [zQ + 0.02, hQ - 0.04, hQ - 0.005, 0.025, 3]],
       { n: 24, sub: 4, facette: (u, v) => u < 0.25 && hv(v) < 0.4 ? NOIRMAT : u > 0.5 && u < 0.72 && hv(v) > -0.3 && hv(v) < -0.05 ? NOIRMAT : hv(v) > 0.9 && u > 0.42 && u < 0.78 ? G.C.selle : hv(v) < -0.5 && u > 0.3 ? (v4 ? CARBONE : accent) : null });
     if (id === "busard") {
-      // Busard 1340 R (Hayabusa) : longue bosse de selle passager lisse et peinte, flancs pleins.
+      // Busard 1340 R : longue bosse de selle passager lisse et peinte, flancs pleins.
       F.de(C.corps).coque([[zp - 0.02, hs - 0.02, hs + 0.075, 0.118, 3.2, 0.85], [zp + 0.08, hs + 0.005, hs + 0.15, 0.125, 3.4, 0.7, 0.88], [zQ - 0.15, hQ - 0.035, hQ + 0.025, 0.108, 3.4, 0.72, 0.82], [zQ - 0.04, hQ - 0.065, hQ - 0.005, 0.058, 3.2, 0.8], [zQ + 0.02, hQ - 0.04, hQ - 0.012, 0.022, 3]], { n: 22, sub: 4 });
       F.sym(() => F.de(C.accent).voile([[[0.126, hs + 0.04, zp + 0.01], [0.13, hs + 0.085, zp + 0.12], [0.113, hQ - 0.04, zQ - 0.13]], [[0.127, hs + 0.02, zp + 0.02], [0.131, hs + 0.062, zp + 0.13], [0.114, hQ - 0.062, zQ - 0.13]]], { sub: 3 }));
     }

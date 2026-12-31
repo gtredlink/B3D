@@ -1,5 +1,6 @@
 /** Organes modernes partagés par les portraits : bloc moteur à carters boulonnés, radiateur, ligne d'échappement. */
 import { ACIER, GOMME, NOIRMAT, PLASTIQUE, matiere, place, type Forge, type Matiere, type P3 } from "../motoFormes.ts";
+import type { Coque } from "../motoCoque.ts";
 import type { OutilsMoto, P2, Surface, Volume } from "../motoPortraits.ts";
 
 export const TROU = matiere(0x050506, 0.9), GRIS = matiere(0x4a4d53, 0.42, 0.6), GRAPHITE = matiere(0x26282d, 0.5, 0.5), BRONZE = matiere(0x5e5347, 0.4, 0.6), ARGENT = matiere(0xb4b8be, 0.32, 0.6, 1), MOULE = matiere(0x7d8189, 0.45, 0.75), NOIRVERNIS = matiere(0x0d0e11, 0.2, 0.1, 1), OPTIQUE = matiere(0xdfe9f6, 0.08, 0.3, 1, 1.05), JOUR = matiere(0xf4f8ff, 0.3, 0, 0, 2.6), COLLECTEUR = matiere(0x8f7f6c, 0.3, 0.95), TITANE_MAT = matiere(0x8b857c, 0.42, 0.85), FEU = matiere(0x9c1114, 0.18, 0, 1, 0.35);
@@ -127,3 +128,6 @@ export function flanc(v: Volume) {
 export function colonneA(G: OutilsMoto["G"], h: number) {
   G.hPiv = h; G.zPiv = G.zAv + (h - G.rAv) * Math.tan(G.eps); G.L = (h - G.rAv) / Math.cos(G.eps); G.zT = G.zPiv + 0.07;
 }
+
+/** Dessous de tête de fourche : fond sombre qui remonte au-dessus de la roue, tendu sous le bord bas `y` de la coque, jusqu'à la demi-largeur `l`. */
+export const menton = (o: OutilsMoto, C: Coque, y: number, l: number) => o.F.de(TROU).voile([0, 0.4, 0.75, 1].map((k): P3[] => { const [x, , z] = C.devant(k * l, y, -0.006); return [[x, y, z], [x, y + 0.045, z + 0.12], [x, y + 0.055, z + 0.2]]; }), { sub: 2, subV: 1 });

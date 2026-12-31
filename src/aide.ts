@@ -47,7 +47,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Police et radars", actions: ["menu"], texte: [
     "En mode carrière, l'onglet Partie active séparément les radars fixes, les voitures-radars et la police, et les coupe quand vous voulez. Tout coupé, il n'y a plus de permis à points.",
-    "Un panneau annonce chaque radar fixe ; l'amende arrive par courrier. La marge légale est déduite : 5 km/h, ou 5 % au-delà de 100. Sur autoroute, une équipe peut attendre plus loin.",
+    "Un panneau annonce chaque radar fixe ; l'amende arrive par courrier. La marge légale est déduite : 5 km/h, ou 5 % au-delà de 100. Sur autoroute, la gendarmerie peut attendre, même à moto.",
     "Gyrophare bleu derrière vous : rangez-vous et restez à l'arrêt. Fuir coûte six points, une forte amende et le véhicule, sauf si c'est votre dernier.",
     "À 50 km/h de trop : fourrière, ou confiscation en récidive.",
   ] },
@@ -173,6 +173,11 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Rétroviseurs", actions: [], texte: [
     "Rétroviseurs, dans l'onglet Image : glaces en vue intérieure, et rétroviseur virtuel en haut de toutes les vues. Ils demandent du calcul ; aucun en Fluide.",
     "« Régler les rétroviseurs » : images par seconde, définition, et jusqu'où l'on voit le décor, les véhicules, les arbres et les piétons.",
+  ] },
+  { titre: "Multijoueur (bêta)", actions: [], texte: [
+    "En bac à sable : Multijoueur, dans l'onglet Jouer. Créez une partie sur un circuit et donnez son code, ou envoyez le lien d'invitation. Six joueurs au plus, sans circulation.",
+    "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.",
+    "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision.",
   ] },
   { titre: "Sauvegarde", actions: [], texte: [
     "La partie s'enregistre toute seule sur cet appareil. Pour la reprendre ailleurs, enregistrez-la dans un fichier depuis l'onglet Partie.",

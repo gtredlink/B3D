@@ -1,0 +1,212 @@
+{
+ "berl2_252l": {
+  "modele": "berl2_252l",
+  "debut": 2018,
+  "fin": 2021,
+  "neuf": null,
+  "occasion": {
+   "bas": 47000,
+   "moyen": 54500,
+   "haut": 63000,
+   "kmBas": 60000,
+   "kmHaut": 8000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "berl2_252v": {
+  "modele": "berl2_252v",
+  "debut": 2018,
+  "fin": 2021,
+  "neuf": null,
+  "occasion": {
+   "bas": 49000,
+   "moyen": 57000,
+   "haut": 66000,
+   "kmBas": 60000,
+   "kmHaut": 8000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "berl2_292": {
+  "modele": "berl2_292",
+  "debut": 2019,
+  "fin": 2021,
+  "neuf": null,
+  "occasion": {
+   "bas": 56000,
+   "moyen": 64500,
+   "haut": 74000,
+   "kmBas": 55000,
+   "kmHaut": 6000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "berl2_292v": {
+  "modele": "berl2_292v",
+  "debut": 2021,
+  "fin": 2021,
+  "neuf": null,
+  "occasion": {
+   "bas": 62000,
+   "moyen": 71000,
+   "haut": 82000,
+   "kmBas": 45000,
+   "kmHaut": 5000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "berl2_300v": {
+  "modele": "berl2_300v",
+  "debut": 2022,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 61000,
+   "moyen": 70000,
+   "haut": 80500,
+   "kmBas": 50000,
+   "kmHaut": 4000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "berl2_300": {
+  "modele": "berl2_300",
+  "debut": 2022,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 62500,
+   "moyen": 72000,
+   "haut": 83000,
+   "kmBas": 45000,
+   "kmHaut": 3000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "berl2_300a": {
+  "modele": "berl2_300a",
+  "debut": 2022,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 66000,
+   "moyen": 76000,
+   "haut": 87500,
+   "kmBas": 42000,
+   "kmHaut": 3000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "berl2_300s": {
+  "modele": "berl2_300s",
+  "debut": 2025,
+  "fin": 2026,
+  "neuf": null,
+  "occasion": {
+   "bas": 75000,
+   "moyen": 87000,
+   "haut": 99000,
+   "kmBas": 25000,
+   "kmHaut": 1500
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "berl2_300p": {
+  "modele": "berl2_300p",
+  "debut": 2022,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 90000,
+   "moyen": 103500,
+   "haut": 119000,
+   "kmBas": 25000,
+   "kmHaut": 2000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "berl2_300c": {
+  "modele": "berl2_300c",
+  "debut": 2023,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 90000,
+   "moyen": 103500,
+   "haut": 119000,
+   "kmBas": 22000,
+   "kmHaut": 1500
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "berl2_300e": {
+  "modele": "berl2_300e",
+  "debut": 2023,
+  "fin": 2023,
+  "neuf": null,
+  "occasion": {
+   "bas": 118000,
+   "moyen": 136000,
+   "haut": 156000,
+   "kmBas": 18000,
+   "kmHaut": 1000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "berl2_345": {
+  "modele": "berl2_345",
+  "debut": 2024,
+  "fin": 2026,
+  "neuf": null,
+  "occasion": {
+   "bas": 220000,
+   "moyen": 255000,
+   "haut": 293000,
+   "kmBas": 9000,
+   "kmHaut": 500
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "berl2_270k": {
+  "modele": "berl2_270k",
+  "debut": 2018,
+  "fin": 2026,
+  "neuf": null,
+  "occasion": {
+   "bas": 62000,
+   "moyen": 75000,
+   "haut": 92000,
+   "kmBas": 20000,
+   "kmHaut": 2000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "berl2_350k": {
+  "modele": "berl2_350k",
+  "debut": 2018,
+  "fin": 2026,
+  "neuf": null,
+  "occasion": {
+   "bas": 115000,
+   "moyen": 140000,
+   "haut": 168000,
+   "kmBas": 18000,
+   "kmHaut": 1500
+  },
+  "collection": true,
+  "sur": "voisin"
+ }
+}

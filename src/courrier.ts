@@ -2,6 +2,8 @@
  * Boîte aux lettres : contraventions des appareils automatiques et amendes impayées. Logique pure ; les délais comptent le temps passé à rouler.
  * Repères français (service-public.gouv.fr, fiche F18509) : 135 € se règlent 90 € tôt et 375 € trop tard ; 68 € donnent 45 et 180. Les délais sont ramenés à l'échelle du jeu.
  */
+import { auNom, type Service } from "./voituresPolice.ts";
+
 export interface Lettre {
   /** Ce qui s'est passé, et précisions : lieu, vitesse. */ titre: string; detail: string;
   /** Amende forfaitaire, points à retirer (au paiement ou à la majoration), délit. */ montant: number; points: number; delit: boolean;
@@ -21,7 +23,7 @@ export const soldeImpaye = (titre: string, reste: number): Lettre => ({ titre, d
 /** Dégâts causés sans assurance : la victime est payée par le fonds de garantie, qui se retourne contre le responsable. */
 export const recours = (montant: number, fuite = false): Lettre => ({ titre: "Dégâts causés à un autre véhicule", detail: fuite ? "Causés pendant votre fuite devant la police : votre assurance refuse de payer et vous réclame la somme" : "Vous rouliez sans assurance : le fonds de garantie a payé la victime et vous réclame la somme", montant, points: 0, delit: false, age: 0, lu: false, retire: true, solde: true });
 /** Dégâts de la voiture de police pendant une fuite : l'État les réclame au conducteur, assuré ou non. */
-export const degatsPolice = (montant: number): Lettre => ({ titre: "Dégâts du véhicule de police", detail: "Votre fuite l'a endommagé : l'État vous réclame la réparation", montant, points: 0, delit: false, age: 0, lu: false, retire: true, solde: true });
+export const degatsPolice = (montant: number, service: Service = "police"): Lettre => ({ titre: auNom("Dégâts du véhicule de police", service), detail: "Votre fuite l'a endommagé : l'État vous réclame la réparation", montant, points: 0, delit: false, age: 0, lu: false, retire: true, solde: true });
 /** Glissières et autres véhicules abîmés sur un circuit. */
 export const factureCircuit = (montant: number, quoi: string): Lettre => ({ titre: "Facture du circuit", detail: `Après votre accident : ${quoi}`, montant, points: 0, delit: false, age: 0, lu: false, retire: true, solde: true });
 export const recue = (l: Lettre) => l.age >= AVIS;

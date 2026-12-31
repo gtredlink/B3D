@@ -45,7 +45,11 @@ export class DecorKarting {
     instancier(bloc, toon({ roughness: 0.6, metalness: 0 }), blocs);
     // Piles de trois pneus liées entre elles, couvertes d'une bande blanche ou rouge par endroits
     const pneu = new THREE.LatheGeometry([[0.17, 0.02], [0.29, 0], [0.33, 0.05], [0.33, 0.17], [0.29, 0.22], [0.17, 0.2]].map(([r, y]) => new THREE.Vector2(r, y)), 9), pneus: { m: THREE.Matrix4; c: number }[] = [];
-    for (const l of k.pneus) long(l, 0.64, (x, z, _tx, _tz, i) => { const y = sol(x, z); for (let j = 0; j < 3; j++) pneus.push({ m: new THREE.Matrix4().makeRotationY(i * 1.7 + j).setPosition(x, y + j * 0.215 - 0.02, z), c: j === 1 && i % 6 < 3 ? (i % 12 < 6 ? 0xe9e7de : ROUGE) : 0x1f2023 }); });
+    if (trace.abords?.paille) {
+      const bottes: { m: THREE.Matrix4; c: number }[] = [];
+      for (const l of k.pneus) long(l, 1.1, (x, z, tx, tz, i) => { const y = sol(x, z); Q.setFromAxisAngle(HAUT, Math.atan2(tx, tz)); for (let j = 0; j < 2; j++) bottes.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y + 0.22 + j * 0.45, z), Q, UN), c: [0xcfae62, 0xc4a055, 0xd8ba72][(i + j) % 3] }); });
+      instancier(new THREE.BoxGeometry(0.5, 0.45, 1.06), toon({ roughness: 0.95, metalness: 0 }), bottes);
+    } else for (const l of k.pneus) long(l, 0.64, (x, z, _tx, _tz, i) => { const y = sol(x, z); for (let j = 0; j < 3; j++) pneus.push({ m: new THREE.Matrix4().makeRotationY(i * 1.7 + j).setPosition(x, y + j * 0.215 - 0.02, z), c: j === 1 && i % 6 < 3 ? (i % 12 < 6 ? 0xe9e7de : ROUGE) : 0x1f2023 }); });
     instancier(pneu, toon({ roughness: 0.9, metalness: 0 }), pneus);
 
     // Surfaces annexes : rubans posés sur le sol, resserrés pour en suivre les bosses ; ils passent sous la piste.
@@ -137,6 +141,15 @@ export class DecorKarting {
       const pied = (a: number, d: number, q: number): P => { const t = 1 - 0.86 * Math.min(1, q / (h * 0.8)), [u, w] = en((a * p * t) / 2, (d * l * t) / 2); return [u, y - 0.4 + q, w]; }, tige = (a: P, b: P, r: number) => { const dx = b[0] - a[0], dz = b[2] - a[2], n = Math.hypot(dx, dz) || 1, ox = (-dz / n) * r, oz = (dx / n) * r; f.quad([a[0] - ox, a[1], a[2] - oz], [a[0] + ox, a[1], a[2] + oz], [b[0] - ox, b[1], b[2] - oz], [b[0] + ox, b[1], b[2] + oz], 0x8b929a); f.quad([a[0] - oz, a[1], a[2] + ox], [a[0] + oz, a[1], a[2] - ox], [b[0] - oz, b[1], b[2] + ox], [b[0] + oz, b[1], b[2] - ox], 0x9aa1a8); };
       const N = 6, C = [[-1, -1], [-1, 1], [1, 1], [1, -1]]; C.forEach(([a, d], i) => { const [a2, d2] = C[(i + 1) % 4]; tige(pied(a, d, 0), pied(a, d, h), 0.13); for (let q = 0; q < N; q++) { const y0 = (q / N) * h * 0.95, y1 = ((q + 1) / N) * h * 0.95; tige(pied(a, d, y0), pied(a2, d2, y1), 0.05); tige(pied(a2, d2, y0), pied(a, d, y1), 0.05); } });
       for (const q of [0.72, 0.84, 0.95]) bloc(0, 0, y + h * q, 0.35, q === 0.84 ? 11 : 8, 0.3, 0x8b929a); return;
+    }
+    if (genre === "stand") { // vieux stands en béton blanc : cases ouvertes vers la piste, muret, toit en terrasse
+      bloc(-p / 2 + 0.15, 0, bas, 0.3, l, y + h - bas, BLANC); bloc(0.4, 0, y + h, p + 1.6, l + 0.3, 0.28, 0xdedbd0); bloc(p / 2, 0, bas, 0.25, l, y + 0.95 - bas, BLANC); bloc(p / 2 + 1.15, 0, y + h - 0.35, 0.12, l, 0.75, 0x2f5f9a);
+      const n = Math.max(2, Math.round(l / 5)); for (let i = 0; i <= n; i++) bloc(0, (i / n - 0.5) * (l - 0.25), bas, p, 0.25, y + h - bas, 0xe9e6db); return;
+    }
+    if (genre === "tribune") { // gradins couverts : l'avant est tourné vers la piste
+      const n = Math.max(3, Math.round(p / 1.1)), m = p / n, monte = Math.min(0.5, (h - 2.6) / n); for (let i = 0; i < n; i++) bloc(p / 2 - (i + 0.5) * m, 0, bas, m, l, y + 0.7 + i * monte - bas, i % 2 ? 0xd9d5c8 : 0xc9c5b8);
+      if (h > 5) { bloc(-p / 2 + 0.12, 0, bas, 0.24, l, y + h - bas, BLANC); bloc(0.3, 0, y + h, p + 1.2, l + 0.4, 0.3, 0xe6e3d9); const k = Math.max(2, Math.round(l / 9)); for (let i = 0; i <= k; i++) bloc(p / 2 - 0.4, (i / k - 0.5) * (l - 0.4), bas, 0.28, 0.28, y + h - bas, BLANC); }
+      return;
     }
     if (genre === "paddock") { // bardage en damier rouge, blanc et noir ; une tour a des baies vitrées à l'étage
       bloc(0, 0, bas, p, l, y + h - bas, BLANC); bloc(0, 0, y + h, p + 0.3, l + 0.3, 0.22, 0x3a3f45); const T = [BLANC, 0x1c1e22, ROUGE], tour = h > 6;

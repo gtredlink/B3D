@@ -123,6 +123,15 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
     so.geo(tour([[r1, xf - 0.032], [r0, xf - 0.034]], seg), M.PLASTIQUE, 0x0b0c0e);
     so.geo(tour([[r1 + 0.006, xf - 0.010], [r1 * 0.985, xf - 0.002], [r1 * 0.955, xf - 0.010]], seg), M.ALU, 0xc3c8ce);
     so.geo(tour([[r1 * 0.46, xf - 0.0095], [r0 * 1.75, xf - 0.002], [r0 * 1.5, xf - 0.010]], seg), M.ALU, couleur);
+  } else if (style === "lucarnes") {
+    // Voile plein en carbone, neuf lucarnes en trapèze contre le rebord et moyeu nu.
+    const voile = new THREE.Shape().absarc(0, 0, r1 + 0.004, 0, TAU, false), n = 9;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU, p = new THREE.Path(), pt = (u: number, b: number) => new THREE.Vector2(Math.cos(a + b) * u, Math.sin(a + b) * u);
+      p.setFromPoints([pt(r1 * 0.64, -0.12), pt(r1 * 0.9, -0.2), pt(r1 * 0.92, 0), pt(r1 * 0.9, 0.2), pt(r1 * 0.64, 0.12)]); p.closePath(); voile.holes.push(p);
+    }
+    so.geo(new THREE.ExtrudeGeometry(voile, { depth: 0.014, bevelEnabled: false, curveSegments: seg / 2 }).rotateY(Math.PI / 2).translate(xf - 0.024, 0, 0), M.LAQUE, couleur);
+    so.geo(tour([[r1 + 0.006, xf - 0.006], [r1 * 0.97, xf + 0.002], [r1 * 0.94, xf - 0.010]], seg), M.LAQUE, new THREE.Color(couleur).lerp(new THREE.Color(0xffffff), 0.12).getHex());
   } else if (style === "evasee") {
     // Cinq branches diamantées qui s'évasent vers le bord, flancs sombres.
     for (let i = 0; i < 5; i++) {

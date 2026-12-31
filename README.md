@@ -44,10 +44,12 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Arrêts de taxi habités** : gare, supermarché, plage et autres lieux ont leur décor, leurs voitures garées et leurs passants.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Boucle de l'Eifel** : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer. Trois départs : arrêté, lancé, ou « Tour touriste » depuis le parking (barrières, cônes, chrono du pont au portique sur 19,05 km, sortie vers le parking). Circulation en option, de légère à ultra dense, avec des pilotes prudents, réalistes, imprudents ou très imprudents.
-- **Journée au circuit**, en carrière : l'Eifel, le Vermandois ou le Tardenois avec son propre véhicule, depuis la grande carte. Assurance à la journée au choix, glissières et autres véhicules à payer après un accident, dépannage, plein, ateliers et outillage personnel au paddock.
+- **Journée au circuit**, en carrière : l'Eifel, le Vermandois, le Tardenois ou la Vesle avec son propre véhicule, depuis la grande carte. Assurance à la journée au choix, glissières et autres véhicules à payer après un accident, dépannage, plein, ateliers et outillage personnel au paddock.
 - **Karting des Trois Ormes** (bac à sable seulement) : 1,5 km en sens horaire, kart de location 14 ch prêté sur place, jusqu'à 12 autres karts réglables (nombre, allure, conduite) et courses de 3, 5 ou 10 tours.
 - **Circuit du Vermandois** : 2,4 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements ouverts en herbe, huit bacs à gravier à leur vraie place, paddock à dalles claires et bardages en damier ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), ligne de chrono juste après la sortie des stands, 3 secteurs et circulation de circuit réglable (personne par défaut).
 - **Circuit du Tardenois** : 3,3 km en sens horaire dans le sud de l'Aisne, relief vallonné (~30 m de dénivelé), dégagements ouverts en herbe, sans rail au bord de la piste, sept bacs à gravier posés loin des virages, haies, couloir des stands vert et blanc ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
+- **Multijoueur (bêta)** : jusqu'à six joueurs sur un circuit, en bac à sable, par un code ou un lien. Sans serveur : les navigateurs se relient directement, donc chacun peut voir l'adresse IP des autres ; des relais publics servent seulement à se trouver. Chocs, tôle froissée, heure, pluie et mobilier renversé sont communs.
+- **Triangle de la Vesle** : 8,3 km en sens horaire, ancien circuit routier tel qu'il était dans les années 1950 : trois longues lignes entre champs et vignes, deux épingles, bottes de paille, vieux stands blancs et tribunes couvertes. Aucun rail ni bac : une sortie finit dans les champs.
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté). En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
 - **Bus et transport scolaire** : trois lignes publiques et une tournée scolaire (ramassage le matin, retour l'après-midi), bus urbain ou car prêté. On se range au quai, les portes s'ouvrent seules, on repart après la montée ; ponctualité et douceur sont primées, un arrêt manqué se passe d'un bouton. Les arrêts sont posés par règles (`src/lignesBus.ts`), jamais en coordonnées.
@@ -91,10 +93,10 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (265)
+## Véhicules (280)
 
 <details>
-<summary>Motos (86)</summary>
+<summary>Motos (87)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -131,6 +133,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Thornbury Fleetway 1200 | Roadster néo-rétro | Twin parallèle 1200 · 270° | 105 ch | 216 kg |
 | Thornbury Brightway 1200 | Café racer | Twin parallèle 1200 · 270° | 105 ch | 217 kg |
 | Yukimori Mésange 700 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
+| Yukimori Mésange 700 (2018) | Roadster | Twin CP2 689 cm³ | 75 ch | 182 kg |
 | Thornbury Guépard 765 | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
 | Brennwald Gämse 1200 | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |
 | Domenara Vagabonda 800 | Scrambler | V-Twin 90° 803 cm³ | 73 ch | 186 kg |
@@ -188,7 +191,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (179)</summary>
+<summary>Voitures (193)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -211,6 +214,20 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Marlowe Chamois 1300 | Classique | 4 cyl 1.3 atmo • Traction | 76 ch | 690 kg |
 | Arvenne Berlinette 1600 | Classique | 4 cyl 1.6 • Propulsion arrière | 125 ch | 715 kg |
 | Arvenne Berlinette 250 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 252 ch | 1103 kg |
+| Arvenne Berlinette Essentielle | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 252 ch | 1098 kg |
+| Arvenne Berlinette Voyage | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 252 ch | 1123 kg |
+| Arvenne Berlinette Sport 292 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 292 ch | 1114 kg |
+| Arvenne Berlinette Grand Voyage 292 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 292 ch | 1134 kg |
+| Arvenne Berlinette Grand Voyage 300 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 300 ch | 1119 kg |
+| Arvenne Berlinette Sport 300 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 300 ch | 1109 kg |
+| Arvenne Berlinette Sport 300 Aéro | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 300 ch | 1114 kg |
+| Arvenne Berlinette Sprint 300 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 300 ch | 1114 kg |
+| Arvenne Berlinette Piste 300 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 300 ch | 1082 kg |
+| Arvenne Berlinette Piste 300 Corniche | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 300 ch | 1095 kg |
+| Arvenne Berlinette Piste 300 Nocturne | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 300 ch | 1082 kg |
+| Arvenne Berlinette Apogée 345 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 345 ch | 1100 kg |
+| Arvenne Berlinette Coupe 270 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 270 ch | 1050 kg |
+| Arvenne Berlinette Compétition 350 | Coupé | 4 cyl 1.8 Turbo central arrière • Propulsion | 350 ch | 1080 kg |
 | Arvenne Braise 220 | Citadine | Électrique 220 ch • Traction | 220 ch | 1479 kg |
 | Fairbrook Palomino 68 | Classique | V8 6.4 • Propulsion | 285 ch | 1580 kg |
 | Tsukimori Hachi 1600 | Classique | 4 cyl 1.6 16S • Propulsion | 124 ch | 940 kg |
@@ -516,6 +533,8 @@ node outils/carteCircuit.ts --profil=vermandois --telecharger cache-vermandois p
 node outils/carteCircuit.ts --profil=tardenois --telecharger cache-tardenois public/cartes/tardenois
 node outils/carteCircuit.ts --abords --profil=vermandois   # après une retouche des abords ou de la ligne, sans rien télécharger
 ```
+
+Le Triangle de la Vesle (`--profil=vesle`, **8 259 m**, 8 302 m annoncés en 1954) suit une photographie aérienne ancienne de l'IGN ; `ancien` y remet des champs et retire les ouvrages récents.
 
 Les abords (bacs, dalles, rails, pneus, clôtures, haies, voies des stands) sont relevés un par un dans `PROFILS` : aucune glissière n'est inventée. Bacs et dalles sont des contours (`nappes`) ; le gravier est un vrai terrain (`physique/terrains.ts`, `Sol.profond`).
 
