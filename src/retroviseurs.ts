@@ -27,6 +27,9 @@ export function lireRetro(v: unknown): ChoixRetro {
   for (const k of Object.keys(CURSEURS_RETRO) as (keyof typeof CURSEURS_RETRO)[]) { const c = CURSEURS_RETRO[k], x = o[k]; if (typeof x === "number" && x >= c.min && x <= c.max) g[k] = x; }
   for (const k of ["ombres", "details"] as const) if (typeof o[k] === "boolean") g[k] = o[k]; return g;
 }
+/** Rétroviseurs de l'habitacle : le choix du joueur, sinon allumés en Ultra seulement. Les anciennes parties notaient « éteint » sans que personne l'ait choisi : `choisi` fait la différence. */
+export const choixGlaces = (note: unknown, choisi: unknown): boolean | null => (note === true || (choisi === true && note === false) ? note as boolean : null);
+export const glacesParDefaut = (q: Qualite) => q === "ultra";
 export function reglageRetro(q: Qualite, g: ChoixRetro): ReglageRetro | null { const R = REGLAGE_RETRO[q]; return R && { ...R, ...g }; }
 /** Couches de rendu que la caméra du joueur voit toujours, les rétroviseurs seulement si on le demande : petits éléments, passants, ombre au pied des arbres. */
 export const DETAIL = 1, PASSANT = 2, PIED_ARBRE = 4, COUCHES = [DETAIL, PASSANT, PIED_ARBRE] as const;

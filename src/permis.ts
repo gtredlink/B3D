@@ -21,6 +21,8 @@ export interface Permis {
   proposeVue?: boolean; proposePv?: boolean;
 }
 export const POINTS = 12, PROBATOIRE = 6, ECOLE = 60;
+/** Permis repassé : tests psychotechniques (100 € environ), visite médicale (36 €), examen et leçons à l'auto-école. */
+export const PRIX_ECOLE = 490;
 export const STAGE = { prix: 220, points: 4, delai: 2 * JOURNEE } as const;
 /** Boîtier payé une fois, abonnement prélevé avec l'assurance. */
 export const BOITIER = { prix: 90, abonnement: 12 } as const;

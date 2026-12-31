@@ -46,7 +46,7 @@ export const AIDE: readonly Rubrique[] = [
     "À 50 km/h de trop : fourrière, ou confiscation en récidive.",
   ] },
   { titre: "Fuir la police", actions: [], texte: [
-    "La première voiture vous double et se rabat pour vous arrêter. Au bout de cinq minutes, un barrage ferme la route : les agents ne visent que les pneus.",
+    "La première voiture vous double et se rabat pour vous arrêter. Entre deux et six minutes plus tard, un barrage ferme la route : les agents ne visent que les pneus.",
     "Tous les dégâts de la fuite sont à votre charge : les vôtres, ceux des autres et ceux de la police. Aucune assurance ne les paie, et la ruine peut finir la partie.",
     "La police vous perd à plus de 5 km et hors de vue, ou si sa voiture ne roule plus. La poursuite s'arrête là, mais votre plaque est relevée : l'amende arrive majorée de moitié.",
   ] },
@@ -62,7 +62,7 @@ export const AIDE: readonly Rubrique[] = [
     "Doublez un cycliste à un mètre en ville, un mètre cinquante ailleurs, et attendez si la place manque.",
   ] },
   { titre: "Permis et boîtier d'alerte", actions: ["menu"], texte: [
-    "Les points reviennent en roulant sans infraction, ou avec un stage payé dans l'onglet Partie. À zéro, une minute d'auto-école, puis un permis à six points.",
+    "Les points reviennent en roulant sans infraction, ou avec un stage payé dans l'onglet Partie. À zéro, une minute d'auto-école payante, puis un permis à six points.",
     "Le boîtier d'alerte, par abonnement, prévient des zones de danger et des accidents.",
   ] },
   { titre: "Carte et GPS", actions: ["carte"], texte: [
@@ -77,8 +77,8 @@ export const AIDE: readonly Rubrique[] = [
     "Garage plein ? Vendez un véhicule, ou échangez celui que vous conduisez : le vendeur le reprend et vous payez la différence.",
   ] },
   { titre: "Entretien, pannes et préparation", actions: ["garage"], texte: [
-    "Pneus, freins, vidange et autres pièces s'usent. En retard d'entretien, le véhicule freine et tient moins bien.",
-    "Écoutez aussi : « cloc » sur les bosses, suspension ; raclement au freinage, plaquettes ; cliquetis du moteur, âge ou vidange en retard.",
+    "Pneus, freins, vidange s'usent : en retard, le véhicule freine et tient moins bien. Très kilométrés, moteur et électronique lâchent plus souvent, même suivis.",
+    "« Cloc » sur les bosses, raclement au freinage, cliquetis du moteur : « Signaler un bruit », au garage, en cherche la cause et propose les réparations.",
     "La clé orange annonce la révision. Pour tout voyant, arrêtez-vous à un garage BD, ou à une concession pour une moto : diagnostic, devis, puis vous choisissez.",
     "Puissance, peinture et livrées se font chez les préparateurs. Essayez vos choix sur le véhicule, puis acceptez le devis : rien n'est facturé avant.",
   ] },

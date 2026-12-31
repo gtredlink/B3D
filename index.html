@@ -97,7 +97,7 @@
       </div>
       <div id="garage-promo" class="garage-promo" hidden></div>
       <section id="garage-atelier" data-atelier="entretien" class="garage-atelier" aria-label="État du véhicule">
-        <div class="atelier-etat"><strong id="garage-km"></strong><div id="garage-voyants" class="garage-voyants"></div><button id="garage-reparer" type="button" class="principal-petit">Diagnostic</button></div>
+        <div class="atelier-etat"><strong id="garage-km"></strong><div id="garage-voyants" class="garage-voyants"></div><button id="garage-reparer" type="button" class="principal-petit">Diagnostic</button><button id="garage-bruit" type="button" hidden>Signaler un bruit</button></div>
         <div id="garage-devis" class="garage-devis" aria-live="polite"></div>
       </section>
       <div class="colonnes garage-cols">
@@ -222,7 +222,7 @@
   </div>
   <div id="flash" aria-hidden="true"></div>
   <div id="auto-ecole" role="dialog" aria-label="Auto-école" hidden>
-    <div class="panneau"><h2 class="garage-titre">Permis invalidé</h2><p class="info-discret">Plus aucun point. Votre pilote repasse son code à l'auto-école : encore un peu de patience.</p><canvas id="ecole-toile"></canvas><div class="actions-menu"><button id="ecole-menu" type="button">Menu</button></div></div>
+    <div class="panneau"><h2 class="garage-titre">Permis invalidé</h2><p class="info-discret">Plus aucun point. Votre pilote repasse son code à l'auto-école : encore un peu de patience.</p><p id="ecole-prix" class="info-discret"></p><canvas id="ecole-toile"></canvas><div class="actions-menu"><button id="ecole-menu" type="button">Menu</button></div></div>
   </div>
   <div id="depannage" role="dialog" aria-label="Choix du dépannage" hidden>
     <div class="panneau fin-boite">

@@ -65,9 +65,17 @@ export interface Carnet {
   choc?: Partial<Record<Organe, number>>;
   /** Usure du moteur lui-même, 1 = cassé (`surregime.ts`) ; moteur cassé ; part de chaque excès. */
   /** Pneu à plat (`crevaison.ts`). */ creve?: Creve;
-  moteur?: number; casse?: boolean; causes?: Partial<Record<"rupteur" | "froid" | "vidange", number>>;
+  /** Capteur, bobine ou injecteur d'un moteur très kilométré : ratés, de 0 (absent) à 1 (installés). */ allumage?: number;
+  moteur?: number; casse?: boolean; causes?: Partial<Record<"rupteur" | "froid" | "vidange" | "ancien", number>>;
+  /** Compteur au moment où le moteur a été refait ou changé, le jeu aux soupapes réglé, l'échappement remplacé. */ refait?: number; poussoirs?: number; silencieux?: number;
 }
 export const carnetNeuf = (): Carnet => ({ km: 0, use: { revision: 0, pneus: 0, freins: 0, suspension: 0, transmission: 0 }, elec: { abs: { use: 0, mal: 0 }, motricite: { use: 0, mal: 0 }, regulateur: { use: 0, mal: 0 }, camera: { use: 0, mal: 0 } } });
+/** Usure d'un moteur suivi à ce kilométrage : 0,6 au bout de sa vie (`VIE_MOTEUR`, `surregime.ts`). Le compteur affiché est le seul juge. */
+export const ageMoteur = (km: number, genre: "voiture" | "moto") => Math.min(0.6, (0.6 * km) / (genre === "moto" ? 130_000 : 380_000));
+/** Kilomètres du moteur lui-même : il repart de zéro quand on le refait ou le change. */
+export const kmMoteur = (c: Pick<Carnet, "km" | "refait">) => Math.max(0, c.km - (c.refait ?? 0));
+/** Part laissée par un ancien propriétaire peu soigneux, au plus. */
+export const NEGLIGENCE = 0.15;
 /**
  * Carnet d'un véhicule d'occasion. `fatigue` 0 : révisé, organes entamés mais bons. `fatigue` 1 : fort kilométrage, des échéances dépassées,
  * parfois une panne d'électronique déjà là, mais aussi des éléments refaits par l'ancien propriétaire.
@@ -76,7 +84,7 @@ export function carnetOccasion(genre: "voiture" | "moto", h: () => number = Math
   const c = carnetNeuf(); c.km = Math.round((genre === "moto" ? 9_000 + h() * 31_000 : 35_000 + h() * 95_000) * (1 + fatigue) + fatigue * (genre === "moto" ? 10_000 : 30_000));
   for (const k of LISTE_ORGANES) c.use[k] = 0.25 + h() * 0.5 + 0.55 * fatigue;
   for (const k of LISTE_ELECS) c.elec[k].use = (c.km / ELECS[k][genre]) * (0.9 + 0.3 * h());
-  c.moteur = Math.min(0.7, (0.6 * c.km) / (genre === "moto" ? 130_000 : 380_000) + 0.25 * fatigue * h());
+  c.moteur = ageMoteur(c.km, genre) + NEGLIGENCE * fatigue * h();
   if (fatigue > 0) {
     // Un organe et un élément électronique refaits récemment, une fois sur deux ; un voyant déjà allumé de temps en temps.
     if (h() < 0.5) c.use[LISTE_ORGANES[Math.floor(h() * LISTE_ORGANES.length)]] = 0.03 + 0.07 * h();
@@ -99,14 +107,18 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
   const vieux = o as { trafique?: unknown }; if (vieux.trafique !== undefined) { c.km = Math.round(c.km + bon(vieux.trafique, 1e7)); delete vieux.trafique; }
   if (o.choc !== undefined) { const x = o.choc && typeof o.choc === "object" ? o.choc : {}, l = LISTE_ORGANES.filter((k) => bon(x[k], 3) > 0); if (l.length) o.choc = Object.fromEntries(l.map((k) => [k, bon(x[k], 3)])); else delete o.choc; }
   // Ancienne partie : le moteur a l'âge du compteur.
-  c.moteur = o.moteur === undefined ? Math.min(0.45, (0.6 * c.km) / (genre === "moto" ? 130_000 : 380_000)) : bon(o.moteur, 1);
+  c.moteur = o.moteur === undefined ? Math.min(0.45, ageMoteur(c.km, genre)) : bon(o.moteur, 1);
+  // Avant la 0.1.67, une occasion gardait l'usure d'un autre kilométrage que le sien : on retire ce que ni l'âge, ni les excès notés n'expliquent.
+  if (!o.casse) c.moteur = Math.min(c.moteur, ageMoteur(c.km, genre) + NEGLIGENCE + Object.values(o.causes && typeof o.causes === "object" ? o.causes : {}).reduce((s: number, x) => s + bon(x, 1), 0));
+  for (const k of ["refait", "poussoirs", "silencieux"] as const) if (o[k] !== undefined) o[k] = Math.min(c.km, bon(o[k], 1e7));
+  if (o.allumage !== undefined) { o.allumage = bon(o.allumage, 1); if (!o.allumage) delete o.allumage; }
   if (o.fuite !== true) delete o.fuite;
   if (!estCouverture(o.piste)) delete o.piste;
   if (o.creve !== undefined) { o.creve = lireCreve(o.creve); if (!o.creve) delete o.creve; }
   if (o.degonfle !== undefined) o.degonfle = bon(o.degonfle, FUITE.max);
   if (o.cuve !== undefined) { o.cuve = lireCuve(o.cuve); if (!o.cuve) delete o.cuve; }
   if (o.casse !== undefined && o.casse !== true) delete o.casse;
-  if (o.causes !== undefined) { const x = (o.causes && typeof o.causes === "object" ? o.causes : {}) as Record<string, unknown>; o.causes = { rupteur: bon(x.rupteur, 9), froid: bon(x.froid, 9), vidange: bon(x.vidange, 9) }; }
+  if (o.causes !== undefined) { const x = (o.causes && typeof o.causes === "object" ? o.causes : {}) as Record<string, unknown>; o.causes = { rupteur: bon(x.rupteur, 9), froid: bon(x.froid, 9), vidange: bon(x.vidange, 9), ...(bon(x.ancien, 9) ? { ancien: bon(x.ancien, 9) } : {}) }; }
   if (o.annee !== undefined && !(typeof o.annee === "number" && o.annee > 1900 && o.annee < 2200)) delete o.annee;
   if (o.paye !== undefined) o.paye = bon(o.paye, 1e9); if (o.investi !== undefined) o.investi = bon(o.investi, 1e9);
   return { ...o, ...(o.plafond === undefined ? {} : { plafond: c.plafond }), ...(o.sursis === undefined ? {} : { sursis: c.sursis }), km: c.km, moteur: c.moteur, use: { ...use, ...c.use }, elec: { ...elec, ...c.elec } };

@@ -11,8 +11,8 @@ export const VIE_MOTEUR = { voiture: 380_000, moto: 130_000 } as const;
 const RESERVE = 1500;
 /** Une seconde au rupteur vieillit l'huile comme autant de kilomètres. */
 const KM_HUILE = 40;
-export type Cause = "rupteur" | "froid" | "vidange";
-export const CAUSES: Record<Cause, string> = { rupteur: "trop de zone rouge", froid: "poussé à froid", vidange: "vidange dépassée" };
+export type Cause = "rupteur" | "froid" | "vidange" | "ancien";
+export const CAUSES: Record<Cause, string> = { rupteur: "trop de zone rouge", froid: "poussé à froid", vidange: "vidange dépassée", ancien: "maltraité avant vous" };
 
 export interface InstantMoteur {
   /** Régime en part du rupteur, gaz de 0 à 1, mètres parcourus. */
@@ -39,7 +39,7 @@ export class SuiviMoteur {
     this.tenu = rouge > 0.4 ? this.tenu + dt * rouge : Math.max(0, this.tenu - 3 * dt); if (this.tenu < 3) this.dit = false;
     if (!i.fois) return null;
     const retard = borne((c.use.revision ?? 0) - 1, 0, 2), temps = Math.min(2, Math.max(1, i.fois ** 0.2)), km = (i.metres / 1000) * i.fois;
-    const s = { rupteur: 0, froid: 0, vidange: 0 };
+    const s = { rupteur: 0, froid: 0, vidange: 0, ancien: 0 };
     s.rupteur = (dt * rouge * temps * Math.sqrt(i.contrainte) * (1 + 14 * lisse(20, 75, this.tenu)) * (1 + retard)) / RESERVE;
     s.froid = (dt * temps * lisse(0.55, 0.9, i.regime) * i.gaz * (1 - lisse(0.15, 0.5, this.chaud)) * 0.3) / RESERVE;
     const usage = (km / VIE_MOTEUR[i.genre]) * (0.5 + 1.2 * i.gaz * i.regime ** 2) * i.contrainte ** 0.7; s.vidange = usage * 10 * retard;
@@ -69,5 +69,10 @@ export const PALIER_VOYANT = 0.6, PALIER_REFECTION = 0.5;
  */
 export function coutMoteur(genre: "voiture" | "moto", neuf: number, casse: boolean) {
   const plein = Math.min(120_000, genre === "moto" ? 500 + 0.28 * neuf : 600 + 0.18 * neuf), t = Math.round((plein * (casse ? 1 : 0.4)) / 10) * 10, main = Math.round((t * (casse ? 0.25 : 0.6)) / 10) * 10;
+  return { piece: t - main, main };
+}
+/** Jeu aux soupapes : surtout de la main-d'œuvre. Échappement percé : ligne complète posée. */
+export function coutBruit(quoi: "poussoirs" | "silencieux", genre: "voiture" | "moto", neuf: number) {
+  const c = coutMoteur(genre, neuf, true), plein = c.piece + c.main, t = Math.round((quoi === "poussoirs" ? 60 + 0.055 * plein : 120 + 0.1 * plein) / 10) * 10, main = Math.round((t * (quoi === "poussoirs" ? 0.8 : 0.3)) / 10) * 10;
   return { piece: t - main, main };
 }

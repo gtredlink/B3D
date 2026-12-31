@@ -4,6 +4,7 @@ import type { FlammesEchappement } from "./flammes.ts";
 import { geoAvantBras, geoCasque, geoGant, poseBras } from "./autoConducteur.ts";
 import { Atelier, type P3, toon } from "./formes.ts";
 import { matiereMoto } from "./motoFormes.ts";
+import { Rayures } from "./rayures.ts";
 import type { ModeleVoiture } from "./autoJoueur.ts";
 import { KART_LOCATION, LIVREES_KART, type LivreeKart } from "./karts.ts";
 import type { Voiture } from "./physique/voiture.ts";
@@ -174,7 +175,7 @@ export class ModeleKart implements ModeleAuto {
     // Vue casque basse, les yeux juste derrière la visière ; vue avant au ras du bouclier.
     Object.assign(this.repereCaisse.userData, { hauteur: v.fiche.visuel.hauteur, oeil: [0, TETE[1] + 0.01, TETE[2] - 0.1], capot: [0, 0.6, -0.8] });
   }
-  readonly cabosse = false; deformer() {} racler() {} pulveriser() {} detacherRoue() {} casserAileron() {} appliquerVitres() {} clignoter() {} taxiOccupe() {} transporter() {} retirerPiece() {} reparer() {} montrerDegats() {} liberer() {}
+  readonly cabosse = false; readonly rayures = new Rayures(2, 1.3); rayer() {} deformer() {} racler() {} pulveriser() {} detacherRoue() {} casserAileron() {} appliquerVitres() {} clignoter() {} taxiOccupe() {} transporter() {} retirerPiece() {} reparer() {} montrerDegats() {} liberer() {}
   pieces() { return []; }
   suivre(v: Voiture, freine: boolean, interieur: boolean) {
     const c = this.repereCaisse; this.racine.position.set(v.x, v.y, v.z); c.rotation.set(v.tangage, -v.cap, -v.roulis); c.position.set(0, -v.fiche.cgHauteur, 0).applyEuler(c.rotation);

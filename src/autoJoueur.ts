@@ -7,6 +7,7 @@ import { geoEscamotables } from "./autoDetails.ts";
 import type { Soupe } from "./autoCoque.ts";
 import { fondre } from "./motoFondue.ts";
 import { matiereMoto } from "./motoFormes.ts";
+import { type Frotteur, Rayures } from "./rayures.ts";
 import { Froisseur, type FormeChoc, profondeurChoc, profondeurExtreme } from "./autoFroissage.ts";
 import { Conducteur } from "./autoConducteur.ts";
 import { enfantsDe, geoClients } from "./passagers.ts";
@@ -119,6 +120,7 @@ export class ModeleVoiture {
   /** Feux bleus d'un véhicule de secours, et buse de sa lance dans le repère de la caisse. */
   gyrophares: Gyrophares | null = null; lance: THREE.Vector3 | null = null;
   private suralim: THREE.Mesh | null = null; private echelles: Habitacle["echelles"] = { tours: 0, vitesse: 320 };
+  readonly rayures: Rayures;
   /** Coins éclairés (voir `CircuitFeux`). */
   feuxVivants = 15;
   private readonly annee: number;
@@ -129,7 +131,7 @@ export class ModeleVoiture {
 
   constructor(v: Voiture) {
     const f = v.fiche, vis = f.visuel, c = this.repereCaisse;
-    this.annee = electroniqueDe("voiture", f.id).annee;
+    this.annee = electroniqueDe("voiture", f.id).annee; this.rayures = new Rayures(f.longueur, f.largeur);
     this.pays = paysDe("voiture", f);
     const avPhys = -(f.empattement - f.cgArriere), arPhys = f.cgArriere;
     // La carrosserie est centrée sur le milieu de l'empattement.
@@ -236,6 +238,8 @@ export class ModeleVoiture {
     return this.toleFaite;
   }
 
+  /** Frottement au point local, normale vers la caisse. */
+  rayer(x: number, z: number, nx: number, nz: number, metres: number, quoi: Frotteur, court: boolean) { this.rayures.frotter(x, z - this.zMid, nx, nz, metres, quoi, court); }
   /** Enfonce la carrosserie autour du point d'impact local. */
   deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number, forme?: FormeChoc) {
     this.tole.frapper(xLocal, zLocal - this.zMid, nxLocal, nzLocal, profondeurChoc(force), Math.min(1.5, 0.55 + force * 0.4), false, forme);
@@ -248,7 +252,7 @@ export class ModeleVoiture {
   }
   /** La caisse a porté sur le sol pendant un tonneau : arête du pavillon ou bas de caisse, du côté `cote` (-1 gauche), à `v` m/s. */
   racler(cote: number, toit: boolean, v: number, largeur: number, alea = Math.random()) {
-    const z = (alea - 0.5) * 1.3;
+    const z = (alea - 0.5) * 1.3; this.rayures.racler(cote, toit, v);
     if (toit) { this.tole.tasser(cote * largeur * 0.34, z + 0.1, 0.025 + v * 0.022); if (v > 3.5) this.casserAileron(); }
     else this.tole.frapper(cote * largeur / 2, z * 1.4, -cote, 0, Math.min(0.11, 0.02 + v * 0.012), 1.1);
   }
@@ -341,7 +345,7 @@ export class ModeleVoiture {
   /** Un creux au moins se voit sur la caisse. */
   get cabosse() { return Boolean(this.toleFaite && !this.toleFaite.intact); }
   reparer() {
-    this.toleFaite?.reparer();
+    this.toleFaite?.reparer(); this.rayures.effacer();
     this.retirees.clear();
     if (this.verre && this.matVitre) this.verre.material = VERRE;
     this.masqueVitres = null;
@@ -350,6 +354,7 @@ export class ModeleVoiture {
 
   /** Redonne à un modèle neuf l'aspect des dégâts déjà subis (après un passage à l'atelier). */
   montrerDegats(d: EtatDegats, largeur: number, longueur: number) {
+    this.rayures.lire(d.rayures);
     const L = longueur / 2, l = largeur / 2;
     const coups: [number, number, number, number, number][] = [[d.avant, 0, -L, 0, 1], [d.arriere, 0, L, 0, -1], [d.gauche, -l, 0, 1, 0], [d.droite, l, 0, -1, 0]];
     for (const [force, x, z, nx, nz] of coups) if (force > 0.05) this.deformer(x, z, nx, nz, force * 1.8);
@@ -365,7 +370,7 @@ export class ModeleVoiture {
     const c = this.repereCaisse, h = v.fiche.cgHauteur;
     this.racine.position.set(v.x, v.y, v.z); c.rotation.set(v.tangage, -v.cap, -v.roulis); c.position.set(0, -h, 0).applyEuler(c.rotation);
     const tole = this.toleFaite;
-    tole?.rafraichir(); if (tole) this.ombre.suivre(tole);
+    this.rayures.peindre(this.corpsMesh.geometry); tole?.rafraichir(); if (tole) this.ombre.suivre(tole);
     const abime = tole && !tole.intact;
     v.roues.forEach((r, i) => {
       const m = this.roues[i], deg = v.degats ? v.degats.roues[i] : 0, cote = i % 2 === 0 ? -1 : 1;

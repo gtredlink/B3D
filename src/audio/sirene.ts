@@ -15,6 +15,8 @@ export const DEUX_TONS: Record<"pompier" | "ambulance" | "police", { grave: numb
 export const HARMONIQUES = [1, 0.22, 0.08] as const;
 /** Coupure du passe-bas, Hz, et volume : sous le moteur en accélération, au-dessus au ralenti. */
 export const COUPURE = 1500, VOLUME_SIRENE = 0.085;
+/** Niveau selon la distance (m) : plein à 12 m, à peu près moitié moins fort à chaque doublement, inaudible à 900 m. */
+export const forceSirene = (d: number) => Math.min(1, 12 / Math.max(1, d)) ** 0.85 * Math.max(0, 1 - d / 900);
 export const tonsDe = (role: RoleSirene) => DEUX_TONS[role === "ambulance" || role === "police" ? role : "pompier"];
 /** Note jouée à l'instant `t` (s) depuis la mise en route. */
 export function tonSirene(role: RoleSirene, t: number): number {
@@ -22,16 +24,18 @@ export function tonSirene(role: RoleSirene, t: number): number {
 }
 
 export class Sirene {
-  private osc: OscillatorNode; private gain: GainNode; private depart = -1; private note = 0;
+  private lp: BiquadFilterNode; private osc: OscillatorNode; private gain: GainNode; private depart = -1; private note = 0;
   constructor(c: AudioContext, sortie: AudioNode) {
     this.osc = c.createOscillator(); this.gain = c.createGain(); this.gain.gain.value = 0;
     this.osc.setPeriodicWave(c.createPeriodicWave(new Float32Array(HARMONIQUES.length + 1), new Float32Array([0, ...HARMONIQUES])));
-    const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = COUPURE; lp.Q.value = 0.5;
+    const lp = this.lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = COUPURE; lp.Q.value = 0.5;
     this.osc.connect(lp).connect(this.gain).connect(sortie); this.osc.start();
   }
   /** `force` : 1 tout près, moins quand elle s'éloigne. */
   suivre(t: number, role: RoleSirene | null, force = 1) {
     this.gain.gain.setTargetAtTime(role ? VOLUME_SIRENE * force : 0, t, 0.05);
+    // De loin, l'air et les murs mangent les aigus.
+    if (role) this.lp.frequency.setTargetAtTime(COUPURE * (0.4 + 0.6 * force ** 0.5), t, 0.1);
     if (!role) { this.depart = -1; return; }
     if (this.depart < 0) { this.depart = t; this.note = 0; }
     const n = tonSirene(role, t - this.depart);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COUPURE, DEUX_TONS, HARMONIQUES, tonSirene, VOLUME_SIRENE } from "../src/audio/sirene.ts";
+import { COUPURE, DEUX_TONS, forceSirene, HARMONIQUES, tonSirene, VOLUME_SIRENE } from "../src/audio/sirene.ts";
 import type { PointRoute, TronconRoute } from "../src/carte/types.ts";
 import { exposes, modelesDe, vendeursPour } from "../src/concessions.ts";
 import { MOTOS } from "../src/motos.ts";
@@ -94,4 +94,9 @@ test("barrage : la circulation des deux sens s'arrête avant le véhicule, sans 
   for (const sens of [-1, 1]) assert.ok(t.usagers.some((o) => o.sens === sens && o.vit < 0.3 && Math.abs(o.z) < 60), `personne n'attend dans le sens ${sens}`);
   j.x = -40; t.barrer(null); let passes = 0; for (let i = 0; i < 40 / 0.01; i++) { t.pas(0.01, j); passes = Math.max(passes, t.usagers.filter((o) => !o.libre && Math.abs(o.z) < 13 && Math.abs(o.x) < 20).length); } assert.ok(passes > 0, "la route reste bouchée");
   assert.equal(t.barrer({ x: 300, z: 0 }), false, "rien à barrer en plein champ"); assert.equal(t.barree, false);
+});
+
+test("sirène de police : nettement plus forte de près, de plus en plus faible en s'éloignant, muette au loin", () => {
+  const dB = (a: number, b: number) => 20 * Math.log10(forceSirene(a) / forceSirene(b)); assert.equal(Math.round(forceSirene(5) * 100), 99); assert.equal(forceSirene(900), 0); assert.equal(forceSirene(2000), 0);
+  for (let d = 12; d < 900; d += 10) assert.ok(forceSirene(d + 10) < forceSirene(d)); assert.ok(dB(20, 100) > 10 && dB(100, 400) > 10 && forceSirene(400) > 0.02);
 });

@@ -1,15 +1,60 @@
 /** Zéro point : une minute d'auto-école. Le pilote casqué repasse son code devant l'écran, dessiné à plat. */
-const QUESTIONS: readonly [string, readonly string[], number][] = [
+export type Question = readonly [string, readonly string[], number];
+export const QUESTIONS: readonly Question[] = [
   ["En ville, sans panneau, je roule à :", ["30 km/h", "50 km/h", "70 km/h"], 1],
   ["Sous la pluie, sur autoroute, je suis limité à :", ["110 km/h", "120 km/h", "130 km/h"], 0],
   ["À une intersection sans panneau, je laisse passer :", ["la gauche", "la droite", "personne"], 1],
   ["Un gyrophare bleu arrive derrière moi :", ["j'accélère", "je l'ignore", "je me range"], 2],
   ["La distance d'arrêt, sur sol mouillé :", ["augmente", "diminue", "ne change pas"], 0],
   ["Sur route hors agglomération, sans panneau, je roule à :", ["80 km/h", "100 km/h", "110 km/h"], 0],
+  ["Par temps sec, sur autoroute, je suis limité à :", ["110 km/h", "120 km/h", "130 km/h"], 2],
+  ["Par brouillard, sans voir à 50 m, je roule au plus à :", ["50 km/h", "80 km/h", "90 km/h"], 0],
+  ["Dans une zone de rencontre, je roule au plus à :", ["20 km/h", "30 km/h", "50 km/h"], 0],
+  ["Pour entrer sur un giratoire, je laisse passer :", ["ceux qui y sont déjà", "ceux de droite", "personne"], 0],
+  ["Le feu passe à l'orange, j'ai la place de freiner :", ["j'accélère", "je m'arrête", "je klaxonne"], 1],
+  ["Au panneau stop, sans personne en vue :", ["je ralentis", "je passe", "je m'arrête"], 2],
+  ["Derrière une voiture, je garde au moins :", ["1 seconde", "2 secondes", "10 mètres"], 1],
+  ["Hors agglomération, je double un cycliste à :", ["50 cm", "1 m", "1,50 m"], 2],
+  ["Un piéton s'engage sur le passage :", ["je m'arrête", "je klaxonne", "je le contourne"], 0],
+  ["Ligne continue à ma gauche, camion lent devant :", ["je double vite", "je reste derrière", "je klaxonne"], 1],
+  ["Mon téléphone sonne, je suis arrêté au feu rouge :", ["je décroche", "j'écris vite", "je n'y touche pas"], 2],
+  ["Panneau rond bordé de rouge :", ["un danger", "une interdiction", "un conseil"], 1],
+  ["Panneau rond à fond bleu :", ["une obligation", "un danger", "une fin de limite"], 0],
+  ["Panneau triangulaire bordé de rouge :", ["une interdiction", "une obligation", "un danger"], 2],
+  ["Sur un long trajet, je fais une pause :", ["toutes les 5 heures", "toutes les 2 heures", "à l'arrivée"], 1],
+  ["La bande d'arrêt d'urgence sert à :", ["une urgence", "téléphoner", "doubler"], 0],
+  ["En panne sur autoroute, j'attends :", ["dans la voiture", "derrière la voiture", "derrière la glissière"], 2],
+  ["La ceinture est obligatoire :", ["devant seulement", "sur autoroute", "à toutes les places"], 2],
+  ["À moto, je dois porter un casque et :", ["un gilet jaune", "des gants", "une écharpe"], 1],
+  ["Un pneu de voiture s'use au plus jusqu'à :", ["0,5 mm", "1,6 mm", "4 mm"], 1],
+  ["On me double, je :", ["serre à droite", "accélère", "freine fort"], 0],
+  ["Les pneus flottent sur l'eau, je :", ["freine fort", "lève le pied", "braque"], 1],
+  ["De nuit, je croise une voiture, je passe en :", ["feux de croisement", "feux de route", "feux de position"], 0],
+  ["Au passage à niveau, le feu rouge clignote :", ["je passe vite", "je klaxonne", "je m'arrête"], 2],
+  ["À vitesse doublée, la distance de freinage est :", ["la même", "doublée", "multipliée par quatre"], 2],
+  ["Avant de changer de file, je contrôle aussi :", ["l'angle mort", "la radio", "la jauge"], 0],
+  ["Témoin d'un accident, je commence par :", ["protéger", "filmer", "déplacer les blessés"], 0],
+  ["Le numéro d'urgence européen est le :", ["100", "112", "999"], 1],
+  ["Je sens la fatigue venir :", ["j'ouvre la vitre", "je m'arrête", "j'accélère"], 1],
+  ["Une voiture veut s'insérer sur l'autoroute :", ["je lui fais de la place", "j'accélère", "je klaxonne"], 0],
 ];
+/** Questions par examen, et leur durée à l'écran (s). */
+export const PAR_EXAMEN = 6;
+const paquet: number[] = [];
+export interface Examen { questions: Question[]; /** Rangs où le pilote se trompe d'abord. */ hesite: ReadonlySet<number> }
+/** Tire un examen. Aucune question ne revient avant que toutes soient passées. */
+export function tirerExamen(alea: () => number = Math.random): Examen {
+  const pris: number[] = [];
+  while (pris.length < PAR_EXAMEN) {
+    // Paquet fini : on rebat les cartes, sans celles déjà posées aujourd'hui.
+    if (!paquet.length) paquet.push(...QUESTIONS.map((_, i) => i).filter((i) => !pris.includes(i)));
+    pris.push(paquet.splice(Math.floor(alea() * paquet.length), 1)[0]);
+  }
+  const a = Math.floor(alea() * PAR_EXAMEN); return { questions: pris.map((i) => QUESTIONS[i]), hesite: new Set([a, (a + 2 + Math.floor(alea() * 3)) % PAR_EXAMEN]) };
+}
 const DUREE = 10;
 /** @param reste secondes restantes ; `t` temps écoulé, pour l'animation ; `dire` traduit. */
-export function dessinerAutoEcole(c: CanvasRenderingContext2D, W: number, H: number, reste: number, dire: (t: string) => string) {
+export function dessinerAutoEcole(c: CanvasRenderingContext2D, W: number, H: number, reste: number, { questions, hesite }: Examen, dire: (t: string) => string) {
   const t = 60 - reste, e = Math.min(W / 640, H / 360), P = "system-ui, sans-serif"; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#dfe4ea"; c.fillRect(0, 0, W, H); c.setTransform(e, 0, 0, e, (W - 640 * e) / 2, (H - 360 * e) / 2);
   const bloc = (x: number, y: number, l: number, h: number, r: number, f: string) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, l, h, r); c.fill(); };
   // Salle : sol, écran et affiches
@@ -17,8 +62,8 @@ export function dessinerAutoEcole(c: CanvasRenderingContext2D, W: number, H: num
   c.fillStyle = "#c9231e"; c.beginPath(); c.moveTo(64, 34); c.lineTo(96, 90); c.lineTo(32, 90); c.fill(); c.fillStyle = "#f6f4ee"; c.beginPath(); c.moveTo(64, 50); c.lineTo(83, 83); c.lineTo(45, 83); c.fill();
   c.fillStyle = "#c9231e"; c.beginPath(); c.arc(146, 64, 28, 0, 7); c.fill(); c.fillStyle = "#f6f4ee"; c.beginPath(); c.arc(146, 64, 21, 0, 7); c.fill(); c.fillStyle = "#15171c"; c.font = `800 20px ${P}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("50", 146, 65);
   // Question en cours : il réfléchit, hésite, puis répond
-  const n = Math.min(QUESTIONS.length - 1, Math.floor(t / DUREE)), k = t - n * DUREE, [q, choix, bon] = QUESTIONS[n], faute = n === 0 || n === 3, donne = k > 6.2 ? (faute && k < 7.8 ? (bon + 1) % 3 : bon) : -1;
-  c.textAlign = "left"; c.fillStyle = "#5a6577"; c.font = `700 12px ${P}`; c.fillText(`${n + 1} / ${QUESTIONS.length}`, 236, 46);
+  const n = Math.min(questions.length - 1, Math.floor(t / DUREE)), k = t - n * DUREE, [q, choix, bon] = questions[n], faute = hesite.has(n), donne = k > 6.2 ? (faute && k < 7.8 ? (bon + 1) % 3 : bon) : -1;
+  c.textAlign = "left"; c.fillStyle = "#5a6577"; c.font = `700 12px ${P}`; c.fillText(`${n + 1} / ${questions.length}`, 236, 46);
   c.fillStyle = "#15171c"; let corps = 16; do c.font = `700 ${corps--}px ${P}`; while (c.measureText(dire(q)).width > 360 && corps > 9); c.fillText(dire(q), 236, 72);
   choix.forEach((x, i) => { const y = 94 + i * 42, pris = i === donne; bloc(236, y, 360, 34, 7, pris ? (i === bon ? "#2f9e57" : "#c9402f") : "#e4e9f0"); c.fillStyle = pris ? "#fff" : "#15171c"; c.font = `700 15px ${P}`; c.fillText(`${"ABC"[i]}   ${dire(x)}`, 250, y + 18); });
   // Pilote de dos trois quarts, casque intégral blanc à écran noir, combinaison blanche

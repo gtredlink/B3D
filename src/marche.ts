@@ -5,7 +5,7 @@
 import { COTES, type Cote } from "./cotes.ts";
 import { facteurAge, reperesDe, tirerAnnee } from "./courbeCote.ts";
 import { graineDe, tirages } from "./concessions.ts";
-import { carnetNeuf, carnetOccasion, ELECS, LISTE_ELECS, type Carnet } from "./usure.ts";
+import { carnetNeuf, ageMoteur, carnetOccasion, ELECS, LISTE_ELECS, type Carnet } from "./usure.ts";
 
 type Genre = "voiture" | "moto";
 export type Etat = "neuf" | "restaure" | "belle" | "correcte" | "fatiguee";
@@ -40,7 +40,9 @@ export function offresDe(genre: Genre, id: string, base: number, t: number): Off
   const c = reperesDe(genre, id, base), auNeuf = auCatalogue(genre, id);
   const occasion = (etat: Etat, prix: number, km: number, fatigue: number, k: number): Offre => {
     const h = tirages((graine ^ Math.imul(k, 0x9e3779b1)) >>> 0), jeu = 0.94 + 0.12 * h(), carnet = carnetOccasion(genre, h, fatigue);
-    carnet.km = Math.round(km * (2 - jeu)); for (const e of LISTE_ELECS) carnet.elec[e].use = Math.min(1.4, (carnet.km / ELECS[e][genre]) * (0.9 + 0.3 * h()));
+    const exces = carnet.moteur! - ageMoteur(carnet.km, genre); carnet.km = Math.round(km * (2 - jeu)); carnet.moteur = ageMoteur(carnet.km, genre) + exces; for (const e of LISTE_ELECS) carnet.elec[e].use = Math.min(1.4, (carnet.km / ELECS[e][genre]) * (0.9 + 0.3 * h()));
+    // Prix bas, passé parfois rude : un moteur maltraité s'entend, et la recherche de bruit au garage le dit.
+    if (etat === "fatiguee" && h() < 0.22) { const mal = 0.2 + 0.16 * h(); carnet.moteur = Math.min(0.78, carnet.moteur + mal); carnet.causes = { ancien: mal }; }
     if (etat === "belle") for (const o of Object.keys(carnet.use) as (keyof Carnet["use"])[]) carnet.use[o] *= 0.6;
     carnet.annee = tirerAnnee(genre, id, carnet.km);
     const p = rond(prix * jeu * facteurAge(genre, id, carnet.annee, carnet.km)); carnet.plafond = plafondDe(p, base);

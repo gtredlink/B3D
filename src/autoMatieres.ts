@@ -1,5 +1,6 @@
 /** Matières des voitures : peinture vernie, verre teinté, chrome, plastiques et gomme, réglées pour la carte d'environnement de la scène. */
 import * as THREE from "three";
+import { rayable } from "./rayures.ts";
 import { deuxFaces } from "./variantes.ts";
 
 /** Palette : une colonne par matière opaque. Rouge = vernis, vert = rugosité, bleu = métal. */
@@ -24,10 +25,10 @@ const palette = (() => {
 export const uPalette = (m: number) => (m + 0.5) / 8;
 
 /** Tout ce qui est opaque : la matière vient de la palette, la teinte des couleurs de sommet. */
-export const OPAQUE = new THREE.MeshPhysicalMaterial({
+export const OPAQUE = rayable(new THREE.MeshPhysicalMaterial({
   vertexColors: true, roughness: 1, metalness: 1, roughnessMap: palette, metalnessMap: palette,
   clearcoat: 1, clearcoatMap: palette, clearcoatRoughness: 0.06, envMapIntensity: 1.1,
-});
+}));
 /** Envers de la tôle, vu par les vitres et les ouvrants arrachés (reculé en profondeur pour ne jamais traverser la tôle froissée). */
 export const ENVERS = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.95, metalness: 0, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
 /** Vu de l'intérieur, on regarde la route et non la vitre : elle s'efface presque ; de dehors, elle garde ses reflets et assombrit l'habitacle comme en vrai. */

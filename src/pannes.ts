@@ -6,8 +6,8 @@
 import type { RoueAPlat } from "./crevaison.ts";
 import { electroniqueDe } from "./physique/equipements.ts";
 import { equipementDe } from "./physique/regulateur.ts";
-import { PALIER_VOYANT, usureMoteur } from "./surregime.ts";
-import { type Carnet, ELECS, type Elec, FUITE, LISTE_ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
+import { PALIER_VOYANT, usureMoteur, VIE_MOTEUR } from "./surregime.ts";
+import { type Carnet, ELECS, type Elec, FUITE, kmMoteur, LISTE_ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
 
 type Genre = "voiture" | "moto";
 /** Électronique présente sur ce modèle : ce qui n'existe pas ne tombe pas en panne. */
@@ -22,6 +22,11 @@ export function elecsDe(genre: Genre, id: string): Elec[] {
  * Mesure : `.reprise/banc-economie.mts`.
  */
 export const tauxPanne = (c: Carnet, k: Elec) => Math.min(2, 0.7 * Math.max(0, (c.elec[k].use - 0.4) / 0.6) ** 2);
+/**
+ * Même échelle pour ce qui entoure un moteur thermique : bobines, sondes, injecteurs. Ils ont l'âge du moteur, pas celui de la dernière révision :
+ * un moteur bien suivi mais très kilométré tombe plus souvent en panne, un moteur refait ou changé repart à zéro. Une révision oubliée aggrave.
+ */
+export const tauxMoteur = (c: Carnet, genre: Genre) => { const age = Math.max(kmMoteur(c) / VIE_MOTEUR[genre], usureMoteur(c) / 0.6); return Math.min(2, 0.7 * Math.max(0, (age - 0.35) / 0.65) ** 2 * (1 + retard(c, "revision"))); };
 /** Gravité d'un organe en retard d'entretien, de 0 à l'échéance à 1 à deux fois l'intervalle. */
 export const retard = (c: Carnet, k: Organe) => Math.min(1, Math.max(0, c.use[k] - 1));
 /** Risque d'ennui, électronique et mécanique : sert à comparer deux véhicules. */
@@ -32,14 +37,18 @@ const KM_RATES = 60;
 const FOIS_PANNES = 3;
 
 /** Vieillit l'électronique et tire les pannes. Rend l'élément qui vient de lâcher, s'il y en a un. */
-export function vieillir(c: Carnet, metres: number, genre: Genre, fois: number, elecs: readonly Elec[], h: () => number = Math.random, fiab = 1): Elec | null {
-  const km = (metres / 1000) * fois, kmPannes = (metres / 1000) * Math.min(fois, FOIS_PANNES); let neuve: Elec | null = null;
+export function vieillir(c: Carnet, metres: number, genre: Genre, fois: number, elecs: readonly Elec[], h: () => number = Math.random, fiab = 1, thermique = false): Elec | "allumage" | null {
+  const km = (metres / 1000) * fois, kmPannes = (metres / 1000) * Math.min(fois, FOIS_PANNES); let neuve: Elec | "allumage" | null = null;
   if (!(km > 0)) return null;
   for (const k of LISTE_ELECS) {
     const e = c.elec[k]; e.use = Math.min(3, e.use + km / ELECS[k][genre]);
     if (!elecs.includes(k)) continue;
     if (e.mal > 0) e.mal = Math.min(1, e.mal + kmPannes / KM_RATES);
     else { const t = tauxPanne(c, k) * fiab; if (t > 0 && h() < 1 - Math.exp((-t * kmPannes) / 1000)) { e.mal = 0.01; neuve = k; } }
+  }
+  if (thermique) {
+    if (c.allumage) c.allumage = Math.min(1, c.allumage + kmPannes / KM_RATES);
+    else { const t = tauxMoteur(c, genre) * fiab; if (t > 0 && h() < 1 - Math.exp((-t * kmPannes) / 1000)) { c.allumage = 0.01; neuve = "allumage"; } }
   }
   return neuve;
 }
@@ -53,7 +62,7 @@ export const NOMS_VOYANTS: Record<Voyant, string> = { abs: ELECS.abs.temoin, mot
 /** Voyants allumés au tableau de bord. */
 export function voyantsDe(c: Carnet, elecs: readonly Elec[], electrique: boolean, moteurTouche = false): Voyant[] {
   const l: Voyant[] = elecs.filter((k) => c.elec[k].mal > 0);
-  if (moteurTouche || (!electrique && (retard(c, "revision") > 0.1 || c.casse || usureMoteur(c) > PALIER_VOYANT))) l.push("moteur");
+  if (moteurTouche || (!electrique && (retard(c, "revision") > 0.1 || c.casse || c.allumage || usureMoteur(c) > PALIER_VOYANT))) l.push("moteur");
   if (retard(c, "freins") > 0.1) l.push("freins");
   if (c.creve || retard(c, "pneus") > 0.1 || (c.degonfle ?? 0) >= FUITE.alerte) l.push("pneus");
   if (c.use.revision >= RAPPEL || retard(c, "transmission") > 0 || retard(c, "suspension") > 0) l.push("entretien");
@@ -70,6 +79,7 @@ export function direVoyant(c: Carnet, k: Voyant): string {
   if (k in ELECS) return panneFranche(c, k) ? `${nom} en panne : ne marche plus. À réparer au garage` : `${nom} : coupures passagères, puis tout remarche. À faire contrôler au garage`;
   if (k === "entretien") return c.use.revision >= 1 ? "Révision en retard : passez au garage" : c.use.revision >= RAPPEL ? "Révision à prévoir : passez bientôt au garage" : "Entretien à faire : passez au garage";
   if (k === "pneus" && !c.creve && retard(c, "pneus") <= 0.1) return "Pneus sous-gonflés : regonflez-les en station, au garage ou chez vous";
+  if (k === "moteur" && c.allumage && !c.casse) return "Voyant moteur : ratés, un capteur fatigue. Il roule encore, à faire contrôler au garage";
   return `Voyant allumé : ${nom}. Faites faire un diagnostic au garage`;
 }
 
@@ -135,7 +145,7 @@ export class Pannes {
       if (!this.lache[k]) E[k] = false; else if (calme) E[k] = true;
     }
     // Moteur : quelques coups manqués en rafale, sous charge, jamais en plein virage. Un moteur électrique n'en a pas.
-    const m = i.electrique ? 0 : retard(c, "revision");
+    const m = i.electrique ? 0 : Math.max(retard(c, "revision"), c.allumage ? 0.25 + 0.55 * c.allumage : 0);
     if (this.coups > 0) {
       if (this.coupure > 0) { this.coupure -= dt; if (this.coupure <= 0) { this.coups--; this.pause = entre(0.08, 0.2, h); } }
       else if ((this.pause -= dt) <= 0) this.coupure = entre(0.05, 0.1, h);

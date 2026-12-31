@@ -81,16 +81,16 @@ export function chocs(
   /** Un usager accidenté heurte le décor à `vn` m/s. */
   onDecor?: (o: Usager, c: Contact2D, vn: number) => void,
   /** Frottement continu le long d'une surface (vitesse tangentielle en m/s). */
-  onFrotti?: (vt: number, nom: string, forme?: InfoImpact["forme"]) => void,
+  onFrotti?: (vt: number, nom: string, forme: InfoImpact["forme"], c: Contact2D, usager?: Usager) => void,
 ): number {
   const k = corpsDe(j); let pire = 0, vtPire = 0, nom = "", touche = false, px = j.x, pz = j.z, nx = 0, nz = 1;
   let usager: Usager | undefined, forme: InfoImpact["forme"];
-  let frotti = 0, frottiNom = "", frottiForme: InfoImpact["forme"];
+  let frotti = 0, frottiNom = "", frottiForme: InfoImpact["forme"], frottiC: Contact2D | undefined, frottiU: Usager | undefined;
   const formeDe = (o: Obstacle): InfoImpact["forme"] => (o.forme === "segment" || o.forme === "boite" ? "mur" : o.r < 0.6 ? "poteau" : undefined);
   const noter = (vn: number, n: string, c: Contact2D, u?: Usager, f?: InfoImpact["forme"]) => {
     touche = true;
     const vt = Math.abs(k.vx * c.nz - k.vz * c.nx);
-    if (vt > frotti) { frotti = vt; frottiNom = n; frottiForme = f; }
+    if (vt > frotti) { frotti = vt; frottiNom = n; frottiForme = f; frottiC = c; frottiU = u; }
     if (vn > pire) { pire = vn; vtPire = u ? 0 : vt; nom = n; px = c.px; pz = c.pz; nx = c.nx; nz = c.nz; usager = u; forme = f; }
   };
   for (const o of trafic.usagers) {
@@ -132,7 +132,7 @@ export function chocs(
   const u0 = j.u, v0 = j.v, w0 = j.lacet;
   rendre(j, k);
   j.subirChoc(j.u - u0, j.v - v0, j.lacet - w0, pire);
-  if (frotti > 1) onFrotti?.(frotti, frottiNom, frottiForme);
+  if (frotti > 1 && frottiC) onFrotti?.(frotti, frottiNom, frottiForme, frottiC, frottiU);
   if (pire > 0.3) onImpact?.({ px, pz, nx, nz, vn: pire, vt: vtPire, nom, usager, forme });
   // Les motos chutent sur choc fort ; les voitures encaissent et peuvent caler.
   if (j.genre === "moto" && pire > j.aides.chocs) j.tomber(`choc contre ${nom}`);

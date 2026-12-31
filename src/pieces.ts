@@ -6,6 +6,7 @@
  * dix fois plus chère, elle coûte environ sept fois plus à habiller. L'heure de carrossier, elle, varie peu.
  */
 import type { EtatDegats } from "./degats.ts";
+import { A_PEINDRE, A_POLIR, partsRayees } from "./rayures.ts";
 
 export interface Bareme {
   /** Valeur du véhicule : au-delà d'une part, on ne répare plus. */ prix: number; /** Prix d'époque du modèle, qui fait celui des pièces. */ base: number; genre: "voiture" | "moto";
@@ -49,6 +50,10 @@ function elementsVoiture(d: EtatDegats, b: Bareme): Element[] {
     if (x >= REMPLACE) l.push([nom, x > 0.3 ? 1450 : 720, x > 0.3 ? 9 : 4, x > 0.3 ? 3 : 1]); else if (x >= RAYURE) l.push([nom, 0, 2, 1]);
     if (b.coussins && x > 0.35) l.push(["airbags latéraux", 1300, 3]);
   }
+  // Rayures sans bosse : un polissage suffit tant que l'apprêt n'est pas à nu.
+  const r = partsRayees(d.rayures);
+  for (const [part, bosse, nom] of [[r.gauche, d.gauche, "du côté gauche"], [r.droite, d.droite, "du côté droit"], [r.avant, av, "avant"], [r.arriere, ar, "arrière"], [r.toit, d.toit, "du toit"]] as const)
+    if (bosse < RAYURE && part >= A_POLIR) l.push(part < A_PEINDRE ? [`polissage ${nom}`, 0, 1.5] : [`peinture ${nom}`, 0, 1.5, 1]);
   if (d.toit > 0.12) l.push(["toit", 650, 12, 1]);
   const pire = Math.max(av, ar, d.gauche, d.droite); if (pire > 0.4) l.push(["passage au marbre", 700 * pire, 16 * pire, 1]);
   const v = d.vitres; if (v.pareBrise) l.push(["pare-brise", 480, 2]); if (v.lunette) l.push(["lunette arrière", 320, 1.5]);

@@ -20,6 +20,7 @@ import { centrePiece, copierPiece } from "./autoJoueur.ts";
 import { ModeleVelo } from "./modeleVelo.ts";
 import { ModeleMotoUsager } from "./modeleMotoUsager.ts";
 import { affiner } from "./autoFroissage.ts";
+import { type Frotteur, Rayures } from "./rayures.ts";
 import { materiauVitreTrafic, preparerVitres, type DonneesVitresGeo } from "./vitres.ts";
 
 export { ModeleVoiture, type NomPiece, type PieceDetachable } from "./autoJoueur.ts";
@@ -333,6 +334,14 @@ export class ModeleUsager {
     return this.tole;
   }
 
+  private rayures: Rayures | null = null;
+  /** Frottement contre le joueur : la peinture garde la trace, même si la tôle n'a rien. */
+  rayer(x: number, z: number, nx: number, nz: number, metres: number, quoi: Frotteur) {
+    const r = (this.rayures ??= new Rayures(this.longueur, this.largeur)), avant = this.endommage; r.frotter(x, z, nx, nz, metres, quoi);
+    this.froisseur(); this.endommage = avant; r.peindre(this.corpsMesh.geometry);
+  }
+  /** Hors de vue, la voiture redevient celle de quelqu'un d'autre. */
+  oublierRayures() { if (this.rayures) { this.rayures.effacer(); this.rayures.peindre(this.corpsMesh.geometry); this.rayures = null; } }
   deformer(xLocal: number, zLocal: number, nxLocal: number, nzLocal: number, force: number) {
     this.froisseur().frapper(xLocal, zLocal, nxLocal, nzLocal, profondeurChoc(force), Math.min(1.5, 0.55 + force * 0.4));
   }
@@ -413,7 +422,7 @@ export class ModeleUsager {
   get feuxVivants() { return this.circuit.vivants(); }
   casserFeux(zones: number) { if (zones) this.circuit.casser(zones); }
   reparer() {
-    this.circuit.retablir(); this.fume = false; this.retirees.clear();
+    this.oublierRayures(); this.circuit.retablir(); this.fume = false; this.retirees.clear();
     this.vitresEtat = [0, 0, 0, 0]; this.masqueVitres = null; this.donneesVitres = null;
     if (this.verreMesh) this.verreMesh.material = VERRE;
     if (!this.endommage) return;

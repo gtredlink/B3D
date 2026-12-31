@@ -60,10 +60,10 @@ export class Trace {
   }
 }
 
-/** Part de l'adhérence et du freinage que s'autorise un conducteur entraîné sur route ouverte : vite, avec de la réserve. */
-const MARGE = { virage: 0.72, frein: 0.6 } as const;
+/** Part de l'adhérence et du freinage que s'autorise un conducteur entraîné sur route ouverte : tout ce que la voiture sait faire, moins de quoi rattraper une erreur. */
+const MARGE = { virage: 0.86, frein: 0.78 } as const;
 /** Mètres gardés derrière le joueur, plus une part de sa vitesse. */
-const DERRIERE = 9, V_MAX = 70, RYTHME = 0.05, SUBDIVISION = 0.002, CONTACT = 0.008;
+const DERRIERE = 6, SUITE = 0.24, V_MAX = 70, RYTHME = 0.05, SUBDIVISION = 0.002, CONTACT = 0.008;
 /** Au-delà, là où ni le joueur ni la circulation ne la voient, la voiture avance le long de la trace à l'allure que sa fiche permet, sans calcul de suspension. */
 const LOIN = 720, PRES = 640;
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -117,10 +117,10 @@ export class Poursuivant {
     let vise: number = Math.min(V_MAX, this.vmax); const H = Math.min(T.fin - this.s - 8, (u * u) / (2 * b) + 30); // au bout de la trace, plus de direction à lire
     for (let d = 3; d < H; d += 5) { const p = T.en(this.s + d - 5), q = T.en(this.s + d + 5), k = Math.abs(angle(Math.atan2(q.tx, -q.tz) - Math.atan2(p.tx, -p.tz))) / 10; if (k > 1e-4) vise = Math.min(vise, Math.sqrt(aLat / k + 2 * b * Math.max(0, d - 4))); }
     let voulu = 0;
-    if (this.manoeuvre === "suit") { const reste = -devant, garde = DERRIERE + 0.45 * vj; vise = Math.min(vise, reste < garde ? Math.max(0, vj - (garde - reste) * 0.9) : Math.sqrt(vj * vj + 1.6 * b * (reste - garde))); }
+    if (this.manoeuvre === "suit") { const reste = -devant, garde = DERRIERE + SUITE * vj; vise = Math.min(vise, reste < garde ? Math.max(0, vj - (garde - reste) * 0.9) : Math.sqrt(vj * vj + 1.6 * b * (reste - garde))); }
     // Le joueur tient la file de droite : elle prend de la vitesse sur la bande d'arrêt.
     else if (this.manoeuvre === "elance") { vise = Math.min(vise, Math.max(8, vj - 6)); const q = w.voie?.(j.x, j.z, j.y), p = T.en(T.S), r = q?.trace?.r; if (q && r) { const c = q.tx * p.tx + q.tz * p.tz > 0 ? 1 : -1; const file = r.terrePlein ? r.terrePlein.demi + 5.25 : r.largeur * 0.3; voulu = (Math.abs(file - q.d * c) < 2 ? r.largeur / 2 - dl - 0.35 : file) - q.d * c; } }
-    else if (this.manoeuvre === "double") { vise = Math.min(vise, vj + 7); voulu = this.cote * (gj.demiLargeur + dl + 0.9); }
+    else if (this.manoeuvre === "double") { vise = Math.min(vise, vj + 13); voulu = this.cote * (gj.demiLargeur + dl + 0.9); }
     // Rabattue devant lui, elle ralentit franchement mais sans piler : à lui de s'arrêter derrière.
     else vise = Math.min(vise, Math.abs(this.reel) > 0.9 ? vj + 1 : Math.max(0, u - 4 * 0.6));
     const c = this.couloir(T, voulu, vise, b, dl, dL, w, this.manoeuvre === "double" ? null : j, gj); vise = c.v;
@@ -128,7 +128,7 @@ export class Poursuivant {
     this.revient = this.manoeuvre === "coupe" && vj < 0.6 && v.u < (this.revient ? 1.2 : 0.15) && devant > (this.revient ? 11 : 20) && this.voisins(T, w, 90, devant).every((o) => o.ds > 0 || o.ds < -devant || Math.abs(o.lat - this.reel) > dl + o.dl + 0.6); if (this.revient) vise = -Math.min(5.5, 0.8 + Math.sqrt(3 * Math.max(0, devant - 11)));
     const pas = Math.min(3.4, 0.4 + 0.28 * u) * RYTHME; this.lat += borne(c.lat - this.lat, -pas, pas); this.vise = vise;
   }
-  private renoncer(T: Trace) { this.manoeuvre = "suit"; this.repos = 9; T.suite.length = 0; }
+  private renoncer(T: Trace) { this.manoeuvre = "suit"; this.repos = 4; T.suite.length = 0; }
   /** Côté par où passer devant : la gauche d'abord, à condition que rien n'arrive en face ni ne gêne. */
   private placePour(T: Trace, g: { demiLargeur: number }, w: MondePolice, vj: number): number {
     const dl = this.fiche.largeur / 2, e = g.demiLargeur + dl + 0.9, [lo, hi] = this.bornes(T, T.S, dl, w);
@@ -180,7 +180,7 @@ export class Poursuivant {
     for (const o of V) {
       suivre(o, o.dl, o.dL);
       // Au ras de plus lents que soi : l'un d'eux peut déboîter, on lève le pied.
-      const e = Math.abs(o.lat - mieux) - dl - o.dl, jeu = o.ds - dL - o.dL; if (jeu > -2 && e < 1.6 && o.vo >= -1 && o.vo < vise) v = Math.min(v, Math.sqrt((o.vo + 9 + 7 * Math.max(0, e)) ** 2 + 1.4 * b * Math.max(0, jeu)));
+      const e = Math.abs(o.lat - mieux) - dl - o.dl, jeu = o.ds - dL - o.dL; if (jeu > -2 && e < 1.6 && o.vo >= -1 && o.vo < vise) v = Math.min(v, Math.sqrt((o.vo + 13 + 9 * Math.max(0, e)) ** 2 + 1.4 * b * Math.max(0, jeu)));
     }
     if (j && this.manoeuvre === "suit" && T.S > this.s) suivre({ ds: T.S - this.s, lat: 0, vo: j.vitesse }, gj.demiLargeur, gj.demiLongueur);
     return { lat: mieux, v };
@@ -203,7 +203,7 @@ export class Poursuivant {
     } else this.bute = 0;
     const e = this.vise - u; this.garee = this.vise < 0.3 && Math.abs(u) < 0.7;
     if (this.garee) c.freinMain = 1; else if (v.rapport < 0) c.gaz = 0.5;
-    else if (e > -0.3) c.gaz = borne(0.12 + e * 0.35, 0, Math.abs(a) > 0.5 ? 0.45 : 1);
+    else if (e > -0.3) c.gaz = borne(0.12 + e * 0.6, 0, Math.abs(a) > 0.5 ? 0.45 : 1);
     else if (e < -0.6) c.freinAvant = c.freinArriere = borne((Math.min(this.limites.frein * 0.95, -e * 2.2 + 0.4) * this.limites.masse * f.rayonRoue) / (2 * (f.freinAvant + f.freinArriere)), 0, 1);
     this.freine = c.freinAvant > 0.04; return c;
   }

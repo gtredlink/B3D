@@ -1,5 +1,5 @@
 /**
- * Barrage de police : après cinq minutes de fuite, des voitures vides ferment la route en amont, posées hors de vue. Les agents restent à côté
+ * Barrage de police : après deux à six minutes de fuite, des voitures vides ferment la route en amont, posées hors de vue. Les agents restent à côté
  * et ne visent que les pneus. Les voitures ont leur vraie masse : les percuter les pousse, et coûte cher. Logique pure, sans rendu.
  */
 import type { PlaceBarrage } from "./carte/barrages.ts";
@@ -8,8 +8,8 @@ import { borne, G, lisse } from "./physique/maths.ts";
 import type { Usager } from "./trafic.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
-/** Fuite avant le premier barrage, puis entre deux, s. */
-export const AVANT_BARRAGE = 300, ENTRE_BARRAGES = 90;
+/** Fuite avant le premier barrage, tirée au sort à chaque poursuite, puis temps entre deux, s. */
+export const AVANT_BARRAGE = [120, 360] as const, ENTRE_BARRAGES = 90;
 /** Portée des tirs, m, et coups par agent. */
 export const TIR = 70, COUPS = 5;
 /** Au-delà, un barrage manqué est levé, à condition d'être hors de vue. */
@@ -26,14 +26,15 @@ const corps = (f: FicheVoiture, a: { x: number; y: number; z: number; cap: numbe
   x: a.x, y: a.y, z: a.z, cap: a.cap, vx: 0, vz: 0, w: 0, m: f.masse, I: (f.masse * (f.longueur ** 2 + f.largeur ** 2)) / 12, dl: f.largeur / 2, dL: f.longueur / 2,
 });
 export class Barrages {
-  liste: Barrage[] = []; private attente = 0; private alea: () => number;
+  liste: Barrage[] = []; private attente = 0; /** Fuite avant le premier barrage de cette poursuite ; 0 : pas encore tirée. */ private avant = 0; private alea: () => number;
   constructor(alea: () => number = Math.random) { this.alea = alea; }
   get autos(): AutoBarrage[] { return this.liste.flatMap((b) => b.autos); }
-  vider() { this.liste.length = 0; this.attente = 0; }
+  vider() { this.liste.length = 0; this.attente = this.avant = 0; }
   /** `fuite` : secondes depuis le début de la fuite, 0 si elle est finie. `chercher` ne sert qu'au moment d'en poser un. */
   pas(dt: number, fuite: number, j: Fuyard, fiche: FicheVoiture, chercher: () => PlaceBarrage[], cache: (x: number, z: number, y: number) => boolean): Tir[] {
     const tirs: Tir[] = [];
-    if (fuite >= AVANT_BARRAGE && !this.liste.length && (this.attente -= dt) <= 0) {
+    if (fuite <= 0) this.avant = 0; else if (!this.avant) this.avant = AVANT_BARRAGE[0] + (AVANT_BARRAGE[1] - AVANT_BARRAGE[0]) * this.alea();
+    if (fuite > 0 && fuite >= this.avant && !this.liste.length && (this.attente -= dt) <= 0) {
       this.attente = 4; // aucune place sur ce chemin : on réessaie plus loin
       for (const place of chercher()) this.liste.push({ place, autos: place.autos.map((a) => ({ corps: corps(fiche, a), degats: creerDegats() })), agents: place.agents.map((a, k) => { const c = Math.sign((a.z - place.z) * place.tx - (a.x - place.x) * place.tz) || 1; return { ...a, coups: COUPS, repos: 0.2 + 0.35 * k, vise: false, nx: -place.tz * c, nz: place.tx * c, recul: 0 }; }), proche: Infinity });
     }

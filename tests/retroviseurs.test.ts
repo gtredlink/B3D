@@ -8,7 +8,7 @@ import { ModeleVoiture } from "../src/modeleVoiture.ts";
 import { MOTOS } from "../src/motos.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { CURSEURS_RETRO, limiterArbres, lireRetro, REGLAGE_RETRO, reglageRetro, sansOmbres, reglerGlace, Retroviseurs } from "../src/retroviseurs.ts";
+import { choixGlaces, CURSEURS_RETRO, glacesParDefaut, limiterArbres, lireRetro, REGLAGE_RETRO, reglageRetro, sansOmbres, reglerGlace, Retroviseurs } from "../src/retroviseurs.ts";
 import { VOITURES } from "../src/voitures.ts";
 
 /** Aucune glace dessinée : camions et ambulance (coquilles seules), motos de tout-terrain. */
@@ -47,7 +47,9 @@ test("arbres limités en distance : le programme de three.js garde les points d'
   m.onBeforeCompile(s as never, null as never); assert.ok(s.uniforms.vueArbres && s.vertexShader.includes("uniform float vueArbres") && s.vertexShader.includes("transformed *= 1."));
 });
 
-test("rétroviseurs éteints par défaut : seul un choix enregistré du joueur les allume", () => {
-  const m = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8"); assert.ok(m.includes("glaces: lus.retroGlaces === true, virtuel: lus.retroVirtuel === true"));
+test("rétroviseurs : habitacle allumé d'origine en Ultra seulement, virtuel jamais ; le choix du joueur passe avant", () => {
+  for (const q of ["fluide", "moyen", "hd", "ultra"] as const) assert.equal(glacesParDefaut(q), q === "ultra", q);
+  assert.equal(choixGlaces(undefined, undefined), null); assert.equal(choixGlaces(false, undefined), null, "ancienne partie : rien n'avait été choisi"); assert.equal(choixGlaces(false, true), false); assert.equal(choixGlaces(true, undefined), true);
+  const m = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8"); assert.ok(m.includes("virtuel: lus.retroVirtuel === true"));
   assert.equal([...m.matchAll(/\bretros(\.\w+|\[\w+\]) = /g)].length, 1, "un seul endroit les change : leur bouton");
 });

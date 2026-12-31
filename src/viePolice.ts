@@ -1,4 +1,5 @@
 /** Radars fixes, contrôles de police et boîtier d'alerte dans le monde ouvert. Un seul point de branchement pour `main.ts`. */
+import { forceSirene } from "./audio/sirene.ts";
 import * as THREE from "three";
 import { type AgentBarrage, type AutoBarrage, Barrages, type Tir } from "./barrage.ts";
 import { placesBarrage } from "./carte/barrages.ts";
@@ -90,7 +91,7 @@ export class ViePolice {
   get ficheTouchees() { return this.ficheBarrage; }
   get sirene() { return this.patrouille.sirene; }
   /** Force du deux-tons à cette distance, 0 à 1. */
-  sireneA(x: number, z: number) { return Math.max(0, 1 - Math.hypot(this.patrouille.x - x, this.patrouille.z - z) / 700) ** 2; }
+  sireneA(x: number, z: number) { return forceSirene(Math.hypot(this.patrouille.x - x, this.patrouille.z - z)); }
   regler(densite: number, frequence: number) { this.patrouille.frequence = frequence; if (densite !== this.densite) { this.densite = densite; this.retirerRadars(); this.prevenus.clear(); } }
   private retirerRadars() {
     if (!this.decor) return; this.scene.remove(this.decor); this.decor.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.decor = null; this.lueur = null; this.radars = []; this.feux = []; this.bornes = [];

@@ -5,7 +5,14 @@ import { etablirDevis } from "../src/devis.ts";
 import { bruitsTole, exposes, oublierChoc, userParChoc } from "../src/usureChoc.ts";
 import { lireCarnet } from "../src/usure.ts";
 import { type Allure, bruitsUsure, Clocs, fatigueDe, SANS_BRUIT, synthetiserCloc, synthetiserCoup } from "../src/audio/usure.ts";
-import { type Carnet, carnetNeuf, type Organe } from "../src/usure.ts";
+import { ageMoteur, type Carnet, carnetNeuf, type Organe } from "../src/usure.ts";
+import { offresDe } from "../src/marche.ts";
+import { ageReel, AUDIBLE, chercherBruits } from "../src/bruits.ts";
+import { AU_CHOIX, choixConseille } from "../src/devis.ts";
+import { GestionnaireGarage } from "../src/garage.ts";
+import { VOITURES } from "../src/voitures.ts";
+import { MOTOS } from "../src/motos.ts";
+import { prixVehicule } from "../src/valeur.ts";
 import { tirages } from "../src/concessions.ts";
 
 const carnet = (km: number, use: Partial<Record<Organe, number>> = {}): Carnet => { const c = carnetNeuf(); c.km = km; Object.assign(c.use, use); return c; };
@@ -79,4 +86,32 @@ test("vieux moteur : des coups ronds et séparés, jamais un grésillement", () 
   for (const q of ["tic", "toc"] as const) { const s = synthetiserCoup(sr, q, tirages(4)), aigu = bande(s, 3000, 12_000) / bande(s, 60, 3000), fin = s.subarray(Math.round(sr * 0.04)); assert.ok(aigu < 0.02, `${q} : ${(aigu * 100).toFixed(1)} % au-dessus de 3 kHz`); assert.ok(Math.max(...fin.map(Math.abs)) < (q === "tic" ? 0.08 : 0.35), `${q} : éteint avant le suivant`); assert.ok(Math.abs(s[s.length - 1]) < 0.01); }
   const f = fatigueDe(carnet(240_000, { revision: 0.1 }), "voiture", 50); assert.ok(f.moteur > 0.1, "le grand âge s'entend même révisé"); assert.equal(f.fuite, 0); assert.equal(f.bielle, 0);
   assert.equal(bruitsUsure(f, A).cadenceCames, 15, "un coup par tour d'arbre à cames"); assert.equal(bruitsUsure(f, { ...A, tours: 4500 }).cliquetis, 0, "couvert quand le moteur chante");
+});
+
+test("occasions : le moteur a l'âge du compteur affiché ; à kilométrage modéré et révisé, il ne fait aucun bruit", () => {
+  let vus = 0, rudes = 0;
+  for (const [g, L] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of L) for (let t = 0; t < 4; t++) for (const o of offresDe(g, f.id, prixVehicule(f), t * 1800)) {
+    if (!o.carnet || f.electrique) continue; const c = structuredClone(o.carnet), age = ageMoteur(c.km, g); assert.ok(c.moteur! >= age - 1e-9 && c.moteur! <= age + 0.151 + (c.causes?.ancien ?? 0) || o.etat === "restaure", `${f.id} ${o.etat} : ${c.km} km, ${c.moteur}`);
+    if (c.causes?.ancien) { rudes++; assert.equal(o.etat, "fatiguee"); assert.ok(c.moteur! < 0.79); continue; }
+    c.use.revision = 0; const b = fatigueDe(c, g, 50); if (c.km < (g === "moto" ? 30_000 : 90_000)) { vus++; assert.equal(b.moteur, 0, `${f.id} ${o.etat} ${c.km} km`); assert.equal(b.bielle, 0); }
+  }
+  assert.ok(vus > 200, String(vus)); assert.ok(rudes > 40 && rudes < 400, `${rudes} moteurs maltraités`);
+  // Une partie déjà commencée est corrigée ; les excès du joueur, eux, restent.
+  const abime = { ...carnetNeuf(), km: 77_000, moteur: 0.68 }; assert.equal(fatigueDe(lireCarnet(abime), "voiture", 50).moteur, 0); assert.ok(lireCarnet({ ...abime, causes: { rupteur: 0.5 } }).moteur! > 0.6); assert.equal(lireCarnet({ ...abime, moteur: 1, casse: true }).moteur, 1);
+});
+
+test("bruit signalé : tout bruit audible a une cause et un travail au devis, qui le fait taire", () => {
+  const MUET = { frotte: 0, tole: 0, fuite: 0 }, sans = { total: 0, aPayer: 0, lignes: [] } as never;
+  const cas: [string, Partial<Carnet>, Partial<Record<Organe, number>>][] = [["maltraité", { km: 77_000, moteur: 0.5, causes: { ancien: 0.3 } }, {}], ["cogne", { km: 90_000, moteur: 0.75, causes: { rupteur: 0.5 } }, {}], ["âgé", { km: 330_000, moteur: 0.45 }, {}], ["huile", { km: 60_000 }, { revision: 2.6 }], ["freins", { km: 60_000 }, { freins: 1.6 }], ["trains", { km: 60_000 }, { suspension: 2.4 }], ["cardan", { km: 60_000 }, { transmission: 2.4 }], ["pneus", { km: 60_000 }, { pneus: 1.8 }]];
+  for (const genre of ["voiture", "moto"] as const) for (const [nom, c0, use] of cas) {
+    const g = new GestionnaireGarage({ getItem: () => null, setItem: () => {} } as never, "k"); g.nouvellePartie(500_000); const c = g.carnet(genre, genre === "voiture" ? "shizuku" : "roadster"), id = genre === "voiture" ? "shizuku" : "roadster"; Object.assign(c, structuredClone(c0)); Object.assign(c.use, use);
+    const bruits = () => chercherBruits(c, genre, fatigueDe(c, genre, 50), MUET), devis = () => { const b = bruits(); return etablirDevis({ carnet: c, elecs: [], electrique: false, sansEmbrayage: false, neuf: 28_000, genre, facture: sans, credits: 5e5, difficulte: "moyen", tarifs: { reparation: 1, entretien: 1, organes: {} }, bruits: new Set(b.map((x) => x.cle)) }); };
+    const B = bruits(), D = devis(), coches = choixConseille(D); assert.ok(B.length, `${genre} ${nom} : rien entendu`); for (const b of B) assert.ok(D.some((l) => l.cle === b.cle), `${genre} ${nom} : ${b.bruit} sans travail`);
+    assert.ok(AU_CHOIX.filter((k) => coches.has(k)).length <= 1, `${genre} ${nom} : un seul travail moteur conseillé`);
+    // Les travaux conseillés, faits, il ne reste rien à entendre.
+    for (const l of D) if (coches.has(l.cle)) g.entretenir(genre, id, l.cle as never, l.prix); assert.deepEqual(bruits(), [], `${genre} ${nom}`);
+    assert.deepEqual(lireCarnet(JSON.parse(JSON.stringify(c)), genre).refait, c.refait);
+  }
+  const m = { ...carnetNeuf(), km: 77_000, moteur: 0.5, causes: { ancien: 0.3 } }; assert.equal(ageReel(m, "voiture"), 320_000); assert.ok(chercherBruits(m, "voiture", fatigueDe(m, "voiture", 50), MUET)[0].cause.includes("maltraité avant vous")); assert.equal(ageReel({ ...m, moteur: 0.15 }, "voiture"), null);
+  assert.deepEqual(chercherBruits({ ...carnetNeuf(), km: 50_000 }, "voiture", fatigueDe({ ...carnetNeuf(), km: 50_000 }, "voiture", 50), MUET), []); assert.ok(AUDIBLE < 0.05);
 });

@@ -10,7 +10,7 @@
 import { borne, lisse } from "../physique/maths.ts";
 import type { Vehicule } from "../physique/vehicule.ts";
 import { METRES_GOMME } from "../crevaison.ts";
-import type { Carnet } from "../usure.ts";
+import { type Carnet, kmMoteur } from "../usure.ts";
 import { synthetiserRaclement } from "./froissement.ts";
 
 /** Où en est le véhicule, chaque valeur de 0 (rien à entendre) à 1. */
@@ -24,16 +24,18 @@ export const SANS_BRUIT: Fatigue = { moteur: 0, bielle: 0, temoin: 0, ferraille:
 export function fatigueDe(c: Carnet, genre: "voiture" | "moto", fois: number, electrique = false): Fatigue {
   if (!fois) return SANS_BRUIT;
   const moto = genre === "moto", { km, use: u } = c, vieux = moto ? lisse(35_000, 110_000, km) : lisse(140_000, 340_000, km);
+  // Moteur refait : il a ses propres kilomètres. Jeu aux soupapes réglé, échappement changé : le bruit revient avec les kilomètres.
+  const kM = kmMoteur(c), vieuxM = moto ? lisse(35_000, 110_000, kM) : lisse(140_000, 340_000, kM), depuis = (a: number | undefined, x: number, y: number) => (a === undefined ? 1 : lisse(x, y, (km - a) * (moto ? 2.5 : 1))), regle = depuis(c.poussoirs, 20_000, 90_000);
   // Un moteur maltraité cliquette, puis cogne : le même chemin, quel que soit le compteur.
   const abime = c.moteur ?? 0;
   return {
     // Une vidange faite calme un vieux moteur sans le rajeunir.
-    moteur: electrique ? 0 : borne(0.55 * vieux + (0.25 + 0.45 * vieux) * lisse(0.95, 1.7, u.revision) + 0.6 * lisse(0.3, 0.7, abime), 0, 1),
-    bielle: electrique ? 0 : borne(lisse(1.7, 2.8, u.revision) * (0.5 + 0.5 * vieux) + 0.9 * lisse(0.55, 0.92, abime), 0, 1),
+    moteur: electrique ? 0 : regle * borne(0.55 * vieuxM + (0.25 + 0.45 * vieuxM) * lisse(0.95, 1.7, u.revision) + 0.6 * lisse(0.3, 0.7, abime), 0, 1),
+    bielle: electrique ? 0 : borne(lisse(1.7, 2.8, u.revision) * (0.5 + 0.5 * vieuxM) + 0.9 * lisse(0.55, 0.92, abime), 0, 1),
     temoin: lisse(0.92, 1.05, u.freins) * (1 - lisse(1.25, 1.45, u.freins)), ferraille: lisse(1.25, 1.9, u.freins),
     cloc: lisse(0.95, 1.8, u.suspension), roulement: lisse(1.35, 2.4, u.suspension) * (0.5 + 0.5 * vieux), cardan: lisse(1, 1.9, u.transmission), pneus: lisse(1, 1.8, u.pneus), frotte: 0, tole: 0,
     // Une moto n'a pas de courroie d'accessoires.
-    courroie: electrique || moto ? 0 : lisse(1.05, 1.8, u.revision), fuite: electrique ? 0 : 0.45 * lisse(0.85, 1, vieux), boite: lisse(1.3, 2.4, u.transmission),
+    courroie: electrique || moto ? 0 : lisse(1.05, 1.8, u.revision), fuite: electrique ? 0 : 0.45 * lisse(0.85, 1, vieux) * depuis(c.silencieux, 120_000, 220_000), boite: lisse(1.3, 2.4, u.transmission),
     plat: c.creve ? 1 - c.creve.air : 0, jante: c.creve && c.creve.metres >= METRES_GOMME[genre] ? 1 : 0,
   };
 }
@@ -45,15 +47,16 @@ export interface Allure {
   rayon: number; traction: boolean; cylindres: number;
   /** Depuis le démarrage, s : un vieux moteur claque davantage à froid. */
   depuis: number;
+  /** Hybride : moteur feutré, que rien ne couvre. Les coups de mécanique se dosent sur lui, sinon ils sonnent comme une panne. */ feutre?: boolean;
 }
 /** Niveaux (0 à 1) et cadences (coups par seconde) des bruits continus. */
 export function bruitsUsure(f: Fatigue, a: Allure) {
   const tourRoue = a.vitesse / (2 * Math.PI * Math.max(0.2, a.rayon)), roule = lisse(1, 5, a.vitesse), tourne = lisse(300, 600, a.tours), froid = 1 - lisse(20, 90, a.depuis), frein = lisse(1.3, 5, a.freine) * lisse(0.4, 2.5, a.vitesse);
   // Une fois lancé, l'air et l'échappement couvrent la mécanique : on l'entend surtout au ralenti et à mi-régime.
-  const couvre = 1 - 0.65 * lisse(2500, 5500, a.tours), tics = 1 - lisse(2300, 4200, a.tours);
+  const couvre = 1 - 0.65 * lisse(2500, 5500, a.tours), tics = 1 - lisse(2300, 4200, a.tours), dose = a.feutre ? 0.5 : 1;
   return {
-    cliquetis: borne(f.moteur * (0.75 + 0.5 * froid), 0, 1) * tourne * tics, cadenceCames: a.tours / 120,
-    cogne: f.bielle * tourne * (0.35 + 0.65 * a.gaz), cadenceVilebrequin: a.tours / 60,
+    cliquetis: borne(f.moteur * (0.75 + 0.5 * froid), 0, 1) * tourne * tics * dose, cadenceCames: a.tours / 120,
+    cogne: f.bielle * tourne * (0.35 + 0.65 * a.gaz) * (0.4 + 0.6 * dose), cadenceVilebrequin: a.tours / 60,
     // Le témoin crie à petite vitesse, sur un freinage doux ; il se tait quand on appuie fort.
     temoin: f.temoin * frein * (1 - 0.7 * lisse(3, 7, a.freine)) * (1 - lisse(12, 22, a.vitesse)), ferraille: f.ferraille * frein, tourRoue,
     ronron: f.roulement * roule * lisse(5, 18, a.vitesse) * (0.7 + 0.6 * lisse(1, 5, Math.abs(a.travers))), hzRonron: 62 + a.vitesse * 3.1,
@@ -113,10 +116,10 @@ export function synthetiserCloc(sr: number, moto: boolean, h: () => number = Mat
 }
 
 /** Modes d'une pièce qui tape dans un bloc de fonte ou d'alu : hauteur (Hz), part, extinction (s). Aucun souffle : haché à cette cadence, il grésille. */
-const TIC: readonly (readonly [number, number, number])[] = [[340, 0.5, 0.012], [890, 1, 0.0065], [1430, 0.55, 0.0045], [2150, 0.22, 0.003]], TOC: readonly (readonly [number, number, number])[] = [[118, 0.8, 0.026], [205, 1, 0.018], [385, 0.45, 0.011], [690, 0.15, 0.006]];
+const TIC: readonly (readonly [number, number, number])[] = [[215, 0.9, 0.014], [430, 1, 0.009], [760, 0.4, 0.006], [1180, 0.08, 0.004]], TOC: readonly (readonly [number, number, number])[] = [[118, 0.8, 0.026], [205, 1, 0.018], [385, 0.45, 0.011], [690, 0.15, 0.006]];
 /** Un coup de mécanique usée : « tic » d'un poussoir de soupape, « toc » sourd d'une bielle. */
 export function synthetiserCoup(sr: number, quoi: "tic" | "toc", h: () => number = Math.random): Float32Array<ArrayBuffer> {
-  const modes = quoi === "tic" ? TIC : TOC, N = Math.ceil(sr * (quoi === "tic" ? 0.06 : 0.12)), o = new Float32Array(N), k = 0.96 + 0.08 * h(), monte = quoi === "tic" ? 0.0006 : 0.0018; let crete = 0;
+  const modes = quoi === "tic" ? TIC : TOC, N = Math.ceil(sr * (quoi === "tic" ? 0.06 : 0.12)), o = new Float32Array(N), k = 0.96 + 0.08 * h(), monte = quoi === "tic" ? 0.0014 : 0.0018; let crete = 0;
   for (const [hz, part, tau] of modes) { const w = 6.2832 * hz * k * (0.985 + 0.03 * h()), g = part * (0.8 + 0.4 * h()); for (let i = 0; i < N; i++) { const t = i / sr; o[i] += g * Math.sin(w * t) * (1 - Math.exp(-t / monte)) * Math.exp(-t / tau); } }
   for (let i = 0; i < N; i++) { o[i] *= Math.min(1, (N - 1 - i) / (sr * 0.01)); crete = Math.max(crete, Math.abs(o[i])); }
   for (let i = 0; i < N; i++) o[i] *= 0.9 / (crete || 1); return o;
@@ -161,7 +164,7 @@ export function synthetiserPlouf(sr: number, gros: number, h: () => number = Mat
 /** Bosse étroite, une par période : une percussion, sans clic. `part` : durée du coup dans la période. */
 const coup = (part: number) => Float32Array.from({ length: 1025 }, (_, i) => { const u = (i / 512 - 1 + part) / part; return u <= 0 ? 0 : Math.sin((Math.PI * u) / 2) ** 3; });
 /** Plafonds de chaque bruit, sous le moteur et sans rien de strident. */
-export const NIVEAUX_USURE = { cliquetis: 0.32, cogne: 0.65, temoin: 0.026, ferraille: 0.36, ronron: 0.28, claque: 0.9, dents: 0.36, cloc: 0.95, frotte: 0.5, tole: 0.7, courroie: 0.02, fuite: 0.55, boite: 0.045, plat: 1.1, racle: 0.62 } as const;
+export const NIVEAUX_USURE = { cliquetis: 0.42, cogne: 0.65, temoin: 0.026, ferraille: 0.36, ronron: 0.28, claque: 0.9, dents: 0.36, cloc: 0.95, frotte: 0.5, tole: 0.7, courroie: 0.02, fuite: 0.55, boite: 0.045, plat: 1.1, racle: 0.62 } as const;
 
 /** Nœuds sonores. `dehors` : étouffé par la carrosserie ; `caisse` : monte par les trains et s'entend autant assis dedans. */
 export class BruitsUsure {
@@ -217,9 +220,9 @@ export class BruitsUsure {
 
 /** Relevé sur le véhicule conduit : allure et enfoncement de chaque suspension. */
 export function releverAllure(v: Vehicule, gaz: number, depuis: number): { allure: Allure; comp: number[] } {
-  const x = v as Vehicule & { roues?: { comp: number }[]; braquage?: number; compAv?: number; compAr?: number }, f = v.fiche as { cylindres?: number; transmission?: string; rayonRoue?: number; rayonAvant?: number };
+  const x = v as Vehicule & { roues?: { comp: number }[]; braquage?: number; compAv?: number; compAr?: number }, f = v.fiche as { cylindres?: number; transmission?: string; rayonRoue?: number; rayonAvant?: number; hybride?: unknown };
   return {
-    allure: { moto: v.genre === "moto", vitesse: v.vitesse, tours: v.tours, gaz: borne(gaz, 0, 1), freine: Math.max(0, -v.accelLong) * (gaz < 0.05 ? 1 : 0), travers: v.accelLat, braque: x.braquage ?? 0, rayon: f.rayonRoue ?? f.rayonAvant ?? 0.31, traction: f.transmission !== "propulsion", cylindres: f.cylindres ?? (v.genre === "moto" ? 2 : 4), depuis },
+    allure: { moto: v.genre === "moto", vitesse: v.vitesse, tours: v.tours, gaz: borne(gaz, 0, 1), freine: Math.max(0, -v.accelLong) * (gaz < 0.05 ? 1 : 0), travers: v.accelLat, braque: x.braquage ?? 0, rayon: f.rayonRoue ?? f.rayonAvant ?? 0.31, traction: f.transmission !== "propulsion", cylindres: f.cylindres ?? (v.genre === "moto" ? 2 : 4), depuis, feutre: Boolean(f.hybride) },
     comp: x.roues ? x.roues.map((r) => r.comp) : [x.compAv ?? 0, x.compAr ?? 0],
   };
 }

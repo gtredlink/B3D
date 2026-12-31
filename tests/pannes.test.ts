@@ -3,13 +3,13 @@ import { test } from "node:test";
 import { tirages } from "../src/concessions.ts";
 import { choixConseille, type Demande, etablirDevis, totalDevis } from "../src/devis.ts";
 import { MOTOS } from "../src/motos.ts";
-import { bilanCarnet, direVoyant, elecsDe, type Instant, panneFranche, Pannes, presser, RAPPEL, risque, SANS_ENNUI, tauxPanne, vieillir, voyantsDe } from "../src/pannes.ts";
+import { bilanCarnet, direVoyant, elecsDe, type Instant, panneFranche, Pannes, presser, RAPPEL, risque, SANS_ENNUI, tauxPanne, vieillir, voyantsDe, tauxMoteur } from "../src/pannes.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { equipementDe, Regulateur } from "../src/physique/regulateur.ts";
 import { COMMANDES_NEUTRES, PAS } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { type Carnet, carnetNeuf, carnetOccasion, lireCarnet, LISTE_ELECS, LISTE_ORGANES } from "../src/usure.ts";
+import { type Carnet, carnetNeuf, carnetOccasion, lireCarnet, LISTE_ELECS, LISTE_ORGANES, ageMoteur } from "../src/usure.ts";
 import { VOITURES } from "../src/voitures.ts";
 
 const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }), TOUT = [...LISTE_ELECS];
@@ -114,4 +114,14 @@ test("annonce d'occasion : le bilan montre ce qui est fatigué et ce qui a été
 test("voyant : le message distingue la coupure passagère de la panne franche", () => {
   const c = carnetNeuf(); c.elec.regulateur.mal = 0.3; assert.equal(panneFranche(c, "regulateur"), false); assert.match(direVoyant(c, "regulateur"), /coupures passagères/);
   c.elec.regulateur.mal = 1; assert.equal(panneFranche(c, "regulateur"), true); assert.match(direVoyant(c, "regulateur"), /ne marche plus/);
+});
+
+test("kilométrage : moteur suivi mais usé, pannes plus fréquentes ; refait, changé ou organes entretenus, non", () => {
+  const de = (km: number, x: Partial<Carnet> = {}) => Object.assign(carnetNeuf(), { km, moteur: ageMoteur(km, "voiture"), ...x });
+  assert.equal(tauxMoteur(de(80_000), "voiture"), 0); const vieux = tauxMoteur(de(330_000), "voiture"); assert.ok(vieux > tauxMoteur(de(220_000), "voiture") && vieux > 0.4);
+  assert.equal(tauxMoteur(de(330_000, { refait: 330_000, moteur: 0.1 }), "voiture"), 0); const sec = de(330_000); sec.use.revision = 2; assert.ok(tauxMoteur(sec, "voiture") > vieux * 1.5);
+  const freins = de(330_000); freins.use.freins = freins.use.suspension = 2; assert.equal(tauxMoteur(freins, "voiture"), vieux);
+  const c = de(330_000); assert.equal(vieillir(c, 1000, "voiture", 1, [], () => 0, 1, true), "allumage"); vieillir(c, 70_000, "voiture", 1, [], () => 0.99, 1, true); assert.equal(c.allumage, 1);
+  assert.ok(voyantsDe(c, [], false).includes("moteur") && derouler(c, 900).coupe > 0 && lireCarnet(JSON.parse(JSON.stringify(c))).allumage === 1);
+  const e = de(330_000); assert.equal(vieillir(e, 1e6, "voiture", 1, [], () => 0, 1, false), null); assert.equal(lireCarnet({ ...c, causes: { ancien: 0.1 } }).causes?.ancien, 0.1);
 });

@@ -2,6 +2,25 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.67 (31 décembre 2026)
+
+- **Permis repassé** : 36 questions du code au lieu de 6, tirées au hasard. Aucune ne revient avant que toutes soient passées.
+
+- Repasser son permis coûte 490 € : tests, visite médicale, leçons et examen. Ce qui manque sur le compte part au courrier.
+- **Rayures de peinture** : longer une glissière ou un mur raye tout le flanc qui touche, un poteau laisse une traînée, un buisson de fines marques. L'autre voiture garde aussi la trace d'un frottement. Un tonneau raye le toit et les flancs. Les rayures restent jusqu'au garage, qui polit ou repeint selon leur profondeur.
+- **Pannes selon le kilométrage** : un moteur très kilométré a plus souvent des ratés (capteur, bobine, injecteur), même bien entretenu. Refait ou changé, il repart à zéro. L'électronique suit déjà cette règle, pièce par pièce. Freins, suspension et boîte entretenus restent fiables.
+- Feux tricolores : un conducteur arrêté le nez sur la ligne ne démarre plus à l'orange.
+- **Bruit de moteur des occasions** : le moteur d'une voiture ou d'une moto d'occasion a maintenant l'âge de son compteur. Certaines, à 77 000 km et bien révisées, cliquetaient comme un moteur de 250 000 km. Les véhicules déjà achetés sont corrigés au chargement ; l'usure due à vos excès reste.
+- Cliquetis d'un moteur très kilométré plus grave, plus rond et plus discret, surtout sur les hybrides, dont le moteur feutré ne le couvrait pas.
+- **Signaler un bruit** au garage : essai sur route, écoute et mesure de la compression. L'atelier dit ce qu'il entend, d'où cela vient (moteur plus usé que son kilométrage, plaquettes, rotules, roulement, cardan, courroie, échappement…) et ce qu'il propose. Pour un moteur : réglage du jeu aux soupapes, réfection ou échange complet, au choix.
+- Une occasion « fatiguée » sur cinq environ cache un moteur maltraité par son ancien propriétaire. Il s'entend, un message vous invite à le signaler.
+- **Carrefours et ronds-points débloqués** : quand personne ne bouge depuis quelques secondes, un conducteur prend les devants et les autres le laissent passer. Derrière un accident, on contourne au pas si la place existe ; les accidentés qui roulent encore finissent par se ranger sur le bas-côté, les autres restent sur place jusqu'à leur enlèvement.
+- **Police plus mordante** : pied au plancher dès que la route le permet, virages et freinages pris plus près de la limite de son véhicule, distance derrière vous réduite, dépassements plus francs. Elle continue d'éviter la circulation.
+- **Barrages** : le premier arrive au hasard entre deux et six minutes de fuite, au lieu de cinq.
+- **Sirène de police** : son volume suit la distance. Très présente derrière vous, elle s'éteint à mesure que vous la semez, et ses aigus aussi.
+- Pendant une poursuite, garages, stations, bornes, concessions, logements et missions restent fermés.
+- **Rétroviseurs de l'habitacle** allumés d'origine en qualité Ultra. Ils restent éteints dans les autres qualités, et votre choix passe toujours avant.
+
 ## 0.1.66 (31 décembre 2026)
 
 - **Journée au circuit, en mode carrière** : l'Eifel, le Vermandois et le Tardenois s'ouvrent à votre propre véhicule, depuis la grande carte ou l'onglet Monde. Préparation, usure, carburant et dégâts vous suivent à l'aller comme au retour.

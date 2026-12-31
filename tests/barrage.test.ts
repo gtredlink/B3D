@@ -26,10 +26,11 @@ test("places : presque partout, une à trois, sur la chaussée, droites, ni trop
   }
   assert.ok(avec > D.length * 0.75, `${avec} / ${D.length}`);
 });
-const poser = (b: Barrages, j: { x: number; y: number; z: number; cap: number; vitesse: number }) => { b.pas(0.1, AVANT_BARRAGE, j, fiche, () => placesBarrage(carte, voie, j).slice(0, 1), () => true); return b.liste[0]; };
+const poser = (b: Barrages, j: { x: number; y: number; z: number; cap: number; vitesse: number }) => { b.pas(0.1, AVANT_BARRAGE[1], j, fiche, () => placesBarrage(carte, voie, j).slice(0, 1), () => true); return b.liste[0]; };
 const D0 = departs().find((j) => placesBarrage(carte, voie, j)[0]?.autos.length === 2)!;
-test("barrage : jamais avant cinq minutes ; levé dès que la fuite est finie et hors de vue", () => {
-  const b = new Barrages(() => 0.5), rien = () => { throw new Error("trop tôt"); }; b.pas(0.1, AVANT_BARRAGE - 1, D0, fiche, rien, () => true); assert.equal(b.liste.length, 0);
+test("barrage : entre deux et six minutes, au hasard ; levé dès que la fuite est finie et hors de vue", () => {
+  const b = new Barrages(() => 0.5), rien = () => { throw new Error("trop tôt"); }; b.pas(0.1, AVANT_BARRAGE[0] - 1, D0, fiche, rien, () => true); assert.equal(b.liste.length, 0);
+  for (const [h, t] of [[0, 120], [0.5, 240], [1, 360]]) { const q = new Barrages(() => h); let pris = 0; const la = () => { pris++; return []; }; q.pas(0.1, t - 1, D0, fiche, la, () => true); assert.equal(pris, 0); q.pas(0.1, t, D0, fiche, la, () => true); assert.equal(pris, 1); }
   assert.ok(poser(b, D0)); b.pas(0.1, 0, D0, fiche, rien, () => false); assert.equal(b.liste.length, 1, "pas de disparition sous les yeux"); b.pas(0.1, 0, D0, fiche, rien, () => true); assert.equal(b.liste.length, 0);
 });
 test("tirs : de près et sur un véhicule lancé seulement, coups comptés, et ils finissent par toucher une fois sur deux au moins", () => {

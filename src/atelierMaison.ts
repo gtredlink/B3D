@@ -32,7 +32,7 @@ export const LISTE_OUTILS = Object.keys(OUTILS) as Outil[];
 const PLACE: Record<string, readonly Outil[]> = { appart: [], bourg: [], chalet: ["pont"] };
 export const peutSceller = (idMaison: string, o: Outil) => !OUTILS[o].fixe || (PLACE[idMaison.split(":")[0]] ?? ["pont", "fosse"]).includes(o);
 
-export type Travail = Organe | Elec | "creve" | "choc" | "moteur" | "cuve";
+export type Travail = Organe | Elec | "creve" | "choc" | "moteur" | "echange" | "poussoirs" | "silencieux" | "cuve" | "allumage";
 export interface Besoin { /** Un outil de chaque groupe. */ groupes: readonly (readonly Outil[])[]; /** Heures de travail, véhicule sur un pont ou une table. */ heures: number }
 const ROUES: readonly Outil[] = ["pont", "cric"], DESSOUS: readonly Outil[] = ["pont", "fosse", "cric"], DEUX_ROUES: readonly Outil[] = ["table", "bequilles"];
 /** Ce que demande un travail, ou la raison de le laisser à un garage. */
@@ -53,8 +53,11 @@ export function besoinDe(k: Travail, v: { genre: Genre; electrique: boolean; san
     case "abs": return { groupes: [["servante"], ["valise"], roues], heures: 1.5 };
     case "motricite": case "regulateur": return { groupes: [["servante"], ["valise"]], heures: 1 };
     case "camera": return "Caméra à recalibrer sur cible, en garage";
+    case "allumage": return { groupes: [["servante"], ["valise"]], heures: 1 };
     case "cuve": return "Carburant pollué : à faire pomper par un garage";
-    case "moteur": return "Moteur à sortir : à confier à un garage";
+    case "poussoirs": return "Réglage fin : à confier à un garage";
+    case "silencieux": return "Ligne à découper et souder : à confier à un garage";
+    case "echange": case "moteur": return "Moteur à sortir : à confier à un garage";
     case "choc": return "Tôlerie et peinture : à confier à un garage";
   }
 }
