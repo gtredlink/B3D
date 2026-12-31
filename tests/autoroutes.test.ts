@@ -50,7 +50,9 @@ test("échangeurs : quatre bretelles à sens unique, raccordées à l'autoroute 
 });
 
 test("échangeurs : rien d'existant ne bouge, ni équipement, ni bâtiment, et les routes ne s'écartent qu'au ras des bretelles", () => {
-  for (const k of ["stations", "garages", "concessions", "relais", "lieux", "departs", "batiments", "arbres"] as const) assert.deepEqual(d[k], nus[k], k);
+  // `bord` suit la rive de la route, plus large là où une bretelle la longe : la station, elle, ne bouge pas.
+  const fixes = (l: typeof d.stations) => l.map(({ bord: _, ...s }) => s); assert.deepEqual(fixes(d.stations), fixes(nus.stations), "stations");
+  for (const k of ["garages", "concessions", "relais", "lieux", "departs", "batiments", "arbres"] as const) assert.deepEqual(d[k], nus[k], k);
   for (const [i, n] of nus.noeuds.entries()) assert.ok(n.x === d.noeuds[i].x && n.z === d.noeuds[i].z && n.nom.length > 0, n.nom);
   // Sept routes s'écartent un peu des bretelles, sur leurs derniers mètres seulement
   const ecartees = new Set<string>();

@@ -1913,6 +1913,10 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   // Tous les points sous la même forme : la carte les lit des millions de fois, et un mélange de formes la ralentit de moitié.
   for (const r of routes) r.points = r.points.map((p) => ({ x: p.x, z: p.z, y: p.y, tx: p.tx, tz: p.tz, courbure: p.courbure, devers: p.devers, s: p.s }));
 
+  // Côté et bord de la chaussée vus de chaque station, une fois les routes élargies : totem côté route, boutique en face.
+  for (const s of stations) {
+    let m = Infinity; for (const r of routes) for (const p of r.points) { const d = (p.x - s.x) ** 2 + (p.z - s.z) ** 2; if (d < m) { m = d; const la = (p.x - s.x) * Math.cos(s.cap) + (p.z - s.z) * Math.sin(s.cap); s.bord = Math.sign(la) * (Math.abs(la) - r.largeur / 2); } }
+  }
   return {
     id, nom, graine, rayon: [RAYON_MONDE, RAYON_PROCHE, RAYON_ETENDU][etape], altitudeBase: 0,
     routes, batiments, arbres, stations, bornes, garages, concessions, parcs, relais, lieux, departs, noeuds, longueurTotale, echangeurs,

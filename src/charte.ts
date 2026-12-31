@@ -10,5 +10,12 @@ export const DEVISES: Record<Charte, string> = { bd: "C'est carré !", ad: "C'es
 /** Véhicules aux couleurs du réseau : leur photo dépend de la charte. */
 const HABILLES = new Set(["emissaire", "emissaire_elec", "musette"]);
 export const cheminMiniature = (genre: string, id: string) => `miniatures/${genre}/${active === "ad" && HABILLES.has(id) ? "ad/" : ""}${id}.webp`;
+/** Appuis sur « BD » qui font apparaître l'autre charte, et délai entre deux (ms). */
+const APPUIS = 7, DELAI = 1500;
+export class AppuisSecrets { private n = 0; private t = -Infinity; appuyer(t: number): boolean { this.n = t - this.t < DELAI ? this.n + 1 : 1; this.t = t; return this.n >= APPUIS; } }
+interface Stockage { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
+/** Le choix ne vaut que pour le rechargement qui suit : au lancement d'après, le jeu est de nouveau en BD. */
+export const demanderCharte = (s: Stockage, c: Charte) => s.setItem(CLE_CHARTE, c);
+export function reprendreCharte(s: Stockage) { definirCharte(s.getItem(CLE_CHARTE)); s.removeItem(CLE_CHARTE); }
 // Lue avant tout dessin ; un second fil la reçoit par message (`usineOuvrier.ts`).
-if (typeof document !== "undefined") try { definirCharte(localStorage.getItem(CLE_CHARTE)); } catch { /* stockage refusé */ }
+if (typeof document !== "undefined") try { reprendreCharte(sessionStorage); localStorage.removeItem(CLE_CHARTE); } catch { /* stockage refusé */ }

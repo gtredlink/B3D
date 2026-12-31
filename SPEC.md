@@ -1,6 +1,6 @@
 # B3D : spécification
 
-État : brouillon du 31 décembre 2026, version publiée 0.1.65. Ce document dit **ce que le jeu doit être et respecter**. Le mode d'emploi est dans `README.md`, l'historique dans `CHANGELOG.md`.
+État : brouillon du 31 décembre 2026, version publiée 0.1.66. Ce document dit **ce que le jeu doit être et respecter**. Le mode d'emploi est dans `README.md`, l'historique dans `CHANGELOG.md`.
 
 ## 1. But
 
@@ -31,7 +31,8 @@ Site statique, sans serveur ni compte. Sauvegarde locale, exportable en fichier.
 - **Cartes** : une seule grande carte (Grande Île d'Azur), la piste d'essai, le karting, les circuits de l'Eifel, du Vermandois et du Tardenois, l'exploration d'un lieu réel en bêta.
 - **Véhicules** : toujours plus de voitures que de motos. Un modèle vendu en plusieurs versions tient sur une seule carte du catalogue.
 - **Mode carrière** : argent gagné par les missions, objectifs, collections, maisons, entretien chez soi, hôtels, assurance, entretien, pannes, police, revente.
-- **Bac à sable et circuits** : tout est débloqué, aucune économie.
+- **Bac à sable** : tout est débloqué, aucune économie, circuits compris.
+- **Journée au circuit, en carrière** : avec son propre véhicule ; usure, carburant, dégâts, glissières et torts envers les autres comptent, selon l'assurance prise pour la journée. Le véhicule n'est jamais perdu là-bas ; la remise en piste ne répare rien.
 - **Dégâts** : ils restent sur le véhicule jusqu'à une réparation choisie par le joueur ; ni une mission, ni une épreuve, ni un rechargement ne les efface.
 - **Assurance** : au devis, le joueur choisit de déclarer ou de payer lui-même ; sans déclaration, pas de malus.
 - **Défi éco** : simple bonus, sans chronomètre, cible tenable avec le véhicule conduit.

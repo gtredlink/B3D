@@ -19,8 +19,14 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Carrière : objectifs, maisons, bonus", actions: ["livraisons", "carte"], texte: [
     "Aucun ordre, aucun délai : missions, épreuves, découverte, tout compte. La liste des objectifs, avec leurs primes, est en haut de la fenêtre des missions.",
     "Complétez des collections de véhicules : par pays, par époque, électriques, motos. Un même véhicule peut compter dans plusieurs.",
-    "Vous débutez en location : 1 000 € toutes les 90 minutes de conduite, une place de garage. Acheter un logement, il y en a dans toute l'île, supprime le loyer et donne des places.",
+    "Vous débutez en location, avec une place de garage : loyer et factures tombent tous les cinq jours. Acheter un logement supprime le loyer et donne des places.",
     "Trente bonus dorés sont posés au bord des petites routes. La carte ne les montre pas : il faut rouler.",
+  ] },
+  { titre: "Aller au circuit", actions: ["carte"], texte: [
+    "Depuis la carte, trois circuits s'ouvrent à votre véhicule. L'usure, l'essence et les accidents y comptent comme sur la route.",
+    "L'assurance de la route n'y vaut pas : une assurance à la journée se choisit au départ. Sans elle, glissières et véhicules abîmés par votre faute sont à payer.",
+    "Au paddock, au parking ou aux stands : plein, recharge, ateliers, pneus de piste, votre outillage, et le retour chez vous.",
+    "Accident ou panne : remis sur la piste sans réparation, ou dépanné jusqu'aux stands. Six épreuves de circuit, véhicule prêté, sont dans la fenêtre des missions.",
   ] },
   { titre: "À court d'argent", actions: ["livraisons"], texte: [
     "Compte vide ou dettes échues : à l'arrêt, le jeu propose de vendre un véhicule ou un logement, au prix de reprise. Vous pouvez refuser et continuer.",
@@ -149,7 +155,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Vues, phares et circulation", actions: ["camera", "recentrer", "phares"], texte: [
     "Changez de vue en roulant ; en vue libre, faites glisser pour regarder autour.",
     "Un appel de phares invite celui qui traîne devant à se ranger.",
-    "L'onglet Monde règle la circulation, l'heure, la pluie et la carte ; les circuits sont en bac à sable.",
+    "L'onglet Monde règle la circulation, l'heure, la pluie et la carte. En carrière, trois circuits sont ouverts.",
     "Image : Fluide, Moyen, HD ou Ultra. Si la cadence baisse, la finesse s'allège toute seule pour viser 60 images par seconde.",
   ] },
   { titre: "Personnaliser l'image", actions: [], texte: [

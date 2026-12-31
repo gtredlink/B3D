@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bonusDe, NOMBRE_BONUS } from "../src/bonus.ts";
 import { avecCampagne } from "../src/campagne.ts";
-import { atteindre, type Bilan, carriereNeuve, type Collection, collectionsDe, lireCarriere, OBJECTIFS, RANGS, rangDe, courirBail, surprise, MOIS } from "../src/carriere.ts";
+import { atteindre, type Bilan, carriereNeuve, type Collection, collectionsDe, lireCarriere, OBJECTIFS, RANGS, rangDe, facturesDuMois, joursAvantFactures, LOYER, MOIS, passerJours, PLACES, surprise, totalFactures } from "../src/carriere.ts";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { avecFonds } from "../src/fondLieux.ts";
 import { avecFourgons } from "../src/fourgonsAd.ts";
@@ -22,7 +22,7 @@ test("objectifs : libres, dans n'importe quel ordre, payés une seule fois", () 
   assert.deepEqual(atteindre(c, { ...RIEN, maisons: 1 }).map((o) => o.id), ["maison"], "le dernier peut venir en premier");
   assert.deepEqual(atteindre(c, { ...RIEN, maisons: 1 }), []); assert.deepEqual(atteindre(c, RIEN), [], "revendre ne rouvre rien");
   assert.equal(new Set(OBJECTIFS.map((o) => o.id)).size, OBJECTIFS.length);
-  assert.deepEqual(lireCarriere(JSON.parse(JSON.stringify(c))), c); assert.deepEqual(lireCarriere({ faits: [3, "a", "a"], missions: -4, maisons: [null, { id: "x", paye: "1" }] }), { faits: ["a"], missions: 0, maisons: [{ id: "x", paye: 0 }], bonus: [], outils: [], economie: 0 });
+  assert.deepEqual(lireCarriere(JSON.parse(JSON.stringify(c))), c); assert.deepEqual(lireCarriere({ faits: [3, "a", "a"], missions: -4, maisons: [null, { id: "x", paye: "1" }] }), { faits: ["a"], missions: 0, maisons: [{ id: "x", paye: 0 }], bonus: [], outils: [], economie: 0, jours: 0, releve: 0 });
 });
 
 test("maisons : annonces sur la carte, atteignables, réparties et stables", () => {
@@ -57,9 +57,12 @@ test("collections : chacune se complète avec des véhicules en vente", () => {
 });
 
 test("loyer : une fois par mois de jeu, rappelé avant, et plus rien une fois propriétaire", () => {
-  const g = new GestionnaireGarage(memoire(), "k"); g.nouvellePartie(70_000); const c = g.carriere, vus: string[] = []; for (let t = 0; t < 2 * MOIS; t += 5) { const e = courirBail(c, 5); if (e) vus.push(e); }
-  assert.deepEqual(vus, ["rappel", "du", "rappel", "du"]); assert.ok(g.acheterMaison({ id: "appart:centre", prix: 52_000 }).ok); assert.equal(courirBail(c, 1e6), null);
-  assert.equal(lireCarriere({}).bail, undefined, "une partie d'avant ne se voit pas imposer un loyer"); assert.equal(lireCarriere({ bail: 60 }).bail, 60);
+  const g = new GestionnaireGarage(memoire(), "k"); g.nouvellePartie(70_000); const c = g.carriere, vus: string[] = []; assert.equal(facturesDuMois(c)[0].montant, LOYER); assert.equal(joursAvantFactures(c), MOIS);
+  for (let t = 0; t < 2 * MOIS; t++) { const e = passerJours(c, 1); if (e) vus.push(e); } assert.equal(c.jours, 2 * MOIS);
+  assert.deepEqual(vus, ["rappel", "du", "rappel", "du"]); assert.equal(passerJours(c, 3 * MOIS), "du", "un long séjour ne fait tomber qu'un mois"); assert.equal(joursAvantFactures(c), MOIS);
+  const relu = lireCarriere(JSON.parse(JSON.stringify(c))); assert.equal(relu.jours, c.jours); assert.equal(relu.releve, c.releve);
+  assert.equal(passerJours(carriereNeuve(), 100), null, "sans logement, aucune facture"); const loc = totalFactures(facturesDuMois(c)); assert.ok(g.acheterMaison({ id: "appart:centre", prix: 52_000 }).ok); assert.ok(!facturesDuMois(c).some((f) => f.nom === "Loyer")); assert.ok(totalFactures(facturesDuMois(c)) < loc - LOYER + 1); for (const s of Object.keys(PLACES)) assert.ok(totalFactures(facturesDuMois({ maisons: [{ id: `${s}:1`, paye: 1 }] })) < 1500, s);
+  assert.equal(lireCarriere({}).bail, undefined, "une partie d'avant ne se voit pas imposer un loyer"); assert.equal(lireCarriere({ bail: 60 }).bail, 0);
 });
 
 test("surprise de fin : une seule fois, jamais avant le dernier objectif, sans doublon du parc", () => {

@@ -15,6 +15,8 @@ export interface Station {
   prixEssence?: number;
   /** Borne au bout de la pompe : paddock, circuits et lieux réels, où aucune borne à part n'existe. Ailleurs, une station ne vend que du carburant. */
   prise?: true;
+  /** Bord de la chaussée, en m à droite (+) ou à gauche (−) du centre : le totem se dresse de ce côté, la boutique en face. Absent au paddock et sur les circuits, sans boutique. */
+  bord?: number;
 }
 
 export interface EtatRavitaillement {
@@ -58,6 +60,14 @@ export function stationProche(
   return { station: best, dist: bestD, angle: Math.atan2(best.x - x, -(best.z - z)) };
 }
 
+/** Totem des prix (m devant, m à droite) : hors de l'auvent, côté chaussée, à l'entrée de l'aire. Aucun pilier devant, dans les deux sens. */
+export function placeTotem(s: Station): { lo: number; la: number } {
+  if (s.bord === undefined) return { lo: -7.4, la: 4.6 };
+  const c = Math.sign(s.bord); return { lo: 8.2 * c, la: c * Math.min(5.6, Math.abs(s.bord) - 0.8) };
+}
+/** Boutique, dos à la campagne et vitrine vers les pompes. */
+export const placeBoutique = (s: Station) => (s.bord === undefined ? null : { la: -Math.sign(s.bord) * 7.55, dl: 2.1, dL: 3.95 });
+
 /**
  * Obstacles solides de la station : îlot de pompes et deux piliers d'auvent placés à gauche
  * de la voie de ravitaillement, laissant une voie libre d'environ 4,5 m centrée sur (s.x, s.z).
@@ -66,6 +76,7 @@ export function obstaclesStation(s: Station): Obstacle[] {
   const sin = Math.sin(s.cap), cos = Math.cos(s.cap);
   const vers = (lo: number, la: number) => ({ x: s.x + sin * lo + cos * la, z: s.z - cos * lo + sin * la });
   const ilot = vers(0, -3.1);
+  const t = placeTotem(s), b = placeBoutique(s);
   const pAv = vers(4.2, -3.1);
   const pAr = vers(-4.2, -3.1);
   const pExtAv = vers(4.2, 3.2);
@@ -76,7 +87,8 @@ export function obstaclesStation(s: Station): Obstacle[] {
     { forme: "boite", x: pAr.x, z: pAr.z, cap: s.cap, dl: 0.25, dL: 0.25, nom: "le pilier de la station" },
     { forme: "boite", x: pExtAv.x, z: pExtAv.z, cap: s.cap, dl: 0.25, dL: 0.25, nom: "le pilier de la station" },
     { forme: "boite", x: pExtAr.x, z: pExtAr.z, cap: s.cap, dl: 0.25, dL: 0.25, nom: "le pilier de la station" },
-    { forme: "boite", x: vers(-5.2, 3.5).x, z: vers(-5.2, 3.5).z, cap: s.cap, dl: 0.66, dL: 0.34, nom: "le totem de la station" },
+    { forme: "boite", ...vers(t.lo, t.la), cap: s.cap, dl: 0.75, dL: 0.3, nom: "le totem de la station" },
+    ...(b ? [{ forme: "boite" as const, ...vers(0, b.la), cap: s.cap, dl: b.dl, dL: b.dL, nom: "la boutique de la station" }] : []),
   ];
 }
 

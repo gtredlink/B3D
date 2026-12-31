@@ -40,6 +40,10 @@ test("un quartier venu du second fil est celui qu'on aurait bâti sur place ; un
     for (let i = 0; i < 40; i++) decor.suivre(p, 0);
     assert.equal(recues.length, 2); assert.equal(surPlace, 0, "le fil du jeu ne calcule rien pendant que l'autre travaille"); fil.pret = false; for (const r of recues) r(null); for (let i = 0; i < 4000 && !(loin.groupe && !loin.travail); i++) decor.suivre(p, 0);
     assert.ok(loin.groupe && !loin.travail, "bâti sur place");
+    // Horizon : tout le relief lointain, en peu de tuiles ; chacune annonce une sphère qui contient ses sommets, sinon elle disparaîtrait à tort.
+    const horizon = decor.groupe.children.filter((o): o is THREE.Mesh => o.name === "horizon"), v = new THREE.Vector3(), n = horizon.reduce((t, m) => t + m.geometry.index!.count, 0), cote = Math.sqrt(n / 6);
+    assert.ok(horizon.length > 20 && horizon.length <= 110, `${horizon.length} tuiles`); assert.ok(n > 150_000 && Number.isInteger(cote), "grille complète, aucun triangle perdu");
+    for (const m of horizon) for (const i of m.geometry.index!.array) assert.ok(v.fromBufferAttribute(m.geometry.getAttribute("position"), i).distanceTo(m.geometry.boundingSphere!.center) <= m.geometry.boundingSphere!.radius + 0.01);
     decor.dispose();
   } finally { delete g.document; }
 });

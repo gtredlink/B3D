@@ -4,6 +4,7 @@ import type { StockageSimple } from "./carte/memoire.ts";
 import type { Itineraire } from "./itineraire.ts";
 import { SEUIL_CONFORT } from "./livraisons.ts";
 import type { FicheMoto } from "./motos.ts";
+import type { Portion } from "./pisteEpreuve.ts";
 import type { FicheVoiture } from "./voitures.ts";
 
 /** Ce que la médaille récompense. */
@@ -28,6 +29,8 @@ export interface Scenario {
   charge?: number;
   /** Vitesse à tenir (km/h), à `TOLERANCE_ALLURE` près. */
   cible?: number;
+  /** Épreuve sur circuit : la carte et la portion à parcourir, au lieu d'un départ et d'une arrivée. */
+  piste?: Portion & { monde: string };
 }
 
 export const MONDE_SCENARIOS = "azur";
@@ -39,6 +42,7 @@ export const CATEGORIES = {
   energie: { nom: "Économie", aide: "Consommer le moins possible." },
   charge: { nom: "Lourdement chargé", aide: "Anticiper avec du poids à bord." },
   sangfroid: { nom: "Sang-froid", aide: "Autoroute et circulation." },
+  circuit: { nom: "Circuit", aide: "Boucle de l'Eifel, piste fermée. Hors piste, le temps compte double." },
 } as const;
 export type Categorie = keyof typeof CATEGORIES;
 /** Rangés par catégorie : « Suivante » passe au épreuve d’après. */
@@ -66,6 +70,12 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: "pointe", categorie: "sangfroid", nom: "Pointe sur l'A1", genre: "voiture", vehicule: "supercar", but: "Une minute pour atteindre la plus haute vitesse possible sur l'autoroute.", mesure: "pointe", de: "Ligne droite A1", circulation: "legere", duree: 60, paliers: [240, 280, 310] },
   { id: "allure", categorie: "sangfroid", nom: "110, pas un de plus", genre: "voiture", vehicule: "griffe19", but: "Une minute et demie à 110 km/h sur l'autoroute, sans régulateur, dans la circulation.", mesure: "allure", cible: 110, de: "Ligne droite A1", circulation: "normale", duree: 90, paliers: [55, 75, 90] },
   { id: "froler", categorie: "sangfroid", nom: "À un cheveu", genre: "moto", vehicule: "sportive", but: "Deux minutes pour frôler le plus de véhicules possible, vite et sans les toucher.", mesure: "frolements", de: "Ligne droite A1", circulation: "dense", duree: 120, paliers: [3, 7, 12] },
+  { id: "eifel-foret", categorie: "circuit", nom: "Premiers virages", genre: "voiture", vehicule: "gti7", but: "Du départ à la Forêt Basse avec une compacte sportive. Apprenez la piste avant de chercher le temps.", mesure: "temps", de: "", circulation: "aucune", piste: { monde: "reel-eifel", de: 135, longueur: 4900 }, paliers: [1.6, 1.32, 1.15] },
+  { id: "eifel-mine", categorie: "circuit", nom: "La Mine et la Cuvette", genre: "moto", vehicule: "supersport600", but: "Du pont du village au Haut Sommet : la montée, le béton de la Cuvette, et une 600 qui veut des tours.", mesure: "temps", de: "", circulation: "aucune", piste: { monde: "reel-eifel", de: 7740, longueur: 4600 }, paliers: [1.6, 1.32, 1.15] },
+  { id: "eifel-genets", categorie: "circuit", nom: "Côte aux Genêts", genre: "voiture", vehicule: "mx", but: "Peu de chevaux, peu de poids : gardez la vitesse du Haut Sommet au virage des Trois Croix.", mesure: "temps", de: "", circulation: "aucune", piste: { monde: "reel-eifel", de: 12_250, longueur: 5000 }, paliers: [1.6, 1.32, 1.15] },
+  { id: "eifel-fourgon", categorie: "circuit", nom: "Le fourgon pressé", genre: "voiture", vehicule: "emissaire", but: "400 kg de pneus à livrer au Grand Chaudron, en fourgon. Freinez tôt, il est haut et lourd.", mesure: "temps", de: "", circulation: "aucune", charge: 400, piste: { monde: "reel-eifel", de: 4180, longueur: 5400 }, paliers: [1.6, 1.32, 1.15] },
+  { id: "eifel-retour", categorie: "circuit", nom: "La Grande Ligne Droite", genre: "voiture", vehicule: "isar343", but: "Du Jardin des Bosses à la Compression, à fond de sixième. Le dernier freinage arrive vite.", mesure: "temps", de: "", circulation: "aucune", piste: { monde: "reel-eifel", de: 14_880, longueur: 5200 }, paliers: [1.6, 1.32, 1.15] },
+  { id: "eifel-tour", categorie: "circuit", nom: "Le tour complet", genre: "voiture", vehicule: "gt3rs", but: "Vingt kilomètres et demi sans relâche, du départ à la chicane du retour. L'or se mérite.", mesure: "temps", de: "", circulation: "aucune", piste: { monde: "reel-eifel", de: 135, longueur: 20_500 }, paliers: [1.6, 1.32, 1.15] },
 ];
 
 export const NOMS_MEDAILLES = ["Aucune médaille", "Bronze", "Argent", "Or"] as const;
@@ -107,7 +117,7 @@ export function tempsReference(it: Itineraire, f: FicheMoto | FicheVoiture, char
   return t;
 }
 
-export interface Releve { x: number; z: number; vitesse: number; acceleration: number; carburant: number; degats: number }
+export interface Releve { x: number; z: number; vitesse: number; acceleration: number; carburant: number; degats: number; /** Circuit : mètres parcourus, hors de la piste, portion sautée. */ fait?: number; hors?: boolean; coupe?: boolean }
 export interface Resultat { medaille: 0 | 1 | 2 | 3; valeur: number; raison: string }
 
 /** Déroulement d'une épreuve : compte à rebours, mesure, arrivée ou échec. Ne connaît ni l'affichage ni la physique. */
@@ -158,14 +168,17 @@ export class Epreuve {
   avancer(dt: number, r: Releve): boolean {
     if (this.resultat) return false;
     if (this.attente > 0) { this.attente -= dt; this.releve = r; return false; }
-    this.releve = r; this.temps += dt;
+    this.releve = r; this.temps += r.hors ? 2 * dt : dt;
     this.confort = Math.max(0, this.confort - Math.max(0, Math.min(r.acceleration, 14) - SEUIL_CONFORT) * 2.4 * dt);
     this.pointe = Math.max(this.pointe, r.vitesse);
     if (this.s.cible && this.temps > MISE_EN_VITESSE && Math.abs(r.vitesse * 3.6 - this.s.cible) <= TOLERANCE_ALLURE) this.tenu += Math.min(dt, this.temps - MISE_EN_VITESSE);
     const finir = (raison: string, compte = true) => { const v = this.mesurer(); this.resultat = { medaille: compte ? this.medaille(v) : 0, valeur: v, raison }; return true; };
     if (this.s.mesure === "reste" && r.carburant < 0.0005) return finir(this.s.id === "batterie" ? "Batterie vide" : "Panne sèche", false);
     if (this.s.mesure === "confort" && this.confort <= 0) return finir(this.s.id === "taxi" ? "Le client est descendu" : "Tout est cassé", false);
-    if (this.arrivee) {
+    if (this.s.piste) {
+      if (r.coupe) return finir("Piste coupée", false);
+      if ((r.fait ?? 0) >= this.s.piste.longueur) return finir("Arrivée");
+    } else if (this.arrivee) {
       const d = Math.hypot(r.x - this.arrivee.x, r.z - this.arrivee.z);
       if (this.s.arret ? d < RAYON_ARRET && r.vitesse < VITESSE_ARRET : d < RAYON_ARRIVEE) return finir("Arrivée");
     }

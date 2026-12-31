@@ -25,7 +25,11 @@ export interface ComplementReel {
   codeSol(x: number, z: number): number;
   dansBatiment(x: number, z: number, marge: number): boolean;
 }
-/** Cartes bonus, proposées en bac à sable seulement. L'identifiant commence par « reel- » (mémoire des positions). */
+/** Circuit ouvert au mode carrière : on y va avec son véhicule, sans frais, et on en revient. */
+export const CIRCUIT_CARRIERE = "reel-eifel";
+/** Circuits où l'on va avec son propre véhicule en carrière. */
+export const CIRCUITS_CARRIERE: readonly string[] = [CIRCUIT_CARRIERE, "reel-vermandois", "reel-tardenois"];
+/** Cartes bonus, proposées en bac à sable ; `CIRCUITS_CARRIERE` le sont aussi en carrière. L'identifiant commence par « reel- » (mémoire des positions). */
 export const MONDES_REELS: readonly { id: string; dossier: string; nom: string; graine: number; mention: string }[] = [
   { id: "reel-eifel", dossier: "eifel", nom: "Boucle de l'Eifel", graine: 20832, get mention() { return MENTION_REELLE; } },
   { id: "reel-karting", dossier: "karting", nom: "Karting des Trois Ormes", graine: 1600, mention: "Karting des Trois Ormes : © les contributeurs d'OpenStreetMap (ODbL) ; orthophotographie et relief © IGN (BD ORTHO, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },

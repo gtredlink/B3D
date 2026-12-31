@@ -22,6 +22,8 @@ export const soldeImpaye = (titre: string, reste: number): Lettre => ({ titre, d
 export const recours = (montant: number, fuite = false): Lettre => ({ titre: "Dégâts causés à un autre véhicule", detail: fuite ? "Causés pendant votre fuite devant la police : votre assurance refuse de payer et vous réclame la somme" : "Vous rouliez sans assurance : le fonds de garantie a payé la victime et vous réclame la somme", montant, points: 0, delit: false, age: 0, lu: false, retire: true, solde: true });
 /** Dégâts de la voiture de police pendant une fuite : l'État les réclame au conducteur, assuré ou non. */
 export const degatsPolice = (montant: number): Lettre => ({ titre: "Dégâts du véhicule de police", detail: "Votre fuite l'a endommagé : l'État vous réclame la réparation", montant, points: 0, delit: false, age: 0, lu: false, retire: true, solde: true });
+/** Glissières et autres véhicules abîmés sur un circuit. */
+export const factureCircuit = (montant: number, quoi: string): Lettre => ({ titre: "Facture du circuit", detail: `Après votre accident : ${quoi}`, montant, points: 0, delit: false, age: 0, lu: false, retire: true, solde: true });
 export const recue = (l: Lettre) => l.age >= AVIS;
 export function aPayer(l: Lettre): number {
   const [bas, haut] = l.solde ? [l.montant, Math.round(l.montant * 1.1)] : TARIFS[l.montant] ?? [l.montant, 2 * l.montant];

@@ -2,7 +2,7 @@
 export interface Etape { titre: string; texte: string; blocs: readonly string[]; /** Seulement si la difficulté prévoit une assurance. */ assurance?: true; /** Seulement si des radars ou la police sont activés. */ controles?: true }
 export const ETAPES: readonly Etape[] = [
   { titre: "Circulation et conducteurs", texte: "Combien de monde sur les routes, et comment il conduit.", blocs: ["bloc-circulation"] },
-  { titre: "Police et radars", texte: "Activez ce que vous voulez, ou rien.", blocs: ["bloc-police"] },
+  { titre: "Police et radars", texte: "Tout est activé. Retirez ce que vous ne voulez pas.", blocs: ["bloc-police"] },
   { titre: "Avertisseur de dangers et de radars", texte: "Un boîtier sur le tableau de bord, si vous en voulez un. Vous pourrez aussi l'acheter plus tard.", blocs: ["bloc-boitier"], controles: true },
   { titre: "Niveau de conduite", texte: "Du plus facile au plus exigeant, et la boîte de vitesses.", blocs: ["bloc-niveau"] },
   { titre: "Aides à la conduite", texte: "Le niveau choisi les a déjà réglées ; ajustez ce que vous voulez.", blocs: ["bloc-aides"] },

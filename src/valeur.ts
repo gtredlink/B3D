@@ -81,6 +81,8 @@ export const ASSURANCES: Record<Assurance, { nom: string; dire: string; fixe: nu
   franchise: { nom: "Confort", dire: "Petite franchise, puis 5 % du reste. La moitié du remorquage est prise en charge.", fixe: 100, part: 0.006, reste: 0.05, prime: 0.004, remorquage: 0.5, rachat: 1 },
   tous: { nom: "Tous risques", dire: "Cotisation élevée, aucune franchise : réparation et remorquage entièrement pris en charge.", fixe: 0, part: 0, reste: 0, prime: 0.009, remorquage: 0, rachat: 0.7 },
 };
+/** Ce qui reste à charge : franchise (`fixe` + `part` de la valeur), puis `reste` du surplus. */
+export type Garantie = { fixe: number; part: number; reste: number };
 export const franchiseDe = (a: Assurance, prix: number) => Math.round((ASSURANCES[a].fixe + prix * ASSURANCES[a].part) / 10) * 10;
 
 export interface Facture {
@@ -99,13 +101,13 @@ export interface Facture {
 const SEUIL_EPAVE = 0.72;
 
 /** Facture détaillée, élément par élément (`pieces.ts`). `quoi` : barème du véhicule, ou son seul prix pour une voiture courante. */
-export function factureReparation(d: EtatDegats, quoi: Bareme | number, assurance: Assurance = "aucune"): Facture {
+export function factureReparation(d: EtatDegats, quoi: Bareme | number, assurance: Assurance | Garantie = "aucune"): Facture {
   const b = typeof quoi === "number" ? baremeDe("voiture", quoi) : quoi, prix = b.prix;
   let lignes = chiffrer(d, b);
   let total = lignes.reduce((s, l) => s + l.cout, 0);
   const epave = total > prix * SEUIL_EPAVE;
   if (epave) { total = Math.round((prix * 0.8) / 10) * 10; const main = Math.round((total * 0.35) / 10) * 10; lignes = [{ nom: "caisse et mécanique remplacées", cout: total, piece: total - main, main }]; }
-  const F = ASSURANCES[assurance], franchise = F.fixe + prix * F.part, tiers = Math.min(total, Math.round((d.tiers ?? 0) / 10) * 10), reste = total - tiers;
+  const F = typeof assurance === "string" ? ASSURANCES[assurance] : assurance, franchise = F.fixe + prix * F.part, tiers = Math.min(total, Math.round((d.tiers ?? 0) / 10) * 10), reste = total - tiers;
   const aPayer = Math.round((Math.min(reste, franchise) + Math.max(0, reste - franchise) * F.reste) / 10) * 10;
   return { total, aPayer, epave, lignes, ...(tiers ? { tiers } : {}) };
 }

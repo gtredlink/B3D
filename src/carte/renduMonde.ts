@@ -618,6 +618,8 @@ class LotCassable {
 
 /** Côté (m) des tuiles dans lesquelles sont découpés les grands maillages fixes. */
 const TUILE = 1500;
+/** L'horizon a très peu de triangles : en grandes tuiles, il coûte trois fois moins d'appels de dessin pour la même image. */
+const TUILE_HORIZON = 3000;
 
 /** `mergeGeometries` par paquets de vingt : le gros du coût est dans le nombre de morceaux. Libère les morceaux. */
 function* reunir(l: THREE.BufferGeometry[]): Etapes<THREE.BufferGeometry | null> {
@@ -664,7 +666,7 @@ function decouperEnTuiles(m: THREE.Mesh, cote = TUILE): THREE.Mesh[] {
     g.boundingBox = boite;
     g.boundingSphere = boite.getBoundingSphere(new THREE.Sphere());
     const t = new THREE.Mesh(g, m.material);
-    t.castShadow = m.castShadow; t.receiveShadow = m.receiveShadow; t.renderOrder = m.renderOrder;
+    t.name = m.name; t.castShadow = m.castShadow; t.receiveShadow = m.receiveShadow; t.renderOrder = m.renderOrder;
     return t;
   });
 }
@@ -1130,7 +1132,7 @@ export class DecorProcedural {
       if (!(m instanceof THREE.Mesh) || m instanceof THREE.InstancedMesh || m === this.eau) continue;
       const geo: THREE.BufferGeometry = m.geometry;
       if ((geo.getIndex() ?? geo.getAttribute("position")).count < 9000 || Array.isArray(m.material)) continue;
-      const tuiles = decouperEnTuiles(m, donnees.reel || donnees.explo ? 700 : TUILE);
+      const tuiles = decouperEnTuiles(m, donnees.reel || donnees.explo ? 700 : m.name === "horizon" ? TUILE_HORIZON : TUILE);
       if (tuiles.length < 2) { for (const t of tuiles) t.geometry.dispose(); continue; }
       this.groupe.remove(m); this.geometriesDispose.push(geo); this.groupe.add(...tuiles);
     }

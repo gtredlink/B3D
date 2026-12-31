@@ -4,6 +4,24 @@ Jeu de conduite moto et voiture en 3D dans le navigateur (TypeScript, Three.js, 
 
 Jouable en ligne : <https://gtredlink.github.io/b3d/>
 
+<table>
+  <tr>
+    <td width="33%"><a href="apercu/bord-de-mer.jpg"><img src="apercu/bord-de-mer.jpg" alt="Le front de mer de Port-Mimosa, au soleil couchant"></a><br><sub>Le front de mer de Port-Mimosa, au soleil couchant</sub></td>
+    <td width="33%"><a href="apercu/ville.jpg"><img src="apercu/ville.jpg" alt="Port-Azur la nuit, vitrines et fenêtres éclairées"></a><br><sub>Port-Azur la nuit, vitrines et fenêtres éclairées</sub></td>
+    <td width="33%"><a href="apercu/campagne.jpg"><img src="apercu/campagne.jpg" alt="À moto en campagne"></a><br><sub>À moto en campagne</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="apercu/montagne.jpg"><img src="apercu/montagne.jpg" alt="Un col enneigé, dans la circulation"></a><br><sub>Un col enneigé, dans la circulation</sub></td>
+    <td width="33%"><a href="apercu/circuit.jpg"><img src="apercu/circuit.jpg" alt="La Boucle de l'Eifel, au milieu des autres pilotes"></a><br><sub>La Boucle de l'Eifel, au milieu des autres pilotes</sub></td>
+    <td width="33%"><a href="apercu/accident.jpg"><img src="apercu/accident.jpg" alt="La tôle se plie, les pièces volent"></a><br><sub>La tôle se plie, les pièces volent</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="apercu/police.jpg"><img src="apercu/police.jpg" alt="Barrage de police après une longue fuite"></a><br><sub>Barrage de police après une longue fuite</sub></td>
+    <td width="33%"><a href="apercu/amende.jpg"><img src="apercu/amende.jpg" alt="Contrôle, amende et retrait de points"></a><br><sub>Contrôle, amende et retrait de points</sub></td>
+    <td width="33%"><a href="apercu/garage.jpg"><img src="apercu/garage.jpg" alt="Devis au garage BD, avec ou sans l'assurance"></a><br><sub>Devis au garage BD, avec ou sans l'assurance</sub></td>
+  </tr>
+</table>
+
 Un problème, une idée ? [Ouvrir ou consulter les signalements](https://github.com/gtredlink/B3D/issues). Depuis le jeu : onglet Aide, tout en bas.
 
 **À jouer de préférence sur PC avec une manette, ou sur Steam Deck** : les gaz, le frein et la direction s'y dosent bien mieux. Le clavier convient, et le téléphone dépanne très bien pour une balade.
@@ -25,10 +43,11 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Grande Île d'Azur** (24 × 24 km mer comprise, ~239 km² de terres, ~459 km de routes, 145 carrefours) : Port-Azur, circuit permanent, col alpin en lacets, canyon, spéciales gravier et pistes de terre ; autour, les terres de l'Est, le massif du Nord et l'île aux Mouettes, puis le Grand Sud (Belrive, étang, coteaux), les Salines, les Mesas, les Landes du Couchant (Montorage, Col des Vents) et le Bois-Noir (Col des Aiguilles). Trois autoroutes : l'A1 fait le tour de l'île d'origine, l'A2 boucle au sud, l'A3 relie l'ouest au sud.
 - **Arrêts de taxi habités** : gare, supermarché, plage et autres lieux ont leur décor, leurs voitures garées et leurs passants.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
-- **Boucle de l'Eifel** (bac à sable seulement) : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer. Trois départs : arrêté, lancé, ou « Tour touriste » depuis le parking (barrières, cônes, chrono du pont au portique sur 19,05 km, sortie vers le parking). Circulation en option, de légère à ultra dense, avec des pilotes prudents, réalistes, imprudents ou très imprudents.
+- **Boucle de l'Eifel** : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer. Trois départs : arrêté, lancé, ou « Tour touriste » depuis le parking (barrières, cônes, chrono du pont au portique sur 19,05 km, sortie vers le parking). Circulation en option, de légère à ultra dense, avec des pilotes prudents, réalistes, imprudents ou très imprudents.
+- **Journée au circuit**, en carrière : l'Eifel, le Vermandois ou le Tardenois avec son propre véhicule, depuis la grande carte. Assurance à la journée au choix, glissières et autres véhicules à payer après un accident, dépannage, plein, ateliers et outillage personnel au paddock.
 - **Karting des Trois Ormes** (bac à sable seulement) : 1,5 km en sens horaire, kart de location 14 ch prêté sur place, jusqu'à 12 autres karts réglables (nombre, allure, conduite) et courses de 3, 5 ou 10 tours.
-- **Circuit du Vermandois** (bac à sable seulement) : 2,4 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements ouverts en herbe, huit bacs à gravier à leur vraie place, paddock à dalles claires et bardages en damier ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), ligne de chrono juste après la sortie des stands, 3 secteurs et circulation de circuit réglable (personne par défaut).
-- **Circuit du Tardenois** (bac à sable seulement) : 3,3 km en sens horaire dans le sud de l'Aisne, relief vallonné (~30 m de dénivelé), dégagements ouverts en herbe, sans rail au bord de la piste, sept bacs à gravier posés loin des virages, haies, couloir des stands vert et blanc ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
+- **Circuit du Vermandois** : 2,4 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements ouverts en herbe, huit bacs à gravier à leur vraie place, paddock à dalles claires et bardages en damier ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), ligne de chrono juste après la sortie des stands, 3 secteurs et circulation de circuit réglable (personne par défaut).
+- **Circuit du Tardenois** : 3,3 km en sens horaire dans le sud de l'Aisne, relief vallonné (~30 m de dénivelé), dégagements ouverts en herbe, sans rail au bord de la piste, sept bacs à gravier posés loin des virages, haies, couloir des stands vert et blanc ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté). En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
 - **Bus et transport scolaire** : trois lignes publiques et une tournée scolaire (ramassage le matin, retour l'après-midi), bus urbain ou car prêté. On se range au quai, les portes s'ouvrent seules, on repart après la montée ; ponctualité et douceur sont primées, un arrêt manqué se passe d'un bouton. Les arrêts sont posés par règles (`src/lignesBus.ts`), jamais en coordonnées.
@@ -52,7 +71,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Bac à sable** : pièces et peintures offertes, accidents gratuits, sauvegarde séparée du mode carrière.
 - **Explorer un lieu réel** (bêta, bac à sable) : un lieu cherché par son nom, ses coordonnées ou sur une carte, et ses vraies routes (IGN et OpenStreetMap). Europe de l'Ouest, connexion nécessaire.
 - **Favoris** : une étoile sur chaque fiche de véhicule et un filtre ; la liste suit la sauvegarde en fichier.
-- **Épreuves**, dans la fenêtre des missions : vingt-deux, d'une à cinq minutes, en six catégories (contre la montre, terre et gravier, conduite douce, économie, lourdement chargé, sang-froid ; pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
+- **Épreuves**, dans la fenêtre des missions : vingt-neuf, d'une à quatorze minutes, en sept catégories (contre la montre, circuit, terre et gravier, conduite douce, économie, lourdement chargé, sang-froid ; pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
 - **Diagnostic** : onglet Aide, « Signaler un comportement étrange ». Il enregistre les 30 dernières minutes de conduite (commandes, position, pneus, aides, images par seconde), marque les instants voulus (F8, ou Vue + B) et les range dans un fichier à joindre à un [signalement](https://github.com/gtredlink/B3D/issues), que le jeu ouvre prérempli. Rien n'est envoyé tout seul, et un lieu réel exploré n'y figure ni par son nom ni par ses coordonnées. Lecture : `node outils/telemetrie.ts fichier [seconde]`.
 - **Sauvegarde** : automatique sur l'appareil ; onglet Partie du menu pour l'enregistrer dans un fichier et la reprendre ailleurs.
 

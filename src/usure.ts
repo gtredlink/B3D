@@ -1,6 +1,7 @@
 /** Carnet d'entretien : kilométrage, échéances de chaque organe et effets d'un entretien en retard. */
 import { type Creve, lireCreve } from "./crevaison.ts";
 import { type Cuve, lireCuve } from "./carburants.ts";
+import { type Couverture, estCouverture } from "./journeeCircuit.ts";
 import { borne } from "./physique/maths.ts";
 export type Organe = "revision" | "pneus" | "freins" | "suspension" | "transmission";
 export const ORGANES: Record<Organe, { nom: string; dire: string; voiture: number; moto: number; fixe: number; part: number }> = {
@@ -57,6 +58,7 @@ export interface Carnet {
   /** Carrosserie et mécanique abîmées, pas encore réparées (`degats.ts`) : recharger la page ou faire une épreuve n'y change rien. */
   abime?: unknown;
   /** Ces dégâts datent d'une fuite devant la police : aucune assurance ne les paie. */ fuite?: true;
+  /** Dégâts faits sur un circuit : seule l'assurance prise ce jour-là compte, pas celle de la route. */ piste?: Couverture;
   /** Mauvais carburant ou éthanol dans le réservoir (`carburants.ts`). */
   cuve?: Cuve;
   /** Usure ajoutée par les chocs, retirée quand on les répare (`usureChoc.ts`). */
@@ -99,6 +101,7 @@ export function lireCarnet(b: unknown, genre: "voiture" | "moto" = "voiture"): C
   // Ancienne partie : le moteur a l'âge du compteur.
   c.moteur = o.moteur === undefined ? Math.min(0.45, (0.6 * c.km) / (genre === "moto" ? 130_000 : 380_000)) : bon(o.moteur, 1);
   if (o.fuite !== true) delete o.fuite;
+  if (!estCouverture(o.piste)) delete o.piste;
   if (o.creve !== undefined) { o.creve = lireCreve(o.creve); if (!o.creve) delete o.creve; }
   if (o.degonfle !== undefined) o.degonfle = bon(o.degonfle, FUITE.max);
   if (o.cuve !== undefined) { o.cuve = lireCuve(o.cuve); if (!o.cuve) delete o.cuve; }

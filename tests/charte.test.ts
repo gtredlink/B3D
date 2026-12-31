@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import test, { afterEach } from "node:test";
-import { charte, cheminMiniature, definirCharte, reseau } from "../src/charte.ts";
+import { AppuisSecrets, charte, cheminMiniature, definirCharte, demanderCharte, reprendreCharte, reseau } from "../src/charte.ts";
 import { ENSEIGNES } from "../src/enseignes.ts";
 import { t } from "../src/langues.ts";
 import { COUCHES_ANCIEN_AD, HAUT_ANCIEN_AD } from "../src/logoAd.ts";
@@ -12,6 +12,11 @@ test("charte : BD par défaut, AD au choix, partout où le nom s'affiche", () =>
   assert.equal(charte(), "bd"); assert.equal(ENSEIGNES.ad.nom, "Garage BD"); assert.equal(ENSEIGNES.ad.devise, "C'est carré !"); assert.equal(t("Garages BD"), "Garages BD");
   definirCharte("ad"); assert.equal(ENSEIGNES.ad.nom, "Garage AD"); assert.equal(ENSEIGNES.ad.devise, "C'est sûr"); assert.equal(t("Tarif réseau BD : réparations −20 %"), "Tarif réseau AD : réparations −20 %"); assert.equal(reseau("ABDOS"), "ABDOS");
   definirCharte("n'importe quoi"); assert.equal(charte(), "bd");
+});
+test("charte : sept appuis rapprochés, puis BD de nouveau au lancement suivant", () => {
+  const a = new AppuisSecrets(); for (let i = 0; i < 6; i++) assert.ok(!a.appuyer(i * 300)); assert.ok(a.appuyer(1800)); const lent = new AppuisSecrets(); for (let i = 0; i < 20; i++) assert.ok(!lent.appuyer(i * 2000));
+  const m = new Map<string, string>(), s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  demanderCharte(s, "ad"); reprendreCharte(s); assert.equal(charte(), "ad"); reprendreCharte(s); assert.equal(charte(), "bd");
 });
 test("charte : aucun texte du jeu ne nomme AD en dur", () => {
   const voir = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(`${d}/${f}`).isDirectory() ? voir(`${d}/${f}`) : f.endsWith(".ts") ? [`${d}/${f}`] : []));

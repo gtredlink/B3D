@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
+import { CIRCUIT_CARRIERE, telechargerCarteReelle } from "../src/carte/mondeReel.ts";
+import { SuiviPiste, tempsPiste } from "../src/pisteEpreuve.ts";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { Guide } from "../src/itineraire.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
@@ -23,6 +26,7 @@ test("épreuves : lieux, véhicules et parcours existent, durée d'une à cinq m
   const M = MONDES_PRETS.find((m) => m.id === MONDE_SCENARIOS)!, c = construireCarteMonde(genererMonde(M.graine, M.id, M.nom), () => false), g = new Guide(c.routes);
   assert.equal(new Set(SCENARIOS.map((s) => s.id)).size, SCENARIOS.length);
   for (const s of SCENARIOS) {
+    if (s.piste) continue; // circuit : test suivant
     const f = (s.genre === "moto" ? MOTOS : VOITURES).find((x) => x.id === s.vehicule), a = lieu(c, s.de), b = s.vers ? lieu(c, s.vers) : null;
     assert.ok(f, `${s.id} : véhicule inconnu`); assert.ok(a && (!s.vers || b), `${s.id} : lieu inconnu`);
     assert.ok(Boolean(s.vers) !== Boolean(s.duree), `${s.id} : une arrivée ou une durée`);
@@ -32,6 +36,23 @@ test("épreuves : lieux, véhicules et parcours existent, durée d'une à cinq m
     const [x, y, z] = e.seuils; assert.ok(s.mesure === "temps" ? x > y && y > z : x < y && y < z, `${s.id} : paliers dans le désordre`);
     assert.ok(s.mesure !== "temps" || e.limite > x);
   }
+});
+
+test("épreuves de circuit : portions dans la piste, temps à la portée d'un conducteur, hors-piste compté double", async () => {
+  const L = SCENARIOS.filter((s) => s.piste); assert.ok(L.length >= 5); assert.ok(L.every((s) => s.categorie === "circuit" && s.piste!.monde === CIRCUIT_CARRIERE));
+  const carte = construireCarteMonde(await telechargerCarteReelle("public/cartes/eifel", async (f) => JSON.parse(fs.readFileSync(f, "utf8"))), () => false), c = carte.circuit!.points, tour = c.points.length * c.pas;
+  for (const s of L) {
+    const f = (s.genre === "moto" ? MOTOS : VOITURES).find((x) => x.id === s.vehicule); assert.ok(f, s.vehicule);
+    const p = s.piste!, t = tempsPiste(c, s.genre, f, p), e = new Epreuve(s, null, t), kmh = (p.longueur / t) * 3.6;
+    assert.ok(p.longueur > 2000 && p.longueur < tour, s.id); assert.ok(kmh > 90 && kmh < 190, `${s.id} : ${kmh.toFixed(0)} km/h`); assert.ok(e.seuils[0] > e.seuils[1] && e.seuils[1] > e.seuils[2] && e.limite > e.seuils[0]);
+    // Un véhicule qui suit la piste arrive ; couper annule.
+    const suivi = new SuiviPiste(c, p.de), au = (m: number) => c.points[Math.round((p.de + m) / c.pas) % c.points.length];
+    for (let m = 0; m < p.longueur + 5; m += 5) suivi.suivre(au(m).x, au(m).z);
+    assert.ok(suivi.fait >= p.longueur - 1 && !suivi.coupe && !suivi.hors, `${s.id} : ${suivi.fait}`);
+    const triche = new SuiviPiste(c, p.de), loin = au(p.longueur * 0.6); triche.suivre(loin.x, loin.z); assert.ok(triche.coupe);
+  }
+  const s = L[0], e = new Epreuve(s, null, 100); e.attente = 0; e.avancer(1, { ...releve, fait: 10, hors: true }); assert.equal(e.temps, 2); assert.ok(e.avancer(1, { ...releve, fait: s.piste!.longueur })); assert.equal(e.resultat!.medaille, 3);
+  const k = new Epreuve(s, null, 100); k.attente = 0; assert.ok(k.avancer(1, { ...releve, fait: 10, coupe: true })); assert.equal(k.resultat!.medaille, 0);
 });
 
 test("épreuve au temps : le chrono attend le départ, l'arrivée donne la médaille, trop tard ne donne rien", () => {

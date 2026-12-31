@@ -5,7 +5,7 @@ import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { obstaclesStation, ravitailler, type Station } from "../src/stations.ts";
+import { obstaclesStation, placeBoutique, placeTotem, ravitailler, type Station } from "../src/stations.ts";
 import { COUPE, VOITURES, voitureParId } from "../src/voitures.ts";
 
 const plat = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
@@ -108,4 +108,17 @@ test("turbo : la pression reste basse à allure stabilisée et monte à fond en 
     if (calme > (f.bus ? 1 : f.masse > 3600 ? 0.8 : f.id === "puce" || f.id === "tarn7_10a" || f.typeSon === "diesel" ? 0.5 : 0.25) || fond < 0.9) rates.push(`${f.id} : ${calme.toFixed(2)} à 90 km/h, ${fond.toFixed(2)} à fond`);
   }
   assert.deepEqual(rates, []);
+});
+
+test("station : totem des prix dégagé de l'auvent et de la chaussée, boutique hors de la voie", () => {
+  for (const bord of [-7.5, 7.5, -4.2, 4.2, undefined]) {
+    const s: Station = { id: "t", nom: "t", x: 0, z: 0, cap: 0, bord }, t = placeTotem(s), b = placeBoutique(s);
+    assert.ok(Math.abs(t.lo) > 5.4 + 0.9, "le totem est sous l'auvent ou contre un pilier");
+    assert.ok(Math.abs(t.la) - 0.75 > 1.6, "le totem gêne la voie d'arrêt");
+    if (bord === undefined) { assert.equal(b, null); continue; }
+    assert.ok(Math.abs(t.la) + 0.75 <= Math.abs(bord) + 0.01, "le totem mord sur la chaussée");
+    assert.equal(Math.sign(t.la), Math.sign(bord)); assert.equal(Math.sign(b!.la), -Math.sign(bord)); assert.ok(Math.abs(b!.la) - b!.dl > 4.5, "la boutique est sous l'auvent");
+    // Des deux sens de la route, aucun pilier entre l'œil du conducteur et le milieu du totem.
+    for (const lo of [-60, -30, 30, 60]) for (const la of [bord * 1.3, bord * 1.9]) for (const pl of [-4.2, 4.2]) for (const pa of [-3.1, 3.2]) { const k = (pl - lo) / (t.lo - lo); if (k > 0 && k < 1) assert.ok(Math.abs(la + (t.la - la) * k - pa) > 0.3, `pilier devant le totem (${bord}, ${lo}, ${la.toFixed(1)})`); }
+  }
 });

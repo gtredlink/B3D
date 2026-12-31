@@ -2,6 +2,19 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.66 (31 décembre 2026)
+
+- **Journée au circuit, en mode carrière** : l'Eifel, le Vermandois et le Tardenois s'ouvrent à votre propre véhicule, depuis la grande carte ou l'onglet Monde. Préparation, usure, carburant et dégâts vous suivent à l'aller comme au retour.
+- **Assurance à la journée**, au choix : aucune, responsabilité, ou tous dommages avec franchise. L'assurance de la route ne vaut pas sur un circuit. Glissières pliées et véhicules abîmés par votre faute arrivent sur une facture, réglée par vous ou par l'assurance.
+- **Paddock**, au parking et aux stands : plein ou recharge, plusieurs ateliers, pneus de piste, entretien avec les outils achetés pour chez soi, retour sur l'île.
+- **Dépannage de circuit** : remis sur la piste sans réparation, ou remorqué jusqu'aux stands, moins cher que sur la route.
+- **Stations-service redessinées** : totem des prix de 4,6 m, à l'entrée de l'aire et côté route, lisible dans les deux sens ; auvent à enseigne, boutique vitrée, trois couleurs selon la station, éclairage de nuit.
+- **Nouvelle carrière** : police, radars fixes et voitures-radars activés au départ, à retirer si vous le souhaitez. La somme tapée dans « Autre somme » vaut maintenant pour toutes les difficultés ; choisir une carte l'ignorait.
+- **Choix du véhicule** : un appui sur la photo de la moto ou de la voiture, dans le menu, ouvre aussi la liste des véhicules.
+- **Jours et factures, en mode carrière** : le jour en cours s'affiche à côté de l'argent. Tous les cinq jours, loyer, électricité, eau, téléphone et internet, assurance habitation sont prélevés, avec un rappel la veille ; le détail se lit chez vous. Un propriétaire ne paie plus de loyer, mais les factures de ses logements. Un compte trop bas laisse une relance au courrier. Dormir et les jours d'hôpital font avancer le calendrier, sans jamais faire tomber plus d'un mois à la fois.
+- **Six épreuves de circuit**, véhicule prêté : premiers virages en compacte, la Mine et la Cuvette en 600, la Côte aux Genêts en petit roadster, un fourgon chargé, la Grande Ligne Droite et le tour complet. Hors piste, le temps compte double.
+- Relief lointain dessiné en une dizaine de morceaux au lieu d'une trentaine, image identique.
+
 ## 0.1.65 (31 décembre 2026)
 
 - **Barrages de police** : après cinq minutes de fuite, des voitures de police vides ferment la route plus loin, sur chaque chemin possible. Elles ont leur vraie masse : les percuter les pousse et abîme beaucoup votre véhicule. La circulation s'arrête derrière.
@@ -20,7 +33,7 @@ Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit ch
 - **Départ d'une carrière** : police et radars se choisissent dès le deuxième écran, avec « Ni radars ni police », puis un avertisseur de dangers et de radars est proposé ; leurs curseurs n'apparaissent que s'ils sont activés.
 - **Rétroviseurs plus légers** : ils montrent l'essentiel, sans ombres, moins loin et à une cadence limitée. Images par seconde, définition, et distance du décor, des véhicules, des arbres et des piétons se règlent sous « Régler les rétroviseurs ».
 - Voitures-radars, à activer ou couper dans l'onglet Partie et au départ d'une carrière : une voiture ordinaire, conduite par un civil, mesure en roulant ceux qui la croisent et ceux qui la doublent. Deux boîtiers la trahissent, sur le tableau de bord et sur la plage arrière. Pas de flash : l'avis arrive par courrier.
-- Le premier réseau de garages s'appelle désormais BD (Bielles & Distribution), « BD, c'est carré ! » : façades, totems, fourgons, carte et devis à ses couleurs, et l'ancien badge bleu sur les plus vieux garages et la fourgonnette. Le choix « Charte garage » est en bas de la colonne Image, après les rétroviseurs.
+- Le premier réseau de garages s'appelle désormais BD (Bielles & Distribution), « BD, c'est carré ! » : façades, totems, fourgons, carte et devis à ses couleurs, et l'ancien badge bleu sur les plus vieux garages et la fourgonnette.
 - Rétroviseur virtuel réduit d'environ un tiers, en portrait comme en paysage.
 
 ## 0.1.63 (31 décembre 2026)

@@ -43,26 +43,44 @@ export const RANGS = ["Nouveau venu", "Conducteur connu", "Valeur sûre", "Colle
 export const rangDe = (faits: readonly string[]): string => { const n = OBJECTIFS.filter((o) => faits.includes(o.id)).length; return RANGS[n >= OBJECTIFS.length ? 5 : Math.min(4, Math.floor((n * 5) / OBJECTIFS.length))]; };
 
 /** Ce que la partie garde. `faits` : objectifs déjà payés ; `maisons` : identifiant et prix payé. */
-export interface Carriere { faits: string[]; missions: number; maisons: { id: string; paye: number; /** Pont, fosse. */ equipe?: string[] }[]; /** Bonus ramassés. */ bonus: string[]; /** Outils portables. */ outils: string[]; /** Main-d'œuvre économisée, €. */ economie: number; /** Locataire : secondes roulées depuis le dernier loyer. Absent : propriétaire, ou partie d'avant le bail. */ bail?: number }
+export interface Carriere { faits: string[]; missions: number; maisons: { id: string; paye: number; /** Pont, fosse. */ equipe?: string[] }[]; /** Bonus ramassés. */ bonus: string[]; /** Outils portables. */ outils: string[]; /** Main-d'œuvre économisée, €. */ economie: number; /** Jours passés sur l'île, et jour du dernier prélèvement. */ jours: number; releve: number; /** Présent : locataire. Absent : propriétaire, ou partie d'avant le bail. */ bail?: number }
 /** Véhicules qu'on peut garer chez soi, par sorte de logement (début de son identifiant) ; plusieurs logements s'ajoutent. */
 export const PLACES: Record<string, number> = { appart: 2, bourg: 3, neuve: 4, chalet: 4, mas: 6, villa: 8, bastide: 12, chateau: 20 };
 export const placesLogement = (id: string) => PLACES[id.split(":")[0]] ?? 2;
 /** Places du locataire : l'appartement loué n'a qu'un stationnement, le second vient avec l'achat. */
 export const PLACES_LOCATAIRE = 1;
 export const placesDe = (c: Pick<Carriere, "maisons">) => (c.maisons.length ? c.maisons.reduce((n, m) => n + placesLogement(m.id), 0) : PLACES_LOCATAIRE);
-/** Loyer d'un deux-pièces de 44 m² sur la Côte d'Azur, charges comprises (22,7 €/m² relevés fin 2026), dû toutes les 90 minutes de conduite : un mois de jeu. */
-export const LOYER = 1000, MOIS = 90 * 60, PREAVIS = 10 * 60;
-/** Fait courir le bail de `dt` secondes de conduite : rien, rappel avant l'échéance, ou loyer dû. */
-export function courirBail(c: Carriere, dt: number): "rappel" | "du" | null {
-  if (c.bail === undefined) return null; const avant = c.bail; c.bail += dt;
-  if (c.bail >= MOIS) { c.bail = 0; return "du"; } return avant < MOIS - PREAVIS && c.bail >= MOIS - PREAVIS ? "rappel" : null;
+/** Loyer d'un deux-pièces de 44 m² sur la Côte d'Azur (22,7 €/m² relevés fin 2026), et durée d'un mois de jeu, en jours de l'île. */
+export const LOYER = 1000, MOIS = 5;
+export interface Facture { nom: string; montant: number }
+/**
+ * Factures d'un mois par sorte de logement : électricité, eau, assurance (€). Deux-pièces : 731 € d'électricité par an sans chauffage électrique, 254 € d'eau pour une personne,
+ * 144 € d'assurance (comparateurs, 2026). Au-dessus : estimations selon la surface, le jardin et la piscine.
+ */
+const FACTURES: Record<string, readonly [number, number, number]> = { appart: [61, 21, 12], bourg: [95, 38, 18], neuve: [110, 45, 22], chalet: [140, 45, 28], mas: [170, 60, 35], villa: [260, 110, 55], bastide: [380, 160, 90], chateau: [900, 250, 240] };
+/** Internet et mobile, un seul abonnement par joueur : 36,90 € et 14,30 € hors taxes (Arcep, 2025). */
+export const TELEPHONE = 61;
+/** Ce que coûte le prochain mois ; vide sans logement. */
+export function facturesDuMois(c: Pick<Carriere, "maisons" | "bail">): Facture[] {
+  const chez = c.maisons.length ? c.maisons.map((m) => m.id.split(":")[0]) : c.bail !== undefined ? ["appart"] : []; if (!chez.length) return [];
+  const somme = (k: 0 | 1 | 2) => chez.reduce((t, s) => t + (FACTURES[s] ?? FACTURES.appart)[k], 0);
+  return [...(c.maisons.length ? [] : [{ nom: "Loyer", montant: LOYER }]), { nom: "Électricité", montant: somme(0) }, { nom: "Eau", montant: somme(1) }, { nom: "Téléphone et internet", montant: TELEPHONE }, { nom: "Assurance habitation", montant: somme(2) }];
 }
-export const carriereNeuve = (): Carriere => ({ faits: [], missions: 0, maisons: [], bonus: [], outils: [], economie: 0 });
+export const totalFactures = (l: readonly Facture[]) => l.reduce((t, f) => t + f.montant, 0);
+/** Jours avant le prochain prélèvement. */
+export const joursAvantFactures = (c: Pick<Carriere, "jours" | "releve">) => Math.max(1, MOIS - (c.jours - c.releve));
+/** `n` jours passent. Un long séjour à l'hôpital ne fait tomber qu'un seul mois ; sans logement, rien ne court. */
+export function passerJours(c: Carriere, n: number): "rappel" | "du" | null {
+  c.jours += n; if (!facturesDuMois(c).length) { c.releve = c.jours; return null; }
+  if (c.jours - c.releve >= MOIS) { c.releve = c.jours; return "du"; } return c.jours - c.releve === MOIS - 1 ? "rappel" : null;
+}
+export const carriereNeuve = (): Carriere => ({ faits: [], missions: 0, maisons: [], bonus: [], outils: [], economie: 0, jours: 0, releve: 0 });
 export function lireCarriere(x: unknown): Carriere {
   const o = (x && typeof x === "object" ? x : {}) as Partial<Carriere>, n = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0), vus = new Set<string>();
   const textes = (l: unknown) => [...new Set((Array.isArray(l) ? l : []).filter((f): f is string => typeof f === "string" && f.length < 40))].slice(0, 100);
   const maisons = (Array.isArray(o.maisons) ? o.maisons : []).slice(0, 40).flatMap((m) => (m && typeof m.id === "string" && m.id.length < 60 && !vus.has(m.id) && vus.add(m.id) ? [{ id: m.id, paye: n(m.paye, 1e7), ...(textes(m.equipe).length ? { equipe: textes(m.equipe) } : {}) }] : []));
-  return { faits: textes(o.faits), missions: n(o.missions, 1e6), maisons, bonus: textes(o.bonus), outils: textes(o.outils), economie: n(o.economie, 1e8), ...(typeof o.bail === "number" && !maisons.length ? { bail: n(o.bail, MOIS) } : {}) };
+  const jours = n(o.jours, 1e6);
+  return { faits: textes(o.faits), missions: n(o.missions, 1e6), maisons, bonus: textes(o.bonus), outils: textes(o.outils), economie: n(o.economie, 1e8), jours, releve: Math.max(jours - MOIS + 1, Math.min(jours, n(o.releve, 1e6))), ...(typeof o.bail === "number" && !maisons.length ? { bail: 0 } : {}) };
 }
 /** Note les objectifs qui viennent d'être atteints et les rend. */
 export function atteindre(c: Carriere, b: Bilan): Objectif[] { const l = OBJECTIFS.filter((o) => !c.faits.includes(o.id) && o.compte(b) >= o.cible); c.faits.push(...l.map((o) => o.id)); return l; }
