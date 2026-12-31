@@ -2,6 +2,7 @@
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
  */
+import { lireAbonnements } from "./abonnements.ts";
 import { type Lettre, lireCourrier } from "./courrier.ts";
 import { type Carriere, carriereNeuve, lireCarriere, placesDe } from "./carriere.ts";
 import { lirePermis, type Permis, permisNeuf } from "./permis.ts";
@@ -433,6 +434,8 @@ interface EtatGarageStocke {
   permis?: Permis;
   /** Contraventions reçues ou en route (`courrier.ts`). */
   courrier?: Lettre[];
+  /** Avis d'une poursuite ou d'un accident de circuit encore ouverts quand la page se ferme : repris au lancement suivant, effacés si le joueur revient. */
+  suspens?: Lettre[];
   /** Objectifs atteints, missions terminées et maisons (`carriere.ts`). */
   carriere?: Carriere;
 }
@@ -484,12 +487,12 @@ export class GestionnaireGarage {
       if (!brut) return;
       const p = JSON.parse(brut) as Partial<EtatGarageStocke>;
       if (!p || typeof p !== "object") return;
-      Object.assign(this.etat, p, { credits: CREDITS_DEPART, depart: undefined, preparations: {}, police: undefined, permis: undefined, carnets: undefined, annonces: undefined, courrier: undefined, carriere: undefined });
+      Object.assign(this.etat, p, { credits: CREDITS_DEPART, depart: undefined, preparations: {}, police: undefined, permis: undefined, carnets: undefined, annonces: undefined, courrier: undefined, suspens: undefined, carriere: undefined });
       if (typeof p.credits === "number" && Number.isFinite(p.credits)) this.etat.credits = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.round(p.credits)));
       if (typeof p.depart === "number" && Number.isFinite(p.depart)) this.etat.depart = Math.max(0, Math.min(CREDITS_MAX, Math.round(p.depart)));
       this.etat.possedes = Array.isArray(p.possedes) ? p.possedes.filter((c): c is string => typeof c === "string") : undefined;
-      if (p.carriere) this.etat.carriere = lireCarriere(p.carriere);
-      if (p.courrier) this.etat.courrier = lireCourrier(p.courrier);
+      if (p.carriere) { const c = this.etat.carriere = lireCarriere(p.carriere), a = lireAbonnements(p.carriere.abos, c.jours); if (a.length) c.abos = a; }
+      if (p.courrier || p.suspens) this.etat.courrier = [...lireCourrier(p.courrier), ...lireCourrier(p.suspens)];
       if (p.permis) this.etat.permis = lirePermis(p.permis);
       if (p.police) this.etat.police = lirePolice(p.police);
       if (p.annonces && typeof p.annonces === "object") this.etat.annonces = Object.fromEntries(Object.entries(p.annonces).flatMap(([k, a]) => { const l = lireAnnonce(a); return l ? [[k, l]] : []; }));
@@ -520,6 +523,8 @@ export class GestionnaireGarage {
   /** Formule reprise d'une partie d'avant les contrats. */
   formuleInitiale: Assurance = "franchise";
   get permis(): Permis { return (this.etat.permis ??= permisNeuf()); }
+  /** Note ce qui serait dû si la page ne revenait pas ; une liste vide efface la note. */
+  suspendre(l: Lettre[]) { if (this.illimite || (!l.length && !this.etat.suspens)) return; this.etat.suspens = l.length ? l : undefined; this.sauver(); }
   get courrier(): Lettre[] { return (this.etat.courrier ??= []); }
   get carriere(): Carriere { return (this.etat.carriere ??= carriereNeuve()); }
   /** Achète une maison ; refusé au bac à sable, où rien ne se gagne. */

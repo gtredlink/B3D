@@ -4,7 +4,7 @@
  * Aucun nom de route ici : les grosses stations d'autoroute reçoivent des bornes à côté des pompes, puis chaque réseau comble les vides de la carte.
  * Les bornes des parkings (supermarchés, hôtels, ports…) viennent du décor des lieux : `bornesDesFonds`, `fondLieux.ts`.
  */
-import { type Borne, LARGEUR_PLACE, type Place as Case, type Reseau, RESEAUX } from "../recharge.ts";
+import { type Borne, LARGEUR_PLACE, type Place as Case, puissanceSite, type Reseau, RESEAUX } from "../recharge.ts";
 import { type Chantier, type Gabarit, lieuDe, outiller, type Place, villeDepart } from "./implantations.ts";
 import type { TronconRoute } from "./types.ts";
 
@@ -29,7 +29,7 @@ function rangee(r: TronconRoute, i: number, cote: 1 | -1, n: number, dec = 0): C
   const p = r.points[i], e = (r.largeur / 2 + VOIE + 2.5) * cote, ox = -p.tz * cote, oz = p.tx * cote, cap = Math.atan2(ox, -oz);
   return Array.from({ length: n }, (_, k) => { const lo = (k - (n - 1) / 2) * LARGEUR_PLACE + dec; return { x: p.x + p.tx * lo - p.tz * e, z: p.z + p.tz * lo + p.tx * e, cap }; });
 }
-const borneDe = ([reseau, id, nom, , i, cote, n, station]: PoseBorne, r: TronconRoute): Borne => { const places = rangee(r, i, cote, n); return { id, nom, reseau, ...places[0], places, ecart: ecartDe(id), ...(station ? { station } : {}) }; };
+const borneDe = ([reseau, id, nom, , i, cote, n, station]: PoseBorne, r: TronconRoute): Borne => { const places = rangee(r, i, cote, n); return { id, nom, reseau, ...puissanceSite(reseau, id, { aire: Boolean(station) }), ...places[0], places, ecart: ecartDe(id), ...(station ? { station } : {}) }; };
 /** Ouvre l'aire d'un site : chaussée élargie, arbres retirés. */
 function ouvrir(c: Chantier, r: TronconRoute, i: number, cote: 1 | -1) {
   const pas = r.points[r.points.length - 1].s / (r.points.length - 1), m = rangee(r, i, cote, 1)[0]; if (!c.occupe.has(r.id)) c.occupe.set(r.id, new Uint8Array(r.points.length));

@@ -20,7 +20,7 @@ import { MONDES_PRETS } from "./carte/mondeProcedural.ts";
 import { type ModeleGare, tirerVehicule, type VehiculeGare } from "./gares.ts";
 import { FONDS_POSES } from "./carte/fondsPoses.ts";
 import { ecartDe } from "./carte/bornes.ts";
-import { type Borne, obstaclesBorne, type Reseau, RESEAUX } from "./recharge.ts";
+import { type Borne, obstaclesBorne, puissanceSite, type Reseau, RESEAUX } from "./recharge.ts";
 
 /** Rectangle du plan : u0, u1, w0, w1. */
 export type Rect = readonly [number, number, number, number];
@@ -284,7 +284,7 @@ export function borneFond(f: Fond): Borne | null {
   }
   if (!choix.length) return null;
   const places = choix.map(({ u, w, bout }) => ({ ...pointFond(f, u, w), cap: capFond(f, bout > 0 ? 0 : 180) })), id = `bor-${f.l.id}`;
-  return { id, nom: `${RESEAUX[R[0]].nom} ${f.l.nom}`, reseau: R[0], ...places[0], places, ecart: ecartDe(id) };
+  return { id, nom: `${RESEAUX[R[0]].nom} ${f.l.nom}`, reseau: R[0], ...puissanceSite(R[0], id, { genre: g }), ...places[0], places, ecart: ecartDe(id) };
 }
 
 export function obstaclesFond(f: Fond): Obstacle[] {

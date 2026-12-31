@@ -709,6 +709,8 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 
 /* Ordinateur et Steam Deck : la barre d'options seule, sans pédales ni direction. */
 #tactile.bureau .tactile-gauche, #tactile.bureau .tactile-droite, #tactile.bureau #btn-pivoter { display: none; }
+/* Carrière sans mission en cours : ombre et non bordure, pour ne rien déplacer. */
+.sans-mission .tactile-haut button[data-act="livraisons"] { border-color: #ff3b30; box-shadow: 0 0 0 2px #ff3b30; }
 #tactile.bureau .tactile-haut button { cursor: pointer; }
 #tactile.bureau .tactile-haut button:hover { background: rgba(48, 60, 88, 0.92); }
 
@@ -1024,6 +1026,7 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 /* Recharge en cours : réseau, puissance, niveau et temps restant ; placée par releverSurimpression (main.ts). */
 #charge { position: fixed; z-index: 6; display: grid; gap: 5px; width: min(290px, calc(100vw - 24px)); padding: .5rem .8rem .55rem; border-radius: 12px; background: rgba(18, 22, 32, 0.88); color: var(--papier); pointer-events: none; font-variant-numeric: tabular-nums; }
 #charge[hidden] { display: none; }
+#ch-abos { pointer-events: auto; justify-self: start; padding: .3rem .7rem; font: inherit; font-size: .8rem; font-weight: 700; color: #fff; background: rgba(255, 255, 255, .14); border: 0; border-radius: 8px; cursor: pointer; } #ch-abos[hidden] { display: none; }
 #charge strong { font-size: .84rem; } #ch-valeur { font-size: 1.05rem; font-weight: 700; } #ch-suite { font-size: .8rem; color: #c3cedb; }
 #charge i { position: relative; display: block; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .16); overflow: hidden; }
 #charge i b { display: block; height: 100%; width: 0; border-radius: 5px; background: #45d39b; } #charge i em { position: absolute; top: 0; bottom: 0; left: 80%; width: 2px; background: #fff; opacity: .7; }

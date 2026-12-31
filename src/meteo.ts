@@ -48,12 +48,12 @@ export class Meteo {
 
 /**
  * Ce qu'on voit et ce que la route offre, de 0 à 1 : nuages, gouttes et eau au sol. Chacun suit la météo à son rythme :
- * le ciel se couvre, les gouttes viennent, la chaussée se mouille en une minute, puis sèche bien après la dernière goutte.
+ * le ciel se couvre, les gouttes viennent, la chaussée se mouille en une minute, puis sèche en une minute et demie après la dernière goutte : on roule plus vite qu'une journée ne passe.
  */
 export class Temps {
   ciel = 0; pluie = 0; sol = 0;
   /** Secondes pour aller de 0 à 1, puis de 1 à 0. */
-  static readonly DUREES = { ciel: [110, 100], pluie: [50, 40], sol: [70, 240] } as const;
+  static readonly DUREES = { ciel: [110, 100], pluie: [50, 40], sol: [70, 100] } as const;
   /** `vite` : changement demandé par le joueur, qui n'attend pas deux minutes. */
   pas(dt: number, ciel: number, pluie: number, vite = false) {
     const D = Temps.DUREES, k = vite ? 12 : 1, vers = (x: number, but: number, [monte, descend]: readonly [number, number]) => (but > x ? Math.min(but, x + (dt * k) / monte) : Math.max(but, x - (dt * k) / descend));

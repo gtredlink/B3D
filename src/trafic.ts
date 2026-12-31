@@ -70,12 +70,14 @@ const VMAX_ROUTE = TYPES.map((g) => (g.velo ? 7 : g.lourd ? 25 : g.modele === "c
 const SPORT = TYPES.map((g) => (g.lourd || g.velo ? 0 : Math.max(0, Math.min(1, (g.accel - 1.7) / 1.1))));
 /** Traînée et roulement, m/s² à l'allure `v`. */
 const resistance = (g: Gabarit, v: number) => (0.6 * (g.deux ? 0.6 : g.lourd ? 0.62 * g.l * g.h : 0.32 * g.l * g.h) * v * v) / g.m + 0.1;
+/** Un camion roule à vide ou plein : de 6,4 à 11,9 t selon l'usager (`douceur`, tirée au hasard entre 0,8 et 1,25). */
+export const chargeUsager = (type: number, douceur: number) => (TYPES[type].modele === "porteur" ? 0.75 + 0.65 * borne((douceur - 0.8) / 0.45, 0, 1) : 1);
 /**
  * Accélération dont un usager dispose, m/s² : son véhicule d'abord (puissance, masse, air, pente), son pied ensuite. `douceur` autour de 1 :
  * un conducteur ordinaire n'emploie que la moitié de la puissance sur le plat, un pressé les trois quarts, un poids lourd presque tout.
  */
-export function pousse(type: number, v: number, douceur: number, pente: number): number {
-  const g = TYPES[type], plein = (0.85 * g.puissance) / (g.m * Math.max(v, 3)), pied = g.lourd ? 0.9 : borne(0.5 * douceur ** 1.7, 0.28, 0.95), perte = resistance(g, v) + G * Math.max(-0.05, pente);
+export function pousse(type: number, v: number, douceur: number, pente: number, charge = 1): number {
+  const g = TYPES[type], plein = (0.85 * g.puissance) / (g.m * charge * Math.max(v, 3)), pied = g.lourd ? 0.9 : borne(0.5 * douceur ** 1.7, 0.28, 0.95), perte = resistance(g, v) + G * Math.max(-0.05, pente);
   // En côte, on appuie davantage : le véhicule reste la limite, pas le pied.
   return Math.min(Math.max(plein * pied, Math.min(plein * 0.9, perte + 0.35 * douceur)), plein) - perte;
 }
@@ -728,6 +730,7 @@ export class TraficReseau {
         allure: g.lourd ? 0.9 + this.alea() * 0.08 : 0.84 + this.alea() * 0.28, intervalle: 1 + this.alea() * 1.1, douceur: 0.8 + this.alea() * 0.45,
       });
     }
+    this.usagers.forEach((o, i) => { const k = chargeUsager(o.type, this.etats[i].douceur); o.m *= k; o.I *= k; });
     for (let i = 0; i < nombre; i++) this.repositionner(i, xJ, zJ);
   }
 
@@ -1595,7 +1598,7 @@ export class TraficReseau {
       if (Math.abs(la) < bande || Math.abs(la + va * t) < bande || la * (la + va * t) < 0) arret = Math.min(arret, Math.max(0, lo - 2));
     }
     if (arret < portee) frein = Math.max(frein, (Math.max(0, o.vit * 0.5 + (o.vit * o.vit) / (2 * Math.sqrt(amax * confort)) + 0.6) / Math.max(0.3, arret + 0.4)) ** 2);
-    let acc = Math.min(amax * (1 - (o.vit / Math.max(0.5, v0)) ** 4 - frein), pousse(o.type, o.vit, st.douceur, st.engage ? 0 : this.pente(o, st)));
+    let acc = Math.min(amax * (1 - (o.vit / Math.max(0.5, v0)) ** 4 - frein), pousse(o.type, o.vit, st.douceur, st.engage ? 0 : this.pente(o, st), o.m / TYPES[o.type].m));
     if (o.vit > v0) acc = Math.max(acc, frein > 0.3 ? -8 : -2.4); // lever le pied n'est pas piler
     st.acc = borne(acc, TYPES[o.type].lourd ? -5.5 : -7.5, amax);
     if (st.geste?.frein) st.acc = Math.max(-7.5, Math.min(st.acc, -st.geste.frein));

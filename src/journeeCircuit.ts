@@ -50,10 +50,12 @@ export class AccidentPiste {
   /** Dégâts d'un autre véhicule, déjà réduits à la part du joueur ; les chocs suivants du même accident ne s'ajoutent pas. */
   autrui(qui: unknown, cout: number) { if (cout <= 0) return; this.t = 0; this.autres.set(qui, Math.max(this.autres.get(qui) ?? 0, cout)); }
   oublier() { this.elements.clear(); this.autres.clear(); this.t = 0; }
+  /** Facture de l'accident en cours, sans le clore. */
+  apercu(c: Couverture): FactureCircuit | null { return this.ouvert ? facturer(this.elements.size, [...this.autres.values()].reduce((a, b) => a + b, 0), c) : null; }
   /** Rend la facture quand l'accident est clos. */
   suivre(dt: number, c: Couverture): FactureCircuit | null {
     if (!this.ouvert || (this.t += dt) < CLOTURE) return null;
-    const f = facturer(this.elements.size, [...this.autres.values()].reduce((a, b) => a + b, 0), c); this.oublier(); return f;
+    const f = this.apercu(c); this.oublier(); return f;
   }
 }
 export function facturer(elements: number, autrui: number, c: Couverture): FactureCircuit {

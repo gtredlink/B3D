@@ -1,3 +1,4 @@
+import { actualiserPannes } from "./modeleBorne.ts";
 import { descendre, monter, placer as placerZone, type Zone } from "./agencement.ts";
 import { AIDE, BOUTON_ECRAN } from "./aide.ts";
 import { regrouper } from "./familles.ts";
@@ -61,6 +62,7 @@ import { cibleEco, reliefDe } from "./eco.ts";
 import { BONUS_ECO, consoEco, type DefiEco, emportVehicule, estTaxi, GestionnaireLivraisons, peutEmbarquer, type MissionLivraison } from "./livraisons.ts";
 import { lirePluie, Meteo, Temps, tenueHumide, viseeMeteo } from "./meteo.ts";
 import { coutAutrui, juger, SUITE_ACCIDENT, type Temoignage, type Verdict } from "./responsabilite.ts";
+import { enCours, FORMULES, formuleDe, inutile, renouveler, resilier, souscrire, tarifAbonne } from "./abonnements.ts";
 import { avancerPolice, choisirFormule, cotisation, declarer, estAssure, JOURNEE, siDeclare, texteCoef } from "./assurance.ts";
 import { ASSURANCES, BASCULES_PERSO, BORNES_PERSO, DIFFICULTES, lirePerso, reglerPerso, aPrelever, baremePour, CHOC_GRAVE, coutHopital, coutRemorquage, coutSurPlace, factureReparation, franchiseDe, grosDegats, horsService, joursHopital, JERRICAN, SUR_PLACE, majorationNuit, partTiers, prixRemplacement, prixReprise, prixVehicule, type Assurance, type Difficulte } from "./valeur.ts";
 import { aideRefusCapteur, ICONE_MISSIONS, zoneDesPouces } from "./mobile.ts";
@@ -143,7 +145,7 @@ import { acceptes, ancien, APRES_VIDANGE, CARBURANTS, type Carburant, conseille,
 import type { Station } from "./stations.ts";
 import { DIRE_CUVE, elecsDe, direVoyant, NOMS_VOYANTS, panneFranche, VOYANTS_ROUGES, Pannes, relancer, userSursis, presser, SANS_ENNUI, vieillir, type Voyant, voyantsDe } from "./pannes.ts";
 import { irreparable, pertePossible, reglerPerte } from "./epave.ts";
-import { AccidentPiste, ATELIERS_PADDOCK, type Couverture, COUVERTURES, DEPANNAGE_CIRCUIT, franchiseCircuit, garantieCircuit, LISTE_COUVERTURES, PLEIN_PADDOCK, prixCouverture } from "./journeeCircuit.ts";
+import { AccidentPiste, ATELIERS_PADDOCK, type Couverture, COUVERTURES, DEPANNAGE_CIRCUIT, type FactureCircuit, franchiseCircuit, garantieCircuit, LISTE_COUVERTURES, PLEIN_PADDOCK, prixCouverture } from "./journeeCircuit.ts";
 import { creerVueEpave } from "./vueEpave.ts";
 import { Alerte, exigible, situation } from "./faillite.ts";
 import { garageDirect, parDistance, pointArrivee, texteDistance, type Destination } from "./acces.ts";
@@ -174,7 +176,7 @@ import { photographier } from "./vignette.ts";
 import { Son } from "./son.ts";
 import { matiereObstacle, type MatiereChoc } from "./audio/froissement.ts";
 import { PRIX_ENERGIE, ravitailler } from "./stations.ts";
-import { aPrise, aReservoir, charger, dureeCharge, type EtatCharge, GRACE, niveauDe, pointProche, pointsEnergie, RESEAUX, tarif } from "./recharge.ts";
+import { acceleration, aPrise, aReservoir, type Borne, charger, dureeCharge, type EtatCharge, GRACE, niveauDe, plafond, pointProche, pointsEnergie, RESEAUX, tarif, enPanne, horsService as borneEnPanne, trancheDe } from "./recharge.ts";
 import { contrainte, programmeDe } from "./programmes.ts";
 import { heurterBordure, nomRoue, roueAPlat, SuiviPneus } from "./crevaison.ts";
 import { souffleMoteur, SuiviMoteur } from "./surregime.ts";
@@ -752,10 +754,19 @@ function imputerChoc(o: Usager | undefined, vn: number, ajout: number) {
 function compterTiers(ajout: number) { const d = degatsActifs(); if (ajout > 0) d.tiers = (d.tiers ?? 0) + ajout * (1 - accident!.part); coutVu = coutDegats(); totalVu = d.total; }
 /** Glissade d'une moto couchée, tonneau, pièce qui lâche : ce qui s'abîme dans la foulée appartient au même accident. */
 let coutVu = 0, totalVu = 0;
+const noteCircuit = (f: FactureCircuit) => { const k = DIFFICULTES[difficulte].casse; return { total: Math.round(f.total * k), du: Math.round(f.aPayer * k), quoi: [f.metres ? `${f.metres} m de glissière` : "", f.autrui ? "dégâts à un autre véhicule" : ""].filter(Boolean).join(", ") }; };
+/** Page cachée ou fermée en pleine poursuite, ou juste après un accident de circuit : recharger n'efface rien. L'amende arrive au tarif normal, le jeu a pu être fermé par le téléphone. */
+function mettreEnSuspens() {
+  if (garageStore.illimite || partieRemplacee) return; const l: Lettre[] = [];
+  if (police.patrouille.engagee) { const b = bilanPolice(), n = coutPolice(); if (b.amende || b.points) l.push(nouvelleLettre(b.refus ? "Refus d'obtempérer" : "Contrôle de police", lieuActuel(), b.amende, b.points, b.grave)); if (n) l.push(degatsPolice(n)); }
+  const f = sejour && accidentPayant() ? accidentPiste.apercu(sejour.couverture) : null; if (f) { const { total, du, quoi } = noteCircuit(f); if (total >= 10 && du) l.push(factureCircuit(du, quoi)); }
+  garageStore.suspendre(l);
+}
+function leverSuspens() { if (!partieRemplacee) garageStore.suspendre([]); }
 /** Accident terminé sur circuit : glissières pliées et torts envers les autres pilotes, sur une seule facture. */
 function reclamerCircuit(dt: number) {
   if (!sejour) return; const f = accidentPiste.suivre(dt, sejour.couverture); if (!f || !accidentPayant()) return;
-  const k = DIFFICULTES[difficulte].casse, total = Math.round(f.total * k), du = Math.round(f.aPayer * k), quoi = [f.metres ? `${f.metres} m de glissière` : "", f.autrui ? "dégâts à un autre véhicule" : ""].filter(Boolean).join(", "); if (total < 10) return;
+  const { total, du, quoi } = noteCircuit(f); if (total < 10) return;
   if (du) { garageStore.courrier.push(factureCircuit(du, quoi)); garageStore.garderPermis(); }
   dire(du ? `Facture du circuit : ${euros(du)} (${quoi}), à régler par courrier` : `Frais de circuit : ${euros(total)} (${quoi}), payés par votre assurance`, 7);
 }
@@ -1087,6 +1098,7 @@ let enRavitaillement = false, litresPlein = 0, kWhPlein = 0, coutPlein = 0, mess
 const quantitePlein = () => { const n = (x: number) => x.toFixed(1).replace(".", ","); return v.electrique ? `${n(litresPlein)} kWh` : [litresPlein > 0.1 && `${n(litresPlein)} L`, kWhPlein > 0.05 && `${n(kWhPlein)} kWh`].filter(Boolean).join(", "); };
 let teleporterDepuisCarte: ((cx: number, cy: number) => { x: number; z: number }) | null = null;
 
+const virgule2 = (x: number) => x.toFixed(2).replace(".", ",");
 const euros = (x: number) => `${x.toLocaleString("fr-FR")} €`;
 
 /** Remet la carrosserie à neuf à l'écran et dans la physique, sans compte ni carnet. */
@@ -1166,10 +1178,35 @@ let motFactures = "", attenteFactures = 0;
 function suivreFactures(n: number) {
   if (!enCarriere()) return;
   const c = garageStore.carriere, e = passerJours(c, n), l = facturesDuMois(c), total = totalFactures(l), nom = c.maisons.length ? "Factures du mois" : "Loyer et factures"; garageStore.garderPermis();
-  if (!e) return; attenteFactures = 4;
-  if (e === "rappel") { motFactures = `${nom} demain : ${euros(total)}`; return; }
-  if (garageStore.depenser(total)) { motFactures = `${nom} : −${euros(total)}`; return; }
-  garageStore.courrier.push({ ...soldeImpaye("Factures du mois impayées", total), detail: l.map((f) => f.nom).join(", "), lu: false }); garageStore.garderPermis(); motFactures = "Factures impayées : la relance est dans votre courrier";
+  if (!e) { suivreAbonnements(); return; } attenteFactures = 4;
+  if (e === "rappel") { motFactures = `${nom} demain : ${euros(total)}`; suivreAbonnements(); return; }
+  if (garageStore.depenser(total)) { motFactures = `${nom} : −${euros(total)}`; suivreAbonnements(); return; }
+  garageStore.courrier.push({ ...soldeImpaye("Factures du mois impayées", total), detail: l.map((f) => f.nom).join(", "), lu: false }); garageStore.garderPermis(); motFactures = "Factures impayées : la relance est dans votre courrier"; suivreAbonnements();
+}
+/** Abonnements de recharge en cours ; aucun hors du mode carrière. */
+const abosActifs = () => (enCarriere() ? enCours(garageStore.carriere.abos ?? [], garageStore.carriere.jours) : []);
+const prixBorne = (b: Borne) => tarifAbonne(b, v, abosActifs(), heure).prix, aboDe = (b: Borne) => tarifAbonne(b, v, abosActifs(), heure).par;
+/** Ce que l'abonnement vient d'épargner sur ces kWh. */
+function noterGain(b: Borne, cout: number) { const { prix, par } = tarifAbonne(b, v, abosActifs(), heure); if (par) par.gain += cout * (tarif(b, v, heure) / prix - 1); }
+function suivreAbonnements() {
+  const c = garageStore.carriere, l = c.abos; if (!l?.length) return;
+  const { preleve, coupes } = renouveler(l, c.jours, (n) => garageStore.depenser(n)); if (!l.length) delete c.abos; if (!preleve && !coupes.length) return;
+  const t = coupes.length ? `${coupes[0]} : abonnement arrêté, compte insuffisant` : `Abonnements de recharge : −${euros(preleve)}`; motFactures = motFactures ? `${motFactures} • ${t}` : t; attenteFactures = 4; garageStore.garderPermis();
+}
+function ouvrirAbonnements(retour?: () => void) {
+  const c = garageStore.carriere, jour = c.jours, l = c.abos ?? []; if (!retour) { fermerLieux(); basculerGrandeCarte(false); }
+  const revenir = retour ?? (() => { $("depannage").hidden = true; });
+  vueDepannage("Abonnements de recharge", `Prélevés tous les ${MOIS} jours, sans engagement. Sans carte, vous payez le prix affiché.`, FORMULES.map((f) => {
+    const a = l.find((q) => q.id === f.id && q.fin > jour), j = a ? a.fin - jour : 0, apres = `${j} jour${j > 1 ? "s" : ""}`, r = f.reseaux.map((k) => RESEAUX[k].nom).join(", ");
+    const lignes: [string, string?][] = [[f.detail], [f.prix ? `${r} : ${virgule2(f.prix)} € le kWh au lieu de ${virgule2(RESEAUX[f.reseaux[0]].prix)} €` : `${r} : −${Math.round((f.remise ?? 0) * 100)} %`]];
+    if (a && !f.mensuel) lignes.push([`Économisé : ${euros(Math.round(a.gain))}`]); else if (a) lignes.push([a.suite ? `Renouvelé dans ${apres}` : `S'arrête dans ${apres}`], [`Économisé : ${euros(Math.round(a.gain))}`]); else if (inutile(f, v)) lignes.push(["Ce véhicule a déjà ce tarif"]);
+    return carteDepannage(f.nom, lignes, a && !f.mensuel ? "Active" : a ? (a.suite ? "Arrêter" : "Reprendre") : f.mensuel ? euros(f.mensuel) : "Gratuit", balise("b", "⚡", "taxi"), () => {
+      const m = c.abos ?? (c.abos = []);
+      if (a && !f.mensuel) return;
+      if (a?.suite) resilier(m, f.id); else if (!a && garageStore.credits < f.mensuel) { dire("Pas assez d'argent", 2); return; } else { const du = souscrire(m, f.id, jour); if (du) garageStore.depenser(du); }
+      garageStore.garderPermis(); ouvrirAbonnements(revenir);
+    }, false);
+  }), revenir);
 }
 function direFactures(dt: number) { if (motFactures && (attenteFactures -= dt) <= 0) { dire(motFactures, 6); motFactures = ""; } }
 /** Jour en cours et prochain prélèvement, dit chez soi. */
@@ -1224,7 +1261,7 @@ function suivreMaison() {
   maisonVue = l; ouvrirMaison(l);
 }
 /** Jours écoulés : les pompes à sec sont livrées, d'autres manquent. */
-function changerJour(n: number) { if (n <= 0) return; reglerJour(jourCourant() + n); suivreFactures(n); }
+function changerJour(n: number) { if (n <= 0) return; reglerJour(jourCourant() + n); actualiserPannes(); suivreFactures(n); }
 let jourFige = 0;
 /** Le temps passe, au lit ou à l'atelier ; `h` : heure d'arrivée. */
 function passerTemps(h: number, texte: string, nuit = false) {
@@ -1308,6 +1345,7 @@ function ouvrirMaison(l: Logement) {
   cartes.push(carteDepannage("Dormir jusqu'au matin", [[`Réveil à ${texteHeure(REVEIL)}`]], "Gratuit", pictoMaison("☾"), jusquAuMatin, true));
   if (heure > REVEIL && heure < 19) cartes.push(carteDepannage("Se reposer jusqu'au soir", [["Départ à 20 h"]], "Gratuit", pictoMaison("☾"), () => passerTemps(20, "Il est 20 h, bonne soirée", true)));
   cartes.push(carteDepannage("Factures du mois", [[`Prélevées tous les ${MOIS} jours`]], euros(totalFactures(facturesDuMois(garageStore.carriere))), pictoMaison("€"), () => ouvrirFactures(l)));
+  if (garageStore.parc.some((p) => p.genre === "moto" ? motoParId(p.id).electrique : voitureParId(p.id).electrique || voitureParId(p.id).hybride?.prise) || abosActifs().length) cartes.push(carteDepannage("Abonnements de recharge", [[abosActifs().map((a) => formuleDe(a.id)!.nom).join(", ") || "Le kWh moins cher sur les bornes"]], "", balise("b", "⚡", "taxi"), () => ouvrirAbonnements(() => ouvrirMaison(l))));
   if (appart && !peutGonfler(outilsIci(l))) cartes.push(carteDepannage("Petit matériel", [["Un gonfleur, pour les pneus"]], "", pictoMaison("⚒"), () => ouvrirOutils(l)));
   if (!appart) cartes.push(carteDepannage("Entretien fait soi-même", [["Les pièces seules, sans main-d'œuvre"]], "", pictoMaison("⚒"), () => ouvrirAtelier(l)), carteDepannage("Matériel d'atelier", [[`${n} sur ${LISTE_OUTILS.length} achetés`]], "", pictoMaison("⚒"), () => ouvrirOutils(l)), carteDepannage("Ce que demande chaque entretien", [["Outils nécessaires, travail par travail"]], "", pictoMaison("?"), () => ouvrirBesoins(l)));
   if (!appart && (v.electrique || (v === voiture && voiture.fiche.hybride?.prise))) cartes.push(carteDepannage(v === voiture ? "Brancher la voiture" : "Brancher la moto", [["Batterie pleine"]], "Gratuit", balise("b", "⚡", "taxi"), () => { if (v.electrique) v.remplir(v.capaciteReservoir); else voiture.brancher(1000); fermer(); garder(); dire("Batterie pleine", 2); }));
@@ -2433,7 +2471,9 @@ function rangeeLieu(l: Cible): HTMLElement {
     const sec = vend(s, S).filter((k) => enRupture(s, k, jourCourant(), S)); if (sec.length) n.append(balise("small", `En rupture : ${sec.map((k) => CARBURANTS[k].nom).join(", ")}`));
     if (s.prise) n.append(balise("small", "Bornes de recharge sur place"));
   }
-  if (l.borne) n.append(balise("small", `${RESEAUX[l.borne.reseau].kW} kW • ${tarif(l.borne, v).toFixed(2).replace(".", ",")} € le kWh • Places : ${l.borne.places.length}`));
+  if (l.borne) n.append(balise("small", `${String(l.borne.kW).replace(".", ",")} kW • ${prixBorne(l.borne).toFixed(2).replace(".", ",")} € le kWh • Places : ${l.borne.places.length}`));
+  if (l.borne) { const q = l.borne, k = q.places.filter((_, i) => enPanne(q, i, jourCourant())).length, h = trancheDe(q.reseau, heure); if (h) n.append(balise("small", MOT_TRANCHE[h])); if (k) n.append(balise("small", k === q.places.length ? "Hors service aujourd'hui" : `Places hors service : ${k}`)); }
+  if (l.borne && aPrise(v)) { const w = v as Parameters<typeof dureeCharge>[0], q = l.borne; n.append(balise("small", `Votre véhicule : ${ecrireKW(plafond(w, q).kW)} au plus, de 10 à 80 % en ${ecrireDuree((dureeCharge(w, q, 0.1, 0.8) * acceleration(w, q)) / 60)}`)); }
   const bouton = (t: string, f: () => void, fort = false) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-label", `${t} : ${l.nom}`); if (fort) b.className = "fort"; b.onclick = f; d.append(b); };
   const tele = teleportationPermise();
   if (tele) bouton("S'y téléporter", () => teleporterA(l), true);
@@ -4169,12 +4209,15 @@ let cacheDepuis = Date.now();
 $("origine").onclick = () => { entrees.origine(); menu(); };
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { cacheDepuis = Date.now(); if (!pause) mettrePause(true); }
+  if (document.hidden) { cacheDepuis = Date.now(); if (!pause) mettrePause(true); mettreEnSuspens(); return; }
+  leverSuspens();
   // Onglet retrouvé après un moment : on prévient, sans couper une partie en cours.
-  else if (Date.now() - cacheDepuis > 600_000) void nouvelleVersion().then((n) => { if (n) dire("Nouvelle version disponible : rechargez la page", 7); });
+  if (Date.now() - cacheDepuis > 600_000) void nouvelleVersion().then((n) => { if (n) dire("Nouvelle version disponible : rechargez la page", 7); });
 });
 addEventListener("pagehide", garderRoute);
 addEventListener("beforeunload", garderRoute);
+addEventListener("pagehide", mettreEnSuspens);
+addEventListener("pageshow", leverSuspens);
 
 function agir(a: Action) {
   // Croix gauche de la manette : au volant d'un véhicule de secours, elle commande les deux-tons et la lance.
@@ -4424,6 +4467,11 @@ function payerPlein() {
   if (coutPlein > 0 && !garageStore.illimite && garageStore.credits > 0) garageStore.depenser(Math.min(garageStore.credits, Math.round(coutPlein)));
 }
 
+const MOT_TRANCHE = { creuses: "Heures creuses : tarif réduit de 23 h à 6 h", normales: "Tarif normal de 6 h à midi", pointe: "Heures de pointe : tarif majoré de midi à 23 h" } as const;
+const ecrireKW = (k: number) => `${k < 20 ? k.toFixed(1).replace(".", ",").replace(",0", "") : Math.round(k)} kW`, ecrireDuree = (m: number) => (m < 90 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")}`);
+/** Qui limite la charge en ce moment : la borne, le véhicule, ou la batterie qui se remplit. */
+function limiteCharge(b: Borne, kW: number): string { const p = plafond(v as Parameters<typeof plafond>[0], b); return kW < p.kW * 0.97 ? " (batterie)" : p.par === "borne" ? " (borne)" : " (véhicule)"; }
+$("ch-abos").onclick = () => { if ($("depannage").hidden) ouvrirAbonnements(); };
 /** Recharge à l'écran, place gardée trop longtemps après la charge, et mauvais point pour ce véhicule. */
 let placeGardee = 0, occupationDue = 0, conseilDit = "", chargeEcrite = 0;
 function suivreCharge(c: EtatCharge | null, station: ReturnType<typeof ravitailler>, dt: number) {
@@ -4442,10 +4490,11 @@ function suivreCharge(c: EtatCharge | null, station: ReturnType<typeof ravitaill
   }
   if (ici || v.vitesse > 3) conseilDit = ici;
   const montrer = Boolean(b && arret && !pause && !carteOuverte && !panneauOuvert()); if (boite.hidden === montrer) { boite.hidden = !montrer; releve = 0; }
-  if (!montrer || !b || !R || !c || performance.now() < chargeEcrite) return; chargeEcrite = performance.now() + 200;
-  const n = niveauDe(v), but = n < 0.795 ? 0.8 : 1, s = Math.ceil(dureeCharge(v as Parameters<typeof dureeCharge>[0], b.reseau, n, but === 1 ? 0.995 : but)), prix = `${c.prix.toFixed(2).replace(".", ",")} € le kWh`;
-  $("ch-titre").textContent = b.nom; $("ch-valeur").textContent = c.pleinFait ? "Batterie pleine" : `${Math.round(n * 100)} % • ${c.kW < 20 ? c.kW.toFixed(1).replace(".", ",") : Math.round(c.kW)} kW`; $("ch-barre").style.width = `${n * 100}%`;
-  $("ch-suite").textContent = !c.pleinFait ? `${but === 1 ? "Plein" : "80 %"} dans ${s} s • ${prix}` : !R.occupation ? "Vous pouvez repartir" : placeGardee < GRACE ? `Libérez la place : ${R.occupation.toFixed(2).replace(".", ",")} € par minute dans ${Math.ceil(GRACE - placeGardee)} s` : `Place occupée : ${occupationDue.toFixed(2).replace(".", ",")} €`;
+  if (!montrer || !b || !R || !c || performance.now() < chargeEcrite) return; chargeEcrite = performance.now() + 200; $("ch-abos").hidden = !enCarriere();
+  const n = niveauDe(v), but = n < 0.795 ? 0.8 : 1, s = Math.ceil(dureeCharge(v as Parameters<typeof dureeCharge>[0], b, n, but === 1 ? 0.995 : but)), prix = `${c.prix.toFixed(2).replace(".", ",")} € le kWh`;
+  $("ch-titre").textContent = b.nom; $("ch-valeur").textContent = c.panne ? "Place hors service" : c.pleinFait ? "Batterie pleine" : `${Math.round(n * 100)} % • ${ecrireKW(c.kW)}${limiteCharge(b, c.kW)}`; $("ch-barre").style.width = `${n * 100}%`;
+  const autre = c.panne ? pointProche(carteActive, v) : null;
+  $("ch-suite").textContent = c.panne ? (!borneEnPanne(b) ? "Essayez la place d'à côté" : autre ? `Borne la plus proche : ${autre.nom}, ${autre.dist >= 1000 ? `${(autre.dist / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(autre.dist)} m`}` : "Revenez un autre jour") : !c.pleinFait ? `${but === 1 ? "Plein" : "80 %"} dans ${s} s • ${prix}${aboDe(b) ? " (abonnement)" : ""}` : !R.occupation ? "Vous pouvez repartir" : placeGardee < GRACE ? `Libérez la place : ${R.occupation.toFixed(2).replace(".", ",")} € par minute dans ${Math.ceil(GRACE - placeGardee)} s` : `Place occupée : ${occupationDue.toFixed(2).replace(".", ",")} €`;
 }
 
 let vxAvant = 0, vzAvant = 0, accRessentie = 0;
@@ -4465,6 +4514,12 @@ function mesurerConfort(dt: number) {
 /** Réglages déjà relus pour ce véhicule. */
 let bruitDit = "";
 let energieSuivie: Vehicule["energie"] = null, regulNomme: unknown = null;
+/** Mode carrière sans mission, service ni épreuve : liseré rouge autour du bouton des missions. */
+let sansMission = false;
+function montrerSansMission() {
+  const x = !garageStore.illimite && !epreuve && !sejour && !enService() && !livraisons.actives.length;
+  if (x !== sansMission) document.body.classList.toggle("sans-mission", sansMission = x);
+}
 /** Panneau ouvert au premier plan, s'il y en a un. */
 const panneauOuvert = () => ["epreuve-fin", "auto-ecole", "depannage", "assistant", "campagne", "showroom", "garage", "livraisons", "grande-carte", "menu"].map((id) => $(id)).find((e) => !e.hidden) ?? null;
 function naviguerManette() {
@@ -4819,7 +4874,7 @@ function avancer(dt: number) {
     messagePanne = true;
     dire(depanneuse() ? v.electrique ? "Batterie vide ! Appelez la dépanneuse" : "Panne sèche ! Appelez la dépanneuse" : v.electrique ? "Batterie vide ! Rejoignez une borne ou appuyez sur Repartir" : "Panne sèche ! Rejoignez une station ou appuyez sur Repartir", 3.5);
   }
-  const station = ravitailler(v, epreuve || traque() ? [] : carteActive.stations, dt, choisitPompe() ? choixPompe : undefined), borneIci = station.enCours || epreuve || traque() ? null : charger(v, carteActive.bornes ?? [], dt), rav = borneIci?.enZone ? borneIci : station;
+  const station = ravitailler(v, epreuve || traque() ? [] : carteActive.stations, dt, choisitPompe() ? choixPompe : undefined), borneIci = station.enCours || epreuve || traque() ? null : charger(v, carteActive.bornes ?? [], dt, prixBorne), rav = borneIci?.enZone ? borneIci : station;
   suivrePompe(station); suivreRefus();
   if (rav.enCours) {
     if (rav === station && choixPompe) noterVerse(rav.litresAjoutes, choixPompe);
@@ -4827,7 +4882,7 @@ function avancer(dt: number) {
       enRavitaillement = true; litresPlein = 0; kWhPlein = 0; coutPlein = 0;
     }
     litresPlein += rav.litresAjoutes; kWhPlein += rav.kWhAjoutes;
-    coutPlein += rav.coutAjoute;
+    coutPlein += rav.coutAjoute; if (borneIci?.enCours && borneIci.borne) noterGain(borneIci.borne, rav.coutAjoute);
     messagePanne = false;
     son.pompe(rav === station && !v.electrique);
     if (rav.pleinFait) {
@@ -4849,13 +4904,14 @@ function avancer(dt: number) {
   suivreCharge(borneIci?.enZone ? borneIci : null, station, dt);
   auGonfleur = station.enZone && v.vitesse < 0.8 && pneusMous(); const pompe = aLaPompe();
   suivreConcession(dt); suivreArrivee(dt, cmd.gaz); suivreCarriere(dt);
+  montrerSansMission();
   // Détection de la baie de garage pour bouton tactile
   const gpProche = garageProche(v.x, v.z, ateliersPour(carteActive.garages, v.genre));
   const doigt = entrees.mobile.actif, retourVu = auPaddock(), invite = retourVu && !pompe ? (doigt ? "Paddock" : "Paddock (G)") : pompe ? (doigt ? "Choisir le carburant" : "Choisir le carburant (G)") : auGonfleur ? (doigt ? "Regonfler les pneus" : "Regonfler les pneus (G)") : concessionVisitee ? (doigt ? "Voir les modèles" : "Voir les modèles (G)") : carteActive.circuit ? (doigt ? "Entrer aux stands" : "Entrer aux stands (G)") : doigt ? "Entrer au garage" : "Entrer au garage (G)"; if ($("btn-garage").dataset.texte !== invite) $("btn-garage").textContent = $("btn-garage").dataset.texte = invite;
   $("btn-garage").hidden = !((retourVu || pompe || auGonfleur || concessionVisitee || (!sejour && gpProche && gpProche.dist <= RAYON_GARAGE)) && !traque() && !pause && !carteOuverte && !garageOuvert && !livraisonsOuvertes);
 
   // Mise à jour des missions de livraison (prise auto & livraison auto à basse vitesse)
-  v.masseCargaison = (epreuve ? epreuve.s.charge ?? 0 : enService() ? 0 : livraisons.masseTotaleEnCours()) + secours.masse(v) + bus.masse();
+  v.masseCargaison = (epreuve ? epreuve.s.charge ?? 0 : enService() ? 0 : livraisons.masseTotaleEnCours()) + secours.masse(v) + bus.masse(); v.masseAssise = epreuve || enService() ? 0 : livraisons.masseAssise();
   mesurerConfort(dte);
   suivreRoute(dte); suivreMeteo(dte); secours.avancer(dte, v, accRessentie); bus.avancer(dte, v, accRessentie);
   livraisons.majorationTaxi = v === voiture && voiture.fiche.visuel.taxi ? 1.25 : 1;
@@ -5098,7 +5154,7 @@ if (import.meta.env.DEV) Object.assign(window, {
     aides, changerVehicule, selectionnerMoto, selectionnerVoiture, MOTOS, VOITURES,
     reglerCirculation, activerMonde, chargerMondeMemo, activerPiste, basculerGrandeCarte, basculerLivraisons, basculerGarage, memoire, livraisons, garageStore,
     get v() { return v; }, get regul() { return regul; }, autonome,
-    retros, retroviseurs, camera, arrivee, secours, bus, police, agir, teleporterA, lieuxSurCarte, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, PISTE, projeter,
+    retros, retroviseurs, camera, arrivee, secours, bus, police, agir, teleporterA, lieuxSurCarte, entrees, monde, rendu, placer, mettrePause, pluie, meteo, changerStyle, changerJour, PISTE, projeter,
     lireSol: (x: number, z: number) => lireVu(x, z),
     get repere() { return repere; },
     get tour() { return tour; }, recommencerTour, changerMode,

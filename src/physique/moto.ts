@@ -7,6 +7,7 @@
  * Rien n'oblige la moto à tourner : le guidon crée des forces de pneus, ces forces l'inclinent,
  * et c'est l'inclinaison qui permet de tenir le virage.
  */
+import { A_VIDE, AFFAISSEMENT, type Lest, lester, precontrainte } from "./chargement.ts";
 import { monterArete } from "./sol.ts";
 import { BoiteAuto } from "./boite.ts";
 import { creerEnergie } from "./energie.ts";
@@ -54,7 +55,9 @@ export class Moto implements Vehicule {
   consoInst = 0;
   consoHeure = 0; depense = 0;
   consoFacteur = 1;
-  masseCargaison = 0;
+  masseCargaison = 0; masseAssise = 0; private lestVu: Lest = A_VIDE;
+  /** Effet de la cargaison du moment, recalculé seulement quand elle change. */
+  get lest(): Lest { const l = this.lestVu, f = this.fiche; return l.kg === this.masseCargaison && l.assis === this.masseAssise ? l : (this.lestVu = this.masseCargaison > 0 ? lester(f, this.masseCargaison, this.masseAssise, true) : { ...A_VIDE, kg: this.masseCargaison, assis: this.masseAssise }); }
 
   x = 0; z = 0; y = 0;          // y : hauteur du centre de gravité, moto droite
   cap = 0;
@@ -267,7 +270,7 @@ export class Moto implements Vehicule {
     const demande = cmd; cmd = this.pousserAuPied(cmd, dt);
     // À l'arrêt, le pilote garde le pied sur le frein : la moto ne repart pas toute seule dans la pente.
     if (cmd === demande && this.aides.equilibre && cmd.gaz < 0.02 && Math.abs(this.u) < 0.7 && cmd.freinArriere < 0.6) cmd = { ...cmd, freinArriere: 0.6, freinAvant: Math.max(cmd.freinAvant, 0.25) };
-    const f = this.fiche, m = this.masse;
+    const f = this.fiche, m = this.masse, lest = this.lest;
     const b = f.cgArriere, a = f.empattement - b, h = f.cgHauteur;
     const sc = Math.sin(this.cap), cc = Math.cos(this.cap);
     const cp = Math.cos(this.tangage), sp = Math.sin(this.tangage);
@@ -299,10 +302,11 @@ export class Moto implements Vehicule {
     const vBasAv = this.vy + (h * sp + a * cp) * this.tangageV;
     const vBasAr = this.vy + (h * sp - b * cp) * this.tangageV;
     const pvAv = Math.tan(this.penteLong) * this.u, pvAr = pvAv;
-    const statAv = (m * G * b) / f.empattement, statAr = (m * G * a) / f.empattement;
+    const statAv = (m * G * (b - lest.recul)) / f.empattement, statAr = (m * G * (a + lest.recul)) / f.empattement, mVide = m - lest.kg;
+    const tenuAv = lest.kg ? precontrainte(Math.min(statAv, (mVide * G * b) / f.empattement), statAv, f.raideurAvant, AFFAISSEMENT.moto) : statAv, tenuAr = lest.kg ? precontrainte((mVide * G * a) / f.empattement, statAr, f.raideurArriere, AFFAISSEMENT.moto) : statAr;
     this.compAv = this.solAv.hauteur - basAv; this.compAr = this.solAr.hauteur - basAr;
-    this.chargeAv = this.suspension(statAv, f.raideurAvant, f.amortAvant * this.entretien.amorti, this.compAv, pvAv - vBasAv);
-    this.chargeAr = this.suspension(statAr, f.raideurArriere, f.amortArriere * this.entretien.amorti, this.compAr, pvAr - vBasAr, this.antiCabrage);
+    this.chargeAv = this.suspension(tenuAv, f.raideurAvant, f.amortAvant * this.entretien.amorti, this.compAv, pvAv - vBasAv);
+    this.chargeAr = this.suspension(tenuAr, f.raideurArriere, f.amortArriere * this.entretien.amorti, this.compAr, pvAr - vBasAr, this.antiCabrage);
     const nAv = this.chargeAv, nAr = this.chargeAr, n = nAv + nAr;
 
     // --- Dérive et glissement, avec le temps d'établissement propre au pneu
@@ -394,12 +398,12 @@ export class Moto implements Vehicule {
 
     // --- Lacet : forces des pneus, plus le couple gyroscopique
     const coupleLacet = a * (fyAv * cd + fxAv * sd + bordAv) - b * (fyAr + bordAr)
-      + (fxAv * cd + fxAr) * lateral + gyro * this.roulisV * cr;
+      + (fxAv * cd + fxAr) * lateral + gyro * this.roulisV * cr + lest.recul * pneusY;
     // Roue avant levée, une moto penchée tourne encore : le carrossage du pneu arrière et les hanches du pilote l'emmènent du côté où elle penche.
     const leveeTenue = this.aides.equilibre && nAv <= 0 && nAr > 0 && this.u > 3 && this.tangage - this.penteLong > 0.05;
     const lacetA = leveeTenue
-      ? borne(((G * Math.tan(this.roulis)) / Math.max(8, this.u) - this.lacet) * 25, -4, 4) + 0.1 * coupleLacet / f.inertieLacet
-      : coupleLacet / f.inertieLacet;
+      ? borne(((G * Math.tan(this.roulis)) / Math.max(8, this.u) - this.lacet) * 25, -4, 4) + 0.1 * coupleLacet / (f.inertieLacet + lest.lacet)
+      : coupleLacet / (f.inertieLacet + lest.lacet);
 
     this.accelLong = sommeX / m;
     this.accelLat = sommeY / m;
@@ -433,8 +437,8 @@ export class Moto implements Vehicule {
       if (this.tangageV < 0) freine = freine * (1 - 0.95 * repose) + repose * f.inertieTangage * 9 * (1 - lisse(0.08, 0.32, cabre)) * Math.min(0, this.tangageV + 1.6); // posée, pas jetée au sol
       leve *= 1 - repose;
     }
-    const couple = leve + nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * hAv + fxAr * hAr) * cr - poids - repose * 0.3 * f.pilote * G * lisse(0.05, 0.3, cabre);
-    const tangageA = (couple * (facile ? 1 - FACILITE * vert * (1 - repose) : 1) - freine) / f.inertieTangage;
+    const couple = leve + nAv * bras.av - nAr * bras.ar + coupleAppui + (fxAv * cd * (hAv + lest.hausse) + fxAr * (hAr + lest.hausse)) * cr + m * G * (lest.recul * cp + lest.hausse * sp) - poids - repose * 0.3 * f.pilote * G * lisse(0.05, 0.3, cabre);
+    const tangageA = (couple * (facile ? 1 - FACILITE * vert * (1 - repose) : 1) - freine) / (f.inertieTangage + lest.tangage);
     const yA = (n - appui) / m - G * Math.cos(this.penteLong);
 
     // --- Guidon
@@ -540,7 +544,7 @@ export class Moto implements Vehicule {
     const redresse = voulu * this.angleVoulu < 0 || Math.abs(voulu) < Math.abs(this.angleVoulu);
     const allure = (2.45 + 0.6 * serre - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite;
     // Une moto a de l'inertie : elle bascule en prenant de l'élan et se pose sans à-coup. Un grand geste passe presque tel quel ; une main qui tremble ne la secoue pas.
-    const ecart = voulu - this.angleVoulu, w = melange(12, redresse ? 31 : 26, lisse(0.02, 0.05, Math.abs(ecart))) * (200 / borne(f.masse, 120, 400)) ** 0.2 * Math.sqrt(this.aides.vivacite);
+    const ecart = voulu - this.angleVoulu, w = melange(12, redresse ? 31 : 26, lisse(0.02, 0.05, Math.abs(ecart))) * (200 / (borne(f.masse, 120, 400) + this.masseCargaison)) ** 0.2 * Math.sqrt(this.aides.vivacite);
     this.angleVouluV = borne(this.angleVouluV + (w * w * ecart - 2 * w * this.angleVouluV) * dt, -allure, allure);
     // Près de la limite, on y arrive en douceur : l'élan ne doit pas emporter la moto au-delà de ce que les pneus tiennent.
     const cote = Math.sign(this.angleVouluV), freine = 0.05 + (3.5 + 1.5 * serre) * Math.max(0, limite - this.angleVoulu * cote); if (Math.abs(this.angleVouluV) > freine) this.angleVouluV = cote * freine;

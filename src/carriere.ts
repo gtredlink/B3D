@@ -2,6 +2,8 @@
  * Mode carrière : objectifs libres. Tous ouverts dès le départ, dans n'importe quel ordre, sans histoire, sans délai et sans rien d'imposé ; chacun verse une prime une seule fois.
  * Logique pure : ce qui compte est relevé par `main.ts`.
  */
+import type { Abonnement } from "./abonnements.ts";
+
 export type Collection = "france" | "italie" | "japon" | "allemagne" | "anciennes" | "annees90" | "electriques" | "motos";
 /** Collections d'un véhicule ; `annee` : millésime du modèle visé. */
 export function collectionsDe(v: { genre: "moto" | "voiture"; pays: string; annee: number; electrique: boolean }): Collection[] {
@@ -48,7 +50,7 @@ export const RANGS = ["Nouveau venu", "Conducteur connu", "Valeur sûre", "Colle
 export const rangDe = (faits: readonly string[]): string => { const n = OBJECTIFS.filter((o) => faits.includes(o.id)).length; return RANGS[n >= OBJECTIFS.length ? 5 : Math.min(4, Math.floor((n * 5) / OBJECTIFS.length))]; };
 
 /** Ce que la partie garde. `faits` : objectifs déjà payés ; `maisons` : identifiant et prix payé. */
-export interface Carriere { faits: string[]; missions: number; maisons: { id: string; paye: number; /** Pont, fosse. */ equipe?: string[] }[]; /** Bonus ramassés. */ bonus: string[]; /** Outils portables. */ outils: string[]; /** Main-d'œuvre économisée, €. */ economie: number; /** Jours passés sur l'île, et jour du dernier prélèvement. */ jours: number; releve: number; /** Présent : locataire. Absent : propriétaire, ou partie d'avant le bail. */ bail?: number }
+export interface Carriere { faits: string[]; missions: number; maisons: { id: string; paye: number; /** Pont, fosse. */ equipe?: string[] }[]; /** Bonus ramassés. */ bonus: string[]; /** Outils portables. */ outils: string[]; /** Main-d'œuvre économisée, €. */ economie: number; /** Jours passés sur l'île, et jour du dernier prélèvement. */ jours: number; releve: number; /** Abonnements de recharge. */ abos?: Abonnement[]; /** Présent : locataire. Absent : propriétaire, ou partie d'avant le bail. */ bail?: number }
 /** Véhicules qu'on peut garer chez soi, par sorte de logement (début de son identifiant) ; plusieurs logements s'ajoutent. */
 export const PLACES: Record<string, number> = { appart: 2, bourg: 3, neuve: 4, chalet: 4, mas: 6, villa: 8, bastide: 12, chateau: 20 };
 export const placesLogement = (id: string) => PLACES[id.split(":")[0]] ?? 2;

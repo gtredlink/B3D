@@ -1,8 +1,9 @@
 /** Bornes de recharge : places peintes, bornes, auvent et totem des grands sites. Quelques centaines de triangles par site. */
 import * as THREE from "three";
 import { type Etapes, finir } from "./cadence.ts";
+import { jourCourant } from "./carburants.ts";
 import { AtelierEtale, enseigne, toon } from "./formes.ts";
-import { abritee, type Borne, coteSuivant, dessinerEclair, devantPlace, ECLAIR, LARGEUR_PLACE, NEZ, piliersDe, RESEAUX, tarif, totemDe } from "./recharge.ts";
+import { abritee, type Borne, coteSuivant, dessinerEclair, devantPlace, ECLAIR, enPanne, LARGEUR_PLACE, NEZ, piliersDe, RESEAUX, tarif, totemDe } from "./recharge.ts";
 
 const MATIERE_SOL = toon({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 type Sol = (x: number, z: number) => number;
@@ -13,9 +14,19 @@ function textureTotem(b: Borne): THREE.CanvasTexture {
   c.fillStyle = "#161b26"; c.fillRect(0, 0, 128, 256); c.fillStyle = cssDe(R.couleur); c.fillRect(0, 0, 128, 104); c.fillStyle = "#fff"; dessinerEclair(c, 64, 44, 5);
   c.textAlign = "center"; const [un, deux] = [R.nom.split(" ")[0], R.nom.split(" ")[1]]; c.font = `800 ${un.length > 7 ? 19 : 22}px system-ui, sans-serif`; c.fillText(deux ? un : R.nom, 64, 98);
   if (deux) { c.font = "700 20px system-ui, sans-serif"; c.fillText(deux, 64, 128); }
-  c.fillStyle = "#8fe3b0"; c.font = "800 34px system-ui, sans-serif"; c.fillText(`${R.kW} kW`, 64, 178); c.fillStyle = "#fff"; c.font = "700 26px system-ui, sans-serif"; c.fillText(`${tarif(b).toFixed(2).replace(".", ",")} €`, 64, 220); c.font = "600 15px system-ui, sans-serif"; c.fillText("le kWh", 64, 240);
+  c.fillStyle = "#8fe3b0"; c.font = "800 29px system-ui, sans-serif"; c.fillText(`${String(b.kW).replace(".", ",")} kW`, 64, 178); c.fillStyle = "#fff"; c.font = "700 26px system-ui, sans-serif"; c.fillText(`${tarif(b).toFixed(2).replace(".", ",")} €`, 64, 220); c.font = "600 15px system-ui, sans-serif"; c.fillText("le kWh", 64, 240);
   const x = new THREE.CanvasTexture(t); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x;
 }
+let affiche: THREE.MeshBasicMaterial | null = null;
+/** Affichette posée sur l'écran d'une place hors service. */
+function afficheHS(): THREE.MeshBasicMaterial {
+  if (affiche) return affiche; if (typeof document === "undefined") return (affiche = new THREE.MeshBasicMaterial({ color: 0xc8321f }));
+  const t = document.createElement("canvas"); t.width = 128; t.height = 128; const c = t.getContext("2d")!; c.fillStyle = "#c8321f"; c.fillRect(0, 0, 128, 128); c.fillStyle = "#fff"; c.textAlign = "center"; c.font = "800 34px system-ui, sans-serif"; c.fillText("HORS", 64, 56); c.font = "800 28px system-ui, sans-serif"; c.fillText("SERVICE", 64, 94);
+  const x = new THREE.CanvasTexture(t); x.colorSpace = THREE.SRGBColorSpace; return (affiche = new THREE.MeshBasicMaterial({ map: x }));
+}
+const affiches = new Map<string, { b: Borne; l: THREE.Mesh[] }>(), FORME_AFFICHE = new THREE.PlaneGeometry(0.42, 0.42);
+/** Au changement de jour : les places réparées et les nouvelles pannes. */
+export function actualiserPannes() { for (const { b, l } of affiches.values()) l.forEach((m, i) => { m.visible = enPanne(b, i, jourCourant()); }); }
 export const construireBorne = (b: Borne, sol: Sol) => finir(etapesBorne(b, sol));
 export function* etapesBorne(b: Borne, sol: Sol): Etapes<THREE.Group> {
   const g = new THREE.Group(), y0 = sol(b.x, b.z), R = RESEAUX[b.reseau], a = new AtelierEtale(), cap = b.cap; g.position.set(b.x, y0, b.z);
@@ -60,5 +71,7 @@ export function* etapesBorne(b: Borne, sol: Sol): Etapes<THREE.Group> {
     const mat = enseigne(textureTotem(b)), plan = new THREE.PlaneGeometry(1, 2);
     for (const c of [-1, 1]) { const f = new THREE.Mesh(plan, mat); f.position.set(...en(devantPlace({ ...T, cap }, c * 0.106), 1.4)); f.rotation.y = -cap + (c > 0 ? Math.PI : 0); g.add(f); }
   }
+  const l = b.places.map((p) => { const e = haute ? 0.36 : 0.24, m = new THREE.Mesh(FORME_AFFICHE, afficheHS()); m.position.set(...en(devantPlace(p, NEZ - e / 2 - 0.05), (haute ? 1.95 : 1.35) * 0.72)); m.rotation.y = -cap; m.visible = false; g.add(m); return m; });
+  affiches.set(b.id, { b, l }); l.forEach((m, i) => { m.visible = enPanne(b, i, jourCourant()); });
   return g;
 }

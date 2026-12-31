@@ -2,12 +2,25 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.69 (31 décembre 2026)
+
+- **Aucune mission en cours** (mode carrière) : le bouton des missions est entouré d'un liseré rouge, jusqu'à ce que vous en preniez une.
+- **Recharger la page n'efface plus rien** : fermer le jeu en pleine poursuite, ou juste après un accident de circuit, ne fait plus disparaître l'amende ni la facture. Elles arrivent par courrier, sans majoration.
+- **Poids du chargement** : il jouait déjà sur l'accélération, le freinage et la consommation. Sa place compte maintenant aussi, en voiture, en camion et à moto : l'arrière s'affaisse, l'avant s'allège, le véhicule change de direction moins vite. Les colis pèsent sur l'arrière, les clients du taxi sur leurs sièges. À vide, la conduite est inchangée.
+- **Camions de la circulation** : à vide ou pleins, ils démarrent et montent plus ou moins vite.
+- **Après l'averse** : la route sèche plus de deux fois plus vite. Elle n'est plus considérée comme mouillée un peu plus d'une minute après la dernière goutte, au lieu de près de trois.
+- **Bornes de recharge plus ou moins puissantes** : 7 kW au refuge, 11 kW à l'hôtel, 22 kW sur les parkings, 50 à 300 kW devant les magasins, 150 à 400 kW sur la route et l'autoroute. Le réseau Tamarack Rapide a trois générations de bornes, de 150 à 325 kW. La puissance se lit sur l'enseigne, sur la carte et pendant la charge.
+- **Temps de charge propres à chaque véhicule** : puissance maximale, chargeur embarqué et durée de 10 à 80 % suivent les modèles réels. Le jeu dit ce qui limite la charge : la borne, le véhicule ou la batterie. La carte annonce la durée pour votre véhicule.
+- **Abonnements de recharge** (mode carrière) : carte de fidélité gratuite des magasins, deux formules Grand Volt, carte Tamarack Rapide, et un badge multi-réseaux. Sans engagement, à prendre chez vous ou à la borne ; le jeu compte ce qu'ils vous font économiser.
+- **Heures creuses** sur Tamarack Rapide : moins cher de 23 h à 6 h, plus cher de midi à 23 h.
+- **Bornes en panne** : une place sur dix environ est hors service, jamais les mêmes d'un jour à l'autre. L'écran l'affiche, la carte le dit, et le GPS évite les bornes entièrement en panne.
+
 ## 0.1.68 (31 décembre 2026)
 
 - **Pneu crevé, réparation possible** : pour une crevaison lente ou un petit choc, le garage propose de réparer le pneu (35 €) au lieu de le changer. Sinon un seul pneu s'ils sont presque neufs, les deux du même essieu, ou les quatre s'ils sont usés. Éclaté, coupé sur le flanc, trop usé ou roulé à plat, un pneu ne se répare pas.
 - **Fins d'autoroute annoncées** : avant un rond-point, un grand panneau des directions vers 500 m, puis le triangle avec la distance à 300 m et un rappel à 150 m. La limite descend par paliers, de 130 à 110, 90, 70 puis 50, et la circulation la suit. Les petites routes d'accès aux villes annoncent aussi leur rond-point.
 - **Bruit des chemins de gravier** : les pneus crépitent doucement sur les cailloux, un à un au pas, plus fondus en roulant. Valable aussi sur les accotements et les cours en gravier.
-- **Prime de route découverte** (mode carrière) : chaque route parcourue de bout en bout rapporte une fois une prime, de 70 à 500 € selon sa longueur et la difficulté. Un super bonus tombe en plus à 10, 25, 50, 100, 200, 300 et 400 km de routes différentes, de 300 à 15 000 € ; le prochain est affiché avec les objectifs.
+- **Prime de route découverte** (mode carrière) : chaque route parcourue de bout en bout rapporte une fois une prime, de 80 à 500 € selon sa longueur et la difficulté. Un super bonus tombe en plus à 10, 25, 50, 100, 200, 300 et 400 km de routes différentes, de 300 à 15 000 € ; le prochain est affiché avec les objectifs.
 - **Voyant moteur après un petit choc** : corrigé. Sous 35 km/h encaissés de face, seule la carrosserie et les trains roulants souffrent, même après plusieurs petits chocs : ni voyant, ni ratés, ni perte de puissance, ni fumée.
 - **Clé d'entretien** : un choc ne l'allume plus, elle suit seulement l'entretien. De face ou de l'arrière, les pare-chocs protègent les trains roulants jusqu'à 20 km/h encaissés.
 

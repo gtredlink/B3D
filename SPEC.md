@@ -1,6 +1,6 @@
 # B3D : spécification
 
-État : brouillon du 31 décembre 2026, version publiée 0.1.68. Ce document dit **ce que le jeu doit être et respecter**. Le mode d'emploi est dans `README.md`, l'historique dans `CHANGELOG.md`.
+État : brouillon du 31 décembre 2026, version publiée 0.1.69. Ce document dit **ce que le jeu doit être et respecter**. Le mode d'emploi est dans `README.md`, l'historique dans `CHANGELOG.md`.
 
 ## 1. But
 

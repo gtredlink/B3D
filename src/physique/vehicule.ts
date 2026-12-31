@@ -1,4 +1,5 @@
 /** Ce que le jeu attend d'un véhicule, à deux ou à quatre roues. */
+import type { Lest } from "./chargement.ts";
 import type { Famille } from "../familles.ts";
 import type { Entretien } from "../usure.ts";
 import type { Ennuis } from "../pannes.ts";
@@ -107,6 +108,9 @@ export interface Vehicule {
   readonly vitesse: number;
   readonly masse: number;
   masseCargaison: number;
+  /** Part de la cargaison assise sur les sièges, kg (`chargement.ts`). */
+  masseAssise: number;
+  readonly lest: Lest;
   readonly fiche: {
     id: string; nom: string; categorie: string; architecture: string; description: string;
     masse: number; cgHauteur: number; rupteur: number; ralenti: number; zoneRouge?: number; famille?: Famille;

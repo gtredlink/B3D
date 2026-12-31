@@ -437,6 +437,9 @@ export class GestionnaireLivraisons {
     return this.actives.reduce((s, m) => s + (m.statut === "en_cours" ? m.poidsKg : 0), 0);
   }
 
+  /** Part assise de la cargaison : les clients d'un taxi. */
+  masseAssise(): number { return this.actives.reduce((s, m) => s + (m.statut === "en_cours" && estTaxi(m) ? m.poidsKg : 0), 0); }
+
   emplacementsUtilises(): number {
     return this.actives.reduce((s, m) => s + m.emplacements, 0);
   }

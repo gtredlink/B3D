@@ -2,6 +2,7 @@
  * Dynamique d'une voiture à quatre roues, calculée 1000 fois par seconde.
  * Mêmes repères et mêmes pneus que la moto : chaque roue a sa charge, son glissement et sa vitesse.
  */
+import { A_VIDE, AFFAISSEMENT, type Lest, lester, precontrainte } from "./chargement.ts";
 import { COIN_AUTO, COIN_CARRE, COIN_KART } from "./collisions.ts";
 import { monterArete } from "./sol.ts";
 import { BoiteAuto } from "./boite.ts";
@@ -63,7 +64,9 @@ export class Voiture implements Vehicule {
   consoInst = 0;
   consoHeure = 0; depense = 0;
   consoFacteur = 1;
-  masseCargaison = 0;
+  masseCargaison = 0; masseAssise = 0; private lestVu: Lest = A_VIDE;
+  /** Effet de la cargaison du moment, recalculé seulement quand elle change. */
+  get lest(): Lest { const l = this.lestVu, f = this.fiche; return l.kg === this.masseCargaison && l.assis === this.masseAssise ? l : (this.lestVu = this.masseCargaison > 0 ? lester({ ...f, hauteur: f.visuel.hauteur }, this.masseCargaison, this.masseAssise, false) : { ...A_VIDE, kg: this.masseCargaison, assis: this.masseAssise }); }
   x = 0; y = 0; z = 0; cap = 0;
   u = 0; v = 0; vy = 0; lacet = 0;
   roulis = 0; roulisV = 0; tangage = 0; tangageV = 0;
@@ -330,7 +333,7 @@ export class Voiture implements Vehicule {
   }
 
   pas(brut: Commandes, sol: LecteurSol, dt = PAS) {
-    const f = this.fiche, m = this.masse, h = f.cgHauteur, b = f.cgArriere, a = f.empattement - b;
+    const f = this.fiche, m = this.masse, h = f.cgHauteur, b = f.cgArriere, a = f.empattement - b, lest = this.lest, mVide = m - lest.kg;
     const cmd = this.chute ? { ...COMMANDES_NEUTRES, freinAvant: 0.6, embrayage: 1 } : { ...this.inverser(brut, dt) };
     if ((f.electrique || f.hybride || f.kart) && !this.chute) cmd.embrayage = 0; // réducteur fixe ou variation continue : pas d'embrayage
     if (this.energie && !this.chute) { const tenu = this.energie.tenirArret(this.u, cmd.gaz); if (tenu > cmd.freinAvant) cmd.freinAvant = tenu; }
@@ -351,14 +354,14 @@ export class Voiture implements Vehicule {
       r.compV = vSol - (this.vy + r.a * this.tangageV - r.l * this.roulisV);
     }
     for (const r of this.roues) {
-      const stat = (m * G * (r.avant ? b : a)) / f.empattement / 2, k = r.avant ? f.raideurAvant : f.raideurArriere;
+      const vide = (mVide * G * (r.avant ? b : a)) / f.empattement / 2, stat = lest.kg ? (m * G * (r.avant ? b - lest.recul : a + lest.recul)) / f.empattement / 2 : vide, k = r.avant ? f.raideurAvant : f.raideurArriere;
       const autre = r.avant ? (r === g1 ? d1 : g1) : r === g2 ? d2 : g2, amort = (r.avant ? f.amortAvant : f.amortArriere) * this.entretien.amorti;
       const barre = (r.avant ? f.barreAvant : f.barreArriere) * (r.comp - autre.comp);
-      r.stat = stat;
+      r.stat = stat; const tenu = lest.kg ? precontrainte(Math.min(vide, stat), stat, k, AFFAISSEMENT.voiture) : stat;
       const butee = Math.max(0, r.comp - 0.09) * 160000 * this.ech;
       // Kart : la chasse des roues avant vrille le châssis ; au braquage, l'avant intérieur s'appuie et l'arrière intérieur se déleste.
       const vrille = f.kart ? f.kart.delestage * this.braquage * (r.l < 0 ? -1 : 1) * (r.avant ? 1 : -1) : 0;
-      r.charge = r.comp < -0.02 - (stat + Math.abs(vrille)) / k ? 0 : Math.max(0, stat + vrille + k * r.comp + barre + butee + amort * (r.compV > 0 ? 0.88 : 1.12) * r.compV);
+      r.charge = r.comp < -0.02 - (tenu + Math.abs(vrille)) / k ? 0 : Math.max(0, tenu + vrille + k * r.comp + barre + butee + amort * (r.compV > 0 ? 0.88 : 1.12) * r.compV);
     }
 
     // --- Pneus
@@ -442,10 +445,10 @@ export class Voiture implements Vehicule {
     const coupleAppui = appui * (0.6 * b - 0.4 * a);
     const uA = this.accelLong + this.v * this.lacet, vA = this.accelLat - this.u * this.lacet;
     this.u += uA * dt; this.v += vA * dt;
-    this.lacet += ((mz + secours) / f.inertieLacet) * dt; this.cap += this.lacet * dt;
+    this.lacet += ((mz + lest.recul * sy + secours) / (f.inertieLacet + lest.lacet)) * dt; this.cap += this.lacet * dt;
     this.vy += ((charge - appui) / m - G * Math.cos(this.penteLong) * Math.cos(this.devers)) * dt; this.y += this.vy * dt;
-    this.roulisV += ((mroul - sy * h) / f.inertieRoulis) * dt; this.roulis += this.roulisV * dt;
-    this.tangageV += ((mtang + coupleAppui + sx * h) / f.inertieTangage) * dt; this.tangage += this.tangageV * dt;
+    this.roulisV += ((mroul - sy * (h + lest.hausse)) / (f.inertieRoulis + lest.roulis)) * dt; this.roulis += this.roulisV * dt;
+    this.tangageV += ((mtang + m * G * lest.recul + coupleAppui + sx * (h + lest.hausse)) / (f.inertieTangage + lest.tangage)) * dt; this.tangage += this.tangageV * dt;
     this.x += (this.u * s + this.v * c) * dt; this.z += (-this.u * c + this.v * s) * dt;
 
     if (Math.abs(this.roulis + this.devers) > 1.1) { this.partirEnTonneau(); }

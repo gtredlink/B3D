@@ -18,3 +18,10 @@ test("courrier gardé dans la sauvegarde, valeurs abîmées écartées", () => {
   g.courrier.push(nouvelleLettre("Excès de vitesse", "A1", 68, 1)); g.garderPermis(); assert.deepEqual(new GestionnaireGarage(st).courrier, g.courrier);
   assert.deepEqual(lireCourrier("x"), []); assert.deepEqual(lireCourrier([null, { montant: "a" }, { montant: -3 }]), []); assert.equal(lireCourrier([{ montant: 135, age: -5, points: 99 }])[0].points, 8);
 });
+
+test("poursuite ou accident ouverts à la fermeture : repris une seule fois, effacés si le joueur revient, jamais en bac à sable", () => {
+  const m = new Map<string, string>(), st = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, x: string) => void m.set(k, x), removeItem: (k: string) => void m.delete(k) } as unknown as Storage, l = () => [nouvelleLettre("Refus d'obtempérer", "A1", 1500, 6, true)];
+  const g = new GestionnaireGarage(st); g.suspendre(l()); assert.equal(g.courrier.length, 0, "rien tant que la page vit");
+  const h = new GestionnaireGarage(st); assert.equal(h.courrier.length, 1); h.garderPermis(); assert.equal(new GestionnaireGarage(st).courrier.length, 1, "pas de doublon");
+  g.suspendre(l()); g.suspendre([]); assert.equal(new GestionnaireGarage(st).courrier.length, 0);
+});

@@ -12,7 +12,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Gagner de l'argent", actions: ["livraisons"], texte: [
     "La liste des missions propose colis, taxi, bus et secours. Rendez-vous au départ indiqué et arrêtez-vous dans la balise.",
-    "Vous pouvez prendre plusieurs missions ; le GPS suit celle que vous choisissez.",
+    "Vous pouvez prendre plusieurs missions ; le GPS suit celle que vous choisissez. Bouton cerclé de rouge : aucune en cours.",
     "Colis fragiles et passagers n'aiment ni chocs ni freinages brusques. À moto, un client monte derrière vous s'il y a deux places ; malades, familles et bagages prennent une voiture.",
     "Les épreuves, avec les missions, prêtent le véhicule et versent une prime par médaille.",
   ] },
@@ -105,9 +105,9 @@ export const AIDE: readonly Rubrique[] = [
     "Avec le boîtier, essence et E85 se mélangent librement. Sans lui, pas plus d'un tiers du réservoir en E85. Ni diesel, ni électrique, ni moto.",
   ] },
   { titre: "Recharge électrique", actions: [], texte: [
-    "Les électriques se rechargent aux bornes, en bord de route, sur les parkings et sur quelques grandes stations. Garez-vous sur une place : la charge part seule.",
-    "Une seconde de jeu vaut une minute de charge sur une borne rapide, trois sur une lente. Après 80 %, la charge ralentit beaucoup : mieux vaut repartir.",
-    "Le réseau Tamarack Rapide est le plus serré, et moins cher pour les Tamarack. Restez garé après la charge et la place se paie à la minute, comme chez Grand Volt.",
+    "Les électriques se rechargent aux bornes, en bord de route et sur les parkings. Garez-vous sur une place : la charge part seule. Une place affichée hors service ? Prenez la voisine.",
+    "De 7 kW au refuge à 400 kW sur l'autoroute : la charge va au rythme du plus faible, borne, véhicule ou batterie. Après 80 %, elle ralentit beaucoup : mieux vaut repartir.",
+    "Sur Tamarack Rapide et Grand Volt, la place se paie à la minute une fois la charge finie. Tamarack Rapide coûte moins cher la nuit. En carrière, un abonnement baisse le prix du kWh.",
     "Une hybride rechargeable prend l'essence à la pompe et le courant à la borne. Une hybride sans prise ne prend que de l'essence.",
   ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [
