@@ -49,6 +49,7 @@ import { YOUNGTIMERS } from "./portraits/youngtimers.ts";
 import { ELECTRIQUES_A } from "./portraits/electriquesA.ts";
 import { ELECTRIQUES_B } from "./portraits/electriquesB.ts";
 import { CIERZO } from "./portraits/cierzo.ts";
+import { PFALZER } from "./portraits/pfalzer.ts";
 import { CHROME, NOIR } from "./portraits/teintes.ts";
 
 export type Pt = readonly [number, number];
@@ -322,6 +323,6 @@ export class Outils {
 }
 
 /** Tous les portraits, par famille. Un nouveau fichier de src/portraits/ s'ajoute ici. */
-export const PORTRAITS: Record<string, Portrait> = { ...ELECTRIQUES_B, ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES, ...ARVENNE, ...LARKMOOR, ...ASHDOWN, ...MONTALDI, ...VINTERSUND, ...SORANO, ...MOMIJIMA, ...ELECTRIQUES_A, ...CIERZO };
+export const PORTRAITS: Record<string, Portrait> = { ...PFALZER, ...ELECTRIQUES_B, ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES, ...ARVENNE, ...LARKMOOR, ...ASHDOWN, ...MONTALDI, ...VINTERSUND, ...SORANO, ...MOMIJIMA, ...ELECTRIQUES_A, ...CIERZO };
 
 export const portraitDe = (m: Pick<Mesures, "id" | "signature">): Portrait | undefined => PORTRAITS[m.signature ?? ""] ?? PORTRAITS[m.id];

@@ -379,6 +379,7 @@ const REGLAGES_VOIX: Record<string, Partial<ProfilMoteur>> = {
   ambulance: { poids: [1.08, 0.93, 1.04, 0.95], freqDebut: 142, freqPot: 56, decay: 30, h2: 0.34, h3: 0.12, pulseGain: 0.74, ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.10, 0.14, 0.52, 0.12], harmoniqueGain: 0.10, claque: 0.34, grain: 0.22, souffle: 0.05, admission: 0.05, bodyHz: 78, barkHz: 560, barkDb: 1.5, cutoffBase: 750, cutoffMax: 1450 },
   // Tarn 7 : le petit trois-cylindres reste discret et ne claque pas au lever de pied ; l'intégrale est plus grave et plus présente.
   tarn7_10: { pop: 0.1, gain: 0.72 }, tarn7_10a: { pop: 0.1, gain: 0.72 }, tarn7_elec: { pop: 0.1, gain: 0.72 },
+  boxer2_32: { barkHz: 1175 }, boxer4_c: { cutoffMax: 3650 }, boxer3_rs: { barkHz: 1175 }, boxer7_club: { barkHz: 1320 },
   tarn7_x: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 },
   tarn7_xa: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 }, tarn7_xsw: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 },
   // Quatre-cylindres 1.8 16S d'époque : franc, un peu rauque, propre dans les tours sans stridence.
@@ -442,8 +443,9 @@ function voixSans(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture",
   if (id === "gti7_290") { p.freqPot *= 0.95; p.cutoffMax *= 0.94; }
   if (p.electrique || p.grain !== undefined) return p;
   // Voix sans réglage de grain propre : dosage selon l'architecture, timbre un peu plus ouvert.
-  const grain = GRAIN[typeSon] ?? 0.3;
-  return { ...p, grain, admission: 0.1, metal: p.metal ?? METAL[typeSon] ?? 0, metalHz: p.metalHz ?? 1150, harmoniqueGain: p.harmoniqueGain * 0.85, cutoffBase: Math.max(p.cutoffBase, Math.min(900, p.cutoffBase * 1.8)), cutoffMax: p.cutoffMax * 1.35 };
+  // Refroidi par air : aucune chemise d'eau pour étouffer la mécanique, dont le grain et un léger cliquetis restent audibles.
+  const air = genre === "voiture" && /à air/.test(fiche?.architecture ?? ""), grain = (GRAIN[typeSon] ?? 0.3) * (air ? 1.3 : 1);
+  return { ...p, grain, ...(air ? { claque: (p.claque ?? 0) + 0.06 } : {}), admission: 0.1, metal: p.metal ?? METAL[typeSon] ?? 0, metalHz: p.metalHz ?? 1150, harmoniqueGain: p.harmoniqueGain * 0.85, cutoffBase: Math.max(p.cutoffBase, Math.min(900, p.cutoffBase * 1.8)), cutoffMax: p.cutoffMax * 1.35 };
 }
 
 function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voiture", fiche?: FicheSonore): ProfilMoteur {

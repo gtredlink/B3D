@@ -1,0 +1,482 @@
+{
+ "boxer1_t": {
+  "modele": "boxer1_t",
+  "debut": 1971,
+  "fin": 1973,
+  "neuf": null,
+  "occasion": {
+   "bas": 75000,
+   "moyen": 105000,
+   "haut": 145000,
+   "kmBas": 150000,
+   "kmHaut": 60000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer1_s": {
+  "modele": "boxer1_s",
+  "debut": 1971,
+  "fin": 1973,
+  "neuf": null,
+  "occasion": {
+   "bas": 140000,
+   "moyen": 190000,
+   "haut": 260000,
+   "kmBas": 140000,
+   "kmHaut": 50000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer1_rs": {
+  "modele": "boxer1_rs",
+  "debut": 1972,
+  "fin": 1973,
+  "neuf": null,
+  "occasion": {
+   "bas": 430000,
+   "moyen": 560000,
+   "haut": 750000,
+   "kmBas": 130000,
+   "kmHaut": 40000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "boxer2_30": {
+  "modele": "boxer2_30",
+  "debut": 1977,
+  "fin": 1983,
+  "neuf": null,
+  "occasion": {
+   "bas": 48000,
+   "moyen": 65000,
+   "haut": 90000,
+   "kmBas": 220000,
+   "kmHaut": 90000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer2_32": {
+  "modele": "boxer2_32",
+  "debut": 1983,
+  "fin": 1989,
+  "neuf": null,
+  "occasion": {
+   "bas": 58000,
+   "moyen": 80000,
+   "haut": 120000,
+   "kmBas": 220000,
+   "kmHaut": 80000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "boxer2_t": {
+  "modele": "boxer2_t",
+  "debut": 1977,
+  "fin": 1989,
+  "neuf": null,
+  "occasion": {
+   "bas": 90000,
+   "moyen": 125000,
+   "haut": 175000,
+   "kmBas": 170000,
+   "kmHaut": 50000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "boxer3_c": {
+  "modele": "boxer3_c",
+  "debut": 1989,
+  "fin": 1993,
+  "neuf": null,
+  "occasion": {
+   "bas": 65000,
+   "moyen": 85000,
+   "haut": 120000,
+   "kmBas": 210000,
+   "kmHaut": 80000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer3_rs": {
+  "modele": "boxer3_rs",
+  "debut": 1991,
+  "fin": 1992,
+  "neuf": null,
+  "occasion": {
+   "bas": 170000,
+   "moyen": 225000,
+   "haut": 300000,
+   "kmBas": 130000,
+   "kmHaut": 45000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer3_t": {
+  "modele": "boxer3_t",
+  "debut": 1992,
+  "fin": 1994,
+  "neuf": null,
+  "occasion": {
+   "bas": 200000,
+   "moyen": 270000,
+   "haut": 370000,
+   "kmBas": 130000,
+   "kmHaut": 40000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer4_c": {
+  "modele": "boxer4_c",
+  "debut": 1993,
+  "fin": 1998,
+  "neuf": null,
+  "occasion": {
+   "bas": 78000,
+   "moyen": 105000,
+   "haut": 150000,
+   "kmBas": 190000,
+   "kmHaut": 70000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "boxer4_rs": {
+  "modele": "boxer4_rs",
+  "debut": 1995,
+  "fin": 1996,
+  "neuf": null,
+  "occasion": {
+   "bas": 230000,
+   "moyen": 300000,
+   "haut": 400000,
+   "kmBas": 120000,
+   "kmHaut": 35000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer4_t": {
+  "modele": "boxer4_t",
+  "debut": 1995,
+  "fin": 1998,
+  "neuf": null,
+  "occasion": {
+   "bas": 140000,
+   "moyen": 190000,
+   "haut": 270000,
+   "kmBas": 150000,
+   "kmHaut": 45000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer4_clubt": {
+  "modele": "boxer4_clubt",
+  "debut": 1995,
+  "fin": 1998,
+  "neuf": null,
+  "occasion": {
+   "bas": 750000,
+   "moyen": 900000,
+   "haut": 1000000,
+   "kmBas": 60000,
+   "kmHaut": 15000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer5_c": {
+  "modele": "boxer5_c",
+  "debut": 1997,
+  "fin": 2001,
+  "neuf": null,
+  "occasion": {
+   "bas": 24000,
+   "moyen": 31000,
+   "haut": 42000,
+   "kmBas": 210000,
+   "kmHaut": 90000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "boxer5_club": {
+  "modele": "boxer5_club",
+  "debut": 2003,
+  "fin": 2005,
+  "neuf": null,
+  "occasion": {
+   "bas": 75000,
+   "moyen": 95000,
+   "haut": 130000,
+   "kmBas": 120000,
+   "kmHaut": 40000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer5_t": {
+  "modele": "boxer5_t",
+  "debut": 2000,
+  "fin": 2005,
+  "neuf": null,
+  "occasion": {
+   "bas": 50000,
+   "moyen": 65000,
+   "haut": 90000,
+   "kmBas": 170000,
+   "kmHaut": 60000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "boxer5_clubt": {
+  "modele": "boxer5_clubt",
+  "debut": 2001,
+  "fin": 2005,
+  "neuf": null,
+  "occasion": {
+   "bas": 130000,
+   "moyen": 170000,
+   "haut": 230000,
+   "kmBas": 90000,
+   "kmHaut": 25000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer6_c": {
+  "modele": "boxer6_c",
+  "debut": 2004,
+  "fin": 2008,
+  "neuf": null,
+  "occasion": {
+   "bas": 40000,
+   "moyen": 50000,
+   "haut": 65000,
+   "kmBas": 170000,
+   "kmHaut": 70000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "boxer6_s": {
+  "modele": "boxer6_s",
+  "debut": 2004,
+  "fin": 2008,
+  "neuf": null,
+  "occasion": {
+   "bas": 45000,
+   "moyen": 57000,
+   "haut": 75000,
+   "kmBas": 160000,
+   "kmHaut": 65000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer6_sa": {
+  "modele": "boxer6_sa",
+  "debut": 2008,
+  "fin": 2012,
+  "neuf": null,
+  "occasion": {
+   "bas": 58000,
+   "moyen": 70000,
+   "haut": 88000,
+   "kmBas": 140000,
+   "kmHaut": 55000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer6_club": {
+  "modele": "boxer6_club",
+  "debut": 2006,
+  "fin": 2009,
+  "neuf": null,
+  "occasion": {
+   "bas": 100000,
+   "moyen": 125000,
+   "haut": 160000,
+   "kmBas": 90000,
+   "kmHaut": 30000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer6_t": {
+  "modele": "boxer6_t",
+  "debut": 2006,
+  "fin": 2009,
+  "neuf": null,
+  "occasion": {
+   "bas": 75000,
+   "moyen": 92000,
+   "haut": 120000,
+   "kmBas": 130000,
+   "kmHaut": 50000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer7_s": {
+  "modele": "boxer7_s",
+  "debut": 2011,
+  "fin": 2015,
+  "neuf": null,
+  "occasion": {
+   "bas": 70000,
+   "moyen": 82000,
+   "haut": 98000,
+   "kmBas": 120000,
+   "kmHaut": 45000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer7_sa": {
+  "modele": "boxer7_sa",
+  "debut": 2011,
+  "fin": 2015,
+  "neuf": null,
+  "occasion": {
+   "bas": 71000,
+   "moyen": 84000,
+   "haut": 100000,
+   "kmBas": 120000,
+   "kmHaut": 45000
+  },
+  "collection": true,
+  "sur": "modele"
+ },
+ "boxer7_s2": {
+  "modele": "boxer7_s2",
+  "debut": 2015,
+  "fin": 2019,
+  "neuf": null,
+  "occasion": {
+   "bas": 88000,
+   "moyen": 102000,
+   "haut": 120000,
+   "kmBas": 90000,
+   "kmHaut": 30000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer7_club": {
+  "modele": "boxer7_club",
+  "debut": 2017,
+  "fin": 2019,
+  "neuf": null,
+  "occasion": {
+   "bas": 140000,
+   "moyen": 165000,
+   "haut": 195000,
+   "kmBas": 50000,
+   "kmHaut": 12000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer7_clubt": {
+  "modele": "boxer7_clubt",
+  "debut": 2017,
+  "fin": 2019,
+  "neuf": null,
+  "occasion": {
+   "bas": 330000,
+   "moyen": 400000,
+   "haut": 480000,
+   "kmBas": 30000,
+   "kmHaut": 5000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer8_c": {
+  "modele": "boxer8_c",
+  "debut": 2019,
+  "fin": 2024,
+  "neuf": null,
+  "occasion": {
+   "bas": 95000,
+   "moyen": 108000,
+   "haut": 122000,
+   "kmBas": 70000,
+   "kmHaut": 15000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer8_s": {
+  "modele": "boxer8_s",
+  "debut": 2019,
+  "fin": 2024,
+  "neuf": null,
+  "occasion": {
+   "bas": 108000,
+   "moyen": 122000,
+   "haut": 138000,
+   "kmBas": 70000,
+   "kmHaut": 15000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer8_gts": {
+  "modele": "boxer8_gts",
+  "debut": 2021,
+  "fin": 2024,
+  "neuf": null,
+  "occasion": {
+   "bas": 135000,
+   "moyen": 150000,
+   "haut": 168000,
+   "kmBas": 50000,
+   "kmHaut": 8000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer8_club": {
+  "modele": "boxer8_club",
+  "debut": 2021,
+  "fin": 2024,
+  "neuf": null,
+  "occasion": {
+   "bas": 185000,
+   "moyen": 210000,
+   "haut": 240000,
+   "kmBas": 30000,
+   "kmHaut": 4000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "boxer8_ts": {
+  "modele": "boxer8_ts",
+  "debut": 2020,
+  "fin": 2024,
+  "neuf": null,
+  "occasion": {
+   "bas": 175000,
+   "moyen": 198000,
+   "haut": 225000,
+   "kmBas": 50000,
+   "kmHaut": 10000
+  },
+  "collection": true,
+  "sur": "voisin"
+ }
+}

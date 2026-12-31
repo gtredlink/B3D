@@ -26,6 +26,14 @@ export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   // Supercars et sportives
   gt3rs: [265, 325, "semi"], fleuret430: [215, 285, "semi"], supercar: [245, 305, "sport"], corsaire: [245, 305, "sport"], sirio_v6: [245, 305, "sport"], quaranta: [245, 335, "sport"], belcanto: [225, 265, "sport"], tempete: [255, 355, "sport"], raiden: [205, 225, "sport"],
   absolue: [285, 355, "sport"], nevada: [275, 315, "sport"], eclair_r2: [265, 325, "sport"], endurance: [255, 315, "sport"], heritage: [245, 295, "sport"],
+  boxer1_t: [165, 165, "ancienne"], boxer1_s: [185, 185, "ancienne"], boxer1_rs: [185, 215, "ancienne"],
+  boxer2_30: [185, 215, "sport"], boxer2_32: [205, 225, "sport"], boxer2_t: [205, 245, "sport"],
+  boxer3_c: [205, 225, "sport"], boxer3_rs: [205, 255, "sport"], boxer3_t: [225, 265, "sport"],
+  boxer4_c: [205, 255, "sport"], boxer4_rs: [225, 265, "sport"], boxer4_t: [225, 285, "sport"], boxer4_clubt: [235, 285, "sport"],
+  boxer5_c: [205, 255, "sport"], boxer5_club: [235, 295, "sport"], boxer5_t: [225, 295, "sport"], boxer5_clubt: [235, 315, "sport"],
+  boxer6_c: [235, 265, "sport"], boxer6_s: [235, 295, "sport"], boxer6_sa: [235, 295, "sport"], boxer6_club: [235, 305, "semi"], boxer6_t: [235, 305, "sport"],
+  boxer7_s: [245, 295, "sport"], boxer7_sa: [245, 295, "sport"], boxer7_s2: [245, 305, "sport"], boxer7_club: [245, 305, "semi"], boxer7_clubt: [265, 325, "semi"],
+  boxer8_c: [235, 295, "sport"], boxer8_s: [245, 305, "sport"], boxer8_gts: [245, 305, "sport"], boxer8_club: [255, 315, "semi"], boxer8_ts: [255, 315, "sport"],
   // Classiques
   chamois: [145, 145, "ancienne"], rainette: [145, 145, "ancienne"], solvik: [165, 165, "ancienne"], berlinette: [165, 165, "ancienne"], bronco68: [195, 195, "ancienne"], hachi: [185, 185, "ancienne"], groupeb: [225, 225, "sport"], kitsune_240: [175, 175, "ancienne"], griffe19: [185, 185, "ancienne"],
   cantata: [185, 205, "ancienne"], tarn1800: [175, 175, "ancienne"], tarn16s: [185, 185, "ancienne"], tarn28: [205, 205, "route"], grenadine16: [185, 185, "route"], isar23: [205, 205, "route"], saetta: [205, 205, "route"], fjord: [185, 185, "ancienne"],

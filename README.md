@@ -93,7 +93,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (280)
+## Véhicules (312)
 
 <details>
 <summary>Motos (87)</summary>
@@ -191,7 +191,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (193)</summary>
+<summary>Voitures (225)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -383,6 +383,38 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Fornace Biglia 1.2 | Citadine | 4 cyl 1.2 • Traction | 69 ch | 865 kg |
 | Rochevert Rainette 1.2 | Citadine | 4 cyl 1.2 • Traction | 55 ch | 790 kg |
 | Cévenole Noisette 1.0 | Citadine | 3 cyl 1.0 • Traction | 68 ch | 805 kg |
+| Pfalzer Boxer I 2.4 | Classique | Flat-6 2.4 à air • Propulsion | 130 ch | 1050 kg |
+| Pfalzer Boxer I 2.4 S | Classique | Flat-6 2.4 à air • Propulsion | 190 ch | 1075 kg |
+| Pfalzer Boxer I 2.7 Allégée | Classique | Flat-6 2.7 à air • Propulsion | 210 ch | 975 kg |
+| Pfalzer Boxer II 3.0 | Classique | Flat-6 3.0 à air • Propulsion | 204 ch | 1160 kg |
+| Pfalzer Boxer II 3.2 | Classique | Flat-6 3.2 à air • Propulsion | 231 ch | 1160 kg |
+| Pfalzer Boxer II Turbo | Classique | Flat-6 3.3 Turbo à air • Propulsion | 300 ch | 1335 kg |
+| Pfalzer Boxer III 3.6 | Sportive | Flat-6 3.6 à air • Propulsion | 250 ch | 1350 kg |
+| Pfalzer Boxer III 3.6 Allégée | Sportive | Flat-6 3.6 à air • Propulsion | 260 ch | 1230 kg |
+| Pfalzer Boxer III Turbo | Sportive | Flat-6 3.6 Turbo à air • Propulsion | 360 ch | 1470 kg |
+| Pfalzer Boxer IV 3.6 | Sportive | Flat-6 3.6 à air • Propulsion | 285 ch | 1370 kg |
+| Pfalzer Boxer IV 3.8 Allégée | Sportive | Flat-6 3.8 à air • Propulsion | 300 ch | 1270 kg |
+| Pfalzer Boxer IV Turbo | Sportive | Flat-6 3.6 biturbo à air • Intégrale | 408 ch | 1500 kg |
+| Pfalzer Boxer IV Club Turbo | Sportive | Flat-6 3.6 biturbo à air • Propulsion | 430 ch | 1290 kg |
+| Pfalzer Boxer V 3.4 | Sportive | Flat-6 3.4 Atmo • Propulsion | 300 ch | 1320 kg |
+| Pfalzer Boxer V Club 3.6 | Sportive | Flat-6 3.6 Atmo • Propulsion | 381 ch | 1380 kg |
+| Pfalzer Boxer V Turbo | Sportive | Flat-6 3.6 biturbo • Intégrale | 420 ch | 1540 kg |
+| Pfalzer Boxer V Club Turbo | Sportive | Flat-6 3.6 biturbo • Propulsion | 462 ch | 1440 kg |
+| Pfalzer Boxer VI 3.6 | Sportive | Flat-6 3.6 Atmo • Propulsion | 325 ch | 1395 kg |
+| Pfalzer Boxer VI 3.8 S | Sportive | Flat-6 3.8 Atmo • Propulsion | 355 ch | 1420 kg |
+| Pfalzer Boxer VI 3.8 S injection directe | Sportive | Flat-6 3.8 Atmo • Propulsion | 385 ch | 1455 kg |
+| Pfalzer Boxer VI Club 3.6 | Sportive | Flat-6 3.6 Atmo • Propulsion | 415 ch | 1395 kg |
+| Pfalzer Boxer VI Turbo | Sportive | Flat-6 3.6 biturbo • Intégrale | 480 ch | 1585 kg |
+| Pfalzer Boxer VII 3.8 S | Sportive | Flat-6 3.8 Atmo • Propulsion | 400 ch | 1470 kg |
+| Pfalzer Boxer VII 3.8 S auto | Sportive | Flat-6 3.8 Atmo • Propulsion | 400 ch | 1490 kg |
+| Pfalzer Boxer VII 3.0 S biturbo | Sportive | Flat-6 3.0 biturbo • Propulsion | 420 ch | 1535 kg |
+| Pfalzer Boxer VII Club 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 500 ch | 1430 kg |
+| Pfalzer Boxer VII Club Turbo | Sportive | Flat-6 3.8 biturbo • Propulsion | 700 ch | 1470 kg |
+| Pfalzer Boxer VIII 3.0 | Sportive | Flat-6 3.0 biturbo • Propulsion | 385 ch | 1505 kg |
+| Pfalzer Boxer VIII 3.0 S | Sportive | Flat-6 3.0 biturbo • Propulsion | 450 ch | 1515 kg |
+| Pfalzer Boxer VIII 3.0 GT | Sportive | Flat-6 3.0 biturbo • Propulsion | 480 ch | 1525 kg |
+| Pfalzer Boxer VIII Club 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 510 ch | 1435 kg |
+| Pfalzer Boxer VIII Turbo | Sportive | Flat-6 3.8 biturbo • Intégrale | 650 ch | 1640 kg |
 | Rochevert Vigie Ambulance | Secours | 4 cyl 2.3 turbo diesel • Traction | 165 ch | 2850 kg |
 | Rochevert Bastion 280 Pompe-tonne | Secours | 6 cyl 7.7 turbo diesel • Propulsion | 282 ch | 11200 kg |
 | Rochevert Garrigue 280 4×4 | Secours | 6 cyl 7.7 turbo diesel • Intégrale | 282 ch | 9300 kg |

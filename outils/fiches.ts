@@ -23,6 +23,14 @@ const REPERES: Record<string, readonly [number, number, number]> = {
   merle: [8000, 6000, 6], daytona: [12500, 11900, 6], libellule_400: [14500, 13000, 6], pelerin: [14500, 12500, 6], bonneville: [7400, 3750, 5],
   "4x4": [6400, 4800, 5], groupeb: [7500, 5500, 6], gransport: [8500, 7000, 7], tempete: [8500, 6750, 7], stingray: [8400, 6300, 8], vipere: [6000, 4800, 6], colosse: [6000, 4250, 10],
   hachi: [6600, 5200, 5], berlinette: [6000, 5000, 5], cantata: [7500, 5500, 5], chamois: [5800, 3000, 4], kitsune_240: [5600, 4400, 5], fjord: [5400, 2500, 5], brise: [7000, 4000, 6], brise_rf: [7000, 4000, 6], sorano2000: [8300, 7500, 6], kaminari: [5600, 4800, 6], onyx: [7000, 3700, 6], kitsune_370: [7000, 5200, 6], mulet: [6000, 4000, 5],
+  boxer1_t: [5600, 4000, 5], boxer1_s: [6500, 5200, 5], boxer1_rs: [6300, 5100, 5],
+  boxer2_30: [5900, 4300, 5], boxer2_32: [5900, 4800, 5], boxer2_t: [5500, 0, 4],
+  boxer3_c: [6100, 4800, 5], boxer3_rs: [6100, 4800, 5], boxer3_t: [5500, 0, 5],
+  boxer4_c: [6100, 5250, 6], boxer4_rs: [6500, 5400, 6], boxer4_t: [5750, 0, 6], boxer4_clubt: [5750, 0, 6],
+  boxer5_c: [6800, 4600, 6], boxer5_club: [7400, 5000, 6], boxer5_t: [6000, 0, 6], boxer5_clubt: [5700, 0, 6],
+  boxer6_c: [6800, 4250, 6], boxer6_s: [6600, 4600, 6], boxer6_sa: [6500, 4400, 7], boxer6_club: [7600, 5500, 6], boxer6_t: [6000, 0, 6],
+  boxer7_s: [7400, 5600, 7], boxer7_sa: [7400, 5600, 7], boxer7_s2: [6500, 0, 7], boxer7_club: [8250, 6250, 7], boxer7_clubt: [7000, 0, 7],
+  boxer8_c: [6500, 0, 8], boxer8_s: [6500, 0, 8], boxer8_gts: [6500, 0, 8], boxer8_club: [8400, 6100, 7], boxer8_ts: [6750, 0, 8],
   s16: [6000, 4100, 5], supercar: [0, 0, 7], corsaire: [0, 0, 7], sterling: [0, 0, 8], bramwell_s: [0, 0, 8], belgrave: [0, 0, 8], tirreno_s: [7000, 4750, 6], sirio_v6: [7500, 3000, 8], quadri: [0, 0, 8], m4: [0, 0, 8], berline_l6: [0, 0, 8], endurance: [0, 0, 8], riviera: [0, 0, 9], ambassade: [0, 0, 9], baroudeur: [0, 0, 10], facteur: [0, 0, 5], atelier: [0, 0, 6], emissaire: [3750, 2000, 6], musette: [4600, 2000, 5], heritage: [0, 0, 6], fleuret430: [6950, 4000, 6], sylphe: [5500, 3000, 5], alcyon: [6800, 3500, 6],
 };
 

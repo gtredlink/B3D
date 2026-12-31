@@ -34,11 +34,17 @@ const BERLINETTE_SPORT: Palette = { couleurs: [BERLINE, BLANC, NOIR, ORAGE, SATI
 const BERLINETTE_SPRINT: Palette = { couleurs: [t("Bleu paon", 0x0f5b6e), t("Orange crépi", 0xd9662b), t("Orange couchant", 0xf08a24), t("Bleu éclipse", 0x1a2440), ACIER, BERLINE, BLANC, NOIR], jantes: [LAQUE, ANTHRACITE, ALU] };
 const BERLINETTE_PISTE: Palette = { couleurs: [t("Bleu course mat", 0x2a5fae), BLANC, NOIR, ORAGE, BRASIER, CIEL, t("Rouge séisme", 0xc4161c), t("Bleu paon", 0x0f5b6e)], jantes: [LAQUE, ANTHRACITE, TITANE] };
 
+/** Boxer : une palette par époque de peinture, vives pour les anciennes, nacrées et métallisées ensuite. */
+const BOXER_ANCIENNE: Palette = { couleurs: [BLANC, t("Orange capucine", 0xd4501e), t("Vert fougère", 0x4f9a3c), SOLEIL, CERISE, t("Brun sépia", 0x4b3325), ARGENT, NOIR], jantes: [ALU, LAQUE] };
+const BOXER_MODERNE: Palette = { couleurs: [BLANC, ARGENT, NOIR, CERISE, SOLEIL, LARGE, LAZULI, t("Bleu lagon", 0x2e8fc4), t("Vert d'eau", 0x8fc4ae)], jantes: [ALU, ANTHRACITE] };
+const BOXER_RECENTE: Palette = { couleurs: [BLANC, ARGENT, GRAPHITE, t("Gris galet", 0xb9b9ae), NOIR, CERISE, SOLEIL, LAZULI, LARGE, t("Vert sous-bois", 0x2f7a3a)], jantes: [ALU, ANTHRACITE, LAQUE, t("Or satiné", 0xb39a6a)] };
+
 export function paletteUsine(genre: "moto" | "voiture", id: string): Palette {
   const f = FAMILLES[genre][id];
   if (f?.nom === "Farallón") return f.sport ? FARALLON_SPORT : FARALLON;
   if (f?.nom === "Griffe II") return f.sport ? GRIFFE2_SPORT : GRIFFE2;
   if (f?.nom === "Berlinette II") return /Piste|Apogée|Coupe|Compétition/.test(f.version) ? BERLINETTE_PISTE : /Sprint/.test(f.version) ? BERLINETTE_SPRINT : /Voyage/.test(f.version) ? BERLINETTE_VOYAGE : f.sport ? BERLINETTE_SPORT : BERLINETTE;
+  if (f?.nom.startsWith("Boxer ")) return /^Boxer (I|II)$/.test(f.nom) ? BOXER_ANCIENNE : /^Boxer (III|IV|V)$/.test(f.nom) ? BOXER_MODERNE : BOXER_RECENTE;
   if (f?.nom !== "Tarn 7") return SOBRE;
   return id.startsWith("tarn7_x") ? TARN_X : f.sport ? TARN_SPORT : TARN_SAGE;
 }

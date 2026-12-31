@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 31 décembre 2026, version 0.1.71 en préparation.
+État : 31 décembre 2026, version 0.1.72 en préparation.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 

@@ -5,7 +5,7 @@ import type { ModeBoite } from "./physique/boite.ts";
  * Le choix fait au volant de l'une d'elles lui reste propre ; les autres véhicules gardent le réglage commun.
  */
 export type ChoixBoite = ModeBoite | "manuelle";
-export const AUTO_DORIGINE: ReadonlySet<string> = new Set(["gti7", "gti7_230", "gti7_245", "tarn7_10a", "tarn7_16da", "tarn7_20da", "tarn7_xa", "tarn7_15a", "tarn7_15sw", "tarn7_20sw", "tarn7_gtd", "gti7_265", "gti7_290", "tarn7_xsw", "griffe2_16a", "griffe2_cc16a", "farallon_a", "farallon_hr", "farallon_x", "farallon_c", "berlinette250", "berl2_252l", "berl2_252v", "berl2_292", "berl2_292v", "berl2_300v", "berl2_300", "berl2_300a", "berl2_300s", "berl2_300p", "berl2_300c", "berl2_300e", "berl2_345"]);
+export const AUTO_DORIGINE: ReadonlySet<string> = new Set(["gti7", "gti7_230", "gti7_245", "tarn7_10a", "tarn7_16da", "tarn7_20da", "tarn7_xa", "tarn7_15a", "tarn7_15sw", "tarn7_20sw", "tarn7_gtd", "gti7_265", "gti7_290", "tarn7_xsw", "griffe2_16a", "griffe2_cc16a", "farallon_a", "farallon_hr", "farallon_x", "farallon_c", "boxer6_sa", "boxer7_sa", "boxer7_s2", "boxer7_club", "boxer7_clubt", "boxer8_c", "boxer8_s", "boxer8_gts", "boxer8_club", "boxer8_ts", "berlinette250", "berl2_252l", "berl2_252v", "berl2_292", "berl2_292v", "berl2_300v", "berl2_300", "berl2_300a", "berl2_300s", "berl2_300p", "berl2_300c", "berl2_300e", "berl2_345"]);
 const CHOIX: readonly string[] = ["eco", "route", "sport", "manuelle"];
 const estChoix = (x: unknown): x is ChoixBoite => typeof x === "string" && CHOIX.includes(x);
 

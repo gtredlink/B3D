@@ -117,3 +117,12 @@ test("drapeaux : la piste seulement, pas la route qui la longe ou l'enjambe", ()
   const n = 400, c = { pas: 2, demi: new Float32Array(n).fill(6), pentes: new Float32Array(n), points: Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI, R = (n * 2) / (2 * Math.PI); return { x: R * Math.cos(a), z: R * Math.sin(a), y: 10, tx: -Math.sin(a), tz: Math.cos(a), s: i * 2, courbure: 1 / R, devers: 0 }; }) } as never, R = 800 / (2 * Math.PI);
   assert.ok(surPiste(c, R, 10.3, 0)); assert.ok(surPiste(c, R + 8, 10.3, 0), "vibreur et bas-côté"); assert.ok(!surPiste(c, R + 16, 10, 0), "route voisine"); assert.ok(!surPiste(c, R, 17, 0), "pont au-dessus");
 });
+
+test("circuit, circulation : le nez ne pivote jamais d'un coup, même en s'arrêtant", () => {
+  const t = creer(1), j = joueur(6000, 0, 30); t.regler(24, j.x, j.z); const dt = 0.01; let s = 6000;
+  for (let k = 0; k < 9000; k++) {
+    s += 30 * dt; const p = c.points[Math.round(s / c.pas) % n]; j.x = p.x - p.tz * 2.6; j.z = p.z + p.tx * 2.6; j.cap = Math.atan2(p.tx, -p.tz);
+    const avant = t.usagers.map((o) => ({ s: o.s, vit: o.vit })); t.pas(dt, j);
+    t.usagers.forEach((o, q) => { if (!o.libre && !o.epave && Math.abs(o.s - avant[q].s) < 5 && o.vit < 3) assert.ok(Math.abs(o.w) < 2.5, `${TYPES[o.type].nom} : ${o.w.toFixed(1)} rad/s à ${o.vit.toFixed(1)} m/s, ${o.s.toFixed(0)} m`); });
+  }
+});

@@ -7,11 +7,11 @@ import { COUPES, optique992 } from "./coupes.ts";
 import { tube } from "./italiennes.ts";
 import { BLANC, CHROME, GRENAT, GRIS_NOIR, NOIR, ROUGE, VIF } from "./teintes.ts";
 
-const rect = (a0: number, a1: number, b0: number, b1: number): Pt[] => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
-const cercle = (a: number, b: number, r: number, n = 14): Pt[] => Array.from({ length: n }, (_, i) => [a + r * Math.cos((i * 2 * Math.PI) / n), b + r * Math.sin((i * 2 * Math.PI) / n)] as Pt);
-const sombre = (coul: number, k: number) => new THREE.Color(coul).multiplyScalar(k).getHex();
+export const rect = (a0: number, a1: number, b0: number, b1: number): Pt[] => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
+export const cercle = (a: number, b: number, r: number, n = 14): Pt[] => Array.from({ length: n }, (_, i) => [a + r * Math.cos((i * 2 * Math.PI) / n), b + r * Math.sin((i * 2 * Math.PI) / n)] as Pt);
+export const sombre = (coul: number, k: number) => new THREE.Color(coul).multiplyScalar(k).getHex();
 /** Bandeau posé sur le dessus (pièces), de l'abscisse x0 à x1 des deux côtés ; d'un seul tenant si x0 = 0. */
-function bande(o: Outils, d0: number, d1: number, x0: number, x1: number, dep: number, mat: number, coul: number, biais = 0, n = 6) {
+export function bande(o: Outils, d0: number, d1: number, x0: number, x1: number, dep: number, mat: number, coul: number, biais = 0, n = 6) {
   const { so, c, carene } = o.ca, p = new THREE.Vector3(), S = (x: number, d: number) => { carene.surDessus(c.zAv + d, Math.abs(x), p); return [x, p.y + dep, c.zAv + d, 0, 1, 0, 0, 0, 0]; };
   for (const s of x0 > 0 ? [-1, 1] : [0]) for (let i = 0; i < n; i++) {
     const f = (u: number) => (s ? s * (x0 + (x1 - x0) * u) : -x1 + 2 * x1 * u), a = f(i / n), b = f((i + 1) / n), da = biais * Math.abs(a), db = biais * Math.abs(b);
@@ -20,7 +20,7 @@ function bande(o: Outils, d0: number, d1: number, x0: number, x1: number, dep: n
   }
 }
 /** Bas de caisse d'un essieu à l'autre. */
-const jupe = (o: Outils, d0: number, d1: number, y: number, mat: number = M.LAQUE, coul = GRIS_NOIR) => o.flanc(-1, [[d0, 0.02], [d1, 0.02], [d1, y], [d0, y]], mat, coul);
+export const jupe = (o: Outils, d0: number, d1: number, y: number, mat: number = M.LAQUE, coul = GRIS_NOIR) => o.flanc(-1, [[d0, 0.02], [d1, 0.02], [d1, y], [d0, y]], mat, coul);
 
 /** Arête du nez : la tôle avance de `a` sur l'axe à la hauteur `y0`, et la ligne remonte en V de `pente` par mètre vers les phares. */
 function areteNez(o: Outils, a: number, y0: number, pente: number, demi: number, haut: number) {
@@ -45,13 +45,13 @@ function projecteur(o: Outils, x: number, y: number, d: number, r: number, prof 
   }
 }
 /** Pavé droit symétrique ou central (pièces), incliné de `rx` : aileron et ses joues. */
-function pave(o: Outils, x: number, y: number, d: number, lx: number, ly: number, lz: number, mat: number, coul: number, rx = 0) {
+export function pave(o: Outils, x: number, y: number, d: number, lx: number, ly: number, lz: number, mat: number, coul: number, rx = 0) {
   const { so, c } = o.ca;
   for (const s of x ? [-1, 1] : [1]) so.geo(new THREE.BoxGeometry(lx, ly, lz), mat, coul, new THREE.Matrix4().makeTranslation(s * x, y, c.zAv + d).multiply(new THREE.Matrix4().makeRotationX(rx)));
 }
 
 /** Joue verticale découpée [d, y], des deux côtés. */
-function joue(o: Outils, x: number, pts: readonly Pt[], ep: number, mat: number, coul: number) {
+export function joue(o: Outils, x: number, pts: readonly Pt[], ep: number, mat: number, coul: number) {
   const { so, c } = o.ca, g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([d, y]) => new THREE.Vector2(-d, y))), { depth: ep, bevelEnabled: false }).rotateY(Math.PI / 2);
   for (const s of [-1, 1]) so.geo(g.clone(), mat, coul, new THREE.Matrix4().makeTranslation(s * x - ep / 2, 0, c.zAv));
 }

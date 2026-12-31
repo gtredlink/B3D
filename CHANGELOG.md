@@ -2,6 +2,12 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.72 (31 décembre 2026)
+
+- **Pfalzer Boxer** : huit générations, une carte chacune, de la 2.4 de 1972 aux biturbos d'aujourd'hui. Trente-deux nouvelles versions : route, Turbo, Allégée, Club et Club Turbo, avec leurs phares, boucliers, queues de canard ou de baleine et ailerons. La Piste 4.0 et la Biturbo hybride rejoignent la huitième, inchangées. Les moteurs refroidis par air ont un grain plus mécanique.
+- **Circuit** : une moto ou une voiture qui s'arrête en plein écart ne pivote plus d'un coup.
+- **Versions de bureau** : Steam Deck, Linux et Windows reçoivent aussi tout le contenu de la 0.1.71, dont l'installateur n'avait pas pu être fabriqué.
+
 ## 0.1.71 (31 décembre 2026)
 
 - **Multijoueur (bêta)** : roulez à plusieurs sur n'importe quel circuit, en bac à sable, avec un simple code ou un lien d'invitation. Six joueurs au plus, sans circulation pour l'instant. Les autres sont de vraies voitures : on se touche, la tôle se froisse et les pièces volent, pour tout le monde. Heure, pluie et mobilier renversé sont communs. Aucun serveur : les joueurs se relient directement. Si la liaison coupe, on continue à rouler et on se retrouve ensuite.

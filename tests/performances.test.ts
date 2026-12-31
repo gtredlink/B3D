@@ -40,6 +40,15 @@ const REELS: Record<string, [number, number, number, number]> = {
   sorano2000: [6.3, 240, 36.5, 0.92],
   // Coupé haut espagnol : 0 à 100 et vitesse de presse ; freinage et tenue estimés.
   farallon: [8.9, 204, 36, 0.86], farallon_a: [8.9, 203, 36, 0.86], farallon_hr: [7.0, 210, 37, 0.88], farallon_x: [4.9, 250, 35, 0.95], farallon_c: [4.2, 250, 34.5, 0.97],
+  // Coupés à moteur arrière : 0 à 100 et pointe du constructeur ; freinage et tenue estimés d'après la presse de l'époque.
+  boxer1_t: [9.5, 205, 44, 0.8], boxer1_s: [7.2, 230, 43.5, 0.83], boxer1_rs: [5.9, 243, 42.5, 0.87],
+  boxer2_30: [6.7, 235, 41, 0.84], boxer2_32: [6.1, 245, 40.5, 0.86], boxer2_t: [5.3, 260, 39.5, 0.88],
+  boxer3_c: [5.7, 260, 38.5, 0.9], boxer3_rs: [5.3, 260, 37.5, 0.95], boxer3_t: [4.8, 280, 37, 0.94],
+  boxer4_c: [5.4, 275, 37.5, 0.93], boxer4_rs: [5.0, 277, 36.5, 0.98], boxer4_t: [4.5, 290, 36, 0.96], boxer4_clubt: [4.4, 295, 35.5, 1.0],
+  boxer5_c: [5.2, 280, 36.5, 0.93], boxer5_club: [4.5, 306, 35, 1.02], boxer5_t: [4.2, 305, 35.5, 0.97], boxer5_clubt: [4.1, 315, 34.5, 1.02],
+  boxer6_c: [5.0, 285, 35.5, 0.97], boxer6_s: [4.8, 293, 35, 0.99], boxer6_sa: [4.5, 300, 34.5, 1.0], boxer6_club: [4.3, 310, 33.5, 1.08], boxer6_t: [3.9, 310, 34.5, 1.0],
+  boxer7_s: [4.5, 304, 34, 1.03], boxer7_sa: [4.3, 302, 34, 1.03], boxer7_s2: [4.1, 306, 33.5, 1.04], boxer7_club: [3.4, 318, 31.5, 1.13], boxer7_clubt: [2.9, 340, 30.5, 1.2],
+  boxer8_c: [4.2, 293, 33.5, 1.03], boxer8_s: [3.6, 308, 33, 1.05], boxer8_gts: [3.4, 311, 32.5, 1.07], boxer8_club: [3.4, 318, 30.5, 1.17], boxer8_ts: [2.7, 330, 32, 1.08],
   // Berlinette II : 0 à 100 et vitesse du constructeur ; freinage et tenue estimés. Les deux voitures de course n'ont pas de chronos publiés.
   berl2_252l: [4.5, 250, 34.5, 0.99], berl2_252v: [4.5, 250, 34.8, 0.98], berl2_292: [4.4, 260, 34.2, 1.02], berl2_292v: [4.4, 250, 34.8, 0.98], berl2_300v: [4.2, 250, 34.5, 0.99], berl2_300: [4.2, 260, 34, 1.02], berl2_300a: [4.2, 275, 34, 1.02], berl2_300s: [4.2, 275, 34, 1.02], berl2_300p: [3.9, 285, 32, 1.1], berl2_300c: [3.9, 285, 32, 1.1], berl2_300e: [3.9, 285, 32, 1.1], berl2_345: [3.8, 280, 31, 1.14],
 };

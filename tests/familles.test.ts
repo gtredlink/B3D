@@ -131,3 +131,12 @@ test("familles : la Berlinette II réunit quinze versions, de 252 à 350 ch, san
   // Voitures de course : boîte séquentielle, donc jamais automatique d'origine, et pas d'antidérapage.
   for (const id of ["berl2_270k", "berl2_350k"]) { assert.ok(!AUTO_DORIGINE.has(id), id); assert.equal(electroniqueDe("voiture", id).esp, false, id); }
 });
+
+test("familles : la Boxer a une carte par génération, et ses deux anciennes fiches y entrent sans rien perdre", () => {
+  const de = (n: string) => VOITURES.filter((f) => f.famille?.nom === n);
+  assert.deepEqual(["I", "II", "III", "IV", "V", "VI", "VII", "VIII"].map((n) => de(`Boxer ${n}`).length), [3, 3, 3, 4, 4, 5, 5, 7]);
+  for (const id of ["gt3rs", "endurance"]) { const f = de("Boxer VIII").find((x) => x.id === id)!; assert.ok(f, id); assert.equal(f.famille!.boite, undefined, `${id} : boîte inchangée`); }
+  assert.equal(VOITURES.find((f) => f.id === "heritage")!.famille, undefined);
+  // À air jusqu'à la quatrième génération, à eau ensuite.
+  for (const f of VOITURES) { const n = /^Boxer (.*)$/.exec(f.famille?.nom ?? "")?.[1]; if (n) assert.equal(/à air/.test(f.architecture), ["I", "II", "III", "IV"].includes(n), f.id); }
+});

@@ -177,7 +177,7 @@ export class ModeleVoiture {
       pivot.position.set(x, f.rayonRoue, -r.a); pivot.rotation.order = "YXZ"; c.add(pivot);
       const roue = maille(geoRoue(f.rayonRoue, large, t.jante, vis.jantes, 1, ancien), OPAQUE, pivot);
       roue.scale.x = cote; roue.castShadow = false; roue.add(mailleOmbre(volumeRoue(f.rayonRoue, large)));
-      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && (!f.electrique || ETRIERS_PEINTS.has(f.id)) && !["mistral", "ambassade", "taxi_diesel", "tribu", "massif", "estuaire", "belvedere", "versant", "plai", "4x4", "bronco68", "shizuku", "shizuku_r", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku", "farallon", "farallon_a"].includes(f.id), r.avant ? 1 : -1, vis.signature === "tarn7x" || vis.signature === "tarn7xsw" ? 0x17181b : vis.signature?.startsWith("farallon") ? 0xb8763f : undefined), OPAQUE, pivot, false);
+      const etrier = maille(geoEtrier(f.rayonRoue, large, sportif && f.pneuAvant.gomme !== "ancienne" && (!f.electrique || ETRIERS_PEINTS.has(f.id)) && !["mistral", "ambassade", "taxi_diesel", "tribu", "massif", "estuaire", "belvedere", "versant", "plai", "4x4", "bronco68", "shizuku", "shizuku_r", "shizuku2", "shizuku3", "yamaneko", "kotori", "minato", "hayama", "kazoku", "farallon", "farallon_a", "boxer2_30", "boxer2_32", "boxer3_c", "boxer4_c", "boxer5_c", "boxer6_c", "boxer8_c"].includes(f.id), r.avant ? 1 : -1, vis.signature === "tarn7x" || vis.signature === "tarn7xsw" ? 0x17181b : vis.signature?.startsWith("farallon") ? 0xb8763f : undefined), OPAQUE, pivot, false);
       etrier.scale.x = cote; etrier.castShadow = false; etrier.visible = f.id !== "bronco68"; // 1968 : pas d'étrier apparent
       this.roues.push({ pivot, roue, x, z: -r.a });
     }

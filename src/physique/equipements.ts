@@ -54,6 +54,14 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     m4: [2021, TOUT], altair: [2021, TOUT], onyx: [2021, TOUT], plaid: [2021, TOUT], foudre_x: [2021, TOUT], taxi_elec: [2021, TOUT], nevada: [2021, TOUT], gt3rs: [2022, TOUT], zephyr_r: [2022, TOUT], kitsune: [2022, TOUT],
     stingray: [2022, TOUT], colosse: [2022, TOUT], shizuku: [2023, TOUT], shizuku_r: [2023, TOUT], belgrave: [2023, TOUT], monolithe: [2023, TOUT], bramwell_s: [2025, TOUT], eclair_r2: [2025, TOUT],
     farallon: [2020, TOUT], farallon_a: [2020, TOUT], farallon_hr: [2021, TOUT], farallon_x: [2020, TOUT], farallon_c: [2021, TOUT],
+    boxer1_t: [1972, ""], boxer1_s: [1972, ""], boxer1_rs: [1972, ""],
+    boxer2_30: [1980, ""], boxer2_32: [1984, ""], boxer2_t: [1978, ""],
+    boxer3_c: [1990, "abs"], boxer3_rs: [1991, "abs"], boxer3_t: [1993, "abs"],
+    boxer4_c: [1995, "abs"], boxer4_rs: [1995, "abs"], boxer4_t: [1995, "abs"], boxer4_clubt: [1995, "abs"],
+    boxer5_c: [1998, "abs tc"], boxer5_club: [2003, "abs"], boxer5_t: [2001, TOUT], boxer5_clubt: [2001, "abs"],
+    boxer6_c: [2005, TOUT], boxer6_s: [2005, TOUT], boxer6_sa: [2009, TOUT], boxer6_club: [2007, "abs tc"], boxer6_t: [2007, TOUT],
+    boxer7_s: [2012, TOUT], boxer7_sa: [2012, TOUT], boxer7_s2: [2016, TOUT], boxer7_club: [2017, TOUT], boxer7_clubt: [2018, TOUT],
+    boxer8_c: [2020, TOUT], boxer8_s: [2019, TOUT], boxer8_gts: [2021, TOUT], boxer8_club: [2021, TOUT], boxer8_ts: [2020, TOUT],
     // Poids lourds : antiblocage obligatoire ; antidérapage exigé des cars, pas des autobus urbains, des tout-terrain ni des véhicules spéciaux.
     ccf: [2014, "abs"], fpt: [2014, "abs tc"], citybus: [2014, "abs tc"], carscolaire: [2014, TOUT],
     // Kart de location : pas même de freins à l'avant.

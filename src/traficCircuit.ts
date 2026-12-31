@@ -23,6 +23,12 @@ import { voitureParId } from "./voitures.ts";
 /** Présence de chaque véhicule : surtout des sportives, quelques autos de tous les jours, une familiale égarée. */
 export const PLATEAU: Readonly<Record<string, number>> = {
   gti: 8, gti7: 6, zephyr_r: 7, gt3rs: 8, m4: 6, isar343: 5, mx: 5, coupe: 5, rallye: 4, brise: 3, brise_rf: 2, heritage: 3, avant_rs: 3, quadri: 3, altair: 3, stingray: 2, supercar: 2, belcanto: 1, kitsune_370: 2, kaminari: 2, godai34: 1, s16: 2, griffe19: 2, swift: 2,
+  boxer3_rs: 2,
+  boxer4_rs: 2,
+  boxer5_c: 2, boxer5_club: 3, boxer5_t: 2,
+  boxer6_c: 2, boxer6_s: 2, boxer6_sa: 2, boxer6_club: 3, boxer6_t: 2,
+  boxer7_s: 2, boxer7_sa: 2, boxer7_s2: 2, boxer7_club: 4, boxer7_clubt: 2,
+  boxer8_c: 2, boxer8_s: 2, boxer8_gts: 2, boxer8_club: 4, boxer8_ts: 2,
   berline_l6: 2, citadine: 2, fjord: 1, eclair_sr: 1, arc_perf: 1, tribu: 1,
   supersport600: 4, sportive: 4, triple: 3, panigale_v4: 2, roadster: 2, hayase900: 2, gt: 1, hyper950: 1,
 };
@@ -339,7 +345,8 @@ export class TraficCircuit {
     const o = this.usagers[k], st = this.etats[k], c = this.c, i = st.i, p = c.points[i], b = c.points[(i + 1) % this.n], t = borne((o.s - p.s) / c.pas, 0, 1), L0 = this.ligneDe(k, i), L1 = this.ligneDe(k, i + 1);
     let tx = p.tx + (b.tx - p.tx) * t, tz = p.tz + (b.tz - p.tz) * t; const h = Math.hypot(tx, tz); tx /= h; tz /= h;
     o.d = L0 + (L1 - L0) * t + st.e; o.x = p.x + (b.x - p.x) * t - tz * o.d; o.z = p.z + (b.z - p.z) * t + tx * o.d; o.y = p.y + (b.y - p.y) * t;
-    const pente = ((L1 - this.ligneDe(k, i + this.n - 1)) * (1 - t) + (this.ligneDe(k, i + 2) - L0) * t) / (2 * c.pas), derive = Math.atan(pente / Math.max(0.5, 1 - p.courbure * o.d) + (o.vit > 1 ? st.ev / o.vit : 0)), cap = Math.atan2(tx, -tz) + derive, avant = o.lacet ?? 0;
+    // L'angle pris en changeant de ligne s'efface peu à peu avant l'arrêt : coupé net, le nez pivotait de dix degrés d'une image à l'autre.
+    const pente = ((L1 - this.ligneDe(k, i + this.n - 1)) * (1 - t) + (this.ligneDe(k, i + 2) - L0) * t) / (2 * c.pas), derive = Math.atan(pente / Math.max(0.5, 1 - p.courbure * o.d) + (st.ev / Math.max(o.vit, 0.4)) * borne((o.vit - 0.4) / 2.6, 0, 1)), cap = Math.atan2(tx, -tz) + derive, avant = o.lacet ?? 0;
     this.glissade(k);
     if (dt > 0) o.w = Math.atan2(Math.sin(cap - o.cap + avant), Math.cos(cap - o.cap + avant)) / dt;
     o.biais = derive; o.cap = cap + o.lacet!; o.vx = Math.sin(cap) * o.vit; o.vz = -Math.cos(cap) * o.vit;
