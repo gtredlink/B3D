@@ -16,6 +16,8 @@ try {
   const dire = async (expression) => { const r = (await env("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
   // Une page du serveur sans le jeu : n'importe quel fichier texte donne la bonne origine.
   await env("Page.enable"); await env("Page.navigate", { url: `http://localhost:${port}/tsconfig.json` }); for (let k = 0; k < 40; k++) { await new Promise((r) => setTimeout(r, 250)); if (await dire("location.port && document.readyState === 'complete' ? 1 : 0").catch(() => 0)) break; }
+  // CHARTE=ad : fourgons à l'autre enseigne, rangés dans leur dossier.
+  const ad = process.env.CHARTE === "ad"; if (ad) await dire(`import("/src/charte.ts").then((m) => m.definirCharte("ad"))`);
   const ids = await dire(`(async () => {
     const js = await (await fetch("/src/vignette.ts")).text(), THREE = await import(/from "([^"]*\\/three\\.js[^"]*)"/.exec(js)[1]);
     const { photographier } = await import("/src/vignette.ts"), { MOTOS } = await import("/src/motos.ts"), { VOITURES: AUTOS } = await import("/src/voitures.ts"), VOITURES = [...AUTOS, ...(await import("/src/karts.ts")).KARTS], { Moto } = await import("/src/physique/moto.ts"), { Voiture } = await import("/src/physique/voiture.ts");
@@ -30,6 +32,6 @@ try {
     return [...MOTOS.map((f) => "moto/" + f.id), ...VOITURES.map((f) => "voiture/" + f.id)];
   })()`);
   const liste = qui === "tout" ? ids : qui ? qui.split(",").flatMap((q) => ids.filter((i) => i === q || i.endsWith("/" + q))) : ids.filter((i) => !existsSync(D + i + ".webp")); let octets = 0;
-  for (const id of liste) { const b = Buffer.from(await dire(`photo(${JSON.stringify(id)})`), "base64"); octets += b.length; writeFileSync(D + id + ".webp", b); }
+  for (const id of liste) { const b = Buffer.from(await dire(`photo(${JSON.stringify(id)})`), "base64"); octets += b.length; writeFileSync(D + (ad ? id.replace("/", "/ad/") : id) + ".webp", b); }
   console.log(`${liste.length} miniatures, ${Math.round(octets / 1024)} Ko`);
 } finally { s?.close(); ch.once("exit", () => rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })); ch.kill(); }

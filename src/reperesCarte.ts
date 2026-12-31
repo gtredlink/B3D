@@ -1,6 +1,6 @@
 /**
  * Repères des lieux sur la grande carte : disposés sans se recouvrir à tous les zooms, filtrables par calque.
- * Priorité : garages AD (toujours entiers), concessions (regroupées tant qu'elles se touchent), puis le reste, réduit à un point quand la place manque.
+ * Priorité : garages BD (toujours entiers), concessions (regroupées tant qu'elles se touchent), puis le reste, réduit à un point quand la place manque.
  */
 import type { Station } from "./stations.ts";
 import type { Carte } from "./carte/types.ts";
@@ -10,7 +10,7 @@ import { type Borne, dessinerEclair, RESEAUX } from "./recharge.ts";
 
 export type Calque = "ad" | "concessions" | "tuning" | "occasions" | "garages" | "stations" | "bornes" | "relais" | "taxi" | "maisons";
 export const CALQUES: Record<Calque, { nom: string; teinte: string }> = {
-  ad: { nom: "Garages AD", teinte: "#d9000d" },
+  ad: { nom: "Garages BD", teinte: "#d9000d" },
   concessions: { nom: "Concessions", teinte: "#6a3fb5" },
   tuning: { nom: "Préparateurs", teinte: "#23212e" },
   occasions: { nom: "Occasions à bas prix", teinte: "#a8641c" },
@@ -25,7 +25,7 @@ export const CALQUES: Record<Calque, { nom: string; teinte: string }> = {
 export const maisonsCarte: { liste: () => Cible[] } = { liste: () => [] };
 export const calquesVisibles: Record<Calque, boolean> = { ad: true, concessions: true, tuning: true, occasions: true, garages: true, stations: true, bornes: true, relais: true, taxi: true, maisons: true };
 
-export interface Cible { /** Station : carburants vendus. */ station?: Station; x: number; z: number; nom: string; cap?: number; genre?: "voiture" | "moto"; lieu?: GenreLieu; /** Opération en cours dans ce garage AD. */ promo?: boolean; /** Maison du joueur. */ mienne?: boolean; borne?: Borne }
+export interface Cible { /** Station : carburants vendus. */ station?: Station; x: number; z: number; nom: string; cap?: number; genre?: "voiture" | "moto"; lieu?: GenreLieu; /** Opération en cours dans ce garage BD. */ promo?: boolean; /** Maison du joueur. */ mienne?: boolean; borne?: Borne }
 export interface RepereCarte {
   calque: Calque;
   /** Centre affiché et position vraie, en pixels de toile. */
@@ -122,7 +122,7 @@ export function dessinerReperes(c: CanvasRenderingContext2D, l: readonly RepereC
     c.fillStyle = teinte; c.strokeStyle = "#fff"; c.lineWidth = 1.5 * k;
     if (m.calque === "ad") {
       arrondi(c, x, y, r, r * 0.35); c.fill(); c.lineWidth = r * 0.17; c.stroke();
-      c.fillStyle = "#fff"; c.font = `italic 900 ${r * 1.18}px ${POLICE_CARTE}`; c.fillText("AD", x - r * 0.04, y + r * 0.08);
+      c.fillStyle = "#fff"; c.font = `italic 900 ${r * 1.18}px ${POLICE_CARTE}`; c.fillText("BD", x - r * 0.04, y + r * 0.08);
       // Pastille jaune : un garage du groupe a une opération en cours.
       if (m.cibles.some((q) => q.promo)) { const bx = x - r * 1.02, by = y - r * 0.98; c.beginPath(); c.arc(bx, by, r * 0.66, 0, Math.PI * 2); c.fillStyle = "#ffd21f"; c.fill(); c.lineWidth = r * 0.13; c.stroke(); c.fillStyle = "#1a1c20"; c.font = `800 ${r * 0.9}px ${POLICE_CARTE}`; c.fillText("%", bx, by + r * 0.05); }
       if (m.cibles.length > 1) { const bx = x + r * 1.02, by = y - r * 0.98; c.beginPath(); c.arc(bx, by, r * 0.72, 0, Math.PI * 2); c.fillStyle = "#121620"; c.fill(); c.lineWidth = r * 0.13; c.stroke(); c.fillStyle = "#fff"; c.font = `800 ${r * 0.95}px ${POLICE_CARTE}`; c.fillText(String(m.cibles.length), bx, by + r * 0.05); }

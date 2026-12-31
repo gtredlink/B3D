@@ -124,7 +124,7 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
     r[cleS] = tab; r.surLargeurStabilisee = stab;
     const dec = r.largeur / 2 + a.dec, x = p.x - p.tz * dec * cote2, z = p.z + p.tx * dec * cote2, avant = Math.atan2(p.tx, -p.tz), cap = cote2 > 0 ? avant : avant + Math.PI, id = `${["st", "gar", "rel"][genre]}-${cle}-${n}`; aires.push({ x, z, r: genre === 2 ? 11 : 20 });
     if (genre === 0) stations.push({ id, nom, x, z, cap: avant, marque: "Relais", prixEssence: Number(extra) || 1.86, prise: true });
-    else if (genre === 1) garages.push({ id, nom, x, z, cap, propre: extra as IdEnseigne, lieu: nom.replace(/^Garage AD /, ""), specialite: extra === "moto" ? "Motos toutes marques" : "Toutes marques" });
+    else if (genre === 1) garages.push({ id, nom, x, z, cap, propre: extra as IdEnseigne, lieu: nom.replace(/^Garage BD /, ""), specialite: extra === "moto" ? "Motos toutes marques" : "Toutes marques" });
     else relais.push({ id, nom, zone: r.zone, x, z, cap, difficulte: Number(extra) || 1 });
   });
   habillerGarages(garages, false);

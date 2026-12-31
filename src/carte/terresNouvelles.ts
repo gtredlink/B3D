@@ -313,7 +313,7 @@ export const EQUIPEMENTS_LOINTAINS = {
     ["rel-montorage", "Dépôt de Montorage", "montorage-sud", 0.4, 1.45, 1], ["rel-tourbe", "Tourbière du Couchant", "landes-embruns", 0.4, 1.55, -1], ["rel-grisaille", "Conserverie de Port-Grisaille", "corniche-landes", 0.15, 1.6, 1], ["rel-capgris", "Sémaphore du Cap Gris", "landes-cap", 0.8, 1.6, 1],
     ["rel-ocre", "Moulin à Ocre", "mesas-nord", 0.5, 1.5, -1], ["rel-rouge", "Bivouac de la Corniche Rouge", "mesas-falaises", 0.5, 1.6, 1], ["rel-scierie", "Scierie de Sombreval", "lac-noir", 0.35, 1.55, -1], ["rel-brumes", "Refuge des Brumes", "bois-noir-nord", 0.6, 1.65, 1], ["rel-aiguilles", "Chalet des Aiguilles", "aiguilles-sud", 0.8, 1.7, 1],
   ] as [string, string, string, number, number, Cote][],
-  /** Enseignes ouvertes hors du réseau AD, qui complète seul les vides ensuite. */
+  /** Enseignes ouvertes hors du réseau BD, qui complète seul les vides ensuite. */
   garages: ["moto", "boulon", "moto", "virage", "moto", "douze", "moto", "bielle"] as const,
   /** Genre, identifiant, nom, difficulté, aire stabilisée, tronçons essayés dans l'ordre. Côté imposé en ville : le terrain derrière reste libre pour le bâtiment. */
   lieux: [

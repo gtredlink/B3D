@@ -57,7 +57,7 @@ Site statique, sans serveur ni compte. Sauvegarde locale, exportable en fichier.
 ### Entretien, argent, police
 - E1. La station fait le plein, rien d'autre. Les réparations se font au garage ou par la dépanneuse.
 - E2. Vidange, usure et casse dépendent du véhicule, de sa préparation et de la façon de conduire.
-- E3. Seuls les garages AD affichent leurs prix et font des promotions. Aucun garage AD sur un circuit.
+- E3. Seuls les garages BD affichent leurs prix et font des promotions. Aucun garage BD sur un circuit.
 - E4. Aucun compteur trafiqué.
 - E5. Un accident dont le joueur n'est pas responsable ne lui coûte rien.
 - E6. On ne verbalise que ce que le joueur peut faire dans le jeu : pas les clignotants, qui n'ont pas de commande.
@@ -73,7 +73,7 @@ Site statique, sans serveur ni compte. Sauvegarde locale, exportable en fichier.
 - S3. Un son validé par le joueur ne change plus sans sa demande.
 
 ### Droits
-- D1. Noms, logos et livrées inventés, sans marque déposée ni imitation. Exception : l'identité AD.
+- D1. Noms, logos et livrées inventés, sans marque déposée ni imitation. Le réseau BD est inventé ; l'identité AD reste en réserve (« Charte garage »), sous réserve d'accord.
 - D2. Aucune image, aucun son ni modèle 3D récupéré dans le dépôt. Les références restent hors dépôt.
 - D3. Données de carte OpenStreetMap et IGN créditées.
 

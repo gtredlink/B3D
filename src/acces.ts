@@ -29,7 +29,7 @@ export function accrocher<T extends { x: number; y: number }>(l: readonly T[], x
 /** Lieux du plus proche au plus lointain, avec leur distance à vol d'oiseau (m). */
 export const parDistance = <T extends { x: number; z: number }>(l: readonly T[], x: number, z: number) => l.map((q) => ({ q, d: Math.hypot(q.x - x, q.z - z) })).sort((a, b) => a.d - b.d);
 export const texteDistance = (d: number) => (d < 950 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace(".", ",")} km`);
-/** Garage le plus proche qui prend ce véhicule : réseau AD pour les voitures, atelier moto pour les motos. Celui où l'on se trouve déjà ne compte pas. */
+/** Garage le plus proche qui prend ce véhicule : réseau BD pour les voitures, atelier moto pour les motos. Celui où l'on se trouve déjà ne compte pas. */
 export function garageDirect(carte: Pick<Carte, "garages">, genre: "moto" | "voiture", x: number, z: number) {
   const l = genre === "voiture" ? carte.garages.filter((g) => enseigneDe(g) === "ad") : garagesPour(carte.garages, "moto");
   return parDistance(l.length ? l : carte.garages, x, z).find((e) => e.d > 25)?.q ?? null;

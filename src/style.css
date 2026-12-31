@@ -397,7 +397,7 @@ input[type=checkbox] { accent-color: var(--bleu); width: 1.05rem; height: 1.05re
 #touches { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; font-size: .85rem; margin-bottom: .75rem; }
 #touches button { padding: .2rem .55rem; min-width: 6.8rem; font-size: .8rem; }
 #manette { margin: 1rem 0 0; font-size: .82rem; color: #5a6577; }
-.reglages-image { margin: 8px 0 12px; } .reglages-image summary { cursor: pointer; font-weight: 700; font-size: .9rem; padding: 6px 0; } .reglages-image h3 { font-size: .84rem; margin: 8px 0 4px; } .reglages-image .curseur { min-height: 30px; }
+.reglages-image { margin: 8px 0 12px; } #image-origine, #retros-origine { margin-top: 10px; } .reglages-image summary { cursor: pointer; font-weight: 700; font-size: .9rem; padding: 6px 0; } .reglages-image h3 { font-size: .84rem; margin: 8px 0 4px; } .reglages-image .curseur { min-height: 30px; }
 .curseur { display: grid; grid-template-columns: 1fr 7rem 4.6rem; align-items: center; gap: 6px; font-size: .84rem; }
 input[type=range] { width: 100%; accent-color: var(--bleu); }
 label.non-equipe { opacity: .62; }
@@ -752,7 +752,7 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 @keyframes flash-radar { from { opacity: var(--eclat, .55); } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #flash { --eclat: .3; } }
 #auto-ecole { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(14, 18, 28, 0.72); padding: 12px; z-index: 12; }
-#auto-ecole[hidden], #bloc-permis[hidden], #bloc-police[hidden], #bloc-boitier[hidden] { display: none; }
+#auto-ecole[hidden], #bloc-permis[hidden], #bloc-police[hidden], #bloc-boitier[hidden], .curseur[hidden] { display: none; }
 #auto-ecole .panneau { width: min(700px, 100%); max-height: 94dvh; overflow: auto; }
 #ecole-toile { display: block; width: 100%; height: min(56vw, 58dvh, 390px); border-radius: 10px; margin: .5rem 0; }
 .dep-choix b.police { background: #1c3f94; color: #f7f8fa; font: 800 17px system-ui, sans-serif; }

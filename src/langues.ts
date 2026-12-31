@@ -1,6 +1,8 @@
 // Traduction de l'interface. Le français est la langue source : les dictionnaires (src/langues/*.ts)
 // sont indexés par le texte français, et un observateur du DOM traduit ce que le jeu écrit.
 
+import { charte, reseau } from "./charte.ts";
+
 export const LANGUES = ["fr", "en", "es", "it", "de", "pt"] as const;
 export type Langue = (typeof LANGUES)[number];
 export type ChoixLangue = Langue | "auto";
@@ -103,11 +105,11 @@ function liste(s: string, profondeur: number): string {
 
 /** Texte français → langue active. Ce qui est inconnu (noms propres, descriptions) revient tel quel. */
 export function t(texte: string): string {
-  if (langue === "fr") return texte;
+  if (langue === "fr") return reseau(texte);
   let r = memoire.get(texte);
   if (r !== undefined) return r;
   const [, avant, coeur, apres] = /^(\s*)([\s\S]*?)(\s*)$/.exec(texte)!;
-  r = coeur ? avant + traduire(coeur) + apres : texte;
+  r = reseau(coeur ? avant + traduire(coeur) + apres : texte);
   // Les textes à nombres changent sans cesse : la mémoire reste bornée.
   if (memoire.size >= 4000) memoire.clear();
   memoire.set(texte, r);
@@ -175,7 +177,7 @@ async function appliquer() {
   definirDictionnaire(voulue, d);
   document.documentElement.lang = voulue;
   parcourir(document.body);
-  if (voulue !== "fr") observer();
+  if (voulue !== "fr" || charte() === "ad") observer();
 }
 
 function selecteur() {

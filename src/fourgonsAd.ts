@@ -1,5 +1,5 @@
 /**
- * Fourgon de livraison garé à côté de chaque garage AD, et choix des garages restés à l'ancienne enseigne. Logique pure, sans rendu.
+ * Fourgon de livraison garé à côté de chaque garage BD, et choix des garages restés à l'ancienne enseigne. Logique pure, sans rendu.
  * Rien n'est repéré par un numéro : tout se déduit de la carte, qui peut s'agrandir.
  */
 import type { Carte, DonneesMonde } from "./carte/types.ts";
@@ -8,7 +8,7 @@ import { enseigneDe } from "./enseignes.ts";
 import type { Garage } from "./garage.ts";
 import { ficheGaree, type VehiculeGare } from "./gares.ts";
 
-/** Garages AD de campagne qui n'ont jamais changé d'enseigne. */
+/** Garages BD de campagne qui n'ont jamais changé d'enseigne. */
 export const NB_ANCIENNES = 2;
 /** Marque les garages à l'ancienne enseigne : les plus loin de toute maison, et loin l'un de l'autre. */
 export function marquerAnciennes(garages: readonly Garage[], batiments: readonly { x: number; z: number }[]) {
@@ -44,7 +44,7 @@ function touche(o: Obstacle, pts: readonly (readonly [number, number])[]): boole
 export const obstacleFourgon = (f: FourgonGare): Obstacle => ({ forme: "boite", x: f.x, z: f.z, cap: f.cap, dl: f.l / 2, dL: f.L / 2, nom: "le fourgon du garage" });
 
 const FOURGONS = new WeakMap<readonly Garage[], readonly FourgonGare[]>();
-/** Fourgons à montrer en ce moment : dans le bac à sable, les garages indépendants passent eux aussi au réseau AD. */
+/** Fourgons à montrer en ce moment : dans le bac à sable, les garages indépendants passent eux aussi au réseau BD. */
 export const fourgonsDe = (garages: readonly Garage[]) => (FOURGONS.get(garages) ?? []).filter((f) => enseigneDe(f.garage) === "ad");
 
 /** Carte avec les fourgons en obstacles, sans arbre à leur place. */

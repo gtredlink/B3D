@@ -1,4 +1,5 @@
 /** Sigle AD tracé à la main : triangle rouge à bord chromé pointe en bas, lettres italiques claires cernées de noir. Largeur `w`, hauteur ≈ 0,52 w. */
+import { COUCHES_ANCIEN_BD, rond } from "./logoBd.ts";
 type P = [number, number];
 /** Points d'une courbe de Bézier cubique, sans son départ. */
 const courbe = (a: P, b: P, c: P, d: P, n = 7): P[] => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, u = 1 - t, k = (j: 0 | 1) => u * u * u * a[j] + 3 * u * u * t * b[j] + 3 * u * t * t * c[j] + t * t * t * d[j]; return [k(0), k(1)]; });
@@ -35,22 +36,12 @@ export function dessinerLogoAd(c: CanvasRenderingContext2D, x: number, y: number
   c.restore();
 }
 
-/** Couleurs de l'ancienne enseigne : les deux tons connus du réseau (Pantone 1795 C et 280 C). */
-export const ANCIEN_AD = { rouge: "#d22630", bleu: "#012169" } as const;
-/**
- * Enseigne d'avant 2013, VERSION PLAUSIBLE : aucune image fiable n'a été retrouvée. Faits établis : triangle rouge sans chrome (« opération Triangle Rouge », 1992)
- * et mot « autodistribution » manuscrit, « auto » en rouge et « distribution » en bleu. Le reste (filet, lettres à plat, disposition) est reconstitué :
- * si une photo d'époque apparaît, il n'y a que cette fonction et `COUCHES_ANCIEN` (`portraits/decalques.ts`) à corriger.
- * Largeur `w`, hauteur ≈ 0,52 w, mot compris.
- */
-export function dessinerAncienLogoAd(c: CanvasRenderingContext2D, x: number, y: number, w: number) {
-  c.save(); c.translate(x, y); c.scale(w / 454, w / 454);
-  c.save(); c.translate(70, 0); c.scale(0.69, 0.69); c.translate(-20, -30);
-  c.fillStyle = "#ffffff"; triangle(c, 0, 494, 26, 262, 14); c.fill(); c.fillStyle = ANCIEN_AD.rouge; triangle(c, 20, 474, 36, 250, 10); c.fill();
-  c.fillStyle = "#ffffff"; lettres(c); c.fill("evenodd"); c.restore();
-  c.fillStyle = "#ffffff"; c.beginPath(); c.roundRect(4, 166, 446, 66, 10); c.fill();
-  c.font = "italic 700 58px 'Brush Script MT', 'Segoe Script', 'Comic Sans MS', cursive"; c.textBaseline = "middle"; c.textAlign = "left";
-  const a = c.measureText("auto").width, d = c.measureText("distribution").width, k = Math.min(1, 424 / (a + d)); c.translate(227 - ((a + d) * k) / 2, 199); c.scale(k, 1);
-  c.fillStyle = ANCIEN_AD.rouge; c.fillText("auto", 0, 0); c.fillStyle = ANCIEN_AD.bleu; c.fillText("distribution", a, 0);
-  c.restore();
-}
+/** Ancienne enseigne : « ad » blanc aux ronds rouges sur un rectangle bleu-gris, dans un cadre centré de 400 de large. */
+export const ANCIEN_AD = { rouge: "#cc2229", bleu: "#4f4d68" } as const;
+export const HAUT_ANCIEN_AD = 268;
+const relever = (l: readonly (readonly [number, number])[]) => l.map(([x, y]): [number, number] => [(x - 223.5) * 0.9217, (y - 223.5) * 0.9217]), disque = (x: number, r: number) => ({ contour: relever(rond(x, 254, r, 28)) });
+export const COUCHES_ANCIEN_AD: typeof COUCHES_ANCIEN_BD = [
+  { formes: [{ contour: [[-200, -134], [200, -134], [200, 134], [-200, 134]] }], coul: ANCIEN_AD.bleu },
+  { formes: [disque(114, 80), { contour: relever([[183, 334], [160, 250], [189, 226], [220, 334]]) }, disque(307, 80), { contour: relever([[313, 112], [351, 112], [413, 334], [375, 334]]) }, { contour: relever([[182, 112], [289, 112], [300, 151], [193, 151]]) }], coul: "#ffffff" },
+  { formes: [disque(114, 43), disque(307, 43)], coul: ANCIEN_AD.rouge },
+];

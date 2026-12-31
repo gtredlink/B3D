@@ -2,6 +2,7 @@
  * Véhicules garés en 3D. De loin, une silhouette légère aux cotes et à la couleur du véhicule ; de près, le vrai modèle de la circulation,
  * sans conducteur ni feux allumés. Les carrosseries sont partagées avec la circulation et entre les places, et bâties une à la fois.
  */
+import { charte } from "./charte.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Carene, M, N } from "./autoCoque.ts";
@@ -58,8 +59,8 @@ export function silhouetteGaree(v: VehiculeGare): THREE.BufferGeometry {
   }
   for (const z of [zAv, zAr]) for (const s of [-1, 1]) a.rouleau(r, 0.2, [s * (l / 2 - 0.13), r, z], 0x17181b, 11).ajouter(new THREE.CircleGeometry(r * 0.64, 10), 0xa9afb6, new THREE.Matrix4().makeRotationY((s * Math.PI) / 2).setPosition(s * (l / 2 - 0.02), r, z));
   if (v.sorte) habiller(a, v);
-  // Le triangle rouge des fourgons AD se voit de loin
-  const ad = TRIANGLES[v.fiche ?? ""]; if (ad) for (const s of [-1, 1]) a.ajouter(new THREE.CircleGeometry(ad[2] * 0.5, 3), 0xcf0510, new THREE.Matrix4().makeRotationY((s * Math.PI) / 2).multiply(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)).setPosition(s * (l / 2 + 0.01), ad[1], -L / 2 + ad[0]));
+  // Le badge rouge des fourgons du réseau se voit de loin (triangle pour l'autre charte)
+  const ad = TRIANGLES[v.fiche ?? ""]; if (ad) for (const s of [-1, 1]) a.ajouter(charte() === "bd" || v.fiche === "musette" ? new THREE.PlaneGeometry(ad[2] * 0.58, ad[2] * 0.76) : new THREE.CircleGeometry(ad[2] * 0.5, 3), v.fiche === "musette" ? (charte() === "bd" ? 0x1b2550 : 0x4f4d68) : 0xcf0510, new THREE.Matrix4().makeRotationY((s * Math.PI) / 2).multiply(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)).setPosition(s * (l / 2 + 0.01), ad[1], -L / 2 + ad[0]));
   const g = coque ? mergeGeometries([coque, a.geometrie()]) : a.geometrie(); SILHOUETTES.set(cle, g); return g;
 }
 /** Tenue d'ambulance : bandes, croix et rampe bleue. */

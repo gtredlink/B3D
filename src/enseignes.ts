@@ -1,7 +1,8 @@
+import { charte, DEVISES, reseau } from "./charte.ts";
 import type { Organe } from "./usure.ts";
 import type { Garage } from "./garage.ts";
 
-/** Réseaux de garages. AD (voitures) : tarifs réseau et promotions ; les autres enseignes sont inventées et toujours au plein tarif, sans remise ni promotion (choix voulu). Le remorquage se paie à la distance, au même tarif partout : le plus proche est le moins cher, sauf promotion AD. Les motos vont dans leurs propres concessions, multimarques. */
+/** Réseaux de garages. BD (voitures) : tarifs réseau et promotions ; les autres enseignes sont inventées et toujours au plein tarif, sans remise ni promotion (choix voulu). Le remorquage se paie à la distance, au même tarif partout : le plus proche est le moins cher, sauf promotion BD. Les motos vont dans leurs propres concessions, multimarques. */
 export type IdEnseigne = "ad" | "boulon" | "virage" | "douze" | "bielle" | "moto" | "fracas" | "stands";
 /** `organes` : coefficient propre à une intervention (freins, vidange…), électronique sous `elec`. */
 export interface Tarifs { reparation: number; remorquage: number; entretien: number; pieces: number; organes?: Partial<Record<Organe | "elec", number>> }
@@ -12,7 +13,8 @@ export interface Enseigne {
 }
 const PLEIN: Tarifs = { reparation: 1, remorquage: 1, entretien: 1, pieces: 1 };
 export const ENSEIGNES: Record<IdEnseigne, Enseigne> = {
-  ad: { nom: "Garage AD", devise: "C'est sûr", tarifs: { reparation: 0.8, remorquage: 1, entretien: 0.85, pieces: 0.9 }, murs: 0xeef0f2, auvent: 0x2b2e33, bandeau: 0xd9000d, portes: 0x3a3e45 },
+  // `ad` : identifiant historique du réseau, gardé pour les parties en cours ; le nom affiché suit la charte.
+  ad: { get nom() { return reseau("Garage BD"); }, get devise() { return DEVISES[charte()]; }, tarifs: { reparation: 0.8, remorquage: 1, entretien: 0.85, pieces: 0.9 }, murs: 0xeef0f2, auvent: 0x2b2e33, bandeau: 0xd9000d, portes: 0x3a3e45 },
   boulon: { nom: "Boulon & Fils", devise: "Mécanique depuis toujours", tarifs: PLEIN, murs: 0xe6d9bd, auvent: 0x2f5a43, bandeau: 0xe0b04a, portes: 0x3f6b52 },
   virage: { nom: "L'Atelier du Virage", devise: "On vous remet d'aplomb", tarifs: PLEIN, murs: 0xd3dbe0, auvent: 0x24505f, bandeau: 0xf08a3c, portes: 0x31697b },
   douze: { nom: "La Clé de Douze", devise: "Toutes pannes, toutes heures", tarifs: PLEIN, murs: 0xf0d272, auvent: 0x26282d, bandeau: 0xf4f1e6, portes: 0x4a4d55 },
@@ -22,7 +24,7 @@ export const ENSEIGNES: Record<IdEnseigne, Enseigne> = {
   stands: { nom: "Stands", devise: "Réparation et plein", tarifs: PLEIN, murs: 0xdfe3e6, auvent: 0x27313d, bandeau: 0xffc933, portes: 0x55616e },
 };
 
-/** Donne à chaque garage son enseigne et son nom ; dans le bac à sable, tous les garages auto sont au réseau AD, sauf celui des circuits (jamais de réseau AD sur un circuit). */
+/** Donne à chaque garage son enseigne et son nom ; dans le bac à sable, tous les garages auto sont au réseau BD, sauf celui des circuits (jamais de réseau BD sur un circuit). */
 export function habillerGarages(garages: readonly Garage[], bac: boolean) {
   for (const g of garages) { if (!g.propre) continue; g.enseigne = bac && g.propre !== "moto" && g.propre !== "fracas" && g.propre !== "stands" ? "ad" : g.propre; g.nom = `${ENSEIGNES[g.enseigne].nom} ${g.lieu ?? ""}`.trim(); }
 }
@@ -93,9 +95,9 @@ export function operationAd(t: number, id: string): Offre | null {
   const h = texteEnNombre(id), u = t + (h % CRENEAU_LOCAL), n = Math.floor(u / CRENEAU_LOCAL), x = melanger(n ^ h);
   return x % 4 === 0 ? { promo: LOCALES[(x >>> 8) % LOCALES.length], reste: (n + 1) * CRENEAU_LOCAL - u } : null;
 }
-/** Tout ce qu'un garage AD propose à l'instant `t` ; sans `id`, la seule campagne nationale. */
+/** Tout ce qu'un garage BD propose à l'instant `t` ; sans `id`, la seule campagne nationale. */
 export const offresAd = (t: number, id = ""): Offre[] => [campagneAd(t), id ? operationAd(t, id) : null].filter((o) => o !== null);
-/** Coefficients de prix d'une enseigne à l'instant `t` : tarif du réseau, puis la meilleure offre en cours, sans cumul (réseau AD seulement). */
+/** Coefficients de prix d'une enseigne à l'instant `t` : tarif du réseau, puis la meilleure offre en cours, sans cumul (réseau BD seulement). */
 export function tarifsDe(e: IdEnseigne, t: number, id = ""): Tarifs {
   const b = ENSEIGNES[e].tarifs, l = e === "ad" ? offresAd(t, id) : [], k = (c: "reparation" | "remorquage" | "entretien" | "pieces") => b[c] * Math.min(1, ...l.map((o) => o.promo.sur[c] ?? 1));
   const organes: NonNullable<Tarifs["organes"]> = {};

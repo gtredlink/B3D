@@ -1,4 +1,5 @@
 /** Sous-menu de choix du véhicule : genre, pays, catégories, recherche, tri et fiches comparables. */
+import { cheminMiniature } from "./charte.ts";
 import { type Annonce, montantOffre } from "./revente.ts";
 import { modelesDe } from "./concessions.ts";
 import { elementLogo } from "./logos.ts";
@@ -296,7 +297,7 @@ function rendre() {
     const texte = document.createElement("span"); texte.className = "sr-texte"; texte.textContent = f.description;
     if (plusieurs) { const sport = motorisations(groupe.filter((x) => x.famille?.sport)); texte.prepend(`${groupe.length} versions, ${motorisations(groupe).length} moteurs${sport.length ? `, dont ${sport.join(" et ")}` : ""}. `, ""); }
     const photo = document.createElement("img");
-    photo.className = "sr-photo"; photo.alt = ""; photo.width = 360; photo.height = 200; photo.loading = "lazy"; photo.src = `miniatures/${genre}/${f.id}.webp`; photo.onerror = () => photo.remove();
+    photo.className = "sr-photo"; photo.alt = ""; photo.width = 360; photo.height = 200; photo.loading = "lazy"; photo.src = cheminMiniature(genre, f.id); photo.onerror = () => photo.remove();
     if (occ) { b.classList.add("sr-occasion"); cat.textContent = "Occasion"; texte.textContent = occ.texte ? [`Occasion, ${duMillesime(occ.carnet)}${occ.carnet.km.toLocaleString("fr-FR")} km`, ...occ.texte].join(" • ") : annonce(genre, f, occ.carnet); }
     b.append(photo, tete, arch, texte,
       jauge("Puissance", `${Math.round(ch)} ch`, Math.sqrt(ch / maxCh)),

@@ -18,6 +18,8 @@ export interface Gabarit { nom: string; modele: string; part: number; lourd?: bo
   fiche?: string; deux?: boolean;
   /** Cycliste : jamais tiré au sort, il a ses propres places (`TraficReseau.cyclistes`). */
   velo?: boolean;
+  /** Voiture-radar : jamais tirée au sort, elle a sa propre place (`TraficReseau.voituresRadar`). */
+  radar?: boolean;
   /** Puissance maximale, W : elle borne l'accélération dès que l'allure monte, et l'allure des lourds en côte. */
   puissance: number;
   /** Enseigne sur le toit et livrée de taxi. */
@@ -53,10 +55,12 @@ export const TYPES: Gabarit[] = [
   { nom: "un camping-car", modele: "campingcar", part: 2, L: 6.6, l: 2.25, h: 2.9, m: 3400, vmax: 20, accel: 0.9, puissance: 103e3 },
   deuxRoues("mesange_mt", 3), deuxRoues("nagare560", 4, 2.3), deuxRoues("milan900", 3.5, 3.0), deuxRoues("courlis500", 3, 2.2), deuxRoues("luchs1200", 1.5, 2.9), deuxRoues("chamois1200", 3), deuxRoues("mono125", 3, 1.8), deuxRoues("alouette350", 2, 2), deuxRoues("gt", 2), deuxRoues("supersport600", 2, 3.2), deuxRoues("renard390", 1.0, 2.3), deuxRoues("gipfel990", 0.25, 2.8), deuxRoues("loup1290", 0.1, 3.2),
   deuxRoues("tiercelet650", 3, 2.9), deuxRoues("sterne800", 2, 2.7), deuxRoues("fulmar800", 0.8, 2.7), deuxRoues("lutin125", 0.7, 1.5), deuxRoues("sapajou125", 0.4, 1.4), deuxRoues("cormoran750", 0.05, 3.0), deuxRoues("albatros1100", 0.05, 3.2),
-  // Tournées de livraison du réseau AD : peu courantes, l'ancienne fourgonnette encore moins.
-  { ...auto("emissaire", 3, 24, 1.5), nom: "un fourgon AD", livree: true }, { ...auto("emissaire_elec", 2, 24, 1.6), nom: "un fourgon AD électrique", livree: true }, { ...auto("musette", 0.6, 21, 1.1), nom: "une vieille fourgonnette AD", livree: true },
+  // Tournées de livraison du réseau BD : peu courantes, l'ancienne fourgonnette encore moins.
+  { ...auto("emissaire", 3, 24, 1.5), nom: "un fourgon BD", livree: true }, { ...auto("emissaire_elec", 2, 24, 1.6), nom: "un fourgon BD électrique", livree: true }, { ...auto("musette", 0.6, 21, 1.1), nom: "une vieille fourgonnette BD", livree: true },
   // Vus seulement sur le circuit (`traficCircuit.ts`) : jamais tirés sur route.
   auto("zephyr_r", 0, 28, 2.8), auto("m4", 0, 28, 2.8), auto("rallye", 0, 28, 2.8), auto("stingray", 0, 28, 2.8), auto("supercar", 0, 28, 2.8), auto("kitsune_370", 0, 28, 2.8), auto("kaminari", 0, 28, 2.8), auto("godai34", 0, 28, 2.8),
+  // Voitures-radars : les modèles les plus courants, à deux boîtiers près.
+  ...["mistral", "estuaire", "codru", "plai"].map((id) => ({ ...auto(id, 0, 25, 1.7), radar: true })),
   { nom: "un cycliste", modele: "velo", part: 0, L: 1.75, l: 0.55, h: 1.75, m: 84, vmax: 7, accel: 0.9, puissance: 330, deux: true, velo: true },
   deuxRoues("sportive", 0, 3.2), deuxRoues("triple", 0, 3.2), deuxRoues("panigale_v4", 0, 3.2), deuxRoues("roadster", 0, 3.2), deuxRoues("hayase900", 0, 3.2), deuxRoues("hyper950", 0, 3.2),
 ];
@@ -107,7 +111,7 @@ export const SOURD = 0.95;
 const MEMOIRE_APPEL = 2.5;
 /** Nombre de teintes proposées par modèle ; la palette est dans modeleVoiture.ts. */
 export const NB_TEINTES = 12;
-const VELO = TYPES.findIndex((g) => g.velo);
+const VELO = TYPES.findIndex((g) => g.velo), RADARS_ROULANTS = TYPES.flatMap((g, i) => (g.radar ? [i] : []));
 const CUMUL = (() => { let s = 0; return TYPES.map((g) => (s += g.part)); })();
 /** Tire un modèle selon sa présence dans la circulation. */
 const tirerType = (a: number) => { const x = a * CUMUL[CUMUL.length - 1], i = CUMUL.findIndex((c) => x < c); return i < 0 ? 0 : i; };
@@ -687,16 +691,20 @@ export class TraficReseau {
 
   /** Places tenues par des cyclistes, 0 par défaut. `sortieVelos` : faux la nuit et sous la pluie, plus personne ne part à vélo. */
   cyclistes = 0; sortieVelos = true;
+  /** Fréquence des voitures-radars, 0 (aucune, par défaut) à 2 : une seule à la fois près du joueur, puis une longue pause. */
+  voituresRadar = 0;
   private velo(i: number) { return TYPES[this.usagers[i].type].velo === true; }
   /** Espace laissé à un cycliste par l'usager `i`, m : un mètre en agglomération, un mètre cinquante ailleurs. */
   private margeVelo(i: number) { return this.velo(i) ? 0.35 : this.routes[this.etats[i].route].r.agglo ? 0.95 : 1.4; }
   /** Rue ou route où l'on roule à vélo : ni autoroute, ni bretelle, ni 2×2 voies hors de la ville, ni piste. */
   private cyclable(route: number) { const { r } = this.routes[route]; return !r.autoroute && !r.bretelle && !r.terrePlein && !r.piste && r.surface === "bitume" && (r.voies < 4 || Boolean(r.agglo)); }
+  /** Réseau secondaire, hors agglomération : c'est là que roulent les voitures-radars. */
+  private surveillable(route: number) { const { r } = this.routes[route]; return !r.autoroute && !r.bretelle && !r.acces && !r.agglo && !r.zone30 && !r.piste && r.surface === "bitume"; }
   regler(nombre: number, xJ: number, zJ: number) {
     this.usagers = []; this.etats = []; this.reserves.clear();
     if (!this.routes.length) return;
     for (let i = 0; i < nombre; i++) {
-      const tire = tirerType(this.alea()), type = i % 9 === 4 && i < 9 * this.cyclistes ? VELO : tire, g = TYPES[type];
+      const tire = tirerType(this.alea()), type = i % 9 === 4 && i < 9 * this.cyclistes ? VELO : i === 2 && this.voituresRadar > 0 ? RADARS_ROULANTS[Math.floor(this.alea() * RADARS_ROULANTS.length)] : tire, g = TYPES[type];
       this.usagers.push({
         type, teinte: Math.floor(this.alea() * NB_TEINTES), sens: 1, s: 0, d: 2, vit: 0,
         freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0,
@@ -727,17 +735,19 @@ export class TraficReseau {
     const velo = this.velo(i);
     // Rares : après chaque balade, la place reste vide une à quatre minutes.
     if (velo && (!this.sortieVelos || !st.pause)) { st.pause = true; this.endormir(o, st); st.sommeil = this.sortieVelos ? 60 + 180 * this.alea() : 20; return; }
+    const radar = TYPES[o.type].radar === true;
+    if (radar && !st.pause) { st.pause = true; this.endormir(o, st); st.sommeil = (90 + 240 * this.alea()) / Math.max(0.25, this.voituresRadar); return; }
     st.pause = false;
     const bandes: typeof this.semis[] = [[], []];
     for (const p of this.semis) {
       const d = Math.hypot(p.x - xJ, p.z - zJ);
-      if (d < 110 || d > PORTEE_VIE - 40 || (velo && !this.cyclable(p.ri))) continue;
+      if (d < 110 || d > PORTEE_VIE - 40 || (velo && !this.cyclable(p.ri)) || (radar && !this.surveillable(p.ri))) continue;
       bandes[ this.enVue(p.x, p.z, xJ, zJ) ? 1 : 0].push(p);
     }
     const pool = bandes.find((b) => b.length > 3) ?? bandes[0].concat(bandes[1]);
     Object.assign(o, { libre: 0, epave: undefined, bloque: 0, deport: false, klaxon: 0, w: 0, biais: 0, clignotant: 0, detresse: false, vol: undefined, freine: false });
     Object.assign(st, { cede: undefined, frontal: null, interfile: false, ebloui: 0, presse: false, geste: null, double: 0, reste: null, cote: 0, depuis: 99, colle: 0, passage: null, engage: false, autorise: false, quitte: -1, acc: 0, attente: 0, sommeil: 0, evite: 0, ignore: -2, faute: null, fauteT: 0, course: null, }); this.tirerConducteur(i);
-    if (!pool.length) return this.endormir(o, st);
+    if (!pool.length) { st.pause = radar; return this.endormir(o, st); }
     // On garde l'emplacement le plus dégagé de quelques tirages : pas d'apparition sous le nez d'un autre.
     let mieux = -1, choix = { route: 0, sens: 1 as 1 | -1, s: 0, voie: 0 as 0 | 1 };
     for (let essai = 0; essai < 14 && mieux < 90; essai++) {
@@ -758,7 +768,7 @@ export class TraficReseau {
       }
       if (libre > mieux) { mieux = libre; choix = { route: st.route, sens: o.sens as 1 | -1, s: st.s, voie: st.voie }; }
     }
-    if (mieux < 14) return this.endormir(o, st);
+    if (mieux < 14) { st.pause = radar; return this.endormir(o, st); }
     o.sens = choix.sens; st.route = choix.route; st.s = choix.s; st.voie = choix.voie;
     o.d = this.decalage(st.route, st.voie);
     o.vit = Math.min(this.vitesseConseillee(i, o, st) * 0.92, Math.max(3, mieux * 0.35));
@@ -813,6 +823,8 @@ export class TraficReseau {
     let g = Math.imul((i + 1) * 7919 + ++this.tires * 104729, 0x9e3779b1); g = Math.imul(g ^ (g >>> 15), 0x85ebca6b); g = (g ^ (g >>> 13)) >>> 0;
     if (this.erreurs > 0) { st.rear = (g % 1000) / 1000; st.squatte = ((g >>> 10) % 1000) / 1000 < 0.16 + 0.05 * this.folie; }
     if (TYPES[t].velo) { st.allure = 1; st.squatte = false; st.intervalle = 1.2; st.hate = 1; return; }
+    // Le chauffeur d'une voiture-radar roule un peu sous la limite, sans jamais s'énerver.
+    if (TYPES[t].radar) { st.allure = 0.91; st.squatte = false; st.rear = 0; st.intervalle = 1.9; st.douceur = 0.85; return; }
     if (this.erreurs <= 0 || TYPES[t].lourd) return;
     const noms = Object.keys(CONDUCTEURS) as Conducteur[];
     const poids = noms.map((n) => { const c = CONDUCTEURS[n]; return c.part * Math.max(0.1, 1 + c.sport * SPORT[t]) * (c.hate[0] > 1.1 ? 1 + 4 * this.folie + 3 * this.exces : 1 - (c.hate[0] < 0.95 ? 0.5 : 0.15) * this.folie) * (TYPES[t].modele === "campingcar" && c.hate[0] > 1.1 ? 0.1 : 1); });
@@ -838,9 +850,9 @@ export class TraficReseau {
     if (!this.usagers.length) return false; // circuit fermé, ou circulation coupée
     for (let e = 0; e < 14; e++) {
       const i = Math.floor(this.alea() * this.usagers.length), o = this.usagers[i], st = this.etats[i], loin = Math.hypot(o.x - j.x, o.z - j.z);
-      if (o.libre || st.sommeil > 0 || st.course || st.engage || TYPES[o.type].lourd || o.vit < 9 || loin < 30 || loin > 420) continue;
+      if (o.libre || st.sommeil > 0 || st.course || st.engage || TYPES[o.type].lourd || TYPES[o.type].radar || o.vit < 9 || loin < 30 || loin > 420) continue;
       const c = this.chercherDevant(i, o.d, 90, j), q = c ? c.qui : -1;
-      if (q < 0 || this.usagers[q].libre || TYPES[this.usagers[q].type].lourd || this.etats[q].course || Math.cos(this.usagers[q].cap - o.cap) < 0.8) continue;
+      if (q < 0 || this.usagers[q].libre || TYPES[this.usagers[q].type].lourd || TYPES[this.usagers[q].type].radar || this.etats[q].course || Math.cos(this.usagers[q].cap - o.cap) < 0.8) continue;
       // Il leur faut de la route : meneur dégagé, pas de carrefour tout proche, ni une rue lente.
       const e2 = this.etats[q], u2 = this.usagers[q];
       if (e2.engage || this.ligne(e2.route, u2.sens) - e2.s < 250 || this.vitesseConseillee(q, u2, e2) < 13 || this.chercherDevant(q, u2.d, 70, j)) continue;
@@ -1279,7 +1291,7 @@ export class TraficReseau {
     const candidats: { i: number; faute: Faute }[] = [];
     this.usagers.forEach((o, i) => {
       const st = this.etats[i], loin = Math.hypot(o.x - j.x, o.z - j.z);
-      if (o.libre || st.sommeil > 0 || st.faute || o.deport || o.vit < 4 || loin < 25 || loin > 420 - 170 * this.folie) return; // chez les imprudents, assez près pour que le joueur le voie
+      if (o.libre || st.sommeil > 0 || st.faute || o.deport || TYPES[o.type].radar || o.vit < 4 || loin < 25 || loin > 420 - 170 * this.folie) return; // chez les imprudents, assez près pour que le joueur le voie
       const D = this.ligne(st.route, o.sens) - st.s, noeud = this.noeudFin(st.route, o.sens);
       if (!st.engage && noeud !== undefined && !st.autorise && D > 12 && D < 70) candidats.push({ i, faute: "priorite" }, { i, faute: "priorite" });
       if (st.engage) return;

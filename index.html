@@ -297,7 +297,7 @@
           <div id="bloc-assurance"><h2>Assurance</h2><div id="assurances" class="choix"></div><p id="assurance-info" class="info-discret"></p><p id="assurance-tarif" class="info-discret"></p>
           <p class="info-discret">La cotisation se paie toutes les 30 minutes de conduite. Une journée sans accident la baisse de 5 %, chaque accident pris en charge la monte de 25 %. Avec trop de malus, plus aucun assureur ne vous accepte.</p></div>
           <div id="bloc-boitier"><h2>Boîtier d'alerte</h2><div id="boitier" class="choix"></div><p class="info-discret">Il prévient des zones de danger, où un contrôle est possible, et des véhicules accidentés. L'abonnement se paie avec l'assurance et s'arrête quand vous voulez.</p></div>
-          <div id="bloc-police"><h2>Police et radars</h2><div id="police" class="choix"></div><label id="radars-reglage" class="curseur" hidden><span>Radars</span><input id="radars-part" type="range" min="0" max="4" step="1" /><output id="radars-val"></output></label><label id="controles-reglage" class="curseur" hidden><span>Contrôles de police</span><input id="controles-part" type="range" min="0" max="4" step="1" /><output id="controles-val"></output></label><p class="info-discret">À activer ou couper à tout moment. Radars fixes : annoncés par un panneau, flash et amende. Police : contrôle au bord de la route, jusqu'à la confiscation du véhicule.</p>
+          <div id="bloc-police"><h2>Police et radars</h2><div id="police" class="choix"></div><label id="radars-reglage" class="curseur" hidden><span>Radars</span><input id="radars-part" type="range" min="0" max="4" step="1" /><output id="radars-val"></output></label><label id="controles-reglage" class="curseur" hidden><span>Contrôles de police</span><input id="controles-part" type="range" min="0" max="4" step="1" /><output id="controles-val"></output></label><p class="info-discret">À activer ou couper à tout moment. Radars fixes : annoncés par un panneau, flash et amende. Voitures-radars : des voitures ordinaires qui mesurent en roulant, sans flash. Police : contrôle au bord de la route, jusqu'à la confiscation du véhicule.</p>
           <div id="bloc-permis"><p id="permis-info"></p><div id="permis-stage" class="choix"></div><p id="stage-info" class="info-discret"></p></div></div>
         </div>
         <div>
@@ -320,16 +320,18 @@
             <label class="curseur"><span>Résolution du rendu</span><input id="resolution-part" type="range" /><output id="resolution-val"></output></label>
             <p class="info-discret" id="resolution-note"></p>
             <div id="graphismes"></div>
-            <h3>Ombres</h3><div id="ombres" class="choix"></div>
+            <h3>Ombres</h3><div id="ombres" class="choix"></div><div id="image-origine" class="choix"></div>
           </details>
-          <h2>Son</h2><div id="volume"></div>
-          <h2>Langue</h2><div id="langues" class="choix"></div>
+          <h2>Rétroviseurs</h2><div id="retros" class="choix"></div><p id="retros-cout" class="info-discret">Le décor est dessiné une seconde fois : le jeu peut ralentir, surtout en ville. Si ça saccade, baissez les images par seconde ou coupez-les.</p><p id="retros-note" class="info-discret" hidden>Indisponibles en qualité Fluide.</p>
+          <details id="retros-reglages" class="reglages-image" hidden><summary>Régler les rétroviseurs</summary><div id="retros-curseurs"></div><h3>Montrer aussi</h3><div id="retros-contenu" class="choix"></div><div id="retros-origine" class="choix"></div></details>
+          <h2>Charte garage</h2><div id="charte" class="choix"></div><p class="info-discret">Enseigne du premier réseau de garages et de ses fourgons. Le jeu se recharge pour changer les façades.</p>
         </div>
         <div>
           <h2>Vue au doigt ou à la souris</h2><div id="verrou-vue" class="choix"></div>
           <h2>Vue intérieure et casque</h2><div id="tete" class="choix"></div>
           <h2>Mini-carte</h2><div id="mini-carte" class="choix"></div>
-          <h2>Rétroviseurs</h2><div id="retros" class="choix"></div><p id="retros-note" class="info-discret" hidden>Indisponibles en qualité Fluide.</p>
+          <h2>Son</h2><div id="volume"></div>
+          <h2>Langue</h2><div id="langues" class="choix"></div>
         </div>
       </div>
       <div id="onglet-aide" role="tabpanel" hidden><details id="diagnostic" class="aide-rubrique diagnostic">

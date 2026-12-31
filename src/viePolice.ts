@@ -138,7 +138,7 @@ export class ViePolice {
     if (q && r?.autoroute) { const sens = Math.sin(j.cap) * q.tx - Math.cos(j.cap) * q.tz > 0 ? 1 : -1; return Math.random() < PART_EMBUSCADE ? embuscadeDevant(this.carte!, r.id, q.s ?? 0, sens, Math.random) : null; }
     return posteDevant(this.carte!, j.x, j.z, j.cap, r?.id, Math.random);
   }
-  pas(dt: number, j: JoueurPolice, o: { moto: boolean; radars: boolean; police: boolean; boitier: boolean; accidents: readonly { x: number; z: number }[] }) {
+  pas(dt: number, j: JoueurPolice, o: { moto: boolean; radars: boolean; police: boolean; boitier: boolean; accidents: readonly { x: number; z: number }[]; mobiles: readonly { x: number; z: number }[] }) {
     if (!this.carte) return; this.j = j;
     if (o.radars !== Boolean(this.decor)) { if (o.radars) this.poserRadars(); else this.retirerRadars(); }
     if (!Number.isNaN(this.ax) && Math.hypot(j.x - this.ax, j.z - this.az) < 12) for (const r of this.radars) if (franchit(r, this.ax, this.az, j.x, j.z, j.y)) {
@@ -150,15 +150,16 @@ export class ViePolice {
     else p.pas(dt, j, (q) => this.c.limite(q), () => this.chercher(j), this.monde, (a, x, z, y) => this.cache(a, x, z, y));
     this.animerAgent(dt, j);
     for (const e of p.evenements.splice(0)) this.c.evenement(e);
-    if (o.boitier) this.guetter(j, o.accidents);
+    if (o.boitier) this.guetter(j, o.accidents, o.mobiles);
     this.montrer();
   }
   /** Le boîtier annonce une zone, sans dire où est l'appareil : c'est ce que la loi permet. */
-  private guetter(j: JoueurPolice, accidents: readonly { x: number; z: number }[]) {
+  private guetter(j: JoueurPolice, accidents: readonly { x: number; z: number }[], mobiles: readonly { x: number; z: number }[]) {
     const s = Math.sin(j.cap), c = Math.cos(j.cap), devant = (x: number, z: number, loin: number) => { const dx = x - j.x, dz = z - j.z, a = dx * s - dz * c; return a > 0 && a < loin && Math.abs(dx * c + dz * s) < 0.35 * a + 30; };
     const dire = (cle: string, x: number, z: number, loin: number, texte: string) => { if (Math.hypot(x - j.x, z - j.z) > 1800) { this.prevenus.delete(cle); return; } if (!this.prevenus.has(cle) && devant(x, z, loin)) { this.prevenus.add(cle); this.c.prevenir(texte); } };
     for (const [i, r] of this.radars.entries()) if (r.tx * s - r.tz * c > 0.3) dire(`r${i}`, r.x, r.z, r.limite > 100 ? 1000 : r.limite > 60 ? 600 : 300, "Zone de danger : contrôle de vitesse possible");
     const p = this.patrouille; if (p.etat === "poste") { const m = p.mesureurs; dire("police", m?.px ?? p.x, m?.pz ?? p.z, m ? 1000 : 500, "Zone de danger : contrôle de vitesse possible"); } else this.prevenus.delete("police");
+    for (const [i, m] of mobiles.entries()) dire(`m${i}`, m.x, m.z, 500, "Zone de danger : contrôle de vitesse possible");
     const a = accidents.find((q) => devant(q.x, q.z, 350)); if (a) dire(`a${Math.round(a.x / 60)},${Math.round(a.z / 60)}`, a.x, a.z, 350, "Danger : véhicule accidenté devant");
   }
   private animerAgent(dt: number, j: JoueurPolice) {

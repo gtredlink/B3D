@@ -5,6 +5,7 @@ import type { DecorProcedural } from "./carte/renduMonde.ts";
 import { etatCiel, type EtatCiel } from "./heure.ts";
 import { centreObstacle, type Obstacle } from "./chocs.ts";
 import { SunLight } from "three/addons/lights/SunLight.js";
+import { brumeRonde, fondBrume } from "./brume.ts";
 import { placerOmbreSol, semerOmbresSol } from "./ombres.ts";
 import { obstaclesGarage } from "./garage.ts";
 import { construireGarage } from "./modeleGarage.ts";
@@ -55,6 +56,7 @@ function dessinerFaisceau(route: boolean): THREE.DataTexture {
 /** Distance d'affichage des ombres portées en Ultra, en mètres. */
 const PORTEE_OMBRES = 170;
 
+brumeRonde();
 const COULEUR_MOUILLEE = new THREE.Color(0x8a909c), BRUME = new THREE.Color();
 
 export class Monde {
@@ -180,7 +182,7 @@ export class Monde {
     this.sousPluie = v; this.gouttes = gouttes;
     this.pluie.visible = gouttes > 0; this.pluie.geometry.setDrawRange(0, 2 * Math.ceil(900 * gouttes)); this.pluie.material.opacity = 0.3 + 0.25 * gouttes;
     const f = this.scene.fog as THREE.Fog;
-    if (this.decorProcedural) { f.near = m(this.brume / 8, 220); f.far = this.brume * (1200 / this.brume) ** v; }
+    if (this.decorProcedural) { f.near = m(this.brume / 8, Math.min(220, this.brume / 8)); f.far = fondBrume(this.brume, v); }
     else { f.near = m(220, 120); f.far = 1500 * (700 / 1500) ** v; }
     this.route?.color.set(0xffffff).lerp(COULEUR_MOUILLEE, v);
     this.decorProcedural?.mettrePluie(gouttes);

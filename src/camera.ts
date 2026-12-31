@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { COUCHES } from "./retroviseurs.ts";
 import { hauteurSol } from "./piste.ts";
 import { borne, lisse } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
@@ -16,8 +17,11 @@ function poursuivre(x: number, v: number, cible: number, w: number, dt: number):
   x += v * dt; const e = cible - x, f = 1 - Math.exp(-w * dt); return [x + e * (1 - Math.exp(-2 * w * dt)), v + (e * f * f) / Math.max(dt, 1e-3)];
 }
 
+/** Petits éléments compris, que les rétroviseurs laissent de côté. */
+function voirTout<C extends THREE.Camera>(c: C): C { for (const k of COUCHES) c.layers.enable(k); return c; }
+
 export class Camera {
-  cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.12, 7000);
+  cam = voirTout(new THREE.PerspectiveCamera(60, 16 / 9, 0.12, 7000));
   vue = 0;
   private cap = 0; private y = 0; private recul = 0; private roulis = 0; private neuf = true;
   private secousse = 0; private phaseSec = 0;

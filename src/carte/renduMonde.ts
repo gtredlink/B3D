@@ -29,6 +29,7 @@ import { DecorReel } from "./renduReel.ts";
 import { DecorExplo } from "./explo/renduExplo.ts";
 import type { DecorRoutier, NoeudMonde, SchemaCarrefour, SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 import { ecartMats } from "./types.ts";
+import { limiterArbres, petitsDetails, PIED_ARBRE, ranger, VUE_ARBRES } from "../retroviseurs.ts";
 
 export const TAILLE_CHUNK = 240;
 /** Points d'une coupe en travers d'un remblai d'échangeur, en mètres du bord de la chaussée : serrés tant que le profil tourne. */
@@ -676,6 +677,7 @@ function creerEauShader(calme = false, anses: readonly DonneesMonde["lieux"][num
       uSoleil: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
       uPluie: { value: 0 },
       uNuit: { value: 0 },
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uPlages: { value: anses.length ? anses.map((l) => new THREE.Vector4(l.x, l.z, l.cap, l.anse!.eau)) : [new THREE.Vector4(1e7, 1e7, 0, 0)] },
     },
     vertexShader: `
@@ -695,8 +697,8 @@ function creerEauShader(calme = false, anses: readonly DonneesMonde["lieux"][num
       }
     `,
     fragmentShader: `
-      uniform float uTemps;
-      uniform vec3 uSoleil;
+      uniform float uTemps, fogFar;
+      uniform vec3 uSoleil, fogColor;
       uniform float uPluie;
       uniform float uNuit;
       uniform vec4 uPlages[PLAGES];
@@ -735,12 +737,14 @@ function creerEauShader(calme = false, anses: readonly DonneesMonde["lieux"][num
         }
         col = mix(col, mix(vec3(0.10, 0.50, 0.56), vec3(0.24, 0.36, 0.38), uPluie), fond * 0.75);
         col = mix(col, vec3(0.93, 0.97, 0.97), clamp(bord, 0.0, 1.0) * 0.85);
-        float brume = smoothstep(2400.0, 6200.0, length(cameraPosition.xz - vMonde.xz));
-        col = mix(col, mix(vec3(0.68, 0.81, 0.92), vec3(0.50, 0.55, 0.60), uPluie), brume * 0.88);
         col *= mix(1.0, 0.10, uNuit);
-        gl_FragColor = vec4(col, mix(0.94, 0.80, fond));
+        // Le large se fond avec le reste : vue courte, tout disparaît ensemble ; vue longue, l'horizon garde un peu de bleu.
+        float ample = clamp((fogFar - 2400.0) / 1200.0, 0.0, 1.0), brume = smoothstep(fogFar * mix(0.12, 0.667, ample), fogFar * mix(1.0, 1.722, ample), length(cameraPosition - vMonde));
+        col = mix(col, fogColor, brume * mix(1.0, 0.88, ample));
+        gl_FragColor = vec4(col, max(mix(0.94, 0.80, fond), brume));
       }
     `,
+    fog: true,
     transparent: true,
     depthWrite: true,
   });
@@ -905,11 +909,12 @@ export class DecorProcedural {
   private enAttente: Secteur[] = [];
   private portee = PORTEE_SECTEUR; private porteeArbres = Infinity;
   /** Qualité d'image : rien au-delà de la brume, arbres isolés près du joueur seulement. */
-  regler(m: { brume: number; arbres: number }) { this.portee = Math.min(PORTEE_SECTEUR, m.brume + APRES_BRUME); this.porteeArbres = m.arbres; this.revuX = Infinity; this.trierArbres(true); }
+  regler(m: { brume: number; arbres: number }) { this.portee = Math.min(PORTEE_SECTEUR, m.brume + APRES_BRUME); this.porteeArbres = m.arbres; VUE_ARBRES.value = Math.min(1e6, m.arbres); this.revuX = Infinity; this.trierArbres(true); }
+  private centreSol = { value: new THREE.Vector2() };
   private arbresX = Infinity; private arbresZ = Infinity;
   private trierArbres(force = false) {
     if (!force && (this.porteeArbres === Infinity || Math.hypot(this.posX - this.arbresX, this.posZ - this.arbresZ) < 12)) return; this.arbresX = this.posX; this.arbresZ = this.posZ;
-    for (const [k, c] of this.chunks) { const [cx, cz] = k.split(",").map(Number), d = Math.hypot((cx + 0.5) * TAILLE_CHUNK - this.posX, (cz + 0.5) * TAILLE_CHUNK - this.posZ); for (const im of c.ims) im.visible = d < this.porteeArbres; }
+    for (const [k, c] of this.chunks) { const [cx, cz] = k.split(",").map(Number), d = Math.hypot((cx + 0.5) * TAILLE_CHUNK - this.posX, (cz + 0.5) * TAILLE_CHUNK - this.posZ); for (const im of c.ims) im.visible = d < this.porteeArbres + TAILLE_CHUNK * Math.SQRT1_2; } // la tuile entière reste ; chaque arbre s'arrête à sa propre distance
   }
   /** Écarte les blocs entiers que `champ` ne voit pas. Une caméra détachée du joueur les garde tous. */
   elaguer(champ: { voit(x: number, z: number, r: number): boolean }) {
@@ -1059,7 +1064,7 @@ export class DecorProcedural {
     geoRoc.setAttribute("color", new THREE.BufferAttribute(colR, 3));
     this.geoRoc = geoRoc;
 
-    this.matVeg = toon({ vertexColors: true, roughness: 0.88, metalness: 0.02 });
+    this.matVeg = limiterArbres(toon({ vertexColors: true, roughness: 0.88, metalness: 0.02 }));
     // Arbre d'alignement : 6 à 8 m le long des rues, une douzaine sur les places ; le houppier commence au-dessus des passants et des panneaux.
     this.geoArbreVille = new Atelier()
       .tube([0, 0, 0], [0, 4.7, 0], 0.22, 0x6f5140, 0.15, 5)
@@ -1160,16 +1165,22 @@ export class DecorProcedural {
     if (!gh) return;
     const geo = new THREE.PlaneGeometry(gh.taille, gh.taille, gh.n - 1, gh.n - 1).rotateX(-Math.PI / 2);
     const pos = geo.getAttribute("position") as THREE.BufferAttribute;
-    const col = new Float32Array(pos.count * 3);
+    const col = new Float32Array(pos.count * 3), creux = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
-      pos.setY(i, gh.ys[i]);
+      pos.setY(i, gh.loin[i]); creux[i] = Math.max(0, gh.loin[i] - gh.ys[i]);
       const [r, g, b] = this.couleurTerrain(x, z, this.donnees.hauteurNaturelle(x, z), 0.14);
       col[i * 3] = r; col[i * 3 + 1] = g; col[i * 3 + 2] = b;
     }
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, this.matTerrain);
+    geo.setAttribute("creux", new THREE.BufferAttribute(creux, 1)); geo.computeVertexNormals();
+    // Autour du joueur, le relief grossier s'enfonce sous les tuiles détaillées ; au-delà d'elles, il reprend sa vraie hauteur.
+    const mat = this.matTerrain.clone(), centre = this.centreSol, bord = RAYON_ACTIF * TAILLE_CHUNK; this.materiauxDispose.push(mat); mat.customProgramCacheKey = () => "horizon";
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.centreSol = centre;
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float creux; uniform vec2 centreSol;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvec2 ecart = abs((modelMatrix * vec4(position, 1.)).xz - centreSol); transformed.y -= creux * (1. - smoothstep(${(bord + 40).toFixed(1)}, ${(bord + 160).toFixed(1)}, max(ecart.x, ecart.y)));`);
+    };
+    const m = new THREE.Mesh(geo, mat); m.name = "horizon";
     m.receiveShadow = false;
     this.groupe.add(m);
     this.geometriesDispose.push(geo);
@@ -1291,7 +1302,7 @@ export class DecorProcedural {
     ajouterIm(this.geoArbre, matsArbre);
     ajouterIm(this.geoCypres, matsCypres);
     ajouterIm(this.geoRoc, matsRoc);
-    if (matsOmbre.length) { const im = semerOmbresSol(matsOmbre); groupe.add(im); ims.push(im); }
+    if (matsOmbre.length) { const im = semerOmbresSol(matsOmbre); ranger(im, PIED_ARBRE); groupe.add(im); ims.push(im); }
 
     this.groupe.add(groupe);
     return { groupe, geoTerrain: geo, ims, vu: this.tick };
@@ -1404,7 +1415,7 @@ export class DecorProcedural {
     for (const cle of this.geometriesAbattues.keys()) if (s.cles.includes(cle.replace("panneau:", "mat:"))) this.montrerMobilier(cle, false);
     // Mis en scène par paquets : la carte graphique reçoit au plus un ou deux mégaoctets par image.
     const scene = (s.groupe = new THREE.Group()); this.groupe.add(scene); let octets = 0;
-    for (const o of [...groupe.children]) { scene.add(o); octets += poids(o); if (octets > ENVOI_MAX) { octets = 0; yield IMAGE; } }
+    for (const o of [...groupe.children]) { scene.add(o); petitsDetails(o); octets += poids(o); if (octets > ENVOI_MAX) { octets = 0; yield IMAGE; } }
     s.travail = null;
   }
 
@@ -2186,7 +2197,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
       im.castShadow = true;
-      groupe.add(im, semerOmbresSol(ombres));
+      const pieds = semerOmbresSol(ombres); ranger(pieds, PIED_ARBRE); groupe.add(im, pieds);
     }
   }
 
@@ -2236,7 +2247,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   get secteurManque() { let m = Infinity; for (const s of this.secteurs.values()) if (!s.groupe || s.travail) m = Math.min(m, Math.hypot(Math.max(s.x0 - this.posX, 0, this.posX - s.x0 - COTE_SECTEUR), Math.max(s.z0 - this.posZ, 0, this.posZ - s.z0 - COTE_SECTEUR))); return m; }
 
   private suivreTerrain(pos: THREE.Vector3, toutCharger: boolean) {
-    const cx0 = Math.floor(pos.x / TAILLE_CHUNK);
+    this.centreSol.value.set(pos.x, pos.z); const cx0 = Math.floor(pos.x / TAILLE_CHUNK);
     const cz0 = Math.floor(pos.z / TAILLE_CHUNK);
     let manquants = this.tick % 15 === 0 || toutCharger || cx0 !== this.dernierCx || cz0 !== this.dernierCz || this.resteACreer;
     this.dernierCx = cx0;

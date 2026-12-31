@@ -9,6 +9,8 @@ export interface Moyens {
   finesse: number;
   /** Pixels calculés par point au moins : au-dessus de ce que montre l'écran, l'image est réduite et ses bords plus lisses. Ultra seulement. */
   sur: number;
+  /** Part de l'écran calculée au moins : sur un téléphone très défini, `finesse` seule donnerait une image floue. */
+  partEcran: number;
   /** Côté de la carte d'ombre autour du véhicule. */
   ombre: number;
   /** Passants visés autour du joueur en pleine journée, et part des promeneurs des plages et des places. */
@@ -17,25 +19,26 @@ export interface Moyens {
   usagers: number; circulation: string; cyclistes: number;
   /** Fond de la brume par temps clair (m) : au-delà rien n'est dessiné. */
   brume: number;
-  /** Arbres isolés dessinés jusque-là (m, centre de la tuile de terrain). */
+  /** Arbres dessinés jusque-là (m). */
   arbres: number;
   /** Au-delà, un usager n'est plus que sa silhouette peinte (m), de jour. */
   usagerFin: number;
   /** Ombres portées de tout le décor proche, et pas seulement autour du véhicule. */
   ombresLoin: boolean;
 }
-const PLEIN = { sur: 0, ombre: 2048, flaneurs: 1, usagers: 60, circulation: "ultra", cyclistes: 2, brume: 3600, arbres: Infinity, usagerFin: Infinity, ombresLoin: false } as const;
+const PLEIN = { sur: 0, partEcran: 0, ombre: 2048, flaneurs: 1, usagers: 60, circulation: "ultra", cyclistes: 2, brume: 3600, arbres: Infinity, usagerFin: Infinity, ombresLoin: false } as const;
+/** « Fluide » et « HD » sont les réglages voulus par le joueur ; « Moyen » est entre les deux. */
 export const MOYENS: Record<Qualite, Moyens> = {
-  fluide: { finesse: 0.7, sur: 0, ombre: 1024, passants: 9, flaneurs: 0.4, usagers: 20, circulation: "normale", cyclistes: 1, brume: 1700, arbres: 420, usagerFin: 65, ombresLoin: false },
-  moyen: { ...PLEIN, finesse: 0.85, passants: 24, usagerFin: 220 },
-  hd: { ...PLEIN, finesse: 1.5, passants: 44 },
-  ultra: { ...PLEIN, finesse: 2, sur: 1.25, passants: 70, ombresLoin: true },
+  fluide: { finesse: 0.7, sur: 0, partEcran: 0.45, ombre: 1024, passants: 6, flaneurs: 0.15, usagers: 5, circulation: "normale", cyclistes: 1, brume: 600, arbres: 300, usagerFin: 40, ombresLoin: false },
+  moyen: { ...PLEIN, finesse: 0.95, partEcran: 0.6, passants: 20, flaneurs: 0.5, usagers: 20, brume: 900, arbres: 700, usagerFin: 160 },
+  hd: { ...PLEIN, finesse: 1.5, partEcran: 0.65, passants: 36, usagers: 40, brume: 1200, arbres: 1200 },
+  ultra: { ...PLEIN, finesse: 2, partEcran: 0.75, sur: 1.25, passants: 70, ombresLoin: true },
 };
 /** Ce que le joueur a changé au préréglage. */
 export type Graphismes = Partial<Pick<Moyens, "brume" | "arbres" | "passants" | "usagers" | "usagerFin" | "ombresLoin">>;
 /** Curseurs de l'onglet Image. `sans` : au bout de la course, plus aucune limite. */
 export const CURSEURS_IMAGE: Record<Exclude<keyof Graphismes, "ombresLoin">, { nom: string; min: number; max: number; pas: number; unite: string; sans?: string }> = {
-  brume: { nom: "Distance d'affichage", min: 600, max: 3600, pas: 100, unite: " m" },
+  brume: { nom: "Distance d'affichage", min: 400, max: 3600, pas: 100, unite: " m" },
   arbres: { nom: "Arbres visibles jusqu'à", min: 150, max: 2000, pas: 50, unite: " m", sans: "Tous" },
   passants: { nom: "Piétons au plus", min: 0, max: 100, pas: 2, unite: "" },
   usagers: { nom: "Véhicules au plus", min: 5, max: 60, pas: 5, unite: "" },
@@ -45,6 +48,13 @@ export function lireGraphismes(v: unknown): Graphismes {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, g: Graphismes = {};
   for (const k of Object.keys(CURSEURS_IMAGE) as (keyof typeof CURSEURS_IMAGE)[]) { const c = CURSEURS_IMAGE[k], x = o[k]; if (typeof x === "number" && x >= c.min && x <= c.max) g[k] = x; }
   if (typeof o.ombresLoin === "boolean") g.ombresLoin = o.ombresLoin; return g;
+}
+/** Rien ne se voit au-delà de `fond` : un curseur de distance le repousse s'il le faut, et le fond ramène avec lui ce qui le dépassait. Rend les choix à garder. */
+export function accorder<T extends object>(change: T, M: Record<string, unknown>, fond: string, suivis: readonly string[]): T {
+  const c = change as Record<string, unknown>, r: Record<string, unknown> = { ...c }, f = c[fond];
+  if (typeof f === "number") { for (const k of suivis) if (Number.isFinite(M[k]) && (M[k] as number) > f) r[k] = f; }
+  else for (const k of suivis) if (typeof c[k] === "number" && (c[k] as number) > (M[fond] as number)) r[fond] = c[k];
+  return r as T;
 }
 /** Le préréglage, corrigé par les choix du joueur. */
 export function composer(q: Qualite, g: Graphismes): Moyens {
@@ -62,8 +72,10 @@ export const RESOLUTION = { min: 0.25, max: 2, pas: 0.05 } as const;
 export const lireResolution = (v: unknown): number => (typeof v === "number" && v >= RESOLUTION.min && v <= RESOLUTION.max ? v : 0);
 /** Part la plus haute offerte sur cet écran : au-delà de la 4K, la mémoire d'un téléphone n'y suffirait plus. Tous les pixels de l'écran restent toujours permis. */
 export const resolutionMax = (largeur: number, hauteur: number, ecran: number) => Math.max(1, Math.min(RESOLUTION.max, Math.floor(Math.sqrt(8.3e6 / Math.max(1, largeur * hauteur * ecran * ecran)) / RESOLUTION.pas) * RESOLUTION.pas));
+/** Sans choix du joueur, l'image n'est jamais calculée plus grossièrement que cette part de l'écran, même pour tenir la cadence. */
+const PLANCHER = 0.4;
 /** Pixels calculés par point d'écran. Automatique : selon la qualité, moins la part cédée pour tenir la cadence ; sinon exactement le choix du joueur. */
-export const ratioRendu = (ecran: number, q: Qualite, part: number, resolution: number) => (resolution > 0 ? ecran * resolution : Math.min(Math.max(ecran, MOYENS[q].sur), MOYENS[q].finesse) * part);
+export const ratioRendu = (ecran: number, q: Qualite, part: number, resolution: number) => (resolution > 0 ? ecran * resolution : Math.max(PLANCHER * ecran, Math.min(Math.max(ecran, MOYENS[q].sur), Math.max(MOYENS[q].finesse, MOYENS[q].partEcran * ecran)) * part));
 
 const CRANS = ["fluide", "moyen", "hd"] as const;
 /**

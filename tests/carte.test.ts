@@ -130,11 +130,11 @@ function terrainRendu(carte: Carte) {
   };
 }
 
-function horizonRendu(carte: Carte) {
+function horizonRendu(carte: Carte, t: "ys" | "loin" = "ys") {
   const g = carte.grilleHorizon!(), pas = g.taille / (g.n - 1);
   return (x: number, z: number) => {
     const lx = (x + g.taille / 2) / pas, lz = (z + g.taille / 2) / pas, ix = Math.floor(lx), iz = Math.floor(lz), fx = lx - ix, fz = lz - iz;
-    const v = (i: number, j: number) => g.ys[j * g.n + i];
+    const v = (i: number, j: number) => g[t][j * g.n + i];
     const a = v(ix, iz), b = v(ix + 1, iz), c = v(ix, iz + 1), e = v(ix + 1, iz + 1);
     return fx + fz <= 1 ? a + fx * (b - a) + fz * (c - a) : e + (1 - fx) * (c - e) + (1 - fz) * (b - e);
   };
@@ -381,7 +381,7 @@ test("décor solide : chaque plante affichée a son obstacle au même endroit, a
   for (const attendu of ["une borne", "un lampadaire", "le rail de sécurité", "un arbre", "un immeuble", "un pilier de la galerie"]) assert.ok(noms.has(attendu), `aucun obstacle « ${attendu} »`);
   assert.ok(d.batiments.some((b) => b.style === "refuge"), "le refuge du col existe");
   const ad = d.garages.filter((g) => g.propre === "ad"), motos = d.garages.filter((g) => g.propre === "moto");
-  assert.ok(ad.length > d.garages.length / 2 && ad.every((g) => g.nom.startsWith("Garage AD")), "le réseau AD est majoritaire");
+  assert.ok(ad.length > d.garages.length / 2 && ad.every((g) => g.nom.startsWith("Garage BD")), "le réseau BD est majoritaire");
   assert.ok(motos.length >= 6 && garagesPour(d.garages, "moto").every((g) => g.propre === "moto"), "les motos ont leurs concessions");
   assert.ok(garagesPour(d.garages, "voiture").every((g) => g.propre !== "moto"), "pas de voiture en concession moto");
 });
@@ -763,7 +763,7 @@ test("carte agrandie : l'île d'origine est inchangée (routes, équipements, d�
   for (const k of ["stations", "relais", "departs"] as const) assert.deepEqual(b[k].slice(0, a[k].length), a[k], k);
   // La petite île convertit deux de ses garages en concessions moto : seuls les emplacements se comparent.
   const place = (g: { id: string; x: number; z: number; cap: number }) => [g.id, g.x, g.z, g.cap];
-  // Les garages AD de complément et les concessions remplissent les vides de chaque monde : ils diffèrent d'une taille à l'autre.
+  // Les garages BD de complément et les concessions remplissent les vides de chaque monde : ils diffèrent d'une taille à l'autre.
   const ajoute = (g: { id: string }) => g.id.startsWith("gar-ad-"), dOrigine = a.garages.filter((g) => !ajoute(g)), neufs = [...a.garages.filter(ajoute), ...b.garages.slice(dOrigine.length)];
   assert.deepEqual(b.garages.slice(0, dOrigine.length).map(place), dOrigine.map(place), "garages");
   const cles = new Set(b.batiments.map((x) => JSON.stringify(x)));
@@ -792,4 +792,10 @@ test("carte agrandie : l'île d'origine est inchangée (routes, équipements, d�
     assert.ok(it, `${c.nom} injoignable`);
     for (let i = 1; i < it.points.length - 1; i++) assert.ok(Math.hypot(it.points[i].x - it.points[i - 1].x, it.points[i].z - it.points[i - 1].z) < 25, `${c.nom} : saut dans le tracé`);
   }
+});
+
+test("vue lointaine : les routes au sol restent posées sur le relief dessiné, au lieu de flotter dans le ciel", () => {
+  const { d, carte } = mondesPrets()[0], h = horizonRendu(carte, "loin"), l: number[] = [];
+  for (const r of d.routes) if (r.niveau === 0) for (const p of r.points) if (Math.abs(p.y - d.hauteurNaturelle(p.x, p.z)) < 13) l.push(p.y - h(p.x, p.z));
+  l.sort((a, b) => a - b); const q = (f: number) => l[Math.floor(f * (l.length - 1))]; assert.ok(q(0.5) < 3 && q(0.95) < 6 && q(0.99) < 11, `${q(0.5)} ${q(0.95)} ${q(0.99)}`);
 });

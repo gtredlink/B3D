@@ -2,6 +2,16 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.64 (31 décembre 2026)
+
+- **Préréglages d'image revus** : « Fluide » affiche à 600 m, les arbres à 300 m, 6 piétons et 5 véhicules au plus, détaillés jusqu'à 40 m, avec 45 % de la définition d'un téléphone. « HD » affiche à 1 200 m, arbres compris, avec 36 piétons et 40 véhicules au plus, tous détaillés ; « Moyen » est à mi-chemin (900 m, arbres à 700 m, 20 piétons, 20 véhicules), « Ultra » est inchangé. La distance d'affichage descend jusqu'à 400 m.
+- **Horizon propre** : la brume se mesure en tout sens et prend aussi la mer ; les routes de montagne ne flottent plus au loin au-dessus du relief ; la distance des arbres vaut pour chacun d'eux, en ville comme en campagne.
+- **Départ d'une carrière** : police et radars se choisissent dès le deuxième écran, avec « Ni radars ni police », puis un avertisseur de dangers et de radars est proposé ; leurs curseurs n'apparaissent que s'ils sont activés.
+- **Rétroviseurs plus légers** : ils montrent l'essentiel, sans ombres, moins loin et à une cadence limitée. Images par seconde, définition, et distance du décor, des véhicules, des arbres et des piétons se règlent sous « Régler les rétroviseurs ».
+- Voitures-radars, à activer ou couper dans l'onglet Partie et au départ d'une carrière : une voiture ordinaire, conduite par un civil, mesure en roulant ceux qui la croisent et ceux qui la doublent. Deux boîtiers la trahissent, sur le tableau de bord et sur la plage arrière. Pas de flash : l'avis arrive par courrier.
+- Le premier réseau de garages s'appelle désormais BD (Bielles & Distribution), « BD, c'est carré ! » : façades, totems, fourgons, carte et devis à ses couleurs, et l'ancien badge bleu sur les plus vieux garages et la fourgonnette. Le choix « Charte garage » est en bas de la colonne Image, après les rétroviseurs.
+- Rétroviseur virtuel réduit d'environ un tiers, en portrait comme en paysage.
+
 ## 0.1.63 (31 décembre 2026)
 
 - **Ville plus fluide** : moins de saccades en circulation dense, surtout en Ultra. Ce que la caméra ne voit pas n'est plus ni posé, ni parcouru, ni dessiné, et l'image reste la même.

@@ -34,10 +34,15 @@ export const AIDE: readonly Rubrique[] = [
     "Dormir chez soi ou à l'hôtel fait passer la nuit : vous repartez au petit matin.",
   ] },
   { titre: "Police et radars", actions: ["menu"], texte: [
-    "En mode carrière, l'onglet Partie active les radars fixes et la police, ensemble ou séparément, et les coupe quand vous voulez. Les deux coupés, il n'y a plus de permis à points.",
+    "En mode carrière, l'onglet Partie active séparément les radars fixes, les voitures-radars et la police, et les coupe quand vous voulez. Tout coupé, il n'y a plus de permis à points.",
     "Un panneau annonce chaque radar fixe ; l'amende arrive par courrier. La marge légale est déduite : 5 km/h, ou 5 % au-delà de 100. Sur autoroute, une équipe peut attendre plus loin.",
     "Gyrophare bleu derrière vous : rangez-vous et restez à l'arrêt. Fuir coûte six points, une forte amende et le véhicule, sauf si c'est votre dernier.",
     "À 50 km/h de trop : fourrière, ou confiscation en récidive. La police vous perd à plus de 5 km et hors de vue, mais l'amende suit, et sa voiture abîmée aussi.",
+  ] },
+  { titre: "Voitures-radars", actions: ["menu"], texte: [
+    "Une voiture ordinaire, conduite par un civil, mesure en roulant ceux qui la croisent et ceux qui la doublent. Elle roule un peu sous la limite, surtout sur les routes hors des villes.",
+    "Deux signes la trahissent : un boîtier noir sur le tableau de bord, un autre sur la plage arrière.",
+    "Aucun flash ne se voit : l'avis arrive par courrier. La marge est double de celle d'un radar fixe : 10 km/h, ou 10 % au-delà de 100.",
   ] },
   { titre: "Code de la route et courrier", actions: ["courrier"], texte: [
     "Feu rouge, refus de priorité, ligne continue, contresens ou voiture suivie de trop près : une patrouille qui vous voit vous arrête. Certains feux ont un appareil photo.",
@@ -63,7 +68,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Entretien, pannes et préparation", actions: ["garage"], texte: [
     "Pneus, freins, vidange et autres pièces s'usent. En retard d'entretien, le véhicule freine et tient moins bien.",
     "Écoutez aussi : « cloc » sur les bosses, suspension ; raclement au freinage, plaquettes ; cliquetis du moteur, âge ou vidange en retard.",
-    "La clé orange annonce la révision. Pour tout voyant, arrêtez-vous à un garage AD, ou à une concession pour une moto : diagnostic, devis, puis vous choisissez.",
+    "La clé orange annonce la révision. Pour tout voyant, arrêtez-vous à un garage BD, ou à une concession pour une moto : diagnostic, devis, puis vous choisissez.",
     "Puissance, peinture et livrées se font chez les préparateurs. Essayez vos choix sur le véhicule, puis acceptez le devis : rien n'est facturé avant.",
   ] },
   { titre: "Ménager le moteur et les pneus", actions: [], texte: [
@@ -95,7 +100,7 @@ export const AIDE: readonly Rubrique[] = [
     "Une hybride rechargeable prend l'essence à la pompe et le courant à la borne. Une hybride sans prise ne prend que de l'essence.",
   ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [
-    "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage AD annonce ses prix.",
+    "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage BD annonce ses prix.",
     "L'assurance, dans Partie, paie une part des réparations ; un accident responsable monte le malus. Sans elle, vous payez aussi les dégâts des autres, et 750 € au premier contrôle.",
     "Au devis, vous pouvez payer la réparation sans l'assurance : rien n'est déclaré et le malus ne monte pas. Sous la franchise, c'est automatique.",
   ] },
@@ -148,6 +153,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Rétroviseurs", actions: [], texte: [
     "Rétroviseurs, dans l'onglet Image : glaces en vue intérieure, et rétroviseur virtuel en haut de toutes les vues. Ils demandent du calcul ; aucun en Fluide.",
+    "« Régler les rétroviseurs » : images par seconde, définition, et jusqu'où l'on voit le décor, les véhicules, les arbres et les piétons.",
   ] },
   { titre: "Sauvegarde", actions: [], texte: [
     "La partie s'enregistre toute seule sur cet appareil. Pour la reprendre ailleurs, enregistrez-la dans un fichier depuis l'onglet Partie.",

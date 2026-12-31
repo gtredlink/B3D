@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { assembler, geometries, type Geometries } from "./autoCaisse.ts";
 import { conducteurTrafic } from "./autoConducteur.ts";
 import { geoEscamotables } from "./autoDetails.ts";
-import { Soupe } from "./autoCoque.ts";
+import { M, Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
 import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, plancherOmbre, PHARE_MORT, STOP, VERRE, vestirFeux, ombrerVitre } from "./autoMatieres.ts";
 import { geoRoue, rangerRoue } from "./autoRoues.ts";
@@ -145,6 +145,7 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBas
       f ? { id: f.id, carrosserie: vis!.carrosserie, signature: vis!.signature, L: g.L, l: g.l, h: g.h, emp, r, electrique: f.electrique, moteur: f.architecture } : { id: `${m}_${teinte}`, carrosserie: carr, L: g.L, l: g.l, h: g.h, emp, r },
       coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron, taxi } : { taxi },
     );
+    if (!expo && TYPES[type].radar) boitiersRadar(ca);
     const vides = ca.so.nt; if (!expo) conducteurTrafic(ca.so, ca, teinte + type);
     const geo = geometries(ca.so), occupant = expo ? undefined : placeOccupant(ca.so, vides, geo);
     for (const gg of [geo.opaque, geo.verre, geo.feu, geo.phare, geo.clignos[0], geo.clignos[1]]) {
@@ -172,6 +173,20 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBas
   return b;
 }
 
+/** Voiture-radar : un boîtier noir sur la planche de bord, un autre sur la plage arrière. Rien d'autre ne la trahit. */
+function boitiersRadar(ca: ReturnType<typeof assembler>) {
+  const { so } = ca, p = new THREE.Vector3(), haut = (z: number) => ca.carene.surDessus(z, 0, p).y, milieu = (ca.c.zBaie + ca.c.zAr) / 2;
+  // Pied du pare-brise et de la lunette, lus sur les vitres elles-mêmes.
+  const bas = { av: Infinity, ar: Infinity };
+  for (let k = 0; k < so.nt; k++) if (so.m[k] === M.VERRE) for (let q = 0; q < 3; q++) { const o = k * 27 + q * 9, z = so.v[o + 2]; if (Math.abs(so.v[o]) > 0.25) continue; const c = z < milieu ? "av" : "ar"; bas[c] = Math.min(bas[c], so.v[o + 1]); }
+  const poser = (base: number, depart: number, sens: 1 | -1, l: number, h: number, L: number) => {
+    let z = depart; for (let k = 0; k < 160 && haut(z) < base + h + 0.05; k++) z += sens * 0.02; z += sens * (L / 2 + 0.03);
+    so.geo(new THREE.BoxGeometry(l, h, L), M.PLASTIQUE, 0x060708, new THREE.Matrix4().makeTranslation(0, base + h / 2, z));
+    so.geo(new THREE.CylinderGeometry(h * 0.27, h * 0.27, 0.014, 12).rotateX(Math.PI / 2), M.LAQUE, 0x7a2024, new THREE.Matrix4().makeTranslation(0, base + h / 2, z - sens * (L / 2 + 0.005)));
+  };
+  if (bas.av < Infinity) poser(bas.av, ca.c.zBaie, 1, 0.34, 0.16, 0.16);
+  if (bas.ar < Infinity) poser(bas.ar - 0.02, ca.c.zAr - 0.04, -1, 0.42, 0.18, 0.14);
+}
 /** Le conducteur est ajouté en dernier et n'appartient à aucune pièce : ses triangles ferment le premier bloc de la caisse, avant les pièces détachables. */
 function placeOccupant(so: Soupe, vides: number, geo: Geometries): readonly [number, number] {
   let n = 0; for (let t = vides; t < so.nt; t++) if (so.m[t] < 8) n++;

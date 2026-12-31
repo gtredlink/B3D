@@ -40,12 +40,12 @@ export function lirePermis(x: unknown): Permis {
   const { proposeVue: _v, proposePv: _p, ...reste } = o; return { ...reste, max, points, petits: Math.round(n(o.petits, POINTS, 0)), sage: n(o.sage, TOUT, 0), stage: n(o.stage, STAGE.delai, 0), recidive: n(o.recidive, RECIDIVE, 0), ecole: points > 0 ? 0 : ecole || ECOLE, boitier: o.boitier === true, abonne: o.boitier === true && o.abonne === true, ...(o.proposeVue === true ? { proposeVue: true } : {}), ...(o.proposePv === true ? { proposePv: true } : {}) };
 }
 
-/** Vitesse retenue, km/h : la marge technique retire 5 km/h, ou 5 % au-dessus de 100. */
-export const vitesseRetenue = (mesure: number) => Math.floor(mesure <= 100 ? mesure - 5 : mesure * 0.95);
+/** Vitesse retenue, km/h : la marge technique retire 5 km/h, ou 5 % au-dessus de 100 ; le double si l'appareil roule. */
+export const vitesseRetenue = (mesure: number, roulant = false) => { const m = roulant ? 10 : 5; return Math.floor(mesure <= 100 ? mesure - m : mesure * (1 - m / 100)); };
 export interface Sanction { exces: number; amende: number; points: number; /** 50 km/h ou plus : un délit. */ delit: boolean }
 /** Sanction pour une vitesse mesurée, ou null si la vitesse retenue respecte la limite. */
-export function sanctionner(mesure: number, limite: number, recidive = false): Sanction | null {
-  const exces = vitesseRetenue(mesure) - limite; if (exces < 1) return null;
+export function sanctionner(mesure: number, limite: number, recidive = false, roulant = false): Sanction | null {
+  const exces = vitesseRetenue(mesure, roulant) - limite; if (exces < 1) return null;
   const delit = exces >= 50, points = delit ? 6 : exces >= 40 ? 4 : exces >= 30 ? 3 : exces >= 20 ? 2 : exces >= 5 ? 1 : 0;
   // En récidive, l'affaire passe au tribunal (7 500 € au plus) : montant du jeu.
   return { exces, amende: delit ? (recidive ? 1500 : 300) : exces >= 20 || limite <= 50 ? 135 : 68, points, delit };

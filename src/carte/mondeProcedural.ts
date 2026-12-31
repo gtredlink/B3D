@@ -1308,7 +1308,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerStation("st-ile", "Station de l'Île", "ile-nord", 0.5, 2.03, -1),
   );
 
-  // 5 garages AD : baie d'accueil sur la bretelle, atelier toujours du côté opposé à la chaussée
+  // 5 garages BD : baie d'accueil sur la bretelle, atelier toujours du côté opposé à la chaussée
   const placerGarage = (idG: string, nomG: string, routeId: string, frac: number, specialite: string, cote: 1 | -1 = -1): Garage => {
     const { r, p } = reserverAire(routeId, frac, cote, 11.4, 20, 18);
     const dec = r.largeur / 2 + 8.0;
@@ -1321,16 +1321,16 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   };
 
   const garages: Garage[] = [
-    placerGarage("gar-ville", "Garage AD Port-Azur", "ville-s1", 0.48, "Ville & Sport", -1),
-    placerGarage("gar-auto", "Garage AD Autodrome", "circuit-stands", 0.25, "Circuit & Chrono", 1),
-    placerGarage("gar-port", "Garage AD du Port", "bretelle-sud", 0.48, "Vitesse & Turbo", -1),
-    placerGarage("gar-canyon", "Garage AD Roc-Rouge", "route-canyon-est", 0.55, "Raid & 4×4", 1),
-    placerGarage("gar-cimes", "Garage AD des Cimes", "vallee-nord", 0.65, "Col & Rallye", -1),
+    placerGarage("gar-ville", "Garage BD Port-Azur", "ville-s1", 0.48, "Ville & Sport", -1),
+    placerGarage("gar-auto", "Garage BD Autodrome", "circuit-stands", 0.25, "Circuit & Chrono", 1),
+    placerGarage("gar-port", "Garage BD du Port", "bretelle-sud", 0.48, "Vitesse & Turbo", -1),
+    placerGarage("gar-canyon", "Garage BD Roc-Rouge", "route-canyon-est", 0.55, "Raid & 4×4", 1),
+    placerGarage("gar-cimes", "Garage BD des Cimes", "vallee-nord", 0.65, "Col & Rallye", -1),
   ];
   if (etendue) garages.push(
-    placerGarage("gar-stclair", "Garage AD Saint-Clair", "est-acces", 0.82, "Ville & Grand Tourisme", -1),
-    placerGarage("gar-portsc", "Garage AD du Quai", "route-plage", 0.6, "Corniche & Cabriolets", 1),
-    placerGarage("gar-nord", "Garage AD de Roche-Grise", "route-roche-grise", 0.5, "Montagne & Rallye", -1),
+    placerGarage("gar-stclair", "Garage BD Saint-Clair", "est-acces", 0.82, "Ville & Grand Tourisme", -1),
+    placerGarage("gar-portsc", "Garage BD du Quai", "route-plage", 0.6, "Corniche & Cabriolets", 1),
+    placerGarage("gar-nord", "Garage BD de Roche-Grise", "route-roche-grise", 0.5, "Montagne & Rallye", -1),
   );
 
   // 12 points relais colis, chacun sur une petite aire stabilisée ; jamais au bord d'une autoroute, où l'on ne s'arrête que sur une aire
@@ -1370,7 +1370,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     placerRelais("rel-roche", "Carrière de Roche-Grise", "route-roche-grise", 0.3, 1.5, -1),
     placerRelais("rel-ile", "Comptoir des Mouettes", "ile-sud", 0.5, 1.6, -1),
   );
-  // Autres garages du monde agrandi : répartis au plus loin les uns des autres sur les routes libres, réseau AD majoritaire
+  // Autres garages du monde agrandi : répartis au plus loin les uns des autres sur les routes libres, réseau BD majoritaire
   const repartir = (suite: readonly IdEnseigne[], ici: TronconRoute[]) => {
     const candidats = ici.filter((r) => r.surface === "bitume" && r.niveau === 0 && r.voies < 4 && !r.sensUnique && !estRueUrbaine(r.id) && !r.id.startsWith("circuit-") && r.points[r.points.length - 1].s > 420)
       .flatMap((r) => [0.3, 0.5, 0.7].flatMap((frac) => ([1, -1] as const).map((cote) => ({ r, frac, cote })))), noms = new Set<string>(), exclus = new Set<object>(), vus = new Set<object>();
@@ -1404,7 +1404,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   if (etendue) repartir(["moto", "ad", "boulon", "moto", "ad", "virage", "ad", "moto", "douze", "ad", "moto", "ad", "bielle", "ad", "moto", "ad", "moto", "ad", "ad", "ad", "ad", "ad"], routesAvant);
   // Sur les autres îles, deux des cinq garages sont des concessions moto.
   if (!etendue) garages[2].propre = garages[4].propre = "moto";
-  for (const g of garages) { g.propre ??= "ad"; g.lieu ??= g.nom.replace(/^Garage AD /, ""); }
+  for (const g of garages) { g.propre ??= "ad"; g.lieu ??= g.nom.replace(/^Garage BD /, ""); }
   habillerGarages(garages, false);
   // Terre-plein central des 2×2 voies : 3 ou 4 coupures de demi-tour par grande ligne, en alignement droit,
   // loin des carrefours et hors des aires de service
@@ -1871,7 +1871,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     for (const l of lieux) if (l.id.startsWith("lieu-mer-")) for (let k = arbres.length - 1; k >= 0; k--) if (arbres[k].palmier && Math.hypot(arbres[k].x - l.x, arbres[k].z - l.z) < 24 && (arbres[k].x - l.x) * Math.cos(l.cap) + (arbres[k].z - l.z) * Math.sin(l.cap) > -3) arbres.splice(k, 1);
     repartir(E.garages, miennes); departs.push(...E.departs.map((q) => pointDepart(...q)));
   };
-  // Tout le reste est posé : garages AD supplémentaires et concessions prennent les emplacements encore libres.
+  // Tout le reste est posé : garages BD supplémentaires et concessions prennent les emplacements encore libres.
   const vendeurs = vendeursPour(longueurAvant / 1000, { voiture: VOITURES_EN_VENTE, moto: MOTOS });
   const implanterSur = (ici: TronconRoute[], l: readonly Vendeur[], km: number) => implanter({ routes, ici, noeuds: anciens, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, l, km);
   const concessions = implanterSur(routesAvant, vendeurs, longueurAvant / 1000);
@@ -2349,16 +2349,18 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     return y;
   };
 
-  let horizon: { n: number; taille: number; ys: Float32Array } | null = null;
-  /** Relief lointain : 12 m sous le relief, et sous toute chaussée dans les mailles qu'elle traverse ou longe. */
+  let horizon: { n: number; taille: number; ys: Float32Array; loin: Float32Array } | null = null;
+  /** Relief lointain. `ys` : 12 m sous le relief, et sous toute chaussée dans les mailles qu'elle traverse ou longe, pour ne jamais percer le sol détaillé.
+   *  `loin` : le relief à sa vraie hauteur, là où aucun sol détaillé n'est affiché ; sinon les routes de montagne flotteraient dans le ciel. */
   const grilleHorizon = () => {
     if (horizon) return horizon;
     // Maille de ~140 m sur tout le monde, quelle que soit sa taille (97 × 97 sur l'île d'origine)
-    const TAILLE_HORIZON = donnees.rayon * 2 + 2500, n = Math.round(TAILLE_HORIZON / 140.625) + 1, pas = TAILLE_HORIZON / (n - 1), ys = new Float32Array(n * n);
+    const TAILLE_HORIZON = donnees.rayon * 2 + 2500, n = Math.round(TAILLE_HORIZON / 140.625) + 1, pas = TAILLE_HORIZON / (n - 1), ys = new Float32Array(n * n), loin = new Float32Array(n * n);
     for (let jz = 0; jz < n; jz++) for (let ix = 0; ix < n; ix++) {
       const x = -TAILLE_HORIZON / 2 + ix * pas, z = -TAILLE_HORIZON / 2 + jz * pas;
       const h = donnees.hauteurNaturelle(x, z), res = projeterTout(x, z);
-      ys[jz * n + ix] = (res.best || dansVille(x, z, 30) ? Math.min(h, hauteurSol(x, z, res)) : h) - (serre ? 4 : 12); // loin de tout, le relief seul
+      const bas = res.best || dansVille(x, z, 30) ? Math.min(h, hauteurSol(x, z, res)) : h; loin[jz * n + ix] = bas - 1.5;
+      ys[jz * n + ix] = bas - (serre ? 4 : 12); // loin de tout, le relief seul
     }
     // Là où l'interpolation à 140 m passerait à moins de 8 m sous une chaussée, on abaisse les 4 sommets de la seule
     // maille concernée, et seulement de ce qui manque : le relief lointain reste en place partout ailleurs.
@@ -2388,7 +2390,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         sousRuban(nd.x + Math.cos(a) * rr, nd.z + Math.sin(a) * rr, nd.y);
       }
     }
-    horizon = { n, taille: TAILLE_HORIZON, ys };
+    horizon = { n, taille: TAILLE_HORIZON, ys, loin };
     return horizon;
   };
 

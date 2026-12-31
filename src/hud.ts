@@ -883,7 +883,7 @@ export class Hud {
 
   private dessinerServices(m: Vehicule, ctx: ContexteHud, cx: number, cy: number, echelle: number, taille: number, dpr: number, tourne: number) {
     const c = this.c;
-    // Garages et concessions en vue ; hors du cadre, seul le garage AD le plus proche reste au bord.
+    // Garages et concessions en vue ; hors du cadre, seul le garage BD le plus proche reste au bord.
     const adProche = garageProche(m.x, m.z, ctx.carte.garages.filter((g) => enseigneDe(g) === "ad"))?.garage, bord = taille / 2 - 10 * dpr;
     for (const k of ctx.carte.concessions ?? []) {
       const [dx, dy] = tourner2((k.x - m.x) * echelle, (k.z - m.z) * echelle, tourne); if (Math.abs(dx) > bord || Math.abs(dy) > bord) continue;
@@ -902,7 +902,7 @@ export class Hud {
       c.fillStyle = ad ? CALQUES.ad.teinte : estTuning(g) ? CALQUES.tuning.teinte : CALQUES.garages.teinte;
       rectArrondi(c, px - t * dpr, py - t * dpr, 2 * t * dpr, 2 * t * dpr, 3 * dpr); c.fill();
       c.strokeStyle = ad ? "#fff" : enseigneDe(g) === "moto" ? "#ff9a3c" : estTuning(g) ? "#b6ff3a" : "#cfe0f2"; c.lineWidth = 1.3 * dpr; c.stroke();
-      if (ad) { c.fillStyle = "#fff"; c.font = `italic 900 ${8.5 * dpr}px ${POLICE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("AD", px, py + 0.5 * dpr); }
+      if (ad) { c.fillStyle = "#fff"; c.font = `italic 900 ${8.5 * dpr}px ${POLICE}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("BD", px, py + 0.5 * dpr); }
     }
   }
 
@@ -1441,7 +1441,7 @@ export function dessinerGrandeCarte(
     c.fillText(d.nom, ex, ey);
   }
 
-  // Lieux : garages AD, concessions, autres garages, stations, relais et taxi (voir reperesCarte.ts)
+  // Lieux : garages BD, concessions, autres garages, stations, relais et taxi (voir reperesCarte.ts)
   survole = survolCarte && accrocher(reperesPoses, survolCarte.x * dpr, survolCarte.y * dpr, 13 * dpr);
   dessinerReperes(c, reperesPoses, vueR, survole);
   c.textAlign = "center"; c.font = `700 ${12 * dpr}px ${POLICE}`;

@@ -3,6 +3,7 @@
  * pour ancrer visuellement la moto, la voiture et la circulation sur le sol.
  */
 import * as THREE from "three";
+import { limiterArbres } from "./retroviseurs.ts";
 import { borne } from "./physique/maths.ts";
 
 let texVoitureCache: THREE.CanvasTexture | null = null;
@@ -88,7 +89,7 @@ export function placerOmbreSol(x: number, y: number, z: number, rayon: number, n
   return new THREE.Matrix4().compose(new THREE.Vector3(x + n.x * 0.07, y + n.y * 0.07, z + n.z * 0.07), new THREE.Quaternion().setFromUnitVectors(HAUT, n), new THREE.Vector3(rayon, 1, rayon));
 }
 export function semerOmbresSol(matrices: THREE.Matrix4[]): THREE.InstancedMesh {
-  matOmbreSol ??= new THREE.MeshBasicMaterial({ map: textureOmbreFeuillage(), transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  matOmbreSol ??= limiterArbres(new THREE.MeshBasicMaterial({ map: textureOmbreFeuillage(), transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   const im = new THREE.InstancedMesh(geoOmbreSol, matOmbreSol, matrices.length);
   matrices.forEach((m, i) => im.setMatrixAt(i, m));
   im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.renderOrder = 1;

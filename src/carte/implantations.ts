@@ -1,5 +1,5 @@
 /**
- * Garages AD supplémentaires et concessions, posés une fois tout le reste du monde en place : rien d'existant ne bouge.
+ * Garages BD supplémentaires et concessions, posés une fois tout le reste du monde en place : rien d'existant ne bouge.
  * Aucun identifiant de route ici : villes, axes et nombres se déduisent du monde, donc une carte plus grande se remplit d'elle-même.
  */
 import type { IdEnseigne } from "../enseignes.ts";
@@ -31,17 +31,17 @@ const RAYON_NOEUD = 12;
 export const RECULS = { service: 28, lieu: 82, garage: 26 } as const;
 const GABARIT_AD: Gabarit = { plat: 20, biseau: 18, profondeur: 11.4, axe: 8, fond: 18, courbure: 0.008, pente: 0.06, rayon: 20 };
 const gabaritDe = (g: "voiture" | "moto"): Gabarit => { const P = PARCELLE[g]; return { plat: P.plat, biseau: P.biseau, profondeur: P.profondeur, axe: P.axe, fond: P.profondeur + 4 - P.axe, courbure: 0.003, pente: 0.03, rayon: Math.hypot(P.plat / 2 + 2, P.profondeur / 2) }; };
-/** Un garage AD pour tant de kilomètres de routes. */
+/** Un garage BD pour tant de kilomètres de routes. */
 export const KM_PAR_AD = 4.6;
 
-/** Part des garages auto laissée au réseau AD : majoritaire, sans être seul partout. */
+/** Part des garages auto laissée au réseau BD : majoritaire, sans être seul partout. */
 export const PART_AD = 0.62;
-/** Pas de route bitumée à plus de tant de mètres d'un garage AD (à vol d'oiseau). */
+/** Pas de route bitumée à plus de tant de mètres d'un garage BD (à vol d'oiseau). */
 const PORTEE_AD = 3200;
 const INDEPENDANTS: readonly (readonly [IdEnseigne, string])[] = [["boulon", "Mécanique générale"], ["virage", "Carrosserie"], ["douze", "Dépannage"], ["bielle", "Anciennes et modernes"]];
 
 /**
- * Une fois tout posé, passe des garages AD ajoutés aux indépendants, là où le réseau est le plus serré : aucun bâtiment ne bouge.
+ * Une fois tout posé, passe des garages BD ajoutés aux indépendants, là où le réseau est le plus serré : aucun bâtiment ne bouge.
  * Chaque indépendant va le plus loin possible de ses confrères de même enseigne.
  */
 export function equilibrer(garages: readonly Garage[], routes: readonly TronconRoute[]) {
@@ -139,11 +139,11 @@ export function outiller(c: Chantier) {
 
 export function implanter(c: Chantier, vendeurs: readonly Vendeur[], km: number): Concession[] {
   const { ici } = c, { chercher, batir, nommer, noms, point } = outiller(c);
-  // ----- Garages AD : chaque nouveau au plus loin des autres, donc dans les vides de la carte -----
+  // ----- Garages BD : chaque nouveau au plus loin des autres, donc dans les vides de la carte -----
   const voulus = Math.round(km / KM_PAR_AD) - c.garages.filter((g) => g.propre === "ad").length;
   if (voulus > 0) {
     const deja = c.garages.filter((g) => g.id.startsWith("gar-ad-")).length;
-    // `d` : distance au garage AD le plus proche ; `t` : au garage le plus proche, toutes enseignes confondues.
+    // `d` : distance au garage BD le plus proche ; `t` : au garage le plus proche, toutes enseignes confondues.
     const l = chercher(GABARIT_AD, 90, 60).map((q) => ({ q, d: Infinity, t: Infinity }));
     const compter = (g: Garage) => { for (const e of l) { const d = Math.hypot(g.x - e.q.x, g.z - e.q.z); if (d < e.t) e.t = d; if (g.propre === "ad" && d < e.d) e.d = d; } };
     c.garages.forEach(compter);

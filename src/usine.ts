@@ -3,6 +3,7 @@
  * second fil (`usineOuvrier.ts`) et reviennent par transfert, sans copie. Sans second fil (tests, navigateur ancien), tout est bâti sur place.
  */
 import * as THREE from "three";
+import { charte } from "./charte.ts";
 import { deposerMoto, fabriquerMoto, motoPrete } from "./modeleMotoUsager.ts";
 import { deposerSilhouette, silhouetteGaree, silhouettePrete } from "./modeleGares.ts";
 import type { VehiculeGare } from "./gares.ts";
@@ -92,7 +93,7 @@ export function brancher(o: Ouvrier | null) { ouvrier = o; enCours = null; file.
 export function ouvrirUsine() {
   if (ouvrier || typeof Worker === "undefined") return;
   try {
-    const w = new Worker(new URL("./usineOuvrier.ts", import.meta.url), { type: "module" }); let rendre: ((c: unknown) => void) | null = null;
+    const w = new Worker(new URL("./usineOuvrier.ts", import.meta.url), { type: "module" }); w.postMessage({ charte: charte() }); let rendre: ((c: unknown) => void) | null = null;
     // Fil tué sans prévenir (mémoire courte d'un téléphone) : sans réponse au bout d'un moment, on bâtit sur place.
     let garde: ReturnType<typeof setTimeout> | undefined; const tomber = () => { clearTimeout(garde); const r = rendre; rendre = null; ouvrier = null; file.clear(); w.terminate(); r?.(null); };
     w.onmessage = (e: MessageEvent<{ colis: unknown }>) => { clearTimeout(garde); const r = rendre; rendre = null; r?.(e.data.colis); };

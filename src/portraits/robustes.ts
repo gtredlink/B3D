@@ -1,4 +1,5 @@
 /** Portraits des américaines, 4×4, pick-ups, familiales et utilitaires : voir le mode d'emploi en tête d'autoPortraits.ts. */
+import { charte } from "../charte.ts";
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
 import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
@@ -485,7 +486,7 @@ o.aile(4.66, 4.93, 1.165, 0.86, 0.030, M.PLASTIQUE, noir, [0.55], 0.90);
       const { ca } = o, { c, carene } = ca, gris = 0x4a4d50;
       baguette(o, [[1.020, 0.565], [2.130, 0.565]], 0.075, 0.012, M.PLASTIQUE, gris, 0.5); baguette(o, [[2.150, 0.565], [3.070, 0.565]], 0.075, 0.012, M.PLASTIQUE, gris, 0.5);
       // Liserés de l'enseigne d'époque, rouge sur bleu
-      baguette(o, [[2.200, 0.800], [3.720, 0.800]], 0.045, 0.004, M.PLASTIQUE, 0xd22630, 0.4); baguette(o, [[2.200, 0.735], [3.720, 0.735]], 0.045, 0.004, M.PLASTIQUE, 0x012169, 0.4);
+      baguette(o, [[2.200, 0.800], [3.720, 0.800]], 0.045, 0.004, M.PLASTIQUE, 0xd22630, 0.4); baguette(o, [[2.200, 0.735], [3.720, 0.735]], 0.045, 0.004, M.PLASTIQUE, charte() === "ad" ? 0x4f4d68 : 0x1b2550, 0.4);
       retro(o, 1.440, 0.985, 0.13, 0.095, 0.07, M.PLASTIQUE, 0x1f2124, 0.05, 0.03); poignee(o, 2.030, 0.870, 0.13, 0.026, M.PLASTIQUE, NOIR, 0.012);
       const q = carene.surDessus(c.zAv + 1.02, 0.36, V(0, 0, 0)); boite(o, 0.36, q.y + 0.003, 1.02, 0.30, 0.008, 0.06, M.PLASTIQUE, 0x141518, P.CAPOT, [0.18, 0, 0]);
       plaqueVissee(o, 1, 3.985, 0.510, P.PC_AR); logoAd(o, true, "flancs", { d: 3.060, y: 1.345, w: 0.66 }); logoAd(o, true, "arriere", { x: -0.325, y: 0.830, d: 3.918, w: 0.36, piece: P.COFFRE }); o.sortie(-0.42, 0.22, 0.020, -0.01, 1, true);

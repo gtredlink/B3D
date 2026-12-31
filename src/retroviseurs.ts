@@ -5,10 +5,56 @@
 import * as THREE from "three";
 import type { Qualite } from "./rendu.ts";
 
-/** Définition (px), lissage des bords, distance montrée (m) et une image sur combien : tout suit la qualité choisie. Fluide n'en a pas. */
-export const REGLAGE_RETRO: Record<Qualite, { large: number; bords: number; portee: number; cadence: number } | null> = {
-  fluide: null, moyen: { large: 512, bords: 0, portee: 200, cadence: 2 }, hd: { large: 896, bords: 2, portee: 360, cadence: 2 }, ultra: { large: 1280, bords: 4, portee: 800, cadence: 1 },
+/** Largeur de l'image (px), lissage des bords, distance montrée (m) en tout puis par famille (0 : aucun), images par seconde, ombres portées, petits éléments (`DETAIL`). */
+export interface ReglageRetro { large: number; bords: number; portee: number; vehicules: number; arbres: number; passants: number; ips: number; ombres: boolean; details: boolean }
+const SOBRE = { ombres: false, details: false } as const;
+/** L'essentiel, à la mesure de la qualité choisie : un miroir est petit et se regarde un instant. Fluide n'en a pas. */
+export const REGLAGE_RETRO: Record<Qualite, ReglageRetro | null> = {
+  fluide: null, moyen: { ...SOBRE, large: 512, bords: 0, portee: 120, vehicules: 120, arbres: 60, passants: 0, ips: 15 }, hd: { ...SOBRE, large: 832, bords: 2, portee: 200, vehicules: 200, arbres: 100, passants: 40, ips: 20 }, ultra: { ...SOBRE, large: 1152, bords: 2, portee: 300, vehicules: 300, arbres: 160, passants: 80, ips: 30 },
 };
+/** Ce que le joueur a changé aux rétroviseurs de sa qualité. */
+export type ChoixRetro = Partial<Omit<ReglageRetro, "bords">>;
+export const CURSEURS_RETRO: Record<"large" | "portee" | "vehicules" | "arbres" | "passants" | "ips", { nom: string; min: number; max: number; pas: number; unite: string; zero?: string }> = {
+  ips: { nom: "Images par seconde", min: 5, max: 60, pas: 5, unite: "" },
+  large: { nom: "Définition", min: 256, max: 1280, pas: 64, unite: " px" },
+  portee: { nom: "Décor jusqu'à", min: 60, max: 800, pas: 20, unite: " m" },
+  vehicules: { nom: "Véhicules jusqu'à", min: 60, max: 800, pas: 20, unite: " m" },
+  arbres: { nom: "Arbres jusqu'à", min: 0, max: 800, pas: 20, unite: " m", zero: "Aucun" },
+  passants: { nom: "Piétons jusqu'à", min: 0, max: 400, pas: 20, unite: " m", zero: "Aucun" },
+};
+export function lireRetro(v: unknown): ChoixRetro {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, g: ChoixRetro = {};
+  for (const k of Object.keys(CURSEURS_RETRO) as (keyof typeof CURSEURS_RETRO)[]) { const c = CURSEURS_RETRO[k], x = o[k]; if (typeof x === "number" && x >= c.min && x <= c.max) g[k] = x; }
+  for (const k of ["ombres", "details"] as const) if (typeof o[k] === "boolean") g[k] = o[k]; return g;
+}
+export function reglageRetro(q: Qualite, g: ChoixRetro): ReglageRetro | null { const R = REGLAGE_RETRO[q]; return R && { ...R, ...g }; }
+/** Couches de rendu que la caméra du joueur voit toujours, les rétroviseurs seulement si on le demande : petits éléments, passants, ombre au pied des arbres. */
+export const DETAIL = 1, PASSANT = 2, PIED_ARBRE = 4, COUCHES = [DETAIL, PASSANT, PIED_ARBRE] as const;
+export const ranger = (o: THREE.Object3D, couche: number) => o.traverse((m) => { if (m.layers.isEnabled(0)) m.layers.set(couche); });
+
+/** Distance (m) où s'arrêtent les arbres dans la vue en cours : sans limite pour le joueur. */
+export const VUE_ARBRES = { value: 1e6 };
+/** Arbres semés d'un bloc : chacun rapetisse puis disparaît à l'approche de `VUE_ARBRES`, sans rien changer aux ombres. */
+export function limiterArbres<M extends THREE.Material>(m: M): M {
+  const avant = m.onBeforeCompile, cle = m.customProgramCacheKey();
+  m.onBeforeCompile = function (this: THREE.Material, s, r) {
+    avant.call(this, s, r); s.uniforms.vueArbres = VUE_ARBRES;
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float vueArbres;").replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\ntransformed *= 1. - smoothstep(vueArbres * .8, vueArbres + .01, distance((modelMatrix * instanceMatrix[3]).xyz, cameraPosition));\n#endif");
+  };
+  m.customProgramCacheKey = () => `${cle}|arbres`; return m;
+}
+/** Range parmi les détails le petit mobilier répété (bornes, potelets, lentilles) : il ne fait que quelques pixels dans un miroir. */
+export function petitsDetails(o: THREE.Object3D) { o.traverse((m) => { const i = m as THREE.InstancedMesh; if (!i.isInstancedMesh || !m.layers.isEnabled(0)) return; const g = i.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere!.radius < 1.2) m.layers.set(DETAIL); }); }
+
+/** Place d'ombre hors du cadre : le programme de la matière reste le même et ne lit plus aucune ombre. */
+const SANS_OMBRE = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1);
+type Ombre = { matrix: THREE.Matrix4; getViewportCount(): number; getMatrix?(k: number): THREE.Matrix4 };
+/** Dessine sans ombres portées, sans rien recompiler. */
+export function sansOmbres(scene: THREE.Scene, dessiner: () => void) {
+  const l: [THREE.Matrix4, THREE.Matrix4][] = [];
+  for (const o of scene.children) { const s = (o as unknown as { shadow?: Ombre }).shadow; if (!s || !(o as THREE.Light).castShadow) continue; for (const m of s.getMatrix ? Array.from({ length: s.getViewportCount() }, (_, k) => s.getMatrix!(k)) : [s.matrix]) l.push([m, m.clone()]); }
+  for (const [m] of l) m.copy(SANS_OMBRE); try { dessiner(); } finally { for (const [m, avant] of l) m.copy(avant); }
+}
 /** Demi-ouverture de la vue arrière (tangentes) : 90° de large, 28° de haut. */
 export const OUVRE = { x: 1, y: 0.25 };
 /** Part de cette largeur montrée par le rétroviseur virtuel, et ses proportions. */
@@ -54,7 +100,7 @@ export interface CadreRetro { x: number; y: number; w: number; h: number }
 type Loin = (cam: THREE.Vector3, portee: number, dessiner: () => void) => void;
 
 export class Retroviseurs {
-  private cible: THREE.WebGLRenderTarget | null = null; private pour: Qualite = "fluide"; private tour = 0;
+  private cible: THREE.WebGLRenderTarget | null = null; private pour = ""; private dernier = -Infinity;
   readonly cam = new THREE.PerspectiveCamera((2 * Math.atan(OUVRE.y) * 180) / Math.PI, OUVRE.x / OUVRE.y, 0.15, 500);
   private vue = { value: null as THREE.Texture | null };
   private matiere = (plein: number, ton: number) => new THREE.ShaderMaterial({ uniforms: { vue: this.vue, plein: { value: plein }, ton: { value: ton } }, vertexShader: VERT, fragmentShader: FRAG, toneMapped: false, fog: false, depthTest: !plein, depthWrite: false, polygonOffset: !plein, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -87,20 +133,23 @@ export class Retroviseurs {
   get glaces() { return this.vitres.length; }
 
   /** Calcule la vue arrière si c'est son tour. `caisse` : véhicule ; `arriere` : distance de l'œil à la poupe (m) ; `droit` : horizon gardé de niveau. */
-  calculer(gl: THREE.WebGLRenderer, scene: THREE.Scene, q: Qualite, caisse: THREE.Object3D, arriere: number, haut: number, droit: boolean, loin: Loin) {
-    const R = REGLAGE_RETRO[q]; this.actif = Boolean(R); if (!R) return;
-    if (!this.cible || this.pour !== q) {
-      this.cible?.dispose(); this.pour = q; this.tour = 0;
+  calculer(gl: THREE.WebGLRenderer, scene: THREE.Scene, R: ReglageRetro | null, caisse: THREE.Object3D, arriere: number, haut: number, droit: boolean, loin: Loin) {
+    this.actif = Boolean(R); if (!R) return;
+    const pour = `${R.large},${R.bords}`;
+    if (!this.cible || this.pour !== pour) {
+      this.cible?.dispose(); this.pour = pour; this.dernier = -Infinity;
       const t = this.cible = new THREE.WebGLRenderTarget(R.large, Math.round((R.large * OUVRE.y) / OUVRE.x), { samples: R.bords, internalFormat: "RGBA8", colorSpace: THREE.SRGBColorSpace, generateMipmaps: false });
       (t as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true; // mêmes programmes et mêmes teintes que l'écran : rien à recompiler
       this.vue.value = t.texture;
     }
-    if (this.tour++ % R.cadence) return;
+    // Un peu d'avance permise : sinon 30 images par seconde n'en donneraient que 20 sur un écran à 60.
+    const t = performance.now(); if (t - this.dernier < 1000 / R.ips - 5) return; this.dernier = t;
     const c = this.cam, d = caisse.getWorldDirection(new THREE.Vector3()), p = new THREE.Vector3(0, 0, arriere).applyMatrix4(caisse.matrixWorld);
-    p.y += haut; c.position.copy(p); c.up.set(0, 1, 0); if (!droit) c.up.applyQuaternion(caisse.getWorldQuaternion(new THREE.Quaternion())); c.lookAt(p.add(d)); if (c.far !== R.portee) { c.far = R.portee; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+    p.y += haut; c.position.copy(p); c.up.set(0, 1, 0); if (!droit) c.up.applyQuaternion(caisse.getWorldQuaternion(new THREE.Quaternion())); c.lookAt(p.add(d)); if (c.far !== R.portee) { c.far = R.portee; c.updateProjectionMatrix(); } c.updateMatrixWorld(); for (const [k, oui] of [[DETAIL, R.details], [PASSANT, R.passants > 0], [PIED_ARBRE, R.ombres && R.arbres > 0]] as const) if (oui) c.layers.enable(k); else c.layers.disable(k);
+    const vus = VUE_ARBRES.value; VUE_ARBRES.value = R.arbres;
     const ombres = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; for (const v of this.vitres) v.layers.disableAll();
-    loin(c.position, R.portee, () => { gl.setRenderTarget(this.cible); gl.render(scene, c); gl.setRenderTarget(null); });
-    for (const v of this.vitres) v.layers.enable(0); gl.shadowMap.autoUpdate = ombres;
+    loin(c.position, R.portee, () => { gl.setRenderTarget(this.cible); const vue = () => gl.render(scene, c); if (R.ombres) vue(); else sansOmbres(scene, vue); gl.setRenderTarget(null); });
+    for (const v of this.vitres) v.layers.enable(0); gl.shadowMap.autoUpdate = ombres; VUE_ARBRES.value = vus;
   }
 
   /** Rétroviseur virtuel, dans le cadre donné (pixels CSS, depuis le haut de l'écran). */

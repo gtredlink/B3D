@@ -29,7 +29,7 @@ export interface Garage {
   enseigne?: IdEnseigne;
   propre?: IdEnseigne;
   lieu?: string;
-  /** Garage AD resté à l'enseigne d'avant (voir `marquerAnciennes`). */
+  /** Garage BD resté à l'enseigne d'avant (voir `marquerAnciennes`). */
   epoque?: "ancienne";
   x: number;
   z: number;

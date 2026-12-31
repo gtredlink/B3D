@@ -157,7 +157,7 @@ export function boutDeCourse(f: Fiche, genre: GenreConcession, h: number, prix: 
 export const courants = (fiches: readonly Fiche[], prix: (f: Fiche) => number) => { const l = fiches.filter((f) => !f.electrique && !("hybride" in f && f.hybride)).sort((a, b) => prix(a) - prix(b)); return l.slice(0, Math.max(3, Math.ceil(l.length / 2))); };
 /** Graine d'un vendeur pour le créneau du moment. */
 export const graineDe = (id: string, t: number) => hash(`${id}:${Math.floor(t / CRENEAU_OCCASION)}`);
-/** Occasions d'un garage AD : révisées, jamais fatiguées, annoncées telles qu'elles sont. */
+/** Occasions d'un garage BD : révisées, jamais fatiguées, annoncées telles qu'elles sont. */
 export function occasionsSures(id: string, fiches: readonly Fiche[], prix: (f: Fiche) => number, t: number): Occasion[] {
   const h = tirages(graineDe(`ad:${id}`, t)), reste = courants(fiches, prix);
   return Array.from({ length: Math.min(2, reste.length) }, () => {

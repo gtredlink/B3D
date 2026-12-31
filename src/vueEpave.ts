@@ -1,4 +1,5 @@
 /** Véhicule détruit : arrivée à l'hôpital, compte rendu, puis choix de la course en taxi. Réutilise le panneau du dépannage. */
+import { cheminMiniature } from "./charte.ts";
 import type { Concession, GenreConcession, Occasion } from "./concessions.ts";
 import { coutTaxi, dernierRecours, offresTaxi, recoursOuvert, type OffreTaxi, type Perte } from "./epave.ts";
 import type { Garage, GestionnaireGarage } from "./garage.ts";
@@ -46,7 +47,7 @@ export function creerVueEpave(x: ContexteEpave) {
   let attente = 0, genre: GenreConcession = "voiture";
   const { store, euros } = x, taxi = () => el("b", "TAXI", "taxi");
   const nom = (g: GenreConcession, id: string) => x.fiches(g).find((f) => f.id === id)?.nom ?? id;
-  const photo = (g: GenreConcession, id: string) => { const i = new Image(); i.src = `miniatures/${g}/${id}.webp`; i.alt = ""; return i; };
+  const photo = (g: GenreConcession, id: string) => { const i = new Image(); i.src = cheminMiniature(g, id); i.alt = ""; return i; };
 
   function compteRendu(p: Perte, lieu: string | null) {
     const F = ASSURANCES[p.formule], bilan = el("div", "", "dep-bilan");

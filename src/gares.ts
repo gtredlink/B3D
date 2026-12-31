@@ -29,7 +29,7 @@ const PAR_LIEU: Partial<Record<GenreLieu, readonly string[]>> = {
 const FIXES: Partial<Record<ModeleGare, readonly string[]>> = { taxi: ["taxi_diesel"], fourgon: ["atelier"], ambulance: ["atelier"], suv: ["massif", "nordmark", "plai", "4x4"], pickup: ["baroudeur"] };
 
 const tirer = (graine: number, sel: number) => { let h = Math.imul(graine ^ sel, 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); return (h ^ (h >>> 13)) >>> 0; };
-const TYPE_DE = new Map(TYPES.map((g, i) => [g.fiche ?? g.modele, i]));
+const TYPE_DE = new Map(TYPES.flatMap((g, i) => (g.radar ? [] : [[g.fiche ?? g.modele, i] as const])));
 
 /** Véhicule du catalogue par son identifiant. */
 export function ficheGaree(id: string, teinte = 0, sorte: VehiculeGare["sorte"] = ""): VehiculeGare {

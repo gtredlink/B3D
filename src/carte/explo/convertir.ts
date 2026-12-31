@@ -589,9 +589,9 @@ export function preparer(b: Brut) {
   if (seule) {
     // Lieux du jeu : chaque bloc géographique de 3 × 3 km partage ses rôles entre ses tuiles selon leurs seules coordonnées.
     const e0 = Math.floor(b.zone.e / 3) * 3, n0 = Math.floor(b.zone.n / 3) * 3, cases = Array.from({ length: 9 }, (_, i) => [e0 + (i % 3), n0 + Math.floor(i / 3)]).sort((p, q) => hacher(p[0], p[1], 7) - hacher(q[0], q[1], 7)), rang = cases.findIndex(([e, n]) => e === b.zone.e && n === b.zone.n), h = hacher(b.zone.e, b.zone.n, 3), depots = ["Dépôt %", "Entrepôt %", "Halle %", "Comptoir %", "Relais %", "Atelier %", "Coopérative %", "Messagerie %"];
-    if (rang === 0) cibler(1, 19, 11.4, "Garage AD %", "ad"); else if (rang === 1) cibler(0, 22, 12.5, "Station %", (1.79 + Math.floor(h * 13) / 100).toFixed(2)); else if (rang === 2) cibler(1, 19, 11.4, "%", h < 0.6 ? "moto" : h < 0.8 ? "boulon" : "virage"); else if (rang < 8) cibler(2, 9, 5.6, depots[Math.floor(h * depots.length)], (1 + h * 0.4).toFixed(2));
+    if (rang === 0) cibler(1, 19, 11.4, "Garage BD %", "ad"); else if (rang === 1) cibler(0, 22, 12.5, "Station %", (1.79 + Math.floor(h * 13) / 100).toFixed(2)); else if (rang === 2) cibler(1, 19, 11.4, "%", h < 0.6 ? "moto" : h < 0.8 ? "boulon" : "virage"); else if (rang < 8) cibler(2, 9, 5.6, depots[Math.floor(h * depots.length)], (1 + h * 0.4).toFixed(2));
   } else {
-  cibler(1, 19, 11.4, "Garage AD %", "ad", [500, 700]); cibler(1, 19, 11.4, "%", "moto", [-600, 300]); cibler(1, 19, 11.4, "%", "boulon"); cibler(1, 19, 11.4, "Garage AD %", "ad"); cibler(1, 19, 11.4, "%", "moto"); cibler(1, 19, 11.4, "%", "virage");
+  cibler(1, 19, 11.4, "Garage BD %", "ad", [500, 700]); cibler(1, 19, 11.4, "%", "moto", [-600, 300]); cibler(1, 19, 11.4, "%", "boulon"); cibler(1, 19, 11.4, "Garage BD %", "ad"); cibler(1, 19, 11.4, "%", "moto"); cibler(1, 19, 11.4, "%", "virage");
   cibler(0, 22, 12.5, "Station %", "1.86", [-300, -300]); for (const p of ["1.79", "1.91", "1.88", "1.83"]) cibler(0, 22, 12.5, "Station %", p);
   ["Dépôt %", "Entrepôt %", "Halle %", "Comptoir %", "Relais %", "Atelier %", "Coopérative %", "Messagerie %", "Relais %", "Dépôt %"].forEach((n, i) => cibler(2, 9, 5.6, n, String(1 + i * 0.04)));
   }
