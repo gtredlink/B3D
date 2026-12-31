@@ -3,23 +3,25 @@
  * ses voisines vieillissent. On l'entend ensuite (`audio/usure.ts`), et la réparation du choc remet tout comme avant (`oublierChoc`).
  */
 import { borne, lisse } from "./physique/maths.ts";
-import type { EtatDegats } from "./degats.ts";
+import { type EtatDegats, SEUIL_MOTEUR } from "./degats.ts";
 import { type Carnet, LISTE_ORGANES, type Organe } from "./usure.ts";
 
 export interface PointChoc { /** Vitesse encaissée, m/s. */ vn: number; /** Point touché : droite, arrière, m. */ x: number; z: number; demiLongueur: number }
 /** Sous cette vitesse encaissée (13 km/h), les pare-chocs et les pneus suffisent. */
 export const SEUIL_ORGANES = 3.6;
+/** De face ou de l'arrière, à voiture : pare-chocs et absorbeurs protègent les trains jusqu'à 20 km/h encaissés. */
+export const SEUIL_PARE_CHOCS = 5.6;
 /** Pièce la plus exposée, puis celles qui souffrent à côté. */
 export function exposes(genre: "voiture" | "moto", p: PointChoc): [Organe, ...Organe[]] {
   const long = p.z / Math.max(0.5, p.demiLongueur), cote = Math.abs(long) < 0.8;
   if (genre === "moto") return long < -0.35 ? ["suspension", "freins"] : cote ? ["transmission", "freins"] : ["transmission", "suspension"];
-  // De côté à hauteur d'une roue : bras, roulement et cardan. Au milieu, la portière prend tout. De face : trains, puis radiateur et disques.
+  // De côté à hauteur d'une roue : bras, roulement et cardan. Au milieu, la portière prend tout. De face : trains et disques, puis le radiateur si le choc est assez fort pour l'atteindre.
   if (cote) return Math.abs(long) > 0.35 ? ["suspension", "transmission", "pneus"] : ["suspension"];
-  return long < 0 ? ["suspension", "freins", "revision"] : ["suspension", "transmission"];
+  return long < 0 ? (p.vn >= SEUIL_MOTEUR ? ["suspension", "freins", "revision"] : ["suspension", "freins"]) : ["suspension", "transmission"];
 }
 /** Note le choc dans le carnet. Rend la pièce qui vient de passer hors d'usage, s'il y en a une. */
 export function userParChoc(c: Carnet, genre: "voiture" | "moto", p: PointChoc, electrique = false, h: () => number = Math.random): Organe | null {
-  if (p.vn < SEUIL_ORGANES) return null;
+  if (p.vn < (genre === "voiture" && Math.abs(p.z) / Math.max(0.5, p.demiLongueur) >= 0.8 ? SEUIL_PARE_CHOCS : SEUIL_ORGANES)) return null;
   const force = lisse(SEUIL_ORGANES - 1, 13, p.vn), [premier, ...voisins] = exposes(genre, p), avant = c.use[premier];
   const user = (k: Organe, x: number) => { const y = Math.min(3, Math.max(c.use[k], x)); if (y > c.use[k]) { (c.choc ??= {})[k] = (c.choc[k] ?? 0) + y - c.use[k]; c.use[k] = y; } };
   user(premier, Math.max(1.15 + 0.85 * force, c.use[premier] + 0.35 * force));

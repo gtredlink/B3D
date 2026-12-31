@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural.ts";
-import { avancerItineraire, Decouverte, Guide } from "../src/itineraire.ts";
+import { avancerItineraire, Decouverte, Guide, primeRoute } from "../src/itineraire.ts";
 import { COMMANDES_NEUTRES, type Sol } from "../src/physique/vehicule.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
@@ -156,4 +156,14 @@ test("repère : il s'accroche au lieu touché, sinon à la route la plus proche"
   const lieux = [{ x: 100, z: 0, nom: "Station" }, { x: 130, z: 0, nom: "Garage" }], route = () => ({ x: 5, z: 6 });
   assert.deepEqual(poserRepere(112, 0, 30, lieux, route), { x: 100, z: 0, nom: "Station" });
   assert.deepEqual(poserRepere(500, 0, 30, lieux, route), { x: 5, z: 6, nom: "Repère" });
+});
+
+test("route découverte : une prime par route entière, une seule fois, et toutes sont faisables", () => {
+  const d = new Decouverte(carte.routes), finies: string[] = []; let somme = 0;
+  const rouler = (q: Decouverte, r: (typeof carte.routes)[number]) => { for (const p of r.points) { const lat = r.terrePlein ? r.terrePlein.demi + 4 : r.largeur / 4; q.passer(p.x - p.tz * lat, p.z + p.tx * lat); } };
+  // Les carrefours ne se traversent pas en leur milieu : les 30 premiers et derniers mètres sont ignorés
+  for (const r of carte.routes) { const L = r.points[r.points.length - 1].s; rouler(d, L > 150 ? { ...r, points: r.points.filter((p) => p.s > 30 && p.s < L - 30) } : r); for (const f of d.finies.splice(0)) { finies.push(f.nom); somme += primeRoute(f.metres); } }
+  assert.equal(new Set(finies).size, finies.length); assert.deepEqual(d.entieres.map((f) => f.nom).filter((n) => !finies.includes(n)), []); assert.ok(finies.length > 250 && somme > 20_000 && somme < 80_000, `${finies.length} routes, ${somme} €`);
+  const e = new Decouverte(carte.routes, d.exporter()); for (const r of carte.routes) rouler(e, r); assert.equal(e.finies.length, 0);
+  console.log(`${finies.length} routes, ${somme} €, de ${Math.min(...d.entieres.map((f) => primeRoute(f.metres)))} à ${Math.max(...d.entieres.map((f) => primeRoute(f.metres)))} €`);
 });

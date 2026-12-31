@@ -32,7 +32,7 @@ export const LISTE_OUTILS = Object.keys(OUTILS) as Outil[];
 const PLACE: Record<string, readonly Outil[]> = { appart: [], bourg: [], chalet: ["pont"] };
 export const peutSceller = (idMaison: string, o: Outil) => !OUTILS[o].fixe || (PLACE[idMaison.split(":")[0]] ?? ["pont", "fosse"]).includes(o);
 
-export type Travail = Organe | Elec | "creve" | "choc" | "moteur" | "echange" | "poussoirs" | "silencieux" | "cuve" | "allumage";
+export type Travail = Organe | Elec | "creve" | "choc" | "moteur" | "echange" | "poussoirs" | "silencieux" | "cuve" | "allumage" | "meche";
 export interface Besoin { /** Un outil de chaque groupe. */ groupes: readonly (readonly Outil[])[]; /** Heures de travail, véhicule sur un pont ou une table. */ heures: number }
 const ROUES: readonly Outil[] = ["pont", "cric"], DESSOUS: readonly Outil[] = ["pont", "fosse", "cric"], DEUX_ROUES: readonly Outil[] = ["table", "bequilles"];
 /** Ce que demande un travail, ou la raison de le laisser à un garage. */
@@ -42,6 +42,7 @@ export function besoinDe(k: Travail, v: { genre: Genre; electrique: boolean; san
     case "revision": return { groupes: v.electrique ? [["servante"], roues] : [["servante"], ["vidange"], moto ? DEUX_ROUES : DESSOUS], heures: 1.5 };
     case "freins": return { groupes: [["servante"], ["dynamo"], ["pistons"], roues], heures: 2 };
     case "pneus": return { groupes: [["servante"], ["dynamo"], ["air"], ["pneus"], roues], heures: 2 };
+    case "meche": return { groupes: [["servante"], ["air"], ["pneus"], roues], heures: 0.5 };
     case "creve": return { groupes: [["servante"], ["dynamo"], ["air"], ["pneus"], roues], heures: 0.75 };
     // Des béquilles prennent appui sur la fourche ou le bras : impossible de les déposer.
     case "suspension": return { groupes: moto ? [["servante"], ["dynamo"], ["table"]] : [["servante"], ["dynamo"], ["ressorts"], ROUES], heures: 4 };
@@ -82,6 +83,7 @@ export function etapesDe(k: Travail, v: { genre: Genre; electrique: boolean }): 
   switch (k) {
     case "revision": return v.electrique ? ["Purger les liquides", "Changer le filtre", "Contrôler les niveaux"] : ["Vidanger l'huile", "Changer le filtre", "Remplir et contrôler les niveaux"];
     case "freins": return ["Déposer les roues", "Repousser les pistons", "Changer plaquettes et disques", "Serrer au couple"];
+    case "meche": return ["Déposer la roue", "Poser la mèche", "Contrôler l'étanchéité", "Serrer au couple"];
     case "pneus": case "creve": return ["Déposer les roues", "Changer le pneu", "Équilibrer", "Serrer au couple"];
     case "suspension": return moto ? ["Déposer la fourche", "Changer l'huile et les joints", "Serrer au couple"] : ["Déposer les roues", "Comprimer les ressorts", "Changer les amortisseurs", "Serrer au couple"];
     case "transmission": return moto ? ["Ouvrir la chaîne", "Changer pignon et couronne", "River et tendre"] : ["Descendre la boîte", "Changer le disque", "Centrer et remonter", "Serrer au couple"];

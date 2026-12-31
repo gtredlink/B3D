@@ -3,7 +3,7 @@ import { MONTAGE } from "./pneumatiques.ts";
 import { remiser, tarifOrgane, type Tarifs } from "./enseignes.ts";
 import { type Carnet, coutElec, coutEntretien, detailEntretien, type Elec, ELECS, kmMoteur, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
 import { causePrincipale, coutBruit, coutMoteur, PALIER_REFECTION, PALIER_VOYANT, usureMoteur } from "./surregime.ts";
-import { coutCreve, nomRoue } from "./crevaison.ts";
+import { COUT_MECHE, coutCreve, coutJante, nomRoue, pneusAChanger, reparable } from "./crevaison.ts";
 import { coutCuve, troubleDe } from "./carburants.ts";
 import { sansChoc } from "./usureChoc.ts";
 import { aPrelever, type Difficulte, type Facture } from "./valeur.ts";
@@ -11,7 +11,7 @@ import { aPrelever, type Difficulte, type Facture } from "./valeur.ts";
 export type Urgence = "maintenant" | "bientot" | "attendre";
 export const URGENCES: Record<Urgence, string> = { maintenant: "À faire maintenant", bientot: "À faire bientôt", attendre: "Peut attendre" };
 export interface LigneDevis {
-  cle: Organe | Elec | "choc" | "moteur" | "echange" | "poussoirs" | "silencieux" | "creve" | "cuve" | "allumage";
+  cle: Organe | Elec | "choc" | "moteur" | "echange" | "poussoirs" | "silencieux" | "creve" | "meche" | "cuve" | "allumage";
   nom: string; etat: string; effet: string;
   piece: number; main: number;
   /** Retiré par le tarif du garage, et pris en charge par l'assurance ou la difficulté. */
@@ -34,8 +34,8 @@ export interface Demande {
   /** Travaux qu'appelle la recherche d'un bruit (`bruits.ts`) : ouvre les réparations qu'un contrôle ordinaire ne propose pas. */
   bruits?: ReadonlySet<LigneDevis["cle"]>;
 }
-/** Trois façons de soigner un moteur qui s'entend : on n'en retient qu'une. */
-export const AU_CHOIX: readonly LigneDevis["cle"][] = ["poussoirs", "moteur", "echange"];
+/** Plusieurs façons de soigner le même mal, moteur ou pneu crevé : on n'en retient qu'une. */
+export const AU_CHOIX: readonly (readonly LigneDevis["cle"][])[] = [["poussoirs", "moteur", "echange"], ["meche", "creve", "pneus"]];
 /** Nom d'un organe pour ce véhicule : ni vidange ni embrayage sur une électrique. */
 export const nomElement = (k: Organe | Elec, electrique: boolean, sansEmbrayage: boolean) => (k in ELECS ? ELECS[k as Elec].nom : k === "revision" && electrique ? "Révision" : k === "transmission" && sansEmbrayage ? "Transmission" : ORGANES[k as Organe].nom);
 
@@ -75,8 +75,13 @@ export function etablirDevis(d: Demande): LigneDevis[] {
   if (!d.electrique && !casse && d.carnet.allumage) enPlus("allumage", d.diesel ? "Capteur et injecteur" : "Capteur et bobine d'allumage", `Ratés, moteur de ${Math.round(kmMoteur(d.carnet) / 1000).toLocaleString("fr-FR")} 000 km`, "Ratés à l'accélération, ralenti instable", { piece: Math.round((110 + 0.005 * d.neuf) / 10) * 10, main: 90 }, d.carnet.allumage >= 1 ? "maintenant" : "bientot");
   const e = d.carnet.creve;
   if (e) {
-    const p = coutCreve(e, d.train ?? coutEntretien("pneus", d.neuf), d.genre === "moto", d.neuf), total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, "pneus"));
-    l.push({ cle: "creve", nom: e.jante > 0.05 ? "Pneu et jante" : "Pneu crevé", etat: `Roue ${nomRoue(e.roue, d.genre === "moto")}${e.jante > 0.05 ? ", roulée sur la jante" : ""}`, effet: "Tenue de route et freinage très réduits", ...p, remise: total - prix, assurance: 0, prix, urgence: "maintenant" });
+    // Du moins cher au plus complet : la mèche si le pneu s'y prête, ce pneu ou les deux du même essieu, ou tout le train.
+    const moto = d.genre === "moto", use = d.carnet.use.pneus, n = pneusAChanger(use, moto), meche = reparable(e, use), train = l.find((x) => x.cle === "pneus"), roue = nomRoue(e.roue, moto), mort = use >= 1 && train !== undefined;
+    const poser = (cle: "creve" | "meche", nom: string, etat: string, effet: string, p: { piece: number; main: number }, urgence: Urgence) => { const total = p.piece + p.main, prix = remiser(total, tarifOrgane(d.tarifs, "pneus")); l.push({ cle, nom, etat, effet, ...p, remise: total - prix, assurance: 0, prix, urgence }); };
+    if (meche) poser("meche", "Réparation du pneu", `Roue ${roue}, crevaison lente`, "Mèche posée de l'intérieur, étanchéité refaite : le pneu garde son usure", { ...COUT_MECHE }, "maintenant");
+    const jante = e.jante > 0.05, pourquoi = jante ? ", roulée sur la jante" : meche ? "" : e.vite ? ", pneu éclaté" : e.flanc ? ", flanc coupé" : use >= 1 ? ", gomme trop usée pour réparer" : ", roulé à plat trop longtemps";
+    poser("creve", n > 1 ? `Deux pneus ${e.roue < 2 ? "avant" : "arrière"}${jante ? " et jante" : ""}` : jante ? "Pneu et jante" : "Pneu neuf", `Roue ${roue}${pourquoi}`, n > 1 ? "Sur un même essieu, les pneus s'usent ensemble" : "Tenue de route et freinage très réduits", coutCreve(e, d.train ?? coutEntretien("pneus", d.neuf), moto, d.neuf, n), meche || mort ? "attendre" : "maintenant");
+    if (train) { const x = coutJante(e, moto, d.neuf); train.piece += x; train.prix += x; train.urgence = mort ? "maintenant" : "attendre"; }
   }
   const u = d.carnet.cuve, t = troubleDe(u, Boolean(d.diesel), d.ethanol);
   if (u && !d.electrique && (t || u.mal >= 1)) {

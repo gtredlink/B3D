@@ -9,7 +9,7 @@ import { creerEnergie, type SourceEnergie } from "./energie.ts";
 import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
 import type { FicheVoiture, Hybride } from "../voitures.ts";
 import { tenueAPlat, traineAPlat } from "../crevaison.ts";
-import type { EtatDegats } from "../degats.ts";
+import { BLOC_TOUCHE, type EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
 import { NIVEAUX, type Aides } from "./aides.ts";
@@ -719,7 +719,7 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     const pertes = e ? retenue : sansEmbrayage
       ? (gaz < 0.05 && this.u > 2 && !vide ? 28 * coefFm : 0)
       : (14 + 0.0055 * t) * coefFm;
-    const facDegats = this.ennuis.gaz * this.entretien.puissance * (this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1);
+    const facDegats = this.ennuis.gaz * this.entretien.puissance * (this.degats && this.degats.bloc > BLOC_TOUCHE ? Math.max(0.25, 1 - (this.degats.bloc - BLOC_TOUCHE) * 0.85) : 1);
     // Un filet de gaz au ralenti s'ajoute à ce qui tient déjà le moteur : même une 125 démarre sur un appui léger.
     if (!sansEmbrayage && gaz > 0.01 && t < 2.4 * f.ralenti && !this.panneSeche) {
       const tenue = pertes / (pertes + Math.max(1, table(f.couple, t)));

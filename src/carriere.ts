@@ -8,8 +8,10 @@ export function collectionsDe(v: { genre: "moto" | "voiture"; pays: string; anne
   const l: Collection[] = []; if (v.pays === "France") l.push("france"); if (v.pays === "Italie") l.push("italie"); if (v.pays === "Japon") l.push("japon"); if (v.pays === "Allemagne") l.push("allemagne");
   if (v.annee < 1980) l.push("anciennes"); else if (v.annee < 2000) l.push("annees90"); if (v.electrique) l.push("electriques"); if (v.genre === "moto") l.push("motos"); return l;
 }
-export interface Bilan { missions: number; medailles: number; /** 0 à 1. */ routes: number; vehicules: number; /** Plus belle cote du parc, €. */ cote: number; maisons: number; bastides: number; chateaux: number; bonus: number; /** Main-d'œuvre économisée chez soi, €. */ economie: number; /** Véhicules de chaque collection. */ collections: Record<Collection, number>; /** Pièces au niveau maximal sur le véhicule le mieux préparé, et leur nombre. */ pieces: number }
-export interface Objectif { id: string; nom: string; prime: number; cible: number; compte: (b: Bilan) => number; unite?: "€" | "%" }
+export interface Bilan { missions: number; medailles: number; /** 0 à 1. */ routes: number; /** Routes différentes parcourues, km. */ km: number; vehicules: number; /** Plus belle cote du parc, €. */ cote: number; maisons: number; bastides: number; chateaux: number; bonus: number; /** Main-d'œuvre économisée chez soi, €. */ economie: number; /** Véhicules de chaque collection. */ collections: Record<Collection, number>; /** Pièces au niveau maximal sur le véhicule le mieux préparé, et leur nombre. */ pieces: number }
+export interface Objectif { id: string; nom: string; prime: number; cible: number; compte: (b: Bilan) => number; unite?: "€" | "%" | "km" }
+/** Super bonus de la découverte : [km de routes différentes, prime]. Repasser au même endroit n'avance à rien. */
+export const PALIERS_KM = [[10, 300], [25, 750], [50, 1500], [100, 3000], [200, 6000], [300, 10_000], [400, 15_000]] as const;
 export const OBJECTIFS: readonly Objectif[] = [
   { id: "mission", nom: "Terminer une première mission", prime: 500, cible: 1, compte: (b) => b.missions },
   { id: "missions10", nom: "Terminer 10 missions", prime: 2500, cible: 10, compte: (b) => b.missions },
@@ -18,6 +20,7 @@ export const OBJECTIFS: readonly Objectif[] = [
   { id: "medailles15", nom: "Gagner 15 médailles aux épreuves", prime: 10_000, cible: 15, compte: (b) => b.medailles },
   { id: "routes30", nom: "Découvrir 30 % des routes", prime: 5000, cible: 30, unite: "%", compte: (b) => Math.floor(b.routes * 100) },
   { id: "routes80", nom: "Découvrir 80 % des routes", prime: 15_000, cible: 80, unite: "%", compte: (b) => Math.floor(b.routes * 100) },
+  ...PALIERS_KM.map(([km, prime]): Objectif => ({ id: `km${km}`, nom: `Super bonus : ${km} km de routes découvertes`, prime, cible: km, unite: "km", compte: (b) => Math.floor(b.km) })),
   { id: "parc4", nom: "Posséder 4 véhicules", prime: 6000, cible: 4, compte: (b) => b.vehicules },
   { id: "cote100", nom: "Posséder un véhicule à 100 000 €", prime: 10_000, cible: 100_000, unite: "€", compte: (b) => Math.round(b.cote) },
   { id: "bonus10", nom: "Trouver 10 bonus au bord des routes", prime: 3000, cible: 10, compte: (b) => b.bonus },
@@ -38,6 +41,8 @@ export const OBJECTIFS: readonly Objectif[] = [
   { id: "chateau", nom: "Acheter un château", prime: 60_000, cible: 1, compte: (b) => b.chateaux },
 ];
 
+/** Objectifs à montrer : de tous les paliers de kilomètres, seul le prochain. */
+export const objectifsVus = (faits: readonly string[]) => { let km = false; return OBJECTIFS.filter((o) => !faits.includes(o.id) && (o.unite !== "km" || (!km && (km = true)))); };
 /** Notoriété : un simple titre, selon la part des objectifs atteints. */
 export const RANGS = ["Nouveau venu", "Conducteur connu", "Valeur sûre", "Collectionneur", "Figure de l'île", "Légende de l'île"] as const;
 export const rangDe = (faits: readonly string[]): string => { const n = OBJECTIFS.filter((o) => faits.includes(o.id)).length; return RANGS[n >= OBJECTIFS.length ? 5 : Math.min(4, Math.floor((n * 5) / OBJECTIFS.length))]; };

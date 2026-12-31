@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bonusDe, NOMBRE_BONUS } from "../src/bonus.ts";
 import { avecCampagne } from "../src/campagne.ts";
-import { atteindre, type Bilan, carriereNeuve, type Collection, collectionsDe, lireCarriere, OBJECTIFS, RANGS, rangDe, facturesDuMois, joursAvantFactures, LOYER, MOIS, passerJours, PLACES, surprise, totalFactures } from "../src/carriere.ts";
+import { atteindre, type Bilan, carriereNeuve, type Collection, collectionsDe, lireCarriere, OBJECTIFS, objectifsVus, RANGS, rangDe, facturesDuMois, joursAvantFactures, LOYER, MOIS, passerJours, PLACES, surprise, totalFactures } from "../src/carriere.ts";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { avecFonds } from "../src/fondLieux.ts";
 import { avecFourgons } from "../src/fourgonsAd.ts";
@@ -14,7 +14,7 @@ import { GestionnaireGarage } from "../src/garage.ts";
 import { VARIANTES } from "../src/habitations.ts";
 import { logementProche, logementsDe, REVENTE_MAISON } from "../src/logements.ts";
 
-const RIEN: Bilan = { missions: 0, medailles: 0, routes: 0, vehicules: 1, cote: 9000, maisons: 0, bastides: 0, chateaux: 0, bonus: 0, economie: 0, pieces: 0, collections: { france: 0, italie: 0, japon: 0, allemagne: 0, anciennes: 0, annees90: 0, electriques: 0, motos: 0 } };
+const RIEN: Bilan = { missions: 0, medailles: 0, routes: 0, km: 0, vehicules: 1, cote: 9000, maisons: 0, bastides: 0, chateaux: 0, bonus: 0, economie: 0, pieces: 0, collections: { france: 0, italie: 0, japon: 0, allemagne: 0, anciennes: 0, annees90: 0, electriques: 0, motos: 0 } };
 const memoire = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as never; };
 
 test("objectifs : libres, dans n'importe quel ordre, payés une seule fois", () => {
@@ -70,4 +70,10 @@ test("surprise de fin : une seule fois, jamais avant le dernier objectif, sans d
   c.faits.push(OBJECTIFS[0].id); const premier = surprise({ ...c, faits: [...c.faits] }, () => false)!; assert.ok(VOITURES.some((f) => f.id === premier));
   const id = surprise(c, (q) => q === premier)!; assert.ok(VOITURES.some((f) => f.id === id)); assert.notEqual(id, premier);
   assert.equal(surprise(lireCarriere(JSON.parse(JSON.stringify(c))), () => false), null); assert.equal(rangDe(c.faits), RANGS[5]);
+});
+
+test("paliers de kilomètres : un super bonus chacun, une seule fois, et seul le prochain s'affiche", () => {
+  const c = carriereNeuve(), km = (n: number) => atteindre(c, { ...RIEN, km: n }).filter((o) => o.unite === "km").map((o) => o.cible);
+  assert.deepEqual(km(9.9), []); assert.deepEqual(objectifsVus(c.faits).filter((o) => o.unite === "km").map((o) => o.cible), [10]); assert.deepEqual(km(27), [10, 25]); assert.deepEqual(km(27), []);
+  assert.deepEqual(objectifsVus(lireCarriere(JSON.parse(JSON.stringify(c))).faits).filter((o) => o.unite === "km").map((o) => o.cible), [50]);
 });

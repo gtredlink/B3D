@@ -12,7 +12,7 @@ import { BoiteAuto } from "./boite.ts";
 import { creerEnergie } from "./energie.ts";
 import { CONSO_MAX, debitCarburant, profilConso } from "./consommation.ts";
 import { tenueAPlat, traineAPlat } from "../crevaison.ts";
-import type { EtatDegats } from "../degats.ts";
+import { BLOC_TOUCHE, type EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
 import type { FicheMoto } from "../motos.ts";
@@ -620,7 +620,7 @@ export class Moto implements Vehicule {
     const vide = this.panneSeche || Boolean(this.degats?.moteurCasse || this.ennuis.cale);
     if (vide) gaz = 0;
     else if (!f.electrique && t < f.ralenti * this.ennuis.ralenti) gaz = Math.max(gaz, borne((f.ralenti * this.ennuis.ralenti - t) / 350, 0, 0.5));
-    const facDegats = this.ennuis.gaz * this.entretien.puissance * (this.degats && this.degats.avant > 0.45 ? Math.max(0.25, 1 - (this.degats.avant - 0.45) * 0.85) : 1);
+    const facDegats = this.ennuis.gaz * this.entretien.puissance * (this.degats && this.degats.bloc > BLOC_TOUCHE ? Math.max(0.25, 1 - (this.degats.bloc - BLOC_TOUCHE) * 0.85) : 1);
     const facAlti = f.electrique ? 1 : (air / 1.2) ** 0.85;
     const coefFm = f.freinMoteur ?? 1;
     // Récupération réglée par le pilote : elle s'adoucit sur l'angle et lâche si la roue arrière glisse.

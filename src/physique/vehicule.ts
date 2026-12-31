@@ -17,6 +17,8 @@ export interface Sol {
   gras?: boolean;
   /** Bac à gravier (0 à 1) : la roue lancée laboure des graviers profonds, bien plus freinants que la terre. */
   profond?: number;
+  /** Chemin ou accotement de gravier : les pneus y crépitent. */
+  gravier?: boolean;
   /** Revêtement dur couvert d'eau : la gomme, la largeur du pneu et la vitesse comptent (`tenueMouillee`, pneu.ts). */
   eau?: boolean;
   /** Champ cultivé : terre brune, quel que soit le biome. */

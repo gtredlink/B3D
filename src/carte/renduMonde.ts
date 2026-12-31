@@ -392,7 +392,7 @@ const COLS_POLICE = 8, RANGS_POLICE = 4;
 const CASES_POLICE: Record<string, readonly [number, number]> = {
   B14_50: [0, 0], B14_70: [1, 0], B14_80: [2, 0], B14_90: [3, 0], B14_110: [0, 1], B14_130: [1, 1], AB25: [2, 1], AB3a: [3, 1],
   dosRond: [0, 2], dosTriangle: [1, 2], dosPointe: [2, 2], J5: [3, 2], dosCarre: [0, 3], A1a: [1, 3], A1b: [2, 3],
-  B14_30: [4, 0], B14_100: [5, 0], B33_50: [6, 0], B33_70: [7, 0], B33_90: [4, 1], B33_110: [5, 1], B30: [6, 1], B51: [7, 1], B1: [4, 2], C207: [5, 2], C208: [6, 2], A15b: [3, 3], A13a: [4, 3],
+  B14_30: [4, 0], B14_100: [5, 0], B33_50: [6, 0], B33_70: [7, 0], B33_90: [4, 1], B33_110: [5, 1], B30: [6, 1], B51: [7, 1], B1: [4, 2], C207: [5, 2], C208: [6, 2], A15b: [3, 3], A13a: [4, 3], M1_300: [5, 3],
 };
 /** Plaque d'entrée ou de sortie d'agglomération : plus petite et plus basse qu'un panneau de direction. */
 const estPlaque = (p: { fond?: string }) => p.fond === "agglo" || p.fond === "finAgglo";
@@ -449,6 +449,9 @@ export function texturePanneaux(): THREE.CanvasTexture {
   ctx.strokeStyle = "#15171c"; ctx.lineWidth = 7;
   for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.4; ctx.beginPath(); ctx.arc(2 * T + T / 2, T + T * 0.60, T * 0.14, a, a + 1.4); ctx.stroke(); }
   triangle(3, 1, "#c9231e", "#f6f4ee", true);
+  // M1 : panonceau de distance, dans la moitié haute de sa case ; dos gris dessous
+  { const [col, lig] = CASES_POLICE.M1_300, x = col * T, y = lig * T; ctx.fillStyle = "#15171c"; ctx.fillRect(x, y, T, 60); ctx.fillStyle = "#f6f4ee"; ctx.fillRect(x + 4, y + 4, T - 8, 52); ctx.fillStyle = "#8d939b"; ctx.fillRect(x, y + 66, T, T - 66);
+    ctx.fillStyle = "#15171c"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "800 42px system-ui, -apple-system, sans-serif"; ctx.fillText("300 m", x + T / 2, y + 32, T - 16); }
   // A1a et A1b : virage à droite, à gauche
   for (const [col, s] of [[1, 1], [2, -1]] as const) {
     triangle(col, 3, "#c9231e", "#f6f4ee", false);
@@ -1934,15 +1937,20 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             f.mur(p.x + sx * 0.06, p.z + sz * 0.06, sx, sz, 0.35, p.y + 0.75, p.y + 1.45, ...tuile(...CASES_POLICE.dosCarre), 0xffffff);
           } else {
             const disque = p.type === "B14" || p.type === "B33" || p.type === "B1", carre = p.type === "B30" || p.type === "B51" || p.type[0] === "C";
-            const gab = gabaritPanneau(p), yc = p.y + (gab.y0 + gab.y1) / 2, demiP = gab.l;
+            const gab = gabaritPanneau(p), yc = p.y + gab.y1 - gab.l, demiP = gab.l, panonceau = p.type === "AB25" && p.valeur !== undefined;
             atMats.boite([0.08, yc + 0.4 - p.y, 0.08], [p.x, (p.y + yc + 0.4) / 2, p.z], 0x8d939b);
             const [u0, u1, v0, v1] = tuile(...casePolice(p)), [d0, d1, e0, e1] = tuile(...CASES_POLICE[disque ? "dosRond" : carre ? "dosCarre" : p.type === "AB3a" ? "dosPointe" : "dosTriangle"]);
             f.mur(p.x - sx * 0.06, p.z - sz * 0.06, -sx, -sz, demiP, yc - demiP, yc + demiP, u0, u1, v0, v1, 0xffffff);
             f.mur(p.x + sx * 0.06, p.z + sz * 0.06, sx, sz, demiP, yc - demiP, yc + demiP, d0, d1, e0, e1, 0xffffff);
+            if (panonceau) {
+              const [m0, m1, n0, n1] = tuile(...CASES_POLICE.M1_300), q = (n1 - n0) / 128, b = p.y + gab.y0;
+              f.mur(p.x - sx * 0.06, p.z - sz * 0.06, -sx, -sz, 0.45, b, b + 0.42, m0, m1, n1 - 60 * q, n1, 0xffffff);
+              f.mur(p.x + sx * 0.06, p.z + sz * 0.06, sx, sz, 0.45, b, b + 0.42, m0, m1, n0 + 4 * q, n0 + 56 * q, 0xffffff);
+            }
           }
           plMats.push([sMats, 36]); sMats += 36;
           rangsFaces.push(rang);
-          plFaces.push([debut, 12]);
+          plFaces.push([debut, f.nbSommets - debut]);
         }
         yield* lot("mat", s.panneaux, atMats, plMats);
         if (!f.vide) pieces.push({ geo: f.geometrie(), matiere: "panneaux", ombre: true, recoit: false, lot: { famille: "face", rangs: rangsFaces, plages: plFaces } });

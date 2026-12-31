@@ -4,6 +4,7 @@
  * - Une voix par architecture (mono, twins, 3, 4, 5, 6, 8, 10, 12 et 16 cylindres, diesel, électrique), déclinée pour chaque modèle
  * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
  */
+import { BruitGravier } from "./audio/gravier.ts";
 import { BruitsUsure, type Fatigue, releverAllure, SANS_BRUIT } from "./audio/usure.ts";
 import { voixElectrique } from "./audio/electrique.ts";
 import { BattementAbs, bruitFrein } from "./audio/freinage.ts";
@@ -77,7 +78,7 @@ export class Son {
   private ventF!: BiquadFilterNode;
   private roul!: GainNode;
   private roulF!: BiquadFilterNode;
-  private gravier!: GainNode;
+  private gravier!: GainNode; private cailloux?: BruitGravier;
   private pneu!: GainNode; private plainte!: GainNode; private plainteF!: BiquadFilterNode;
   private pneuF1!: BiquadFilterNode;
   private pneuF2!: BiquadFilterNode;
@@ -237,6 +238,7 @@ export class Son {
     this.gravier = c.createGain(); this.gravier.gain.value = 0;
     const gf = c.createBiquadFilter(); gf.type = "bandpass"; gf.frequency.value = 620; gf.Q.value = 0.9;
     bruit().connect(gf).connect(this.gravier).connect(this.dehors);
+    this.cailloux = new BruitGravier(c, this.dehors);
 
     // Crissement de pneus double bande (son beaucoup plus organique)
     this.pneu = c.createGain(); this.pneu.gain.value = 0;
@@ -610,6 +612,7 @@ export class Son {
     v(this.roul.gain, !horsBitume && m.vitesse > 1 ? borne(m.vitesse / 45, 0, 1) * 0.14 : 0, 0.08);
     v(this.roulF.frequency, 130 + m.vitesse * 4.5, 0.08);
     v(this.gravier.gain, horsBitume && m.vitesse > 1 ? borne(m.vitesse / 18, 0, 1) * 0.32 : 0, 0.06);
+    this.cailloux?.suivre(t, m.vitesse, pause || this.muet || m.chute || !contacts.length ? 0 : contacts.filter((k) => k.sol.gravier).length / contacts.length);
 
     if (!pause) this.rouleDepuis += dt;
     const r = releverAllure(m, gaz, this.rouleDepuis); this.usure?.suivre(t, dt, m.panneSeche ? { ...this.fatigue, moteur: 0, bielle: 0, courroie: 0, fuite: 0 } : this.fatigue, r.allure, r.comp, pause || this.muet || m.chute);

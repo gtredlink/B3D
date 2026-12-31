@@ -1,5 +1,6 @@
 /** Guidage GPS et routes découvertes, calculés sur le réseau routier du monde actif. */
 import type { TronconRoute } from "./carte/types.ts";
+import { nomTechnique } from "./carte/signalisation.ts";
 
 export interface Etape { route: string; sens: 1 | -1 }
 /** `etapes` : les tronçons suivis, dans l'ordre et dans leur sens, pour qui doit les conduire (`conduiteAuto.ts`). */
@@ -149,21 +150,30 @@ export function avancerItineraire(it: Itineraire, x: number, z: number): number 
 
 export const PAS_DECOUVERTE = 100;   // m de route par case
 
+/** Une route entière, telle que la nomment les panneaux : souvent plusieurs tronçons. */
+export interface RouteEntiere { nom: string; metres: number }
+/** Prime d'une route parcourue en entier, € : un fixe, puis tant par kilomètre. */
+export const primeRoute = (metres: number) => Math.round((50 + 0.08 * metres) / 10) * 10;
 /** Part du réseau déjà parcourue, par cases de 100 m. */
 export class Decouverte {
   private cases = new Map<string, Set<number>>();
   private grille = new Map<string, { id: string; c: number; x: number; z: number; demi: number }[]>();
   private nb = new Map<string, number>();
-  private total = 0;
+  private total = 0; private metres = 0;
   private vues = 0;
   /** Routes que cette version de la carte n'a pas : gardées telles quelles. */
   private autres: Record<string, number[]> = {};
+  private noms = new Map<string, RouteEntiere & { ids: string[] }>(); private groupe = new Map<string, string>();
+  /** Routes achevées depuis la dernière lecture : à vider par qui les lit. */
+  finies: RouteEntiere[] = [];
 
   constructor(routes: readonly TronconRoute[], sauvee?: unknown) {
     const connus = (sauvee && typeof sauvee === "object" ? sauvee : {}) as Record<string, unknown>;
     for (const r of routes) {
       const n = Math.max(1, Math.ceil(longueurRoute(r) / PAS_DECOUVERTE)), s0 = r.points[0].s;
-      this.total += n; this.nb.set(r.id, n);
+      this.metres += longueurRoute(r); this.total += n; this.nb.set(r.id, n);
+      // Ni bretelle, ni pont d'échangeur, ni raccord du tracé : ils n'ont pas de nom sur les panneaux
+      if (!r.bretelle && !r.piste && !r.nom.startsWith("Pont : ") && !nomTechnique(r.nom)) { const g = this.noms.get(r.nom) ?? { nom: r.nom, metres: 0, ids: [] }; g.metres += longueurRoute(r); g.ids.push(r.id); this.noms.set(r.nom, g); this.groupe.set(r.id, r.nom); }
       const vus = new Set<number>(), lus = connus[r.id];
       if (Array.isArray(lus)) for (const c of lus) if (Number.isInteger(c) && c >= 0 && c < n) vus.add(c);
       this.cases.set(r.id, vus);
@@ -177,6 +187,13 @@ export class Decouverte {
     for (const [id, l] of Object.entries(connus)) if (!this.cases.has(id) && Array.isArray(l)) this.autres[id] = l;
   }
 
+  /** Routes qui rapportent une prime : celles d'au moins 300 m. */
+  get entieres(): readonly RouteEntiere[] { return [...this.noms.values()].filter((g) => g.metres >= 300); }
+  /** Tous les tronçons parcourus. Les cases des deux bouts tombent parfois au milieu d'un carrefour, où l'on ne roule pas : elles ne comptent pas. */
+  private complete(nom: string) { return this.noms.get(nom)!.ids.every((id) => { const n = this.nb.get(id)!, vus = this.cases.get(id)!; if (n <= 2) return vus.size > 0; for (let c = 1; c < n - 1; c++) if (!vus.has(c)) return false; return true; }); }
+
+  /** Kilomètres de routes différentes déjà parcourus. */
+  get km() { return (this.part * this.metres) / 1000; }
   get part() { return this.total ? this.vues / this.total : 0; }
 
   /** Note la case sous le véhicule. Rend le nombre de paliers de 10 % franchis. */
@@ -184,7 +201,10 @@ export class Decouverte {
     const gx = Math.floor(x / 40), gz = Math.floor(z / 40), avant = Math.floor(this.part * 10 + 1e-9), n0 = this.vues;
     for (let i = gx - 1; i <= gx + 1; i++) for (let k = gz - 1; k <= gz + 1; k++) for (const o of this.grille.get(`${i},${k}`) ?? []) {
       const vus = this.cases.get(o.id)!;
-      if (!vus.has(o.c) && Math.hypot(o.x - x, o.z - z) < o.demi) { vus.add(o.c); this.vues++; }
+      if (!vus.has(o.c) && Math.hypot(o.x - x, o.z - z) < o.demi) {
+        const nom = this.groupe.get(o.id), g = nom === undefined ? undefined : this.noms.get(nom), manquait = g !== undefined && g.metres >= 300 && !this.complete(g.nom);
+        vus.add(o.c); this.vues++; if (manquait && this.complete(g.nom)) this.finies.push({ nom: g.nom, metres: g.metres });
+      }
     }
     return this.vues === n0 ? 0 : Math.floor(this.part * 10 + 1e-9) - avant;
   }

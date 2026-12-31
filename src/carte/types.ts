@@ -217,7 +217,7 @@ export interface DecorRoutier {
   piles: { x: number; z: number; yBas: number; yHaut: number; cap: number }[];
   /**
    * Panneaux de police. Limitations : B14 (valeur en km/h), B33 (fin de limitation), B30 et B51 (entrée et fin de zone 30),
-   * C207 et C208 (début et fin d'autoroute) ; B1 : sens interdit ; type D à fond « agglo » ou « finAgglo » : entrée ou sortie d'agglomération. AB25 (giratoire), AB3a (cédez le passage), A13a (enfants, près d'une école), A15b (passage d'animaux sauvages). `cap` = sens de marche des usagers qui le lisent. */
+   * C207 et C208 (début et fin d'autoroute) ; B1 : sens interdit ; type D à fond « agglo » ou « finAgglo » : entrée ou sortie d'agglomération. AB25 (giratoire ; `valeur` : distance au panonceau, m), AB3a (cédez le passage), A13a (enfants, près d'une école), A15b (passage d'animaux sauvages). `cap` = sens de marche des usagers qui le lisent. */
   panneaux: { x: number; y: number; z: number; cap: number; type: TypePanneau; valeur?: number; route?: string; lignes?: string[]; fond?: "bleu" | "vert" | "blanc" | "agglo" | "finAgglo"; schema?: SchemaCarrefour }[];
   /** Feux tricolores, à droite de la ligne d'arrêt. `cap` = sens de marche de qui le lit. */
   feux: { x: number; y: number; z: number; cap: number; noeud: number; groupe: 0 | 1 }[];

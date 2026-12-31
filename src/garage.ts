@@ -74,6 +74,7 @@ export function obstaclesGarage(g: Garage): Obstacle[] {
 }
 
 import { chausser, gammesDe, lireJeux, lireMonte, memeMonte, MONTAGE, prixTrain, RATELIER, typesPour, type JeuPneus, type Monte } from "./pneumatiques.ts";
+import { pneusAChanger } from "./crevaison.ts";
 export type CategoriePiece = "moteur" | "turbo" | "transmission" | "poids" | "pneus" | "freins" | "chassis" | "emport";
 export type GenreVehicule = "moto" | "voiture";
 
@@ -667,15 +668,16 @@ export class GestionnaireGarage {
   /** Véhicule remplacé : nouveau carnet, mêmes préparations. */
   remplacerCarnet(genre: GenreVehicule, id: string, c: Carnet) { const a = this.carnet(genre, id); delete a.plafond; delete a.sursis; delete a.cale; delete a.annee; delete a.choc; delete a.moteur; delete a.casse; delete a.creve; delete a.causes; delete a.cuve; delete a.refait; delete a.poussoirs; delete a.silencieux; delete a.allumage; Object.assign(a, c); this.sauver(); }
   /** Paie et remet à neuf un organe ou un élément électronique, et lui seul. */
-  entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec | "moteur" | "echange" | "poussoirs" | "silencieux" | "creve" | "cuve" | "allumage", prix: number): { ok: boolean; raison?: string } {
+  entretenir(genre: GenreVehicule, id: string, organe: Organe | Elec | "moteur" | "echange" | "poussoirs" | "silencieux" | "creve" | "meche" | "cuve" | "allumage", prix: number): { ok: boolean; raison?: string } {
     if (!this.depenser(prix)) return { ok: false, raison: `Il manque ${(prix - this.etat.credits).toLocaleString("fr-FR")} €` };
     const c = this.carnet(genre, id), e = LISTE_ELECS.find((k) => k === organe);
     // Moteur remplacé : neuf ; seulement refait, il garde un peu de son âge. L'huile est changée avec.
     if (organe === "moteur" || organe === "echange") { c.moteur = c.casse || organe === "echange" ? 0 : 0.1; c.refait = c.km; delete c.poussoirs; delete c.casse; delete c.causes; delete c.allumage; c.use.revision = 0; delete c.choc?.revision; }
     // Un seul pneu neuf : l'usure moyenne du train baisse d'autant.
-    else if (organe === "creve") { delete c.creve; c.use.pneus *= genre === "moto" ? 0.5 : 0.75; }
+    else if (organe === "creve") { delete c.creve; c.use.pneus *= 1 - pneusAChanger(c.use.pneus, genre === "moto") / (genre === "moto" ? 2 : 4); }
+    else if (organe === "meche") delete c.creve;
     else if (organe === "cuve") delete c.cuve; else if (organe === "allumage") delete c.allumage; else if (organe === "poussoirs" || organe === "silencieux") c[organe] = c.km;
-    else if (e) c.elec[e] = { use: 0, mal: 0 }; else { c.use[organe as Organe] = 0; delete c.choc?.[organe as Organe]; }
+    else if (e) c.elec[e] = { use: 0, mal: 0 }; else { c.use[organe as Organe] = 0; delete c.choc?.[organe as Organe]; if (organe === "pneus") delete c.creve; }
     if (organe === "revision" || organe === "moteur" || organe === "echange") { delete c.sursis; delete c.cale; }
     if (prix > 0) c.investi = (c.investi ?? 0) + prix;
     delete c.degonfle;

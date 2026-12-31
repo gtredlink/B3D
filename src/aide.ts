@@ -20,7 +20,7 @@ export const AIDE: readonly Rubrique[] = [
     "Aucun ordre, aucun délai : missions, épreuves, découverte, tout compte. La liste des objectifs, avec leurs primes, est en haut de la fenêtre des missions.",
     "Complétez des collections de véhicules : par pays, par époque, électriques, motos. Un même véhicule peut compter dans plusieurs.",
     "Vous débutez en location, avec une place de garage : loyer et factures tombent tous les cinq jours. Acheter un logement supprime le loyer et donne des places.",
-    "Trente bonus dorés sont posés au bord des petites routes. La carte ne les montre pas : il faut rouler.",
+    "Une route parcourue en entier rapporte une prime, et chaque palier de kilomètres découverts un super bonus. Trente bonus dorés, absents de la carte, attendent au bord des petites routes.",
   ] },
   { titre: "Aller au circuit", actions: ["carte"], texte: [
     "Depuis la carte, trois circuits s'ouvrent à votre véhicule. L'usure, l'essence et les accidents y comptent comme sur la route.",
@@ -86,7 +86,7 @@ export const AIDE: readonly Rubrique[] = [
     "Un rupteur tenu longtemps, un moteur poussé à froid ou une vidange oubliée usent le moteur : il cliquette, cogne, puis casse.",
     "Une préparation poussée rapproche les vidanges. Moteur gonflé seul : la boîte d'origine le mène au rupteur ; une transmission, même Sport, adapte les rapports.",
     "Un pneu usé à la corde, un burn sans fin ou un trottoir pris de front à plus de 50 km/h font éclater le pneu. De biais, le trottoir le perce : il se vide lentement.",
-    "Arrêtez-vous vite : seul le pneu est à changer. En roulant à plat, la jante puis l'aile y passent.",
+    "Arrêtez-vous vite : une crevaison lente se répare pour une trentaine d'euros. En roulant à plat, le pneu, la jante puis l'aile y passent.",
   ] },
   { titre: "Choisir ses pneus", actions: ["garage"], texte: [
     "Tous les garages vendent des pneus de voiture, du 4 saisons au slick, en trois gammes. Le jeu démonté reste au râtelier et se remonte pour le prix du montage.",

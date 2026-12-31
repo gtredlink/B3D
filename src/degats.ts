@@ -32,6 +32,8 @@ export interface EtatDegats {
   roues: [number, number, number, number]; // [avG, avD, arG, arD] 0..1
   tirage: number;                         // -1..1 biais de direction (volant tordu)
   moteurCasse: boolean;
+  /** Ce que les chocs de face ont fait au moteur et au radiateur, 0..1. La tôle froissée (`avant`) n'y compte pas. */
+  bloc: number;
   capotPlie: boolean;
   pareChocsAvPerdu: boolean;
   pareChocsArPerdu: boolean;
@@ -73,6 +75,10 @@ export interface ResultatImpact {
   vitresBrisees: NomVitre[];
 }
 
+/** En dessous (m/s encaissés, 35 km/h), pare-chocs, traverse et capot absorbent tout : ni le moteur ni le radiateur ne sont touchés, même après dix petits chocs. */
+export const SEUIL_MOTEUR = 9.7;
+/** Moteur atteint : voyant, et puissance qui baisse au-delà. */
+export const BLOC_TOUCHE = 0.45;
 export const creerVitres = (): EtatVitres => ({
   pareBrise: 0,
   lunette: 0,
@@ -106,7 +112,7 @@ export const creerDegats = (): EtatDegats => ({
   droite: 0,
   roues: [0, 0, 0, 0],
   tirage: 0,
-  moteurCasse: false,
+  moteurCasse: false, bloc: 0,
   capotPlie: false,
   pareChocsAvPerdu: false,
   pareChocsArPerdu: false, rayures: "",
@@ -135,7 +141,7 @@ export function reprendreDegats(e: EtatDegats, garde: unknown) {
 
 export function reparerDegats(e: EtatDegats) {
   e.tiers = 0;
-  e.total = e.avant = e.arriere = e.gauche = e.droite = 0;
+  e.total = e.avant = e.arriere = e.gauche = e.droite = e.bloc = 0;
   e.roues[0] = e.roues[1] = e.roues[2] = e.roues[3] = 0;
   e.tirage = 0;
   e.moteurCasse = false;
@@ -294,6 +300,7 @@ export function appliquerImpactDegats(
   const delta = borne(Math.pow(norm, 1.6), 0.004, 1.0);
   e[zone] = borne(e[zone] + delta * 1.35, 0, 1);
   e.total = borne(e.total + delta, 0, 1);
+  const profond = choc >= SEUIL_MOTEUR; if (zone === "avant" && profond) e.bloc = borne(e.bloc + delta * 1.35, 0, 1);
 
   let roueTouchee = -1;
   let rouePerdue = -1;
@@ -340,7 +347,7 @@ export function appliquerImpactDegats(
         e.pareChocsAvPerdu = true;
         pareChocsAvArrache = true;
       }
-      if (!e.moteurCasse && (intensite > 18.0 || e.avant > 0.88)) {
+      if (!e.moteurCasse && (intensite > 18.0 || (profond && e.bloc > 0.88))) {
         e.moteurCasse = true;
         moteurCasse = true;
       }
@@ -398,7 +405,7 @@ export function appliquerImpactDegats(
     if (intensite >= 32) {
       pulverise = true;
       e.total = 1.0;
-      e.avant = Math.max(e.avant, 0.96);
+      e.avant = Math.max(e.avant, 0.96); e.bloc = 1;
       e.arriere = Math.max(e.arriere, 0.88);
       e.gauche = Math.max(e.gauche, 0.90);
       e.droite = Math.max(e.droite, 0.90);
@@ -435,7 +442,7 @@ export function appliquerImpactDegats(
       e.phareCasse = true;
       phareBrise = true;
     }
-    if (!e.moteurCasse && (intensite > 22.0 || e.total > 0.92)) {
+    if (!e.moteurCasse && (intensite > 22.0 || (profond && e.total > 0.92))) {
       e.moteurCasse = true;
       moteurCasse = true;
     }

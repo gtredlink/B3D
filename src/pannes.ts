@@ -8,6 +8,7 @@ import { electroniqueDe } from "./physique/equipements.ts";
 import { equipementDe } from "./physique/regulateur.ts";
 import { PALIER_VOYANT, usureMoteur, VIE_MOTEUR } from "./surregime.ts";
 import { type Carnet, ELECS, type Elec, FUITE, kmMoteur, LISTE_ELECS, LISTE_ORGANES, ORGANES, type Organe } from "./usure.ts";
+import { sansChoc } from "./usureChoc.ts";
 
 type Genre = "voiture" | "moto";
 /** Électronique présente sur ce modèle : ce qui n'existe pas ne tombe pas en panne. */
@@ -65,7 +66,8 @@ export function voyantsDe(c: Carnet, elecs: readonly Elec[], electrique: boolean
   if (moteurTouche || (!electrique && (retard(c, "revision") > 0.1 || c.casse || c.allumage || usureMoteur(c) > PALIER_VOYANT))) l.push("moteur");
   if (retard(c, "freins") > 0.1) l.push("freins");
   if (c.creve || retard(c, "pneus") > 0.1 || (c.degonfle ?? 0) >= FUITE.alerte) l.push("pneus");
-  if (c.use.revision >= RAPPEL || retard(c, "transmission") > 0 || retard(c, "suspension") > 0) l.push("entretien");
+  // La clé suit l'entretien, pas les chocs : aucun capteur ne voit un bras tordu. Le message du choc, le bruit et le devis le disent.
+  if (sansChoc(c, "revision") >= RAPPEL || sansChoc(c, "transmission") > 1 || sansChoc(c, "suspension") > 1) l.push("entretien");
   return l;
 }
 

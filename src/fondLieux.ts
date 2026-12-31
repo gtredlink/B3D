@@ -458,7 +458,7 @@ export function habiller(carte: Carte, fonds: readonly Fond[], lieux: readonly F
     hauteurSol: (x, z, y) => { const h = carte.hauteurSol(x, z, y), s = solEn(x, z); return s ? dessus(x, z, h, s.d) : h; },
     lireSol: (x, z, y) => {
       const sol = carte.lireSol(x, z, y), s = solEn(x, z); if (!s || carte.bordRoute!(x, z) < 0) return sol;
-      const h = carte.hauteurSol(x, z, y), [sec, humide, roulement] = ADHERENCE[s.m]; return { ...sol, hauteur: dessus(x, z, h, s.d) + (s.m === "herbe" || s.m === "sable" ? sol.hauteur - h : 0), ...(s.m === "herbe" || s.m === "sable" ? { eau: false, ...tenue(s.m, pluie()) } : { mu: pluie() ? humide : sec, roulement, eau: pluie() && roulement < 0.03 }) };
+      const h = carte.hauteurSol(x, z, y), [sec, humide, roulement] = ADHERENCE[s.m]; return { ...sol, gravier: s.m === "gravier", hauteur: dessus(x, z, h, s.d) + (s.m === "herbe" || s.m === "sable" ? sol.hauteur - h : 0), ...(s.m === "herbe" || s.m === "sable" ? { eau: false, ...tenue(s.m, pluie()) } : { mu: pluie() ? humide : sec, roulement, eau: pluie() && roulement < 0.03 }) };
     },
     autour: (x, z) => {
       const l = carte.autour(x, z), ici = grille.get(cle(x, z)); if (!ici) return l;

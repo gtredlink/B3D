@@ -5,7 +5,7 @@ import type { BatimentMonde, DecorRoutier, NoeudMonde, TronconRoute } from "./ty
 export type PanneauPose = DecorRoutier["panneaux"][number];
 
 /** Dessus d'un panneau, m : demi-largeur `l`, bas `y0` et haut `y1` au-dessus du pied. */
-export function gabaritPanneau(p: Pick<PanneauPose, "type" | "fond" | "schema">): { l: number; y0: number; y1: number } {
+export function gabaritPanneau(p: Pick<PanneauPose, "type" | "fond" | "schema" | "valeur">): { l: number; y0: number; y1: number } {
   if (p.type === "D") {
     const plaque = p.fond === "agglo" || p.fond === "finAgglo", grand = p.schema && p.fond === "bleu", l = grand ? 2.8 : p.schema ? 2.1 : plaque ? 1.1 : 1.7, y1 = grand ? 5.1 : plaque ? 2.55 : 4.2;
     return { l, y0: y1 - (p.schema ? l * 1.2 : l), y1 };
@@ -13,6 +13,8 @@ export function gabaritPanneau(p: Pick<PanneauPose, "type" | "fond" | "schema">)
   if (p.type === "J5") return { l: 0.35, y0: 0.75, y1: 1.45 };
   const disque = p.type === "B14" || p.type === "B33" || p.type === "B1", carre = p.type === "B30" || p.type === "B51" || p.type[0] === "C";
   // Gamme normale à grande des panneaux français : disque 0,85 à 1,05 m, triangle 1 à 1,25 m, carré 0,7 à 1,05 m.
+  // Giratoire annoncé sur autoroute : très grande gamme, avec sa distance sur un panonceau.
+  if (p.type === "AB25" && p.valeur) return { l: 0.75, y0: 1.2, y1: 3.15 };
   const l = disque ? 0.45 : carre ? (p.type[0] === "C" ? 0.525 : 0.45) : 0.52, yc = p.type === "AB3a" ? 1.75 : carre ? 2.2 : 2.05;
   return { l, y0: yc - l, y1: yc + l };
 }

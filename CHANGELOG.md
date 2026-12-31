@@ -2,6 +2,15 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.68 (31 décembre 2026)
+
+- **Pneu crevé, réparation possible** : pour une crevaison lente ou un petit choc, le garage propose de réparer le pneu (35 €) au lieu de le changer. Sinon un seul pneu s'ils sont presque neufs, les deux du même essieu, ou les quatre s'ils sont usés. Éclaté, coupé sur le flanc, trop usé ou roulé à plat, un pneu ne se répare pas.
+- **Fins d'autoroute annoncées** : avant un rond-point, un grand panneau des directions vers 500 m, puis le triangle avec la distance à 300 m et un rappel à 150 m. La limite descend par paliers, de 130 à 110, 90, 70 puis 50, et la circulation la suit. Les petites routes d'accès aux villes annoncent aussi leur rond-point.
+- **Bruit des chemins de gravier** : les pneus crépitent doucement sur les cailloux, un à un au pas, plus fondus en roulant. Valable aussi sur les accotements et les cours en gravier.
+- **Prime de route découverte** (mode carrière) : chaque route parcourue de bout en bout rapporte une fois une prime, de 70 à 500 € selon sa longueur et la difficulté. Un super bonus tombe en plus à 10, 25, 50, 100, 200, 300 et 400 km de routes différentes, de 300 à 15 000 € ; le prochain est affiché avec les objectifs.
+- **Voyant moteur après un petit choc** : corrigé. Sous 35 km/h encaissés de face, seule la carrosserie et les trains roulants souffrent, même après plusieurs petits chocs : ni voyant, ni ratés, ni perte de puissance, ni fumée.
+- **Clé d'entretien** : un choc ne l'allume plus, elle suit seulement l'entretien. De face ou de l'arrière, les pare-chocs protègent les trains roulants jusqu'à 20 km/h encaissés.
+
 ## 0.1.67 (31 décembre 2026)
 
 - **Permis repassé** : 36 questions du code au lieu de 6, tirées au hasard. Aucune ne revient avant que toutes soient passées.

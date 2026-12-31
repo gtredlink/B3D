@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appliquerImpactDegats, creerDegats, reparerDegats } from "../src/degats.ts";
+import { appliquerImpactDegats, BLOC_TOUCHE, creerDegats, reparerDegats } from "../src/degats.ts";
+import { voyantsDe } from "../src/pannes.ts";
+import { carnetNeuf } from "../src/usure.ts";
+import { userParChoc } from "../src/usureChoc.ts";
 
 test("feux : seul le coin touché s'éteint, un accrochage de parking n'éteint rien, la réparation rend tout", async () => {
   const { CircuitFeux, vestirFeux } = await import("../src/autoMatieres.ts"), THREE = await import("three"), e = creerDegats();
@@ -23,4 +26,21 @@ test("feux : seul le coin touché s'éteint, un accrochage de parking n'éteint 
 test("une moto n'éclate qu'au-dessus de 160 km/h encaissés", () => {
   const sous = appliquerImpactDegats(creerDegats(), 0, -1, 155 / 3.6, true), sur = appliquerImpactDegats(creerDegats(), 0, -1, 162 / 3.6, true);
   assert.equal(sous.pulverise, false); assert.equal(sur.pulverise, true);
+});
+
+test("petits chocs de face : jamais de voyant moteur, de ratés ni de perte de puissance ; un gros choc, si", () => {
+  for (const genre of ["voiture", "moto"] as const) for (const electrique of [false, true]) for (const kmh of [8, 15, 22, 30, 34]) for (let k = 0; k < 40; k++) {
+    const e = creerDegats(), c = carnetNeuf(); c.use.revision = 0.99;
+    for (let j = 0; j < 10; j++) { const r = appliquerImpactDegats(e, 0.1, -2, kmh / 3.6, genre === "moto"); assert.ok(!r.moteurCasse, `${genre} ${kmh} km/h, choc ${j + 1}`); userParChoc(c, genre, { vn: kmh / 3.6, x: 0.1, z: -2, demiLongueur: 2.1 }, electrique); }
+    assert.equal(e.bloc, 0); assert.equal(c.use.revision, 0.99); assert.ok(!voyantsDe(c, [], electrique, e.moteurCasse || e.bloc > BLOC_TOUCHE).includes("moteur"));
+  }
+  const e = creerDegats(); appliquerImpactDegats(e, 0, -2, 72 / 3.6, false); assert.ok(e.bloc > BLOC_TOUCHE && !e.moteurCasse); appliquerImpactDegats(e, 0, -2, 90 / 3.6, false); assert.ok(e.moteurCasse); reparerDegats(e); assert.equal(e.bloc, 0);
+});
+
+test("clé d'entretien : jamais allumée par un choc, toujours par un entretien dû ; un pare-chocs protège les trains à petite allure", () => {
+  for (const [z, x] of [[-2.1, 0], [2.1, 0], [-1.3, 0.9], [0, 0.9]]) for (const kmh of [10, 18, 30, 60]) for (const genre of ["voiture", "moto"] as const) {
+    const c = carnetNeuf(); c.use.revision = 0.7; for (let k = 0; k < 6; k++) userParChoc(c, genre, { vn: kmh / 3.6, x, z, demiLongueur: 2.1 }); assert.ok(!voyantsDe(c, [], false).includes("entretien"), `${genre} ${kmh} km/h ${z}`);
+    if (genre === "voiture" && Math.abs(z) > 2 && kmh < 20) assert.equal(c.choc, undefined);
+  }
+  const c = carnetNeuf(); c.use.revision = 0.95; userParChoc(c, "voiture", { vn: 12, x: 0, z: -2.1, demiLongueur: 2.1 }); assert.ok(c.use.suspension > 1); assert.ok(voyantsDe(c, [], false).includes("entretien"));
 });

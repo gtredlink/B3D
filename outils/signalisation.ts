@@ -5,7 +5,7 @@
  */
 import { avecCampagne, campagneDe } from "../src/campagne.ts";
 import { brasA } from "../src/carte/carrefours.ts";
-import { auNoeud, limiteEn, limiteLegale } from "../src/carte/limites.ts";
+import { auNoeud, limiteEn, limiteLegale, remonterAutoroute } from "../src/carte/limites.ts";
 import { construireCarteMonde, genererMonde, marquagesDeRoute, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { brasCedants, creerMasque, distancesRoutieres, gabaritPanneau, nomTechnique, type PanneauPose } from "../src/carte/signalisation.ts";
 import type { Carte, DonneesMonde, TronconRoute } from "../src/carte/types.ts";
@@ -151,7 +151,7 @@ export function controler(d: DonneesMonde, carte: Carte): Defaut[] {
       const sens = r.noeudArrivee === nd.id ? 1 : -1, vus = (lus.get(`${r.id} ${sens}`) ?? []).map((v) => ({ p: v.p, a: longueur(r) - v.depuis - (nd.rayon ?? 0) })), b = brasA(nd, r, (nd.rayon ?? 0) + 2);
       if (!vus.some((v) => v.p.type === "AB3a" && v.a < 45)) noter("cedez", `${r.id} → ${nd.nom} : cédez-le-passage sans AB3a`, b.x, b.z);
       // Giratoire : annonce AB25 avant, hors agglomération, quand la route est assez longue pour la porter
-      if (nd.giratoire && !r.agglo && !r.bretelle && longueur(r) > 260 && !vus.some((v) => v.p.type === "AB25" && v.a > 45 && v.a < 200)) noter("annonce", `${r.id} → ${nd.nom} : giratoire non annoncé`, b.x, b.z);
+      if (nd.giratoire && !r.agglo && !r.bretelle && longueur(r) > 200 && !vus.some((v) => v.p.type === "AB25" && v.a > 45 && v.a < 200)) noter("annonce", `${r.id} → ${nd.nom} : giratoire non annoncé`, b.x, b.z);
     }
   }
 
@@ -192,6 +192,14 @@ export function controler(d: DonneesMonde, carte: Carte): Defaut[] {
   // ===== Autoroute : début, fin, sorties et distances =====
   for (const r of routes) {
     if (r.bretelle === "entree" && r.acces && !P.some((p) => p.type === "C207" && p.route === r.id)) noter("autoroute", `${r.id} : début d'autoroute non signalé`, r.points[0].x, r.points[0].z);
+    if (r.autoroute === false && r.terrePlein) for (const fin of [true, false]) {
+      // Fin d'autoroute sur un giratoire : annoncé une première fois entre 250 et 400 m, et la limite descend par paliers de 20
+      const nd = d.noeuds[(fin ? r.noeudArrivee : r.noeudDepart) ?? -1]; if (!nd?.giratoire) continue;
+      const C = remonterAutoroute(routes, r, fin, 750), vus = P.flatMap((p, i) => { const q = places[i], o = q && C.find((k) => k.r === q.r && (k.fin ? 1 : -1) === q.sens); return o ? [{ p, a: o.a + (o.fin ? o.L - q!.s : q!.s) }] : []; });
+      if (!vus.some((v) => v.p.type === "AB25" && v.a > 250 && v.a < 400)) noter("annonce", `${r.id} → ${nd.nom} : fin d'autoroute sans annonce lointaine du giratoire`, nd.x, nd.z);
+      let avant = 130; for (const v of vus.filter((v) => v.p.type === "B14").sort((a, b) => b.a - a.a)) { if (avant - v.p.valeur! > 20) noter("palier", `${r.id} : de ${avant} à ${v.p.valeur} d'un coup, à ${v.a.toFixed(0)} m`, v.p.x, v.p.z); avant = v.p.valeur!; }
+      if (avant > 50) noter("palier", `${r.id} : ${avant} km/h à l'entrée du giratoire`, nd.x, nd.z);
+    }
     if (r.autoroute === false && !P.some((p) => p.type === "C208" && p.route === r.id)) noter("autoroute", `${r.id} : fin d'autoroute non signalée`, r.points[0].x, r.points[0].z);
   }
   for (const e of d.echangeurs ?? []) for (const id of e.bretelles.filter((b) => b.includes("-sortie-"))) {

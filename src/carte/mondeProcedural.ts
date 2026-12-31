@@ -25,7 +25,7 @@ import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../l
 import { estRueUrbaine, riveDe } from "./largeurs.ts";
 import { amenagerAutoroutes, RIVE_AUTOROUTE, SURLARGEUR } from "./autoroutes.ts";
 import { RAYON_BOSSE, adoucirAxe, arrondirProfil, deversAutoroute } from "./courbes.ts";
-import { auNoeud, limiteLegale, qualifierRoutes } from "./limites.ts";
+import { auNoeud, limiteLegale, qualifierRoutes, remonterAutoroute } from "./limites.ts";
 import { brasCedants, creerMasque, distancesRoutieres, gabaritPanneau, nomTechnique } from "./signalisation.ts";
 import { GENRES_MAILLAGE, MAILLAGE, type Maillage } from "./maillage.ts";
 import type { PointRelais } from "../livraisons.ts";
@@ -2204,10 +2204,10 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         const pA = best.route.points[best.sIdx], sIci = melange(pA.s, best.route.points[best.sIdx + 1].s, best.t);
         const plTp = plateauEn(x, z);
         if (!(plTp && plTp.poids >= 1) && !tp.coupures.some((c) => sIci >= c.s0 && sIci <= c.s1)) {
-          return { hauteur: h + 0.006 * Math.sin(x * 2.3) * Math.sin(z * 2.1), mu: pluie ? 0.50 : 0.72, roulement: 0.034 };
+          return { hauteur: h + 0.006 * Math.sin(x * 2.3) * Math.sin(z * 2.1), mu: pluie ? 0.50 : 0.72, roulement: 0.034, gravier: true };
         }
       }
-      const sol: Sol = { hauteur: h + grain, mu: pluie ? surf.pluie : surf.sec, roulement: surf.roul, eau: pluie && surf.roul < 0.025 };
+      const sol: Sol = { hauteur: h + grain, mu: pluie ? surf.pluie : surf.sec, roulement: surf.roul, eau: pluie && surf.roul < 0.025 }; if (surface === "gravier") sol.gravier = true;
       if (best.distBord > -0.6 && !horsChaussee) {
         // Bordure de trottoir toute proche : arête franche, côté bas sur la chaussée
         const tab = best.d >= 0 ? best.route.trottoirD : best.route.trottoirG;
@@ -2264,9 +2264,9 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
     const annexe = karting?.annexeEn(x, z);
     const bac = annexe === "gravier" && !estKart && (!best || best.distBord > GARDE_GRAVIER);
-    if (annexe && !bac && (!best || best.distBord > (annexe === "gravier" && !estKart ? GARDE_GRAVIER : 0))) return annexe === "gravier" ? { hauteur: h, mu: 0.6, roulement: 0.11 } : { hauteur: h, mu: pluie ? 0.6 : 0.95, roulement: 0.015, eau: pluie };
+    if (annexe && !bac && (!best || best.distBord > (annexe === "gravier" && !estKart ? GARDE_GRAVIER : 0))) return annexe === "gravier" ? { hauteur: h, mu: 0.6, roulement: 0.11, gravier: true } : { hauteur: h, mu: pluie ? 0.6 : 0.95, roulement: 0.015, eau: pluie };
     if (best && !bac && best.distBord <= 2.4 && best.route.niveau === 0) {
-      return { hauteur: h, mu: pluie ? 0.50 : 0.72, roulement: 0.032 };
+      return { hauteur: h, mu: pluie ? 0.50 : 0.72, roulement: 0.032, gravier: true };
     }
     const biome = donnees.lireBiome(x, z, h);
     // Relief fin hors route (herbe, sable, neige, pierraille) : 1 à 2 cm, longueurs d'onde de 2 à 5 m, nul au bord des chaussées
@@ -2559,7 +2559,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       }
     }
     // Panneaux : limitation après chaque carrefour, annonce de giratoire puis cédez-le-passage à l'approche
-    if (r.niveau === 0 && !estVille && r.surface === "bitume" && !r.id.startsWith("circuit-") && total > 260) {
+    if (r.niveau === 0 && !estVille && r.surface === "bitume" && !r.id.startsWith("circuit-") && total > 200) {
       const poser = (sDepuisNoeud: number, versFin: boolean, type: "AB25" | "A1a" | "A1b"): boolean => {
         // versFin : usagers roulant dans le sens des s croissants (panneau à leur droite, côté d > 0)
         if (r.sensUnique && !versFin) return false;
@@ -2568,8 +2568,9 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         const c = versFin ? 1 : -1;
         const sur = c > 0 ? r.surLargeurD : r.surLargeurG;
         const i = r.points.indexOf(p);
-        if (sur && sur[i] > 0) return false;
-        const lat = (demi + largAcc + 1.2) * c;
+        // Au bout d'une autoroute, la bande d'arrêt élargit la chaussée : le panneau se plante derrière elle
+        const bande = r.terrePlein && sur ? sur[i] : 0; if (sur && sur[i] > 0 && (!r.terrePlein || bande > 8)) return false;
+        const lat = (demi + largAcc + bande + 1.2) * c;
         const x = p.x - p.tz * lat, z = p.z + p.tx * lat;
         if (dansPlateau(x, z, 1) || bordRoute(x, z) < 0.9) return false;
         if ((devantEntree(x, z) || decor.panneaux.some((q) => Math.hypot(q.x - x, q.z - z) < 9))) return false;
@@ -2717,6 +2718,25 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       }
       return vues.length ? vues : [ville];
     };
+    // Une autoroute qui finit sur un giratoire l'annonce de loin : schéma des directions vers 480 m, puis triangle et distance à 300 m
+    if (!reel) for (const f of donnees.routes) if (f.autoroute === false && f.terrePlein) for (const bout of [true, false]) {
+      const nd = donnees.noeuds[(bout ? f.noeudArrivee : f.noeudDepart) ?? -1]; if (!nd?.giratoire) continue;
+      const chaine = remonterAutoroute(donnees.routes, f, bout, 700), schema = schemaDe(nd, f);
+      const planter = (type: "AB25" | "D", places: readonly number[], retrait: number) => {
+        for (const e of places) {
+          const a = e + (nd.rayon ?? 0), q = chaine.find((o) => a >= o.a && a < o.a + o.L); if (!q || (type === "D" && q.r.niveau !== 0)) continue;
+          const r = q.r, c = q.fin ? 1 : -1, s = q.fin ? q.L - (a - q.a) : a - q.a, i = borne(Math.round((s / q.L) * (r.points.length - 1)), 0, r.points.length - 1), p = r.points[i], sur = (c > 0 ? r.surLargeurD : r.surLargeurG)?.[i] ?? 0;
+          const lat = (r.largeur / 2 + sur + (r.niveau > 0 ? 0.3 : retrait)) * c, x = p.x - p.tz * lat, z = p.z + p.tx * lat, cap = Math.atan2(p.tx, -p.tz) + (c > 0 ? 0 : Math.PI);
+          if (sur > 8 || dansPlateau(x, z, 1) || (r.niveau === 0 && bordRoute(x, z) < (type === "D" ? 2.2 : 0.9)) || decor.panneaux.some((o) => Math.hypot(o.x - x, o.z - z) < 24)) continue;
+          const neuf = { x, z, y: r.niveau > 0 ? p.y : hauteurSol(x, z, undefined, p.y + 0.5), cap, route: r.id, type, ...(type === "D" ? { fond: "bleu" as const, schema: schema!, lignes: [`${nomCourt(nd.nom)}  ${km(a)}`] } : { valeur: 300 }) };
+          if (dansArbre(x, z, cap, gabaritPanneau(neuf).l) || !enVue(r, c, p.s, neuf)) continue;
+          if (decor.panneaux.some((o) => o.route === r.id && Math.hypot(o.x - x, o.z - z) < 45 && Math.cos(o.cap - cap) > 0.8 && !enVue(r, c, r.points.reduce((m, k) => (Math.hypot(k.x - o.x, k.z - o.z) < Math.hypot(m.x - o.x, m.z - o.z) ? k : m)).s, o, [neuf]))) continue;
+          decor.panneaux.push(neuf); return;
+        }
+      };
+      planter("AB25", [300, 310, 290, 320, 280, 330, 270, 340], 1.6);
+      if (schema) planter("D", [480, 500, 460, 520, 440, 420, 540, 400, 380, 560, 360], 4.4);
+    }
     for (const r of donnees.routes) {
       if (r.voisine || r.niveau !== 0 || r.surface !== "bitume" || estRueUrbaine(r.id) || r.id.startsWith("circuit-") || r.sensUnique) continue;
       const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1), demi = r.largeur / 2;

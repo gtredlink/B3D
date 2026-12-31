@@ -79,6 +79,30 @@ function approcher(routes: readonly TronconRoute[], giratoire: (n: number) => bo
     }
     if (liste.length) r.approches = liste;
   }
+  for (const f of routes) if (f.autoroute === false && f.terrePlein) for (const fin of [true, false]) if (giratoire((fin ? f.noeudArrivee : f.noeudDepart) ?? -1)) ralentirAvantFin(routes, f, fin);
+}
+/** Chaussées d'une autoroute qui s'achève au bout `fin` de la section `f`, en remontant depuis le giratoire ; `a` : distance de leur bout proche au giratoire, m. */
+export function remonterAutoroute(routes: readonly TronconRoute[], f: TronconRoute, fin: boolean, jusque: number) {
+  const out: { r: TronconRoute; fin: boolean; a: number; L: number }[] = []; let r = f, a = 0;
+  for (;;) {
+    const L = r.points[r.points.length - 1].s; out.push({ r, fin, a, L }); a += L; if (a >= jusque) return out;
+    const k = fin ? r.noeudDepart : r.noeudArrivee, q = routes.find((q) => q.terrePlein && !q.sensUnique && !out.some((o) => o.r === q) && (q.noeudDepart === k || q.noeudArrivee === k)); if (!q) return out;
+    fin = q.noeudArrivee === k; r = q;
+  }
+}
+/** Longueurs des paliers à 90 puis 110 avant la fin d'une autoroute, m : de 130 à l'arrêt sans jamais freiner fort. */
+const PALIERS_FIN = [[90, 200], [110, 250]] as const;
+function ralentirAvantFin(routes: readonly TronconRoute[], f: TronconRoute, fin: boolean) {
+  const L0 = f.points[f.points.length - 1].s, chaine = remonterAutoroute(routes, f, fin, L0 + 450).slice(1); let de = L0;
+  for (const [limite, long] of PALIERS_FIN) {
+    // Un bout de palier trop court pour son panneau rejoint la fin du tronçon
+    let a = de + long; for (const q of chaine) if (Math.abs(q.a + q.L - a) < 60) a = q.a + q.L;
+    for (const { r, fin: sensFin, a: pres, L } of chaine) {
+      const u = Math.max(de, pres) - pres, w = Math.min(a, pres + L) - pres; if (w - u < 60 || (limiteLegale(r) ?? 0) <= limite) continue;
+      (r.approches ??= []).push({ limite, sens: sensFin ? 1 : -1, ...(sensFin ? { s0: L - w, s1: L - u } : { s0: u, s1: w }) });
+    }
+    de = a;
+  }
 }
 
 /** Relève ce dont dépend la limite, puis règle l'allure des usagers : jamais au-dessus de la loi, plus bas sur une petite route. */
