@@ -80,6 +80,8 @@ export type CategoriePiece = "moteur" | "turbo" | "transmission" | "poids" | "pn
 export type GenreVehicule = "moto" | "voiture";
 
 export const NOMS_NIVEAUX = ["Origine", "Sport", "Compétition", "Course"] as const;
+/** Nom d'un niveau de pièce : la bagagerie se choisit aux kilos qu'elle ajoute, pas à un niveau de course. */
+export const nomNiveau = (genre: GenreVehicule, id: string, categorie: CategoriePiece, n: number, emport: (genre: GenreVehicule, id: string, n: number) => { poidsMaxKg: number }) => categorie === "emport" && n > 0 ? `+${emport(genre, id, n).poidsMaxKg - emport(genre, id, 0).poidsMaxKg} kg` : NOMS_NIVEAUX[n];
 
 export interface SpecCategorie {
   id: CategoriePiece;
@@ -143,6 +145,12 @@ export const COULEURS_ACCENT: readonly { nom: string; hex: number }[] = [
 export interface Livree { nom: string; couleur: number; accent: number; jantes: number }
 export const PRIX_LIVREE = 700;
 export const LIVREES: Record<string, readonly Livree[]> = {
+  klassiker: [{ nom: "Noir mat", couleur: 0x20262b, accent: 0xb9bfc4, jantes: 0x17181b }, { nom: "Rouge et argent", couleur: 0x9d1b22, accent: 0xd8dce2, jantes: 0x17181b }],
+  vidyut: [{ nom: "Blanc et bleu", couleur: 0xd8dde2, accent: 0x1f6fe0, jantes: 0x17181b }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0x3a3e46, jantes: 0x17181b }],
+  shanfeng: [{ nom: "Noir filets or", couleur: 0x1b1d20, accent: 0xd2a23a, jantes: 0x17181b }, { nom: "Rouge et noir", couleur: 0xc4242a, accent: 0x17181c, jantes: 0x17181b }],
+  costaud: [{ nom: "Noir mat", couleur: 0x2c2f33, accent: 0xe8541c, jantes: 0x17181b }, { nom: "Bleu et blanc", couleur: 0x1f47a6, accent: 0xeef0f2, jantes: 0x17181b }],
+  ovale: [{ nom: "Orange et noir", couleur: 0xd9601c, accent: 0x1a1b1f, jantes: 0x17181b }, { nom: "Noir et rouge", couleur: 0x1a1b1f, accent: 0xc4141b, jantes: 0x1a1b1f }],
+  castorel: [{ nom: "Blanc et vert", couleur: 0xe8ecef, accent: 0x1c9e8a, jantes: 0x17181b }, { nom: "Noir et jaune", couleur: 0x1b1c20, accent: 0xf2b417, jantes: 0x1b1d21 }],
   mainate: [{ nom: "Jaune et violet", couleur: 0xf0b51c, accent: 0x4b2f7d, jantes: 0x4b2f7d }, { nom: "Bleu électrique", couleur: 0x1f49b6, accent: 0xe6e8ea, jantes: 0x1a1b1f }, { nom: "Noir et or", couleur: 0x17181b, accent: 0xc9a13b, jantes: 0xb08a35 }, { nom: "Fumée", couleur: 0x8b9095, accent: 0x1c1d21, jantes: 0x1a1b1f }],
   rollier: [{ nom: "Vert anglais", couleur: 0x173f2d, accent: 0xd1a54a, jantes: 0x17181b }, { nom: "Bleu course", couleur: 0x18407e, accent: 0xf1efe8, jantes: 0x17181b }, { nom: "Noir filets or", couleur: 0x15161a, accent: 0xc9a13b, jantes: 0x17181b }],
   triple: [{ nom: "Nuit cyan", couleur: 0x25282d, accent: 0x5fd3dc, jantes: 0x47c3cf }, { nom: "Gris orage", couleur: 0x8d949c, accent: 0xe8432a, jantes: 0xd63a22 }],

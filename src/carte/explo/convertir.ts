@@ -3,6 +3,7 @@
  * le même code sert à l'outil hors ligne (`preparer`, toute une zone) et au jeu en direct (`convertirTuile`, une tuile seule).
  * Étapes : filtrer, fondre anneaux et chaussées doubles, réunir les nœuds trop proches, élaguer, lisser, niveler, découper.
  */
+import { voiesSelonLargeur } from "../largeurs.ts";
 import { objetSain, osmSain } from "./assainir.ts";
 import { versLambert } from "./projection.ts";
 import { codes, SURFACES, TAILLE_TUILE, type IndexReel, type TuileReelle } from "./tuile.ts";
@@ -14,7 +15,7 @@ export interface Brut {
 }
 type P = [number, number];
 interface Noeud { x: number; z: number; y: number; anneau?: number; bord?: boolean; mort?: boolean; rayon: number; feux?: boolean; pont?: number; /** Couture entre deux tuiles : identifiant et altitude imposés. */ cle?: string; yb?: number; pb?: [number, number]; /** Pente du plan tangent aux routes, selon x et z. */ px?: number; pz?: number; /** Carrefour porté par un ouvrage : pas de plateau, le sol dessous est à une autre route. */ haut?: boolean }
-interface Arc { a: number; b: number; pts: [number, number, number][]; larg: number; voies: number; uni: boolean; niv: number; imp: number; double: boolean; surf: number; nom: string; ref: string; v: number; cle: string; mort?: boolean; ville?: boolean; terrePlein?: boolean; anneau?: boolean; fin?: [number, number, number][]; piste?: boolean }
+interface Arc { devine?: boolean; a: number; b: number; pts: [number, number, number][]; larg: number; voies: number; uni: boolean; niv: number; imp: number; double: boolean; surf: number; nom: string; ref: string; v: number; cle: string; mort?: boolean; ville?: boolean; terrePlein?: boolean; anneau?: boolean; fin?: [number, number, number][]; piste?: boolean }
 
 const borne = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), lisse = (a: number, b: number, v: number) => { const t = borne((v - a) / (b - a || 1), 0, 1); return t * t * (3 - 2 * t); };
 const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -80,7 +81,9 @@ interface Couture { s: number; de: string; vers: string; e: number; n: number; y
 interface Bout { cle: string; y: number; p: [number, number] }
 interface Piece { f: any; tuile: string; pts: [number, number, number][]; a?: Bout; b?: Bout }
 const NATURES = new Set(["Route à 1 chaussée", "Route à 2 chaussées", "Rond-point", "Type autoroutier", "Bretelle", "Route empierrée"]);
-const roulable = (p: any) => NATURES.has(p.nature) && p.etat_de_l_objet === "En service" && !p.fictif && +p.importance <= 5 && ["Libre", "A péage"].includes(p.acces_vehicule_leger) && p.sens_de_circulation !== "Sans objet";
+/** Continuité d'une voie rapide là où le relevé ne dessine pas de chaussée : esplanade d'un péage, le plus souvent. Sans elle, l'autoroute s'arrête net. */
+const relais = (p: any) => Boolean(p.fictif) && (p.nature === "Type autoroutier" || p.nature === "Bretelle");
+const roulable = (p: any) => NATURES.has(p.nature) && p.etat_de_l_objet === "En service" && (!p.fictif || relais(p)) && +p.importance <= 5 && ["Libre", "A péage"].includes(p.acces_vehicule_leger) && p.sens_de_circulation !== "Sans objet";
 /** Chaussée d'autoroute à elle seule, à sens unique ; plus étroite, c'est une bretelle. */
 const chaussee = (e: Arc) => e.imp === 1 && e.uni && e.voies >= 2 && e.larg >= 6;
 const estDouble = (p: any) => p.nature === "Route à 2 chaussées" || p.nature === "Type autoroutier";
@@ -147,9 +150,9 @@ export function preparer(b: Brut) {
   const poser = (f: any, pts: [number, number, number][], A?: Bout, B?: Bout) => {
     if (pts.length < 2 || longueur(pts) < 0.5) return;
     const p = f.properties, empierree = p.nature === "Route empierrée", uni = p.sens_de_circulation !== "Double sens", imp = +p.importance;
-    const larg = Math.max(Number(p.largeur_de_chaussee) || 5, empierree ? 4 : uni ? 4.5 : imp <= 3 ? 6.5 : 5.5), surBord = (q: number[]) => !seule && Math.max(Math.abs(q[0]), Math.abs(q[1])) > D - 0.01;
+    const larg = Math.max(Number(p.largeur_de_chaussee) || (relais(p) && imp === 1 && estDouble(p) ? 13.5 : 5), empierree ? 4 : uni ? 4.5 : imp <= 3 ? 6.5 : 5.5), surBord = (q: number[]) => !seule && Math.max(Math.abs(q[0]), Math.abs(q[1])) > D - 0.01;
     const couture = (q: number[], c?: Bout) => { if (!c) return noeud(q[0], q[1], surBord(q)); let i = parCle.get(c.cle); if (i === undefined) { i = N.push({ x: q[0], z: q[1], y: 0, rayon: 0, bord: true, cle: c.cle, yb: c.y, pb: [c.p[0], -c.p[1]] }) - 1; parCle.set(c.cle, i); } return i; };
-    E.push({ a: couture(pts[0], A), b: couture(pts[pts.length - 1], B), pts, larg, voies: Number(p.nombre_de_voies) || (uni ? 1 : 2), uni, niv: Math.max(0, Number(p.position_par_rapport_au_sol) || 0), imp, double: estDouble(p), surf: empierree ? 2 : 0, nom: propre(p.nom_voie_ban_gauche ?? p.nom_voie_ban_droite), ref: propre(p.cpx_numero), v: 0, cle: String(+String(p.cleabs).replace(/\D/g, "")), anneau: p.nature === "Rond-point", piste: p.piste === true });
+    E.push({ a: couture(pts[0], A), b: couture(pts[pts.length - 1], B), pts, larg, voies: Number(p.nombre_de_voies) || voiesSelonLargeur(larg, uni, imp === 1 && estDouble(p)), devine: !Number(p.nombre_de_voies), uni, niv: Math.max(0, Number(p.position_par_rapport_au_sol) || 0), imp, double: estDouble(p), surf: empierree ? 2 : 0, nom: propre(p.nom_voie_ban_gauche ?? p.nom_voie_ban_droite), ref: propre(p.cpx_numero), v: 0, cle: String(+String(p.cleabs).replace(/\D/g, "")), anneau: p.nature === "Rond-point", piste: p.piste === true });
   };
   const retenus = b.routes.filter((f) => roulable(f.properties)), voisines: Arc[] = [];
   if (seule) for (const m of partager(retenus.slice().sort((p, q) => (p.properties.cleabs < q.properties.cleabs ? -1 : 1)))) {
@@ -207,8 +210,8 @@ export function preparer(b: Brut) {
       nb++; f.mort = true;
       if (e.uni && f.uni && f.a !== e.a) {
         const large = Math.min(e.voies, f.voies) >= 2 || Math.min(e.larg, f.larg) >= 6.9;
-        e.pts = A.map((q, k) => q.map((v, c) => (v + F[k][c]) / 2) as [number, number, number]); e.uni = false; e.voies = e.double && large ? 4 : 2;
-        e.larg = e.voies === 4 ? Math.max(14, e.larg + f.larg + borne(moy - (e.larg + f.larg) / 2, 0, 3)) : borne(e.larg + f.larg, 6.5, 9); if (e.voies === 4 && (e.imp === 1 || moy > 9)) e.terrePlein = true; // autoroute : toujours, même là où les deux tracés se pincent sur un nœud
+        e.pts = A.map((q, k) => q.map((v, c) => (v + F[k][c]) / 2) as [number, number, number]); e.uni = false; const file = Math.max(2, Math.min(4, Math.round((e.voies + f.voies) / 2))); e.voies = e.double && large ? 2 * file : 2; e.devine = Boolean(e.devine && f.devine);
+        e.larg = e.voies >= 4 ? Math.max(e.imp === 1 ? 7 * file + 5 : 14, e.larg + f.larg + borne(moy - (e.larg + f.larg) / 2, 0, 3)) : borne(e.larg + f.larg, 6.5, 9); if (e.voies >= 4 && (e.imp === 1 || moy > 9)) e.terrePlein = true; // autoroute : toujours, même là où les deux tracés se pincent sur un nœud
         e.nom ||= f.nom; e.cle = [e.cle, f.cle].sort()[0];
       } else { e.uni = e.uni && f.uni; e.larg = Math.max(e.larg, f.larg); if (!e.uni) e.voies = Math.max(2, e.voies); }
     }
@@ -373,15 +376,17 @@ export function preparer(b: Brut) {
   if (seule || !lieux.length) for (const h of b.habitations) { const p = h.properties, r = h.geometry.coordinates[0][0] as number[][], n = r.length - 1 || 1, nom = propre(p.toponyme), g = /Lieu-dit habité|Quartier/.exec(p.nature); if (nom && g) lieux.push({ nom: nom[0].toUpperCase() + nom.slice(1), x: X(r.slice(0, n).reduce((s, q) => s + q[0], 0) / n), z: Z(r.slice(0, n).reduce((s, q) => s + q[1], 0) / n), rang: g[0] !== "Quartier" && +p.importance <= 2 ? 1 : 2 }); }
   let lies = 0, total = 0;
   for (const e of vifs()) {
-    const L = longueur(e.pts), nb = Math.max(2, Math.round(L / 12)), p = reechantillonner(e.pts, nb), v: Record<string, number> = {}, s: Record<string, number> = {}, noms: Record<string, number> = {}; let bat = 0, vus = 0;
+    const L = longueur(e.pts), nb = Math.max(2, Math.round(L / 12)), p = reechantillonner(e.pts, nb), v: Record<string, number> = {}, s: Record<string, number> = {}, noms: Record<string, number> = {}, files: Record<string, number> = {}; let bat = 0, vus = 0;
     for (let i = 0; i <= nb; i++) {
       const q = p[i], w = p[Math.min(nb, i + 1)], u = p[Math.max(0, i - 1)], tx = w[0] - u[0], tz = w[1] - u[1], lt = Math.hypot(tx, tz) || 1;
       if ([...gBat.pres(q[0], q[1], 34)].some((h) => dist([h.cx, h.cz], q) < 34)) bat++;
       let m: any = null, d = e.larg / 2 + 6.5; for (const g of gOsm.pres(q[0], q[1], 14)) { const k = projeter([g.a, g.b], q[0], q[1]); if (k.d < d && Math.abs(k.tx * tx + k.tz * tz) / (Math.hypot(k.tx, k.tz) * lt || 1) > 0.88) { d = k.d; m = g.t; } }
-      if (m) { vus++; if (/^\d+$/.test(m.maxspeed ?? "")) v[m.maxspeed] = (v[m.maxspeed] ?? 0) + 1; if (m.highway === "living_street") v[20] = (v[20] ?? 0) + 1; if (m.surface) s[m.surface] = (s[m.surface] ?? 0) + 1; if (m.name) noms[m.name] = (noms[m.name] ?? 0) + 1; }
+      if (m) { vus++; if (/^\d+$/.test(m.maxspeed ?? "")) v[m.maxspeed] = (v[m.maxspeed] ?? 0) + 1; if (m.highway === "living_street") v[20] = (v[20] ?? 0) + 1; if (m.surface) s[m.surface] = (s[m.surface] ?? 0) + 1; if (/^[1-8]$/.test(m.lanes ?? "")) files[m.lanes] = (files[m.lanes] ?? 0) + 1; if (m.name) noms[m.name] = (noms[m.name] ?? 0) + 1; }
     }
     const tete = (o: Record<string, number>) => Object.entries(o).sort((a, q) => q[1] - a[1])[0]?.[0];
     total += L; if (vus > nb * 0.6) lies += L; e.ville = !e.piste && e.surf === 0 && e.imp > 1 && bat / (nb + 1) > 0.3; e.v = Number(tete(v)) || (e.imp === 1 ? 130 : e.surf === 2 ? 50 : e.ville ? 50 : seule && e.voies >= 4 ? 110 : 80);
+    // Nombre de voies absent du relevé officiel : celui de la carte libre, sinon la largeur a déjà tranché.
+    if (e.devine && Number(tete(files)) && (e.uni || e.terrePlein)) { const k = Number(tete(files)); e.voies = e.terrePlein ? 2 * borne(k, 2, 4) : k; e.larg = Math.max(e.larg, e.voies * 3.5 + (e.imp === 1 ? (e.terrePlein ? 5 : 2.5) : 0)); }
     if (["sett", "paving_stones", "unhewn_cobblestone"].includes(tete(s) ?? "") && e.surf === 0) e.surf = 1;
     e.nom ||= propre(tete(noms)); e.nom = (e.nom || (e.surf === 2 ? "Chemin rural" : e.ville ? "Voie communale" : "Route de campagne")) + (e.ref && e.imp <= 3 ? ` (${e.ref})` : ""); if (e.imp === 1) e.nom = `Autoroute ${e.ref || (seule ? "" : "A2")}`.trim();
     if (e.ville) e.terrePlein = false;
@@ -394,6 +399,15 @@ export function preparer(b: Brut) {
   }
   rapport.associationOsm = `${((100 * lies) / total).toFixed(1)} % du linéaire`;
 
+  // Deux demi-chaussées restées seules entre deux morceaux à terre-plein (sous un pont, à un péage) : elles se chevaucheraient au milieu de la voie rapide. Elles n'en font qu'une, comme leurs voisines.
+  {
+    const inc = incidents();
+    for (const e of vifs()) {
+      if (!e.uni || e.anneau || e.imp > 2 || longueur(e.pts) > 400) continue; const f = inc[e.a].find((q) => !q.mort && q !== e && q.uni && q.a === e.b && q.b === e.a), A = inc[e.a].find((q) => q.terrePlein), B = inc[e.b].find((q) => q.terrePlein); if (!f || !A || !B || A === B) continue;
+      const P = reechantillonner(e.pts, 24), F = reechantillonner([...f.pts].reverse(), 24); if (P.some((q, k) => dist(q, F[k]) > ecartMax(e, f) + 3)) continue;
+      f.mort = true; e.pts = P.map((q, k) => q.map((v, c) => (v + F[k][c]) / 2) as [number, number, number]); e.uni = false; e.double = true; e.voies = Math.min(A.voies, B.voies); e.terrePlein = true; e.larg = (A.larg + B.larg) / 2; e.niv = Math.max(e.niv, f.niv); e.cle = [e.cle, f.cle].sort()[0];
+    }
+  }
   // Une 2×2 voies garde son terre-plein : un morceau douteux entre deux morceaux qui en ont un, dans le même axe, en a un aussi.
   {
     const inc = incidents(), suite = (e: Arc, n: number) => { const d = direction(e, n); return inc[n].find((f) => { if (f === e || !f.terrePlein) return false; const g = direction(f, n); return d[0] * g[0] + d[1] * g[1] < -0.85; }); };
@@ -409,6 +423,8 @@ export function preparer(b: Brut) {
       if (!e0.terrePlein || vus.has(e0) || e0.a === e0.b) continue; vus.add(e0); const file: { e: Arc; sens: boolean }[] = [{ e: e0, sens: true }];
       for (const avant of [true, false]) for (;;) { const m = avant ? file[file.length - 1] : file[0], n = m.sens === avant ? m.e.b : m.e.a; if (!franc(n)) break; const f = bras(n).find((q) => q !== m.e); if (!f || vus.has(f)) break; vus.add(f); if (avant) file.push({ e: f, sens: f.a === n }); else file.unshift({ e: f, sens: f.b === n }); }
       if (file.length < 2) continue;
+      // Un court morceau noté autrement que ses deux voisins, eux d'accord : même nombre de voies qu'eux.
+      for (let k = 1; k + 1 < file.length; k++) { const a = file[k - 1].e, m = file[k].e, b = file[k + 1].e; if (a.voies === b.voies && m.voies !== a.voies && longueur(m.pts) < 300) { m.voies = a.voies; m.larg = Math.max(m.larg, Math.min(a.larg, b.larg)); } }
       const pts = file.flatMap(({ e, sens }, k) => (sens ? e.pts : [...e.pts].reverse()).slice(k ? 1 : 0)), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i], pts[i - 1])); const S = cum[cum.length - 1];
       const en = (s: number): [number, number, number] => { let a = 0, b = cum.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= s) a = m; else b = m; } const t = (s - cum[a]) / (cum[b] - cum[a] || 1); return [0, 1, 2].map((c) => pts[a][c] + (pts[b][c] - pts[a][c]) * t) as [number, number, number]; };
       const loin = (s: number) => { const b = s < 0 ? 0 : S, q = en(Math.min(S, Math.max(0, 2 * b - s))), o = en(b); return [2 * o[0] - q[0], 2 * o[1] - q[1]]; }; // au-delà d'un bout imposé : l'axe, retourné autour de lui
@@ -490,15 +506,25 @@ export function preparer(b: Brut) {
     if (!touches.size) break; for (const e of touches) niveler(e);
   }
   // Gabarit sous les ponts : 4,4 m. La route du dessous se creuse ; si c'est l'autoroute, le pont monte. Deux chaussées presque à la même hauteur se rejoignent, elles ne se croisent pas.
-  for (const e of vifs()) if (e.niv) { let manque = 0; for (const f of vifs()) if (!f.niv && ![f.a, f.b].some((n) => n === e.a || n === e.b)) {
-    const creux: (number | undefined)[] = []; let k0 = 0; f.fin!.forEach((q, i) => { const k = projeter(e.fin!, q[0], q[1]), libre = k.q[2] - q[2]; if (k.d < e.larg / 2 + 4 && (libre > 2.2 || b.approx) && libre < 4.4) { creux[i] = 4.4 - libre; k0 = Math.max(k0, 4.4 - libre); } }); if (!k0) continue;
+  // Un pont qui monte entraîne la route qui le porte : 4 % de pente au plus de part et d'autre, d'un tronçon à l'autre.
+  const monter = (e: Arc, h: number, sauf: Set<Arc>) => {
+    const hausse = new Map<number, number>([[e.a, h], [e.b, h]]), file = [e.a, e.b], touches = new Set<Arc>([e]);
+    for (let n = file.shift(); n !== undefined; n = file.shift()) for (const g of inc[n]) { if (sauf.has(g)) continue; touches.add(g); const o = g.a === n ? g.b : g.a, v = hausse.get(n)! - 0.04 * longueur(g.fin!); if (v > 0.05 && v > (hausse.get(o) ?? 0)) { hausse.set(o, v); file.push(o); } }
+    for (const [n, v] of hausse) if (!(seule && N[n].bord)) N[n].y += v; for (const g of touches) niveler(g);
+  };
+  /** Les deux routes se croisent pour de bon : elles ne se longent pas. */
+  const travers = (k: { tx: number; tz: number }, f: Arc, i: number) => { const p = f.fin!, a = p[Math.max(0, i - 1)], c = p[Math.min(p.length - 1, i + 1)], dx = c[0] - a[0], dz = c[1] - a[1]; return Math.abs(k.tx * dx + k.tz * dz) / ((Math.hypot(k.tx, k.tz) * Math.hypot(dx, dz)) || 1) < 0.93; };
+  const manqueSous = (e: Arc, f: Arc) => { let m = 0; f.fin!.forEach((q, i) => { const k = projeter(e.fin!, q[0], q[1]); if (k.d < e.larg / 2 && k.q[2] - q[2] < 4.4 && travers(k, f, i)) m = Math.max(m, 4.4 - (k.q[2] - q[2])); }); return m; };
+  for (const e of vifs()) if (e.niv) { let manque = 0; const sous = new Set<Arc>(); for (const f of vifs()) if (!f.niv && ![f.a, f.b].some((n) => n === e.a || n === e.b)) {
+    const creux: (number | undefined)[] = []; let k0 = 0; f.fin!.forEach((q, i) => { const k = projeter(e.fin!, q[0], q[1]), libre = k.q[2] - q[2]; if (k.d < e.larg / 2 + 4 && (libre > 2.2 || b.approx || (libre > -6 && dessous.length && travers(k, f, i))) && libre < 4.4) { creux[i] = 4.4 - libre; k0 = Math.max(k0, 4.4 - libre); } }); if (!k0) continue;
     if (reine(f)) { if (!reine(e)) manque = Math.max(manque, k0); } else {
       // La descente s'étale à 7 % de part et d'autre : pas de cuvette sous le tablier.
       const pas = longueur(f.fin!) / Math.max(1, f.fin!.length - 1), rampe = (i: number, j: number) => { const v = (creux[i - j] ?? 0) - 0.07 * pas; if (v > (creux[i] ?? 0)) creux[i] = v; };
       for (let i = 1; i < f.fin!.length; i++) rampe(i, 1); for (let i = f.fin!.length - 2; i >= 0; i--) rampe(i, -1);
       commun.set(f, f.fin!.map((q, i) => (creux[i] === undefined ? undefined : q[2] - creux[i]!))); niveler(f);
+      const reste = manqueSous(e, f); if (reste > 0.5) { manque = Math.max(manque, Math.min(6, reste)); sous.add(f); }
     }
-  } if (manque > 0) for (const n of [e.a, e.b]) { if (seule && N[n].bord) continue; N[n].y += manque; for (const g of inc[n]) niveler(g); } }
+  } if (manque > 0) monter(e, manque, sous); }
   let sousPonts = 0, libreMin = Infinity;
   for (const e of vifs()) if (e.niv) for (const f of vifs()) { if (f.niv || f.a === e.a || f.b === e.b || f.a === e.b || f.b === e.a) continue; for (const q of f.fin!) { const k = projeter(e.fin!, q[0], q[1]); if (k.d < 3) { const lib = k.q[2] - q[2]; libreMin = Math.min(libreMin, lib); sousPonts++; } } }
   rapport.ponts = `${vifs().filter((e) => e.niv).length}, écart IGN/relief max ${ecartPont.toFixed(1)} m, points dessous ${sousPonts}, hauteur libre min ${libreMin.toFixed(1)} m`; rapport.penteMax = penteMax.toFixed(3);

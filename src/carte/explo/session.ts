@@ -53,6 +53,8 @@ export function creerExploration(hote: Hote) {
     attendue = { z, x: e - o.e, y: o.n - n, cap, nom, debut: performance.now() }; panneau.hidden = false; titre.textContent = `Lecture de la carte : ${nom}`; jauge.value = 0;
   }
 
+  /** Durée moyenne d'une image, s : au-dessous de 20 ms l'appareil a de la marge. Un forfait économe ne télécharge rien d'avance. */
+  let moyenne = 0.03; const economie = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
   /** Une fois par image : avance le chargement. Rend vrai si la suite manque et que la simulation doit attendre. */
   function suivre(dt: number, duree: number): boolean {
     // Sur un appareil lent, une part de l'image plutôt que quelques millisecondes.
@@ -64,8 +66,8 @@ export function creerExploration(hote: Hote) {
       else { jauge.value = a.z.avancement; titre.textContent = `${a.nom} : ${a.z.panne ? "en attente du serveur" : a.z.etape || "lecture de la carte"} (${Math.round(a.z.avancement * 100)} %)`; }
     }
     if (!zone) return false;
-    const v = hote.vehicule();
-    zone.suivre(v.x, v.z, v.vx, v.vz); const d = zone.devant(); zone.travailler(d === "bord" ? part(14, 0.6) : d === "annonce" ? part(8, 0.35) : part(3, 0.15));
+    const v = hote.vehicule(); moyenne += (Math.min(duree, 0.1) - moyenne) * Math.min(1, dt); if (moyenne < 0.02) zone.calme = !economie; else if (moyenne > 0.026) zone.calme = false;
+    zone.suivre(v.x, v.z, v.vx, v.vz); const d = zone.devant(); zone.travailler(d === "bord" ? part(14, 0.6) : d === "annonce" ? part(8, 0.35) : zone.calme ? part(4, 0.2) : part(2, 0.09));
     mention.hidden = false; const texte = zone.approx ? `${MENTION} · relief approximatif (USGS, Copernicus)` : MENTION; if (mention.textContent !== texte) mention.textContent = texte;
     if (d === "ok") { attente = 0; return false; }
     if (d === "annonce") { if (zone.panne) hote.dire("Pas de connexion : la carte s'arrête un peu plus loin", 1); return false; }

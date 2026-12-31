@@ -1,4 +1,5 @@
 /** Contrats communs pour la piste d'essai et le grand monde ouvert procédural. */
+import type { LecteurVoie } from "../physique/regulateur.ts";
 import type { Pelouse } from "./pelouse.ts";
 import type { FeuxNoeud } from "./feux.ts";
 import type { PointsCircuit } from "./circuit.ts";
@@ -59,6 +60,8 @@ export interface TronconRoute {
   surLargeurStabilisee?: ArrayLike<number>;
   /** Ouvrage qui aboutit à un carrefour d'au moins trois branches : parapets limités à cette plage d'abscisses, le plateau reste ouvert. */
   parapet?: { s0: number; s1: number };
+  /** Morceaux de parapet absents : 2 × rang du point (pair), plus 1 du côté droit. */
+  parapetOuvert?: Set<number>;
   /** Hauteur (m) du trottoir par point, à droite puis à gauche : 0 hors trottoir, fondu linéaire aux extrémités. Rendu et physique lisent ces tableaux. */
   trottoirD?: ArrayLike<number>;
   trottoirG?: ArrayLike<number>;
@@ -128,6 +131,8 @@ export interface NoeudMonde {
   /** Lieu réel : identifiant commun à toutes les tuiles ; `voisin` : carrefour d'une tuile voisine. */
   cle?: string;
   voisin?: boolean;
+  /** Exploration : bras de ce carrefour dans la réalité, y compris ceux qui ne sont pas encore chargés. */
+  bras?: number;
   id: number;
   x: number;
   z: number;
@@ -291,6 +296,8 @@ export interface Carte {
   centre?(): { x: number; z: number };
   readonly version?: number;
   enAttente?(x: number, z: number): boolean;
+  /** Place dans la voie, quand le réseau change en roulant : toujours lue sur les routes présentes. */
+  readonly lireVoie?: LecteurVoie;
   /** Vrai aux abords d'un échangeur ou d'une culée d'autoroute : remblais hauts, que le rendu suit de près. */
   enRemblai?(x: number, z: number, marge?: number): boolean;
   /** Têtes lumineuses des lampadaires, pour l'éclairage de nuit. */

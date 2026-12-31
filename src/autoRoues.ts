@@ -130,6 +130,12 @@ export function geoRoue(r: number, l: number, style: Jante, couleur: number, fin
       so.geo(branche([[r0, r * 0.085, xf - 0.026, a], [r1 * 0.6, r * 0.085, xf - 0.010, a], [r1, r * 0.165, xf - 0.001, a]], ep), M.LAQUE, 0x1b1d22);
       so.geo(branche([[r0, r * 0.085, xf - 0.022, a], [r1 * 0.6, r * 0.085, xf - 0.006, a], [r1, r * 0.165, xf + 0.003, a]], 0.003), M.ALU, 0xd3d7dc);
     }
+  } else if (style === "helice") {
+    // Cinq pales doubles et vrillées : fond noir, une arête à la teinte de la jante.
+    for (let i = 0; i < 5; i++) for (const k of [-1, 1]) {
+      const a = (i / 5) * TAU, sec = (d: number, w: number): [number, number, number, number][] => [[r0, r * 0.05 * w, xf - 0.026 + d, a + k * 0.12], [r1 * 0.55, r * 0.05 * w, xf - 0.012 + d, a + k * 0.14 + 0.14], [r1, r * 0.062 * w, xf - 0.001 + d, a + k * 0.22 + 0.34]];
+      so.geo(branche(sec(0, 1), ep), M.LAQUE, 0x15171b); so.geo(branche(sec(0.004, 0.4), 0.003, true), M.ALU, couleur);
+    }
   } else if (style === "croisillon") {
     // Cinq branches en Y : pied unique, deux doigts diamantés jusqu'au bord.
     for (let i = 0; i < 5; i++) for (const k of [-1, 1]) {

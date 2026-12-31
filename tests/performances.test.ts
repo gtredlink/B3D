@@ -20,6 +20,8 @@ const REELS: Record<string, [number, number, number, number]> = {
    tarn7_10: [9.9, 196, 34.8, 0.83],  tarn7_10a: [9.9, 196, 34.8, 0.83],  tarn7_16d: [10.2, 198, 36.6, 0.83],  tarn7_16da: [10.5, 198, 36.6, 0.83],  tarn7_20d: [8.6, 216, 34.2, 0.83],  tarn7_20da: [8.6, 214, 34.2, 0.83],  gti7_m: [6.5, 246, 35, 0.92],  tarn7_x: [5.1, 250, 35.2, 0.97],  tarn7_xa: [4.6, 250, 35.2, 0.97],
   tarn7_15a: [8.3, 216, 34.2, 0.86], tarn7_15sw: [8.7, 218, 34.4, 0.85], tarn7_20sw: [8.9, 216, 34.8, 0.82], tarn7_xsw: [4.8, 250, 35.5, 0.95],
   tarn7_gtdm: [7.5, 230, 35.8, 0.9], tarn7_gtd: [7.5, 228, 35.8, 0.9], gti7_265m: [6.3, 250, 34.5, 0.95], gti7_265: [6.1, 250, 34.5, 0.95], gti7_290: [5.6, 260, 34.5, 0.96], tarn7_elec: [9.6, 150, 37.5, 0.83],
+  // Griffe II : relevés de presse, estimés quand ils manquent (break, découvrable, automatiques).
+  griffe2_11: [15.2, 162, 40, 0.8], griffe2_14: [13.3, 170, 40, 0.8], griffe2_14v: [11.8, 180, 39.5, 0.81], griffe2_16: [10.2, 195, 39, 0.83], griffe2_16a: [11.8, 188, 39, 0.83], griffe2_14d: [13.5, 168, 40, 0.8], griffe2_20d: [12.2, 184, 39.5, 0.81], griffe2_16d: [10.0, 190, 39, 0.82], griffe2_rc: [7.4, 220, 37, 0.9], griffe2_sw14: [13.9, 170, 40, 0.8], griffe2_sw16: [10.8, 190, 39, 0.82], griffe2_sw20d: [12.8, 180, 39.5, 0.8], griffe2_cc16: [11.0, 194, 39.5, 0.83], griffe2_cc16a: [12.8, 188, 39.5, 0.83], griffe2_cc20: [9.3, 204, 39, 0.85], griffe2_cc16d: [11.1, 190, 40, 0.82],
   citadine: [8.8, 196, 37, 0.85], s16: [8.2, 210, 39, 0.85], berlinette: [7, 210, 44, 0.82], berlinette250: [4.5, 250, 34.5, 0.99], braise: [6.4, 170, 37.5, 0.91], fleuret430: [3.3, 290, 33.5, 1.22], sylphe: [5.9, 202, 37, 0.98], alcyon: [4.3, 290, 34, 1.05], bramwell_s: [3.4, 325, 32.5, 1.12], belgrave: [3.6, 325, 34.5, 1.05], tirreno_s: [4.9, 295, 35.0, 0.98], sirio_v6: [2.9, 325, 32.5, 1.08],
   gt3rs: [3.3, 296, 29.5, 1.2], altair: [3.7, 290, 35.2, 1], m4: [3.8, 290, 33.6, 1.02], electrique: [4.4, 233, 36.5, 0.92],
   griffe19: [7.8, 206, 40, 0.82], tarn1800: [8.2, 187, 43, 0.79], tarn16s: [8.0, 208, 41, 0.82], tarn28: [7.6, 225, 39, 0.85], tarn32: [6.6, 247, 36.6, 0.91], grenadine16: [7.8, 215, 40, 0.86], isar23: [6.7, 235, 38, 0.87], isar343: [5.2, 250, 35.5, 0.95],
@@ -32,9 +34,12 @@ const REELS: Record<string, [number, number, number, number]> = {
   plaid: [2.4, 322, 35, 1.06], arc_perf: [3.1, 261, 34, 1.0], mulet: [12.8, 145, 44.2, 0.7], quaranta: [4.4, 321, 37, 1], belcanto: [4.7, 292, 37.4, 0.98], cantata: [5.8, 280, 44, 0.85], taxi_diesel: [10.2, 209, 37.5, 0.83], muscle_v8: [4.8, 250, 36.5, 0.95],
   // Fourgons : deux relevés de 0 à 100 assez différents, on vise entre les deux ; freinage et tenue estimés, comme pour les autres utilitaires.
   emissaire: [11.5, 182, 41, 0.75], emissaire_elec: [13.6, 130, 38.5, 0.75], musette: [18.5, 136, 43, 0.72],
+  embrun: [6.6, 180, 36.5, 0.85], dorade: [9.1, 150, 38, 0.82], otarie: [5.9, 180, 36, 0.9], comete: [7.5, 180, 36.5, 0.87], iris: [7.5, 185, 37, 0.85], esker: [7.7, 170, 37, 0.84],
   abisko: [6.9, 245, 39, 0.84], solvik: [11.8, 174, 44, 0.74], nordmark: [6.9, 180, 35, 0.82],
   brise: [6.5, 219, 36.5, 0.92], brise_rf: [6.8, 220, 36.8, 0.91],
   sorano2000: [6.3, 240, 36.5, 0.92],
+  // Coupé haut espagnol : 0 à 100 et vitesse de presse ; freinage et tenue estimés.
+  farallon: [8.9, 204, 36, 0.86], farallon_a: [8.9, 203, 36, 0.86], farallon_hr: [7.0, 210, 37, 0.88], farallon_x: [4.9, 250, 35, 0.95], farallon_c: [4.2, 250, 34.5, 0.97],
 };
 
 function de0a100(id: string) { const c = creer(id); for (let i = 1; i < 30000; i++) { c.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol); if (c.u >= 100 / 3.6) return i / 1000; } return 99; }

@@ -1,12 +1,13 @@
 /** Place d'un point en travers de la route, d'après les tracés de la carte : dit au régulateur adaptatif qui roule dans sa voie. */
 import type { LecteurVoie, Situation } from "../physique/regulateur.ts";
 import type { VueVoie } from "../physique/maintienVoie.ts";
-import { riveDe } from "./largeurs.ts";
+import { filesSeules, riveDe, voiesParSens } from "./largeurs.ts";
 import type { NoeudMonde, TronconRoute } from "./types.ts";
 
 const MAILLE = 32, LARGEUR = 3.5;
 /** Rang de la voie : 1 à partir du milieu, positif à droite du tracé ; 0 sur une chaussée à une seule file. */
-export function rangVoie(r: Pick<TronconRoute, "voies" | "terrePlein" | "sensUnique">, d: number): number {
+export function rangVoie(r: Pick<TronconRoute, "voies" | "terrePlein" | "sensUnique"> & Partial<TronconRoute>, d: number): number {
+  if (r.sensUnique && r.importance !== undefined) { const f = filesSeules(r as TronconRoute); if (!f) return 0; const i = f.centres.findIndex((q) => Math.abs(d - q) <= f.demi); return i < 0 ? 0 : f.centres.length - i; }
   if (r.voies <= 1 || r.sensUnique) return 0;
   const i = r.voies >= 4 ? 1 + Math.max(0, Math.floor((Math.abs(d) - (r.terrePlein?.demi ?? 0)) / LARGEUR)) : 1;
   return d >= 0 ? i : -i;
@@ -19,10 +20,13 @@ export function creerLecteurVoie(routes: readonly TronconRoute[]): LecteurVoie {
   }));
   return (x, z, y, route) => {
     const cx = Math.floor(x / MAILLE), cz = Math.floor(z / MAILLE);
-    let r = -1, k = 0, d2 = Infinity;
+    let r = -1, k = 0, d2 = Infinity, dedans = false;
     for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) for (const [ri, pi] of grille.get(`${i},${j}`) ?? []) {
       const p = routes[ri].points[pi], e = (p.x - x) ** 2 + (p.z - z) ** 2;
-      if (e < d2 && (route === undefined || routes[ri].id === route) && (y === undefined || Math.abs(p.y - y) < 4)) { d2 = e; r = ri; k = pi; }
+      if ((e >= d2 && dedans) || (route !== undefined && routes[ri].id !== route) || (y !== undefined && Math.abs(p.y - y) >= 4)) continue;
+      // Une chaussée large passe avant la bretelle voisine dont l'axe est plus proche, mais sur laquelle on ne roule pas.
+      const sur = Math.abs((x - p.x) * -p.tz + (z - p.z) * p.tx) <= routes[ri].largeur / 2 + 0.2 && Math.abs((x - p.x) * p.tx + (z - p.z) * p.tz) <= 8;
+      if (sur ? !dedans || e < d2 : !dedans && e < d2) { d2 = e; r = ri; k = pi; dedans = sur; }
     }
     if (r < 0) return null;
     const p = routes[r].points[k], px = x - p.x, pz = z - p.z, l = Math.hypot(p.tx, p.tz) || 1, d = (px * -p.tz + pz * p.tx) / l;
@@ -35,9 +39,10 @@ export function creerLecteurVoie(routes: readonly TronconRoute[]): LecteurVoie {
 const ecart = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Milieu et demi-largeur de la voie où l'on roule, `a` mètres à droite de l'axe ; nul si la chaussée n'a pas de voies marquées. Mêmes places que les lignes peintes (`marquagesDeRoute`). */
 export function voieMarquee(r: TronconRoute, a: number): { centre: number; demi: number } | null {
+  const seules = filesSeules(r); if (seules) { const c = seules.centres.find((q) => Math.abs(a - q) <= seules.demi); return c === undefined ? null : { centre: c, demi: seules.demi }; }
   if (r.surface !== "bitume" || r.piste || r.bretelle || r.sensUnique || r.voies <= 1 || a < 0) return null;
   if (r.voies >= 4) {
-    const base = r.terrePlein ? r.terrePlein.demi : 0, demi = r.terrePlein ? LARGEUR / 2 : r.largeur / 8, i = Math.min(1, Math.floor((a - base) / (2 * demi)));
+    const base = r.terrePlein ? r.terrePlein.demi : 0, demi = r.terrePlein ? LARGEUR / 2 : r.largeur / 8, i = Math.min((r.terrePlein ? voiesParSens(r) : 2) - 1, Math.floor((a - base) / (2 * demi)));
     return i < 0 ? null : { centre: base + demi * (2 * i + 1), demi };
   }
   return r.largeur < 6.4 ? null : { centre: riveDe(r) / 2, demi: riveDe(r) / 2 };
@@ -71,5 +76,5 @@ export function vueVoie(p: Situation | null, noeuds: readonly NoeudMonde[], x: n
   const rayon = (i: number | undefined) => noeuds[i ?? -1]?.rayon ?? 0, total = P[n - 1].s, reste = sens > 0 ? total - rayon(r.noeudArrivee) - s : s - rayon(r.noeudDepart), depuis = sens > 0 ? s - rayon(r.noeudDepart) : total - rayon(r.noeudArrivee) - s;
   const serre = Math.abs(fort) * u * u > 3 ? fort : 0;
   return { e: v ? d - v.centre : 0, demi: v?.demi ?? 0, angle, courbe: serre ? serre * sens : (somme / Math.max(1, nb)) * sens, // Sur une autoroute à terre-plein, les lignes courent d'un tronçon à l'autre sans s'interrompre.
-    lisible: Boolean(v) && ((r.voies >= 4 && Boolean(r.terrePlein)) || (reste > 2 + u * 0.5 && depuis > 3)), rang: r.voies >= 4 ? Math.abs(rangVoie(r, d)) > 1 ? 2 : 1 : 0, centre: v?.centre ?? 0 };
+    lisible: Boolean(v) && ((r.voies >= 4 && Boolean(r.terrePlein)) || Boolean(filesSeules(r)) || (reste > 2 + u * 0.5 && depuis > 3)), rang: r.voies >= 4 || filesSeules(r) ? Math.max(1, Math.min(filesSeules(r)?.centres.length ?? (r.terrePlein ? voiesParSens(r) : 2), Math.abs(rangVoie(r, d)))) : 0, centre: v?.centre ?? 0 };
 }

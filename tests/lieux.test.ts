@@ -168,12 +168,14 @@ test("motifs : tout genre s'y rend et en repart, et jamais d'arrivée au hasard"
 test("profils : une même conduite rapporte au pressé la vitesse, au fragile la douceur ; les gains restent comparables", () => {
   const rouler = (profil: keyof typeof PROFILS | undefined, part: number, secousses: number) => {
     const g = gestion(3), m = g.taxis[0]; m.profil = profil; m.eco = undefined; m.passagers = 1; m.recompenseBase = 1000;
-    assert.ok(g.accepter(m.id, auto).ok); g.mettreAJour(m.depart.x, m.depart.z, 0, 0.1); for (let i = 0; i < secousses; i++) g.ressentir(9, 0.1);
+    assert.ok(g.accepter(m.id, auto).ok); g.mettreAJour(m.depart.x, m.depart.z, 0, 0.1); if (part > 1) m.tempsEcoule = m.tempsCible * part; for (let i = 0; i < secousses; i++) g.ressentir(9, 0.1);
     m.tempsEcoule = m.tempsCible * part; const [e] = g.mettreAJour(m.arrivee.x, m.arrivee.z, 0, 0.1); assert.equal(e.type, "livree"); return e.type === "livree" ? { ...e, confort: m.integrite } : assert.fail();
   };
   assert.ok(rouler("presse", 0.9, 0).bonusRapide > rouler("touriste", 0.9, 0).bonusRapide);
   assert.ok(rouler("fragile", 1.2, 0).bonusIntact > rouler("presse", 1.2, 0).bonusIntact);
-  assert.ok(rouler("fragile", 1, 20).confort < rouler(undefined, 1, 20).confort && rouler("touriste", 1, 20).confort > rouler(undefined, 1, 20).confort);
+  assert.ok(rouler("fragile", 1.1, 20).confort < rouler(undefined, 1.1, 20).confort && rouler("touriste", 1.1, 20).confort > rouler(undefined, 1.1, 20).confort);
+  // Tant que la prime de rapidité est à gagner, une conduite vive ne la rend pas impossible.
+  assert.ok(rouler(undefined, 0.9, 100).confort > 80 && rouler("presse", 0.9, 100).confort > 80 && rouler("fragile", 0.9, 100).confort < rouler("presse", 0.9, 100).confort);
   const parfait = Object.keys(PROFILS).map((p) => rouler(p as keyof typeof PROFILS, 0.9, 0).gain), base = rouler(undefined, 0.9, 0).gain;
   for (const x of parfait) assert.ok(x / base > 0.9 && x / base < 1.15, `${x} pour ${base}`);
 });

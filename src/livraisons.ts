@@ -109,6 +109,7 @@ export interface MissionLivraison {
   distanceM: number;
   recompenseBase: number;
   tempsCible: number;
+  /** Mission de secours : compte à rebours montré dès le départ, puis part de la rémunération perdue en retard. */ chrono?: { malus: number };
   fragile: boolean;
   statut: StatutMission;
   /** 0..100 : état du colis, ou confort ressenti par les passagers. */
@@ -126,6 +127,8 @@ export interface MissionLivraison {
 }
 /** `pour` : véhicule pour lequel la cible a été posée à la prise en charge. */
 export interface DefiEco { cible: number; litres: number; metres: number; pour?: string }
+/** Délai qui donne la prime de rapidité, s : `duree` aux limitations, plus un quart pour les carrefours et la circulation, et de quoi repartir. Sans itinéraire connu, 1,4 fois le vol d'oiseau à 65 km/h. Un gros chargement laisse plus de temps. */
+export const delaiRapide = (duree: number | null, distanceM: number, taille: TailleColis) => Math.round(((duree ?? (distanceM * 1.4) / 18) * 1.25 + 25) * (taille === "XL" ? 1.2 : taille === "L" ? 1.1 : 1));
 export const BONUS_ECO = 0.35;
 /** Consommation moyenne depuis la prise en charge, L/100 ; null tant que le trajet est trop court pour compter. */
 export const consoEco = (e: DefiEco) => (e.metres > 150 ? (e.litres / e.metres) * 1e5 : null);
@@ -224,6 +227,9 @@ export class GestionnaireLivraisons {
   private seq = 1;
   private graine: number;
 
+  /** Itinéraire entre deux points, avec sa durée aux limitations (s). */
+  trajet: ((a: { x: number; z: number }, b: { x: number; z: number }) => { duree?: number } | null) | null = null;
+
   constructor(graine = 1337) {
     this.graine = Math.max(1, Math.floor(Math.abs(graine)) % 2147483647);
   }
@@ -269,8 +275,7 @@ export class GestionnaireLivraisons {
     const diff = (depart.difficulte + arrivee.difficulte) * 0.5;
     const base = (120 + distanceM * 0.14) * cat.mult * diff * (fragile ? 1.25 : 1.0);
     const recompenseBase = Math.round(borne(base, 250, 4500) / 10) * 10;
-    const vitesseMoy = taille === "XL" ? 13 : taille === "L" ? 16 : 20;
-    const tempsCible = Math.round(distanceM / vitesseMoy + 18);
+    const tempsCible = delaiRapide(null, distanceM, taille);
 
     return {
       id: `colis-${this.seq++}`,
@@ -323,8 +328,7 @@ export class GestionnaireLivraisons {
       raison: motif.raison, profil: motif.profil,
       taille: "S", emplacements: 0, poidsKg: passagers * MASSE_PASSAGER, depart, arrivee, distanceM,
       recompenseBase: Math.round(borne((120 + distanceM * 0.2) * diff * (1 + 0.18 * (passagers - 1)), 120, 3400) / 10) * 10,
-      // Les routes font environ 1,4 fois le vol d'oiseau.
-      tempsCible: Math.round(((distanceM * 1.4) / 21 + 25) * p.temps),
+      tempsCible: Math.round(delaiRapide(null, distanceM, "S") * p.temps),
       fragile: false, statut: "disponible", integrite: 100, tempsEcoule: 0, passagers,
       eco: this.alea() < 0.5 ? { cible: 7, litres: 0, metres: 0 } : undefined,
     };
@@ -371,6 +375,8 @@ export class GestionnaireLivraisons {
     if (!check.ok) return check;
     liste.splice(idx, 1);
     m.statut = "a_recuperer";
+    // Le vrai trajet et ses limitations, dès qu'on les connaît : le même effort en ville, en montagne et sur autoroute.
+    const t = this.trajet?.(m.depart, m.arrivee); if (t?.duree) m.tempsCible = Math.round(delaiRapide(t.duree, m.distanceM, m.taille) * profilDe(m.profil).temps);
     m.integrite = 100;
     m.tempsEcoule = 0;
     this.actives.push(m);
@@ -448,12 +454,13 @@ export class GestionnaireLivraisons {
     return this.actives.reduce((s, m) => s + (estTaxi(m) ? 0 : m.poidsKg), 0);
   }
 
-  /** Une conduite brusque (freinage, virage, relance) use le confort des passagers. */
+  /** Une conduite brusque (freinage, virage, relance) use le confort des passagers, beaucoup moins tant qu'une prime de rapidité est à gagner : ils veulent arriver vite. */
   ressentir(acceleration: number, dt: number) {
-    const exces = Math.min(acceleration, 14) - SEUIL_CONFORT;
-    if (!(exces > 0)) return;
     for (const m of this.actives) {
-      if (estTaxi(m) && m.statut === "en_cours") m.integrite = Math.max(0, m.integrite - exces * 1.6 * profilDe(m.profil).confort * dt);
+      if (!estTaxi(m) || m.statut !== "en_cours") continue;
+      const p = profilDe(m.profil), hate = !m.eco && m.tempsEcoule <= m.tempsCible ? Math.min(1, p.rapide / 0.2) : 0;
+      const exces = Math.min(acceleration, 14) - SEUIL_CONFORT - 2 * hate;
+      if (exces > 0) m.integrite = Math.max(0, m.integrite - exces * 1.6 * p.confort * (1 - 0.7 * hate) * dt);
     }
   }
 

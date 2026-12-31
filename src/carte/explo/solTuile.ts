@@ -13,8 +13,8 @@ export class SolTuile {
     const t = this.donnees.tuile!, C = t.cote / 4, n = fin ? 50 : 12, pas = C / n, x0 = t.x + (k % 4) * C, z0 = t.z + Math.floor(k / 4) * C, N = n + 3;
     const pos = new Float32Array(N * N * 3), col = new Uint8Array(N * N * 4), nor = new Float32Array(N * N * 3), ys = new Float32Array(N * N);
     const terrain = (x: number, z: number) => this.carte.hauteurTerrainRendu!(x, z, fin ? 0 : pas);
-    for (let j = 0; j < N; j++) { if (j % (fin ? 4 : 6) === 3) yield; for (let i = 0; i < N; i++) ys[j * N + i] = terrain(x0 + (i - 1) * pas, z0 + (j - 1) * pas); }
-    for (let j = 0; j < N; j++) { if (j % 12 === 6) yield; for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) { if (fin || j % 3 === 2) yield; for (let i = 0; i < N; i++) ys[j * N + i] = terrain(x0 + (i - 1) * pas, z0 + (j - 1) * pas); }
+    for (let j = 0; j < N; j++) { if (j % 6 === 5) yield; for (let i = 0; i < N; i++) {
       const q = j * N + i, ib = Math.min(n, Math.max(0, i - 1)), jb = Math.min(n, Math.max(0, j - 1)), jupe = ib !== i - 1 || jb !== j - 1, w = (jb + 1) * N + ib + 1, x = x0 + ib * pas, z = z0 + jb * pas;
       pos[q * 3] = x; pos[q * 3 + 1] = ys[w] - (jupe ? 6 : 0); pos[q * 3 + 2] = z;
       const nx = ys[w - 1] - ys[w + 1], nz = ys[w - N] - ys[w + N], l = Math.hypot(nx, 2 * pas, nz); nor[q * 3] = nx / l; nor[q * 3 + 1] = (2 * pas) / l; nor[q * 3 + 2] = nz / l;

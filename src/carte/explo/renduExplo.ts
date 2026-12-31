@@ -37,7 +37,7 @@ export class DecorExplo {
     const par = new Map<string, { x: number; z: number; murs: Lot; rdc: Lot; toits: Lot; arbres: { x: number; z: number; e: number }[] }>();
     const tuile = (x: number, z: number) => { const i = Math.floor(x / TUILE), j = Math.floor(z / TUILE), k = `${i},${j}`; let t = par.get(k); if (!t) par.set(k, (t = { x: (i + 0.5) * TUILE, z: (j + 0.5) * TUILE, murs: new Lot(), rdc: new Lot(), toits: new Lot(), arbres: [] })); return t; };
     for (const b of donnees.batiments) {
-      if (++nb0 % 60 === 0) yield;
+      if (++nb0 % 10 === 0) yield;
       const t = tuile(b.x, b.z), c = Math.cos(b.cap), s = Math.sin(b.cap), hl = b.largeur / 2, hp = b.profondeur / 2, k = Math.abs(Math.round(b.x * 7 + b.z * 13));
       const P = (a: number, d: number, y: number) => [b.x + c * a - s * d, y, b.z + s * a + c * d], sols = [[-hl, -hp], [hl, -hp], [hl, hp], [-hl, hp]].map(([a, d]) => { const q = P(a, d, 0); return donnees.hauteurNaturelle(q[0], q[2]); });
       const y0 = Math.min(...sols) - 0.4, sol = sols.reduce((v, q) => v + q, 0) / 4, plat = b.style === "immeuble" || b.style === "hangar", clocher = b.style === "clocher" && Math.max(hl, hp) < 5.5, boutique = b.style === "immeuble" && b.hauteur > 6.5 && donnees.explo!.couleurSol(b.x, b.z)[2] > 0.25, haut = sol + b.hauteur, yR = boutique ? sol + RDC : y0;
@@ -62,7 +62,7 @@ export class DecorExplo {
     const couronne = rayonCouronne(m.arbre), pose = new THREE.Object3D();
     for (const t of par.values()) {
       yield;
-      const bati = [t.murs.maillage(m.facade), t.rdc.maillage(m.rdc), t.toits.maillage(m.decor)].filter((o) => o !== null) as THREE.Object3D[], arbres: THREE.Object3D[] = [];
+      const bati: THREE.Object3D[] = [], arbres: THREE.Object3D[] = []; for (const [lot, mat] of [[t.murs, m.facade], [t.rdc, m.rdc], [t.toits, m.decor]] as const) { const o = lot.maillage(mat); if (o) bati.push(o); yield; }
       if (t.arbres.length) {
         const im = new THREE.InstancedMesh(m.arbre, m.vegetation, t.arbres.length), ys = t.arbres.map((a) => donnees.hauteurNaturelle(a.x, a.z));
         t.arbres.forEach((a, i) => { pose.position.set(a.x, ys[i] - 0.15, a.z); pose.rotation.set(0, (a.x * 7 + a.z * 3) % 6.28, 0); pose.scale.setScalar(a.e); pose.updateMatrix(); im.setMatrixAt(i, pose.matrix); }); im.castShadow = true; im.computeBoundingSphere();

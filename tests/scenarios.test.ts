@@ -9,7 +9,7 @@ import { GestionnaireGarage } from "../src/garage.ts";
 import { MOTOS } from "../src/motos.ts";
 import { exporterPartie, importerPartie } from "../src/sauvegarde.ts";
 import { equipementDe } from "../src/physique/regulateur.ts";
-import { CATEGORIES, Epreuve, lieu, Medailles, MONDE_SCENARIOS, PRIMES_MEDAILLES, SCENARIOS, tempsReference } from "../src/scenarios.ts";
+import { CATEGORIES, Epreuve, lieu, Medailles, MONDE_SCENARIOS, PRIMES_MEDAILLES, REJOUEE, SCENARIOS, tempsReference } from "../src/scenarios.ts";
 import { VOITURES } from "../src/voitures.ts";
 
 class Memoire {
@@ -30,7 +30,9 @@ test("épreuves : lieux, véhicules et parcours existent, durée d'une à cinq m
     const f = (s.genre === "moto" ? MOTOS : VOITURES).find((x) => x.id === s.vehicule), a = lieu(c, s.de), b = s.vers ? lieu(c, s.vers) : null;
     assert.ok(f, `${s.id} : véhicule inconnu`); assert.ok(a && (!s.vers || b), `${s.id} : lieu inconnu`);
     assert.ok(Boolean(s.vers) !== Boolean(s.duree), `${s.id} : une arrivée ou une durée`);
-    const it = b && g.tracer(a.x, a.z, b.x, b.z), e = new Epreuve(s, b, it ? tempsReference(it, f, s.charge) : 0);
+    const it = b && g.tracer(a.x, a.z, b.x, b.z), e = new Epreuve(s, b, it ? tempsReference(it, f, s.charge, c.lireSol) : 0);
+    // Le bronze se mérite, l'or reste au-dessus du temps d'un excellent pilote : la même règle partout.
+    if (s.mesure === "temps") assert.ok(s.paliers[2] >= 1.1 && s.paliers[2] <= 1.3 && s.paliers[0] <= 1.8, `${s.id} : paliers`);
     if (it) assert.ok(it.longueur > 1200 && it.longueur < 5000, `${s.id} : ${it.longueur} m`);
     assert.ok(e.limite >= 60 && e.limite <= 360, `${s.id} : ${e.limite} s`);
     const [x, y, z] = e.seuils; assert.ok(s.mesure === "temps" ? x > y && y > z : x < y && y < z, `${s.id} : paliers dans le désordre`);
@@ -58,7 +60,7 @@ test("épreuves de circuit : portions dans la piste, temps à la portée d'un co
 test("épreuve au temps : le chrono attend le départ, l'arrivée donne la médaille, trop tard ne donne rien", () => {
   const s = SCENARIOS.find((x) => x.id === "col")!, b = { nom: "b", x: 0, z: 0 };
   const jouer = (t: number) => { const e = new Epreuve(s, b, 100); for (let i = 0; i < 30; i++) e.avancer(0.1, releve); assert.equal(e.temps, 0); e.attente = 0; e.temps = t; assert.ok(e.avancer(0.01, { ...releve, x: 5 })); return e.resultat!.medaille; };
-  assert.deepEqual([jouer(100), jouer(125), jouer(150), jouer(170)], [3, 2, 1, 0]);
+  assert.deepEqual([jouer(105), jouer(120), jouer(140), jouer(160)], [3, 2, 1, 0]);
   const e = new Epreuve(s, b, 100); e.attente = 0; e.temps = e.limite; assert.ok(e.avancer(0.1, releve)); assert.equal(e.resultat!.medaille, 0);
 });
 
@@ -75,7 +77,7 @@ test("épreuves : confort, panne sèche, frôlements et état", () => {
 test("médailles : chaque palier n'est payé qu'une fois et le palmarès survit", () => {
   const st = new Memoire(), m = new Medailles(st), s = SCENARIOS.find((x) => x.mesure === "temps")!, P = PRIMES_MEDAILLES;
   assert.deepEqual(m.noter(s, { medaille: 1, valeur: 200, raison: "" }), { prime: P[1], record: true });
-  assert.deepEqual(m.noter(s, { medaille: 1, valeur: 210, raison: "" }), { prime: 0, record: false });
+  assert.deepEqual(m.noter(s, { medaille: 1, valeur: 210, raison: "" }), { prime: P[1] * REJOUEE, record: false });
   assert.deepEqual(m.noter(s, { medaille: 3, valeur: 100, raison: "" }), { prime: P[2] + P[3], record: true });
   assert.deepEqual(new Medailles(st).lire(s.id), { medaille: 3, valeur: 100 });
   assert.equal(new Medailles(st, "autre").lire(s.id), null);

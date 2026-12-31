@@ -4,6 +4,7 @@ import {
   emportVehicule,
   GestionnaireLivraisons,
   peutEmbarquer,
+  delaiRapide,
   type PointRelais,
 } from "../src/livraisons.ts";
 import { TRAIL } from "../src/motos.ts";
@@ -135,4 +136,11 @@ test("mission suivie : une seule à la fois, au choix du joueur, puis la plus pr
   const h = new GestionnaireLivraisons(); h.definirRelais(RELAIS_TEST); h.restaurer(g.exporter()); assert.equal(h.suivie!.titre, b.titre); assert.equal(h.suivie!.depart.id, b.depart.id);
   g.abandonner(b.id); const s = g.suivie!, loin = (m: typeof s) => Math.hypot(m.depart.x - a.depart.x - 200, m.depart.z - a.depart.z);
   assert.ok(s !== b && g.actives.every((m) => loin(s) <= loin(m)));
+});
+
+test("prime de rapidité : le délai suit le vrai trajet et reste tenable aux limitations", () => {
+  const g = new GestionnaireLivraisons(5), vaste = emportVehicule("voiture", "4x4", 0); g.definirRelais(RELAIS_TEST); g.trajet = () => ({ duree: 200 });
+  const m = g.offres.find((q) => q.taille === "S")!; assert.ok(m.tempsCible > (m.distanceM * 1.4) / 18, "sans itinéraire, pas de course à plus de 65 km/h de moyenne");
+  assert.ok(g.accepter(m.id, vaste).ok); assert.equal(m.tempsCible, delaiRapide(200, m.distanceM, "S")); assert.ok(m.tempsCible > 200 * 1.2 && m.tempsCible < 200 * 1.5);
+  assert.ok(delaiRapide(200, 0, "XL") > delaiRapide(200, 0, "L") && delaiRapide(200, 0, "L") > delaiRapide(200, 0, "S"));
 });

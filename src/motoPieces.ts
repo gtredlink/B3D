@@ -69,8 +69,10 @@ export function roue(G: Gabarit, avant: boolean) {
   } else if (avant) for (const s of G.disques === 2 ? [-1, 1] : [G.coteDisque ?? -1]) disque(s * (l / 2 + 0.016), Math.min(G.rDisque, rin - 0.012));
   else {
     const xh = xMoyeu(G);
-    if (G.genre === "retro" && !G.disqueAr) F.de(ALU).tour([[xh - 0.07, 0.05], [xh - 0.065, 0.088], [xh - 0.02, 0.092], [xh - 0.012, 0.07], [xh - 0.008, 0.03]], { seg: 24, vif: true }); else disque(xh, G.genre === "custom" ? 0.13 : 0.115);
-    if (G.transmission !== "cardan") {
+    if (G.genre === "retro" && !G.disqueAr) F.de(ALU).tour([[xh - 0.07, 0.05], [xh - 0.065, 0.088], [xh - 0.02, 0.092], [xh - 0.012, 0.07], [xh - 0.008, 0.03]], { seg: 24, vif: true }); else disque(coteMono(G) < 0 ? 0.022 - xh : xh, G.genre === "custom" ? 0.13 : 0.115);
+    // Moteur logé dans le moyeu : grand tambour cerclé, ni couronne ni chaîne.
+    if (G.transmission === "moyeu") F.de(NOIRMAT).tour([[-0.075, 0.03], [-0.075, 0.12], [-0.055, 0.14], [0.055, 0.14], [0.075, 0.12], [0.075, 0.03]], { seg: 36, vif: true }).de(ALU).sym(() => F.tour([[0.072, 0.098], [0.08, 0.098], [0.08, 0.112], [0.072, 0.112]], { seg: 36, vif: true }));
+    else if (G.transmission !== "cardan") {
       const rc = G.transmission === "courroie" ? 0.135 : 0.1, dents = G.transmission === "chaine";
       F.de(G.teintes?.couronne ?? (G.transmission === "courroie" ? ALU : G.genre === "sport" ? OR : ACIER)).tour([[-xh - 0.003, 0.045], [-xh - 0.003, rc], [-xh + 0.003, rc], [-xh + 0.003, 0.045]], { seg: 60, vif: true, onde: dents ? (a, rr) => rr > 0.06 ? rr + 0.004 * Math.sign(Math.cos(a * 30)) : rr : undefined });
     }
@@ -242,6 +244,9 @@ export function fourcheBas(F: Forge, G: Gabarit, gardeBoue?: () => void) {
   }
 }
 
+/** Côté du monobras : 0 sans, 1 à droite (flat à cardan), -1 à gauche (sportives et roadsters à chaîne). */
+export const coteMono = (G: Gabarit): -1 | 0 | 1 => (G.monobras ?? (G.variante === "gs" || G.f.id === "panigale_v4" || G.f.id === "ouragan")) ? (G.monobrasDroite ?? G.variante === "gs" ? 1 : -1) : 0;
+
 /** Bras oscillant, transmission et lèche-roue : origine au pivot, axe de roue en (0, yA, zA). */
 export function brasOscillant(F: Forge, G: Gabarit) {
   const yA = G.rAr - 0.4, zA = G.zAr - 0.17, xh = xMoyeu(G), xa = xh + 0.036, chr = classique(G), sport = G.genre === "sport", st = G.f.visuel.style;
@@ -252,8 +257,12 @@ export function brasOscillant(F: Forge, G: Gabarit) {
     return;
   }
   const coul = G.teintes?.bras ? G.teintes.bras : chr || G.cadre === "berceau" ? NOIRMAT : st === "mt" ? matiere(0x34363c, 0.45, 0.6) : sport || G.genre === "gt" || st === "triple" ? ALU : matiere(0x2c2e34, 0.45, 0.6);
-  const mono = G.monobras ?? (G.variante === "gs" || G.f.id === "panigale_v4" || G.f.id === "ouragan");
-  if (mono) F.de(G.teintes?.bras ?? ALU).tube([[xa - 0.03, 0, -0.02], [xa - 0.01, yA * 0.5 + 0.01, zA * 0.5], [xa - 0.02, yA, zA - 0.05]], [0.05, 0.046, 0.05], { n: 14, sub: 3 }).tour([[0.07, 0.03], [0.06, 0.085], [0, 0.09], [-0.03, 0.07], [-0.035, 0.03]], { seg: 20, p: [xh - 0.02, yA, zA] });
+  const cm = coteMono(G), mono = cm !== 0;
+  if (mono) {
+    // À gauche, le bras passe à l'extérieur de la chaîne et le moyeu est le miroir de celui de droite.
+    const dx = cm > 0 ? 0 : 0.026, moyeu: [number, number][] = [[0.07, 0.03], [0.06, 0.085], [0, 0.09], [-0.03, 0.07], [-0.035, 0.03]];
+    F.de(G.teintes?.bras ?? ALU).tube([[cm * (xa - 0.03 + dx), 0, -0.02], [cm * (xa - 0.01 + dx), yA * 0.5 + 0.01, zA * 0.5], [cm * (xa - 0.02 + dx), yA, zA - 0.05]], [0.05, 0.046, 0.05], { n: 14, sub: 3 }).tour(cm > 0 ? moyeu : moyeu.map(([u, r]) => [-u, r] as [number, number]).reverse(), { seg: 20, p: [cm * (xh - 0.02 + dx), yA, zA] });
+  }
   else F.de(coul).sym(() => {
     if (chr) F.tube([[xa - 0.02, 0, 0], [xa, yA * 0.5, zA * 0.5], [xa, yA, zA + 0.03]], 0.019, { n: 10, sub: 2 });
     else F.coque([[-0.03, -0.04, 0.04, 0.02, 5, 1, 1, 0.5, xa - 0.03], [zA * 0.3, yA * 0.3 - 0.042, yA * 0.3 + (sport ? 0.085 : 0.05), 0.019, 5, 1, sport ? 0.7 : 1, 0.5, xa - 0.008], [zA * 0.72, yA * 0.72 - 0.036, yA * 0.72 + (sport ? 0.06 : 0.04), 0.017, 5, 1, 1, 0.5, xa], [zA + 0.055, yA - 0.03, yA + 0.03, 0.014, 5, 1, 1, 0.5, xa]], { n: 12, sub: 3 });
@@ -261,7 +270,7 @@ export function brasOscillant(F: Forge, G: Gabarit) {
   });
   F.galet([2 * xa - 0.04, 0.07, 0.07], [0, yA * 0.2 + 0.004, zA * 0.21], [0, 0, 0], 0.02);
   F.de(ACIER).barre([-xa - 0.03, yA, zA], [xa + 0.03, yA, zA], 0.012, 0.012, 10);
-  if (mono) void 0;
+  if (mono || G.transmission === "moyeu") void 0;
   else if (G.transmission === "cardan") {
     F.de(coul).tube([[-xa + 0.01, 0, 0], [-xa, yA, zA - 0.06]], 0.04, { n: 14 }).de(ALU).tour([[-0.06, 0.03], [-0.05, 0.075], [0, 0.08], [0.035, 0.06], [0.04, 0.03]], { seg: 20, p: [-xh + 0.01, yA, zA] });
   } else {
@@ -272,7 +281,7 @@ export function brasOscillant(F: Forge, G: Gabarit) {
   }
   // Étrier arrière.
   const rd = G.genre === "custom" ? 0.13 : 0.115;
-  if (G.genre !== "retro" || G.disqueAr) F.de(G.teintes?.etrier ?? (sport ? OR : NOIRMAT)).galet([0.045, 0.06, 0.045], [xh, yA + (rd - 0.018) * 0.42, zA - (rd - 0.018) * 0.9], [0.43, 0, 0], 0.012, 2);
+  if (G.genre !== "retro" || G.disqueAr) F.de(G.teintes?.etrier ?? (sport ? OR : NOIRMAT)).galet([0.045, 0.06, 0.045], [cm < 0 ? 0.022 - xh : xh, yA + (rd - 0.018) * 0.42, zA - (rd - 0.018) * 0.9], [0.43, 0, 0], 0.012, 2);
   // Lèche-roue.
   if (!chr && G.genre !== "sm" && G.variante !== "rallye") {
     const w = G.lAr / 2 + 0.012, R = G.rAr + 0.028, lignes: P3[][] = [];
@@ -286,7 +295,7 @@ export function brasOscillant(F: Forge, G: Gabarit) {
 
 /** Chaîne ou courroie, dans le repère du bras : ses UV suivent la longueur pour que la texture de maillons défile avec la roue. */
 export function chaine(G: Gabarit) {
-  if (G.transmission === "cardan") return null;
+  if (G.transmission === "cardan" || G.transmission === "moyeu") return null;
   const yA = G.rAr - 0.4, zA = G.zAr - 0.17, x = -xMoyeu(G), courroie = G.transmission === "courroie", rc = courroie ? 0.137 : 0.103, rp = courroie ? 0.045 : 0.036, zp = -0.075, b: [number, number][] = [];
   const al = Math.atan2(yA, zA - zp), be = Math.asin((rc - rp) / Math.hypot(yA, zA - zp));
   for (let i = 0; i <= 10; i++) { const a = Math.PI / 2 + al + be - (i / 10) * (Math.PI - 2 * be); b.push([yA + Math.sin(a) * rc, zA + Math.cos(a) * rc]); }

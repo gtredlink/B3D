@@ -12,6 +12,7 @@ const BLANC = t("Blanc pôle", 0xf2f3f0), ARDOISE = t("Gris ardoise", 0x62666a),
   NOIR = t("Noir nacré", 0x0b0c0e), CERISE = t("Rouge cerise", 0xb4121b), LARGE = t("Bleu grand large", 0x22344f), LAZULI = t("Bleu lazuli", 0x1b4f9c);
 const ALU = t("Alu clair", 0xc3c8ce), ANTHRACITE = t("Anthracite", 0x3a3e46), TITANE = t("Titane", 0x8a9099), LAQUE = t("Noir brillant", 0x15171b);
 
+const AZUR = t("Bleu dragée", 0x86abc2), SOLEIL = t("Jaune tournesol", 0xe8b820), ACIER = t("Gris acier", 0xa9aeb5);
 interface Palette { couleurs: readonly Teinte[]; jantes: readonly Teinte[] }
 const SOBRE: Palette = { couleurs: [BLANC, ARGENT, GRAPHITE, NOIR, LARGE, CERISE], jantes: [ALU, ANTHRACITE, LAQUE] };
 const TARN_SAGE: Palette = { couleurs: [BLANC, ARDOISE, ARGENT, GRAPHITE, NOIR, CERISE, LARGE], jantes: [ALU, ANTHRACITE] };
@@ -19,8 +20,16 @@ const TARN_SPORT: Palette = { couleurs: [BLANC, ARDOISE, ARGENT, GRAPHITE, NOIR,
 /** Le bleu lazuli reste à l'intégrale. */
 const TARN_X: Palette = { couleurs: [LAZULI, BLANC, GRAPHITE, NOIR, CERISE], jantes: [TITANE, LAQUE, ALU] };
 
+const GRIFFE2: Palette = { couleurs: [BLANC, ARGENT, GRAPHITE, NOIR, LARGE, CERISE, AZUR, SOLEIL], jantes: [ACIER, ALU] };
+const GRIFFE2_SPORT: Palette = { couleurs: [ARGENT, GRAPHITE, NOIR, CERISE, AZUR, BLANC], jantes: [TITANE, ANTHRACITE, ALU] };
+
+const FARALLON: Palette = { couleurs: [BLANC, ARGENT, t("Gris magnétique", 0x55595f), NOIR, t("Bleu pétrole", 0x2f4a57), CERISE, t("Vert maquis", 0x4a5045)], jantes: [ALU, ANTHRACITE, LAQUE] };
+const FARALLON_SPORT: Palette = { couleurs: FARALLON.couleurs, jantes: [ALU, LAQUE, t("Cuivre", 0xb8763f)] };
+
 export function paletteUsine(genre: "moto" | "voiture", id: string): Palette {
   const f = FAMILLES[genre][id];
+  if (f?.nom === "Farallón") return f.sport ? FARALLON_SPORT : FARALLON;
+  if (f?.nom === "Griffe II") return f.sport ? GRIFFE2_SPORT : GRIFFE2;
   if (f?.nom !== "Tarn 7") return SOBRE;
   return id.startsWith("tarn7_x") ? TARN_X : f.sport ? TARN_SPORT : TARN_SAGE;
 }

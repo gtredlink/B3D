@@ -1,7 +1,7 @@
 /** Portraits des compactes : voir le mode d'emploi en tête d'autoPortraits.ts. */
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
-import type { Portrait, Pt } from "../autoPortraits.ts";
+import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
 import { filetFace, jointFace, filetFlanc, tube } from "./italiennes.ts";
 import { BLANC, CHROME, GRENAT, GRIS_NOIR, NOIR, ROUGE, VIF } from "./teintes.ts";
 
@@ -24,6 +24,175 @@ const TARN7_BREAK = {
 } satisfies Partial<Portrait>;
 /** Filet de calandre des sportives : rouge, gris pour la diesel. */
 const filet = (id: string) => (id.startsWith("tarn7_gtd") ? 0xc6cbd2 : 0xd91420);
+
+/** Poupe de la berline : feu en amande qui file sur l'aile, hayon, bouclier. */
+function arriereHayon(o: Outils) {
+  const { zone, cr } = o, caisse = o.ca.couleur, joint = new THREE.Color(caisse).multiplyScalar(0.26).getHex(), GRAIN = 0x24272c;
+  const ovale = (x: number, y: number, rx: number, ry: number, n = 20): Pt[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry] as Pt; });
+      // Feu en amande : gros bout côté hayon, pointe haute qui file sur l'aile, coin clair en bas.
+      const fuite: Pt[] = [[-0.1, 0.726], [0.10, 0.744], [0.28, 0.788], [0.44, 0.852], [0.515, 0.898], [0.490, 0.920], [0.42, 0.930], [0.27, 0.926], [-0.1, 0.930]];
+      const feu = (e: number): Pt[] => [[0.560 - e, 0.742 - e], [0.90, 0.750 - e], [0.90, 0.940 + e], [0.690, 0.930 + e], [0.630, 0.898 + e], [0.588 - e, 0.848], [0.560 - e, 0.790]];
+      zone(1, { face: feu(0.007), cote: fuite }, M.LAQUE, 0x1c0709);
+      zone(1, { face: feu(0), cote: fuite }, M.FEU, ROUGE);
+      zone(1, { face: ovale(0.690, 0.862, 0.060, 0.044), cote: fuite }, M.FEU, 0xe02a30);
+      zone(1, { face: [[0.566, 0.748], [0.640, 0.751], [0.640, 0.792], [0.606, 0.792], [0.606, 0.776], [0.566, 0.776]], cote: fuite }, M.CHROME, 0xe3d3d3);
+      zone(1, { face: [[0.650, 0.755], [0.740, 0.758], [0.740, 0.792], [0.650, 0.792]], cote: fuite }, M.CLIGNO, 0xb4442c);
+      // Hayon : troisième feu, poignée en lame, creux de plaque, joints.
+      zone(1, { face: [[-0.1, 1.372], [0.13, 1.372], [0.13, 1.390], [-0.1, 1.390]] }, M.FEU, ROUGE);
+      zone(1, { face: [[-0.1, 0.700], [0.300, 0.700], [0.345, 0.745], [0.370, 0.842], [-0.1, 0.842]] }, M.PEINTURE, new THREE.Color(caisse).multiplyScalar(0.62).getHex());
+      zone(1, { face: [[-0.1, 0.836], [0.360, 0.836], [0.372, 0.846], [0.340, 0.856], [-0.1, 0.862]] }, M.PEINTURE, new THREE.Color(caisse).lerp(new THREE.Color(0xffffff), 0.18).getHex());
+      jointFace(o, 1, [[0.612, 1.004], [0.575, 0.850], [0.540, 0.700], [0.520, 0.650]], 0.007, joint); jointFace(o, 1, [[0, 0.648], [0.52, 0.650]], 0.007, joint);
+      zone(1, { face: [[-0.1, 0.520], [1.0, 0.520], [1.0, 0.632], [-0.1, 0.632]], cote: [[-0.1, 0.51], [0.30, 0.51], [0.325, 0.530], [0.325, 0.612], [0.295, 0.640], [-0.1, 0.64]] }, M.PLASTIQUE, GRAIN);
+      cr.plaque(1, 0.768, 0.26, 0.055, P.PC_AR);
+      zone(1, { face: ovale(0, 0.372, 0.088, 0.034) }, M.FEU, 0xb5141c);
+      zone(1, { face: [[-0.1, 0.02], [0.80, 0.02], [0.80, 0.180], [0.40, 0.200], [0.28, 0.235], [-0.1, 0.240]], cote: [[-0.1, 0], [0.32, 0], [0.32, 0.25], [-0.1, 0.25]] }, M.PLASTIQUE, NOIR);
+}
+
+/** Break : feux hauts et étroits montés le long des montants de hayon. */
+function arriereBreak(o: Outils) {
+  const { zone, cr } = o, caisse = o.ca.couleur, joint = new THREE.Color(caisse).multiplyScalar(0.26).getHex(), GRAIN = 0x24272c;
+  const flanc: Pt[] = [[-0.1, 0.74], [0.09, 0.76], [0.20, 0.88], [0.34, 1.06], [0.52, 1.27], [0.47, 1.31], [-0.1, 1.31]];
+  const feu = (e: number): Pt[] => [[0.560 - e, 0.760 - e], [0.90, 0.760 - e], [0.90, 1.33 + e], [0.500 - e, 1.33 + e], [0.545 - e, 1.00]];
+  zone(1, { face: feu(0), cote: flanc }, M.FEU, ROUGE);
+  // Peu de découpes : le break est le plus long, il tient ainsi le budget de la voiture du joueur.
+  jointFace(o, 1, [[0.512, 1.27], [0.555, 0.90], [0.540, 0.700], [0.520, 0.650]], 0.007, joint);
+  zone(1, { face: [[-0.1, 0.520], [1.0, 0.520], [1.0, 0.632], [-0.1, 0.632]], cote: [[-0.1, 0.51], [0.30, 0.51], [0.325, 0.530], [0.325, 0.612], [0.295, 0.640], [-0.1, 0.64]] }, M.PLASTIQUE, GRAIN);
+  cr.plaque(1, 0.768, 0.26, 0.055, P.PC_AR);
+}
+
+/** Découvrable : feux couchés sous une malle longue et haute. */
+function arriereDecouvrable(o: Outils) {
+  const { zone, cr } = o, caisse = o.ca.couleur, joint = new THREE.Color(caisse).multiplyScalar(0.26).getHex(), GRAIN = 0x24272c;
+  const fuite: Pt[] = [[-0.1, 0.70], [0.14, 0.72], [0.34, 0.79], [0.46, 0.86], [0.38, 0.885], [0.18, 0.905], [-0.1, 0.905]];
+  const feu = (e: number): Pt[] => [[0.455 - e, 0.760 - e], [0.90, 0.715 - e], [0.90, 0.915 + e], [0.560, 0.905 + e], [0.455 - e, 0.850]];
+  zone(1, { face: feu(0.007), cote: fuite }, M.LAQUE, 0x1c0709);
+  zone(1, { face: feu(0), cote: fuite }, M.FEU, ROUGE);
+  zone(1, { face: [[0.500, 0.775], [0.620, 0.765], [0.620, 0.850], [0.500, 0.840]], cote: fuite }, M.CHROME, 0xe3d3d3);
+  zone(1, { face: [[0.640, 0.765], [0.740, 0.760], [0.740, 0.840], [0.640, 0.845]], cote: fuite }, M.CLIGNO, 0xb4442c);
+  zone(1, { face: [[-0.1, 0.660], [0.300, 0.660], [0.345, 0.700], [0.370, 0.820], [-0.1, 0.820]] }, M.PEINTURE, new THREE.Color(caisse).multiplyScalar(0.62).getHex());
+  zone(1, { face: [[-0.1, 0.905], [0.17, 0.905], [0.17, 0.928], [-0.1, 0.928]] }, M.FEU, ROUGE);
+  jointFace(o, 1, [[0.440, 0.90], [0.430, 0.750], [0.420, 0.640]], 0.007, joint); jointFace(o, 1, [[0, 0.636], [0.42, 0.640]], 0.007, joint);
+  zone(1, { face: [[-0.1, 0.500], [1.0, 0.500], [1.0, 0.610], [-0.1, 0.610]], cote: [[-0.1, 0.49], [0.30, 0.49], [0.325, 0.510], [0.325, 0.590], [0.295, 0.620], [-0.1, 0.62]] }, M.PLASTIQUE, GRAIN);
+  cr.plaque(1, 0.740, 0.26, 0.055, P.PC_AR);
+  zone(1, { face: [[-0.1, 0.34], [0.09, 0.34], [0.09, 0.39], [-0.1, 0.39]] }, M.FEU, 0xb5141c);
+  zone(1, { face: [[-0.1, 0.02], [0.80, 0.02], [0.80, 0.180], [0.40, 0.200], [0.28, 0.235], [-0.1, 0.240]], cote: [[-0.1, 0], [0.32, 0], [0.32, 0.25], [-0.1, 0.25]] }, M.PLASTIQUE, NOIR);
+}
+
+function visageGriffe2(o: Outils) {
+      const { zone, flanc, cr } = o, caisse = o.ca.couleur, joint = new THREE.Color(caisse).multiplyScalar(0.26).getHex(), GRAIN = 0x24272c;
+      const sig = o.ca.m.signature, rc = sig === "griffe2rc", sport = rc || o.ca.m.id === "s16", cc = sig === "griffe2cc", sw = sig === "griffe2sw", cinq = sig === "griffe2" || sw;
+      // Entrée de gamme : bas des boucliers en plastique brut, ni antibrouillards ni chromes.
+      const brut = /^griffe2_(11|14|14d|20d|sw14|sw20d)$/.test(o.ca.m.id);
+      const ovale = (x: number, y: number, rx: number, ry: number, n = 20): Pt[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry] as Pt; });
+      // Optique : pointe basse près de la calandre, dos bombé qui remonte sur l'aile ; verre lisse, deux projecteurs ronds.
+      const cote: Pt[] = [[-0.1, 0.54], [0.20, 0.566], [0.30, 0.612], [0.365, 0.690], [0.345, 0.742], [-0.1, 0.742]];
+      const oeil = (e: number): Pt[] => [[0.375 - e, 0.580 - e * 0.5], [0.55, 0.578 - e], [0.70, 0.582 - e], [0.80, 0.600 - e], [0.90, 0.630], [0.90, 0.738 + e], [0.76, 0.735 + e], [0.67, 0.716 + e], [0.56, 0.676 + e], [0.45, 0.622 + e]];
+      zone(-1, { face: oeil(0.006), cote }, M.LAQUE, NOIR);
+      zone(-1, { face: oeil(0), cote }, sport || cc ? M.CHROME : M.PHARE, 0xb4bcc6);
+      for (const [x, y, rx, ry] of [[0.692, 0.651, 0.069, 0.055], [0.546, 0.615, 0.044, 0.030]] as const) {
+        zone(-1, { face: ovale(x, y, rx, ry), cote }, M.PHARE, 0x6f7884);
+        zone(-1, { face: ovale(x, y, rx * 0.80, ry * 0.80), cote }, M.PHARE, 0xd3dbe5);
+        zone(-1, { face: ovale(x, y, rx * 0.34, ry * 0.34, 12), cote }, M.PHARE, BLANC);
+      }
+      zone(-1, { face: [[0.780, 0.622], [0.90, 0.640], [0.90, 0.700], [0.790, 0.696]], cote }, M.CLIGNO, 0xdcb48c);
+      // Fente de calandre au bord du capot, lèvre peinte dessous.
+      zone(-1, { face: [[-0.1, 0.586], [0.30, 0.590], [0.372, 0.600], [0.30, 0.616], [-0.1, 0.622]] }, M.PLASTIQUE, NOIR);
+      // Jonc noir du bouclier, d'une arche à l'autre.
+      zone(-1, { face: [[-0.1, 0.462], [1.0, 0.462], [1.0, 0.566], [-0.1, 0.566]], cote: [[-0.1, 0.45], [0.30, 0.45], [0.318, 0.470], [0.318, 0.545], [0.30, 0.572], [-0.1, 0.575]] }, M.PLASTIQUE, GRAIN);
+      if (brut) zone(-1, { face: [[-0.1, 0.02], [1.0, 0.02], [1.0, 0.40], [-0.1, 0.40]], cote: [[-0.1, 0], [0.34, 0], [0.34, 0.40], [-0.1, 0.40]] }, M.PLASTIQUE, GRAIN);
+      // Bouche en sourire à lames, antibrouillards ovales dans les coins, lame noire sous la lèvre peinte.
+      zone(-1, { face: [[-0.1, 0.262], [0.30, 0.266], [0.42, 0.290], [0.52, 0.338], [0.585, 0.392], [0.605, 0.446], [-0.1, 0.446]] }, M.PLASTIQUE, NOIR);
+      for (const [y, x] of (sw ? [[0.320, 0.44], [0.390, 0.56]] : [[0.300, 0.40], [0.330, 0.48], [0.360, 0.52], [0.390, 0.56], [0.420, 0.57]]) as [number, number][]) filetFace(o, -1, [[0, y], [x, y + 0.003]], 0.007, 0x4b5059);
+      // La 177 ch ouvre grand sa bouche, d'un coin à l'autre.
+      if (rc) zone(-1, { face: [[-0.1, 0.19], [0.52, 0.20], [0.70, 0.30], [0.62, 0.45], [-0.1, 0.45]] }, M.PLASTIQUE, 0x08090b);
+      const coin: Pt[] = [[-0.1, 0.25], [0.40, 0.25], [0.40, 0.45], [-0.1, 0.45]];
+      if (sport || cc) {
+        zone(-1, { face: ovale(0.700, 0.362, 0.058, 0.056), cote: coin }, M.PLASTIQUE, NOIR);
+        zone(-1, { face: ovale(0.700, 0.362, 0.049, 0.048), cote: coin }, M.CHROME, 0x98a1ac);
+        zone(-1, { face: ovale(0.700, 0.362, 0.031, 0.031), cote: coin }, M.PHARE, 0xdfe5ec);
+      }
+      zone(-1, { face: [[-0.1, 0.02], [0.64, 0.02], [0.62, 0.196], [-0.1, 0.186]], cote: [[-0.1, 0], [0.30, 0], [0.30, 0.2], [-0.1, 0.2]] }, M.PLASTIQUE, NOIR);
+      cr.plaque(-1, 0.300, 0.26, 0.055, P.PC_AV);
+      // Flanc : baguette noire montante, joint de bas de caisse, dessous noir, poignée ovale.
+      if (!sw) flanc(-1, [[1.13, 0.496], [1.145, 0.478], [2.70, 0.538], [2.765, 0.556], [2.765, 0.576], [2.70, 0.584], [1.145, 0.524]], M.PLASTIQUE, GRAIN);
+      if (!sw) filetFlanc(o, [[1.06, 0.330], [cinq ? 2.98 : 2.40, 0.330]], 0.006, joint);
+      if (!sw) flanc(-1, [[1.00, 0.02], [2.84, 0.02], [2.84, 0.182], [1.00, 0.192]], M.PLASTIQUE, NOIR);
+      for (const d of cinq ? [1.90, 2.80] : [2.235]) {
+        flanc(-1, ovale(d, 0.772, 0.066, 0.045), M.PEINTURE, new THREE.Color(caisse).multiplyScalar(0.42).getHex());
+        flanc(-1, [[d - 0.063, 0.782], [d - 0.045, 0.766], [d + 0.045, 0.766], [d + 0.063, 0.782], [d + 0.040, 0.806], [d, 0.817], [d - 0.040, 0.806]], M.PEINTURE, caisse);
+      }
+      if (sport) flanc(-1, ovale(2.345, 0.716, 0.010, 0.010, 10), M.ALU, 0xb9c0c8);
+      if (sw) arriereBreak(o); else if (cc) arriereDecouvrable(o); else arriereHayon(o);
+}
+
+/** Petite 2.0 16S et ses sœurs : grands yeux en amande, jonc noir aux boucliers, custode arrondie. Cotes : photo de côté, œil à 1,5 m et à 7 m. */
+const GRIFFE2 = {
+  pli: 0, sansAntenne: true, sansPoignee: true, retro: [1.05, 0.20], bouclier: [[0.500, 0.500], [0.550, 0.640]], basPorte: 0.335,
+  ouvertures: [1.05, 2.44, 2.44],
+  profil: [[0, 0.572], [0.05, 0.612, 0.03], [0.13, 0.672, 0.05], [0.26, 0.748, 0.09], [0.50, 0.834, 0.14], [0.76, 0.898, 0.14], [1.00, 0.950, 0.03], [1.54, 1.270, 0.10], [1.76, 1.372, 0.10], [2.04, 1.420, 0.18], [2.45, 1.430, 0.25], [2.98, 1.406, 0.15], [3.19, 1.375, 0.03], [3.36, 1.142, 0.08], [3.55, 1.004, 0.06], [3.71, 0.952, 0.04], [3.785, 0.850, 0.04], [3.82, 0.70, 0.03], [3.84, 0.58]],
+  ceinture: [[0, 0.47], [0.06, 0.585, 0.04], [0.20, 0.690, 0.10], [0.45, 0.788, 0.16], [0.80, 0.846, 0.2], [1.12, 0.866, 0.2], [2.40, 0.934, 0.3], [2.90, 0.968, 0.2], [3.30, 0.975, 0.18], [3.62, 0.940, 0.1], [3.77, 0.860, 0.04], [3.84, 0.64]],
+  caractere: [[0, 0.50], [0.73, 0.640, 0.4], [1.90, 0.680, 0.5], [3.17, 0.740, 0.4], [3.84, 0.60]],
+  creux: [[1.75, 0.42, 0.75, 0.13, 0.012]],
+  vitres: [[1.17, 0.886], [1.40, 1.050], [1.79, 1.300], [2.00, 1.334], [2.36, 1.344], [2.80, 1.332], [2.92, 1.304], [2.965, 1.250], [2.958, 1.160], [2.905, 1.066], [2.80, 1.004], [2.68, 0.978], [2.40, 0.956]],
+  montants: [[2.455, 2.400, 0.030]],
+  lunette: { face: [[-0.1, 1.000], [0.590, 1.002], [0.640, 1.030], [0.600, 1.160], [0.550, 1.350], [-0.1, 1.362]] },
+  visage: visageGriffe2,
+  // Sortie d'échappement ronde à gauche, sans aileron : le hayon file d'un trait.
+  pieces: (o: Outils) => { tube(o, 0.50, 0.215, 0.034, 0.028, [-1]); },
+} satisfies Portrait;
+
+/** Cinq portes : même caisse, montant central avancé et seconde porte. */
+const CINQ = { ouvertures: [1.05, 2.12, 3.02], montants: [[2.10, 2.12, 0.035], [3.01, 2.97, 0.030]] } satisfies Partial<Portrait>;
+
+/** Break : même avant, pavillon prolongé jusqu'à un hayon presque droit, 19 cm de plus et barres de toit. */
+const GRIFFE2_BREAK: Portrait = {
+  ...GRIFFE2, ...CINQ, retro: [1.05, 0.20],
+  profil: [...GRIFFE2.profil.slice(0, 10), [2.45, 1.440, 0.25], [3.10, 1.430, 0.3], [3.55, 1.395, 0.2], [3.66, 1.350, 0.03], [3.88, 1.050, 0.08], [3.98, 0.950, 0.06], [4.005, 0.800, 0.04], [4.015, 0.70, 0.03], [4.028, 0.58]],
+  ceinture: [...GRIFFE2.ceinture.slice(0, 8), [2.90, 0.968, 0.2], [3.45, 0.985, 0.2], [3.82, 0.950, 0.1], [3.96, 0.860, 0.04], [4.028, 0.64]],
+  caractere: [[0, 0.50], [0.73, 0.640, 0.4], [1.90, 0.680, 0.5], [3.35, 0.740, 0.4], [4.028, 0.60]],
+  vitres: [[1.17, 0.886], [1.40, 1.050], [1.79, 1.300], [2.00, 1.338], [2.36, 1.350], [3.00, 1.346], [3.35, 1.318], [3.56, 1.250], [3.66, 1.100], [3.60, 1.030], [3.40, 1.005], [2.40, 0.956]],
+  montants: [[2.10, 2.12, 0.035], [3.02, 3.03, 0.032]],
+  lunette: { face: [[-0.1, 0.980], [0.470, 0.982], [0.500, 1.020], [0.470, 1.250], [0.440, 1.330], [-0.1, 1.340]] },
+  pieces: (o: Outils) => {
+    tube(o, 0.50, 0.215, 0.034, 0.028, [-1]);
+    barresToit(o, 1.85, 3.45);
+    o.visiere(3.56, 3.74, -0.030, 0.026, -0.03, M.PEINTURE, o.ca.couleur);
+  },
+};
+
+/** Découvrable, toit replié : pare-brise couché, habitacle ouvert, malle longue et haute. */
+const GRIFFE2_DECOUVRABLE: Portrait = {
+  ...GRIFFE2,
+  profil: [...GRIFFE2.profil.slice(0, 7), [1.54, 1.245, 0.10], [1.80, 1.345, 0.03], [1.88, 1.340, 0.01], [1.93, 0.930, 0.01], [2.70, 0.940, 0.1], [2.82, 1.010, 0.08], [3.10, 1.045, 0.2], [3.52, 1.020, 0.15], [3.72, 0.960, 0.06], [3.80, 0.840, 0.04], [3.825, 0.70, 0.03], [3.84, 0.58]],
+  ceinture: [[0, 0.47], [0.06, 0.585, 0.04], [0.20, 0.690, 0.10], [0.45, 0.788, 0.16], [0.80, 0.846, 0.2], [1.12, 0.866, 0.2], [2.40, 0.900, 0.3], [2.90, 0.975, 0.2], [3.45, 0.975, 0.18], [3.70, 0.925, 0.1], [3.79, 0.850, 0.04], [3.84, 0.64]],
+  vitres: undefined, montants: undefined, lunette: undefined, ouvertures: [1.05, 2.56, 2.56],
+  pieces: (o: Outils) => {
+    tube(o, 0.50, 0.215, 0.038, 0.028, [-1]);
+    o.visiere(3.62, 3.76, 0.030, 0.022, -0.12, M.PEINTURE, o.ca.couleur);
+    // Deux petites places derrière : dossiers et appuie-tête posés sous la ceinture.
+    const { so, c, t } = o.ca, y = t.ceintAr - 0.07;
+    for (const x of [-0.27, 0.27]) {
+      so.geo(new THREE.SphereGeometry(1, 14, 10), M.PLASTIQUE, 0x26282d, new THREE.Matrix4().makeScale(0.17, 0.12, 0.07).setPosition(x, y, c.zAv + 2.62));
+      so.geo(new THREE.SphereGeometry(1, 10, 8), M.PLASTIQUE, 0x1c1d21, new THREE.Matrix4().makeScale(0.08, 0.06, 0.05).setPosition(x, y + 0.14, c.zAv + 2.66));
+    }
+  },
+};
+
+/** La 177 ch : bouche ouverte, double sortie et becquet de toit. */
+const GRIFFE2_RC: Portrait = {
+  ...GRIFFE2,
+  pieces: (o: Outils) => { tube(o, 0.50, 0.215, 0.040, 0.030, [-1, 1]); o.visiere(3.12, 3.36, -0.030, 0.028, -0.01, M.PEINTURE, o.ca.couleur); },
+};
+
+/** Deux barres de toit longitudinales, sur leurs pieds. */
+function barresToit(o: Outils, d0: number, d1: number) {
+  const { so, c, carene } = o.ca, p = new THREE.Vector3();
+  for (const x of [-0.50, 0.50]) {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 8; i++) { const z = c.zAv + d0 + ((d1 - d0) * i) / 8; carene.surDessus(z, Math.abs(x), p); pts.push(new THREE.Vector3(x, p.y + (i === 0 || i === 8 ? -0.005 : 0.045), z)); }
+    so.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.016, 6), M.PLASTIQUE, 0x1a1c20);
+  }
+}
 
 export const COMPACTES: Record<string, Portrait> = {
   tarn32: {
@@ -70,71 +239,12 @@ export const COMPACTES: Record<string, Portrait> = {
     },
   },
   // Petite 2.0 16S : grands yeux en amande, jonc noir aux boucliers, custode arrondie. Cotes : photo de côté, œil à 1,5 m et à 7 m.
-  s16: {
-    pli: 0, sansAntenne: true, sansPoignee: true, retro: [1.05, 0.20], bouclier: [[0.500, 0.500], [0.550, 0.640]], basPorte: 0.335,
-    ouvertures: [1.05, 2.44, 2.44],
-    profil: [[0, 0.572], [0.05, 0.612, 0.03], [0.13, 0.672, 0.05], [0.26, 0.748, 0.09], [0.50, 0.834, 0.14], [0.76, 0.898, 0.14], [1.00, 0.950, 0.03], [1.54, 1.270, 0.10], [1.76, 1.372, 0.10], [2.04, 1.420, 0.18], [2.45, 1.430, 0.25], [2.98, 1.406, 0.15], [3.19, 1.375, 0.03], [3.36, 1.142, 0.08], [3.55, 1.004, 0.06], [3.71, 0.952, 0.04], [3.785, 0.850, 0.04], [3.82, 0.70, 0.03], [3.84, 0.58]],
-    ceinture: [[0, 0.47], [0.06, 0.585, 0.04], [0.20, 0.690, 0.10], [0.45, 0.788, 0.16], [0.80, 0.846, 0.2], [1.12, 0.866, 0.2], [2.40, 0.934, 0.3], [2.90, 0.968, 0.2], [3.30, 0.975, 0.18], [3.62, 0.940, 0.1], [3.77, 0.860, 0.04], [3.84, 0.64]],
-    caractere: [[0, 0.50], [0.73, 0.640, 0.4], [1.90, 0.680, 0.5], [3.17, 0.740, 0.4], [3.84, 0.60]],
-    creux: [[1.75, 0.42, 0.75, 0.13, 0.012]],
-    vitres: [[1.17, 0.886], [1.40, 1.050], [1.79, 1.300], [2.00, 1.334], [2.36, 1.344], [2.80, 1.332], [2.92, 1.304], [2.965, 1.250], [2.958, 1.160], [2.905, 1.066], [2.80, 1.004], [2.68, 0.978], [2.40, 0.956]],
-    montants: [[2.455, 2.400, 0.030]],
-    lunette: { face: [[-0.1, 1.000], [0.590, 1.002], [0.640, 1.030], [0.600, 1.160], [0.550, 1.350], [-0.1, 1.362]] },
-    visage: (o) => {
-      const { zone, flanc, cr } = o, caisse = o.ca.couleur, joint = new THREE.Color(caisse).multiplyScalar(0.26).getHex(), GRAIN = 0x24272c;
-      const ovale = (x: number, y: number, rx: number, ry: number, n = 20): Pt[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry] as Pt; });
-      // Optique : pointe basse près de la calandre, dos bombé qui remonte sur l'aile ; verre lisse, deux projecteurs ronds.
-      const cote: Pt[] = [[-0.1, 0.54], [0.20, 0.566], [0.30, 0.612], [0.365, 0.690], [0.345, 0.742], [-0.1, 0.742]];
-      const oeil = (e: number): Pt[] => [[0.375 - e, 0.580 - e * 0.5], [0.55, 0.578 - e], [0.70, 0.582 - e], [0.80, 0.600 - e], [0.90, 0.630], [0.90, 0.738 + e], [0.76, 0.735 + e], [0.67, 0.716 + e], [0.56, 0.676 + e], [0.45, 0.622 + e]];
-      zone(-1, { face: oeil(0.006), cote }, M.LAQUE, NOIR);
-      zone(-1, { face: oeil(0), cote }, M.CHROME, 0xb4bcc6);
-      for (const [x, y, rx, ry] of [[0.692, 0.651, 0.069, 0.055], [0.546, 0.615, 0.044, 0.030]] as const) {
-        zone(-1, { face: ovale(x, y, rx, ry), cote }, M.PHARE, 0x6f7884);
-        zone(-1, { face: ovale(x, y, rx * 0.80, ry * 0.80), cote }, M.PHARE, 0xd3dbe5);
-        zone(-1, { face: ovale(x, y, rx * 0.34, ry * 0.34, 12), cote }, M.PHARE, BLANC);
-      }
-      zone(-1, { face: [[0.780, 0.622], [0.90, 0.640], [0.90, 0.700], [0.790, 0.696]], cote }, M.CLIGNO, 0xdcb48c);
-      // Fente de calandre au bord du capot, lèvre peinte dessous.
-      zone(-1, { face: [[-0.1, 0.586], [0.30, 0.590], [0.372, 0.600], [0.30, 0.616], [-0.1, 0.622]] }, M.PLASTIQUE, NOIR);
-      // Jonc noir du bouclier, d'une arche à l'autre.
-      zone(-1, { face: [[-0.1, 0.462], [1.0, 0.462], [1.0, 0.566], [-0.1, 0.566]], cote: [[-0.1, 0.45], [0.30, 0.45], [0.318, 0.470], [0.318, 0.545], [0.30, 0.572], [-0.1, 0.575]] }, M.PLASTIQUE, GRAIN);
-      // Bouche en sourire à lames, antibrouillards ovales dans les coins, lame noire sous la lèvre peinte.
-      zone(-1, { face: [[-0.1, 0.262], [0.30, 0.266], [0.42, 0.290], [0.52, 0.338], [0.585, 0.392], [0.605, 0.446], [-0.1, 0.446]] }, M.PLASTIQUE, NOIR);
-      for (const [y, x] of [[0.300, 0.40], [0.330, 0.48], [0.360, 0.52], [0.390, 0.56], [0.420, 0.57]] as const) filetFace(o, -1, [[0, y], [x, y + 0.003]], 0.007, 0x4b5059);
-      const coin: Pt[] = [[-0.1, 0.25], [0.40, 0.25], [0.40, 0.45], [-0.1, 0.45]];
-      zone(-1, { face: ovale(0.700, 0.362, 0.058, 0.056), cote: coin }, M.PLASTIQUE, NOIR);
-      zone(-1, { face: ovale(0.700, 0.362, 0.049, 0.048), cote: coin }, M.CHROME, 0x98a1ac);
-      zone(-1, { face: ovale(0.700, 0.362, 0.031, 0.031), cote: coin }, M.PHARE, 0xdfe5ec);
-      zone(-1, { face: [[-0.1, 0.02], [0.64, 0.02], [0.62, 0.196], [-0.1, 0.186]], cote: [[-0.1, 0], [0.30, 0], [0.30, 0.2], [-0.1, 0.2]] }, M.PLASTIQUE, NOIR);
-      cr.plaque(-1, 0.300, 0.26, 0.055, P.PC_AV);
-      // Flanc : baguette noire montante, joint de bas de caisse, dessous noir, poignée ovale.
-      flanc(-1, [[1.13, 0.496], [1.145, 0.478], [2.70, 0.538], [2.765, 0.556], [2.765, 0.576], [2.70, 0.584], [1.145, 0.524]], M.PLASTIQUE, GRAIN);
-      filetFlanc(o, [[1.06, 0.330], [2.40, 0.330]], 0.006, joint);
-      flanc(-1, [[1.00, 0.02], [2.84, 0.02], [2.84, 0.182], [1.00, 0.192]], M.PLASTIQUE, NOIR);
-      flanc(-1, ovale(2.235, 0.772, 0.066, 0.045), M.PEINTURE, new THREE.Color(caisse).multiplyScalar(0.42).getHex());
-      flanc(-1, [[2.172, 0.782], [2.190, 0.766], [2.280, 0.766], [2.298, 0.782], [2.275, 0.806], [2.235, 0.817], [2.195, 0.806]], M.PEINTURE, caisse);
-      flanc(-1, ovale(2.345, 0.716, 0.010, 0.010, 10), M.ALU, 0xb9c0c8);
-      // Feu en amande : gros bout côté hayon, pointe haute qui file sur l'aile, coin clair en bas.
-      const fuite: Pt[] = [[-0.1, 0.726], [0.10, 0.744], [0.28, 0.788], [0.44, 0.852], [0.515, 0.898], [0.490, 0.920], [0.42, 0.930], [0.27, 0.926], [-0.1, 0.930]];
-      const feu = (e: number): Pt[] => [[0.560 - e, 0.742 - e], [0.90, 0.750 - e], [0.90, 0.940 + e], [0.690, 0.930 + e], [0.630, 0.898 + e], [0.588 - e, 0.848], [0.560 - e, 0.790]];
-      zone(1, { face: feu(0.007), cote: fuite }, M.LAQUE, 0x1c0709);
-      zone(1, { face: feu(0), cote: fuite }, M.FEU, ROUGE);
-      zone(1, { face: ovale(0.690, 0.862, 0.060, 0.044), cote: fuite }, M.FEU, 0xe02a30);
-      zone(1, { face: [[0.566, 0.748], [0.640, 0.751], [0.640, 0.792], [0.606, 0.792], [0.606, 0.776], [0.566, 0.776]], cote: fuite }, M.CHROME, 0xe3d3d3);
-      zone(1, { face: [[0.650, 0.755], [0.740, 0.758], [0.740, 0.792], [0.650, 0.792]], cote: fuite }, M.CLIGNO, 0xb4442c);
-      // Hayon : troisième feu, poignée en lame, creux de plaque, joints.
-      zone(1, { face: [[-0.1, 1.372], [0.13, 1.372], [0.13, 1.390], [-0.1, 1.390]] }, M.FEU, ROUGE);
-      zone(1, { face: [[-0.1, 0.700], [0.300, 0.700], [0.345, 0.745], [0.370, 0.842], [-0.1, 0.842]] }, M.PEINTURE, new THREE.Color(caisse).multiplyScalar(0.62).getHex());
-      zone(1, { face: [[-0.1, 0.836], [0.360, 0.836], [0.372, 0.846], [0.340, 0.856], [-0.1, 0.862]] }, M.PEINTURE, new THREE.Color(caisse).lerp(new THREE.Color(0xffffff), 0.18).getHex());
-      jointFace(o, 1, [[0.612, 1.004], [0.575, 0.850], [0.540, 0.700], [0.520, 0.650]], 0.007, joint); jointFace(o, 1, [[0, 0.648], [0.52, 0.650]], 0.007, joint);
-      zone(1, { face: [[-0.1, 0.520], [1.0, 0.520], [1.0, 0.632], [-0.1, 0.632]], cote: [[-0.1, 0.51], [0.30, 0.51], [0.325, 0.530], [0.325, 0.612], [0.295, 0.640], [-0.1, 0.64]] }, M.PLASTIQUE, GRAIN);
-      cr.plaque(1, 0.768, 0.26, 0.055, P.PC_AR);
-      zone(1, { face: ovale(0, 0.372, 0.088, 0.034) }, M.FEU, 0xb5141c);
-      zone(1, { face: [[-0.1, 0.02], [0.80, 0.02], [0.80, 0.180], [0.40, 0.200], [0.28, 0.235], [-0.1, 0.240]], cote: [[-0.1, 0], [0.32, 0], [0.32, 0.25], [-0.1, 0.25]] }, M.PLASTIQUE, NOIR);
-    },
-    // Sortie d'échappement ronde à gauche, sans aileron : le hayon file d'un trait.
-    pieces: (o) => { tube(o, 0.50, 0.215, 0.034, 0.028, [-1]); },
-  },
+  s16: GRIFFE2,
+  griffe2t: GRIFFE2,
+  griffe2: { ...GRIFFE2, ...CINQ },
+  griffe2rc: GRIFFE2_RC,
+  griffe2sw: GRIFFE2_BREAK,
+  griffe2cc: GRIFFE2_DECOUVRABLE,
   gti7: {
     ...TARN7,
     pli: 0.014, sansPoignee: true, basPorte: 0.275,

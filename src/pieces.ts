@@ -18,7 +18,7 @@ export interface LignePiece { nom: string; cout: number; piece: number; main: nu
 
 /** Écarts connus entre constructeurs : pièces bon marché ou, à l'inverse, faites à la demande. 1 pour les autres. */
 const INDICES: Record<string, number> = {
-  Dumbrava: 0.75, Fornace: 0.9, Cévenole: 0.95, Rochevert: 1.05, Arnfeld: 1.15, Brennwald: 1.15, Markstein: 1.15, Pfalzer: 1.3, Solvang: 1.2, Vintersund: 1.1,
+  Dumbrava: 0.75, Fornace: 0.9, Cévenole: 0.95, Rochevert: 1.05, Arnfeld: 1.15, Brennwald: 1.15, Markstein: 1.15, Pfalzer: 1.3, Solvang: 1.2, Vintersund: 1.1, Sumavia: 1.0, Bixiao: 1.0, Muyun: 0.95, Haneul: 1.1, Karam: 1.05,
   Fioravalle: 1.35, Leonazzi: 1.35, Montaldi: 1.2, Baronval: 1.4, Rovinska: 1.4, Ashdown: 1.25, Larkmoor: 1.15, Domenara: 1.25, Adrasto: 1.2, Karwendel: 1.1,
 };
 /** `annee` : millésime du modèle, 0 si inconnu. */
@@ -62,26 +62,26 @@ function elementsVoiture(d: EtatDegats, b: Bareme): Element[] {
   if (roues.length) l.push(["roues", roues.reduce((s, r) => s + 330 * Math.min(1, 0.35 + r), 0), 0.4 * roues.length]);
   if (trains.length) l.push(["trains roulants", trains.reduce((s, r) => s + 850 * r, 0), 2.5 * trains.length]);
   if (Math.abs(d.tirage) > 0.05) l.push(["direction", 480 * Math.min(1, Math.abs(d.tirage)), 1.5]);
-  if (d.moteurCasse) l.push(["moteur", 4000, 16]); if (d.aileronPerdu) l.push(["aileron", 260, 0.8, 1]);
+  if (d.moteurCasse) l.push(d.noye ? [b.electrique ? "batterie et électronique noyées" : "moteur et électronique noyés", 1900, 18] : ["moteur", 4000, 16]); if (d.aileronPerdu) l.push(["aileron", 260, 0.8, 1]);
   // Dégâts notés sans endroit : redressage et peinture au prorata.
   const vague = d.total - av - ar - d.gauche - d.droite; if (vague >= 0.03) l.push(["carrosserie", 3800 * vague, 24 * vague, Math.ceil(6 * vague)]);
   return l;
 }
-function elementsMoto(d: EtatDegats): Element[] {
+function elementsMoto(d: EtatDegats, electrique: boolean): Element[] {
   const l: Element[] = [], { avant: av, arriere: ar } = d, flanc = Math.max(d.gauche, d.droite);
   if (av >= REMPLACE) l.push(["carénage avant et compteur", 780, 2, 1]); if (av > 0.2) l.push(["fourche", 1300, 4]); if (av > 0.45) l.push(["contrôle du cadre", 500, 5]);
   if (d.phareCasse || d.feuxCasses & 3) l.push(["phare", 480, 0.6]); if (d.feuxCasses & 12) l.push(["feu arrière", 140, 0.4]);
   if (flanc >= RAYURE) l.push(["leviers, pédale et rétroviseur", 230, 1]); if (flanc >= REMPLACE) l.push(["flancs et réservoir", 850, 2.5, 2]); if (flanc > 0.25) l.push(["échappement", 650, 1]);
   if (ar >= REMPLACE) l.push(["coque arrière", 380, 1.2, 1]);
   const roues = d.roues.filter((r) => r > 0.05); if (roues.length) l.push(["roues", roues.reduce((s, r) => s + 620 * Math.min(1, 0.35 + r), 0), roues.length]);
-  if (Math.abs(d.tirage) > 0.05) l.push(["direction", 260 * Math.min(1, Math.abs(d.tirage)), 1.2]); if (d.moteurCasse) l.push(["moteur", 2200, 10]); if (d.aileronPerdu) l.push(["aileron", 160, 0.4]);
+  if (Math.abs(d.tirage) > 0.05) l.push(["direction", 260 * Math.min(1, Math.abs(d.tirage)), 1.2]); if (d.moteurCasse) l.push(d.noye ? [electrique ? "batterie et électronique noyées" : "moteur et électronique noyés", 750, 9] : ["moteur", 2200, 10]); if (d.aileronPerdu) l.push(["aileron", 160, 0.4]);
   const vague = d.total - av - ar - d.gauche - d.droite; if (vague >= 0.03) l.push(["carrosserie", 2600 * vague, 8 * vague, Math.ceil(3 * vague)]);
   return l;
 }
 const dizaine = (x: number) => Math.round(x / 10) * 10;
 /** Devis complet, pièce par pièce. */
 export function chiffrer(d: EtatDegats, b: Bareme): LignePiece[] {
-  const taux = tauxHoraire(b), l = b.genre === "moto" ? elementsMoto(d) : elementsVoiture(d, b);
+  const taux = tauxHoraire(b), l = b.genre === "moto" ? elementsMoto(d, b.electrique) : elementsVoiture(d, b);
   // Le moindre creux se redresse : un véhicule marqué sort toujours de l'atelier sans une bosse.
   if (!l.length && d.total > 0) l.push(["débosselage", 0, 1]);
   return l.map(([nom, base, heures, peints = 0]) => {

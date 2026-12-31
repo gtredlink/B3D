@@ -1,3 +1,4 @@
+import { limiteRelevee } from "../src/carte/limites.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JOURNEE } from "../src/assurance.ts";
@@ -78,4 +79,19 @@ test("boîtier d'alerte : proposé une fois au premier contrôle croisé, une fo
   const p = permisNeuf(); assert.equal(proposerBoitier(p, "proposeVue", 10), false, "compte trop bas : l'offre attend"); assert.ok(proposerBoitier(p, "proposeVue", 500)); assert.ok(!proposerBoitier(p, "proposeVue", 500));
   const relu = lirePermis(JSON.parse(JSON.stringify(p))); assert.ok(!proposerBoitier(relu, "proposeVue", 500)); assert.ok(proposerBoitier(relu, "proposePv", 500)); assert.ok(!proposerBoitier(relu, "proposePv", 500));
   assert.ok(!proposerBoitier({ ...permisNeuf(), boitier: true, abonne: true }, "proposePv", 500)); assert.equal(prixBoitier({ ...permisNeuf(), boitier: true }), BOITIER.abonnement);
+});
+
+test("contrôle posté après une baisse de limite : on n'est jugé que sur la limite de l'endroit où l'on roulait", () => {
+  // 80 jusqu'à 90 m de la voiture, 50 ensuite ; le conducteur ralentit au panneau.
+  const limite = (p: Poste) => (p.s < -90 ? 80 : 50), essai = (vite: number, lent: number) => {
+    const p = new Patrouille(() => 0.5); p.poser(poste); const j = { x: 2, z: 300, y: 0, vitesse: 0 };
+    for (let i = 0; i < 3000 && j.z > -20 && p.etat === "poste"; i++) { j.vitesse = (j.z > 92 ? vite : lent) / 3.6; j.z -= j.vitesse * 0.02; p.pas(0.02, j, limite, () => null); }
+    return p;
+  };
+  assert.equal(essai(77, 45).etat, "poste", "77 sous 80 puis 45 sous 50 : rien à dire");
+  const pris = essai(77, 72); assert.notEqual(pris.etat, "poste"); assert.equal(pris.limite, 50);
+});
+test("limite relevée : soixante mètres pour ralentir après un panneau, rien au sortir d'un carrefour", () => {
+  const r = { id: "essai", surface: "bitume", points: [{ s: 0 }, { s: 1000 }], hameaux: [{ s0: 400, s1: 600 }] } as unknown as Parameters<typeof limiteRelevee>[0], haut = limiteRelevee(r, 300, false, 1)!;
+  assert.ok(haut > 50); assert.equal(limiteRelevee(r, 440, false, 1), haut); assert.equal(limiteRelevee(r, 470, false, 1), 50); assert.equal(limiteRelevee(r, 560, false, -1), haut); assert.equal(limiteRelevee(r, 30, false, 1), null);
 });

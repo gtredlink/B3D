@@ -50,7 +50,7 @@ export const RANGS = ["Nouveau venu", "Conducteur connu", "Valeur sûre", "Colle
 export const rangDe = (faits: readonly string[]): string => { const n = OBJECTIFS.filter((o) => faits.includes(o.id)).length; return RANGS[n >= OBJECTIFS.length ? 5 : Math.min(4, Math.floor((n * 5) / OBJECTIFS.length))]; };
 
 /** Ce que la partie garde. `faits` : objectifs déjà payés ; `maisons` : identifiant et prix payé. */
-export interface Carriere { faits: string[]; missions: number; maisons: { id: string; paye: number; /** Pont, fosse. */ equipe?: string[] }[]; /** Bonus ramassés. */ bonus: string[]; /** Outils portables. */ outils: string[]; /** Main-d'œuvre économisée, €. */ economie: number; /** Jours passés sur l'île, et jour du dernier prélèvement. */ jours: number; releve: number; /** Abonnements de recharge. */ abos?: Abonnement[]; /** Présent : locataire. Absent : propriétaire, ou partie d'avant le bail. */ bail?: number }
+export interface Carriere { faits: string[]; missions: number; maisons: { id: string; paye: number; /** Pont, fosse. */ equipe?: string[] }[]; /** Bonus ramassés. */ bonus: string[]; /** Outils portables. */ outils: string[]; /** Main-d'œuvre économisée, €. */ economie: number; /** Jours passés sur l'île, et jour du dernier prélèvement. */ jours: number; releve: number; /** Mètres roulés avec ses véhicules et tours de circuit bouclés. Absents : partie d'avant ce relevé. */ metres?: number; tours?: number; /** Abonnements de recharge. */ abos?: Abonnement[]; /** Présent : locataire. Absent : propriétaire, ou partie d'avant le bail. */ bail?: number }
 /** Véhicules qu'on peut garer chez soi, par sorte de logement (début de son identifiant) ; plusieurs logements s'ajoutent. */
 export const PLACES: Record<string, number> = { appart: 2, bourg: 3, neuve: 4, chalet: 4, mas: 6, villa: 8, bastide: 12, chateau: 20 };
 export const placesLogement = (id: string) => PLACES[id.split(":")[0]] ?? 2;
@@ -87,7 +87,7 @@ export function lireCarriere(x: unknown): Carriere {
   const textes = (l: unknown) => [...new Set((Array.isArray(l) ? l : []).filter((f): f is string => typeof f === "string" && f.length < 40))].slice(0, 100);
   const maisons = (Array.isArray(o.maisons) ? o.maisons : []).slice(0, 40).flatMap((m) => (m && typeof m.id === "string" && m.id.length < 60 && !vus.has(m.id) && vus.add(m.id) ? [{ id: m.id, paye: n(m.paye, 1e7), ...(textes(m.equipe).length ? { equipe: textes(m.equipe) } : {}) }] : []));
   const jours = n(o.jours, 1e6);
-  return { faits: textes(o.faits), missions: n(o.missions, 1e6), maisons, bonus: textes(o.bonus), outils: textes(o.outils), economie: n(o.economie, 1e8), jours, releve: Math.max(jours - MOIS + 1, Math.min(jours, n(o.releve, 1e6))), ...(typeof o.bail === "number" && !maisons.length ? { bail: 0 } : {}) };
+  return { faits: textes(o.faits), missions: n(o.missions, 1e6), maisons, bonus: textes(o.bonus), outils: textes(o.outils), economie: n(o.economie, 1e8), jours, releve: Math.max(jours - MOIS + 1, Math.min(jours, n(o.releve, 1e6))), ...(typeof o.bail === "number" && !maisons.length ? { bail: 0 } : {}), ...(o.metres !== undefined ? { metres: n(o.metres, 1e10) } : {}), ...(o.tours !== undefined ? { tours: n(o.tours, 1e6) } : {}) };
 }
 /** Note les objectifs qui viennent d'être atteints et les rend. */
 export function atteindre(c: Carriere, b: Bilan): Objectif[] { const l = OBJECTIFS.filter((o) => !c.faits.includes(o.id) && o.compte(b) >= o.cible); c.faits.push(...l.map((o) => o.id)); return l; }

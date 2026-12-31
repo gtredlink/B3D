@@ -22,6 +22,10 @@ export interface Temperament {
   agressivite: number;
   /** 0 : irrégulier ; 1 : très constant. */
   constance: number;
+  /** Qualité de ses trajectoires, 0 à 1 : liée au niveau, sans s'y confondre. Un rapide peut couper trop tôt, un lent être très propre. */
+  trajectoire: number;
+  /** Bonne volonté pour laisser passer : 0 défend sa place, 1 se range dès qu'il vous voit. */
+  cooperation: number;
   conduite: NiveauConduite;
   /** Usages oubliés : ne se range pas, colle, double à droite, freine tard, se rabat court. */
   bouche: boolean; colle: boolean; droite: boolean; tard: boolean; rabat: boolean;
@@ -188,9 +192,9 @@ export const DUREE_VIRGULE = 1.7;
 export const lacetVirgule = (reste: number): number => { const u = 1 - reste / DUREE_VIRGULE; return u <= 0 || u >= 1 ? 0 : Math.sin(2 * Math.PI * u ** 0.8) * (1 - u) ** 0.8 * 1.45; };
 
 /** Le rare pilote qui a vu et ne se rangera pas, appels de phares ou non. */
-export const refuse = (t: Temperament): boolean => t.bouche && t.agressivite > (t.conduite === "imprudents" ? 0.8 : 0.5);
+export const refuse = (t: Temperament): boolean => t.bouche && t.agressivite > (t.conduite === "imprudents" ? 0.8 : 0.58);
 /** Temps passé derrière quelqu'un à allure voisine avant qu'il ne laisse passer de lui-même (s). */
-export const patienceDe = (t: Temperament): number => 14 + 26 * t.agressivite;
+export const patienceDe = (t: Temperament): number => 8 + 34 * (1 - t.cooperation);
 
 /** Tire un tempérament stable : majorité de bons conducteurs, rares fautifs en réalistes. */
 export function tirerTemperament(
@@ -203,14 +207,17 @@ export function tirerTemperament(
   const q = () => alea() < galeux;
   const plage = opts.plagePart;
   const part = plage ? plage[0] + (plage[1] - plage[0]) * n : n > 0.9 ? 0.97 + 0.02 * ((n - 0.9) / 0.1) : 0.82 + 0.13 * (n / 0.9); // journée de roulage : même les moins habiles tiennent un vrai rythme
-  const agBase = conduite === "prudents" ? 0.15 + 0.2 * alea() : conduite === "realistes" ? 0.28 + 0.37 * alea() : 0.55 + 0.37 * alea();
+  const agBase = conduite === "prudents" ? 0.15 + 0.2 * alea() : conduite === "realistes" ? 0.3 + 0.35 * alea() + 0.3 * alea() : 0.6 + 0.4 * alea();
   const consBase = conduite === "prudents" ? 0.84 + 0.13 * n : conduite === "realistes" ? 0.68 + 0.24 * n : 0.48 + 0.28 * n;
   const varFrein = conduite === "prudents" && n > 0.95 ? 0 : (alea() * 2 - 1) * 0.03 * (1 - 0.5 * n);
+  // Trois traits tirés à part : deux pilotes de même niveau ne roulent, ne doublent ni ne cèdent de la même façon.
+  const trajectoire = borne(n + (alea() + alea() - 1) * 0.35, 0.1, 1), cooperation = borne((conduite === "prudents" ? 0.6 : conduite === "realistes" ? 0.25 : 0.05) + 0.6 * alea() + 0.15 * (0.5 - agBase), 0, 1);
   return {
-    niveau: n,
-    part,
+    niveau: n, trajectoire, cooperation,
+    // Un pilote mordant va chercher un peu plus de vitesse, sans jamais dépasser ce que son véhicule permet.
+    part: plage ? part : Math.min(Math.max(part, 0.98), part + 0.03 * Math.max(0, agBase - 0.3)),
     pied: 0.84 + 0.16 * lisse(0, 0.6, n),
-    distance: 1.5 - 0.95 * n,
+    distance: (1.5 - 0.95 * n) * (1.15 - 0.5 * agBase),
     freinage: varFrein,
     agressivite: borne(agBase, 0, 1),
     constance: borne(consBase, 0.3, 0.98),
@@ -280,7 +287,7 @@ export function deciderPilote(
   // 2. Drapeau bleu en course, et cession à droite en roulage libre.
   // Dans un virage ou à son entrée, on regarde la route : le rétroviseur attend la sortie.
   const occupe = virage || Math.abs(kIci) > params.seuilVirage || !!st.faute;
-  let presse = false, arriveVite = false, talonne = false, phares = false, bleu = false, procheCote = false, rivalAttaque = false;
+  let presse = false, sousPression = false, arriveVite = false, talonne = false, phares = false, bleu = false, procheCote = false, rivalAttaque = false;
   for (let q = 0; q < voisins.length; q++) {
     const a = voisins[q], dS = ecartBoucle(moi.s, a.s, L);
     const ec = dS - moi.dL - a.dL;
@@ -290,6 +297,7 @@ export function deciderPilote(
     if (mode === "course" && a.tours !== undefined && moi.tours !== undefined && a.tours > moi.tours && ec < params.distBleu) {
       bleu = true; presse = true; continue;
     }
+    if (ec > 0.5 && ec < 14 && a.v > moi.v - 1.5) sousPression = true;
     if (mode === "course" && ec > 0.5 && ec < moi.dL * 2 + 8 + moi.v * 0.45 && a.v > moi.v - 0.5) rivalAttaque = true;
     if (mode === "libre") {
       const temps = ec / Math.max(1, a.v);
@@ -306,7 +314,7 @@ export function deciderPilote(
     st.talonne = talonne ? st.talonne + dt : Math.max(0, st.talonne - dt * 2);
     // L'étourdi ne regarde jamais derrière lui ; les autres d'autant plus souvent qu'ils ont de l'aisance.
     if (occupe) st.regard = 0.4 + 0.9 * (1 - temp.niveau);
-    else if ((st.regard -= dt) <= 0) { st.regard = 0.7 + 1.1 * (1 - temp.niveau); if (!temp.bouche && (arriveVite || talonne)) st.vu = 3; }
+    else if ((st.regard -= dt) <= 0) { st.regard = 0.6 + 0.7 * (1 - temp.niveau) + 0.8 * (1 - temp.cooperation); if (!temp.bouche && (arriveVite || talonne)) st.vu = 3; }
     // Les phares attirent l'œil, bien moins en plein virage ; remarqués là, ils font se ranger à la sortie.
     if (phares && st.appele < 4 && alea() < 1 - Math.exp(-dt * (occupe ? 0.35 : 2.2) * (temp.bouche ? 0.35 : 1))) st.appele = 6;
     const engage = st.cede > 0 && (arriveVite || talonne);
@@ -322,7 +330,7 @@ export function deciderPilote(
     st.cede = Math.max(0, st.cede - dt);
     vise = droite - ligneIci;
     pris = true;
-    plafond = Math.min(plafond, Math.max(params.vMinCede, vLibre * (kv > params.seuilVirageCede * 0.32 ? 0.9 : 0.8)));
+    plafond = Math.min(plafond, Math.max(params.vMinCede, vLibre * ((kv > params.seuilVirageCede * 0.32 ? 0.9 : 0.8) + 0.08 * (0.5 - temp.cooperation))));
   }
 
   // 3. Défense en course : un seul changement de ligne vers l'intérieur.
@@ -360,8 +368,9 @@ export function deciderPilote(
   st.envie = mene && surplus > 1 && eMene < 12 + 1.3 * moi.v ? st.envie + dt : Math.max(0, st.envie - dt * 2);
   const il = 2 * moi.dl + params.margeLat + 0.2;
   const peutDoubler = mene !== null && st.double <= 0 && !danger && st.cede <= 0 && !zoneCones && st.rattrapage <= 0.4 && (!pris || aspi.facteur > 0.02);
-  const seuilSurplus = mene?.lent ? 0.5 : (mode === "course" && virage ? 1.1 : aspi.facteur > 0.03 ? 1.2 : 2.5);
-  const seuilDist = Math.max(mode === "course" ? 7 : 9, (moi.v - (mene?.v ?? 0)) * 2.4 + 4 + (aspi.facteur > 0.03 ? 6 : 0));
+  // Le mordant tente sa chance pour un plus petit avantage, et prépare son attaque de plus loin.
+  const mordant = temp.agressivite, seuilSurplus = mene?.lent ? 0.5 : (mode === "course" && virage ? 1.1 : aspi.facteur > 0.03 ? 1.2 : 2.5) * (1.35 - 0.95 * mordant);
+  const seuilDist = Math.max(mode === "course" ? 7 : 9, (moi.v - (mene?.v ?? 0)) * 2.4 + 2 + 7 * mordant + (aspi.facteur > 0.03 ? 6 : 0));
   if (peutDoubler && mene && surplus > seuilSurplus && eMene < seuilDist && (!aveugle || (temp.droite && temp.tard && mene.v > 5) || mene.v < 5)) {
     const placeG = mene.d - mene.dl + demi, placeD = demi - mene.d - mene.dl;
     if (mode === "course" && virage) {
@@ -371,7 +380,7 @@ export function deciderPilote(
       else if (pExt > il) { st.double = params.dureeDouble * 0.75; st.cote = (-inter) as -1 | 1; st.attaque = true; st.defenseCote = 0; }
     } else if (placeG > il) {
       st.double = params.dureeDouble; st.cote = -1; st.attaque = virage && surplus > 1.5;
-    } else if ((temp.droite || mene.v < 3) && placeD > il) {
+    } else if ((temp.droite || mene.v < 3 || (mordant > 0.62 && !virage && !mene.lent)) && placeD > il + 0.3) {
       st.double = params.dureeDouble * 0.67; st.cote = 1; st.attaque = false;
     }
   }
@@ -420,9 +429,9 @@ export function deciderPilote(
   // 7. Points de freinage variables et petites erreurs avec rattrapage.
   if (virage && !st.virage) {
     const instab = 1 - temp.constance;
-    st.rythme = 1 + (alea() - 0.55) * 0.09 * (1.1 - temp.niveau);
+    st.rythme = 1 + (alea() - 0.55) * (0.06 * (1.1 - temp.niveau) + 0.07 * instab);
     st.decalFrein = temp.conduite === "prudents" && temp.niveau > 0.95 ? 0 : borne(temp.freinage + (alea() - 0.5) * 0.05 * instab, -0.05, 0.06);
-    const proba = temp.conduite === "prudents" ? 0 : (0.012 + 0.03 * (1 - temp.niveau)) * (temp.conduite === "realistes" ? 1 : 1.8);
+    const proba = temp.conduite === "prudents" ? 0 : (0.012 + 0.03 * (1 - temp.niveau)) * (temp.conduite === "realistes" ? 1 : 1.8) * (sousPression ? 1 + 2 * instab : 1); // suivi de près, l'irrégulier se trompe plus souvent
     if (proba > 0 && !st.faute && !zoneCones && !danger && !procheCote && alea() < proba) {
       const h = alea();
       if (params.autoriseSortie && h < 0.05) { st.faute = "sortie"; st.fauteT = 5; }
@@ -433,7 +442,7 @@ export function deciderPilote(
     }
   }
   st.virage = virage;
-  multFrein = 1 + st.decalFrein * 2.5;
+  multFrein = 1 + st.decalFrein * 2.5 + (st.double > 0 ? 0.08 * temp.agressivite : 0); // en plein dépassement, on retarde le freinage
   if (st.rattrapage > 0) plafond = Math.min(plafond, vLibre * (0.95 + 0.03 * (1 - st.rattrapage / 1.2)));
   if (st.faute && !(pris && (st.faute === "large" || st.faute === "corde" || st.faute === "freinTard" || st.faute === "virgule"))) {
     const sens = Math.sign(kAxe) || 1;

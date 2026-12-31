@@ -18,10 +18,13 @@ const tenir = (v: Voiture, kmh: number, s: number, suivi?: () => void) => { let 
 const suivante = (v: Voiture) => v.energie!.sourceSuivante((s) => v.refusSource(s));
 
 test("rechargeable : la Shizuku en est une, batterie pleine et tout électrique à la livraison", () => {
-  assert.deepEqual(IDS, ["shizuku_r"]);
+  assert.deepEqual(IDS, ["shizuku_r", "farallon_hr"]);
   for (const id of IDS) { const v = new Voiture(voitureParId(id)); assert.equal(v.batterie, 1); assert.equal(v.energie!.source, "ve"); assert.equal(chargeVisible({ batterie: 0.37, fiche: v.fiche }), 0.37, "vraie charge affichée"); }
   assert.equal(new Voiture(voitureParId("shizuku")).prise, null); assert.equal(new Voiture(voitureParId("shizuku")).energie!.sourceSuivante(() => ""), "");
 });
+
+/** Autonomie électrique (km) et consommation batterie vide (L/100), à 15 % près. Coupé haut : 54 km et 5 à 6 L relevés sur le modèle visé. */
+const ATTENDU: Record<string, { km: [number, number]; vide: number }> = { shizuku_r: { km: [60, 82], vide: 4.6 }, farallon_hr: { km: [44, 62], vide: 5.8 } };
 
 for (const id of IDS) {
   test(`${id} : en électrique, l'essence dort jusqu'à 135 km/h, même pied au plancher, puis entraîne au-delà`, () => {
@@ -43,7 +46,7 @@ for (const id of IDS) {
     assert.match(v.refusSource("ve"), /réserve/); assert.match(v.refusSource("auto"), /réserve/);
     let min = 1, max = 0; tenir(v, 80, 240, () => { min = Math.min(min, v.batterie); max = Math.max(max, v.batterie); }); assert.ok(min > 0.17 && max < 0.23, `réserve tenue : ${min.toFixed(3)} à ${max.toFixed(3)}`);
     const descente: LecteurSol = (_, z) => ({ hauteur: z * 0.09, mu: 1, roulement: 0.012 });
-    const d = creer(id, 60, "ve", 0.199); d.placer(0, 0, 0, descente, 60 / 3.6); d.energie!.niveau = 3; let s = 0;
+    const d = creer(id, 60, "ve", 0.199); d.placer(0, 0, 0, descente, 60 / 3.6); d.energie!.niveau = d.energie!.options.retenue.length - 1; let s = 0;
     while (s++ < 600 && (s < 3 || d.energie!.repli)) { rouler(d, 1, { gaz: 0, freinAvant: d.u > 17 ? 0.12 : 0 }, undefined, descente); if (d.u < 8) d.u = 12; }
     assert.equal(d.energie!.repli, false); assert.equal(d.energie!.sourceActive, "ve"); assert.match(d.energie!.avis, /retour/); assert.ok(d.batterie > 0.25);
   });
@@ -64,7 +67,8 @@ for (const id of IDS) {
     const p = creer(id, 0, "hv", 0.95); assert.match(suivante(p), /^Tout électrique \(CHG : batterie déjà chargée\)/);
   });
 
-  test(`${id} : position B, trois forces croissantes, jamais jusqu'à l'arrêt, réduite et moteur entraîné batterie pleine`, () => {
+  // Seulement les voitures à trois forces en position B ; les doubles embrayages n'ont que D et B.
+  if (new Voiture(voitureParId(id)).energie!.options.retenue.length === 4) test(`${id} : position B, trois forces croissantes, jamais jusqu'à l'arrêt, réduite et moteur entraîné batterie pleine`, () => {
     const lever = (niveau: number, b = 0.6) => { const v = creer(id, 80, "ve", b); v.energie!.niveau = niveau; rouler(v, 6); return v; };
     const u = [0, 1, 2, 3].map((n) => lever(n).u * 3.6); for (let i = 1; i < 4; i++) assert.ok(u[i] < u[i - 1] - 4, u.map((x) => x.toFixed(0)).join(" "));
     const long = creer(id, 40); long.energie!.niveau = 3; rouler(long, 9); assert.ok(long.u > 0.5, `${long.u}`);
@@ -80,13 +84,13 @@ for (const id of IDS) {
   test(`${id} : à une station équipée d'une prise, plein d'essence et recharge ensemble, chacun à son prix ; elle repart en électrique`, () => {
     const s: Station = { id: "s", nom: "s", x: 0, z: 0, cap: 0, prise: true }, v = creer(id, 0, "hv", 0.2); v.carburant = 10;
     let l = 0, k = 0, c = 0, t = 0, fin = false; while (!fin && t < 200) { const r = ravitailler(v, [s], 0.05); l += r.litresAjoutes; k += r.kWhAjoutes; c += r.coutAjoute; fin = r.pleinFait; t += 0.05; }
-    assert.ok(fin && Math.abs(l - 30) < 0.2 && Math.abs(k - 10.88) < 0.1, `${l} L, ${k} kWh`); assert.ok(Math.abs(c - (l * PRIX_ENERGIE.essence + k * PRIX_ENERGIE.kWh)) < 0.01); assert.ok(t > 10 && t < 25, `${t.toFixed(0)} s`);
+    assert.ok(fin && Math.abs(l - 30) < 0.2 && Math.abs(k - 0.8 * voitureParId(id).hybride!.batterieWh / 1000) < 0.1, `${l} L, ${k} kWh`); assert.ok(Math.abs(c - (l * PRIX_ENERGIE.essence + k * PRIX_ENERGIE.kWh)) < 0.01); assert.ok(t > 10 && t < 25, `${t.toFixed(0)} s`);
     assert.equal(v.energie!.source, "ve"); assert.equal(ravitailler(v, [s], 0.05).enCours, false);
     const simple = new Voiture(voitureParId("shizuku")); simple.placer(0, 0, 0, sol); simple.carburant = 10; assert.equal(ravitailler(simple, [s], 0.05).kWhAjoutes, 0); assert.equal(simple.batterie, 0.6);
   });
 
   test(`${id} : autonomie électrique et essence comptées à part, sans se fausser l'une l'autre`, () => {
-    const v = creer(id, 60, "ve", 1), t = new Trajet(); t.suivre(v, 0); const depart = t.surBatterie(v)!, total = t.autonomie(v)!; assert.ok(depart > 55 && depart < 90, `${depart}`); assert.ok(total - depart > 550 && total - depart < 1000, `${total - depart}`);
+    const v = creer(id, 60, "ve", 1), t = new Trajet(); t.suivre(v, 0); const depart = t.surBatterie(v)!, total = t.autonomie(v)!; assert.ok(depart > ATTENDU[id].km[0] - 5 && depart < ATTENDU[id].km[1] + 8, `${depart}`); assert.ok(total - depart > 550 && total - depart < 1000, `${total - depart}`);
     let i = 0; tenir(v, 60, 120, () => { if (i++ % 8 === 0) t.suivre(v, v.vitesse * 0.016); }); assert.ok(t.surBatterie(v)! > 45 && t.surBatterie(v)! < 125); assert.ok(Math.abs(t.autonomie(v)! - t.surBatterie(v)! - (total - depart)) < 5, "rouler sur batterie n'apprend rien sur l'essence");
     const avant = t.surBatterie(v)!; v.batterie = 0.6; t.suivre(v, 0.3); assert.ok(t.surBatterie(v)! < avant * 0.6);
     assert.equal(texteAutonomie(690, 52.3), "EV 52 + 640 km"); assert.equal(texteAutonomie(640, 0), "640 km"); v.consoFacteur = 0; assert.equal(t.surBatterie(v), null);
@@ -102,9 +106,9 @@ for (const id of IDS) {
     assert.equal(baisse(0), 0); const [un, trois] = [baisse(1), baisse(3)]; assert.ok(un > 0.002 && Math.abs(trois / un - 3) < 0.1, `${un} ${trois}`);
   });
 
-  test(`${id} : environ 72 km sur batterie et 4,6 L/100 une fois vide`, () => {
-    const a = autonomieElectrique(id); assert.ok(a.km > 60 && a.km < 82, `${a.km.toFixed(0)} km, ${a.kWh100.toFixed(1)} kWh/100`);
+  test(`${id} : autonomie sur batterie et consommation une fois vide`, () => {
+    const a = autonomieElectrique(id); assert.ok(a.km > ATTENDU[id].km[0] && a.km < ATTENDU[id].km[1], `${a.km.toFixed(0)} km, ${a.kWh100.toFixed(1)} kWh/100`);
     const c = consommation(id, (v) => { v.batterie = 0.2; v.energie!.source = "hv"; }); console.log(`# ${id} ${a.km.toFixed(0)} km, ${a.kWh100.toFixed(1)} kWh/100 ; vide ${c.mixte.toFixed(2)} L/100`);
-    assert.ok(Math.abs(c.mixte / 4.6 - 1) < 0.15, `${c.mixte.toFixed(2)} L/100`);
+    assert.ok(Math.abs(c.mixte / ATTENDU[id].vide - 1) < 0.15, `${c.mixte.toFixed(2)} L/100`);
   });
 }

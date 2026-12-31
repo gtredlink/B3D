@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { BatimentMonde, Carte } from "./carte/types.ts";
 import type { Obstacle } from "./chocs.ts";
 import { ecartCap, Lance, REMPLISSAGE } from "./incendie.ts";
-import { DeroulementSecours, DUREE_BALISAGE, type Intervention, NOMS_GENRES, NOMS_NIVEAUX, proposer, RAYON_BORNE, type Sites, sitesDe } from "./interventions.ts";
+import { chiffrer, DeroulementSecours, DUREE_BALISAGE, type Intervention, NOMS_GENRES, NOMS_NIVEAUX, proposer, RAYON_BORNE, type Sites, sitesDe } from "./interventions.ts";
 import { Guide } from "./itineraire.ts";
 import type { MissionLivraison } from "./livraisons.ts";
 import { gabaritEpave, ModeleIntervention } from "./modeleIntervention.ts";
@@ -17,6 +17,7 @@ import { convient, equipementDe } from "./livrees.ts";
 import { type FicheVoiture, VOITURES } from "./voitures.ts";
 import type { Secours } from "./voituresSecours.ts";
 
+export interface Retour { x: number; y: number; z: number; cap: number }
 export interface HoteSecours {
   dire(texte: string, duree: number): void;
   /** Verse la somme (réglée par la difficulté) et rend le montant réellement reçu, puis son texte « +120 € ». */
@@ -26,8 +27,9 @@ export interface HoteSecours {
   possede(id: string): boolean;
   /** Met la personne au volant : le sien si elle l'a, sinon un prêt. Faux si c'est impossible pour l'instant. */
   prendre(m: Intervention): boolean;
-  /** Rend le véhicule prêté. */
-  rendre(): void;
+  /** Rend le véhicule prêté ; `ou` : on se retrouve là où l'on avait pris la mission. */
+  rendre(ou?: Retour): void;
+  /** Poursuite en cours : l'hôpital attend. */ traque?(): boolean;
   prete(): boolean;
   trafic(): Trafic | TraficReseau | TraficCircuit;
 }
@@ -41,6 +43,7 @@ export class VieSecours {
   readonly lance = new Lance(); private eaux = new Map<string, number>(); private immobile = 0; private rappel = 0;
   private carte: Carte | null = null; private sites: Sites | null = null; private guide: Guide | null = null; private batiments: readonly BatimentMonde[] = [];
   private modele = new ModeleIntervention(); private hote: HoteSecours; private obstacles: Obstacle[] = []; private tirages = 0; private buse = new THREE.Vector3(); private vue = 0; /** Vue relevée pendant l'arrosage, 0 à 1. */ hausse = 0; private brut: Commandes | null = null;
+  private retour: Retour | null = null; private casse = 0;
   private hud: HTMLElement | null = null; private champs: Record<"titre" | "eau" | "jauge" | "detail", HTMLElement> | null = null; private prochainHud = 0; private remplit = false;
   constructor(scene: THREE.Object3D, hote: HoteSecours) { scene.add(this.modele.racine); this.hote = hote; }
 
@@ -66,15 +69,30 @@ export class VieSecours {
     if (!this.carte || this.carte.estPiste) return (this.offres = []);
     if (this.offres.length && !neuves) return this.offres;
     this.sites ??= sitesDe(this.carte, this.batiments); const g = (this.guide ??= new Guide(this.carte.routes));
-    return (this.offres = proposer(this.carte, this.sites, `${Math.floor(Date.now() / 3.6e6)}:${this.tirages++}`, v, (a, b) => g.tracer(a.x, a.z, b.x, b.z)?.longueur ?? null));
+    return (this.offres = proposer(this.carte, this.sites, `${Math.floor(Date.now() / 3.6e6)}:${this.tirages++}`, v, (a, b) => g.tracer(a.x, a.z, b.x, b.z)));
   }
-  accepter(m: Intervention): boolean {
+  /** Le délai se compte depuis l'endroit où l'on part, pas depuis celui où la liste a été dressée. */
+  private delai(m: Intervention, v: { x: number; z: number }) { const g = (this.guide ??= new Guide(this.carte!.routes)); return chiffrer(m, v, (a, b) => g.tracer(a.x, a.z, b.x, b.z)); }
+  /** Urgence en cours : radars et police ne comptent plus, et la circulation est plus dense. */
+  get urgence() { return this.encours?.m.urgence === true; }
+  /** Transport ordinaire en cours : code de la route, radars et permis comme pour tout le monde. */
+  get transport() { return this.encours?.m.urgence === false; }
+  accepter(m: Intervention, v: Vehicule): boolean {
     if (this.encours) { this.hote.dire("Une intervention est déjà en cours", 2); return false; }
+    const retour = { x: v.x, y: v.y, z: v.z, cap: v.cap }; this.delai(m, v);
     if (!this.hote.prendre(m)) return false;
-    this.offres = this.offres.filter((o) => o !== m); this.encours = new DeroulementSecours(m); this.liberer(); this.sirene = this.gyro = true; this.modele.installer(m, this.carte!.hauteurSol);
+    this.retour = retour; this.casse = 0;
+    this.offres = this.offres.filter((o) => o !== m); this.encours = new DeroulementSecours(m); this.liberer(); this.sirene = this.gyro = m.urgence; this.modele.installer(m, this.carte!.hauteurSol);
     this.obstacles = [...m.epaves.map((e): Obstacle => { const g = gabaritEpave(e); return { forme: "boite", x: e.x, z: e.z, cap: e.cap, dl: g.dl, dL: g.dL, nom: g.nom }; }), ...(m.borne ? [{ x: m.borne.x, z: m.borne.z, r: 0.22, nom: "la borne incendie" }] : [])];
-    this.hote.dire(`${m.titre} : ${m.lieu.nom} • ${m.raison}`, 4); return true;
+    this.hote.dire(`${m.titre} : ${m.lieu.nom} • ${m.urgence ? "Urgence : ni radars ni police" : "Sans urgence : respectez le code de la route"}`, 5); return true;
   }
+  /** Véhicule détruit, noyé ou retiré : mission perdue. Un véhicule prêté disparaît, et l'on retrouve le sien où on l'avait laissé. */
+  echouer(pourquoi: string) {
+    if (!this.encours) return; const prete = this.hote.prete(), ou = this.retour ?? undefined; this.effacer(); this.offres = [];
+    if (prete) this.hote.rendre(ou); this.hote.dire(`Mission perdue : ${pourquoi}`, 6);
+  }
+  /** Véhicule hors d'usage : le temps de voir l'accident, puis la mission est perdue. */
+  detruit(dt: number, hors: boolean) { if (!this.encours || !hors) { this.casse = 0; return; } if ((this.casse += dt) > 3) { this.casse = 0; this.echouer("véhicule détruit"); } }
   abandonner() { if (!this.encours) return; this.effacer(); this.offres = []; this.hote.dire("Intervention abandonnée", 2.6); }
   /** Fin de service : plus de mission, et le véhicule prêté est rendu. */
   finService() { if (this.encours) this.effacer(); this.eteindre(); if (this.hote.prete()) this.hote.rendre(); }
@@ -84,13 +102,17 @@ export class VieSecours {
   // --- Feux bleus, deux-tons, barrage
   private eteindre() { this.sirene = this.gyro = false; this.liberer(); const t = this.hote.trafic(); if ("barrer" in t) t.sirene = t.gyro = false; }
   private liberer() { if (!this.barrage) return; this.barrage = null; const t = this.hote.trafic(); if ("barrer" in t) t.barrer(null); }
+  /** Un transport ordinaire n'a droit ni aux feux bleus ni aux deux-tons. */
+  private refuser() { if (this.transport) this.hote.dire("Transport sans urgence : ni gyrophares ni deux-tons", 2.4); return this.transport; }
   /** Gyrophares seuls : discrets, ils aident à passer sans réveiller le quartier. Les éteindre coupe tout. */
   basculerGyro(v: Vehicule) {
+    if (this.refuser()) return;
     if (!secoursDe(v)) { this.hote.dire("Réservé aux véhicules de secours", 1.6); return; }
     if (this.gyro) { this.eteindre(); this.hote.dire("Gyrophares éteints", 1.2); } else { this.gyro = true; this.hote.dire("Gyrophares allumés", 1.2); }
   }
   /** À l'arrêt sur la route, retient la circulation des deux sens, ou de tout le carrefour ; repartir la libère. */
   bloquer(v: Vehicule) {
+    if (this.refuser()) return;
     if (!secoursDe(v)) { this.hote.dire("Réservé aux véhicules de secours", 1.6); return; }
     if (this.barrage) { this.liberer(); this.hote.dire("Circulation rétablie", 1.6); return; }
     if (v.vitesse > 0.8) { this.hote.dire("Arrêtez-vous pour bloquer la circulation", 1.8); return; }
@@ -111,6 +133,7 @@ export class VieSecours {
   /** Touche de secours : la lance devant un feu, à l'arrêt ; sinon les deux-tons, avec les gyrophares. */
   actionner(v: Vehicule) {
     const s = secoursDe(v); if (!s) { this.hote.dire("Réservé aux véhicules de secours", 1.6); return; }
+    if (this.refuser()) return;
     if (this.lance.ouverte) { this.lance.fermer(); this.hote.dire("Lance rangée", 1.2); return; }
     if (this.aPortee(v)) { this.lance.ouvrir(v.x, v.z, v.cap, this.encours!.feu); this.hote.dire("Lance en main : accélérez pour arroser, dirigez pour viser", 3); return; }
     this.sirene = !this.sirene; if (this.sirene) this.gyro = true; this.hote.dire(this.sirene ? "Gyrophares et deux-tons" : "Gyrophares seuls", 1.2);
@@ -131,6 +154,7 @@ export class VieSecours {
     if (e && !(v.genre === "voiture" && convient(v.fiche as FicheVoiture, e.m))) { this.effacer(); this.hote.dire("Intervention annulée : ce véhicule ne convient pas", 2.6); return; }
     if (s?.eau) this.remplir(dt, v, s);
     if (!e || !s || !carte) return;
+    if (this.hote.traque?.()) { e.temps += dt; return; }
     // La route se ferme quand on approche : personne n'attend un secours encore à l'autre bout de l'île.
     if (e.m.coupure && "couper" in trafic && !trafic.coupee && Math.hypot(v.x - e.m.lieu.x, v.z - e.m.lieu.z) < 900) trafic.couper(e.m.coupure, v);
     if (this.lance.ouverte) {
@@ -144,7 +168,7 @@ export class VieSecours {
       else if (ev.type === "eteint") this.lance.fermer();
       else if (ev.type === "fini") {
         this.hote.compter?.();
-        const recu = this.hote.gagner(ev.gain), det = recu ? [ev.rapide ? `rapide ${this.hote.plus(ev.rapide)}` : "", ev.soin ? `en douceur ${this.hote.plus(ev.soin)}` : ""].filter(Boolean).join(", ") : "";
+        const recu = this.hote.gagner(ev.gain), det = recu ? [ev.rapide ? `rapide ${this.hote.plus(ev.rapide)}` : "", ev.soin ? `en douceur ${this.hote.plus(ev.soin)}` : "", ev.retenue ? `retard −${this.hote.montant(ev.retenue)}` : ""].filter(Boolean).join(", ") : "";
         const suite = this.hote.prete() ? " • Missions : continuer ou rendre le véhicule" : ""; this.effacer(); this.offres = [];
         this.hote.dire(`${e.m.genre === "ambulance" ? "Blessé confié à l'hôpital" : "Feu éteint"}${recu ? ` ${this.hote.plus(ev.gain)}` : ""}${det ? ` (${det})` : ""}${suite}`, 5);
       }
@@ -162,7 +186,7 @@ export class VieSecours {
   /** Deux-tons audible : en roulant, puis coupé une fois garé ; les gyrophares, eux, restent allumés. */
   get deuxTons() { return this.sirene && this.immobile < 2.5; }
   /** Où est la personne qui conduit : bouton tactile et décalage du regard vers le jet (rad / 2,7, comme le stick droit). */
-  bouton(v: Vehicule): string { return !secoursDe(v) ? "" : this.lance.ouverte ? "Ranger" : this.aPortee(v) ? "Lance" : "Sirène"; }
+  bouton(v: Vehicule): string { return !secoursDe(v) || this.transport ? "" : this.lance.ouverte ? "Ranger" : this.aPortee(v) ? "Lance" : "Sirène"; }
   regard(dt: number, v: Vehicule): number { this.hausse += (Number(this.lance.ouverte) - this.hausse) * Math.min(1, 3 * dt); if (this.hausse < 1e-3) this.hausse = 0; const a = this.lance.ouverte ? ecartCap(this.lance.cap, v.cap) / 2.7 : 0; this.vue += (a - this.vue) * Math.min(1, 4 * dt); if (Math.abs(this.vue) < 1e-3 && !a) this.vue = 0; return this.vue; }
 
   image(temps: number, v: Vehicule, modele: { gyrophares?: { suivre(actif: boolean, t: number, nuit: number): void } | null; lance?: THREE.Vector3 | null; repereCaisse: THREE.Object3D }, nuit: number) {
@@ -191,11 +215,11 @@ export class VieSecours {
     const el = (n: string, classe: string, texte: string) => { const x = document.createElement(n); x.className = classe; x.textContent = texte; return x; }, bouton = (t: string, f: () => void) => { const b = el("button", "", t) as HTMLButtonElement; b.type = "button"; b.onclick = f; return b; };
     const carte = (m: Intervention, active: boolean, ...suite: HTMLElement[]) => {
       const c = el("div", `liv-carte${active ? " active" : ""}`, ""), tete = el("div", "liv-head", ""), badges = el("div", "liv-badges", ""), r = el("div", "liv-trajet", m.raison); r.style.fontStyle = "italic";
-      tete.append(el("strong", "", m.titre), el("span", "liv-gain", this.hote.montant(m.gain))); badges.append(...(active ? [] : [el("span", "badge-loin", this.hote.loin(m.lieu.x, m.lieu.z).texte)]), el("span", "badge-taille taille-L", NOMS_GENRES[m.genre]), el("span", m.niveau === 3 ? "badge-fragile" : "badge-info", NOMS_NIVEAUX[m.niveau]), el("span", "badge-info", `Trajet ${(m.distanceM / 1000).toFixed(1).replace(".", ",")} km`));
+      tete.append(el("strong", "", m.titre), el("span", "liv-gain", this.hote.montant(m.gain))); badges.append(...(active ? [] : [el("span", "badge-loin", this.hote.loin(m.lieu.x, m.lieu.z).texte)]), el("span", "badge-taille taille-L", NOMS_GENRES[m.genre]), el("span", m.niveau === 3 ? "badge-fragile" : "badge-info", NOMS_NIVEAUX[m.niveau]), el("span", m.urgence ? "badge-fragile" : "badge-info", m.urgence ? "Urgence" : "Sans urgence"), el("span", "badge-info", `Délai ${Math.floor(m.tempsCible / 60)}:${String(m.tempsCible % 60).padStart(2, "0")}`), el("span", "badge-info", `Trajet ${(m.distanceM / 1000).toFixed(1).replace(".", ",")} km`));
       c.append(tete, badges, r, el("div", "liv-trajet", m.arrivee ? `${m.lieu.nom} → ${m.arrivee.nom}` : m.lieu.nom), el("div", "liv-trajet", v.genre === "voiture" && convient(v.fiche as FicheVoiture, m) ? `${v.fiche.nom} • le vôtre` : `${nomDe(m.vehicule)} • ${this.hote.possede(m.vehicule) ? "le vôtre" : "véhicule prêté"}`), ...suite); return c;
     };
     if (this.encours) return [carte(this.encours.m, true, bouton("Abandonner", () => { this.abandonner(); refaire(); }))];
-    const l = this.proposer(v).map((m) => ({ m, d: this.hote.loin(m.lieu.x, m.lieu.z).metres })).sort((a, b) => a.d - b.d).map(({ m }) => carte(m, false, bouton("Partir en intervention", () => { if (this.accepter(m)) partir(); })));
+    const l = this.proposer(v).map((m) => ({ m: this.delai(m, v), d: this.hote.loin(m.lieu.x, m.lieu.z).metres })).sort((a, b) => a.d - b.d).map(({ m }) => carte(m, false, bouton("Partir en intervention", () => { if (this.accepter(m, v)) partir(); })));
     if (this.hote.prete()) { const c = el("div", "liv-carte active", ""); c.append(el("strong", "", "Véhicule prêté"), bouton("Rendre le véhicule", () => { this.finService(); partir(); })); l.unshift(c); }
     return l.length ? l : [el("p", "liv-vide", "Les secours n'interviennent que dans le monde ouvert.")];
   }

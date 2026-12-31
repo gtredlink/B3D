@@ -52,8 +52,11 @@ export function puissanceSite(reseau: Reseau, id: string, o: { genre?: string; a
 export const NEZ = 2.85;
 /** On charge garé sur la place, ou juste devant : le câble a de la marge. */
 export const PORTEE_CABLE = 4;
-/** Secondes de charge passées en une seconde de jeu : une minute sur une borne rapide, trois sur une lente, que l'on quitte sans attendre le plein. */
-export const ACCELERATION = { rapide: 60, lente: 180 } as const;
+/**
+ * Attente en jeu pour aller de 10 à 80 %, s : la charge la plus rapide, puis la plus lente. Ces bornes gardent leur ordre réel, pas leur écart :
+ * une charge de `minutes[0]` ou moins prend `secondes[0]`, une charge de `minutes[1]` ou plus `secondes[1]`, soit deux minutes au plus pour le plein.
+ */
+export const ATTENTE = { minutes: [18, 600], secondes: [20, 88] } as const;
 /** Place gardée charge finie : durée offerte, s de jeu. */
 export const GRACE = 60;
 
@@ -63,11 +66,14 @@ export const GRACE = 60;
  */
 const CHARGEURS: Record<string, readonly [continu: number, alternatif: number, minutes: number]> = {
   electrique: [250, 11, 27], arc_perf: [250, 11, 27], eclair_y: [250, 11, 27], eclair_sr: [170, 11, 25], plaid: [250, 11, 30.6], foudre_x: [250, 11, 31], monolithe: [325, 11, 33], eclair_roadster: [0, 13, 0], eclair_r2: [250, 11, 31],
-  braise: [100, 11, 32], libellule: [66, 11, 40], tarn7_elec: [40, 7.2, 36], taxi_elec: [175, 11, 28.2], emissaire_elec: [100, 11, 35], nevada: [500, 22, 17], shizuku_r: [0, 3.5, 0],
+  embrun: [165, 11, 30], dorade: [85, 11, 32], otarie: [150, 11, 36], comete: [154, 6.6, 25], iris: [263, 11, 18], esker: [135, 11, 33],
+  braise: [100, 11, 32], libellule: [66, 11, 40], tarn7_elec: [40, 7.2, 36], taxi_elec: [175, 11, 28.2], emissaire_elec: [100, 11, 35], nevada: [500, 22, 17], shizuku_r: [0, 3.5, 0], farallon_hr: [0, 3.6, 0],
+  clairiere: [150, 11, 37], grelot: [50, 6.6, 30], genette: [100, 7.4, 31], lucane: [100, 7.4, 28], mugur: [40, 6.6, 30], tison: [100, 11, 32],
 };
-const CHARGEURS_MOTOS: typeof CHARGEURS = { electrique: [0, 6, 0], etincelle: [0, 3, 0], energica: [24, 3, 40] };
+const CHARGEURS_MOTOS: typeof CHARGEURS = { electrique: [0, 6, 0], etincelle: [0, 1.3, 0], energica: [24, 3, 40],
+  klassiker: [0, 2, 0], vidyut: [0, 3, 0], shanfeng: [0, 0.85, 0], costaud: [0, 1.7, 0], ovale: [0, 5, 0], castorel: [0, 6.6, 0] };
 /** Batteries de 800 V d'un seul tenant : sur une borne limitée à 500 V, un convertisseur de bord plafonne la charge. */
-const HAUTE_TENSION: Record<string, number> = { nevada: 150 };
+const HAUTE_TENSION: Record<string, number> = { nevada: 150, iris: 135 };
 type Rechargeable = Pick<Vehicule, "electrique" | "genre"> & { capaciteReservoir: number; fiche: { id: string; reservoir?: number; marque?: string; hybride?: { batterieWh: number; prise?: unknown } } };
 /** Une hybride simple n'a pas de prise : seule l'essence la fait avancer. */
 export const aPrise = (v: Pick<Rechargeable, "electrique" | "fiche">) => v.electrique || Boolean(v.fiche.hybride?.prise);
@@ -107,8 +113,18 @@ export function plafond(v: Rechargeable, p: Prise): { kW: number; par: "borne" |
 export function puissanceRecue(v: Rechargeable, p: Prise, niveau: number): number {
   const { kW } = plafond(v, p); return enContinu(v, p) ? Math.min(kW, accepte(v, niveau)) : kW * melange(1, 0.25, Math.max(0, Math.min(1, (niveau - 0.93) / 0.07)));
 }
-/** Vitesse du temps pendant cette charge : celle de la prise réellement utilisée. */
-export const acceleration = (v: Rechargeable, p: Prise) => (enContinu(v, p) ? ACCELERATION.rapide : ACCELERATION.lente);
+/** Secondes réelles pour aller d'un niveau à l'autre. */
+export function dureeReelle(v: Rechargeable, p: Prise, de: number, a: number): number {
+  let t = 0; const pas = 0.01, C = capaciteKWh(v); for (let n = de; n < a - 1e-6; n += pas) { const d = Math.min(pas, a - n); t += (C * d * 3600) / puissanceRecue(v, p, n + d / 2); }
+  return t;
+}
+const vitesses = new Map<string, number>();
+/** Vitesse du temps pendant cette charge : secondes réelles par seconde de jeu, propre au véhicule et à la prise. */
+export function acceleration(v: Rechargeable, p: Prise): number {
+  const cle = `${v.genre} ${v.fiche.id} ${capaciteKWh(v)} ${p.reseau} ${p.kW} ${p.volts}`, vue = vitesses.get(cle); if (vue !== undefined) return vue;
+  const reel = dureeReelle(v, p, 0.1, 0.8), [m0, m1] = ATTENTE.minutes, [s0, s1] = ATTENTE.secondes, k = Math.max(0, Math.min(1, Math.log(reel / 60 / m0) / Math.log(m1 / m0))), r = reel / melange(s0, s1, k);
+  vitesses.set(cle, r); return r;
+}
 /** La voiture est-elle de la marque du réseau ? */
 export const duReseau = (v: Pick<Rechargeable, "fiche" | "genre">) => v.genre === "voiture" && v.fiche.marque === MARQUE_RESEAU;
 /** Heures du réseau de constructeur : creuses la nuit, de pointe l'après-midi, avec leur effet sur le prix. Les autres réseaux ont un prix unique. */
@@ -131,8 +147,7 @@ export const horsService = (b: Pick<Borne, "id" | "reseau" | "places">, jour = j
 export const niveauDe = (v: Vehicule) => (v.electrique ? v.carburant / v.capaciteReservoir : (v as Vehicule & { batterie?: number }).batterie ?? 0);
 /** Secondes de jeu pour aller jusqu'à ce niveau. */
 export function dureeCharge(v: Rechargeable, p: Prise, de: number, a: number): number {
-  let t = 0; const pas = 0.01, C = capaciteKWh(v); for (let n = de; n < a - 1e-6; n += pas) { const d = Math.min(pas, a - n); t += (C * d * 3600) / puissanceRecue(v, p, n + d / 2); }
-  return t / acceleration(v, p);
+  return dureeReelle(v, p, de, a) / acceleration(v, p);
 }
 
 export function borneProche(x: number, z: number, bornes: readonly Borne[]): { borne: Borne; dist: number; place: number } | null {

@@ -36,6 +36,9 @@ import { MINIS } from "./portraitsMoto/minis.ts";
 import { ANNEES80 } from "./portraitsMoto/annees80.ts";
 import { HUIT } from "./portraitsMoto/huit.ts";
 import { QUATRE650 } from "./portraitsMoto/quatre650.ts";
+import { ELECTRIQUES } from "./portraitsMoto/electriques.ts";
+import { NUS_2000 } from "./portraitsMoto/nus2000.ts";
+import { SUPERSPORTS_2020 } from "./portraitsMoto/rn2020.ts";
 
 /** Point de contour (abscisse, hauteur) ; troisième valeur à 1 : angle arrondi. */
 export type P2 = readonly [number, number, number?];
@@ -85,5 +88,5 @@ export interface PortraitMoto {
   gardeBoue?: (o: OutilsMoto) => void;
 }
 
-const PORTRAITS: Record<string, PortraitMoto> = { ...SPORTIVES, ...DEUX_TEMPS, ...ROADSTERS, ...MOTARDS, ...KARWENDEL, ...TRAILS, ...CUSTOMS, ...ROUTIERES, ...LEGERS, ...CLASSIQUES, ...ANCETRES, ...SCOOTERS, ...MINIS, ...ANNEES80, ...HUIT, ...QUATRE650 };
+const PORTRAITS: Record<string, PortraitMoto> = { ...SPORTIVES, ...DEUX_TEMPS, ...ROADSTERS, ...MOTARDS, ...KARWENDEL, ...TRAILS, ...CUSTOMS, ...ROUTIERES, ...LEGERS, ...CLASSIQUES, ...ANCETRES, ...SCOOTERS, ...MINIS, ...ANNEES80, ...HUIT, ...QUATRE650, ...ELECTRIQUES, ...NUS_2000, ...SUPERSPORTS_2020 };
 export const portraitMoto = (id: string): PortraitMoto | undefined => PORTRAITS[id];

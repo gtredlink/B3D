@@ -320,6 +320,7 @@ export class Monde {
   }
 
   /** Écarte d'un bloc le décor hors de vue. */
+  echantillons() { return this.decorProcedural?.echantillons() ?? []; }
   elaguer(champ: { voit(x: number, z: number, r: number): boolean }) { this.decorProcedural?.elaguer(champ); }
 
   /** Dessine une vue courte : ciel et montagnes ramenés à `portee` autour de `cam`, brume qui ferme l'horizon juste avant. */

@@ -3,6 +3,7 @@
  * Il suit la trace du joueur, freine avant les virages, double les usagers quand la place existe, encaisse les chocs et repart s'il roule encore.
  * Repère : `s` le long de la trace, `lat` en mètres à sa droite.
  */
+import { voieLente } from "./carte/largeurs.ts";
 import { type Obstacle, chocs, type InfoImpact } from "./chocs.ts";
 import { appliquerImpactDegats, creerDegats } from "./degats.ts";
 import { limitesVoiture, poussee, type Limites } from "./limitesVehicule.ts";
@@ -119,7 +120,7 @@ export class Poursuivant {
     let voulu = 0;
     if (this.manoeuvre === "suit") { const reste = -devant, garde = DERRIERE + SUITE * vj; vise = Math.min(vise, reste < garde ? Math.max(0, vj - (garde - reste) * 0.9) : Math.sqrt(vj * vj + 1.6 * b * (reste - garde))); }
     // Le joueur tient la file de droite : elle prend de la vitesse sur la bande d'arrêt.
-    else if (this.manoeuvre === "elance") { vise = Math.min(vise, Math.max(8, vj - 6)); const q = w.voie?.(j.x, j.z, j.y), p = T.en(T.S), r = q?.trace?.r; if (q && r) { const c = q.tx * p.tx + q.tz * p.tz > 0 ? 1 : -1; const file = r.terrePlein ? r.terrePlein.demi + 5.25 : r.largeur * 0.3; voulu = (Math.abs(file - q.d * c) < 2 ? r.largeur / 2 - dl - 0.35 : file) - q.d * c; } }
+    else if (this.manoeuvre === "elance") { vise = Math.min(vise, Math.max(8, vj - 6)); const q = w.voie?.(j.x, j.z, j.y), p = T.en(T.S), r = q?.trace?.r; if (q && r) { const c = q.tx * p.tx + q.tz * p.tz > 0 ? 1 : -1; const file = r.terrePlein ? voieLente(r) : r.largeur * 0.3; voulu = (Math.abs(file - q.d * c) < 2 ? r.largeur / 2 - dl - 0.35 : file) - q.d * c; } }
     else if (this.manoeuvre === "double") { vise = Math.min(vise, vj + 13); voulu = this.cote * (gj.demiLargeur + dl + 0.9); }
     // Rabattue devant lui, elle ralentit franchement mais sans piler : à lui de s'arrêter derrière.
     else vise = Math.min(vise, Math.abs(this.reel) > 0.9 ? vj + 1 : Math.max(0, u - 4 * 0.6));

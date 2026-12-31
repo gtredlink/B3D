@@ -2,6 +2,47 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.70 (31 décembre 2026)
+
+- **Échangeurs** : plus de bande d'herbe en travers de la chaussée aux giratoires du Port et de la Plage Sud-Est. Les 439 carrefours ont été contrôlés.
+- **Accident léger** : la file ne reste plus derrière. Les autres passent par le bas-côté, ou par la voie d'en face quand elle est libre, au pas.
+- **Circulation** : on roule plus serré à basse vitesse, on s'engage plus vite aux giratoires (un tiers de passages en plus) et on démarre plus vite au vert, surtout à moto.
+- **Conducteurs pressés** : sur les petites routes, ils remontent les plus lents un par un, quand la voie d'en face est libre et la vue dégagée.
+- **Giratoires chargés** : celui qui arrive s'arrête au bord de l'anneau, et chacun pile avant de toucher l'autre.
+- **Contrôle de vitesse plus juste** : la police mesurait à l'approche mais jugeait sur la limite de l'endroit où elle était garée. On est jugé sur la limite de l'endroit où l'on roule, avec soixante mètres pour ralentir après un panneau.
+- **Récapitulatif de carrière** dans le menu : argent, jours, distance, compteur, véhicules, logements, missions, médailles, tours de circuit, routes, objectifs, bonus et permis.
+- **Taxi** : les clients sont bien moins exigeants sur le confort tant qu'une prime de rapidité reste à gagner.
+- **Prime de rapidité** : le délai des colis demandait plus de 100 km/h de moyenne. Celui des colis et du taxi suit maintenant le vrai trajet et ses limitations : tenable en roulant bien.
+- **Radars fixes** : tourelle à vitre noire sur un mât de quatre mètres, ancienne cabine grise au sol, ou petite tourelle en ville.
+- **Feux rouges** : plus d'appareil photo. Seule une patrouille postée près du carrefour peut vous arrêter.
+- **Carte** : le bouton « Aller au circuit » se voit nettement, en orange avec un damier.
+- **Séparateur central** : trois passages sans choc à l'entrée de ponts d'autoroute sont fermés.
+- **Distances de sécurité** : régulières avec un régulateur adaptatif, irrégulières sans. Certains collent, d'autant plus que les conducteurs choisis sont imprudents.
+- **Douze nouvelles épreuves au temps** : falaises, crête des Vents, calanques, Val-Pin, Salines, Belrive en électrique, vieille école en monocylindre…
+- **Chronos plus serrés** : le temps à battre se calcule sur les vraies limites du véhicule prêté (adhérence, freins, moteur, charge, pente, revêtement). Les médailles déjà gagnées restent.
+- **Primes d'épreuve** : la somme encore à gagner s'affiche sur chaque épreuve. En carrière, réussir de nouveau une épreuve rapporte une petite prime.
+- **Quitter une épreuve** ramène à sa partie, et non plus à la liste où un appui de trop relançait une épreuve.
+- **Boîtier d'alerte** : une voiture-radar apparaît comme une zone orange d'un kilomètre qui se déplace avec elle. Ses deux boîtiers se reconnaissent mieux derrière les vitres.
+- **Atelier** : le boîtier éthanol est mis en avant quand le véhicule l'accepte, et l'emport s'exprime en kilos.
+- **Ville plus fluide** : un cinquième d'ordres de dessin en moins en Ultra, et plus d'à-coups longs en roulant.
+- **Exploration** : autoroutes au vrai nombre de voies, aide au maintien dans la voie, plus de demi-tours ni de passages à travers le terre-plein. L'autoroute continue aux péages, les ponts ne bloquent plus, les zones se préparent d'avance et le son se coupe pendant une attente.
+- **Griffe II d'occasion** : dix-sept versions, dont break, coupé-cabriolet, diesels et sportives.
+- **Cierzo Farallón** : cinq versions, de 150 à 390 ch, dont une hybride rechargeable.
+- **Motos redessinées** sous tous les angles : Mésange 700, Guêpier 600, Nobushi 600, Astore 821, Busard 1340, Bourdon 1200, Fauvette 650, Hayase 700 et 900, Sora 125.
+- **Défi éco** : cible plus juste pour les petites cylindrées.
+- **Pompiers et urgences médicales** : un délai s'affiche dès le départ, calculé sur le trajet. Chaque demi-minute de retard retire 10 % de la rémunération, 60 % au plus. Ni radars ni police pendant l'urgence, mais une circulation plus dense d'un cran.
+- **Ambulance sans urgence** : une mission sur trois est un simple transport. Pas de deux-tons, délai plus large, et le code de la route s'applique : radars, police et points du permis.
+- **Véhicule de secours détruit** : la mission est perdue. S'il était prêté, vous retrouvez le vôtre là où vous l'aviez laissé.
+- **Pilotes sur circuit et en karting** : un peu plus mordants. Ils suivent de plus près, tentent leur chance plus tôt et freinent plus tard en doublant. Chacun a son caractère : niveau, qualité des trajectoires, mordant, régularité et bonne volonté pour laisser passer sont tirés à part. Suivi de près, un pilote irrégulier se trompe plus souvent.
+- **Six motos électriques** : Rönnby Klassiker 9, Uttara Vidyut 30, Shanfeng Café 125, Veilong Costaud 125, Lodestone Ovale et Castorel Onde. Autonomie et recharge corrigées sur deux motos électriques déjà présentes.
+- **Voitures électriques** : Sumavia Embrun 85, Bixiao Dorade et Otarie 82, Muyun Comète 64, Haneul Iris 84 et Karam Esker 81. Accélération, vitesse, autonomie et durée de recharge suivent les modèles réels. Nouveaux pays : Tchéquie, Chine, Corée du Sud et Canada.
+- **Six électriques de tous les jours** : Rochevert Clairière 220, Grelot 80 et Tison 150, Cévenole Genette 113, Pontvallier Lucane 156, Dumbrava Mugur 100.
+- Voitures électriques ordinaires : étriers de frein gris. Le rouge est réservé aux sportives.
+- **Dégâts gardés** (mode carrière) : changer de véhicule ou se replacer ne lance plus de réparation facturée d'office. Le véhicule garde ses dégâts jusqu'au garage.
+- **Chute dans la mer** : en carrière, le moteur est noyé. Dépanneuse, garage et devis suivent. Au bac à sable, le véhicule est repêché et réparé.
+- **Motos** : chaque modèle moderne a son feu arrière, avec sa coque et son support de plaque. Mésange 700, Guêpier 600 et Nobushi 600 ont aussi un phare et un réservoir bien à elles. Les anciennes gardent leur lampe ronde.
+- **Recharge plus courte** : de 20 secondes sur la borne la plus rapide à deux minutes sur la plus lente. L'ordre entre bornes et entre véhicules reste le vrai ; la carte donne la durée en jeu et la durée réelle.
+
 ## 0.1.69 (31 décembre 2026)
 
 - **Aucune mission en cours** (mode carrière) : le bouton des missions est entouré d'un liseré rouge, jusqu'à ce que vous en preniez une.

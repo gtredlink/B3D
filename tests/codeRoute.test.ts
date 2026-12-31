@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RECUL_LIGNE, type EtatFeu } from "../src/carte/feux.ts";
 import { construireCarteMonde, genererMonde, marquagesDeRoute, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
-import { posteDevant, radarsFeux, type Poste } from "../src/carte/radars.ts";
+import { posteDevant, type Poste } from "../src/carte/radars.ts";
 import { brasCedants } from "../src/carte/signalisation.ts";
 import type { TronconRoute } from "../src/carte/types.ts";
 import { creerLecteurVoie } from "../src/carte/voies.ts";
@@ -62,12 +62,12 @@ test("priorités : une faute seulement si l'autre a dû freiner, et seulement s'
   }
   assert.ok(vus >= 3, `${vus} carrefours`);
 });
-test("police : une faute vue devant ou derrière la patrouille mène au contrôle, hors de vue rien ; feux équipés", () => {
+test("police : une faute vue devant ou derrière la patrouille mène au contrôle, hors de vue rien", () => {
   const poste: Poste = { route: "a", s: 0, sens: 1, limite: 50, x: 0, y: 0, z: 0, tx: 0, tz: -1, demi: 4.5, px: 6, py: 0, pz: 0 };
   const plat = mondePlat(), essai = (ou: number) => { const p = new Patrouille(() => 0.5), j = { x: 2, z: 200, y: 0, vitesse: 12 }, faits: string[] = []; let vu = false, dit = false; p.poser(poste);
     for (let t = 0; t < 60; t += 1 / 60) { j.vitesse = t > 28 ? Math.max(0, 12 - (t - 28) * 3) : 12; j.z -= j.vitesse / 60; p.pas(1 / 60, j, () => 50, () => null, plat); p.rouler(1 / 60, j, plat); if (!dit && j.z < ou) { dit = true; vu = p.temoin("feu", j, plat); } if (p.etat === "controle") p.arriver(); faits.push(...p.evenements.splice(0)); } return { p, faits, vu }; };
   for (const ou of [60, -40]) { const { p, faits, vu } = essai(ou); assert.ok(vu); assert.deepEqual(faits, ["ordre", "fenetre"], `faute à ${ou} m`); assert.deepEqual(p.fautes, ["feu"]); assert.equal(p.mesure, 0); }
   assert.ok(!essai(150).vu);
-  const carte = construireCarteMonde(monde), f = radarsFeux(carte); assert.ok(f.length >= 2 && f.length <= 3, `${f.length} feux équipés`); for (const q of f) assert.ok(N[q.noeud].feux && !carte.autour(q.px, q.pz).some((o) => o.forme === undefined && Math.hypot(o.x - q.px, o.z - q.pz) < o.r + 0.3));
+  const carte = construireCarteMonde(monde);
   let guets = 0; for (let k = 0; k < 40; k++) { const r = R[(k * 7) % R.length], p = r.points[r.points.length >> 1], q = posteDevant(carte, p.x, p.z, Math.atan2(p.tx, -p.tz), r.id, () => 0.3); if (q && N.some((n) => n.rayon && !n.voie && Math.hypot(n.x - q.x, n.z - q.z) < n.rayon + 65)) guets++; } assert.ok(guets > 6, `${guets} contrôles près d'un carrefour`);
 });

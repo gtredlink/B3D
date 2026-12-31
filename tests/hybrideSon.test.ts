@@ -21,7 +21,8 @@ function aigus(x: Float32Array, hz: number) {
 }
 
 test("hybrides : moteur à essence discret, plus bas et plus feutré qu'une compacte ordinaire, sans pétarade ni éclat", () => {
-  for (const f of VOITURES.filter((v) => v.hybride)) {
+  // Cycle Atkinson seulement : la rechargeable à moteur turbo ordinaire garde une voix de turbo.
+  for (const f of VOITURES.filter((v) => v.hybride && /atkinson/i.test(v.architecture))) {
     const p = profil(f.id), ref = profil("mistral");
     assert.equal(p.pop, 0); assert.equal(p.metal, 0); assert.ok(p.cutoffMax < ref.cutoffMax * 0.75 && p.cutoffMax <= 1000);
     for (const [r, c] of [[1200, 0.2], [2400, 0.4], [f.zoneRouge!, 1]] as const) {

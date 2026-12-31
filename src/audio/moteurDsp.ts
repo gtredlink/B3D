@@ -671,7 +671,7 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
       return { ...d, poids: [1.14, 0.84, 1.12, 0.86, 1.13, 0.85], freqDebut: d.freqDebut * 1.12, freqPot: d.freqPot * 1.10, pulseGain: 0.58, ordresGain: [0.32, 0.48, 0.38, 0.10], harmoniqueGain: 0.38, grain: 0.30, admission: 0.22, bodyHz: d.bodyHz * 1.12, barkHz: 860, barkDb: 4.8, cutoffBase: Math.max(d.cutoffBase, 720), cutoffMax: 3850, metal: 1.9, metalHz: 1250, metalSeuil: 0.55, pop: 0.52 };
     }
-    case "s16": {
+    case "s16": case "griffe2_cc20": case "griffe2_rc": {
       // 4 cyl 2,0 16S atmo : léger et vif, rond en bas puis alerte et un peu rauque dans les tours
       const d = fiche ? decliner(p, id, typeSon, genre, fiche) : p;
       return { ...d, pulseGain: 0.58, ordresGain: [0.15, 0.52, 0.34, 0.10], harmoniqueGain: 0.34, grain: 0.36, admission: 0.22, barkHz: 910, barkDb: 3.2, cutoffBase: Math.max(d.cutoffBase, 640), cutoffMax: 3150, metal: 0.65, metalHz: 1180, pop: 0.42 };

@@ -12,7 +12,12 @@ export interface Radar extends Poste {
   panneau: { x: number; y: number; z: number; tx: number; tz: number };
   /** Photographie de face : une moto, sans plaque à l'avant, n'y est pas identifiable. */
   face: boolean;
+  /** Tourelle sur mât de quatre mètres, vieille cabine grise au sol, ou petite tourelle de ville. */
+  modele: ModeleRadar;
 }
+export type ModeleRadar = "tourelle" | "cabine" | "urbain";
+/** Fin 2026, environ 1 400 tourelles pour 400 anciennes cabines ; les mini-tourelles sont pour la ville. */
+const modeleDe = (g: Genre, i: number): ModeleRadar => (g === "ville" ? "urbain" : i % 4 === 1 ? "cabine" : "tourelle");
 /** Plus de trois radars de vitesse fixes sur quatre photographient par l'arrière (Sécurité routière) : ici, quatre sur cinq. */
 const RANG_FACE = (i: number) => i % 5 === 3;
 /** Une île de 157 km n'aurait qu'un ou deux radars à la moyenne française ; cinq suffisent pour en croiser. */
@@ -72,7 +77,7 @@ export function placerRadars(carte: Carte, densite = 1): Radar[] {
   const total = Math.max(1, Math.round((ordre.length / Math.ceil(densite)) * densite));
   for (const g of ordre.slice(0, total)) {
     const l = tous.filter((p) => genreRoute(par.get(p.route)!) === g).map((p) => ({ p, d: Math.min(9000, ...choix.map((q) => Math.hypot(q.x - p.x, q.z - p.z))) - Math.hypot(p.x, p.z) * 0.6 })).filter((q) => !choix.length || choix.every((c) => Math.hypot(c.x - q.p.x, c.z - q.p.z) > 500)).sort((a, b) => b.d - a.d);
-    for (const { p } of l) { const r = par.get(p.route)!, panneau = annoncer(carte, r, p, ANNONCE[g]); if (panneau) { choix.push({ ...p, panneau, face: RANG_FACE(choix.length) }); break; } }
+    for (const { p } of l) { const r = par.get(p.route)!, panneau = annoncer(carte, r, p, ANNONCE[g]); if (panneau) { choix.push({ ...p, panneau, face: RANG_FACE(choix.length), modele: modeleDe(g, choix.length) }); break; } }
   }
   return choix;
 }
@@ -89,18 +94,6 @@ function annoncer(carte: Carte, r: TronconRoute, p: Poste, loin: number) {
 export function franchit(p: Poste, ax: number, az: number, bx: number, bz: number, y: number): boolean {
   const a = (ax - p.x) * p.tx + (az - p.z) * p.tz, b = (bx - p.x) * p.tx + (bz - p.z) * p.tz; if (!(a < 0 && b >= 0) || b - a > 12 || Math.abs(y - p.y) > 4) return false;
   return Math.abs((bz - p.z) * p.tx - (bx - p.x) * p.tz) < p.demi;
-}
-export interface RadarFeu { noeud: number; route: string; x: number; z: number; tx: number; tz: number; px: number; py: number; pz: number }
-/** Trois feux équipés, éloignés les uns des autres : l'appareil regarde la ligne d'arrêt depuis l'amont. */
-export function radarsFeux(carte: Carte, combien = 3): RadarFeu[] {
-  const l: RadarFeu[] = [];
-  for (const { r, sens, noeud, L } of approches(carte, (n) => Boolean(n.feux))) for (let d = 14; d <= 26; d += 3) {
-    const i = index(r.points, sens > 0 ? L - noeud.rayon! - d : noeud.rayon! + d), p = r.points[i], b = bord(carte, r, i, sens, 1.2, 0.9); if (!b) continue;
-    l.push({ noeud: noeud.id, route: r.id, x: p.x, z: p.z, tx: p.tx * sens, tz: p.tz * sens, px: b.x, py: b.y, pz: b.z }); break;
-  }
-  const choix: RadarFeu[] = [];
-  while (choix.length < combien && l.length) { const q = l.map((p) => ({ p, d: Math.min(9000, ...choix.map((c) => Math.hypot(c.x - p.x, c.z - p.z))) - Math.hypot(p.x, p.z) * 0.6 })).sort((a, b) => b.d - a.d)[0]; if (choix.length && q.d < -3000) break; if (choix.some((c) => c.noeud === q.p.noeud)) { l.splice(l.indexOf(q.p), 1); continue; } choix.push(q.p); }
-  return choix;
 }
 /** Bras de carrefour en ville ou sur route, vus dans le sens où l'on arrive. */
 function approches(carte: Carte, garde: (n: NoeudMonde) => boolean) {

@@ -112,9 +112,10 @@ export class Patrouille {
       if (Math.hypot(j.x - g.x, j.z - g.z) > 1500) { this.finir(); return; }
       this.trace.suivre(j.x, j.y, j.z, this.trace.S - VUE - 20);
       // Mesuré à l'approche, et retenu au plus fort ; intercepté au passage devant la voiture.
-      const l = limite(p), le = (j.x - p.x) * p.tx + (j.z - p.z) * p.tz, la = Math.abs((j.z - p.z) * p.tx - (j.x - p.x) * p.tz), k = j.vitesse * 3.6;
-      if (le < -160 || le > 5 || la > p.demi) this.mesure = 0; else if (k > this.mesure) { this.mesure = k; this.limite = l; }
-      const vite = Boolean(sanctionner(this.mesure, l)) && vitesseRetenue(this.mesure) - l >= SEUIL;
+      const le = (j.x - p.x) * p.tx + (j.z - p.z) * p.tz, la = Math.abs((j.z - p.z) * p.tx - (j.x - p.x) * p.tz), k = j.vitesse * 3.6;
+      // Jugé sur la limite de l'endroit où il roule, pas sur celle, parfois plus basse, qui commence avant la voiture.
+      if (le < -160 || le > 5 || la > p.demi) this.mesure = 0; else { const l = limite({ ...p, s: p.s + le * p.sens }); if (!this.mesure || k - l > this.mesure - this.limite) { this.mesure = k; this.limite = l; } }
+      const vite = Boolean(sanctionner(this.mesure, this.limite)) && vitesseRetenue(this.mesure) - this.limite >= SEUIL;
       if (!franchit(p, ax, az, j.x, j.z, j.y) || (!vite && !this.fautes.length)) return;
       if (!vite) this.mesure = 0;
       this.lancer(w); return;

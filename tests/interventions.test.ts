@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { construireCarteMonde, genererMonde, MONDES_PRETS } from "../src/carte/mondeProcedural.ts";
 import { ecartCap, Incendie, Lance, LITRES_FOYER, NOYE, RAYON_JET } from "../src/incendie.ts";
-import { ABORD, construire, DeroulementSecours, DUREE_BALISAGE, type GenreIntervention, type Intervention, MOTIFS_SECOURS, type Niveau, proposer, RAYON_BORNE, RAYON_SCENE, sitesDe, tirage } from "../src/interventions.ts";
+import { ABORD, construire, DeroulementSecours, DUREE_BALISAGE, type GenreIntervention, type Intervention, malusRetard, MOTIFS_SECOURS, MOTIFS_TRANSPORT, type Niveau, proposer, RAYON_BORNE, RAYON_SCENE, sitesDe, tirage } from "../src/interventions.ts";
 import { Guide } from "../src/itineraire.ts";
 import { equipementDe } from "../src/livrees.ts";
+import { usagersUrgence, usagersVoulus } from "../src/qualite.ts";
 import { voitureParId } from "../src/voitures.ts";
 
 const P = MONDES_PRETS[0], donnees = genererMonde(P.graine, P.id, P.nom), carte = construireCarteMonde(donnees), sites = sitesDe(carte, donnees.batiments), guide = new Guide(carte.routes);
-const mesurer = (a: { x: number; z: number }, b: { x: number; z: number }) => guide.tracer(a.x, a.z, b.x, b.z)?.longueur ?? null;
+const mesurer = (a: { x: number; z: number }, b: { x: number; z: number }) => guide.tracer(a.x, a.z, b.x, b.z);
 const arret = (x = 0, z = 0, gyro = true) => ({ x, z, vitesse: 0, acceleration: 0, gyro, portee: 38 });
 /** Une mission de chaque genre et de chaque niveau, à plusieurs endroits répartis sur la carte. */
 function* echantillon(parGenre: number): Generator<Intervention> {
@@ -35,7 +36,10 @@ test("interventions : propositions déterministes, une de chaque sorte, toutes a
     for (const m of a) {
       const t = mesurer(depuis, m.lieu); assert.ok(t !== null, `${m.titre} : pas de trajet`); assert.ok(m.gain >= 250 && m.gain * 1.7 <= 6500, `${m.titre} : ${m.gain} €`); assert.ok(m.tempsCible > 30);
       assert.equal(m.vehicule, m.genre === "ambulance" ? "ambulance" : m.genre === "foret" ? "ccf" : "fpt");
-      if (m.arrivee) { assert.equal((m.arrivee as { genre?: string }).genre, "hopital"); assert.ok(m.tempsCible > mesurer(m.lieu, m.arrivee)! / 24, `${m.titre} : délai intenable`); }
+      if (m.arrivee) { assert.equal((m.arrivee as { genre?: string }).genre, "hopital");  }
+      // Conduit sans dépasser les limitations, route dégagée, un trajet demande au plus 2,15 fois la durée du guidage (`banc-delais.mts`).
+      const seul = t!.duree! + (m.arrivee ? mesurer(m.lieu, m.arrivee)!.duree! : 0); assert.ok(m.tempsCible >= seul * (m.urgence ? 1.9 : 2.5), `${m.titre} : délai intenable, ${m.tempsCible} s pour ${seul}`); assert.ok(m.tempsCible < seul * 3 + 90, `${m.titre} : délai sans enjeu`);
+      if (m.genre !== "ambulance") assert.ok(m.urgence);
     }
   }
   assert.notDeepEqual(proposer(carte, sites, "a", carte.depart(), mesurer).map((m) => m.lieu.x), proposer(carte, sites, "b", carte.depart(), mesurer).map((m) => m.lieu.x));
@@ -104,12 +108,28 @@ test("interventions : accident, il faut s'arrêter à bonne distance, gyrophares
   assert.ok(m.epaves.length >= 2 && m.coupure!.marge > ABORD.max, "la circulation attend derrière le camion"); assert.equal(d.pourAffichage().length, 0);
 });
 
-test("ambulance : la douceur et la rapidité paient, la brusquerie ne fait jamais échouer", () => {
+test("ambulance : la douceur et la rapidité paient, la brusquerie et le retard ne font jamais échouer", () => {
   const m = proposer(carte, sites, "amb", carte.depart(), mesurer).find((q) => q.genre === "ambulance")!, h = m.arrivee!;
   const course = (acc: number, duree: number) => { const d = new DeroulementSecours(m); assert.equal(d.pourAffichage()[0].statut, "a_recuperer"); assert.equal(d.avancer(0.1, arret(m.lieu.x, m.lieu.z))[0].type, "charge"); assert.equal(d.pourAffichage()[0].statut, "en_cours");
     for (let t = 0; t < duree; t += 0.1) d.avancer(0.1, { ...arret(9e3, 9e3), vitesse: 15, acceleration: t < 25 ? acc : 1 }); const e = d.avancer(0.1, arret(h.x, h.z))[0]; assert.equal(e.type, "fini"); return e.type === "fini" ? e : null!; };
   const doux = course(2, m.tempsCible * 0.8), brusque = course(9, m.tempsCible * 0.8), lent = course(2, m.tempsCible * 3);
-  assert.equal(doux.gain, m.gain + doux.rapide + doux.soin); assert.ok(doux.soin > 0 && brusque.soin === 0 && lent.rapide === 0); assert.ok(lent.gain >= m.gain && brusque.gain >= m.gain);
+  assert.equal(doux.gain, m.gain + doux.rapide + doux.soin); assert.ok(doux.soin > 0 && brusque.soin === 0 && lent.rapide === 0); assert.ok(brusque.gain >= m.gain); assert.equal(lent.gain, m.gain + lent.soin - lent.retenue); assert.equal(lent.retenue, Math.round(m.gain * 0.6));
   const d = new DeroulementSecours(m); d.avancer(0.1, arret(m.lieu.x, m.lieu.z)); d.choc(8); assert.ok(d.confort < 95);
   for (const q of MOTIFS_SECOURS) assert.ok(carte.lieux.some((l) => q.de.includes(l.genre)), `${q.titre} : aucun lieu`);
+});
+
+test("secours : un transport sans urgence et deux urgences médicales, à chaque fois", () => {
+  for (let k = 0; k < 12; k++) { const l = proposer(carte, sites, `u${k}`, carte.departs[k % carte.departs.length], mesurer).filter((m) => m.genre === "ambulance"); assert.deepEqual(l.map((m) => m.urgence), [false, true, true]); }
+  for (const q of MOTIFS_TRANSPORT) { assert.equal(q.urgence, false); assert.ok(carte.lieux.some((l) => q.de.includes(l.genre)), `${q.titre} : aucun lieu`); }
+});
+
+test("secours : le retard se paie par demi-minute entamée, sans jamais tout perdre, et le chronomètre s'arrête sur place", () => {
+  assert.equal(malusRetard(300, 300), 0); assert.equal(malusRetard(300.1, 300), 0.1); assert.equal(malusRetard(329, 300), 0.1); assert.equal(malusRetard(331, 300), 0.2); assert.equal(malusRetard(9999, 300), 0.6);
+  const m = { ...lesMissions.find((q) => q.genre === "vehicule")!, tempsCible: 60, gain: 1000 }, d = new DeroulementSecours(m), p = { x: m.lieu.x - Math.sin(m.lieu.cap) * 20, z: m.lieu.z + Math.cos(m.lieu.cap) * 20 };
+  for (let k = 0; k < 40; k++) d.avancer(1, { ...arret(9e3, 9e3), vitesse: 20 }); assert.equal(d.pourAffichage()[0].tempsEcoule, 40); assert.ok(d.pourAffichage()[0].chrono);
+  d.avancer(0.1, arret(p.x, p.z)); const t = d.temps; for (let k = 0; k < 50; k++) d.avancer(1, arret(p.x, p.z)); assert.equal(d.temps, t, "éteindre le feu ne compte pas dans le délai");
+});
+
+test("secours : pendant une urgence, la circulation monte toujours, d'un cran ou d'un quart", () => {
+  const crans = [0, 10, 23, 28, 60]; for (const max of [5, 20, 40, 60]) crans.forEach((n, i) => { const avant = usagersVoulus(n, max), apres = usagersUrgence(crans, i, max); assert.ok(apres > avant && apres <= Math.round(max * 1.25), `${n} sur ${max} : ${avant} puis ${apres}`); });
 });

@@ -9,7 +9,7 @@ import { peindreService, equiperToit } from "./modeleLivree.ts";
 import type { Service } from "./livrees.ts";
 import { poserMoteur } from "./autoMoteur.ts";
 import { uPalette } from "./autoMatieres.ts";
-import { coter, planDe, tracer, type Cotes, type Mesures, type Trace } from "./autoStyles.ts";
+import { coter, griffe2, planDe, tracer, type Cotes, type Mesures, type Trace } from "./autoStyles.ts";
 
 export const TEINTE_VITRE = 0x5b727c, NOIR = 0x0b0c0e, BRUT = 0x1d1e21;
 
@@ -187,7 +187,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
   // Montants de pare-brise noirs « toit flottant » (swift).
   if (t.montantNoir) so.inter([(k) => c.zBaie - 0.02 - v()[k + 7], (k) => v()[k + 7] - (c.zHaut + 0.02), (k) => v()[k + 8] - 0.095], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = NOIR; });
   // Griffe 16S : gouttières noires le long du pavillon.
-  if (m.id === "s16") so.inter([(k) => 0.030 - v()[k + 8], (k) => v()[k + 8] - 0.042, (k) => c.zHaut - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.30)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x22252a; });
+  if (griffe2(m) && !decouvert) so.inter([(k) => 0.030 - v()[k + 8], (k) => v()[k + 8] - 0.042, (k) => c.zHaut - v()[k + 7], (k) => v()[k + 7] - (c.zFin - 0.30)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = 0x22252a; });
   // Fjord 240 : large baguette de protection noire sur le flanc.
   if (m.id === "fjord" && !nu) {
     const yS = t.garde + 0.40, z0 = Math.max(zPorte - 0.05, c.zEssAv + c.arche + 0.03), z1 = c.zEssAr - c.arche - 0.03;

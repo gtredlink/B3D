@@ -7,7 +7,7 @@ export type Corps = "bicorps" | "tricorps" | "break" | "pickup" | "cabriolet" | 
 export type Optique = "lame" | "rect" | "rond" | "felin" | "amande" | "double" | "escamotable" | "carre" | "tribar" | "quad_rond" | "oval911" | "y_led" | "quad_led" | "c_clamp" | "ange" | "c8";
 export type FeuAr = "rect" | "bandeau" | "rond" | "triangle" | "vertical" | "ovale" | "lame" | "tribar" | "racetrack" | "quad_rond" | "y_led" | "c8";
 export type Calandre = "fine" | "large" | "nid" | "barres" | "ovale" | "pleine" | "double" | "basse" | "v" | "fer";
-export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "ramure" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille" | "crampons" | "octave" | "galbee";
+export type Jante = "cinq" | "cinqDouble" | "multi" | "turbine" | "tole" | "trous" | "hublots" | "six" | "etoile" | "pleine" | "evasee" | "croisillon" | "ramure" | "fourche" | "tirets" | "sept" | "eclats" | "vedette" | "muscle60" | "boulonnee" | "rayons" | "bicolore" | "vrille" | "crampons" | "octave" | "galbee" | "helice";
 export type Echappement = "simple" | "double" | "quad" | "central" | "triple" | "ovale" | "lateral";
 
 /** Cotes d'une silhouette. Hauteurs en mètres depuis le sol ; les abscisses se comptent depuis les essieux. */
@@ -91,6 +91,14 @@ const MODELES: Record<string, Part> = {
   tarn7x: { optique: "lame", feu: "rect", calandre: "nid", jante: "cinqDouble", pneu: 0.225, becquet: true, echappement: "double" },
   tarn7xsw: { optique: "lame", feu: "rect", calandre: "nid", jante: "cinqDouble", pneu: 0.225, becquet: true, echappement: "double" },
   s16: { pneu: 0.205, optique: "felin", feu: "triangle", calandre: "fine", jante: "galbee", becquet: false, echappement: "simple" },
+  // Famille de la 2.0 16S : roues en tôle à l'entrée de gamme, alliage au-dessus, 17 pouces sur la 177 ch.
+  griffe2: { pneu: 0.175, optique: "felin", feu: "triangle", calandre: "fine", jante: "tole", becquet: false, echappement: "simple" },
+  griffe2t: { pneu: 0.175, optique: "felin", feu: "triangle", calandre: "fine", jante: "tole", becquet: false, echappement: "simple" },
+  griffe2sw: { pneu: 0.175, optique: "felin", feu: "triangle", calandre: "fine", jante: "tole", becquet: false, echappement: "simple" },
+  griffe2cc: { pneu: 0.185, optique: "felin", feu: "triangle", calandre: "fine", jante: "cinq", becquet: false, echappement: "simple" },
+  griffe2rc: { pneu: 0.205, optique: "felin", feu: "triangle", calandre: "fine", jante: "cinqDouble", becquet: false, echappement: "double" },
+  griffe2_14v: { jante: "cinq", pneu: 0.185 }, griffe2_16: { jante: "cinq", pneu: 0.185 }, griffe2_16a: { jante: "cinq", pneu: 0.185 }, griffe2_16d: { jante: "cinq", pneu: 0.185 },
+  griffe2_sw16: { jante: "cinq", pneu: 0.185 }, griffe2_cc20: { jante: "multi" },
   swift: { optique: "felin", feu: "lame", calandre: "nid", jante: "multi", pneu: 0.195, montantNoir: true, becquet: true, echappement: "double" },
   mx: { optique: "escamotable", feu: "ovale", calandre: "ovale", jante: "multi", pneu: 0.195, echappement: "simple" },
   brise: { optique: "lame", feu: "rond", calandre: "ovale", jante: "octave", pneu: 0.205, echappement: "double", becquet: false },
@@ -122,7 +130,19 @@ const MODELES: Record<string, Part> = {
   fleuret430: { optique: "felin", feu: "rond", calandre: "basse", jante: "cinqDouble", pneu: 0.265, echappement: "central", becquet: false },
   sylphe: { optique: "rond", feu: "quad_rond", calandre: "ovale", jante: "cinq", pneu: 0.200, echappement: "double", becquet: false },
   alcyon: { optique: "lame", feu: "lame", calandre: "basse", jante: "etoile", pneu: 0.285, echappement: "double", becquet: false },
+  embrun: { optique: "lame", feu: "lame", calandre: "pleine", jante: "turbine", pneu: 0.235, echappement: "simple", becquet: false, baroud: true },
+  dorade: { optique: "felin", feu: "vertical", calandre: "pleine", jante: "tirets", pneu: 0.185, echappement: "simple", becquet: false },
+  otarie: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "turbine", pneu: 0.235, echappement: "simple", becquet: false },
+  comete: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "eclats", pneu: 0.215, echappement: "simple", becquet: false },
+  iris: { optique: "carre", feu: "rect", calandre: "pleine", jante: "octave", pneu: 0.235, echappement: "simple", becquet: false },
+  esker: { optique: "carre", feu: "vertical", calandre: "pleine", jante: "boulonnee", pneu: 0.215, echappement: "simple", becquet: false, baroud: true },
   braise: { optique: "carre", feu: "vertical", calandre: "pleine", jante: "eclats", pneu: 0.225, echappement: "simple", becquet: true },
+  clairiere: { optique: "lame", feu: "bandeau", calandre: "pleine", jante: "eclats", pneu: 0.235, echappement: "simple", becquet: true },
+  grelot: { optique: "rond", feu: "rond", calandre: "pleine", jante: "turbine", pneu: 0.195, echappement: "simple", becquet: false },
+  genette: { optique: "rect", feu: "vertical", calandre: "pleine", jante: "cinqDouble", pneu: 0.205, echappement: "simple", becquet: true },
+  lucane: { optique: "felin", feu: "bandeau", calandre: "nid", jante: "etoile", pneu: 0.205, echappement: "simple", becquet: true },
+  mugur: { optique: "lame", feu: "vertical", calandre: "pleine", jante: "tole", pneu: 0.165, echappement: "simple", becquet: false, baroud: true },
+  tison: { optique: "carre", feu: "vertical", calandre: "pleine", jante: "cinqDouble", pneu: 0.195, echappement: "simple", becquet: true },
   bronco68: { optique: "rond", feu: "tribar", calandre: "large", jante: "muscle60", pneu: 0.225, echappement: "double", becquet: false },
   griffe19: { optique: "rect", feu: "rect", calandre: "barres", jante: "hublots", pneu: 0.185, echappement: "double", becquet: true },
   tarn1800: { optique: "rond", feu: "rect", calandre: "barres", jante: "multi", pneu: 0.185, echappement: "simple", becquet: false },
@@ -139,6 +159,10 @@ const MODELES: Record<string, Part> = {
   shizuku_r: { optique: "felin", feu: "bandeau", calandre: "basse", jante: "eclats", pneu: 0.195, echappement: "simple", becquet: true, baroud: false },
   shizuku2: { optique: "felin", feu: "vertical", calandre: "basse", jante: "sept", pneu: 0.185, echappement: "simple", becquet: true, baroud: false },
   shizuku3: { optique: "felin", feu: "vertical", calandre: "basse", jante: "cinq", pneu: 0.195, echappement: "simple", becquet: true, baroud: false },
+  farallon: { optique: "lame", feu: "bandeau", calandre: "nid", jante: "cinqDouble", pneu: 0.245, echappement: "simple", becquet: true, montantNoir: true },
+  farallonhr: { optique: "lame", feu: "bandeau", calandre: "nid", jante: "croisillon", pneu: 0.245, echappement: "double", becquet: true, montantNoir: true },
+  farallonx: { optique: "lame", feu: "bandeau", calandre: "nid", jante: "helice", pneu: 0.245, echappement: "quad", becquet: true, montantNoir: true },
+  farallonc: { optique: "lame", feu: "bandeau", calandre: "nid", jante: "helice", pneu: 0.255, echappement: "quad", becquet: true, montantNoir: true },
   yamaneko: { optique: "felin", feu: "triangle", calandre: "nid", jante: "cinqDouble", pneu: 0.225, echappement: "simple", becquet: true, baroud: true, montantNoir: true },
   kotori: { optique: "felin", feu: "triangle", calandre: "basse", jante: "bicolore", pneu: 0.215, echappement: "simple", becquet: true },
   minato: { optique: "lame", feu: "lame", calandre: "basse", jante: "multi", pneu: 0.205, echappement: "simple", becquet: true },
@@ -214,6 +238,8 @@ const FEUX: Record<string, FeuAr[]> = { citadine: ["vertical", "rond", "rect"], 
 const CALANDRES: Record<string, Calandre[]> = { citadine: ["basse", "fine", "ovale"], compacte: ["fine", "nid", "large"], berline: ["double", "large", "barres"], coupe: ["basse", "large", "nid"], muscle: ["large", "barres"], supercar: ["basse"], break: ["double", "large"], suv: ["large", "barres", "nid"], cabriolet: ["ovale", "basse", "large"] };
 const JANTES: Record<string, Jante[]> = { citadine: ["cinq", "multi", "trous", "pleine"], compacte: ["cinqDouble", "multi", "turbine", "cinq"], berline: ["multi", "turbine", "cinqDouble"], coupe: ["cinqDouble", "etoile", "multi"], muscle: ["cinq", "etoile", "six"], supercar: ["cinqDouble", "etoile", "turbine"], break: ["multi", "cinqDouble"], suv: ["cinqDouble", "six", "turbine"], cabriolet: ["multi", "cinq", "etoile"] };
 
+/** La famille de la petite 2.0 16S : même avant et même capot, quelle que soit la caisse. */
+export const griffe2 = (m: { signature?: string }) => m.signature === "s16" || Boolean(m.signature?.startsWith("griffe2"));
 export interface Mesures { id: string; carrosserie: string; signature?: string; L: number; l: number; h: number; emp: number; r: number; electrique?: boolean;
   /** Architecture du moteur : s'il est donné, le bloc est posé sous le capot (voiture du joueur). */
   moteur?: string }
@@ -224,6 +250,7 @@ export function tracer(m: Mesures): Trace {
   t.optique = choix(OPTIQUES[m.carrosserie], t.optique, 0); t.feu = choix(FEUX[m.carrosserie], t.feu, 4); t.calandre = choix(CALANDRES[m.carrosserie], t.calandre, 8); t.jante = choix(JANTES[m.carrosserie], t.jante, 12);
   if (m.electrique) t.calandre = "pleine";
   Object.assign(t, MODELES[m.signature ?? m.id] ?? MODELES[m.id] ?? {});
+  if (griffe2(m)) Object.assign(t, MODELES[m.id] ?? {}); // les finitions de la famille choisissent leurs jantes
   gabarier(m, t);
   // Le capot ne passe jamais sous le haut des roues (+ marge anti-traversée de la coquille d'arche sur les supercars).
   // La ceinture des portières reste basse pour préserver de vraies vitres latérales sur les sportives.
@@ -262,7 +289,7 @@ export const LARGEUR_BARQUETTE = 0.64;
 export function planDe(m: Mesures, t: Trace, c: Cotes, q: number): Plan {
   const hPB = m.h - 0.03, zCap = c.zAv + 0.5 * (c.zBaie - c.zAv);
   const decouvert = t.corps === "cabriolet" || t.corps === "barquette";
-  const s16 = m.signature === "s16" || m.id === "s16";
+  const s16 = griffe2(m);
   // 206 S16 : capot court et bas, bombé modéré et régulièrement tombant vers le nez (pas de bosse centrale).
   const crete = t.corps === "bicorps" && m.h < 1.28 ? 0.3 : 0.2, part = t.nAv > 4.2 ? 0.45 : 0.5, Lc = c.zBaie - c.zAv;
   const capot: [number, number, number?][] = s16

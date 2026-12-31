@@ -246,6 +246,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
   gap: .6rem;
   font-size: .95rem;
 }
+.carte-entete #carte-circuit { background: #f0a020; color: #161b26; border: 2px solid #ffd88a; font-weight: 800; }
+.carte-entete #carte-circuit.vers-circuit::before { content: ""; display: inline-block; width: 1.15em; height: .9em; margin-right: .5em; vertical-align: -.08em; border: 1px solid #161b26; background: repeating-conic-gradient(#161b26 0 25%, #fff 0 50%) 0 0 / .46em .46em; }
 .carte-entete span { color: #b8c4d4; font-size: .88rem; }
 @media (max-height: 640px), (max-width: 640px) { #carte-aide { display: none; } .carte-entete button { padding: .3rem .6rem; font-size: .8rem; } }
 @media (max-width: 640px) {
@@ -391,6 +393,11 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   font-size: .85rem;
   line-height: 1.35;
 }
+.bilan-partie { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: .4rem; margin: .8rem 0 0; }
+.bilan-partie[hidden] { display: none; }
+.bilan-partie div { background: #e6ebf2; border-radius: .5rem; padding: .4rem .55rem; }
+.bilan-partie dt { font-size: .72rem; color: #4d586a; }
+.bilan-partie dd { margin: .1rem 0 0; font-weight: 750; font-variant-numeric: tabular-nums; }
 .info-discret { margin: .3rem 0 0; font-size: .8rem; color: #5a6577; }
 label { display: flex; gap: .55rem; align-items: center; padding: .15rem 0; font-size: .88rem; cursor: pointer; }
 input[type=checkbox] { accent-color: var(--bleu); width: 1.05rem; height: 1.05rem; flex-shrink: 0; }
@@ -779,6 +786,9 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 [data-atelier][hidden], .garage-orienter[hidden] { display: none; }
 .garage-orienter { display: grid; gap: .5rem; margin: .4rem 0 .8rem; padding: .8rem .9rem; border-radius: 10px; background: #ece7fb; border-left: 6px solid #5b3fa6; }
 .garage-orienter p { margin: 0; }
+.garage-ethanol { display: grid; gap: .45rem; margin: .4rem 0 .9rem; padding: .7rem .9rem; border-radius: 10px; background: #e3f0fb; border-left: 6px solid #2f7fd0; }
+.garage-ethanol[hidden] { display: none; }
+.garage-ethanol h3, .garage-ethanol p { margin: 0; }
 /* Sigle du réseau en tête du menu de garage */
 .garage-logo { flex: none; line-height: 0; }
 .garage-logo img { width: 92px; height: auto; }

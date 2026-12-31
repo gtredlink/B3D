@@ -67,6 +67,14 @@ export function composer(q: Qualite, g: Graphismes): Moyens {
 /** Circulation vraiment roulée : le choix du joueur, sans dépasser ce que la qualité permet. `ordre` : du plus vide au plus chargé. */
 export function circulationTenue(choix: string, plafond: string, ordre: readonly string[]): string { return ordre[Math.min(ordre.indexOf(choix), ordre.indexOf(plafond))] ?? choix; }
 
+/** Usagers autour du joueur : le réglage donne une heure moyenne, un tiers de plus en pointe, dans la limite de la qualité d'image. */
+export const usagersVoulus = (n: number, max: number) => Math.min(max, Math.max(n, Math.min(36, Math.round(n * 1.3))));
+/** Pendant une urgence : le cran de circulation au-dessus ; déjà au plus haut, un quart de plus. */
+export function usagersUrgence(crans: readonly number[], cran: number, max: number): number {
+  const base = usagersVoulus(crans[cran], max), plus = usagersVoulus(crans[Math.min(cran + 1, crans.length - 1)], Math.round(max * 1.25));
+  return plus > base ? plus : Math.round(base * 1.25);
+}
+
 /** Résolution imposée par le joueur, en part de celle de l'écran (1 : chaque pixel de l'écran est calculé ; 2 : quatre fois plus, puis réduit) ; 0 : automatique. */
 export const RESOLUTION = { min: 0.25, max: 2, pas: 0.05 } as const;
 export const lireResolution = (v: unknown): number => (typeof v === "number" && v >= RESOLUTION.min && v <= RESOLUTION.max ? v : 0);

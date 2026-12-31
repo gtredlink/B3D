@@ -32,6 +32,8 @@ export interface EtatDegats {
   roues: [number, number, number, number]; // [avG, avD, arG, arD] 0..1
   tirage: number;                         // -1..1 biais de direction (volant tordu)
   moteurCasse: boolean;
+  /** Moteur arrêté par l'eau, pas par un choc : il se démonte et se nettoie au lieu de se remplacer. */
+  noye: boolean;
   /** Ce que les chocs de face ont fait au moteur et au radiateur, 0..1. La tôle froissée (`avant`) n'y compte pas. */
   bloc: number;
   capotPlie: boolean;
@@ -112,7 +114,7 @@ export const creerDegats = (): EtatDegats => ({
   droite: 0,
   roues: [0, 0, 0, 0],
   tirage: 0,
-  moteurCasse: false, bloc: 0,
+  moteurCasse: false, noye: false, bloc: 0,
   capotPlie: false,
   pareChocsAvPerdu: false,
   pareChocsArPerdu: false, rayures: "",
@@ -144,7 +146,7 @@ export function reparerDegats(e: EtatDegats) {
   e.total = e.avant = e.arriere = e.gauche = e.droite = e.bloc = 0;
   e.roues[0] = e.roues[1] = e.roues[2] = e.roues[3] = 0;
   e.tirage = 0;
-  e.moteurCasse = false;
+  e.moteurCasse = e.noye = false;
   e.capotPlie = false;
   e.pareChocsAvPerdu = false;
   e.pareChocsArPerdu = false;

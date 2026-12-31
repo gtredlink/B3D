@@ -42,6 +42,8 @@ export interface Gabarit {
   scooter?: boolean;
   /** Monobras à gauche ou à droite, quand le modèle en a un. */
   monobras?: boolean;
+  /** Côté forcé ; sans lui, à droite pour les flats à cardan, à gauche pour les autres. */
+  monobrasDroite?: boolean;
   cadre: "treillis" | "perimetrique" | "berceau" | "poutre";
   pot: Pot;
   /** Moteur deux temps : chambres de détente. */
@@ -50,7 +52,7 @@ export interface Gabarit {
   soufflets: boolean; arcGardeBoue?: [number, number];
   /** Valises et top-case montés. */
   bagages: boolean;
-  transmission: "chaine" | "courroie" | "cardan";
+  transmission: "chaine" | "courroie" | "cardan" | "moyeu";
   /** 1 : central ; 2 : paire suivie par le bras ; 0 : dessiné par l'habillage (combiné latéral unique). */
   amortisseurs: 0 | 1 | 2;
   bassin: [number, number]; poignee: P3; pied: P3; reach: number; couche: number;

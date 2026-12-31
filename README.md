@@ -40,7 +40,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 
 ## Monde et contenu
 
-- **Grande Île d'Azur** (24 × 24 km mer comprise, ~239 km² de terres, ~459 km de routes, 145 carrefours) : Port-Azur, circuit permanent, col alpin en lacets, canyon, spéciales gravier et pistes de terre ; autour, les terres de l'Est, le massif du Nord et l'île aux Mouettes, puis le Grand Sud (Belrive, étang, coteaux), les Salines, les Mesas, les Landes du Couchant (Montorage, Col des Vents) et le Bois-Noir (Col des Aiguilles). Trois autoroutes : l'A1 fait le tour de l'île d'origine, l'A2 boucle au sud, l'A3 relie l'ouest au sud.
+- **Grande Île d'Azur** (24 × 24 km mer comprise, ~239 km² de terres, ~470 km de routes, 145 carrefours) : Port-Azur, circuit permanent, col alpin en lacets, canyon, spéciales gravier et pistes de terre ; autour, les terres de l'Est, le massif du Nord et l'île aux Mouettes, puis le Grand Sud (Belrive, étang, coteaux), les Salines, les Mesas, les Landes du Couchant (Montorage, Col des Vents) et le Bois-Noir (Col des Aiguilles). Trois autoroutes : l'A1 fait le tour de l'île d'origine, l'A2 boucle au sud, l'A3 relie l'ouest au sud.
 - **Arrêts de taxi habités** : gare, supermarché, plage et autres lieux ont leur décor, leurs voitures garées et leurs passants.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Boucle de l'Eifel** : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer. Trois départs : arrêté, lancé, ou « Tour touriste » depuis le parking (barrières, cônes, chrono du pont au portique sur 19,05 km, sortie vers le parking). Circulation en option, de légère à ultra dense, avec des pilotes prudents, réalistes, imprudents ou très imprudents.
@@ -91,10 +91,10 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (226)
+## Véhicules (265)
 
 <details>
-<summary>Motos (80)</summary>
+<summary>Motos (86)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -178,11 +178,17 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Shiranami Sterne 800 | Roadster | Twin 270° 776 cm³ | 83 ch | 202 kg |
 | Shiranami Fulmar 800 | Sport-GT | Twin 270° 776 cm³ | 83 ch | 205 kg |
 | Harukaze Tiercelet 650 | Supersport | 4 cyl 649 cm³ | 95 ch | 211 kg |
+| Rönnby Klassiker 9 | Électrique | Électrique 29 ch | 29 ch | 160 kg |
+| Uttara Vidyut 30 | Électrique | Électrique 41 ch | 41 ch | 207 kg |
+| Shanfeng Café 125 | Électrique | Électrique 7 ch | 7 ch | 120 kg |
+| Veilong Costaud 125 | Électrique | Électrique 20 ch | 20 ch | 153 kg |
+| Lodestone Ovale | Électrique | Électrique 86 ch | 86 ch | 198 kg |
+| Castorel Onde | Électrique | Électrique 48 ch | 48 ch | 177 kg |
 
 </details>
 
 <details>
-<summary>Voitures (146)</summary>
+<summary>Voitures (179)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -278,6 +284,22 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Varnholt Tarn 7 électrique | Compacte | Électrique 136 ch • Traction | 136 ch | 1615 kg |
 | Varnholt Tarn 8 X 320 | Compacte | 4 cyl 2.0 Turbo 320 ch • Intégrale | 320 ch | 1550 kg |
 | Pontvallier Griffe 16S | Citadine | 4 cyl 2.0 16S atmo • Traction | 137 ch | 1050 kg |
+| Pontvallier Griffe 1.1 | Citadine | 4 cyl 1.1 atmo • Traction | 60 ch | 910 kg |
+| Pontvallier Griffe 1.4 | Citadine | 4 cyl 1.4 atmo • Traction | 75 ch | 950 kg |
+| Pontvallier Griffe 1.4 16S | Citadine | 4 cyl 1.4 16S atmo • Traction | 88 ch | 995 kg |
+| Pontvallier Griffe 1.6 | Citadine | 4 cyl 1.6 16S atmo • Traction | 110 ch | 1025 kg |
+| Pontvallier Griffe 1.6 auto | Citadine | 4 cyl 1.6 16S atmo • Traction | 110 ch | 1050 kg |
+| Pontvallier Griffe 1.4 D | Citadine | 4 cyl 1.4 Turbo diesel • Traction | 70 ch | 990 kg |
+| Pontvallier Griffe 2.0 D | Citadine | 4 cyl 2.0 Turbo diesel • Traction | 90 ch | 1070 kg |
+| Pontvallier Griffe 1.6 D | Citadine | 4 cyl 1.6 Turbo diesel • Traction | 110 ch | 1136 kg |
+| Pontvallier Griffe Piste 180 | Citadine | 4 cyl 2.0 16S atmo • Traction | 177 ch | 1100 kg |
+| Pontvallier Griffe Break 1.4 | Citadine | 4 cyl 1.4 atmo • Traction | 75 ch | 1025 kg |
+| Pontvallier Griffe Break 1.6 | Citadine | 4 cyl 1.6 16S atmo • Traction | 110 ch | 1100 kg |
+| Pontvallier Griffe Break 2.0 D | Citadine | 4 cyl 2.0 Turbo diesel • Traction | 90 ch | 1150 kg |
+| Pontvallier Griffe Découvrable 1.6 | Citadine | 4 cyl 1.6 16S atmo • Traction | 110 ch | 1140 kg |
+| Pontvallier Griffe Découvrable 1.6 auto | Citadine | 4 cyl 1.6 16S atmo • Traction | 110 ch | 1165 kg |
+| Pontvallier Griffe Découvrable 2.0 | Citadine | 4 cyl 2.0 16S atmo • Traction | 137 ch | 1165 kg |
+| Pontvallier Griffe Découvrable 1.6 D | Citadine | 4 cyl 1.6 Turbo diesel • Traction | 110 ch | 1225 kg |
 | Shiranami Tsubame 1.6 | Citadine | 4 cyl 1.6 atmo • Traction | 135 ch | 1040 kg |
 | Momijima Soyo 1.6 | Cabriolet | 4 cyl 1.6 16S • Propulsion | 119 ch | 955 kg |
 | Markstein Kontor Diesel Taxi | Taxi | 4 cyl 2.0 Turbo Diesel • Propulsion | 136 ch | 1690 kg |
@@ -317,6 +339,23 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Rovinska Bura électrique | Hypercar | 4 moteurs 1914 ch • Intégrale | 1914 ch | 2150 kg |
 | Pfalzer Boxer Biturbo | Sportive | Flat-6 3.6 biturbo hybride • Intégrale | 711 ch | 1725 kg |
 | Solvang Héritage 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 430 ch | 1250 kg |
+| Sumavia Embrun 85 | SUV | Électrique 286 ch • Propulsion | 286 ch | 2131 kg |
+| Bixiao Dorade | Citadine | Électrique 156 ch • Traction | 156 ch | 1465 kg |
+| Bixiao Otarie 82 | Berline | Électrique 313 ch • Propulsion | 313 ch | 2130 kg |
+| Muyun Comète 64 | Compacte | Électrique 190 ch • Propulsion | 190 ch | 1840 kg |
+| Haneul Iris 84 | SUV | Électrique 228 ch • Propulsion | 228 ch | 2060 kg |
+| Karam Esker 81 | SUV | Électrique 204 ch • Traction | 204 ch | 1885 kg |
+| Rochevert Clairière 220 | SUV | Électrique 218 ch • Traction | 218 ch | 1923 kg |
+| Rochevert Grelot 80 | Citadine | Électrique 82 ch • Traction | 82 ch | 1275 kg |
+| Cévenole Genette 113 | Citadine | Électrique 113 ch • Traction | 113 ch | 1491 kg |
+| Pontvallier Lucane 156 | Citadine | Électrique 156 ch • Traction | 156 ch | 1530 kg |
+| Dumbrava Mugur 100 | Citadine | Électrique 102 ch • Traction | 102 ch | 1070 kg |
+| Rochevert Tison 150 | Citadine | Électrique 150 ch • Traction | 150 ch | 1449 kg |
+| Cierzo Farallón 1.5 | SUV | 4 cyl 1.5 Turbo • Traction | 150 ch | 1362 kg |
+| Cierzo Farallón 1.5 auto | SUV | 4 cyl 1.5 Turbo • Traction | 150 ch | 1388 kg |
+| Cierzo Farallón Rechargeable 245 | SUV | 4 cyl 1.4 Turbo hybride rechargeable • Traction | 245 ch | 1629 kg |
+| Cierzo Farallón 310 | SUV | 4 cyl 2.0 Turbo 310 ch • Intégrale | 310 ch | 1569 kg |
+| Cierzo Farallón Cinco 390 | SUV | 5 cyl 2.5 Turbo 390 ch • Intégrale | 390 ch | 1608 kg |
 | Rochevert Mirabelle 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1082 kg |
 | Cévenole Pastille 1.2 | Citadine | 3 cyl 1.2 • Traction | 82 ch | 1055 kg |
 | Dumbrava Codru 0.9 | Citadine | 3 cyl 0.9 Turbo • Traction | 90 ch | 1030 kg |
@@ -361,12 +400,12 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | `9` | Véhicule de secours : gyrophares seuls, on s'écarte de plus près et sans bruit |
 | `0` | Véhicule de secours à l'arrêt sur la route : bloquer la circulation, puis la rétablir ; dans un carrefour, toutes les branches s'arrêtent |
 | `V` | Basculer moto / voiture |
-| `R` | Replacer et réparer |
+| `R` | Bac à sable : replacer et réparer. Carrière : appeler la dépanneuse, ou repartir après une chute |
 | `Échap` | Menu / pause |
 
 **Reculer à moto.** À l'arrêt, relâchez le frein puis appuyez de nouveau : le pilote pousse la moto en arrière avec les pieds. Un coup de gaz remet la première.
 
-**Régulateur de vitesse.** Ses boutons n'apparaissent que sur les véhicules qui en ont un. Il se coupe au frein, à l'embrayage, au point mort, sur une perte d'adhérence, une chute ou un choc ; l'accélérateur dépasse la consigne sans le couper. L'adaptatif garde ses distances et freine jusqu'à 3 m/s² (2 à moto) ; au-delà il affiche « Freinez ! » et rend la main. Sur une voiture, un freinage d'urgence prend alors le relais ; un coup d'accélérateur franc l'annule. Trois distances : 0,9, 1,5 et 2,2 s. Il ne regarde que les véhicules de votre voie, et suit un deux-roues où qu'il roule dans sa file. Certains suivent jusqu'à l'arrêt complet.
+**Régulateur de vitesse.** Ses boutons n'apparaissent que sur les véhicules qui en ont un. Il se coupe au frein, à l'embrayage, au point mort, sur une perte d'adhérence, une chute ou un choc ; l'accélérateur dépasse la consigne sans le couper. L'adaptatif garde ses distances et freine jusqu'à 3 m/s² (2 à moto) ; au-delà il affiche « Freinez ! » et rend la main. Sur une voiture, un freinage d'urgence prend alors le relais ; un coup d'accélérateur franc l'annule. Trois distances : 0,4, 0,65 et 1 s. Il ne regarde que les véhicules de votre voie, et suit un deux-roues où qu'il roule dans sa file. Certains suivent jusqu'à l'arrêt complet.
 
 **Conduite autonome supervisée.** Option payante du garage sur les Tamarack, offerte en bac à sable. Bouton volant, touche W (clavier français), ou bouton carte tenu et clic du stick droit à la manette. La voiture suit le GPS vers le repère ou la mission, sinon la route, et respecte limitations, feux, priorités, ronds-points et insertions. Elle demande un geste sur la direction toutes les 30 s ; sans réponse, elle s'arrête en feux de détresse. Frein, coup de volant ou choc rendent la main. Elle ne contourne pas un véhicule arrêté et refuse les pistes, les épreuves et le hors-route. Code : `src/physique/conduiteAuto.ts`.
 
@@ -470,7 +509,7 @@ Le kart (`src/karts.ts`) reste hors du catalogue : ni vente, ni circulation. Ses
 
 ### Circuits du Vermandois et du Tardenois : données et régénération
 
-Deux petits circuits réels proposés sous un nom inventé : tracé et bâtiments proches tirés d'OpenStreetMap (© les contributeurs, ODbL), bacs à gravier, pneus et aménagements de paddock calés sur l'orthophotographie publique BD ORTHO, relief RGE ALTI au pas de 1 m via Géoplateforme (© IGN, Licence Ouverte 2.0) [données modifiées]. Ces mentions s'affichent dans le menu et doivent y rester. Longueurs mesurées à l'axe après lissage : **2 600 m** pour le Circuit du Vermandois (configuration complète de 2014, ~2 700 m annoncés, écart −3,7 %) et **3 297 m** pour le Circuit du Tardenois (~3 500 m annoncés, écart −5,8 %).
+Deux petits circuits réels proposés sous un nom inventé : tracé et bâtiments proches tirés d'OpenStreetMap (© les contributeurs, ODbL), bacs à gravier, pneus et aménagements de paddock calés sur l'orthophotographie publique BD ORTHO, relief RGE ALTI au pas de 1 m via Géoplateforme (© IGN, Licence Ouverte 2.0) [données modifiées]. Ces mentions s'affichent dans le menu et doivent y rester. Longueurs mesurées à l'axe après lissage : **2 400 m** pour le Circuit du Vermandois (configuration complète de 2014, ~2 700 m annoncés, écart −3,7 %) et **3 297 m** pour le Circuit du Tardenois (~3 500 m annoncés, écart −5,8 %).
 
 ```sh
 node outils/carteCircuit.ts --profil=vermandois --telecharger cache-vermandois public/cartes/vermandois

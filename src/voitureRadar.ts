@@ -7,6 +7,16 @@ const PLAN = 12, LARGE = 12;
 const REPOS = 20;
 export const estRadar = (o: Usager) => TYPES[o.type]?.radar === true && !o.nom;
 
+/** Zone d'un kilomètre qui suit une voiture-radar : elle y est, mais jamais au centre, et le boîtier ne dit pas laquelle c'est. */
+export interface ZoneDanger { x: number; z: number; r: number }
+export const RAYON_ZONE = 500;
+const ECART = 260, phases = new WeakMap<object, number>();
+export function zoneRadar(o: { x: number; z: number }, temps: number): ZoneDanger {
+  let p = phases.get(o); if (p === undefined) phases.set(o, (p = Math.random() * 100));
+  const a = p + temps / 45, d = ECART * (0.6 + 0.4 * Math.sin(p * 7 + temps / 31));
+  return { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d, r: RAYON_ZONE };
+}
+
 export interface Mesure { voiture: Usager; /** Photographié de face (croisé) ou de dos (il double). */ face: boolean }
 export class MesureEnRoulant {
   private avant = new Map<Usager, { a: number; repos: number }>();

@@ -9,6 +9,13 @@ const MARGE = 1.8;
 /** Travail aux roues tiré d'un litre, kWh. */
 const RENDU = { essence: 2.4, hybride: 3.1, electrique: 3.4 };
 
+/** Peu de réserve de puissance : même à fond, il boit à peine plus qu'au calme, et la marge ordinaire offrirait le bonus. */
+function retenue(f: { masse: number; scx?: number; couple: readonly (readonly [number, number])[] }): number {
+  const kW = f.couple.reduce((m, [t, n]) => Math.max(m, (n * t * 0.10472) / 1000), 0), v = 75 / 3.6;
+  const besoin = ((0.6 * (f.scx ?? 0.5) * v * v + (f.masse + 80) * 9.81 * 0.012) * v) / 1000;
+  return Math.min(1, 0.35 + (0.093 * kW) / besoin);
+}
+
 export interface Relief { longueur: number; montee: number; descente: number }
 /** Longueur, montées et descentes cumulées le long d'un tracé ; les points sans altitude sont sautés. */
 export function reliefDe(points: readonly { x: number; z: number; y?: number }[], longueur: number): Relief {
@@ -26,7 +33,7 @@ export function reliefDe(points: readonly { x: number; z: number; y?: number }[]
 /** Consommation à tenir sur tout le trajet, L/100 (équivalent essence). `charge` : colis ou passagers, kg. */
 export function cibleEco(v: Vehicule, charge: number, r: Relief): number {
   const f = v.fiche as { masse: number; hybride?: unknown }, genre = v.electrique ? "electrique" : f.hybride ? "hybride" : "essence";
-  const plat = (consoType(v) / (v.electrique ? KWH_PAR_LITRE : 1)) * (1 + (0.6 * charge) / f.masse) * MARGE;
+  const plat = (consoType(v) / (v.electrique ? KWH_PAR_LITRE : 1)) * (1 + (0.6 * charge) / f.masse) * MARGE * retenue(v.fiche);
   // La descente rend une part de ce que la montée a pris.
   const cote = (9.81 * (f.masse + charge) * Math.max(0, r.montee - 0.35 * Math.min(r.montee, r.descente))) / 3.6e6 / RENDU[genre];
   // Le lancement de départ pèse sur un trajet court : 50 km/h à prendre une fois.

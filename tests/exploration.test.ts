@@ -1,4 +1,9 @@
 // Exploration réelle : conversion par tuile, zone glissante, cache et registre, sur un petit extrait enregistré. Jamais de réseau.
+import { filesSeules } from "../src/carte/largeurs.ts";
+import { voieMarquee } from "../src/carte/voies.ts";
+import { marquagesDeRoute } from "../src/carte/mondeProcedural.ts";
+import { MarquesNettes } from "../src/carte/explo/marquesNettes.ts";
+import type { TronconRoute } from "../src/carte/types.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -199,4 +204,46 @@ test("autoroute à deux chaussées avec une sortie : terre-plein d'un bout à l'
   const ici = (x: number) => x > w.X + 60 - O.e && x < w.X + 940 - O.e; assert.ok(axe.some((q) => q.points.some((p) => ici(p.x)))); // hors du bord de la tuile
   for (const q of axe) for (const n of [q.noeudDepart, q.noeudArrivee]) if (n !== undefined && ici(donnees.noeuds[n].x)) assert.equal(donnees.noeuds[n].rayon, 0, "carrefour en pleine voie");
   for (const q of axe) for (const p of q.points) if (ici(p.x)) for (const d of [-6, -4, 4, 6]) { const e = carte.hauteurSol(p.x - p.tz * d, p.z + p.tx * d, p.y + 0.5) - p.y; assert.ok(Math.abs(e) < 0.12 + Math.abs(p.devers * d), `bosse de ${e.toFixed(2)} m à ${d} m de l'axe (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`); }
+});
+
+test("appareil au repos : la suite du trajet est rangée dans le cache sans être envoyée au jeu", async () => {
+  const recus: Message[] = [], cache = new CacheTuiles(new MagasinMemoire()), [e, n] = A.split("_").map(Number), loin = `${e + 2}_${n}`;
+  const lire = async (url: string) => { if (url.includes("wms-r")) { const u = new URL(url); return new Float32Array(Number(u.searchParams.get("WIDTH")) * Number(u.searchParams.get("HEIGHT"))).fill(50).buffer; } return new TextEncoder().encode(JSON.stringify({ features: url.includes("troncon_de_route") ? brut.routes : [], elements: [] })).buffer as ArrayBuffer; };
+  const s = new TuilesEnDirect(lire, cache, (m) => recus.push(m), async () => { await new Promise((r) => setImmediate(r)); }); s.demander(voisinesDe(A), [], undefined, [loin]);
+  for (let i = 0; i < 2000 && !(await cache.lire(loin)); i++) await new Promise((r) => setTimeout(r, 2));
+  assert.ok(await cache.lire(loin)); assert.ok(!recus.some((m) => m.genre === "tuile" && m.cle === loin)); assert.equal(recus.filter((m) => m.genre === "tuile").length, 9);
+});
+
+const droite = (id: string, z0: number, z1: number, o: Partial<TronconRoute> = {}): TronconRoute => { const n = Math.round(Math.abs(z1 - z0) / 5), v = Math.sign(z1 - z0); return { id, nom: "Autoroute", zone: "", largeur: 21.4, voies: 4, vitesseMax: 130, affichee: 130, surface: "bitume", niveau: 0, importance: 1, points: Array.from({ length: n + 1 }, (_, i) => ({ x: 0, y: 0, z: z0 + v * i * 5, tx: 0, tz: v, courbure: 0, devers: 0, s: i * 5 })), ...o } as TronconRoute; };
+
+test("autoroute au bord de la zone chargée : personne ne fait demi-tour, et la suite est prise dès qu'elle arrive", () => {
+  const noeuds = [0, 1, 2].map((id) => ({ id, x: 0, z: -1000 * id, rayon: 0, voie: "passage", bras: id === 1 ? 2 : 1 })), a = droite("a", 0, -1000, { terrePlein: { demi: 1.35, coupures: [] }, noeudDepart: 0, noeudArrivee: 1 }), b = droite("b", -1000, -2000, { terrePlein: { demi: 1.35, coupures: [] }, noeudDepart: 1, noeudArrivee: 2 });
+  const t = new TraficReseau([a], noeuds), j = { x: 30, z: -700, y: 0, cap: 0, vitesse: 0, u: 0, v: 0, lacet: 0, masse: 1400, gabarit: { demiLargeur: 0.9, demiLongueur: 2.1, inertie: 2200 } } as unknown as Parameters<typeof t.pas>[1]; t.regler(14, 0, -700);
+  let suite = 0; const avant = new Map<number, { z: number; cap: number }>();
+  for (let k = 0; k < 90 * 30; k++) {
+    if (k === 45 * 30) t.remplacer([a, b], noeuds, 0, -700); t.pas(1 / 30, j, () => 0);
+    t.usagers.forEach((u, i) => { const p = avant.get(i); if (p && Math.abs(u.x) < 100 && Math.abs(u.z - p.z) < 3) assert.ok(Math.cos(u.cap - p.cap) > 0.8, "demi-tour sur l'autoroute"); if (u.z < -1010 && u.z > -2000 && Math.abs(u.x) < 20) suite++; avant.set(i, { z: u.z, cap: u.cap }); });
+  }
+  assert.ok(suite > 0, "personne n'a pris la suite");
+});
+
+test("chaussée d'autoroute seule : files marquées, tenues par le maintien de voie et par les usagers", () => {
+  const r = droite("s", 0, -600, { sensUnique: true, voies: 3, largeur: 11.5 }), f = filesSeules(r)!; assert.equal(f.centres.length, 3); assert.ok(f.centres[0] > 0);
+  for (const c of f.centres) assert.ok(Math.abs(voieMarquee(r, c + 0.4)!.centre - c) < 1e-9);
+  assert.equal(marquagesDeRoute(r, []).filter((m) => m.larg === 0.15 && Math.abs(m.lat) < 3).length > 10, true); assert.equal(filesSeules({ ...r, bretelle: "sortie" }), null); assert.equal(filesSeules({ ...r, importance: 4 }), null);
+});
+
+test("chaussées qui se recouvrent : seule la plus importante garde ses lignes", () => {
+  const a = droite("a", 0, -600, { terrePlein: { demi: 1.35, coupures: [] } }), b = droite("b", 0, -600, { sensUnique: true, voies: 1, largeur: 4.5, importance: 2 }); b.points.forEach((p, i) => { p.x = Math.max(6, 2 + i * 0.25); });
+  const n = new MarquesNettes([a, b]), sa = n.nettoyer(a, marquagesDeRoute(a, [])), sb = n.nettoyer(b, marquagesDeRoute(b, [])); assert.deepEqual(sa, marquagesDeRoute(a, []));
+  for (const m of sb) for (const s of [m.s0 + 0.5, m.s1 - 0.5]) { const p = b.points[Math.round(s / 5)]; assert.ok(Math.abs(p.x - p.tz * m.lat) > 10.7 - 1.2, `trait à ${p.x.toFixed(1)}`); } assert.ok(sb.length > 0);
+});
+
+test("péage : l'autoroute continue sur l'esplanade que le relevé ne dessine pas", () => {
+  const l = lot({ e: 716, n: 7007, le: 1, ln: 1 }), base = { importance: "1", etat_de_l_objet: "En service", acces_vehicule_leger: "A péage", sens_de_circulation: "Sens direct", position_par_rapport_au_sol: "0", cpx_numero: "A1", nature: "Type autoroutier" };
+  const f = (n: number, a: number, b: number, p: object) => ({ type: "Feature", properties: { ...base, cleabs: `T${n}`, ...p }, geometry: { type: "LineString", coordinates: [[a, 7_007_500, 50], [(a + b) / 2, 7_007_500, 50], [b, 7_007_500, 50]] } });
+  const plein = { fictif: false, nombre_de_voies: 3, largeur_de_chaussee: 13.5 }, vide = { fictif: true, nombre_de_voies: 0, largeur_de_chaussee: 0 };
+  const t = convertirTuile({ ...l, routes: [f(1, 716_000, 716_300, plein), f(2, 716_300, 716_600, vide), f(3, 716_600, 717_100, plein)] } as unknown as Lot, 716, 7007);
+  const R = jouer(A, new Map([...lues, [A, t]])).donnees.routes.filter((r) => r.importance === 1 && !r.voisine); assert.ok(R.length >= 1); for (const r of R) { assert.equal(r.voies, 3); assert.ok(r.largeur >= 13); }
+  assert.ok(R.reduce((s, r) => s + r.points[r.points.length - 1].s, 0) > 950, "trou dans l'autoroute");
 });

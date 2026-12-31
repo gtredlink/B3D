@@ -3,7 +3,7 @@ import { saine } from "./controleTuile.ts";
 import type { TuileReelle } from "./tuile.ts";
 
 /** À augmenter quand la conversion change : les anciennes tuiles sont alors refaites. */
-export const VERSION_CONVERSION = 8;
+export const VERSION_CONVERSION = 11;
 export const TAILLE_CACHE = 100_000_000;
 /** Selon la place que le navigateur accorde : jusqu'à 500 Mo sur ordinateur, 200 Mo sur téléphone, 40 Mo au moins. */
 export const tailleConseillee = (quota: number | undefined, tactile: boolean) => Math.max(40_000_000, Math.min(tactile ? 200_000_000 : 500_000_000, (quota ?? 2 * TAILLE_CACHE) * (tactile ? 0.3 : 0.5)));

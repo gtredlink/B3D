@@ -18,7 +18,16 @@ export function variante(m: THREE.Material, u: Usage): THREE.Material {
 }
 
 /** Vitrage transparent vu des deux côtés : l'arrière des vitres d'abord, l'avant ensuite, comme le fait three.js. Ses copies le sont aussi. */
-export function deuxFaces<M extends THREE.Material>(m: M): M { m.forceSinglePass = true; m.userData.deuxFaces = true; return m; }
+export function deuxFaces<M extends THREE.Material>(m: M): M { m.forceSinglePass = true; m.userData.deuxFaces = true; vitrages.add(m); return m; }
+const vitrages = new Set<THREE.Material>();
+/** Un petit objet par matière à préparer d'avance : son premier passage à l'image ne fige plus rien. `couleur` : valeurs par sommet. */
+export function echantillon(m: THREE.Material, couleur: 3 | 4 = 3, repete = false): THREE.Mesh {
+  const g = new THREE.BufferGeometry(), poser = (nom: string, n: number) => g.setAttribute(nom, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+  poser("position", 3); poser("normal", 3); poser("uv", 2); poser("color", couleur); poser("aVitreUv", 2); poser("aVitreId", 1);
+  const o = repete ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); o.receiveShadow = true; return o;
+}
+/** Tous les vitrages du jeu, vus des deux côtés : le premier véhicule croisé, garé ou exposé fige sinon l'image un dixième de seconde. */
+export function echantillonsVitrages(): THREE.Object3D[] { return [...vitrages].flatMap((m) => ([3, 4] as const).flatMap((c) => (["dos", "face"] as const).map((f) => echantillon(variante(m, f), c)))); }
 
 /** À faire une fois par moteur de rendu. */
 export function dedoubler(gl: THREE.WebGLRenderer) {

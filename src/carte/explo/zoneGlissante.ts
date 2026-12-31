@@ -16,14 +16,15 @@ import type { Carte, DonneesMonde } from "../types.ts";
 
 /** Une tuile se construit dès qu'elle passe à moins de PRES m, et part au-delà de LOIN m. */
 export const PRES = 850, LOIN = 1500, AVANCE = 14; // AVANCE : secondes de route préparées devant
-export interface Service { demander(cles: string[], oubliees: string[], centre: [number, number]): void; arreter(): void }
+export interface Service { demander(cles: string[], oubliees: string[], centre: [number, number], avance?: string[]): void; arreter(): void }
 
 /** Le worker, ou à défaut le même code sur le fil principal (chargé seulement dans ce cas). */
 export function ouvrirService(recevoir: (m: Message) => void, max?: number): Service {
   let ouvrier: Worker | null = null, secours: Service | null = null, derniere: Parameters<Service["demander"]> | null = null, fini = false;
   const secourir = () => { if (fini || secours) return; ouvrier?.terminate(); ouvrier = null; void Promise.all([import("./tuilesEnDirect.ts"), import("./sourcesReelles.ts"), import("./cacheTuiles.ts")]).then(([t, s, c]) => { if (fini) return; secours = new t.TuilesEnDirect(s.lecteur(), typeof indexedDB === "undefined" ? null : new c.CacheTuiles(c.magasinNavigateur(), max), recevoir); if (derniere) secours.demander(...derniere); }); };
   try { ouvrier = new Worker(new URL("./ouvrierCarte.ts", import.meta.url), { type: "module" }); ouvrier.onmessage = (e) => recevoir(e.data as Message); ouvrier.onerror = (e) => { console.warn("Worker de carte indisponible :", e.message); secourir(); }; } catch { secourir(); }
-  return { demander: (...a) => { derniere = a; if (ouvrier) ouvrier.postMessage({ cles: a[0], oubliees: a[1], centre: a[2], max }); else secours?.demander(...a); }, arreter: () => { fini = true; ouvrier?.terminate(); secours?.arreter(); } };
+  return { demander: (...a) => { derniere = a; if (ouvrier) ouvrier.postMessage({ cles: a[0], oubliees: a[1], centre: a[2], avance: a[3], max }); else secours?.demander(a[0], a[1], a[2]); // sans second fil, rien d'avance : l'image en pâtirait
+    }, arreter: () => { fini = true; ouvrier?.terminate(); secours?.arreter(); } };
 }
 
 /** Décor vide qui prête ses matières aux tuiles et relaie les ordres du monde. */
@@ -98,8 +99,17 @@ export class ZoneGlissante {
     const utiles: string[] = [...new Set([...this.voulues.flatMap((k) => [k, ...voisinesDe(k)])])], garder = new Set([...utiles, ...[...this.carte.tuiles.keys()].flatMap(voisinesDe)]), oubliees: string[] = [];
     if (this.tache) for (const k of voisinesDe(this.tache.cle)) garder.add(k);
     for (const k of this.lues.keys()) if (!garder.has(k)) { this.lues.delete(k); oubliees.push(k); }
-    const horizon = `${Math.round((o.e + x) / 5000)},${Math.round((o.n - z) / 5000)}`, cles = utiles.join(); if (cles === this.demandees && !oubliees.length && horizon === this.horizonA) return;
-    this.demandees = cles; this.horizonA = horizon; this.service.demander(utiles, oubliees, [o.e + x, o.n - z]);
+    const horizon = `${Math.round((o.e + x) / 5000)},${Math.round((o.n - z) / 5000)}`, avance = this.calme ? this.suite(x, z, vx, vz, new Set(utiles)) : [], cles = utiles.join() + "|" + avance.join(); if (cles === this.demandees && !oubliees.length && horizon === this.horizonA) return;
+    this.demandees = cles; this.horizonA = horizon; this.service.demander(utiles, oubliees, [o.e + x, o.n - z], avance);
+  }
+  /** L'appareil suit sans peine : la suite du trajet se prépare dans le cache. */
+  calme = false;
+  /** Tuiles à prendre d'avance : la route droit devant sur une minute et demie, ou les alentours à l'arrêt. La plus proche d'abord. */
+  private suite(x: number, z: number, vx: number, vz: number, sauf: Set<string>): string[] {
+    const o = this.carte.origine, l = new Set<string>(), roule = Math.hypot(vx, vz) > 6;
+    if (!roule) { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) l.add(nomTuile(o, x + i * TAILLE_TUILE, z + j * TAILLE_TUILE)); }
+    else for (let t = AVANCE; t <= 90; t += 10) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) l.add(nomTuile(o, x + vx * t + i * TAILLE_TUILE, z + vz * t + j * TAILLE_TUILE));
+    return [...l].filter((k) => !sauf.has(k)).slice(0, 40);
   }
 
   private *construire(cle: string): Generator<unknown, void> {

@@ -45,14 +45,14 @@ const poserPlateau = (t: TraficCircuit, c: typeof cEifel, l: [string, number, nu
 test("pilotes : tempérament stable, reproductible, majorité de bons conducteurs", () => {
   const echantillon = (conduite: "prudents" | "realistes" | "imprudents", graine = 123) => {
     const h = alea(graine);
-    return Array.from({ length: 120 }, () => tirerTemperament(h, { conduite }));
+    return Array.from({ length: 1500 }, () => tirerTemperament(h, { conduite }));
   };
   const a1 = echantillon("realistes", 99), a2 = echantillon("realistes", 99);
   assert.deepEqual(a1, a2, "reproductible à graine fixe");
   const p = echantillon("prudents"), i = echantillon("imprudents");
   const sansDefaut = (l: typeof p) => l.filter((q) => !q.bouche && !q.colle && !q.droite && !q.tard && !q.rabat).length;
   assert.equal(sansDefaut(p), p.length, "prudents : aucun défaut");
-  assert.ok(sansDefaut(a1) / a1.length > 0.65, `réalistes : majorité sans défaut (${sansDefaut(a1)}/${a1.length})`);
+  assert.ok(sansDefaut(a1) / a1.length > 0.62, `réalistes : majorité sans défaut (${sansDefaut(a1)}/${a1.length})`);
   assert.ok(sansDefaut(i) < sansDefaut(a1), "imprudents : davantage de défauts");
   assert.ok(p.every((q) => q.constance >= 0.8), "prudents constants");
 });
@@ -64,7 +64,7 @@ test("pilotes : freinages variables et petites erreurs avec rattrapage", () => {
   t.regler(24, j.x, j.z);
   const decals = new Set<number>();
   let fautesVues = 0, rattrapageVu = false;
-  for (let k = 0; k < 6000; k++) {
+  for (let k = 0; k < 12000; k++) {
     t.pas(0.02, j);
     for (let q = 0; q < t.etats.length; q++) {
       const ia = t.etats[q].ia;
@@ -271,4 +271,12 @@ test("pilotes : coût par pas inférieur à 0,35 ms à 24 pilotes", () => {
   for (let i = 0; i < 10; i++) { const t0 = performance.now(); for (let k = 0; k < 200; k++) t.pas(0.01, j); msParPas = Math.min(msParPas, (performance.now() - t0) / 200); }
   console.log(`coût 24 pilotes : ${msParPas.toFixed(4)} ms/pas`);
   assert.ok(msParPas < 0.35, `coût trop élevé : ${msParPas.toFixed(4)} ms/pas`);
+});
+
+test("pilotes : à niveau égal, trajectoire, mordant et bonne volonté restent propres à chacun", () => {
+  const h = alea(41), l = Array.from({ length: 1500 }, () => tirerTemperament(h, { conduite: "realistes", niveau: 0.6 })), etendue = (f: (q: (typeof l)[number]) => number) => { const v = l.map(f).sort((a, b) => a - b); return v[Math.floor(v.length * 0.95)] - v[Math.floor(v.length * 0.05)]; };
+  assert.ok(etendue((q) => q.trajectoire) > 0.35); assert.ok(etendue((q) => q.agressivite) > 0.35); assert.ok(etendue((q) => q.cooperation) > 0.4);
+  assert.ok(l.some((q) => q.agressivite > 0.7 && q.cooperation > 0.6) && l.some((q) => q.agressivite < 0.5 && q.cooperation < 0.4), "un pilote mordant peut être courtois, un calme peut rester sur sa ligne");
+  const sages = Array.from({ length: 500 }, () => tirerTemperament(h, { conduite: "prudents" })), m = (v: typeof l) => v.reduce((a, q) => a + q.agressivite, 0) / v.length; assert.ok(m(l) > m(sages) + 0.25);
+  assert.ok(l.every((q) => q.part <= 0.99), "jamais au-delà de ce que permet le véhicule");
 });

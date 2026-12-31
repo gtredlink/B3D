@@ -218,7 +218,7 @@ export class TraficCircuit {
   private enZone(s: number) { return Boolean(this.o.cones?.()) && s > ZONE0 && s < ZONE1; }
   /** Trajectoire idéale vue par ce pilote : les moins habiles coupent moins et se placent trop tôt ou trop tard. */
   private ligneDe(k: number, i: number): number {
-    const d = this.ligne(i), { ampleur, avance } = styleLigne(this.etats[k].pilote.niveau, k); if (ampleur > 0.995) return d;
+    const d = this.ligne(i), { ampleur, avance } = styleLigne(this.etats[k].pilote.trajectoire, k); if (ampleur > 0.995) return d;
     let f = 1;
     if (this.o.cones?.()) { const s = (i % this.n) * this.c.pas; f = lisse(0, 250, Math.max(ZONE0 - s, s - ZONE1)); if (f <= 0) return d; }
     const u = i + avance / this.c.pas, a = Math.floor(u), T = this.trajectoire.d, n = this.n, d0 = T[(a + n) % n], sienne = (d0 + (T[(a + 1 + n) % n] - d0) * (u - a)) * ampleur;
@@ -238,7 +238,7 @@ export class TraficCircuit {
     const ant = Math.max(0.05, 0.12 * (1 - st.ia.decalFrein * 3) / Math.max(0.8, st.multFrein));
     const i = (st.i + Math.round((o.vit * ant) / this.c.pas)) % this.n;
     // Moins de largeur utilisée, virage plus serré, donc passé moins vite.
-    const { ampleur } = styleLigne(p.niveau, k); let v = a.ligne[i]; if (ampleur < 0.995) v = Math.min(v, a.axe[i] + (v - a.axe[i]) * ampleur);
+    const { ampleur } = styleLigne(p.trajectoire, k); let v = a.ligne[i]; if (ampleur < 0.995) v = Math.min(v, a.axe[i] + (v - a.axe[i]) * ampleur);
     if (Math.abs(st.e) > 0.5 || st.tenu !== null) v = Math.min(v, a.axe[i] * (Math.abs(st.e) > 2 ? 0.96 : 1));
     v *= Math.min(1, p.part * st.ia.rythme * (p.tard ? 1.02 : 1));
     if (this.o.cones?.()) {

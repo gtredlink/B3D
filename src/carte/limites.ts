@@ -40,6 +40,14 @@ export function limiteEn(r: RouteLimitee & Pick<TronconRoute, "hameaux" | "appro
   return l;
 }
 
+/** Mètres laissés après un panneau pour ralentir : on y juge encore sur l'ancienne limite. */
+export const DELAI_PANNEAU = 60;
+/** Limite qui sert à verbaliser : la plus haute entre celle du lieu et celle d'avant le dernier panneau s'il vient d'être franchi. null trop près d'un carrefour : on ignore d'où vient le conducteur. */
+export function limiteRelevee(r: RouteLimitee & Pick<TronconRoute, "hameaux" | "approches" | "points">, s: number, pluie: boolean, sens: 1 | -1): number | null {
+  const avant = s - DELAI_PANNEAU * sens, ici = limiteEn(r, s, pluie, sens); if (ici === null || avant < 0 || avant > r.points[r.points.length - 1].s) return null;
+  return Math.max(ici, limiteEn(r, avant, pluie, sens) ?? ici);
+}
+
 /** Limite et agglomération d'une route à l'un de ses bouts : ce que connaît déjà un usager qui en débouche. */
 export function auNoeud(r: TronconRoute, noeud: number): { limite: number | null; agglo: string | undefined } {
   const L = r.points[r.points.length - 1].s, fin = r.noeudArrivee === noeud, a = r.approches?.find((q) => q.nom && (fin ? q.s1 === L : q.s0 === 0));

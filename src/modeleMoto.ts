@@ -11,6 +11,7 @@ import { amortisseurs, brasOscillant, cadre, chaine, echappement, fourcheBas, fo
 import { geoHalos, HALO_MOTO } from "./autoMatieres.ts";
 import { habillage, phareFourche, trousse, type Habit } from "./motoHabillage.ts";
 import { portraitMoto } from "./motoPortraits.ts";
+import { lampe } from "./motoFeux.ts";
 import { FroissageMoto, type PieceMoto } from "./motoFroissage.ts";
 import { ToileTableau, ficheTableau, geometrieEcran } from "./motoTableau.ts";
 import { EPAULE, HANCHE, MEMBRES, OS, pilote } from "./motoPilote.ts";
@@ -123,8 +124,9 @@ export class ModeleMoto {
     if (P.caisseVerre) abimables.push({ mesh: mailler(this.caisse, P.caisseVerre, verre), role: "caisse" });
     this.stop = new THREE.MeshBasicMaterial({ color: 0x8a1a16 });
     const [sx, sy, sz] = habit.stopTaille;
-    const feu = mailler(this.caisse, sx === sy ? new THREE.CylinderGeometry(sx / 2, sx / 2, sz, 16).rotateX(Math.PI / 2) : new THREE.BoxGeometry(sx, sy, sz), this.stop);
-    feu.castShadow = false; feu.position.set(...habit.stop); this.feuStop = feu;
+    const signe = lampe(f.id, habit.stop);
+    const feu = mailler(this.caisse, signe ? signe.geo : sx === sy ? new THREE.CylinderGeometry(sx / 2, sx / 2, sz, 16).rotateX(Math.PI / 2) : new THREE.BoxGeometry(sx, sy, sz), this.stop);
+    feu.castShadow = false; feu.position.set(...(signe?.p ?? habit.stop)); this.feuStop = feu;
 
     abimables.push({ mesh: mailler(this.fourche, P.fourche), role: "fourche" });
     if (P.fourcheVerre) abimables.push({ mesh: mailler(this.fourche, P.fourcheVerre, verre), role: "fourche" });

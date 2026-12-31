@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { factureChoc } from "../outils/pieces.ts";
-import { creerDegats } from "../src/degats.ts";
+import { creerDegats, garderDegats, reparerDegats, reprendreDegats } from "../src/degats.ts";
 import { MOTOS } from "../src/motos.ts";
-import { tauxHoraire } from "../src/pieces.ts";
+import { chiffrer, tauxHoraire } from "../src/pieces.ts";
 import { baremePour, factureReparation, prixVehicule } from "../src/valeur.ts";
 import { VOITURES } from "../src/voitures.ts";
 
@@ -24,4 +24,12 @@ test("devis de choc : tout le parc croît avec la vitesse, sans dépasser la val
 });
 test("devis de choc : la moindre marque se redresse", () => {
   for (const id of ["pastille", "gt3rs"]) for (const total of [0.001, 0.01, 0.05]) { const d = creerDegats(); d.total = total; const f = factureReparation(d, baremePour(voiture(id))); assert.ok(f.total >= 70, `${id} ${total} : ${f.total} €`); }
+});
+
+test("moteur noyé : une ligne à part, moins chère qu'un moteur neuf, gardée puis effacée par la réparation", () => {
+  for (const f of [voiture("gti7"), voiture("electrique"), ...["roadster", "electrique"].map((id) => MOTOS.find((m) => m.id === id)!)]) {
+    const b = baremePour(f), d = creerDegats(), casse = creerDegats(); d.moteurCasse = d.noye = casse.moteurCasse = true;
+    const l = chiffrer(d, b), neuf = chiffrer(casse, b); assert.ok(l.length === 1 && /noyé/.test(l[0].nom), f.id); assert.ok(l[0].cout > 0 && l[0].cout < neuf[0].cout, `${f.id} : ${l[0].cout} pour ${neuf[0].cout}`);
+    const garde = garderDegats(d); assert.equal(garde?.noye, true); reparerDegats(d); assert.equal(d.noye || d.moteurCasse, false); reprendreDegats(d, garde); assert.equal(d.noye && d.moteurCasse, true);
+  }
 });

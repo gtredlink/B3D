@@ -2,9 +2,10 @@
  * Projet de préparation : le joueur choisit pièces, pneus et peinture, voit le résultat sur son véhicule, et rien n'est monté ni payé avant qu'il accepte le devis.
  * Logique pure ; l'affichage est dans `main.ts`, la facturation reste celle de `GestionnaireGarage`.
  */
+import { emportVehicule } from "./livraisons.ts";
 import { PRIX_ETHANOL } from "./carburants.ts";
 import { remiser } from "./enseignes.ts";
-import { CATEGORIES_PIECES, type CategoriePiece, type GenreVehicule, type GestionnaireGarage, LIVREES, type Livree, NOMS_NIVEAUX, type PreparationVehicule, PRIX_ACCENT, PRIX_AILERON, PRIX_CONDUITE_AUTO, PRIX_JANTES, PRIX_LIVREE, PRIX_PEINTURE } from "./garage.ts";
+import { CATEGORIES_PIECES, type CategoriePiece, type GenreVehicule, type GestionnaireGarage, LIVREES, type Livree, nomNiveau, type PreparationVehicule, PRIX_ACCENT, PRIX_AILERON, PRIX_CONDUITE_AUTO, PRIX_JANTES, PRIX_LIVREE, PRIX_PEINTURE } from "./garage.ts";
 import { SERVICES, type Service } from "./livrees.ts";
 import { NOM_CONDUITE_AUTO } from "./physique/conduiteAuto.ts";
 import { GAMMES_PNEUS, type Monte, MONTAGE, prixTrain, TYPES_PNEUS } from "./pneumatiques.ts";
@@ -42,7 +43,7 @@ export function lignesProjet(g: GestionnaireGarage, genre: GenreVehicule, id: st
   if (c.aileron !== a.aileron) l.push({ cle: "aileron", nom: "Aileron", de: "", vers: c.aileron ? "Aileron sport" : c.aileron === null ? "Origine" : "Sans aileron", prix: paye(PRIX_AILERON, !c.aileron || p.aileronAchete), annuler: () => { c.aileron = a.aileron; }, poser: () => g.acheterVisuel(genre, id, "aileron", c.aileron) });
   // Après la peinture : repeindre retire la livrée de service.
   if (o.fiche && c.service !== a.service) { const s = c.service, f = o.fiche; l.push({ cle: "service", nom: "Livrée de service", de: a.service ? SERVICES[a.service].nom : "", vers: s ? SERVICES[s].nom : "Retirée", prix: s ? paye(SERVICES[s].prix, g.serviceAcquis(id, s)) : 0, annuler: () => { c.service = a.service; }, poser: () => g.poserService(id, s, f) }); }
-  for (const { id: k, nom: titre } of CATEGORIES_PIECES) if (c.pieces[k] !== a.pieces[k] && !(k === "pneus" && c.pneus)) l.push({ cle: k, nom: titre, de: NOMS_NIVEAUX[a.pieces[k]], vers: NOMS_NIVEAUX[c.pieces[k]], prix: g.prixPiece(genre, id, k, c.pieces[k]), annuler: () => { c.pieces[k] = a.pieces[k]; }, poser: () => g.acheterPiece(genre, id, k, c.pieces[k]) });
+  for (const { id: k, nom: titre } of CATEGORIES_PIECES) if (c.pieces[k] !== a.pieces[k] && !(k === "pneus" && c.pneus)) l.push({ cle: k, nom: titre, de: nomNiveau(genre, id, k, a.pieces[k], emportVehicule), vers: nomNiveau(genre, id, k, c.pieces[k], emportVehicule), prix: g.prixPiece(genre, id, k, c.pieces[k]), annuler: () => { c.pieces[k] = a.pieces[k]; }, poser: () => g.acheterPiece(genre, id, k, c.pieces[k]) });
   if (o.fiche && c.pneus) {
     const f = o.fiche, q = c.pneus, m = "neuf" in q ? q.neuf : p.jeux?.[q.jeu]?.monte;
     l.push({ cle: "train", nom: "neuf" in q ? "Quatre pneus neufs" : "Pneus du râtelier", de: "", vers: !m ? "Pneus d'origine" : TYPES_PNEUS[m.type].piste ? TYPES_PNEUS[m.type].nom : `${TYPES_PNEUS[m.type].nom}, ${GAMMES_PNEUS[m.gamme].nom.toLowerCase()}`, prix: g.illimite ? 0 : "neuf" in q ? remiser(prixTrain(f, q.neuf), o.tarifPneus) : 4 * MONTAGE, annuler: () => { c.pneus = null; c.pieces.pneus = a.pieces.pneus; }, poser: () => ("neuf" in q ? g.acheterPneus(f, q.neuf, o.tarifPneus) : g.remonterPneus(f, q.jeu)) });

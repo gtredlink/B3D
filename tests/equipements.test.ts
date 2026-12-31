@@ -38,7 +38,8 @@ test("équipement : chaque fiche du parc est inscrite, chaque inscription existe
       if (e.abs) assert.ok(e.annee >= (g === "moto" ? 1988 : 1978), `${id} : antiblocage avant l'heure`);
       if (e.esp) assert.ok(g === "voiture" && e.abs && e.tc && e.annee >= 1995, `${id} : pas d'antidérapage sans le reste`);
       if (e.cabrage) assert.ok(g === "moto" && e.tc && e.annee >= 2009, id);
-      if (g === "moto" && e.annee >= 2017 && !["gerboise", "supermotard"].includes(id)) assert.ok(e.abs, `${id} : obligatoire`);
+      // Classe 125 (11 kW au plus en continu) : le freinage combiné suffit à la loi, sans antiblocage.
+      if (g === "moto" && e.annee >= 2017 && !["gerboise", "supermotard", "klassiker", "shanfeng"].includes(id)) assert.ok(e.abs, `${id} : obligatoire`);
       if (g === "voiture" && e.annee >= 2014 && !["kart390", "kart125", "ccf", "fpt", "citybus"].includes(id)) assert.ok(e.esp, `${id} : obligatoire`);
     }
   }

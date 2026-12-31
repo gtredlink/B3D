@@ -16,6 +16,12 @@ export const AIDE: readonly Rubrique[] = [
     "Colis fragiles et passagers n'aiment ni chocs ni freinages brusques. À moto, un client monte derrière vous s'il y a deux places ; malades, familles et bagages prennent une voiture.",
     "Les épreuves, avec les missions, prêtent le véhicule et versent une prime par médaille.",
   ] },
+  { titre: "Pompiers et ambulance", actions: ["livraisons", "secours"], texte: [
+    "En urgence, roulez deux-tons allumés : ni radars ni police ne vous retiennent, mais la circulation est plus dense.",
+    "Un délai s'affiche dès le départ. Chaque demi-minute de retard retire 10 % de la rémunération, 60 % au plus.",
+    "Une ambulance sans urgence suit le code de la route : radars, police et points du permis comptent.",
+    "Véhicule détruit : la mission est perdue. S'il était prêté, vous retrouvez le vôtre là où vous l'aviez laissé.",
+  ] },
   { titre: "Carrière : objectifs, maisons, bonus", actions: ["livraisons", "carte"], texte: [
     "Aucun ordre, aucun délai : missions, épreuves, découverte, tout compte. La liste des objectifs, avec leurs primes, est en haut de la fenêtre des missions.",
     "Complétez des collections de véhicules : par pays, par époque, électriques, motos. Un même véhicule peut compter dans plusieurs.",
@@ -56,7 +62,7 @@ export const AIDE: readonly Rubrique[] = [
     "Aucun flash ne se voit : l'avis arrive par courrier. La marge est double de celle d'un radar fixe : 10 km/h, ou 10 % au-delà de 100.",
   ] },
   { titre: "Code de la route et courrier", actions: ["courrier"], texte: [
-    "Feu rouge, refus de priorité, ligne continue, contresens ou voiture suivie de trop près : une patrouille qui vous voit vous arrête. Certains feux ont un appareil photo.",
+    "Feu rouge, refus de priorité, ligne continue, contresens ou voiture suivie de trop près : une patrouille qui vous voit vous arrête.",
     "Le réglage Rappels du code signale la faute commise, même sans témoin.",
     "L'enveloppe en haut de l'écran ouvre le courrier. Payée tôt, une amende est réduite ; oubliée, elle est majorée, puis un véhicule est saisi.",
     "Doublez un cycliste à un mètre en ville, un mètre cinquante ailleurs, et attendez si la place manque.",
@@ -64,6 +70,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Permis et boîtier d'alerte", actions: ["menu"], texte: [
     "Les points reviennent en roulant sans infraction, ou avec un stage payé dans l'onglet Partie. À zéro, une minute d'auto-école payante, puis un permis à six points.",
     "Le boîtier d'alerte, par abonnement, prévient des zones de danger et des accidents.",
+    "Une voiture-radar y apparaît comme une zone orange d'un kilomètre qui se déplace avec elle, sans sa place exacte.",
   ] },
   { titre: "Carte et GPS", actions: ["carte"], texte: [
     "Un appui sur la mini-carte ouvre la grande carte.",
@@ -106,7 +113,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Recharge électrique", actions: [], texte: [
     "Les électriques se rechargent aux bornes, en bord de route et sur les parkings. Garez-vous sur une place : la charge part seule. Une place affichée hors service ? Prenez la voisine.",
-    "De 7 kW au refuge à 400 kW sur l'autoroute : la charge va au rythme du plus faible, borne, véhicule ou batterie. Après 80 %, elle ralentit beaucoup : mieux vaut repartir.",
+    "De 7 à 400 kW, le plus faible décide : borne, véhicule ou batterie. Le temps passe en accéléré : 20 s au mieux pour 80 %, deux minutes au pire pour le plein.",
     "Sur Tamarack Rapide et Grand Volt, la place se paie à la minute une fois la charge finie. Tamarack Rapide coûte moins cher la nuit. En carrière, un abonnement baisse le prix du kWh.",
     "Une hybride rechargeable prend l'essence à la pompe et le courant à la borne. Une hybride sans prise ne prend que de l'essence.",
   ] },
@@ -114,6 +121,7 @@ export const AIDE: readonly Rubrique[] = [
     "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage BD annonce ses prix.",
     "L'assurance, dans Partie, paie une part des réparations ; un accident responsable monte le malus. Sans elle, vous payez aussi les dégâts des autres, et 750 € au premier contrôle.",
     "Au devis, vous pouvez payer la réparation sans l'assurance : rien n'est déclaré et le malus ne monte pas. Sous la franchise, c'est automatique.",
+    "En carrière, les dégâts restent au véhicule : en changer ne répare rien. Tombé à la mer, son moteur est noyé : dépanneuse, puis garage.",
   ] },
   { titre: "Boîte de vitesses et aides", actions: ["boite", "monter", "descendre"], texte: [
     "La boîte automatique a trois caractères : Éco, Route et Sport. En manuelle, c'est vous qui passez les rapports.",

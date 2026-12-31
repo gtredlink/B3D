@@ -49,9 +49,11 @@ test("véhicule détruit par un autre : sa valeur est remboursée, enlèvement e
 test("témoignage de la circulation : chacun roule de son côté, et le carrefour dit par où l'on arrivait", () => {
   const m = MONDES_PRETS[0], d = genererMonde(m.graine, m.id, m.nom), carte = construireCarteMonde(d), t = new TraficReseau(carte.routes, carte.noeuds), n = d.noeuds.find((q) => (carte.routes.filter((r) => r.noeudArrivee === q.id || r.noeudDepart === q.id).length >= 3))!;
   const j = { x: n.x + 60, z: n.z, y: undefined, cap: 0, u: 0, v: 0, vitesse: 0, gabarit: { demiLongueur: 2, demiLargeur: 0.9 } } as never; t.regler(40, n.x, n.z);
+  // Qui quitte le carrefour n'arrive par aucune branche : seuls ceux qui s'en approchent comptent.
+  const sort = (o: { x: number; z: number; cap: number }) => { const q = d.noeuds.reduce((b, z) => Math.hypot(z.x - o.x, z.z - o.z) < Math.hypot(b.x - o.x, b.z - o.z) ? z : b); return (q.x - o.x) * Math.sin(o.cap) - (q.z - o.z) * Math.cos(o.cap) < 0; };
   let vus = 0, bons = 0, noeuds = 0, rangs = 0;
-  for (let k = 0; k < 1500; k++) { t.pas(0.04, j); if (k % 25) continue; for (const o of t.usagers) { if (o.libre || Math.abs(o.x) > 1e5) continue; const a = t.temoigner(o, { x: o.x, z: o.z, cap: o.cap }); if (a.noeud?.engageO) continue; if (a.noeud) { noeuds++; if (a.noeud.rangJ !== null) rangs++; } else if (a.axe !== null) { vus++; if (a.axe > 0) bons++; } } }
-  assert.ok(vus > 200 && bons / vus > 0.97, `${bons} sur ${vus} à droite`); assert.ok(noeuds > 10 && rangs / noeuds > 0.85, `${rangs} arrivées reconnues sur ${noeuds}`);
+  for (let k = 0; k < 1500; k++) { t.pas(0.04, j); if (k % 25) continue; for (const o of t.usagers) { if (o.libre || Math.abs(o.x) > 1e5) continue; const a = t.temoigner(o, { x: o.x, z: o.z, cap: o.cap }); if (a.noeud?.engageO) continue; if (a.noeud) { if (sort(o)) continue;  noeuds++; if (a.noeud.rangJ !== null) rangs++; } else if (a.axe !== null) { vus++; if (a.axe > 0) bons++; } } }
+  assert.ok(vus > 200 && bons / vus > 0.97, `${bons} sur ${vus} à droite`); assert.ok(noeuds > 10 && rangs / noeuds > 0.95, `${rangs} arrivées reconnues sur ${noeuds}`);
 });
 
 test("sans assurance : les dégâts causés aux autres se paient, selon le choc et le véhicule touché", () => {

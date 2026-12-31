@@ -1,5 +1,17 @@
 {
  "voiture": {
+    "embrun": { "debut": 2025, "fin": null, "neuf": 42600, "bas": 30000, "moyen": 35000, "haut": 39500, "kmBas": 45000, "kmHaut": 5000 },
+  "dorade": { "debut": 2025, "fin": null, "neuf": 26490, "bas": 17500, "moyen": 20500, "haut": 23800, "kmBas": 35000, "kmHaut": 3000 },
+  "otarie": { "debut": 2023, "fin": null, "neuf": 46990, "bas": 24000, "moyen": 29500, "haut": 36500, "kmBas": 80000, "kmHaut": 10000 },
+  "comete": { "debut": 2022, "fin": null, "neuf": 33990, "bas": 15000, "moyen": 19500, "haut": 26000, "kmBas": 95000, "kmHaut": 10000 },
+  "iris": { "debut": 2021, "fin": null, "neuf": 48800, "bas": 23000, "moyen": 30000, "haut": 40000, "kmBas": 110000, "kmHaut": 10000 },
+  "esker": { "debut": 2024, "fin": null, "neuf": 41990, "bas": 29000, "moyen": 33500, "haut": 38500, "kmBas": 50000, "kmHaut": 5000 },
+  "tison": {"debut": 2024, "fin": null, "neuf": 33000, "bas": 21500, "moyen": 25000, "haut": 28500, "kmBas": 40000, "kmHaut": 5000},
+  "clairiere": {"debut": 2024, "fin": null, "neuf": 46990, "bas": 27000, "moyen": 31500, "haut": 36500, "kmBas": 50000, "kmHaut": 8000},
+  "grelot": {"debut": 2026, "fin": null, "neuf": 19490, "bas": 15500, "moyen": 17000, "haut": 18300, "kmBas": 8000, "kmHaut": 1000},
+  "genette": {"debut": 2024, "fin": null, "neuf": 23400, "bas": 14500, "moyen": 16800, "haut": 19300, "kmBas": 40000, "kmHaut": 6000},
+  "lucane": {"debut": 2023, "fin": null, "neuf": 38200, "bas": 20000, "moyen": 24000, "haut": 28500, "kmBas": 50000, "kmHaut": 8000},
+  "mugur": {"debut": 2025, "fin": null, "neuf": 18900, "bas": 11800, "moyen": 13800, "haut": 15800, "kmBas": 25000, "kmHaut": 4000},
   "gti7_230": {
    "debut": 2013,
    "fin": 2017,

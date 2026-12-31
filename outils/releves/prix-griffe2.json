@@ -1,0 +1,226 @@
+{
+ "griffe2_11": {
+  "modele": "griffe2_11",
+  "debut": 1998,
+  "fin": 2009,
+  "neuf": null,
+  "occasion": {
+   "bas": 900,
+   "moyen": 1900,
+   "haut": 3300,
+   "kmBas": 200000,
+   "kmHaut": 80000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_14": {
+  "modele": "griffe2_14",
+  "debut": 1998,
+  "fin": 2009,
+  "neuf": null,
+  "occasion": {
+   "bas": 1100,
+   "moyen": 2300,
+   "haut": 3900,
+   "kmBas": 210000,
+   "kmHaut": 80000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_14v": {
+  "modele": "griffe2_14v",
+  "debut": 2003,
+  "fin": 2006,
+  "neuf": null,
+  "occasion": {
+   "bas": 1500,
+   "moyen": 2900,
+   "haut": 4600,
+   "kmBas": 200000,
+   "kmHaut": 75000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_16": {
+  "modele": "griffe2_16",
+  "debut": 2000,
+  "fin": 2007,
+  "neuf": null,
+  "occasion": {
+   "bas": 1600,
+   "moyen": 3200,
+   "haut": 5200,
+   "kmBas": 200000,
+   "kmHaut": 75000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_16a": {
+  "modele": "griffe2_16a",
+  "debut": 2000,
+  "fin": 2007,
+  "neuf": null,
+  "occasion": {
+   "bas": 1600,
+   "moyen": 3100,
+   "haut": 5100,
+   "kmBas": 190000,
+   "kmHaut": 70000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_14d": {
+  "modele": "griffe2_14d",
+  "debut": 2001,
+  "fin": 2009,
+  "neuf": null,
+  "occasion": {
+   "bas": 1500,
+   "moyen": 2900,
+   "haut": 4700,
+   "kmBas": 250000,
+   "kmHaut": 100000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_20d": {
+  "modele": "griffe2_20d",
+  "debut": 1999,
+  "fin": 2005,
+  "neuf": null,
+  "occasion": {
+   "bas": 1200,
+   "moyen": 2500,
+   "haut": 4100,
+   "kmBas": 270000,
+   "kmHaut": 110000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_16d": {
+  "modele": "griffe2_16d",
+  "debut": 2004,
+  "fin": 2007,
+  "neuf": null,
+  "occasion": {
+   "bas": 2000,
+   "moyen": 3700,
+   "haut": 5600,
+   "kmBas": 240000,
+   "kmHaut": 100000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_rc": {
+  "modele": "griffe2_rc",
+  "debut": 2003,
+  "fin": 2006,
+  "neuf": null,
+  "occasion": {
+   "bas": 6500,
+   "moyen": 9800,
+   "haut": 14500,
+   "kmBas": 190000,
+   "kmHaut": 70000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_sw14": {
+  "modele": "griffe2_sw14",
+  "debut": 2002,
+  "fin": 2006,
+  "neuf": null,
+  "occasion": {
+   "bas": 1300,
+   "moyen": 2600,
+   "haut": 4200,
+   "kmBas": 210000,
+   "kmHaut": 80000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_sw16": {
+  "modele": "griffe2_sw16",
+  "debut": 2002,
+  "fin": 2006,
+  "neuf": null,
+  "occasion": {
+   "bas": 1600,
+   "moyen": 3100,
+   "haut": 4900,
+   "kmBas": 200000,
+   "kmHaut": 75000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_sw20d": {
+  "modele": "griffe2_sw20d",
+  "debut": 2002,
+  "fin": 2006,
+  "neuf": null,
+  "occasion": {
+   "bas": 1500,
+   "moyen": 2900,
+   "haut": 4600,
+   "kmBas": 250000,
+   "kmHaut": 100000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_cc16": {
+  "modele": "griffe2_cc16",
+  "debut": 2000,
+  "fin": 2007,
+  "neuf": null,
+  "occasion": {
+   "bas": 2200,
+   "moyen": 4000,
+   "haut": 6300,
+   "kmBas": 170000,
+   "kmHaut": 60000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_cc16a": {
+  "modele": "griffe2_cc16a",
+  "debut": 2000,
+  "fin": 2007,
+  "neuf": null,
+  "occasion": {
+   "bas": 2200,
+   "moyen": 3900,
+   "haut": 6200,
+   "kmBas": 160000,
+   "kmHaut": 55000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_cc20": {
+  "modele": "griffe2_cc20",
+  "debut": 2000,
+  "fin": 2007,
+  "neuf": null,
+  "occasion": {
+   "bas": 2700,
+   "moyen": 4800,
+   "haut": 7500,
+   "kmBas": 170000,
+   "kmHaut": 60000
+  },
+  "sur": "voisin"
+ },
+ "griffe2_cc16d": {
+  "modele": "griffe2_cc16d",
+  "debut": 2005,
+  "fin": 2007,
+  "neuf": null,
+  "occasion": {
+   "bas": 3000,
+   "moyen": 5100,
+   "haut": 7600,
+   "kmBas": 200000,
+   "kmHaut": 80000
+  },
+  "sur": "voisin"
+ }
+}

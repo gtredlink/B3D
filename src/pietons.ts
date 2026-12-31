@@ -81,7 +81,7 @@ export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age; bai
     peau: de(PEAUX), cheveux: de(CHEVEUX), barbe: !femme && !enfant && ou(0.28),
     coiffure: femme ? (c < 0.27 ? "long" : c < 0.46 ? "carre" : c < 0.62 ? "chignon" : c < 0.8 ? "queue" : c < 0.9 ? "boucles" : "court") : c < 0.76 ? "court" : c < 0.86 ? "boucles" : "chauve",
     couvre: "aucun", teinteCouvre: de(PAILLES), lunettes: !enfant && ou(0.27), haut: clairOuVif(), col: 0, rayures: null, manches: ou(0.16) ? "aucune" : "courtes", bretelles: false, ceinture: null, glace: null, dessus: null, dessusManches: true, bande: null,
-    jambes: "pantalon", bas: de(ou(0.25) ? JEANS : TOILES), ourlet: 0.85 + h() * 0.4, lisere: 0, pieds: ou(0.45) ? "sandales" : "fermes", chaussures: de([0xf0eee8, 0xe0d2b4, 0x8a5a3a, 0x3d5a80, 0xc65a48, 0x2b2b2e]), semelle: 0xe9e2d2,
+    jambes: "pantalon", bas: de(ou(0.25) ? JEANS : TOILES), ourlet: 0.78 + h() * 0.47, lisere: 0, pieds: ou(0.45) ? "sandales" : "fermes", chaussures: de([0xf0eee8, 0xe0d2b4, 0x8a5a3a, 0x3d5a80, 0xc65a48, 0x2b2b2e]), semelle: 0xe9e2d2,
     sac: "aucun", teinteSac: de(ou(0.5) ? VIFS : TOILES), canne: aine && ou(0.28), averse: "rien", teinteAverse: de(VIFS),
   };
   if (aine) { t.cheveux = de(GRIS); if (femme && t.coiffure === "long") t.coiffure = "carre"; if (!femme && ou(0.3)) t.coiffure = "chauve"; }
@@ -126,6 +126,7 @@ export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age; bai
   t.col = t.haut === t.peau ? t.peau : milieu !== "froid" && ou(femme ? 0.5 : 0.2) ? t.peau : ou(0.2) ? 0xf6f3ea : t.haut;
   if (t.canne && (t.sac === "main" || t.sac === "plage")) t.sac = "aucun";
   // Enfants : tenues simples, genoux couverts, souvent le cartable.
+  if (aine) t.ourlet = Math.max(1, t.ourlet);
   if (enfant) { if (t.manches === "aucune") t.manches = "courtes"; t.ourlet = 1.02 + 0.1 * h(); t.col = t.haut; if (milieu === "ville" && ou(0.35)) { t.sac = "dos"; t.teinteSac = de(VIFS); } }
   const r = h(); t.averse = r < 0.4 && !enfant && !t.canne && t.sac !== "main" && t.sac !== "plage" ? "parapluie" : r < 0.8 ? "coupevent" : "rien";
   return t;

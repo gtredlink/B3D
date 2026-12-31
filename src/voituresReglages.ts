@@ -90,6 +90,14 @@ export function regler(f: FicheVoiture, r: Reglage | undefined): void {
 }
 
 export const REGLAGES: Record<string, Reglage> = {
+  // Électriques courantes : chiffres constructeur.
+  // Réduction unique plus courte que celle du modèle de référence, calée sur le 0 à 100 ; `annonce` rétablit puissance et couple constructeur.
+  embrun: { annonce: 286, ch: 287, nm: 547, avant: 0.48, grip: 0.77, long: 1.19, bride: 180, finale: 1.1 },
+  dorade: { ch: 156, nm: 220, avant: 0.57, grip: 0.755, long: 1.19, bride: 150, regimes: [15750, 16240], finale: 1.25 },
+  otarie: { annonce: 313, ch: 350, nm: 403, avant: 0.49, grip: 0.8, long: 1.17, bride: 180, regimes: [17930, 18480], finale: 1.25 },
+  comete: { annonce: 190, ch: 199, nm: 367, avant: 0.49, grip: 0.79, long: 1.18, bride: 180, regimes: [17380, 17920], finale: 1.25 },
+  iris: { annonce: 228, ch: 236, nm: 362, avant: 0.49, grip: 0.77, long: 1.19, bride: 185, regimes: [17380, 17920], finale: 1.25 },
+  esker: { annonce: 204, ch: 215, nm: 298, avant: 0.57, grip: 0.77, long: 1.19, bride: 170, regimes: [19010, 19600], finale: 1.25 },
   // Tarn 7 : chiffres constructeur de chaque couple moteur et boîte. `ch` cale les chronos ; `nm` vaut le couple vrai × ch / annonce, que `annonce` rétablit.
   tarn7_10: { annonce: 110, nm: 185, plein: 2000, ch: 102, avant: 0.62, grip: 0.787, long: 1.227, motricite: 1.2, scx: 0.61 },
   tarn7_10a: { annonce: 110, nm: 176, plein: 2000, ch: 97, avant: 0.62, grip: 0.787, long: 1.258, motricite: 1.2, scx: 0.57, boite: 7, croisiere: 2700 },
@@ -170,6 +178,23 @@ export const REGLAGES: Record<string, Reglage> = {
   onyx: { annonce: 234, courbe: [[0, 110], [1000, 165], [2500, 225], [3700, 250], [4700, 239], [5700, 241], [7000, 234.8], [7500, 200], [7800, 125]], ch: 243, avant: 0.53, grip: 1.008, long: 0.998, scx: 0.91 },
   m4: { annonce: 510, boite: 8, croisiere: 2250, masse: 1725, ch: 500, nm: 637, plein: 2500, avant: 0.52, grip: 0.923, long: 1.006, motricite: 1.224, bride: 290, doubleEmbrayage: true },
   vipere: { annonce: 717, regimes: [6100, 6200], courbe: [[0, 400], [1200, 640], [2500, 790], [4000, 875], [4800, 889], [5500, 868], [6000, 839], [6200, 790], [6600, 450]], ch: 748, avant: 0.56, grip: 0.898, long: 0.98, motricite: 1.32, scx: 1.02 },
+  // Griffe II (familles.ts) : chronos et vitesses des essais ou estimés ; les diesels pèsent plus sur l'avant.
+  griffe2_11: { avant: 0.62, annonce: 60, ch: 60.1, grip: 0.9, long: 0.98, scx: 0.571 },
+  griffe2_14: { avant: 0.62, annonce: 75, ch: 70.5, grip: 0.9, long: 0.98, scx: 0.615 },
+  griffe2_14v: { avant: 0.625, annonce: 88, ch: 83.3, grip: 0.9, long: 0.99, scx: 0.637 },
+  griffe2_16: { avant: 0.63, annonce: 110, ch: 103.7, grip: 0.92, long: 1.0, scx: 0.616 },
+  griffe2_16a: { avant: 0.63, annonce: 110, ch: 95.5, grip: 0.92, long: 1.0, scx: 0.604 },
+  griffe2_rc: { avant: 0.63, annonce: 177, ch: 184.1, grip: 0.98, long: 1.0, scx: 0.514 },
+  griffe2_sw14: { avant: 0.6, annonce: 75, ch: 71.2, grip: 0.9, long: 0.98, scx: 0.630 },
+  griffe2_sw16: { avant: 0.6, annonce: 110, ch: 103.8, grip: 0.92, long: 1.0, scx: 0.653 },
+  griffe2_cc16: { avant: 0.605, annonce: 110, ch: 104.5, grip: 0.905, long: 1.0, scx: 0.613 },
+  griffe2_cc16a: { avant: 0.6, annonce: 110, ch: 96.4, grip: 0.92, long: 1.0, scx: 0.594 },
+  griffe2_cc20: { avant: 0.6, annonce: 137, ch: 127.6, grip: 0.94, long: 1.0, scx: 0.685 },
+  griffe2_14d: { avant: 0.64, annonce: 70, ch: 66.1, nm: 151, plein: 2000, grip: 0.89, long: 0.98, scx: 0.617 },
+  griffe2_20d: { avant: 0.65, annonce: 90, ch: 76.6, nm: 179, plein: 2000, grip: 0.9, long: 0.98, scx: 0.539 },
+  griffe2_sw20d: { avant: 0.64, annonce: 90, ch: 79.9, nm: 187, plein: 2000, grip: 0.9, long: 0.98, scx: 0.610 },
+  griffe2_16d: { avant: 0.65, annonce: 110, ch: 105.5, nm: 230, plein: 1750, grip: 0.91, long: 1.0, scx: 0.688 },
+  griffe2_cc16d: { avant: 0.62, annonce: 110, ch: 98.4, nm: 215, plein: 1750, grip: 0.92, long: 1.0, scx: 0.638 },
   s16: { avant: 0.63, annonce: 137, boite: 5, ch: 135, grip: 0.936, long: 1.016, scx: 0.654 },
   taxi_elec: { avant: 0.48, nm: 350, grip: 0.846, long: 1.167, bride: 160 },
   arc_perf: { masse: 1851, ch: 535, nm: 741, avant: 0.48, grip: 0.92, long: 0.98, motricite: 1.5, bride: 261 },
@@ -214,6 +239,11 @@ export const REGLAGES: Record<string, Reglage> = {
   mistral: { annonce: 150, boite: 6, croisiere: 2450, ch: 140, nm: 234, plein: 1700, avant: 0.6, grip: 0.923, long: 1.146, scx: 0.628 },
   berlinette: { avant: 0.43, annonce: 125, boite: 5, regimes: [6700, 7000], courbe: [[0, 60], [1000, 95], [2500, 132], [4000, 146], [5000, 150], [6000, 146.3], [6600, 128], [7000, 110], [7400, 65]], ch: 121, grip: 0.984, long: 0.88, scx: 0.53 },
   berlinette250: { ch: 252, nm: 320, plein: 2000, avant: 0.44, grip: 0.98, long: 1.04, motricite: 1.12, scx: 0.621, bride: 250, doubleEmbrayage: true },
+  farallon: { annonce: 150, boite: 6, croisiere: 2400, ch: 142, nm: 244, plein: 1500, avant: 0.6, grip: 0.9, long: 1.1, scx: 0.75, bride: 204 },
+  farallon_a: { annonce: 150, doubleEmbrayage: true, boite: 7, croisiere: 2250, ch: 130, nm: 240, plein: 1500, avant: 0.6, grip: 0.9, long: 1.04, motricite: 1.05, scx: 0.75, bride: 204 },
+  farallon_hr: { annonce: 245, ch: 225, avant: 0.57, grip: 0.9, long: 1.02, scx: 0.73, bride: 210 },
+  farallon_x: { annonce: 310, nm: 400, plein: 2000, ch: 290, avant: 0.59, grip: 0.95, long: 1.02, motricite: 1.07, scx: 0.77, boite: 7, croisiere: 2400, bride: 250 },
+  farallon_c: { annonce: 390, nm: 480, plein: 2250, ch: 352, avant: 0.58, grip: 0.97, long: 1.02, motricite: 1.07, scx: 0.78, boite: 7, croisiere: 2400, bride: 250, regimes: [6800, 7100] },
   braise: { ch: 220, nm: 300, avant: 0.57, grip: 0.93, long: 0.955, motricite: 1.35, scx: 0.72, bride: 170 },
   fleuret430: { courbe: [[0, 210], [1000, 320], [2000, 405], [2800, 438], [4000, 442], [5500, 441], [6500, 440], [6950, 440.6], [7150, 415], [7500, 260]], avant: 0.39, grip: 1.04, long: 0.81, motricite: 1.18, scx: 0.81 },
   sylphe: { annonce: 120, courbe: [[0, 75], [1000, 120], [2000, 152], [3000, 165], [4200, 161], [5500, 153.2], [6200, 134], [6800, 114], [7000, 104], [7300, 72]], ch: 132, avant: 0.39, grip: 1.07, long: 0.90, motricite: 1.25, scx: 0.75 },
@@ -232,4 +262,10 @@ export const REGLAGES: Record<string, Reglage> = {
   colosse: { boite: 10, courbe: [[0, 420], [1200, 650], [2500, 800], [4250, 868], [5200, 855], [6000, 819.4], [6500, 700], [6800, 420]], annonce: 700, masse: 2756, ch: 692, avant: 0.57, grip: 0.823, long: 1.055, motricite: 1.144, bride: 183, doubleEmbrayage: true },
   tempete: { boite: 7, regimes: [8600, 8700], courbe: [[0, 270], [1500, 420], [3500, 580], [5500, 690], [6750, 720], [7800, 682], [8500, 636], [8700, 590], [9100, 360]], annonce: 770, ch: 724, avant: 0.43, grip: 0.968, long: 0.983, scx: 0.801 },
   heritage: { avant: 0.39, boite: 6, ch: 430, grip: 1, long: 0.968, motricite: 1.084, scx: 0.99 },
+  clairiere: { nm: 300, avant: 0.57, grip: 0.87, long: 1.05, motricite: 1.2, scx: 0.6, bride: 170 },
+  grelot: { nm: 192, avant: 0.57, grip: 0.85, long: 1.1, motricite: 1.2, scx: 0.58, bride: 130 },
+  genette: { nm: 155, avant: 0.57, grip: 0.84, long: 1.1, motricite: 1.2, scx: 0.69, bride: 132 },
+  lucane: { nm: 260, avant: 0.57, grip: 0.89, long: 1.0, motricite: 1.25, scx: 0.53, bride: 150 },
+  mugur: { nm: 147, avant: 0.57, grip: 0.82, long: 1.1, motricite: 1.2, scx: 0.61, bride: 125 },
+  tison: { nm: 262, avant: 0.57, grip: 0.89, long: 1.02, motricite: 1.25, scx: 0.58, bride: 150 },
 };

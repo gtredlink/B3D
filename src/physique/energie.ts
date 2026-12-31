@@ -39,7 +39,9 @@ const RENFORCEE = { ...HYBRIDE, retenue: [HYBRIDE.retenue[0], { nom: "Position B
 /** Rechargeable : le mode électrique a son propre bouton, et la grosse batterie retient plus longtemps à vive allure. */
 const RECHARGEABLE = { ...RENFORCEE, modes: ["eco", "normal", "sport"], sources: ["ve", "auto", "hv", "charge"], kW: 80 } as const satisfies OptionsEnergie;
 /** Première génération : une seule touche électrique, pas encore d'Éco ni de Power. */
-const PREMIERES: Record<string, Partial<OptionsEnergie>> = { shizuku2: { modes: ["ve", "normal"] } };
+const PREMIERES: Record<string, Partial<OptionsEnergie>> = { shizuku2: { modes: ["ve", "normal"] },
+  // Double embrayage rechargeable : seulement les positions D et B.
+  farallon_hr: { retenue: HYBRIDE.retenue, modes: ["eco", "normal", "sport"] } };
 const RENFORCEES = new Set(["shizuku"]);
 /** Écarts francs d'un niveau à l'autre : on doit sentir le réglage au premier lever de pied. */
 const TROIS = [{ nom: "Récupération faible", court: "R1", decel: 0.5 }, { nom: "Récupération moyenne", court: "R2", decel: 1.2 }, { nom: "Récupération forte", court: "R3", decel: 2.25 }] as const;
@@ -65,9 +67,24 @@ const VOITURES: Record<string, OptionsEnergie> = {
   braise: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 105, freinMixte: true },
   // Roue libre en D, trois niveaux au levier, puis B : jamais jusqu'à l'arrêt.
   tarn7_elec: { retenue: [{ nom: "Position D, roue libre", court: "D", decel: 0.1 }, { ...TROIS[0], court: "D1" }, { ...TROIS[1], court: "D2", decel: 1 }, { ...TROIS[2], court: "D3", decel: 1.5 }, { nom: "Position B, récupération forte", court: "B", decel: 2 }], usine: 0, kW: 80, freinMixte: true },
+  // Roue libre ou palettes au volant ; l'arrêt à une pédale n'existe que sur les coréennes et la compacte chinoise.
+  embrun: { retenue: [COUPEE, ...TROIS], usine: 1, kW: 110, freinMixte: true },
+  dorade: { retenue: [TROIS[0], TROIS[1]], usine: 0, kW: 40, freinMixte: true },
+  otarie: { retenue: [TROIS[0], TROIS[1]], usine: 0, kW: 100, freinMixte: true },
+  comete: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 100, freinMixte: true },
+  iris: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 160, freinMixte: true },
+  esker: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 100, freinMixte: true },
+  // Palettes : quatre forces, de la roue libre à la forte récupération.
+  clairiere: { retenue: [COUPEE, ...TROIS], usine: 1, kW: 90, freinMixte: true },
+  grelot: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 45, freinMixte: true },
+  genette: { retenue: [{ nom: "Récupération", court: "", decel: 0.8 }], usine: 0, kW: 55, freinMixte: true },
+  lucane: { retenue: [{ nom: "Position D", court: "D", decel: 0.6 }, { nom: "Position B, récupération forte", court: "B", decel: 1.3 }], usine: 0, kW: 80, freinMixte: true },
+  mugur: { retenue: [{ nom: "Position D", court: "D", decel: 0.5 }, { nom: "Position B, récupération forte", court: "B", decel: 1.2 }], usine: 0, kW: 30, freinMixte: true },
+  tison: { retenue: [{ nom: "Position D", court: "D", decel: 0.5 }, { nom: "Position B, récupération forte", court: "B", decel: 1.3 }], usine: 0, kW: 75, freinMixte: true },
   nevada: { retenue: [COUPEE, ...TROIS], usine: 2, kW: 300, freinMixte: true },
 };
-const MOTOS: Record<string, OptionsEnergie> = { electrique: MOTO, etincelle: { ...MOTO, kW: 9 }, energica: { retenue: [COUPEE, ...TROIS_MOTO], usine: 2, kW: 40 } };
+const MOTOS: Record<string, OptionsEnergie> = { electrique: MOTO, etincelle: { ...MOTO, kW: 9 }, energica: { retenue: [COUPEE, ...TROIS_MOTO], usine: 2, kW: 40 },
+  klassiker: { ...MOTO, kW: 9 }, vidyut: { ...MOTO, kW: 20 }, shanfeng: { retenue: [TROIS[0]], usine: 0, kW: 3 }, costaud: { ...MOTO, kW: 9 }, ovale: MOTO, castorel: { retenue: [COUPEE, ...TROIS_MOTO], usine: 2, kW: 20 } };
 
 const hybride = (o: OptionsEnergie, masse: number): OptionsEnergie => ({ ...o, kW: o.kW * Math.max(1, masse / 1455) });
 export const optionsEnergie = (genre: "moto" | "voiture", f: { id: string; masse?: number; hybride?: unknown }): OptionsEnergie | null =>

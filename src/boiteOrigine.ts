@@ -5,7 +5,7 @@ import type { ModeBoite } from "./physique/boite.ts";
  * Le choix fait au volant de l'une d'elles lui reste propre ; les autres véhicules gardent le réglage commun.
  */
 export type ChoixBoite = ModeBoite | "manuelle";
-export const AUTO_DORIGINE: ReadonlySet<string> = new Set(["gti7", "gti7_230", "gti7_245", "tarn7_10a", "tarn7_16da", "tarn7_20da", "tarn7_xa", "tarn7_15a", "tarn7_15sw", "tarn7_20sw", "tarn7_gtd", "gti7_265", "gti7_290", "tarn7_xsw"]);
+export const AUTO_DORIGINE: ReadonlySet<string> = new Set(["gti7", "gti7_230", "gti7_245", "tarn7_10a", "tarn7_16da", "tarn7_20da", "tarn7_xa", "tarn7_15a", "tarn7_15sw", "tarn7_20sw", "tarn7_gtd", "gti7_265", "gti7_290", "tarn7_xsw", "griffe2_16a", "griffe2_cc16a", "farallon_a", "farallon_hr", "farallon_x", "farallon_c"]);
 const CHOIX: readonly string[] = ["eco", "route", "sport", "manuelle"];
 const estChoix = (x: unknown): x is ChoixBoite => typeof x === "string" && CHOIX.includes(x);
 

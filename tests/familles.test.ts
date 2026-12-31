@@ -8,6 +8,8 @@ import { voixDe } from "../src/audio/voix.ts";
 import { aShifter } from "../src/petarades.ts";
 import { GestionnaireGarage } from "../src/garage.ts";
 import { paletteUsine } from "../src/teintesUsine.ts";
+import { COTES } from "../src/cotes.ts";
+import { electroniqueDe } from "../src/physique/equipements.ts";
 
 test("familles : chaque version inscrite est au catalogue et porte sa famille", () => {
   for (const [genre, liste] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const [id, f] of Object.entries(FAMILLES[genre])) {
@@ -46,7 +48,7 @@ test("familles : la boîte annoncée est celle de la fiche", () => {
     const b = f.famille?.boite; if (!b || b === "Directe") continue;
     assert.equal(f.rapports.length, Number(b.match(/\d+$/)![0]), f.id);
     assert.equal(Boolean(f.doubleEmbrayage), b.startsWith("Double"), f.id);
-    assert.equal(AUTO_DORIGINE.has(f.id), b.startsWith("Double"), f.id);
+    assert.equal(AUTO_DORIGINE.has(f.id), /^(Double|Automatique)/.test(b), f.id);
   }
 });
 
@@ -80,4 +82,22 @@ test("familles : le son de chaque déclinaison suit son moteur et sa boîte", ()
     // Le bruit de double embrayage (`passer`, son.ts) demande à la fois une double embrayage et une version sportive.
     if (f.famille!.boite?.startsWith("Manuelle")) assert.ok(!f.doubleEmbrayage && !aShifter(f), f.id);
   }
+});
+
+test("familles : la Griffe II propose ses moteurs, boîtes et caisses, d'occasion seulement", () => {
+  const g = regrouper(VOITURES).find((l) => l[0].famille?.nom === "Griffe II")!;
+  assert.equal(g.length, 17);
+  assert.ok(g.some((f) => f.id === "s16"));
+  for (const f of g) assert.equal(COTES.voiture[f.id].neuf, null, f.id);
+  // Trois portes, cinq portes, break, découvrable : chacun sa longueur et son dessin.
+  assert.deepEqual([...new Set(g.map(caisseDe))].sort(), ["3 portes", "5 portes", "Break", "Coupé-cabriolet"]);
+  for (const f of g.filter((x) => caisseDe(x) === "Break")) assert.ok(f.longueur > 4 && f.visuel.signature === "griffe2sw", f.id);
+  for (const f of g.filter((x) => caisseDe(x) === "Coupé-cabriolet")) assert.ok(f.visuel.carrosserie === "cabriolet" && f.visuel.signature === "griffe2cc", f.id);
+  for (const f of g) assert.ok(f.visuel.signature === "s16" || f.visuel.signature?.startsWith("griffe2"), f.id);
+  // Changer de moteur garde la caisse quand elle existe ; l'automatique n'est qu'une autre boîte du même moteur.
+  assert.equal(versionDe(g, "1.6 essence 110", "Automatique 4").id, "griffe2_16a");
+  assert.equal(versionDe(g, "1.6 essence 110", "Automatique 4", "Coupé-cabriolet").id, "griffe2_cc16a");
+  assert.equal(versionDe(g, "2.0 diesel 90", "Manuelle 5", "Break").id, "griffe2_sw20d");
+  assert.equal(versionDe(g, "Sport 137", "Manuelle 5", "3 portes").id, "s16");
+  for (const f of g) assert.equal(electroniqueDe("voiture", f.id).esp, f.id === "griffe2_rc", f.id);
 });

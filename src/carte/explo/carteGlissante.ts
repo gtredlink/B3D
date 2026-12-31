@@ -5,6 +5,8 @@
 import type { Obstacle } from "../../chocs.ts";
 import { etapesCarteMonde } from "../mondeProcedural.ts";
 import { etapesDonnees } from "./donneesTuile.ts";
+import { creerLecteurVoie } from "../voies.ts";
+import type { LecteurVoie, Situation } from "../../physique/regulateur.ts";
 import { TAILLE_TUILE, type IndexReel, type TuileReelle } from "./tuile.ts";
 import type { Biome, Carte, DonneesMonde, NoeudMonde, PointDepart, TronconRoute } from "../types.ts";
 
@@ -66,6 +68,16 @@ export class CarteGlissante implements Carte {
     const t = this.sous(x, z); if (t) return t; let d = Infinity, m: TuileJouable | undefined;
     for (const q of this.tuiles.values()) { const e = Math.hypot(Math.max(q.x - x, 0, x - q.x - TAILLE_TUILE), Math.max(q.z - z, 0, z - q.z - TAILLE_TUILE)); if (e < d) { d = e; m = q; } } return m;
   }
+  /** Chaque tuile garde son propre lecteur : une route qui vient d'arriver est lue aussitôt, sans rien refaire ailleurs. */
+  private lecteurs = new WeakMap<TuileJouable, LecteurVoie>();
+  lireVoie: LecteurVoie = (x, z, y, route) => {
+    let m: Situation | null = null, d2 = Infinity; const bord = 12;
+    for (const t of this.tuiles.values()) {
+      if (x < t.x - bord || z < t.z - bord || x > t.x + TAILLE_TUILE + bord || z > t.z + TAILLE_TUILE + bord) continue;
+      let l = this.lecteurs.get(t); if (!l) this.lecteurs.set(t, (l = creerLecteurVoie(t.routes)));
+      const s = l(x, z, y, route); if (!s?.trace) continue; const p = s.trace.r.points[s.trace.k], e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < d2) { d2 = e; m = s; }
+    } return m;
+  };
   enAttente = (x: number, z: number) => !this.sous(x, z);
   hauteurSol = (x: number, z: number, y?: number) => { const t = this.sous(x, z); return t ? t.carte.hauteurSol(x, z, y) : this.repli(x, z); };
   lireSol = (x: number, z: number, y?: number): Sol => { const t = this.sous(x, z); if (t) return t.carte.lireSol(x, z, y); const p = this.proche(x, z)!, s = p.carte.lireSol(Math.min(p.x + TAILLE_TUILE - 0.1, Math.max(p.x + 0.1, x)), Math.min(p.z + TAILLE_TUILE - 0.1, Math.max(p.z + 0.1, z)), y); return s; };

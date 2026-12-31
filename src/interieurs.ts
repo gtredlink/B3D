@@ -90,6 +90,11 @@ const BASE: Omit<Interieur, "teinteDecor"> = {
   fond: 0x0b0c0f, couronne: null, lueur: BLEU_NUIT, abaisse: 0,
 };
 
+/** Poste de la famille Griffe II : la planche de la 2.0 16S, volant et commandes plus simples en entrée de gamme. */
+const GRIFFE2_16S: Part = { facade: "s16", dessinVolant: "ecusson", pommeau: "sport", ecran: "aucun", aerateurs: "ronds", decor: "alu", hautDecor: 0.03, fond: 0xdcdcd6, sellerie: ANTHRACITE, bourrelets: ROUGE, lueur: AMBRE };
+const GRIFFE2_BASE: Part = { ...GRIFFE2_16S, dessinVolant: undefined, volant: "trois", pommeau: undefined, decor: "noir", fond: 0x0b0c0f, sellerie: 0x4a4d53, bourrelets: 0x2a2c31 };
+const GRIFFE2_CHIC: Part = { ...GRIFFE2_BASE, decor: "alu", sellerie: 0x2a2c31, bourrelets: 0x4a5470 };
+
 const FAMILLES: Record<string, Part> = {
   citadine: { ecran: "tablette", decor: "caisse", hautDecor: 0.04, sellerie: GRIS, bourrelets: ANTHRACITE },
   compacte: { lueur: BLANC_NUIT },
@@ -115,6 +120,9 @@ const NU: Part = { ...EPURE, epure: true };
 
 /** Les Tarn 7 courantes et l'intégrale : même planche que la sportive, sans son rouge ni son écossais. */
 const TARN7_SAGE: Part = { tarn: "sage", facade: "g7", combine: "deux", ecran: "integre", centre: "haut", oriente: true, moyeu: "rond", branches: true, decor: "noir", hautDecor: 0.026, sellerie: 0x22252b, bourrelets: NOIR, lueur: BLANC_NUIT, ambiance: 0xd6e4ff, pommeau: "balle" };
+/** Coupé haut espagnol : combiné numérique, grande tablette, planche sobre et touches cuivre. */
+const FARALLON: Part = { combine: "dalle", ecran: "tablette", volant: "aplati", aerateurs: "fente", decor: "alu", teinteDecor: 0x8a5a36, hautDecor: 0.024, sellerie: 0x23252a, bourrelets: NOIR, piqure: 0xb8763f, lueur: 0xffa45a, ambiance: 0xd0844a, levier: "manuel" };
+const FARALLON_SPORT: Part = { ...FARALLON, meplat: true, palettes: true, liseretVolant: 0xb8763f, levier: "selecteur" };
 const TARN7_X: Part = { ...TARN7_SAGE, tarn: "x", meplat: true, palettes: false, liseretVolant: 0x2f6fe0, piqure: 0x2f6fe0, sellerie: 0x23262d, lueur: 0x3b82ff, ambiance: 0x2b6bff, pommeau: "sport", hautDecor: 0.030 };
 
 const TARN_GT: Part = { tarn: "sport", facade: "g7", combine: "deux", ecran: "integre", centre: "haut", oriente: true, meplat: true, moyeu: "rond", branches: true, liseretVolant: 0xd0161e, palettes: true, decor: "noir", hautDecor: 0.030, piqure: 0xc8141c, sellerie: 0x45484f, bourrelets: NOIR, carreaux: { base: 0x24262a, rouge: 0x96121a, clair: 0xd0d2d6 }, levier: "selecteur", pommeau: "double", lueur: BLANC_NUIT, ambiance: ROUGE_NUIT };
@@ -137,8 +145,23 @@ const MODELES: Record<string, Part> = {
   luciole: { combine: "dalle", decor: "carbone", hautDecor: 0.034, largeEcran: 1.12, sellerie: GRIS_CLAIR, bourrelets: NOIR, rayonVolant: 0.165, volant: "aplati", piqure: 0xc6d63a, lueur: BLANC_NUIT },
   libellule: { combine: "dalle", ecran: "continu", volant: "deux", aerateurs: "fente", decor: "bois", teinteDecor: 0x9a7448, hautDecor: 0.05, bas: GRIS_CLAIR, portes: GRIS_CLAIR, sellerie: GRIS_CLAIR, bourrelets: GRIS_CLAIR, levier: "rien" },
   braise: { combine: "dalle", ecran: "continu", meplat: true, repere: 0x2f7fe0, aerateurs: "fente", decor: "alu", teinteDecor: 0x3b4048, hautDecor: 0.032, sellerie: 0x1e2c48, bourrelets: NOIR, piqure: 0x2f7fe0, levier: "rien", lueur: BLEU_NUIT },
+  embrun: { combine: "dalle", ecran: "tablette", largeEcran: 1.15, aerateurs: "rect", decor: "noir", hautDecor: 0.035, sellerie: 0x34373d, bourrelets: 0x25272c, piqure: 0x8fb8a4, levier: "rien", lueur: BLANC_NUIT },
+  dorade: { combine: "dalle", ecran: "tablette", aerateurs: "ronds", decor: "caisse", hautDecor: 0.045, sellerie: 0x2a2c31, bourrelets: NOIR, piqure: 0xc4d94a, levier: "rien", lueur: BLANC_NUIT },
+  otarie: { combine: "dalle", ecran: "tablette", largeEcran: 1.2, aerateurs: "fente", decor: "alu", teinteDecor: 0x8b929b, hautDecor: 0.035, sellerie: 0x2b2e36, bourrelets: NOIR, piqure: 0x7fc4e8, levier: "rien", lueur: BLEU_NUIT },
+  comete: { combine: "dalle", ecran: "tablette", aerateurs: "rect", decor: "noir", hautDecor: 0.03, sellerie: 0x2c2e33, bourrelets: NOIR, piqure: 0xe0702a, levier: "rien", lueur: BLANC_NUIT },
+  iris: { combine: "dalle", ecran: "continu", volant: "deux", aerateurs: "fente", decor: "alu", teinteDecor: 0xb8b4aa, hautDecor: 0.03, bas: GRIS_CLAIR, portes: GRIS_CLAIR, sellerie: GRIS_CLAIR, bourrelets: GRIS_CLAIR, levier: "rien", lueur: BLANC_NUIT },
+  esker: { combine: "dalle", ecran: "continu", aerateurs: "rect", decor: "noir", hautDecor: 0.035, sellerie: 0x4a5058, bourrelets: 0x2b2e33, piqure: 0x8aa27c, levier: "rien", lueur: BLANC_NUIT },
   colibri: { combine: "deux", auxiliaires: 1, ecran: "integre", decor: "caisse", hautDecor: 0.09, aerateurs: "ronds", meplat: true, sellerie: ROUGE, bourrelets: NOIR, piqure: 0xb5121b, lueur: BLANC_NUIT },
-  s16: { facade: "s16", dessinVolant: "ecusson", pommeau: "sport", ecran: "aucun", aerateurs: "ronds", decor: "alu", hautDecor: 0.03, fond: 0xdcdcd6, sellerie: ANTHRACITE, bourrelets: ROUGE, lueur: AMBRE },
+  s16: GRIFFE2_16S,
+  griffe2_11: GRIFFE2_BASE, griffe2_14: GRIFFE2_BASE, griffe2_14d: GRIFFE2_BASE, griffe2_20d: GRIFFE2_BASE, griffe2_sw14: GRIFFE2_BASE, griffe2_sw20d: GRIFFE2_BASE,
+  griffe2_14v: GRIFFE2_CHIC, griffe2_16: GRIFFE2_CHIC, griffe2_16d: GRIFFE2_CHIC, griffe2_sw16: GRIFFE2_CHIC, griffe2_16a: { ...GRIFFE2_CHIC, levier: "selecteur" },
+  griffe2_cc16: { ...GRIFFE2_CHIC, fond: 0xdcdcd6, sellerie: 0x26282d, bourrelets: 0x6e3a1c }, griffe2_cc16a: { ...GRIFFE2_CHIC, fond: 0xdcdcd6, sellerie: 0x26282d, bourrelets: 0x6e3a1c, levier: "selecteur" },
+  griffe2_cc20: { ...GRIFFE2_16S, sellerie: 0x26282d, bourrelets: 0x8e1420 }, griffe2_cc16d: { ...GRIFFE2_CHIC, fond: 0xdcdcd6 },
+  griffe2_rc: { ...GRIFFE2_16S, piqure: 0xb5121b, bourrelets: 0x8e1420 },
+  farallon: FARALLON,
+  farallon_a: { ...FARALLON, levier: "selecteur" },
+  farallon_hr: { ...FARALLON, levier: "selecteur", palettes: true, meplat: true },
+  farallon_x: { ...FARALLON_SPORT }, farallon_c: { ...FARALLON_SPORT, decor: "carbone" },
   swift: { combine: "tunnels", ecran: "integre", centre: "haut", branches: true, meplat: true, aerateurs: "ronds", decor: "noir", hautDecor: 0.03, piqure: 0xb5121b, couronne: 0xa31621, sellerie: ANTHRACITE, bourrelets: NOIR, lueur: ROUGE_NUIT },
   // Compactes
   mistral: { tarn: "sage", facade: "g7", combine: "deux", ecran: "integre", centre: "haut", oriente: true, meplat: true, moyeu: "rond", branches: true, pommeau: "sport", decor: "alu", teinteDecor: 0x5c616a, hautDecor: 0.024, sellerie: 0x32353c, bourrelets: 0x222429, lueur: BLANC_NUIT, ambiance: 0xd6e4ff },
@@ -155,6 +178,12 @@ const MODELES: Record<string, Part> = {
   gti7_245m: TARN_GT_M,
   tarn7_10: TARN7_SAGE,
   tarn7_10a: { ...TARN7_SAGE, levier: "selecteur" },
+  clairiere: { combine: "dalle", ecran: "tablette", largeEcran: 1.15, volant: "aplati", aerateurs: "fente", decor: "alu", teinteDecor: 0x6a6f77, hautDecor: 0.032, levier: "rien", sellerie: 0x4a4d53, bourrelets: NOIR, piqure: 0xd9b26a, lueur: BLEU_NUIT },
+  grelot: { combine: "deux", ecran: "tablette", aerateurs: "ronds", decor: "caisse", hautDecor: 0.06, levier: "rien", sellerie: 0x45484f, bourrelets: 0x2a2c31, piqure: 0xd8402a, lueur: BLANC_NUIT },
+  genette: { combine: "dalle", ecran: "tablette", aerateurs: "rect", decor: "noir", hautDecor: 0.04, meplat: true, levier: "rien", sellerie: 0x6b6258, bourrelets: GRIS, piqure: 0xb8a27a, lueur: BLANC_NUIT },
+  lucane: { combine: "dalle", ecran: "tablette", volant: "aplati", rayonVolant: 0.152, meplat: true, aerateurs: "fente", decor: "carbone", hautDecor: 0.036, levier: "rien", sellerie: 0x2a2c31, bourrelets: NOIR, piqure: 0xc6c72f, lueur: VERT_NUIT },
+  mugur: { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "noir", hautDecor: 0.03, levier: "planche", planche: 0x34363b, sellerie: 0x3c3f45, bourrelets: 0x2b2d31, lueur: BLANC_NUIT },
+  tison: { combine: "dalle", ecran: "continu", aerateurs: "rect", decor: "noir", hautDecor: 0.04, levier: "rien", sellerie: 0x4a4d53, bourrelets: 0x2a2c31, piqure: 0xd8c42a, lueur: BLANC_NUIT },
   tarn7_elec: { ...TARN7_SAGE, levier: "selecteur", piqure: 0x3f8fd8, ambiance: 0x3f8fd8 },
   tarn7_16d: TARN7_SAGE,
   tarn7_16da: { ...TARN7_SAGE, levier: "selecteur" },

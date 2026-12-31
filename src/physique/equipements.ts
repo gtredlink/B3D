@@ -35,6 +35,8 @@ const lire = (t: Record<string, readonly [number, string]>): Record<string, Elec
 
 export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record<string, Electronique> } = {
   voiture: lire({
+    // Griffe II : les moteurs d'entrée de gamme n'ont pas d'antiblocage ; antidérapage sur la seule 177 ch.
+    griffe2_11: [1998, ""], griffe2_14: [1998, ""], griffe2_sw14: [2002, ""], griffe2_20d: [1999, "abs"], griffe2_sw20d: [2002, "abs"], griffe2_16: [2000, "abs"], griffe2_16a: [2000, "abs"], griffe2_sw16: [2002, "abs"], griffe2_14d: [2001, "abs"], griffe2_cc16: [2001, "abs"], griffe2_cc16a: [2001, "abs"], griffe2_cc20: [2001, "abs"], griffe2_14v: [2003, "abs"], griffe2_16d: [2004, "abs"], griffe2_cc16d: [2005, "abs"], griffe2_rc: [2003, TOUT],
     // Avant l'électronique, ou volontairement sans.
     cantata: [1962, ""], chamois: [1964, ""], solvik: [1965, ""], bronco68: [1968, ""], kitsune_240: [1970, ""], berlinette: [1971, ""], tarn1800: [1982, ""], hachi: [1983, ""], fjord: [1985, ""], groupeb: [1985, ""], griffe19: [1986, ""], tarn16s: [1986, ""],
     quaranta: [1987, ""], mx: [1989, ""], musette: [1989, ""], grenadine16: [1993, ""], rainette: [1993, ""], sylphe: [1996, ""], criquet: [2008, ""],
@@ -45,12 +47,13 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     // L'antidérapage est obligatoire en Europe sur les voitures neuves depuis 2014.
     luciole: [2012, TOUT], coupe: [2012, TOUT], swift: [2012, TOUT], colibri: [2012, TOUT], gti7: [2013, TOUT], tarn7_gtd: [2013, TOUT], tarn7_10: [2017, TOUT], tarn7_10a: [2017, TOUT], tarn7_elec: [2017, TOUT], tarn7_16d: [2017, TOUT], tarn7_16da: [2017, TOUT], tarn7_20d: [2017, TOUT], tarn7_20da: [2017, TOUT], tarn7_20sw: [2017, TOUT], gti7_m: [2013, TOUT], tarn7_gtdm: [2013, TOUT], gti7_230: [2014, TOUT], gti7_265: [2014, TOUT], gti7_230m: [2014, TOUT], gti7_265m: [2014, TOUT], gti7_245: [2017, TOUT], gti7_290: [2017, TOUT], gti7_245m: [2017, TOUT], tarn7_x: [2017, TOUT], tarn7_xa: [2017, TOUT], tarn7_xsw: [2017, TOUT], facteur: [2013, TOUT], tribu: [2015, TOUT], brise: [2018, TOUT], brise_rf: [2018, TOUT], vipere: [2015, TOUT], kazoku: [2015, TOUT],
     massif: [2016, TOUT], ambassade: [2016, TOUT], quadri: [2016, TOUT], riviera: [2016, TOUT], absolue: [2016, TOUT], supercar: [2016, TOUT], godai: [2017, TOUT], mistral: [2017, TOUT], tarn7_15sw: [2017, TOUT], tarn7_15a: [2017, TOUT], gransport: [2017, TOUT],
-    berlinette250: [2017, TOUT], braise: [2024, TOUT], nordmark: [2024, TOUT], fleuret430: [2018, TOUT], alcyon: [2022, TOUT], mirabelle: [2012, TOUT], codru: [2012, TOUT], pastille: [2013, TOUT], estuaire: [2013, TOUT], belvedere: [2013, TOUT],
+    berlinette250: [2017, TOUT], braise: [2024, TOUT], clairiere: [2024, TOUT], grelot: [2026, TOUT], genette: [2024, TOUT], lucane: [2023, TOUT], mugur: [2025, TOUT], tison: [2024, TOUT], embrun: [2025, TOUT], dorade: [2025, TOUT], otarie: [2023, TOUT], comete: [2022, TOUT], iris: [2021, TOUT], esker: [2024, TOUT], nordmark: [2024, TOUT], fleuret430: [2018, TOUT], alcyon: [2022, TOUT], mirabelle: [2012, TOUT], codru: [2012, TOUT], pastille: [2013, TOUT], estuaire: [2013, TOUT], belvedere: [2013, TOUT],
     electrique: [2017, TOUT], eclair_sr: [2017, TOUT], arc_perf: [2024, TOUT], muscle_v8: [2018, TOUT], "4x4": [2018, TOUT], sterling: [2018, TOUT], urus: [2018, TOUT], tempete: [2018, TOUT], mulet: [2018, TOUT], emissaire: [2018, TOUT], citadine: [2018, TOUT], atelier: [2018, TOUT], versant: [2018, TOUT], plai: [2018, TOUT],
     berline_l6: [2019, TOUT], avant_rs: [2019, TOUT], corsaire: [2019, TOUT], baroudeur: [2019, TOUT], yamaneko: [2019, TOUT], minato: [2019, TOUT], hayama: [2019, TOUT], ambulance: [2019, TOUT],
     gti: [2020, TOUT], libellule: [2020, TOUT], eclair_y: [2020, TOUT], puce: [2020, TOUT], emissaire_elec: [2020, TOUT], kotori: [2020, TOUT], endurance: [2020, TOUT], sirio_v6: [2020, TOUT],
     m4: [2021, TOUT], altair: [2021, TOUT], onyx: [2021, TOUT], plaid: [2021, TOUT], foudre_x: [2021, TOUT], taxi_elec: [2021, TOUT], nevada: [2021, TOUT], gt3rs: [2022, TOUT], zephyr_r: [2022, TOUT], kitsune: [2022, TOUT],
     stingray: [2022, TOUT], colosse: [2022, TOUT], shizuku: [2023, TOUT], shizuku_r: [2023, TOUT], belgrave: [2023, TOUT], monolithe: [2023, TOUT], bramwell_s: [2025, TOUT], eclair_r2: [2025, TOUT],
+    farallon: [2020, TOUT], farallon_a: [2020, TOUT], farallon_hr: [2021, TOUT], farallon_x: [2020, TOUT], farallon_c: [2021, TOUT],
     // Poids lourds : antiblocage obligatoire ; antidérapage exigé des cars, pas des autobus urbains, des tout-terrain ni des véhicules spéciaux.
     ccf: [2014, "abs"], fpt: [2014, "abs tc"], citybus: [2014, "abs tc"], carscolaire: [2014, TOUT],
     // Kart de location : pas même de freins à l'avant.
@@ -66,6 +69,8 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     bouquetin: [2019, "abs"], mesange_mt: [2021, "abs"], hirondelle: [2021, "abs"], etincelle: [2021, "abs"], hayase700: [2022, "abs"], courlis500: [2022, "abs"], sapajou125: [2018, "abs"], lutin125: [2018, "abs"], cormoran750: [1985, ""], albatros1100: [1986, ""], sterne800: [2023, "abs tc"], fulmar800: [2024, "abs tc"], tiercelet650: [2024, "abs tc"], mainate: [2024, "abs"],
     gt: [2013, "abs tc"], chamois1200: [2013, "abs tc"], roadster: [2014, "abs tc"], epervier: [2015, "abs tc"], bonneville: [2017, "abs tc"], energica: [2018, "abs tc"], trail: [2019, "abs tc"], chacal: [2019, "abs tc"], electrique: [2019, "abs tc"],
     brightway: [2019, "abs tc"], milan900: [2020, "abs tc"], fleetway: [2021, "abs tc"], luchs1200: [2021, "abs tc"], mono500: [2021, "abs tc"], alouette350: [2021, "abs tc"], nagare560: [2022, "abs tc"], mammouth: [2023, "abs tc"], libellule_400: [2023, "abs tc"], gypaete: [2017, "abs tc"],
+    // Électriques : freinage combiné sans antiblocage sur la suédoise et la petite chinoise.
+    klassiker: [2022, ""], shanfeng: [2020, ""], costaud: [2024, "abs"], ovale: [2023, "abs tc"], vidyut: [2025, "abs tc"], castorel: [2025, "abs tc"],
     r1_cp4: [2015, MOTO], ouragan: [2017, MOTO], panigale_v4: [2018, MOTO], mouflon: [2018, MOTO], sportive: [2019, MOTO], hyper950: [2019, MOTO], aspic: [2019, MOTO], pelerin: [2020, MOTO], grue: [2020, MOTO], loup1290: [2020, MOTO],
     autour: [2021, MOTO], bourdon: [2021, MOTO], gerfaut: [2021, MOTO], circaete: [2021, MOTO], busard: [2021, MOTO], guepard: [2023, MOTO], triple: [2024, MOTO], hayase900: [2025, MOTO],
   }),

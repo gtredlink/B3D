@@ -22,7 +22,7 @@ import { equilibrer, implanter, implanterTardifs } from "./implantations.ts";
 import { PLAGES_SAUVAGES, EQUIPEMENTS_LITTORAL, PORT_MIMOSA, tracerLittoral } from "./littoral.ts";
 import { creerTerresNouvelles, DEMI_TERRES_NOUVELLES, EQUIPEMENTS_LOINTAINS, tracerTerresNouvelles, type TraceLointain, type Traceur } from "./terresNouvelles.ts";
 import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../lieux.ts";
-import { estRueUrbaine, riveDe } from "./largeurs.ts";
+import { filesSeules, estRueUrbaine, riveDe, voieLente, voiesParSens } from "./largeurs.ts";
 import { amenagerAutoroutes, RIVE_AUTOROUTE, SURLARGEUR } from "./autoroutes.ts";
 import { RAYON_BOSSE, adoucirAxe, arrondirProfil, deversAutoroute } from "./courbes.ts";
 import { auNoeud, limiteLegale, qualifierRoutes, remonterAutoroute } from "./limites.ts";
@@ -2027,6 +2027,11 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     return best;
   };
 
+  /** Lieu réel : hauteur commune de deux plateaux voisins, passée de l'un à l'autre sans marche. */
+  const hauteurPlateaux = (x: number, z: number): number | null => {
+    let w = 0, s = 0, nb = 0; for (const nd of grilleNoeuds.get(cleNoeud(Math.floor(x / cellNoeud), Math.floor(z / cellNoeud))) ?? []) { const r = nd.rayon ?? 0, d = Math.hypot(x - nd.x, z - nd.z); if (d >= r + FONDU_PLATEAU) continue; const p = (1 - lisse(r, r + FONDU_PLATEAU, d)) ** 2 + 1e-6; w += p; s += p * hauteurPlateau(nd, x, z); nb++; }
+    return nb > 1 ? s / w : null;
+  };
   const pavages = new Map<number, ReturnType<typeof trianglesCarrefour>>();
   /** Vrai sur la partie bitumée d'un plateau, et partout en ville. */
   const revetu = (nd: NoeudMonde, x: number, z: number) => {
@@ -2066,6 +2071,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
 
   // Une image pose dix fois la même question au même point (sol, zone, voie, limite) : les dernières réponses sont gardées. Ne jamais modifier une réponse.
   const MEMO = 256, memoX = new Float64Array(MEMO).fill(NaN), memoZ = new Float64Array(MEMO), memo: Projection[] = [];
+  let pieds: Set<number> | null = null; const piedsDePont = () => { if (!pieds) { pieds = new Set(); for (const r of donnees.routes) if (r.niveau > 0) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) pieds.add(n); } return pieds; };
   const projeterTout = (x: number, z: number): Projection => {
     const k = (Math.imul((x * 1024) | 0, 73856093) ^ Math.imul((z * 1024) | 0, 19349663)) >>> 24;
     if (memoX[k] === x && memoZ[k] === z) return memo[k];
@@ -2099,8 +2105,10 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       const demi = r.largeur / 2, sD = r.surLargeurD, sG = r.surLargeurG;
       const demiD = sD ? demi + melange(sD[sIdx], sD[sIdx + 1], t) : demi;
       const demiG = sG ? demi + melange(sG[sIdx], sG[sIdx + 1], t) : demi;
+      // Au pied d'un pont, la route s'arrête net à son dernier point : sa largeur ne déborde pas en arrondi sur celle qui passe dessous.
+      let bout = -Infinity; if (explo && r.niveau <= 0 && (sIdx === 0 || sIdx === r.points.length - 2)) { const au = Math.sqrt(Math.max(0, dist * dist - d * d)), n = sIdx === 0 && t < 0.01 ? r.noeudDepart : t > 0.99 ? r.noeudArrivee : undefined; if (au > 0.3 && n !== undefined && piedsDePont().has(n)) bout = au; }
       bestParRoute.set(rIdx, {
-        route: r, d, dist, distBord: dist - (d >= 0 ? demiD : demiG), demiG, demiD, sIdx, t,
+        route: r, d, dist, distBord: Math.max(dist - (d >= 0 ? demiD : demiG), bout), demiG, demiD, sIdx, t,
         stabilise: Boolean(r.surLargeurStabilisee && r.surLargeurStabilisee[sIdx]),
         y: r.piste ? altitudePiste(r, sIdx, t) : melange(a.y, b.y, t),
         devers: melange(a.devers, b.devers, t),
@@ -2166,7 +2174,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     for (const h of near) {
       if (h.route.niveau > 0) continue;
       if (h.distBord < minBord) minBord = h.distBord;
-      const w = 1 / Math.max(0.25, h.distBord + h.route.largeur / 2 + 0.5) ** 6 * (explo || autoroutier(h.route) || (best && autoroutier(best.route)) ? part(h, best) : 1) * (dessus && h.route.bretelle ? 1 - dessus : 1);
+      const w = 1 / Math.max(0.25, h.distBord + h.route.largeur / 2 + 0.5) ** 6 * (explo || autoroutier(h.route) || (best && autoroutier(best.route)) ? part(h, best) : 1) * (dessus && h.route.bretelle ? 1 - dessus : 1) * (explo && best !== h && best.distBord < 0.8 && h.distBord > best.distBord ? 1 - lisse(0.8, 2, Math.abs(surfaceDe(h) - surfaceDe(best))) * (1 - lisse(-0.2, 0.8, best.distBord)) : 1); // la chaussée où l'on est garde sa hauteur, même au pied d'un remblai
       sumW += w;
       sumY += w * surfaceDe(h);
     }
@@ -2176,7 +2184,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
     const pl = plateauEn(x, z);
     if (pl) {
-      out = melange(out, hauteurPlateau(pl.nd, x, z), pl.poids);
+      out = melange(out, (explo ? hauteurPlateaux(x, z) : null) ?? hauteurPlateau(pl.nd, x, z), pl.poids);
       if (pl.nd.giratoire && pl.dist <= pl.nd.giratoire.rIlot) out += HAUTEUR_TROTTOIR + domeGiratoire(pl.nd.giratoire.rIlot, pl.dist);
     }
     const q = aire?.sol(x, z); if (q) out = melange(out, q.y, q.poids);
@@ -2304,6 +2312,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         debut = -1;
       };
       for (let i = 0; i < n - 1; i += 2) {
+        if (i % 24 === 22) yield;
         const j = Math.min(n - 1, i + 2), a = r.points[i], b = r.points[j];
         const mx = (a.x + b.x) / 2 - a.tz * (demi + LARGEUR_TROTTOIR / 2) * c, mz = (a.z + b.z) / 2 + a.tx * (demi + LARGEUR_TROTTOIR / 2) * c;
         const ok = a.s >= rA && total - b.s >= rB && !(sur && (sur[i] > 0 || sur[j] > 0)) && j === i + 2
@@ -2433,7 +2442,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
   /** Vrai si la plaque `p` se voit du volant à 40 m (25 m en ville) sur la route `r`, sens `c`, depuis l'abscisse `s`, malgré `autres`. */
   const enVue = (r: TronconRoute, c: number, s: number, p: Plaque, autres: readonly Plaque[] = decor.panneaux) => {
     const loin = r.agglo ? 25 : 40, n = r.points.length, total = r.points[n - 1].s, se = s - c * loin, q = r.points[borne(Math.round(se / (total / (n - 1))), 0, n - 1)], hors = se - borne(se, 0, total);
-    const lat = (r.terrePlein ? r.terrePlein.demi + 5.25 : r.sensUnique ? 0 : r.largeur / 4) * c, ex = q.x + q.tx * hors - q.tz * lat, ez = q.z + q.tz * hors + q.tx * lat, ey = q.y + 1.2, g = gabaritPanneau(p), cy = p.y + (g.y0 + g.y1) / 2;
+    const lat = (r.terrePlein ? voieLente(r) : r.sensUnique ? 0 : r.largeur / 4) * c, ex = q.x + q.tx * hors - q.tz * lat, ez = q.z + q.tz * hors + q.tx * lat, ey = q.y + 1.2, g = gabaritPanneau(p), cy = p.y + (g.y0 + g.y1) / 2;
     return !masque(ex, ez, ey, p.x, p.z, cy, p.y) && !autres.some((o) => o !== p && Math.hypot(o.x - p.x, o.z - p.z) <= loin && coupeVue(o, ex, ey, ez, p.x, cy, p.z));
   };
   /** Vrai si la plaque d'un panneau posé là, large de 2 × `demi`, entre dans le feuillage d'un arbre planté. */
@@ -2507,7 +2516,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
   };
   // Cédez-le-passage à la ligne, posé avant tout le reste : giratoires, et routes secondaires là où la peinture les fait céder
-  if (!reel) for (const nd of donnees.noeuds) for (const r of nd.giratoire ? bouts[nd.id].filter((q) => !q.sensUnique || q.noeudArrivee === nd.id) : brasCedants(nd, bouts[nd.id])) {
+  if (!reel) for (const nd of donnees.noeuds) { if (nd.id % 10 === 9) yield; for (const r of nd.giratoire ? bouts[nd.id].filter((q) => !q.sensUnique || q.noeudArrivee === nd.id) : brasCedants(nd, bouts[nd.id])) {
     const n = r.points.length, total = r.points[n - 1].s, c = r.noeudArrivee === nd.id ? 1 : -1;
     if (r.surface !== "bitume" || r.piste || r.id.startsWith("circuit-") || total < 40) continue;
     for (const recul of [3, 5, 1, 8, 12, 16, 22, 28, 36]) {
@@ -2517,7 +2526,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       decor.panneaux.push({ x, y: r.niveau > 0 ? p.y : hauteurSol(x, z, undefined, p.y + 0.5), z, cap: Math.atan2(p.tx, -p.tz) + (c > 0 ? 0 : Math.PI), type: "AB3a", route: r.id });
       break;
     }
-  }
+  } }
   for (const r of donnees.routes) {
     if (r.voisine) continue;
     yield;
@@ -2525,6 +2534,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     const rA = (donnees.noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 0.5, rB = (donnees.noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) + 0.5;
     const estVille = estRueUrbaine(r.id), largAcc = r.id.startsWith("circuit-") ? 2.2 : r.surface === "bitume" ? 1.5 : 0.9;
     for (let i = 0; i < n - 1; i += 2) {
+      if (i % 24 === 22) yield;
       const j = Math.min(n - 1, i + 2), a = r.points[i], b = r.points[j];
       if (!(a.s >= rA && total - a.s >= rB && b.s >= rA && total - b.s >= rB)) continue;
       const cap = Math.atan2(b.x - a.x, -(b.z - a.z));
@@ -2628,7 +2638,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         decor.bornes.push({ x: p.x, y: p.y, z: p.z, cap: Math.atan2(p.tx, -p.tz) });
       }
     }
-    const barre = (x: number, z: number) => dansPlateau(x, z, 6) || bordRoute(x, z) < 1.2;
+    yield; const barre = (x: number, z: number) => dansPlateau(x, z, 6) || bordRoute(x, z) < 1.2;
     if (!r.piste) decor.rails.push(...railsDeRoute(r, (x, z) => hauteurSol(x, z), (x, z) => devantAcces(x, z) || barre(x, z), ranges && (ranges[r.id] ?? [[], []]), ranges ? undefined : (p) => { if (p[0].length + p[1].length) plagesRails[r.id] = p; }));
   }
 
@@ -2738,7 +2748,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       if (schema) planter("D", [480, 500, 460, 520, 440, 420, 540, 400, 380, 560, 360], 4.4);
     }
     for (const r of donnees.routes) {
-      if (r.voisine || r.niveau !== 0 || r.surface !== "bitume" || estRueUrbaine(r.id) || r.id.startsWith("circuit-") || r.sensUnique) continue;
+      yield; if (r.voisine || r.niveau !== 0 || r.surface !== "bitume" || estRueUrbaine(r.id) || r.id.startsWith("circuit-") || r.sensUnique) continue;
       const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1), demi = r.largeur / 2;
       if (total < 320 && !r.terrePlein) continue;
       const fond = r.voies >= 4 ? ("bleu" as const) : r.importance <= 2 ? ("vert" as const) : ("blanc" as const);
@@ -2789,7 +2799,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
     // Bretelles : zébra dans le nez entre la section courante et la bretelle, balise J5 à la pointe
     for (const r of donnees.routes) {
-      if (!r.sensUnique || serre) continue;
+      if (!r.sensUnique || serre) continue; yield;
       for (const auDepart of [true, false]) {
         const nd = donnees.noeuds[(auDepart ? r.noeudDepart : r.noeudArrivee) ?? -1];
         if (!nd?.voie) continue;
@@ -2823,6 +2833,8 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
   }
 
+  // Lieu réel : une glissière ne traverse jamais une chaussée voisine à la même hauteur.
+  if (explo) decor.rails = decor.rails.filter((g) => ![0, 0.5, 1].some((t) => { const x = melange(g.x1, g.x2, t), z = melange(g.z1, g.z2, t); for (const h of projeterTout(x, z).tous.values()) if (h.distBord < -0.3 && Math.abs(surfaceDe(h) - g.y1) < 1.4 && h.dist * h.dist - h.d * h.d < 0.25) return true; return false; }));
   // Un panneau tombé sur une glissière passe derrière elle ; la borne qui gêne un mât s'efface
   const mats = (p: (typeof decor.panneaux)[number]) => (p.type === "D" ? [-ecartMats(p.fond), ecartMats(p.fond)] : [0]).map((k) => ({ x: p.x + Math.cos(p.cap) * k, z: p.z + Math.sin(p.cap) * k }));
   const casesRails = new Map<string, SegmentRail[]>(), caseR = (x: number, z: number) => `${Math.floor(x / 40)},${Math.floor(z / 40)}`;
@@ -2845,6 +2857,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       const a = r.points[i], b = r.points[Math.min(r.points.length - 1, i + 2)];
       if (r.parapet && (a.s < r.parapet.s0 || b.s > r.parapet.s1)) continue;
       for (const c of [-1, 1]) {
+        if (r.parapetOuvert?.has(i * 2 + (c > 0 ? 1 : 0))) continue;
         obstacles.push({
           forme: "segment",
           x1: a.x - a.tz * (demi + 0.65) * c, z1: a.z + a.tx * (demi + 0.65) * c,
@@ -2865,7 +2878,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     for (const k of [1, -1]) obstacles.push({ x: p.x + cx * k, z: p.z + cz * k, pose: p.y, r: 0.09, nom: "un panneau", casse: { energie: 12000, masse: 60, hauteur: 4.2 }, mobilier: { famille: "panneau", i } });
   });
   for (const f of decor.feux) obstacles.push({ x: f.x, z: f.z, r: 0.1, nom: "un feu tricolore" });
-  for (const g of decor.separateurs) obstacles.push({ forme: "segment", x1: g.x1, z1: g.z1, x2: g.x2, z2: g.z2, r: 0.32, nom: "le séparateur central", pose: Math.min(g.y1, g.y2) });
+  for (const g of decor.separateurs) obstacles.push({ forme: "segment", x1: g.x1, z1: g.z1, x2: g.x2, z2: g.z2, r: 0.32, nom: "le séparateur central", pose: Math.min(g.y1, g.y2), haut: Math.max(g.y1, g.y2) });
   for (const p of decor.piliers) obstacles.push({ x: p.x, z: p.z, r: 0.75, nom: "un pilier de la galerie" });
   for (const p of decor.piles) obstacles.push({ x: p.x, z: p.z, r: 1.4, nom: "une pile du viaduc", yMax: p.yHaut });
   for (const s of [...decor.rails, ...decor.glissieres]) {
@@ -2895,19 +2908,22 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
   for (const p of donnees.parcs ?? []) obstacles.push(...obstaclesParc(p));
 
   // Sous un ouvrage, les obstacles du sol ne concernent pas les usagers du tablier
-  for (const o of obstacles) {
+  let vus = 0; for (const o of obstacles) {
     if (o.yMin !== undefined || o.yMax !== undefined) continue;
-    const c = centreObstacle(o), pont = projeterTout(c.x, c.z).pont;
+    if (++vus % 60 === 0) yield;
+    // Un mur ou une glissière passe sous le pont par un bout sans y avoir son milieu : on le suit sur toute sa longueur.
+    const c = centreObstacle(o), nb = o.forme === "segment" ? Math.max(1, Math.ceil(Math.hypot(o.x2 - o.x1, o.z2 - o.z1) / 4)) : 0; let pont = projeterTout(c.x, c.z).pont;
+    if (!pont && o.forme === "segment") for (let k = 0; k <= nb && !pont; k++) pont = projeterTout(o.x1 + ((o.x2 - o.x1) * k) / nb, o.z1 + ((o.z2 - o.z1) * k) / nb).pont;
     if (!pont) continue;
     // Posé sur le tablier même (séparateur, borne, lampadaire, panneau) : il ne gêne que ceux qui passent dessus
-    if (o.pose !== undefined && o.pose > surfaceDe(pont) - 1) o.yMin = o.pose - 1.2; else o.yMax = surfaceDe(pont) - 1.5;
+    if (o.pose !== undefined && Math.max(o.pose, o.forme === "segment" ? o.haut ?? o.pose : o.pose) > surfaceDe(pont) - 1) o.yMin = o.pose - 1.2; else o.yMax = surfaceDe(pont) - 1.5;
   }
 
   const cellObs = 24;
   const grilleObs = new Map<string, Obstacle[]>();
   let tour = 0;
   for (const o of obstacles) {
-    if (++tour % 400 === 0) yield;
+    if (++tour % 200 === 0) yield;
     const { x, z, demi } = centreObstacle(o);
     const x0 = Math.floor((x - demi) / cellObs), x1 = Math.floor((x + demi) / cellObs);
     const z0 = Math.floor((z - demi) / cellObs), z1 = Math.floor((z + demi) / cellObs);
@@ -3076,7 +3092,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       if (Math.abs(p.d) > r.largeur / 2 + 30) return null;
       const sens = r.piste || r.sensUnique ? 1 : r.terrePlein ? (p.d >= 0 ? 1 : -1) : face(p.tx, p.tz), marge = Math.max(0, r.largeur / 2 - 1.7);
       // Circuit et bretelle : on garde son écart à l'axe. Ailleurs, la voie de droite du sens où l'on roulait.
-      const dec = r.piste || r.sensUnique ? borne(p.d, -marge, marge) : (r.voies >= 4 ? (r.terrePlein ? r.terrePlein.demi + 5.25 : r.largeur * 0.365) : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0) * sens;
+      const dec = r.piste || r.sensUnique ? borne(p.d, -marge, marge) : (r.voies >= 4 ? (r.terrePlein ? voieLente(r) : r.largeur * 0.365) : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0) * sens;
       const L = P[P.length - 1].s;
       for (let k = 0; k < 13; k++) {
         const s = borne(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5, 0, L); let i = Math.min(p.sIdx, P.length - 2); while (i > 0 && P[i].s > s) i--; while (i < P.length - 2 && P[i + 1].s < s) i++;
@@ -3104,7 +3120,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         ax = q.x; az = q.z;
       }
       const tx = sCible !== sIci ? q.tx : p.tx, tz = sCible !== sIci ? q.tz : p.tz;
-      const dec = r.voies >= 4 ? (r.terrePlein ? r.terrePlein.demi + 5.25 : r.largeur * 0.365) : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0;
+      const dec = r.voies >= 4 ? (r.terrePlein ? voieLente(r) : r.largeur * 0.365) : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0;
       const sens = p.d >= 0 || r.piste || r.sensUnique ? 1 : -1; // un circuit et une bretelle ne se prennent que dans un sens
       const pose = { x: ax - tz * dec * sens, z: az + tx * dec * sens, cap: sens > 0 ? Math.atan2(tx, -tz) : Math.atan2(-tx, tz), y: sCible !== sIci ? q.y : melange(a.y, b.y, t), separee: Boolean(r.terrePlein || r.sensUnique) && Math.abs(p.d) < r.largeur / 2 + 0.5 };
       const couvert = (px: number, pz: number) => { const h = projeterTout(px, pz).pont; return h !== null && h.route !== r; };
@@ -3210,7 +3226,7 @@ const VOIE_ACCES = 3.5;
 function voiesAcces(r: TronconRoute, c: number, sMin: number, sMax: number, poser: (m: MarquageRoute) => void): [number, number][] {
   const sur = c > 0 ? r.surLargeurD : r.surLargeurG, P = r.points, n = P.length, u = 0.075, plages: [number, number][] = [];
   if (!sur || !r.terrePlein || !r.autoroute) return plages;
-  const f = (i: number) => (r.surLargeurStabilisee?.[i] ? 0 : Math.min(1, sur[i] / SURLARGEUR)), rampe = /-rampe-/.test(r.id), rive = r.terrePlein.demi + 7;
+  const f = (i: number) => (r.surLargeurStabilisee?.[i] ? 0 : Math.min(1, sur[i] / SURLARGEUR)), rampe = /-rampe-/.test(r.id), rive = r.terrePlein.demi + 3.5 * voiesParSens(r);
   for (let i = 0; i < n; i++) {
     if (f(i) < 0.05) continue;
     let j = i; while (j + 1 < n && f(j + 1) >= 0.05) j++;
@@ -3286,9 +3302,9 @@ export function marquagesDeRoute(r: TronconRoute, noeuds: readonly NoeudMonde[])
     for (const c of [-1, 1]) {
       for (let k = 0; k + 1 < bornesS.length; k += 2) ligne(c * (tp.demi + 0.2), 3 * u, bornesS[k], bornesS[k + 1]);
       for (const cp of tp.coupures) tirets(3, 3.5, c * (tp.demi + 0.2), 3 * u, cp.s0 - 1, cp.s1 + 1);
-      tirets(3, 10, c * (tp.demi + 3.5), 2 * u);
+      for (let k = 1; k < voiesParSens(r); k++) tirets(3, 10, c * (tp.demi + 3.5 * k), 2 * u);
       // La rive s'efface devant la séparation d'une voie d'accès
-      let de = sMin; const rive = c * Math.min(demi - 0.15, tp.demi + 7.0);
+      let de = sMin; const rive = c * Math.min(demi - 0.15, tp.demi + 3.5 * voiesParSens(r));
       for (const [a, b] of voiesAcces(r, c, sMin, sMax, (m) => out.push(m)).sort((x, y) => x[0] - y[0])) { tirets(39, 13, rive, 3 * u, de, a); de = b; }
       tirets(39, 13, rive, 3 * u, de);
     }
@@ -3301,6 +3317,12 @@ export function marquagesDeRoute(r: TronconRoute, noeuds: readonly NoeudMonde[])
     for (let x = 0; x < NEZ; x += pas) { const a = c0 + sens * x, b = c0 + sens * (x + pas); out.push(sortie ? { s0: a, s1: b, lat: droite(x), lat1: droite(x + pas), larg: 0.225 } : { s0: b, s1: a, lat: droite(x + pas), lat1: droite(x), larg: 0.225 }); }
     ligne(demi - 0.2, 0.225, sortie ? sMin + NEZ : sMin, sortie ? sMax : sMax - NEZ);
     ligne(-(demi - 0.2), 0.225, sortie ? sMin + NEZ : sMin, sortie ? sMax : sMax - NEZ);
+    return out;
+  }
+  const seules = filesSeules(r);
+  if (seules) { // rive gauche continue, séparations de voies T1, rive droite T4, comme sur une chaussée à terre-plein
+    const { centres, demi: d } = seules; ligne(centres[centres.length - 1] - d - 0.05, 0.225); tirets(39, 13, centres[0] + d + 0.05, 0.225);
+    for (const c of centres.slice(1)) tirets(3, 10, c + d, 0.15);
     return out;
   }
   if (r.sensUnique || r.voies <= 1) {

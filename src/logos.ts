@@ -38,6 +38,13 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Castelvero: [[CARRE, "#8a1c22"], ["M18 78V42H28V50H38V30H46V38H54V30H62V50H72V42H82V78Z", "#f2e2bd"], ["M44 78V66A6 6 0 0 1 56 66V78Z", "#8a1c22"]], // château
   Estravolta: [[ROND, "#12463d"], ["M50 50C50 44 58 44 58 51C58 60 43 61 41 50C39 36 58 31 67 42C77 56 65 74 48 73C30 71 22 53 31 36", "#7df0b8", 6]], // spirale
   Rovinska: [[GOUTTE, "#12505f"], ["M44 74L47 40H53L56 74Z", "#f3f0e4"], ["M44 32H56V38H44Z", "#f7b733"], ["M60 33L80 27V43ZM40 33L20 27V43Z", "#f7b733"], ["M22 80Q31 74 40 80T58 80T78 80", "#8fd0d8", 4]], // phare
+  // ----- Tchéquie, Chine, Corée
+  Cierzo: [[ROND, "#2a2e33"], ["M22 38C42 26 56 50 80 34", "#c8894f", 7], ["M20 54C40 42 58 66 82 50", "#c8894f", 7], ["M30 70C44 62 54 74 68 68", "#c8894f", 6]], // trois filets de vent
+  Sumavia: [[ROND, "#14503c"], ["M50 16L68 46H58L74 72H26L42 46H32Z", "#e8f1e4"], ["M50 70V86", "#e8f1e4", 6]], // sapin
+  Bixiao: [[ARCHE, "#1f5f8f"], ["M16 66Q34 40 50 58T84 40", "#eaf6fb", 6], [cercle(8, 62, 26), "#ffd166"]], // ciel et onde
+  Muyun: [[CARRE, "#2d2a4a"], ["M22 66A12 12 0 0 1 32 46A18 18 0 0 1 66 40A14 14 0 0 1 78 66Z", "#f2c9a0"], ["M26 76H74", "#f2c9a0", 4]], // nuage du soir
+  Haneul: [[poly(6, 47), "#20384f"], [cercle(20), "#8fd0e8"], ["M18 60Q50 40 82 60", "#f4f8fa", 6]], // horizon
+  Karam: [[ECU, "#5a1f2a"], ["M20 40Q35 30 50 40T80 40M20 56Q35 46 50 56T80 56M26 70Q38 63 50 70T74 70", "#f4e3c8", 5]], // rivière
   // ----- Japon
   Tsukimori: [[ROND, "#5a3a6e"], ["M62 16A32 32 0 1 0 82 62A27 27 0 0 1 62 16Z", "#f3c6cf"], ["M62 30L72 48H67L75 62H49L57 48H52Z", "#fbeef0"]], // lune et sapin
   Harukaze: [[CARRE, "#2c7a72"], ["M16 40H54Q66 40 66 30Q66 22 58 22Q51 22 51 29", "#f7f3e6", 6], ["M16 54H74Q86 54 86 65Q86 74 77 74Q69 74 69 66", "#f7f3e6", 6], ["M16 68H48", "#f2a7b5", 6]], // vent de printemps
@@ -55,6 +62,12 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Tamarack: [[ROND, "#d9dee2"], ["M50 84V20", "#2c8f6b", 5], ["M50 34L36 24M50 34L64 24M50 50L30 36M50 50L70 36M50 66L28 50M50 66L72 50", "#2c8f6b", 5]], // mélèze
   Hawkridge: [["M50 3L90 26V74L50 97L10 74V26Z", "#2a2523"], ["M30 80C28 52 44 28 74 20C74 48 60 70 36 74Z", "#e08a3a"], ["M28 84L62 36M42 64H56M49 53H63", "#2a2523", 3.5]], // plume
   Zélane: [[CARRE, "#5b3fd1"], ["M26 28H74L42 62H76V74H24L56 40H26Z", "#e9e4ff"], ["M14 50H28M72 50H86", "#9df0d2", 5]], // zéphyr en Z
+  Rönnby: [[ROND, "#1c3f5e"], ["M50 80V26M30 46L50 26L70 46", "#f2d24a", 7], ["M30 68Q50 56 70 68", "#e8eef3", 5]], // flèche du nord
+  Uttara: [["M50 3L90 26V74L50 97L10 74V26Z", "#2a1f4d"], ["M56 14L32 56H48L42 86L70 42H53Z", "#ffd24a"]], // éclair
+  Shanfeng: [[ARCHE, "#1f5b46"], ["M16 70L40 34L52 52L62 40L84 70Z", "#eef4e8"], ["M22 80H78", "#e9b44c", 5]], // montagne
+  Veilong: [[CARRE, "#7a1f1f"], ["M24 62C24 34 56 24 70 38C60 34 48 40 50 50C52 62 76 54 76 70C62 86 30 84 24 62Z", "#f4d27a"], [cercle(4, 64, 36), "#f4d27a"]], // serpent d'eau
+  Lodestone: [[ROND, "#26292e"], ["M32 74V44A18 18 0 0 1 68 44V74H56V46A6 6 0 0 0 44 46V74Z", "#d96a1e"], ["M32 70H44M56 70H68", "#e9ecef", 5]], // aimant
+  Castorel: [[ECU, "#5c3a24"], ["M20 60Q34 44 50 60T80 60", "#f1ead9", 6], ["M24 74Q38 60 50 74T76 74", "#8fd0c4", 5], ["M50 20L60 42H40Z", "#f1ead9"]], // vague et cime
   // ----- France (motos)
   Tournemire: [[ROND, "#17181c"], ["M20 66A32 32 0 0 1 80 66", "#d8b25a", 5], ["M33 66A19 19 0 0 1 67 66", "#d8b25a", 4], ["M50 24L57 74H43Z", "#efe6cf"], ["M28 78H72", "#d8b25a", 5]], // jalon de géomètre et arcs de visée
   // ----- Royaume-Uni, Inde, Suède, Autriche

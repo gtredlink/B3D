@@ -6,7 +6,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Atelier, AtelierEtale, place, toon } from "../formes.ts";
 import type { Obstacle } from "../chocs.ts";
 import { DecorCampagne, litiere } from "../modeleCampagne.ts";
-import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
+import { ombresSolMobiles, placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
+import { type Plants, Semis } from "./semis.ts";
+import { echantillon } from "../variantes.ts";
 import { BUDGET_IMAGE, BUDGET_RETARD, type Etapes, fermer, finir, IMAGE, libre, mener, ouvrir } from "../cadence.ts";
 import { SuiviConcessions } from "../modeleConcession.ts";
 import { fourgonsDe } from "../fourgonsAd.ts";
@@ -28,6 +30,7 @@ import type { FilQuartiers } from "./filQuartiers.ts";
 import { DecorCircuit } from "./renduCircuit.ts";
 import { DecorReel } from "./renduReel.ts";
 import { DecorExplo } from "./explo/renduExplo.ts";
+import { MarquesNettes } from "./explo/marquesNettes.ts";
 import type { DecorRoutier, NoeudMonde, SchemaCarrefour, SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 import { ecartMats } from "./types.ts";
 import { limiterArbres, petitsDetails, PIED_ARBRE, ranger, VUE_ARBRES } from "../retroviseurs.ts";
@@ -63,7 +66,7 @@ function lisseGlissiere(s: SegmentRail): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
-const TAILLE_BLOC = 750;
+const TAILLE_BLOC = 1500;
 
 const COUL_BIOME: Record<Biome, [number, number, number]> = {
   mer: [0.16, 0.34, 0.42],
@@ -834,7 +837,8 @@ interface Bloc { groupe: THREE.Group | null; /** Ce qui l'entoure, vu de dessus 
 interface ChunkEnt extends Bloc {
   groupe: THREE.Group;
   geoTerrain: THREE.BufferGeometry;
-  ims: THREE.InstancedMesh[];
+  /** Ses plantes, par espèce ; dessinées avec celles des autres tuiles (`semis.ts`). */
+  plants: Plants; x: number; z: number; arbres: boolean;
   vu: number;
 }
 
@@ -931,7 +935,7 @@ export class DecorProcedural {
   private arbresX = Infinity; private arbresZ = Infinity;
   private trierArbres(force = false) {
     if (!force && (this.porteeArbres === Infinity || Math.hypot(this.posX - this.arbresX, this.posZ - this.arbresZ) < 12)) return; this.arbresX = this.posX; this.arbresZ = this.posZ;
-    for (const [k, c] of this.chunks) { const [cx, cz] = k.split(",").map(Number), d = Math.hypot((cx + 0.5) * TAILLE_CHUNK - this.posX, (cz + 0.5) * TAILLE_CHUNK - this.posZ); for (const im of c.ims) im.visible = d < this.porteeArbres + TAILLE_CHUNK * Math.SQRT1_2; } // la tuile entière reste ; chaque arbre s'arrête à sa propre distance
+    for (const c of this.chunks.values()) { const d = Math.hypot(c.x - this.posX, c.z - this.posZ); c.arbres = d < this.porteeArbres + TAILLE_CHUNK * Math.SQRT1_2; } // la tuile entière reste ; chaque arbre s'arrête à sa propre distance
   }
   /** Écarte les blocs entiers que `champ` ne voit pas. Une caméra détachée du joueur les garde tous. */
   elaguer(champ: { voit(x: number, z: number, r: number): boolean }) {
@@ -942,7 +946,13 @@ export class DecorProcedural {
     };
     for (const s of this.secteurs.values()) if (s.groupe && !s.travail) voir(s, s.montre !== false);
     for (const c of this.chunks.values()) voir(c, true);
+    this.semis.suivre(this.chunks.values(), this.posX, this.posZ);
   }
+  /** Pins, arbres, cyprès, rochers, puis leurs taches au sol. */
+  private semis = new Semis(5, (e, max) => {
+    if (e === 4) { const im = ombresSolMobiles(max); ranger(im, PIED_ARBRE); return im; }
+    const im = new THREE.InstancedMesh([this.geoPin, this.geoArbre, this.geoCypres, this.geoRoc][e], this.matVeg, max); im.castShadow = im.receiveShadow = true; return im;
+  });
   private revuX = Infinity;
   private revuZ = Infinity;
   private lentilles: THREE.InstancedMesh | null = null;
@@ -975,7 +985,7 @@ export class DecorProcedural {
   constructor(donnees: DonneesMonde, carte: Carte, partage?: DecorProcedural | "calcul") {
     this.donnees = donnees;
     this.carte = carte;
-    this.zoneVille = empriseVille(donnees);
+    this.zoneVille = empriseVille(donnees); this.groupe.add(this.semis.groupe);
     this.segChunk = donnees.reel || donnees.explo ? 48 : SEG_CHUNK;
     for (const nd of donnees.noeuds) { const r = (nd.rayon ?? 0) + 2; for (let i = Math.floor((nd.x - r) / 64); i <= Math.floor((nd.x + r) / 64); i++) for (let j = Math.floor((nd.z - r) / 64); j <= Math.floor((nd.z + r) / 64); j++) { const k = `${i},${j}`, l = this.grilleNoeuds.get(k); if (l) l.push(nd); else this.grilleNoeuds.set(k, [nd]); } }
     if (partage === "calcul") { this.repartirSecteurs(); return; }
@@ -1127,7 +1137,7 @@ export class DecorProcedural {
     this.construireHorizon();
     if (!donnees.reel && !donnees.explo) this.construireEsplanadeVille();
     this.geometriesDispose.push(this.geoTete);
-    this.construireFeux();
+    finir(this.construireFeux());
     if (donnees.reel) this.construireReel();
     this.repartirSecteurs();
     this.construireRelais();
@@ -1305,26 +1315,12 @@ export class DecorProcedural {
       (pl.genre === "pin" ? matsPin : pl.genre === "arbre" ? matsArbre : pl.genre === "cypres" ? matsCypres : matsRoc).push(dummy.matrix.clone());
     }
 
-    yield; const ims: THREE.InstancedMesh[] = [];
-    const ajouterIm = (g: THREE.BufferGeometry, mats: THREE.Matrix4[]) => {
-      if (mats.length === 0) return;
-      const im = new THREE.InstancedMesh(g, this.matVeg, mats.length);
-      im.castShadow = true;
-      im.receiveShadow = true;
-      for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
-      im.instanceMatrix.needsUpdate = true;
-      im.computeBoundingSphere();
-      groupe.add(im);
-      ims.push(im);
-    };
-    ajouterIm(this.geoPin, matsPin);
-    ajouterIm(this.geoArbre, matsArbre);
-    ajouterIm(this.geoCypres, matsCypres);
-    ajouterIm(this.geoRoc, matsRoc);
-    if (matsOmbre.length) { const im = semerOmbresSol(matsOmbre); ranger(im, PIED_ARBRE); groupe.add(im); ims.push(im); }
+    yield; const plants: Plants = [matsPin, matsArbre, matsCypres, matsRoc, matsOmbre].map((l) => { if (!l.length) return null; const t = new Float32Array(l.length * 16); l.forEach((m, i) => m.toArray(t, i * 16)); return t; });
 
     this.groupe.add(groupe);
-    return { groupe, geoTerrain: geo, ims, vu: this.tick };
+    // Le demi-carré et de quoi loger les couronnes qui dépassent.
+    const x = x0 + TAILLE_CHUNK / 2, z = z0 + TAILLE_CHUNK / 2;
+    return { groupe, geoTerrain: geo, plants, x, z, r: TAILLE_CHUNK * Math.SQRT1_2 + 14, arbres: Math.hypot(x - this.posX, z - this.posZ) < this.porteeArbres + TAILLE_CHUNK * Math.SQRT1_2, vu: this.tick };
   }
 
   /**
@@ -1418,6 +1414,7 @@ export class DecorProcedural {
   /** Marquages déjà calculés : une route traverse plusieurs secteurs. */
   private marquages = new Map<TronconRoute, ReturnType<typeof marquagesDeRoute>>();
 
+  private nettes: MarquesNettes | null = null;
   /** Construit un secteur ; chaque `yield` est un endroit où l'on peut s'arrêter jusqu'à l'image suivante. */
   private *batirSecteur(s: Secteur): Etapes {
     const groupe = new THREE.Group();
@@ -1455,6 +1452,8 @@ export class DecorProcedural {
     }
     const m = this.matieres.get(nom); if (!m) throw new Error(`matière inconnue : ${nom}`); return m;
   }
+  /** Un objet par matière du décor, à préparer d'avance : ville, autoroute ou piste se découvrent en roulant. */
+  echantillons(): THREE.Object3D[] { this.matiere("decor"); return [...new Set(this.matieres.values())].filter((m) => !Array.isArray(m)).map((m) => echantillon(m)).concat(echantillon(this.matVeg, 3, true)); }
   /** Met en maillages un secteur calculé, ici ou dans le second fil. */
   private *poserCalcul(s: Secteur, { pieces, arbres }: CalculSecteur, groupe: THREE.Group): Etapes {
     const decor = this.carte.decor;
@@ -1813,6 +1812,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
           const pose = (x: number, y: number, z: number) => new THREE.Matrix4().makeRotationFromEuler(incl).setPosition(x, y, z);
           ouvrages.ajouterTard(() => new THREE.BoxGeometry(r.largeur + 1.8, 1.4, lg), 0x9aa2aa, pose(mx, midY - 0.84, mz));
           if (!r.parapet || (a.s >= r.parapet.s0 && b.s <= r.parapet.s1)) for (const c of [-1, 1]) {
+            if (r.parapetOuvert?.has((i - (i % 2)) * 2 + (c > 0 ? 1 : 0))) continue;
             const dec = (demi + 0.65) * c;
             ouvrages.ajouterTard(() => new THREE.BoxGeometry(0.48, 1.15, lg), 0xd8dce2, pose(mx + Math.cos(cap) * dec, midY + ((a.devers + b.devers) / 2) * dec + 0.56, mz + Math.sin(cap) * dec));
           }
@@ -1846,7 +1846,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     // ===== Marquage horizontal : bandes de peinture en géométrie, fusionnées par bloc =====
     for (const r of new Set(s.troncons.map((t) => t.r))) {
       yield;
-      let bandes = this.marquages.get(r); if (!bandes) this.marquages.set(r, (bandes = marquagesDeRoute(r, noeuds)));
+      let bandes = this.marquages.get(r); if (!bandes) { bandes = marquagesDeRoute(r, noeuds); if (this.donnees.explo) bandes = (this.nettes ??= new MarquesNettes(this.donnees.routes)).nettoyer(r, bandes); this.marquages.set(r, bandes); }
       yield; let faites = 0;
       if (bandes.length === 0) continue;
       const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1);
@@ -2032,8 +2032,9 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       // Abords : trottoir en ville, sinon la couleur du terrain alentour. Le relief est creusé sous le plateau, il faut donc le refermer.
       if (enVille) { const g = new THREE.CircleGeometry(rayon - 0.3, 36).rotateX(-Math.PI / 2), p = g.getAttribute("position"); for (let i = 0; i < p.count; i++) p.setY(i, yNd(nd.x + p.getX(i), nd.z + p.getZ(i)) - nd.y); trottoirs.ajouter(g, 0xc6c5c1, new THREE.Matrix4().makeTranslation(nd.x, nd.y + 0.015, nd.z)); }
       else {
-        const g = disque(rayon + 0.5, nd.x, nd.y + 0.012, nd.z), p = g.getAttribute("position"), c: number[] = [];
-        for (let i = 0; i < p.count; i++) p.setY(i, Math.min(yNd(p.getX(i), p.getZ(i)) + 0.012, this.sousTablier(p.getX(i), p.getZ(i))));
+        // Plus bas que toute chaussée qui en part : une route qui descend dès le bord du plateau ne passe jamais sous cette herbe.
+        const g = disque(rayon + 0.5, nd.x, nd.y, nd.z), p = g.getAttribute("position"), c: number[] = [];
+        for (let i = 0; i < p.count; i++) p.setY(i, Math.min(yNd(p.getX(i), p.getZ(i)) - 0.035, this.sousTablier(p.getX(i), p.getZ(i))));
         for (let i = 0; i < p.count; i++) c.push(...this.couleurTerrain(p.getX(i), p.getZ(i), nd.y, 0.12));
         g.deleteAttribute("uv"); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); ajoutBloc("talus", nd.x, nd.z, g);
         // Échangeur : le tour du plateau, entre deux bras, suit lui aussi le profil où roulent les véhicules
@@ -2125,13 +2126,14 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   }
 
   /** Feux tricolores des villes : quelques dizaines, toujours présents, car leurs teintes suivent l'horloge de la circulation. */
-  private construireFeux() {
+  private *construireFeux(): Etapes {
     const decor = this.carte.decor;
     if (!decor) return;
     if (decor.feux.length > 0) {
       // Mât, caisson et visières fixes ; les trois lentilles de chaque feu changent de teinte avec le cycle.
-      const at = new Atelier(), lentille = new THREE.InstancedMesh(new THREE.CircleGeometry(0.115, 18), new THREE.MeshBasicMaterial({ toneMapped: false }), decor.feux.length * 6), d = new THREE.Object3D();
-      decor.feux.forEach((f, i) => {
+      const at = new AtelierEtale(), lentille = new THREE.InstancedMesh(new THREE.CircleGeometry(0.115, 18), new THREE.MeshBasicMaterial({ toneMapped: false }), decor.feux.length * 6), d = new THREE.Object3D();
+      for (const [i, f] of decor.feux.entries()) {
+        if (i % 8 === 7) yield;
         const s = Math.sin(f.cap), c = Math.cos(f.cap), rot: [number, number, number] = [0, -f.cap, 0];
         at.boite([0.12, 3.5, 0.12], [f.x, f.y + 1.75, f.z], 0x2b3036);
         // Feu principal en haut, répétiteur à hauteur d'œil pour la première voiture.
@@ -2144,8 +2146,8 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             d.position.set(px - s * 0.106, yl, pz + c * 0.106); d.rotation.set(0, Math.atan2(-s, c), 0); d.scale.setScalar(e); d.updateMatrix(); lentille.setMatrixAt(i * 6 + k * 3 + n, d.matrix); lentille.setColorAt(i * 6 + k * 3 + n, FEU_ETEINT[n]);
           }
         }
-      });
-      const m = new THREE.Mesh(at.geometrie(), this.matDecor); m.castShadow = true; this.groupe.add(m, lentille);
+      }
+      yield; const m = new THREE.Mesh(yield* at.fondre(), this.matDecor); m.castShadow = true; this.groupe.add(m, lentille);
       lentille.computeBoundingSphere(); this.lentilles = lentille;
     }
   }
@@ -2189,7 +2191,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   private explo: DecorExplo | null = null;
   /** Tuile d'un lieu réel : routes et ouvrages par secteurs comme partout, puis bâtiments, arbres et eaux. Rien n'est construit avant. */
   *etapesExplo(): Etapes {
-    this.construireFeux(); this.repartirSecteurs();
+    yield* this.construireFeux(); this.repartirSecteurs();
     for (const s of this.secteurs.values()) yield* this.batirSecteur(s);
     this.explo = new DecorExplo(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, bitume: this.matRoutes.bitume, arbre: this.geoArbreReel });
     this.groupe.add(this.explo.groupe); yield* this.explo.etapes();
@@ -2308,7 +2310,6 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         const [k, ent] = tries.shift()!;
         this.groupe.remove(ent.groupe);
         ent.geoTerrain.dispose();
-        for (const im of ent.ims) im.dispose();
         this.chunks.delete(k);
       }
     }
@@ -2435,6 +2436,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     for (const t of texs) t.dispose();
     for (const geos of this.geometriesAbattues.values()) for (const g of geos) g.dispose();
     this.geometriesAbattues.clear();
+    this.semis.liberer();
     this.groupe.clear();
     this.chunks.clear();
     this.secteurs.clear(); this.enAttente = []; this.lotsMobilier.clear(); this.tetes.clear(); this.ateliers.clear();

@@ -176,7 +176,7 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBas
     b = {
       escamotables, geo, occupant, halo, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
       voie: Math.max(1.2, g.l - ca.t.pneu - 0.04), pneu: ca.t.pneu,
-      jante: ca.t.jante === "evasee" || ca.t.jante === "galbee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" ? "cinq" : ca.t.jante === "crampons" ? "six" : ca.t.jante === "sept" || ca.t.jante === "ramure" || ca.t.jante === "octave" || ca.t.jante === "rayons" ? "multi" : ca.t.jante === "eclats" || ca.t.jante === "bicolore" || ca.t.jante === "vrille" ? "cinqDouble" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "hublots" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
+      jante: ca.t.jante === "evasee" || ca.t.jante === "galbee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" || ca.t.jante === "helice" ? "cinq" : ca.t.jante === "crampons" ? "six" : ca.t.jante === "sept" || ca.t.jante === "ramure" || ca.t.jante === "octave" || ca.t.jante === "rayons" ? "multi" : ca.t.jante === "eclats" || ca.t.jante === "bicolore" || ca.t.jante === "vrille" ? "cinqDouble" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "hublots" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
       couleurJante: ca.t.jante === "tole" ? 0x8a919b : ca.t.jante === "eclats" ? 0x6d737b : 0xbcc2cc,
       taxi, yTaxi,
     };
@@ -193,7 +193,10 @@ function boitiersRadar(ca: ReturnType<typeof assembler>) {
   const poser = (base: number, depart: number, sens: 1 | -1, l: number, h: number, L: number) => {
     let z = depart; for (let k = 0; k < 160 && haut(z) < base + h + 0.05; k++) z += sens * 0.02; z += sens * (L / 2 + 0.03);
     so.geo(new THREE.BoxGeometry(l, h, L), M.PLASTIQUE, 0x060708, new THREE.Matrix4().makeTranslation(0, base + h / 2, z));
-    so.geo(new THREE.CylinderGeometry(h * 0.27, h * 0.27, 0.014, 12).rotateX(Math.PI / 2), M.LAQUE, 0x7a2024, new THREE.Matrix4().makeTranslation(0, base + h / 2, z - sens * (L / 2 + 0.005)));
+    // Façade cerclée de clair et filtre rouge : lisible derrière une vitre teintée.
+    const face = (r: number, teinte: number, e: number) => so.geo(new THREE.CylinderGeometry(r, r, 0.014, 16).rotateX(Math.PI / 2), M.LAQUE, teinte, new THREE.Matrix4().makeTranslation(-l * 0.16, base + h / 2, z - sens * (L / 2 + e)));
+    face(h * 0.4, 0xb9c0c8, 0.004); face(h * 0.33, 0xb01c22, 0.011);
+    so.geo(new THREE.BoxGeometry(l * 0.24, h * 0.34, 0.014), M.LAQUE, 0xdfe6ee, new THREE.Matrix4().makeTranslation(l * 0.27, base + h / 2, z - sens * (L / 2 + 0.005)));
   };
   if (bas.av < Infinity) poser(bas.av, ca.c.zBaie, 1, 0.34, 0.16, 0.16);
   if (bas.ar < Infinity) poser(bas.ar - 0.02, ca.c.zAr - 0.04, -1, 0.42, 0.18, 0.14);

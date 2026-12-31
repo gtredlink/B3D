@@ -128,6 +128,12 @@ const PARTICULIERS: Record<string, Reglage> = {
   electrique: { type: "epure", vif: "#4fd1ff" },
   etincelle: { type: "epure", vif: "#ffcf4a", l: 0.116, h: 0.07 },
   energica: { type: "epure", vif: "#7ee05a", l: 0.156, h: 0.086 },
+  klassiker: { type: "rond1", cerclage: "chrome", l: 0.108, h: 0.108 },
+  vidyut: { type: "epure", vif: "#4fa8ff", l: 0.13, h: 0.074 },
+  shanfeng: { type: "rond1", cerclage: "noir", l: 0.1, h: 0.1 },
+  costaud: { type: "epure", vif: "#ff8a2a", l: 0.116, h: 0.07 },
+  ovale: { type: "rond1", cerclage: "noir", l: 0.108, h: 0.108 },
+  castorel: { type: "epure", vif: "#34d0b0", l: 0.14, h: 0.08 },
 };
 
 const ficheFamille = (G: Gabarit): Reglage => {

@@ -4,7 +4,7 @@ import { nomTechnique } from "./carte/signalisation.ts";
 
 export interface Etape { route: string; sens: 1 | -1 }
 /** `etapes` : les tronçons suivis, dans l'ordre et dans leur sens, pour qui doit les conduire (`conduiteAuto.ts`). */
-export interface Itineraire { points: { x: number; z: number }[]; longueur: number; etapes?: Etape[] }
+export interface Itineraire { points: { x: number; z: number }[]; longueur: number; etapes?: Etape[]; /** Secondes en roulant aux limitations, sans arrêt. */ duree?: number }
 
 /** Repère posé par le joueur : le GPS y mène. */
 export interface Repere { x: number; z: number; nom: string }
@@ -101,8 +101,8 @@ export class Guide {
     };
     const sA = depart ? [depart.sens] : this.sensEn(A), sB = this.sensEn(B), etape = (route: number, sens: 1 | -1): Etape => ({ route: this.routes[route].id, sens });
     const direct = A.route === B.route ? sA.find((s) => sB.includes(s) && (B.i - A.i) * s >= 0) : undefined;
-    if (direct) return { ...finir([troncon(A.route, A.i, B.i)]), etapes: [etape(A.route, direct)] };
-    if (A.route === B.route && Math.abs(B.i - A.i) < 3) return { ...finir([[]]), etapes: [etape(A.route, sA[0])] }; // en face, de l'autre côté du terre-plein
+    if (direct) return { ...finir([troncon(A.route, A.i, B.i)]), etapes: [etape(A.route, direct)], duree: this.duree(A.route, Math.abs(rb.points[B.i].s - ra.points[A.i].s)) };
+    if (A.route === B.route && Math.abs(B.i - A.i) < 3) return { ...finir([[]]), etapes: [etape(A.route, sA[0])], duree: 0 }; // en face, de l'autre côté du terre-plein
 
     const s = (r: TronconRoute, i: number) => r.points[i].s - r.points[0].s, nA = this.arcs.length;
     // Dijkstra sur les arcs. `de` : arc précédent, ou -1 / -2 pour un départ dans le sens du tracé ou à rebours.
@@ -130,7 +130,7 @@ export class Guide {
     for (; k >= 0; k = de[k]) { const a = this.arcs[k], n = this.routes[a.route].points.length - 1; etapes.unshift(etape(a.route, a.sens)); morceaux.unshift(a.sens > 0 ? troncon(a.route, 0, n) : troncon(a.route, n, 0)); }
     etapes.unshift(etape(A.route, k === -1 ? 1 : -1));
     morceaux.unshift(troncon(A.route, A.i, k === -1 ? ra.points.length - 1 : 0));
-    return { ...finir(morceaux), etapes };
+    return { ...finir(morceaux), etapes, duree: fin };
   }
 }
 

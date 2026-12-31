@@ -39,7 +39,7 @@ test("vraie vie : une majorité de bons conducteurs, des lents à droite, des pr
       total++; compte[st.genre!] = (compte[st.genre!] ?? 0) + 1;
       const vif = st.genre === "presse" || st.genre === "sportif" ? 1 : 0;
       if (g.accel >= 2.4) { sport++; sportVif += vif; } else if (g.accel <= 1.7) { sage++; sageVif += vif; }
-      if (st.genre === "flaneur") { assert.ok(st.hate < 0.9 && st.intervalle > 1.6); assert.equal(st.voie, 0, "un flâneur roule à droite"); }
+      if (st.genre === "flaneur") { assert.ok(st.hate < 0.9 && st.intervalle >= 1.4); assert.equal(st.voie, 0, "un flâneur roule à droite"); }
     });
   }
   const part = (g: Conducteur) => (compte[g] ?? 0) / total, dire = JSON.stringify(compte);

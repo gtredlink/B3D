@@ -2,6 +2,7 @@
  * Tuiles (format `tuile.ts`) -> `DonneesMonde` d'une tuile. Fonction pure, sans DOM ni horloge ni hasard ; les tuiles voisines
  * ne servent qu'au sol et aux raccords.
  */
+import { MarquesNettes } from "./marquesNettes.ts";
 import { habillerGarages, type IdEnseigne } from "../../enseignes.ts";
 import type { Garage } from "../../garage.ts";
 import type { PointRelais } from "../../livraisons.ts";
@@ -61,8 +62,8 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
   // ----- Nœuds et routes -----
   const noeuds: NoeudMonde[] = [], rang = new Map<string, number>(), nbBras = new Map<number, number>();
   for (const [cle, t] of tuiles) { const o = coin(cle); for (const [id, x, z, y, r, anneau, feux, nom, bras, px, pz] of t.noeuds) {
-    if (rang.has(id)) continue; // couture décrite des deux côtés
-    const i = noeuds.length, nd: NoeudMonde = { id: i, x: o.x + x / 100, z: o.z + z / 100, y: y / 100, nom: t.noms[nom], rayon: r / 10, ...((px || pz) && { pente: [(px ?? 0) / 1e4, (pz ?? 0) / 1e4] as [number, number] }), ...(oC && { cle: id, voisin: cle !== cible }) }; rang.set(id, i); nbBras.set(i, bras);
+    if (noeuds.length % 100 === 99) yield; if (rang.has(id)) continue; // couture décrite des deux côtés
+    const i = noeuds.length, nd: NoeudMonde = { id: i, x: o.x + x / 100, z: o.z + z / 100, y: y / 100, nom: t.noms[nom], rayon: r / 10, ...((px || pz) && { pente: [(px ?? 0) / 1e4, (pz ?? 0) / 1e4] as [number, number] }), ...(oC && { cle: id, voisin: cle !== cible, bras }) }; rang.set(id, i); nbBras.set(i, bras);
     if (anneau) { const m = anneau / 10; nd.giratoire = { rIlot: Math.max(3, m - 3.6), rExt: Math.max(m + 3.8, 10) }; } else if (bras < 3 || !r) { nd.voie = "passage"; nd.rayon = bras === 1 && (oC || Math.max(Math.abs(nd.x), Math.abs(nd.z)) < D / 2 - 5) ? 7 : 0; }
     if (feux) nd.feux = { decalage: oC ? Math.floor(H(nd.x, nd.z) * 42) : (i * 11.3) % 42, groupes: {} }; noeuds.push(nd);
   } }
@@ -75,7 +76,7 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
   const plat = (k: number | undefined) => { const nd = noeuds[k ?? -1]; return !nd ? 0 : nd.voie && !nd.rayon && (nbBras.get(k!) ?? 0) > 2 ? 110 : nd.rayon ?? 0; };
   const routes: TronconRoute[] = []; let tour = 0;
   for (const [id, l] of morceaux) {
-    if (++tour % 25 === 0) yield;
+    if (++tour % 6 === 0) yield;
     l.sort((a, b) => a.r[3] - b.r[3]);
     // Suites de morceaux présents : la route entière si toutes ses tuiles sont là.
     for (let d = 0; d < l.length; ) {
@@ -94,10 +95,11 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
     const l: NoeudMonde[] = []; noeuds.forEach((n, i) => { if (garde[i] >= 0) { n.id = garde[i]; l[n.id] = n; } }); noeuds.length = 0; noeuds.push(...l);
     for (const r of routes) { if (r.noeudDepart !== undefined) r.noeudDepart = garde[r.noeudDepart]; if (r.noeudArrivee !== undefined) r.noeudArrivee = garde[r.noeudArrivee]; }
   }
-  const incidentes: TronconRoute[][] = noeuds.map(() => []); for (const r of routes) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) incidentes[n].push(r);
+  yield; const incidentes: TronconRoute[][] = noeuds.map(() => []); for (const r of routes) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) incidentes[n].push(r);
   // Pleine voie : la grande route traverse le nœud sans plateau ; ce qui s'en détache ou la rejoint est une bretelle.
   for (const nd of noeuds) if (nd.voie && incidentes[nd.id].length > 2 && incidentes[nd.id].some((r) => r.terrePlein || (r.importance === 1 && r.sensUnique && r.voies >= 2))) for (const r of incidentes[nd.id]) if (r.sensUnique && !(r.importance === 1 && r.voies >= 2 && r.largeur >= 6)) { const part = r.noeudDepart === nd.id; if (part || nd.voie !== "divergence") nd.voie = part ? "divergence" : "insertion"; if (part || !r.bretelle) r.bretelle = part ? "sortie" : "entree"; }
   for (const r of routes) if (r.niveau > 0) { const c = (n: number | undefined) => (n !== undefined && incidentes[n].length > 2 ? noeuds[n].rayon ?? 0 : 0), a = c(r.noeudDepart), b = c(r.noeudArrivee); if (a || b) r.parapet = { s0: a, s1: r.points[r.points.length - 1].s - b }; }
+  yield; if (routes.some((r) => r.niveau > 0)) { const m = new MarquesNettes(routes); for (const r of routes) if (r.niveau > 0) m.ouvrirParapets(r); }
   // Feux : les deux bras les plus alignés passent ensemble, les autres après.
   for (const nd of noeuds) if (nd.feux) {
     const bras = incidentes[nd.id].map((r) => { const l = r.points, i = Math.min(l.length - 1, Math.max(1, Math.round((25 / l[l.length - 1].s) * (l.length - 1)))), p = r.noeudDepart === nd.id ? l[i] : l[l.length - 1 - i]; return { id: r.id, cap: Math.atan2(p.x - nd.x, nd.z - p.z) }; });
@@ -105,11 +107,12 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
     nd.feux.groupes = Object.fromEntries(bras.map((b) => [b.id, Math.abs(Math.cos(b.cap - axe)) > 0.7 ? 0 : 1]));
   }
 
+  yield;
   // ----- Bâtiments -----
   const batiments: BatimentMonde[] = [], grilleBat = new Map<number, BatimentMonde[]>(), cleBat = (x: number, z: number) => (Math.floor(x / 40) + 2000) * 5000 + Math.floor(z / 40) + 2000;
   const choisir = <T,>(l: readonly T[], h: number) => l[Math.floor(h * l.length)];
   for (const [cle, t] of tuiles) { if (cible && cle !== cible) continue; const o = coin(cle), b = t.bat; for (let i = 0; i < b.length; i += 7) {
-    if (i % 2800 === 0) yield;
+    if (i % 700 === 0) yield;
     const x = o.x + b[i] / 10, z = o.z + b[i + 1] / 10, h = H(x, z), h2 = oC ? H(x + 37, z - 19) : hash(z, x), s = b[i + 6], dense = codeSol(x, z) === codes.dense;
     const q: BatimentMonde = { x, z, cap: (b[i + 2] * Math.PI) / 180, largeur: b[i + 3] / 10, profondeur: b[i + 4] / 10, hauteur: b[i + 5] / 10, ilot: 0, style: s === 1 ? "immeuble" : s === 2 ? "hangar" : s === 3 || s === 4 ? "clocher" : "maison", mur: s === 2 ? choisir([0xcfd6d8, 0xb9c2c6, 0xdadcd8, 0xa9b3b8], h) : s >= 3 ? 0xe2d9c4 : s === 1 ? choisir(PIERRES, h) : h2 < (dense ? 0.5 : 0.72) ? choisir(BRIQUES, h) : choisir(CLAIRS, h), toit: s === 2 ? 0x7b858d : s >= 3 ? 0x4b5560 : choisir(TUILES, h2) };
     batiments.push(q); const r = Math.hypot(q.largeur, q.profondeur) / 2; for (let a = Math.floor((x - r) / 40); a <= Math.floor((x + r) / 40); a++) for (let c = Math.floor((z - r) / 40); c <= Math.floor((z + r) / 40); c++) { const k = (a + 2000) * 5000 + c + 2000, l = grilleBat.get(k); if (l) l.push(q); else grilleBat.set(k, [q]); }
@@ -131,9 +134,9 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
 
   // ----- Arbres : semés selon l'occupation du sol, hors chaussées, trottoirs, bâtiments et aires -----
   const M = 4, xA = oC?.x ?? xMin, zA = oC?.z ?? zMin, DA = oC ? TAILLE_TUILE : D, nm = Math.ceil(DA / M), masque = new Uint8Array(nm * nm);
-  for (const r of routes) { const R = r.largeur / 2 + (r.id.startsWith("ville") ? 3.4 : 3.2), k = Math.ceil(R / M); for (const p of r.points) { const i = Math.floor((p.x - xA) / M), j = Math.floor((p.z - zA) / M); for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) if (i + a >= 0 && j + b >= 0 && i + a < nm && j + b < nm && Math.hypot(xA + (i + a + 0.5) * M - p.x, zA + (j + b + 0.5) * M - p.z) < R + 2) masque[(j + b) * nm + i + a] = 1; } }
+  tour = 0; for (const r of routes) { if (++tour % 20 === 0) yield; const R = r.largeur / 2 + (r.id.startsWith("ville") ? 3.4 : 3.2), k = Math.ceil(R / M); for (const p of r.points) { const i = Math.floor((p.x - xA) / M), j = Math.floor((p.z - zA) / M); for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) if (i + a >= 0 && j + b >= 0 && i + a < nm && j + b < nm && Math.hypot(xA + (i + a + 0.5) * M - p.x, zA + (j + b + 0.5) * M - p.z) < R + 2) masque[(j + b) * nm + i + a] = 1; } }
   const arbres: { x: number; z: number; e: number }[] = [], CHANCE = [0.0008, 0.035, 0.012, 0.3, 0.3, 0];
-  for (let j = 0; j < DA / C; j++) { if (j % 8 === 0) yield; for (let i = 0; i < DA / C; i++) {
+  for (let j = 0; j < DA / C; j++) { if (j % 2 === 0) yield; for (let i = 0; i < DA / C; i++) {
     const cx = xA + i * C, cz = zA + j * C, code = codeSol(cx + 5, cz + 5), h = hash((cx + gx) * 0.37, (cz + gz) * 0.71); if (h > CHANCE[code]) continue;
     const x = cx + hash(cz + gz, cx + gx) * C, z = cz + H(cx + 9, cz) * C; if (masque[Math.min(nm - 1, Math.floor((z - zA) / M)) * nm + Math.min(nm - 1, Math.floor((x - xA) / M))] || dansBatiment(x, z, 2.2) || niveauEau(x, z) !== null || noeuds.some((n) => Math.abs(n.x - x) < 30 && Math.hypot(n.x - x, n.z - z) < (n.rayon ?? 0) + 2) || aires.some((a) => Math.hypot(a.x - x, a.z - z) < a.r)) continue;
     arbres.push({ x, z, e: (code === codes.bois ? 1.25 : code === codes.haie ? 0.85 : 0.8) + H(x, z) * 0.6 });

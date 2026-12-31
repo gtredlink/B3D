@@ -10,7 +10,7 @@ export type Obstacle =
     mobilier?: { famille: "borne" | "lampadaire" | "panneau" | "cloture"; i: number };
     /** Déjà couché : ne gêne plus personne. */
     tombe?: boolean }
-  | { forme: "segment"; x1: number; z1: number; x2: number; z2: number; r: number; nom: string; yMin?: number; yMax?: number; pose?: number;
+  | { forme: "segment"; x1: number; z1: number; x2: number; z2: number; r: number; nom: string; yMin?: number; yMax?: number; pose?: number; /** Altitude de son bout le plus haut, quand il monte vers un pont. */ haut?: number;
     /** Bras de barrière en mousse : il arrête, mais le choc ressenti (m/s) ne dépasse jamais cette valeur. */
     souple?: number;
     /** Travée de clôture : elle cède comme un poteau. */

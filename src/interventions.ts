@@ -20,7 +20,10 @@ export interface Intervention {
   vehicule: "ambulance" | "fpt" | "ccf";
   /** Où aller d'abord ; pour l'ambulance, `arrivee` est l'hôpital. */
   lieu: PointCourse; arrivee: PointCourse | null;
-  distanceM: number; gain: number; tempsCible: number;
+  distanceM: number; gain: number;
+  /** Délai (s) du départ de la mission à l'arrivée sur place, ou à l'hôpital pour une ambulance ; refait au moment de partir (`chiffrer`). */ tempsCible: number;
+  /** Urgence : deux-tons, ni radars ni police. Sinon simple transport, au code de la route. */ urgence: boolean;
+  /** Multiplie le délai. */ rythme: number;
   /** Usure du confort du blessé en conduite brusque : 1 = comme un client de taxi. */
   fragilite: number;
   feux: PointFeu[]; epaves: Epave[]; borne: { x: number; z: number; cap: number } | null; coupure: Coupure | null;
@@ -38,17 +41,24 @@ export const NOMS_GENRES: Record<GenreIntervention, string> = {
 };
 export const NOMS_NIVEAUX: Record<Niveau, string> = { 1: "Simple", 2: "Sérieux", 3: "Majeur" };
 
-interface Motif { de: readonly GenreLieu[]; titre: string; raison: string; temps: number; fragilite: number; niveau: Niveau }
-/** Pourquoi on appelle l'ambulance. `temps` multiplie le délai : plus c'est urgent, plus il est court ; une fracture craint surtout les secousses. */
+interface Motif { de: readonly GenreLieu[]; titre: string; raison: string; temps: number; fragilite: number; niveau: Niveau; urgence: boolean }
+/** Pourquoi on appelle l'ambulance. `temps` multiplie le délai ; une fracture craint surtout les secousses. Sans `urgence`, c'est un transport ordinaire. */
 export const MOTIFS_SECOURS: readonly Motif[] = [
-  { de: ["marche", "supermarche", "gare", "mairie", "bureaux"], titre: "Malaise dans la foule", raison: "Une personne s'est évanouie, elle est consciente", temps: 1.25, fragilite: 1, niveau: 1 },
-  { de: ["restaurant", "hotel", "cinema", "musee"], titre: "Allergie grave", raison: "La réaction s'aggrave : l'hôpital l'attend au plus vite", temps: 0.85, fragilite: 0.8, niveau: 3 },
-  { de: ["panorama", "refuge", "phare"], titre: "Chute en randonnée", raison: "Jambe cassée : chaque secousse fait souffrir", temps: 1.5, fragilite: 2, niveau: 2 },
-  { de: ["plage", "port"], titre: "Noyade évitée", raison: "Le nageur respire, il faut le surveiller à l'hôpital", temps: 1, fragilite: 1, niveau: 2 },
-  { de: ["stade", "ecole"], titre: "Blessure au sport", raison: "Épaule démise : roulez en souplesse", temps: 1.4, fragilite: 1.7, niveau: 1 },
-  { de: ["quartier", "medecin", "pharmacie"], titre: "Douleur à la poitrine", raison: "Suspicion d'infarctus : le temps compte", temps: 0.85, fragilite: 1, niveau: 3 },
+  { de: ["marche", "supermarche", "gare", "mairie", "bureaux"], titre: "Malaise dans la foule", raison: "Une personne s'est évanouie, elle est consciente", temps: 1.1, fragilite: 1, niveau: 1, urgence: true },
+  { de: ["restaurant", "hotel", "cinema", "musee"], titre: "Allergie grave", raison: "La réaction s'aggrave : l'hôpital l'attend au plus vite", temps: 0.95, fragilite: 0.8, niveau: 3, urgence: true },
+  { de: ["panorama", "refuge", "phare"], titre: "Chute en randonnée", raison: "Jambe cassée : chaque secousse fait souffrir", temps: 1.1, fragilite: 2, niveau: 2, urgence: true },
+  { de: ["plage", "port"], titre: "Noyade évitée", raison: "Le nageur respire, il faut le surveiller à l'hôpital", temps: 1, fragilite: 1, niveau: 2, urgence: true },
+  { de: ["stade", "ecole"], titre: "Blessure au sport", raison: "Épaule démise : roulez en souplesse", temps: 1.1, fragilite: 1.7, niveau: 1, urgence: false },
+  { de: ["quartier", "medecin", "pharmacie"], titre: "Douleur à la poitrine", raison: "Suspicion d'infarctus : le temps compte", temps: 0.95, fragilite: 1, niveau: 3, urgence: true },
 ];
-const MOTIF_ROUTE: Omit<Motif, "de"> = { titre: "Conducteur blessé", raison: "Accident sans feu : mal au dos, ni freinage sec ni virage brusque", temps: 1.3, fragilite: 1.8, niveau: 2 };
+/** Transports ordinaires : rendez-vous, retour d'examen. L'ambulance y suit le code de la route comme tout le monde. */
+export const MOTIFS_TRANSPORT: readonly Motif[] = [
+  ...MOTIFS_SECOURS.filter((m) => !m.urgence),
+  { de: ["quartier", "hotel", "mairie"], titre: "Consultation à l'hôpital", raison: "Le patient ne peut pas voyager assis : rendez-vous prévu, sans urgence", temps: 1, fragilite: 1.3, niveau: 1, urgence: false },
+  { de: ["medecin", "pharmacie", "quartier"], titre: "Examens de contrôle", raison: "Transport allongé demandé par le médecin, sans urgence", temps: 1.05, fragilite: 1.2, niveau: 1, urgence: false },
+];
+const URGENCES = MOTIFS_SECOURS.filter((m) => m.urgence);
+const MOTIF_ROUTE: Omit<Motif, "de"> = { titre: "Conducteur blessé", raison: "Accident sans feu : mal au dos, ni freinage sec ni virage brusque", temps: 1.1, fragilite: 1.8, niveau: 2, urgence: true };
 
 /** Endroit où l'on peut travailler sur la route : ligne assez droite et plate, loin des carrefours. */
 export interface SiteRoute { route: string; s: number; x: number; z: number; cap: number; demi: number; zone: string; nom: string; biome: string; surface: string }
@@ -132,7 +142,7 @@ export function placerBorne(carte: Carte, site: SiteRoute): { x: number; z: numb
   return null;
 }
 
-export type Mesureur = (a: { x: number; z: number }, b: { x: number; z: number }) => number | null;
+export type Mesureur = (a: { x: number; z: number }, b: { x: number; z: number }) => { longueur: number; duree?: number } | null;
 const point = (s: SiteRoute, id: string): PointCourse => ({ id, nom: s.nom, zone: s.zone, x: s.x, z: s.z, cap: s.cap, difficulte: 1 });
 const VOITURES_ACCIDENT = ["citadine", "berline", "compacte", "suv", "break", "monospace"];
 /** Véhicules brûlés selon le niveau : demi-longueur, écart latéral et hauteur des flammes, qui sortent par les flancs des plus hauts. */
@@ -160,17 +170,29 @@ export function construire(genre: Exclude<GenreIntervention, "ambulance">, nivea
   }
   if (!feux.length) return null;
   const eau = placerBorne(carte, site); if (!eau) return null;
-  return { id, genre, niveau, titre: NOMS_GENRES[genre], raison, vehicule: genre === "foret" ? "ccf" : "fpt", lieu: point(site, id), arrivee: null, distanceM: 0, gain: 0, tempsCible: 0, fragilite: 0, feux, epaves, borne: eau, coupure: { route: site.route, s: site.s, marge } };
+  return { id, genre, niveau, titre: NOMS_GENRES[genre], raison, vehicule: genre === "foret" ? "ccf" : "fpt", lieu: point(site, id), arrivee: null, distanceM: 0, gain: 0, tempsCible: 0, urgence: true, rythme: 1, fragilite: 0, feux, epaves, borne: eau, coupure: { route: site.route, s: site.s, marge } };
 }
 
 const PRIX: Record<Exclude<GenreIntervention, "ambulance">, number> = { vehicule: 520, accident: 680, urbain: 820, foret: 900 }, PART_NIVEAU: Record<Niveau, number> = { 1: 1, 2: 1.45, 3: 2 };
-/** Vitesse moyenne tenue pour juger d'une arrivée rapide, m/s : un camion chargé, ou un fourgon conduit sans brusquerie. */
-export const ALLURE = { camion: 14, ambulance: 17 } as const;
+/**
+ * Délai (s) d'un trajet, d'après sa durée aux limitations (`Itineraire.duree`), qui ignore virages, démarrages et carrefours.
+ * Mesuré au volant des trois véhicules (`.reprise/banc-delais.mts`) : route dégagée 1,5 à 2,15 fois cette durée sans dépasser les limitations,
+ * et 1,6 à 2,5 fois avec les feux et la circulation.
+ */
+export const delaiDe = (dureeGuide: number, urgence: boolean, rythme = 1) => Math.round(((urgence ? 2 * dureeGuide + 30 : 2.6 * dureeGuide + 60) * rythme) / 10) * 10;
+/** Retard : chaque demi-minute entamée retire un dixième de la rémunération, jamais plus de six. */
+export const RETARD = { tranche: 30, part: 0.1, max: 0.6 } as const;
+export const malusRetard = (temps: number, cible: number) => (temps <= cible ? 0 : Math.min(RETARD.max, Math.ceil((temps - cible) / RETARD.tranche) * RETARD.part));
+const dureeDe = (t: ReturnType<Mesureur>) => (t ? t.duree ?? t.longueur / 14 : 0);
+/** Refait le délai depuis l'endroit où l'on part vraiment. */
+export function chiffrer(m: Intervention, depuis: { x: number; z: number }, mesurer: Mesureur) {
+  const a = mesurer(depuis, m.lieu), b = m.arrivee ? mesurer(m.lieu, m.arrivee) : null; if (a) m.tempsCible = delaiDe(dureeDe(a) + dureeDe(b), m.urgence, m.rythme); return m;
+}
 const dizaine = (x: number) => Math.round(x / 10) * 10;
 
 /**
- * Propositions du moment autour de `depuis` : trois transports et une intervention de chaque sorte.
- * `mesurer` donne la longueur du trajet par la route, ou null s'il n'y en a pas : une mission sans trajet n'est jamais proposée.
+ * Propositions du moment autour de `depuis` : un transport ordinaire, deux urgences médicales et une intervention de chaque sorte.
+ * `mesurer` donne le trajet par la route, longueur et durée aux limitations, ou null s'il n'y en a pas : une mission sans trajet n'est jamais proposée.
  */
 export function proposer(carte: Carte, sites: Sites, graine: string, depuis: { x: number; z: number }, mesurer: Mesureur): Intervention[] {
   const out: Intervention[] = [], h = tirage(`${carte.id}:${graine}`), de = <T,>(l: readonly T[]) => l[Math.floor(h() * l.length)], vol = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -185,13 +207,13 @@ export function proposer(carte: Carte, sites: Sites, graine: string, depuis: { x
         const s = de(choix(sites.accident, hopital)); motif = MOTIF_ROUTE; lieu = { ...point(s, id), ...autourDe(s, 1.9, -11) };
         epaves = [[1.1, 0, 0.5], [-1.4, 5, 2.6]].map(([lat, long, a]) => ({ ...autourDe(s, lat, long), cap: s.cap + a, modele: de(VOITURES_ACCIDENT), teinte: Math.floor(h() * 12) })); coupure = { route: s.route, s: s.s, marge: 48 };
       } else {
-        const m = de(MOTIFS_SECOURS), l = choix(carte.lieux.filter((q) => m.de.includes(q.genre)), hopital); if (!l.length || pris.has(m.titre)) continue;
+        const m = de(k === 0 ? MOTIFS_TRANSPORT : URGENCES), l = choix(carte.lieux.filter((q) => m.de.includes(q.genre)), hopital); if (!l.length || pris.has(m.titre)) continue;
         motif = m; lieu = de(l); pris.add(m.titre);
       }
       const trajet = mesurer(lieu, hopital); if (mesurer(depuis, lieu) === null || trajet === null || vol(lieu, hopital) < 150) continue;
       const d = Math.max(220, vol(lieu, hopital));
       out.push({ id, genre: "ambulance", niveau: motif.niveau, titre: motif.titre, raison: motif.raison, vehicule: "ambulance", lieu, arrivee: hopital, distanceM: Math.round(d), gain: dizaine(borne((160 + d * 0.27) * (0.9 + motif.niveau * 0.12), 260, 3800)),
-        tempsCible: Math.round((trajet / ALLURE.ambulance + 25) * motif.temps), fragilite: motif.fragilite, feux: [], epaves, borne: null, coupure });
+        tempsCible: delaiDe(dureeDe(mesurer(depuis, lieu)) + dureeDe(trajet), motif.urgence, motif.temps), urgence: motif.urgence, rythme: motif.temps, fragilite: motif.fragilite, feux: [], epaves, borne: null, coupure });
       k++;
     }
   }
@@ -200,7 +222,7 @@ export function proposer(carte: Carte, sites: Sites, graine: string, depuis: { x
     const l = choix(genre === "urbain" ? sites.urbain : genre === "foret" ? sites.foret : sites.accident, depuis), niveau = (((premier + g) % 3) + 1) as Niveau;
     for (let essai = 0; essai < 12 && l.length; essai++) {
       const m = construire(genre, niveau, de(l), carte, h, `secours-${genre}`), trajet = m && mesurer(depuis, m.lieu); if (!m || trajet === null) continue;
-      m.distanceM = Math.round(vol(depuis, m.lieu)); m.gain = dizaine(PRIX[genre] * PART_NIVEAU[niveau] + Math.min(m.distanceM, 8000) * 0.12); m.tempsCible = Math.round(trajet / ALLURE.camion + 40 + m.feux.length * 14); out.push(m); break;
+      m.distanceM = Math.round(vol(depuis, m.lieu)); m.gain = dizaine(PRIX[genre] * PART_NIVEAU[niveau] + Math.min(m.distanceM, 8000) * 0.12); m.tempsCible = delaiDe(dureeDe(trajet), true); out.push(m); break;
     }
   });
   return out;
@@ -209,10 +231,10 @@ export function proposer(carte: Carte, sites: Sites, graine: string, depuis: { x
 export type Etape = "route" | "balisage" | "feu" | "transport";
 export type EvenementSecours =
   | { type: "sur_place" } | { type: "balise" } | { type: "charge" } | { type: "eteint" }
-  | { type: "fini"; gain: number; rapide: number; soin: number };
+  | { type: "fini"; gain: number; rapide: number; soin: number; /** Retenue pour retard, déjà déduite du gain. */ retenue: number };
 export interface EtatVehicule { x: number; z: number; vitesse: number; acceleration: number; gyro: boolean; portee: number }
 
-/** Déroulement d'une intervention acceptée. Rien ne la fait échouer : traîner ou secouer le blessé ne coûte que des primes. */
+/** Déroulement d'une intervention acceptée. Le retard réduit la rémunération, secouer le blessé coûte la prime de douceur ; seul un véhicule détruit la fait échouer (`vieSecours.ts`). */
 export class DeroulementSecours {
   etape: Etape = "route"; temps = 0; confort = 100; balisage = 0;
   readonly m: Intervention; readonly feu: Incendie;
@@ -220,17 +242,17 @@ export class DeroulementSecours {
 
   avancer(dt: number, v: EtatVehicule): EvenementSecours[] {
     const m = this.m, d = Math.hypot(v.x - m.lieu.x, v.z - m.lieu.z);
+    // Le chronomètre part avec la mission ; il s'arrête sur place pour les pompiers, à l'hôpital pour une ambulance.
+    if (this.etape === "route" || this.etape === "transport") this.temps += dt;
     if (m.genre === "ambulance") {
       if (this.etape === "route") {
         if (d > RAYON_RELAIS || v.vitesse > VITESSE_ARRET_RELAIS) return [];
-        this.etape = "transport"; this.temps = 0; return [{ type: "charge" }];
+        this.etape = "transport"; return [{ type: "charge" }];
       }
-      this.temps += dt;
       const exces = Math.min(v.acceleration, 14) - (SEUIL_CONFORT - 0.7); if (exces > 0) this.confort = Math.max(0, this.confort - exces * 1.5 * m.fragilite * dt);
       const a = m.arrivee!; if (Math.hypot(v.x - a.x, v.z - a.z) > RAYON_RELAIS || v.vitesse > VITESSE_ARRET_RELAIS) return [];
       return [this.finir(0.4, 0.3 * borne((this.confort - 50) / 50, 0, 1))];
     }
-    this.temps += dt;
     if (this.etape === "route") {
       if (v.vitesse > 0.8 || d > ABORD.max || (m.epaves.length > 0 && d < ABORD.min)) return [];
       this.etape = "balisage"; return [{ type: "sur_place" }];
@@ -245,10 +267,12 @@ export class DeroulementSecours {
     this.feu.avancer(dt); if (!this.feu.eteint) return [];
     return [{ type: "eteint" }, this.finir(0.35, 0)];
   }
-  /** Prime de rapidité entière dans le délai, puis de moins en moins jusqu'au double. */
+  /** Part de la rémunération perdue en retard, 0 à temps. */
+  get malus() { return malusRetard(this.temps, this.m.tempsCible); }
+  /** Prime de rapidité entière à un quart du délai d'avance, nulle au délai. */
   private finir(rapide: number, soin: number): EvenementSecours {
-    const g = this.m.gain, r = Math.round(g * rapide * borne(2 - this.temps / this.m.tempsCible, 0, 1)), s = Math.round(g * soin);
-    return { type: "fini", gain: g + r + s, rapide: r, soin: s };
+    const { gain: g, tempsCible: c } = this.m, r = Math.round(g * rapide * borne((c - this.temps) / (0.25 * c), 0, 1)), s = Math.round(g * soin), retenue = Math.round(g * this.malus);
+    return { type: "fini", gain: g - retenue + r + s, rapide: r, soin: s, retenue };
   }
   choc(vn: number) { if (this.etape === "transport" && vn > 3.5) this.confort = Math.max(0, this.confort - borne((vn - 3) * 4 * this.m.fragilite, 2, 40)); }
 
@@ -257,6 +281,6 @@ export class DeroulementSecours {
     const m = this.m; if (this.etape === "balisage" || this.etape === "feu") return [];
     const amb = m.genre === "ambulance";
     return [{ id: m.id, titre: m.titre, taille: "S", emplacements: 0, poidsKg: 0, depart: m.lieu, arrivee: m.arrivee ?? m.lieu, distanceM: m.distanceM, recompenseBase: m.gain, tempsCible: m.tempsCible, fragile: false,
-      statut: this.etape === "transport" ? "en_cours" : "a_recuperer", integrite: this.confort, tempsEcoule: this.temps, passagers: amb ? 1 : 0, etiquettes: amb ? ["BLESSÉ", "HÔPITAL"] : ["INTERVENTION", "INTERVENTION"] }];
+      statut: this.etape === "transport" ? "en_cours" : "a_recuperer", integrite: this.confort, tempsEcoule: this.temps, chrono: { malus: this.malus }, passagers: amb ? 1 : 0, etiquettes: amb ? ["BLESSÉ", "HÔPITAL"] : ["INTERVENTION", "INTERVENTION"] }];
   }
 }

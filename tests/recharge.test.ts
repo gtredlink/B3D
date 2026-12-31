@@ -9,7 +9,7 @@ import { logementsDe } from "../src/logements.ts";
 import { MOTOS } from "../src/motos.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { acceleration, aPrise, aReservoir, borneProche, capaciteKWh, charger, chargeurDe, dureeCharge, MARQUE_RESEAU, NEZ, enPanne, horsService, niveauDe, plafond, pointsEnergie, pointProche, type Prise, puissanceRecue, RESEAUX, type Reseau, tarif } from "../src/recharge.ts";
+import { aPrise, aReservoir, borneProche, capaciteKWh, charger, chargeurDe, dureeCharge, dureeReelle, MARQUE_RESEAU, NEZ, enPanne, horsService, niveauDe, plafond, pointsEnergie, pointProche, type Prise, puissanceRecue, RESEAUX, type Reseau, tarif } from "../src/recharge.ts";
 import { jourCourant } from "../src/carburants.ts";
 import { ravitailler, type Station } from "../src/stations.ts";
 import { avecFourgons } from "../src/fourgonsAd.ts";
@@ -65,11 +65,11 @@ test("puissance : la plus faible de la borne, du véhicule et de la batterie, r�
   for (const v of parc.filter((q) => aPrise(q))) for (const p of prises) {
     const nom = `${v.fiche.id} ${p.reseau} ${p.kW}`, [continu, alternatif] = chargeurDe(v), rapide = RESEAUX[p.reseau].continu && continu > 0; let avant = Infinity;
     for (let n = 0.2; n <= 1.001; n += 0.02) { const k = puissanceRecue(v, p, n); assert.ok(k > 0 && k <= Math.min(p.kW, rapide ? continu : alternatif) + 1e-9 && k <= avant + 1e-9, `${nom} à ${n.toFixed(2)} : ${k}`); avant = k; }
-    if (rapide) { if (p.kW > 0.5 * continu) assert.ok(puissanceRecue(v, p, 0.98) < 0.5 * puissanceRecue(v, p, 0.3), nom); const t = dureeCharge(v, p, 0.1, 0.8); assert.ok(t > 8 && t < 135, `${nom} ${t.toFixed(0)} s`); } else assert.ok(dureeCharge(v, p, 0.1, 0.8) < 240, `${nom} ${dureeCharge(v, p, 0.1, 0.8).toFixed(0)} s`);
+    if (rapide) { if (p.kW > 0.5 * continu) assert.ok(puissanceRecue(v, p, 0.98) < 0.5 * puissanceRecue(v, p, 0.3), nom); } const t = dureeCharge(v, p, 0.1, 0.8), plein = dureeCharge(v, p, 0.1, 0.995); assert.ok(t > 19.9 && t < 88.1 && plein < 121, `${nom} ${t.toFixed(0)} s, plein ${plein.toFixed(0)} s`);
   }
 });
 test("temps de charge réels : chaque électrique tient son 10 à 80 % sur une borne assez puissante, et une borne plus faible l'allonge", () => {
-  const forte: Prise = { reseau: "rapide", kW: 600, volts: 1000 }, minutes = (v: (typeof parc)[number], p: Prise) => (dureeCharge(v, p, 0.1, 0.8) * acceleration(v, p)) / 60;
+  const forte: Prise = { reseau: "rapide", kW: 600, volts: 1000 }, minutes = (v: (typeof parc)[number], p: Prise) => dureeReelle(v, p, 0.1, 0.8) / 60;
   for (const v of parc.filter((q) => q.electrique && chargeurDe(q)[0] > 0)) { const m = minutes(v, forte), but = chargeurDe(v)[2]; assert.ok(but > 10 && Math.abs(m - but) < 0.6, `${v.fiche.id} : ${m.toFixed(1)} min pour ${but}`); let avant = 0; for (const kW of [400, 150, 50]) { const t = minutes(v, { ...forte, kW }); assert.ok(t >= avant - 0.01, v.fiche.id); avant = t; } }
   const arc = parc.find((q) => q.genre === "voiture" && q.fiche.id === "electrique")!, tarn = parc.find((q) => q.fiche.id === "tarn7_elec")!, bura = parc.find((q) => q.fiche.id === "nevada")!;
   assert.ok(minutes(arc, { ...forte, kW: 50 }) > 55); assert.ok(Math.abs(minutes(tarn, { ...forte, kW: 50 }) - minutes(tarn, forte)) < 0.01, "une petite batterie ne gagne rien à une grosse borne");
@@ -83,7 +83,7 @@ test("bornes variées : lentes, magasins, bord de route, autoroute et réseau de
 test("une charge entière : énergie et coût comptés juste", () => {
   const v = new Voiture(voitureParId("electrique")), b = B.find((q) => q.reseau === "marque" && q.kW === 250 && !enPanne(q, 2, jourCourant()))!, p = b.places[2]; v.placer(p.x, p.z, p.cap, sol, 0); v.carburant = v.capaciteReservoir * 0.1; let kWh = 0, cout = 0, t = 0;
   while (t < 200) { const e = charger(v, B, 0.05); kWh += e.litresAjoutes; cout += e.coutAjoute; t += 0.05; if (e.pleinFait) break; }
-  assert.ok(Math.abs(kWh - capaciteKWh(v) * 0.895) < 0.5 && Math.abs(cout - kWh * tarif(b, v)) < 0.01, `${kWh} kWh`); assert.ok(niveauDe(v) > 0.99 && t < 190, `${t}`); assert.equal(charger(v, B, 0.05).enCours, false);
+  assert.ok(Math.abs(kWh - capaciteKWh(v) * 0.895) < 0.5 && Math.abs(cout - kWh * tarif(b, v)) < 0.01, `${kWh} kWh`); assert.ok(niveauDe(v) > 0.99 && t < 121, `${t}`); assert.equal(charger(v, B, 0.05).enCours, false);
 });
 
 test("places hors service : la part relevée en France, jamais les mêmes, et le GPS évite une borne entièrement en panne", () => {
@@ -93,4 +93,9 @@ test("places hors service : la part relevée en France, jamais les mêmes, et le
   assert.ok(1 - morts / sites > 0.93, `sites utilisables : ${(1 - morts / sites).toFixed(3)}`); assert.ok(pire < 0.2, `${pire}`);
   for (const b of B) for (let i = 0; i < b.places.length; i++) { suite = 0; for (let j = 1; j <= 400; j++) { suite = enPanne(b, i, j) ? suite + 1 : 0; jours = Math.max(jours, suite); } assert.ok(jours < 400, b.nom); }
   const mort = B.find((b) => horsService(b)); if (mort) assert.ok(!pointsEnergie(c, autos.find((q) => q.electrique)!).some((p) => p.id === mort.id));
+});
+
+test("attente en jeu : une borne plus rapide fait toujours attendre moins, de 20 secondes à deux minutes", () => {
+  for (const v of parc.filter((q) => aPrise(q))) { const l = [...prises].sort((a, b) => dureeReelle(v, a, 0.1, 0.8) - dureeReelle(v, b, 0.1, 0.8)).map((p) => dureeCharge(v, p, 0.1, 0.8)); for (let i = 1; i < l.length; i++) assert.ok(l[i] >= l[i - 1] - 1e-6, v.fiche.id); }
+  const arc = parc.find((q) => q.genre === "voiture" && q.fiche.id === "electrique")!; assert.ok(dureeCharge(arc, { reseau: "lente", kW: 7.4, volts: 400 }, 0.1, 0.8) > 2.5 * dureeCharge(arc, { reseau: "rapide", kW: 400, volts: 1000 }, 0.1, 0.8));
 });

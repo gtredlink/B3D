@@ -1,4 +1,5 @@
 /** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
+import type { ZoneDanger } from "./voitureRadar.ts";
 import { placer, type Zone } from "./agencement.ts";
 import { texteAutonomie } from "./autonomie.ts";
 import { t } from "./langues.ts";
@@ -32,6 +33,8 @@ const GRIS = "#8c96a8";
 const POLICE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 export interface ContexteHud {
+  /** Boîtier d'alerte : zones mobiles à montrer sur la carte. */
+  dangers?: readonly ZoneDanger[];
   /** Limitation du tronçon où l'on roule, km/h ; rien sur un circuit ou hors de la route. */
   limite?: number | null;
   regulateur?: Regulateur;
@@ -81,7 +84,22 @@ function rectArrondi(c: CanvasRenderingContext2D, x: number, y: number, w: numbe
   c.roundRect(x, y, w, h, rad);
 }
 
-const boites = new WeakMap<object, { x0: number; x1: number; z0: number; z1: number }>();
+interface Boite { x0: number; x1: number; z0: number; z1: number }
+const dessins = new WeakMap<object, Boite & { troncons: (Boite & { p: Path2D })[] }>();
+/** Tracé d'une route en mètres, par tronçons d'une soixantaine de points : préparé une fois, la mini-carte ne fait plus que le déplacer. */
+function dessinDe(rt: { points: { x: number; z: number }[] }, pas: number) {
+  let d = dessins.get(rt); if (d) return d; const vide = () => ({ x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }), pts = rt.points, fin = pts.length - 1; d = { ...vide(), troncons: [] };
+  for (let k = 0; k < fin; k += pas * 20) {
+    const t = { ...vide(), p: new Path2D() };
+    for (let i = k; ; i = Math.min(i + pas, fin)) {
+      const q = pts[i]; if (i === k) t.p.moveTo(q.x, q.z); else t.p.lineTo(q.x, q.z);
+      for (const b of [t, d]) { b.x0 = Math.min(b.x0, q.x); b.x1 = Math.max(b.x1, q.x); b.z0 = Math.min(b.z0, q.z); b.z1 = Math.max(b.z1, q.z); }
+      if (i === fin || i >= k + pas * 20) break;
+    }
+    d.troncons.push(t);
+  }
+  dessins.set(rt, d); return d;
+}
 /**
  * Réseau autour du joueur. Toutes les bordures d'abord, puis toutes les chaussées : les carrefours restent ouverts.
  * Le dernier point de chaque route est toujours tracé, sinon elle s'arrêterait avant la jonction.
@@ -92,32 +110,18 @@ function tracerRoutes(c: CanvasRenderingContext2D, ctx: ContexteHud, m: { x: num
   const X = (x: number) => cx + (x - m.x) * echelle, Y = (z: number) => cy + (z - m.z) * echelle;
   const traces: { p: Path2D; l: number; couleur: string; importance: number }[] = [];
   for (const rt of ctx.carte.routes) {
-    const pts = rt.points;
-    if (pts.length < 2) continue;
-    let b = boites.get(rt);
-    if (!b) {
-      b = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
-      for (const p of pts) { b.x0 = Math.min(b.x0, p.x); b.x1 = Math.max(b.x1, p.x); b.z0 = Math.min(b.z0, p.z); b.z1 = Math.max(b.z1, p.z); }
-      boites.set(rt, b);
-    }
-    if (m.x < b.x0 - portee || m.x > b.x1 + portee || m.z < b.z0 - portee || m.z > b.z1 + portee) continue;
-    const p = new Path2D();
-    let prec = -1, trace = false;
-    for (let i = 0; ; i = Math.min(i + pas, pts.length - 1)) {
-      const dedans = Math.abs(pts[i].x - m.x) < portee && Math.abs(pts[i].z - m.z) < portee;
-      if (prec >= 0 && (dedans || trace)) {
-        if (!trace) p.moveTo(X(pts[prec].x), Y(pts[prec].z));
-        p.lineTo(X(pts[i].x), Y(pts[i].z));
-      }
-      trace = dedans && prec >= 0; prec = i;
-      if (i === pts.length - 1) break;
-    }
+    if (rt.points.length < 2) continue;
+    const d = dessinDe(rt, pas), hors = (b: Boite) => m.x < b.x0 - portee || m.x > b.x1 + portee || m.z < b.z0 - portee || m.z > b.z1 + portee;
+    if (hors(d)) continue;
+    let p: Path2D | null = null, reuni = false;
+    for (const t of d.troncons) { if (hors(t)) continue; if (!p) p = t.p; else { if (!reuni) { const q: Path2D = new Path2D(); q.addPath(p); p = q; reuni = true; } p.addPath(t.p); } }
+    if (!p) continue;
     traces.push({
       p, l: Math.max(2.2 * dpr, rt.largeur * echelle * 1.25), importance: rt.importance,
       couleur: rt.voies >= 4 ? "#f0c35a" : rt.niveau > 0 ? "#e6d8a2" : rt.surface === "bitume" ? "#cbd3de" : rt.surface === "paves" ? "#b4afa5" : "#c4a77d",
     });
   }
-  for (const l of ctx.carte.touriste?.voies ?? []) { if (Math.abs(l[0].x - m.x) > portee + 160 || Math.abs(l[0].z - m.z) > portee + 160) continue; const p = new Path2D(); l.forEach((q, i) => (i ? p.lineTo(X(q.x), Y(q.z)) : p.moveTo(X(q.x), Y(q.z)))); traces.push({ p, l: Math.max(1.8 * dpr, 4 * echelle), couleur: "#aeb8c6", importance: 3 }); }
+  for (const l of ctx.carte.touriste?.voies ?? []) { if (Math.abs(l[0].x - m.x) > portee + 160 || Math.abs(l[0].z - m.z) > portee + 160) continue; const p = new Path2D(); l.forEach((q, i) => (i ? p.lineTo(q.x, q.z) : p.moveTo(q.x, q.z))); traces.push({ p, l: Math.max(1.8 * dpr, 4 * echelle), couleur: "#aeb8c6", importance: 3 }); }
   const ronds = (ctx.carte.noeuds ?? []).filter((n) => n.giratoire && Math.abs(n.x - m.x) < portee && Math.abs(n.z - m.z) < portee);
   const rond = (n: (typeof ronds)[number], l: number, couleur: string) => {
     const g = n.giratoire!;
@@ -128,9 +132,10 @@ function tracerRoutes(c: CanvasRenderingContext2D, ctx: ContexteHud, m: { x: num
   // La route la plus importante passe au-dessus.
   traces.sort((a, b) => b.importance - a.importance);
   c.strokeStyle = "rgba(14, 22, 34, 0.75)";
-  for (const t of traces) { c.lineWidth = t.l + 1.8 * dpr; c.stroke(t.p); }
+  const tracer = (t: (typeof traces)[number], l: number) => { c.lineWidth = l / echelle; c.stroke(t.p); }, metres = (f: () => void) => { c.save(); c.translate(cx, cy); c.scale(echelle, echelle); c.translate(-m.x, -m.z); f(); c.restore(); };
+  metres(() => { for (const t of traces) tracer(t, t.l + 1.8 * dpr); });
   for (const n of ronds) rond(n, 3.8 * dpr, "rgba(14, 22, 34, 0.75)");
-  for (const t of traces) { c.strokeStyle = t.couleur; c.lineWidth = t.l; c.stroke(t.p); }
+  metres(() => { for (const t of traces) { c.strokeStyle = t.couleur; tracer(t, t.l); } });
   for (const n of ronds) rond(n, 2 * dpr, "#cbd3de");
   tracerItineraire(c, ctx.itineraire, X, Y, 3.4 * dpr);
   c.restore();
@@ -174,10 +179,12 @@ const etapeMission = (m: MissionLivraison) => {
 };
 /** Temps restant pour la prime de rapidité, puis état du colis ou confort des passagers. */
 const suiviMission = (m: MissionLivraison) => {
-  if (m.statut !== "en_cours" || !m.tempsCible) return "";
+  if ((m.statut !== "en_cours" && !m.chrono) || !m.tempsCible) return "";
   // Un défi éco se roule calmement : jamais de compte à rebours.
   const reste = Math.ceil(m.tempsCible - m.tempsEcoule);
-  const temps = m.eco ? "" : reste > 0 ? ` • ${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, "0")}` : " • hors délai";
+  const minutes = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const temps = m.eco ? "" : reste > 0 ? ` • ${minutes(reste)}` : m.chrono ? ` • ${t("retard")} ${minutes(1 - reste)} (−${Math.round(m.chrono.malus * 100)} %)` : " • hors délai";
+  if (m.statut !== "en_cours") return temps;
   return `${temps}${estTaxi(m) ? ` • confort ${Math.round(m.integrite)}%` : m.fragile ? ` • ${Math.round(m.integrite)}%` : ""}`;
 };
 
@@ -924,6 +931,7 @@ export class Hud {
 
     const tourne = ctx.carteTournante ? -m.cap : 0, vers = (o: { x: number; z: number }) => tourner2((o.x - m.x) * echelle, (o.z - m.z) * echelle, tourne);
     tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr, tourne);
+    for (const q of ctx.dangers ?? []) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr); }
 
     this.dessinerPleins(m, ctx, vers, cx, cy, taille / 2 - 8 * dpr, 3.8, dpr);
     this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr, tourne);
@@ -1050,6 +1058,7 @@ export class Hud {
 
     const tourne = ctx.carteTournante ? -m.cap : 0, vers = (o: { x: number; z: number }) => tourner2((o.x - m.x) * echelle, (o.z - m.z) * echelle, tourne);
     tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr, tourne);
+    for (const q of ctx.dangers ?? []) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr); }
 
     // Trafic proche
     c.fillStyle = "rgba(255,255,255,0.8)";
@@ -1287,6 +1296,10 @@ function ecouterCarte(canvas: HTMLCanvasElement) {
  * Dessine la grande carte plein écran de l'île / piste et retourne un convertisseur
  * clic (clientX, clientY) → coordonnées monde (x, z), pour poser un repère ou se téléporter.
  */
+/** Zone de danger : un disque ambré sans repère au centre. */
+function voilerZone(c: CanvasRenderingContext2D, x: number, y: number, r: number, dpr: number) {
+  c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = "rgba(255, 150, 40, 0.24)"; c.fill(); c.setLineDash([5 * dpr, 4 * dpr]); c.lineWidth = 1.5 * dpr; c.strokeStyle = "rgba(255, 170, 70, 0.9)"; c.stroke(); c.restore();
+}
 /** Taille de la flèche du joueur selon l'agrandissement : 1,9 sur la carte entière, 0,8 de près. */
 export const grosJoueur = (zoom: number) => borne(1.9 / Math.sqrt(Math.max(1, zoom)), 0.8, 1.9);
 export function dessinerGrandeCarte(
@@ -1299,6 +1312,7 @@ export function dessinerGrandeCarte(
   itineraire?: Itineraire | null,
   decouverte?: Decouverte | null,
   repere: Repere | null = null,
+  dangers: readonly ZoneDanger[] = [],
 ): (clientX: number, clientY: number) => { x: number; z: number } {
   const rect = canvas.getBoundingClientRect();
   const dpr = devicePixelRatio || 1;
@@ -1312,7 +1326,7 @@ export function dessinerGrandeCarte(
   cadrerCarte(carte);
   ecouterCarte(canvas);
   repereCarte = repere;
-  redessinerCarte = () => { dessinerGrandeCarte(canvas, carte, v, usagers, trace, livraisons, itineraire, decouverte, repere); };
+  redessinerCarte = () => { dessinerGrandeCarte(canvas, carte, v, usagers, trace, livraisons, itineraire, decouverte, repere, dangers); };
   const zoom = vueCarte.zoom, scale = (Math.min(W, H) * zoom) / (2 * vueCarte.rayon);
   const cx = W / 2;
   const cy = H / 2;
@@ -1387,6 +1401,7 @@ export function dessinerGrandeCarte(
     c.strokeStyle = "#1b2432"; c.lineWidth = 4 * dpr; c.stroke();
     c.strokeStyle = "#ffffff"; c.lineWidth = 2.2 * dpr; c.stroke();
   }
+  for (const q of dangers) voilerZone(c, toX(q.x), toY(q.z), q.r * scale, dpr);
   tracerItineraire(c, itineraire, toX, toY, 3.6 * dpr);
   if (carte.mention) {
     c.font = `500 ${11 * dpr}px ${POLICE}`; c.textAlign = "left"; const l = c.measureText(carte.mention).width;

@@ -17,10 +17,10 @@ function droite(r: TronconRoute, i: number, sens: 1 | -1): boolean {
   return true;
 }
 function poser(r: TronconRoute, i: number, sens: 1 | -1, m: number): PlaceBarrage {
-  const p = r.points[i], tx = p.tx * sens, tz = p.tz * sens, a = r.terrePlein ? r.terrePlein.demi : -r.largeur / 2, b = r.largeur / 2, l = b - a, n = l < 5 ? 1 : 2;
+  const p = r.points[i], tx = p.tx * sens, tz = p.tz * sens, a = r.terrePlein ? r.terrePlein.demi : -r.largeur / 2, b = r.largeur / 2, l = b - a, n = l < 5 ? 1 : l < 12 ? 2 : 3;
   const pt = (long: number, lat: number) => ({ x: p.x + tx * long - tz * lat, y: p.y, z: p.z + tz * long + tx * lat }), cap = Math.atan2(tx, -tz);
   // Deux voitures nez à nez et décalées : elles ferment la chaussée, sans un mur parfait.
-  const autos = Array.from({ length: n }, (_, k) => { const cote = k ? 1 : -1, lat = n === 1 ? (a + b) / 2 : (a + b) / 2 + cote * Math.max(LONG_AUTO / 2 + 0.25, l / 4); return { ...pt(k * 1.6, lat), cap: cap + (cote * Math.PI) / 2 + cote * 0.2 }; });
+  const autos = Array.from({ length: n }, (_, k) => { const cote = k % 2 ? 1 : -1, lat = n === 3 ? (a + b) / 2 + (k - 1) * Math.max(LONG_AUTO + 0.3, l / 3) : n === 1 ? (a + b) / 2 : (a + b) / 2 + cote * Math.max(LONG_AUTO / 2 + 0.25, l / 4); return { ...pt((k % 2) * 1.6, lat), cap: cap + (cote * Math.PI) / 2 + cote * 0.2 }; });
   return { route: r.id, x: p.x, y: p.y, z: p.z, tx, tz, m, autos, agents: [pt(6, b + 1.3), pt(7.5, r.terrePlein ? b + 2.6 : a - 1.3)] };
 }
 /** Une place par chemin possible, la plus proche d'abord. `libre` écarte un endroit déjà occupé par la circulation. */
