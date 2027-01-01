@@ -3321,5 +3321,7 @@ const en: Record<string, string> = {
   "Batterie trop basse pour la pleine puissance": "Battery too low for full power",
   "Pleine puissance : en marche avant seulement": "Full power: forward gear only",
   "Maj droite": "Right Shift",
+  "Frein serré : accélérez pour partir": "Parking brake on: accelerate to set off",
+  "Frein serré : passez un rapport pour partir": "Parking brake on: shift into gear to set off",
 };
 export default en;

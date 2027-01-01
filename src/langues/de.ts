@@ -3321,5 +3321,7 @@ const de: Record<string, string> = {
   "Batterie trop basse pour la pleine puissance": "Batterie zu schwach für volle Leistung",
   "Pleine puissance : en marche avant seulement": "Volle Leistung: nur im Vorwärtsgang",
   "Maj droite": "Umschalt rechts",
+  "Frein serré : accélérez pour partir": "Feststellbremse angezogen: Gas geben zum Losfahren",
+  "Frein serré : passez un rapport pour partir": "Feststellbremse angezogen: Gang einlegen zum Losfahren",
 };
 export default de;

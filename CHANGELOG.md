@@ -2,6 +2,10 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.76 (1 janvier 2027)
+
+- **Multijoueur** : on arrive dans la partie frein serré. Accélérez pour partir, ou passez un rapport en boîte manuelle.
+
 ## 0.1.75 (1 janvier 2027)
 
 - **Choisir un véhicule** : celui du moment est déjà sélectionné, on valide, la fenêtre se ferme et on roule. Même chose pour un circuit choisi depuis la grande carte.

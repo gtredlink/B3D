@@ -1043,7 +1043,7 @@ const multi: JeuMulti = new JeuMulti({
   presentation: () => ({ nom: nomMulti(), genre: v.genre, vehicule: v.fiche.id, couleur: auKart() ? reglageKarts.livree : v === moto ? moto.fiche.visuel.couleur : voiture.fiche.visuel.couleur, mobile: matchMedia("(pointer: coarse)").matches }),
   entrer: (s) => {
     if (!avantMulti) avantMulti = { modeHeure, heure, pluie: voulue };
-    if (carteActive.id === s.monde && !chargement) { reglerCirculation(circulationCircuit); placerDepart(departTour ?? undefined); reparerVehicule(v, true); $("depannage").hidden = true; ambianceMulti(s, true); mettrePause(false); }
+    if (carteActive.id === s.monde && !chargement) { reglerCirculation(circulationCircuit); placerDepart(departTour ?? undefined); reparerVehicule(v, true); $("depannage").hidden = true; ambianceMulti(s, true); serrerDepart(); mettrePause(false); }
     else { const m = MONDES_REELS.find((q) => q.id === s.monde); if (m) activerMonde(m.graine, m.id, m.nom); else { multi.quitter(); dire("Ce circuit demande une version plus récente du jeu : rechargez la page", 6); } }
   },
   ambiance: (s) => ambianceMulti(s, false),
@@ -1066,6 +1066,11 @@ const cadenceHeure = () => (modeHeure === "cycle" ? avancerHeure(0, 1, dureeCycl
 function partagerAmbiance() { const s = multi.p?.salle; if (s && multi.estHote) multi.p!.reglerSalle({ ...s, heure, t: multi.p!.horloge.maintenant(), cadence: cadenceHeure(), pluie: voulue }); }
 function ambianceMulti(s: Salle, dabord: boolean) { if (dabord) pluie(s.pluie); else if (s.pluie !== voulue) { voulue = s.pluie; changementVoulu = true; }
   if (traficActif instanceof TraficCircuit) { const e = CONDUITES[conduiteMulti(s)][1]; if (traficActif.erreurs !== e) traficActif.changerErreurs(e); if (pilotesMulti(s) === "aucune" ? traficActif.usagers.length : multi.estHote && !traficActif.usagers.length) reglerCirculation(""); }
+}
+/** Arrivée dans une partie à plusieurs : garé, frein serré, le temps que chacun soit prêt. Les stands sont souvent en pente. */
+function serrerDepart() {
+  if (auKart()) return; v.parking = true; v.rapport = 0;
+  setTimeout(() => { if (v.parking) dire(sansLevier(v) ? "Frein serré : accélérez pour partir" : "Frein serré : passez un rapport pour partir", 5); }, 1200);
 }
 /** Première place libre en remontant depuis le départ : on n'arrive jamais sur un autre. */
 function placeLibre<D extends { x: number; z: number; cap: number }>(d: D): D {
@@ -2119,7 +2124,7 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
   else placerDepart(departTour ?? undefined);
 
   reglerCirculation(traficActif instanceof TraficCircuit ? circulationCircuit : circulation);
-  if (multi.actif) { for (const c of multi.p!.aTerre) briserAussi(c); $("depannage").hidden = true; ambianceMulti(multi.p!.salle!, true); mettrePause(false); }
+  if (multi.actif) { for (const c of multi.p!.aTerre) briserAussi(c); $("depannage").hidden = true; ambianceMulti(multi.p!.salle!, true); serrerDepart(); mettrePause(false); }
   // Aller au circuit ou en revenir : le véhicule arrive comme il est parti.
   if (!sejour) demiPlein();
   const facture = sejour ? "" : replacer(v);

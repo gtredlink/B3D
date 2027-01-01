@@ -3321,5 +3321,7 @@ const it: Record<string, string> = {
   "Batterie trop basse pour la pleine puissance": "Batteria troppo scarica per la piena potenza",
   "Pleine puissance : en marche avant seulement": "Piena potenza: solo in marcia avanti",
   "Maj droite": "Maiusc destro",
+  "Frein serré : accélérez pour partir": "Freno tirato: accelerate per partire",
+  "Frein serré : passez un rapport pour partir": "Freno tirato: inserite una marcia per partire",
 };
 export default it;
