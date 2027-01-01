@@ -220,3 +220,10 @@ test("accident grave : occasion abordable, neuf bien plus cher, carnet d'occasio
   }
   assert.ok(coutHopital(5000, 1000) < 100 && coutHopital(5000, 1000, 10) > 250); assert.ok(joursHopital(19, "voiture") === 2 && joursHopital(30, "voiture") > 5 && joursHopital(90, "moto") === 15); assert.equal(coutHopital(5000, 10), 10);
 });
+
+test("occupants de la circulation : en moyenne pas plus lourds qu'un conducteur seul d'avant, et aucun sosie côte à côte", async () => {
+  const { Soupe } = await import("../src/autoCoque.ts"), { peauDe, teteTrafic } = await import("../src/autoConducteur.ts");
+  let tri = 0; for (let g = 0; g < 200; g++) { const so = new Soupe(); teteTrafic(so, 0, 0, 0, g); tri += so.nt / 200; }
+  assert.ok(tri * 1.4 < 1040, `${tri.toFixed(0)} triangles par tête, deux voitures sur cinq à deux`); let memes = 0; for (let g = 0; g < 200; g++) if (peauDe(g) === peauDe((g + 11) * 7919)) memes++;
+  assert.ok(memes < 60, `${memes} paires de même teint sur 200`);
+});

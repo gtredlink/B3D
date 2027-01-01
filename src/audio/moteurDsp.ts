@@ -344,6 +344,7 @@ export const TALONS: Readonly<Record<string, readonly [number, number, number]>>
   cantata: [0.85, 0.75, 0.42], gransport: [1, 0.8, 0.26], tempete: [1, 0.75, 0.24], supercar: [1, 0.75, 0.23],
   belcanto: [1, 0.7, 0.36], quaranta: [0.5, 0.25, 0.4], tirreno_s: [1, 0.45, 0.32], bramwell_s: [0.85, 0.45, 0.28], belgrave: [0.65, 0.35, 0.3], muscle_v8: [0.65, 0.3, 0.38], stingray: [0.8, 0.35, 0.25],
   gt3rs: [1, 0.55, 0.21], heritage: [0.85, 0.45, 0.4], isar343: [0.7, 0, 0.34], kitsune_240: [0.65, 0.35, 0.42], kitsune_370: [0.85, 0.35, 0.34], fleuret430: [0.75, 0.35, 0.36], sirio_v6: [0.65, 0.3, 0.24],
+  kanade: [1, 0.7, 0.2], kanade_piste: [1, 0.7, 0.18], crotale1: [0.5, 0.3, 0.42], crotale2: [0.5, 0.3, 0.42], crotale3: [0.5, 0.3, 0.4], crotale4: [0.55, 0.3, 0.38], crotale4_piste: [0.55, 0.3, 0.36], crotale5: [0.6, 0.35, 0.34], crotale5_piste: [0.6, 0.35, 0.34],
   sorano2000: [0.7, 0.35, 0.36], brise: [0.62, 0.32, 0.34], brise_rf: [0.58, 0.30, 0.34],
 };
 /** À moto, tout le monde relance le moteur au rétrogradage : d'un coup sec sur une sportive, plus ample et plus rond sur une petite ou une ancienne. */
@@ -368,6 +369,8 @@ const CALAGES: Record<string, Partial<ProfilMoteur>> = {
   twin360: { poids: [1, 0.96], ordres: [1.0, 2.0, 3.0, 4.0], ordresGain: [0.50, 0.30, 0.12, 0.06] },
   // V4 étroit à vilebrequin à 180° : ordres 1 et 3 absents, demi-ordres 1,5 et 2,5 rauques autour de l'ordre 2
   v4: { ordres: [0.5, 1.5, 2.0, 2.5], ordresGain: [0.26, 0.40, 0.38, 0.22] },
+  // Dix cylindres à allumage par paires : l'ordre 2,5 bat sous l'ordre 5, sans chant dans l'aigu
+  v10: { poids: [1.12, 0.90, 1.08, 0.86, 1.14, 0.88, 1.06, 0.92, 1.10, 0.87], ordres: [2.5, 5.0, 7.5, 10.0], ordresGain: [0.52, 0.42, 0.16, 0.08], harmoniqueGain: 0.30, freqDebut: 168, freqPot: 92, decay: 30, h2: 0.30, h3: 0.15, pulseGain: 0.74, grain: 0.42, metal: 0.4, bodyHz: 108, bodyDb: 5.0, barkHz: 720, barkDb: 3.5, cutoffBase: 700, cutoffMax: 2700 },
   // Six-cylindres de poids lourd : une explosion tous les 120°, ordre 3 plein et régulier, claquement d'injection rond et étouffé par le carter
   diesel: { poids: [1.1, 0.94, 1.05, 0.92, 1.07, 0.93], ordres: [0.5, 1.5, 3.0, 6.0], ordresGain: [0.14, 0.24, 0.52, 0.16], harmoniqueGain: 0.14, h3: 0.16, pulseGain: 0.7, claque: 0.38, grain: 0.22, souffle: 0.05, admission: 0.06, barkHz: 620, barkDb: 2, cutoffBase: 800, cutoffMax: 1700 },
 };
@@ -379,6 +382,7 @@ const REGLAGES_VOIX: Record<string, Partial<ProfilMoteur>> = {
   ambulance: { poids: [1.08, 0.93, 1.04, 0.95], freqDebut: 142, freqPot: 56, decay: 30, h2: 0.34, h3: 0.12, pulseGain: 0.74, ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.10, 0.14, 0.52, 0.12], harmoniqueGain: 0.10, claque: 0.34, grain: 0.22, souffle: 0.05, admission: 0.05, bodyHz: 78, barkHz: 560, barkDb: 1.5, cutoffBase: 750, cutoffMax: 1450 },
   // Tarn 7 : le petit trois-cylindres reste discret et ne claque pas au lever de pied ; l'intégrale est plus grave et plus présente.
   tarn7_10: { pop: 0.1, gain: 0.72 }, tarn7_10a: { pop: 0.1, gain: 0.72 }, tarn7_elec: { pop: 0.1, gain: 0.72 },
+  kanade: { metal: 1.5, metalHz: 1250, cutoffMax: 4100, ordresGain: [0.14, 0.56, 0.22, 0.20] }, kanade_piste: { metal: 1.6, metalHz: 1250, cutoffMax: 4200, ordresGain: [0.14, 0.56, 0.22, 0.20] },
   boxer2_32: { barkHz: 1175 }, boxer4_c: { cutoffMax: 3650 }, boxer3_rs: { barkHz: 1175 }, boxer7_club: { barkHz: 1320 },
   tarn7_x: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 },
   tarn7_xa: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 }, tarn7_xsw: { freqDebut: 168, freqPot: 92, bodyHz: 112, bodyDb: 6, barkHz: 640, cutoffMax: 2600, basse: 0.21, gain: 0.8, pop: 0.42 },

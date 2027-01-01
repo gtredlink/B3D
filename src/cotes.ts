@@ -5,6 +5,15 @@
 export interface Cote { debut: number; fin: number | null; neuf: number | null; bas: number; moyen: number; haut: number; kmBas: number; kmHaut: number; /** Prix catalogue du temps où le modèle était vendu neuf. */ origine?: number; collection?: true }
 export const COTES: Record<"voiture" | "moto", Readonly<Record<string, Cote>>> = {
   voiture: {
+    "crotale1": { debut: 1992, fin: 1995, neuf: null, bas: 45000, moyen: 62000, haut: 90000, kmBas: 100000, kmHaut: 20000, origine: 79000, collection: true },
+    "crotale2": { debut: 1996, fin: 2002, neuf: null, bas: 60000, moyen: 85000, haut: 130000, kmBas: 100000, kmHaut: 15000, origine: 88000, collection: true },
+    "crotale3": { debut: 2003, fin: 2006, neuf: null, bas: 40000, moyen: 52000, haut: 68000, kmBas: 90000, kmHaut: 20000, origine: 105000, collection: true },
+    "crotale4": { debut: 2008, fin: 2010, neuf: null, bas: 65000, moyen: 85000, haut: 110000, kmBas: 70000, kmHaut: 10000, origine: 115000, collection: true },
+    "crotale4_piste": { debut: 2008, fin: 2010, neuf: null, bas: 100000, moyen: 130000, haut: 180000, kmBas: 40000, kmHaut: 5000, origine: 135000, collection: true },
+    "crotale5": { debut: 2013, fin: 2017, neuf: null, bas: 95000, moyen: 120000, haut: 155000, kmBas: 60000, kmHaut: 8000, origine: 140000, collection: true },
+    "crotale5_piste": { debut: 2016, fin: 2017, neuf: null, bas: 170000, moyen: 220000, haut: 320000, kmBas: 25000, kmHaut: 2000, origine: 155000, collection: true },
+    "kanade": { debut: 2010, fin: 2012, neuf: null, bas: 569350, moyen: 772650, haut: 1220000, kmBas: 30000, kmHaut: 2000, origine: 375000, collection: true },
+    "kanade_piste": { debut: 2011, fin: 2012, neuf: null, bas: 916500, moyen: 1128000, haut: 1410000, kmBas: 15000, kmHaut: 1000, origine: 450000, collection: true },
     "citadine": { debut: 2018, fin: 2023, neuf: null, bas: 9500, moyen: 12500, haut: 15500, kmBas: 145000, kmHaut: 30000, origine: 12600 },
     "coupe": { debut: 2012, fin: 2020, neuf: null, bas: 17500, moyen: 23500, haut: 31500, kmBas: 165000, kmHaut: 45000, origine: 29900, collection: true },
     "berline_l6": { debut: 2019, fin: 2026, neuf: null, bas: 37000, moyen: 50000, haut: 65000, kmBas: 115000, kmHaut: 15000, origine: 67550 },
@@ -270,6 +279,12 @@ export const COTES: Record<"voiture" | "moto", Readonly<Record<string, Cote>>> =
     "bonneville": { debut: 2017, fin: null, neuf: 11595, bas: 5500, moyen: 7400, haut: 9900, kmBas: 32000, kmHaut: 3000 },
     "fleetway": { debut: 2021, fin: null, neuf: 15295, bas: 7800, moyen: 9500, haut: 12000, kmBas: 25000, kmHaut: 3000 },
     "brightway": { debut: 2020, fin: 2024, neuf: null, bas: 11000, moyen: 13500, haut: 16800, kmBas: 24000, kmHaut: 2000, origine: 16400 },
+    "cuiniao675r": { debut: 2025, fin: null, neuf: 7899, bas: 4800, moyen: 5700, haut: 6600, kmBas: 25000, kmHaut: 2000 },
+    "cuiniao675n": { debut: 2025, fin: null, neuf: 6499, bas: 3900, moyen: 4600, haut: 5400, kmBas: 25000, kmHaut: 2000 },
+    "cuiniao450t": { debut: 2024, fin: null, neuf: 5999, bas: 3700, moyen: 4400, haut: 5200, kmBas: 25000, kmHaut: 2000 },
+    "kongque450r": { debut: 2025, fin: null, neuf: 6497, bas: 3900, moyen: 4600, haut: 5500, kmBas: 25000, kmHaut: 2000 },
+    "kongque450rl": { debut: 2024, fin: null, neuf: 9990, bas: 6200, moyen: 7300, haut: 8500, kmBas: 25000, kmHaut: 2000 },
+    "kongque800": { debut: 2025, fin: null, neuf: 8999, bas: 5400, moyen: 6400, haut: 7500, kmBas: 25000, kmHaut: 2000 },
     "mesange_mt18": { debut: 2018, fin: 2020, neuf: null, bas: 3700, moyen: 4600, haut: 5600, kmBas: 45000, kmHaut: 7000, origine: 7099 },
     "mesange_mt": { debut: 2021, fin: null, neuf: 7999, bas: 4800, moyen: 5600, haut: 6900, kmBas: 35000, kmHaut: 2000 },
     "guepard": { debut: 2023, fin: null, neuf: 13095, bas: 8600, moyen: 9900, haut: 11500, kmBas: 20000, kmHaut: 3000 },

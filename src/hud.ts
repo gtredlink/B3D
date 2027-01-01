@@ -47,6 +47,7 @@ export interface ContexteHud {
   repere?: Repere | null;
   carte: Carte;
   usagers: readonly Usager[];
+  /** Autres joueurs de la partie, en cyan par-dessus la circulation. */ joueurs?: readonly { x: number; z: number }[];
   tactileActif: boolean;
   enRavitaillement: boolean;
   orientationMobile?: "paysage" | "portrait";
@@ -1070,6 +1071,7 @@ export class Hud {
         c.fill();
       }
     }
+    for (const o of ctx.joueurs ?? []) { const [dx, dy] = vers(o); if (Math.max(Math.abs(dx), Math.abs(dy)) > taille / 2) continue; c.beginPath(); c.arc(cx + dx, cy + dy, 3.6 * dpr, 0, Math.PI * 2); c.fillStyle = "#35d6ff"; c.fill(); c.strokeStyle = "#0b1220"; c.lineWidth = dpr; c.stroke(); }
 
     this.dessinerPleins(m, ctx, vers, cx, cy, taille / 2 - 10 * dpr, 5, dpr);
 

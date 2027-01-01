@@ -9,7 +9,7 @@ import { TraficCircuit } from "../src/traficCircuit.ts";
 import { voitureParId } from "../src/voitures.ts";
 
 /** Défauts tolérés, à 4 m de pas (8 m dans l'Eifel) : restent des bouts de vibreur et une bande d'herbe peinte le long d'un parking. */
-const SEUILS = { "reel-eifel": { pas: 8, enfonce: 8, flotte: 10, matiere: 80 }, "reel-vermandois": { pas: 4, enfonce: 5, flotte: 4, matiere: 25 }, "reel-tardenois": { pas: 4, enfonce: 3, flotte: 3, matiere: 30 }, "reel-vesle": { pas: 8, enfonce: 5, flotte: 5, matiere: 30 } } as const;
+const SEUILS = { "reel-eifel": { pas: 8, enfonce: 8, flotte: 10, matiere: 80 }, "reel-vermandois": { pas: 4, enfonce: 5, flotte: 4, matiere: 25 }, "reel-tardenois": { pas: 4, enfonce: 3, flotte: 3, matiere: 30 }, "reel-vesle": { pas: 8, enfonce: 5, flotte: 5, matiere: 30 }, "reel-rouvraie": { pas: 8, enfonce: 5, flotte: 5, matiere: 30 } } as const;
 
 for (const [id, s] of Object.entries(SEUILS)) {
   const { donnees, carte } = await ouvrirCircuit(id), c = donnees.reel!.circuit;

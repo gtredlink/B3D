@@ -140,11 +140,11 @@ function tirerOccasion(f: Fiche, genre: GenreConcession, h: number, prix: (f: Fi
   return coter(f, genre, h, prix(f), carnet, 0.1 + 0.4 * n() + 0.5 * fatigue, 1 - 0.1 * fatigue);
 }
 /** Donne à une occasion un compteur de son modèle et le prix du marché qui va avec. `rang` : voir `kmAuRang` ; `etat` : décote d'état en plus du kilométrage. */
-function coter(f: Fiche, genre: GenreConcession, h: number, base: number, carnet: Carnet, rang: number, etat: number): Occasion {
+function coter(f: Fiche, genre: GenreConcession, h: number, base: number, carnet: Carnet, rang: number, etat: number, part = 1): Occasion {
   const c = reperesDe(genre, f.id, base), avant = carnet.km, pas = base < 10_000 ? 50 : 100;
   carnet.km = Math.max(5_100, Math.round(kmAuRang(c, rang))); for (const e of LISTE_ELECS) carnet.elec[e].use = Math.min(1.4, carnet.elec[e].use * Math.min(2, carnet.km / Math.max(1, avant)));
   carnet.annee = tirerAnnee(genre, f.id, carnet.km);
-  const p = Math.min(base * 0.97, Math.round((prixAuKm(c, carnet.km) * facteurAge(genre, f.id, carnet.annee, carnet.km) * etat) / pas) * pas);
+  const p = Math.min(base * 0.97, part < 1 ? Math.floor((base * part) / pas) * pas : Infinity, Math.round((prixAuKm(c, carnet.km) * facteurAge(genre, f.id, carnet.annee, carnet.km) * etat) / pas) * pas);
   // Ni la reprise (65 %) ni le remboursement après une perte (70 %) ne dépassent ce qu'on a payé.
   carnet.plafond = Math.min(1, (0.95 * p) / (0.7 * base));
   return { id: f.id, prix: Math.round(p), graine: h, carnet };
@@ -152,7 +152,7 @@ function coter(f: Fiche, genre: GenreConcession, h: number, base: number, carnet
 /** En bout de course : au-delà du kilométrage de la fatiguée, des révisions à prévoir, moins chère que le marché, et une revente bornée en conséquence. */
 export function boutDeCourse(f: Fiche, genre: GenreConcession, h: number, prix: (f: Fiche) => number): Occasion {
   const n = tirages(h ^ 0x5bd1), carnet = carnetOccasion(genre, n, 1);
-  return coter(f, genre, h, prix(f), carnet, 1.05 + 0.25 * n(), 0.6 + 0.2 * n());
+  return coter(f, genre, h, prix(f), carnet, 1.05 + 0.25 * n(), 0.6 + 0.2 * n(), 0.495); // jamais la moitié du neuf
 }
 /** Modèles courants : la moitié la moins chère, électriques et hybrides exclus. */
 export const courants = (fiches: readonly Fiche[], prix: (f: Fiche) => number) => { const l = fiches.filter((f) => !f.electrique && !("hybride" in f && f.hybride)).sort((a, b) => prix(a) - prix(b)); return l.slice(0, Math.max(3, Math.ceil(l.length / 2))); };

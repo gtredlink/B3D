@@ -175,8 +175,9 @@ export const AIDE: readonly Rubrique[] = [
     "« Régler les rétroviseurs » : images par seconde, définition, et jusqu'où l'on voit le décor, les véhicules, les arbres et les piétons.",
   ] },
   { titre: "Multijoueur (bêta)", actions: [], texte: [
-    "En bac à sable : Multijoueur, dans l'onglet Jouer. Créez une partie sur un circuit et donnez son code, ou envoyez le lien d'invitation. Six joueurs au plus, sans circulation.",
+    "En bac à sable : Multijoueur, dans l'onglet Jouer. Créez une partie, donnez son code ou le lien d'invitation. Dix joueurs au plus, et une circulation commune au choix de l'hôte.",
     "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.",
+    "Sur circuit, le bouton Session ouvre un menu sans arrêter le jeu : véhicule, stands, joueurs, temps et code. L'hôte y règle circulation et météo, et peut exclure un joueur.",
     "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision.",
   ] },
   { titre: "Sauvegarde", actions: [], texte: [

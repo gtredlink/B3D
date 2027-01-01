@@ -31,8 +31,10 @@ export const TERRASSE = { s0: 19284.6, s1: 19292, d0: 34.4, d1: 47 } as const, P
 export const PLACES: { s: number; d: number; travers: boolean }[] = [
   ...Array.from({ length: 19 }, (_, i) => ({ s: 19236 + i * 2.8, d: 17.7, travers: true })),
   ...[30, 35.2].flatMap((d) => Array.from({ length: 11 }, (_, i) => ({ s: 19241 + i * 2.8, d, travers: true }))),
-  ...[19324.4, 19337, 19350, 19365.4].flatMap((s) => Array.from({ length: 8 }, (_, i) => ({ s, d: 36.6 + i * 2.8, travers: false }))),
+  ...[19324.4, 19337].flatMap((s) => Array.from({ length: 8 }, (_, i) => ({ s, d: 36.6 + i * 2.8, travers: false }))),
 ];
+/** Pompe et atelier au bout du parking, traversés d'un côté à l'autre. */
+const SERVICES = { station: { s: 19348, d: 45, sens: 1 }, garage: { s: 19361.5, d: 45, sens: -1 } } as const;
 const MOTOS_GAREES = ["roadster", "hyper950", "supersport600", "guepier600", "trail"] as const;
 /** Un tour touriste finit toujours par le parking : une file de cônes rabat toute la piste vers la voie de droite, puis des barrières la ferment d'un bord à l'autre
  * jusqu'après le péage. Une fois la barrière passée, la voie d'accès débouche librement et trois biais courts, qui avancent vers le passage ouvert, font serpenter. */
@@ -128,6 +130,7 @@ export class AireTouriste {
   /** Sol de l'aire en (x, z) et son poids : 1 sur le revêtu et 1,6 m autour, puis raccord au relief en 9 m. */
   sol(x: number, z: number): { y: number; poids: number; dist: number } | null { const q = this.lire(x, z); if (!q) return null; const dist = this.dist(q.s, q.d); return dist > 11 ? null : { y: this.hauteur(q.i, q.t, q.d), poids: 1 - lisse(1.6, 9, dist), dist }; }
 
+  services() { const ou = (q: { s: number; d: number; sens: number }): [number, number, number] => [...this.en(q.s, q.d), this.cap(q.s) + (q.sens * Math.PI) / 2]; return { station: ou(SERVICES.station), garage: ou(SERVICES.garage) }; }
   depart() { const [s, d] = DEPART_SD, [x, z] = this.en(s, d); return { x, z, cap: this.cap(s) - Math.PI / 2 }; }
   /** Obstacles mobiles : les bras baissés, et la piste barrée pendant un tour touriste. */
   fermes(): Obstacle[] { const l = this.bras.filter((b) => b.ouverture < 0.6).map((b) => b.obstacle); return this.enPlace ? l.concat(this.fermetures) : l; }

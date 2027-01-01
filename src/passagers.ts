@@ -1,7 +1,7 @@
 /** Clients du taxi, assis dans la voiture du joueur : à l'arrière d'abord, puis à côté du conducteur. Un seul maillage par course. */
 import * as THREE from "three";
 import { type Caisse, geometries } from "./autoCaisse.ts";
-import { teteTrafic } from "./autoConducteur.ts";
+import { peauDe, teteTrafic } from "./autoConducteur.ts";
 import { M, Soupe } from "./autoCoque.ts";
 import type { Habitacle } from "./autoHabitacle.ts";
 
@@ -46,7 +46,7 @@ function asseoir(so: Soupe, p: Place, graine: number, taille: number) {
     tube(hanche, genou, 0.082, 0.062, bas); boule(genou, 0.062, bas); tube(genou, pied, 0.058, 0.042, bas);
     so.geo(new THREE.BoxGeometry(0.085, 0.07, 0.23), M.TISSU, 0x1b1c20, new THREE.Matrix4().setPosition(pied.x, p.sol + 0.036, pied.z - 0.05));
     const e = V(s * 0.175 * (0.7 + 0.3 * taille), epaule.y, epaule.z), main = hanche.clone().lerp(genou, 0.62).add(new THREE.Vector3(-s * 0.02, 0.09, 0)), coude = V(s * 0.215, epaule.y - 0.25 * k * taille, epaule.z - 0.06);
-    tube(e, coude, 0.056, 0.045, haut); boule(e, 0.06, haut); boule(coude, 0.046, haut); tube(coude, main, 0.044, 0.032, haut); boule(main, 0.038, 0xd9a67e);
+    tube(e, coude, 0.056, 0.045, haut); boule(e, 0.06, haut); boule(coude, 0.046, haut); tube(coude, main, 0.044, 0.032, haut); boule(main, 0.038, peauDe(graine));
   }
 }
 

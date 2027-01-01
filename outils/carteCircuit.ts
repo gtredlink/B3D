@@ -1,7 +1,7 @@
 /**
  * Construit une carte de circuit réel : tracé et abords OpenStreetMap, relief laser public au pas de 1 m.
  *   node outils/extraitOsm.ts <extrait régional.osm.pbf> <sud,ouest,nord,est> <cache>/osm.json
- *   node outils/carteCircuit.ts [--profil=eifel|vermandois|tardenois] [--telecharger] <cache> [dossier de sortie]
+ *   node outils/carteCircuit.ts [--profil=eifel|vermandois|tardenois|vesle|rouvraie] [--telecharger] <cache> [dossier de sortie]
  *   node outils/carteCircuit.ts --batiments [--profil=...] <osm.json> [dossier de sortie]   (bâtiments seuls)
  *   node outils/carteCircuit.ts --overpass [--profil=...] [dossier de sortie]
  *   node outils/carteCircuit.ts --abords --profil=... [dossier]   (ligne, secteurs, bacs, pneus, enrobés, bâtiments et bois du profil, seuls)
@@ -42,11 +42,18 @@ interface Profil {
     /** Protections qui suivent la piste : début et fin (m), distance au bord (m, négatif à gauche). */
     lelong?: [number, number, number][];
     stands: [number, number, number];
+    services?: AbordsCircuit["services"];
   };
 }
 
 const lisse = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const enBrut = (pts: [number, number][], l = 9, pont = false): Brut[] => pts.map(([x, z]) => ({ x, z, l, pont }));
+/** Coins coupés trois fois de suite : des courbes continues entre les points relevés (est, nord), sans mordre sur les longues lignes droites. */
+function arrondir(p: readonly [number, number][]): [number, number][] {
+  let l = p.flatMap(([e, n], i): [number, number][] => { const [f, m] = p[(i + 1) % p.length], L = Math.hypot(f - e, m - n), u = (d: number): [number, number] => [e + ((f - e) * d) / L, n + ((m - n) * d) / L]; return L > 130 ? [[e, n], u(45), u(L - 45)] : [[e, n]]; });
+  for (let k = 0; k < 3; k++) l = l.flatMap((q, i): [number, number][] => { const r = l[(i + 1) % l.length]; return [[q[0] * 0.75 + r[0] * 0.25, q[1] * 0.75 + r[1] * 0.25], [q[0] * 0.25 + r[0] * 0.75, q[1] * 0.25 + r[1] * 0.75]]; });
+  return l;
+}
 const SOURCES_IGN = ["© les contributeurs d'OpenStreetMap (ODbL)", "orthophotographie et relief © IGN, BD ORTHO et RGE ALTI, Licence Ouverte 2.0 [données modifiées]"];
 
 const PROFILS: Record<string, Profil> = {
@@ -63,7 +70,7 @@ const PROFILS: Record<string, Profil> = {
     portions: [[0, "Ligne droite du Départ", 180], [228, "Esses de la Haute Forêt", 120], [1403, "Les Grands Chênes", 120], [1997, "Crête de l'Envol", 180], [3028, "La Croix Blanche", 200], [3784, "Virage du Comte", 100], [4167, "La Plongée", 200], [5028, "La Forêt Basse", 110], [5530, "Le Pré aux Merles", 150], [6239, "Descente du Moulin", 100], [7677, "Le Pont du Village", 140], [8568, "La Vieille Mine", 130], [9330, "Le Grand Chaudron", 190], [11159, "Montée du Cloître", 120], [12041, "La Cuvette", 70], [12193, "Le Haut Sommet", 110], [13311, "Côte aux Genêts", 130], [14204, "Virages de la Fontaine", 120], [14877, "Le Jardin des Bosses", 160], [15903, "Les Grands S", 180], [16337, "Queue d'Aronde", 110], [16828, "La Petite Cuvette", 80], [17208, "Virage des Trois Croix", 140], [17897, "La Grande Ligne Droite", 260], [20062, "La Compression", 200], [20352, "Chicane du Retour", 90]],
     ligne: 125, secteurs: [5028, 9330, 14204],
     cuvettes: [{ s0: 12035, s1: 12215, cote: -1, d0: 1.5, d1: 5.2 }, { s0: 16985, s1: 17078, cote: -1, d0: 1.5, d1: 4 }],
-    aires: [{ genre: "station", s: 18978, cote: 1, nom: "Station de la Sortie" }, { genre: "garage", s: 19085, cote: 1, nom: "Stands" }],
+    aires: [], // la pompe et l'atelier sont au parking (`touriste.ts`)
   },
   // Circuit du Vermandois (tracé de 2 400 m, celui des journées de roulage : tout droit au Pif Paf, sans la partie sinueuse ; sens horaire)
   vermandois: {
@@ -174,7 +181,7 @@ const PROFILS: Record<string, Profil> = {
         ["local", -66, 1, 0, 3, 3, 2.6],
         ["local", -378, 357, 0, 3, 3, 2.6],
       ],
-      stands: [206, 203.5, -Math.PI / 2],
+      stands: [206, 203.5, -Math.PI / 2], services: { station: [285, 226, 1.703], garage: [285, 284, 1.703] },
     },
   },
   // Circuit du Tardenois (tracé complet dans le sud de l'Aisne, sens horaire)
@@ -236,7 +243,7 @@ const PROFILS: Record<string, Profil> = {
         ["local", -552, 37, 122.6, 12, 30, 3.8],
         ["local", -551.5, 13.5, 32, 9, 14, 3.4],
       ],
-      stands: [-511.5, 35, Math.atan2(14.5, 25.5)],
+      stands: [-511.5, 35, Math.atan2(14.5, 25.5)], services: { station: [-510, -15, 0.547], garage: [-524, 12, 0.547 + Math.PI] },
     },
   },
   // Ancien circuit routier en triangle, tel qu'il était dans les années 1950 (sens horaire) : trois routes de campagne et deux épingles.
@@ -255,9 +262,7 @@ const PROFILS: Record<string, Profil> = {
         [566331, 5457798], [566948, 5457655.5], [567073, 5457621], [567160, 5457592], [567492, 5457474], [568314, 5457154], [568988, 5456891],
         [569104, 5456846], [569132, 5456832], [569143, 5456813], [569138, 5456792], [569118, 5456777], [569066, 5456757], [569000, 5456723], [568928, 5456681.4],
       ];
-      // Coins coupés trois fois de suite : des courbes continues entre les points relevés, sans mordre sur les longues lignes droites.
-      let l = p.flatMap(([e, n], i): [number, number][] => { const [f, m] = p[(i + 1) % p.length], L = Math.hypot(f - e, m - n), u = (d: number): [number, number] => [e + ((f - e) * d) / L, n + ((m - n) * d) / L]; return L > 130 ? [[e, n], u(45), u(L - 45)] : [[e, n]]; });
-      for (let k = 0; k < 3; k++) l = l.flatMap((q, i): [number, number][] => { const r = l[(i + 1) % l.length]; return [[q[0] * 0.75 + r[0] * 0.25, q[1] * 0.75 + r[1] * 0.25], [q[0] * 0.25 + r[0] * 0.75, q[1] * 0.25 + r[1] * 0.75]]; });
+      const l = arrondir(p);
       // Le passage sous la voie rapide et le giratoire d'aujourd'hui n'existaient pas : l'altitude y est tirée d'un bout à l'autre.
       const recent = [[566955, 5457654, 60], [569110, 5456815, 75]];
       return l.map(([e, n]) => ({ x: e - 567500, z: 5457500 - n, l: 8, pont: recent.some(([a, b, r]) => Math.hypot(a - e, b - n) < r) }));
@@ -275,16 +280,67 @@ const PROFILS: Record<string, Profil> = {
           ["asphalte", 7, [[-1545, -372], [-1590, -384], [-1690, -407]]], // ancienne nationale, tout droit après les deux épingles
           ["asphalte", 7, [[1640, 660], [1700, 684], [1830, 735]]],
         ],
-        nappes: [["asphalte", [L(530, 4), L(545, 12.5), L(745, 12.5), L(752, 4)]]],
+        nappes: [["asphalte", [L(530, 4), L(545, 12.5), L(745, 12.5), L(752, 4)]], ["asphalte", [L(705, 11), L(705, 41), L(753, 41), L(753, 12.5), L(745, 11)]]],
         pneus: [], lelong: [[1240, 1500, -6], [2600, 2800, -6], [3985, 4030, -6], [4060, 4100, -6], [7395, 7425, -6], [7450, 7480, -6]],
         barrieres: [], rails: [], clotures: [[L(500, -11), L(860, -11)]], haies: [],
         boites: [bo("stand", 650, 16, 98, 5, 3.6, 1), bo("local", 583, 24, 14, 7, 6, 1), bo("tribune", 775, -21, 128, 9, 7, -1), bo("tribune", 688, -21, 21, 8, 6, -1), bo("tribune", 915, -20, 130, 7, 3.6, -1)],
         stands: [...L(690, 9.5), Math.atan2(-0.9018, -0.4322)],
+        // Parking à la sortie des stands : on y entre de la voie, on traverse la pompe ou l'atelier, on revient par le fond.
+        services: { station: [...L(717, 25), Math.atan2(-0.9018, -0.4322) + Math.PI / 2], garage: [...L(737, 25), Math.atan2(-0.9018, -0.4322) + Math.PI / 2] },
+      };
+    })(),
+  },
+  // Ancien circuit routier de forêt, tel qu'il était dans la seconde moitié des années 1950 (sens horaire) : descente rapide, épingle pavée au fond du vallon, remontée dans les bois.
+  // Tracé relevé sur la photo aérienne IGN de 1950-1965 ; les départementales de la descente et de la remontée suivent encore la même assiette.
+  rouvraie: {
+    id: "rouvraie", nom: "Circuit de la Rouvraie", sortie: "public/cartes/rouvraie", zone: 31, e0: 353, n0: 5464, cote: 5, marge: 800, sigma: 7,
+    sources: ["© les contributeurs d'OpenStreetMap (ODbL)", "photographies aériennes anciennes et relief © IGN, BD ORTHO Historique et RGE ALTI, Licence Ouverte 2.0 [données modifiées]"],
+    dalles: [353, 357, 5464, 5468], ancien: true,
+    assembler: () => {
+      const p: [number, number][] = [
+        [355764, 5466995], [355742, 5466951], [355696.3, 5466864], [355623.9, 5466706.8], [355558.7, 5466559.1], [355477.4, 5466381.7], [355452.2, 5466324.5], [355423.1, 5466262.6], [355408, 5466234.4], [355402.4, 5466225.6], [355390.3, 5466209.9],
+        [355378.3, 5466197], [355360.8, 5466181.1], [355329.6, 5466161.1], [355012.9, 5465988.4], [354989.6, 5465973.3], [354979, 5465964.2], [354952, 5465935], [354941.8, 5465921], [354933.6, 5465907], [354923.4, 5465883.7], [354914.8, 5465854],
+        [354905.6, 5465808.5], [354880.4, 5465668.7], [354877.5, 5465657.2], [354868.1, 5465629.8], [354862.7, 5465618.8], [354848, 5465594.7], [354837.3, 5465581.2], [354822.5, 5465565.6], [354809.9, 5465555.1], [354798.4, 5465546.4], [354786.1, 5465539],
+        [354551.7, 5465427.7], [354492, 5465398], [354470, 5465385.8], [354451.6, 5465372.5], [354439.5, 5465361.4], [354424.6, 5465345.9], [354411.9, 5465329], [354404.5, 5465318], [354394, 5465297.7], [354377, 5465256], [354373, 5465248.5],
+        [354366, 5465245], [354358, 5465246.5], [354353.5, 5465253], [354351.9, 5465270.2], [354360.1, 5465314.8], [354370.1, 5465350.7], [354377.3, 5465370.5], [354388.1, 5465390.3], [354399.9, 5465408.4], [354418.6, 5465429.5], [354438.4, 5465446.7],
+        [354470, 5465469.9], [354514.6, 5465495.5], [354601.9, 5465541.6], [354724, 5465618.9], [354736.1, 5465629.8], [354745.5, 5465641.6], [354755.8, 5465662.7], [354760.3, 5465681.9], [354760.2, 5465696.1], [354753.8, 5465809.9], [354755.6, 5465840.6],
+        [354759.3, 5465867.2], [354779.1, 5465946.8], [354802.9, 5466027.6], [354803, 5466041.7], [354799.4, 5466052.6], [354793.1, 5466060.4], [354782.9, 5466065.9], [354768.6, 5466069.8], [354689.6, 5466078.4], [354669.2, 5466082.6], [354639.4, 5466092.3],
+        [354629.7, 5466098.6], [354619.8, 5466106.7], [354611.3, 5466116.1], [354554.3, 5466197.1], [354525.5, 5466241.2], [354511.5, 5466265.2], [354501.2, 5466291.4], [354497.3, 5466315.8], [354496.1, 5466340.1], [354505, 5467020], [354511, 5467058],
+        [354518, 5467092], [354532.8, 5467142.9], [354552.8, 5467192.9], [354580, 5467240], [354614.3, 5467281.4], [354655, 5467317], [354705, 5467345], [354765, 5467369], [355500, 5467612], [355655, 5467661], [355678, 5467661],
+        [355690, 5467650], [355695.5, 5467630], [355721, 5467486], [355775, 5467157], [355781, 5467115], [355783, 5467085], [355781, 5467055], [355774, 5467022],
+      ];
+      // Une buse et l'échangeur d'aujourd'hui n'existaient pas : l'altitude y est tirée d'un bout à l'autre.
+      const recent = [[355583, 5466615, 28], [355779, 5467040, 90]];
+      return arrondir(p).map(([e, n]) => ({ x: e - 355500, z: 5466500 - n, l: 8, pont: recent.some(([a, b, r]) => Math.hypot(a - e, b - n) < r) }));
+    },
+    demi: (k) => 4.2 + 1.3 * lisse(0.006, 0.03, Math.abs(k)),
+    portions: [[0, "Descente des Stands", 200], [910, "Virage du Grand Chêne", 90], [1430, "Courbe de la Cavée", 90], [1760, "Grande Courbe du Vallon", 110], [2365, "Épingle du Vieux Pavé", 45], [2550, "Montée des Charbonniers", 120], [2980, "Courbe du Talus", 80], [3395, "Virage du Garde", 60], [3580, "Courbe du Sous-Bois", 90], [4150, "Ligne des Hêtres", 180], [4740, "Courbe des Bûcherons", 130], [5400, "Grande Ligne de la Forêt", 200], [5960, "Virage de la Clairière", 50], [6250, "Ligne des Champs", 120], [6560, "Le Décroché", 60]],
+    ligne: 738, secteurs: [2365, 4600], cuvettes: [], aires: [],
+    abords: (() => {
+      // Même repère que ci-dessus : distance depuis le début du tour, écart à l'axe (positif à droite).
+      const L = (s: number, d: number): [number, number] => [259.6 - 0.4167 * s - 0.9093 * d, -497.4 + 0.9093 * s - 0.4167 * d], bo = (g: BoiteDef[0], s: number, d: number, l: number, p: number, h: number, face: 1 | -1): BoiteDef => { const [x, z] = L(s, d); return [g, Math.round(x * 10) / 10, Math.round(z * 10) / 10, face > 0 ? 114.6 : -65.4, l, p, h]; };
+      return {
+        paille: true,
+        entree: [L(470, 2.5), L(495, 4.5), L(525, 8), L(565, 9.5), L(655, 9.5)], sortie: [L(655, 9.5), L(683, 9), L(703, 6), L(721, 2.5)],
+        annexes: [
+          ["asphalte", 7, [[-1140, 1264], [-1160, 1318], [-1185, 1380]]], // la route du village, tout droit après l'épingle
+          ["asphalte", 5, [[-988, 145], [-900, 103], [-720, 17]]], // petite route forestière
+          ["asphalte", 7, [[-852, -833], [-980, -789], [-1115, -748]]], ["asphalte", 7, [[198, -1172], [300, -1207], [420, -1262]]], // l'ancienne nationale, de part et d'autre
+          ["asphalte", 6, [[305, -590], [345, -680], [393, -786]]],
+        ],
+        nappes: [["asphalte", [L(495, 4), L(510, 12.5), L(710, 12.5), L(717, 4)]], ["asphalte", [L(670, 11), L(670, 35), L(718, 35), L(718, 12.5), L(710, 11)]]],
+        pneus: [], lelong: [[860, 960, -6], [1360, 1480, 6], [1700, 1830, -6], [2200, 2290, 6], [2325, 2352, -6], [2372, 2400, -6], [2480, 2620, -6], [2940, 3020, 6], [3340, 3430, 6], [3555, 3605, -6], [3690, 3860, -6], [4560, 4900, -6], [5915, 5990, -6], [6500, 6620, -6]],
+        barrieres: [], rails: [], clotures: [[L(490, -11), L(800, -11)]], haies: [],
+        boites: [bo("stand", 615, 16, 98, 5, 3.6, 1), bo("local", 548, 24, 14, 7, 6, 1), bo("tribune", 660, -21, 90, 9, 7, -1), bo("tribune", 575, -21, 50, 8, 6, -1), bo("tribune", 745, -20, 50, 7, 3.6, -1)],
+        stands: [...L(655, 9.5), Math.atan2(-0.4167, -0.9093)],
+        // Parking à la sortie des stands : on y entre de la voie, on traverse la pompe ou l'atelier, on revient par le fond.
+        services: { station: [...L(682, 22.5), Math.atan2(-0.4167, -0.9093) + Math.PI / 2], garage: [...L(702, 22.5), Math.atan2(-0.4167, -0.9093) + Math.PI / 2] },
       };
     })(),
   },
 };
 
+const arr4 = (v: number) => Math.round(v * 1e4) / 1e4;
 const IGNORER_BAT = new Set(["roof", "carport", "construction", "ruins"]);
 
 function anneauxOsm(e: Objet, enXZ: (g: (Pt | null)[]) => [number, number][]): [number, number][][] {
@@ -469,6 +525,7 @@ function composerAbords(profil: Profil, points: readonly { x: number; z: number 
     pneus: [...a.pneus, ...(a.lelong ?? []).map(([s0, s1, d]) => longer(s0, s1, d))].map((l) => ecarter(l, 4)), barrieres: a.barrieres.map((l) => ecarter(l, 4)), rails: a.rails.map(plat), clotures: a.clotures.map(plat), haies: a.haies.map(plat),
     annexes: [["asphalte", 6, plat(a.sortie)], ["asphalte", 6, plat(a.entree)], ...a.annexes.map(([g, la, l]): AbordsCircuit["annexes"][number] => [g, la, plat(l)])],
     nappes: a.nappes.map(([g, l]) => [g, plat(l)]), entree: plat(a.entree), sortie: plat(a.sortie), ...(a.vert ? { vert: true } : {}), ...(a.paille ? { paille: true } : {}),
+    ...(a.services ? { services: { station: a.services.station.map(arr4), garage: a.services.garage.map(arr4) } as AbordsCircuit["services"] } : {}),
     boites: a.boites, stands: a.stands.map((v) => Math.round(v * 1e4) / 1e4) as AbordsCircuit["stands"],
   };
 }

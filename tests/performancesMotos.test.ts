@@ -11,6 +11,7 @@ const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
 /** Chiffres d'essais des machines dont chaque moto s'inspire : 0-100 (s), vitesse maxi (km/h), arrêt depuis 100 km/h (m). */
 // `butor500` : seule la vitesse maxi est documentée ; accélération et freinage sont estimés d'après la puissance, le poids et les tambours.
 const REPERES: Record<string, [number, number, number]> = {
+  cuiniao675r: [3.7, 228, 40], cuiniao675n: [3.7, 213, 40], kongque450r: [4.6, 215, 40], kongque450rl: [6.4, 158, 44], kongque800: [3.8, 205, 42], cuiniao450t: [6.3, 160, 43],
   alouette350: [13.1, 126, 46], butor500: [15.5, 120, 58], mesange_mt: [3.8, 207, 39.4], mesange_mt18: [3.8, 207, 39.4], custom: [5.3, 190, 44], chamois1200: [3.6, 219, 39.8],
   hayase700: [3.9, 222, 39.5], hayase900: [3.2, 255, 39], nobushi600: [4.5, 203, 41], guepier600: [3.7, 225, 40], fauvette650: [4.1, 206, 40],
   quatuor750: [5.8, 193, 49], goeland900: [4.9, 206, 48], primadonna: [3.5, 256, 39.5], caravane750: [5.5, 175, 43], goliath: [3.5, 224, 43],

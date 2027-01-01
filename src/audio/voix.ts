@@ -31,6 +31,8 @@ export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
   if (/diesel/.test(a)) return /6 cyl/.test(a) ? { ...v("diesel", 6), angles: [0, 120, 240, 360, 480, 600] } : v("diesel", 4);
   if (/w16/.test(a)) return v("w16", 16);
   if (/v12/.test(a)) return v("v12", 12);
+  // Deux bancs de cinq à 90° sur des manetons communs : l'allumage alterne 90° et 54°, les coups vont par paires.
+  if (/v10.*allumage irrégulier/.test(a)) return { ...v("v10", 10), angles: [0, 90, 144, 234, 288, 378, 432, 522, 576, 666] };
   if (/v10/.test(a)) return v("v10", 10);
   if (/v8.*vilebrequin plat/.test(a)) return v("v8plat", 8);
   // Vilebrequin en croix : turbos dans le V (école allemande, étouffée et régulière) ou atmosphérique/compresseur (américaine, bancs séparés).

@@ -19,7 +19,7 @@ function verifier(id: string, sorties: readonly Bouche[], sommets: ArrayLike<num
     const autour = new Set<number>(); let devant = 0;
     for (let i = 0; i < sommets.length; i += 3) {
       d.subVectors(v.set(sommets[i], sommets[i + 1], sommets[i + 2]), b); const t = d.dot(b.axe), r = d.addScaledVector(b.axe, -t).length();
-      if (Math.abs(t) < 0.03 && r > 0.6 * b.rayon && r < 1.8 * b.rayon) autour.add(Math.floor(((Math.atan2(d.y, d.x) + Math.PI) / Math.PI) * 4) % 8);
+      if (Math.abs(t) < 0.03 && r > 0.6 * b.rayon && r < 1.8 * b.rayon) autour.add(Math.floor(((Math.atan2(d.y, Math.abs(b.axe.x) > 0.7 ? d.z : d.x) + Math.PI) / Math.PI) * 4) % 8);
       if (t > 0.03 && t < 0.25 && r < 0.7 * b.rayon) devant++;
     }
     assert.equal(autour.size, 8, `${id} : flamme ${k + 1} hors d'un tube (${b.toArray().map((q) => q.toFixed(2))})`); assert.equal(devant, 0, `${id} : flamme ${k + 1} à travers une pièce`);

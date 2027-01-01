@@ -22,14 +22,14 @@ const VOITURES_DE: Record<Exclude<Enseigne, "motosJapon" | "motosEurope">, Recor
   francaises: { Pontvallier: "France", Rochevert: "France", Arvenne: "France", Cévenole: "France", Dumbrava: "Roumanie" },
   allemandes: { Varnholt: "Allemagne", Arnfeld: "Allemagne", Brennwald: "Allemagne", Markstein: "Allemagne", Pfalzer: "Allemagne", Solvang: "États-Unis", Sumavia: "Tchéquie", Cierzo: "Espagne" },
   italiennes: { Fioravalle: "Italie", Leonazzi: "Italie", Arconati: "Italie", Aculeo: "Italie", Fornace: "Italie", Montaldi: "Italie", Baronval: "France", Rovinska: "Croatie" },
-  japonaises: { Tsukimori: "Japon", Harukaze: "Japon", Momijima: "Japon", Nagihara: "Japon", Shirogane: "Japon", Shiranami: "Japon", Bixiao: "Chine", Muyun: "Chine", Haneul: "Corée du Sud", Karam: "Corée du Sud" },
+  japonaises: { Tsukimori: "Japon", Harukaze: "Japon", Momijima: "Japon", Nagihara: "Japon", Shirogane: "Japon", Shiranami: "Japon", Bixiao: "Chine", Muyun: "Chine", Lumikaze: "Japon", Haneul: "Corée du Sud", Karam: "Corée du Sud" },
   americaines: { Fairbrook: "États-Unis", Crestmore: "États-Unis", Dunridge: "États-Unis", Jackridge: "États-Unis", Tamarack: "États-Unis" },
   britanniques: { Ashdown: "Royaume-Uni", Marlowe: "Royaume-Uni", Coldbrook: "Royaume-Uni", Larkmoor: "Royaume-Uni", Vintersund: "Suède" },
 };
 const MOTOS_DE: Record<"motosJapon" | "motosEurope", Record<string, string>> = {
   motosJapon: { Yukimori: "Japon", Harukaze: "Japon", Kazahiro: "Japon", Shiranami: "Japon" },
   motosEurope: { Domenara: "Italie", Thornbury: "Royaume-Uni", Brennwald: "Allemagne", Karwendel: "Autriche", Högsund: "Suède", Adrasto: "Italie", Castelvero: "Italie", Redditch: "Inde", Hawkridge: "États-Unis", Zélane: "États-Unis", Estravolta: "Italie", Tournemire: "France",
-    Rönnby: "Suède", Uttara: "Inde", Shanfeng: "Chine", Veilong: "Chine", Lodestone: "États-Unis", Castorel: "Canada" },
+    Rönnby: "Suède", Uttara: "Inde", Shanfeng: "Chine", Veilong: "Chine", Cuiniao: "Chine", Kongque: "Chine", Lodestone: "États-Unis", Castorel: "Canada" },
 };
 const table = (d: Record<string, Record<string, string>>) => Object.entries(d).flatMap(([enseigne, l]) => Object.entries(l).map(([nom, pays]): Marque => ({ nom, pays, enseigne: enseigne as Enseigne })));
 export const MARQUES: Record<"voiture" | "moto", readonly Marque[]> = { voiture: table(VOITURES_DE), moto: table(MOTOS_DE) };
@@ -59,6 +59,8 @@ const NOMS_VOITURES: Record<string, string> = {
   tirreno_s: "Montaldi|Tirreno S 4.7", sirio_v6: "Montaldi|Sirio V6",
   quaranta: "Fioravalle|Quaranta", belcanto: "Fioravalle|Belcanto Targa", cantata: "Fioravalle|Cantata 62", supercar: "Leonazzi|Novillo V10", tempete: "Leonazzi|Burrasca V12", urus: "Leonazzi|Bisonte V8",
   absolue: "Baronval|Absolue W16", nevada: "Rovinska|Bura électrique", gt3rs: "Pfalzer|Boxer Piste 4.0", endurance: "Pfalzer|Boxer Biturbo", heritage: "Solvang|Héritage 4.0",
+  crotale1: "Dunridge|Crotale Spider 8.0", crotale2: "Dunridge|Crotale II Coupé", crotale3: "Dunridge|Crotale III Spider", crotale4: "Dunridge|Crotale IV Coupé", crotale4_piste: "Dunridge|Crotale IV Piste", crotale5: "Dunridge|Crotale V Coupé", crotale5_piste: "Dunridge|Crotale V Piste Extrême",
+  kanade: "Lumikaze|Kanadé V10", kanade_piste: "Lumikaze|Kanadé V10 Circuit",
   boxer1_t: "Pfalzer|Boxer I 2.4", boxer1_s: "Pfalzer|Boxer I 2.4 S", boxer1_rs: "Pfalzer|Boxer I 2.7 Allégée",
   boxer2_30: "Pfalzer|Boxer II 3.0", boxer2_32: "Pfalzer|Boxer II 3.2", boxer2_t: "Pfalzer|Boxer II Turbo",
   boxer3_c: "Pfalzer|Boxer III 3.6", boxer3_rs: "Pfalzer|Boxer III 3.6 Allégée", boxer3_t: "Pfalzer|Boxer III Turbo",
@@ -83,6 +85,7 @@ const NOMS_MOTOS: Record<string, string> = {
   quatuor750: "Harukaze|Quatuor 750", caravane750: "Harukaze|Caravane 750", goeland900: "Kazahiro|Goéland 900", primadonna: "Domenara|Primadonna 900",
   bonneville: "Thornbury|Saltway 900", fleetway: "Thornbury|Fleetway 1200", brightway: "Thornbury|Brightway 1200", guepard: "Thornbury|Guépard 765", epervier: "Thornbury|Harrier 800", bourdon: "Thornbury|Bourdon 1200", daytona: "Thornbury|Sirocco 675",
   sportive: "Brennwald|Falke 1000", chamois1200: "Brennwald|Gämse 1200", mouflon: "Brennwald|Mufflon 1250", grue: "Brennwald|Kranich 1000", chacal: "Karwendel|Schakal 690",
+  cuiniao675r: "Cuiniao|Flèche 675", cuiniao675n: "Cuiniao|Fronde 675", cuiniao450t: "Cuiniao|Sentier 450", kongque450r: "Kongque|Quatre 450", kongque450rl: "Kongque|Rallye 450", kongque800: "Kongque|Steppe 800",
   loup1290: "Karwendel|Wolf 1290", renard390: "Karwendel|Fuchs 390", gipfel990: "Karwendel|Gipfel 990",
   supermotard: "Högsund|Motard 450", aspic: "Adrasto|Aspide 1100", colibri125: "Castelvero|Colibri 125", hirondelle: "Redditch|Hirondelle 350", mainate: "Redditch|Mainate 450", rollier: "Redditch|Rollier 650", custom: "Hawkridge|Prairie 1200",
   coyote: "Hawkridge|Coyote 883", mammouth: "Hawkridge|Mammoth 1900", hibou: "Hawkridge|Owl 1800", electrique: "Zélane|Volute", etincelle: "Zélane|Étincelle 11 kW",

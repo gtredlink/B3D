@@ -54,6 +54,7 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     m4: [2021, TOUT], altair: [2021, TOUT], onyx: [2021, TOUT], plaid: [2021, TOUT], foudre_x: [2021, TOUT], taxi_elec: [2021, TOUT], nevada: [2021, TOUT], gt3rs: [2022, TOUT], zephyr_r: [2022, TOUT], kitsune: [2022, TOUT],
     stingray: [2022, TOUT], colosse: [2022, TOUT], shizuku: [2023, TOUT], shizuku_r: [2023, TOUT], belgrave: [2023, TOUT], monolithe: [2023, TOUT], bramwell_s: [2025, TOUT], eclair_r2: [2025, TOUT],
     farallon: [2020, TOUT], farallon_a: [2020, TOUT], farallon_hr: [2021, TOUT], farallon_x: [2020, TOUT], farallon_c: [2021, TOUT],
+    crotale1: [1992, ""], crotale2: [1996, ""], crotale3: [2003, "abs"], crotale4: [2008, "abs"], crotale4_piste: [2008, "abs"], crotale5: [2013, TOUT], crotale5_piste: [2016, TOUT], kanade: [2010, TOUT], kanade_piste: [2011, TOUT],
     boxer1_t: [1972, ""], boxer1_s: [1972, ""], boxer1_rs: [1972, ""],
     boxer2_30: [1980, ""], boxer2_32: [1984, ""], boxer2_t: [1978, ""],
     boxer3_c: [1990, "abs"], boxer3_rs: [1991, "abs"], boxer3_t: [1993, "abs"],
@@ -79,6 +80,7 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     brightway: [2019, "abs tc"], milan900: [2020, "abs tc"], fleetway: [2021, "abs tc"], luchs1200: [2021, "abs tc"], mono500: [2021, "abs tc"], alouette350: [2021, "abs tc"], nagare560: [2022, "abs tc"], mammouth: [2023, "abs tc"], libellule_400: [2023, "abs tc"], gypaete: [2017, "abs tc"],
     // Électriques : freinage combiné sans antiblocage sur la suédoise et la petite chinoise.
     klassiker: [2022, ""], shanfeng: [2020, ""], costaud: [2024, "abs"], ovale: [2023, "abs tc"], vidyut: [2025, "abs tc"], castorel: [2025, "abs tc"],
+    cuiniao675r: [2025, "abs tc"], cuiniao675n: [2025, "abs tc"], cuiniao450t: [2024, "abs tc"], kongque450r: [2026, "abs tc"], kongque450rl: [2025, "abs"], kongque800: [2025, "abs tc"],
     r1_cp4: [2015, MOTO], ouragan: [2017, MOTO], panigale_v4: [2018, MOTO], mouflon: [2018, MOTO], sportive: [2019, MOTO], hyper950: [2019, MOTO], aspic: [2019, MOTO], pelerin: [2020, MOTO], grue: [2020, MOTO], loup1290: [2020, MOTO],
     autour: [2021, MOTO], bourdon: [2021, MOTO], gerfaut: [2021, MOTO], circaete: [2021, MOTO], busard: [2021, MOTO], guepard: [2023, MOTO], triple: [2024, MOTO], hayase900: [2025, MOTO],
   }),

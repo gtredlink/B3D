@@ -59,6 +59,8 @@ const distanceObstacle = (o: Obstacle, x: number, z: number): number => {
 const LAT_ENFANT = 0.3, LAT_MIN = -0.8, LAT_MAX = 3.7, MAILLE = 1.5, FACADE = 2.75, FOND_MAX = 5.4, PRES = 28, LOIN = 150, OUBLI = 185;
 const PEAUX = [0xf3d0b2, 0xecc19c, 0xe0ae86, 0xd09a70, 0xb9835a, 0x98643f, 0x7a4c30, 0x553422];
 const CHEVEUX = [0x1c1714, 0x2a1d16, 0x3d2919, 0x5a3b22, 0x7a5230, 0xa67a42, 0xcfa868, 0x8a4426];
+/** Cheveux vraisemblables : noirs à bruns sur une peau foncée. */
+const cheveuxPour = (peau: number) => (PEAUX.indexOf(peau) > 3 ? CHEVEUX.slice(0, 3) : CHEVEUX);
 const GRIS = [0xe4e1db, 0xc3c0ba, 0x97948f];
 const CLAIRS = [0xf6f3ea, 0xf6f3ea, 0xece2cc, 0xb9d6e6, 0xf2c9c4, 0xf4dd9a, 0xbfdcc4, 0xd8cbe6];
 const VIFS = [0xe8604c, 0x1f8fb8, 0xf2b632, 0x2fa58c, 0xe07aa0, 0x3566b0, 0xf08a3c, 0x7fb84e, 0xc63f4e];
@@ -75,10 +77,10 @@ export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age; bai
   const femme = ou(0.5), a = h(), age = o.age ?? (a < 0.17 ? "aine" : "adulte"), enfant = age === "enfant", aine = age === "aine";
   let milieu = o.milieu ?? "ville"; if (milieu === "ville" && !enfant) { const v = h(); if (v < 0.07) milieu = "travail"; else if (v < 0.16 && !aine) milieu = "sport"; else if (v < 0.25) milieu = "plage"; }
   if (enfant && milieu === "travail") milieu = "ville";
-  const clairOuVif = () => de(ou(0.45) ? CLAIRS : ou(0.75) ? VIFS : SOBRES), c = h();
+  let peau = PEAUX[0]; const clairOuVif = () => de(ou(0.45) ? CLAIRS : ou(0.75) ? VIFS : SOBRES), c = h();
   const t: Tenue = {
     femme, age, milieu, taille: enfant ? 1.1 + h() * 0.38 : (femme ? 1.56 + h() * 0.2 : 1.67 + h() * 0.22) - (aine ? 0.05 : 0), carrure: 0.93 + h() * 0.16, ventre: enfant ? h() * 0.15 : h() * h() * (aine ? 0.9 : 0.75),
-    peau: de(PEAUX), cheveux: de(CHEVEUX), barbe: !femme && !enfant && ou(0.28),
+    peau: (peau = de(PEAUX)), cheveux: de(cheveuxPour(peau)), barbe: !femme && !enfant && ou(0.28),
     coiffure: femme ? (c < 0.27 ? "long" : c < 0.46 ? "carre" : c < 0.62 ? "chignon" : c < 0.8 ? "queue" : c < 0.9 ? "boucles" : "court") : c < 0.76 ? "court" : c < 0.86 ? "boucles" : "chauve",
     couvre: "aucun", teinteCouvre: de(PAILLES), lunettes: !enfant && ou(0.27), haut: clairOuVif(), col: 0, rayures: null, manches: ou(0.16) ? "aucune" : "courtes", bretelles: false, ceinture: null, glace: null, dessus: null, dessusManches: true, bande: null,
     jambes: "pantalon", bas: de(ou(0.25) ? JEANS : TOILES), ourlet: 0.78 + h() * 0.47, lisere: 0, pieds: ou(0.45) ? "sandales" : "fermes", chaussures: de([0xf0eee8, 0xe0d2b4, 0x8a5a3a, 0x3d5a80, 0xc65a48, 0x2b2b2e]), semelle: 0xe9e2d2,

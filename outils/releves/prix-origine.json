@@ -1,6 +1,15 @@
 {
  "_": "Prix catalogue de l'époque en France, euros, modèles qui ne sont plus vendus neufs. Relevés ou, faute de source, estimés à 10 % près. Faute de prix public, le tarif d'un concurrent de même type.",
  "voiture": {
+  "crotale1": 79000,
+  "crotale2": 88000,
+  "crotale3": 105000,
+  "crotale4": 115000,
+  "crotale4_piste": 135000,
+  "crotale5": 140000,
+  "crotale5_piste": 155000,
+  "kanade": 375000,
+  "kanade_piste": 450000,
   "gti7_m": 32680,
   "gti7": 34340,
   "gti7_230m": 33740,

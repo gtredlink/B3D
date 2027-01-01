@@ -4,7 +4,7 @@ import { chocs, type InfoImpact } from "../src/chocs.ts";
 import { corpsDistants, encaisser, releverChocs } from "../src/multi/contact.ts";
 import { DRAPEAUX, ecrireEtat, lireEtat, prolonger, TAILLE_ETAT, type EtatVehicule } from "../src/multi/etat.ts";
 import { HorlogeCommune } from "../src/multi/horloge.ts";
-import { clesDe, lireCode, nouveauCode, type Liaison } from "../src/multi/liaison.ts";
+import { clesDe, lireCode, nouveauCode } from "../src/multi/liaison.ts";
 import { PartieMulti, type Presentation, type Reaction } from "../src/multi/partie.ts";
 import { etatDe } from "../src/multi/releve.ts";
 import { corpsDe } from "../src/physique/collisions.ts";
@@ -12,28 +12,10 @@ import { Moto } from "../src/physique/moto.ts";
 import { motoParId } from "../src/motos.ts";
 import { COMMANDES_NEUTRES, type Commandes, type Vehicule } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
+import { Reseau } from "./reseau.ts";
 import { voitureParId } from "../src/voitures.ts";
 
 const SOL = { hauteur: 0, mu: 1, roulement: 0.012 }, lireSol = () => SOL;
-/** Réseau simulé : retard, gigue et pertes ; l'horloge de chaque joueur part d'une heure différente. */
-class Reseau {
-  t = 0; file: { a: number; f: () => void }[] = []; postes = new Map<string, Liaison>(); coupes = new Set<string>();
-  retard: number; gigue: number; pertes: number;
-  constructor(retard: number, gigue = 0.3, pertes = 0.01) { this.retard = retard; this.gigue = gigue; this.pertes = pertes; }
-  private apres(f: () => void) { this.file.push({ a: this.t + this.retard * (1 + Math.random() * this.gigue), f }); }
-  /** Voie sûre : rien ne se perd ni ne se double. */ private der = new Map<string, number>();
-  private enOrdre(voie: string, f: () => void) { const a = Math.max(this.der.get(voie) ?? 0, this.t + this.retard * (1 + Math.random() * this.gigue)); this.der.set(voie, a); this.file.push({ a, f }); }
-  relier(moi: string): Liaison {
-    const l: Liaison = { moi, arrivee() {}, depart() {}, recuRapide() {}, recuFiable() {}, echec() {},
-      rapide: (b, a) => this.vers(moi, a, (q) => { if (Math.random() > this.pertes) this.apres(() => { if (!this.coupes.has(moi) && !this.coupes.has(q.moi)) q.recuRapide(moi, b); }); }),
-      fiable: (o, a) => { const s = JSON.stringify(o); this.vers(moi, a, (q) => this.enOrdre(`${moi}>${q.moi}`, () => { if (!this.coupes.has(moi) && !this.coupes.has(q.moi)) q.recuFiable(moi, JSON.parse(s)); })); },
-      quitter: () => { this.postes.delete(moi); for (const q of this.postes.values()) this.apres(() => q.depart(moi)); } };
-    return l;
-  }
-  private vers(de: string, a: string | undefined, f: (q: Liaison) => void) { for (const [id, q] of this.postes) if (id !== de && (!a || a === id)) f(q); }
-  entrer(l: Liaison) { for (const q of this.postes.values()) { this.apres(() => q.arrivee(l.moi)); this.apres(() => l.arrivee(q.moi)); } this.postes.set(l.moi, l); }
-  avancer(ms: number) { this.t += ms; const l = this.file.filter((q) => q.a <= this.t); this.file = this.file.filter((q) => q.a > this.t); l.sort((x, y) => x.a - y.a).forEach((q) => q.f()); }
-}
 const P = (nom: string, mobile = false): Presentation => ({ nom, genre: "voiture", vehicule: "gti7", couleur: 0xff0000, mobile });
 /** Un joueur entier : sa voiture, sa partie, et la boucle du jeu à `ips` images par seconde. */
 class Poste {
@@ -176,4 +158,9 @@ test("arrivée pendant que le jeton change de main : le nouveau venu finit par r
   const r = new Reseau(10), a = new Poste(r, "aa", true, 0), b = new Poste(r, "bb", false, 3e5); [a, b].forEach((p, i) => p.v.placer(i * 20, 0, 0, lireSol)); jouer(r, [a, b], 2);
   const c = new Poste(r, "cc", false, 9e5); const recu = c.p["l"].recuFiable; let perdu = true; c.p["l"].recuFiable = (id, o) => { if (perdu && (o as { g: string }).g === "salle") return; recu(id, o); }; c.v.placer(40, 0, 0, lireSol);
   jouer(r, [a, b, c], 1); a.p.absenter(true); jouer(r, [a, b, c], 1); perdu = false; assert.equal(c.p.salle, null); jouer(r, [a, b, c], 5); assert.equal(c.p.salle?.monde, "reel-eifel"); assert.equal(c.p.hote, b.p.hote); assert.ok(c.p.horloge.reglee);
+});
+test("exclusion par l'hôte : tous cessent de voir le joueur ; venue d'un autre, la demande est ignorée", () => {
+  const r = new Reseau(8), a = new Poste(r, "a", true, 0), b = new Poste(r, "b", false, 900), c = new Poste(r, "c", false, 400); let sorti = false; jouer(r, [a, b, c], 1.5); (c.p as unknown as { r: Reaction }).r.renvoye = () => { sorti = true; };
+  b.p.renvoyer("c"); r.postes.get("b")!.fiable({ g: "exclu", id: "c" }); jouer(r, [a, b, c], 0.5); assert.ok(a.p.joueurs.has("c") && !sorti, "seul l'hôte peut exclure"); b.p.exclure("zz");
+  a.p.renvoyer("c"); jouer(r, [a, b, c], 0.5); assert.ok(sorti && !a.p.joueurs.has("c") && !b.p.joueurs.has("c")); assert.ok(a.p.joueurs.has("b"));
 });

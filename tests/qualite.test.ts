@@ -52,3 +52,8 @@ test("curseurs accordés : le décor suit ce qu'on veut voir plus loin, et ramè
   assert.deepEqual(accorder({ vehicules: 400 }, M, "portee", suivis), { vehicules: 400, portee: 400 }); assert.deepEqual(accorder({ portee: 80 }, M, "portee", suivis), { portee: 80, vehicules: 80, arbres: 80 });
   assert.deepEqual(accorder({ arbres: 60 }, M, "portee", suivis), { arbres: 60 }); assert.deepEqual(accorder({ ips: 30 }, M, "portee", suivis), { ips: 30 }); assert.deepEqual(accorder({ brume: 400 }, { arbres: Infinity }, "brume", ["arbres"]), { brume: 400 });
 });
+
+test("de Fluide à Ultra, chaque cran montre au moins autant que le précédent", () => {
+  const L = (["fluide", "moyen", "hd", "ultra"] as const).map((q) => MOYENS[q]); for (const k of ["usagers", "passants", "flaneurs", "brume", "arbres", "usagerFin"] as const) for (let i = 1; i < L.length; i++) assert.ok(L[i][k] >= L[i - 1][k], `${k} : ${L.map((m) => m[k]).join(" / ")}`);
+  for (let i = 1; i < L.length; i++) assert.ok(L[i].usagers - L[i - 1].usagers >= 8, "la circulation s'étoffe à chaque cran");
+});

@@ -122,7 +122,7 @@ test("concessions : hors des routes, bâtiments, stations, garages, relais et li
 
 test("occasion : un modèle de la maison, moins chère que le neuf, jamais rentable à la revente", () => {
   let vues = 0; const fatiguees: number[] = [], soignees: number[] = [], moy = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
-  for (const c of grand.d.concessions!) for (let k = 0; k < 12; k++) {
+  for (const c of grand.d.concessions!) for (let k = 0; k < 48; k++) { // assez de tirages pour que l'écart ne dépende pas du catalogue du jour
     const l = c.genre === "moto" ? MOTOS : VOITURES, o = occasionDe(c, l, prixVehicule, k * 30 * 60_000); if (!o) continue; vues++;
     const f = l.find((q) => q.id === o.id)!; assert.ok(c.marques.includes(f.marque!)); // Même remise en état à neuf, elle ne se revend pas plus cher qu'achetée.
     const remis = { ...carnetNeuf(), km: o.carnet.km, plafond: o.carnet.plafond }; assert.ok(o.prix > prixVehicule(f) * COTE * decote(remis), `${f.nom} : la casser rapporterait`); assert.ok(o.prix < prixVehicule(f) && o.prix > prixReprise(prixVehicule(f)) * decote(remis), `${f.nom} : ${o.prix}`);

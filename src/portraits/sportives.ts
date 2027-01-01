@@ -602,10 +602,10 @@ export const SPORTIVES: Record<string, Portrait> = {
   heritage: { archesPleines: true,
     pli: 0.006,
     ailes: [0.034, 0.11],
-    torpilles: { crete: [[0, 0.48], [0.08, 0.545], [0.17, 0.63, 0.06], [0.30, 0.79, 0.09], [0.45, 0.875, 0.12], [0.75, 0.925, 0.25], [1.10, 0.955, 0.3], [1.55, 0.955]], ecart: [[0, 0.57], [0.6, 0.585, 0.3], [1.55, 0.66]], pied: 0.165, retombee: 0.10 },
+    torpilles: { crete: [[0, 0.46], [0.10, 0.535], [0.245, 0.600, 0.05], [0.355, 0.768, 0.08], [0.47, 0.826, 0.12], [0.76, 0.868, 0.25], [1.11, 0.892, 0.3], [1.56, 0.910]], ecart: [[0, 0.575], [0.6, 0.585, 0.3], [1.56, 0.645]], pied: 0.15, retombee: 0.09 },
     // Restauration à l'ancienne : phares ronds couchés dans le bout des ailes, pare-chocs fins, clignotants dessous, joncs chromés, poupe fuyante, deux sorties au centre.
-    profil: [[0, 0.500], [0.04, 0.580, 0.03], [0.15, 0.655, 0.08], [0.55, 0.722, 0.25], [1.05, 0.800, 0.3], [1.476, 0.905, 0.04], [1.947, 1.232, 0.10], [2.28, 1.280, 0.30], [2.60, 1.266, 0.35], [2.90, 1.205, 0.35], [3.15, 1.106, 0.30], [3.36, 1.002, 0.25], [3.60, 0.888, 0.25], [3.83, 0.785, 0.2], [4.02, 0.694, 0.12], [4.14, 0.625, 0.05], [4.21, 0.560, 0.03], [4.25, 0.480]],
-    ceinture: [[0, 0.50], [0.10, 0.572, 0.05], [0.285, 0.632, 0.04], [0.350, 0.765, 0.03], [0.42, 0.815, 0.08], [0.75, 0.848, 0.3], [1.18, 0.864, 0.3], [1.75, 0.862, 0.3], [2.40, 0.860, 0.3], [2.95, 0.866, 0.3], [3.35, 0.862, 0.25], [3.65, 0.808, 0.25], [3.95, 0.700, 0.2], [4.14, 0.605, 0.05], [4.25, 0.47]],
+    profil: [[0, 0.480], [0.03, 0.560, 0.03], [0.15, 0.625, 0.07], [0.46, 0.695, 0.15], [0.81, 0.774, 0.25], [1.16, 0.840, 0.3], [1.476, 0.905, 0.04], [1.947, 1.232, 0.10], [2.28, 1.280, 0.30], [2.60, 1.266, 0.35], [2.90, 1.205, 0.35], [3.15, 1.106, 0.30], [3.36, 1.002, 0.25], [3.60, 0.888, 0.25], [3.83, 0.785, 0.2], [4.02, 0.694, 0.12], [4.14, 0.625, 0.05], [4.21, 0.560, 0.03], [4.25, 0.480]],
+    ceinture: [[0, 0.48], [0.13, 0.555, 0.05], [0.295, 0.612, 0.04], [0.365, 0.712, 0.03], [0.47, 0.785, 0.08], [0.79, 0.835, 0.3], [1.18, 0.864, 0.3], [1.75, 0.862, 0.3], [2.40, 0.860, 0.3], [2.95, 0.866, 0.3], [3.35, 0.862, 0.25], [3.65, 0.808, 0.25], [3.95, 0.700, 0.2], [4.14, 0.605, 0.05], [4.25, 0.47]],
     vitres: [[1.720, 0.880], [2.010, 1.168], [2.14, 1.200], [2.45, 1.200], [2.72, 1.172], [2.92, 1.112], [3.09, 1.022], [3.205, 0.935], [3.20, 0.898], [3.12, 0.878]],
     montants: [[2.625, 2.735, 0.024], [1.965, 2.075, 0.008]], porte: 2.62, jonc: CHROME, cintre: [0.25, 0.08],
     lunette: { dessus: [[-0.1, 1.31], [0.44, 1.28], [0.52, 0.86], [0.44, 0.77], [-0.1, 0.74]] },
@@ -613,11 +613,11 @@ export const SPORTIVES: Record<string, Portrait> = {
       const { zone, trait, flanc, cr } = o, caisse = o.ca.couleur;
       // Barrette sous les phares : veilleuse blanche, clignotant orange qui tourne sur l'aile.
       const bas: Pt[] = rect(-0.1, 0.46, 0.4, 0.7);
-      zone(-1, { face: [[0.355, 0.478], [1.1, 0.478], [1.1, 0.592], [0.355, 0.592]], cote: bas }, M.CHROME, 0xb7bdc5);
-      zone(-1, { face: [[0.368, 0.490], [0.522, 0.490], [0.522, 0.580], [0.368, 0.580]], cote: bas }, M.PHARE, 0xe4ecf6);
-      zone(-1, { face: [[0.534, 0.490], [1.1, 0.490], [1.1, 0.580], [0.534, 0.580]], cote: bas }, M.CLIGNO, 0xe8780e);
+      zone(-1, { face: [[0.375, 0.474], [1.1, 0.474], [1.1, 0.558], [0.375, 0.558]], cote: bas }, M.CHROME, 0xb7bdc5);
+      zone(-1, { face: [[0.386, 0.483], [0.530, 0.483], [0.530, 0.549], [0.386, 0.549]], cote: bas }, M.PHARE, 0xe4ecf6);
+      zone(-1, { face: [[0.540, 0.483], [1.1, 0.483], [1.1, 0.549], [0.540, 0.549]], cote: bas }, M.CLIGNO, 0xe8780e);
       // Strie du verre.
-      for (const x of [0.445]) zone(-1, { face: rect(x, x + 0.006, 0.492, 0.578), cote: bas }, M.CHROME, 0xa9b4c2);
+      for (const x of [0.455]) zone(-1, { face: rect(x, x + 0.006, 0.485, 0.547), cote: bas }, M.CHROME, 0xa9b4c2);
       // Nez peint d'une barrette à l'autre, joint de capot, pare-chocs à filet noir dessous.
       trait(-1, [[-0.1, 0.448], [1.1, 0.448]], 0.008, M.PLASTIQUE, sombre(caisse, 0.45), rect(-0.1, 0.58, 0.3, 0.6));
       // Prise fine sous le pare-chocs, antibrouillards, lèvre noire.
@@ -626,10 +626,10 @@ export const SPORTIVES: Record<string, Portrait> = {
       zone(-1, { cote: [[-0.1, 0.02], [0.56, 0.02], [0.56, 0.150], [-0.1, 0.165]] }, M.PLASTIQUE, NOIR);
       cr.plaque(-1, 0.345, 0.26, 0.050, P.PC_AV);
       // Phares ronds taillés dans la pointe des ailes : vus de face un cercle, de profil la ligne même de l'aile. Cerclage, verre clair, réflecteur, lentille.
-      const lit: Pt[] = rect(-0.1, 0.42, 0.5, 0.95), verre = (r: number, mat: number, coul: number, dx = 0, dy = 0) => zone(-1, { face: cercle(0.590 + dx, 0.700 + dy, r, 22), cote: lit }, mat, coul);
-      verre(0.112, M.CHROME, CHROME); verre(0.099, M.LAQUE, 0x2a3038); verre(0.094, M.PHARE, 0xc3d0de); verre(0.060, M.CHROME, 0x68737f); verre(0.053, M.PHARE, 0x7f9fbe); verre(0.026, M.PHARE, 0xf4f8ff, 0.004, 0.006);
+      const lit: Pt[] = rect(-0.1, 0.42, 0.5, 0.95), verre = (r: number, mat: number, coul: number, dx = 0, dy = 0) => zone(-1, { face: cercle(0.575 + dx, 0.692 + dy, r, 24), cote: lit }, mat, coul);
+      verre(0.100, M.CHROME, CHROME); verre(0.088, M.LAQUE, 0x2a3038); verre(0.084, M.PHARE, 0xc3d0de); verre(0.054, M.CHROME, 0x68737f); verre(0.047, M.PHARE, 0x7f9fbe); verre(0.023, M.PHARE, 0xf4f8ff, 0.004, 0.006);
       // Capot : joints du phare au coin du pare-brise, bouchon de réservoir noir au milieu, grille au pied du pare-brise.
-      zone(-1, { dessus: [[0.376, 0.14], [0.383, 0.14], [0.462, 1.44], [0.454, 1.44]] }, M.PLASTIQUE, NOIR);
+      zone(-1, { dessus: [[0.335, 0.14], [0.341, 0.14], [0.446, 1.41], [0.440, 1.41]] }, M.PLASTIQUE, NOIR);
       const bouchon = (r: number) => Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return [Math.cos(a) * r, 0.95 + Math.sin(a) * r] as Pt; });
       zone(-1, { dessus: bouchon(0.078) }, M.CHROME, 0xd3d8de); zone(-1, { dessus: bouchon(0.060) }, M.PLASTIQUE, 0x050506);
       zone(-1, { dessus: [[-0.1, 1.29], [0.30, 1.29], [0.30, 1.37], [-0.1, 1.37]] }, M.PLASTIQUE, NOIR);

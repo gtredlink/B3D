@@ -5,15 +5,16 @@
 import { DRAPEAUX, ecrireEtat, lireEtat, type EtatVehicule } from "./etat.ts";
 import { HorlogeCommune } from "./horloge.ts";
 import { VehiculeDistant } from "./distant.ts";
+import { COUPS_MAX, PILOTES_MAX, type ChocPilote, type Coup } from "./convoi.ts";
 import type { Liaison } from "./liaison.ts";
 import type { Corps } from "../physique/collisions.ts";
 
-export const JOUEURS_MAX = 6;
+export const JOUEURS_MAX = 10;
 /** Sans nouvelle de l'hôte (ms), un autre prend le jeton ; sans nouvelle d'un joueur, il est retiré. */
 export const RELEVE = 1000, RETRAIT = 60_000;
 export interface Presentation { nom: string; genre: "voiture" | "moto"; vehicule: string; couleur: number; mobile: boolean }
 /** Réglages communs, fixés par l'hôte. */
-export interface Salle { monde: string; /** Heure du jeu à l'instant `t` commun (ms), et heures écoulées par seconde. */ heure: number; t: number; cadence: number; pluie: boolean }
+export interface Salle { monde: string; /** Heure du jeu à l'instant `t` commun (ms), et heures écoulées par seconde. */ heure: number; t: number; cadence: number; pluie: boolean; /** Circulation commune et caractère des pilotes : clés des réglages du menu, « aucune » par défaut. */ pilotes?: string; conduite?: string }
 export interface Mobile { x: number; z: number; cap: number; vx: number; vz: number; w: number }
 /** Un choc tel qu'il a eu lieu : point, normale vers celui qui l'encaisse, vitesse, et les deux véhicules juste avant. Chaque jeu en calcule l'effet lui-même. */
 export interface ChocRecu { px: number; pz: number; nx: number; nz: number; vn: number; /** Instant commun du choc (ms). */ t: number; /** Celui qui annonce. */ lui: Mobile; /** Celui qui reçoit, vu par l'autre. */ moi: Mobile }
@@ -28,8 +29,12 @@ export interface Reaction {
   change(quoi: "arrivee" | "depart" | "hote" | "vehicule" | "tour" | "echec" | "coupure" | "retour", j: Joueur | null): void;
   choc(j: Joueur, c: ChocRecu): void;
   bosse(j: Joueur, b: Bosse): void; repare(j: Joueur): void; casse(c: Casse): void;
+  /** L'hôte nous a sortis de la partie. */ renvoye?(): void;
+  /** Circulation reçue de l'hôte, et choc d'un joueur avec l'un des pilotes. */ convoi?(b: ArrayBuffer): void; chocPilote?(j: Joueur, c: ChocPilote): void;
+  /** Tôle des pilotes : une bosse de plus, la liste entière venue de l'hôte, ou quelqu'un qui la demande. */ tolePilote?(j: Joueur, k: number, c: Coup): void; tolesPilotes?(l: Coup[][]): void; donnerToles?(id: string): void;
 }
 
+const cle = (v: unknown) => (typeof v === "string" && /^[a-z]{1,16}$/i.test(v) ? v : undefined);
 const nb = (v: unknown, m: number, d = 0) => (typeof v === "number" && Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : d);
 const objet = (o: unknown): Record<string, unknown> | null => (typeof o === "object" && o !== null && !Array.isArray(o) ? (o as Record<string, unknown>) : null);
 /** Nom affiché : lettres, chiffres et espaces, quinze signes au plus. */
@@ -38,14 +43,17 @@ function lirePresentation(o: unknown): Presentation | null {
   const p = objet(o); if (!p || typeof p.vehicule !== "string" || !/^[a-z0-9_]{1,40}$/i.test(p.vehicule)) return null;
   return { nom: lireNom(p.nom), genre: p.genre === "moto" ? "moto" : "voiture", vehicule: p.vehicule, couleur: Math.round(Math.abs(nb(p.couleur, 0xffffff))), mobile: p.mobile === true };
 }
-function lireSalle(o: unknown): Salle | null { const s = objet(o); return s && typeof s.monde === "string" && /^reel-[a-z]{1,20}$/.test(s.monde) ? { monde: s.monde, heure: Math.abs(nb(s.heure, 24)), t: nb(s.t, 1e13), cadence: Math.abs(nb(s.cadence, 0.1)), pluie: s.pluie === true } : null; }
+function lireSalle(o: unknown): Salle | null { const s = objet(o); return s && typeof s.monde === "string" && /^reel-[a-z]{1,20}$/.test(s.monde) ? { monde: s.monde, heure: Math.abs(nb(s.heure, 24)), t: nb(s.t, 1e13), cadence: Math.abs(nb(s.cadence, 0.1)), pluie: s.pluie === true, pilotes: cle(s.pilotes), conduite: cle(s.conduite) } : null; }
 const lireMobile = (o: unknown): Mobile => { const m = objet(o) ?? {}; return { x: nb(m.x, 3e4), z: nb(m.z, 3e4), cap: nb(m.cap, 1e4), vx: nb(m.vx, 150), vz: nb(m.vz, 150), w: nb(m.w, 40) }; };
 const lireBosse = (o: unknown): Bosse | null => { const b = objet(o); return b ? { x: nb(b.x, 8), z: nb(b.z, 12), nx: nb(b.nx, 1), nz: nb(b.nz, 1), force: Math.abs(nb(b.force, 3)), vn: Math.abs(nb(b.vn, 90)) } : null; };
+const lireCoup = (o: unknown): Coup | null => { const b = objet(o); return b ? { x: nb(b.x, 8), z: nb(b.z, 12), nx: nb(b.nx, 1), nz: nb(b.nz, 1), vn: Math.abs(nb(b.vn, 90)) } : null; };
 const lireBosses = (o: unknown): Bosse[] => (Array.isArray(o) ? o.slice(-40).map(lireBosse).filter((b) => b !== null) : []);
 const lireCasse = (o: unknown): Casse | null => { const c = objet(o); return c && typeof c.x === "number" ? { x: nb(c.x, 3e4), z: nb(c.z, 3e4), vx: nb(c.vx, 120), vz: nb(c.vz, 120), vitesse: Math.abs(nb(c.vitesse, 120)) } : null; };
-const PING = 2, PONG = 3;
+const PING = 2, PONG = 3, CONVOI = 4;
+/** Au-delà de cinq, chacun écrit deux fois moins souvent : la prolongation tient largement ces 30 ms. */
+const NOMBREUX = 5, ESPACE = 28;
 /** Débit admis d'un joueur : réserve, puis regain par seconde. Un gros accident en demande une trentaine d'un coup. */
-const JETONS = 150, REGAIN = 40, LOURDS = 5, REGAIN_LOURD = 0.5, COUTEUX = new Set(["moi", "salle", "tole", "tole?", "repare", "salle?"]);
+const JETONS = 150, REGAIN = 40, LOURDS = 5, REGAIN_LOURD = 0.5, COUTEUX = new Set(["moi", "salle", "tole", "tole?", "repare", "salle?", "toles", "toles?"]);
 /** Saut admis du numéro de jeton : au-delà, ce n'est pas une relève, c'est quelqu'un qui veut le garder pour toujours. */
 const SAUT_JETON = 5, JETON_MAX = 1e6, /* onze heures d'abus pour y arriver, et loin du plafond */ JETON_ENTREE = 1e5, CASSES_MAX = 400;
 
@@ -54,7 +62,7 @@ export class PartieMulti {
   hote: string | null; numero = 0; salle: Salle | null = null;
   private l: Liaison; private r: Reaction; private moi: Presentation; private locale: () => number;
   private casses: Casse[] = []; private bosses: Bosse[] = []; private meilleur = 0; private tours = 0; private dernier = 0;
-  private exclus = new Set<string>(); /** Partis d'eux-mêmes : muets jusqu'à une nouvelle liaison, sinon un aller-retour leur rendrait du débit. */ private partis = new Set<string>(); private pings: number[] = []; private etat: EtatVehicule | null = null; private absent = false; private dernierPing = -1e9; private rappel = -1e9; private dernierLent = -1e9; private dernierTic = Infinity; private vuHote: number; private finie = false;
+  private exclus = new Set<string>(); /** Partis d'eux-mêmes : muets jusqu'à une nouvelle liaison, sinon un aller-retour leur rendrait du débit. */ private partis = new Set<string>(); private pings: number[] = []; private etat: EtatVehicule | null = null; private absent = false; private dernierPing = -1e9; private rappel = -1e9; private dernierLent = -1e9; private dernierEnvoi = -1e9; private dernierTic = Infinity; private vuHote: number; private finie = false;
   constructor(l: Liaison, moi: Presentation, r: Reaction, salle: Salle | null, locale: () => number = () => performance.now()) {
     this.l = l; this.r = r; this.moi = moi; this.locale = locale; this.horloge = new HorlogeCommune(locale); this.salle = salle; this.hote = salle ? l.moi : null; this.numero = salle ? 1 : 0; this.vuHote = locale();
     if (salle) this.horloge.devenirReference();
@@ -81,7 +89,9 @@ export class PartieMulti {
     if (this.joueurs.has(id) || this.joueurs.size < JOUEURS_MAX - 1) return true;
     const c = [...this.joueurs.values()].filter((j) => j.coupe).sort((a, b) => a.vu - b.vu)[0]; if (!c) return false; this.partir(c.id); return true;
   }
-  /** Ne plus voir ni entendre quelqu'un. Chacun décide pour soi : personne ne peut chasser un joueur de chez les autres. */
+  /** L'hôte renvoie quelqu'un : tous cessent de l'entendre, et son jeu quitte la partie. */
+  renvoyer(id: string) { if (!this.estHote || !this.joueurs.has(id)) return; this.l.fiable({ g: "exclu", id }); this.exclure(id); }
+  /** Ne plus voir ni entendre quelqu'un, chez soi seulement. */
   exclure(id: string) { this.exclus.add(id); this.partir(id); }
   private partir(id: string) {
     const j = this.joueurs.get(id); if (!j) return; this.joueurs.delete(id);
@@ -132,9 +142,17 @@ export class PartieMulti {
       const n = nb(m.n, 1e12), h = m.h; if (n < this.numero || n > Math.min(JETON_MAX, this.numero + SAUT_JETON) || !this.ids.includes(h) || (n === this.numero && this.hote !== null && h >= this.hote)) return;
       if (j.lourds < 1) return; j.lourds--; // le rappel suivant le redira
       this.numero = n; this.prendre(h);
+    } else if (m.g === "exclu" && typeof m.id === "string") {
+      if (id !== this.hote) return; if (m.id === this.l.moi) this.r.renvoye?.(); else if (this.joueurs.has(m.id)) this.exclure(m.id);
     } else if (m.g === "choc" && j.distant) {
       const c: ChocRecu = { lui: lireMobile(m.lui), moi: lireMobile(m.moi), px: nb(m.px, 3e4), pz: nb(m.pz, 3e4), nx: nb(m.nx, 1), nz: nb(m.nz, 1), vn: Math.abs(nb(m.vn, 90)), t: nb(m.t, 1e13) };
       if (this.plausible(j, c) && j.distant.annoncer(this.horloge.maintenant())) this.r.choc(j, c);
+    } else if (m.g === "chocp" && j.distant) {
+      const c: ChocPilote = { k: Math.floor(Math.abs(nb(m.k, 100, 100))), lui: lireMobile(m.lui), moi: lireMobile(m.moi), px: nb(m.px, 3e4), pz: nb(m.pz, 3e4), nx: nb(m.nx, 1), nz: nb(m.nz, 1), vn: Math.abs(nb(m.vn, 90)), t: nb(m.t, 1e13) };
+      const l = j.distant.etat, n = Math.hypot(c.nx, c.nz), loin = (a: Mobile) => Math.hypot(a.x - c.px, a.z - c.pz); if (l && n > 0.9 && n < 1.1 && loin(c.moi) < 7 && loin(c.lui) < 7 && Math.hypot(c.lui.x - l.x, c.lui.z - l.z) < 15 + Math.hypot(l.vx, l.vz) && c.vn <= Math.hypot(c.lui.vx - c.moi.vx, c.lui.vz - c.moi.vz) + (Math.abs(c.lui.w) + Math.abs(c.moi.w)) * 4 + 3) this.r.chocPilote?.(j, c);
+    } else if (m.g === "tolep") { const c = lireCoup(m.c), k = Math.floor(Math.abs(nb(m.k, PILOTES_MAX - 1))); if (c) this.r.tolePilote?.(j, k, c);
+    } else if (m.g === "toles?") { if (this.estHote) this.r.donnerToles?.(id);
+    } else if (m.g === "toles") { if (id === this.hote && Array.isArray(m.l)) this.r.tolesPilotes?.(m.l.slice(0, PILOTES_MAX).map((q) => (Array.isArray(q) ? q.slice(-COUPS_MAX).map(lireCoup).filter((c) => c !== null) : [])));
     } else if (m.g === "lent") {
       const f = objet(m.f); if (!f) return; const u = (v: unknown) => Math.min(1, Math.abs(nb(v, 1))); j.fiche = { pneus: u(f.pneus), energie: u(f.energie), degats: u(f.degats), bosses: Math.abs(nb(f.bosses, 40)) };
       // Carrosserie différente de la sienne depuis deux relevés : on lui redemande la liste entière.
@@ -155,6 +173,7 @@ export class PartieMulti {
     const j = this.joueurs.get(id); if (!j || this.finie || b.byteLength < 1) return; const d = new DataView(b), g = d.getUint8(0);
     if (g === PING && b.byteLength === 9) { const r = new ArrayBuffer(17), w = new DataView(r); w.setUint8(0, PONG); w.setFloat64(1, d.getFloat64(1, true), true); w.setFloat64(9, this.horloge.maintenant(), true); this.l.rapide(r, id); return; }
     if (g === PONG && b.byteLength === 17) { const envoi = d.getFloat64(1, true), k = this.pings.indexOf(envoi); if (id === this.hote && k >= 0) { this.pings.splice(k, 1); this.vuHote = this.locale(); this.horloge.repondre(envoi, d.getFloat64(9, true)); } return; }
+    if (g === CONVOI) { if (id === this.hote && this.horloge.reglee) this.r.convoi?.(b); return; }
     const e = lireEtat(b); if (!e || !j.distant || !this.horloge.reglee) return; const t = this.horloge.maintenant();
     if (e.t > t + 500 || e.t < t - 5000) return; // horloge pas encore calée chez l'un des deux
     j.vu = this.locale(); if (id === this.hote && !(e.drapeaux & DRAPEAUX.absent)) this.vuHote = j.vu; j.distant.recevoir(e, t);
@@ -165,7 +184,7 @@ export class PartieMulti {
     if (this.finie) return; if (etat) this.etat = etat; const t = this.locale(), trou = t - this.dernierTic; this.dernierTic = t;
     // Notre propre jeu s'est figé (chargement, onglet caché) : ce silence-là n'est pas celui de l'hôte.
     if (trou > 250) this.vuHote += trou;
-    if (etat && this.horloge.reglee) this.l.rapide(ecrireEtat(this.absent ? { ...etat, drapeaux: etat.drapeaux | DRAPEAUX.absent } : etat));
+    if (etat && this.horloge.reglee && (this.joueurs.size < NOMBREUX || t - this.dernierEnvoi >= ESPACE) && (this.dernierEnvoi = t) !== null) this.l.rapide(ecrireEtat(this.absent ? { ...etat, drapeaux: etat.drapeaux | DRAPEAUX.absent } : etat));
     if (lent && t - this.dernierLent > 1000) { this.dernierLent = t; this.l.fiable({ g: "lent", f: { ...lent, bosses: this.bosses.length } }); }
     if (t - this.dernierPing > 700) this.sonder(); // d'ordinaire, `sonder` est appelé plus souvent, hors de l'image
     // Entré pendant que le jeton changeait de main : personne ne nous a donné la salle, on la redemande.
@@ -192,6 +211,12 @@ export class PartieMulti {
   presenter(p: Presentation) { this.moi = p; this.bosses = []; this.l.fiable({ g: "moi", p, bosses: [], meilleur: this.meilleur, dernier: this.dernier, tours: this.tours }); }
   reglerSalle(s: Salle) { if (this.salle?.monde !== s.monde) this.casses = []; this.salle = s; if (this.estHote) this.l.fiable({ g: "salle", n: this.numero, s, casses: [] }); }
   annoncerChoc(j: Joueur, c: ChocRecu) { this.l.fiable({ g: "choc", ...c }, j.id); }
+  /** L'hôte en refait le calcul : la poussée qu'il garde vaut pour tous. */
+  annoncerChocPilote(c: ChocPilote) { this.l.fiable({ g: "chocp", ...c }); }
+  annoncerTole(k: number, c: Coup) { this.l.fiable({ g: "tolep", k, c }); }
+  demanderToles() { if (this.hote && !this.estHote) this.l.fiable({ g: "toles?" }, this.hote); }
+  donnerToles(l: Coup[][], id: string) { if (this.estHote) this.l.fiable({ g: "toles", l }, id); }
+  envoyerConvoi(b: ArrayBuffer) { if (this.estHote && !this.finie && this.horloge.reglee) this.l.rapide(b); }
   annoncerBosse(b: Bosse) { this.bosses.push(b); if (this.bosses.length > 40) this.bosses.shift(); this.l.fiable({ g: "bosse", b }); }
   annoncerReparation() { if (!this.bosses.length) return; this.bosses = []; this.l.fiable({ g: "repare" }); }
   /** Tout ce qui est à terre, à recoucher sur une carte qui vient d'arriver. */

@@ -17,6 +17,8 @@ export interface Chantier {
   ici: TronconRoute[];
   noeuds: NoeudMonde[]; stations: Station[]; garages: Garage[]; relais: PointRelais[]; lieux: LieuTaxi[]; batiments: BatimentMonde[];
   arbres: { x: number; z: number; e: number }[];
+  /** Petites routes tracées d'avance mais pas encore construites : leurs points, à laisser libres. */
+  promises?: readonly { x: number; z: number; demi: number }[];
   /** Points déjà pris par une aire ou une bretelle, par route. */
   occupe: Map<string, Uint8Array>;
   rueUrbaine: (id: string) => boolean;
@@ -98,7 +100,7 @@ export function outiller(c: Chantier) {
     // Tout ce qui existe déjà, en disques à éviter rangés par case : aucun ne porte à plus d'une maille.
     const poser = (l: readonly { x: number; z: number }[], rayon: (i: number) => number) => l.forEach((q, i) => { const k = cm(q.x, q.z), e = { x: q.x, z: q.z, r: Math.min(MAILLE, g.rayon + rayon(i)) }, t = pris.get(k); if (t) t.push(e); else pris.set(k, [e]); });
     poser(c.lieux, () => RECULS.lieu); poser(c.stations, () => RECULS.service); poser(c.relais, () => RECULS.service); poser(c.garages, () => RECULS.garage);
-    poser(c.batiments, (i) => 6 + Math.hypot(c.batiments[i].largeur, c.batiments[i].profondeur) / 2); poser(noeuds, (i) => (noeuds[i].rayon ?? RAYON_NOEUD) + 4);
+    poser(c.batiments, (i) => 6 + Math.hypot(c.batiments[i].largeur, c.batiments[i].profondeur) / 2); poser(noeuds, (i) => (noeuds[i].rayon ?? RAYON_NOEUD) + 4); poser(c.promises ?? [], (i) => 8 + c.promises![i].demi);
     const gene = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const t = pris.get(cm(x + a * MAILLE, z + b * MAILLE)); if (t) for (const e of t) if ((e.x - x) ** 2 + (e.z - z) ** 2 < e.r * e.r) return true; } return false; };
     for (const r of desservies) {
       const pts = r.points, n = pts.length, total = longueur(r), pasR = total / (n - 1), demi = Math.ceil((g.plat / 2 + g.biseau) / pasR), occ = occupe.get(r.id);

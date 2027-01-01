@@ -2,6 +2,21 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.73 (1 janvier 2027)
+
+- **Multijoueur (bêta) : la circulation arrive.** Les mêmes pilotes au même endroit et avec les mêmes dégâts chez tous, y compris pour qui rejoint en cours de route ; si l'hôte part, un autre joueur les reprend sans coupure. Jusqu'à dix joueurs.
+- **Menu Session** : sur circuit, à la place du bouton Tour, un menu en haut de l'écran pendant que le jeu continue. Véhicule, stands, tour à recommencer, joueurs et temps, code de la partie ; l'hôte y règle circuit, circulation, heure et météo, et peut exclure un joueur.
+- **Invitation** : un nom, un bouton, et on roule. On ne repasse plus par le menu principal, et un menu ouvert n'arrête plus la partie des autres.
+- **Nouveau circuit, le Circuit de la Rouvraie** : 6,6 km de routes de forêt des années 1950, une longue descente rapide, une épingle au fond du vallon et cent mètres à remonter.
+- **Routes** : virages bien ronds partout, chaussée, accotements, marquages et glissières compris.
+- **Circuits** : essence, recharge et atelier sont réunis sur le parking de chaque circuit.
+- **Circulation** : plus de véhicules autour de vous, et un nombre qui grandit vraiment de Fluide à Ultra (20, 36, 50, 60).
+- **Nouvelles voitures** : Crotale de la première à la cinquième génération, gros V10 américain, avec deux versions de piste ; Kanadé V10, qui monte à 9 000 tr/min, et sa version Circuit.
+- **Nouvelles motos** : Cuiniao Flèche 675, Fronde 675 et Sentier 450 ; Kongque Quatre 450, Rallye 450 et Steppe 800.
+- **Héritage 4.0** : ailes et phares avant redessinés, plus nets vus du volant.
+- **Passants, conducteurs et passagers** : carrures, visages et vêtements plus variés, parfois un passager à côté du conducteur, pour un peu moins de calcul qu'avant.
+- **Concessions** : aucune ne se pose plus sur le passage d'une petite route.
+
 ## 0.1.72 (31 décembre 2026)
 
 - **Pfalzer Boxer** : huit générations, une carte chacune, de la 2.4 de 1972 aux biturbos d'aujourd'hui. Trente-deux nouvelles versions : route, Turbo, Allégée, Club et Club Turbo, avec leurs phares, boucliers, queues de canard ou de baleine et ailerons. La Piste 4.0 et la Biturbo hybride rejoignent la huitième, inchangées. Les moteurs refroidis par air ont un grain plus mécanique.

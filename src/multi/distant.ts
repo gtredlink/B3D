@@ -17,7 +17,8 @@ export class VehiculeDistant {
   /** Poussées calculées ici, chacune en attendant que le propriétaire l'ait vécue de son côté. */
   private elans: { t0: number; dvx: number; dvz: number; dw: number }[] = [];
   private avant = { x: 0, z: 0, vx: 0, vz: 0, w: 0 }; private dernierChoc = -1e9; private sourdJusqua = -1e9; private instant = NaN;
-  constructor(gabarit: Pick<Corps, "m" | "I" | "dl" | "dL" | "coin">) { this.corps = { x: 0, y: 0, z: 0, cap: 0, vx: 0, vz: 0, w: 0, ...gabarit }; }
+  /** `corps` : objet déjà connu du jeu, à tenir à jour sur place (un usager de la circulation). */
+  constructor(gabarit: Pick<Corps, "m" | "I" | "dl" | "dL" | "coin">, corps?: Corps & { y: number }) { this.corps = corps ?? { x: 0, y: 0, z: 0, cap: 0, vx: 0, vz: 0, w: 0, ...gabarit }; if (corps) this.avant = { x: corps.x, z: corps.z, vx: corps.vx, vz: corps.vz, w: corps.w }; }
 
   /** Dernière nouvelle, en secondes ; infini si on n'en a jamais eu. */
   silence(t: number) { return this.etat ? (t - this.etat.t) / 1000 : Infinity; }
@@ -28,13 +29,17 @@ export class VehiculeDistant {
     for (const e of this.elans) { const d = Math.max(0, (t - e.t0) / 1000); p.x += e.dvx * d; p.z += e.dvz * d; p.cap += e.dw * d; p.vx += e.dvx; p.vz += e.dvz; p.w += e.dw; }
     return p;
   }
-  recevoir(e: EtatVehicule, t: number) {
+  /** Le propriétaire a vécu nos chocs, ou l'un d'eux attend encore sa réponse. */
+  vecu() { this.elans = []; }
+  get pousse() { return this.elans.length > 0; }
+  /** `attente` (ms) : combien de temps une poussée calculée ici se garde quand le propriétaire ne l'apprend que par nous. */
+  recevoir(e: EtatVehicule, t: number, attente = 4) {
     if (this.etat && e.t <= this.etat.t) return; // arrivé dans le désordre
     this.retard += (Math.max(0, t - e.t) - this.retard) * (this.etat ? 0.05 : 1);
     const connu = this.etat !== null, p0 = connu ? this.pose(t) : null;
     this.etat = e;
     // Le propriétaire a eu le temps de vivre le choc : son état contient sa propre version.
-    if (this.elans.length) this.elans = this.elans.filter((q) => e.t <= q.t0 + 4);
+    if (this.elans.length) this.elans = this.elans.filter((q) => e.t <= q.t0 + attente);
     if (!p0) return;
     const p = this.pose(t); this.ex += p0.x - p.x; this.ez += p0.z - p.z; this.ey += p0.y - p.y; this.ec += tourner(p0.cap - p.cap);
     if (Math.hypot(this.ex, this.ez) > SAUT) this.ex = this.ez = this.ey = this.ec = 0;

@@ -45,6 +45,7 @@ export const EQUIPEMENT: { voiture: Record<string, Equipement>; moto: Record<str
     zephyr_r: adaptatif(2022, { voie: "centrage" }), alcyon: adaptatif(2022), muscle_v8: adaptatif(2018, { coupure: 20, voie: "bord" }), versant: adaptatif(2018, { voie: "bord" }), puce: adaptatif(2020, { voie: "centrage" }), colosse: adaptatif(2022, { voie: "bord" }), kazoku: adaptatif(2015, { min: 40, coupure: 35 }),
     berline_l6: complet(2019, { voie: "centrage" }), m4: complet(2021, { voie: "centrage" }), kitsune: complet(2022), "4x4": complet(2018), altair: complet(2021, { voie: "centrage" }), avant_rs: complet(2019, { voie: "centrage" }),
     quadri: complet(2020, { voie: "centrage" }), endurance: complet(2020, { voie: "bord" }), urus: complet(2018, { voie: "centrage" }), ambassade: complet(2016, { voie: "centrage" }),
+    crotale5: simple(2013), crotale5_piste: simple(2016), kanade: simple(2010), kanade_piste: simple(2011),
     boxer5_c: simple(1998), boxer5_t: simple(2001),
     boxer6_c: simple(2005), boxer6_s: simple(2005), boxer6_sa: simple(2009), boxer6_t: simple(2007),
     boxer7_s: simple(2012), boxer7_sa: simple(2012), boxer7_s2: complet(2016),

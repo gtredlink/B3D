@@ -5,6 +5,7 @@
 import { voixDe } from "./audio/voix.ts";
 import { COURANTES } from "./voituresCourantes.ts";
 import { PFALZER } from "./voituresPfalzer.ts";
+import { CROTALE } from "./voituresCrotale.ts";
 import type { FicheVoiture, VisuelVoiture } from "./voitures.ts";
 
 type Reference = "CITADINE" | "GTI" | "COUPE" | "BERLINE_L6" | "MUSCLE_V8" | "RALLYE" | "GT3_RS" | "SUPERCAR" | "QUATRE4" | "VOITURE_ELEC";
@@ -645,4 +646,4 @@ const MODELES: readonly Modele[] = [
     plus: { doubleEmbrayage: true, rapports: [3.16, 2.24, 1.5, 0.91, 0.7, 0.57, 0.48], finale: 4.7, emport: { tailleMax: "L", emplacements: 4, poidsMaxKg: 240 }, voie: 1.57, transmission: "integrale", adherenceTerre: undefined, reservoir: 55, autobloquant: 70, freinAvant: 3100, freinArriere: 1350, freinMain: 2000, prix: 59_990 } },
 ];
 
-export const voituresDerivees = (refs: Record<Reference, FicheVoiture>): FicheVoiture[] => [...MODELES, ...COURANTES, ...PFALZER].map((m) => deriver(refs[m.ref], m));
+export const voituresDerivees = (refs: Record<Reference, FicheVoiture>): FicheVoiture[] => [...MODELES, ...COURANTES, ...PFALZER, ...CROTALE].map((m) => deriver(refs[m.ref], m));

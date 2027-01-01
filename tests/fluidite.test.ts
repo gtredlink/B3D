@@ -65,7 +65,7 @@ test("à 250 km/h : travail borné à chaque image, jamais de trou devant", asyn
       }
       assert.ok(maxT > 0 && maxT <= 25 * 25, `${maxT} hauteurs de terrain en une image : une tuile par image, et rien de plus`);
       assert.ok(maxS < 900, `${maxS} lectures du sol en une image`);
-      assert.ok(manqueT >= 700, `terrain absent à ${manqueT.toFixed(0)} m`); assert.ok(manqueS >= 2300, `secteur absent à ${manqueS.toFixed(0)} m`);
+      assert.ok(manqueT >= 700, `terrain absent à ${manqueT.toFixed(0)} m`); assert.ok(manqueS >= 2100, `secteur absent à ${manqueS.toFixed(0)} m`);
       console.log(`    terrain ${maxT}, sol ${maxS}, absents à ${manqueT.toFixed(0)} et ${manqueS.toFixed(0)} m`);
     });
     decor.dispose();

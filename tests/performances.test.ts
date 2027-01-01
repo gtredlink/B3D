@@ -41,6 +41,7 @@ const REELS: Record<string, [number, number, number, number]> = {
   // Coupé haut espagnol : 0 à 100 et vitesse de presse ; freinage et tenue estimés.
   farallon: [8.9, 204, 36, 0.86], farallon_a: [8.9, 203, 36, 0.86], farallon_hr: [7.0, 210, 37, 0.88], farallon_x: [4.9, 250, 35, 0.95], farallon_c: [4.2, 250, 34.5, 0.97],
   // Coupés à moteur arrière : 0 à 100 et pointe du constructeur ; freinage et tenue estimés d'après la presse de l'époque.
+  crotale1: [4.7, 265, 39, 0.94], crotale2: [4.4, 298, 38, 0.98], crotale3: [4.1, 305, 34, 1.04], crotale4: [3.9, 325, 33, 1.07], crotale4_piste: [3.6, 296, 30.5, 1.2], crotale5: [3.5, 331, 32.5, 1.09], crotale5_piste: [3.4, 285, 29.5, 1.28], kanade: [3.7, 325, 32.5, 1.05], kanade_piste: [3.6, 325, 31.5, 1.14],
   boxer1_t: [9.5, 205, 44, 0.8], boxer1_s: [7.2, 230, 43.5, 0.83], boxer1_rs: [5.9, 243, 42.5, 0.87],
   boxer2_30: [6.7, 235, 41, 0.84], boxer2_32: [6.1, 245, 40.5, 0.86], boxer2_t: [5.3, 260, 39.5, 0.88],
   boxer3_c: [5.7, 260, 38.5, 0.9], boxer3_rs: [5.3, 260, 37.5, 0.95], boxer3_t: [4.8, 280, 37, 0.94],

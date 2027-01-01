@@ -23,6 +23,7 @@ import { voitureParId } from "./voitures.ts";
 /** Présence de chaque véhicule : surtout des sportives, quelques autos de tous les jours, une familiale égarée. */
 export const PLATEAU: Readonly<Record<string, number>> = {
   gti: 8, gti7: 6, zephyr_r: 7, gt3rs: 8, m4: 6, isar343: 5, mx: 5, coupe: 5, rallye: 4, brise: 3, brise_rf: 2, heritage: 3, avant_rs: 3, quadri: 3, altair: 3, stingray: 2, supercar: 2, belcanto: 1, kitsune_370: 2, kaminari: 2, godai34: 1, s16: 2, griffe19: 2, swift: 2,
+  crotale5_piste: 2,
   boxer3_rs: 2,
   boxer4_rs: 2,
   boxer5_c: 2, boxer5_club: 3, boxer5_t: 2,
@@ -77,6 +78,9 @@ export class TraficCircuit {
   appel = false;
   /** Endroits où l'on agite le drapeau jaune : véhicule arrêté ou accidenté sur la piste ou au bord. */
   dangers: DangerPiste[] = [];
+  /** À plusieurs (`multi/convoi.ts`) : circulation posée par le réseau, et joueurs qui comptent tous autant pour placer les pilotes. */
+  miroir = false; partage = false;
+  private foyers: { s: number; v: number; x: number; z: number; cap: number }[] = []; private compter = 0; private rangs: number[] = [];
   readonly etats: Etat[] = []; readonly longueur: number; private trace?: Trajectoire;
   private readonly courte: boolean;
   /** Calculée à la première demande : sans circulation, elle ne coûte rien. */
@@ -144,8 +148,26 @@ export class TraficCircuit {
     st.envie = ia.envie; st.faute = ia.faute; st.fauteT = ia.fauteT; st.virage = ia.virage; st.hors = ia.hors;
   }
 
+  private creer(type: number, teinte: number) {
+    const g = TYPES[type];
+    this.usagers.push({ type, teinte, sens: 1, s: 0, d: 0, vit: 0, freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0, x: 0, z: 0, cap: 0, vx: 0, vz: 0, w: 0, m: g.m, I: (g.m * (g.L ** 2 + g.l ** 2)) / 12, dl: g.l / 2, dL: g.L / 2 });
+    this.etats.push({ i: 0, pilote: this.tirer(type), rythme: 1, e: 0, ev: 0, cede: 0, double: 0, cote: -1, envie: 0, faute: null, fauteT: 0, virage: false, tic: this.alea() * DECISION, vise: 0, plafond: 99, hors: false, tenu: null, multFrein: 1, ia: creerEtatPilote() });
+  }
+  refleter(l: readonly { type: number; teinte: number }[]): boolean {
+    if (l.length === this.usagers.length && l.every((q, k) => q.type === this.usagers[k].type && q.teinte === this.usagers[k].teinte)) return false;
+    this.usagers = []; this.etats.length = 0; for (const q of l) this.creer(q.type, q.teinte); return true;
+  }
+  reprendre() {
+    this.miroir = false;
+    this.usagers.forEach((o, k) => {
+      const st = this.etats[k], p = projeterCircuit(this.c, o.x, o.z), q = this.c.points[p.i], v = Math.hypot(o.vx, o.vz); st.i = p.i; o.s = p.s; o.d = (o.x - q.x) * -q.tz + (o.z - q.z) * q.tx;
+      st.ia = creerEtatPilote(); st.ia.virage = true; this.syncEtat(st); Object.assign(st, { plafond: 99, vise: 0, tenu: null, multFrein: 1, all: undefined }); o.lacet = 0; o.glisse = 0; o.bloque = 0;
+      if (o.libre > 0 || Math.abs(o.d) > this.demi(p.i) + 1.5) { this.liberer(o); return; }
+      const L0 = this.ligneDe(k, p.i), pente = (this.ligneDe(k, p.i + 1) - L0) / this.c.pas; o.vit = v; st.e = o.d - L0; st.ev = borne(o.vx * -q.tz + o.vz * q.tx - pente * v, -0.16 * v, 0.16 * v);
+    });
+  }
   regler(nombre: number, x: number, z: number) {
-    this.usagers = []; this.etats.length = 0; this.dangers = []; this.situerJoueur(x, z);
+    this.miroir = false; this.usagers = []; this.etats.length = 0; this.dangers = []; this.situerJoueur(x, z);
     const jour: { type: number; teinte: number }[] = [], reste = [...CHOIX]; let total = TOTAL;
     for (let k = 0; k < Math.min(nombre, 16); k++) {
       let r = this.alea() * total, j = 0;
@@ -154,9 +176,7 @@ export class TraficCircuit {
       jour.push({ type: q.type, teinte: Math.floor(this.alea() * NB_TEINTES) });
     }
     for (let k = 0; k < nombre; k++) {
-      const { type, teinte } = jour[k % jour.length], g = TYPES[type];
-      this.usagers.push({ type, teinte, sens: 1, s: 0, d: 0, vit: 0, freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0, x: 0, z: 0, cap: 0, vx: 0, vz: 0, w: 0, m: g.m, I: (g.m * (g.L ** 2 + g.l ** 2)) / 12, dl: g.l / 2, dL: g.L / 2 });
-      this.etats.push({ i: 0, pilote: this.tirer(type), rythme: 1, e: 0, ev: 0, cede: 0, double: 0, cote: -1, envie: 0, faute: null, fauteT: 0, virage: false, tic: this.alea() * DECISION, vise: 0, plafond: 99, hors: false, tenu: null, multFrein: 1, ia: creerEtatPilote() });
+      const { type, teinte } = jour[k % jour.length]; this.creer(type, teinte);
       const sPos = this.courte
         ? this.joueur.s + 95 + ((this.longueur - 190) * (k + 0.5)) / Math.max(1, nombre)
         : this.joueur.s + (k % 3 === 2 ? -(160 + this.alea() * (ARRIERE - 260)) : 190 + this.alea() * (AVANT - 350));
@@ -189,10 +209,10 @@ export class TraficCircuit {
       this.poser(k, this.joueur.s + this.longueur * 0.5 + (this.alea() - 0.5) * this.longueur * 0.3);
       return;
     }
-    const devant = this.joueur.v > 12 ? this.alea() < 0.62 : this.alea() < 0.3, p = this.tirer(this.usagers[k].type);
+    const F = this.foyer(), devant = F.v > 12 ? this.alea() < 0.62 : this.alea() < 0.3, p = this.tirer(this.usagers[k].type);
     const autre = niveauPilote(this._alea, PROMENEURS.has(TYPES[this.usagers[k].type].fiche!)); p.niveau = devant ? Math.min(p.niveau, autre) : Math.max(p.niveau, autre);
     st.pilote = this.tirer(this.usagers[k].type, p.niveau);
-    this.poser(k, this.joueur.s + (devant ? 850 + this.alea() * 380 : -(450 + this.alea() * 340)));
+    this.poser(k, F.s + (devant ? 850 + this.alea() * 380 : -(450 + this.alea() * 340)));
   }
   degager(x: number, z: number) {
     this.situerJoueur(x, z);
@@ -371,29 +391,44 @@ export class TraficCircuit {
     }
     return true;
   }
-  private enVue(o: Usager) { const dx = o.x - this.xJ, dz = o.z - this.zJ, d = Math.hypot(dx, dz); return d < 90 || (d < 420 && dx * Math.sin(this.capJ) - dz * Math.cos(this.capJ) > d * 0.4); }
+  private enVue(o: Usager) { return this.voit(o, this.xJ, this.zJ, this.capJ) || (this.partage && this.foyers.some((f) => this.voit(o, f.x, f.z, f.cap))); }
+  private voit(o: Usager, x: number, z: number, cap: number) { const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); return d < 90 || (d < 420 && dx * Math.sin(cap) - dz * Math.cos(cap) > d * 0.4); }
+  /** Écart au joueur le plus proche le long du tour. */
+  private ecartJoueur(s: number): number { let e = this.ecart(s, this.joueur.s); if (this.partage) for (const f of this.foyers) { const g = this.ecart(s, f.s); if (Math.abs(g) < Math.abs(e)) e = g; } return e; }
+  /** Joueur le moins entouré : c'est autour de lui que le prochain pilote se pose. */
+  private foyer(): { s: number; v: number } { let r: { s: number; v: number } = this.joueur; if (!this.partage || !this.foyers.length) return r; let m = Infinity; for (const f of [this.joueur, ...this.foyers]) { const n = this.autour(f.s); if (n < m) { m = n; r = f; } } return r; }
+  private autour(s: number) { let n = 0; for (const o of this.usagers) if (Math.abs(this.ecart(o.s, s)) < AVANT) n++; return n; }
+  /** Joueurs dispersés : une fois par seconde, un pilote que personne ne voit rejoint le plus seul. */
+  private repartir(dt: number) {
+    if (!this.partage || !this.foyers.length || this.courte || (this.compter += dt) < 1) return; this.compter = 0;
+    const l = [this.joueur, ...this.foyers].map((f) => ({ f, n: this.autour(f.s) })).sort((a, b) => a.n - b.n), seul = l[0], plein = l.at(-1)!; if (plein.n - seul.n < 3) return;
+    const k = this.usagers.findIndex((o) => !o.libre && Math.abs(this.ecart(o.s, plein.f.s)) < AVANT && Math.abs(this.ecart(o.s, seul.f.s)) > AVANT && !this.enVue(o)); if (k >= 0) this.repositionner(k);
+  }
 
   pas(dt: number, j: Vehicule, onChocUsagers?: CallbackChocUsagers, externes?: readonly Usager[]) {
     if (!this.usagers.length) return;
     this.capJ = j.cap; this.situerJoueur(j.x, j.z); this.joueur.v = j.vitesse; this.joueur.dl = j.gabarit.demiLargeur; this.joueur.dL = j.gabarit.demiLongueur; this.arretJ = j.chute || j.vitesse < 2 ? this.arretJ + dt : 0;
     this.dangers.length = 0;
+    if (this.miroir) { for (const o of this.usagers) if (o.libre > 0 || o.vit < 1) { const p = projeterCircuit(this.c, o.x, o.z), q = this.c.points[p.i]; o.s = p.s; o.d = (o.x - q.x) * -q.tz + (o.z - q.z) * q.tx; this.dangers.push({ s: o.s, d: o.d }); } this.reperer(dt); return; }
     for (let k = 0; k < this.usagers.length; k++) {
       const o = this.usagers[k], ia = this.etats[k].ia;
       if (o.libre > 0.6 || ia.faute === "arret" || (ia.hors && o.vit < 8)) this.dangers.push({ s: o.s, d: o.d });
     }
     if (this.arretJ > 1.5 && Math.abs(this.joueur.d) < this.c.demi[this.rangJ] + 1.5 && !this.enZone(this.joueur.s)) this.dangers.push({ s: this.joueur.s, d: this.joueur.d });
-    this._extVoisins.length = 0;
+    this._extVoisins.length = 0; this.foyers.length = 0;
     if (externes && externes.length) {
       for (let q = 0; q < externes.length; q++) {
         const a = externes[q];
         if (!a || !this.abords(a.x, a.z)) continue;
-        const p = projeterCircuit(this.c, a.x, a.z);
+        const p = projeterCircuit(this.c, a.x, a.z, this.rangs[q] ?? -1); this.rangs[q] = p.i;
+        if (this.partage) this.foyers.push({ s: p.s, v: Math.hypot(a.vx, a.vz), x: a.x, z: a.z, cap: a.cap });
         if (p.bord > 2) continue;
         const pt = this.c.points[p.i];
         const d = (a.x - pt.x) * -pt.tz + (a.z - pt.z) * pt.tx;
-        this._extVoisins.push({ s: p.s, d, v: a.libre ? Math.hypot(a.vx, a.vz) : a.vit, dl: a.dl, dL: a.dL, qui: 1000 + q, lent: false, double: false });
+        this._extVoisins.push({ s: p.s, d, v: a.libre || this.partage ? Math.hypot(a.vx, a.vz) : a.vit, dl: a.dl, dL: a.dL, qui: 1000 + q, lent: false, double: false });
       }
     }
+    this.repartir(dt);
     for (let k = 0; k < this.usagers.length; k++) {
       const o = this.usagers[k], st = this.etats[k];
       if (o.libre > 0) {
@@ -403,17 +438,20 @@ export class TraficCircuit {
         o.w -= borne(o.w, -4 * dt, 4 * dt); o.x += o.vx * dt; o.z += o.vz * dt; o.cap += o.w * dt; o.vit = 0;
         if (v > 0.2) { const p = projeterCircuit(this.c, o.x, o.z, st.i), q = this.c.points[p.i]; st.i = p.i; o.s = p.s; o.d = (o.x - q.x) * -q.tz + (o.z - q.z) * q.tx; }
         o.epave = (o.epave ?? dureeEpave(this.alea())) - dt;
-        const e = this.ecart(o.s, this.joueur.s);
+        const e = this.ecartJoueur(o.s);
         if (Math.abs(e) > 900 || (o.epave < 0 && (!this.enVue(o) || o.epave < -30))) this.repositionner(k);
         continue;
       }
-      const e = this.ecart(o.s, this.joueur.s);
+      const e = this.ecartJoueur(o.s);
       if ((!this.courte && (e > AVANT || e < -ARRIERE) || (o.bloque > 25 && !this.enVue(o))) && !this.enVue(o)) { this.repositionner(k); continue; }
       if ((st.tic -= dt) <= 0) { st.tic += DECISION; if (st.tic < 0) st.tic = 0; this.decider(k); }
       this.avancer(k, dt);
     }
     heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers, undefined, (a, b) => this.froler(a, b, dt));
   }
+  /** Copie : l'abscisse des pilotes, dont les drapeaux et la mini-carte ont besoin, se relit quelques-uns par image. */
+  private relu = 0;
+  private reperer(dt: number) { if (dt <= 0) return; for (let q = 0; q < 2 && this.usagers.length; q++) { const k = this.relu++ % this.usagers.length, o = this.usagers[k], p = projeterCircuit(this.c, o.x, o.z), a = this.c.points[p.i]; o.s = p.s; o.d = (o.x - a.x) * -a.tz + (o.z - a.z) * a.tx; } }
   /** Portières qui se frottent : chacun s'écarte, celui de derrière lève le pied. */
   private froler(a: number, b: number, dt: number) {
     const p = this.usagers[a], q = this.usagers[b], s = Math.sign(p.d - q.d) || 1;

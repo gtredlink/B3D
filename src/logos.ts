@@ -59,6 +59,9 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Crestmore: [[ECU, "#8a2f1d"], ["M22 34L36 50L50 26L64 50L78 34V56H22Z", "#f3e2c4"], ["M24 62H76Q72 72 50 86Q28 72 24 62Z", "#f3e2c4"]], // cimier
   Dunridge: [[CARRE, "#3b2a4a"], ["M6 66Q34 30 52 52Q70 72 94 50V78Q94 94 78 94H22Q6 94 6 78Z", "#e7a955"], ["M52 52Q42 66 58 94H78Q94 94 94 78V50Q70 72 52 52Z", "#b9762f"], [cercle(8, 72, 28), "#f6e3b5"]], // dune
   Jackridge: [["M14 6H86V60L50 96L14 60Z", "#3c4a2c"], ["M22 58L36 36L46 50L58 26L78 58", "#e9e0c4", 7], ["M34 70H66", "#e08a3a", 6]], // ligne de crête
+  Lumikaze: [[ROND, "#20283a"], ["M50 14L58 42L86 50L58 58L50 86L42 58L14 50L42 42Z", "#dfe8f2"], ["M24 76Q50 62 76 76", "#8fb6d9", 4]], // neige et vent
+  Cuiniao: [[ARCHE, "#0f6f78"], ["M18 64Q40 62 52 44Q62 30 84 30Q76 40 72 50Q64 70 40 72Z", "#e8f7f4"], ["M52 44L28 26L44 56Z", "#f2a33a"]], // martin-pêcheur
+  Kongque: [[CARRE, "#123c55"], ["M50 80L50 46M50 80L30 50M50 80L70 50M50 80L18 64M50 80L82 64", "#5fd0b5", 4], [cercle(7, 50, 38), "#f3c64b"], [cercle(6, 28, 44), "#f3c64b"], [cercle(6, 72, 44), "#f3c64b"]], // paon
   Tamarack: [[ROND, "#d9dee2"], ["M50 84V20", "#2c8f6b", 5], ["M50 34L36 24M50 34L64 24M50 50L30 36M50 50L70 36M50 66L28 50M50 66L72 50", "#2c8f6b", 5]], // mélèze
   Hawkridge: [["M50 3L90 26V74L50 97L10 74V26Z", "#2a2523"], ["M30 80C28 52 44 28 74 20C74 48 60 70 36 74Z", "#e08a3a"], ["M28 84L62 36M42 64H56M49 53H63", "#2a2523", 3.5]], // plume
   Zélane: [[CARRE, "#5b3fd1"], ["M26 28H74L42 62H76V74H24L56 40H26Z", "#e9e4ff"], ["M14 50H28M72 50H86", "#9df0d2", 5]], // zéphyr en Z

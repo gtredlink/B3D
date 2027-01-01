@@ -34,7 +34,7 @@ test("pétarades : voitures anciennes ou suralimentées seulement, et leurs flam
   for (const id of VOITURES_A_FLAMMES) {
     const f = voitureParId(id); assert.equal(f.id, id); assert.ok(!/diesel|hybride •/i.test(f.architecture) || id === "endurance", `${id} : ${f.architecture}`);
     const m = new ModeleVoiture(new Voiture(f)), jets = (m.flammes as unknown as { jets: { groupe: { position: { x: number; y: number; z: number } } }[] } | null)?.jets; assert.ok(jets?.length, `${id} : aucune sortie d'échappement notée`);
-    for (const { groupe: { position: p } } of jets!) assert.ok(Math.abs(p.x) < f.largeur / 2 && p.y > 0.12 && p.y < 0.75 && p.z > f.longueur * 0.38 && p.z < f.longueur * 0.62, `${id} : flamme en ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}`);
+    for (const { groupe: { position: p } } of jets!) assert.ok(Math.abs(p.x) < f.largeur / 2 + 0.03 && p.y > 0.12 && p.y < 0.75 && p.z < f.longueur * 0.62 && (p.z > f.longueur * 0.38 || Math.abs(p.x) > f.largeur * 0.36), /* à l'arrière, ou au bas de caisse pour des pots latéraux */ `${id} : flamme en ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}`);
   }
 });
 

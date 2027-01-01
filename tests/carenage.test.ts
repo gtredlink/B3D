@@ -6,7 +6,7 @@ import { MOTOS } from "../src/motos.ts";
 import { ModeleMoto } from "../src/modeleMoto.ts";
 import { coque, type FormeCoque } from "../src/motoCoque.ts";
 
-const CARENEES = ["busard", "fulmar800", "hobereau", "gypaete", "pelerin", "circaete", "aspic", "daytona", "hayase700", "hayase900", "supersport600", "sportive", "cormoran750", "albatros1100", "tiercelet650", "gt"];
+const CARENEES = ["busard", "fulmar800", "hobereau", "gypaete", "pelerin", "circaete", "aspic", "daytona", "hayase700", "hayase900", "supersport600", "sportive", "cormoran750", "albatros1100", "tiercelet650", "gt", "cuiniao675r", "kongque450r"];
 const FORME: FormeCoque = { axe: [[0.6, -0.85], [0.8, -0.9], [1, -0.75]], flanc: [[0.14, 0.7, -0.75], [0.2, 0.8, -0.6], [0.18, 0.95, -0.55], [0.22, 0.6, -0.3], [0.2, 0.4, -0.1]], L: 0.2, v: 0.2 };
 
 test("coque de carénage : le nez et le flanc sont la même surface, sans marche ni pli à la jonction", () => {

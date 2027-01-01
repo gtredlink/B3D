@@ -46,6 +46,8 @@ export class Entrees {
   manetteStandard = true;
   /** Un menu est ouvert : la manette s'y déplace au lieu de conduire. */
   enMenu = false;
+  /** Le menu de session est ouvert : croix, A et B lui reviennent, stick et gâchettes conduisent toujours. */
+  enSession = false;
   /** Dernier geste de menu, à appliquer au panneau ouvert. */
   geste: Geste | null = null;
   /** Vrai si la manette est le dernier appareil utilisé. */
@@ -119,7 +121,8 @@ export class Entrees {
   lire(dt: number, voiture = false, tenable: readonly [number, number] | null = null, u = 0): Commandes {
     const c = this.commandes, p = this.pad();
     this.manette = p?.id ?? ""; this.manetteStandard = !p || p.reconnue;
-    const b = (i: number) => (this.enMenu ? 0 : p?.boutons[i] ?? 0), zone = (v = 0, m = 0.1) => (Math.abs(v) < m ? 0 : (v - Math.sign(v) * m) / (1 - m));
+    const aSession = (i: number) => this.enSession && !this.enMenu && !(p && (p.boutons[8] ?? 0) > 0.5) && (i < 2 || (i > 11 && i < 16));
+    const b = (i: number) => (this.enMenu || aSession(i) ? 0 : p?.boutons[i] ?? 0), zone = (v = 0, m = 0.1) => (Math.abs(v) < m ? 0 : (v - Math.sign(v) * m) / (1 - m));
     if (p) {
       for (const [a, i] of Object.entries(BOUTONS) as [Action, number][]) {
         const on = (p.boutons[i] ?? 0) > 0.5, carte = !this.enMenu && (p.boutons[8] ?? 0) > 0.5;
@@ -128,7 +131,7 @@ export class Entrees {
           else if (!on && this.avant[i] && this.carteSeule && !this.enMenu) this.file.push(a);
         } else if (carte && Object.values(AVEC_CARTE).includes(i)) {
           if (on && !this.avant[i]) { this.carteSeule = false; const r = (Object.keys(AVEC_CARTE) as Action[]).find((k) => AVEC_CARTE[k] === i)!; if (r !== "regulPlus" && r !== "regulMoins") this.file.push(r); }
-        } else if (on && !this.avant[i] && (!this.enMenu || a === "menu")) this.file.push(a);
+        } else if (on && !this.avant[i] && (!this.enMenu || a === "menu") && !aSession(i)) this.file.push(a);
         this.avant[i] = on;
         if (on) this.auPad = true;
       }
@@ -136,9 +139,10 @@ export class Entrees {
       this.padRegul = tient * (Number((p.boutons[12] ?? 0) > 0.5) - Number((p.boutons[13] ?? 0) > 0.5));
       if (Math.abs(p.axes[0] ?? 0) > 0.4 || (p.boutons[7] ?? 0) > 0.3) this.auPad = true;
     } else { this.auPad = false; this.padRegul = 0; }
-    if (p && this.enMenu && !this.etaitMenu) this.gestes.armer(p);
-    this.etaitMenu = this.enMenu;
-    this.geste = p && this.enMenu ? this.gestes.lire(p, dt) : null;
+    const menu = this.enMenu || this.enSession;
+    if (p && menu && !this.etaitMenu) this.gestes.armer(p);
+    this.etaitMenu = menu;
+    this.geste = !p || !menu ? null : this.enMenu ? this.gestes.lire(p, dt) : this.gestes.lire({ ...p, axes: [], boutons: p.boutons.map((v, i) => (aSession(i) ? v : 0)) }, dt);
     // Une touche est tout ou rien : on imite le mouvement progressif de la main.
     const vers = (v: number, cible: number, monte: number, baisse: number) => v + borne(cible - v, -baisse * dt, monte * dt);
     const analog = (x: number, touche: number, val: number, m: number, d: number) => (x > 0.03 ? x : vers(val, touche, m, d));

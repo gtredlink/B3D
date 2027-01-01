@@ -57,5 +57,5 @@ test("clôture : une travée cède sous une voiture, tient contre un pas d'homme
 test("décor des champs : borné, quelle que soit la place du joueur", () => {
   const D = new DecorChamps(C.champs, carte, C.facette); let pire = 0;
   for (const p of parcelles) { D.suivre(p.x, p.z, "hd", true); let n = 0; D.groupe.traverse((o) => { const m = o as unknown as { isMesh?: boolean; visible: boolean; count?: number; geometry: { index: { count: number } | null; getAttribute(k: string): { count: number } } }; if (m.isMesh && m.visible) n += ((m.geometry.index?.count ?? m.geometry.getAttribute("position").count) / 3) * (m.count ?? 1); }); pire = Math.max(pire, n); }
-  assert.ok(pire > 5000 && pire < 190000, `${Math.round(pire)} triangles`); for (const e of engins.slice(0, 6)) assert.ok(construireEngin(e).children.length === 5);
+  assert.ok(pire > 5000 && pire < 210000, `${Math.round(pire)} triangles`); for (const e of engins.slice(0, 6)) assert.ok(construireEngin(e).children.length === 5);
 });

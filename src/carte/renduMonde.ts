@@ -1,4 +1,5 @@
 /** Rendu 3D par tuiles pour la Grande Île d'Azur (terrain, routes, ville, décor et végétation). */
+import { ANGLE_COUPE, coupesLisses, lireTable, pointLisse, tourne } from "./arrondi.ts";
 import { PAS_PELOUSE } from "./pelouse.ts";
 import { foyers, vitrines } from "../rythmeLieux.ts";
 import * as THREE from "three";
@@ -1669,7 +1670,10 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       for (let i = i0; i < i1; i += pas) {
         if ((i - i0) % 8 === 6) yield;
         const j = Math.min(nPts - 1, i + pas);
-        const a = r.points[i], b = r.points[j];
+        const coupes = coupesLisses(r.points, i, j);
+        for (let q = 1; q < coupes.length; q++) {
+        const ua = coupes[q - 1], ub = coupes[q], ia = Math.floor(ua), ib = Math.ceil(ub);
+        const a = pointLisse(r.points, ua), b = pointLisse(r.points, ub);
         const lift = r.niveau > 0 ? 0.04 : lift0;
         const axL = a.x + a.tz * demi, azL = a.z - a.tx * demi, ayL = a.y - a.devers * demi + lift;
         const axR = a.x - a.tz * demi, azR = a.z + a.tx * demi, ayR = a.y + a.devers * demi + lift;
@@ -1685,13 +1689,13 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
 
         // Chaussée principale
         // Le tablier d'un pont mord un peu sur la route : pas de fil d'herbe entre les deux
-        const m0 = r.niveau > 0 && i === 0 ? 0.4 : 0, m1 = r.niveau > 0 && j === nPts - 1 ? 0.4 : 0;
+        const m0 = r.niveau > 0 && ua === 0 ? 0.4 : 0, m1 = r.niveau > 0 && ub === nPts - 1 ? 0.4 : 0;
         ajoutBloc(cleMat, mx, mz, quadRuban(axL - a.tx * m0, ayL, azL - a.tz * m0, axR - a.tx * m0, ayR, azR - a.tz * m0, bxL + b.tx * m1, byL, bzL + b.tz * m1, bxR + b.tx * m1, byR, bzR + b.tz * m1, v0, v1));
 
         // Trottoirs : hauteurs par point fournies par la carte (les mêmes que lit la physique), fondues aux extrémités
         if (estVille && r.niveau === 0) for (const c of [-1, 1]) {
           const tab = c > 0 ? r.trottoirD : r.trottoirG;
-          const hA = tab ? tab[i] : 0, hB = tab ? tab[j] : 0;
+          const hA = tab ? lireTable(tab, ua) : 0, hB = tab ? lireTable(tab, ub) : 0;
           if (hA <= 0 && hB <= 0) continue;
           const pt = (p: typeof a, d: number, h: number): [number, number, number] => [p.x - p.tz * d * c, p.y + h, p.z + p.tx * d * c];
           const rive = 0, dI = demi, dB = demi + 0.3, dO = demi + LARGEUR_TROTTOIR;
@@ -1710,7 +1714,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         const bordE: [number, number] = [0, 0]; // surlargeur moyenne gauche / droite, pour le mobilier
         if (r.niveau === 0) for (const c of [-1, 1]) {
           const sur = c > 0 ? r.surLargeurD : r.surLargeurG;
-          const eA = sur ? sur[i] : 0, eB = sur ? sur[j] : 0;
+          const eA = sur ? lireTable(sur, ua) : 0, eB = sur ? lireTable(sur, ub) : 0;
           bordE[c > 0 ? 1 : 0] = Math.max(eA, eB);
           const dAa = demi + eA, dAb = demi + eB;
           const a1x = a.x - a.tz * demi * c, a1z = a.z + a.tx * demi * c, a1y = (c > 0 ? ayR : ayL) - 0.004;
@@ -1718,7 +1722,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
           let aEx = a.x - a.tz * dAa * c, aEz = a.z + a.tx * dAa * c, aEy = a.y + c * a.devers * dAa + lift - 0.004;
           let bEx = b.x - b.tz * dAb * c, bEz = b.z + b.tx * dAb * c, bEy = b.y + c * b.devers * dAb + lift - 0.004;
           if (eA > 0 || eB > 0) {
-            const stab = Boolean(r.surLargeurStabilisee && (r.surLargeurStabilisee[i] || r.surLargeurStabilisee[j]));
+            const stab = Boolean(r.surLargeurStabilisee && (r.surLargeurStabilisee[ia] || r.surLargeurStabilisee[ib]));
             ajoutBloc(stab ? "accotement" : "aire", mx, mz, quadCote(c, a1x, a1y, a1z, aEx, aEy, aEz, b1x, b1y, b1z, bEx, bEy, bEz, a.s / 6, b.s / 6));
           }
           if (estVille) continue;
@@ -1774,8 +1778,9 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
 
         if (estVille && r.niveau === 0 && libre) {
           // Passages piétons : première et dernière travée au-delà des plateaux
-          const premier = !passageDebut && a.s < rA + 14;
-          const dernier = !passageFin && total - b.s < rB + 12;
+          const pa = r.points[i], pb = r.points[j], entiere = q === 1 && horsPlateau(pa) && horsPlateau(pb);
+          const premier = entiere && !passageDebut && pa.s < rA + 14;
+          const dernier = entiere && !passageFin && total - pb.s < rB + 12;
           if (premier || dernier) {
             if (premier) passageDebut = true;
             if (dernier) passageFin = true;
@@ -1783,9 +1788,8 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             for (let k = 0; k < nbBandes; k++) {
               const d = -demi + 1.0 + (k / (nbBandes - 1)) * (r.largeur - 2.0);
               // Peint comme les lignes : la chaussée est tirée vers l'œil (`polygonOffset`) et cacherait de loin une plaque posée dessus.
-              const long = Math.hypot(b.x - a.x, b.z - a.z), coin = (u: number, e: number): [number, number, number] => {
-                const f = 0.5 + (u * 1.5) / long, g = (e + demi) / r.largeur, tx = a.tx + (b.tx - a.tx) * f, tz = a.tz + (b.tz - a.tz) * f;
-                return [a.x + (b.x - a.x) * f - tz * e, (ayL + (byL - ayL) * f) * (1 - g) + (ayR + (byR - ayR) * f) * g + 0.012, a.z + (b.z - a.z) * f + tx * e];
+              const long = pb.s - pa.s, coin = (u: number, e: number): [number, number, number] => {
+                const p = pointLisse(r.points, i + (j - i) * (0.5 + (u * 1.5) / long)); return [p.x - p.tz * e, p.y + p.devers * e + lift + 0.012, p.z + p.tx * e];
               };
               ajoutBloc("marquage", mx, mz, quadRuban(...coin(-1, d - 0.275), ...coin(-1, d + 0.275), ...coin(1, d - 0.275), ...coin(1, d + 0.275), 0, 1));
             }
@@ -1816,9 +1820,10 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             const dec = (demi + 0.65) * c;
             ouvrages.ajouterTard(() => new THREE.BoxGeometry(0.48, 1.15, lg), 0xd8dce2, pose(mx + Math.cos(cap) * dec, midY + ((a.devers + b.devers) / 2) * dec + 0.56, mz + Math.sin(cap) * dec));
           }
-        } else if (r.niveau < 0 && i % 4 === 0 && libre) {
+        } else if (r.niveau < 0 && i % 4 === 0 && q === 1 && libre) {
           // Galerie de montagne
           ouvrages.boite([r.largeur + 3.4, 1.0, 22.5], [a.x, a.y + 6.5, a.z], 0x6f747c, [0, -cap, 0]);
+        }
         }
       }
 
@@ -1834,12 +1839,15 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       const marge = (k: number | undefined) => { const nd = noeuds[k ?? -1]; return nd?.voie && !nd.rayon ? 0 : (nd?.rayon ?? 0) + 1; }, sDeb = marge(r.noeudDepart), sFin = tot - marge(r.noeudArrivee);
       const liftTp = (r.niveau > 0 ? 0.04 : 0.018 + (5 - r.importance) * 0.003) + 0.035; // assez haut pour ne pas scintiller avec le tablier d'un pont vu de loin
       for (let i = i0; i < i1; i += 2) {
-        const j = Math.min(nP - 1, i + 2), a = r.points[i], b = r.points[j];
+        const coupes = coupesLisses(r.points, i, Math.min(nP - 1, i + 2));
+        for (let q = 1; q < coupes.length; q++) {
+        const a = pointLisse(r.points, coupes[q - 1]), b = pointLisse(r.points, coupes[q]);
         if (a.s < sDeb || b.s > sFin || tp.coupures.some((c) => b.s > c.s0 && a.s < c.s1)) continue;
         ajoutBloc("terrePlein", a.x, a.z, quadRuban(
           a.x + a.tz * tp.demi, a.y - a.devers * tp.demi + liftTp, a.z - a.tx * tp.demi, a.x - a.tz * tp.demi, a.y + a.devers * tp.demi + liftTp, a.z + a.tx * tp.demi,
           b.x + b.tz * tp.demi, b.y - b.devers * tp.demi + liftTp, b.z - b.tx * tp.demi, b.x - b.tz * tp.demi, b.y + b.devers * tp.demi + liftTp, b.z + b.tx * tp.demi,
           a.s / 6, b.s / 6));
+        }
       }
     }
 
@@ -1852,17 +1860,18 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1);
       const lift = (r.niveau > 0 ? 0.04 : 0.018 + (5 - r.importance) * 0.003) + 0.012;
       const en = (s: number, lat: number): [number, number, number] => {
-        const f = borne(s / pasR, 0, n - 1.0001), i = Math.floor(f), t = f - i, a = r.points[i], b = r.points[i + 1];
-        const tx = melange(a.tx, b.tx, t), tz = melange(a.tz, b.tz, t);
-        return [melange(a.x, b.x, t) - tz * lat, melange(a.y, b.y, t) + melange(a.devers, b.devers, t) * lat + lift, melange(a.z, b.z, t) + tx * lat];
+        const p = pointLisse(r.points, borne(s / pasR, 0, n - 1));
+        return [p.x - p.tz * lat, p.y + p.devers * lat + lift, p.z + p.tx * lat];
       };
       for (const m of bandes) {
         if (++faites % 60 === 0) yield;
-        const courbe = Math.abs(r.points[borne(Math.round(m.s0 / pasR), 0, n - 1)].courbure) > 0.006;
-        const nb = Math.max(1, Math.ceil((m.s1 - m.s0) / (courbe ? 5.5 : 16.5)));
-        for (let k = 0; k < nb; k++) {
-          const sa = melange(m.s0, m.s1, k / nb), sb = melange(m.s0, m.s1, (k + 1) / nb);
-          const la = melange(m.lat, m.lat1 ?? m.lat, k / nb), lb = melange(m.lat, m.lat1 ?? m.lat, (k + 1) / nb), ea = melange(m.larg, m.larg1 ?? m.larg, k / nb) / 2, eb = melange(m.larg, m.larg1 ?? m.larg, (k + 1) / nb) / 2;
+        // Le pas suit le virage : une bande reste une courbe, pas une ligne brisée.
+        for (let sa = m.s0, sb; sa < m.s1 - 1e-6; sa = sb) {
+          const u = borne(Math.floor(sa / pasR), 0, n - 2), libre = pasR * (1 - (sa / pasR - u)), tour = Math.max(tourne(r.points, u), libre < 1 && u < n - 2 ? tourne(r.points, u + 1) : 0);
+          let fin = tour > ANGLE_COUPE / 2 ? sa + Math.max(0.9, (pasR * ANGLE_COUPE) / tour) : sa + Math.max(0.9, libre);
+          if (tour <= ANGLE_COUPE / 4) for (let k = u + 1; k < n - 1 && fin - sa < 14 && tourne(r.points, k) <= ANGLE_COUPE / 4; k++) fin += pasR;
+          sb = m.s1 - fin < 0.4 ? m.s1 : fin; const ka = (sa - m.s0) / (m.s1 - m.s0), kb = (sb - m.s0) / (m.s1 - m.s0);
+          const la = melange(m.lat, m.lat1 ?? m.lat, ka), lb = melange(m.lat, m.lat1 ?? m.lat, kb), ea = melange(m.larg, m.larg1 ?? m.larg, ka) / 2, eb = melange(m.larg, m.larg1 ?? m.larg, kb) / 2;
           const aG = en(sa, la - ea); if (!dedans(aG[0], aG[2])) continue;
           const aD = en(sa, la + ea), bG = en(sb, lb - eb), bD = en(sb, lb + eb);
           ajoutBloc("marquage", aG[0], aG[2], quadRuban(...aG, ...aD, ...bG, ...bD, 0, 1));
@@ -1973,7 +1982,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         const capR = Math.atan2(seg.x2 - seg.x1, -(seg.z2 - seg.z1));
         ouvrages.ajouter(lisseGlissiere(seg), 0xc6ccd2);
         // Poteaux : un à chaque joint et un au milieu, plantés derrière la lisse
-        for (const f of [0, 0.5]) {
+        for (const f of Math.hypot(seg.x2 - seg.x1, seg.z2 - seg.z1) > 5 ? [0, 0.5] : [0]) {
           if (seg.deb && f === 0) continue;
           const h = seg.deb || seg.fin ? 0.5 : 0.72, nx = melange(seg.n1[0], seg.n2[0], f), nz = melange(seg.n1[1], seg.n2[1], f);
           ouvrages.boite([0.06, h + 0.7, 0.12], [melange(seg.x1, seg.x2, f) - nx * 0.09, melange(seg.y1, seg.y2, f) + (h - 0.7) / 2, melange(seg.z1, seg.z2, f) - nz * 0.09], 0x7b838d, [0, -capR, 0]);

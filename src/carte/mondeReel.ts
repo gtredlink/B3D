@@ -28,7 +28,7 @@ export interface ComplementReel {
 /** Circuit ouvert au mode carrière : on y va avec son véhicule, sans frais, et on en revient. */
 export const CIRCUIT_CARRIERE = "reel-eifel";
 /** Circuits où l'on va avec son propre véhicule en carrière. */
-export const CIRCUITS_CARRIERE: readonly string[] = [CIRCUIT_CARRIERE, "reel-vermandois", "reel-tardenois", "reel-vesle"];
+export const CIRCUITS_CARRIERE: readonly string[] = [CIRCUIT_CARRIERE, "reel-vermandois", "reel-tardenois", "reel-vesle", "reel-rouvraie"];
 /** Cartes bonus, proposées en bac à sable ; `CIRCUITS_CARRIERE` le sont aussi en carrière. L'identifiant commence par « reel- » (mémoire des positions). */
 export const MONDES_REELS: readonly { id: string; dossier: string; nom: string; graine: number; mention: string }[] = [
   { id: "reel-eifel", dossier: "eifel", nom: "Boucle de l'Eifel", graine: 20832, get mention() { return MENTION_REELLE; } },
@@ -36,6 +36,7 @@ export const MONDES_REELS: readonly { id: string; dossier: string; nom: string; 
   { id: "reel-vermandois", dossier: "vermandois", nom: "Circuit du Vermandois", graine: 2700, mention: "Circuit du Vermandois : © les contributeurs d'OpenStreetMap (ODbL) ; orthophotographie et relief © IGN (BD ORTHO, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },
   { id: "reel-tardenois", dossier: "tardenois", nom: "Circuit du Tardenois", graine: 3500, mention: "Circuit du Tardenois : © les contributeurs d'OpenStreetMap (ODbL) ; orthophotographie et relief © IGN (BD ORTHO, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },
   { id: "reel-vesle", dossier: "vesle", nom: "Triangle de la Vesle", graine: 8300, mention: "Triangle de la Vesle : © les contributeurs d'OpenStreetMap (ODbL) ; photographies aériennes anciennes et relief © IGN (BD ORTHO Historique, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },
+  { id: "reel-rouvraie", dossier: "rouvraie", nom: "Circuit de la Rouvraie", graine: 6540, mention: "Circuit de la Rouvraie : © les contributeurs d'OpenStreetMap (ODbL) ; photographies aériennes anciennes et relief © IGN (BD ORTHO Historique, RGE ALTI), Licence Ouverte 2.0 [données modifiées]" },
 ];
 export const MENTION_REELLE = "Boucle de l'Eifel : © les contributeurs d'OpenStreetMap (ODbL) ; relief © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [données modifiées]";
 export const mondeReel = (id: string) => MONDES_REELS.find((m) => m.id === id);
@@ -99,6 +100,12 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
     const d = (circuit.demi[i] + a.dec) * c, x = p.x - p.tz * d, z = p.z + p.tx * d, avant = Math.atan2(p.tx, -p.tz);
     if (genre === "station") stations.push({ id: `st-circuit-${k}`, nom, x, z, cap: avant, marque: "Relais", prixEssence: 1.86, prise: true }); else garages.push({ id: `gar-circuit-${k}`, nom, x, z, cap: c > 0 ? avant : avant + Math.PI, propre: "stands", lieu: "", specialite: "Toutes marques" });
   });
+  const services = touriste?.services() ?? trace.abords?.services;
+  if (services) {
+    const [[sx, sz, sc], [gx, gz, gc]] = [services.station, services.garage];
+    stations.push({ id: "st-parking", nom: "Station du parking", x: sx, z: sz, cap: sc, marque: "Relais", prixEssence: 1.86, prise: true });
+    garages.push({ id: "gar-parking", nom: "Stands", x: gx, z: gz, cap: gc, propre: "stands", lieu: "", specialite: "Toutes marques" });
+  }
   habillerGarages(garages, false);
   const depart = (id: string, nom: string, i: number): PointDepart => { const p = circuit.points[(i + n) % n]; return { id, nom, x: p.x, z: p.z, cap: Math.atan2(p.tx, -p.tz), zone: index.nom }; }, m = (d: number) => Math.round(d / circuit.pas);
   const kart = trace.karting, ab = trace.abords, departs = kart ? [

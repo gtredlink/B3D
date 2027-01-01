@@ -30,6 +30,7 @@ export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   boxer2_30: [185, 215, "sport"], boxer2_32: [205, 225, "sport"], boxer2_t: [205, 245, "sport"],
   boxer3_c: [205, 225, "sport"], boxer3_rs: [205, 255, "sport"], boxer3_t: [225, 265, "sport"],
   boxer4_c: [205, 255, "sport"], boxer4_rs: [225, 265, "sport"], boxer4_t: [225, 285, "sport"], boxer4_clubt: [235, 285, "sport"],
+  crotale1: [275, 335, "sport"], crotale2: [275, 335, "sport"], crotale3: [275, 345, "sport"], crotale4: [275, 345, "sport"], crotale4_piste: [295, 345, "semi"], crotale5: [295, 355, "sport"], crotale5_piste: [295, 355, "semi"], kanade: [265, 305, "sport"], kanade_piste: [265, 305, "semi"],
   boxer5_c: [205, 255, "sport"], boxer5_club: [235, 295, "sport"], boxer5_t: [225, 295, "sport"], boxer5_clubt: [235, 315, "sport"],
   boxer6_c: [235, 265, "sport"], boxer6_s: [235, 295, "sport"], boxer6_sa: [235, 295, "sport"], boxer6_club: [235, 305, "semi"], boxer6_t: [235, 305, "sport"],
   boxer7_s: [245, 295, "sport"], boxer7_sa: [245, 295, "sport"], boxer7_s2: [245, 305, "sport"], boxer7_club: [245, 305, "semi"], boxer7_clubt: [265, 325, "semi"],

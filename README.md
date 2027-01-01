@@ -48,7 +48,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Karting des Trois Ormes** (bac à sable seulement) : 1,5 km en sens horaire, kart de location 14 ch prêté sur place, jusqu'à 12 autres karts réglables (nombre, allure, conduite) et courses de 3, 5 ou 10 tours.
 - **Circuit du Vermandois** : 2,4 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements ouverts en herbe, huit bacs à gravier à leur vraie place, paddock à dalles claires et bardages en damier ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), ligne de chrono juste après la sortie des stands, 3 secteurs et circulation de circuit réglable (personne par défaut).
 - **Circuit du Tardenois** : 3,3 km en sens horaire dans le sud de l'Aisne, relief vallonné (~30 m de dénivelé), dégagements ouverts en herbe, sans rail au bord de la piste, sept bacs à gravier posés loin des virages, haies, couloir des stands vert et blanc ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
-- **Multijoueur (bêta)** : jusqu'à six joueurs sur un circuit, en bac à sable, par un code ou un lien. Sans serveur : les navigateurs se relient directement, donc chacun peut voir l'adresse IP des autres ; des relais publics servent seulement à se trouver. Chocs, tôle froissée, heure, pluie et mobilier renversé sont communs.
+- **Multijoueur (bêta)** : jusqu'à dix joueurs sur un circuit, en bac à sable, par un code ou un lien, avec la même circulation pour tous si l'hôte le veut. Sans serveur : les navigateurs se relient directement, donc chacun peut voir l'adresse IP des autres ; des relais publics servent seulement à se trouver. Chocs, tôle froissée, heure, pluie et mobilier renversé sont communs. Le menu Session, en haut de l'écran, change de véhicule, montre les temps et le code sans arrêter le jeu.
 - **Triangle de la Vesle** : 8,3 km en sens horaire, ancien circuit routier tel qu'il était dans les années 1950 : trois longues lignes entre champs et vignes, deux épingles, bottes de paille, vieux stands blancs et tribunes couvertes. Aucun rail ni bac : une sortie finit dans les champs.
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté). En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
 - **Secours** : missions d'ambulance (malaise, chute, accident, conduite douce vers l'hôpital) et de pompiers (accident de la route, feu de véhicule, d'habitation, de végétation) avec véhicule prêté, lance à eau, citerne à remplir ; la circulation se range. Livrées taxi, ambulance et pompiers à l'atelier.
@@ -93,10 +93,10 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (312)
+## Véhicules (327)
 
 <details>
-<summary>Motos (87)</summary>
+<summary>Motos (93)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -181,6 +181,12 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Shiranami Sterne 800 | Roadster | Twin 270° 776 cm³ | 83 ch | 202 kg |
 | Shiranami Fulmar 800 | Sport-GT | Twin 270° 776 cm³ | 83 ch | 205 kg |
 | Harukaze Tiercelet 650 | Supersport | 4 cyl 649 cm³ | 95 ch | 211 kg |
+| Cuiniao Flèche 675 | Supersport | 3 cyl 675 cm³ | 90 ch | 189 kg |
+| Cuiniao Fronde 675 | Roadster | 3 cyl 675 cm³ | 90 ch | 189 kg |
+| Kongque Quatre 450 | Sportive | 4 cyl 443 cm³ | 70 ch | 165 kg |
+| Kongque Rallye 450 | Trail rallye | Mono 449 cm³ | 42 ch | 170 kg |
+| Kongque Steppe 800 | Trail | Twin 270° 799 cm³ | 94 ch | 190 kg |
+| Cuiniao Sentier 450 | Trail A2 | Twin 270° 449 cm³ | 44 ch | 194 kg |
 | Rönnby Klassiker 9 | Électrique | Électrique 29 ch | 29 ch | 160 kg |
 | Uttara Vidyut 30 | Électrique | Électrique 41 ch | 41 ch | 207 kg |
 | Shanfeng Café 125 | Électrique | Électrique 7 ch | 7 ch | 120 kg |
@@ -191,7 +197,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (225)</summary>
+<summary>Voitures (234)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -415,6 +421,15 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Pfalzer Boxer VIII 3.0 GT | Sportive | Flat-6 3.0 biturbo • Propulsion | 480 ch | 1525 kg |
 | Pfalzer Boxer VIII Club 4.0 | Sportive | Flat-6 4.0 Atmo • Propulsion | 510 ch | 1435 kg |
 | Pfalzer Boxer VIII Turbo | Sportive | Flat-6 3.8 biturbo • Intégrale | 650 ch | 1640 kg |
+| Dunridge Crotale Spider 8.0 | Sportive | V10 8.0 atmo à allumage irrégulier • Propulsion | 406 ch | 1490 kg |
+| Dunridge Crotale II Coupé | Sportive | V10 8.0 atmo à allumage irrégulier • Propulsion | 456 ch | 1535 kg |
+| Dunridge Crotale III Spider | Sportive | V10 8.3 atmo à allumage irrégulier • Propulsion | 507 ch | 1536 kg |
+| Dunridge Crotale IV Coupé | Sportive | V10 8.4 atmo à allumage irrégulier • Propulsion | 608 ch | 1569 kg |
+| Dunridge Crotale IV Piste | Sportive | V10 8.4 atmo à allumage irrégulier • Propulsion | 608 ch | 1546 kg |
+| Dunridge Crotale V Coupé | Sportive | V10 8.4 atmo à allumage irrégulier • Propulsion | 649 ch | 1556 kg |
+| Dunridge Crotale V Piste Extrême | Sportive | V10 8.4 atmo à allumage irrégulier • Propulsion | 654 ch | 1537 kg |
+| Lumikaze Kanadé V10 | Supercar | V10 4.8 atmo à 72° • Propulsion | 560 ch | 1560 kg |
+| Lumikaze Kanadé V10 Circuit | Supercar | V10 4.8 atmo à 72° • Propulsion | 571 ch | 1520 kg |
 | Rochevert Vigie Ambulance | Secours | 4 cyl 2.3 turbo diesel • Traction | 165 ch | 2850 kg |
 | Rochevert Bastion 280 Pompe-tonne | Secours | 6 cyl 7.7 turbo diesel • Propulsion | 282 ch | 11200 kg |
 | Rochevert Garrigue 280 4×4 | Secours | 6 cyl 7.7 turbo diesel • Intégrale | 282 ch | 9300 kg |
@@ -567,6 +582,8 @@ node outils/carteCircuit.ts --abords --profil=vermandois   # après une retouche
 ```
 
 Le Triangle de la Vesle (`--profil=vesle`, **8 259 m**, 8 302 m annoncés en 1954) suit une photographie aérienne ancienne de l'IGN ; `ancien` y remet des champs et retire les ouvrages récents.
+
+Le Circuit de la Rouvraie (`--profil=rouvraie`, **6 627 m**, 6 542 m annoncés en 1955) vient de la même source : descente en forêt, épingle au fond du vallon, cent mètres de dénivelé.
 
 Les abords (bacs, dalles, rails, pneus, clôtures, haies, voies des stands) sont relevés un par un dans `PROFILS` : aucune glissière n'est inventée. Bacs et dalles sont des contours (`nappes`) ; le gravier est un vrai terrain (`physique/terrains.ts`, `Sol.profond`).
 

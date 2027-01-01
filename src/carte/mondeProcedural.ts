@@ -3,6 +3,7 @@
  * Port-Azur, Autodrome d'Azur, autoroute A1, Grand Viaduc, col alpin,
  * canyon ocre, spéciale gravier, piste terre, stations, garages et points relais.
  */
+import { coupesLisses, pointLisse } from "./arrondi.ts";
 import { COURONNE, type Pelouse, pelouseDe } from "./pelouse.ts";
 import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
 import { GARDE_GRAVIER, placeGrille, SolKarting } from "./karting.ts";
@@ -1876,7 +1877,12 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   };
   // Tout le reste est posé : garages BD supplémentaires et concessions prennent les emplacements encore libres.
   const vendeurs = vendeursPour(longueurAvant / 1000, { voiture: VOITURES_EN_VENTE, moto: MOTOS });
-  const implanterSur = (ici: TronconRoute[], l: readonly Vendeur[], km: number) => implanter({ routes, ici, noeuds: anciens, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, l, km);
+  // Le maillage vient après, sur des tracés fixes : ce qui se pose ici n'a pas le droit d'être sur leur passage, quel que soit le nombre de marques.
+  const prevu = etape > 0 ? options.maillage || MAILLAGE : null, base = prevu ? 1 + Math.max(...prevu.routes.flatMap((q) => [q[3], q[4]])) - prevu.noeuds.length : 0;
+  /** Même sans maillage ni terres lointaines : l'existant ne dépend pas d'eux. Un carrefour absent de cette version de l'île est loin de ce qui s'y pose. */
+  const bout = (n: number): [number, number][] => { if (n >= base) { const [, x, z] = prevu!.noeuds[n - base]; return [[x, z]]; } return N[n] && n < nbNL ? [[N[n].x, N[n].z]] : []; };
+  const promises = (prevu ? prevu.routes : []).flatMap(([, , , de, a, milieu, genre]) => { const pts = [...bout(de), ...milieu, ...bout(a)]; return pts.slice(1).flatMap(([x, z], i) => { const [x0, z0] = pts[i], n = Math.ceil(Math.hypot(x - x0, z - z0) / 12); return Array.from({ length: n + 1 }, (_, k) => ({ x: x0 + ((x - x0) * k) / n, z: z0 + ((z - z0) * k) / n, demi: GENRES_MAILLAGE[genre].largeur / 2 })); }); });
+  const implanterSur = (ici: TronconRoute[], l: readonly Vendeur[], km: number) => implanter({ routes, ici, noeuds: anciens, stations, garages, relais, lieux, batiments, arbres, occupe, promises, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, l, km);
   const concessions = implanterSur(routesAvant, vendeurs, longueurAvant / 1000);
   if (lointain) {
     // Les équipements des terres lointaines viennent après tout le reste : rien d'existant ne bouge.
@@ -2771,7 +2777,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         // Grand panneau à 170 m du carrefour ; un peu plus loin ou plus près si un accès, une route ou un autre panneau gêne
         type Emplacement = { x: number; z: number; p: PointRoute; sAvant: number };
         let place = null as Emplacement | null, cachee = null as Emplacement | null;
-        for (const e of nd.voie ? [0, 30, -30, 60, -60, -90, -120, 90, 120, 160, 200, -140, -160, -180] : [0, 15, -15, 30, -30, 45, -45, 60, -60]) {
+        for (const e of nd.voie ? [0, 30, -30, 60, -60, -90, -120, 90, 120, 160, 200, -140, -160, -180] : [0, 15, -15, 30, -30, 45, -45, 60, -60, -75, 75, -90, 90]) {
           const sAvant = (nd.rayon ?? 0) + (nd.voie ? 230 : Math.min(170, total * 0.42)) + e; if (sAvant > amont) continue;
           const i = borne(Math.round((versFin ? total - sAvant : sAvant) / pasR), 0, n - 1), p = r.points[i], lat = (demi + (sur ? sur[i] : 0) + 4.4) * c, x = p.x - p.tz * lat, z = p.z + p.tx * lat;
           if (sur && sur[i] > 14) continue; // derrière une concession, personne ne le lirait
@@ -3221,13 +3227,16 @@ export function railsDeRoute(r: TronconRoute, sol: (x: number, z: number) => num
     for (let i = 0; i < l.length; i += 2) {
       const a = l[i], b = l[i + 1];
       for (let k = a; k < b; k++) {
-        const p = pts[k * PAS], q = pts[(k + 1) * PAS], [x1, z1] = en(p, dRail), [x2, z2] = en(q, dRail);
-        out.push({
-          x1, z1, y1: sol(x1, z1), x2, z2, y2: sol(x2, z2),
-          n1: [p.tz * cote, -p.tx * cote], n2: [q.tz * cote, -q.tx * cote],
-          deb: k === a, fin: k === b - 1, tx: p.tx, tz: p.tz, cote,
-          chevron: Math.abs(p.courbure) > 0.009 && (p.courbure > 0 ? -1 : 1) === cote && k % 4 === 0,
-        });
+        // La glissière suit le virage comme la chaussée, pour l'œil et pour le choc ; un seul chevron par travée.
+        const i0 = k * PAS, coupes = coupesLisses(pts, i0, i0 + PAS), n = coupes.length - 1, chevron = Math.abs(pts[i0].courbure) > 0.009 && (pts[i0].courbure > 0 ? -1 : 1) === cote && k % 4 === 0;
+        for (let c = 0; c < n; c++) {
+          const p = pointLisse(pts, coupes[c]), q = pointLisse(pts, coupes[c + 1]), [x1, z1] = en(p, dRail), [x2, z2] = en(q, dRail);
+          out.push({
+            x1, z1, y1: sol(x1, z1), x2, z2, y2: sol(x2, z2),
+            n1: [p.tz * cote, -p.tx * cote], n2: [q.tz * cote, -q.tx * cote],
+            deb: k === a && c === 0, fin: k === b - 1 && c === n - 1, tx: p.tx, tz: p.tz, cote, chevron: chevron && c === n >> 1,
+          });
+        }
       }
     }
   }

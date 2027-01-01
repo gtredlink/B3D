@@ -53,6 +53,8 @@ export interface AbordsCircuit {
   rails: number[][]; clotures: number[][]; haies: number[][];
   /** Axe de la voie des stands : de la piste au paddock, puis du départ des stands à la piste. */
   entree: number[]; sortie: number[];
+  /** Pompe avec borne et atelier, sur le parking : x, z (m) et cap de la voie. */
+  services?: { station: [number, number, number]; garage: [number, number, number] };
   /** Blocs verts et blancs au lieu de rouges et blancs. */
   vert?: boolean;
   /** Bottes de paille au lieu des piles de pneus. */

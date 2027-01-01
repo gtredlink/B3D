@@ -52,6 +52,7 @@ export const TYPES: Gabarit[] = [
   auto("boxer5_c", 0.1, 28, 2.6), auto("boxer5_club", 0.02, 28, 2.6), auto("boxer5_t", 0.04, 28, 2.6), auto("boxer5_clubt", 0.01, 28, 2.6),
   auto("boxer6_c", 0.1, 28, 2.6), auto("boxer6_s", 0.08, 28, 2.6), auto("boxer6_sa", 0.08, 28, 2.6), auto("boxer6_club", 0.02, 28, 2.6), auto("boxer6_t", 0.04, 28, 2.6),
   auto("boxer7_s", 0.1, 28, 2.6), auto("boxer7_sa", 0.1, 28, 2.6), auto("boxer7_s2", 0.1, 28, 2.6), auto("boxer7_club", 0.03, 28, 2.6), auto("boxer7_clubt", 0.01, 28, 2.6),
+  auto("crotale1", 0.03, 28, 2.6), auto("crotale2", 0.04, 28, 2.6), auto("crotale3", 0.04, 28, 2.6), auto("crotale4", 0.03, 28, 2.6), auto("crotale4_piste", 0.01, 28, 2.6), auto("crotale5", 0.03, 28, 2.6), auto("crotale5_piste", 0.01, 28, 2.6), auto("kanade", 0.01, 28, 2.6), auto("kanade_piste", 0.01, 28, 2.6),
   auto("boxer8_c", 0.1, 28, 2.6), auto("boxer8_s", 0.1, 28, 2.6), auto("boxer8_gts", 0.06, 28, 2.6), auto("boxer8_club", 0.03, 28, 2.6), auto("boxer8_ts", 0.04, 28, 2.6),
   auto("yamaneko", 7), auto("massif", 6), auto("nordmark", 2, 25, 2.0), auto("eclair_y", 4, 26, 2.2), auto("foudre_x", 0.3, 27, 2.4), auto("fjord", 5), auto("abisko", 0.5, 27, 2.4), auto("tribu", 5, 24, 1.5), auto("avant_rs", 0.35, 28, 2.6),
   auto("facteur", 6, 23, 1.4), auto("atelier", 5, 22, 1.3), auto("baroudeur", 1, 25, 2), auto("mulet", 2, 23, 1.4), auto("4x4", 2, 23, 1.6),

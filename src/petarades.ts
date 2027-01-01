@@ -50,6 +50,7 @@ const TEMPERAMENTS: Record<string, SpecPetarades> = {
   boxer2_30: CARBURATEURS, boxer2_32: CARBURATEURS, boxer2_t: { ...VIEUX_TURBO, chance: 0.45 },
   boxer3_c: ATMO, boxer3_rs: ATMO, boxer3_t: { ...VIEUX_TURBO, force: 0.52, chance: 0.32, coups: 2 },
   boxer4_c: ATMO, boxer4_rs: ATMO, boxer4_t: { ...MODERNE, force: 0.42, chance: 0.2, coups: 2 }, boxer4_clubt: { ...MODERNE, force: 0.48, chance: 0.28, coups: 2 },
+  crotale1: ATMO, crotale2: ATMO, crotale3: ATMO, crotale4: ATMO, crotale4_piste: ATMO, crotale5: ATMO, crotale5_piste: ATMO, kanade: ATMO, kanade_piste: ATMO,
   boxer5_c: ATMO, boxer5_club: ATMO, boxer5_t: MODERNE, boxer5_clubt: { ...MODERNE, force: 0.46, chance: 0.22, coups: 2 },
   boxer6_c: ATMO, boxer6_s: ATMO, boxer6_sa: ATMO, boxer6_club: ATMO, boxer6_t: MODERNE,
   boxer7_s: ATMO, boxer7_sa: ATMO, boxer7_s2: MODERNE, boxer7_club: ATMO, boxer7_clubt: { ...MODERNE, force: 0.52, chance: 0.26, coups: 2, flamme: 0.6 },
@@ -60,7 +61,7 @@ const TEMPERAMENTS: Record<string, SpecPetarades> = {
 /** Motos : carburateurs d'époque, sportives, gros monos et bicylindres. Les petites cylindrées, les routières et les deux-temps restent sages. */
 const MOTOS_A_FLAMMES: Record<string, SpecPetarades> = {};
 for (const id of ["quatuor750", "goeland900", "caravane750", "guepier600", "primadonna", "cormoran750", "albatros1100"]) MOTOS_A_FLAMMES[id] = CARBURATEURS;
-for (const id of ["sportive", "r1_cp4", "panigale_v4", "pelerin", "gypaete", "hobereau", "circaete", "aspic", "supersport600", "daytona", "hayase900", "triple", "guepard", "bourdon", "milan900", "tiercelet650"]) MOTOS_A_FLAMMES[id] = SPORTIVE;
+for (const id of ["sportive", "r1_cp4", "panigale_v4", "pelerin", "gypaete", "hobereau", "circaete", "aspic", "supersport600", "daytona", "hayase900", "cuiniao675r", "cuiniao675n", "kongque450r", "triple", "guepard", "bourdon", "milan900", "tiercelet650"]) MOTOS_A_FLAMMES[id] = SPORTIVE;
 MOTOS_A_FLAMMES.ouragan = { ...SPORTIVE, force: 0.5, chance: 0.22, passage: 0.18, flamme: 0.8 };
 for (const id of ["supermotard", "chacal", "loup1290", "gipfel990", "hyper950", "mono500", "butor500", "roadster", "autour", "merle", "vagabonde", "trail", "brightway", "fleetway", "coyote", "custom", "mammouth", "goliath", "luchs1200"]) MOTOS_A_FLAMMES[id] = GROS_COUPS;
 const TEMPERAMENTS_SPORT: Record<string, SpecPetarades> = {
@@ -73,7 +74,7 @@ export const petaradesDe = (id: string, sport = false): SpecPetarades | null => 
 export const VOITURES_A_FLAMMES = Object.keys(TEMPERAMENTS), MOTOS_FLAMMES = Object.keys(MOTOS_A_FLAMMES);
 
 /** Motos à commande de boîte assistée : on monte les rapports gaz ouverts, l'allumage coupé quelques centièmes. Les autos à double embrayage au tempérament vif le font aussi ; les autres gardent leur seul « prrout » (`petDsg`, son.ts). */
-const SHIFTERS = new Set(["sportive", "r1_cp4", "panigale_v4", "triple", "guepard", "hyper950", "chacal", "loup1290", "autour", "bourdon", "epervier", "mouflon", "grue", "gypaete", "circaete", "aspic", "ouragan", "busard", "goliath", "hayase700", "hayase900", "libellule_400"]);
+const SHIFTERS = new Set(["sportive", "r1_cp4", "panigale_v4", "triple", "guepard", "hyper950", "chacal", "loup1290", "autour", "bourdon", "epervier", "mouflon", "grue", "gypaete", "circaete", "aspic", "ouragan", "busard", "goliath", "hayase700", "hayase900", "cuiniao675r", "cuiniao675n", "kongque450r", "libellule_400"]);
 export const aShifter = (f: { id: string; doubleEmbrayage?: boolean }) => SHIFTERS.has(f.id) || Boolean(f.doubleEmbrayage && TEMPERAMENTS[f.id]);
 /** Claquement de la coupure d'allumage au passage du rapport supérieur, 0 à 1 : rien sur un filet de gaz, sec à pleine charge près du rupteur. */
 export function claquementShifter(gaz: number, regime: number, alea = 0.5): number {

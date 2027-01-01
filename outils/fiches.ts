@@ -25,6 +25,7 @@ const REPERES: Record<string, readonly [number, number, number]> = {
   hachi: [6600, 5200, 5], berlinette: [6000, 5000, 5], cantata: [7500, 5500, 5], chamois: [5800, 3000, 4], kitsune_240: [5600, 4400, 5], fjord: [5400, 2500, 5], brise: [7000, 4000, 6], brise_rf: [7000, 4000, 6], sorano2000: [8300, 7500, 6], kaminari: [5600, 4800, 6], onyx: [7000, 3700, 6], kitsune_370: [7000, 5200, 6], mulet: [6000, 4000, 5],
   boxer1_t: [5600, 4000, 5], boxer1_s: [6500, 5200, 5], boxer1_rs: [6300, 5100, 5],
   boxer2_30: [5900, 4300, 5], boxer2_32: [5900, 4800, 5], boxer2_t: [5500, 0, 4],
+  crotale1: [4600, 3600, 6], crotale2: [5200, 3700, 6], crotale3: [5600, 4200, 6], crotale4: [6100, 5000, 6], crotale4_piste: [6100, 5000, 6], crotale5: [6150, 4950, 6], crotale5_piste: [6200, 5000, 6], kanade: [8700, 6800, 6], kanade_piste: [8700, 6800, 6],
   boxer3_c: [6100, 4800, 5], boxer3_rs: [6100, 4800, 5], boxer3_t: [5500, 0, 5],
   boxer4_c: [6100, 5250, 6], boxer4_rs: [6500, 5400, 6], boxer4_t: [5750, 0, 6], boxer4_clubt: [5750, 0, 6],
   boxer5_c: [6800, 4600, 6], boxer5_club: [7400, 5000, 6], boxer5_t: [6000, 0, 6], boxer5_clubt: [5700, 0, 6],

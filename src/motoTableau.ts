@@ -45,6 +45,12 @@ const PARTICULIERS: Record<string, Reglage> = {
   // Roadsters et petites cylindrées.
   mono125: { ...POSITIF, type: "lcd", fond: "#9fb4bd" },
   grillon: { ...NEGATIF, type: "lcd", h: 0.06, encre: "#bfe3ff", vif: "#bfe3ff" },
+  cuiniao675r: { type: "barre", vif: "#2fd6c8", bouchons: 0x12b3ad },
+  cuiniao675n: { type: "arc", vif: "#2fd6c8" },
+  kongque450r: { type: "arc", vif: "#ff4a3a" },
+  kongque450rl: { type: "lcd", l: 0.12, h: 0.07, y: 0.17, z: -0.09 },
+  kongque800: { type: "barre", vif: "#f2f2f2", y: 0.145, z: -0.09 },
+  cuiniao450t: { type: "arc", vif: "#58b7ff", y: 0.14, z: -0.09 },
   mesange_mt18: { ...NEGATIF, type: "lcd", l: 0.132, y: 0.092, z: -0.098 },
   mesange_mt: { ...NEGATIF, type: "lcd", l: 0.132, y: 0.092, z: -0.098 },
   roadster: { ...POSITIF, type: "aiguille" },

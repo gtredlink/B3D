@@ -1,0 +1,137 @@
+{
+ "crotale1": {
+  "modele": "crotale1",
+  "debut": 1992,
+  "fin": 1995,
+  "neuf": null,
+  "occasion": {
+   "bas": 45000,
+   "moyen": 62000,
+   "haut": 90000,
+   "kmBas": 100000,
+   "kmHaut": 20000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "crotale2": {
+  "modele": "crotale2",
+  "debut": 1996,
+  "fin": 2002,
+  "neuf": null,
+  "occasion": {
+   "bas": 60000,
+   "moyen": 85000,
+   "haut": 130000,
+   "kmBas": 100000,
+   "kmHaut": 15000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "crotale3": {
+  "modele": "crotale3",
+  "debut": 2003,
+  "fin": 2006,
+  "neuf": null,
+  "occasion": {
+   "bas": 40000,
+   "moyen": 52000,
+   "haut": 68000,
+   "kmBas": 90000,
+   "kmHaut": 20000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "crotale4": {
+  "modele": "crotale4",
+  "debut": 2008,
+  "fin": 2010,
+  "neuf": null,
+  "occasion": {
+   "bas": 65000,
+   "moyen": 85000,
+   "haut": 110000,
+   "kmBas": 70000,
+   "kmHaut": 10000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "crotale4_piste": {
+  "modele": "crotale4_piste",
+  "debut": 2008,
+  "fin": 2010,
+  "neuf": null,
+  "occasion": {
+   "bas": 100000,
+   "moyen": 130000,
+   "haut": 180000,
+   "kmBas": 40000,
+   "kmHaut": 5000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "crotale5": {
+  "modele": "crotale5",
+  "debut": 2013,
+  "fin": 2017,
+  "neuf": null,
+  "occasion": {
+   "bas": 95000,
+   "moyen": 120000,
+   "haut": 155000,
+   "kmBas": 60000,
+   "kmHaut": 8000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "crotale5_piste": {
+  "modele": "crotale5_piste",
+  "debut": 2016,
+  "fin": 2017,
+  "neuf": null,
+  "occasion": {
+   "bas": 170000,
+   "moyen": 220000,
+   "haut": 320000,
+   "kmBas": 25000,
+   "kmHaut": 2000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "kanade": {
+  "modele": "kanade",
+  "debut": 2010,
+  "fin": 2012,
+  "neuf": null,
+  "occasion": {
+   "bas": 700000,
+   "moyen": 950000,
+   "haut": 1500000,
+   "kmBas": 30000,
+   "kmHaut": 2000
+  },
+  "collection": true,
+  "sur": "voisin"
+ },
+ "kanade_piste": {
+  "modele": "kanade_piste",
+  "debut": 2011,
+  "fin": 2012,
+  "neuf": null,
+  "occasion": {
+   "bas": 1300000,
+   "moyen": 1600000,
+   "haut": 2000000,
+   "kmBas": 15000,
+   "kmHaut": 1000
+  },
+  "collection": true,
+  "sur": "voisin"
+ }
+}

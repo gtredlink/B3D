@@ -157,7 +157,7 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBas
       coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron, taxi } : { taxi },
     );
     if (!expo && TYPES[type].radar) boitiersRadar(ca);
-    const vides = ca.so.nt; if (!expo) conducteurTrafic(ca.so, ca, teinte + type);
+    const vides = ca.so.nt; if (!expo) conducteurTrafic(ca.so, ca, teinte + type, !taxi && !ca.secours && !TYPES[type].radar && (teinte * 7 + type * 3) % 5 < 2); // deux voitures sur cinq roulent à deux
     const geo = geometries(ca.so), occupant = expo ? undefined : placeOccupant(ca.so, vides, geo);
     for (const gg of [geo.opaque, geo.verre, geo.feu, geo.phare, geo.clignos[0], geo.clignos[1]]) {
       if (gg) gg.userData.partage = true;
