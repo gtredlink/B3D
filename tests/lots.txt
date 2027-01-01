@@ -1,0 +1,295 @@
+tests/performances.test.ts
+tests/modeles.test.ts|^aucune pièce ne flotte dans le vide, sur les voitures comme sur les motos
+tests/ombresPleines.test.ts|^autos : ombre pleine
+tests/passagers.test.ts
+tests/pneusAile.test.ts
+tests/cadrans.test.ts
+tests/physique.test.ts|^aide coupée. équilibre tenu . la roue se dose
+tests/modeles.test.ts|^banquettes . d.une garnitur
+tests/ombresPleines.test.ts|^motos : l
+tests/regulateur.test.ts
+tests/eco.test.ts
+tests/ombresPleines.test.ts|^circulation et
+tests/modeles.test.ts|^habitacle & feux : zéro traversée de coque et optiques visibles sur toutes les voitures
+tests/modeles.test.ts|^conducteur . jambes entière
+tests/son.test.ts
+tests/modeles.test.ts|^conducteur : casque sous le pavillon et dans les vitres, mains au volant, tête masquée en vue intérieure
+tests/itineraire.test.ts
+tests/rechargeable.test.ts
+tests/conduiteAuto.test.ts
+tests/modeles.test.ts|^modèles : chaque voiture a une carrosserie complète, sans sommet invalide et dans son gabarit
+tests/modeles.test.ts|^moteur : chaque voiture en a un, sous la tôle, et il s'arrache comme une pièce
+tests/modeles.test.ts|^moteur : la cuve et le tablier restent sous la carrosserie, vitres comprises
+tests/chargement.test.ts
+tests/visibilite.test.ts|^dernier quart
+tests/visibilite.test.ts|^second quart
+tests/quartiers.test.ts
+tests/energie.test.ts
+tests/visibilite.test.ts|^premier quart
+tests/pietons.test.ts
+tests/catalogue.test.ts
+tests/visibilite.test.ts|^tiers quart
+tests/modelesMoto.test.ts|silhouette moto|position des yeux|accident plie|moto éclatée|la lueur du phare|tableaux de bord des motos
+tests/modelesMoto.test.ts|^choc frontal à moto . la ro
+tests/hybride.test.ts
+tests/circuitSol.test.ts
+tests/tenue.test.ts
+tests/circuitsAisne.test.ts
+tests/bus.test.ts
+tests/glisse.test.ts
+tests/modeles.test.ts|^trafic : tous les types d'usagers, voitures et motos du catalogue comprises, se construisent proprement avec clignotants et déformation
+tests/petarades.test.ts
+tests/faceAFace.test.ts
+tests/aires.test.ts
+tests/traficCircuit.test.ts
+tests/plaques.test.ts
+tests/cyclistes.test.ts
+tests/equipements.test.ts
+tests/solEchangeurs.test.ts
+tests/braquages.test.ts
+tests/codeRoute.test.ts
+tests/pilotes.test.ts
+tests/modelesMoto.test.ts|^choc de biais. de côté et d
+tests/retrogradage.test.ts
+tests/freinage100.test.ts
+tests/modeles.test.ts|^intérieurs : deux cadrans lisibles depuis le siège et des planches vraiment différentes
+tests/humain.test.ts
+tests/autoroutes.test.ts
+tests/teleport.test.ts
+tests/trafic.test.ts
+tests/preparation.test.ts|lot d
+tests/recharge.test.ts
+tests/gravier.test.ts
+tests/gibier.test.ts
+tests/preparation.test.ts|lot c
+tests/carriere.test.ts
+tests/permis.test.ts
+tests/modelesMoto.test.ts|chaque moto se construit|gabarits et proportions|optiques et feux|aucune pièce|compteur lisible
+tests/colMoto.test.ts
+tests/flammes.test.ts
+tests/preparation.test.ts|lot b
+tests/carte.test.ts|^panneaux de direction . cha
+tests/responsabilite.test.ts
+tests/accident.test.ts
+tests/circuit.test.ts
+tests/preparation.test.ts|lot a
+tests/carburant.test.ts
+tests/biplace.test.ts
+tests/lieux.test.ts
+tests/concessions.test.ts
+tests/barrage.test.ts
+tests/voiture.test.ts
+tests/physique.test.ts|^au clavier. gaz à fond et |^moto à 45 km.h . tourne da|^plein gaz. la moto reste a
+tests/poursuite.test.ts
+tests/maintienVoie.test.ts
+tests/physique.test.ts|^demi.tour lent freiné . auc
+tests/boite.test.ts
+tests/crans.test.ts
+tests/exploration.test.ts
+tests/campagne.test.ts
+tests/consommation.test.ts
+tests/pelouse.test.ts
+tests/gommeJeu.test.ts
+tests/fluidite.test.ts
+tests/biens.test.ts
+tests/densitePolice.test.ts
+tests/physique.test.ts|^accélération et vitesse ma|^slalom débrayé. sans air n|^wheeling . il se dose. App
+tests/convoi.test.ts
+tests/departCanon.test.ts
+tests/secoursReels.test.ts
+tests/habitations.test.ts
+tests/kartLocation.test.ts
+tests/ombresPleines.test.ts|^autos : pleine aussi
+tests/feuxMoto.test.ts
+tests/places.test.ts
+tests/vieQuotidienne.test.ts
+tests/retroviseurs.test.ts
+tests/plages.test.ts
+tests/maisons.test.ts
+tests/signalisation.test.ts
+tests/blocage.test.ts
+tests/performancesMotos.test.ts
+tests/stabiliteMoto.test.ts
+tests/carte.test.ts|^monde procédural . Port.Azu
+tests/stationnement.test.ts
+tests/physique.test.ts|^wheeling . la boîte passe le rapport suivant 
+tests/feux.test.ts
+tests/physique.test.ts|^freiner à fond sur l.angle|^sans ABS sur sol très accr|^jamais frustrant . ni un w
+tests/carte.test.ts|^vue lointaine . les routes au sol restent pos
+tests/roulageLointain.test.ts
+tests/carte.test.ts|^réseau . tout le monde est 
+tests/freinageMoto.test.ts
+tests/modeles.test.ts|^feux à trois lames . les trois se voient de d
+tests/preparateurs.test.ts
+tests/physique.test.ts|^aucune chute au slalom. de|^figures . wheeling. stoppi|^wheeling . zone verte posé
+tests/vraieVie.test.ts
+tests/scenarios.test.ts
+tests/surPlace.test.ts
+tests/champs.test.ts
+tests/multi.test.ts
+tests/physique.test.ts|^sans anticabrage. plein ga|^en dévers. la moto pilotée|^wheeling demandé en plein 
+tests/modelesMoto.test.ts|compteur dégagé, dans
+tests/touriste.test.ts
+tests/railsPoses.test.ts
+tests/carte.test.ts|^monde procédural : continuité stricte de hauteurSol sur la grande carte
+tests/piste.test.ts
+tests/littoral.test.ts
+tests/carte.test.ts|^rendu : aucune chaussée ni bretelle sous le terrain .triangles 10 m. ni sous l'horizon lointain
+tests/carte.test.ts|^panneaux annonciateurs : giratoires, carrefours et virages prévenus à temps, du bon côté
+tests/gares.test.ts
+tests/carte.test.ts|^accès : chaque station, garage et relais est sur une bretelle revêtue, de plain-pied, sans obstacle sur la voie ni sur la chaussée
+tests/carte.test.ts|^mobilier cassable : chaque borne, panneau et lampadaire porte son énergie de rupture, s'abat en un objet autonome et se relève
+tests/fourgonsAd.test.ts
+tests/interventions.test.ts
+tests/vueArrivee.test.ts
+tests/pneumatiques.test.ts
+tests/sauvegardes.test.ts
+tests/carte.test.ts|^décor solide : chaque plante affichée a son obstacle au même endroit, aucun obstacle ne mord une chaussée
+tests/voitureRadar.test.ts
+tests/maillage.test.ts
+tests/presses.test.ts
+tests/carte.test.ts|^marquages et panneaux : modulations françaises, rien dans les carrefours, chaque panneau a son obstacle hors chaussée
+tests/collisions.test.ts
+tests/carte.test.ts|^terre-plein central .option. : 2×2 voies élargies, séparateur continu hors coupures, coupures bitumées franchissables
+tests/physique.test.ts|^aide coupée . frein arrière ou rapport supéri
+tests/carte.test.ts|^bordures : hauteur physique du trottoir = hauteur rendue, arête franche au bord, aucune arête en travers d'une chaussée
+tests/carte.test.ts|^taille du monde . plus de 2
+tests/karting.test.ts
+tests/gendarmerie.test.ts
+tests/carte.test.ts|^terres lointaines . l.ancie
+tests/carte.test.ts|^routes : pente plafonnée par type de voie, déblais et remblais modérés, aucun lacet qui se recoupe
+tests/rondsPoints.test.ts
+tests/modeles.test.ts|^intérieurs famille Tarn . d
+tests/carte.test.ts|^carrefours : plateau commun plat .tracé, physique., bras écartés d'au moins 30°, giratoires cohérents
+tests/crevaison.test.ts
+tests/carte.test.ts|^carte agrandie : l'île d'origine est inchangée .routes, équipements, départs, sol., et tout le neuf est joignable
+tests/carte.test.ts|^monde procédural : moto, voiture et trafic réseau localisé roulent de façon stable
+tests/carte.test.ts|^échangeur dénivelé .option. : nœuds de pleine voie, A1 continue sur un pont, bretelles à sens unique, deux niveaux lus selon l'altitude
+tests/carenage.test.ts
+tests/arrondi.test.ts
+tests/carte.test.ts|^recaler : toujours une vraie route, dans le sens de circulation, même loin de tout tracé
+tests/carte.test.ts|^équipements des terres loin
+tests/modeles.test.ts|^sorties d.échappement . nom
+tests/epave.test.ts
+tests/circulation.test.ts
+tests/resserre.test.ts
+tests/bruitsUsure.test.ts
+tests/accesCircuit.test.ts
+tests/roulent.test.ts
+tests/modeles.test.ts|^habitacle Sorano 2000 . combiné numérique en 
+tests/modeles.test.ts|^tonneau : le pavillon s'affaisse sans atteindre la tête, et revient à la réparation
+tests/secours.test.ts
+tests/adherence.test.ts
+tests/ombresPleines.test.ts|^auto accident
+tests/autobloquant.test.ts
+tests/seuilFrein.test.ts
+tests/reglagesEnergie.test.ts
+tests/modelesMoto.test.ts|^moto de la circulation . la
+tests/freinAngle.test.ts
+tests/pannes.test.ts
+tests/modeles.test.ts|^poste de piste . réservé à 
+tests/tonneau.test.ts
+tests/modeles.test.ts|^chocs & pièces : pièces détachables, déformation sans NaN, réparation et taxi
+tests/servicesCircuit.test.ts
+tests/bordures.test.ts
+tests/talon.test.ts
+tests/physique.test.ts|^pour pencher à droite. le |^sans aucune aide. la moto |^boîte automatique . la spo
+tests/voieGauche.test.ts
+tests/voisins.test.ts
+tests/carburants.test.ts
+tests/physique.test.ts|^arrêt depuis 100 km.h . 36|^roue libre . l.énergie ne |^moto . moteur cassé. elle 
+tests/vitres.test.ts
+tests/ombresPleines.test.ts|^index all
+tests/telemetrie.test.ts
+tests/appui.test.ts
+tests/froissement.test.ts
+tests/passage.test.ts
+tests/spectateurs.test.ts
+tests/modeles.test.ts|^froissement : le capot se plie, le moteur recule, tout revient à la réparation
+tests/preparation.test.ts|^transmission . le moteur préparé seul garde l
+tests/halos.test.ts
+tests/sol.test.ts
+tests/eclatement.test.ts
+tests/courrier.test.ts
+tests/langues.test.ts
+tests/faillite.test.ts
+tests/hybrideSon.test.ts
+tests/installeur.test.ts
+tests/garage.test.ts
+tests/modeles.test.ts|^gabarits : chaque voiture respecte les proportions, les portes et les places de son type
+tests/carteZoom.test.ts
+tests/preparation.test.ts|^partie d.avant . la boîte déjà adaptée au mot
+tests/autonomie.test.ts
+tests/familles.test.ts
+tests/livraisons.test.ts
+tests/tole.test.ts
+tests/accidentes.test.ts
+tests/abonnements.test.ts
+tests/ombresFoule.test.ts
+tests/livrees.test.ts
+tests/projetAtelier.test.ts
+tests/modeles.test.ts|^gabarits : un modèle mal décrit est ramené à une silhouette plausible, et le contrôle voit les erreurs
+tests/reserveChocs.test.ts
+tests/pantin.test.ts
+tests/surregime.test.ts
+tests/usure.test.ts
+tests/revente.test.ts
+tests/mobile.test.ts
+tests/qualite.test.ts
+tests/pieces.test.ts
+tests/eau.test.ts
+tests/modeles.test.ts|^diesels . régime bas. coupl
+tests/journeeCircuit.test.ts
+tests/carte.test.ts|^mémoire des mondes : position reprise, dernière carte retrouvée, anciennes îles oubliées
+tests/zoneRadar.test.ts
+tests/shizuku.test.ts
+tests/assurance.test.ts
+tests/readme.test.ts
+tests/courses.test.ts
+tests/pays.test.ts
+tests/autoEcole.test.ts
+tests/universelle.test.ts
+tests/profils.test.ts
+tests/charte.test.ts
+tests/eclairage.test.ts
+tests/aide.test.ts
+tests/fiabilite.test.ts
+tests/miniatures.test.ts
+tests/rendu.test.ts
+tests/airbags.test.ts
+tests/marche.test.ts
+tests/meteo.test.ts
+tests/licences.test.ts
+tests/fiches.test.ts
+tests/degatsGardes.test.ts
+tests/rayures.test.ts
+tests/pression.test.ts
+tests/boiteOrigine.test.ts
+tests/atelierMaison.test.ts
+tests/debris.test.ts
+tests/copieDisque.test.ts
+tests/usureCircuit.test.ts
+tests/champ.test.ts
+tests/rythmeLieux.test.ts
+tests/gommeMulti.test.ts
+tests/semis.test.ts
+tests/suspensions.test.ts
+tests/compteurNumerique.test.ts
+tests/secoursDemarrage.test.ts
+tests/degats.test.ts
+tests/entetes.test.ts
+tests/voixAir.test.ts
+tests/heure.test.ts
+tests/musique.test.ts
+tests/ombres.test.ts
+tests/chrono.test.ts
+tests/manette.test.ts
+tests/finesse.test.ts
+tests/csp.test.ts
+tests/agencement.test.ts
+tests/menu.test.ts
+tests/silhouettes.test.ts
+tests/miseAJour.test.ts
+tests/favoris.test.ts
+tests/logos.test.ts
+tests/style.test.ts

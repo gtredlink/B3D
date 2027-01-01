@@ -4545,11 +4545,11 @@ function mettrePause(val: boolean) {
   if (val && taxi) ouvrirEpave();
 }
 {
-  // Réponse des commandes analogiques, et redressement de la moto : quatre curseurs, leur tracé (doigt en abscisse, dose en ordonnée) et le retour aux valeurs conseillées.
-  const champs = (["stick", "gaz", "frein", "retour"] as const).map((n) => [n, $(`rep-${n}`) as HTMLInputElement] as const), svg = $("rep-courbes");
+  // Réponse des commandes analogiques, puis bascule et redressement de la moto : cinq curseurs, leur tracé (doigt en abscisse, dose en ordonnée) et le retour aux valeurs conseillées.
+  const champs = (["stick", "gaz", "frein", "douceur", "retour"] as const).map((n) => [n, $(`rep-${n}`) as HTMLInputElement] as const), svg = $("rep-courbes");
   const trace = (f: (x: number) => number, x0: number, classe: string, nom: string) => `<g transform="translate(${x0} 4)"><rect width="60" height="80" /><path class="${classe}" d="${Array.from({ length: 31 }, (_, i) => `${i ? "L" : "M"}${i * 2} ${(80 - 80 * f(i / 30)).toFixed(1)}`).join("")}" /><text x="30" y="95">${nom}</text></g>`;
   const dire = () => {
-    for (const [n, c] of champs) { c.value = String(entrees.reponse[n]); $(`rep-${n}-val`).textContent = `${Math.round(entrees.reponse[n] * 100)} %`; }
+    for (const [n, c] of champs) { c.value = String(entrees.reponse[n]); $(`rep-${n}-val`).textContent = n === "retour" && !entrees.reponse.retour ? traduit("Aucun") : `${Math.round(entrees.reponse[n] * 100)} %`; }
     const r = entrees.reponse; svg.innerHTML = trace((x) => doserStick(x, r.stick), 2, "stick", traduit("Stick")) + trace((x) => doserGachette(x, r.gaz), 70, "gaz", traduit("Gaz")) + trace((x) => doserFrein(x, r.frein), 138, "frein", traduit("Frein"));
   };
   for (const [n, c] of champs) c.oninput = () => { entrees.reglerReponse({ [n]: Number(c.value) }); dire(); };
@@ -4984,7 +4984,7 @@ let pedales: Commandes = entrees.commandes;
 const stationnement = new Stationnement(); let auMenu = false;
 function avancer(dt: number) {
   entrees.enMenu = panneauOuvert() !== null; entrees.enSession = session.ouvert;
-  moto.retour = entrees.reponse.retour;
+  moto.retour = entrees.reponse.retour; moto.douceur = entrees.reponse.douceur;
   let cmd = entrees.lire(dt, v === voiture, aides.origine && aides.abs && !v.abs ? v.freinTenable : null, v.vitesse * (v === voiture && voiture.fiche.kart ? 1.8 : 1)); // un kart est vif à 60 km/h comme une auto à 110
   { const l = entrees.appuis(); if (l.length) camera.interrompre(); l.forEach(agir); }
   naviguerManette();

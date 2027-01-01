@@ -3396,5 +3396,8 @@ const it: Record<string, string> = {
   "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».": "In circuito, il carro attrezzi parte dai box o da una postazione vicina e pulisce la pista. Il giro resta valido, con la dicitura «bandiera gialla».",
   "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.": "L'opzione è nella scheda Partita. Non ha effetto in multigiocatore.",
   "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.": "Scattano secondo la forza e la direzione dell'urto: frontale da circa 26 km/h contro un muro, il doppio contro un'auto ferma; di lato o nel ribaltamento, lungo i finestrini.",
+  "Au milieu : réglage conseillé. À droite, la moto se redresse plus vite quand vous lâchez la direction ; tout à gauche, elle garde son angle": "Al centro: regolazione consigliata. A destra, la moto si raddrizza più in fretta quando lasci lo sterzo; tutto a sinistra, mantiene la piega",
+  "Bascule adoucie de la moto": "Piega più dolce della moto",
+  "À 0 %, la moto penche au plus vite quand vous poussez le stick ; plus haut, elle bascule plus doucement": "Allo 0%, la moto piega il più in fretta possibile quando spingi lo stick; più in alto, piega più dolcemente",
 };
 export default it;

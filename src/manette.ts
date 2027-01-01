@@ -12,10 +12,10 @@ const appui = (b: GamepadButton | undefined) => (b ? (b.value > 0 ? b.value : b.
 /** Début doux et fin posée : un même geste du doigt change peu la dose aux deux bouts de la course, là où se jouent le filet de gaz et la limite du pneu. `p` : douceur du début. */
 const courbe = (x: number, p: number, d = 1) => { const c = 0.5 * x ** p + 0.5 * x * x * (3 - 2 * x); return d <= 1 ? x + (c - x) * d : c ** (1 + 0.7 * (d - 1)); };
 /** Progressivité choisie par le joueur : 0 proportionnelle au doigt, 1 conseillée, 2 très douce au début. */
-export interface Reponse { gaz: number; frein: number; stick: number; /** Vitesse à laquelle une moto se redresse, stick relâché. */ retour: number }
-export const REPONSE_CONSEILLEE: Readonly<Reponse> = { gaz: 1, frein: 1, stick: 1, retour: 1 };
+export interface Reponse { gaz: number; frein: number; stick: number; /** Vitesse à laquelle une moto se redresse, stick relâché ; à 0 elle garde son angle. */ retour: number; /** Bascule d'une moto adoucie quand on pousse le stick : 0 la plus vive, 1 la plus douce. */ douceur: number }
+export const REPONSE_CONSEILLEE: Readonly<Reponse> = { gaz: 1, frein: 1, stick: 1, retour: 1, douceur: 0 };
 /** Garde des valeurs utilisables, quoi que contienne le stockage. */
-export const lireReponse = (o: unknown): Reponse => { const r = (o ?? {}) as Partial<Record<keyof Reponse, unknown>>, n = (x: unknown, a: number, b: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : 1); return { gaz: n(r.gaz, 0, 2), frein: n(r.frein, 0, 2), stick: n(r.stick, 0.5, 1.6), retour: n(r.retour, 0.3, 2) }; };
+export const lireReponse = (o: unknown): Reponse => { const r = (o ?? {}) as Partial<Record<keyof Reponse, unknown>>, n = (x: unknown, a: number, b: number, d = 1) => (typeof x === "number" && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d); return { gaz: n(r.gaz, 0, 2), frein: n(r.frein, 0, 2), stick: n(r.stick, 0.5, 1.6), retour: n(r.retour, 0, 2), douceur: n(r.douceur, 0, 1, 0) }; };
 /** Course de gâchette vers dose de gaz : petite zone morte, puis début doux, fond avant la butée. */
 export const doserGachette = (v: number, d = 1) => (v < 0.05 ? 0 : courbe(Math.min(1, (v - 0.05) / 0.9), 1.6, d));
 /** Part d'assagissement de la direction selon l'allure (m/s) : 0 jusqu'à 25 km/h, 1 dès 130. Une vraie direction s'alourdit et une moto résiste par l'effet de ses roues ; un stick, non. */

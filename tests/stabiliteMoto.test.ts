@@ -62,8 +62,34 @@ test("moto : à petite allure elle se referme franchement dans les virages serr�
 test("redressement réglable : plus lent ou plus vif au choix, sans passer de l'autre côté, et inchangé à 100 %", () => {
   const essai = (retour: number) => {
     const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }), m = new Moto(motoParId("roadster")); m.placer(0, 0, 0, sol, 20); m.tempAv = m.tempAr = 70; assert.equal(m.retour, 1); m.retour = retour; let d = 0, a = 0, t = 0, autre = 0;
-    for (let i = 0; i < 5000; i++) { d += Math.max(-0.012, Math.min(0.012, (i < 2000 ? 0.6 : 0) - d)); m.pas({ ...COMMANDES_NEUTRES, direction: d, gaz: 0.25 }, sol); if (i === 2000) a = m.roulis; if (i > 2000) { if (!t && Math.abs(m.roulis) < Math.abs(a) * 0.2) t = i - 2000; autre = Math.max(autre, -m.roulis * Math.sign(a)); } }
+    for (let i = 0; i < 14000; i++) { d += Math.max(-0.012, Math.min(0.012, (i < 2000 ? 0.6 : 0) - d)); m.pas({ ...COMMANDES_NEUTRES, direction: d, gaz: 0.25 }, sol); if (i === 2000) a = m.roulis; if (i > 2000) { if (!t && Math.abs(m.roulis) < Math.abs(a) * 0.2) t = i - 2000; autre = Math.max(autre, -m.roulis * Math.sign(a)); } }
     assert.ok(!m.chute && t > 0 && autre < 0.04, `${retour} : ${t} ms, ${autre.toFixed(3)}`); return t;
   };
   const [lent, normal, vif] = [0.3, 1, 2].map(essai); assert.ok(lent > normal * 1.2 && vif < normal * 0.85, `${lent}, ${normal}, ${vif}`);
+});
+
+test("redressement à zéro : stick relâché, la moto garde son angle ; stick opposé ou basse vitesse, elle se relève", () => {
+  const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+  for (const id of ["roadster", "sportive", "mammouth"]) for (const u0 of [20, 35]) {
+    const m = new Moto(motoParId(id)); m.placer(0, 0, 0, sol, u0); m.tempAv = m.tempAr = 70; m.retour = 0; let d = 0, a = 0;
+    const rouler = (ms: number, but: number, u: number, frein = 0) => { for (let i = 0; i < ms; i++) { d += Math.max(-0.012, Math.min(0.012, but - d)); m.pas({ ...COMMANDES_NEUTRES, direction: d, gaz: frein ? 0 : Math.max(0, Math.min(0.6, (u - m.vitesse) * 0.4 + 0.15)), freinArriere: frein }, sol); } };
+    rouler(2000, 0.5, u0); a = m.roulis; rouler(4000, 0, u0); assert.ok(!m.chute && Math.abs(a) > 0.2 && Math.abs(m.roulis / a - 1) < 0.2, `${id} ${u0} : ${a.toFixed(2)} puis ${m.roulis.toFixed(2)} ${m.raisonChute ?? ""}`);
+    let t = 0; while (t < 2000 && m.roulis * a > 0) { rouler(1, -0.5 * Math.sign(1), u0); t++; } assert.ok(t < 1200, `${id} ${u0} : relevée en ${t} ms`);
+    rouler(1500, 0.5, u0); rouler(600, 0, u0); for (let k = 0; k < 40 && m.vitesse > 4; k++) rouler(1000, 0, 0, 0.5); assert.ok(!m.chute && m.vitesse <= 4 && Math.abs(m.roulis) < 0.12, `${id} ${u0} : arrêt à ${m.roulis.toFixed(2)} ${m.raisonChute ?? ""}`);
+  }
+});
+
+test("bascule adoucie : plus lente à pencher et à relever au stick, même angle au bout, retour seul inchangé", () => {
+  const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+  const essai = (douceur: number, id: string) => {
+    const m = new Moto(motoParId(id)); m.placer(0, 0, 0, sol, 20); m.tempAv = m.tempAr = 70; assert.equal(m.douceur, 0); m.douceur = douceur; let d = 0, i = 0;
+    const jusqua = (but: number, fini: () => boolean) => { const t0 = i; while (i - t0 < 6000 && !fini()) { d += Math.max(-0.012, Math.min(0.012, but - d)); m.pas({ ...COMMANDES_NEUTRES, direction: d, gaz: Math.max(0, Math.min(0.6, (20 - m.vitesse) * 0.4 + 0.15)) }, sol); i++; } return i - t0; };
+    const penche = jusqua(0.6, () => Math.abs(m.roulis) > 0.45), signe = Math.sign(m.roulis); jusqua(0.6, () => false); const angle = Math.abs(m.roulis), seul = jusqua(0, () => Math.abs(m.roulis) < 0.1); jusqua(0.6, () => false); const change = jusqua(-0.6, () => m.roulis * signe < -0.3);
+    assert.ok(!m.chute, `${id} ${douceur} : ${m.raisonChute}`); return { penche, angle, seul, change };
+  };
+  for (const id of ["roadster", "sportive", "mammouth"]) {
+    const a = essai(0, id), b = essai(0.5, id), c = essai(1, id), dit = JSON.stringify([a, b, c]);
+    assert.ok(b.penche > a.penche * 1.1 && c.penche > b.penche * 1.3 && c.change > a.change * 1.8, `${id} ${dit}`); assert.ok(Math.abs(c.angle - a.angle) < 0.03 && Math.abs(c.seul / a.seul - 1) < 0.25, `${id} ${dit}`);
+    if (process.env.DIT) console.log(id, dit);
+  }
 });

@@ -110,6 +110,8 @@ export class Moto implements Vehicule {
   appuiPilote = 0;
   /** Réglage du joueur, 0,3 à 2 : vitesse à laquelle la moto se redresse, stick relâché. */
   retour = 1;
+  /** Douceur de la bascule quand le pilote pousse le stick : 0, la plus vive ; 1, six fois plus lente. */
+  douceur = 0;
   decalagePilote = 0;           // m, vers la droite
   solAv: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };
   solAr: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };
@@ -588,15 +590,18 @@ export class Moto implements Vehicule {
     const redresse = voulu * this.angleVoulu < 0 || Math.abs(voulu) < Math.abs(this.angleVoulu);
     // Stick relâché : la moto se redresse d'elle-même, sans hâte, plus fort aux gaz et un peu aux freins. Stick poussé de l'autre côté : le pilote force au guidon et aux cale-pieds, elle bascule vivement.
     const oppose = lisse(0.02, 0.3, -versAngle * Math.sign(this.angleVoulu)), seule = redresse ? (1 - oppose) * lisse(4, 9, u) * (1 - lisse(0.2, 0.6, Math.abs(versAngle))) : 0;
-    const allure = (2.45 + 0.6 * serre - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 * melange(1, Math.max(1, this.retour), seule) : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite;
+    // Douceur choisie par le joueur : elle ne joue que sur le geste du stick, jamais sur le retour seul ni sur la limite des pneus.
+    const souple = 0.17 ** (this.douceur * (1 - seule)), vive = (2.45 + 0.6 * serre - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 * melange(1, Math.max(1, this.retour), seule) : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite, allure = vive * souple;
     // Une moto a de l'inertie : elle bascule en prenant de l'élan et se pose sans à-coup. Un grand geste passe presque tel quel ; une main qui tremble ne la secoue pas.
-    const ecart = voulu - this.angleVoulu, w = melange(melange(12, redresse ? 31 : 26, lisse(0.02, 0.05, Math.abs(ecart))), this.retour * melange(RETOUR_SEUL, RETOUR_GAZ, Math.max(cmd.gaz, 0.6 * cmd.freinAvant)), seule) * (200 / (borne(f.masse, 120, 400) + this.masseCargaison)) ** 0.2 * Math.sqrt(this.aides.vivacite);
-    this.angleVouluV = borne(this.angleVouluV + (w * w * ecart - 2 * w * this.angleVouluV) * dt, -allure, allure);
+    const ecart = voulu - this.angleVoulu, vif = (retour: number) => melange(melange(12, redresse ? 31 : 26, lisse(0.02, 0.05, Math.abs(ecart))), retour * melange(RETOUR_SEUL, RETOUR_GAZ, Math.max(cmd.gaz, 0.6 * cmd.freinAvant)), seule) * (200 / (borne(f.masse, 120, 400) + this.masseCargaison)) ** 0.2 * Math.sqrt(this.aides.vivacite);
+    // Redressement réglé au-dessous de 100 % : le rappel faiblit, l'amortissement reste. À zéro, elle garde son angle jusqu'à ce que le pilote la relève ; à très basse vitesse elle se relève toujours.
+    const w = vif(this.retour) * souple, amorti = vif(Math.max(1, this.retour)) * souple;
+    this.angleVouluV = borne(this.angleVouluV + (w * w * ecart - 2 * amorti * this.angleVouluV) * dt, -allure, allure);
     // Près de la limite, on y arrive en douceur : l'élan ne doit pas emporter la moto au-delà de ce que les pneus tiennent.
     const cote = Math.sign(this.angleVouluV), freine = 0.05 + (3.5 + 1.5 * serre) * Math.max(0, limite - this.angleVoulu * cote); if (Math.abs(this.angleVouluV) > freine) this.angleVouluV = cote * freine;
     this.angleVoulu += this.angleVouluV * dt;
     // Plus d'adhérence pour tenir cet angle : là, on se redresse tout de suite, l'élan ne compte plus.
-    const trop = Math.abs(this.angleVoulu) - limite; if (trop > 0) { const signe = Math.sign(this.angleVoulu); this.angleVoulu -= signe * Math.min(trop, allure * dt); if (this.angleVouluV * signe > 0) this.angleVouluV = 0; }
+    const trop = Math.abs(this.angleVoulu) - limite; if (trop > 0) { const signe = Math.sign(this.angleVoulu); this.angleVoulu -= signe * Math.min(trop, vive * dt); if (this.angleVouluV * signe > 0) this.angleVouluV = 0; }
 
     if (this.chargeAv <= 0) { this.coupleGuidon = -6 * this.guidonV - 20 * this.guidon; return; }
     const etat = [this.v, this.lacet, this.roulis, this.roulisV, this.guidon, this.guidonV, this.derAv, this.derAr];

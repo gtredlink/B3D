@@ -3396,5 +3396,8 @@ const pt: Record<string, string> = {
   "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».": "Em circuito, o reboque sai das boxes ou de um posto próximo e limpa a pista. A volta continua válida, com a menção «bandeira amarela».",
   "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.": "A opção está no separador Partida. Não tem efeito em multijogador.",
   "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.": "Disparam conforme a força e a direção do choque: de frente a cerca de 26 km/h contra um muro, o dobro contra um carro parado; de lado ou no capotamento, ao longo dos vidros.",
+  "Au milieu : réglage conseillé. À droite, la moto se redresse plus vite quand vous lâchez la direction ; tout à gauche, elle garde son angle": "Ao meio: ajuste recomendado. Para a direita, a moto endireita-se mais depressa ao largar a direção; totalmente à esquerda, mantém a inclinação",
+  "Bascule adoucie de la moto": "Inclinação suave da moto",
+  "À 0 %, la moto penche au plus vite quand vous poussez le stick ; plus haut, elle bascule plus doucement": "A 0 %, a moto inclina-se o mais depressa possível ao empurrar o stick; mais acima, inclina-se com mais suavidade",
 };
 export default pt;

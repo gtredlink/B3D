@@ -3396,5 +3396,8 @@ const en: Record<string, string> = {
   "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».": "On a circuit, the tow truck sets off from the pits or a nearby post and cleans the track. The lap still counts, marked “yellow flag”.",
   "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.": "The option is in the Game tab. It has no effect in multiplayer.",
   "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.": "They fire depending on how hard and from where the car is hit: head-on from about 26 km/h into a wall, twice that into a parked car; along the windows in a side impact or a rollover.",
+  "Au milieu : réglage conseillé. À droite, la moto se redresse plus vite quand vous lâchez la direction ; tout à gauche, elle garde son angle": "Middle: recommended setting. To the right, the bike straightens up faster when you release the steering; fully left, it holds its lean angle",
+  "Bascule adoucie de la moto": "Softer bike lean-in",
+  "À 0 %, la moto penche au plus vite quand vous poussez le stick ; plus haut, elle bascule plus doucement": "At 0%, the bike leans as fast as possible when you push the stick; higher values make it lean more gently",
 };
 export default en;

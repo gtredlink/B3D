@@ -3396,5 +3396,8 @@ const de: Record<string, string> = {
   "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».": "Auf der Rennstrecke startet der Abschleppwagen an der Box oder einem nahen Posten und reinigt die Strecke. Die Runde zählt weiter, mit dem Vermerk „gelbe Flagge“.",
   "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.": "Die Option steht im Reiter Spiel. Im Mehrspielermodus hat sie keine Wirkung.",
   "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.": "Sie lösen je nach Stärke und Richtung des Aufpralls aus: frontal ab etwa 26 km/h gegen eine Mauer, doppelt so viel gegen ein stehendes Auto; seitlich oder beim Überschlag entlang der Fenster.",
+  "Au milieu : réglage conseillé. À droite, la moto se redresse plus vite quand vous lâchez la direction ; tout à gauche, elle garde son angle": "Mitte: empfohlene Einstellung. Nach rechts richtet sich das Motorrad schneller auf, wenn du die Lenkung loslässt; ganz links hält es seine Schräglage",
+  "Bascule adoucie de la moto": "Sanfteres Einlenken (Motorrad)",
+  "À 0 %, la moto penche au plus vite quand vous poussez le stick ; plus haut, elle bascule plus doucement": "Bei 0 % legt sich das Motorrad beim Drücken des Sticks so schnell wie möglich um; höhere Werte machen es sanfter",
 };
 export default de;

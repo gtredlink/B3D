@@ -2,6 +2,11 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.83 (1 janvier 2027)
+
+- Réglage « Redressement de la moto » : valeur actuelle au milieu du curseur. Vers la droite, elle se redresse plus vite ; vers la gauche, de plus en plus lentement, jusqu'à garder son angle toute seule tant que vous ne la relevez pas.
+- Nouveau curseur « Bascule adoucie de la moto » : à 0 %, elle penche aussi vivement qu'avant quand vous poussez le stick ; plus haut, elle bascule de plus en plus doucement, sans toucher au redressement.
+
 ## 0.1.82 (1 janvier 2027)
 
 - Secours réels (au choix, en solo) : une dépanneuse vient chercher les véhicules accidentés par la route ou depuis les stands, triangle posé en amont, piste nettoyée, tour marqué « drapeau jaune ».
