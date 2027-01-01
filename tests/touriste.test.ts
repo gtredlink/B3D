@@ -79,3 +79,9 @@ test("aucun pied de panneau sur l'enrobé : hors du revêtu, ou abrité contre l
   for (const p of PANNEAUX) if (!p.tour) for (const rond of [true, false]) for (const d of pancarte(p, rond).pieds)
     assert.ok(d > bordEn(p.s) + 0.3 || Math.abs(d - MURET[0][1]) < 0.3, `${p.motif} à ${p.s} m : pied à ${d.toFixed(1)} m, bord à ${bordEn(p.s).toFixed(1)} m`);
 });
+
+test("péage : carte refusée sans l'argent du tour, la barrière reste baissée ; payée, elle se lève", () => {
+  aire.poserCones(true); const d = PEAGE.couloirs[0], [x, z] = aire.en(PEAGE.s - 5, d), v = new Voiture(voitureParId("gti")); v.placer(x, z, aire.cap(PEAGE.s), carte.lireSol, 0);
+  for (let i = 0; i < 40; i++) assert.equal(aire.suivre(0.1, v, [], false), false); assert.ok(aire.devantPeage(v)); assert.equal(aire.bras[0].ouverture, 0);
+  let n = 0; for (let i = 0; i < 40; i++) if (aire.suivre(0.1, v)) n++; assert.equal(n, 1, "une seule carte par passage"); assert.ok(aire.bras[0].ouverture > 0.9);
+});

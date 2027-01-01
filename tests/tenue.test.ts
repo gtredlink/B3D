@@ -59,3 +59,16 @@ test("une voiture en travers, volant laissé libre : la chasse contre-braque un 
     assert.ok(w.braquage < -0.02 && w.braquage > -0.3, `${id} ${n} : ${w.braquage.toFixed(3)}`);
   }
 });
+
+test("appui aérodynamique : il charge l'arrière un peu plus que sa part du poids, et une bosse en courbe rapide ne fait pas partir l'arrière", () => {
+  // Creux de 1,1 m puis sommet en pleine courbe à gauche, 215 km/h, gaz coupés sur le sommet : le relief le plus sec relevé dans une courbe rapide de l'Eifel.
+  const crete = (x: number, z: number) => ({ hauteur: 0.55 * Math.cos((Math.hypot(x, z) - 110) * 0.075), mu: 1, roulement: 0.013 });
+  for (const f of VOITURES.filter((f) => (f.appuiAero ?? 0) >= 0.6)) {
+    const charges = [0, 1].map((k) => { const v = new Voiture(k ? f : { ...f, appuiAero: 0 }); v.consoFacteur = 0; v.placer(0, 0, 0, sol, 60); let av = 0, ar = 0; for (let i = 0; i < 1500; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz: 0.5 }, sol, 0.001); if (i > 1000) { av += v.chargeAv; ar += v.chargeAr; } } return [av, ar]; });
+    const part = (charges[1][1] - charges[0][1]) / (charges[1][0] + charges[1][1] - charges[0][0] - charges[0][1]), poids = 1 - f.cgArriere / f.empattement;
+    assert.ok(part > poids + 0.04 && part < poids + 0.2, `${f.nom} : ${(part * 100).toFixed(0)} % de l'appui à l'arrière pour ${(poids * 100).toFixed(0)} % du poids`);
+    const v = creer(f.id, 215 / 3.6, { ...NIVEAUX.sport.aides }); v.placer(0, 0, 0, crete, 215 / 3.6); let der = 0;
+    for (let i = 0; i < 3500; i++) { v.pas({ ...COMMANDES_NEUTRES, direction: -Math.min(0.5, i / 600), gaz: i > 1700 ? 0 : 0.5 }, crete, 0.001); der = Math.max(der, Math.abs(v.glissade)); }
+    assert.ok(der < 0.44, `${f.nom} : dérive de ${(der * 57.3).toFixed(0)}° sur la bosse`);
+  }
+});

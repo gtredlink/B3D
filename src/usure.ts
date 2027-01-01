@@ -32,6 +32,10 @@ export type Echelle = "aucun" | "x1" | "x10" | "x50" | "x100" | "x500";
 export const ECHELLES: Record<Echelle, { nom: string; fois: number }> = {
   aucun: { nom: "Aucun", fois: 0 }, x1: { nom: "Réaliste", fois: 1 }, x10: { nom: "×10", fois: 10 }, x50: { nom: "×50", fois: 50 }, x100: { nom: "×100", fois: 100 }, x500: { nom: "×500", fois: 500 },
 };
+/** Sur circuit, en carrière : un tour de la grande boucle en ×50 prenait près d'un tiers des pneus et de la vidange d'une sportive (`usure-tour.mts`). */
+export const USURE_CIRCUIT = 10;
+/** Multiplicateur en vigueur : toujours réaliste en bac à sable, le choix du joueur en carrière, plafonné sur circuit. */
+export const usureEnVigueur = (choix: Echelle, carriere: boolean, circuit: boolean) => (!carriere ? 1 : circuit ? Math.min(USURE_CIRCUIT, ECHELLES[choix].fois) : ECHELLES[choix].fois);
 /** Réglage enregistré, anciennes valeurs comprises. */
 const ANCIENNES: Record<string, Echelle> = { x2: "x1", x3: "x1", x5: "x10", x1000: "x500" };
 export const lireEchelle = (x: unknown): Echelle => (typeof x !== "string" ? "x1" : Object.hasOwn(ECHELLES, x) ? (x as Echelle) : Object.hasOwn(ANCIENNES, x) ? ANCIENNES[x] : "x1");

@@ -3344,5 +3344,14 @@ const en: Record<string, string> = {
   "Antipatinage (TC) : il réduit le moteur quand les roues motrices patinent. Coupez-le pour glisser aux gaz. À moto, le cran le plus bas laisse l'arrière glisser et pardonne plus longtemps.": "Traction control (TC): cuts the engine when the driven wheels spin. Switch it off to slide on the throttle. On a motorcycle, at the lowest step, the rear slides when leaned and stays catchable longer.",
   "Le rejoindre": "Join them",
   "Pas de place libre près de ce joueur : réessayez dans un instant": "No free space near this player: try again in a moment",
+  "Adhérence des pneus : 100 % = pneus réels, 200 % au plus. Vivacité de direction : rapidité du volant ou de la mise sur l'angle. Choc encaissé : vitesse d'un choc sans chute à moto.": "Tyre grip: 100% = real tyres, 200% at most. Steering quickness: speed of the wheel or of the lean. Impact absorbed: impact speed without a fall on a motorcycle.",
+  "Bac à sable : usure réaliste, un kilomètre roulé en compte un.": "Sandbox: realistic wear, one kilometre driven counts as one.",
+  "Sur circuit, l'usure est limitée à ×10. Votre réglage revient sur la route.": "On a circuit, wear is limited to ×10. Your setting comes back on the road.",
+  "Péage : {0} le tour. Bonne route": "Toll: {0} per lap. Have a good drive",
+  "Carte refusée : le tour coûte {0}": "Card declined: a lap costs {0}",
+  "Tour : {0}": "Lap: {0}",
+  "Tour : {0}, à régler par courrier": "Lap: {0}, to be paid by mail",
+  "Un tour de circuit": "One circuit lap",
+  "20,8 km, relief et forêt, chaque tour se paie": "20.8 km, hills and forest, every lap is paid for",
 };
 export default en;

@@ -157,7 +157,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Régler finement la conduite", actions: [], texte: [
     "Pilotage assisté : à moto, le pilote tient l'équilibre. En voiture, le volant ne braque pas plus que les pneus ne suivent, et il s'aligne presque seul en glisse.",
     "Rattrapage des glissades : ralentit le départ en tête-à-queue et aide la moto à se redresser. Plus il est bas, plus il faut réagir tôt.",
-    "Adhérence des pneus : 100 % en simulation, moins pour glisser. Vivacité de direction : rapidité du volant ou de la mise sur l'angle. Choc encaissé : vitesse d'un choc sans chute à moto.",
+    "Adhérence des pneus : 100 % = pneus réels, 200 % au plus. Vivacité de direction : rapidité du volant ou de la mise sur l'angle. Choc encaissé : vitesse d'un choc sans chute à moto.",
   ] },
   { titre: "Faire glisser une voiture", actions: [], texte: [
     "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : les roues avant s'alignent seules.",

@@ -14,7 +14,7 @@ import { etatDe } from "./releve.ts";
 import { VueMulti, type AccesVue } from "./vue.ts";
 
 /** Sans personne au bout de ce délai (ms), le code ne mène à aucune partie. */
-const ATTENTE = 25_000, PROTECTION = 2500;
+const ATTENTE = 25_000, PROTECTION = 2500, /** Posé sur la piste près d'un autre : intouchable tant que le frein est serré (ms, au plus), puis le temps de repartir. */ POSE_MAX = 20_000;
 export interface AccesMulti {
   scene: THREE.Scene; retirer(o: THREE.Object3D): void; sol(x: number, z: number, y: number): number; dire(texte: string, s?: number): void;
   fiche(genre: "moto" | "voiture", id: string): FicheVoiture | FicheMoto | null; gabarit(genre: "moto" | "voiture", f: FicheVoiture | FicheMoto): { m: number; I: number; dl: number; dL: number; coin?: readonly [number, number] };
@@ -29,7 +29,7 @@ export type Phase = "aucune" | "recherche" | "partie";
 export class JeuMulti {
   p: PartieMulti | null = null; code = ""; phase: Phase = "aucune"; vue: VueMulti; panne = ""; readonly convoi = new ConvoiPartage();
   /** Instant commun (ms) de la dernière image : celui de notre position et de celles des autres. */ instant = 0;
-  private mien: Corps | null = null; private a: AccesMulti; private depuis = 0; private fin = 0; private protege = 0; private recus: { j: Joueur; c: ChocRecu }[] = []; private dernier: EtatVehicule | null = null; private essai = 0; private vehicule = ""; private prochain = 0; private metres = 0; private dose = 0; private tole: { j: Joueur; b: Bosse }[] = []; private coup = 0;
+  private mien: Corps | null = null; private a: AccesMulti; private depuis = 0; private fin = 0; private protege = 0; private pose = 0; private recus: { j: Joueur; c: ChocRecu }[] = []; private dernier: EtatVehicule | null = null; private essai = 0; private vehicule = ""; private prochain = 0; private metres = 0; private dose = 0; private tole: { j: Joueur; b: Bosse }[] = []; private coup = 0;
   constructor(a: AccesMulti) {
     this.a = a; const v: AccesVue = { scene: a.scene, retirer: (o) => a.retirer(o), sol: (x, z, y) => a.sol(x, z, y), fiche: (j) => (j.p ? a.fiche(j.p.genre, j.p.vehicule) : null) }; this.vue = new VueMulti(v);
     // Onglet caché : plus d'images, mais les autres doivent savoir qu'on est toujours là.
@@ -78,7 +78,7 @@ export class JeuMulti {
   /** L'hôte emmène tout le monde ailleurs. */
   changerCircuit(s: Salle) { this.proteger(); this.a.entrer(s); this.a.rafraichir(); }
   /** Posé ailleurs ou de retour : intouchable le temps de repartir, et tant qu'on chevauche quelqu'un. */
-  proteger() { this.protege = performance.now() + PROTECTION; }
+  proteger(arret = false) { this.protege = performance.now() + PROTECTION; this.pose = arret ? performance.now() + POSE_MAX : 0; }
   get estProtege() { return performance.now() < this.protege; }
 
   // --- Physique
@@ -97,6 +97,7 @@ export class JeuMulti {
   image(dt: number, reste: number, cmd: Commandes, drapeaux: number, arrete: boolean, oeil: THREE.Vector3) {
     if (this.phase === "recherche" && performance.now() - this.depuis > ATTENTE) { const m = this.panne || "Aucune partie trouvée avec ce code. L'hôte doit être en ligne."; this.quitter(); this.panne = m; this.a.rafraichir(); }
     const p = this.p; if (!p || this.phase !== "partie") { p?.tic(null); return; }
+    if (this.pose > performance.now() && this.a.vehicule().parking) this.protege = performance.now() + PROTECTION;
     if (this.estProtege) { const v = this.a.vehicule(); for (const j of p.joueurs.values()) { const c = j.distant?.etat && j.distant.corps; if (c && this.protege - performance.now() < 300 && Math.hypot(c.x - v.x, c.z - v.z) < 6 && !j.distant!.absent(p.horloge.maintenant())) this.protege = performance.now() + 300; } }
     if (performance.now() > this.prochain) { this.prochain = performance.now() + 400; const q = this.a.presentation(), c = JSON.stringify(q); if (c !== this.vehicule) { if (this.vehicule) { p.presenter(q); this.proteger(); } this.vehicule = c; } this.a.rafraichir(); }
     const t = arrete ? p.horloge.maintenant() : this.fin - reste * 1000, v = this.a.vehicule(); this.instant = t; this.metres += v.u * dt;

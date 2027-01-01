@@ -3344,5 +3344,14 @@ const de: Record<string, string> = {
   "Antipatinage (TC) : il réduit le moteur quand les roues motrices patinent. Coupez-le pour glisser aux gaz. À moto, le cran le plus bas laisse l'arrière glisser et pardonne plus longtemps.": "Traktionskontrolle (TC): nimmt Gas weg, wenn die Antriebsräder durchdrehen. Zum Driften abschalten. Beim Motorrad rutscht das Heck auf der niedrigsten Stufe in Schräglage und bleibt länger abfangbar.",
   "Le rejoindre": "Hinfahren",
   "Pas de place libre près de ce joueur : réessayez dans un instant": "Kein freier Platz bei diesem Spieler: gleich noch einmal versuchen",
+  "Adhérence des pneus : 100 % = pneus réels, 200 % au plus. Vivacité de direction : rapidité du volant ou de la mise sur l'angle. Choc encaissé : vitesse d'un choc sans chute à moto.": "Reifenhaftung: 100 % = echte Reifen, höchstens 200 %. Lenkfreudigkeit: Tempo von Lenkrad oder Schräglage. Verkrafteter Stoß: Aufprall ohne Motorradsturz.",
+  "Bac à sable : usure réaliste, un kilomètre roulé en compte un.": "Sandkasten: realistischer Verschleiß, ein gefahrener Kilometer zählt als einer.",
+  "Sur circuit, l'usure est limitée à ×10. Votre réglage revient sur la route.": "Auf der Rennstrecke ist der Verschleiß auf ×10 begrenzt. Auf der Straße gilt wieder Ihre Einstellung.",
+  "Péage : {0} le tour. Bonne route": "Maut: {0} pro Runde. Gute Fahrt",
+  "Carte refusée : le tour coûte {0}": "Karte abgelehnt: Eine Runde kostet {0}",
+  "Tour : {0}": "Runde: {0}",
+  "Tour : {0}, à régler par courrier": "Runde: {0}, per Post zu zahlen",
+  "Un tour de circuit": "Eine Runde auf der Strecke",
+  "20,8 km, relief et forêt, chaque tour se paie": "20,8 km, Berge und Wald, jede Runde kostet",
 };
 export default de;

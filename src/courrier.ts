@@ -25,6 +25,7 @@ export const recours = (montant: number, fuite = false): Lettre => ({ titre: "D�
 /** Dégâts de la voiture de police pendant une fuite : l'État les réclame au conducteur, assuré ou non. */
 export const degatsPolice = (montant: number, service: Service = "police"): Lettre => ({ titre: auNom("Dégâts du véhicule de police", service), detail: "Votre fuite l'a endommagé : l'État vous réclame la réparation", montant, points: 0, delit: false, age: 0, lu: false, retire: true, solde: true });
 /** Glissières et autres véhicules abîmés sur un circuit. */
+export const factureTour = (montant: number): Lettre => ({ ...factureCircuit(montant, ""), detail: "Un tour de circuit" });
 export const factureCircuit = (montant: number, quoi: string): Lettre => ({ titre: "Facture du circuit", detail: `Après votre accident : ${quoi}`, montant, points: 0, delit: false, age: 0, lu: false, retire: true, solde: true });
 export const recue = (l: Lettre) => l.age >= AVIS;
 export function aPayer(l: Lettre): number {

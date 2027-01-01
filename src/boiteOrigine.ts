@@ -28,6 +28,8 @@ export class MemoireBoite {
     this.noter(actuelle); this.id = id;
     return AUTO_DORIGINE.has(id) ? this.propres[id] ?? "route" : this.commun ?? actuelle;
   }
+  /** Nouvelle carrière : les choix de la partie d'avant ne suivent pas, tout repart en Route. */
+  neuve(): ChoixBoite { this.propres = {}; this.commun = "route"; return "route"; }
   /** Nouveau niveau de difficulté : il règle les véhicules ordinaires, pas une boîte automatique d'origine. */
   niveau(choix: ChoixBoite): ChoixBoite { this.commun = choix; return AUTO_DORIGINE.has(this.id) ? this.propres[this.id] ?? "route" : choix; }
 }

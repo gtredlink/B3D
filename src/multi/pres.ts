@@ -4,6 +4,7 @@ import { centreObstacle, type Obstacle } from "../chocs.ts";
 interface Route { recaler(x: number, z: number, yRef?: number): { x: number; z: number; cap: number; y?: number }; autour(x: number, z: number): readonly Obstacle[] }
 /** Distances essayées (m) : derrière, puis devant. Jamais collé à lui. */
 const PAS = [14, 21, 28, 36, 45, 55, -18, -26, -36];
+/** Plus loin que cela de la chaussée (m), il est garé : stands, parking. */ const GARE = 14, LIEU = 260;
 const ECART = 7, ETAGE = 5;
 export function placePres(q: { x: number; y: number; z: number; cap: number }, route: Route, autres: readonly { x: number; z: number }[], demiLongueur: number): { x: number; z: number; cap: number; y?: number } | null {
   const s = Math.sin(q.cap), c = Math.cos(q.cap);
@@ -15,4 +16,9 @@ export function placePres(q: { x: number; y: number; z: number; cap: number }, r
     return r;
   }
   return null;
+}
+/** Il est garé hors de la route : le départ le plus proche (stands, parking), plutôt que la piste à côté. */
+export function lieuPres<D extends { x: number; z: number }>(q: { x: number; y: number; z: number }, route: Pick<Route, "recaler">, departs: readonly D[]): D | null {
+  const r = route.recaler(q.x, q.z, q.y); if (Math.hypot(r.x - q.x, r.z - q.z) < GARE) return null;
+  const l = departs.map((d) => ({ d, m: Math.hypot(d.x - q.x, d.z - q.z) })).sort((a, b) => a.m - b.m)[0]; return l && l.m < LIEU ? l.d : null;
 }

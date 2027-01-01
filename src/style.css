@@ -955,7 +955,8 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .showroom-boite { position: relative; width: min(1560px, 100%); height: 94dvh; display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: 1rem 1.2rem; }
 .showroom-boite .garage-entete { flex-wrap: nowrap; padding-bottom: 0; border: 0; } .showroom-boite .garage-titre { flex: 1 1 0; min-width: 0; line-height: 1.2; } .showroom-boite .garage-actions { flex-wrap: nowrap; }
 #sr-recherche { width: 13rem; } #sr-tri { width: 12rem; }
-#sr-ouvrir-filtres { white-space: nowrap; } #sr-ouvrir-filtres[aria-expanded="true"], #sr-ouvrir-filtres.actif { background: var(--bleu); color: #fff; }
+/* Encadré rouge : catégories, pays et marques sont derrière, il faut le voir. */
+#sr-ouvrir-filtres { white-space: nowrap; border: 2px solid #d3202c; font-weight: 700; } #sr-ouvrir-filtres[aria-expanded="true"], #sr-ouvrir-filtres.actif { background: var(--bleu); color: #fff; }
 .sr-rangee { display: flex; flex: none; gap: 8px 18px; flex-wrap: wrap; } .sr-rangee > * { min-width: 0; }
 #sr-plus { flex: none; display: grid; gap: 8px; max-height: 46%; overflow: auto; padding: .6rem; background: #e6ebf1; border-radius: 10px; } #sr-plus[hidden] { display: none; } #sr-marque { justify-self: start; }
 #showroom #sr-plus .choix button { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: var(--encre); font-size: .78rem; padding: .26rem .6rem; } #showroom #sr-plus .choix button[aria-pressed="true"] { background: var(--bleu); color: #fff; }

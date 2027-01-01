@@ -22,3 +22,8 @@ test("le choix du joueur reste, même après rechargement et changement de nivea
 });
 test("une sauvegarde abîmée est ignorée", () => { const m = new MemoireBoite().lire({ id: 3, commun: "x", propres: { gti7: 9 } }); assert.deepEqual([m.id, m.commun, m.propres], ["", null, {}]); });
 test("ces voitures ont bien une boîte à double embrayage, ou une automatique annoncée par leur famille", () => { for (const id of AUTO_DORIGINE) { const f = voitureParId(id); assert.ok(f.doubleEmbrayage || f.famille?.boite?.startsWith("Automatique"), id); } });
+
+test("nouvelle carrière : boîte Route, quels que soient les choix d'avant", () => {
+  const m = new MemoireBoite(), auto = [...AUTO_DORIGINE][0]; m.id = auto; m.noter("sport"); m.id = "x"; m.noter("sport");
+  assert.equal(m.neuve(), "route"); assert.equal(m.prendre(auto, "route"), "route"); assert.equal(m.prendre("y", "route"), "route");
+});

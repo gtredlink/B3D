@@ -45,6 +45,9 @@ export interface Roue {
 /** Part de l'adhérence du pneu qu'une pédale à fond atteint à haute vitesse. */
 const MORSURE = 0.88;
 
+/** Part de l'appui aérodynamique sur l'arrière, en plus de sa part du poids. */
+const RECUL_APPUI = 0.1;
+
 /** Part du volant que la chasse ramène vers la trajectoire, mains souples. */
 const CHASSE = 0.9;
 /** Temps que met une voiture saine à suivre un coup de volant, s. */
@@ -443,7 +446,8 @@ export class Voiture implements Vehicule {
 
     // --- Intégration (avec appui aérodynamique : 40 % avant / 60 % arrière)
     const appui = f.appuiAero ? 0.5 * air * f.appuiAero * this.u * Math.abs(this.u) : 0;
-    const coupleAppui = appui * (0.6 * b - 0.4 * a);
+    // Centre de poussée un dixième d'empattement derrière le centre de gravité : l'arrière se colle un peu plus que l'avant, quelle que soit la place du moteur. Plus en avant, l'arrière décroche sur une bosse prise en courbe rapide.
+    const coupleAppui = appui * RECUL_APPUI * (a + b);
     const uA = this.accelLong + this.v * this.lacet, vA = this.accelLat - this.u * this.lacet;
     this.u += uA * dt; this.v += vA * dt;
     this.lacet += ((mz + lest.recul * sy + secours) / (f.inertieLacet + lest.lacet)) * dt; this.cap += this.lacet * dt;

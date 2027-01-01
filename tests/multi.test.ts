@@ -5,7 +5,7 @@ import { corpsDistants, encaisser, releverChocs } from "../src/multi/contact.ts"
 import { DRAPEAUX, ecrireEtat, lireEtat, prolonger, TAILLE_ETAT, type EtatVehicule } from "../src/multi/etat.ts";
 import { HorlogeCommune } from "../src/multi/horloge.ts";
 import { clesDe, lireCode, nouveauCode } from "../src/multi/liaison.ts";
-import { placePres } from "../src/multi/pres.ts";
+import { lieuPres, placePres } from "../src/multi/pres.ts";
 import { PartieMulti, type Presentation, type Reaction } from "../src/multi/partie.ts";
 import { etatDe } from "../src/multi/releve.ts";
 import { corpsDe } from "../src/physique/collisions.ts";
@@ -171,4 +171,9 @@ test("rejoindre un joueur : derrière lui, jamais sur un autre ni sur un obstacl
   const d = placePres(q, route(), [q], 2.2)!; assert.ok(d.z > 12 && d.z < 16, `derrière : ${d.z}`);
   const e = placePres(q, route(), [q, { x: 2, z: 14 }], 2.2)!; assert.ok(Math.abs(e.z - 14) >= 7 && e.z > 0);
   assert.equal(placePres(q, route(9), [q], 2.2), null, "tablier au-dessus"); assert.equal(placePres(q, { recaler: () => ({ x: 2, z: 14, cap: 0 }), autour: () => [] }, [q, { x: 2, z: 14 }], 2.2), null);
+});
+
+test("rejoindre un joueur garé aux stands : on se pose aux stands, pas sur la piste ; en piste, près de lui", () => {
+  const route = { recaler: (_x: number, z: number) => ({ x: 0, z, cap: 0 }) }, departs = [{ id: "stands", x: 40, z: 10 }, { id: "loin", x: 900, z: 0 }];
+  assert.equal(lieuPres({ x: 38, y: 0, z: 0 }, route, departs)?.id, "stands"); assert.equal(lieuPres({ x: 2, y: 0, z: 0 }, route, departs), null); assert.equal(lieuPres({ x: 38, y: 0, z: 800 }, route, departs), null);
 });

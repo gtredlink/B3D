@@ -3,7 +3,7 @@
  * couple, rapports, rendement, masse, air, appui, pneus, freins, pluie. Sert aux pilotes de la circulation sur circuit : jamais au-delà.
  */
 import type { FicheMoto } from "./motos.ts";
-import { adherenceBornee, GRIP } from "./physique/aides.ts";
+import { adherenceBornee, GRIP_PILOTES } from "./physique/aides.ts";
 import { densiteAir, G, table } from "./physique/maths.ts";
 import { tenueMouillee } from "./physique/pneu.ts";
 import type { FicheVoiture } from "./voitures.ts";
@@ -31,7 +31,7 @@ const MENAGE = 0.93;
 const poids = (p: { chargeRef: number }, charge: number) => 1 - 0.06 * (Math.min(3, Math.max(0.2, charge / p.chargeRef)) - 1);
 
 export function limitesVoiture(f: FicheVoiture, pluie = false): Limites {
-  const m = f.masse + f.pilote, b = f.cgArriere, a = f.empattement - b, sol = (pluie ? 0.65 : 1) * adherenceBornee(f, GRIP) * MENAGE, rho = densiteAir(ALTITUDE), h = f.cgHauteur;
+  const m = f.masse + f.pilote, b = f.cgArriere, a = f.empattement - b, sol = (pluie ? 0.65 : 1) * adherenceBornee(f, GRIP_PILOTES) * MENAGE, rho = densiteAir(ALTITUDE), h = f.cgHauteur;
   const essieu = (p: FicheVoiture["pneuAvant"], part: number) => { const N = (m * G * part) / 2, transfert = Math.min(0.9, (2 * h) / f.voie) * 0.5; return p.mu * sol * (pluie ? tenueMouillee(p, N, 30) : 1) * ((1 + transfert) * poids(p, N * (1 + transfert)) + (1 - transfert) * poids(p, N * (1 - transfert))) / 2; };
   const muAv = essieu(f.pneuAvant, b / f.empattement), muAr = essieu(f.pneuArriere, a / f.empattement), lat = Math.min(muAv, muAr) * TENUE.voiture, long = (f.pneuAvant.long ?? 1), mot = (f.pneuArriere.motricite ?? f.pneuArriere.long ?? 1);
   const freinRoues = (2 * (f.freinAvant + f.freinArriere)) / f.rayonRoue / m, frein = Math.min(freinRoues * 0.95, Math.min(muAv, muAr) * long * G * TENUE.voiture);
@@ -50,7 +50,7 @@ export function limitesVoiture(f: FicheVoiture, pluie = false): Limites {
 }
 
 export function limitesMoto(f: FicheMoto, pluie = false): Limites {
-  const m = f.masse + f.pilote, rho = densiteAir(ALTITUDE), sol = (pluie ? 0.65 : 1) * GRIP * MENAGE, b = f.cgArriere, a = f.empattement - b, h = f.cgHauteur, mu = Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * sol;
+  const m = f.masse + f.pilote, rho = densiteAir(ALTITUDE), sol = (pluie ? 0.65 : 1) * GRIP_PILOTES * MENAGE, b = f.cgArriere, a = f.empattement - b, h = f.cgHauteur, mu = Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * sol;
   const lat = Math.tan(Math.min(f.angleMax - 0.08, Math.atan(mu * 0.9))) * TENUE.moto, air = (0.5 * rho * f.scx) / m;
   // Freinage : la roue arrière décolle avant que le pneu avant ne lâche sur le sec.
   const frein = Math.min((f.freinAvant / f.rayonAvant + f.freinArriere / f.rayonArriere) / m, (a / h) * G * 0.72, mu * G * 0.85), alti = f.electrique ? 1 : (rho / 1.2) ** 0.85;

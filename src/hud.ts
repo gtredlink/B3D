@@ -1,5 +1,5 @@
 /** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
-import { GRIP } from "./physique/aides.ts";
+import { GRIP_PILOTES } from "./physique/aides.ts";
 import type { ZoneDanger } from "./voitureRadar.ts";
 import { placer, type Zone } from "./agencement.ts";
 import { texteAutonomie } from "./autonomie.ts";
@@ -394,7 +394,7 @@ export class Hud {
       const R = 58 * dpr;
       const auto = m.genre === "voiture";
       const g = m.accelLat / 9.81;
-      const ang = auto ? borne((g * 0.8) / GRIP, -1.05, 1.05) : m.roulis; // bout de course vers 2,1 g
+      const ang = auto ? borne((g * 0.9) / GRIP_PILOTES, -1.05, 1.05) : m.roulis; // bout de course vers 1,5 g
       c.save();
       // Rien à lire en ligne droite : la jauge apparaît avec le virage.
       c.globalAlpha = lisse(0.06, 0.16, Math.abs(ang));

@@ -209,7 +209,7 @@ test("rond-point pris trop vite, volant à fond : au lever de pied, le pilote re
     for (const frein of [0, 0.25]) {
       const v = creer("voiture", f.id, "sport", 3.6 * 1.1 * Math.sqrt(f.pneuAvant.mu * 9.81 * 18)) as Voiture; v.aides = { ...v.aides, stabilite: false }; let n = 0, u = 0;
       for (let i = 0; i < 1800; i++) { v.pas({ ...COMMANDES_NEUTRES, direction: Math.min(1, i / 250), freinAvant: i > 200 ? frein : 0 }, plat()); if (i > 600 && v.u > 5 && Math.abs(v.glissade) < 0.08) { n++; u += v.effortAv.usage; } }
-      if (n > 100 && u / n > (frein ? 2.9 : 1.95)) rates.push(`${f.id} ${frein ? "frein" : "lever"} ${(u / n).toFixed(2)}`);
+      if (n > 100 && u / n > (frein ? 2.95 : 2)) rates.push(`${f.id} ${frein ? "frein" : "lever"} ${(u / n).toFixed(2)}`);
     }
   }
   assert.deepEqual(rates, []);

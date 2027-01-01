@@ -19,7 +19,9 @@ const LOIS: Record<ModeBoite, { monte: [number, number]; baisse: [number, number
 };
 
 /** À moto, le moteur a moins de couple en bas : on le garde un peu plus haut. */
-const ROUTE_MOTO: (typeof LOIS)[ModeBoite] = { monte: [0.27, 0.955], baisse: [0.13, 0.47], lache: 2, courbe: 1.25 };
+const ROUTE_MOTO: (typeof LOIS)[ModeBoite] = { monte: [0.27, 0.93], baisse: [0.13, 0.47], lache: 2, courbe: 1.25 };
+/** À moto en Sport : des passages francs dans les tours, mais avant la zone rouge. Le rupteur n'est pas un point de passage. */
+const SPORT_MOTO: (typeof LOIS)[ModeBoite] = { monte: [0.48, 0.93], baisse: [0.34, 0.58], lache: 3, courbe: 1 };
 /** Freins serrés, régime sous lequel on descend un rapport. À moto, le pilote rétrograde plus tôt : il garde du frein moteur et de quoi relancer. */
 const AU_FREIN = { voiture: { eco: 0.16, route: 0.27, sport: 0.66 }, moto: { eco: 0.2, route: 0.38, sport: 0.62 } };
 
@@ -59,7 +61,7 @@ export class BoiteAuto {
   static pedale(gaz: number, mode: ModeBoite) { return mode === "eco" ? gaz ** 1.35 : mode === "sport" ? gaz ** 0.85 : gaz; }
 
   choisir(e: EtatBoite, m: Moteur, mode: ModeBoite, dt: number): -1 | 0 | 1 {
-    const loi = mode === "route" && !m.montee ? ROUTE_MOTO : LOIS[mode], n = m.rapports.length;
+    const vive = mode !== "eco" && !m.montee, loi = !vive ? LOIS[mode] : mode === "sport" ? SPORT_MOTO : ROUTE_MOTO, n = m.rapports.length;
     this.lent += (e.gaz - this.lent) * Math.min(1, dt / 0.12);
     this.pente += (e.pente - this.pente) * Math.min(1, dt / 0.7);
     const vif = (e.gaz - this.lent) / 0.12, pente = this.pente;
@@ -84,7 +86,10 @@ export class BoiteAuto {
     const pBas = mode === "sport" ? p : Math.min(this.pied, e.gaz + 0.1) ** loi.courbe;
     let bas = part(melange(loi.baisse[0], loi.baisse[1], pBas) + cote * 0.10);
     // Pied au plancher (hors Éco) : on passe dès que le rapport suivant pousse autant (Sport : un peu plus loin dans la zone rouge, juste avant la coupure), et on n'en redescend pas aussitôt.
-    const ideal = m.montee && mode !== "eco" && this.pied > 0.93, passe = ideal && r < n ? Math.min(haut, mode === "sport" ? melange(m.montee![r - 1], part(0.975), 0.8) : m.montee![r - 1]) : haut;
+    const ideal = m.montee && mode !== "eco" && this.pied > 0.93, passe = ideal && r < n ? Math.min(haut, mode === "sport" ? melange(m.montee![r - 1], part(0.975), 0.8) : m.montee![r - 1]) : vive ? Math.min(haut, m.zoneRouge ?? Infinity) : haut;
+    // À moto, gaz en grand : dès que le rapport suivant pousse nettement plus : le passage lui-même coûte un instant. Un gros bicylindre n'a rien à gagner au bout du compte-tours.
+    const pousse = vive && r < n && this.pied > 0.85 && t > part(0.7) && 1.1 * table(m.couple, t) * e.demult(r) <= table(m.couple, vers(r + 1)) * e.demult(r + 1);
+    if (vive && r > 1) bas = Math.min(bas, (haut * e.demult(r)) / e.demult(r - 1) * 0.88);
     if (ideal && r > 1) bas = Math.min(bas, (m.montee![r - 2] * e.demult(r)) / e.demult(r - 1) * 0.9);
     // Au freinage, on descend les rapports pour le frein moteur et la relance ; en descente aussi.
     if (e.frein > 0.15) bas = Math.max(bas, part(AU_FREIN[m.montee ? "voiture" : "moto"][mode] * lisse(0.1, 0.7, e.frein)));
@@ -103,14 +108,15 @@ export class BoiteAuto {
       if (apres > sobre && !e.patine && this.depuis > 1.5 && (e.gaz * table(m.couple, t) * e.demult(r)) / e.demult(r + 1) < (m.typeSon === "diesel" ? 0.52 : 0.62) * table(m.couple, apres)) return this.noter(1);
     }
     if (r < n && !e.patine) {
-      const virage = Math.abs(e.accelLat) > (mode === "sport" ? 4 : 5.5), leve = mode === "sport" && e.gaz < 0.05;
+      // En courbe, on garde le rapport pour ne pas bousculer la moto ou la voiture, mais jamais jusqu'au rupteur à moto.
+      const virage = Math.abs(e.accelLat) > (mode === "sport" ? 4 : 5.5) && (!!m.montee || t < part(0.9)), leve = mode === "sport" && e.gaz < 0.05;
       const apres = vers(r + 1);
       // Pied tout juste levé, ou retenue en descente : on garde le rapport.
       const retient = (this.pied - e.gaz > 0.3 || descend) && t < part(0.9);
       // Au bout du rapport, on monte même en côte, sauf si l'on vient d'en redescendre.
-      const bout = t > part(0.955) && !(this.dernier < 0 && this.depuis < 6 && cote > 0.2);
+      const bout = t > (vive ? Math.min(passe, part(0.9)) : part(0.955)) && !(this.dernier < 0 && this.depuis < 6 && cote > 0.2);
       // On ne monte pas si le rapport suivant tombait aussitôt sous le seuil de rétrogradage.
-      if (surregime || (t > passe && e.frein < 0.1 && !virage && !leve && !retient && (bout || ideal || apres > bas * 1.04) && !(this.dernier < 0 && this.depuis < 1.4 && t < part(0.93)))) return this.noter(1);
+      if (surregime || ((t > passe || pousse) && e.frein < 0.1 && !virage && !leve && !retient && (bout || ideal || pousse || apres > bas * 1.04) && !(this.dernier < 0 && this.depuis < 1.4 && t < part(0.93)))) return this.noter(1);
     }
     if (r > 1) {
       const dessous = vers(r - 1), plafond = Math.min(part(e.gaz > 0.6 ? 0.93 : 0.86), mode === "eco" ? haut * 0.95 : Infinity);

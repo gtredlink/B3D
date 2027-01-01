@@ -97,8 +97,8 @@ export class Pilote {
   constructor(fiche: FicheMoto, style = PRECIS) { this.style = style; this.reglages = VITESSES.map((v) => regler(fiche, v, style.effort)); }
   oublier() { this.cumul = this.tenu = 0; }
 
-  /** Couple au guidon pour rejoindre l'angle voulu. */
-  couple(etat: number[], voulu: number, u: number, dt: number): number {
+  /** Couple au guidon pour rejoindre l'angle voulu. `bouge` (0 à 1) : la moto se redresse d'elle-même, l'écart du moment n'est pas une erreur à corriger ; la retenir ferait passer de l'autre côté. */
+  couple(etat: number[], voulu: number, u: number, dt: number, bouge = 0): number {
     const x = borne(u, VITESSES[0], VITESSES[VITESSES.length - 1]);
     let i = 0;
     while (i < VITESSES.length - 2 && x > VITESSES[i + 1]) i++;
@@ -107,7 +107,8 @@ export class Pilote {
     const mix = (p: number, q: number) => p + (q - p) * t;
     const tan = Math.tan(voulu), cos = Math.cos(voulu);
     const ecart = etat[2] - voulu;
-    if (Math.abs(ecart) < 0.3) this.cumul = borne(this.cumul + ecart * this.style.rattrape * dt, -45, 45);
+    if (Math.abs(ecart) < 0.3) this.cumul = borne(this.cumul + ecart * this.style.rattrape * (1 - bouge) * dt, -45, 45);
+    this.cumul *= 1 - Math.min(1, 6 * bouge * dt);
     let c = mix(A.couple, B.couple) * tan + this.cumul;
     for (let j = 0; j < N; j++) {
       const ref = j === 2 ? voulu : mix(A.equilibre[j], B.equilibre[j]) * tan * (j === 4 ? cos : 1);

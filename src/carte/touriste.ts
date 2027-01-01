@@ -141,15 +141,17 @@ export class AireTouriste {
   fermes(): Obstacle[] { const l = this.bras.filter((b) => b.ouverture < 0.6).map((b) => b.obstacle); return this.enPlace ? l.concat(this.fermetures) : l; }
   poserCones(oui: boolean) { this.enPlace = oui; this.bouge = true; for (const q of this.cones) Object.assign(q, { x: q.x0, z: q.z0, vx: 0, vz: 0, h: 0, vh: 0, couche: 0 }); }
 
-  /** Barrières et cônes pendant `dt` secondes. Rend vrai quand une carte vient d'être acceptée. */
-  suivre(dt: number, v: Mobile, autres: readonly Mobile[] = []): boolean {
+  /** Arrêté devant une barrière, prêt à payer. */
+  devantPeage(v: Mobile) { const q = this.lire(v.x, v.z), e = q ? PEAGE.s - q.s : -1; return q !== null && e > 0 && e < 12 && v.vitesse < 4 && PEAGE.couloirs.some((d) => Math.abs(q.d - d) < 1.75); }
+  /** Barrières et cônes pendant `dt` secondes. `paye` faux : la carte du joueur est refusée. Rend vrai quand elle vient d'être acceptée. */
+  suivre(dt: number, v: Mobile, autres: readonly Mobile[] = [], paye = true): boolean {
     let accepte = false; const q = this.lire(v.x, v.z), L = v.gabarit.demiLongueur, places = autres.map((o) => ({ o, q: this.lire(o.x, o.z), L: o.gabarit.demiLongueur }));
     for (const b of this.bras) {
       // Présent dans le couloir, du bon côté : le bras se lève après lecture ; il attend que tout le véhicule soit passé pour redescendre.
       const lire = (m: Mobile, q: { s: number; d: number } | null, L: number) => { const ici = q !== null && Math.abs(q.d - PEAGE.couloirs[b.couloir]) < 1.75, e = q ? PEAGE.s - q.s : 0; return { devant: ici && e > 0 && e - L < 7.5 && Math.cos(m.cap - this.cap(PEAGE.s)) > 0.5 && m.vitesse < 9, dessous: ici && Math.abs(e) < L + 1.6 }; };
-      const moi = lire(v, q, L), eux = places.map((p) => lire(p.o, p.q, p.L)), devant = moi.devant || eux.some((p) => p.devant), dessous = moi.dessous || eux.some((p) => p.dessous);
+      const moi = lire(v, q, L), eux = places.map((p) => lire(p.o, p.q, p.L)), devant = (moi.devant && (paye || b.etat === "leve")) || eux.some((p) => p.devant), dessous = moi.dessous || eux.some((p) => p.dessous);
       if (b.etat === "ferme" && devant) { b.etat = "lecture"; b.attente = 0.45; }
-      else if (b.etat === "lecture" && (b.attente -= dt) <= 0) { b.etat = "leve"; b.attente = 1.2; accepte ||= moi.devant; }
+      else if (b.etat === "lecture" && (b.attente -= dt) <= 0) { b.etat = "leve"; b.attente = 1.2; accepte ||= moi.devant && paye; }
       else if (b.etat === "leve") { if (devant || dessous) b.attente = 1.2; else if ((b.attente -= dt) <= 0) b.etat = "ferme"; }
       const vise = b.etat === "leve" ? 1 : 0; if (b.ouverture !== vise) b.ouverture = vise ? Math.min(1, b.ouverture + dt / 0.9) : Math.max(0, b.ouverture - dt / 1.4);
     }

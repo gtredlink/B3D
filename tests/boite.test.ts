@@ -110,3 +110,12 @@ test("catalogue : puissance, vitesse théorique et freins restent plausibles pou
     assert.ok(decel > muMoyen * 9.81 * 0.8, `${f.nom} : freins trop faibles (${decel.toFixed(1)} m/s²)`);
   }
 });
+
+test("moto, boîte auto : ni en ligne ni en courbe elle ne va chercher le rupteur", () => {
+  for (const id of ["loup1290", "sportive", "mono500", "twin", "renard390"]) for (const modeBoite of ["sport", "route"] as const) for (const direction of [0, 0.5]) for (const gaz of [0.4, 0.75, 1]) {
+    const f = MOTOS.find((m) => m.id === id); if (!f) continue;
+    const m = new Moto(f); Object.assign(m.aides, NIVEAUX.sport.aides, { boiteAuto: true, modeBoite }); m.tempAv = m.tempAr = 75; m.placer(0, 0, 0, sol, 14); let haut = 0, n = 0;
+    for (let i = 0; i < 7000 && !m.chute; i++) { m.pas({ ...COMMANDES_NEUTRES, gaz, direction }, sol); if (m.rapport < f.rapports.length) { n++; if (m.tours > f.ralenti + 0.96 * (f.rupteur - f.ralenti)) haut++; } }
+    assert.ok(haut < 0.05 * n, `${f.nom}, ${modeBoite}, ${direction ? "courbe" : "ligne"}, gaz ${gaz} : ${((haut / n) * 100).toFixed(0)} % du temps au rupteur`);
+  }
+});

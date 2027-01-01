@@ -32,11 +32,11 @@ test("chargé : on accélère moins fort, on freine plus long, et un virage appu
   const ids = ["gti7", "4x4", "atelier", "musette", "fpt", "brise", "gt3rs", "isar343", "trail", "roadster", "gt"];
   for (const { genre, f } of cas.filter((c) => ids.includes(c.f.id))) {
     const kg = charge(genre, f), faire = (kg: number) => {
-      const v = creer(genre, f as never); v.masseCargaison = kg; v.placer(0, 0, 0, sol, 0); let t = 0; for (; t < 45 && v.vitesse < 60 / 3.6; t += DT) v.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol, DT);
+      const v = creer(genre, f as never); v.masseCargaison = kg; v.placer(0, 0, 0, sol, 0); let t = 0; for (let i = 0; i < 90 / DT && v.vitesse < 80 / 3.6; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz: 1 }, sol, DT); if (v.vitesse > 50 / 3.6) t += DT; } // lancé : au démarrage, une propulsion légère gagne en motricité avec du poids derrière
       const w = creer(genre, f as never); w.masseCargaison = kg; w.placer(0, 0, 0, sol, 25); for (let t = 0; t < 0.3; t += DT) w.pas({ ...COMMANDES_NEUTRES, gaz: 0.1 }, sol, DT); const u = w.vitesse, z = w.z; for (let t = 0; t < 12 && w.vitesse > 0.3; t += DT) w.pas({ ...COMMANDES_NEUTRES, freinAvant: 1, freinArriere: genre === "moto" ? 0.5 : 1 }, sol, DT);
       const c = creer(genre, f as never); c.masseCargaison = kg; c.placer(0, 0, 0, sol, 20); let pire = 0; for (let t = 0; t < 5; t += DT) { c.pas({ ...COMMANDES_NEUTRES, direction: t < 2 ? 0.7 : t < 3.2 ? -0.7 : 0, gaz: 0.15 }, sol, DT); pire = Math.max(pire, Math.abs(c instanceof Voiture ? c.glissade : 0)); }
       return { t, frein: Math.abs(w.z - z) * (25 / u) ** 2, pire, chute: v.chute || w.chute || c.chute };
     }, a = faire(0), b = faire(kg);
-    assert.ok(b.t > a.t, `${f.id} : 0 à 60 en ${a.t.toFixed(1)} puis ${b.t.toFixed(1)} s`); assert.ok(b.frein > a.frein * 0.97, `${f.id} : freinage ${a.frein.toFixed(1)} puis ${b.frein.toFixed(1)} m`); assert.ok(!b.chute && b.pire < a.pire + 0.12, `${f.id} : glisse ${a.pire.toFixed(2)} puis ${b.pire.toFixed(2)} rad`);
+    assert.ok(b.t > a.t, `${f.id} : 50 à 80 en ${a.t.toFixed(1)} puis ${b.t.toFixed(1)} s`); assert.ok(b.frein > a.frein * 0.97, `${f.id} : freinage ${a.frein.toFixed(1)} puis ${b.frein.toFixed(1)} m`); assert.ok(!b.chute && b.pire < a.pire + 0.12, `${f.id} : glisse ${a.pire.toFixed(2)} puis ${b.pire.toFixed(2)} rad`);
   }
 });

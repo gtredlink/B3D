@@ -2,6 +2,18 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.79 (1 janvier 2027)
+
+- **Adhérence des pneus** : 100 % redevient la gomme réelle, calée sur les distances de freinage et les appuis en virage mesurés sur 186 voitures. Simulation pure est à 100 %, Réaliste à 120 %, Accessible à 150 %, Arcade à 170 %, et le curseur monte à 200 %. Votre niveau suit tout seul. Une voiture puissante sans aides patine de nouveau en première.
+- **Motos sur l'angle** : stick relâché, la moto se redresse plus doucement et sans balancer de l'autre côté, plus vite aux gaz. Stick poussé à l'opposé, elle bascule toujours aussi vivement.
+- **Boîte automatique des motos** : en Sport comme en Route, elle passe les rapports avant la zone rouge, même en courbe, au lieu d'attendre le rupteur.
+- **Péage de la Boucle de l'Eifel** : en carrière, chaque tour se paie, 30 € du lundi au jeudi et 40 € du vendredi au dimanche, selon le jour réel. L'assurance de la journée s'y ajoute. Sans l'argent, la barrière reste baissée.
+- **Usure** : en bac à sable, toujours réaliste. En carrière, votre réglage (×50 au départ), limité à ×10 sur circuit.
+- **Choisir un véhicule** : le bouton « Filtres » est encadré de rouge.
+- **Nouvelle carrière** : la boîte repart toujours en automatique Route, quel qu'ait été votre dernier choix.
+- **Rejoindre un joueur** : s'il est aux stands, vous arrivez aux stands. En piste, personne ne peut vous heurter tant que votre frein est serré, vingt secondes au plus.
+- **Courbes rapides** : l'appui aérodynamique charge un peu plus l'arrière, comme sur les vraies voitures à aileron. Une bosse prise à plus de 200 km/h ne fait plus décrocher l'arrière.
+
 ## 0.1.78 (1 janvier 2027)
 
 - **Adhérence** : les pneus accrochent 60 % de plus, en virage comme au freinage et à l'accélération. Les niveaux gardent leurs pourcentages : Réaliste reste à 104 %. Une voiture haute gagne moins : elle glisse avant de se coucher. L'aiguille des G suit cette nouvelle échelle.

@@ -23,6 +23,10 @@ const cinq = (x: number) => Math.round(x / 5) * 5;
 /** Prix de la journée selon la valeur du véhicule. */
 export const prixCouverture = (c: Couverture, valeur: number) => (c === "aucune" ? 0 : c === "tiers" ? 45 : cinq(Math.min(1200, 80 + valeur * 0.004)));
 
+/** Tour de la grande boucle publique, €, relevé pour 2027 : du lundi au jeudi, puis du vendredi au dimanche. Le jour est celui du joueur. */
+export const PRIX_TOUR = { semaine: 30, weekend: 40 } as const;
+export const prixTour = (j: Date) => (j.getDay() === 0 || j.getDay() >= 5 ? PRIX_TOUR.weekend : PRIX_TOUR.semaine);
+
 const RIEN: Garantie = { fixe: 0, part: 0, reste: 1 };
 /** Ce qui reste à payer sur les réparations de son propre véhicule. */
 export const garantieCircuit = (c: Couverture): Garantie => (c === "dommages" ? { fixe: 500, part: 0.08, reste: 0 } : RIEN);

@@ -3344,5 +3344,14 @@ const es: Record<string, string> = {
   "Antipatinage (TC) : il réduit le moteur quand les roues motrices patinent. Coupez-le pour glisser aux gaz. À moto, le cran le plus bas laisse l'arrière glisser et pardonne plus longtemps.": "Control de tracción (TC): reduce el motor cuando las ruedas motrices patinan. Desactívelo para deslizar con gas. En moto, en el nivel más bajo, la trasera desliza inclinada y se recupera durante más tiempo.",
   "Le rejoindre": "Ir con él",
   "Pas de place libre près de ce joueur : réessayez dans un instant": "No hay sitio libre cerca de este jugador: inténtalo de nuevo en un momento",
+  "Adhérence des pneus : 100 % = pneus réels, 200 % au plus. Vivacité de direction : rapidité du volant ou de la mise sur l'angle. Choc encaissé : vitesse d'un choc sans chute à moto.": "Agarre de los neumáticos: 100 % = neumáticos reales, 200 % como máximo. Viveza de dirección: rapidez del volante o de la inclinación. Golpe soportado: velocidad de un golpe sin caída en moto.",
+  "Bac à sable : usure réaliste, un kilomètre roulé en compte un.": "Modo libre: desgaste realista, un kilómetro recorrido cuenta como uno.",
+  "Sur circuit, l'usure est limitée à ×10. Votre réglage revient sur la route.": "En circuito, el desgaste se limita a ×10. Tu ajuste vuelve en la carretera.",
+  "Péage : {0} le tour. Bonne route": "Peaje: {0} por vuelta. Buen viaje",
+  "Carte refusée : le tour coûte {0}": "Tarjeta rechazada: la vuelta cuesta {0}",
+  "Tour : {0}": "Vuelta: {0}",
+  "Tour : {0}, à régler par courrier": "Vuelta: {0}, a pagar por correo",
+  "Un tour de circuit": "Una vuelta al circuito",
+  "20,8 km, relief et forêt, chaque tour se paie": "20,8 km, relieve y bosque, cada vuelta se paga",
 };
 export default es;

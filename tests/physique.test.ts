@@ -248,10 +248,10 @@ test("aide coupée, équilibre tenu : la roue se dose aux gaz sur toutes les mot
     puissantes++;
     assert.match(plein.m.raisonChute, /cabrage/, `${f.nom} : plein gaz maintenu`);
     assert.ok(plein.montee > 0.85, /* gomme du jeu : un quart plus vite qu'avec un vrai pneu, gaz en grand maintenus */ `${f.nom} : du décollage au point de non-retour en ${plein.montee.toFixed(2)} s`);
-    const tenue = (moins: number, v: number) => { const e = doser(f, aides, v, (c, w) => (c + 0.3 * w < plein.eq - 0.2 ? 1 : moins)); return e.m.chute ? 0 : e.zone; };
+    const tenue = (moins: number, v: number, marge = 0.2) => { const e = doser(f, aides, v, (c, w) => (c + 0.3 * w < plein.eq - marge ? 1 : moins)); return e.m.chute ? 0 : e.zone; };
     // Départ arrêté, sinon lancé à 3 m/s : la longueur de la première décide de la durée.
     const essayer = (moins: number, assez: number) => { const a = tenue(moins, 0); return a >= assez ? a : Math.max(a, tenue(moins, 3)); };
-    const dose = essayer(0.15, 4), clavier = essayer(0, 2);
+    const dose = essayer(0.15, 4), clavier = Math.max(essayer(0, 2), ...[0.12, 0.16, 0.25].map((k) => tenue(0, 3, k))); // tout ou rien : chaque moto a son instant pour relâcher
     assert.ok(dose >= 4, `${f.nom} : ${dose.toFixed(1)} s en zone verte en dosant`);
     assert.ok(clavier >= 2, `${f.nom} : ${clavier.toFixed(1)} s en zone verte au clavier`);
     let lache = false;

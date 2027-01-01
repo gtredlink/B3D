@@ -43,6 +43,8 @@ const PLONGEE = 0.075, RELEVE = 0.03;
 const PERTE_GAZ = 0.27;
 /** Déport du centre de gravité de l'ensemble quand le pilote sort la hanche (m) : 80 kg déplacés d'une vingtaine de centimètres sur 270 kg. */
 const HANCHE = 0.085;
+/** Moto sur l'angle, stick relâché : vivacité (1/s) avec laquelle elle se redresse, gaz coupés puis ouverts. Elle se pose droite sans passer de l'autre côté. */
+const RETOUR_SEUL = 3.8, RETOUR_GAZ = 7.5;
 const MONTEE_DOUCE = 0.6, FACILITE = 0.4;
 /** Zone verte de la jauge, roue avant levée : cabrage (rad) à tenir, juste avant le point d'équilibre. */
 export const zoneVerte = (equilibre: number) => [equilibre - 0.42, equilibre - 0.08] as const;
@@ -564,9 +566,11 @@ export class Moto implements Vehicule {
     // Roue avant délestée : elle ne peut plus inscrire la moto, le pilote attend qu'elle se repose.
     this.appuiAvant = this.chargeAv / ((this.masse * G * f.cgArriere) / f.empattement);
     const redresse = voulu * this.angleVoulu < 0 || Math.abs(voulu) < Math.abs(this.angleVoulu);
+    // Stick relâché : la moto se redresse d'elle-même, sans hâte, plus fort aux gaz et un peu aux freins. Stick poussé de l'autre côté : le pilote force au guidon et aux cale-pieds, elle bascule vivement.
+    const oppose = lisse(0.02, 0.3, -versAngle * Math.sign(this.angleVoulu)), seule = redresse ? (1 - oppose) * lisse(4, 9, u) * (1 - lisse(0.2, 0.6, Math.abs(versAngle))) : 0;
     const allure = (2.45 + 0.6 * serre - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite;
     // Une moto a de l'inertie : elle bascule en prenant de l'élan et se pose sans à-coup. Un grand geste passe presque tel quel ; une main qui tremble ne la secoue pas.
-    const ecart = voulu - this.angleVoulu, w = melange(12, redresse ? 31 : 26, lisse(0.02, 0.05, Math.abs(ecart))) * (200 / (borne(f.masse, 120, 400) + this.masseCargaison)) ** 0.2 * Math.sqrt(this.aides.vivacite);
+    const ecart = voulu - this.angleVoulu, w = melange(melange(12, redresse ? 31 : 26, lisse(0.02, 0.05, Math.abs(ecart))), melange(RETOUR_SEUL, RETOUR_GAZ, Math.max(cmd.gaz, 0.6 * cmd.freinAvant)), seule) * (200 / (borne(f.masse, 120, 400) + this.masseCargaison)) ** 0.2 * Math.sqrt(this.aides.vivacite);
     this.angleVouluV = borne(this.angleVouluV + (w * w * ecart - 2 * w * this.angleVouluV) * dt, -allure, allure);
     // Près de la limite, on y arrive en douceur : l'élan ne doit pas emporter la moto au-delà de ce que les pneus tiennent.
     const cote = Math.sign(this.angleVouluV), freine = 0.05 + (3.5 + 1.5 * serre) * Math.max(0, limite - this.angleVoulu * cote); if (Math.abs(this.angleVouluV) > freine) this.angleVouluV = cote * freine;
@@ -576,7 +580,7 @@ export class Moto implements Vehicule {
 
     if (this.chargeAv <= 0) { this.coupleGuidon = -6 * this.guidonV - 20 * this.guidon; return; }
     const etat = [this.v, this.lacet, this.roulis, this.roulisV, this.guidon, this.guidonV, this.derAv, this.derAr];
-    let couple = this.pilote.couple(etat, this.angleVoulu, this.u, dt);
+    let couple = this.pilote.couple(etat, this.angleVoulu, this.u, dt, seule * lisse(0.03, 0.3, Math.abs(this.angleVouluV)));
     // L'avant commence à glisser : le pilote relâche le guidon au lieu de braquer davantage.
     if (this.effortAv.usage > 0.7) couple += 260 * borne(this.derAv, -0.25, 0.25) * Math.min(1.5, (this.effortAv.usage - 0.7) * 3);
     const force = 110 * borne(this.appuiAvant / 0.3, 0.08, 1);
