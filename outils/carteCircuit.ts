@@ -37,6 +37,12 @@ interface Profil {
   portions: [number, string, number][]; ligne: number; secteurs: number[];
   cuvettes: { s0: number; s1: number; cote: 1 | -1; d0: number; d1: number }[];
   aires: { genre: "station" | "garage"; s: number; cote: 1 | -1; nom: string }[];
+  /** Voies d'accès des secours, relevées dans OpenStreetMap : de la piste vers l'extérieur. */
+  acces?: LigneAbord[];
+  /** Bâtiments remarquables, puis murs d'enceinte (une courtine par côté, hauteur en mètres). */
+  monuments?: NonNullable<TraceCircuit["monuments"]>; remparts?: { h: number; pts: LigneAbord };
+  /** Virages où le public se masse : abscisse (m), nombre de personnes. */
+  publics?: [number, number][];
   /** Circuit d'autrefois : champs tout autour, ni grand hangar ni passerelle d'aujourd'hui, dévers de route de campagne. */
   ancien?: boolean;
   surfacesPlus?: { c: number; pts: [number, number][] }[];
@@ -75,6 +81,30 @@ const PROFILS: Record<string, Profil> = {
     ligne: 125, secteurs: [5028, 9330, 14204],
     cuvettes: [{ s0: 12035, s1: 12215, cote: -1, d0: 1.5, d1: 5.2 }, { s0: 16985, s1: 17078, cote: -1, d0: 1.5, d1: 4 }],
     aires: [], // la pompe et l'atelier sont au parking (`touriste.ts`)
+    // Chemins de service qui rejoignent réellement la piste (OpenStreetMap), prolongés jusque derrière la glissière.
+    acces: [
+      [[-625.7, 2736.0], [-622.7, 2732.0], [-619.7, 2728.0], [-616.7, 2724.0], [-613.7, 2720.1], [-610.7, 2716.1], [-607.1, 2712.9], [-603.3, 2711.0], [-598.8, 2710.4], [-595.0, 2710.4]],
+      [[-2378.2, 2131.1], [-2373.6, 2132.7], [-2369.4, 2133.4], [-2365.0, 2134.2], [-2360.3, 2135.1], [-2356.3, 2135.8]],
+      [[-2482.9, 1316.1], [-2480.5, 1320.4], [-2478.4, 1324.7], [-2476.5, 1329.1], [-2474.4, 1333.2], [-2472.1, 1337.2], [-2469.9, 1341.3], [-2467.8, 1345.8], [-2466.6, 1348.6]],
+      [[-2749.7, 650.9], [-2745.1, 652.5], [-2740.5, 654.2], [-2736.0, 655.9], [-2731.9, 657.9], [-2728.0, 660.8], [-2724.2, 663.9], [-2720.4, 667.1], [-2716.5, 670.2], [-2712.7, 673.4], [-2708.8, 676.6], [-2705.0, 679.8], [-2702.6, 681.7]],
+      [[-2220.8, -109.1], [-2224.9, -106.8], [-2228.9, -104.3], [-2232.9, -101.7], [-2236.9, -99.1], [-2241.1, -96.4], [-2242.0, -95.9]],
+      [[-1774.6, -800.1], [-1779.3, -799.9], [-1784.1, -799.6], [-1789.0, -799.4], [-1794.0, -799.1], [-1797.0, -799.0]],
+      [[-724.8, -1635.9], [-722.0, -1631.9], [-719.3, -1627.9], [-716.6, -1623.9], [-713.8, -1620.1], [-711.0, -1616.6]],
+      [[42.2, -1673.9], [39.9, -1678.2], [37.8, -1682.6], [37.2, -1687.1], [36.5, -1691.9], [35.8, -1696.8], [35.1, -1701.8], [34.4, -1706.7], [33.6, -1711.7], [32.9, -1716.6], [32.6, -1718.6]],
+      [[865.8, -1206.8], [863.4, -1210.9], [860.0, -1213.9], [856.5, -1216.9], [852.8, -1219.7], [849.1, -1222.5], [845.2, -1225.5]],
+      [[2377.9, -1375.6], [2377.5, -1370.7], [2377.1, -1365.7], [2376.7, -1360.8], [2376.4, -1355.8], [2376.0, -1350.9], [2375.9, -1348.9]],
+      [[3096.6, -533.8], [3101.0, -536.1], [3105.3, -538.3], [3109.7, -540.6], [3114.0, -542.9], [3118.4, -545.1], [3122.8, -547.4], [3127.3, -549.7], [3131.7, -552.0], [3136.2, -554.3], [3140.6, -556.6], [3145.0, -558.9]],
+      [[2599.9, 98.2], [2604.4, 100.1], [2608.8, 102.1], [2613.3, 104.0], [2617.7, 106.0], [2622.2, 108.0]],
+      [[1634.5, 537.6], [1636.0, 542.3], [1637.9, 546.8], [1640.1, 551.2], [1642.3, 555.6], [1644.5, 560.1], [1646.8, 564.6], [1648.1, 567.2]],
+      [[1529.7, 1204.0], [1528.9, 1199.4], [1527.7, 1194.9], [1525.7, 1190.5]],
+    ],
+    // Emprises relevées dans OpenStreetMap : ruine du château sur sa colline, tribune, bâtiment des stands, vigie, hangars du départ.
+    monuments: [
+      ["donjon", -607, 1826, 65, 9.5, 9.5, 20], ["tourelle", -613, 1791, 45, 6.3, 6, 11], ["tourelle", -615, 1837, 45, 6.3, 6, 9], ["tourelle", -579, 1807, 45, 4, 4, 10], ["tourelle", -566, 1849, 28, 4, 4, 8], ["tourelle", -649, 1792, 81, 4, 4, 7],
+      ["tribune", -1186, 3225, 137, 300, 23, 14], ["stands", -1194, 3138, 136, 300, 30, 10], ["vigie", -1072, 3020, 136, 16, 14, 28], ["hangar", -833, 2897, 136, 64, 28, 9], ["hangar", -810, 2935, 136, 84, 52, 11],
+    ],
+    publics: [[2000, 5], [7750, 5], [12120, 7], [14960, 5], [16900, 5]],
+    remparts: { h: 5, pts: [[-634, 1782], [-613, 1791], [-579, 1807], [-555, 1820], [-568, 1849], [-591, 1839], [-616, 1836], [-650, 1809], [-649, 1791], [-634, 1782]] },
   },
   // Circuit du Vermandois (tracé de 2 400 m, celui des journées de roulage : tout droit au Pif Paf, sans la partie sinueuse ; sens horaire)
   vermandois: {
@@ -534,11 +564,19 @@ function composerAbords(profil: Profil, points: readonly { x: number; z: number 
   };
 }
 
+/** Voies d'accès et bâtiments remarquables d'un profil, au format du tracé. */
+function composerLieux(profil: Profil): Pick<TraceCircuit, "acces" | "monuments" | "publics"> {
+  const acces = profil.acces?.map((l) => l.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)])), m = [...(profil.monuments ?? [])], r = profil.remparts;
+  if (r) for (let i = 1; i < r.pts.length; i++) { const [[ax, az], [bx, bz]] = [r.pts[i - 1], r.pts[i]]; m.push(["courtine", (ax + bx) / 2, (az + bz) / 2, Math.round((Math.atan2(bz - az, bx - ax) * 180) / Math.PI), arr4(Math.hypot(bx - ax, bz - az)), 1.8, r.h]); }
+  return { ...(acces ? { acces } : {}), ...(m.length ? { monuments: m } : {}), ...(profil.publics ? { publics: profil.publics } : {}) };
+}
+
 /** Reporte les abords et les bois ajoutés d'un profil dans la carte déjà construite, sans extrait ni relief. */
 function majAbords(profil: Profil, sortie: string) {
   const lire = <T>(f: string) => JSON.parse(fs.readFileSync(path.join(sortie, f), "utf8")) as T;
   const index = lire<IndexReel>("index.json"), trace = lire<TraceCircuit>("circuit.json"), c = lireTrace(trace), { e: OE, n: ON } = index.origine;
   const abords = composerAbords(profil, c.points, c.demi); if (abords) trace.abords = abords;
+  Object.assign(trace, composerLieux(profil));
   const iDe = (m: number) => Math.round(m / c.pas) % c.points.length; trace.ligne = iDe(profil.ligne); trace.secteurs = profil.secteurs.map(iDe);
   fs.writeFileSync(path.join(sortie, "circuit.json"), JSON.stringify(trace));
   let cases = 0;
@@ -682,7 +720,7 @@ const ecarts = (v: number[]) => v.map((q, i) => (i ? q - v[i - 1] : q)), mm = [X
 const trace: TraceCircuit = {
   v: 1, pts: Array.from({ length: N * 3 }, (_, k) => dd[k % 3][Math.floor(k / 3)]), devers: ecarts(ds.map((d) => Math.round(d * 1000))), demi: ecarts(demi.map((d) => Math.round(d * 100))),
   cuvettes: cuv.map(({ i0, i1, cote, d0, d1, pente }) => ({ i0, i1, cote, d0, d1, pente })), portions: P.portions.map(([s, nom, v]) => [iDe(s), nom, v]), ligne: iDe(P.ligne), secteurs: P.secteurs.map(iDe),
-  aires: P.aires.map(({ genre, s, cote, nom }) => ({ genre, i: iDe(s), cote, nom })), ponts, ...(abords ? { abords } : {}),
+  aires: P.aires.map(({ genre, s, cote, nom }) => ({ genre, i: iDe(s), cote, nom })), ponts, ...(abords ? { abords } : {}), ...composerLieux(P),
 };
 // Boucle de l'Eifel : les emprises visibles depuis la piste, au plus juste (voir extraireBatimentsOsm).
 if (P.id === "eifel") {

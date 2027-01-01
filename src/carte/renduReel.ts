@@ -5,13 +5,15 @@
 /** Décor propre aux cartes réelles : bâtiments en tuiles compactes et arbres posés un par un. */
 import * as THREE from "three";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
+import { dessinerMonument } from "./monuments.ts";
 import type { DonneesMonde } from "./types.ts";
 
 export interface MatieresReelles { facade: THREE.Material; rdc: THREE.Material; decor: THREE.Material; vegetation: THREE.Material; arbre: THREE.BufferGeometry; pin: THREE.BufferGeometry }
 const TUILE = 250, PORTEE_BATI = 1300, PORTEE_ARBRES = 620, TRAVEE = 2.7, ETAGE = 2.8, RDC = 3.5;
 
 /** Maillage indexé à attributs courts : 28 octets par sommet. */
-class Lot {
+export class Lot {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; idx: number[] = []; private c = new THREE.Color();
   face(p: number[][], n: readonly number[], couleur: number, uv?: number[]) {
     const d = this.pos.length / 3; this.c.set(couleur); p.forEach((q, i) => { this.pos.push(q[0], q[1], q[2]); this.nor.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); this.uv.push(uv ? uv[i * 2] : 0, uv ? uv[i * 2 + 1] : 0); this.col.push(this.c.r * 255, this.c.g * 255, this.c.b * 255, 255); });
@@ -34,6 +36,7 @@ export class DecorReel {
     const par = new Map<string, { x: number; z: number; murs: Lot; rdc: Lot; toits: Lot; arbres: { x: number; z: number; e: number; pin?: boolean }[] }>();
     const tuile = (x: number, z: number) => { const i = Math.floor(x / TUILE), j = Math.floor(z / TUILE), k = `${i},${j}`; let t = par.get(k); if (!t) par.set(k, (t = { x: (i + 0.5) * TUILE, z: (j + 0.5) * TUILE, murs: new Lot(), rdc: new Lot(), toits: new Lot(), arbres: [] })); return t; };
     for (const b of donnees.batiments) {
+      if (b.forme) { const t = tuile(b.x, b.z); dessinerMonument(b, donnees.hauteurNaturelle, t.murs, t.toits); continue; }
       const t = tuile(b.x, b.z), c = Math.cos(b.cap), s = Math.sin(b.cap), hl = b.largeur / 2, hp = b.profondeur / 2, k = Math.abs(Math.round(b.x * 7 + b.z * 13));
       const P = (a: number, d: number, y: number) => [b.x + c * a - s * d, y, b.z + s * a + c * d], sols = [[-hl, -hp], [hl, -hp], [hl, hp], [-hl, hp], [0, 0]].map(([a, d]) => { const q = P(a, d, 0); return donnees.hauteurNaturelle(q[0], q[2]); });
       const yMin = Math.min(...sols), yMax = Math.max(...sols), y0 = yMin - 0.6, sol = sols.reduce((v, q) => v + q, 0) / sols.length, plat = b.style === "immeuble", clocher = b.style === "clocher" && Math.max(hl, hp) < 5.5, boutique = b.style === "immeuble" && b.hauteur > 6.5 && donnees.reel!.couleurSol(b.x, b.z)[0] > 0.58, haut = Math.max(sol + b.hauteur, yMax + Math.max(2.4, b.hauteur * 0.55)), yR = boutique ? sol + RDC : y0;

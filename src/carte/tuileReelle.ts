@@ -42,7 +42,14 @@ export interface TraceCircuit {
   karting?: AmenagementKarting;
   /** Petits circuits auto-moto : bacs à gravier, piles de pneus, voie des stands, paddock et bâtiments proches. */
   abords?: AbordsCircuit;
+  /** Voies d'accès des secours : axes de la piste vers l'extérieur, x, z à la suite en 1/10 m. La glissière s'ouvre à leur passage. */
+  acces?: number[][];
+  /** Bâtiments remarquables : forme, x, z (m), cap (°, sens de la longueur), longueur, largeur, hauteur (m). */
+  monuments?: [FormeMonument, number, number, number, number, number, number][];
+  /** Virages où le public se masse, derrière une clôture : abscisse (m), nombre de personnes. */
+  publics?: [number, number][];
 }
+export type FormeMonument = "donjon" | "tourelle" | "courtine" | "tribune" | "stands" | "vigie" | "hangar";
 export type GenreBoite = "accueil" | "local" | "paddock" | "tente" | "auvent" | "hangar" | "boxes" | "pylone" | "stand" | "tribune";
 /** Revêtement hors piste : `dalle` est un béton clair de stationnement, posé sur l'enrobé. */
 export type GenreSol = "asphalte" | "gravier" | "peint" | "beton" | "dalle";

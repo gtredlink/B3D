@@ -135,6 +135,8 @@ export interface BatimentMonde {
   style: "maison" | "hangar" | "phare" | "refuge" | "clocher" | "immeuble";
   /** Îlot urbain de Port-Azur (0..3, 4 = faubourg) : les bâtiments d'un même îlot sont fusionnés au rendu. */
   ilot?: number;
+  /** Bâtiment remarquable d'une carte réelle, dessiné à part (`monuments.ts`). */
+  forme?: import("./tuileReelle.ts").FormeMonument;
 }
 
 export interface NoeudMonde {
@@ -289,6 +291,8 @@ export interface Carte {
   readonly circuit?: { points: PointsCircuit; ligne: number; secteurs: readonly number[];
     /** Piste de karting : places de grille (x, z, cap), la première sur la ligne. On y prête un kart. */
     karting?: { grille: readonly { x: number; z: number; cap: number }[] } };
+  /** Voies d'accès des secours d'un circuit : portail et abscisse sur la piste. */
+  readonly acces?: readonly { x: number; z: number; s: number }[];
   /** Accès des tours touristes : parking, barrières, cônes. */
   readonly touriste?: AireTouriste;
   /** Surface relevée d'une carte réelle, en km². */

@@ -105,13 +105,41 @@ export function reculRails(c: PointsCircuit, cote: 1 | -1): Float32Array {
   const large = ext.map((_, i) => { let m = 0; for (let j = -8; j <= 12; j += 2) m = Math.max(m, ext[(i + j + n) % n]); return m; }); return flou(large, 10);
 }
 
-/** Glissières continues des deux côtés, ouvertes au droit des aires. Un pan recule jusqu'à la piste voisine : il est retiré. */
-export function railsCircuit(c: PointsCircuit, routes: readonly TronconRoute[], sol: (x: number, z: number) => number, bord: (x: number, z: number) => number): SegmentRail[] {
+/** Demi-largeur (m) d'une voie d'accès des secours, et jeu gardé entre elle et le bout d'une glissière. */
+export const DEMI_ACCES = 2.25, JEU_ACCES = 1.35;
+/** Teste si (x, z) est à moins de `m` mètres de l'axe d'une voie d'accès (lignes x, z à la suite, en 1/10 m). */
+export function surAcces(lignes: readonly (readonly number[])[]): (x: number, z: number, m: number) => boolean {
+  const l = lignes.map((v) => { const p = v.map((q) => q / 10), xs = p.filter((_, i) => !(i % 2)), zs = p.filter((_, i) => i % 2); return { p, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; });
+  return (x, z, m) => l.some(({ p, x0, x1, z0, z1 }) => {
+    if (x < x0 - m || x > x1 + m || z < z0 - m || z > z1 + m) return false;
+    for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], t = Math.min(1, Math.max(0, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t) < m) return true; }
+    return false;
+  });
+}
+/** Portail d'une voie d'accès : en retrait, 4,5 m derrière la ligne des glissières. Milieu, direction de la voie et abscisse sur la piste. */
+export function portailAcces(c: PointsCircuit, ligne: readonly number[]): { x: number; z: number; tx: number; tz: number; s: number } {
+  const R = [reculRails(c, -1), reculRails(c, 1)]; let dernier = { x: ligne[0] / 10, z: ligne[1] / 10, tx: 1, tz: 0, s: 0 };
+  for (let i = 0; i + 3 < ligne.length; i += 2) {
+    const ax = ligne[i] / 10, az = ligne[i + 1] / 10, dx = ligne[i + 2] / 10 - ax, dz = ligne[i + 3] / 10 - az, L = Math.hypot(dx, dz) || 1;
+    for (let u = 0; u <= L; u += 0.5) {
+      const x = ax + (dx * u) / L, z = az + (dz * u) / L; let m = Infinity, k = 0; for (let q = 0; q < c.points.length; q += 2) { const d = (c.points[q].x - x) ** 2 + (c.points[q].z - z) ** 2; if (d < m) { m = d; k = q; } }
+      const p = c.points[k], lat = (x - p.x) * -p.tz + (z - p.z) * p.tx; dernier = { x, z, tx: dx / L, tz: dz / L, s: p.s };
+      if (Math.abs(lat) >= c.demi[k] + R[lat > 0 ? 1 : 0][k] + 4.5) return dernier;
+    }
+  }
+  return dernier;
+}
+
+/** Glissières continues des deux côtés, ouvertes au droit des aires et des voies d'accès. Un pan recule jusqu'à la piste voisine : il est retiré. */
+export function railsCircuit(c: PointsCircuit, routes: readonly TronconRoute[], sol: (x: number, z: number) => number, bord: (x: number, z: number) => number, acces: readonly (readonly number[])[] = []): SegmentRail[] {
+  const barre = surAcces(acces), large = DEMI_ACCES + JEU_ACCES;
   const out: SegmentRail[] = [], n = c.points.length, PAS = 2, sur = [new Float32Array(n), new Float32Array(n)];
   for (const r of routes) if (r.piste) for (let i = 0; i < r.points.length - 1; i++) { sur[0][r.piste.i0 + i] = r.surLargeurG![i] + LARGEUR_BASE / 2 - r.piste.demi[i]; sur[1][r.piste.i0 + i] = r.surLargeurD![i] + LARGEUR_BASE / 2 - r.piste.demi[i]; }
   for (const cote of [-1, 1] as const) {
     const recul = reculRails(c, cote), aire = sur[cote > 0 ? 1 : 0], en = (i: number) => { const p = c.points[i], d = (c.demi[i] + recul[i]) * cote; return [p.x - p.tz * d, p.z + p.tx * d] as const; };
-    const ok = Array.from({ length: Math.floor(n / PAS) }, (_, k) => { const i = k * PAS, j = (i + PAS) % n; return aire[i] <= 0.01 && aire[j] <= 0.01 && [i, j].every((q) => bord(...en(q)) > recul[q] - 0.5); });
+    const ok = Array.from({ length: Math.floor(n / PAS) }, (_, k) => { const i = k * PAS, j = (i + PAS) % n; const [a, b] = [en(i), en(j)]; return aire[i] <= 0.01 && aire[j] <= 0.01 && [i, j].every((q) => bord(...en(q)) > recul[q] - 0.5) && ![0, 0.5, 1].some((t) => barre(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, large)); });
+    // Aucun bout isolé entre deux ouvertures.
+    if (acces.length) ok.forEach((v, k) => { if (v && !ok[(k + ok.length - 1) % ok.length] && !ok[(k + 1) % ok.length]) ok[k] = false; });
     ok.forEach((v, k) => {
       if (!v) return; const i = k * PAS, j = (i + PAS) % n, p = c.points[i], q = c.points[j], [x1, z1] = en(i), [x2, z2] = en(j), m = ok.length;
       out.push({ x1, z1, y1: sol(x1, z1), x2, z2, y2: sol(x2, z2), n1: [p.tz * cote, -p.tx * cote], n2: [q.tz * cote, -q.tx * cote], deb: !ok[(k + m - 1) % m], fin: !ok[(k + 1) % m], tx: p.tx, tz: p.tz, cote, chevron: -p.courbure * cote > 0.0095 && k % 4 === 0 });

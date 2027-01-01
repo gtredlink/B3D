@@ -110,9 +110,9 @@ export function construireUtilitaire(so: Soupe, modele: "porteur" | "campingcar"
   return modele === "porteur" ? porteur(so, c, teinte) : modele === "campingcar" ? campingcar(so, c, teinte) : fourgon(so, c, teinte);
 }
 
-/** Porteur de livraison urbaine : cabine avancée galbée, déflecteur, châssis visible, caisse à profils d'aluminium et portes battantes. */
-function porteur(so: Soupe, { L, l, h }: CoteLourd, coul: number): Essieux {
-  const { boite, tube, galbe } = outils(so), D = L / 2, w = l / 2, r = 0.48, R = r + 0.1, av = -D + 1.3, ar = D - 1.75, zc = -D + 2.0;
+/** Cabine avancée galbée, habitée, avec ses optiques et ses rétroviseurs : porteur de livraison et dépanneuse. */
+export function cabinePorteur(so: Soupe, { L, l }: CoteLourd, coul: number) {
+  const { boite, galbe } = outils(so), D = L / 2, w = l / 2, r = 0.48, R = r + 0.1, av = -D + 1.3, ar = D - 1.75, zc = -D + 2.0;
   const p0 = av + 0.02, vit: [number, number] = [-D + 0.5, -D + 1.52], wc = w - 0.03;
   // Cabine.
   const cab = peau(so, {
@@ -148,6 +148,11 @@ function porteur(so: Soupe, { L, l, h }: CoteLourd, coul: number): Essieux {
     boite(0.13, 0.4, 0.012, s * (wc + 0.21), 2.0, -D + 0.335, M.ALU, 0xaab4bd);
     boite(0.12, 0.04, 0.03, s * 0.75, 2.5, cab.nez(2.5) - 0.02, M.PHARE, 0xffd9a0);
   }
+  return { D, w, wc, r, R, av, ar, zc };
+}
+/** Porteur de livraison urbaine : cabine, déflecteur, châssis visible, caisse à profils d'aluminium et portes battantes. */
+function porteur(so: Soupe, c: CoteLourd, coul: number): Essieux {
+  const { L, l, h } = c, { boite, tube } = outils(so), { D, w, wc, r, R, av, ar, zc } = cabinePorteur(so, c, coul);
   // Déflecteur de toit.
   peau(so, {
     z0: -D + 0.5, z1: zc - 0.02, w: wc - 0.17, rav: 0.26, rar: 0.06, A: [[2.54, 0, 0, 0], [2.7, 0.01, 0.2, 0], [2.88, 0.03, 0.5, 0], [2.98, 0.08, 0.76, 0], [3.02, 0.2, 0.95, 0.03]],

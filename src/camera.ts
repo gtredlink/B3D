@@ -7,6 +7,7 @@ import { COUCHES } from "./retroviseurs.ts";
 import { hauteurSol } from "./piste.ts";
 import { borne, lisse } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
+import { InertieTete } from "./inertieTete.ts";
 import { adoucir, type Cadrage, DUREES, type EtatVue, melanger, oeilDe, type Pose, poseDe } from "./vueArrivee.ts";
 
 /** Décalage de la tête à côté de la bulle, roue avant levée, m. */
@@ -86,6 +87,9 @@ export class Camera {
   }
   zoomer(f: number) { this.interrompre(); if (this.fixe) return; this.regard.zoom = borne(this.regard.zoom * f, this.cadrage ? 0.35 : 0.55, this.cadrage ? 2 : this.vue === LIBRE ? 6 : 2.5); this.regard.inactif = 0; }
   recentrer() { Object.assign(this.regard, { a: 0, b: 0, zoom: 1, inactif: 9 }); this.neuf = true; }
+  /** Choc ressenti par le conducteur : variation de vitesse du véhicule, m/s, x à droite et z vers l'arrière. */
+  encaisser(dvx: number, dvz: number, coussin = false) { if (coussin) this.choc.coussin = true; this.choc.lancer(dvx, dvz); }
+  private choc = new InertieTete();
   secouer(intensite: number) { this.secousse = Math.max(this.secousse, borne(intensite / 16, 0.08, 0.95)); }
   get interieure() { return (this.vue === 2 || this.vue === 3) && !this.cible; }
 
@@ -165,6 +169,9 @@ export class Camera {
         else { [h.cap, h.capV] = poursuivre(h.cap, h.capV, h.cap + e, w, dt); [h.roulis, h.roulisV] = poursuivre(h.roulis, h.roulisV, m.roulis, w, dt); }
         lacet = h.lacet; tangage = h.tangage; roulis = h.roulis; cap = h.cap;
       }
+      // Choc : la tête file vers l'obstacle, puis la ceinture la ramène. Un pilote de moto se retient au guidon.
+      const tete = this.choc, garde2 = auto ? 1 : 0.5; if (this.neuf) tete.raz(); else tete.avancer(dt);
+      const chocX = casque ? tete.x * garde2 : 0, chocZ = casque ? tete.z * garde2 : 0; p.x += chocX; p.z += chocZ; p.y -= Math.abs(chocZ) * 0.25;
       caisse.localToWorld(p);
       if (!auto) {
         // Hauteur suivie sans retard dans les côtes, mais sans les secousses de suspension.
@@ -187,6 +194,7 @@ export class Camera {
       const garde = auto ? 1 : casque ? 0.45 : 0.85, penche = roulis * garde * Math.cos(r.a);
       c.up.set(0, 1, 0); c.rotation.order = "YXZ";
       c.rotation.set(tangage * (casque ? 0.6 : 1) - (auto ? (casque && m.gabarit.demiLongueur < 1.3 ? 0.24 : 0.07) : casque ? 0.32 : 0.11) + r.b, -(cap + (this.teteMobile ? borne(lacet * (casque ? (auto ? 0.2 : 0.32) : 0), -0.45, 0.45) : 0)) - this.regard.a - this.stick * 1.8, -penche - epaule * 0.07);
+      if (chocX || chocZ) { c.rotateX(chocZ * 0.9); c.rotateZ(-chocX * 1.1); } // le menton plonge, la tête penche vers le choc
       const baseFov = 68 + v * 0.16;
       c.fov = portrait ? borne(baseFov / Math.pow(ratio, 0.38), baseFov, 96) : baseFov;
     }
@@ -198,7 +206,7 @@ export class Camera {
     }
     if (this.secousse > 0.005) {
       // Secousse en ondes rapides plutôt qu'en sauts au hasard, et quatre à cinq fois plus faible sous le casque.
-      const a = this.secousse * 0.12 * (this.vue === 2 && !auto && !this.cible ? 0.22 : 1), t = (this.phaseSec += dt);
+      const a = this.secousse * 0.12 * (this.vue === 2 && !this.cible ? (auto ? 0.5 : 0.22) : 1), t = (this.phaseSec += dt);
       c.position.x += Math.sin(t * 71) * a; c.position.y += Math.sin(t * 89 + 1) * a; c.position.z += Math.sin(t * 63 + 2) * a;
       this.secousse *= Math.exp(-9 * dt);
     } else this.secousse = 0;

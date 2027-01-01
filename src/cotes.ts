@@ -189,6 +189,7 @@ export const COTES: Record<"voiture" | "moto", Readonly<Record<string, Cote>>> =
     "musette": { debut: 1986, fin: 2000, neuf: null, bas: 1300, moyen: 2800, haut: 5000, kmBas: 280000, kmHaut: 95000, collection: true },
     "corsaire": { debut: 2019, fin: 2023, neuf: null, bas: 255000, moyen: 303600, haut: 345000, kmBas: 40000, kmHaut: 5000, collection: true },
     "quaranta": { debut: 1987, fin: 1992, neuf: null, bas: 1177800, moyen: 1554650, haut: 2120000, kmBas: 40000, kmHaut: 3000, collection: true },
+    "quaranta_lm": { debut: 1989, fin: 1994, neuf: null, bas: 2200000, moyen: 2650000, haut: 3070000, kmBas: 12000, kmHaut: 1500, collection: true },
     "belcanto": { debut: 1994, fin: 1999, neuf: null, bas: 120000, moyen: 165000, haut: 210000, kmBas: 95000, kmHaut: 25000, collection: true },
     "cantata": { debut: 1962, fin: 1964, neuf: null, bas: 4712000, moyen: 5952000, haut: 8060000, kmBas: 45000, kmHaut: 15000, collection: true },
     "tempete": { debut: 2018, fin: 2021, neuf: null, bas: 590000, moyen: 710000, haut: 880000, kmBas: 25000, kmHaut: 2000, collection: true },

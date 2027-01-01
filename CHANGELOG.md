@@ -2,6 +2,18 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.82 (1 janvier 2027)
+
+- Secours réels (au choix, en solo) : une dépanneuse vient chercher les véhicules accidentés par la route ou depuis les stands, triangle posé en amont, piste nettoyée, tour marqué « drapeau jaune ».
+- Freinage sans antiblocage : l'avant et l'arrière travaillent mieux ensemble, et les distances d'arrêt à 100 % d'adhérence sont plus proches des relevés réels.
+- Nouvelle voiture : la Fioravalle Quaranta Corsa, version de course d'usine de la Quaranta. 720 ch pour 1 050 kg, 367 km/h, phares fixes sous vitre, lame avant, grand aileron noir, baquets, arceau et afficheur numérique. Ni ABS ni antipatinage. Elle se choisit sur la fiche de la Quaranta, à côté de la version de route.
+- Choc vu de l'intérieur : la tête part vers l'obstacle, en avant ou de côté selon le choc, puis la ceinture la ramène ; un airbag l'arrête plus tôt.
+- Airbags : entre deux véhicules, le choc se partage selon les masses, comme le mesure un vrai capteur. Ils ne partent plus pour un choc modéré entre voitures ni pour un animal.
+- Aller au circuit depuis la carte : une fois le circuit choisi, vous y êtes et vous roulez, sans repasser par le menu.
+- Pneus semi-lisses : freinage sous la pluie cohérent d'une voiture à l'autre.
+- Boucle de l'Eifel : les glissières s'ouvrent à l'endroit des vraies voies d'accès des secours, avec une barrière en retrait ; le château en ruine, la grande tribune, les stands, la tour de contrôle et des hangars sont à leur place.
+- Boucle de l'Eifel : un peu de monde en plus, sauf en image Fluide : commissaires en orange près des accès, quelques spectateurs dans cinq virages, des gens au parking et devant les stands.
+
 ## 0.1.81 (1 janvier 2027)
 
 - Sans antiblocage, d'origine ou coupé, les roues ne bloquent plus dès les trois quarts de la course du frein : voitures et motos, et l'avant avant l'arrière sur la plupart des voitures.
@@ -9,6 +21,10 @@ Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit ch
 - Freinage au clavier sans antiblocage : bien plus court, le pilote va chercher ce que tiennent vraiment les pneus.
 - Nouveau curseur « Redressement de la moto », dans les réglages des commandes : la vitesse à laquelle la moto se redresse quand vous lâchez la direction.
 - Bac à sable : un nouveau joueur démarre avec la Boxer Piste 4.0 et, côté moto, la Wolf 1290.
+- Bac à sable : un nouveau joueur démarre avec la Pfalz Boxer la plus affûtée et le gros roadster Karwendel.
+
+## 0.1.81
+
 - Fluides d'accident et traces de pneus restent dix minutes au plus (au lieu de cinq) ; s'il y en a trop, les plus anciens partent d'abord.
 - Jeu installé : la partie se recopie toute seule dans un fichier, Documents/B3D, avec les dix derniers jours joués. Le chemin et un bouton pour ouvrir le dossier sont dans le menu, sous « Sauvegarde ».
 - En bac à sable, un véhicule est toujours pris en bon état. Posé par le jeu, il ne subit aucun dégât pendant trois secondes, et les autres joueurs ne peuvent pas le heurter.

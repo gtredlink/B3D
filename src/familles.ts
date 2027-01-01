@@ -124,6 +124,8 @@ export const FAMILLES: Record<Genre, Record<string, Famille>> = {
     crotale5_piste: { nom: "Crotale V", version: "Piste Extrême 645", rang: 2, boite: "Manuelle 6", caisse: "Coupé", sport: true, zeroCent: 3.4, conso: 18.0 },
     kanade: { nom: "Kanadé", version: "V10 560", rang: 1, boite: "Automatique 6", caisse: "Coupé", sport: true, zeroCent: 3.7, conso: 16.3 },
     kanade_piste: { nom: "Kanadé", version: "Circuit 570", rang: 2, boite: "Automatique 6", caisse: "Coupé", sport: true, zeroCent: 3.6, conso: 16.8 },
+    quaranta: { nom: "Quaranta", version: "V8 478", rang: 1, boite: "Manuelle 5", caisse: "Coupé" },
+    quaranta_lm: { nom: "Quaranta", version: "Corsa 720", rang: 2, boite: "Manuelle 5", caisse: "Coupé", sport: true },
     boxer7_s: { nom: "Boxer VII", version: "3.8 400", rang: 1, boite: "Manuelle 7", caisse: "Coupé", sport: true, zeroCent: 4.5, conso: 9.5 },
     boxer7_sa: { nom: "Boxer VII", version: "3.8 400", rang: 1.5, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 4.3, conso: 8.7 },
     boxer7_s2: { nom: "Boxer VII", version: "3.0 biturbo 420", rang: 2, boite: "Double embrayage 7", caisse: "Coupé", sport: true, zeroCent: 4.1, conso: 8.7 },

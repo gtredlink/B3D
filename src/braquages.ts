@@ -31,7 +31,7 @@ const RELEVES: Record<string, string> = {
   "11.3": "riviera taxi_diesel",
   "11.4": "berlinette250 berl2_252l berl2_252v berl2_292 berl2_292v berl2_300v berl2_300 berl2_300a berl2_300s berl2_300p berl2_300c berl2_300e berl2_345 berl2_270k berl2_350k godai nordmark otarie",
   "11.5": "supercar bronco68 tribu massif tempete heritage",
-  "11.6": "raiden stingray ambassade arc_perf quaranta belcanto",
+  "11.6": "raiden stingray ambassade arc_perf quaranta quaranta_lm belcanto",
   "11.7": "boxer4_c boxer4_rs boxer4_t boxer4_clubt",
   "11.8": "sirio_v6 vipere eclair_sr urus",
   "12.0": "berline_l6 bramwell_s absolue iris",

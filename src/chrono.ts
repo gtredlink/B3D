@@ -17,6 +17,8 @@ export interface TourRange {
   date: string;
   /** Fantôme : `hz` relevés par seconde, à la suite : abscisse (dm), écart à l'axe (cm), vitesse (dm/s), en écarts successifs. */
   trace?: { hz: number; pts: number[] };
+  /** Drapeau jaune vu pendant le tour : il compte, mais il est signalé. */
+  jaune?: true;
   /** Code de temps à partager. */
   code?: string;
 }
@@ -33,7 +35,7 @@ export const TOLERANCE_BORD = 1.6;
 
 export class ChronoCircuit {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
-  enTour = false; temps = 0; valide = true; meilleur: TourRange | null = null;
+  enTour = false; temps = 0; valide = true; private jaune = false; meilleur: TourRange | null = null;
   passages: number[] = [];
   /** Temps de passage du tour fini juste avant, valable ou non, et écart (s) avec lui au dernier passage : c'est lui qu'on affiche. */
   precedent: number[] | null = null; ecartPrecedent: number | null = null; private saut = false;
@@ -45,8 +47,10 @@ export class ChronoCircuit {
   constructor(plan: PlanCircuit) { this.plan = plan; }
 
   /** Chute, dépannage, téléportation : le tour s'arrête là, il faut repasser la ligne. */
-  abandonner() { this.dernier = null; this.enTour = false; this.temps = 0; this.valide = true; this.passages = []; this.dernierEcart = this.ecartPrecedent = null; this.prec = null; this.recul = 0; this.saut = false; }
+  abandonner() { this.dernier = null; this.enTour = false; this.jaune = false; this.temps = 0; this.valide = true; this.passages = []; this.dernierEcart = this.ecartPrecedent = null; this.prec = null; this.recul = 0; this.saut = false; }
 
+  /** Accident sur la boucle, drapeau jaune agité : le tour reste valable et sera marqué. */
+  signalerJaune() { if (this.enTour) this.jaune = true; }
   /** Remis en route sur place : le temps continue et le petit déplacement ne compte pas comme une coupe. */
   replacer() { this.saut = true; }
   /** Véhicule couché ou immobilisé : le temps continue de courir. */
@@ -74,11 +78,11 @@ export class ChronoCircuit {
       if (this.enTour && (boucle || !ligneVue)) {
         const t = this.temps - reste, complet = this.passages.length === bornes.length, ecart = this.meilleur ? t - this.meilleur.temps / 1000 : null, bon = this.valide && complet, record = bon && (ecart === null || ecart < 0);
         this.ecartPrecedent = this.precedent && complet ? t - this.precedent[bornes.length] : null; this.precedent = complet ? [...this.passages, t] : null;
-        const tour: TourRange | null = bon ? { v: 1, circuit: this.plan.id, vehicule, temps: Math.round(t * 1000), secteurs: [...this.passages, t].map((q) => Math.round(q * 1000)), date: jour } : null;
+        const tour: TourRange | null = bon ? { v: 1, circuit: this.plan.id, vehicule, temps: Math.round(t * 1000), secteurs: [...this.passages, t].map((q) => Math.round(q * 1000)), date: jour, ...(this.jaune ? { jaune: true as const } : {}) } : null;
         if (record) this.meilleur = tour; out.push({ genre: "tour", tour, temps: t, record, ecart });
       } else out.push({ genre: "depart" });
       if (this.enTour && !ligneVue) this.dernier = this.temps - reste;
-      this.enTour = ligneVue; this.valide = true; this.temps = ligneVue ? reste : 0; this.passages = []; this.dernierEcart = null; this.recul = 0;
+      this.enTour = ligneVue; this.jaune = false; this.valide = true; this.temps = ligneVue ? reste : 0; this.passages = []; this.dernierEcart = null; this.recul = 0;
     }
     return out;
   }

@@ -22,9 +22,9 @@ test("adhérence : chaque voiture a sa monte de pneus, plausible pour son poids"
   assert.deepEqual(rates, []);
 });
 
-test("adhérence : sur route mouillée, l'arrêt s'allonge d'un tiers à trois quarts, jamais plus", () => {
+test("adhérence : sur route mouillée, l'arrêt s'allonge d'un tiers à trois quarts, le double au plus en semi-lisses", () => {
   const rates: string[] = [];
-  for (const id of ["citadine", "gti7", "m4", "gt3rs", "quaranta", "griffe19", "mx", "4x4", "plaid", "emissaire"]) { const k = arret(id, MOUILLE) / arret(id, SEC); if (k < 1.3 || k > 1.85) rates.push(`${id} : x${k.toFixed(2)}`); }
+  for (const id of ["citadine", "gti7", "m4", "gt3rs", "quaranta", "griffe19", "mx", "4x4", "plaid", "emissaire"]) { const k = arret(id, MOUILLE) / arret(id, SEC); if (k < 1.3 || k > (voitureParId(id).pneuAvant.gomme === "semi" ? 2 : 1.85)) rates.push(`${id} : x${k.toFixed(2)}`); }
   assert.deepEqual(rates, []);
 });
 

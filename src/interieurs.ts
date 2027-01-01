@@ -59,6 +59,10 @@ export interface Interieur {
   largeEcran?: number; branches?: boolean;
   /** Poste dépouillé des électriques : grand écran mince à carte claire, planche nue, contre-portes entre les roues. */
   epure?: boolean;
+  /** Poste `feutre` : afficheur numérique de course à la place des cadrans. */
+  afficheur?: boolean;
+  /** Baquets à harnais et arceau derrière les sièges, quelle que soit la planche. */
+  harnais?: boolean;
   /** Poste dessiné à part : course (habitaclePiste.ts), coupé six cylindres (habitacleIsar.ts). */
   poste?: "piste" | "isar";
   /** Poste de la compacte de septième génération (habitacleTarn.ts), et son habillage. */
@@ -293,6 +297,7 @@ const MODELES: Record<string, Part> = {
   tempete: { ecran: "integre", volant: "aplati", piqure: 0x7fb23a, repere: 0x7fb23a, bourrelets: 0x4d6f24 },
   corsaire: { combine: "trois", ecran: "aucun", autoradio: false, couronne: 0xe6b422, aerateurs: "ronds", sellerie: ROUGE, bourrelets: NOIR, piqure: 0xb5121b },
   quaranta: { combine: "feutre", ecran: "aucun", autoradio: false, auxiliaires: 0, meplat: false, rayonVolant: 0.175, aerateurs: "ronds", levier: "manuel", decor: "noir", hautDecor: 0.018, planche: 0x5e606d, bas: 0x545661, portes: 0x2c2d25, sellerie: 0xb3151d, bourrelets: 0xb3151d, piqure: null, lueur: AMBRE },
+  quaranta_lm: { combine: "feutre", afficheur: true, harnais: true, banquette: false, ecran: "aucun", autoradio: false, auxiliaires: 0, meplat: false, rayonVolant: 0.178, aerateurs: "ronds", levier: "manuel", decor: "noir", hautDecor: 0.018, planche: 0x3a3b41, bas: 0x303136, portes: 0x26272b, sellerie: 0xb3151d, bourrelets: 0xb3151d, piqure: null, lueur: AMBRE },
   belcanto: { combine: "trois", ecran: "aucun", autoradio: true, auxiliaires: 3, meplat: false, rayonVolant: 0.185, aerateurs: "rect", levier: "manuel", decor: "noir", hautDecor: 0.018, bas: 0xa9703a, portes: 0xa9703a, sellerie: 0xb57a40, bourrelets: 0xb57a40, piqure: 0x8a5528, lueur: AMBRE },
   cantata: { combine: "trois", ecran: "aucun", autoradio: false, auxiliaires: 3, volant: "bois", meplat: false, rayonVolant: 0.19, aerateurs: "ronds", levier: "manuel", decor: "noir", hautDecor: 0.016, planche: 0x1a1b1f, bas: 0x26282e, portes: 0x2a2c32, sellerie: 0x233352, bourrelets: 0x233352, tapis: 0x3b3e45, banquette: false, tetesAr: false, piqure: null, lueur: AMBRE },
   absolue: { combine: "trois", meplat: true, ecran: "aucun", autoradio: false, decor: "alu", hautDecor: 0.03, aerateurs: "fente", bas: 0x1f3c70, portes: 0x1f3c70, sellerie: 0x1f3c70, bourrelets: 0x1f3c70, piqure: 0xd9dadc, lueur: BLANC_NUIT },

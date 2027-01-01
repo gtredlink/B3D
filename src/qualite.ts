@@ -19,6 +19,8 @@ export interface Moyens {
   ombre: number;
   /** Passants visés autour du joueur en pleine journée, et part des promeneurs des plages et des places. */
   passants: number; flaneurs: number;
+  /** Part du public ajouté au bord des circuits (commissaires, virages, parking) ; zéro : personne de plus. */
+  foule: number;
   /** Usagers au plus sur le monde ouvert, réglage de circulation le plus chargé, cyclistes. */
   usagers: number; circulation: string; cyclistes: number;
   /** Moteurs des autres véhicules entendus avec leur vraie voix, les plus proches d'abord (`audio/voisins.ts`). */
@@ -32,11 +34,11 @@ export interface Moyens {
   /** Ombres portées de tout le décor proche, et pas seulement autour du véhicule. */
   ombresLoin: boolean;
 }
-const PLEIN = { voix: 12, sur: 0, partEcran: 0, ombre: 2048, flaneurs: 1, usagers: 60, circulation: "ultra", cyclistes: 2, brume: 3600, arbres: Infinity, usagerFin: Infinity, ombresLoin: false } as const;
+const PLEIN = { foule: 1, voix: 12, sur: 0, partEcran: 0, ombre: 2048, flaneurs: 1, usagers: 60, circulation: "ultra", cyclistes: 2, brume: 3600, arbres: Infinity, usagerFin: Infinity, ombresLoin: false } as const;
 /** « Fluide » et « HD » sont les réglages voulus par le joueur ; « Moyen » est entre les deux. */
 export const MOYENS: Record<Qualite, Moyens> = {
-  fluide: { voix: 2, finesse: 0.7, sur: 0, partEcran: 0.45, ombre: 1024, passants: 6, flaneurs: 0.15, usagers: 20, circulation: "normale", cyclistes: 1, brume: 600, arbres: 300, usagerFin: 40, ombresLoin: false },
-  moyen: { ...PLEIN, voix: 3, finesse: 0.95, partEcran: 0.6, passants: 20, flaneurs: 0.5, usagers: 36, brume: 900, arbres: 700, usagerFin: 160 },
+  fluide: { foule: 0, voix: 2, finesse: 0.7, sur: 0, partEcran: 0.45, ombre: 1024, passants: 6, flaneurs: 0.15, usagers: 20, circulation: "normale", cyclistes: 1, brume: 600, arbres: 300, usagerFin: 40, ombresLoin: false },
+  moyen: { ...PLEIN, foule: 0.5, voix: 3, finesse: 0.95, partEcran: 0.6, passants: 20, flaneurs: 0.5, usagers: 36, brume: 900, arbres: 700, usagerFin: 160 },
   hd: { ...PLEIN, voix: 4, finesse: 1.5, partEcran: 0.65, passants: 36, usagers: 50, brume: 1200, arbres: 1200 },
   ultra: { ...PLEIN, finesse: 2, partEcran: 0.75, sur: 1.25, passants: 70, ombresLoin: true },
 };
@@ -67,6 +69,7 @@ export function composer(q: Qualite, g: Graphismes): Moyens {
   const M: Moyens = { ...MOYENS[q], ...g };
   for (const k of Object.keys(CURSEURS_IMAGE) as (keyof typeof CURSEURS_IMAGE)[]) if (CURSEURS_IMAGE[k].sans && g[k] === CURSEURS_IMAGE[k].max) M[k] = Infinity;
   if (g.passants !== undefined) M.flaneurs = Math.min(1, g.passants / MOYENS.hd.passants);
+  if (g.passants === 0) M.foule = 0;
   if (g.usagers !== undefined) M.circulation = "ultra"; // le plafond choisi remplace celui du préréglage
   return M;
 }

@@ -489,10 +489,24 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     }
     case "feutre": {
       // Grande casquette galbée d'une pièce avec la planche, plus haute que large, qui retombe en pente douce.
-      const L = dw + 0.012, H = 0.088, arc = (l: number, h0: number, bas: number, n = 18) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * (1 - i / n), cs = Math.cos(a), sn = Math.sin(a); return new THREE.Vector2(Math.sign(cs) * Math.abs(cs) ** 0.62 * l, bas + (h0 - bas) * sn ** 0.62); });
+      const rouge = o.rouge ?? 7500, L = dw + 0.012, H = 0.088, arc = (l: number, h0: number, bas: number, n = 18) => Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * (1 - i / n), cs = Math.cos(a), sn = Math.sin(a); return new THREE.Vector2(Math.sign(cs) * Math.abs(cs) ** 0.62 * l, bas + (h0 - bas) * sn ** 0.62); });
       const forme = new THREE.Shape([...arc(L + 0.012, H, -0.075), ...arc(L - 0.008, H - 0.014, -0.075).reverse()]);
       so.geo(new THREE.ExtrudeGeometry(forme, { depth: 0.1, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelSegments: 1 }), M.TISSU, it.planche, place(xC, yCad, zCad - 0.052));
       so.geo(new THREE.ShapeGeometry(new THREE.Shape(arc(L - 0.004, H - 0.01, -0.075))), M.PLASTIQUE, 0x0b0c0e, place(xC, yCad, zCad - 0.016));
+      if (it.afficheur) {
+        // Afficheur de course : réglette de régime de 0 à 10 000 tr/min en haut, vitesse dans la fenêtre de gauche, essence dans celle de droite.
+        const wP = L * 1.72, l = wP * 0.76, yR = yCad + 0.016, yF = yCad - 0.035, n = 40, ETEINT = 0x20241c, VERT = 0xb9e05a, regime: Segment[] = [], carburant: Segment[] = [];
+        so.geo(new THREE.BoxGeometry(wP, 0.118, 0.008), M.PLASTIQUE, 0x15161a, place(xC, yCad - 0.006, zCad - 0.011));
+        for (let k = 0; k < n; k++) regime.push({ x: xC + ((k + 0.5) / n - 0.5) * l, y: yR, l: (l / n) * 0.7, h: 0.015, a: 0, c: (k + 1) * (10000 / n) > rouge ? 0xff3a24 : VERT });
+        for (let d = 0; d <= 10; d++) nombre(xC + (d / 10 - 0.5) * l * 0.985, yR - 0.016, zCad - 0.003, d, 0.0078, d * 1000 > rouge ? 0xff3a24 : 0xe4e7ea);
+        for (const s of [-1, 1]) so.geo(new THREE.BoxGeometry(wP * 0.38, 0.036, 0.004), M.LAQUE, 0x0a0d09, place(xC + s * wP * 0.2, yF, zCad - 0.007));
+        const chiffres = [-1, 0, 1].map((k) => septBarres(xC - wP * 0.2 + k * 0.021, yF, 0.025, VERT));
+        for (let i = 0; i < 10; i++) carburant.push({ x: xC + wP * 0.2 + (i - 4.5) * wP * 0.034, y: yF, l: wP * 0.023, h: 0.018, a: 0, c: i < 2 ? 0xff8a2c : VERT });
+        for (const q of [...regime, ...carburant]) so.geo(new THREE.PlaneGeometry(q.l, q.h), M.TISSU, ETEINT, place(q.x, q.y, zCad - 0.003));
+        numerique = { z: zCad + 0.0005, tours: 10000, regime, chiffres, carburant };
+        cadrans.push(new THREE.Vector3(xC - 0.05, yCad, zCad), new THREE.Vector3(xC + 0.05, yCad, zCad));
+        break;
+      }
       const e = 0.057; cadran(en(e, 0.008), 0.053, true); cadran(en(-e, 0.008), 0.053, false);
       petit(xC - 0.133, yCad - 0.036, zCad, 0.0235, 1.7); petit(xC + 0.133, yCad - 0.036, zCad, 0.0235, null); suralim = new THREE.Vector3(xC + 0.133, yCad - 0.036, zCad + 0.003);
       // Témoins entre les deux grands cadrans.
@@ -820,7 +834,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     } else if (o.ecossais) for (let i = -2; i <= 2; i++) so.geo(new THREE.BoxGeometry(0.012, hd * 0.68, 0.004), M.TISSU, i % 2 ? 0xb5121b : 0xd9dadc, place(x + i * 0.045, yAss + 0.04 + hd * 0.45, z + 0.115 + Math.sin(incl) * hd * 0.45, incl));
     if (it.piqure !== null) so.geo(new THREE.BoxGeometry(largeSur * 0.48, 0.012, 0.004), M.TISSU, it.piqure, place(x, yAss + hd * 0.86, z + 0.11 + Math.sin(incl) * hd * 0.86, incl));
   };
-  if (piste) { for (const x of [xC, -xC]) baquetPiste(outils, x, zSiege, largSiege, Math.max(yPl + 0.12, yOeil - 0.74)); arceauPiste(outils, { z: zAr - 0.045, zFin: c.zFin, yPl }); }
+  if (piste || it.harnais) { for (const x of [xC, -xC]) baquetPiste(outils, x, zSiege, largSiege, Math.max(yPl + 0.12, yOeil - 0.74), piste ? undefined : it.sellerie); arceauPiste(outils, { z: zAr - 0.045, zFin: c.zFin, yPl }); }
   else if (tarn) for (const x of [xC, -xC]) siegeTarn(outils, x, zSiege, largSiege, Math.max(yPl + 0.12, yOeil - 0.74), yPl, tarn, plafondBoite(zSiege + 0.1, zSiege + 0.42, Math.abs(x) + 0.2) - 0.03);
   else if (isar) for (const x of [xC, -xC]) siegeTarn(outils, x, zSiege, largSiege, Math.max(yPl + 0.12, yOeil - 0.74), yPl, { finition: "sport", double: false, accent: null, ambiance: it.lueur, tissu: CUIR, bourrelets: it.bourrelets }, plafondBoite(zSiege + 0.1, zSiege + 0.42, Math.abs(x) + 0.2) - 0.03);
   else if (couture) for (const x of [xC, -xC]) baquetCouture(outils, x, zSiege, largSiege, Math.max(yPl + 0.12, yOeil - 0.74), yPl, CUIR);

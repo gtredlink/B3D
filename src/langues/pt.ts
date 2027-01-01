@@ -3385,5 +3385,16 @@ const pt: Record<string, string> = {
   "Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur": "O seu jogo não está atualizado: recarregue-o para receber este jogador",
   "Redressement de la moto": "Endireitar da moto",
   "Vitesse à laquelle la moto se redresse quand vous lâchez la direction": "Velocidade a que a moto se endireita quando larga a direção",
+  "Secours réels": "Socorro realista",
+  "Secours après un accident": "Socorro após um acidente",
+  "Police, radars et secours": "Polícia, radares e socorro",
+  "une dépanneuse": "um reboque",
+  "drapeau jaune": "bandeira amarela",
+  "Une dépanneuse vient par la route chercher les véhicules accidentés, sur route comme sur circuit. Décoché : ils disparaissent au bout de quelques minutes. Sans effet à plusieurs.": "Um reboque vem pela estrada buscar os veículos acidentados, na estrada e em circuito. Desmarcado: desaparecem ao fim de alguns minutos. Sem efeito em multijogador.",
+  "Après un petit accrochage, l'autre conducteur se range puis repart. Sinon il pose un triangle, et une dépanneuse vient chercher l'épave en deux ou trois minutes.": "Após um pequeno toque, o outro condutor encosta e depois segue. Caso contrário coloca um triângulo, e um reboque vem buscar o veículo em dois ou três minutos.",
+  "Votre propre véhicule n'attend personne : vous repartez, ou vous appelez la dépanneuse comme d'habitude.": "O seu próprio veículo não espera por ninguém: siga viagem, ou chame o reboque como de costume.",
+  "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».": "Em circuito, o reboque sai das boxes ou de um posto próximo e limpa a pista. A volta continua válida, com a menção «bandeira amarela».",
+  "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.": "A opção está no separador Partida. Não tem efeito em multijogador.",
+  "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.": "Disparam conforme a força e a direção do choque: de frente a cerca de 26 km/h contra um muro, o dobro contra um carro parado; de lado ou no capotamento, ao longo dos vidros.",
 };
 export default pt;

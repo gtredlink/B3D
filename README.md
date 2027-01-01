@@ -94,7 +94,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (344)
+## Véhicules (345)
 
 <details>
 <summary>Motos (93)</summary>
@@ -198,7 +198,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (251)</summary>
+<summary>Voitures (252)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -356,6 +356,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Cévenole Musette 1.8 D | Utilitaire | 4 cyl 1.8 diesel atmosphérique • Traction | 60 ch | 970 kg |
 | Fioravalle Corsaro V8 | Supercar | V8 3.9 biturbo vilebrequin plat • Propulsion | 720 ch | 1435 kg |
 | Fioravalle Quaranta | Supercar | V8 2.9 biturbo vilebrequin plat • Propulsion | 482 ch | 1235 kg |
+| Fioravalle Quaranta Corsa | Supercar | V8 2.9 biturbo vilebrequin plat • Propulsion | 720 ch | 1050 kg |
 | Fioravalle Belcanto Targa | Supercar | V8 3.5 40 soupapes vilebrequin plat • Propulsion | 380 ch | 1450 kg |
 | Fioravalle Cantata 62 | Classique | V12 3.0 à 60° · 6 carbus • Propulsion | 300 ch | 920 kg |
 | Leonazzi Burrasca V12 | Supercar | V12 6.5 atmo • Intégrale | 770 ch | 1600 kg |

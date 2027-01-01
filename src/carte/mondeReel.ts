@@ -11,7 +11,7 @@ import type { Garage } from "../garage.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import { type Borne, devantPlace, LARGEUR_PLACE, puissanceSite, RESEAUX } from "../recharge.ts";
 import type { Station } from "../stations.ts";
-import { LARGEUR_BASE, lireTrace, lisiere, tronconsCircuit, type PointsCircuit } from "./circuit.ts";
+import { LARGEUR_BASE, lireTrace, lisiere, surAcces, tronconsCircuit, type PointsCircuit } from "./circuit.ts";
 import { AireTouriste } from "./touriste.ts";
 import { dansNappe, placeGrille } from "./karting.ts";
 import { type AmenagementKarting, codes, TAILLE_TUILE, type IndexReel, type TraceCircuit, type TuileReelle } from "./tuileReelle.ts";
@@ -97,6 +97,15 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
     for (let i = batiments.length - 1; i >= 0; i--) { const b = batiments[i]; if (ab.boites.some(([, bx, bz, , l, p]) => Math.hypot(bx - b.x, bz - b.z) < Math.hypot(l, p) / 2 + Math.hypot(b.largeur, b.profondeur) / 2 + 2) || presAnnexe(b.x, b.z, Math.hypot(b.largeur, b.profondeur) / 2 + 1)) batiments.splice(i, 1); }
   }
 
+  // Bâtiments remarquables : ils prennent la place des boîtes quelconques posées au même endroit.
+  for (const [forme, x, z, cap, largeur, profondeur, hauteur] of trace.monuments ?? []) {
+    const k = (cap * Math.PI) / 180, co = Math.cos(k), si = Math.sin(k);
+    for (let i = batiments.length - 1; i >= 0; i--) { const b = batiments[i], dx = b.x - x, dz = b.z - z; if (!b.forme && Math.abs(dx * co + dz * si) < largeur / 2 + 4 && Math.abs(-dx * si + dz * co) < profondeur / 2 + 4) batiments.splice(i, 1); }
+    const q: BatimentMonde = { x, z, cap: k, largeur, profondeur, hauteur, ilot: 0, style: "hangar", mur: 0xcfd6d8, toit: 0x59626d, forme };
+    batiments.push(q); const r = Math.hypot(largeur, profondeur) / 2; for (let a = Math.floor((x - r) / 40); a <= Math.floor((x + r) / 40); a++) for (let c = Math.floor((z - r) / 40); c <= Math.floor((z + r) / 40); c++) { const l = grille.get(cle(a, c)); if (l) l.push(q); else grille.set(cle(a, c), [q]); }
+  }
+  const surVoie = surAcces(trace.acces ?? []);
+
   // ----- Piste, aire d'essais, départs -----
   const { routes, noeuds } = tronconsCircuit(trace, circuit), n = circuit.points.length, stations: Station[] = [], garages: Garage[] = [], bornes: Borne[] = [];
   trace.aires.forEach(({ genre, i, cote: c, nom }, k) => {
@@ -127,11 +136,11 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
   const loinPiste = (x: number, z: number, m = 15) => circuit.points.every((p, i) => (p.x - x) ** 2 + (p.z - z) ** 2 > (circuit.demi[i] + m) ** 2);
   const horsEnceinte = (x: number, z: number) => !amg || ((!kart || !dansContour(cloture, x, z)) && (amg.barrieres ?? []).every((l) => loinLigne(l, x, z, 3.5)) && (kart ? true : amg.pneus.every((l) => loinLigne(l, x, z, 3.5))) && amg.boites.every(([, bx, bz, , l, p]) => Math.hypot(bx - x, bz - z) > Math.hypot(l, p) / 2 + 4) && amg.annexes.every(([, la, l]) => loinLigne(l, x, z, la / 2 + 4)) && (!ab || (loinPiste(x, z) && [...ab.rails, ...ab.clotures, ...ab.haies].every((l) => loinLigne(l, x, z, 3)) && ab.nappes.every(([, l]) => ![[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => dansNappe(l, x + a, z + b))))));
   const pres = new Set<number>(); circuit.points.forEach((p) => { for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) pres.add(cle(Math.floor(p.x / 40) + a, Math.floor(p.z / 40) + b)); });
-  const aires = [...stations, ...bornes, ...garages], arbres = lisiere(circuit, (x, z) => codeSol(x, z) === codes.bois, (x, z) => !dansBatiment(x, z, 2.5) && horsEnceinte(x, z) && !aires.some((a) => Math.hypot(a.x - x, a.z - z) < 24), hash);
+  const aires = [...stations, ...bornes, ...garages], arbres = lisiere(circuit, (x, z) => codeSol(x, z) === codes.bois, (x, z) => !dansBatiment(x, z, 2.5) && horsEnceinte(x, z) && !surVoie(x, z, 5) && !aires.some((a) => Math.hypot(a.x - x, a.z - z) < 24), hash);
   // Arbres isolés des haies et des prés, là où on les voit de la piste.
   for (const o of [...tuiles.keys()].sort().map(coin)) for (let j = 0; j < CASES; j++) for (let i = 0; i < CASES; i++) {
     const cx = o.x + i * C, cz = o.z + j * C, code = codeSol(cx + 5, cz + 5), h = hash(cx * 0.37, cz * 0.71); if (h > (code === codes.haie ? 0.3 : code === codes.dense || code === codes.pre ? 0.02 : 0) || !pres.has(cle(Math.floor(cx / 40), Math.floor(cz / 40)))) continue;
-    const x = cx + hash(cz, cx) * C, z = cz + hash(cx + 9, cz) * C; if (dansBatiment(x, z, 2.5) || !horsEnceinte(x, z) || (ab && code !== codes.haie && !loinPiste(x, z, 70)) || aires.some((a) => Math.hypot(a.x - x, a.z - z) < 26)) continue;
+    const x = cx + hash(cz, cx) * C, z = cz + hash(cx + 9, cz) * C; if (dansBatiment(x, z, 2.5) || !horsEnceinte(x, z) || surVoie(x, z, 5) || (ab && code !== codes.haie && !loinPiste(x, z, 70)) || aires.some((a) => Math.hypot(a.x - x, a.z - z) < 26)) continue;
     arbres.push({ x, z, e: (code === codes.haie ? 0.9 : 1.5) + hash(x, z) * 0.7 });
   }
   const M = 40, cases = new Map<number, number[]>(); circuit.points.forEach((p, i) => { const k = cle(Math.floor(p.x / M), Math.floor(p.z / M)), l = cases.get(k); if (l) l.push(i); else cases.set(k, [i]); });

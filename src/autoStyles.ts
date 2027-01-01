@@ -208,6 +208,7 @@ const MODELES: Record<string, Part> = {
   sirio_v6: { optique: "lame", feu: "lame", calandre: "basse", jante: "fourche", pneu: 0.275, echappement: "double", becquet: false },
   corsaire: { optique: "felin", feu: "quad_rond", calandre: "basse", jante: "vedette", pneu: 0.295, echappement: "double" },
   quaranta: { optique: "escamotable", feu: "quad_rond", calandre: "basse", jante: "boulonnee", pneu: 0.305, echappement: "central" },
+  quaranta_lm: { optique: "lame", feu: "quad_rond", calandre: "basse", jante: "boulonnee", pneu: 0.345, echappement: "central", becquet: false },
   belcanto: { optique: "escamotable", feu: "quad_rond", calandre: "basse", jante: "cinq", pneu: 0.255, echappement: "quad" },
   cantata: { optique: "rond", feu: "rond", calandre: "ovale", jante: "rayons", pneu: 0.195, echappement: "quad", becquet: false },
   tempete: { optique: "y_led", feu: "y_led", calandre: "basse", jante: "croisillon", pneu: 0.305, echappement: "central" },

@@ -83,3 +83,9 @@ test("râtelier : trois jeux au plus, et on peut en jeter", () => {
   for (const t of ["eco", "sport", "hyper", "semi", "route"] as const) assert.ok(g.acheterPneus(f, { type: t, gamme: "haut" }).ok); const p = g.preparation("voiture", "gti7"); assert.equal(p.jeux!.length, 3); assert.equal(p.monte!.type, "route");
   g.jeterPneus("gti7", 0); assert.equal(p.jeux!.length, 2); assert.ok(g.remonterPneus(f, 0).ok); assert.equal(p.jeux!.length, 2);
 });
+test("pneus d'une voiture à l'autre : sous la pluie, mêmes pneus, le rapport des distances reste proche de celui du sec", () => {
+  const d = (id: string, type: "hyper" | "semi", eau: boolean) => {
+    const v = new Voiture(chausser(voitureParId(id), { type, gamme: "haut" })), s = () => ({ hauteur: 0, mu: eau ? 0.65 : 1, roulement: 0.012, eau }); v.placer(0, 0, 0, s, 100 / 3.6); v.tempAv = v.tempAr = 65; let x = 0; for (let i = 0; i < 12000 && v.u > 0.3; i++) { v.pas({ ...COMMANDES_NEUTRES, freinAvant: 1 }, s); x += v.u / 1000; } return x;
+  };
+  for (const type of ["hyper", "semi"] as const) { const k = d("gt3rs", type, true) / d("m4", type, true) / (d("gt3rs", type, false) / d("m4", type, false)); assert.ok(k > 0.9 && k < 1.1, `${type} : ${k.toFixed(2)}`); }
+});

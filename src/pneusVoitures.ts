@@ -28,7 +28,7 @@ export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   kitsune: [255, 275, "sport"], kitsune_370: [245, 275, "sport"], isar343: [225, 255, "sport"], kaminari: [235, 255, "sport"], godai34: [245, 245, "sport"], m4: [275, 285, "sport"], godai: [255, 285, "sport"],
   gransport: [275, 315, "sport"], sterling: [255, 295, "sport"], bramwell_s: [275, 325, "sport"], belgrave: [275, 325, "sport"], tirreno_s: [245, 285, "sport"], vipere: [275, 275, "sport"], stingray: [275, 345, "sport"],
   // Supercars et sportives
-  gt3rs: [265, 325, "semi"], fleuret430: [215, 285, "semi"], supercar: [245, 305, "sport"], corsaire: [245, 305, "sport"], sirio_v6: [245, 305, "sport"], quaranta: [245, 335, "sport"], belcanto: [225, 265, "sport"], tempete: [255, 355, "sport"], raiden: [205, 225, "sport"],
+  gt3rs: [265, 325, "semi"], fleuret430: [215, 285, "semi"], supercar: [245, 305, "sport"], corsaire: [245, 305, "sport"], sirio_v6: [245, 305, "sport"], quaranta: [245, 335, "sport"], quaranta_lm: [315, 370, "semi"], belcanto: [225, 265, "sport"], tempete: [255, 355, "sport"], raiden: [205, 225, "sport"],
   absolue: [285, 355, "sport"], nevada: [275, 315, "sport"], eclair_r2: [265, 325, "sport"], endurance: [255, 315, "sport"], heritage: [245, 295, "sport"],
   boxer1_t: [165, 165, "ancienne"], boxer1_s: [185, 185, "ancienne"], boxer1_rs: [185, 215, "ancienne"],
   boxer2_30: [185, 215, "sport"], boxer2_32: [205, 225, "sport"], boxer2_t: [205, 245, "sport"],

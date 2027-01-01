@@ -11,7 +11,7 @@ import { coupesLisses, pointLisse } from "./arrondi.ts";
 import { COURONNE, type Pelouse, pelouseDe } from "./pelouse.ts";
 import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
 import { GARDE_GRAVIER, placeGrille, SolKarting } from "./karting.ts";
-import { altitudePiste, COURBURE_VIBREUR, creuxPiste, LARGEUR_VIBREUR, railsCircuit, railsPoses } from "./circuit.ts";
+import { altitudePiste, COURBURE_VIBREUR, creuxPiste, DEMI_ACCES, JEU_ACCES, LARGEUR_VIBREUR, portailAcces, railsCircuit, railsPoses, surAcces } from "./circuit.ts";
 import { brasA, estRevetu, hauteurPlateau, trianglesCarrefour } from "./carrefours.ts";
 import { RECUL_LIGNE } from "./feux.ts";
 import { centreObstacle, testerObstacle, type Obstacle } from "../chocs.ts";
@@ -1995,7 +1995,7 @@ export function construireCarteMonde(donnees: DonneesMonde, estMouille: () => bo
 /** La même construction, par petites étapes : la zone glissante en fait quelques-unes par image, sans figer l'écran. */
 export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boolean = () => false): Generator<void, Carte> {
   const explo = donnees.explo;
-  const cellRoute = 45, reel = donnees.reel, estKart = Boolean(reel?.trace.karting), amg = reel?.trace.karting ?? reel?.trace.abords, karting = amg ? new SolKarting(amg) : null, aire = reel?.touriste;
+  const cellRoute = 45, reel = donnees.reel, estKart = Boolean(reel?.trace.karting), amg = reel?.trace.karting ?? reel?.trace.abords, karting = amg ? new SolKarting(amg) : null, aire = reel?.touriste, surVoie = reel?.trace.acces ? surAcces(reel.trace.acces) : null;
   // Carte réelle : relief déjà conforme aux routes et terrain à mailles de 5 m, donc raccords courts et creux minime.
   const serre = Boolean(reel || explo), PLAT = serre ? 1.6 : 4, RACCORD = serre ? 9 : 24, CREUX_BASE = serre ? CREUX_REEL : CREUX_TERRAIN, bandeBase = serre ? 9.6 : BANDE_CREUX;
   const grilleRoutes = new Map<number, SegIndex[]>(), cleRoute = (cx: number, cz: number) => (cx + 4096) * 8192 + cz + 4096;
@@ -2286,6 +2286,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     if (dansVille(x, z) && !pelouseVille().en(x, z)) {
       return { hauteur: h, mu: pluie ? 0.62 : 0.90, roulement: 0.019, eau: pluie };
     }
+    if (surVoie?.(x, z, DEMI_ACCES) && (!best || best.distBord > 0)) return { hauteur: h, mu: pluie ? 0.6 : 0.95, roulement: 0.015, eau: pluie };
     const annexe = karting?.annexeEn(x, z);
     const bac = annexe === "gravier" && !estKart && (!best || best.distBord > GARDE_GRAVIER);
     if (annexe && !bac && (!best || best.distBord > (annexe === "gravier" && !estKart ? GARDE_GRAVIER : 0))) return annexe === "gravier" ? { hauteur: h, mu: 0.6, roulement: 0.11, gravier: true } : { hauteur: h, mu: pluie ? 0.6 : 0.95, roulement: 0.015, eau: pluie };
@@ -2675,7 +2676,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
   }
 
-  if (reel && !estKart) decor.glissieres = reel.trace.abords ? railsPoses(reel.trace.abords.rails, reel.circuit, (x, z) => hauteurSol(x, z)) : railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute);
+  if (reel && !estKart) decor.glissieres = reel.trace.abords ? railsPoses(reel.trace.abords.rails, reel.circuit, (x, z) => hauteurSol(x, z)) : railsCircuit(reel.circuit, donnees.routes, (x, z) => hauteurSol(x, z), bordRoute, reel.trace.acces);
 
   // ===== Signalisation de direction, balises de divergent et zébras =====
   if (donnees.noeuds.length) {
@@ -2905,6 +2906,8 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     if (s.chevron) obstacles.push({ x: (s.x1 + s.x2) / 2 - s.tz * s.cote * 0.7, z: (s.z1 + s.z2) / 2 + s.tx * s.cote * 0.7, r: 0.09, nom: "un panneau" });
   }
   if (karting) obstacles.push(...karting.obstacles);
+  // Barrière basse des voies d'accès : visible (`renduCircuit.ts`), en retrait des glissières.
+  for (const l of reel?.trace.acces ?? []) { const q = portailAcces(reel!.circuit, l), e = DEMI_ACCES + JEU_ACCES; obstacles.push({ forme: "segment", x1: q.x - q.tz * e, z1: q.z + q.tx * e, x2: q.x + q.tz * e, z2: q.z - q.tx * e, r: 0.15, nom: "la barrière" }); }
   for (const rl of donnees.relais) {
     // Palette, caisses et mât du point relais (modeleRelais : à droite de la zone de chargement)
     const sin = Math.sin(rl.cap), cos = Math.cos(rl.cap);
@@ -3165,7 +3168,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     zoneEn,
     estDansEau,
     circuit: reel ? { points: reel.circuit, ligne: reel.circuit.points[reel.trace.ligne].s, secteurs: reel.trace.secteurs.map((i) => reel.circuit.points[i].s), karting: reel.trace.karting && { grille: reel.trace.karting.grille.map((g) => placeGrille(reel.circuit, reel.trace.ligne, g)) } } : undefined,
-    touriste: aire, mention: (reel ?? explo)?.sources.join(" · "), horsZone: reel?.dehors, superficie: reel?.superficie,
+    acces: reel?.trace.acces?.map((l) => portailAcces(reel.circuit, l)), touriste: aire, mention: (reel ?? explo)?.sources.join(" · "), horsZone: reel?.dehors, superficie: reel?.superficie,
     lireBiome: (x, z) => donnees.lireBiome(x, z),
     bordRoute,
     hauteurTerrainRendu, enRemblai, surPlateauVille: (x, z) => dansVille(x, z), pelouseVille,

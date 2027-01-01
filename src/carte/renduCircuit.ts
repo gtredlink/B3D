@@ -4,7 +4,7 @@
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Rendu d'un circuit : rubans continus (chaussée, cuvettes, vibreurs, accotements, glissières), repères, départ et massifs forestiers. */
 import * as THREE from "three";
-import { balisesFreinage, COURBURE_VIBREUR, creuxPiste, LARGEUR_BASE, LARGEUR_VIBREUR, reculRails, type PointsCircuit, VIBREURS_KART, VIBREURS_PETIT_CIRCUIT } from "./circuit.ts";
+import { balisesFreinage, COURBURE_VIBREUR, creuxPiste, DEMI_ACCES, JEU_ACCES, LARGEUR_BASE, LARGEUR_VIBREUR, portailAcces, reculRails, surAcces, type PointsCircuit, VIBREURS_KART, VIBREURS_PETIT_CIRCUIT } from "./circuit.ts";
 import { DecorKarting } from "./renduKarting.ts";
 import { SolKarting } from "./karting.ts";
 import { codes } from "./tuileReelle.ts";
@@ -62,6 +62,8 @@ export class DecorCircuit {
     { let k = 0; const l = c.points; for (const s of glissieres) { let m = Infinity, b = k; for (let q = -6; q <= 40; q++) { const i = (k + q + n) % n, d = Math.hypot(l[i].x - s.x1, l[i].z - s.z1); if (d < m && l[i].tx * s.tx + l[i].tz * s.tz > 0.9) { m = d; b = i; } } if (m > 14) for (let i = 0; i < n; i += 2) { const d = Math.hypot(l[i].x - s.x1, l[i].z - s.z1); if (d < m) { m = d; b = i; } } k = b; const g = Math.floor(b / BLOC), t = rails.get(g); if (t) t.push(s); else rails.set(g, [s]); } }
 
     const annexes = trace.abords && new SolKarting(trace.abords), sousAnnexe = new WeakSet<P>();
+    // Voies d'accès des secours : rangées avec le tronçon de piste d'où elles partent, sans maillage de plus.
+    const voies = (trace.acces ?? []).map((l) => ({ l, q: portailAcces(c, l) })), surVoie = surAcces(trace.acces ?? []);
     for (let b = 0; b * BLOC < n; b++) {
       const i0 = b * BLOC, i1 = Math.min(n, i0 + BLOC), f = new Faces(), pos: number[] = [], uv: number[] = [], idx: number[] = [], posB: number[] = [], uvB: number[] = [], idxB: number[] = [], aire = new Faces();
       for (let k = i0; k <= i1; k++) {
@@ -97,8 +99,28 @@ export class DecorCircuit {
           for (const o of [-0.42, 0.18]) for (const [y0, y1] of [[1.06, 1.45], [1.84, 1.45]]) { const a = -dir * o, q = a - dir * 0.3; f.quad(g(a, y0, 0.03), g(a + 0.2, y0, 0.03), g(q, y1, 0.03), g(q + 0.2, y1, 0.03), 0xf4f1ea); }
         }
       }
+      for (const { l, q } of voies) {
+        const i = Math.round(q.s / c.pas) % n; if (i < i0 || i >= i1) continue;
+        const pose = (x: number, z: number, dy: number): P => [x, Math.max(carte.hauteurSol(x, z), carte.hauteurTerrainRendu!(x, z)) + dy, z];
+        // Points tous les 2 m, avec leur travers moyenné : le ruban tourne sans créneaux. Un bord qui mordrait sur la chaussée ou son vibreur est ramené à leur lisière.
+        const axe: [number, number][] = [[l[0] / 10, l[1] / 10]], e0 = DEMI_ACCES;
+        for (let k = 0; k + 3 < l.length; k += 2) { const ax = l[k] / 10, az = l[k + 1] / 10, dx = l[k + 2] / 10 - ax, dz = l[k + 3] / 10 - az, m = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 2)); for (let j = 1; j <= m; j++) axe.push([ax + (dx * j) / m, az + (dz * j) / m]); }
+        const bords2 = axe.map(([x0, z0], j) => {
+          const [ax, az] = axe[Math.max(0, j - 2)], [bx, bz] = axe[Math.min(axe.length - 1, j + 2)], L = Math.hypot(bx - ax, bz - az) || 1;
+          return [-1, 1].map((cote): P => {
+            let x = x0 - ((bz - az) / L) * e0 * cote, z = z0 + ((bx - ax) / L) * e0 * cote; const b = carte.bordRoute!(x, z);
+            if (b < 1) { const gx = carte.bordRoute!(x + 0.5, z) - carte.bordRoute!(x - 0.5, z), gz = carte.bordRoute!(x, z + 0.5) - carte.bordRoute!(x, z - 0.5), g = Math.hypot(gx, gz) || 1; x += (gx / g) * (1 - b); z += (gz / g) * (1 - b); }
+            return pose(x, z, 0.06);
+          });
+        });
+        for (let j = 0; j + 1 < bords2.length; j++) aire.quad(bords2[j][0], bords2[j][1], bords2[j + 1][0], bords2[j + 1][1], 0x565a60);
+        // Barrière basse rouge et blanche entre deux poteaux.
+        const e = DEMI_ACCES + JEU_ACCES, y = carte.hauteurSol(q.x, q.z), nb = 10;
+        for (const s of [-1, 1]) { const x = q.x - q.tz * e * s, z = q.z + q.tx * e * s; f.boite(x, carte.hauteurSol(x, z) - 0.4, z, q.tx, q.tz, 0.16, 0.16, 1.5, 0x4b525a); }
+        for (let k = 0; k < nb; k++) { const u = -e + ((k + 0.5) * 2 * e) / nb; f.boite(q.x - q.tz * u, y + 0.8, q.z + q.tx * u, q.tx, q.tz, 0.08, (2 * e) / nb, 0.16, k % 2 ? 0xf1efe8 : 0xc8352c); }
+      }
       for (const q of balises) if (q.i >= i0 && q.i < i1) { // trois, deux puis une barre rouge avant le freinage
-        const p = c.points[q.i], d = (c.demi[q.i] + 7.2) * q.cote, [x, y, z] = auSol(q.i, d); if (carte.bordRoute!(x, z) < 5) continue; const g = (a: number, h: number, av: number): P => [x - p.tz * a - p.tx * av, y + h, z + p.tx * a - p.tz * av]; f.boite(x, y - 0.5, z, p.tx, p.tz, 0.1, 0.1, 2.4, 0x707782); f.quad(g(-0.5, 0.9, 0), g(0.5, 0.9, 0), g(-0.5, 2.3, 0), g(0.5, 2.3, 0), 0xf4f1ea);
+        const p = c.points[q.i], d = (c.demi[q.i] + 7.2) * q.cote, [x, y, z] = auSol(q.i, d); if (carte.bordRoute!(x, z) < 5 || surVoie(x, z, 3)) continue; const g = (a: number, h: number, av: number): P => [x - p.tz * a - p.tx * av, y + h, z + p.tx * a - p.tz * av]; f.boite(x, y - 0.5, z, p.tx, p.tz, 0.1, 0.1, 2.4, 0x707782); f.quad(g(-0.5, 0.9, 0), g(0.5, 0.9, 0), g(-0.5, 2.3, 0), g(0.5, 2.3, 0), 0xf4f1ea);
         for (let k = 0; k < q.rang; k++) { const h = 1.0 + k * 0.4; f.quad(g(-0.42, h, 0.03), g(0.42, h + 0.18, 0.03), g(-0.42, h + 0.16, 0.03), g(0.42, h + 0.34, 0.03), 0xc8352c); }
       }
       const p = c.points[Math.min(n - 1, (i0 + i1) >> 1)], ruban = (P2: number[], U: number[], I: number[], m: THREE.Material) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P2, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.receiveShadow = true; return o; };

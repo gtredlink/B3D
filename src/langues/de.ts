@@ -3385,5 +3385,16 @@ const de: Record<string, string> = {
   "Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur": "Ihr Spiel ist nicht aktuell: Laden Sie es neu, um diesen Spieler aufzunehmen",
   "Redressement de la moto": "Aufrichten des Motorrads",
   "Vitesse à laquelle la moto se redresse quand vous lâchez la direction": "Wie schnell sich das Motorrad aufrichtet, wenn Sie die Lenkung loslassen",
+  "Secours réels": "Realistische Hilfe",
+  "Secours après un accident": "Hilfe nach einem Unfall",
+  "Police, radars et secours": "Polizei, Blitzer und Hilfe",
+  "une dépanneuse": "ein Abschleppwagen",
+  "drapeau jaune": "gelbe Flagge",
+  "Une dépanneuse vient par la route chercher les véhicules accidentés, sur route comme sur circuit. Décoché : ils disparaissent au bout de quelques minutes. Sans effet à plusieurs.": "Ein Abschleppwagen kommt über die Straße und holt verunfallte Fahrzeuge ab, auf der Straße wie auf der Rennstrecke. Abgewählt: Sie verschwinden nach einigen Minuten. Im Mehrspielermodus ohne Wirkung.",
+  "Après un petit accrochage, l'autre conducteur se range puis repart. Sinon il pose un triangle, et une dépanneuse vient chercher l'épave en deux ou trois minutes.": "Nach einem leichten Rempler fährt der andere rechts ran und dann weiter. Sonst stellt er ein Warndreieck auf, und ein Abschleppwagen holt das Wrack in zwei bis drei Minuten.",
+  "Votre propre véhicule n'attend personne : vous repartez, ou vous appelez la dépanneuse comme d'habitude.": "Ihr eigenes Fahrzeug wartet auf niemanden: Fahren Sie weiter oder rufen Sie wie gewohnt den Abschleppwagen.",
+  "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».": "Auf der Rennstrecke startet der Abschleppwagen an der Box oder einem nahen Posten und reinigt die Strecke. Die Runde zählt weiter, mit dem Vermerk „gelbe Flagge“.",
+  "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.": "Die Option steht im Reiter Spiel. Im Mehrspielermodus hat sie keine Wirkung.",
+  "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.": "Sie lösen je nach Stärke und Richtung des Aufpralls aus: frontal ab etwa 26 km/h gegen eine Mauer, doppelt so viel gegen ein stehendes Auto; seitlich oder beim Überschlag entlang der Fenster.",
 };
 export default de;

@@ -346,7 +346,7 @@ function decliner(p: ProfilMoteur, id: string, typeSon: TypeSonMoteur, genre: "m
  */
 export const TALONS: Readonly<Record<string, readonly [number, number, number]>> = {
   cantata: [0.85, 0.75, 0.42], gransport: [1, 0.8, 0.26], tempete: [1, 0.75, 0.24], supercar: [1, 0.75, 0.23],
-  belcanto: [1, 0.7, 0.36], quaranta: [0.5, 0.25, 0.4], tirreno_s: [1, 0.45, 0.32], bramwell_s: [0.85, 0.45, 0.28], belgrave: [0.65, 0.35, 0.3], muscle_v8: [0.65, 0.3, 0.38], stingray: [0.8, 0.35, 0.25],
+  belcanto: [1, 0.7, 0.36], quaranta: [0.5, 0.25, 0.4], quaranta_lm: [0.6, 0.3, 0.32], tirreno_s: [1, 0.45, 0.32], bramwell_s: [0.85, 0.45, 0.28], belgrave: [0.65, 0.35, 0.3], muscle_v8: [0.65, 0.3, 0.38], stingray: [0.8, 0.35, 0.25],
   gt3rs: [1, 0.55, 0.21], heritage: [0.85, 0.45, 0.4], isar343: [0.7, 0, 0.34], kitsune_240: [0.65, 0.35, 0.42], kitsune_370: [0.85, 0.35, 0.34], fleuret430: [0.75, 0.35, 0.36], sirio_v6: [0.65, 0.3, 0.24],
   kanade: [1, 0.7, 0.2], kanade_piste: [1, 0.7, 0.18], crotale1: [0.5, 0.3, 0.42], crotale2: [0.5, 0.3, 0.42], crotale3: [0.5, 0.3, 0.4], crotale4: [0.55, 0.3, 0.38], crotale4_piste: [0.55, 0.3, 0.36], crotale5: [0.6, 0.35, 0.34], crotale5_piste: [0.6, 0.35, 0.34],
   sorano2000: [0.7, 0.35, 0.36], brise: [0.62, 0.32, 0.34], brise_rf: [0.58, 0.30, 0.34],

@@ -208,6 +208,7 @@ export const REGLAGES: Record<string, Reglage> = {
   baroudeur: { avant: 0.55, annonce: 213, courbe: [[0, 212], [900, 320], [1400, 465], [1750, 500], [2000, 500], [2800, 465], [3600, 416], [4100, 349], [4600, 198], [4900, 94]], boite: 10, masse: 2400, ch: 192, grip: 0.836, long: 1.028, bride: 170, finale: 1.05 },
   corsaire: { boite: 7, regimes: [7950, 8050], annonce: 720, ch: 679, nm: 726, plein: 3000, avant: 0.415, grip: 0.937, long: 0.981, motricite: 1.17, scx: 0.889, doubleEmbrayage: true },
   quaranta: { grip: 0.897, long: 0.914, ch: 482, nm: 582, plein: 4000, avant: 0.42, motricite: 0.93, scx: 0.696 },
+  quaranta_lm: { grip: 1.166, long: 0.862, motricite: 0.924, ch: 720, nm: 706, plein: 4800, avant: 0.42, scx: 0.696 },
   belcanto: { annonce: 380, grip: 0.889, long: 0.927, ch: 398, avant: 0.43, scx: 0.717 },
   cantata: { annonce: 300, avant: 0.50, ch: 300, grip: 0.96, long: 0.96, motricite: 1.0, scx: 0.65 },
   endurance: { boite: 8, annonce: 711, ch: 796, nm: 896, plein: 2300, avant: 0.39, grip: 0.953, long: 1.002, scx: 1.173 },

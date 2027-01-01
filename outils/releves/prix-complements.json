@@ -1,6 +1,7 @@
 {
  "voiture": {
-    "embrun": { "debut": 2025, "fin": null, "neuf": 42600, "bas": 30000, "moyen": 35000, "haut": 39500, "kmBas": 45000, "kmHaut": 5000 },
+  "quaranta_lm": { "debut": 1989, "fin": 1994, "neuf": null, "bas": 2200000, "moyen": 2650000, "haut": 3070000, "kmBas": 12000, "kmHaut": 1500, "collection": true },
+  "embrun": { "debut": 2025, "fin": null, "neuf": 42600, "bas": 30000, "moyen": 35000, "haut": 39500, "kmBas": 45000, "kmHaut": 5000 },
   "dorade": { "debut": 2025, "fin": null, "neuf": 26490, "bas": 17500, "moyen": 20500, "haut": 23800, "kmBas": 35000, "kmHaut": 3000 },
   "otarie": { "debut": 2023, "fin": null, "neuf": 46990, "bas": 24000, "moyen": 29500, "haut": 36500, "kmBas": 80000, "kmHaut": 10000 },
   "comete": { "debut": 2022, "fin": null, "neuf": 33990, "bas": 15000, "moyen": 19500, "haut": 26000, "kmBas": 95000, "kmHaut": 10000 },

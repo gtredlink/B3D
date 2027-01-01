@@ -61,7 +61,7 @@ const NOMS_VOITURES: Record<string, string> = {
   swift: "Shiranami|Tsubame 1.6", mulet: "Shiranami|Mulet 4×4", berline_l6: "Brennwald|Isar L6", m4: "Brennwald|Isar Coupé 510", riviera: "Markstein|Kurfürst V8 Cabriolet",
   taxi_diesel: "Markstein|Kontor Diesel Taxi", ambassade: "Markstein|Kontor 197", atelier: "Markstein|Kasten 2.2", gransport: "Fioravalle|Dodici 800", corsaire: "Fioravalle|Corsaro V8",
   tirreno_s: "Montaldi|Tirreno S 4.7", sirio_v6: "Montaldi|Sirio V6",
-  quaranta: "Fioravalle|Quaranta", belcanto: "Fioravalle|Belcanto Targa", cantata: "Fioravalle|Cantata 62", supercar: "Leonazzi|Novillo V10", tempete: "Leonazzi|Burrasca V12", urus: "Leonazzi|Bisonte V8",
+  quaranta: "Fioravalle|Quaranta", quaranta_lm: "Fioravalle|Quaranta Corsa", belcanto: "Fioravalle|Belcanto Targa", cantata: "Fioravalle|Cantata 62", supercar: "Leonazzi|Novillo V10", tempete: "Leonazzi|Burrasca V12", urus: "Leonazzi|Bisonte V8",
   absolue: "Baronval|Absolue W16", nevada: "Rovinska|Bura électrique", gt3rs: "Pfalzer|Boxer Piste 4.0", endurance: "Pfalzer|Boxer Biturbo", heritage: "Solvang|Héritage 4.0",
   crotale1: "Dunridge|Crotale Spider 8.0", crotale2: "Dunridge|Crotale II Coupé", crotale3: "Dunridge|Crotale III Spider", crotale4: "Dunridge|Crotale IV Coupé", crotale4_piste: "Dunridge|Crotale IV Piste", crotale5: "Dunridge|Crotale V Coupé", crotale5_piste: "Dunridge|Crotale V Piste Extrême",
   kanade: "Lumikaze|Kanadé V10", kanade_piste: "Lumikaze|Kanadé V10 Circuit",

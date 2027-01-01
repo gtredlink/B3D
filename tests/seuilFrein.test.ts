@@ -30,3 +30,10 @@ test("mouillé ou pied au plancher trop longtemps : sans antiblocage, une roue p
   const v = new Voiture(VOITURES.find((f) => f.id === "quaranta")!), eau = () => ({ hauteur: 0, mu: 0.6, roulement: 0.012 });
   v.aides.abs = false; v.placer(0, 0, 0, eau, 60 / 3.6); let b = false; for (let i = 0; i < 600 && v.u > 5; i++) { v.pas({ ...COMMANDES_NEUTRES, freinAvant: 1, freinArriere: 1 }, eau); b ||= v.roues.some((r) => r.w * v.fiche.rayonRoue < v.u * 0.5); } assert.ok(b);
 });
+test("sans antiblocage d'origine, un freinage bien dosé tient la distance relevée à 100 % de gomme", () => {
+  for (const [id, releve, marge] of [["quaranta", 37, 1.05], ["griffe19", 41.8, 1.05]] as const) { // 100 à 0 km/h, en mètres
+    const s = () => ({ hauteur: 0, mu: 1, roulement: 0.012 }); let mieux = 999;
+    for (const c of [1, 1.05, 1.1]) { const v = new Voiture(VOITURES.find((f) => f.id === id)!); Object.assign(v.aides, { abs: false, adherence: 1.08, boiteAuto: true }); v.placer(0, 0, 0, s, 100 / 3.6); let d = 0, i = 0; for (; i < 9000 && v.u > 0.3; i++) { const p = Math.min(i / 120, 1, c * v.freinTenable[0]); v.pas({ ...COMMANDES_NEUTRES, freinAvant: p, freinArriere: p }, s); d += v.u / 1000; } if (v.u <= 0.3) mieux = Math.min(mieux, d); }
+    assert.ok(mieux < releve * marge && mieux > releve * 0.9, `${id} : ${mieux.toFixed(1)} m`);
+  }
+});

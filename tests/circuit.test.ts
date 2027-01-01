@@ -38,7 +38,7 @@ test("circuit : revêtement lisse, sans marche ni bosse, d'un bord à l'autre", 
 });
 test("circuit : le terrain dessiné ne perce jamais la chaussée ni les accotements", () => { const R = [reculRails(c, -1), reculRails(c, 1)]; for (let i = 0; i < n; i += 3) for (const q of [-1.4, -1, -0.5, 0, 0.5, 1, 1.4]) { const d = Math.abs(q) > 1 ? Math.sign(q) * (c.demi[i] + Math.min(1.5, R[q > 0 ? 1 : 0][i])) : q * c.demi[i], [x, z] = au(i, d); assert.ok(carte.hauteurTerrainRendu!(x, z) < carte.hauteurSol(x, z, P[i].y) - 0.02, `${i * c.pas} m, ${d.toFixed(1)}`); } });
 test("circuit : rien sur la piste ni devant les glissières", () => {
-  const G = carte.decor!.glissieres; assert.ok(G.length > 10000); assert.equal(G.filter((s) => s.deb).length, 1, "seule l'entrée des touristes ouvre les glissières");
+  const G = carte.decor!.glissieres; assert.ok(G.length > 10000); assert.equal(G.filter((s) => s.deb).length, 1 + donnees.reel!.trace.acces!.length, "seules l'entrée des touristes et les voies d'accès ouvrent les glissières");
   for (const s of G) assert.ok(projeterCircuit(c, s.x1, s.z1).bord > 2, `glissière sur la piste ${s.x1} ${s.z1}`);
   const cases = new Set<string>(); P.forEach((p, i) => { for (const d of [-c.demi[i] - 1.5, -c.demi[i] / 2, 0, c.demi[i] / 2, c.demi[i] + 1.5]) { const [x, z] = au(i, d); cases.add(`${Math.round(x / 2)},${Math.round(z / 2)}`); } });
   assert.ok(donnees.arbres!.length > 5000); for (const a of donnees.arbres!) assert.ok(!cases.has(`${Math.round(a.x / 2)},${Math.round(a.z / 2)}`), `arbre sur la piste ${a.x} ${a.z}`);

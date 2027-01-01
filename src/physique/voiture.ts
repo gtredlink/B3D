@@ -49,7 +49,7 @@ export interface Roue {
 
 /** Part de l'adhérence du pneu qu'une pédale à fond atteint à haute vitesse. */
 /** Sans antiblocage, pied au plancher et sous 65 km/h : freinage demandé rapporté à ce que tiennent les pneus sur sol sec, à l'avant et à l'arrière. */
-const RESTE_AV = 1.14, RESTE_AR = 1.05;
+const RESTE_AV = 1.1, RESTE_AR = 1.1;
 const MORSURE = 0.88;
 
 /** Part de l'appui aérodynamique sur l'arrière, en plus de sa part du poids. */
@@ -184,7 +184,9 @@ export class Voiture implements Vehicule {
     const P = (f.masse + f.pilote) * G * this.charge, mu = Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * this.gomme, plonge = (MORSURE * mu * f.cgHauteur) / f.empattement, av = f.cgArriere / f.empattement;
     // Sans antiblocage, le circuit est réglé pour que les roues ne bloquent qu'en fin de course, l'avant d'abord : en bas de vitesse aussi, il reste de la pédale à doser.
     const part = (p: number, pneu: typeof f.pneuAvant, couple: number, reste: number) => { if (couple <= 0) return 1; const tient = (pneu.mu * (pneu.long ?? 1) * this.gomme * P * Math.max(0.12, p) * f.rayonRoue) / (2 * couple); const bout = melange(seul ? Math.min(1, reste * tient) : 1, Math.min(1, MORSURE * tient), k); return seul ? adoucirFin(pedale, bout) : bout; };
-    return [part(av + plonge * 0.9, f.pneuAvant, f.freinAvant, RESTE_AV), part((1 - av - plonge) * 0.86, f.pneuArriere, f.freinArriere, RESTE_AR)];
+    // Sans antiblocage, le répartiteur suit le vrai report de charge à la limite des pneus : les deux trains travaillent ensemble, l'avant juste un peu plus.
+    const report = Math.min(0.94 * (1 - av), (mu * Math.min(f.pneuAvant.long ?? 1, f.pneuArriere.long ?? 1) * f.cgHauteur) / f.empattement);
+    return seul ? [part(av + report, f.pneuAvant, f.freinAvant, RESTE_AV), part(1 - av - report, f.pneuArriere, f.freinArriere, RESTE_AR)] : [part(av + plonge * 0.9, f.pneuAvant, f.freinAvant, 1), part((1 - av - plonge) * 0.86, f.pneuArriere, f.freinArriere, 1)];
   }
   private pedaleTenue = 0.8;
   get freinTenable(): readonly [number, number] {

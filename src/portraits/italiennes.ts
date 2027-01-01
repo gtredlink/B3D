@@ -83,74 +83,129 @@ export function tube(o: Outils, x: number, y: number, r: number, saillie: number
   }
 }
 
+/** Berlinette de 1987 : la caisse, commune à la route et à la course. */
+const QUARANTA: Omit<Portrait, "visage" | "pieces"> = {
+  archesPleines: true, sansAntenne: true,
+  // Coin bas à grand capot plongeant, feux vitrés, filet noir qui fait le tour de la caisse, lunette fendue, aileron porté par les ailes.
+  profil: [[0, 0.330], [0.03, 0.385, 0.02], [0.20, 0.470, 0.1], [0.42, 0.558, 0.2], [0.72, 0.655, 0.25], [1.02, 0.738, 0.25], [1.354, 0.822, 0.05], [2.03, 1.080, 0.16], [2.36, 1.122, 0.25], [2.64, 1.120, 0.2], [2.94, 1.080, 0.12], [3.97, 0.840, 0.05], [4.20, 0.815, 0.05], [4.32, 0.805, 0.02], [4.358, 0.74]],
+  ceinture: [[0, 0.345], [0.20, 0.460, 0.1], [0.44, 0.565, 0.2], [0.72, 0.682, 0.25], [1.02, 0.752, 0.25], [1.32, 0.768, 0.2], [1.60, 0.748, 0.2], [2.05, 0.752, 0.3], [2.66, 0.795, 0.3], [3.10, 0.822, 0.3], [3.50, 0.832, 0.3], [4.20, 0.810, 0.1], [4.358, 0.73]],
+  vitres: [[1.585, 0.765], [2.04, 1.026], [2.30, 1.050], [2.66, 1.042], [2.74, 1.015], [3.065, 0.858], [3.085, 0.832], [2.61, 0.802], [1.92, 0.762]],
+  montants: [[2.602, 2.690, 0.018], [1.905, 2.150, 0.010]], porte: 2.60, sansPoignee: true, bouclier: [[0.405, 0.352], [0.448, 0.448]], trappes: [0.55, 0.86, 0.60, 0.865],
+  lunette: { dessus: [[-0.1, 1.40], [0.55, 1.36], [0.63, 0.90], [0.60, 0.44], [0.46, 0.40], [-0.1, 0.385]] },
+};
+/** Proue de course : verrière lisse et deux projecteurs ronds à la place des trappes, prise au milieu du capot, deux évents creusés devant le pare-brise. */
+function proueCourse(o: Outils) {
+  const { zone } = o, caisse = o.ca.couleur, haut: Pt[] = rect(0, 0.8, 0.440, 0.80), verre = (pts: Pt[], mat: number, coul: number) => zone(-1, { dessus: pts, cote: haut }, mat, coul);
+  const vitre: Pt[] = [[0.600, 0.190], [0.700, 0.204], [0.806, 0.240], [0.862, 0.310], [0.884, 0.655], [0.560, 0.610]];
+  // Cuvette peinte sous la vitre, fond noir autour des projecteurs.
+  verre(vitre, M.LAQUE, sombre(caisse, 0.48));
+  verre([[0.572, 0.440], [0.873, 0.470], [0.882, 0.640], [0.566, 0.597]], M.LAQUE, 0x17181b);
+  for (const x of [0.650, 0.795]) for (const [k, mat, teinte] of [[1, M.PHARE, 0x8f98a2], [0.88, M.PHARE, 0xc3ccd5], [0.52, M.PHARE, 0xf1f4f7]] as const)
+    verre(cercle(0, 0, 1, 16).map(([a, b]) => [x + a * 0.068 * k, 0.500 + (x - 0.650) * 0.13 + b * 0.098 * k] as Pt), mat, teinte);
+  filet(o, [vitre[0], vitre[5], vitre[4]], 0.008, NOIR); // le bord extérieur tombe dans le flanc : pas de filet, il flotterait
+  zone(-1, { dessus: [[-0.1, 0.375], [0.012, 0.375], [0.050, 0.475], [-0.1, 0.475]] }, M.PLASTIQUE, NOIR);
+  // Évents : paroi dans l'ombre, puis ouverture noire ; le panneau du milieu reste à fleur de capot.
+  zone(-1, { dessus: [[0.215, 0.790], [0.335, 0.790], [0.455, 1.140], [0.130, 1.140]] }, M.PEINTURE, sombre(caisse, 0.42));
+  zone(-1, { dessus: [[0.235, 0.890], [0.345, 0.890], [0.430, 1.140], [0.155, 1.140]] }, M.PLASTIQUE, 0x08090a);
+}
+/** Ce que la course ajoute : lame avant tenue par deux câbles, aileron noir réglable au-dessus des dérives, lames sous la poupe. `x0` : pied de la dérive. */
+function equiperCourse(o: Outils, x0: number) {
+  const { so, c, carene } = o.ca, p = new THREE.Vector3(), NOIRCI = 0x17181b, T = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
+  // Lame : elle suit le nez en vue de dessus, puis l'aile jusqu'à l'arche.
+  const Y = 0.088, tour: [number, number][] = [];
+  for (let i = 0; i <= 8; i++) { const x = 0.80 * i / 8; tour.push([x, carene.surFace(-1, x, 0.20, p).z]); }
+  const zFin = c.zEssAv - c.arche - 0.02, z0 = tour[8][1]; for (let i = 1; i <= 4; i++) { const z = z0 + (zFin - z0) * i / 4; tour.push([Math.max(tour[8][0], carene.surFlanc(z, 0.20, p).x), z]); }
+  const dehors = tour.map(([x, z], i) => { const a = tour[Math.max(0, i - 1)], b = tour[Math.min(tour.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), e = i < 9 ? 0.078 : 0.078 - 0.038 * (i - 8) / 4; return [i ? x + (b[1] - a[1]) / l * e : 0, z - (i ? (b[0] - a[0]) / l : 1) * e] as [number, number]; });
+  const dedans = tour.map(([x, z], i) => [Math.max(0, x - (i < 8 ? 0 : 0.10)), z + (i < 8 ? 0.12 : 0.04)] as [number, number]), cote = (l: [number, number][], s: number) => l.map(([x, z]) => new THREE.Vector2(s * x, -z));
+  const contour = [...cote(dehors, -1).reverse(), ...cote(dehors, 1).slice(1), ...cote(dedans, 1).reverse(), ...cote(dedans, -1).slice(1)];
+  so.geo(new THREE.ExtrudeGeometry(new THREE.Shape(contour), { depth: 0.030, bevelEnabled: false }).rotateX(-Math.PI / 2), M.PLASTIQUE, NOIRCI, T(0, Y, 0), P.PC_AV);
+  for (const s of [-1, 1]) {
+    const a = new THREE.Vector3(s * 0.50, 0.335, carene.surFace(-1, 0.50, 0.335, p).z), b = new THREE.Vector3(s * 0.52, Y + 0.025, carene.surFace(-1, 0.52, 0.20, p).z - 0.060), d = b.clone().sub(a);
+    so.geo(new THREE.CylinderGeometry(0.004, 0.004, d.length(), 5), M.ALU, 0x8e959e, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), new THREE.Vector3(1, 1, 1)), P.PC_AV);
+  }
+  // Aileron : planche large à bord de fuite relevé, joues de bout qui descendent sur les dérives.
+  const demi = x0 - 0.33 * 0.20 + 0.012, plan: Pt[] = [[4.020, 1.118], [4.060, 1.132], [4.250, 1.140], [4.395, 1.168], [4.400, 1.146], [4.250, 1.116], [4.060, 1.106]];
+  const extrude = (pts: readonly Pt[], e: number) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([d, y]) => new THREE.Vector2(-d, y))), { depth: e, bevelEnabled: false }).rotateY(Math.PI / 2);
+  so.geo(extrude(plan, demi * 2), M.LAQUE, NOIRCI, T(-demi, 0, c.zAv), P.AILERON);
+  for (const s of [-1, 1]) so.geo(extrude([[3.985, 1.120], [4.060, 1.150], [4.405, 1.185], [4.405, 1.080], [4.330, 1.000], [4.200, 1.010]], 0.012), M.LAQUE, NOIRCI, T(s * (demi + 0.004) - 0.006, 0, c.zAv), P.AILERON);
+  // Trois lames par côté sous le bouclier arrière.
+  for (const s of [-1, 1]) for (const x of [0.20, 0.42, 0.60]) so.geo(extrude([[3.90, 0.225], [4.330, 0.225], [4.345, 0.115], [4.200, 0.092]], 0.010), M.PLASTIQUE, NOIRCI, T(s * x - 0.005, 0, c.zAv), P.PC_AR);
+}
+/** Faces de la berlinette ; `course` : optiques fixes sous vitre, capot à deux évents, poupe grillagée sans plaque. */
+function visageQuaranta(o: Outils, course: boolean) {
+  const { zone, flanc, cr } = o, caisse = o.ca.couleur;
+  if (course) proueCourse(o);
+  else {
+    // Feux vitrés sur la pente du capot : fond fumé, projecteur carré dedans, clignotant orange dehors.
+    const haut: Pt[] = rect(0, 0.8, 0.440, 0.75), verre = (pts: Pt[], mat: number, coul: number) => zone(-1, { dessus: pts, cote: haut }, mat, coul);
+    verre([[0.575, 0.198], [0.695, 0.208], [0.803, 0.241], [0.856, 0.306], [0.866, 0.483], [0.612, 0.442]], M.PHARE, 0x59616c);
+    verre([[0.594, 0.300], [0.696, 0.312], [0.708, 0.400], [0.604, 0.388]], M.PHARE, 0xeef2f6);
+    verre([[0.716, 0.318], [0.848, 0.336], [0.850, 0.420], [0.724, 0.402]], M.CLIGNO, ORANGE);
+    filet(o, [[0.575, 0.198], [0.612, 0.442], [0.866, 0.483], [0.858, 0.320]], 0.014, NOIR);
+    // Trappes des phares, capot et prises d'air en triangle.
+    const joint = sombre(caisse, 0.30);
+    filet(o, [[0.605, 0.560], [0.600, 0.860], [0.865, 0.875], [0.880, 0.575], [0.605, 0.560]], 0.007, joint);
+    filet(o, [[0.52, 0.14], [0.545, 0.50], [0.565, 1.28]], 0.005, joint);
+    zone(-1, { dessus: [[0.298, 1.045], [0.304, 1.045], [0.360, 1.125], [0.240, 1.125]] }, M.PLASTIQUE, NOIR);
+  }
+  // Filet noir entre capot et bouclier, puis tout autour de la caisse.
+  filetFace(o, -1, [[0, 0.355], [0.735, 0.362]], 0.014, NOIR);
+  filetFlanc(o, [[1.38, 0.447], [3.08, 0.447]], 0.014, NOIR);
+  filetFace(o, 1, [[0, 0.449], [0.80, 0.449]], 0.014, NOIR);
+  // Bouche large et fine, deux prises de frein.
+  const bouche: Pt[] = [[-0.1, 0.212], [0.44, 0.216], [0.515, 0.250], [0.540, 0.312], [0.36, 0.304], [-0.1, 0.302]];
+  zone(-1, { face: bouche }, M.PLASTIQUE, NOIR);
+  for (const y of [0.238, 0.258, 0.280]) filetFace(o, -1, [[0, y], [0.48, y + 0.003]], 0.004, 0x3a3f47);
+  zone(-1, { face: [[0.665, 0.222], [0.835, 0.226], [0.850, 0.312], [0.670, 0.316]], cote: rect(-0.1, 0.40, 0.1, 0.5) }, M.PLASTIQUE, NOIR);
+  zone(-1, { cote: rect(-0.1, 0.62, 0.02, 0.138) }, M.PLASTIQUE, GRIS_NOIR);
+  if (!course) cr.plaque(-1, 0.176, 0.26, 0.036, P.PC_AV);
+  // Flanc : prise haute au bout du creux de porte, prise basse devant la roue, ouïes de l'aile arrière.
+  flanc(-1, [[1.95, 0.690], [2.585, 0.580], [2.585, 0.725]], M.PEINTURE, sombre(caisse, 0.60));
+  flanc(-1, [[2.600, 0.575], [2.690, 0.565], [2.745, 0.590], [2.750, 0.740], [2.600, 0.742]], M.PLASTIQUE, NOIR);
+  flanc(-1, [[2.48, 0.262], [2.860, 0.300], [2.860, 0.408], [2.58, 0.415]], M.PEINTURE, sombre(caisse, 0.62));
+  flanc(-1, [[2.790, 0.262], [2.885, 0.258], [2.900, 0.412], [2.800, 0.412]], M.PLASTIQUE, NOIR);
+  for (let i = 0; i < 5; i++) filetFlanc(o, [[3.988 + i * 0.045, 0.512], [3.984 + i * 0.045, 0.722]], 0.025, NOIR);
+  filetFlanc(o, [[1.375, 0.440], [1.375, 0.545]], 0.018, NOIR);
+  flanc(-1, cercle(0.605, 0.485, 0.014, 10), M.CLIGNO, ORANGE);
+  // Tour noir de la lunette ; fentes de la malle.
+  zone(1, { dessus: [[-0.1, 1.44], [0.58, 1.40], [0.66, 0.90], [0.63, 0.42], [0.47, 0.375], [-0.1, 0.36]] }, M.LAQUE, NOIR);
+  for (const d of [0.20, 0.25]) filet(o, [[0.22, 4.347 - d], [0.62, 4.347 - d]], 0.022, NOIR);
+  // Panneau arrière en grillage noir, quatre feux ronds : clignotant dehors, stop dedans.
+  const fin: Pt[] = rect(-0.1, 0.30, 0.4, 0.9);
+  zone(1, { face: [[-0.1, 0.470], [0.905, 0.470], [0.900, 0.735], [-0.1, 0.735]], cote: fin }, M.PLASTIQUE, 0x101114);
+  for (const y of [0.500, 0.700]) filetFace(o, 1, [[0, y], [0.86, y]], 0.005, 0x30343b);
+  const rf = course ? 0.087 : 0.082; feuRond(o, 0.560, 0.605, rf, VIF, M.FEU, 0xb8242e); feuRond(o, 0.765, 0.605, rf, ORANGE, M.CLIGNO, 0xe9e6e0);
+  if (!course) cr.plaque(1, 0.600, 0.26, 0.056, P.PC_AR);
+  else {
+    // Montant qui partage le grillage en deux, lèvre noire rivetée sur le bord de la malle.
+    zone(1, { face: [[-0.1, 0.470], [0.022, 0.470], [0.022, 0.735], [-0.1, 0.735]] }, M.PEINTURE, caisse);
+    filetFace(o, 1, [[0, 0.752], [0.90, 0.752]], 0.034, NOIR);
+  }
+  // Bouclier rouge à découpe centrale, logement des trois sorties, catadioptres.
+  zone(1, { face: [[-0.1, 0.05], [0.52, 0.05], [0.47, 0.205], [-0.1, 0.205]] }, M.PLASTIQUE, NOIR);
+  zone(1, { face: [[-0.1, 0.232], [0.150, 0.232], [0.178, 0.262], [0.178, 0.302], [0.150, 0.330], [-0.1, 0.330]] }, M.PLASTIQUE, 0x08090a);
+  if (!course) zone(1, { face: rect(0.67, 0.81, 0.328, 0.368) }, M.FEU, ROUGE);
+}
+function piecesQuaranta(o: Outils, course: boolean) {
+  const { so, c, carene, couleur } = o.ca;
+  // Lunette de plexiglas : cinq rangs de fentes de part et d'autre de l'arête.
+  for (let i = 0; i < (course ? 2 : 5); i++) { const d = 3.07 + i * 0.155; lame(o, d, d + 0.085, 0.085, 0.42 + i * 0.022, 0.004, 0.020, M.LAQUE, 0x3a3e45, 5); }
+  // Aileron : dérives dans le plan des ailes, plan horizontal épais.
+  const x0 = carene.surFlanc(c.zAv + 4.06, 0.79, new THREE.Vector3()).x + 0.004;
+  derive(o, [[3.74, 0.800], [3.86, 0.880], [3.955, 1.085], [3.985, 1.116], [4.285, 1.078], [4.315, 0.80], [4.30, 0.74], [3.76, 0.74]], x0, 0.79, 0.20, 0.050, M.PEINTURE, couleur);
+  if (!course) {
+    const demi = x0 - 0.31 * 0.20 - 0.01, prof: Pt[] = [[3.955, 1.082], [3.985, 1.114], [4.285, 1.076], [4.290, 1.030], [4.20, 1.040], [4.02, 1.072]];
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(prof.map(([d, y]) => new THREE.Vector2(-d, y))), { depth: demi * 2, bevelEnabled: false }).rotateY(Math.PI / 2);
+    so.geo(g, M.PEINTURE, couleur, new THREE.Matrix4().makeTranslation(-demi, 0, c.zAv), P.AILERON);
+  }
+  if (course) equiperCourse(o, x0);
+  // Trois sorties serrées au milieu.
+  tube(o, 0, 0.281, 0.040, 0.035, [1]); tube(o, 0.088, 0.281, 0.040, 0.035, [-1, 1]);
+}
+
 export const ITALIENNES: Record<string, Portrait> = {
-  quaranta: { archesPleines: true, sansAntenne: true,
-    // Coin bas à grand capot plongeant, feux vitrés, filet noir qui fait le tour de la caisse, lunette fendue, aileron porté par les ailes.
-    profil: [[0, 0.330], [0.03, 0.385, 0.02], [0.20, 0.470, 0.1], [0.42, 0.558, 0.2], [0.72, 0.655, 0.25], [1.02, 0.738, 0.25], [1.354, 0.822, 0.05], [2.03, 1.080, 0.16], [2.36, 1.122, 0.25], [2.64, 1.120, 0.2], [2.94, 1.080, 0.12], [3.97, 0.840, 0.05], [4.20, 0.815, 0.05], [4.32, 0.805, 0.02], [4.358, 0.74]],
-    ceinture: [[0, 0.345], [0.20, 0.460, 0.1], [0.44, 0.565, 0.2], [0.72, 0.682, 0.25], [1.02, 0.752, 0.25], [1.32, 0.768, 0.2], [1.60, 0.748, 0.2], [2.05, 0.752, 0.3], [2.66, 0.795, 0.3], [3.10, 0.822, 0.3], [3.50, 0.832, 0.3], [4.20, 0.810, 0.1], [4.358, 0.73]],
-    vitres: [[1.585, 0.765], [2.04, 1.026], [2.30, 1.050], [2.66, 1.042], [2.74, 1.015], [3.065, 0.858], [3.085, 0.832], [2.61, 0.802], [1.92, 0.762]],
-    montants: [[2.602, 2.690, 0.018], [1.905, 2.150, 0.010]], porte: 2.60, sansPoignee: true, bouclier: [[0.405, 0.352], [0.448, 0.448]], trappes: [0.55, 0.86, 0.60, 0.865],
-    lunette: { dessus: [[-0.1, 1.40], [0.55, 1.36], [0.63, 0.90], [0.60, 0.44], [0.46, 0.40], [-0.1, 0.385]] },
-    visage: (o) => {
-      const { zone, flanc, cr } = o, caisse = o.ca.couleur;
-      // Feux vitrés sur la pente du capot : fond fumé, projecteur carré dedans, clignotant orange dehors.
-      const haut: Pt[] = rect(0, 0.8, 0.440, 0.75), verre = (pts: Pt[], mat: number, coul: number) => zone(-1, { dessus: pts, cote: haut }, mat, coul);
-      verre([[0.575, 0.198], [0.695, 0.208], [0.803, 0.241], [0.856, 0.306], [0.866, 0.483], [0.612, 0.442]], M.PHARE, 0x59616c);
-      verre([[0.594, 0.300], [0.696, 0.312], [0.708, 0.400], [0.604, 0.388]], M.PHARE, 0xeef2f6);
-      verre([[0.716, 0.318], [0.848, 0.336], [0.850, 0.420], [0.724, 0.402]], M.CLIGNO, ORANGE);
-      filet(o, [[0.575, 0.198], [0.612, 0.442], [0.866, 0.483], [0.858, 0.320]], 0.014, NOIR);
-      // Trappes des phares, capot et prises d'air en triangle.
-      const joint = sombre(caisse, 0.30);
-      filet(o, [[0.605, 0.560], [0.600, 0.860], [0.865, 0.875], [0.880, 0.575], [0.605, 0.560]], 0.007, joint);
-      filet(o, [[0.52, 0.14], [0.545, 0.50], [0.565, 1.28]], 0.005, joint);
-      zone(-1, { dessus: [[0.298, 1.045], [0.304, 1.045], [0.360, 1.125], [0.240, 1.125]] }, M.PLASTIQUE, NOIR);
-      // Filet noir entre capot et bouclier, puis tout autour de la caisse.
-      filetFace(o, -1, [[0, 0.355], [0.735, 0.362]], 0.014, NOIR);
-      filetFlanc(o, [[1.38, 0.447], [3.08, 0.447]], 0.014, NOIR);
-      filetFace(o, 1, [[0, 0.449], [0.80, 0.449]], 0.014, NOIR);
-      // Bouche large et fine, deux prises de frein.
-      const bouche: Pt[] = [[-0.1, 0.212], [0.44, 0.216], [0.515, 0.250], [0.540, 0.312], [0.36, 0.304], [-0.1, 0.302]];
-      zone(-1, { face: bouche }, M.PLASTIQUE, NOIR);
-      for (const y of [0.238, 0.258, 0.280]) filetFace(o, -1, [[0, y], [0.48, y + 0.003]], 0.004, 0x3a3f47);
-      zone(-1, { face: [[0.665, 0.222], [0.835, 0.226], [0.850, 0.312], [0.670, 0.316]], cote: rect(-0.1, 0.40, 0.1, 0.5) }, M.PLASTIQUE, NOIR);
-      zone(-1, { cote: rect(-0.1, 0.62, 0.02, 0.138) }, M.PLASTIQUE, GRIS_NOIR);
-      cr.plaque(-1, 0.176, 0.26, 0.036, P.PC_AV);
-      // Flanc : prise haute au bout du creux de porte, prise basse devant la roue, ouïes de l'aile arrière.
-      flanc(-1, [[1.95, 0.690], [2.585, 0.580], [2.585, 0.725]], M.PEINTURE, sombre(caisse, 0.60));
-      flanc(-1, [[2.600, 0.575], [2.690, 0.565], [2.745, 0.590], [2.750, 0.740], [2.600, 0.742]], M.PLASTIQUE, NOIR);
-      flanc(-1, [[2.48, 0.262], [2.860, 0.300], [2.860, 0.408], [2.58, 0.415]], M.PEINTURE, sombre(caisse, 0.62));
-      flanc(-1, [[2.790, 0.262], [2.885, 0.258], [2.900, 0.412], [2.800, 0.412]], M.PLASTIQUE, NOIR);
-      for (let i = 0; i < 5; i++) filetFlanc(o, [[3.988 + i * 0.045, 0.512], [3.984 + i * 0.045, 0.722]], 0.025, NOIR);
-      filetFlanc(o, [[1.375, 0.440], [1.375, 0.545]], 0.018, NOIR);
-      flanc(-1, cercle(0.605, 0.485, 0.014, 10), M.CLIGNO, ORANGE);
-      // Tour noir de la lunette ; fentes de la malle.
-      zone(1, { dessus: [[-0.1, 1.44], [0.58, 1.40], [0.66, 0.90], [0.63, 0.42], [0.47, 0.375], [-0.1, 0.36]] }, M.LAQUE, NOIR);
-      for (const d of [0.20, 0.25]) filet(o, [[0.22, 4.347 - d], [0.62, 4.347 - d]], 0.022, NOIR);
-      // Panneau arrière en grillage noir, quatre feux ronds : clignotant dehors, stop dedans.
-      const fin: Pt[] = rect(-0.1, 0.30, 0.4, 0.9);
-      zone(1, { face: [[-0.1, 0.470], [0.905, 0.470], [0.900, 0.735], [-0.1, 0.735]], cote: fin }, M.PLASTIQUE, 0x101114);
-      for (const y of [0.500, 0.700]) filetFace(o, 1, [[0, y], [0.86, y]], 0.005, 0x30343b);
-      feuRond(o, 0.560, 0.605, 0.082, VIF, M.FEU, 0xb8242e); feuRond(o, 0.765, 0.605, 0.082, ORANGE, M.CLIGNO, 0xe9e6e0);
-      cr.plaque(1, 0.600, 0.26, 0.056, P.PC_AR);
-      // Bouclier rouge à découpe centrale, logement des trois sorties, catadioptres.
-      zone(1, { face: [[-0.1, 0.05], [0.52, 0.05], [0.47, 0.205], [-0.1, 0.205]] }, M.PLASTIQUE, NOIR);
-      zone(1, { face: [[-0.1, 0.232], [0.150, 0.232], [0.178, 0.262], [0.178, 0.302], [0.150, 0.330], [-0.1, 0.330]] }, M.PLASTIQUE, 0x08090a);
-      zone(1, { face: rect(0.67, 0.81, 0.328, 0.368) }, M.FEU, ROUGE);
-    },
-    pieces: (o) => {
-      const { so, c, carene, couleur } = o.ca;
-      // Lunette de plexiglas : cinq rangs de fentes de part et d'autre de l'arête.
-      for (let i = 0; i < 5; i++) { const d = 3.07 + i * 0.155; lame(o, d, d + 0.085, 0.085, 0.42 + i * 0.022, 0.004, 0.020, M.LAQUE, 0x3a3e45, 5); }
-      // Aileron : dérives dans le plan des ailes, plan horizontal épais.
-      const x0 = carene.surFlanc(c.zAv + 4.06, 0.79, new THREE.Vector3()).x + 0.004;
-      derive(o, [[3.74, 0.800], [3.86, 0.880], [3.955, 1.085], [3.985, 1.116], [4.285, 1.078], [4.315, 0.80], [4.30, 0.74], [3.76, 0.74]], x0, 0.79, 0.20, 0.050, M.PEINTURE, couleur);
-      const demi = x0 - 0.31 * 0.20 - 0.01, prof: Pt[] = [[3.955, 1.082], [3.985, 1.114], [4.285, 1.076], [4.290, 1.030], [4.20, 1.040], [4.02, 1.072]];
-      const g = new THREE.ExtrudeGeometry(new THREE.Shape(prof.map(([d, y]) => new THREE.Vector2(-d, y))), { depth: demi * 2, bevelEnabled: false }).rotateY(Math.PI / 2);
-      so.geo(g, M.PEINTURE, couleur, new THREE.Matrix4().makeTranslation(-demi, 0, c.zAv), P.AILERON);
-      // Trois sorties serrées au milieu.
-      tube(o, 0, 0.281, 0.040, 0.035, [1]); tube(o, 0.088, 0.281, 0.040, 0.035, [-1, 1]);
-    },
-  },
+  quaranta: { ...QUARANTA, visage: (o) => visageQuaranta(o, false), pieces: (o) => piecesQuaranta(o, false) },
+  quaranta_lm: { ...QUARANTA, visage: (o) => visageQuaranta(o, true), pieces: (o) => piecesQuaranta(o, true) },
   belcanto: { archesPleines: true, sansAntenne: true,
     // Berlinette fluide à toit amovible : flanc creusé d'une longue prise d'air, lunette droite entre deux arcs-boutants, capot moteur à persiennes.
     profil: [[0, 0.500], [0.03, 0.560, 0.02], [0.12, 0.605, 0.06], [0.36, 0.690, 0.2], [0.68, 0.782, 0.25], [1.00, 0.848, 0.2], [1.25, 0.890, 0.05], [1.90, 1.140, 0.14], [2.24, 1.168, 0.2], [2.60, 1.165, 0.15], [2.78, 1.140, 0.04], [3.14, 0.895, 0.05], [3.45, 0.872, 0.2], [3.98, 0.848, 0.06], [4.15, 0.872, 0.03], [4.20, 0.850, 0.02], [4.25, 0.72]],

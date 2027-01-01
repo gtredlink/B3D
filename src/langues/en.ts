@@ -3385,5 +3385,16 @@ const en: Record<string, string> = {
   "Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur": "Your game is out of date: reload it to let this player in",
   "Redressement de la moto": "Bike self-righting",
   "Vitesse à laquelle la moto se redresse quand vous lâchez la direction": "How fast the bike straightens up when you release the steering",
+  "Secours réels": "Realistic rescue",
+  "Secours après un accident": "Help after an accident",
+  "Police, radars et secours": "Police, speed cameras and rescue",
+  "une dépanneuse": "a tow truck",
+  "drapeau jaune": "yellow flag",
+  "Une dépanneuse vient par la route chercher les véhicules accidentés, sur route comme sur circuit. Décoché : ils disparaissent au bout de quelques minutes. Sans effet à plusieurs.": "A tow truck drives in to collect crashed vehicles, on the road and on circuits. Unticked: they disappear after a few minutes. No effect in multiplayer.",
+  "Après un petit accrochage, l'autre conducteur se range puis repart. Sinon il pose un triangle, et une dépanneuse vient chercher l'épave en deux ou trois minutes.": "After a light bump, the other driver pulls over then sets off again. Otherwise they put out a warning triangle, and a tow truck collects the wreck within two or three minutes.",
+  "Votre propre véhicule n'attend personne : vous repartez, ou vous appelez la dépanneuse comme d'habitude.": "Your own vehicle waits for nobody: drive on, or call the tow truck as usual.",
+  "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».": "On a circuit, the tow truck sets off from the pits or a nearby post and cleans the track. The lap still counts, marked “yellow flag”.",
+  "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.": "The option is in the Game tab. It has no effect in multiplayer.",
+  "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.": "They fire depending on how hard and from where the car is hit: head-on from about 26 km/h into a wall, twice that into a parked car; along the windows in a side impact or a rollover.",
 };
 export default en;

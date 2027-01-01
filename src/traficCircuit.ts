@@ -51,6 +51,7 @@ interface Etat { /** Couloir choisi au péage, le temps d'y passer. */ couloir?:
   cede: number; double: number; cote: -1 | 1; envie: number;
   faute: GenreErreur | null; fauteT: number; virage: boolean; tic: number; vise: number; plafond: number; hors: boolean;
   tenu: number | null;
+  /** Secours réels : secondes passées à l'arrêt, et passage au pas le long d'un accident. */ fige?: number; perce?: number;
   multFrein: number;
   /** Côté du virage où l'arrière a décroché. */
   sens?: number;
@@ -68,6 +69,8 @@ export interface EntreeCircuit {
 }
 
 const AVANT = 1300, ARRIERE = 850, DECISION = 0.1;
+/** Ce qu'un pilote au pas prend sur l'herbe pour contourner une épave, m. */
+const DEBORDE = 1.5;
 /** Tour touriste : la file quitte la piste, passe la voie du parking puis le péage, et revient. Hors de là, la trajectoire normale reprend. */
 const PASSAGE = VOIE_TOURISTE, [ZONE0, ZONE1] = [PASSAGE[0][0], PASSAGE[PASSAGE.length - 1][0]];
 /** Entre ces deux abscisses, la file roule hors de la piste. */
@@ -84,6 +87,8 @@ export class TraficCircuit {
   usagers: Usager[] = []; erreurs = 0; mode: ModeCircuit;
   /** Le joueur fait des appels de phares ou roule pleins phares. */
   appel = false;
+  /** Secours réels en service : les épaves restent jusqu'à la dépanneuse, et un peloton arrêté derrière elles passe au pas par le côté libre. */
+  secours = false;
   /** Endroits où l'on agite le drapeau jaune : véhicule arrêté ou accidenté sur la piste ou au bord. */
   dangers: DangerPiste[] = [];
   /** À plusieurs (`multi/convoi.ts`) : circulation posée par le réseau, et joueurs qui comptent tous autant pour placer les pilotes. */
@@ -209,8 +214,8 @@ export class TraficCircuit {
     o.s = ((s % L) + L) % L; st.i = this.rang(o.s);
     st.ia = creerEtatPilote(); st.ia.virage = true;
     this.syncEtat(st);
-    st.couloir = undefined; st.e = 0; st.ev = 0; st.plafond = 99; st.vise = 0; st.tenu = null; st.multFrein = 1; st.all = undefined;
-    Object.assign(o, { libre: 0, ecart: undefined, epave: undefined, vol: undefined, detresse: false, clignotant: 0, freine: false, klaxon: 0, w: 0 });
+    st.couloir = undefined; st.fige = st.perce = 0; st.e = 0; st.ev = 0; st.plafond = 99; st.vise = 0; st.tenu = null; st.multFrein = 1; st.all = undefined;
+    Object.assign(o, { libre: 0, ecart: undefined, suivi: undefined, choc: undefined, porte: undefined, cabosse: undefined, immobile: undefined, epave: undefined, vol: undefined, detresse: false, clignotant: 0, freine: false, klaxon: 0, w: 0 });
     o.vit = Math.min(this.voulue(k), 38); this.situer(k);
   }
   private repositionner(k: number) {
@@ -254,6 +259,13 @@ export class TraficCircuit {
     }
   }
   liberer(o: Usager) { o.epave = o.libre > 1 ? EPAVE_MAX : o.epave ?? dureeEpave(this.alea()); if (!o.libre) o.libre = 1e-3; }
+  /** Secours réels : petit accrochage, il rejoint sa trajectoire d'où il s'est rangé. */
+  repartirDe(o: Usager) {
+    const k = this.usagers.indexOf(o), st = this.etats[k]; if (!st) return; const p = projeterCircuit(this.c, o.x, o.z, st.i), q = this.c.points[p.i];
+    Object.assign(o, { libre: 0, suivi: undefined, choc: undefined, epave: undefined, vol: undefined, immobile: undefined, detresse: false, clignotant: 0, freine: false, w: 0, vit: 3, cabosse: true });
+    st.i = p.i; o.s = p.s; o.d = (o.x - q.x) * -q.tz + (o.z - q.z) * q.tx; st.ia = creerEtatPilote(); st.ia.virage = true; this.syncEtat(st); Object.assign(st, { couloir: undefined, plafond: 99, vise: 0, tenu: null, multFrein: 1, all: undefined, ev: 0 }); st.e = o.d - this.ligneDe(k, p.i); this.situer(k);
+  }
+  retirer(o: Usager) { const k = this.usagers.indexOf(o); if (k >= 0) this.repositionner(k); }
   private emprise: [number, number, number, number] | null = null;
   /** Faux loin du circuit : inutile alors de chercher son point le plus proche. */
   private abords(x: number, z: number): boolean {
@@ -339,7 +351,10 @@ export class TraficCircuit {
       if (q === k) continue;
       const a = us[q];
       if (Math.abs(this.ecart(a.s, o.s)) >= 320) continue;
-      out.push({ s: a.s, d: a.d, v: a.libre ? Math.hypot(a.vx, a.vz) : a.vit, dl: a.dl, dL: a.dL, qui: q, lent: et[q].ia.cede > 0, double: et[q].ia.double > 0 });
+      if (a.porte) continue;
+      // Secours réels : une épave en travers garde sa vraie largeur, on la contourne large du premier coup.
+      let dl = a.dl, dL = a.dL; if (this.secours && a.libre) { const p = this.c.points[et[q].i], b = a.cap - Math.atan2(p.tx, -p.tz), c = Math.abs(Math.cos(b)), n = Math.abs(Math.sin(b)); dl = a.dl * c + a.dL * n; dL = a.dL * c + a.dl * n; }
+      out.push({ s: a.s, d: a.d, v: a.libre ? Math.hypot(a.vx, a.vz) : a.vit, dl, dL, qui: q, lent: et[q].ia.cede > 0, double: et[q].ia.double > 0 });
     }
     for (let q = 0; q < this._extVoisins.length; q++) {
       const a = this._extVoisins[q];
@@ -384,7 +399,27 @@ export class TraficCircuit {
     o.detresse = dec.detresse;
     o.deport = dec.deport;
     o.klaxon = 0;
+    if (this.secours && !this.enZone(o.s)) this.percer(k); else st.perce = 0;
     this.syncEtat(st);
+  }
+
+  /** Arrêté depuis quelques secondes derrière un accident : il cherche un couloir libre sur quarante mètres et s'y glisse au pas, sinon il attend son tour. */
+  private percer(k: number) {
+    const o = this.usagers[k], st = this.etats[k], V = this._voisins; st.fige = o.vit < 0.5 ? (st.fige ?? 0) + DECISION : Math.max(0, (st.fige ?? 0) - DECISION / 2);
+    if (st.ia.faute || st.ia.hors || (!st.perce && st.fige < 3)) { st.perce = 0; return; }
+    const piste = this.demi(st.i) - o.dl - 0.1, large = piste + DEBORDE, devant: { e: number; d: number; l: number; L: number; v: number }[] = []; let gene = false;
+    for (const a of V) {
+      const e = this.ecart(a.s, o.s); if (e < -12 || e > 40) continue; if (Math.abs(a.d) > this.demi(st.i) + a.dl) continue; devant.push({ e, d: a.d, l: a.dl + o.dl + 0.3, L: a.dL + o.dL, v: a.v }); if (e > -2 && a.v < 1) gene = true;
+    }
+    if (!gene) { st.perce = 0; return; }
+    let but = NaN, note = Infinity; for (let d = -large; d <= large; d += 0.4) { if (devant.some((a) => a.v < 1 && a.e > a.L * 0.6 && Math.abs(a.d - d) < a.l)) continue; const n = Math.abs(d - o.d) + 3 * Math.max(0, Math.abs(d) - piste); if (n < note) { note = n; but = d; } }
+    if (Number.isNaN(but)) { if (st.perce) st.plafond = 0; return; }
+    st.perce = 1; st.tenu = but; st.vise = 0; let v = 4;
+    for (const a of devant) {
+      const libre = a.e - a.L; if (a.e > 0 && Math.abs(a.d - o.d) < a.l - 0.1) v = Math.min(v, Math.max(0, libre - 0.8) * 0.8 + (a.v > 1 ? a.v : 0)); // juste devant
+      if (Math.abs(a.e) < a.L + 0.4 && (a.d - o.d) * (but - o.d) > 0 && Math.abs(a.d - o.d) < a.l + 0.3) st.tenu = o.d; // à côté : tout droit d'abord
+    }
+    st.plafond = v; st.multFrein = 1;
   }
 
   // --- Mouvement
@@ -406,8 +441,8 @@ export class TraficCircuit {
     o.freine = a < -roule - pente - 0.6 || v < 0.3; o.vit = Math.max(0, v + a * dt); o.klaxon = 0;
     // Glissement d'un côté à l'autre : souple, et borné par ce qui reste d'adhérence.
     // S'il file vers l'extérieur de la piste, il se rattrape plus fermement, toujours dans la limite des pneus.
-    const large = ia.hors ? this.demi(i) + 1.15 : Math.max(0.1, this.demi(i) - o.dl - 0.12), L0 = this.ligneDe(k, i), but = borne(st.tenu ?? L0 + st.vise, -large, large) - L0, L1 = this.ligneDe(k, i + 1), tenu = st.tenu !== null, glisse = tenu ? (-(L1 - L0) / c.pas) * v : 0, ramene = tenu ? (-(L1 - 2 * L0 + this.ligneDe(k, i + this.n - 1)) / c.pas ** 2) * v * v : 0, file = !ia.hors && st.ev * (o.d + st.ev * 1.5) > 0 && Math.abs(o.d + st.ev * 1.5) > this.demi(i), reste = file ? Math.max(4, adh * 0.6) : Math.max(0.5, Math.min(2.8, Math.sqrt(Math.max(0, adh * adh - lat * lat)) * 0.45)), w = v < 4 ? 0.6 : tenu ? 1.9 : 1.5, pris = v * v * t.k[i] + G * P.devers, fa = borne(ramene + borne(w * w * (but - st.e) - 2 * w * (st.ev - glisse), -reste, reste), Math.min(0, -adh - pris), Math.max(0, adh - pris));
-    st.ev = v < 0.4 ? 0 : borne(st.ev + fa * dt, -0.16 * v, 0.16 * v); st.e += st.ev * dt;
+    const large = ia.hors ? this.demi(i) + 1.15 : Math.max(0.1, this.demi(i) - o.dl - 0.12 + (st.perce ? DEBORDE : 0)), L0 = this.ligneDe(k, i), but = borne(st.tenu ?? L0 + st.vise, -large, large) - L0, L1 = this.ligneDe(k, i + 1), tenu = st.tenu !== null, glisse = tenu ? (-(L1 - L0) / c.pas) * v : 0, ramene = tenu ? (-(L1 - 2 * L0 + this.ligneDe(k, i + this.n - 1)) / c.pas ** 2) * v * v : 0, file = !ia.hors && st.ev * (o.d + st.ev * 1.5) > 0 && Math.abs(o.d + st.ev * 1.5) > this.demi(i), reste = file ? Math.max(4, adh * 0.6) : Math.max(0.5, Math.min(2.8, Math.sqrt(Math.max(0, adh * adh - lat * lat)) * 0.45)), w = v < 4 ? 0.6 : tenu ? 1.9 : 1.5, pris = v * v * t.k[i] + G * P.devers, fa = borne(ramene + borne(w * w * (but - st.e) - 2 * w * (st.ev - glisse), -reste, reste), Math.min(0, -adh - pris), Math.max(0, adh - pris));
+    const biais = st.perce ? 0.42 : 0.16; st.ev = v < 0.4 && !st.perce ? 0 : borne(st.ev + fa * dt, -biais * v, biais * v); st.e += st.ev * dt;
     // Écarté de sa trajectoire quand celle-ci change de bord : il longe le vibreur au lieu de finir dans l'herbe.
     if (!ia.faute && !ia.hors) { const bord = this.demi(i) + 1.1; const d = L0 + st.e; if (Math.abs(d) > bord) st.e -= Math.sign(d) * Math.min(Math.abs(d) - bord, 0.16 * v * dt); }
     const moyen = (v + o.vit) / 2, s = o.s + (Math.sqrt(Math.max(0, moyen * moyen - st.ev * st.ev)) * dt) / Math.max(0.5, 1 - P.courbure * o.d);
@@ -464,6 +499,7 @@ export class TraficCircuit {
     if (this.miroir) { for (const o of this.usagers) if (o.libre > 0 || o.vit < 1) { const p = projeterCircuit(this.c, o.x, o.z), q = this.c.points[p.i]; o.s = p.s; o.d = (o.x - q.x) * -q.tz + (o.z - q.z) * q.tx; this.dangers.push({ s: o.s, d: o.d }); } this.reperer(dt); return; }
     for (let k = 0; k < this.usagers.length; k++) {
       const o = this.usagers[k], ia = this.etats[k].ia;
+      if (o.porte) continue;
       if (o.libre > 0.6 || ia.faute === "arret" || (ia.hors && o.vit < 8)) this.dangers.push({ s: o.s, d: o.d });
     }
     if (this.arretJ > 1.5 && Math.abs(this.joueur.d) < this.c.demi[this.rangJ] + 1.5 && !this.enZone(this.joueur.s)) this.dangers.push({ s: this.joueur.s, d: this.joueur.d });
@@ -477,6 +513,7 @@ export class TraficCircuit {
         if (p.bord > 2) continue;
         const pt = this.c.points[p.i];
         const d = (a.x - pt.x) * -pt.tz + (a.z - pt.z) * pt.tx;
+        if (a.secours) this.dangers.push({ s: p.s, d });
         this._extVoisins.push({ s: p.s, d, v: a.libre || this.partage ? Math.hypot(a.vx, a.vz) : a.vit, dl: a.dl, dL: a.dL, qui: 1000 + q, lent: false, double: false });
       }
     }
@@ -486,11 +523,13 @@ export class TraficCircuit {
     for (let k = 0; k < this.usagers.length; k++) {
       const o = this.usagers[k], st = this.etats[k];
       if (o.libre > 0) {
+        if (o.porte) continue;
         volerUsager(o, dt); o.libre += dt; o.freine = true; o.clignotant = 0; o.klaxon = 0;
         const v = Math.hypot(o.vx, o.vz), f = Math.min(v, 0.62 * G * dt);
         if (v > 1e-6) { o.vx -= (o.vx / v) * f; o.vz -= (o.vz / v) * f; }
         o.w -= borne(o.w, -4 * dt, 4 * dt); o.x += o.vx * dt; o.z += o.vz * dt; o.cap += o.w * dt; o.vit = 0;
         if (v > 0.2) { const p = projeterCircuit(this.c, o.x, o.z, st.i), q = this.c.points[p.i]; st.i = p.i; o.s = p.s; o.d = (o.x - q.x) * -q.tz + (o.z - q.z) * q.tx; }
+        if (o.suivi) continue;
         o.epave = (o.epave ?? dureeEpave(this.alea())) - dt;
         const e = this.ecartJoueur(o.s);
         if (Math.abs(e) > 900 || (o.epave < 0 && (!this.enVue(o) || o.epave < -30))) this.repositionner(k);

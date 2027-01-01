@@ -45,7 +45,7 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     griffe2_11: [1998, ""], griffe2_14: [1998, ""], griffe2_sw14: [2002, ""], griffe2_20d: [1999, "abs"], griffe2_sw20d: [2002, "abs"], griffe2_16: [2000, "abs"], griffe2_16a: [2000, "abs"], griffe2_sw16: [2002, "abs"], griffe2_14d: [2001, "abs"], griffe2_cc16: [2001, "abs"], griffe2_cc16a: [2001, "abs"], griffe2_cc20: [2001, "abs"], griffe2_14v: [2003, "abs"], griffe2_16d: [2004, "abs"], griffe2_cc16d: [2005, "abs"], griffe2_rc: [2003, TOUT],
     // Avant l'électronique, ou volontairement sans.
     cantata: [1962, ""], chamois: [1964, ""], solvik: [1965, ""], bronco68: [1968, ""], kitsune_240: [1970, ""], berlinette: [1971, ""], tarn1800: [1982, ""], hachi: [1983, ""], fjord: [1985, ""], groupeb: [1985, ""], griffe19: [1986, ""], tarn16s: [1986, ""],
-    quaranta: [1987, ""], mx: [1989, ""], musette: [1989, ""], grenadine16: [1993, ""], rainette: [1993, ""], sylphe: [1996, ""], criquet: [2008, ""],
+    quaranta: [1987, ""], quaranta_lm: [1989, ""], mx: [1989, ""], musette: [1989, ""], grenadine16: [1993, ""], rainette: [1993, ""], sylphe: [1996, ""], criquet: [2008, ""],
     // Antiblocage seul, puis avec antipatinage.
     isar23: [1986, "abs"], heritage: [1990, "abs"], saetta: [1991, "abs"], tarn28: [1992, "abs"], belcanto: [1994, "abs"], godai34: [1999, "abs"], s16: [1999, "abs"], sorano2000: [1999, "abs"], noisette: [2005, "abs"], biglia: [2007, "abs"],
     raiden: [1990, "abs tc"], kaminari: [1993, "abs tc"], abisko: [1995, "abs tc"], eclair_roadster: [2008, "abs tc"],

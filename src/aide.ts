@@ -140,8 +140,14 @@ export const AIDE: readonly Rubrique[] = [
     "Au devis, vous pouvez payer la réparation sans l'assurance : rien n'est déclaré et le malus ne monte pas. Sous la franchise, c'est automatique.",
     "En carrière, les dégâts restent au véhicule : en changer ne répare rien. Tombé à la mer, son moteur est noyé : dépanneuse, puis garage.",
   ] },
+  { titre: "Secours réels", actions: [], texte: [
+    "Après un petit accrochage, l'autre conducteur se range puis repart. Sinon il pose un triangle, et une dépanneuse vient chercher l'épave en deux ou trois minutes.",
+    "Votre propre véhicule n'attend personne : vous repartez, ou vous appelez la dépanneuse comme d'habitude.",
+    "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».",
+    "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.",
+  ] },
   { titre: "Airbags", actions: [], texte: [
-    "Ils partent selon la force et le sens du choc : au volant et côté passager vers 26 km/h de face contre un mur, le long des vitres pour un choc de côté ou un tonneau.",
+    "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.",
     "Ils se vident en deux secondes : si la voiture roule encore, vous pouvez repartir.",
     "Un airbag ne part qu'une fois. Le garage le remplace avec les ceintures ; le devis ne le compte que s'il est parti.",
     "Les anciennes, les motos, les karts et les voitures de course n'en ont pas."] },

@@ -222,7 +222,7 @@ export function volantPiste(o: Outils, vo: Soupe, R: number) {
 }
 
 /** Baquet carbone à dossier d'une pièce, appuie-tête intégré et passages de harnais, sangles rouges. */
-export function baquetPiste(o: Outils, x: number, z: number, large: number, yA: number) {
+export function baquetPiste(o: Outils, x: number, z: number, large: number, yA: number, garni = GARNI_ROUGE) {
   const { so, place, galet } = o, incl = 0.22, w = large * 0.5;
   const y0 = yA - 0.005, z0 = z + 0.15, zHaut = z0 + Math.sin(incl) * 0.78;
   const H = Math.max(0.56, Math.min(0.77, (o.plafondBoite(z0, zHaut + 0.06, Math.abs(x) + 0.13) - 0.075 - y0) / Math.cos(incl)));
@@ -232,7 +232,7 @@ export function baquetPiste(o: Outils, x: number, z: number, large: number, yA: 
   for (const s of [-1, 1]) forme.holes.push(new THREE.Path([[0.028, H * 0.665], [0.1, H * 0.675], [0.09, H * 0.745], [0.035, H * 0.75]].map(([a, b]) => new THREE.Vector2(a * s, b))));
   so.geo(new THREE.ExtrudeGeometry(forme, { depth: 0.04, bevelEnabled: false }), M.LAQUE, CARBONE, dos);
   // Garnissage : panneau perforé rouge sombre au milieu, joues de cuir noir surpiquées, coussin de tête.
-  so.geo(galet(w * 0.95, H * 0.54, 0.028, 0.012), M.TISSU, GARNI_ROUGE, sur(0, H * 0.34, -0.012));
+  so.geo(galet(w * 0.95, H * 0.54, 0.028, 0.012), M.TISSU, garni, sur(0, H * 0.34, -0.012));
   for (let i = 0; i < 3; i++) so.geo(new THREE.BoxGeometry(w * 0.9, 0.003, 0.002), M.TISSU, 0x1a0a0d, sur(0, H * (0.2 + i * 0.13), -0.0272));
   for (const s of [-1, 1]) {
     so.geo(galet(0.06, H * 0.44, 0.075, 0.028), M.TISSU, CUIR, sur(s * w * 0.68, H * 0.27, -0.03));
@@ -245,7 +245,7 @@ export function baquetPiste(o: Outils, x: number, z: number, large: number, yA: 
   so.geo(galet(0.17, H * 0.17, 0.045, 0.018), M.TISSU, CUIR, sur(0, H * 0.87, -0.022));
   so.geo(new THREE.BoxGeometry(0.11, 0.004, 0.002), M.TISSU, ROUGE, sur(0, H * 0.87, -0.0455));
   // Assise, joues et coque.
-  so.geo(galet(w * 1.3, 0.07, 0.4, 0.028), M.TISSU, GARNI_ROUGE, place(x, yA - 0.02, z - 0.06, 0.09));
+  so.geo(galet(w * 1.3, 0.07, 0.4, 0.028), M.TISSU, garni, place(x, yA - 0.02, z - 0.06, 0.09));
   for (const s of [-1, 1]) {
     so.geo(galet(0.075, 0.1, 0.43, 0.032), M.TISSU, CUIR, place(x + s * w * 0.76, yA + 0.008, z - 0.05, 0.09));
     so.geo(new THREE.BoxGeometry(0.0025, 0.002, 0.38), M.TISSU, ROUGE, place(x + s * (w * 0.76 - 0.026), yA + 0.058, z - 0.055, 0.09));

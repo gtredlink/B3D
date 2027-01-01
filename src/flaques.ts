@@ -44,6 +44,8 @@ export class Flaques {
     this.liste[i] = { x, y: y + 0.05, z, n, cap, rayon: rayonFlaque(litres), long: 1.15 + Math.random() * 0.5, age: 0, etale: f.etale, reste: VIE, tenue: f.tenue, r: 0 };
     this.mesh.setColorAt(i, new THREE.Color(f.couleur).lerp(new THREE.Color(f.use ?? f.couleur), use)); this.mesh.instanceColor!.needsUpdate = true; this.mesh.visible = true;
   }
+  /** Les nappes autour de ce point finissent de sécher en quelques instants. */
+  retirer(x: number, z: number, r: number) { for (const f of this.liste) if (f && Math.hypot(f.x - x, f.z - z) < r) f.reste = Math.min(f.reste, FIN * 0.99); }
   /** Part d'adhérence gardée par une roue posée en (x, z), à l'altitude `y` (un pont ne glisse pas pour la flaque d'en dessous) : 1 hors des flaques. */
   tenue(x: number, z: number, y?: number): number {
     if (!this.actives) return 1; let t = 1;
@@ -93,4 +95,6 @@ export class Fuites {
     });
   }
   vider() { this.liste = []; this.flaques.vider(); }
+  /** La dépanneuse a passé l'absorbant : plus de fuite ni de nappe autour de ce point. */
+  retirer(x: number, z: number, r: number) { this.liste = this.liste.filter((f) => { const c = f.corps(); return Math.hypot(c.x - x, c.z - z) > r; }); this.flaques.retirer(x, z, r); }
 }

@@ -49,7 +49,7 @@ test("pétarades : hors course, quelques coups de temps en temps, jamais une mit
       let n = 0; for (let i = 0; i < 300; i++) { const charge = i < 150, r = charge ? 0.5 + 0.45 * (i / 150) : 0.95 - 0.7 * ((i - 150) / 150); const f = p.suivre(1 / 60, charge ? 1 : 0, r, true, T, i === 80); assert.ok(f >= 0 && f <= T.force); if (f > 0) n++; }
       coups += n; if (!n) muets++;
     }
-    if (id === "quaranta") continue;
+    if (petaradesDe(id)!.coups > 90) continue; // voitures de course : pétarade continue au lever de pied
     assert.ok(coups > 0, `${id} muette`); if (id !== "groupeb") assert.ok(coups / leves < 1.3 && muets / leves > 0.4, `${id} : ${(coups / leves).toFixed(2)} coup par lever, ${muets} silences`);
   }
 });
@@ -75,7 +75,7 @@ test("pétarades : motos aux bouts de leurs silencieux, ni électrique ni petite
 
 test("pétarades : le rupteur tenu longtemps finit par en donner, un simple passage au rupteur jamais", () => {
   for (const id of [...VOITURES_A_FLAMMES, ...MOTOS_FLAMMES]) {
-    if (id === "quaranta") continue;
+    if (petaradesDe(id)!.coups > 90) continue; // voitures de course : pétarade continue au lever de pied
     const T = petaradesDe(id)!, p = new Petarades(tirage(id.length * 131 + 7)); let coups = 0;
     for (let i = 0; i < 240; i++) p.suivre(1 / 60, 1, 0.9, true, T);
     for (let i = 0; i < 55; i++) assert.equal(p.suivre(1 / 60, 1, 0.995, true, T), 0, `${id} : trop tôt`);

@@ -246,6 +246,8 @@ export class SystemeDebris {
   }
   /** Retire un poteau couché, quand le décor le remet debout. */
   ramasser(objet: THREE.Object3D) { const p = this.libres.find((l) => l.objet === objet.parent); if (p) this.oublier(p); }
+  /** Chaussée nettoyée : pièces tombées autour de ce point, hors du modèle qui les a perdues. */
+  ramasserAutour(x: number, z: number, r: number) { for (const p of [...this.libres]) if (Math.hypot(p.objet.position.x - x, p.objet.position.z - z) < r) this.oublier(p); }
   private oublier(p: Piece) {
     this.scene.remove(p.objet); this.pool.splice(this.pool.indexOf(p), 1); this.libres.splice(this.libres.indexOf(p), 1);
     p.objet.traverse((o) => { if (o instanceof THREE.Mesh && !o.geometry.userData.partage) o.geometry.dispose(); });

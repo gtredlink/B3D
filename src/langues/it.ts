@@ -3385,5 +3385,16 @@ const it: Record<string, string> = {
   "Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur": "Il tuo gioco non è aggiornato: ricaricalo per accogliere questo giocatore",
   "Redressement de la moto": "Raddrizzamento della moto",
   "Vitesse à laquelle la moto se redresse quand vous lâchez la direction": "Velocità con cui la moto si raddrizza quando si lascia lo sterzo",
+  "Secours réels": "Soccorsi realistici",
+  "Secours après un accident": "Soccorsi dopo un incidente",
+  "Police, radars et secours": "Polizia, autovelox e soccorsi",
+  "une dépanneuse": "un carro attrezzi",
+  "drapeau jaune": "bandiera gialla",
+  "Une dépanneuse vient par la route chercher les véhicules accidentés, sur route comme sur circuit. Décoché : ils disparaissent au bout de quelques minutes. Sans effet à plusieurs.": "Un carro attrezzi arriva su strada a prendere i veicoli incidentati, su strada e in circuito. Senza spunta: spariscono dopo qualche minuto. Nessun effetto in multigiocatore.",
+  "Après un petit accrochage, l'autre conducteur se range puis repart. Sinon il pose un triangle, et une dépanneuse vient chercher l'épave en deux ou trois minutes.": "Dopo un piccolo urto, l'altro conducente accosta e poi riparte. Altrimenti mette un triangolo e un carro attrezzi viene a prendere il relitto in due o tre minuti.",
+  "Votre propre véhicule n'attend personne : vous repartez, ou vous appelez la dépanneuse comme d'habitude.": "Il vostro veicolo non aspetta nessuno: ripartite, o chiamate il carro attrezzi come al solito.",
+  "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».": "In circuito, il carro attrezzi parte dai box o da una postazione vicina e pulisce la pista. Il giro resta valido, con la dicitura «bandiera gialla».",
+  "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.": "L'opzione è nella scheda Partita. Non ha effetto in multigiocatore.",
+  "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.": "Scattano secondo la forza e la direzione dell'urto: frontale da circa 26 km/h contro un muro, il doppio contro un'auto ferma; di lato o nel ribaltamento, lungo i finestrini.",
 };
 export default it;

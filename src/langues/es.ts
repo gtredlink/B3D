@@ -3385,5 +3385,16 @@ const es: Record<string, string> = {
   "Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur": "Su juego no está actualizado: recárguelo para recibir a este jugador",
   "Redressement de la moto": "Enderezado de la moto",
   "Vitesse à laquelle la moto se redresse quand vous lâchez la direction": "Velocidad a la que la moto se endereza al soltar la dirección",
+  "Secours réels": "Auxilio realista",
+  "Secours après un accident": "Auxilio tras un accidente",
+  "Police, radars et secours": "Policía, radares y auxilio",
+  "une dépanneuse": "una grúa",
+  "drapeau jaune": "bandera amarilla",
+  "Une dépanneuse vient par la route chercher les véhicules accidentés, sur route comme sur circuit. Décoché : ils disparaissent au bout de quelques minutes. Sans effet à plusieurs.": "Una grúa viene por la carretera a recoger los vehículos accidentados, en carretera y en circuito. Sin marcar: desaparecen al cabo de unos minutos. Sin efecto en multijugador.",
+  "Après un petit accrochage, l'autre conducteur se range puis repart. Sinon il pose un triangle, et une dépanneuse vient chercher l'épave en deux ou trois minutes.": "Tras un pequeño roce, el otro conductor se aparta y luego sigue. Si no, coloca un triángulo y una grúa recoge el vehículo en dos o tres minutos.",
+  "Votre propre véhicule n'attend personne : vous repartez, ou vous appelez la dépanneuse comme d'habitude.": "Su propio vehículo no espera a nadie: siga, o llame a la grúa como siempre.",
+  "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».": "En circuito, la grúa sale de los boxes o de un puesto cercano y limpia la pista. La vuelta sigue siendo válida, con la mención «bandera amarilla».",
+  "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.": "La opción está en la pestaña Partida. No tiene efecto en multijugador.",
+  "Ils partent selon la force et le sens du choc : de face vers 26 km/h contre un mur, le double contre une voiture arrêtée ; de côté ou au tonneau, le long des vitres.": "Saltan según la fuerza y el sentido del golpe: de frente hacia 26 km/h contra un muro, el doble contra un coche parado; de lado o en un vuelco, a lo largo de las ventanillas.",
 };
 export default es;
