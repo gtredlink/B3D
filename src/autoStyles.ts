@@ -114,6 +114,15 @@ const MODELES: Record<string, Part> = {
   pastille: { optique: "rond", feu: "rond", calandre: "fine", jante: "cinq", pneu: 0.205, echappement: "simple" },
   codru: { optique: "lame", feu: "vertical", calandre: "barres", jante: "turbine", pneu: 0.185, echappement: "simple" },
   estuaire: { optique: "lame", feu: "triangle", calandre: "fine", jante: "cinqDouble", pneu: 0.205, echappement: "simple" },
+  estu2: { optique: "lame", feu: "triangle", calandre: "fine", jante: "cinqDouble", pneu: 0.205, echappement: "simple" },
+  estu2sw: { optique: "lame", feu: "triangle", calandre: "fine", jante: "multi", pneu: 0.225, echappement: "simple" },
+  estu2_12: { jante: "cinq" }, estu2_12a: { jante: "multi", pneu: 0.225 }, estu2_15d: { jante: "turbine", pneu: 0.225 }, estu2_thp: { jante: "etoile", pneu: 0.225 }, estu2_gtd: { jante: "etoile", pneu: 0.225 },
+  estu2_s250: { jante: "cinqDouble", pneu: 0.225 }, estu2_s270: { jante: "bicolore", pneu: 0.235 }, estu2_s263: { jante: "bicolore", pneu: 0.235 },
+  estu3: { optique: "lame", feu: "triangle", calandre: "nid", jante: "turbine", pneu: 0.225, echappement: "simple", montantNoir: true },
+  estu3sw: { optique: "lame", feu: "triangle", calandre: "nid", jante: "multi", pneu: 0.225, echappement: "simple", montantNoir: true },
+  estu3_15d: { jante: "cinqDouble" }, estu3_hr180: { jante: "bicolore" }, estu3_hr225: { jante: "helice" }, estu3_elec: { jante: "eclats" },
+  arceau: { optique: "felin", feu: "triangle", calandre: "nid", jante: "fourche", pneu: 0.235, echappement: "double", becquet: false },
+  arceau_200: { jante: "cinqDouble" },
   belvedere: { optique: "felin", feu: "triangle", calandre: "nid", jante: "cinqDouble", pneu: 0.215, echappement: "simple", baroud: true, montantNoir: true },
   versant: { optique: "felin", feu: "bandeau", calandre: "nid", jante: "bicolore", pneu: 0.225, echappement: "double", baroud: true, montantNoir: true },
   plai: { optique: "rect", feu: "rect", calandre: "barres", jante: "cinqDouble", pneu: 0.215, echappement: "simple", baroud: true },
@@ -264,7 +273,7 @@ export function tracer(m: Mesures): Trace {
   t.optique = choix(OPTIQUES[m.carrosserie], t.optique, 0); t.feu = choix(FEUX[m.carrosserie], t.feu, 4); t.calandre = choix(CALANDRES[m.carrosserie], t.calandre, 8); t.jante = choix(JANTES[m.carrosserie], t.jante, 12);
   if (m.electrique) t.calandre = "pleine";
   Object.assign(t, MODELES[m.signature ?? m.id] ?? MODELES[m.id] ?? {});
-  if (griffe2(m) || m.signature === "berl2") Object.assign(t, MODELES[m.id] ?? {}); // les finitions de la famille choisissent leurs jantes
+  if (griffe2(m) || m.signature === "berl2" || /^(estu|arceau)/.test(m.signature ?? "")) Object.assign(t, MODELES[m.id] ?? {}); // les finitions de la famille choisissent leurs jantes
   gabarier(m, t);
   // Le capot ne passe jamais sous le haut des roues (+ marge anti-traversée de la coquille d'arche sur les supercars).
   // La ceinture des portières reste basse pour préserver de vraies vitres latérales sur les sportives.

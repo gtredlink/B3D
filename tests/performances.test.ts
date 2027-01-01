@@ -40,6 +40,11 @@ const REELS: Record<string, [number, number, number, number]> = {
   sorano2000: [6.3, 240, 36.5, 0.92],
   // Coupé haut espagnol : 0 à 100 et vitesse de presse ; freinage et tenue estimés.
   farallon: [8.9, 204, 36, 0.86], farallon_a: [8.9, 203, 36, 0.86], farallon_hr: [7.0, 210, 37, 0.88], farallon_x: [4.9, 250, 35, 0.95], farallon_c: [4.2, 250, 34.5, 0.97],
+  // Estuaire II et III, Arceau : 0 à 100 et pointe du constructeur ; freinage et tenue estimés d'après la presse.
+  estu2_12: [9.6, 202, 37, 0.85], estu2_12a: [9.8, 204, 37, 0.85], estu2_15d: [9.6, 204, 36.5, 0.86], estu2_sw: [9.9, 203, 37, 0.85], estu2_thp: [7.5, 235, 35.5, 0.92], estu2_gtd: [8.4, 218, 36, 0.89],
+  estu2_s250: [6.2, 250, 35, 0.96], estu2_s270: [6.0, 250, 33.5, 0.99], estu2_s263: [6.0, 250, 33.5, 0.99],
+  estu3_12: [9.7, 208, 36.5, 0.86], estu3_15d: [10.6, 205, 36.5, 0.86], estu3_sw: [10.0, 205, 37, 0.85], estu3_hr180: [7.6, 225, 36, 0.89], estu3_hr225: [7.5, 233, 36, 0.89], estu3_elec: [9.8, 170, 36.5, 0.85],
+  arceau_200: [7.5, 237, 35.5, 0.94], arceau_r: [5.9, 250, 33.5, 1.0],
   // Coupés à moteur arrière : 0 à 100 et pointe du constructeur ; freinage et tenue estimés d'après la presse de l'époque.
   crotale1: [4.7, 265, 39, 0.94], crotale2: [4.4, 298, 38, 0.98], crotale3: [4.1, 305, 34, 1.04], crotale4: [3.9, 325, 33, 1.07], crotale4_piste: [3.6, 296, 30.5, 1.2], crotale5: [3.5, 331, 32.5, 1.09], crotale5_piste: [3.4, 285, 29.5, 1.28], kanade: [3.7, 325, 32.5, 1.05], kanade_piste: [3.6, 325, 31.5, 1.14],
   boxer1_t: [9.5, 205, 44, 0.8], boxer1_s: [7.2, 230, 43.5, 0.83], boxer1_rs: [5.9, 243, 42.5, 0.87],

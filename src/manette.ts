@@ -144,7 +144,7 @@ export function naviguer(panneau: HTMLElement, g: Geste) {
   let ici = document.activeElement as HTMLElement | null;
   if (!ici || !cibles.includes(ici)) {
     const d = dernier;
-    ici = d ? cibles.reduce((m, e) => { const a = rect(e), b = rect(m), q = (r: Case) => Math.hypot(r.x + r.w / 2 - d.x - d.w / 2, r.y + r.h / 2 - d.y - d.h / 2); return q(a) < q(b) ? e : m; }) : cibles[0];
+    ici = d ? cibles.reduce((m, e) => { const a = rect(e), b = rect(m), q = (r: Case) => Math.hypot(r.x + r.w / 2 - d.x - d.w / 2, r.y + r.h / 2 - d.y - d.h / 2); return q(a) < q(b) ? e : m; }) : cibles.find((e) => e.matches(".principal")) ?? cibles.find((e) => e.closest(".entrees-menu")) ?? cibles[0]; // d'abord l'action principale, jamais un lien du titre
     viser(ici);
     if (!d || (!g.dx && !g.dy)) return;
   }

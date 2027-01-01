@@ -219,10 +219,10 @@ const droite = (id: string, z0: number, z1: number, o: Partial<TronconRoute> = {
 test("autoroute au bord de la zone chargée : personne ne fait demi-tour, et la suite est prise dès qu'elle arrive", () => {
   const noeuds = [0, 1, 2].map((id) => ({ id, x: 0, z: -1000 * id, rayon: 0, voie: "passage", bras: id === 1 ? 2 : 1 })), a = droite("a", 0, -1000, { terrePlein: { demi: 1.35, coupures: [] }, noeudDepart: 0, noeudArrivee: 1 }), b = droite("b", -1000, -2000, { terrePlein: { demi: 1.35, coupures: [] }, noeudDepart: 1, noeudArrivee: 2 });
   const t = new TraficReseau([a], noeuds), j = { x: 30, z: -700, y: 0, cap: 0, vitesse: 0, u: 0, v: 0, lacet: 0, masse: 1400, gabarit: { demiLargeur: 0.9, demiLongueur: 2.1, inertie: 2200 } } as unknown as Parameters<typeof t.pas>[1]; t.regler(14, 0, -700);
-  let suite = 0; const avant = new Map<number, { z: number; cap: number }>();
+  let suite = 0; const avant = new Map<number, { x: number; z: number; cap: number }>();
   for (let k = 0; k < 90 * 30; k++) {
     if (k === 45 * 30) t.remplacer([a, b], noeuds, 0, -700); t.pas(1 / 30, j, () => 0);
-    t.usagers.forEach((u, i) => { const p = avant.get(i); if (p && Math.abs(u.x) < 100 && Math.abs(u.z - p.z) < 3) assert.ok(Math.cos(u.cap - p.cap) > 0.8, "demi-tour sur l'autoroute"); if (u.z < -1010 && u.z > -2000 && Math.abs(u.x) < 20) suite++; avant.set(i, { z: u.z, cap: u.cap }); });
+    t.usagers.forEach((u, i) => { const p = avant.get(i); if (p && Math.abs(u.x) < 100 && Math.hypot(u.x - p.x, u.z - p.z) < 3) /* au-delà : un autre usager, réapparu */ assert.ok(Math.cos(u.cap - p.cap) > 0.8, "demi-tour sur l'autoroute"); if (u.z < -1010 && u.z > -2000 && Math.abs(u.x) < 20) suite++; avant.set(i, { x: u.x, z: u.z, cap: u.cap }); });
   }
   assert.ok(suite > 0, "personne n'a pris la suite");
 });

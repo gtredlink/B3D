@@ -2579,7 +2579,6 @@ const lieuxConnus = () => [...carteActive.stations, ...(carteActive.bornes ?? []
 const repereEn = (x: number, z: number) => poserRepere(x, z, rayonCarte($("canvas-grande-carte") as HTMLCanvasElement, 16), lieuxConnus(), (a, b) => carteActive.recaler(a, b));
 surDeplacementRepere((x, z) => changerRepere(repereEn(x, z)));
 $("carte-temps").onclick = () => { basculerGrandeCarte(false); montrerTemps({ circuit: carteActive.id }, () => { $("depannage").hidden = true; }); };
-$("ouvrir-multi").onclick = () => ouvrirMulti();
 $("ouvrir-temps").onclick = () => { $("menu").hidden = true; montrerTemps({}, () => { $("depannage").hidden = true; $("menu").hidden = false; menu(); }); };
 $("carte-circuit").onclick = () => { if (carteActive.circuit) rentrerSurIle(); else allerAuCircuit(); };
 $("carte-effacer").onclick = () => changerRepere(null);
@@ -3646,7 +3645,7 @@ function montrerShowroom(chez?: Concession, sures?: ReturnType<typeof occasionsS
         if (res.ok && rendu) reparerVehicule(v, true);
         if (res.ok && usine) aRefaire = true;
         if (res.ok && occ) { garageStore.remplacerCarnet(g, id, occ.carnet); bosses = occ.bosses ?? 0; }
-        if (res.ok && premier) { rentrerChezSoi = debut = true; dire(`${f.nom} est à vous. Pour bien débuter : Menu, onglet Aide`, 6); } else dire(res.ok ? `${f.nom} est à vous` : res.raison!, 2.2);
+        if (res.ok && premier) { rentrerChezSoi = debut = true; dire(`${f.nom} est à vous. Pour bien débuter : Menu, Réglages, Aide`, 6); } else dire(res.ok ? `${f.nom} est à vous` : res.raison!, 2.2);
         return res.ok;
       },
       payer: (prix) => garageStore.depenser(prix),
@@ -3667,7 +3666,7 @@ function assurerVehicule() {
   if (garageStore.possede(v.genre, v.fiche.id)) return;
   const l = garageStore.parc, k = l.find((p) => p.genre === v.genre) ?? l[0];
   if (!k) {
-    if (!garageStore.inconnus.length) { ouvrirCampagne(); return; }
+    if (!garageStore.inconnus.length) { if (!pause) mettrePause(true); else menu(); return; } // première visite : l'accueil et ses quatre entrées
     garageStore.offrir(v.genre, v.fiche.id); dire("Vos véhicules n'existent pas dans cette version du jeu : celui-ci vous est offert en attendant", 6); return;
   }
   if (k.genre === "moto") selectionnerMoto(k.id); else selectionnerVoiture(k.id);
@@ -3754,7 +3753,6 @@ function ouvrirCampagne() {
   campagneAConfirmer = ""; sommeLibre = false; ($("campagne-somme") as HTMLInputElement).value = "50000";
   if (!pause) mettrePause(true);
   $("campagne").hidden = false;
-  $("campagne-annuler").hidden = neuve;
   $("campagne-info").textContent = neuve ? "" : "Recommencer efface l'argent, les véhicules, les missions, les médailles et les routes découvertes du mode carrière. Pour la garder, enregistrez-la d'abord dans un fichier (onglet Partie).";
   $("campagne-perso").replaceChildren(...champsPerso(() => {})); { const b = $("campagne-form").querySelector("button")!; b.setAttribute("aria-pressed", "false"); b.textContent = "Commencer"; }
   $("campagne-budgets").replaceChildren(...budgets.map((d) => {
@@ -3820,13 +3818,42 @@ $("campagne-annuler").onclick = () => { $("campagne").hidden = true; };
 $("campagne-fichier").onclick = () => $("ouvrir-fichier").click();
 
 // --- Onglets
-const ONGLETS = { jouer: "Jouer", monde: "Monde", conduite: "Conduite", partie: "Partie", image: "Image et son", commandes: "Commandes", aide: "Aide" } as const;
+const ONGLETS = { monde: "Carte et départ", jouer: "Bilan", partie: "Partie", conduite: "Conduite", commandes: "Commandes", image: "Image et son", aide: "Aide" } as const;
 type Onglet = keyof typeof ONGLETS;
-let onglet: Onglet = Object.hasOwn(ONGLETS, lus.onglet) ? lus.onglet : "jouer";
+let onglet: Onglet = Object.hasOwn(ONGLETS, lus.onglet) ? lus.onglet : "monde";
+/** Écran d'accueil du menu, puis deux pages à onglets : le jeu (carrière ou bac à sable) et les réglages. Jamais plus profond. */
+type Page = "accueil" | "jeu" | "reglages";
+let page: Page = "accueil";
+const PAGE_DE = (o: Onglet): Page => (o === "monde" || o === "jouer" || o === "partie" ? "jeu" : "reglages");
+const dernierOnglet: Record<"jeu" | "reglages", Onglet> = { jeu: "monde", reglages: "conduite" }; if (PAGE_DE(onglet) === "reglages") dernierOnglet.reglages = onglet;
 /** Pendant une épreuve, le véhicule, le monde et la partie sont fixés. */
-const ongletsVisibles = () => (Object.keys(ONGLETS) as Onglet[]).filter((o) => !epreuve || !["jouer", "monde", "partie"].includes(o));
+const ongletsVisibles = () => (Object.keys(ONGLETS) as Onglet[]).filter((o) => PAGE_DE(o) === page && (!epreuve || page !== "jeu"));
+function allerPage(p: Page) {
+  page = p; if (p !== "accueil") onglet = dernierOnglet[p]; menu(); ($("menu").querySelector(".panneau") as HTMLElement).scrollTop = 0;
+  if (entrees.auPad || document.activeElement === document.body) (p === "accueil" ? $("rouler").hidden ? $("entrees-menu").querySelector("button") : $("rouler") : $("onglets").querySelector<HTMLElement>('[aria-selected="true"]'))?.focus();
+}
+/** Entrée « Carrière » ou « Bac à sable » : change de mode s'il le faut, puis en montre la page. */
+function entrerMode(m: Mode) { changerMode(m); if (m === "carriere" && !garageStore.parc.length && !garageStore.inconnus.length) { menu(); ouvrirCampagne(); } else allerPage("jeu"); }
+function montrerAccueilMenu() {
+  const chezSoi = page === "accueil", neuf = sansVehicule();
+  $("menu").dataset.page = page; $("menu").classList.toggle("neuf", neuf); $("menu").classList.toggle("en-epreuve", Boolean(epreuve)); $("menu-accueil").hidden = !chezSoi; $("menu-retour").hidden = chezSoi; $("onglets").hidden = chezSoi;
+  if (!chezSoi) return;
+  const enSalle = multi.phase === "partie", L: [string, string, string, boolean, () => void][] = [
+    ...(epreuve ? [] : [
+      ["Carrière", "En solo : missions, argent, véhicules à gagner", "", mode === "carriere" && !neuf, () => entrerMode("carriere")],
+      ["Multijoueur", "Jusqu'à dix sur circuit", "Bêta", enSalle, () => ouvrirMulti()],
+      ["Bac à sable", "Conduite libre, tout est débloqué", "", mode === "bac" && !enSalle, () => entrerMode("bac")],
+    ] as [string, string, string, boolean, () => void][]),
+    ["Réglages", "Conduite, commandes, image, son et aide", "", false, () => allerPage("reglages")],
+  ];
+  $("entrees-menu").replaceChildren(...L.map(([nom, dit, marque, ici, f]) => {
+    const b = document.createElement("button"); b.type = "button"; b.append(balise("strong", nom), balise("small", dit)); if (marque) b.querySelector("strong")!.append(" ", balise("span", marque, "badge-beta"));
+    if (ici) b.setAttribute("aria-current", "true"); b.onclick = f; return b;
+  }));
+}
+$("menu-retour").onclick = () => allerPage("accueil");
 function changerOnglet(o: Onglet) {
-  onglet = o; garder(); montrerOnglet();
+  onglet = o; page = PAGE_DE(o); dernierOnglet[page as "jeu" | "reglages"] = o; garder(); montrerAccueilMenu(); montrerOnglet();
   ($("menu").querySelector(".panneau") as HTMLElement).scrollTop = 0;
 }
 /** Rubriques d'aide, la première ouverte ; chaque commande avec sa touche du moment et son bouton de manette. */
@@ -3851,7 +3878,7 @@ function montrerAide() {
   }), diag);
 }
 function montrerOnglet() {
-  const l = ongletsVisibles(), actif = l.includes(onglet) ? onglet : l[0];
+  const l = ongletsVisibles(), actif = l.includes(onglet) ? onglet : l[0] as Onglet | undefined;
   $("onglets").replaceChildren(...l.map((o) => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = ONGLETS[o]; b.role = "tab"; b.setAttribute("aria-selected", String(o === actif)); b.setAttribute("aria-controls", `onglet-${o}`);
@@ -4091,7 +4118,7 @@ void navigator.storage?.persist?.().catch(() => {});
 
 /** Récapitulatif de la carrière en cours, sous le choix du mode. */
 function montrerBilan() {
-  const boite = $("bilan-partie"); boite.hidden = mode !== "carriere" || !garageStore.parc.length; if (boite.hidden) return;
+  const boite = $("bilan-partie"); boite.hidden = $("bilan-court").hidden = mode !== "carriere" || !garageStore.parc.length; if (boite.hidden) return;
   const c = garageStore.carriere, b = bilanCarriere(), q = garageStore.permis, mien = retour ? null : v, km = (x: number) => `${Math.round(x).toLocaleString("fr-FR")} km`;
   const L: [string, string][] = [
     ["Argent en poche", euros(garageStore.credits)], ["Jours de jeu", String(c.jours + 1)],
@@ -4102,16 +4129,19 @@ function montrerBilan() {
     ["Objectifs", `${OBJECTIFS.filter((o) => c.faits.includes(o.id)).length} sur ${OBJECTIFS.length}`], ["Bonus trouvés", `${c.bonus.length} sur ${NOMBRE_BONUS}`],
     ...(policeActive || radarsFixes || voituresRadar ? [["Points de permis", `${q.points} sur ${q.max}`] as [string, string]] : []),
   ];
-  boite.replaceChildren(...L.map(([nom, valeur]) => { const d = document.createElement("div"), t = document.createElement("dt"), x = document.createElement("dd"); t.textContent = nom; x.textContent = valeur; d.append(t, x); return d; }));
+  const fiches = (l: [string, string][]) => l.map(([nom, valeur]) => { const d = document.createElement("div"), t = document.createElement("dt"), x = document.createElement("dd"); t.textContent = nom; x.textContent = valeur; d.append(t, x); return d; });
+  boite.replaceChildren(...fiches(L)); const court = $("bilan-court"); court.hidden = false; court.replaceChildren(...fiches(L.filter(([n]) => ["Argent en poche", "Jours de jeu", "Missions", "Objectifs"].includes(n))));
 }
 
+let carteDuMenu = "";
 function menu() {
-  montrerOnglet();
+  if (epreuve && page === "jeu") page = "accueil";
+  montrerAccueilMenu(); montrerOnglet();
+  if (carteDuMenu !== carteActive.id) { carteDuMenu = carteActive.id; ($("plus-pilotes") as HTMLDetailsElement).open = Boolean(carteActive.circuit); } // sur un circuit, c'est le réglage principal
   if (effacementAConfirmer) { effacementAConfirmer = false; montrerSauvegarde(); } // le texte lu ne vaut que pour le mode où on l'a lu
   $("epreuve-recommencer").hidden = $("epreuve-quitter").hidden = !epreuve;
   $("ouvrir-garage-menu").hidden = epreuve !== null || sejour !== null; $("ouvrir-livraisons-menu").hidden = epreuve !== null; $("ouvrir-livraisons-menu").textContent = carteActive.circuit ? "Épreuves" : "Missions et épreuves (L)"; $("bloc-circulation").hidden = Boolean(carteActive.circuit?.karting); $("bloc-pilotes").hidden = pilotesPiste === null || epreuve !== null; if (!carteActive.circuit?.karting) $("bloc-karts").hidden = true;
-  $("rouler").textContent = epreuve ? "Reprendre" : "Rouler";
-  $("modes").replaceChildren(...(Object.keys(MODES) as Mode[]).map((m) => { const b = document.createElement("button"); b.type = "button"; b.textContent = MODES[m][0]; b.setAttribute("aria-pressed", String(m === mode)); b.onclick = () => { changerMode(m); menu(); }; return b; }));
+  $("rouler").textContent = epreuve || aRoule ? "Reprendre" : "Rouler"; $("rouler").hidden = sansVehicule();
   $("mode-info").textContent = MODES[mode][1]; montrerBilan();
   $("bloc-argent").hidden = mode === "bac";
   const km = (carteActive.longueurTotale / 1000).toFixed(1).replace(".", ",");
@@ -4370,10 +4400,13 @@ function mouillerRoute(val: boolean) { mettrePluie(val); if (traficActif instanc
 /** Pluie ou temps sec, tout de suite. */
 function pluie(val: boolean) { voulue = val; changementVoulu = manuel = false; temporel.poser(val); mouillerRoute(val); monde.mettrePluie(temporel.ciel, temporel.pluie, true); }
 let menuOuvertA = -1e9;
+/** Le volant a déjà été pris depuis l'ouverture du jeu : le bouton dit « Reprendre ». */
+let aRoule = false;
 function mettrePause(val: boolean) {
   if (!val && chargement) return dire("Chargement de la carte…", 30);
   const taxi = garageStore.perte !== null && !epave.absent; // ouvrir le menu juste après le choc mène tout de suite à l'hôpital
-  if (val && !pause) menuOuvertA = performance.now();
+  if (val && !pause) { menuOuvertA = performance.now(); page = "accueil"; }
+  if (!val) aRoule = true;
   pause = val;
   if (val) {
     sauverPositionCourante();
@@ -4436,6 +4469,7 @@ function prendreRoute() {
 }
 $("btn-menu").onclick = () => mettrePause(true);
 let cacheDepuis = Date.now();
+$("bloc-touches").toggleAttribute("open", !entrees.mobile.supportTactile);
 $("origine").onclick = () => { entrees.origine(); menu(); };
 
 document.addEventListener("visibilitychange", () => {
@@ -4461,11 +4495,12 @@ function agir(a: Action) {
     if (!$("assistant").hidden) { if (etapeAssistant > 0) allerEtape(etapeAssistant - 1); return; }
     if (!$("epreuve-fin").hidden) { quitterEpreuve(); return; }
     if (livraisonsOuvertes) { basculerLivraisons(false); return; }
-    if (!$("campagne").hidden) { if (garageStore.parc.length) $("campagne").hidden = true; return; }
+    if (!$("campagne").hidden) { $("campagne").hidden = true; return; }
     if (showroomOuvert()) { ouvrirShowroom(null); return; }
     if (garageOuvert) { basculerGarage(false); return; }
     if (carteOuverte) { basculerGrandeCarte(false); return; }
     if (session.ouvert) { session.ouvrir(false); return; }
+    if (pause && sansVehicule()) return; // rien à conduire encore : l'accueil reste
     return mettrePause(!pause);
   }
   if (!$("assistant").hidden || !$("campagne").hidden || showroomOuvert() || sansVehicule()) return;
@@ -4798,8 +4833,8 @@ function naviguerManette() {
   const g = entrees.geste, p = panneauOuvert();
   if (g && !p && session.ouvert) { if (g.retour) session.ouvrir(false); else naviguer(session.el, g); return; }
   if (!g || !p) return;
-  if (g.onglet && p.id === "menu") { const l = ongletsVisibles(); changerOnglet(l[(l.indexOf(onglet) + g.onglet + l.length) % l.length]); }
-  if (g.retour) { if (p.id !== "menu") agir("menu"); else mettrePause(false); }
+  if (g.onglet && p.id === "menu" && page !== "accueil") { const l = ongletsVisibles(); changerOnglet(l[(l.indexOf(onglet) + g.onglet + l.length) % l.length]); }
+  if (g.retour) { if (p.id !== "menu") agir("menu"); else if (page !== "accueil") allerPage("accueil"); else if (!sansVehicule()) mettrePause(false); }
   else naviguer(p, g);
 }
 

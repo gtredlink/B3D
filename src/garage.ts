@@ -145,6 +145,8 @@ export const COULEURS_ACCENT: readonly { nom: string; hex: number }[] = [
 export interface Livree { nom: string; couleur: number; accent: number; jantes: number }
 export const PRIX_LIVREE = 700;
 export const LIVREES: Record<string, readonly Livree[]> = {
+  // Sportive Estuaire en deux teintes : l'avant dans la couleur, l'arrière en noir.
+  ...Object.fromEntries(["estu2_s250", "estu2_s270", "estu2_s263"].map((id) => [id, [{ nom: "Deux tons rouge et noir", couleur: 0xb4121b, accent: 0x0b0c0e, jantes: 0x17181b }, { nom: "Deux tons bleu et noir", couleur: 0x2559b8, accent: 0x0b0c0e, jantes: 0x17181b }]])),
   klassiker: [{ nom: "Noir mat", couleur: 0x20262b, accent: 0xb9bfc4, jantes: 0x17181b }, { nom: "Rouge et argent", couleur: 0x9d1b22, accent: 0xd8dce2, jantes: 0x17181b }],
   vidyut: [{ nom: "Blanc et bleu", couleur: 0xd8dde2, accent: 0x1f6fe0, jantes: 0x17181b }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0x3a3e46, jantes: 0x17181b }],
   shanfeng: [{ nom: "Noir filets or", couleur: 0x1b1d20, accent: 0xd2a23a, jantes: 0x17181b }, { nom: "Rouge et noir", couleur: 0xc4242a, accent: 0x17181c, jantes: 0x17181b }],

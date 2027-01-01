@@ -18,13 +18,13 @@ const tenir = (v: Voiture, kmh: number, s: number, suivi?: () => void) => { let 
 const suivante = (v: Voiture) => v.energie!.sourceSuivante((s) => v.refusSource(s));
 
 test("rechargeable : la Shizuku en est une, batterie pleine et tout électrique à la livraison", () => {
-  assert.deepEqual(IDS, ["shizuku_r", "farallon_hr"]);
+  assert.deepEqual(IDS, ["shizuku_r", "farallon_hr", "estu3_hr180", "estu3_hr225"]);
   for (const id of IDS) { const v = new Voiture(voitureParId(id)); assert.equal(v.batterie, 1); assert.equal(v.energie!.source, "ve"); assert.equal(chargeVisible({ batterie: 0.37, fiche: v.fiche }), 0.37, "vraie charge affichée"); }
   assert.equal(new Voiture(voitureParId("shizuku")).prise, null); assert.equal(new Voiture(voitureParId("shizuku")).energie!.sourceSuivante(() => ""), "");
 });
 
 /** Autonomie électrique (km) et consommation batterie vide (L/100), à 15 % près. Coupé haut : 54 km et 5 à 6 L relevés sur le modèle visé. */
-const ATTENDU: Record<string, { km: [number, number]; vide: number }> = { shizuku_r: { km: [60, 82], vide: 4.6 }, farallon_hr: { km: [44, 62], vide: 5.8 } };
+const ATTENDU: Record<string, { km: [number, number]; vide: number }> = { shizuku_r: { km: [60, 82], vide: 4.6 }, farallon_hr: { km: [44, 62], vide: 5.8 }, estu3_hr180: { km: [52, 70], vide: 5.2 }, estu3_hr225: { km: [52, 70], vide: 5.8 } };
 
 for (const id of IDS) {
   test(`${id} : en électrique, l'essence dort jusqu'à 135 km/h, même pied au plancher, puis entraîne au-delà`, () => {

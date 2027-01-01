@@ -380,6 +380,11 @@ const REGLAGES_VOIX: Record<string, Partial<ProfilMoteur>> = {
   kart390: { bodyHz: 205, freqPot: 92, decay: 28, basse: 0.18, barkHz: 430, barkDb: 4.5, cutoffBase: 900, cutoffMax: 2300, h2: 0.3, h3: 0.13, pop: 0.4 }, // petit mono industriel à pot court : rond, un peu râpeux
   // Fourgon à injection moderne, cabine isolée : quatre coups presque égaux, ordre 2 rond, claquement feutré, rien de râpeux dans les tours
   ambulance: { poids: [1.08, 0.93, 1.04, 0.95], freqDebut: 142, freqPot: 56, decay: 30, h2: 0.34, h3: 0.12, pulseGain: 0.74, ordres: [0.5, 1.0, 2.0, 4.0], ordresGain: [0.10, 0.14, 0.52, 0.12], harmoniqueGain: 0.10, claque: 0.34, grain: 0.22, souffle: 0.05, admission: 0.05, bodyHz: 78, barkHz: 560, barkDb: 1.5, cutoffBase: 750, cutoffMax: 1450 },
+  // Estuaire GT diesel : un peu plus feutrée que la voisine de même cylindrée.
+  estu2_gtd: { bodyHz: 122, freqDebut: 148, gain: 0.7 },
+  // Rechargeables : moteur mieux isolé, plus sourd.
+  estu3_hr180: { freqDebut: 150, freqPot: 84, gain: 0.68 }, estu3_hr225: { freqDebut: 162, freqPot: 90, gain: 0.7 },
+  arceau_r: { freqDebut: 192, freqPot: 101, barkHz: 760 },
   // Tarn 7 : le petit trois-cylindres reste discret et ne claque pas au lever de pied ; l'intégrale est plus grave et plus présente.
   tarn7_10: { pop: 0.1, gain: 0.72 }, tarn7_10a: { pop: 0.1, gain: 0.72 }, tarn7_elec: { pop: 0.1, gain: 0.72 },
   kanade: { metal: 1.5, metalHz: 1250, cutoffMax: 4100, ordresGain: [0.14, 0.56, 0.22, 0.20] }, kanade_piste: { metal: 1.6, metalHz: 1250, cutoffMax: 4200, ordresGain: [0.14, 0.56, 0.22, 0.20] },

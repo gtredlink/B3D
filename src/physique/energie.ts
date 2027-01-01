@@ -41,7 +41,8 @@ const RECHARGEABLE = { ...RENFORCEE, modes: ["eco", "normal", "sport"], sources:
 /** Première génération : une seule touche électrique, pas encore d'Éco ni de Power. */
 const PREMIERES: Record<string, Partial<OptionsEnergie>> = { shizuku2: { modes: ["ve", "normal"] },
   // Double embrayage rechargeable : seulement les positions D et B.
-  farallon_hr: { retenue: HYBRIDE.retenue, modes: ["eco", "normal", "sport"] } };
+  farallon_hr: { retenue: HYBRIDE.retenue, modes: ["eco", "normal", "sport"] },
+  estu3_hr180: { retenue: HYBRIDE.retenue, modes: ["eco", "normal", "sport"] }, estu3_hr225: { retenue: HYBRIDE.retenue, modes: ["eco", "normal", "sport"] } };
 const RENFORCEES = new Set(["shizuku"]);
 /** Écarts francs d'un niveau à l'autre : on doit sentir le réglage au premier lever de pied. */
 const TROIS = [{ nom: "Récupération faible", court: "R1", decel: 0.5 }, { nom: "Récupération moyenne", court: "R2", decel: 1.2 }, { nom: "Récupération forte", court: "R3", decel: 2.25 }] as const;
@@ -64,6 +65,7 @@ const VOITURES: Record<string, OptionsEnergie> = {
   // Petite citadine : palettes au volant et bouton « une pédale ».
   libellule: { retenue: TROIS, usine: 1, pedale: { usine: false }, kW: 85, freinMixte: true },
   // Petite sportive électrique : cinq niveaux (roue libre à forte récupération) et arrêt à une pédale.
+  estu3_elec: { retenue: [{ nom: "Position D", court: "D", decel: 0.6 }, { nom: "Position B, récupération forte", court: "B", decel: 1.5 }], usine: 0, kW: 80, freinMixte: true },
   braise: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 105, freinMixte: true },
   // Roue libre en D, trois niveaux au levier, puis B : jamais jusqu'à l'arrêt.
   tarn7_elec: { retenue: [{ nom: "Position D, roue libre", court: "D", decel: 0.1 }, { ...TROIS[0], court: "D1" }, { ...TROIS[1], court: "D2", decel: 1 }, { ...TROIS[2], court: "D3", decel: 1.5 }, { nom: "Position B, récupération forte", court: "B", decel: 2 }], usine: 0, kW: 80, freinMixte: true },

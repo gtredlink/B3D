@@ -35,6 +35,8 @@ const lire = (t: Record<string, readonly [number, string]>): Record<string, Elec
 
 export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record<string, Electronique> } = {
   voiture: lire({
+    // Estuaire et Arceau.
+    estu2_12: [2014, TOUT], estu2_12a: [2019, TOUT], estu2_15d: [2018, TOUT], estu2_sw: [2018, TOUT], estu2_thp: [2014, TOUT], estu2_gtd: [2017, TOUT], estu2_s250: [2015, TOUT], estu2_s270: [2015, TOUT], estu2_s263: [2018, TOUT], estu3_12: [2021, TOUT], estu3_15d: [2021, TOUT], estu3_sw: [2021, TOUT], estu3_hr180: [2022, TOUT], estu3_hr225: [2021, TOUT], estu3_elec: [2023, TOUT], arceau_200: [2010, TOUT], arceau_r: [2014, TOUT], 
     // Griffe II : les moteurs d'entrée de gamme n'ont pas d'antiblocage ; antidérapage sur la seule 177 ch.
     griffe2_11: [1998, ""], griffe2_14: [1998, ""], griffe2_sw14: [2002, ""], griffe2_20d: [1999, "abs"], griffe2_sw20d: [2002, "abs"], griffe2_16: [2000, "abs"], griffe2_16a: [2000, "abs"], griffe2_sw16: [2002, "abs"], griffe2_14d: [2001, "abs"], griffe2_cc16: [2001, "abs"], griffe2_cc16a: [2001, "abs"], griffe2_cc20: [2001, "abs"], griffe2_14v: [2003, "abs"], griffe2_16d: [2004, "abs"], griffe2_cc16d: [2005, "abs"], griffe2_rc: [2003, TOUT],
     // Avant l'électronique, ou volontairement sans.

@@ -1069,3 +1069,31 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .session-joueurs { display: grid; grid-template-columns: minmax(5rem, 1.4fr) auto auto auto auto; gap: 3px 12px; align-items: center; font-variant-numeric: tabular-nums; } .session-joueurs b { opacity: .65; font-weight: 500; font-size: .78rem; } .session-joueurs span:first-child { overflow: hidden; text-overflow: ellipsis; } .session-joueurs small { opacity: .8; } #session .session-joueurs button { min-height: 34px; padding: .1rem .5rem; font-size: .8rem; }
 .session-reglages { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 7px; } .session-reglages label { display: grid; gap: 2px; font-size: .78rem; } .session-note { margin: 0; opacity: .75; font-size: .78rem; }
 #session.tactile { font-size: .86rem; } #session.tactile :is(.session-actions, .session-reglages) { grid-template-columns: repeat(auto-fit, minmax(106px, 1fr)); }
+
+/* --- Accueil du menu : quatre entrées, les véhicules choisis, quatre chiffres. Le reste vit dans deux pages à onglets. */
+#menu-accueil[hidden], #menu .onglets[hidden], #menu-retour[hidden], #rouler[hidden], #bilan-court[hidden] { display: none !important; }
+#menu[data-page="accueil"] > .panneau > .colonnes, #menu[data-page="accueil"] #onglet-aide { display: none; }
+#menu:not([data-page="accueil"]) > .panneau > .actions-menu > button:not(#menu-retour):not(#rouler) { display: none; }
+#menu .panneau { min-height: 0; }
+#menu:not([data-page="accueil"]) .panneau { min-height: min(620px, 88dvh); }
+.entrees-menu { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 1.1rem 0; }
+#menu .entrees-menu button { display: grid; align-content: start; gap: .3rem; text-align: left; padding: 1rem; min-height: 6.4rem; border-radius: 14px; background: #fff; border: 2px solid #cfd8e3; color: var(--encre); font-weight: 500; white-space: normal; }
+#menu .entrees-menu button:hover { border-color: var(--bleu); background: #f0f6fd; }
+#menu .entrees-menu button[aria-current] { border-color: var(--bleu); background: #e6f0fb; }
+.entrees-menu strong { font-size: 1.12rem; font-weight: 750; } .entrees-menu small { font-size: .84rem; line-height: 1.3; color: #4a5568; }
+details.plus { margin: 12px 0; border: 1px solid #d4dce6; border-radius: 10px; padding: 0 .8rem; background: rgba(255, 255, 255, .55); }
+details.plus > summary { cursor: pointer; font-weight: 700; font-size: .92rem; padding: .7rem 0; list-style: none; display: flex; align-items: center; justify-content: space-between; } details.plus > summary::-webkit-details-marker { display: none; }
+details.plus > summary::after { content: ""; width: .5rem; height: .5rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; margin-right: .2rem; flex: none; }
+details.plus[open] > summary::after { transform: rotate(-135deg); } details.plus[open] { padding-bottom: .8rem; }
+@media (max-width: 780px) { .entrees-menu { grid-template-columns: 1fr 1fr; gap: 9px; } #menu .entrees-menu button { min-height: 0; padding: .75rem .8rem; } }
+@media (max-height: 480px) { .entrees-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: .5rem 0; } #menu .entrees-menu button { min-height: 0; padding: .55rem .6rem; } .entrees-menu strong { font-size: .98rem; } .entrees-menu small { font-size: .74rem; } }
+@media (prefers-reduced-motion: reduce) { details.plus > summary::after { transition: none; } }
+details.plus > summary::before { content: none !important; }
+/* Première visite : rien que les entrées. */
+#menu.neuf #ouvrir-livraisons-menu, #menu.neuf #ouvrir-garage-menu, #menu.neuf #vehicules, #menu.neuf #moto { display: none; }
+#ouvrir-temps { margin-top: .8rem; }
+@media (max-width: 640px) { #menu:not([data-page="accueil"]) .actions-menu #rouler { grid-column: auto; } }
+@media (max-height: 480px) { #menu #vehicules .avec-photo { display: flex; align-items: center; gap: .6rem; padding: .3rem .6rem; } #menu #vehicules .avec-photo img { width: 96px; height: auto; margin: 0; flex: none; } #bilan-court { margin-top: .5rem; grid-template-columns: repeat(4, 1fr); } }
+details.plus:has(> #bloc-exploration[hidden]), details.plus:has(> #bloc-pilotes[hidden]) { display: none; }
+/* Pendant une épreuve, le véhicule est prêté : rien à choisir. */
+#menu.en-epreuve #vehicules, #menu.en-epreuve #bilan-court { display: none !important; }

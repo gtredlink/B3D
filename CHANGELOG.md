@@ -2,6 +2,15 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.74 (1 janvier 2027)
+
+- **Menu refait, bien plus clair** : après le chargement, quatre entrées seulement (Carrière, Multijoueur, Bac à sable, Réglages), vos véhicules en photo et quatre chiffres de votre partie.
+- **Réglages** : l'essentiel se voit d'abord, le réglage fin se déplie d'un appui. Rien n'a été retiré.
+- **Première visite** : on choisit d'abord ce qu'on veut faire, avant toute question.
+- **Manette** : B revient au menu principal, LB et RB changent d'onglet.
+- **Estuaire II et III** : seize versions, essence, diesel, break, hybrides rechargeables et électrique, dont les Sport 250, 263 et 270. La 270 a un autobloquant et une peinture deux tons au choix.
+- **Arceau** : coupé à double bosse de 200 ch, et sa version Sport de 270 ch.
+
 ## 0.1.73 (1 janvier 2027)
 
 - **Multijoueur (bêta) : la circulation arrive.** Les mêmes pilotes au même endroit et avec les mêmes dégâts chez tous, y compris pour qui rejoint en cours de route ; si l'hôte part, un autre joueur les reprend sans coupure. Jusqu'à dix joueurs.

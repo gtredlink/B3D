@@ -22,7 +22,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/>
   </tr>
 </table>
 
-Un problème, une idée ? [Ouvrir ou consulter les tickets (issues)](https://github.com/gtredlink/B3D/issues). Depuis le jeu : onglet Aide, tout en bas.
+Un problème, une idée ? [Ouvrir ou consulter les tickets (issues)](https://github.com/gtredlink/B3D/issues). Depuis le jeu : Réglages, onglet Aide, tout en bas.
 
 **À jouer de préférence sur PC avec une manette, ou sur Steam Deck** : les gaz, le frein et la direction s'y dosent bien mieux. Le clavier convient, et le téléphone dépanne très bien pour une balade.
 
@@ -63,19 +63,20 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Tout l'argent vient des missions et des épreuves** ; **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
 - **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage. Plusieurs missions à la fois, une seule suivie par le GPS, au choix.
 - **Revente** depuis « Mes véhicules » : reprise immédiate, ou annonce à un particulier, mieux payée mais à attendre. Un neuf perd environ 20 % à la sortie du garage, puis suit la cote selon l'âge, les kilomètres et l'état.
-- **Aide** : un onglet du menu explique les mécanismes du jeu et rappelle les commandes.
+- **Menu** : quatre entrées (Carrière, Multijoueur, Bac à sable, Réglages) ; les réglages fins se déplient.
+- **Aide** : dans les Réglages, un onglet explique les mécanismes du jeu et rappelle les commandes.
 - **Choix du véhicule** : fiches comparables avec photo ; l'atelier montre le véhicule tel qu'il est, peinture et dégâts compris.
 - **Heure** : jour, soir, nuit ou cycle complet (une heure par défaut), avec phares, feux et éclairage public.
 
 ## Modes de jeu
 
-- **Mode carrière** : l'argent se gagne et se dépense, trois niveaux de difficulté et un mode personnalisé. Objectifs libres à prime, collections de véhicules, maisons à acheter où dormir et entretenir soi-même ses véhicules (outils, pont, fosse), hôtels, bonus à trouver. Une averse passe de temps en temps (moins de cinq minutes par heure de jeu) ; onglet Monde, « Route », pour l'empêcher.
+- **Mode carrière** : l'argent se gagne et se dépense, trois niveaux de difficulté et un mode personnalisé. Objectifs libres à prime, collections de véhicules, maisons à acheter où dormir et entretenir soi-même ses véhicules (outils, pont, fosse), hôtels, bonus à trouver. Une averse passe de temps en temps (moins de cinq minutes par heure de jeu) ; page Carte et départ, « Heure et météo », pour l'empêcher.
 - **Bac à sable** : pièces et peintures offertes, accidents gratuits, sauvegarde séparée du mode carrière.
 - **Explorer un lieu réel** (bêta, bac à sable) : un lieu cherché par son nom, ses coordonnées ou sur une carte, et ses vraies routes (IGN et OpenStreetMap). Europe de l'Ouest, connexion nécessaire.
 - **Favoris** : une étoile sur chaque fiche de véhicule et un filtre ; la liste suit la sauvegarde en fichier.
 - **Épreuves**, dans la fenêtre des missions : vingt-neuf, d'une à quatorze minutes, en sept catégories (contre la montre, circuit, terre et gravier, conduite douce, économie, lourdement chargé, sang-froid ; pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
-- **Diagnostic** : onglet Aide, « Signaler un comportement étrange ». Il enregistre les 30 dernières minutes de conduite (commandes, position, pneus, aides, images par seconde), marque les instants voulus (F8, ou Vue + B) et les range dans un fichier à joindre à un [signalement](https://github.com/gtredlink/B3D/issues), que le jeu ouvre prérempli. Rien n'est envoyé tout seul, et un lieu réel exploré n'y figure ni par son nom ni par ses coordonnées. Lecture : `node outils/telemetrie.ts fichier [seconde]`.
-- **Sauvegarde** : automatique sur l'appareil ; onglet Partie du menu pour l'enregistrer dans un fichier et la reprendre ailleurs.
+- **Diagnostic** : Réglages, onglet Aide, « Signaler un comportement étrange ». Il enregistre les 30 dernières minutes de conduite (commandes, position, pneus, aides, images par seconde), marque les instants voulus (F8, ou Vue + B) et les range dans un fichier à joindre à un [signalement](https://github.com/gtredlink/B3D/issues), que le jeu ouvre prérempli. Rien n'est envoyé tout seul, et un lieu réel exploré n'y figure ni par son nom ni par ses coordonnées. Lecture : `node outils/telemetrie.ts fichier [seconde]`.
+- **Sauvegarde** : automatique sur l'appareil ; Carrière, onglet Partie, pour l'enregistrer dans un fichier et la reprendre ailleurs.
 
 ## Conduite
 
@@ -93,7 +94,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (327)
+## Véhicules (344)
 
 <details>
 <summary>Motos (93)</summary>
@@ -197,7 +198,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (234)</summary>
+<summary>Voitures (251)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -430,6 +431,23 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Dunridge Crotale V Piste Extrême | Sportive | V10 8.4 atmo à allumage irrégulier • Propulsion | 654 ch | 1537 kg |
 | Lumikaze Kanadé V10 | Supercar | V10 4.8 atmo à 72° • Propulsion | 560 ch | 1560 kg |
 | Lumikaze Kanadé V10 Circuit | Supercar | V10 4.8 atmo à 72° • Propulsion | 571 ch | 1520 kg |
+| Pontvallier Estuaire 1.2 Turbo | Compacte | 3 cyl 1.2 Turbo • Traction | 130 ch | 1165 kg |
+| Pontvallier Estuaire 1.2 Turbo auto | Compacte | 3 cyl 1.2 Turbo • Traction | 130 ch | 1245 kg |
+| Pontvallier Estuaire 1.5 D | Compacte | 4 cyl 1.5 Turbo diesel • Traction | 130 ch | 1320 kg |
+| Pontvallier Estuaire Break 1.5 D | Compacte | 4 cyl 1.5 Turbo diesel • Traction | 130 ch | 1395 kg |
+| Pontvallier Estuaire GT 205 | Compacte | 4 cyl 1.6 Turbo • Traction | 205 ch | 1275 kg |
+| Pontvallier Estuaire GT D 180 | Compacte | 4 cyl 2.0 Turbo diesel • Traction | 180 ch | 1395 kg |
+| Pontvallier Estuaire Sport 250 | Compacte | 4 cyl 1.6 Turbo • Traction | 250 ch | 1185 kg |
+| Pontvallier Estuaire Sport 270 | Compacte | 4 cyl 1.6 Turbo • Traction | 270 ch | 1205 kg |
+| Pontvallier Estuaire Sport 263 | Compacte | 4 cyl 1.6 Turbo • Traction | 263 ch | 1210 kg |
+| Pontvallier Estuaire III 1.2 | Compacte | 3 cyl 1.2 Turbo • Traction | 130 ch | 1290 kg |
+| Pontvallier Estuaire III 1.5 D | Compacte | 4 cyl 1.5 Turbo diesel • Traction | 130 ch | 1375 kg |
+| Pontvallier Estuaire III Break 1.2 | Compacte | 3 cyl 1.2 Turbo • Traction | 130 ch | 1345 kg |
+| Pontvallier Estuaire III Rechargeable 180 | Compacte | 4 cyl 1.6 Turbo hybride rechargeable • Traction | 180 ch | 1600 kg |
+| Pontvallier Estuaire III Rechargeable 225 | Compacte | 4 cyl 1.6 Turbo hybride rechargeable • Traction | 225 ch | 1610 kg |
+| Pontvallier Estuaire III électrique | Compacte | Électrique 156 ch • Traction | 156 ch | 1685 kg |
+| Pontvallier Arceau 200 | Coupé | 4 cyl 1.6 Turbo • Traction | 200 ch | 1300 kg |
+| Pontvallier Arceau Sport 270 | Coupé | 4 cyl 1.6 Turbo • Traction | 270 ch | 1280 kg |
 | Rochevert Vigie Ambulance | Secours | 4 cyl 2.3 turbo diesel • Traction | 165 ch | 2850 kg |
 | Rochevert Bastion 280 Pompe-tonne | Secours | 6 cyl 7.7 turbo diesel • Propulsion | 282 ch | 11200 kg |
 | Rochevert Garrigue 280 4×4 | Secours | 6 cyl 7.7 turbo diesel • Intégrale | 282 ch | 9300 kg |
@@ -473,7 +491,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 
 **Conduite autonome supervisée.** Option payante du garage sur les Tamarack, offerte en bac à sable. Bouton volant, touche W (clavier français), ou bouton carte tenu et clic du stick droit à la manette. La voiture suit le GPS vers le repère ou la mission, sinon la route, et respecte limitations, feux, priorités, ronds-points et insertions. Elle demande un geste sur la direction toutes les 30 s ; sans réponse, elle s'arrête en feux de détresse. Frein, coup de volant ou choc rendent la main. Elle ne contourne pas un véhicule arrêté et refuse les pistes, les épreuves et le hors-route. Code : `src/physique/conduiteAuto.ts`.
 
-**Mini-carte.** Nord en haut, ou orientée dans le sens de la marche (menu, onglet des réglages).
+**Mini-carte.** Nord en haut, ou orientée dans le sens de la marche (Réglages, Image et son).
 
 **Circulation.** Dans le monde ouvert elle suit l'heure : pointes vers 8 h et 17 h 30, routes presque vides la nuit.
 

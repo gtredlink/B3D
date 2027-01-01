@@ -238,6 +238,7 @@
     <div class="panneau">
       <header><h1><img class="logo" src="./logo.svg" alt="B3D" width="594" height="338" /> <small id="version" style="font-size:.45em;font-weight:500;opacity:.65"></small> <a id="soutien" href="https://ko-fi.com/damienc91" target="_blank" rel="noopener">☕ Soutenir</a></h1><p id="moto"></p></header>
       <div class="actions-menu">
+        <button id="menu-retour" type="button" hidden>‹ Menu principal</button>
         <button id="rouler" class="principal">Rouler</button>
         <button id="epreuve-recommencer" type="button" hidden>Recommencer l'épreuve</button>
         <button id="epreuve-quitter" type="button" hidden>Quitter l'épreuve</button>
@@ -246,25 +247,30 @@
         <button id="plein-menu" type="button">Plein écran</button>
         <button id="plein-paysage" type="button" hidden>Plein écran paysage</button>
       </div>
+      <div id="menu-accueil">
+        <div id="entrees-menu" class="entrees-menu"></div>
+        <div id="vehicules" class="choix"></div>
+        <dl id="bilan-court" class="bilan-partie" aria-label="Partie en cours" hidden></dl>
+      </div>
       <nav id="onglets" class="onglets" role="tablist" aria-label="Rubriques du menu"></nav>
       <div class="colonnes" id="onglet-jouer" role="tabpanel">
         <div>
-          <h2>Mode de jeu</h2><div id="modes" class="choix"></div><p id="mode-info" class="info-discret"></p>
+          <p id="mode-info" class="info-discret"></p>
           <dl id="bilan-partie" class="bilan-partie" aria-label="Partie en cours" hidden></dl>
           <button id="ouvrir-temps" type="button">Meilleurs temps sur circuit</button>
-          <button id="ouvrir-multi" type="button"><span>Multijoueur</span> <span class="badge-beta">Bêta</span></button>
         </div>
         <div>
-          <h2>Véhicule</h2><div id="vehicules" class="choix"></div>
+          <h2>Véhicule</h2>
           <p id="fiche-vehicule" class="fiche-vehicule"></p>
         </div>
       </div>
       <div class="colonnes" id="onglet-monde" role="tabpanel" hidden>
         <div>
           <h2>Carte</h2><div id="cartes" class="choix"></div>
-          <p id="carte-info" class="info-discret"></p>
+          <details class="plus"><summary>Partir d'un autre endroit</summary>
           <h2>Partir de</h2><div id="departs" class="choix departs-liste"></div>
-          <div id="bloc-exploration" hidden></div>
+          <p id="carte-info" class="info-discret"></p></details>
+          <details class="plus"><summary>Explorer un lieu réel (bêta)</summary><div id="bloc-exploration" hidden></div></details>
         </div>
         <div>
           <div id="bloc-karts" hidden><h2>Autres karts</h2><div id="karts-nombre" class="choix"></div>
@@ -275,23 +281,27 @@
           <div id="bloc-circulation"><h2>Circulation</h2><div id="circulation" class="choix"></div>
           <p id="circulation-note" class="info-discret" hidden>En qualité Fluide, la circulation s'arrête à « Normale » pour soulager l'appareil.</p>
           <p class="info-discret">Dans le monde ouvert, elle varie avec l'heure : pointes vers 8 h et 17 h 30, routes presque vides la nuit.</p>
-          <h2>Conducteurs</h2><div id="conduites" class="choix"></div><p id="conduite-info" class="info-discret"></p></div>
-          <div id="bloc-pilotes" hidden><h2>Pilotes sur circuit</h2><div id="pilotes-densite" class="choix"></div>
-          <h2>Conduite des pilotes</h2><div id="pilotes-conduite" class="choix"></div><p id="pilotes-info" class="info-discret"></p></div>
+<details class="plus"><summary>Caractère des conducteurs</summary><h2>Conducteurs</h2><div id="conduites" class="choix"></div><p id="conduite-info" class="info-discret"></p></details></div>
+          <div id="bloc-pilotes" hidden><details class="plus" id="plus-pilotes"><summary>Pilotes sur circuit</summary><h2>Pilotes sur circuit</h2><div id="pilotes-densite" class="choix"></div>
+          <h2>Conduite des pilotes</h2><div id="pilotes-conduite" class="choix"></div><p id="pilotes-info" class="info-discret"></p></details></div>
+          <details class="plus"><summary>Heure et météo</summary>
           <h2>Heure</h2><div id="heures" class="choix"></div>
           <div id="bloc-cycle" hidden><p id="cycle-info" class="info-discret"></p><div id="durees-cycle" class="choix"></div></div>
           <h2>Route</h2><div id="route" class="choix"></div>
           <label id="pluie-reglage" class="curseur" hidden><span>Probabilité de pluie</span><input id="pluie-part" type="range" min="0" max="100" step="5" /><output id="pluie-val"></output></label>
+          </details>
         </div>
       </div>
       <div class="colonnes" id="onglet-conduite" role="tabpanel" hidden>
         <div>
           <div id="bloc-niveau"><h2>Niveau d'aide</h2><div id="niveaux" class="choix"></div><p id="niveau"></p>
           <h2>Boîte de vitesses</h2><div id="boites" class="choix"></div></div>
+          <details class="plus"><summary>Carburant, usure et entretien</summary>
           <div id="bloc-usure"><h2>Carburant</h2><div id="carburant" class="choix"></div>
           <h2>Kilométrage, usure et entretien</h2><div id="usures" class="choix"></div><p id="usure-info" class="info-discret"></p></div>
+          </details>
         </div>
-        <div><div id="bloc-aides"><h2>Aides</h2><div id="aides"></div></div></div>
+        <div><details class="plus"><summary>Régler chaque aide</summary><div id="bloc-aides"><h2>Aides</h2><div id="aides"></div></div></details></div>
       </div>
       <div class="colonnes" id="onglet-partie" role="tabpanel" hidden>
         <button id="nouvelle-partie" type="button" class="principal-petit">Nouvelle partie…</button>
@@ -300,11 +310,13 @@
           <div id="argent" class="choix"></div>
           <p id="argent-info" class="info-discret"></p>
           <div id="perso" class="perso" hidden></div>
+          <details class="plus"><summary>Assurance, police et radars</summary>
           <div id="bloc-assurance"><h2>Assurance</h2><div id="assurances" class="choix"></div><p id="assurance-info" class="info-discret"></p><p id="assurance-tarif" class="info-discret"></p>
           <p class="info-discret">La cotisation se paie toutes les 30 minutes de conduite. Une journée sans accident la baisse de 5 %, chaque accident pris en charge la monte de 25 %. Avec trop de malus, plus aucun assureur ne vous accepte.</p></div>
           <div id="bloc-boitier"><h2>Boîtier d'alerte</h2><div id="boitier" class="choix"></div><p class="info-discret">Il prévient des zones de danger, où un contrôle est possible, et des véhicules accidentés. L'abonnement se paie avec l'assurance et s'arrête quand vous voulez.</p></div>
           <div id="bloc-police"><h2>Police et radars</h2><div id="police" class="choix"></div><label id="radars-reglage" class="curseur" hidden><span>Radars</span><input id="radars-part" type="range" min="0" max="4" step="1" /><output id="radars-val"></output></label><label id="controles-reglage" class="curseur" hidden><span>Contrôles de police</span><input id="controles-part" type="range" min="0" max="4" step="1" /><output id="controles-val"></output></label><p class="info-discret">À activer ou couper à tout moment. Radars fixes : annoncés par un panneau, flash et amende. Voitures-radars : des voitures ordinaires qui mesurent en roulant, sans flash. Police : contrôle au bord de la route, jusqu'à la confiscation du véhicule.</p>
           <div id="bloc-permis"><p id="permis-info"></p><div id="permis-stage" class="choix"></div><p id="stage-info" class="info-discret"></p></div></div>
+          </details>
         </div>
         <div>
           <h2>Sauvegarde</h2>
@@ -328,16 +340,20 @@
             <div id="graphismes"></div>
             <h3>Ombres</h3><div id="ombres" class="choix"></div><div id="image-origine" class="choix"></div>
           </details>
+          <details class="plus"><summary>Rétroviseurs et enseigne des garages</summary>
           <h2>Rétroviseurs</h2><div id="retros" class="choix"></div><p id="retros-cout" class="info-discret">Le décor est dessiné une seconde fois : le jeu peut ralentir, surtout en ville. Si ça saccade, baissez les images par seconde ou coupez-les.</p><p id="retros-note" class="info-discret" hidden>Indisponibles en qualité Fluide.</p>
-          <details id="retros-reglages" class="reglages-image" hidden><summary>Régler les rétroviseurs</summary><div id="retros-curseurs"></div><h3>Montrer aussi</h3><div id="retros-contenu" class="choix"></div><div id="retros-origine" class="choix"></div></details>
+          <div id="retros-reglages" hidden><div id="retros-curseurs"></div><h3>Montrer aussi</h3><div id="retros-contenu" class="choix"></div><div id="retros-origine" class="choix"></div></div>
           <h2>Charte garage</h2><div id="charte" class="choix"></div><p class="info-discret">Enseigne du premier réseau de garages et de ses fourgons.</p>
+          </details>
         </div>
         <div>
+          <h2>Son</h2><div id="volume"></div>
+          <h2>Langue</h2><div id="langues" class="choix"></div>
+          <details class="plus"><summary>Vues et mini-carte</summary>
           <h2>Vue au doigt ou à la souris</h2><div id="verrou-vue" class="choix"></div>
           <h2>Vue intérieure et casque</h2><div id="tete" class="choix"></div>
           <h2>Mini-carte</h2><div id="mini-carte" class="choix"></div>
-          <h2>Son</h2><div id="volume"></div>
-          <h2>Langue</h2><div id="langues" class="choix"></div>
+          </details>
         </div>
       </div>
       <div id="onglet-aide" role="tabpanel" hidden><details id="diagnostic" class="aide-rubrique diagnostic">
@@ -355,11 +371,13 @@
           <div id="mobile-jauge-tilt" class="tilt-preview" hidden><span class="tilt-centre"></span><span id="tilt-curseur" class="tilt-curseur"></span></div>
           <div id="mobile-options"></div>
           <h2>Manette</h2><p id="manette"></p>
+          <details class="plus"><summary>Réponse de la manette</summary>
           <label class="curseur"><span>Sensibilité du stick</span><input id="rep-stick" type="range" min="0.5" max="1.6" step="0.1" /><output id="rep-stick-val"></output></label>
           <label class="curseur"><span>Douceur des gaz</span><input id="rep-gaz" type="range" min="0" max="2" step="0.1" /><output id="rep-gaz-val"></output></label>
           <label class="curseur"><span>Douceur du frein</span><input id="rep-frein" type="range" min="0" max="2" step="0.1" /><output id="rep-frein-val"></output></label>
           <svg id="rep-courbes" viewBox="0 0 200 104" role="img" aria-label="Courbes de réponse"></svg>
           <button id="rep-origine" type="button">Réponse conseillée</button>
+          </details>
         </div>
         <div>
           <details id="bloc-touches" open>

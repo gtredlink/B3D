@@ -137,10 +137,22 @@ const BOXER_DALLE: Part = { combine: "dalle", ecran: "integre", volant: "trois",
 /** Grandes sportives à dix cylindres : six cadrans, planche haute, levier au tunnel large, ni écran ni fioriture au début. */
 const CROTALE: Part = { combine: "cinq", ecran: "aucun", autoradio: true, volant: "trois", meplat: false, rayonVolant: 0.184, aerateurs: "ronds", levier: "manuel", decor: "noir", hautDecor: 0.035, planche: 0x1a1b1e, bas: 0x1d1e21, portes: 0x1d1e21, sellerie: 0x232427, bourrelets: 0x232427, piqure: null, banquette: false, fond: 0xe6e6e0, lueur: AMBRE };
 const KANADE: Part = { combine: "trois", ecran: "integre", volant: "aplati", meplat: true, rayonVolant: 0.180, aerateurs: "rect", levier: "selecteur", decor: "carbone", hautDecor: 0.030, planche: 0x17181b, bas: 0x1b1c1f, portes: 0x1b1c1f, sellerie: ROUGE, bourrelets: 0x1d1e21, piqure: 0xd9dadc, banquette: false, lueur: BLANC_NUIT };
+/** Estuaire II : petit volant aplati sous les compteurs et écran au centre ; la sportive a des baquets et des piqûres rouges. */
+const ESTU2: Part = { combine: "deux", ecran: "integre", aerateurs: "rect", decor: "noir", hautDecor: 0.022, rayonVolant: 0.166, volant: "aplati", sellerie: GRIS, bourrelets: NOIR, piqure: 0xb9c0c8, lueur: BLANC_NUIT };
+const ESTU2_GT: Part = { ...ESTU2, decor: "alu", sellerie: ANTHRACITE, piqure: 0xd0d4da };
+const ESTU2_SPORT: Part = { ...ESTU2, decor: "carbone", sellerie: ANTHRACITE, bourrelets: 0x8c1218, piqure: 0xd0202a, lisere: 0xd0202a, couronne: 0xd0202a };
+/** Estuaire III : combiné numérique, grand écran et levier réduit à un curseur. */
+const ESTU3: Part = { combine: "dalle", ecran: "tablette", largeEcran: 1.1, aerateurs: "fente", decor: "noir", hautDecor: 0.028, rayonVolant: 0.163, volant: "aplati", levier: "selecteur", sellerie: GRIS, bourrelets: NOIR, piqure: 0x9fc23a, lueur: BLANC_NUIT };
+const ARCEAU: Part = { combine: "deux", ecran: "integre", aerateurs: "ronds", decor: "alu", hautDecor: 0.026, rayonVolant: 0.176, volant: "trois", sellerie: NOIR, bourrelets: ANTHRACITE, piqure: 0xb9c0c8, tetesAr: false, lueur: BLANC_NUIT };
 const MODELES: Record<string, Part> = {
   crotale1: { ...CROTALE, sellerie: 0x8d8f92, bourrelets: 0x232427 }, crotale2: { ...CROTALE, fond: 0xd9d9d4, bourrelets: 0x3a3c41 }, crotale3: { ...CROTALE, fond: 0x101216, volant: "trois", piqure: 0x8b8d8f }, crotale4: { ...CROTALE, fond: 0xd9d9d4, decor: "alu" }, crotale4_piste: { ...CROTALE, fond: 0xd9d9d4, decor: "carbone", piqure: ROUGE, repere: 0xb5121b },
   crotale5: { ...CROTALE, combine: "dalle", ecran: "horizontal", autoradio: false, decor: "carbone", sellerie: 0x6e1a1e, piqure: 0xc4121a, levier: "manuel" }, crotale5_piste: { ...CROTALE, combine: "dalle", ecran: "horizontal", autoradio: false, decor: "carbone", piqure: 0xe6c21a, repere: 0xe6c21a, lueur: BLANC_NUIT },
   kanade: KANADE, kanade_piste: { ...KANADE, sellerie: 0x232427, piqure: 0xe8691c, repere: 0xe8691c },
+  estu2_12: { ...ESTU2, levier: "manuel" }, estu2_12a: { ...ESTU2, levier: "selecteur" }, estu2_15d: { ...ESTU2, levier: "selecteur" }, estu2_sw: { ...ESTU2, levier: "selecteur" },
+  estu2_thp: { ...ESTU2_GT, levier: "manuel" }, estu2_gtd: { ...ESTU2_GT, levier: "selecteur" },
+  estu2_s250: { ...ESTU2_SPORT, levier: "manuel" }, estu2_s270: { ...ESTU2_SPORT, levier: "manuel" }, estu2_s263: { ...ESTU2_SPORT, levier: "manuel" },
+  estu3_12: ESTU3, estu3_15d: ESTU3, estu3_sw: ESTU3, estu3_hr180: ESTU3, estu3_hr225: ESTU3, estu3_elec: ESTU3,
+  arceau_200: { ...ARCEAU, levier: "manuel" }, arceau_r: { ...ARCEAU, levier: "manuel", piqure: 0xd0202a, couronne: 0xd0202a },
   // Citadines
   puce: { ecran: "aucun", decor: "caisse", hautDecor: 0.055, planche: 0x3a3630, bas: SABLE, portes: SABLE, sellerie: SABLE, bourrelets: BEIGE, volant: "deux", lueur: AMBRE },
   citadine: { ecran: "integre", meplat: true, hautDecor: 0.065, piqure: 0xb5121b, sellerie: GRIS, bourrelets: NOIR, lueur: BLANC_NUIT },

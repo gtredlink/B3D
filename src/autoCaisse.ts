@@ -223,6 +223,8 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
       // Bandes blanches de capot, classiques sur les Mini Cooper.
       so.inter([(k) => c.zAv + 0.10 - v()[k + 7], (k) => v()[k + 7] - (c.zBaie - 0.015), (k) => 0.10 - v()[k], (k) => v()[k] - 0.24], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.c[k] = o.bandes!; });
     }
+    // Sportive en deux teintes : tout ce qui est en arrière d'une coupe oblique, de la porte arrière au pavillon, prend la seconde.
+    else if (/^estu2_s/.test(m.id)) so.inter([(k) => c.zEssAr - 0.62 + 0.28 * v()[k + 1] - v()[k + 2]], (k) => so.m[k] === M.PEINTURE, 0, (k) => { so.c[k] = o.bandes!; });
     else if (m.id === "libellule") so.inter([(k) => c.zHaut - 0.03 - v()[k + 7], (k) => v()[k + 7] - (c.zFin + 0.04)], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.m[k] = M.LAQUE; so.c[k] = o.bandes!; });
     else so.inter([(k) => 0.11 - v()[k], (k) => v()[k] - 0.27], (k) => dessus(k) && so.m[k] === M.PEINTURE, 0, (k) => { so.c[k] = o.bandes!; });
   }

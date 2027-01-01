@@ -67,7 +67,7 @@ export const GRACE = 60;
 const CHARGEURS: Record<string, readonly [continu: number, alternatif: number, minutes: number]> = {
   electrique: [250, 11, 27], arc_perf: [250, 11, 27], eclair_y: [250, 11, 27], eclair_sr: [170, 11, 25], plaid: [250, 11, 30.6], foudre_x: [250, 11, 31], monolithe: [325, 11, 33], eclair_roadster: [0, 13, 0], eclair_r2: [250, 11, 31],
   embrun: [165, 11, 30], dorade: [85, 11, 32], otarie: [150, 11, 36], comete: [154, 6.6, 25], iris: [263, 11, 18], esker: [135, 11, 33],
-  braise: [100, 11, 32], libellule: [66, 11, 40], tarn7_elec: [40, 7.2, 36], taxi_elec: [175, 11, 28.2], emissaire_elec: [100, 11, 35], nevada: [500, 22, 17], shizuku_r: [0, 3.5, 0], farallon_hr: [0, 3.6, 0],
+  braise: [100, 11, 32], libellule: [66, 11, 40], tarn7_elec: [40, 7.2, 36], taxi_elec: [175, 11, 28.2], emissaire_elec: [100, 11, 35], nevada: [500, 22, 17], shizuku_r: [0, 3.5, 0], farallon_hr: [0, 3.6, 0], estu3_hr180: [0, 3.7, 0], estu3_hr225: [0, 3.7, 0], estu3_elec: [100, 11, 31],
   clairiere: [150, 11, 37], grelot: [50, 6.6, 30], genette: [100, 7.4, 31], lucane: [100, 7.4, 28], mugur: [40, 6.6, 30], tison: [100, 11, 32],
 };
 const CHARGEURS_MOTOS: typeof CHARGEURS = { electrique: [0, 6, 0], etincelle: [0, 1.3, 0], energica: [24, 3, 40],

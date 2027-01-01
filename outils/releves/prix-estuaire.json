@@ -1,0 +1,240 @@
+{
+ "estu2_12": {
+  "modele": "estu2_12",
+  "debut": 2014,
+  "fin": 2018,
+  "neuf": null,
+  "occasion": {
+   "bas": 5500,
+   "moyen": 8500,
+   "haut": 11500,
+   "kmBas": 170000,
+   "kmHaut": 60000
+  },
+  "sur": "voisin"
+ },
+ "estu2_12a": {
+  "modele": "estu2_12a",
+  "debut": 2018,
+  "fin": 2021,
+  "neuf": null,
+  "occasion": {
+   "bas": 9000,
+   "moyen": 12500,
+   "haut": 16500,
+   "kmBas": 120000,
+   "kmHaut": 40000
+  },
+  "sur": "voisin"
+ },
+ "estu2_15d": {
+  "modele": "estu2_15d",
+  "debut": 2018,
+  "fin": 2021,
+  "neuf": null,
+  "occasion": {
+   "bas": 9000,
+   "moyen": 12800,
+   "haut": 17000,
+   "kmBas": 180000,
+   "kmHaut": 60000
+  },
+  "sur": "voisin"
+ },
+ "estu2_sw": {
+  "modele": "estu2_sw",
+  "debut": 2018,
+  "fin": 2021,
+  "neuf": null,
+  "occasion": {
+   "bas": 9200,
+   "moyen": 13200,
+   "haut": 17500,
+   "kmBas": 180000,
+   "kmHaut": 60000
+  },
+  "sur": "voisin"
+ },
+ "estu2_thp": {
+  "modele": "estu2_thp",
+  "debut": 2014,
+  "fin": 2018,
+  "neuf": null,
+  "occasion": {
+   "bas": 9000,
+   "moyen": 12500,
+   "haut": 16500,
+   "kmBas": 160000,
+   "kmHaut": 60000
+  },
+  "sur": "voisin"
+ },
+ "estu2_gtd": {
+  "modele": "estu2_gtd",
+  "debut": 2015,
+  "fin": 2020,
+  "neuf": null,
+  "occasion": {
+   "bas": 9500,
+   "moyen": 13000,
+   "haut": 17500,
+   "kmBas": 190000,
+   "kmHaut": 70000
+  },
+  "sur": "voisin"
+ },
+ "estu2_s250": {
+  "modele": "estu2_s250",
+  "debut": 2015,
+  "fin": 2017,
+  "neuf": null,
+  "occasion": {
+   "bas": 12000,
+   "moyen": 15000,
+   "haut": 18500,
+   "kmBas": 150000,
+   "kmHaut": 60000
+  },
+  "sur": "voisin"
+ },
+ "estu2_s270": {
+  "modele": "estu2_s270",
+  "debut": 2015,
+  "fin": 2018,
+  "neuf": null,
+  "occasion": {
+   "bas": 14500,
+   "moyen": 18500,
+   "haut": 23000,
+   "kmBas": 130000,
+   "kmHaut": 40000
+  },
+  "sur": "voisin"
+ },
+ "estu2_s263": {
+  "modele": "estu2_s263",
+  "debut": 2018,
+  "fin": 2021,
+  "neuf": null,
+  "occasion": {
+   "bas": 18500,
+   "moyen": 23500,
+   "haut": 28000,
+   "kmBas": 100000,
+   "kmHaut": 30000
+  },
+  "sur": "voisin"
+ },
+ "estu3_12": {
+  "modele": "estu3_12",
+  "debut": 2021,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 15000,
+   "moyen": 19500,
+   "haut": 24000,
+   "kmBas": 90000,
+   "kmHaut": 20000
+  },
+  "sur": "voisin"
+ },
+ "estu3_15d": {
+  "modele": "estu3_15d",
+  "debut": 2021,
+  "fin": null,
+  "neuf": 38570,
+  "occasion": {
+   "bas": 16500,
+   "moyen": 21500,
+   "haut": 27000,
+   "kmBas": 130000,
+   "kmHaut": 30000
+  },
+  "sur": "voisin"
+ },
+ "estu3_sw": {
+  "modele": "estu3_sw",
+  "debut": 2022,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 15500,
+   "moyen": 20000,
+   "haut": 25000,
+   "kmBas": 100000,
+   "kmHaut": 25000
+  },
+  "sur": "voisin"
+ },
+ "estu3_hr180": {
+  "modele": "estu3_hr180",
+  "debut": 2022,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 18000,
+   "moyen": 23500,
+   "haut": 29000,
+   "kmBas": 90000,
+   "kmHaut": 20000
+  },
+  "sur": "voisin"
+ },
+ "estu3_hr225": {
+  "modele": "estu3_hr225",
+  "debut": 2021,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 20000,
+   "moyen": 26000,
+   "haut": 32000,
+   "kmBas": 90000,
+   "kmHaut": 20000
+  },
+  "sur": "voisin"
+ },
+ "estu3_elec": {
+  "modele": "estu3_elec",
+  "debut": 2023,
+  "fin": 2025,
+  "neuf": null,
+  "occasion": {
+   "bas": 18500,
+   "moyen": 23500,
+   "haut": 29000,
+   "kmBas": 60000,
+   "kmHaut": 10000
+  },
+  "sur": "voisin"
+ },
+ "arceau_200": {
+  "modele": "arceau_200",
+  "debut": 2010,
+  "fin": 2015,
+  "neuf": null,
+  "occasion": {
+   "bas": 7500,
+   "moyen": 11000,
+   "haut": 15000,
+   "kmBas": 160000,
+   "kmHaut": 60000
+  },
+  "sur": "voisin"
+ },
+ "arceau_r": {
+  "modele": "arceau_r",
+  "debut": 2014,
+  "fin": 2015,
+  "neuf": null,
+  "occasion": {
+   "bas": 18000,
+   "moyen": 23000,
+   "haut": 29000,
+   "kmBas": 110000,
+   "kmHaut": 30000
+  },
+  "sur": "voisin"
+ }
+}
