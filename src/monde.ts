@@ -640,11 +640,13 @@ function grains() {
   };
   return m;
 }
-const GOMME = new THREE.Color(0x17181d);
+const GOMME = new THREE.Color(0x17181d), EFFACEE = new THREE.Matrix4().makeScale(0, 0, 0);
+/** Une trace de pneu reste cinq minutes au plus, s. */
+export const VIE_TRACE = 300;
 
 /** Traces de gomme et de terre, fumée, poussière, mottes. */
 export class Effets {
-  private traces: THREE.InstancedMesh; private iT = 0;
+  private traces: THREE.InstancedMesh; private iT = 0; private neT = new Float32Array(1400).fill(-1); private vieux = 0; private horloge = 0;
   private points: THREE.Points; private vie: Float32Array; private vit: Float32Array; private iP = 0;
   private N = 420; private derniers: P3[] = [];
   /** Mottes de terre et éclaboussures de boue : grains pleins qui retombent. */
@@ -665,10 +667,11 @@ export class Effets {
   trace(x: number, y: number, z: number, cap: number, roue: number, couleur = GOMME) {
     const p = this.derniers[roue]; if (p && Math.hypot(p[0] - x, p[2] - z) < 0.3) return; this.derniers[roue] = [x, y, z];
     this.traces.setMatrixAt(this.iT, place([x, y + 0.05, z], [0, -cap, 0])); this.traces.setColorAt(this.iT, couleur); this.traces.instanceColor!.needsUpdate = true;
-    this.iT = (this.iT + 1) % 1400; this.traces.count = Math.max(this.traces.count, this.iT); this.traces.instanceMatrix.needsUpdate = true;
+    this.neT[this.iT] = this.horloge; if (this.vieux === (this.iT + 1) % 1400) { this.traces.setMatrixAt(this.vieux, EFFACEE); this.vieux = (this.vieux + 1) % 1400; }
+    this.iT = (this.iT + 1) % 1400; this.traces.count = this.iT ? Math.max(this.traces.count, this.iT) : 1400; this.traces.instanceMatrix.needsUpdate = true;
   }
   vider() {
-    this.iT = 0;
+    this.iT = this.vieux = 0; this.neT.fill(-1);
     this.traces.count = 0;
     this.derniers = [];
     this.vie.fill(0); this.vieM.fill(0); (this.mottes.geometry.getAttribute("position").array as Float32Array).fill(-999); this.mottes.geometry.getAttribute("position").needsUpdate = true;
@@ -696,7 +699,9 @@ export class Effets {
     if (actif) p.needsUpdate = true;
   }
   avancer(dt: number, sol: (x: number, z: number) => number) {
-    this.retomber(dt, sol);
+    this.retomber(dt, sol); this.horloge += dt;
+    // Les traces s'effacent dans l'ordre où elles ont été laissées.
+    while (this.vieux !== this.iT && this.horloge - this.neT[this.vieux] > VIE_TRACE) { this.traces.setMatrixAt(this.vieux, EFFACEE); this.traces.instanceMatrix.needsUpdate = true; this.vieux = (this.vieux + 1) % 1400; }
     const p = this.points.geometry.getAttribute("position");
     for (let i = 0; i < this.N; i++) if (this.vie[i] > 0) {
       this.vie[i] -= dt;

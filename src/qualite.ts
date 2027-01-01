@@ -87,22 +87,26 @@ const PLANCHER = 0.4;
 /** Pixels calculés par point d'écran. Automatique : selon la qualité, moins la part cédée pour tenir la cadence ; sinon exactement le choix du joueur. */
 export const ratioRendu = (ecran: number, q: Qualite, part: number, resolution: number) => (resolution > 0 ? ecran * resolution : Math.max(PLANCHER * ecran, Math.min(Math.max(ecran, MOYENS[q].sur), Math.max(MOYENS[q].finesse, MOYENS[q].partEcran * ecran)) * part));
 
-const CRANS = ["fluide", "moyen", "hd"] as const;
+const CRANS = ["fluide", "moyen", "hd", "ultra"] as const;
+/** Jeu installé sur ordinateur (fenêtre de `bureau/`) : toujours en plein écran, et image au plus beau tant que la machine suit. */
+/** Le jeu s'est arrêté brusquement en réglage automatique : un cran de moins la fois suivante, sinon il retomberait dans le même arrêt. */
+export const apresArret = (q: Qualite): Qualite => CRANS[Math.max(0, CRANS.indexOf(q as "hd") - 1)];
+export const surBureau = typeof location !== "undefined" && location.protocol === "b3d:";
 /**
  * Réglage automatique : après quelques secondes de route, essaie un cran de plus si tout est fluide, ou descend si l'appareil peine.
  * Un cran raté n'est plus retenté sur cet appareil. Un cran de moins qui n'accélère rien (écran bridé, économie d'énergie) est rendu.
- * Ultra reste un choix du joueur.
+ * Ultra n'est essayé d'office que par le jeu installé ; sur le site, c'est un choix du joueur.
  */
 export class QualiteAuto {
   /** Cran le plus haut à essayer. */
   plafond: Qualite;
   private attente = 6; private duree = 0; private temps: number[] = []; private lentes = 0; private vives = 0; private essais = 0;
   private avant: { cran: Qualite; t: number; monte: boolean } | null = null; private fige = false;
-  constructor(plafond: Qualite = "hd") { this.plafond = CRANS.includes(plafond as "hd") ? plafond : "hd"; }
+  constructor(plafond: Qualite = "hd") { this.plafond = CRANS.includes(plafond) ? plafond : "hd"; }
 
   /** Durée d'une image roulée (s), qualité en place, part de finesse déjà gardée. Rend la qualité à prendre, ou null. */
   pas(dt: number, q: Qualite, facteur: number): Qualite | null {
-    if (!(dt > 0) || dt > 0.25) return null;
+    if (!(dt > 0) || dt > 1.5) return null; // au-delà, la page dormait ; en deçà, même très lente, l'image compte
     if (this.attente > 0) { this.attente -= dt; return null; }
     this.temps.push(dt); if ((this.duree += dt) < 2) return null;
     const l = this.temps.sort((a, b) => a - b), t = l[Math.floor(l.length * 0.6)], n = CRANS.indexOf(q as "hd"); this.temps = []; this.duree = 0;
@@ -126,4 +130,4 @@ export class QualiteAuto {
   private changer(q: Qualite) { this.attente = 3; this.lentes = this.vives = 0; return q; }
 }
 /** Première qualité essayée : prudente au doigt et sur les petites machines. */
-export const qualiteDepart = (tactile: boolean, coeurs: number, memoire: number): Qualite => (tactile || coeurs <= 4 || memoire <= 4 ? "moyen" : "hd");
+export const qualiteDepart = (tactile: boolean, coeurs: number, memoire: number, bureau = false): Qualite => (bureau ? "ultra" : tactile || coeurs <= 4 || memoire <= 4 ? "moyen" : "hd");

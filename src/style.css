@@ -1112,3 +1112,5 @@ details.plus > summary::before { content: none !important; }
 details.plus:has(> #bloc-exploration[hidden]), details.plus:has(> #bloc-pilotes[hidden]) { display: none; }
 /* Pendant une épreuve, le véhicule est prêté : rien à choisir. */
 #menu.en-epreuve #vehicules, #menu.en-epreuve #bilan-court { display: none !important; }
+
+#dep-choix .multi-case { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; } #dep-choix .multi-case input { width: 20px; height: 20px; flex: none; }

@@ -424,10 +424,11 @@ function asseoirGraves(p: ProfilMoteur, typeSon: TypeSonMoteur, genre: "moto" | 
 function feutrer(p: ProfilMoteur): ProfilMoteur {
   // Coups adoucis et poids égalisés : c'est leur relief qui donnait un air sportif.
   return {
-    ...p, poids: p.poids.map((x) => 1 + (x - 1) * 0.5), freqDebut: p.freqDebut * 0.82, freqPot: p.freqPot * 0.85, h2: p.h2 * 0.5, h3: p.h3 * 0.22, pulseGain: p.pulseGain * 0.36,
-    ordresGain: p.ordresGain.map((g, i) => g * [1, 0.85, 0.34, 0.12][i]), harmoniqueGain: p.harmoniqueGain * 0.4,
-    grain: 0.03, admission: 0, metal: 0, souffle: p.souffle * 0.3, pop: 0,
-    bodyDb: 3, barkHz: p.barkHz * 0.7, barkDb: -6, cutoffBase: 520, cutoffMax: 860, gain: p.gain * 0.6,
+    ...p, poids: p.poids.map((x) => 1 + (x - 1) * 0.5), freqDebut: p.freqDebut * 0.82, freqPot: p.freqPot * 0.85, h2: p.h2 * 0.5, h3: p.h3 * 0.22, pulseGain: p.pulseGain * 0.42,
+    ordresGain: p.ordresGain.map((g, i) => g * [0.72, 0.6, 0.3, 0.14][i]), harmoniqueGain: p.harmoniqueGain * 0.3,
+    // Un bourdon de moteur courant, un peu mat et irrégulier : trop pur, il chantait comme une voiture de course.
+    grain: 0.14, admission: 0.05, metal: 0, souffle: p.souffle * 0.55, pop: 0,
+    bodyDb: 1.5, barkHz: p.barkHz * 0.7, barkDb: -5, cutoffBase: 620, cutoffMax: 980, gain: p.gain * 0.56,
   };
 }
 

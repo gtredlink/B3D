@@ -104,7 +104,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Harukaze Sora 125 | 125 | Mono 125 cm³ | 15 ch | 128 kg |
 | Högsund Motard 450 | Supermotard | Mono 450 cm³ | 62 ch | 118 kg |
 | Harukaze Alouette 500 | Néo-rétro | Mono 500 cm³ | 38 ch | 189 kg |
-| Domenara Astore 821 | Roadster | V-Twin 90° 821 cm³ | 109 ch | 192 kg |
+| Domenara Astore 821 | Roadster | V-Twin 90° 821 cm³ | 109 ch | 209 kg |
 | Thornbury Rambler 900 | Scrambler | Twin 900 · 270° | 65 ch | 223 kg |
 | Hawkridge Prairie 1200 | Custom | V-Twin 45° 1 200 cm³ | 68 ch | 264 kg |
 | Yukimori Triade 900 | Roadster+ | 3 cyl 900 cm³ | 119 ch | 193 kg |

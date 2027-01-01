@@ -4,7 +4,7 @@ import { tempsCourt, type JeuMulti } from "./jeu.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(n: K, t = "", c = "") => { const e = document.createElement(n); e.textContent = t; if (c) e.className = c; return e; };
 const bouton = (t: string, f: () => void, c = "") => { const b = el("button", t, c); b.type = "button"; b.onclick = f; return b; };
-export interface AccesEcran { /** Code reçu par un lien : proposé, jamais suivi sans un geste. */ invite?: string; circuits: { id: string; nom: string }[]; circuit: string; circulations: { id: string; nom: string }[]; circulation: string; /** Véhicule avec lequel on entrera. */ vehicule: string; choisirVehicule(): void; nom(): string; nommer(n: string): void; creer(circuit: string, circulation: string): void; rejoindre(code: string): void; quitter(): void; dire(t: string, s?: number): void }
+export interface AccesEcran { /** Code reçu par un lien : proposé, jamais suivi sans un geste. */ invite?: string; circuits: { id: string; nom: string }[]; circuit: string; circulations: { id: string; nom: string }[]; circulation: string; /** Véhicule avec lequel on entrera. */ vehicule: string; choisirVehicule(): void; nom(): string; nommer(n: string): void; creer(circuit: string, circulation: string, memeGomme: boolean): void; rejoindre(code: string): void; quitter(): void; dire(t: string, s?: number): void }
 
 const lien = (code: string) => { const u = new URL(location.href); u.search = ""; u.hash = `multi=${code}`; return u.href; };
 /** Code donné par un lien d'invitation, retiré de l'adresse une fois lu. */
@@ -29,7 +29,8 @@ export function fenetreMulti(m: JeuMulti, a: AccesEcran): HTMLElement[] {
     const panne = m.panne ? [el("p", m.panne, "multi-panne")] : [], champ = (t: string, e: HTMLElement) => { const l = el("label", t, "multi-nom"); l.append(e); return l; };
     // Invité par un lien : un nom, un bouton. Le véhicule se change aussi une fois en piste.
     if (a.invite) return [...panne, el("p", "Vous êtes invité à rouler sur circuit avec d'autres joueurs. Tout est prêt : donnez votre nom et rejoignez-les. Véhicule, temps et réglages se changent en piste, par le bouton Session."), tete, auto, bouton("Rejoindre la partie", aller, "principal"), avis];
-    const g = el("div", "", "multi-choix"), un = el("div"), deux = el("div"); un.append(el("h3", "Créer une partie"), champ("Circuit", choix), champ("Circulation", trafic), bouton("Créer", () => { a.nommer(nom.value); a.creer(choix.value, trafic.value); }, "principal")); deux.append(el("h3", "Rejoindre une partie"), champ("Code de la partie", code), bouton("Rejoindre", aller, "principal")); g.append(un, deux);
+    const g = el("div", "", "multi-choix"), un = el("div"), deux = el("div"); const meme = el("input"), ligne = el("label", "", "multi-case"); meme.type = "checkbox"; meme.checked = true; ligne.append(meme, el("span", "Même adhérence des pneus pour tous (Réaliste)"));
+    un.append(el("h3", "Créer une partie"), champ("Circuit", choix), champ("Circulation", trafic), ligne, bouton("Créer", () => { a.nommer(nom.value); a.creer(choix.value, trafic.value, meme.checked); }, "principal")); deux.append(el("h3", "Rejoindre une partie"), champ("Code de la partie", code), bouton("Rejoindre", aller, "principal")); g.append(un, deux);
     return [...panne, tete, auto, g, avis];
   }
   if (m.phase === "recherche") return [el("p", `Recherche de la partie ${direCode(m.code)}…`), bouton("Annuler", () => a.quitter())];

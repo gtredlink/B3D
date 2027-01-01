@@ -3199,7 +3199,7 @@ const de: Record<string, string> = {
   "Ce circuit demande une version plus récente du jeu : rechargez la page": "Diese Strecke braucht eine neuere Spielversion: Lade die Seite neu",
   "Terminez d'abord l'épreuve en cours": "Beende zuerst die laufende Prüfung",
   "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.": "Jeder fährt auf seinem Gerät: Bricht die Verbindung ab, fährst du weiter und dein Platz bleibt eine Minute frei. Durchscheinende Spieler pausieren oder sind getrennt.",
-  "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision.": "Die Spieler verbinden sich direkt: Jeder kann die IP-Adresse der anderen sehen. Dasselbe WLAN ist am genauesten.",
+  "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision. L'hôte peut exclure un joueur.": "Die Spieler verbinden sich direkt: Jeder kann die IP-Adresse der anderen sehen. Dasselbe WLAN ist am genauesten. Der Gastgeber kann Spieler ausschließen.",
   // Gendarmerie, sur autoroute
   "Gendarmerie : arrêtez-vous sur le côté. En cas de fuite, aucune assurance ne paiera les dégâts": "Gendarmerie: rechts ranfahren und anhalten. Bei Flucht zahlt keine Versicherung die Schäden",
   "Gendarmerie : rangez-vous sur le côté et arrêtez-vous": "Gendarmerie: rechts ranfahren und anhalten",
@@ -3353,5 +3353,17 @@ const de: Record<string, string> = {
   "Tour : {0}, à régler par courrier": "Runde: {0}, per Post zu zahlen",
   "Un tour de circuit": "Eine Runde auf der Strecke",
   "20,8 km, relief et forêt, chaque tour se paie": "20,8 km, Berge und Wald, jede Runde kostet",
+  "Même adhérence des pneus pour tous (Réaliste)": "Gleiche Reifenhaftung für alle (Realistisch)",
+  "{0} % pour tous": "{0} % für alle",
+  "Libre, chacun la sienne": "Frei, jeder seine eigene",
+  "{0}, commune à la partie": "{0}, gemeinsam in dieser Partie",
+  "★ Vous êtes l'hôte : circuit, circulation, heure, météo et adhérence valent pour tous.": "★ Sie sind der Gastgeber: Strecke, Verkehr, Uhrzeit, Wetter und Haftung gelten für alle.",
+  "★ L'hôte choisit le circuit, la circulation, l'heure, la météo et l'adhérence.": "★ Der Gastgeber wählt Strecke, Verkehr, Uhrzeit, Wetter und Haftung.",
+  "Sur circuit, le bouton Session ouvre un menu en roulant : véhicule, stands, joueurs (et les rejoindre), noms, temps et code. L'hôte y règle circulation, météo et adhérence commune.": "Auf der Strecke öffnet der Knopf Sitzung ein Menü während der Fahrt: Fahrzeug, Box, Spieler (und hinfahren), Namen, Zeiten und Code. Der Gastgeber regelt Verkehr, Wetter und Haftung.",
+  "Musique du menu": "Menümusik",
+  "aucune": "keine",
+  "Quitter le jeu": "Spiel beenden",
+  "Confirmer : quitter le jeu": "Bestätigen: Spiel beenden",
+  "L'huile répandue par un accident fait glisser, cinq minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "Öl von einem Unfall ist rutschig, höchstens fünf Minuten lang. Ein nur gestreifter Motorradfahrer wankt; ab 13 km/h Aufprall stürzt er.",
 };
 export default de;

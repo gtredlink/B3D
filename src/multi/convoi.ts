@@ -4,7 +4,7 @@
  * Si l'hôte se tait, chacun reprend le calcul là où il en était : personne ne voit la circulation s'arrêter, et le nouvel hôte la tient déjà.
  */
 import { heurter, type Corps } from "../physique/collisions.ts";
-import { NB_TEINTES, TYPES, type Usager } from "../trafic.ts";
+import { NB_TEINTES, tientDebout, TYPES, type Usager } from "../trafic.ts";
 import { VehiculeDistant } from "./distant.ts";
 import type { EtatVehicule } from "./etat.ts";
 import type { Mobile } from "./partie.ts";
@@ -99,8 +99,8 @@ export class ConvoiPartage {
   /** Un joueur a heurté un pilote : l'hôte refait le choc avec les vitesses décrites et en garde l'effet. */
   encaisser(q: ChocPilote, autre: Pick<Corps, "m" | "I" | "dl" | "dL" | "coin">, t: number): boolean {
     const o = this.c && !this.c.miroir ? this.c.usagers[q.k] : undefined; if (!o || Math.hypot(o.x - q.moi.x, o.z - q.moi.z) > 12 + Math.hypot(o.vx, o.vz) * 0.5) return false;
-    const moi: Corps = { m: o.m, I: o.I, dl: o.dl, dL: o.dL, ...q.moi }, lui: Corps = { ...autre, ...q.lui }; heurter(moi, lui, { px: q.px, pz: q.pz, nx: q.nx, nz: q.nz, prof: 0 });
-    const dvx = moi.vx - q.moi.vx, dvz = moi.vz - q.moi.vz, r = borne((t - q.t) / 1000, 0, 0.4); this.c!.liberer(o); o.vx += dvx; o.vz += dvz; o.w += moi.w - q.moi.w; o.x += dvx * r; o.z += dvz * r; this.recus[q.k] = ((this.recus[q.k] ?? 0) + 1) & 255; return true;
+    const moi: Corps = { m: o.m, I: o.I, dl: o.dl, dL: o.dL, ...q.moi }, lui: Corps = { ...autre, ...q.lui }; const vn = heurter(moi, lui, { px: q.px, pz: q.pz, nx: q.nx, nz: q.nz, prof: 0 });
+    const dvx = moi.vx - q.moi.vx, dvz = moi.vz - q.moi.vz, r = borne((t - q.t) / 1000, 0, 0.4); if (!tientDebout(o, vn)) this.c!.liberer(o); o.vx += dvx; o.vz += dvz; o.w += moi.w - q.moi.w; o.x += dvx * r; o.z += dvz * r; this.recus[q.k] = ((this.recus[q.k] ?? 0) + 1) & 255; return true;
   }
 
   // --- Chez les autres

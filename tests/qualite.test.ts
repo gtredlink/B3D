@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ShaderChunk } from "three";
 import { brumeRonde, fondBrume } from "../src/brume.ts";
-import { accorder, circulationTenue, composer, CURSEURS_IMAGE, lireGraphismes, MOYENS, QualiteAuto, lireResolution, ratioRendu, resolutionMax } from "../src/qualite.ts";
+import { accorder, circulationTenue, composer, CURSEURS_IMAGE, qualiteDepart, lireGraphismes, MOYENS, apresArret, QualiteAuto, lireResolution, ratioRendu, resolutionMax } from "../src/qualite.ts";
 test("qualité d'image : chaque cran demande plus que le précédent, et Fluide borne la circulation", () => {
   const Q = ["fluide", "moyen", "hd", "ultra"] as const, ordre = ["aucune", "legere", "normale", "dense", "ultra"];
   for (let i = 1; i < Q.length; i++) for (const k of ["finesse", "ombre", "passants", "flaneurs", "usagers", "brume", "arbres", "usagerFin"] as const) assert.ok(MOYENS[Q[i]][k] >= MOYENS[Q[i - 1]][k], `${Q[i]} : ${k}`);
@@ -56,4 +56,16 @@ test("curseurs accordés : le décor suit ce qu'on veut voir plus loin, et ramè
 test("de Fluide à Ultra, chaque cran montre au moins autant que le précédent", () => {
   const L = (["fluide", "moyen", "hd", "ultra"] as const).map((q) => MOYENS[q]); for (const k of ["usagers", "passants", "flaneurs", "brume", "arbres", "usagerFin"] as const) for (let i = 1; i < L.length; i++) assert.ok(L[i][k] >= L[i - 1][k], `${k} : ${L.map((m) => m[k]).join(" / ")}`);
   for (let i = 1; i < L.length; i++) assert.ok(L[i].usagers - L[i - 1].usagers >= 8, "la circulation s'étoffe à chaque cran");
+});
+
+test("jeu installé : Ultra d'office, abaissé cran par cran si la machine ne suit pas ; sur le site, l'automatique s'arrête à HD", () => {
+  assert.equal(qualiteDepart(false, 4, 4, true), "ultra"); assert.notEqual(qualiteDepart(false, 16, 32), "ultra");
+  const voir = (ms: Record<string, number>, p: "ultra" | "hd", q: string) => rouler(new QualiteAuto(p), q as never, ms, 300);
+  assert.equal(voir({ fluide: 5, moyen: 7, hd: 9, ultra: 13 }, "ultra", "ultra"), "ultra"); assert.equal(voir({ fluide: 6, moyen: 9, hd: 14, ultra: 45 }, "ultra", "ultra"), "ultra>hd");
+  assert.equal(voir({ fluide: 5, moyen: 7, hd: 9, ultra: 10 }, "hd", "hd"), "hd");
+});
+
+test("réglage automatique : une machine à trois images par seconde redescend, un arrêt brutal retire un cran", () => {
+  const a = new QualiteAuto("ultra"); let q: string = "ultra"; for (let t = 0; t < 60;) { const d = q === "ultra" ? 0.35 : q === "hd" ? 0.06 : 0.02; t += d; q = a.pas(d, q as "ultra", 0.6) ?? q; }
+  assert.equal(q, "moyen"); assert.equal(apresArret("ultra"), "hd"); assert.equal(apresArret("fluide"), "fluide");
 });

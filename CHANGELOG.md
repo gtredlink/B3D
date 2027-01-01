@@ -2,6 +2,17 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.80 (1 janvier 2027)
+
+- Adhérence revue voiture par voiture : à pneus égaux, chacune tourne et freine au moins aussi bien que son modèle. Pointes et poids de plusieurs motos recalés sur des mesures.
+- Un motard effleuré vacille et se rattrape ; il ne tombe que si le choc dépasse 5 km/h, de plus en plus souvent, et toujours au-delà de 13 km/h.
+- Huile, liquide de refroidissement et essence répandus par un accident glissent tant qu'ils sont visibles, cinq minutes au plus. Les traces de pneus s'effacent elles aussi en cinq minutes.
+- Remis sur la route, vous êtes posé bien à droite et la circulation reste là : seuls les plus proches se décalent un peu. Même règle sur circuit.
+- Moteur des hybrides moins sportif à l'oreille. Plaque d'immatriculation sous le feu arrière sur huit motos ; coffre et feux du coupé Isar 343 redessinés.
+- Jeu installé (Windows, Linux, Steam Deck) : image en Ultra d'office, abaissée toute seule si la machine ne suit pas. Les boutons de plein écran disparaissent, puisqu'il y est toujours ; un bouton « Quitter le jeu » les remplace dans le menu.
+- Une petite musique calme dans le menu, à volume doux. Elle s'arrête dès que vous roulez, et se règle ou se coupe dans les Réglages, onglet Image et son (« Musique du menu »).
+- Multijoueur : même adhérence des pneus pour tous, cochée d'office à la création de la partie (niveau Réaliste). L'hôte peut choisir une autre valeur ou la laisser libre dans le menu Session ; votre réglage revient en quittant la partie. Aides, boîte et type de pneus restent à chacun.
+
 ## 0.1.79 (1 janvier 2027)
 
 - **Adhérence des pneus** : 100 % redevient la gomme réelle, calée sur les distances de freinage et les appuis en virage mesurés sur 186 voitures. Simulation pure est à 100 %, Réaliste à 120 %, Accessible à 150 %, Arcade à 170 %, et le curseur monte à 200 %. Votre niveau suit tout seul. Une voiture puissante sans aides patine de nouveau en première.

@@ -172,6 +172,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "À moto", actions: ["freinAr"], texte: [
     "Freinez avant le virage, puis penchez. Le frein arrière seul stabilise à basse vitesse.",
+    "L'huile répandue par un accident fait glisser, cinq minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.",
     "Pour reculer : à l'arrêt, relâchez le frein puis appuyez de nouveau.",
   ] },
   { titre: "Vues, phares et circulation", actions: ["camera", "recentrer", "phares"], texte: [
@@ -191,8 +192,8 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Multijoueur (bêta)", actions: [], texte: [
     "Multijoueur, à l'accueil du menu. Créez une partie, donnez son code ou le lien d'invitation. Dix joueurs au plus, et une circulation commune au choix de l'hôte.",
     "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.",
-    "Sur circuit, le bouton Session ouvre un menu en roulant : véhicule, stands, joueurs (et les rejoindre), noms, temps et code. L'hôte y règle circulation et météo, et peut exclure un joueur.",
-    "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision.",
+    "Sur circuit, le bouton Session ouvre un menu en roulant : véhicule, stands, joueurs (et les rejoindre), noms, temps et code. L'hôte y règle circulation, météo et adhérence commune.",
+    "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision. L'hôte peut exclure un joueur.",
   ] },
   { titre: "Sauvegarde", actions: [], texte: [
     "La partie s'enregistre toute seule sur cet appareil. Pour la reprendre ailleurs, enregistrez-la dans un fichier depuis l'onglet Partie.",

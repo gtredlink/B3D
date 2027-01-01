@@ -6,13 +6,15 @@ import * as THREE from "three";
 
 export type Fluide = "huile" | "refroidissement" | "essence";
 /** Couleur (neuve, puis usagée pour l'huile : chaque véhicule a la sienne), et durée d'étalement en secondes : l'huile est épaisse, l'essence court. */
-const FLUIDES: Record<Fluide, { couleur: number; use?: number; etale: number }> = {
-  huile: { couleur: 0x7d420c, use: 0x3a1c07, etale: 7 }, refroidissement: { couleur: 0x5f8f7c, etale: 3.5 }, essence: { couleur: 0x6d6350, etale: 2.5 },
+const FLUIDES: Record<Fluide, { couleur: number; use?: number; etale: number; /** Adhérence gardée par un pneu dessus. */ tenue: number }> = {
+  huile: { couleur: 0x7d420c, use: 0x3a1c07, etale: 7, tenue: 0.32 }, refroidissement: { couleur: 0x5f8f7c, etale: 3.5, tenue: 0.58 }, essence: { couleur: 0x6d6350, etale: 2.5, tenue: 0.5 },
 };
 /** Rayon final, m, pour `litres` répandus. */
 export const rayonFlaque = (litres: number) => Math.sqrt(litres / Math.PI);
-const NOMBRE = 24, VIE = 110, FIN = 12;
-interface Flaque { x: number; y: number; z: number; n: THREE.Vector3; cap: number; rayon: number; long: number; age: number; etale: number; reste: number }
+/** Une flaque reste à l'image, et glisse, cinq minutes au plus. */
+export const VIE_FLAQUE = 300;
+const NOMBRE = 24, VIE = VIE_FLAQUE, FIN = 12;
+interface Flaque { x: number; y: number; z: number; n: THREE.Vector3; cap: number; rayon: number; long: number; age: number; etale: number; reste: number; tenue: number; r: number }
 
 /** Contour irrégulier d'une nappe, rayon moyen 1. */
 function contour() {
@@ -34,15 +36,21 @@ export class Flaques {
   repandre(x: number, z: number, sol: (x: number, z: number) => number, fluide: Fluide, litres: number, cap = 0, use = 0.5) {
     const f = FLUIDES[fluide], y = sol(x, z), d = 0.5, n = new THREE.Vector3(sol(x - d, z) - sol(x + d, z), 2 * d, sol(x, z - d) - sol(x, z + d)).normalize(); if (n.y < 0.8) return; // contre un mur ou un talus raide
     const i = this.k++ % NOMBRE; if (!this.liste[i]) this.actives++;
-    this.liste[i] = { x, y: y + 0.05, z, n, cap, rayon: rayonFlaque(litres), long: 1.15 + Math.random() * 0.5, age: 0, etale: f.etale, reste: VIE };
+    this.liste[i] = { x, y: y + 0.05, z, n, cap, rayon: rayonFlaque(litres), long: 1.15 + Math.random() * 0.5, age: 0, etale: f.etale, reste: VIE, tenue: f.tenue, r: 0 };
     this.mesh.setColorAt(i, new THREE.Color(f.couleur).lerp(new THREE.Color(f.use ?? f.couleur), use)); this.mesh.instanceColor!.needsUpdate = true; this.mesh.visible = true;
+  }
+  /** Part d'adhérence gardée par une roue posée en (x, z), à l'altitude `y` (un pont ne glisse pas pour la flaque d'en dessous) : 1 hors des flaques. */
+  tenue(x: number, z: number, y?: number): number {
+    if (!this.actives) return 1; let t = 1;
+    for (const f of this.liste) { if (!f || f.tenue >= t || (y !== undefined && Math.abs(y - f.y) > 2.5)) continue; const dx = x - f.x, dz = z - f.z; if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue; const s = Math.sin(f.cap), c = Math.cos(f.cap), u = dx * s - dz * c, w = dx * c + dz * s; if ((u * u) / f.long + w * w * f.long < f.r * f.r) t = f.tenue; }
+    return t;
   }
   avancer(dt: number) {
     if (!this.actives) return; let change = false;
     this.liste.forEach((f, i) => {
       if (!f) return; const avant = f.age; f.age += dt; f.reste -= dt;
       if (avant > f.etale * 3 && f.reste > FIN) return; // étalée : plus rien à recalculer
-      const r = f.reste <= 0 ? 0 : f.rayon * (1 - 0.92 * Math.exp((-2.2 * f.age) / f.etale)) * Math.min(1, f.reste / FIN);
+      const r = f.reste <= 0 ? 0 : f.rayon * (1 - 0.92 * Math.exp((-2.2 * f.age) / f.etale)) * Math.min(1, f.reste / FIN); f.r = r;
       this.q.setFromUnitVectors(this.haut, f.n).multiply(this.q2.setFromAxisAngle(this.haut, -f.cap));
       this.mesh.setMatrixAt(i, this.m.compose(this.p.set(f.x, f.y, f.z), this.q, this.s.set(r / Math.sqrt(f.long), r ? 1 : 0, r * Math.sqrt(f.long)))); change = true;
       if (f.reste <= 0) { this.liste[i] = null; this.actives--; }

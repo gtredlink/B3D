@@ -19,6 +19,8 @@ const REPERES: Record<string, [number, number, number]> = {
   supersport600: [3.5, 262, 38.5], busard: [3.0, 295, 40.6], gt: [3.3, 245, 42], electrique: [3.8, 194, 41],
   loup1290: [2.9, 280, 39], renard390: [5.5, 168, 40], gipfel990: [3.8, 211, 42],
   nagare560: [6.5, 167, 41], milan900: [3.2, 234, 40], courlis500: [6.1, 170, 40.5], cormoran750: [3.6, 235, 42], albatros1100: [3.2, 252, 41], sterne800: [3.7, 215, 40], fulmar800: [3.7, 225, 40], tiercelet650: [3.8, 232, 39.8], luchs1200: [3.6, 218, 39.8],
+  // Mesures de presse relevées le 1er janvier 2027 ; une pointe un peu au-dessus reste admise, les compteurs et les constructeurs sont optimistes.
+  roadster: [3.8, 222, 37.8], triple: [3.4, 212, 39.1], bonneville: [5.3, 170, 38], trail: [4.8, 181, 39.3], vagabonde: [4, 193, 38.9],
 };
 
 function lancer(m: Moto, vitesse: number) {

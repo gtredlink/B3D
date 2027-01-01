@@ -48,7 +48,7 @@ const FORMES = {
 export type FormeFeu = keyof typeof FORMES;
 /** `plate` : longue et basse ; `pointue` : courte, qui s'affine et monte ; `relevee` : haute et cambrée. */
 export type Coque = "pointue" | "plate" | "relevee";
-/** Support de plaque : long sous la coque (d'origine), court, sans bras sous la selle, ou au ras du pneu, déporté par un bras. */
+/** Support de plaque : long sous la coque (d'origine), court, sans bras sous la selle, ou au ras du pneu, déporté par un bras (`roue` : seulement si le vrai modèle le porte au bras oscillant ; un support de coque vendu en accessoire prouve le contraire). */
 export type Bavette = "longue" | "courte" | "selle" | "roue";
 /** Clignotants arrière : sur le support de plaque (d'origine) ou sur les flancs de la coque. */
 export type Clignos = "plaque" | "coque";
@@ -66,10 +66,10 @@ export const ANCIENNES: ReadonlySet<string> = new Set(["mono500", "alouette350",
 export const SIGNATURES: Readonly<Record<string, Signature>> = {
   // Roadsters.
   mono125: s("triangle", 8, 4.2, "courte", { coque: "pointue" }),
-  roadster: s("fentes", 11, 4.6, "roue", { coque: "pointue", clignos: "coque" }),
+  roadster: s("fentes", 11, 4.6, "longue", { coque: "pointue", clignos: "coque" }),
   mesange_mt18: s("trapeze", 10.5, 5.2, "longue", { coque: "pointue" }),
   cuiniao675r: s("chevrons", 9, 4.6, "courte"),
-  cuiniao675n: s("y", 9, 4.6, "roue", { coque: "pointue" }),
+  cuiniao675n: s("y", 9, 4.6, "longue", { coque: "pointue" }),
   kongque450r: s("biVertical", 8.5, 4.2, "courte"),
   kongque450rl: s("barre", 8, 3.6, "longue"),
   kongque800: s("u", 10, 4.4, "longue"),
@@ -78,10 +78,10 @@ export const SIGNATURES: Readonly<Record<string, Signature>> = {
   nobushi600: s("biRect", 13, 4.4, "longue", { coque: "plate", poignees: true }),
   guepier600: s("ovale", 10.5, 4.8, "courte", { coque: "relevee", poignees: true, clignos: "coque" }),
   fauvette650: s("trapeze", 9, 4, "selle", { coque: "relevee" }),
-  bourdon: s("u", 11, 4.8, "roue", { coque: "pointue" }),
+  bourdon: s("u", 11, 4.8, "longue", { coque: "pointue" }),
   triple: s("losange", 7.5, 4.8, "roue"),
   guepard: s("biBarre", 9, 3.8, "courte"),
-  autour: s("croissant", 10, 4.4, "roue", { clignos: "coque" }),
+  autour: s("croissant", 10, 4.4, "longue", { clignos: "coque" }),
   milan900: s("z", 8, 4.6, "courte"),
   loup1290: s("chevrons", 8, 5, "longue"),
   renard390: s("crochets", 9.5, 4.4, "longue"),
@@ -96,18 +96,18 @@ export const SIGNATURES: Readonly<Record<string, Signature>> = {
   libellule_400: s("anneaux", 11, 4.6, "longue"),
   supersport600: s("t", 8, 4.2, "courte", { dz: 0.022 }),
   sportive: s("fentes", 9, 3.6, "courte"),
-  r1_cp4: s("v", 8, 3.4, "roue"),
-  panigale_v4: s("crochets", 10, 3.6, "roue"),
+  r1_cp4: s("v", 8, 3.4, "longue"),
+  panigale_v4: s("crochets", 10, 3.6, "longue"),
   daytona: s("triangle", 7, 4.4, "courte"),
   pelerin: s("y", 7.5, 4.4, "longue"),
   gypaete: s("goutte", 6.4, 4.8, "longue"),
   hobereau: s("hexa", 8.5, 4, "longue"),
   circaete: s("chevrons", 7.5, 4.6, "longue"),
   aspic: s("aile", 12, 4.4, "courte"),
-  ouragan: s("z", 8, 3.8, "roue"),
+  ouragan: s("z", 8, 3.8, "longue"),
   busard: s("trapeze", 16, 4.2, "longue", { dz: 0.025, sobre: true }),
   hayase700: s("losange", 8.5, 4.4, "courte"),
-  hayase900: s("arche", 10, 4, "roue"),
+  hayase900: s("arche", 10, 4, "longue"),
   primadonna: s("deuxRonds", 12, 4.6, "longue"),
   cormoran750: s("biRect", 15, 5, "longue"),
   albatros1100: s("biRect", 17, 4, "longue"),
@@ -116,7 +116,7 @@ export const SIGNATURES: Readonly<Record<string, Signature>> = {
   // Électriques.
   electrique: s("barre", 11, 1.6, "courte"),
   etincelle: s("goutte", 6, 4.6, "longue", { coque: "pointue" }),
-  energica: s("barre", 13, 2, "roue"),
+  energica: s("barre", 13, 2, "longue"),
   klassiker: s("rond", 6, 6, "selle"),
   vidyut: s("x", 7.5, 4.6, "roue"),
   shanfeng: s("anneau", 6, 6, "longue"),

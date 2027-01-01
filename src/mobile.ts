@@ -1,4 +1,5 @@
 /** Contrôles mobiles : accéléromètre sans gimbal lock, mode paysage/portrait et commandes tactiles. */
+import { surBureau } from "./qualite.ts";
 import { borne } from "./physique/maths.ts";
 import { lireObjet } from "./sauvegarde.ts";
 
@@ -517,7 +518,7 @@ export class ControleMobile {
     if (!besoin && this.actif && this.mode !== "tactile") void this.activerCapteurs();
   }
 
-  get pleinEcranPossible() { return typeof document !== "undefined" && Boolean(document.fullscreenEnabled || (document as unknown as { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled); }
+  get pleinEcranPossible() { return typeof document !== "undefined" && !surBureau && Boolean(document.fullscreenEnabled || (document as unknown as { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled); }
   get pleinEcran() { return Boolean(document.fullscreenElement ?? (document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement); }
   /** Bascule le plein écran, puis reverrouille l'orientation choisie (les navigateurs ne l'acceptent qu'en plein écran). */
   async basculerPleinEcran() {

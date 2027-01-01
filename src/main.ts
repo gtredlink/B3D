@@ -1,3 +1,5 @@
+import { MusiqueMenu } from "./audio/musique.ts";
+import { GOMME_COMMUNE, VerrouGomme } from "./multi/gomme.ts";
 import { actualiserPannes } from "./modeleBorne.ts";
 import { chevauche, descendre, monter, placer as placerZone, type Zone } from "./agencement.ts";
 import { AIDE, BOUTON_ECRAN } from "./aide.ts";
@@ -183,7 +185,7 @@ import { PEAGE, PONT_CHRONO, PORTIQUE_CHRONO } from "./carte/touriste.ts";
 import { creerCartePiste, LARGEUR as LARGEUR_PISTE, LONGUEUR, mettrePluie, mouille, PISTE, projeter } from "./piste.ts";
 import { pointsCircuitBoucle, pointsCircuitPiste, type PointsCircuit } from "./carte/circuit.ts";
 import { Rendu, type Qualite } from "./rendu.ts";
-import { accorder, circulationTenue, composer, CURSEURS_IMAGE, type Graphismes, lireGraphismes, lireResolution, QualiteAuto, qualiteDepart, RESOLUTION, resolutionMax, usagersUrgence, usagersVoulus } from "./qualite.ts";
+import { surBureau, apresArret, accorder, circulationTenue, composer, CURSEURS_IMAGE, type Graphismes, lireGraphismes, lireResolution, QualiteAuto, qualiteDepart, RESOLUTION, resolutionMax, usagersUrgence, usagersVoulus } from "./qualite.ts";
 import { Finesse } from "./finesse.ts";
 import { choixGlaces, type ChoixRetro, CURSEURS_RETRO, glacesParDefaut, lireRetro, PASSANT, ranger, RAPPORT_VIRTUEL, reglageRetro, Retroviseurs } from "./retroviseurs.ts";
 import { photographier } from "./vignette.ts";
@@ -195,7 +197,7 @@ import { contrainte, programmeDe } from "./programmes.ts";
 import { heurterBordure, nomRoue, roueAPlat, SuiviPneus } from "./crevaison.ts";
 import { MargeVoix, mecaniqueDe, PORTEE_FORTE, type Mecanique, type Voisin } from "./audio/voisins.ts";
 import { souffleMoteur, SuiviMoteur } from "./surregime.ts";
-import { cloue, Trafic, TraficReseau, poserEpaves, TYPES, type Usager } from "./trafic.ts";
+import { ballant, cloue, Trafic, TraficReseau, poserEpaves, TYPES, type Usager } from "./trafic.ts";
 import { CONDUITES_KARTS, NIVEAUX_KARTS, TraficKarts } from "./traficKarts.ts";
 import { CourseKart, TOURS_COURSE } from "./courseKart.ts";
 import { KART_LOCATION, KARTS, LIVREES_KART } from "./karts.ts";
@@ -506,11 +508,13 @@ const retros = {
   get glaces() { return this.choix ?? (glacesParDefaut(style) && !allege); }, set glaces(x: boolean) { this.choix = x; },
 }, retroviseurs = new Retroviseurs(); let choixRetro: ChoixRetro = lireRetro(lus.choixRetro);
 // Qualité automatique tant que le joueur n'en a pas choisi une lui-même ; un appareil qui a changé (écran, version du jeu) est essayé de nouveau.
-const appareil = `${screen.width}×${screen.height}×${devicePixelRatio}×${navigator.hardwareConcurrency ?? 0}`;
+const appareil = `${screen.width}×${screen.height}×${devicePixelRatio}×${navigator.hardwareConcurrency ?? 0}${surBureau ? "×bureau" : ""}`;
 let styleAuto: boolean = typeof lus.styleAuto === "boolean" ? lus.styleAuto : !["fluide", "moyen", "ultra"].includes(lus.style);
 const essaye = styleAuto && lus.styleAppareil === appareil;
-const qualiteAuto = new QualiteAuto(essaye ? lus.stylePlafond : "hd");
-const styleChoisi: Qualite = ["fluide", "moyen", "hd", "ultra"].includes(lus.style) && (!styleAuto || essaye) ? lus.style : qualiteDepart(matchMedia("(pointer: coarse)").matches, navigator.hardwareConcurrency ?? 8, (navigator as { deviceMemory?: number }).deviceMemory ?? 8);
+const qualiteAuto = new QualiteAuto(essaye ? lus.stylePlafond : surBureau ? "ultra" : "hd");
+const stylePrevu: Qualite = ["fluide", "moyen", "hd", "ultra"].includes(lus.style) && (!styleAuto || essaye) ? lus.style : qualiteDepart(matchMedia("(pointer: coarse)").matches, navigator.hardwareConcurrency ?? 8, (navigator as { deviceMemory?: number }).deviceMemory ?? 8, surBureau);
+/** En automatique, un arrêt brutal retire un cran pour de bon. */
+const styleChoisi = temoinArret.brutal && styleAuto ? (qualiteAuto.plafond = apresArret(stylePrevu)) : stylePrevu;
 /** Après un arrêt brutal, l'image est allégée pour cette partie ; le réglage du joueur est gardé. */
 let allege = temoinArret.brutal && styleChoisi !== "fluide";
 let style: Qualite = allege ? "fluide" : styleChoisi;
@@ -539,6 +543,9 @@ const CONSOS: Record<string, [string, number]> = { infini: ["Infini", 0], realis
 let consoCle: string = Object.hasOwn(CONSOS, lus.conso) ? lus.conso : "realiste";
 moto.consoFacteur = voiture.consoFacteur = CONSOS[consoCle][1];
 if (typeof lus.volume === "number" && Number.isFinite(lus.volume)) son.volume = borne(lus.volume, 0, 1);
+const musique = new MusiqueMenu(surBureau); if (typeof lus.musique === "number" && Number.isFinite(lus.musique)) musique.volume = borne(lus.musique, 0, 1);
+/** Menu principal, nouvelle partie et réglages de départ ; choix d'un véhicule seulement s'il est ouvert depuis le menu. Jamais au volant ni dans une fenêtre ouverte en jeu. */
+const musiqueVoulue = () => pause && !chargement && (["menu", "campagne", "assistant"].some((i) => !$(i).hidden) || (musique.joue && !$("showroom").hidden));
 let v: Vehicule = lus.vehicule === "voiture" ? voiture : moto;
 if (garageStore.ancienne) garageStore.convertir([["moto", moto.fiche.id], ["voiture", voiture.fiche.id]]);
 let resolution = lireResolution(lus.resolution);
@@ -863,8 +870,8 @@ const garder = () => {
   if (partieRemplacee) return;
   try {
     localStorage.setItem(CLE, JSON.stringify({
-      ...lusTels, aides, boites: memoireBoite, grip: VERSION_GRIP, style: allege ? styleChoisi : style, styleAuto, stylePlafond: qualiteAuto.plafond, styleAppareil: appareil, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: 2, conduiteCircuit,
-      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, jour: jourCourant(), dureeCycle, densiteRadars, densitePolice, partPluie, cycleLent: true, teteMobile: camera.teteMobile, retroGlaces: retros.glaces, retroChoisi: retros.choix !== null, retroVirtuel: retros.virtuel, resolution, graphismes, choixRetro, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), radarsFixes, voituresRadar, police: policeActive, rappelsCode, averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, karts: reglageKarts,
+      ...lusTels, aides: { ...aides, adherence: verrouGomme.propre(aides) }, boites: memoireBoite, grip: VERSION_GRIP, style: allege ? styleChoisi : style, styleAuto, stylePlafond: qualiteAuto.plafond, styleAppareil: appareil, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: 2, conduiteCircuit,
+      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, musique: musique.volume, heure: modeHeure, horloge: heure, jour: jourCourant(), dureeCycle, densiteRadars, densitePolice, partPluie, cycleLent: true, teteMobile: camera.teteMobile, retroGlaces: retros.glaces, retroChoisi: retros.choix !== null, retroVirtuel: retros.virtuel, resolution, graphismes, choixRetro, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), radarsFixes, voituresRadar, police: policeActive, rappelsCode, averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, karts: reglageKarts,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
 };
@@ -1052,13 +1059,14 @@ const multi: JeuMulti = new JeuMulti({
   },
   ambiance: (s) => ambianceMulti(s, false),
   sortir: () => {
-    const a = avantMulti; avantMulti = null; if (!a) return; heure = a.heure; reglerHeure(a.modeHeure); pluie(a.pluie); if (carteActive.circuit) reglerCirculation(circulationCircuit);
+    verrouGomme.suivre(aides, undefined); const a = avantMulti; avantMulti = null; if (!a) return; heure = a.heure; reglerHeure(a.modeHeure); pluie(a.pluie); if (carteActive.circuit) reglerCirculation(circulationCircuit);
   },
   bosse: (j, b) => abimerJoueur(j, b), casse: (c) => briserAussi(c),
   circulation: () => (traficActif instanceof TraficCircuit && !chargement ? traficActif : null),
   convoiChange: () => { usagers.forEach((m) => m && retirerModele(m.racine)); usagers = []; provisoires.vider(); frolements.vider(); syncUsagers(); },
   rafraichir: () => { tableauMulti($("multi-hud"), multi, { nom: nomMulti }); if (multiOuvert && !$("depannage").hidden && vuMulti !== etatMulti()) ouvrirMulti(codeVu); },
 });
+const verrouGomme = new VerrouGomme();
 let avantMulti: { modeHeure: ModeHeure; heure: number; pluie: boolean } | null = null, multiOuvert = false, vuMulti = "", codeVu: string | undefined;
 /** Ce qui oblige à redessiner la fenêtre : jamais pendant qu'on y écrit. */
 const etatMulti = () => JSON.stringify([multi.phase, multi.panne, multi.estHote, multi.p?.salle?.monde, multi.p?.id, [...(multi.p?.joueurs.values() ?? [])].map((j) => [j.p?.nom, j.tours, multi.qualite(j).endsWith("ms")])]);
@@ -1115,7 +1123,7 @@ function ouvrirMulti(code?: string) {
     invite: code, circuits: MONDES_REELS.map((m) => ({ id: m.id, nom: m.nom })), circuit: carteActive.id, circulations: Object.keys(PILOTES).map((id) => ({ id, nom: CIRCULATIONS[id][0] })), circulation: "legere", vehicule: v.fiche.nom, nom: nomMulti, dire: (t, s) => dire(t, s),
     choisirVehicule: () => { enBac(); multiOuvert = false; $("depannage").hidden = true; choisirPour(() => ouvrirMulti(code)); },
     nommer: (n) => { try { stockage?.setItem(CLE_NOM_MULTI, lireNom(n)); } catch { /* stockage refusé : le nom ne sera pas retenu */ } },
-    creer: (c, pilotes) => { enBac(); montrerSession = true; void multi.ouvrir(nouveauCode(), { monde: c, heure, t: performance.now(), cadence: cadenceHeure(), pluie: voulue, pilotes, conduite: conduiteCircuit }); }, rejoindre: (c) => { enBac(); void multi.ouvrir(c, null); },
+    creer: (c, pilotes, memeGomme) => { enBac(); montrerSession = true; void multi.ouvrir(nouveauCode(), { monde: c, heure, t: performance.now(), cadence: cadenceHeure(), pluie: voulue, pilotes, conduite: conduiteCircuit, gomme: memeGomme ? GOMME_COMMUNE : undefined }); }, rejoindre: (c) => { enBac(); void multi.ouvrir(c, null); },
     quitter: () => { multi.quitter(); ouvrirMulti(code); },
   }));
   vueDepannage("Multijoueur (Bêta)", "Roulez à plusieurs sur le même circuit, chocs compris", [boite], fermer);
@@ -1133,6 +1141,7 @@ const session = new MenuSession(document.body, {
     if (regle && bac) r.push({ cle: "circuit", nom: "Circuit", valeur: carteActive.id, choix: MONDES_REELS.map((m) => ({ id: m.id, nom: m.nom })) });
     if (regle && traficActif instanceof TraficCircuit) r.push({ cle: "circulation", nom: "Circulation", valeur: s ? pilotesMulti(s) : circulationCircuit, choix: Object.keys(PILOTES).map((id) => ({ id, nom: CIRCULATIONS[id][0] })) });
     if (regle && bac) r.push({ cle: "heure", nom: "Heure", valeur: modeHeure, choix: (Object.keys(MODES_HEURE) as ModeHeure[]).map((id) => ({ id, nom: MODES_HEURE[id].nom })) }, { cle: "meteo", nom: "Météo", valeur: voulue ? "pluie" : "sec", choix: [{ id: "sec", nom: "Sec" }, { id: "pluie", nom: "Pluie" }] });
+    if (s && regle) { const g = s.gomme, l = [...new Set([...Object.values(NIVEAUX).map((n) => n.aides.adherence), verrouGomme.propre(aides), ...(g ? [g * GRIP] : [])].map((x) => Math.round((x / GRIP) * 100)))].sort((a, b) => a - b); r.push({ cle: "gomme", nom: "Adhérence des pneus", valeur: g ? String(Math.round(g * 100)) : "libre", choix: [...l.map((n) => ({ id: String(n), nom: `${n} % pour tous` })), { id: "libre", nom: "Libre, chacun la sienne" }] }); }
     if (q) r.push({ cle: "noms", nom: "Noms des joueurs", valeur: multi.vue.noms ? "oui" : "non", choix: [{ id: "oui", nom: "Affichés" }, { id: "non", nom: "Masqués" }] });
     return { titre: carteActive.nom, vehicule: bac && !courseKart ? v.fiche.nom : null, stands: !epreuve && carteActive.departs.some((d) => d.id === "stands"), inviter: bac && !courseKart, reglages: r,
       partie: q ? { code: direCode(multi.code), hote: multi.estHote, joueurs: lignesJoueurs(multi, { nom: nomMulti }).map((j) => ({ id: j.id, nom: j.nom, hote: j.hote, liaison: j.liaison, dernier: tempsCourt(j.dernier), meilleur: tempsCourt(j.meilleur), present: Boolean(q.joueurs.get(j.id)?.distant?.etat) && !epreuve })) } : null };
@@ -1163,6 +1172,7 @@ function reglerSession(c: CleSession, x: string) {
     const m = MONDES_REELS.find((q) => q.id === x); if (!m || m.id === carteActive.id) return;
     if (s && multi.estHote) { const n = { ...s, monde: x }; multi.p!.reglerSalle(n); multi.changerCircuit(n); } else if (!s) { sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom); }
   } else if (c === "circulation") { if (s) { if (!multi.estHote) return; multi.p!.reglerSalle({ ...s, pilotes: x, conduite: conduiteCircuit }); } reglerCirculation(x); syncUsagers(); garder(); }
+  else if (c === "gomme") { if (s && multi.estHote) multi.p!.reglerSalle({ ...s, gomme: x === "libre" ? undefined : Number(x) / 100 }); }
   else if (c === "noms") { multi.vue.noms = x === "oui"; try { stockage?.setItem(CLE_NOMS_VUS, x); } catch { /* stockage refusé : valable jusqu'au rechargement */ } }
   else if (c === "heure") reglerHeure(x as ModeHeure); else fixerPluie(x === "pluie");
 }
@@ -1245,7 +1255,7 @@ function montrerCirculation() {
     if (simple) { m.racine.visible = false; return; }
     if ("approcher" in m) m.approcher(dv);
     if (toleCommune(i)) suivreTole(i); else if (o.libre === 0 && m.endommage) m.reparer(); if (dv > 350 && "oublierRayures" in m) m.oublierRayures();
-    if (m.moto) m.pencher(o.cap, o.vit, o.libre > 0, dtVu);
+    if (m.moto) m.pencher(o.cap, o.vit, o.libre > 0, dtVu, ballant(o));
     // Hors champ : ni pose ni feux à régler, tout est repris dès qu'il revient. La nuit, ses phares portent devant lui.
     const g = m.racine, s = Math.sin(o.cap), c = Math.cos(o.cap);
     g.visible = dv < 900 && (o.libre > 0 || Boolean(o.vol) || champVehicules.voit(o.x, o.z, monde.nuit > 0.02 ? 60 : 16)); if (!g.visible) return;
@@ -2020,6 +2030,10 @@ const avecFacture = (t: string, facture: string) => (facture ? `${t} • ${factu
 function etageVu(x: number, z: number) { return Math.hypot(x - v.x, z - v.z) < 160 ? v.y + 0.5 : undefined; }
 function solVu(x: number, z: number, y = etageVu(x, z)) { return carteActive.hauteurSol(x, z, y); }
 function lireVu(x: number, z: number, y = etageVu(x, z)) {
+  const s = lireSec(x, z, y), t = flaques.tenue(x, z, s.hauteur); return t < 1 ? { ...s, mu: s.mu * t } : s;
+}
+/** Le sol sans les flaques d'accident. */
+function lireSec(x: number, z: number, y = etageVu(x, z)) {
   const s = carteActive.lireSol(x, z, y), h = temporel.sol; if (mouille ? h >= 1 : h <= 0) return s;
   // Route qui se mouille ou qui sèche : l'adhérence passe de l'une à l'autre sans marche.
   return mouille ? { ...s, mu: tenueHumide(s.mu, h) } : { ...s, mu: s.mu * (tenueHumide(1, h) / tenueHumide(1, 0)) };
@@ -2027,9 +2041,8 @@ function lireVu(x: number, z: number, y = etageVu(x, z)) {
 
 /** `y` : altitude de la chaussée visée. Sans elle, la plus haute : l'étage du véhicule avant le saut ne dit rien de l'arrivée. */
 function placerPoint(x: number, z: number, cap: number, vitesse = 0, y?: number, garderTour = false) {
-  if (traficActif instanceof Trafic) traficActif.degager(projeter(x, z)?.s ?? 0);
-  else traficActif.degager(x, z);
-  pilotesPiste?.degager(x, z);
+  if ("fairePlace" in traficActif) traficActif.fairePlace(x, z, cap); else traficActif.degager(x, z);
+  pilotesPiste?.fairePlace(x, z, cap);
   v.altitudeBase = carteActive.altitudeBase;
   v.placer(x, z, cap, (a, b) => carteActive.lireSol(a, b, y === undefined ? undefined : y + 0.5), vitesse);
   if (!vitesse && !epreuve) stationnement.garer(v); // garage, stand, départ, dépannage : rien ne roule tout seul
@@ -4203,7 +4216,7 @@ function menu() {
     return b;
   };
   suivreBoite();
-  const pareil = (n: string) => (Object.keys(NIVEAUX[n].aides) as (keyof Aides)[]).every((k) => k === "modeBoite" || k === "boiteAuto" || aides[k] === NIVEAUX[n].aides[k]);
+  const pareil = (n: string) => (Object.keys(NIVEAUX[n].aides) as (keyof Aides)[]).every((k) => k === "modeBoite" || k === "boiteAuto" || (k === "adherence" ? verrouGomme.propre(aides) : aides[k]) === NIVEAUX[n].aides[k]);
   const actuel = Object.keys(NIVEAUX).find(pareil);
 
   /** Véhicule déjà choisi : sa photo au-dessus de son nom. L'appui en prend le volant et ouvre le choix, comme le bouton du dessus. */
@@ -4257,7 +4270,7 @@ function menu() {
     ? [`Contre la montre, ${km} km, sens unique.`, ...(carteActive.circuit.karting ? ["Le kart est prêté : vous retrouvez votre véhicule en quittant la piste"] : []), enTouriste() ? "Tour touriste : le chrono va du pont, après l'entrée, au portique, avant la sortie." : "Le chrono part au passage de la ligne ; un tour vaut s'il reste sur la piste.", "Touche Y, ou menu Session : recommencer", ...(chronoActif()?.meilleur ? [`Meilleur tour avec ce véhicule : ${tempsTexte(tour!.meilleur!.temps / 1000, 2)}`] : []), mondeReel(carteActive.id)?.mention ?? ""].filter(Boolean).join(" • ")
     : `~${Math.round(((carteActive.rayon * 2) / 1000) ** 2)} km² • ${carteActive.routes.length} tronçons (${km} km) • ${carteActive.noeuds?.length ?? 0} carrefours • ${carteActive.stations.length} stations • ${carteActive.bornes?.length ?? 0} sites de recharge • ${carteActive.garages.length} garages • ${carteActive.relais.length} relais • ${carteActive.lieux.length} lieux de taxi. Touches M (carte), G (garage), L (livraisons).`;
 
-  $("niveaux").replaceChildren(...Object.keys(NIVEAUX).map((n) => bouton(NIVEAUX[n].nom, n === actuel, () => { Object.assign(aides, NIVEAUX[n].aides); reglerBoite(memoireBoite.niveau(boiteActuelle())); })));
+  $("niveaux").replaceChildren(...Object.keys(NIVEAUX).map((n) => bouton(NIVEAUX[n].nom, n === actuel, () => { const g = aides.adherence; Object.assign(aides, NIVEAUX[n].aides, { adherence: g }); verrouGomme.choisir(aides, NIVEAUX[n].aides.adherence); reglerBoite(memoireBoite.niveau(boiteActuelle())); })));
   const manques = aides.origine ? manquesDe(v.genre, v.electronique) : "";
   $("niveau").replaceChildren(balise("span", actuel ? "Changez un réglage ci-dessous pour créer le vôtre." : "Réglage personnalisé, gardé pour la prochaine fois."),
     ...(aides.origine ? [document.createElement("br"), balise("span", manques || "Ce modèle a toutes les aides."), ...(manques ? [document.createElement("br"), balise("span", "Décochez « Équipement d'origine » pour les avoir quand même.")] : [])] : []));
@@ -4283,6 +4296,7 @@ function menu() {
     const c = CURSEURS[a], l = document.createElement("label"), i = document.createElement("input"), o = document.createElement("output"), n = document.createElement("span");
     l.className = "curseur"; i.type = "range"; i.min = String(c.min); i.max = String(c.max); i.step = String(c.pas); i.value = String(aides[a]);
     n.textContent = c.nom; o.textContent = c.dire(aides[a]);
+    if (a === "adherence" && verrouGomme.bloquee) { i.disabled = true; o.textContent += ", commune à la partie"; }
     i.oninput = () => { aides[a] = Number(i.value); o.textContent = c.dire(aides[a]); };
     i.onchange = () => { garder(); menu(); };
     l.append(n, i, o); return l;
@@ -4348,7 +4362,7 @@ function menu() {
     $("retros-contenu").replaceChildren(bouton("Ombres", RR.ombres, () => regleRetro({ ombres: !RR.ombres })), bouton("Petit mobilier", RR.details, () => regleRetro({ details: !RR.details })));
   }
   const perso = !allege && (resolution > 0 || Object.keys(graphismes).length > 0 || Object.keys(choixRetro).length > 0);
-  $("styles").replaceChildren(bouton(`Auto (${STYLES[style]})`, styleAuto, () => { if (!styleAuto) { qualiteAuto.plafond = "hd"; changerStyle(style === "ultra" ? "hd" : style, true); } }), ...(Object.keys(STYLES) as Qualite[]).map((s) => bouton(STYLES[s], s === style && !styleAuto && !perso, () => changerStyle(s))));
+  $("styles").replaceChildren(bouton(`Auto (${STYLES[style]})`, styleAuto, () => { if (!styleAuto) { qualiteAuto.plafond = surBureau ? "ultra" : "hd"; changerStyle(surBureau ? "ultra" : style === "ultra" ? "hd" : style, true); } }), ...(Object.keys(STYLES) as Qualite[]).map((s) => bouton(STYLES[s], s === style && !styleAuto && !perso, () => changerStyle(s))));
   const ecran = devicePixelRatio || 1, partRendue = () => rendu.largeur / (innerWidth * ecran), curseurR = $("resolution-part") as HTMLInputElement;
   const direRendu = (bouge = false) => { const c = Number(curseurR.value) / 100, r = bouge || rendu.resolution ? c : partRendue(); $("resolution-val").textContent = `${Math.round(r * 100)} %`; $("resolution-note").textContent = `Image calculée en ${Math.round(innerWidth * ecran * r)} × ${Math.round(innerHeight * ecran * r)}, pixels par point : ${(ecran * r).toLocaleString("fr-FR", { maximumFractionDigits: 2 })}. Plus bas soulage la carte graphique, pas le processeur.`; };
   Object.assign(curseurR, { min: String(RESOLUTION.min * 100), max: String(Math.round(resolutionMax(innerWidth, innerHeight, ecran) * 100)), step: String(RESOLUTION.pas * 100), value: String(Math.round((rendu.resolution || partRendue()) * 100)) });
@@ -4422,9 +4436,11 @@ function menu() {
     mobOpts.push(pEtat, bCap, diag, horizon, lSens, lInv);
   }
   if (mob.supportTactile) ($("bloc-touches") as HTMLDetailsElement).open = false;
-  $("mobile-options").replaceChildren(...mobOpts); $("volume").replaceChildren(lVol);
+  $("mobile-options").replaceChildren(...mobOpts); const lMus = document.createElement("label"), iMus = document.createElement("input"), nMus = balise("span", "Musique du menu"), oMus = document.createElement("output"), direMus = () => { oMus.textContent = musique.volume ? `${Math.round(musique.volume * 100)} %` : "aucune"; };
+  lMus.className = "curseur"; iMus.type = "range"; iMus.min = "0"; iMus.max = "1"; iMus.step = "0.05"; iMus.value = String(musique.volume); direMus(); iMus.oninput = () => { musique.volume = Number(iMus.value); direMus(); }; iMus.onchange = garder; lMus.append(nMus, iMus, oMus);
+  $("volume").replaceChildren(lVol, lMus);
 
-  $("touches").replaceChildren(...(Object.keys(ACTIONS) as Action[]).flatMap((a) => {
+  $("touches").replaceChildren(...(Object.keys(ACTIONS) as Action[]).filter((a) => !surBureau || a !== "pleinEcran").flatMap((a) => {
     const n = document.createElement("span"), b = document.createElement("button"); n.textContent = ACTIONS[a];
     b.type = "button";
     b.textContent = entrees.touches[a].map(nomTouche).join(" ou ") || "Aucune";
@@ -4494,7 +4510,9 @@ let aideMontree = false, diagT = 0;
   $("plein-paysage").onclick = () => void entrees.mobile.pivoter("landscape").then((ok) => {
     if (!ok) dire("Ce navigateur refuse de pivoter l'écran : activez la rotation automatique du téléphone.", 5);
   });
-  document.addEventListener("fullscreenchange", () => { $("plein-menu").textContent = entrees.mobile.pleinEcran ? "Quitter le plein écran" : "Plein écran"; });
+  // Jeu installé : déjà en plein écran (F11 pour une fenêtre). Le bouton sert à quitter, avec confirmation ; la partie s'enregistre à la fermeture.
+  if (surBureau) { const b = $("plein-menu"); b.textContent = "Quitter le jeu"; let sur = 0; b.onclick = () => { if (performance.now() - sur < 4000) { sauverPositionCourante(); if (multi.actif) multi.quitter(); garder(); window.close(); return; } sur = performance.now(); b.textContent = "Confirmer : quitter le jeu"; setTimeout(() => { b.textContent = "Quitter le jeu"; }, 4000); }; }
+  else document.addEventListener("fullscreenchange", () => { $("plein-menu").textContent = entrees.mobile.pleinEcran ? "Quitter le plein écran" : "Plein écran"; });
   entrees.mobile.ecouterSansGeste();
 }
 $("rouler").onclick = (e) => {
@@ -4537,7 +4555,7 @@ function agir(a: Action) {
   // Croix gauche de la manette : au volant d'un véhicule de secours, elle commande les deux-tons et la lance.
   const enchaine = a === "regulReprise" && entrees.auPad && !entrees.vueTenue && secoursDe(v) !== null; if (enchaine) a = "secours";
   if (a === "marquer") { marquerReleve(); return; }
-  if (a === "pleinEcran") { void entrees.mobile.basculerPleinEcran(); return; }
+  if (a === "pleinEcran") { if (!surBureau) void entrees.mobile.basculerPleinEcran(); return; }
   if (!$("depannage").hidden) { if (a === "menu" && !$("dep-rester").hidden) $("dep-rester").click(); return; }
   // Juste après un choc irréparable, ouvrir un panneau mène tout de suite à l'hôpital.
   if (garageStore.perte && !showroomOuvert() && ["garage", "livraisons", "carte", "vehicule"].includes(a)) { ouvrirEpave(); return; }
@@ -5402,7 +5420,7 @@ function image(t: number) {
   animerPassants(pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("depannage").hidden ? 0 : dt);
   pos.set(v.x, v.y, v.z);
   vit.set(Math.sin(v.cap) * v.u, 0, -Math.cos(v.cap) * v.u);
-  if (multi.p?.salle && multi.phase === "partie") { heure = multi.heure(multi.p.salle); if (temps > prochainCiel || temps < prochainCiel - 1) { prochainCiel = temps + 0.25; monde.permettreNuit(true); monde.reglerHeure(heure); } }
+  if (multi.p?.salle && multi.phase === "partie") { verrouGomme.suivre(aides, multi.p.salle.gomme); heure = multi.heure(multi.p.salle); if (temps > prochainCiel || temps < prochainCiel - 1) { prochainCiel = temps + 0.25; monde.permettreNuit(true); monde.reglerHeure(heure); } }
   else if (modeHeure === "cycle" && !pause) {
     const avant = heure; heure = avancerHeure(heure, dt, dureeCycle); if (heure < avant) changerJour(1);
     if (temps > prochainCiel || temps < prochainCiel - 1) { prochainCiel = temps + 0.25; monde.reglerHeure(heure); suivreAffluence(); }
@@ -5469,6 +5487,7 @@ function image(t: number) {
   const fatigue = epreuve || pret ? SANS_BRUIT : fatigueDe(garageStore.carnet(v.genre, v.fiche.id), v.genre, foisUsure(), Boolean(v.electrique)), tole = bruitsTole(degatsActifs());
   if (Math.max(fatigue.moteur, fatigue.bielle, fatigue.fuite) > 0.1 && bruitDit !== v.fiche.id && enCarriere() && v.vitesse > 4 && !finMessage) { bruitDit = v.fiche.id; dire("Bruit inhabituel : signalez-le à un garage", 4); }
   son.fatigue = { ...fatigue, ...tole, fuite: v.electrique ? 0 : Math.max(fatigue.fuite, tole.fuite) };
+  musique.suivre(musiqueVoulue(), son.muet ? 0 : son.volume);
   son.suivre(v, v.rapport < 0 ? cmd.freinAvant : v.ennuis.gaz < 1 ? Math.max(cmd.gaz * v.ennuis.gaz, Math.min(cmd.gaz, 0.14)) : cmd.gaz, pause || carteManque || carteOuverte || garageOuvert || livraisonsOuvertes || !$("epreuve-fin").hidden || !$("depannage").hidden, voisin, klaxon);
   if (pause && !$("mobile-jauge-tilt").hidden) {
     const val = entrees.mobile.inclinaisonInstant();

@@ -3199,7 +3199,7 @@ const en: Record<string, string> = {
   "Ce circuit demande une version plus récente du jeu : rechargez la page": "This circuit needs a newer version of the game: reload the page",
   "Terminez d'abord l'épreuve en cours": "Finish the current event first",
   "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.": "Everyone drives on their own device: if the link drops, you keep driving and your place is kept for a minute. A see-through player is paused or disconnected; you pass right through.",
-  "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision.": "Players connect directly: each can see the others' IP address. The same Wi-Fi network gives the best accuracy.",
+  "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision. L'hôte peut exclure un joueur.": "Players connect directly: each can see the others' IP address. The same Wi-Fi network gives the best accuracy. The host can remove a player.",
   // Gendarmerie, sur autoroute
   "Gendarmerie : arrêtez-vous sur le côté. En cas de fuite, aucune assurance ne paiera les dégâts": "Gendarmerie: pull over and stop. If you flee, no insurance will pay for the damage",
   "Gendarmerie : rangez-vous sur le côté et arrêtez-vous": "Gendarmerie: pull over and stop",
@@ -3353,5 +3353,17 @@ const en: Record<string, string> = {
   "Tour : {0}, à régler par courrier": "Lap: {0}, to be paid by mail",
   "Un tour de circuit": "One circuit lap",
   "20,8 km, relief et forêt, chaque tour se paie": "20.8 km, hills and forest, every lap is paid for",
+  "Même adhérence des pneus pour tous (Réaliste)": "Same tyre grip for everyone (Realistic)",
+  "{0} % pour tous": "{0}% for everyone",
+  "Libre, chacun la sienne": "Free, each player's own",
+  "{0}, commune à la partie": "{0}, shared in this session",
+  "★ Vous êtes l'hôte : circuit, circulation, heure, météo et adhérence valent pour tous.": "★ You are the host: track, traffic, time, weather and grip apply to everyone.",
+  "★ L'hôte choisit le circuit, la circulation, l'heure, la météo et l'adhérence.": "★ The host chooses the track, traffic, time, weather and grip.",
+  "Sur circuit, le bouton Session ouvre un menu en roulant : véhicule, stands, joueurs (et les rejoindre), noms, temps et code. L'hôte y règle circulation, météo et adhérence commune.": "On a track, the Session button opens a menu while driving: vehicle, pits, players (and join them), names, times and code. The host sets traffic, weather and shared grip there.",
+  "Musique du menu": "Menu music",
+  "aucune": "none",
+  "Quitter le jeu": "Quit game",
+  "Confirmer : quitter le jeu": "Confirm: quit game",
+  "L'huile répandue par un accident fait glisser, cinq minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "Oil spilled in a crash is slippery, for five minutes at most. A rider barely brushed wobbles; above 13 km/h of impact, they fall.",
 };
 export default en;

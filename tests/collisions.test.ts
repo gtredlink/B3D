@@ -7,7 +7,7 @@ import { Moto } from "../src/physique/moto.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { ROADSTER } from "../src/motos.ts";
-import { Trafic } from "../src/trafic.ts";
+import { chanceChute, tientDebout, rattraper, Trafic, TYPES, type Usager } from "../src/trafic.ts";
 import { COUPE } from "../src/voitures.ts";
 
 const plat = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
@@ -187,4 +187,20 @@ test("carte : tout séparateur, rail et parapet dessiné arrête une voiture, su
 test("séparateur central pris de biais à 130 : la voiture reste de son côté", () => {
   const rail: Obstacle[] = [{ forme: "segment", x1: 0, z1: -400, x2: 0, z2: 100, r: 0.32, nom: "le séparateur central" }];
   for (const [cap, u] of [[0.1, 36], [0.5, 36], [1.2, 36], [0.8, 60]]) { const j = new Voiture(COUPE), t = new Trafic(); j.placer(-4, 10, cap, plat, u); for (let i = 0; i < 3000; i++) { j.pas(COMMANDES_NEUTRES, plat); if (i % 16 === 0) chocs(j, t, () => rail); assert.ok(j.x < 0.1, `traversé à ${u} m/s, angle ${cap}`); } }
+});
+
+test("deux-roues effleuré : il vacille sans tomber sous 5 km/h, tombe de plus en plus souvent, toujours au-delà de 13", () => {
+  const moto = TYPES.findIndex((t) => t.deux), auto = TYPES.findIndex((t) => !t.deux && !t.velo), neuf = (type = moto) => ({ type, libre: 0, vit: 10 }) as unknown as Usager;
+  assert.equal(chanceChute(4.9 / 3.6), 0); assert.equal(chanceChute(13.1 / 3.6), 1); assert.ok(chanceChute(7 / 3.6) < chanceChute(10 / 3.6));
+  const o = neuf(); assert.ok(tientDebout(o, 1.3, () => 0)); assert.ok(Math.abs(o.ecart!.a) > 0.1 && o.libre === 0);
+  const p = neuf(); assert.ok(tientDebout(p, 2.5, () => 0.9)); assert.ok(tientDebout(p, 2.4, () => 0), "même contact : pas de nouveau tirage"); assert.ok(!tientDebout(p, 3.7, () => 0.99), "coup plus fort");
+  assert.ok(!tientDebout(neuf(auto), 1.3, () => 0.99), "une voiture garde ses règles");
+});
+
+test("motard effleuré : une poussée qui forcit ne cumule pas le risque, et l'écart passé, il est vulnérable comme avant", () => {
+  const type = TYPES.findIndex((t) => t.deux); let tombes = 0, g = 7; const h = () => (g = (g * 16807) % 2147483647) / 2147483647;
+  const moto = () => ({ type, libre: 0, vit: 10 }) as Usager;
+  for (let n = 0; n < 2000; n++) { const o = moto(); for (let k = 0; k <= 30; k++) if (!tientDebout(o, (5 + (4 * k) / 30) / 3.6, h)) { tombes++; break; } }
+  assert.ok(Math.abs(tombes / 2000 - 0.5) < 0.05, `${tombes / 20} %`);
+  const o = moto(); assert.ok(tientDebout(o, 12 / 3.6, () => 0.99)); for (let k = 0; k < 400; k++) rattraper([o], 0.01); assert.ok(!tientDebout(o, 11.9 / 3.6, () => 0));
 });

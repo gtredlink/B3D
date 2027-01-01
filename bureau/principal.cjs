@@ -46,7 +46,7 @@ function essayer(page) {
   page.on("render-process-gone", (_e, d) => { console.error("page arrêtée :", d.reason); app.exit(1); });
   setTimeout(() => { console.error("essai : délai dépassé", erreurs); app.exit(1); }, 90_000);
   page.once("did-finish-load", () => setTimeout(async () => {
-    const etat = await page.executeJavaScript(`({ secure: isSecureContext, manette: typeof navigator.getGamepads, son: typeof AudioWorkletNode, plein: document.fullscreenEnabled, stockage: (localStorage.setItem("essai", "1"), localStorage.getItem("essai")), toile: document.querySelector("#jeu canvas")?.width ?? 0, carte: (() => { const g = document.createElement("canvas").getContext("webgl2"), i = g?.getExtension("WEBGL_debug_renderer_info"); return i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : null; })() })`);
+    const etat = await page.executeJavaScript(`({ secure: isSecureContext, manette: typeof navigator.getGamepads, son: typeof AudioWorkletNode, plein: document.fullscreenEnabled, stockage: (localStorage.setItem("essai", "1"), localStorage.getItem("essai")), toile: document.querySelector("#jeu canvas")?.width ?? 0, quitter: document.getElementById("plein-menu")?.textContent, image: document.querySelector("#styles button")?.textContent, carte: (() => { const g = document.createElement("canvas").getContext("webgl2"), i = g?.getExtension("WEBGL_debug_renderer_info"); return i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : null; })() })`);
     fs.writeFileSync(essai, (await page.capturePage()).toPNG());
     console.log(JSON.stringify({ etat, erreurs }));
     app.exit(erreurs.length || !etat.toile || !etat.secure || etat.stockage !== "1" ? 1 : 0);

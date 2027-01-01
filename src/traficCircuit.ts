@@ -17,7 +17,7 @@ import {
   type DangerPiste, type DecisionPilote, type EtatPilote, type GenreErreur,
   type ModeCircuit, type MoiPiste, type Temperament, type VoisinPiste,
 } from "./pilotes.ts";
-import { type CallbackChocUsagers, dureeEpave, EPAVE_MAX, heurterUsagers, NB_TEINTES, TYPES, type Usager, volerUsager } from "./trafic.ts";
+import { type CallbackChocUsagers, dureeEpave, EPAVE_MAX, heurterUsagers, NB_TEINTES, rattraper, TYPES, type Usager, volerUsager } from "./trafic.ts";
 import { voitureParId } from "./voitures.ts";
 
 /** Présence de chaque véhicule : surtout des sportives, quelques autos de tous les jours, une familiale égarée. */
@@ -205,7 +205,7 @@ export class TraficCircuit {
     st.ia = creerEtatPilote(); st.ia.virage = true;
     this.syncEtat(st);
     st.couloir = undefined; st.e = 0; st.ev = 0; st.plafond = 99; st.vise = 0; st.tenu = null; st.multFrein = 1; st.all = undefined;
-    Object.assign(o, { libre: 0, epave: undefined, vol: undefined, detresse: false, clignotant: 0, freine: false, klaxon: 0, w: 0 });
+    Object.assign(o, { libre: 0, ecart: undefined, epave: undefined, vol: undefined, detresse: false, clignotant: 0, freine: false, klaxon: 0, w: 0 });
     o.vit = Math.min(this.voulue(k), 38); this.situer(k);
   }
   private repositionner(k: number) {
@@ -219,6 +219,27 @@ export class TraficCircuit {
     const autre = niveauPilote(this._alea, PROMENEURS.has(TYPES[this.usagers[k].type].fiche!)); p.niveau = devant ? Math.min(p.niveau, autre) : Math.max(p.niveau, autre);
     st.pilote = this.tirer(this.usagers[k].type, p.niveau);
     this.poser(k, F.s + (devant ? 850 + this.alea() * 380 : -(450 + this.alea() * 340)));
+  }
+  /**
+   * Le joueur est reposé ici : chacun garde son tour. Qui occupe sa place avance ou recule un peu sur sa trajectoire ; qui arrive derrière dans sa file
+   * lève le pied assez pour l'éviter. Repris ailleurs seulement si rien n'est libre tout près.
+   */
+  fairePlace(x: number, z: number, cap: number) {
+    this.situerJoueur(x, z); const sn = Math.sin(cap), cs = Math.cos(cap);
+    for (let k = 0; k < this.usagers.length; k++) {
+      const o = this.usagers[k], st = this.etats[k], garde = o.dL + 3.5, large = o.dl + 1.5; if (Math.hypot(o.x - x, o.z - z) > 120) continue;
+      if (o.libre) { if (Math.hypot(o.x - x, o.z - z) < 8) this.repositionner(k); continue; }
+      const vu = () => { const dx = o.x - x, dz = o.z - z; return { av: dx * sn - dz * cs, lat: Math.abs(dx * cs + dz * sn) }; }, gene = () => { const q = vu(); return Math.abs(q.av) < garde && q.lat < large; };
+      if (gene()) {
+        const s0 = o.s, { av } = vu(), dos = av >= 0 ? 1 : -1, base = garde + 1 - Math.abs(av); let mieux = false;
+        for (const ds of [base * dos, (base + 7) * dos, (base + 14) * dos, -(2 * garde - base + 2) * dos, -(2 * garde - base + 10) * dos]) {
+          o.s = (s0 + ds + this.longueur) % this.longueur; st.i = this.rang(o.s); this.situer(k);
+          if (!gene() && !this.foyers.some((f) => Math.hypot(f.x - o.x, f.z - o.z) < o.dL + 4) && !this.usagers.some((a, j) => j !== k && Math.hypot(a.x - o.x, a.z - o.z) < a.dL + o.dL + 1.5 && Math.abs((a.x - o.x) * Math.cos(o.cap) + (a.z - o.z) * Math.sin(o.cap)) < a.dl + o.dl + 0.4)) { mieux = true; break; }
+        }
+        if (!mieux) { this.repositionner(k); continue; }
+      }
+      const q = vu(); if (q.av < 0 && q.lat < large + 0.6) { o.vit = Math.min(o.vit, Math.sqrt(12 * Math.max(0, -q.av - garde))); this.situer(k); }
+    }
   }
   degager(x: number, z: number) {
     this.situerJoueur(x, z);
@@ -434,7 +455,7 @@ export class TraficCircuit {
   pas(dt: number, j: Vehicule, onChocUsagers?: CallbackChocUsagers, externes?: readonly Usager[]) {
     if (!this.usagers.length) return;
     this.capJ = j.cap; this.situerJoueur(j.x, j.z); this.joueur.v = j.vitesse; this.joueur.dl = j.gabarit.demiLargeur; this.joueur.dL = j.gabarit.demiLongueur; this.arretJ = j.chute || j.vitesse < 2 ? this.arretJ + dt : 0;
-    this.dangers.length = 0;
+    this.dangers.length = 0; rattraper(this.usagers, dt);
     if (this.miroir) { for (const o of this.usagers) if (o.libre > 0 || o.vit < 1) { const p = projeterCircuit(this.c, o.x, o.z), q = this.c.points[p.i]; o.s = p.s; o.d = (o.x - q.x) * -q.tz + (o.z - q.z) * q.tx; this.dangers.push({ s: o.s, d: o.d }); } this.reperer(dt); return; }
     for (let k = 0; k < this.usagers.length; k++) {
       const o = this.usagers[k], ia = this.etats[k].ia;

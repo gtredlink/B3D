@@ -1,7 +1,7 @@
 /** Contacts entre le véhicule du joueur, la circulation et le décor. */
 import { contactBoiteFixe, contactBoites, contactRond, contactSegment, corpsDe, heurter, rendre, type Contact2D, type Corps } from "./physique/collisions.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
-import { TYPES, type Usager } from "./trafic.ts";
+import { tientDebout, TYPES, type Usager } from "./trafic.ts";
 
 export type Obstacle =
   | { forme?: "rond"; x: number; z: number; r: number; nom: string; yMin?: number; yMax?: number; /** Altitude du pied, pour distinguer ce qui est sur un pont de ce qui est dessous. */ pose?: number;
@@ -22,6 +22,8 @@ export interface TraficChocable {
   liberer(o: Usager): void;
   /** Appelé avant que le choc ne dévie personne. */
   temoigner?(o: Usager): void;
+  /** Circulation tenue par un autre joueur. */
+  miroir?: boolean;
 }
 
 export function centreObstacle(o: Obstacle): { x: number; z: number; demi: number } {
@@ -99,7 +101,8 @@ export function chocs(
     if (!c) continue;
     trafic.temoigner?.(o);
     const vn = heurter(k, o, c); noter(vn, o.nom ?? TYPES[o.type].nom, c, o);
-    if (vn > 1) trafic.liberer(o);
+    // Chez un invité, l'hôte décide d'une chute incertaine : en attendant, il vacille.
+    if (vn > 1 && !tientDebout(o, vn, trafic.miroir ? () => 0.999 : undefined)) trafic.liberer(o);
   }
   for (const o of autour(k.x, k.z)) {
     if ("tombe" in o && o.tombe) continue;

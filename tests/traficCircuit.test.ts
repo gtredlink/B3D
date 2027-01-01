@@ -1,4 +1,5 @@
 import { surPiste } from "../src/chrono.ts";
+import { contactBoites, corpsDe } from "../src/physique/collisions.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -134,5 +135,15 @@ test("circuit, circulation : le nez ne pivote jamais d'un coup, même en s'arrê
     s += 30 * dt; const p = c.points[Math.round(s / c.pas) % n]; j.x = p.x - p.tz * 2.6; j.z = p.z + p.tx * 2.6; j.cap = Math.atan2(p.tx, -p.tz);
     const avant = t.usagers.map((o) => ({ s: o.s, vit: o.vit })); t.pas(dt, j);
     t.usagers.forEach((o, q) => { if (!o.libre && !o.epave && Math.abs(o.s - avant[q].s) < 5 && o.vit < 3) assert.ok(Math.abs(o.w) < 2.5, `${TYPES[o.type].nom} : ${o.w.toFixed(1)} rad/s à ${o.vit.toFixed(1)} m/s, ${o.s.toFixed(0)} m`); });
+  }
+});
+
+test("circuit, circulation : joueur reposé, personne ne disparaît, les plus proches se décalent, nul ne le percute", () => {
+  for (const S of [3000, 9000, 18500]) {
+    const d = c.demi[Math.round(S / c.pas) % n] - 1.7, j = joueur(S, d), t = creer(); plateau(t, [["m4", S + 1, 0.9], ["gti", S - 9, 0.6], ["swift", S - 70, 0.7], ["mx", S + 25, 0.5]], j);
+    for (const o of t.usagers) o.vit = 35; const avant = t.usagers.map((o) => [o.x, o.z]); t.fairePlace(j.x, j.z, j.cap);
+    t.usagers.forEach((o, k) => assert.ok(Math.hypot(o.x - avant[k][0], o.z - avant[k][1]) < 30, `${S} : ${k} envoyé ailleurs`)); let chocs = 0;
+    for (let k = 0; k < 1500; k++) { t.pas(0.01, j); for (const o of t.usagers) { assert.equal(o.libre, 0); if (contactBoites(corpsDe(j), o)) chocs++; } }
+    assert.equal(chocs, 0, `à ${S}`);
   }
 });

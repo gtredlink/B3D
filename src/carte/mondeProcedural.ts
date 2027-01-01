@@ -3115,12 +3115,12 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       const r = p.route, P = r.points, a = P[p.sIdx], b = P[p.sIdx + 1], dx = b.x - a.x, dz = b.z - a.z, t = borne(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), s0 = melange(a.s, b.s, t);
       if (Math.abs(p.d) > r.largeur / 2 + 30) return null;
       const sens = r.piste || r.sensUnique ? 1 : r.terrePlein ? (p.d >= 0 ? 1 : -1) : face(p.tx, p.tz), marge = Math.max(0, r.largeur / 2 - 1.7);
-      // Circuit et bretelle : on garde son écart à l'axe. Ailleurs, la voie de droite du sens où l'on roulait.
-      const dec = r.piste || r.sensUnique ? borne(p.d, -marge, marge) : (r.voies >= 4 ? (r.terrePlein ? voieLente(r) : r.largeur * 0.365) : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0) * sens;
+      // Bretelle : on garde son écart à l'axe. Circuit : au bord droit. Ailleurs, la voie de droite du sens où l'on roulait.
+      const dec = r.piste || r.sensUnique ? borne(p.d, -marge, marge) : (r.voies >= 4 ? (r.terrePlein ? voieLente(r) : r.largeur * 0.365) : r.voies > 1 ? Math.min(2.4, r.largeur * 0.24) : 0) * sens, bord = r.piste ? marge : r.sensUnique || r.terrePlein || r.voies < 2 ? dec : Math.max(Math.abs(dec), r.largeur / 2 - 1.3) * sens; // serré à droite : la circulation passe à côté
       const L = P[P.length - 1].s;
       for (let k = 0; k < 13; k++) {
         const s = borne(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5, 0, L); let i = Math.min(p.sIdx, P.length - 2); while (i > 0 && P[i].s > s) i--; while (i < P.length - 2 && P[i + 1].s < s) i++;
-        const m = P[i], n = P[i + 1], u = borne((s - m.s) / (n.s - m.s || 1), 0, 1), tx = melange(m.tx, n.tx, u), tz = melange(m.tz, n.tz, u), q = { x: melange(m.x, n.x, u) - tz * dec, z: melange(m.z, n.z, u) + tx * dec, cap: vers(tx * sens, tz * sens), y: melange(m.y, n.y, u) };
+        const m = P[i], n = P[i + 1], u = borne((s - m.s) / (n.s - m.s || 1), 0, 1), tx = melange(m.tx, n.tx, u), tz = melange(m.tz, n.tz, u), q = { x: melange(m.x, n.x, u) - tz * bord, z: melange(m.z, n.z, u) + tx * bord, cap: vers(tx * sens, tz * sens), y: melange(m.y, n.y, u) };
         if (libre(q)) return q;
       }
       return null;

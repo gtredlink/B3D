@@ -157,6 +157,8 @@ export interface Usager extends Corps {
   braquage?: number; capVu?: number; tourVu?: number;
   /** -1 à gauche, 1 à droite, 0 éteint. */
   clignotant: -1 | 0 | 1;
+  /** Deux-roues effleuré qui vacille : depuis quand (s), vitesse du coup (m/s), ampleur (rad). */
+  ecart?: { t: number; vn: number; a: number };
   /** Arrêté derrière un obstacle : feux de détresse. */
   detresse?: boolean;
   /** Voiture retournée par un choc violent : angle, vitesse de rotation, hauteur et vitesse verticale. */
@@ -165,6 +167,22 @@ export interface Usager extends Corps {
 
 /** Écart d'altitude au-delà duquel deux véhicules ne sont pas sur la même chaussée, m. */
 export const ETAGE = 2.5;
+/** Un deux-roues effleuré vacille mais reste debout : jamais par terre sous 5 km/h d'impact, de plus en plus souvent ensuite, à coup sûr dès 13 km/h. */
+export const chanceChute = (vn: number) => borne((vn * 3.6 - 5) / 8, 0, 1);
+/** Vrai s'il encaisse ce choc. Un même contact ne se rejoue pas à chaque image : tant qu'il dure, seul un coup plus fort compte. */
+export function tientDebout(o: Usager, vn: number, alea: () => number = Math.random): boolean {
+  const T = TYPES[o.type]; if (o.nom || (!T?.deux && !T?.velo) || o.libre > 0) return false;
+  const e = o.ecart; if (e && e.t < 0.6 && vn <= e.vn) { e.t = Math.min(e.t, 0.3); return true; }
+  // Un contact qui forcit ne tire que le risque en plus : sinon les petits coups s'ajoutaient jusqu'à la chute certaine.
+  const deja = e && e.t < 0.6 ? chanceChute(e.vn) : 0;
+  if (alea() < (deja < 1 ? (chanceChute(vn) - deja) / (1 - deja) : 1)) { o.ecart = undefined; return false; }
+  o.ecart = { t: 0, vn, a: borne(0.07 + vn * 0.06, 0, 0.26) * (alea() < 0.5 ? -1 : 1) }; o.vit *= 0.9;
+  return true;
+}
+/** Roulis ajouté par un écart (rad) : deux ou trois balancements, puis il se rattrape. */
+export const ballant = (o: Usager) => (o.ecart ? o.ecart.a * Math.sin(7 * o.ecart.t) * Math.exp(-1.8 * o.ecart.t) : 0);
+export const rattraper = (usagers: readonly Usager[], dt: number) => { for (const o of usagers) if (o.ecart && (o.ecart.t += dt) > 3) o.ecart = undefined; };
+
 /** Chocs entre usagers : franc, il les envoie en glissade ; au pas, il les arrête. */
 export function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, onChoc?: CallbackChocUsagers, tolere?: (i: number, k: number) => boolean, froler?: (i: number, k: number) => void) {
   for (let i = 0; i < usagers.length; i++) for (let k = i + 1; k < usagers.length; k++) {
@@ -175,8 +193,8 @@ export function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, 
     const vn = heurter(a, b, c);
     const seuil = froler ? 1.2 : 0.4; // `froler` : deux pilotes qui se touchent à peine continuent
     if (vn > seuil || a.libre > 0 || b.libre > 0) {
-      if (vn > seuil || !a.libre) liberer(a);
-      if (vn > seuil || !b.libre) liberer(b);
+      if ((vn > seuil || !a.libre) && !tientDebout(a, vn)) liberer(a);
+      if ((vn > seuil || !b.libre) && !tientDebout(b, vn)) liberer(b);
       if (vn > 0.8) onChoc?.(a, b, c, vn);
     } else if (froler) froler(i, k);
     else {
@@ -280,7 +298,7 @@ export class Trafic {
       const q = modulo(s + k * 25), ecart = (a: number) => Math.min(modulo(a - q), modulo(q - a));
       if (ecart(sJoueur) > 80 && this.usagers.every((a) => a === o || a.sens !== o.sens || ecart(a.s) > 22)) { s = q; break; }
     }
-    Object.assign(o, { s, d: VOIE, libre: 0, epave: undefined, immobile: undefined, bloque: 0, deport: false, klaxon: 0, w: 0, biais: 0 });
+    Object.assign(o, { s, d: VOIE, ecart: undefined, libre: 0, epave: undefined, immobile: undefined, bloque: 0, deport: false, klaxon: 0, w: 0, biais: 0 });
     o.vit = Math.min(TYPES[o.type].vmax, this.limite(o)) * 0.9; this.situer(o);
   }
 
@@ -296,6 +314,23 @@ export class Trafic {
     for (const o of this.usagers) if (Math.min(modulo(o.s - s), modulo(s - o.s)) < (o.libre ? 7 : 45)) this.poser(o, modulo(s + LONGUEUR / 2), s);
   }
 
+  /** Le joueur est reposé ici : chacun garde sa route, les plus proches se décalent, qui arrive derrière lève le pied. */
+  fairePlace(x: number, z: number, cap: number) {
+    const sn = Math.sin(cap), cs = Math.cos(cap), sJ = projeter(x, z)?.s ?? 0;
+    for (const o of this.usagers) {
+      const vu = () => { const dx = o.x - x, dz = o.z - z; return { av: dx * sn - dz * cs, lat: Math.abs(dx * cs + dz * sn), d: Math.hypot(dx, dz) }; }, garde = o.dL + 3.5, large = o.dl + 1.5, gene = () => { const q = vu(); return Math.abs(q.av) < garde && q.lat < large; };
+      if (vu().d > 60) continue; if (o.libre) { if (vu().d < 7) this.poser(o, modulo(sJ + LONGUEUR / 2), sJ); continue; }
+      if (gene()) {
+        const s0 = o.s, { av } = vu(), sens = (av >= 0 ? 1 : -1) * Math.sign(Math.cos(surPiste(s0, 0).cap - cap) || 1), base = garde + 1 - Math.abs(av); let mieux = false;
+        for (const ds of [base * sens, (base + 7) * sens, (base + 14) * sens, -(2 * garde - base + 2) * sens, -(2 * garde - base + 10) * sens]) {
+          o.s = modulo(s0 + ds); this.situer(o);
+          if (!gene() && !this.usagers.some((a) => a !== o && Math.hypot(a.x - o.x, a.z - o.z) < a.dL + o.dL + 1.5 && Math.abs((a.x - o.x) * Math.cos(o.cap) + (a.z - o.z) * Math.sin(o.cap)) < a.dl + o.dl + 0.4)) { mieux = true; break; }
+        }
+        if (!mieux) { this.poser(o, modulo(sJ + LONGUEUR / 2), sJ); continue; }
+      }
+      const q = vu(); if (q.av < 0 && q.lat < large && Math.cos(o.cap - cap) > 0.5) o.vit = Math.min(o.vit, Math.sqrt(7 * Math.max(0, -q.av - garde)));
+    }
+  }
   pas(dt: number, j: Vehicule, onChocUsagers?: CallbackChocUsagers) {
     this.silence -= dt;
     const pj = projeter(j.x, j.z), cj = pj ? surPiste(pj.s, 0).cap : 0, vj = Math.cos(j.cap - cj) * j.u - Math.sin(j.cap - cj) * j.v;
@@ -338,7 +373,7 @@ export class Trafic {
       o.s = modulo(o.s + o.vit * Math.cos(o.biais) * o.sens * dt); o.tour += (o.vit / RAYON_ROUE) * dt;
       this.situer(o);
     }
-    heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers);
+    rattraper(this.usagers, dt); heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers);
   }
 
   private voieVide(o: Usager, pj: ReturnType<typeof projeter>, j: Vehicule) {
@@ -951,6 +986,29 @@ export class TraficReseau {
     return s <= st.passage.longueur ? this.surPassage(st.passage, s) : apres(s - st.passage.longueur);
   }
 
+  /**
+   * Le joueur est reposé ici : chacun garde son trajet. Qui se trouve à sa place avance ou recule un peu sur sa propre voie ; qui arrive derrière
+   * roule assez doucement pour s'arrêter. Seul un véhicule qui n'a nulle part où aller est repris ailleurs.
+   */
+  fairePlace(xJ: number, zJ: number, capJ: number) {
+    this.capJ = null; const s = Math.sin(capJ), c = Math.cos(capJ);
+    for (let i = 0; i < this.usagers.length; i++) {
+      const o = this.usagers[i], st = this.etats[i]; if (Math.hypot(o.x - xJ, o.z - zJ) > 60) continue;
+      const vu = () => { const dx = o.x - xJ, dz = o.z - zJ; return { av: dx * s - dz * c, lat: Math.abs(dx * c + dz * s) }; }, garde = o.dL + 3.5, large = o.dl + 1.5;
+      const gene = () => { const q = vu(); return Math.abs(q.av) < garde && q.lat < large + Math.abs(Math.sin(o.cap - capJ)) * o.dL; };
+      if (o.libre) { if (Math.hypot(o.x - xJ, o.z - zJ) < 7) this.repositionner(i, xJ, zJ); continue; }
+      if (gene()) {
+        const s0 = st.s, { av } = vu(), dos = (av >= 0 ? 1 : -1) * (Math.cos(o.cap - capJ) >= 0 ? 1 : -1), base = garde + 1 - Math.abs(av); let mieux = false;
+        if (!st.engage) for (const ds of [base * dos, (base + 7) * dos, (base + 14) * dos, -(2 * garde - base + 2) * dos, -(2 * garde - base + 10) * dos]) {
+          const t = s0 + ds; if (t < this.routes[st.route].retrait[o.sens > 0 ? 0 : 1] + 1 || t > this.ligne(st.route, o.sens) - 1) continue;
+          st.s = t; this.situer(o, st);
+          if (!gene() && !this.usagers.some((a) => a !== o && Math.hypot(a.x - o.x, a.z - o.z) < a.dL + o.dL + 1.5 && Math.abs((a.x - o.x) * Math.cos(o.cap) + (a.z - o.z) * Math.sin(o.cap)) < a.dl + o.dl + 0.4)) { mieux = true; break; }
+        }
+        if (!mieux) { this.repositionner(i, xJ, zJ); continue; }
+      }
+      const q = vu(); if (q.av < 0 && q.lat < large && Math.cos(o.cap - capJ) > 0.5) o.vit = Math.min(o.vit, Math.sqrt(7 * Math.max(0, -q.av - garde)));
+    }
+  }
   degager(xJ: number, zJ: number) {
     this.capJ = null;
     for (let i = 0; i < this.usagers.length; i++) {
@@ -2011,7 +2069,7 @@ export class TraficReseau {
       o.pont = ro.r.niveau > 0 && (!so || this.routes[so.route].r.niveau > 0); o.y = y0 + (y1 - y0) * borne(st.s / Math.max(1, st.passage.longueur), 0, 1);
     });
     // Deux conducteurs coincés nez à nez finissent par se faufiler, sans tôle froissée.
-    heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers, (a, b) => {
+    rattraper(this.usagers, dt); heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers, (a, b) => {
       const p = this.etats[a], q = this.etats[b];
       return (p.ignoreT > 0 && p.ignore === b) || (q.ignoreT > 0 && q.ignore === a);
     });

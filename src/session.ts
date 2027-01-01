@@ -14,7 +14,7 @@ export interface VueSession {
   /** Peut-on ouvrir une partie à plusieurs d'ici ? */ inviter: boolean;
   /** Réglages communs, pour qui les choisit, et l'affichage des noms, propre à chacun. */ reglages: { cle: CleSession; nom: string; valeur: string; choix: Choix[] }[];
 }
-export type CleSession = "circuit" | "circulation" | "heure" | "meteo" | "noms";
+export type CleSession = "circuit" | "circulation" | "heure" | "meteo" | "gomme" | "noms";
 export type ActionSession = "vehicule" | "tour" | "stands" | "menu" | "inviter" | "multi" | "quitter";
 export interface AccesSession { vue(): VueSession; agir(a: ActionSession): void; exclure(id: string, tous: boolean): void; retrouver(id: string): void; regler(c: CleSession, v: string): void; /** Ouvert ou fermé : les autres éléments de l'écran s'écartent. */ bouge(): void }
 
@@ -61,7 +61,7 @@ export class MenuSession {
       for (const r of v.reglages) { const b = el("label", r.nom), s = marquer(el("select"), r.cle); for (const o of r.choix) { const x = el("option", o.nom); x.value = o.id; s.append(x); } s.value = r.valeur; s.onchange = () => { s.blur(); this.a.regler(r.cle, s.value); this.refaire(); }; b.append(s); g.append(b); }
       corps.push(g);
     }
-    if (v.partie) { corps.push(el("p", v.partie.hote ? t("★ Vous êtes l'hôte : circuit, circulation, heure et météo valent pour tous.") : t("★ L'hôte choisit le circuit, la circulation, l'heure et la météo."), "session-note"), agir("quitter", "Quitter la partie", "large")); }
+    if (v.partie) { corps.push(el("p", v.partie.hote ? t("★ Vous êtes l'hôte : circuit, circulation, heure, météo et adhérence valent pour tous.") : t("★ L'hôte choisit le circuit, la circulation, l'heure, la météo et l'adhérence."), "session-note"), agir("quitter", "Quitter la partie", "large")); }
     this.el.replaceChildren(...corps); if (foyer) [...this.el.querySelectorAll<HTMLElement>("[data-cle]")].find((e) => e.dataset.cle === foyer)?.focus();
   }
 }

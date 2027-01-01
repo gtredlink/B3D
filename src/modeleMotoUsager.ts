@@ -110,7 +110,7 @@ export class ModeleMotoUsager {
     this.racine.rotation.order = "YXZ";
   }
   /** Penche dans les virages selon la vitesse et la rotation du cap ; accidentée, tombe sur le flanc. */
-  pencher(cap: number, v: number, accidentee: boolean, dt: number) {
+  pencher(cap: number, v: number, accidentee: boolean, dt: number, ecart = 0) {
     if (dt <= 0) return;
     let vise = 0, allure = 5;
     if (accidentee) { vise = this.cote * 1.38; allure = 7; }
@@ -120,7 +120,7 @@ export class ModeleMotoUsager {
       if (Math.abs(this.angle) > 0.05) this.cote = Math.sign(this.angle);
     }
     this.capAvant = cap;
-    this.incliner(this.angle + (vise - this.angle) * (1 - Math.exp(-allure * dt)));
+    const base = this.angle + (vise - this.angle) * (1 - Math.exp(-allure * dt)); this.incliner(base + ecart); this.angle = base;
   }
   /** Angle imposé, celui d'une vraie `Moto` par exemple. */
   incliner(angle: number) {

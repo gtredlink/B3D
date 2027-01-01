@@ -55,11 +55,11 @@ export class ModeleVelo {
       cuisse.position.set(hx, hy, hz); cuisse.rotation.x = q; tibia.position.set(hx, ky, kz); tibia.rotation.x = Math.atan2(kz - pz, ky - py); pied.position.set(hx, py - 0.03, pz); pied.rotation.x = -0.12; manivelle.position.set(s * 0.055, PEDALIER.y, PEDALIER.z); manivelle.rotation.x = -a;
     }
   }
-  pencher(cap: number, v: number, accidentee: boolean, dt: number) {
+  pencher(cap: number, v: number, accidentee: boolean, dt: number, ecart = 0) {
     if (dt <= 0) return; this.vit = v; let vise = 0;
     if (accidentee) vise = this.cote * 1.42;
     else { const d = Number.isNaN(this.capAvant) ? 0 : Math.atan2(Math.sin(cap - this.capAvant), Math.cos(cap - this.capAvant)); vise = Math.max(-0.45, Math.min(0.45, Math.atan((v * d) / dt / 9.81))) + Math.sin(this.pedale) * 0.025; if (Math.abs(this.angle) > 0.05) this.cote = Math.sign(this.angle); }
-    this.capAvant = cap; this.angle += (vise - this.angle) * (1 - Math.exp(-(accidentee ? 7 : 5) * dt)); this.penche.rotation.z = -this.angle; const s = Math.sin(this.angle); this.penche.position.set(-s * Math.abs(s) * 0.4, Math.abs(s) * 0.06, 0);
+    this.capAvant = cap; this.angle += (vise - this.angle) * (1 - Math.exp(-(accidentee ? 7 : 5) * dt)); const r = this.angle + ecart; this.penche.rotation.z = -r; const s = Math.sin(r); this.penche.position.set(-s * Math.abs(s) * 0.4, Math.abs(s) * 0.06, 0);
   }
   get roulis() { return this.angle; }
   ejecter() { if (!this.cavalier.visible) return false; this.cavalier.visible = false; this.endommage = true; return true; }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chocs } from "../src/chocs.ts";
 import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural.ts";
-import { contactBoites } from "../src/physique/collisions.ts";
+import { contactBoites, corpsDe } from "../src/physique/collisions.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
@@ -199,4 +199,28 @@ test("accident : un avertisseur coincé finit par se taire, trente secondes au p
     let d = 0; while (o.klaxon > 0 && d < 60) { t.pas(0.05, j); d += 0.05; } durees.push(d);
   }
   assert.ok(Math.max(...durees) <= KLAXON_COINCE + 0.1, durees.join(" ")); assert.ok(durees.some((d) => d < 1) && durees.some((d) => d > 3), durees.join(" "));
+});
+
+test("joueur reposé sur la route : personne ne disparaît, seuls les plus proches se décalent, et nul ne lui rentre dedans", () => {
+  const carte = construireCarteMonde(genererMonde(7, "blocage", "essai"), () => false);
+  const routes = carte.routes.filter((r) => r.niveau === 0 && r.voies === 2 && !r.sensUnique && r.surface === "bitume" && r.points[r.points.length - 1].s > 900).slice(2, 6); let pres = 0, partis = 0, chocs = 0;
+  for (const r of routes) {
+    const p = r.points[r.points.length >> 1], v = new Moto(ROADSTER), t = new TraficReseau(carte.routes, carte.noeuds); v.placer(p.x + 30, p.z + 30, 0, carte.lireSol); t.regler(40, p.x, p.z);
+    for (let i = 0; i < 400; i++) t.pas(0.02, v);
+    const e = t.usagers.filter((o) => !o.libre).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], x = e.x + Math.cos(e.cap) * 0.4, z = e.z + Math.sin(e.cap) * 0.4, cap = e.cap;
+    const avant = t.usagers.map((o) => [o.x, o.z, Math.hypot(o.x - x, o.z - z)]); v.placer(x, z, cap, carte.lireSol); t.fairePlace(x, z, cap);
+    t.usagers.forEach((o, i) => { if (avant[i][2] > 60) return; pres++; if (Math.hypot(o.x - avant[i][0], o.z - avant[i][1]) > 30) partis++; });
+    for (const o of t.usagers) assert.ok(!contactBoites(corpsDe(v), o), r.id);
+    for (let i = 0; i < 300; i++) { t.pas(0.02, v); for (const o of t.usagers) if (!o.libre && contactBoites(corpsDe(v), o)) chocs++; }
+  }
+  assert.ok(pres >= 4, String(pres)); assert.equal(partis, 0); assert.equal(chocs, 0);
+});
+
+test("piste d'essai : joueur reposé, la circulation garde sa route et l'évite", () => {
+  const t = new Trafic(), v = new Moto(ROADSTER); v.placer(PISTE[0].x, PISTE[0].z, 0, lireSol); t.regler(30, 0); for (let i = 0; i < 100; i++) t.pas(0.02, v);
+  for (const e of t.usagers.slice(0, 6)) {
+    if (e.libre) continue; const { x, z, cap } = e, avant = t.usagers.map((o) => [o.x, o.z]); v.placer(x, z, cap, lireSol); t.fairePlace(x, z, cap);
+    t.usagers.forEach((o, i) => assert.ok(Math.hypot(o.x - avant[i][0], o.z - avant[i][1]) < 30)); let chocs = 0;
+    for (let i = 0; i < 300; i++) { t.pas(0.02, v); for (const o of t.usagers) if (!o.libre && contactBoites(corpsDe(v), o)) chocs++; } assert.equal(chocs, 0);
+  }
 });

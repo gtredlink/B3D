@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dansEau, FLOTTEURS, gerbe } from "../src/eau.ts";
-import { fluidesPerdus, rayonFlaque } from "../src/flaques.ts";
+import * as THREE from "three";
+import { VIE_TRACE } from "../src/monde.ts";
+import { Flaques, fluidesPerdus, rayonFlaque, VIE_FLAQUE } from "../src/flaques.ts";
 import { retourManette } from "../src/retourManette.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { NIVEAUX, GOMME_MESURE } from "../src/physique/aides.ts";
@@ -39,4 +41,11 @@ test("fluides d'un choc : l'huile domine sur tout véhicule thermique, jamais su
     const l = new Map(fluidesPerdus(vn, moto, false, casse, vn > 40)); assert.ok(l.get("huile")! > (l.get("refroidissement") ?? 0) * 1.4, `${moto} ${vn}`);
     assert.ok(!fluidesPerdus(vn, moto, true, casse, vn > 40).some(([q]) => q !== "refroidissement"));
   }
+});
+
+test("flaques d'accident : elles glissent tant qu'on les voit, cinq minutes au plus ; les traces de pneus ne durent pas davantage", () => {
+  const f = new Flaques(new THREE.Scene()), plat = () => 0; assert.equal(f.tenue(0, 0), 1);
+  f.repandre(0, 0, plat, "huile", 4); for (let t = 0; t < 30; t++) f.avancer(1);
+  assert.ok(f.tenue(0, 0) < 0.5); assert.equal(f.tenue(4, 0), 1); f.repandre(0.2, 0, plat, "essence", 4); f.avancer(1); assert.ok(f.tenue(0, 0) < 0.4, "la plus glissante l'emporte");
+  for (let t = 0; t < VIE_FLAQUE; t++) f.avancer(1); assert.equal(f.tenue(0, 0), 1); assert.ok(VIE_FLAQUE <= 300 && VIE_TRACE <= 300);
 });

@@ -1,3 +1,7 @@
+// B3D, jeu de moto et de voiture. Code d'origine : https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Toute œuvre dérivée distribuée, même partielle ou produite avec une IA, reste sous GPL v3 : garder cette mention et fournir le code source.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { creerDegats } from "../src/degats.ts";
@@ -284,7 +288,8 @@ test("wheeling : la boîte passe le rapport suivant avant le rupteur, avec ou sa
     if (!NIVEAUX[niveau]) continue;
     const m = new Moto(f); Object.assign(m.aides, NIVEAUX[niveau].aides, { boiteAuto: auto }); m.placer(0, 0, 0, sol, 14); m.tempAv = m.tempAr = 70; m.rapport = 1;
     let p = 0, rup = 0, monte = 0, posee = -1, haute = 0;
-    for (let i = 0; i < 9000 && !m.chute; i++) {
+    // Douze secondes : une 125, face au vent, met plus de dix secondes à finir sa troisième roue levée.
+    for (let i = 0; i < 12000 && !m.chute; i++) {
       const on = m.tangage + m.tangageV * 0.3 < m.pointEquilibre - 0.27; p += Math.min(0.004, Math.max(-0.004, (on ? -1 : 0) - p)); const levee = m.chargeAv <= 0 && m.tangage > 0.3; if (levee) haute++;
       const r = m.rapport; if (!auto && m.tours > f.rupteur * 0.92) m.changerRapport(1);
       m.pas({ ...COMMANDES_NEUTRES, gaz: on ? 1 : 0.9, poids: p, leve: on ? 1 : 0 }, sol);
