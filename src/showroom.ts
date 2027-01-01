@@ -39,7 +39,8 @@ export interface OptionsShowroom {
   /** Véhicule prêté : ni achat ni revente, on le prend et on le rend. */
   prete?: (f: FicheMoto | FicheVoiture) => boolean;
   emport: (genre: Genre, id: string) => CapaciteEmport;
-  fermer: () => void;
+  /** `roule` : un véhicule vient d'être pris, on part avec. */
+  fermer: (roule: boolean) => void;
   /** Bac à sable : pose la teinte et les jantes choisies avant de prendre le volant. */
   peindre?: (genre: Genre, id: string, choix: ChoixUsine) => void;
   /** Campagne : argent en poche et véhicules achetés. Absent en bac à sable, où tout est débloqué. */
@@ -80,14 +81,14 @@ const des = (g: Genre, f: FicheMoto | FicheVoiture) => Math.min(...offresModele(
 
 export const showroomOuvert = () => options !== null;
 
-/** Ouvre le sous-menu ; `null` le ferme. */
-export function ouvrirShowroom(o: OptionsShowroom | null) {
+/** Ouvre le sous-menu ; `null` le ferme, et `roule` dit qu'un véhicule vient d'être pris. */
+export function ouvrirShowroom(o: OptionsShowroom | null, roule = false) {
   // Une partie qui commence n'a pas encore de véhicule : on ne sort pas sans en avoir acheté un.
   if (!o && options?.achat?.premier()) return;
   const precedent = options;
   options = o;
   $("showroom").hidden = !o;
-  if (!o) { precedent?.fermer(); return; }
+  if (!o) { precedent?.fermer(roule); return; }
   if (!branche) {
     branche = true;
     $("sr-recherche").oninput = rendre;
@@ -100,7 +101,8 @@ export function ouvrirShowroom(o: OptionsShowroom | null) {
   ($("sr-recherche") as HTMLInputElement).value = "";
   rendre();
   // En concession, on commence en haut : l'occasion du moment s'y trouve.
-  if (o.chez) $("sr-liste").scrollTop = 0; else document.querySelector<HTMLElement>("#sr-liste .sr-carte[aria-pressed=true]")?.scrollIntoView({ block: "center" });
+  // Ailleurs, le véhicule du moment est présélectionné : valider deux fois le reprend tel quel.
+  const actuel = document.querySelector<HTMLElement>("#sr-liste .sr-carte[aria-pressed=true]"); if (o.chez) $("sr-liste").scrollTop = 0; else { actuel?.scrollIntoView({ block: "center" }); actuel?.focus({ preventScroll: true }); }
 }
 
 function bouton(texte: string, actif: boolean, f: () => void) {
@@ -278,11 +280,8 @@ function rendre() {
 
   const maxCh = genre === "moto" ? 235 : 1000, ref = genre === "moto" ? 1 : 1.6;
   const acheter = (f: FicheMoto | FicheVoiture, occ?: OccasionOfferte, prix?: number, usine?: ChoixUsine) => {
-    const premier = a!.premier();
     if (!a!.acheter(genre, f.id, occ, prix, usine)) { rendre(); return; }
-    o.choisir(genre, f.id);
-    if (premier || chez) { ouvrirShowroom(null); return; }
-    vue = "miens"; rendre();
+    o.choisir(genre, f.id); ouvrirShowroom(null, true);
   };
   const carte = (f: FicheMoto | FicheVoiture, occ?: OccasionOfferte, groupe: readonly (FicheMoto | FicheVoiture)[] = [f]): HTMLElement => {
     // La carte d'une famille porte son nom commun ; le choix détaille la version.
@@ -304,22 +303,20 @@ function rendre() {
       jauge("Poids/puissance", `${(f.masse / ch).toFixed(1).replace(".", ",")} kg/ch`, ref / (f.masse / ch) * 1.2),
       jauge("Emport", `${cap.tailleMax}, ${cap.poidsMaxKg} kg${genre === "voiture" && cap.passagers ? `, ${cap.passagers} pass.` : ""}`, Math.sqrt(cap.poidsMaxKg / (genre === "moto" ? 60 : 1300))),
     );
-    const prix = document.createElement("span"); prix.className = "sr-prix"; const prete = !!o.prete?.(f), mien = prete || a_moi(genre, f), choix = !!a && !occ && !mien || plusieurs;
-    const somme = occ?.prix ?? (plusieurs ? Math.min(...groupe.map(prixTri)) : choix ? des(genre, f) : prixVehicule(f)), cle = `${genre}:${plusieurs ? cleFamille(f) : f.id}${occ ? ":occasion" : ""}`, enPoche = (a?.credits() ?? 0) + (echange?.prix ?? 0);
+    const prix = document.createElement("span"); prix.className = "sr-prix"; const prete = !!o.prete?.(f), mien = prete || a_moi(genre, f), vendu = !!a && !occ && !mien || plusieurs, choix = !occ;
+    const somme = occ?.prix ?? (plusieurs ? Math.min(...groupe.map(prixTri)) : vendu ? des(genre, f) : prixVehicule(f)), cle = `${genre}:${plusieurs ? cleFamille(f) : f.id}${occ ? ":occasion" : ""}`, enPoche = (a?.credits() ?? 0) + (echange?.prix ?? 0);
     const manque = somme - enPoche, dit = (n: number) => `${n.toLocaleString("fr-FR")} €`;
-    prix.textContent = plusieurs ? `${groupe.length} versions · à partir de ${dit(somme)}${a && groupe.some((x) => a_moi(genre, x)) ? " · dans votre garage" : ""}` : !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : choix ? `Dès ${dit(somme)}${manque > 0 ? `, il manque ${dit(manque)}` : ""}` : bloque ? `${dit(somme)}, garage plein` : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : echange ? `${aConfirmer === cle ? "Touchez encore : " : ""}${dit(somme)}, ${echange.nom} repris ${dit(echange.prix)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
+    prix.textContent = plusieurs ? `${groupe.length} versions · à partir de ${dit(somme)}${a && groupe.some((x) => a_moi(genre, x)) ? " · dans votre garage" : ""}` : !a ? `Valeur ${dit(somme)}` : mien ? "Dans votre garage" : vendu ? `Dès ${dit(somme)}${manque > 0 ? `, il manque ${dit(manque)}` : ""}` : bloque ? `${dit(somme)}, garage plein` : manque > 0 ? `${dit(somme)}, il manque ${dit(manque)}` : echange ? `${aConfirmer === cle ? "Touchez encore : " : ""}${dit(somme)}, ${echange.nom} repris ${dit(echange.prix)}` : aConfirmer === cle ? `Touchez encore pour acheter (${dit(somme)})` : `Acheter ${dit(somme)}`;
     const km = !occ && (mien || !a) ? Math.round(o.kilometrage?.(genre, f.id) ?? 0) : 0; if (km > 0) prix.textContent += ` · ${km.toLocaleString("fr-FR")} km`;
     if (prete) prix.textContent = "Prêté gratuitement, partout";
     b.classList.toggle("sr-ferme", !prete && !groupe.some((x) => a_moi(genre, x)) && manque > 0); b.classList.toggle("sr-confirme", aConfirmer === cle);
     b.append(prix);
     b.onclick = () => {
-      if (choix) { ouverte = ouverte === cle ? "" : cle; aConfirmer = ""; rendre(); if (ouverte) document.querySelector("#sr-liste .sr-offre")?.scrollIntoView({ block: innerHeight < 480 || innerWidth <= 640 ? "start" : "nearest" }); return; }
-      if (a && !mien) {
-        if (manque > 0 || bloque) return;
-        if (aConfirmer !== cle) { aConfirmer = cle; rendre(); return; }
-        aConfirmer = ""; acheter(f, occ); return;
-      } else { o.choisir(genre, f.id); if (chez) { ouvrirShowroom(null); return; } }
-      rendre();
+      if (choix) { ouverte = ouverte === cle ? "" : cle; aConfirmer = ""; rendre(); const volant = document.querySelector<HTMLElement>("#sr-liste .sr-volant"); if (ouverte) document.querySelector("#sr-liste .sr-offre")?.scrollIntoView({ block: innerHeight < 480 || innerWidth <= 640 ? "start" : "nearest" }); (volant ?? document.querySelector<HTMLElement>("#sr-liste .sr-offre .sr-carte"))?.focus({ preventScroll: true }); return; }
+      // Une occasion exposée : on touche deux fois pour l'acheter.
+      if (manque > 0 || bloque) return;
+      if (aConfirmer !== cle) { aConfirmer = cle; rendre(); return; }
+      aConfirmer = ""; acheter(f, occ);
     };
     if (choix) b.setAttribute("aria-expanded", String(ouverte === cle));
     if (!choix || ouverte !== cle) return b;
@@ -336,9 +333,9 @@ function rendre() {
     }
     // Déjà à soi, ou bac à sable : rien à payer, on prend le volant.
     if (!a || mien) {
-      if (!a) fiche.append(nuancier(genre, f, plusieurs));
+      if (!a && !prete) fiche.append(nuancier(genre, f, plusieurs));
       const l = document.createElement("button"); l.type = "button"; l.className = "principal-petit sr-volant"; l.textContent = "Prendre le volant";
-      l.onclick = () => { o.peindre?.(genre, f.id, usine); o.choisir(genre, f.id); ouverte = ""; if (chez) { ouvrirShowroom(null); return; } rendre(); };
+      l.onclick = () => { if (!prete) o.peindre?.(genre, f.id, usine); o.choisir(genre, f.id); ouvrirShowroom(null, true); };
       fiche.append(l);
       return bloc;
     }

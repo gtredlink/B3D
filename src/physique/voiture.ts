@@ -336,6 +336,7 @@ export class Voiture implements Vehicule {
     const f = this.fiche, m = this.masse, h = f.cgHauteur, b = f.cgArriere, a = f.empattement - b, lest = this.lest, mVide = m - lest.kg;
     const cmd = this.chute ? { ...COMMANDES_NEUTRES, freinAvant: 0.6, embrayage: 1 } : { ...this.inverser(brut, dt) };
     if ((f.electrique || f.hybride || f.kart) && !this.chute) cmd.embrayage = 0; // réducteur fixe ou variation continue : pas d'embrayage
+    if (this.energie?.options.boost && !this.chute && this.energie.suivreBoost(Math.max(cmd.freinAvant, cmd.freinArriere, cmd.freinMain), this.rapport > 0, dt)) cmd.gaz = 1;
     if (this.energie && !this.chute) { const tenu = this.energie.tenirArret(this.u, cmd.gaz); if (tenu > cmd.freinAvant) cmd.freinAvant = tenu; }
     if (this.tonneau) { this.roulerSurLaCaisse(sol, dt); return; }
     this.diriger(cmd, dt);

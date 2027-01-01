@@ -28,6 +28,8 @@ export interface OptionsEnergie {
   pedale?: { usine: boolean };
   /** Puissance absorbée au lever de pied par la batterie (et, en B, par le moteur entraîné), à la mesure de la masse, kW. */
   kW: number;
+  /** Bouton de pleine puissance au volant : tout ce que donne le moteur, quelle que soit la pédale ; secondes d'effet, puis d'attente. */
+  boost?: { duree: number; attente: number };
   /** La pédale de frein commence par la récupération, avant les plaquettes. */
   freinMixte?: boolean;
 }
@@ -66,7 +68,7 @@ const VOITURES: Record<string, OptionsEnergie> = {
   libellule: { retenue: TROIS, usine: 1, pedale: { usine: false }, kW: 85, freinMixte: true },
   // Petite sportive électrique : cinq niveaux (roue libre à forte récupération) et arrêt à une pédale.
   estu3_elec: { retenue: [{ nom: "Position D", court: "D", decel: 0.6 }, { nom: "Position B, récupération forte", court: "B", decel: 1.5 }], usine: 0, kW: 80, freinMixte: true },
-  braise: { retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 105, freinMixte: true },
+  braise: { boost: { duree: 10, attente: 30 }, retenue: [COUPEE, ...TROIS], usine: 1, pedale: { usine: false }, kW: 105, freinMixte: true },
   // Roue libre en D, trois niveaux au levier, puis B : jamais jusqu'à l'arrêt.
   tarn7_elec: { retenue: [{ nom: "Position D, roue libre", court: "D", decel: 0.1 }, { ...TROIS[0], court: "D1" }, { ...TROIS[1], court: "D2", decel: 1 }, { ...TROIS[2], court: "D3", decel: 1.5 }, { nom: "Position B, récupération forte", court: "B", decel: 2 }], usine: 0, kW: 80, freinMixte: true },
   // Roue libre ou palettes au volant ; l'arrêt à une pédale n'existe que sur les coréennes et la compacte chinoise.
@@ -94,6 +96,9 @@ export const optionsEnergie = (genre: "moto" | "voiture", f: { id: string; masse
 
 export interface ReglageEnergie { mode: ModeEnergie; niveau: number; pedale: boolean; /** Nombre de niveaux du modèle à l'enregistrement. */ sur?: number; source?: SourceEnergie }
 
+/** Charge en dessous de laquelle la batterie ne fournit plus la pleine puissance. */
+const CHARGE_BOOST = 0.1;
+
 export class Energie {
   readonly options: OptionsEnergie;
   mode: ModeEnergie = "normal";
@@ -120,6 +125,26 @@ export class Energie {
     this.options = options;
     this.niveau = options.usine;
     this.pedale = options.pedale?.usine ?? false;
+  }
+
+  /** Pleine puissance : secondes restantes, puis secondes avant de pouvoir recommencer. */
+  boost = 0; attenteBoost = 0;
+  /** Appui sur le bouton : pleine puissance, ou arrêt si elle est en cours. `charge` : batterie, 0 à 1. */
+  appuyerBoost(charge: number, avance = true): string {
+    const o = this.options.boost; if (!o) return "";
+    if (this.boost > 0) { this.couperBoost(); return "Pleine puissance coupée"; }
+    if (this.attenteBoost > 0) return `Pleine puissance dans ${Math.ceil(this.attenteBoost)} s`;
+    if (charge < CHARGE_BOOST) return "Batterie trop basse pour la pleine puissance";
+    if (!avance) return "Pleine puissance : en marche avant seulement";
+    this.boost = o.duree; return `Pleine puissance : ${o.duree} s`;
+  }
+  couperBoost() { if (this.boost > 0) { this.boost = 0; this.attenteBoost = this.options.boost!.attente; } }
+  /** À chaque pas ; vrai tant que le moteur doit tout donner. Le moindre coup de frein rend la main au conducteur. */
+  suivreBoost(frein: number, avance: boolean, dt: number): boolean {
+    if (this.boost <= 0) this.attenteBoost = Math.max(0, this.attenteBoost - dt);
+    else if (this.boost <= dt || frein > 0.05 || !avance) this.couperBoost();
+    else this.boost -= dt;
+    return this.boost > 0;
   }
 
   /** Le conducteur a-t-il quelque chose à régler ? */

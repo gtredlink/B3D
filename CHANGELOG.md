@@ -2,6 +2,14 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.75 (1 janvier 2027)
+
+- **Choisir un véhicule** : celui du moment est déjà sélectionné, on valide, la fenêtre se ferme et on roule. Même chose pour un circuit choisi depuis la grande carte.
+- **Carrière** : l'atelier n'est proposé dans le menu que garé devant un garage, et votre outillage devant chez vous. Au bac à sable, il reste ouvert partout.
+- **Braise 220** : bouton OV, toute la puissance et tout le couple pendant 10 secondes, puis 30 secondes d'attente (Maj droite, ou Vue + RB à la manette).
+- **Autoroute** : les autres voitures arrivent à l'allure du flot, voient celles qui s'insèrent ou se rabattent et leur laissent la place : bien moins d'accrochages près des aires et des bretelles.
+- **Aide** : une rubrique pour se repérer dans les menus, une autre pour le bouton OV.
+
 ## 0.1.74 (1 janvier 2027)
 
 - **Menu refait, bien plus clair** : après le chargement, quatre entrées seulement (Carrière, Multijoueur, Bac à sable, Réglages), vos véhicules en photo et quatre chiffres de votre partie.

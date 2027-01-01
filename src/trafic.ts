@@ -800,15 +800,29 @@ export class TraficReseau {
       }
       if (libre > mieux) { mieux = libre; choix = { route: st.route, sens: o.sens as 1 | -1, s: st.s, voie: st.voie }; }
     }
-    if (mieux < 14) { st.pause = radar; return this.endormir(o, st); }
+    if (mieux < (this.chausseeSeparee(choix.route) ? 30 : 14)) { st.pause = radar; return this.endormir(o, st); }
     o.sens = choix.sens; st.route = choix.route; st.s = choix.s; st.voie = choix.voie;
     o.d = this.decalage(st.route, st.voie);
-    o.vit = Math.min(this.vitesseConseillee(i, o, st) * 0.92, Math.max(3, mieux * 0.35));
+    const allure = this.vitesseConseillee(i, o, st) * 0.92; this.situer(o, st);
+    // Sur autoroute, il apparaît lancé comme les autres : posé au pas au milieu du flot, il ferait piler tout le monde. Ailleurs, la place libre décide.
+    o.vit = this.files(st.route) > 1 && this.chausseeSeparee(st.route) ? Math.min(allure, this.allureDuFlot(i)) : Math.min(allure, Math.max(3, mieux * 0.35));
     // Posé devant un feu déjà orange ou rouge : à une allure qui permet de s'arrêter, sinon il le grillerait.
     const n = this.noeudFin(st.route, o.sens), feu = n === undefined ? null : this.feuDevant(o, st, n);
     if (feu && feu !== "vert") o.vit = Math.min(o.vit, Math.sqrt(5 * Math.max(0, this.ligne(st.route, o.sens) - st.s - o.dL)));
     this.choisirSortie(o, st);
     this.situer(o, st);
+  }
+
+  private chausseeSeparee(route: number): boolean { const { r } = this.routes[route]; return !r.bretelle && Boolean(r.terrePlein || r.sensUnique); }
+  /** Vitesse permise par ceux qui le précèdent dans sa file : il doit pouvoir la ramener à la leur en freinant tranquillement. */
+  private allureDuFlot(i: number): number {
+    const o = this.usagers[i], s = Math.sin(o.cap), c = Math.cos(o.cap); let v = Infinity;
+    this.usagers.forEach((a, k) => {
+      const dx = a.x - o.x, dz = a.z - o.z, ecart = dx * s - dz * c - a.dL - o.dL;
+      if (k === i || !(ecart > -o.dL && ecart < 220 && Math.abs(dx * c + dz * s) < 2.4 + ecart * 0.02 + (ecart < 60 ? 3 : 0)) || autreEtage(o, a)) return; // un usager pas encore posé n'a pas de place
+      v = Math.min(v, Math.max(0, a.vit * Math.cos(a.cap - o.cap)) + Math.sqrt(3 * Math.max(0, ecart - 6 - a.vit * 0.8)));
+    });
+    return v;
   }
 
   /** Aucune place près du joueur : l'usager attend hors du monde, sans rien coûter. */
@@ -1363,25 +1377,46 @@ export class TraficReseau {
     o.cap += borne(tourner(vise - o.cap - (avant < 0 ? Math.PI : 0)), -0.22 * pas, 0.22 * pas); o.x += Math.sin(o.cap) * avant * pas; o.z -= Math.cos(o.cap) * avant * pas; o.tour += (avant * pas) / RAYON_ROUE; c.reste -= pas;
   }
 
+  /**
+   * Celui qui vient se mettre devant nous sans y être encore : il déboîte, se rabat ou arrive par une bretelle. Son clignotant et son mouvement se
+   * voient bien avant que sa caisse ne morde notre file ; on lève le pied tout de suite au lieu de piler au dernier moment.
+   */
+  private seRabatDevant(i: number, d: number, portee: number): { ecart: number; v: number } | null {
+    const o = this.usagers[i], st = this.etats[i], s = Math.sin(o.cap), c = Math.cos(o.cap); let pres: { ecart: number; v: number } | null = null;
+    this.usagers.forEach((a, k) => {
+      const e = this.etats[k]; if (k === i || a.libre || e.sommeil > 0) return;
+      const dx = a.x - o.x, dz = a.z - o.z, lo = dx * s - dz * c, la = Math.abs(dx * c + dz * s), ecart = lo - a.dL - o.dL;
+      if (lo < 1 || ecart > portee || la > 9 || la < o.dl + a.dl || Math.cos(a.cap - o.cap) < 0.9 || autreEtage(o, a)) return;
+      const entre = e.engage && e.sortie !== null && this.routes[e.route].r.bretelle === "entree" && st.voie === 0 && (e.sortie.route === st.route || e.sortie.route === st.sortie?.route);
+      // Nous serons passés avant qu'il n'atteigne la file : lever le pied nous mettrait juste à sa hauteur.
+      if (entre && lo - (o.vit - a.vit) * Math.max(0, (e.passage?.longueur ?? 70) * 0.6 - e.s) / Math.max(5, a.vit) < -a.dL - o.dL - 1) return;
+      if (!entre && !(e.route === st.route && a.sens === o.sens && !e.engage && Math.abs(this.cibleLaterale(a, e) - d) < o.dl + a.dl)) return;
+      if (!pres || ecart < pres.ecart) pres = { ecart, v: a.vit };
+    });
+    return pres;
+  }
+
   /** Entrée sur autoroute : le créneau visé dans la file de droite est-il libre quand on y arrivera ? */
   private creneau(i: number, noeud: number, D: number, j: Vehicule): "libre" | "accelerer" | "attendre" {
     const o = this.usagers[i], so = this.etats[i].sortie; if (!so) return "libre";
-    const P = this.etats[i].passage?.longueur ?? 70, v = Math.max(8, o.vit), t = (D + P * 0.6) / v;
+    const p = this.etats[i].passage, P = p?.longueur ?? 70, v = Math.max(8, o.vit), t = (D + P * 0.6) / (v + 1.5); // il accélère sur la bretelle
+    const B = this.surRoute(so.route, so.sens, 0, this.decalage(so.route, 0)), s = Math.sin(B.cap), c = Math.cos(B.cap), le = (x: number, z: number) => (x - B.x) * s - (z - B.z) * c;
+    // Endroit où il entre vraiment dans la file, le long de l'autoroute : toutes les places se mesurent là, sur le terrain.
+    const q = p ? Math.max(0, p.s.findIndex((w) => w >= P * 0.6)) : 0, entree = p ? le(p.x[q], p.z[q]) : 0;
     let avis: "libre" | "accelerer" | "attendre" = "libre";
-    /** `lo` : place par rapport au nœud, négative avant ; `va` : vitesse. Tout se compare à l'instant où l'on change de file. */
+    /** `lo` : place le long de l'autoroute, négative avant la jonction ; `va` : vitesse. Tout se compare à l'instant où l'on change de file. */
     const voir = (lo: number, va: number, dL: number) => {
       if (lo < -330 || lo > 90) return;
-      const e = lo + va * t + P * 0.4, mini = dL + o.dL + 4;
-      if (e > mini + Math.max(0, v - va) * 2 || e < -mini - Math.max(0, va - v) * 2) return;
+      const e = lo + va * t - entree, mini = dL + o.dL + 4;
+      if (e > mini + 5 + Math.max(0, v - va) * 2 || e < -mini - Math.max(0, va - v) * 2) return;
       avis = avis === "attendre" || e > -mini * 0.4 ? "attendre" : "accelerer";
     };
     this.usagers.forEach((a, k) => {
       const e = this.etats[k]; if (k === i || a.libre || e.sommeil > 0 || (e.voie > 0 && (e.engage || a.d < this.decalage(e.route, 0) - 2))) return; // file de gauche, une fois qu'il y est vraiment
-      if (e.engage) { if (e.sortie?.route === so.route && e.sortie.sens === so.sens) voir(e.s, a.vit, a.dL); return; }
-      if (this.routes[e.route].r.bretelle) return;
-      if (e.route === so.route && a.sens === so.sens) voir(e.s, a.vit, a.dL); else if (this.noeudFin(e.route, a.sens) === noeud && !(e.route === so.route)) voir(e.s - this.ligne(e.route, a.sens), a.vit, a.dL);
+      if (this.routes[e.route].r.bretelle && !(e.engage && e.sortie?.route === so.route && e.sortie.sens === so.sens)) return;
+      if (e.route === so.route ? a.sens === so.sens : this.noeudFin(e.route, a.sens) === noeud) voir(le(a.x, a.z), a.vit, a.dL);
     });
-    const B = this.surRoute(so.route, so.sens, 0, this.decalage(so.route, 0)), s = Math.sin(B.cap), c = Math.cos(B.cap), lo = (j.x - B.x) * s - (j.z - B.z) * c, la = (j.x - B.x) * c + (j.z - B.z) * s;
+    const lo = le(j.x, j.z), la = (j.x - B.x) * c + (j.z - B.z) * s;
     if (!autreEtage(o, j) && Math.cos(j.cap - B.cap) > 0.6 && Math.abs(la) < 1.9 + lo * lo * 0.0011) voir(lo, j.vitesse, j.gabarit.demiLongueur);
     return avis;
   }
@@ -1698,6 +1733,8 @@ export class TraficReseau {
     };
     let frein = 0;
     if (chef) frein = idm(chef.ecart, chef.v);
+    // Freinage franc mais jamais d'urgence : tant qu'il n'est pas dans la file, rien n'est encore perdu.
+    if (!st.engage && this.files(st.route) > 1) { const q = this.seRabatDevant(i, cible, portee); if (q) frein = Math.max(frein, Math.min(idm(Math.max(1, q.ecart), q.v), 1 + 4 / amax)); }
     // Regard ailleurs : il ne voit pas que ça freine devant. Jamais au point de foncer sur le joueur arrêté.
     if (st.faute === "distrait" && chef && chef.qui >= 0) frein = 0;
     // Il a forcé le passage : il ne réagit qu'au dernier moment.

@@ -97,7 +97,7 @@ test("aire séparée : la circulation y passe sans se bloquer, et l'autoroute re
     assert.ok(n > 500 && v / n > 20, `${a.nom} : autoroute à ${((v / n) * 3.6).toFixed(0)} km/h`); assert.ok(sortie.points.length > 10);
   }
   // Accrochages de changement de file, carambolage compté une fois. Sur douze graines : 2 à 4 par heure, avec ou sans les derniers véhicules (`.reprise/acc-aires.mts`) ; ici, dix minutes.
-  assert.ok(accidents <= 3, `${accidents} accidents`); assert.ok(passages >= 4, `${passages} passages par les aires`);
+  assert.ok(accidents <= 1, `${accidents} accidents`); assert.ok(passages >= 4, `${passages} passages par les aires`);
 });
 
 test("aire séparée : une autoroute déjà parcourue le reste une fois coupée en morceaux", () => {

@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 1er janvier 2027, version 0.1.74 en préparation.
+État : 1er janvier 2027, version 0.1.75 en préparation.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -777,7 +777,7 @@ Un avertisseur coincé se tait après 30 s.
 - Tests : `performances.test.ts`, `fluidite.test.ts`, `rendu.test.ts`, `ombres.test.ts`, `visibilite.test.ts`.
 
 ## 24. Interface, langues et accessibilité
-- Menu à deux niveaux. L'accueil montre quatre entrées (Carrière, Multijoueur, Bac à sable, Réglages), les véhicules en photo et quatre chiffres de la carrière. Carrière et Bac à sable ouvrent « Carte et départ », « Bilan », « Partie » ; Réglages ouvre « Conduite », « Commandes », « Image et son », « Aide ». Les réglages fins se déplient, jamais l'un dans l'autre (`tests/menu.test.ts`). Il met le jeu en pause.
+- Menu à deux niveaux. L'accueil montre quatre entrées (Carrière, Multijoueur, Bac à sable, Réglages), les véhicules en photo et quatre chiffres de la carrière. Carrière et Bac à sable ouvrent « Carte et départ », « Bilan », « Partie » ; Réglages ouvre « Conduite », « Commandes », « Image et son », « Aide ». Les réglages fins se déplient, jamais l'un dans l'autre (`tests/menu.test.ts`). Il met le jeu en pause. Un choix simple est présélectionné, se valide et referme la fenêtre ; curseurs, réglages fins, devis et atelier restent ouverts. En carrière, l'atelier n'est au menu que garé devant un garage ou chez soi (`atelierDuMenu`, `menu.test.ts`).
 - Rien ne se recouvre, même avec tout à l'écran. Tout élément affiché en conduite s'inscrit au placement (`agencement.ts`, `agencement.test.ts`).
 - Tout nouveau mécanisme est expliqué dans l'onglet Aide (`aide.ts`, `aide.test.ts`).
 - Six langues : français, anglais, allemand, espagnol, italien, portugais. La langue du navigateur est choisie, le français à défaut (`langues.ts`, `langues.test.ts`).

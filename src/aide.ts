@@ -3,12 +3,17 @@ import type { Action } from "./entrees.ts";
 
 export interface Rubrique { titre: string; actions: readonly Action[]; texte: readonly string[] }
 /** Nom du bouton affiché à l'écran, sur un appareil tactile. */
-export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", carte: "Mini-carte", livraisons: "Missions", camera: "Vue", recentrer: "◎", monter: "+", descendre: "−" };
+export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", carte: "Mini-carte", livraisons: "Missions", boost: "OV", camera: "Vue", recentrer: "◎", monter: "+", descendre: "−" };
 export const AIDE: readonly Rubrique[] = [
   { titre: "Premiers pas", actions: ["menu", "carte"], texte: [
-    "Choisissez un véhicule dans Jouer, puis Rouler. Le menu met toujours le jeu en pause.",
+    "Quatre entrées au menu principal : Carrière, Multijoueur, Bac à sable, Réglages. Choisissez la vôtre, prenez un véhicule en photo juste dessous, puis Rouler.",
     "En mode carrière, l'argent se gagne et se dépense. En bac à sable, tout est offert et rien ne se gagne : idéal pour essayer.",
-    "Trop difficile ? L'onglet Conduite règle les aides, l'onglet Partie la difficulté.",
+    "Trop difficile ? Dans les Réglages, l'onglet Conduite règle les aides. La difficulté de la carrière est dans son onglet Partie.",
+  ] },
+  { titre: "Se repérer dans les menus", actions: ["menu", "garage"], texte: [
+    "Carrière et Bac à sable ont trois onglets : Carte et départ, Bilan, Partie. Les Réglages en ont quatre : Conduite, Commandes, Image et son, Aide. Une flèche déplie les réglages fins.",
+    "Touchez une fiche de véhicule pour la présélectionner, puis « Prendre le volant » : la fenêtre se ferme et vous roulez. À la manette, A valide, B revient, LB et RB changent d'onglet.",
+    "En carrière, l'atelier s'ouvre dans un garage, et votre outillage chez vous : garez-vous d'abord devant. Au bac à sable, il s'ouvre partout.",
   ] },
   { titre: "Gagner de l'argent", actions: ["livraisons"], texte: [
     "La liste des missions propose colis, taxi, bus et secours. Rendez-vous au départ indiqué et arrêtez-vous dans la balise.",
@@ -29,7 +34,7 @@ export const AIDE: readonly Rubrique[] = [
     "Une route parcourue en entier rapporte une prime, et chaque palier de kilomètres découverts un super bonus. Trente bonus dorés, absents de la carte, attendent au bord des petites routes.",
   ] },
   { titre: "Aller au circuit", actions: ["carte"], texte: [
-    "Depuis la carte, trois circuits s'ouvrent à votre véhicule. L'usure, l'essence et les accidents y comptent comme sur la route.",
+    "Depuis la carte, cinq circuits s'ouvrent à votre véhicule. L'usure, l'essence et les accidents y comptent comme sur la route.",
     "L'assurance de la route n'y vaut pas : une assurance à la journée se choisit au départ. Sans elle, glissières et véhicules abîmés par votre faute sont à payer.",
     "Au paddock, au parking ou aux stands : plein, recharge, ateliers, pneus de piste, votre outillage, et le retour chez vous.",
     "Accident ou panne : remis sur la piste sans réparation, ou dépanné jusqu'aux stands. Six épreuves de circuit, véhicule prêté, sont dans la fenêtre des missions.",
@@ -117,6 +122,10 @@ export const AIDE: readonly Rubrique[] = [
     "Sur Tamarack Rapide et Grand Volt, la place se paie à la minute une fois la charge finie. Tamarack Rapide coûte moins cher la nuit. En carrière, un abonnement baisse le prix du kWh.",
     "Une hybride rechargeable prend l'essence à la pompe et le courant à la borne. Une hybride sans prise ne prend que de l'essence.",
   ] },
+  { titre: "Pleine puissance au bouton", actions: ["boost"], texte: [
+    "Certaines sportives électriques ont un bouton OV : 100 % de la puissance et du couple pendant 10 s, même sans appuyer à fond. Il faut ensuite attendre 30 s.",
+    "Un coup de frein ou un second appui la coupe aussitôt. Sous 10 % de batterie, elle n'est plus disponible.",
+  ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [
     "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage BD annonce ses prix.",
     "L'assurance, dans Partie, paie une part des réparations ; un accident responsable monte le malus. Sans elle, vous payez aussi les dégâts des autres, et 750 € au premier contrôle.",
@@ -163,7 +172,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Vues, phares et circulation", actions: ["camera", "recentrer", "phares"], texte: [
     "Changez de vue en roulant ; en vue libre, faites glisser pour regarder autour.",
     "Un appel de phares invite celui qui traîne devant à se ranger.",
-    "La page Carte et départ règle la circulation, l'heure, la pluie et la carte. En carrière, trois circuits sont ouverts.",
+    "La page Carte et départ règle la circulation, l'heure, la pluie et la carte. En carrière, les circuits s'ouvrent depuis la grande carte.",
     "Image : Fluide, Moyen, HD ou Ultra. Si la cadence baisse, la finesse s'allège toute seule pour viser 60 images par seconde.",
   ] },
   { titre: "Personnaliser l'image", actions: [], texte: [
@@ -171,7 +180,7 @@ export const AIDE: readonly Rubrique[] = [
     "Au-dessus de 100 %, l'image est calculée trop grande puis réduite : bords plus lisses, mais bien plus de travail pour la carte graphique.",
   ] },
   { titre: "Rétroviseurs", actions: [], texte: [
-    "Rétroviseurs, dans l'onglet Image : glaces en vue intérieure, et rétroviseur virtuel en haut de toutes les vues. Ils demandent du calcul ; aucun en Fluide.",
+    "Rétroviseurs, dans les Réglages, onglet Image et son : glaces en vue intérieure, et rétroviseur virtuel en haut de toutes les vues. Ils demandent du calcul ; aucun en Fluide.",
     "« Régler les rétroviseurs » : images par seconde, définition, et jusqu'où l'on voit le décor, les véhicules, les arbres et les piétons.",
   ] },
   { titre: "Multijoueur (bêta)", actions: [], texte: [

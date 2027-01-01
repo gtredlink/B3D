@@ -63,7 +63,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Tout l'argent vient des missions et des épreuves** ; **défis d'éco-conduite** facultatifs sur les courses et livraisons (+35 % sous la consommation visée).
 - **GPS** : itinéraire tracé sur la carte et la minimap vers la mission, la station ou le garage. Plusieurs missions à la fois, une seule suivie par le GPS, au choix.
 - **Revente** depuis « Mes véhicules » : reprise immédiate, ou annonce à un particulier, mieux payée mais à attendre. Un neuf perd environ 20 % à la sortie du garage, puis suit la cote selon l'âge, les kilomètres et l'état.
-- **Menu** : quatre entrées (Carrière, Multijoueur, Bac à sable, Réglages) ; les réglages fins se déplient.
+- **Menu** : quatre entrées (Carrière, Multijoueur, Bac à sable, Réglages) ; les réglages fins se déplient. Un véhicule se présélectionne d'un appui, « Prendre le volant » ferme la fenêtre et lance la conduite. En carrière, l'atelier ne s'ouvre que garé devant un garage ; au bac à sable, partout.
 - **Aide** : dans les Réglages, un onglet explique les mécanismes du jeu et rappelle les commandes.
 - **Choix du véhicule** : fiches comparables avec photo ; l'atelier montre le véhicule tel qu'il est, peinture et dégâts compris.
 - **Heure** : jour, soir, nuit ou cycle complet (une heure par défaut), avec phares, feux et éclairage public.
@@ -75,7 +75,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Explorer un lieu réel** (bêta, bac à sable) : un lieu cherché par son nom, ses coordonnées ou sur une carte, et ses vraies routes (IGN et OpenStreetMap). Europe de l'Ouest, connexion nécessaire.
 - **Favoris** : une étoile sur chaque fiche de véhicule et un filtre ; la liste suit la sauvegarde en fichier.
 - **Épreuves**, dans la fenêtre des missions : vingt-neuf, d'une à quatorze minutes, en sept catégories (contre la montre, circuit, terre et gravier, conduite douce, économie, lourdement chargé, sang-froid ; pli urgent, colis en verre, descente du col, réserve de carburant, frôlements…), véhicule prêté, médailles bronze, argent et or. Chaque médaille verse sa prime une fois.
-- **Diagnostic** : Réglages, onglet Aide, « Signaler un comportement étrange ». Il enregistre les 30 dernières minutes de conduite (commandes, position, pneus, aides, images par seconde), marque les instants voulus (F8, ou Vue + B) et les range dans un fichier à joindre à un [signalement](https://github.com/gtredlink/B3D/issues), que le jeu ouvre prérempli. Rien n'est envoyé tout seul, et un lieu réel exploré n'y figure ni par son nom ni par ses coordonnées. Lecture : `node outils/telemetrie.ts fichier [seconde]`.
+- **Diagnostic** : Réglages, onglet Aide, « Signaler un comportement étrange ». Il enregistre les 30 dernières minutes de conduite (commandes, position, pneus, aides, images par seconde), marque les instants voulus (F8, ou Vue + B) et les range dans un fichier à joindre à un [ticket (issue)](https://github.com/gtredlink/B3D/issues), que le jeu ouvre prérempli. Rien n'est envoyé tout seul, et un lieu réel exploré n'y figure ni par son nom ni par ses coordonnées. Lecture : `node outils/telemetrie.ts fichier [seconde]`.
 - **Sauvegarde** : automatique sur l'appareil ; Carrière, onglet Partie, pour l'enregistrer dans un fichier et la reprendre ailleurs.
 
 ## Conduite
@@ -481,6 +481,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | `3` | Véhicule de secours : gyrophares et deux-tons ; à l'arrêt devant un feu, lance à incendie (manette : croix gauche, qui enchaîne deux-tons, gyrophares seuls et barrage) |
 | `9` | Véhicule de secours : gyrophares seuls, on s'écarte de plus près et sans bruit |
 | `0` | Véhicule de secours à l'arrêt sur la route : bloquer la circulation, puis la rétablir ; dans un carrefour, toutes les branches s'arrêtent |
+| `Maj droite` | Bouton OV de certaines électriques : pleine puissance pendant 10 s, puis 30 s d'attente (manette : `Vue` + `RB`) |
 | `V` | Basculer moto / voiture |
 | `R` | Bac à sable : replacer et réparer. Carrière : appeler la dépanneuse, ou repartir après une chute |
 | `Échap` | Menu / pause |
@@ -503,7 +504,7 @@ Toutes les touches se modifient dans le menu.
 
 ### Manette et Steam Deck
 
-`RT` accélère, `LT` freine, stick gauche pour diriger, `A` frein arrière, `B` embrayage, `LB`/`RB` rapports, `X` repartir, `Y` vue, `Vue` carte, `Menu` réglages, croix : colis, garage, rappel du régulateur, pleins phares. Régulateur : `Vue` tenue avec `X` (tenir ou couper), croix haut / bas (plus / moins), gauche (reprendre, aussi sans `Vue`), droite (distance) ; la carte s'ouvre quand on relâche `Vue` seule. Les menus se parcourent à la croix (`A` valide, `B` revient).
+`RT` accélère, `LT` freine, stick gauche pour diriger, `A` frein arrière, `B` embrayage, `LB`/`RB` rapports, `X` repartir, `Y` vue, `Vue` carte, `Menu` réglages, croix : colis, garage, rappel du régulateur, pleins phares. Régulateur : `Vue` tenue avec `X` (tenir ou couper), croix haut / bas (plus / moins), gauche (reprendre, aussi sans `Vue`), droite (distance). Pleine puissance d'une électrique qui a le bouton OV : `Vue` tenue avec `RB` ; la carte s'ouvre quand on relâche `Vue` seule. Les menus se parcourent à la croix (`A` valide, `B` revient, `LB`/`RB` changent d'onglet).
 
 Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis Steam et choisissez la disposition « Gamepad ». Sans cela, SteamOS transforme les boutons en clavier et souris. Si Chrome, installé en Flatpak, ne voit pas la manette : `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome`, puis relancez-le.
 

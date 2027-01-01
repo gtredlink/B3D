@@ -2067,7 +2067,8 @@ function activerMonde(
     dire("Carte réelle indisponible : vérifiez la connexion", 4);
   });
 }
-interface OptionsMonde { reprendrePos?: boolean }
+/** `rouler` : choisi en jouant, sur la grande carte ; on repart dès que la carte est là. */
+interface OptionsMonde { reprendrePos?: boolean; rouler?: boolean }
 /** `chargement` : une carte réelle arrive par le réseau. `mondePose` : une première carte est en place. */
 let demandeMonde = 0, chargement = false, mondePose = false;
 /** Toute autre action sur la carte (piste, épreuve, autre monde) rend caduc un téléchargement en cours. */
@@ -2139,6 +2140,8 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
   dire(avecFacture(`${nom}${suffixe}`, facture), facture ? 4 : 2.6);
   reclamerCircuit(Infinity); accidentPiste.oublier(); if (sejour && !retour && !carte.circuit) sejour = null;
   menu();
+  // La carte est choisie : il ne reste qu'à rouler, le bouton est présélectionné.
+  if (opts.rouler && pause) mettrePause(false); else if (pause && page === "jeu" && !$("rouler").hidden) $("rouler").focus({ preventScroll: true });
 }
 
 // --- Aller au circuit et en revenir
@@ -2150,12 +2153,12 @@ function chargerCircuit(id: string, puis: (d: DonneesMonde) => void) {
 /** Choix du circuit, puis de l'assurance de la journée. Rien n'est payé avant l'arrivée. */
 function allerAuCircuit() {
   if (epreuve || carteActive.circuit || teleportationBloquee()) return;
-  basculerGrandeCarte(false); $("menu").hidden = true;
+  const dansMenu = pause; basculerGrandeCarte(false); $("menu").hidden = true;
   const retourJeu = () => { $("depannage").hidden = true; if (pause) { $("menu").hidden = false; menu(); } };
   vueDepannage("Aller au circuit", mode === "bac" ? "Retour sur l'île par la carte" : "Avec votre véhicule : l'usure, l'essence et les accidents comptent", CIRCUITS_CARRIERE.map((id, i) => {
     const m = mondeReel(id)!; return carteDepannage(m.nom, [[DIRE_CIRCUITS[id]]], "", balise("b", "⚑", "taxi"), () => {
       $("depannage").hidden = true;
-      if (mode === "bac") { sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom); } else if (regles().assurance) choisirCouverture(m.nom, (c) => partirAuCircuit(id, c), () => allerAuCircuit()); else partirAuCircuit(id, "aucune");
+      if (mode === "bac") { sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom, { rouler: !dansMenu }); } else if (regles().assurance) choisirCouverture(m.nom, (c) => partirAuCircuit(id, c), () => allerAuCircuit()); else partirAuCircuit(id, "aucune");
     }, i === 0);
   }), retourJeu);
 }
@@ -3381,7 +3384,14 @@ function rendreGarage() {
 
 $("fermer-garage").onclick = () => basculerGarage(false);
 $("btn-garage").onclick = () => { if (ouvrirEpave()) return; const q = aLaPompe(); if (q) ouvrirPompe(q); else if (auPaddock()) ouvrirPaddock(); else if (auGonfleur) regonfler(); else if (concessionVisitee) entrerConcession(concessionVisitee); else basculerGarage(true); };
-$("ouvrir-garage-menu").onclick = () => basculerGarage(true);
+/** Ce qu'ouvre le bouton d'atelier du menu : partout au bac à sable ; en carrière, seulement le garage ou le logement où l'on est garé. */
+function atelierDuMenu(): { nom: string; ouvrir: () => void } | null {
+  if (epreuve || sejour) return null;
+  if (mode === "bac") return { nom: "Atelier & Tuning", ouvrir: () => basculerGarage(true) };
+  const g = garageProche(v.x, v.z, ateliersPour(carteActive.garages, v.genre)); if (g && g.dist <= RAYON_GARAGE) return { nom: "Atelier & Tuning", ouvrir: () => basculerGarage(true, g.garage) };
+  const l = logementProche(carteActive, v.x, v.z); return l && chezMoi(l) ? { nom: "Chez vous", ouvrir: () => ouvrirMaison(l) } : null;
+}
+$("ouvrir-garage-menu").onclick = () => atelierDuMenu()?.ouvrir();
 $("garage-reset").onclick = () => {
   const c = garageStore.illimite; choisirAtelier((q) => { Object.assign(q, choixOrigine(q)); }); if (c) dire("Véhicule remis d'origine (pièces achetées conservées)", 2);
 };
@@ -3407,6 +3417,7 @@ function suivreBoite() {
 /** Réglages d'une hybride ou d'une électrique : au bouton, au clavier, aux palettes de la manette. */
 function reglerEnergie(quoi: BoutonEnergie | "pedale" | "plus" | "moins") {
   const e = v.energie;
+  if (quoi === "boost") return dire(e?.appuyerBoost(v.carburant / Math.max(0.1, v.capaciteReservoir), voiture.rapport > 0) || "Ce véhicule n'a pas ce réglage", 1.6);
   if (!e?.reglable) { if (quoi === "retenue" || quoi === "pedale") dire("Ce véhicule n'a pas ce réglage", 1.4); return; }
   const texte = quoi === "source" || (quoi === "pedale" && e.options.sources) ? e.sourceSuivante((s) => voiture.refusSource(s)) : quoi === "mode" ? e.modeSuivant(v === voiture ? voiture.refusVe : "") : quoi === "retenue" ? e.niveauSuivant() : quoi === "pedale" ? e.basculerPedale() || "Ce véhicule n'a pas ce réglage" : e.palette(quoi === "plus" ? 1 : -1);
   if (texte) dire(texte, 1.8);
@@ -3575,7 +3586,7 @@ const STYLES: Record<Qualite, string> = { fluide: "Fluide", moyen: "Moyen", hd: 
 const MODES_MOBILE: Record<ModeMobile, string> = { auto: "Auto", accelero: "Accéléromètre", tactile: "Curseur", off: "Désactivé" };
 const ORIENTATIONS_MOBILE: Record<OrientationMobile, string> = { auto: "Auto", paysage: "Paysage", portrait: "Portrait" };
 const AZERTY: Record<string, string> = { KeyW: "Z", KeyA: "Q", KeyQ: "A", KeyZ: "W", Semicolon: "M", Period: ":" };
-const nomTouche = (c: string) => ({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Space: "Espace", ShiftLeft: "Maj gauche", Backspace: "Retour arrière", Escape: "Échap" } as Record<string, string>)[c]
+const nomTouche = (c: string) => ({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Space: "Espace", ShiftLeft: "Maj gauche", ShiftRight: "Maj droite", Backspace: "Retour arrière", Escape: "Échap" } as Record<string, string>)[c]
   ?? (disposition?.get(c) ?? (navigator.language.startsWith("fr") ? AZERTY[c] : undefined) ?? (c === "Period" ? "." : c.replace(/^Key|^Digit/, ""))).toUpperCase();
 let disposition: Map<string, string> | undefined;
 const nav = navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } };
@@ -3637,7 +3648,7 @@ function montrerShowroom(chez?: Concession, sures?: ReturnType<typeof occasionsS
     choisir: (genre, id) => { const kart = genre === "voiture" && KARTS.find((k) => k.id === id); if (kart) { prendreKart(kart); menu(); return; } finirService(); if (garageStore.perte) { garageStore.oublierPerte(); aRefaire = true; } if (genre === "moto") selectionnerMoto(id, aRefaire); else selectionnerVoiture(id, aRefaire); aRefaire = false; if (rentrerChezSoi) { rentrerChezSoi = false; garerChezSoi(); } else if (chez && !sures) garerDevant(chez); if (bosses) { cabosser(bosses); bosses = 0; } menu(); },
     emport: emportVehicule,
     peindre: mode !== "bac" ? undefined : (g, id, c) => { garageStore.choisirUsine(g, id, c); aRefaire = true; },
-    fermer: () => { const suite = apresChoix; apresChoix = null; if (suite) { suite(); return; } menu(); if (ouvrirEpave()) return; if (debut) { debut = false; prendreRoute(); } else if (chez) mettrePause(false); },
+    fermer: (roule) => { const suite = apresChoix; apresChoix = null; if (suite) { suite(); return; } menu(); if (ouvrirEpave()) return; if (debut) { debut = false; prendreRoute(); } else if (chez) mettrePause(false); else if (roule) prendreRoute(); },
     achat: mode === "bac" ? undefined : {
       credits: () => garageStore.credits, possede: (g, id) => garageStore.possede(g, id), premier: () => garageStore.parc.length === 0 && !garageStore.perte, places: () => ({ pris: garageStore.parc.length, total: garageStore.places }), echange: echangeDe,
       acheter: (g, id, occ, prix, usine) => {
@@ -4140,7 +4151,7 @@ function menu() {
   if (carteDuMenu !== carteActive.id) { carteDuMenu = carteActive.id; ($("plus-pilotes") as HTMLDetailsElement).open = Boolean(carteActive.circuit); } // sur un circuit, c'est le réglage principal
   if (effacementAConfirmer) { effacementAConfirmer = false; montrerSauvegarde(); } // le texte lu ne vaut que pour le mode où on l'a lu
   $("epreuve-recommencer").hidden = $("epreuve-quitter").hidden = !epreuve;
-  $("ouvrir-garage-menu").hidden = epreuve !== null || sejour !== null; $("ouvrir-livraisons-menu").hidden = epreuve !== null; $("ouvrir-livraisons-menu").textContent = carteActive.circuit ? "Épreuves" : "Missions et épreuves (L)"; $("bloc-circulation").hidden = Boolean(carteActive.circuit?.karting); $("bloc-pilotes").hidden = pilotesPiste === null || epreuve !== null; if (!carteActive.circuit?.karting) $("bloc-karts").hidden = true;
+  { const a = atelierDuMenu(); $("ouvrir-garage-menu").hidden = !a; if (a) $("ouvrir-garage-menu").textContent = a.nom; } $("ouvrir-livraisons-menu").hidden = epreuve !== null; $("ouvrir-livraisons-menu").textContent = carteActive.circuit ? "Épreuves" : "Missions et épreuves (L)"; $("bloc-circulation").hidden = Boolean(carteActive.circuit?.karting); $("bloc-pilotes").hidden = pilotesPiste === null || epreuve !== null; if (!carteActive.circuit?.karting) $("bloc-karts").hidden = true;
   $("rouler").textContent = epreuve || aRoule ? "Reprendre" : "Rouler"; $("rouler").hidden = sansVehicule();
   $("mode-info").textContent = MODES[mode][1]; montrerBilan();
   $("bloc-argent").hidden = mode === "bac";
@@ -4521,7 +4532,7 @@ function agir(a: Action) {
     const gp = garageProche(v.x, v.z, ateliersPour(carteActive.garages, v.genre));
     if (!pause && concessionVisitee && v.vitesse < 2) entrerConcession(concessionVisitee);
     else if (!pause && gp && gp.dist <= RAYON_GARAGE) basculerGarage(true, gp.garage);
-    else if (pause) basculerGarage(true);
+    else if (pause) atelierDuMenu()?.ouvrir();
     else if (gp) dire(`Garage le plus proche : ${gp.garage.nom} (${Math.round(gp.dist)} m)`, 2.0);
     return;
   }
@@ -4531,7 +4542,7 @@ function agir(a: Action) {
   if ((a === "monter" || a === "descendre") && palettesEnergie()) reglerEnergie(a === "monter" ? "moins" : "plus");
   else if (a === "monter") v.changerRapport(1);
   else if (a === "descendre") v.changerRapport(-1);
-  else if (a === "retenue" || a === "pedale") reglerEnergie(a);
+  else if (a === "retenue" || a === "pedale" || a === "boost") reglerEnergie(a);
   else if (a === "secours") { if (enchaine) secours.enchainer(v); else secours.actionner(v); }
   else if (a === "gyro") secours.basculerGyro(v);
   else if (a === "bloquer") secours.bloquer(v);
@@ -5319,7 +5330,7 @@ function image(t: number) {
   entrees.mobile.afficherBoite(v.energie?.options.modes ? MODES_ENERGIE[v.energie.mode].court : aides.boiteAuto ? MODES_BOITE[aides.modeBoite].lettre : "M");
   if (v.energie !== energieSuivie) {
     energieSuivie = v.energie; rappelerEnergie(stockage, v);
-    panneauEnergie.nommerTouches({ source: nomTouche(entrees.touches.pedale[0]), mode: nomTouche(entrees.touches.boite[0]), retenue: nomTouche(entrees.touches.retenue[0]) });
+    panneauEnergie.nommerTouches({ boost: nomTouche(entrees.touches.boost[0]), source: nomTouche(entrees.touches.pedale[0]), mode: nomTouche(entrees.touches.boite[0]), retenue: nomTouche(entrees.touches.retenue[0]) });
   }
   if (v.energie?.avis) { dire(v.energie.avis, 2.4); v.energie.avis = ""; }
   panneauEnergie.suivre(v);

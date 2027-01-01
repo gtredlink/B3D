@@ -120,3 +120,15 @@ test("hybrides : pied levé en D, silence ; même batterie basse, et batterie ha
     if (v.energie!.options.retenue[1].entraine) { v.energie!.niveau = 1; rouler(v, 1.5); assert.ok(v.entraine && v.tours > 900, `${f.id} : B entraîne le moteur`); assert.equal(v.carburant, c); }
   }
 });
+
+test("pleine puissance au bouton : 100 % du moteur pendant 10 s sans toucher l'accélérateur, 30 s d'attente, coupée au frein", () => {
+  const v = creer("braise", 60), e = v.energie!; let kW = 0, t = 0;
+  rouler(v, 0.5, { gaz: 0.2 }); assert.ok(e.flux.roues < 60, `un filet de gaz reste un filet de gaz (${e.flux.roues.toFixed(0)} kW)`);
+  e.appuyerBoost(1); rouler(v, 12, { gaz: 0.2 }, () => { if (e.boost > 0) t += 0.001; kW = Math.max(kW, e.flux.roues); });
+  assert.ok(Math.abs(t - 10) < 0.02, `${t.toFixed(2)} s`); assert.ok(e.attenteBoost > 27 && e.attenteBoost <= 30);
+  const plein = creer("braise", 60); let max = 0; rouler(plein, 10, { gaz: 1 }, () => { max = Math.max(max, plein.energie!.flux.roues); });
+  assert.ok(Math.abs(kW / max - 1) < 0.01, `le bouton donne ce que donne la pédale à fond : ${kW.toFixed(0)} et ${max.toFixed(0)} kW`);
+  assert.match(e.appuyerBoost(1), /dans \d+ s/); assert.equal(e.boost, 0); rouler(v, 30); assert.equal(e.attenteBoost, 0);
+  e.appuyerBoost(1); rouler(v, 0.2, { freinAvant: 0.3 }); assert.equal(e.boost, 0, "le frein coupe"); rouler(v, 31);
+  assert.match(e.appuyerBoost(0.05), /Batterie/); assert.equal(e.boost, 0); assert.equal(creer("electrique").energie!.appuyerBoost(1), "");
+});

@@ -58,6 +58,7 @@ N'activez pas Proton : c'est une application Linux.
 | `X` / `Y` | Repartir / changer de vue |
 | `Affichage` / `Menu` | Carte / réglages |
 | `Affichage` tenu + `X` ou croix | Régulateur : tenir ou couper ; haut / bas : consigne, gauche : reprendre, droite : distance |
+| `Affichage` tenu + `R1` | Pleine puissance pendant 10 s, sur une électrique qui a le bouton OV |
 | Croix | Colis, garage, rappel du régulateur, pleins phares ; se déplacer dans les menus |
 
 ## Mettre à jour
@@ -75,8 +76,8 @@ curl -fL -o B3D.nouveau https://github.com/gtredlink/B3D/releases/latest/downloa
 - **Le jeu ne s'ouvre pas** : revérifiez l'étape 2. Sinon, prenez `B3D-linux-x64.tar.gz`, clic droit → **Extraire**, et ajoutez à Steam le fichier `b3d` du dossier extrait.
 - **L'écran reste noir ou le fichier est refusé** : le téléchargement est sans doute incomplet, recommencez-le.
 - **La manette ne répond pas** : revoyez la disposition **Gamepad**, puis relancez le jeu.
-- **Le stick est trop vif ou trop mou** : menu → **Commandes** → **Sensibilité du stick**.
-- **Ça saccade** : menu → **Image** → **Fluide**, et **Circulation** → **Normale** ou moins. Dans le menu rapide (`…`) → **Performances**, limiter à 40 images/s donne souvent une conduite plus régulière.
+- **Le stick est trop vif ou trop mou** : menu → **Réglages** → **Commandes** → **Sensibilité du stick**.
+- **Ça saccade** : menu → **Réglages** → **Image et son** → **Fluide**, et, dans **Carrière** ou **Bac à sable**, **Carte et départ** → **Circulation** → **Normale** ou moins. Dans le menu rapide (`…`) → **Performances**, limiter à 40 images/s donne souvent une conduite plus régulière.
 - **Ma partie du site n'apparaît pas** : c'est normal, l'application a sa propre sauvegarde.
 
 Un souci, une remarque ? Ouvrez un [ticket](https://github.com/gtredlink/B3D/issues) avec la version du jeu et ce que vous voyez.

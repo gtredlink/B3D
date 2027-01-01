@@ -18,3 +18,13 @@ test("menu : jamais de réglages à déplier l'un dans l'autre", () => {
   let fond = 0;
   for (const m of menu.matchAll(/<(\/?)details/g)) { fond += m[1] ? -1 : 1; assert.ok(fond >= 0 && fond <= 1, menu.slice(m.index, m.index! + 90)); }
 });
+test("menu : prendre un véhicule ferme la fenêtre et rend la main", () => {
+  const s = readFileSync(new URL("../src/showroom.ts", import.meta.url), "utf8");
+  const choix = [...s.matchAll(/o\.choisir\(genre, f\.id\);(.{0,60})/g)];
+  assert.ok(choix.length >= 2); for (const m of choix) assert.match(m[1], /ouvrirShowroom\(null, true\)/);
+  assert.match(main, /else if \(roule\) prendreRoute\(\)/);
+});
+test("menu : en carrière, pas d'atelier hors d'un garage ou de chez soi", () => {
+  const f = main.slice(main.indexOf("function atelierDuMenu"), main.indexOf('$("ouvrir-garage-menu").onclick'));
+  assert.match(f, /mode === "bac"/); assert.match(f, /RAYON_GARAGE/); assert.match(f, /chezMoi\(l\)/);
+});
