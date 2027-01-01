@@ -329,3 +329,16 @@ test("autoroute coupée au bord de la zone : qui la quitte attend hors du monde,
   for (let t = 0; t < 60; t += 1 / 30) { T.pas(1 / 30, j); T.usagers.forEach((o: any, i: number) => { if (T.etats[i].sommeil > 0) { dormeurs++; assert.ok(Math.hypot(o.x, o.z) > 1e5, `usager en attente posé sur la route à t ${t.toFixed(1)}`); } assert.ok(!o.libre, `accident à t ${t.toFixed(1)}`); }); }
   assert.ok(dormeurs > 20);
 });
+test("pont au-dessus d'une voie rapide : toujours de quoi passer dessous, même quand le pont porte lui aussi une voie rapide et que les données l'annoncent trop bas", () => {
+  const base = brut.routes[0], voie = (id: string, pts: number[][], niveau: number, large: boolean) => ({ ...structuredClone(base), geometry: { type: "LineString", coordinates: pts }, properties: { ...structuredClone(base.properties), cleabs: `TRONROUT000000000000${id}`, nature: large ? "Route à 2 chaussées" : "Route à 1 chaussée", importance: large ? "1" : "3", position_par_rapport_au_sol: String(niveau), largeur_de_chaussee: large ? 14 : 7, nombre_de_voies: large ? 4 : 2, sens_de_circulation: "Double sens", vitesse_moyenne_vl: large ? 110 : 80, cpx_numero: large ? `N${id}` : `D${id}`, nom_1_gauche: "", nom_1_droite: "" } });
+  const X = 716_500, Y = 7_007_500;
+  for (const large of [true, false]) {
+    const l = { ...lot({ e: 715, n: 7006, le: 3, ln: 3 }), batiments: [], eaux: [], habitations: [] } as any; l.relief.h.fill(50);
+    l.routes = [voie("1001", [[X - 1400, Y, 50], [X - 300, Y, 50], [X, Y, 50], [X + 300, Y, 50], [X + 1400, Y, 50]], 0, true), voie("1002", [[X, Y - 1400, 50], [X, Y - 300, 50], [X, Y - 30, 52.6]], 0, large), voie("1003", [[X, Y - 30, 52.6], [X, Y + 30, 52.6]], 1, large), voie("1004", [[X, Y + 30, 52.6], [X, Y + 300, 50], [X, Y + 1400, 50]], 0, large)];
+    const tuiles = new Map([A, ...voisinesDe(A)].map((k) => [k, controler(convertirTuile(l, ...(k.split("_").map(Number) as [number, number]))).tuile])), g = etapesTuile(A, O, tuiles, () => false); let r = g.next(); while (!r.done) r = g.next();
+    const { donnees, carte } = r.value, pont = donnees.routes.find((q: any) => q.niveau > 0)!, sous = donnees.routes.filter((q: any) => !q.niveau); assert.ok(pont, "un pont");
+    const x = X - O.e, z = O.n - Y, route = Math.min(...sous.flatMap((q: any) => q.points.filter((p: any) => Math.hypot(p.x - x, p.z - z) < 5).map((p: any) => p.y))), haut = pont.points.reduce((a: any, b: any) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)).y;
+    assert.ok(haut - route > 5.2 && haut - route < 7, `${(haut - route).toFixed(2)} m sous un pont ${large ? "de voie rapide" : "de route"}`);
+    for (const d of [-12, -4, 0, 4, 12]) assert.ok(Math.abs(carte.hauteurSol(x + 3, z + d, route + 0.5) - route) < 0.3, "sous le pont, le sol est la route du dessous");
+  }
+});

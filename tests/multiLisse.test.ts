@@ -6,6 +6,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Lisse, VehiculeDistant } from "../src/multi/distant.ts";
 import { type EtatVehicule, prolonger } from "../src/multi/etat.ts";
+import { penteSous } from "../src/multi/vue.ts";
+import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
+import { Voiture } from "../src/physique/voiture.ts";
+import { VOITURES } from "../src/voitures.ts";
 import { HorlogeCommune } from "../src/multi/horloge.ts";
 
 /** Voiture qui slalome à 130 km/h, 30 nouvelles par seconde, trajet irrégulier, une nouvelle perdue sur vingt : à-coups de vitesse vus d'une image à l'autre, et écart à la vraie place. */
@@ -41,4 +45,12 @@ test("horloge commune : elle se corrige en glissant, sans marche", () => {
   let t = 0; const h = new HorlogeCommune(() => t); h.repondre(-20, 1000); let avant = h.maintenant(), pire = 0;
   for (let k = 0; k < 900; k++) { t += 1000 / 60; if (k % 30 === 0) h.repondre(t - 20, 1000 + t - 10 + 12); const n = h.maintenant(); pire = Math.max(pire, Math.abs(n - avant - 1000 / 60)); avant = n; }
   assert.ok(pire < 0.06, `${pire} ms d'un coup`);
+});
+test("joueur distant : posé sur la route d'ici, il a l'assiette de la voiture vraiment posée là", () => {
+  for (const [droite, avant] of [[0.1, 0], [0, 0.1], [-0.06, 0.08]]) for (const cap of [0, 1.2]) {
+    const s = Math.sin(cap), k = Math.cos(cap), h = (x: number, z: number) => droite * (x * k + z * s) + avant * (x * s - z * k), plat = new Voiture(VOITURES[0]), v = new Voiture(VOITURES[0]);
+    for (const [q, sol] of [[plat, () => 0], [v, h]] as const) { const lu = (x: number, z: number) => ({ hauteur: sol(x, z), mu: 1, roulement: 0.015 }); q.placer(0, 0, cap, lu, 0); for (let i = 0; i < 1500; i++) q.pas({ ...COMMANDES_NEUTRES, freinAvant: 1, freinArriere: 1 }, lu, 0.001); }
+    const [long, trav] = penteSous(h, { x: 0, y: 0, z: 0, cap }, [v.fiche.empattement, v.fiche.voie]);
+    assert.ok(Math.abs(v.tangage - plat.tangage - long) < 0.02 && Math.abs(v.roulis - plat.roulis + trav) < 0.02, `${v.tangage} ${long} ${v.roulis} ${trav}`);
+  }
 });

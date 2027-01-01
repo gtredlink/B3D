@@ -20,3 +20,20 @@ test("conducteurs humains : ils démarrent l'un après l'autre et ne tiennent pa
   assert.equal(a.departs, 0); assert.ok(b.departs > 5 && b.retards / 30 / b.departs > 0.2 && b.retards / 30 / b.departs < 3, `${b.departs} départs, ${(b.retards / 30 / b.departs).toFixed(2)} s`);
   assert.ok(b.ecart > a.ecart + 0.02 && b.ecart < 0.2, `écart moyen ${a.ecart.toFixed(3)} puis ${b.ecart.toFixed(3)} m`);
 });
+test("croisement : qui vient en face garde sa voie tant que le joueur tient la sienne, même en virage ; il s'écarte si le joueur la prend", () => {
+  const d = genererMonde(42, "azur", "A"), rouler = (cote: 1 | -1) => {
+    let ecarts = 0, croises = 0;
+    for (const graine of [1]) {
+      const T = new TraficReseau(d.routes, d.noeuds) as any, longues = T.routes.map((q: any, k: number) => [q, k]).filter(([q]: any) => !q.r.sensUnique && !q.r.terrePlein && T.files(T.routes.indexOf(q)) < 2 && q.L > 1500).slice(0, 3);
+      for (const [q, k] of longues) {
+        const j = { x: 0, z: 0, y: 0, cap: 0, vitesse: 20, u: 20, v: 0, gabarit: { demiLargeur: 0.9, demiLongueur: 2.1 }, genre: "voiture" }, lateral = T.decalage(k, 0) * cote; let s = 200; const poser = () => { const p = T.surRoute(k, 1, s, lateral); Object.assign(j, { x: p.x, z: p.z, cap: p.cap }); };
+        poser(); T.graine = graine; T.erreurs = 1; T.regler(40, j.x, j.z); const vus = new Set<number>(), fuis = new Set<number>();
+        for (; s < q.L - 200; s += 20 / 30) { poser(); T.pas(1 / 30, j); T.usagers.forEach((o: any, i: number) => { const e = T.etats[i]; if (e.route !== k || o.sens > 0 || o.libre > 0 || Math.hypot(o.x - j.x, o.z - j.z) > 60) return; if (!o.deport && e.faute !== "ecart") vus.add(i); if (e.geste?.nom === "evite") fuis.add(i); if (cote < 0 && Math.hypot(o.x - j.x, o.z - j.z) < 7) s += 15; }); }
+        croises += vus.size; ecarts += fuis.size;
+      }
+    }
+    return { ecarts, croises };
+  };
+  const bien = rouler(1), mal = rouler(-1); console.log(JSON.stringify({ bien, mal }));
+  assert.ok(bien.croises > 12, `${bien.croises} croisés`); assert.ok(bien.ecarts <= bien.croises * 0.02, `${bien.ecarts} écarts sur ${bien.croises}`); assert.ok(mal.ecarts > mal.croises * 0.4, `${mal.ecarts} écarts sur ${mal.croises}, joueur à contresens`);
+});

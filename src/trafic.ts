@@ -1800,6 +1800,12 @@ export class TraficReseau {
     }
   }
 
+  /** Place du joueur qui vient de face, en travers de la route, comptée depuis la nôtre (m, droite positive) ; null s'il n'est pas encore sur cette route. */
+  private ecartDeFace(st: EtatReseau, o: Usager, j: Vehicule, lo: number): number | null {
+    const L = this.routes[st.route].L; let s = st.s + lo, d = 0;
+    for (let k = 0; k < 4; k++) { if (s > L || st.engage) return lo < 30 ? (j.x - o.x) * Math.cos(o.cap) + (j.z - o.z) * Math.sin(o.cap) : null; const p = this.surRoute(st.route, o.sens, Math.max(0, s), 0), sn = Math.sin(p.cap), c = Math.cos(p.cap), dx = j.x - p.x, dz = j.z - p.z; d = dx * c + dz * sn; s += dx * sn - dz * c; }
+    return d - o.d;
+  }
   /**
    * Le joueur arrive de face dans sa file. La plupart lèvent le pied et serrent à droite ; certains réagissent tard,
    * d'autres se figent, et de rares conducteurs paniquent : coup de volant, puis la voiture part toute seule.
@@ -1808,14 +1814,15 @@ export class TraficReseau {
     const o = this.usagers[i], st = this.etats[i], s = Math.sin(o.cap), c = Math.cos(o.cap), dx = j.x - o.x, dz = j.z - o.z;
     const lo = dx * s - dz * c, la = dx * c + dz * s;
     if (lo < 0 || lo > 130 || Math.cos(j.cap - o.cap) > -0.7 || j.vitesse < 4 || Math.abs(la) > 5) { st.frontal = null; return; }
-    if (o.vit < 4 || Math.abs(la) > o.dl + j.gabarit.demiLargeur + 0.7) return;
+    // Jugé le long de la route, pas tout droit : en virage, qui tient sa voie n'est jamais sur la sienne. Il n'y a danger que si les deux caisses se touchaient.
+    const ecart = o.vit < 4 ? null : this.ecartDeFace(st, o, j, lo); if (ecart === null || Math.abs(ecart) > o.dl + j.gabarit.demiLargeur + 0.05) return;
     const reste = (lo - o.dL - j.gabarit.demiLongueur) / (o.vit + j.vitesse);
     if (!st.frontal && reste < 3.4) {
       const [ecarte, tard, fige] = this.erreurs <= 0 ? [0.93, 1, 1] : [0.74 - 0.24 * this.folie, 0.9 - 0.18 * this.folie, 0.97 - 0.09 * this.folie], x = this.alea();
       st.frontal = x < ecarte ? "ecarte" : x < tard ? "tard" : x < fige ? "fige" : "panique";
     }
     // Du côté où il reste de la place : la droite, sauf si le joueur y est déjà.
-    const cote = la > 0.7 ? -1 : 1;
+    const cote = ecart > 0.7 ? -1 : 1;
     if (st.frontal === "ecarte") { st.geste = { nom: "evite", t: 2.6, d: cote * (0.8 + 0.5 * this.alea()), v: 0.6, frein: 1.8 }; if (this.alea() < 0.45 + 0.25 * this.folie) this.protester(o); st.frontal = "fait"; }
     else if (st.frontal === "tard" && reste < 1.7) { st.geste = { nom: "evite", t: 1.8, d: cote * 1.7, v: 0.4, frein: 5.5 }; this.protester(o, true); st.frontal = "fait"; }
     else if (st.frontal === "fige" && reste < 2) { this.protester(o, true); st.frontal = "fait"; }

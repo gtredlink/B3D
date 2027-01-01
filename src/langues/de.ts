@@ -3203,6 +3203,7 @@ const de: Record<string, string> = {
   "Liaison directe refusée par l'un des deux réseaux. Essayez depuis le même Wi-Fi.": "Eines der beiden Netze hat die direkte Verbindung abgelehnt. Versucht es im selben WLAN.",
   "Aucune partie trouvée avec ce code. L'hôte doit être en ligne.": "Kein Spiel mit diesem Code gefunden. Der Gastgeber muss online sein.",
   "Connexion impossible : vérifiez votre accès à internet.": "Verbindung nicht möglich: Prüfe deinen Internetzugang.",
+  "L'hôte de la partie choisit la circulation": "Der Gastgeber wählt den Verkehr",
   "L'hôte de la partie choisit l'heure et la météo": "Der Gastgeber wählt Uhrzeit und Wetter",
   "Ce circuit demande une version plus récente du jeu : rechargez la page": "Diese Strecke braucht eine neuere Spielversion: Lade die Seite neu",
   "Terminez d'abord l'épreuve en cours": "Beende zuerst die laufende Prüfung",

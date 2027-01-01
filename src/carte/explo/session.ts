@@ -11,6 +11,8 @@ import { CacheTuiles, magasinNavigateur, tailleConseillee } from "./cacheTuiles.
 import { origineDe, type Origine } from "./carteGlissante.ts";
 import { carteSimple } from "./carteSimple.ts";
 import { versDegres, versLambert } from "./projection.ts";
+import { lireLieu, mondeLieu } from "../../multi/partie.ts";
+import { ID_REGION } from "../region/types.ts";
 import { CLE_REGISTRE, RegistreLieux, type PlaceRegion } from "./registreLieux.ts";
 import { admis, chercherLieu, lecteur } from "./sourcesReelles.ts";
 import { ZoneGlissante } from "./zoneGlissante.ts";
@@ -22,7 +24,8 @@ export interface Hote {
   dire(texte: string, duree?: number): void;
   mouille(): boolean; bac(): boolean; vehicule(): Vehicule; carte(): Carte;
   /** Enregistre la position courante et rend caduc tout autre chargement. */
-  preparer(sauver: boolean): void;
+  /** `monde`, `nom` : où l'on va. Rend vrai quand l'hôte y emmène une partie : tous doivent alors partir du même repère. */
+  preparer(sauver: boolean, monde: string, nom: string): boolean;
   installer(zone: ZoneGlissante, x: number, z: number, cap: number | null, nom: string): void;
   demiTour(): void;
   /** Chargement annulé ou impossible. */
@@ -53,7 +56,7 @@ export function creerExploration(hote: Hote) {
 
   async function explorer(lat: number, lon: number, nom: string, cap: number | null = null, sauver = true, origine?: Origine) {
     if (!admis(lat, lon)) { hote.abandon?.(); return hote.dire("Ce lieu est hors de la zone couverte (Europe de l'Ouest)", 3); }
-    hote.preparer(sauver); annuler();
+    const monde = mondeLieu(lat, lon); if (hote.preparer(sauver, monde, nom)) { ({ lat, lon } = lireLieu(monde)!); origine = undefined; } annuler();
     await estimer(); void navigator.storage?.persist?.().catch(() => {});
     const [e, n] = versLambert(lon, lat), o = origine ?? origineDe(e, n), z = new ZoneGlissante(nom, o, e - o.e, o.n - n, registre, () => hote.mouille(), undefined, tailleMax); z.bac = hote.bac();
     attendue = { z, x: e - o.e, y: o.n - n, cap, nom, debut: performance.now() }; panneau.hidden = false; titre.textContent = `Lecture de la carte : ${nom}`; jauge.value = 0;
@@ -63,7 +66,7 @@ export function creerExploration(hote: Hote) {
   let essai = 0;
   /** `place` : où commencer, `null` pour le parking ; absent : là où l'on s'était arrêté. */
   async function explorerRegion(place?: PlaceRegion | null, sauver = true) {
-    hote.preparer(sauver); annuler(); const n = ++essai; await estimer(); hote.dire("Lecture de la région…", 3);
+    hote.preparer(sauver, ID_REGION, ""); annuler(); const n = ++essai; await estimer(); hote.dire("Lecture de la région…", 3);
     try {
       const { ouvrirRegion } = await import("../region/decorRegion.ts"), r = await ouvrirRegion("./cartes/eifel-region", "./cartes/eifel", registre, () => hote.mouille(), tailleMax, place); if (n !== essai) { r.zone.arreter(); r.zone.decor.dispose(); return; }
       r.zone.bac = hote.bac(); attendue = { z: r.zone, x: r.x, y: r.z, cap: r.cap, nom: r.zone.carte.nom, debut: performance.now() }; panneau.hidden = false; titre.textContent = r.zone.carte.nom; jauge.value = 0;

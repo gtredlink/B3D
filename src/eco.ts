@@ -10,6 +10,8 @@ import type { Vehicule } from "./physique/vehicule.ts";
 export const KWH_PAR_LITRE = 4;
 /** Marge sur un trajet tranquille : carrefours, giratoires et ralentissements de la circulation, que personne n'évite. */
 const MARGE = 1.8;
+/** Une moto relance et ralentit à moindre frais : la même marge offrirait le bonus aux plus sobres, gaz en grand. */
+const MARGE_MOTO = 1.55;
 /** Travail aux roues tiré d'un litre, kWh. */
 const RENDU = { essence: 2.4, hybride: 3.1, electrique: 3.4 };
 
@@ -37,7 +39,7 @@ export function reliefDe(points: readonly { x: number; z: number; y?: number }[]
 /** Consommation à tenir sur tout le trajet, L/100 (équivalent essence). `charge` : colis ou passagers, kg. */
 export function cibleEco(v: Vehicule, charge: number, r: Relief): number {
   const f = v.fiche as { masse: number; hybride?: unknown }, genre = v.electrique ? "electrique" : f.hybride ? "hybride" : "essence";
-  const plat = (consoType(v) / (v.electrique ? KWH_PAR_LITRE : 1)) * (1 + (0.6 * charge) / f.masse) * MARGE * retenue(v.fiche);
+  const plat = (consoType(v) / (v.electrique ? KWH_PAR_LITRE : 1)) * (1 + (0.6 * charge) / f.masse) * (v.genre === "moto" ? MARGE_MOTO : MARGE) * retenue(v.fiche);
   // La descente rend une part de ce que la montée a pris.
   const cote = (9.81 * (f.masse + charge) * Math.max(0, r.montee - 0.35 * Math.min(r.montee, r.descente))) / 3.6e6 / RENDU[genre];
   // Le lancement de départ pèse sur un trajet court : 50 km/h à prendre une fois.

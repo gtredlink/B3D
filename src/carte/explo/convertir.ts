@@ -570,7 +570,7 @@ export function preparer(b: Brut) {
       if (l.some((v) => v !== undefined)) { commun.set(e, l); touches.add(e); } }
     if (!touches.size) break; for (const e of touches) niveler(e);
   }
-  // Gabarit sous les ponts : 4,4 m. La route du dessous se creuse ; si c'est l'autoroute, le pont monte. Deux chaussées presque à la même hauteur se rejoignent, elles ne se croisent pas.
+  // Gabarit sous les ponts : 4,4 m d'une chaussée à l'autre, 5,6 m au-dessus d'une voie rapide (le tablier fait 1,2 m). La route du dessous se creuse ; si c'est une voie rapide, le pont monte, quelle que soit la route qu'il porte. Deux chaussées presque à la même hauteur se rejoignent, elles ne se croisent pas.
   // Un pont qui monte entraîne la route qui le porte : 4 % de pente au plus de part et d'autre, d'un tronçon à l'autre.
   const monter = (e: Arc, h: number, sauf: Set<Arc>) => {
     const hausse = new Map<number, number>([[e.a, h], [e.b, h]]), file = [e.a, e.b], touches = new Set<Arc>([e]);
@@ -579,17 +579,21 @@ export function preparer(b: Brut) {
   };
   /** Les deux routes se croisent pour de bon : elles ne se longent pas. */
   const travers = (k: { tx: number; tz: number }, f: Arc, i: number) => { const p = f.fin!, a = p[Math.max(0, i - 1)], c = p[Math.min(p.length - 1, i + 1)], dx = c[0] - a[0], dz = c[1] - a[1]; return Math.abs(k.tx * dx + k.tz * dz) / ((Math.hypot(k.tx, k.tz) * Math.hypot(dx, dz)) || 1) < 0.93; };
-  const manqueSous = (e: Arc, f: Arc) => { let m = 0; f.fin!.forEach((q, i) => { const k = projeter(e.fin!, q[0], q[1]); if (k.d < e.larg / 2 && k.q[2] - q[2] < 4.4 && travers(k, f, i)) m = Math.max(m, 4.4 - (k.q[2] - q[2])); }); return m; };
-  for (const e of vifs()) if (e.niv) { let manque = 0; const sous = new Set<Arc>(); for (const f of vifs()) if (!f.niv && ![f.a, f.b].some((n) => n === e.a || n === e.b)) {
-    const creux: (number | undefined)[] = []; let k0 = 0; f.fin!.forEach((q, i) => { const k = projeter(e.fin!, q[0], q[1]), libre = k.q[2] - q[2]; if (k.d < e.larg / 2 + 4 && (libre > 2.2 || b.approx || (libre > -6 && dessous.length && travers(k, f, i))) && libre < 4.4) { creux[i] = 4.4 - libre; k0 = Math.max(k0, 4.4 - libre); } }); if (!k0) continue;
-    if (reine(f)) { if (!reine(e)) manque = Math.max(manque, k0); } else {
+  /** Sous le tablier lui-même, pas au-delà d'une culée où les deux routes se rejoignent à niveau. */
+  const dedans = (e: Arc, k: { i: number; t: number }) => (k.i > 0 || k.t > 0) && (k.i < e.fin!.length - 2 || k.t < 1);
+  const gabarit = (f: Arc) => (reine(f) ? 5.6 : 4.4);
+  const manqueSous = (e: Arc, f: Arc) => { let m = 0; f.fin!.forEach((q, i) => { const k = projeter(e.fin!, q[0], q[1]); if (k.d < e.larg / 2 && k.q[2] - q[2] < gabarit(f) && travers(k, f, i)) m = Math.max(m, gabarit(f) - (k.q[2] - q[2])); }); return m; };
+  // Trois passes au plus : un pont voisin ou une rampe relevée peut reprendre ce qu'un premier pont avait obtenu.
+  for (let passe = 0, encore = true; passe < 3 && encore; passe++) { encore = false; for (const e of vifs()) if (e.niv) { let manque = 0; const sous = new Set<Arc>(); for (const f of vifs()) if (!f.niv && ![f.a, f.b].some((n) => n === e.a || n === e.b)) {
+    const creux: (number | undefined)[] = []; let k0 = 0; f.fin!.forEach((q, i) => { const k = projeter(e.fin!, q[0], q[1]), libre = k.q[2] - q[2]; if (k.d < e.larg / 2 + 4 && (libre > 2.2 || b.approx || (libre > -6 && (dessous.length || dedans(e, k)) && travers(k, f, i))) && libre < gabarit(f)) { creux[i] = gabarit(f) - libre; k0 = Math.max(k0, gabarit(f) - libre); } }); if (k0 < (passe ? 0.3 : 0.001)) continue; encore = true;
+    if (reine(f)) manque = Math.max(manque, k0); else {
       // La descente s'étale à 7 % de part et d'autre : pas de cuvette sous le tablier.
       const pas = longueur(f.fin!) / Math.max(1, f.fin!.length - 1), rampe = (i: number, j: number) => { const v = (creux[i - j] ?? 0) - 0.07 * pas; if (v > (creux[i] ?? 0)) creux[i] = v; };
       for (let i = 1; i < f.fin!.length; i++) rampe(i, 1); for (let i = f.fin!.length - 2; i >= 0; i--) rampe(i, -1);
-      commun.set(f, f.fin!.map((q, i) => (creux[i] === undefined ? undefined : q[2] - creux[i]!))); niveler(f);
+      const deja = commun.get(f); commun.set(f, f.fin!.map((q, i) => (creux[i] === undefined ? deja?.[i] : q[2] - creux[i]!))); niveler(f); // deux ponts de suite : le creux du premier reste
       const reste = manqueSous(e, f); if (reste > 0.5) { manque = Math.max(manque, Math.min(6, reste)); sous.add(f); }
     }
-  } if (manque > 0) monter(e, manque, sous); }
+  } if (manque > 0) monter(e, manque, sous); } }
   let sousPonts = 0, libreMin = Infinity;
   for (const e of vifs()) if (e.niv) for (const f of vifs()) { if (f.niv || f.a === e.a || f.b === e.b || f.a === e.b || f.b === e.a) continue; for (const q of f.fin!) { const k = projeter(e.fin!, q[0], q[1]); if (k.d < 3) { const lib = k.q[2] - q[2]; libreMin = Math.min(libreMin, lib); sousPonts++; } } }
   rapport.ponts = `${vifs().filter((e) => e.niv).length}, écart IGN/relief max ${ecartPont.toFixed(1)} m, points dessous ${sousPonts}, hauteur libre min ${libreMin.toFixed(1)} m`; rapport.penteMax = penteMax.toFixed(3);

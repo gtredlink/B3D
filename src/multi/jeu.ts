@@ -92,8 +92,6 @@ export class JeuMulti {
   quitter() { this.essai++; if (!this.p) { this.phase = "aucune"; return; } this.p.quitter(); this.p = null; this.convoi.brancher(null); this.phase = "aucune"; this.vue.vider(); this.recus = []; this.tole = []; this.dernier = null; this.vehicule = ""; this.a.sortir(); this.a.rafraichir(); }
   /** `tous` : l'hôte le retire de la partie ; sinon on ne le voit plus, chez soi seulement. */
   exclure(id: string, tous = false) { if (tous && this.estHote) this.p!.renvoyer(id); else this.p?.exclure(id); this.a.rafraichir(); }
-  /** L'hôte emmène tout le monde ailleurs. */
-  changerCircuit(s: Salle) { this.proteger(); this.a.entrer(s); this.a.rafraichir(); }
   /** Posé ailleurs ou de retour : intouchable le temps de repartir, et tant qu'on chevauche quelqu'un. */
   proteger(arret = false) { this.protege = performance.now() + PROTECTION; this.pose = arret ? performance.now() + POSE_MAX : 0; }
   get estProtege() { return performance.now() < this.protege; }

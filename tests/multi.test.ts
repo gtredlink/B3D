@@ -105,6 +105,11 @@ test("hôte en pause ou coupé : le jeton passe à un seul joueur, l'heure commu
     if (coupe) r.coupes.clear(); else a.p.absenter(false); jouer(r, l, 3); assert.deepEqual(l.map((p) => p.p.hote), ["cc", "cc", "cc"], "de retour, l'ancien hôte suit le nouveau");
   }
 });
+test("l'hôte emmène la partie ailleurs : figé par le chargement il perd le jeton, arrivé il le reprend", () => {
+  const r = new Reseau(20), a = new Poste(r, "zz", true, 0), b = new Poste(r, "bb", false, 3e5), c = new Poste(r, "cc", false, 9e5), l = [a, b, c]; l.forEach((p, i) => p.v.placer(i * 20, 0, 0, lireSol, 0)); jouer(r, l, 3);
+  a.p.reglerSalle({ ...a.p.salle!, monde: "reel-vermandois" }); a.p.absenter(true); jouer(r, l, 3); assert.deepEqual(l.map((p) => p.p.salle!.monde), Array(3).fill("reel-vermandois")); assert.equal(a.p.estHote, false);
+  a.p.reprendre(); assert.equal(a.p.estHote, false, "pas avant d'être revenu"); a.p.absenter(false); jouer(r, l, 1.5); a.p.reprendre(); jouer(r, l, 3); assert.deepEqual(l.map((p) => p.p.hote), ["zz", "zz", "zz"]);
+});
 test("un joueur absent ne se percute pas ; ce qui est cassé l'est pour tous, même pour un nouveau venu", () => {
   const r = new Reseau(20), a = new Poste(r, "aa", true, 0), b = new Poste(r, "bb", false, 3e5); a.v.placer(0, 0, 0, lireSol); b.v.placer(0, -40, 0, lireSol); jouer(r, [a, b], 2.5); b.p.absenter(true); jouer(r, [a, b], 0.3); assert.equal(corpsDistants(a.p, a.p.horloge.maintenant()).length, 0); b.p.absenter(false); jouer(r, [a, b], 0.3); assert.equal(corpsDistants(a.p, a.p.horloge.maintenant()).length, 1);
   b.p.annoncerCasse({ x: 10, z: 20, vx: 3, vz: 0, vitesse: 12 }); b.p.annoncerBosse({ x: 0.5, z: -2, nx: 0, nz: 1, force: 0.3, vn: 9 }); jouer(r, [a, b], 0.3); assert.equal(a.casses, 1); assert.equal(a.bosses, 1);

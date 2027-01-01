@@ -133,7 +133,7 @@ import type { Coup } from "./multi/convoi.ts";
 import { encaisser } from "./multi/contact.ts";
 import { JeuMulti, tempsCourt } from "./multi/jeu.ts";
 import { direCode, nouveauCode } from "./multi/liaison.ts";
-import { lireLieu, mondeLieu, lireNom, type Bosse, type Casse, type Joueur, type Salle } from "./multi/partie.ts";
+import { lireLieu, lireSalle, mondeLieu, lireNom, type Bosse, type Casse, type Joueur, type Salle } from "./multi/partie.ts";
 import { allumerFeux, creerUsager, ModeleVoiture, type UsagerVisible } from "./modeleVoiture.ts";
 import { Effets, Monde } from "./monde.ts";
 import { limiteEn, limiteRelevee, limiteLegale } from "./carte/limites.ts";
@@ -1098,6 +1098,22 @@ const multi: JeuMulti = new JeuMulti({
 });
 /** Lieu réel de la partie à plusieurs : celui qui est chargé, et celui qu'on charge pour elle. */
 let lieuCharge: string | null = null, lieuVoulu: string | null = null, /** Joueur à rejoindre dès que la carte autour de lui est lue. */ versJoueur = "";
+/** L'hôte change de carte : la partie le suit. Annoncé avant le chargement, car un jeu qui charge se fige et le jeton d'hôte peut passer à un autre. Rend faux si cette carte ne se joue pas à plusieurs. */
+let salleAvant: Salle | null = null;
+function emmener(monde: string, lieu?: string): boolean {
+  const s = multi.p?.salle; if (mode !== "bac" || epreuve || multi.phase !== "partie" || !multi.estHote || !s || !lireSalle({ ...s, monde })) return false;
+  salleAvant = s; multi.p!.reglerSalle({ ...s, monde, lieu: lireLieu(monde) ? lieu : undefined }); multi.proteger(); return true;
+}
+/** Carte manquée ou chargement annulé : l'hôte ramène tout le monde où il est resté ; les autres quittent la partie. */
+function renoncerMulti() {
+  const a = salleAvant, s = multi.p?.salle; salleAvant = null; if (!multi.actif || !s || s.monde === (lieuCharge ?? carteActive.id)) return;
+  if (a && multi.estHote && a.monde === (lieuCharge ?? carteActive.id)) multi.p!.reglerSalle({ ...s, monde: a.monde, lieu: a.lieu }); else multi.quitter();
+}
+/** Carte en place : l'hôte qui a emmené tout le monde reprend la main, une fois lus les messages arrivés pendant le chargement. */
+function arriverMulti() {
+  const s = multi.p?.salle, mien = salleAvant !== null; salleAvant = null; if (!mien || !s) return;
+  setTimeout(() => { if (multi.phase === "partie" && multi.p?.salle?.monde === s.monde && !chargement) multi.p.reprendre(); }, 1500);
+}
 function entrerLieu(s: Salle) {
   const l = lireLieu(s.monde); lieuVoulu = s.monde; multi.proteger(true);
   void ouvrirExploration().then((e) => { if (lieuVoulu === s.monde && multi.p?.salle?.monde === s.monde) return l ? e.explorer(l.lat, l.lon, s.lieu || "Lieu réel") : e.explorerRegion(null, false); }).catch(() => { multi.quitter(); dire("Le lieu réel n'a pas pu s'ouvrir", 4); });
@@ -1210,8 +1226,8 @@ function reglerSession(c: CleSession, x: string) {
   const s = multi.p?.salle;
   if (c === "circuit") {
     const m = x === ID_REGION ? { graine: 0, id: ID_REGION, nom: NOM_REGION } : MONDES_REELS.find((q) => q.id === x); if (!m || m.id === carteActive.id) return;
-    if (s && multi.estHote) { const n = { ...s, monde: x, lieu: undefined }; multi.p!.reglerSalle(n); multi.changerCircuit(n); } else if (!s && x === ID_REGION) void ouvrirExploration().then((e) => e.explorerRegion()); else if (!s) { sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom); }
-  } else if (c === "circulation") { if (s) { if (!multi.estHote) return; multi.p!.reglerSalle({ ...s, pilotes: x, conduite: conduiteCircuit }); } reglerCirculation(x); syncUsagers(); garder(); }
+    if (s && !multi.estHote) return; if (x === ID_REGION) void ouvrirExploration().then((e) => e.explorerRegion(s ? null : undefined)); else { sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom); }
+  } else if (c === "circulation") choisirCirculation(x);
   else if (c === "gomme") { if (s && multi.estHote) multi.p!.reglerSalle({ ...s, gomme: x === "libre" ? undefined : Number(x) / 100 }); }
   else if (c === "noms") { multi.vue.noms = x === "oui"; try { stockage?.setItem(CLE_NOMS_VUS, x); } catch { /* stockage refusé : valable jusqu'au rechargement */ } }
   else if (c === "heure") reglerHeure(x as ModeHeure); else fixerPluie(x === "pluie");
@@ -1219,6 +1235,19 @@ function reglerSession(c: CleSession, x: string) {
 /** Route sèche ou mouillée ; à plusieurs, l'hôte en décide pour tous. */
 const fixerPluie = (p: boolean) => { if (multi.actif) { if (!multi.estHote) { dire("L'hôte de la partie choisit l'heure et la météo", 3); return; } voulue = changementVoulu = p; changementVoulu = true; mouillerRoute(p); partagerAmbiance(); return; } averses = averses && mode === "bac"; if (meteo.averse) meteo.arreter(); pluie(p); garder(); };
 let tempsVu = 0;
+/** Réglages communs : à plusieurs, seul l'hôte les change, et le changement vaut pour tous. */
+const communRefuse = () => { if (!multi.actif || multi.estHote) return false; dire("L'hôte de la partie choisit la circulation", 3); return true; };
+function choisirCirculation(c: string) {
+  if (communRefuse()) return; const s = multi.p?.salle;
+  if (s) multi.p!.reglerSalle({ ...s, pilotes: c, conduite: conduiteMulti(s) }); reglerCirculation(c); syncUsagers(); garder();
+}
+/** Caractère des conducteurs : celui de la partie à plusieurs, sinon le sien, sur circuit ou sur route. */
+function choisirConduite(c: string, circuit: boolean) {
+  if (communRefuse()) return; const s = multi.p?.salle;
+  if (s) { multi.p!.reglerSalle({ ...s, conduite: c }); ambianceMulti(multi.p!.salle!, false); return; }
+  if (circuit) conduiteCircuit = c; else conduite = c;
+  if (traficActif instanceof TraficReseau || traficActif instanceof TraficCircuit) traficActif.changerErreurs(circuit ? erreursCircuit(c) : CONDUITES[c][1]); garder();
+}
 function reglerCirculation(c: string) {
   if (traficActif instanceof TraficCircuit) { if (!multi.actif) circulationCircuit = c; } else if (!multi.actif) circulation = c;
   // À plusieurs sur route ouverte : le choix de l'hôte, calculé chez lui seul.
@@ -2161,7 +2190,7 @@ function activerMonde(
   nom: string,
   opts: OptionsMonde = {},
 ) {
-  if (multi.actif && multi.p?.salle?.monde !== id) multi.quitter();
+  if (multi.actif && multi.p?.salle?.monde !== id && !emmener(id)) multi.quitter();
   const reelle = mondeReel(id);
   if (!reelle) return installerMonde(genererMonde(graine, id, nom), opts);
   // Carte réelle : ses tuiles arrivent par le réseau ; en cas d'échec, on reste sur le monde en cours.
@@ -2173,7 +2202,7 @@ function activerMonde(
   telechargerCarteReelle(`./cartes/${reelle.dossier}`).then((d) => { if (demande === demandeMonde) installerMonde(d, opts); }).catch((e) => {
     console.warn("Carte réelle indisponible :", e);
     if (demande !== demandeMonde) return;
-    chargement = false;
+    chargement = false; renoncerMulti();
     if (sejour && !retour && !carteActive.circuit) sejour = null;
     if (!mondePose) { const p = MONDES_PRETS[0]; activerMonde(p.graine, p.id, p.nom, { reprendrePos: true }); }
     dire("Carte réelle indisponible : vérifiez la connexion", 4); if (opts.rouler && pause) mettrePause(false);
@@ -2231,7 +2260,7 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
   else placerDepart(departTour ?? undefined);
 
   reglerCirculation(traficActif instanceof TraficCircuit ? circulationCircuit : circulation);
-  if (multi.actif) { for (const c of multi.p!.aTerre) briserAussi(c); $("depannage").hidden = true; ambianceMulti(multi.p!.salle!, true); serrerDepart(); mettrePause(false); }
+  if (multi.actif) { for (const c of multi.p!.aTerre) briserAussi(c); $("depannage").hidden = true; ambianceMulti(multi.p!.salle!, true); serrerDepart(); mettrePause(false); arriverMulti(); }
   // Aller au circuit ou en revenir : le véhicule arrive comme il est parti.
   if (!sejour) demiPlein();
   const facture = sejour ? "" : replacer(v);
@@ -2371,9 +2400,9 @@ function ouvrirExploration() {
   return (chargeExploration ??= import("./carte/explo/session.ts").then((m) => (exploration = m.creerExploration({
     dire, mouille: () => mouille, bac: () => mode === "bac", carte: () => carteActive,
     vehicule: () => ({ x: v.x, y: v.y, z: v.z, cap: v.cap, vitesse: v.vitesse, vx: v.u * Math.sin(v.cap) + v.v * Math.cos(v.cap), vz: -v.u * Math.cos(v.cap) + v.v * Math.sin(v.cap), id: v.fiche.id }),
-    preparer: (sauver) => { if (multi.actif && !lieuVoulu) multi.quitter(); if (sauver) sauverPositionCourante(); annulerChargement(); mettrePause(false); },
+    preparer: (sauver, monde, nom) => { let mene = false; if (multi.actif && !lieuVoulu) { if (emmener(monde, nom)) { lieuVoulu = monde; mene = true; } else multi.quitter(); } if (sauver) sauverPositionCourante(); annulerChargement(); mettrePause(false); return mene; },
     installer: installerZone,
-    abandon: () => { lieuVoulu = null; if (versJoueur) { versJoueur = ""; return; } if (multi.actif) multi.quitter(); },
+    abandon: () => { lieuVoulu = null; if (versJoueur) { versJoueur = ""; return; } renoncerMulti(); },
     demiTour: () => { v.placer(v.x, v.z, v.cap + Math.PI, carteActive.lireSol, 0); camera.recaler(); dire("Pas de connexion : demi-tour", 3); },
   }))));
 }
@@ -2404,7 +2433,7 @@ function installerZone(z: ZoneGlissante, x: number, zz: number, cap: number | nu
   reglerCirculation(circulation); demiPlein(); const facture = replacer(v); abandonnerTour();
   traceMonde = [[v.x, v.z]]; suivreEnceinte(true); nommerBoutonTour();
   dire(avecFacture(`${nom} : roulez où vous voulez, la carte suit`, facture), 4); menu();
-  lieuCharge = lieuVoulu; lieuVoulu = null;
+  lieuCharge = lieuVoulu; lieuVoulu = null; arriverMulti();
   if (multi.actif && multi.p?.salle && lieuCharge === multi.p.salle.monde) { placerDepart(!la && departTour || { id: "lieu", nom, zone: nom, x: p.x, z: p.z, cap: p.cap }); $("depannage").hidden = true; ambianceMulti(multi.p.salle, true); serrerDepart(); mettrePause(false); if (versJoueur) { const id = versJoueur; versJoueur = ""; queueMicrotask(() => retrouverJoueur(id)); } }
   else if (exploMulti) { exploMulti = false; queueMicrotask(() => ouvrirMulti()); } // la zone n'est à nous qu'une fois cette pose finie
 }
@@ -4382,7 +4411,7 @@ function menu() {
       if (sejour) { rentrerSurIle(); return; }
       sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom, { reprendrePos: true });
     })),
-    ...(mode === "bac" ? [fiche("Eifel et sa région", "Le circuit et 1 600 km² de routes autour • Essai", `<path d="${SILHOUETTES.eifel.d}"/>`, carteActive.id === ID_REGION, () => { if (carteActive.id === ID_REGION) return dire(`Vous êtes déjà sur ${carteActive.nom}`); multi.quitter(); void ouvrirExploration().then((x) => x.explorerRegion()); })] : []),
+    ...(mode === "bac" ? [fiche("Eifel et sa région", "Le circuit et 1 600 km² de routes autour • Essai", `<path d="${SILHOUETTES.eifel.d}"/>`, carteActive.id === ID_REGION, () => { if (carteActive.id === ID_REGION) return dire(`Vous êtes déjà sur ${carteActive.nom}`); void ouvrirExploration().then((x) => x.explorerRegion(multi.actif ? null : undefined)); })] : []),
     ...(mode === "carriere" ? [fiche("Circuits", "Journées payantes, chronos et épreuves", `<path d="${SILHOUETTES.vermandois.d}"/>`, sejour !== null, () => { if (sejour) dire(`Vous êtes déjà sur ${carteActive.nom}`); else allerAuCircuit(); })] : []),
     fiche("Piste d'essai", `Essais et réglages • ${km1(LONGUEUR)}`, DESSINS.piste, carteActive.estPiste, () => { if (sejour) reprendreGrandeCarte(); activerPiste(); }),
     ...(pistes.length ? [rang] : []),
@@ -4433,9 +4462,9 @@ function menu() {
     const c = CURSEURS[a], l = document.createElement("label"), i = document.createElement("input"), o = document.createElement("output"), n = document.createElement("span");
     l.className = "curseur"; i.type = "range"; i.min = String(c.min); i.max = String(c.max); i.step = String(c.pas); i.value = String(aides[a]);
     n.textContent = c.nom; o.textContent = c.dire(aides[a]);
-    if (a === "adherence" && verrouGomme.bloquee) { i.disabled = true; o.textContent += ", commune à la partie"; }
-    i.oninput = () => { aides[a] = Number(i.value); o.textContent = c.dire(aides[a]); };
-    i.onchange = () => { garder(); menu(); };
+    const commune = a === "adherence" && verrouGomme.bloquee; if (commune) { i.disabled = !multi.estHote; o.textContent += ", commune à la partie"; }
+    i.oninput = () => { if (!commune) aides[a] = Number(i.value); o.textContent = c.dire(Number(i.value)); };
+    i.onchange = () => { if (commune) reglerSession("gomme", String(Math.round((Number(i.value) / GRIP) * 100))); garder(); menu(); };
     l.append(n, i, o); return l;
   }));
   $("carburant").replaceChildren(...Object.keys(CONSOS).map((k) => bouton(CONSOS[k][0], k === consoCle, () => {
@@ -4461,12 +4490,12 @@ function menu() {
     choix !== police.formule ? `Formule actuelle jusqu'à la fin de la journée : ${ASSURANCES[police.formule].nom}` : "",
     `Prochaine journée dans ${Math.max(1, Math.ceil((JOURNEE - police.temps) / 60))} min de conduite`,
   ].filter(Boolean).flatMap((x, i) => (i ? [" • ", balise("span", x)] : [balise("span", x)])));
-  const surCircuit = traficActif instanceof TraficCircuit;
+  const surCircuit = traficActif instanceof TraficCircuit, salle = multi.phase === "partie" ? multi.p?.salle : null, caractere = salle ? conduiteMulti(salle) : surCircuit ? conduiteCircuit : conduite;
   $("circulation").replaceChildren(...Object.keys(CIRCULATIONS).map((c) => {
-    const tenue = surCircuit ? c : circulationTenue(c, moyens.circulation, Object.keys(CIRCULATIONS)), b = bouton(CIRCULATIONS[c][0], c === (surCircuit ? circulationCircuit : circulationTenue(circulation, moyens.circulation, Object.keys(CIRCULATIONS))), () => reglerCirculation(c)); b.disabled = tenue !== c; return b;
+    const tenue = surCircuit ? c : circulationTenue(c, moyens.circulation, Object.keys(CIRCULATIONS)), b = bouton(CIRCULATIONS[c][0], c === (salle ? pilotesMulti(salle) : surCircuit ? circulationCircuit : circulationTenue(circulation, moyens.circulation, Object.keys(CIRCULATIONS))), () => { if (salle) choisirCirculation(c); else reglerCirculation(c); }); b.disabled = !salle && tenue !== c; return b;
   })); $("circulation-note").hidden = surCircuit || moyens.circulation === "ultra";
-  $("conduites").replaceChildren(...Object.keys(surCircuit ? CONDUITES_CIRCUIT : CONDUITES).map((c) => bouton(CONDUITES[c][0], c === (surCircuit ? conduiteCircuit : conduite), () => { if (surCircuit) conduiteCircuit = c; else conduite = c; if (traficActif instanceof TraficReseau || traficActif instanceof TraficCircuit) traficActif.changerErreurs(surCircuit ? erreursCircuit(c) : CONDUITES[c][1]); garder(); })));
-  $("conduite-info").textContent = surCircuit ? CONDUITES_CIRCUIT[conduiteCircuit] : CONDUITES[conduite][2] + (traficActif instanceof TraficReseau ? "" : " Sans effet sur la piste d'essai.");
+  $("conduites").replaceChildren(...Object.keys(surCircuit ? CONDUITES_CIRCUIT : CONDUITES).map((c) => bouton(CONDUITES[c][0], c === caractere, () => choisirConduite(c, surCircuit))));
+  $("conduite-info").textContent = surCircuit ? CONDUITES_CIRCUIT[caractere] : CONDUITES[caractere][2] + (traficActif instanceof TraficReseau ? "" : " Sans effet sur la piste d'essai.");
   if (pilotesPiste && epreuve === null) {
     $("pilotes-densite").replaceChildren(...Object.keys(CIRCULATIONS).map((c) => bouton(CIRCULATIONS[c][0], c === circulationPiste, () => reglerPilotesPiste(c))));
     $("pilotes-conduite").replaceChildren(...Object.keys(CONDUITES_CIRCUIT).map((c) => bouton(CONDUITES[c][0], c === conduiteCircuit, () => { conduiteCircuit = c; pilotesPiste?.changerErreurs(erreursCircuit(c)); garder(); })));
@@ -4475,7 +4504,7 @@ function menu() {
   $("heures").replaceChildren(...(Object.keys(MODES_HEURE) as ModeHeure[]).map((m) => bouton(MODES_HEURE[m].nom, m === modeHeure, () => reglerHeure(m))));
   $("bloc-cycle").hidden = modeHeure !== "cycle";
   $("cycle-info").textContent = `Durée d'une journée complète. Il est ${texteHeure(heure)}.`;
-  $("durees-cycle").replaceChildren(...DUREES_CYCLE.map(([m, nom]) => bouton(nom, m === dureeCycle, () => { dureeCycle = m; garder(); })));
+  $("durees-cycle").replaceChildren(...DUREES_CYCLE.map(([m, nom]) => bouton(nom, m === dureeCycle, () => { if (multi.actif && !multi.estHote) { dire("L'hôte de la partie choisit l'heure et la météo", 3); return; } dureeCycle = m; partagerAmbiance(); garder(); })));
   $("verrou-vue").replaceChildren(
     bouton("Libre (glisser pour regarder autour)", !camera.verrouillee, () => { camera.verrouillee = false; garder(); }),
     bouton("Verrouillée, sauf en vue libre", camera.verrouillee, () => { camera.verrouillee = true; garder(); }),

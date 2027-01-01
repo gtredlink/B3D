@@ -2162,7 +2162,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
 
   /** Profil en travers unique (physique et rendu) : chaussée, plat jusqu'à 4 m du bord, puis raccord au relief à 24 m. */
   /** Vrai si l'appelant (altitude yRef, ou inconnue) est sur le tablier plutôt que dessous. */
-  const surTablier = (pont: Hit | null, yRef?: number): pont is Hit => pont !== null && (yRef === undefined || yRef > surfaceDe(pont) - 2.2);
+  const surTablier = (pont: Hit | null, yRef?: number): pont is Hit => pont !== null && (yRef === undefined || yRef > surfaceDe(pont) - (donnees.explo ? 1.3 : 2.2)); // lieu réel : même sous un pont trop bas, on reste sur la route du dessous
 
   // Échangeurs : autoroute en remblai et bretelles au sol se longent à quelques mètres, avec jusqu'à 7 m d'écart. Chaque chaussée
   // garde son altitude exacte ; le talus ne commence qu'à son bord.

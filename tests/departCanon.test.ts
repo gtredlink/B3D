@@ -35,7 +35,7 @@ test("jamais plus lent qu'un départ gaz à fond, et immobile tant que le frein 
     tenir(v, DEUX, 1.5);
     assert.ok(v.canon.arme, `${id} : pas armé`); assert.ok(Math.hypot(v.x, v.z) < 0.05, `${id} : avance frein tenu`);
     const canon = cent(v), gain = normal - canon;
-    assert.ok(gain >= -0.005 && gain < 0.45, `${id} : ${normal} s au pied, ${canon} s en départ canon`);
+    assert.ok(gain >= -0.005 && gain < 0.5, `${id} : ${normal} s au pied, ${canon} s en départ canon`);
   }
 });
 

@@ -229,6 +229,8 @@ export class PartieMulti {
     this.numero++; this.l.fiable({ g: "hote", n: this.numero, h: c }); this.prendre(c);
   }
   get estAbsent() { return this.absent; }
+  /** L'hôte a emmené la partie ailleurs ; figé par le chargement, il avait pu perdre le jeton : arrivé, il le reprend. */
+  reprendre() { if (this.finie || this.estHote || !this.salle || this.absent) return; this.numero++; this.prendre(this.l.moi); this.l.fiable({ g: "hote", n: this.numero, h: this.l.moi }); }
   presenter(p: Presentation) { this.moi = p; this.bosses = []; this.l.fiable({ g: "moi", p, bosses: [], meilleur: this.meilleur, dernier: this.dernier, tours: this.tours }); }
   reglerSalle(s: Salle) { if (this.salle?.monde !== s.monde) this.casses = []; this.salle = s; if (this.estHote) this.l.fiable({ g: "salle", n: this.numero, s, casses: [] }); }
   annoncerChoc(j: Joueur, c: ChocRecu) { this.l.fiable({ g: "choc", ...c }, j.id); }
