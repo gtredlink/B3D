@@ -132,7 +132,7 @@ for (const cfg of CIRCUITS) {
       for (; t < 60000 && !chronoVu; t++) {
         while (k < but.length - 1 && Math.hypot(but[k][0] - v.x, but[k][1] - v.z) < 5) k++;
         const e = Math.atan2(but[k][0] - v.x, -(but[k][1] - v.z)) - v.cap, a = Math.atan2(Math.sin(e), Math.cos(e));
-        v.pas({ ...COMMANDES_NEUTRES, gaz: v.vitesse < 7 ? 0.35 : 0, direction: Math.max(-1, Math.min(1, a * 1.6)) }, carte.lireSol);
+        v.pas({ ...COMMANDES_NEUTRES, gaz: v.vitesse < 7 ? 0.35 : 0, direction: Math.max(-1, Math.min(1, a * 1.25)) }, carte.lireSol);
         if (t % 20 === 0) { assert.equal(v.chute, false, `chute en (${v.x.toFixed(0)}, ${v.z.toFixed(0)}) : ${v.raisonChute}`); pire += chocs(v, { usagers: [], liberer() {} }, carte.autour); const p = projeterCircuit(c, v.x, v.z); chronoVu = p.bord < 0 && p.s > carte.circuit!.ligne && p.s < carte.circuit!.ligne + 40; }
       }
       assert.equal(pire, 0, "obstacle touché"); assert.ok(chronoVu, `${v.fiche.id} : ligne jamais atteinte, arrêt en (${v.x.toFixed(0)}, ${v.z.toFixed(0)})`);

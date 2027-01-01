@@ -5,6 +5,7 @@ import { corpsDistants, encaisser, releverChocs } from "../src/multi/contact.ts"
 import { DRAPEAUX, ecrireEtat, lireEtat, prolonger, TAILLE_ETAT, type EtatVehicule } from "../src/multi/etat.ts";
 import { HorlogeCommune } from "../src/multi/horloge.ts";
 import { clesDe, lireCode, nouveauCode } from "../src/multi/liaison.ts";
+import { placePres } from "../src/multi/pres.ts";
 import { PartieMulti, type Presentation, type Reaction } from "../src/multi/partie.ts";
 import { etatDe } from "../src/multi/releve.ts";
 import { corpsDe } from "../src/physique/collisions.ts";
@@ -163,4 +164,11 @@ test("exclusion par l'hôte : tous cessent de voir le joueur ; venue d'un autre,
   const r = new Reseau(8), a = new Poste(r, "a", true, 0), b = new Poste(r, "b", false, 900), c = new Poste(r, "c", false, 400); let sorti = false; jouer(r, [a, b, c], 1.5); (c.p as unknown as { r: Reaction }).r.renvoye = () => { sorti = true; };
   b.p.renvoyer("c"); r.postes.get("b")!.fiable({ g: "exclu", id: "c" }); jouer(r, [a, b, c], 0.5); assert.ok(a.p.joueurs.has("c") && !sorti, "seul l'hôte peut exclure"); b.p.exclure("zz");
   a.p.renvoyer("c"); jouer(r, [a, b, c], 0.5); assert.ok(sorti && !a.p.joueurs.has("c") && !b.p.joueurs.has("c")); assert.ok(a.p.joueurs.has("b"));
+});
+
+test("rejoindre un joueur : derrière lui, jamais sur un autre ni sur un obstacle, même étage ; rien si tout est pris", () => {
+  const route = (y = 0) => ({ recaler: (x: number, z: number) => ({ x: 2, z, cap: 0, y }), autour: () => [] }), q = { x: 2, y: 0, z: 0, cap: 0 };
+  const d = placePres(q, route(), [q], 2.2)!; assert.ok(d.z > 12 && d.z < 16, `derrière : ${d.z}`);
+  const e = placePres(q, route(), [q, { x: 2, z: 14 }], 2.2)!; assert.ok(Math.abs(e.z - 14) >= 7 && e.z > 0);
+  assert.equal(placePres(q, route(9), [q], 2.2), null, "tablier au-dessus"); assert.equal(placePres(q, { recaler: () => ({ x: 2, z: 14, cap: 0 }), autour: () => [] }, [q, { x: 2, z: 14 }], 2.2), null);
 });

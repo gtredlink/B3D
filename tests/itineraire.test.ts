@@ -4,7 +4,7 @@ import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural
 import { avancerItineraire, Decouverte, Guide, primeRoute } from "../src/itineraire.ts";
 import { COMMANDES_NEUTRES, type Sol } from "../src/physique/vehicule.ts";
 import { Moto } from "../src/physique/moto.ts";
-import { NIVEAUX } from "../src/physique/aides.ts";
+import { NIVEAUX, GOMME_MESURE } from "../src/physique/aides.ts";
 import { MOTOS } from "../src/motos.ts";
 import { TraficReseau } from "../src/trafic.ts";
 import type { Vehicule } from "../src/physique/vehicule.ts";
@@ -38,7 +38,7 @@ test("découverte : une sauvegarde abîmée ne casse rien et ne dépasse jamais 
 test("départ : un filet de gaz suffit à toutes les motos, et aucune ne recule dans la pente à l'arrêt", () => {
   const plat = (): Sol => ({ hauteur: 0, mu: 1, roulement: 0.015 }), cote = (_x: number, z: number): Sol => ({ hauteur: -z * 0.12, mu: 1, roulement: 0.015 });
   for (const f of MOTOS) {
-    const m = new Moto(f); m.aides = { ...NIVEAUX.route.aides }; m.placer(0, 0, 0, plat);
+    const m = new Moto(f); m.aides = { ...NIVEAUX.route.aides, ...GOMME_MESURE }; m.placer(0, 0, 0, plat);
     for (let i = 0; i < 4000; i++) m.pas({ ...COMMANDES_NEUTRES, gaz: 0.3 }, plat);
     assert.ok(m.u > 2, `${f.nom} ne démarre pas : ${m.u.toFixed(1)} m/s`);
     m.placer(0, 0, 0, cote);
@@ -51,7 +51,7 @@ test("herbe : elle freine et fait tomber une moto de route en virage, un trail �
   const route = (): Sol => ({ hauteur: 0, mu: 1, roulement: 0.015 });
   const herbe = (x: number, z: number): Sol => ({ hauteur: 0.02 * Math.sin(x * 1.7) * Math.sin(z * 1.9), mu: 0.52, roulement: 0.075 });
   const essai = (id: string, sol: typeof route | typeof herbe, direction: number) => {
-    const m = new Moto(MOTOS.find((f) => f.id === id)!); m.aides = { ...NIVEAUX.route.aides }; m.placer(0, 0, 0, route, 22);
+    const m = new Moto(MOTOS.find((f) => f.id === id)!); m.aides = { ...NIVEAUX.route.aides, ...GOMME_MESURE }; m.placer(0, 0, 0, route, 22);
     for (let i = 0; i < 1000; i++) m.pas({ ...COMMANDES_NEUTRES, gaz: 0.1 }, route);
     for (let i = 0; i < 4000 && !m.chute; i++) m.pas({ ...COMMANDES_NEUTRES, gaz: direction ? 0.2 : 0, direction }, sol);
     return m;

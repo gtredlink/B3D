@@ -1,3 +1,4 @@
+import { angleDe, diametreBraquage } from "./braquages.ts";
 import { VOITURES_BUS } from "./voituresBus.ts";
 import { VOITURES_SECOURS, type Secours } from "./voituresSecours.ts";
 import { baptiser } from "./marques.ts";
@@ -104,6 +105,7 @@ export interface FicheVoiture {
   coupleEmbrayage: number;
   freinAvant: number; freinArriere: number; freinMain: number; // N.m par roue
   braquage: number;                  // rad, aux roues
+  /** Contre-braquage possible une fois l'arrière parti (rad) : réglage de glisse validé, indépendant du diamètre de la fiche technique. */ contreBraquage?: number;
   /** Train arrière qui pivote au lever de pied en courbe, de 0 (absent : il suit) à 1 (il passe devant si on lâche tout à la limite). */
   trainMobile?: number;
   autobloquant: number;              // N.m par rad/s d'écart entre les roues motrices
@@ -403,6 +405,7 @@ for (const f of VOITURES) {
   if (f.transmission === "propulsion" && !f.kart && !f.bus && !f.secours) { const k = f.pneuAvant.gomme === "semi" ? 0.5 : 0.2; f.barreAvant = Math.round(f.barreAvant * (1 - k)); f.barreArriere = Math.round(f.barreArriere * (1 + k)); }
 }
 
+for (const f of VOITURES) { const d = diametreBraquage(f.id); if (d !== null) { const a = angleDe(d, f.empattement, f.voie); f.contreBraquage = Math.max(a, f.braquage); f.braquage = a; } }
 baptiser("voiture", VOITURES);
 apparenter("voiture", VOITURES);
 

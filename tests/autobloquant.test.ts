@@ -1,7 +1,7 @@
 /** Tractions à vrai autobloquant : elles tirent leur nez vers la corde à l'accélération, par une seule règle pour toutes. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NIVEAUX } from "../src/physique/aides.ts";
+import { AIDES_MESURE, NIVEAUX } from "../src/physique/aides.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { PONT_MORDANT, Voiture } from "../src/physique/voiture.ts";
 import { type FicheVoiture, VOITURES } from "../src/voitures.ts";
@@ -9,7 +9,8 @@ import { type FicheVoiture, VOITURES } from "../src/voitures.ts";
 const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }), munies = VOITURES.filter((f) => f.transmission === "traction" && f.autobloquant >= PONT_MORDANT);
 /** Rayon tenu (m) volant braqué, gaz `gaz`, depuis `kmh`. */
 function rayon(f: FicheVoiture, gaz: number, kmh: number) {
-  const v = new Voiture(f); v.aides = { ...v.aides, ...NIVEAUX.sport.aides, boiteAuto: true }; v.tempAv = v.tempAr = 60; v.placer(0, 0, 0, sol, kmh / 3.6); let u = 0, l = 0;
+  const v = new Voiture(f); v.aides = { ...v.aides, ...NIVEAUX.sport.aides, adherence: AIDES_MESURE.adherence, boiteAuto: true }; // gomme mesurée : au plancher, la roue intérieure cherche son appui
+  v.tempAv = v.tempAr = 60; v.placer(0, 0, 0, sol, kmh / 3.6); let u = 0, l = 0;
   for (let i = 0; i < 3500; i++) { v.pas({ ...COMMANDES_NEUTRES, direction: i > 400 ? Math.min(1, (i - 400) * 0.006) : 0, gaz: i > 800 ? gaz : 0.15 }, sol, 0.001); if (i > 1300) { u += v.u; l += Math.abs(v.lacet); } }
   return u / l;
 }

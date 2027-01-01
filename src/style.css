@@ -594,17 +594,14 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 /* Choix du véhicule */
 #showroom { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(14, 18, 28, 0.55); z-index: 14; padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
 #showroom[hidden], #showroom .choix[hidden], #sr-marque[hidden] { display: none; }
-.showroom-boite { width: min(1080px, 100%); height: 92dvh; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .showroom-boite .garage-entete { margin-bottom: 0; }
 #sr-recherche, :is(#sr-tri, #sr-marque) { font: inherit; font-size: .88rem; padding: .4rem .6rem; border-radius: 8px; border: 1px solid #cbd4de; background: #fff; color: var(--encre); min-width: 0; }
-#sr-recherche { width: 11rem; }
-.sr-categories { flex: none; }
-.sr-categories button { font-size: .78rem; padding: .26rem .6rem; }
-.sr-liste { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; align-content: start; grid-auto-rows: max-content; padding: 2px; }
 .sr-carte { height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; padding: .6rem .7rem; background: #edf2f7; color: var(--encre); border: 1px solid #d5dde7; border-top: 5px solid var(--teinte); border-radius: 10px; line-height: 1.25; }
 .sr-occasion { background: #fdf3e3; border-style: dashed; }
 .sr-carte:hover { background: #e2eaf2; }
 .sr-carte[aria-pressed="true"] { background: #fff9ec; border-color: #f5b83d; border-top-color: var(--teinte); box-shadow: 0 0 0 2px #f5b83d; }
+/* Le véhicule choisi dans le volet se voit d'abord ; celui qu'on conduit ne garde qu'un fond clair. */
+#sr-liste:has(.sr-carte[aria-expanded="true"]) .sr-carte[aria-pressed="true"]:not([aria-expanded="true"]) { border-color: #e3d3ab; border-top-color: var(--teinte); box-shadow: none; }
 .sr-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .logo-boite { display: inline-flex; flex: none; vertical-align: middle; margin-right: .35em; line-height: 0; }
 .sr-tete .logo-boite { align-self: center; margin-right: 0; }
@@ -614,7 +611,6 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 .sr-texte { font-size: .78rem; font-weight: 400; color: #475569; flex: 1; }
 .sr-jauge { display: grid; grid-template-columns: 1fr auto; font-size: .74rem; font-weight: 400; column-gap: 6px; }
 .sr-jauge i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--bleu) var(--part), #cfd9e4 var(--part)); }
-@media (max-height: 480px) { .sr-texte { display: none; } .showroom-boite { height: 96dvh; } }
 #jeu { cursor: grab; }
 #jeu:active { cursor: grabbing; }
 
@@ -631,7 +627,6 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 #tactile.orient-portrait #btn-plein-tactile, #tactile.orient-portrait #btn-pivoter { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 172px); left: max(10px, env(safe-area-inset-left, 0px)); width: 42px; display: grid; place-items: center; }
 #tactile.orient-portrait #btn-pivoter { left: calc(max(10px, env(safe-area-inset-left, 0px)) + 50px); }
 #tactile.orient-portrait #btn-plein-tactile[hidden], #tactile.orient-portrait #btn-pivoter[hidden], #btn-pivoter[hidden] { display: none; }
-@media (max-width: 640px), (max-height: 480px) { .sr-categories { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; } .sr-categories button { flex: none; } }
 body.au-pad :focus { outline: 3px solid #f5b83d; outline-offset: 2px; }
 /* Courrier non lu ou impayé : pastille rouge */
 #btn-courrier { position: relative; }
@@ -709,8 +704,6 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 .sr-ferme { opacity: .62; }
 .sr-ferme .sr-prix { color: #8a3b12; }
 .sr-confirme { border-color: #1f6b3b; box-shadow: 0 0 0 2px #1f6b3b; }
-#sr-filtres { flex: none; }
-#sr-filtres[hidden] { display: none; }
 
 #carte-effacer { background: #ff3b6b; color: #fff; }
 
@@ -957,21 +950,40 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 #showroom .sr-pastilles button.sr-origine { border-style: dashed; }
 #showroom .sr-pastilles button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 3px #1f6b3b; }
 #showroom .sr-volant { min-height: 44px; }
-@media (min-width: 641px) { .sr-offre:has(.sr-config) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(232px, 320px) minmax(0, 1fr); gap: 8px; align-items: start; } }
 
-/* Choix du véhicule au téléphone : recherche et filtres sur le moins de rangées possible, la liste garde la place */
-@media (max-width: 640px) {
-  .showroom-boite { gap: 6px; padding: .7rem .8rem; } .showroom-boite .garage-entete { display: contents; }
-  .showroom-boite .garage-titre { font-size: 1rem; padding-right: 5.6rem; line-height: 1.25; min-height: 2.3rem; display: flex; align-items: center; gap: 5px; }
-  .showroom-boite { position: relative; } #fermer-showroom { position: absolute; top: .6rem; right: .8rem; }
-  .showroom-boite .garage-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #sr-recherche { grid-column: 1 / -1; width: auto; } :is(#sr-tri, #sr-marque) { width: 100%; }
-  #sr-filtres, #sr-genres, #sr-pays { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #showroom :is(#sr-filtres, #sr-genres, #sr-pays) button { flex: none; font-size: .78rem; padding: .3rem .6rem; min-height: 38px; }
-}
-@media (max-height: 480px) { .showroom-boite { gap: 5px; padding: .5rem .8rem; } }
-@media (min-width: 641px) { .sr-large { grid-column: 1 / -1; } .sr-large .sr-etoile { right: auto; left: calc(min(320px, 40%) - 48px); } .sr-offre:has(.sr-etats) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(232px, 320px) minmax(0, 1fr); gap: 8px; align-items: start; } .sr-etats { align-content: start; } }
+/* Choix du véhicule : la liste d'un côté, le véhicule choisi de l'autre, son bouton toujours visible. Rien ne s'ouvre au milieu de la liste. */
+.showroom-boite { position: relative; width: min(1560px, 100%); height: 94dvh; display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: 1rem 1.2rem; }
+.showroom-boite .garage-entete { flex-wrap: nowrap; padding-bottom: 0; border: 0; } .showroom-boite .garage-titre { flex: 1 1 0; min-width: 0; line-height: 1.2; } .showroom-boite .garage-actions { flex-wrap: nowrap; }
+#sr-recherche { width: 13rem; } #sr-tri { width: 12rem; }
+#sr-ouvrir-filtres { white-space: nowrap; } #sr-ouvrir-filtres[aria-expanded="true"], #sr-ouvrir-filtres.actif { background: var(--bleu); color: #fff; }
+.sr-rangee { display: flex; flex: none; gap: 8px 18px; flex-wrap: wrap; } .sr-rangee > * { min-width: 0; }
+#sr-plus { flex: none; display: grid; gap: 8px; max-height: 46%; overflow: auto; padding: .6rem; background: #e6ebf1; border-radius: 10px; } #sr-plus[hidden] { display: none; } #sr-marque { justify-self: start; }
+#showroom #sr-plus .choix button { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: var(--encre); font-size: .78rem; padding: .26rem .6rem; } #showroom #sr-plus .choix button[aria-pressed="true"] { background: var(--bleu); color: #fff; }
+.sr-drapeau { display: flex; flex: none; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px rgba(14, 18, 28, .35); }
+.sr-corps { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 34%, 460px); gap: 12px; } .sr-corps:not(:has(> .sr-volet:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+.sr-liste { min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 8px; align-content: start; grid-auto-rows: max-content; padding: 3px; }
+#sr-liste :is(.sr-effacer, .liv-vide) { grid-column: 1 / -1; justify-self: start; }
+.sr-liste .sr-carte .sr-tete { flex-wrap: wrap; } .sr-liste .sr-carte[aria-expanded="true"] { background: #e3edf9; border-color: var(--bleu); border-top-color: var(--teinte); box-shadow: 0 0 0 2px var(--bleu); }
+.sr-volet { min-height: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid #cbd4de; border-top: 5px solid var(--teinte); border-radius: 12px; overflow: hidden; color: var(--encre); } .sr-volet[hidden] { display: none; }
+.sr-volet-corps { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: .7rem .8rem; } .sr-volet-corps > * { flex: none; }
+.sr-volet .sr-photo { height: clamp(90px, 24dvh, 230px); } .sr-volet .sr-tete strong { font-size: 1.1rem; } .sr-volet .sr-texte { flex: none; } .sr-volet .sr-jauges { display: grid; gap: 5px; }
+.sr-pied { flex: none; display: grid; gap: 6px; padding: .55rem .8rem; border-top: 1px solid #d5dde7; background: #f5f7fa; } .sr-pied .sr-volant { font-size: 1rem; min-height: 48px; }
+.sr-noms { display: grid; gap: 5px; min-width: 0; } .sr-liste .sr-etoile { width: 34px; height: 34px; top: 7px; right: 3px; font-size: 1.1rem; box-shadow: none; }
+.sr-fermer { display: none; }
 @media (max-height: 480px) and (min-width: 641px) {
-  .showroom-boite .garage-entete { flex-wrap: nowrap; padding-bottom: .2rem; gap: 8px; } .showroom-boite .garage-titre { font-size: .86rem; flex: 1 1 0; line-height: 1.2; } .showroom-boite .garage-actions { flex-wrap: nowrap; gap: 6px; }
-  #sr-recherche { width: 8.5rem; } :is(#sr-tri, #sr-marque) { width: 9rem; } #showroom .choix button { min-height: 32px; font-size: .74rem; padding: .2rem .55rem; } #showroom .sr-rangee, #sr-categories { margin: 0; }
+  .showroom-boite { height: 97dvh; gap: 5px; padding: .5rem .7rem; } .showroom-boite .garage-titre { font-size: .86rem; } .showroom-boite .garage-actions { gap: 6px; } #sr-recherche { width: 8.5rem; } #sr-tri { width: 9rem; }
+  #showroom .choix button { min-height: 32px; font-size: .74rem; padding: .2rem .55rem; } .sr-rangee { flex-wrap: nowrap; } .sr-rangee > * { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .sr-rangee button { flex: none; } #sr-plus { max-height: 62%; }
+  .sr-corps { grid-template-columns: minmax(0, 1fr) minmax(290px, 42%); gap: 8px; } .sr-liste { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); } .sr-liste .sr-photo { height: 62px; } .sr-liste .sr-carte { padding: .35rem .45rem; }
+  .sr-volet-corps { padding: .4rem .6rem; gap: 6px; } #showroom .sr-choix button { min-height: 40px; flex-basis: 6.5rem; } .sr-volet .sr-vitrine { display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 8px; } .sr-volet .sr-photo { height: 78px; } .sr-volet .sr-tete strong { font-size: .92rem; } .sr-volet .sr-arch { font-size: .7rem; } .sr-pied { padding: .35rem .6rem; } .sr-pied .sr-volant { min-height: 44px; }
+}
+/* Téléphone debout : la liste garde tout l'écran, le véhicule choisi monte du bas. */
+@media (max-width: 640px) {
+  .showroom-boite { gap: 6px; padding: .7rem .7rem; height: 97dvh; } .showroom-boite .garage-entete { display: contents; }
+  .showroom-boite .garage-titre { flex: none; font-size: 1rem; padding-right: 5.6rem; min-height: 2.3rem; display: flex; align-items: center; gap: 5px; } #fermer-showroom { position: absolute; top: .6rem; right: .7rem; }
+  .showroom-boite .garage-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; } #sr-recherche, #sr-tri { width: auto; }
+  .sr-rangee { gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .sr-rangee > * { flex: none; flex-wrap: nowrap; } #showroom .sr-rangee button { flex: none; font-size: .78rem; padding: .3rem .6rem; }
+  .sr-corps { grid-template-columns: minmax(0, 1fr) !important; } .sr-liste { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); } .sr-liste .sr-photo { height: 78px; } .sr-liste .sr-carte { padding: .45rem .5rem; }
+  .sr-volet { position: absolute; inset: auto 0 0; max-height: 84%; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 40px rgba(14, 18, 28, .45); z-index: 3; } .sr-volet .sr-photo { height: 17dvh; } .sr-fermer { display: block; } .sr-pied:has(.sr-volant) { grid-template-columns: auto 1fr; }
 }
 
 /* Explorer un lieu réel : recherche, carte, chargement et mentions. */
@@ -1068,6 +1080,7 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .session-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 7px; } .session-actions small { display: block; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-code { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .9rem; } .session-code strong { font-size: 1.25rem; letter-spacing: .07em; user-select: text; } .session-code button { margin-left: auto; }
 .session-joueurs { display: grid; grid-template-columns: minmax(5rem, 1.4fr) auto auto auto auto; gap: 3px 12px; align-items: center; font-variant-numeric: tabular-nums; } .session-joueurs b { opacity: .65; font-weight: 500; font-size: .78rem; } .session-joueurs span:first-child { overflow: hidden; text-overflow: ellipsis; } .session-joueurs small { opacity: .8; } #session .session-joueurs button { min-height: 34px; padding: .1rem .5rem; font-size: .8rem; }
+.session-gestes { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .session-reglages { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 7px; } .session-reglages label { display: grid; gap: 2px; font-size: .78rem; } .session-note { margin: 0; opacity: .75; font-size: .78rem; }
 #session.tactile { font-size: .86rem; } #session.tactile :is(.session-actions, .session-reglages) { grid-template-columns: repeat(auto-fit, minmax(106px, 1fr)); }
 

@@ -127,8 +127,10 @@ export function eclairerTout(nuit: number) {
   HALO.opacity = nuit; HALO.visible = nuit > 0.02; HALO_MOTO.opacity = 0.09 + 0.91 * nuit;
 }
 
-/** Halos posés sur les optiques réelles : centres des phares et des feux, à gauche et à droite. */
-export function geoHalos(phares: THREE.Vector3[], feux: THREE.Vector3[], tache: number | null, rPhare = 0.24): THREE.BufferGeometry {
+/** Centre d'une optique et, quand on les connaît, sa demi-largeur et sa demi-hauteur. */
+export type Optique = THREE.Vector3 & { l?: number; h?: number };
+/** Halos posés sur les optiques réelles : centres des phares et des feux, à gauche et à droite. Une optique de taille connue rayonne à sa forme, bandeau compris. */
+export function geoHalos(phares: Optique[], feux: Optique[], tache: number | null, rPhare = 0.24): THREE.BufferGeometry {
   const pos: number[] = [], coul: number[] = [], n = 14;
   const disque = (c: THREE.Vector3, a: [number, number, number], b: [number, number, number], t: [number, number, number]) => {
     for (let i = 0; i < n; i++) {
@@ -138,18 +140,30 @@ export function geoHalos(phares: THREE.Vector3[], feux: THREE.Vector3[], tache: 
       coul.push(...t, 0, 0, 0, 0, 0, 0);
     }
   };
-  for (const p of phares) disque(p, [rPhare, 0, 0], [0, rPhare, 0], [1, 0.95, 0.78]);
-  for (const p of feux) disque(p, [0.24, 0, 0], [0, 0.18, 0], [0.75, 0.05, 0.03]);
+  // Même surface éclairée qu'un halo rond ; le bord s'arrondit, le cœur suit l'optique.
+  const forme = (c: Optique, t: [number, number, number], marge: number) => {
+    const L = c.l!, h = c.h!, e = 0.85, pt = (u: number, x: number, y: number) => { const q = Math.cos(u), r = Math.sin(u); return [c.x + x * Math.sign(q) * Math.abs(q) ** e, c.y + y * Math.sign(r) * Math.abs(r) ** e, c.z]; }, vif = t.map((q) => q * 0.42);
+    for (let i = 0; i < n; i++) {
+      const u = (i / n) * Math.PI * 2, w = ((i + 1) / n) * Math.PI * 2, a = pt(u, L, h), b = pt(w, L, h), A = pt(u, L + marge, h + marge), B = pt(w, L + marge, h + marge);
+      pos.push(c.x, c.y, c.z, ...a, ...b, ...a, ...A, ...B, ...a, ...B, ...b); coul.push(...t, ...vif, ...vif, ...vif, 0, 0, 0, 0, 0, 0, ...vif, 0, 0, 0, ...vif);
+    }
+  };
+  for (const p of phares) if (p.l) forme(p, [0.8, 0.76, 0.62], rPhare * 0.7); else disque(p, [rPhare, 0, 0], [0, rPhare, 0], [1, 0.95, 0.78]);
+  for (const p of feux) if (p.l) forme(p, [0.6, 0.04, 0.024], 0.15); else disque(p, [0.24, 0, 0], [0, 0.18, 0], [0.75, 0.05, 0.03]);
   if (tache !== null) disque(new THREE.Vector3(0, 0.07, tache - 4.6), [3.6, 0, 0], [0, 0, 5.4], [0.42, 0.39, 0.30]);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(coul, 3));
   return g;
 }
 
-/** Centre des sommets d'une géométrie de chaque côté (x < 0, x > 0), décalé de `avance` en z. */
-export function centres(g: THREE.BufferGeometry | null, avance: number): THREE.Vector3[] {
+/** Optiques d'une géométrie, une par côté (x < 0, x > 0), décalées de `avance` en z. Médianes et non moyennes : un antibrouillard ou un catadioptre isolé ne déplace ni n'étire le halo du feu principal. */
+export function centres(g: THREE.BufferGeometry | null, avance: number): Optique[] {
   if (!g) return [];
-  const p = g.getAttribute("position"), s = [new THREE.Vector3(), new THREE.Vector3()], n = [0, 0];
-  for (let i = 0; i < p.count; i++) { const k = p.getX(i) < 0 ? 0 : 1; s[k].x += p.getX(i); s[k].y += p.getY(i); s[k].z += p.getZ(i); n[k]++; }
-  return s.filter((_, k) => n[k] > 0).map((v, k) => v.divideScalar(n[n[0] > 0 ? k : 1]).add(new THREE.Vector3(0, 0, avance)));
+  const p = g.getAttribute("position"), milieu = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1];
+  return [-1, 1].flatMap((cote) => {
+    const rang: number[] = []; for (let i = 0; i < p.count; i++) if (p.getX(i) < 0 === cote < 0) rang.push(i);
+    if (!rang.length) return [];
+    const [x, y, z] = [0, 1, 2].map((a) => milieu(rang.map((i) => p.getComponent(i, a)))), etendue = (a: number, c: number) => 1.7 * milieu(rang.map((i) => Math.abs(p.getComponent(i, a) - c)));
+    return [Object.assign(new THREE.Vector3(x, y, z + avance), { l: Math.min(0.34, Math.max(0.03, etendue(0, x))), h: Math.min(0.12, Math.max(0.025, etendue(1, y))) })];
+  });
 }

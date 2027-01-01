@@ -137,7 +137,7 @@ import { ALLURES, ConduiteAuto, MODELES_AUTONOMES, NOM_CONDUITE_AUTO } from "./p
 import { Trajet } from "./autonomie.ts";
 import { garderEnergie, PanneauEnergie, rappelerEnergie, type BoutonEnergie } from "./panneauEnergie.ts";
 import { MODES_ENERGIE } from "./physique/energie.ts";
-import { AIDES_EQUIPEMENT, adopterOrigine, separerCabrage, suivreAdherence, NIVEAU_DEPART, NIVEAUX, type Aides } from "./physique/aides.ts";
+import { AIDES_EQUIPEMENT, adopterOrigine, separerCabrage, suivreAdherence, GRIP, NIVEAU_DEPART, NIVEAUX, type Aides } from "./physique/aides.ts";
 import { cranDe, cransDe, cranSuivant, direCran, mettreCran, relireCrans } from "./physique/crans.ts";
 import { cadenceAbs, electroniqueDe, manquesDe } from "./physique/equipements.ts";
 import { bruitsTole, oublierChoc, SEUIL_ORGANES, userParChoc } from "./usureChoc.ts";
@@ -163,6 +163,7 @@ import { Alerte, exigible, situation } from "./faillite.ts";
 import { garageDirect, parDistance, pointArrivee, texteDistance, type Destination } from "./acces.ts";
 import { cadrer, departMouvement, type EtatVue, VueArrivee } from "./vueArrivee.ts";
 import { type Calque, type Cible, CALQUES, calquesVisibles, ciblesDe, maisonsCarte } from "./reperesCarte.ts";
+import { placePres } from "./multi/pres.ts";
 import { MenuSession, type ActionSession, type CleSession, type VueSession } from "./session.ts";
 import { ouvrirShowroom, showroomOuvert } from "./showroom.ts";
 import { initLangues, t as traduit } from "./langues.ts";
@@ -192,7 +193,7 @@ import { PRIX_ENERGIE, ravitailler } from "./stations.ts";
 import { aPrise, aReservoir, type Borne, charger, dureeCharge, dureeReelle, type EtatCharge, GRACE, niveauDe, plafond, pointProche, pointsEnergie, RESEAUX, tarif, enPanne, horsService as borneEnPanne, trancheDe } from "./recharge.ts";
 import { contrainte, programmeDe } from "./programmes.ts";
 import { heurterBordure, nomRoue, roueAPlat, SuiviPneus } from "./crevaison.ts";
-import { mecaniqueDe, PORTEE_VOIX, type Mecanique, type Voisin } from "./audio/voisins.ts";
+import { MargeVoix, mecaniqueDe, PORTEE_FORTE, type Mecanique, type Voisin } from "./audio/voisins.ts";
 import { souffleMoteur, SuiviMoteur } from "./surregime.ts";
 import { cloue, Trafic, TraficReseau, poserEpaves, TYPES, type Usager } from "./trafic.ts";
 import { CONDUITES_KARTS, NIVEAUX_KARTS, TraficKarts } from "./traficKarts.ts";
@@ -323,7 +324,7 @@ for (const k of Object.keys(aides) as (keyof Aides)[]) if (typeof lus.aides?.[k]
 if (!Object.hasOwn(MODES_BOITE, aides.modeBoite)) aides.modeBoite = "route";
 aides.crans = relireCrans(lus.aides?.crans);
 if (lus.aides) separerCabrage(aides, lus.aides);
-if (lus.aides && !lus.grip) suivreAdherence(aides);
+if (lus.aides && lus.grip !== 2) suivreAdherence(aides);
 if (lus.aides) adopterOrigine(aides, lus.aides);
 const memoireBoite = new MemoireBoite().lire(lus.boites);
 /** Mode carrière (argent, primes, accidents payants) ou bac à sable (tout offert) : deux sauvegardes séparées. */
@@ -861,7 +862,7 @@ const garder = () => {
   if (partieRemplacee) return;
   try {
     localStorage.setItem(CLE, JSON.stringify({
-      ...lusTels, aides, boites: memoireBoite, grip: 1, style: allege ? styleChoisi : style, styleAuto, stylePlafond: qualiteAuto.plafond, styleAppareil: appareil, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: 2, conduiteCircuit,
+      ...lusTels, aides, boites: memoireBoite, grip: 2, style: allege ? styleChoisi : style, styleAuto, stylePlafond: qualiteAuto.plafond, styleAppareil: appareil, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: 2, conduiteCircuit,
       circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, heure: modeHeure, horloge: heure, jour: jourCourant(), dureeCycle, densiteRadars, densitePolice, partPluie, cycleLent: true, teteMobile: camera.teteMobile, retroGlaces: retros.glaces, retroChoisi: retros.choix !== null, retroVirtuel: retros.virtuel, resolution, graphismes, choixRetro, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), radarsFixes, voituresRadar, police: policeActive, rappelsCode, averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, karts: reglageKarts,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
@@ -1110,7 +1111,7 @@ function ouvrirMulti(code?: string) {
   if (multi.phase === "partie") { multiOuvert = false; $("depannage").hidden = true; mettrePause(false); session.ouvrir(true); return; }
   multiOuvert = true; codeVu = code; vuMulti = etatMulti(); $("menu").hidden = true;
   const boite = document.createElement("div"); boite.className = "multi-fenetre"; boite.append(...fenetreMulti(multi, {
-    invite: code, circuits: MONDES_REELS.map((m) => ({ id: m.id, nom: m.nom })), circuit: carteActive.id, circulations: Object.keys(PILOTES).map((id) => ({ id, nom: CIRCULATIONS[id][0] })), circulation: "normale", vehicule: v.fiche.nom, nom: nomMulti, dire: (t, s) => dire(t, s),
+    invite: code, circuits: MONDES_REELS.map((m) => ({ id: m.id, nom: m.nom })), circuit: carteActive.id, circulations: Object.keys(PILOTES).map((id) => ({ id, nom: CIRCULATIONS[id][0] })), circulation: "legere", vehicule: v.fiche.nom, nom: nomMulti, dire: (t, s) => dire(t, s),
     choisirVehicule: () => { enBac(); multiOuvert = false; $("depannage").hidden = true; choisirPour(() => ouvrirMulti(code)); },
     nommer: (n) => { try { stockage?.setItem(CLE_NOM_MULTI, lireNom(n)); } catch { /* stockage refusé : le nom ne sera pas retenu */ } },
     creer: (c, pilotes) => { enBac(); montrerSession = true; void multi.ouvrir(nouveauCode(), { monde: c, heure, t: performance.now(), cadence: cadenceHeure(), pluie: voulue, pilotes, conduite: conduiteCircuit }); }, rejoindre: (c) => { enBac(); void multi.ouvrir(c, null); },
@@ -1133,10 +1134,17 @@ const session = new MenuSession(document.body, {
     if (regle && bac) r.push({ cle: "heure", nom: "Heure", valeur: modeHeure, choix: (Object.keys(MODES_HEURE) as ModeHeure[]).map((id) => ({ id, nom: MODES_HEURE[id].nom })) }, { cle: "meteo", nom: "Météo", valeur: voulue ? "pluie" : "sec", choix: [{ id: "sec", nom: "Sec" }, { id: "pluie", nom: "Pluie" }] });
     if (q) r.push({ cle: "noms", nom: "Noms des joueurs", valeur: multi.vue.noms ? "oui" : "non", choix: [{ id: "oui", nom: "Affichés" }, { id: "non", nom: "Masqués" }] });
     return { titre: carteActive.nom, vehicule: bac && !courseKart ? v.fiche.nom : null, stands: !epreuve && carteActive.departs.some((d) => d.id === "stands"), inviter: bac && !courseKart, reglages: r,
-      partie: q ? { code: direCode(multi.code), hote: multi.estHote, joueurs: lignesJoueurs(multi, { nom: nomMulti }).map((j) => ({ id: j.id, nom: j.nom, hote: j.hote, liaison: j.liaison, dernier: tempsCourt(j.dernier), meilleur: tempsCourt(j.meilleur) })) } : null };
+      partie: q ? { code: direCode(multi.code), hote: multi.estHote, joueurs: lignesJoueurs(multi, { nom: nomMulti }).map((j) => ({ id: j.id, nom: j.nom, hote: j.hote, liaison: j.liaison, dernier: tempsCourt(j.dernier), meilleur: tempsCourt(j.meilleur), present: Boolean(q.joueurs.get(j.id)?.distant?.etat) && !epreuve })) } : null };
   },
-  agir: agirSession, regler: reglerSession, exclure: (id, tous) => multi.exclure(id, tous), bouge: () => $("session").classList.toggle("tactile", entrees.mobile.actif),
+  agir: agirSession, regler: reglerSession, exclure: (id, tous) => multi.exclure(id, tous), retrouver: retrouverJoueur, bouge: () => $("session").classList.toggle("tactile", entrees.mobile.actif),
 });
+/** Se poser sur la route près d'un autre joueur, derrière lui si la place est libre, frein serré. Vaut pour toute carte. */
+function retrouverJoueur(id: string) {
+  const j = multi.p?.joueurs.get(id), q = j?.distant?.etat ? j.distant.corps : null; if (!j || !q || teleportationBloquee()) return;
+  const d = placePres(q, carteActive, [...multi.p!.joueurs.values()].flatMap((o) => (o.distant?.etat ? [o.distant.corps] : [])).concat(tousUsagers as never[]), v.gabarit.demiLongueur);
+  if (!d) { dire("Pas de place libre près de ce joueur : réessayez dans un instant", 3); return; }
+  multi.proteger(); placerPoint(d.x, d.z, d.cap, 0, d.y); serrerDepart(); sauverPositionCourante();
+}
 function agirSession(a: ActionSession) {
   if (a === "inviter") { void inviter(multi.code, { dire: (t, s) => dire(t, s) }); return; }
   session.ouvrir(false);
@@ -3605,7 +3613,7 @@ const BASCULES: Record<Bascule, string> = {
 const pourcent = (x: number) => `${Math.round(x * 100)} %`;
 const CURSEURS: Record<Curseur, { nom: string; min: number; max: number; pas: number; dire: (x: number) => string }> = {
   rattrapage: { nom: "Rattrapage des glissades", min: 0, max: 1.5, pas: 0.1, dire: (x) => (x ? pourcent(x) : "aucun") },
-  adherence: { nom: "Adhérence des pneus", min: 0.8, max: 1.5, pas: 0.01, dire: (x) => (Math.abs(x - 1) < 0.005 ? "réelle" : pourcent(x)) },
+  adherence: { nom: "Adhérence des pneus", min: 0.8 * GRIP, max: 1.5 * GRIP, pas: 0.01 * GRIP, dire: (x) => pourcent(x / GRIP) },
   vivacite: { nom: "Vivacité de direction", min: 0.6, max: 1.6, pas: 0.05, dire: pourcent },
   chocs: { nom: "Choc moto encaissé sans chute", min: 2, max: 25, pas: 0.5, dire: (x) => `${Math.round(x * 3.6)} km/h` },
 };
@@ -4801,6 +4809,7 @@ function effetsRoues(dt: number) {
 }
 
 let dernier = performance.now(), ips = 60, msPhys = 0;
+const margeVoix = new MargeVoix();
 const pos = new THREE.Vector3(), vit = new THREE.Vector3();
 let telemetrie = 0;
 
@@ -5429,16 +5438,16 @@ function image(t: number) {
     },
   );
   let voisin = 0, klaxon = 0;
-  const autour: Voisin[] = [], proche = (q: { x: number; z: number }) => Math.hypot(q.x - v.x, q.z - v.z) < PORTEE_VOIX;
-  for (const j of multi.p?.joueurs.values() ?? []) { const c = j.distant?.corps, d = c ? Math.hypot(c.x - v.x, c.z - v.z) : 99, p = Math.max(0, 1 - d / 45); if (c && j.p && j.distant!.etat && proche(c)) { const e = j.distant!.etat, f = multiFiche(j); if (f) autour.push({ cle: j, mecanique: mecaniqueVoisine(j.p.genre, f.id), x: c.x, z: c.z, vx: c.vx, vz: c.vz, regime: e.regime, gaz: e.gaz }); } if (c && j.distant!.etat) voisin = Math.max(voisin, p * p * (0.08 + Math.hypot(c.vx, c.vz) * 0.02)); }
+  const autour: Voisin[] = [], proche = (q: { x: number; z: number }) => Math.hypot(q.x - v.x, q.z - v.z) < PORTEE_FORTE;
+  for (const j of multi.p?.joueurs.values() ?? []) { const c = j.distant?.corps; if (c && j.p && j.distant!.etat && proche(c)) { const e = j.distant!.etat, f = multiFiche(j); if (f) autour.push({ cle: j, mecanique: mecaniqueVoisine(j.p.genre, f.id), x: c.x, z: c.z, vx: c.vx, vz: c.vz, regime: e.regime, gaz: e.gaz }); } }
   for (const o of tousUsagers) {
     const d = Math.hypot(o.x - v.x, o.z - v.z), p = Math.max(0, 1 - d / 45);
-    voisin = Math.max(voisin, p * p * (0.08 + o.vit * 0.02));
+    if (TYPES[o.type]?.velo) voisin = Math.max(voisin, p * p * 0.08);
     if (o.klaxon > 0) klaxon = Math.max(klaxon, p);
     if (proche(o) && !o.immobile && !o.epave) { const g = TYPES[o.type]; if (o.nom || !g?.velo) autour.push({ cle: o, mecanique: o.nom ? mecaniqueVoisine("voiture", KARTS[0].id) : mecaniqueVoisine(g?.deux ? "moto" : "voiture", g?.fiche ?? MOTEUR_SANS_FICHE[g?.modele ?? ""] ?? "emissaire"), x: o.x, z: o.z, vx: o.libre ? o.vx : Math.sin(o.cap) * o.vit, vz: o.libre ? o.vz : -Math.cos(o.cap) * o.vit }); }
   }
   // On écoute depuis le véhicule, tourné comme le regard. Un téléphone n'en suit que deux : son haut-parleur n'en dirait pas plus.
-  const droite = camera.cam.matrixWorld.elements; son.entourer(autour, { x: v.x, z: v.z, vx: Math.sin(v.cap) * v.vitesse, vz: -Math.cos(v.cap) * v.vitesse, dx: droite[0], dz: droite[2] }, son.tactile ? Math.min(2, moyens.voix) : moyens.voix);
+  const droite = camera.cam.matrixWorld.elements; son.entourer(autour, { x: v.x, z: v.z, vx: Math.sin(v.cap) * v.vitesse, vz: -Math.cos(v.cap) * v.vitesse, dx: droite[0], dz: droite[2] }, margeVoix.suivre(son.tactile ? Math.min(2, moyens.voix) : moyens.voix, ips, dt));
   const loinPolice = police.sirene ? police.sireneA(v.x, v.z) : 0; son.sirene = secours.deuxTons ? secoursDe(v)?.role ?? null : loinPolice > 0.01 ? "police" : null; son.sireneForce = secours.deuxTons ? 1 : loinPolice;
   son.interieur = camera.interieure && (camera.vue === 2 || v === moto); // depuis le capot, on entend le dehors
   const fatigue = epreuve || pret ? SANS_BRUIT : fatigueDe(garageStore.carnet(v.genre, v.fiche.id), v.genre, ECHELLES[echelleUsure].fois, Boolean(v.electrique)), tole = bruitsTole(degatsActifs());

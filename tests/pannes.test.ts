@@ -4,7 +4,7 @@ import { tirages } from "../src/concessions.ts";
 import { choixConseille, type Demande, etablirDevis, totalDevis } from "../src/devis.ts";
 import { MOTOS } from "../src/motos.ts";
 import { bilanCarnet, direVoyant, elecsDe, type Instant, panneFranche, Pannes, presser, RAPPEL, risque, SANS_ENNUI, tauxPanne, vieillir, voyantsDe, tauxMoteur } from "../src/pannes.ts";
-import { NIVEAUX } from "../src/physique/aides.ts";
+import { NIVEAUX, GOMME_MESURE } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { equipementDe, Regulateur } from "../src/physique/regulateur.ts";
 import { COMMANDES_NEUTRES, PAS } from "../src/physique/vehicule.ts";
@@ -66,7 +66,7 @@ test("boîte, freins et pneus fatigués", () => {
 
 test("effets sentis : raté qui retient la voiture, ABS en panne qui bloque, pneus usés plus longs sur l'eau", () => {
   const luciole = VOITURES.find((f) => f.id === "luciole")!, faire = (ennuis: object, frein: number, eau = false) => {
-    const v = new Voiture(luciole); Object.assign(v.aides, NIVEAUX.sport.aides); const s = () => (eau ? { ...sol(), mu: 0.7, eau: true } : sol()); v.placer(0, 0, 0, s, 25); v.ennuis = { ...SANS_ENNUI, ...ennuis };
+    const v = new Voiture(luciole); Object.assign(v.aides, NIVEAUX.sport.aides, GOMME_MESURE); const s = () => (eau ? { ...sol(), mu: 0.7, eau: true } : sol()); v.placer(0, 0, 0, s, 25); v.ennuis = { ...SANS_ENNUI, ...ennuis };
     let bloque = 0; const x = v.x, z = v.z; for (let t = 0; t < 1.5; t += PAS) { v.pas({ ...COMMANDES_NEUTRES, gaz: frein ? 0 : 1, freinAvant: frein }, s); if (v.roues[0].glis < -0.8) bloque += PAS; }
     return { u: v.u, d: Math.hypot(v.x - x, v.z - z), bloque };
   };
@@ -82,7 +82,7 @@ test("régulateur en panne : il refuse, et lâche en le disant s'il était en ma
 
 test("moto à bout d'entretien : elle démarre, passe ses rapports et ne tombe pas", () => {
   const f = MOTOS.find((q) => q.id === "roadster")!, m = new Moto(f), c = carnetNeuf(), p = new Pannes(tirages(3)); for (const k of LISTE_ORGANES) c.use[k] = 3; for (const k of TOUT) c.elec[k].mal = 1;
-  Object.assign(m.aides, NIVEAUX.sport.aides, { boiteAuto: true, embrayageAuto: true }); m.placer(0, 0, 0, sol, 0);
+  Object.assign(m.aides, NIVEAUX.sport.aides, GOMME_MESURE, { boiteAuto: true, embrayageAuto: true }); m.placer(0, 0, 0, sol, 0);
   for (let t = 0; t < 14; t += PAS) { if (Math.round(t / PAS) % 16 === 0) m.ennuis = p.suivre(0.016, c, { ...ROULE, gaz: 0.7, rapport: m.rapport, lateral: m.accelLat }); m.pas({ ...COMMANDES_NEUTRES, gaz: 0.7 }, sol); }
   assert.ok(!m.chute && m.u > 22 && m.rapport > 2, `${m.u} m/s, rapport ${m.rapport}`);
 });

@@ -188,7 +188,7 @@ export class ModeleVoiture {
 
     // Habitacle : visible aussi de dehors, à travers les vitres.
     const places = f.passagers !== undefined ? f.passagers + 1 : ["supercar", "gt3rs", "cabriolet"].includes(vis.carrosserie) ? 2 : 5;
-    const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7" || f.id === "citadine", meplat: vis.signature === "gti7" || vis.signature === "tarn7x" || vis.signature === "tarn7xsw" || Boolean(f.appuiAero), fin: 1 });
+    const h = habitacle(ca, { places, sport: sportif, ancien, electrique: Boolean(f.electrique), ecossais: vis.signature === "gti7" || f.id === "citadine", meplat: vis.signature === "gti7" || vis.signature === "tarn7x" || vis.signature === "tarn7xsw" || Boolean(f.appuiAero), fin: 1, rouge: f.zoneRouge ?? f.rupteur * 0.94 });
     const fixe = maille(h.fixe, OPAQUE, this.corpsGroupe, false); fixe.userData.habitacle = true;
     const nuit = new THREE.Mesh(h.nuit, TABLEAU); this.corpsGroupe.add(nuit);
     this.interieur = [fixe, nuit];

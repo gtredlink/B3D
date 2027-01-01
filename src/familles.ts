@@ -18,6 +18,8 @@ export interface Famille {
   /** Chiffres constructeur affichés au choix : 0 à 100 km/h (s), consommation mixte (L ou kWh aux 100 km). */
   zeroCent?: number;
   conso?: number;
+  /** Version présentée d'abord, tant que le joueur n'en conduit pas une autre. */
+  vedette?: boolean;
 }
 
 type Genre = "voiture" | "moto";
@@ -147,7 +149,7 @@ export const FAMILLES: Record<Genre, Record<string, Famille>> = {
     arceau_200: { nom: "Arceau", version: "1.6 essence 200", rang: 1, boite: "Manuelle 6", caisse: "Coupé", sport: true, zeroCent: 7.5, conso: 6.7 },
     arceau_r: { nom: "Arceau", version: "Sport 270", rang: 2, boite: "Manuelle 6", caisse: "Coupé", sport: true, zeroCent: 5.9, conso: 6.3 },
     // Identifiants d'origine conservés ; boîte non nommée pour garder leur réglage de boîte actuel.
-    gt3rs: { nom: "Boxer VIII", version: "Piste 4.0", rang: 4.5, caisse: "Coupé", sport: true, zeroCent: 3.2, conso: 13.4 },
+    gt3rs: { nom: "Boxer VIII", version: "Piste 4.0", rang: 4.5, vedette: true, caisse: "Coupé", sport: true, zeroCent: 3.2, conso: 13.4 },
     endurance: { nom: "Boxer VIII", version: "Biturbo hybride 711", rang: 6, caisse: "Coupé", sport: true, zeroCent: 2.5, conso: 11.7 },
   },
   moto: {

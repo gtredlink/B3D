@@ -5,7 +5,7 @@ import { dansEau, FLOTTEURS, gerbe } from "../src/eau.ts";
 import { fluidesPerdus, rayonFlaque } from "../src/flaques.ts";
 import { retourManette } from "../src/retourManette.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { NIVEAUX } from "../src/physique/aides.ts";
+import { NIVEAUX, GOMME_MESURE } from "../src/physique/aides.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { voitureParId } from "../src/voitures.ts";
 
@@ -27,7 +27,7 @@ test("fluides : rien sur un petit choc, huile et essence sur un gros, jamais sur
 });
 test("manette : l'antiblocage bat à gauche, le patinage se sent à droite, une route tranquille ne fait rien vibrer", () => {
   const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }), rouler = (abs: boolean, gaz: number, frein: number, u: number, tc = true) => {
-    const v = new Voiture(voitureParId("muscle_v8")); Object.assign(v.aides, NIVEAUX.sport.aides, { origine: false, abs, antipatinage: tc, stabilite: false, boiteAuto: false }); v.placer(0, 0, 0, sol, u); v.tempAv = v.tempAr = 65; let g = 0, d = 0;
+    const v = new Voiture(voitureParId("muscle_v8")); Object.assign(v.aides, NIVEAUX.sport.aides, GOMME_MESURE, { origine: false, abs, antipatinage: tc, stabilite: false, boiteAuto: false }); v.placer(0, 0, 0, sol, u); v.tempAv = v.tempAr = 65; let g = 0, d = 0;
     for (let i = 0; i < 900; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz, freinAvant: frein }, sol); if (i > 300) { const r = retourManette(v, gaz, frein, false); g = Math.max(g, r.gauche); d = Math.max(d, r.droite); } } return { g, d };
   };
   const calme = rouler(true, 0.2, 0, 25); assert.ok(calme.g < 0.05 && calme.d < 0.05, JSON.stringify(calme));

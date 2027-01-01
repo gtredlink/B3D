@@ -11,16 +11,6 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <style>
-    /* Filtre par pays du sélecteur de véhicules */
-    .sr-rangee { display: contents; }
-    #sr-pays { flex: none; }
-    #sr-pays button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; min-width: 40px; font-size: .78rem; padding: .26rem .6rem; }
-    #sr-pays .sr-drapeau { display: flex; flex: none; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px rgba(14, 18, 28, .35); }
-    #sr-liste .sr-effacer { grid-column: 1 / -1; justify-self: start; min-height: 40px; }
-    #sr-liste .liv-vide { grid-column: 1 / -1; }
-    @media (max-width: 640px), (max-height: 480px) { #sr-pays { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: thin; } #sr-pays button { flex: none; white-space: nowrap; } }
-    /* Téléphone couché : genres et pays sur la même ligne, pour laisser de la hauteur à la liste */
-    @media (max-height: 480px) { .sr-rangee { display: flex; gap: 12px; flex: none; } #sr-genres { flex: none; flex-wrap: nowrap; } #sr-pays { flex: 1; min-width: 0; } }
     /* Logo du menu, réduit quand la place manque */
     #menu header h1 .logo { display: inline-block; width: auto; height: 92px; vertical-align: bottom; }
     @media (max-width: 640px) { #menu header h1 .logo { height: 70px; } }
@@ -160,7 +150,6 @@
         <h2 id="sr-titre" class="garage-titre">Choisir un véhicule</h2>
         <div class="garage-actions">
           <input id="sr-recherche" type="search" placeholder="Rechercher" aria-label="Rechercher un véhicule" autocomplete="off" />
-          <select id="sr-marque" aria-label="Marque"></select>
           <select id="sr-tri" aria-label="Trier par">
             <option value="categorie">Par catégorie</option>
             <option value="marque">Par marque</option>
@@ -170,16 +159,23 @@
             <option value="ratio">Rapport poids/puissance</option>
             <option value="emport">Capacité d'emport</option>
           </select>
+          <button id="sr-ouvrir-filtres" type="button" aria-expanded="false" aria-controls="sr-plus">Filtres</button>
           <button id="fermer-showroom" type="button" class="principal-petit">Fermer</button>
         </div>
       </div>
-      <div id="sr-filtres" class="choix" hidden></div>
       <div class="sr-rangee">
         <div id="sr-genres" class="choix"></div>
+        <div id="sr-filtres" class="choix" hidden></div>
+      </div>
+      <div id="sr-plus" hidden>
+        <select id="sr-marque" aria-label="Marque"></select>
+        <div id="sr-categories" class="choix sr-categories" role="group" aria-label="Catégorie"></div>
         <div id="sr-pays" class="choix" role="group" aria-label="Pays d'origine"></div>
       </div>
-      <div id="sr-categories" class="choix sr-categories"></div>
-      <div id="sr-liste" class="sr-liste"></div>
+      <div class="sr-corps">
+        <div id="sr-liste" class="sr-liste"></div>
+        <div id="sr-choix" class="sr-volet" role="region" aria-label="Véhicule choisi" hidden></div>
+      </div>
     </div>
   </div>
   <div id="campagne" role="dialog" aria-label="Nouvelle partie" hidden>

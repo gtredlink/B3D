@@ -247,7 +247,7 @@ test("aide coupée, équilibre tenu : la roue se dose aux gaz sur toutes les mot
     if (plein.max < plein.eq) { assert.equal(plein.m.raisonChute, "", f.nom); continue; }
     puissantes++;
     assert.match(plein.m.raisonChute, /cabrage/, `${f.nom} : plein gaz maintenu`);
-    assert.ok(plein.montee > 1, `${f.nom} : du décollage au point de non-retour en ${plein.montee.toFixed(2)} s`);
+    assert.ok(plein.montee > 0.85, /* gomme du jeu : un quart plus vite qu'avec un vrai pneu, gaz en grand maintenus */ `${f.nom} : du décollage au point de non-retour en ${plein.montee.toFixed(2)} s`);
     const tenue = (moins: number, v: number) => { const e = doser(f, aides, v, (c, w) => (c + 0.3 * w < plein.eq - 0.2 ? 1 : moins)); return e.m.chute ? 0 : e.zone; };
     // Départ arrêté, sinon lancé à 3 m/s : la longueur de la première décide de la durée.
     const essayer = (moins: number, assez: number) => { const a = tenue(moins, 0); return a >= assez ? a : Math.max(a, tenue(moins, 3)); };
@@ -270,7 +270,7 @@ test("aide coupée : frein arrière ou rapport supérieur reposent la roue ; en 
     const e = doser(ROADSTER, aides, 0, (c, w, t) => {
       if (t < 3) return c + 0.3 * w < eq - 0.25 ? 1 : 0.15;
       return geste === "rapport" ? 0.3 : 0;
-    }, 6, // embrayage lâché, la roue se pose en 2,5 s sur un filet de gaz
+    }, 7.2, // embrayage lâché, la roue se pose en trois à quatre secondes sur un filet de gaz
       (m, t) => { if (t >= 3 && !fait) { fait = true; assert.ok(m.tangage > 0.25, `${geste} : roue à ${m.tangage.toFixed(2)} rad avant le geste`); if (geste === "rapport") m.changerRapport(1); } return { freinArriere: fait && geste === "frein" ? 0.6 : 0 }; });
     assert.ok(!e.m.chute && e.m.chargeAv > 0, `${geste} : ${e.m.tangage.toFixed(2)} rad ${e.m.raisonChute}`);
   }

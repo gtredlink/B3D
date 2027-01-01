@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { creerDegats } from "../src/degats.ts";
-import { NIVEAUX, type Aides } from "../src/physique/aides.ts";
+import { NIVEAUX, type Aides, GOMME_MESURE } from "../src/physique/aides.ts";
 import { G } from "../src/physique/maths.ts";
 import { COMMANDES_NEUTRES, type Commandes } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
@@ -136,7 +136,7 @@ test("Arcade, propulsion sans antipatinage : aucun tête-à-queue gaz ouverts, e
 
 test("conduite normale : aucune voiture ne se met à glisser toute seule, même antipatinage coupé", () => {
   for (const f of VOITURES.filter((_, i) => i % 4 === 0)) for (const antipatinage of [true, false]) for (const evite of [false, true]) {
-    const v = evite ? 33 : 22, c = new Voiture(f), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }); Object.assign(c.aides, NIVEAUX.route.aides, { antipatinage }); c.placer(0, 0, 0, sol, v); c.tempAv = c.tempAr = 55;
+    const v = evite ? 33 : 22, c = new Voiture(f), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }); Object.assign(c.aides, NIVEAUX.route.aides, GOMME_MESURE, { antipatinage }); c.placer(0, 0, 0, sol, v); c.tempAv = c.tempAr = 55;
     let maxi = 0;
     for (let i = 0; i < 3000; i++) {
       const direction = evite ? (i < 500 ? 0 : i < 1100 ? 0.6 : i < 1800 ? -0.6 : 0) : 0.6;

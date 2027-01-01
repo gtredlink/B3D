@@ -194,7 +194,7 @@ export const lacetVirgule = (reste: number): number => { const u = 1 - reste / D
 /** Le rare pilote qui a vu et ne se rangera pas, appels de phares ou non. */
 export const refuse = (t: Temperament): boolean => t.bouche && t.agressivite > (t.conduite === "imprudents" ? 0.8 : 0.58);
 /** Temps passé derrière quelqu'un à allure voisine avant qu'il ne laisse passer de lui-même (s). */
-export const patienceDe = (t: Temperament): number => 8 + 34 * (1 - t.cooperation);
+export const patienceDe = (t: Temperament): number => 14 + 40 * (1 - t.cooperation);
 
 /** Tire un tempérament stable : majorité de bons conducteurs, rares fautifs en réalistes. */
 export function tirerTemperament(
@@ -302,9 +302,9 @@ export function deciderPilote(
     if (mode === "libre") {
       const temps = ec / Math.max(1, a.v);
       // Gros écart de vitesse : le rétroviseur prévient plus tôt, on est rangé avant que l'autre n'arrive.
-      const dv = a.v - moi.v, vite = dv > ECART_FRANC && ec / Math.max(0.5, dv) < 4.5 + 3 * lisse(5, 15, dv);
+      const dv = a.v - moi.v, vite = dv > ECART_FRANC && ec / Math.max(0.5, dv) < 2.4 + 1.6 * lisse(8, 22, dv);
       const colle = ec < 6 + 0.7 * a.v && (a.qui < 0 ? a.v > moi.v - 0.7 : a.double || a.v > moi.v + 0.8);
-      if (temps < 6 && vite) arriveVite = true;
+      if (temps < 3.5 && vite) arriveVite = true;
       if (temps < 6 && colle) talonne = true;
       if (a.phares && ec > -moi.dL && ec < 90 && dv > -1.5) phares = true;
     }
@@ -330,7 +330,7 @@ export function deciderPilote(
     st.cede = Math.max(0, st.cede - dt);
     vise = droite - ligneIci;
     pris = true;
-    plafond = Math.min(plafond, Math.max(params.vMinCede, vLibre * ((kv > params.seuilVirageCede * 0.32 ? 0.9 : 0.8) + 0.08 * (0.5 - temp.cooperation))));
+    plafond = Math.min(plafond, Math.max(params.vMinCede, vLibre * ((kv > params.seuilVirageCede * 0.32 ? 0.95 : 0.9) + 0.08 * (0.5 - temp.cooperation))));
   }
 
   // 3. Défense en course : un seul changement de ligne vers l'intérieur.
@@ -369,8 +369,8 @@ export function deciderPilote(
   const il = 2 * moi.dl + params.margeLat + 0.2;
   const peutDoubler = mene !== null && st.double <= 0 && !danger && st.cede <= 0 && !zoneCones && st.rattrapage <= 0.4 && (!pris || aspi.facteur > 0.02);
   // Le mordant tente sa chance pour un plus petit avantage, et prépare son attaque de plus loin.
-  const mordant = temp.agressivite, seuilSurplus = mene?.lent ? 0.5 : (mode === "course" && virage ? 1.1 : aspi.facteur > 0.03 ? 1.2 : 2.5) * (1.35 - 0.95 * mordant);
-  const seuilDist = Math.max(mode === "course" ? 7 : 9, (moi.v - (mene?.v ?? 0)) * 2.4 + 2 + 7 * mordant + (aspi.facteur > 0.03 ? 6 : 0));
+  const mordant = temp.agressivite, seuilSurplus = mene?.lent ? 0.5 : (mode === "course" && virage ? 1.1 : aspi.facteur > 0.03 ? 1 : 1.5) * (1.35 - 0.95 * mordant);
+  const seuilDist = Math.max(mode === "course" ? 7 : 9, (moi.v - (mene?.v ?? 0)) * 3.4 + 6 + 8 * mordant + (aspi.facteur > 0.03 ? 6 : 0));
   if (peutDoubler && mene && surplus > seuilSurplus && eMene < seuilDist && (!aveugle || (temp.droite && temp.tard && mene.v > 5) || mene.v < 5)) {
     const placeG = mene.d - mene.dl + demi, placeD = demi - mene.d - mene.dl;
     if (mode === "course" && virage) {
@@ -380,7 +380,7 @@ export function deciderPilote(
       else if (pExt > il) { st.double = params.dureeDouble * 0.75; st.cote = (-inter) as -1 | 1; st.attaque = true; st.defenseCote = 0; }
     } else if (placeG > il) {
       st.double = params.dureeDouble; st.cote = -1; st.attaque = virage && surplus > 1.5;
-    } else if ((temp.droite || mene.v < 3 || (mordant > 0.62 && !virage && !mene.lent)) && placeD > il + 0.3) {
+    } else if ((temp.droite || mene.v < 3 || ((mordant > 0.62 || st.envie > 3) && !virage && !mene.lent)) && placeD > il + 0.3) {
       st.double = params.dureeDouble * 0.67; st.cote = 1; st.attaque = false;
     }
   }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CODE_WORKLET } from "../src/audio/moteurDsp.ts";
-import { Allure, choisir, forceA, glissement, mecaniqueDe, PORTEE_VOIX, voixPossibles } from "../src/audio/voisins.ts";
+import { Allure, ampleurDe, choisir, dosTourne, eclat, porteeDe, souffleA, forceA, glissement, MargeVoix, mecaniqueDe, PORTEE_VOIX, voixPossibles } from "../src/audio/voisins.ts";
 import { MOTOS } from "../src/motos.ts";
 import { TYPES } from "../src/trafic.ts";
 import { VOITURES } from "../src/voitures.ts";
@@ -54,4 +54,24 @@ test("voisins : à demi-cadence, même force et même voix grave que le moteur d
     for (const k of [0, 1]) assert.ok(Math.abs(20 * Math.log10(b[k] / a[k])) < 1.5, `${id} : ${a[k].toFixed(3)} contre ${b[k].toFixed(3)}`);
   }
   const q = new C["b3d-voisin"](), o = [[new Float32Array(128)]]; q.process([], o); assert.ok(o[0][0].every((x) => x === 0));
+});
+test("voisins : l'image qui ralentit retire des voix une à une, la fluidité retrouvée les rend", () => {
+  const m = new MargeVoix(), jouer = (ips: number, s: number) => { let n = 0; for (let t = 0; t < s; t += 1 / 30) n = m.suivre(5, ips, 1 / 30); return n; };
+  assert.equal(jouer(60, 20), 5); assert.equal(jouer(25, 1), 5, "un à-coup ne retire rien"); assert.equal(jouer(25, 2), 4); assert.equal(jouer(25, 30), 1); assert.equal(jouer(40, 9), 2); assert.equal(jouer(60, 60), 5);
+});
+test("voisins : un moteur qui porte s'entend de bien plus loin qu'une citadine, surtout quand il s'éloigne", () => {
+  const sport = voiture("belcanto"), ville = voiture("citadine"), o = { x: 0, z: 0, vx: 0, vz: 0, dx: 1, dz: 0 };
+  assert.ok(porteeDe(sport) > 200 && porteeDe(ville) < 120, `${porteeDe(sport)} ${porteeDe(ville)}`); assert.ok(forceA(60, eclat(sport)) > 2.5 * forceA(60, eclat(ville)));
+  assert.ok(dosTourne(o, { x: 0, z: -50, vx: 0, vz: -30 }) > 0.9 && dosTourne(o, { x: 0, z: -50, vx: 0, vz: 30 }) < -0.9 && dosTourne(o, { x: 0, z: -50, vx: 0, vz: 0 }) === 0);
+  for (let d = 1; d < 260; d++) assert.ok(forceA(d + 1, 1) <= forceA(d, 1));
+});
+test("voisins : en Ultra, tout ce qui roule à moins de 30 m a sa voix, cinq au plus au-delà ; le souffle prend le relais en fondu", () => {
+  const l = Array.from({ length: 20 }, (_, i) => ({ cle: {}, x: 4 + i * 4, z: 0 })), o = { x: 0, z: 0 };
+  assert.equal(choisir(l, o, 12, new Set()).length, 7); assert.equal(choisir(l.slice(8), o, 12, new Set()).length, 5); assert.equal(choisir(l, o, 2, new Set()).length, 2);
+  assert.ok(souffleA(10, 20, true) < 0.5 * souffleA(10, 20, false)); assert.equal(souffleA(75, 20, true), souffleA(75, 20, false)); assert.equal(souffleA(150, 30, false), 0);
+  for (let d = 1; d < 150; d++) assert.ok(Math.abs(souffleA(d + 1, 30, true) - souffleA(d, 30, true)) < 0.02, `saut à ${d} m`);
+});
+test("voisins : la portée des gros moteurs suit ce que l'appareil supporte, celle des citadines ne change pas", () => {
+  const sport = voiture("belcanto"), ville = voiture("citadine"); assert.deepEqual([1, 2, 5, 12].map(ampleurDe), [0.5, 0.5, 1, 1]);
+  assert.ok(porteeDe(sport, ampleurDe(2)) > 150 && porteeDe(sport, ampleurDe(2)) < porteeDe(sport, ampleurDe(4)) && porteeDe(sport, ampleurDe(4)) < porteeDe(sport)); assert.ok(porteeDe(ville, 1) - porteeDe(ville, 0.5) < 5);
 });

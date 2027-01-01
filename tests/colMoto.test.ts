@@ -18,7 +18,7 @@ test("col des Cimes à moto, au stick : ni chute, ni sortie de route, montée et
       if (i % 20 === 0) {
         const v = m.vitesse; let s = 0, j = k; while (j < n - 2 && s < 4 + v * 1.05) { s += Math.hypot(P[j + 1].x - P[j].x, P[j + 1].z - P[j].z); j++; }
         const dx = P[j].x - m.x, dz = P[j].z - m.z, e = Math.atan2(dx, -dz) - m.cap;
-        vu.push(Math.max(-1, Math.min(1, Math.atan((2 * v * v * Math.sin(e)) / Math.hypot(dx, dz) / 9.81) / 0.75)));
+        vu.push(Math.max(-1, Math.min(1, Math.atan((2 * v * v * Math.sin(e)) / Math.hypot(dx, dz) / 9.81) / 0.9))) /* part du bord de course : la gomme du jeu laisse pencher davantage */;
         pire = Math.max(pire, Math.abs((P[k].z - m.z) * P[k].tx - (P[k].x - m.x) * P[k].tz));
       }
       const w = vu[Math.max(0, vu.length - 9)] ?? 0, x = doserStick(Math.sign(w) * Math.abs(w) ** (1 / 2.2) * 0.98 + 0.03 * Math.sin(0.031 * i), 1), p = Math.abs(x) > Math.abs(dir) && x * dir >= 0 ? 0.0056 : 0.007; dir += Math.max(-p, Math.min(p, x - dir));

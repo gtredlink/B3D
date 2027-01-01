@@ -135,7 +135,8 @@ let dernier: Case | null = null;
 
 /** Applique un geste au panneau ouvert. Les menus se redessinent après un choix : on retrouve alors la case par sa position. */
 export function naviguer(panneau: HTMLElement, g: Geste) {
-  const boite = panneau.querySelector<HTMLElement>(".sr-liste") ?? panneau.querySelector<HTMLElement>(".panneau") ?? panneau;
+  const volet = document.activeElement?.closest<HTMLElement>(".sr-volet"), corps = volet && [volet, ...volet.querySelectorAll<HTMLElement>("*")].find((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+  const boite = corps ?? panneau.querySelector<HTMLElement>(".sr-liste") ?? panneau.querySelector<HTMLElement>(".panneau") ?? panneau;
   if (g.defile) boite.scrollTop += g.defile * 16;
   if (!g.dx && !g.dy && !g.valider) return;
   const cibles = [...panneau.querySelectorAll<HTMLElement>(CIBLES)].filter((e) => !(e as HTMLButtonElement).disabled && e.getClientRects().length > 0);

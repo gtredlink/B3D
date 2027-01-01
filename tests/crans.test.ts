@@ -2,14 +2,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MOTOS } from "../src/motos.ts";
-import { NIVEAUX, type Aides } from "../src/physique/aides.ts";
+import { NIVEAUX, type Aides, GOMME_MESURE } from "../src/physique/aides.ts";
 import { type AideCran, cranDe, cransDe, cranSuivant, direCran, liberte, mettreCran, relireCrans } from "../src/physique/crans.ts";
 import { electroniqueDe } from "../src/physique/equipements.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { VOITURES, voitureParId } from "../src/voitures.ts";
 
-const neuves = (): Aides => ({ ...NIVEAUX.sport.aides }), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+const neuves = (): Aides => ({ ...NIVEAUX.sport.aides, ...GOMME_MESURE }), sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
 
 test("un appui descend d'un cran, puis coupe, puis revient au plus haut ; un seul réglage reste marche ou arrêt", () => {
   const a = neuves(); mettreCran(a, "antipatinage", "voiture", "gt3rs", 7); const vus: string[] = [];

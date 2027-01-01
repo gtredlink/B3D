@@ -140,3 +140,8 @@ test("familles : la Boxer a une carte par génération, et ses deux anciennes fi
   // À air jusqu'à la quatrième génération, à eau ensuite.
   for (const f of VOITURES) { const n = /^Boxer (.*)$/.exec(f.famille?.nom ?? "")?.[1]; if (n) assert.equal(/à air/.test(f.architecture), ["I", "II", "III", "IV"].includes(n), f.id); }
 });
+
+test("version mise en avant : une seule au plus par modèle, la plus radicale pour le Boxer VIII", () => {
+  for (const g of [...regrouper(VOITURES), ...regrouper(MOTOS)]) assert.ok(g.filter((f) => f.famille?.vedette).length <= 1, g[0].id);
+  assert.equal(VOITURES.find((f) => f.famille?.nom === "Boxer VIII" && f.famille.vedette)?.id, "gt3rs");
+});

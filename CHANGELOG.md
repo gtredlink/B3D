@@ -2,6 +2,25 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.78 (1 janvier 2027)
+
+- **Adhérence** : les pneus accrochent 60 % de plus, en virage comme au freinage et à l'accélération. Les niveaux gardent leurs pourcentages : Réaliste reste à 104 %. Une voiture haute gagne moins : elle glisse avant de se coucher. L'aiguille des G suit cette nouvelle échelle.
+- **Motos en virage** : elles tournent plus court, sans toucher au frein arrière, surtout entre 50 et 100 km/h. Stick à fond, le pilote sort la hanche.
+- **Antipatinage des motos** : au cran le plus bas, gaz en grand sur l'angle, l'arrière glisse et se rattrape pendant environ deux secondes ; sans antipatinage, une seconde. Aux crans de route, rien ne bouge.
+- **Choisir un véhicule** : fenêtre refaite. La liste d'un côté, le véhicule choisi de l'autre, avec son bouton toujours visible ; au téléphone debout, il monte du bas de l'écran. Pays, catégories et marques sont rangés sous « Filtres ». À moto, on prend le guidon.
+- **Pilotes sur circuit** : ils gardent leur place plus longtemps avant de laisser passer, et lèvent moins le pied. Plus rapides que vous, ils se décident plus vite à doubler.
+- **Multijoueur** : une nouvelle partie commence avec une circulation légère.
+- **Choix d'un véhicule** : le Boxer VIII s'ouvre sur sa version Piste 4.0.
+- **Feux la nuit** : la lumière d'une moto reste à plat sur la route quand elle se penche, elle n'est plus coupée en biais. Le halo des feux suit la forme de chaque optique.
+- **Son de la circulation en fondu** : en Ultra, tous les véhicules à moins de 30 m ont leur vrai moteur, douze au plus. Au-delà, le bruit de roulement prend le relais peu à peu, puis s'éteint ; lui aussi monte à l'approche et descend à l'éloignement.
+- **Moteurs qui portent** : une sportive croisée sur la route s'entend pleinement quand elle s'éloigne, de 170 à 260 m selon ce que l'appareil supporte ; une citadine se tait vers 100 m. L'échappement s'entend mieux de dos que de face.
+- **Son des autres véhicules** : si l'image ralentit, le jeu en fait entendre moins, puis les rend quand la fluidité revient.
+- **Rejoindre un joueur** : à plusieurs, chaque ligne du menu Session a un bouton « Le rejoindre ». Il vous pose sur la route derrière lui, frein serré.
+- **Rayon de braquage** : volant à fond, chaque voiture tourne dans le diamètre relevé sur les fiches techniques, ou celui d'une voiture proche. Au-delà d'une trentaine de km/h, ce sont les pneus qui décident.
+- **Boucle de l'Eifel** : l'axe des barrières du péage ne scintille plus.
+- **Compte-tours** : sur les voitures à cadrans chiffrés, la zone rouge commence au vrai régime de chaque moteur ; les diesels ont un cadran gradué jusqu'à 6 000.
+- **Régimes de quatre motos** : la Sora 125 et la Motard 450 montent plus haut, la Tabi 1300 moins, l'Hobereau 750 va jusqu'à 14 700 tr/min. Leurs performances ne changent pas.
+
 ## 0.1.77 (1 janvier 2027)
 
 - **Boucle de l'Eifel, à plusieurs** : les autres pilotes passent par le péage pour repartir en piste, comme les joueurs. Ils ne traversent plus les barrières et ne restent plus coincés derrière.

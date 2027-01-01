@@ -422,8 +422,11 @@ export const MOTO_ELEC: FicheMoto = {
   pneuArriere: { mu: 1.20, derive: 24, carrossage: 1.0, glissement: 18, relaxation: 0.11, chargeRef: 1550 },
 };
 
+/** Même puissance à un autre régime : couple et démultiplication suivent, allures et reprises ne changent pas. Les dérivées partent de la fiche d'avant, leurs régimes sont les leurs. */
+const auRegime = (f: FicheMoto, k: number, rupteur: number): FicheMoto => ({ ...f, couple: f.couple.map(([t, n]) => [Math.round((t * k) / 10) * 10, Math.round((n / k) * 10) / 10] as const), zoneRouge: Math.round((rupteur * 0.94) / 100) * 100, rupteur, finale: Math.round(f.finale * k * 1000) / 1000 });
+
 export const MOTOS: readonly FicheMoto[] = [
-  MONO125, SUPERMOTARD, MONO500, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, GT, MOTO_ELEC,
+  auRegime(MONO125, 1.13, 10900), auRegime(SUPERMOTARD, 1.17, 11200), MONO500, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, auRegime(GT, 0.935, 9400), MOTO_ELEC,
   ...motosDerivees({ MONO125, SUPERMOTARD, MONO500: RETRO, ROADSTER, TRAIL, CUSTOM, TRIPLE, SUPERSPORT600, SPORTIVE, R1_CP4, PANIGALE_V4, GT, MOTO_ELEC }),
 ];
 

@@ -12,7 +12,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Se repérer dans les menus", actions: ["menu", "garage"], texte: [
     "Carrière et Bac à sable ont trois onglets : Carte et départ, Bilan, Partie. Les Réglages en ont quatre : Conduite, Commandes, Image et son, Aide. Une flèche déplie les réglages fins.",
-    "Touchez une fiche de véhicule pour la présélectionner, puis « Prendre le volant » : la fenêtre se ferme et vous roulez. À la manette, A valide, B revient, LB et RB changent d'onglet.",
+    "Touchez la fiche d'un véhicule, puis « Prendre le volant » (ou le guidon) : la fenêtre se ferme et vous roulez. À la manette, A valide, B revient, LB et RB changent d'onglet.",
     "En carrière, l'atelier s'ouvre dans un garage, et votre outillage chez vous : garez-vous d'abord devant. Au bac à sable, il s'ouvre partout.",
   ] },
   { titre: "Gagner de l'argent", actions: ["livraisons"], texte: [
@@ -145,19 +145,19 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Choisir son niveau d'aide", actions: [], texte: [
     "Onglet Conduite. Arcade : beaucoup d'adhérence, et la voiture se rattrape presque seule. Accessible : aides actives et un peu de marge, bien pour débuter.",
-    "Réaliste, au départ : adhérence proche du réel, et seulement les aides du vrai modèle. Simulation pure : aucune aide, vous faites tout, embrayage compris.",
+    "Réaliste, au départ : pneus accrocheurs comme en simulation, et seulement les aides du vrai modèle. Simulation pure : aucune aide, vous faites tout, embrayage compris.",
     "Un niveau n'est qu'un point de départ : changez une aide, le réglage devient personnalisé et reste enregistré. Un appui sur un niveau remet ses valeurs.",
   ] },
   { titre: "À quoi servent les aides électroniques", actions: [], texte: [
     "ABS : les roues ne bloquent pas au freinage, vous pouvez freiner fort et encore tourner. Sans lui, relâchez un peu le frein dès que ça crisse.",
-    "Antipatinage (TC) : il réduit le moteur quand les roues motrices patinent. Coupez-le pour glisser aux gaz ou faire patiner les pneus.",
+    "Antipatinage (TC) : il réduit le moteur quand les roues motrices patinent. Coupez-le pour glisser aux gaz. À moto, le cran le plus bas laisse l'arrière glisser et pardonne plus longtemps.",
     "Antidérapage (ESP, voiture) : il freine une seule roue pour empêcher la voiture de partir en travers. Anti-wheeling (moto) : il garde la roue avant au sol.",
     "Équipement d'origine : une ancienne sans ABS n'en a pas ici non plus, le menu écrit « non équipé ». Décochez la case pour l'avoir quand même.",
   ] },
   { titre: "Régler finement la conduite", actions: [], texte: [
     "Pilotage assisté : à moto, le pilote tient l'équilibre. En voiture, le volant ne braque pas plus que les pneus ne suivent, et il s'aligne presque seul en glisse.",
     "Rattrapage des glissades : ralentit le départ en tête-à-queue et aide la moto à se redresser. Plus il est bas, plus il faut réagir tôt.",
-    "Adhérence des pneus : 100 % correspond au réel. Vivacité de direction : rapidité du volant ou de la mise sur l'angle. Choc encaissé : vitesse d'un choc sans chute à moto.",
+    "Adhérence des pneus : 100 % en simulation, moins pour glisser. Vivacité de direction : rapidité du volant ou de la mise sur l'angle. Choc encaissé : vitesse d'un choc sans chute à moto.",
   ] },
   { titre: "Faire glisser une voiture", actions: [], texte: [
     "Coupez antipatinage et antidérapage, puis ouvrez les gaz en virage. Dès que l'arrière part, relâchez le stick : les roues avant s'alignent seules.",
@@ -191,7 +191,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Multijoueur (bêta)", actions: [], texte: [
     "Multijoueur, à l'accueil du menu. Créez une partie, donnez son code ou le lien d'invitation. Dix joueurs au plus, et une circulation commune au choix de l'hôte.",
     "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.",
-    "Sur circuit, le bouton Session ouvre un menu sans arrêter le jeu : véhicule, stands, joueurs, noms, temps et code. L'hôte y règle circulation et météo, et peut exclure un joueur.",
+    "Sur circuit, le bouton Session ouvre un menu en roulant : véhicule, stands, joueurs (et les rejoindre), noms, temps et code. L'hôte y règle circulation et météo, et peut exclure un joueur.",
     "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision.",
   ] },
   { titre: "Sauvegarde", actions: [], texte: [

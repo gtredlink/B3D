@@ -19,7 +19,7 @@ const PEINTURES = [0, 0x20242c, 0x9c2832, 0xe8eaed, 0x2f5f9a]; // 0 : la couleur
 interface Figee {
   caisse: THREE.BufferGeometry; pilote: THREE.BufferGeometry; verre: THREE.BufferGeometry | null;
   roues: { geo: THREE.BufferGeometry; y: number; z: number }[];
-  feu: THREE.BufferGeometry; halo: THREE.BufferGeometry; lueur: THREE.BufferGeometry; clignos: THREE.BufferGeometry[]; couleur: number; veste: number; r: number;
+  feu: THREE.BufferGeometry; halo: THREE.BufferGeometry; /** Lumière sur la route. */ tache: THREE.BufferGeometry; lueur: THREE.BufferGeometry; clignos: THREE.BufferGeometry[]; couleur: number; veste: number; r: number;
   /** Index allégés pour l'ombre : caisse, pilote, roues avant et arrière. */
   ombres: Uint32Array[];
   /** Fourche seule, droite, et ce qu'il en faut cacher dans la caisse : ne sert qu'aux motos accidentées. */
@@ -57,7 +57,7 @@ function batir(f: FicheMoto, teinte: number): Figee {
   const deux = (s: number) => { const a = point(s * 0.17, stop.y - 0.03, stop.z - 0.02), b = point(s * 0.19, 0.86, avant.z + 0.2), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([...a.getAttribute("position").array, ...b.getAttribute("position").array], 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute([...a.getAttribute("normal").array, ...b.getAttribute("normal").array], 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute("position").count * 3).fill(1), 3)); g.userData.partage = true; return g; };
   const feu = fondre([feuStop], dz); const cf = feu.getAttribute("color") as THREE.BufferAttribute; for (let i = 0; i < cf.count; i++) cf.setXYZ(i, 0.55, 0.012, 0.015);
   const lueur = geoHalos([new THREE.Vector3(0, 0.9, avant.z - 0.02)], [], null); lueur.userData.partage = true;
-  const halo = geoHalos([], [stop.clone().add(new THREE.Vector3(0, 0, 0.05))], avant.z - f.rayonAvant); halo.userData.partage = true;
+  const halo = geoHalos([], [stop.clone().add(new THREE.Vector3(0, 0, 0.05))], null), tache = geoHalos([], [], avant.z - f.rayonAvant); halo.userData.partage = tache.userData.partage = true;
   // Tubes et bas de fourche : rangés à part dans leur repère, retrouvés dans la caisse par leur rang.
   const plages: [number, number][] = [], src: [THREE.BufferGeometry, number, number][] = []; let rang = 0;
   for (const o of caisse) {
@@ -74,7 +74,7 @@ function batir(f: FicheMoto, teinte: number): Figee {
     avant: { geo: fg, bas: debutBas, plages, repere: new THREE.Matrix4().makeTranslation(0, 0, -dz).multiply(fourche.matrixWorld), L, jeu: jeu(), rayon: f.rayonAvant },
     caisse: fondre(caisse, dz), pilote: fondre([pilote], dz), verre: verre.length ? fondre(verre, dz) : null,
     roues: roues.map((o) => { const p = lieu(o), g = fondre([o], dz).translate(-p.x, -p.y, -p.z); g.userData.partage = true; return { geo: g, y: p.y, z: p.z }; }),
-    feu, halo, lueur, clignos: [deux(-1), deux(1)], couleur, veste, r: f.rayonArriere,
+    feu, halo, tache, lueur, clignos: [deux(-1), deux(1)], couleur, veste, r: f.rayonArriere,
   };
   return { ...r, ombres: [r.caisse, r.pilote, r.roues[0].geo, r.roues[1].geo].map((g) => alleger(g)) };
 }
@@ -89,7 +89,7 @@ export class ModeleMotoUsager {
   private corps: THREE.Mesh; private pilote: THREE.Mesh; private feu: THREE.Mesh;
   private roues: THREE.Mesh[]; private clignos: THREE.Mesh[];
   private tole: Froisseur | null = null;
-  private halo: THREE.Mesh; private lueur: THREE.Mesh; private circuit = new CircuitFeux();
+  private halo: THREE.Mesh; private tache: THREE.Mesh; private lueur: THREE.Mesh; private circuit = new CircuitFeux();
   private source: Figee["avant"]; private avant: THREE.Mesh | null = null; private choc = 0; private axe: THREE.Vector3; private roueDroite: THREE.BufferGeometry;
   private angle = 0; private capAvant = NaN; private cote = 1;
 
@@ -104,6 +104,7 @@ export class ModeleMotoUsager {
     this.roues = b.roues.map((r) => { const o = maille(r.geo, mat); o.position.set(0, r.y, r.z); return o; }); this.axe = this.roues[0].position.clone();
     [this.corps, this.pilote, ...this.roues].forEach((m, i) => porterLegere(m, b.ombres[i]));
     this.halo = new THREE.Mesh(b.halo, HALO); this.lueur = new THREE.Mesh(b.lueur, HALO_MOTO); this.penche.add(this.halo, this.lueur);
+    this.tache = new THREE.Mesh(b.tache, HALO); this.racine.add(this.tache); // posée sur la route : la moto penche, sa lumière au sol reste à plat
     this.racine.add(this.penche);
     if (typeof document !== "undefined") this.racine.add(creerOmbreUsager(l * 1.1, L * 1.05, true));
     this.racine.rotation.order = "YXZ";
@@ -181,7 +182,7 @@ export class ModeleMotoUsager {
     this.angle = 0; this.capAvant = NaN; this.endommage = this.fume = false;
   }
   clignoter(v: number) { if (!this.circuit.vivants()) v = 0; this.clignos[0].visible = v === -1 || v === 2; this.clignos[1].visible = v === 1 || v === 2; }
-  freiner(v: boolean) { const a = this.circuit.vivants(), av = (a & 3) !== 0; this.feu.material = !(a & 12) ? FEU_MORT : v ? STOP : FEU_MOTO; vestirFeux(this.halo, a, HALO); this.lueur.visible = av; this.corps.material = matiereMoto(av ? "usager" : "eteinte"); if (this.avant) this.avant.material = this.corps.material; }
+  freiner(v: boolean) { const a = this.circuit.vivants(), av = (a & 3) !== 0; this.feu.material = !(a & 12) ? FEU_MORT : v ? STOP : FEU_MOTO; vestirFeux(this.halo, a, HALO); this.lueur.visible = av; this.tache.visible = av && Math.abs(this.angle) < 1; this.corps.material = matiereMoto(av ? "usager" : "eteinte"); if (this.avant) this.avant.material = this.corps.material; }
   tourner(t: number, braq = 0) { this.roues.forEach((r, i) => (i || !this.avant) && r.rotation.set((-t * 0.32) / this.rayon, i ? 0 : -braq * 0.5, 0, "YXZ")); this.tole?.rafraichir(); }
 }
 

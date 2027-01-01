@@ -13,7 +13,7 @@ import { tenueAPlat, traineAPlat } from "../crevaison.ts";
 import { BLOC_TOUCHE, type EtatDegats } from "../degats.ts";
 import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
-import { NIVEAUX, type Aides } from "./aides.ts";
+import { adherenceBornee, AIDES_MESURE, type Aides } from "./aides.ts";
 import { cransDe, liberte } from "./crans.ts";
 import { electroniqueDe } from "./equipements.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
@@ -57,7 +57,7 @@ const KWH_PAR_LITRE = 4;
 export class Voiture implements Vehicule {
   readonly genre = "voiture";
   fiche: FicheVoiture;
-  aides: Aides = { ...NIVEAUX.route.aides };
+  aides: Aides = { ...AIDES_MESURE };
   vent = { x: 0, z: 0 };
   altitudeBase = 0;
   carburant: number;
@@ -170,13 +170,13 @@ export class Voiture implements Vehicule {
    */
   private get mordant(): readonly [number, number] {
     const f = this.fiche, k = lisse(18, 36, Math.abs(this.u)); if (!k || !f.freinAvant) return [1, 1];
-    const P = (f.masse + f.pilote) * G * this.charge, mu = Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * this.aides.adherence, plonge = (MORSURE * mu * f.cgHauteur) / f.empattement, av = f.cgArriere / f.empattement;
-    const part = (p: number, pneu: typeof f.pneuAvant, couple: number) => couple > 0 ? melange(1, Math.min(1, (MORSURE * pneu.mu * (pneu.long ?? 1) * this.aides.adherence * P * Math.max(0.12, p) * f.rayonRoue) / (2 * couple)), k) : 1;
+    const P = (f.masse + f.pilote) * G * this.charge, mu = Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * this.gomme, plonge = (MORSURE * mu * f.cgHauteur) / f.empattement, av = f.cgArriere / f.empattement;
+    const part = (p: number, pneu: typeof f.pneuAvant, couple: number) => couple > 0 ? melange(1, Math.min(1, (MORSURE * pneu.mu * (pneu.long ?? 1) * this.gomme * P * Math.max(0.12, p) * f.rayonRoue) / (2 * couple)), k) : 1;
     return [part(av + plonge * 0.9, f.pneuAvant, f.freinAvant), part((1 - av - plonge) * 0.86, f.pneuArriere, f.freinArriere)];
   }
   get freinTenable(): readonly [number, number] {
     const f = this.fiche, part = (a: number, p: typeof f.pneuAvant, couple: number, temp: number) => {
-      const r = this.roues[a], s = this.roues[a + 1], mu = p.mu * (p.long ?? 1) * Math.min(this.tenueSol(r), this.tenueSol(s)) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp, p.temperature);
+      const r = this.roues[a], s = this.roues[a + 1], mu = p.mu * (p.long ?? 1) * Math.min(this.tenueSol(r), this.tenueSol(s)) * this.gomme * this.entretien.adherence * effetTemperature(temp, p.temperature);
       return couple > 0 ? (0.96 * mu * Math.min(r.charge, s.charge) * f.rayonRoue) / (couple * this.entretien.frein) : 1;
     }, tout = borne(Math.min(part(0, f.pneuAvant, f.freinAvant, this.tempAv), part(2, f.pneuArriere, f.freinArriere, this.tempAr)), 0.05, 1);
     return [tout, tout];
@@ -393,7 +393,7 @@ export class Voiture implements Vehicule {
       // Roue voilée : moins d'adhérence. Roue arrachée : le moyeu racle le sol.
       const idx = this.roues.indexOf(r), plat = this.ennuis.plat, usure = this.degats?.roues[idx] ?? 0, etatRoue = usure >= 0.98 ? 0.38 : 1 - 0.22 * usure;
       r.effort = forcePneu(p, r.charge, r.glis + lent * g, r.derive + lent * lat, carrossage,
-        muSol * etatRoue * tenueAPlat(plat, idx) * this.aides.adherence * this.entretien.adherence * effetTemperature(temp, p.temperature) * effetGlissade(Math.hypot(g, lat)));
+        muSol * etatRoue * tenueAPlat(plat, idx) * this.gomme * this.entretien.adherence * effetTemperature(temp, p.temperature) * effetGlissade(Math.hypot(g, lat)));
       if (!r.avant) r.effort.fy *= delest;
       const enLigne = r.effort.fx * this.u > 0 ? p.motricite ?? p.long : p.long; if (enLigne) r.effort.fx *= enLigne;
       const { fx, fy } = r.effort, X = fx * cd - fy * sd, Y = fx * sd + fy * cd;
@@ -476,18 +476,21 @@ export class Voiture implements Vehicule {
   /** Gradient de sous-virage (rad par m/s²) en appui modéré : souplesse du train avant, plus l'écart de dérive des pneus. */
   get sousVirage(): number { return this.fiche.kart ? 0.0035 : this.souplesse + 0.0008; } // kart : essieu arrière rigide, il tire tout droit
 
+  /** Angle des roues volant à fond : celui de la fiche technique ; l'arrière parti, le contre-braquage a la réserve de la glisse validée. */
+  private get boutDuVolant() { const f = this.fiche; return f.braquage + ((f.contreBraquage ?? f.braquage) - f.braquage) * (this.u > 3 ? lisse(0.05, 0.15, Math.abs(this.glisseAr)) : 0); }
   /** Angle des roues au bout du volant à cette allure, rad : avec l'aide à l'équilibre, le pilote ne braque pas au-delà de ce que les pneus avant peuvent suivre. */
   get butee(): number {
     const f = this.fiche, u = Math.max(1, Math.abs(this.u)); 
-    const mu = f.pneuAvant.mu * this.aides.adherence * this.entretien.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]));
+    const mu = f.pneuAvant.mu * this.gomme * this.entretien.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]));
     // La marge est la dérive utile du pneu : au-delà, le volant ne fait plus que riper, et la moitié de la course ne servirait à rien à 90 km/h.
-    const plein = Math.min(f.braquage, Math.atan((f.empattement * G * mu * this.charge) / (u * u)) + 0.5 * this.souplesse * G * mu * this.charge + melange(0.115, 0.045, lisse(6, 20, u)));
-    return this.aides.equilibre ? plein : Math.min(f.braquage, 1.35 * plein); // simulation pure : on peut braquer trop et faire riper l'avant, sans que la moitié du stick ne soit déjà de trop
+    const bout = this.boutDuVolant, plein = Math.min(bout, Math.atan((f.empattement * G * mu * this.charge) / (u * u)) + 0.5 * this.souplesse * G * mu * this.charge + melange(0.115, 0.045, lisse(6, 20, u)));
+    return this.aides.equilibre ? plein : Math.min(bout, 1.35 * plein); // simulation pure : on peut braquer trop et faire riper l'avant, sans que la moitié du stick ne soit déjà de trop
   }
   /** Charge sur les pneus rapportée au poids : au-dessus de 1 quand l'air plaque la voiture (carré de la vitesse). Le volant et l'antidérapage en tiennent compte, sinon l'appui ne servirait à rien. */
   private get charge() { const f = this.fiche; return f.appuiAero ? 1 + (0.6 * f.appuiAero * this.u * this.u) / ((f.masse + f.pilote) * G) : 1; }
   /** Dérive du pneu avant au sommet de sa courbe, rad : au-delà, il ripe. */
-  private get deriveUtile() { const p = this.fiche.pneuAvant; return Math.atan((S_SOMMET * p.mu * this.aides.adherence * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]))) / p.derive); }
+  private get gomme() { return adherenceBornee(this.fiche, this.aides.adherence); }
+  private get deriveUtile() { const p = this.fiche.pneuAvant; return Math.atan((S_SOMMET * p.mu * this.gomme * Math.min(this.tenueSol(this.roues[0]), this.tenueSol(this.roues[1]))) / p.derive); }
   /**
    * Des mains aux roues avant, dans l'ordre. Chaque étage a un seul rôle ; en ajouter un demande de vérifier qu'aucun ne le fait déjà.
    *  0. Avant d'arriver ici (`manette.ts`, `entrees.ts`) : courbe du stick, plus douce avec l'allure.
@@ -505,7 +508,7 @@ export class Voiture implements Vehicule {
     if (this.aides.equilibre && !f.kart && this.u > 5 && cible * this.braquage > 0) cible = this.rendreVolant(cible, vers, travers);
     // Pneu à plat : la voiture tire du côté qui traîne, surtout à l'avant.
     const p = this.ennuis.plat, tirePlat = p ? (p.roue % 2 ? 1 : -1) * p.mou * (p.roue < 2 ? 0.022 : 0.008) * lisse(1, 8, u) : 0;
-    cible = borne(cible + (this.degats ? this.degats.tirage * 0.14 : 0) + tirePlat, -f.braquage, f.braquage);
+    cible = borne(cible + (this.degats ? this.degats.tirage * 0.14 : 0) + tirePlat, -this.boutDuVolant, this.boutDuVolant);
     const allure = (1.5 - 0.9 * lisse(8, 40, u)) * this.aides.vivacite * dt * (cible * this.braquage < 0 || Math.abs(cible) < Math.abs(this.braquage) ? 1.6 : 1) * (!this.secouru ? 1 + 0.8 * lisse(0.1, 0.3, travers) : 1);
     this.braquage += borne(cible - this.braquage, -allure, allure);
   }
@@ -547,7 +550,7 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     for (const r of this.roues) r.frein = 0;
     this.stabActive = 0; const suivi = this.lacetSuivi; this.lacetSuivi = this.lacet;
     if (!this.esp || this.u < 6 || this.chute || cmd.freinMain > 0.3) return;
-    const f = this.fiche, mu = f.pneuArriere.mu * this.aides.adherence * this.entretien.adherence * this.tenueSol(this.roues[2]);
+    const f = this.fiche, mu = f.pneuArriere.mu * this.gomme * this.entretien.adherence * this.tenueSol(this.roues[2]);
     const max = (mu * G * this.charge * 1.02) / this.u, voulu = borne((this.u * Math.tan(this.braquage)) / (f.empattement + this.sousVirage * this.u * this.u), -max, max);
     this.lacetSuivi = suivi + (voulu - suivi) * Math.min(1, dt / (Math.abs(voulu) < Math.abs(suivi) || voulu * suivi < 0 ? RETARD_SORTIE : RETARD_LACET));
     const ecart = this.lacet - borne(this.lacet, Math.min(voulu, this.lacetSuivi), Math.max(voulu, this.lacetSuivi));

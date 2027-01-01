@@ -91,7 +91,7 @@ export class Son {
   private usure?: BruitsUsure; private rouleDepuis = 0;
   /** Bruits de fatigue du véhicule conduit (`audio/usure.ts`). */
   fatigue: Fatigue = SANS_BRUIT;
-  private autre!: GainNode;
+  private autre!: GainNode; private autreTon!: BiquadFilterNode;
   private avertisseur!: GainNode;
   private deuxTons?: Sirene;
   /** Deux-tons du véhicule de secours conduit ; null : coupé. */
@@ -263,7 +263,7 @@ export class Son {
 
     // Circulation voisine + klaxon
     this.autre = c.createGain(); this.autre.gain.value = 0;
-    const a = c.createBiquadFilter(); a.type = "lowpass"; a.frequency.value = 380;
+    const a = this.autreTon = c.createBiquadFilter(); a.type = "lowpass"; a.frequency.value = 380;
     bruit().connect(a).connect(this.autre).connect(this.dehors);
 
     this.avertisseur = c.createGain(); this.avertisseur.gain.value = 0;
@@ -517,7 +517,7 @@ export class Son {
     v(this.sortie.gain, this.muet || pause || document.hidden ? 0 : 0.68 * borne(this.volume, 0, 1), 0.05);
     if (this.oreille) this.voisins?.suivre(this.entendus, this.oreille, pause || this.muet ? 0 : this.voixVoulues, dt);
     // Des moteurs s'entendent pour de bon : il ne reste au souffle commun que le bruit des pneus.
-    v(this.autre.gain, voisin * (this.voisins?.actives ? 0.5 : 1), 0.08);
+    v(this.autre.gain, Math.max(voisin, pause ? 0 : this.voisins?.souffle ?? 0), 0.2); v(this.autreTon.frequency, 380 * (this.voisins?.pente ?? 1) ** 2, 0.15);
     v(this.avertisseur.gain, klaxon * 0.22, 0.01);
     this.deuxTons?.suivre(t, this.sirene, this.sireneForce);
 

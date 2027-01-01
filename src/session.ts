@@ -5,7 +5,7 @@
  */
 import { t } from "./langues.ts";
 
-export interface LigneJoueur { id: string; nom: string; hote: boolean; liaison: string; dernier: string; meilleur: string }
+export interface LigneJoueur { id: string; nom: string; hote: boolean; liaison: string; dernier: string; meilleur: string; /** Sa position est connue : on peut aller près de lui. */ present: boolean }
 export interface Choix { id: string; nom: string }
 /** Ce que le menu montre à cet instant ; il ne se redessine que si quelque chose a changé. */
 export interface VueSession {
@@ -16,7 +16,7 @@ export interface VueSession {
 }
 export type CleSession = "circuit" | "circulation" | "heure" | "meteo" | "noms";
 export type ActionSession = "vehicule" | "tour" | "stands" | "menu" | "inviter" | "multi" | "quitter";
-export interface AccesSession { vue(): VueSession; agir(a: ActionSession): void; exclure(id: string, tous: boolean): void; regler(c: CleSession, v: string): void; /** Ouvert ou fermé : les autres éléments de l'écran s'écartent. */ bouge(): void }
+export interface AccesSession { vue(): VueSession; agir(a: ActionSession): void; exclure(id: string, tous: boolean): void; retrouver(id: string): void; regler(c: CleSession, v: string): void; /** Ouvert ou fermé : les autres éléments de l'écran s'écartent. */ bouge(): void }
 
 const el = <K extends keyof HTMLElementTagNameMap>(n: K, texte = "", c = "") => { const e = document.createElement(n); e.textContent = texte; if (c) e.className = c; return e; };
 const bouton = (texte: string, f: () => void, c = "") => { const b = el("button", texte, c); b.type = "button"; b.onclick = f; return b; };
@@ -49,7 +49,8 @@ export class MenuSession {
       const q = v.partie, c = el("div", "", "session-code"); c.append(el("span", "Code de la partie"), el("strong", q.code), agir("inviter", "Inviter")); corps.push(c);
       const l = el("div", "", "session-joueurs"); l.append(...["Joueur", "Dernier", "Meilleur", "Liaison", ""].map((x) => el("b", x)));
       for (const j of q.joueurs) {
-        const nom = el("span", j.hote ? `${j.nom} ★` : j.nom), fin = el("span"); nom.translate = false;
+        const nom = el("span", j.hote ? `${j.nom} ★` : j.nom), fin = el("span", "", "session-gestes"); nom.translate = false;
+        if (j.id && j.present) fin.append(marquer(bouton("Le rejoindre", () => { this.ouvrir(false); this.a.retrouver(j.id); }), `pres-${j.id}`));
         if (j.id) { const sur = this.aExclure === j.id; fin.append(marquer(bouton(sur ? "Confirmer" : q.hote ? "Exclure" : "Ignorer", () => { if (sur) { this.aExclure = ""; this.a.exclure(j.id, q.hote); } else this.aExclure = j.id; this.refaire(); }, sur ? "danger" : ""), `ex-${j.id}`)); }
         l.append(nom, el("span", j.dernier), el("strong", j.meilleur), el("small", j.liaison), fin);
       }

@@ -28,7 +28,7 @@ export interface Moyens {
   /** Ombres portées de tout le décor proche, et pas seulement autour du véhicule. */
   ombresLoin: boolean;
 }
-const PLEIN = { voix: 5, sur: 0, partEcran: 0, ombre: 2048, flaneurs: 1, usagers: 60, circulation: "ultra", cyclistes: 2, brume: 3600, arbres: Infinity, usagerFin: Infinity, ombresLoin: false } as const;
+const PLEIN = { voix: 12, sur: 0, partEcran: 0, ombre: 2048, flaneurs: 1, usagers: 60, circulation: "ultra", cyclistes: 2, brume: 3600, arbres: Infinity, usagerFin: Infinity, ombresLoin: false } as const;
 /** « Fluide » et « HD » sont les réglages voulus par le joueur ; « Moyen » est entre les deux. */
 export const MOYENS: Record<Qualite, Moyens> = {
   fluide: { voix: 2, finesse: 0.7, sur: 0, partEcran: 0.45, ombre: 1024, passants: 6, flaneurs: 0.15, usagers: 20, circulation: "normale", cyclistes: 1, brume: 600, arbres: 300, usagerFin: 40, ombresLoin: false },

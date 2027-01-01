@@ -5,7 +5,7 @@
 import type { Carte } from "../src/carte/types.ts";
 import { ChronoCircuit, projeterCircuit, tempsTexte } from "../src/chrono.ts";
 import { MOTOS } from "../src/motos.ts";
-import { NIVEAUX } from "../src/physique/aides.ts";
+import { adherenceBornee, NIVEAUX } from "../src/physique/aides.ts";
 import { COMMANDES_NEUTRES, Moto } from "../src/physique/moto.ts";
 import { Voiture } from "../src/physique/voiture.ts";
 import { voitureParId } from "../src/voitures.ts";
@@ -24,8 +24,8 @@ export function roulerCourse(carte: Carte, genre: "voiture" | "moto", id: string
       const l = c.points[i], en = (t: number) => (i + Math.round((u * t) / c.pas)) % n, lat = (m.x - l.x) * -l.tz + (m.z - l.z) * l.tx - o.d[i], pente = (o.d[(i + 2) % n] - o.d[(i + n - 2) % n]) / (4 * c.pas), route = m.cap + Math.atan2(m.v, Math.max(3, m.u)) - Math.atan2(l.tx, -l.tz) - Math.atan(pente), L = 6 + u * (moto ? 0.6 : 0.5), courbe = o.k[en(moto ? 0.3 : 0.12)] - (2 * Math.sin(route)) / L - lat / (L * L); b.ecartMax = Math.max(b.ecartMax, Math.abs(lat));
       if (moto) {
         // Angle demandé, rapporté à celui que la moto accepte ; la réponse du guidon est un peu plus franche au milieu (`Moto.piloter`).
-        const f = (m as Moto).fiche, max = Math.min(f.angleMax, Math.atan(Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * 1.04 * 0.9), Math.atan((u * u) / (9.81 * 2.7))), x = Math.max(-1, Math.min(1, Math.atan((u * u * courbe) / 9.81) / Math.max(0.05, max))); dir = Math.sign(x) * (1.25 - Math.sqrt(Math.max(0, 1.5625 - Math.abs(x)))) * 2;
-      } else { const f = (m as Voiture).fiche, w = Math.max(1, u), t = Math.min(1, Math.max(0, (w - 6) / 14)), max = Math.min(f.braquage, Math.atan((f.empattement * 9.81 * f.pneuAvant.mu * 1.04) / (w * w)) + 0.115 - 0.07 * t * t * (3 - 2 * t)); dir = (courbe * (f.empattement + 0.0045 * u * u)) / max; }
+        const f = (m as Moto).fiche, max = Math.min(f.angleMax, Math.atan(Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * m.aides.adherence * 0.9), Math.atan((u * u) / (9.81 * 2.7))), x = Math.max(-1, Math.min(1, Math.atan((u * u * courbe) / 9.81) / Math.max(0.05, max))); dir = Math.sign(x) * (1.25 - Math.sqrt(Math.max(0, 1.5625 - Math.abs(x)))) * 2;
+      } else { const f = (m as Voiture).fiche, w = Math.max(1, u), t = Math.min(1, Math.max(0, (w - 6) / 14)), max = Math.min(f.braquage, Math.atan((f.empattement * 9.81 * f.pneuAvant.mu * adherenceBornee(f, m.aides.adherence)) / (w * w)) + 0.115 - 0.07 * t * t * (3 - 2 * t)); dir = (courbe * (f.empattement + 0.0045 * u * u)) / max; }
       dir = Math.max(-1, Math.min(1, dir)); const voulu = o.v[en(0.18)], ecart = voulu - u; gaz = Math.max(0, Math.min(1, ecart * 0.8 + 0.3)); frein = Math.max(0, Math.min(moto ? 0.8 : 1, (-ecart - 0.1) * (moto ? 0.4 : 0.8))); noter?.(m, p.s, lat, voulu);
     }
     // Plus de facilité depuis que la roue avant se dose aux gaz : le pilote coupe dès qu'elle se lève.

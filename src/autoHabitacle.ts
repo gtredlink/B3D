@@ -91,7 +91,7 @@ export interface Habitacle {
 
 /** Place du zéro sur le cadran de puissance d'une électrique, de 0 à 1. */
 export const ZERO_PUISSANCE = 0.2;
-export interface OptionsHabitacle { places: number; sport: boolean; ancien: boolean; electrique: boolean; ecossais: boolean; meplat: boolean; fin: number }
+export interface OptionsHabitacle { places: number; sport: boolean; ancien: boolean; electrique: boolean; ecossais: boolean; meplat: boolean; fin: number; /** Début de la zone rouge (tr/min), 6 500 à défaut. */ rouge?: number }
 
 export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   if (ca.secours) return posteSecours(ca, geometries);
@@ -135,7 +135,8 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     zOeil = Math.max(c.zHaut + 0.3, Math.min(c.zHaut + 0.62, c.zBaie + (barquette ? 0.1 : 0.26) + 0.56));
   const NOIR = 0x121316, GARNI = it.portes, TAPIS = it.tapis, CUIR = it.sellerie, ALU = 0xb9bdc4;
   const feutre = it.combine === "feutre", couture = it.facade === "couture";
-  const echelles = it.combine === "arc" ? { tours: 9000, vitesse: 280 } : feutre ? { tours: 10000, vitesse: 360 } : it.poste === "piste" ? { tours: 10000, vitesse: 320 } : it.poste === "isar" ? { tours: 9000, vitesse: 300 } : couture ? { tours: 10000, vitesse: 300 } : it.facade === "s16" ? { tours: 8000, vitesse: 240 } : it.facade === "g7" ? { tours: 8000, vitesse: 280 } : { tours: 0, vitesse: 320 };
+  const regimeRouge = o.rouge ?? 6500;
+  const echelles = it.combine === "arc" ? { tours: 9000, vitesse: 280 } : feutre ? { tours: 10000, vitesse: 360 } : it.poste === "piste" ? { tours: 10000, vitesse: 320 } : it.poste === "isar" ? { tours: 9000, vitesse: 300 } : couture ? { tours: 10000, vitesse: 300 } : it.facade === "s16" ? { tours: regimeRouge < 5200 ? 6000 : 8000, vitesse: 240 } : it.facade === "g7" ? { tours: regimeRouge < 5200 ? 6000 : 8000, vitesse: 280 } : { tours: 0, vitesse: 320 };
   let suralim: THREE.Vector3 | null = null;
   const matDecor = it.decor === "alu" ? M.ALU : M.LAQUE;
 
@@ -223,9 +224,9 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   };
   const graduer = (p: THREE.Vector3, r: number, tours: boolean) => {
     if (tours && o.electrique) { graduerPuissance(p, r); return; }
-    const n = Math.round(tours ? echelles.tours / 500 : echelles.vitesse / 20), rouge = it.facade === "s16" ? 0.9 : isar ? 0.888 : couture || it.facade === "g7" ? 0.8 : 0.775, blanc = clair ? 0x17181b : 0xe8edf4;
+    const n = Math.round(tours ? echelles.tours / 500 : echelles.vitesse / 20), rouge = Math.round(regimeRouge / 250) * 250 / echelles.tours, blanc = clair ? 0x17181b : 0xe8edf4;
     for (let k = 0; k <= n; k++) {
-      const f = k / n, a = 3.93 - f * 4.71, grand = k % 2 === 0, l = r * (grand ? 0.15 : 0.09), d = r * 0.93 - l / 2, teinte = tours && f >= rouge ? 0xff4030 : blanc;
+      const f = k / n, a = 3.93 - f * 4.71, grand = k % 2 === 0, l = r * (grand ? 0.15 : 0.09), d = r * 0.93 - l / 2, teinte = tours && f >= rouge - 1e-6 ? 0xff4030 : blanc;
       for (const [dest, dz] of [[so, 0.003], [lum, 0.005]] as const) dest.geo(new THREE.PlaneGeometry(l, grand ? 0.0022 : 0.0014), dest === so ? M.TISSU : 0, teinte, place(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + dz, 0, 0, a));
       if (tours ? grand : k % 3 === 0) nombre(p.x + Math.cos(a) * r * 0.63, p.y + Math.sin(a) * r * 0.63, p.z + 0.003, tours ? k / 2 : k * 20, tours ? 0.0085 : 0.0068, teinte);
     }

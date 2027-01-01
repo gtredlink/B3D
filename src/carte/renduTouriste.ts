@@ -92,7 +92,7 @@ export class DecorTouriste {
       const s = PEAGE.s - PEAGE.long / 2 + 0.6; bloc(s, d, PEAGE.demiIlot * 2, 0.2, PEAGE.long, -0.02, 0xc9c6bc); for (const o of [0, 1, 2]) bloc(s - PEAGE.long / 2 + 0.12 + o * 0.24, d, PEAGE.demiIlot * 2 + 0.02, 0.2, 0.12, -0.01, o % 2 ? BLANC : ROUGE);
       if (i > 2) return; bloc(PEAGE.s + 0.1, d, 0.34, 1.05, 0.34, 0.18, 0xe8e6df); bloc(PEAGE.s + 0.1, d, 0.36, 0.1, 0.36, 1.2, ROUGE); // tête de barrière
       bloc(PEAGE.s - 3.2, d + 0.1, 0.26, 1.15, 0.34, 0.18, 0x2c3a52); bloc(PEAGE.s - 3.26, d + 0.13, 0.24, 0.3, 0.3, 0.98, 0x37c0d8); // lecteur
-      const g = new THREE.Group(), b = new Atelier(), L = 3.05; for (let k = 0; k < 6; k++) b.boite([L / 6, 0.12, 0.07], [0.2 + (L * (k + 0.5)) / 6, 0, 0], k % 2 ? BLANC : ROUGE); b.boite([0.3, 0.2, 0.14], [-0.12, 0, 0], 0x5c636b); const o = new THREE.Mesh(b.geometrie(), mat); o.castShadow = true; g.add(o);
+      const g = new THREE.Group(), b = new Atelier(), L = 3.05; for (let k = 0; k < 6; k++) b.boite([L / 6, 0.12, 0.07], [0.2 + (L * (k + 0.5)) / 6, 0, 0], k % 2 ? BLANC : ROUGE); b.boite([0.3, 0.2, 0.24], [-0.12, 0, 0], 0x5c636b) /* l'axe dépasse de la borne de 5 cm : à fleur, les deux faces scintillaient */; const o = new THREE.Mesh(b.geometrie(), mat); o.castShadow = true; g.add(o);
       const [x, z] = a.en(PEAGE.s, d); g.position.set(x, a.hauteurEn(PEAGE.s, d) + 1.0, z); g.rotation.set(0, -a.cap(PEAGE.s), 0); this.bras.push(g); this.proche.add(g);
     });
     // ----- Restaurant rouge à toit clair, pavillon, terrasse, guichet, kiosque -----

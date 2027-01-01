@@ -6,7 +6,7 @@ import { bruitFrein, COUP_ABS, CREUX_ABS, prochainCri } from "../src/audio/frein
 import { doserTouche } from "../src/manette.ts";
 import { temoinsAides } from "../src/temoins.ts";
 import { MOTOS } from "../src/motos.ts";
-import { adopterOrigine, NIVEAU_DEPART, NIVEAUX, suivreAdherence } from "../src/physique/aides.ts";
+import { adopterOrigine, NIVEAU_DEPART, NIVEAUX, suivreAdherence, GOMME_MESURE } from "../src/physique/aides.ts";
 import { cadenceAbs, ELECTRONIQUE, electroniqueDe, manquesDe } from "../src/physique/equipements.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { COMMANDES_NEUTRES, type Vehicule } from "../src/physique/vehicule.ts";
@@ -16,7 +16,7 @@ import { VOITURES, voitureParId } from "../src/voitures.ts";
 const plat = (mu = 1) => () => ({ hauteur: 0, mu, roulement: 0.012, eau: mu < 0.8 || undefined }) as { hauteur: number; mu: number; roulement: number };
 const creer = (g: string, id: string, niveau: string, kmh: number, sol = plat()): Vehicule => {
   const v = g === "moto" ? new Moto(MOTOS.find((m) => m.id === id)!) : new Voiture(voitureParId(id));
-  v.aides = { ...NIVEAUX[niveau].aides, boiteAuto: true, modeBoite: niveau === "sport" ? "sport" : NIVEAUX[niveau].aides.modeBoite }; v.placer(0, 0, 0, sol, kmh / 3.6); v.tempAv = v.tempAr = 60; return v;
+  v.aides = { ...NIVEAUX[niveau].aides, ...GOMME_MESURE, boiteAuto: true, modeBoite: niveau === "sport" ? "sport" : NIVEAUX[niveau].aides.modeBoite }; v.placer(0, 0, 0, sol, kmh / 3.6); v.tempAv = v.tempAr = 60; return v;
 };
 const roueAv = (v: Vehicule) => v instanceof Voiture ? v.roues[0].w * v.fiche.rayonRoue : (v as Moto).roueAv * (v as Moto).fiche.rayonAvant;
 /** Freine et rend la part du temps roue avant bloquée, le crissement et le battement moyens, la distance. */
@@ -108,7 +108,7 @@ test("motos sans anticabrage : rien ne retient la roue, insister retourne, 60 % 
 
 test("antidérapage : il freine l'avant extérieur en survirage, l'arrière intérieur en sous-virage, réduit les gaz et fait clignoter ESP", () => {
   const sol = () => ({ hauteur: 0, mu: 0.45, roulement: 0.015 }), essai = (esp: boolean, sousvire: boolean) => {
-    const v = new Voiture(voitureParId("gti7")!); v.placer(0, 0, 0, sol, 25); v.tempAv = v.tempAr = 70; Object.assign(v.aides, NIVEAUX.sport.aides, { origine: false, stabilite: esp, rattrapage: 0, equilibre: false });
+    const v = new Voiture(voitureParId("gti7")!); v.placer(0, 0, 0, sol, 25); v.tempAv = v.tempAr = 70; Object.assign(v.aides, NIVEAUX.sport.aides, GOMME_MESURE, { origine: false, stabilite: esp, rattrapage: 0, equilibre: false });
     let roue = -1, ailleurs = 0, max = 0; if (!sousvire) v.lacet = 0.9; else Object.defineProperty(v, "butee", { value: 0.25 }); // roues braquées bien au-delà de ce que le jeu laisse faire à cette allure : l'avant ripe pour de bon
     for (let i = 0; i < 1500; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz: 0.3, direction: sousvire ? 1 : 0.02 }, sol); const f = v.roues.map((r) => r.frein), k = f.indexOf(Math.max(...f)); if (f[k] > 0) { if (roue < 0) roue = k; if (f.filter((x) => x > 0).length > 1) ailleurs++; } max = Math.max(max, v.stabActive); if (i === 200 && !sousvire) break; }
     return { roue, ailleurs, max, glissade: Math.abs(v.glissade), v };
@@ -122,7 +122,7 @@ test("antidérapage : il freine l'avant extérieur en survirage, l'arrière int�
 test("antidérapage : silencieux en conduite normale sur le sec", () => {
   const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
   for (const id of ["gti7", "berline_l6", "citadine"]) for (const [u, d] of [[14, 0.4], [25, 0.15], [36, 0.06]]) {
-    const v = new Voiture(voitureParId(id)!); v.placer(0, 0, 0, sol, u); v.tempAv = v.tempAr = 70; Object.assign(v.aides, NIVEAUX.sport.aides, { origine: false }); let agit = 0;
+    const v = new Voiture(voitureParId(id)!); v.placer(0, 0, 0, sol, u); v.tempAv = v.tempAr = 70; Object.assign(v.aides, NIVEAUX.sport.aides, GOMME_MESURE, { origine: false }); let agit = 0;
     for (let i = 0; i < 3000; i++) { v.pas({ ...COMMANDES_NEUTRES, gaz: v.u < u ? 0.4 : 0.1, direction: d * Math.min(1, i / 400) }, sol); if (v.stabActive > 0.08) agit++; }
     assert.ok(agit < 60, `${id} à ${u} m/s : ${agit} ms`);
   }
@@ -178,7 +178,7 @@ test("aides : en conduite normale, aucune voiture ne fait clignoter l'antidérap
   for (const f of VOITURES) {
     if (f.kart || f.bus) continue;
     // Écart d'une file à l'autre à 80 km/h, quart d'accélération latérale : les coups de volant s'enchaînent sans rien forcer.
-    const v = new Voiture(f); v.consoFacteur = 0; v.aides = { ...NIVEAUX.sport.aides }; v.placer(0, 0, 0, sol, 80 / 3.6); let esp = 0, tc = 0, abs = 0;
+    const v = new Voiture(f); v.consoFacteur = 0; v.aides = { ...NIVEAUX.sport.aides, ...GOMME_MESURE }; v.placer(0, 0, 0, sol, 80 / 3.6); let esp = 0, tc = 0, abs = 0;
     for (let t = 0; t < 4; t += 0.001) {
       const u = Math.max(5, v.u), d = Math.atan((2.5 * (f.empattement + v.sousVirage * u * u)) / (u * u)) / v.butee;
       v.pas({ ...COMMANDES_NEUTRES, gaz: v.u < 80 / 3.6 ? 0.3 : 0.08, direction: t < 0.6 ? 0 : t < 1.4 ? d : t < 2.4 ? -d : 0 }, sol, 0.001); esp = Math.max(esp, v.stabActive);

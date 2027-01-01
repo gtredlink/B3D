@@ -24,7 +24,7 @@ function chasse(kmh: (t: number, p: Patrouille) => number, o: Cas) {
 }
 test("poursuite : la voiture n'accélère pas plus que sa fiche ne le permet", () => {
   for (const f of Object.values(parcPolice()).filter((q) => !q.id.endsWith("_gend"))) {
-    let v0 = 0, pire = 0, haut = 0; const { p } = chasse(() => 170, { fiche: f, duree: 26, chaque: (q) => { const a = (q.vit - v0) * 60; v0 = q.vit; if (q.vit > 3) pire = Math.max(pire, a); haut = Math.max(haut, q.vit); } });
+    const v: number[] = []; let pire = 0, haut = 0; const { p } = chasse(() => 170, { fiche: f, duree: 26, chaque: (q) => { v.push(q.vit); const a = (q.vit - (v.at(-13) ?? 0)) * 5; /* moyenne sur 0,2 s : au démarrage l'embrayage pousse par à-coups */ if (q.vit > 3) pire = Math.max(pire, a); haut = Math.max(haut, q.vit); } });
     // À moto, la limite est celle où la roue avant se lève.
     assert.ok(pire < ("cgHauteur" in f && !("carrosserie" in f.visuel) ? (f.cgArriere / f.cgHauteur) * 9.81 : 11), `${f.id} : ${pire.toFixed(1)} m/s²`); assert.ok(haut > 30 && haut < p.auto!.vmax + 2, `${f.id} : ${(haut * 3.6).toFixed(0)} km/h`);
   }

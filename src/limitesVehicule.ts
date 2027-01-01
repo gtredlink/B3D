@@ -3,6 +3,7 @@
  * couple, rapports, rendement, masse, air, appui, pneus, freins, pluie. Sert aux pilotes de la circulation sur circuit : jamais au-delà.
  */
 import type { FicheMoto } from "./motos.ts";
+import { adherenceBornee, GRIP } from "./physique/aides.ts";
 import { densiteAir, G, table } from "./physique/maths.ts";
 import { tenueMouillee } from "./physique/pneu.ts";
 import type { FicheVoiture } from "./voitures.ts";
@@ -24,13 +25,15 @@ export interface Limites {
 }
 const ALTITUDE = 480;
 /** Part des pneus qu'un excellent pilote tient tout un tour : le reste corrige bosses, transferts de charge et imprécisions. */
-export const TENUE = { voiture: 0.9, moto: 0.84 } as const;
+export const TENUE = { voiture: 0.9, moto: 0.8 } as const;
+/** Ce que le volant laisse vraiment prendre de la gomme, mesuré au banc (`banc-plateau.mts`) : les pilotes ne demandent pas plus. */
+const MENAGE = 0.93;
 const poids = (p: { chargeRef: number }, charge: number) => 1 - 0.06 * (Math.min(3, Math.max(0.2, charge / p.chargeRef)) - 1);
 
 export function limitesVoiture(f: FicheVoiture, pluie = false): Limites {
-  const m = f.masse + f.pilote, b = f.cgArriere, a = f.empattement - b, sol = pluie ? 0.65 : 1, rho = densiteAir(ALTITUDE), h = f.cgHauteur;
+  const m = f.masse + f.pilote, b = f.cgArriere, a = f.empattement - b, sol = (pluie ? 0.65 : 1) * adherenceBornee(f, GRIP) * MENAGE, rho = densiteAir(ALTITUDE), h = f.cgHauteur;
   const essieu = (p: FicheVoiture["pneuAvant"], part: number) => { const N = (m * G * part) / 2, transfert = Math.min(0.9, (2 * h) / f.voie) * 0.5; return p.mu * sol * (pluie ? tenueMouillee(p, N, 30) : 1) * ((1 + transfert) * poids(p, N * (1 + transfert)) + (1 - transfert) * poids(p, N * (1 - transfert))) / 2; };
-  const muAv = essieu(f.pneuAvant, b / f.empattement), muAr = essieu(f.pneuArriere, a / f.empattement), lat = Math.min(muAv, muAr) * TENUE.voiture, long = f.pneuAvant.long ?? 1, mot = f.pneuArriere.motricite ?? f.pneuArriere.long ?? 1;
+  const muAv = essieu(f.pneuAvant, b / f.empattement), muAr = essieu(f.pneuArriere, a / f.empattement), lat = Math.min(muAv, muAr) * TENUE.voiture, long = (f.pneuAvant.long ?? 1), mot = (f.pneuArriere.motricite ?? f.pneuArriere.long ?? 1);
   const freinRoues = (2 * (f.freinAvant + f.freinArriere)) / f.rayonRoue / m, frein = Math.min(freinRoues * 0.95, Math.min(muAv, muAr) * long * G * TENUE.voiture);
   const demults = f.hybride ? [f.hybride.reduction] : f.rapports.map((r) => r * f.finale), alti = f.electrique || f.hybride ? 1 : f.turbo ? (rho / 1.2) ** 0.35 : (rho / 1.2) ** 0.85, air = (0.5 * rho * f.scx) / m;
   const part = f.transmission === "integrale" ? 1 : f.transmission === "traction" ? b / f.empattement : a / f.empattement;
@@ -47,7 +50,7 @@ export function limitesVoiture(f: FicheVoiture, pluie = false): Limites {
 }
 
 export function limitesMoto(f: FicheMoto, pluie = false): Limites {
-  const m = f.masse + f.pilote, rho = densiteAir(ALTITUDE), sol = pluie ? 0.65 : 1, b = f.cgArriere, a = f.empattement - b, h = f.cgHauteur, mu = Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * sol;
+  const m = f.masse + f.pilote, rho = densiteAir(ALTITUDE), sol = (pluie ? 0.65 : 1) * GRIP * MENAGE, b = f.cgArriere, a = f.empattement - b, h = f.cgHauteur, mu = Math.min(f.pneuAvant.mu, f.pneuArriere.mu) * sol;
   const lat = Math.tan(Math.min(f.angleMax - 0.08, Math.atan(mu * 0.9))) * TENUE.moto, air = (0.5 * rho * f.scx) / m;
   // Freinage : la roue arrière décolle avant que le pneu avant ne lâche sur le sec.
   const frein = Math.min((f.freinAvant / f.rayonAvant + f.freinArriere / f.rayonArriere) / m, (a / h) * G * 0.72, mu * G * 0.85), alti = f.electrique ? 1 : (rho / 1.2) ** 0.85;
@@ -55,7 +58,7 @@ export function limitesMoto(f: FicheMoto, pluie = false): Limites {
     const w = Math.max(v, 4) / f.rayonArriere; let F = 0;
     for (const r of f.rapports) { const d = r * f.primaire * f.finale, t = Math.max(f.ralenti, (w * d * 60) / (2 * Math.PI)); if (t <= f.rupteur) F = Math.max(F, (table(f.couple, t) * alti * d * 0.92) / f.rayonArriere); }
     if (f.vmaxBride && v * 3.6 > f.vmaxBride) F = 0;
-    return Math.min((F / m) * 0.9, (b / h) * G * 0.72, mu * G * 0.8) - air * v * v - 0.015 * G;
+    return Math.min((F / m) * 0.87, (b / h) * G * 0.72, mu * G * 0.8) - air * v * v - 0.015 * G;
   });
   return { masse: m, lat, frein, pousse, air, appui: f.appuiAero ? (0.5 * rho * f.appuiAero) / m : 0, vivacite: 9, devers: 0 };
 }
