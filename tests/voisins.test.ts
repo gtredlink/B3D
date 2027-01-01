@@ -1,0 +1,57 @@
+/** Moteurs des autres véhicules : vraie voix des plus proches, régime crédible, coût borné. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CODE_WORKLET } from "../src/audio/moteurDsp.ts";
+import { Allure, choisir, forceA, glissement, mecaniqueDe, PORTEE_VOIX, voixPossibles } from "../src/audio/voisins.ts";
+import { MOTOS } from "../src/motos.ts";
+import { TYPES } from "../src/trafic.ts";
+import { VOITURES } from "../src/voitures.ts";
+
+const voiture = (id: string) => { const f = VOITURES.find((q) => q.id === id)!; return mecaniqueDe("voiture", f, (r) => f.rapports[r - 1] * f.finale); };
+const moto = (id: string) => { const f = MOTOS.find((q) => q.id === id)!; return mecaniqueDe("moto", f, (r) => f.primaire * f.rapports[r - 1] * f.finale); };
+
+test("usagers : tout modèle croisé garde un régime possible, du départ à l'autoroute puis jusqu'à l'arrêt", () => {
+  for (const id of new Set(TYPES.filter((g) => g.fiche).map((g) => `${g.deux ? "m" : "v"}:${g.fiche}`))) {
+    const m = id[0] === "m" ? moto(id.slice(2)) : voiture(id.slice(2)), a = new Allure(); const vite = Math.min(33, (0.6 * m.rupteur) / m.etages[m.etages.length - 1]); let v = 0, haut = 0, passages = 0, r = 1;
+    for (let t = 0; t < 70; t += 1 / 60) {
+      v = t < 3 ? 0 : t < 25 ? Math.min(vite, v + 1.8 / 60) : t < 45 ? v : Math.max(0, v - 3 / 60); a.pas(m, v, 1 / 60); haut = Math.max(haut, a.tours);
+      if (a.rapport !== r) { passages++; r = a.rapport; }
+      assert.ok(Number.isFinite(a.tours) && a.tours >= 0 && a.tours <= m.rupteur, `${id} : ${a.tours} tr/min`); assert.ok(a.charge >= 0 && a.charge <= 1);
+      if (!m.electrique && !m.hybride && t > 1) assert.ok(a.tours > m.ralenti * 0.6, `${id} cale à ${t.toFixed(1)} s`);
+      if (t > 35 && t < 45 && !m.electrique) assert.ok(a.tours < m.ralenti + (m.rupteur - m.ralenti) * 0.8, `${id} hurle à allure stabilisée : ${a.tours.toFixed(0)}`);
+    }
+    if (!m.electrique) assert.ok(haut > m.ralenti * 1.3, `${id} ne monte pas en régime`); assert.ok(passages < m.etages.length * 2 + 3, `${id} change ${passages} fois de rapport`);
+  }
+});
+
+test("voisins : les plus proches d'abord, sans sauter d'une voiture à l'autre", () => {
+  const o = { x: 0, z: 0 }, l = [30, 12, 50, 13, 200].map((x) => ({ cle: {}, x, z: 0 }));
+  assert.deepEqual(choisir(l, o, 2, new Set()).map((q) => q.x), [12, 13]); assert.equal(choisir(l, o, 9, new Set()).length, 4);
+  assert.deepEqual(choisir(l, o, 1, new Set([l[3].cle])).map((q) => q.x), [13]);
+  assert.ok(forceA(0) === 1 && forceA(8) < 0.55 && forceA(PORTEE_VOIX) === 0);
+});
+
+test("voisins : le moteur monte à l'approche et descend au départ", () => {
+  const o = { x: 0, z: 0, vx: 0, vz: 0 }; assert.ok(glissement(o, { x: 20, z: 0, vx: -30, vz: 0 }) > 1.08); assert.ok(glissement(o, { x: 20, z: 0, vx: 30, vz: 0 }) < 0.93);
+});
+
+test("voisins : un appareil trop lent en fait entendre moins, jamais trop", () => {
+  assert.equal(voixPossibles(5, 0.02), 5); assert.equal(voixPossibles(5, 0.09), 2); assert.equal(voixPossibles(5, 0.5), 0); assert.equal(voixPossibles(2, 0), 2);
+});
+
+/** Charge le code du fil du son hors navigateur. */
+function processeurs() {
+  const g = globalThis as Record<string, unknown>, c: Record<string, new () => { port: { onmessage(e: unknown): void }; process(e: unknown[], s: Float32Array[][]): boolean }> = {}; g.sampleRate = 48000;
+  g.AudioWorkletProcessor = class { port = { onmessage: null, postMessage() {} }; }; g.registerProcessor = (n: string, k: never) => { c[n] = k; }; (0, eval)(`{${CODE_WORKLET}}`); return c;
+}
+test("voisins : à demi-cadence, même force et même voix grave que le moteur du joueur ; muet quand il dort", () => {
+  const C = processeurs();
+  for (const id of ["gti7", "muscle_v8", "tarn7_20d", "citadine"]) {
+    const m = voiture(id), mesurer = (nom: string) => {
+      const q = new C[nom](); q.port.onmessage({ data: { type: "profil", profil: m.profil } }); q.port.onmessage({ data: { type: "dort", dort: false } }); q.port.onmessage({ data: { type: "etat", rpm: m.rupteur * 0.5, charge: 0.6, rupteur: m.rupteur, vitesse: 20, decel: 0 } });
+      const o = [[new Float32Array(128)]]; let tout = 0, grave = 0, b = 0, n = 0; for (let i = 0; i < 1100; i++) { q.process([], o); if (i > 150) for (const x of o[0][0]) { b += (x - b) * 0.06; tout += x * x; grave += b * b; n++; } } return [Math.sqrt(tout / n), Math.sqrt(grave / n)];
+    }, a = mesurer("b3d-moteur"), b = mesurer("b3d-voisin");
+    for (const k of [0, 1]) assert.ok(Math.abs(20 * Math.log10(b[k] / a[k])) < 1.5, `${id} : ${a[k].toFixed(3)} contre ${b[k].toFixed(3)}`);
+  }
+  const q = new C["b3d-voisin"](), o = [[new Float32Array(128)]]; q.process([], o); assert.ok(o[0][0].every((x) => x === 0));
+});

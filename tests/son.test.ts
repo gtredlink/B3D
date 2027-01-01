@@ -231,7 +231,7 @@ test("DSP deux temps : voix reconnue, un allumage par tour, entrée franche dans
 
 test("DSP moteur : le processeur audio joue exactement la même chose que la classe testée", () => {
   let Processeur: any;
-  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (_: string, c: unknown) => { Processeur = c; });
+  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (nom: string, c: unknown) => { if (nom === "b3d-moteur") Processeur = c; });
   for (const [id, type, rpm] of [["mono500", "mono", 1500], ["essai", "mono2t", 8200], ["essai", "vtwin2t", 1500], ["muscle_v8", "v8", 2500], ["custom", "vtwin", 820]] as const) {
     const profil = profilPourVehicule(id, type, "moto"), s = new SyntheMoteur(SR, profil), w = new Processeur(), out = new Float32Array(9600);
     w.port.onmessage({ data: { type: "profil", profil } });
@@ -466,7 +466,7 @@ test("DSP Ashdown V8 : bramwell_s et belgrave ont un V8 en croix distinct de ste
   assert.ok(bs.p.ordres.includes(2.0) && !st.p.ordres.includes(2.0) && !mv.p.ordres.includes(2.0));
   // Vérifie la parité exacte avec le worklet audio temps réel.
   let Processeur: any;
-  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (_: string, c: unknown) => { Processeur = c; });
+  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (nom: string, c: unknown) => { if (nom === "b3d-moteur") Processeur = c; });
   for (const x of [bs, bg]) {
     const s = new SyntheMoteur(SR, x.p), w = new Processeur(), out = new Float32Array(4800);
     w.port.onmessage({ data: { type: "profil", profil: x.p } });
@@ -484,7 +484,7 @@ test("DSP Montaldi : tirreno_s (V8 4.7 atmo en croix, grave puis chantant) et si
   assert.deepEqual(sv.p.angles, [0, 120, 240, 360, 480, 600]);
   assert.ok(sv.p.ordres.includes(1.5) && sv.p.ordres.includes(3.0) && sv.p.souffle <= 0.055);
   let Processeur: any;
-  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (_: string, c: unknown) => { Processeur = c; });
+  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (nom: string, c: unknown) => { if (nom === "b3d-moteur") Processeur = c; });
   for (const x of [ts, sv]) {
     const s = new SyntheMoteur(SR, x.p), w = new Processeur(), out = new Float32Array(4800);
     w.port.onmessage({ data: { type: "profil", profil: x.p } });
@@ -509,7 +509,7 @@ test("DSP Karwendel : V-twins 75° (285°/435°) loup1290 et gipfel990, mono ren
   assert.ok(l.p.bodyHz < g.p.bodyHz && g.p.bodyHz < r.p.bodyHz, "fondamentales étagées par cylindrée");
   assert.ok(l.p.pop > g.p.pop && g.p.pop > r.p.pop, "caractère distinct entre les trois Karwendel");
   let Processeur: any;
-  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (_: string, c: unknown) => { Processeur = c; });
+  new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = {} as any; }, SR, (nom: string, c: unknown) => { if (nom === "b3d-moteur") Processeur = c; });
   for (const x of [l, g, r]) {
     const s = new SyntheMoteur(SR, x.p), w = new Processeur(), out = new Float32Array(4800);
     w.port.onmessage({ data: { type: "profil", profil: x.p } });
@@ -557,4 +557,15 @@ test("ralenti : aucune voiture de tous les jours ne tourne à l'arrêt presque a
 test("sinus en table du moteur sonore : le même que le vrai, y compris sur une longue phase", () => {
   const corps = /const TABLE[^]*?const sinus = [^\n]*/.exec(CODE_WORKLET)![0], sinus = new Function(`${corps}; return sinus;`)() as (x: number) => number;
   for (let x = -40; x < 900; x += 0.0137) assert.ok(Math.abs(sinus(x) - Math.sin(x)) < 1e-6, `${x}`);
+});
+
+test("monos et bicylindres de moto : la secousse pour siège vibrant ne change rien au-dessus de 90 Hz", () => {
+  for (const id of ["mono500", "hayase700", "coyote"]) {
+    const f = MOTOS.find((m) => m.id === id)!, p = profilPourVehicule(f.id, f.typeSon, "moto", f as never), mesure = (q: typeof p) => {
+      const s = new SyntheMoteur(44100, q), rpm = f.rupteur * 0.45, y = [0, 0, 0, 0]; let haut = 0, bas = 0, g = 0;
+      for (let i = 0; i < 44100; i++) { let x = s.echantillon(rpm, 1, f.rupteur, 20, 0); g += (x - g) * 0.0085; for (let k = 0; k < 4; k++) { y[k] += (x - y[k]) * 0.017; x -= y[k]; } if (i > 8000) { haut += x * x; bas += g * g; } }
+      return [haut, bas].map((e) => 10 * Math.log10(e)); };
+    const [h, b] = mesure(p), [h0, b0] = mesure({ ...p, basse: p.basse! / 1.5 });
+    assert.ok(Math.abs(h - h0) < 0.6, `${id} : ${(h - h0).toFixed(2)} dB dans l'audible`); assert.ok(b - b0 > 0.6 && b - b0 < 4, `${id} : ${(b - b0).toFixed(2)} dB dans la selle`);
+  }
 });

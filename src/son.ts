@@ -12,6 +12,7 @@ import { type RoleSirene, Sirene } from "./audio/sirene.ts";
 import { Talon } from "./audio/talon.ts";
 import { filtreHabitacle, isolation } from "./audio/habitacle.ts";
 import { siffleTurbo, souffleTurbo, voixTurbo } from "./audio/voix.ts";
+import { VoixVoisins, type Oreille, type Voisin } from "./audio/voisins.ts";
 import { decrirePassage, synthetiserPassage, type Passage } from "./audio/passage.ts";
 import { aShifter } from "./petarades.ts";
 import type { MatiereKart } from "./audio/chocKart.ts";
@@ -50,6 +51,9 @@ export class Son {
   private sortie!: GainNode;
   private worklet?: AudioWorkletNode;
   private workletPret = false;
+  private voisins?: VoixVoisins; private entendus: readonly Voisin[] = []; private oreille: Oreille | null = null; private voixVoulues = 0;
+  /** Moteurs des véhicules proches, chacun avec la voix de son modèle. `voix` : combien à la fois, au plus. */
+  entourer(l: readonly Voisin[], o: Oreille, voix: number) { this.entendus = l; this.oreille = o; this.voixVoulues = voix; }
   private fallbackOscs: { o: OscillatorNode; g: GainNode; r: number }[] = [];
 
   private moteurGain!: GainNode;
@@ -180,7 +184,7 @@ export class Son {
           const node = new AudioWorkletNode(c, "b3d-moteur", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
           node.connect(this.filtreBody);
           this.worklet = node;
-          this.workletPret = true;
+          this.workletPret = true; this.voisins = new VoixVoisins(c, this.dehors);
           if (this.profilActif) node.port.postMessage({ type: "profil", profil: this.profilActif });
         })
         .catch(() => {
@@ -381,6 +385,11 @@ export class Son {
     const c = this.ctx, l = c && !this.muet ? this.bruitDe(gros ? "plouf:1" : "plouf:0") : null; if (!c || !l?.length || volume < 0.03) return;
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = l[Math.floor(Math.random() * l.length)]; g.gain.value = (gros ? 0.7 : 0.4) * Math.min(1, volume); s.connect(g).connect(this.sortie); s.onended = () => g.disconnect(); s.start();
   }
+  /** Airbags qui partent : plus fort de l'intérieur, où tout se passe à un mètre. */
+  airbag(interieur: boolean) {
+    const c = this.ctx, l = c && !this.muet ? this.bruitDe("airbag") : null; if (!c || !l?.length) return;
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = l[Math.floor(Math.random() * l.length)]; g.gain.value = interieur ? 0.95 : 0.6; s.connect(g).connect(this.sortie); s.onended = () => g.disconnect(); s.start();
+  }
   /** Pneu qui éclate. */
   eclater() {
     const c = this.ctx, l = c && !this.muet ? this.bruitDe("eclate") : null; if (!c || !l?.length) return;
@@ -506,7 +515,9 @@ export class Son {
     const v = (param: AudioParam, x: number, k = 0.03) => param.setTargetAtTime(x, t, k);
 
     v(this.sortie.gain, this.muet || pause || document.hidden ? 0 : 0.68 * borne(this.volume, 0, 1), 0.05);
-    v(this.autre.gain, voisin, 0.08);
+    if (this.oreille) this.voisins?.suivre(this.entendus, this.oreille, pause || this.muet ? 0 : this.voixVoulues, dt);
+    // Des moteurs s'entendent pour de bon : il ne reste au souffle commun que le bruit des pneus.
+    v(this.autre.gain, voisin * (this.voisins?.actives ? 0.5 : 1), 0.08);
     v(this.avertisseur.gain, klaxon * 0.22, 0.01);
     this.deuxTons?.suivre(t, this.sirene, this.sireneForce);
 

@@ -407,11 +407,13 @@ const V45: Partial<ProfilMoteur> = {
   ordresGain: [0.46, 0.34, 0.16, 0.08], harmoniqueGain: 0.08, souffle: 0.06, bodyHz: 68, bodyDb: 9.0, barkHz: 240, barkDb: 3.5, cutoffBase: 1000, cutoffMax: 2600, pop: 1, gain: 0.88,
 };
 
+/** Monos et bicylindres de moto : secousse un peu plus marquée sous 60 Hz, pour un siège ou un gilet vibrant. Au-dessus de 90 Hz, rien ne doit changer (`son.test.ts`). */
+const SELLE = 1.5;
 /** Graves selon la cylindrée d'un cylindre : un gros mono ou un gros twin secoue à chaque explosion, un quatre-cylindres presque pas. */
 function asseoirGraves(p: ProfilMoteur, typeSon: TypeSonMoteur, genre: "moto" | "voiture", f?: FicheSonore): ProfilMoteur {
   if (p.electrique || p.bande) return p;
   const voix = f ? voixDe(f.architecture, genre) : null, unitaire = voix?.cylindree ? voix.cylindree / Math.max(1, voix.cylindres) : UNITAIRE[typeSon] ?? 400;
-  const gros = Math.max(0, Math.min(1, (unitaire - 150) / 350)), peu = p.angles.length <= 2 ? 1 : p.angles.length === 3 ? 0.4 : genre === "voiture" ? 0.4 : 0.22, basse = 0.42 * gros * peu;
+  const gros = Math.max(0, Math.min(1, (unitaire - 150) / 350)), peu = p.angles.length <= 2 ? 1 : p.angles.length === 3 ? 0.4 : genre === "voiture" ? 0.4 : 0.22, basse = 0.42 * gros * peu * (genre === "moto" && p.angles.length <= 2 ? SELLE : 1);
   return basse < 0.02 ? p : { ...p, basse, basseHz: Math.max(33, Math.min(58, 47 * (400 / unitaire) ** 0.3)), bodyDb: p.bodyDb + 1.8 * gros * peu };
 }
 
@@ -1162,7 +1164,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     const out = outputs[0][0];
     if (!out) return true;
     const p = this.profil;
-    const sr = sampleRate;
+    const sr = this.cadence || sampleRate, demi = sampleRate / sr;
     const kSmooth = 0.003;
     const angles = p.angles || [];
     const ordres = p.ordres || [];
@@ -1256,8 +1258,8 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
       }
       harm *= (0.30 + 0.70 * this.charge) * (0.45 + 0.55 * fracRpm) * (p.bande ? 0.35 + 1.05 * plein : 1) * (p.came ? 0.80 + 0.45 * this.came : 1) * (1 - 0.84 * this.limite) * (0.12 + 0.88 * pousse);
 
-      this.bruitLp1 += (white - this.bruitLp1) * 0.045;
-      this.bruitLp2 += (this.bruitLp1 - this.bruitLp2) * 0.045;
+      this.bruitLp1 += (white - this.bruitLp1) * (0.045 * demi);
+      this.bruitLp2 += (this.bruitLp1 - this.bruitLp2) * (0.045 * demi);
       const airGrave = this.bruitLp2 * p.souffle * (0.4 + 0.6 * this.charge) * 2.4 * (1 - 0.85 * this.limite);
 
       if (this.charge < 0.06 && this.decel > 0.25 && this.rpm > this.rupteur * 0.32 && p.pop > 0) {
@@ -1268,8 +1270,8 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
       let claque = 0;
       // Claquement : bruit blanc resserré entre deux passe-bas (environ 500 à 1 700 Hz), éteint en une quinzaine de millisecondes
       if (p.claque) {
-        this.claqueA += (white * this.claqueEnv - this.claqueA) * 0.2;
-        this.claqueB += (this.claqueA - this.claqueB) * 0.065;
+        this.claqueA += (white * this.claqueEnv - this.claqueA) * (0.2 * demi);
+        this.claqueB += (this.claqueA - this.claqueB) * (0.065 * demi);
         claque = (this.claqueA - this.claqueB) * p.claque * 1.5;
         this.claqueEnv *= Math.exp(-170 / sr);
       }
@@ -1329,4 +1331,22 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
   }
 }
 registerProcessor("b3d-moteur", B3dMoteurProcessor);
+// Moteur d'un autre véhicule (voisins.ts) : même calcul à demi-cadence, points manquants tirés droit ; il dort quand personne ne l'écoute et mesure ce qu'il coûte.
+class B3dVoisinProcessor extends B3dMoteurProcessor {
+  constructor() {
+    super();
+    this.cadence = sampleRate / 2; this.demi = [[new Float32Array(64)]]; this.fin = 0; this.dort = true; this.ms = 0; this.blocs = 0;
+    const suite = this.port.onmessage; this.port.onmessage = (e) => { if (e.data.type === "dort") this.dort = e.data.dort; else suite(e); };
+  }
+  process(entrees, sorties) {
+    const out = sorties[0][0]; if (!out || this.dort) return true;
+    const t0 = Date.now(), n = out.length >> 1; if (this.demi[0][0].length !== n) this.demi[0][0] = new Float32Array(n);
+    super.process(entrees, this.demi); const d = this.demi[0][0]; let a = this.fin;
+    for (let i = 0; i < n; i++) { const b = d[i]; out[i * 2] = (a + b) * 0.5; out[i * 2 + 1] = b; a = b; }
+    this.fin = a; this.ms += Date.now() - t0;
+    if (++this.blocs === 1500) { this.port.postMessage({ cout: this.ms / ((this.blocs * out.length * 1000) / sampleRate) }); this.ms = this.blocs = 0; }
+    return true;
+  }
+}
+registerProcessor("b3d-voisin", B3dVoisinProcessor);
 `;

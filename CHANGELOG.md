@@ -2,7 +2,21 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.76 (1 janvier 2027)
+## 0.1.77 (1 janvier 2027)
+
+- **Boucle de l'Eifel, à plusieurs** : les autres pilotes passent par le péage pour repartir en piste, comme les joueurs. Ils ne traversent plus les barrières et ne restent plus coincés derrière.
+- **Noms des joueurs** : deux fois plus petits. Le menu Session permet de les afficher ou de les masquer.
+- **Péage** : dans tous les modes, les autres se répartissent sur les trois couloirs et ressortent chacun leur tour.
+- **Frein serré** : véhicule posé au garage, aux stands, au départ ou après un dépannage, il ne roule plus tout seul dans une pente. Accélérez pour partir, même en boîte manuelle.
+- **Accident sur circuit** : le premier choix remet en piste, le second ramène aux stands.
+- **Son des autres véhicules** : autour de vous, chaque voiture et chaque moto a le vrai son de son moteur, avec ses passages de rapport, à gauche ou à droite, plus aigu quand elle arrive, plus grave quand elle s'éloigne. Même chose pour les autres joueurs. De deux à cinq véhicules à la fois selon la qualité d'image.
+- **Parking des circuits** : bornes de recharge à la Boucle de l'Eifel, au Vermandois et au Tardenois. Dans l'Eifel, la station est reculée, loin du péage et du guichet.
+- **Airbags** : ils partent selon la force et le sens du choc, avec leur détonation, puis se vident doucement. On les voit de dedans comme de dehors. Une fois partis, c'est au garage de les remplacer. Chaque voiture a ceux de son époque.
+- **Tractions sportives** : celles qui ont un vrai autobloquant tirent maintenant leur nez vers la corde à l'accélération, au lieu d'élargir.
+- **Motos à un ou deux cylindres** : un peu plus de très basses fréquences, à ressentir avec un siège ou un gilet vibrant. Le reste du son ne change pas.
+- **Boucle de l'Eifel** : l'atelier est au bout du parking, derrière le restaurant, hors du passage. On en sort tout droit.
+
+## 0.1.76
 
 - **Multijoueur** : on arrive dans la partie frein serré. Accélérez pour partir, ou passez un rapport en boîte manuelle.
 

@@ -5,6 +5,7 @@
 import { habillerGarages } from "../enseignes.ts";
 import type { Garage } from "../garage.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
+import { type Borne, devantPlace, LARGEUR_PLACE, puissanceSite, RESEAUX } from "../recharge.ts";
 import type { Station } from "../stations.ts";
 import { LARGEUR_BASE, lireTrace, lisiere, tronconsCircuit, type PointsCircuit } from "./circuit.ts";
 import { AireTouriste } from "./touriste.ts";
@@ -93,7 +94,7 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
   }
 
   // ----- Piste, aire d'essais, départs -----
-  const { routes, noeuds } = tronconsCircuit(trace, circuit), n = circuit.points.length, stations: Station[] = [], garages: Garage[] = [];
+  const { routes, noeuds } = tronconsCircuit(trace, circuit), n = circuit.points.length, stations: Station[] = [], garages: Garage[] = [], bornes: Borne[] = [];
   trace.aires.forEach(({ genre, i, cote: c, nom }, k) => {
     const r = routes.find((q) => i >= q.piste!.i0 && i < q.piste!.i0 + q.points.length - 1)!, p = circuit.points[i], a = AIRE[genre], tab = (c > 0 ? r.surLargeurD : r.surLargeurG) as Float32Array, s = p.s - r.piste!.s0;
     r.points.forEach((q, j) => { tab[j] = Math.max(tab[j], r.piste!.demi[j] - LARGEUR_BASE / 2 + a.prof * (1 - lisse(a.plat / 2, a.plat / 2 + a.biseau, Math.abs(q.s - s)))); });
@@ -103,7 +104,8 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
   const services = touriste?.services() ?? trace.abords?.services;
   if (services) {
     const [[sx, sz, sc], [gx, gz, gc]] = [services.station, services.garage];
-    stations.push({ id: "st-parking", nom: "Station du parking", x: sx, z: sz, cap: sc, marque: "Relais", prixEssence: 1.86, prise: true });
+    stations.push({ id: "st-parking", nom: "Station du parking", x: sx, z: sz, cap: sc, marque: "Relais", prixEssence: 1.86, ...(services.bornes ? {} : { prise: true }) });
+    if (services.bornes) bornes.push(rangeeBornes("borne-parking", services.bornes));
     garages.push({ id: "gar-parking", nom: "Stands", x: gx, z: gz, cap: gc, propre: "stands", lieu: "", specialite: "Toutes marques" });
   }
   habillerGarages(garages, false);
@@ -121,7 +123,7 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
   const loinPiste = (x: number, z: number, m = 15) => circuit.points.every((p, i) => (p.x - x) ** 2 + (p.z - z) ** 2 > (circuit.demi[i] + m) ** 2);
   const horsEnceinte = (x: number, z: number) => !amg || ((!kart || !dansContour(cloture, x, z)) && (amg.barrieres ?? []).every((l) => loinLigne(l, x, z, 3.5)) && (kart ? true : amg.pneus.every((l) => loinLigne(l, x, z, 3.5))) && amg.boites.every(([, bx, bz, , l, p]) => Math.hypot(bx - x, bz - z) > Math.hypot(l, p) / 2 + 4) && amg.annexes.every(([, la, l]) => loinLigne(l, x, z, la / 2 + 4)) && (!ab || (loinPiste(x, z) && [...ab.rails, ...ab.clotures, ...ab.haies].every((l) => loinLigne(l, x, z, 3)) && ab.nappes.every(([, l]) => ![[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => dansNappe(l, x + a, z + b))))));
   const pres = new Set<number>(); circuit.points.forEach((p) => { for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) pres.add(cle(Math.floor(p.x / 40) + a, Math.floor(p.z / 40) + b)); });
-  const aires = [...stations, ...garages], arbres = lisiere(circuit, (x, z) => codeSol(x, z) === codes.bois, (x, z) => !dansBatiment(x, z, 2.5) && horsEnceinte(x, z) && !aires.some((a) => Math.hypot(a.x - x, a.z - z) < 24), hash);
+  const aires = [...stations, ...bornes, ...garages], arbres = lisiere(circuit, (x, z) => codeSol(x, z) === codes.bois, (x, z) => !dansBatiment(x, z, 2.5) && horsEnceinte(x, z) && !aires.some((a) => Math.hypot(a.x - x, a.z - z) < 24), hash);
   // Arbres isolés des haies et des prés, là où on les voit de la piste.
   for (const o of [...tuiles.keys()].sort().map(coin)) for (let j = 0; j < CASES; j++) for (let i = 0; i < CASES; i++) {
     const cx = o.x + i * C, cz = o.z + j * C, code = codeSol(cx + 5, cz + 5), h = hash(cx * 0.37, cz * 0.71); if (h > (code === codes.haie ? 0.3 : code === codes.dense || code === codes.pre ? 0.02 : 0) || !pres.has(cle(Math.floor(cx / 40), Math.floor(cz / 40)))) continue;
@@ -134,7 +136,15 @@ export function convertirCarteReelle(index: IndexReel, tuiles: ReadonlyMap<strin
   const couleurSol = (x: number, z: number): [number, number, number] => { const v = (hash(Math.round(x / 5), Math.round(z / 5)) - 0.5) * 0.035 + (hash(Math.floor(x / 160), Math.floor(z / 120)) - 0.5) * 0.05, b = TEINTES[codeSol(x, z)]; return [b[0] + v, b[1] + v, b[2] + v * 0.6]; };
   const lireBiome = (x: number, z: number): Biome => (codeSol(x, z) === codes.bois ? "foret" : "plaine"), fiche = MONDES_REELS.find((q) => q.dossier === index.id), c0 = circuit.points[trace.ligne];
   const reel: ComplementReel = { touriste, sources: index.sources, superficie: index.tuiles.length, centre: { x: c0.x, z: c0.z, nom: index.nom }, circuit, trace, dehors, zoneEn: () => index.nom, couleurSol, codeSol, dansBatiment };
-  return { id: fiche?.id ?? `reel-${index.id}`, nom: index.nom, graine: fiche?.graine ?? 1, rayon: D / 2, altitudeBase: 0, routes, batiments, arbres: arbres.filter((a) => loinDePiste(a.x, a.z) || a.pin !== undefined), stations, garages, relais: [], departs, noeuds, longueurTotale: n * circuit.pas, hauteurNaturelle, lireBiome, reel, lieux: [] };
+  return { id: fiche?.id ?? `reel-${index.id}`, nom: index.nom, graine: fiche?.graine ?? 1, rayon: D / 2, altitudeBase: 0, routes, batiments, arbres: arbres.filter((a) => loinDePiste(a.x, a.z) || a.pin !== undefined), stations, bornes, garages, relais: [], departs, noeuds, longueurTotale: n * circuit.pas, hauteurNaturelle, lireBiome, reel, lieux: [] };
+}
+
+/** Nombre de places de recharge au parking d'un circuit. */
+const PLACES_RECHARGE = 4;
+/** Recharge rapide au parking d'un circuit : places côte à côte, la première donnée, les suivantes à sa droite. */
+export function rangeeBornes(id: string, [x, z, cap]: readonly [number, number, number]): Borne {
+  const places = Array.from({ length: PLACES_RECHARGE }, (_, k) => ({ ...devantPlace({ x, z, cap }, 0, k * LARGEUR_PLACE), cap }));
+  return { id, nom: `${RESEAUX.rapide.nom} du parking`, reseau: "rapide", ...puissanceSite("rapide", id, { aire: true }), ...places[0], places, ecart: 0 };
 }
 
 /** Une coupure brève sur un téléphone ne doit pas perdre toute la carte : chaque fichier a droit à un second essai. */

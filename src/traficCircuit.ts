@@ -39,7 +39,7 @@ const CHOIX = Object.entries(PLATEAU).map(([id, part]) => ({ type: TYPES.findInd
 
 export interface Pilote extends Temperament {}
 interface AllureCache { l: Limites; ligne: Float32Array; axe: Float32Array }
-interface Etat {
+interface Etat { /** Couloir choisi au péage, le temps d'y passer. */ couloir?: number;
   i: number; pilote: Pilote; rythme: number;
   /** Écart à la trajectoire et sa vitesse. */
   e: number; ev: number;
@@ -58,8 +58,8 @@ export interface EntreeCircuit {
   points: PointsCircuit; mouille: () => boolean;
   /** Tour touriste : piste barrée, la file passe par la voie du parking et le péage. */
   cones?: () => boolean;
-  /** Le bras du couloir de droite est levé. */
-  passage?: () => boolean;
+  /** Le bras de ce couloir est levé (0 : le plus près de la piste). */
+  passage?: (couloir: number) => boolean;
   mode?: ModeCircuit;
 }
 
@@ -68,6 +68,9 @@ const AVANT = 1300, ARRIERE = 850, DECISION = 0.1;
 const PASSAGE = VOIE_TOURISTE, [ZONE0, ZONE1] = [PASSAGE[0][0], PASSAGE[PASSAGE.length - 1][0]];
 /** Entre ces deux abscisses, la file roule hors de la piste. */
 const [HORS0, HORS1] = [19160, 19432], BARRE = PEAGE.s - 1.6;
+/** Péage : la file s'ouvre vers les trois couloirs après le totem, puis se referme avant de rejoindre la piste. Au-delà du bras, chacun son tour. */
+const RABAT0 = 19060, EVENTAIL = [19303, 19340, 19364, 19391] as const, CHOIX_COULOIR = 19296, MELE = [PEAGE.s + 1, 19408] as const;
+const decalage = (couloir: number, s: number) => (couloir ? (PEAGE.couloirs[couloir] - PEAGE.couloirs[0]) * lisse(EVENTAIL[0], EVENTAIL[1], s) * (1 - lisse(EVENTAIL[2], EVENTAIL[3], s)) : 0);
 const tronconDe = (s: number) => { let k = 0; while (k < PASSAGE.length - 2 && PASSAGE[k + 1][0] < s) k++; return k; };
 /** Allure de la file à l'abscisse `s`, freinage doux compris. */
 const allureZone = (s: number) => { const k = tronconDe(s), a = PASSAGE[k], b = PASSAGE[k + 1], u = borne((s - a[0]) / (b[0] - a[0]), 0, 1); return Math.sqrt(a[2] ** 2 + (b[2] ** 2 - a[2] ** 2) * u); };
@@ -95,7 +98,8 @@ export class TraficCircuit {
   private _moi: MoiPiste = { s: 0, d: 0, v: 0, dl: 0.9, dL: 2.2 };
   private _dec: DecisionPilote = { viseEcart: 0, tenu: null, plafond: 99, multFrein: 1, clignotant: 0, detresse: false, deport: false, aspiration: 0, bloqueDevant: false, pris: false };
   private readonly _alea = () => this.alea();
-  private readonly _ligneEn = (s: number) => this.ligne(this.rang(s));
+  private _qui = 0;
+  private readonly _ligneEn = (s: number) => this.ligne(this.rang(s)) + this.decale(this._qui, s);
 
   constructor(o: EntreeCircuit) {
     this.o = o; this.c = o.points; this.n = o.points.points.length;
@@ -161,6 +165,8 @@ export class TraficCircuit {
     this.miroir = false;
     this.usagers.forEach((o, k) => {
       const st = this.etats[k], p = projeterCircuit(this.c, o.x, o.z), q = this.c.points[p.i], v = Math.hypot(o.vx, o.vz); st.i = p.i; o.s = p.s; o.d = (o.x - q.x) * -q.tz + (o.z - q.z) * q.tx;
+      // Repris au milieu du péage : il garde le couloir où il se trouve.
+      st.couloir = undefined; if (this.o.cones?.() && o.s > EVENTAIL[0] + 12 && o.s < EVENTAIL[3]) { let m = Infinity; for (let c = 0; c < 3; c++) { const e = Math.abs(this.ligne(st.i) + decalage(c, o.s) - o.d); if (e < m) { m = e; st.couloir = c; } } }
       st.ia = creerEtatPilote(); st.ia.virage = true; this.syncEtat(st); Object.assign(st, { plafond: 99, vise: 0, tenu: null, multFrein: 1, all: undefined }); o.lacet = 0; o.glisse = 0; o.bloque = 0;
       if (o.libre > 0 || Math.abs(o.d) > this.demi(p.i) + 1.5) { this.liberer(o); return; }
       const L0 = this.ligneDe(k, p.i), pente = (this.ligneDe(k, p.i + 1) - L0) / this.c.pas; o.vit = v; st.e = o.d - L0; st.ev = borne(o.vx * -q.tz + o.vz * q.tx - pente * v, -0.16 * v, 0.16 * v);
@@ -198,7 +204,7 @@ export class TraficCircuit {
     o.s = ((s % L) + L) % L; st.i = this.rang(o.s);
     st.ia = creerEtatPilote(); st.ia.virage = true;
     this.syncEtat(st);
-    st.e = 0; st.ev = 0; st.plafond = 99; st.vise = 0; st.tenu = null; st.multFrein = 1; st.all = undefined;
+    st.couloir = undefined; st.e = 0; st.ev = 0; st.plafond = 99; st.vise = 0; st.tenu = null; st.multFrein = 1; st.all = undefined;
     Object.assign(o, { libre: 0, epave: undefined, vol: undefined, detresse: false, clignotant: 0, freine: false, klaxon: 0, w: 0 });
     o.vit = Math.min(this.voulue(k), 38); this.situer(k);
   }
@@ -240,11 +246,29 @@ export class TraficCircuit {
 
   // --- Trajectoire suivie, passage entre les cônes compris
   /** Demi-largeur roulable : dans la voie du parking, la file sort de la piste. */
-  private demi(i: number) { const s = i * this.c.pas; return this.o.cones?.() && s > HORS0 && s < HORS1 ? 14 : this.c.demi[i]; }
+  private demi(i: number) { const s = i * this.c.pas; return this.o.cones?.() && s > HORS0 && s < HORS1 ? 21 : this.c.demi[i]; }
   private enZone(s: number) { return Boolean(this.o.cones?.()) && s > ZONE0 && s < ZONE1; }
+  private decale(k: number, s: number) { const c = this.etats[k].couloir; return c && this.o.cones?.() ? decalage(c, s) : 0; }
+  /** Couloir du péage : au hasard parmi les files les plus courtes, choisi une fois par passage. */
+  private choisirCouloir(k: number) {
+    const o = this.usagers[k], st = this.etats[k]; if (!this.o.cones?.() || o.s < CHOIX_COULOIR - 60 || o.s > EVENTAIL[3] + 30) { st.couloir = undefined; return; }
+    if (st.couloir !== undefined || o.s < CHOIX_COULOIR) return;
+    const files = [0, 0, 0], compte = (s: number, d: number) => { if (s < EVENTAIL[0] || s > PEAGE.s + 4) return; const c = PEAGE.couloirs.findIndex((x) => Math.abs(x - d) < 1.85); if (c >= 0) files[c]++; };
+    this.usagers.forEach((a, q) => { if (q === k || a.s < CHOIX_COULOIR || a.s > PEAGE.s + 4) return; const c = this.etats[q].couloir; if (c === undefined || a.libre) compte(a.s, a.d); else files[c]++; });
+    compte(this.joueur.s, this.joueur.d); for (const a of this._extVoisins) compte(a.s, a.d);
+    const m = Math.min(...files), l = [0, 1, 2].filter((c) => files[c] === m); st.couloir = l[Math.floor(this.alea() * l.length)];
+  }
+  /** Sortie du péage : trois couloirs pour une seule voie. Le premier passé garde la tête, les suivants laissent la place d'une voiture. */
+  private meler(k: number, v: number): number {
+    const o = this.usagers[k]; if (o.s < PEAGE.s - 12 || o.s > MELE[1]) return v;
+    const suivre = (s: number, dL: number, va: number, avant: boolean) => { const e = s - o.s; if (s < MELE[0] || s > MELE[1] + 12 || e < 0 || (e === 0 && !avant)) return; const libre = e - dL - o.dL; v = Math.min(v, libre < 1 ? va * 0.55 : Math.sqrt(va * va * 0.8 + 3 * Math.max(0, libre - 2))); };
+    this.usagers.forEach((a, q) => { if (q !== k) suivre(a.s, a.dL, a.libre ? 0 : a.vit, q < k); });
+    for (const a of [this.joueur, ...this._extVoisins]) if (a.d > 2 && a.d < 21) suivre(a.s, a.dL, a.v, true);
+    return v;
+  }
   /** Trajectoire idéale vue par ce pilote : les moins habiles coupent moins et se placent trop tôt ou trop tard. */
   private ligneDe(k: number, i: number): number {
-    const d = this.ligne(i), { ampleur, avance } = styleLigne(this.etats[k].pilote.trajectoire, k); if (ampleur > 0.995) return d;
+    const d = this.ligne(i) + this.decale(k, (i % this.n) * this.c.pas), { ampleur, avance } = styleLigne(this.etats[k].pilote.trajectoire, k); if (ampleur > 0.995) return d;
     let f = 1;
     if (this.o.cones?.()) { const s = (i % this.n) * this.c.pas; f = lisse(0, 250, Math.max(ZONE0 - s, s - ZONE1)); if (f <= 0) return d; }
     const u = i + avance / this.c.pas, a = Math.floor(u), T = this.trajectoire.d, n = this.n, d0 = T[(a + n) % n], sienne = (d0 + (T[(a + 1 + n) % n] - d0) * (u - a)) * ampleur;
@@ -272,7 +296,8 @@ export class TraficCircuit {
       if (this.enZone(o.s)) v = Math.min(v, allureZone(o.s));
       else if (reste > -1 && reste < 700) v = Math.min(v, Math.sqrt(PASSAGE[0][2] ** 2 + 2 * 3.2 * Math.max(0, reste)));
       // Bras baissé : arrêt devant, sans jamais le toucher.
-      if (nez > -0.5 && nez < 40 && this.o.passage?.() === false) v = Math.min(v, Math.sqrt(2 * 1.5 * Math.max(0, nez - 0.6)));
+      if (nez > -0.5 && nez < 40 && this.o.passage?.(st.couloir ?? 0) === false) v = Math.min(v, Math.sqrt(2 * 1.5 * Math.max(0, nez - 0.6)));
+      v = this.meler(k, v);
     }
     return v;
   }
@@ -297,6 +322,7 @@ export class TraficCircuit {
     return out;
   }
   private decider(k: number) {
+    this.choisirCouloir(k); this._qui = k;
     const o = this.usagers[k], st = this.etats[k], t = this.trajectoire, i = st.i;
     const moi = this._moi; moi.s = o.s; moi.d = o.d; moi.v = o.vit; moi.dl = o.dl; moi.dL = o.dL;
     const iAvant = this.rang(o.s + o.vit * 0.8);
@@ -428,6 +454,8 @@ export class TraficCircuit {
         this._extVoisins.push({ s: p.s, d, v: a.libre || this.partage ? Math.hypot(a.vx, a.vz) : a.vit, dl: a.dl, dL: a.dL, qui: 1000 + q, lent: false, double: false });
       }
     }
+    // Passage ouvert ou fermé en cours de route (départ choisi, arrivée dans une partie) : personne ne reste derrière les barrières de chantier, ni ne glisse d'une voie à l'autre.
+    const ferme = Boolean(this.o.cones?.()); if (ferme !== this.ferme) { this.ferme = ferme; this.usagers.forEach((o, k) => { if (o.s > RABAT0 && o.s < ZONE1) this.repositionner(k); }); }
     this.repartir(dt);
     for (let k = 0; k < this.usagers.length; k++) {
       const o = this.usagers[k], st = this.etats[k];
@@ -450,7 +478,7 @@ export class TraficCircuit {
     heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers, undefined, (a, b) => this.froler(a, b, dt));
   }
   /** Copie : l'abscisse des pilotes, dont les drapeaux et la mini-carte ont besoin, se relit quelques-uns par image. */
-  private relu = 0;
+  private relu = 0; private ferme = false;
   private reperer(dt: number) { if (dt <= 0) return; for (let q = 0; q < 2 && this.usagers.length; q++) { const k = this.relu++ % this.usagers.length, o = this.usagers[k], p = projeterCircuit(this.c, o.x, o.z), a = this.c.points[p.i]; o.s = p.s; o.d = (o.x - a.x) * -a.tz + (o.z - a.z) * a.tx; } }
   /** Portières qui se frottent : chacun s'écarte, celui de derrière lève le pied. */
   private froler(a: number, b: number, dt: number) {

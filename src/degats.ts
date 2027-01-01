@@ -46,6 +46,8 @@ export interface EtatDegats {
   /** Pavillon écrasé par un tonneau, 0..1. */
   toit: number;
   vitres: EtatVitres;
+  /** Airbags déjà partis, un bit par groupe (`airbags.ts`) : ils ne repartent qu'une fois changés. */
+  airbags: number;
   /** Peinture rayée, un chiffre par case de la caisse (`rayures.ts`) ; vide : intacte. */
   rayures: string;
   /** Part des réparations due par l'assureur d'un autre conducteur, € (`responsabilite.ts`). */
@@ -120,14 +122,14 @@ export const creerDegats = (): EtatDegats => ({
   pareChocsArPerdu: false, rayures: "",
   aileronPerdu: false,
   phareCasse: false,
-  feuxCasses: 0,
+  feuxCasses: 0, airbags: 0,
   toit: 0,
   vitres: creerVitres(),
 });
 
 /** Copie à enregistrer, ou rien si le véhicule est intact. */
 export const garderDegats = (e: EtatDegats): EtatDegats | undefined =>
-  e.total > 0.001 || e.rayures || e.moteurCasse || e.feuxCasses || e.roues.some((r) => r > 0) || Object.values(e.vitres).some((x) => typeof x === "number" && x > 0) ? structuredClone(e) : undefined;
+  e.total > 0.001 || e.rayures || e.airbags || e.moteurCasse || e.feuxCasses || e.roues.some((r) => r > 0) || Object.values(e.vitres).some((x) => typeof x === "number" && x > 0) ? structuredClone(e) : undefined;
 /** Remet dans `e` un état enregistré, champ par champ : une valeur absente ou abîmée vaut « intact ». */
 export function reprendreDegats(e: EtatDegats, garde: unknown) {
   const lire = (cible: Record<string, unknown>, vu: unknown) => {
@@ -151,7 +153,7 @@ export function reparerDegats(e: EtatDegats) {
   e.pareChocsAvPerdu = false;
   e.pareChocsArPerdu = false;
   e.aileronPerdu = false;
-  e.phareCasse = false; e.feuxCasses = 0;
+  e.phareCasse = false; e.feuxCasses = e.airbags = 0;
   e.toit = 0; e.rayures = "";
   reparerVitres(e.vitres);
 }

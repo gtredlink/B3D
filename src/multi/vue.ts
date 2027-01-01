@@ -32,6 +32,7 @@ function etiquette(texte: string): THREE.Sprite {
 export interface AccesVue { scene: THREE.Scene; fiche(j: Joueur): FicheVoiture | FicheMoto | null; retirer(o: THREE.Object3D): void; sol(x: number, z: number, y: number): number }
 
 export class VueMulti {
+  /** Noms affichés au-dessus des véhicules. */ noms = true;
   private vus = new Map<string, Vu>(); private a: AccesVue;
   constructor(a: AccesVue) { this.a = a; }
   modele(j: Joueur): Modele | null { return this.vus.get(j.id)?.m ?? null; }
@@ -61,7 +62,7 @@ export class VueMulti {
       const loin = oeil.distanceTo(r.position); if ("approcher" in q.m) q.m.approcher(loin);
       if (!q.spectre) { q.m.freiner((e.drapeaux & DRAPEAUX.frein) !== 0); q.m.tourner(metres / RAYON_ROUE, e.braquage); }
       // Taille lue à l'écran presque constante, jusqu'à 400 m.
-      const h = Math.min(9, Math.max(0.3, loin * 0.024)); q.nom.visible = loin > 5 && loin < 400; q.nom.scale.set(h * q.nom.userData.l, h, 1); q.nom.position.set(r.position.x, r.position.y + 1.75 + h * 0.6, r.position.z);
+      const h = Math.min(4.5, Math.max(0.15, loin * 0.012)); q.nom.visible = this.noms && loin > 5 && loin < 400; q.nom.scale.set(h * q.nom.userData.l, h, 1); q.nom.position.set(r.position.x, r.position.y + 1.75 + h * 0.6, r.position.z);
     }
   }
 }

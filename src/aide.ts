@@ -132,6 +132,11 @@ export const AIDE: readonly Rubrique[] = [
     "Au devis, vous pouvez payer la réparation sans l'assurance : rien n'est déclaré et le malus ne monte pas. Sous la franchise, c'est automatique.",
     "En carrière, les dégâts restent au véhicule : en changer ne répare rien. Tombé à la mer, son moteur est noyé : dépanneuse, puis garage.",
   ] },
+  { titre: "Airbags", actions: [], texte: [
+    "Ils partent selon la force et le sens du choc : au volant et côté passager vers 26 km/h de face contre un mur, le long des vitres pour un choc de côté ou un tonneau.",
+    "Ils se vident en deux secondes : si la voiture roule encore, vous pouvez repartir.",
+    "Un airbag ne part qu'une fois. Le garage le remplace avec les ceintures ; le devis ne le compte que s'il est parti.",
+    "Les anciennes, les motos, les karts et les voitures de course n'en ont pas."] },
   { titre: "Boîte de vitesses et aides", actions: ["boite", "monter", "descendre"], texte: [
     "La boîte automatique a trois caractères : Éco, Route et Sport. En manuelle, c'est vous qui passez les rapports.",
     "À l'arrêt, tenez trois secondes le frein à main, ou le frein arrière à moto : il reste serré, au point mort ou en P. Accélérez, ou passez un rapport en manuelle, pour repartir.",
@@ -186,7 +191,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Multijoueur (bêta)", actions: [], texte: [
     "Multijoueur, à l'accueil du menu. Créez une partie, donnez son code ou le lien d'invitation. Dix joueurs au plus, et une circulation commune au choix de l'hôte.",
     "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.",
-    "Sur circuit, le bouton Session ouvre un menu sans arrêter le jeu : véhicule, stands, joueurs, temps et code. L'hôte y règle circulation et météo, et peut exclure un joueur.",
+    "Sur circuit, le bouton Session ouvre un menu sans arrêter le jeu : véhicule, stands, joueurs, noms, temps et code. L'hôte y règle circulation et météo, et peut exclure un joueur.",
     "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision.",
   ] },
   { titre: "Sauvegarde", actions: [], texte: [

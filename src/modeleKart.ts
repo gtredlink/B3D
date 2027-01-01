@@ -168,6 +168,7 @@ export class CorpsKart {
 
 /** Kart du joueur : même interface que `ModeleVoiture`. Ses pare-chocs encaissent tout, rien ne plie ni ne se détache. */
 export class ModeleKart implements ModeleAuto {
+  temps = 0; readonly airbags = null;
   racine = new THREE.Group(); repereCaisse = new THREE.Group(); corpsMesh: THREE.Mesh; flammes: FlammesEchappement | null = null; gyrophares = null; lance = null; feuxVivants = 15; occupants: THREE.Object3D[] = [];
   private corps: CorpsKart;
   constructor(v: Voiture, rang = 0) {

@@ -776,7 +776,9 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     this.moteur = Math.max(0, this.moteur + ((couple - embr) / f.inertieMoteur) * dt);
 
     const coupleTotal = embr * demult * 0.92 * (f.rendement ?? 1);
-    const pontAv = trans === "traction" || trans === "integrale" ? borne((gaAv.w - drAv.w) * f.autobloquant, -900 * this.ech, 900 * this.ech) : 0;
+    // Vrai autobloquant à l'avant : sous l'accélérateur il laisse la roue extérieure aller à sa vitesse de virage et retient l'autre, la voiture tire son nez vers la corde au lieu de partir tout droit.
+    const pousse = trans === "traction" && f.autobloquant >= PONT_MORDANT ? lisse(0.6, 1, cmd.gaz) : 0;
+    const pontAv = trans === "traction" || trans === "integrale" ? borne((gaAv.w - drAv.w - (pousse * this.lacet * f.voie) / f.rayonRoue) * f.autobloquant * (1 + 6 * pousse), -900 * this.ech, 900 * this.ech) : 0;
     const pontAr = trans === "propulsion" || trans === "integrale" ? borne((ga.w - dr.w) * f.autobloquant, -900 * this.ech, 900 * this.ech) : 0;
     // Intégrale : 40 % à l'avant, moins quand le nez se déleste, pour que les quatre pneus travaillent ensemble.
     const partAv = Math.min(0.4, this.chargeAv / Math.max(1, this.chargeAv + this.chargeAr));
@@ -807,6 +809,8 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     if (f.kart) ga.w = dr.w = (ga.w + dr.w) / 2;
   }
 }
+/** À partir de là (N·m par rad/s), une traction a un vrai différentiel autobloquant, et non un simple pont freiné. */
+export const PONT_MORDANT = 110;
 /** Régime où le rapport suivant pousse autant que le rapport engagé : pied au plancher, inutile d'aller au-delà. */
 function passagesIdeaux(f: FicheVoiture): number[] {
   return f.rapports.slice(0, -1).map((r, i) => {

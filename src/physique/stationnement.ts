@@ -13,8 +13,16 @@ export class Stationnement {
   private de: Vehicule | null = null;
   /** Commande relâchée depuis que le frein est serré : un nouvel appui le desserre, en boîte manuelle. */
   private lache = false;
+  /** Garé par le jeu (garage, stand, départ, dépannage) : les gaz suffisent pour repartir, même en boîte manuelle. */
+  private pose = false;
   /** Vrai à l'instant où le frein vient d'être serré. */
   vient = false;
+
+  /** Serre le frein d'un véhicule posé à l'arrêt : il ne roule pas tout seul dans une pente. Un kart n'a pas ce frein. */
+  garer(v: Vehicule) {
+    if ((v.fiche as { kart?: unknown }).kart || v.chute) return;
+    if (this.de && this.de !== v) this.de.parking = false; this.de = v; this.t = 0; this.lache = false; this.pose = true; v.parking = true; v.rapport = 0; if (v.recul) v.recul = false;
+  }
 
   suivre(v: Vehicule, cmd: Commandes, dt: number): Commandes {
     this.vient = false;
@@ -24,11 +32,12 @@ export class Stationnement {
     if (!v.parking) {
       this.t = appui && v.vitesse < 0.3 && !v.chute && cmd.gaz < 0.05 ? this.t + dt : 0;
       if (this.t < TENUE) return cmd;
-      v.parking = this.vient = true; this.lache = false; this.t = 0; v.rapport = 0; if (v.recul) v.recul = false;
+      v.parking = this.vient = true; this.lache = this.pose = false; this.t = 0; v.rapport = 0; if (v.recul) v.recul = false;
     }
     // Un rapport engagé, une marche arrière au pied, une chute ou une poussée desserrent le frein.
     if (v.rapport !== 0 || v.recul || v.chute || v.vitesse > 3) { v.parking = false; return cmd; }
-    if (sansLevier(v)) { if (cmd.gaz > 0.05) { v.parking = false; v.rapport = 1; return cmd; } }
+    if (cmd.gaz > 0.05 && (this.pose || sansLevier(v))) { v.parking = false; v.rapport = 1; return cmd; }
+    if (sansLevier(v)) { /* seuls les gaz */ }
     else if (!appui) this.lache = true;
     else if (this.lache) { v.parking = false; this.t = -Infinity; return cmd; }
     return v.genre === "moto" ? { ...cmd, freinAvant: Math.max(cmd.freinAvant, 0.08), freinArriere: Math.max(cmd.freinArriere, 0.9) } : { ...cmd, freinMain: 1 };

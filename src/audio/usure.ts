@@ -147,6 +147,18 @@ export function synthetiserEclatement(sr: number, h: () => number = Math.random)
   for (let i = 0; i < N; i++) o[i] *= 0.9 / (crete || 1); return o;
 }
 
+/** Airbag : la charge claque (un coup large et mat, sans note), la toile se tend avec un choc sourd, puis le gaz s'échappe par les évents. Le vrai dépasse 160 dB : ici il domine le choc sans percer les oreilles, rien de fort au-dessus de 4 kHz. */
+export function synthetiserAirbag(sr: number, h: () => number = Math.random): Float32Array<ArrayBuffer> {
+  const N = Math.round(sr * 1.1), o = new Float32Array(N), k = (f: number) => 1 - Math.exp((-6.2832 * f) / sr), kc = k(1900), kt = k(330), kg = k(1150), kb = k(260); let c = 0, c2 = 0, t1 = 0, t2 = 0, g = 0, g2 = 0, b = 0, crete = 0;
+  for (let i = 0; i < N; i++) {
+    const t = i / sr, x = h() * 2 - 1, u = t - 0.022; c += kc * (x - c); c2 += kc * (c - c2); t1 += kt * (x - t1); t2 += kt * (t1 - t2); g += kg * (x - g); g2 += kg * (g - g2); b += kb * (g2 - b);
+    o[i] = c2 * 1.5 * Math.exp(-t / 0.011) + t2 * 6 * Math.exp(-t / 0.05) + Math.sin(6.2832 * (46 * t + 2.2 * (1 - Math.exp(-t / 0.018)))) * 0.9 * Math.exp(-t / 0.07)
+      + (u > 0 ? t2 * 3.4 * Math.exp(-u / 0.03) + (g2 - b) * 0.85 * Math.min(1, u / 0.03) * Math.exp(-u / 0.26) : 0);
+    o[i] = Math.tanh(o[i] * 1.2) * Math.min(1, t / 0.0008, (N - 1 - i) / (sr * 0.1)); crete = Math.max(crete, Math.abs(o[i]));
+  }
+  for (let i = 0; i < N; i++) o[i] *= 0.92 / (crete || 1); return o;
+}
+
 /** Plouf : le claquement mou de la surface, le creux d'air qui se referme (une bulle dont la note monte), puis les gouttes. Tout reste sous 1,5 kHz : ni souffle ni sifflement. */
 export function synthetiserPlouf(sr: number, gros: number, h: () => number = Math.random): Float32Array<ArrayBuffer> {
   const N = Math.round(sr * (0.9 + 0.7 * gros)), o = new Float32Array(N), f0 = 150 - 85 * gros, k = 1 - Math.exp((-6.2832 * (900 - 450 * gros)) / sr); let a = 0, b = 0, ph = 0, crete = 0;

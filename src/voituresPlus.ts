@@ -80,7 +80,7 @@ const BREAK = { tailleMax: "XL", emplacements: 7, poidsMaxKg: 380 } as const, FA
  * Tractions sportives, N·m par rad/s d'écart entre les roues avant. La première version freine seulement la roue intérieure qui patine ;
  * les suivantes ont un embrayage multidisque commandé qui reporte le couple sur la roue extérieure, sans l'effet brutal d'un autobloquant mécanique.
  */
-const FREIN_ROUE_INTERIEURE = 14, AUTOBLOQUANT_PILOTE = 85;
+const FREIN_ROUE_INTERIEURE = 14, AUTOBLOQUANT_PILOTE = 115;
 const PETIT = { tailleMax: "M", emplacements: 2, poidsMaxKg: 60 } as const;
 
 const MODELES: readonly Modele[] = [

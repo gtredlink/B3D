@@ -12,9 +12,9 @@ export interface VueSession {
   titre: string; vehicule: string | null; stands: boolean;
   /** Partie à plusieurs, ou `null` en solo. */ partie: { code: string; joueurs: LigneJoueur[]; hote: boolean } | null;
   /** Peut-on ouvrir une partie à plusieurs d'ici ? */ inviter: boolean;
-  /** Réglages communs : vides pour qui ne les choisit pas. */ reglages: { cle: CleSession; nom: string; valeur: string; choix: Choix[] }[];
+  /** Réglages communs, pour qui les choisit, et l'affichage des noms, propre à chacun. */ reglages: { cle: CleSession; nom: string; valeur: string; choix: Choix[] }[];
 }
-export type CleSession = "circuit" | "circulation" | "heure" | "meteo";
+export type CleSession = "circuit" | "circulation" | "heure" | "meteo" | "noms";
 export type ActionSession = "vehicule" | "tour" | "stands" | "menu" | "inviter" | "multi" | "quitter";
 export interface AccesSession { vue(): VueSession; agir(a: ActionSession): void; exclure(id: string, tous: boolean): void; regler(c: CleSession, v: string): void; /** Ouvert ou fermé : les autres éléments de l'écran s'écartent. */ bouge(): void }
 

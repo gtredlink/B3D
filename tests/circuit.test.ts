@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import * as THREE from "three";
 import { roulerTour } from "../outils/tourCircuit.ts";
+import { PORTAIL, SERVICES } from "../src/carte/touriste.ts";
 import { balisesFreinage, reculRails } from "../src/carte/circuit.ts";
 import { MemoireMondes } from "../src/carte/memoire.ts";
 import { construireCarteMonde } from "../src/carte/mondeProcedural.ts";
@@ -12,6 +13,8 @@ import { projeterCircuit } from "../src/chrono.ts";
 import { TraficReseau } from "../src/trafic.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { MOTOS } from "../src/motos.ts";
+import { obstaclesGarage } from "../src/garage.ts";
+import { obstaclesStation } from "../src/stations.ts";
 
 const DOSSIER = "public/cartes/eifel", donnees = await telechargerCarteReelle(DOSSIER, async (f) => JSON.parse(readFileSync(f, "utf8"))), carte = construireCarteMonde(donnees), c = donnees.reel!.circuit, P = c.points, n = P.length;
 const au = (i: number, d: number) => { const p = P[((i % n) + n) % n]; return [p.x - p.tz * d, p.z + p.tx * d] as const; };
@@ -42,6 +45,15 @@ test("circuit : virages en cuvette relevés d'environ 30 %, même à cheval sur 
   for (const q of t.cuvettes) { const i = q.i0 + q.pente.indexOf(Math.max(...q.pente)), h = (d: number) => carte.hauteurSol(...au(i, d * q.cote), P[i].y), pente = (h(q.d0 + 0.2) - h(q.d1 - 0.2)) / (q.d1 - q.d0 - 0.4); assert.ok(pente > 0.22 && pente < 0.4, `pente ${pente} au point ${i}`); }
 });
 test("circuit : repères de freinage, départ, station et garage", () => { assert.ok(balisesFreinage(c).length >= 30); assert.equal(carte.departs.length > 0, true); assert.equal(carte.stations.length, 1); assert.equal(carte.garages.length, 1); assert.ok(carte.circuit && carte.circuit.secteurs.length === 3); assert.match(carte.mention ?? "", /OpenStreetMap.*GeoBasis-DE \/ LVermGeoRP.*dl-de\/by-2-0/); });
+test("circuit : on sort de l'atelier du parking tout droit, sur vingt-cinq mètres, et la station garde du champ ; l'atelier est loin du portail et du péage", () => {
+  const a = donnees.reel!.touriste!, { garage: g, station: q } = a.services(), O = [...a.obstacles, ...obstaclesGarage(carte.garages[0]), ...obstaclesStation(carte.stations[0])];
+  const libre = ([x, z, cap]: number[], lo: number, la: number) => { const X = x + Math.sin(cap) * lo + Math.cos(cap) * la, Z = z - Math.cos(cap) * lo + Math.sin(cap) * la; assert.ok(a.dedans(X, Z), `hors du parking à ${lo} m`);
+    for (const o of O) { if (o.forme !== "boite") { const q = o as { x: number; z: number; x1?: number; z1: number; x2: number; z2: number; r?: number }, dx = q.x2 - q.x1!, dz = q.z2 - q.z1, k = q.x1 === undefined ? 0 : Math.max(0, Math.min(1, ((X - q.x1) * dx + (Z - q.z1) * dz) / (dx * dx + dz * dz)));
+      assert.ok((q.x1 === undefined ? Math.hypot(X - q.x, Z - q.z) : Math.hypot(X - q.x1 - dx * k, Z - q.z1 - dz * k)) > (q.r ?? 0.15), `${o.nom} à ${lo} m`); continue; }
+      const u = (X - o.x) * Math.cos(o.cap) + (Z - o.z) * Math.sin(o.cap), w = (X - o.x) * Math.sin(o.cap) - (Z - o.z) * Math.cos(o.cap); assert.ok(Math.abs(u) > o.dl || Math.abs(w) > o.dL, `${o.nom} à ${lo} m`); } };
+  for (const la of [-1.4, 0, 1.4]) { for (let lo = -12; lo <= 31; lo += 0.5) libre(g, lo, la); for (let lo = -12; lo <= 16; lo += 0.5) libre(q, lo, la); }
+  assert.ok(SERVICES.garage.s < PORTAIL.s0 - 40, "l'atelier laisse libre le passage du portail vers le péage");
+});
 test("circuit : bâtiments hors dégagements, orientés et posés sur le relief", () => {
   const R = [reculRails(c, -1), reculRails(c, 1)], touriste = donnees.reel!.touriste!;
   assert.ok(donnees.batiments.length > 400);

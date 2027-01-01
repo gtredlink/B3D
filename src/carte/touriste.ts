@@ -33,8 +33,8 @@ export const PLACES: { s: number; d: number; travers: boolean }[] = [
   ...[30, 35.2].flatMap((d) => Array.from({ length: 11 }, (_, i) => ({ s: 19241 + i * 2.8, d, travers: true }))),
   ...[19324.4, 19337].flatMap((s) => Array.from({ length: 8 }, (_, i) => ({ s, d: 36.6 + i * 2.8, travers: false }))),
 ];
-/** Pompe et atelier au bout du parking, traversés d'un côté à l'autre. */
-const SERVICES = { station: { s: 19348, d: 45, sens: 1 }, garage: { s: 19361.5, d: 45, sens: -1 } } as const;
+/** Pompe au fond du parking, en retrait du péage et du guichet ; bornes de recharge nez à la clôture, à côté (première place, puis les suivantes en s'éloignant de la piste). Atelier au bout de l'autre, derrière le restaurant, côté arrivée : hors de tout passage, il sort tout droit le long de la dernière rangée. `sens` : quarts de tour depuis le sens de la piste. */
+export const SERVICES = { station: { s: 19350, d: 51.5, sens: 1 }, bornes: { s: 19367, d: 36, sens: 0 }, garage: { s: 19242, d: 45, sens: 0 } } as const;
 const MOTOS_GAREES = ["roadster", "hyper950", "supersport600", "guepier600", "trail"] as const;
 /** Un tour touriste finit toujours par le parking : une file de cônes rabat toute la piste vers la voie de droite, puis des barrières la ferment d'un bord à l'autre
  * jusqu'après le péage. Une fois la barrière passée, la voie d'accès débouche librement et trois biais courts, qui avancent vers le passage ouvert, font serpenter. */
@@ -130,7 +130,12 @@ export class AireTouriste {
   /** Sol de l'aire en (x, z) et son poids : 1 sur le revêtu et 1,6 m autour, puis raccord au relief en 9 m. */
   sol(x: number, z: number): { y: number; poids: number; dist: number } | null { const q = this.lire(x, z); if (!q) return null; const dist = this.dist(q.s, q.d); return dist > 11 ? null : { y: this.hauteur(q.i, q.t, q.d), poids: 1 - lisse(1.6, 9, dist), dist }; }
 
-  services() { const ou = (q: { s: number; d: number; sens: number }): [number, number, number] => [...this.en(q.s, q.d), this.cap(q.s) + (q.sens * Math.PI) / 2]; return { station: ou(SERVICES.station), garage: ou(SERVICES.garage) }; }
+  services() { const ou = (q: { s: number; d: number; sens: number }): [number, number, number] => [...this.en(q.s, q.d), this.cap(q.s) + (q.sens * Math.PI) / 2]; return { station: ou(SERVICES.station), garage: ou(SERVICES.garage), bornes: ou(SERVICES.bornes) }; }
+  /** Passage fermé : quelqu'un qu'on remettrait sur le tronçon barré repart dans la voie d'accès, avant le bras s'il ne l'a pas encore franchi. */
+  horsFermeture(x: number, z: number): { x: number; z: number; cap: number } | null {
+    const q = this.enPlace ? this.lire(x, z) : null; if (!q || q.s < FERMETURES[0].s - 12 || q.s > FERMETURES[1].s + 6 || q.d > MURET[0][1]) return null;
+    const s = q.s > PEAGE.s + 4 ? Math.max(q.s, PEAGE.s + 10) : borne(q.s, FERMETURES[0].s, PEAGE.s - 14), [a, b] = this.en(s, PEAGE.couloirs[0]); return { x: a, z: b, cap: this.cap(s) };
+  }
   depart() { const [s, d] = DEPART_SD, [x, z] = this.en(s, d); return { x, z, cap: this.cap(s) - Math.PI / 2 }; }
   /** Obstacles mobiles : les bras baissés, et la piste barrée pendant un tour touriste. */
   fermes(): Obstacle[] { const l = this.bras.filter((b) => b.ouverture < 0.6).map((b) => b.obstacle); return this.enPlace ? l.concat(this.fermetures) : l; }

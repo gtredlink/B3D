@@ -9,7 +9,7 @@ import { testerObstacle } from "../src/chocs.ts";
 // Demande du joueur : essence, recharge et atelier sur le parking de chaque circuit, jamais au bord de la piste.
 for (const m of MONDES_REELS.filter((q) => q.dossier !== "karting")) test(`${m.nom} : pompe avec borne et atelier neutre au parking, accessibles et à plat`, async () => {
   const carte = construireCarteMonde(await telechargerCarteReelle(`public/cartes/${m.dossier}`, async (f) => JSON.parse(readFileSync(f, "utf8"))), () => false); assert.equal(carte.stations.length, 1); assert.equal(carte.garages.length, 1);
-  assert.ok(carte.stations[0].prise, "borne"); assert.equal(carte.garages[0].propre, "stands");
+  assert.ok(carte.stations[0].prise || carte.bornes?.[0]?.places.length, "ni prise à la station, ni borne au parking"); assert.equal(carte.garages[0].propre, "stands");
   for (const q of [carte.stations[0], carte.garages[0]]) {
     const s = Math.sin(q.cap), c = Math.cos(q.cap), y = carte.hauteurSol(q.x, q.z); assert.ok(projeterCircuit(carte.circuit!.points, q.x, q.z).bord > 6, `${q.nom} trop près de la piste`);
     // On y entre et on en sort tout droit, sur du dur.

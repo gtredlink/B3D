@@ -37,3 +37,11 @@ test("boîte manuelle : les gaz tournent à vide, un rapport ou un nouvel appui 
 test("en roulant ou en glisse au frein à main, rien ne se passe", () => {
   const { v, jouer } = essai(new Voiture(voitureParId("gti7")), true); v.placer(0, 0, 0, cote, 25); jouer(1.5, { freinMain: 1 }); jouer(2, { gaz: 0.5 }); assert.ok(!v.parking && v.rapport > 0);
 });
+test("posé par le jeu (garage, stand, départ) : tient dans la pente, puis les gaz suffisent, automatique ou manuelle", () => {
+  for (const auto of [true, false]) for (const [id, creer] of parc) {
+    const v = creer(), s = new Stationnement(); v.aides.boiteAuto = auto; v.placer(0, 0, 0, cote, 0); s.garer(v);
+    const jouer = (duree: number, c: Partial<Commandes>) => { for (let t = 0; t < duree; t += PAS) v.pas(s.suivre(v, { ...COMMANDES_NEUTRES, ...c }, PAS), cote, PAS); };
+    jouer(5, {}); assert.ok(v.parking && Math.hypot(v.x, v.z) < 0.1, `${id} : a roulé de ${Math.hypot(v.x, v.z).toFixed(2)} m`);
+    jouer(3, { gaz: 0.6 }); assert.ok(!v.parking && v.rapport > 0 && v.u > 2, `${id} : ne repart pas`);
+  }
+});

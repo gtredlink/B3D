@@ -6,12 +6,12 @@
  * dix fois plus chère, elle coûte environ sept fois plus à habiller. L'heure de carrossier, elle, varie peu.
  */
 import type { EtatDegats } from "./degats.ts";
+import { FRONTAUX, RIDEAU_D, RIDEAU_G } from "./airbags.ts";
 import { A_PEINDRE, A_POLIR, partsRayees } from "./rayures.ts";
 
 export interface Bareme {
   /** Valeur du véhicule : au-delà d'une part, on ne répare plus. */ prix: number; /** Prix d'époque du modèle, qui fait celui des pièces. */ base: number; genre: "voiture" | "moto";
   /** Prix des pièces face à une voiture courante de même valeur. */ indice: number;
-  /** Coussins et ceintures à remplacer après un gros choc. */ coussins: boolean;
   electrique: boolean;
 }
 export interface LignePiece { nom: string; cout: number; piece: number; main: number }
@@ -22,7 +22,7 @@ const INDICES: Record<string, number> = {
   Fioravalle: 1.35, Leonazzi: 1.35, Montaldi: 1.2, Baronval: 1.4, Rovinska: 1.4, Ashdown: 1.25, Larkmoor: 1.15, Domenara: 1.25, Adrasto: 1.2, Karwendel: 1.1,
 };
 /** `annee` : millésime du modèle, 0 si inconnu. */
-export const baremeDe = (genre: Bareme["genre"], prix: number, marque = "", annee = 0, electrique = false, base = prix): Bareme => ({ prix, base, genre, indice: INDICES[marque] ?? 1, coussins: genre === "voiture" && annee >= 1996, electrique });
+export const baremeDe = (genre: Bareme["genre"], prix: number, marque = "", annee = 0, electrique = false, base = prix): Bareme => ({ prix, base, genre, indice: INDICES[marque] ?? 1, electrique });
 
 /** Une pièce à `base` euros sur une voiture courante de 20 000 €, transposée à ce véhicule. */
 export const prixPiece = (b: Bareme, base: number) => base * b.indice * (b.base / (b.genre === "moto" ? 10_000 : 20_000)) ** 0.85;
@@ -42,14 +42,15 @@ function elementsVoiture(d: EtatDegats, b: Bareme): Element[] {
   const phares = Math.max(feu(3), Number(d.phareCasse)); if (phares) l.push([phares > 1 ? "phares" : "phare", 620 * phares, 0.6 * phares]);
   if (d.capotPlie || av > 0.35) l.push(["capot", 520, 1, 1]);
   if (av > 0.15) { const n = av > 0.32 ? 2 : 1; l.push([n > 1 ? "ailes avant" : "aile avant", 240 * n, 1.5 * n, n], ["radiateur et face avant", b.electrique ? 1150 : 950, 4]); }
-  if (b.coussins && av > 0.13) l.push(["airbags et ceintures", 2300, 4]);
+  // Coussin du volant, du passager, ceintures à prétension et calculateur : seulement s'ils sont partis.
+  if (d.airbags & FRONTAUX) l.push(["airbags et ceintures", 2300, 4]);
   if (d.pareChocsArPerdu || ar >= REMPLACE) l.push(["pare-chocs arrière", 620, 1.8, 1]); else if (ar >= RAYURE) l.push(["raccord de peinture arrière", 0, 1.5, 1]);
   const feux = feu(12); if (feux) l.push([feux > 1 ? "feux arrière" : "feu arrière", 260 * feux, 0.4 * feux]);
   if (ar > 0.2) l.push(["coffre", 780, 2.5, 1]);
   for (const [x, nom] of [[d.gauche, "côté gauche"], [d.droite, "côté droit"]] as const) {
     if (x >= REMPLACE) l.push([nom, x > 0.3 ? 1450 : 720, x > 0.3 ? 9 : 4, x > 0.3 ? 3 : 1]); else if (x >= RAYURE) l.push([nom, 0, 2, 1]);
-    if (b.coussins && x > 0.35) l.push(["airbags latéraux", 1300, 3]);
   }
+  { const n = Number((d.airbags & RIDEAU_G) > 0) + Number((d.airbags & RIDEAU_D) > 0); if (n) l.push(["airbags latéraux", 1000 * n + 300, 3 * n]); }
   // Rayures sans bosse : un polissage suffit tant que l'apprêt n'est pas à nu.
   const r = partsRayees(d.rayures);
   for (const [part, bosse, nom] of [[r.gauche, d.gauche, "du côté gauche"], [r.droite, d.droite, "du côté droit"], [r.avant, av, "avant"], [r.arriere, ar, "arrière"], [r.toit, d.toit, "du toit"]] as const)

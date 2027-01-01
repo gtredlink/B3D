@@ -15,6 +15,8 @@ import { habitacle, type Habitacle, ZERO_PUISSANCE } from "./autoHabitacle.ts";
 import { crete } from "./voituresReglages.ts";
 import { FlammesEchappement } from "./flammes.ts";
 import { equipementDe } from "./livrees.ts";
+import { airbagsPour, POSE } from "./airbags.ts";
+import { Airbags } from "./modeleAirbags.ts";
 import { Gyrophares } from "./gyrophares.ts";
 import { petaradesDe } from "./petarades.ts";
 import { AIGUILLE, AIGUILLE_JAUNE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
@@ -93,6 +95,7 @@ if (d < 0.1) continue;
 
 export class ModeleVoiture {
   racine = new THREE.Group();
+  /** Temps de jeu (s), posé par la boucle : les airbags se vident au même rythme que l'action, ralenti compris. */ temps = 0;
   repereCaisse = new THREE.Group();
   private corpsGroupe = new THREE.Group();
   private zMid: number;
@@ -108,6 +111,7 @@ export class ModeleVoiture {
   private toleFaite: Froisseur | null = null;
   private interieur: THREE.Mesh[] = [];
   /** Garnitures de porte, par pièce : elles partent avec la porte. */
+  /** Coussins partis et leur toile (`airbags.ts`). */ readonly airbags: Airbags | null; private vuA = 0;
   private garnitures = new Map<string, [THREE.Mesh, [number, number]][]>();
   /** Conducteur fondu en un maillage plié avec la caisse : il remplace l'autre après un gros choc. */
   private mannequin: THREE.Mesh | null = null;
@@ -198,6 +202,7 @@ export class ModeleVoiture {
     this.volant.position.copy(h.posVolant); this.volantRepos = this.volant.position.clone(); this.volant.rotation.x = -h.inclVolant;
     maille(h.volant, OPAQUE, this.volant, false);
     this.corpsGroupe.add(this.volant);
+    this.airbags = new Airbags(this.corpsGroupe, { volant: this.volant, posVolant: h.posVolant, siege: h.siege, decouvert: h.toit > 50, carene: ca.carene, passager: airbagsPour(f, electroniqueDe("voiture", f.id).annee).passager });
     this.asseoir = (n, graine, enfants) => geoClients(ca, h, f.passagers ?? places - 1, n, graine, enfants);
     this.conducteur = new Conducteur(h); this.conducteur.racine.userData.habitacle = true; this.corpsGroupe.add(this.conducteur.racine);
     // Ombre : un volume plein tiré de la caisse, du vitrage et du conducteur ; les roues gardent la leur.
@@ -348,7 +353,7 @@ export class ModeleVoiture {
   /** Un creux au moins se voit sur la caisse. */
   get cabosse() { return Boolean(this.toleFaite && !this.toleFaite.intact); }
   reparer() {
-    this.toleFaite?.reparer(); this.rayures.effacer();
+    this.toleFaite?.reparer(); this.rayures.effacer(); this.airbags?.retirer();
     this.retirees.clear();
     if (this.verre && this.matVitre) this.verre.material = VERRE;
     this.masqueVitres = null;
@@ -357,7 +362,7 @@ export class ModeleVoiture {
 
   /** Redonne à un modèle neuf l'aspect des dégâts déjà subis (après un passage à l'atelier). */
   montrerDegats(d: EtatDegats, largeur: number, longueur: number) {
-    this.rayures.lire(d.rayures);
+    this.rayures.lire(d.rayures); this.airbags?.gonfler(d.airbags, POSE);
     const L = longueur / 2, l = largeur / 2;
     const coups: [number, number, number, number, number][] = [[d.avant, 0, -L, 0, 1], [d.arriere, 0, L, 0, -1], [d.gauche, -l, 0, 1, 0], [d.droite, l, 0, -1, 0]];
     for (const [force, x, z, nx, nz] of coups) if (force > 0.05) this.deformer(x, z, nx, nz, force * 1.8);
@@ -396,6 +401,7 @@ export class ModeleVoiture {
       this.escamotables.visible = this.ouverturePhares > 0.03;
     }
     (this.volant.children[0] as THREE.Object3D).rotation.z = -v.braquage * 6;
+    this.airbags?.suivre(Math.max(0, Math.min(0.1, this.temps - this.vuA))); this.vuA = this.temps;
     // Au volant, la tôle porte son ombre dans l'habitacle, et le soleil entre par les vitres.
     if (interieur !== this.dedans) { this.dedans = this.corpsMesh.castShadow = interieur; this.ombre.asseoir(interieur); this.conducteur.racine.traverse((o) => { o.castShadow = interieur; }); }
     this.conducteur.tenir(-v.braquage * 6, interieur);
